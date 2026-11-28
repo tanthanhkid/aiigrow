@@ -60,7 +60,8 @@ public static class WebHistory
     /// miền có giây tab mà lịch sử chưa có lượt ghé trong ngày — xem một trang liền qua nửa đêm — vẫn được thêm dòng). Ngày chưa có dữ liệu tab (khay cũ không
     /// báo tiêu đề, dịch vụ mới cài) ⇒ giữ visit_duration như cũ, không hồi quy về 0.</param>
     public static List<WebDayDomain> TongHop(IEnumerable<WebVisit> visits, string? boQuaMien = null, string? tz = null,
-        IReadOnlyDictionary<(string Ngay, string Mien), double>? giayTab = null, IReadOnlySet<string>? ngayTheoDoi = null)
+        IReadOnlyDictionary<(string Ngay, string Mien), double>? giayTab = null, IReadOnlySet<string>? ngayTheoDoi = null,
+        IReadOnlyDictionary<string, double>? giayChuaQuy = null)
     {
         bool TheoTab(string ngay) => giayTab != null && ngayTheoDoi != null && ngayTheoDoi.Contains(ngay);
         var d = new Dictionary<(string Ngay, string Mien), (int Lan, double Giay, DateTimeOffset Cuoi)>();
@@ -78,6 +79,22 @@ public static class WebHistory
                 if (k.Mien == boQuaMien || giay <= 0 || !TheoTab(k.Ngay)) continue;
                 d.TryGetValue(k, out var cu);
                 d[k] = (cu.Lan, giay, cu.Cuoi == default ? DateTimeOffset.UnixEpoch : cu.Cuoi);   // chưa có lượt ghé: lanCuoi = epoch (máy chủ bỏ qua)
+            }
+        // #803: giây của tab đang xem mà không quy được ra tên miền (<see cref="TabDangXem.GiayChuaQuyDuoc"/>) ⇒ tính cho trang ghé GẦN NHẤT trong ngày đó
+        // (tab đang xem nhiều khả năng là trang vừa mở), để xem trang không quy được không thành miễn phí. Ngày không có lượt ghé nào ⇒ không có miền để tính.
+        if (giayChuaQuy != null)
+            foreach (var (ngay, giay) in giayChuaQuy)
+            {
+                if (giay <= 0 || !TheoTab(ngay)) continue;
+                (string Ngay, string Mien)? chon = null;
+                foreach (var (k, v) in d)
+                {
+                    if (k.Ngay != ngay || v.Cuoi == DateTimeOffset.UnixEpoch) continue;
+                    if (chon is not { } c || v.Cuoi > d[c].Cuoi || (v.Cuoi == d[c].Cuoi && string.CompareOrdinal(k.Mien, c.Mien) < 0)) chon = k;
+                }
+                if (chon is not { } kk) continue;
+                var cu = d[kk];
+                d[kk] = (cu.Lan, cu.Giay + giay, cu.Cuoi);
             }
         return d.Select(kv => new WebDayDomain(kv.Key.Ngay, kv.Key.Mien, kv.Value.Lan, (int)Math.Round(kv.Value.Giay), kv.Value.Cuoi))
             .OrderBy(x => x.Ngay, StringComparer.Ordinal).ThenBy(x => x.TenMien, StringComparer.Ordinal).ToList();

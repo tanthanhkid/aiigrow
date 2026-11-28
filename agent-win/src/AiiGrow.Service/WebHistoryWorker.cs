@@ -82,6 +82,7 @@ public sealed class WebHistoryWorker : BackgroundService
         var visits = _src.Doc(hoSo, WebHistory.MocDoc(DateTimeOffset.Now));
         Dictionary<(string Ngay, string Mien), double>? giayTab = null;
         HashSet<string>? ngayTheoDoi = null;
+        Dictionary<string, double>? chuaQuy = null;
         if (_rt != null)
         {
             NapSo();
@@ -89,9 +90,10 @@ public sealed class WebHistoryWorker : BackgroundService
             _rt.TabXem.Chot(visits);
             giayTab = _rt.TabXem.GiayTheoMien();
             ngayTheoDoi = _rt.TabXem.NgayDaGhi();
+            chuaQuy = _rt.TabXem.GiayChuaQuyDuoc();
             LuuSo(giayTab);
         }
-        var ds = WebHistory.TongHop(visits, host is null ? null : WebDomain.GocTuHost(host), tz, giayTab, ngayTheoDoi);
+        var ds = WebHistory.TongHop(visits, host is null ? null : WebDomain.GocTuHost(host), tz, giayTab, ngayTheoDoi, chuaQuy);
         if (ds.Count == 0) return;
         var vt = string.Join("\n", ds.Select(x => $"{x.Ngay}|{x.TenMien}|{x.SoLan}|{x.Giay}"));
         if (vt == _daGui) return;

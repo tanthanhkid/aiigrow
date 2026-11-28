@@ -38,6 +38,10 @@ public sealed class TabDangXem
         lock (_khoa) { _giay[(ngay, t)] = (_giay.TryGetValue((ngay, t), out var c) ? c : 0) + giay; _tong += giay; }
     }
 
+    private readonly Dictionary<(string Ngay, string TieuDe), int> _lanChuaQuy = new();   // #803: số lần chốt mà tiêu đề vẫn chưa quy được
+    /// <summary>#803: sau ngần này lần chốt vẫn chưa quy được tiêu đề ⇒ coi là không quy được (InPrivate, trang nội bộ, tiêu đề lạ) và tính theo trang ghé gần nhất.</summary>
+    public const int SoLanChotBoCho = 3;
+
     private double _tong;
     /// <summary>#744: tổng giây đã ghi từ lúc dịch vụ chạy (chỉ tăng) — nhịp gửi lịch sử web so hai lần để biết trình duyệt có ở tiền cảnh không.</summary>
     public double TongGiayGhi { get { lock (_khoa) return _tong; } }
@@ -64,10 +68,24 @@ public sealed class TabDangXem
         {
             foreach (var k in _giay.Keys.ToList())
             {
-                if (!quy.TryGetValue(k.TieuDe, out var mien)) continue;
+                if (!quy.TryGetValue(k.TieuDe, out var mien)) { _lanChuaQuy[k] = (_lanChuaQuy.TryGetValue(k, out var n) ? n : 0) + 1; continue; }
+                _lanChuaQuy.Remove(k);
                 _mien[(k.Ngay, mien)] = (_mien.TryGetValue((k.Ngay, mien), out var c) ? c : 0) + _giay[k];
                 _giay.Remove(k);
             }
+        }
+    }
+
+    /// <summary>#803: giây của tiêu đề đã chốt <see cref="SoLanChotBoCho"/> lần mà vẫn không quy được ra tên miền, cộng theo ngày. Không bỏ rơi: để
+    /// <see cref="WebHistory.TongHop"/> tính cho trang ghé gần nhất trong ngày (không trừ thì xem trang ấy thành miễn phí). Tính lại mỗi lần gửi, không lưu.</summary>
+    public Dictionary<string, double> GiayChuaQuyDuoc()
+    {
+        lock (_khoa)
+        {
+            var kq = new Dictionary<string, double>();
+            foreach (var (k, giay) in _giay)
+                if (_lanChuaQuy.TryGetValue(k, out var n) && n >= SoLanChotBoCho) kq[k.Ngay] = (kq.TryGetValue(k.Ngay, out var c) ? c : 0) + giay;
+            return kq;
         }
     }
 
@@ -87,7 +105,7 @@ public sealed class TabDangXem
     {
         lock (_khoa)
         {
-            foreach (var k in _giay.Keys.Where(k => string.CompareOrdinal(k.Ngay, giuTu) < 0).ToList()) _giay.Remove(k);
+            foreach (var k in _giay.Keys.Where(k => string.CompareOrdinal(k.Ngay, giuTu) < 0).ToList()) { _giay.Remove(k); _lanChuaQuy.Remove(k); }
             foreach (var k in _mien.Keys.Where(k => string.CompareOrdinal(k.Ngay, giuTu) < 0).ToList()) _mien.Remove(k);
         }
     }
