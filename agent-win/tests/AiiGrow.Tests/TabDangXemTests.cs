@@ -180,4 +180,59 @@ public class TabDangXemTests
         Assert.Single(m);
         Assert.Equal(50, m[(Ngay, "moi.com")]);
     }
+
+    [Fact]
+    public void TieuDeKhongQuyDuoc_SauNhieuLanChot_TinhChoTrangGheGanNhat_KhongMienPhi()
+    {
+        // #803: trang đang xem không quy được ra tên miền (InPrivate, tiêu đề lạ) vẫn phải ăn giờ — tính cho trang ghé gần nhất trong ngày
+        var visits = new[] { V("https://a.com/", "Trang A", 30, 100), V("https://youtube.com/watch", "Meo - YouTube", 5, 0) };
+        var t = new TabDangXem();
+        t.Ghi(Ngay, "msedge.exe", "Meo - YouTube - Microsoft Edge", 60);
+        t.Ghi(Ngay, "msedge.exe", "Tab lạ - Microsoft Edge", 120);
+        for (var i = 0; i < TabDangXem.SoLanChotBoCho - 1; i++) { t.Chot(visits); Assert.Empty(t.GiayChuaQuyDuoc()); }   // chưa đủ lần: còn chờ quy
+        t.Chot(visits);
+        var chua = t.GiayChuaQuyDuoc();
+        Assert.Equal(120, chua[Ngay]);
+        var ds = WebHistory.TongHop(visits, null, null, t.GiayTheoMien(), t.NgayDaGhi(), chua);
+        Assert.Equal(180, ds.Single(x => x.TenMien == "youtube.com").Giay);   // 60 quy được + 120 không quy được
+        Assert.Equal(0, ds.Single(x => x.TenMien == "a.com").Giay);
+    }
+
+    [Fact]
+    public void TieuDeQuyDuocMuon_RoiKhoiKhoanChuaQuy_KhongCongDoi()
+    {
+        var visits = new[] { V("https://a.com/", "Trang A", 30) };
+        var t = new TabDangXem();
+        t.Ghi(Ngay, "msedge.exe", "Trang muộn - Microsoft Edge", 50);
+        for (var i = 0; i < TabDangXem.SoLanChotBoCho; i++) t.Chot(visits);
+        Assert.Equal(50, t.GiayChuaQuyDuoc()[Ngay]);
+        var sau = visits.Append(V("https://b.com/", "Trang muộn", 1)).ToArray();
+        t.Chot(sau);
+        Assert.Empty(t.GiayChuaQuyDuoc());
+        var ds = WebHistory.TongHop(sau, null, null, t.GiayTheoMien(), t.NgayDaGhi(), t.GiayChuaQuyDuoc());
+        Assert.Equal(50, ds.Single(x => x.TenMien == "b.com").Giay);
+        Assert.Equal(0, ds.Single(x => x.TenMien == "a.com").Giay);
+    }
+
+    [Fact]
+    public void ChuaQuyNhungNgayKhongCoLuotGhe_KhongCoMienDeTinh_KhongNo()
+    {
+        var t = new TabDangXem();
+        t.Ghi(Ngay, "msedge.exe", "InPrivate - Microsoft Edge", 40);
+        for (var i = 0; i < TabDangXem.SoLanChotBoCho; i++) t.Chot(Array.Empty<WebVisit>());
+        Assert.Empty(WebHistory.TongHop(Array.Empty<WebVisit>(), null, null, t.GiayTheoMien(), t.NgayDaGhi(), t.GiayChuaQuyDuoc()));
+    }
+
+    [Fact]
+    public void NuaDauBaMeDung_GiayTabGhiBangDongHoTruyenVao_KhongMatNuaDau()
+    {
+        // Ba Mẹ dùng trình duyệt buổi sáng (khay vẫn ghi giây tab dù chưa có bé), bé xem buổi chiều: cả hai nửa đều có giây
+        var visits = new[] { V("https://news.com/", "Tin", 600), V("https://youtube.com/watch", "Meo - YouTube", 5) };
+        var t = new TabDangXem();
+        t.Ghi(Ngay, "msedge.exe", "Tin - Microsoft Edge", 300);
+        t.Ghi(Ngay, "msedge.exe", "Meo - YouTube - Microsoft Edge", 200);
+        var ds = WebHistory.TongHop(visits, null, null, TabDangXem.QuyTenMien(t.ChupAnh(), visits), t.NgayDaGhi(t.ChupAnh()));
+        Assert.Equal(300, ds.Single(x => x.TenMien == "news.com").Giay);
+        Assert.Equal(200, ds.Single(x => x.TenMien == "youtube.com").Giay);
+    }
 }

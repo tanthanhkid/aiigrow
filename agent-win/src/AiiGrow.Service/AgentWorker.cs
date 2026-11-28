@@ -224,7 +224,13 @@ public sealed class AgentWorker : BackgroundService
         var eff = _rt.Evaluate(now);
         if (!sessionActive || eff == null || eff.Locked || elapsed <= 0) return;
         // 06/11 (L13): chỉ tính giờ khi có bé đăng nhập — Ba Mẹ dùng máy (mã) không trừ giờ của con
-        if (_rt.NguoiDung(now) != LoaiNguoiDung.Con) return;
+        // #803: giây tab vẫn ghi khi Ba Mẹ dùng trình duyệt (lịch sử web là của cả máy): ngày nửa đầu Ba Mẹ dùng, nửa sau bé dùng không mất nửa đầu
+        if (_rt.NguoiDung(now) != LoaiNguoiDung.Con)
+        {
+            var (idBm, _, tuoi) = _rt.GetForeground(now);
+            if (tuoi && !string.IsNullOrEmpty(idBm)) GhiTabTienCanh(now, elapsed);
+            return;
+        }
         var (id, name, fresh) = _rt.GetForeground(now);
         // Tray báo không có cửa sổ tiền cảnh (màn hình đã khoá): không tính giờ.
         if (fresh && string.IsNullOrEmpty(id)) return;
@@ -266,11 +272,13 @@ public sealed class AgentWorker : BackgroundService
         var be = _rt.DangNhap() is { Loai: LoaiNguoiDung.Con, ConId: { Length: > 0 } c } ? c : null;   // 15/11 (#267): phút ghi theo bé
         _rt.CountUsage(now, fresh ? id! : UsageTracker.KhongRo, fresh ? (name ?? id!) : "Không rõ", elapsed, be);
         // #771: tiền cảnh là trình duyệt ⇒ giây cộng cho TAB ĐANG XEM (tiêu đề cửa sổ), không cho tab mở sẵn / tab nền — phía lịch sử web dùng số này
-        if (fresh)
-        {
-            var (exe, tieuDe) = _rt.GetTabTienCanh();
-            _rt.TabXem.Ghi(NgayGiaDinh.Cua(now.ToLocalTime(), _rt.Usage.Tz), exe, tieuDe, elapsed);
-        }
+        if (fresh) GhiTabTienCanh(now, elapsed);
+    }
+
+    private void GhiTabTienCanh(DateTimeOffset now, double elapsed)
+    {
+        var (exe, tieuDe) = _rt.GetTabTienCanh();
+        _rt.TabXem.Ghi(NgayGiaDinh.Cua(now.ToLocalTime(), _rt.Usage.Tz), exe, tieuDe, elapsed);
     }
 
     private async Task<DateTimeOffset> SyncAsync(AgentConfig cfg, bool active, DateTimeOffset now, CancellationToken ct)
