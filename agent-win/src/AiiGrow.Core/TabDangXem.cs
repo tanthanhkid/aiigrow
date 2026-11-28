@@ -40,7 +40,7 @@ public sealed class TabDangXem
 
     private readonly Dictionary<(string Ngay, string TieuDe), int> _lanChuaQuy = new();   // #803: số lần chốt mà tiêu đề vẫn chưa quy được
     /// <summary>#803: sau ngần này lần chốt vẫn chưa quy được tiêu đề ⇒ coi là không quy được (InPrivate, trang nội bộ, tiêu đề lạ) và tính theo trang ghé gần nhất.</summary>
-    public const int SoLanChotBoCho = 3;
+    public const int SoLanChotBoCho = 5;
 
     private double _tong;
     /// <summary>#744: tổng giây đã ghi từ lúc dịch vụ chạy (chỉ tăng) — nhịp gửi lịch sử web so hai lần để biết trình duyệt có ở tiền cảnh không.</summary>

@@ -227,8 +227,8 @@ public sealed class AgentWorker : BackgroundService
         // #803: giây tab vẫn ghi khi Ba Mẹ dùng trình duyệt (lịch sử web là của cả máy): ngày nửa đầu Ba Mẹ dùng, nửa sau bé dùng không mất nửa đầu
         if (_rt.NguoiDung(now) != LoaiNguoiDung.Con)
         {
-            var (_, _, tuoi) = _rt.GetForeground(now);
-            if (tuoi) GhiTabTienCanh(now, elapsed);
+            var (idBm, _, tuoi) = _rt.GetForeground(now);
+            if (tuoi && !string.IsNullOrEmpty(idBm)) GhiTabTienCanh(now, elapsed);
             return;
         }
         var (id, name, fresh) = _rt.GetForeground(now);
