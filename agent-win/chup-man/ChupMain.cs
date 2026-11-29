@@ -783,18 +783,52 @@ internal static class ChupMain
     /// <summary>Ngưỡng tỉ lệ điểm ảnh đen thuần (R,G,B ≤ 8) — quá ngưỡng là có khối đen (nền nút / thẻ vẽ hỏng).</summary>
     private const double NguongDen = 0.005;
 
-    /// <summary>Tỉ lệ điểm ảnh đen thuần, lấy mẫu mỗi 3 px (bỏ 1 px viền cửa sổ).</summary>
+    /// <summary>Khối đen thật (nền nút / thẻ vẽ hỏng) rộng cỡ ≥ 1/36 chiều rộng ảnh mỗi cạnh (20 px ở 100 %, theo tỉ lệ hiển thị nên không phụ
+    /// thuộc DPI), tính bằng ô lấy mẫu liền nhau, tối thiểu 40 ô. Chấm tròn ô mật khẩu (đen thuần theo
+    /// thiết kế, đường kính ~14 px ≈ 17 ô) và nét chữ đậm là cụm đen nhỏ hơn — không tính (#883: bước 5b có 22 chấm ⇒ 0,5 % ở 100 %).</summary>
+    private const int CumDenToiThieu = 40;
+
+    /// <summary>Tỉ lệ điểm ảnh nằm trong KHỐI đen thuần (R,G,B ≤ 8), lấy mẫu mỗi 3 px (bỏ 1 px viền cửa sổ); cụm liền nhau nhỏ hơn
+    /// <see cref="CumDenToiThieu"/> ô bị bỏ.</summary>
     private static double TiLeDen(Bitmap b)
     {
-        long n = 0, den = 0;
-        for (int y = 1; y < b.Height - 1; y += 3)
-            for (int x = 1; x < b.Width - 1; x += 3)
+        int cols = (b.Width - 3) / 3 + 1, rows = (b.Height - 3) / 3 + 1;
+        if (cols <= 0 || rows <= 0) return 0;
+        var den = new bool[rows, cols];
+        long n = 0, khoi = 0;
+        for (int j = 0; j < rows; j++)
+            for (int i = 0; i < cols; i++)
             {
-                var c = b.GetPixel(x, y);
+                int x = 1 + i * 3, y = 1 + j * 3;
+                if (x >= b.Width - 1 || y >= b.Height - 1) continue;
                 n++;
-                if (c.R <= 8 && c.G <= 8 && c.B <= 8) den++;
+                var c = b.GetPixel(x, y);
+                den[j, i] = c.R <= 8 && c.G <= 8 && c.B <= 8;
             }
-        return n == 0 ? 0 : (double)den / n;
+        // Ngưỡng cụm theo tỉ lệ ảnh: chấm mật khẩu và khối đen cùng lớn lên theo DPI.
+        int canh = Math.Max(1, b.Width / 36 / 3);
+        int cumToiThieu = Math.Max(CumDenToiThieu, canh * canh);
+        var ngan = new System.Collections.Generic.Stack<(int, int)>();
+        var huong = new[] { (-1, 0), (1, 0), (0, -1), (0, 1) };
+        for (int j = 0; j < rows; j++)
+            for (int i = 0; i < cols; i++)
+            {
+                if (!den[j, i]) continue;
+                int cum = 0;
+                ngan.Push((j, i)); den[j, i] = false;
+                while (ngan.Count > 0)
+                {
+                    var (cj, ci) = ngan.Pop(); cum++;
+                    foreach (var (dj, di) in huong)
+                    {
+                        int nj = cj + dj, ni = ci + di;
+                        if (nj < 0 || ni < 0 || nj >= rows || ni >= cols || !den[nj, ni]) continue;
+                        den[nj, ni] = false; ngan.Push((nj, ni));
+                    }
+                }
+                if (cum >= cumToiThieu) khoi += cum;
+            }
+        return n == 0 ? 0 : (double)khoi / n;
     }
 
     /// <summary>Ảnh gần như một màu (trắng/đen/vỡ) — lấy mẫu lưới 24×24.</summary>

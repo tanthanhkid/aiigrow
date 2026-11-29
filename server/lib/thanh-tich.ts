@@ -24,10 +24,10 @@ async function tzCon(con: string) {
 
 /** Ngày (giờ gia đình) Con LÀM (nộp) ≥ 1 nhiệm vụ được duyệt, trong `lui` ngày gần nhất. #433 B4: theo ngày nộp, không theo ngày Ba Mẹ duyệt
  *  (tối thứ Hai làm, sáng thứ Ba Ba Mẹ mới duyệt ⇒ vẫn là thứ Hai). Lượt không có nop_luc (AiiRob cũ, dữ liệu tay) ⇒ ngày duyệt. */
-async function ngayDuyet(con: string, tz: string, lui: number) {
+async function ngayDuyet(con: string, tz: string, lui: number, now: Date) {
   return new Set((await q<{ luc: Date }>(
     `select coalesce(nop_luc, duyet_luc) as luc from submissions where child_id = $1 and trang_thai = 'duoc_duyet'
-        and coalesce(nop_luc, duyet_luc) > now() - make_interval(days => $2::int)`, [con, lui]))
+        and coalesce(nop_luc, duyet_luc) > $3::timestamptz - make_interval(days => $2::int)`, [con, lui, now]))
     .map((r) => gioDiaPhuong(new Date(r.luc), tz).ngay));
 }
 
@@ -38,9 +38,9 @@ async function ngayDuyet(con: string, tz: string, lui: number) {
 export async function tuanChuoi(con: string, now = new Date()) {
   const tz = await tzCon(con);
   const g = gioDiaPhuong(now, tz);
-  let [lam, bang] = await Promise.all([ngayDuyet(con, tz, 40), ngayDongBang(con)]);
+  let [lam, bang] = await Promise.all([ngayDuyet(con, tz, 40, now), ngayDongBang(con)]);
   let soNgay = demChuoi(lam, bang, g.ngay);
-  if (soNgay >= 30) { lam = await ngayDuyet(con, tz, 400); soNgay = demChuoi(lam, bang, g.ngay); }
+  if (soNgay >= 30) { lam = await ngayDuyet(con, tz, 400, now); soNgay = demChuoi(lam, bang, g.ngay); }
   const tuan = Array.from({ length: 7 }, (_, i) => {
     const ngay = congNgay(g.ngay, i - 6);
     return { ngay, thu: (g.thu + 7 + i - 6) % 7, co: lam.has(ngay), bang: bang.has(ngay) };
