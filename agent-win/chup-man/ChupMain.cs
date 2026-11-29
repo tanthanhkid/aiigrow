@@ -783,7 +783,8 @@ internal static class ChupMain
     /// <summary>Ngưỡng tỉ lệ điểm ảnh đen thuần (R,G,B ≤ 8) — quá ngưỡng là có khối đen (nền nút / thẻ vẽ hỏng).</summary>
     private const double NguongDen = 0.005;
 
-    /// <summary>Khối đen thật (nền nút / thẻ vẽ hỏng) rộng cỡ ≥ 20x20 px = 40 ô lấy mẫu liền nhau. Chấm tròn ô mật khẩu (đen thuần theo
+    /// <summary>Khối đen thật (nền nút / thẻ vẽ hỏng) rộng cỡ ≥ 1/36 chiều rộng ảnh mỗi cạnh (20 px ở 100 %, theo tỉ lệ hiển thị nên không phụ
+    /// thuộc DPI), tính bằng ô lấy mẫu liền nhau, tối thiểu 40 ô. Chấm tròn ô mật khẩu (đen thuần theo
     /// thiết kế, đường kính ~14 px ≈ 17 ô) và nét chữ đậm là cụm đen nhỏ hơn — không tính (#883: bước 5b có 22 chấm ⇒ 0,5 % ở 100 %).</summary>
     private const int CumDenToiThieu = 40;
 
@@ -804,6 +805,9 @@ internal static class ChupMain
                 var c = b.GetPixel(x, y);
                 den[j, i] = c.R <= 8 && c.G <= 8 && c.B <= 8;
             }
+        // Ngưỡng cụm theo tỉ lệ ảnh: chấm mật khẩu và khối đen cùng lớn lên theo DPI.
+        int canh = Math.Max(1, b.Width / 36 / 3);
+        int cumToiThieu = Math.Max(CumDenToiThieu, canh * canh);
         var ngan = new System.Collections.Generic.Stack<(int, int)>();
         var huong = new[] { (-1, 0), (1, 0), (0, -1), (0, 1) };
         for (int j = 0; j < rows; j++)
@@ -822,7 +826,7 @@ internal static class ChupMain
                         den[nj, ni] = false; ngan.Push((nj, ni));
                     }
                 }
-                if (cum >= CumDenToiThieu) khoi += cum;
+                if (cum >= cumToiThieu) khoi += cum;
             }
         return n == 0 ? 0 : (double)khoi / n;
     }
