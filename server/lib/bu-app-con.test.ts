@@ -53,18 +53,19 @@ test("iOS: phutDaDung tăng ⇒ trừ sao 1:1 (lần đầu chỉ lấy mốc); 
   assert.equal(await v.soDu(con), 185, "tăng 15 phút trong 20 phút thật ⇒ −15 sao");
   await nhip(25, new Date(T.getTime() + phut(60)));
   assert.equal(await v.soDu(con), 180);
-  // nhảy 175 phút trong 40 phút thật ⇒ kẹp 41; đồng hồ cửa sổ (t59, t100] đã có 5 phút lần trước ⇒ trừ 36
+  // nhảy 175 phút trong 40 phút thật ⇒ kẹp 41; đồng hồ cửa sổ (t59, t100] giao 1 phút với đoạn 5 phút lần trước (t55, t60] ⇒ trừ 40
+  // (#903: chỉ bỏ phần GIAO NHAU — trước đây bỏ cả 5 phút vì mốc cuối t60 rơi vào cửa sổ)
   await nhip(200, new Date(T.getTime() + phut(100)));
-  assert.equal(await v.soDu(con), 144);
+  assert.equal(await v.soDu(con), 140);
   // sang ngày (giờ gia đình): mốc hôm qua không trừ, phút hôm nay tính từ 0
   const mai = new Date(T.getTime() + 86_400_000);
   await nhip(7, mai);
-  assert.equal(await v.soDu(con), 137);
+  assert.equal(await v.soDu(con), 133);
   // app cài lại đếm từ 0 ⇒ chỉ lấy mốc mới, rồi tăng tiếp mới trừ
   await nhip(3, new Date(mai.getTime() + phut(5)));
-  assert.equal(await v.soDu(con), 137);
+  assert.equal(await v.soDu(con), 133);
   await nhip(5, new Date(mai.getTime() + phut(15)));
-  assert.equal(await v.soDu(con), 135);
+  assert.equal(await v.soDu(con), 131);
   const dong = (await q<{ ly_do: string; delta: number }>(`select ly_do, delta from points where child_id = $1 and loai = 'choi' order by seq`, [con]));
   assert.equal(dong[0].ly_do, "Chơi iPhone của Mi 15 phút");
 });

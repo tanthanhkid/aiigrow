@@ -112,6 +112,29 @@ internal sealed class KetQuaHop : HopKhayCoBan
         return this;
     }
 
+    private Label? _dongSao;
+    private Func<int, string>? _cauSao;
+    private SaoSong? _saoSong;
+
+    /// <summary>#903: dòng «Còn N sao» SỐNG — <paramref name="sao"/> = sao khả dụng lúc mở (tổng quan vừa tải); hộp còn mở mà số sao đổi thì khay gọi
+    /// <see cref="CapNhatSao"/> để ghi lại (trước đây dòng đứng yên ở số lúc mở: «Còn 0 sao» dù Con đã có sao).</summary>
+    public KetQuaHop DongSao(int sao, Func<int, string> cau, Color? mau = null)
+    {
+        _cauSao = cau; _saoSong = new SaoSong(sao);
+        var l = UI.Text(cau(sao), 11f, false, mau ?? UI.Muted, W);
+        l.Margin = new Padding(0, 0, 0, UI.Px(8));
+        Flow.Controls.Add(l);
+        _dongSao = l;
+        return this;
+    }
+
+    /// <summary>Khay gọi mỗi lượt trạng thái với sao khả dụng của bộ số (xem <see cref="SaoSong"/>).</summary>
+    public void CapNhatSao(int saoKhay)
+    {
+        if (_dongSao is not { IsDisposed: false } l || _cauSao is not { } cau || _saoSong is not { } song) return;
+        if (song.Doi(saoKhay) is int moi) l.Text = cau(moi);
+    }
+
     public KetQuaHop DongIcon(string icon, string chu)
     {
         Flow.Controls.Add(KhoiCon.DongIcon(icon, chu, W));

@@ -5,6 +5,7 @@
 //   • sao khả dụng = sao tiêu được (≥ 0; nợ Ba Mẹ hiện riêng, không trừ vào đây).
 //   • phút chơi được lúc này = min(sao khả dụng, phần còn của giới hạn ngày / lượt) — giới hạn nhỏ hơn sao ⇒ hai số khác nhau CÓ LÝ DO và phải ghi lý do.
 //   • đã chơi hôm nay = số sao đã trừ vì chơi hôm nay (sổ sao, ngày theo múi giờ gia đình).
+//   • phần còn của giới hạn ngày = giới hạn − đã chơi hôm nay (conGioiHanNgay) — phút trọn, không làm tròn riêng từng số.
 export const SAO_MOI_PHUT = 1;
 
 /** Số sao khả dụng (≥ 0, nguyên) từ tổng sổ cái. */
@@ -17,6 +18,11 @@ export function phutChoiDuoc(sao: number, conGioiHan: number | null | undefined)
   const tuSao = phutTuSao(sao);
   return conGioiHan == null ? tuSao : Math.min(tuSao, xuong(conGioiHan));
 }
+/** QUY TẮC LÀM TRÒN PHÚT — MỘT chỗ (#903 vòng 01/12): phút chơi đếm theo PHÚT TRỌN, đủ 60 giây mới thành 1 phút = 1 sao trừ; giây lẻ của phút đang
+ *  dở CHƯA tính ở bất kỳ số nào. «Đã chơi hôm nay» = số sao đã trừ vì chơi hôm nay (số nguyên) và phần còn của giới hạn ngày = giới hạn − đã chơi,
+ *  cùng số nguyên đó ⇒ «đã chơi» + «còn» LUÔN bằng giới hạn (trước đây phần còn lấy giới hạn − phút lẻ rồi làm tròn xuống riêng: 45 − 9,4 ⇒ «còn 35»
+ *  cạnh «đã chơi 9»). Máy chủ (gioi-han-choi › gioiHanCua) dựng `conNgay` bằng hàm này; tinhBoSo và các bản chép chỉ nhận số nguyên đã khớp. */
+export const conGioiHanNgay = (ngayPhut: number, daChoi: number) => Math.max(0, Math.round(Number(ngayPhut) || 0) - Math.max(0, Math.round(Number(daChoi) || 0)));
 /** Sao còn nhưng chưa chơi được lúc này vì giới hạn (0 khi không bị kẹp). */
 export const saoBiGiu = (sao: number, phutChoi: number) => Math.max(0, phutTuSao(sao) - xuong(phutChoi));
 

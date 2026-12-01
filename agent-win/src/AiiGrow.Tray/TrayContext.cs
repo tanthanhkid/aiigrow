@@ -614,10 +614,11 @@ internal sealed class TrayContext : ApplicationContext
         else if (saoQua is int gia && tq != null)
         {
             // them-dm6hkqqy: khối «Đã nhận · Đổi 30 sao · 30 → 0 sao» (số sao sau = tổng quan tải SAU khi trao)
-            var sau = tq.SoSao;
+            var sau = Math.Max(0, tq.SoSaoCt?.SoHienThi.Sao ?? tq.SoSao);
             h.TheNhan("Đã nhận", $"Đổi {gia} sao · {sau + gia} → {sau} sao");
         }
-        if (tq != null) h.Dong(tq.SoSao > 0 ? $"Còn {AppConView.Sao(tq.SoSao)}" : $"Còn {AppConView.Sao(tq.SoSao)} · làm nhiệm vụ để có thêm", false, Clay.DiemInk);
+        // #903: số sao = sao khả dụng của BỘ SỐ (tổng quan vừa tải); dòng tự ghi lại khi số sao đổi lúc hộp còn mở (ApDungTrangThai › CapNhatSao)
+        if (tq != null) h.DongSao(tq.SoSaoCt?.SoHienThi.Sao ?? tq.SoSao, AppConView.ConSao, Clay.DiemInk);
         // Bàn: «Làm nhiệm vụ kiếm sao» (nút chính, icon tick) + «Xem quà của con» (nút phụ); quà phút giữ «Chơi tiếp»
         if (kq.Phut is int) h.Nut("Chơi tiếp", true, "game", null);
         else h.Nut("Làm nhiệm vụ kiếm sao", true, "tick", () => OpenApp(MucApp.NhiemVu));
@@ -863,6 +864,7 @@ internal sealed class TrayContext : ApplicationContext
             }
             HandleWeb();
             HandleLock();
+            if (_ketQua is { IsDisposed: false } hopKq && _state.So is { } soKhay) hopKq.CapNhatSao(soKhay.Sao);   // #903: «Còn N sao» của hộp đang mở theo bộ số mới
             DongHopKhiMoHet();
             HandleBlocked();
             HandleTrangChan();

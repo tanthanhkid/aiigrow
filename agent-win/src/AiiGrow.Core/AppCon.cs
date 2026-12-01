@@ -216,6 +216,9 @@ public static class AppConView
     /// «Con dùng được 30 sao · còn thiếu 20 sao» (chưa đủ) hoặc null (đủ — hiện «30 sao → còn 0 sao»).</summary>
     public static string? ThieuSao(HvQua q, int dungDuoc) => dungDuoc >= q.SoSao ? null : $"{DungDuoc(dungDuoc)} · còn thiếu {q.SoSao - Math.Max(0, dungDuoc)} sao";
 
+    /// <summary>#903: dòng cuối hộp «Ba Mẹ đã trao quà!» — «Còn 44 sao» / «Còn 0 sao · làm nhiệm vụ để có thêm». <paramref name="sao"/> = sao khả dụng của bộ số.</summary>
+    public static string ConSao(int sao) => sao > 0 ? $"Còn {Sao(sao)}" : $"Còn {Sao(Math.Max(0, sao))} · làm nhiệm vụ để có thêm";
+
     /// <summary>#315: «Con dùng được 30 sao» — sao tiêu được để đổi quà / chơi, gồm sao vay chưa tiêu.</summary>
     public static string DungDuoc(int dungDuoc) => $"Con dùng được {Math.Max(0, dungDuoc)} sao";
 
@@ -323,5 +326,30 @@ public static class AppConView
         foreach (var t in moi.OrderByDescending(t => t.Luc ?? DateTimeOffset.MinValue))
             if (DocTin(t) is { } k) return (t, k);
         return null;
+    }
+}
+
+/// <summary>#903: số sao «sống» của một hộp đang mở. Hộp «Ba Mẹ đã trao quà!» ghi «Còn N sao» theo tổng quan tải LÚC MỞ rồi đứng yên — Con chưa bấm
+/// mà Ba Mẹ cho vay / tặng sao, duyệt việc thì hộp vẫn «Còn 0 sao». Khay đưa số sao khả dụng của trạng thái dịch vụ vào <see cref="Doi"/> mỗi lượt
+/// (3 giây): lượt đầu chỉ ghi mốc (số của khay có thể CŨ hơn tổng quan vừa tải nên không đè lên số lúc mở); số khay khác mốc ⇒ ghi lại theo số mới;
+/// quá <see cref="LuotTin"/> lượt (dịch vụ chắc chắn đã đồng bộ lại) mà số khay vẫn khác số đang hiện ⇒ cũng ghi lại.</summary>
+public sealed class SaoSong
+{
+    /// <summary>Số lượt trạng thái (3 giây / lượt) sau đó số của khay được tin hơn số lúc mở: 60 lượt = 3 phút, dài hơn nhịp đồng bộ chậm nhất (120 giây).</summary>
+    public const int LuotTin = 60;
+    private int _hien;
+    private int? _moc;
+    private int _luot;
+    public SaoSong(int dangHien) => _hien = dangHien;
+    /// <summary>→ số sao cần ghi lại, hoặc null khi chưa có gì đổi.</summary>
+    public int? Doi(int saoKhay)
+    {
+        _luot++;
+        if (_moc is not int moc) { _moc = saoKhay; return null; }
+        if (saoKhay == moc && (_luot < LuotTin || saoKhay == _hien)) return null;
+        _moc = saoKhay;
+        if (saoKhay == _hien) return null;
+        _hien = saoKhay;
+        return saoKhay;
     }
 }
