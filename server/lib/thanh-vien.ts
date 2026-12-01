@@ -82,7 +82,9 @@ async function ketQuaMoi(fam: string, nguoi: string, id: string, ma: string, quy
  *  Tài khoản Facebook-only không khớp định danh (chỉ qua link). Không có token / lỗi push ⇒ im lặng (người được mời vẫn thấy banner khi mở app). */
 async function baoLoiMoiQuaPush(fam: string, nguoi: string, dinhDanh: string | null) {
   if (!dinhDanh) return 0;
-  const nhan = await q<{ id: string }>(`select id from parents where dinh_danh = $1 and vai <> 'roi' and family_id <> $2`, [dinhDanh, fam]);
+  // khớp định danh của tài khoản HOẶC email Google đã gắn (tài khoản SĐT đăng nhập thêm bằng Google — giống dinhDanhNhanMoi)
+  const nhan = await q<{ id: string }>(`select p.id from parents p where p.vai <> 'roi' and p.family_id <> $2 and (p.dinh_danh = $1
+    or exists (select 1 from ba_me_mxh m where m.parent_id = p.id and m.nguon = 'google' and m.email = $1))`, [chuanDinhDanh(dinhDanh) ?? dinhDanh, fam]);
   const ai = (await one<{ ten: string }>(`select ten from parents where id = $1`, [nguoi]))?.ten ?? "Người nhà";
   const nha = (await one<{ ten: string }>(`select ten from families where id = $1`, [fam]))?.ten ?? "";
   let n = 0;
@@ -209,15 +211,23 @@ export async function emailChuaXacMinh(t: Q, parentId: string) {
     or exists (select 1 from ba_me_mxh m where m.parent_id = p.id and m.nguon = 'facebook' and not m.lien_ket))`, [parentId])).length > 0;
 }
 
-/** Lời mời đang chờ gửi tới đúng SĐT / email của người đang đăng nhập (đăng ký / đăng nhập xong là thấy — L6). */
+/** Các định danh mà lời mời gửi tới thì người này nhận được (#877): định danh của tài khoản (SĐT / email, dạng chuẩn) + email Google đã gắn
+ *  (Google chỉ cho vào khi email đã xác minh). Email Facebook không tính (không chắc đã xác minh). Mọi cột định danh lưu dạng chuẩn (dinh-danh.ts). */
+async function dinhDanhNhanMoi(t: Q, bm: { id: string; dinh_danh: string }) {
+  const ds = (await t<{ email: string }>(`select email from ba_me_mxh where parent_id = $1 and nguon = 'google' and email is not null`, [bm.id]))
+    .map((x) => chuanDinhDanh(x.email));
+  return [...new Set([chuanDinhDanh(bm.dinh_danh), ...ds].filter((x): x is string => !!x))];
+}
+
+/** Lời mời đang chờ gửi tới đúng SĐT / email của người đang đăng nhập (đăng ký / đăng nhập xong là thấy — L6), kể cả email Google đã gắn. */
 export async function loiMoiChoToi(bm: BaMe) {
   await bangTvTb();
   if (await emailChuaXacMinh(q, bm.id)) return [];
   const ds = await q<LoiMoi & { ten_gia_dinh: string; ten_nguoi_moi: string | null; gui_luc: Date | null; created_at: Date }>(
     `select l.*, f.ten as ten_gia_dinh, p.ten as ten_nguoi_moi from loi_moi l join families f on f.id = l.family_id
        left join parents p on p.id = l.nguoi
-      where l.dinh_danh = $1 and l.family_id <> $2 and l.dung_luc is null and l.huy_luc is null and l.het > now() order by l.created_at desc`,
-    [bm.dinh_danh, bm.family_id]);
+      where l.dinh_danh = any($1::text[]) and l.family_id <> $2 and l.dung_luc is null and l.huy_luc is null and l.het > now() order by l.created_at desc`,
+    [await dinhDanhNhanMoi(q, bm), bm.family_id]);
   return Promise.all(ds.map(async (m) => {
     const quyen = quyenTuVai(m.vai) ?? "trong_giup";
     return { id: m.id, tenGiaDinh: m.ten_gia_dinh, nguoiMoi: m.ten_nguoi_moi, quyen, tenQuyen: TEN_QUYEN[quyen], tenGoi: m.ten_goi,
@@ -318,7 +328,7 @@ export async function nhanLoiMoi(bm: BaMe, vao: unknown) {
     if (theoId && await emailChuaXacMinh(t, bm.id))
       throw new LoiNghiepVu("can_link_moi", "Tài khoản Facebook nhận lời mời bằng link mời — nhờ người mời gửi link nhé", 403);
     const m = theoId
-      ? (await t<LoiMoi>(`select * from loi_moi where id = $1 and dinh_danh = $2 for update`, [String(b.id), bm.dinh_danh]))[0]
+      ? (await t<LoiMoi>(`select * from loi_moi where id = $1 and dinh_danh = any($2::text[]) for update`, [String(b.id), await dinhDanhNhanMoi(t, bm)]))[0]
       : (await t<LoiMoi>(`select * from loi_moi where ma_hash = $1 for update`, [sha(chuanMa(b.ma))]))[0];
     kiemLoiMoi(m);
     const quyen = quyenTuVai(m.vai) ?? "trong_giup";

@@ -6,6 +6,7 @@ import { createHash, randomBytes, randomInt, scrypt as _scrypt, timingSafeEqual 
 import { promisify } from "node:util";
 import { one, q, tx, newId, type Q } from "./db.ts";
 import { LoiNghiepVu } from "./loi.ts";
+import { chuanDinhDanh } from "./dinh-danh.ts";
 import * as gh from "./gioi-han-dang-nhap.ts";
 
 const scrypt = promisify(_scrypt) as (p: string, s: Buffer, n: number) => Promise<Buffer>;
@@ -32,15 +33,8 @@ export async function dungMatKhau(mk: string, bam: string) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/** Email (chữ thường) hoặc SĐT Việt Nam về dạng 0xxxxxxxxx (+84 / 84 / dấu cách / chấm đều nhận). null = không hợp lệ. */
-export function chuanDinhDanh(s: unknown): string | null {
-  const t = String(s ?? "").trim();
-  if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t)) return t.toLowerCase();
-  let so = t.replace(/[\s.\-()]/g, "");
-  if (so.startsWith("+84")) so = "0" + so.slice(3);
-  else if (/^84\d{9}$/.test(so)) so = "0" + so.slice(2);
-  return /^0\d{9}$/.test(so) ? so : null;
-}
+/** Chuẩn hoá định danh — MỘT hàm cho mọi chỗ ghi và so (lib/dinh-danh.ts, #877). */
+export { chuanDinhDanh };
 
 /** Tiền tố định danh của tài khoản tạo bằng Facebook (`fb:<id Facebook>` — dang-nhap-mxh.ts). chuanDinhDanh không nhận được nó.
  *  SQL trong schema.ts (SQL_CHUYEN_FB) và thanh-vien.ts viết cứng 'fb:' — đổi thì đổi cùng. */

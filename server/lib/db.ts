@@ -6,6 +6,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { SCHEMA, SCHEMA_APP_WEB, SCHEMA_M4B, SCHEMA_M5, SCHEMA_S2, SCHEMA_S3, SCHEMA_SAO, SCHEMA_TV_TB } from "./schema.ts";
 import { napHeThong } from "./he-thong.ts";
 import { chuyenPinCu } from "./pin-ma.ts";
+import { chuanHoaDinhDanhCu } from "./dinh-danh.ts";
 
 export type Row = Record<string, any>;
 export type Q = <T = Row>(sql: string, params?: unknown[]) => Promise<T[]>;
@@ -37,6 +38,8 @@ async function mo(): Promise<Db> {
     napHeThong(await q(`select khoa, gia_tri from he_thong`));
     // #555: PIN rõ cũ ⇒ mã hoá (chạy lại được). Chạy nền: không bắt yêu cầu đầu tiên chờ — giaiPin đọc được cả giá trị rõ trong lúc chuyển.
     void chuyenPinCu(q).catch((e) => console.error("[pin-ma] chuyển PIN cũ lỗi", e));
+    // #877: định danh cũ lưu dạng khác (+84, chữ hoa…) ⇒ dạng chuẩn, để mọi phép so `dinh_danh = $chuẩn` đúng. Chạy lại được; chỉ đọc dòng chưa chuẩn.
+    await chuanHoaDinhDanhCu(q).catch((e) => console.error("[dinh-danh] chuẩn hoá định danh cũ lỗi", e));
     return {
       q,
       tx: (fn) => sql.begin((t) => fn(async (s, p = []) => (await t.unsafe(s, p as any[])) as any)) as any,
@@ -57,6 +60,7 @@ async function mo(): Promise<Db> {
   const q: Q = async (s, p = []) => (await pg.query(s, p as any[])).rows as any;
   napHeThong(await q(`select khoa, gia_tri from he_thong`));
   await chuyenPinCu(q).catch((e) => console.error("[pin-ma] chuyển PIN cũ lỗi", e));
+  await chuanHoaDinhDanhCu(q).catch((e) => console.error("[dinh-danh] chuẩn hoá định danh cũ lỗi", e));
   return {
     q,
     tx: (fn) => pg.transaction((t) => fn(async (s, p = []) => (await t.query(s, p as any[])).rows as any)),
