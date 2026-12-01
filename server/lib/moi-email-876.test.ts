@@ -34,9 +34,9 @@ datFetchMail((async (url: string | URL | Request, init?: RequestInit) => { goi.p
 /** Thư gửi nền (không chặn API) ⇒ chờ tới khi fetch giả được gọi đủ `n` lần (tối đa 2 giây, không dùng giờ hệ thống làm mốc nghiệp vụ). */
 const doiGoi = async (n: number) => { for (let i = 0; i < 200 && goi.length < n; i++) await new Promise((r) => setImmediate(r)); };
 
-test("mời qua email (có RESEND_API_KEY + MAIL_TU) ⇒ gửi thư Resend: ai mời, nhà nào, link mời, link tải app; «Gửi lại» gửi thư link mới; mời SĐT không gửi thư", async () => {
+test("mời qua email (có RESEND_API_KEY; MAIL_TU mặc định aiicafe.vn) ⇒ gửi thư Resend: ai mời, nhà nào, link mời, link tải app; «Gửi lại» gửi thư link mới; mời SĐT không gửi thư", async () => {
   process.env.RESEND_API_KEY = "re_thu_877";
-  process.env.MAIL_TU = "AiiGrow <moi@mail.aiilab.vn>";
+  delete process.env.MAIL_TU;                      // mặc định khong-tra-loi@aiicafe.vn
   const tok = await dangKy("Mẹ Lan");
   goi.length = 0;
   const r = await m("thanh-vien/moi", { tok, body: { dinhDanh: "Ong.Ba@Vidu.VN", quyen: "trong_giup", tenGoi: "Ông bà" } });
@@ -47,7 +47,7 @@ test("mời qua email (có RESEND_API_KEY + MAIL_TU) ⇒ gửi thư Resend: ai m
   assert.equal(goi[0].init.method, "POST");
   assert.equal((goi[0].init.headers as Record<string, string>).authorization, "Bearer re_thu_877");
   const thu = JSON.parse(String(goi[0].init.body));
-  assert.equal(thu.from, "AiiGrow <moi@mail.aiilab.vn>");
+  assert.equal(thu.from, "AiiGrow <khong-tra-loi@aiicafe.vn>");
   assert.deepEqual(thu.to, ["ong.ba@vidu.vn"]);
   assert.match(thu.subject, /Mẹ Lan mời bạn vào Nhà Mẹ Lan trên AiiGrow/);
   assert.ok(thu.text.includes(r.body.lienKet), "thư có link mời");
@@ -67,7 +67,7 @@ test("mời qua email (có RESEND_API_KEY + MAIL_TU) ⇒ gửi thư Resend: ai m
   assert.equal(goi.length, 2);
 });
 
-test("thiếu RESEND_API_KEY / MAIL_TU ⇒ không gửi, lời mời vẫn tạo được; Resend báo lỗi / lỗi mạng ⇒ guiMail trả false, không ném", async () => {
+test("thiếu RESEND_API_KEY ⇒ không gửi, lời mời vẫn tạo được; Resend báo lỗi / lỗi mạng ⇒ guiMail trả false, không ném", async () => {
   delete process.env.RESEND_API_KEY;
   delete process.env.MAIL_TU;
   const tok = await dangKy("Ba Huy");
@@ -76,7 +76,7 @@ test("thiếu RESEND_API_KEY / MAIL_TU ⇒ không gửi, lời mời vẫn tạo
   assert.equal(r.status, 200, JSON.stringify(r.body));
   for (let i = 0; i < 50; i++) await new Promise((x) => setImmediate(x));
   assert.equal(goi.length, 0);
-  const env = { RESEND_API_KEY: "k", MAIL_TU: "a@b.vn" };
+  const env = { RESEND_API_KEY: "k", MAIL_TU: "Thử <a@b.vn>" };
   const t = thuMoi({ den: "x@vidu.vn", ai: "A <b>", nha: "", tenQuyen: "Như Ba Mẹ", lienKet: "https://x/moi?ma=1", taiApp: "https://x/tai", gio: 72 });
   assert.ok(t.html.includes("A &lt;b&gt;"), "thoát HTML tên người mời");
   traVe = () => new Response("bad", { status: 422 });

@@ -74,7 +74,7 @@ async function ketQuaMoi(fam: string, nguoi: string, id: string, ma: string, quy
   const lienKet = lienKetMoi(goc, ma);
   const ai = (await one<{ ten: string }>(`select ten from parents where id = $1`, [nguoi]))?.ten ?? "Ba Mẹ";
   const nha = (await one<{ ten: string }>(`select ten from families where id = $1`, [fam]))?.ten ?? "";
-  // #876: mời qua email ⇒ gửi thư mời (Resend, lib/mail.ts). Chạy nền: không chặn lời mời khi mail chậm; thiếu cấu hình thì chỉ cảnh báo.
+  // #876: mời qua email ⇒ gửi thư mời (Resend, lib/mail.ts). Chạy nền: không chặn lời mời khi mail chậm; thiếu RESEND_API_KEY thì chỉ cảnh báo.
   if (dinhDanh?.includes("@"))
     void guiMail(thuMoi({ den: dinhDanh, ai, nha, tenQuyen: TEN_QUYEN[quyen], lienKet, taiApp: `${goc.replace(/\/$/, "")}/tai`, gio: LOI_MOI_GIO })).catch(() => false);
   return { id, ma, lienKet, quyen, vai: quyen === "trong_giup" ? "xem" : "duyet", tenGoi, dinhDanh, het: new Date(het).toISOString(),

@@ -1,6 +1,6 @@
 // Gửi email qua Resend HTTP API (https://resend.com/docs/api-reference/emails/send-email) — fetch thẳng, không SDK.
-// Cấu hình qua env: RESEND_API_KEY (khoá gửi), MAIL_TU (địa chỉ gửi, vd «AiiGrow <moi@mail.aiilab.vn>»).
-// Thiếu env ⇒ không gửi, cảnh báo một lần, KHÔNG lỗi API (lời mời vẫn tạo được, người mời vẫn chia sẻ link được).
+// Cấu hình qua env: RESEND_API_KEY (khoá gửi), MAIL_TU (địa chỉ gửi; mặc định MAIL_TU_MAC_DINH — domain aiicafe.vn đã xác minh trên Resend).
+// Thiếu khoá ⇒ không gửi, cảnh báo một lần, KHÔNG lỗi API (lời mời vẫn tạo được, người mời vẫn chia sẻ link được).
 
 export type ThuGui = { den: string; tieuDe: string; html: string; text: string };
 type Fetch = typeof fetch;
@@ -9,13 +9,15 @@ let fetchMail: Fetch = (...a) => fetch(...a);
 /** Chỉ cho test: thay fetch (giả) — null ⇒ trả về fetch thật. */
 export const datFetchMail = (f: Fetch | null) => { fetchMail = f ?? ((...a) => fetch(...a)); };
 
+export const MAIL_TU_MAC_DINH = "AiiGrow <khong-tra-loi@aiicafe.vn>";
+
 let daCanhBao = false;
 
 /** → true khi Resend nhận thư; false khi chưa cấu hình / Resend từ chối / lỗi mạng (đã ghi log). Không ném lỗi. */
 export async function guiMail(thu: ThuGui, env: Record<string, string | undefined> = process.env): Promise<boolean> {
-  const khoa = env.RESEND_API_KEY?.trim(), tu = env.MAIL_TU?.trim();
-  if (!khoa || !tu) {
-    if (!daCanhBao) { daCanhBao = true; console.warn("[mail] Thiếu RESEND_API_KEY / MAIL_TU — bỏ qua gửi email"); }
+  const khoa = env.RESEND_API_KEY?.trim(), tu = env.MAIL_TU?.trim() || MAIL_TU_MAC_DINH;
+  if (!khoa) {
+    if (!daCanhBao) { daCanhBao = true; console.warn("[mail] Thiếu RESEND_API_KEY — bỏ qua gửi email"); }
     return false;
   }
   try {
