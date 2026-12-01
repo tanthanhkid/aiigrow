@@ -55,7 +55,8 @@ public static class KhoiDongTrongPhien
     private const uint CreateUnicodeEnvironment = 0x400, CreateNoWindow = 0;
 
     /// <summary>Chạy <paramref name="exe"/> trong phiên <paramref name="sessionId"/> bằng quyền chính người dùng đó. Ném lỗi có mã Win32 nếu thất bại.</summary>
-    public static void Chay(int sessionId, string exe)
+    /// <param name="thamSo">Tham số dòng lệnh (vd «--chay-lai» khi thay khay cũ sau cập nhật — #777).</param>
+    public static void Chay(int sessionId, string exe, string? thamSo = null)
     {
         if (!WTSQueryUserToken((uint)sessionId, out var token)) throw new Win32Exception(Marshal.GetLastWin32Error(), "WTSQueryUserToken");
         IntPtr env = IntPtr.Zero;
@@ -63,7 +64,7 @@ public static class KhoiDongTrongPhien
         {
             if (!CreateEnvironmentBlock(out env, token, false)) env = IntPtr.Zero;
             var si = new STARTUPINFO { cb = Marshal.SizeOf<STARTUPINFO>(), lpDesktop = @"winsta0\default" };
-            if (!CreateProcessAsUser(token, null, "\"" + exe + "\"", IntPtr.Zero, IntPtr.Zero, false, CreateUnicodeEnvironment | CreateNoWindow, env,
+            if (!CreateProcessAsUser(token, null, "\"" + exe + "\"" + (string.IsNullOrEmpty(thamSo) ? "" : " " + thamSo), IntPtr.Zero, IntPtr.Zero, false, CreateUnicodeEnvironment | CreateNoWindow, env,
                     Path.GetDirectoryName(exe), ref si, out var pi))
                 throw new Win32Exception(Marshal.GetLastWin32Error(), "CreateProcessAsUser");
             CloseHandle(pi.hThread); CloseHandle(pi.hProcess);

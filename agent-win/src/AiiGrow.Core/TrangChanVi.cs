@@ -1,0 +1,57 @@
+using System.Text.RegularExpressions;
+
+namespace AiiGrow.Core;
+
+/// <summary>
+/// #741 (test Nghi 01/12 trên 0.2.45): hộp tiếng Việt đã hiện, nhưng nền trình duyệt phía sau vẫn là trang lỗi tiếng Anh của chính sách URLBlocklist
+/// («Your organization doesn't allow…» / «This page has been blocked»). Chromium (Edge, Chrome, Cốc Cốc, Brave) KHÔNG có chính sách nào thay trang đó bằng
+/// trang tuỳ biến, và cài tiện ích ép buộc ngoài cửa hàng chỉ chạy trên máy domain — nên khay CHUYỂN tab đang bị chặn sang trang chặn tiếng Việt của AiiGrow
+/// trên máy chủ (máy chủ AiiGrow luôn nằm trong danh sách cho phép — WebPolicyKeys.Lap), rồi mới hiện hộp «Xin Ba Mẹ mở».
+/// THUẦN: không đụng giao diện / bàn phím.
+/// </summary>
+public static class TrangChanVi
+{
+    /// <summary>Đường trang chặn trên máy chủ (server/app/trang-chan/page.tsx; «/chan» là màn Chặn của app Ba Mẹ).</summary>
+    public const string Duong = "/trang-chan";
+
+    /// <summary>Địa chỉ trang chặn tiếng Việt cho <paramref name="mien"/> trên máy chủ <paramref name="mayChu"/>; thiếu / sai ⇒ null (khay giữ nền cũ, vẫn hiện hộp).</summary>
+    /// <param name="webChan">Danh sách chặn đang áp: Ba Mẹ chặn tên miền chứa máy chủ (vd aiilab.vn) ⇒ trang chặn cũng bị chặn — không chuyển (null).</param>
+    public static string? Url(string? mayChu, string? mien, IEnumerable<string>? webChan = null)
+    {
+        var m = WebPolicy.Sach(mien);
+        if (m == null || string.IsNullOrWhiteSpace(mayChu)) return null;
+        try
+        {
+            var goc = new Uri(ApiClient.NormalizeServer(mayChu));
+            if (goc.Scheme is not ("https" or "http")) return null;
+            var host = goc.Host.ToLowerInvariant();
+            foreach (var raw in webChan ?? Array.Empty<string>())
+            {
+                var c = (raw ?? "").Trim().ToLowerInvariant().TrimStart('*', '.');
+                if (c.Length > 0 && (host == c || host.EndsWith("." + c, StringComparison.Ordinal))) return null;
+            }
+            return $"{goc.Scheme}://{goc.Authority}{Duong}?trang={Uri.EscapeDataString(m)}";
+        }
+        catch (Exception e) when (e is UriFormatException or ApiException) { return null; }
+    }
+
+    /// <summary>Tiêu đề cửa sổ trình duyệt ĐANG tiền cảnh vẫn là trang lỗi chặn của <paramref name="mien"/> (tiêu đề = địa chỉ trang đó)? Chỉ khi đó mới gõ địa chỉ
+    /// vào thanh địa chỉ — bé đã chuyển sang cửa sổ / tab khác thì không đụng.</summary>
+    public static bool VanLaTrangChan(string? tieuDe, string? mien)
+    {
+        var m = (mien ?? "").Trim().ToLowerInvariant();
+        if (m.Length == 0) return false;
+        var s = TabDangXem.ChuanHoa(tieuDe).ToLowerInvariant();
+        var gach = s.IndexOf(" - ", StringComparison.Ordinal);
+        var duoi = gach > 0 ? s[(gach + 3)..].Trim() : "";
+        if (gach > 0) s = s[..gach];
+        // trang lỗi chặn đặt tiêu đề = ĐÚNG địa chỉ (sau nó chỉ còn tên hồ sơ trình duyệt); «tiktok.com - Google Search» là trang thật ⇒ không chuyển tab
+        if (duoi.Length > 0 && (duoi.Contains(" - ") || duoi.Length > 40 || TrangChanWeb.TrangThat.IsMatch(duoi))) return false;
+        s = Regex.Replace(s.Trim(), @"^[a-z][a-z0-9+.-]*://", "");
+        var cat = s.IndexOfAny(new[] { '/', '?', '#' });
+        if (cat >= 0) s = s[..cat];
+        s = Regex.Replace(s, @":\d+$", "");
+        if (s.Length == 0 || s.Contains(' ')) return false;
+        return s == m || s.EndsWith("." + m, StringComparison.Ordinal);
+    }
+}

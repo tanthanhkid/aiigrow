@@ -199,11 +199,52 @@ public sealed class AgentWorker : BackgroundService
     /// <summary>#739: khay chết (bé End task / sập) ⇒ dịch vụ bật lại trong phiên đang có người ngồi trước máy. Lỗi không làm hỏng vòng lặp chính.</summary>
     private DateTimeOffset _khayKiemLuc;
 
+    private readonly ThayKhayCu _thayKhayCu = new();
+
+    /// <summary>#777: dịch vụ bản mới thấy khay CŨ (tệp exe đã bị bộ cập nhật thay) ở mọi phiên ⇒ quá <see cref="ThayKhayCu.ChoTuChayLai"/> mà khay cũ
+    /// chưa tự chạy lại thì bật khay bản mới trong phiên đó («--chay-lai»: chờ khoá một bản) rồi kết thúc khay cũ — khay mới lên trong vài giây,
+    /// không chờ khay cũ tự quyết (trước đây tới ~10 phút khi bé đang có hộp, hoặc tới lần đăng nhập sau với khay bản cũ hơn).</summary>
+    private void ThayKhayCuNeuCo(string khay)
+    {
+        var ds = new List<KhayDangChay>();
+        foreach (var p in System.Diagnostics.Process.GetProcesses())
+        {
+            try
+            {
+                if (p.ProcessName.StartsWith(MotBanKhay.TienToTienTrinh, StringComparison.OrdinalIgnoreCase))
+                    ds.Add(new KhayDangChay(p.Id, p.SessionId, SessionHelper.ImagePath(p.Id), p.ProcessName));
+            }
+            catch { }
+            p.Dispose();
+        }
+        foreach (var k in _thayKhayCu.CanThay(DateTimeOffset.Now, ds, khay, _rt.DangGo, _rt.Evaluate(DateTimeOffset.Now)?.Locked == true))
+        {
+            try
+            {
+                KhoiDongTrongPhien.Chay(k.Phien, khay, "--chay-lai");   // Program.ThamSoChayLai của khay
+                // pid có thể đã về tay tiến trình khác (khay cũ vừa tự thoát) ⇒ kiểm lại đúng là khay cũ «.cu-» rồi mới kết thúc
+                bool daKetThuc = false;
+                using (var p = System.Diagnostics.Process.GetProcessById(k.Pid))
+                    if (ThayKhayCu.LaCu(new KhayDangChay(p.Id, p.SessionId, SessionHelper.ImagePath(p.Id), p.ProcessName), khay)) { p.Kill(); daKetThuc = p.WaitForExit(3000); }
+                _log.LogInformation("#777 Khay cũ (pid {pid}, phiên {phien}, {anh}) chưa tự chạy lại sau cập nhật — đã bật khay bản mới; khay cũ {kq}", k.Pid, k.Phien, k.Anh,
+                    daKetThuc ? "đã kết thúc" : "đã tự thoát / chưa thoát trong 3 giây");
+            }
+            catch (ArgumentException) { }   // khay cũ vừa tự thoát
+            catch (Exception e) when (e is not OperationCanceledException) { _log.LogWarning(e, "#777 Chưa thay được khay cũ (pid {pid}, phiên {phien})", k.Pid, k.Phien); }
+        }
+    }
+
     private void TuBatLaiKhay()
     {
         var bay = DateTimeOffset.Now;
         if ((bay - _khayKiemLuc).TotalSeconds < 4) return;   // không cần kiểm mỗi vòng
         _khayKiemLuc = bay;
+        try
+        {
+            var khayMoi = Path.Combine(AppContext.BaseDirectory, Paths.TrayExeName);
+            if (File.Exists(khayMoi)) ThayKhayCuNeuCo(khayMoi);
+        }
+        catch (Exception e) when (e is not OperationCanceledException) { _log.LogWarning(e, "#777 Lỗi khi xét khay cũ"); }
         try
         {
             var phien = SessionHelper.ActiveConsoleSession();

@@ -817,7 +817,7 @@ public sealed class AgentRuntime
     public string? TrangChanDangXem()
     {
         var (exe, tieuDe) = GetTabTienCanh();
-        return TabDangXem.LaTrinhDuyet(exe) ? TrangChanWeb.TimMien(tieuDe, WebChanDangAp, WebChoDangAp, WebChiChoPhepDangAp, WebMayChuDangAp) : null;
+        return TabDangXem.CoTrangChan(exe) ? TrangChanWeb.TimMien(tieuDe, WebChanDangAp, WebChoDangAp, WebChiChoPhepDangAp, WebMayChuDangAp) : null;
     }
 
     /// <summary>#771: (exe gốc, tiêu đề cửa sổ) tiền cảnh khay báo gần nhất.</summary>

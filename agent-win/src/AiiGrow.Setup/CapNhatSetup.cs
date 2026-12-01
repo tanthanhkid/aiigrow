@@ -38,7 +38,7 @@ internal static class CapNhatSetup
         catch { return null; }
     }
 
-    /// <summary>Không đóng/mở khay của ai (cả khi có giao diện): tệp khay đang chạy được đổi tên rồi chép bản mới, lần đăng nhập sau khay bản mới tự chạy.</summary>
+    /// <summary>Không đóng/mở khay của ai (cả khi có giao diện): tệp khay đang chạy được đổi tên rồi chép bản mới, dịch vụ bản mới thay khay cũ trong vài giây (#777 ThayKhayCu).</summary>
     /// <param name="imLang">Chạy từ dịch vụ (SYSTEM, không có màn hình) — chỉ để ghi log; hai đường chạy như nhau.</param>
     public static KetQuaCapNhat Chay(bool imLang) =>
         CapNhatMay.Chay(Paths.InstallDir, BanBoCai, new WindowsCapNhatOps(), buoc: m => Program.WriteLog((imLang ? "Cập nhật im lặng " : "Cập nhật ") + BanBoCai + ": " + m));
@@ -47,7 +47,7 @@ internal static class CapNhatSetup
     {
 
         // KHÔNG giết khay: khay chạy ở mọi tài khoản đang đăng nhập (cả phiên Con khi Ba Mẹ cập nhật từ tài khoản quản trị).
-        // Tệp khay đang chạy được đổi tên rồi chép bản mới (ChepDe); khay bản mới chạy ở lần đăng nhập sau, pipe không đổi nên khay cũ vẫn dùng được.
+        // Tệp khay đang chạy được đổi tên rồi chép bản mới (ChepDe); dịch vụ bản mới bật khay mới và kết thúc khay cũ trong vài giây (#777).
         public void DungDichVuVaKhay()
         {
             Shell.PowerShell($"try {{ Stop-Service -Name {Paths.ServiceName} -Force -ErrorAction Stop }} catch {{}}", 60000);
@@ -309,7 +309,7 @@ internal sealed class CapNhatForm : Form
         _nut.Enabled = true;
         _tieuDe.Text = kq.Ok ? "Đã cập nhật lên bản " + CapNhat.Hien(_ph.BanMoi) : "Chưa cập nhật được";
         _tieuDe.ForeColor = kq.Ok ? SetupForm.Chinh : SetupForm.Loi;
-        _loi.Text = kq.Ok ? "AiiGrow đang chạy bản mới. Ghép máy và luật của Ba Mẹ giữ nguyên. Biểu tượng khay bản mới hiện ở lần đăng nhập sau." : CauLoiCai.CapNhatLoi(kq);   // #689: nhật ký bước chỉ ở install.log
+        _loi.Text = kq.Ok ? "AiiGrow đang chạy bản mới. Ghép máy và luật của Ba Mẹ giữ nguyên. Biểu tượng khay chạy lại bằng bản mới trong ít giây." : CauLoiCai.CapNhatLoi(kq);   // #689: nhật ký bước chỉ ở install.log
         _nut.Controls.Clear();
         _nut.Controls.Add(Nut("Đóng", true, Close));
     }

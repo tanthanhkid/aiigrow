@@ -256,6 +256,43 @@ internal static class UI
         try { return p.MainModule?.FileName; } catch { return null; }
     }
 
+    // ------------------------------------------------------------------ #741: chuyển tab bị chặn sang trang chặn tiếng Việt
+    [StructLayout(LayoutKind.Sequential)] private struct KEYBDINPUT { public ushort wVk, wScan; public uint dwFlags, time; public IntPtr dwExtraInfo; }
+    [StructLayout(LayoutKind.Sequential)] private struct MOUSEINPUT { public int dx, dy; public uint mouseData, dwFlags, time; public IntPtr dwExtraInfo; }
+    [StructLayout(LayoutKind.Explicit)] private struct InputUnion { [FieldOffset(0)] public MOUSEINPUT mi; [FieldOffset(0)] public KEYBDINPUT ki; }
+    [StructLayout(LayoutKind.Sequential)] private struct INPUT { public uint type; public InputUnion u; }
+    [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint n, INPUT[] inputs, int size);
+    private const uint KEYEVENTF_KEYUP = 0x2, KEYEVENTF_UNICODE = 0x4;
+    private const ushort VK_CONTROL = 0x11, VK_L = 0x4C, VK_DELETE = 0x2E, VK_RETURN = 0x0D;
+
+    private static INPUT Phim(ushort vk, bool len) => new() { type = 1, u = new InputUnion { ki = new KEYBDINPUT { wVk = vk, dwFlags = len ? KEYEVENTF_KEYUP : 0 } } };
+    private static INPUT Chu(char c, bool len) => new() { type = 1, u = new InputUnion { ki = new KEYBDINPUT { wScan = c, dwFlags = KEYEVENTF_UNICODE | (len ? KEYEVENTF_KEYUP : 0) } } };
+    private static bool Gui(params INPUT[] ds) => ds.Length == 0 || SendInput((uint)ds.Length, ds, Marshal.SizeOf<INPUT>()) == ds.Length;
+
+    /// <summary>#741: tab tiền cảnh vẫn là trang lỗi chặn (tiếng Anh) của <paramref name="mien"/> ⇒ gõ <paramref name="url"/> (trang chặn tiếng Việt của AiiGrow)
+    /// vào thanh địa chỉ: Ctrl+L (Edge / Chrome / Cốc Cốc / Brave / Firefox đều đưa con trỏ vào thanh địa chỉ), chữ unicode (không qua bộ gõ tiếng Việt,
+    /// không đụng clipboard của bé), Delete bỏ phần gợi ý tự điền, Enter. Bé đã sang cửa sổ / tab khác ⇒ không làm gì, trả false. Gọi NGOÀI luồng giao diện.</summary>
+    public static bool ChuyenTabChan(string mien, string url)
+    {
+        try
+        {
+            var h = GetForegroundWindow();
+            if (h == IntPtr.Zero) return false;
+            var (id, _) = Foreground();
+            if (!AiiGrow.Core.TabDangXem.CoTrangChan(id) || !AiiGrow.Core.TrangChanVi.VanLaTrangChan(TieuDe(h), mien)) return false;
+            if (!Gui(Phim(VK_CONTROL, false), Phim(VK_L, false), Phim(VK_L, true), Phim(VK_CONTROL, true))) return false;
+            Thread.Sleep(150);   // thanh địa chỉ nhận tiêu điểm trước khi chữ tới
+            if (GetForegroundWindow() != h) return false;
+            var chu = new List<INPUT>(url.Length * 2);
+            foreach (var c in url) { chu.Add(Chu(c, false)); chu.Add(Chu(c, true)); }
+            if (!Gui(chu.ToArray())) return false;
+            Thread.Sleep(80);
+            if (GetForegroundWindow() != h) return false;
+            return Gui(Phim(VK_DELETE, false), Phim(VK_DELETE, true), Phim(VK_RETURN, false), Phim(VK_RETURN, true));
+        }
+        catch { return false; }
+    }
+
     private sealed record FgNho(int Pid, DateTime Bat, string Id, string Name);
     private static volatile FgNho? _fgNho;   // bất biến, thay nguyên khối ⇒ luồng nào đọc cũng không thấy nửa này nửa kia
 
@@ -263,7 +300,7 @@ internal static class UI
     /// Không phải trình duyệt ⇒ "" (không đưa tiêu đề app khác ra khỏi khay).</summary>
     public static string TieuDeTrinhDuyet(string appId)
     {
-        if (!AiiGrow.Core.TabDangXem.LaTrinhDuyet(appId)) return "";
+        if (!AiiGrow.Core.TabDangXem.CoTrangChan(appId)) return "";   // #741: cả Cốc Cốc (dịch vụ chỉ ghi lịch sử tab cho TrinhDuyet)
         try
         {
             var h = GetForegroundWindow();

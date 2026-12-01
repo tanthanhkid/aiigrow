@@ -10,7 +10,7 @@ const DEV = process.env.NODE_ENV === "development";
 // Thư mục trang / route Next ở server/app (trừ api) — lib/header-bao-mat-552.test.ts kiểm danh sách này khớp server/app.
 // Next so khớp `source` KHÔNG phân biệt hoa thường (/Admin vẫn nhận CSP trang Next dù trả SPA) ⇒ index.html của SPA còn mang CSP <meta>
 // script-src 'self' (scripts/build-app.mjs) — trình duyệt áp CẢ HAI chính sách, SPA không bao giờ chạy script nội tuyến.
-export const TRANG_NEXT = "tai|quay|admin|cai|chinh-sach-rieng-tu|_next|\\.well-known";
+export const TRANG_NEXT = "tai|quay|admin|cai|trang-chan|chinh-sach-rieng-tu|_next|\\.well-known";
 export const csp = (trangNext: boolean) => [
   "default-src 'self'",
   `script-src 'self'${trangNext ? " 'unsafe-inline'" : ""}${trangNext && DEV ? " 'unsafe-eval'" : ""}`,
