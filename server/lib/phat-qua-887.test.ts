@@ -90,3 +90,17 @@ test("Con không thuộc nhà ⇒ 404; huỷ phiếu chờ trao thường vẫn 
   assert.equal((await pt.huyPhieu(a.fam, r.phieu, a.bm)).goVay, 0);
   assert.equal(await v.soDu(a.con), 200);
 });
+
+test("con đang nợ cũ 10: phát ứng 20 rồi huỷ ⇒ chỉ gỡ đúng 20, nợ cũ 10 còn nguyên", async () => {
+  const { fam, bm, con, quaId } = await nha(0);
+  await ss.choVay(fam, con, 90, bm);   // con có 90 sao vay ⇒ nợ 90, sao tiêu được 90
+  const sao = await v.soDu(con);
+  assert.equal(sao, 90);
+  const r = await pt.phatQua(fam, quaId, con, bm);
+  assert.equal(r.ung, 10);
+  assert.equal((await ss.trangThaiSao(con)).no, 100);
+  const h = await pt.huyPhieu(fam, r.phieu, bm);
+  assert.equal(h.goVay, 10);
+  assert.equal((await ss.trangThaiSao(con)).no, 90);
+  assert.equal(await v.soDu(con), 90);
+});
