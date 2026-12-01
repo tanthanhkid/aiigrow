@@ -27,27 +27,28 @@ public static class ManChanView
         IReadOnlyCollection<string>? webCho, IReadOnlyCollection<string>? webChan = null)
     {
         if (!hopDanhSach) return true;
-        if (khoa || moHet || moCoi) return false;
+        if (moHet || moCoi) return false;
+        if (khoa && !dangChoBaMe) return false;   // hộp đang chờ Ba Mẹ trả lời giữ lại (màn khoá nằm trên) để bé thấy kết quả
         if (cheDo != null && !CheDoHieuLuc.LaChan(cheDo)) return false;   // về Giám sát: không chặn gì nữa
         if (hopWeb && !dangChoBaMe && webCho != null && !string.IsNullOrWhiteSpace(muc))
         {
             var m = muc.Trim().ToLowerInvariant();
-            if (m.StartsWith("www.", StringComparison.Ordinal)) m = m[4..];
             // Ba Mẹ đã cho trang này — và không có mục chặn nào cụ thể hơn mục cho (trình duyệt theo mục cụ thể nhất)
             if (DoKhop(m, webCho) > DoKhop(m, webChan)) return false;
         }
         return true;
     }
 
-    /// <summary>Độ dài mục khớp dài nhất của <paramref name="ds"/> với tên miền <paramref name="m"/> (đúng tên hoặc tên miền cha); không khớp ⇒ -1.</summary>
+    /// <summary>Độ dài mục khớp dài nhất của <paramref name="ds"/> với tên miền <paramref name="m"/>; không khớp ⇒ -1. Cùng cách khớp với dịch vụ khi tìm trang
+    /// chặn (TrangChanWeb.Khop): đúng tên / tên miền con; mục «www.x» chỉ phủ thêm đúng «x» (không nới sang m.x) — lệch cách khớp là hộp đóng rồi bật lại.</summary>
     private static int DoKhop(string m, IReadOnlyCollection<string>? ds)
     {
         var tot = -1;
         foreach (var c in ds ?? Array.Empty<string>())
         {
             var k = (c ?? "").Trim().ToLowerInvariant().TrimStart('*', '.');
-            if (k.StartsWith("www.", StringComparison.Ordinal)) k = k[4..];
-            if (k.Length > 0 && (m == k || m.EndsWith("." + k, StringComparison.Ordinal)) && k.Length > tot) tot = k.Length;
+            var khop = k.Length > 0 && (m == k || m.EndsWith("." + k, StringComparison.Ordinal) || (k.StartsWith("www.", StringComparison.Ordinal) && m == k[4..]));
+            if (khop && k.Length > tot) tot = k.Length;
         }
         return tot;
     }

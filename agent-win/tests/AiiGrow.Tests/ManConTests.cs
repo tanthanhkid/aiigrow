@@ -277,6 +277,7 @@ public class ManConTests
         Assert.False(HL(moHet: true));
         Assert.False(HL(moCoi: true));
         Assert.False(HL(khoa: true));                       // máy khoá: màn khoá thay hộp
+        Assert.True(HL(khoa: true, cho: true));             // hộp đang chờ Ba Mẹ trả lời giữ lại để bé thấy kết quả
         Assert.False(HL(cheDo: CheDoAgent.GiamSat));        // về Giám sát: không chặn gì
     }
 
@@ -297,6 +298,9 @@ public class ManConTests
         // mục chặn cụ thể hơn dưới tên miền được cho (mail.google.com chặn, google.com cho) ⇒ trình duyệt vẫn chặn ⇒ hộp giữ
         Assert.True(HL(web: true, muc: "mail.google.com", webCho: new[] { "google.com" }, webChan: new[] { "mail.google.com" }));
         Assert.False(HL(web: true, muc: "docs.google.com", webCho: new[] { "google.com" }, webChan: new[] { "mail.google.com" }));
+        // mục «www.youtube.com» chỉ phủ youtube.com, không nới sang m.youtube.com (cùng cách khớp với dịch vụ) ⇒ hộp m.youtube.com giữ
+        Assert.True(HL(web: true, muc: "m.youtube.com", webCho: new[] { "www.youtube.com" }));
+        Assert.False(HL(web: true, muc: "youtube.com", webCho: new[] { "www.youtube.com" }));
         // bé đã gửi lời xin: hộp tự báo «Ba Mẹ đã cho» — không đóng ngang
         Assert.True(HL(web: true, muc: "tiktok.com", cho: true, webCho: new[] { "tiktok.com" }));
     }
@@ -325,7 +329,12 @@ public class ManConTests
     public void ChayLaiKhay_MayDangKhoa_KhongChayLai()
     {
         // review #912: khay mới cần vài giây mới dựng lại màn khoá ⇒ không chạy lại khi máy đang khoá, kể cả quá ChoToiDa
-        Assert.False(ChayLaiKhay.Duoc(new[] { "LockForm" }, TimeSpan.FromHours(2)));
+        Assert.False(ChayLaiKhay.Duoc(new[] { "LockForm" }, TimeSpan.FromHours(2), khoa: true));
         Assert.False(ChayLaiKhay.Duoc(Array.Empty<string>(), TimeSpan.FromHours(2), khoa: true));
+        // màn «Hết sao» (LockForm chỉ báo, máy không khoá) không giữ khay cũ quá hạn
+        Assert.False(ChayLaiKhay.Duoc(new[] { "LockForm" }, TimeSpan.FromMinutes(1)));
+        Assert.True(ChayLaiKhay.Duoc(new[] { "LockForm" }, ChayLaiKhay.ChoToiDa));
+        Assert.True(ChayLaiKhay.CoHopGiu(new[] { "BlockedForm", "XinVayForm" }));
+        Assert.False(ChayLaiKhay.CoHopGiu(new[] { "BlockedForm", "ManPhu" }));
     }
 }

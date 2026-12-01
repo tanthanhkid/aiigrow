@@ -706,7 +706,7 @@ KichBan 'KB7b' "Tự cập nhật qua ban-moi lên $BanMoi2" {
   $il = Join-Path $DataDir 'install.log'
   $dong = if (Test-Path $il) { @(Get-Content $il -Encoding UTF8 | Where-Object { $_ -match 'chạy thử dịch vụ mới mất|chờ dịch vụ Running|khôi phục bản cũ' }) } else { @() }
   $thu = @($dong | Where-Object { $_ -match 'chạy thử dịch vụ mới mất' -and $_ -match [regex]::Escape($BanMoi2) })   # dòng của chính lượt lên $BanMoi2 (in bản exe mới)
-  $khoiPhuc = @($dong | Where-Object { $_ -match 'khôi phục bản cũ' -and $_ -match $BanMoi2 })
+  $khoiPhuc = @($dong | Where-Object { $_ -match 'khôi phục bản cũ' -and $_ -match [regex]::Escape($BanMoi2) })
   Dat '7.11' 'Cập nhật: chạy thử exe mới rồi mới bật dịch vụ, không khôi phục' ($thu.Count -gt 0 -and $khoiPhuc.Count -eq 0) (($dong | Select-Object -Last 4) -join ' | ')
   $tv = Get-ScheduledTask -TaskName 'AiiGrowCapNhat' -ErrorAction SilentlyContinue
   Log ("tác vụ AiiGrowCapNhat: {0} · kết quả lần chạy cuối {1}" -f $tv.State, ($tv | Get-ScheduledTaskInfo -ErrorAction SilentlyContinue).LastTaskResult)

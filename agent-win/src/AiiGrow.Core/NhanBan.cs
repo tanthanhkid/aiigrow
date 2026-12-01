@@ -24,7 +24,7 @@ public static class NhanBan
         catch { return null; }
     }
 
-    /// <summary>Chữ trên nhãn: «AiiGrow bản 0.2.43».</summary>
-    public static string Chu() =>
-        "AiiGrow bản " + Chon(TuCapNhat.BanHienTai(), DocTep(Path.Combine(Paths.InstallDir, Paths.TrayExeName)));
+    /// <summary>Chữ trên nhãn: «AiiGrow bản 0.2.43». <paramref name="ngan"/> (cột app, chỗ hẹp): chỉ bản đang chạy.</summary>
+    public static string Chu(bool ngan = false) =>
+        "AiiGrow bản " + (ngan ? TuCapNhat.BanHienTai().ToString(3) : Chon(TuCapNhat.BanHienTai(), DocTep(Path.Combine(Paths.InstallDir, Paths.TrayExeName))));
 }
