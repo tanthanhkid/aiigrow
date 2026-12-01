@@ -16,6 +16,7 @@ import { MucTieu, OIcon } from "@/lib/ui-bm3";
 import { mauCon, tenGoi } from "@/lib/hang-ngay";
 import { saoTu, VienSao } from "@/lib/so-sao";
 import { BONG, KHOI } from "@/lib/clay";
+import { TheRutLai } from "@/lib/rut-lai";
 import {
   Avt, BangTruot, BaoLoi, ChoTai, Nut, Chu, Dong, Icon, IconNet, M, Man, NhanMen, Nhom, useHoanTac, useLam, useTai,
 } from "@/lib/ui";
@@ -60,6 +61,7 @@ export default function CaiDat() {
   const tatTb = (d.tatTb ?? []).filter((x) => x !== "canh_bao").length;
   return (
     <Man tieuLon="Cả nhà" noi={noi} tai={tai} vongTai>
+      <TheRutLai />
       <MucTieu chu="Các con" />
       {/* thiết kế .cac-con: lưới 5 cột, avatar tròn 54 + tên 13/800 dưới (không thẻ, không số sao); «＋ Thêm con» avatar sáng nổi */}
       <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 8, paddingTop: 6 }}>

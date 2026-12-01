@@ -153,6 +153,8 @@ Object.assign(coBan, {
   "POST moi/dang-ky": { token: "tok-ba" }, "POST moi/nhan": { vai: "duyet" },
   // #877: nhà hiện tại của người nhận lời mời — mặc định có 1 bé + 1 máy, là người lớn duy nhất
   "GET moi/nha-cu": { soBe: 1, soMay: 1, soNguoiLon: 1, laNguoiLonDuyNhat: true, laChu: true, tenBe: ["Ken"], tenNha: "Nhà Mẹ Hoa" },
+  // #928: không nhận (từ chối) · rút lại trong 7 ngày (mặc định không có gì để rút)
+  "POST moi/tu-choi": { ok: true }, "GET moi/rut-lai": { rutLai: null }, "POST moi/rut-lai": { ok: true, kieu: "mang_theo" },
   "GET thong-bao": { chuaDoc: 3, caiDat: { yenLang: { bat: true, tu: "22:00", den: "06:30" }, tat: [] }, ds: [
     tbDong("e1", "nhiem_vu", `${KEN} vừa nộp 3 nhiệm vụ`, "Rửa chén · Đọc sách “Dế Mèn phiêu lưu ký” 50 trang · Tập thể dục 30 phút", 4, { so: 3, moi: true }),
     tbDong("e2", "yeu_cau", "Bill xin thêm 15 phút", "Đồng ý hoặc từ chối trong Chờ duyệt", 9, { con: "c2", moi: true }),
@@ -1040,8 +1042,14 @@ if (process.argv.includes("--giao-dien")) {
     M("thanh-vien (người lớn)", "/thanh-vien", "Mời Ba Huy rời nhà", { truoc: async () => { await di("/thanh-vien"); await doi("Ba Huy"); await bam("Ba Huy"); } }),
     M("moi (chưa có link)", "/moi", "Được người nhà mời?", { token: null }),
     M("moi (tạo tài khoản)", "/moi?ma=ABCD2345", "Vào nhà cùng Mẹ Lan", { token: null }),
-    M("moi (đã đăng nhập)", "/moi?ma=ABCD2345", "Mang các bé theo vào nhà mới"),
-    M("moi-vao (bỏ nhà cũ · #877)", "/moi/vao?ma=ABCD2345", "Không hoàn tác được", { truoc: async () => { await di("/moi/vao?ma=ABCD2345"); await doi("Bỏ nhà cũ"); await bam("Bỏ nhà cũ"); } }),
+    M("moi (đã đăng nhập)", "/moi?ma=ABCD2345", "Không nhận, ở lại nhà của tôi"),
+    M("moi-vao (bỏ nhà cũ còn máy · #877)", "/moi/vao?ma=ABCD2345", "Còn máy đã ghép", { truoc: async () => { await di("/moi/vao?ma=ABCD2345"); await doi("Bỏ nhà cũ"); await bam("Bỏ nhà cũ"); } }),
+    // #928: chọn «Mang các bé theo» ⇒ «Vào nhà cùng …» ⇒ bảng cảnh báo nguyên văn; «Bỏ nhà cũ» (không máy) ⇒ bảng xác nhận xoá
+    M("moi-vao (cảnh báo mang các bé theo · #928)", "/moi/vao?ma=ABCD2345", "sẽ thấy và quản lý được 1 bé", { truoc: async () => { await di("/moi/vao?ma=ABCD2345");
+      await doi("Mang các bé theo"); await bam("Mang các bé theo"); await sleep(200); await bam("Vào nhà cùng Mẹ Lan"); } }),
+    M("moi-vao (xác nhận bỏ nhà cũ · #928)", "/moi/vao?ma=ABCD2345", "sẽ bị xoá", { kb: { "GET moi/nha-cu": { soBe: 1, soMay: 0, soNguoiLon: 1, laNguoiLonDuyNhat: true, laChu: true, tenBe: ["Ken"], tenNha: "Nhà Mẹ Hoa" } },
+      truoc: async () => { await di("/moi/vao?ma=ABCD2345"); await doi("Bỏ nhà cũ"); await bam("Bỏ nhà cũ"); await sleep(200); await bam("Vào nhà cùng Mẹ Lan"); } }),
+    M("bm-cai-dat (về lại nhà cũ · #928)", "/cai-dat", "Đổi ý? Về lại nhà cũ", { kb: { "GET moi/rut-lai": { rutLai: { kieu: "mang_theo", tenNhaCu: "Nhà Mẹ Hoa", soBe: 1, soMay: 1, hetLuc: luc(-6000), conNgay: 5 } } } }),
     M("moi-vao (nhà cũ còn người lớn · #877)", "/moi/vao?ma=ABCD2345", "Bạn chỉ rời nhà cũ", { kb: { "GET moi/nha-cu": { soBe: 2, soMay: 1, soNguoiLon: 2, laNguoiLonDuyNhat: false, laChu: true, tenBe: ["Ken", "Bill"], tenNha: "Nhà Mẹ Hoa" } } }),
     M("moi (mã hết hạn)", "/moi?ma=ABCD2345", "Lời mời đã hết hạn", { token: null, kb: { "GET moi/ABCD2345": { status: 410, body: { error: "ma_moi_het_han", message: "Mã mời đã quá 72 giờ — xin người mời mã mới" } } } }),
     M("moi (link không đúng · #876)", "/moi?ma=ABCD2345", "Link mời không đúng", { token: null, kb: { "GET moi/ABCD2345": { status: 404, body: { error: "ma_moi_sai", message: "Link mời không đúng" } } } }),
@@ -1393,6 +1401,43 @@ await kichBan("Người được mời mở link ⇒ thấy nhà mời ⇒ số 
   xet(await doi(HOM_NAY_TAI), "vào trang Hôm nay");
   xet(nhatKy.some((x) => x.d === "moi/dang-ky" && x.body?.ma === "ABCD2345" && x.body?.otp === "482017" && x.body?.ten === "Ba Huy" && x.body?.dinhDanh === "0912345678"),
     "gửi link mời + OTP + tên gọi điền sẵn");
+});
+
+await kichBan("#928 Nhận lời mời khi đã có nhà: xem trước số bé / máy, mặc định «Không nhận» ⇒ từ chối, nhà giữ nguyên", async () => {
+  await di("/moi/vao?ma=ABCD2345");
+  xet(await doi("Nhà của bạn đang có 1 bé, 1 máy"), "xem trước số bé, số máy");
+  xet(await coChon('[role="radio"][aria-checked="true"]') && await doi("Không nhận, ở lại nhà của tôi"), "mặc định «Không nhận»");
+  await bam("Không nhận, ở lại nhà của tôi");
+  xet(await choGoi((x) => x.d === "moi/tu-choi" && x.body?.ma === "ABCD2345"), "POST moi/tu-choi");
+  xet(!nhatKy.some((x) => x.d === "moi/nhan"), "không nhận lời mời");
+});
+
+await kichBan("#928 «Mang các bé theo»: bảng cảnh báo trước khi nhận, «Quay lại» không gửi; xác nhận ⇒ moi/nhan huong mang_theo", async () => {
+  await di("/moi/vao?ma=ABCD2345");
+  await doi("Mang các bé theo");
+  await bam("Mang các bé theo");
+  await sleep(200);
+  await bam("Vào nhà cùng Mẹ Lan");
+  xet(await doi("Người trong nhà Nhà Mẹ Lan sẽ thấy và quản lý được 1 bé"), "cảnh báo nguyên văn");
+  xet(await doi("Chỉ hợp khi hai người là bố mẹ của cùng các bé"), "ghi chú bố mẹ của cùng các bé");
+  await bam("Quay lại");
+  await sleep(300);
+  xet(!nhatKy.some((x) => x.d === "moi/nhan"), "«Quay lại» không gửi");
+  await bam("Vào nhà cùng Mẹ Lan");
+  await doi("Đổi ý thì rút lại được trong 7 ngày");
+  await bam("Mang các bé theo");
+  xet(await choGoi((x) => x.d === "moi/nhan" && x.body?.huong === "mang_theo"), "POST moi/nhan huong mang_theo");
+});
+
+await kichBan("#928 Cả nhà: «Về lại nhà cũ» trong 7 ngày ⇒ hỏi lại ⇒ POST moi/rut-lai", async () => {
+  kb["GET moi/rut-lai"] = { rutLai: { kieu: "mang_theo", tenNhaCu: "Nhà Mẹ Hoa", soBe: 1, soMay: 1, hetLuc: luc(-6000), conNgay: 5 } };
+  await di("/cai-dat");
+  xet(await doi("Còn 5 ngày để về lại như trước"), "thẻ rút lại có số ngày");
+  await bam("Về lại nhà cũ");
+  xet(await doi("Về lại «Nhà Mẹ Hoa»?"), "hỏi lại");
+  xet(!nhatKy.some((x) => x.d === "moi/rut-lai" && x.m === "POST"), "chưa gửi khi mới mở hộp");
+  await bam("Về lại nhà cũ");
+  xet(await choGoi((x) => x.d === "moi/rut-lai" && x.m === "POST"), "POST moi/rut-lai");
 });
 
 await kichBan("Thông báo: chuông có số ⇒ danh sách gộp ⇒ đánh dấu đã đọc ⇒ bấm tới Chờ duyệt", async () => {
