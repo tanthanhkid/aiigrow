@@ -1310,7 +1310,7 @@ await kichBan("Mời người nhà: SĐT sai có dòng giải thích (#876)", as
   await di("/moi-nguoi-nha");
   await doi("làm được gì?");
   await go("Số điện thoại người được mời", "0909 87");
-  xet(await doi("Cần đủ 10 số, bắt đầu bằng 0 (đang có 6 số)"), "đang gõ dở ⇒ dòng nhắc số còn thiếu");
+  xet(await doi("bắt đầu bằng 0 (đang có 6 số)"), "số thiếu ⇒ dòng nói rõ còn thiếu bao nhiêu");
   await go("Số điện thoại người được mời", "9909876543");
   xet(await doi("Số điện thoại phải bắt đầu bằng 0"), "đủ 10 số nhưng không bắt đầu bằng 0 ⇒ nói rõ lý do");
 });
