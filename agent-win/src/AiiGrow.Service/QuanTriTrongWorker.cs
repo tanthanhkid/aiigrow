@@ -3,14 +3,14 @@ using AiiGrow.Core;
 namespace AiiGrow.Service;
 
 /// <summary>
-/// #860: mỗi 5 phút đọc tài khoản quản trị của máy (rẻ, không thử đăng nhập) và tính danh sách tài khoản quản trị chưa có mật khẩu
+/// #860 (+#857 góp ý Nghi): mỗi phút đọc tài khoản quản trị của máy (rẻ, không thử đăng nhập) và tính danh sách tài khoản quản trị chưa có mật khẩu
 /// (QuanTriTrong.cs) ⇒ <see cref="AgentRuntime.QuanTriTrong"/> (status.quanTriTrong của dong-bo + TrayState cho khay).
 /// Thử mật khẩu trống chỉ khi tới hạn (QuanTriTrong.DenHanKiem: tài khoản đang trống 5 phút/lần — không tính lần sai; đã có mật khẩu 6 giờ/lần),
 /// mốc thử lưu ở C:\ProgramData\AiiGrow\quan-tri-trong.json ⇒ dịch vụ khởi động lại không thử thêm, không đẩy tài khoản Ba Mẹ tới ngưỡng khoá.
 /// </summary>
 public sealed class QuanTriTrongWorker : BackgroundService
 {
-    private static readonly TimeSpan Nhip = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan Nhip = QuanTriTrong.NhipDoc;
     private readonly ILogger<QuanTriTrongWorker> _log;
     private readonly AgentRuntime _rt;
     private Dictionary<string, LuotKiemQuanTri>? _so;
@@ -21,7 +21,7 @@ public sealed class QuanTriTrongWorker : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         if (!OperatingSystem.IsWindows()) return;
-        try { await Task.Delay(TimeSpan.FromSeconds(20), ct); } catch (OperationCanceledException) { return; }
+        try { await Task.Delay(QuanTriTrong.ChoLuotDau, ct); } catch (OperationCanceledException) { return; }
         while (!ct.IsCancellationRequested)
         {
             try { MotLuot(DateTimeOffset.UtcNow); }
@@ -46,6 +46,8 @@ public sealed class QuanTriTrongWorker : BackgroundService
 
         var cu = _rt.QuanTriTrong;
         _rt.QuanTriTrong = moi;
+        // #857: mỗi lượt một dòng log (trước đây im lặng ~40 phút, không biết kiểm chạy chưa) — chỉ số lượng, không tên
+        _log.LogInformation("Kiểm tài khoản quản trị: {qt} quản trị đang bật, {trong} chưa có mật khẩu{dau}", _rt.TenQuanTri.Count, moi.Count, cu == null ? " (lượt đầu sau khi dịch vụ chạy)" : "");
         if (cu == null || !cu.SequenceEqual(moi, StringComparer.Ordinal))
         {
             // tên tài khoản là dữ liệu máy Ba Mẹ — log cục bộ ghi số lượng, không ghi tên

@@ -86,6 +86,20 @@ public class QuanTriTrongTests
     }
 
     [Fact]
+    public void TaiKhoanMoiTao_ThuNgayLuotDocKeTiep_KhongChoSau6Gio()
+    {
+        // #857: Nghi tạo TK quản trị không mật khẩu giữa hai lượt đọc ⇒ lượt 1 phút sau phải thấy (mốc theo khoá tài khoản mới)
+        var k = new KiemGia("Moi");
+        var so = new Dictionary<string, LuotKiemQuanTri>();
+        Assert.Empty(QuanTriTrong.Tinh(new[] { Tk("BaMe") }, so, k.Kiem, T0));
+        var kq = QuanTriTrong.Tinh(new[] { Tk("BaMe"), Tk("Moi", 1002) }, so, k.Kiem, T0 + QuanTriTrong.NhipDoc);
+        Assert.Equal(new[] { "Moi" }, kq);
+        Assert.True(QuanTriTrong.NhipDoc <= TimeSpan.FromMinutes(1));
+        Assert.True(QuanTriTrong.ChoLuotDau <= TimeSpan.FromSeconds(10));
+        Assert.True(NhacQuanTriView.ChoPhienOn <= TimeSpan.FromMinutes(1));
+    }
+
+    [Fact]
     public void DangTrong_KiemLaiDay_DatMatKhauXongThiHetBao()
     {
         var k = new KiemGia("BaMe");

@@ -37,6 +37,11 @@ public sealed class LuotKiemQuanTri
 /// </remarks>
 public static class QuanTriTrong
 {
+    /// <summary>#857: đọc danh sách tài khoản mỗi phút (rẻ, không thử đăng nhập) — tài khoản quản trị mới tạo (khoá mốc chưa có) được thử ngay lượt sau;
+    /// trước là 5 phút + chờ 20 giây, thêm dịch vụ khởi động lại thì tới ~40 phút mới thấy.</summary>
+    public static readonly TimeSpan NhipDoc = TimeSpan.FromMinutes(1);
+    /// <summary>Chờ sau khi dịch vụ chạy rồi kiểm LƯỢT ĐẦU (cấu hình + ghép máy đã nạp).</summary>
+    public static readonly TimeSpan ChoLuotDau = TimeSpan.FromSeconds(5);
     public static readonly TimeSpan KiemLaiKhiTrong = TimeSpan.FromMinutes(5);
     public static readonly TimeSpan KiemLaiKhiCoMatKhau = TimeSpan.FromHours(6);
 
