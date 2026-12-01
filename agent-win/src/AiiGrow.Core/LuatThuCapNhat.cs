@@ -24,11 +24,18 @@ public sealed record LanThuCapNhat(string Ban, DateTimeOffset Luc, int SoLan, bo
 /// sau lúc giao — bộ cài dừng dịch vụ rồi khôi phục).</summary>
 public static class LuatThuCapNhat
 {
+    /// <summary>#854: dịch vụ bản mới khởi động chậm (máy ảo / ổ đĩa chậm, AppLocker + Sentry nạp lần đầu) quá 60 giây vẫn là bình thường —
+    /// «Start-Service» hết giờ ở 60 giây làm cập nhật hỏng rồi khôi phục bản cũ, dịch vụ dừng ~15 phút. Chờ tới 3 phút cho lệnh chạy và 3 phút cho trạng thái Running.</summary>
+    public static readonly TimeSpan ChoLenhChayDichVu = TimeSpan.FromMinutes(3);
+    public static readonly TimeSpan ChoDichVuRunning = TimeSpan.FromMinutes(3);
+
     /// <summary>Trần thời gian tác vụ bộ cài (ExecutionTimeLimit 30 phút) — trong khoảng này lần thử trước có thể còn đang chạy.</summary>
     public static readonly TimeSpan ChoBoCai = TimeSpan.FromMinutes(30);
     public static readonly TimeSpan ChanCung = TimeSpan.FromHours(24);
 
-    public static TimeSpan Nghi(int soLan) => soLan <= 1 ? TimeSpan.FromHours(1) : soLan == 2 ? TimeSpan.FromHours(4) : TimeSpan.FromHours(24);
+    /// <remarks>#854 (Nghi test 0.2.42 → 0.2.43: mất cả giờ vì lần đầu lỗi rồi nghỉ 1 giờ): nghỉ ngắn lại 10 phút → 30 phút → 4 giờ.
+    /// Mỗi lần thử là một lượt dừng dịch vụ + khôi phục bản cũ (vài phút), không đốt băng thông — bộ cài đã tải sẵn trên máy.</remarks>
+    public static TimeSpan Nghi(int soLan) => soLan <= 1 ? TimeSpan.FromMinutes(10) : soLan == 2 ? TimeSpan.FromMinutes(30) : TimeSpan.FromHours(4);
 
     /// <summary>Bản <paramref name="ban"/> đang trong thời gian nghỉ ⇒ không giao bộ cài lượt này. Đồng hồ bị lùi (tuổi âm) ⇒ coi như chưa thử.
     /// <paramref name="boCaiDaXong"/>: đã biết bộ cài lượt trước chạy xong (dịch vụ khởi động lại sau lúc giao) ⇒ «Cập nhật ngay» không phải chờ.</summary>
@@ -39,7 +46,9 @@ public static class LuatThuCapNhat
         if (tuoi < TimeSpan.Zero) return false;
         if (t.ChanCung) return tuoi < ChanCung;
         if (epHoi && boCaiDaXong) return false;
-        return tuoi < (epHoi ? ChoBoCai : Nghi(t.SoLan));
+        if (epHoi) return tuoi < ChoBoCai;
+        // chưa biết bộ cài lượt trước đã xong ⇒ vẫn có thể đang chạy (trần 30 phút): không giao bộ cài thứ hai song song
+        return tuoi < (boCaiDaXong ? Nghi(t.SoLan) : TimeSpan.FromTicks(Math.Max(Nghi(t.SoLan).Ticks, ChoBoCai.Ticks)));
     }
 
     /// <summary>Còn bao lâu hết nghỉ (tối thiểu 1 phút) — vòng kiểm thức đúng lúc hết nghỉ, không hỏi manifest mỗi 15 phút suốt 24 giờ.</summary>

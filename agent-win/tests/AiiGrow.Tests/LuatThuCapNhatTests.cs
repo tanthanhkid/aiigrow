@@ -22,24 +22,37 @@ public class LuatThuCapNhatTests
     }
 
     [Fact]
-    public void LoiMotLan_ThuLaiSauMotGio_KhongPhai24Gio()
+    public void LoiMotLan_ThuLaiSau10Phut_KhongPhai24Gio()
     {
         var lan1 = LuatThuCapNhat.LanMoi(null, "0.2.34", T0);
         Assert.Equal(1, lan1.SoLan);
-        Assert.True(LuatThuCapNhat.DangNghi(lan1, "0.2.34", T0.AddMinutes(59)));
-        Assert.False(LuatThuCapNhat.DangNghi(lan1, "0.2.34", T0.AddMinutes(61)));     // trước đây: chặn tới T0 + 24 giờ
-        var lan2 = LuatThuCapNhat.LanMoi(lan1, "0.2.34", T0.AddHours(1));
+        Assert.True(LuatThuCapNhat.DangNghi(lan1, "0.2.34", T0.AddMinutes(9), boCaiDaXong: true));
+        Assert.False(LuatThuCapNhat.DangNghi(lan1, "0.2.34", T0.AddMinutes(11), boCaiDaXong: true));
+        Assert.True(LuatThuCapNhat.DangNghi(lan1, "0.2.34", T0.AddMinutes(11)));      // chưa biết bộ cài xong ⇒ chờ hết ChoBoCai 30 phút, không giao bộ cài thứ hai
+        Assert.False(LuatThuCapNhat.DangNghi(lan1, "0.2.34", T0.AddMinutes(31)));     // trước đây: chặn tới T0 + 24 giờ
+        var lan2 = LuatThuCapNhat.LanMoi(lan1, "0.2.34", T0.AddMinutes(11));
         Assert.Equal(2, lan2.SoLan);
-        Assert.True(LuatThuCapNhat.DangNghi(lan2, "0.2.34", T0.AddHours(4)));
-        Assert.False(LuatThuCapNhat.DangNghi(lan2, "0.2.34", T0.AddHours(5.1)));
-        var lan3 = LuatThuCapNhat.LanMoi(lan2, "0.2.34", T0.AddHours(6));
-        Assert.True(LuatThuCapNhat.DangNghi(lan3, "0.2.34", T0.AddHours(29)));
-        Assert.False(LuatThuCapNhat.DangNghi(lan3, "0.2.34", T0.AddHours(31)));
+        Assert.True(LuatThuCapNhat.DangNghi(lan2, "0.2.34", T0.AddMinutes(11 + 29), boCaiDaXong: true));
+        Assert.False(LuatThuCapNhat.DangNghi(lan2, "0.2.34", T0.AddMinutes(11 + 31), boCaiDaXong: true));
+        var lan3 = LuatThuCapNhat.LanMoi(lan2, "0.2.34", T0.AddHours(1));
+        Assert.True(LuatThuCapNhat.DangNghi(lan3, "0.2.34", T0.AddHours(1 + 3.9), boCaiDaXong: true));
+        Assert.False(LuatThuCapNhat.DangNghi(lan3, "0.2.34", T0.AddHours(1 + 4.1), boCaiDaXong: true));
         // bản khác ⇒ đếm lại từ đầu, không bị nghỉ
-        Assert.False(LuatThuCapNhat.DangNghi(lan3, "0.2.35", T0.AddHours(7)));
+        Assert.False(LuatThuCapNhat.DangNghi(lan3, "0.2.35", T0.AddHours(2)));
         Assert.Equal(1, LuatThuCapNhat.LanMoi(lan3, "0.2.35", T0).SoLan);
         // đồng hồ bị lùi ⇒ coi như chưa thử
         Assert.False(LuatThuCapNhat.DangNghi(lan1, "0.2.34", T0.AddMinutes(-5)));
+    }
+
+    [Fact]
+    public void ChoDichVuKhoiDong_DuLauChoMayCham()
+    {
+        // #854: 60 giây là quá ngắn (hai lần «hết thời gian chờ» rồi khôi phục bản cũ)
+        Assert.True(LuatThuCapNhat.ChoLenhChayDichVu >= TimeSpan.FromMinutes(3));
+        Assert.True(LuatThuCapNhat.ChoDichVuRunning >= TimeSpan.FromMinutes(3));
+        // tổng một lần thử hỏng (chờ lệnh + chờ Running) vẫn nằm trong trần tác vụ bộ cài
+        Assert.True(LuatThuCapNhat.ChoLenhChayDichVu + LuatThuCapNhat.ChoDichVuRunning < LuatThuCapNhat.ChoBoCai);
+        Assert.True(LuatThuCapNhat.Nghi(1) <= TimeSpan.FromMinutes(10));
     }
 
     [Fact]

@@ -82,19 +82,20 @@ internal static class CapNhatSetup
 
         public void ChayDichVuVaKhay()
         {
-            var r = Shell.PowerShell($"Start-Service -Name {Paths.ServiceName}", 60000);
+            var r = Shell.PowerShell($"Start-Service -Name {Paths.ServiceName}", (int)LuatThuCapNhat.ChoLenhChayDichVu.TotalMilliseconds);
             if (!r.Ok) throw new InvalidOperationException("không chạy được dịch vụ: " + r.Error);
             Installer.SetTrayAndNotice();
         }
 
         public bool DichVuDangChay()
         {
-            for (int i = 0; i < 20; i++)
+            var han = Stopwatch.StartNew();
+            do
             {
                 var r = Shell.PowerShell($"(Get-Service -Name {Paths.ServiceName}).Status", 15000);
                 if (r.Ok && r.Output.Trim().Equals("Running", StringComparison.OrdinalIgnoreCase)) return true;
-                Thread.Sleep(1000);
-            }
+                Thread.Sleep(2000);
+            } while (han.Elapsed < LuatThuCapNhat.ChoDichVuRunning);
             return false;
         }
 
