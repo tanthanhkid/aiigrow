@@ -220,7 +220,9 @@ type LoiMoi = { id: string; family_id: string; vai: string; ten_goi: string; ngu
   dinh_danh: string | null };
 
 function kiemLoiMoi(m: LoiMoi | undefined): asserts m is LoiMoi {
-  if (!m || m.huy_luc) throw new LoiNghiepVu("ma_moi_sai", "Lời mời không còn — nhờ người mời gửi lại", 404);
+  // Mã lỗi phân biệt để app nói rõ lý do (#876): link không có thật (không lộ gì về nhà nào) / đã huỷ / đã dùng / hết hạn
+  if (!m) throw new LoiNghiepVu("ma_moi_sai", "Link mời không đúng — nhờ người mời gửi lại link", 404);
+  if (m.huy_luc) throw new LoiNghiepVu("ma_moi_da_huy", "Lời mời này đã bị huỷ — nhờ người mời gửi lời mời mới", 410);
   if (m.dung_luc) throw new LoiNghiepVu("ma_moi_da_dung", "Lời mời này đã được nhận — nhờ người mời gửi lời mời mới", 409);
   if (new Date(m.het) < new Date()) throw new LoiNghiepVu("ma_moi_het_han", `Lời mời đã quá ${LOI_MOI_GIO} giờ — nhờ người mời bấm «Gửi lại»`, 410);
 }

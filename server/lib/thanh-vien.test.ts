@@ -89,8 +89,9 @@ test("lời mời: hết hạn 72 giờ ⇒ «Gửi lại» ra link mới (link 
   // mời lại đúng email đó ⇒ lời mời cũ huỷ, chỉ còn một
   const b = (await m("thanh-vien/moi", { tok: hoa, body: { dinhDanh: "BA@vidu.vn", quyen: "ba_me" } })).body;
   assert.deepEqual((await m("thanh-vien", { tok: hoa })).body.loiMoi.map((x: any) => [x.id, x.quyen]), [[b.id, "ba_me"]]);
-  assert.equal((await m(`moi/${lai.ma}`)).body.error, "ma_moi_sai");
+  assert.equal((await m(`moi/${lai.ma}`)).body.error, "ma_moi_da_huy");
   assert.equal((await m(`thanh-vien/moi/${b.id}/huy`, { tok: hoa, body: {} })).status, 200);
+  { const r = await m(`moi/${b.ma}`); assert.deepEqual([r.status, r.body.error], [410, "ma_moi_da_huy"], "Ba Mẹ bấm «Huỷ lời mời» ⇒ link cũ báo đã huỷ (#876)"); }
   assert.equal((await m(`thanh-vien/moi/${b.id}/gui-lai`, { tok: hoa, body: {} })).status, 404, "đã huỷ thì không gửi lại");
   // mời chính mình / người đã trong nhà
   const toi = (await m("toi", { tok: hoa })).body.baMe.dinhDanh;

@@ -1036,7 +1036,11 @@ if (process.argv.includes("--giao-dien")) {
     M("moi (đã đăng nhập)", "/moi?ma=ABCD2345", "Mang các bé theo vào nhà mới"),
     M("moi-vao (bỏ nhà cũ · #877)", "/moi/vao?ma=ABCD2345", "Không hoàn tác được", { truoc: async () => { await di("/moi/vao?ma=ABCD2345"); await doi("Bỏ nhà cũ"); await bam("Bỏ nhà cũ"); } }),
     M("moi-vao (nhà cũ còn người lớn · #877)", "/moi/vao?ma=ABCD2345", "Bạn chỉ rời nhà cũ", { kb: { "GET moi/nha-cu": { soBe: 2, soMay: 1, soNguoiLon: 2, laNguoiLonDuyNhat: false, laChu: true, tenBe: ["Ken", "Bill"], tenNha: "Nhà Mẹ Hoa" } } }),
-    M("moi (mã hết hạn)", "/moi?ma=ABCD2345", "quá 72 giờ", { token: null, kb: { "GET moi/ABCD2345": { status: 410, body: { error: "ma_moi_het_han", message: "Mã mời đã quá 72 giờ — xin người mời mã mới" } } } }),
+    M("moi (mã hết hạn)", "/moi?ma=ABCD2345", "Lời mời đã hết hạn", { token: null, kb: { "GET moi/ABCD2345": { status: 410, body: { error: "ma_moi_het_han", message: "Mã mời đã quá 72 giờ — xin người mời mã mới" } } } }),
+    M("moi (link không đúng · #876)", "/moi?ma=ABCD2345", "Link mời không đúng", { token: null, kb: { "GET moi/ABCD2345": { status: 404, body: { error: "ma_moi_sai", message: "Link mời không đúng" } } } }),
+    M("moi (đã huỷ · #876)", "/moi?ma=ABCD2345", "Lời mời đã bị huỷ", { token: null, kb: { "GET moi/ABCD2345": { status: 410, body: { error: "ma_moi_da_huy", message: "Lời mời này đã bị huỷ" } } } }),
+    M("moi (đã dùng · #876)", "/moi?ma=ABCD2345", "Đăng nhập để vào nhà", { token: null, kb: { "GET moi/ABCD2345": { status: 409, body: { error: "ma_moi_da_dung", message: "Lời mời này đã được nhận" } } } }),
+    M("moi-vao (link hết hạn · #876)", "/moi/vao?ma=ABCD2345", "Nhờ người mời bấm «Gửi lại»", { kb: { "GET moi/ABCD2345": { status: 410, body: { error: "ma_moi_het_han", message: "Lời mời đã quá 72 giờ" } } } }),
     M("moi-vao", "/moi/vao?ma=ABCD2345", "Mẹ Lan"),
     // #876: banner nổi «<Người mời> mời bạn vào nhà …» trên màn chính khi có lời mời chờ gửi tới SĐT / email của mình
     M("hom-nay (banner lời mời · #876)", "/hom-nay", "mời bạn vào nhà Nhà Mẹ Lan trên AiiGrow", { kb: { "GET moi/cho-toi": { ds: [{ id: "m1", tenGiaDinh: "Nhà Mẹ Lan", nguoiMoi: "Mẹ Lan", quyen: "ba_me", tenQuyen: "Ba Mẹ", tenGoi: "", tenCon: ["An"], het: "2026-12-01T00:00:00.000Z", moiLuc: "2026-11-28T00:00:00.000Z" }] } } }),
@@ -1324,6 +1328,22 @@ await kichBan("Lời mời chờ ⇒ «Gửi lại» tạo link mới ⇒ màn �
   xet(await doi("Gửi link cho Ông ngoại qua Zalo") && await doi("Sao chép link"), "màn «Gửi lại» có gửi link Zalo + «Sao chép link» (#876)");
   await bam("Huỷ lời mời");
   xet(await choGoi((x) => x.d === "thanh-vien/moi/lm1/huy" && x.m === "POST"), "«Huỷ lời mời» gọi huy");
+});
+
+await kichBan("Cả nhà: dòng «Đang chờ» có «Huỷ lời mời» ngay trên dòng ⇒ hộp hỏi lại ⇒ huỷ thật (#876)", async () => {
+  await di("/cai-dat");
+  await doi("Ông ngoại");
+  xet(await coChon('[aria-label="Huỷ lời mời Ông ngoại"]'), "dòng chờ có nút «Huỷ lời mời»");
+  await bamChon('[aria-label="Huỷ lời mời Ông ngoại"]');
+  xet(await doi("Huỷ lời mời Ông ngoại?") && await doi("Giữ lời mời"), "hộp hỏi lại «Huỷ lời mời Ông ngoại?» có «Giữ lời mời»");
+  xet(!nhatKy.some((x) => x.d === "thanh-vien/moi/lm1/huy"), "chưa huỷ khi mới mở hộp hỏi");
+  await bam("Giữ lời mời");
+  await sleep(400);
+  xet(!nhatKy.some((x) => x.d === "thanh-vien/moi/lm1/huy"), "«Giữ lời mời» không gọi huy");
+  await bamChon('[aria-label="Huỷ lời mời Ông ngoại"]');
+  await doi("Huỷ lời mời Ông ngoại?");
+  await bam("Huỷ lời mời");
+  xet(await choGoi((x) => x.d === "thanh-vien/moi/lm1/huy" && x.m === "POST"), "xác nhận ⇒ POST thanh-vien/moi/lm1/huy");
 });
 
 await kichBan("Ba Mẹ đổi vai Ba Huy sang «Chỉ trông con» (hộp hỏi lại có «Giữ lại»)", async () => {
