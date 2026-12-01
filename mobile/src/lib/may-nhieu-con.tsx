@@ -10,11 +10,12 @@ import { mauHoSo } from "@/lib/lan-dau";
 import { Avt, BangTruot, BaoLoi, Chu, DauSach, F, Icon, Icon3D, M, Nut, useLam, type TenIcon } from "@/lib/ui";
 import { datKhoaMay } from "@/lib/khoa-may";
 import { tenGoi } from "@/lib/hang-ngay";
+import { cauConSao } from "@/lib/quy-doi-sao";
 
 export type ConNganMay = { id: string; ten: string; avatar: string };
 /** Một Con trong `GET may/:id/con › ds` (mọi Con trong nhà, kèm đã gán vào máy chưa). */
 export type ConCuaMay = ConNganMay & {
-  coPin: boolean; gan: boolean; dangDung: boolean; /** sao tiêu được (≥ 0, #745) */ sao: number; /** nợ Ba Mẹ (máy chủ cũ không gửi ⇒ suy từ sao âm) */ no?: number;
+  coPin: boolean; gan: boolean; dangDung: boolean; /** sao tiêu được (≥ 0, #745) */ sao: number; /** #903: phút chơi được hôm nay (sao kẹp giới hạn ngày; máy chủ cũ không gửi ⇒ = sao) */ phutChoi?: number; /** nợ Ba Mẹ (máy chủ cũ không gửi ⇒ suy từ sao âm) */ no?: number;
   /** #810: phút đã chơi trừ sao trên máy này hôm nay (cùng số Hôm nay) */ phutHomNay: number; /** #810: mọi phút đo được trên máy (cả không trừ sao) */ phutDungHomNay?: number; lanCuoi: string | null;
   khoaCon: { khoa: boolean; den: string | null }; mayKhac: { id: string; ten: string; nen: string; rieng: boolean }[]; ganDuoc: boolean; lyDo?: string;
 };
@@ -57,7 +58,7 @@ export const hinhMay = (nen: string, chung = false): TenIcon =>
 export const TEN_NEN: Record<string, string> = { windows: "Windows", mac: "Mac", ios: "iPhone / iPad", ipados: "iPad", android: "Android" };
 
 /** «còn 25 sao = 25 phút chơi» (1 sao = 1 phút). Âm ⇒ «đang nợ 20 sao». */
-export const cauSao = (n: number) => (n < 0 ? `đang nợ ${-n} sao` : `còn ${n} sao = ${n} phút chơi`);
+export const cauSao = (n: number, phutChoi: number = n) => (n < 0 ? `đang nợ ${-n} sao` : cauConSao(n, phutChoi));   // #903: lib/quy-doi-sao
 /** «25 sao» / «−20 sao» (dấu trừ thật U+2212). */
 export const soSao = (n: number) => { const x = Math.round(n) || 0; return `${x < 0 ? "−" : ""}${Math.abs(x)} sao`; };   // làm tròn trước dấu: −0,4 không ra «−0 sao»
 

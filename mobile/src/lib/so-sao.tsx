@@ -11,12 +11,15 @@ import { bm } from "./api";
 import { BONG } from "./clay";
 import { BangTruot, BaoLoi, Chu, Icon3D, IconNet, M, Nut, ONhap, useLam } from "./ui";
 import { ChipMuc } from "./ui-chung";
+import { cauConSao, cauPhutChoi } from "./quy-doi-sao";
+export { cauConSao, cauPhutChoi };
 
 /** Trạng thái sao của một Con (máy chủ so-sao.ts › TrangThaiSao + tổng vay / đã trả). */
 export type SaoCon = {
   /** số dư Con thấy — âm khi đang nợ */ sao: number;
   /** nợ Ba Mẹ còn lại */ no: number;
-  /** sao tiêu được ngay = phút «Tính phút» còn chơi */ phutCon: number;
+  /** phút chơi được hôm nay = sao tiêu được kẹp theo giới hạn ngày (#903) */ phutCon: number;
+  /** #903: sao tiêu được (chưa kẹp giới hạn ngày); thiếu ⇒ = phutCon */ saoTieuDuoc?: number;
   saoVayChuaTieu?: number; hetSao?: boolean; /** nợ > 1.000 */ canhBaoNo?: boolean; tongVay?: number; daTraNo?: number;
 };
 /** Mốc cảnh báo nợ (máy chủ NGUONG_NO). */
@@ -36,7 +39,7 @@ export const soVN = (n: number | null | undefined) => {
 export function saoTu(x: Partial<SaoCon> & { soDu?: number | null } | null | undefined): SaoCon {
   const sao = x?.sao ?? x?.soDu ?? 0, no = Math.max(0, x?.no ?? 0);
   const phutCon = x?.phutCon ?? Math.max(0, sao + no);
-  return { sao, no, phutCon, saoVayChuaTieu: x?.saoVayChuaTieu ?? Math.min(phutCon, no), hetSao: x?.hetSao ?? phutCon <= 0,
+  return { sao, no, phutCon, saoTieuDuoc: x?.saoTieuDuoc ?? phutCon, saoVayChuaTieu: x?.saoVayChuaTieu ?? Math.min(phutCon, no), hetSao: x?.hetSao ?? phutCon <= 0,
     canhBaoNo: x?.canhBaoNo ?? no > NGUONG_NO, tongVay: x?.tongVay, daTraNo: x?.daTraNo };
 }
 
@@ -47,7 +50,7 @@ export const kieuSao = (s: SaoCon): KieuSao => (s.no <= 0 ? "thuong" : s.phutCon
 /** Chữ chính: «30 sao» · «còn 10 sao = 10 phút chơi» · «0 sao» (hết sao mà còn nợ; nợ hiện riêng ở cauNo, #745). */
 export function soChinh(s: SaoCon) {
   const k = kieuSao(s);
-  return k === "vay" ? `còn ${soVN(s.phutCon)} sao = ${soVN(s.phutCon)} phút chơi` : `${soVN(k === "thuong" ? s.sao : 0)} sao`;
+  return k === "vay" ? cauConSao(s.saoTieuDuoc ?? s.phutCon, s.phutCon) : `${soVN(k === "thuong" ? s.sao : 0)} sao`;
 }
 /** Dòng nợ: «Đang nợ Ba Mẹ 20 sao» (còn sao vay) / «… · sao nhiệm vụ trả nợ trước» (tiêu hết). Không nợ ⇒ null. */
 export function cauNo(s: SaoCon) {
@@ -55,7 +58,7 @@ export function cauNo(s: SaoCon) {
   return k === "thuong" ? null : `Đang nợ Ba Mẹ ${soVN(s.no)} sao${k === "am" ? " · sao nhiệm vụ trả nợ trước" : ""}`;
 }
 /** Chữ viên nhỏ (dải avatar, danh sách): số dư Con thấy — còn sao vay chưa tiêu thì hiện số sao tiêu được. */
-export const chuVien = (s: SaoCon) => `${soVN(kieuSao(s) === "vay" ? s.phutCon : kieuSao(s) === "am" ? 0 : s.sao)} sao`;
+export const chuVien = (s: SaoCon) => `${soVN(kieuSao(s) === "vay" ? s.saoTieuDuoc ?? s.phutCon : kieuSao(s) === "am" ? 0 : s.sao)} sao`;
 
 const VANG = { nen: M.diemSoft, chu: M.diemInk }, CANH = { nen: M.canhSoft, chu: M.canh };
 export const MAU_NO = CANH;

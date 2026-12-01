@@ -12,6 +12,7 @@ import { dangKhoa, lichCua, thamSo, type GioHoc, type Lich, type ThamSo } from "
 import { dauNgayUtc, gioDiaPhuong, laCuoiTuan, phutCua, trongKhung, type Khung } from "./gio.ts";
 import { khoaSo } from "./luat-app.ts";
 import { ghiSuKien } from "./nhat-ky.ts";
+import { cauConSao as cauConSaoChung } from "./quy-doi-sao.ts";
 import { cauSao, choVay, hoanTacVay, trangThaiVaDaTru, type TrangThaiSao } from "./so-sao.ts";
 import { cauHinhCua, gioiHanCua, phanGhi, type GioiHanChoi } from "./gioi-han-choi.ts";
 
@@ -128,11 +129,14 @@ export async function quyHomNay(con: string, now = new Date(), t: Q = q, b0?: Bo
 export function saoKepGioiHan(qy: Quy) {
   const st = qy.gioiHan.apDung ? { ...qy.soSao, phutCon: qy.conPhut, hetSao: qy.soSao.hetSao || qy.conPhut <= 0 } : qy.soSao;
   const cau = cauSao(st);
-  return { ...st, saoTieuDuoc: qy.soSao.phutCon,
+  // #903: sao khả dụng (`sao`/`saoTieuDuoc`) và phút chơi được hôm nay (`phutChoiDuoc` = `phutCon`) khác nhau CHỈ khi giới hạn ngày/lượt kẹp ⇒ câu ghi lý do
+  const kep = qy.soSao.phutCon > qy.conPhut;
+  return { ...st, saoTieuDuoc: qy.soSao.phutCon, phutChoiDuoc: qy.conPhut, saoBiGiu: Math.max(0, qy.soSao.phutCon - qy.conPhut),
     /** #699: phút «Tính phút» đã trừ sao hôm nay (mọi máy của Con, giờ gia đình) — khay Windows «Hôm nay đã chơi N phút · −N sao» đọc số này,
      *  không tự đếm trong bộ nhớ (mất khi dịch vụ khởi động lại, chỉ thấy máy mình, chỉ 8 app) */
     phutChoiHomNay: qy.phutTruHomNay,
-    cau: qy.gioiHan.lyDoKhoa ? { ...cau, phut: qy.gioiHan.cau ?? cau.phut } : cau };
+    cau: qy.gioiHan.lyDoKhoa ? { ...cau, phut: qy.gioiHan.cau ?? cau.phut }
+      : kep && !st.hetSao ? { ...cau, phut: cauConSaoChung(qy.soSao.phutCon, qy.conPhut) } : cau };
 }
 
 /** #302: khối `gioiHan` gửi máy Con (bỏ phần cấu hình / mô tả chỉ app Ba Mẹ cần). */
