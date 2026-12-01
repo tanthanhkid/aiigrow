@@ -75,11 +75,28 @@ async function ketQuaMoi(fam: string, nguoi: string, id: string, ma: string, quy
   const ai = (await one<{ ten: string }>(`select ten from parents where id = $1`, [nguoi]))?.ten ?? "Ba Mẹ";
   const nha = (await one<{ ten: string }>(`select ten from families where id = $1`, [fam]))?.ten ?? "";
   // #876: mời qua email ⇒ gửi thư mời (Resend, lib/mail.ts). Chạy nền: không chặn lời mời khi mail chậm; thiếu RESEND_API_KEY thì chỉ cảnh báo.
-  if (dinhDanh?.includes("@"))
-    void guiMail(thuMoi({ den: dinhDanh, ai, nha, tenQuyen: TEN_QUYEN[quyen], lienKet, taiApp: `${goc.replace(/\/$/, "")}/tai`, gio: LOI_MOI_GIO })).catch(() => false);
+  if (dinhDanh?.includes("@")) void guiThuMoi(nguoi, dinhDanh, ai, nha, quyen, ma).catch((e) => console.error("[mail] thư mời lỗi", e));
   return { id, ma, lienKet, quyen, vai: quyen === "trong_giup" ? "xem" : "duyet", tenGoi, dinhDanh, het: new Date(het).toISOString(),
     // câu soạn sẵn cho hàng chia sẻ (Zalo / Tin nhắn / Messenger / Sao chép) — app gắn vào share sheet, máy chủ chưa gửi SMS (email: thư mời ở trên)
     chiaSe: { tieuDe: `${ai} mời bạn vào ${nha || "nhà"} trên AiiGrow`, noiDung: `${ai} mời bạn cùng trông con trên AiiGrow. Bấm để vào nhà: ${lienKet}`, lienKet } };
+}
+
+/** Trần thư mời mỗi ngày — chống dùng «Mời» / «Gửi lại» để dội thư vào hộp thư người khác (thư đi từ domain đã xác minh của AiiLab). */
+export const THU_MOI_NGAY = { den: 3, nguoi: 20 };
+/** Gốc link trong THƯ: chỉ lấy từ cấu hình, không lấy Host của yêu cầu (người gọi đặt Host tuỳ ý ⇒ link lừa đảo trong thư thật). */
+const gocThu = () => (process.env.AIIGROW_APP_URL || "https://aiigrow.aiilab.vn").replace(/\/$/, "");
+
+/** Gửi thư mời tới email (giới hạn theo người nhận + người mời mỗi ngày). → true khi Resend nhận thư. */
+async function guiThuMoi(nguoi: string, den: string, ai: string, nha: string, quyen: Quyen, ma: string, now = Date.now()) {
+  const ngay = Math.floor(now / 86_400_000);
+  await q(`delete from pin_sai where khoa ~ '^thumoi:' and substring(khoa from '[0-9]+$')::bigint < $1`, [ngay - 1]);
+  for (const [khoa, toiDa] of [[`thumoi:den:${den}:${ngay}`, THU_MOI_NGAY.den], [`thumoi:nguoi:${nguoi}:${ngay}`, THU_MOI_NGAY.nguoi]] as const) {
+    const s = (await q<{ so_lan: number }>(`insert into pin_sai(khoa, so_lan) values ($1, 1)
+      on conflict (khoa) do update set so_lan = pin_sai.so_lan + 1 returning so_lan`, [khoa]))[0];
+    if (s.so_lan > toiDa) { console.warn(`[mail] thư mời vượt trần ngày (${khoa.split(":")[1]}) — bỏ qua`); return false; }
+  }
+  const g = gocThu();
+  return guiMail(thuMoi({ den, ai, nha, tenQuyen: TEN_QUYEN[quyen], lienKet: lienKetMoi(g, ma), taiApp: `${g}/tai`, gio: LOI_MOI_GIO }));
 }
 
 /** #876: lời mời gửi tới SĐT / email đã có tài khoản (nhà khác) ⇒ đẩy push «<Người mời> mời bạn vào nhà <tên nhà>»; bấm push ⇒ /moi/vao.
@@ -221,7 +238,10 @@ export async function emailChuaXacMinh(t: Q, parentId: string) {
 async function dinhDanhNhanMoi(t: Q, bm: { id: string; dinh_danh: string }) {
   const ds = (await t<{ email: string }>(`select email from ba_me_mxh where parent_id = $1 and nguon = 'google' and email is not null`, [bm.id]))
     .map((x) => chuanDinhDanh(x.email));
-  return [...new Set([chuanDinhDanh(bm.dinh_danh), ...ds].filter((x): x is string => !!x))];
+  // định danh chính chỉ tính khi đã lưu dạng chuẩn: dòng cũ không chuẩn hoá được vì trùng tài khoản khác (dinh-danh.ts › trung) không nhận
+  // thay lời mời của tài khoản chuẩn
+  const chinh = chuanDinhDanh(bm.dinh_danh) === bm.dinh_danh ? bm.dinh_danh : null;
+  return [...new Set([chinh, ...ds].filter((x): x is string => !!x))];
 }
 
 /** Lời mời đang chờ gửi tới đúng SĐT / email của người đang đăng nhập (đăng ký / đăng nhập xong là thấy — L6), kể cả email Google đã gắn. */

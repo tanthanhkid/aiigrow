@@ -6,8 +6,9 @@ export type ThuGui = { den: string; tieuDe: string; html: string; text: string }
 type Fetch = typeof fetch;
 
 let fetchMail: Fetch = (...a) => fetch(...a);
+let daGiaFetch = false;
 /** Chỉ cho test: thay fetch (giả) — null ⇒ trả về fetch thật. */
-export const datFetchMail = (f: Fetch | null) => { fetchMail = f ?? ((...a) => fetch(...a)); };
+export const datFetchMail = (f: Fetch | null) => { fetchMail = f ?? ((...a) => fetch(...a)); daGiaFetch = !!f; };
 
 export const MAIL_TU_MAC_DINH = "AiiGrow <khong-tra-loi@aiicafe.vn>";
 
@@ -16,6 +17,8 @@ let daCanhBao = false;
 /** → true khi Resend nhận thư; false khi chưa cấu hình / Resend từ chối / lỗi mạng (đã ghi log). Không ném lỗi. */
 export async function guiMail(thu: ThuGui, env: Record<string, string | undefined> = process.env): Promise<boolean> {
   const khoa = env.RESEND_API_KEY?.trim(), tu = env.MAIL_TU?.trim() || MAIL_TU_MAC_DINH;
+  if (process.env.NODE_ENV === "test" && !daGiaFetch) return false;    // test không bao giờ gọi Resend thật (kể cả khi shell có khoá)
+  if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/.test(thu.den)) { console.warn("[mail] địa chỉ nhận không hợp lệ — bỏ qua"); return false; }
   if (!khoa) {
     if (!daCanhBao) { daCanhBao = true; console.warn("[mail] Thiếu RESEND_API_KEY — bỏ qua gửi email"); }
     return false;

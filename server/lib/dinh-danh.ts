@@ -27,7 +27,7 @@ export function dinhDanhLuuChuan(luu: string): string | null {
 type Truy = <T = Record<string, unknown>>(sql: string, p?: unknown[]) => Promise<T[]>;
 
 // Lọc thô trong SQL để JS chỉ xét dòng CÓ THỂ chưa chuẩn: bỏ qua SĐT 0xxxxxxxxx và email toàn ký tự ASCII thường (không dựa vào lower() của
-// Postgres — phụ thuộc collation với chữ có dấu); quyết định cuối cùng ở JS (dinhDanhLuuChuan). Bảng nhỏ, quét một lượt mỗi lần mở DB (chạy nền).
+// Postgres — phụ thuộc collation với chữ có dấu); quyết định cuối cùng ở JS (dinhDanhLuuChuan). Bảng nhỏ, quét một lượt mỗi lần mở DB.
 const CHUA_CHUAN = (cot: string) => `${cot} is not null and ${cot} not like 'fb:%' and ${cot} not like 'xoa:%'
   and split_part(${cot}, '${HAU_TO_ROI}', 1) !~ '^(0[0-9]{9}|[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z0-9-]+)$'`;
 
