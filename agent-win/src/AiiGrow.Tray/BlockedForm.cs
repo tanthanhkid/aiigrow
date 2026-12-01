@@ -108,7 +108,6 @@ internal sealed class BlockedForm : Form
         // #777: lớp mờ từng đè lên cả hộp (hộp «blocked by administrator» của Windows giành tiền cảnh) ⇒ không đóng được. Mỗi giây đặt lại lớp mờ DƯỚI hộp,
         // gỡ lớp mờ khi hộp ẩn / quá 45 giây; lớp mờ không bao giờ sống lâu hơn hộp.
         _giuPhu.Tick += (_, _) => GiuLopPhu();
-        VisibleChanged += (_, _) => { if (!Visible) BoLopPhu(); };
         HandleDestroyed += (_, _) => BoLopPhu();
         FormClosed += (_, _) => { _dong = true; _poll.Stop(); _poll.Dispose(); _giuPhu.Stop(); _giuPhu.Dispose(); BoLopPhu(); };
         _poll.Tick += async (_, _) => await PollAsync();
