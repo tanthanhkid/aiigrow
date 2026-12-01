@@ -51,7 +51,7 @@ export async function guiOtp(dinhDanh: unknown, mucDich: "dang_ky" | "quen_mk", 
   // Trần gửi TRƯỚC mọi nhánh khác (cùng một câu trả lời cho mọi số/email, không lộ tài khoản) — chặn dò mã và SMS pumping.
   // Giữ chỗ bằng một upsert nguyên tử theo khung giờ cố định (cùng kiểu ghepMay).
   const khung = Math.floor(now / OTP_KHUNG_MS);
-  await q(`delete from pin_sai where khoa ~ '^otp(ip|gui|sai):' and substring(khoa from '[0-9]+$')::bigint < $1`, [khung - 1]);   // dọn khung cũ
+  await q(`delete from pin_sai where khoa ~ '^otp(ip|gui|sai|xn):' and substring(khoa from '[0-9]+$')::bigint < $1`, [khung - 1]);   // dọn khung cũ
   for (const [khoa, toiDa] of [[`otpip:${nguon}:${khung}`, OTP_GUI_IP], [`otpgui:${d}:${khung}`, OTP_GUI_DINH_DANH]] as const) {
     const s = (await q<{ so_lan: number }>(`insert into pin_sai(khoa, so_lan) values ($1, 1)
       on conflict (khoa) do update set so_lan = pin_sai.so_lan + 1 returning so_lan`, [khoa]))[0];
@@ -72,6 +72,28 @@ export async function guiOtp(dinhDanh: unknown, mucDich: "dang_ky" | "quen_mk", 
            on conflict (dinh_danh) do update set ma_hash = excluded.ma_hash, muc_dich = excluded.muc_dich, het = excluded.het, so_lan = 0`,
     [d, sha(`${d}:${ma}`), mucDich, OTP_PHUT]);
   return { guiDen: d, ma };
+}
+
+/** #896: mã 6 số XÁC NHẬN LẠI chủ tài khoản đang đăng nhập (gỡ máy) — chỉ gửi về CHÍNH định danh đăng nhập `d` (không nhận định danh từ
+ *  người gọi). Trần riêng 3 mã / giờ cho một số/email. Gọi `gui(ma)` rồi mới ghi mã (hạn 10 phút, muc_dich xac_nhan) — `gui`
+ *  trả false (chưa gửi được) ⇒ 503, không ghi. Việc chọn kênh (email thật / SĐT chưa có SMS) ở lib/xac-nhan-lai.ts. → mã (cho chế độ thử). */
+export async function taoMaXacNhan(d: string, gui: (ma: string) => Promise<boolean>, now = Date.now()) {
+  const khung = Math.floor(now / OTP_KHUNG_MS);
+  // bộ đếm RIÊNG (otpxn) — người ngoài gọi otp dang_ky / quen_mk cho số/email này không làm Ba Mẹ hết lượt nhận mã xác nhận
+  const s = (await q<{ so_lan: number }>(`insert into pin_sai(khoa, so_lan) values ($1, 1)
+    on conflict (khoa) do update set so_lan = pin_sai.so_lan + 1 returning so_lan`, [`otpxn:${d}:${khung}`]))[0];
+  if (s.so_lan > OTP_GUI_DINH_DANH) throw new LoiNghiepVu("otp_gui_nhieu", "Đã yêu cầu mã quá nhiều lần — thử lại sau ít phút", 429);
+  const ma = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  // gửi TRƯỚC, ghi sau: gửi hỏng thì mã cũ (nếu có) vẫn dùng được
+  if (!(await gui(ma))) {
+    // gửi hỏng không tính lượt (thư chập chờn không khoá Ba Mẹ khỏi mã cả giờ)
+    await q(`update pin_sai set so_lan = greatest(so_lan - 1, 0) where khoa = $1`, [`otpxn:${d}:${khung}`]);
+    throw new LoiNghiepVu("otp_chua_mo", "Chưa gửi được mã — thử lại sau ít phút", 503);
+  }
+  await q(`insert into otp(dinh_danh, ma_hash, muc_dich, het) values ($1, $2, 'xac_nhan', now() + make_interval(mins => $3))
+           on conflict (dinh_danh) do update set ma_hash = excluded.ma_hash, muc_dich = excluded.muc_dich, het = excluded.het, so_lan = 0`,
+    [d, sha(`${d}:${ma}`), OTP_PHUT]);
+  return ma;
 }
 
 /** Khoá đếm lần nhập sai OTP của một định danh trong khung giờ — KHÔNG reset khi gửi mã mới. */
@@ -197,4 +219,4 @@ export async function baMeGoi(req: Request) {
 
 // ---- chỉ thêm: thành viên gia đình (lib/thanh-vien.ts) đăng ký bằng lời mời cần đúng bước kiểm OTP của đăng ký thường.
 /** Kiểm OTP trong giao dịch `t` (sai ⇒ false và tăng số lần sai; đúng ⇒ xoá mã). */
-export const kiemOtp = (t: Q, dinhDanh: string, ma: unknown, mucDich: "dang_ky" | "quen_mk") => dungOtp(t, dinhDanh, ma, mucDich);
+export const kiemOtp = (t: Q, dinhDanh: string, ma: unknown, mucDich: "dang_ky" | "quen_mk" | "xac_nhan", now = Date.now()) => dungOtp(t, dinhDanh, ma, mucDich, now);

@@ -70,7 +70,7 @@ const LOI_HUY = "Chưa xác minh được — thử lại, hoặc dùng số đi
 
 /** Nút Google / Facebook đã nối OAuth: lấy token xong gọi `khiCo`. Chỉ dựng khi `useCoMxh()` báo bật (hook thư viện ném lỗi khi thiếu client id).
  *  Đọc kết quả từ `response` của hook (không từ promise của promptAsync): Google trên iOS / Android chỉ có id_token SAU bước đổi mã. */
-export function NutMxhThat(p: { loai: LoaiMxh; to?: boolean; bien?: "moi" | "dn"; bao: (chu: string) => void; khiCo: (t: TokenMxh) => Promise<void> }) {
+export function NutMxhThat(p: { loai: LoaiMxh; to?: boolean; bien?: "moi" | "dn"; chu?: string; bao: (chu: string) => void; khiCo: (t: TokenMxh) => Promise<void> }) {
   return p.loai === "google" ? <NutGoogle {...p} /> : <NutFacebook {...p} />;
 }
 
@@ -99,8 +99,8 @@ function useXuLy(loai: LoaiMxh, res: AuthSessionResult | null, bao: (chu: string
   return { dang };
 }
 
-type PNut = { to?: boolean; bien?: "moi" | "dn"; bao: (chu: string) => void; khiCo: (t: TokenMxh) => Promise<void> };
-function NutGoogle({ to, bien, bao, khiCo }: PNut) {
+type PNut = { to?: boolean; bien?: "moi" | "dn"; chu?: string; bao: (chu: string) => void; khiCo: (t: TokenMxh) => Promise<void> };
+function NutGoogle({ to, bien, chu, bao, khiCo }: PNut) {
   // shouldAutoExchangeCode: false — thư viện tự đổi mã thì lỗi bị nuốt (nút đứng im); app tự đổi để báo lỗi rõ (doi-ma-google.ts)
   const [req, res, moCua] = Google.useIdTokenAuthRequest({
     webClientId: GOOGLE.web, iosClientId: GOOGLE.ios, androidClientId: GOOGLE.android, selectAccount: true, redirectUri: veWeb(),
@@ -109,13 +109,13 @@ function NutGoogle({ to, bien, bao, khiCo }: PNut) {
   const { dang } = useXuLy("google", res, bao, khiCo, (r) => layIdTokenGoogle(r, (code) => exchangeCodeAsync({
     clientId: googleMayNay ?? "", redirectUri: req?.redirectUri ?? "", code, extraParams: { code_verifier: req?.codeVerifier ?? "" },
   }, Google.discovery)));
-  return <NutMxh loai="google" to={to} bien={bien} bam={() => { if (req && !dang.current) moCua().catch(() => bao(LOI_HUY)); }} />;
+  return <NutMxh loai="google" to={to} bien={bien} chu={chu} bam={() => { if (req && !dang.current) moCua().catch(() => bao(LOI_HUY)); }} />;
 }
 
-function NutFacebook({ to, bien, bao, khiCo }: PNut) {
+function NutFacebook({ to, bien, chu, bao, khiCo }: PNut) {
   const [req, res, moCua] = Facebook.useAuthRequest({ clientId: FB_APP_ID, scopes: ["public_profile", "email"], redirectUri: veWeb() });
   const { dang } = useXuLy("facebook", res, bao, khiCo, async (r) => r.params.access_token || r.authentication?.accessToken);
-  return <NutMxh loai="facebook" to={to} bien={bien} bam={() => { if (req && !dang.current) moCua().catch(() => bao(LOI_HUY)); }} />;
+  return <NutMxh loai="facebook" to={to} bien={bien} chu={chu} bam={() => { if (req && !dang.current) moCua().catch(() => bao(LOI_HUY)); }} />;
 }
 
 /** Nút «Tiếp tục với Google / Facebook» ở màn Chào / Đăng ký / Đăng nhập: token ⇒ POST dang-nhap/<loai> ⇒ vào. */

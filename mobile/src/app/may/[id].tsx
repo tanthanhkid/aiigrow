@@ -20,6 +20,7 @@ import { BangKhoaMay, HangViec, quyenToi, tenGoi, TieuMuc, type ChoDuyetMoi, typ
 import { cauMoTam, conHan, datKhoaMay, moLaiMay } from "@/lib/khoa-may";
 import { cauKhoaMay, mayDangKhoa } from "@/lib/noi-1411";
 import { tieuXin } from "@/lib/hom-nay-xin";
+import { useXacNhanGo, xacNhanTu, XacNhanGo, type BangChung } from "@/lib/xac-nhan-go";
 import {
   appTrenMay, AvtCon, BangKhoaTheoMay, conCuaMay, mayCuaCon, nganTen as ngan, ganBoCon, hinhMay, keDau, laMayChung, laMotCon, MucPhai, SaoNho, TEN_NEN, TheDs, type ConMay, type ConNganMay,
 } from "@/lib/may-nhieu-con";
@@ -36,19 +37,15 @@ const SU_KIEN: Record<string, string> = {
   doi_con_may: "Đổi bé dùng máy", quan_tri_trong_mat_khau: "Có tài khoản quản trị chưa có mật khẩu", quan_tri_co_mat_khau: "Tài khoản quản trị đã có mật khẩu", khoa_may: "Ba Mẹ khoá máy", mo_khoa_may: "Ba Mẹ mở khoá máy", khoa_ngay: "Ba Mẹ khoá bé trên mọi máy", mo_lai: "Ba Mẹ mở khoá bé",
 };
 const NGAY_XOA_HAN = 7;
-/** Che bớt số / email đăng nhập: «0996 *** 765», «a***@gmail.com». */
-const cheDd = (dd: string) => dd.includes("@") ? dd.replace(/^(.).*(@.*)$/, "$1***$2") : /^\d{9,11}$/.test(dd) ? `${dd.slice(0, 4)} *** ${dd.slice(-3)}` : dd;
-/** Nhãn ô mật khẩu ở bảng gỡ máy: nói rõ là mật khẩu đăng nhập AiiGrow của tài khoản nào. */
-const nhanMk = (dd: string) => dd ? `Mật khẩu đăng nhập AiiGrow của tài khoản ${cheDd(dd)}` : "Mật khẩu đăng nhập AiiGrow của bạn";
 /** Agent-win tự thôi theo danh sách khi bị bỏ khỏi gia đình quá ngần này giờ (agent-win AnToan.cs › MoCoi.GioNguong). */
 const GIO_MO_COI = 6;
 
 export default function AnToanMay() {
   const { id, mo: moSan } = useLocalSearchParams<{ id: string; mo?: string }>();
   const { d, loi, matMang, tai } = useTai(async () => {
-    // coMk: tài khoản Google / Facebook chưa đặt mật khẩu ⇒ gỡ máy dẫn sang «Đặt mật khẩu» thay vì ô mật khẩu (app/dat-mat-khau.tsx)
-    const [quyen, tk] = await Promise.all([quyenToi(), bm.goi<{ baMe: { coMatKhau?: boolean; dinhDanh?: string; laFacebook?: boolean } }>("toi").then((t) => ({ co: t.baMe.coMatKhau !== false, dd: t.baMe.dinhDanh ?? "", fb: !!t.baMe.laFacebook }), () => ({ co: true, dd: "", fb: false }))]);
-    const coMk = tk.co;
+    // #896: xác nhận gỡ máy theo đúng cách tài khoản đăng nhập (GET toi › xacNhan — lib/xac-nhan-go.tsx)
+    const [quyen, { xn, dd }] = await Promise.all([quyenToi(), bm.goi<{ baMe: Parameters<typeof xacNhanTu>[0] }>("toi")
+      .then((t) => ({ xn: xacNhanTu(t.baMe), dd: t.baMe.dinhDanh ?? "" }), () => ({ xn: xacNhanTu({}), dd: "" }))]);
     // Máy đã gỡ xong (agent báo đã gỡ / đã xoá hẳn) ⇒ không còn trong gia đình
     const m = await bm.goi<ChiTietTuanThu>(`may/${id}/tuan-thu`).catch((e) => { if (e instanceof LoiApi && e.ma === "khong_thay") return null; throw e; });
     // bé «chính» của máy (bé đang dùng › máy riêng = bé của máy) suy ngay từ tuan-thu ⇒ gọi con/:id SONG SONG với các lời gọi khác
@@ -75,16 +72,16 @@ export default function AnToanMay() {
     const km = m?.khoaMay ?? ctMay?.may.find((x) => x.id === id)?.khoaMay ?? null;
     // #903: bộ số của bé (may/:id/con › ds[] › so; chưa có ⇒ gia-dinh › con[] › so) — cùng số Hôm nay, ví, app Con
     const sao = (cid: string) => { const x = cm?.ds.find((c) => c.id === cid) ?? g.con.find((c) => c.id === cid); return x ? saoTu(x) : null; };
-    return { m, caNha, conDs, cm, ai, ct, xin, app, km, sao, khac: (tt?.ds ?? []).filter((x) => x.id !== id), chu: !xem, xem, coMk, tkDd: tk.dd, tkFb: tk.fb };
+    return { m, caNha, conDs, cm, ai, ct, xin, app, km, sao, khac: (tt?.ds ?? []).filter((x) => x.id !== id), chu: !xem, xem, xn, dd };
   });
   const [mo, setMo] = useState<"khan" | "go" | "xoa" | "tai_may" | "khoa" | "khoa_be" | null>(null);
   const [phut, setPhut] = useState(30);
   const [lyDo, setLyDo] = useState("");
-  const [mk, setMk] = useState("");
   const { lam, loi: loiLam, dangChay, setLoi } = useLam();
   const { lam: lamGan, loi: loiGan, dangChay: dangGan } = useLam();
   const { bao, noi } = useHoanTac();
-  const dong = () => { setMo(null); setLyDo(""); setMk(""); setLoi(null); };
+  const xnTt = useXacNhanGo();
+  const dong = () => { setMo(null); setLyDo(""); setLoi(null); xnTt.datLai(); };
   // Trang chủ mở thẳng bảng «Mở khẩn cấp» / «Mã mở khi mất mạng» (?mo=khan|offline): Ba Mẹ đang vội, không đi qua thêm màn nào
   // Chỉ đổi state ⇒ chỉnh ngay lúc render (mẫu «điều chỉnh state khi dữ liệu đổi» của React), không setState trong effect; mở MỘT lần khi dữ liệu máy về.
   const [daMoSan, setDaMoSan] = useState(false);
@@ -104,9 +101,9 @@ export default function AnToanMay() {
     const t = setInterval(() => { tai(); }, 20_000);
     return () => clearInterval(t);
   }, [dangGo, tai]));
-  const goMay = (xoaHan: boolean) => lam(async () => {
+  const goMay = (xoaHan: boolean, bc: BangChung) => lam(async () => {
     try {
-      const r = await bm.goi<KqGoMay>(`may/${id}/go`, { matKhau: mk, ...(xoaHan ? { xoaHan: true } : {}) });
+      const r = await bm.goi<KqGoMay>(`may/${id}/go`, { ...bc, ...(xoaHan ? { xoaHan: true } : {}) });
       dong();
       if (r.trangThai === "da_xoa") { bao(r.canGoTaiMay ? "Đã xoá khỏi danh sách — nhớ gỡ tại máy nếu AiiGrow còn trên đó" : "Đã xoá máy khỏi danh sách"); await tai(); return; }
       const chu = r.lapLai ? `${d?.m?.ten ?? "Máy"} đã có lệnh gỡ đang chờ` : `Đã gửi lệnh gỡ tới ${d?.m?.ten ?? "máy"}`;
@@ -117,8 +114,6 @@ export default function AnToanMay() {
     } catch (e) {
       // Máy chưa đồng bộ lần nào ⇒ không nhận được lệnh gỡ ⇒ hỏi lại: xoá hẳn khỏi danh sách
       if (e instanceof LoiApi && e.ma === "can_xoa_han") { setLoi(null); setMo("xoa"); return; }
-      // tài khoản Google / Facebook chưa có mật khẩu ⇒ sang «Đặt mật khẩu» (xác minh lại bằng Google / Facebook)
-      if (e instanceof LoiApi && e.ma === "chua_co_mat_khau") { setLoi(null); dong(); router.push("/dat-mat-khau"); return; }
       throw e;
     }
   });
@@ -482,19 +477,8 @@ export default function AnToanMay() {
             </View>
           ))}
         </TheDs>
-        <Chu co={13} mau={M.chu3}>Máy tự gỡ sạch AiiGrow ở lần đồng bộ tới (máy tắt / mất mạng thì chờ tới khi có mạng). Nhập lại mật khẩu đăng nhập AiiGrow để chắc là Ba Mẹ.</Chu>
-        <View style={{ marginTop: 12 }}>
-          {d.coMk ? (
-            <>
-              <ONhap nhan={nhanMk(d.tkDd)} value={mk} onChangeText={setMk} secureTextEntry autoCapitalize="none" placeholder="••••••••" />
-              <Pressable onPress={() => { const dd = d.tkDd; dong(); router.push({ pathname: "/quen-mat-khau", params: dd && !dd.includes("@") ? { dd } : {} }); }} accessibilityRole="link" style={{ minHeight: 44, justifyContent: "center" }}>
-                <Chu kieu="rat" co={14} mau={M.chinhInk}>Quên mật khẩu? Nhận mã để đặt mật khẩu mới</Chu>
-              </Pressable>
-            </>
-          ) : <Chu co={13} mau={M.chu3}>{`Tài khoản ${d.tkDd ? cheDd(d.tkDd) : "này"} đăng nhập bằng ${d.tkFb ? "Facebook" : "Google"} nên chưa có mật khẩu AiiGrow. Bấm nút bên dưới để đặt mật khẩu, rồi xác nhận lại bằng ${d.tkFb ? "Facebook" : "Google"} — chỉ làm một lần.`}</Chu>}
-        </View>
-        <BaoLoi loi={loiLam} />
-        {d.coMk ? <Nut chu={`Gỡ ${tenNgan} khỏi AiiGrow`} loai="huy" rong dangChay={dangChay} tat={mk.length < 1} bam={() => goMay(false)} /> : <Nut chu="Đặt mật khẩu để gỡ máy" loai="vien" rong bam={() => { dong(); router.push("/dat-mat-khau"); }} />}
+        <Chu co={13} mau={M.chu3}>Máy tự gỡ sạch AiiGrow ở lần đồng bộ tới (máy tắt / mất mạng thì chờ tới khi có mạng). Xác nhận lại tài khoản để chắc là Ba Mẹ.</Chu>
+        <XacNhanGo xn={d.xn} tt={xnTt} chuNut={`Gỡ ${tenNgan} khỏi AiiGrow`} dangChay={dangChay} loi={loiLam} lam={(bc) => goMay(false, bc)} quenMk={() => { const dd = d.dd; dong(); router.push({ pathname: "/quen-mat-khau", params: /^\d+$/.test(dd) ? { dd } : {} }); }} />
         <View style={{ marginTop: 8 }}><Nut chu="Giữ máy này" loai="vien" rong bam={dong} /></View>
       </BangTruot>
 
@@ -506,18 +490,7 @@ export default function AnToanMay() {
             ? `Máy đã ${NGAY_XOA_HAN} ngày không liên lạc nên chưa nhận được lệnh gỡ. Xoá hẳn thì máy rời danh sách ngay, nhưng nếu AiiGrow vẫn còn trên máy, bạn phải gỡ tại máy (xem «Gỡ tại máy»).`
             : "Máy này chưa đồng bộ lần nào nên không nhận được lệnh gỡ. Xoá hẳn thì máy rời danh sách ngay. Nếu đã lỡ cài AiiGrow trên máy đó, hãy gỡ tại máy (xem «Gỡ tại máy»)."}
         </Chu>
-        <View style={{ marginTop: 12 }}>
-          {d.coMk ? (
-            <>
-              <ONhap nhan={nhanMk(d.tkDd)} value={mk} onChangeText={setMk} secureTextEntry autoCapitalize="none" placeholder="••••••••" />
-              <Pressable onPress={() => { const dd = d.tkDd; dong(); router.push({ pathname: "/quen-mat-khau", params: dd && !dd.includes("@") ? { dd } : {} }); }} accessibilityRole="link" style={{ minHeight: 44, justifyContent: "center" }}>
-                <Chu kieu="rat" co={14} mau={M.chinhInk}>Quên mật khẩu? Nhận mã để đặt mật khẩu mới</Chu>
-              </Pressable>
-            </>
-          ) : <Chu co={13} mau={M.chu3}>{`Tài khoản ${d.tkDd ? cheDd(d.tkDd) : "này"} đăng nhập bằng ${d.tkFb ? "Facebook" : "Google"} nên chưa có mật khẩu AiiGrow. Bấm nút bên dưới để đặt mật khẩu, rồi xác nhận lại bằng ${d.tkFb ? "Facebook" : "Google"} — chỉ làm một lần.`}</Chu>}
-        </View>
-        <BaoLoi loi={loiLam} />
-        {d.coMk ? <Nut chu="Xoá hẳn" loai="huy" rong dangChay={dangChay} tat={mk.length < 1} bam={() => goMay(true)} /> : <Nut chu="Đặt mật khẩu để gỡ máy" loai="vien" rong bam={() => { dong(); router.push("/dat-mat-khau"); }} />}
+        <XacNhanGo xn={d.xn} tt={xnTt} chuNut="Xoá hẳn" dangChay={dangChay} loi={loiLam} lam={(bc) => goMay(true, bc)} quenMk={() => { const dd = d.dd; dong(); router.push({ pathname: "/quen-mat-khau", params: /^\d+$/.test(dd) ? { dd } : {} }); }} />
         <View style={{ marginTop: 8 }}><Nut chu="Xem cách gỡ tại máy" loai="vien" rong bam={() => { dong(); setMo("tai_may"); }} /></View>
         <View style={{ marginTop: 8 }}><Nut chu="Giữ lại" loai="ma" rong bam={dong} /></View>
       </BangTruot>

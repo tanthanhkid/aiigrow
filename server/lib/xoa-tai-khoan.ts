@@ -96,7 +96,7 @@ export async function xoaTaiKhoan(bm: BaMe, b: { matKhau?: unknown; kiemTra?: un
       await t(`delete from messages where family_id = $1 and parent_id = $2`, [bm.family_id, bm.id]);
       await t(`delete from otp where dinh_danh = $1`, [toi.dinh_danh]);
       await goKhoaTaiKhoan("bm", toi.dinh_danh, t);                     // bộ đếm / khoá / nguồn quen đăng nhập (#553)
-      await t(`delete from pin_sai where khoa like $1 or khoa like $2`, [`xoa_tk:${bm.id}:%`, `dat_mk_tk:${bm.id}:%`]);
+      await t(`delete from pin_sai where khoa like $1 or khoa like $2`, [`xoa_tk:${bm.id}:%`, `dat_mk_tk:${bm.id}:%`]); await t(`delete from pin_sai where khoa like $1`, [`xac_nhan_tk:${bm.id}:%`]);
       await ghiSuKien(bm.family_id, "thanh_vien_xoa_tai_khoan", { ten: toi.ten }, { nguoi: bm.id }, t);
       return { xoa: "tai_khoan" };
     }

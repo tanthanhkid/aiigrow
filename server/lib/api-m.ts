@@ -43,6 +43,7 @@ import { xoaCon } from "./xoa-con.ts";
 import { khoaMay, trangThaiKhoaMay } from "./khoa-may.ts";
 import { traoLuon } from "./phan-thuong.ts";
 import { cauHinhMxh, dangNhapMxh, datMatKhauMxh, doiMatKhau, lienKetMxh } from "./dang-nhap-mxh.ts";
+import { cachXacNhan, guiMaXacNhan } from "./xac-nhan-lai.ts";
 // S2 thiết kế 05/11 (L4–L8): quyền 2 mức, chế độ chặn theo Con, thiết lập lần đầu, phiên ghép máy
 import { baMeTuToken } from "./auth.ts";
 import { laChuNha, quyenCua, trongGiupDuoc, vaiCu } from "./quyen.ts";
@@ -139,6 +140,8 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
     if (d === "xoa-tai-khoan" && post) return json(await xoaTaiKhoan(bm, await docJson(req)));
     // «Tài khoản của bạn» (thiết kế 14/11 bm-ca-nha/08–09): đổi tên hiển thị · đổi mật khẩu — mọi vai (việc của riêng mình)
     if (d === "toi/ten" && post) return json(await doiTenToi(bm, (await docJson(req)).ten));
+    // #896: mã 6 số xác nhận lại chủ tài khoản (gỡ máy) — gửi về chính SĐT / email đăng nhập (lib/xac-nhan-lai.ts)
+    if (d === "xac-nhan/gui-ma" && post) return json(await guiMaXacNhan(bm));
     if (d === "doi-mat-khau" && post) return json(await doiMatKhau(bm, await docJson(req), (() => { const t = bearer(req); return t ? sha(t) : null; })()));
     // L6: Người trông giúp — POST chỉ các việc xem / duyệt / khoá máy (lib/quyen.ts › trongGiupDuoc); còn lại là đổi cài đặt.
     if (post && quyenCua(bm) === "trong_giup" && !trongGiupDuoc(p))
@@ -149,7 +152,7 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
     { const r = await xuLyMS3(bm, req, p, b); if (r) return r; }            // 06/11: PIN theo bé, quà bảng giá, chuông
     { const r = await xuLyMSao(bm, req, p, b); if (r) return r; }           // 05/11: sao, quỹ giờ chơi, bộ nhiệm vụ, làm lại, trao quà
     if (d === "toi" && get) return json({ baMe: { id: bm.id, ten: bm.ten, dinhDanh: hienDinhDanh(bm.dinh_danh), laFacebook: bm.dinh_danh.startsWith(TIEN_TO_FB), vai: vaiCu(bm), quyen: quyenCua(bm), laChuNha: laChuNha(bm),
-      coMatKhau: bm.co_mat_khau !== false },
+      coMatKhau: bm.co_mat_khau !== false, xacNhan: await cachXacNhan(bm) },
       laAdmin: hta.laQuanTri(bm.id) });
     if (d === "dang-xuat" && post) { await xoaPhien(bearer(req)!); return json({ ok: true }); }
 

@@ -118,7 +118,7 @@ const DT_BAN = `<svg viewBox="0 0 256 256" fill="#0A1629"><path d="M176,16H80A24
 
 /** Nút Google / Facebook (chỉ phần hình) — nối OAuth ở lib/dang-nhap-mxh.tsx › NutMxhThat.
  *  `to` = nút Google to của màn «Tạo tài khoản» (bàn bm1-chao `.nut.chinh`): vàng kim chữ navy, chữ G trong viên kem lõm 26. */
-export function NutMxh({ loai, bam, to, bien }: { loai: "google" | "facebook"; bam: () => void; to?: boolean;
+export function NutMxh({ loai, bam, to, bien, chu }: { loai: "google" | "facebook"; bam: () => void; to?: boolean; /** nhãn riêng (vd «Xác nhận bằng Google» — #896) */ chu?: string;
   /** `moi` = bàn them-ux0c23p4 (nút cao 56, chữ G trong viên trắng 30, chữ 17/16 đậm); `dn` = bàn bm1-dang-nhap (nút cao 54, chữ 15 đậm, Facebook tròn xanh) */ bien?: "moi" | "dn" }) {
   const ten = loai === "google" ? "Google" : "Facebook";
   if (bien) {
@@ -135,7 +135,7 @@ export function NutMxh({ loai, bam, to, bien }: { loai: "google" | "facebook"; b
     );
   }
   return (
-    <NhanMen onPress={bam} accessibilityRole="button" accessibilityLabel={`Tiếp tục với ${ten}`} muc="nut" sang men={to ? MEN.vang : MEN.sang}
+    <NhanMen onPress={bam} accessibilityRole="button" accessibilityLabel={chu ?? `Tiếp tục với ${ten}`} muc="nut" sang men={to ? MEN.vang : MEN.sang}
       style={[{ flexGrow: 1, flexBasis: 0, minHeight: to ? 56 : 52, borderRadius: BO_CLAY.nut, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 14 },
         to ? { backgroundColor: M.diem, boxShadow: BONG.vang, alignSelf: "stretch" } : { backgroundColor: M.the, boxShadow: BONG.nho }]}>
       {to ? (
@@ -143,7 +143,7 @@ export function NutMxh({ loai, bam, to, bien }: { loai: "google" | "facebook"; b
           <SvgXml xml={G_SVG} width={18} height={18} />
         </View>
       ) : <SvgXml xml={loai === "google" ? G_SVG : FB_BAN} width={22} height={22} />}
-      <Text numberOfLines={1} style={{ fontFamily: F.rat, fontSize: to ? 16.5 : 15.5, color: M.chu }}>{to ? `Tiếp tục với ${ten}` : ten}</Text>
+      <Text numberOfLines={1} style={{ fontFamily: F.rat, fontSize: to ? 16.5 : 15.5, color: M.chu }}>{chu ?? (to ? `Tiếp tục với ${ten}` : ten)}</Text>
     </NhanMen>
   );
 }

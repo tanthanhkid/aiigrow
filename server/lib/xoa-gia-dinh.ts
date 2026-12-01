@@ -18,7 +18,7 @@ export async function xoaGiaDinhTrongTx(t: Q, fam: string, them: Record<string, 
   await t(`delete from otp where dinh_danh in (select split_part(dinh_danh, '#roi:', 1) from parents where family_id = $1)`, [fam]);
   await goKhoaTaiKhoan("bm", (await t<{ d: string }>(`select split_part(dinh_danh, '#roi:', 1) as d from parents where family_id = $1`,
     [fam])).map((x) => x.d), t);                                 // bộ đếm / khoá / nguồn quen đăng nhập (#553)
-  await t(`delete from pin_sai where split_part(khoa, ':', 1) in ('xoa_tk', 'dat_mk_tk') and split_part(khoa, ':', 2) in (select id from parents where family_id = $1)`, [fam]);
+  await t(`delete from pin_sai where split_part(khoa, ':', 1) in ('xoa_tk', 'dat_mk_tk', 'xac_nhan_tk') and split_part(khoa, ':', 2) in (select id from parents where family_id = $1)`, [fam]);
   await t(`delete from families where id = $1`, [fam]);
   await ghiKiemToan(null, "xoa_gia_dinh", { soCon: con.length, ...them }, fam, t);
   return { soCon: con.length };

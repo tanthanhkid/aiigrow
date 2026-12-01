@@ -271,7 +271,8 @@ const NGUON_3 = { "GET con/c2/chep-tu": { thu: 4, ds: [nguonChep("c1", KEN), ngu
   nguonChep("c4", "Bảo Ngọc", { soApp: 8, soViec: 6 })] } };
 Object.assign(coBan["GET con/c1/vi"], { sao: 155, saoChoDuyet: 30 });
 Object.assign(coBan, {
-  "GET toi": { baMe: { id: "p1", ten: "Mẹ Lan", dinhDanh: "0912345678", quyen: "ba_me", laChuNha: true, vai: "chu" } },
+  "GET toi": { baMe: { id: "p1", ten: "Mẹ Lan", dinhDanh: "0912345678", quyen: "ba_me", laChuNha: true, vai: "chu",
+    xacNhan: { matKhau: true, google: false, facebook: false, ma: "sdt", den: "0912 *** 678" } } },
   "GET gia-dinh": { ...coBan["GET gia-dinh"], quyVoucher: 0 },
   "GET nhiem-vu/bo": { ds: BO_NV },
   "POST nhiem-vu/bo": (b) => ({ taoMoi: b?.chon?.length ?? 5, ids: ["t-a", "t-b"] }),
@@ -859,8 +860,14 @@ if (process.argv.includes("--giao-dien")) {
     // #325 bm-may-con: đổi tên (them-tw6apkag máy bảo vệ · them-4e4o5c72 máy chưa bảo vệ), gỡ (them-v4ovqk42), sửa (them-slv33bgc), đổi người (them-jjrfg2hs)
     M("bm-may-doi-ten (Máy cả nhà · tw6apkag)", "/may/m4/doi-ten", "Ba Mẹ sẽ thấy máy thế này", { kb: MAY_CHUNG }),
     M("bm-may-doi-ten (iPad · 4e4o5c72)", "/may/m2/doi-ten", "Lưu tên máy", { kb: MAY_CHUNG }),
-    M("bm-may-go (Máy cả nhà · v4ovqk42)", "/may/m4", "Mật khẩu đăng nhập AiiGrow của tài khoản", { kb: MAY_CHUNG, truoc: async () => { await di("/may/m4"); await doi("Gỡ máy này"); await bam("Gỡ máy này"); } }),
+    M("bm-may-go (Máy cả nhà · v4ovqk42)", "/may/m4", "Mật khẩu đăng nhập AiiGrow của tài khoản 0912 *** 678", { kb: MAY_CHUNG, truoc: async () => { await di("/may/m4"); await doi("Gỡ máy này"); await bam("Gỡ máy này"); } }),
     M("bm-may-go (iPad · 18q14mik)", "/may/m2", "Mật khẩu đăng nhập AiiGrow của tài khoản", { kb: MAY_CHUNG, truoc: async () => { await di("/may/m2"); await doi("Gỡ máy này"); await bam("Gỡ máy này"); } }),
+    // #896: xác nhận gỡ máy theo cách tài khoản đăng nhập — quên mật khẩu ⇒ nhận mã ngay trong bảng; tài khoản Google ⇒ xác nhận bằng Google
+    M("bm-may-go (quên mật khẩu · nhận mã · #896)", "/may/m2", "Đã gửi mã 6 số tới 0912 *** 678", { kb: { ...MAY_CHUNG, "POST xac-nhan/gui-ma": { guiDen: "0912 *** 678", kenh: "sdt" } },
+      truoc: async () => { await di("/may/m2"); await doi("Gỡ máy này"); await bam("Gỡ máy này"); await doi("Quên mật khẩu? Nhận mã qua số điện thoại"); await bam("Quên mật khẩu? Nhận mã qua số điện thoại"); } }),
+    M("bm-may-go (tài khoản Google · #896)", "/may/m2", "đăng nhập bằng Google. Đăng nhập lại Google để xác nhận là Ba Mẹ", { kb: { ...MAY_CHUNG,
+      "GET toi": { baMe: { ...coBan["GET toi"].baMe, dinhDanh: "lan@gmail.com", coMatKhau: false, xacNhan: { matKhau: false, google: true, facebook: false, ma: null, den: "l***@gmail.com" } } } },
+      truoc: async () => { await di("/may/m2"); await doi("Gỡ máy này"); await bam("Gỡ máy này"); } }),
     M("bm-may-sua (iPad · slv33bgc)", "/may/m2/sua", "Đã làm xong, kiểm tra lại", { kb: MAY_CHUNG }),
     M("bm-may-doi-nguoi (jjrfg2hs)", "/may/m4/chi-tiet", "Phút của bé trước dừng ngay", { kb: MAY_CHUNG, truoc: async () => { await di("/may/m4/chi-tiet"); await doi("Đổi người"); await bam("Đổi người"); } }),
     M("bm-may-ghep (máy chung 2 bé)", "/thiet-lap/ghep?con=c1&conDs=c1,c2&nguon=them", "Ghép máy chung · 2 bé"),

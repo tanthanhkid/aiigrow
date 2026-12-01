@@ -85,7 +85,7 @@ test("gỡ máy này: chỉ Ba Mẹ + mật khẩu; máy đã đồng bộ ⇒ l
   await dv("dong-bo", { tok: may.token, body: {} });
   await m(`may/${may.deviceId}/che-do`, { tok: bmTok, body: { cheDo: "chan" } });
 
-  { const r = await m(`may/${may.deviceId}/go`, { tok: bmTok, body: { matKhau: "sai" } }); assert.equal(r.body.error, "sai_mat_khau"); assert.match(r.body.message, /Quên mật khẩu/); }
+  { const r = await m(`may/${may.deviceId}/go`, { tok: bmTok, body: { matKhau: "sai" } }); assert.equal(r.body.error, "sai_mat_khau"); assert.match(r.body.message, /nhận mã gửi tới/); }
   // L6: Người trông giúp không gỡ được (chặn ở cổng quyền); Ba Mẹ khác (không phải người tạo nhà) gỡ được — xem dưới
   const tg = await taoBaMe(fam, "Bà", "trong_giup");
   await q(`update parents set pass_hash = $2 where id = $1`, [tg, await bamMatKhau("matkhau123")]);
