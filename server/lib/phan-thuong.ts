@@ -8,8 +8,9 @@ import { newId, one, q, tx, type Q } from "./db.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { thamSo } from "./cau-hinh.ts";
 import { dauNgayUtc, gioDiaPhuong, laCuoiTuan } from "./gio.ts";
-import { ghiDiem, khoaCon, saoKhaDung, soDu } from "./vi.ts";
+import { ghiDiem, khoaCon, noCua, saoKhaDung, soDu } from "./vi.ts";
 import { ghiSuKien } from "./nhat-ky.ts";
+import { choVay } from "./so-sao.ts";
 
 // TỪ 05/11 (thiết kế chốt L10): quà đổi bằng sao ⇒ «Đã gửi Ba Mẹ» (phiếu giu = chờ trao) ⇒ Ba Mẹ bấm «Đã trao» (da_trao). Quà «Thêm N phút
 // chơi» (loai phut) trao xong ⇒ N phút cộng vào QUỸ hôm nay (lib/quy-gio.ts). Phiếu AiiCafe + quỹ: NGỪNG PHÁT — API Ba Mẹ / Con không tạo,
@@ -149,11 +150,18 @@ export async function doiQua(con: string, quaId: string, now = new Date(), o: { 
   });
 }
 
-async function layPhieu(t: Q, fam: string, phieu: string) {
-  const p = (await t<{ id: string; child_id: string; reward_id: string | null; ten: string; loai: string; diem: number; trang_thai: string; phut: number | null }>(
+type Phieu = { id: string; child_id: string; reward_id: string | null; ten: string; loai: string; diem: number; trang_thai: string; phut: number | null;
+  ba_me_phat: boolean; ung_sao: number; vay_id: string | null; xu_ly_luc: Date | null };
+/** Ba Mẹ huỷ phiếu vừa phát (hoàn sao + gỡ phần ứng) trong 5 phút. */
+export const HAN_HUY_PHAT_GIAY = 300;
+/** `choPhat`: huỷ cho phép cả phiếu «Phát quà» (đã trao ngay) còn trong HAN_HUY_PHAT_GIAY. */
+async function layPhieu(t: Q, fam: string, phieu: string, o: { choPhat?: boolean; now?: Date } = {}) {
+  const p = (await t<Phieu>(
     `select r.* from redemptions r join children c on c.id = r.child_id where r.id = $1 and c.family_id = $2 for update of r`, [phieu, fam]))[0];
   if (!p) throw new LoiNghiepVu("khong_thay", "Không thấy phiếu quà", 404);
-  if (p.trang_thai !== "giu") throw new LoiNghiepVu("da_xu_ly", "Phiếu này đã được xử lý", 409);
+  const phatConHan = !!o.choPhat && p.ba_me_phat && p.trang_thai === "da_trao" && p.xu_ly_luc !== null
+    && (o.now ?? new Date()).getTime() - new Date(p.xu_ly_luc).getTime() <= HAN_HUY_PHAT_GIAY * 1000;
+  if (p.trang_thai !== "giu" && !phatConHan) throw new LoiNghiepVu("da_xu_ly", "Phiếu này đã được xử lý", 409);
   return p;
 }
 
@@ -215,6 +223,33 @@ export async function traoLuon(fam: string, quaId: string, con: string, nguoi: s
   });
 }
 
+/** «Phát quà cho con» (#887, bm-sao-qua them-1akngbxb v9): Ba Mẹ đứng cạnh con, KHÔNG cần máy của con. Một giao dịch, khoá Con:
+ *  thiếu sao ⇒ ghi khoản `vay` X = giá − sao con đang có (gắn quaId) rồi đổi quà trừ ĐỦ giá (sao tiêu được về 0, nợ +X); đủ sao ⇒ chỉ trừ giá.
+ *  Phiếu ra thẳng «đã trao» (không vào hàng chờ trao), đánh dấu ba_me_phat + ung_sao + vay_id để huỷ (huyPhieu) hoàn sao và gỡ phần ứng.
+ *  Khác traoLuon (0 sao): có trừ sao; «tối đa / tháng» vẫn tính lần này (phiếu diem > 0); Ba Mẹ quyết nên bỏ qua «chỉ cuối tuần» và hạn tháng.
+ *  Voucher AiiCafe ⇒ 409 voucher_can_thanh_toan như traoLuon. → `{phieu, trangThai, saoTru, ung, ...}`. */
+export async function phatQua(fam: string, quaId: string, con: string, nguoi: string, now = new Date()) {
+  return tx(async (t) => {
+    if ((await khoaCon(t, con)) !== fam) throw new LoiNghiepVu("khong_thay", "Không thấy hồ sơ Con", 404);
+    const x = (await t<Qua & { phut: number | null }>(`select * from rewards where id = $1 and family_id = $2 and bat for update`, [quaId, fam]))[0];
+    if (!x || (x.ap_cho && !x.ap_cho.includes(con))) throw new LoiNghiepVu("khong_thay", "Không thấy phần thưởng", 404);
+    if (x.loai === "voucher") throw new LoiNghiepVu("voucher_can_thanh_toan", "Voucher AiiCafe chưa phát luôn được — cần thanh toán (sắp có). Con đổi bằng sao như thường nhé", 409);
+    if (x.ton_kho !== null && x.ton_kho <= 0) throw new LoiNghiepVu("het_hang", "Phần thưởng này đã hết", 409);
+    const co = saoKhaDung(await soDu(con, t), con);
+    const ung = Math.max(0, x.diem - co);
+    const phieu = newId();
+    let vayId: string | null = null;
+    if (ung > 0) vayId = (await choVay(fam, con, ung, nguoi, { mucDich: "qua", quaId: x.id }, t, now)).id;
+    await ghiDiem(t, con, -x.diem, "doi_qua", `Đổi ${x.ten}`, { ref: x.id, nguoi });
+    if (x.ton_kho !== null) await t(`update rewards set ton_kho = ton_kho - 1 where id = $1`, [x.id]);
+    await t(`insert into redemptions(id, child_id, reward_id, ten, loai, diem, trang_thai, phut, ba_me_phat, ung_sao, vay_id) values ($1,$2,$3,$4,$5,$6,'giu',$7,true,$8,$9)`,
+      [phieu, con, x.id, x.ten, x.loai, x.diem, x.loai === "phut" ? x.phut : null, ung, vayId]);
+    const r = await xacNhanTrong(t, fam, phieu, nguoi, now);
+    await ghiSuKien(fam, "phat_qua", { ten: x.ten, diem: x.diem, ung }, { con, nguoi }, t);
+    return { phieu, ...r, ung };
+  });
+}
+
 /** Phiếu quà đang chờ Ba Mẹ trao / xác nhận (gồm voucher lớn «Chờ xác nhận») — cho màn «Chờ duyệt», «Điểm & quà» và số đếm. */
 export const dsPhieuCho = (fam: string) =>
   q<{ id: string; child_id: string; ten_con: string; ten: string; loai: string; diem: number; trang_thai: string; created_at: Date; hinh: string | null }>(
@@ -224,16 +259,25 @@ export const dsPhieuCho = (fam: string) =>
      where c.family_id = $1 and r.trang_thai = 'giu' order by r.created_at`, [fam]);
 
 /** Ba Mẹ từ chối / huỷ phiếu đang giữ ⇒ hoàn đúng số sao đã trừ (phiếu «Trao luôn» 0 sao ⇒ không hoàn), trả tồn kho. → `{hoan, ten}`. */
-export async function huyPhieu(fam: string, phieu: string, nguoi: string) {
+export async function huyPhieu(fam: string, phieu: string, nguoi: string, now = new Date()) {
   return tx(async (t) => {
-    const p = await layPhieu(t, fam, phieu);
+    const p = await layPhieu(t, fam, phieu, { choPhat: true, now });
     await khoaCon(t, p.child_id);
+    if (p.trang_thai === "da_trao" && p.loai === "phut") throw new LoiNghiepVu("da_xu_ly", "Quà phút chơi đã cộng cho con — không huỷ được", 409);
     await t(`update redemptions set trang_thai = 'huy', xu_ly_boi = $2, xu_ly_luc = now() where id = $1`, [p.id, nguoi]);
     await ghiDiem(t, p.child_id, p.diem, "hoan", `Hoàn điểm ${p.ten}`, { ref: p.id, nguoi });
     if (p.reward_id) await t(`update rewards set ton_kho = ton_kho + 1 where id = $1 and ton_kho is not null`, [p.reward_id]);
     if (p.loai === "voucher") await t(`update vouchers set trang_thai = 'thu_hoi' where redemption_id = $1`, [p.id]);
-    await ghiSuKien(fam, "huy_qua", { ten: p.ten, hoan: p.diem }, { con: p.child_id, nguoi }, t);
-    return { hoan: p.diem };
+    // phiếu «Phát quà · ứng X»: gỡ đúng phần vay đã ứng (nợ không âm; Con đã tiêu / trả bớt ⇒ không huỷ được, giao dịch quay lại)
+    let goVay = 0;
+    if (p.ung_sao > 0 && p.vay_id) {
+      goVay = Math.min(p.ung_sao, await noCua(p.child_id, t), await soDu(p.child_id, t));
+      if (goVay < p.ung_sao) throw new LoiNghiepVu("da_tieu", "Con đã dùng hoặc đã trả bớt phần sao ứng — không huỷ được", 409);
+      await t(`insert into points(id, child_id, delta, loai, ly_do, ref, nguoi) values ($1,$2,$3,'vay',$4,$5,$6)`,
+        [newId(), p.child_id, -goVay, `Gỡ ${goVay} sao ứng · huỷ ${p.ten}`.slice(0, 120), `hoan:${p.vay_id}`, nguoi]);
+    }
+    await ghiSuKien(fam, "huy_qua", { ten: p.ten, hoan: p.diem, ...(goVay ? { go_vay: goVay } : {}) }, { con: p.child_id, nguoi }, t);
+    return { hoan: p.diem, goVay };
   });
 }
 
