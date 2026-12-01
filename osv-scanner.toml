@@ -10,10 +10,6 @@ id = "GHSA-mrhx-c7xc-m3w5"
 reason = "zod 3.25.76 (mobile): DoS do dữ liệu lớn, app chỉ parse dữ liệu từ máy chủ của mình"
 
 [[IgnoredVulns]]
-id = "GHSA-3g3m-2fjr-6pw4"
-reason = "glob 13.0.6 (server): chỉ qua Sentry bundler lúc build"
-
-[[IgnoredVulns]]
 id = "GHSA-5pm8-86m8-9m6r"
 reason = "basic-ftp (tools/brainstorm-ui): công cụ chạy local, không lên prod"
 
