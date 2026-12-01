@@ -73,11 +73,12 @@ export async function guiMaXacNhan(bm: BaMe, env: Record<string, string | undefi
     ? `Tài khoản này xác nhận bằng ${c.google ? "Google" : "Facebook"} — bấm «Xác nhận bằng ${c.google ? "Google" : "Facebook"}»`
     : `Chưa gửi được mã qua ${p.dinh_danh.includes("@") ? "email" : "số điện thoại"} lúc này — xác nhận bằng mật khẩu nhé`, 409);
   const thu = !thatSu(env);
+  let daGui = false;
   const ma = await taoMaXacNhan(p.dinh_danh, async (m) => {
-    if (c.ma === "email" && (await guiMail(thuMa(p.dinh_danh, m), env))) return true;
+    if (c.ma === "email" && (await guiMail(thuMa(p.dinh_danh, m), env))) return (daGui = true);
     return thu;                                       // production: email không đi ⇒ báo lỗi; thử: mã trả trong phản hồi
   }, now);
-  return { guiDen: c.den, kenh: c.ma, ...(thu ? { ma } : {}) };
+  return { guiDen: c.den, kenh: c.ma, ...(thu && !daGui ? { ma } : {}) };       // đã gửi thư thật ⇒ không trả mã (kể cả ngoài production)
 }
 
 /** Kiểm thân yêu cầu theo cách tài khoản dùng được: {matKhau} | {idToken} (Google) | {accessToken} (Facebook) | {ma} (mã 6 số).
@@ -97,7 +98,7 @@ export async function xacNhanChinhChu(bm: BaMe, b: Record<string, unknown>, env:
     const p = await docTk(bm);
     // mã đã gửi trước khi kênh tắt vẫn kiểm được — chỉ cần tài khoản thuộc loại xác nhận bằng mã (cùng điều kiện cachXacNhan › theoOtp)
     if (p.dinh_danh.startsWith(TIEN_TO_FB) || (!p.pass_hash && (await nguonDaGan(bm.id)).length > 0)) throw khongHop();
-    const dung = await tx((t) => kiemOtp(t, p.dinh_danh, b.ma, "xac_nhan"));
+    const dung = await tx((t) => kiemOtp(t, p.dinh_danh, b.ma, "xac_nhan", now));
     if (!dung) throw new LoiNghiepVu("otp_sai", "Mã chưa đúng — kiểm lại hoặc bấm «Gửi lại mã»", 401);
     return "ma";
   }
@@ -105,6 +106,6 @@ export async function xacNhanChinhChu(bm: BaMe, b: Record<string, unknown>, env:
   await giuLuotXacNhan(bm, now);
   if (!p.pass_hash) throw new LoiNghiepVu("chua_co_mat_khau", `Tài khoản ${c.den} chưa có mật khẩu AiiGrow — ${goiY}`, 409);
   if (!(await dungMatKhau(String(b.matKhau ?? ""), p.pass_hash)))
-    throw new LoiNghiepVu("sai_mat_khau", `Mật khẩu chưa đúng — thử lại${c.ma ? ` hoặc nhận mã gửi tới ${c.den}` : c.google ? " hoặc xác nhận bằng Google" : ""}`, 401);
+    throw new LoiNghiepVu("sai_mat_khau", `Mật khẩu chưa đúng — thử lại${c.ma ? ` hoặc nhận mã gửi tới ${c.den}` : ""}`, 401);
   return "mat_khau";
 }

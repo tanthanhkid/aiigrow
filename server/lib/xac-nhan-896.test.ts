@@ -133,7 +133,7 @@ test("tài khoản chỉ Google (không mật khẩu): xacNhan = Google; gỡ b�
   // id_token cũ (lấy hơn 10 phút trước, vd của lần đăng nhập) không dùng lại được
   const bay = Math.floor(Date.now() / 1000);
   assert.equal((await m(`may/${may}/go`, { tok, body: { idToken: jwt({ iat: bay - 3000, exp: bay + 600 }) } })).body.error, "mxh_cu");
-  assert.equal((await q(`select 1 from events where family_id = $1 and loai = 'lenh_go_sai_mat_khau'`, [bm.family_id])).length, 1);   // Google người khác ghi sự kiện
+  assert.equal((await q(`select 1 from events where family_id = $1 and loai = 'lenh_go_sai_mat_khau'`, [bm.family_id])).length, 2);   // Google người khác + token cũ đều ghi sự kiện
   // đúng Google ⇒ gửi lệnh gỡ; xoá hẳn cũng đi qua cùng cách
   const ok = await m(`may/${may}/go`, { tok, body: { idToken: jwt() } });
   assert.equal(ok.body.trangThai, "dang_go", JSON.stringify(ok.body));

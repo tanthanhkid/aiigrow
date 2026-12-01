@@ -219,4 +219,4 @@ export async function baMeGoi(req: Request) {
 
 // ---- chỉ thêm: thành viên gia đình (lib/thanh-vien.ts) đăng ký bằng lời mời cần đúng bước kiểm OTP của đăng ký thường.
 /** Kiểm OTP trong giao dịch `t` (sai ⇒ false và tăng số lần sai; đúng ⇒ xoá mã). */
-export const kiemOtp = (t: Q, dinhDanh: string, ma: unknown, mucDich: "dang_ky" | "quen_mk" | "xac_nhan") => dungOtp(t, dinhDanh, ma, mucDich);
+export const kiemOtp = (t: Q, dinhDanh: string, ma: unknown, mucDich: "dang_ky" | "quen_mk" | "xac_nhan", now = Date.now()) => dungOtp(t, dinhDanh, ma, mucDich, now);

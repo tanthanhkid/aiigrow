@@ -117,7 +117,8 @@ async function xacMinhFacebook(accessToken: unknown): Promise<DanhTinh> {
   const me = await layJson(`${GRAPH}/me?fields=id,name,email&access_token=${encodeURIComponent(tk)}&appsecret_proof=${proof}`, "Facebook");
   if (!me.ok) throw me.status >= 500 ? loiMang("Facebook") : sai("Facebook");
   if (!me.j?.id || String(me.j.id) !== String(d.user_id ?? "")) throw sai("Facebook");
-  return { nguon: "facebook", sub: String(me.j.id), email: String(me.j.email ?? ""), ten: String(me.j.name ?? "") };
+  return { nguon: "facebook", sub: String(me.j.id), email: String(me.j.email ?? ""), ten: String(me.j.name ?? ""),
+    ...(typeof d.issued_at === "number" ? { iat: d.issued_at } : {}) };
 }
 
 // ---------------------------------------------------------------- tìm / tạo Ba Mẹ
@@ -225,7 +226,7 @@ export function chuaCoMatKhau(p: { pass_hash: string | null } | undefined) {
 export async function xacMinhLaiMxh(bm: BaMe, nguon: NguonMxh, b: Record<string, unknown>, now = Date.now()) {
   await giuLuotXacNhan(bm, now);
   const dt = await xacMinh(nguon, b);
-  // id_token Google phải VỪA lấy (iat ≤ 10 phút) — token cũ của lần đăng nhập / đặt mật khẩu trước không dùng lại để gỡ máy được
+  // token phải VỪA lấy (Google iat / Facebook issued_at ≤ 10 phút; Graph không trả issued_at thì bỏ qua) — token cũ của lần đăng nhập / đặt mật khẩu trước không dùng lại để gỡ máy được
   if (dt.iat !== undefined && now / 1000 - dt.iat > TUOI_TOKEN_XAC_NHAN_GIAY) throw new LoiNghiepVu("mxh_cu", `Xác nhận ${TEN_NGUON[dt.nguon]} đã cũ — bấm lại «Xác nhận bằng ${TEN_NGUON[dt.nguon]}»`, 401);
   if ((await theoMxh(dt))?.id !== bm.id) throw new LoiNghiepVu("mxh_khong_khop", `Tài khoản ${TEN_NGUON[dt.nguon]} này không phải tài khoản đang đăng nhập`, 403);
 }

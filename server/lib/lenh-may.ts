@@ -93,7 +93,7 @@ async function xacThucChu(bm: BaMe, mayId: string, b: Record<string, unknown>, v
   // lỗi không phụ thuộc người xác nhận (vd máy chưa đồng bộ ⇒ phải «Xoá hẳn») báo TRƯỚC: mã 6 số / lượt Google không bị đốt vô ích
   if (kiemTruoc) await kiemTruoc(m);
   try { await xacNhanChinhChu(bm, b); } catch (e) {
-    if (e instanceof LoiNghiepVu && ["sai_mat_khau", "otp_sai", "mxh_khong_khop"].includes(e.ma))
+    if (e instanceof LoiNghiepVu && ["sai_mat_khau", "otp_sai", "otp_qua_so_lan", "otp_tam_khoa", "mxh_khong_khop", "mxh_sai", "mxh_cu", "qua_nhieu_lan"].includes(e.ma))
       await ghiSuKien(bm.family_id, "lenh_go_sai_mat_khau", { cach: e.ma }, { con: m.child_id, may: m.id, nguoi: bm.id });
     throw e;
   }

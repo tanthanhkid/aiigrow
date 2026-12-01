@@ -43,7 +43,6 @@ const GIO_MO_COI = 6;
 export default function AnToanMay() {
   const { id, mo: moSan } = useLocalSearchParams<{ id: string; mo?: string }>();
   const { d, loi, matMang, tai } = useTai(async () => {
-    // coMk: tài khoản Google / Facebook chưa đặt mật khẩu ⇒ gỡ máy dẫn sang «Đặt mật khẩu» thay vì ô mật khẩu (app/dat-mat-khau.tsx)
     // #896: xác nhận gỡ máy theo đúng cách tài khoản đăng nhập (GET toi › xacNhan — lib/xac-nhan-go.tsx)
     const [quyen, { xn, dd }] = await Promise.all([quyenToi(), bm.goi<{ baMe: Parameters<typeof xacNhanTu>[0] }>("toi")
       .then((t) => ({ xn: xacNhanTu(t.baMe), dd: t.baMe.dinhDanh ?? "" }), () => ({ xn: xacNhanTu({}), dd: "" }))]);
