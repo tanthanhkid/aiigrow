@@ -1,24 +1,26 @@
 // #896: xác nhận lại chủ tài khoản trước việc «bỏ bảo vệ» (gỡ máy từ xa / xoá hẳn máy) theo ĐÚNG cách tài khoản đăng nhập — không bắt mọi
 // người nhớ mật khẩu:
 //   · có mật khẩu AiiGrow ⇒ mật khẩu;
-//   · đã gắn Google / Facebook ⇒ đăng nhập lại đúng tài khoản Google / Facebook đó (dang-nhap-mxh.ts › xacMinhLaiMxh);
+//   · không mật khẩu, đã gắn Google / Facebook ⇒ đăng nhập lại đúng tài khoản Google / Facebook đó (tài khoản có mật khẩu KHÔNG dùng
+//     Google / Facebook thay mật khẩu: Google thường đăng nhập sẵn trên máy, người cầm máy bấm là qua) (dang-nhap-mxh.ts › xacMinhLaiMxh);
 //   · tài khoản SĐT / email (đăng ký bằng mã OTP) ⇒ mã 6 số gửi về CHÍNH SĐT / email đăng nhập. Tài khoản tạo bằng Google (định danh = email
 //     Google, chưa có mật khẩu) xác nhận bằng Google, không bằng mã.
 // Kênh gửi mã: email gửi thật qua Resend (lib/mail.ts). SĐT chưa có nhà cung cấp SMS ⇒ ở production KHÔNG có cách «mã» (không trả mã trong
 // phản hồi kể cả khi AIIGROW_OTP_THU=1: người cầm máy đang mở app đọc được mã là gỡ được máy — cùng lý do auth.ts chặn quen_mk ở production).
-// Ngoài production (dev, test, bộ pha) mã trả trong phản hồi như guiOtp.
+// Ngoài production (dev, test) mã trả trong phản hồi như guiOtp.
 // App đọc các cách được dùng ở GET toi › xacNhan; máy chủ kiểm lại ở xacNhanChinhChu (không tin app).
 import { one, tx } from "./db.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { dungMatKhau, kiemOtp, taoMaXacNhan, TIEN_TO_FB, type BaMe } from "./auth.ts";
-import { cauHinhMxh, nguonDaGan, xacMinhLaiMxh } from "./dang-nhap-mxh.ts";
+import { cauHinhMxh, giuLuotXacNhan, nguonDaGan, xacMinhLaiMxh } from "./dang-nhap-mxh.ts";
+import { chiBaMe } from "./quyen.ts";
 import { guiMail, type ThuGui } from "./mail.ts";
 
 export type KenhMa = "sdt" | "email";
 /** Các cách xác nhận lại tài khoản này dùng được ngay lúc này. `den` = định danh đã che («0996 *** 765», «a***@gmail.com»). */
 export type CachXacNhan = { matKhau: boolean; google: boolean; facebook: boolean; ma: KenhMa | null; den: string };
 
-const thatSu = (env: Record<string, string | undefined>) => env.NODE_ENV === "production" && env.AIIGROW_PHA !== "1";
+const thatSu = (env: Record<string, string | undefined>) => env.NODE_ENV === "production";
 
 /** Che bớt định danh để hiện / báo «đã gửi mã tới …». */
 export const cheDinhDanh = (d: string) =>
@@ -46,8 +48,9 @@ export async function cachXacNhan(bm: BaMe, env: Record<string, string | undefin
   const theoOtp = !!p.pass_hash || gan.length === 0;
   return {
     matKhau: !!p.pass_hash,
-    google: bat.google && gan.includes("google"),
-    facebook: bat.facebook && gan.includes("facebook"),
+    // có mật khẩu ⇒ mật khẩu (hoặc mã khi quên) — không thay mật khẩu bằng Google / Facebook đang đăng nhập sẵn trên máy
+    google: !p.pass_hash && bat.google && gan.includes("google"),
+    facebook: !p.pass_hash && bat.facebook && gan.includes("facebook"),
     ma: theoOtp ? kenhMa(p.dinh_danh, env) : null,
     den: cheDinhDanh(p.dinh_danh),
   };
@@ -63,6 +66,7 @@ function thuMa(den: string, ma: string): ThuGui {
 
 /** POST xac-nhan/gui-ma: gửi mã 6 số về SĐT / email đăng nhập. → {guiDen, kenh, ma?} — `ma` chỉ ngoài production (thử). */
 export async function guiMaXacNhan(bm: BaMe, env: Record<string, string | undefined> = process.env, now = Date.now()) {
+  chiBaMe(bm, "gỡ máy");                           // Người trông giúp không gỡ máy ⇒ không gửi mã vô ích
   const p = await docTk(bm);
   const c = await cachXacNhan(bm, env);
   if (!c.ma) throw new LoiNghiepVu("khong_gui_ma", c.google || c.facebook
@@ -98,6 +102,7 @@ export async function xacNhanChinhChu(bm: BaMe, b: Record<string, unknown>, env:
     return "ma";
   }
   const p = await docTk(bm);
+  await giuLuotXacNhan(bm, now);
   if (!p.pass_hash) throw new LoiNghiepVu("chua_co_mat_khau", `Tài khoản ${c.den} chưa có mật khẩu AiiGrow — ${goiY}`, 409);
   if (!(await dungMatKhau(String(b.matKhau ?? ""), p.pass_hash)))
     throw new LoiNghiepVu("sai_mat_khau", `Mật khẩu chưa đúng — thử lại${c.ma ? ` hoặc nhận mã gửi tới ${c.den}` : c.google ? " hoặc xác nhận bằng Google" : ""}`, 401);

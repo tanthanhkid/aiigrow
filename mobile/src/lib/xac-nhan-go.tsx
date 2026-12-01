@@ -1,7 +1,7 @@
 // #896: phần «xác nhận là Ba Mẹ» trong bảng Gỡ máy / Xoá hẳn — theo ĐÚNG cách tài khoản đăng nhập (máy chủ quyết định: GET toi › xacNhan,
 // server/lib/xac-nhan-lai.ts; máy chủ kiểm lại khi gỡ):
 //   · có mật khẩu ⇒ ô mật khẩu đăng nhập AiiGrow (ghi rõ tài khoản nào) + «Quên mật khẩu? Nhận mã …» ngay trong bảng (không phải đăng xuất);
-//   · đăng nhập bằng Google / Facebook ⇒ nút «Xác nhận bằng Google / Facebook» (đăng nhập lại đúng tài khoản đó), không cần mật khẩu;
+//   · không mật khẩu, đăng nhập bằng Google / Facebook ⇒ nút «Xác nhận bằng Google / Facebook» (đăng nhập lại đúng tài khoản đó), không cần mật khẩu;
 //   · mã 6 số gửi về chính SĐT / email đăng nhập.
 import { useState } from "react";
 import { Pressable, View } from "react-native";
@@ -33,7 +33,7 @@ export type TrangThaiXn = ReturnType<typeof useXacNhanGo>;
 
 export function XacNhanGo({ xn, tt, chuNut, dangChay, loi, lam, quenMk }: {
   xn: XacNhan; tt: TrangThaiXn; chuNut: string; dangChay: boolean; loi: string | null;
-  /** gửi lệnh với bằng chứng đã có */ lam: (bc: BangChung) => void;
+  /** gửi lệnh với bằng chứng đã có */ lam: (bc: BangChung) => Promise<unknown> | void;
   /** tài khoản có mật khẩu nhưng không nhận mã được (SĐT chưa có tin nhắn) ⇒ sang «Quên mật khẩu» */ quenMk: () => void;
 }) {
   const co = useCoMxh();
@@ -43,7 +43,7 @@ export function XacNhanGo({ xn, tt, chuNut, dangChay, loi, lam, quenMk }: {
   const [dangGui, setDangGui] = useState(false);
   const [loiGui, setLoiGui] = useState<string | null>(null);
   const [loiMxh, setLoiMxh] = useState<string | null>(null);
-  const nop = (bc: BangChung) => { setLoiMxh(null); setLoiGui(null); lam(bc); };
+  const nop = async (bc: BangChung) => { setLoiMxh(null); setLoiGui(null); await lam(bc); };
   const tenTk = xn.den && xn.den !== "Facebook" ? `Tài khoản ${xn.den}` : "Tài khoản này";
   const guiMa = async () => {
     setDangGui(true); setLoiGui(null);
@@ -53,7 +53,7 @@ export function XacNhanGo({ xn, tt, chuNut, dangChay, loi, lam, quenMk }: {
   };
   const nutMxh = mxh.map((n) => (
     <View key={n} style={{ marginTop: 8 }}>
-      <NutMxhThat loai={n} chu={`Xác nhận bằng ${n === "google" ? "Google" : "Facebook"}`} bao={setLoiMxh} khiCo={async (t) => nop(t)} />
+      <NutMxhThat loai={n} chu={`Xác nhận bằng ${n === "google" ? "Google" : "Facebook"}`} bao={setLoiMxh} khiCo={(t) => nop(t)} />
     </View>
   ));
   const tenMxh = xn.google ? "Google" : "Facebook";

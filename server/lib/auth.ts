@@ -85,7 +85,11 @@ export async function taoMaXacNhan(d: string, gui: (ma: string) => Promise<boole
   if (s.so_lan > OTP_GUI_DINH_DANH) throw new LoiNghiepVu("otp_gui_nhieu", "Đã yêu cầu mã quá nhiều lần — thử lại sau ít phút", 429);
   const ma = String(randomInt(0, 1_000_000)).padStart(6, "0");
   // gửi TRƯỚC, ghi sau: gửi hỏng thì mã cũ (nếu có) vẫn dùng được
-  if (!(await gui(ma))) throw new LoiNghiepVu("otp_chua_mo", "Chưa gửi được mã — thử lại sau ít phút", 503);
+  if (!(await gui(ma))) {
+    // gửi hỏng không tính lượt (thư chập chờn không khoá Ba Mẹ khỏi mã cả giờ)
+    await q(`update pin_sai set so_lan = greatest(so_lan - 1, 0) where khoa = $1`, [`otpxn:${d}:${khung}`]);
+    throw new LoiNghiepVu("otp_chua_mo", "Chưa gửi được mã — thử lại sau ít phút", 503);
+  }
   await q(`insert into otp(dinh_danh, ma_hash, muc_dich, het) values ($1, $2, 'xac_nhan', now() + make_interval(mins => $3))
            on conflict (dinh_danh) do update set ma_hash = excluded.ma_hash, muc_dich = excluded.muc_dich, het = excluded.het, so_lan = 0`,
     [d, sha(`${d}:${ma}`), OTP_PHUT]);

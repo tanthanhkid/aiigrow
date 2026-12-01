@@ -130,6 +130,10 @@ test("tài khoản chỉ Google (không mật khẩu): xacNhan = Google; gỡ b�
   const khac = await m(`may/${may}/go`, { tok, body: { idToken: jwt({ sub: "g-khac", email: "khac@gmail.com" }) } });
   assert.deepEqual([khac.status, khac.body.error], [403, "mxh_khong_khop"]);
   assert.equal(await soLenh(may), 0);
+  // id_token cũ (lấy hơn 10 phút trước, vd của lần đăng nhập) không dùng lại được
+  const bay = Math.floor(Date.now() / 1000);
+  assert.equal((await m(`may/${may}/go`, { tok, body: { idToken: jwt({ iat: bay - 3000, exp: bay + 600 }) } })).body.error, "mxh_cu");
+  assert.equal((await q(`select 1 from events where family_id = $1 and loai = 'lenh_go_sai_mat_khau'`, [bm.family_id])).length, 1);   // Google người khác ghi sự kiện
   // đúng Google ⇒ gửi lệnh gỡ; xoá hẳn cũng đi qua cùng cách
   const ok = await m(`may/${may}/go`, { tok, body: { idToken: jwt() } });
   assert.equal(ok.body.trangThai, "dang_go", JSON.stringify(ok.body));
@@ -173,10 +177,11 @@ test("tài khoản email có mật khẩu: production gửi mã qua email thật
     assert.equal(await xn.xacNhanChinhChu(ba, { ma }, prod, now), "ma");
     // Resend từ chối ⇒ 503, không ghi mã mới
     mail.datFetchMail((async () => new Response("loi", { status: 500 })) as typeof fetch);
-    await assert.rejects(xn.guiMaXacNhan(ba, prod, now), (e: any) => e.ma === "otp_chua_mo");
+    await assert.rejects(xn.guiMaXacNhan(ba, prod, now), (e: any) => e.ma === "otp_chua_mo");   // gửi hỏng: không tính lượt
     assert.equal(await one(`select 1 from otp where dinh_danh = 'mai.ba@vidu.vn'`), undefined);
     // trần 3 mã / giờ cho một định danh
     mail.datFetchMail((async () => new Response("{}", { status: 200 })) as typeof fetch);
+    await xn.guiMaXacNhan(ba, prod, now);
     await xn.guiMaXacNhan(ba, prod, now);
     await assert.rejects(xn.guiMaXacNhan(ba, prod, now), (e: any) => e.ma === "otp_gui_nhieu");
     // người ngoài xin mã đăng ký / quên mật khẩu cho email này không ăn vào trần mã xác nhận (bộ đếm riêng)
@@ -195,10 +200,12 @@ test("tài khoản email có mật khẩu: production gửi mã qua email thật
   await assert.rejects(xn.guiMaXacNhan(baSdt, prod, Date.UTC(2026, 11, 1, 3, 0)), (e: any) => e.ma === "khong_gui_ma" && /số điện thoại.*mật khẩu/.test(e.message));
 });
 
-test("tài khoản SĐT có mật khẩu đã gắn Google: xác nhận được bằng mật khẩu, mã, hoặc Google đã gắn", async () => {
+test("tài khoản SĐT có mật khẩu đã gắn Google: chỉ mật khẩu hoặc mã — Google đang đăng nhập sẵn KHÔNG thay được mật khẩu", async () => {
   const { fam, bm, con, tok } = await nhaSdt("0933000896");
   await q(`insert into ba_me_mxh(nguon, sub, parent_id, email, lien_ket) values ('google', 'g-gan-896', $1, 'gan@gmail.com', true)`, [bm]);
-  assert.deepEqual((await m("toi", { tok })).body.baMe.xacNhan, { matKhau: true, google: true, facebook: false, ma: "sdt", den: "0933 *** 896" });
+  assert.deepEqual((await m("toi", { tok })).body.baMe.xacNhan, { matKhau: true, google: false, facebook: false, ma: "sdt", den: "0933 *** 896" });
   const may = await ghep(fam, con, "PC gắn Google");
-  assert.equal((await m(`may/${may}/go`, { tok, body: { idToken: jwt({ sub: "g-gan-896", email: "gan@gmail.com" }) } })).body.trangThai, "dang_go");
+  assert.equal((await m(`may/${may}/go`, { tok, body: { idToken: jwt({ sub: "g-gan-896", email: "gan@gmail.com" }) } })).body.error, "cach_khong_hop");
+  assert.equal(await soLenh(may), 0);
+  assert.equal((await m(`may/${may}/go`, { tok, body: { matKhau: "matkhau123" } })).body.trangThai, "dang_go");
 });

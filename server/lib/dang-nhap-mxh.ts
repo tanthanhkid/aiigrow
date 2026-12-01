@@ -29,7 +29,7 @@ const GRAPH = "https://graph.facebook.com/v21.0";
 const LECH_GIAY = 60;                                  // lệch đồng hồ cho phép khi kiểm exp / iat
 
 type NguonMxh = "google" | "facebook";
-type DanhTinh = { nguon: NguonMxh; sub: string; email: string; ten: string };
+type DanhTinh = { nguon: NguonMxh; sub: string; email: string; ten: string; /** Google: lúc cấp token (giây) */ iat?: number };
 
 const dsClientGoogle = () => (process.env.GOOGLE_CLIENT_IDS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 const fbApp = () => {
@@ -97,7 +97,7 @@ async function xacMinhGoogle(idToken: unknown): Promise<DanhTinh> {
   if (typeof tai.exp !== "number" || tai.exp + LECH_GIAY < bay || (typeof tai.iat === "number" && tai.iat - LECH_GIAY > bay)) throw sai("Google");
   if (tai.email_verified !== true && tai.email_verified !== "true") throw new LoiNghiepVu("mxh_khong_email", "Email Google này chưa xác minh — dùng số điện thoại / email nhé", 400);
   if (!tai.sub) throw sai("Google");
-  return { nguon: "google", sub: String(tai.sub), email: String(tai.email ?? ""), ten: String(tai.name ?? tai.given_name ?? "") };
+  return { nguon: "google", sub: String(tai.sub), email: String(tai.email ?? ""), ten: String(tai.name ?? tai.given_name ?? ""), iat: typeof tai.iat === "number" ? tai.iat : 0 };
 }
 
 // ---------------------------------------------------------------- Facebook
@@ -170,7 +170,7 @@ async function vaoBangMxh(dt: DanhTinh): Promise<{ id: string; moi: boolean }> {
 
 export const KHUNG_PHUT = 15;
 /** Trần mỗi khung 15 phút. IP rộng hơn tài khoản (nhiều người chung NAT / wifi quán). */
-export const TRAN = { dangNhapIp: 30, dangNhapTk: 10, datMkIp: 10, datMkTk: 5, lienKetIp: 10, lienKetTk: 5, doiMkTk: 5, xacNhanTk: 5 } as const;
+export const TRAN = { dangNhapIp: 30, dangNhapTk: 10, datMkIp: 10, datMkTk: 5, lienKetIp: 10, lienKetTk: 5, doiMkTk: 5, xacNhanTk: 10 } as const;
 const khung = (now: number) => Math.floor(now / (KHUNG_PHUT * 60_000));
 const TIEN_TO = ["mxh_ip", "mxh_tk", "dat_mk_ip", "dat_mk_tk", "lien_ket_ip", "lien_ket_tk", "doi_mk_tk", "xac_nhan_tk"];
 /** Dọn tài khoản Facebook bản cũ tạo (trước bản vá, hoặc bản cũ chạy song song lúc deploy sau khi SCHEMA_S2 đã chạy). Lỗi không chặn cron. */
@@ -223,10 +223,16 @@ export function chuaCoMatKhau(p: { pass_hash: string | null } | undefined) {
 /** #896: xác nhận lại chủ tài khoản ĐANG đăng nhập bằng Google / Facebook đã gắn (gỡ máy — lib/xac-nhan-lai.ts). Token phải của đúng
  *  tài khoản MXH gắn với `bm` (như dat-mat-khau). Giới hạn 5 lượt / Ba Mẹ mỗi 15 phút (mọi lượt đều tính — chặn dội token). */
 export async function xacMinhLaiMxh(bm: BaMe, nguon: NguonMxh, b: Record<string, unknown>, now = Date.now()) {
-  await giuLuot(`xac_nhan_tk:${bm.id}`, khung(now), TRAN.xacNhanTk);
+  await giuLuotXacNhan(bm, now);
   const dt = await xacMinh(nguon, b);
+  // id_token Google phải VỪA lấy (iat ≤ 10 phút) — token cũ của lần đăng nhập / đặt mật khẩu trước không dùng lại để gỡ máy được
+  if (dt.iat !== undefined && now / 1000 - dt.iat > TUOI_TOKEN_XAC_NHAN_GIAY) throw new LoiNghiepVu("mxh_cu", `Xác nhận ${TEN_NGUON[dt.nguon]} đã cũ — bấm lại «Xác nhận bằng ${TEN_NGUON[dt.nguon]}»`, 401);
   if ((await theoMxh(dt))?.id !== bm.id) throw new LoiNghiepVu("mxh_khong_khop", `Tài khoản ${TEN_NGUON[dt.nguon]} này không phải tài khoản đang đăng nhập`, 403);
 }
+
+const TUOI_TOKEN_XAC_NHAN_GIAY = 600;
+/** Mọi lượt xác nhận lại (mật khẩu, Google, Facebook) của một Ba Mẹ: 10 lượt / 15 phút — chặn dò mật khẩu qua gỡ máy. */
+export const giuLuotXacNhan = (bm: BaMe, now = Date.now()) => giuLuot(`xac_nhan_tk:${bm.id}`, khung(now), TRAN.xacNhanTk);
 
 /** Các nguồn MXH đã gắn với Ba Mẹ (để biết xác nhận lại bằng gì). */
 export const nguonDaGan = async (parentId: string) =>
