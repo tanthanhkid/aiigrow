@@ -1120,7 +1120,21 @@ internal sealed class TrayContext : ApplicationContext
         _blocked.VeHomNay += () => OpenApp(MucApp.HomNay);
         _blocked.NhanBaMe += () => OpenApp(MucApp.TinNhan);
         _blocked.DaXin += x => _daXin.Add(x);
-        _blocked.Show();
+        if (_state.TrangChanUrl is { Length: > 0 } url) _ = ChuyenTabRoiHienAsync(_blocked, mien, url);
+        else _blocked.Show();
+    }
+
+    /// <summary>#741: nền phía sau hộp là trang chặn tiếng Việt của AiiGrow (thay trang lỗi tiếng Anh của trình duyệt) — chuyển tab TRƯỚC, chờ phím tới
+    /// trình duyệt rồi mới hiện hộp (hộp hiện trước thì nó nhận tiêu điểm, phím gõ địa chỉ rơi vào hộp).</summary>
+    private async Task ChuyenTabRoiHienAsync(BlockedForm f, string mien, string url)
+    {
+        try
+        {
+            if (await Task.Run(() => UI.ChuyenTabChan(mien, url))) await Task.Delay(500);
+        }
+        catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
+        if (f.IsDisposed || f.Visible || !ReferenceEquals(_blocked, f) || _dangChayLai) return;
+        f.Show();
     }
 
     /// <summary>#777 / #741 / #857: mỗi lượt hỏi dịch vụ — hộp «chưa được thêm» (app / web) không còn đúng với trạng thái máy (Mở hết, tạm nghỉ chặn, khoá máy,

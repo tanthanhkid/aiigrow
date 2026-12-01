@@ -689,6 +689,20 @@ KichBan 'KB8' 'Cập nhật lỗi giữa chừng (tệp đích bị khoá) ⇒ m
 KichBan 'KB7b' "Tự cập nhật qua ban-moi lên $BanMoi2" {
   if (-not (DichVu)) { Bo 'KB7b' 'Tự cập nhật' 'chưa cài'; return }
   if ((BanDichVu) -eq $BanMoi2) { Bo '7b' 'Tự cập nhật' "máy đã là $BanMoi2 (KB8 không lỗi như dự kiến)"; return }
+  # 7.12 — #777: khay cũ KHÔNG tự chạy lại (khay bản cũ / bé đang có hộp) — giả bằng cách tạm dừng tiến trình khay trong phiên của harness.
+  # Dịch vụ bản mới phải tự bật khay mới vào phiên đó và kết thúc khay cũ trong ≤30 giây kể từ lúc dịch vụ mới chạy.
+  $trayExe = Join-Path $InstallDir 'AiiGrow.Tray.exe'
+  $phienToi = (Get-Process -Id $PID).SessionId
+  $khayCu = Cho { @(Get-Process -Name 'AiiGrow.Tray*' -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $phienToi }) | Select-Object -First 1 } 5 1
+  if (-not $khayCu -and (Test-Path $trayExe)) { try { Start-Process $trayExe | Out-Null } catch { Log "7.12 bật khay lỗi: $($_.Exception.Message)" }; $khayCu = Cho { @(Get-Process -Name 'AiiGrow.Tray*' -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $phienToi }) | Select-Object -First 1 } 30 2 }
+  $idKhayCu = if ($khayCu) { $khayCu.Id } else { $null }
+  if ($idKhayCu) {
+    try {
+      if (-not ('E2E.Ntdll' -as [type])) { Add-Type -Namespace E2E -Name Ntdll -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr h);' }
+      $st = [E2E.Ntdll]::NtSuspendProcess((Get-Process -Id $idKhayCu).Handle)
+      Log "7.12 khay cũ pid $idKhayCu (phiên $phienToi) đã tạm dừng (NTSTATUS $st)"
+    } catch { Log "7.12 tạm dừng khay lỗi: $($_.Exception.Message)"; $idKhayCu = $null }
+  }
   $m = @{ version = $BanMoi2; url = "https://127.0.0.1:$CONG_TEP/$($Chung.TenTepMoi2)"; sha256 = $Chung.ShaMoi2 }
   [void](Invoke-WebRequest -UseBasicParsing "$MayChu/__e2e/manifest" -Method Post -ContentType 'application/json' -Body (ConvertTo-Json $m -Compress))
   $ilTruoc = if (Test-Path (Join-Path $DataDir 'install.log')) { @(Get-Content (Join-Path $DataDir 'install.log') -Encoding UTF8).Count } else { 0 }   # 7.11 chỉ xét dòng của lượt này (KB8 cố ý hỏng cùng bản)
@@ -709,6 +723,14 @@ KichBan 'KB7b' "Tự cập nhật qua ban-moi lên $BanMoi2" {
   $thu = @($dong | Where-Object { $_ -match 'chạy thử dịch vụ mới mất' -and $_ -match [regex]::Escape($BanMoi2) })   # dòng của chính lượt lên $BanMoi2 (in bản exe mới)
   $khoiPhuc = @($dong | Where-Object { $_ -match 'khôi phục bản cũ' -and $_ -match [regex]::Escape($BanMoi2) })
   Dat '7.11' 'Cập nhật: chạy thử exe mới rồi mới bật dịch vụ, không khôi phục' ($thu.Count -gt 0 -and $khoiPhuc.Count -eq 0) (($dong | Select-Object -Last 4) -join ' | ')
+  if ($idKhayCu -and $ok) {
+    $svcLuc = (Get-Process -Name 'AiiGrow.Service' -ErrorAction SilentlyContinue | Select-Object -First 1).StartTime
+    $moi = Cho { if (-not (Get-Process -Id $idKhayCu -ErrorAction SilentlyContinue)) { @(Get-Process -Name 'AiiGrow.Tray*' -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $phienToi -and $_.Id -ne $idKhayCu }) | Select-Object -First 1 } } 90 2
+    $giay = if ($moi -and $svcLuc) { ($moi.StartTime - $svcLuc).TotalSeconds } else { $null }
+    $conCu = [bool](Get-Process -Id $idKhayCu -ErrorAction SilentlyContinue)
+    Dat '7.12' 'Khay cũ không tự chạy lại ⇒ dịch vụ mới bật khay mới ≤30 giây, khay cũ đã thoát' ($moi -and -not $conCu -and $null -ne $giay -and $giay -le 30) ("khay mới pid {0} lên sau {1} giây kể từ lúc dịch vụ mới chạy ({2}) · khay cũ còn: {3} · {4}" -f $moi.Id, $(if ($null -ne $giay) { '{0:N1}' -f $giay } else { '?' }), $svcLuc, $conCu, ((Select-String -Path (Join-Path $DataDir '*.log') -Pattern '#777' -ErrorAction SilentlyContinue | Select-Object -Last 1).Line))
+    if ($conCu) { try { Stop-Process -Id $idKhayCu -Force } catch { } }
+  } elseif (-not $idKhayCu) { Bo '7.12' 'Khay mới lên ≤30 giây sau cập nhật' 'không có / không tạm dừng được khay trong phiên của harness' }
   $tv = Get-ScheduledTask -TaskName 'AiiGrowCapNhat' -ErrorAction SilentlyContinue
   Log ("tác vụ AiiGrowCapNhat: {0} · kết quả lần chạy cuối {1}" -f $tv.State, ($tv | Get-ScheduledTaskInfo -ErrorAction SilentlyContinue).LastTaskResult)
   [void](Invoke-WebRequest -UseBasicParsing "$MayChu/__e2e/manifest" -Method Post -ContentType 'application/json' -Body '{}')
