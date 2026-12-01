@@ -17,7 +17,7 @@ export default function BaMeKhoa() {
   });
   if (!d) return <ManD><ChoD loi={loi} matMang={matMang} tai={tai} /></ManD>;
   // không còn khoá (hoặc link cũ ?ly=gio_ngu | gio_hoc) ⇒ về Hôm nay / Hết sao; mất mạng thì giữ màn khoá theo bản nhớ
-  if (!d.khoa && (p.ly !== "ba_me_khoa" || (!matMang && !cu))) return <Redirect href={d.hetSao ? "/tre/het-phien" : "/tre/nha"} />;
+  if (!d.khoa && (p.ly !== "ba_me_khoa" || (!matMang && !cu))) return <Redirect href={!d.choiDuoc ? "/tre/het-phien" : "/tre/nha"} />;
   return (
     <ManD giua day={<>
       <NutD chu="Nhắn Ba Mẹ" ic="tin" bam={() => router.push("/tre/tin")} />

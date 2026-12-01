@@ -411,6 +411,8 @@ internal sealed class AppForm : Form
     private int NoHienTai() => _s.No ?? _tq?.SoSaoCt?.No ?? 0;
     private double? PhutConHienTai() => _s.QuyConPhut ?? _tq?.SoSaoCt?.PhutCon;
     private bool MoHet() => _s.MoHet || _tq?.CheDo == CheDoCon.MoHet;
+    /// <summary>#903: chỉ khi GIỚI HẠN GIỜ CHƠI đang chặn (máy chủ báo) mới tách «N sao» khỏi phút chơi được; còn lại (mất mạng, khoá…) giữ câu một số.</summary>
+    private int? SaoKhiGioiHan(int? sao) => _s.GioiHanChan || _s.GioiHanLyDo != null ? sao : null;
 
     // =========================================================== vẽ nội dung
 
@@ -658,7 +660,7 @@ internal sealed class AppForm : Form
         if (phut.HasValue || sao.HasValue)
         {
             if (SaoView.No(no) is { } dongNo) the.Controls.Add(T(dongNo, 12f, true, Clay.Canh, r));
-            if (!am) the.Controls.Add(Chip(SaoView.ConPhut(sao, phut, _s.GioiHanChanLuot, _s.GioiHanCau), Clay.DiemSoft, Clay.DiemInk, kim: true));   // #903: sao khả dụng ≠ phút đã kẹp giới hạn
+            if (!am) the.Controls.Add(Chip(SaoView.ConPhut(SaoKhiGioiHan(sao), phut, _s.GioiHanChanLuot, _s.GioiHanCau), Clay.DiemSoft, Clay.DiemInk, kim: true));   // #903: sao khả dụng ≠ phút đã kẹp giới hạn
         }
         var matMang = _kn.Loai == KetNoi.MatKetNoi;
         if (phut is <= 0 && _s.Mode == Modes.TuDo && MoCoHan.GioHet(_s.GrantEndsAt, DateTimeOffset.Now) is { } gioMo)
@@ -855,7 +857,7 @@ internal sealed class AppForm : Form
             c.Controls.Add(NutTaiLai("Tải lại nhiệm vụ", r));
             _content.Controls.Add(c);
             var con = PhutConHienTai();
-            if (con.HasValue) _content.Controls.Add(T("Sao vẫn tính như bình thường · " + SaoView.ConPhut(SaoHienTai(), con, _s.GioiHanChanLuot, _s.GioiHanCau), 11f, false, UI.Muted));
+            if (con.HasValue) _content.Controls.Add(T("Sao vẫn tính như bình thường · " + SaoView.ConPhut(SaoKhiGioiHan(SaoHienTai()), con, _s.GioiHanChanLuot, _s.GioiHanCau), 11f, false, UI.Muted));
             return;
         }
         var ds = Viec();
@@ -953,7 +955,7 @@ internal sealed class AppForm : Form
         var phai = KhoiCon.Cot();
         phai.Anchor = AnchorStyles.Right;
         // 15/11 (cmt-phan-qua): «còn 30 sao = 30 phút chơi» + «Sao dùng thế nào?» (bỏ «Đổi 10 sao lấy 10 phút»)
-        phai.Controls.Add(T(MoHet() ? SaoView.MoHetChip : SaoView.ConPhut(PhutConHienTai() ?? Math.Max(0, sao)), 11f, true, Clay.DiemInk, r / 2));
+        phai.Controls.Add(T(MoHet() ? SaoView.MoHetChip : SaoView.ConPhut(SaoKhiGioiHan(sao), PhutConHienTai() ?? Math.Max(0, sao), _s.GioiHanChanLuot, _s.GioiHanCau), 11f, true, Clay.DiemInk, r / 2));
         if (SaoView.No(NoHienTai()) is { } no2) phai.Controls.Add(T(no2, 9.5f, true, Clay.Canh, r / 2));
         var dungSao = KhoiApp.NutGon(SaoView.SaoDungTheNao, false, "dau_hoi", 44, 11f);
         dungSao.Margin = Padding.Empty;

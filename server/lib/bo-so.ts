@@ -13,7 +13,7 @@ export type { BoSo };
 
 /** Phần của `Quy` (quy-gio › quyHomNay) mà bộ số cần. */
 type QuySo = { soSao: { phutCon: number; no: number }; phutTruHomNay: number;
-  gioiHan: { apDung: boolean; phutToiDa: number | null; conNgay: number | null; conLuot: number | null; ngayPhut: number | null; lyDoKhoa: string | null; cau: string | null; nghiDenGio: string | null } };
+  gioiHan: { apDung: boolean; phutToiDa: number | null; conNgay: number | null; conLuot: number | null; ngayPhut: number | null; lyDoKhoa: string | null; nghiDenGio: string | null } };
 
 /** Bộ số từ một `Quy` đã tính (không đọc DB thêm). */
 export const boSoTuQuy = (qy: QuySo): BoSo => tinhBoSo({ tong: qy.soSao.phutCon, no: qy.soSao.no, daChoi: qy.phutTruHomNay, gioiHan: qy.gioiHan });

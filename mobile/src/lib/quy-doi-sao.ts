@@ -37,7 +37,7 @@ export function cauConSao(sao: number, phutChoi: number): string {
 export type LyDoSo = "het_sao" | "het_gio_ngay" | "dang_nghi" | "gioi_han_ngay" | "gioi_han_luot";
 /** Phần giới hạn giờ chơi cần cho bộ số (lib/gioi-han-choi.ts › GioiHanChoi). */
 export type GioiHanSo = { apDung: boolean; phutToiDa: number | null; conNgay: number | null; conLuot?: number | null; ngayPhut: number | null;
-  lyDoKhoa?: string | null; cau?: string | null; nghiDenGio?: string | null };
+  lyDoKhoa?: string | null; nghiDenGio?: string | null };
 /** BỘ SỐ của một Con lúc này — mọi màn (web / app Ba Mẹ, app Con, khay Windows, Android, iOS, Mac) hiện đúng các số này. */
 export type BoSo = {
   /** sao khả dụng (tiêu được, ≥ 0) — con số «N sao» ở MỌI màn */ sao: number;
@@ -51,7 +51,7 @@ export type BoSo = {
   /** giới hạn ngày hôm nay (đã cộng sao vay để chơi) · phần còn (làm tròn xuống) — null = không giới hạn ngày */ gioiHanNgay: number | null; conNgay: number | null;
   hetSao: boolean; /** phutChoiDuoc > 0 */ choiDuoc: boolean;
   /** câu dựng sẵn — màn ghép thêm lời riêng, KHÔNG ghép lại số */
-  cau: { /** «49 sao» */ sao: string; /** «= 49 phút chơi» / «hôm nay chơi được 38 phút (theo giới hạn giờ chơi)» / «Nghỉ một chút · chơi tiếp lúc 15:30» */ phut: string;
+  cau: { /** «49 sao» */ sao: string; /** «= 49 phút chơi» / «hôm nay chơi được 38 phút (theo giới hạn giờ chơi)» / «đang nghỉ giữa hai lượt, chơi tiếp lúc 15:30» */ phut: string;
     /** «còn 49 sao = 49 phút chơi» / «còn 49 sao · hôm nay chơi được 38 phút (theo giới hạn giờ chơi)» */ con: string;
     /** «Hôm nay đã chơi 7 phút · −7 sao» */ daChoi: string; /** «Đang nợ Ba Mẹ 20 sao» (không nợ ⇒ null) */ no: string | null };
 };
@@ -64,8 +64,9 @@ export function tinhBoSo(v: { tong: number; no: number; daChoi: number; gioiHan?
   const theoLuot = !!gh && gh.conLuot != null && (gh.conNgay == null || gh.conLuot < gh.conNgay);
   const lyDo: LyDoSo | null = sao <= 0 ? "het_sao" : giu <= 0 || !gh ? null
     : gh.lyDoKhoa === "het_gio_ngay" ? "het_gio_ngay" : gh.lyDoKhoa === "dang_nghi" ? "dang_nghi" : theoLuot ? "gioi_han_luot" : "gioi_han_ngay";
-  const cauPhut = lyDo === "het_gio_ngay" ? (gh!.cau ?? "Hôm nay hết giờ chơi theo giới hạn")
-    : lyDo === "dang_nghi" ? (gh!.cau ?? (gh!.nghiDenGio ? `Nghỉ một chút · chơi tiếp lúc ${gh!.nghiDenGio}` : "Đang nghỉ giữa hai lượt chơi"))
+  // câu trung tính — màn Ba Mẹ lẫn màn Con đều in được (câu riêng cho Con «mai chơi tiếp nhé» ở khối `gioiHan.cau`)
+  const cauPhut = lyDo === "het_gio_ngay" ? (gh!.ngayPhut != null ? `hôm nay đã chơi đủ ${so(gh!.ngayPhut)} phút (theo giới hạn giờ chơi)` : "hôm nay đã hết giờ chơi (theo giới hạn giờ chơi)")
+    : lyDo === "dang_nghi" ? (gh!.nghiDenGio ? `đang nghỉ giữa hai lượt, chơi tiếp lúc ${gh!.nghiDenGio}` : "đang nghỉ giữa hai lượt chơi")
     : lyDo === "gioi_han_luot" ? `lượt này chơi được ${so(phut)} phút (theo giới hạn mỗi lượt)`
     : cauPhutChoi(sao, phut);
   return {

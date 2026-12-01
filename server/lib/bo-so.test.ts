@@ -172,7 +172,7 @@ test("bất biến: giới hạn ngày + vay để chơi nới giới hạn · h
   let now = await choi(con, t0, 20, may);
   let so = await batBien("hết giới hạn ngày", fam, con, may, now);
   assert.deepEqual([so.sao, so.phutChoiDuoc, so.daChoi, so.lyDo, so.conNgay, so.choiDuoc], [80, 0, 20, "het_gio_ngay", 0, false]);
-  assert.match(so.cau.con, /^còn 80 sao · Hôm nay đã chơi đủ 20 phút/);
+  assert.equal(so.cau.con, "còn 80 sao · hôm nay đã chơi đủ 20 phút (theo giới hạn giờ chơi)");
   await ss.choVay(fam, con, 10, bm, { mucDich: "choi" }, undefined, now);  // vay để chơi ⇒ giới hạn hôm nay 30, còn 10
   so = await batBien("vay nới giới hạn", fam, con, may, now);
   assert.deepEqual([so.sao, so.phutChoiDuoc, so.gioiHanNgay, so.conNgay, so.no, so.lyDo], [90, 10, 30, 10, 10, "gioi_han_ngay"]);
@@ -190,7 +190,7 @@ test("bất biến: giới hạn ngày + vay để chơi nới giới hạn · h
   now = await choi(b.con, now, 4, b.may);
   so = await batBien("đang nghỉ", b.fam, b.con, b.may, sau(now, 1));
   assert.deepEqual([so.sao, so.phutChoiDuoc, so.lyDo], [30, 0, "dang_nghi"]);
-  assert.match(so.cau.con, /^còn 30 sao · Nghỉ một chút/);
+  assert.match(so.cau.con, /^còn 30 sao · đang nghỉ giữa hai lượt, chơi tiếp lúc \d\d:\d\d$/);
 });
 
 test("bất biến: đổi quà giữ sao, Ba Mẹ từ chối ⇒ hoàn · «Mở hết» · Ba Mẹ trừ tay", async () => {
