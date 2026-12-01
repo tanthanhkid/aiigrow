@@ -2192,7 +2192,7 @@ await kichBan("#267 Máy trong nhà: máy chung «2 bé · đang dùng: Bill», 
   xet(await doi("2 bé · đang dùng: Bill"), "máy chung: 2 bé + bé đang dùng");
   xet(await doi("Máy riêng"), "máy riêng có nhãn «Máy riêng»");
   xet(await doi("Roblox từ "), "app đang mở trên máy chung (từ giờ bé vào máy)");
-  xet(await doi("còn 25 sao = 25 phút chơi"), "sao bé đang dùng = phút chơi");
+  xet(await doi("còn 25 sao"), "sao bé đang dùng (#903: danh sách chỉ nói sao; phút chơi được ở trang máy)");
   await bamChon('[role="tab"][aria-label="Bill"]');
   await sleep(400);
   const c = await chu();

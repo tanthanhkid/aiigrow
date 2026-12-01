@@ -8,6 +8,7 @@
 // iPhone / iPad: «Máy riêng của <bé> · iPad không đổi người dùng được nên chỉ một bé dùng» (không có «Máy này ai dùng?»).
 // Mục «An toàn & sự cố» giữ các tính năng cũ: mở khẩn cấp, gỡ từ xa (nhập lại mật khẩu), gỡ tại máy, nhật ký. Người trông giúp: xem, khoá máy, mã mất mạng.
 // Dữ liệu: GET may/:id/tuan-thu (conDs, dangDung, khoaMay, tungCon) + GET may/:id/con (mọi bé, gán chưa, sao) + GET tuan-thu (máy khác) + gia-dinh.
+import { cauPhutChoi } from "@/lib/quy-doi-sao";
 import { cauGo, maMay, TEN_HIEN_THI } from "@/lib/trang-thai-may";
 import { cheDoTu } from "@/lib/app-web";
 import { chuPhut } from "@/lib/chu-phut";
@@ -140,6 +141,8 @@ export default function AnToanMay() {
   const motCon = laMotCon(m);
   const chung = d.conDs.length >= 2 || (d.cm ? d.cm.may.mayChung : laMayChung(m));
   const saoAi = ai ? d.sao(ai.id) : null;
+  // #903: phút chơi được hôm nay (máy chủ: sao kẹp theo giới hạn ngày) — cùng số Hôm nay; máy chủ cũ không gửi ⇒ = sao
+  const phutChoiAi = ai ? d.cm?.ds.find((c) => c.id === ai.id)?.phutChoi ?? saoAi : null;
   const phutAi = ai ? d.cm?.ds.find((c) => c.id === ai.id)?.phutHomNay ?? m.tungCon?.find((c) => c.id === ai.id)?.phutHomNay ?? null : null;
   const khanCap = m.moKhanCapDen && new Date(m.moKhanCapDen) > new Date();
   // Windows: «đang mở» gồm cả thêm giờ đã duyệt (moDen) — «Khoá lại ngay» đóng cả hai
@@ -321,7 +324,7 @@ export default function AnToanMay() {
             <Pressable onPress={() => router.push(`/vi/${ai.id}` as never)} accessibilityRole="button" style={[{ flex: 1, gap: 2, padding: 16, borderRadius: 26, backgroundColor: M.the }, KHOI.the]}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><Icon3D ten="sao" co={22} /><Chu kieu="rat" co={13.5} mau={M.chu2} dong={1} style={{ flexShrink: 1 }}>{`${tenAi} còn`}</Chu></View>
               <Chu kieu="rat" co={28} so mau={saoAi < 0 ? M.canh : M.diemInk} style={{ letterSpacing: -0.8, lineHeight: 32, marginTop: 4 }}>{`${saoAi < 0 ? "−" : ""}${Math.abs(saoAi)}`}<Chu kieu="rat" co={14} mau={saoAi < 0 ? M.canh : M.diemInk}> sao</Chu></Chu>
-              <Chu kieu="rat" co={12.5} mau={saoAi < 0 ? M.canh : M.chinhInk} dong={1}>{saoAi < 0 ? "đang nợ Ba Mẹ" : `= ${saoAi} phút chơi`}</Chu>
+              <Chu kieu="rat" co={12.5} mau={saoAi < 0 ? M.canh : M.chinhInk} dong={1}>{saoAi < 0 ? "đang nợ Ba Mẹ" : cauPhutChoi(saoAi, phutChoiAi ?? saoAi)}</Chu>
             </Pressable>
           ) : null}
         </View>

@@ -146,7 +146,7 @@ function TheMay({ m, con, app, sao }: { m: TuanThuMay; con: ConNganMay[]; app: s
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                   <Icon3D ten="sao" co={15} />
                   {s < 0 ? <Chu kieu="dam7" co={12.5} mau={M.canh} dong={1} style={{ flexShrink: 1 }}>{cauSao(s)}</Chu>
-                    : <Chu kieu="dam7" co={12.5} mau={chuTt} dong={1} style={{ flexShrink: 1 }}>còn <Chu kieu="rat" co={12.5} mau={M.diemInk}>{`${s} sao`}</Chu>{` = ${s} phút chơi`}</Chu>}
+                    : <Chu kieu="dam7" co={12.5} mau={chuTt} dong={1} style={{ flexShrink: 1 }}>còn <Chu kieu="rat" co={12.5} mau={M.diemInk}>{`${s} sao`}</Chu></Chu>}
                 </View>
               ) : null}
             </>}
