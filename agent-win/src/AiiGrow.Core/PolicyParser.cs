@@ -57,7 +57,8 @@ public static class PolicyParser
                 p.SoSao = new SoSaoMay { Sao = So("sao"), No = Math.Max(0, So("no")), PhutCon = Math.Max(0, Thuc("phutCon")), HetSao = Co("hetSao"), CanhBaoNo = Co("canhBaoNo"),
                     SaoTieuDuoc = s.TryGetProperty("saoTieuDuoc", out var st) && st.ValueKind == JsonValueKind.Number ? Math.Max(0, Thuc("saoTieuDuoc")) : null,
                     PhutChoiHomNay = s.TryGetProperty("phutChoiHomNay", out var pc) && pc.ValueKind == JsonValueKind.Number ? Math.Max(0, So("phutChoiHomNay")) : null,
-                    AppHomNay = s.TryGetProperty("appHomNay", out var ah) && ah.ValueKind == JsonValueKind.Array ? DocAppHomNay(ah) : null };
+                    AppHomNay = s.TryGetProperty("appHomNay", out var ah) && ah.ValueKind == JsonValueKind.Array ? DocAppHomNay(ah) : null,
+                    So = s.TryGetProperty("so", out var so) ? BoSoSao.Doc(so) : null };
             }
             if (g.TryGetProperty("cheDo", out var c) && c.ValueKind == JsonValueKind.String)
             {

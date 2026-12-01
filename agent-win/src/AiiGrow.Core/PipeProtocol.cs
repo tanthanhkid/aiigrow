@@ -133,6 +133,10 @@ public sealed class TrayState
     public int? No { get; set; }
     /// <summary>15/11: phút «Tính phút» còn chơi = sao tiêu được, đã trừ phần đếm tại máy (QuyTaiCho). 0 = hết sao. null = máy chủ cũ / chưa chọn bé.</summary>
     public double? QuyConPhut { get; set; }
+    /// <summary>#903: bộ số «sao / phút chơi» đã đếm lùi tại máy (<see cref="BoSoSao.TaiMay"/>) — khay chỉ HIỂN THỊ số / câu này. null = chưa chọn bé / «Mở hết».</summary>
+    public BoSo? So { get; set; }
+    /// <summary>#903: <see cref="So"/>; không có (dịch vụ cũ) ⇒ dựng từ <see cref="QuyConPhut"/> bằng cùng công thức.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public BoSo? SoHienThi => So ?? BoSoSao.TuPhut(QuyConPhut);
     /// <summary>15/11 (#262): Con đang «Mở hết» (không chặn, không trừ sao).</summary>
     public bool MoHet { get; set; }
     /// <summary>16/11 (#302): app «Tính phút» khoá vì giới hạn (không phải hết sao) — «het_gio_ngay» | «dang_nghi» | null.</summary>

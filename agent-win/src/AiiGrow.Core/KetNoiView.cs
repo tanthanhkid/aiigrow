@@ -28,15 +28,14 @@ public sealed record KetNoiInfo(KetNoi Loai, string Tooltip, string Dong, string
 /// </summary>
 public static class KetNoiView
 {
-    /// <summary>#307 them-g4d1cfk1: dòng trạng thái đầu menu khay — «● Đã kết nối · còn 18 sao = 18 phút» (biết số sao, không «Mở hết»).</summary>
+    /// <summary>#307 them-g4d1cfk1: dòng trạng thái đầu menu khay — «● Đã kết nối · còn 18 sao = 18 phút chơi» (biết số sao, không «Mở hết»).</summary>
     public static string DongMenu(KetNoiInfo info, TrayState? s)
     {
         var dong = "● " + info.Dong;
-        if (info.Loai == KetNoi.DaKetNoi && s is { MoHet: false, QuyConPhut: double p })
+        if (info.Loai == KetNoi.DaKetNoi && s is { MoHet: false } && s.SoHienThi is { } so)
         {
-            // số sao THẬT (âm khi nợ) và phút chơi được tính riêng
-            var phut = SaoView.Phut(p);
-            dong += s.Sao is int sao ? (sao >= 0 ? $" · còn {SaoView.SoDu(sao)} = {phut} phút" : $" · {SaoView.SoDu(sao)} · còn {phut} phút") : $" · còn {phut} phút";
+            // #903: câu «còn N sao …» của bộ số (sao khả dụng ≠ phút chơi được khi giới hạn kẹp); đang nợ (số dư ÂM) thì nói số dư âm + phút chơi được
+            dong += s.Sao is int sao && sao < 0 ? $" · {SaoView.SoDu(sao)} · còn {so.PhutChoiDuoc} phút" : " · " + so.Cau.Con;
         }
         return dong;
     }

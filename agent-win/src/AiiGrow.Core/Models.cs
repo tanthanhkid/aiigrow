@@ -133,8 +133,9 @@ public sealed class GioiHanMay
     /// <summary>Câu sẵn: «Nghỉ một chút · chơi tiếp lúc 16:30» · «Hôm nay đã chơi đủ 60 phút — mai chơi tiếp nhé» · «Còn 25 phút hôm nay».</summary>
     public string? Cau { get; set; }
 
-    /// <summary>Lượt (không phải ngày) là giới hạn chặn trước: còn lượt ≤ còn ngày.</summary>
-    public bool LuotChanTruoc => LuotPhut is double lp && lp > 0 && ConLuot is double cl && cl <= (ConNgay ?? double.MaxValue);
+    /// <summary>Lượt (không phải ngày) là giới hạn chặn trước: còn lượt &lt; còn ngày. #903: hai giới hạn BẰNG NHAU ⇒ giới hạn NGÀY (khớp máy chủ
+    /// `theoLuot = conLuot &lt; conNgay`, hết cùng lúc ⇒ het_gio_ngay; server/lib/quy-doi-sao.ts, gioi-han-choi.ts) — khay không còn đoán «đang nghỉ».</summary>
+    public bool LuotChanTruoc => LuotPhut is double lp && lp > 0 && ConLuot is double cl && cl < (ConNgay ?? double.MaxValue);
 
     /// <summary>Phút đếm TẠI MÁY vừa chạm 0 mà giới hạn chặn trước số sao (máy chủ chưa kịp tính lý do ở lượt đồng bộ sau) ⇒ đoán lý do:
     /// lượt chặn trước ⇒ đang nghỉ tới <paramref name="hetLuc"/> + phút lượt (hetLuc = lúc hết, người gọi CHỐT MỘT LẦN — không truyền «bây giờ» mỗi
@@ -158,6 +159,8 @@ public sealed class SoSaoMay
     public int No { get; set; }
     public double PhutCon { get; set; }
     public bool HetSao { get; set; }
+    /// <summary>#903: bộ số `sao.so` của máy chủ (một nguồn: sao khả dụng, phút chơi được, lý do, câu dựng sẵn) — null = máy chủ cũ (<see cref="BoSoSao.TuTruongCu"/>).</summary>
+    [JsonIgnore] public BoSo? So { get; set; }
     public bool CanhBaoNo { get; set; }
     /// <summary>#699: phút «Tính phút» đã trừ sao HÔM NAY trên mọi máy của Con (cả web), giờ gia đình — số khay hiện ở «Hôm nay đã chơi N phút · −N sao».
     /// null = máy chủ cũ (khay đếm tại máy như trước).</summary>

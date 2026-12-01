@@ -607,8 +607,8 @@ internal sealed class TrayContext : ApplicationContext
         if (kq.Phut is int p)
         {
             // 15/11: quà «Thêm N phút» đã trao = +N sao (1 sao = 1 phút) — tổng quan vừa tải SAU khi Ba Mẹ trao ⇒ số sao đã gồm phần thưởng
-            var con = tq?.SoSaoCt?.PhutCon;   // tổng quan tải SAU khi Ba Mẹ trao ⇒ đã gồm phần thưởng; không có thì không đoán (không cộng thêm)
-            h.Chip($"+{p} sao", true, con is double c ? SaoView.ConPhut(c) : null);
+            var so = tq?.SoSaoCt?.SoHienThi;   // tổng quan tải SAU khi Ba Mẹ trao ⇒ đã gồm phần thưởng; không có thì không đoán (không cộng thêm)
+            h.Chip($"+{p} sao", true, so?.Cau.Con);   // #903: câu của bộ số (sao khả dụng, phút chơi được; bị giới hạn kẹp thì ghi lý do)
             _ = PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.SyncNow });   // sao tăng ⇒ app «Tính phút» được thả ngay
         }
         else if (saoQua is int gia && tq != null)
@@ -632,7 +632,7 @@ internal sealed class TrayContext : ApplicationContext
         var web = kq.Ten.Contains('.');
         return new KetQuaHop("Ba Mẹ trả lời")
             .Dau("phao_hoa", KhoiCon.Mau.Ngoc, $"{XinVayView.TenBaMe(kq.Nguoi)} đã thêm!", kq.Ten)
-            .Chip(KetQuaXinView.Nhom(khong, web), !khong, KetQuaXinView.NhomPhu(khong, _state.QuyConPhut))
+            .Chip(KetQuaXinView.Nhom(khong, web), !khong, KetQuaXinView.NhomPhu(khong, _state.SoHienThi))
             .Loi(XinVayView.TenBaMe(kq.Nguoi), kq.LoiNhan)
             .Nut(KetQuaXinView.Mo(kq.Ten), true, "game", null);
     }
@@ -640,7 +640,7 @@ internal sealed class TrayContext : ApplicationContext
     /// <summary>#258: «Ba Mẹ chưa thêm YouTube · Con còn 18 sao = 18 phút chơi · Xin lại / Về trang chính» (them-vkdikuo0).</summary>
     private KetQuaHop HopChuaThem(KetQuaTin kq)
         => new KetQuaHop("Ba Mẹ trả lời")
-            .Dau("khoa", KhoiCon.Mau.Cam, KetQuaXinView.ChuaThemTieu(kq.Ten), _state.QuyConPhut is double c ? "Con " + SaoView.ConPhut(c) : null)
+            .Dau("khoa", KhoiCon.Mau.Cam, KetQuaXinView.ChuaThemTieu(kq.Ten), _state.SoHienThi is { } so ? "Con " + so.Cau.Con : null)
             .Loi(XinVayView.TenBaMe(kq.Nguoi), KetQuaXinView.ChuaThemCau(kq.Ten) + " " + KetQuaXinView.XinLaiSau)
             .Nut(KetQuaXinView.XinLai, true, "gui", () => OpenXinMo(BlockedForm.LaTrangWeb(kq.Ten) ? LoaiXin.MoWeb : LoaiXin.CaiApp, kq.Ten))
             .LienKet(KetQuaXinView.VeTrangChinh, "nha", () => OpenApp(MucApp.HomNay));
@@ -757,7 +757,7 @@ internal sealed class TrayContext : ApplicationContext
             if (cu.LaHopChon) { cu.DienSan(loai == LoaiXin.MoWeb, muc); cu.Activate(); return; }   // màn kết quả ⇒ về hộp chọn
             cu.Close();
         }
-        var f = new XinThemForm(_state.QuyConPhut, loai == LoaiXin.MoWeb, muc);
+        var f = new XinThemForm(_state.SoHienThi, loai == LoaiXin.MoWeb, muc);
         GanXinThem(f);
         f.Show();
     }
@@ -1157,7 +1157,7 @@ internal sealed class TrayContext : ApplicationContext
         // một màn chặn tại một thời điểm: app bị đóng lặp lại (Con mở lại liên tục) không chồng nhiều cửa sổ
         if (_blocked is { IsDisposed: false }) { try { _blocked.Close(); _blocked.Dispose(); } catch { } }
         if (ManChanView.TuGui(id, _state.BlockedBoiBaMe, _state.Offline, daXin)) _soTuGui++;
-        _blocked = new BlockedForm(id, _state.BlockedAppName, _state.BlockedBoiBaMe, _state.Offline, _state.AppDuocPhep, daXin: daXin, appTinhPhut: _state.AppTinhPhut, phutCon: _state.QuyConPhut,
+        _blocked = new BlockedForm(id, _state.BlockedAppName, _state.BlockedBoiBaMe, _state.Offline, _state.AppDuocPhep, daXin: daXin, appTinhPhut: _state.AppTinhPhut, so: _state.SoHienThi,
             tenDuocPhep: TrayView.TenKhongTinh(_state), tenTinhPhut: TrayView.TenTinh(_state));
         _blocked.VeHomNay += () => OpenApp(MucApp.HomNay);
         _blocked.NhanBaMe += () => OpenApp(MucApp.TinNhan);
@@ -1192,7 +1192,7 @@ internal sealed class TrayContext : ApplicationContext
             if (string.Equals(cu.Muc, muc.Trim(), StringComparison.OrdinalIgnoreCase)) { cu.Activate(); return; }
             cu.Close();
         }
-        var f = new XinThemForm(muc, ten, _state.QuyConPhut);
+        var f = new XinThemForm(muc, ten, _state.SoHienThi);
         GanXinThem(f);
         f.Show();
     }
@@ -1244,13 +1244,13 @@ internal sealed class TrayContext : ApplicationContext
             try
             {
                 if (_nhac is { IsDisposed: false }) _nhac.Close();
-                _nhac = new NhacSaoForm(SaoView.Phut(con), _state.AppDangChoi);
+                _nhac = new NhacSaoForm(SaoView.Phut(con), _state.AppDangChoi, _state.So?.SaoBiGiu ?? 0);
                 _nhac.LamNhiemVu += () => OpenApp(MucApp.NhiemVu);
                 _nhac.XinVay += () => OpenXinVay();
                 _nhac.FormClosed += (_, _) => { _nhac?.Dispose(); _nhac = null; };
                 _nhac.Show();
             }
-            catch { Toast(6000, NhacSaoView.Tieu(SaoView.Phut(con)), NhacSaoView.Phu(_state.AppDangChoi), ToolTipIcon.Warning, MucApp.HomNay); }
+            catch { Toast(6000, NhacSaoView.Tieu(SaoView.Phut(con), _state.So?.SaoBiGiu ?? 0), NhacSaoView.Phu(_state.AppDangChoi, _state.So?.SaoBiGiu ?? 0), ToolTipIcon.Warning, MucApp.HomNay); }
         }
         var doiBe = TrayView.DangDungMayChung(_state);
         if (HetSaoView.DemNguoc(con, _state.DangChoiTinhPhut) && (_hetSao is { IsDisposed: false } || truoc is null or > 1))

@@ -21,7 +21,7 @@ internal sealed class BlockedForm : Form
     private readonly bool _web;
     private readonly IReadOnlyList<string> _appDuocPhep;
     private readonly IReadOnlyList<string> _appTinhPhut;
-    private readonly double? _phutCon;
+    private readonly BoSo? _so;   // #903: bộ số — chip «Còn N sao …» dùng câu của bộ số
     private readonly IReadOnlyList<string>? _tenDuocPhep, _tenTinhPhut;   // #307: tên dịch vụ đã giải, cùng thứ tự với mục
 
     private static string TenChip(IReadOnlyList<string> muc, IReadOnlyList<string>? ten, string m)
@@ -67,14 +67,14 @@ internal sealed class BlockedForm : Form
     /// <param name="daXin">Lời xin cho app này đã gửi trong phiên khay ⇒ không tự gửi lại.</param>
     /// <param name="appTinhPhut">Mục «Tính phút» (tô vàng trong danh sách của con); <paramref name="appDuocPhep"/> = «Không tính phút» (tô xanh).</param>
     public BlockedForm(string? appId, string? appName, bool boiBaMe, bool offline, IReadOnlyList<string>? appDuocPhep = null, bool web = false, bool daXin = false,
-        IReadOnlyList<string>? appTinhPhut = null, double? phutCon = null, bool hetSao = false, (string Tieu, string Phu, string Dong)? gioiHan = null,
+        IReadOnlyList<string>? appTinhPhut = null, double? phutCon = null, BoSo? so = null, bool hetSao = false, (string Tieu, string Phu, string Dong)? gioiHan = null,
         IReadOnlyList<string>? tenDuocPhep = null, IReadOnlyList<string>? tenTinhPhut = null)
     {
         _tenDuocPhep = tenDuocPhep;
         _tenTinhPhut = tenTinhPhut;
         _gioiHan = gioiHan;
         _appTinhPhut = appTinhPhut ?? Array.Empty<string>();
-        _phutCon = phutCon;
+        _so = so ?? BoSoSao.TuPhut(phutCon);
         AiiGrow.ClayUi.Clay.KhongMnemonic(this);
         _appId = appId?.Trim();
         _ten = TrayView.FriendlyAppName(appId, appName);
@@ -265,7 +265,7 @@ internal sealed class BlockedForm : Form
                 if (!string.IsNullOrWhiteSpace(_kq?.LoiNhan)) _flow.Controls.Add(KhoiCon.DongIcon("tin", $"«{_kq!.LoiNhan!.Trim()}»", _w, false));
                 // Bàn them-jj6fglkl / them-q9a3vr5r / them-0uw5wpyr: chip nhóm (ngọc, đồng hồ / sách) trên, chip sao dưới
                 var c1 = new ChipClay(KetQuaXinView.Nhom(khong, _web), Clay.NgocSoft, Clay.NgocInk, Anh3D.Icon(khong ? "sach" : "dongho"));
-                var c2 = new ChipClay(KetQuaXinView.NhomPhu(khong, _phutCon), khong ? Clay.NgocSoft : Clay.DiemSoft, khong ? Clay.NgocInk : Clay.DiemInk, Anh3D.Icon("sao"), kim: !khong);
+                var c2 = new ChipClay(KetQuaXinView.NhomPhu(khong, _so), khong ? Clay.NgocSoft : Clay.DiemSoft, khong ? Clay.NgocInk : Clay.DiemInk, Anh3D.Icon("sao"), kim: !khong);
                 _flow.Controls.Add(KhoiCon.Chips(_w, c1));
                 _flow.Controls.Add(KhoiCon.Chips(_w, c2));
                 var mo = KhoiCon.Nut(KetQuaXinView.Mo(_ten), true, _w);

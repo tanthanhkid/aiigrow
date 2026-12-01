@@ -19,7 +19,7 @@ internal sealed class XinThemForm : HopKhayCoBan
     private string _muc;
     private string _ten;
     private bool _web;
-    private readonly double? _phutCon;
+    private readonly BoSo? _so;   // #903: bộ số — mọi câu «còn N sao …» lấy từ đây
     private readonly TextBox _note = new() { Font = UI.F(11f), MaxLength = XinMoView.LoiNhanToiDa, ForeColor = UI.Ink, PlaceholderText = XinThemView.GoiYNhan };
     // ---- #422 chế độ chọn
     /// <summary>true = hộp «Xin thêm app / web» (Con tự chọn app / gõ web); false = hộp «Xin thêm YouTube» cho một mục có sẵn.</summary>
@@ -61,23 +61,27 @@ internal sealed class XinThemForm : HopKhayCoBan
     /// <summary>Đã gửi được lời xin (mục) — khay ghi nhớ để không tự gửi lặp.</summary>
     public event Action<string>? DaXin;
 
-    public XinThemForm(string muc, string? ten, double? phutCon) : base(XinThemView.TieuDeCuaSo, UI.Px(380))
+    public XinThemForm(string muc, string? ten, double? phutCon) : this(muc, ten, BoSoSao.TuPhut(phutCon)) { }
+
+    public XinThemForm(string muc, string? ten, BoSo? so) : base(XinThemView.TieuDeCuaSo, UI.Px(380))
     {
         _muc = muc.Trim();
         _ten = TrayView.FriendlyAppName(muc, ten);
         _web = BlockedForm.LaTrangWeb(_muc);
-        _phutCon = phutCon;
+        _so = so;
         _poll.Tick += async (_, _) => await PollAsync();
         FormClosed += (_, _) => DonDep();
         VeXin();
     }
 
     /// <summary>#422 «Xin thêm app / web» (them-c0sycsos / them-u94tbp3x). <paramref name="web"/> + <paramref name="muc"/>: «Xin lại» điền sẵn trang / app vừa xin.</summary>
-    public XinThemForm(double? phutCon, bool web = false, string? muc = null) : base(XinThemChonView.TieuDeCuaSo, UI.Px(420))
+    public XinThemForm(double? phutCon, bool web = false, string? muc = null) : this(BoSoSao.TuPhut(phutCon), web, muc) { }
+
+    public XinThemForm(BoSo? so, bool web = false, string? muc = null) : base(XinThemChonView.TieuDeCuaSo, UI.Px(420))
     {
         _chon = true;
         _muc = ""; _ten = "";
-        _phutCon = phutCon;
+        _so = so;
         _theWeb = web;
         if (!string.IsNullOrWhiteSpace(muc)) { if (web) _diaChi.Text = muc.Trim(); else _appDienSan = muc.Trim(); }
         _diaChi.TextChanged += (_, _) => CapNhatNut();
@@ -441,8 +445,8 @@ internal sealed class XinThemForm : HopKhayCoBan
             KhoiXin.Chu(XinThemView.ConXin(_ten), 10.5f, true, UI.Ink),
             KhoiXin.Chip(XinThemView.DangCho, Clay.DiemSoft, Clay.Canh, "dongho", kim: true)));
         Flow.Controls.Add(UI.Text(XinThemView.TraLoiBaoNgay, 10.5f, false, UI.Muted, W));
-        var tiep = KhoiCon.Nut(XinThemView.ChoiTiep(_phutCon), false, W, "dongho");
-        tiep.Click += (_, _) => { if (SaoView.Phut(_phutCon) <= 0) Sau = SauHomNay; Close(); };
+        var tiep = KhoiCon.Nut(XinThemView.ChoiTiep(_so), false, W, "dongho");
+        tiep.Click += (_, _) => { if (_so is not { PhutChoiDuoc: > 0 }) Sau = SauHomNay; Close(); };
         Flow.Controls.Add(tiep);
         Xong();
     }
@@ -525,7 +529,7 @@ internal sealed class XinThemForm : HopKhayCoBan
             KhoiXin.Chu(_ten, 22f, true, UI.GreenDark),
         };
         if (moTam) cot.Add(KhoiXin.Chu(KetQuaXinView.MoTamPhu(_ten, s?.MoTam?.Den), 10f, true, Clay.Chu2));
-        else if (biet) cot.Add(KhoiXin.Chip(XinThemView.NhomDaThem(khong, _phutCon), khong ? Clay.NgocSoft : Clay.DiemSoft, khong ? Clay.NgocInk : Clay.DiemInk, khong ? "sach" : "sao", kim: !khong));
+        else if (biet) cot.Add(KhoiXin.Chip(XinThemView.NhomDaThem(khong, _so), khong ? Clay.NgocSoft : Clay.DiemSoft, khong ? Clay.NgocInk : Clay.DiemInk, khong ? "sach" : "sao", kim: !khong));
         Flow.Controls.Add(KhoiXin.DauRob("qua", W, null, cot.ToArray()));
         if (!string.IsNullOrWhiteSpace(s?.LoiNhan)) Flow.Controls.Add(KhoiXin.BongLoi(XinVayView.TenBaMe(s?.TenNguoiDuyet), s!.LoiNhan!, W));
         var mo = KhoiCon.Nut(XinThemView.Mo(_ten), true, W, "dongho");
@@ -539,7 +543,7 @@ internal sealed class XinThemForm : HopKhayCoBan
     {
         Xoa();
         Text = "AiiGrow · Ba Mẹ trả lời";
-        Flow.Controls.Add(KhoiCon.Dau("tin", KhoiCon.Mau.Trang, XinThemView.ChuaThem(_ten), XinThemView.ConPhut(_phutCon), W));
+        Flow.Controls.Add(KhoiCon.Dau("tin", KhoiCon.Mau.Trang, XinThemView.ChuaThem(_ten), XinThemView.ConPhut(_so), W));
         Flow.Controls.Add(KhoiXin.BongLoi(XinVayView.TenBaMe(s?.TenNguoiDuyet), XinThemView.LoiChuaThem(_ten, s?.LoiNhan), W, ngoac: false));
         // Bàn: «Xin lại» → Tin nhắn (nhắn Ba Mẹ), «Về trang chính» → Hôm nay
         var lai = KhoiCon.Nut(XinThemView.XinLai, true, W, "tin");

@@ -55,7 +55,7 @@ public class KhopBan307Tests
         var kn = KetNoiView.Chon(true, new TrayState { Paired = true, LastSyncAt = DateTimeOffset.Now });
         Assert.StartsWith("● ", KetNoiView.DongMenu(kn, null));
         if (kn.Loai != KetNoi.DaKetNoi) return;
-        Assert.EndsWith(" · còn 18 sao = 18 phút", KetNoiView.DongMenu(kn, new TrayState { Sao = 18, QuyConPhut = 18.6 }));
+        Assert.EndsWith(" · còn 18 sao = 18 phút chơi", KetNoiView.DongMenu(kn, new TrayState { Sao = 18, QuyConPhut = 18.6 }));
         Assert.EndsWith(" · −15 sao · còn 0 phút", KetNoiView.DongMenu(kn, new TrayState { Sao = -15, QuyConPhut = 0 }));
     }
 

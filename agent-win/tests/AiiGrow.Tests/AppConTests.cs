@@ -101,23 +101,25 @@ public class AppConTests
         Assert.Same(p, QuyTaiCho.ApDung(p, 9999));
     }
 
+    private static GioiHanSo Ngay(double con) => new() { ApDung = true, PhutToiDa = con, ConNgay = con, NgayPhut = 60 };
+
     [Fact]
     public void ChuSao_TheoMauThongNhat()
     {
         Assert.Equal("18 sao", SaoView.SoDu(18));
         Assert.Equal("\u221215 sao", SaoView.SoDu(-15));
-        Assert.Equal("còn 18 sao = 18 phút chơi", SaoView.ConPhut(18.9));
-        Assert.Equal("hết sao · còn 0 phút chơi", SaoView.ConPhut(0));
-        // #903 (cùng ca với server/lib/test-fixtures/bo-so-ca.json): sao khả dụng 49, phút chơi được đã kẹp giới hạn 38 ⇒ không in «38 sao»
-        Assert.Equal("còn 49 sao · hôm nay chơi được 38 phút (theo giới hạn giờ chơi)", SaoView.ConPhut(49, 38.6));
-        Assert.Equal("còn 49 sao = 49 phút chơi", SaoView.ConPhut(49, 49.0));
-        Assert.Equal("còn 10 sao = 10 phút chơi", SaoView.ConPhut(10, 10.0));
-        Assert.Equal("còn 80 sao · chưa chơi tiếp được (theo giới hạn giờ chơi)", SaoView.ConPhut(80, 0.0));
-        Assert.Equal("còn 80 sao · Hôm nay đã chơi đủ 20 phút — mai chơi tiếp nhé", SaoView.ConPhut(80, 0.0, false, "Hôm nay đã chơi đủ 20 phút — mai chơi tiếp nhé"));
-        Assert.Equal("còn 30 sao · Nghỉ một chút · chơi tiếp lúc 15:20", SaoView.ConPhut(30, 0.0, true, "Nghỉ một chút · chơi tiếp lúc 15:20"));
-        Assert.Equal("còn 34 sao · lượt này chơi được 4 phút (theo giới hạn mỗi lượt)", SaoView.ConPhut(34, 4.0, true));
-        Assert.Equal("còn 18 sao = 18 phút chơi", SaoView.ConPhut(null, 18.9));
-        Assert.Equal("hết sao · còn 0 phút chơi", SaoView.ConPhut(0, 0.0));
+        // #903: câu «còn N sao …» KHÔNG ghép trong SaoView nữa — lấy từ bộ số (BoSoSao.Tinh, cùng ca với server/lib/test-fixtures/bo-so-ca.json; đủ bảng ở BoSoSaoTests)
+        Assert.Equal("còn 18 sao = 18 phút chơi", BoSoSao.TuPhut(18.9)!.Cau.Con);
+        Assert.Equal("còn 0 sao = 0 phút chơi", BoSoSao.TuPhut(0)!.Cau.Con);
+        Assert.Null(BoSoSao.TuPhut(null));
+        Assert.Equal("còn 49 sao · hôm nay chơi được 38 phút (theo giới hạn giờ chơi)", BoSoSao.Tinh(49, 0, 7, Ngay(38.6)).Cau.Con);
+        Assert.Equal("còn 49 sao = 49 phút chơi", BoSoSao.Tinh(49, 0, 0, Ngay(49.0)).Cau.Con);
+        Assert.Equal("còn 10 sao = 10 phút chơi", BoSoSao.Tinh(10, 0, 0, Ngay(10.0)).Cau.Con);
+        Assert.Equal("còn 80 sao · hôm nay đã chơi đủ 20 phút (theo giới hạn giờ chơi)",
+            BoSoSao.Tinh(80, 0, 20, new GioiHanSo { ApDung = true, PhutToiDa = 0, ConNgay = 0, NgayPhut = 20, LyDoKhoa = GioiHanMay.HetGioNgay }).Cau.Con);
+        Assert.Equal("còn 30 sao · đang nghỉ giữa hai lượt, chơi tiếp lúc 15:20",
+            BoSoSao.Tinh(30, 0, 10, new GioiHanSo { ApDung = true, PhutToiDa = 0, ConLuot = 0, LyDoKhoa = GioiHanMay.DangNghi, NghiDenGio = "15:20" }).Cau.Con);
+        Assert.Equal("còn 34 sao · lượt này chơi được 4 phút (theo giới hạn mỗi lượt)", BoSoSao.Tinh(34, 0, 6, new GioiHanSo { ApDung = true, PhutToiDa = 4, ConLuot = 4 }).Cau.Con);
         Assert.Equal("Đang nợ Ba Mẹ 15 sao · sao nhiệm vụ trả nợ trước", SaoView.No(15));
         Assert.Null(SaoView.No(0));
         Assert.Equal("Hôm nay đã chơi 42 phút · \u221242 sao", SaoView.DaChoi(42));
@@ -187,11 +189,11 @@ public class AppConTests
         Assert.Equal(1000, XinVayView.Kep(5000));
         Assert.Equal(1, XinVayView.Kep(0));
         Assert.Equal("Xin Ba Mẹ cho vay 15 sao", XinVayView.Nut(15));
-        Assert.Equal("Con hết sao rồi · 1 sao = 1 phút chơi", XinVayView.Phu(0));
+        Assert.Equal("Con hết sao rồi · 1 sao = 1 phút chơi", XinVayView.Phu(BoSoSao.TuPhut(0)));
         Assert.Equal("Mẹ Lan cho vay rồi!", XinVayView.ChoVayTieu("Mẹ Lan"));
         Assert.Equal("Ba Mẹ cho vay rồi!", XinVayView.ChoVayTieu(null));
         Assert.Equal("Ba Mẹ cho vay 15 sao · Con đang nợ 15 sao", XinVayView.ChoVayDong(15, 15));
-        Assert.Equal("Chơi tiếp 15 phút", XinVayView.ChoiTiep(15));
+        Assert.Equal("Chơi tiếp 15 phút", XinVayView.ChoiTiep(BoSoSao.Tinh(15, 0, 0, null)));
         Assert.Null(XinVayView.LyDo("  "));
     }
 
@@ -202,6 +204,7 @@ public class AppConTests
         Assert.False(NhacSaoView.NenNhac(5, false, false));   // không chơi app «Tính phút» thì không nhắc
         Assert.False(NhacSaoView.NenNhac(0.8, true, false));  // ≤ 1 ⇒ đếm ngược, không nhắc
         Assert.Equal("Còn 5 sao = 5 phút chơi", NhacSaoView.Tieu(5));
+        Assert.Equal("Còn 5 phút chơi", NhacSaoView.Tieu(5, saoBiGiu: 30));   // #903: giới hạn kẹp phút ⇒ sắp hết PHÚT, không nói «5 sao»
         Assert.Equal("Lưu bài nhé · hết sao là Roblox đóng", NhacSaoView.Phu("Roblox"));
         Assert.True(HetSaoView.DemNguoc(0.75, true));
         Assert.False(HetSaoView.DemNguoc(0, true));
@@ -233,8 +236,9 @@ public class AppConTests
         Assert.Equal("Ba Mẹ đã thêm CapCut", KetQuaXinView.DaThemTieu("CapCut"));
         Assert.Equal("Nhóm «Tính phút»", KetQuaXinView.Nhom(false, false));
         Assert.Equal("Nhóm «Không tính phút»", KetQuaXinView.Nhom(true, true));
-        Assert.Equal("Không trừ sao", KetQuaXinView.NhomPhu(true, 18));
-        Assert.Equal("Còn 18 sao = 18 phút", KetQuaXinView.NhomPhu(false, 18));
+        Assert.Equal("Không trừ sao", KetQuaXinView.NhomPhu(true, BoSoSao.TuPhut(18)));
+        Assert.Equal("Còn 18 sao = 18 phút chơi", KetQuaXinView.NhomPhu(false, BoSoSao.TuPhut(18)));
+        Assert.Equal("Còn 49 sao · hôm nay chơi được 38 phút (theo giới hạn giờ chơi)", KetQuaXinView.NhomPhu(false, BoSoSao.Tinh(49, 0, 7, Ngay(38))));
         Assert.Equal("Con vào y8.com thoải mái nhé!", KetQuaXinView.DaThemVui("y8.com", true, true));
         Assert.Equal("Ba Mẹ cho mở 30 phút", KetQuaXinView.MoTamTieu(30));
         Assert.Equal("Ba Mẹ chưa thêm CapCut lúc này.", KetQuaXinView.ChuaThemCau("CapCut"));
