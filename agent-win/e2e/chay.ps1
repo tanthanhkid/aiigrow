@@ -689,6 +689,8 @@ KichBan 'KB7b' "Tự cập nhật qua ban-moi lên $BanMoi2" {
   Dat '7.8' "Dịch vụ tự lên $BanMoi2 (tải https, kiểm sha256, tác vụ SYSTEM)" $ok ("sau {0:N0} giây · bản {1} · agent hỏi ban-moi {2} lần · {3}" -f ((Get-Date) - $t).TotalSeconds, (BanDichVu), $mf.soLanHoiManifest, (DuoiLog 2))
   $cfg = DocConfig
   Dat '7.9' 'Tự cập nhật giữ token/deviceId' ((Bam $cfg.token) -eq $Chung.TokenHash -and $cfg.deviceId -eq $Chung.DeviceId) "deviceId $($cfg.deviceId)"
+  # Bộ cài bật lại recovery ở khối finally SAU khi dịch vụ đã chạy bản mới ⇒ chờ, đừng đọc ngay (đua vài giây)
+  [void](Cho { (Recovery).Ok } 60 3)
   $rc = Recovery
   Dat '7.10' 'Recovery bật sau tự cập nhật' $rc.Ok ($rc.Text -replace "`n", ' ' -replace '\s+', ' ')
   $tv = Get-ScheduledTask -TaskName 'AiiGrowCapNhat' -ErrorAction SilentlyContinue
