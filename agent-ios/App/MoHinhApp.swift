@@ -149,9 +149,16 @@ final class MoHinhApp: ObservableObject {
   var phutSauDongBo: Int { keHoach.flatMap { TinhKhien.phutSauDongBo($0, now: Date(), dung: kho.doc(NhatKyDung.self, Khoa.nhatKyDung)) } ?? 0 }
   /// «X sao» hiện số sao thật (không phải phút đã kẹp theo giới hạn).
   /// Máy chủ cũ (không có `saoTieuDuoc`) ⇒ như trước = `conPhut`. Phút đã chơi tại máy sau lúc đồng bộ trừ thêm.
-  var saoHienThi: Int {
-    guard let ks = keHoach?.sao, let that = ks.saoTieuDuoc else { return conPhut }
-    return max(0, that - max(0, ks.phutCon - conPhut))
+  var saoHienThi: Int { boSo.sao }
+  /// #903: BỘ SỐ duy nhất cho mọi màn — «N sao» = `boSo.sao` (sao khả dụng), phút chơi được = `boSo.phutChoiDuoc` (đã kẹp giới hạn), câu dựng sẵn `boSo.cau`.
+  /// Từ số máy chủ đưa (`sao.so`) trừ phút chơi tại máy sau lúc đồng bộ; máy chủ cũ ⇒ dựng bằng cùng công thức từ trường cũ. KHÔNG tự ghép «N sao = N phút».
+  var boSo: BoSo {
+    if let kh = keHoach, let b = TinhKhien.boSoLuc(kh, now: Date(), dung: kho.doc(NhatKyDung.self, Khoa.nhatKyDung), kho: kho) { return b }
+    if let s = saoMoi {
+      let d = max(0, s.phutCon - conPhut)
+      return s.boSo.demLui(daChoi: d)
+    }
+    return QuyDoiSao.tinhBoSo(tong: Double(conPhut), no: Double(soNo), daChoi: Double(daDung))
   }
   /// «Còn X phút hôm nay» khi có trần ngày và chưa khoá.
   var conHomNay: Int? { hetSao ? nil : gioiHan?.conHomNay(daChoiSauDongBo: phutSauDongBo) }

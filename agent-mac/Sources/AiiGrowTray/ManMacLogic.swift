@@ -135,7 +135,7 @@ public enum ManMac {
   }
 
   /// Sao tiêu được THẬT (không kẹp giới hạn giờ chơi): `saoTieuDuoc` › `phutCon`. nil = chưa biết.
-  public static func saoThat(_ t: TrangThai) -> Int? { t.soSao.map { $0.saoTieuDuoc ?? max(0, $0.phutCon) } }
+  public static func saoThat(_ t: TrangThai) -> Int? { t.soSao.map { $0.boSo.sao } }
 
   /// Chữ khoá theo giới hạn giờ chơi (nil = không phải trường hợp này, giữ chữ cũ). Dùng cho màn khoá, popup đóng app, khay.
   public static func chuGioiHan(_ t: TrangThai) -> GioiHan.Chu? { t.gioiHan?.chuKhoa(saoThat: saoThat(t)) }

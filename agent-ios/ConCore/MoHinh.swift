@@ -92,11 +92,15 @@ public struct ChinhSach: Codable {
     /// chỉ `GET hoc-vien/sao`
     public var mucVay: [Int]?
     public var vayMacDinh: Int?
+    /// #903: BỘ SỐ máy chủ gửi (`so`) — nguồn DUY NHẤT của «N sao» / «chơi được M phút». Máy chủ cũ: nil ⇒ `boSo` dựng từ trường cũ.
+    public var so: BoSo?
     public init(sao: Int, no: Int? = nil, phutCon: Int, hetSao: Bool? = nil) { self.sao = sao; self.no = no; self.phutCon = phutCon; self.hetSao = hetSao }
+    /// Bộ số để hiện: `so` của máy chủ › dựng bằng CÙNG công thức từ trường cũ (`saoTieuDuoc` = sao khả dụng, `phutCon` = phút đã kẹp).
+    public var boSo: BoSo { so ?? QuyDoiSao.docBoSo(sao: sao, phutCon: phutCon, saoTieuDuoc: saoTieuDuoc, no: soNo, daChoi: 0) }
     public var soNo: Int { max(0, no ?? 0) }
     public var het: Bool { hetSao ?? (phutCon <= 0) }
     /// Số sao thật Con có thể tiêu (hiện «X sao»).
-    public var saoThat: Int { saoTieuDuoc ?? phutCon }
+    public var saoThat: Int { boSo.sao }
   }
   /// 16/11 (#302, server/lib/gioi-han-choi.ts): giới hạn giờ chơi — tối đa mỗi ngày + mỗi lượt N phút rồi nghỉ đúng N phút. Máy chủ cũ: không gửi ⇒ nil ⇒ chạy như trước.
   /// GIỚI HẠN iOS: DeviceActivity không hẹn được mốc mở khoá chính xác lúc hết nghỉ khi app bị treo — khiên chỉ gỡ ở lần đồng bộ / ngưỡng DeviceActivity kế tiếp
@@ -137,6 +141,12 @@ public struct ChinhSach: Codable {
       let h = c.dateComponents([.hour, .minute], from: d)
       return String(format: "%02d:%02d", h.hour ?? 0, h.minute ?? 0)
     }
+    /// #903: dạng cho `tinhBoSo` — phần còn ngày / lượt (người gọi tự trừ phút chơi tại máy bằng `GioiHanSo.truPhut`); `phutToiDa` = nhỏ nhất của hai phần còn.
+    public var gioiHanSo: GioiHanSo {
+      let con = [conNgay, conLuot].compactMap { $0 }.map(Double.init)
+      return GioiHanSo(apDung: apDung, phutToiDa: con.min() ?? phutToiDa.map(Double.init), conNgay: conNgay.map(Double.init), conLuot: conLuot.map(Double.init),
+                       ngayPhut: ngayPhut.map(Double.init), lyDoKhoa: lyDoKhoa, nghiDenGio: nghiDenGio)
+    }
     /// Tiêu đề màn khoá; nil khi không khoá vì giới hạn.
     public func tieuDe() -> String? { dangNghiThat ? "Nghỉ một chút" : (hetGioNgay ? "Hôm nay chơi đủ rồi" : nil) }
     /// Dòng phụ màn khoá / khiên: «Nghỉ một chút · chơi tiếp lúc HH:MM» hoặc `cau` của máy chủ.
@@ -173,7 +183,7 @@ public struct ChinhSach: Codable {
         g.cau = ngayPhut.map { "Hôm nay đã chơi đủ \($0) phút — mai chơi tiếp nhé" } ?? "Hôm nay chơi đủ rồi — mai chơi tiếp nhé"
         return (g, moc)
       }
-      // chạm trần lượt (conLuot ≤ conNgay) mà còn sao thật ⇒ nghỉ luotPhut phút kể từ mốc đã ghim
+      // chạm trần lượt (conLuot < conNgay, STRICT như máy chủ: bằng nhau ⇒ giới hạn NGÀY ⇒ het_gio_ngay) mà còn sao thật ⇒ nghỉ luotPhut phút kể từ mốc đã ghim
       guard saoThat > 0, let lp = luotPhut, lp > 0 else { return nil }
       let batDau = moc ?? now
       let den = batDau.addingTimeInterval(Double(lp) * 60)

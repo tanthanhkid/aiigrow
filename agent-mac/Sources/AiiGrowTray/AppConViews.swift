@@ -347,7 +347,7 @@ struct AppConView: View {
           }
         }
         if let n = ChuSao.no(s?.no ?? 0) { Chu(n, co: 14, dam: .bold, mau: ClayMau.canhSoft, dong: 2) }
-        Chu(t.cheDo == .khoa ? "Đang khoá" : gh?.phu ?? (ManMac.saoThat(t).map { $0 == phut ? ChuSao.phut(phut) : "còn \(ChuSao.so($0)) sao · chơi được \(ChuSao.so(phut)) phút" } ?? ChuSao.phut(phut)) + (het ? dongKhongTinh(t).map { " · \($0) vẫn mở (không tính phút)" } ?? "" : ""),
+        Chu(t.cheDo == .khoa ? "Đang khoá" : gh?.phu ?? ChuSao.con(t, phut: phut) + (het ? dongKhongTinh(t).map { " · \($0) vẫn mở (không tính phút)" } ?? "" : ""),
             co: 15, dam: .bold, mau: ClayMau.kim, dong: 2)
         if !het, let da = app.sao?.phutChoiHomNay ?? app.tq?.quy?.daDung, da > 0 { Chu("Hôm nay đã chơi \(da) phút · đã trả \(ChuSao.so(da)) sao", co: 14, dam: .semibold, mau: ClayMau.nenSang, dong: 1) }
         if let ah = app.sao?.appHomNay, !ah.isEmpty {                // máy chủ: phút gộp mọi máy của Con
@@ -562,7 +562,8 @@ struct AppConView: View {
         Spacer(minLength: 8)
         VStack(alignment: .leading, spacing: 8) {
           if sao >= 0, tt?.moHet != true {
-            Chu("\(ChuSao.vien(sao)) = \(ChuSao.so(sao)) phút chơi hoặc đổi quà", co: 13, dam: .bold, mau: kimC, dong: 2)
+            let bo = s?.boSo ?? QuyDoiSao.tinhBoSo(tong: Double(sao), no: 0, daChoi: 0)      // #903: «N sao» = sao khả dụng; phút = phút chơi được (đã kẹp)
+            Chu(bo.cauSaoPhut + (bo.saoBiGiu > 0 ? "" : " hoặc đổi quà"), co: 13, dam: .bold, mau: kimC, dong: 2)
           }
           LinkNho(chu: tt?.moHet == true ? "Sao để đổi quà ›" : "1 sao = 1 phút chơi ›", lam: moChoi, mau: nv ? ClayMau.kim : nil)
         }

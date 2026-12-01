@@ -63,7 +63,7 @@ struct XinVayView: View {
 
   @ViewBuilder private var form: some View {
     Text(tuManKhoa ? "Hết sao rồi · xin vay nhé" : "Xin Ba Mẹ cho vay sao").font(.clay(size: 20, weight: .bold))
-    Text(tuManKhoa ? "Chọn số sao con muốn vay" : "Con " + ChuSao.phut(phut)).font(.clay(size: 13)).foregroundColor(ClayMau.chu3)
+    Text(tuManKhoa ? "Chọn số sao con muốn vay" : "Con " + ChuSao.con(tray.tt, phut: phut)).font(.clay(size: 13)).foregroundColor(ClayMau.chu3)
     if !tuManKhoa { Text("Con xin vay").font(.clay(size: 13, weight: .semibold)).foregroundColor(ClayMau.chu3) }
     ChipClay(ds: ChuSao.mucVay.map { ($0, "\($0) sao") }, chon: $soSao)
     Chu(ChuSao.cauVay(soSao), co: 13, dam: .semibold, mau: ClayMau.diemInk, dong: 2)
@@ -100,7 +100,7 @@ struct XinVayView: View {
       Text("Đang chờ Ba Mẹ").font(.clay(size: 15, weight: .bold)).foregroundColor(ClayMau.ngocInk)
       Text("Ba Mẹ trả lời là máy báo con ngay.").font(.clay(size: 13)).foregroundColor(ClayMau.chu3)
     }
-    Button("Chơi tiếp · còn \(ChuSao.so(phut)) sao = \(ChuSao.so(phut)) phút", action: dong).buttonStyle(NutClayStyle(kieu: .ngoc))
+    Button("Chơi tiếp · " + ChuSao.con(tray.tt, phut: phut), action: dong).buttonStyle(NutClayStyle(kieu: .ngoc))
     LinkNho(chu: "‹ Sửa lời xin") { xin.moi() }
   }
 
@@ -181,6 +181,8 @@ struct VayKetQuaView: View {
   let y: YeuCauDangCho
   /// Sao tiêu được / nợ hiện tại (sau đồng bộ).
   var phutSao: Int
+  /// #903: bộ số của daemon (câu «còn N sao · …» dựng sẵn); nil = máy chủ cũ.
+  var bo: BoSo? = nil
   var no: Int = 0
   var choiTiep: () -> Void = {}
   var lamNhiemVu: () -> Void = {}
@@ -190,10 +192,10 @@ struct VayKetQuaView: View {
       let nguoi = y.tenNguoiDuyet ?? "Ba Mẹ"
       if y.trangThai == "duyet" {
         DauTraLoi(icon: "party_popper", tieu: "\(nguoi) cho vay \(ChuSao.so(y.phut ?? 0)) sao!",
-                  phu: ChuSao.phut(phutSao) + (no > 0 ? " · đang nợ Ba Mẹ \(ChuSao.so(no)) sao" : ""), nguoi: nguoi, loiNhan: y.loiNhan)
+                  phu: (bo?.cau.con ?? ChuSao.phut(phutSao)) + (no > 0 ? " · đang nợ Ba Mẹ \(ChuSao.so(no)) sao" : ""), nguoi: nguoi, loiNhan: y.loiNhan)
         Button(y.mucDich == "qua" ? "Về Sao & quà" : "Chơi tiếp \(ChuSao.so(phutSao)) phút", action: choiTiep).buttonStyle(NutClayStyle(kieu: .ngoc))
       } else {
-        DauTraLoi(icon: "speech_balloon", tieu: "Ba Mẹ chưa cho vay sao", phu: "Con " + ChuSao.phut(phutSao), nguoi: nguoi, loiNhan: y.loiNhan, tot: false)
+        DauTraLoi(icon: "speech_balloon", tieu: "Ba Mẹ chưa cho vay sao", phu: "Con " + (bo?.cau.con ?? ChuSao.phut(phutSao)), nguoi: nguoi, loiNhan: y.loiNhan, tot: false)
         Button("Làm nhiệm vụ lấy sao", action: lamNhiemVu).buttonStyle(NutClayStyle(kieu: .ngoc))
         HStack(spacing: 12) {
           Button("Nhắn Ba Mẹ", action: nhanBaMe).buttonStyle(NutClayStyle(kieu: .sang))
@@ -210,6 +212,7 @@ struct VayKetQuaView: View {
 struct AppKetQuaView: View {
   let y: YeuCauDangCho
   var phutSao: Int?
+  var bo: BoSo? = nil
   var mo: () -> Void = {}
   var nhanBaMe: () -> Void = {}
   var veHomNay: () -> Void = {}
@@ -217,7 +220,7 @@ struct AppKetQuaView: View {
     VStack(alignment: .leading, spacing: 14) {
       let nguoi = y.tenNguoiDuyet ?? "Ba Mẹ"
       let ten = y.ten ?? HocVienView.tenMucChoi(y.muc)
-      let conSao = phutSao.map { " · " + ChuSao.phut($0) } ?? ""
+      let conSao = phutSao.map { " · " + (bo?.cau.con ?? ChuSao.phut($0)) } ?? ""
       if y.trangThai == "duyet" && y.ketQua == "mo_tam" {
         DauTraLoi(icon: "party_popper", tieu: "\(nguoi) cho mở \(ten)" + (y.moTamPhut.map { " \($0) phút" } ?? "") + "!",
                   phu: "Mở tạm lần này · chưa thêm vào danh sách", nguoi: nguoi, loiNhan: y.loiNhan)
@@ -244,6 +247,8 @@ struct AppKetQuaView: View {
 
 struct SaoLaPhutView: View {
   var phutSao: Int
+  /// #903: bộ số của daemon — «N sao» là sao khả dụng, «M phút» là phút chơi được (có thể nhỏ hơn khi giới hạn giờ chơi kẹp).
+  var bo: BoSo? = nil
   var moHet = false
   var hieuRoi: () -> Void = {}
   var xinVay: () -> Void = {}
@@ -255,7 +260,7 @@ struct SaoLaPhutView: View {
         VienClay(ten: "star", duPhong: "star.fill", nen: ClayMau.diemSoft, co: 52)
         VStack(alignment: .leading, spacing: 0) {
           Text("Con đang có").font(.clay(size: 13)).foregroundColor(ClayMau.chu3)
-          Text(moHet ? ChuSao.vien(phutSao) : "\(ChuSao.vien(phutSao)) = \(ChuSao.so(phutSao)) phút chơi").font(.clay(size: 22, weight: .bold, vai: .tieuDe)).foregroundColor(ClayMau.diemInk)
+          Text(moHet ? ChuSao.vien(phutSao) : (bo ?? QuyDoiSao.tinhBoSo(tong: Double(phutSao), no: 0, daChoi: 0)).cauSaoPhut).font(.clay(size: 22, weight: .bold, vai: .tieuDe)).foregroundColor(ClayMau.diemInk)
         }
       }
       if moHet {

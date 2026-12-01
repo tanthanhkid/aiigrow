@@ -23,9 +23,9 @@ struct ManXinThem: View {
           Text(g.cauPhu(tz: m.keHoach?.tz) ?? "").font(Diu.t2).foregroundColor(Diu.chu2).multilineTextAlignment(.center)
         } else {
           Text(m.hetSao ? "Hết sao rồi" : "Còn \(m.saoHienThi) sao").font(Diu.fraunces(26)).foregroundColor(Diu.chu)
-          Text("\(m.saoHienThi) sao = \(m.saoHienThi) phút").font(Diu.t2).foregroundColor(Diu.chu2)
-          if let c = m.conHomNay { Text("Còn \(c) phút hôm nay").font(Diu.t2).foregroundColor(Diu.chu2) }
-          if let l = m.conLuotNay { Text("Lượt này còn \(l) phút").font(Diu.t2).foregroundColor(Diu.chu2) }
+          Text(m.boSo.cauSaoPhut).font(Diu.t2).foregroundColor(Diu.chu2)
+          if m.boSo.lyDo != "gioi_han_ngay", let c = m.conHomNay { Text("Còn \(c) phút hôm nay").font(Diu.t2).foregroundColor(Diu.chu2) }
+          if m.boSo.lyDo != "gioi_han_luot", let l = m.conLuotNay { Text("Lượt này còn \(l) phút").font(Diu.t2).foregroundColor(Diu.chu2) }
         }
         if m.daDung > 0 { Text("Hôm nay chơi \(m.daDung) phút · −\(m.daDung) sao").font(Diu.t2).foregroundColor(Diu.chu3) }
         if m.soNo > 0 { DongNo(no: m.soNo).padding(.top, 4) }
@@ -157,7 +157,7 @@ struct ManConDangXin: View {
                phai: AnyView(NhanNho(chu: daThem ? "✓ Đã thêm" : "Mở lần này", mau: Diu.xanhDam, nen: Diu.xanhNhat))).theDiu(dem: 12)
         if daThem {
           HangDs(icon: tinhPhut ? "ic_dongho" : "ic_sach", t1: tinhPhut ? "Nhóm «Tính phút»" : "Nhóm «Không tính phút»",
-                 t2: tinhPhut ? "1 sao = 1 phút · còn \(m.saoHienThi) sao = \(m.saoHienThi) phút chơi" + (m.conHomNay.map { " · còn \($0) phút hôm nay" } ?? "") : "Vào thoải mái, không trừ sao").theDiu(dem: 12)
+                 t2: tinhPhut ? "1 sao = 1 phút · " + m.boSo.cau.con + (m.boSo.lyDo == "gioi_han_ngay" ? "" : (m.conHomNay.map { " · còn \($0) phút hôm nay" } ?? "")) : "Vào thoải mái, không trừ sao").theDiu(dem: 12)
         }
         loiNhanBaMe(yc)
         Button { dong() } label: { Label { Text(tinhPhut && daThem ? "Mở \(ten) · còn \(m.conPhut) phút" : "Mở \(ten)") } icon: { Anh(ten: "ic_game", co: 26) } }.buttonStyle(NutDiu())
@@ -220,7 +220,7 @@ struct ManXinCai: View {
           TextField("Kể Ba Mẹ nghe (không bắt buộc)", text: $lyDo).font(Diu.chu(16, .semibold)).padding(.horizontal, 14).frame(minHeight: 48)
             .lomE(RoundedRectangle(cornerRadius: 16))
         }
-        HangDs(icon: "ic_dongho", t1: "Nếu Ba Mẹ thêm vào danh sách", t2: "«Tính phút»: trừ sao · còn \(m.conPhut) sao = \(m.conPhut) phút").theDiu(dem: 12)
+        HangDs(icon: "ic_dongho", t1: "Nếu Ba Mẹ thêm vào danh sách", t2: "«Tính phút»: trừ sao · " + m.boSo.cau.con).theDiu(dem: 12)
         if let l = m.loi { Text(l).font(Diu.t2).foregroundColor(Diu.doChu) }
         Button { Task {
           let r = await m.xinCaiApp(ten: ten, lyDo: [muc, lyDo].filter { !$0.isEmpty }.joined(separator: " — "))
@@ -366,7 +366,7 @@ struct ManMaOffline: View {
     VStack(spacing: 14) {
       DauMan(tieuDe: "App đang khoá", lui: { dong() })
       HStack(spacing: 8) {
-        NhanNho(chu: m.khien?.lyDo == .hetGio ? (m.khoaGioiHan?.tieuDe() ?? "Hết sao · 0 sao = 0 phút") : (m.khien?.lyDo.cauChoCon.components(separatedBy: ".").first ?? "Đang khoá"), icon: "ic_dongho")
+        NhanNho(chu: m.khien?.lyDo == .hetGio ? (m.khoaGioiHan?.tieuDe() ?? "Hết sao · " + m.boSo.cau.con) : (m.khien?.lyDo.cauChoCon.components(separatedBy: ".").first ?? "Đang khoá"), icon: "ic_dongho")
         if m.matMang { NhanNho(chu: "Mất mạng", icon: "ic_wifi") }
         Spacer(minLength: 0)
       }
@@ -503,7 +503,7 @@ struct ManChoiBangSao: View {
       VStack(spacing: 4) {
         HStack(spacing: 8) { Anh(ten: "ic_sao", co: 26); Text("Con đang có").font(Diu.phu).foregroundColor(Diu.chu2); Spacer(minLength: 0) }
         HStack { Text(Diu.soSao(m.soSao)).font(Diu.chu(34, .black)).foregroundColor(Diu.saoChu); Spacer(minLength: 0) }
-        HStack { Text("= \(m.saoHienThi) phút chơi · 1 sao = 1 phút").font(Diu.t2).foregroundColor(Diu.chu2); Spacer(minLength: 0) }
+        HStack { Text(m.boSo.cau.phut + " · 1 sao = 1 phút").font(Diu.t2).foregroundColor(Diu.chu2); Spacer(minLength: 0) }
       }
       .theDiu()
       HStack { Text("Tính phút · trừ sao").font(Diu.t1).foregroundColor(Diu.chu2); Spacer() }.padding(.top, 4)

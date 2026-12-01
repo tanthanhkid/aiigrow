@@ -45,7 +45,7 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     // 16/11 (#302): khoá vì giới hạn giờ chơi (đọc KeHoach.gioiHan từ app group) — không nói «Hết sao»
     case .hetGio where gioiHan != nil:
       tieuDe = gioiHan?.tieuDe() ?? "Nghỉ một chút"; phu = gioiHan?.cauPhu(tz: kh?.tz) ?? ""; nut = "Xin Ba Mẹ"
-    case .hetGio: tieuDe = "Hết sao rồi"; phu = "Còn 0 sao = 0 phút chơi. Con làm nhiệm vụ hoặc xin Ba Mẹ cho vay sao nhé."; nut = "Xin Ba Mẹ cho vay sao"
+    case .hetGio: tieuDe = "Hết sao rồi"; phu = QuyDoiSao.tinhBoSo(tong: 0, no: 0, daChoi: 0).cauConHoa + ". Con làm nhiệm vụ hoặc xin Ba Mẹ cho vay sao nhé."; nut = "Xin Ba Mẹ cho vay sao"
     case .gioHoc: tieuDe = "Giờ học rồi!"; phu = "Chỉ mở app học. Học xong được chơi tiếp."; nut = "Mở AiiGrow Con"
     case .chuaVao: tieuDe = "Máy đang khoá"; phu = "Mở AiiGrow Con, chạm tên con rồi nhập PIN nhé."; nut = "Mở AiiGrow Con"
     case .khong:

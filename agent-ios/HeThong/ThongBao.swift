@@ -2,6 +2,7 @@
 // «nhac5» (trần phút − 5) hoặc khi lịch thêm giờ / phiên điểm / mở bằng mã sắp hết (warningTime). App xin quyền thông báo sau khi ghép.
 import Foundation
 import UserNotifications
+import ConCore
 
 public enum ThongBao {
   public static func xinQuyen() {
@@ -23,8 +24,15 @@ public enum ThongBao {
       n.body = "Con chuẩn bị dừng nhé."
     default:
       // 15/11 (cdt-nhac-5-phut): 1 sao = 1 phút
-      n.title = "Còn \(phut) sao = \(phut) phút chơi"
-      n.body = "Lưu bài đang chơi nhé. Hết sao là dừng — làm nhiệm vụ kiếm sao hoặc xin Ba Mẹ cho vay sao."
+      // #903: sắp hết là PHÚT bị giới hạn giờ chơi kẹp (sao còn nhiều hơn) ⇒ nói phút; sắp hết sao ⇒ «Còn 5 sao = 5 phút chơi» do tinhBoSo dựng
+      let biKep = (KhoUserDefaults().doc(KeHoach.self, Khoa.keHoach)?.sao?.boSo.saoBiGiu ?? 0) > 0
+      if biKep {
+        n.title = "Còn \(phut) phút chơi"
+        n.body = "Lưu bài đang chơi nhé. Hết giờ chơi hôm nay là dừng — sao của con vẫn còn nguyên."
+      } else {
+        n.title = QuyDoiSao.tinhBoSo(tong: Double(phut), no: 0, daChoi: 0).cauConHoa
+        n.body = "Lưu bài đang chơi nhé. Hết sao là dừng — làm nhiệm vụ kiếm sao hoặc xin Ba Mẹ cho vay sao."
+      }
     }
     n.sound = .default
     n.userInfo = ["mo": "chinh"]

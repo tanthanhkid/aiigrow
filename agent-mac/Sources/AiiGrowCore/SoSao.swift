@@ -16,8 +16,11 @@ public struct SoSao: Codable, Equatable, Sendable {
   public var canhBaoNo: Bool
   /// 16/11 (#302 mục 4): sao tiêu được THẬT (chưa kẹp giới hạn giờ chơi). nil = máy chủ cũ / không có giới hạn ⇒ như `phutCon`.
   public var saoTieuDuoc: Int?
+  /// #903: BỘ SỐ máy chủ gửi (`sao.so`) — nguồn DUY NHẤT của «N sao» / «chơi được M phút». Daemon đếm lùi tại chỗ (`BoSo.demLui`) rồi ghi lại đây. nil = máy chủ cũ ⇒ `boSo` dựng từ trường cũ.
+  public var so: BoSo?
 
-  public init(sao: Int, no: Int = 0, phutCon: Int? = nil, saoVayChuaTieu: Int = 0, hetSao: Bool? = nil, canhBaoNo: Bool = false, saoTieuDuoc: Int? = nil) {
+  public init(sao: Int, no: Int = 0, phutCon: Int? = nil, saoVayChuaTieu: Int = 0, hetSao: Bool? = nil, canhBaoNo: Bool = false, saoTieuDuoc: Int? = nil, so: BoSo? = nil) {
+    self.so = so
     self.saoTieuDuoc = saoTieuDuoc.map { max(0, $0) }
     self.sao = sao; self.no = max(0, no)
     let pc = max(0, phutCon ?? max(0, sao))
@@ -31,8 +34,11 @@ public struct SoSao: Codable, Equatable, Sendable {
     guard let o = v as? [String: Any], let s = (o["sao"] as? NSNumber)?.doubleValue, s.isFinite else { return nil }
     let so = { (k: String) in (o[k] as? NSNumber).map { Int($0.doubleValue.rounded(.down)) } }
     return SoSao(sao: Int(s.rounded(.down)), no: so("no") ?? 0, phutCon: so("phutCon"), saoVayChuaTieu: so("saoVayChuaTieu") ?? 0,
-                 hetSao: o["hetSao"] as? Bool, canhBaoNo: (o["canhBaoNo"] as? Bool) ?? false, saoTieuDuoc: so("saoTieuDuoc"))
+                 hetSao: o["hetSao"] as? Bool, canhBaoNo: (o["canhBaoNo"] as? Bool) ?? false, saoTieuDuoc: so("saoTieuDuoc"), so: BoSo.doc(o["so"]))
   }
+
+  /// Bộ số để hiện: `so` của máy chủ (đã đếm lùi tại chỗ) › dựng từ trường cũ bằng cùng công thức (máy chủ cũ). `daChoi` chỉ dùng khi dựng từ trường cũ.
+  public var boSo: BoSo { so ?? QuyDoiSao.docBoSo(sao: sao, phutCon: phutCon, saoTieuDuoc: saoTieuDuoc, no: no, daChoi: 0) }
 }
 
 /// Giới hạn giờ chơi 16/11 (#302 mục 4, docs/API.md «Giới hạn giờ chơi 16/11»): tối đa mỗi ngày + mỗi lượt N phút rồi nghỉ N phút.
@@ -99,7 +105,7 @@ public struct GioiHan: Codable, Equatable, Sendable {
     }
   }
   /// Suy tại chỗ giữa hai lần đồng bộ (lyDoKhoa nil): lấy `goc` trừ phút đã chơi tại chỗ.
-  /// Phút chơi được về 0 + còn sao thật + giới hạn lượt là cái chặn (conLuot ≤ conNgay) ⇒ `dang_nghi`, nghỉ tới `ghim` (= lúc chạm + luotPhut, ghim một lần, không tính lại mỗi nhịp);
+  /// Phút chơi được về 0 + còn sao thật + giới hạn lượt là cái chặn (conLuot < conNgay, STRICT như máy chủ: bằng nhau ⇒ giới hạn NGÀY, hết cả hai ⇒ het_gio_ngay) ⇒ `dang_nghi`, nghỉ tới `ghim` (= lúc chạm + luotPhut, ghim một lần, không tính lại mỗi nhịp);
   /// ngược lại ⇒ `het_gio_ngay`. Máy chủ đã quyết (lyDoKhoa ≠ nil) ⇒ giữ, chỉ bỏ `dang_nghi` đã quá `nghiDen`.
   public static func hieuLuc(_ goc: GioiHan?, daChoiTaiCho: Int, saoThat: Int?, bayGio: Date, ghim: inout Date?, mui: TimeZone = .current) -> GioiHan? {
     guard var g = goc, g.apDung else { return goc }
@@ -115,7 +121,7 @@ public struct GioiHan: Codable, Equatable, Sendable {
     g.conNgay = ngay.map { max(0, $0) }; g.conLuot = luot.map { max(0, $0) }
     if choiDuoc > 0 { return g }
     let conSao = (saoThat ?? 1) > 0
-    if conSao, let l = luot, let lp = g.luotPhut, lp > 0, l <= (ngay ?? Int.max) {
+    if conSao, let l = luot, let lp = g.luotPhut, lp > 0, l < (ngay ?? Int.max) {
       let den = ghim ?? bayGio.addingTimeInterval(Double(lp) * 60)
       ghim = den
       let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = mui; f.dateFormat = "HH:mm"
@@ -126,6 +132,12 @@ public struct GioiHan: Codable, Equatable, Sendable {
       g.cau = g.ngayPhut.map { "Hôm nay đã chơi đủ \($0) phút — mai chơi tiếp nhé" } ?? g.cau
     }
     return g
+  }
+  /// #903: dạng cho `tinhBoSo` — phần còn ngày / lượt lấy từ `conNgay` / `conLuot` (người gọi đã trừ phút chơi tại máy ở `hieuLuc`); `phutToiDa` = nhỏ nhất của hai phần còn.
+  public var gioiHanSo: GioiHanSo {
+    let con = [conNgay, conLuot].compactMap { $0 }.map(Double.init)
+    return GioiHanSo(apDung: apDung, phutToiDa: con.min() ?? phutToiDa.map(Double.init), conNgay: conNgay.map(Double.init), conLuot: conLuot.map(Double.init),
+                     ngayPhut: ngayPhut.map(Double.init), lyDoKhoa: lyDoKhoa, nghiDenGio: nghiDenGio)
   }
   /// «Còn 25 phút hôm nay» (chỉ khi có giới hạn ngày).
   public var dongConNgay: String? {
@@ -148,7 +160,10 @@ public enum ChuSao {
   /// «30 sao», «−20 sao».
   public static func vien(_ n: Int) -> String { so(n) + " sao" }
   /// «còn 18 sao = 18 phút chơi».
-  public static func phut(_ n: Int) -> String { let s = so(max(0, n)); return "còn \(s) sao = \(s) phút chơi" }
+  /// CHỈ cho chỗ chỉ biết MỘT số (máy chủ cũ, sao = phút, không giới hạn): đi qua `tinhBoSo`, không tự ghép. Có `sao.so` thì dùng `con(_:phut:)`.
+  public static func phut(_ n: Int) -> String { QuyDoiSao.tinhBoSo(tong: Double(n), no: 0, daChoi: 0).cau.con }
+  /// #903: «còn 49 sao · hôm nay chơi được 38 phút (theo giới hạn giờ chơi)» từ bộ số của daemon; thiếu `so` (máy chủ cũ) ⇒ `phut(_:)` từ số phút đã biết.
+  public static func con(_ t: TrangThai?, phut n: Int) -> String { t?.soSao?.boSo.cau.con ?? phut(n) }
   /// «Đang nợ Ba Mẹ 20 sao · sao nhiệm vụ trả nợ trước» (không nợ ⇒ nil).
   public static func no(_ n: Int) -> String? { n > 0 ? "Đang nợ Ba Mẹ \(so(n)) sao · sao nhiệm vụ trả nợ trước" : nil }
   /// Câu chung (như agent-win `SaoView.TraNoTruocHoa`): thêm vào tin «Ba Mẹ đã duyệt …» khi Con đang nợ — KHÔNG kèm số (tin duyệt không mang số nợ).

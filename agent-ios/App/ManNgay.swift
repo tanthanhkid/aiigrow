@@ -80,9 +80,9 @@ struct ManHomNay: View {
       }
       ChipSao(so: m.soSao)
       VongGio(con: m.conPhut, tong: max(1, m.conPhut + m.daDung), nhan: "sao")
-      Text("\(m.saoHienThi) sao = \(m.saoHienThi) phút chơi").font(Diu.t1).foregroundColor(Diu.chu)
-      if let c = m.conHomNay { Text("Còn \(c) phút hôm nay").font(Diu.t2).foregroundColor(Diu.chu2) }
-      if let l = m.conLuotNay { Text("Lượt này còn \(l) phút").font(Diu.t2).foregroundColor(Diu.chu2) }
+      Text(m.boSo.cauSaoPhut).font(Diu.t1).foregroundColor(Diu.chu)       // #903: «N sao» = sao khả dụng; phút = phút chơi được (đã kẹp)
+      if m.boSo.lyDo != "gioi_han_ngay", let c = m.conHomNay { Text("Còn \(c) phút hôm nay").font(Diu.t2).foregroundColor(Diu.chu2) }
+      if m.boSo.lyDo != "gioi_han_luot", let l = m.conLuotNay { Text("Lượt này còn \(l) phút").font(Diu.t2).foregroundColor(Diu.chu2) }
       if m.daDung > 0 {
         HStack(spacing: 6) { Anh(ten: "ic_dongho", co: 20); Text("Hôm nay đã chơi \(m.daDung) phút · −\(m.daDung) sao").font(Diu.t2).foregroundColor(Diu.chu2) }
       }
@@ -192,7 +192,7 @@ struct TheKhoa: View {
         // cdt-het-phien (15/11): hết sao = hết phút «Tính phút»
         Anh(ten: "rob_nghi", co: 120)
         Text("Hết sao rồi").font(Diu.tieuDe).foregroundColor(Diu.chu)
-        Text("Còn 0 sao = 0 phút chơi").font(Diu.phu).foregroundColor(Diu.chu2)
+        Text(m.boSo.cauConHoa).font(Diu.phu).foregroundColor(Diu.chu2)
         HStack { Text("Con có").font(Diu.t1).foregroundColor(Diu.chu); Spacer(); ChipSao(so: m.soSao) }.theDiu(dem: 12)
         if m.soNo > 0 { DongNo(no: m.soNo) }
         HangDs(icon: "ic_sach", t1: "App «Không tính phút» vẫn mở", t2: "1 nhiệm vụ = thêm sao").theDiu(dem: 12)
@@ -290,7 +290,7 @@ struct ManSaoQua: View {
       VStack(spacing: 10) {
         Anh(ten: "ic_sao", co: 56)
         Text("Con đang có \(Diu.soSao(m.soSao))").font(Diu.fraunces(22)).foregroundColor(m.soSao < 0 ? Diu.noChu : Diu.chu)
-        if m.soNo > 0 { DongNo(no: m.soNo) } else if !m.moHet { Text("\(m.saoHienThi) sao = \(m.saoHienThi) phút chơi").font(Diu.t2).foregroundColor(Diu.chu2) }
+        if m.soNo > 0 { DongNo(no: m.soNo) } else if !m.moHet { Text(m.boSo.cauSaoPhut).font(Diu.t2).foregroundColor(Diu.chu2) }
         if giu > 0 { Text("Đã trừ \(giu) sao cho quà chờ trao").font(Diu.t2).foregroundColor(Diu.chu2) }
         // cdt-vi-qua (15/11): bỏ «Đổi sao lấy phút» — sao chính là phút
         Button { m.tab = .nhiemVu } label: { Label { Text(m.soNo > 0 ? "Làm nhiệm vụ trả nợ" : "Làm nhiệm vụ kiếm sao") } icon: { Anh(ten: "ic_tick", co: 26) } }.buttonStyle(NutDiu())
