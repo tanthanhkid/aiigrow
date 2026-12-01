@@ -14,7 +14,7 @@ import { BangKhoaMay, tenGoi, type ConCt } from "@/lib/hang-ngay";
 import { LienKet } from "@/lib/lan-dau";
 import { HangChonBe } from "@/lib/ui-chung";
 import { cauGo, maMay, type HienThiMay } from "@/lib/trang-thai-may";
-import { appTrenMay, AvtCon, CapAvt, cauSao, conCuaMay, nganTen as ngan, DauHaiDong, hinhMay, laMayChung, laMotCon, mayCuaCon, type ConNganMay } from "@/lib/may-nhieu-con";
+import { appTrenMay, AvtCon, CapAvt, conCuaMay, nganTen as ngan, DauHaiDong, hinhMay, laMayChung, laMotCon, mayCuaCon, type ConNganMay } from "@/lib/may-nhieu-con";
 import { ChoTai, Chu, gioPhut, Icon3D, LopMen, M, Man, Nut, truoc, useHoanTac, useTai } from "@/lib/ui";
 
 const dangMo = (m: TuanThuMay) => { const den = m.moKhanCapDen ?? m.moDen ?? null; return !!den && Date.parse(den) > Date.now(); };
@@ -146,8 +146,7 @@ function TheMay({ m, con, app, sao }: { m: TuanThuMay; con: ConNganMay[]; app: s
               {ai && s != null ? (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                   <Icon3D ten="sao" co={15} />
-                  {s < 0 ? <Chu kieu="dam7" co={12.5} mau={M.canh} dong={1} style={{ flexShrink: 1 }}>{cauSao(s)}</Chu>
-                    : <Chu kieu="dam7" co={12.5} mau={chuTt} dong={1} style={{ flexShrink: 1 }}>còn <Chu kieu="rat" co={12.5} mau={M.diemInk}>{`${s} sao`}</Chu></Chu>}
+                  {<Chu kieu="dam7" co={12.5} mau={chuTt} dong={1} style={{ flexShrink: 1 }}>còn <Chu kieu="rat" co={12.5} mau={M.diemInk}>{`${s} sao`}</Chu></Chu>}{/* nợ hiện ở trang máy / ví (số âm đã bỏ từ #745) */}
                 </View>
               ) : null}
             </>}

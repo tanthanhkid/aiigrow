@@ -2,6 +2,7 @@
 // này · sao còn = phút chơi, nút «Đổi người» — bảng them-jjrfg2hs: 3 bước đổi trên máy), «Sao của từng bé · luật đi theo bé» (số dư từng bé, nợ hiện riêng), «Khoá»:
 // theo máy (POST may/:id/khoa — mọi bé, them-tmezw761) · theo bé (POST con/:id/khoa — mọi máy của bé, máy chung chỉ khoá phần của bé, them-sll7clha).
 // Dữ liệu: GET may/:id/con + GET tuan-thu (máy khác) + GET phien-dang (app đang mở). Mở từ thẻ sân của màn máy (bm2-may-m1).
+import { docBoSo } from "@/lib/quy-doi-sao";
 import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, View, useWindowDimensions } from "react-native";
@@ -97,8 +98,8 @@ export default function MayChiTiet() {
               <Chu kieu="dam7" co={12} mau={M.chu2}>hôm nay trên máy này</Chu>
             </View>
             <View style={{ flex: 1, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 18, backgroundColor: M.the, ...KHOI.heroNho }}>
-              <Chu kieu="rat" co={20} so mau={noCua(dangDung) > 0 && dangDung.sao <= 0 ? M.canh : M.diemInk} style={{ lineHeight: 24 }}>{`${Math.max(0, dangDung.sao)} sao`}</Chu>
-              <Chu kieu="dam7" co={12} mau={M.chu2}>{noCua(dangDung) > 0 && dangDung.sao <= 0 ? "đang nợ Ba Mẹ" : `còn = ${Math.max(0, dangDung.sao)} phút chơi`}</Chu>
+              <Chu kieu="rat" co={20} so mau={noCua(dangDung) > 0 && dangDung.sao <= 0 ? M.canh : M.diemInk} style={{ lineHeight: 24 }}>{docBoSo(dangDung).cau.sao}</Chu>
+              <Chu kieu="dam7" co={12} mau={M.chu2}>{noCua(dangDung) > 0 && dangDung.sao <= 0 ? "đang nợ Ba Mẹ" : docBoSo(dangDung).cau.phut}</Chu>
             </View>
           </View>
         ) : null}

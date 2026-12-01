@@ -260,12 +260,14 @@ test("bất biến: nhiều máy, nhiều bé — số đi theo BÉ, giống nha
   assert.deepEqual(await batBien("anh · phút sau", fam, con, may, now), a1);
 });
 
-test("đường HTTP Ba Mẹ (con/:id, vi, quy, gia-dinh) mang `so` và trường cũ khớp `so`", async () => {
+test("đường HTTP Ba Mẹ (con/:id, vi, quy, gia-dinh) mang `so` và trường cũ khớp `so`", async (t) => {
   const { fam, bm, con } = await nha(30);
-  await ss.choVay(fam, con, 10, bm, { mucDich: "choi" });
+  const now = VN("2026-11-18T15:00:00");
+  await ss.choVay(fam, con, 10, bm, { mucDich: "choi" }, undefined, now);
+  t.mock.timers.enable({ apis: ["Date"], now });   // route dùng new Date() bên trong ⇒ đóng băng đồng hồ ở mốc cố định
   const tok = await taoPhien(bm);
   const m = async (duong: string) => (await (await xuLyM(new Request(`http://x/api/m/${duong}`, { headers: { authorization: `Bearer ${tok}` } }), duong.split("/"))).json()) as Record<string, any>;
-  const goc = await boSoCon(con);
+  const goc = await boSoCon(con, now);
   const gd = (await m("gia-dinh")).con.find((x: { id: string }) => x.id === con);
   for (const [ten, r] of Object.entries({ "con/:id": await m(`con/${con}`), "con/:id/vi": await m(`con/${con}/vi`), "con/:id/quy": await m(`con/${con}/quy`),
     "con/:id/gio-choi": await m(`con/${con}/gio-choi`), "con/:id/hom-nay": await m(`con/${con}/hom-nay`), "con/:id/vi-sao": await m(`con/${con}/vi-sao`), "gia-dinh": gd })) {
@@ -287,6 +289,12 @@ test("trang máy: một bé không dựng được giới hạn ⇒ vẫn trả 
   assert.equal(cm.ds.find((x) => x.id === con)!.so.sao, 30);
   assert.equal(cm.ds.find((x) => x.id === em)!.so.sao, 12);
   assert.deepEqual(await boSoKhongGioiHan(em), tinhBoSo({ tong: 12, no: 0, daChoi: 0, gioiHan: null }));
+  // các đường khác cũng không hỏng vì bé này: chọn bé trên máy, cửa hàng, cho vay (giao dịch vẫn ghi)
+  const hs = await hoSoMay((await one<any>(`select * from devices where id = $1`, [may]))!, now);
+  assert.equal((hs.con as any[]).find((x) => x.id === em).so.sao, 12);
+  assert.equal((await pt.cuaHang(em, {}, now)).so.sao, 12);
+  assert.equal((await ss.choVay(fam, em, 10, bm, { mucDich: "choi" }, undefined, now)).so.sao, 22);
+  assert.equal(await v.soDu(em), 22);
 });
 
 test("công thức: bảng ca dùng chung cho mọi nền (server · app · khay Windows đọc cùng tệp bo-so-ca.json)", () => {

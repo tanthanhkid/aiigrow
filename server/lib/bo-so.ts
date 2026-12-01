@@ -21,7 +21,9 @@ export const boSoTuQuy = (qy: QuySo): BoSo => tinhBoSo({ tong: qy.soSao.phutCon,
 /** Bộ số của Con lúc `now` — dùng ở nơi chưa có sẵn `Quy`. `t` = giao dịch đang mở (số sau khi ghi). */
 export async function boSoCon(con: string, now = new Date(), t: Q = q): Promise<BoSo> {
   const { quyHomNay } = await import("./quy-gio.ts");   // nạp lười: quy-gio → so-sao → … → bo-so là vòng import
-  return boSoTuQuy(await quyHomNay(con, now, t));
+  // không dựng được `Quy` (cấu hình giới hạn / lịch của Con hỏng) ⇒ lùi về bộ số chỉ từ sổ sao: `so` là số để hiển thị, không được làm hỏng
+  // giao dịch cho vay / tặng sao hay cả danh sách chọn bé
+  return quyHomNay(con, now, t).then(boSoTuQuy, () => boSoKhongGioiHan(con, t));
 }
 
 /** Lùi khi không dựng được `Quy` (cấu hình giới hạn của Con hỏng…): bộ số chỉ từ sổ sao, coi như không giới hạn, đã chơi 0 — để một bé lỗi

@@ -2,6 +2,7 @@
 // «Còn 5 sao · hết sao là dừng», «Làm nhiệm vụ kiếm sao» · «Xin Ba Mẹ cho vay sao» · «Đã hiểu, chơi tiếp» (bỏ nút đổi sao). Hết ⇒ «Hết sao
 // rồi». Link sâu: `/tre/nhac?phut=5`.
 // #572: chưa thấy agent nào mở thẳng màn này; vẫn tới được bằng link sâu (aiigrow://tre/…, web /tre/…) nên giữ. pha-tre.mjs --giao-dien có mục (chạy tay, không trên CI).
+import { hoaDau } from "@/lib/con-diu";
 import { useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
@@ -27,9 +28,9 @@ export default function Nhac() {
       <NutD chu="Xin Ba Mẹ cho vay sao" loai="phu" bam={() => router.replace("/tre/them-gio")} />
       <NutD chu="Đã hiểu, chơi tiếp" loai="chu" bam={() => (router.canGoBack() ? router.back() : router.replace("/tre/nha"))} />
     </>}>
-      <CamXuc tieu={`Còn ${phut} sao = ${phut} phút chơi`} phu="Lưu bài đang chơi nhé." />
+      <CamXuc tieu={`Còn ${phut} phút chơi`} phu="Lưu bài đang chơi nhé." />
       <View style={{ alignItems: "center" }}><VongD ti={con / (phut * 60)} so={mmss(con)} co={170} day={14} /></View>
-      <ChuD kieu="rat" co={14.5} mau={D.chu2} giua>{`Còn ${phut} sao · hết sao là dừng`}</ChuD>
+      <ChuD kieu="rat" co={14.5} mau={D.chu2} giua>{d && !d.hetSao && d.so.saoBiGiu > 0 ? `${hoaDau(d.so.cau.sao)} · hết giờ chơi theo giới hạn là dừng` : `Còn ${phut} sao · hết sao là dừng`}</ChuD>
     </ManD>
   );
 }

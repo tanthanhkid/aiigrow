@@ -955,7 +955,7 @@ internal sealed class AppForm : Form
         var phai = KhoiCon.Cot();
         phai.Anchor = AnchorStyles.Right;
         // 15/11 (cmt-phan-qua): «còn 30 sao = 30 phút chơi» + «Sao dùng thế nào?» (bỏ «Đổi 10 sao lấy 10 phút»)
-        phai.Controls.Add(T(MoHet() ? SaoView.MoHetChip : SaoView.ConPhut(SaoKhiGioiHan(sao), PhutConHienTai() ?? Math.Max(0, sao), _s.GioiHanChanLuot, _s.GioiHanCau), 11f, true, Clay.DiemInk, r / 2));
+        phai.Controls.Add(T(MoHet() ? SaoView.MoHetChip : SaoView.ConPhut(SaoKhiGioiHan(SaoHienTai() ?? sao), PhutConHienTai() ?? Math.Max(0, sao), _s.GioiHanChanLuot, _s.GioiHanCau), 11f, true, Clay.DiemInk, r / 2));
         if (SaoView.No(NoHienTai()) is { } no2) phai.Controls.Add(T(no2, 9.5f, true, Clay.Canh, r / 2));
         var dungSao = KhoiApp.NutGon(SaoView.SaoDungTheNao, false, "dau_hoi", 44, 11f);
         dungSao.Margin = Padding.Empty;
