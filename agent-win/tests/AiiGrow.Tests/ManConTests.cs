@@ -261,4 +261,60 @@ public class ManConTests
         Assert.False(ManChanView.HopConCan(moHet: true, moCoi: false));
         Assert.False(ManChanView.HopConCan(moHet: false, moCoi: true));
     }
+
+    // ----- #777 / #741 / #857: hộp chặn còn hợp lệ với trạng thái máy (mỗi lượt khay hỏi dịch vụ) -----
+    private static bool HL(bool web = false, string? muc = "powershell", bool cho = false, bool khoa = false, bool moHet = false, bool moCoi = false,
+        string? cheDo = CheDoAgent.Chan, string[]? webCho = null, bool danhSach = true)
+        => ManChanView.HopConHopLe(danhSach, web, muc, cho, khoa, moHet, moCoi, cheDo, webCho);
+
+    [Fact]
+    public void HopChan_ConHopLe_KhiVanTheoDanhSach() => Assert.True(HL());
+
+    [Fact]
+    public void HopChan_DongKhiDoiCheDo_857()
+    {
+        // Nghi 01/12: hộp «Windows PowerShell chưa được thêm» còn sau khi Ba Mẹ đổi «Mở hết»
+        Assert.False(HL(moHet: true));
+        Assert.False(HL(moCoi: true));
+        Assert.False(HL(khoa: true));                       // máy khoá: màn khoá thay hộp
+        Assert.False(HL(cheDo: CheDoAgent.GiamSat));        // về Giám sát: không chặn gì
+    }
+
+    [Fact]
+    public void HopChan_MoHetRoiTheoDanhSach_HopCuKhongSongLai_777()
+    {
+        // «Mở hết» rồi «Theo danh sách»: lượt «Mở hết» đã đóng hộp; lượt sau hộp (nếu app bị chặn lại) là hộp mới — hàm chỉ xét trạng thái HIỆN TẠI
+        Assert.False(HL(moHet: true));
+        Assert.True(HL(moHet: false));
+    }
+
+    [Fact]
+    public void HopWeb_DongKhiBaMeChoTrang_741()
+    {
+        Assert.False(HL(web: true, muc: "tiktok.com", webCho: new[] { "www.tiktok.com" }));
+        Assert.False(HL(web: true, muc: "www.tiktok.com", webCho: new[] { "tiktok.com" }));
+        Assert.True(HL(web: true, muc: "tiktok.com", webCho: new[] { "youtube.com", "nottiktok.com" }));
+        // bé đã gửi lời xin: hộp tự báo «Ba Mẹ đã cho» — không đóng ngang
+        Assert.True(HL(web: true, muc: "tiktok.com", cho: true, webCho: new[] { "tiktok.com" }));
+    }
+
+    [Fact]
+    public void HopKhongPhaiDanhSach_KhongDong() => Assert.True(HL(danhSach: false, moHet: true, khoa: true));
+
+    // ----- #777: khay cũ không bị hộp kẹt giữ lại sau cập nhật -----
+    [Fact]
+    public void ChayLaiKhay_HopChanVaLopMo_KhongGiuKhayCu()
+    {
+        Assert.True(ChayLaiKhay.Duoc(Array.Empty<string>(), TimeSpan.Zero));
+        Assert.True(ChayLaiKhay.Duoc(new[] { "BlockedForm", "ManPhu" }, TimeSpan.Zero));   // tình huống Nghi 01/12: hộp + lớp mờ kẹt
+        Assert.True(ChayLaiKhay.Duoc(new[] { "HopThongBao", "NhacQuanTriForm" }, TimeSpan.Zero));
+    }
+
+    [Fact]
+    public void ChayLaiKhay_HopDangNhap_ChoToiDa()
+    {
+        Assert.False(ChayLaiKhay.Duoc(new[] { "XinVayForm" }, TimeSpan.FromMinutes(2)));
+        Assert.False(ChayLaiKhay.Duoc(new[] { "LockForm", "BlockedForm" }, ChayLaiKhay.ChoToiDa - TimeSpan.FromSeconds(1)));
+        Assert.True(ChayLaiKhay.Duoc(new[] { "XinVayForm" }, ChayLaiKhay.ChoToiDa));
+    }
 }

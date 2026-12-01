@@ -3,14 +3,15 @@ using System.Diagnostics;
 namespace AiiGrow.Core;
 
 /// <summary>
-/// #777: nhãn «AiiGrow bản X» ở app của bé. Khay chạy lâu: bộ cập nhật chép bản mới vào đĩa trong lúc khay cũ còn chạy (app đang mở, hoặc khay chưa kịp
-/// chạy lại) ⇒ nhãn lấy theo bản ĐANG CHẠY của khay vẫn ghi bản cũ trong khi dịch vụ và tệp đã cài là bản mới. Nhãn theo bản mới hơn của (đang chạy, đã cài trên đĩa).
+/// #777: nhãn «AiiGrow bản X» ở app của bé. Khay chạy lâu: bộ cập nhật chép bản mới vào đĩa trong lúc khay cũ còn chạy ⇒ nhãn ghi ĐÚNG bản đang chạy,
+/// kèm bản mới đã cài đang chờ khay chạy lại (khay tự chạy lại trong ít phút — ChayLaiKhay). Không ghi bản mới khi mã đang chạy vẫn là bản cũ:
+/// nhãn sai làm người thử tưởng bản vá đã có hiệu lực.
 /// </summary>
 public static class NhanBan
 {
-    /// <summary>Bản hiện trên nhãn: bản lớn hơn giữa bản đang chạy và bản tệp đã cài trên đĩa (null / không đọc được ⇒ bản đang chạy).</summary>
+    /// <summary>Chữ phiên bản trên nhãn: «0.2.43», hoặc «0.2.42 · đang chuyển sang 0.2.43» khi tệp đã cài mới hơn bản đang chạy.</summary>
     public static string Chon(Version dangChay, Version? tepDaCai) =>
-        (tepDaCai != null && tepDaCai > dangChay ? tepDaCai : dangChay).ToString(3);
+        tepDaCai != null && tepDaCai > dangChay ? $"{dangChay.ToString(3)} · đang chuyển sang {tepDaCai.ToString(3)}" : dangChay.ToString(3);
 
     /// <summary>Bản của tệp exe đã cài (FileVersion, ba phần); tệp vắng / không đọc được ⇒ null.</summary>
     public static Version? DocTep(string? exe)

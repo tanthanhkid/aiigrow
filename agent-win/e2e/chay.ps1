@@ -469,6 +469,15 @@ KichBan 'KB4' 'Chặn thật: AppLocker + web (Theo danh sách — danh sách tr
   $qg = QuyetDinh $ChromeGia
   $qf = if (Test-Path $FirefoxExe) { QuyetDinh $FirefoxExe } else { 'không có Firefox' }
   Dat '4.14' '«chrome.exe» giả (notepad đổi tên) + Firefox vẫn bị chặn' ($qg -like 'Denied*' -and ($qf -like 'Denied*' -or $qf -eq 'không có Firefox')) "chrome.exe giả: $qg · Firefox: $qf"
+  # 4.18 — #777: Ba Mẹ / bé chạy lại bộ cài AiiGrow ở tài khoản bé (tài khoản chuẩn, «Chỉ app được phép»): bản trình duyệt tải lần hai
+  # («AiiGrow-Setup (1).exe», ngoài thư mục cài) vẫn được AppLocker cho chạy theo băm; tệp lạ đổi tên thành «AiiGrow-Setup.exe» vẫn bị chặn.
+  $BoCaiBan = Join-Path $ThuMucCong 'AiiGrow-Setup (1).exe'
+  $BoCaiGia = Join-Path $ThuMucCong 'AiiGrow-Setup.exe'
+  Copy-Item (Join-Path $InstallDir 'AiiGrow.Setup.exe') $BoCaiBan -Force
+  Copy-Item (Join-Path $env:WINDIR 'System32\notepad.exe') $BoCaiGia -Force
+  $qb = Cho { $x = QuyetDinh $BoCaiBan; if ($x -eq 'Allowed') { $x } } 150 5
+  $qbg = QuyetDinh $BoCaiGia
+  Dat '4.18' 'TK bé: bộ cài AiiGrow (tên biến thể) chạy được theo băm, tệp giả cùng tên bị chặn' ($qb -eq 'Allowed' -and $qbg -like 'Denied*') ("«AiiGrow-Setup (1).exe»: {0} · notepad đổi tên: {1}" -f (QuyetDinh $BoCaiBan), $qbg)
   # tên nhà phát hành / sản phẩm AiiGrow ghim (agent-win/src/AiiGrow.Core/TrinhDuyetLoc.cs) phải khớp chữ ký thật của bản trên máy
   $ky = @()
   $okKy = $true
@@ -693,6 +702,12 @@ KichBan 'KB7b' "Tự cập nhật qua ban-moi lên $BanMoi2" {
   [void](Cho { (Recovery).Ok } 60 3)
   $rc = Recovery
   Dat '7.10' 'Recovery bật sau tự cập nhật' $rc.Ok ($rc.Text -replace "`n", ' ' -replace '\s+', ' ')
+  # 7.11 — #854: bộ cập nhật chạy thử exe dịch vụ mới trước khi SCM bật, không khôi phục bản cũ; install.log ghi thời gian từng bước (chẩn đoán máy chậm)
+  $il = Join-Path $DataDir 'install.log'
+  $dong = if (Test-Path $il) { @(Get-Content $il -Encoding UTF8 | Where-Object { $_ -match 'chạy thử dịch vụ mới mất|chờ dịch vụ Running|khôi phục bản cũ' }) } else { @() }
+  $thu = @($dong | Where-Object { $_ -match 'chạy thử dịch vụ mới mất' })
+  $khoiPhuc = @($dong | Where-Object { $_ -match 'khôi phục bản cũ' -and $_ -match $BanMoi2 })
+  Dat '7.11' 'Cập nhật: chạy thử exe mới rồi mới bật dịch vụ, không khôi phục' ($thu.Count -gt 0 -and $khoiPhuc.Count -eq 0) (($dong | Select-Object -Last 4) -join ' | ')
   $tv = Get-ScheduledTask -TaskName 'AiiGrowCapNhat' -ErrorAction SilentlyContinue
   Log ("tác vụ AiiGrowCapNhat: {0} · kết quả lần chạy cuối {1}" -f $tv.State, ($tv | Get-ScheduledTaskInfo -ErrorAction SilentlyContinue).LastTaskResult)
   [void](Invoke-WebRequest -UseBasicParsing "$MayChu/__e2e/manifest" -Method Post -ContentType 'application/json' -Body '{}')

@@ -80,16 +80,38 @@ internal static class CapNhatSetup
                 ChepDe(() => File.Copy(self, setupDest, true), setupDest);
         }
 
+        /// <summary>#854: «sc.exe start» chỉ GỬI lệnh chạy cho SCM rồi trả về (không chờ Running như Start-Service — Start-Service hết giờ từng bị tính
+        /// là cập nhật hỏng trong khi SCM vẫn đang bật dịch vụ). Chờ Running là việc của <see cref="DichVuDangChay"/>.</summary>
         public void ChayDichVuVaKhay()
         {
-            var r = Shell.PowerShell($"Start-Service -Name {Paths.ServiceName}", (int)LuatThuCapNhat.ChoLenhChayDichVu.TotalMilliseconds);
-            if (!r.Ok) throw new InvalidOperationException("không chạy được dịch vụ: " + r.Error);
-            Installer.SetTrayAndNotice();
+            try { Installer.SetTrayAndNotice(); } catch (Exception e) { Program.WriteLog("Cập nhật: chưa ghi được mục khay / thông báo: " + e.Message); }
+            var dongHo = Stopwatch.StartNew();
+            var r = Shell.Run("sc.exe", new[] { "start", Paths.ServiceName }, (int)LuatThuCapNhat.ChoLenhChayDichVu.TotalMilliseconds);
+            Program.WriteLog($"Cập nhật: sc start trả mã {r.ExitCode} sau {dongHo.Elapsed.TotalSeconds:0.0} giây");
+            // 1056 = ERROR_SERVICE_ALREADY_RUNNING (SCM tự bật lại trước) — không phải lỗi
+            if (!r.Ok && r.ExitCode != 1056) throw new InvalidOperationException("không chạy được dịch vụ: " + (r.Error.Length > 0 ? r.Error : r.Output).Trim());
+        }
+
+        /// <summary>#854: chạy thử exe dịch vụ mới (in số bản rồi thoát) để diệt virus quét + .NET giải thư viện gốc xong TRƯỚC khi SCM bật dịch vụ.
+        /// Ghi thời gian vào install.log (chẩn đoán từ xa: dịch vụ đọc install.log khi cập nhật hỏng).</summary>
+        public void LamNong(string thuMucCai)
+        {
+            var exe = Path.Combine(thuMucCai, Paths.ServiceExeName);
+            var dongHo = Stopwatch.StartNew();
+            var r = Shell.Run(exe, new[] { CapNhatMay.ThamSoKiemBan }, (int)LuatThuCapNhat.ChoLamNong.TotalMilliseconds);
+            Program.WriteLog($"Cập nhật: chạy thử dịch vụ mới mất {dongHo.Elapsed.TotalSeconds:0.0} giây (mã {r.ExitCode}, bản {r.Output.Trim()})");
+            if (!r.Ok) throw new InvalidOperationException("chạy thử dịch vụ mới: " + (r.Error.Length > 0 ? r.Error : "mã " + r.ExitCode).Trim());
         }
 
         public bool DichVuDangChay()
         {
             var han = Stopwatch.StartNew();
+            try { return ChoRunning(han); }
+            finally { Program.WriteLog($"Cập nhật: chờ dịch vụ Running {han.Elapsed.TotalSeconds:0.0} giây"); }
+        }
+
+        private static bool ChoRunning(Stopwatch han)
+        {
             do
             {
                 var r = Shell.PowerShell($"(Get-Service -Name {Paths.ServiceName}).Status", 15000);

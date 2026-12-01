@@ -11,6 +11,10 @@ namespace AiiGrow.Core;
 public static class BoCaiAiiGrow
 {
     private static readonly string[] TenTep = { "AiiGrow-Setup.exe", Paths.SetupExeName };
+    /// <summary>#777: tên trình duyệt / bộ cập nhật đặt cho cùng bộ cài: «AiiGrow-Setup (1).exe» (tải lần hai), «AiiGrow-Setup-0.2.44.exe» (thư mục cập nhật).
+    /// Nới tên không mở thêm tệp nào: vẫn phải đúng băm / chữ ký.</summary>
+    private static readonly System.Text.RegularExpressions.Regex TenBienThe = new(@"^aiigrow[-.]setup(-\d+(\.\d+){1,3})?( ?\(\d{1,3}\))?\.exe$",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     private static readonly HashSet<string> _bam = new(StringComparer.OrdinalIgnoreCase);
     private static readonly object _k = new();
@@ -20,7 +24,7 @@ public static class BoCaiAiiGrow
         if (string.IsNullOrWhiteSpace(exePath)) return false;
         var i = exePath.LastIndexOfAny(new[] { '\\', '/' });
         var ten = i < 0 ? exePath : exePath[(i + 1)..];
-        return TenTep.Any(t => t.Equals(ten, StringComparison.OrdinalIgnoreCase));
+        return TenTep.Any(t => t.Equals(ten, StringComparison.OrdinalIgnoreCase)) || TenBienThe.IsMatch(ten);
     }
 
     /// <summary>Thêm băm SHA-256 (hex, 64 ký tự) của một bộ cài AiiGrow đáng tin. Sai dạng ⇒ bỏ qua.</summary>

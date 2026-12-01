@@ -765,11 +765,17 @@ internal sealed class TrayContext : ApplicationContext
     /// <summary>Mỗi nhịp (3 giây): exe đã được thay bằng bản mới và chép xong ⇒ tự chạy lại ngay, không chờ khởi động lại máy.
     /// Chỉ hoãn khi Con đang ở một cửa sổ khác app to (màn khoá, màn chặn, đang nộp bài, đang xin giờ…) để không cắt ngang — đóng xong là chạy lại.
     /// App to đang mở thì vẫn chạy lại và mở lại đúng mục.</summary>
+    private DateTimeOffset? _thayBanMoiLuc;
+
     private void KiemBanMoi()
     {
         if (_exe == null || _dangChayLai || !_exe.DaCoBanMoi()) return;
-        foreach (Form f in Application.OpenForms)
-            if (f.Visible && !ReferenceEquals(f, _app) && f is not NhacQuanTriForm) return;   // #863: thẻ nhắc Ba Mẹ không giữ bản khay cũ (lượt hỏi sau hiện lại)
+        var bay = DateTimeOffset.UtcNow;
+        _thayBanMoiLuc ??= bay;
+        // #777: hộp chặn / lớp mờ / hộp báo không giữ khay cũ (trước đây hộp kẹt làm khay bản cũ chạy mãi, bản vá khay không có hiệu lực);
+        // hộp bé đang nhập dở được chờ tối đa ChayLaiKhay.ChoToiDa
+        var hop = Application.OpenForms.Cast<Form>().Where(f => f.Visible && !ReferenceEquals(f, _app)).Select(f => f.GetType().Name).ToList();
+        if (!ChayLaiKhay.Duoc(hop, bay - _thayBanMoiLuc.Value)) return;
         ChayLai(AppDangHien ? _app!.Muc : null);
     }
 
@@ -1112,11 +1118,13 @@ internal sealed class TrayContext : ApplicationContext
         _blocked.Show();
     }
 
-    /// <summary>#777: Ba Mẹ chuyển «Mở hết» (hoặc tạm nghỉ chặn) ⇒ hộp «chưa được thêm» / lớp mờ đang mở tự đóng, không nằm lại trên màn hình.</summary>
+    /// <summary>#777 / #741 / #857: mỗi lượt hỏi dịch vụ — hộp «chưa được thêm» (app / web) không còn đúng với trạng thái máy (Mở hết, tạm nghỉ chặn, khoá máy,
+    /// về Giám sát, Ba Mẹ đã cho trang đó) ⇒ đóng cùng lớp mờ, không nằm lại trên màn hình (ManChanView.HopConHopLe).</summary>
     private void DongHopKhiMoHet()
     {
-        if (ManChanView.HopConCan(_state.MoHet, _state.MoCoi)) return;
-        if (_blocked is { IsDisposed: false, LaHopDanhSach: true } b) { try { b.Close(); } catch { } }
+        if (_blocked is not { IsDisposed: false } b) return;
+        if (ManChanView.HopConHopLe(b.LaHopDanhSach, b.LaHopWeb, b.Muc, b.DangChoBaMe, _state.Locked, _state.MoHet, _state.MoCoi, _state.CheDo, _state.WebCho)) return;
+        try { b.Close(); } catch { }
     }
 
     private void HandleBlocked()

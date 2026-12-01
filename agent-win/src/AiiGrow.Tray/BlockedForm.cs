@@ -155,6 +155,12 @@ internal sealed class BlockedForm : Form
 
     /// <summary>#777: hộp đang ở màn «chưa được thêm» / «đã gửi» / «chưa thêm» (liên quan danh sách) — Ba Mẹ «Mở hết» thì hộp này hết nghĩa; hộp mất mạng / hết sao thì không.</summary>
     public bool LaHopDanhSach => _buoc is Buoc.ChuaMo or Buoc.DaGui or Buoc.ChuaCho;
+    /// <summary>#741: hộp trang web (không phải app).</summary>
+    public bool LaHopWeb => _web;
+    /// <summary>App / tên miền của hộp.</summary>
+    public string? Muc => _appId;
+    /// <summary>Bé đã gửi lời xin, hộp đang chờ Ba Mẹ trả lời (hộp tự báo kết quả).</summary>
+    public bool DangChoBaMe => _buoc == Buoc.DaGui;
 
     private void Ve(Buoc b)
     {

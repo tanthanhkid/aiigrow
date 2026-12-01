@@ -15,6 +15,33 @@ public static class ManChanView
     /// <summary>#777: hộp «chưa được thêm» còn cần không? Ba Mẹ đã chuyển «Mở hết» (hoặc tạm nghỉ chặn) ⇒ hộp tự đóng.</summary>
     public static bool HopConCan(bool moHet, bool moCoi) => !moHet && !moCoi;
 
+    /// <summary>
+    /// #741 / #777 / #857: hộp chặn «chưa được thêm» (app hoặc trang web) đang mở còn đúng với trạng thái máy hiện tại không — chạy MỖI lượt khay hỏi dịch vụ.
+    /// Trước đây mỗi đường đổi trạng thái tự nhớ đóng hộp của mình (chỉ «Mở hết» được nối) nên hộp «Windows PowerShell chưa được thêm» / lớp mờ nằm lại
+    /// sau khi Ba Mẹ đổi chế độ, khoá máy, về Giám sát hay cho phép trang đó.
+    /// <paramref name="hopDanhSach"/> = hộp ở màn liên quan danh sách (chưa mở / đã gửi / chưa cho); hộp mất mạng / hết sao có luồng riêng ⇒ luôn hợp lệ ở đây.
+    /// <paramref name="dangChoBaMe"/> = bé đã gửi lời xin, hộp đang chờ kết quả — Ba Mẹ cho phép thì chính hộp báo «Ba Mẹ đã cho», không đóng ngang.
+    /// </summary>
+    public static bool HopConHopLe(bool hopDanhSach, bool hopWeb, string? muc, bool dangChoBaMe, bool khoa, bool moHet, bool moCoi, string? cheDo,
+        IReadOnlyCollection<string>? webCho)
+    {
+        if (!hopDanhSach) return true;
+        if (khoa || moHet || moCoi) return false;
+        if (cheDo != null && !CheDoHieuLuc.LaChan(cheDo)) return false;   // về Giám sát: không chặn gì nữa
+        if (hopWeb && !dangChoBaMe && webCho != null && !string.IsNullOrWhiteSpace(muc))
+        {
+            var m = muc.Trim().ToLowerInvariant();
+            if (m.StartsWith("www.", StringComparison.Ordinal)) m = m[4..];
+            foreach (var c in webCho)
+            {
+                var k = (c ?? "").Trim().ToLowerInvariant().TrimStart('*', '.');
+                if (k.StartsWith("www.", StringComparison.Ordinal)) k = k[4..];
+                if (k.Length > 0 && (m == k || m.EndsWith("." + k, StringComparison.Ordinal))) return false;   // Ba Mẹ đã cho trang này
+            }
+        }
+        return true;
+    }
+
     // 15/11 (#262, them-vc4dmaei / them-dnm1pzqs): «Theo danh sách» = danh sách trắng — app / trang ngoài danh sách chưa mở, Con xin Ba Mẹ THÊM.
     public static string TieuDe(string ten) => ten + " chưa được thêm";
     public const string Phu = "Chưa có trong danh sách của con";

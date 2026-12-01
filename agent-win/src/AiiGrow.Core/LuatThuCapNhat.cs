@@ -28,6 +28,8 @@ public static class LuatThuCapNhat
     /// «Start-Service» hết giờ ở 60 giây làm cập nhật hỏng rồi khôi phục bản cũ, dịch vụ dừng ~15 phút. Chờ tới 3 phút cho lệnh chạy và 3 phút cho trạng thái Running.</summary>
     public static readonly TimeSpan ChoLenhChayDichVu = TimeSpan.FromMinutes(3);
     public static readonly TimeSpan ChoDichVuRunning = TimeSpan.FromMinutes(3);
+    /// <summary>#854: trần thời gian chạy thử exe dịch vụ mới (diệt virus quét tệp một-tệp vài chục MB lần đầu trên máy ảo chậm).</summary>
+    public static readonly TimeSpan ChoLamNong = TimeSpan.FromMinutes(3);
 
     /// <summary>Trần thời gian tác vụ bộ cài (ExecutionTimeLimit 30 phút) — trong khoảng này lần thử trước có thể còn đang chạy.</summary>
     public static readonly TimeSpan ChoBoCai = TimeSpan.FromMinutes(30);

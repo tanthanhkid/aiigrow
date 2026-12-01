@@ -49,6 +49,10 @@ public interface ICapNhatOps
     void ChepTepMoi(string thuMucCai);
     void ChayDichVuVaKhay();
     bool DichVuDangChay();
+    /// <summary>#854: chạy thử tệp dịch vụ vừa chép («AiiGrow.Service.exe --kiem-ban», thoát ngay) TRƯỚC khi nhờ SCM chạy dịch vụ. Lần đầu một exe
+    /// một-tệp mới được chạy, phần mềm diệt virus quét cả tệp (vài chục MB) và .NET giải thư viện gốc ra thư mục tạm — trên máy ảo / ổ chậm việc này
+    /// quá thời gian chờ của «Start-Service» ⇒ cập nhật bị coi là hỏng rồi khôi phục. Chạy thử trước thì lúc SCM chạy dịch vụ tệp đã được quét.</summary>
+    void LamNong(string thuMucCai) { }
     void GhiPhienBan(string thuMucCai, string ban);
     /// <summary>Tắt «SCM tự khởi động lại dịch vụ khi lỗi» trong lúc chép/khôi phục (kẻo SCM bật exe giữa chừng, khoá tệp).</summary>
     void TatTuKhoiDong() { }
@@ -65,6 +69,28 @@ public sealed record KetQuaCapNhat(bool Ok, bool DaKhoiPhuc, string Log);
 /// </summary>
 public static class CapNhatMay
 {
+    /// <summary>#854: tham số chạy thử của AiiGrow.Service.exe — in số bản rồi thoát, không dựng dịch vụ (Program.cs của dịch vụ).</summary>
+    public const string ThamSoKiemBan = "--kiem-ban";
+
+    /// <summary>#854: số lần nhờ SCM chạy dịch vụ bản mới (mỗi lần chờ tới khi Running hoặc hết hạn) trước khi coi là hỏng và khôi phục.</summary>
+    public const int SoLanChayDichVu = 2;
+
+    /// <summary>#854: chạy dịch vụ rồi chờ Running. Lệnh chạy báo lỗi / hết giờ (Start-Service bỏ cuộc trong khi SCM vẫn đang bật dịch vụ) KHÔNG
+    /// kết luận gì — chỉ trạng thái Running mới tính; chưa Running thì thử chạy lại tối đa <see cref="SoLanChayDichVu"/> lần.</summary>
+    public static bool ChayChoDenKhiChay(ICapNhatOps ops, Action<string> B, string ten)
+    {
+        for (var lan = 1; lan <= SoLanChayDichVu; lan++)
+        {
+            var hau = lan == 1 ? "" : $" (lần {lan})";
+            B("bước: chạy dịch vụ " + ten + hau);
+            try { ops.ChayDichVuVaKhay(); }
+            catch (Exception e) { B("lệnh chạy dịch vụ báo lỗi (" + e.Message + ") ⇒ vẫn chờ dịch vụ lên"); }
+            B("bước: chờ dịch vụ " + ten + " chạy" + hau);
+            if (ops.DichVuDangChay()) return true;
+        }
+        return false;
+    }
+
     /// <summary>Bộ cài một tệp có exe nhúng ⇒ luôn dùng nhúng; tệp nằm cạnh bộ cài chỉ khi không nhúng (gói zip cũ).</summary>
     public static bool DungTepCanh(bool coNhung, bool coCanh) => !coNhung && coCanh;
 
@@ -109,10 +135,10 @@ public static class CapNhatMay
         {
             B("bước: chép bản " + ban);
             ops.ChepTepMoi(thuMucCai);
-            B("bước: chạy dịch vụ bản mới");
-            ops.ChayDichVuVaKhay();
-            B("bước: chờ dịch vụ bản mới chạy");
-            if (!ops.DichVuDangChay()) throw new InvalidOperationException("dịch vụ bản mới không chạy");
+            B("bước: chạy thử bản mới");
+            try { ops.LamNong(thuMucCai); }
+            catch (Exception e) { B("chạy thử bản mới lỗi (" + e.Message + ") ⇒ vẫn chạy dịch vụ"); }
+            if (!ChayChoDenKhiChay(ops, B, "bản mới")) throw new InvalidOperationException("dịch vụ bản mới không chạy");
             ops.GhiPhienBan(thuMucCai, ban);
             try { Directory.Delete(saoLuu, true); } catch { }
             log.Add("Đã cập nhật lên bản " + ban + ".");
@@ -128,7 +154,8 @@ public static class CapNhatMay
                 // khôi phục: bỏ qua tệp đích GIỐNG HỆT bản sao lưu (chưa bị đè — vd tệp đang bị phần mềm diệt virus giữ, chính là
                 // tệp làm bước chép bản mới lỗi; CI e2e KB8 22/10) và chép tiếp các tệp khác thay vì dừng ở tệp lỗi đầu tiên
                 ChepThuMuc(saoLuu, thuMucCai, chep, khoiPhuc: true);
-                ops.ChayDichVuVaKhay();
+                // tệp bản cũ đã về chỗ ⇒ tính là đã khôi phục; dịch vụ chưa lên thì SCM (đã bật lại tự khởi động) và lần khởi động máy sau chạy nó
+                if (!ChayChoDenKhiChay(ops, B, "bản cũ")) B("dịch vụ bản cũ chưa lên sau khi khôi phục — để SCM tự chạy lại");
                 log.Add("Đã khôi phục bản cũ — máy vẫn được bảo vệ.");
                 return new(false, true, string.Join(" ", log));
             }

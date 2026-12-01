@@ -29,6 +29,7 @@ public sealed class HeartbeatWorker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
+        await Task.Yield();   // #854: không chạy đồng bộ trong lúc host khởi động
         _log.LogInformation("AiiGrow service bắt đầu (heartbeat + gỡ từ xa)");
         while (!ct.IsCancellationRequested)
         {
