@@ -115,7 +115,8 @@ public struct BoSo: Codable, Equatable, Sendable {
   public var gioiHanTuSo: GioiHanSo? {
     guard saoBiGiu > 0 else { return nil }
     let khoa = (lyDo == "het_gio_ngay" || lyDo == "dang_nghi") ? lyDo : nil
-    return GioiHanSo(apDung: true, phutToiDa: Double(phutChoiDuoc), conNgay: Double(conNgay ?? phutChoiDuoc), conLuot: nil,
+    return GioiHanSo(apDung: true, phutToiDa: Double(phutChoiDuoc), conNgay: Double(lyDo == "gioi_han_luot" ? max(conNgay ?? phutChoiDuoc, phutChoiDuoc + 1) : (conNgay ?? phutChoiDuoc)),
+                     conLuot: lyDo == "gioi_han_luot" ? Double(phutChoiDuoc) : nil,
                      ngayPhut: gioiHanNgay.map(Double.init), lyDoKhoa: khoa, nghiDenGio: nil)
   }
 

@@ -67,6 +67,8 @@ final class BoSoTests: XCTestCase {
     XCTAssertEqual(sau.sao, 44); XCTAssertEqual(sau.phutChoiDuoc, 33); XCTAssertEqual(sau.daChoi, 12)
     XCTAssertEqual(goc.demLui(daChoi: 5).cau.con, sau.cau.con)
     XCTAssertEqual(QuyDoiSao.tinhBoSo(tong: 20, no: 0, daChoi: 0).demLui(daChoi: 5).cau.con, "còn 15 sao = 15 phút chơi")
+    let luot = QuyDoiSao.tinhBoSo(tong: 34, no: 0, daChoi: 6, gioiHan: GioiHanSo(phutToiDa: 4, conNgay: nil, conLuot: 4)).demLui(daChoi: 1)
+    XCTAssertEqual(luot.lyDo, "gioi_han_luot"); XCTAssertEqual(luot.phutChoiDuoc, 3); XCTAssertEqual(luot.sao, 33)
     let het = goc.demLui(daChoi: 38, gioiHan: ChinhSach.GioiHan(ngayPhut: 45, conNgay: 0, lyDoKhoa: "het_gio_ngay").gioiHanSo)
     XCTAssertEqual(het.sao, 11); XCTAssertEqual(het.phutChoiDuoc, 0); XCTAssertEqual(het.lyDo, "het_gio_ngay")
   }
