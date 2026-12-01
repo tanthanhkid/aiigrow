@@ -88,6 +88,10 @@ public static class BaoBeDoiTrangThai
         // mục từ «cho» sang «chặn» là cửa sổ «mở» hết hạn, không phải Ba Mẹ thêm
         var chanMoi = nay.WebChan.Where(x => !chanTruoc.Contains(x) && !choTruoc.Contains(x)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.Ordinal).ToList();
         var choMoi = nay.WebCho.Where(x => !choTruoc.Contains(x) && !chanTruoc.Contains(x)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        // #902: mục từ «chặn» sang «cho» = cửa sổ «mở» (Ba Mẹ mở máy / mở khẩn cấp): trang Giải trí mở kéo theo tên miền đi kèm tự sinh
+        // (ggpht.com, googlevideo.com, youtu.be… của youtube) mà lúc khoá không nằm trong danh sách — không phải Ba Mẹ thêm web
+        var moCuaSo = nay.WebCho.Any(x => chanTruoc.Contains(x));
+        if (moCuaSo) choMoi.Clear();
         if (chanMoi.Count == 0 && choMoi.Count == 0) return null;
         if (chanMoi.Count > 0)
             return new BaoBe("web", "Ba Mẹ vừa chặn thêm web", Liet(chanMoi) + ". Con mở lại trình duyệt nếu trang chưa đổi nhé.");
