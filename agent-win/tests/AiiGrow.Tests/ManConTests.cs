@@ -245,4 +245,20 @@ public class ManConTests
         for (int i = 0; i < XinBoDs.ToiDa + 3; i++) ds.Them(new[] { new LoiXinCho { Loai = LoaiXin.XinDuyet, Muc = $"a{i}" } }, now);
         Assert.Equal(XinBoDs.ToiDa, ds.Items.Count);
     }
+
+    [Fact]
+    public void LopPhu777_GoKhiHopAnHoacQuaHan()
+    {
+        Assert.True(ManChanView.NenGiuLopPhu(true, TimeSpan.FromSeconds(5)));
+        Assert.False(ManChanView.NenGiuLopPhu(false, TimeSpan.FromSeconds(5)));   // hộp đã ẩn ⇒ gỡ lớp mờ
+        Assert.False(ManChanView.NenGiuLopPhu(true, ManChanView.PhuToiDa));       // quá hạn ⇒ gỡ, không giam màn hình
+    }
+
+    [Fact]
+    public void HopChan777_MoHetThiDong()
+    {
+        Assert.True(ManChanView.HopConCan(moHet: false, moCoi: false));
+        Assert.False(ManChanView.HopConCan(moHet: true, moCoi: false));
+        Assert.False(ManChanView.HopConCan(moHet: false, moCoi: true));
+    }
 }

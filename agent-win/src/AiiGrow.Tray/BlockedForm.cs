@@ -42,6 +42,8 @@ internal sealed class BlockedForm : Form
     private readonly System.Windows.Forms.Timer _poll = new() { Interval = 3000 };
     private readonly int _w = UI.Px(340);   // bề rộng nội dung: hộp 388 − lề 24×2
     private ManPhu? _phu;
+    private DateTime _phuLuc = DateTime.UtcNow;
+    private readonly System.Windows.Forms.Timer _giuPhu = new() { Interval = 1000 };
     private string? _id;
     private DateTimeOffset _guiLuc = DateTimeOffset.Now;
     private int _choMang;
@@ -101,9 +103,14 @@ internal sealed class BlockedForm : Form
         SizeChanged += (_, _) => { if (IsHandleCreated) GiuaManHinh(); };
 
         // Nền phủ tối sau hộp (thiết kế #phu) — hiện trước hộp, đóng cùng hộp.
-        Load += (_, _) => { try { _phu = new ManPhu(); _phu.DongHop = DongHan; _phu.Show(); BringToFront(); Activate(); } catch { _phu = null; } };
-        Shown += (_, _) => { BringToFront(); Activate(); };   // #642: hộp luôn nằm TRÊN lớp mờ (nút ✕ / Esc bấm được)
-        FormClosed += (_, _) => { _dong = true; _poll.Stop(); _poll.Dispose(); try { _phu?.Close(); _phu?.Dispose(); } catch { } };
+        Load += (_, _) => { try { _phu = new ManPhu(); _phu.DongHop = DongHan; _phuLuc = DateTime.UtcNow; _phu.Show(); BringToFront(); Activate(); _phu.DatSauHop(Handle); _giuPhu.Start(); } catch { _phu = null; } };
+        Shown += (_, _) => { BringToFront(); Activate(); _phu?.DatSauHop(Handle); };   // #642: hộp luôn nằm TRÊN lớp mờ (nút ✕ / Esc bấm được)
+        // #777: lớp mờ từng đè lên cả hộp (hộp «blocked by administrator» của Windows giành tiền cảnh) ⇒ không đóng được. Mỗi giây đặt lại lớp mờ DƯỚI hộp,
+        // gỡ lớp mờ khi hộp ẩn / quá 45 giây; lớp mờ không bao giờ sống lâu hơn hộp.
+        _giuPhu.Tick += (_, _) => GiuLopPhu();
+        VisibleChanged += (_, _) => { if (!Visible) BoLopPhu(); };
+        HandleDestroyed += (_, _) => BoLopPhu();
+        FormClosed += (_, _) => { _dong = true; _poll.Stop(); _poll.Dispose(); _giuPhu.Stop(); _giuPhu.Dispose(); BoLopPhu(); };
         _poll.Tick += async (_, _) => await PollAsync();
 
         if (hetSao) Ve(Buoc.HetSao);
@@ -119,6 +126,23 @@ internal sealed class BlockedForm : Form
     public static BlockedForm GioiHan(string appId, string? appName, (string Tieu, string Phu, string Dong) chu)
         => new(appId, appName, boiBaMe: true, offline: false, hetSao: true, gioiHan: chu);
 
+
+    /// <summary>#777: mỗi giây — hộp còn hiện và lớp mờ chưa quá hạn ⇒ đặt lớp mờ lại dưới hộp, hộp lên trước; không thì gỡ lớp mờ.</summary>
+    private void GiuLopPhu()
+    {
+        if (_phu == null) { _giuPhu.Stop(); return; }
+        var hienThi = !_dong && !IsDisposed && IsHandleCreated && Visible;
+        if (!ManChanView.NenGiuLopPhu(hienThi, DateTime.UtcNow - _phuLuc)) { BoLopPhu(); return; }
+        try { TopMost = true; BringToFront(); _phu.DatSauHop(Handle); } catch { }
+    }
+
+    private void BoLopPhu()
+    {
+        var p = _phu; _phu = null;
+        try { _giuPhu.Stop(); } catch { }
+        if (p == null) return;
+        try { p.Close(); p.Dispose(); } catch { }
+    }
 
     private void GiuaManHinh()
     {

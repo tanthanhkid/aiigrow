@@ -223,5 +223,16 @@ internal sealed class ManPhu : Form
     /// <summary>Đóng hộp đang đứng trước lớp mờ (bấm nền / Esc).</summary>
     public Action? DongHop { get; set; }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
+    private const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10;
+
+    /// <summary>#777: đặt lớp mờ NGAY SAU (dưới) hộp <paramref name="hop"/> trong thứ tự cửa sổ — hộp luôn nằm trên lớp mờ dù cửa sổ khác (hộp «blocked by administrator» của Windows) giành tiền cảnh.</summary>
+    public void DatSauHop(IntPtr hop)
+    {
+        if (!IsHandleCreated || hop == IntPtr.Zero) return;
+        try { SetWindowPos(Handle, hop, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE); } catch { }
+    }
+
     protected override bool ShowWithoutActivation => true;
 }

@@ -850,6 +850,7 @@ internal sealed class TrayContext : ApplicationContext
             }
             HandleWeb();
             HandleLock();
+            DongHopKhiMoHet();
             HandleBlocked();
             HandleTrangChan();
             HandleWarnings();
@@ -1107,6 +1108,13 @@ internal sealed class TrayContext : ApplicationContext
         _blocked.NhanBaMe += () => OpenApp(MucApp.TinNhan);
         _blocked.DaXin += x => _daXin.Add(x);
         _blocked.Show();
+    }
+
+    /// <summary>#777: Ba Mẹ chuyển «Mở hết» (hoặc tạm nghỉ chặn) ⇒ hộp «chưa được thêm» / lớp mờ đang mở tự đóng, không nằm lại trên màn hình.</summary>
+    private void DongHopKhiMoHet()
+    {
+        if (ManChanView.HopConCan(_state.MoHet, _state.MoCoi)) return;
+        if (_blocked is { IsDisposed: false } b) { try { b.Close(); b.Dispose(); } catch { } }
     }
 
     private void HandleBlocked()

@@ -6,6 +6,15 @@ namespace AiiGrow.Core;
 /// <summary>Màn «app chưa được mở» (con-bi-chan 04–10, 16–22; mất mạng: con-mat-mang 12, 14).</summary>
 public static class ManChanView
 {
+    /// <summary>#777: tuổi tối đa của lớp phủ tối sau hộp chặn. Lớp phủ chỉ để trang trí — quá hạn này thì gỡ, không bao giờ giam màn hình.</summary>
+    public static readonly TimeSpan PhuToiDa = TimeSpan.FromSeconds(45);
+
+    /// <summary>#777: lớp phủ còn đáng giữ? Hộp chặn phía trước phải còn hiện và lớp phủ chưa quá <see cref="PhuToiDa"/>.</summary>
+    public static bool NenGiuLopPhu(bool hopDangHien, TimeSpan tuoi) => hopDangHien && tuoi < PhuToiDa;
+
+    /// <summary>#777: hộp «chưa được thêm» còn cần không? Ba Mẹ đã chuyển «Mở hết» (hoặc tạm nghỉ chặn) ⇒ hộp tự đóng.</summary>
+    public static bool HopConCan(bool moHet, bool moCoi) => !moHet && !moCoi;
+
     // 15/11 (#262, them-vc4dmaei / them-dnm1pzqs): «Theo danh sách» = danh sách trắng — app / trang ngoài danh sách chưa mở, Con xin Ba Mẹ THÊM.
     public static string TieuDe(string ten) => ten + " chưa được thêm";
     public const string Phu = "Chưa có trong danh sách của con";
