@@ -44,6 +44,13 @@ public class TrangChanViTests
     public void VanLaTrangChan(string tieuDe, string mien, bool mong) => Assert.Equal(mong, TrangChanVi.VanLaTrangChan(tieuDe, mien));
 
     [Fact]
+    public void CocCoc_TrangLoiChan_VanNhanRa()
+    {
+        // đuôi «- Cốc Cốc» là tên trình duyệt, không phải tên trang thật (trước đây TrangThat khớp «cốc cốc» ⇒ bỏ sót trang chặn trên Cốc Cốc)
+        Assert.Equal("tiktok.com", TrangChanWeb.TimMien("tiktok.com - Cốc Cốc", Array.Empty<string>(), null, chiChoPhep: true, mayChu: "aiigrow.aiilab.vn"));
+    }
+
+    [Fact]
     public void TieuDeTrangChanTiengViet_KhongBiCoiLaTrangChanNua()
     {
         // tiêu đề trang /chan có dấu cách ⇒ dịch vụ không báo «trang chặn» cho chính trang AiiGrow (không chuyển tab / bật hộp lặp)

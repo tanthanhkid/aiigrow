@@ -24,7 +24,7 @@ public sealed class TabDangXem
     {
         var s = (tieuDe ?? "").Replace("​", "").Replace("‎", "").Trim();
         s = Regex.Replace(s, @"\s+(and \d+ more pages?|và \d+ trang khác).*$", "", RegexOptions.IgnoreCase);
-        s = Regex.Replace(s, @"\s+[-–—]\s+(Microsoft\s*Edge|Google Chrome|Brave|Chromium)(\s+[-–—].*)?$", "", RegexOptions.IgnoreCase);
+        s = Regex.Replace(s, @"\s+[-–—]\s+(Microsoft\s*Edge|Google Chrome|Brave|Chromium|Cốc Cốc|CocCoc)(\s+[-–—].*)?$", "", RegexOptions.IgnoreCase);
         s = Regex.Replace(s, @"^\(\d+\)\s+", "");
         return s.Trim();
     }
