@@ -735,9 +735,9 @@ if (process.argv.includes("--giao-dien")) {
     // v14 «Đêm navy»: ảnh động là webp (thẻ <img>), không còn thẻ <video> ⇒ chỉ chờ nút
     M("bm-chao", "/chao", "Bắt đầu cho con nhà mình", { token: null, truoc: async () => { await di("/chao", null); await doi("Bắt đầu cho con nhà mình");
       // webp động ⇒ đo tương phản phụ thuộc khung hình: thay ảnh bằng KHUNG ĐẦU tĩnh (createImageBitmap giải mã khung đầu của tệp)
-      await js(`(async () => { const im = [...document.images].find((i) => i.src.includes("welcome-v14")); if (!im) return;
+      await js(`(async () => { try { const im = [...document.images].find((i) => i.src.includes("welcome-v14")); if (!im) return;
         const bm = await createImageBitmap(await (await fetch(im.src)).blob()); const c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height;
-        c.getContext("2d").drawImage(bm, 0, 0); im.src = c.toDataURL("image/png"); await im.decode().catch(() => {}); })()`); } }),
+        c.getContext("2d").drawImage(bm, 0, 0); im.src = c.toDataURL("image/png"); await im.decode().catch(() => {}); } catch {} })()`); } }),
     M("bm-dang-ky", "/dang-ky", "Tạo tài khoản Ba Mẹ", { token: null }),
     M("bm-dang-ky (đã điền · bm1-dang-ky)", "/dang-ky", "Đã khớp", { token: null, truoc: dienDangKy }),
     M("bm-dang-ky (số đã có tài khoản · them-ahk69dtl)", "/dang-ky", "Số này đã có tài khoản", { token: null,
