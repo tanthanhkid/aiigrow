@@ -1303,6 +1303,16 @@ await kichBan("Mời người nhà bằng số điện thoại (thiết kế 14/
   xet(await doi("không cần nhập mã gì cả"), "không còn mã mời");
   xet(await doi("Đang chờ Bà ngoại bấm vào"), "viên «Đang chờ … bấm vào» (bàn them-hfd2drjy)");
   xet(await doi("Huỷ lời mời"), "có «Huỷ lời mời»");
+  xet(await doi("Gửi link cho Bà ngoại qua Zalo") && await doi("Sao chép link"), "«Đã mời» có «Gửi link … qua Zalo» + «Sao chép link» (#876)");
+});
+
+await kichBan("Mời người nhà: SĐT sai có dòng giải thích (#876)", async () => {
+  await di("/moi-nguoi-nha");
+  await doi("làm được gì?");
+  await go("Số điện thoại người được mời", "0909 87");
+  xet(await doi("bắt đầu bằng 0 (đang có 6 số)"), "số thiếu ⇒ dòng nói rõ còn thiếu bao nhiêu");
+  await go("Số điện thoại người được mời", "9909876543");
+  xet(await doi("Số điện thoại phải bắt đầu bằng 0"), "đủ 10 số nhưng không bắt đầu bằng 0 ⇒ nói rõ lý do");
 });
 
 await kichBan("Lời mời chờ ⇒ «Gửi lại» tạo link mới ⇒ màn «Đã mời» (bàn them-h60stad7 → them-hfd2drjy)", async () => {
@@ -1311,6 +1321,7 @@ await kichBan("Lời mời chờ ⇒ «Gửi lại» tạo link mới ⇒ màn �
   await bamChon('[aria-label="Gửi lại lời mời cho Ông ngoại"]');
   xet(await choGoi((x) => x.d === "thanh-vien/moi/lm1/gui-lai" && x.m === "POST"), "gọi gui-lai");
   xet(await doi("Đã mời Ông ngoại!"), "sang màn «Đã mời Ông ngoại!»");
+  xet(await doi("Gửi link cho Ông ngoại qua Zalo") && await doi("Sao chép link"), "màn «Gửi lại» có gửi link Zalo + «Sao chép link» (#876)");
   await bam("Huỷ lời mời");
   xet(await choGoi((x) => x.d === "thanh-vien/moi/lm1/huy" && x.m === "POST"), "«Huỷ lời mời» gọi huy");
 });
