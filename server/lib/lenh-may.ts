@@ -93,7 +93,7 @@ async function xacThucChu(bm: BaMe, mayId: string, matKhau: unknown, viec: strin
   chuaCoMatKhau(p);
   if (!p?.pass_hash || !(await dungMatKhau(String(matKhau ?? ""), p.pass_hash))) {
     await ghiSuKien(bm.family_id, "lenh_go_sai_mat_khau", {}, { con: m.child_id, may: m.id, nguoi: bm.id });
-    throw new LoiNghiepVu("sai_mat_khau", "Mật khẩu chưa đúng", 401);
+    throw new LoiNghiepVu("sai_mat_khau", "Mật khẩu chưa đúng — thử lại hoặc bấm «Quên mật khẩu?» để nhận mã", 401);
   }
   return m;
 }

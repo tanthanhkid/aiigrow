@@ -2,7 +2,7 @@
 // thì đăng xuất rồi chọn «Quên mật khẩu»», «Lưu mật khẩu mới» ⇒ POST doi-mat-khau {matKhau, matKhauMoi} (máy chủ đăng xuất các máy khác).
 import { useState } from "react";
 import { router } from "expo-router";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { bm } from "@/lib/api";
 import { BaoLoi, baoKhiVe, Chu, M, Man, Nut, ONhap, Rob, useLam } from "@/lib/ui";
 
@@ -26,8 +26,11 @@ export default function DoiMatKhau() {
       <ONhap nhan="Nhập lại mật khẩu mới" value={mk2} onChangeText={setMk2} secureTextEntry autoCapitalize="none" autoComplete="new-password" textContentType="newPassword" loi={ghi} />
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 24, backgroundColor: M.chinhSoft }}>
         <Rob ten="chi" co={52} />
-        <Chu kieu="dam7" co={13.5} mau={M.chinhInk} style={{ flex: 1 }}>Ít nhất 8 ký tự. Quên mật khẩu cũ thì đăng xuất rồi chọn «Quên mật khẩu».</Chu>
+        <Chu kieu="dam7" co={13.5} mau={M.chinhInk} style={{ flex: 1 }}>Ít nhất 8 ký tự. Quên mật khẩu đang dùng thì bấm «Quên mật khẩu?» bên dưới để nhận mã.</Chu>
       </View>
+      <Pressable onPress={() => router.push("/quen-mat-khau")} accessibilityRole="link" style={{ minHeight: 44, justifyContent: "center" }}>
+        <Chu kieu="rat" co={14} mau={M.chinhInk}>Quên mật khẩu? Nhận mã qua số điện thoại</Chu>
+      </Pressable>
       <BaoLoi loi={loi} />
       <Nut chu="Lưu mật khẩu mới" rong dangChay={dangChay} tat={!cu || !khop} bam={luu} />
     </Man>
