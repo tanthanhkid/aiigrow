@@ -6,6 +6,7 @@
 // #325 (bàn them-h60stad7@v10 = bm2-gia-dinh@v9 = them-99ji705p@v10): hàng lời mời và «Gửi lại» mở «Đã mời <tên>!» (data-toi them-hfd2drjy — «Huỷ lời mời» ở
 // màn đó); «Gửi lại» tạo link mới + mở hàng chia sẻ rồi sang màn đó. Icon «Quà con đổi bằng sao» = qua.webp như bàn.
 import { Pressable, View } from "react-native";
+import { useState } from "react";
 import { router } from "expo-router";
 import { bm } from "@/lib/api";
 import { canSuaMay } from "@/lib/trang-thai-may";
@@ -16,7 +17,7 @@ import { mauCon, tenGoi } from "@/lib/hang-ngay";
 import { saoTu, VienSao } from "@/lib/so-sao";
 import { BONG, KHOI } from "@/lib/clay";
 import {
-  Avt, BaoLoi, ChoTai, Chu, Dong, Icon, IconNet, M, Man, NhanMen, Nhom, useHoanTac, useLam, useTai,
+  Avt, BangTruot, BaoLoi, ChoTai, Nut, Chu, Dong, Icon, IconNet, M, Man, NhanMen, Nhom, useHoanTac, useLam, useTai,
 } from "@/lib/ui";
 
 /** Màu avatar người lớn theo thiết kế (.ng: hồng, nâu, xám xanh…). */
@@ -28,6 +29,8 @@ const ngayThang = (iso: string) => { const t = new Date(iso); return Number.isNa
 export default function CaiDat() {
   const { ra } = usePhien();
   const moi = useLam();
+  const huy = useLam();                                            // huỷ lời mời: lỗi riêng, không lẫn lỗi «Gửi lại»
+  const [huyMoi, setHuyMoi] = useState<LoiMoiCho | null>(null);   // lời mời đang hỏi «Huỷ lời mời?» (#876)
   const { noi } = useHoanTac();
   const { d, loi, matMang, tai } = useTai(napCaNha, KHOA_CA_NHA);
   if (!d) return <Man tieuLon="Cả nhà"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
@@ -38,6 +41,12 @@ export default function CaiDat() {
     const r = await bm.goi<{ chiaSe: { tieuDe: string; noiDung: string } }>(`thanh-vien/moi/${m.id}/gui-lai`, {});
     await tai();
     router.push({ pathname: "/moi-nguoi-nha", params: { moi: m.id, nd: r.chiaSe.noiDung, td: r.chiaSe.tieuDe } });   // gửi Zalo / sao chép nằm ở màn «Đã mời»
+  });
+  // «Huỷ lời mời» ngay trên dòng «Đang chờ» (#876): hỏi lại rồi huỷ thật ở máy chủ — link cũ báo «đã bị huỷ»
+  const huyLoiMoi = (m: LoiMoiCho) => huy.lam(async () => {
+    await bm.goi(`thanh-vien/moi/${m.id}/huy`, {});
+    setHuyMoi(null);
+    await tai();
   });
   const dongNguoi = (x: (typeof d.tv.ds)[number], i: number) => (
     <Dong key={x.id} dau={i === 0} tieu={x.ten} phu={x.laToi ? (x.laChuNha ? "Chủ nhà · tài khoản của bạn" : `${TEN_QUYEN[x.quyen]} · tài khoản của bạn`) : `${TEN_QUYEN[x.quyen]}${x.vaoLuc ? ` · từ ${ngayThang(x.vaoLuc)}` : ""}`}
@@ -84,6 +93,12 @@ export default function CaiDat() {
             <View style={{ flex: 1, minWidth: 0 }}>
               <Chu kieu="rat" co={15.5} dong={1}>{tenMoi(m)}</Chu>
               <Chu kieu="dam" co={12.5} mau={M.canh} dong={1}>Đang chờ nhận lời mời</Chu>
+              {laBaMe ? (
+                <NhanMen onPress={() => setHuyMoi(m)} disabled={moi.dangChay} accessibilityRole="button" accessibilityLabel={`Huỷ lời mời ${tenMoi(m)}`} muc="chip"
+                  style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>
+                  <Chu kieu="rat" co={13} mau={M.chu2}>Huỷ lời mời</Chu>
+                </NhanMen>
+              ) : null}
             </View>
             {laBaMe ? (
               <NhanMen onPress={() => guiLai(m)} disabled={moi.dangChay} accessibilityRole="button" accessibilityLabel={`Gửi lại lời mời cho ${tenMoi(m)}`} muc="chip" sang
@@ -131,6 +146,13 @@ export default function CaiDat() {
         style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 6, minHeight: 48, borderRadius: 24, backgroundColor: M.the, ...KHOI.the }}>
         <IconNet ten="thoat" co={21} mau={M.chu2} /><Chu kieu="rat" co={15} mau={M.chu2}>Đăng xuất</Chu>
       </NhanMen>
+      {/* hộp hỏi lại trước khi huỷ lời mời (#876); nút phụ luôn «Giữ lời mời» */}
+      <BangTruot mo={!!huyMoi} dong={() => { setHuyMoi(null); huy.setLoi(null); }} tieu={`Huỷ lời mời ${huyMoi ? tenMoi(huyMoi) : ""}?`}>
+        <Chu kieu="dam" co={14} mau={M.chu2} style={{ textAlign: "center" }}>Link đã gửi sẽ không dùng được nữa. Muốn mời lại thì gửi lời mời mới.</Chu>
+        <BaoLoi loi={huy.loi} />
+        <Nut chu="Huỷ lời mời" loai="do" rong dangChay={huy.dangChay} bam={() => huyMoi && huyLoiMoi(huyMoi)} />
+        <Nut chu="Giữ lời mời" loai="vien" rong bam={() => { setHuyMoi(null); huy.setLoi(null); }} />
+      </BangTruot>
     </Man>
   );
 }

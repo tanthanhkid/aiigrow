@@ -9,7 +9,7 @@ import { bm } from "@/lib/api";
 import { DauMan, INK2, KIM, LienKet, VANG_NAU } from "@/lib/lan-dau";
 import { useState } from "react";
 import { Bao, BaoLoi, CanhGiua, ChoTai, F, IconNet, LV, Man, M, Nut, OChon, useLam, useTai, type TenIcon } from "@/lib/ui";
-import { cauNhaCu, type NhaCu, cauTrong, dauTen, ma0, noiTen, type XemMoi } from "@/lib/moi";
+import { cauNhaCu, LinkMoiLoi, maLoiLinkMoi, type NhaCu, cauTrong, dauTen, ma0, noiTen, type XemMoi } from "@/lib/moi";
 import { BONG } from "@/lib/clay";
 
 type LoiMoiToi = XemMoi & { id: string };
@@ -22,13 +22,21 @@ export default function VaoNha() {
     const [cho, toi, nc] = await Promise.all([bm.goi<{ ds: LoiMoiToi[]; chiQuaLink?: boolean }>("moi/cho-toi"), bm.goi<{ baMe: { dinhDanh?: string; dinh_danh?: string } }>("toi"),
       bm.goi<NhaCu>("moi/nha-cu")]);
     // mở từ link mời ⇒ đúng lời mời của link đó, không lấy lời mời khác gửi tới số này
-    let x: (LoiMoiToi & { quaLink?: boolean }) | null = m ? { ...(await bm.goi<XemMoi>(`moi/${encodeURIComponent(m)}`)), id: "", quaLink: true } : cho.ds[0] ?? null;
-    return { x, dinhDanh: toi.baMe.dinhDanh ?? toi.baMe.dinh_danh ?? "", nhaCu: nc, coNha: (nc.soBe > 0 || nc.soMay > 0 || nc.soNguoiLon > 1), chiQuaLink: !!cho.chiQuaLink };
+    // link sai / hết hạn / đã huỷ / đã dùng ⇒ nói rõ lý do (#876), không rơi về «Chưa thấy lời mời»
+    let loiLink: string | null = null;
+    let x: (LoiMoiToi & { quaLink?: boolean }) | null = null;
+    if (m) {
+      try { x = { ...(await bm.goi<XemMoi>(`moi/${encodeURIComponent(m)}`)), id: "", quaLink: true }; } catch (e) { loiLink = maLoiLinkMoi(e); if (!loiLink) throw e; }
+    } else x = cho.ds[0] ?? null;
+    return { x, loiLink, dinhDanh: toi.baMe.dinhDanh ?? toi.baMe.dinh_danh ?? "", nhaCu: nc, coNha: (nc.soBe > 0 || nc.soMay > 0 || nc.soNguoiLon > 1), chiQuaLink: !!cho.chiQuaLink };
   });
   const { lam, loi: loiLam, dangChay } = useLam();
   const [huong, setHuong] = useState<Huong>("mang_theo");
   if (!d) return <Man dau={<DauMan ve="/" />}><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const x = d.x;
+  if (d.loiLink) {
+    return <Man dau={<DauMan ve="/" />} day={d.loiLink === "ma_moi_da_dung" || d.coNha ? <Nut chu="Về Hôm nay" rong bam={() => router.replace("/hom-nay")} /> : <Nut chu="Tạo nhà mới cho con mình" loai="vien" rong bam={() => router.replace("/thiet-lap/ten-con")} />}><LinkMoiLoi ma={d.loiLink} daDangNhap /></Man>;
+  }
   if (!x) {
     return (
       <Man dau={<DauMan ve="/" />} day={<><Nut chu="Tải lại" loai="vien" rong bam={tai} /><Nut chu="Tạo nhà mới cho con mình" rong bam={() => router.replace("/thiet-lap/ten-con")} /></>}>

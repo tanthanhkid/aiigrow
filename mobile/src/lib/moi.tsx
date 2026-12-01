@@ -3,7 +3,9 @@ import { Text, View } from "react-native";
 import { Image } from "expo-image";
 import { BONG } from "./clay";
 import { INK2 } from "./lan-dau";
-import { F, LV, M } from "./ui";
+import { router } from "expo-router";
+import { LoiApi } from "./api";
+import { CanhGiua, F, LV, M, Nut } from "./ui";
 
 export type XemMoi = { tenGiaDinh: string; nguoiMoi: string | null; quyen?: "ba_me" | "trong_giup"; tenQuyen?: string; tenGoi: string; tenCon?: string[]; het: string };
 export type NhaCu = { soBe: number; soMay: number; soNguoiLon: number; laNguoiLonDuyNhat: boolean; laChu: boolean; tenBe: string[]; tenNha: string };
@@ -48,5 +50,25 @@ export function SanMoi({ ai, dong1, dong2, tre }: { ai: string; dong1: string; d
         </View>
       </View>
     </View>
+  );
+}
+
+/** Lý do link mời không dùng được (#876) — máy chủ trả mã `ma_moi_*` (GET moi/:ma, không lộ tên nhà); mỗi lý do kèm việc nên làm. */
+const LY_DO_LINK: Record<string, { tieu: string; loi: string }> = {
+  ma_moi_sai: { tieu: "Link mời không đúng", loi: "Link không còn dùng được (có thể người mời đã gửi link mới, hoặc link bị thiếu ký tự). Mở link mới nhất người mời gửi, hoặc nhờ họ gửi lại." },
+  ma_moi_het_han: { tieu: "Lời mời đã hết hạn", loi: "Lời mời chỉ dùng được trong 72 giờ. Nhờ người mời bấm «Gửi lại» để nhận link mới." },
+  ma_moi_da_huy: { tieu: "Lời mời đã bị huỷ", loi: "Lời mời này đã bị huỷ hoặc được thay bằng lời mời mới. Mở link mới nhất người mời gửi, hoặc nhờ họ gửi lời mời mới." },
+  ma_moi_da_dung: { tieu: "Lời mời đã được dùng", loi: "Lời mời này đã được nhận. Đăng nhập để vào nhà, hoặc nhờ người mời gửi lời mời mới." },
+};
+/** Mã `ma_moi_*` của lỗi xem link mời; lỗi khác (mất mạng…) ⇒ null để màn vẫn báo «Chưa tải được». */
+export const maLoiLinkMoi = (e: unknown): string | null => (e instanceof LoiApi && Object.hasOwn(LY_DO_LINK, e.ma) ? e.ma : null);
+export function LinkMoiLoi({ ma, daDangNhap }: { ma: string; daDangNhap?: boolean }) {
+  const x = ma === "ma_moi_da_dung" && daDangNhap
+    ? { tieu: "Lời mời đã được dùng", loi: "Lời mời này đã được nhận. Nếu chưa thấy nhà mới, nhờ người mời gửi lời mời mới cho tài khoản này." }
+    : LY_DO_LINK[ma] ?? LY_DO_LINK.ma_moi_sai;
+  return (
+    <CanhGiua lv="cho" tieu={x.tieu} loi={x.loi}>
+      {ma === "ma_moi_da_dung" && !daDangNhap ? <Nut chu="Đăng nhập" rong bam={() => router.replace("/dang-nhap")} /> : null}
+    </CanhGiua>
   );
 }

@@ -10,7 +10,7 @@ import { usePhien } from "@/lib/phien";
 import { Text, View } from "react-native";
 import { DauMan, INK2 } from "@/lib/lan-dau";
 import { ChonCachTaoTk } from "@/lib/dang-nhap-mxh";
-import { cauTrong, ma0, SanMoi, type XemMoi } from "@/lib/moi";
+import { cauTrong, LinkMoiLoi, ma0, maLoiLinkMoi, SanMoi, type XemMoi } from "@/lib/moi";
 import { F, M, Man, useHoanTac, useTai } from "@/lib/ui";
 
 export default function DuocMoi() {
@@ -18,9 +18,15 @@ export default function DuocMoi() {
   const m = ma0(ma);
   const { co } = usePhien();
   const { bao, noi } = useHoanTac();
-  const { d, loi } = useTai(() => (m ? bm.goi<XemMoi>(`moi/${encodeURIComponent(m)}`) : Promise.resolve(null)));
+  // link sai / hết hạn / đã huỷ / đã dùng ⇒ màn nói rõ lý do (#876), không chỉ một dòng thông báo
+  const { d: dd, loi } = useTai<(XemMoi & { loiLink?: undefined }) | { loiLink: string } | null>(async () => {
+    if (!m) return null;
+    try { return await bm.goi<XemMoi>(`moi/${encodeURIComponent(m)}`); } catch (e) { const l = maLoiLinkMoi(e); if (l) return { loiLink: l }; throw e; }
+  });
   useEffect(() => { if (loi && m) bao(loi); }, [loi]);          // eslint-disable-line react-hooks/exhaustive-deps
   if (co) return <Redirect href={m ? `/moi/vao?ma=${m}` : "/moi/vao"} />;
+  if (dd?.loiLink) return <Man noi={noi} dau={<DauMan ve="/chao" tieu="Lời mời" />}><LinkMoiLoi ma={dd.loiLink} /></Man>;
+  const d = dd && !dd.loiLink ? (dd as XemMoi) : null;
   const ai = d ? d.nguoiMoi ?? d.tenGiaDinh : null;
   const sdt = () => router.push({ pathname: "/dang-ky", params: m && d ? { moi: m, tenNha: ai ?? "", tenGoi: d.tenGoi ?? "" } : { duocMoi: "1" } });
   const tre = d?.tenCon ?? [];
