@@ -1,10 +1,12 @@
 // bm1-welcome v14 «Đêm navy · intro lặp»: nền navy #112852, ảnh động intro phủ phần trên, chữ «AiiGrow» + «Ươm mầm thói quen số», một nút vàng kim
 // «Bắt đầu cho con nhà mình» (⇒ Tạo tài khoản Ba Mẹ), hai liên kết «Tôi đã có tài khoản» · «Tôi được mời vào nhà» (nhánh người được mời, không tạo Con).
 // Bản web: đây cũng là trang chủ aiigrow.aiilab.vn (/ — index.tsx). App gốc chạy trên máy của Con vào /tre qua index.tsx (máy đã ghép).
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback } from "react";
 import { Platform, Pressable, StatusBar, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { NenChao } from "@/lib/anh-chao";
+import { NAVY_CHAO, TOP_TIEU_DE } from "@/lib/chao-hang";
 import { F, useHoanTac } from "@/lib/ui";
 
 const KEM = "#FFFBF5";
@@ -15,18 +17,25 @@ const KIM = "linear-gradient(135deg, #FBE7B0 0%, #F4C76A 38%, #C9973B 72%, #F2D4
 
 export default function Chao() {
   const { noi } = useHoanTac();
+  // Chao vẫn mount dưới stack: chỉ đặt chữ thanh trạng thái sáng khi màn đang focus, trả tối khi rời (các màn sau nền kem)
+  useFocusEffect(useCallback(() => { StatusBar.setBarStyle("light-content"); return () => StatusBar.setBarStyle("dark-content"); }, []));
   return (
-    <View style={{ flex: 1, backgroundColor: "#112852", overflow: "hidden" }}>
-      <StatusBar barStyle="light-content" />
-      <NenChao>
-        <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: "52.7%", alignItems: "center", ...(Platform.OS === "web" ? { zIndex: 2 } : null) }}>
-          <Text accessibilityRole="header" style={{ fontFamily: F.rat, fontSize: 52, lineHeight: 58, letterSpacing: -1.5, color: KEM }}>
-            Aii<Text style={{ color: VANG }}>Grow</Text>
-          </Text>
-          <Text style={{ marginTop: 6, fontFamily: F.dam, fontSize: 16, color: "rgba(255,251,245,0.72)" }}>Ươm mầm thói quen số</Text>
-        </View>
+    <View style={{ flex: 1, backgroundColor: NAVY_CHAO, overflow: "hidden" }}>
+      <NenChao tieuDe={
+      <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: TOP_TIEU_DE, alignItems: "center", zIndex: 2 }}>
+              <Text accessibilityRole="header" style={{ fontFamily: F.rat, fontSize: 52, lineHeight: 58, letterSpacing: -1.5, color: KEM }}>
+                Aii<Text style={{ color: VANG }}>Grow</Text>
+              </Text>
+              <Text style={{ marginTop: 6, fontFamily: F.dam, fontSize: 16, color: "rgba(255,251,245,0.72)" }}>Ươm mầm thói quen số</Text>
+            </View>
+      }>
         <SafeAreaView style={{ flex: 1, justifyContent: "flex-end" }} edges={["top", "bottom", "left", "right"]}>
           <View style={{ paddingHorizontal: 16, paddingBottom: 24, gap: 6, ...(Platform.OS === "web" ? { width: "100%", maxWidth: 480, alignSelf: "center" as const } : null) }}>
+            {Platform.OS === "web" ? (
+              <Text style={{ fontFamily: F.dam, fontSize: 16, lineHeight: 23, color: KEM, textAlign: "center", marginBottom: 12 }}>
+                AiiGrow giúp Ba Mẹ đặt giờ dùng máy và xem con dùng điện thoại, máy tính ra sao, để con tập thói quen số lành mạnh.
+              </Text>
+            ) : null}
             <Pressable onPress={() => router.push("/tao-tai-khoan")} accessibilityRole="button"
               style={{ minHeight: 56, borderRadius: 28, overflow: "hidden", backgroundColor: VANG, backgroundImage: KIM, alignItems: "center", justifyContent: "center", paddingHorizontal: 16,
                 boxShadow: "0px 8px 24px rgba(244,199,106,0.28), inset 0px -2px 0px rgba(138,106,43,0.35)" } as never}>
