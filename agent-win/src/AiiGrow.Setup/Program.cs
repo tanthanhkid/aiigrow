@@ -90,8 +90,8 @@ internal static class Program
         }
         catch (System.ComponentModel.Win32Exception e)
         {
-            // Ba Mẹ bấm «Không» ở hộp UAC (1223), hoặc tài khoản thường không có mật khẩu quản trị ⇒ báo rõ thay vì thoát im lặng (#777). Lỗi khác giữ mã 1 như cũ.
-            if (e.NativeErrorCode != 1223) return 1;
+            // Ba Mẹ bấm «Không» ở hộp UAC (1223) / chưa được nâng quyền (740), hoặc tài khoản thường không có mật khẩu quản trị ⇒ báo rõ thay vì thoát im lặng (#777). Lỗi khác giữ mã 1 như cũ.
+            if (e.NativeErrorCode is not (1223 or 740)) return 1;
             if (chayNgam) WriteLog("Không nâng được quyền quản trị (UAC bị từ chối).");
             else HopThoai.Hien(QuyenBoCai.ChuTuChoiNangQuyen, QuyenBoCai.TieuDeCanBaMe, loi: true);
             return 5;
