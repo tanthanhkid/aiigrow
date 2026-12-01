@@ -1600,6 +1600,14 @@ public actor BoMay {
           var ghim = nghiGhim?.den
           tt.gioiHan = GioiHan.hieuLuc(p.gioiHan, daChoiTaiCho: tt.phutSao == nil ? 0 : daChoiTc, saoThat: s.saoTieuDuoc ?? tt.phutSao, bayGio: dongHo(), ghim: &ghim)
           nghiGhim = ghim.map { (nguon: p.gioiHan, den: $0) }
+          // #903: bộ số hiện ra = số máy chủ đưa (`sao.so`) trừ phút «Tính phút» đã chơi tại máy; d = 0 ⇒ nguyên văn máy chủ
+          let goc = (p.soSao ?? p.saoCon.map({ SoSao(sao: $0) }))?.boSo
+          let dTc = tt.phutSao == nil ? 0 : daChoiTc
+          if let goc {
+            let ghTc: GioiHanSo? = tt.gioiHan.flatMap { $0.apDung ? $0.gioiHanSo : nil }
+            s.so = goc.demLui(daChoi: dTc, gioiHan: ghTc)
+            tt.soSao = s
+          }
         }
         tt.dsTinhPhut = Array(SaoPhut.dsTinhPhut(policy ?? p)).sorted()      // Policy gốc: hết sao thì bản hiệu lực đã rút appTinhGio
         tt.dsKhongTinhPhut = p.learningApps

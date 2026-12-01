@@ -54,8 +54,10 @@ public enum TrayLogic {
     guard let p = t.phutSao ?? t.soSao?.phutCon else { return nil }
     if p <= 0, let g = ManMac.chuGioiHan(t) { return g.phu }          // khoá vì giới hạn giờ chơi, sao còn nguyên
     if p <= 0 { return "Hết sao rồi · xin Ba Mẹ cho vay sao" }
-    let sao = ManMac.saoThat(t) ?? p                                   // «X sao» = sao thật; phút chơi được = phút còn (đã kẹp giới hạn)
-    return (sao == p ? ChuSao.phut(p) : "còn \(ChuSao.so(sao)) sao · chơi được \(ChuSao.so(p)) phút") + (t.gioiHan?.dongConNgay.map { " · " + $0 } ?? "")
+    let bo = t.soSao?.boSo                                             // #903: «N sao» = sao khả dụng, phút = phút chơi được — câu do tinhBoSo dựng, không tự ghép
+    let cau = bo?.cau.con ?? ChuSao.phut(p)
+    // trần ngày đã nằm trong câu khi bị kẹp («hôm nay chơi được 33 phút…») ⇒ chỉ thêm «Còn X phút hôm nay» khi KHÔNG bị kẹp
+    return cau + ((bo?.saoBiGiu ?? 0) > 0 ? "" : (t.gioiHan?.dongConNgay.map { " · " + $0 } ?? ""))
   }
 
   /// Chữ cạnh biểu tượng trên thanh menu.

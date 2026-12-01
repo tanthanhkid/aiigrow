@@ -126,8 +126,25 @@ public enum TinhKhien {
   /// Sao thật còn sau khi trừ phút chơi tại máy (như `MoHinhApp.saoHienThi`).
   public static func saoThatLuc(_ kh: KeHoach, now: Date, dung: NhatKyDung?) -> Int {
     let con = phutConLai(kh, now: now, dung: dung)
-    guard let ks = kh.sao, let that = ks.saoTieuDuoc else { return con }
-    return max(0, that - max(0, ks.phutCon - con))
+    guard let ks = kh.sao else { return con }
+    return max(0, ks.boSo.sao - max(0, ks.phutCon - con))       // #903: sao khả dụng của bộ số máy chủ trừ phút đã chơi tại máy
+  }
+
+  /// #903: BỘ SỐ hiện ra tại máy = số máy chủ đưa (`sao.so`) trừ phút «Tính phút» đã chơi tại máy sau lúc đồng bộ.
+  /// d = 0 ⇒ nguyên văn câu của máy chủ. `gioiHan` = giới hạn đang áp tại máy (`gioiHanKhoa`, đã suy giữa hai lần đồng bộ) — nil ⇒ suy từ chính bộ số.
+  public static func boSoLuc(_ kh: KeHoach, now: Date, dung: NhatKyDung?, kho: KhoGiaTri?) -> BoSo? {
+    guard let ks = kh.sao else { return nil }
+    let con = phutConLai(kh, now: now, dung: dung)
+    let d = max(0, ks.phutCon - con)
+    guard d > 0 else { return ks.boSo }
+    var gh: GioiHanSo?
+    if !kh.moHet, let g = kh.gioiHan, g.apDung {
+      let khoa = gioiHanKhoa(kh, now: now, dung: dung, kho: kho)
+      var s = g.gioiHanSo
+      if let k = khoa { s.lyDoKhoa = k.lyDoKhoa; s.nghiDenGio = k.gioChoiTiep(tz: kh.tz) }
+      gh = s.truPhut(phutSauDongBo(kh, now: now, dung: dung) ?? d)
+    }
+    return ks.boSo.demLui(daChoi: d, gioiHan: gh)
   }
 
   /// Giới hạn đang khoá tại máy (kể cả suy ra giữa hai lần đồng bộ). Đọc/ghi mốc nghỉ đã ghim ở `kho` (app group) — app và khiên dùng chung.

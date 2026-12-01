@@ -57,7 +57,7 @@ struct XinMoView: View {
       Text("Đang chờ Ba Mẹ").font(.clay(size: 15, weight: .bold)).foregroundColor(ClayMau.ngocInk)
       Text("Có trả lời là máy báo ngay.").font(.clay(size: 13)).foregroundColor(ClayMau.chu3)
     }
-    Button("Về Hôm nay" + (phut.map { " · còn \(ChuSao.so($0)) sao" } ?? ""), action: veHomNay).buttonStyle(NutClayStyle(kieu: .ngoc))
+    Button("Về Hôm nay" + (tray.tt?.moHet == true ? "" : (tray.tt?.soSao?.boSo.sao ?? phut).map { " · còn \(ChuSao.so($0)) sao" } ?? ""), action: veHomNay).buttonStyle(NutClayStyle(kieu: .ngoc))
     LinkNho(chu: "‹ Sửa lời xin") { xin.moi() }
   }
 
@@ -745,6 +745,8 @@ struct MaOfflineView: View {
 /// Nhắc «Còn 5 sao = 5 phút chơi» (them-4wmbhz9f) / «Sắp hết sao rồi · Còn 1 sao» (them-vbafecic): Làm nhiệm vụ · Xin vay sao.
 struct NhacView: View {
   let phut: Int
+  /// #903: phút sắp hết là phút bị giới hạn giờ chơi kẹp (sao còn nhiều hơn) ⇒ nói «phút chơi», không nói «sao».
+  var biKep = false
   /// App «Tính phút» đang chạy (tên hiện) — «Hết sao thì Roblox dừng».
   var tenApp: String? = nil
   var lamNhiemVu: (() -> Void)? = nil
@@ -758,9 +760,9 @@ struct NhacView: View {
           .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous)).accessibilityHidden(true)
         VStack(alignment: .leading, spacing: 2) {
           Text("AIIGROW · " + Self.gioPhut(gio)).font(.clay(size: 11, weight: .bold)).foregroundColor(ClayMau.chu3)
-          Text(phut <= 1 ? "Sắp hết sao rồi" : "Còn \(phut) sao = \(phut) phút chơi").font(.clay(size: 16, weight: .heavy))
-          Text(phut <= 1 ? "Còn 1 sao · " + (tenApp.map { "\($0) dừng sau 1 phút" } ?? "còn 1 sao = 1 phút chơi")
-               : "Hết sao thì \(tenApp ?? "app") dừng · lưu bài nhé").font(.clay(size: 13)).foregroundColor(ClayMau.chu3)
+          Text(biKep ? (phut <= 1 ? "Sắp hết giờ chơi rồi" : "Còn \(phut) phút chơi") : phut <= 1 ? "Sắp hết sao rồi" : ChuSao.phut(phut).prefix(1).uppercased() + ChuSao.phut(phut).dropFirst()).font(.clay(size: 16, weight: .heavy))
+          Text(phut <= 1 ? (biKep ? "Còn 1 phút chơi · " : "Còn 1 sao · ") + (tenApp.map { "\($0) dừng sau 1 phút" } ?? "1 phút nữa là dừng")
+               : (biKep ? "Hết giờ thì \(tenApp ?? "app") dừng · lưu bài nhé" : "Hết sao thì \(tenApp ?? "app") dừng · lưu bài nhé")).font(.clay(size: 13)).foregroundColor(ClayMau.chu3)
         }
       }
       if lamNhiemVu != nil || xinVay != nil {

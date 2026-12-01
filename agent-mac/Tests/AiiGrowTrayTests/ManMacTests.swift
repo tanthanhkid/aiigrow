@@ -216,7 +216,7 @@ final class GioiHanManMacTests: XCTestCase {
     XCTAssertEqual(TrayLogic.dongSao(t), "Nghỉ một chút · chơi tiếp lúc 15:30")
     XCTAssertEqual(ManMac.chuGioiHan(t)?.tieuDe, "Nghỉ một chút")
     let choi = tt(lyDo: nil, sao: SoSao(sao: 30, phutCon: 20, saoTieuDuoc: 30), gh: GioiHan(conNgay: 20), phutSao: 20)
-    XCTAssertEqual(TrayLogic.dongSao(choi), "còn 30 sao · chơi được 20 phút · Còn 20 phút hôm nay")
+    XCTAssertEqual(TrayLogic.dongSao(choi), "còn 30 sao · hôm nay chơi được 20 phút (theo giới hạn giờ chơi)", "#903: câu của tinhBoSo, trần ngày đã nằm trong câu")
     let cu = tt(lyDo: nil, sao: SoSao(sao: 18, phutCon: 18), gh: nil, phutSao: 18)
     XCTAssertEqual(TrayLogic.dongSao(cu), "còn 18 sao = 18 phút chơi", "máy chủ cũ: như trước")
   }

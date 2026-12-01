@@ -296,7 +296,7 @@ final class TrayApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
   /// «1 sao = 1 phút chơi ›» ⇒ «Sao là phút chơi» (them-0k1r3wsl — thay «Đổi sao lấy giờ», đã bỏ).
   @objc func moChoi() {
     let t = model.tt
-    hienCuaSo(&cuaSoChoi, "AiiGrow · Sao là phút chơi", SaoLaPhutView(phutSao: t?.moHet == true ? (t?.soSao?.sao ?? appCon.tq?.saoThay ?? 0) : (t?.phutSao ?? t?.soSao?.phutCon ?? 0),
+    hienCuaSo(&cuaSoChoi, "AiiGrow · Sao là phút chơi", SaoLaPhutView(phutSao: t?.moHet == true ? (t?.soSao?.sao ?? appCon.tq?.saoThay ?? 0) : (t?.phutSao ?? t?.soSao?.phutCon ?? 0), bo: t?.soSao?.boSo,
       moHet: t?.moHet == true,
       hieuRoi: { [weak self] in self?.cuaSoChoi?.close() },
       xinVay: { [weak self] in self?.cuaSoChoi?.close(); self?.moXin() },
@@ -314,12 +314,12 @@ final class TrayApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let t = model.tt
     let phut = t?.phutSao ?? t?.soSao?.phutCon ?? 0
     if y.loai == "vay_sao" || y.loai == "them_gio" {
-      hienCuaSo(&cuaSoTraLoi, "AiiGrow · Ba Mẹ trả lời", VayKetQuaView(y: y, phutSao: phut, no: t?.soSao?.no ?? 0,
+      hienCuaSo(&cuaSoTraLoi, "AiiGrow · Ba Mẹ trả lời", VayKetQuaView(y: y, phutSao: phut, bo: t?.soSao?.boSo, no: t?.soSao?.no ?? 0,
         choiTiep: { [weak self] in self?.cuaSoTraLoi?.close(); if y.mucDich == "qua" { self?.moApp(.phanQua) } },
         lamNhiemVu: { [weak self] in self?.cuaSoTraLoi?.close(); self?.moApp(.nhiemVu) },
         nhanBaMe: { [weak self] in self?.cuaSoTraLoi?.close(); self?.moApp(.tinNhan) }))
     } else {
-      hienCuaSo(&cuaSoTraLoi, "AiiGrow · Ba Mẹ trả lời", AppKetQuaView(y: y, phutSao: t?.moHet == true ? nil : phut,
+      hienCuaSo(&cuaSoTraLoi, "AiiGrow · Ba Mẹ trả lời", AppKetQuaView(y: y, phutSao: t?.moHet == true ? nil : phut, bo: t?.soSao?.boSo,
         mo: { [weak self] in self?.cuaSoTraLoi?.close(); if let m = y.muc { TrayApp.moMuc(m, laWeb: y.loai == "mo_web") } },
         nhanBaMe: { [weak self] in self?.cuaSoTraLoi?.close(); self?.moApp(.tinNhan) },
         veHomNay: { [weak self] in self?.cuaSoTraLoi?.close(); self?.moApp(.homNay) }))
@@ -649,7 +649,7 @@ final class TrayApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
   func hienNhac(_ phut: Int) {
     cuaSoNhac?.close()
     let ten = model.tt?.dangTinhPhut.map { HocVienView.tenMucChoi($0) }
-    let p = NSPanel(contentViewController: NSHostingController(rootView: NhacView(phut: phut, tenApp: ten,
+    let p = NSPanel(contentViewController: NSHostingController(rootView: NhacView(phut: phut, biKep: (model.tt?.soSao?.boSo.saoBiGiu ?? 0) > 0, tenApp: ten,
       lamNhiemVu: { [weak self] in self?.cuaSoNhac?.close(); self?.moApp(.nhiemVu) },
       xinVay: { [weak self] in self?.cuaSoNhac?.close(); self?.moXin() })))
     p.styleMask = [.titled, .closable, .utilityWindow]; p.title = "AiiGrow"
