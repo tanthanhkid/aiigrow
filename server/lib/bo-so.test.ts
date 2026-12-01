@@ -24,7 +24,7 @@ const { homNayDung } = await import("./hom-nay-dung.ts");
 const { conMay } = await import("./may-nhieu-con.ts");
 const { hoSoMay } = await import("./pin-be.ts");
 const { boSoCon, boSoKhongGioiHan } = await import("./bo-so.ts");
-const { tinhBoSo, docBoSo } = await import("./quy-doi-sao.ts");
+const { tinhBoSo, docBoSo, conGioiHanNgay } = await import("./quy-doi-sao.ts");
 const { xuLyConSao } = await import("./api-sao.ts");
 const { one, q } = await import("./db.ts");
 const { taoNha } = await import("./test-fixtures/nha.ts");
@@ -112,6 +112,8 @@ async function batBien(nhan: string, fam: string, con: string, may: string, now:
   assert.equal(goc.hetSao, goc.sao <= 0); assert.equal(goc.choiDuoc, goc.phutChoiDuoc > 0);
   assert.equal(goc.lyDo === null, goc.sao > 0 && goc.saoBiGiu === 0, `${nhan}: hai số khác nhau phải có lý do`);
   if (goc.conNgay !== null && goc.sao > 0) assert.ok(goc.phutChoiDuoc <= goc.conNgay, `${nhan}: phút chơi được vượt phần còn của giới hạn ngày`);
+  // #903 (01/12) — một quy tắc làm tròn: «đã chơi» + «còn» = giới hạn ngày (không «đã chơi 9» cạnh «còn 35» của giới hạn 45)
+  if (goc.gioiHanNgay !== null && goc.conNgay !== null) assert.equal(goc.conNgay, conGioiHanNgay(goc.gioiHanNgay, goc.daChoi), `${nhan}: «còn» ≠ giới hạn − «đã chơi»`);
   assert.ok(goc.cau.con.includes(`${goc.sao.toLocaleString("en-US").replace(/,/g, ".")} sao`), `${nhan}: câu phải ghi đúng số sao`);
   return goc;
 }

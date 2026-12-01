@@ -203,7 +203,7 @@ test("Lần đầu (POST thiet-lap): gửi giới hạn ngày + mỗi lượt �
   assert.equal((await one<{ n: number }>(`select count(*)::int as n from children where family_id = $1`, [fam]))!.n, 1, "lỗi giới hạn không tạo Con");
 });
 
-test("review: còn < 1 phút = hết (lý do + nghiDen); phút «Mở hết» không đếm; vay theo muc_dich + hoàn tác; kid/sao kẹp; nhaTre hết nghỉ khi cho vay", async () => {
+test("review: lượt còn < 1 phút = nghỉ (lý do + nghiDen); ngày tính phút trọn; phút «Mở hết» không đếm; vay theo muc_dich + hoàn tác; kid/sao kẹp; nhaTre hết nghỉ khi cho vay", async () => {
   const t0 = VN("2026-11-16T15:00:00");
   // lượt 15, chơi 14,5 phút ⇒ còn 0,5 < 1 ⇒ đang nghỉ (không phải «khoá không lý do»)
   const a = await nha(100);
@@ -212,13 +212,16 @@ test("review: còn < 1 phút = hết (lý do + nghiDen); phút «Mở hết» kh
   await ss.truPhutChoi(a.con, 0.5, sau(t0, 14.5), { muc: "roblox.exe" });
   let qy = await qg.quyHomNay(a.con, sau(t0, 14.6));
   assert.deepEqual([qy.conPhut, qy.gioiHan.lyDoKhoa, !!qy.gioiHan.nghiDen], [0, "dang_nghi", true]);
-  // ngày 30, đã chơi 29,5 ⇒ hết hôm nay
+  // #903: ngày 30, đã chơi 29,5 ⇒ phút đang dở chưa tính: «đã chơi 29» + «còn 1» = 30 (trước đây khoá ở 29,5 và ghi «đã chơi đủ 30 phút» khi mới trừ 29 sao)
   const b = await nha(100);
   await qg.datGioChoi(b.fam, b.con, { gioiHanNgayThuong: 30 }, b.bm);
   await choi(b.con, t0, 29);
   await ss.truPhutChoi(b.con, 0.5, sau(t0, 29.5), { muc: "roblox.exe" });
   qy = await qg.quyHomNay(b.con, sau(t0, 29.6));
-  assert.deepEqual([qy.conPhut, qy.gioiHan.lyDoKhoa], [0, "het_gio_ngay"]);
+  assert.deepEqual([qy.conPhut, qy.gioiHan.lyDoKhoa, qy.gioiHan.daChoi, qy.gioiHan.conNgay, qy.phutTruHomNay], [1, null, 29, 1, 29]);
+  await ss.truPhutChoi(b.con, 0.5, sau(t0, 30), { muc: "roblox.exe" });                       // đủ phút thứ 30 ⇒ trừ sao thứ 30 ⇒ hết hôm nay
+  qy = await qg.quyHomNay(b.con, sau(t0, 30.1));
+  assert.deepEqual([qy.conPhut, qy.gioiHan.lyDoKhoa, qy.gioiHan.daChoi, qy.phutTruHomNay], [0, "het_gio_ngay", 30, 30]);
   // phút ở «Mở hết» (usage giai_tri, không có choi_tru) không ăn vào giới hạn ngày
   const c = await nha(100);
   await qg.datGioChoi(c.fam, c.con, { gioiHanNgayThuong: 30 }, c.bm);

@@ -11,6 +11,7 @@
 import { LoiNghiepVu } from "./loi.ts";
 import { dauNgayUtc, gioDiaPhuong, laCuoiTuan } from "./gio.ts";
 import type { Q } from "./db.ts";
+import { conGioiHanNgay } from "./quy-doi-sao.ts";
 
 /** Khoảng «Tự chọn» của ô số phút trên app Ba Mẹ (màn Lần đầu bm1-ob-gio v21 + Giờ chơi trong hồ sơ Con). */
 const GH_NGAY = { min: 10, max: 720 } as const;
@@ -23,8 +24,8 @@ export type GioiHanChoi = {
   cauHinh: CauHinhGioiHan;
   /** giới hạn hôm nay (phút, đã cộng sao Ba Mẹ cho vay hôm nay) — null = không giới hạn ngày */ ngayPhut: number | null;
   /** sao vay để chơi hôm nay đã cộng vào giới hạn ngày */ themHomNay: number;
-  /** phút «Tính phút» đã chơi hôm nay */ daChoi: number;
-  /** phút còn trong giới hạn ngày — null = không giới hạn */ conNgay: number | null;
+  /** phút «Tính phút» đã chơi hôm nay = sao đã trừ vì chơi hôm nay (phút trọn — #903) */ daChoi: number;
+  /** phút còn trong giới hạn ngày = ngayPhut − daChoi (số nguyên) — null = không giới hạn */ conNgay: number | null;
   /** phút mỗi lượt (= phút nghỉ) — null = không giới hạn lượt */ luotPhut: number | null;
   /** lượt hiện tại bắt đầu lúc (ISO) — null = chưa chơi / đã nghỉ đủ */ luotBatDau: string | null;
   /** phút đã chơi trong lượt hiện tại */ luotDaChoi: number;
@@ -119,9 +120,8 @@ export function tinhLuot(doan: DoanChoi[], moLai: Date[], luot: number, now: Dat
   return { dangNghi: false, nghiDen: null, luotBatDau: batDau !== null ? new Date(batDau) : null, luotDaChoi: tron1(daChoi), conLuot: tron1(Math.max(0, luot - daChoi)) };
 }
 
-/** Trạng thái giới hạn của Con lúc `now`. `daChoi` = phút «Tính phút» đã dùng hôm nay (quy-gio › quyHomNay.daDung). */
-/** Trạng thái giới hạn của Con lúc `now`. Phút đã chơi hôm nay = phút «Tính phút» theo đồng hồ máy chủ (choi_tru — chỉ ghi ở chế độ có đếm,
- *  KHÔNG gồm phút lúc «Mở hết»). Ba truy vấn chạy song song. */
+/** Trạng thái giới hạn của Con lúc `now`. Phút đã chơi hôm nay = sao đã trừ vì chơi hôm nay (sổ `points` loại `choi` — phút trọn, KHÔNG gồm phút
+ *  lúc «Mở hết»); lượt / nghỉ tính trên đồng hồ máy chủ (choi_tru). Ba truy vấn chạy song song. */
 export async function gioiHanCua(t: Q, con: string, cfg: Record<string, unknown> | null | undefined, tz: string,
   o: { moHet: boolean }, now = new Date()): Promise<GioiHanChoi> {
   const c = cauHinhCua(cfg);
@@ -142,25 +142,27 @@ export async function gioiHanCua(t: Q, con: string, cfg: Record<string, unknown>
           and coalesce(p.muc_dich, g.muc_dich, '') <> 'qua'`, [con, new Date(Math.min(dau.getTime(), tuLuot.getTime())), now]),
     c.moiLuot ? t<{ luc: Date; phut: number }>(`select luc, phut from choi_tru where child_id = $1 and luc > $2 and luc <= $3 order by luc`, [con, tuLuot, now])
       : Promise.resolve([] as { luc: Date; phut: number }[]),
-    t<{ p: number }>(`select coalesce(sum(phut), 0)::real as p from choi_tru where child_id = $1 and luc > $2 and luc <= $3`, [con, dau, now]),
+    // #903: «đã chơi hôm nay» của giới hạn ngày = SAO ĐÃ TRỪ vì chơi hôm nay (sổ `points` loại `choi`, phút trọn) — CÙNG câu đếm với bộ số
+    // (so-sao › SQL_TRANG_THAI_SAO / phutDaTruHomNay), không còn cộng phút lẻ của choi_tru rồi làm tròn riêng (lệch 1 phút với «đã chơi»)
+    t<{ p: number }>(`select coalesce(-sum(delta), 0)::int as p from points where child_id = $1 and loai = 'choi' and created_at >= $2`, [con, dau]),
   ]);
-  const daChoi = Number(ngay[0]?.p ?? 0);
+  const daChoi = Math.max(0, Number(ngay[0]?.p ?? 0));
   const themHomNay = Math.max(0, vay.filter((v) => new Date(v.created_at) >= dau).reduce((s, v) => s + Number(v.delta), 0));
   const ngayPhut = goc ? goc + themHomNay : null;
-  const conNgay = ngayPhut !== null ? tron1(Math.max(0, ngayPhut - daChoi)) : null;
+  const conNgay = ngayPhut !== null ? conGioiHanNgay(ngayPhut, daChoi) : null;   // quy tắc làm tròn duy nhất (quy-doi-sao.ts)
   let l = { dangNghi: false, nghiDen: null as Date | null, luotBatDau: null as Date | null, luotDaChoi: 0, conLuot: null as number | null };
   if (c.moiLuot) {
     const doan = doanRaw.map((r) => ({ luc: new Date(r.luc), phut: Number(r.phut) }));
     l = tinhLuot(doan, vay.filter((v) => Number(v.delta) > 0).map((v) => new Date(v.created_at)), c.moiLuot, now);
   }
-  const hetNgay = conNgay !== null && conNgay < 1 - 1e-6;   // còn < 1 phút ⇒ hết (máy làm tròn xuống phút chơi được ⇒ 0)
+  const hetNgay = conNgay !== null && conNgay <= 0;         // đã trừ đủ số sao của giới hạn ngày (phút trọn) ⇒ hết
   const lyDoKhoa = hetNgay ? "het_gio_ngay" as const : l.dangNghi ? "dang_nghi" as const : null;
   const phutToiDa = lyDoKhoa ? 0 : conNgay === null && l.conLuot === null ? null : Math.min(conNgay ?? Infinity, l.conLuot ?? Infinity);
   const nghiDenGio = l.nghiDen ? hhmm(l.nghiDen, tz) : null;
   const cau = hetNgay ? `Hôm nay đã chơi đủ ${ngayPhut} phút — mai chơi tiếp nhé`
     : l.dangNghi ? `Nghỉ một chút · chơi tiếp lúc ${nghiDenGio}`
     : conNgay !== null ? `Còn ${Math.floor(conNgay)} phút hôm nay` : null;
-  return { apDung: true, cauHinh: c, ngayPhut, themHomNay, daChoi: tron1(daChoi), conNgay, luotPhut: c.moiLuot || null,
+  return { apDung: true, cauHinh: c, ngayPhut, themHomNay, daChoi, conNgay, luotPhut: c.moiLuot || null,
     luotBatDau: l.luotBatDau?.toISOString() ?? null, luotDaChoi: l.luotDaChoi, conLuot: l.conLuot, dangNghi: l.dangNghi,
     nghiDen: l.nghiDen?.toISOString() ?? null, nghiDenGio, hetNgay, lyDoKhoa, phutToiDa, cau, moTa };
 }

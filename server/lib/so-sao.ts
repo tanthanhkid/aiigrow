@@ -84,7 +84,7 @@ export const LA_APP = /\.(exe|app)$|^(com|vn|org|net|io|me|tv|uk|de|jp|us|co|app
 
 /** Trừ `phut` phút «Tính phút» Con vừa dùng (một lần báo của MỘT kênh: một máy / một phiên) — GỌI TRONG giao dịch đã khoaCon(con).
  *  Đồng hồ theo CỬA SỔ: lần báo `phut` phút lúc `now` được coi là chơi trong (now − phut, now]; phút trừ thêm =
- *  phut − phút đã tính (mọi kênh) trong chính cửa sổ đó ⇒ hai máy chơi SONG SONG không trừ đôi, còn chơi NỐI TIẾP (Roblox 5′ rồi YouTube 5′,
+ *  phut − phút đã tính (mọi kênh) trong chính cửa sổ đó (phần giao nhau của các đoạn đã ghi với cửa sổ — daTinhTrongCuaSo) ⇒ hai máy chơi SONG SONG không trừ đôi, còn chơi NỐI TIẾP (Roblox 5′ rồi YouTube 5′,
  *  kênh báo thưa / dày khác nhau) không mất phút. Mỗi lần tính ghi một dòng choi_tru (lúc, phút). Phần lẻ cộng dồn (phut_le) — đủ 1 phút
  *  trừ 1 sao. Hết sao thì dừng trừ (không tự ghi nợ — máy khoá ở lần đồng bộ này). → { tru: sao vừa trừ, tinh: phút được tính } */
 export async function tinhPhutChoi(t: Q, con: string, phut: number, now = new Date(),
@@ -95,8 +95,11 @@ export async function tinhPhutChoi(t: Q, con: string, phut: number, now = new Da
   if (!(Number.isFinite(phut) && phut > 0)) return { tru: 0, tinh: 0 };
   const den = o.den && o.den.getTime() < now.getTime() ? o.den : now;
   const tu = new Date(den.getTime() - phut * 60_000);
-  const da = Number((await t<{ p: number }>(`select coalesce(sum(phut), 0)::real as p from choi_tru where child_id = $1 and luc > $2 and luc <= $3`,
-    [con, tu, den]))[0].p);
+  // #903 (01/12): «đã tính trong cửa sổ» = phần GIAO NHAU của từng đoạn đã ghi (luc − phut, luc] với cửa sổ (tu, den], không phải cả đoạn có mốc
+  // cuối rơi vào cửa sổ. Trước đây hai lần báo «1 phút» cách nhau 58 giây (nhịp đồng bộ lệch vài giây) thì lần sau thấy trọn 1 phút «đã tính» ⇒
+  // bỏ cả phút: chơi 13 phút chỉ trừ 7–9 sao («13′ · −9 sao»). Giờ chỉ bỏ đúng 2 giây trùng.
+  const da = Math.min(phut, daTinhTrongCuaSo(await t<{ luc: Date; phut: number }>(
+    `select luc, phut from choi_tru where child_id = $1 and luc > $2 and luc - phut * interval '1 minute' < $3`, [con, tu, den]), tu, den));
   const tinh = Math.max(0, Math.round((phut - da) * 1000) / 1000);
   if (tinh <= 0) return { tru: 0, tinh: 0 };
   await t(`insert into choi_tru(child_id, luc, phut) values ($1, $2, $3)`, [con, den, tinh]);
@@ -115,6 +118,16 @@ export async function tinhPhutChoi(t: Q, con: string, phut: number, now = new Da
   if (du - tru <= 0) le = 0;                        // hết sao: phần lẻ bỏ (không nợ phút)
   await t(`insert into choi_dong_ho(child_id, phut_le) values ($1, $2) on conflict (child_id) do update set phut_le = excluded.phut_le`, [con, le]);
   return { tru, tinh };
+}
+
+/** Phút đã tính (mọi kênh) nằm TRONG cửa sổ (tu, den] — hàm thuần: cộng phần giao nhau của từng đoạn chơi đã ghi (luc − phut, luc] với cửa sổ. */
+export function daTinhTrongCuaSo(doan: { luc: Date | string; phut: number }[], tu: Date, den: Date): number {
+  let ms = 0;
+  for (const d of doan) {
+    const e = new Date(d.luc).getTime(), s = e - Number(d.phut) * 60_000;
+    ms += Math.max(0, Math.min(e, den.getTime()) - Math.max(s, tu.getTime()));
+  }
+  return ms / 60_000;
 }
 
 /** #433 A3: `cuoiLuc` agent gửi (ISO) → mốc dùng làm cuối cửa sổ; vô lý (không đọc được, ở tương lai, cũ hơn 6 giờ — vượt xa độ trễ báo bù) ⇒ undefined (như agent cũ). */
