@@ -194,9 +194,9 @@ public class BaoBeDoiTrangThaiTests
     [Fact]
     public void TinThemWeb_ChanWeb_RaHopWebDungChu_KhongNhom()   // #902
     {
-        var them = new HvTin { Id = "e1", Loai = "them_web", Tieu = "Ba Mẹ vừa cho phép thêm web", Noi = "vio.edu.vn . Con mở lại trình duyệt nếu trang chưa vào được nhé.", Luc = DateTimeOffset.UnixEpoch };
+        var them = new HvTin { Id = "e1", Loai = "them_web", Tieu = "Ba Mẹ vừa cho phép thêm web", Noi = "vio.edu.vn. Con mở lại trình duyệt nếu trang chưa vào được nhé.", Luc = DateTimeOffset.UnixEpoch };
         var b = BaoTuTin.Tu(them)!;
-        Assert.Equal(("web", "Ba Mẹ vừa cho phép thêm web", "vio.edu.vn . Con mở lại trình duyệt nếu trang chưa vào được nhé."), (b.Icon, b.Tieu, b.Phu));
+        Assert.Equal(("web", "Ba Mẹ vừa cho phép thêm web", "vio.edu.vn. Con mở lại trình duyệt nếu trang chưa vào được nhé."), (b.Icon, b.Tieu, b.Phu));
         Assert.Null(b.Nhom);
         var chanTin = new HvTin { Id = "e2", Loai = "chan_web", Tieu = "Ba Mẹ vừa chặn thêm web", Noi = "roblox.com", Luc = DateTimeOffset.UnixEpoch };
         Assert.Equal("web", BaoTuTin.Tu(chanTin)!.Icon);

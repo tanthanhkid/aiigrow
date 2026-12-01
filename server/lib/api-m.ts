@@ -31,7 +31,7 @@ import { cauHinhNenTangMay, luatMangCon } from "./nhip-may.ts";
 // M4b kiểm soát mạng (chỉ thêm): hồ sơ DNS gia đình, máy con loại mạng (TV, console), nhật ký tóm tắt, hướng dẫn router / TV
 import * as dns from "./dns-gia-dinh.ts";
 // Giám sát + lọc web theo tên miền (Windows): thống kê, cho phép / chặn từng trang
-import { datTrangWeb, thongKeWeb } from "./web.ts";
+import { datTrangWeb, tenMienSach, thongKeWeb } from "./web.ts";
 // Thành viên gia đình + thông báo trong app (chỉ thêm)
 import * as gt from "./api-gia-dinh.ts";
 import * as hta from "./ho-tro-admin.ts";
@@ -212,8 +212,14 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
       }
       if (sau === "web" && get) return json(await thongKeWeb(fam, id, Number(new URL(req.url).searchParams.get("ngay")) || 7));
       if (sau === "web/trang" && post) {
-        const r = await datTrangWeb(fam, b.caNha === true ? "" : id, b);
-        await ghiSuKien(fam, "doi_luat_web", { muc: r.muc, trang_thai: r.trangThai, ...(b.caNha === true ? { ca_nha: true } : {}) }, { con: id, nguoi: bm.id });
+        const conLuat = b.caNha === true ? "" : id;
+        // #902: tin cho bé chỉ khi luật THẬT SỰ đổi — thêm mục chưa có luật (thử lại / bấm đôi / đổi nhóm không báo lại); «chặn» chỉ khi có luật bị gỡ
+        const mucTruoc = tenMienSach(b.muc);
+        const daCo = mucTruoc ? (await q(`select 1 from app_rules where family_id = $1 and child_id = $2 and muc = $3`, [fam, conLuat, mucTruoc])).length > 0 : false;
+        const r = await datTrangWeb(fam, conLuat, b);
+        const baoChan = r.trangThai === "mac_dinh" && b.nhom === undefined && b.trangThai === "chan" && daCo;
+        const baoCho = r.trangThai !== "mac_dinh" && !daCo;
+        await ghiSuKien(fam, "doi_luat_web", { muc: r.muc, trang_thai: r.trangThai, ...(b.caNha === true ? { ca_nha: true } : {}), ...(baoChan ? { chan: true } : {}), ...(baoCho ? { them: true } : {}) }, { con: id, nguoi: bm.id });
         return json(r);
       }
       if (sau === "khoa" && post) { await khoaNgay(fam, id, b.khoa !== false, bm.id, hanTuBody(b.den), new Date(),

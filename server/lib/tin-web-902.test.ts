@@ -22,12 +22,12 @@ async function m(duong: string, o: { tok?: string; body?: unknown } = {}) {
 const web = (ds: Awaited<ReturnType<typeof tinCho>>["ds"]) => ds.filter((x) => x.loai === "them_web" || x.loai === "chan_web");
 
 test("chữ tin web: cho phép / chặn / danh sách nhiều trang; sự kiện cũ không cờ web ⇒ bỏ qua", () => {
-  assert.deepEqual(tinWeb("doi_luat_web", { muc: "vio.edu.vn", trang_thai: "giai_tri" }),
-    { loai: "them_web", tieu: "Ba Mẹ vừa cho phép thêm web", noi: "vio.edu.vn . Con mở lại trình duyệt nếu trang chưa vào được nhé." });
-  assert.deepEqual(tinWeb("doi_luat_web", { muc: "roblox.com", trang_thai: "mac_dinh" }),
-    { loai: "chan_web", tieu: "Ba Mẹ vừa chặn thêm web", noi: "roblox.com . Con mở lại trình duyệt nếu trang chưa đổi nhé." });
+  assert.deepEqual(tinWeb("doi_luat_web", { muc: "vio.edu.vn", trang_thai: "giai_tri", them: true }),
+    { loai: "them_web", tieu: "Ba Mẹ vừa cho phép thêm web", noi: "vio.edu.vn. Con mở lại trình duyệt nếu trang chưa vào được nhé." });
+  assert.deepEqual(tinWeb("doi_luat_web", { muc: "roblox.com", trang_thai: "mac_dinh", chan: true }),
+    { loai: "chan_web", tieu: "Ba Mẹ vừa chặn thêm web", noi: "roblox.com. Con mở lại trình duyệt nếu trang chưa đổi nhé." });
   const ds = ["a.com", "b.com", "c.com", "d.com", "e.com"].map((ten) => ({ ten, nhom: "tinh_phut", web: true }));
-  assert.equal(tinWeb("them_vao_danh_sach", { ds })?.noi, "a.com, b.com, c.com và 2 trang khác . Con mở lại trình duyệt nếu trang chưa vào được nhé.");
+  assert.equal(tinWeb("them_vao_danh_sach", { ds })?.noi, "a.com, b.com, c.com và 2 trang khác. Con mở lại trình duyệt nếu trang chưa vào được nhé.");
   assert.equal(tinWeb("them_vao_danh_sach", { ds: [{ ten: "Roblox", nhom: "tinh_phut" }] }), null, "app (không cờ web) ⇒ không báo");
 });
 
@@ -49,21 +49,29 @@ test("Ba Mẹ thêm web ⇒ bé có tin them_web đúng tên miền; mở khoá 
   let w = web((await tinCho(con, null, may.deviceId)).ds);
   assert.equal(w.length, 1);
   assert.deepEqual([w[0].loai, w[0].tieu], ["them_web", "Ba Mẹ vừa cho phép thêm web"]);
-  assert.match(w[0].noi, /^vio\.edu\.vn \. Con mở lại/);
+  assert.match(w[0].noi, /^vio\.edu\.vn\. Con mở lại/);
 
   // thêm bằng danh sách (web + app) ⇒ chỉ tên miền được liệt kê
   assert.equal((await m(`con/${con}/danh-sach`, { tok, body: { nhom: "tinh_phut", muc: "youtube.com", kieu: "web" } })).status, 200);
   w = web((await tinCho(con, null, may.deviceId)).ds);
-  assert.ok(w.some((x) => x.loai === "them_web" && /^youtube\.com \./.test(x.noi)), "tin danh sách nêu youtube.com, không nêu tên miền đi kèm");
+  assert.ok(w.some((x) => x.loai === "them_web" && /^youtube\.com\./.test(x.noi)), "tin danh sách nêu youtube.com, không nêu tên miền đi kèm");
   assert.ok(!w.some((x) => /ggpht|googlevideo|ytimg/.test(x.noi)), "tên miền đi kèm tự sinh không bị liệt kê");
 
-  // chặn
+  // chặn (mục đang có luật)
+  await m(`con/${con}/web/trang`, { tok, body: { muc: "roblox.com", trangThai: "cho_phep" } });
   assert.equal((await m(`con/${con}/web/trang`, { tok, body: { muc: "roblox.com", trangThai: "chan" } })).status, 200);
   w = web((await tinCho(con, null, may.deviceId)).ds);
-  assert.ok(w.some((x) => x.loai === "chan_web" && /^roblox\.com \./.test(x.noi)));
+  assert.ok(w.some((x) => x.loai === "chan_web" && /^roblox\.com\./.test(x.noi)));
+
+  // lặp lại / bấm đôi / «Bỏ» mục chưa có luật ⇒ không thêm tin
+  const truoc = web((await tinCho(con, null, may.deviceId)).ds).length;
+  await m(`con/${con}/web/trang`, { tok, body: { muc: "vio.edu.vn", trangThai: "cho_phep" } });
+  await m(`con/${con}/web/trang`, { tok, body: { muc: "chua-co-luat.com", trangThai: "chan" } });
+  await m(`con/${con}/danh-sach`, { tok, body: { nhom: "khong_tinh_phut", muc: "youtube.com", kieu: "web" } });
+  assert.equal(web((await tinCho(con, null, may.deviceId)).ds).length, truoc, "không đổi luật thật ⇒ không tin mới");
 
   // cả nhà ⇒ Con khác cũng có tin; đặt cho một Con ⇒ Con khác không
   assert.equal(web((await tinCho(con2, null, null)).ds).length, 0, "đặt riêng một Con ⇒ Con khác không có tin");
   assert.equal((await m(`con/${con}/web/trang`, { tok, body: { muc: "khanacademy.org", trangThai: "cho_phep", caNha: true } })).status, 200);
-  assert.ok(web((await tinCho(con2, null, null)).ds).some((x) => /^khanacademy\.org \./.test(x.noi)), "cả nhà ⇒ Con khác cũng được báo");
+  assert.ok(web((await tinCho(con2, null, null)).ds).some((x) => /^khanacademy\.org\./.test(x.noi)), "cả nhà ⇒ Con khác cũng được báo");
 });

@@ -163,23 +163,23 @@ export async function tinCho(con: string, sau?: Date | null, may?: string | null
 }
 
 /** #902: tin «Ba Mẹ vừa cho phép thêm web» (`them_web`) / «vừa chặn thêm web» (`chan_web`) từ sự kiện `doi_luat_web` {muc, trang_thai} hoặc
- *  `them_vao_danh_sach` {ds:[{ten, nhom, web?}]} — sự kiện cũ không có cờ `web` ⇒ không báo. */
+ *  `them_vao_danh_sach` {ds:[{ten, nhom, web?}]} — sự kiện cũ không có cờ (`them` / `chan` / `web`) ⇒ không báo (không backfill). */
 export function tinWeb(loai: string, d: Record<string, unknown>): { loai: "them_web" | "chan_web"; tieu: string; noi: string } | null {
   const s = (v: unknown) => String(v ?? "").trim();
   if (loai === "doi_luat_web") {
     const muc = s(d.muc);
     if (!muc) return null;
-    if (d.trang_thai === "giai_tri" || d.trang_thai === "cho_phep")
-      return { loai: "them_web", tieu: "Ba Mẹ vừa cho phép thêm web", noi: `${muc} . Con mở lại trình duyệt nếu trang chưa vào được nhé.` };
-    if (d.trang_thai === "mac_dinh")
-      return { loai: "chan_web", tieu: "Ba Mẹ vừa chặn thêm web", noi: `${muc} . Con mở lại trình duyệt nếu trang chưa đổi nhé.` };
+    if ((d.trang_thai === "giai_tri" || d.trang_thai === "cho_phep") && d.them === true)
+      return { loai: "them_web", tieu: "Ba Mẹ vừa cho phép thêm web", noi: `${muc}. Con mở lại trình duyệt nếu trang chưa vào được nhé.` };
+    if (d.trang_thai === "mac_dinh" && d.chan === true)
+      return { loai: "chan_web", tieu: "Ba Mẹ vừa chặn thêm web", noi: `${muc}. Con mở lại trình duyệt nếu trang chưa đổi nhé.` };
     return null;
   }
   if (loai === "them_vao_danh_sach") {
     const ten = (Array.isArray(d.ds) ? d.ds as Record<string, unknown>[] : []).filter((x) => x?.web === true).map((x) => s(x.ten)).filter(Boolean);
     if (!ten.length) return null;
     const dong = ten.length <= 3 ? ten.join(", ") : `${ten.slice(0, 3).join(", ")} và ${ten.length - 3} trang khác`;
-    return { loai: "them_web", tieu: "Ba Mẹ vừa cho phép thêm web", noi: `${dong} . Con mở lại trình duyệt nếu trang chưa vào được nhé.` };
+    return { loai: "them_web", tieu: "Ba Mẹ vừa cho phép thêm web", noi: `${dong}. Con mở lại trình duyệt nếu trang chưa vào được nhé.` };
   }
   return null;
 }

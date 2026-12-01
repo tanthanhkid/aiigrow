@@ -289,9 +289,10 @@ export async function themVaoDanhSach(fam: string, con: string, b: MucThem & { d
         if (!muc) throw new LoiNghiepVu("ten_mien_sai", "Nhập tên miền dạng ten.com (dán link cũng được)");
         // trang web: tên hiển thị = tên miền (hàng «Web»); app theo định danh: tên Ba Mẹ gõ hoặc chính định danh
         const ten = laWeb ? muc : String(x.ten ?? muc).trim().slice(0, 60) || muc;
+        const daCoLuat = laWeb && (await t(`select 1 from app_rules where family_id = $1 and child_id = $2 and muc = $3`, [fam, con, muc])).length > 0;
         await datLuat(fam, { con, muc, ten, loai: loaiTuNhom(nhom), nhom: nhom === "tinh_phut" ? "khac" : undefined }, t);
         daDat.push({ ten, muc: [muc], nhom });
-        if (laWeb) webMuc.add(muc);
+        if (laWeb && !daCoLuat) webMuc.add(muc);   // #902: đã có luật (đổi nhóm / thử lại) ⇒ không báo «thêm web»
         continue;
       }
       const r = await datAppChoPhep(fam, con, [{ ma: x.ma, ten: x.ten, nhom }], nguoi, t, false);
