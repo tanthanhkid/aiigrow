@@ -7,12 +7,6 @@ import assert from "node:assert/strict";
 delete process.env.DATABASE_URL;
 const { xuLyM } = await import("./api-m.ts");
 const { q } = await import("./db.ts");
-const { sha } = await import("./auth.ts");
-const tv = await import("./thanh-vien.ts");
-const { bangM4b } = await import("./tuan-thu.ts");
-const { bangMang } = await import("./dns-gia-dinh.ts");
-const { bangLog } = await import("./log-may.ts");
-const { damBaoBang } = await import("./admin.ts");
 
 type Kq = { status: number; body: any };
 let soIp = 0;
@@ -39,12 +33,6 @@ const famCua = async (tok: string) => {
 };
 /** Mời `so` vào nhà của `tok` ⇒ id lời mời. */
 const moi = async (tok: string, so: string, quyen = "ba_me") => (await m("thanh-vien/moi", { tok, body: { dinhDanh: so, quyen, tenGoi: "Người nhà" } })).body.id as string;
-async function vaoBangLoiMoi(ma: string, ten: string) {
-  const so = sdt(), otp = await m("otp", { body: { dinhDanh: so } });
-  const r = await m("moi/dang-ky", { body: { ma, dinhDanh: so, otp: otp.body.ma, ten, matKhau: "matkhau123" } });
-  assert.equal(r.status, 200, JSON.stringify(r.body));
-  return r.body.token as string;
-}
 
 
 test("mời lại SĐT / email đã là người nhà ⇒ 409 da_trong_nha, nêu tên + quyền; không tạo lời mời; dạng lưu khác (+84, hoa thường, email Facebook) vẫn nhận ra", async () => {
@@ -71,6 +59,8 @@ test("mời lại SĐT / email đã là người nhà ⇒ 409 da_trong_nha, nêu
   // tài khoản Facebook: email đã liên kết
   await q(`insert into parents(id, family_id, dinh_danh, ten, vai) values ('p877c', $1, 'fb:877', 'Bác Sáu', 'ba_me')`, [fam]);
   await q(`insert into ba_me_mxh(nguon, sub, parent_id, email) values ('facebook', '877', 'p877c', 'bac.sau@vidu.vn')`);
+  await q(`insert into ba_me_mxh(nguon, sub, parent_id, email) values ('google', '877g', 'p877c', 'bac.sau2@vidu.vn')`);
+  assert.equal((await m("thanh-vien/moi", { tok: ba.tok, body: { dinhDanh: "bac.sau2@vidu.vn", quyen: "trong_giup" } })).body.error, "da_trong_nha", "email liên kết thứ hai");
   const r = await m("thanh-vien/moi", { tok: ba.tok, body: { dinhDanh: "Bac.Sau@vidu.vn", quyen: "trong_giup" } });
   assert.equal(r.body.error, "da_trong_nha");
   assert.match(r.body.message, /Bác Sáu/);

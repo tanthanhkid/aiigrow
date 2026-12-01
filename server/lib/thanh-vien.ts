@@ -100,10 +100,10 @@ async function baoLoiMoiQuaPush(fam: string, nguoi: string, dinhDanh: string | n
 /** Số / email đã là người nhà (#877)? So theo dạng CHUẨN của định danh (không phân biệt +84 / 84 / dấu cách / hoa thường — dòng cũ do tay hoặc công cụ tạo
  *  có thể lưu dạng khác), và với tài khoản Facebook / Google còn xét email đã liên kết (ba_me_mxh.email). */
 async function daLaNguoiNha(fam: string, dinhDanh: string) {
-  const ds = await q<{ ten: string; vai: string; dinh_danh: string; email: string | null }>(
-    `select p.ten, p.vai, p.dinh_danh, (select m.email from ba_me_mxh m where m.parent_id = p.id and m.email is not null limit 1) as email
+  const ds = await q<{ ten: string; vai: string; dinh_danh: string; email: string[] }>(
+    `select p.ten, p.vai, p.dinh_danh, coalesce((select array_agg(m.email) from ba_me_mxh m where m.parent_id = p.id and m.email is not null), '{}') as email
        from parents p where p.family_id = $1 and p.vai <> 'roi' order by p.created_at`, [fam]);
-  const x = ds.find((r) => chuanDinhDanh(r.dinh_danh) === dinhDanh || (r.email != null && chuanDinhDanh(r.email) === dinhDanh));
+  const x = ds.find((r) => chuanDinhDanh(r.dinh_danh) === dinhDanh || r.email.some((e) => chuanDinhDanh(e) === dinhDanh));
   return x ? { ten: x.ten, quyen: TEN_VAI[quyenTuVai(x.vai) ?? "ba_me"] ?? "Ba Mẹ" } : null;
 }
 
