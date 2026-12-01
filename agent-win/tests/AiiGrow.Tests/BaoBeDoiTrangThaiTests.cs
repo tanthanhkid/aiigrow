@@ -2,7 +2,7 @@ using AiiGrow.Core;
 
 namespace AiiGrow.Tests;
 
-/// <summary>#822: khay chỉ báo bé khi trạng thái ĐỔI (khoá / hết giờ chơi / Ba Mẹ thêm web) — lớp thuần, không đồng hồ.</summary>
+/// <summary>#822: khay chỉ báo bé khi trạng thái ĐỔI (khoá / hết giờ chơi); web chỉ từ tin máy chủ — lớp thuần, không đồng hồ.</summary>
 public class BaoBeDoiTrangThaiTests
 {
     private static TrangThaiBaoBe T(bool khoa = false, string? lyDo = null, string? hetGio = null, string? gio = null, string[]? chan = null, string[]? cho = null, string? mo = null)
@@ -52,50 +52,14 @@ public class BaoBeDoiTrangThaiTests
         => Assert.DoesNotContain(BaoBeDoiTrangThai.Xet(T(), T(khoa: true, lyDo: LockReasons.Khoa, hetGio: GioiHanMay.HetGioNgay)), b => b.Icon == "dong_ho_cat");
 
     [Fact]
-    public void BaMeThemWebChan_Bao_TrangCu_KhongBao()
-    {
-        var truoc = T(chan: new[] { "a.com" });
-        var nay = T(chan: new[] { "a.com", "b.com" });
-        var b = Assert.Single(BaoBeDoiTrangThai.Xet(truoc, nay));
-        Assert.Equal("Ba Mẹ vừa chặn thêm web", b.Tieu);
-        Assert.StartsWith("b.com.", b.Phu);
-        Assert.Empty(BaoBeDoiTrangThai.Xet(nay, nay));
-        Assert.Empty(BaoBeDoiTrangThai.Xet(nay, truoc));          // gỡ web: không báo
-    }
-
-    [Fact]
-    public void BaMeThemWebCho_Bao()
-    {
-        var b = Assert.Single(BaoBeDoiTrangThai.Xet(T(), T(cho: new[] { "hoc.vn" })));
-        Assert.Equal("Ba Mẹ vừa cho phép thêm web", b.Tieu);
-    }
-
-    [Fact]
-    public void MoKhoa_TrangGiaiTriMoKemTenMienTuSinh_KhongBaoThemWeb()   // #902
+    public void DoiDanhSachWeb_MoKhoaKemTenMienTuSinh_KhongHopWeb()   // #902: khay không đoán «Ba Mẹ thêm web» từ chênh lệch danh sách
     {
         var khoa = T(khoa: true, lyDo: LockReasons.Khoa, chan: new[] { "youtube.com" }, cho: new[] { "hoc.vn" });
-        var mo = T(chan: Array.Empty<string>(), cho: new[] { "ggpht.com", "googlevideo.com", "hoc.vn", "youtu.be", "youtube.com", "ytimg.com", "ytimg.l.google.com" });
+        var mo = T(chan: Array.Empty<string>(), cho: new[] { "ggpht.com", "googlevideo.com", "hoc.vn", "youtu.be", "youtube.com", "ytimg.com" });
         Assert.DoesNotContain(BaoBeDoiTrangThai.Xet(khoa, mo), b => b.Icon == "web");
-    }
-
-    [Fact]
-    public void KhongDoiKhoaMo_BaMeBoChanVaThemWeb_VanBao()   // #902: chỉ bỏ qua khi thật sự mở máy
-    {
-        var truoc = T(chan: new[] { "youtube.com" });
-        var nay = T(cho: new[] { "ggpht.com", "youtube.com" });
-        var b = Assert.Single(BaoBeDoiTrangThai.Xet(truoc, nay));
-        Assert.Equal("Ba Mẹ vừa cho phép thêm web", b.Tieu);
-    }
-
-    [Fact]
-    public void ChoKhiMoHetHan_ChoSangChan_KhongPhaiBaMeThem()
-        => Assert.Empty(BaoBeDoiTrangThai.Xet(T(cho: new[] { "game.com" }), T(chan: new[] { "game.com" })));
-
-    [Fact]
-    public void NhieuWeb_RutGon()
-    {
-        var b = Assert.Single(BaoBeDoiTrangThai.Xet(T(), T(chan: new[] { "a.com", "b.com", "c.com", "d.com", "e.com" })));
-        Assert.Contains("và 2 trang khác", b.Phu);
+        Assert.Empty(BaoBeDoiTrangThai.Xet(T(chan: new[] { "a.com" }), T(chan: new[] { "a.com", "b.com" })));
+        Assert.Empty(BaoBeDoiTrangThai.Xet(T(), T(cho: new[] { "hoc.vn" })));
+        Assert.Empty(BaoBeDoiTrangThai.Xet(T(cho: new[] { "game.com" }), T(chan: new[] { "game.com" })));
     }
 
     [Fact]
@@ -225,5 +189,18 @@ public class BaoBeDoiTrangThaiTests
         var cl = new ChongLapBao();
         Assert.True(cl.NenHien(BaoBeDoiTrangThai.KhoaMay(LockReasons.Ngu), now));
         Assert.True(cl.NenHien(BaoBeDoiTrangThai.KhoaMay(LockReasons.Khoa), now.AddMinutes(2)));
+    }
+
+    [Fact]
+    public void TinThemWeb_ChanWeb_RaHopWebDungChu_KhongNhom()   // #902
+    {
+        var them = new HvTin { Id = "e1", Loai = "them_web", Tieu = "Ba Mẹ vừa cho phép thêm web", Noi = "vio.edu.vn . Con mở lại trình duyệt nếu trang chưa vào được nhé.", Luc = DateTimeOffset.UnixEpoch };
+        var b = BaoTuTin.Tu(them)!;
+        Assert.Equal(("web", "Ba Mẹ vừa cho phép thêm web", "vio.edu.vn . Con mở lại trình duyệt nếu trang chưa vào được nhé."), (b.Icon, b.Tieu, b.Phu));
+        Assert.Null(b.Nhom);
+        var chan = BaoTuTin.Tu(new HvTin { Id = "e2", Loai = "chan_web", Tieu = "Ba Mẹ vừa chặn thêm web", Noi = "roblox.com", Luc = DateTimeOffset.UnixEpoch })!;
+        Assert.Equal("web", chan.Icon);
+        Assert.Empty(BaoTuTin.ConLai(new[] { them, chan }));          // đã có hộp riêng
+        Assert.True(BaoTuTin.KhopTrangThai(b.Nhom, new TrayState(), DateTimeOffset.UnixEpoch));
     }
 }

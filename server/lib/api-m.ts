@@ -213,7 +213,7 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
       if (sau === "web" && get) return json(await thongKeWeb(fam, id, Number(new URL(req.url).searchParams.get("ngay")) || 7));
       if (sau === "web/trang" && post) {
         const r = await datTrangWeb(fam, b.caNha === true ? "" : id, b);
-        await ghiSuKien(fam, "doi_luat_web", { muc: r.muc, trang_thai: r.trangThai }, { con: id, nguoi: bm.id });
+        await ghiSuKien(fam, "doi_luat_web", { muc: r.muc, trang_thai: r.trangThai, ...(b.caNha === true ? { ca_nha: true } : {}) }, { con: id, nguoi: bm.id });
         return json(r);
       }
       if (sau === "khoa" && post) { await khoaNgay(fam, id, b.khoa !== false, bm.id, hanTuBody(b.den), new Date(),

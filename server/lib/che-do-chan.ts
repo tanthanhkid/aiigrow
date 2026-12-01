@@ -275,6 +275,7 @@ export async function themVaoDanhSach(fam: string, con: string, b: MucThem & { d
   const ds = (Array.isArray(b.ds) ? b.ds : [b]).slice(0, 60) as MucThem[];
   if (!ds.length) throw new LoiNghiepVu("thieu_muc", "Chọn app hoặc trang web để thêm");
   return tx(async (t) => {
+    const webMuc = new Set<string>();
     const daDat: { ten: string; muc: string[]; nhom: NhomDs }[] = [], choKhop: string[] = [], gopVe: { tu: string; ve: string }[] = [];
     for (const x of ds) {
       const nhom = nhanNhom(x?.nhom);
@@ -290,6 +291,7 @@ export async function themVaoDanhSach(fam: string, con: string, b: MucThem & { d
         const ten = laWeb ? muc : String(x.ten ?? muc).trim().slice(0, 60) || muc;
         await datLuat(fam, { con, muc, ten, loai: loaiTuNhom(nhom), nhom: nhom === "tinh_phut" ? "khac" : undefined }, t);
         daDat.push({ ten, muc: [muc], nhom });
+        if (laWeb) webMuc.add(muc);
         continue;
       }
       const r = await datAppChoPhep(fam, con, [{ ma: x.ma, ten: x.ten, nhom }], nguoi, t, false);
@@ -297,7 +299,7 @@ export async function themVaoDanhSach(fam: string, con: string, b: MucThem & { d
       choKhop.push(...r.choKhop);
     }
     if (daDat.length || choKhop.length)
-      await ghiSuKien(fam, "them_vao_danh_sach", { ds: [...daDat.map((d) => ({ ten: d.ten, nhom: d.nhom })), ...choKhop.map((ten) => ({ ten, nhom: null }))] }, { con, nguoi }, t);
+      await ghiSuKien(fam, "them_vao_danh_sach", { ds: [...daDat.map((d) => ({ ten: d.ten, nhom: d.nhom, ...(d.muc.length === 1 && webMuc.has(d.muc[0]) ? { web: true } : {}) })), ...choKhop.map((ten) => ({ ten, nhom: null }))] }, { con, nguoi }, t);
     return { daDat, choKhop, ...(gopVe.length ? { gopVe } : {}) };   // gopVe: mục dán kèm đường dẫn con, luật chỉ giữ tên miền (#750)
   });
 }

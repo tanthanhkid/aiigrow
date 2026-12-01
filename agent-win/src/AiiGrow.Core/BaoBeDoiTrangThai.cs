@@ -37,12 +37,10 @@ public static class MoCoHan
 /// (<see cref="ChongLapBao"/>), hộp ở lâu hơn để bé kịp thấy; null = hộp khác (giờ ngủ, hết giờ, web).</summary>
 public sealed record BaoBe(string Icon, string Tieu, string Phu, string? Nhom = null);
 
-/// <summary>#822: bé chỉ được báo khi trạng thái ĐỔI theo hướng ảnh hưởng bé — máy chuyển sang khoá, vừa hết giờ chơi, Ba Mẹ thêm web.
+/// <summary>#822: bé chỉ được báo khi trạng thái ĐỔI theo hướng ảnh hưởng bé — máy chuyển sang khoá, vừa hết giờ chơi. Web (#902): KHÔNG đoán từ chênh lệch danh sách (mở khoá, tên miền đi kèm… đều làm danh sách đổi) — hộp web chỉ đến từ tin máy chủ (<see cref="BaoTuTin"/>).
 /// Không báo lặp mỗi lần đồng bộ; lượt đầu (chưa có trạng thái trước) chỉ lấy mốc, không báo.</summary>
 public static class BaoBeDoiTrangThai
 {
-    public const int WebToiDa = 3;
-
     /// <summary>Lý do khoá mà bé thật sự bị khoá lại (không tính «Ai đang dùng máy?», đòi mạng, màn chặn giải trí).</summary>
     public static bool LaKhoaBaoDuoc(string? lyDo) => lyDo is LockReasons.Khoa or LockReasons.Ngu or LockReasons.HetGio;
 
@@ -65,7 +63,6 @@ public static class BaoBeDoiTrangThai
         if (nay.MoDenGio != null && truoc.MoDenGio == null) ds.Add(MoCoHan.BaoMo(nay.MoDenGio));
         else if (nay.MoDenGio == null && truoc.MoDenGio != null && !nay.Khoa) ds.Add(MoCoHan.BaoHet());
 
-        if (ThemWeb(truoc, nay) is { } web) ds.Add(web);
         return ds;
     }
 
@@ -79,27 +76,6 @@ public static class BaoBeDoiTrangThai
     public static BaoBe HetGioChoi(string? lyDo, string? gioNghiDen) => lyDo == GioiHanMay.DangNghi
         ? new BaoBe("dong_ho_cat", "Nghỉ một chút nhé", string.IsNullOrWhiteSpace(gioNghiDen) ? "Con nghỉ một lúc rồi chơi tiếp nhé." : $"Con chơi tiếp lúc {gioNghiDen}.")
         : new BaoBe("dong_ho_cat", "Hôm nay chơi đủ giờ rồi", "Mai con chơi tiếp nhé.");
-
-    private static BaoBe? ThemWeb(TrangThaiBaoBe truoc, TrangThaiBaoBe nay)
-    {
-        if (truoc.WebChan == null || truoc.WebCho == null || nay.WebChan == null || nay.WebCho == null) return null;
-        var choTruoc = new HashSet<string>(truoc.WebCho, StringComparer.OrdinalIgnoreCase);
-        var chanTruoc = new HashSet<string>(truoc.WebChan, StringComparer.OrdinalIgnoreCase);
-        // mục từ «cho» sang «chặn» là cửa sổ «mở» hết hạn, không phải Ba Mẹ thêm
-        var chanMoi = nay.WebChan.Where(x => !chanTruoc.Contains(x) && !choTruoc.Contains(x)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.Ordinal).ToList();
-        var choMoi = nay.WebCho.Where(x => !choTruoc.Contains(x) && !chanTruoc.Contains(x)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.Ordinal).ToList();
-        // #902: mục từ «chặn» sang «cho» = cửa sổ «mở» (Ba Mẹ mở máy / mở khẩn cấp): trang Giải trí mở kéo theo tên miền đi kèm tự sinh
-        // (ggpht.com, googlevideo.com, youtu.be… của youtube) mà lúc khoá không nằm trong danh sách — không phải Ba Mẹ thêm web
-        var moCuaSo = ((truoc.Khoa && !nay.Khoa) || (nay.MoDenGio != null && truoc.MoDenGio == null)) && nay.WebCho.Any(x => chanTruoc.Contains(x));
-        if (moCuaSo) choMoi.Clear();
-        if (chanMoi.Count == 0 && choMoi.Count == 0) return null;
-        if (chanMoi.Count > 0)
-            return new BaoBe("web", "Ba Mẹ vừa chặn thêm web", Liet(chanMoi) + ". Con mở lại trình duyệt nếu trang chưa đổi nhé.");
-        return new BaoBe("web", "Ba Mẹ vừa cho phép thêm web", Liet(choMoi) + ". Con mở lại trình duyệt nếu trang chưa vào được nhé.");
-    }
-
-    private static string Liet(List<string> ds)
-        => ds.Count <= WebToiDa ? string.Join(", ", ds) : string.Join(", ", ds.Take(WebToiDa)) + $" và {ds.Count - WebToiDa} trang khác";
 }
 
 /// <summary>#822 / #823: tin máy chủ «Ba Mẹ đã khoá máy» / «Ba Mẹ mở máy cho con đến hh:mm» (hoc-vien/tin — cùng đường với tin duyệt, cho vay…) ⇒ hộp AiiGrow.
@@ -122,6 +98,8 @@ public static class BaoTuTin
     {
         "khoa_ngay" or "khoa_may" => new BaoBe("khoa", t.Tieu, t.Noi, ChongLapBao.BaMeKhoa),
         "mo_khan_cap" => new BaoBe("mo_khoa", t.Tieu, t.Noi, ChongLapBao.BaMeMo),
+        // #902: Ba Mẹ thật sự cho phép / chặn thêm web (máy chủ phát tin riêng) — không nhóm: không chặn lặp, không đóng theo trạng thái máy
+        "them_web" or "chan_web" => new BaoBe("web", t.Tieu, t.Noi),
         _ => null,
     };
 
