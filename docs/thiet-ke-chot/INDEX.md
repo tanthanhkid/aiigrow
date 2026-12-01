@@ -29,7 +29,7 @@ Tổng 367 màn, 32 hành trình.
 
 | # | key | tên | kích thước | ý đồ thiết kế (ghi chú của lần thay cuối) |
 |---|---|---|---|---|
-| 1 | [`bm1-welcome`](bm-lan-dau/01-bm1-welcome.html) | Khớp code app · 19/11 | 390×844 | Ra khớp code app Ba Mẹ iOS (origin/main mobile/) — code là chuẩn, Bàn vẽ theo code. Giữ nguyên luồng, chữ. |
+| 1 | [`bm1-welcome`](bm-lan-dau/01-bm1-welcome.html) | Đêm navy · 375×812 · intro lặp | 375×812 | Nền navy #112852, ảnh động intro (Grow tưới cây, logo giọt vàng mọc lên) lặp chạy 2 s dừng 3 s, nút vàng kim. |
 | 2 | [`bm1-chao`](bm-lan-dau/02-bm1-chao.html) | E · đồng bộ nút vàng | 375×812 | E · đồng bộ nút vàng: vẽ lại theo chuẩn E như them-s84hkh82 — nút chính vàng kim, nền kem, chữ navy; giữ nguyên bố cục, chữ, hình, liên kết |
 | 3 | [`bm1-dang-ky`](bm-lan-dau/03-bm1-dang-ky.html) | E · đồng bộ nút vàng | 375×812 | E · đồng bộ nút vàng: vẽ lại theo chuẩn E như them-s84hkh82 — nút chính vàng kim, nền kem, chữ navy; giữ nguyên bố cục, chữ, hình, liên kết |
 | 4 | [`them-ahk69dtl`](bm-lan-dau/04-them-ahk69dtl.html) | Số đã có tài khoản | 375×812 | E · đồng bộ nút vàng: vẽ lại theo chuẩn E như them-s84hkh82 — nút chính vàng kim, nền kem, chữ navy; giữ nguyên bố cục, chữ, hình, liên kết |

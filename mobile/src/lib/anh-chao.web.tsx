@@ -1,48 +1,22 @@
-// Bản web của nền màn Chào: phát đoạn intro (tắt tiếng, một lần, dừng ở khung cuối), ảnh tĩnh làm poster khi chưa tải / không tự phát được.
-// Ảnh + video là con TRỰC TIẾP của khung nền, nội dung màn (nút, liên kết) cũng nằm trong khung ⇒ ảnh là nền của khung chứa chữ (thiết kế
-// bm1-welcome đặt nút lên ảnh phủ kín màn), không phải hình nổi đè chữ.
-// #564: video (~460 KB) chỉ gắn SAU khi trang tải xong (sự kiện load + lúc rảnh) ⇒ không tranh băng thông với JS / font / ảnh LCP; trước đó ảnh tĩnh
-// (cũng là poster, trùng khung đầu) đứng nguyên chỗ nên nhìn không đổi.
-import { useEffect, useState, type ReactNode } from "react";
-import { View } from "react-native";
-// @ts-ignore — react-native-web không kèm kiểu; chỉ dùng hàm tạo thẻ DOM <img> / <video>
+// Bản web của nền màn Chào (bm1-welcome v14 «Đêm navy · intro lặp»): nền navy #112852, ảnh động intro (webp động, tự lặp: chạy 2 s, dừng 3 s)
+// ở phần trên cao 666/812, dải chuyển màu xuống navy. Ảnh là con TRỰC TIẾP của khung nền (thẻ <img> thô, không qua expo-image) và nội dung màn
+// (chữ, nút, liên kết) cũng nằm trong khung ⇒ ảnh là nền của khung chứa chữ như thiết kế đặt chữ lên ảnh, không phải hình nổi đè chữ (cổng DE-ANH).
+import type { ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
+// @ts-ignore — react-native-web không kèm kiểu; chỉ dùng hàm tạo thẻ DOM <img>
 import { unstable_createElement } from "react-native-web";
 
-const ANH = require("../../assets/chao/welcome-03.webp");
-const VIDEO = require("../../assets/chao/welcome-03-intro.mp4");
+const ANH = require("../../assets/chao/welcome-v14.webp");
+const NAVY = "#112852";
 const nguon = (x: unknown) => (typeof x === "string" ? x : (x as { uri?: string; default?: string })?.uri ?? (x as { default?: string })?.default ?? "");
-// #775: «contain» + nền cùng màu ảnh ⇒ chữ «AiiGrow» của ảnh nằm trong vùng ảnh, nút / câu giới thiệu xếp DƯỚI ảnh, không đè lên
-const PHU = { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" } as const;
-
-/** true khi trang đã tải xong và trình duyệt rảnh (tối đa chờ 1,5 s sau load). */
-function useSauTai() {
-  const [xong, setXong] = useState(false);
-  useEffect(() => {
-    const w = window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (i: number) => void };
-    let huy: (() => void) | undefined;
-    const bat = () => {
-      const lam = () => setXong(true);
-      if (w.requestIdleCallback && w.cancelIdleCallback) { const id = w.requestIdleCallback(lam, { timeout: 1500 }); huy = () => w.cancelIdleCallback?.(id); }
-      else { const id = window.setTimeout(lam, 1000); huy = () => window.clearTimeout(id); }
-    };
-    if (document.readyState === "complete") bat(); else window.addEventListener("load", bat, { once: true });
-    return () => { window.removeEventListener("load", bat); huy?.(); };
-  }, []);
-  return xong;
-}
 
 export function NenChao({ children }: { children?: ReactNode }) {
-  const coVideo = useSauTai();
   return (
-    <View style={{ flex: 1, backgroundColor: "#E6DFCF" }}>
-      <View style={{ flex: 1, minHeight: 0 }}>
-        {unstable_createElement("img", { src: nguon(ANH), alt: "AiiGrow · Ươm mầm thói quen số", style: PHU })}
-        {coVideo ? unstable_createElement("video", {
-          src: nguon(VIDEO), poster: nguon(ANH), autoPlay: true, muted: true, playsInline: true, preload: "auto",
-          style: { ...PHU, pointerEvents: "none" },
-        }) : null}
-      </View>
-      <View>{children}</View>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: NAVY }]}>
+      {unstable_createElement("img", { src: nguon(ANH), alt: "Grow tưới cây, logo giọt vàng mọc lên",
+        style: { position: "absolute", left: 0, top: 0, width: "100%", height: "82%", objectFit: "cover", objectPosition: "top", pointerEvents: "none" } })}
+      <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: "70.9%", height: "11.8%", backgroundImage: `linear-gradient(180deg, rgba(17,40,82,0), ${NAVY})` } as never} />
+      {children}
     </View>
   );
 }
