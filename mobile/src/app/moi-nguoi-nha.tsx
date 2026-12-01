@@ -17,7 +17,8 @@ import { type DsThanhVien, type Quyen, type ToiCaNha } from "@/lib/ca-nha";
 import { HaiTheVai } from "@/lib/ca-nha-ui";
 import { MucTieu, veHoac } from "@/lib/ui-bm3";
 import { BONG, KHOI, KHOI_HERO } from "@/lib/clay";
-import { Avt, BaoLoi, Chu, F, Icon, Icon3D, M, Man, NhanMen, Nut, Rob, useLam, useTai } from "@/lib/ui";
+import { Avt, BaoLoi, Chu, F, Icon, Icon3D, M, Man, NhanMen, Nut, Rob, useHoanTac, useLam, useTai } from "@/lib/ui";
+import { saoChep } from "@/lib/luu-tep";
 import { mauCon } from "@/lib/hang-ngay";
 
 type KqMoi = { id: string; tenGoi: string | null; dinhDanh: string | null; quyen: Quyen; chiaSe: { tieuDe: string; noiDung: string; lienKet: string } };
@@ -37,7 +38,8 @@ const catSdt = (t: string) => {
 const soNhom = (t: string) => (/^0[\d\s]*$/.test(t) ? t.replace(/\s/g, "").slice(0, 10).replace(/^(\d{4})(\d{1,3})?(\d{1,3})?$/, (_, a, b, c) => [a, b, c].filter(Boolean).join(" ")) : t);
 
 export default function MoiNguoiNha() {
-  const { moi } = useLocalSearchParams<{ moi?: string }>();
+  const { moi, nd, td } = useLocalSearchParams<{ moi?: string; nd?: string; td?: string }>();   // nd/td: câu + tiêu đề chia sẻ từ «Gửi lại» (link mới)
+  const { bao, noi } = useHoanTac();
   const { d } = useTai(async () => {
     const [toi, g, tv] = await Promise.all([bm.goi<ToiCaNha>("toi"), bm.goi<GiaDinh>("gia-dinh"), moi ? bm.goi<DsThanhVien>("thanh-vien") : null]);
     return { toi: toi.baMe.ten, con: g.con.map((c) => c.ten), mauCon: g.con.map((c, i) => mauCon(c.avatar, i)), cho: tv?.loiMoi.find((m) => m.id === moi) ?? null };
@@ -50,13 +52,17 @@ export default function MoiNguoiNha() {
   const [guiLinkMo, setGuiLinkMo] = useState(false);     // màn «Mời <tên>» (B3) sau «… chưa có app?»
   // bề ngang ô sân B3 (màn trừ lề 16 hai bên, tối đa như khung 390): bong bóng ≤ 52 %, Grow co lại cho vừa phần còn lại — màn hẹp không đè chữ
   const rongSan = Math.min(useWindowDimensions().width, 390) - 32;
-  const { lam, loi, dangChay } = useLam();
+  const { lam, loi, dangChay, setLoi } = useLam();
   const ve = () => veHoac("/cai-dat");
   const sach = cach === "sdt" ? chuanSdt(dd) : dd.trim();
   const hop = cach === "sdt" ? SDT.test(sach) : EMAIL.test(sach);
   const [dangGo, setDangGo] = useState(false);
   // báo sai độ dài: rời ô mà chưa đúng, hoặc đang gõ đã đủ/quá 10 số mà vẫn sai (vd không bắt đầu bằng 0)
-  const saiDai = !!dd.trim() && !hop && (!dangGo || (cach === "sdt" && sach.replace(/\D/g, "").length >= 10));
+  const soChuSo = sach.replace(/\D/g, "").length;
+  const saiDai = !!dd.trim() && !hop && (!dangGo || (cach === "sdt" && soChuSo >= 10));
+  // đang gõ dở (chưa đủ số) ⇒ dòng nhắc màu trung tính; rời ô / đủ số mà vẫn sai ⇒ dòng đỏ nói rõ sai ở đâu
+  const nhacGo = !!dd.trim() && !hop && !saiDai && cach === "sdt";
+  const chuSdt = !/^0/.test(sach) ? "Số điện thoại phải bắt đầu bằng 0 (hoặc +84), ví dụ 0909 876 543" : soChuSo > 10 ? "Số điện thoại có nhiều hơn 10 số — kiểm tra lại" : `Số điện thoại cần đúng 10 số, bắt đầu bằng 0 (đang có ${soChuSo} số)`;
   const goi = ten.trim() || (hop ? sach : "");
   const tenCon = d?.con.length ? d.con.join(", ") : "các con";
   const soCon = d?.con.length ? `${d.con.length} bé` : "các con";
@@ -81,6 +87,15 @@ export default function MoiNguoiNha() {
     if (kenh === "email") await guiEmail(r); else await chiaSe(r);
   });
   const daMoi = kq ?? d?.cho ?? null;
+  // link để gửi từ «Đã mời»: lời mới tạo / link mới của «Gửi lại» (nd) — chưa có thì xin link mới (link cũ hết dùng)
+  const linkSan = kq ? kq.chiaSe : nd ? { tieuDe: td ?? "Lời mời vào nhà AiiGrow", noiDung: nd } : null;
+  const layLink = async () => {
+    if (linkSan) return linkSan;
+    const r = await bm.goi<{ chiaSe: { tieuDe: string; noiDung: string } }>(`thanh-vien/moi/${daMoi!.id}/gui-lai`, {});
+    return r.chiaSe;
+  };
+  const guiZalo = () => lam(async () => { const c = await layLink(); await Share.share({ title: c.tieuDe, message: c.noiDung }).catch(() => {}); });
+  const chepLink = () => lam(async () => { const c = await layLink(); if (await saoChep(c.noiDung)) bao("Đã sao chép link mời"); });
   const huy = () => lam(async () => {
     if (daMoi) await bm.goi(`thanh-vien/moi/${daMoi.id}/huy`, {});
     ve();
@@ -137,8 +152,12 @@ export default function MoiNguoiNha() {
   if (daMoi) {
     const ai = daMoi.tenGoi || daMoi.dinhDanh || "người nhà";
     return (
-      <Man day={<>
-        <Nut chu="Về Cả nhà" rong bam={ve} />
+      <Man noi={noi} day={<>
+        <Nut chu={`Gửi link cho ${ai} qua Zalo`} ic="chia_se" rong dangChay={dangChay} bam={guiZalo} />
+        <Pressable onPress={chepLink} disabled={dangChay} accessibilityRole="button" style={{ minHeight: 46, alignItems: "center", justifyContent: "center" }}>
+          <Chu kieu="rat" co={15} mau={M.chinhInk}>Sao chép link</Chu>
+        </Pressable>
+        <Nut chu="Về Cả nhà" loai="vien" rong bam={ve} />
         <Pressable onPress={huy} disabled={dangChay} accessibilityRole="button" style={{ minHeight: 46, alignItems: "center", justifyContent: "center" }}>
           <Chu kieu="rat" co={15} mau={M.chu3}>Huỷ lời mời</Chu>
         </Pressable>
@@ -195,21 +214,22 @@ export default function MoiNguoiNha() {
       </View>
       <View style={{ flexDirection: "row", gap: 4, backgroundColor: M.xamSoft, padding: 5, borderRadius: 22, boxShadow: BONG.lom }} accessibilityRole="tablist">
         {(["sdt", "email"] as const).map((k) => (
-          <NhanMen key={k} onPress={() => { setCach(k); setDd(""); }} accessibilityRole="tab" accessibilityState={{ selected: cach === k }} muc="chip" sang
+          <NhanMen key={k} onPress={() => { setCach(k); setDd(""); setLoi(null); }} accessibilityRole="tab" accessibilityState={{ selected: cach === k }} muc="chip" sang
             style={[{ flex: 1, minHeight: 44, borderRadius: 17, alignItems: "center", justifyContent: "center" }, cach === k && { backgroundColor: M.the, ...KHOI.nho }]}>
             <Chu kieu="rat" co={14.5} mau={cach === k ? M.chinhInk : M.chu2}>{k === "sdt" ? "Số điện thoại" : "Email"}</Chu>
           </NhanMen>
         ))}
       </View>
       <View style={{ height: 56, borderRadius: 28, backgroundColor: M.xamSoft, boxShadow: BONG.lom, paddingHorizontal: 20, justifyContent: "center" }}>
-        <TextInput value={dd} onChangeText={(t) => setDd(cach === "sdt" ? catSdt(t) : t)} onFocus={() => setDangGo(true)}
+        <TextInput value={dd} onChangeText={(t) => { setLoi(null); setDd(cach === "sdt" ? catSdt(t) : t); }} onFocus={() => setDangGo(true)}
           onBlur={() => { setDangGo(false); if (cach === "sdt" && SDT.test(chuanSdt(dd))) setDd(soNhom(chuanSdt(dd))); }} placeholder={cach === "sdt" ? "0909 876 543" : "ten@email.com"} placeholderTextColor={M.chu3}
           keyboardType={cach === "sdt" ? "phone-pad" : "email-address"} autoCapitalize="none" autoComplete={cach === "sdt" ? "tel" : "email"}
           accessibilityLabel={cach === "sdt" ? "Số điện thoại người được mời" : "Email người được mời"}
           style={{ fontFamily: F.dam7, fontSize: 20, letterSpacing: 0.3, color: M.chu }} />
       </View>
       {saiDai ? <Chu kieu="dam" co={13} mau={M.loi} style={{ marginHorizontal: 8, marginTop: -4 }}>
-        {cach === "sdt" ? `Số điện thoại cần đúng 10 số, bắt đầu bằng 0 (đang có ${chuanSdt(dd).replace(/\D/g, "").length} số)` : "Email chưa đúng — ví dụ ten@email.com"}</Chu> : null}
+        {cach === "sdt" ? chuSdt : "Email chưa đúng — cần có @ và tên miền, ví dụ ten@email.com"}</Chu> : null}
+      {nhacGo ? <Chu co={13} mau={M.chu3} style={{ marginHorizontal: 8, marginTop: -4 }}>{`Cần đủ 10 số, bắt đầu bằng 0 (đang có ${soChuSo} số)`}</Chu> : null}
       {/* «Gọi là gì trong nhà?» không có trên thiết kế (thiết kế lấy tên từ danh bạ — «Chọn từ danh bạ» chưa làm) ⇒ giữ ô lõm nhỏ để có tên trên lời mời */}
       <View style={{ height: 50, borderRadius: 25, backgroundColor: M.xamSoft, boxShadow: BONG.lom, paddingHorizontal: 20, justifyContent: "center" }}>
         <TextInput value={ten} onChangeText={setTen} placeholder="Gọi là gì trong nhà? (Ba Tuấn, Bà nội…)" placeholderTextColor={M.chu3} maxLength={30}

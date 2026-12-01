@@ -5,7 +5,7 @@
 // bm3-duyet-canh-bao* đã xoá; cảnh báo từng cái vẫn mở từ Hôm nay).
 // #325 (bàn them-h60stad7@v10 = bm2-gia-dinh@v9 = them-99ji705p@v10): hàng lời mời và «Gửi lại» mở «Đã mời <tên>!» (data-toi them-hfd2drjy — «Huỷ lời mời» ở
 // màn đó); «Gửi lại» tạo link mới + mở hàng chia sẻ rồi sang màn đó. Icon «Quà con đổi bằng sao» = qua.webp như bàn.
-import { Pressable, Share, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { router } from "expo-router";
 import { bm } from "@/lib/api";
 import { canSuaMay } from "@/lib/trang-thai-may";
@@ -37,8 +37,7 @@ export default function CaiDat() {
   const guiLai = (m: LoiMoiCho) => moi.lam(async () => {
     const r = await bm.goi<{ chiaSe: { tieuDe: string; noiDung: string } }>(`thanh-vien/moi/${m.id}/gui-lai`, {});
     await tai();
-    Share.share({ title: r.chiaSe.tieuDe, message: r.chiaSe.noiDung }).catch(() => {});
-    moDaMoi(m);
+    router.push({ pathname: "/moi-nguoi-nha", params: { moi: m.id, nd: r.chiaSe.noiDung, td: r.chiaSe.tieuDe } });   // gửi Zalo / sao chép nằm ở màn «Đã mời»
   });
   const dongNguoi = (x: (typeof d.tv.ds)[number], i: number) => (
     <Dong key={x.id} dau={i === 0} tieu={x.ten} phu={x.laToi ? (x.laChuNha ? "Chủ nhà · tài khoản của bạn" : `${TEN_QUYEN[x.quyen]} · tài khoản của bạn`) : `${TEN_QUYEN[x.quyen]}${x.vaoLuc ? ` · từ ${ngayThang(x.vaoLuc)}` : ""}`}
