@@ -97,6 +97,16 @@ async function baoLoiMoiQuaPush(fam: string, nguoi: string, dinhDanh: string | n
   return n;
 }
 
+/** Số / email đã là người nhà (#877)? So theo dạng CHUẨN của định danh (không phân biệt +84 / 84 / dấu cách / hoa thường — dòng cũ do tay hoặc công cụ tạo
+ *  có thể lưu dạng khác), và với tài khoản Facebook / Google còn xét email đã liên kết (ba_me_mxh.email). */
+async function daLaNguoiNha(fam: string, dinhDanh: string) {
+  const ds = await q<{ ten: string; vai: string; dinh_danh: string; email: string[] }>(
+    `select p.ten, p.vai, p.dinh_danh, coalesce((select array_agg(m.email) from ba_me_mxh m where m.parent_id = p.id and m.email is not null), '{}') as email
+       from parents p where p.family_id = $1 and p.vai <> 'roi' order by p.created_at`, [fam]);
+  const x = ds.find((r) => chuanDinhDanh(r.dinh_danh) === dinhDanh || r.email.some((e) => chuanDinhDanh(e) === dinhDanh));
+  return x ? { ten: x.ten, quyen: TEN_VAI[quyenTuVai(x.vai) ?? "ba_me"] ?? "Ba Mẹ" } : null;
+}
+
 /** Ba Mẹ mời người nhà bằng SĐT / email ({dinhDanh, quyen, tenGoi}). Không có dinhDanh (app bản cũ) ⇒ lời mời chỉ qua link.
  *  Đã có lời mời chờ cho đúng SĐT / email đó ⇒ huỷ cái cũ, tạo cái mới (link cũ hết hiệu lực). → token (chỉ trả MỘT lần) + link. */
 export async function taoLoiMoi(bm: BaMe, b: { vai?: unknown; quyen?: unknown; tenGoi?: unknown; dinhDanh?: unknown }, goc: string) {
@@ -108,8 +118,8 @@ export async function taoLoiMoi(bm: BaMe, b: { vai?: unknown; quyen?: unknown; t
   if (b.dinhDanh !== undefined && b.dinhDanh !== null && String(b.dinhDanh).trim() !== "") {
     dinhDanh = chuanDinhDanh(b.dinhDanh);
     if (!dinhDanh) throw new LoiNghiepVu("dinh_danh_sai", "Nhập số điện thoại (10 số) hoặc email của người được mời");
-    if (await one(`select 1 from parents where family_id = $1 and dinh_danh = $2 and vai <> 'roi'`, [bm.family_id, dinhDanh]))
-      throw new LoiNghiepVu("da_trong_nha", "Người này đã ở trong nhà rồi", 409);
+    const nguoi = await daLaNguoiNha(bm.family_id, dinhDanh);
+    if (nguoi) throw new LoiNghiepVu("da_trong_nha", `${nguoi.ten ? `«${nguoi.ten}»` : "Người này"} đã ở trong nhà rồi (${nguoi.quyen}) — không cần mời lại`, 409);
   }
   const { ds, loiMoi } = await dsThanhVien(bm.family_id);
   if (ds.length >= THANH_VIEN_TOI_DA) throw new LoiNghiepVu("du_thanh_vien", `Gia đình đã đủ ${THANH_VIEN_TOI_DA} người lớn`, 409);
