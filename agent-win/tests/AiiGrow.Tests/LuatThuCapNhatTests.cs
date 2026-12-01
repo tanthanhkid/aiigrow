@@ -26,15 +26,17 @@ public class LuatThuCapNhatTests
     {
         var lan1 = LuatThuCapNhat.LanMoi(null, "0.2.34", T0);
         Assert.Equal(1, lan1.SoLan);
-        Assert.True(LuatThuCapNhat.DangNghi(lan1, "0.2.34", T0.AddMinutes(9)));
-        Assert.False(LuatThuCapNhat.DangNghi(lan1, "0.2.34", T0.AddMinutes(11)));     // trước đây: chặn tới T0 + 24 giờ
+        Assert.True(LuatThuCapNhat.DangNghi(lan1, "0.2.34", T0.AddMinutes(9), boCaiDaXong: true));
+        Assert.False(LuatThuCapNhat.DangNghi(lan1, "0.2.34", T0.AddMinutes(11), boCaiDaXong: true));
+        Assert.True(LuatThuCapNhat.DangNghi(lan1, "0.2.34", T0.AddMinutes(11)));      // chưa biết bộ cài xong ⇒ chờ hết ChoBoCai 30 phút, không giao bộ cài thứ hai
+        Assert.False(LuatThuCapNhat.DangNghi(lan1, "0.2.34", T0.AddMinutes(31)));     // trước đây: chặn tới T0 + 24 giờ
         var lan2 = LuatThuCapNhat.LanMoi(lan1, "0.2.34", T0.AddMinutes(11));
         Assert.Equal(2, lan2.SoLan);
-        Assert.True(LuatThuCapNhat.DangNghi(lan2, "0.2.34", T0.AddMinutes(11 + 29)));
-        Assert.False(LuatThuCapNhat.DangNghi(lan2, "0.2.34", T0.AddMinutes(11 + 31)));
+        Assert.True(LuatThuCapNhat.DangNghi(lan2, "0.2.34", T0.AddMinutes(11 + 29), boCaiDaXong: true));
+        Assert.False(LuatThuCapNhat.DangNghi(lan2, "0.2.34", T0.AddMinutes(11 + 31), boCaiDaXong: true));
         var lan3 = LuatThuCapNhat.LanMoi(lan2, "0.2.34", T0.AddHours(1));
-        Assert.True(LuatThuCapNhat.DangNghi(lan3, "0.2.34", T0.AddHours(1 + 3.9)));
-        Assert.False(LuatThuCapNhat.DangNghi(lan3, "0.2.34", T0.AddHours(1 + 4.1)));
+        Assert.True(LuatThuCapNhat.DangNghi(lan3, "0.2.34", T0.AddHours(1 + 3.9), boCaiDaXong: true));
+        Assert.False(LuatThuCapNhat.DangNghi(lan3, "0.2.34", T0.AddHours(1 + 4.1), boCaiDaXong: true));
         // bản khác ⇒ đếm lại từ đầu, không bị nghỉ
         Assert.False(LuatThuCapNhat.DangNghi(lan3, "0.2.35", T0.AddHours(2)));
         Assert.Equal(1, LuatThuCapNhat.LanMoi(lan3, "0.2.35", T0).SoLan);

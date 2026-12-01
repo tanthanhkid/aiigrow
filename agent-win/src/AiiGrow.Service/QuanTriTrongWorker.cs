@@ -47,7 +47,7 @@ public sealed class QuanTriTrongWorker : BackgroundService
         var cu = _rt.QuanTriTrong;
         _rt.QuanTriTrong = moi;
         // #857: mỗi lượt một dòng log (trước đây im lặng ~40 phút, không biết kiểm chạy chưa) — chỉ số lượng, không tên
-        _log.LogInformation("Kiểm tài khoản quản trị: {qt} quản trị đang bật, {trong} chưa có mật khẩu{dau}", _rt.TenQuanTri.Count, moi.Count, cu == null ? " (lượt đầu sau khi dịch vụ chạy)" : "");
+        _log.Log(cu == null || !cu.SequenceEqual(moi, StringComparer.Ordinal) ? LogLevel.Information : LogLevel.Debug, "Kiểm tài khoản quản trị: {qt} quản trị đang bật, {trong} chưa có mật khẩu{dau}", _rt.TenQuanTri.Count, moi.Count, cu == null ? " (lượt đầu sau khi dịch vụ chạy)" : "");
         if (cu == null || !cu.SequenceEqual(moi, StringComparer.Ordinal))
         {
             // tên tài khoản là dữ liệu máy Ba Mẹ — log cục bộ ghi số lượng, không ghi tên

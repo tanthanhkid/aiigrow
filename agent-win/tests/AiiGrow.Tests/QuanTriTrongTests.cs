@@ -96,7 +96,7 @@ public class QuanTriTrongTests
         Assert.Equal(new[] { "Moi" }, kq);
         Assert.True(QuanTriTrong.NhipDoc <= TimeSpan.FromMinutes(1));
         Assert.True(QuanTriTrong.ChoLuotDau <= TimeSpan.FromSeconds(10));
-        Assert.True(NhacQuanTriView.ChoPhienOn <= TimeSpan.FromMinutes(1));
+        Assert.True(NhacQuanTriView.ChoPhienOn <= TimeSpan.FromMinutes(2));
     }
 
     [Fact]

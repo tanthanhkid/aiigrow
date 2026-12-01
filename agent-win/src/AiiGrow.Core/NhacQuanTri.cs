@@ -15,9 +15,9 @@ public static class NhacQuanTriView
     public const string CaiDat = "ms-settings:signinoptions";
     /// <summary>Khay hỏi dịch vụ thưa (dịch vụ đọc 1 phút/lần).</summary>
     public static readonly TimeSpan NhipHoi = TimeSpan.FromSeconds(60);
-    /// <summary>Phiên phải «không phải của bé» liên tục chừng này mới hỏi (danh sách tài khoản dịch vụ đọc 2 phút/lần, danh sách quản trị 1 phút/lần — có thể cũ).</summary>
-    public static readonly TimeSpan ChoPhienOn = TimeSpan.FromMinutes(1);
-    /// <summary>«Đặt mật khẩu» / «Để sau» / × ⇒ nhắc lại sau chừng này (danh sách đổi thì nhắc ngay; đặt xong thì dịch vụ báo rỗng trong ≤5 phút, thẻ thôi hiện).
+    /// <summary>Phiên phải «không phải của bé» liên tục chừng này mới hỏi (danh sách tài khoản dịch vụ đọc 2 phút/lần, danh sách quản trị 1 phút/lần; chờ 2 lượt để không nháy khi chuyển người dùng — có thể cũ).</summary>
+    public static readonly TimeSpan ChoPhienOn = TimeSpan.FromMinutes(2);
+    /// <summary>«Đặt mật khẩu» / «Để sau» / × ⇒ nhắc lại sau chừng này (danh sách đổi thì nhắc ngay; đặt xong thì dịch vụ báo rỗng trong ≤5 phút (kiểm lại tài khoản đang trống 5 phút/lần), thẻ thôi hiện).
     /// Không hoãn ngắn sau «Đặt mật khẩu»: Settings chỉ đặt được cho tài khoản đang đăng nhập, thẻ nhắc tài khoản khác sẽ nháy lại liên tục.</summary>
     public static readonly TimeSpan Hoan = TimeSpan.FromHours(4);
 

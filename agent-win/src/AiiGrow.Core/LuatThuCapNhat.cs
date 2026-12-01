@@ -46,7 +46,9 @@ public static class LuatThuCapNhat
         if (tuoi < TimeSpan.Zero) return false;
         if (t.ChanCung) return tuoi < ChanCung;
         if (epHoi && boCaiDaXong) return false;
-        return tuoi < (epHoi ? ChoBoCai : Nghi(t.SoLan));
+        if (epHoi) return tuoi < ChoBoCai;
+        // chưa biết bộ cài lượt trước đã xong ⇒ vẫn có thể đang chạy (trần 30 phút): không giao bộ cài thứ hai song song
+        return tuoi < (boCaiDaXong ? Nghi(t.SoLan) : TimeSpan.FromTicks(Math.Max(Nghi(t.SoLan).Ticks, ChoBoCai.Ticks)));
     }
 
     /// <summary>Còn bao lâu hết nghỉ (tối thiểu 1 phút) — vòng kiểm thức đúng lúc hết nghỉ, không hỏi manifest mỗi 15 phút suốt 24 giờ.</summary>
