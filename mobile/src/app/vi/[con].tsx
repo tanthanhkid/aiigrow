@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, View } from "react-native";
-import { bm, type Diem, type Qua } from "@/lib/api";
+import { bm, LoiApi, type Diem, type Qua } from "@/lib/api";
 import { KHOI } from "@/lib/clay";
 import { BangTruot, BaoLoi, ChoTai, ChonMot, Chu, Icon3D, M, Man, Nhan, Nut, ONhap, Rob, The, useHoanTac, useLam, useTai } from "@/lib/ui";
 import { OLomIcon } from "@/lib/ui-viec";
@@ -85,6 +85,8 @@ export default function ViSao() {
   const [dau, setDau] = useState<1 | -1>(1);
   const [so, setSo] = useState("10");
   const [lyDo, setLyDo] = useState("");
+  const [phat, setPhat] = useState<Qua | null>(null);   // #887: bảng xác nhận «Phát quà»
+  const [loiPhat, setLoiPhat] = useState<string | null>(null);
   const { lam, loi: loiLam, dangChay } = useLam();
   const { bao, noi } = useHoanTac();
   if (!d) return <Man lui={{ chu: "Việc & quà" }} tieu="Ví sao"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
@@ -98,6 +100,22 @@ export default function ViSao() {
     bao(`Đã ${dau > 0 ? "cộng" : "trừ"} ${so} sao cho ${d.ten}`);
     setLyDo("");
     await tai();
+  });
+  const daTrao = (id: string) => lam(async () => { await bm.goi(`phieu/${id}/xac-nhan`, {}); bao("Đã trao quà"); await tai(); });
+  const ungPhat = phat ? Math.max(0, phat.diem - sao) : 0;
+  const xacNhanPhat = () => lam(async () => {
+    if (!phat) return;
+    try {
+      const r = await bm.goi<{ phieu: string; ung: number }>(`qua/${phat.id}/phat`, { con });
+      const ten = tenVoucher(phat.ten);
+      setPhat(null);
+      bao(`Đã phát ${ten} cho ${d.ten}${r.ung > 0 ? ` · ứng ${soVN(r.ung)} sao` : ""}`, () => { void lam(async () => { await bm.goi(`phieu/${r.phieu}/huy`, {}); await tai(); }); });
+      await tai();
+    } catch (e) {
+      if (e instanceof LoiApi && e.ma === "het_hang") { setLoiPhat("Quà này đã hết"); return; }
+      if (e instanceof LoiApi && e.ma === "voucher_can_thanh_toan") { setLoiPhat("Voucher AiiCafe chưa phát luôn được — con đổi bằng sao như thường nhé"); return; }
+      throw e;
+    }
   });
   return (
     <Man lui={{ chu: "Việc & quà" }} tieu={`Ví sao của ${d.ten}`} noi={noi} tai={tai}
@@ -134,16 +152,26 @@ export default function ViSao() {
         {d.baMe ? <View style={{ flex: 1 }}><Nut chu="Tặng sao" rong bam={() => setVayTang("tang")} /></View> : null}
       </View>
 
-      <TieuMuc chu="Con đổi sao lấy quà" phai={{ chu: d.baMe ? "Sửa quà ›" : "Quà ›", bam: () => router.push({ pathname: "/vi/qua", params: { con, tab: "nha" } }) }} />
+      {/* #887 (bàn them-1akngbxb v9): «Phát quà cho con» — Ba Mẹ phát ngay, không cần máy của con; thiếu sao thì ứng trước (một giao dịch ở máy chủ) */}
+      <TieuMuc chu="Phát quà cho con" phai={{ chu: d.baMe ? "Sửa quà ›" : "Quà ›", bam: () => router.push({ pathname: "/vi/qua", params: { con, tab: "nha" } }) }} />
+      {d.baMe ? <Chu co={13.5} mau={M.chu2} style={{ marginTop: -4 }}>
+        {"Đủ sao thì trừ sao. "}<Chu kieu="dam" co={13.5} mau={M.chu}>Thiếu thì Ba Mẹ ứng trước</Chu>{", con trả bằng sao nhiệm vụ."}</Chu> : null}
       <The>
-        {d.phieu.map((p, i) => (
-          <HangViec key={p.id} dau={i === 0} trai={<OLomIcon ic={icQua({ loai: p.loai, ten: p.ten }) as TenIcon} />} tieu={tenVoucher(p.ten)} phu={`Đã đổi ${p.diem} sao`} phai={<Nhan loai="canh" chu="Chờ Ba Mẹ trao" />}
-            bam={() => router.push("/diem-qua" as never)} />
-        ))}
-        {d.qua.filter((q) => !d.phieu.some((p) => tenVoucher(p.ten) === tenVoucher(q.ten))).map((q, i) => (
-          <HangViec key={q.id} dau={!d.phieu.length && i === 0} trai={<OLomIcon ic={icQua(q) as TenIcon} />} tieu={tenVoucher(q.ten)}
-            phu={sao >= q.diem ? `Cần ${q.diem} sao · con tự đổi trên máy` : `Cần ${q.diem} sao · còn thiếu ${soVN(q.diem - sao)}`}
-            phai={<Nhan loai={sao >= q.diem ? "ok" : "xam"} chu={sao >= q.diem ? "Đủ sao" : "Chưa đủ"} />} />
+        {d.qua.map((q, i) => {
+          const cho = d.phieu.find((p) => tenVoucher(p.ten) === tenVoucher(q.ten));
+          const ung = Math.max(0, q.diem - sao);
+          const phuQua = cho ? "Con đã đổi · chờ trao" : ung > 0 ? `${soVN(q.diem)} sao · ứng ${soVN(ung)}` : `${soVN(q.diem)} sao`;
+          return (
+            <HangViec key={q.id} dau={i === 0} trai={<OLomIcon ic={icQua(q) as TenIcon} />} tieu={tenVoucher(q.ten)} phu={phuQua}
+              phai={!d.baMe ? (cho ? <Nhan loai="canh" chu="Chờ Ba Mẹ trao" /> : undefined)
+                : cho ? <Nut chu="Đã trao" ic="tick" loai="ngoc" nho dangChay={dangChay} bam={() => daTrao(cho.id)} />
+                : q.loai === "voucher" ? <Nhan loai="xam" chu="Con tự đổi" />
+                : <Nut chu="Phát quà" ic="qua" loai="chinh" nho bam={() => { setLoiPhat(null); setPhat(q); }} />} />
+          );
+        })}
+        {d.phieu.filter((p) => !d.qua.some((q) => tenVoucher(q.ten) === tenVoucher(p.ten))).map((p, i) => (
+          <HangViec key={p.id} dau={!d.qua.length && i === 0} trai={<OLomIcon ic={icQua({ loai: p.loai, ten: p.ten }) as TenIcon} />} tieu={tenVoucher(p.ten)} phu="Con đã đổi · chờ trao"
+            phai={d.baMe ? <Nut chu="Đã trao" ic="tick" loai="ngoc" nho dangChay={dangChay} bam={() => daTrao(p.id)} /> : <Nhan loai="canh" chu="Chờ Ba Mẹ trao" />} />
         ))}
         {!d.phieu.length && !d.qua.length ? <Chu co={14} mau={M.chu2}>Chưa có quà nào. Thêm quà để con có mục tiêu.</Chu> : null}
       </The>
@@ -158,6 +186,15 @@ export default function ViSao() {
       <BangChoVay mo={vayTang !== null} dong={() => setVayTang(null)} con={con} ten={d.ten} choTang={d.baMe} tabDau={vayTang ?? "vay"}
         xong={(k) => { tai(); router.push({ pathname: "/yeu-cau/xong", params: thamSoXongVay({ ...k, ten: d.ten, con }) } as never); }}
         tangXong={(k) => { bao(`Đã tặng ${d.ten} ${soVN(k.soSao)} sao${k.traNo > 0 ? ` · ${soVN(k.traNo)} sao trả nợ trước` : ""}`); tai(); }} />
+      <BangTruot mo={phat !== null} dong={() => setPhat(null)} tieu={phat ? `Phát ${tenVoucher(phat.ten)} cho ${d.ten}?` : ""}>
+        <Chu co={14.5} mau={M.chu2}>
+          {ungPhat > 0 ? `${d.ten} còn ${soVN(sao)} sao, quà ${soVN(phat?.diem ?? 0)} sao. Ba Mẹ ứng trước ${soVN(ungPhat)} sao, con trả bằng sao nhiệm vụ.`
+            : `Trừ ${soVN(phat?.diem ?? 0)} sao của ${d.ten}. Quà ghi là đã trao.`}
+        </Chu>
+        <BaoLoi loi={loiPhat ?? loiLam} />
+        <Nut chu={ungPhat > 0 ? `Phát quà · ứng ${soVN(ungPhat)}` : "Phát quà"} rong dangChay={dangChay} bam={xacNhanPhat} />
+        <Nut chu="Thôi" loai="ma" rong bam={() => setPhat(null)} />
+      </BangTruot>
       <BangTruot mo={mo} dong={() => setMo(false)} tieu={`Điều chỉnh sao của ${d.ten}`}>
         <ChonMot ds={[{ gia: 1 as const, chu: "Cộng sao" }, { gia: -1 as const, chu: "Trừ sao" }]} gia={dau} doi={setDau} />
         <View style={{ flexDirection: "row", gap: 10 }}>

@@ -1370,8 +1370,14 @@ await kichBan("Ví sao: số sao = phút chơi, quà đủ / thiếu sao, Ba M�
   await di("/vi/c1");
   xet(await doi("155 sao"), "ví hiện số sao");
   xet(await doi("= 155 phút chơi"), "đổi ra phút theo tỷ lệ 10 sao = 10 phút");
-  xet(await doi("Cần 50 sao · con tự đổi trên máy") && await doi("Đủ sao"), "quà đủ sao");
-  xet(await doi("Cần 300 sao · còn thiếu 145"), "quà còn thiếu đúng số sao");
+  xet(await doi("Phát quà cho con"), "mục «Phát quà cho con» (#887)");
+  xet(await doi("50 sao") && !/Chưa đủ/.test(await chu()), "quà đủ sao: «50 sao», không còn nhãn «Chưa đủ»");
+  xet(await doi("300 sao · ứng 145"), "quà thiếu sao: «300 sao · ứng 145»");
+  for (const k of ["q1", "q2", "q3"]) kb[`POST qua/${k}/phat`] = { ok: true, phieu: "ph-moi", trangThai: "da_trao", saoTru: 50, ung: 0 };
+  await bam("Phát quà");
+  xet(await doi("Thôi") && (await chu()).includes("Phát quà"), "bấm «Phát quà» ⇒ bảng xác nhận một bước");
+  await bam("Phát quà");
+  xet(await choGoi((x) => /^qua\/q\d\/phat$/.test(x.d) && x.m === "POST" && x.body?.con === "c1"), "xác nhận ⇒ POST qua/:id/phat {con}");
   xet(!/điểm|voucher|AiiCafe/i.test(await chu()), "không còn chữ điểm / phiếu AiiCafe");
   await bam("± Điều chỉnh");
   xet(await doi(`Điều chỉnh sao của ${KEN}`), "mở bảng điều chỉnh");

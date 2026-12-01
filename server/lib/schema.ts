@@ -511,6 +511,10 @@ export const SCHEMA_M4B = [
   `alter table submissions add column if not exists loi_nhan text`,
   // redemptions.phut: số phút của quà «Thêm N phút chơi» chốt LÚC ĐỔI (Ba Mẹ sửa / xoá quà sau đó không đổi phần Con đã đổi).
   `alter table redemptions add column if not exists phut int`,
+  // #887 «Phát quà cho con»: Ba Mẹ phát (phiếu ra thẳng da_trao) · số sao ứng (vay) kèm phiếu · id dòng vay — huỷ phiếu hoàn sao + gỡ đúng phần vay đó
+  `alter table redemptions add column if not exists ba_me_phat boolean not null default false`,
+  `alter table redemptions add column if not exists ung_sao int not null default 0`,
+  `alter table redemptions add column if not exists vay_id text`,
   // 14/11 «Bảo Anh đã dùng gì» (hom-nay-dung.ts): lúc THẤY LẦN ĐẦU app / trang trong ngày (dòng mới ⇒ now(); cập nhật không đổi) — giờ bắt đầu gần đúng.
   // Thêm cột KHÔNG default rồi mới đặt default: dòng cũ để null (không biết giờ) thay vì nhận giờ chạy migration.
   `alter table usage add column if not exists dau_luc timestamptz`,
