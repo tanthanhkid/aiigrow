@@ -152,3 +152,24 @@ test("#903 ca 2: hai máy chơi SONG SONG vẫn không trừ đôi; nối tiếp
   assert.equal(so.daChoi, 10);   // 5 + 20″ + 4′48″ = 10 phút 8 giây ⇒ 10 phút trọn
   assert.equal(so.sao, 50);
 });
+
+test("#903: phút chơi mà KHÔNG trừ được sao (hết sao lúc báo bù) vẫn ăn vào giới hạn ngày", async () => {
+  const n = await nha(5, 30);
+  const t0 = VN("2026-12-01T09:00:13");
+  await ss.truPhutChoi(n.con, 40, sauGiay(t0, 2400), { muc: "roblox.exe", may: n.mayId });   // báo bù 40 phút, chỉ có 5 sao để trừ
+  await ss.choVay(n.fam, n.con, 30, n.bm, { mucDich: "choi" }, undefined, sauGiay(t0, 2460));
+  const qy = await qg.quyHomNay(n.con, sauGiay(t0, 2470));
+  assert.deepEqual([qy.phutTruHomNay, qy.gioiHan.ngayPhut, qy.gioiHan.daChoi, qy.gioiHan.conNgay, qy.conPhut], [5, 60, 40, 20, 20]);
+});
+
+test("#903: lượt và giới hạn ngày hết gần như cùng lúc ⇒ lý do là hết ngày, không báo «nghỉ, chơi tiếp lúc…»", async () => {
+  const n = await nha(100, 30);
+  await qg.luuGioiHan(n.fam, n.con, { gioiHanNgayThuong: 30, gioiHanCuoiTuan: 30, phutMoiLuot: 15 }, n.bm);
+  const t0 = VN("2026-12-01T15:00:05");
+  for (let i = 1; i <= 15; i++) await ss.truPhutChoi(n.con, 1, sauGiay(t0, i * 60), { muc: "roblox.exe", may: n.mayId });
+  const t1 = sauGiay(t0, 30 * 60);                                                           // nghỉ đủ 15 phút, lượt 2
+  for (let i = 1; i <= 14; i++) await ss.truPhutChoi(n.con, 1, sauGiay(t1, i * 60), { muc: "roblox.exe", may: n.mayId });
+  await ss.truPhutChoi(n.con, 0.5, sauGiay(t1, 870), { muc: "roblox.exe", may: n.mayId });   // 29,5 phút: lượt còn 0,5 ⇒ nghỉ; ngày còn 0,5
+  const qy = await qg.quyHomNay(n.con, sauGiay(t1, 875));
+  assert.deepEqual([qy.phutTruHomNay, qy.gioiHan.lyDoKhoa, qy.gioiHan.hetNgay, qy.conPhut], [29, "het_gio_ngay", true, 0]);
+});

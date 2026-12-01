@@ -13,16 +13,22 @@ public class QuaTuChoiHoanTacTests
         // #903 (01/12): hộp «Ba Mẹ đã trao quà!» mở lúc còn 0 sao rồi đứng yên «Còn 0 sao» dù sau đó Con có 44 sao
         Assert.Equal("Còn 0 sao · làm nhiệm vụ để có thêm", AppConView.ConSao(0));
         Assert.Equal("Còn 44 sao", AppConView.ConSao(44));
-        var s = new SaoSong();
+        var s = new SaoSong(0);
         Assert.Null(s.Doi(0));        // lượt đầu: chỉ ghi mốc — không đè số của tổng quan vừa tải lúc mở
         Assert.Null(s.Doi(0));        // chưa đổi
         Assert.Equal(44, s.Doi(44));  // Ba Mẹ cho vay / tặng ⇒ ghi lại «Còn 44 sao»
         Assert.Null(s.Doi(44));
         Assert.Equal(43, s.Doi(43));  // chơi trừ 1 sao
-        // khay còn giữ số CŨ lúc mở (44, tổng quan mới đã là 0) ⇒ mốc 44, tới khi dịch vụ đồng bộ ra 0 mới ghi lại
-        var cu = new SaoSong();
+        // khay còn giữ số CŨ lúc mở (44, tổng quan mới đã là 0) ⇒ mốc 44, hộp giữ «Còn 0 sao»; dịch vụ đồng bộ ra 0 ⇒ không có gì phải ghi lại
+        var cu = new SaoSong(0);
         Assert.Null(cu.Doi(44));
-        Assert.Equal(0, cu.Doi(0));
+        Assert.Null(cu.Doi(0));
+        Assert.Equal(15, cu.Doi(15));
+        // khay cũ 30, hộp hiện 0, Ba Mẹ cho vay 30 trước lượt đồng bộ kế ⇒ số khay đứng ở 30 = mốc; quá LuotTin lượt thì tin số khay
+        var dung = new SaoSong(0);
+        for (var i = 1; i < SaoSong.LuotTin; i++) Assert.Null(dung.Doi(30));
+        Assert.Equal(30, dung.Doi(30));
+        Assert.Null(dung.Doi(30));
     }
 
     [Fact]

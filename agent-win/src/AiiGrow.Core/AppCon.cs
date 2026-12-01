@@ -330,17 +330,26 @@ public static class AppConView
 }
 
 /// <summary>#903: số sao «sống» của một hộp đang mở. Hộp «Ba Mẹ đã trao quà!» ghi «Còn N sao» theo tổng quan tải LÚC MỞ rồi đứng yên — Con chưa bấm
-/// mà Ba Mẹ cho vay / tặng sao, duyệt việc thì hộp vẫn «Còn 0 sao». Khay đưa số sao khả dụng của trạng thái dịch vụ vào <see cref="Doi"/> mỗi lượt:
-/// lượt đầu chỉ ghi mốc (số của khay có thể CŨ hơn tổng quan vừa tải nên không đè lên số lúc mở); từ lượt sau, số khác mốc ⇒ trả số mới để ghi lại dòng.</summary>
+/// mà Ba Mẹ cho vay / tặng sao, duyệt việc thì hộp vẫn «Còn 0 sao». Khay đưa số sao khả dụng của trạng thái dịch vụ vào <see cref="Doi"/> mỗi lượt
+/// (3 giây): lượt đầu chỉ ghi mốc (số của khay có thể CŨ hơn tổng quan vừa tải nên không đè lên số lúc mở); số khay khác mốc ⇒ ghi lại theo số mới;
+/// quá <see cref="LuotTin"/> lượt (dịch vụ chắc chắn đã đồng bộ lại) mà số khay vẫn khác số đang hiện ⇒ cũng ghi lại.</summary>
 public sealed class SaoSong
 {
+    /// <summary>Số lượt trạng thái (3 giây / lượt) sau đó số của khay được tin hơn số lúc mở: 60 lượt = 3 phút, dài hơn nhịp đồng bộ chậm nhất (120 giây).</summary>
+    public const int LuotTin = 60;
+    private int _hien;
     private int? _moc;
+    private int _luot;
+    public SaoSong(int dangHien) => _hien = dangHien;
     /// <summary>→ số sao cần ghi lại, hoặc null khi chưa có gì đổi.</summary>
     public int? Doi(int saoKhay)
     {
+        _luot++;
         if (_moc is not int moc) { _moc = saoKhay; return null; }
-        if (saoKhay == moc) return null;
+        if (saoKhay == moc && (_luot < LuotTin || saoKhay == _hien)) return null;
         _moc = saoKhay;
+        if (saoKhay == _hien) return null;
+        _hien = saoKhay;
         return saoKhay;
     }
 }

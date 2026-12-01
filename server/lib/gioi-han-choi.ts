@@ -121,7 +121,7 @@ export function tinhLuot(doan: DoanChoi[], moLai: Date[], luot: number, now: Dat
 }
 
 /** Trạng thái giới hạn của Con lúc `now`. Phút đã chơi hôm nay = sao đã trừ vì chơi hôm nay (sổ `points` loại `choi` — phút trọn, KHÔNG gồm phút
- *  lúc «Mở hết»); lượt / nghỉ tính trên đồng hồ máy chủ (choi_tru). Ba truy vấn chạy song song. */
+ *  lúc «Mở hết»); lượt / nghỉ tính trên đồng hồ máy chủ (choi_tru). Bốn truy vấn chạy song song. */
 export async function gioiHanCua(t: Q, con: string, cfg: Record<string, unknown> | null | undefined, tz: string,
   o: { moHet: boolean }, now = new Date()): Promise<GioiHanChoi> {
   const c = cauHinhCua(cfg);
@@ -134,7 +134,7 @@ export async function gioiHanCua(t: Q, con: string, cfg: Record<string, unknown>
   if (o.moHet || (!goc && !c.moiLuot)) return khong;
   const dau = dauNgayUtc(g.ngay, tz);
   const tuLuot = new Date(now.getTime() - Math.max(c.moiLuot * 4, 180) * 60_000);
-  const [vay, doanRaw, ngay] = await Promise.all([
+  const [vay, doanRaw, ngay, dhNgay] = await Promise.all([
     // sao Ba Mẹ cho vay (trừ vay ĐỔI QUÀ — points.muc_dich; dòng hoàn tác «hoan:<id>» theo mục đích của khoản gốc) — cộng vào giới hạn hôm nay + kết thúc nghỉ
     t<{ delta: number; created_at: Date }>(
       `select p.delta, p.created_at from points p left join points g on p.ref like 'hoan:%' and g.id = substr(p.ref, 6)
@@ -145,8 +145,13 @@ export async function gioiHanCua(t: Q, con: string, cfg: Record<string, unknown>
     // #903: «đã chơi hôm nay» của giới hạn ngày = SAO ĐÃ TRỪ vì chơi hôm nay (sổ `points` loại `choi`, phút trọn) — CÙNG câu đếm với bộ số
     // (so-sao › SQL_TRANG_THAI_SAO / phutDaTruHomNay), không còn cộng phút lẻ của choi_tru rồi làm tròn riêng (lệch 1 phút với «đã chơi»)
     t<{ p: number }>(`select coalesce(-sum(delta), 0)::int as p from points where child_id = $1 and loai = 'choi' and created_at >= $2`, [con, dau]),
+    // phút theo đồng hồ máy chủ hôm nay (số lẻ) — chỉ để bắt hai ca sổ sao không phản ánh: chơi mà KHÔNG trừ được sao, và phút cuối của ngày
+    t<{ p: number }>(`select coalesce(sum(phut), 0)::real as p from choi_tru where child_id = $1 and luc > $2 and luc <= $3`, [con, dau, now]),
   ]);
-  const daChoi = Math.max(0, Number(ngay[0]?.p ?? 0));
+  const saoTru = Math.max(0, Number(ngay[0]?.p ?? 0)), dongHo = Math.max(0, Number(dhNgay[0]?.p ?? 0));
+  // bình thường đồng hồ và sổ chỉ lệch phần phút đang dở (< 1) hoặc phần lẻ mang từ hôm qua ⇒ lấy số sao (khớp «đã chơi»). Đồng hồ vượt sổ từ
+  // 2 phút trở lên = có phút chơi không trừ được sao (hết sao lúc báo bù…) ⇒ giới hạn ngày vẫn tính các phút đó, theo phút trọn của đồng hồ.
+  const daChoi = Math.floor(dongHo + 1e-6) - saoTru >= 2 ? Math.floor(dongHo + 1e-6) : saoTru;
   const themHomNay = Math.max(0, vay.filter((v) => new Date(v.created_at) >= dau).reduce((s, v) => s + Number(v.delta), 0));
   const ngayPhut = goc ? goc + themHomNay : null;
   const conNgay = ngayPhut !== null ? conGioiHanNgay(ngayPhut, daChoi) : null;   // quy tắc làm tròn duy nhất (quy-doi-sao.ts)
@@ -155,7 +160,9 @@ export async function gioiHanCua(t: Q, con: string, cfg: Record<string, unknown>
     const doan = doanRaw.map((r) => ({ luc: new Date(r.luc), phut: Number(r.phut) }));
     l = tinhLuot(doan, vay.filter((v) => Number(v.delta) > 0).map((v) => new Date(v.created_at)), c.moiLuot, now);
   }
-  const hetNgay = conNgay !== null && conNgay <= 0;         // đã trừ đủ số sao của giới hạn ngày (phút trọn) ⇒ hết
+  // đã trừ đủ số sao của giới hạn ngày (phút trọn) ⇒ hết. Lượt và ngày hết gần như cùng lúc (đang nghỉ mà ngày chỉ còn phút đang dở, < 1 phút
+  // theo đồng hồ) ⇒ cũng là hết ngày: không báo «nghỉ, chơi tiếp lúc HH:MM» để rồi nghỉ xong chơi được vài giây.
+  const hetNgay = conNgay !== null && (conNgay <= 0 || (l.dangNghi && ngayPhut! - dongHo < 1 - 1e-6));
   const lyDoKhoa = hetNgay ? "het_gio_ngay" as const : l.dangNghi ? "dang_nghi" as const : null;
   const phutToiDa = lyDoKhoa ? 0 : conNgay === null && l.conLuot === null ? null : Math.min(conNgay ?? Infinity, l.conLuot ?? Infinity);
   const nghiDenGio = l.nghiDen ? hhmm(l.nghiDen, tz) : null;
