@@ -1406,7 +1406,8 @@ await kichBan("Người được mời mở link ⇒ thấy nhà mời ⇒ số 
 await kichBan("#928 Nhận lời mời khi đã có nhà: xem trước số bé / máy, mặc định «Không nhận» ⇒ từ chối, nhà giữ nguyên", async () => {
   await di("/moi/vao?ma=ABCD2345");
   xet(await doi("Nhà của bạn đang có 1 bé, 1 máy"), "xem trước số bé, số máy");
-  xet(await coChon('[role="radio"][aria-checked="true"]') && await doi("Không nhận, ở lại nhà của tôi"), "mặc định «Không nhận»");
+  // mặc định «Không nhận»: chữ có ở ô chọn VÀ trên nút chính (nút chỉ ghi vậy khi đang chọn «Không nhận»)
+  xet(await doi("Không nhận, ở lại nhà của tôi") && await js(`document.body.innerText.split("Không nhận, ở lại nhà của tôi").length - 1 >= 2`), "mặc định «Không nhận»");
   await bam("Không nhận, ở lại nhà của tôi");
   xet(await choGoi((x) => x.d === "moi/tu-choi" && x.body?.ma === "ABCD2345"), "POST moi/tu-choi");
   xet(!nhatKy.some((x) => x.d === "moi/nhan"), "không nhận lời mời");
