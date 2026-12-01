@@ -222,8 +222,9 @@ public sealed class AgentWorker : BackgroundService
             try
             {
                 KhoiDongTrongPhien.Chay(k.Phien, khay, "--chay-lai");   // Program.ThamSoChayLai của khay
+                // pid có thể đã về tay tiến trình khác (khay cũ vừa tự thoát) ⇒ kiểm lại đúng là khay cũ «.cu-» rồi mới kết thúc
                 using (var p = System.Diagnostics.Process.GetProcessById(k.Pid))
-                    if (p.ProcessName.StartsWith(MotBanKhay.TienToTienTrinh, StringComparison.OrdinalIgnoreCase)) { p.Kill(); p.WaitForExit(3000); }
+                    if (ThayKhayCu.LaCu(new KhayDangChay(p.Id, p.SessionId, SessionHelper.ImagePath(p.Id), p.ProcessName), khay)) { p.Kill(); p.WaitForExit(3000); }
                 _log.LogInformation("#777 Khay cũ (pid {pid}, phiên {phien}, {anh}) chưa tự chạy lại sau cập nhật — đã bật khay bản mới và kết thúc khay cũ", k.Pid, k.Phien, k.Anh);
             }
             catch (ArgumentException) { }   // khay cũ vừa tự thoát

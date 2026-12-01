@@ -36,6 +36,8 @@ public class TrangChanViTests
     // đã sang trang chặn tiếng Việt / trang khác / tab khác ⇒ không gõ lại
     [InlineData("AiiGrow · Trang tiktok.com chưa được mở - Microsoft Edge", "tiktok.com", false)]
     [InlineData("YouTube - Microsoft Edge", "tiktok.com", false)]
+    [InlineData("tiktok.com - Google Search - Google Chrome", "tiktok.com", false)]
+    [InlineData("tiktok.com - Tìm trên Google - Cốc Cốc", "tiktok.com", false)]
     [InlineData("nottiktok.com - Microsoft Edge", "tiktok.com", false)]
     [InlineData("", "tiktok.com", false)]
     [InlineData("tiktok.com - Microsoft Edge", "", false)]

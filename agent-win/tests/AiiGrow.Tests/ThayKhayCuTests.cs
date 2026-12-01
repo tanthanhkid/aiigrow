@@ -58,6 +58,7 @@ public class ThayKhayCuTests
         Assert.Single(t.CanThay(lan1 + ThayKhayCu.ThuLaiSau, ds, Khay));
         Assert.Empty(t.CanThay(lan1 + TimeSpan.FromMinutes(5), ds, Khay, dangGo: true));
         Assert.Empty(t.CanThay(lan1 + TimeSpan.FromMinutes(6), ds, Khay, khoa: true));   // màn khoá do khay cũ vẽ ⇒ hoãn
-        Assert.Single(t.CanThay(lan1 + TimeSpan.FromMinutes(7), ds, Khay));              // mở khoá ⇒ thay ngay
+        Assert.Single(t.CanThay(lan1 + TimeSpan.FromMinutes(7), ds, Khay));              // mở khoá ⇒ thay ngay (lần 3)
+        Assert.Empty(t.CanThay(lan1 + TimeSpan.FromMinutes(8), ds, Khay));               // quá ToiDaLan ⇒ thôi
     }
 }

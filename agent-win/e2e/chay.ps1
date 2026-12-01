@@ -701,6 +701,7 @@ KichBan 'KB7b' "Tự cập nhật qua ban-moi lên $BanMoi2" {
       if (-not ('E2E.Ntdll' -as [type])) { Add-Type -Namespace E2E -Name Ntdll -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr h);' }
       $st = [E2E.Ntdll]::NtSuspendProcess((Get-Process -Id $idKhayCu).Handle)
       Log "7.12 khay cũ pid $idKhayCu (phiên $phienToi) đã tạm dừng (NTSTATUS $st)"
+      $Chung.KhayTamDung = $idKhayCu   # KB7b dừng giữa chừng ⇒ KB9 kết thúc khay này
     } catch { Log "7.12 tạm dừng khay lỗi: $($_.Exception.Message)"; $idKhayCu = $null }
   }
   $m = @{ version = $BanMoi2; url = "https://127.0.0.1:$CONG_TEP/$($Chung.TenTepMoi2)"; sha256 = $Chung.ShaMoi2 }
@@ -728,10 +729,11 @@ KichBan 'KB7b' "Tự cập nhật qua ban-moi lên $BanMoi2" {
     $moi = Cho { if (-not (Get-Process -Id $idKhayCu -ErrorAction SilentlyContinue)) { @(Get-Process -Name 'AiiGrow.Tray*' -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $phienToi -and $_.Id -ne $idKhayCu }) | Select-Object -First 1 } } 90 2
     $giay = if ($moi -and $svcLuc) { ($moi.StartTime - $svcLuc).TotalSeconds } else { $null }
     $conCu = [bool](Get-Process -Id $idKhayCu -ErrorAction SilentlyContinue)
-    Dat '7.12' 'Khay cũ không tự chạy lại ⇒ dịch vụ mới bật khay mới ≤30 giây, khay cũ đã thoát' ($moi -and -not $conCu -and $null -ne $giay -and $giay -le 30) ("khay mới pid {0} lên sau {1} giây kể từ lúc dịch vụ mới chạy ({2}) · khay cũ còn: {3} · {4}" -f $moi.Id, $(if ($null -ne $giay) { '{0:N1}' -f $giay } else { '?' }), $svcLuc, $conCu, ((Select-String -Path (Join-Path $DataDir '*.log') -Pattern '#777' -ErrorAction SilentlyContinue | Select-Object -Last 1).Line))
+    Dat '7.12' 'Khay cũ không tự chạy lại ⇒ dịch vụ mới bật khay mới ≤30 giây, khay cũ đã thoát' ($moi -and -not $conCu -and $null -ne $giay -and $giay -ge 0 -and $giay -le 30) ("khay mới pid {0} lên sau {1} giây kể từ lúc dịch vụ mới chạy ({2}) · khay cũ còn: {3} · {4}" -f $moi.Id, $(if ($null -ne $giay) { '{0:N1}' -f $giay } else { '?' }), $svcLuc, $conCu, ((Select-String -Path (Join-Path $DataDir '*.log') -Pattern '#777' -ErrorAction SilentlyContinue | Select-Object -Last 1).Line))
     if ($conCu) { try { Stop-Process -Id $idKhayCu -Force } catch { } }
   } elseif (-not $idKhayCu) { Bo '7.12' 'Khay mới lên ≤30 giây sau cập nhật' 'không có / không tạm dừng được khay trong phiên của harness' }
   else { Bo '7.12' 'Khay mới lên ≤30 giây sau cập nhật' 'dịch vụ không lên bản mới (xem 7.8)'; try { Stop-Process -Id $idKhayCu -Force -ErrorAction SilentlyContinue } catch { } }
+  $Chung.KhayTamDung = $null
   $tv = Get-ScheduledTask -TaskName 'AiiGrowCapNhat' -ErrorAction SilentlyContinue
   Log ("tác vụ AiiGrowCapNhat: {0} · kết quả lần chạy cuối {1}" -f $tv.State, ($tv | Get-ScheduledTaskInfo -ErrorAction SilentlyContinue).LastTaskResult)
   [void](Invoke-WebRequest -UseBasicParsing "$MayChu/__e2e/manifest" -Method Post -ContentType 'application/json' -Body '{}')
@@ -739,6 +741,7 @@ KichBan 'KB7b' "Tự cập nhật qua ban-moi lên $BanMoi2" {
 
 # ------------------------------------------------------------------ KB9 — gỡ cài đặt
 KichBan 'KB9' 'Gỡ --uninstall' {
+  if ($Chung.KhayTamDung) { try { Stop-Process -Id $Chung.KhayTamDung -Force -ErrorAction SilentlyContinue } catch { }; $Chung.KhayTamDung = $null }
   if (-not (DichVu)) { Bo 'KB9' 'Gỡ' 'chưa cài'; return }
   # bật lại «Chỉ app được phép» (KB6 để Con ở «Mở hết») ⇒ có luật AiiGrow + chính sách web cho bộ gỡ dọn
   if ($Chung.MayId) {

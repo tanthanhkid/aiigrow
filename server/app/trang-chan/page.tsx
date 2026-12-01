@@ -20,7 +20,6 @@ export default async function TrangChan({ searchParams }: Q) {
           <div className="dau-tai"><I3d ten="shield" mau="cam" co={56} /><h1>{trang ? <>Trang <b>{trang}</b> chưa được mở</> : "Trang này chưa được mở"}</h1></div>
           <p className="phu-de">Trang này chưa có trong danh sách Ba Mẹ cho con dùng trên máy này.</p>
           <p className="phu-de">Con muốn dùng thì bấm «Xin Ba Mẹ mở» trong hộp AiiGrow trên màn hình. Ba Mẹ đồng ý xong, con mở lại trang là được.</p>
-          {trang ? <a className="nut vien" href={`https://${trang}`}>Mở lại {trang}</a> : null}
         </section>
       </main>
     </div>

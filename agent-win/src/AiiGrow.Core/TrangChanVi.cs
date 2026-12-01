@@ -43,7 +43,10 @@ public static class TrangChanVi
         if (m.Length == 0) return false;
         var s = TabDangXem.ChuanHoa(tieuDe).ToLowerInvariant();
         var gach = s.IndexOf(" - ", StringComparison.Ordinal);
+        var duoi = gach > 0 ? s[(gach + 3)..].Trim() : "";
         if (gach > 0) s = s[..gach];
+        // trang lỗi chặn đặt tiêu đề = ĐÚNG địa chỉ (sau nó chỉ còn tên hồ sơ trình duyệt); «tiktok.com - Google Search» là trang thật ⇒ không chuyển tab
+        if (duoi.Length > 0 && (duoi.Contains(" - ") || duoi.Length > 40 || TrangChanWeb.TrangThat.IsMatch(duoi))) return false;
         s = Regex.Replace(s.Trim(), @"^[a-z][a-z0-9+.-]*://", "");
         var cat = s.IndexOfAny(new[] { '/', '?', '#' });
         if (cat >= 0) s = s[..cat];

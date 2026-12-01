@@ -56,7 +56,7 @@ public sealed class TrangChanWeb
     }
 
     /// <summary>Đuôi tiêu đề là tên trang / máy tìm kiếm (không phải tên hồ sơ trình duyệt) ⇒ trang thật đang hiện, không phải trang lỗi chặn.</summary>
-    private static readonly Regex TrangThat = new(@"google|bing|search|tìm|wikipedia|youtube|facebook|cốc cốc|coccoc|github|reddit|tiktok|zalo|duckduckgo|yahoo", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    internal static readonly Regex TrangThat = new(@"google|bing|search|tìm|wikipedia|youtube|facebook|cốc cốc|coccoc|github|reddit|tiktok|zalo|duckduckgo|yahoo", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     /// <summary>Đuôi tệp / tên thư viện hay gặp trong tiêu đề («Three.js», «baitap.pdf») — không phải tên miền.</summary>
     private static readonly HashSet<string> DuoiTep = new(StringComparer.Ordinal)
         { "js", "ts", "py", "md", "txt", "json", "css", "html", "htm", "cs", "cpp", "java", "php", "xml", "yml", "yaml", "pdf", "png", "jpg", "jpeg", "gif", "svg", "zip", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "mp3", "mp4", "sb3" };

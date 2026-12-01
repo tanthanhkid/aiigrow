@@ -22,6 +22,9 @@ public sealed class ThayKhayCu
 
     private readonly Dictionary<int, DateTimeOffset> _thayTu = new();
     private readonly Dictionary<int, DateTimeOffset> _lanThu = new();
+    private readonly Dictionary<int, int> _soLan = new();
+    /// <summary>Thay một khay cũ không được sau chừng này lần (phiên đang đăng xuất, không lấy được token…) ⇒ thôi, không ghi lỗi mãi.</summary>
+    public const int ToiDaLan = 3;
 
     /// <summary>Khay CŨ: tiến trình khay của thư mục cài mà tệp exe đã bị bộ cập nhật thay (tên / đường dẫn «AiiGrow.Tray.exe.cu-…»).
     /// Khay chạy từ chỗ khác (bản sao tên giống) không phải của ta ⇒ không đụng.</summary>
@@ -45,7 +48,7 @@ public sealed class ThayKhayCu
     {
         var cu = dangChay.Where(k => LaCu(k, duongKhay)).ToList();
         var con = cu.Select(k => k.Pid).ToHashSet();
-        foreach (var pid in _thayTu.Keys.Where(p => !con.Contains(p)).ToList()) { _thayTu.Remove(pid); _lanThu.Remove(pid); }
+        foreach (var pid in _thayTu.Keys.Where(p => !con.Contains(p)).ToList()) { _thayTu.Remove(pid); _lanThu.Remove(pid); _soLan.Remove(pid); }
         if (dangGo || khoa) return Array.Empty<KhayDangChay>();
         var ra = new List<KhayDangChay>();
         foreach (var k in cu)
@@ -53,6 +56,9 @@ public sealed class ThayKhayCu
             var tu = _thayTu.TryGetValue(k.Pid, out var t) ? t : (_thayTu[k.Pid] = bay);
             if (bay - tu < ChoTuChayLai) continue;
             if (_lanThu.TryGetValue(k.Pid, out var lan) && bay - lan < ThuLaiSau) continue;
+            var n = _soLan.TryGetValue(k.Pid, out var c) ? c : 0;
+            if (n >= ToiDaLan) continue;
+            _soLan[k.Pid] = n + 1;
             _lanThu[k.Pid] = bay;
             ra.Add(k);
         }
