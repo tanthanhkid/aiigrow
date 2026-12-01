@@ -101,7 +101,8 @@ class SoSaoTest {
     }
 
     @Test fun nhacTheoSao() {
-        assertEquals("Còn 5 sao = 5 phút chơi", tieuDeNhac(5, sao = true))
+        assertEquals("Còn 5 sao", tieuDeNhac(5, sao = true))
+        assertEquals("Còn 5 phút chơi", tieuDeNhac(5, sao = false))   // #903: giới hạn giờ chơi kẹp trước ⇒ nói phút
         assertEquals("Còn 5 phút chơi", tieuDeNhac(5))
         assertTrue(noiDungNhac(5, sao = true).contains("cho vay sao"))
     }

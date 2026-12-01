@@ -1,5 +1,6 @@
 package vn.aiilab.aiigrow.maycon
 
+import vn.aiilab.aiigrow.maycon.logic.hoaDau
 import vn.aiilab.aiigrow.maycon.logic.chuPhut
 import android.Manifest
 import android.app.Activity
@@ -275,7 +276,7 @@ class ManChinh : Activity() {
         val guiNut = G.nut(this, "") {}
         fun capNhatChon() {
             nutPhut.forEachIndexed { i, b -> G.chonTrongNhom(this, b, MUC_VAY[i] == saoChon) }
-            xem.text = "= $saoChon phút chơi hoặc đổi quà · con sẽ nợ ${ht.no + saoChon} sao"   // nợ sau vay = nợ đang có + N
+            xem.text = "$saoChon sao chơi được theo giới hạn giờ chơi, hoặc đổi quà · con sẽ nợ ${ht.no + saoChon} sao"   // nợ sau vay = nợ đang có + N
             guiNut.text = "Xin vay $saoChon sao"
         }
         nutPhut = MUC_VAY.map { s ->
@@ -327,12 +328,12 @@ class ManChinh : Activity() {
                 ht.moHet -> "Hôm nay Mở hết"
                 ht.trangThai == TrangThai.HET_GIO.name && ht.lyDoKhoa != null -> ht.cauCon
                 ht.trangThai == TrangThai.HET_GIO.name -> "Hết sao rồi"
-                ht.trangThai == TrangThai.BINH_THUONG.name -> "Còn ${ht.soDu?.plus(ht.no) ?: ht.conPhut} sao"
+                ht.trangThai == TrangThai.BINH_THUONG.name -> "Còn ${ht.saoKhaDung ?: ht.soDu?.plus(ht.no) ?: ht.conPhut} sao"
                 else -> ht.cauCon
             }
             tDaChoi.text = when {
                 ht.moHet -> "Mở hết · không tính phút · chơi không trừ sao"
-                else -> "= ${ht.conPhut} phút chơi"
+                else -> hoaDau(ht.cauPhut ?: "= ${ht.conPhut} phút chơi")   // #903: phút chơi được (đã kẹp giới hạn), không phải số sao
             }
             vongGio.tyLe = if (ht.moHet) 1f else (ht.conPhut / 60f).coerceIn(0f, 1f)
             val no = cauNoSao(ht.no)
@@ -394,7 +395,7 @@ class ManChinh : Activity() {
         val the = Diu.the(this)
         the.addView(Diu.chu(this, "Con đang có", 15f, Diu.CHU2))
         the.addView(Diu.chipSao(this, so, to = true))
-        the.addView(Diu.chu(this, if (ht.moHet) "Hôm nay Mở hết · chơi không trừ sao" else "= ${ht.conPhut} phút chơi hoặc đổi quà", 15f, Diu.CHU2)
+        the.addView(Diu.chu(this, if (ht.moHet) "Hôm nay Mở hết · chơi không trừ sao" else "${hoaDau(ht.cauPhut ?: "= ${ht.conPhut} phút chơi")} hoặc đổi quà", 15f, Diu.CHU2)
             .apply { setPadding(0, G.dp(this@ManChinh, 6), 0, 0) })
         cauNoSao(ht.no)?.let { the.addView(Diu.chu(this, it, 14f, Diu.NO_CHU, true).apply { setPadding(0, G.dp(this@ManChinh, 6), 0, 0) }) }
         cot.addView(the)
@@ -415,7 +416,8 @@ class ManChinh : Activity() {
         }.start()
         val luat = Diu.the(this, Diu.XANH_NHAT)
         luat.addView(Diu.chu(this, "Chơi app Tính phút", 17f, Diu.CHU, true))
-        luat.addView(Diu.chu(this, "1 sao = 1 phút · ${ht.conPhut} sao = ${ht.conPhut} phút", 15f, Diu.CHU2))
+        luat.addView(Diu.chu(this, "1 sao = 1 phút", 15f, Diu.CHU2))
+        ht.cauSaoPhut?.let { luat.addView(Diu.chu(this, hoaDau(it), 15f, Diu.CHU2)) }   // #903: «Còn N sao · hôm nay chơi được M phút …» từ bộ số
         luat.addView(Diu.chu(this, "Hết sao thì dừng · app học vẫn mở", 15f, Diu.CHU2))
         cot.addView(luat)
         cot.addView(Diu.nut(this, "Làm nhiệm vụ kiếm sao") { d.dismiss(); ManTre.mo(this, "nhiem-vu") })

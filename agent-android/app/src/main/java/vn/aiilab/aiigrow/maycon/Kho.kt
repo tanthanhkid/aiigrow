@@ -152,6 +152,8 @@ data class HienThi(
     val soDu: Int? = null, val no: Int = 0, val moHet: Boolean = false,
     /** 16/11 #302 giới hạn giờ chơi: lý do khoá (`het_gio_ngay` | `dang_nghi`), giờ chơi tiếp «HH:MM», phút còn của ngày. */
     val lyDoKhoa: String? = null, val nghiDenGio: String? = null, val conNgay: Int? = null,
+    /** #903 bộ số: sao khả dụng, phút chơi được lúc này (đã kẹp giới hạn) và câu dựng sẵn «= 49 phút chơi» / «còn 49 sao · …» — màn không tự ghép số. */
+    val saoKhaDung: Int? = null, val phutChoiDuoc: Int? = null, val cauPhut: String? = null, val cauSaoPhut: String? = null,
 ) {
     /** Máy chủ có sổ sao (1 sao = 1 phút) — giao diện nói «sao» thay «phút chơi hôm nay». */
     val coSao: Boolean get() = soDu != null
@@ -164,7 +166,8 @@ data class HienThi(
         .put("capNhat", capNhat).put("deviceOwner", deviceOwner).put("tenCon", tenCon ?: "")
         .put("goiChuaXep", JSONArray(goiChuaXep.toList())).put("cong", cong).put("baMeDen", baMeDen)
         .apply { soDu?.let { put("soDu", it) } }.put("no", no).put("moHet", moHet)
-        .apply { lyDoKhoa?.let { put("lyDoKhoa", it) }; nghiDenGio?.let { put("nghiDenGio", it) }; conNgay?.let { put("conNgay", it) } }.toString()
+        .apply { lyDoKhoa?.let { put("lyDoKhoa", it) }; nghiDenGio?.let { put("nghiDenGio", it) }; conNgay?.let { put("conNgay", it) }
+            saoKhaDung?.let { put("saoKhaDung", it) }; phutChoiDuoc?.let { put("phutChoiDuoc", it) }; cauPhut?.let { put("cauPhut", it) }; cauSaoPhut?.let { put("cauSaoPhut", it) } }.toString()
 
     companion object {
         fun doc(s: String?): HienThi? = try {
@@ -180,6 +183,8 @@ data class HienThi(
                     o.optString("cong", "MO").ifBlank { "MO" }, o.optLong("baMeDen"),
                     if (o.has("soDu")) o.optInt("soDu") else null, o.optInt("no"), o.optBoolean("moHet"),
                     o.optString("lyDoKhoa").ifBlank { null }, o.optString("nghiDenGio").ifBlank { null }, if (o.has("conNgay")) o.optInt("conNgay") else null,
+                    if (o.has("saoKhaDung")) o.optInt("saoKhaDung") else null, if (o.has("phutChoiDuoc")) o.optInt("phutChoiDuoc") else null,
+                    o.optString("cauPhut").ifBlank { null }, o.optString("cauSaoPhut").ifBlank { null },
                 )
             }
         } catch (_: Exception) { null }
@@ -189,6 +194,7 @@ data class HienThi(
             demNguoc == 0 && vn.aiilab.aiigrow.maycon.logic.laKhoa(qd.trangThai), qd.goiChan, dungTop, now, deviceOwner, tenCon, qd.goiChuaXep,
             soDu = qd.soDu, no = qd.no, moHet = qd.moHet,
             lyDoKhoa = qd.lyDoKhoa, nghiDenGio = qd.nghiDenGio, conNgay = qd.conNgay,
+            saoKhaDung = qd.bo?.sao, phutChoiDuoc = qd.bo?.phutChoiDuoc, cauPhut = qd.bo?.cauPhut, cauSaoPhut = qd.bo?.cauCon,
         )
     }
 }
