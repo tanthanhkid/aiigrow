@@ -133,7 +133,7 @@ internal sealed class BlockedForm : Form
         if (_phu == null) { _giuPhu.Stop(); return; }
         var hienThi = !_dong && !IsDisposed && IsHandleCreated && Visible;
         if (!ManChanView.NenGiuLopPhu(hienThi, DateTime.UtcNow - _phuLuc)) { BoLopPhu(); return; }
-        try { TopMost = true; BringToFront(); _phu.DatSauHop(Handle); } catch { }
+        try { _phu.DatSauHop(Handle); } catch { }   // chỉ xếp lớp mờ dưới hộp; không giành tiền cảnh của cửa sổ khác
     }
 
     private void BoLopPhu()
@@ -152,8 +152,14 @@ internal sealed class BlockedForm : Form
 
     // ------------------------------------------------------------------ các bước
 
+    private Buoc _buoc;
+
+    /// <summary>#777: hộp đang ở màn «chưa được thêm» / «đã gửi» / «chưa thêm» (liên quan danh sách) — Ba Mẹ «Mở hết» thì hộp này hết nghĩa; hộp mất mạng / hết sao thì không.</summary>
+    public bool LaHopDanhSach => _buoc is Buoc.ChuaMo or Buoc.DaGui or Buoc.ChuaCho;
+
     private void Ve(Buoc b)
     {
+        _buoc = b;
         _flow.SuspendLayout();
         foreach (Control c in _flow.Controls.Cast<Control>().ToList()) { _flow.Controls.Remove(c); if (c != _msg) c.Dispose(); }
         _msg.Text = "";

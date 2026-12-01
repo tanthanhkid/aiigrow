@@ -1114,7 +1114,7 @@ internal sealed class TrayContext : ApplicationContext
     private void DongHopKhiMoHet()
     {
         if (ManChanView.HopConCan(_state.MoHet, _state.MoCoi)) return;
-        if (_blocked is { IsDisposed: false } b) { try { b.Close(); b.Dispose(); } catch { } }
+        if (_blocked is { IsDisposed: false, LaHopDanhSach: true } b) { try { b.Close(); } catch { } }
     }
 
     private void HandleBlocked()
