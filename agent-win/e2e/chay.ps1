@@ -693,8 +693,11 @@ KichBan 'KB7b' "Tự cập nhật qua ban-moi lên $BanMoi2" {
   # Dịch vụ bản mới phải tự bật khay mới vào phiên đó và kết thúc khay cũ trong ≤30 giây kể từ lúc dịch vụ mới chạy.
   $trayExe = Join-Path $InstallDir 'AiiGrow.Tray.exe'
   $phienToi = (Get-Process -Id $PID).SessionId
-  $khayCu = Cho { @(Get-Process -Name 'AiiGrow.Tray*' -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $phienToi }) | Select-Object -First 1 } 5 1
-  if (-not $khayCu -and (Test-Path $trayExe)) { try { Start-Process $trayExe | Out-Null } catch { Log "7.12 bật khay lỗi: $($_.Exception.Message)" }; $khayCu = Cho { @(Get-Process -Name 'AiiGrow.Tray*' -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $phienToi }) | Select-Object -First 1 } 30 2 }
+  # chỉ lấy khay BẢN ĐANG CÀI (bật sau khi dịch vụ hiện tại chạy): khay «.cu-» còn lại từ KB7 sẽ bị chính dịch vụ này thay sau vài giây
+  $svcTruoc = (Get-Process -Name 'AiiGrow.Service' -ErrorAction SilentlyContinue | Select-Object -First 1).StartTime
+  $khayBanNay = { @(Get-Process -Name 'AiiGrow.Tray*' -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $phienToi -and $svcTruoc -and $_.StartTime -gt $svcTruoc }) | Sort-Object StartTime -Descending | Select-Object -First 1 }
+  $khayCu = Cho $khayBanNay 40 2
+  if (-not $khayCu -and (Test-Path $trayExe)) { try { Start-Process $trayExe | Out-Null } catch { Log "7.12 bật khay lỗi: $($_.Exception.Message)" }; Start-Sleep -Seconds 5; $khayCu = Cho $khayBanNay 30 2 }
   $idKhayCu = if ($khayCu) { $khayCu.Id } else { $null }
   if ($idKhayCu) {
     try {
