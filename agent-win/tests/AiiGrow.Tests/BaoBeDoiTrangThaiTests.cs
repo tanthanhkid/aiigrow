@@ -198,9 +198,9 @@ public class BaoBeDoiTrangThaiTests
         var b = BaoTuTin.Tu(them)!;
         Assert.Equal(("web", "Ba Mẹ vừa cho phép thêm web", "vio.edu.vn . Con mở lại trình duyệt nếu trang chưa vào được nhé."), (b.Icon, b.Tieu, b.Phu));
         Assert.Null(b.Nhom);
-        var chan = BaoTuTin.Tu(new HvTin { Id = "e2", Loai = "chan_web", Tieu = "Ba Mẹ vừa chặn thêm web", Noi = "roblox.com", Luc = DateTimeOffset.UnixEpoch })!;
-        Assert.Equal("web", chan.Icon);
-        Assert.Empty(BaoTuTin.ConLai(new[] { them, chan }));          // đã có hộp riêng
+        var chanTin = new HvTin { Id = "e2", Loai = "chan_web", Tieu = "Ba Mẹ vừa chặn thêm web", Noi = "roblox.com", Luc = DateTimeOffset.UnixEpoch };
+        Assert.Equal("web", BaoTuTin.Tu(chanTin)!.Icon);
+        Assert.Empty(BaoTuTin.ConLai(new[] { them, chanTin }));          // đã có hộp riêng
         Assert.True(BaoTuTin.KhopTrangThai(b.Nhom, new TrayState(), DateTimeOffset.UnixEpoch));
     }
 }
