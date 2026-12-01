@@ -170,9 +170,9 @@ async function vaoBangMxh(dt: DanhTinh): Promise<{ id: string; moi: boolean }> {
 
 export const KHUNG_PHUT = 15;
 /** Trần mỗi khung 15 phút. IP rộng hơn tài khoản (nhiều người chung NAT / wifi quán). */
-export const TRAN = { dangNhapIp: 30, dangNhapTk: 10, datMkIp: 10, datMkTk: 5, lienKetIp: 10, lienKetTk: 5, doiMkTk: 5 } as const;
+export const TRAN = { dangNhapIp: 30, dangNhapTk: 10, datMkIp: 10, datMkTk: 5, lienKetIp: 10, lienKetTk: 5, doiMkTk: 5, xacNhanTk: 5 } as const;
 const khung = (now: number) => Math.floor(now / (KHUNG_PHUT * 60_000));
-const TIEN_TO = ["mxh_ip", "mxh_tk", "dat_mk_ip", "dat_mk_tk", "lien_ket_ip", "lien_ket_tk", "doi_mk_tk"];
+const TIEN_TO = ["mxh_ip", "mxh_tk", "dat_mk_ip", "dat_mk_tk", "lien_ket_ip", "lien_ket_tk", "doi_mk_tk", "xac_nhan_tk"];
 /** Dọn tài khoản Facebook bản cũ tạo (trước bản vá, hoặc bản cũ chạy song song lúc deploy sau khi SCHEMA_S2 đã chạy). Lỗi không chặn cron. */
 async function chuyenFbCu() {
   try { for (const c of SQL_CHUYEN_FB) await q(c); } catch (e) { console.error("chuyenFbCu", e); }
@@ -219,6 +219,18 @@ export async function dangNhapMxh(nguon: NguonMxh, b: Record<string, unknown>, i
 export function chuaCoMatKhau(p: { pass_hash: string | null } | undefined) {
   if (p && !p.pass_hash) throw new LoiNghiepVu("chua_co_mat_khau", "Tài khoản vào bằng Google / Facebook chưa có mật khẩu — đặt mật khẩu trước (Cả nhà › Đặt mật khẩu)", 409);
 }
+
+/** #896: xác nhận lại chủ tài khoản ĐANG đăng nhập bằng Google / Facebook đã gắn (gỡ máy — lib/xac-nhan-lai.ts). Token phải của đúng
+ *  tài khoản MXH gắn với `bm` (như dat-mat-khau). Giới hạn 5 lượt / Ba Mẹ mỗi 15 phút (mọi lượt đều tính — chặn dội token). */
+export async function xacMinhLaiMxh(bm: BaMe, nguon: NguonMxh, b: Record<string, unknown>, now = Date.now()) {
+  await giuLuot(`xac_nhan_tk:${bm.id}`, khung(now), TRAN.xacNhanTk);
+  const dt = await xacMinh(nguon, b);
+  if ((await theoMxh(dt))?.id !== bm.id) throw new LoiNghiepVu("mxh_khong_khop", `Tài khoản ${TEN_NGUON[dt.nguon]} này không phải tài khoản đang đăng nhập`, 403);
+}
+
+/** Các nguồn MXH đã gắn với Ba Mẹ (để biết xác nhận lại bằng gì). */
+export const nguonDaGan = async (parentId: string) =>
+  (await q<{ nguon: NguonMxh }>(`select distinct nguon from ba_me_mxh where parent_id = $1`, [parentId])).map((r) => r.nguon);
 
 /** POST dat-mat-khau {matKhauMoi, idToken | accessToken}: tài khoản Google / Facebook đặt mật khẩu LẦN ĐẦU. Phiên thôi chưa đủ — phải
  *  xác minh lại bằng đúng tài khoản Google / Facebook đã gắn (người cầm máy đang mở app không tự đặt được mật khẩu để gỡ máy / xoá nhà). */

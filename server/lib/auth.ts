@@ -74,6 +74,25 @@ export async function guiOtp(dinhDanh: unknown, mucDich: "dang_ky" | "quen_mk", 
   return { guiDen: d, ma };
 }
 
+/** #896: mã 6 số XÁC NHẬN LẠI chủ tài khoản đang đăng nhập (gỡ máy) — chỉ gửi về CHÍNH định danh đăng nhập `d` (không nhận định danh từ
+ *  người gọi). Trần gửi chung với guiOtp (3 mã / giờ cho một số/email). Ghi mã (hạn 10 phút, muc_dich xac_nhan) rồi gọi `gui(ma)` — `gui`
+ *  trả false (chưa gửi được) ⇒ xoá mã vừa ghi. Việc chọn kênh (email thật / SĐT chưa có SMS) ở lib/xac-nhan-lai.ts. → mã (cho chế độ thử). */
+export async function taoMaXacNhan(d: string, gui: (ma: string) => Promise<boolean>, now = Date.now()) {
+  const khung = Math.floor(now / OTP_KHUNG_MS);
+  const s = (await q<{ so_lan: number }>(`insert into pin_sai(khoa, so_lan) values ($1, 1)
+    on conflict (khoa) do update set so_lan = pin_sai.so_lan + 1 returning so_lan`, [`otpgui:${d}:${khung}`]))[0];
+  if (s.so_lan > OTP_GUI_DINH_DANH) throw new LoiNghiepVu("otp_gui_nhieu", "Đã yêu cầu mã quá nhiều lần — thử lại sau ít phút", 429);
+  const ma = String(randomInt(0, 1_000_000)).padStart(6, "0");
+  await q(`insert into otp(dinh_danh, ma_hash, muc_dich, het) values ($1, $2, 'xac_nhan', now() + make_interval(mins => $3))
+           on conflict (dinh_danh) do update set ma_hash = excluded.ma_hash, muc_dich = excluded.muc_dich, het = excluded.het, so_lan = 0`,
+    [d, sha(`${d}:${ma}`), OTP_PHUT]);
+  if (!(await gui(ma))) {
+    await q(`delete from otp where dinh_danh = $1 and ma_hash = $2`, [d, sha(`${d}:${ma}`)]);
+    throw new LoiNghiepVu("otp_chua_mo", "Chưa gửi được mã — thử lại sau ít phút", 503);
+  }
+  return ma;
+}
+
 /** Khoá đếm lần nhập sai OTP của một định danh trong khung giờ — KHÔNG reset khi gửi mã mới. */
 const khoaOtpSai = (d: string, now: number) => `otpsai:${d}:${Math.floor(now / OTP_KHUNG_MS)}`;
 
@@ -197,4 +216,4 @@ export async function baMeGoi(req: Request) {
 
 // ---- chỉ thêm: thành viên gia đình (lib/thanh-vien.ts) đăng ký bằng lời mời cần đúng bước kiểm OTP của đăng ký thường.
 /** Kiểm OTP trong giao dịch `t` (sai ⇒ false và tăng số lần sai; đúng ⇒ xoá mã). */
-export const kiemOtp = (t: Q, dinhDanh: string, ma: unknown, mucDich: "dang_ky" | "quen_mk") => dungOtp(t, dinhDanh, ma, mucDich);
+export const kiemOtp = (t: Q, dinhDanh: string, ma: unknown, mucDich: "dang_ky" | "quen_mk" | "xac_nhan") => dungOtp(t, dinhDanh, ma, mucDich);

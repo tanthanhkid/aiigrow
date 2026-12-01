@@ -4,9 +4,9 @@
 //     {token, nen, tenMay}` — tái dùng ghepMay (mã 6 số tạm tạo từ token) nên mọi kiểm tra / sự kiện ghép giữ nguyên một chỗ.
 // (b) Gỡ từ xa: chủ gia đình xác thực lại bằng mật khẩu ⇒ máy chủ ghi lệnh «go» ⇒ agent lấy lệnh qua nhịp / dong-bo (`lenh: [{id, loai}]`)
 //     ⇒ `POST /api/device/lenh/:id/xong` ⇒ máy chuyển «đã gỡ» (xoá khỏi gia đình, hết cảnh báo mất nhịp). Báo xong lần hai ⇒ ok, không ghi đôi.
-import { chuaCoMatKhau } from "./dang-nhap-mxh.ts";
+import { xacNhanChinhChu } from "./xac-nhan-lai.ts";
 import { newId, one, q, tx } from "./db.ts";
-import { dungMatKhau, sha, taoToken } from "./auth.ts";
+import { sha, taoToken } from "./auth.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { thamSo } from "./cau-hinh.ts";
 import { NEN_TANG, capLaiTokenGhep, conCua, daDongBo as daDongBoMay, ghepMayGd, maMayHopLe, taoMaGhep, type May, type NenTang } from "./gia-dinh.ts";
@@ -83,17 +83,19 @@ export async function doiGoiCai(token: string, nen: string, tenMay: string, now 
 // ---------------------------------------------------------------- lệnh gỡ từ xa
 type MayDb = May & { token_hash: string };
 
-/** Ba Mẹ (quyền ba_me) + nhập lại đúng mật khẩu (gỡ = bỏ bảo vệ — «Gỡ máy này»). */
-async function xacThucChu(bm: BaMe, mayId: string, matKhau: unknown, viec: string) {
+/** Ba Mẹ (quyền ba_me) + xác nhận lại đúng chủ tài khoản (gỡ = bỏ bảo vệ — «Gỡ máy này») theo cách tài khoản đăng nhập (#896,
+ *  lib/xac-nhan-lai.ts): {matKhau} | {idToken} | {accessToken} | {ma}. */
+async function xacThucChu(bm: BaMe, mayId: string, b: Record<string, unknown>, viec: string, kiemTruoc?: (m: MayDb) => Promise<void>) {
   await bangM4b();
   chiBaMe(bm, viec.replace(/ được/, ""));      // L6: mọi «Ba Mẹ» (không còn «Chủ gia đình»); Người trông giúp không gỡ máy
   const m = await one<MayDb>(`select * from devices where id = $1 and family_id = $2`, [mayId, bm.family_id]);
   if (!m) throw new LoiNghiepVu("khong_thay", "Không thấy thiết bị", 404);
-  const p = await one<{ pass_hash: string | null }>(`select pass_hash from parents where id = $1`, [bm.id]);
-  chuaCoMatKhau(p);
-  if (!p?.pass_hash || !(await dungMatKhau(String(matKhau ?? ""), p.pass_hash))) {
-    await ghiSuKien(bm.family_id, "lenh_go_sai_mat_khau", {}, { con: m.child_id, may: m.id, nguoi: bm.id });
-    throw new LoiNghiepVu("sai_mat_khau", "Mật khẩu chưa đúng — thử lại hoặc bấm «Quên mật khẩu?» để nhận mã", 401);
+  // lỗi không phụ thuộc người xác nhận (vd máy chưa đồng bộ ⇒ phải «Xoá hẳn») báo TRƯỚC: mã 6 số / lượt Google không bị đốt vô ích
+  if (kiemTruoc) await kiemTruoc(m);
+  try { await xacNhanChinhChu(bm, b); } catch (e) {
+    if (e instanceof LoiNghiepVu && (e.ma === "sai_mat_khau" || e.ma === "otp_sai"))
+      await ghiSuKien(bm.family_id, "lenh_go_sai_mat_khau", {}, { con: m.child_id, may: m.id, nguoi: bm.id });
+    throw e;
   }
   return m;
 }
@@ -175,8 +177,11 @@ export async function huyGoMay(bm: BaMe, mayId: string) {
  *    AiiGrow trên máy là dòng mới, KHÔNG nhắc gỡ tại máy.
  *  • máy chưa đồng bộ mà không gửi xoaHan ⇒ 409 can_xoa_han (app hỏi lại Ba Mẹ).
  */
-export async function goMayAnToan(bm: BaMe, mayId: string, b: { matKhau?: unknown; xoaHan?: unknown }, now = new Date()) {
-  const m = await xacThucChu(bm, mayId, b.matKhau, "gỡ được máy");
+export async function goMayAnToan(bm: BaMe, mayId: string, b: Record<string, unknown> & { xoaHan?: unknown }, now = new Date()) {
+  const m = await xacThucChu(bm, mayId, b, "gỡ được máy", async (m) => {
+    if (b.xoaHan !== true && !(await trangThaiGo(m, now)).daDongBo) throw new LoiNghiepVu("can_xoa_han",
+      "Máy này chưa đồng bộ lần nào nên không nhận được lệnh gỡ. Xác nhận «Xoá hẳn» để bỏ máy khỏi danh sách.", 409);
+  });
   const t = await trangThaiGo(m, now);
   if (b.xoaHan === true) {
     if (!t.coTheXoaHan) throw new LoiNghiepVu("chua_duoc_xoa_han",
