@@ -5,19 +5,22 @@
 import type { ReactNode } from "react";
 import { Image } from "expo-image";
 import { StyleSheet, View } from "react-native";
+import { CAO_ANH, NAVY_CHAO, RONG_COT_CHAO } from "./chao-hang";
 
 export const ANH_CHAO = require("../../assets/chao/welcome-v14.webp");
-export const NAVY_CHAO = "#112852";
-/** Ảnh cao 666/812 màn; dải chuyển màu 576→672 (Bàn `.phu`). */
-export const CAO_ANH = "82%";
 
-export function NenChao({ children }: { children?: ReactNode }) {
+export function NenChao({ children, tieuDe }: { children?: ReactNode; tieuDe?: ReactNode }) {
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: NAVY_CHAO }]}>
-      <Image source={ANH_CHAO} style={{ position: "absolute", left: 0, right: 0, top: 0, height: CAO_ANH }} contentFit="cover" contentPosition="top"
-        accessibilityLabel="Grow tưới cây, logo giọt vàng mọc lên" />
-      <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: "70.9%", height: "11.8%", backgroundImage: `linear-gradient(180deg, rgba(17,40,82,0), ${NAVY_CHAO})` } as never} />
-      {children}
+      <View style={{ flex: 1, width: "100%", maxWidth: RONG_COT_CHAO, alignSelf: "center" }}>
+        <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, top: 0, height: CAO_ANH }}>
+          <Image source={ANH_CHAO} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }} contentFit="cover" contentPosition="top"
+            accessibilityLabel="Grow tưới cây, logo giọt vàng mọc lên" />
+          <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: "86.5%", height: "14.4%", backgroundImage: `linear-gradient(180deg, rgba(17,40,82,0), ${NAVY_CHAO})` } as never} />
+          {tieuDe}
+        </View>
+        {children}
+      </View>
     </View>
   );
 }
