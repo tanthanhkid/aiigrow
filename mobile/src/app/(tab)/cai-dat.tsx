@@ -29,6 +29,7 @@ const ngayThang = (iso: string) => { const t = new Date(iso); return Number.isNa
 export default function CaiDat() {
   const { ra } = usePhien();
   const moi = useLam();
+  const huy = useLam();                                            // huỷ lời mời: lỗi riêng, không lẫn lỗi «Gửi lại»
   const [huyMoi, setHuyMoi] = useState<LoiMoiCho | null>(null);   // lời mời đang hỏi «Huỷ lời mời?» (#876)
   const { noi } = useHoanTac();
   const { d, loi, matMang, tai } = useTai(napCaNha, KHOA_CA_NHA);
@@ -42,7 +43,7 @@ export default function CaiDat() {
     router.push({ pathname: "/moi-nguoi-nha", params: { moi: m.id, nd: r.chiaSe.noiDung, td: r.chiaSe.tieuDe } });   // gửi Zalo / sao chép nằm ở màn «Đã mời»
   });
   // «Huỷ lời mời» ngay trên dòng «Đang chờ» (#876): hỏi lại rồi huỷ thật ở máy chủ — link cũ báo «đã bị huỷ»
-  const huyLoiMoi = (m: LoiMoiCho) => moi.lam(async () => {
+  const huyLoiMoi = (m: LoiMoiCho) => huy.lam(async () => {
     await bm.goi(`thanh-vien/moi/${m.id}/huy`, {});
     setHuyMoi(null);
     await tai();
@@ -146,11 +147,11 @@ export default function CaiDat() {
         <IconNet ten="thoat" co={21} mau={M.chu2} /><Chu kieu="rat" co={15} mau={M.chu2}>Đăng xuất</Chu>
       </NhanMen>
       {/* hộp hỏi lại trước khi huỷ lời mời (#876); nút phụ luôn «Giữ lời mời» */}
-      <BangTruot mo={!!huyMoi} dong={() => setHuyMoi(null)} tieu={`Huỷ lời mời ${huyMoi ? tenMoi(huyMoi) : ""}?`}>
+      <BangTruot mo={!!huyMoi} dong={() => { setHuyMoi(null); huy.setLoi(null); }} tieu={`Huỷ lời mời ${huyMoi ? tenMoi(huyMoi) : ""}?`}>
         <Chu kieu="dam" co={14} mau={M.chu2} style={{ textAlign: "center" }}>Link đã gửi sẽ không dùng được nữa. Muốn mời lại thì gửi lời mời mới.</Chu>
-        <BaoLoi loi={moi.loi} />
-        <Nut chu="Huỷ lời mời" loai="do" rong dangChay={moi.dangChay} bam={() => huyMoi && huyLoiMoi(huyMoi)} />
-        <Nut chu="Giữ lời mời" loai="vien" rong bam={() => setHuyMoi(null)} />
+        <BaoLoi loi={huy.loi} />
+        <Nut chu="Huỷ lời mời" loai="do" rong dangChay={huy.dangChay} bam={() => huyMoi && huyLoiMoi(huyMoi)} />
+        <Nut chu="Giữ lời mời" loai="vien" rong bam={() => { setHuyMoi(null); huy.setLoi(null); }} />
       </BangTruot>
     </Man>
   );

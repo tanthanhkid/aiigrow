@@ -35,7 +35,7 @@ export default function VaoNha() {
   if (!d) return <Man dau={<DauMan ve="/" />}><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const x = d.x;
   if (d.loiLink) {
-    return <Man dau={<DauMan ve="/" />} day={d.loiLink === "ma_moi_da_dung" ? <Nut chu="Về Hôm nay" rong bam={() => router.replace("/hom-nay")} /> : <Nut chu="Tạo nhà mới cho con mình" loai="vien" rong bam={() => router.replace("/thiet-lap/ten-con")} />}><LinkMoiLoi ma={d.loiLink} daDangNhap /></Man>;
+    return <Man dau={<DauMan ve="/" />} day={d.loiLink === "ma_moi_da_dung" || d.coNha ? <Nut chu="Về Hôm nay" rong bam={() => router.replace("/hom-nay")} /> : <Nut chu="Tạo nhà mới cho con mình" loai="vien" rong bam={() => router.replace("/thiet-lap/ten-con")} />}><LinkMoiLoi ma={d.loiLink} daDangNhap /></Man>;
   }
   if (!x) {
     return (
