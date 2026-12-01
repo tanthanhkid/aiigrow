@@ -73,11 +73,12 @@ public sealed class AppLockerController
         var td = want && trinhDuyet != null
             ? ds.Where(trinhDuyet.ContainsKey).ToDictionary(s => s, s => (IReadOnlyList<string>)trinhDuyet[s].OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList(), StringComparer.OrdinalIgnoreCase)
             : new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
-        var key = want ? string.Join(";", ds) + "|" + (wantApply ? string.Join(",", list) + "#" + (thuMucCai == null ? "-" : string.Join(",", thuMucCai)) : "-") + "|" + ChanAppThat.VanTay(luatChan) + "|" + string.Join(";", td.OrderBy(x => x.Key).Select(x => x.Key + "=" + string.Join(",", x.Value))) : "off";
+        var boCai = want && wantApply ? BoCaiBamAppLocker() : null;   // #777: băm AppLocker của bộ cài AiiGrow đã cài (chưa có ⇒ nhịp sau)
+        var key = want ? (boCai == null ? "" : "bc=" + string.Join(",", boCai.Select(b => b.Data)) + "|") + string.Join(";", ds) + "|" + (wantApply ? string.Join(",", list) + "#" + (thuMucCai == null ? "-" : string.Join(",", thuMucCai)) : "-") + "|" + ChanAppThat.VanTay(luatChan) + "|" + string.Join(";", td.OrderBy(x => x.Key).Select(x => x.Key + "=" + string.Join(",", x.Value))) : "off";
         if (key == _lastKey) return Applied;
         if (DateTimeOffset.UtcNow < _nextTry) return Applied;
 
-        bool ok = want ? Apply(ds, list, td, wantApply, luatChan, thuMucCai) : Remove();
+        bool ok = want ? Apply(ds, list, td, wantApply, luatChan, thuMucCai, boCai) : Remove();
         if (ok) { _lastKey = key; Applied = want; }
         else _nextTry = DateTimeOffset.UtcNow.AddSeconds(60);
         return Applied;
@@ -187,7 +188,7 @@ public sealed class AppLockerController
         try { return File.ReadAllText(tmp); } catch { loi = true; return null; }
     }
 
-    private bool Apply(List<string> sids, List<string> apps, IReadOnlyDictionary<string, IReadOnlyList<string>> trinhDuyet, bool hoc = true, List<LuatChanApp>? chan = null, IReadOnlyList<string>? thuMucCai = null)
+    private bool Apply(List<string> sids, List<string> apps, IReadOnlyDictionary<string, IReadOnlyList<string>> trinhDuyet, bool hoc = true, List<LuatChanApp>? chan = null, IReadOnlyList<string>? thuMucCai = null, IReadOnlyList<(string Data, long Length, string SourceFile)>? boCai = null)
     {
         try
         {
@@ -197,7 +198,7 @@ public sealed class AppLockerController
             var cu = ReadExisting(out var loiDoc);
             _docLoi = loiDoc ? _docLoi + 1 : 0;
             if (loiDoc && _docLoi < AppLockerXml.DocLoiToiDa) return false;
-            var opt = new AppLockerOptions { ChildSids = sids, AllowedApps = apps, ThuMucCai = thuMucCai, TrinhDuyetTheoSid = trinhDuyet };
+            var opt = new AppLockerOptions { ChildSids = sids, AllowedApps = apps, ThuMucCai = thuMucCai, TrinhDuyetTheoSid = trinhDuyet, BoCaiBam = boCai };
             var xml = chan is { Count: > 0 } ? AppLockerXml.MergeChanApp(cu, sids, chan, hoc ? opt : null) : AppLockerXml.Merge(cu, opt);
             var file = Path.Combine(Paths.DataDir, "applocker-aii.xml");
             File.WriteAllText(file, xml, new System.Text.UTF8Encoding(false));
@@ -251,6 +252,13 @@ public sealed class AppLockerController
 
     private readonly Dictionary<string, (long Len, DateTime Mtime, (string, long, string)? Kq, long HetLuc)> _bamAl = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _dangBamAl = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>#777: băm AppLocker của AiiGrow.Setup.exe đã cài (bản chính thức máy này chạy). Chưa có / không có tệp ⇒ null.</summary>
+    private IReadOnlyList<(string Data, long Length, string SourceFile)>? BoCaiBamAppLocker()
+    {
+        var h = BamAppLocker(Path.Combine(Paths.InstallDir, Paths.SetupExeName));
+        return h != null && !string.IsNullOrEmpty(h.Value.Data) ? new[] { h.Value } : null;
+    }
 
     /// <summary>Băm AppLocker của tệp (Get-AppLockerFileInformation ⇒ New-AppLockerPolicy -RuleType Hash: băm Authenticode SHA256 mà AppLocker so,
     /// KHÔNG phải SHA-256 phẳng của tệp). Chưa có ⇒ đọc ở luồng nền (PowerShell vài giây/tệp không chặn vòng thực thi — review #126), trả null lần này:

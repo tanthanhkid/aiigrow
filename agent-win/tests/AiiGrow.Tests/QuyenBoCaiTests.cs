@@ -14,4 +14,10 @@ public class QuyenBoCaiTests
         Assert.Contains("Ba Mẹ", QuyenBoCai.ChuCanBaMe);
         Assert.DoesNotContain("PIN", QuyenBoCai.ChuCanBaMe);
     }
+
+    [Fact] public void ChuTuChoiNangQuyen_NoiRoPhaiLamGi()
+    {
+        Assert.Contains("quyền quản trị", QuyenBoCai.ChuTuChoiNangQuyen);
+        Assert.Contains("Ba Mẹ", QuyenBoCai.ChuTuChoiNangQuyen);
+    }
 }

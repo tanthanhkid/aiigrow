@@ -188,6 +188,8 @@ public sealed class UpdateWorker : BackgroundService
         }
         else _log.LogInformation("Tự cập nhật: dùng lại bộ cài bản {Ban} đã tải (khớp sha256)", m.Version);
 
+        BoCaiAiiGrow.GhiNhanBam(m.Sha256);   // #777: tệp vừa khớp sha256 manifest ⇒ bản bộ cài này (bé tải về chạy tay) không bị luật chặn của AiiGrow giữ lại
+
         // #549: sha256 đến từ chính manifest của máy chủ ⇒ chỉ chống tải hỏng. Chữ ký Authenticode của người ký ghim trong agent mới chặn được
         // máy chủ/Release bị chiếm trỏ sang exe độc (chạy bằng SYSTEM). Sai chữ ký ⇒ xoá, không chạy.
         var ky = await KiemKy(tep, ct);
