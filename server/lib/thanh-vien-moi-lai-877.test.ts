@@ -1,5 +1,4 @@
 // #877 (lần 2) — mời lại số / email đã là người nhà phải bị chặn, kể cả khi định danh lưu dạng khác. Qua API /api/m/* trên PGlite.
-// Dữ liệu nhà cũ gieo TỰ ĐỘNG vào MỌI bảng có cột family_id (đọc information_schema) ⇒ thêm bảng mới mà quên chuyển thì test đỏ.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
