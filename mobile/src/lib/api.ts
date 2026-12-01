@@ -84,7 +84,7 @@ export const kid = khach("kid", "aiig_con");
 
 // ------------------------------------------------------------------ kiểu dữ liệu (khớp server/lib/api-*.ts)
 export type NhomCon = "nhi" | "teen";
-export type HomNay = { soDu: number; diemChoDuyet: number; tongKiem: number; capDo: { cap: number; diemCapSau: number; conThieu: number };
+export type HomNay = { /** #903: bộ số duy nhất của Con (server/lib/bo-so.ts) */ so?: import("./quy-doi-sao").BoSo; soDu: number; diemChoDuyet: number; tongKiem: number; capDo: { cap: number; diemCapSau: number; conThieu: number };
   phutChoi: number; tranNgay: number; nhiemVuCho: number; yeuCauCho: number; phieuCho?: number; nhiemVuXong: number; homNayConDa: string[];
   /** «≈ X phút chơi»: số dư đổi được bao nhiêu phút trò chơi (giá của nhà, không quá phần trần ngày/tuần còn lại); máy chủ cũ không gửi */ phutDoiDuoc?: number;
   /** phút giải trí còn được chơi hôm nay theo trần ngày lẫn tuần (đã cộng thêm giờ); máy chủ cũ không gửi */ conPhut?: number };

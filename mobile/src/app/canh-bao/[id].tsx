@@ -15,7 +15,7 @@ import { bm, type CanhBao, type GiaDinh, type TuanThuMay } from "@/lib/api";
 import { BONG, KHOI } from "@/lib/clay";
 import { HangViec, IC_MAY, quyenToi } from "@/lib/hang-ngay";
 import { BangKhoa } from "@/lib/khoa-may";
-import { BangChoVay, MAU_NO, NGUONG_NO, saoTu, soVN, thamSoXongVay, type SaoCon } from "@/lib/so-sao";
+import { BangChoVay, MAU_NO, NGUONG_NO, saoDoan, saoTu, soVN, thamSoXongVay, type SaoCon } from "@/lib/so-sao";
 import { BaoLoi, ChoTai, Chu, gioPhut, Icon3D, M, Man, Nut, The, TickDong, useHoanTac, useLam, useTai, type TenIcon } from "@/lib/ui";
 
 const THU = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
@@ -182,7 +182,7 @@ function CanhBaoNo({ id, x }: { id: string; x: CanhBao & { child_id: string; ten
   const { lam, loi, dangChay } = useLam();
   const [vay, setVay] = useState(false);
   const noLuc = Number(x.chi_tiet.no ?? 0) || 0, noTruoc = Number(x.chi_tiet.no_truoc ?? 0) || 0, vuot = x.chi_tiet.vuot_moc !== false;
-  const s = d?.vi ? saoTu(d.vi) : saoTu({ sao: -noLuc, no: noLuc, phutCon: 0 });
+  const s = d?.vi ? saoTu(d.vi) : saoDoan(0, noLuc);
   const khoan = noLuc - noTruoc;
   const daBiet = () => lam(async () => { await bm.goi(`canh-bao/${id}/doc`, {}); router.back(); });
   const viec = d?.viec, saoViec = viec ? viec.sao ?? viec.diem : 0;

@@ -38,7 +38,7 @@ export function BangTraoQua({ p, dong, xong }: {
     return () => { huy = true; };
   }, [conId]);
   // phần sao vay trong quà: sao vay chưa tiêu trước khi đổi − bây giờ (nợ không đổi khi đổi quà)
-  const vay = p && sao && sao.no > 0 ? Math.max(0, Math.min(sao.phutCon + p.diem, sao.no) - Math.min(sao.phutCon, sao.no)) : 0;
+  const vay = p && sao && sao.no > 0 ? Math.max(0, Math.min(sao.sao + p.diem, sao.no) - Math.min(sao.sao, sao.no)) : 0;
   const trao = (x: PhieuCho) => lam(async () => {
     const r = await bm.goi<KqTrao>(`phieu/${x.id}/trao`, {});
     if (r.voucher) setVc({ v: r.voucher, ten: x.ten, con: x.ten_con });

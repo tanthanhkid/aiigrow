@@ -1,5 +1,6 @@
 // API riêng cho màn Con (M3): trang «Nhà», danh sách trò chơi được phép, phiên giải trí mở từ app Con (web / máy riêng / máy dùng chung
 // sau PIN). Phiên dùng ĐÚNG phien.ts như agent thiết bị (máy chủ là sổ sách, một Con một phiên) — app Con chỉ gửi nhịp «đang dùng thật».
+import { boSoTuQuy } from "./bo-so.ts";
 import { coTacTu } from "./chuyen-doi.ts";
 import { one, q } from "./db.ts";
 import { lichCua, thamSo } from "./cau-hinh.ts";
@@ -62,7 +63,7 @@ export async function nhaTre(c: ConTre, now = new Date()) {
     mucTieu: mt ? { id: mt.id, ten: mt.ten, diem: mt.diem, conThieu: mt.conThieu } : null,
     nhiemVuMo: nv.filter((x) => x.trang_thai_con === "san_sang" || x.trang_thai_con === "dang_lam" || x.trang_thai_con === "can_bo_sung").length,
     canBoSung: nv.filter((x) => x.trang_thai_con === "can_bo_sung").map((x) => ({ id: x.id, ten: x.ten, luot: x.luot_dang })),
-    phutChoi: tran.quy.phutTruHomNay, tranNgay: tran.quy.tongPhut, conPhut: tran.conPhut, quy: tran.quy, sao: vi.soDu,   // 05/11: quỹ giờ chơi (lib/quy-gio.ts)
+    phutChoi: tran.quy.phutTruHomNay, tranNgay: tran.quy.tongPhut, conPhut: tran.conPhut, quy: tran.quy, sao: vi.soDu, so: boSoTuQuy(tran.quy),   // 05/11: quỹ giờ chơi (lib/quy-gio.ts)
     khung: khungHomNay(lichCua(cc.lich as never), g.thu, g.phut), gioNgu: trongKhung(g.phut, lichCua(cc.lich as never).ngu),
     // #302: có giới hạn ⇒ giờ nghỉ theo giới hạn (cho vay kết thúc nghỉ thì hết ngay); phiên cũ (nghi_den) chỉ khi không có giới hạn
     nghiDen: tran.quy.gioiHan.apDung ? tran.quy.gioiHan.nghiDen : nghi ? new Date(nghi.nghi_den).toISOString() : null,

@@ -117,7 +117,7 @@ export default function YeuCau() {
       return (
         <ManD lui="/tre/nha" day={<>{quaId
           ? <NutD chu="Đổi quà ngay" ic="qua" bam={() => router.replace(`/tre/doi/${quaId}`)} />
-          : <NutD chu={`Chơi ${chuPhut(s?.phutCon ?? so)}`} ic="game" bam={() => router.replace("/tre/gio")} />}
+          : <NutD chu={`Chơi ${chuPhut(s?.phutChoiDuoc ?? so)}`} ic="game" bam={() => router.replace("/tre/gio")} />}
           <NutD chu={`Cảm ơn ${ai} ›`} loai="chu" bam={() => router.push("/tre/tin")} /></>}>
           <TieuD chu={`${ai} cho vay ${soVN(so)} sao!`} />
           <TheD>
@@ -187,7 +187,7 @@ export default function YeuCau() {
     }
     const tinhPhut = dau.nhom !== "khong_tinh_phut";
     return (
-      <ManD lui="/tre/nha" day={<><NutD chu={kq === "mo_tam" || !tinhPhut || !s ? "Về trang chính" : `Mở ${tenXin} · còn ${chuPhut(s.phutCon)}`} ic="game"
+      <ManD lui="/tre/nha" day={<><NutD chu={kq === "mo_tam" || !tinhPhut || !s ? "Về trang chính" : `Mở ${tenXin} · còn ${chuPhut(s.phutChoiDuoc)}`} ic="game"
         bam={() => router.replace("/tre/nha")} />
         <NutD chu={`Cảm ơn ${ai} ›`} loai="chu" bam={() => router.push("/tre/tin")} /></>}>
         <TieuD chu={kq === "mo_tam" ? `${ai} cho mở ${tenXin}${dau.moTam?.phut ? ` ${chuPhut(dau.moTam.phut)}` : ""}` : `${ai} đã thêm ${tenXin}!`} />

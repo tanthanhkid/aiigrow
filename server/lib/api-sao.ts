@@ -28,7 +28,8 @@ export async function xuLyMSao(bm: { id: string; family_id: string; vai: string 
       if (!c) throw new LoiNghiepVu("khong_thay", "Không thấy hồ sơ Con", 404);
       const quy = await qg.quyHomNay(p[1]);
       // #302: soSao kẹp theo giới hạn ngày / lượt (phutCon = phút chơi được, saoTieuDuoc = sao thật) — khớp khoá trên máy Con
-      return json({ quy, sao: quy.soSao.sao, soSao: qg.saoKepGioiHan(quy), gioiHan: qg.gioiHanMay(quy.gioiHan), ngoaiLe: [] });
+      const kep = qg.saoKepGioiHan(quy);
+      return json({ quy, sao: kep.so.sao, soSao: kep, so: kep.so, gioiHan: qg.gioiHanMay(quy.gioiHan), ngoaiLe: [] });
     }
     // 15/11 sổ sao (#263–#266): ví sao + lịch sử vay / trả / chơi · xem trước + cho vay · «Cho thêm giờ» cũ = cho vay N sao
     if (sau === "vi-sao" && get) return json(await ss.viSao(fam, p[1], { gioiHan: Number(new URL(req.url).searchParams.get("gioiHan")) || 50 }));
@@ -82,12 +83,12 @@ export async function xuLyMSao(bm: { id: string; family_id: string; vai: string 
 export async function xuLyConSao(con: string, mayId: string | null, req: Request, p: string[], b: Record<string, unknown>, o: { khay?: boolean; now?: Date } = {}): Promise<Response | null> {
   const get = req.method === "GET", post = req.method === "POST", d = p.join("/");
   if (d === "quy" && get) {
-    const [quy, cho] = await Promise.all([qg.quyHomNay(con),
+    const [quy, cho] = await Promise.all([qg.quyHomNay(con, o.now ?? new Date()),
       q(`select id, loai, phut, gia_tri, pham_vi, muc_dich, ly_do, created_at from requests where child_id = $1 and trang_thai = 'cho'
                and loai in ('vay_sao', 'them_gio', 'ngoai_le', 'ngoai_gio') and het_han > now() order by created_at desc`, [con])]);
     // `sao` (cũ = số dư ≥ 0) nay là số dư Con thấy (âm khi nợ) · `phutDoiDuoc` (cũ) = phút còn chơi · `soSao` + `cau` mới
     const kep = qg.saoKepGioiHan(quy);      // #302: kẹp theo giới hạn — khớp khoá
-    return json({ quy, sao: quy.soSao.sao, soSao: kep, cau: kep.cau, phutDoiDuoc: quy.conPhut, gioiHan: qg.gioiHanMay(quy.gioiHan), ngoaiLe: [], yeuCauCho: cho });
+    return json({ quy, sao: kep.so.sao, soSao: kep, so: kep.so, cau: kep.cau, phutDoiDuoc: quy.conPhut, gioiHan: qg.gioiHanMay(quy.gioiHan), ngoaiLe: [], yeuCauCho: cho });
   }
   if (d === "doi-sao" && post) return json(await qg.doiSaoLayGio(con, b.phut, mayId));
   // 15/11: sổ sao của Con — «còn N sao = N phút», hết sao, đang nợ · gửi lời xin vay (chơi / đổi quà)
@@ -96,11 +97,10 @@ export async function xuLyConSao(con: string, mayId: string | null, req: Request
     const gh = Number(new URL(req.url).searchParams.get("gioiHan")) || 20;
     const c = await one<{ family_id: string; tz: string }>(`select c.family_id, f.tz from children c join families f on f.id = c.family_id where c.id = $1`, [con]);
     const now = o.now ?? new Date();   // `o.now`: chỉ test truyền mốc giờ cố định
-    const [qy, lichSu, appHomNay, phutChoiHomNay] = await Promise.all([qg.quyHomNay(con, now), ss.lichSuSaoCon(con, gh), appHomNayCon(con, now, c),
-      ss.phutDaTruHomNay(q, con, c?.tz ?? "Asia/Ho_Chi_Minh", now)]);
+    const [qy, lichSu, appHomNay] = await Promise.all([qg.quyHomNay(con, now), ss.lichSuSaoCon(con, gh), appHomNayCon(con, now, c)]);
     // #302: phutCon / hetSao kẹp theo giới hạn ngày / lượt (saoTieuDuoc = sao thật) + gioiHan — màn Con không mâu thuẫn với khoá
     const st = qg.saoKepGioiHan(qy);
-    return json({ ...st, gioiHan: qg.gioiHanMay(qy.gioiHan), mucVay: [...ss.MUC_VAY], vayMacDinh: ss.VAY_MAC_DINH, lichSu, appHomNay, phutChoiHomNay });
+    return json({ ...st, gioiHan: qg.gioiHanMay(qy.gioiHan), mucVay: [...ss.MUC_VAY], vayMacDinh: ss.VAY_MAC_DINH, lichSu, appHomNay });   // #903: phutChoiHomNay nằm trong st (= so.daChoi), không đọc sổ lần hai
   }
   if (d === "xin-vay" && post) {
     const r = await yc.guiYeuCau(con, mayId, { loai: "vay_sao", soSao: b.soSao ?? ss.VAY_MAC_DINH, mucDich: b.mucDich, quaId: b.quaId, lyDo: b.loiNhan ?? b.lyDo, khoa: b.khoa });

@@ -46,8 +46,8 @@ export default function HoSoCon() {
   const mau = mauCon(c.avatar, thu);
   const tuoi = tuoiCua(c.namSinh);
   const cg = d.g.con.find((x) => x.id === id);
-  // 1 sao = 1 phút: phút «Tính phút» đã dùng hôm nay (gia-dinh › phutChoi)
-  const phutHomNay = cg?.phutChoi ?? null;
+  // #903: đã chơi hôm nay của bộ số (gia-dinh › con[] › so) — cùng số Trang chủ, ví, app Con; máy chủ cũ: gia-dinh › phutChoi
+  const phutHomNay = cg ? (cg.so ? cg.so.daChoi : cg.phutChoi ?? null) : null;
   const canSua = c.may.filter(canSuaMay);
   // #774: PIN chỉ hỏi ở máy DÙNG CHUNG (≥ 2 bé chọn tên + PIN); chỉ có máy riêng ⇒ bé vào thẳng, ẩn dòng PIN (đặt PIN vẫn ở «Sửa tên, năm sinh, ảnh»)
   const coMayChung = c.may.some((x) => x.dungChung || laMayChung({ ...x, con: null }));   // máy chung cũ: soCon 0 nhưng dungChung true

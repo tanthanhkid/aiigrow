@@ -14,7 +14,7 @@ export default function Nhac() {
   const p = useLocalSearchParams<{ phut?: string }>();
   const { d } = useTaiTre("sao", taiSao);
   const cd = useTaiTre("che-do", taiCheDo);
-  const phut = Math.max(1, Math.min(60, Number(p.phut) || d?.phutCon || 5));
+  const phut = Math.max(1, Math.min(60, Number(p.phut) || d?.phutChoiDuoc || 5));
   const [den] = useState(() => Date.now() + phut * 60_000);
   const con = useDemNguoc(den);
   useEffect(() => { amBao(); }, []);

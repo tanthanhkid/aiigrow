@@ -108,6 +108,13 @@ public class AppConTests
         Assert.Equal("\u221215 sao", SaoView.SoDu(-15));
         Assert.Equal("còn 18 sao = 18 phút chơi", SaoView.ConPhut(18.9));
         Assert.Equal("hết sao · còn 0 phút chơi", SaoView.ConPhut(0));
+        // #903 (cùng ca với server/lib/test-fixtures/bo-so-ca.json): sao khả dụng 49, phút chơi được đã kẹp giới hạn 38 ⇒ không in «38 sao»
+        Assert.Equal("còn 49 sao · hôm nay chơi được 38 phút (theo giới hạn giờ chơi)", SaoView.ConPhut(49, 38.6));
+        Assert.Equal("còn 49 sao = 49 phút chơi", SaoView.ConPhut(49, 49.0));
+        Assert.Equal("còn 10 sao = 10 phút chơi", SaoView.ConPhut(10, 10.0));
+        Assert.Equal("còn 80 sao · hôm nay hết giờ chơi theo giới hạn", SaoView.ConPhut(80, 0.0));
+        Assert.Equal("còn 18 sao = 18 phút chơi", SaoView.ConPhut(null, 18.9));
+        Assert.Equal("hết sao · còn 0 phút chơi", SaoView.ConPhut(0, 0.0));
         Assert.Equal("Đang nợ Ba Mẹ 15 sao · sao nhiệm vụ trả nợ trước", SaoView.No(15));
         Assert.Null(SaoView.No(0));
         Assert.Equal("Hôm nay đã chơi 42 phút · \u221242 sao", SaoView.DaChoi(42));

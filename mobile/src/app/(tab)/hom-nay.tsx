@@ -29,7 +29,7 @@ import {
 import { tenMayXin, TheXin } from "@/lib/hom-nay-xin";
 import { mayCuaCon } from "@/lib/may-nhieu-con";
 import { mayCanDeY } from "@/lib/trang-thai-may";
-import { cauConSao, cauNo, cauPhutChoi, saoTu, VienSao } from "@/lib/so-sao";
+import { cauNo, saoTu, VienSao } from "@/lib/so-sao";
 import { DaiCon, OLomIcon } from "@/lib/ui-viec";
 import { icDung, nhanDung, type HomNayDung } from "@/lib/da-dung";
 import { type MucCanDeY } from "@/lib/s3";
@@ -37,7 +37,6 @@ import { tieuTheChinh } from "@/lib/tieu-the-chinh";
 import { BaoLoi, CanhGiua, ChoTai, Chu, DauSach, gioPhut, IconNet, M, Man, Nhan, Nut, Rob, The, useHoanTac, useLam, useTai, type TenIcon } from "@/lib/ui";
 import Svg, { Circle } from "react-native-svg";
 import { HERO } from "@/lib/clay";
-import { soHomNay } from "@/lib/so-hom-nay";
 
 // Robot Grow 3D ở thẻ đầu (Bàn bm2-trang-chu v44 `.rob`: cao 104, sát mép phải, trên 8; máy khoá = Grow «ngủ», còn lại = Grow chỉ tay — #509).
 // Chữ chừa 96 bên phải (Bàn `.trai{margin-right:96px}`) = phần Grow nằm trong thẻ.
@@ -147,8 +146,8 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
 
   const may = ct.d?.may ?? [];
   const q = qy.d?.quy;
-  // sổ sao (lib/so-sao): con/:id/quy › soSao mới nhất, không có ⇒ gia-dinh › con[] (máy chủ cũ: soDu, không nợ)
-  const s = saoTu(qy.d?.soSao ?? c);
+  // #903: MỘT bộ số cho cả thẻ (sao, phút chơi được, đã chơi): con/:id/quy › so mới nhất, chưa tải xong ⇒ gia-dinh › con[] › so
+  const s = saoTu(qy.d?.so ? qy.d : qy.d?.soSao ?? c);
   const khoa = !!ct.d?.khoaNgay || !!q?.khoa;
 
   // ---- 2. cần Ba Mẹ để ý (mục của con này; mục cả nhà — cảnh báo không gắn con — cũng tính)
@@ -214,17 +213,16 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
   // tiêu đề thẻ chính: khoá ⇒ giờ mở lại · con đang chơi ⇒ «Đang chơi <app>» · đã chơi phút nào hôm nay (cùng nguồn «Đã chơi»/«Đã dùng») ⇒ «Đã dùng N phút» · chưa chơi ⇒ «Chưa dùng máy»
   const dangChoi = d.choi.find((x) => x.con === conId) ?? null;
   // #700: một nguồn «đã chơi hôm nay» = phút đã trừ sao (máy chủ: hom-nay › choi.daChoi, quy › phutTruHomNay) — số nguyên như Hồ sơ Con, Màn hình, máy Con
-  const daChoiPhut = soHomNay(hn.d?.choi, q?.phutTruHomNay ?? hn.d?.choi?.daDung ?? q?.daDung).daChoi;
+  const daChoiPhut = s.daChoi;
   const tieuLon = tieuTheChinh({ khoa, mo: khoaDen, dangChoi: dangChoi?.tenApp, daChoiPhut, gio: gioPhut });
   const cheDo = ct.d?.cheDoChan === "mo_het" ? "Mở hết" : "Theo danh sách";
   const veVi = () => router.push(`/vi/${conId}` as never);
   // máy khoá: «… còn N sao = N phút ›» → Máy của con; còn lại → Ví sao
   const bamPhu = khoa ? () => router.push(`/may?con=${conId}` as never) : veVi;
-  // #903: sao tiêu được (số to) và phút chơi được (kẹp giới hạn ngày) qua lib/quy-doi-sao — khác nhau thì câu ghi lý do
-  const saoTD = s.saoTieuDuoc ?? s.phutCon;
-  const phuSao = khoa ? `Đang khoá · ${saoTD > s.phutCon ? cauPhutChoi(saoTD, s.phutCon) : cauConSao(saoTD, s.phutCon)} ›`
-    : dangChoi ? (s.phutCon > 0 ? `Tự khoá lúc ${gioHetSao(s.phutCon)} ›` : "Hết sao · máy tự khoá ›")
-    : s.phutCon > 0 ? `${cauPhutChoi(saoTD, s.phutCon)} ›` : saoTD > 0 ? "Hôm nay hết giờ chơi theo giới hạn ›" : "Hết sao · con xin Ba Mẹ cho vay khi cần ›";
+  // #903: câu có số lấy nguyên từ bộ số máy chủ (so.cau) — sao khả dụng và phút chơi được khác nhau thì câu đã ghi lý do
+  const phuSao = khoa ? `Đang khoá · ${s.so.cau.con} ›`
+    : dangChoi ? (s.phutChoiDuoc > 0 ? `Tự khoá lúc ${gioHetSao(s.phutChoiDuoc)} ›` : s.hetSao ? "Hết sao · máy tự khoá ›" : `${s.so.cau.phut} ›`)
+    : s.hetSao ? "Hết sao · con xin Ba Mẹ cho vay khi cần ›" : `${s.so.cau.phut} ›`;
 
   return (
     <>
@@ -249,7 +247,7 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
         ) : null}
         {!khoa ? (
           <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
-            <OSo vong={hn.d && daChoiPhut + hn.d.choi.conPhut > 0 ? daChoiPhut / (daChoiPhut + hn.d.choi.conPhut) : 0} mau={HERO.phu} ic="dongho" so={hn.d ? `${daChoiPhut} phút` : "–"} nhan="Đã chơi"
+            <OSo vong={daChoiPhut + s.phutChoiDuoc > 0 ? daChoiPhut / (daChoiPhut + s.phutChoiDuoc) : 0} mau={HERO.phu} ic="dongho" so={`${daChoiPhut} phút`} nhan="Đã chơi"
               bam={() => router.push("/bao-cao" as never)} />
             <OSo vong={yViec ? xViec / yViec : 0} mau="#5cb98f" ic="tick" so={yViec ? `${xViec}/${yViec} việc` : `${xViec} việc`} nhan="Đã làm" bam={() => router.push("/diem-qua" as never)} />
           </View>

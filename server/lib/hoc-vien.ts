@@ -2,6 +2,7 @@
 // Không thêm bảng: dựng từ tasks / submissions / points / rewards / redemptions / messages / events sẵn có (lib/nhiem-vu.ts, phan-thuong.ts,
 // vi.ts). Đường /api/device/hoc-vien/* chỉ là cổng cho token thiết bị (máy riêng của Con) — mọi luật (tần suất, thời gian tối thiểu, ảnh trùng,
 // trừ điểm, tồn kho) vẫn nằm ở các hàm nghiệp vụ gốc, khay không tự quyết điều gì.
+import { boSoTuQuy } from "./bo-so.ts";
 import { one, q } from "./db.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { ghiSuKien } from "./nhat-ky.ts";
@@ -21,7 +22,7 @@ const iso = (d: Date) => new Date(d).toISOString();
 const KHONG_LAM_DUOC = new Set(["da_xong"]);
 
 /** Màn chính của khay: điểm + cấp, việc cần làm (kèm lý do «cần bổ sung»), lượt gần đây, lời khen, quà đang chờ Ba Mẹ trao. */
-export async function tongQuan(con: string) {
+export async function tongQuan(con: string, now = new Date()) {
   const c = await one<{ id: string; ten: string; family_id: string; che_do_chan: string | null }>(`select id, ten, family_id, che_do_chan from children where id = $1`, [con]);
   if (!c) throw new LoiNghiepVu("khong_thay", "Không thấy hồ sơ Con", 404);
   // 14/11: chuỗi ngày (thanh-tich.tuanChuoi) chạy song song với phần còn lại — máy Con hỏi tong-quan thường xuyên
@@ -29,7 +30,7 @@ export async function tongQuan(con: string) {
     tomTatVi(con), nvCuaCon(con),
     q<{ task_id: string; ly_do: string | null }>(
       `select distinct on (task_id) task_id, ly_do from submissions where child_id = $1 and trang_thai = 'can_bo_sung' order by task_id, created_at desc`, [con]),
-    quyHomNay(con), tuanChuoi(con),
+    quyHomNay(con, now), tuanChuoi(con),
   ]);
   const ds = nvs.filter((x) => !KHONG_LAM_DUOC.has(x.trang_thai_con));
   const lyDo = new Map(boSung.map((x) => [x.task_id, x.ly_do]));
@@ -40,7 +41,7 @@ export async function tongQuan(con: string) {
     soDu: vi.soDu, tongKiem: vi.tongKiem, capDo: vi.capDo, diemChoDuyet: vi.diemChoDuyet,
     // 05/11: sao (= điểm) + quỹ giờ chơi hôm nay (lib/quy-gio.ts) cho khay mới «Hôm nay»: «Giờ chơi còn lại 18 phút · Đã chơi 42 / 60»
     // 15/11: `sao` = số dư Con thấy (ÂM khi đang nợ) · soSao = nợ, phút còn chơi (1 sao = 1 phút), hết sao + câu sẵn
-    sao: vi.sao, saoChoDuyet: vi.diemChoDuyet, soSao: saoKepGioiHan(qy), gioiHan: gioiHanMay(qy.gioiHan),   // #302: phút chơi được kẹp theo giới hạn ngày / lượt
+    sao: vi.sao, saoChoDuyet: vi.diemChoDuyet, soSao: saoKepGioiHan(qy), so: boSoTuQuy(qy), gioiHan: gioiHanMay(qy.gioiHan),   // #302: phút chơi được kẹp theo giới hạn ngày / lượt
     // 14/11 (con-ngay-thuong 25): «5 ngày liền!» + 7 ô ngày — máy Con hiện sau «Ba Mẹ duyệt rồi!»
     chuoi,
     quy: { conPhut: qy.conPhut, daDung: qy.daDung, tongPhut: qy.tongPhut, quyNgayPhut: qy.quyNgayPhut, themPhut: qy.themPhut, dangNgu: qy.dangNgu,
@@ -181,11 +182,11 @@ export async function phanHoiLoiKhen(con: string, id: string, noi: unknown) {
 const s2 = (v: unknown) => String(v ?? "").trim().slice(0, 60);
 
 /** Cửa hàng cho khay: chỉ các trường khay cần (camelCase), kèm «đủ điểm» / «còn thiếu». */
-export async function cuaHangKhay(con: string) {
+export async function cuaHangKhay(con: string, now = new Date()) {
   // 06/11 (L14): voucher AiiCafe hiện lại (giữ sao chờ Ba Mẹ trao ⇒ mã QR + hạn); thêm dòng phụ, hình, điều kiện, sao đang giữ
-  const r = await cuaHang(con);
+  const r = await cuaHang(con, {}, now);
   return {
-    soDu: r.soDu, sao: r.soDu, saoGiu: r.saoGiu,
+    soDu: r.soDu, sao: r.soDu, saoGiu: r.saoGiu, so: r.so,
     qua: r.qua.map((x) => ({ id: x.id, ten: x.ten, loai: x.loai, diem: x.diem, sao: x.diem, phut: x.phut ?? null, menhGia: x.menh_gia, chiCuoiTuan: x.chi_cuoi_tuan,
       du: x.du, conThieu: x.conThieu, choTraoTu: x.choTraoTu, moTa: x.moTa, hinh: x.hinh, toiDaThang: x.toi_da_thang, tonKho: x.ton_kho })),
   };

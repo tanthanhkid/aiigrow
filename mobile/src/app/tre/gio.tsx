@@ -6,7 +6,7 @@ import { Redirect, router } from "expo-router";
 import { View } from "react-native";
 import { kid, taiCheDo, taiSao, type TroChoi } from "@/lib/api-tre";
 import { dsTenApp } from "@/lib/ten-muc";
-import { soVN, tiVong } from "@/lib/con-diu";
+import { hoaDau, soVN, tiVong } from "@/lib/con-diu";
 import { D } from "@/lib/diu";
 import { ChoD, ChuD, ManD, MatMangD, NutD, PillD, TheD, VongD } from "@/lib/ui-diu";
 import { useTaiTre, useTre } from "@/lib/ui-tre";
@@ -38,9 +38,9 @@ export default function DangChoi() {
         </View>
       ) : (
         <View style={{ alignItems: "center", gap: 6, paddingVertical: 6 }}>
-          <VongD ti={tiVong(d)} so={soVN(d.phutCon)} don="sao còn lại" co={180} day={15} />
-          <ChuD kieu="den" co={18}>{`Còn ${soVN(d.phutCon)} sao = ${soVN(d.phutCon)} phút chơi`}</ChuD>
-          <ChuD kieu="rat" co={15} mau={D.chu2}>{`Hôm nay chơi ${chuPhut(d.phutHomNay)}`}</ChuD>
+          <VongD ti={tiVong(d)} so={soVN(d.sao)} don="sao còn lại" co={180} day={15} />
+          <ChuD kieu="den" co={18} giua>{hoaDau(d.so.cau.con)}</ChuD>
+          <ChuD kieu="rat" co={15} mau={D.chu2}>{`Hôm nay chơi ${chuPhut(d.daChoi)}`}</ChuD>
         </View>
       )}
       <ChuD kieu="den" co={15}>{moHet ? "Hôm nay · không tính phút" : "Hôm nay · 1 sao = 1 phút"}</ChuD>

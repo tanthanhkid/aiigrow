@@ -27,7 +27,7 @@ export default function Nha() {
     const [nha, nv, s, toi] = await Promise.all([kid.goi<NhaTreSao>("nha"), kid.goi<{ ds: NvTreSao[] }>("nhiem-vu?tuCham=1").catch(() => ({ ds: [] as NvTreSao[] })),
       taiSao().catch(() => null), kid.goi<ToiTre>("toi").catch(() => null)]);
     // kid/sao lỗi ⇒ màn vẫn hiện, số suy từ kid/nha (sao + quỹ cũ)
-    const s2 = s ?? saoTuMayChu(null, { sao: nha.sao ?? nha.soDu, quy: nha.quy ?? null });
+    const s2 = s ?? saoTuMayChu(null, { so: nha.so, sao: nha.sao ?? nha.soDu, quy: nha.quy ?? null });
     return { nha, nv: nv.ds, s: { ...s2, khoa: s2.khoa || !!nha.quy?.khoa }, cheDo: toi?.cheDo ?? null };
   });
   // ăn mừng nhiệm vụ vừa được duyệt (một lần), gửi lại bài đang chờ mạng

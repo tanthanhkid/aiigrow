@@ -13,7 +13,7 @@ test("cùng ca với server/lib/quy-doi-sao.test.ts", () => {
 });
 test("app Con: 49 sao kẹp 38 phút ⇒ số to vẫn 49, câu ghi lý do (không còn «38 sao = 38 phút»)", () => {
   const s = saoTuMayChu({ sao: 49, no: 0, phutCon: 38, saoTieuDuoc: 49 }, null);
-  assert.equal(s.sao, 49); assert.equal(s.phutCon, 38);
+  assert.equal(s.sao, 49); assert.equal(s.phutChoiDuoc, 38);
   assert.equal(s.cau.phut, "còn 49 sao · hôm nay chơi được 38 phút (theo giới hạn giờ chơi)");
 });
 test("vay khi hết sao: nợ không trừ phút", () => {

@@ -4,6 +4,7 @@
 // (xanh: «● <bé> · <app> · đang mở» + «còn N sao = N phút chơi»; đào: «! <lỗi>» + «Sửa <máy> trong N bước ›»). Đáy: «+ Ghép thêm máy»,
 // «Khoá tất cả máy ngay» (them-sll7clha — lib/hang-ngay › BangKhoaMay), ghi chú luật đi theo bé. Dữ liệu: GET tuan-thu (conDs, dangDung) +
 // GET gia-dinh (sao từng bé = soDu) + GET phien-dang (app đang mở).
+import { docBoSo } from "@/lib/quy-doi-sao";
 import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, View } from "react-native";
@@ -54,7 +55,7 @@ export default function MayTrongNha() {
   const caNha: ConNganMay[] = d.con.map((c) => ({ id: c.id, ten: c.ten, avatar: c.avatar }));
   const c = loc ? d.con.find((x) => x.id === loc) ?? null : null;
   const ds = c ? d.may.filter((m) => mayCuaCon(m, c.id)) : d.may;
-  const sao = (id: string) => d.con.find((x) => x.id === id)?.soDu ?? null;
+  const sao = (id: string) => { const x = d.con.find((c) => c.id === id); return x ? docBoSo(x).sao : null; };   // #903: sao khả dụng của bộ số (gia-dinh › con[] › so)
   // app đang mở trên từng máy (phiên chơi đang chạy — khớp theo tên máy, và theo bé đang dùng khi biết)
   const appMo = (m: TuanThuMay) => appTrenMay(d.phien, m, conCuaMay(m, caNha).length === 1 ? conCuaMay(m, caNha)[0].id : null);
   const canSua = ds.filter((m) => ma(m) === "can_sua");

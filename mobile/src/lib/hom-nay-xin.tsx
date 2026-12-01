@@ -7,7 +7,7 @@
 //  • mo_web / cai_app — app / web chưa có trong danh sách (#262, #258 — PR #279): «Tính phút» / «Không tính phút» = yeu-cau/:id/dong-y {nhom} (thêm lâu dài
 //    vào danh sách) · «Bỏ qua» = yeu-cau/:id/bo-qua ⇒ màn «Đã bỏ qua» (/yeu-cau-web/bo-qua, Hoàn tác 60 giây).
 //  • Không cho = yeu-cau/:id/tu-choi {lyDo: «Ba Mẹ chưa cho lúc này»}.
-// Sau khi xử lý ⇒ màn kết quả /yeu-cau/xong (params: kieu, ten, phut, muc, may, grant, con, no, sao, phutCon, noTruoc, canh).
+// Sau khi xử lý ⇒ màn kết quả /yeu-cau/xong (params: kieu, ten, phut, muc, may, grant, con, no, sao, noTruoc, canh).
 import { router } from "expo-router";
 import { Pressable, View } from "react-native";
 import { BONG } from "./clay";
@@ -48,7 +48,7 @@ export type KetQua = {
 /** Mở màn kết quả. */
 export const denXong = (k: KetQua) => router.push({ pathname: "/yeu-cau/xong", params: {
   kieu: k.kieu, ten: k.ten, con: k.con, ...(k.phut ? { phut: String(k.phut) } : {}), ...(k.muc ? { muc: k.muc } : {}), ...(k.may ? { may: k.may } : {}),
-  ...(k.grant ? { grant: k.grant } : {}), ...(k.ma ? { ma: k.ma } : {}), ...(k.sau ? { no: String(k.sau.no), sao: String(k.sau.sao), phutCon: String(k.sau.phutCon) } : {}),
+  ...(k.grant ? { grant: k.grant } : {}), ...(k.ma ? { ma: k.ma } : {}), ...(k.sau ? { no: String(k.sau.no), sao: String(k.sau.sao) } : {}),
   ...(k.noTruoc !== undefined ? { noTruoc: String(k.noTruoc) } : {}), ...(k.canh ? { canh: k.canh } : {}) } } as never);
 
 /** «Cho vay N sao» một chạm đúng số sao con xin (hoặc `soSao`). `truoc` = sao của con trước khi vay (để ghi «Nợ cũ 20 + vay 20 sao»). */

@@ -1,7 +1,7 @@
 // Sổ sao 15/11 (#263–#266 — máy chủ PR #269, docs/API.md «Sổ sao 15/11»): 1 sao = 1 phút «Tính phút», vay sao, số dư âm, cảnh báo nợ > 1.000.
 // MỘT chỗ cho cách hiện sao của app Ba Mẹ (chốt 15/11):
 //  • chưa nợ ⇒ «⭐ N sao» (viên vàng);
-//  • đang nợ mà còn sao vay chưa tiêu ⇒ số chính «còn N sao = N phút chơi» (phutCon) + dòng «Đang nợ Ba Mẹ M sao»;
+//  • đang nợ mà còn sao vay chưa tiêu ⇒ số chính «còn N sao = N phút chơi» (câu của bộ số máy chủ) + dòng «Đang nợ Ba Mẹ M sao»;
 //  • tiêu hết ⇒ số âm «⭐ −M sao» viên cảnh báo (nền canhSoft #F0DCC8, chữ canh #983e04 5,2:1) + dòng «Đang nợ Ba Mẹ M sao · sao nhiệm vụ trả nợ trước».
 // Bảng «Cho <Con> vay sao» (thiết kế them-6wjhze1d · them-y1r1eidm khi đang nợ > 1.000): 10 / 15 / 30 sao (mặc định 15), «Đang có … · vay xong sẽ nợ N sao»,
 // dải nhắc nợ (không chặn) ⇒ POST con/:id/cho-vay hoặc yeu-cau/:id/dong-y {soSao}. Hoàn tác 60 giây: POST vay/:id/hoan-tac.
@@ -11,17 +11,22 @@ import { bm } from "./api";
 import { BONG } from "./clay";
 import { BangTruot, BaoLoi, Chu, Icon3D, IconNet, M, Nut, ONhap, useLam } from "./ui";
 import { ChipMuc } from "./ui-chung";
-import { cauConSao, cauPhutChoi } from "./quy-doi-sao";
-export { cauConSao, cauPhutChoi };
+import { docBoSo, type BoSo } from "./quy-doi-sao";
+export { docBoSo, type BoSo };
 
-/** Trạng thái sao của một Con (máy chủ so-sao.ts › TrangThaiSao + tổng vay / đã trả). */
+/** #903: trạng thái sao của một Con = BỘ SỐ máy chủ gửi ở khoá `so` (server/lib/bo-so.ts) + tổng vay / đã trả. App KHÔNG tự tính lại:
+ *  `sao` = sao khả dụng («N sao» ở mọi màn) · `phutChoiDuoc` = phút chơi được lúc này (đã kẹp giới hạn giờ chơi) · `daChoi` = đã chơi hôm nay.
+ *  Không còn trường `phutCon` (trước đây lúc là sao, lúc là phút đã kẹp ⇒ «49 sao» cạnh «38 sao»). Câu có số lấy ở `so.cau`. */
 export type SaoCon = {
-  /** số dư Con thấy — âm khi đang nợ */ sao: number;
+  /** sao khả dụng (≥ 0) */ sao: number;
   /** nợ Ba Mẹ còn lại */ no: number;
-  /** phút chơi được hôm nay = sao tiêu được kẹp theo giới hạn ngày (#903) */ phutCon: number;
-  /** #903: sao tiêu được (chưa kẹp giới hạn ngày); thiếu ⇒ = phutCon */ saoTieuDuoc?: number;
-  saoVayChuaTieu?: number; hetSao?: boolean; /** nợ > 1.000 */ canhBaoNo?: boolean; tongVay?: number; daTraNo?: number;
+  /** phút chơi được lúc này = min(sao, phần còn của giới hạn giờ chơi) */ phutChoiDuoc: number;
+  /** phút «Tính phút» đã chơi hôm nay = sao đã trừ hôm nay */ daChoi: number;
+  saoVayChuaTieu: number; hetSao: boolean; /** nợ quá mốc */ canhBaoNo?: boolean; tongVay?: number; daTraNo?: number;
+  so: BoSo;
 };
+/** Phản hồi máy chủ có sổ sao: khoá `so` (máy chủ mới) hoặc trường cũ. */
+export type SaoMayChu = { so?: BoSo; sao?: number; soDu?: number | null; no?: number; canhBaoNo?: boolean; tongVay?: number; daTraNo?: number };
 /** Mốc cảnh báo nợ (máy chủ NGUONG_NO). */
 export const NGUONG_NO = 200;
 export const MUC_VAY = [10, 15, 30] as const;
@@ -35,22 +40,22 @@ export const soVN = (n: number | null | undefined) => {
   return `${x < 0 ? "−" : ""}${String(Math.abs(x)).replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
 };
 
-/** Trạng thái sao từ một bản ghi Con (gia-dinh › con[], con/:id, vi) — máy chủ cũ không gửi `sao`/`no` ⇒ dựng từ `soDu` (không nợ). */
-export function saoTu(x: Partial<SaoCon> & { soDu?: number | null } | null | undefined): SaoCon {
-  const sao = x?.sao ?? x?.soDu ?? 0, no = Math.max(0, x?.no ?? 0);
-  const phutCon = x?.phutCon ?? Math.max(0, sao + no);
-  return { sao, no, phutCon, saoTieuDuoc: x?.saoTieuDuoc ?? phutCon, saoVayChuaTieu: x?.saoVayChuaTieu ?? Math.min(phutCon, no), hetSao: x?.hetSao ?? phutCon <= 0,
-    canhBaoNo: x?.canhBaoNo ?? no > NGUONG_NO, tongVay: x?.tongVay, daTraNo: x?.daTraNo };
+/** Trạng thái sao từ một phản hồi máy chủ (gia-dinh › con[], con/:id, vi, quy › soSao, hom-nay…) — đọc khoá `so`; máy chủ cũ ⇒ docBoSo dựng từ trường cũ. */
+export function saoTu(x: SaoMayChu | SaoCon | null | undefined): SaoCon {
+  const so = docBoSo(x);
+  return { sao: so.sao, no: so.no, phutChoiDuoc: so.phutChoiDuoc, daChoi: so.daChoi, saoVayChuaTieu: so.saoVayChuaTieu, hetSao: so.hetSao,
+    canhBaoNo: x?.canhBaoNo ?? so.no > NGUONG_NO, tongVay: x?.tongVay, daTraNo: x?.daTraNo, so };
 }
+/** Bộ số ĐOÁN TRƯỚC khi máy chủ chưa trả lời (vd. màn kết quả ngay sau «Cho vay»): cùng công thức, không giới hạn. Có phản hồi thì dùng saoTu(phản hồi). */
+export const saoDoan = (sao: number, no: number): SaoCon => saoTu({ sao, no });
 
 /** «thuong» chưa nợ · «vay» đang nợ, còn sao vay chưa tiêu · «am» tiêu hết, số âm. */
 export type KieuSao = "thuong" | "vay" | "am";
-export const kieuSao = (s: SaoCon): KieuSao => (s.no <= 0 ? "thuong" : (s.saoTieuDuoc ?? s.phutCon) > 0 ? "vay" : "am");   // #903: sao còn, không phải phút đã kẹp giới hạn
+export const kieuSao = (s: SaoCon): KieuSao => (s.no <= 0 ? "thuong" : s.sao > 0 ? "vay" : "am");
 
-/** Chữ chính: «30 sao» · «còn 10 sao = 10 phút chơi» · «0 sao» (hết sao mà còn nợ; nợ hiện riêng ở cauNo, #745). */
+/** Chữ chính: «30 sao» · đang nợ còn sao: «còn 10 sao = 10 phút chơi» (câu máy chủ) · «0 sao» (hết sao mà còn nợ; nợ hiện riêng ở cauNo, #745). */
 export function soChinh(s: SaoCon) {
-  const k = kieuSao(s);
-  return k === "vay" ? cauConSao(s.saoTieuDuoc ?? s.phutCon, s.phutCon) : `${soVN(k === "thuong" ? s.sao : 0)} sao`;
+  return kieuSao(s) === "vay" ? s.so.cau.con : s.so.cau.sao;
 }
 /** Dòng nợ: «Đang nợ Ba Mẹ 20 sao» (còn sao vay) / «… · sao nhiệm vụ trả nợ trước» (tiêu hết). Không nợ ⇒ null. */
 export function cauNo(s: SaoCon) {
@@ -58,7 +63,7 @@ export function cauNo(s: SaoCon) {
   return k === "thuong" ? null : `Đang nợ Ba Mẹ ${soVN(s.no)} sao${k === "am" ? " · sao nhiệm vụ trả nợ trước" : ""}`;
 }
 /** Chữ viên nhỏ (dải avatar, danh sách): số dư Con thấy — còn sao vay chưa tiêu thì hiện số sao tiêu được. */
-export const chuVien = (s: SaoCon) => `${soVN(kieuSao(s) === "vay" ? s.saoTieuDuoc ?? s.phutCon : kieuSao(s) === "am" ? 0 : s.sao)} sao`;
+export const chuVien = (s: SaoCon) => s.so.cau.sao;
 
 const VANG = { nen: M.diemSoft, chu: M.diemInk }, CANH = { nen: M.canhSoft, chu: M.canh };
 export const MAU_NO = CANH;
@@ -144,7 +149,7 @@ export function BangChoVay({ mo, dong, con, ten, soSao, yeuCau, mucDich, quaId, 
     if (yeuCau) {
       const r = await bm.goi<{ grantId?: string; vay?: KqVay }>(`yeu-cau/${yeuCau}/dong-y`, { soSao: chon });
       id = r.grantId ?? r.vay?.id ?? "";
-      sau = r.vay ? saoTu(r.vay) : saoTu(truoc ? { sao: truoc.sao, no: truoc.no + chon, phutCon: truoc.phutCon + chon } : { sao: 0, no: chon, phutCon: chon });
+      sau = r.vay ? saoTu(r.vay) : saoDoan((truoc?.sao ?? 0) + chon, (truoc?.no ?? 0) + chon);
       canh = r.vay?.canhBaoNo?.cau ?? null;
     } else {
       const r = await bm.goi<KqVay>(`con/${con}/cho-vay`, { soSao: chon, ...(mucDich ? { mucDich } : {}), ...(quaId ? { quaId } : {}) });
@@ -178,7 +183,7 @@ export function BangChoVay({ mo, dong, con, ten, soSao, yeuCau, mucDich, quaId, 
 /** Mở màn kết quả «Đã cho <Con> vay N sao» (thiết kế them-3wp5ty1o) với «Hoàn tác». */
 export function thamSoXongVay(k: { ten: string; con: string; id: string; soSao: number; sau: SaoCon; truoc: SaoCon | null; canhBao: string | null; may?: string | null }) {
   return {
-    kieu: "vay", ten: k.ten, con: k.con, phut: String(k.soSao), grant: k.id, no: String(k.sau.no), sao: String(k.sau.sao), phutCon: String(k.sau.phutCon),
+    kieu: "vay", ten: k.ten, con: k.con, phut: String(k.soSao), grant: k.id, no: String(k.sau.no), sao: String(k.sau.sao),
     ...(k.truoc ? { noTruoc: String(k.truoc.no) } : {}), ...(k.canhBao ? { canh: k.canhBao } : {}), ...(k.may ? { may: k.may } : {}),
   };
 }

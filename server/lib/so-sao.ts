@@ -7,6 +7,7 @@
 //   • Nợ > 1.000 sao: cảnh báo Ba Mẹ (dòng Thông báo nhóm «canh_bao_no» + đẩy theo cài đặt) MỖI lần cho vay mà nợ sau vay > 1.000 — gồm lần
 //     vượt mốc và mọi lần cho vay thêm khi đang nợ > 1.000. Không chặn (không trần nợ).
 //   • Mã mở máy của Ba Mẹ (pin-be / mã offline): máy mở cho Ba Mẹ, phút không tính cho Con (api-may bỏ usage lúc Ba Mẹ dùng) — không trừ sao.
+import { boSoCon } from "./bo-so.ts";
 import { newId, one, q, tx, type Q } from "./db.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { canhBao, ghiSuKien } from "./nhat-ky.ts";
@@ -241,7 +242,7 @@ export async function choVay(fam: string, con: string, soSao: unknown, nguoi: st
     await ghiSuKien(fam, "cho_vay", { so_sao: n, muc_dich: o.mucDich ?? null, no_truoc: noTruoc, no_sau: noSau, ...(o.yeuCau ? { yeu_cau: o.yeuCau } : {}),
       ...(o.quaId ? { qua: o.quaId } : {}) }, { con, nguoi }, t);
     const canh = await canhBaoNoNeuCan(t, fam, con, id, noTruoc, noSau, n, nguoi);
-    return { id, soSao: n, ...(await trangThaiSao(con, t)), canhBaoNo: canh };
+    return { id, soSao: n, ...(await trangThaiSao(con, t)), so: await boSoCon(con, now, t), canhBaoNo: canh };
   };
   return t0 ? chay(t0) : tx(chay);
 }
@@ -287,7 +288,7 @@ export async function hoanTacVay(fam: string, vayId: string, nguoi: string, now 
       await t(`delete from alerts where family_id = $1 and khoa = $2`, [fam, `no_1000:${v.id}`]);
     }
     await ghiSuKien(fam, "hoan_tac_vay", { so_sao: x, ...(tron ? {} : { mot_phan: true, khoan_vay: v.delta }) }, { con: v.child_id, nguoi }, t);
-    return { ok: true, soSaoHoan: x, tron, ...(await trangThaiSao(v.child_id, t)) };
+    return { ok: true, soSaoHoan: x, tron, ...(await trangThaiSao(v.child_id, t)), so: await boSoCon(v.child_id, now, t) };
   });
 }
 
@@ -338,13 +339,15 @@ export async function viSao(fam: string, con: string, o: { gioiHan?: number } = 
   const c = await one<{ ten: string; tz: string }>(`select c.ten, f.tz from children c join families f on f.id = c.family_id where c.id = $1 and c.family_id = $2`, [con, fam]);
   if (!c) throw new LoiNghiepVu("khong_thay", "Không thấy hồ sơ Con", 404);
   const tu7 = new Date(now.getTime() - 7 * 86_400_000);
-  const [vi, ls, tuan, homNay] = await Promise.all([
+  const [vi, ls, tuan, so] = await Promise.all([
     tomTatVi(con),
     dongSoSao(con, o.gioiHan ?? 50),
     thongKeSao(con, tu7, now),
-    phutDaTruHomNay(q, con, c.tz, now),
+    boSoCon(con, now),
   ]);
+  const homNay = so.daChoi;   // #903: cùng bộ số với mọi màn
   return {
+    so,
     ten: c.ten, sao: vi.sao, no: vi.no, phutCon: vi.phutCon, saoVayChuaTieu: vi.saoVayChuaTieu, hetSao: vi.hetSao, canhBaoNo: vi.canhBaoNo,
     tongVay: vi.tongVay, daTraNo: vi.daTraNo, saoGiu: vi.saoGiu, tyLe: { sao: 1, phut: 1 }, phutChoiHomNay: homNay,
     cau: cauSao({ sao: vi.sao, no: vi.no, phutCon: vi.phutCon, saoVayChuaTieu: vi.saoVayChuaTieu, hetSao: vi.hetSao, canhBaoNo: vi.canhBaoNo }),
@@ -401,6 +404,6 @@ export async function tangSao(fam: string, con: string, soSao: unknown, lyDo: un
     await t(`insert into messages(id, family_id, child_id, parent_id, noi_dung) values ($1,$2,$3,$4,$5)`,
       [newId(), fam, con, nguoi, `Ba Mẹ tặng con ${n} sao: ${ly}`]);
     await ghiSuKien(fam, "tang_sao", { so_sao: n, ly_do: ly, tra_no: traNo }, { con, nguoi }, t);
-    return { soSao: n, lyDo: ly, traNo, conTangDuoc: TANG_TOI_DA_NGAY - daTang - n, ...(await trangThaiSao(con, t)) };
+    return { soSao: n, lyDo: ly, traNo, conTangDuoc: TANG_TOI_DA_NGAY - daTang - n, ...(await trangThaiSao(con, t)), so: await boSoCon(con, now, t) };
   });
 }

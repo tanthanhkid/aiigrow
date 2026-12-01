@@ -132,7 +132,7 @@ export default function ViSao() {
           </>}
         </View>
         {k === "thuong" ? <>
-          <Chu kieu="rat" co={16} mau={mauThe} style={{ marginTop: 6 }}>{`= ${soVN(sao)} phút chơi`}</Chu>
+          <Chu kieu="rat" co={16} mau={mauThe} style={{ marginTop: 6 }}>{s.so.cau.phut}</Chu>
           <Chu kieu="dam" co={13} mau={mauThe} style={{ marginTop: 4 }}>{`Tuần này kiếm ${kiem} sao`}</Chu>
         </> : <View style={{ paddingRight: 96 }}>
           <Chu kieu="rat" co={16} mau={mauThe} style={{ marginTop: 6 }}>{`Đang nợ Ba Mẹ ${soVN(s.no)} sao`}</Chu>

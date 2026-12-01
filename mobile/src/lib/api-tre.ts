@@ -102,7 +102,7 @@ export type QuyCon = { quy: QuyTre; sao: number; phutDoiDuoc: number; ngoaiLe: {
   yeuCauCho: { id: string; loai: string; phut: number | null; gia_tri: string | null; pham_vi: string | null; ly_do: string; created_at: string }[] };
 /** Nhà của Con kèm quỹ (05/11: `nha` trả thêm `quy`, `sao`). App bản cũ của máy chủ không có ⇒ undefined. */
 /** #302: `gioiHan` — giới hạn ngày + mỗi lượt (máy chủ cũ không có) ⇒ «Còn X phút hôm nay» / «Đang nghỉ tới HH:MM». */
-export type NhaTreSao = NhaTre & { quy?: QuyTre; sao?: number; gioiHan?: GioiHanTre | null };
+export type NhaTreSao = NhaTre & { so?: import("./quy-doi-sao").BoSo; quy?: QuyTre; sao?: number; gioiHan?: GioiHanTre | null };
 /** Sổ sao của Con (15/11): MỘT lần GET kid/sao (máy chủ mới có cả `phutChoiHomNay`, `lichSu`, `appHomNay`). Máy chủ cũ: chưa có kid/sao (404)
  *  hoặc kid/sao thiếu `phutChoiHomNay` ⇒ thêm kid/quy để biết sao / «hôm nay chơi N phút» / Ba Mẹ khoá. */
 export async function taiSao(): Promise<SaoCon> {
