@@ -88,10 +88,12 @@ export default function MoiNguoiNha() {
   });
   const daMoi = kq ?? d?.cho ?? null;
   // link để gửi từ «Đã mời»: lời mới tạo / link mới của «Gửi lại» (nd) — chưa có thì xin link mới (link cũ hết dùng)
-  const linkSan = kq ? kq.chiaSe : nd ? { tieuDe: td ?? "Lời mời vào nhà AiiGrow", noiDung: nd } : null;
+  const [linkMoi, setLinkMoi] = useState<{ tieuDe: string; noiDung: string } | null>(null);   // link xin lúc bấm: một lần thăm màn = một link (xin lại sẽ làm link đã gửi hết dùng)
+  const linkSan = kq ? kq.chiaSe : nd ? { tieuDe: td ?? "Lời mời vào nhà AiiGrow", noiDung: nd } : linkMoi;
   const layLink = async () => {
     if (linkSan) return linkSan;
     const r = await bm.goi<{ chiaSe: { tieuDe: string; noiDung: string } }>(`thanh-vien/moi/${daMoi!.id}/gui-lai`, {});
+    setLinkMoi(r.chiaSe);
     return r.chiaSe;
   };
   const guiZalo = () => lam(async () => { const c = await layLink(); await Share.share({ title: c.tieuDe, message: c.noiDung }).catch(() => {}); });
