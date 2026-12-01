@@ -79,6 +79,15 @@ public class BaoBeDoiTrangThaiTests
     }
 
     [Fact]
+    public void KhongDoiKhoaMo_BaMeBoChanVaThemWeb_VanBao()   // #902: chỉ bỏ qua khi thật sự mở máy
+    {
+        var truoc = T(chan: new[] { "youtube.com" });
+        var nay = T(cho: new[] { "ggpht.com", "youtube.com" });
+        var b = Assert.Single(BaoBeDoiTrangThai.Xet(truoc, nay));
+        Assert.Equal("Ba Mẹ vừa cho phép thêm web", b.Tieu);
+    }
+
+    [Fact]
     public void ChoKhiMoHetHan_ChoSangChan_KhongPhaiBaMeThem()
         => Assert.Empty(BaoBeDoiTrangThai.Xet(T(cho: new[] { "game.com" }), T(chan: new[] { "game.com" })));
 
