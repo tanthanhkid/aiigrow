@@ -131,7 +131,7 @@ export function saoKepGioiHan(qy: Quy) {
   const cau = cauSao(st);
   // #903: sao khả dụng (`sao`/`saoTieuDuoc`) và phút chơi được hôm nay (`phutChoiDuoc` = `phutCon`) khác nhau CHỈ khi giới hạn ngày/lượt kẹp ⇒ câu ghi lý do
   const kep = qy.gioiHan.apDung && qy.soSao.phutCon > Math.floor(qy.conPhut + 1e-6);
-  return { ...st, saoTieuDuoc: qy.soSao.phutCon, phutChoiDuoc: qy.conPhut, saoBiGiu: kep ? qy.soSao.phutCon - Math.floor(qy.conPhut + 1e-6) : 0,
+  return { ...st, saoTieuDuoc: qy.soSao.phutCon, phutChoiDuoc: kep ? Math.floor(qy.conPhut + 1e-6) : qy.soSao.phutCon, saoBiGiu: kep ? qy.soSao.phutCon - Math.floor(qy.conPhut + 1e-6) : 0,
     /** #699: phút «Tính phút» đã trừ sao hôm nay (mọi máy của Con, giờ gia đình) — khay Windows «Hôm nay đã chơi N phút · −N sao» đọc số này,
      *  không tự đếm trong bộ nhớ (mất khi dịch vụ khởi động lại, chỉ thấy máy mình, chỉ 8 app) */
     phutChoiHomNay: qy.phutTruHomNay,

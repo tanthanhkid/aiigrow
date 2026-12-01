@@ -46,3 +46,7 @@ test("phút lẻ sát số nguyên không báo giới hạn giả", () => {
   assert.equal(saoBiGiu(49, 48.9999999), 0);
   assert.equal(cauConSao(49, 48.9999999), "còn 49 sao = 49 phút chơi");
 });
+
+test("câu chữ dùng cùng số đã làm tròn xuống với phút chơi", () => {
+  assert.equal(cauConSao(49, 38.6), "còn 49 sao · hôm nay chơi được 38 phút (theo giới hạn giờ chơi)");
+});

@@ -96,7 +96,7 @@ export function saoTuMayChu(s: SaoMayChu | null, q: QuySao): SaoCon {
   const no = Math.max(0, Math.round(Number(s?.no ?? (sao0 < 0 ? -sao0 : 0))) || 0);
   const phutCon = Math.max(0, Math.round(Number(s?.phutCon ?? q?.quy?.conPhut ?? Math.max(0, sao0))) || 0);
   // #812: vừa vay mà còn sao chưa tiêu ⇒ số to = đúng số sao tiêu được (= phút chơi), cùng nguồn với dòng «còn N sao = N phút chơi» và app Ba Mẹ
-  // (cùng điều kiện kieuSao «vay» của app Ba Mẹ: còn nợ + còn sao tiêu được; máy chủ gửi phutCon = sao tiêu được, không kẹp giới hạn ngày)
+  // (cùng điều kiện kieuSao «vay» của app Ba Mẹ: còn nợ + còn sao tiêu được; máy chủ gửi saoTieuDuoc = sao tiêu được; phutCon có thể đã kẹp giới hạn ngày)
   // #903: sao tiêu được (không kẹp giới hạn ngày) — số to và «còn N sao» dùng số này; phutCon (đã kẹp) chỉ ra ở «hôm nay chơi được M phút»
   const saoTD = Math.max(0, Math.round(Number(s?.saoTieuDuoc ?? phutCon) || 0));
   const sao = no > 0 && saoTD > 0 ? saoTD : Math.max(0, sao0);

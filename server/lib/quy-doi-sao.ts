@@ -19,7 +19,7 @@ export const saoBiGiu = (sao: number, phutChoi: number) => Math.max(0, phutTuSao
 const so = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 /** «= 49 phút chơi» · bị giới hạn: «hôm nay chơi được 38 phút (theo giới hạn giờ chơi)». */
 export function cauPhutChoi(sao: number, phutChoi: number): string {
-  return saoBiGiu(sao, phutChoi) > 0 ? `hôm nay chơi được ${so(phutChoi)} phút (theo giới hạn giờ chơi)` : `= ${so(phutTuSao(sao))} phút chơi`;
+  return saoBiGiu(sao, phutChoi) > 0 ? `hôm nay chơi được ${so(Math.max(0, Math.floor(Number(phutChoi) + 1e-6)))} phút (theo giới hạn giờ chơi)` : `= ${so(phutTuSao(sao))} phút chơi`;
 }
 /** «còn 49 sao = 49 phút chơi» · bị giới hạn: «còn 49 sao · hôm nay chơi được 38 phút (theo giới hạn giờ chơi)». */
 export function cauConSao(sao: number, phutChoi: number): string {

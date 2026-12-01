@@ -5,7 +5,7 @@ export const saoKhaDungTu = (tong: number) => Math.max(0, Math.round(Number(tong
 export const saoBiGiu = (sao: number, phutChoi: number) => Math.max(0, saoKhaDungTu(sao) - Math.max(0, Math.floor(Number(phutChoi) + 1e-6)));
 /** «= 49 phút chơi» · bị giới hạn: «hôm nay chơi được 38 phút (theo giới hạn giờ chơi)». */
 export const cauPhutChoi = (sao: number, phutChoi: number) =>
-  saoBiGiu(sao, phutChoi) > 0 ? `hôm nay chơi được ${so(phutChoi)} phút (theo giới hạn giờ chơi)` : `= ${so(saoKhaDungTu(sao))} phút chơi`;
+  saoBiGiu(sao, phutChoi) > 0 ? `hôm nay chơi được ${so(Math.max(0, Math.floor(Number(phutChoi) + 1e-6)))} phút (theo giới hạn giờ chơi)` : `= ${so(saoKhaDungTu(sao))} phút chơi`;
 /** «còn 49 sao = 49 phút chơi» · bị giới hạn: «còn 49 sao · hôm nay chơi được 38 phút (theo giới hạn giờ chơi)». */
 export const cauConSao = (sao: number, phutChoi: number) =>
   saoBiGiu(sao, phutChoi) > 0 ? `còn ${so(saoKhaDungTu(sao))} sao · ${cauPhutChoi(sao, phutChoi)}` : `còn ${so(saoKhaDungTu(sao))} sao ${cauPhutChoi(sao, phutChoi)}`;
