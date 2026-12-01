@@ -113,10 +113,12 @@ public class BoSoSaoTests
     [Fact]
     public void DocPolicy_CoKhoiSoThiDungNguyenVan_MayChuCuThiDungTuTruongCu()
     {
-        const string moi = """{"windows":{"mode":"hoc","allowedApps":[],"quyConPhut":38,"appTinhGio":["roblox.exe"]},
-            "sao":{"sao":49,"no":0,"phutCon":38,"hetSao":false,"saoTieuDuoc":49,
+        const string moi = """
+            {"windows":{"mode":"hoc","allowedApps":[],"quyConPhut":38,"appTinhGio":["roblox.exe"]},
+             "sao":{"sao":49,"no":0,"phutCon":38,"hetSao":false,"saoTieuDuoc":49,
               "so":{"sao":49,"no":0,"saoVayChuaTieu":0,"daChoi":7,"saoTru":7,"phutChoiDuoc":38,"saoBiGiu":11,"lyDo":"gioi_han_ngay","gioiHanNgay":45,"conNgay":38,
-                    "hetSao":false,"choiDuoc":true,"cau":{"sao":"49 sao","phut":"hôm nay chơi được 38 phút (theo giới hạn giờ chơi)","con":"còn 49 sao · hôm nay chơi được 38 phút (theo giới hạn giờ chơi)","daChoi":"Hôm nay đã chơi 7 phút · −7 sao","no":null}}}}""";
+                    "hetSao":false,"choiDuoc":true,"cau":{"sao":"49 sao","phut":"hôm nay chơi được 38 phút (theo giới hạn giờ chơi)","con":"còn 49 sao · hôm nay chơi được 38 phút (theo giới hạn giờ chơi)","daChoi":"Hôm nay đã chơi 7 phút · −7 sao","no":null}}}}
+            """;
         var p = PolicyParser.TuDongBo(moi);
         Assert.NotNull(p.SoSao?.So);
         Assert.Equal("còn 49 sao · hôm nay chơi được 38 phút (theo giới hạn giờ chơi)", BoSoSao.Goc(p)!.Cau.Con);
