@@ -14,7 +14,7 @@
 //   phiên bản phát hành sau #267 (tuan_thu_may.phien_ban) — sớm nhất 2 bản phát hành sau bản kèm #267.
 // Chuyển dữ liệu (lib/schema.ts › SCHEMA_S3, chạy lại được): máy riêng cũ ⇒ nối child_id; máy dùng chung cũ ⇒ nối MỌI Con trong nhà (iPhone/iPad
 //   dùng chung cũ ⇒ một Con: bé đang dùng, không thì bé đăng nhập gần nhất, không thì bé tạo trước) ⇒ đồng bộ cột cũ. Máy cũ không phải ghép lại.
-import { boSoTuQuy } from "./bo-so.ts";
+import { boSoKhongGioiHan, boSoTuQuy } from "./bo-so.ts";
 import { one, q, tx, type Q } from "./db.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { ghiSuKien } from "./nhat-ky.ts";
@@ -215,7 +215,7 @@ export async function conMay(fam: string, mayId: string, now = new Date()) {
       // 15/11 sổ sao: số dư Con thấy (ÂM khi nợ) + nợ
       // #810: `sao` = sao khả dụng (so-sao › TrangThaiSao.sao = phutCon) — cùng số «còn N sao = N phút chơi» ở Hôm nay
       // #903: `so` = bộ số duy nhất (lib/bo-so.ts); sao / no / phutChoi (cũ) suy ra từ chính nó
-      ...(await (async () => { const so = boSoTuQuy(await quyHomNay(c.id, now)); return { sao: so.sao, no: so.no, phutChoi: so.phutChoiDuoc, so }; })()),   // #903: phút chơi được hôm nay (sao kẹp giới hạn ngày) — cùng số Hôm nay
+      ...(await (async () => { const so = await quyHomNay(c.id, now).then(boSoTuQuy, () => boSoKhongGioiHan(c.id)); return { sao: so.sao, no: so.no, phutChoi: so.phutChoiDuoc, so }; })()),   // #903: phút chơi được hôm nay (sao kẹp giới hạn ngày) — cùng số Hôm nay
       phutHomNay: phut.get(c.id) ?? 0, phutDungHomNay: soPhut.get(c.id)?.dung ?? 0,
       lanCuoi: lanCuoi.get(c.id) ? new Date(lanCuoi.get(c.id)!).toISOString() : null,
       khoaCon: { khoa: dangKhoa(c.cau_hinh, now), den: khoaDen(c.cau_hinh, now) },

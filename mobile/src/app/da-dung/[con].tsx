@@ -21,8 +21,10 @@ export default function DaDung() {
   const { d, loi, matMang, tai } = useTai(async () => {
     const hn = await bm.goi<HomNayDung>(`con/${con}/hom-nay`);
     // #903: MỘT bộ số máy chủ (hom-nay › so): sao, đã chơi, giới hạn hôm nay (đã cộng sao cho vay, thứ theo giờ gia đình), còn — không tự tính lại
-    const sao = saoTu(hn.so ? hn : hn.choi);
-    return { ...hn, sao, daChoi: sao.daChoi, tran: sao.so.gioiHanNgay, conNgay: sao.so.conNgay };
+    // máy chủ cũ (chưa có `so`): sao từ hom-nay › choi.sao, đã chơi / giới hạn từ các trường #705
+    const cu = hn.so ? null : hn.choi;
+    const sao = saoTu(cu ? { ...(cu.sao ?? {}), phutChoiHomNay: cu.daChoi } : hn);
+    return { ...hn, sao, daChoi: sao.daChoi, tran: cu ? cu.gioiHanNgay ?? null : sao.so.gioiHanNgay, conNgay: cu ? (cu.gioiHanNgay != null ? Math.max(0, Math.floor(cu.conNgay ?? 0)) : null) : sao.so.conNgay };
   });
   if (!d) return <Man lui={{ chu: "Báo cáo" }} tieu="Hôm nay con dùng gì"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const sao = d.sao;

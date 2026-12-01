@@ -49,7 +49,7 @@ export default function ChoiBangSao() {
   const khong = ["App học", "AiiRob"];
   return (
     <ManD lui={true} tieu="Chơi bằng sao" day={<>
-      <NutD chu={s.hetSao ? "Hết sao rồi" : s.choiDuoc ? `Chơi ngay · còn ${soVN(s.phutChoiDuoc)} phút` : "Chơi ngay"} ic="game" bam={() => router.replace(s.hetSao ? "/tre/het-phien" : "/tre/gio")} />
+      <NutD chu={s.hetSao ? "Hết sao rồi" : s.choiDuoc ? `Chơi ngay · còn ${soVN(s.phutChoiDuoc)} phút` : "Chưa chơi tiếp được"} ic="game" bam={() => router.replace(s.choiDuoc ? "/tre/gio" : "/tre/het-phien")} />
       <NutD chu="Hết sao? Làm nhiệm vụ hoặc xin Ba Mẹ cho vay sao" loai="chu" bam={() => router.push("/tre/them-gio")} />
     </>}>
       {matMang || cu ? <MatMangD chu="Mất mạng rồi — phút chơi vẫn tính, sao trừ khi có mạng lại." /> : null}
@@ -68,7 +68,7 @@ export default function ChoiBangSao() {
       <TheD mong>
         <View style={{ flexDirection: "row", alignItems: "baseline", gap: 10 }}>
           <ChuD kieu="rat" co={15} style={{ flex: 1 }}>Chơi app Tính phút</ChuD>
-          <ChuD kieu="den" co={18} mau={D.saoInk} so>{soSao(s.phutChoiDuoc)}</ChuD>
+          <ChuD kieu="den" co={18} mau={D.saoInk} so>{soSao(s.sao)}</ChuD>
           <ChuD kieu="den" co={16} mau={D.chu3}>→</ChuD>
           <ChuD kieu="den" co={18} mau={D.xanhD} so>{`${soVN(s.phutChoiDuoc)} phút`}</ChuD>
         </View>

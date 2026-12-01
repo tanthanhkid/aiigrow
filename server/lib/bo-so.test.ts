@@ -23,7 +23,7 @@ const { homNay } = await import("./bao-cao.ts");
 const { homNayDung } = await import("./hom-nay-dung.ts");
 const { conMay } = await import("./may-nhieu-con.ts");
 const { hoSoMay } = await import("./pin-be.ts");
-const { boSoCon } = await import("./bo-so.ts");
+const { boSoCon, boSoKhongGioiHan } = await import("./bo-so.ts");
 const { tinhBoSo, docBoSo } = await import("./quy-doi-sao.ts");
 const { xuLyConSao } = await import("./api-sao.ts");
 const { one, q } = await import("./db.ts");
@@ -274,6 +274,19 @@ test("đường HTTP Ba Mẹ (con/:id, vi, quy, gia-dinh) mang `so` và trườn
     if (typeof r.no === "number") assert.equal(r.no, goc.no, `${ten}.no`);
   }
   assert.deepEqual([goc.sao, goc.no, goc.saoVayChuaTieu], [40, 10, 10]);
+});
+
+test("trang máy: một bé không dựng được giới hạn ⇒ vẫn trả danh sách, bé đó lùi về bộ số chỉ từ sổ sao", async () => {
+  const { fam, bm, con, may } = await nha(30);
+  const em = await g.taoCon(fam, { ten: "Em Bi", saoKhoiDau: 0 });
+  await v.dieuChinhTay(fam, em, 12, "Sao thử", bm);
+  await q(`insert into device_children(device_id, child_id, family_id) values ($1, $2, $3) on conflict do nothing`, [may, em, fam]);
+  await q(`update children set cau_hinh = '"hong"'::jsonb where id = $1`, [em]);   // cấu hình hỏng (chuỗi thay vì đối tượng)
+  const now = VN("2026-11-18T15:00:00");
+  const cm = await conMay(fam, may, now);
+  assert.equal(cm.ds.find((x) => x.id === con)!.so.sao, 30);
+  assert.equal(cm.ds.find((x) => x.id === em)!.so.sao, 12);
+  assert.deepEqual(await boSoKhongGioiHan(em), tinhBoSo({ tong: 12, no: 0, daChoi: 0, gioiHan: null }));
 });
 
 test("công thức: bảng ca dùng chung cho mọi nền (server · app · khay Windows đọc cùng tệp bo-so-ca.json)", () => {

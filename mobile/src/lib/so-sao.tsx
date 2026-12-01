@@ -26,7 +26,8 @@ export type SaoCon = {
   so: BoSo;
 };
 /** Phản hồi máy chủ có sổ sao: khoá `so` (máy chủ mới) hoặc trường cũ. */
-export type SaoMayChu = { so?: BoSo; sao?: number; soDu?: number | null; no?: number; canhBaoNo?: boolean; tongVay?: number; daTraNo?: number };
+export type SaoMayChu = { so?: BoSo; sao?: number; soDu?: number | null; no?: number; canhBaoNo?: boolean; tongVay?: number; daTraNo?: number;
+  /** chỉ máy chủ cũ (docBoSo) */ saoTieuDuoc?: number; phutCon?: number; phutChoiHomNay?: number };
 /** Mốc cảnh báo nợ (máy chủ NGUONG_NO). */
 export const NGUONG_NO = 200;
 export const MUC_VAY = [10, 15, 30] as const;

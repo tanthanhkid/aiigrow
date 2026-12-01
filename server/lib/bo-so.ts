@@ -23,3 +23,11 @@ export async function boSoCon(con: string, now = new Date(), t: Q = q): Promise<
   const { quyHomNay } = await import("./quy-gio.ts");   // nạp lười: quy-gio → so-sao → … → bo-so là vòng import
   return boSoTuQuy(await quyHomNay(con, now, t));
 }
+
+/** Lùi khi không dựng được `Quy` (cấu hình giới hạn của Con hỏng…): bộ số chỉ từ sổ sao, coi như không giới hạn, đã chơi 0 — để một bé lỗi
+ *  không làm hỏng cả danh sách (may/:id/con). Chỉ dùng trong `.catch`. */
+export async function boSoKhongGioiHan(con: string, t: Q = q): Promise<BoSo> {
+  const r = (await t<{ s: number; n: number }>(
+    `select coalesce(sum(delta), 0)::int as s, coalesce(sum(delta) filter (where loai in ('vay', 'tra_no')), 0)::int as n from points where child_id = $1`, [con]))[0];
+  return tinhBoSo({ tong: r.s, no: r.n, daChoi: 0, gioiHan: null });
+}

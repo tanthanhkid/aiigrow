@@ -65,7 +65,7 @@ export default function Nha() {
           <NutD chu={XIN_THEM.chu} ic="cong" loai="phu" bam={XIN_THEM.bam} nho />
         </TheD>
       ) : (
-        <ThePhut s={s} bam={() => diGio(s.hetSao)} nut={{ chu: "Xin Ba Mẹ cho vay sao", bam: () => router.push("/tre/them-gio") }} nut2={XIN_THEM} />
+        <ThePhut s={s} bam={() => diGio(!s.choiDuoc && !moHet)} nut={{ chu: "Xin Ba Mẹ cho vay sao", bam: () => router.push("/tre/them-gio") }} nut2={XIN_THEM} />
       )}
       {!s.khoa && !moHet && gh ? <DongD ic={nha.gioiHan?.lyDoKhoa ? "dong_ho_cat" : "dongho"} tieu={gh.tieu} phu={gh.phu} /> : null}
       <TheSao sao={s.sao} no={s.no} het={s.hetSao} choThem={nha.diemChoDuyet || undefined} nhan={moHet ? "Sao để đổi quà" : "Sao của con"}

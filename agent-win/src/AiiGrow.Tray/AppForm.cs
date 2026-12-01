@@ -658,7 +658,7 @@ internal sealed class AppForm : Form
         if (phut.HasValue || sao.HasValue)
         {
             if (SaoView.No(no) is { } dongNo) the.Controls.Add(T(dongNo, 12f, true, Clay.Canh, r));
-            if (!am) the.Controls.Add(Chip(SaoView.ConPhut(sao, phut), Clay.DiemSoft, Clay.DiemInk, kim: true));   // #903: sao khả dụng ≠ phút đã kẹp giới hạn
+            if (!am) the.Controls.Add(Chip(SaoView.ConPhut(sao, phut, _s.GioiHanChanLuot, _s.GioiHanCau), Clay.DiemSoft, Clay.DiemInk, kim: true));   // #903: sao khả dụng ≠ phút đã kẹp giới hạn
         }
         var matMang = _kn.Loai == KetNoi.MatKetNoi;
         if (phut is <= 0 && _s.Mode == Modes.TuDo && MoCoHan.GioHet(_s.GrantEndsAt, DateTimeOffset.Now) is { } gioMo)
@@ -855,7 +855,7 @@ internal sealed class AppForm : Form
             c.Controls.Add(NutTaiLai("Tải lại nhiệm vụ", r));
             _content.Controls.Add(c);
             var con = PhutConHienTai();
-            if (con.HasValue) _content.Controls.Add(T("Sao vẫn tính như bình thường · " + SaoView.ConPhut(SaoHienTai(), con), 11f, false, UI.Muted));
+            if (con.HasValue) _content.Controls.Add(T("Sao vẫn tính như bình thường · " + SaoView.ConPhut(SaoHienTai(), con, _s.GioiHanChanLuot, _s.GioiHanCau), 11f, false, UI.Muted));
             return;
         }
         var ds = Viec();

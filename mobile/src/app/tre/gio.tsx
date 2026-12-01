@@ -20,7 +20,7 @@ export default function DangChoi() {
   if (!d) return <ManD lui="/tre/nha" tieu="Đang chơi"><ChoD loi={loi} matMang={matMang} tai={tai} /></ManD>;
   if (d.khoa) return <Redirect href="/tre/gio-ngu?ly=ba_me_khoa" />;
   const moHet = cd.d === "mo_het";
-  if (d.hetSao && !moHet) return <Redirect href="/tre/het-phien" />;
+  if (!d.choiDuoc && !moHet) return <Redirect href="/tre/het-phien" />;   // hết sao HOẶC còn sao mà giới hạn giờ chơi đang chặn (#903: so.choiDuoc)
   const app = dsTenApp(tc.d?.ds ?? []);
   // máy chủ mới: phút từng app hôm nay + sao đã trừ; cũ: danh sách app Tính phút (chưa có số)
   const dong: (readonly [string, string, boolean])[] = d.appHomNay
