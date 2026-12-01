@@ -488,10 +488,10 @@ export default function AnToanMay() {
                 <Chu kieu="rat" co={14} mau={M.chinhInk}>Quên mật khẩu? Nhận mã để đặt mật khẩu mới</Chu>
               </Pressable>
             </>
-          ) : <Chu co={13} mau={M.chu3}>{`Tài khoản ${d.tkDd ? cheDd(d.tkDd) : "này"} đăng nhập bằng ${d.tkFb ? "Facebook" : "Google"} nên chưa có mật khẩu AiiGrow. Bấm nút bên dưới để xác nhận lại bằng ${d.tkFb ? "Facebook" : "Google"} và đặt mật khẩu — chỉ làm một lần.`}</Chu>}
+          ) : <Chu co={13} mau={M.chu3}>{`Tài khoản ${d.tkDd ? cheDd(d.tkDd) : "này"} đăng nhập bằng ${d.tkFb ? "Facebook" : "Google"} nên chưa có mật khẩu AiiGrow. Bấm nút bên dưới để đặt mật khẩu, rồi xác nhận lại bằng ${d.tkFb ? "Facebook" : "Google"} — chỉ làm một lần.`}</Chu>}
         </View>
         <BaoLoi loi={loiLam} />
-        {d.coMk ? <Nut chu={`Gỡ ${tenNgan} khỏi AiiGrow`} loai="huy" rong dangChay={dangChay} tat={mk.length < 1} bam={() => goMay(false)} /> : <Nut chu={`Xác nhận bằng ${d.tkFb ? "Facebook" : "Google"}`} loai="vien" rong bam={() => { dong(); router.push("/dat-mat-khau"); }} />}
+        {d.coMk ? <Nut chu={`Gỡ ${tenNgan} khỏi AiiGrow`} loai="huy" rong dangChay={dangChay} tat={mk.length < 1} bam={() => goMay(false)} /> : <Nut chu="Đặt mật khẩu để gỡ máy" loai="vien" rong bam={() => { dong(); router.push("/dat-mat-khau"); }} />}
         <View style={{ marginTop: 8 }}><Nut chu="Giữ máy này" loai="vien" rong bam={dong} /></View>
       </BangTruot>
 
@@ -511,10 +511,10 @@ export default function AnToanMay() {
                 <Chu kieu="rat" co={14} mau={M.chinhInk}>Quên mật khẩu? Nhận mã để đặt mật khẩu mới</Chu>
               </Pressable>
             </>
-          ) : <Chu co={13} mau={M.chu3}>{`Tài khoản ${d.tkDd ? cheDd(d.tkDd) : "này"} đăng nhập bằng ${d.tkFb ? "Facebook" : "Google"} nên chưa có mật khẩu AiiGrow. Bấm nút bên dưới để xác nhận lại bằng ${d.tkFb ? "Facebook" : "Google"} và đặt mật khẩu — chỉ làm một lần.`}</Chu>}
+          ) : <Chu co={13} mau={M.chu3}>{`Tài khoản ${d.tkDd ? cheDd(d.tkDd) : "này"} đăng nhập bằng ${d.tkFb ? "Facebook" : "Google"} nên chưa có mật khẩu AiiGrow. Bấm nút bên dưới để đặt mật khẩu, rồi xác nhận lại bằng ${d.tkFb ? "Facebook" : "Google"} — chỉ làm một lần.`}</Chu>}
         </View>
         <BaoLoi loi={loiLam} />
-        {d.coMk ? <Nut chu="Xoá hẳn" loai="huy" rong dangChay={dangChay} tat={mk.length < 1} bam={() => goMay(true)} /> : <Nut chu={`Xác nhận bằng ${d.tkFb ? "Facebook" : "Google"}`} loai="vien" rong bam={() => { dong(); router.push("/dat-mat-khau"); }} />}
+        {d.coMk ? <Nut chu="Xoá hẳn" loai="huy" rong dangChay={dangChay} tat={mk.length < 1} bam={() => goMay(true)} /> : <Nut chu="Đặt mật khẩu để gỡ máy" loai="vien" rong bam={() => { dong(); router.push("/dat-mat-khau"); }} />}
         <View style={{ marginTop: 8 }}><Nut chu="Xem cách gỡ tại máy" loai="vien" rong bam={() => { dong(); setMo("tai_may"); }} /></View>
         <View style={{ marginTop: 8 }}><Nut chu="Giữ lại" loai="ma" rong bam={dong} /></View>
       </BangTruot>
