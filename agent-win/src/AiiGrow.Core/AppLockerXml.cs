@@ -21,6 +21,9 @@ public sealed class AppLockerOptions
     public IReadOnlyList<string>? ThuMucCai { get; set; }
     /// <summary>Chặn thật «chặn theo lọc»: trình duyệt được chạy cho từng SID Con (tên trong <see cref="TrinhDuyetLoc.TatCa"/>) — chỉ khi luật web đang áp cho SID đó.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>>? TrinhDuyetTheoSid { get; set; }
+    /// <summary>#777: băm AppLocker (Data «0x…64 hex», độ dài, tên tệp) của CHÍNH bộ cài AiiGrow đã cài trên máy — thêm vào ngoại lệ của luật «Chỉ app học»
+    /// để bé / Ba Mẹ chạy lại bộ cài ở tài khoản của bé không bị chính luật chặn của AiiGrow giữ lại. Theo băm nên đổi tên / chỗ để tệp khác vẫn không lọt.</summary>
+    public IReadOnlyList<(string Data, long Length, string SourceFile)>? BoCaiBam { get; set; }
 }
 
 /// <summary>Một app bị chặn (trò chơi): chặn theo tên đường dẫn, và nếu có băm thì chặn cả theo băm SHA256 (đổi tên/di chuyển vẫn chặn).</summary>
@@ -144,7 +147,7 @@ public static class AppLockerXml
         var doc = Parse(existingXml);
         StripOurs(doc);
         var exe = Collection(doc, "Exe");
-        if (hoc != null) foreach (var r in OurRules(new AppLockerOptions { ChildSids = sids, AllowedApps = hoc.AllowedApps, AllowProgramFiles = hoc.AllowProgramFiles, ThuMucCai = hoc.ThuMucCai, TrinhDuyetTheoSid = hoc.TrinhDuyetTheoSid })) exe.Add(r);
+        if (hoc != null) foreach (var r in OurRules(new AppLockerOptions { ChildSids = sids, AllowedApps = hoc.AllowedApps, AllowProgramFiles = hoc.AllowProgramFiles, ThuMucCai = hoc.ThuMucCai, TrinhDuyetTheoSid = hoc.TrinhDuyetTheoSid, BoCaiBam = hoc.BoCaiBam })) exe.Add(r);
         else exe.Add(Rule("Cho phép mọi người dùng (nền)", "S-1-1-0", "Allow", "*", null));
         var ds = chan.ToList();
         foreach (var sid in sids)
@@ -284,7 +287,26 @@ public static class AppLockerXml
         foreach (var sid in o.Sids)
         {
             var td = o.TrinhDuyetTheoSid != null && o.TrinhDuyetTheoSid.TryGetValue(sid, out var t) ? t : null;
-            yield return Rule("Chỉ app học cho tài khoản của con", sid, "Deny", "*", exceptions, td is { Count: > 0 } ? TrinhDuyetLoc.NgoaiLeAppLocker(td) : null);
+            yield return Rule("Chỉ app học cho tài khoản của con", sid, "Deny", "*", exceptions, (td is { Count: > 0 } ? TrinhDuyetLoc.NgoaiLeAppLocker(td) : Enumerable.Empty<XElement>()).Concat(BoCaiNgoaiLe(o.BoCaiBam)));
+        }
+    }
+
+    private static readonly Regex AppLockerBamRegex = new("^0x[0-9A-Fa-f]{64}$", RegexOptions.Compiled);
+
+    /// <summary>#777: ngoại lệ băm cho bộ cài AiiGrow. Chỉ nhận băm đúng dạng (0x + 64 hex) và độ dài &gt; 0; trùng băm chỉ giữ một.</summary>
+    internal static IEnumerable<XElement> BoCaiNgoaiLe(IReadOnlyList<(string Data, long Length, string SourceFile)>? ds)
+    {
+        if (ds == null) yield break;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (data, len, nguon) in ds)
+        {
+            if (!AppLockerBamRegex.IsMatch(data) || len <= 0 || !seen.Add(data)) continue;
+            yield return new XElement("FileHashCondition",
+                new XElement("FileHash",
+                    new XAttribute("Type", "SHA256"),
+                    new XAttribute("Data", "0x" + data[2..].ToUpperInvariant()),
+                    new XAttribute("SourceFileName", string.IsNullOrWhiteSpace(nguon) ? Paths.SetupExeName : nguon),
+                    new XAttribute("SourceFileLength", len)));
         }
     }
 

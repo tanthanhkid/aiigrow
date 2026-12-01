@@ -15,7 +15,7 @@ internal static class Program
         var huong = QuyenBoCai.Quyet(Installer.IsAdmin(), LoaiNangQuyen());
         bool chayNgam = args.Any(x => x.Equals("/silent", StringComparison.OrdinalIgnoreCase) || x.Equals("--silent", StringComparison.OrdinalIgnoreCase)
             || x.Equals("--im-lang", StringComparison.OrdinalIgnoreCase) || x.Equals("/im-lang", StringComparison.OrdinalIgnoreCase));
-        if (huong == HuongChayBoCai.TuNangQuyen) return NangQuyenRoiChayLai(args);
+        if (huong == HuongChayBoCai.TuNangQuyen) return NangQuyenRoiChayLai(args, chayNgam);
         if (huong == HuongChayBoCai.CanTaiKhoanBaMe)
         {
             if (chayNgam) { WriteLog("Cần chạy bằng tài khoản quản trị (Ba Mẹ)."); return 5; }   // không hộp thoại khi chạy ngầm
@@ -77,7 +77,7 @@ internal static class Program
     }
 
     /// <summary>Tài khoản quản trị mở bộ cài thường (token lọc UAC) ⇒ xin nâng quyền (hộp UAC «Có/Không») rồi chạy lại cùng tham số.</summary>
-    private static int NangQuyenRoiChayLai(string[] args)
+    private static int NangQuyenRoiChayLai(string[] args, bool chayNgam)
     {
         try
         {
@@ -88,7 +88,14 @@ internal static class Program
             p.WaitForExit();
             return p.ExitCode;
         }
-        catch (System.ComponentModel.Win32Exception) { return 1; }   // Ba Mẹ bấm «Không» ở hộp UAC
+        catch (System.ComponentModel.Win32Exception e)
+        {
+            // Ba Mẹ bấm «Không» ở hộp UAC (1223) / chưa được nâng quyền (740), hoặc tài khoản thường không có mật khẩu quản trị ⇒ báo rõ thay vì thoát im lặng (#777). Lỗi khác giữ mã 1 như cũ.
+            if (e.NativeErrorCode is not (1223 or 740)) return 1;
+            if (chayNgam) WriteLog("Không nâng được quyền quản trị (UAC bị từ chối).");
+            else HopThoai.Hien(QuyenBoCai.ChuTuChoiNangQuyen, QuyenBoCai.TieuDeCanBaMe, loi: true);
+            return 5;
+        }
     }
 
     private static bool CoCo(string[] args, string ten) =>

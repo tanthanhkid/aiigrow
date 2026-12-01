@@ -436,6 +436,11 @@ public sealed class AgentWorker : BackgroundService
             ? path => (trinhDuyet is { Count: > 0 } && TrinhDuyetLoc.ChoChay(path, trinhDuyet, pf, _kiemKy.Kiem))
                 || (tapChoPhep != null && GoiNgoaiWindowsApps.ChoChay(path, tapChoPhep, goi))
             : null;
+        // #777: bộ cài AiiGrow (đúng tên + đúng băm / chữ ký ghim) luôn được chạy ở tài khoản của bé — không mở sang tệp khác
+        BoCaiAiiGrow.GhiNhanBam(BamTepCache.Chung.BamNen(Path.Combine(Paths.InstallDir, Paths.SetupExeName)));
+        var choThemTruoc = choThem;
+        choThem = path => choThemTruoc?.Invoke(path) == true
+            || BoCaiAiiGrow.ChoChay(path, BamTepCache.Chung.Bam, tep => KyBoCai.Kiem(tep) == KetQuaKyBoCai.HopLe);
         var closed = ProcessEnforcer.Enforce(_procs, sessionId, choPhep, dryRun: !apThat, choThem: choThem,
             khongDong: exe => BaoKhongDong(exe, "ngoài danh sách"), tenDaCai: _rt.TenDaCai ?? ChuaQuet, thuMucDaCai: _rt.ThuMucDaCai);
         // Giám sát: cùng một tập app chạy mãi ⇒ chỉ ghi log khi tập đổi (trước đây ~5 giây một lượt, hàng nghìn dòng may_log mỗi giờ).
