@@ -71,6 +71,23 @@ public class BaoBeDoiTrangThaiTests
     }
 
     [Fact]
+    public void MoKhoa_TrangGiaiTriMoKemTenMienTuSinh_KhongBaoThemWeb()   // #902
+    {
+        var khoa = T(khoa: true, lyDo: LockReasons.Khoa, chan: new[] { "youtube.com" }, cho: new[] { "hoc.vn" });
+        var mo = T(chan: Array.Empty<string>(), cho: new[] { "ggpht.com", "googlevideo.com", "hoc.vn", "youtu.be", "youtube.com", "ytimg.com", "ytimg.l.google.com" });
+        Assert.DoesNotContain(BaoBeDoiTrangThai.Xet(khoa, mo), b => b.Icon == "web");
+    }
+
+    [Fact]
+    public void KhongDoiKhoaMo_BaMeBoChanVaThemWeb_VanBao()   // #902: chỉ bỏ qua khi thật sự mở máy
+    {
+        var truoc = T(chan: new[] { "youtube.com" });
+        var nay = T(cho: new[] { "ggpht.com", "youtube.com" });
+        var b = Assert.Single(BaoBeDoiTrangThai.Xet(truoc, nay));
+        Assert.Equal("Ba Mẹ vừa cho phép thêm web", b.Tieu);
+    }
+
+    [Fact]
     public void ChoKhiMoHetHan_ChoSangChan_KhongPhaiBaMeThem()
         => Assert.Empty(BaoBeDoiTrangThai.Xet(T(cho: new[] { "game.com" }), T(chan: new[] { "game.com" })));
 
