@@ -1,2 +1,4 @@
 allowBuilds:
   '@sentry/cli': set this to true or false
+overrides:
+  glob: ^14.0.6
