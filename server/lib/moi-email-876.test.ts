@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 delete process.env.DATABASE_URL;
 const { xuLyM } = await import("./api-m.ts");
 const { datFetchMail, guiMail, thuMoi } = await import("./mail.ts");
+const { datDongHoThuMoi, gocThu } = await import("./thanh-vien.ts");
+datDongHoThuMoi(() => Date.UTC(2026, 11, 1, 3, 0));       // 10:00 giờ VN — trần ngày không phụ thuộc giờ chạy test
 
 type Kq = { status: number; body: any };
 let soIp = 0;
@@ -50,12 +52,11 @@ test("mời qua email (có RESEND_API_KEY; MAIL_TU mặc định aiicafe.vn) ⇒
   assert.equal(thu.from, "AiiGrow <khong-tra-loi@aiicafe.vn>");
   assert.deepEqual(thu.to, ["ong.ba@vidu.vn"]);
   assert.match(thu.subject, /Mẹ Lan mời bạn vào Nhà Mẹ Lan trên AiiGrow/);
-  // link trong thư lấy gốc từ cấu hình (AIIGROW_APP_URL, mặc định aiigrow.aiilab.vn) — KHÔNG từ Host của yêu cầu (app.vidu)
-  assert.ok(thu.text.includes(`https://aiigrow.aiilab.vn/moi?ma=${r.body.ma}`), "thư có link mời");
-  assert.ok(thu.html.includes(`https://aiigrow.aiilab.vn/moi?ma=${r.body.ma}`));
-  assert.ok(!thu.text.includes("app.vidu"));
+  // ngoài production: link thư cùng gốc với link chia sẻ (production: chỉ từ cấu hình — test riêng bên dưới)
+  assert.ok(thu.text.includes(r.body.lienKet), "thư có link mời");
+  assert.ok(thu.html.includes(r.body.lienKet));
   assert.match(thu.text, /Chỉ trông con/);
-  assert.match(thu.text, /https:\/\/aiigrow\.aiilab\.vn\/tai/);
+  assert.match(thu.text, /http:\/\/app\.vidu\/tai/);
   // Gửi lại ⇒ thư mới mang link mới
   const lai = await m(`thanh-vien/moi/${r.body.id}/gui-lai`, { tok, body: {} });
   assert.equal(lai.status, 200, JSON.stringify(lai.body));
@@ -67,10 +68,21 @@ test("mời qua email (có RESEND_API_KEY; MAIL_TU mặc định aiicafe.vn) ⇒
   for (let i = 0; i < 2; i++) assert.equal((await m(`thanh-vien/moi/${r.body.id}/gui-lai`, { tok, body: {} })).status, 200);
   for (let i = 0; i < 50; i++) await new Promise((x) => setImmediate(x));
   assert.equal(goi.length, 3);
+  // nhà khác mời cùng địa chỉ ⇒ trần riêng, vẫn gửi được
+  const tok2 = await dangKy("Bà Tư");
+  assert.equal((await m("thanh-vien/moi", { tok: tok2, body: { dinhDanh: "ong.ba@vidu.vn", quyen: "ba_me" } })).status, 200);
+  await doiGoi(4);
+  assert.equal(goi.length, 4);
   // mời SĐT ⇒ không gửi thư
   assert.equal((await m("thanh-vien/moi", { tok, body: { dinhDanh: "0912345678", quyen: "ba_me" } })).status, 200);
   for (let i = 0; i < 50; i++) await new Promise((x) => setImmediate(x));
-  assert.equal(goi.length, 3);
+  assert.equal(goi.length, 4);
+});
+
+test("gốc link trong thư: production chỉ lấy AIIGROW_APP_URL / mặc định aiigrow.aiilab.vn, không theo Host của yêu cầu", () => {
+  assert.equal(gocThu("http://evil.vidu", { NODE_ENV: "production" }), "https://aiigrow.aiilab.vn");
+  assert.equal(gocThu("http://evil.vidu", { NODE_ENV: "production", AIIGROW_APP_URL: "https://app.aiigrow.vn/" }), "https://app.aiigrow.vn");
+  assert.equal(gocThu("http://localhost:3000/", { NODE_ENV: "development" }), "http://localhost:3000");
 });
 
 test("thiếu RESEND_API_KEY ⇒ không gửi, lời mời vẫn tạo được; Resend báo lỗi / lỗi mạng ⇒ guiMail trả false, không ném", async () => {

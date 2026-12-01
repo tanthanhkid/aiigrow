@@ -17,8 +17,8 @@ let daCanhBao = false;
 /** → true khi Resend nhận thư; false khi chưa cấu hình / Resend từ chối / lỗi mạng (đã ghi log). Không ném lỗi. */
 export async function guiMail(thu: ThuGui, env: Record<string, string | undefined> = process.env): Promise<boolean> {
   const khoa = env.RESEND_API_KEY?.trim(), tu = env.MAIL_TU?.trim() || MAIL_TU_MAC_DINH;
-  if (process.env.NODE_ENV === "test" && !daGiaFetch) return false;    // test không bao giờ gọi Resend thật (kể cả khi shell có khoá)
-  if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/.test(thu.den)) { console.warn("[mail] địa chỉ nhận không hợp lệ — bỏ qua"); return false; }
+  if ((process.env.NODE_ENV === "test" || process.env.NODE_TEST_CONTEXT) && !daGiaFetch) return false;    // test không bao giờ gọi Resend thật (kể cả khi shell có khoá)
+  if (!/^[^\s<>,;:"()[\]\\@]+@[^\s<>,;:"()[\]\\@]+\.[^\s<>,;:"()[\]\\@]+$/.test(thu.den)) { console.warn("[mail] địa chỉ nhận không hợp lệ — bỏ qua"); return false; }
   if (!khoa) {
     if (!daCanhBao) { daCanhBao = true; console.warn("[mail] Thiếu RESEND_API_KEY — bỏ qua gửi email"); }
     return false;
