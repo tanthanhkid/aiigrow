@@ -859,8 +859,8 @@ if (process.argv.includes("--giao-dien")) {
     // #325 bm-may-con: đổi tên (them-tw6apkag máy bảo vệ · them-4e4o5c72 máy chưa bảo vệ), gỡ (them-v4ovqk42), sửa (them-slv33bgc), đổi người (them-jjrfg2hs)
     M("bm-may-doi-ten (Máy cả nhà · tw6apkag)", "/may/m4/doi-ten", "Ba Mẹ sẽ thấy máy thế này", { kb: MAY_CHUNG }),
     M("bm-may-doi-ten (iPad · 4e4o5c72)", "/may/m2/doi-ten", "Lưu tên máy", { kb: MAY_CHUNG }),
-    M("bm-may-go (Máy cả nhà · v4ovqk42)", "/may/m4", "Ghép lại lúc nào cũng được", { kb: MAY_CHUNG, truoc: async () => { await di("/may/m4"); await doi("Gỡ máy này"); await bam("Gỡ máy này"); } }),
-    M("bm-may-go (iPad · 18q14mik)", "/may/m2", "Ghép lại lúc nào cũng được", { kb: MAY_CHUNG, truoc: async () => { await di("/may/m2"); await doi("Gỡ máy này"); await bam("Gỡ máy này"); } }),
+    M("bm-may-go (Máy cả nhà · v4ovqk42)", "/may/m4", "Mật khẩu đăng nhập AiiGrow của tài khoản", { kb: MAY_CHUNG, truoc: async () => { await di("/may/m4"); await doi("Gỡ máy này"); await bam("Gỡ máy này"); } }),
+    M("bm-may-go (iPad · 18q14mik)", "/may/m2", "Mật khẩu đăng nhập AiiGrow của tài khoản", { kb: MAY_CHUNG, truoc: async () => { await di("/may/m2"); await doi("Gỡ máy này"); await bam("Gỡ máy này"); } }),
     M("bm-may-sua (iPad · slv33bgc)", "/may/m2/sua", "Đã làm xong, kiểm tra lại", { kb: MAY_CHUNG }),
     M("bm-may-doi-nguoi (jjrfg2hs)", "/may/m4/chi-tiet", "Phút của bé trước dừng ngay", { kb: MAY_CHUNG, truoc: async () => { await di("/may/m4/chi-tiet"); await doi("Đổi người"); await bam("Đổi người"); } }),
     M("bm-may-ghep (máy chung 2 bé)", "/thiet-lap/ghep?con=c1&conDs=c1,c2&nguon=them", "Ghép máy chung · 2 bé"),
