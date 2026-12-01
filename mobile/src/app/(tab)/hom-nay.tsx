@@ -222,9 +222,9 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
   const bamPhu = khoa ? () => router.push(`/may?con=${conId}` as never) : veVi;
   // #903: sao tiêu được (số to) và phút chơi được (kẹp giới hạn ngày) qua lib/quy-doi-sao — khác nhau thì câu ghi lý do
   const saoTD = s.saoTieuDuoc ?? s.phutCon;
-  const phuSao = khoa ? `Đang khoá · ${cauConSao(saoTD, s.phutCon)} ›`
+  const phuSao = khoa ? `Đang khoá · ${saoTD > s.phutCon ? cauPhutChoi(saoTD, s.phutCon) : cauConSao(saoTD, s.phutCon)} ›`
     : dangChoi ? (s.phutCon > 0 ? `Tự khoá lúc ${gioHetSao(s.phutCon)} ›` : "Hết sao · máy tự khoá ›")
-    : s.phutCon > 0 ? `${cauPhutChoi(saoTD, s.phutCon)} ›` : "Hết sao · con xin Ba Mẹ cho vay khi cần ›";
+    : s.phutCon > 0 ? `${cauPhutChoi(saoTD, s.phutCon)} ›` : saoTD > 0 ? "Hôm nay hết giờ chơi theo giới hạn ›" : "Hết sao · con xin Ba Mẹ cho vay khi cần ›";
 
   return (
     <>

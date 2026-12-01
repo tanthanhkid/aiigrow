@@ -2,7 +2,7 @@
 // Hai số CHỈ khác nhau khi giới hạn kẹp — khi đó câu chữ ghi lý do, mọi màn dùng đúng hai hàm này.
 const so = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 export const saoKhaDungTu = (tong: number) => Math.max(0, Math.round(Number(tong) || 0));
-export const saoBiGiu = (sao: number, phutChoi: number) => Math.max(0, saoKhaDungTu(sao) - Math.max(0, phutChoi));
+export const saoBiGiu = (sao: number, phutChoi: number) => Math.max(0, saoKhaDungTu(sao) - Math.max(0, Math.floor(Number(phutChoi) + 1e-6)));
 /** «= 49 phút chơi» · bị giới hạn: «hôm nay chơi được 38 phút (theo giới hạn giờ chơi)». */
 export const cauPhutChoi = (sao: number, phutChoi: number) =>
   saoBiGiu(sao, phutChoi) > 0 ? `hôm nay chơi được ${so(phutChoi)} phút (theo giới hạn giờ chơi)` : `= ${so(saoKhaDungTu(sao))} phút chơi`;

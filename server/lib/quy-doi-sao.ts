@@ -14,7 +14,7 @@ export function phutChoiDuoc(sao: number, conGioiHan: number | null | undefined)
   return conGioiHan == null ? tuSao : Math.max(0, Math.min(tuSao, Math.floor(conGioiHan + 1e-6)));
 }
 /** Sao còn nhưng chưa chơi được hôm nay vì giới hạn (0 khi không bị kẹp). */
-export const saoBiGiu = (sao: number, phutChoi: number) => Math.max(0, phutTuSao(sao) - Math.max(0, phutChoi));
+export const saoBiGiu = (sao: number, phutChoi: number) => Math.max(0, phutTuSao(sao) - Math.max(0, Math.floor(Number(phutChoi) + 1e-6)));
 
 const so = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 /** «= 49 phút chơi» · bị giới hạn: «hôm nay chơi được 38 phút (theo giới hạn giờ chơi)». */

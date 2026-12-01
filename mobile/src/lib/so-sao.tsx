@@ -45,7 +45,7 @@ export function saoTu(x: Partial<SaoCon> & { soDu?: number | null } | null | und
 
 /** «thuong» chưa nợ · «vay» đang nợ, còn sao vay chưa tiêu · «am» tiêu hết, số âm. */
 export type KieuSao = "thuong" | "vay" | "am";
-export const kieuSao = (s: SaoCon): KieuSao => (s.no <= 0 ? "thuong" : s.phutCon > 0 ? "vay" : "am");
+export const kieuSao = (s: SaoCon): KieuSao => (s.no <= 0 ? "thuong" : (s.saoTieuDuoc ?? s.phutCon) > 0 ? "vay" : "am");   // #903: sao còn, không phải phút đã kẹp giới hạn
 
 /** Chữ chính: «30 sao» · «còn 10 sao = 10 phút chơi» · «0 sao» (hết sao mà còn nợ; nợ hiện riêng ở cauNo, #745). */
 export function soChinh(s: SaoCon) {

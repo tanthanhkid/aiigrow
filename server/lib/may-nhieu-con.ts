@@ -214,7 +214,7 @@ export async function conMay(fam: string, mayId: string, now = new Date()) {
       id: c.id, ten: c.ten, avatar: c.avatar, coPin: !!c.pin_ma, gan: daGan, dangDung: tom.dangDung?.id === c.id,
       // 15/11 sổ sao: số dư Con thấy (ÂM khi nợ) + nợ
       // #810: `sao` = sao khả dụng (so-sao › TrangThaiSao.sao = phutCon) — cùng số «còn N sao = N phút chơi» ở Hôm nay
-      ...(await (async () => { const st = await trangThaiSao(c.id); return { sao: st.sao, no: st.no, phutChoi: (await quyHomNay(c.id, now)).conPhut }; })()),   // #903: phút chơi được hôm nay (sao kẹp giới hạn ngày) — cùng số Hôm nay
+      ...(await (async () => { const [st, qy] = await Promise.all([trangThaiSao(c.id), quyHomNay(c.id, now).catch(() => null)]); return { sao: st.sao, no: st.no, ...(qy ? { phutChoi: qy.conPhut } : {}) }; })()),   // #903: phút chơi được hôm nay (sao kẹp giới hạn ngày) — cùng số Hôm nay
       phutHomNay: phut.get(c.id) ?? 0, phutDungHomNay: soPhut.get(c.id)?.dung ?? 0,
       lanCuoi: lanCuoi.get(c.id) ? new Date(lanCuoi.get(c.id)!).toISOString() : null,
       khoaCon: { khoa: dangKhoa(c.cau_hinh, now), den: khoaDen(c.cau_hinh, now) },

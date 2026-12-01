@@ -41,3 +41,8 @@ test("saoKepGioiHan: 49 sao, giới hạn ngày còn 38 ⇒ sao 49, phutCon 38, 
   const ko = saoKepGioiHan({ soSao: st, conPhut: 49, phutTruHomNay: 7, gioiHan: { ...gh, apDung: false } } as never);
   assert.equal(ko.saoBiGiu, 0); assert.equal(ko.cau.phut, "còn 49 sao = 49 phút chơi");
 });
+
+test("phút lẻ sát số nguyên không báo giới hạn giả", () => {
+  assert.equal(saoBiGiu(49, 48.9999999), 0);
+  assert.equal(cauConSao(49, 48.9999999), "còn 49 sao = 49 phút chơi");
+});
