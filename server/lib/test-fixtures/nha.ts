@@ -36,6 +36,6 @@ export async function luonChoiDuoc(con: string, tranh: Date[] = []) {
   if (!xa(((ho % 1440) + 1440) % 1440)) throw new Error("luonChoiDuoc: không còn giờ nào cách mọi mốc ≥ 2 giờ — bớt mốc `tranh`");
   const khung = [{ tu: hhmm(ho + 1), den: hhmm(ho) }];
   const lich = lichCua({ ngayThuong: khung, cuoiTuan: khung, ngu: { tu: hhmm(ho), den: hhmm(ho + 1) } });
-  await q(`update children set lich = $2::jsonb where id = $1`, [con, JSON.stringify(lich)]);
+  await q(`update children set lich = $2::text::jsonb where id = $1`, [con, JSON.stringify(lich)]);
   return lich;
 }

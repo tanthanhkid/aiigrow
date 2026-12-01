@@ -19,6 +19,7 @@ import { bangLog } from "./log-may.ts";
 import { bangMang } from "./dns-gia-dinh.ts";
 import { bangM4b } from "./tuan-thu.ts";
 import { guiPushChoBaMe } from "./push.ts";
+import { guiMail, thuMoi } from "./mail.ts";
 import { chiBaMe, laChuNha, quyenTuVai, quyenVao, TEN_QUYEN, vaiCu, type Quyen } from "./quyen.ts";
 
 export const LOI_MOI_GIO = 72;
@@ -73,16 +74,55 @@ async function ketQuaMoi(fam: string, nguoi: string, id: string, ma: string, quy
   const lienKet = lienKetMoi(goc, ma);
   const ai = (await one<{ ten: string }>(`select ten from parents where id = $1`, [nguoi]))?.ten ?? "Ba Mẹ";
   const nha = (await one<{ ten: string }>(`select ten from families where id = $1`, [fam]))?.ten ?? "";
+  // #876: mời qua email ⇒ gửi thư mời (Resend, lib/mail.ts). Chạy nền: không chặn lời mời khi mail chậm; thiếu RESEND_API_KEY thì chỉ cảnh báo.
+  if (dinhDanh?.includes("@")) void guiThuMoi(fam, nguoi, dinhDanh, ai, nha, quyen, ma, goc).catch((e) => console.error("[mail] thư mời lỗi", e));
   return { id, ma, lienKet, quyen, vai: quyen === "trong_giup" ? "xem" : "duyet", tenGoi, dinhDanh, het: new Date(het).toISOString(),
-    // câu soạn sẵn cho hàng chia sẻ (Zalo / Tin nhắn / Messenger / Sao chép) — app gắn vào share sheet, máy chủ chưa gửi SMS / email
+    // câu soạn sẵn cho hàng chia sẻ (Zalo / Tin nhắn / Messenger / Sao chép) — app gắn vào share sheet, máy chủ chưa gửi SMS (email: thư mời ở trên)
     chiaSe: { tieuDe: `${ai} mời bạn vào ${nha || "nhà"} trên AiiGrow`, noiDung: `${ai} mời bạn cùng trông con trên AiiGrow. Bấm để vào nhà: ${lienKet}`, lienKet } };
+}
+
+/** Trần thư mời mỗi ngày (giờ Việt Nam) — chống dùng «Mời» / «Gửi lại» để dội thư vào hộp thư người khác (thư đi từ domain đã xác minh).
+ *  `den` tính theo (nhà mời, người nhận): người lạ không tiêu hết lượt của nhà thật. Chỉ tính thư Resend đã nhận (gửi hỏng ⇒ trả lượt). */
+export const THU_MOI_NGAY = { den: 3, nguoi: 20 };
+let dongHoThu = () => Date.now();
+/** Chỉ cho test: đồng hồ của trần thư mời. null ⇒ đồng hồ thật. */
+export const datDongHoThuMoi = (f: (() => number) | null) => { dongHoThu = f ?? (() => Date.now()); };
+/** Gốc link trong THƯ. Production: chỉ từ cấu hình (AIIGROW_APP_URL, mặc định aiigrow.aiilab.vn) — không lấy Host của yêu cầu (người gọi đặt
+ *  Host tuỳ ý ⇒ link lừa đảo trong thư thật). Ngoài production (dev / preview): gốc của yêu cầu, như link chia sẻ. */
+export const gocThu = (gocYeuCau: string, env: Record<string, string | undefined> = process.env) =>
+  (env.AIIGROW_APP_URL || (env.NODE_ENV === "production" ? "https://aiigrow.aiilab.vn" : gocYeuCau)).replace(/\/$/, "");
+let donNgay = -1;
+
+/** Gửi thư mời tới email (có trần theo nhà + người nhận và theo người mời mỗi ngày). → true khi Resend nhận thư. */
+async function guiThuMoi(fam: string, nguoi: string, den: string, ai: string, nha: string, quyen: Quyen, ma: string, goc: string) {
+  const ngay = Math.floor((dongHoThu() + 7 * 3_600_000) / 86_400_000);
+  if (donNgay !== ngay) {                                   // dọn khung cũ tối đa một lần / ngày / tiến trình
+    donNgay = ngay;
+    await q(`delete from pin_sai where khoa like 'thumoi:%' and substring(khoa from '[0-9]+$')::bigint < $1`, [ngay - 1]);
+  }
+  const khoa = [[`thumoi:nguoi:${nguoi}:${ngay}`, THU_MOI_NGAY.nguoi], [`thumoi:den:${fam}:${den}:${ngay}`, THU_MOI_NGAY.den]] as const;
+  const da: string[] = [];
+  const tra = () => Promise.all(da.map((k) => q(`update pin_sai set so_lan = so_lan - 1 where khoa = $1`, [k])));
+  for (const [k, toiDa] of khoa) {
+    const s = (await q<{ so_lan: number }>(`insert into pin_sai(khoa, so_lan) values ($1, 1)
+      on conflict (khoa) do update set so_lan = pin_sai.so_lan + 1 returning so_lan`, [k]))[0];
+    da.push(k);
+    if (s.so_lan > toiDa) { await tra(); console.warn(`[mail] thư mời vượt trần ngày (${k.split(":")[1]}) — bỏ qua`); return false; }
+  }
+  const g = gocThu(goc);
+  const ok = await guiMail(thuMoi({ den, ai, nha, tenQuyen: TEN_QUYEN[quyen], lienKet: lienKetMoi(g, ma), taiApp: `${g}/tai`, gio: LOI_MOI_GIO }));
+  if (!ok) await tra();
+  return ok;
 }
 
 /** #876: lời mời gửi tới SĐT / email đã có tài khoản (nhà khác) ⇒ đẩy push «<Người mời> mời bạn vào nhà <tên nhà>»; bấm push ⇒ /moi/vao.
  *  Tài khoản Facebook-only không khớp định danh (chỉ qua link). Không có token / lỗi push ⇒ im lặng (người được mời vẫn thấy banner khi mở app). */
 async function baoLoiMoiQuaPush(fam: string, nguoi: string, dinhDanh: string | null) {
   if (!dinhDanh) return 0;
-  const nhan = await q<{ id: string }>(`select id from parents where dinh_danh = $1 and vai <> 'roi' and family_id <> $2`, [dinhDanh, fam]);
+  // khớp định danh của tài khoản HOẶC email Google đã gắn (tài khoản SĐT đăng nhập thêm bằng Google — giống dinhDanhNhanMoi)
+  const d = chuanDinhDanh(dinhDanh) ?? dinhDanh;
+  const nhan = await q<{ id: string }>(`select id from parents where dinh_danh = $1 and vai <> 'roi' and family_id <> $2
+    union select p.id from ba_me_mxh m join parents p on p.id = m.parent_id where m.nguon = 'google' and m.email = $1 and p.vai <> 'roi' and p.family_id <> $2`, [d, fam]);
   const ai = (await one<{ ten: string }>(`select ten from parents where id = $1`, [nguoi]))?.ten ?? "Người nhà";
   const nha = (await one<{ ten: string }>(`select ten from families where id = $1`, [fam]))?.ten ?? "";
   let n = 0;
@@ -209,15 +249,28 @@ export async function emailChuaXacMinh(t: Q, parentId: string) {
     or exists (select 1 from ba_me_mxh m where m.parent_id = p.id and m.nguon = 'facebook' and not m.lien_ket))`, [parentId])).length > 0;
 }
 
-/** Lời mời đang chờ gửi tới đúng SĐT / email của người đang đăng nhập (đăng ký / đăng nhập xong là thấy — L6). */
+/** Các định danh mà lời mời gửi tới thì người này nhận được (#877): định danh của tài khoản (SĐT / email, dạng chuẩn) + email Google đã gắn
+ *  (Google chỉ cho vào khi email đã xác minh). Email Facebook không tính (không chắc đã xác minh). Mọi cột định danh lưu dạng chuẩn (dinh-danh.ts). */
+async function dinhDanhNhanMoi(t: Q, bm: { id: string; dinh_danh: string }) {
+  const ds = (await t<{ email: string }>(`select email from ba_me_mxh where parent_id = $1 and nguon = 'google' and email is not null`, [bm.id]))
+    .map((x) => chuanDinhDanh(x.email));
+  // định danh chính chỉ tính khi đã lưu dạng chuẩn: dòng cũ không chuẩn hoá được vì trùng tài khoản khác (dinh-danh.ts › trung) không nhận
+  // thay lời mời của tài khoản chuẩn
+  const d = chuanDinhDanh(bm.dinh_danh);
+  const chinh = !d || d === bm.dinh_danh ? d
+    : (await t(`select 1 from parents where dinh_danh = $1 and id <> $2`, [d, bm.id])).length ? null : d;   // chưa chuẩn hoá (lỗi lúc mở DB) vẫn khớp
+  return [...new Set([chinh, ...ds].filter((x): x is string => !!x))];
+}
+
+/** Lời mời đang chờ gửi tới đúng SĐT / email của người đang đăng nhập (đăng ký / đăng nhập xong là thấy — L6), kể cả email Google đã gắn. */
 export async function loiMoiChoToi(bm: BaMe) {
   await bangTvTb();
   if (await emailChuaXacMinh(q, bm.id)) return [];
   const ds = await q<LoiMoi & { ten_gia_dinh: string; ten_nguoi_moi: string | null; gui_luc: Date | null; created_at: Date }>(
     `select l.*, f.ten as ten_gia_dinh, p.ten as ten_nguoi_moi from loi_moi l join families f on f.id = l.family_id
        left join parents p on p.id = l.nguoi
-      where l.dinh_danh = $1 and l.family_id <> $2 and l.dung_luc is null and l.huy_luc is null and l.het > now() order by l.created_at desc`,
-    [bm.dinh_danh, bm.family_id]);
+      where l.dinh_danh = any($1::text[]) and l.family_id <> $2 and l.dung_luc is null and l.huy_luc is null and l.het > now() order by l.created_at desc`,
+    [await dinhDanhNhanMoi(q, bm), bm.family_id]);
   return Promise.all(ds.map(async (m) => {
     const quyen = quyenTuVai(m.vai) ?? "trong_giup";
     return { id: m.id, tenGiaDinh: m.ten_gia_dinh, nguoiMoi: m.ten_nguoi_moi, quyen, tenQuyen: TEN_QUYEN[quyen], tenGoi: m.ten_goi,
@@ -318,7 +371,7 @@ export async function nhanLoiMoi(bm: BaMe, vao: unknown) {
     if (theoId && await emailChuaXacMinh(t, bm.id))
       throw new LoiNghiepVu("can_link_moi", "Tài khoản Facebook nhận lời mời bằng link mời — nhờ người mời gửi link nhé", 403);
     const m = theoId
-      ? (await t<LoiMoi>(`select * from loi_moi where id = $1 and dinh_danh = $2 for update`, [String(b.id), bm.dinh_danh]))[0]
+      ? (await t<LoiMoi>(`select * from loi_moi where id = $1 and dinh_danh = any($2::text[]) for update`, [String(b.id), await dinhDanhNhanMoi(t, bm)]))[0]
       : (await t<LoiMoi>(`select * from loi_moi where ma_hash = $1 for update`, [sha(chuanMa(b.ma))]))[0];
     kiemLoiMoi(m);
     const quyen = quyenTuVai(m.vai) ?? "trong_giup";

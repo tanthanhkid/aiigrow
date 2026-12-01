@@ -272,7 +272,7 @@ test("#811: mã máy chủ không ghi jsonb bằng `$n::jsonb` (postgres.js bọ
   const duyet = (d: string) => {
     for (const f of readdirSync(d)) {
       const p = join(d, f);
-      if (f === "node_modules" || f === "test-fixtures" || f.startsWith(".")) continue;
+      if (f === "node_modules" || f.startsWith(".")) continue;
       if (statSync(p).isDirectory()) duyet(p);
       else if (/\.tsx?$/.test(f) && !f.endsWith(".test.ts") && /\$\d+::jsonb?\b/.test(readFileSync(p, "utf8"))) sai.push(p);
     }
