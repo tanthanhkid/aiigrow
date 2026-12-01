@@ -12,6 +12,7 @@ import type { May } from "./gia-dinh.ts";
  *  Đồng hồ là giờ thật (máy ngủ vẫn tính). */
 const CHU_KY_KIEM_PHUT = 15;
 
+// 0.2.45 (01/12, #854 #777 #741 #857 sửa gốc cập nhật hỏng + khay cũ kẹt + hộp chặn nằm lại, #902 tin thêm/chặn web từ máy chủ, #903 một bộ số sao/phút — PR #912 #911 #914, bản #915): exe từ CI agent-win run 46616091974 (job build goc, main 4520a6da); sha256 đo trên tệp tải về từ Release v0.2.45.
 // 0.2.44 (01/12, #854 tự cập nhật nhanh, #857 phát hiện TK quản trị, #777 lớp mờ + bộ cài chạy trên TK bé + báo thiếu quyền + nhãn bản, #902 — PR #893 #895 #897 #904, bản #906): exe từ CI agent-win run 46578660638 (job build goc, main 004e69c3); sha256 đo trên tệp tải về từ Release v0.2.44.
 // 0.2.43 (28/11, #741, #854, #860, #862, #822, #823, #757, #759, #810, #780 — bản #874): exe từ CI agent-win run 46117334798 (job build goc, main 09bb26b2); sha256 đo trên tệp tải về từ Release v0.2.43.
 // 0.2.42 (28/11, #777, #744, #741 — PR #842 #845 #847, bản #849): exe từ CI agent-win run 46048992021 (job build goc, main 433b8516); sha256 đo trên tệp tải về từ Release v0.2.42.
@@ -48,9 +49,9 @@ const CHU_KY_KIEM_PHUT = 15;
 // (0.2.12: run 40648893556, commit ae9f0c1, PR #171.)
 export const BAN_AGENT_WINDOWS = {
   chuKyKiemPhut: CHU_KY_KIEM_PHUT,
-  version: "0.2.44",
-  url: "https://aiigrow.aiilab.vn/tai/AiiGrow-Setup-0.2.44.exe",
-  sha256: "c5b84a72fa97b6a49bc724a354f84e4cfd58728b687e4ccf4493db32ab4401fd",
+  version: "0.2.45",
+  url: "https://aiigrow.aiilab.vn/tai/AiiGrow-Setup-0.2.45.exe",
+  sha256: "9cc753d383daae0af27e73912296b4eb960f3449062141f23b76b51fac9eb172",
 } as const;
 
 /** Bản agent macOS (agent-mac, tệp .pkg ký Developer ID + notarize). Phát bản: `KY_APP=… KY_PKG=… NOTARY=1 agent-mac/goi/build-pkg.sh` →
