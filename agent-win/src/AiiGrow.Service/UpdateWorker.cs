@@ -19,7 +19,7 @@ public sealed class UpdateWorker : BackgroundService
 
     public UpdateWorker(ILogger<UpdateWorker> log) { _log = log; }
 
-    private static string ThuMuc => Path.Combine(Paths.DataDir, "cap-nhat");
+    internal static string ThuMuc => Path.Combine(Paths.DataDir, "cap-nhat");
 
     /// <remarks>0.2.12 (28/10, máy ThinkPad kẹt 0.2.5 suốt 4 ngày): KHÔNG chờ bằng Task.Delay(6 giờ) — đồng hồ hẹn giờ của .NET trên Windows
     /// không chạy khi máy ngủ / ngủ đông (Fast Startup tắt máy cũng là ngủ đông, dịch vụ không khởi động lại), laptop cả ngày chỉ thức vài giờ
@@ -188,8 +188,6 @@ public sealed class UpdateWorker : BackgroundService
         }
         else _log.LogInformation("Tự cập nhật: dùng lại bộ cài bản {Ban} đã tải (khớp sha256)", m.Version);
 
-        BoCaiAiiGrow.GhiNhanBam(m.Sha256);   // #777: tệp vừa khớp sha256 manifest ⇒ bản bộ cài này (bé tải về chạy tay) không bị luật chặn của AiiGrow giữ lại
-
         // #549: sha256 đến từ chính manifest của máy chủ ⇒ chỉ chống tải hỏng. Chữ ký Authenticode của người ký ghim trong agent mới chặn được
         // máy chủ/Release bị chiếm trỏ sang exe độc (chạy bằng SYSTEM). Sai chữ ký ⇒ xoá, không chạy.
         var ky = await KiemKy(tep, ct);
@@ -209,6 +207,8 @@ public sealed class UpdateWorker : BackgroundService
                 _log.LogWarning("Tự cập nhật: agent chưa ghim chứng chỉ ký bộ cài ⇒ chỉ kiểm sha256 (bản {Ban})", m.Version);
                 break;
         }
+        // #777: chỉ tin băm khi chữ ký đã qua (hoặc agent chưa ghim chứng chỉ): máy chủ bị chiếm không đưa được băm exe lạ vào danh sách miễn
+        BoCaiAiiGrow.GhiNhanBam(m.Sha256);
         // ghi «đã thử» SAU khi tải đúng: tải đứt giữa chừng thì sau ThuLaiTai tải lại. Ghi TRƯỚC khi giao (bộ cài dừng dịch vụ này ngay);
         // giao lỗi ⇒ vẫn tính một lần (nghỉ 1 giờ rồi thử lại — #683, trước đây 24 giờ) + báo Ba Mẹ
         var lan = GhiDaThu(daThu, m.Version);

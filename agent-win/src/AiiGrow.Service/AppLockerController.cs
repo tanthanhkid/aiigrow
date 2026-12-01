@@ -256,8 +256,17 @@ public sealed class AppLockerController
     /// <summary>#777: băm AppLocker của AiiGrow.Setup.exe đã cài (bản chính thức máy này chạy). Chưa có / không có tệp ⇒ null.</summary>
     private IReadOnlyList<(string Data, long Length, string SourceFile)>? BoCaiBamAppLocker()
     {
-        var h = BamAppLocker(Path.Combine(Paths.InstallDir, Paths.SetupExeName));
-        return h != null && !string.IsNullOrEmpty(h.Value.Data) ? new[] { h.Value } : null;
+        var ds = new List<(string Data, long Length, string SourceFile)>();
+        void Them(string tep) { var h = BamAppLocker(tep); if (h != null && !string.IsNullOrEmpty(h.Value.Data)) ds.Add(h.Value); }
+        Them(Path.Combine(Paths.InstallDir, Paths.SetupExeName));
+        try
+        {
+            // bản mới máy chủ phát: bộ cập nhật chỉ để lại ở đây tệp đã khớp sha256 và qua kiểm chữ ký (sai thì xoá) ⇒ bé chạy tay bản này cũng được
+            if (Directory.Exists(UpdateWorker.ThuMuc))
+                foreach (var f in Directory.GetFiles(UpdateWorker.ThuMuc, "AiiGrow-Setup-*.exe").OrderByDescending(x => File.GetLastWriteTimeUtc(x)).Take(1)) Them(f);
+        }
+        catch { /* không đọc được thư mục cập nhật: chỉ còn bộ cài đã cài */ }
+        return ds.Count > 0 ? ds : null;
     }
 
     /// <summary>Băm AppLocker của tệp (Get-AppLockerFileInformation ⇒ New-AppLockerPolicy -RuleType Hash: băm Authenticode SHA256 mà AppLocker so,
