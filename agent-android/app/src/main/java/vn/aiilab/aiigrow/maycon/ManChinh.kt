@@ -276,7 +276,7 @@ class ManChinh : Activity() {
         val guiNut = G.nut(this, "") {}
         fun capNhatChon() {
             nutPhut.forEachIndexed { i, b -> G.chonTrongNhom(this, b, MUC_VAY[i] == saoChon) }
-            xem.text = "$saoChon sao chơi được theo giới hạn giờ chơi, hoặc đổi quà · con sẽ nợ ${ht.no + saoChon} sao"   // nợ sau vay = nợ đang có + N
+            xem.text = (if (ht.cauPhut?.contains("giới hạn") == true) "$saoChon sao · chơi được theo giới hạn giờ chơi" else "= $saoChon phút chơi") + " hoặc đổi quà · con sẽ nợ ${ht.no + saoChon} sao"   // nợ sau vay = nợ đang có + N
             guiNut.text = "Xin vay $saoChon sao"
         }
         nutPhut = MUC_VAY.map { s ->
