@@ -19,6 +19,7 @@ import { bangLog } from "./log-may.ts";
 import { bangMang } from "./dns-gia-dinh.ts";
 import { bangM4b } from "./tuan-thu.ts";
 import { guiPushChoBaMe } from "./push.ts";
+import { guiMail, thuMoi } from "./mail.ts";
 import { chiBaMe, laChuNha, quyenTuVai, quyenVao, TEN_QUYEN, vaiCu, type Quyen } from "./quyen.ts";
 
 export const LOI_MOI_GIO = 72;
@@ -73,8 +74,11 @@ async function ketQuaMoi(fam: string, nguoi: string, id: string, ma: string, quy
   const lienKet = lienKetMoi(goc, ma);
   const ai = (await one<{ ten: string }>(`select ten from parents where id = $1`, [nguoi]))?.ten ?? "Ba Mẹ";
   const nha = (await one<{ ten: string }>(`select ten from families where id = $1`, [fam]))?.ten ?? "";
+  // #876: mời qua email ⇒ gửi thư mời (Resend, lib/mail.ts). Chạy nền: không chặn lời mời khi mail chậm; thiếu cấu hình thì chỉ cảnh báo.
+  if (dinhDanh?.includes("@"))
+    void guiMail(thuMoi({ den: dinhDanh, ai, nha, tenQuyen: TEN_QUYEN[quyen], lienKet, taiApp: `${goc.replace(/\/$/, "")}/tai`, gio: LOI_MOI_GIO })).catch(() => false);
   return { id, ma, lienKet, quyen, vai: quyen === "trong_giup" ? "xem" : "duyet", tenGoi, dinhDanh, het: new Date(het).toISOString(),
-    // câu soạn sẵn cho hàng chia sẻ (Zalo / Tin nhắn / Messenger / Sao chép) — app gắn vào share sheet, máy chủ chưa gửi SMS / email
+    // câu soạn sẵn cho hàng chia sẻ (Zalo / Tin nhắn / Messenger / Sao chép) — app gắn vào share sheet, máy chủ chưa gửi SMS (email: thư mời ở trên)
     chiaSe: { tieuDe: `${ai} mời bạn vào ${nha || "nhà"} trên AiiGrow`, noiDung: `${ai} mời bạn cùng trông con trên AiiGrow. Bấm để vào nhà: ${lienKet}`, lienKet } };
 }
 
@@ -83,8 +87,9 @@ async function ketQuaMoi(fam: string, nguoi: string, id: string, ma: string, quy
 async function baoLoiMoiQuaPush(fam: string, nguoi: string, dinhDanh: string | null) {
   if (!dinhDanh) return 0;
   // khớp định danh của tài khoản HOẶC email Google đã gắn (tài khoản SĐT đăng nhập thêm bằng Google — giống dinhDanhNhanMoi)
-  const nhan = await q<{ id: string }>(`select p.id from parents p where p.vai <> 'roi' and p.family_id <> $2 and (p.dinh_danh = $1
-    or exists (select 1 from ba_me_mxh m where m.parent_id = p.id and m.nguon = 'google' and m.email = $1))`, [chuanDinhDanh(dinhDanh) ?? dinhDanh, fam]);
+  const d = chuanDinhDanh(dinhDanh) ?? dinhDanh;
+  const nhan = await q<{ id: string }>(`select id from parents where dinh_danh = $1 and vai <> 'roi' and family_id <> $2
+    union select p.id from ba_me_mxh m join parents p on p.id = m.parent_id where m.nguon = 'google' and m.email = $1 and p.vai <> 'roi' and p.family_id <> $2`, [d, fam]);
   const ai = (await one<{ ten: string }>(`select ten from parents where id = $1`, [nguoi]))?.ten ?? "Người nhà";
   const nha = (await one<{ ten: string }>(`select ten from families where id = $1`, [fam]))?.ten ?? "";
   let n = 0;

@@ -26,11 +26,10 @@ export function dinhDanhLuuChuan(luu: string): string | null {
 
 type Truy = <T = Record<string, unknown>>(sql: string, p?: unknown[]) => Promise<T[]>;
 
-// Lọc sẵn trong SQL: chỉ lấy dòng CHƯA ở dạng chuẩn (mỗi lần mở DB chỉ quét chỉ mục / vài dòng, không đọc lại cả bảng bằng JS).
+// Lọc thô trong SQL để JS chỉ xét dòng CÓ THỂ chưa chuẩn: bỏ qua SĐT 0xxxxxxxxx và email toàn ký tự ASCII thường (không dựa vào lower() của
+// Postgres — phụ thuộc collation với chữ có dấu); quyết định cuối cùng ở JS (dinhDanhLuuChuan). Bảng nhỏ, quét một lượt mỗi lần mở DB (chạy nền).
 const CHUA_CHUAN = (cot: string) => `${cot} is not null and ${cot} not like 'fb:%' and ${cot} not like 'xoa:%'
-  and split_part(${cot}, '${HAU_TO_ROI}', 1) !~ '^0[0-9]{9}$'
-  and not (split_part(${cot}, '${HAU_TO_ROI}', 1) ~ '^[^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+$'
-           and split_part(${cot}, '${HAU_TO_ROI}', 1) = lower(split_part(${cot}, '${HAU_TO_ROI}', 1)))`;
+  and split_part(${cot}, '${HAU_TO_ROI}', 1) !~ '^(0[0-9]{9}|[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z0-9-]+)$'`;
 
 /** #877: đưa định danh cũ về dạng chuẩn — parents.dinh_danh, loi_moi.dinh_danh, ba_me_mxh.email. Chạy lại được (lần hai không đổi gì).
  *  parents.dinh_danh là unique: dạng chuẩn đã thuộc tài khoản khác (hai tài khoản cùng một SĐT / email, khác cách viết) ⇒ để nguyên dòng cũ, báo
@@ -40,9 +39,11 @@ export async function chuanHoaDinhDanhCu(q: Truy) {
   for (const r of await q<{ id: string; dinh_danh: string }>(`select id, dinh_danh from parents where ${CHUA_CHUAN("dinh_danh")}`)) {
     const moi = dinhDanhLuuChuan(r.dinh_danh);
     if (!moi) continue;
-    const n = (await q(`update parents set dinh_danh = $2 where id = $1 and dinh_danh = $3
-      and not exists (select 1 from parents x where x.dinh_danh = $2) returning 1`, [r.id, moi, r.dinh_danh])).length;
-    if (n) kq.parents++; else kq.trung++;
+    // hai tiến trình chạy cùng lúc có thể cùng qua `not exists` ⇒ vi phạm unique: bắt từng dòng, không bỏ dở cả lượt
+    const n = await q(`update parents set dinh_danh = $2 where id = $1 and dinh_danh = $3
+      and not exists (select 1 from parents x where x.dinh_danh = $2) returning 1`, [r.id, moi, r.dinh_danh]).then((x) => x.length, () => 0);
+    if (n) kq.parents++;
+    else if ((await q(`select 1 from parents where dinh_danh = $1 and id <> $2`, [moi, r.id])).length) kq.trung++;   // thật sự trùng tài khoản khác
   }
   for (const r of await q<{ id: string; dinh_danh: string }>(`select id, dinh_danh from loi_moi where ${CHUA_CHUAN("dinh_danh")}`)) {
     const moi = dinhDanhLuuChuan(r.dinh_danh);

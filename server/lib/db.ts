@@ -38,8 +38,8 @@ async function mo(): Promise<Db> {
     napHeThong(await q(`select khoa, gia_tri from he_thong`));
     // #555: PIN rõ cũ ⇒ mã hoá (chạy lại được). Chạy nền: không bắt yêu cầu đầu tiên chờ — giaiPin đọc được cả giá trị rõ trong lúc chuyển.
     void chuyenPinCu(q).catch((e) => console.error("[pin-ma] chuyển PIN cũ lỗi", e));
-    // #877: định danh cũ lưu dạng khác (+84, chữ hoa…) ⇒ dạng chuẩn, để mọi phép so `dinh_danh = $chuẩn` đúng. Chạy lại được; chỉ đọc dòng chưa chuẩn.
-    await chuanHoaDinhDanhCu(q).catch((e) => console.error("[dinh-danh] chuẩn hoá định danh cũ lỗi", e));
+    // #877: định danh cũ lưu dạng khác (+84, chữ hoa…) ⇒ dạng chuẩn, để mọi phép so `dinh_danh = $chuẩn` đúng. Chạy lại được; chạy nền như chuyenPinCu.
+    void chuanHoaDinhDanhCu(q).catch((e) => console.error("[dinh-danh] chuẩn hoá định danh cũ lỗi", e));
     return {
       q,
       tx: (fn) => sql.begin((t) => fn(async (s, p = []) => (await t.unsafe(s, p as any[])) as any)) as any,
