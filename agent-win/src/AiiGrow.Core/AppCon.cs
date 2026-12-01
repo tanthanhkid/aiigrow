@@ -17,7 +17,7 @@ public sealed class HvSao
     /// <summary>#903: bộ số của máy chủ (khoá `so`) — null = máy chủ cũ.</summary>
     public BoSo? So { get; set; }
     /// <summary>#903: <see cref="So"/>; máy chủ cũ ⇒ dựng bằng cùng công thức (sao khả dụng = lớn nhất của `sao` / `phutCon`).</summary>
-    [JsonIgnore] public BoSo SoHienThi => So ?? BoSoSao.Tinh(Math.Max(Sao, PhutCon), No, 0, null);
+    [JsonIgnore] public BoSo SoHienThi => So ?? BoSoSao.Tinh(Math.Max(Sao, PhutCon), No, 0, PhutCon < Sao ? new GioiHanSo { ApDung = true, PhutToiDa = PhutCon, ConNgay = PhutCon } : null);
     public List<int> MucVay { get; set; } = new();
     public int VayMacDinh { get; set; } = XinVayView.MacDinh;
 }

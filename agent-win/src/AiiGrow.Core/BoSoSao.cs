@@ -129,17 +129,22 @@ public static class BoSoSao
 
     /// <summary>Máy chủ cũ có khối `sao` nhưng chưa có `so` (docBoSo): có <c>saoTieuDuoc</c> ⇒ đó là sao khả dụng và <c>phutCon</c> là phút đã kẹp;
     /// không có ⇒ sao khả dụng = lớn nhất của `sao` / `phutCon` (bản rất cũ: `phutCon` = tiêu được).</summary>
-    public static BoSo TuTruongCu(SoSaoMay s)
+    public static BoSo TuTruongCu(SoSaoMay s, GioiHanMay? gh = null)
     {
         var tong = s.SaoTieuDuoc ?? Math.Max(s.Sao, s.PhutCon);
         var kep = s.SaoTieuDuoc != null ? s.PhutCon : (double?)null;
-        return Tinh(tong, s.No, s.PhutChoiHomNay ?? 0,
-            kep is double k && k < SaoKhaDungTu(tong) ? new GioiHanSo { ApDung = true, PhutToiDa = k, ConNgay = k } : null);
+        GioiHanSo? g = null;
+        if (kep is double k && k < SaoKhaDungTu(tong))
+            // khối `gioiHan` của Policy (nếu có) cho lý do thật: lượt / hết ngày / đang nghỉ; không có ⇒ giới hạn ngày chung
+            g = gh is { ApDung: true }
+                ? new GioiHanSo { ApDung = true, PhutToiDa = k, ConNgay = gh.ConNgay, ConLuot = gh.ConLuot, NgayPhut = gh.NgayPhut, LyDoKhoa = gh.LyDoKhoa, NghiDenGio = gh.NghiDenGio }
+                : new GioiHanSo { ApDung = true, PhutToiDa = k, ConNgay = k };
+        return Tinh(tong, s.No, s.PhutChoiHomNay ?? 0, g);
     }
 
     /// <summary>Bộ số gốc của một Policy: `sao.so` của máy chủ; không có ⇒ dựng từ trường cũ; không có gì ⇒ từ <see cref="Policy.QuyConPhut"/>; không có nữa ⇒ null.</summary>
     public static BoSo? Goc(Policy p)
-        => p.SoSao?.So ?? (p.SoSao != null ? TuTruongCu(p.SoSao) : TuPhut(p.QuyConPhut));
+        => p.SoSao?.So ?? (p.SoSao != null ? TuTruongCu(p.SoSao, p.GioiHan) : TuPhut(p.QuyConPhut));
 
     /// <summary>Đếm lùi TẠI MÁY: chỉ từ số máy chủ đưa trừ <paramref name="daChoiTaiMay"/> phút «Tính phút» đã chơi tại máy sau lúc đồng bộ.
     /// d = 0 ⇒ nguyên văn bộ số máy chủ (câu `cau` của máy chủ). d &gt; 0 ⇒ gọi lại <see cref="Tinh"/> với sao − d và giới hạn tại chỗ
@@ -153,6 +158,11 @@ public static class BoSoSao
             ? new GioiHanSo { ApDung = true, PhutToiDa = Tru(gh.PhutToiDa), ConNgay = Tru(gh.ConNgay), ConLuot = Tru(gh.ConLuot), NgayPhut = gh.NgayPhut,
                 LyDoKhoa = lyDoKhoa ?? gh.LyDoKhoa, NghiDenGio = nghiDenGio ?? gh.NghiDenGio }
             : null;
+        // máy chủ báo bị kẹp mà Policy không có khối giới hạn ⇒ giữ kẹp từ chính số máy chủ (không để phút nhảy lên sao − d)
+        if (g == null && goc.SaoBiGiu > 0)
+            g = new GioiHanSo { ApDung = true, PhutToiDa = Tru(goc.PhutChoiDuoc), ConNgay = Tru(goc.ConNgay), NgayPhut = goc.GioiHanNgay,
+                ConLuot = goc.LyDo == GioiHanLuot ? Tru(goc.PhutChoiDuoc) : null,
+                LyDoKhoa = lyDoKhoa ?? (goc.LyDo is HetGioNgay or DangNghi ? goc.LyDo : null), NghiDenGio = nghiDenGio };
         return Tinh(goc.Sao - d, goc.No, goc.DaChoi + d, g);
     }
 

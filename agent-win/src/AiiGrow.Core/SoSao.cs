@@ -212,7 +212,7 @@ public static class NhacSaoView
     /// <summary>«Còn 5 sao = 5 phút chơi» khi sắp hết SAO; khi giới hạn giờ chơi kẹp phút (<paramref name="saoBiGiu"/> &gt; 0) thứ sắp hết là PHÚT ⇒ «Còn 5 phút chơi».</summary>
     public static string Tieu(int con, int saoBiGiu = 0)
         => saoBiGiu > 0 ? $"Còn {Math.Max(0, con)} phút chơi" : $"Còn {Math.Max(0, con)} sao = {Math.Max(0, con)} phút chơi";
-    public static string Phu(string? app) => "Lưu bài nhé · hết sao là " + (string.IsNullOrWhiteSpace(app) ? "app «Tính phút»" : app) + " đóng";
+    public static string Phu(string? app, int saoBiGiu = 0) => "Lưu bài nhé · " + (saoBiGiu > 0 ? "hết giờ chơi" : "hết sao") + " là " + (string.IsNullOrWhiteSpace(app) ? "app «Tính phút»" : app) + " đóng";
     public const string LamNhiemVu = "Làm nhiệm vụ kiếm sao";
     public const string XinVay = "Xin Ba Mẹ cho vay sao";
 

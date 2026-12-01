@@ -1250,7 +1250,7 @@ internal sealed class TrayContext : ApplicationContext
                 _nhac.FormClosed += (_, _) => { _nhac?.Dispose(); _nhac = null; };
                 _nhac.Show();
             }
-            catch { Toast(6000, NhacSaoView.Tieu(SaoView.Phut(con), _state.So?.SaoBiGiu ?? 0), NhacSaoView.Phu(_state.AppDangChoi), ToolTipIcon.Warning, MucApp.HomNay); }
+            catch { Toast(6000, NhacSaoView.Tieu(SaoView.Phut(con), _state.So?.SaoBiGiu ?? 0), NhacSaoView.Phu(_state.AppDangChoi, _state.So?.SaoBiGiu ?? 0), ToolTipIcon.Warning, MucApp.HomNay); }
         }
         var doiBe = TrayView.DangDungMayChung(_state);
         if (HetSaoView.DemNguoc(con, _state.DangChoiTinhPhut) && (_hetSao is { IsDisposed: false } || truoc is null or > 1))
