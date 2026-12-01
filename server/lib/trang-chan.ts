@@ -1,4 +1,4 @@
-// #741: trang chặn tiếng Việt cho máy Con Windows (/chan?trang=<tên miền>). Trình duyệt (Edge / Chrome / Cốc Cốc) chặn trang theo chính sách URLBlocklist
+// #741: trang chặn tiếng Việt cho máy Con Windows (/trang-chan?trang=<tên miền>). Trình duyệt (Edge / Chrome / Cốc Cốc) chặn trang theo chính sách URLBlocklist
 // và chỉ hiện trang lỗi tiếng Anh, không tuỳ biến được ⇒ khay AiiGrow chuyển tab bị chặn sang trang này (máy chủ AiiGrow luôn được cho phép trên máy Con).
 // Trang không cần đăng nhập, không đọc dữ liệu gia đình: chỉ hiện lại tên miền khay gửi (đã lọc) và chỉ bé tới hộp «Xin Ba Mẹ mở» trên màn hình.
 

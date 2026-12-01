@@ -217,7 +217,7 @@ public sealed class AgentWorker : BackgroundService
             catch { }
             p.Dispose();
         }
-        foreach (var k in _thayKhayCu.CanThay(DateTimeOffset.Now, ds, khay, _rt.DangGo))
+        foreach (var k in _thayKhayCu.CanThay(DateTimeOffset.Now, ds, khay, _rt.DangGo, _rt.Evaluate(DateTimeOffset.Now)?.Locked == true))
         {
             try
             {

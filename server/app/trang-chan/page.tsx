@@ -1,5 +1,5 @@
 // #741: trang chặn tiếng Việt cho máy Con Windows — khay AiiGrow chuyển tab bị chặn (Edge / Chrome / Cốc Cốc chỉ có trang lỗi tiếng Anh của chính sách
-// URLBlocklist) sang /chan?trang=<tên miền>. Không đăng nhập, không đọc dữ liệu: lời xin gửi bằng nút «Xin Ba Mẹ mở» trên hộp AiiGrow (khay → dịch vụ →
+// URLBlocklist) sang /trang-chan?trang=<tên miền>. Không đăng nhập, không đọc dữ liệu: lời xin gửi bằng nút «Xin Ba Mẹ mở» trên hộp AiiGrow (khay → dịch vụ →
 // /api/device/xin-duyet), Ba Mẹ thấy ở mục Yêu cầu. Clay gương (docs/THIET-KE-CLAY.md), cùng khung trang 404.
 import type { Metadata } from "next";
 import { tenTrangChan, tieuDeTrangChan } from "@/lib/trang-chan.ts";

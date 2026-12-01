@@ -9,7 +9,8 @@ public sealed record KhayDangChay(int Pid, int Phien, string? Anh, string TenTie
 /// (TheoDoiExe + ChayLaiKhay) — khay bản cũ hơn #912 hoãn tới khi đóng hết hộp, khay mới hơn vẫn hoãn tối đa 10 phút khi có hộp bé đang dùng; còn dịch vụ
 /// (đã chạy bản mới) chỉ bật khay khi phiên KHÔNG có khay nào (TuBatLaiKhay, chỉ phiên trước màn hình), khay cũ «.cu-» vẫn tính là «có khay».
 /// Luật mới: dịch vụ bản mới thấy khay cũ (tệp exe của nó đã bị thay) ở BẤT KỲ phiên nào ⇒ cho khay cũ <see cref="ChoTuChayLai"/> để tự chạy lại êm
-/// (mở lại đúng mục app), quá hạn ⇒ dịch vụ bật khay bản mới trong phiên đó rồi kết thúc khay cũ. Khay mới lên trong khoảng 10–15 giây sau khi dịch vụ mới chạy.
+/// (khay tự chạy lại thì mở lại đúng mục app), quá hạn ⇒ dịch vụ bật khay bản mới trong phiên đó rồi kết thúc khay cũ (app to đang mở thì đóng, hộp bé
+/// đang nhập dở mất — đánh đổi có chủ ý để khay mới lên ≤30 giây). Máy đang bị khoá ⇒ hoãn tới khi mở khoá. Khay mới lên trong 10–15 giây sau khi dịch vụ mới chạy.
 /// THUẦN: mốc giờ và danh sách tiến trình truyền vào.
 /// </summary>
 public sealed class ThayKhayCu
@@ -32,19 +33,20 @@ public sealed class ThayKhayCu
             if (!KhayThat.La(anh, duongKhay)) return false;   // không phải khay của thư mục cài
             return !string.Equals(TenTep(anh), TenTep(duongKhay), StringComparison.OrdinalIgnoreCase);   // «AiiGrow.Tray.exe.cu-…»
         }
-        return MotBanKhay.LaKhayCu(k.TenTienTrinh);   // không đọc được đường dẫn ⇒ theo tên tiến trình
+        return false;   // không đọc được đường dẫn ⇒ không chắc là khay của thư mục cài: không đụng
     }
 
     private static string TenTep(string duong) => duong.Replace('/', '\\').Split('\\')[^1];
 
     /// <summary>Khay cũ cần dịch vụ thay NGAY lúc <paramref name="bay"/> (đã ghi mốc lần thử). Khay đã thoát được quên đi.</summary>
     /// <param name="dangGo">Đang gỡ AiiGrow ⇒ không bật khay nào.</param>
-    public IReadOnlyList<KhayDangChay> CanThay(DateTimeOffset bay, IEnumerable<KhayDangChay> dangChay, string duongKhay, bool dangGo = false)
+    /// <param name="khoa">Máy đang bị AiiGrow khoá: khay cũ đang vẽ màn khoá — thay lúc này để lộ màn hình vài giây ⇒ hoãn tới khi mở khoá (như ChayLaiKhay).</param>
+    public IReadOnlyList<KhayDangChay> CanThay(DateTimeOffset bay, IEnumerable<KhayDangChay> dangChay, string duongKhay, bool dangGo = false, bool khoa = false)
     {
         var cu = dangChay.Where(k => LaCu(k, duongKhay)).ToList();
         var con = cu.Select(k => k.Pid).ToHashSet();
         foreach (var pid in _thayTu.Keys.Where(p => !con.Contains(p)).ToList()) { _thayTu.Remove(pid); _lanThu.Remove(pid); }
-        if (dangGo) return Array.Empty<KhayDangChay>();
+        if (dangGo || khoa) return Array.Empty<KhayDangChay>();
         var ra = new List<KhayDangChay>();
         foreach (var k in cu)
         {

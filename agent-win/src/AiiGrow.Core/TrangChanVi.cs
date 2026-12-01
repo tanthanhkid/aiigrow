@@ -11,11 +11,12 @@ namespace AiiGrow.Core;
 /// </summary>
 public static class TrangChanVi
 {
-    /// <summary>Đường trang chặn trên máy chủ (server/app/chan/page.tsx).</summary>
-    public const string Duong = "/chan";
+    /// <summary>Đường trang chặn trên máy chủ (server/app/trang-chan/page.tsx; «/chan» là màn Chặn của app Ba Mẹ).</summary>
+    public const string Duong = "/trang-chan";
 
     /// <summary>Địa chỉ trang chặn tiếng Việt cho <paramref name="mien"/> trên máy chủ <paramref name="mayChu"/>; thiếu / sai ⇒ null (khay giữ nền cũ, vẫn hiện hộp).</summary>
-    public static string? Url(string? mayChu, string? mien)
+    /// <param name="webChan">Danh sách chặn đang áp: Ba Mẹ chặn tên miền chứa máy chủ (vd aiilab.vn) ⇒ trang chặn cũng bị chặn — không chuyển (null).</param>
+    public static string? Url(string? mayChu, string? mien, IEnumerable<string>? webChan = null)
     {
         var m = WebPolicy.Sach(mien);
         if (m == null || string.IsNullOrWhiteSpace(mayChu)) return null;
@@ -23,6 +24,12 @@ public static class TrangChanVi
         {
             var goc = new Uri(ApiClient.NormalizeServer(mayChu));
             if (goc.Scheme is not ("https" or "http")) return null;
+            var host = goc.Host.ToLowerInvariant();
+            foreach (var raw in webChan ?? Array.Empty<string>())
+            {
+                var c = (raw ?? "").Trim().ToLowerInvariant().TrimStart('*', '.');
+                if (c.Length > 0 && (host == c || host.EndsWith("." + c, StringComparison.Ordinal))) return null;
+            }
             return $"{goc.Scheme}://{goc.Authority}{Duong}?trang={Uri.EscapeDataString(m)}";
         }
         catch (Exception e) when (e is UriFormatException or ApiException) { return null; }

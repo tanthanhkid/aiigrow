@@ -731,6 +731,7 @@ KichBan 'KB7b' "Tự cập nhật qua ban-moi lên $BanMoi2" {
     Dat '7.12' 'Khay cũ không tự chạy lại ⇒ dịch vụ mới bật khay mới ≤30 giây, khay cũ đã thoát' ($moi -and -not $conCu -and $null -ne $giay -and $giay -le 30) ("khay mới pid {0} lên sau {1} giây kể từ lúc dịch vụ mới chạy ({2}) · khay cũ còn: {3} · {4}" -f $moi.Id, $(if ($null -ne $giay) { '{0:N1}' -f $giay } else { '?' }), $svcLuc, $conCu, ((Select-String -Path (Join-Path $DataDir '*.log') -Pattern '#777' -ErrorAction SilentlyContinue | Select-Object -Last 1).Line))
     if ($conCu) { try { Stop-Process -Id $idKhayCu -Force } catch { } }
   } elseif (-not $idKhayCu) { Bo '7.12' 'Khay mới lên ≤30 giây sau cập nhật' 'không có / không tạm dừng được khay trong phiên của harness' }
+  else { Bo '7.12' 'Khay mới lên ≤30 giây sau cập nhật' 'dịch vụ không lên bản mới (xem 7.8)'; try { Stop-Process -Id $idKhayCu -Force -ErrorAction SilentlyContinue } catch { } }
   $tv = Get-ScheduledTask -TaskName 'AiiGrowCapNhat' -ErrorAction SilentlyContinue
   Log ("tác vụ AiiGrowCapNhat: {0} · kết quả lần chạy cuối {1}" -f $tv.State, ($tv | Get-ScheduledTaskInfo -ErrorAction SilentlyContinue).LastTaskResult)
   [void](Invoke-WebRequest -UseBasicParsing "$MayChu/__e2e/manifest" -Method Post -ContentType 'application/json' -Body '{}')

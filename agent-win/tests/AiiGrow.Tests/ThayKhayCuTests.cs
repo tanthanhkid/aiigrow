@@ -21,8 +21,7 @@ public class ThayKhayCuTests
         // bản sao tên giống ở thư mục khác: không phải khay của ta
         Assert.False(ThayKhayCu.LaCu(new KhayDangChay(1, 2, @"C:\Users\con\Downloads\AiiGrow.Tray.exe.cu-1", "AiiGrow.Tray.exe.cu-1"), Khay));
         Assert.False(ThayKhayCu.LaCu(new KhayDangChay(1, 2, @"C:\Program Files\AiiGrow\AiiGrow.Service.exe", "AiiGrow.Service"), Khay));
-        // không đọc được đường dẫn ⇒ theo tên tiến trình
-        Assert.True(ThayKhayCu.LaCu(new KhayDangChay(1, 2, null, "AiiGrow.Tray.exe.cu-623a59b6"), Khay));
+        Assert.False(ThayKhayCu.LaCu(new KhayDangChay(1, 2, null, "AiiGrow.Tray.exe.cu-623a59b6"), Khay));   // không đọc được đường dẫn ⇒ không đụng
         Assert.False(ThayKhayCu.LaCu(new KhayDangChay(1, 2, null, "AiiGrow.Tray"), Khay));
     }
 
@@ -58,5 +57,7 @@ public class ThayKhayCuTests
         Assert.Empty(t.CanThay(lan1 + TimeSpan.FromSeconds(4), ds, Khay));           // không bật dồn dập
         Assert.Single(t.CanThay(lan1 + ThayKhayCu.ThuLaiSau, ds, Khay));
         Assert.Empty(t.CanThay(lan1 + TimeSpan.FromMinutes(5), ds, Khay, dangGo: true));
+        Assert.Empty(t.CanThay(lan1 + TimeSpan.FromMinutes(6), ds, Khay, khoa: true));   // màn khoá do khay cũ vẽ ⇒ hoãn
+        Assert.Single(t.CanThay(lan1 + TimeSpan.FromMinutes(7), ds, Khay));              // mở khoá ⇒ thay ngay
     }
 }

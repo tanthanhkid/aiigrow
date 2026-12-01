@@ -6,11 +6,18 @@ namespace AiiGrow.Tests;
 public class TrangChanViTests
 {
     [Theory]
-    [InlineData("https://aiigrow.aiilab.vn", "tiktok.com", "https://aiigrow.aiilab.vn/chan?trang=tiktok.com")]
-    [InlineData("aiigrow.aiilab.vn/", "TikTok.com", "https://aiigrow.aiilab.vn/chan?trang=tiktok.com")]
-    [InlineData("http://127.0.0.1:3311/", "m.youtube.com", "http://127.0.0.1:3311/chan?trang=m.youtube.com")]
-    [InlineData("https://aiigrow.aiilab.vn/api", "*.poki.com", "https://aiigrow.aiilab.vn/chan?trang=poki.com")]   // chỉ lấy gốc máy chủ
+    [InlineData("https://aiigrow.aiilab.vn", "tiktok.com", "https://aiigrow.aiilab.vn/trang-chan?trang=tiktok.com")]
+    [InlineData("aiigrow.aiilab.vn/", "TikTok.com", "https://aiigrow.aiilab.vn/trang-chan?trang=tiktok.com")]
+    [InlineData("http://127.0.0.1:3311/", "m.youtube.com", "http://127.0.0.1:3311/trang-chan?trang=m.youtube.com")]
+    [InlineData("https://aiigrow.aiilab.vn/api", "*.poki.com", "https://aiigrow.aiilab.vn/trang-chan?trang=poki.com")]   // chỉ lấy gốc máy chủ
     public void Url_TrangChanTrenMayChu(string mayChu, string mien, string mong) => Assert.Equal(mong, TrangChanVi.Url(mayChu, mien));
+
+    [Fact]
+    public void Url_MayChuBiBaMeChan_Null()
+    {
+        Assert.Null(TrangChanVi.Url("https://aiigrow.aiilab.vn", "tiktok.com", new[] { "aiilab.vn" }));
+        Assert.NotNull(TrangChanVi.Url("https://aiigrow.aiilab.vn", "tiktok.com", new[] { "tiktok.com", "lab.vn" }));
+    }
 
     [Theory]
     [InlineData("", "tiktok.com")]
