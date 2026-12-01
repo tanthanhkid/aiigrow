@@ -78,10 +78,13 @@ export async function tinCho(con: string, sau?: Date | null, may?: string | null
   const tu = sau && Number.isFinite(sau.getTime()) ? new Date(sau.getTime() - LUI_PHUT * 60_000) : new Date(Date.now() - SO_NGAY_TIN * 86_400_000);
   const evQ = q<{ id: string; loai: string; chi_tiet: Record<string, unknown>; created_at: Date; ten_nguoi: string | null }>(
     `select e.id, e.loai, e.chi_tiet, e.created_at, p.ten as ten_nguoi from events e left join parents p on p.id = e.nguoi
-     where e.family_id = $4 and (e.child_id = $1 or (e.device_id = $3 and e.loai in ('khoa_may', 'mo_khan_cap'))) and e.created_at > $2
+     where e.family_id = $4 and (e.child_id = $1 or (e.loai = 'doi_luat_web' and e.chi_tiet->>'ca_nha' = 'true') or (e.device_id = $3 and e.loai in ('khoa_may', 'mo_khan_cap'))) and e.created_at > $2
      and e.loai in ('giao_nhiem_vu', 'duyet_nhiem_vu', 'tu_duyet_nhiem_vu', 'tu_choi_nhiem_vu', 'can_bo_sung', 'loi_khen', 'xac_nhan_qua', 'huy_qua', 'huy_hieu',
                   'lam_lai_nhiem_vu', 'them_gio', 'dong_y_yeu_cau', 'bo_qua_yeu_cau', 'cho_vay', 'tu_choi_yeu_cau', 'tang_sao',
-                  'khoa_ngay', 'khoa_may', 'mo_khan_cap')
+                  'khoa_ngay', 'khoa_may', 'mo_khan_cap', 'doi_luat_web', 'them_vao_danh_sach')
+       -- #902: chỉ tin Ba Mẹ THẬT SỰ thêm / chặn web: luật web đặt cho cả nhà (ca_nha) tới mọi Con; danh sách chỉ mục có cờ web
+       and (e.loai <> 'doi_luat_web' or e.child_id = $1 or e.chi_tiet->>'ca_nha' = 'true')
+       and (e.loai <> 'them_vao_danh_sach' or (e.child_id = $1 and e.chi_tiet->'ds' @> '[{"web": true}]'::jsonb))
        -- #822 / #823: khoá / mở khẩn cấp — chỉ máy được khoá / mở (máy khác của bé không đổi gì); chỉ báo LƯỢT CÒN HIỆU LỰC: hạn đã qua, đã mở lại / huỷ,
        -- hoặc có lượt mới cùng loại (đổi hạn, «Hoàn tác Mở lại» bật lại khoá) ⇒ lượt cũ không báo (giờ cũ sai). Lọc theo family_id + created_at để dùng events_gd.
        and (e.loai not in ('khoa_may', 'mo_khan_cap') or e.device_id is not distinct from $3)
@@ -116,7 +119,7 @@ export async function tinCho(con: string, sau?: Date | null, may?: string | null
   for (const e of ev) {
     const d = e.chi_tiet ?? {};
     const luc = new Date(e.created_at).toISOString();
-    const them = (tieu: string, noi: string) => ra.push({ id: e.id, loai: e.loai, tieu, noi, luc });
+    const them = (tieu: string, noi: string, loai = e.loai) => ra.push({ id: e.id, loai, tieu, noi, luc });
     switch (e.loai) {
       case "giao_nhiem_vu": them("Nhiệm vụ mới từ Ba Mẹ", `«${s(d.ten)}» · ${s(d.diem)} sao`); break;
       case "duyet_nhiem_vu": them("Ba Mẹ đã duyệt", `«${s(d.ten)}» · +${s(d.diem)} sao`); break;
@@ -147,6 +150,8 @@ export async function tinCho(con: string, sau?: Date | null, may?: string | null
       case "tang_sao": them(`${s(e.ten_nguoi) || "Ba Mẹ"} tặng con ${s(d.so_sao)} sao`, `+${s(d.so_sao)} sao · ${s(d.ly_do)}`); break;
       case "tu_choi_yeu_cau": them(`${s(e.ten_nguoi) || "Ba Mẹ"} chưa cho vay sao`, d.ly_do ? `«${s(d.ly_do)}»` : "Con làm nhiệm vụ để có sao nhé"); break;
       // #822 / #823: Ba Mẹ khoá máy / mở khẩn cấp ⇒ dòng trong thông báo của bé (khay báo cùng đường với các tin khác, cả khi bé không nhìn lúc máy đổi)
+      // #902: Ba Mẹ thật sự thêm / chặn web (không đoán từ chênh lệch danh sách — mở khoá, tên miền đi kèm tự sinh không ghi các sự kiện này)
+      case "doi_luat_web": case "them_vao_danh_sach": { const t = tinWeb(e.loai, d); if (t) them(t.tieu, t.noi, t.loai); break; }
       case "khoa_ngay": case "khoa_may": case "mo_khan_cap": { const t = tinKhoaMo(e.loai, d, tz); if (t) them(t.tieu, t.noi); break; }
     }
   }
@@ -155,6 +160,28 @@ export async function tinCho(con: string, sau?: Date | null, may?: string | null
   // #759: hoàn tác SAU khi khay có thể đã nhận tin duyệt ⇒ trả id tin duyệt bị thu hồi (khay chỉ xử lý id nó đã thấy; khay cũ bỏ qua trường này)
   const thuHoi = thuHoiR.map((x) => ({ id: x.id, ten: x.ten ?? "", luc: new Date(x.created_at).toISOString() }));
   return { ds: ra, thuHoi, bay: new Date().toISOString() };
+}
+
+/** #902: tin «Ba Mẹ vừa cho phép thêm web» (`them_web`) / «vừa chặn thêm web» (`chan_web`) từ sự kiện `doi_luat_web` {muc, trang_thai} hoặc
+ *  `them_vao_danh_sach` {ds:[{ten, nhom, web?}]} — sự kiện cũ không có cờ (`them` / `chan` / `web`) ⇒ không báo (không backfill). */
+export function tinWeb(loai: string, d: Record<string, unknown>): { loai: "them_web" | "chan_web"; tieu: string; noi: string } | null {
+  const s = (v: unknown) => String(v ?? "").trim();
+  if (loai === "doi_luat_web") {
+    const muc = s(d.muc);
+    if (!muc) return null;
+    if ((d.trang_thai === "giai_tri" || d.trang_thai === "cho_phep") && d.them === true)
+      return { loai: "them_web", tieu: "Ba Mẹ vừa cho phép thêm web", noi: `${muc}. Con mở lại trình duyệt nếu trang chưa vào được nhé.` };
+    if (d.trang_thai === "mac_dinh" && d.chan === true)
+      return { loai: "chan_web", tieu: "Ba Mẹ vừa chặn thêm web", noi: `${muc}. Con mở lại trình duyệt nếu trang chưa đổi nhé.` };
+    return null;
+  }
+  if (loai === "them_vao_danh_sach") {
+    const ten = (Array.isArray(d.ds) ? d.ds as Record<string, unknown>[] : []).filter((x) => x?.web === true).map((x) => s(x.ten)).filter(Boolean);
+    if (!ten.length) return null;
+    const dong = ten.length <= 3 ? ten.join(", ") : `${ten.slice(0, 3).join(", ")} và ${ten.length - 3} trang khác`;
+    return { loai: "them_web", tieu: "Ba Mẹ vừa cho phép thêm web", noi: `${dong}. Con mở lại trình duyệt nếu trang chưa vào được nhé.` };
+  }
+  return null;
 }
 
 /** #822 / #823: chữ tin cho bé khi Ba Mẹ khoá máy (theo bé `khoa_ngay` / riêng máy `khoa_may`) hoặc mở khẩn cấp (`mo_khan_cap`). `den` ISO ⇒ «hh:mm» giờ gia đình. */
