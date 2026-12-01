@@ -13,6 +13,9 @@ public class BoCaiAiiGrowTests
     [InlineData(@"C:\Users\con\Downloads\AiiGrow-Setup.exe")]
     [InlineData(@"C:\Users\con\Downloads\aiigrow-setup.exe")]
     [InlineData(@"C:\Program Files\AiiGrow\AiiGrow.Setup.exe")]
+    [InlineData(@"C:\Users\con\Downloads\AiiGrow-Setup (1).exe")]       // trình duyệt tải lần hai
+    [InlineData(@"C:\Users\con\Downloads\AiiGrow-Setup(2).exe")]
+    [InlineData(@"C:\ProgramData\AiiGrow\cap-nhat\AiiGrow-Setup-0.2.44.exe")]   // bộ cập nhật đặt tên theo bản
     public void TenBoCai_DungBam_DuocChay(string duong) =>
         Assert.True(BoCaiAiiGrow.ChoChay(duong, Bam, _ => Tin.ToUpperInvariant()));
 
@@ -26,6 +29,8 @@ public class BoCaiAiiGrowTests
     [InlineData(@"C:\Users\con\Downloads\AiiGrow-Setup-copy.exe")]
     [InlineData(@"C:\Users\con\Downloads\AiiGrow.Tray.exe")]
     [InlineData(@"C:\Users\con\Downloads\xAiiGrow-Setup.exe")]
+    [InlineData(@"C:\Users\con\Downloads\AiiGrow-Setup (1).exe.exe")]
+    [InlineData(@"C:\Users\con\Downloads\AiiGrow-Setup-game.exe")]
     [InlineData("")]
     public void TenGanGiong_KhongDuocChay(string duong) =>
         Assert.False(BoCaiAiiGrow.ChoChay(duong, Bam, _ => Tin));
@@ -102,7 +107,7 @@ public class BoCaiAiiGrowTests
 
 public class NhanBanTests
 {
-    [Fact] public void TepMoiHon_NhanTheoTep() => Assert.Equal("0.2.43", NhanBan.Chon(new Version(0, 2, 42), new Version(0, 2, 43)));
+    [Fact] public void TepMoiHon_GhiBanDangChayVaBanSapChay() => Assert.Equal("0.2.42 · đang chuyển sang 0.2.43", NhanBan.Chon(new Version(0, 2, 42), new Version(0, 2, 43)));
     [Fact] public void TepBangHoacCu_NhanTheoDangChay()
     {
         Assert.Equal("0.2.42", NhanBan.Chon(new Version(0, 2, 42), new Version(0, 2, 42)));

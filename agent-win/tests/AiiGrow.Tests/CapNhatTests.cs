@@ -81,8 +81,14 @@ public class CapNhatMayTests : IDisposable
             if (LoiChep) throw new IOException("đĩa đầy");
             File.WriteAllText(Path.Combine(dir, "AiiGrow.Tray.exe"), "moi-tray");
         }
-        public void ChayDichVuVaKhay() => Buoc.Add("chay");
-        public bool DichVuDangChay() => DichVuChay;
+        /// <summary>#854: lệnh chạy dịch vụ báo lỗi / hết giờ (SCM vẫn đang bật dịch vụ).</summary>
+        public bool LoiLenhChay;
+        /// <summary>#854: kết quả lần lượt của DichVuDangChay (hết hàng ⇒ <see cref="DichVuChay"/>).</summary>
+        public Queue<bool> DangChayLan = new();
+        public List<string> LamNongLuc = new();
+        public void ChayDichVuVaKhay() { Buoc.Add("chay"); if (LoiLenhChay) throw new InvalidOperationException("hết thời gian chờ"); }
+        public bool DichVuDangChay() => DangChayLan.Count > 0 ? DangChayLan.Dequeue() : DichVuChay;
+        public void LamNong(string dir) => LamNongLuc.Add(File.ReadAllText(Path.Combine(dir, "AiiGrow.Service.exe")) + "@" + Buoc.Count);
         public void GhiPhienBan(string dir, string ban) => BanGhi = ban;
     }
 
@@ -118,7 +124,7 @@ public class CapNhatMayTests : IDisposable
         var buoc = new List<string>();
         CapNhatMay.Chay(Cai, "0.2.0", new Gia(), buoc: buoc.Add);
         Assert.Equal(new[] { "bước: tắt tự chạy lại dịch vụ", "bước: dừng dịch vụ", "bước: sao lưu bản đang cài", "bước: chép bản 0.2.0",
-            "bước: chạy dịch vụ bản mới", "bước: chờ dịch vụ bản mới chạy", "bước: bật lại tự chạy lại dịch vụ" }, buoc);
+            "bước: chạy thử bản mới", "bước: chạy dịch vụ bản mới", "bước: chờ dịch vụ bản mới chạy", "bước: bật lại tự chạy lại dịch vụ" }, buoc);
 
         // lỗi giữa chừng: dòng cuối trước khi bật lại cho biết lỗi gì và đã khôi phục
         buoc.Clear();
@@ -129,11 +135,80 @@ public class CapNhatMayTests : IDisposable
     }
 
     [Fact]
+    public void LenhChayHetGio_DichVuVanLen_KhongKhoiPhuc_854()
+    {
+        // Nghi 01/12 (0.2.42 → 0.2.43): «Start-Service» hết 60 giây trong khi SCM vẫn đang bật dịch vụ mới ⇒ bị tính hỏng, khôi phục bản cũ 2 lần.
+        // Nay lệnh chạy lỗi không kết luận gì — dịch vụ lên Running là cập nhật xong.
+        var ops = new Gia { LoiLenhChay = true };
+        var kq = CapNhatMay.Chay(Cai, "0.2.0", ops);
+        Assert.True(kq.Ok, kq.Log);
+        Assert.False(kq.DaKhoiPhuc);
+        Assert.Equal("0.2.0", ops.BanGhi);
+        Assert.Equal("moi-tray", File.ReadAllText(Path.Combine(Cai, "AiiGrow.Tray.exe")));
+    }
+
+    [Fact]
+    public void DichVuChuaLenLanDau_ChayLaiMotLan_854()
+    {
+        var buoc = new List<string>();
+        var ops = new Gia();
+        ops.DangChayLan.Enqueue(false);   // lần đầu chưa Running trong hạn (máy ảo chậm), lần hai lên
+        var kq = CapNhatMay.Chay(Cai, "0.2.0", ops, buoc: buoc.Add);
+        Assert.True(kq.Ok, kq.Log);
+        Assert.Equal(new[] { "dung", "chay", "chay" }, ops.Buoc);
+        Assert.Contains("bước: chạy dịch vụ bản mới (lần 2)", buoc);
+    }
+
+    [Fact]
+    public void ChayThuBanMoi_TruocKhiChayDichVu_LoiVanChay_854()
+    {
+        var ops = new Gia();
+        Assert.True(CapNhatMay.Chay(Cai, "0.2.0", ops).Ok);
+        Assert.Equal(new[] { "moi-service@1" }, ops.LamNongLuc);   // chạy thử tệp MỚI, sau «dung», trước «chay»
+
+        // chạy thử lỗi (diệt virus chặn, hết giờ) không làm hỏng cập nhật — dịch vụ vẫn được chạy và kiểm Running
+        var loi = new LoiLamNong();
+        Assert.True(CapNhatMay.Chay(Cai, "0.2.0", loi).Ok);
+        Assert.Contains("chay", loi.Buoc);
+    }
+
+    [Theory]
+    [InlineData("0.2.44", false)]   // bản cũ không hiểu --kiem-ban: chạy thử là chạy cả dịch vụ như ứng dụng dòng lệnh
+    [InlineData("0.2.45", true)]
+    [InlineData("9.9.9", true)]
+    [InlineData(null, false)]
+    public void ChayThu_ChiBanHieuThamSo(string? ban, bool duoc) => Assert.Equal(duoc, CapNhatMay.ChayThuDuoc(ban == null ? null : Version.Parse(ban)));
+
+    private sealed class LoiLamNong : ICapNhatOps
+    {
+        public List<string> Buoc = new();
+        public void DungDichVuVaKhay() => Buoc.Add("dung");
+        public void ChepTepMoi(string dir) { File.WriteAllText(Path.Combine(dir, "AiiGrow.Service.exe"), "moi-service"); File.WriteAllText(Path.Combine(dir, "AiiGrow.Tray.exe"), "moi-tray"); }
+        public void ChayDichVuVaKhay() => Buoc.Add("chay");
+        public bool DichVuDangChay() => true;
+        public void GhiPhienBan(string dir, string ban) { }
+        public void LamNong(string dir) => throw new TimeoutException("hết thời gian chờ");
+    }
+
+    [Fact]
     public void DichVuMoiKhongChay_KhoiPhuc()
     {
-        var kq = CapNhatMay.Chay(Cai, "0.2.0", new Gia { DichVuChay = false });
-        Assert.True(kq.DaKhoiPhuc);
+        // bản mới không lên cả hai lần, bản cũ lên ngay
+        var ops = new Gia();
+        ops.DangChayLan.Enqueue(false); ops.DangChayLan.Enqueue(false);
+        var kq = CapNhatMay.Chay(Cai, "0.2.0", ops);
+        Assert.True(kq.DaKhoiPhuc, kq.Log);
         Assert.Equal("cu-tray", File.ReadAllText(Path.Combine(Cai, "AiiGrow.Tray.exe")));
+    }
+
+    [Fact]
+    public void BanCuCungKhongLen_KhongBaoDaKhoiPhuc_854()
+    {
+        // review #912: dịch vụ bản cũ cũng không lên ⇒ KHÔNG báo «máy vẫn được bảo vệ» (Ba Mẹ được bảo khởi động lại máy)
+        var kq = CapNhatMay.Chay(Cai, "0.2.0", new Gia { DichVuChay = false });
+        Assert.False(kq.Ok);
+        Assert.False(kq.DaKhoiPhuc);
+        Assert.Contains("KHÔNG khôi phục", kq.Log);
     }
 
     [Fact]

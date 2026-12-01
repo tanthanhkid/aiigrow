@@ -15,6 +15,46 @@ public static class ManChanView
     /// <summary>#777: hộp «chưa được thêm» còn cần không? Ba Mẹ đã chuyển «Mở hết» (hoặc tạm nghỉ chặn) ⇒ hộp tự đóng.</summary>
     public static bool HopConCan(bool moHet, bool moCoi) => !moHet && !moCoi;
 
+    /// <summary>
+    /// #741 / #777 / #857: hộp chặn «chưa được thêm» (app hoặc trang web) đang mở còn đúng với trạng thái máy hiện tại không — chạy MỖI lượt khay hỏi dịch vụ.
+    /// Trước đây mỗi đường đổi trạng thái tự nhớ đóng hộp của mình (chỉ «Mở hết» được nối) nên hộp «Windows PowerShell chưa được thêm» / lớp mờ nằm lại
+    /// sau khi Ba Mẹ đổi chế độ, khoá máy, về Giám sát hay cho phép trang đó.
+    /// <paramref name="hopDanhSach"/> = hộp ở màn liên quan danh sách (chưa mở / đã gửi / chưa cho); hộp mất mạng / hết sao có luồng riêng ⇒ luôn hợp lệ ở đây.
+    /// <paramref name="dangChoBaMe"/> = bé đã gửi lời xin, hộp đang chờ kết quả — Ba Mẹ cho phép thì chính hộp báo «Ba Mẹ đã cho», không đóng ngang.
+    /// </summary>
+    /// <param name="webChan">Trang Ba Mẹ chặn — mục cụ thể hơn thắng (mail.google.com chặn dưới google.com cho phép: hộp vẫn hợp lệ, như trình duyệt).</param>
+    public static bool HopConHopLe(bool hopDanhSach, bool hopWeb, string? muc, bool dangChoBaMe, bool khoa, bool moHet, bool moCoi, string? cheDo,
+        IReadOnlyCollection<string>? webCho, IReadOnlyCollection<string>? webChan = null)
+    {
+        if (!hopDanhSach) return true;
+        if (moHet || moCoi) return false;
+        if (khoa && !dangChoBaMe) return false;   // hộp đang chờ Ba Mẹ trả lời giữ lại (màn khoá nằm trên) để bé thấy kết quả
+        if (cheDo != null && !CheDoHieuLuc.LaChan(cheDo)) return false;   // về Giám sát: không chặn gì nữa
+        if (hopWeb && !dangChoBaMe && webCho != null && !string.IsNullOrWhiteSpace(muc))
+        {
+            var m = muc.Trim().ToLowerInvariant();
+            // Ba Mẹ đã cho trang này — và không có mục chặn nào cụ thể hơn mục cho (trình duyệt theo mục cụ thể nhất)
+            if (DoKhop(m, webCho) > DoKhop(m, webChan)) return false;
+            // hộp mang MỤC CHẶN (google.com) chứ không phải trang bé đang xem (mail.google.com): Ba Mẹ cho một trang con của mục đó ⇒ coi là đã cho
+            if (webCho.Any(c => (c ?? "").Trim().ToLowerInvariant().TrimStart('*', '.').EndsWith("." + m, StringComparison.Ordinal))) return false;
+        }
+        return true;
+    }
+
+    /// <summary>Độ dài mục khớp dài nhất của <paramref name="ds"/> với tên miền <paramref name="m"/>; không khớp ⇒ -1. Cùng cách khớp với dịch vụ khi tìm trang
+    /// chặn (TrangChanWeb.Khop): đúng tên / tên miền con; mục «www.x» chỉ phủ thêm đúng «x» (không nới sang m.x) — lệch cách khớp là hộp đóng rồi bật lại.</summary>
+    private static int DoKhop(string m, IReadOnlyCollection<string>? ds)
+    {
+        var tot = -1;
+        foreach (var c in ds ?? Array.Empty<string>())
+        {
+            var k = (c ?? "").Trim().ToLowerInvariant().TrimStart('*', '.');
+            var khop = k.Length > 0 && (m == k || m.EndsWith("." + k, StringComparison.Ordinal) || (k.StartsWith("www.", StringComparison.Ordinal) && m == k[4..]));
+            if (khop && k.Length > tot) tot = k.Length;
+        }
+        return tot;
+    }
+
     // 15/11 (#262, them-vc4dmaei / them-dnm1pzqs): «Theo danh sách» = danh sách trắng — app / trang ngoài danh sách chưa mở, Con xin Ba Mẹ THÊM.
     public static string TieuDe(string ten) => ten + " chưa được thêm";
     public const string Phu = "Chưa có trong danh sách của con";

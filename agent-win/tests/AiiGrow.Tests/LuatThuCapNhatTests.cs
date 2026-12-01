@@ -49,9 +49,11 @@ public class LuatThuCapNhatTests
     {
         // #854: 60 giây là quá ngắn (hai lần «hết thời gian chờ» rồi khôi phục bản cũ)
         Assert.True(LuatThuCapNhat.ChoLenhChayDichVu >= TimeSpan.FromMinutes(3));
-        Assert.True(LuatThuCapNhat.ChoDichVuRunning >= TimeSpan.FromMinutes(3));
+        Assert.True(LuatThuCapNhat.ChoDichVuRunning >= TimeSpan.FromMinutes(2.5));   // sau khi đã chạy thử exe (quét diệt virus xong trước)
         // tổng một lần thử hỏng (chờ lệnh + chờ Running) vẫn nằm trong trần tác vụ bộ cài
         Assert.True(LuatThuCapNhat.ChoLenhChayDichVu + LuatThuCapNhat.ChoDichVuRunning < LuatThuCapNhat.ChoBoCai);
+        // #854 review #912: chạy thử + 2 lần cho bản mới rồi bản cũ vẫn dưới trần tác vụ 30 phút, còn ≥ 10 phút cho dừng / sao lưu / chép / khôi phục tệp
+        Assert.True(LuatThuCapNhat.TranDungDichVu <= LuatThuCapNhat.ChoBoCai - TimeSpan.FromMinutes(10));
         Assert.True(LuatThuCapNhat.Nghi(1) <= TimeSpan.FromMinutes(10));
     }
 

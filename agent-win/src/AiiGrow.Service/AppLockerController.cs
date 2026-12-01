@@ -261,10 +261,10 @@ public sealed class AppLockerController
         Them(Path.Combine(Paths.InstallDir, Paths.SetupExeName));
         try
         {
-            // bản mới máy chủ phát đã qua kiểm chữ ký ghim ⇒ bé chạy tay bản này cũng được
+            // bản mới máy chủ phát dịch vụ đã tin để tự cập nhật (chữ ký ghim / sha256 manifest khi chưa ghim) ⇒ bé chạy tay bản này cũng được
             if (Directory.Exists(UpdateWorker.ThuMuc))
                 foreach (var f in Directory.GetFiles(UpdateWorker.ThuMuc, "AiiGrow-Setup-*.exe").OrderByDescending(x => File.GetLastWriteTimeUtc(x)).Take(1))
-                    if (BamTepCache.Chung.Bam(f) is { } sha && BoCaiAiiGrow.BamTinCay.Contains(sha, StringComparer.OrdinalIgnoreCase)) Them(f);   // chỉ tệp đã được tin (chữ ký hợp lệ) — không phải mọi tệp nằm trong thư mục
+                    if (BamTepCache.Chung.Bam(f) is { } sha && BoCaiAiiGrow.BamTinCay.Contains(sha, StringComparer.OrdinalIgnoreCase)) Them(f);   // chỉ tệp đã được tin (chữ ký ghim hợp lệ, hoặc khi chưa ghim chứng chỉ: khớp sha256 manifest máy chủ — UpdateWorker) — không phải mọi tệp trong thư mục
         }
         catch { /* không đọc được thư mục cập nhật: chỉ còn bộ cài đã cài */ }
         return ds.Count > 0 ? ds : null;

@@ -765,11 +765,22 @@ internal sealed class TrayContext : ApplicationContext
     /// <summary>Mỗi nhịp (3 giây): exe đã được thay bằng bản mới và chép xong ⇒ tự chạy lại ngay, không chờ khởi động lại máy.
     /// Chỉ hoãn khi Con đang ở một cửa sổ khác app to (màn khoá, màn chặn, đang nộp bài, đang xin giờ…) để không cắt ngang — đóng xong là chạy lại.
     /// App to đang mở thì vẫn chạy lại và mở lại đúng mục.</summary>
+    private DateTimeOffset? _thayBanMoiLuc, _hopGiuLuc;
+
     private void KiemBanMoi()
     {
-        if (_exe == null || _dangChayLai || !_exe.DaCoBanMoi()) return;
-        foreach (Form f in Application.OpenForms)
-            if (f.Visible && !ReferenceEquals(f, _app) && f is not NhacQuanTriForm) return;   // #863: thẻ nhắc Ba Mẹ không giữ bản khay cũ (lượt hỏi sau hiện lại)
+        if (_exe == null || _dangChayLai) return;
+        if (!_exe.DaCoBanMoi()) { _thayBanMoiLuc = null; return; }   // cập nhật hỏng trả exe cũ ⇒ lần chép sau tính lại thời gian chờ từ đầu
+        var bay = DateTimeOffset.UtcNow;
+        _thayBanMoiLuc ??= bay;
+        // #777: hộp chặn / lớp mờ / hộp báo không giữ khay cũ (trước đây hộp kẹt làm khay bản cũ chạy mãi, bản vá khay không có hiệu lực);
+        // hộp bé đang nhập dở được chờ tối đa ChayLaiKhay.ChoToiDa
+        // hộp chặn đang gửi / chờ lời xin của bé giữ khay như hộp đang nhập (chạy lại giữa chừng là mất lời xin)
+        var hop = Application.OpenForms.Cast<Form>().Where(f => f.Visible && !ReferenceEquals(f, _app))
+            .Select(f => f is BlockedForm { DangChoBaMe: true } ? "BlockedForm:cho" : f.GetType().Name).ToList();
+        if (ChayLaiKhay.CoHopGiu(hop)) _hopGiuLuc ??= bay; else _hopGiuLuc = null;
+        var moc = _hopGiuLuc is { } h && h > _thayBanMoiLuc.Value ? h : _thayBanMoiLuc.Value;   // hộp vừa mở vẫn được chờ đủ ChoToiDa
+        if (!ChayLaiKhay.Duoc(hop, bay - moc, _state.Locked)) return;
         ChayLai(AppDangHien ? _app!.Muc : null);
     }
 
@@ -1112,11 +1123,13 @@ internal sealed class TrayContext : ApplicationContext
         _blocked.Show();
     }
 
-    /// <summary>#777: Ba Mẹ chuyển «Mở hết» (hoặc tạm nghỉ chặn) ⇒ hộp «chưa được thêm» / lớp mờ đang mở tự đóng, không nằm lại trên màn hình.</summary>
+    /// <summary>#777 / #741 / #857: mỗi lượt hỏi dịch vụ — hộp «chưa được thêm» (app / web) không còn đúng với trạng thái máy (Mở hết, tạm nghỉ chặn, khoá máy,
+    /// về Giám sát, Ba Mẹ đã cho trang đó) ⇒ đóng cùng lớp mờ, không nằm lại trên màn hình (ManChanView.HopConHopLe).</summary>
     private void DongHopKhiMoHet()
     {
-        if (ManChanView.HopConCan(_state.MoHet, _state.MoCoi)) return;
-        if (_blocked is { IsDisposed: false, LaHopDanhSach: true } b) { try { b.Close(); } catch { } }
+        if (_blocked is not { IsDisposed: false } b || !_state.Paired) return;   // dịch vụ chưa nạp cấu hình (vừa khởi động) ⇒ trạng thái mặc định, không xét
+        if (ManChanView.HopConHopLe(b.LaHopDanhSach, b.LaHopWeb, b.Muc, b.DangChoBaMe, _state.Locked, _state.MoHet, _state.MoCoi, _state.CheDo, _state.WebCho, _state.WebChan)) return;
+        try { b.Close(); } catch { }
     }
 
     private void HandleBlocked()

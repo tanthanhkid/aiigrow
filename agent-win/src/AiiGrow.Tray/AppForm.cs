@@ -178,7 +178,7 @@ internal sealed class AppForm : Form
         var chan = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, BackColor = Color.Transparent, Padding = new Padding(Px(12), 0, 0, 0),
             FlowDirection = FlowDirection.TopDown, WrapContents = false };
         // #639/#670: số bản đang chạy ở ĐẦU chân thanh bên (không bị cắt khi hết chỗ), chữ đậm vừa, Ba Mẹ / Con đối chiếu với bản máy chủ phát
-        chan.Controls.Add(new Label { AutoSize = true, Text = NhanBan.Chu(), Font = UI.F(10.5f, FontStyle.Bold), ForeColor = Clay.NgocInk,
+        chan.Controls.Add(new Label { AutoSize = true, Text = NhanBan.Chu(ngan: true), Font = UI.F(10.5f, FontStyle.Bold), ForeColor = Clay.NgocInk,
             BackColor = Color.Transparent, Margin = new Padding(Px(2), 0, 0, Px(6)), UseMnemonic = false });
         var doi = KhoiCon.LienKet("Đổi người / Đăng xuất", "nguoi", () => DoiBeClicked?.Invoke(), 12f, Clay.NgocInk);
         doi.Margin = Padding.Empty;

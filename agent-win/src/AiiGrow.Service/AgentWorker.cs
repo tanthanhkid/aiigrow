@@ -20,12 +20,20 @@ public sealed class AgentWorker : BackgroundService
         _nd = new NguoiDungMay(rt, log);
     }
 
+    /// <summary>#854: thời gian từ lúc tiến trình dịch vụ bật tới giờ — đo dịch vụ khởi động chậm (log đẩy lên máy chủ qua LogShipWorker).</summary>
+    private static double GiayTuLucBat()
+    {
+        try { using var p = System.Diagnostics.Process.GetCurrentProcess(); return (DateTime.Now - p.StartTime).TotalSeconds; } catch { return -1; }
+    }
+
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        _log.LogInformation("AiiGrow service bắt đầu");
-        _rt.LoadConfig();
+        _log.LogInformation("AiiGrow service bắt đầu (bản {ban}, tiến trình bật {giay:0.0} giây trước)", TuCapNhat.BanHienTai().ToString(3), GiayTuLucBat());
+        _rt.LoadConfig();   // TRƯỚC khi nhường luồng: pipe cho khay mở ra là đã có cấu hình + chế độ thật, không trả trạng thái mặc định
         // #433 A2: tổng phút đã đếm trong ngày giữ qua khởi động lại / cập nhật (thư mục dữ liệu chỉ SYSTEM/Administrators ghi được)
         UsageTotals.Shared.DungTep(Path.Combine(Paths.DataDir, "phut-da-dem.json"));
+        // #854: nhường luồng — vòng đầu (tài khoản, AppLocker, đồng bộ) không giữ các worker sau (pipe cho khay, heartbeat) chờ
+        await Task.Yield();
         var last = DateTimeOffset.Now;
         var nextSync = DateTimeOffset.MinValue;
         var lastDisconnect = DateTimeOffset.MinValue;

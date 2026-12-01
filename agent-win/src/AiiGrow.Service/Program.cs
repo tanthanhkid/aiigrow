@@ -9,6 +9,13 @@ using Microsoft.Extensions.DependencyInjection;
 //                         AppLockerController (áp/gỡ luật) và PipeServer (màn chặn + phiên điểm nói chuyện với khay qua named pipe).
 // Bước ÁP THẬT (Set-AppLockerPolicy, đóng tiến trình, ngắt phiên) chỉ chạy khi dịch vụ đã được cài trên máy Con và đã ghép máy;
 // không ghép ⇒ các vòng này đứng yên. Trong test chỉ chạy logic thuần + dry-run (không đụng hệ thống).
+// #854: bộ cập nhật chạy thử exe mới («--kiem-ban») trước khi nhờ SCM bật dịch vụ — in số bản rồi thoát, không dựng dịch vụ / worker nào.
+if (args.Length > 0 && args[0] == CapNhatMay.ThamSoKiemBan)
+{
+    Console.WriteLine(TuCapNhat.BanHienTai().ToString(3));
+    return;
+}
+
 var builder = Host.CreateApplicationBuilder(args);
 builder.Services.AddWindowsService(o => o.ServiceName = Paths.ServiceName);
 

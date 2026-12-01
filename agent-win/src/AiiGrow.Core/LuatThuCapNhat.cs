@@ -27,7 +27,16 @@ public static class LuatThuCapNhat
     /// <summary>#854: dịch vụ bản mới khởi động chậm (máy ảo / ổ đĩa chậm, AppLocker + Sentry nạp lần đầu) quá 60 giây vẫn là bình thường —
     /// «Start-Service» hết giờ ở 60 giây làm cập nhật hỏng rồi khôi phục bản cũ, dịch vụ dừng ~15 phút. Chờ tới 3 phút cho lệnh chạy và 3 phút cho trạng thái Running.</summary>
     public static readonly TimeSpan ChoLenhChayDichVu = TimeSpan.FromMinutes(3);
-    public static readonly TimeSpan ChoDichVuRunning = TimeSpan.FromMinutes(3);
+    public static readonly TimeSpan ChoDichVuRunning = TimeSpan.FromMinutes(2.5);
+    /// <summary>#854: trần thời gian chạy thử exe dịch vụ mới (diệt virus quét tệp một-tệp vài chục MB lần đầu trên máy ảo chậm).</summary>
+    public static readonly TimeSpan ChoLamNong = TimeSpan.FromMinutes(2);
+    /// <summary>#854: trần lệnh «sc.exe start» (chỉ gửi lệnh; SCM tự bỏ sau 30 giây nếu tiến trình không nối được).</summary>
+    public static readonly TimeSpan ChoLenhScStart = TimeSpan.FromSeconds(60);
+    /// <summary>#854: dịch vụ báo Stopped liền nhau quá chừng này sau lệnh chạy ⇒ đã đổ, thôi chờ Running.</summary>
+    public static readonly TimeSpan ChoKhiDaDung = TimeSpan.FromSeconds(20);
+
+    /// <summary>#854: lâu nhất máy không có dịch vụ trong một lượt cập nhật hỏng: (chạy thử + 2 lần chạy) cho bản mới rồi cho bản cũ (chưa tính chép tệp).</summary>
+    public static TimeSpan TranDungDichVu => 2 * ChoLamNong + 4 * (ChoLenhScStart + ChoDichVuRunning);
 
     /// <summary>Trần thời gian tác vụ bộ cài (ExecutionTimeLimit 30 phút) — trong khoảng này lần thử trước có thể còn đang chạy.</summary>
     public static readonly TimeSpan ChoBoCai = TimeSpan.FromMinutes(30);
