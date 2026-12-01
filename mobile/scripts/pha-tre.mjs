@@ -53,7 +53,7 @@ const yc = (id, loai, o = {}) => ({ id, child_id: "c1", loai, phut: null, gia_tr
   ly_do_tu_choi: null, het_han: luc(-1400), ...o });
 const coBan = {
   "GET toi": toi(), "GET nha": nha(), "POST chao": { diemChaoMung: 10 }, "POST dang-xuat": { ok: true },
-  "POST ho-so": { con: [{ id: "c1", ten: KEN, avatar: "rob" }, { id: "c2", ten: BILL, avatar: "rob" }] }, "POST chon-con": { phienCon: "tok-con" },
+  "POST ho-so": { con: [{ id: "c1", ten: KEN, avatar: "rob", coPin: false }, { id: "c2", ten: BILL, avatar: "rob", coPin: false }] }, "POST chon-con": { phienCon: "tok-con" }, "POST dang-nhap-be": { phienCon: "tok-con" },
   "GET quy": { quy: quy(), sao: 45, phutDoiDuoc: 0, ngoaiLe: [], yeuCauCho: [] }, "GET sao": sao(), "POST xin-vay": { id: "y9", trang_thai: "cho" },
   "POST xin-duyet": { id: "y8", trang_thai: "cho", daCo: false, loai: "cai_app", muc: "com.google.android.youtube" },
   "POST ghep": { deviceId: "d1", token: "tok-may", dungChung: true },
@@ -236,11 +236,11 @@ if (process.argv.includes("--giao-dien")) {
     M("con-doi-qua", "/tre/doi/q1", "Gửi Ba Mẹ đổi quà"),
     M("con-vi-qua", "/tre/vi-qua", "Đã trao"),
     M("con-vi-qua (trống)", "/tre/vi-qua", "Chưa có quà nào", { kb: { "GET vi-qua": { voucher: [], phieu: [], daTrao: [] } } }),
-    M("con-quy-tac", "/tre/quy-tac", "Quy tắc nhà mình"),
-    M("con-quy-tac (teen)", "/tre/quy-tac", "Quy tắc nhà mình", { kb: teen }),
+    M("con-quy-tac", "/tre/quy-tac", "App Tính phút trả bằng sao"),
+    M("con-quy-tac (teen)", "/tre/quy-tac", "App Tính phút trả bằng sao", { kb: teen }),
     M("con-huy-hieu", "/tre/huy-hieu", "Cấp 4 · Mầm xanh"),
     M("con-win-cai", "/tre/cai?tep=MinecraftInstaller.exe", "Minecraft chưa có trong danh sách", { kb: teen }),
-    M("con-nhac", "/tre/nhac?phut=5", "Còn 5 sao = 5 phút chơi"),
+    M("con-nhac", "/tre/nhac?phut=5", "Còn 5 phút chơi"),
   ];
   const vao = async (m) => {
     kb = { ...coBan, ...(m.kb ?? {}) };
@@ -268,14 +268,14 @@ const xet = async (dk, ten) => { kq.push([dk, ten]); console.log(`${dk ? "đạt
 const kichBan = async (ten, fn) => { if (process.env.PHA_CHI && !ten.includes(process.env.PHA_CHI)) return; console.log(`\n# ${ten}`); kb = { ...coBan }; matMang = false; nhatKy.length = 0; cham = 0; try { await fn(); } catch (e) { await xet(false, `${ten}: lỗi ${e}`); } };
 const coGoi = (d, dk = () => true) => nhatKy.some((x) => x.d === d && !x.matMang && dk(x.body ?? {}));
 
-await kichBan("Chọn tên (không PIN) → vào Nhà (máy dùng chung)", async () => {
+await kichBan("Chọn tên (bé chưa đặt PIN) → vào Nhà (máy dùng chung)", async () => {
   await di("/tre/chon-ten", { con: null });
   await xet(await doi("Ai đang dùng máy?"), "màn chọn tên");
   await xet(await doi(BILL), "hiện mọi hồ sơ trên máy");
   await xet(!(await chu()).includes("PIN"), "không còn nhắc PIN");
   await bam(KEN);
   await xet(await doi("Còn 45 sao = 45 phút chơi", 9000), "chạm tên ⇒ vào Nhà");
-  await xet(coGoi("chon-con", (b) => b.con === "c1" && b.pin === undefined), "gửi chon-con đúng hồ sơ, không PIN");
+  await xet(coGoi("dang-nhap-be", (b) => b.con === "c1" && b.pin === undefined), "gửi dang-nhap-be đúng hồ sơ, không PIN");
   await xet(await doi("45 sao"), "sao luôn ở trên cùng");
   await xet(!(await chu()).includes("điểm"), "không còn chữ «điểm» ở Nhà");
 });
@@ -329,14 +329,15 @@ await kichBan("Nhận nhiệm vụ → chụp bằng chứng (web: camera trình
   await xet(await doi("Hôm nay đã làm 2/3 lần"), "chi tiết nhiệm vụ");
   await xet(await doi("+10 sao"), "số sao của việc");
   cham = 0;
-  await bam("Bắt đầu");
+  await bam("Bắt đầu rửa chén sau bữa ăn");
+  await xet(await doi("Đang rửa chén sau bữa ăn"), "Bắt đầu ⇒ màn đang làm");
   await xet(coGoi("nhiem-vu/t0/bat-dau"), "Bắt đầu ⇒ máy chủ mở lượt");
-  await xet(await doi("Xong thì quay lại bấm nút xanh nhé!"), "đồng hồ nhiệm vụ");
+  await xet(await doi("Làm xong thì chụp ảnh cho Ba Mẹ nhé!"), "đồng hồ nhiệm vụ + lời nhắc nộp");
   const tu = cham;
-  await bam("Xong, chụp ảnh");
-  await xet(await doi("Rob giữ ảnh này cho Ba Mẹ xem"), "camera mở ngay trong app");
+  await bam("Xong · chụp ảnh nộp");
+  await xet(await doi("📷 Ảnh · Rửa chén sau bữa ăn"), "camera mở ngay trong app");
   await xet(await chupAnh(), "bấm chụp ⇒ mở camera / chọn ảnh của trình duyệt");
-  await xet(await doi("Đã nộp bài · chờ Ba Mẹ", 9000), "gửi xong ⇒ chờ Ba Mẹ duyệt");
+  await xet(await doi("Ba Mẹ đang xem nha!", 9000) && await doi("⏳ Chờ duyệt"), "gửi xong ⇒ chờ Ba Mẹ duyệt");
   await xet(coGoi("luot/l9/nop", (b) => b.anh?.[0]?.mime === "image/jpeg" && b.anh[0].base64.length > 10), "ảnh JPEG đã nén gửi kèm lượt");
   await xet(cham <= 3, `nộp từ lúc bắt đầu: ${cham} chạm (≤ 3)`);
   await xet(cham - tu <= 2, `sau khi làm xong: ${cham - tu} chạm`);
@@ -345,25 +346,26 @@ await kichBan("Nhận nhiệm vụ → chụp bằng chứng (web: camera trình
 await kichBan("Việc «bấm Xong» ⇒ nộp không cần bằng chứng", async () => {
   await di("/tre/nv/t4");
   await doi("Bấm «Xong»");
-  await bam("Bắt đầu");
-  await bam("Xong rồi!");
-  await xet(coGoi("luot/l8/nop", (b) => Array.isArray(b.anh) && !b.anh.length && !b.ghiAm), "nộp không kèm ảnh / ghi âm");
-  await xet(await doi("Đã nộp bài · chờ Ba Mẹ", 9000), "chờ Ba Mẹ duyệt");
+  await bam("Bắt đầu tự xếp chăn gối");
+  await doi("Làm xong bấm «Xong» là được!");
+  await bam("Xong · bấm Xong");
+  await xet(await doi("Ba Mẹ đang xem nha!", 9000), "chờ Ba Mẹ duyệt");
+  await xet(coGoi("luot/l8/nop", (b) => (b.anh == null || (Array.isArray(b.anh) && !b.anh.length)) && !b.ghiAm), "nộp không kèm ảnh / ghi âm");
 });
 
 await kichBan("Mất mạng lúc nộp ⇒ bài vào hàng chờ trên máy, có mạng lại tự gửi", async () => {
   await di("/tre/chup/l9?nv=t0");
-  await doi("Rob giữ ảnh này cho Ba Mẹ xem");
+  await doi("📷 Ảnh · Rửa chén sau bữa ăn");
   await sleep(800);
   matMang = true;
   await chupAnh();
-  await xet(await doi("hàng chờ trên máy", 9000), "báo bài nằm trong hàng chờ, không cần làm lại");
+  await xet(await doi("Lưu ở máy, gửi khi có mạng", 9000), "báo bài nằm trong hàng chờ, không cần làm lại");
   matMang = false;
   let gui = false;
   for (let t = 0; t < 30 && !gui; t++) { await sleep(500); gui = coGoi("luot/l9/nop"); }
   await xet(gui, "có mạng lại ⇒ tự gửi bài cho Ba Mẹ");
   await sleep(1200);
-  await xet(!(await chu()).includes("hàng chờ trên máy"), "gửi xong ⇒ hết băng mất mạng");
+  await xet(!(await chu()).includes("Lưu ở máy, gửi khi có mạng"), "gửi xong ⇒ hết băng mất mạng");
 });
 
 await kichBan("App lạ ⇒ Xin Ba Mẹ duyệt (một chạm, lời nhắn không bắt buộc)", async () => {
@@ -443,25 +445,25 @@ await kichBan("Đổi quà bằng sao → Đã gửi Ba Mẹ → quà chờ trao
   await xet(await doi("Còn thiếu 280 sao"), "món chưa đủ sao nói rõ còn thiếu");
   await xet(!(await chu()).includes("AiiCafe"), "không còn phiếu AiiCafe");
   await bam("Đi ăn kem");
-  await xet(await doi("Đổi 50 sao"), "màn xác nhận đổi");
-  await bam("Đổi 50 sao");
+  await xet(await doi("Đổi là trừ sao ngay · Ba Mẹ từ chối thì hoàn"), "màn xác nhận đổi");
+  await bam("Gửi Ba Mẹ đổi quà");
+  await xet(await doi("Đã gửi Ba Mẹ"), "báo đã gửi Ba Mẹ");
   await xet(coGoi("doi/q1"), "gọi máy chủ đổi");
-  await xet(await doi("Đã gửi Ba Mẹ!"), "báo đã gửi Ba Mẹ");
-  await bam("Xem quà của Ngọc Bảo Anh");
-  await xet(await doi("Chờ trao"), "quà chờ trao");
+  await bam("Về Sao & quà");
+  await xet(await doi("Chờ Ba Mẹ trao"), "quà chờ trao");
   await xet(await doi("Đã trao"), "quà đã trao");
 });
 
 await kichBan("Được duyệt ⇒ Nhà mở màn ăn mừng một lần, Con gửi lại biểu cảm", async () => {
   await di("/tre/nha", { daXem: [] });
-  await xet(await doi("+10 sao!", 9000), "màn ăn mừng");
-  await xet(await doi("Ba Mẹ nhắn: “Giỏi lắm!”"), "kèm lời khen");
+  await xet(await doi("Giỏi quá! Ba Mẹ duyệt Rửa chén sau bữa ăn rồi!", 9000) && await doi("+10 sao"), "màn ăn mừng");
+  await xet(await doi("«Giỏi lắm!»"), "kèm lời khen");
   await bam("💪");
-  await bam("Cảm ơn Ba Mẹ ♥");
+  await bam("Về Hôm nay");
   await xet(coGoi("loi-khen/k1/phan-hoi", (b) => b.phanHoi === "💪"), "gửi biểu cảm cho Ba Mẹ");
   await xet(await doi("Còn 45 sao = 45 phút chơi"), "về Nhà");
   await sleep(1500);
-  await xet(!(await chu()).includes("+10 sao!"), "không mở lại màn ăn mừng lần hai");
+  await xet(!(await chu()).includes("Giỏi quá! Ba Mẹ duyệt"), "không mở lại màn ăn mừng lần hai");
 });
 
 await kichBan("Mất mạng ở Nhà ⇒ vẫn thấy sao + băng mất mạng; mở lần đầu mất mạng ⇒ Rob chờ, có mạng tự tải", async () => {
@@ -470,11 +472,11 @@ await kichBan("Mất mạng ở Nhà ⇒ vẫn thấy sao + băng mất mạng; 
   matMang = true;
   await bam("Nhiệm vụ");
   await sleep(800);
-  await bam("Nhà");
-  await xet(await doi("giờ chơi vẫn tính trên máy"), "sao đã có vẫn hiện khi mất mạng");
+  await bam("Hôm nay");
+  await xet(await doi("Mất mạng rồi — Ngọc Bảo Anh vẫn có 45 sao"), "sao đã có vẫn hiện khi mất mạng");
   matMang = true;
   await di("/tre/nha");
-  await xet(await doi("Đang chờ mạng"), "lần đầu mất mạng ⇒ Rob chờ mạng, không màn trắng");
+  await xet(await doi("Bật Wi‑Fi rồi thử lại") && await doi("Thử lại"), "lần đầu mất mạng ⇒ Rob chờ mạng (có nút Thử lại), không màn trắng");
   matMang = false;
   await xet(await doi("Còn 45 sao = 45 phút chơi", 9000), "có mạng lại tự tải (≤ 5 giây)");
 });

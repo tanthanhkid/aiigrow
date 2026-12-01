@@ -34,7 +34,7 @@ export default function HuyHieu() {
               boxShadow: h.dat ? BONG_D.the : BONG_D.lom }}>
             <View style={{ opacity: h.dat ? 1 : 0.6 }}>
               <Icon3D ten={HINH[h.ma] ?? "sao"} co={54} />
-              {h.dat ? <View style={{ position: "absolute", right: -6, bottom: -4, width: 22, height: 22, borderRadius: 11, backgroundColor: D.dem, alignItems: "center",
+              {h.dat ? <View style={{ position: "absolute", right: -20, bottom: -4, width: 22, height: 22, borderRadius: 11, backgroundColor: D.dem, alignItems: "center",
                 justifyContent: "center", borderWidth: 2, borderColor: D.sao }}><ChuD kieu="rat" co={12} mau={D.sao}>✓</ChuD></View> : null}
             </View>
             <ChuD kieu="den" co={15} giua dong={1}>{h.ten}</ChuD>
