@@ -30,6 +30,9 @@ import java.time.format.DateTimeFormatter
  * TroNang dùng chung; vẽ thật ở Diu.kt.
  */
 object GiaoDien {
+    /** #903: câu hết sao từ bộ số («Còn 0 sao = 0 phút chơi»); không có bộ số (máy chủ cũ) ⇒ dựng bằng cùng công thức từ 0 sao. */
+    private fun cauHetSao(ht: HienThi) = vn.aiilab.aiigrow.maycon.logic.hoaDau(ht.cauSaoPhut ?: vn.aiilab.aiigrow.maycon.logic.tinhBoSo(0, 0, 0, null).cauCon)
+
     const val XANH = Diu.XANH
     const val XANH_NHAT = Diu.XANH_NHAT
     const val NEN = Diu.NEN
@@ -383,14 +386,14 @@ object GiaoDien {
                 goiY.visibility = if (duyet || hetSao) View.VISIBLE else View.GONE
                 if (goiMoi == null || goiMoi != goiDuyet) cau.text = when {
                     duyet -> "Máy chỉ mở app, web Ba Mẹ đã thêm vào danh sách."
-                    hetSao -> "Còn 0 sao = 0 phút chơi · $ten dừng, app học vẫn mở."
+                    hetSao -> "${cauHetSao(ht)} · $ten dừng, app học vẫn mở."
                     vi != null -> ht.cauCon
                     else -> ht.cauCon
                 }
             } else {
                 // #337: bé chưa có luật trên máy (mất mạng) — không nói «Ba Mẹ đang khoá máy»
                 tieuDe.text = vi ?: if (ht.cauCon == vn.aiilab.aiigrow.maycon.logic.CAU_CHO_MANG_LUAT) "Máy đang chờ mạng" else tieuDeKhoa(ht.trangThai, ht.coSao)
-                cau.text = if (hetSao) "Còn 0 sao = 0 phút chơi · app học vẫn mở" else ht.cauCon
+                cau.text = if (hetSao) "${cauHetSao(ht)} · app học vẫn mở" else ht.cauCon
                 val now = System.currentTimeMillis()
                 dem.text = dongDemNguoc(ht, now); dem.textSize = if (ht.demNguoc > 0 || ht.moLaiLuc > now || hetSao || vi != null) 44f else 24f
                 moLai.text = if (vi != null) "" else if (ht.demNguoc == 0 && ht.moLaiLuc > now) "Mở lại lúc ${gio(ht.moLaiLuc)}" else ""

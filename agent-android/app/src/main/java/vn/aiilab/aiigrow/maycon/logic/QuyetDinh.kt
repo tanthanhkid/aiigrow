@@ -45,6 +45,8 @@ data class QuyetDinh(
     val conNgay: Int? = null,
     /** 16/11 #302: lúc chạm trần lượt suy tại chỗ (giữa hai nhịp) — dịch vụ ghim lại để giờ nghỉ không trôi theo `now`. */
     val chamLuotLuc: Instant? = null,
+    /** #903: bộ số «sao / phút» (MỘT công thức, logic/BoSo.kt) sau khi trừ phút đo tại chỗ; null = không có sổ sao. */
+    val bo: BoSo? = null,
 )
 
 /** Gói không bao giờ chặn: chính AiiGrow Con, app Ba Mẹ, trình cài / Cài đặt / điện thoại khẩn cấp. */
@@ -182,7 +184,7 @@ private fun quyetDinhSao(
         - phutBoiMa).coerceAtLeast(0)
     val conPhut = if (s.hetSao) 0 else (s.phutCon - tieuTaiCho).coerceAtLeast(0)
     // sao THẬT (phutCon đã kẹp theo giới hạn giờ chơi ⇒ không dùng để hiện «X sao»)
-    val saoThat = s.saoTieuDuoc ?: if (s.hetSao) 0 else s.phutCon
+    val saoThat = s.so?.sao ?: s.saoTieuDuoc ?: if (s.hetSao) 0 else s.phutCon
     val soDu = (saoThat - tieuTaiCho).coerceAtLeast(0) - s.no
     val ghMayChu = cs.gioiHan?.takeIf { it.apDung && !cs.moHet }
     val saoCon = (saoThat - tieuTaiCho).coerceAtLeast(0)
@@ -192,9 +194,11 @@ private fun quyetDinhSao(
     val conNgayCho = ghMayChu?.conNgay?.let { (it - tieuTaiCho).coerceAtLeast(0) }
     val conLuotCho = ghMayChu?.conLuot?.let { (it - tieuTaiCho).coerceAtLeast(0) }
     // «Mở hết» chỉ là nhãn khi máy thật sự mở bình thường — khoá / không tuân thủ / mở bằng mã thì trạng thái đó ưu tiên
+    // #903: bộ số hiển thị. d = 0 và có `so` máy chủ ⇒ dùng nguyên văn; còn lại tinhBoSo gọi lại với số máy chủ đưa trừ phút đã chơi tại chỗ.
+    val bo = boSoTaiCho(s, tieuTaiCho, ghMayChu, hl?.gh, saoCon, conNgayCho, conLuotCho)
     fun ra(q: QuyetDinh): QuyetDinh {
         val vi = gh?.takeIf { q.trangThai == TrangThai.HET_GIO }
-        return q.copy(soDu = soDu, no = s.no, moHet = cs.moHet && q.trangThai == TrangThai.BINH_THUONG,
+        return q.copy(bo = bo, soDu = soDu, no = s.no, moHet = cs.moHet && q.trangThai == TrangThai.BINH_THUONG,
             lyDoKhoa = vi?.lyDoKhoa, nghiDenGio = vi?.nghiDenGio, conNgay = conNgayCho, chamLuotLuc = hl?.chamLuc.takeIf { vi != null })
     }
     if (moOfflineDen != null && moOfflineDen.isAfter(now)) {
@@ -220,11 +224,27 @@ private fun quyetDinhSao(
             if (gh!!.lyDoKhoa == KHOA_DANG_NGHI) gh.nghiDen else null, cauGh))
         return ra(kq(TrangThai.HET_GIO, chan + giaiTri + chuaXep, false, 0, null, "Hết sao rồi. App học vẫn dùng được."))
     }
-    if (conNgayCho != null) {
-        val luot = if (conLuotCho != null && conLuotCho < conNgayCho) " Lượt này còn $conLuotCho phút." else ""
-        return ra(kq(TrangThai.BINH_THUONG, chan + chuaXep, false, conPhut, null, "Còn $conNgayCho phút hôm nay.$luot"))
+    // sao khả dụng ≠ phút chơi được khi giới hạn kẹp: câu «còn N sao …» dựng từ bộ số, không ghép một số thành cả sao lẫn phút
+    return ra(kq(TrangThai.BINH_THUONG, chan + chuaXep, false, conPhut, null, hoaDau(bo.cauCon) + "."))
+}
+
+/**
+ * #903: bộ số tại chỗ. `saoCon` = sao khả dụng sau khi trừ `tieu`, = phút «Tính phút» đã chơi sau đó (d), `gh` = giới hạn máy chủ gửi,
+ * `ghHL` = giới hạn đang khoá tại chỗ (null = không khoá), `conNgay` / `conLuot` = phần còn đã trừ d. Không có d và máy chủ đã gửi `so` ⇒ `so` nguyên văn.
+ */
+internal fun boSoTaiCho(s: Sao, tieu: Int, gh: GioiHan?, ghHL: GioiHan?, saoCon: Int, conNgay: Int?, conLuot: Int?): BoSo {
+    if (tieu == 0 && s.so != null) return s.so
+    val tong = saoCon
+    val no = s.so?.no ?: s.no
+    val daChoi = (s.so?.daChoi ?: 0) + tieu
+    // lượt đã hết nhưng không còn khoá (nghỉ xong giữa hai nhịp) ⇒ lượt không còn ràng buộc
+    val luot = if (conLuot == 0 && ghHL == null && tong > 0) null else conLuot
+    val gioiHan = gh?.let {
+        val khoa = ghHL?.lyDoKhoa
+        val toiDa = if (khoa != null) 0 else if (conNgay == null && luot == null) null else minOf(conNgay ?: Int.MAX_VALUE, luot ?: Int.MAX_VALUE)
+        GioiHanSo(true, toiDa?.toDouble(), conNgay?.toDouble(), luot?.toDouble(), it.ngayPhut?.toDouble(), khoa, ghHL?.nghiDenGio)
     }
-    return ra(kq(TrangThai.BINH_THUONG, chan + chuaXep, false, conPhut, null, "Còn $conPhut sao = $conPhut phút chơi."))
+    return tinhBoSo(tong.coerceAtLeast(0), no, daChoi, gioiHan)
 }
 
 /** «−20 sao» (dấu trừ thật U+2212). */

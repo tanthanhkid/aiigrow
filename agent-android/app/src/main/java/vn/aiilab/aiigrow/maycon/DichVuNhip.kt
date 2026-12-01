@@ -37,6 +37,7 @@ import vn.aiilab.aiigrow.maycon.logic.giayConTruocKhoa
 import vn.aiilab.aiigrow.maycon.logic.giayToiNgu
 import vn.aiilab.aiigrow.maycon.logic.vanBiMat
 import vn.aiilab.aiigrow.maycon.logic.noiDungNhac
+import vn.aiilab.aiigrow.maycon.logic.hoaDau
 import vn.aiilab.aiigrow.maycon.logic.tieuDeNhac
 import vn.aiilab.aiigrow.maycon.logic.TrangThai
 import vn.aiilab.aiigrow.maycon.logic.demNguocConLai
@@ -284,7 +285,8 @@ class DichVuNhip : Service() {
         } else null
         val nguToi = if (moOff == null && cs.sao == null) giayToiNgu(cs, now) else null   // mã offline gỡ cả giờ ngủ; 15/11 không còn giờ ngủ
         nhacTruocKhoa(k, if (cong == Cong.BA_ME || khoaCong) null else giayConTruocKhoa(qd, sauHan, now.toEpochMilli(), nguToi), demNguoc, khoaThat, nowMay,
-            cs.sao != null)
+            // #903: «Còn N sao» chỉ khi SAO là thứ sắp hết; giới hạn giờ chơi kẹp trước ⇒ nhắc phút
+            cs.sao != null && (qd.bo?.saoBiGiu ?: 0) <= 0)
         if (laKhoa(qd.trangThai) && ManKhoa.dangMo == null && QuanTri.laDeviceOwner(this) && (qd.khoaCaMay || k.daBoQua != k.khoaTu)) {
             // Device Owner được mở activity từ nền (miễn trừ BAL cho DPC). Đường không reset: TroNang phủ màn khoá.
             startActivity(Intent(this, ManKhoa::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -540,8 +542,8 @@ class DichVuNhip : Service() {
                 ht.moHet -> "Hôm nay Mở hết · không tính phút"
                 ht.coSao && ht.trangThai == TrangThai.HET_GIO.name && ht.lyDoKhoa != null -> ht.cauCon
                 ht.coSao && ht.trangThai == TrangThai.HET_GIO.name -> "Hết sao rồi · app học vẫn mở"
-                ht.coSao && ht.trangThai == TrangThai.BINH_THUONG.name && ht.conNgay != null -> "Còn ${ht.conNgay} phút hôm nay"
-                ht.coSao && ht.trangThai == TrangThai.BINH_THUONG.name -> "Còn ${ht.conPhut} sao = ${ht.conPhut} phút chơi"
+                // #903: «Còn N sao …» từ bộ số (N = sao khả dụng; phút = phút chơi được, đã kẹp giới hạn) — không ghép một số thành cả hai
+                ht.coSao && ht.trangThai == TrangThai.BINH_THUONG.name -> ht.cauSaoPhut?.let { hoaDau(it) } ?: ht.cauCon.trimEnd('.')
                 ht.trangThai == TrangThai.BINH_THUONG.name || ht.trangThai == TrangThai.DUOC_THEM_GIO.name -> "Còn ${ht.conPhut} phút chơi hôm nay"
                 else -> ht.cauCon
             }

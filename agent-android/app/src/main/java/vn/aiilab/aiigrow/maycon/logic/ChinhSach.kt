@@ -31,6 +31,8 @@ data class Sao(
     val sao: Int, val no: Int, val phutCon: Int, val hetSao: Boolean = phutCon <= 0,
     /** 16/11 #302: sao thật tiêu được (phutCon đã kẹp theo giới hạn giờ chơi); null = máy chủ cũ ⇒ coi như phutCon. */
     val saoTieuDuoc: Int? = null,
+    /** #903: bộ số máy chủ dựng sẵn (`sao.so`); null = máy chủ cũ ⇒ dựng bằng tinhBoSo từ trường cũ (logic/BoSo.kt). */
+    val so: BoSo? = null,
 )
 
 /** 16/11 #302 mục 4 «Giờ chơi» (`gioiHan` trong Policy): tối đa mỗi ngày + mỗi lượt rồi nghỉ. null = máy chủ cũ ⇒ không đổi gì. */
@@ -165,7 +167,8 @@ fun docSao(o: JSONObject?): Sao? {
     if (o == null || !o.has("sao") || !o.has("phutCon")) return null
     val phut = o.optInt("phutCon", 0).coerceAtLeast(0)
     return Sao(o.optInt("sao", 0), o.optInt("no", 0).coerceAtLeast(0), phut, if (o.has("hetSao")) o.optBoolean("hetSao") else phut <= 0,
-        if (o.has("saoTieuDuoc") && !o.isNull("saoTieuDuoc")) o.optInt("saoTieuDuoc").coerceAtLeast(0) else null)
+        if (o.has("saoTieuDuoc") && !o.isNull("saoTieuDuoc")) o.optInt("saoTieuDuoc").coerceAtLeast(0) else null,
+        docBoSo(o.optJSONObject("so")))
 }
 
 /** `gioiHan {apDung, conNgay, lyDoKhoa, nghiDen, nghiDenGio, cau, …}`; thiếu / null ⇒ null (máy chủ cũ). */

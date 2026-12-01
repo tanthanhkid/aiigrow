@@ -68,7 +68,7 @@ class GioiHanChoiTest {
         val gh = GioiHan(true, 20, null, null, null, null)
         val sao = Sao(sao = 90, no = 0, phutCon = 20, hetSao = false, saoTieuDuoc = 90)
         val a = q(goc.copy(sao = sao, gioiHan = gh))
-        assertEquals("Còn 20 phút hôm nay.", a.cauCon); assertEquals(20, a.conPhut); assertEquals(90, a.soDu); assertEquals(20, a.conNgay)
+        assertEquals("Còn 90 sao · hôm nay chơi được 20 phút (theo giới hạn giờ chơi).", a.cauCon); assertEquals(20, a.conPhut); assertEquals(90, a.soDu); assertEquals(20, a.conNgay)
         val moHet = q(goc.copy(sao = sao, gioiHan = gh, cheDo = "mo_het"))
         assertFalse("Mở hết ⇒ không áp dụng", moHet.lyDoKhoa != null); assertNull(moHet.conNgay)
     }
@@ -138,6 +138,6 @@ class GioiHanChoiTest {
     @Test fun conPhutHomNay_theoNgayTruPhutTaiCho() {
         val cs = goc.copy(sao = Sao(sao = 50, no = 0, phutCon = 10, hetSao = false, saoTieuDuoc = 50), gioiHan = luot)
         val q = quyetDinh(cs, vn("19:30"), 4, daCai, null, phutLucNhip = 0, ngayNhip = "2026-11-16")
-        assertEquals(36, q.conNgay); assertEquals("Còn 36 phút hôm nay. Lượt này còn 6 phút.", q.cauCon)
+        assertEquals(36, q.conNgay); assertEquals("Còn 46 sao · lượt này chơi được 6 phút (theo giới hạn mỗi lượt).", q.cauCon)
     }
 }

@@ -38,8 +38,9 @@ fun giayConTruocKhoa(qd: QuyetDinh, sau: QuyetDinh?, nowMs: Long, giayToiNgu: In
 }
 
 // 06/11 bản «Dịu» (docs/thiet-ke-chot/con-dt-gio/04-cdt-nhac-5-phut.html): «Còn 5 phút chơi · Lưu bài đang chơi nhé.» — thêm giờ bằng sao hoặc xin Ba Mẹ.
-// 15/11 (#264, cdt-nhac-5-phut): nhắc theo sao — «Còn 5 sao = 5 phút chơi · Lưu bài đang chơi nhé.», lối Làm nhiệm vụ / Xin Ba Mẹ cho vay sao.
-fun tieuDeNhac(moc: Int, sao: Boolean = false) = if (sao) "Còn $moc sao = $moc phút chơi" else if (moc == 5) "Còn 5 phút chơi" else "Còn 1 phút chơi"
+// 15/11 (#264, cdt-nhac-5-phut): nhắc theo sao — «Còn 5 sao · Lưu bài đang chơi nhé.», lối Làm nhiệm vụ / Xin Ba Mẹ cho vay sao.
+// #903: `sao` = true CHỈ khi sao là thứ sắp hết (sao khả dụng ≤ phần còn của giới hạn); giới hạn giờ chơi kẹp trước ⇒ nói phút. Không ghép «N sao = N phút».
+fun tieuDeNhac(moc: Int, sao: Boolean = false) = if (sao) "Còn $moc sao" else if (moc == 5) "Còn 5 phút chơi" else "Còn 1 phút chơi"
 fun noiDungNhac(moc: Int, sao: Boolean = false) = when {
     sao && moc == 5 -> "Lưu bài đang chơi nhé. Hết sao là dừng — làm nhiệm vụ kiếm sao hoặc xin Ba Mẹ cho vay sao."
     sao -> "Sắp hết sao. Lưu bài ngay nhé."

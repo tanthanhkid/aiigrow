@@ -113,6 +113,8 @@ fun catGoiBe(goc: JSONObject, tieu: Int, luc: Instant): String {
         }
         if (s.has("sao")) s.put("sao", s.optInt("sao") - t)
         if (s.has("saoTieuDuoc") && !s.isNull("saoTieuDuoc")) s.put("saoTieuDuoc", (s.optInt("saoTieuDuoc") - t).coerceAtLeast(0))
+        // #903: bộ số `so` chốt ở nhịp cũ ⇒ bỏ (còn giữ sẽ bị đọc nguyên văn như chưa chơi phút nào); máy dựng lại bằng tinhBoSo từ số vừa trừ
+        s.remove("so")
     }
     cs.optJSONObject("gioiHan")?.let { g -> if (g.has("conNgay") && !g.isNull("conNgay")) g.put("conNgay", (g.optInt("conNgay") - t).coerceAtLeast(0)) }
     return JSONObject().put("serverTime", luc.toString()).put("chinhSach", cs).put("nenTang", goc.opt("nenTang") ?: JSONObject())
