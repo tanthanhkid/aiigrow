@@ -88,7 +88,7 @@ internal sealed class XinVayForm : HopKhayCoBan
         }
         else
         {
-            Flow.Controls.Add(KhoiCon.Dau("sao", KhoiCon.Mau.Vang, XinVayView.Tieu, XinVayView.Phu(_sao?.PhutCon), W));
+            Flow.Controls.Add(KhoiCon.Dau("sao", KhoiCon.Mau.Vang, XinVayView.Tieu, XinVayView.Phu(_sao?.SoHienThi), W));
             Flow.Controls.Add(KhoiApp.NhanMuc(XinVayView.ConXinVay, W));
         }
         var chips = new List<Control>();
@@ -214,11 +214,11 @@ internal sealed class XinVayForm : HopKhayCoBan
             KhoiXin.Chip(XinVayView.ChoVayTieu(nguoi), Clay.NgocSoft, Clay.NgocInk, "tick"),
             KhoiXin.Chu(XinVayView.ChoVayChip(soSao), 24f, true, Clay.DiemInk),
         };
-        if (sao != null) cot.Add(KhoiXin.Chip(SaoView.ConPhut(sao.PhutCon), Clay.DiemSoft, Clay.DiemInk, "sao", kim: true));
+        if (sao != null) cot.Add(KhoiXin.Chip(sao.SoHienThi.Cau.Con, Clay.DiemSoft, Clay.DiemInk, "sao", kim: true));
         Flow.Controls.Add(KhoiXin.DauRob("qua", W, null, cot.ToArray()));
         Flow.Controls.Add(UI.Text(XinVayView.ChoVayDong(soSao, sao?.No ?? soSao), 10.5f, true, Clay.Canh, W));
         if (!string.IsNullOrWhiteSpace(loiNhan)) Flow.Controls.Add(KhoiXin.BongLoi(XinVayView.TenBaMe(nguoi), loiNhan!, W));
-        var tiep = KhoiCon.Nut(XinVayView.ChoiTiep(sao?.PhutCon ?? soSao), true, W, "dongho");
+        var tiep = KhoiCon.Nut(XinVayView.ChoiTiep(sao?.SoHienThi ?? BoSoSao.Tinh(soSao, 0, 0, null)), true, W, "dongho");
         tiep.Click += (_, _) => Close();
         Flow.Controls.Add(tiep);
         Xong();
@@ -237,7 +237,7 @@ internal sealed class XinVayForm : HopKhayCoBan
         Xoa();
         Text = "AiiGrow · Ba Mẹ trả lời";
         // Bàn them-zo8kohea: viên bong bóng chat · bong bóng lời Mẹ · «Làm nhiệm vụ kiếm sao» · hai nút ngang «Nhắn Ba Mẹ | Về Hôm nay»
-        Flow.Controls.Add(KhoiCon.Dau("tin", KhoiCon.Mau.Trang, XinVayView.ChuaChoTieu, XinVayView.ChuaChoPhu(SaoView.Phut(sao?.PhutCon)), W));
+        Flow.Controls.Add(KhoiCon.Dau("tin", KhoiCon.Mau.Trang, XinVayView.ChuaChoTieu, XinVayView.ChuaChoPhu(sao?.SoHienThi.Sao ?? 0), W));
         if (!string.IsNullOrWhiteSpace(loiNhan)) Flow.Controls.Add(KhoiXin.BongLoi(XinVayView.TenBaMe(nguoi), loiNhan!, W));
         var lam = KhoiCon.Nut(XinVayView.LamNhiemVuKiemSao, true, W, "tick");
         lam.Click += (_, _) => { Sau = SauNhiemVu; Close(); };
@@ -262,7 +262,7 @@ internal sealed class XinVayForm : HopKhayCoBan
         hangSo.Controls.Add(dauSo);
         if (_sao != null)
         {
-            var bang = UI.Text(SaoDungView.BangPhut(_sao.PhutCon), 11f, true, Clay.DiemInk, r * 2 / 5);
+            var bang = UI.Text(SaoDungView.BangPhut(_sao.SoHienThi), 11f, true, Clay.DiemInk, r * 2 / 5);
             bang.Margin = new Padding(UI.Px(4), Math.Max(0, (dauSo.PreferredSize.Height - bang.PreferredHeight) / 2), 0, 0);
             hangSo.Controls.Add(bang);
         }

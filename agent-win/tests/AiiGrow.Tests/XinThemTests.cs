@@ -22,11 +22,11 @@ public class XinThemTests
     [Fact]
     public void ChoiTiep_VaNhom_TheoSoSao()
     {
-        Assert.Equal("Chơi tiếp · còn 18 sao = 18 phút", XinThemView.ChoiTiep(18.4));
-        Assert.Equal("Về Hôm nay", XinThemView.ChoiTiep(0));
-        Assert.Equal("Tính phút · 18 sao = 18 phút", XinThemView.NhomDaThem(false, 18));
-        Assert.Equal("Không tính phút · không trừ sao", XinThemView.NhomDaThem(true, 18));
-        Assert.Equal("Con còn 0 sao = 0 phút chơi", XinThemView.ConPhut(null));
+        Assert.Equal("Chơi tiếp · còn 18 sao = 18 phút chơi", XinThemView.ChoiTiep(BoSoSao.TuPhut(18.4)));
+        Assert.Equal("Về Hôm nay", XinThemView.ChoiTiep(BoSoSao.TuPhut(0)));
+        Assert.Equal("Tính phút · 18 sao = 18 phút chơi", XinThemView.NhomDaThem(false, BoSoSao.TuPhut(18)));
+        Assert.Equal("Không tính phút · không trừ sao", XinThemView.NhomDaThem(true, BoSoSao.TuPhut(18)));
+        Assert.Equal("Con còn 0 sao = 0 phút chơi", XinThemView.ConPhut(BoSoSao.TuPhut(0)));
     }
 
     [Fact]

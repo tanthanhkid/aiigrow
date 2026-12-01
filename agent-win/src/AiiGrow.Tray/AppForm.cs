@@ -268,7 +268,7 @@ internal sealed class AppForm : Form
         _kn = kn;
         ApplyKetNoiUi();
         // 15/11: số sao / phút còn đổi (mỗi phút chơi một lần) ⇒ dựng lại thẻ Hôm nay (chip, màu số âm, dòng nợ đổi theo)
-        var sig = $"{kn.Loai}|{_s.Paired}|{_s.MoCoi}|{_s.Locked}|{_s.ChildName}|{_s.MoOfflineDen}|{TinMoi}|{_s.Sao}|{SaoView.Phut(_s.QuyConPhut)}|{_s.QuyConPhut.HasValue}|{_s.No}|{_s.MoHet}|{_s.BaiChoMang}|{_s.OfflineSince}|{_s.PhutBoiMaHomNay}|{_s.PhutChoiHomNay}";
+        var sig = $"{kn.Loai}|{_s.Paired}|{_s.MoCoi}|{_s.Locked}|{_s.ChildName}|{_s.MoOfflineDen}|{TinMoi}|{_s.Sao}|{SaoView.Phut(_s.QuyConPhut)}|{_s.QuyConPhut.HasValue}|{_s.So?.Cau.Con}|{_s.No}|{_s.MoHet}|{_s.BaiChoMang}|{_s.OfflineSince}|{_s.PhutBoiMaHomNay}|{_s.PhutChoiHomNay}";
         if (sig != _sig)
         {
             _sig = sig;
@@ -411,8 +411,9 @@ internal sealed class AppForm : Form
     private int NoHienTai() => _s.No ?? _tq?.SoSaoCt?.No ?? 0;
     private double? PhutConHienTai() => _s.QuyConPhut ?? _tq?.SoSaoCt?.PhutCon;
     private bool MoHet() => _s.MoHet || _tq?.CheDo == CheDoCon.MoHet;
-    /// <summary>#903: chỉ khi GIỚI HẠN GIỜ CHƠI đang chặn (máy chủ báo) mới tách «N sao» khỏi phút chơi được; còn lại (mất mạng, khoá…) giữ câu một số.</summary>
-    private int? SaoKhiGioiHan(int? sao) => _s.GioiHanChan || _s.GioiHanLyDo != null ? sao : null;
+    /// <summary>#903: BỘ SỐ «sao / phút chơi» — khay chỉ hiển thị số + câu của bộ số (trạng thái dịch vụ đã đếm lùi tại máy, rồi tổng quan máy chủ), không tự ghép
+    /// «N sao = N phút» từ một số. Máy chủ cũ ⇒ bộ số dựng từ trường cũ bằng cùng công thức.</summary>
+    private BoSo? SoHienTai() => _s.So ?? _tq?.SoSaoCt?.SoHienThi ?? _s.SoHienThi;
 
     // =========================================================== vẽ nội dung
 
@@ -499,9 +500,10 @@ internal sealed class AppForm : Form
         else if (moMa != null)
         {
             // cmt-hom-nay-mo-bang-ma: «Sao của con · 30 sao» + nút «30 sao = 30 phút chơi» (→ Sao dùng thế nào?)
-            var saoMa = SaoHienTai() ?? SaoView.Phut(PhutConHienTai());
+            var soMa = SoHienTai();
+            var saoMa = SaoHienTai() ?? soMa?.Sao ?? 0;
             cho.Controls.Add(KhoiApp.DauThe("sao", "Sao của con", SaoView.SoDu(saoMa), Clay.DiemInk, 22f, rn, Clay.DiemInk, Clay.DiemSoft));
-            var bang = KhoiCon.Nut($"{saoMa} sao = {Math.Max(0, saoMa)} phút chơi", false, rn, "sao", 44, 11f);
+            var bang = KhoiCon.Nut(soMa != null ? BoSoSao.SaoVaPhut(soMa) : "1 sao = 1 phút chơi", false, rn, "sao", 44, 11f);
             bang.Click += (_, _) => XinVayClicked?.Invoke(true);
             cho.Controls.Add(bang);
         }
@@ -583,7 +585,7 @@ internal sealed class AppForm : Form
         {
             // Bàn: thẻ một dòng — «Vẫn «Theo danh sách» · 4 app · App khác? ›» (khiên) / «Hết 30 phút máy khoá lại · sao của con vẫn còn 30» (đồng hồ cát)
             var phutMa = moMa is { } dm ? PhutMa(dm) : 0;
-            var chu = moMa != null ? $"Hết {phutMa} phút máy khoá lại · sao của con vẫn còn {SaoHienTai() ?? SaoView.Phut(PhutConHienTai())}"
+            var chu = moMa != null ? $"Hết {phutMa} phút máy khoá lại · sao của con vẫn còn {SaoHienTai() ?? SoHienTai()?.Sao ?? 0}"
                 : MoHet() ? "Vẫn «Mở hết» · không tính phút" : $"Vẫn «Theo danh sách» · {_s.AppDuocPhep.Count + _s.AppTinhPhut.Count} app";
             var t = TheDay();
             var bang = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, Width = r, Height = Px(48), BackColor = Color.Transparent, Margin = Padding.Empty };
@@ -660,7 +662,7 @@ internal sealed class AppForm : Form
         if (phut.HasValue || sao.HasValue)
         {
             if (SaoView.No(no) is { } dongNo) the.Controls.Add(T(dongNo, 12f, true, Clay.Canh, r));
-            if (!am) the.Controls.Add(Chip(SaoView.ConPhut(SaoKhiGioiHan(sao), phut, _s.GioiHanChanLuot, _s.GioiHanCau), Clay.DiemSoft, Clay.DiemInk, kim: true));   // #903: sao khả dụng ≠ phút đã kẹp giới hạn
+            if (!am && SoHienTai() is { } soChip) the.Controls.Add(Chip(soChip.Cau.Con, Clay.DiemSoft, Clay.DiemInk, kim: true));   // #903: câu của bộ số (sao khả dụng ≠ phút chơi được khi giới hạn kẹp)
         }
         var matMang = _kn.Loai == KetNoi.MatKetNoi;
         if (phut is <= 0 && _s.Mode == Modes.TuDo && MoCoHan.GioHet(_s.GrantEndsAt, DateTimeOffset.Now) is { } gioMo)
@@ -795,9 +797,8 @@ internal sealed class AppForm : Form
         var cot = KhoiCon.Cot();
         var td = T("AiiGrow bị trục trặc", 18f, true, Clay.Canh, rc); td.Margin = new Padding(0, Px(8), 0, Px(8));
         cot.Controls.Add(td);
-        var con = PhutConHienTai();
         cot.Controls.Add(T("Không sao, máy vẫn giữ luật cũ.", 12f, false, Clay.Chu2, rc));
-        if (con.HasValue) cot.Controls.Add(T(SaoView.ConPhutNgan(con) + " chơi.", 12f, false, Clay.Chu2, rc));
+        if (SoHienTai() is { } soLoi) cot.Controls.Add(T(BoSoSao.Hoa(soLoi.Cau.Con) + ".", 12f, false, Clay.Chu2, rc));
         cot.Controls.Add(T("Chỉ mở app, web trong danh sách.", 12f, false, Clay.Chu2, rc));
         var bat = KhoiCon.Nut("Bật lại AiiGrow", true, Math.Min(rc, Px(300)), "lap", 48, 12.5f);
         bat.Margin = new Padding(0, Px(10), 0, Px(6));
@@ -856,8 +857,7 @@ internal sealed class AppForm : Form
                 matMang ? "Máy đang mất mạng. Con xem Wi-Fi rồi bấm tải lại nhé." : _loiTai, r));
             c.Controls.Add(NutTaiLai("Tải lại nhiệm vụ", r));
             _content.Controls.Add(c);
-            var con = PhutConHienTai();
-            if (con.HasValue) _content.Controls.Add(T("Sao vẫn tính như bình thường · " + SaoView.ConPhut(SaoKhiGioiHan(SaoHienTai()), con, _s.GioiHanChanLuot, _s.GioiHanCau), 11f, false, UI.Muted));
+            if (SoHienTai() is { } soNv) _content.Controls.Add(T("Sao vẫn tính như bình thường · " + soNv.Cau.Con, 11f, false, UI.Muted));
             return;
         }
         var ds = Viec();
@@ -955,7 +955,7 @@ internal sealed class AppForm : Form
         var phai = KhoiCon.Cot();
         phai.Anchor = AnchorStyles.Right;
         // 15/11 (cmt-phan-qua): «còn 30 sao = 30 phút chơi» + «Sao dùng thế nào?» (bỏ «Đổi 10 sao lấy 10 phút»)
-        phai.Controls.Add(T(MoHet() ? SaoView.MoHetChip : SaoView.ConPhut(SaoKhiGioiHan(SaoHienTai() ?? sao), PhutConHienTai() ?? Math.Max(0, sao), _s.GioiHanChanLuot, _s.GioiHanCau), 11f, true, Clay.DiemInk, r / 2));
+        phai.Controls.Add(T(MoHet() ? SaoView.MoHetChip : (SoHienTai() ?? BoSoSao.Tinh(Math.Max(0, sao), 0, 0, null)).Cau.Con, 11f, true, Clay.DiemInk, r / 2));
         if (SaoView.No(NoHienTai()) is { } no2) phai.Controls.Add(T(no2, 9.5f, true, Clay.Canh, r / 2));
         var dungSao = KhoiApp.NutGon(SaoView.SaoDungTheNao, false, "dau_hoi", 44, 11f);
         dungSao.Margin = Padding.Empty;

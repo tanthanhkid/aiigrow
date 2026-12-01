@@ -957,6 +957,9 @@ public sealed class AgentRuntime
                 if (gh!.DoanKhiHet(_ghHetLuc!.Value.Luc) is { } doan)
                     (s.GioiHanLyDo, s.GioiHanGio, s.GioiHanCau) = (doan.LyDo, doan.Gio, doan.Cau);
             }
+            // #903: BỘ SỐ «sao / phút chơi» — số máy chủ đưa (`sao.so`), trừ phút «Tính phút» đã chơi tại máy từ lúc đồng bộ; khay chỉ hiển thị, không tự ghép câu.
+            // Giới hạn tại chỗ (còn ngày / còn lượt trừ cùng số phút, lý do khoá kể cả đoán ở trên) ⇒ «còn 44 sao · hôm nay chơi được 33 phút (…)».
+            s.So = s.MoHet ? null : BoSoSao.TaiMay(BoSoSao.Goc(pBe), SaoView.PhutDaChoiTaiMay(pBe.QuyConPhut, s.QuyConPhut), gh, s.GioiHanLyDo, s.GioiHanGio);
             s.PhutBoiMaHomNay = PhutBoiMaHomNay(now, s.NguoiDung == LoaiNguoiDung.Con ? s.BeId : null);
             // #699: «Hôm nay đã chơi» theo sổ sao máy chủ (mọi máy, cả web, không mất khi dịch vụ khởi động lại) + phần vừa đếm tại máy.
             // Chỉ khi Policy là của chính bé này (máy chung đổi bé ⇒ gói có thể cũ) và lấy trong hôm nay; không thì null ⇒ khay đếm tại máy như cũ.
