@@ -59,6 +59,16 @@ public class ThayKhayCuTests
         Assert.Empty(t.CanThay(lan1 + TimeSpan.FromMinutes(5), ds, Khay, dangGo: true));
         Assert.Empty(t.CanThay(lan1 + TimeSpan.FromMinutes(6), ds, Khay, khoa: true));   // màn khoá do khay cũ vẽ ⇒ hoãn
         Assert.Single(t.CanThay(lan1 + TimeSpan.FromMinutes(7), ds, Khay));              // mở khoá ⇒ thay ngay (lần 3)
-        Assert.Empty(t.CanThay(lan1 + TimeSpan.FromMinutes(8), ds, Khay));               // quá ToiDaLan ⇒ thôi
+        Assert.Empty(t.CanThay(lan1 + TimeSpan.FromMinutes(8), ds, Khay));               // quá ToiDaLan ⇒ thưa lại
+        Assert.Single(t.CanThay(lan1 + TimeSpan.FromMinutes(7) + ThayKhayCu.ThuLaiChamSau, ds, Khay));
+    }
+
+    [Fact]
+    public void PhienDaCoKhayMoi_KhongBatThem()
+    {
+        var t = new ThayKhayCu();
+        var ds = new[] { Cu(10, phien: 2), Moi(20, phien: 2), Cu(11, phien: 3) };
+        t.CanThay(T0, ds, Khay);
+        Assert.Equal(new[] { 11 }, t.CanThay(T0 + ThayKhayCu.ChoTuChayLai, ds, Khay).Select(k => k.Pid).ToArray());
     }
 }

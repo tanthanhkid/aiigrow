@@ -38,6 +38,7 @@ public class TrangChanViTests
     [InlineData("YouTube - Microsoft Edge", "tiktok.com", false)]
     [InlineData("tiktok.com - Google Search - Google Chrome", "tiktok.com", false)]
     [InlineData("tiktok.com - Tìm trên Google - Cốc Cốc", "tiktok.com", false)]
+    [InlineData("tiktok.com - Cốc Cốc - Google Chrome", "tiktok.com", false)]   // trang tên «… - Cốc Cốc» mở trong Chrome: trang thật
     [InlineData("nottiktok.com - Microsoft Edge", "tiktok.com", false)]
     [InlineData("", "tiktok.com", false)]
     [InlineData("tiktok.com - Microsoft Edge", "", false)]

@@ -700,7 +700,8 @@ KichBan 'KB7b' "Tự cập nhật qua ban-moi lên $BanMoi2" {
     try {
       if (-not ('E2E.Ntdll' -as [type])) { Add-Type -Namespace E2E -Name Ntdll -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(IntPtr h);' }
       $st = [E2E.Ntdll]::NtSuspendProcess((Get-Process -Id $idKhayCu).Handle)
-      Log "7.12 khay cũ pid $idKhayCu (phiên $phienToi) đã tạm dừng (NTSTATUS $st)"
+      Log "7.12 khay cũ pid $idKhayCu (phiên $phienToi) tạm dừng: NTSTATUS $st"
+      if ($st -ne 0) { throw "NtSuspendProcess trả $st" }
       $Chung.KhayTamDung = $idKhayCu   # KB7b dừng giữa chừng ⇒ KB9 kết thúc khay này
     } catch { Log "7.12 tạm dừng khay lỗi: $($_.Exception.Message)"; $idKhayCu = $null }
   }

@@ -19,12 +19,18 @@ public sealed class TabDangXem
 
     public static bool LaTrinhDuyet(string? appId) => appId != null && TrinhDuyet.Contains(appId.Trim().ToLowerInvariant());
 
+    /// <summary>#741: trình duyệt nhận chính sách URLBlocklist (có trang lỗi chặn) — thêm Cốc Cốc («browser.exe» / «coccoc.exe», máy chủ cũng xếp là trình duyệt).
+    /// Chỉ dùng để nhận trang chặn và chuyển tab; lịch sử tab vẫn theo <see cref="TrinhDuyet"/>.</summary>
+    public static readonly string[] TrinhDuyetCoTrangChan = { "chrome.exe", "msedge.exe", "brave.exe", "browser.exe", "coccoc.exe" };
+    public static bool CoTrangChan(string? appId) => appId != null && TrinhDuyetCoTrangChan.Contains(appId.Trim().ToLowerInvariant());
+
     /// <summary>Tiêu đề cửa sổ trình duyệt ⇒ tiêu đề tab (bỏ đuôi « - Microsoft Edge» (kèm tên hồ sơ), «và N trang khác», số thông báo «(3) » đầu). Rỗng ⇒ "".</summary>
     public static string ChuanHoa(string? tieuDe)
     {
         var s = (tieuDe ?? "").Replace("​", "").Replace("‎", "").Trim();
         s = Regex.Replace(s, @"\s+(and \d+ more pages?|và \d+ trang khác).*$", "", RegexOptions.IgnoreCase);
-        s = Regex.Replace(s, @"\s+[-–—]\s+(Microsoft\s*Edge|Google Chrome|Brave|Chromium|Cốc Cốc|CocCoc)(\s+[-–—].*)?$", "", RegexOptions.IgnoreCase);
+        s = Regex.Replace(s, @"\s+[-–—]\s+(Cốc Cốc|CocCoc)$", "", RegexOptions.IgnoreCase);   // #741: chỉ khi là đoạn CUỐI (tên trình duyệt), trang tên «… - Cốc Cốc» mở trong Chrome giữ nguyên
+        s = Regex.Replace(s, @"\s+[-–—]\s+(Microsoft\s*Edge|Google Chrome|Brave|Chromium)(\s+[-–—].*)?$", "", RegexOptions.IgnoreCase);
         s = Regex.Replace(s, @"^\(\d+\)\s+", "");
         return s.Trim();
     }

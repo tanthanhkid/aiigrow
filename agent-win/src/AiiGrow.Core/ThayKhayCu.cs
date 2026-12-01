@@ -23,8 +23,9 @@ public sealed class ThayKhayCu
     private readonly Dictionary<int, DateTimeOffset> _thayTu = new();
     private readonly Dictionary<int, DateTimeOffset> _lanThu = new();
     private readonly Dictionary<int, int> _soLan = new();
-    /// <summary>Thay một khay cũ không được sau chừng này lần (phiên đang đăng xuất, không lấy được token…) ⇒ thôi, không ghi lỗi mãi.</summary>
+    /// <summary>Thay một khay cũ không được sau chừng này lần (phiên đang đăng xuất, không lấy được token…) ⇒ thử thưa lại mỗi <see cref="ThuLaiChamSau"/>.</summary>
     public const int ToiDaLan = 3;
+    public static readonly TimeSpan ThuLaiChamSau = TimeSpan.FromMinutes(5);
 
     /// <summary>Khay CŨ: tiến trình khay của thư mục cài mà tệp exe đã bị bộ cập nhật thay (tên / đường dẫn «AiiGrow.Tray.exe.cu-…»).
     /// Khay chạy từ chỗ khác (bản sao tên giống) không phải của ta ⇒ không đụng.</summary>
@@ -46,7 +47,10 @@ public sealed class ThayKhayCu
     /// <param name="khoa">Máy đang bị AiiGrow khoá: khay cũ đang vẽ màn khoá — thay lúc này để lộ màn hình vài giây ⇒ hoãn tới khi mở khoá (như ChayLaiKhay).</param>
     public IReadOnlyList<KhayDangChay> CanThay(DateTimeOffset bay, IEnumerable<KhayDangChay> dangChay, string duongKhay, bool dangGo = false, bool khoa = false)
     {
-        var cu = dangChay.Where(k => LaCu(k, duongKhay)).ToList();
+        var ds = dangChay.ToList();
+        var cu = ds.Where(k => LaCu(k, duongKhay)).ToList();
+        // phiên đã có khay BẢN MỚI (khay cũ vừa tự chạy lại, đang thoát) ⇒ không bật thêm khay thứ hai
+        var coMoi = ds.Where(k => k.Anh is { Length: > 0 } a && KhayThat.La(a, duongKhay) && !LaCu(k, duongKhay)).Select(k => k.Phien).ToHashSet();
         var con = cu.Select(k => k.Pid).ToHashSet();
         foreach (var pid in _thayTu.Keys.Where(p => !con.Contains(p)).ToList()) { _thayTu.Remove(pid); _lanThu.Remove(pid); _soLan.Remove(pid); }
         if (dangGo || khoa) return Array.Empty<KhayDangChay>();
@@ -54,10 +58,9 @@ public sealed class ThayKhayCu
         foreach (var k in cu)
         {
             var tu = _thayTu.TryGetValue(k.Pid, out var t) ? t : (_thayTu[k.Pid] = bay);
-            if (bay - tu < ChoTuChayLai) continue;
-            if (_lanThu.TryGetValue(k.Pid, out var lan) && bay - lan < ThuLaiSau) continue;
+            if (bay - tu < ChoTuChayLai || coMoi.Contains(k.Phien)) continue;
             var n = _soLan.TryGetValue(k.Pid, out var c) ? c : 0;
-            if (n >= ToiDaLan) continue;
+            if (_lanThu.TryGetValue(k.Pid, out var lan) && bay - lan < (n >= ToiDaLan ? ThuLaiChamSau : ThuLaiSau)) continue;
             _soLan[k.Pid] = n + 1;
             _lanThu[k.Pid] = bay;
             ra.Add(k);

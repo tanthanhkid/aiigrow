@@ -223,9 +223,11 @@ public sealed class AgentWorker : BackgroundService
             {
                 KhoiDongTrongPhien.Chay(k.Phien, khay, "--chay-lai");   // Program.ThamSoChayLai của khay
                 // pid có thể đã về tay tiến trình khác (khay cũ vừa tự thoát) ⇒ kiểm lại đúng là khay cũ «.cu-» rồi mới kết thúc
+                bool daKetThuc = false;
                 using (var p = System.Diagnostics.Process.GetProcessById(k.Pid))
-                    if (ThayKhayCu.LaCu(new KhayDangChay(p.Id, p.SessionId, SessionHelper.ImagePath(p.Id), p.ProcessName), khay)) { p.Kill(); p.WaitForExit(3000); }
-                _log.LogInformation("#777 Khay cũ (pid {pid}, phiên {phien}, {anh}) chưa tự chạy lại sau cập nhật — đã bật khay bản mới và kết thúc khay cũ", k.Pid, k.Phien, k.Anh);
+                    if (ThayKhayCu.LaCu(new KhayDangChay(p.Id, p.SessionId, SessionHelper.ImagePath(p.Id), p.ProcessName), khay)) { p.Kill(); daKetThuc = p.WaitForExit(3000); }
+                _log.LogInformation("#777 Khay cũ (pid {pid}, phiên {phien}, {anh}) chưa tự chạy lại sau cập nhật — đã bật khay bản mới; khay cũ {kq}", k.Pid, k.Phien, k.Anh,
+                    daKetThuc ? "đã kết thúc" : "đã tự thoát / chưa thoát trong 3 giây");
             }
             catch (ArgumentException) { }   // khay cũ vừa tự thoát
             catch (Exception e) when (e is not OperationCanceledException) { _log.LogWarning(e, "#777 Chưa thay được khay cũ (pid {pid}, phiên {phien})", k.Pid, k.Phien); }

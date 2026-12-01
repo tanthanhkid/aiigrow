@@ -279,7 +279,7 @@ internal static class UI
             var h = GetForegroundWindow();
             if (h == IntPtr.Zero) return false;
             var (id, _) = Foreground();
-            if (!AiiGrow.Core.TabDangXem.LaTrinhDuyet(id) || !AiiGrow.Core.TrangChanVi.VanLaTrangChan(TieuDe(h), mien)) return false;
+            if (!AiiGrow.Core.TabDangXem.CoTrangChan(id) || !AiiGrow.Core.TrangChanVi.VanLaTrangChan(TieuDe(h), mien)) return false;
             if (!Gui(Phim(VK_CONTROL, false), Phim(VK_L, false), Phim(VK_L, true), Phim(VK_CONTROL, true))) return false;
             Thread.Sleep(150);   // thanh địa chỉ nhận tiêu điểm trước khi chữ tới
             if (GetForegroundWindow() != h) return false;
@@ -300,7 +300,7 @@ internal static class UI
     /// Không phải trình duyệt ⇒ "" (không đưa tiêu đề app khác ra khỏi khay).</summary>
     public static string TieuDeTrinhDuyet(string appId)
     {
-        if (!AiiGrow.Core.TabDangXem.LaTrinhDuyet(appId)) return "";
+        if (!AiiGrow.Core.TabDangXem.CoTrangChan(appId)) return "";   // #741: cả Cốc Cốc (dịch vụ chỉ ghi lịch sử tab cho TrinhDuyet)
         try
         {
             var h = GetForegroundWindow();
