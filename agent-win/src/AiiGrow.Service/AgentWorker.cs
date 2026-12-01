@@ -28,12 +28,12 @@ public sealed class AgentWorker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
-        // #854: nhường luồng ngay — phần đồng bộ của vòng đầu (đọc cấu hình, tài khoản, AppLocker) không giữ các worker sau (pipe cho khay, đồng bộ) chờ
-        await Task.Yield();
         _log.LogInformation("AiiGrow service bắt đầu (bản {ban}, tiến trình bật {giay:0.0} giây trước)", TuCapNhat.BanHienTai().ToString(3), GiayTuLucBat());
-        _rt.LoadConfig();
+        _rt.LoadConfig();   // TRƯỚC khi nhường luồng: pipe cho khay mở ra là đã có cấu hình + chế độ thật, không trả trạng thái mặc định
         // #433 A2: tổng phút đã đếm trong ngày giữ qua khởi động lại / cập nhật (thư mục dữ liệu chỉ SYSTEM/Administrators ghi được)
         UsageTotals.Shared.DungTep(Path.Combine(Paths.DataDir, "phut-da-dem.json"));
+        // #854: nhường luồng — vòng đầu (tài khoản, AppLocker, đồng bộ) không giữ các worker sau (pipe cho khay, heartbeat) chờ
+        await Task.Yield();
         var last = DateTimeOffset.Now;
         var nextSync = DateTimeOffset.MinValue;
         var lastDisconnect = DateTimeOffset.MinValue;

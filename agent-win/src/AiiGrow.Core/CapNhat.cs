@@ -77,9 +77,9 @@ public static class CapNhatMay
 
     /// <summary>#854: chạy dịch vụ rồi chờ Running. Lệnh chạy báo lỗi / hết giờ (Start-Service bỏ cuộc trong khi SCM vẫn đang bật dịch vụ) KHÔNG
     /// kết luận gì — chỉ trạng thái Running mới tính; chưa Running thì thử chạy lại tối đa <see cref="SoLanChayDichVu"/> lần.</summary>
-    public static bool ChayChoDenKhiChay(ICapNhatOps ops, Action<string> B, string ten)
+    public static bool ChayChoDenKhiChay(ICapNhatOps ops, Action<string> B, string ten, int soLan = SoLanChayDichVu)
     {
-        for (var lan = 1; lan <= SoLanChayDichVu; lan++)
+        for (var lan = 1; lan <= soLan; lan++)
         {
             var hau = lan == 1 ? "" : $" (lần {lan})";
             B("bước: chạy dịch vụ " + ten + hau);
@@ -154,8 +154,8 @@ public static class CapNhatMay
                 // khôi phục: bỏ qua tệp đích GIỐNG HỆT bản sao lưu (chưa bị đè — vd tệp đang bị phần mềm diệt virus giữ, chính là
                 // tệp làm bước chép bản mới lỗi; CI e2e KB8 22/10) và chép tiếp các tệp khác thay vì dừng ở tệp lỗi đầu tiên
                 ChepThuMuc(saoLuu, thuMucCai, chep, khoiPhuc: true);
-                // tệp bản cũ đã về chỗ ⇒ tính là đã khôi phục; dịch vụ chưa lên thì SCM (đã bật lại tự khởi động) và lần khởi động máy sau chạy nó
-                if (!ChayChoDenKhiChay(ops, B, "bản cũ")) B("dịch vụ bản cũ chưa lên sau khi khôi phục — để SCM tự chạy lại");
+                // bản cũ đã chạy ổn trước đó (exe đã được quét) ⇒ một lần là đủ; không lên ⇒ KHÔNG báo «máy vẫn được bảo vệ» (Ba Mẹ được bảo khởi động lại máy)
+                if (!ChayChoDenKhiChay(ops, B, "bản cũ", soLan: 1)) throw new InvalidOperationException("dịch vụ bản cũ không chạy lại");
                 log.Add("Đã khôi phục bản cũ — máy vẫn được bảo vệ.");
                 return new(false, true, string.Join(" ", log));
             }

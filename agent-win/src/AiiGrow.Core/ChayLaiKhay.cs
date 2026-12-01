@@ -19,6 +19,11 @@ public static class ChayLaiKhay
 
     /// <param name="hopDangHien">Tên lớp các cửa sổ đang hiện (trừ app chính của khay — app chính được mở lại đúng mục sau khi chạy lại).</param>
     /// <param name="daCho">Đã thấy bản mới bao lâu.</param>
-    public static bool Duoc(IEnumerable<string> hopDangHien, TimeSpan daCho) =>
-        daCho >= ChoToiDa || hopDangHien.All(HopKhongGiu.Contains);
+    /// <param name="khoa">Máy đang khoá: KHÔNG chạy lại (khay mới cần vài giây mới dựng lại màn khoá — bé dùng được màn hình trong lúc đó); chờ mở khoá.</param>
+    public static bool Duoc(IEnumerable<string> hopDangHien, TimeSpan daCho, bool khoa = false)
+    {
+        var ds = hopDangHien.ToList();
+        if (khoa || ds.Contains("LockForm")) return false;
+        return daCho >= ChoToiDa || ds.All(HopKhongGiu.Contains);
+    }
 }

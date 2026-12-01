@@ -52,6 +52,8 @@ public class LuatThuCapNhatTests
         Assert.True(LuatThuCapNhat.ChoDichVuRunning >= TimeSpan.FromMinutes(3));
         // tổng một lần thử hỏng (chờ lệnh + chờ Running) vẫn nằm trong trần tác vụ bộ cài
         Assert.True(LuatThuCapNhat.ChoLenhChayDichVu + LuatThuCapNhat.ChoDichVuRunning < LuatThuCapNhat.ChoBoCai);
+        // #854 review #912: chạy thử + 2 lần bản mới + 1 lần bản cũ vẫn dưới trần tác vụ 30 phút, còn ≥ 10 phút cho dừng / sao lưu / chép / khôi phục tệp
+        Assert.True(LuatThuCapNhat.TranDungDichVu <= LuatThuCapNhat.ChoBoCai - TimeSpan.FromMinutes(10));
         Assert.True(LuatThuCapNhat.Nghi(1) <= TimeSpan.FromMinutes(10));
     }
 

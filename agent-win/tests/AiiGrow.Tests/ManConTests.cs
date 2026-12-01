@@ -264,8 +264,8 @@ public class ManConTests
 
     // ----- #777 / #741 / #857: hộp chặn còn hợp lệ với trạng thái máy (mỗi lượt khay hỏi dịch vụ) -----
     private static bool HL(bool web = false, string? muc = "powershell", bool cho = false, bool khoa = false, bool moHet = false, bool moCoi = false,
-        string? cheDo = CheDoAgent.Chan, string[]? webCho = null, bool danhSach = true)
-        => ManChanView.HopConHopLe(danhSach, web, muc, cho, khoa, moHet, moCoi, cheDo, webCho);
+        string? cheDo = CheDoAgent.Chan, string[]? webCho = null, bool danhSach = true, string[]? webChan = null)
+        => ManChanView.HopConHopLe(danhSach, web, muc, cho, khoa, moHet, moCoi, cheDo, webCho, webChan);
 
     [Fact]
     public void HopChan_ConHopLe_KhiVanTheoDanhSach() => Assert.True(HL());
@@ -294,6 +294,9 @@ public class ManConTests
         Assert.False(HL(web: true, muc: "tiktok.com", webCho: new[] { "www.tiktok.com" }));
         Assert.False(HL(web: true, muc: "www.tiktok.com", webCho: new[] { "tiktok.com" }));
         Assert.True(HL(web: true, muc: "tiktok.com", webCho: new[] { "youtube.com", "nottiktok.com" }));
+        // mục chặn cụ thể hơn dưới tên miền được cho (mail.google.com chặn, google.com cho) ⇒ trình duyệt vẫn chặn ⇒ hộp giữ
+        Assert.True(HL(web: true, muc: "mail.google.com", webCho: new[] { "google.com" }, webChan: new[] { "mail.google.com" }));
+        Assert.False(HL(web: true, muc: "docs.google.com", webCho: new[] { "google.com" }, webChan: new[] { "mail.google.com" }));
         // bé đã gửi lời xin: hộp tự báo «Ba Mẹ đã cho» — không đóng ngang
         Assert.True(HL(web: true, muc: "tiktok.com", cho: true, webCho: new[] { "tiktok.com" }));
     }
@@ -316,5 +319,13 @@ public class ManConTests
         Assert.False(ChayLaiKhay.Duoc(new[] { "XinVayForm" }, TimeSpan.FromMinutes(2)));
         Assert.False(ChayLaiKhay.Duoc(new[] { "LockForm", "BlockedForm" }, ChayLaiKhay.ChoToiDa - TimeSpan.FromSeconds(1)));
         Assert.True(ChayLaiKhay.Duoc(new[] { "XinVayForm" }, ChayLaiKhay.ChoToiDa));
+    }
+
+    [Fact]
+    public void ChayLaiKhay_MayDangKhoa_KhongChayLai()
+    {
+        // review #912: khay mới cần vài giây mới dựng lại màn khoá ⇒ không chạy lại khi máy đang khoá, kể cả quá ChoToiDa
+        Assert.False(ChayLaiKhay.Duoc(new[] { "LockForm" }, TimeSpan.FromHours(2)));
+        Assert.False(ChayLaiKhay.Duoc(Array.Empty<string>(), TimeSpan.FromHours(2), khoa: true));
     }
 }

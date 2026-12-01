@@ -769,13 +769,14 @@ internal sealed class TrayContext : ApplicationContext
 
     private void KiemBanMoi()
     {
-        if (_exe == null || _dangChayLai || !_exe.DaCoBanMoi()) return;
+        if (_exe == null || _dangChayLai) return;
+        if (!_exe.DaCoBanMoi()) { _thayBanMoiLuc = null; return; }   // cập nhật hỏng trả exe cũ ⇒ lần chép sau tính lại thời gian chờ từ đầu
         var bay = DateTimeOffset.UtcNow;
         _thayBanMoiLuc ??= bay;
         // #777: hộp chặn / lớp mờ / hộp báo không giữ khay cũ (trước đây hộp kẹt làm khay bản cũ chạy mãi, bản vá khay không có hiệu lực);
         // hộp bé đang nhập dở được chờ tối đa ChayLaiKhay.ChoToiDa
         var hop = Application.OpenForms.Cast<Form>().Where(f => f.Visible && !ReferenceEquals(f, _app)).Select(f => f.GetType().Name).ToList();
-        if (!ChayLaiKhay.Duoc(hop, bay - _thayBanMoiLuc.Value)) return;
+        if (!ChayLaiKhay.Duoc(hop, bay - _thayBanMoiLuc.Value, _state.Locked)) return;
         ChayLai(AppDangHien ? _app!.Muc : null);
     }
 
@@ -1122,8 +1123,8 @@ internal sealed class TrayContext : ApplicationContext
     /// về Giám sát, Ba Mẹ đã cho trang đó) ⇒ đóng cùng lớp mờ, không nằm lại trên màn hình (ManChanView.HopConHopLe).</summary>
     private void DongHopKhiMoHet()
     {
-        if (_blocked is not { IsDisposed: false } b) return;
-        if (ManChanView.HopConHopLe(b.LaHopDanhSach, b.LaHopWeb, b.Muc, b.DangChoBaMe, _state.Locked, _state.MoHet, _state.MoCoi, _state.CheDo, _state.WebCho)) return;
+        if (_blocked is not { IsDisposed: false } b || !_state.Paired) return;   // dịch vụ chưa nạp cấu hình (vừa khởi động) ⇒ trạng thái mặc định, không xét
+        if (ManChanView.HopConHopLe(b.LaHopDanhSach, b.LaHopWeb, b.Muc, b.DangChoBaMe, _state.Locked, _state.MoHet, _state.MoCoi, _state.CheDo, _state.WebCho, _state.WebChan)) return;
         try { b.Close(); } catch { }
     }
 

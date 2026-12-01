@@ -29,7 +29,14 @@ public static class LuatThuCapNhat
     public static readonly TimeSpan ChoLenhChayDichVu = TimeSpan.FromMinutes(3);
     public static readonly TimeSpan ChoDichVuRunning = TimeSpan.FromMinutes(3);
     /// <summary>#854: trần thời gian chạy thử exe dịch vụ mới (diệt virus quét tệp một-tệp vài chục MB lần đầu trên máy ảo chậm).</summary>
-    public static readonly TimeSpan ChoLamNong = TimeSpan.FromMinutes(3);
+    public static readonly TimeSpan ChoLamNong = TimeSpan.FromMinutes(2);
+    /// <summary>#854: trần lệnh «sc.exe start» (chỉ gửi lệnh; SCM tự bỏ sau 30 giây nếu tiến trình không nối được).</summary>
+    public static readonly TimeSpan ChoLenhScStart = TimeSpan.FromSeconds(90);
+    /// <summary>#854: dịch vụ báo Stopped liền nhau quá chừng này sau lệnh chạy ⇒ đã đổ, thôi chờ Running.</summary>
+    public static readonly TimeSpan ChoKhiDaDung = TimeSpan.FromSeconds(20);
+
+    /// <summary>#854: lâu nhất máy không có dịch vụ trong một lượt cập nhật hỏng: chạy thử + 2 lần chạy bản mới + 1 lần chạy bản cũ (chưa tính chép tệp).</summary>
+    public static TimeSpan TranDungDichVu => ChoLamNong + 3 * (ChoLenhScStart + ChoDichVuRunning);
 
     /// <summary>Trần thời gian tác vụ bộ cài (ExecutionTimeLimit 30 phút) — trong khoảng này lần thử trước có thể còn đang chạy.</summary>
     public static readonly TimeSpan ChoBoCai = TimeSpan.FromMinutes(30);

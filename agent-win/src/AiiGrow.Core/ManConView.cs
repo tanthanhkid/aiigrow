@@ -22,8 +22,9 @@ public static class ManChanView
     /// <paramref name="hopDanhSach"/> = hộp ở màn liên quan danh sách (chưa mở / đã gửi / chưa cho); hộp mất mạng / hết sao có luồng riêng ⇒ luôn hợp lệ ở đây.
     /// <paramref name="dangChoBaMe"/> = bé đã gửi lời xin, hộp đang chờ kết quả — Ba Mẹ cho phép thì chính hộp báo «Ba Mẹ đã cho», không đóng ngang.
     /// </summary>
+    /// <param name="webChan">Trang Ba Mẹ chặn — mục cụ thể hơn thắng (mail.google.com chặn dưới google.com cho phép: hộp vẫn hợp lệ, như trình duyệt).</param>
     public static bool HopConHopLe(bool hopDanhSach, bool hopWeb, string? muc, bool dangChoBaMe, bool khoa, bool moHet, bool moCoi, string? cheDo,
-        IReadOnlyCollection<string>? webCho)
+        IReadOnlyCollection<string>? webCho, IReadOnlyCollection<string>? webChan = null)
     {
         if (!hopDanhSach) return true;
         if (khoa || moHet || moCoi) return false;
@@ -32,14 +33,23 @@ public static class ManChanView
         {
             var m = muc.Trim().ToLowerInvariant();
             if (m.StartsWith("www.", StringComparison.Ordinal)) m = m[4..];
-            foreach (var c in webCho)
-            {
-                var k = (c ?? "").Trim().ToLowerInvariant().TrimStart('*', '.');
-                if (k.StartsWith("www.", StringComparison.Ordinal)) k = k[4..];
-                if (k.Length > 0 && (m == k || m.EndsWith("." + k, StringComparison.Ordinal))) return false;   // Ba Mẹ đã cho trang này
-            }
+            // Ba Mẹ đã cho trang này — và không có mục chặn nào cụ thể hơn mục cho (trình duyệt theo mục cụ thể nhất)
+            if (DoKhop(m, webCho) > DoKhop(m, webChan)) return false;
         }
         return true;
+    }
+
+    /// <summary>Độ dài mục khớp dài nhất của <paramref name="ds"/> với tên miền <paramref name="m"/> (đúng tên hoặc tên miền cha); không khớp ⇒ -1.</summary>
+    private static int DoKhop(string m, IReadOnlyCollection<string>? ds)
+    {
+        var tot = -1;
+        foreach (var c in ds ?? Array.Empty<string>())
+        {
+            var k = (c ?? "").Trim().ToLowerInvariant().TrimStart('*', '.');
+            if (k.StartsWith("www.", StringComparison.Ordinal)) k = k[4..];
+            if (k.Length > 0 && (m == k || m.EndsWith("." + k, StringComparison.Ordinal)) && k.Length > tot) tot = k.Length;
+        }
+        return tot;
     }
 
     // 15/11 (#262, them-vc4dmaei / them-dnm1pzqs): «Theo danh sách» = danh sách trắng — app / trang ngoài danh sách chưa mở, Con xin Ba Mẹ THÊM.

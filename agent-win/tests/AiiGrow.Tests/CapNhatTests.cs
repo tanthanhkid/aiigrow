@@ -186,9 +186,22 @@ public class CapNhatMayTests : IDisposable
     [Fact]
     public void DichVuMoiKhongChay_KhoiPhuc()
     {
-        var kq = CapNhatMay.Chay(Cai, "0.2.0", new Gia { DichVuChay = false });
-        Assert.True(kq.DaKhoiPhuc);
+        // bản mới không lên cả hai lần, bản cũ lên ngay
+        var ops = new Gia();
+        ops.DangChayLan.Enqueue(false); ops.DangChayLan.Enqueue(false);
+        var kq = CapNhatMay.Chay(Cai, "0.2.0", ops);
+        Assert.True(kq.DaKhoiPhuc, kq.Log);
         Assert.Equal("cu-tray", File.ReadAllText(Path.Combine(Cai, "AiiGrow.Tray.exe")));
+    }
+
+    [Fact]
+    public void BanCuCungKhongLen_KhongBaoDaKhoiPhuc_854()
+    {
+        // review #912: dịch vụ bản cũ cũng không lên ⇒ KHÔNG báo «máy vẫn được bảo vệ» (Ba Mẹ được bảo khởi động lại máy)
+        var kq = CapNhatMay.Chay(Cai, "0.2.0", new Gia { DichVuChay = false });
+        Assert.False(kq.Ok);
+        Assert.False(kq.DaKhoiPhuc);
+        Assert.Contains("KHÔNG khôi phục", kq.Log);
     }
 
     [Fact]

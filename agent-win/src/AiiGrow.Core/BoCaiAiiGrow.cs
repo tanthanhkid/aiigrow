@@ -4,7 +4,7 @@ namespace AiiGrow.Core;
 /// #777: bộ cài AiiGrow luôn chạy được ở tài khoản của bé — không bị chính luật chặn (đóng app ngoài danh sách / AppLocker «Theo danh sách») giữ lại,
 /// vì Ba Mẹ / bé cần cài lại hoặc cập nhật bằng tay. KHÔNG mở rộng sang tệp khác: một tệp chỉ được miễn khi
 /// (a) tên đúng là bộ cài AiiGrow (<see cref="LaTenBoCai"/>) VÀ
-/// (b) băm SHA-256 của tệp nằm trong tập băm tin cậy (bộ cài đã cài trên máy, bản mới máy chủ phát đã tải + khớp sha) HOẶC chữ ký Authenticode
+/// (b) băm SHA-256 của tệp nằm trong tập băm tin cậy (bộ cài đã cài trên máy, bản mới máy chủ phát đã tải + khớp sha256 manifest — cùng mức tin dịch vụ dùng để tự chạy bộ cài bằng SYSTEM khi bộ cài chưa ký) HOẶC chữ ký Authenticode
 /// hợp lệ của người ký đã ghim trong agent (<see cref="KyBoCai"/>).
 /// Chỉ tên thôi thì không đủ (game đổi tên thành AiiGrow-Setup.exe vẫn bị chặn).
 /// </summary>

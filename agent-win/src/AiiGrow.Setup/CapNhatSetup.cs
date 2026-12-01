@@ -86,10 +86,10 @@ internal static class CapNhatSetup
         {
             try { Installer.SetTrayAndNotice(); } catch (Exception e) { Program.WriteLog("Cập nhật: chưa ghi được mục khay / thông báo: " + e.Message); }
             var dongHo = Stopwatch.StartNew();
-            var r = Shell.Run("sc.exe", new[] { "start", Paths.ServiceName }, (int)LuatThuCapNhat.ChoLenhChayDichVu.TotalMilliseconds);
+            var r = Shell.Run("sc.exe", new[] { "start", Paths.ServiceName }, (int)LuatThuCapNhat.ChoLenhScStart.TotalMilliseconds);
             Program.WriteLog($"Cập nhật: sc start trả mã {r.ExitCode} sau {dongHo.Elapsed.TotalSeconds:0.0} giây");
-            // 1056 = ERROR_SERVICE_ALREADY_RUNNING (SCM tự bật lại trước) — không phải lỗi
-            if (!r.Ok && r.ExitCode != 1056) throw new InvalidOperationException("không chạy được dịch vụ: " + (r.Error.Length > 0 ? r.Error : r.Output).Trim());
+            // 1056 = ERROR_SERVICE_ALREADY_RUNNING (SCM tự bật lại trước) — không phải lỗi. Chỉ ghi mã: chữ của sc.exe theo bảng mã OEM (Windows tiếng Việt vỡ chữ)
+            if (!r.Ok && r.ExitCode != 1056) throw new InvalidOperationException("không chạy được dịch vụ (sc start mã " + r.ExitCode + (r.ExitCode == -1 ? ", " + r.Error : "") + ")");
         }
 
         /// <summary>#854: chạy thử exe dịch vụ mới (in số bản rồi thoát) để diệt virus quét + .NET giải thư viện gốc xong TRƯỚC khi SCM bật dịch vụ.
@@ -110,12 +110,17 @@ internal static class CapNhatSetup
             finally { Program.WriteLog($"Cập nhật: chờ dịch vụ Running {han.Elapsed.TotalSeconds:0.0} giây"); }
         }
 
+        /// <summary>Chờ Running tối đa ChoDichVuRunning; dịch vụ báo Stopped liền nhau quá ChoKhiDaDung (đã đổ khi khởi động) ⇒ thôi chờ, không ngồi đủ 3 phút.</summary>
         private static bool ChoRunning(Stopwatch han)
         {
+            TimeSpan? dungTu = null;
             do
             {
                 var r = Shell.PowerShell($"(Get-Service -Name {Paths.ServiceName}).Status", 15000);
-                if (r.Ok && r.Output.Trim().Equals("Running", StringComparison.OrdinalIgnoreCase)) return true;
+                var tt = r.Ok ? r.Output.Trim() : "";
+                if (tt.Equals("Running", StringComparison.OrdinalIgnoreCase)) return true;
+                if (tt.Equals("Stopped", StringComparison.OrdinalIgnoreCase)) { dungTu ??= han.Elapsed; if (han.Elapsed - dungTu >= LuatThuCapNhat.ChoKhiDaDung) return false; }
+                else dungTu = null;
                 Thread.Sleep(2000);
             } while (han.Elapsed < LuatThuCapNhat.ChoDichVuRunning);
             return false;
