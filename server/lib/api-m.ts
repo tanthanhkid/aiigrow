@@ -1,5 +1,6 @@
 // API app Ba Mẹ: /api/m/<đường> — Bearer = phiên Ba Mẹ. Hợp đồng: docs/API.md. Mọi ID Con / nhiệm vụ / yêu cầu đều kiểm thuộc gia đình
 // của người gọi (lib/* trả «không thấy» như không tồn tại). Quyền (L6, lib/quyen.ts): «Người trông giúp» GET hết, POST chỉ xem / duyệt / khoá máy.
+import { boSoCon } from "./bo-so.ts";
 import { batLoi, docJson, json, loi } from "./api.ts";
 import { docLog, nhanLog } from "./log-may.ts";
 import { baMeGoi, bearer, dangKy, dangNhap, datLaiMatKhau, guiOtp, hienDinhDanh, sha, TIEN_TO_FB, taoPhien, xoaPhien, type BaMe } from "./auth.ts";
@@ -81,7 +82,7 @@ async function chiTietCon(bm: BaMe, id: string) {
     id: c.id, ten: c.ten, namSinh: c.nam_sinh, avatar: c.avatar, nhom: c.nhom, coPin: !!c.pin_ma,
     pinDatLuc: c.pin_dat_luc ? new Date(c.pin_dat_luc).toISOString() : null,
     cheDo: cheDoCua((c as { che_do_chan?: unknown }).che_do_chan), cheDoChan: cheDoChanCua((c as { che_do_chan?: unknown }).che_do_chan), khoaNgay: khoaGoc(c.cau_hinh), khoaDen: khoaDen(c.cau_hinh), moTamDen: moTamDen(c.cau_hinh),
-    lich: lichCua(c.lich as never), thamSo: thamSo(f.cau_hinh, c.cau_hinh), ...(await tomTatVi(c.id)),
+    lich: lichCua(c.lich as never), thamSo: thamSo(f.cau_hinh, c.cau_hinh), ...(await tomTatVi(c.id)), so: await boSoCon(c.id),   // #903: bộ số duy nhất
     may: may.map((m) => ({ id: m.id, ten: m.name, nen: m.platform, dungChung: m.dung_chung, baoVe: gd.mucBaoVe(m), baoVeThieu: gd.chiTietBaoVe(m).thieu, baoVeCau: gd.chiTietBaoVe(m).cau,
       lanCuoi: m.last_seen ? new Date(m.last_seen).toISOString() : null,
       truc: !!m.last_seen && Date.now() - new Date(m.last_seen).getTime() < 3 * 60_000, lechGiay: m.status?.lechGiay ?? null,
@@ -230,7 +231,7 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
             and (d.child_id = $1 or exists (select 1 from device_children x where x.device_id = d.id and x.child_id = $1))`, [id, fam]).then((r) => Number(r?.n ?? 0), () => undefined);
         return json({ ok: true, ...(soMay === undefined ? {} : { soMay }) }); }
       if (sau === "diem" && post) return json({ soDu: await dieuChinhTay(fam, id, Number(b.delta), s(b.lyDo, 120), bm.id) });
-      if (sau === "vi" && get) return json({ ...(await tomTatVi(id)), lichSu: await lichSu(id) });
+      if (sau === "vi" && get) return json({ ...(await tomTatVi(id)), so: await boSoCon(id), lichSu: await lichSu(id) });
       if (sau === "bao-cao" && get) return json(await baoCaoTuan(fam, id, new Date(), new URL(req.url).searchParams.get("bay") === "1"));
       // 14/11: «<Con> đã dùng gì» hôm nay — app/trang + giờ bắt đầu + máy + Chơi/Học, bị chặn hôm nay (lib/hom-nay-dung.ts)
       if (sau === "hom-nay" && get) return json(await homNayDung(fam, id));

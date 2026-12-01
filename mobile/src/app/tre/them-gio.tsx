@@ -7,7 +7,7 @@ import { useRef, useState } from "react";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { TextInput, View } from "react-native";
 import { taiSao, xinVay } from "@/lib/api-tre";
-import { cauVay, soSao, soVN } from "@/lib/con-diu";
+import { cauVay, hoaDau, soSao, soVN } from "@/lib/con-diu";
 import { D, FD } from "@/lib/diu";
 import { Icon3D, useLam } from "@/lib/ui";
 import { ChoD, ChonD, ChuD, LoiD, ManD, NutD, TheD } from "@/lib/ui-diu";
@@ -48,11 +48,11 @@ export default function XinVay() {
           <Icon3D ten="sao" co={56} />
           <View style={{ flex: 1 }}>
             <ChuD kieu="den" co={30} mau={am ? NO.chu : D.saoInk} so>{soSao(d.sao)}</ChuD>
-            <ChuD kieu="rat" co={14} mau={am ? NO.chu : D.saoInk}>{d.hetSao ? "Hết sao rồi · 0 sao = 0 phút" : `${soVN(d.phutCon)} sao = ${soVN(d.phutCon)} phút`}</ChuD>
+            <ChuD kieu="rat" co={14} mau={am ? NO.chu : D.saoInk}>{d.hetSao ? "Hết sao rồi · 0 sao = 0 phút" : d.so.saoBiGiu > 0 ? hoaDau(d.so.cau.phut) : `${soVN(d.sao)} sao = ${soVN(d.sao)} phút`}</ChuD>
           </View>
         </View>
         {d.cau.no ? <ChuD kieu="rat" co={13} mau={NO.chu}>{d.cau.no}</ChuD> : null}
-        {d.phutHomNay ? <ChuD co={13} mau={am ? NO.chu : D.saoInk}>{`Hôm nay chơi ${chuPhut(d.phutHomNay)} · −${soVN(d.phutHomNay)} sao`}</ChuD> : null}
+        {d.daChoi ? <ChuD co={13} mau={am ? NO.chu : D.saoInk}>{`Hôm nay chơi ${chuPhut(d.daChoi)} · −${soVN(d.so.saoTru)} sao`}</ChuD> : null}
       </TheD>
       {laQua && p.ten ? <ChuD kieu="rat" co={14.5} mau={D.chu2}>{`Để đổi ${p.ten}`}</ChuD> : null}
       <ChuD kieu="den" co={15}>Con xin vay</ChuD>

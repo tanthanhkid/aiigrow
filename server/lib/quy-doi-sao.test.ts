@@ -34,12 +34,14 @@ test("câu chữ: không bị giới hạn nói «= N phút chơi», bị giới
 test("saoKepGioiHan: 49 sao, giới hạn ngày còn 38 ⇒ sao 49, phutCon 38, câu ghi lý do", async () => {
   const { saoKepGioiHan } = await import("./quy-gio.ts");
   const st = { sao: 49, no: 0, phutCon: 49, saoVayChuaTieu: 0, hetSao: false, canhBaoNo: false };
-  const gh = { apDung: true, lyDoKhoa: null, cau: null };
+  const gh = { apDung: true, lyDoKhoa: null, cau: null, phutToiDa: 38, conNgay: 38, conLuot: null, ngayPhut: 45, nghiDenGio: null };
   const kep = saoKepGioiHan({ soSao: st, conPhut: 38, phutTruHomNay: 7, gioiHan: gh } as never);
   assert.equal(kep.sao, 49); assert.equal(kep.saoTieuDuoc, 49); assert.equal(kep.phutCon, 38); assert.equal(kep.phutChoiDuoc, 38); assert.equal(kep.saoBiGiu, 11);
   assert.equal(kep.cau.phut, "còn 49 sao · hôm nay chơi được 38 phút (theo giới hạn giờ chơi)");
   const ko = saoKepGioiHan({ soSao: st, conPhut: 49, phutTruHomNay: 7, gioiHan: { ...gh, apDung: false } } as never);
   assert.equal(ko.saoBiGiu, 0); assert.equal(ko.cau.phut, "còn 49 sao = 49 phút chơi");
+  // #903: khối cũ và bộ số `so` đi cùng nhau, cùng số
+  assert.deepEqual([kep.so.sao, kep.so.phutChoiDuoc, kep.so.daChoi, kep.phutChoiHomNay, kep.so.cau.con], [49, 38, 7, 7, kep.cau.phut]);
 });
 
 test("phút lẻ sát số nguyên không báo giới hạn giả", () => {

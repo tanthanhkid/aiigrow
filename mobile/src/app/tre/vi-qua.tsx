@@ -7,6 +7,7 @@ import { router } from "expo-router";
 import { View } from "react-native";
 import { kid, taiSao, type QuaTre, type ViQua } from "@/lib/api-tre";
 import { dongLichSu, quaGanNhat, saoTuMayChu, soSao, soVN } from "@/lib/con-diu";
+import type { BoSo } from "@/lib/quy-doi-sao";
 import { D } from "@/lib/diu";
 import { MaQr } from "@/lib/qr";
 import { tenVoucher } from "@/lib/s3";
@@ -20,9 +21,9 @@ type ThanhTichNgan = { huyHieu: { dat: boolean }[] };
 
 export default function ViQuaTre() {
   const { d, loi, matMang, tai, cu } = useTaiTre("vi-qua", async () => {
-    const [vi, ch, s, tt] = await Promise.all([kid.goi<ViQua>("vi-qua"), kid.goi<{ sao?: number; soDu: number; saoGiu?: number; qua: QuaTre[] }>("cua-hang"),
+    const [vi, ch, s, tt] = await Promise.all([kid.goi<ViQua>("vi-qua"), kid.goi<{ so?: BoSo; sao?: number; soDu: number; saoGiu?: number; qua: QuaTre[] }>("cua-hang"),
       taiSao().catch(() => null), kid.goi<ThanhTichNgan>("thanh-tich").catch(() => ({ huyHieu: [] }))]);
-    return { vi, ch, s: s ?? saoTuMayChu(null, { sao: ch.sao ?? ch.soDu }), tt };
+    return { vi, ch, s: s ?? saoTuMayChu(null, { so: ch.so, sao: ch.sao ?? ch.soDu }), tt };
   });
   const [qr, setQr] = useState<VoucherCon | null>(null);
   if (!d) return <ManD tab="vi-qua" tieu="Sao & quà"><ChoD loi={loi} matMang={matMang} tai={tai} /></ManD>;

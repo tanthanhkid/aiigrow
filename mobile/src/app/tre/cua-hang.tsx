@@ -6,6 +6,7 @@ import { router } from "expo-router";
 import { View } from "react-native";
 import { kid, taiSao, type QuaTre } from "@/lib/api-tre";
 import { nhanQua, phuQua, soSao, soVN } from "@/lib/con-diu";
+import { docBoSo, type BoSo } from "@/lib/quy-doi-sao";
 import { D } from "@/lib/diu";
 import { Icon3D, type TenIcon } from "@/lib/ui";
 import { CamXuc, ChoD, ChuD, IcO, ManD, MatMangD, NutD, PillD, TheD, ThanhD } from "@/lib/ui-diu";
@@ -19,13 +20,13 @@ const icQua = (q: QuaS3): TenIcon => (q.hinh && HINH[q.hinh]) || (q.loai === "vo
 export default function CuaHang() {
   const { ten } = useTre();
   const { d, loi, matMang, tai, cu } = useTaiTre("cua-hang", async () => {
-    const [ch, s] = await Promise.all([kid.goi<{ soDu: number; sao?: number; saoGiu?: number; qua: QuaS3[] }>("cua-hang"), taiSao().catch(() => null)]);
+    const [ch, s] = await Promise.all([kid.goi<{ so?: BoSo; soDu: number; sao?: number; saoGiu?: number; qua: QuaS3[] }>("cua-hang"), taiSao().catch(() => null)]);
     return { ch, s };
   });
   if (!d) return <ManD lui="/tre/vi-qua" tieu="Đổi quà"><ChoD loi={loi} matMang={matMang} tai={tai} /></ManD>;
   // sao TIÊU ĐƯỢC (đổi quà được, gồm sao Ba Mẹ cho vay chưa tiêu) — đúng số máy chủ dùng cho `du` / «Còn thiếu» từng món; nợ hiện dòng riêng.
-  // #315: không lấy kid/sao › phutCon — số đó là PHÚT CHƠI ĐƯỢC, kẹp theo giới hạn ngày / lượt (#302) ⇒ hết giờ chơi thì hiện «Có 0 sao» dù còn sao
-  const sao = d.ch.soDu ?? d.ch.sao ?? d.s?.phutCon ?? 0;
+  // #903: sao khả dụng của bộ số (kid/cua-hang › so = kid/sao › so) — không phải phút chơi được (đã kẹp giới hạn giờ chơi)
+  const sao = docBoSo(d.ch).sao;
   const no = d.s?.no ?? 0;
   const qua = d.ch.qua.filter((q) => q.loai !== "phut");
   return (

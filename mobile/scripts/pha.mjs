@@ -423,7 +423,7 @@ const MAY_CHUNG = {
   "POST may/m4/con/c1/bo": datConM4(["c2"]), "POST may/m4/con/c1/gan": datConM4(["c1", "c2"]),
   "POST may/m4/khoa": (b) => ({ khoa: b?.khoa === true, den: null }),
   "GET phien-dang": { ds: [...coBan["GET phien-dang"].ds, { id: "p4", con: "c2", tenCon: BILL, may: "Máy cả nhà", muc: "roblox.exe", tenApp: "Roblox", tam: false, conPhut: 25 }] },
-  "GET gia-dinh": { ...coBan["GET gia-dinh"], con: coBan["GET gia-dinh"].con.map((c) => ({ ...c, soDu: c.id === "c1" ? -20 : 25 })) },
+  "GET gia-dinh": { ...coBan["GET gia-dinh"], con: coBan["GET gia-dinh"].con.map((c) => ({ ...c, soDu: c.id === "c1" ? -20 : 25, sao: c.id === "c1" ? 0 : 25 })) },
 };
 // kho quà có Lego (quà Ba Mẹ mua — trao luôn được) + voucher AiiCafe 20k (409 voucher_can_thanh_toan) đã áp cho c1
 const QUA_KHO = {
@@ -2567,6 +2567,42 @@ await kichBan("Sổ sao · Máy đang khoá: lời xin chơi = «Xin mở khoá 
   xet(await choGoi((x) => x.d === "con/c1/khoa" && x.body?.khoa === false), "Mở khoá ⇒ con/c1/khoa {khoa: false}");
   xet(await choGoi((x) => x.d === "yeu-cau/y4/tu-choi"), "đóng lời xin (không cho vay)");
   xet(!nhatKy.some((x) => x.d === "yeu-cau/y4/dong-y"), "không gọi dong-y (không tạo nợ)");
+});
+
+// #903 — MỘT bộ số: mọi màn Ba Mẹ đọc khoá `so` của máy chủ (server/lib/bo-so.ts). Trường cũ đứng cạnh cố ý để SAI / đã kẹp (38, 1, 99) —
+// màn nào còn tự đọc trường cũ sẽ lộ «38 sao» / «99». Ca Nghi báo 01/12: 49 sao, giới hạn ngày 45, đã chơi 7 ⇒ hôm nay chơi được 38 phút.
+const SO_903 = { sao: 49, no: 0, saoVayChuaTieu: 0, daChoi: 7, saoTru: 7, phutChoiDuoc: 38, saoBiGiu: 11, lyDo: "gioi_han_ngay", gioiHanNgay: 45, conNgay: 38, hetSao: false, choiDuoc: true,
+  cau: { sao: "49 sao", phut: "hôm nay chơi được 38 phút (theo giới hạn giờ chơi)", con: "còn 49 sao · hôm nay chơi được 38 phút (theo giới hạn giờ chơi)", daChoi: "Hôm nay đã chơi 7 phút · \u22127 sao", no: null } };
+const CU_903 = { sao: 1, soDu: 1, no: 0, phutCon: 38, saoTieuDuoc: 38, hetSao: false, phutChoiHomNay: 99 };
+const MOT_BO_SO_903 = {
+  "GET gia-dinh": { ...coBan["GET gia-dinh"], con: coBan["GET gia-dinh"].con.map((x) => (x.id === "c1" ? { ...x, ...CU_903, phutChoi: 99, so: SO_903 } : x)) },
+  "GET con/c1/quy": { quy: quyGia(38, 137, { daDung: 99, phutTruHomNay: 99 }), ...CU_903, soSao: { ...CU_903, so: SO_903 }, so: SO_903, ngoaiLe: [] },
+  "GET con/c1/hom-nay": { ...HN_C1["GET con/c1/hom-nay"], so: SO_903, choi: { daDung: 99, tongPhut: 137, conPhut: 38, daChoi: 99, gioiHanNgay: 99, conNgay: 99, so: SO_903 } },
+  "GET con/c1/vi": { ...coBan["GET con/c1/vi"], ...CU_903, so: SO_903 },
+  "GET con/c1/vi-sao": { ...coBan["GET con/c1/vi-sao"], ...CU_903, tongVay: 0, daTraNo: 0, so: SO_903 },
+  "GET con/c1/gio-choi": { ...coBan["GET con/c1/gio-choi"], soHomNay: { daChoi: 99, gioiHanNgay: 99, conNgay: 99, gioiHanGoc: 45 }, so: SO_903 },
+  ...Object.fromEntries(Object.entries(MAY_CHUNG).filter(([k]) => k !== "GET gia-dinh")),
+  "GET may/m4/con": { ...M4_CON, ds: M4_CON.ds.map((x) => (x.id === "c2" ? { ...x, sao: 1, phutChoi: 99, so: SO_903 } : x)) },   // Bill đang dùng Máy cả nhà
+};
+await kichBan("#903 Một bộ số: Hôm nay, Ví, Đã dùng, Màn hình, Báo cáo, trang máy cùng «49 sao» + «hôm nay chơi được 38 phút» + «đã chơi 7 phút»", async () => {
+  kb = { ...kb, ...MOT_BO_SO_903 };
+  const kiem = async (man, duong, co) => {
+    await di(duong);
+    for (const c of co) xet(await doi(c), `${man}: «${c}»`);
+    const c = await chu();
+    xet(!/(^|[^0-9.])38 sao/.test(c) && !c.includes("99 phút") && !c.includes("99 sao"), `${man}: không in số từ trường cũ («38 sao», «99»)`);
+  };
+  await kiem("Hôm nay (đang chơi)", "/hom-nay", ["Đang chơi Roblox", "49 sao", "Tự khoá lúc", "7 phút"]);
+  kb["GET phien-dang"] = { ds: [] };
+  await kiem("Hôm nay", "/hom-nay", ["Đã dùng 7 phút", "49 sao", "hôm nay chơi được 38 phút (theo giới hạn giờ chơi)", "7 phút"]);
+  await kiem("Ví sao", "/vi/c1", ["49", "hôm nay chơi được 38 phút (theo giới hạn giờ chơi)"]);
+  await kiem("Đã dùng", "/da-dung/c1", ["/ 45 phút", "Còn 38 phút hôm nay"]);
+  await kiem("Màn hình", "/man-hinh/c1", ["7 phút", "= 7 sao", "Còn 49 sao · hôm nay chơi được 38 phút (theo giới hạn giờ chơi)"]);
+  await kiem("Báo cáo", "/bao-cao", ["Nay: 7 phút / 45 phút = 7 sao · còn 38 phút"]);
+  await kiem("Trang máy", "/may/m4", ["Bill còn 49 sao", "hôm nay chơi được 38 phút (theo giới hạn giờ chơi)"]);
+  // Ba Mẹ khoá máy: dòng «Đang khoá» vẫn đúng 49 sao (trước đây «Đang khoá · còn 38 sao = 38 phút»)
+  kb["GET con/c1"] = { ...kb["GET con/c1"], khoaNgay: true };
+  await kiem("Hôm nay (đang khoá)", "/hom-nay", ["Đang khoá · còn 49 sao · hôm nay chơi được 38 phút (theo giới hạn giờ chơi)"]);
 });
 
 ws.close();

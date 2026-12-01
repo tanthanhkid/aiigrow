@@ -797,6 +797,23 @@ Ba Mẹ chọn ở `may/:id/con`; trong lúc đó máy khoá, `canChonCon` true)
 
 ## Sổ sao 15/11 — vay sao, số dư âm, 1 sao = 1 phút «Tính phút», bỏ quỹ ngày + ngoại lệ (#263–#266; `server/lib/so-sao.ts`, test `so-sao.test.ts`)
 
+> **#903 — BỘ SỐ `so` (một nguồn, 01/12).** Mọi phản hồi có số sao / phút chơi của một Con đều mang khoá `so`, dựng ở MỘT chỗ
+> (`server/lib/bo-so.ts` › `boSoTuQuy`, công thức `server/lib/quy-doi-sao.ts` › `tinhBoSo`). App / khay / agent chỉ HIỂN THỊ `so`, không tự tính lại:
+> ```json
+> { "sao": 49, "no": 0, "saoVayChuaTieu": 0, "daChoi": 7, "saoTru": 7, "phutChoiDuoc": 38, "saoBiGiu": 11, "lyDo": "gioi_han_ngay",
+>   "gioiHanNgay": 45, "conNgay": 38, "hetSao": false, "choiDuoc": true,
+>   "cau": { "sao": "49 sao", "phut": "hôm nay chơi được 38 phút (theo giới hạn giờ chơi)",
+>            "con": "còn 49 sao · hôm nay chơi được 38 phút (theo giới hạn giờ chơi)", "daChoi": "Hôm nay đã chơi 7 phút · −7 sao", "no": null } }
+> ```
+> `sao` = sao khả dụng (con số «N sao» ở mọi màn) · `phutChoiDuoc` = phút chơi được LÚC NÀY = min(sao, phần còn của giới hạn ngày / lượt) ·
+> `daChoi` = `saoTru` = sao đã trừ vì chơi hôm nay (ngày theo múi giờ gia đình) · `lyDo` (`het_sao` | `het_gio_ngay` | `dang_nghi` | `gioi_han_ngay` |
+> `gioi_han_luot` | null) giải thích vì sao phút < sao. Nơi phát: `m/gia-dinh › con[]`, `m/con/:id` (+ `/vi`, `/vi-sao`, `/quy`, `/gio-choi`, `/hom-nay`),
+> `m/may/:id/con › ds[]`, `m/yeu-cau/:id`, kết quả cho vay / tặng / hoàn tác; `kid/sao`, `kid/quy`, `kid/nha`, `kid/toi`, `kid/cua-hang`;
+> `device/hoc-vien/tong-quan`, Policy `dong-bo › sao.so`, `chon-con › con[]`. Trường cũ giữ cho bản đã phát và LUÔN khớp `so`: `sao` / `soDu` /
+> `saoTieuDuoc` = `so.sao`; `phutCon` (trong khối `sao` / `soSao` của máy Con) / `quy.conPhut` / `phutChoiDuoc` = `so.phutChoiDuoc` (đã kẹp — KHÔNG phải số sao);
+> `phutChoiHomNay` / `soHomNay.daChoi` = `so.daChoi`. Test bất biến: `server/lib/bo-so.test.ts`.
+
+
 **Mô hình.** Sổ cái `points`. Tổng delta = **sao tiêu được** (≥ 0, = phút «Tính phút» còn chơi). **Nợ** = tổng delta loại `vay` + `tra_no` (≥ 0, không trần).
 **Số dư Con thấy `sao` = sao tiêu được − nợ** — ÂM khi đang nợ. Ví dụ: 0 sao, vay 30 ⇒ `sao` 0 / `phutCon` 30 / `no` 30; tiêu hết ⇒ `sao` −30;
 nhiệm vụ +10 ⇒ trả nợ trước ⇒ −20; +30 ⇒ +10. **Hết sao** (`hetSao`) = sao tiêu được ≤ 0 (số dư ≤ 0 và không còn sao vay chưa tiêu) ⇒ máy khoá nhóm «Tính phút».

@@ -27,7 +27,7 @@ export default function Nha() {
     const [nha, nv, s, toi] = await Promise.all([kid.goi<NhaTreSao>("nha"), kid.goi<{ ds: NvTreSao[] }>("nhiem-vu?tuCham=1").catch(() => ({ ds: [] as NvTreSao[] })),
       taiSao().catch(() => null), kid.goi<ToiTre>("toi").catch(() => null)]);
     // kid/sao lỗi ⇒ màn vẫn hiện, số suy từ kid/nha (sao + quỹ cũ)
-    const s2 = s ?? saoTuMayChu(null, { sao: nha.sao ?? nha.soDu, quy: nha.quy ?? null });
+    const s2 = s ?? saoTuMayChu(null, { so: nha.so, sao: nha.sao ?? nha.soDu, quy: nha.quy ?? null });
     return { nha, nv: nv.ds, s: { ...s2, khoa: s2.khoa || !!nha.quy?.khoa }, cheDo: toi?.cheDo ?? null };
   });
   // ăn mừng nhiệm vụ vừa được duyệt (một lần), gửi lại bài đang chờ mạng
@@ -65,7 +65,7 @@ export default function Nha() {
           <NutD chu={XIN_THEM.chu} ic="cong" loai="phu" bam={XIN_THEM.bam} nho />
         </TheD>
       ) : (
-        <ThePhut s={s} bam={() => diGio(s.hetSao)} nut={{ chu: "Xin Ba Mẹ cho vay sao", bam: () => router.push("/tre/them-gio") }} nut2={XIN_THEM} />
+        <ThePhut s={s} bam={() => diGio(!s.choiDuoc && !moHet)} nut={{ chu: "Xin Ba Mẹ cho vay sao", bam: () => router.push("/tre/them-gio") }} nut2={XIN_THEM} />
       )}
       {!s.khoa && !moHet && gh ? <DongD ic={nha.gioiHan?.lyDoKhoa ? "dong_ho_cat" : "dongho"} tieu={gh.tieu} phu={gh.phu} /> : null}
       <TheSao sao={s.sao} no={s.no} het={s.hetSao} choThem={nha.diemChoDuyet || undefined} nhan={moHet ? "Sao để đổi quà" : "Sao của con"}

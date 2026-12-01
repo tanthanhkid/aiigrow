@@ -1,6 +1,6 @@
 // Kết quả trả lời lời xin của Con / cho vay sao (thiết kế chốt 15/11 — bm-con-xin/03 them-3wp5ty1o «Đã cho Bảo Anh vay 20 sao», 02 them-1ypcydle «Đã thêm
 // YouTube · Tính phút», 04 «Đã không cho»): dấu tick · tiêu đề 2 dòng · câu phụ · thẻ dòng · «Về Hôm nay» / «Hoàn tác».
-// params: kieu (vay | mo | khong | mo_khoa), ten, con, phut (số sao vay; mo: 1 = Tính phút), muc, ma, may, grant (khoản vay), no / sao / phutCon (sau vay),
+// params: kieu (vay | mo | khong | mo_khoa), ten, con, phut (số sao vay; mo: 1 = Tính phút), muc, ma, may, grant (khoản vay), no / sao (sau vay),
 // noTruoc, canh (câu cảnh báo nợ > 1.000 của khoản vay).
 //  • vay (#263/#265): «= 20 phút chơi hoặc đổi quà · Sao nhiệm vụ sẽ trả nợ trước», dòng «<Con> đang nợ · Nợ cũ 20 + vay 20 sao · −40 sao», «Đã báo <Con>»;
 //    nợ > 1.000 ⇒ dải cảnh báo. «Hoàn tác» = vay/:id/hoan-tac (60 giây, đúng người cho; sao đã tiêu thì máy chủ báo 409).
@@ -33,7 +33,7 @@ function Dong({ ic, tieu, phu, phai, dau }: { ic: TenIcon; tieu: string; phu?: s
 
 export default function XongYeuCau() {
   const p = useLocalSearchParams<{ kieu: string; ten: string; con: string; phut?: string; muc?: string; ma?: string; may?: string; grant?: string; no?: string;
-    sao?: string; phutCon?: string; noTruoc?: string; canh?: string }>();
+    sao?: string; noTruoc?: string; canh?: string }>();
   const phut = Number(p.phut) || 0;
   const [luc] = useState(() => Date.now());          // mốc lúc trả lời — một lần, không đổi khi vẽ lại
   // danh sách chỉ Ba Mẹ sửa được (người trông giúp: máy chủ 403) ⇒ ẩn «Đổi sang…» / «Hoàn tác» của kieu «mo»

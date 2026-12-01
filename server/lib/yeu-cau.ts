@@ -6,6 +6,7 @@
 // #258/#262 (15/11): lời xin mở app / web (cai_app / mo_web) = xin THÊM VÀO DANH SÁCH. Ba Mẹ trả lời 1 trong 3: «Tính phút» / «Không tính phút»
 // (dong-y {nhom} ⇒ luật lâu dài của Con) hoặc «Bỏ qua» (trang_thai «bo_qua» — không ghi gì vào danh sách, Con xin lại được) — Hoàn tác trong
 // 60 giây; «Lời xin đã bỏ qua» có «Thêm luôn». Con nhận kết quả (đã thêm vào nhóm nào / chưa thêm) — dsYcCuaCon, api-may › yeu-cau/:id.
+import { boSoCon } from "./bo-so.ts";
 import { tenThanThien } from "./ten-than-thien.ts";
 import { newId, one, q, tx, type Q } from "./db.ts";
 import { LoiNghiepVu } from "./loi.ts";
@@ -354,7 +355,7 @@ export function ketQuaYc(r: { loai: string; trang_thai: string; phan_loai?: stri
 
 /** Chi tiết một yêu cầu cho màn xử lý: yêu cầu + tên Con + sổ sao (số dư âm được, nợ, phút còn chơi) + xem trước bảng cho vay.
  *  Trường cũ giữ cho app cũ: soDu (sao tiêu được) · phutDoiDuoc (= phút còn chơi, 1 sao = 1 phút) · giaPhut 1 · ngoaiLeTheoNguoi [] (ngoại lệ đã bỏ). */
-export async function chiTietYc(fam: string, id: string) {
+export async function chiTietYc(fam: string, id: string, now = new Date()) {
   const r = await one<Yc & { ten_con: string; ly_do_tu_choi: string | null; nguoi_duyet: string | null }>(
     `select r.*, c.ten as ten_con from requests r join children c on c.id = r.child_id where r.id = $1 and c.family_id = $2`, [id, fam]);
   if (!r) throw new LoiNghiepVu("khong_thay", "Không thấy yêu cầu", 404);
@@ -364,5 +365,5 @@ export async function chiTietYc(fam: string, id: string) {
   const qua = laVay && r.muc_dich === "qua" && r.gia_tri ? await one<{ id: string; ten: string; diem: number }>(`select id, ten, diem from rewards where id = $1`, [r.gia_tri]) : null;
   return { ...r, laVay, soSao: laVay ? r.phut : null, mucDich: r.muc_dich, qua: qua ?? null,
     soDu: st.phutCon, sao: st.sao, no: st.no, phutCon: st.phutCon, hetSao: st.hetSao, canhBaoNo: st.canhBaoNo,
-    phutDoiDuoc: st.phutCon, giaPhut: 1, xemTruoc: xt, ngoaiLeTheoNguoi: [] as { ten: string; n: number }[] };
+    phutDoiDuoc: st.phutCon, giaPhut: 1, so: await boSoCon(r.child_id, now), xemTruoc: xt, ngoaiLeTheoNguoi: [] as { ten: string; n: number }[] };
 }

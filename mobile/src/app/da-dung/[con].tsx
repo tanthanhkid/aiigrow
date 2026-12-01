@@ -8,27 +8,27 @@ import { Pressable, View } from "react-native";
 import { bm } from "@/lib/api";
 import { TieuMuc } from "@/lib/hang-ngay";
 import { OLomIcon } from "@/lib/ui-viec";
-import { kieuSao, saoTu, soVN, type SaoCon } from "@/lib/so-sao";
+import { saoTu, soVN } from "@/lib/so-sao";
+import { hoaDau } from "@/lib/con-diu";
 import { BONG } from "@/lib/clay";
 import { ChoTai, Chu, gioPhut, IconNet, M, Man, Nhan, The, useTai, type TenIcon } from "@/lib/ui";
 import { icDung, nhanDung, tenNgan, type HomNayDung } from "@/lib/da-dung";
-import { soHomNay } from "@/lib/so-hom-nay";
 
 export type { HomNayDung };
 
 export default function DaDung() {
   const { con } = useLocalSearchParams<{ con: string }>();
   const { d, loi, matMang, tai } = useTai(async () => {
-    const [hn, vs] = await Promise.all([bm.goi<HomNayDung>(`con/${con}/hom-nay`), bm.goi<Partial<SaoCon>>(`con/${con}/vi-sao?gioiHan=1`).catch(() => null)]);
-    // #705: đã chơi / giới hạn hôm nay (đã cộng sao cho vay, thứ theo giờ gia đình) / còn — máy chủ tính, không tự tính lại
-    const so = soHomNay(hn.choi, hn.choi.daDung);
-    return { ...hn, sao: vs ? saoTu(vs) : null, daChoi: so.daChoi, tran: so.tran, conNgay: so.con };
+    const hn = await bm.goi<HomNayDung>(`con/${con}/hom-nay`);
+    // #903: MỘT bộ số máy chủ (hom-nay › so): sao, đã chơi, giới hạn hôm nay (đã cộng sao cho vay, thứ theo giờ gia đình), còn — không tự tính lại
+    // máy chủ cũ (chưa có `so`): sao từ hom-nay › choi.sao, đã chơi / giới hạn từ các trường #705
+    const cu = hn.so ? null : hn.choi;
+    const sao = saoTu(cu ? { ...(cu.sao ?? {}), phutChoiHomNay: cu.daChoi } : hn);
+    return { ...hn, sao, daChoi: sao.daChoi, tran: cu ? cu.gioiHanNgay ?? null : sao.so.gioiHanNgay, conNgay: cu ? (cu.gioiHanNgay != null ? Math.max(0, Math.floor(cu.conNgay ?? 0)) : null) : sao.so.conNgay };
   });
   if (!d) return <Man lui={{ chu: "Báo cáo" }} tieu="Hôm nay con dùng gì"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const sao = d.sao;
-  const k = sao ? kieuSao(sao) : null;
-  const conCau = sao ? (k === "thuong" ? `Còn ${soVN(sao.sao)} sao = ${soVN(sao.sao)} phút` : `Còn ${soVN(k === "vay" ? sao.phutCon : -sao.no)} sao (nợ ${soVN(sao.no)})`)
-    : d.choi.conPhut ? `Còn ${d.choi.conPhut} sao = ${d.choi.conPhut} phút` : "Hết sao";
+  const conCau = sao.hetSao ? (sao.no > 0 ? `Hết sao (nợ ${soVN(sao.no)})` : "Hết sao") : `${hoaDau(sao.so.cau.con)}${sao.no > 0 ? ` (nợ ${soVN(sao.no)})` : ""}`;
   return (
     <Man lui={{ chu: "Báo cáo" }} tieu={`${d.ten} đã dùng gì`} tai={tai} vongTai>
       {/* #492 Bàn them-c95l1cwc: «Giờ chơi 42 / 60 phút · Còn 18 phút hôm nay» (→ Giờ chơi mỗi ngày) · «Không tính phút 50 phút · Không trừ giờ chơi» (→ App & web) */}

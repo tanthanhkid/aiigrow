@@ -6,6 +6,7 @@
 //     máy mở hết tới hạn (15 / 30 / 60 phút theo mã) hoặc tới khi bấm «Khoá lại».
 //   • «Đổi bé / Đăng xuất» ⇒ máy về màn chọn tên. Giờ, sao, nhiệm vụ, phiên tính theo bé đang đăng nhập (devices.con_dang_dung — api-may.ts).
 // Agent cũ (chọn tên không PIN — POST chon-con) vẫn chạy như trước.
+import { boSoCon } from "./bo-so.ts";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { one, q, tx } from "./db.ts";
 import { sha, taoToken } from "./auth.ts";
@@ -15,7 +16,6 @@ import { conCua, type May } from "./gia-dinh.ts";
 import { biMatOfflineMay } from "./tuan-thu.ts";
 import { kiemMaOfflinePhut } from "./ma-offline.ts";
 import { coNoi, conNoiMay, idConMay, ketThucPhienTrenMay, laMotCon } from "./may-nhieu-con.ts";
-import { trangThaiSao } from "./so-sao.ts";
 import { giaiPin, maHoaPin } from "./pin-ma.ts";
 
 const PIN_SAI_TOI_DA = 5;
@@ -86,7 +86,7 @@ export async function hoSoMay(may: MayS3, now = new Date()) {
   const den = baMeDen(may, now);
   const con = await Promise.all(ds.map(async (c) => {
     const k = khoaTheo.get(c.id);
-    return { id: c.id, ten: c.ten, avatar: c.avatar, coPin: !!c.pin_ma, ...(await (async () => { const st = await trangThaiSao(c.id); return { sao: st.sao, no: st.no, soDu: st.phutCon }; })()), ...vanPinCon(bm, c.id, c.pin_ma),
+    return { id: c.id, ten: c.ten, avatar: c.avatar, coPin: !!c.pin_ma, ...(await (async () => { const so = await boSoCon(c.id, now); return { sao: so.sao, no: so.no, soDu: so.sao, so }; })()), ...vanPinCon(bm, c.id, c.pin_ma),
       ...(k ? { khoaDen: k.toISOString(), choGiay: Math.ceil((k.getTime() - now.getTime()) / 1000) } : {}) };
   }));
   const tenDung = dangDung ? ds.find((c) => c.id === dangDung) : undefined;

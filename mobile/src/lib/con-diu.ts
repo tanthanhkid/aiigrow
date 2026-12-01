@@ -1,7 +1,7 @@
 // Luật thuần của phía Con bản «Dịu» (không import React Native ⇒ chạy thẳng `node --test src/lib/con-diu.test.ts`):
 // đọc mã ghép từ QR, xếp lỗi ghép máy, trạng thái nhập PIN theo bé (L13 — API S3 `dang-nhap-be`), sổ sao 15/11 (1 sao = 1 phút, vay sao, số âm), quà gần nhất.
 
-import { cauConSao } from "./quy-doi-sao.ts";
+import { docBoSo, type BoSo } from "./quy-doi-sao.ts";
 
 /** QR trên máy Ba Mẹ = link cài `<máy chủ>/tai?g=<token gói>&ma=<6 số>` (server/lib/ghep-may.ts). Cũng nhận 6 số trần.
  *  → `{ma}` (ghép bằng mã 6 số) / `{goi}` (chỉ có token gói ⇒ `ghep-goi`) / null (QR lạ). */
@@ -67,51 +67,46 @@ export type DongSao = { id: string; loai: string; kieu: string; sao: number; luc
 /** Phút từng app hôm nay (kid/sao › appHomNay — máy chủ mới): «Roblox 30 phút · −30 sao». */
 export type AppHomNay = { ten: string; muc: string; kieu?: "app" | "web"; phut: number; nhom: "tinh_phut" | "khong_tinh_phut"; sao: number; dangMo?: boolean };
 /** GET /api/kid/sao (15/11). Trường nào thiếu (máy chủ cũ) ⇒ suy từ kid/quy. */
-export type SaoMayChu = { sao?: number; /** #903: sao tiêu được (chưa kẹp giới hạn ngày) */ saoTieuDuoc?: number; no?: number; phutCon?: number; saoVayChuaTieu?: number; hetSao?: boolean; canhBaoNo?: boolean;
+export type SaoMayChu = { /** #903: bộ số duy nhất (server/lib/bo-so.ts) */ so?: BoSo; sao?: number; saoTieuDuoc?: number; no?: number; phutCon?: number; saoVayChuaTieu?: number; hetSao?: boolean; canhBaoNo?: boolean;
   cau?: { soDu?: string; phut?: string; no?: string | null }; mucVay?: number[]; vayMacDinh?: number; phutChoiHomNay?: number; khoa?: boolean;
   lichSu?: DongSao[]; appHomNay?: AppHomNay[] };
 /** Phần kid/quy cần cho sổ sao (máy chủ cũ / «hôm nay chơi N phút» / Ba Mẹ khoá). */
-export type QuySao = { sao?: number; quy?: { conPhut?: number; daDung?: number; khoa?: boolean } | null } | null;
-export type SaoCon = { sao: number; no: number; phutCon: number; saoVayChuaTieu: number; hetSao: boolean; phutHomNay: number; khoa: boolean;
+export type QuySao = { so?: BoSo; sao?: number; quy?: { conPhut?: number; daDung?: number; khoa?: boolean } | null } | null;
+/** #903: sổ sao của Con trên app = BỘ SỐ máy chủ (`so`): `sao` = sao khả dụng · `phutChoiDuoc` = phút chơi được lúc này (đã kẹp giới hạn) ·
+ *  `daChoi` = đã chơi hôm nay. Không còn `phutCon` (lúc là sao, lúc là phút đã kẹp). `hetSao` = không còn sao; `choiDuoc` = còn phút chơi lúc này. */
+export type SaoCon = { sao: number; no: number; phutChoiDuoc: number; saoVayChuaTieu: number; hetSao: boolean; choiDuoc: boolean; daChoi: number; khoa: boolean; so: BoSo;
   mucVay: number[]; vayMacDinh: number; cau: { soDu: string; phut: string; no: string | null };
   /** máy chủ mới mới có (null = chưa có — màn bỏ phần đó) */ lichSu: DongSao[] | null; appHomNay: AppHomNay[] | null };
 
 export const MUC_VAY = [10, 15, 30];
-/** «còn 18 sao = 18 phút chơi» · hết sao ⇒ «còn 0 sao = 0 phút chơi». */
-export const cauPhut = (phutCon: number, saoTieuDuoc: number = phutCon) => cauConSao(saoTieuDuoc, Math.max(0, phutCon));   // #903: mọi câu qua quy-doi-sao
+/** Viết hoa chữ đầu một câu của bộ số («còn 49 sao…» ⇒ «Còn 49 sao…»). */
+export const hoaDau = (s: string) => (s ? s[0].toLocaleUpperCase("vi") + s.slice(1) : s);
 /** «Đang nợ Ba Mẹ 20 sao» (không nợ ⇒ null). */
 export const cauNo = (no: number) => (no > 0 ? `Đang nợ Ba Mẹ ${soVN(no)} sao` : null);
 
 /** #433 A12: dải «Mất mạng» trên Nhà của Con. Đang nợ (số dư âm) ⇒ nói nợ, không «vẫn có −15 sao»; còn sao vay chưa tiêu thì nói thêm. */
-export function cauMatMangTre(ten: string, s: { sao: number; no: number; phutCon: number }) {
+export function cauMatMangTre(ten: string, s: { sao: number; no: number }) {
   const sau = "Bài nộp tự gửi khi có mạng.";
   if (s.no > 0)
-    return `Mất mạng rồi — ${ten} đang nợ Ba Mẹ ${soSao(s.no)}${s.phutCon > 0 ? `, còn ${soSao(s.phutCon)} để chơi` : ""}. ${sau}`;
+    return `Mất mạng rồi — ${ten} đang nợ Ba Mẹ ${soSao(s.no)}${s.sao > 0 ? `, còn ${soSao(s.sao)} để chơi` : ""}. ${sau}`;
   return `Mất mạng rồi — ${ten} vẫn có ${soSao(Math.max(0, s.sao))}. ${sau}`;
 }
 
 export function saoTuMayChu(s: SaoMayChu | null, q: QuySao): SaoCon {
-  // #745: sao khả dụng KHÔNG âm (= phút chơi); máy chủ cũ còn gửi số âm ⇒ kẹp 0, phần nợ hiện riêng ở `no`
-  const sao0 = Math.round(Number(s?.sao ?? q?.sao ?? 0)) || 0;
-  const no = Math.max(0, Math.round(Number(s?.no ?? (sao0 < 0 ? -sao0 : 0))) || 0);
-  const phutCon = Math.max(0, Math.round(Number(s?.phutCon ?? q?.quy?.conPhut ?? Math.max(0, sao0))) || 0);
-  // #812: vừa vay mà còn sao chưa tiêu ⇒ số to = đúng số sao tiêu được (= phút chơi), cùng nguồn với dòng «còn N sao = N phút chơi» và app Ba Mẹ
-  // (cùng điều kiện kieuSao «vay» của app Ba Mẹ: còn nợ + còn sao tiêu được; máy chủ gửi saoTieuDuoc = sao tiêu được; phutCon có thể đã kẹp giới hạn ngày)
-  // #903: sao tiêu được (không kẹp giới hạn ngày) — số to và «còn N sao» dùng số này; phutCon (đã kẹp) chỉ ra ở «hôm nay chơi được M phút»
-  const saoTD = Math.max(0, Math.round(Number(s?.saoTieuDuoc ?? phutCon) || 0));
-  const sao = no > 0 && saoTD > 0 ? saoTD : Math.max(0, sao0);
+  // #903: mọi số từ bộ số máy chủ (kid/sao › so; không có kid/sao ⇒ kid/quy / kid/nha › so; máy chủ cũ ⇒ docBoSo dựng từ trường cũ)
+  const so = docBoSo(s?.so || !q?.so ? s ?? q : q);
   const muc = Array.isArray(s?.mucVay) && s!.mucVay!.length ? s!.mucVay! : MUC_VAY;
   return {
-    sao, no, phutCon, saoVayChuaTieu: Math.max(0, Number(s?.saoVayChuaTieu ?? 0) || 0), hetSao: s?.hetSao ?? phutCon <= 0,
-    phutHomNay: Math.max(0, Number(s?.phutChoiHomNay ?? q?.quy?.daDung ?? 0) || 0), khoa: !!(s?.khoa ?? q?.quy?.khoa),
+    sao: so.sao, no: so.no, phutChoiDuoc: so.phutChoiDuoc, saoVayChuaTieu: so.saoVayChuaTieu, hetSao: so.hetSao, choiDuoc: so.choiDuoc,
+    daChoi: so.daChoi, khoa: !!(s?.khoa ?? q?.quy?.khoa), so,
     mucVay: muc, vayMacDinh: s?.vayMacDinh && muc.includes(s.vayMacDinh) ? s.vayMacDinh : muc.includes(15) ? 15 : muc[0],
-    cau: { soDu: soSao(sao), phut: cauPhut(phutCon, saoTD), no: cauNo(no) },
+    cau: { soDu: so.cau.sao, phut: so.cau.con, no: so.cau.no },
     lichSu: Array.isArray(s?.lichSu) ? s!.lichSu! : null, appHomNay: Array.isArray(s?.appHomNay) ? s!.appHomNay! : null,
   };
 }
 
-/** Tỉ lệ vòng «N sao còn lại»: phần còn trên (còn + đã chơi hôm nay). */
-export const tiVong = (s: Pick<SaoCon, "phutCon" | "phutHomNay">) => s.phutCon / Math.max(1, s.phutCon + s.phutHomNay);
+/** Tỉ lệ vòng «N sao còn lại»: sao còn trên (sao còn + sao đã tiêu để chơi hôm nay). */
+export const tiVong = (s: Pick<SaoCon, "sao" | "daChoi">) => s.sao / Math.max(1, s.sao + s.daChoi);
 
 /** Dòng lịch sử sao cho Con (cdt-vi-qua): «Ba Mẹ cho vay 50 sao · −50» (nợ tăng), «Trả nợ 20 sao · Dọn phòng · +20», «Chơi Roblox 20 phút · −20». */
 export function dongLichSu(x: DongSao): { chu: string; so: string } {

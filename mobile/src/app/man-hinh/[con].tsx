@@ -11,6 +11,8 @@ import { BONG } from "@/lib/clay";
 import { CotClay, ThanhClay } from "@/lib/bieu-do";
 import { HangViec, IC_MAY, type ConCt, type QuyCon } from "@/lib/hang-ngay";
 import { chuPhut } from "@/lib/chu-phut";
+import { saoTu } from "@/lib/so-sao";
+import { hoaDau } from "@/lib/con-diu";
 
 const MUC: Record<MucMH, { chu: string; mau: string; ic: TenIcon }> = {
   // «Ánh kim»: bảng E (navy · đồng · vàng đồng sẫm · mận · ô liu · nâu), không còn tím / cam / hồng
@@ -57,9 +59,9 @@ function HomNay({ con, ct }: { con: string; ct: ConCt | null }) {
     return { q, mh };
   });
   if (!d) return <ChoTai loi={loi} matMang={matMang} tai={tai} />;
-  const qy = d.q?.quy;
-  // #658: «đã chơi» = sao đã trừ trong ví (cùng số với Báo cáo / Ví sao), không phải phút máy đo (có thể chưa trừ sao)
-  const choi = qy ? (qy.phutTruHomNay ?? qy.daDung) : 0;
+  // #903: bộ số máy chủ (con/:id/quy › so) — «đã chơi» = sao đã trừ hôm nay; «còn N sao» là sao khả dụng, phút chơi được ghi riêng khi bị giới hạn
+  const qy = d.q ? saoTu(d.q.so ? d.q : d.q.soSao ?? d.q) : null;
+  const choi = qy ? qy.daChoi : 0;
   const i = d.mh.theoNgay.findIndex((x) => x.ngay === d.mh.homNay);
   const app = i < 0 ? [] : d.mh.ds.map((x) => ({ ...x, p: x.theoNgay[i] ?? 0 })).filter((x) => x.p >= 30).sort((a, b) => b.p - a.p).slice(0, 8);
   const may = ct?.may ?? [];
@@ -71,8 +73,8 @@ function HomNay({ con, ct }: { con: string; ct: ConCt | null }) {
           {qy ? (
             <>
               <Chu kieu="rat" co={28} so>{`${choi} phút `}<Chu kieu="dam" co={16} mau={M.chu3}>{`= ${choi} sao`}</Chu></Chu>
-              <ThanhClay ti={choi + qy.conPhut ? Math.min(1, choi / (choi + qy.conPhut)) : 0} mau={qy.conPhut ? M.chinh : M.huy} />
-              <Chu co={13.5} mau={M.chu2}>{qy.conPhut ? `Còn ${qy.conPhut} sao = ${qy.conPhut} phút chơi · app học không trừ sao` : "Hết sao · app học không trừ sao"}</Chu>
+              <ThanhClay ti={choi + qy.phutChoiDuoc ? Math.min(1, choi / (choi + qy.phutChoiDuoc)) : 0} mau={qy.phutChoiDuoc ? M.chinh : M.huy} />
+              <Chu co={13.5} mau={M.chu2}>{qy.hetSao ? "Hết sao · app học không trừ sao" : `${hoaDau(qy.so.cau.con)} · app học không trừ sao`}</Chu>
             </>
           ) : <Chu co={14} mau={M.chu2}>Chưa đọc được số sao của con.</Chu>}
         </The>

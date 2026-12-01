@@ -10,7 +10,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, View } from "react-native";
 import { bm, type GiaDinh } from "@/lib/api";
 import { HangViec, tenGoi, TieuMuc } from "@/lib/hang-ngay";
-import { saoTu, soVN, type SaoCon } from "@/lib/so-sao";
+import { saoTu, soVN, type BoSo, type SaoCon } from "@/lib/so-sao";
 import { OLomIcon } from "@/lib/ui-viec";
 import { HangChonBe } from "@/lib/ui-chung";
 import { BaoLoi, CanhGiua, ChoTai, Chu, Icon3D, M, Man, NhanMen, Rob, The, useLam, useTai } from "@/lib/ui";
@@ -68,10 +68,11 @@ export default function TabBaoCao() {
 function BaoCaoCon({ id }: { id: string }) {
   const { d, loi, matMang, tai } = useTai(async () => {
     const [bc, vs, gc] = await Promise.all([bm.goi<BaoCao>(`con/${id}/bao-cao?bay=1`), bm.goi<Partial<SaoCon>>(`con/${id}/vi-sao?gioiHan=1`).catch(() => null),
-      bm.goi<{ soHomNay?: SoHomNayMayChu }>(`con/${id}/gio-choi`).catch(() => null)]);
-    // #705: giới hạn hôm nay (đã cộng sao cho vay, thứ theo giờ gia đình) + phút còn — máy chủ tính (gio-choi › soHomNay)
-    const so = soHomNay(gc?.soHomNay);
-    return { bc, sao: vs ? saoTu(vs) : null, tran: so.tran, conNgay: so.con, goc: so.goc, daChoi: gc?.soHomNay ? so.daChoi : null };
+      bm.goi<{ so?: BoSo; soHomNay?: SoHomNayMayChu }>(`con/${id}/gio-choi`).catch(() => null)]);
+    // #903: bộ số máy chủ (gio-choi › so): đã chơi, giới hạn hôm nay (đã cộng sao cho vay, thứ theo giờ gia đình), phút còn; `goc` = giới hạn Ba Mẹ đặt (vạch biểu đồ)
+    const b = gc?.so ? saoTu(gc) : null, so = soHomNay(gc?.soHomNay);
+    return { bc, sao: vs ? saoTu(vs) : null, tran: b ? b.so.gioiHanNgay : so.tran, conNgay: b ? b.so.conNgay : so.con, goc: so.goc,
+      daChoi: b ? b.daChoi : gc?.soHomNay ? so.daChoi : null };
   });
   const xuat = useLam();
   if (!d) return <ChoTai loi={loi} matMang={matMang} tai={tai} />;

@@ -495,6 +495,33 @@ await kichBan("Đường cũ chỉ còn redirect (giữ cho link cũ — #572) �
   await xet(await toi("/tre/gio"), "/tre/phien/:id ⇒ /tre/gio");
 });
 
+// #903 — app Con đọc MỘT bộ số (kid/sao › so): 49 sao, giới hạn ngày còn 38 phút, đã chơi 7. Trường cũ cố ý sai (phutCon 38 từng bị in «38 sao»).
+const SO_903 = (o = {}) => ({ sao: 49, no: 0, saoVayChuaTieu: 0, daChoi: 7, saoTru: 7, phutChoiDuoc: 38, saoBiGiu: 11, lyDo: "gioi_han_ngay", gioiHanNgay: 45, conNgay: 38, hetSao: false, choiDuoc: true,
+  cau: { sao: "49 sao", phut: "hôm nay chơi được 38 phút (theo giới hạn giờ chơi)", con: "còn 49 sao · hôm nay chơi được 38 phút (theo giới hạn giờ chơi)", daChoi: "Hôm nay đã chơi 7 phút · \u22127 sao", no: null }, ...o });
+await kichBan("#903 Một bộ số phía Con: Nhà, Giờ chơi, Chơi bằng sao, Xin vay cùng «49 sao» + «hôm nay chơi được 38 phút»; hết giới hạn ngày ⇒ «Hôm nay chơi đủ rồi»", async () => {
+  kb["GET sao"] = sao({ sao: 1, phutCon: 38, saoTieuDuoc: 38, phutChoiHomNay: 99, so: SO_903() });
+  kb["GET nha"] = nha({ soDu: 1, sao: 1, conPhut: 38, so: SO_903() });
+  kb["GET cua-hang"] = { ...(typeof kb["GET cua-hang"] === "object" ? kb["GET cua-hang"] : { qua: [] }), soDu: 1, sao: 1, so: SO_903() };
+  for (const [man, duong, co] of [["Nhà", "/tre/nha", ["Còn 49 sao · hôm nay chơi được 38 phút", "Hôm nay chơi 7 phút"]], ["Giờ chơi", "/tre/gio", ["Còn 49 sao · hôm nay chơi được 38 phút", "Hôm nay chơi 7 phút"]],
+    ["Chơi bằng sao", "/tre/choi", ["49 sao", "Chơi ngay · còn 38 phút", "hôm nay chơi được 38 phút (theo giới hạn giờ chơi)"]], ["Xin vay", "/tre/them-gio", ["49 sao", "Hôm nay chơi được 38 phút", "Hôm nay chơi 7 phút · \u22127 sao"]],
+    ["Đổi quà", "/tre/cua-hang", ["49 sao"]]]) {
+    await di(duong);
+    for (const c of co) await xet(await doi(c), `${man}: «${c}»`);
+    const c = await chu();
+    await xet(!/(^|[^0-9.])38 sao/.test(c) && !c.includes("99 phút"), `${man}: không in phút đã kẹp thành sao / số từ trường cũ`);
+  }
+  // hết giới hạn ngày mà còn sao: không «Hết sao rồi», nói đúng lý do và vẫn đúng số sao
+  const het = SO_903({ daChoi: 45, saoTru: 45, phutChoiDuoc: 0, saoBiGiu: 49, lyDo: "het_gio_ngay", conNgay: 0, choiDuoc: false,
+    cau: { sao: "49 sao", phut: "hôm nay đã chơi đủ 45 phút (theo giới hạn giờ chơi)", con: "còn 49 sao · hôm nay đã chơi đủ 45 phút (theo giới hạn giờ chơi)", daChoi: "Hôm nay đã chơi 45 phút · \u221245 sao", no: null } });
+  kb["GET sao"] = sao({ sao: 1, phutCon: 0, saoTieuDuoc: 0, hetSao: true, so: het });
+  await di("/tre/gio");
+  await xet(await doi("Hôm nay chơi đủ rồi"), "hết giới hạn ngày ⇒ màn «Hôm nay chơi đủ rồi» (không «Hết sao rồi»)");
+  await xet(await doi("Còn 49 sao · hôm nay đã chơi đủ 45 phút (theo giới hạn giờ chơi)"), "vẫn ghi còn 49 sao + lý do");
+  await xet(!(await chu()).includes("Hết sao rồi"), "không ghi «Hết sao rồi» khi còn sao");
+  await di("/tre/choi");
+  await xet(await doi("Chưa chơi tiếp được"), "nút «Chưa chơi tiếp được»");
+});
+
 ws.close();
 chrome.kill();
 may.close();

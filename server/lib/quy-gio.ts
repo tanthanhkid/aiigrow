@@ -12,7 +12,8 @@ import { dangKhoa, lichCua, thamSo, type GioHoc, type Lich, type ThamSo } from "
 import { dauNgayUtc, gioDiaPhuong, laCuoiTuan, phutCua, trongKhung, type Khung } from "./gio.ts";
 import { khoaSo } from "./luat-app.ts";
 import { ghiSuKien } from "./nhat-ky.ts";
-import { cauConSao as cauConSaoChung } from "./quy-doi-sao.ts";
+import { tinhBoSo } from "./quy-doi-sao.ts";
+import { boSoTuQuy } from "./bo-so.ts";
 import { cauSao, choVay, hoanTacVay, trangThaiVaDaTru, type TrangThaiSao } from "./so-sao.ts";
 import { cauHinhCua, gioiHanCua, phanGhi, type GioiHanChoi } from "./gioi-han-choi.ts";
 
@@ -78,7 +79,7 @@ async function phutDaDung(t: Q, con: string, fam: string, ngay: string, tz: stri
   return Math.round(tong * 10) / 10;
 }
 
-type Quy = {
+export type Quy = {
   ngay: string; cuoiTuan: boolean;
   /** (cũ, giữ tương thích) quỹ ngày = 0 · themPhut = conPhut + daDung · doiSaoPhut = 0 · daDung = phút «Tính phút» đã dùng hôm nay · conPhut = sao tiêu được */
   quyNgayPhut: number; themPhut: number; doiSaoPhut: number; daDung: number; conPhut: number;
@@ -108,7 +109,8 @@ export async function quyHomNay(con: string, now = new Date(), t: Q = q, b0?: Bo
   // lý do khoá cho máy Con: hết giới hạn ngày THẮNG hết sao (có sao hôm nay cũng không chơi được); đang nghỉ CHỈ khi còn sao thật —
   // hết sao thì máy nói «Hết sao rồi» + «Làm nhiệm vụ» (nghỉ xong vẫn không chơi được)
   const gh = gh0.lyDoKhoa === "dang_nghi" && st.hetSao ? { ...gh0, lyDoKhoa: null, cau: null } : gh0;
-  const conPhut = gh.phutToiDa === null ? st.phutCon : Math.max(0, Math.min(st.phutCon, Math.floor(gh.phutToiDa + 1e-6)));
+  // #903: phút chơi được = công thức duy nhất (quy-doi-sao › tinhBoSo) — không tự kẹp ở đây
+  const conPhut = tinhBoSo({ tong: st.phutCon, no: st.no, daChoi: tru, gioiHan: gh }).phutChoiDuoc;
   const hoc = b.lich.hoc ?? null;
   const dangHoc = trongGioHoc(hoc, g.thu, g.phut);
   const phutToiHoc = hoc && hoc.thu.includes(g.thu) && !dangHoc && phutCua(hoc.tu) > g.phut ? phutCua(hoc.tu) - g.phut : null;
@@ -127,16 +129,18 @@ export async function quyHomNay(con: string, now = new Date(), t: Q = q, b0?: Bo
 /** #302: khối `sao` cho máy Con — `phutCon` = phút CHƠI ĐƯỢC (sao tiêu được kẹp theo giới hạn ngày / lượt), `hetSao` = không chơi được nữa
  *  (agent cũ khoá nhóm «Tính phút» theo đúng cờ này), `saoTieuDuoc` = số sao thật. Số dư `sao` / nợ giữ nguyên. Không có giới hạn ⇒ như cũ. */
 export function saoKepGioiHan(qy: Quy) {
-  const st = qy.gioiHan.apDung ? { ...qy.soSao, phutCon: qy.conPhut, hetSao: qy.soSao.hetSao || qy.conPhut <= 0 } : qy.soSao;
+  // #903: mọi số lấy từ BỘ SỐ (lib/bo-so.ts) — `so` là nguồn cho app / agent mới; trường cũ bên cạnh suy ra từ chính `so`:
+  //   sao / saoTieuDuoc = so.sao (sao khả dụng) · phutCon / phutChoiDuoc = so.phutChoiDuoc (đã kẹp giới hạn) · phutChoiHomNay = so.daChoi
+  const so = boSoTuQuy(qy);
+  const st = qy.gioiHan.apDung ? { ...qy.soSao, phutCon: so.phutChoiDuoc, hetSao: so.hetSao || !so.choiDuoc } : qy.soSao;
   const cau = cauSao(st);
-  // #903: sao khả dụng (`sao`/`saoTieuDuoc`) và phút chơi được hôm nay (`phutChoiDuoc` = `phutCon`) khác nhau CHỈ khi giới hạn ngày/lượt kẹp ⇒ câu ghi lý do
-  const kep = qy.gioiHan.apDung && qy.soSao.phutCon > Math.floor(qy.conPhut + 1e-6);
-  return { ...st, saoTieuDuoc: qy.soSao.phutCon, phutChoiDuoc: kep ? Math.floor(qy.conPhut + 1e-6) : qy.soSao.phutCon, saoBiGiu: kep ? qy.soSao.phutCon - Math.floor(qy.conPhut + 1e-6) : 0,
+  const kep = qy.gioiHan.apDung && so.saoBiGiu > 0;
+  return { ...st, saoTieuDuoc: so.sao, phutChoiDuoc: so.phutChoiDuoc, saoBiGiu: kep ? so.saoBiGiu : 0,
     /** #699: phút «Tính phút» đã trừ sao hôm nay (mọi máy của Con, giờ gia đình) — khay Windows «Hôm nay đã chơi N phút · −N sao» đọc số này,
      *  không tự đếm trong bộ nhớ (mất khi dịch vụ khởi động lại, chỉ thấy máy mình, chỉ 8 app) */
-    phutChoiHomNay: qy.phutTruHomNay,
-    cau: qy.gioiHan.lyDoKhoa ? { ...cau, phut: qy.gioiHan.cau ?? cau.phut }
-      : kep && !st.hetSao ? { ...cau, phut: cauConSaoChung(qy.soSao.phutCon, qy.conPhut) } : cau };
+    phutChoiHomNay: so.daChoi,
+    cau: qy.gioiHan.lyDoKhoa ? { ...cau, phut: qy.gioiHan.cau ?? cau.phut } : kep && !st.hetSao ? { ...cau, phut: so.cau.con } : cau,
+    so };
 }
 
 /** #302: khối `gioiHan` gửi máy Con (bỏ phần cấu hình / mô tả chỉ app Ba Mẹ cần). */
@@ -152,7 +156,7 @@ export const gioiHanMay = (g: Quy["gioiHan"]) => ({ apDung: g.apDung, ngayPhut: 
  *  · conNgay = phần còn của giới hạn ngày (làm tròn xuống — đúng số máy Con khoá theo, «Còn N phút hôm nay»).
  *  · gioiHanGoc = giới hạn ngày Ba Mẹ đặt cho thứ hôm nay (giờ gia đình), CHƯA cộng sao cho vay, còn khi «Mở hết» — vạch giới hạn trên biểu đồ tuần.
  *  gioiHanNgay / conNgay = null khi không giới hạn ngày hoặc đang «Mở hết». */
-export const soHomNay = (qy: Quy) => ({ daChoi: qy.phutTruHomNay, gioiHanNgay: qy.gioiHan.ngayPhut, conNgay: nguyen(qy.gioiHan.conNgay),
+export const soHomNay = (qy: Quy) => ({ daChoi: boSoTuQuy(qy).daChoi, gioiHanNgay: qy.gioiHan.ngayPhut, conNgay: nguyen(qy.gioiHan.conNgay),
   gioiHanGoc: (qy.cuoiTuan ? qy.gioiHan.cauHinh.cuoiTuan : qy.gioiHan.cauHinh.ngayThuong) || null });
 
 /** (cũ) «Đổi sao lấy giờ» — đã bỏ (#264: sao chính là phút). Agent / app cũ gọi ⇒ trả thành công mà không trừ gì: phút còn = số sao. */
@@ -181,6 +185,7 @@ export async function gioChoiCua(fam: string, con: string, now = new Date()) {
     gioNgu: b.lich.ngu, gioHoc: b.lich.hoc, homNay: hn,
     // #705: đã chơi / giới hạn hôm nay (đã cộng sao cho vay) / còn — màn Đã dùng, Báo cáo đọc thẳng, không tự tính
     soHomNay: soHomNay(hn),
+    so: boSoTuQuy(hn),   // #903: bộ số duy nhất
     // #302: giới hạn ngày (ngày thường / T7–CN) + mỗi lượt tối đa — 0 = không giới hạn
     ...gioiHanBm(b.cfg),
   };

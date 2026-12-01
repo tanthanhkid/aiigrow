@@ -26,6 +26,19 @@ public static class SaoView
         return p > 0 ? $"còn {p} sao = {p} phút chơi" : "hết sao · còn 0 phút chơi";
     }
 
+    /// <summary>#903: câu «còn» khi biết cả SAO khả dụng lẫn PHÚT chơi được (máy chủ đã kẹp theo giới hạn giờ chơi) — cùng câu với bộ số máy chủ
+    /// (server/lib/quy-doi-sao.ts › tinhBoSo, bảng ca server/lib/test-fixtures/bo-so-ca.json): hai số khác nhau thì ghi lý do, KHÔNG in phút thành sao
+    /// («49 sao» cạnh «còn 38 sao = 38 phút chơi»). <paramref name="sao"/> null (máy chủ cũ) hoặc không bị kẹp ⇒ như câu một tham số «còn N sao = N phút chơi».</summary>
+    /// <param name="theoLuot">giới hạn MỖI LƯỢT chặn trước giới hạn ngày ⇒ «lượt này chơi được…».</param>
+    /// <param name="cauKhoa">câu máy chủ khi đã hết giới hạn ngày / đang nghỉ («Nghỉ một chút · chơi tiếp lúc 15:20») — hiện nguyên văn.</param>
+    public static string ConPhut(int? sao, double? phutCon, bool theoLuot = false, string? cauKhoa = null)
+    {
+        var p = Phut(phutCon);
+        if (sao is not int s || s <= p) return ConPhut(phutCon);
+        if (p > 0) return theoLuot ? $"còn {s} sao · lượt này chơi được {p} phút (theo giới hạn mỗi lượt)" : $"còn {s} sao · hôm nay chơi được {p} phút (theo giới hạn giờ chơi)";
+        return string.IsNullOrWhiteSpace(cauKhoa) ? $"còn {s} sao · chưa chơi tiếp được (theo giới hạn giờ chơi)" : $"còn {s} sao · {cauKhoa}";
+    }
+
     /// <summary>«Còn 18 sao = 18 phút» (dòng ngắn: khay, kết quả lời xin).</summary>
     public static string ConPhutNgan(double? phutCon) { var p = Phut(phutCon); return $"Còn {p} sao = {p} phút"; }
 

@@ -23,7 +23,7 @@ export type Quy = {
 };
 /** GET con/:id/quy */
 /** GET con/:id/quy — 15/11: `sao` = số dư Con thấy (âm được), `soSao` = trạng thái sổ sao (lib/so-sao); `quy.conPhut` = sao tiêu được; `ngoaiLe` luôn []. */
-export type QuyCon = { quy: Quy; sao: number; soSao?: import("./so-sao").SaoCon; ngoaiLe: { id: string; den: string; muc: string | null; nhom: string }[] };
+export type QuyCon = { quy: Quy; sao: number; /** #903: bộ số duy nhất */ so?: import("./quy-doi-sao").BoSo; soSao?: { so?: import("./quy-doi-sao").BoSo; sao?: number; no?: number }; ngoaiLe: { id: string; den: string; muc: string | null; nhom: string }[] };
 /** Nhiệm vụ (GET nhiem-vu) + cột 05/11. */
 export type NhiemVuMoi = { id: string; ten: string; mo_ta: string; nhom: string; diem: number; bang_chung: string; tu_duyet: boolean; giao_cho: string | null;
   bat: boolean; toi_da_ngay: number | null; hinh?: string | null; lap_lai?: string | null; gio_nhac?: string | null; bo?: string | null };

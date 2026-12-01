@@ -10,7 +10,6 @@ import { mauHoSo } from "@/lib/lan-dau";
 import { Avt, BangTruot, BaoLoi, Chu, DauSach, F, Icon, Icon3D, M, Nut, useLam, type TenIcon } from "@/lib/ui";
 import { datKhoaMay } from "@/lib/khoa-may";
 import { tenGoi } from "@/lib/hang-ngay";
-import { cauConSao } from "@/lib/quy-doi-sao";
 
 export type ConNganMay = { id: string; ten: string; avatar: string };
 /** Một Con trong `GET may/:id/con › ds` (mọi Con trong nhà, kèm đã gán vào máy chưa). */
@@ -57,8 +56,6 @@ export const hinhMay = (nen: string, chung = false): TenIcon =>
   nen === "ios" || nen === "ipados" ? "tablet" : nen === "android" ? "dt" : chung ? "may_tinh" : "laptop";
 export const TEN_NEN: Record<string, string> = { windows: "Windows", mac: "Mac", ios: "iPhone / iPad", ipados: "iPad", android: "Android" };
 
-/** «còn 25 sao = 25 phút chơi» (1 sao = 1 phút). Âm ⇒ «đang nợ 20 sao». */
-export const cauSao = (n: number, phutChoi: number = n) => (n < 0 ? `đang nợ ${-n} sao` : cauConSao(n, phutChoi));   // #903: lib/quy-doi-sao
 /** «25 sao» / «−20 sao» (dấu trừ thật U+2212). */
 export const soSao = (n: number) => { const x = Math.round(n) || 0; return `${x < 0 ? "−" : ""}${Math.abs(x)} sao`; };   // làm tròn trước dấu: −0,4 không ra «−0 sao»
 

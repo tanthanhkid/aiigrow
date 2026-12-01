@@ -5,6 +5,7 @@
 //  · «Bị chặn hôm nay»: con xin mà Ba Mẹ chưa trả lời (Trả lời ›) / đã bỏ qua (Chưa cho). #258: bỏ dòng «web người lớn · Grow chặn» (DNS).
 //  · #262: «Giờ học» ⇒ «Không tính phút» (`khongTinhPhut` = phút app / web nhóm Không tính phút; `hoc` giữ cho app cũ, khung luôn null).
 // Chỉ tên app / tên miền + thời lượng — không nội dung (như man-hinh.ts).
+import { boSoTuQuy } from "./bo-so.ts";
 import { one, q } from "./db.ts";
 import { dauNgayUtc, gioDiaPhuong } from "./gio.ts";
 import { chuanMuc } from "./luat-app.ts";
@@ -118,7 +119,8 @@ export async function homNayDung(fam: string, con: string, now = new Date(), o: 
     ten: c?.ten ?? "", ngay,
     // 15/11: conPhut = sao tiêu được (1 sao = 1 phút) · sao = sổ sao (số dư âm được, nợ)
     // #705/#700: daChoi / gioiHanNgay / conNgay = một nguồn với máy Con (quy-gio › soHomNay); daDung (phút đo, số lẻ) giữ cho app cũ
-    choi: { daDung: qy.daDung, tongPhut: qy.tongPhut, conPhut: qy.conPhut, sao: qy.soSao, ...soHomNay(qy) },
+    choi: { daDung: qy.daDung, tongPhut: qy.tongPhut, conPhut: qy.conPhut, sao: qy.soSao, ...soHomNay(qy), so: boSoTuQuy(qy) },
+    so: boSoTuQuy(qy),   // #903: bộ số duy nhất
     khongTinhPhut: { phut: phutHoc },
     /** (cũ) = khongTinhPhut; giờ học đã bỏ (#258) ⇒ khung luôn null */ hoc: { phut: phutHoc, khung: null },
     /** #704: số mục đã dùng cả ngày (danh sách `dung` chỉ gọn 50 dòng mới nhất) */ soDung: tatCa.length,

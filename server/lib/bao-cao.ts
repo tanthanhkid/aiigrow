@@ -2,6 +2,7 @@
 // điểm tiêu theo loại, tỷ lệ duyệt, so tuần trước) với câu chú giải đời thường. Chỉ tên mục + thời lượng, không nội dung.
 // 15/11 (#264–#266): báo cáo theo SAO — sao kiếm / sao vay / sao tiêu (chơi 1 sao = 1 phút + đổi quà) / trả nợ; «ngoại lệ» bỏ (= số lần cho vay).
 // #262: «Giờ học» ⇒ «Không tính phút» (phutKhongTinhPhut / khongTinhPhutTheoNgay; dungNhieu[].nhom tinh_phut | khong_tinh_phut).
+import { boSoTuQuy } from "./bo-so.ts";
 import { one, q } from "./db.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { thamSo } from "./cau-hinh.ts";
@@ -45,7 +46,7 @@ export async function homNay(fam: string, con: string, now = new Date()) {
   const conPhut = tran.conPhut;
   // 15/11: tranNgay (cũ) = phút còn + đã dùng · `quy` (hình dạng cũ, conPhut = sao tiêu được)
   // #700: `phutChoi` = phút đã trừ sao hôm nay (quy-gio › soHomNay — cùng số Trang chủ, Đã dùng, Màn hình, máy Con), không phải phút đo lẻ
-  return { ...vi, phutChoi: tran.quy.phutTruHomNay, tranNgay: tran.quy.tongPhut, quy: tran.quy,
+  return { ...vi, so: boSoTuQuy(tran.quy), phutChoi: tran.quy.phutTruHomNay, tranNgay: tran.quy.tongPhut, quy: tran.quy,
     /** phút giải trí còn được chơi hôm nay theo trần ngày lẫn tuần (đã cộng thêm giờ) — như conNgay/conTuan của xetMoPhien */ conPhut, nhiemVuCho: r.nv_cho, yeuCauCho: demYcCho(r), phieuCho: r.phieu_cho, nhiemVuXong: r.xong,
     homNayConDa: tichCuc,
     /** «≈ X phút chơi»: điểm hiện có đổi được bao nhiêu phút trò chơi (giá gia_game, phần nghìn điểm / phút), không quá phần trần còn lại

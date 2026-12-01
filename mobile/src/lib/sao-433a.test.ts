@@ -15,9 +15,9 @@ test("A5: hoàn tác duyệt khi Con đã tiêu sao ⇒ nói Con đã dùng sao,
 });
 
 test("A12: mất mạng khi đang nợ ⇒ không hiện «vẫn có −15 sao»", () => {
-  assert.equal(cauMatMangTre("Bin", { sao: -15, no: 15, phutCon: 0 }), "Mất mạng rồi — Bin đang nợ Ba Mẹ 15 sao. Bài nộp tự gửi khi có mạng.");
-  assert.equal(cauMatMangTre("Bin", { sao: -5, no: 20, phutCon: 15 }), "Mất mạng rồi — Bin đang nợ Ba Mẹ 20 sao, còn 15 sao để chơi. Bài nộp tự gửi khi có mạng.");
-  assert.equal(cauMatMangTre("Bin", { sao: 30, no: 0, phutCon: 30 }), "Mất mạng rồi — Bin vẫn có 30 sao. Bài nộp tự gửi khi có mạng.");
-  assert.equal(cauMatMangTre("Bin", { sao: 10, no: 20, phutCon: 30 }), "Mất mạng rồi — Bin đang nợ Ba Mẹ 20 sao, còn 30 sao để chơi. Bài nộp tự gửi khi có mạng.");
-  assert.ok(!cauMatMangTre("Bin", { sao: -15, no: 15, phutCon: 0 }).includes("−"));
+  assert.equal(cauMatMangTre("Bin", { sao: 0, no: 15 }), "Mất mạng rồi — Bin đang nợ Ba Mẹ 15 sao. Bài nộp tự gửi khi có mạng.");
+  assert.equal(cauMatMangTre("Bin", { sao: 15, no: 20 }), "Mất mạng rồi — Bin đang nợ Ba Mẹ 20 sao, còn 15 sao để chơi. Bài nộp tự gửi khi có mạng.");
+  assert.equal(cauMatMangTre("Bin", { sao: 30, no: 0 }), "Mất mạng rồi — Bin vẫn có 30 sao. Bài nộp tự gửi khi có mạng.");
+  assert.equal(cauMatMangTre("Bin", { sao: 30, no: 20 }), "Mất mạng rồi — Bin đang nợ Ba Mẹ 20 sao, còn 30 sao để chơi. Bài nộp tự gửi khi có mạng.");
+  assert.ok(!cauMatMangTre("Bin", { sao: 0, no: 15 }).includes("−"));
 });

@@ -11,6 +11,7 @@ import { dauNgayUtc, gioDiaPhuong, laCuoiTuan } from "./gio.ts";
 import { ghiDiem, khoaCon, noCua, saoKhaDung, soDu } from "./vi.ts";
 import { ghiSuKien } from "./nhat-ky.ts";
 import { choVay } from "./so-sao.ts";
+import { boSoCon } from "./bo-so.ts";
 
 // TỪ 05/11 (thiết kế chốt L10): quà đổi bằng sao ⇒ «Đã gửi Ba Mẹ» (phiếu giu = chờ trao) ⇒ Ba Mẹ bấm «Đã trao» (da_trao). Quà «Thêm N phút
 // chơi» (loai phut) trao xong ⇒ N phút cộng vào QUỸ hôm nay (lib/quy-gio.ts). Phiếu AiiCafe + quỹ: NGỪNG PHÁT — API Ba Mẹ / Con không tạo,
@@ -83,7 +84,7 @@ async function soLanThang(t: Q, con: string, qua: string, tz: string, now: Date)
 }
 
 /** Cửa hàng của Con: mọi phần thưởng đang bật (hết tồn kho thì ẩn), kèm «Đủ sao» / «Còn thiếu X sao». `o.anVoucher` (API từ 05/11): bỏ phiếu AiiCafe. */
-export async function cuaHang(con: string, o: { anVoucher?: boolean } = {}) {
+export async function cuaHang(con: string, o: { anVoucher?: boolean } = {}, now = new Date()) {
   const c = await one<{ family_id: string }>(`select family_id from children where id = $1`, [con]);
   if (!c) throw new LoiNghiepVu("khong_thay", "Không thấy hồ sơ Con", 404);
   const du = saoKhaDung(await soDu(con), con);
@@ -96,7 +97,7 @@ export async function cuaHang(con: string, o: { anVoucher?: boolean } = {}) {
     where child_id = $1 and trang_thai = 'giu' and reward_id is not null group by reward_id`, [con]);
   const choTheo = new Map(cho.map((x) => [x.reward_id, new Date(x.created_at).toISOString()]));
   const saoGiu = (await q<{ n: number }>(`select coalesce(sum(diem), 0)::int as n from redemptions where child_id = $1 and trang_thai = 'giu'`, [con]))[0].n;
-  return { soDu: du, sao: du, saoGiu, qua: ds.map((x) => ({ ...x, sao: x.diem, du: du >= x.diem, conThieu: Math.max(0, x.diem - du), choTraoTu: choTheo.get(x.id) ?? null,
+  return { soDu: du, sao: du, saoGiu, so: await boSoCon(con, now), qua: ds.map((x) => ({ ...x, sao: x.diem, du: du >= x.diem, conThieu: Math.max(0, x.diem - du), choTraoTu: choTheo.get(x.id) ?? null,
     moTa: x.mo_ta ?? null, hinh: x.hinh ?? null, menhGia: x.menh_gia, chiCuoiTuan: x.chi_cuoi_tuan, toiDaThang: x.toi_da_thang, tonKho: x.ton_kho })) };
 }
 

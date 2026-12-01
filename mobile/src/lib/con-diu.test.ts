@@ -1,7 +1,8 @@
 // node --test src/lib/con-diu.test.ts — luật thuần phía Con bản «Dịu» (QR ghép máy, lỗi ghép, PIN theo bé, sổ sao 15/11, quà).
 import { test } from "node:test";
+import { docBoSo } from "./quy-doi-sao.ts";
 import assert from "node:assert/strict";
-import { cauNo, cauPhut, cauVay, chuAvt, choTuHoSo, ketQuaPin, loaiLoiGhep, maTuQr, nhanQua, phuQua, quaGanNhat, saoTuMayChu, soSao, soVN, thuGio, tiVong, traNoKhiDuyet, dongLichSu, traNoTuSo } from "./con-diu.ts";
+import { cauNo, cauVay, chuAvt, choTuHoSo, ketQuaPin, loaiLoiGhep, maTuQr, nhanQua, phuQua, quaGanNhat, saoTuMayChu, soSao, soVN, thuGio, tiVong, traNoKhiDuyet, dongLichSu, traNoTuSo } from "./con-diu.ts";
 
 test("QR ghép máy: link cài có mã 6 số / chỉ token gói / 6 số trần / QR lạ", () => {
   assert.deepEqual(maTuQr("https://aiigrow.aiilab.vn/tai?g=abc_123&ma=482913"), { ma: "482913", goi: "abc_123" });
@@ -45,23 +46,24 @@ test("sổ sao 15/11: số âm có dấu − thật, câu phút / nợ, suy từ
   assert.equal(soSao(-20), "\u221220 sao");
   assert.equal(soSao(1020), "1.020 sao");
   assert.equal(soVN(-1020), "\u22121.020");
-  assert.equal(cauPhut(18), "còn 18 sao = 18 phút chơi");
-  assert.equal(cauPhut(-5), "còn 0 sao = 0 phút chơi");
   assert.equal(cauNo(0), null);
   assert.equal(cauNo(20), "Đang nợ Ba Mẹ 20 sao");
   // máy chủ mới
-  const m = saoTuMayChu({ sao: -20, no: 20, phutCon: 0, hetSao: true, mucVay: [10, 15, 30], vayMacDinh: 15 }, { quy: { daDung: 42, khoa: false } });
-  assert.equal(m.sao, 0, "#745: sao khả dụng không âm"); assert.equal(m.no, 20); assert.equal(m.hetSao, true); assert.equal(m.phutHomNay, 42);
+  const m = saoTuMayChu({ sao: -20, no: 20, phutCon: 0, hetSao: true, phutChoiHomNay: 42, mucVay: [10, 15, 30], vayMacDinh: 15 }, { quy: { daDung: 42, khoa: false } });
+  assert.equal(m.sao, 0, "#745: sao khả dụng không âm"); assert.equal(m.no, 20); assert.equal(m.hetSao, true); assert.equal(m.daChoi, 42);
   assert.equal(m.cau.soDu, "0 sao"); assert.equal(m.cau.no, "Đang nợ Ba Mẹ 20 sao"); assert.equal(m.vayMacDinh, 15);
   // vừa vay 30 ở 0 sao: số dư 0, còn 30 phút, chưa hết sao
   const v = saoTuMayChu({ sao: 0, no: 30, phutCon: 30, hetSao: false }, null);
   assert.equal(v.hetSao, false); assert.equal(v.sao, 30, "#812: số to khớp phút chơi sau vay"); assert.equal(v.cau.soDu, "30 sao"); assert.equal(v.cau.phut, "còn 30 sao = 30 phút chơi");
   // còn sao tự kiếm + vay: số to vẫn = phút chơi (sao tiêu được), không lệch dòng phụ
   const v2 = saoTuMayChu({ sao: 20, no: 10, phutCon: 30, saoVayChuaTieu: 10 }, null);
-  assert.deepEqual([v2.sao, v2.phutCon, v2.cau.soDu, v2.cau.phut], [30, 30, "30 sao", "còn 30 sao = 30 phút chơi"]);
-  // máy chủ cũ: không có kid/sao ⇒ sao + conPhut từ kid/quy, không nợ
-  const c = saoTuMayChu(null, { sao: 40, quy: { conPhut: 18, daDung: 42, khoa: true } });
-  assert.deepEqual([c.sao, c.no, c.phutCon, c.hetSao, c.khoa], [40, 0, 18, false, true]);
+  assert.deepEqual([v2.sao, v2.phutChoiDuoc, v2.cau.soDu, v2.cau.phut], [30, 30, "30 sao", "còn 30 sao = 30 phút chơi"]);
+  // không có kid/sao ⇒ bộ số từ kid/quy / kid/nha (`so`); Ba Mẹ khoá lấy ở quy
+  const c = saoTuMayChu(null, { so: docBoSo({ sao: 40, saoTieuDuoc: 40, phutCon: 18 }), sao: 40, quy: { conPhut: 18, daDung: 42, khoa: true } });
+  assert.deepEqual([c.sao, c.no, c.phutChoiDuoc, c.hetSao, c.choiDuoc, c.khoa], [40, 0, 18, false, true, true]);
+  // kid/sao có `so` thì thắng mọi trường cũ đứng cạnh
+  const moi = saoTuMayChu({ so: docBoSo({ sao: 49, saoTieuDuoc: 49, phutCon: 38, phutChoiHomNay: 7 }), sao: 1, phutCon: 2 }, null);
+  assert.deepEqual([moi.sao, moi.phutChoiDuoc, moi.daChoi, moi.cau.phut], [49, 38, 7, "còn 49 sao · hôm nay chơi được 38 phút (theo giới hạn giờ chơi)"]);
   assert.deepEqual(c.mucVay, [10, 15, 30]);
   assert.equal(saoTuMayChu(null, null).hetSao, true);
 });
@@ -79,13 +81,13 @@ test("kid/sao máy chủ mới: lichSu + appHomNay + phutChoiHomNay; thiếu ⇒
     { id: "1", loai: "vay", kieu: "vay", sao: 50, luc: "x", chuThich: "Chọn món bữa tối", tenNguoi: "Mẹ Lan" },
     { id: "2", loai: "tra_no", kieu: "tra_no", sao: -20, luc: "x", chuThich: "Dọn phòng" },
     { id: "3", loai: "choi", kieu: "choi", sao: -20, luc: "x", chuThich: "Chơi Roblox 20 phút" }], appHomNay: [] }, null);
-  assert.equal(m.phutHomNay, 42);
+  assert.equal(m.daChoi, 42);
   assert.deepEqual(m.lichSu!.map(dongLichSu), [
     { chu: "Mẹ Lan cho vay 50 sao · Chọn món bữa tối", so: "\u221250" }, { chu: "Trả nợ 20 sao · Dọn phòng", so: "+20" },
     { chu: "Chơi Roblox 20 phút", so: "\u221220" }]);
   assert.deepEqual(m.appHomNay, []);
   assert.equal(saoTuMayChu({ sao: 3 }, null).lichSu, null);
-  assert.equal(tiVong({ phutCon: 28, phutHomNay: 42 }), 0.4);
+  assert.equal(tiVong({ sao: 28, daChoi: 42 }), 0.4);
 });
 
 test("quà gần nhất + dòng phụ + nhãn điều kiện", () => {
