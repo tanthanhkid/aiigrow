@@ -4,6 +4,7 @@
 //   • mở link ⇒ xem trước (không cần đăng nhập) ⇒ đăng ký bằng link (OTP như đăng ký thường) hoặc đăng nhập rồi «Vào nhà»;
 //   • hoặc đăng ký / đăng nhập bằng đúng SĐT / email được mời ⇒ tự thấy lời mời (GET moi/cho-toi) ⇒ một lệnh «Vào nhà» (POST moi/nhan {id}).
 // Tài khoản đã có nhà vẫn nhận được lời mời (#877): mang Con + máy + dữ liệu theo / bỏ nhà cũ / chỉ rời nếu nhà cũ còn người lớn khác (nhanLoiMoi).
+// #928: hai lựa chọn đổi nhà rút lại được trong 7 ngày; «Không nhận» = từ chối lời mời (tuChoiLoiMoi) — lib/rut-lai-nha.ts.
 // Người tạo nhà (families.chu_id) không bị đổi quyền / mời ra. Mời ra = vai «roi» (giữ tên cho lịch sử «ai duyệt»), xoá mọi phiên.
 import { randomInt } from "node:crypto";
 import { newId, one, q, tx, type Q } from "./db.ts";
@@ -15,6 +16,7 @@ import { damBaoBang, ghiKiemToan } from "./admin.ts";
 import { SCHEMA_TV_TB } from "./schema.ts";
 import { baoThayDoi } from "./cho-thay-doi.ts";
 import { xoaGiaDinhTrongTx } from "./xoa-gia-dinh.ts";
+import { chupTruocMangTheo, ghiRutLai, quetMayMoCoi, tuChoiLoiMoi as tuChoiTrongTx } from "./rut-lai-nha.ts";
 import { bangLog } from "./log-may.ts";
 import { bangMang } from "./dns-gia-dinh.ts";
 import { bangM4b } from "./tuan-thu.ts";
@@ -362,7 +364,8 @@ async function mangTheoSangNha(t: Q, cu: string, moi: string) {
  *   • còn người lớn khác ⇒ chỉ mình rời (Con / máy ở lại; mình là người tạo nhà ⇒ chuyển chủ cho Ba Mẹ còn lại);
  *   • mình là người lớn duy nhất, có Con / máy ⇒ `huong`: «mang_theo» (Con + máy + dữ liệu sang nhà mời) | «bo_nha_cu» (xoá nhà cũ, như xoá gia đình;
  *     còn máy đã ghép thì phải gỡ máy trước); thiếu `huong` ⇒ 409 `can_chon_nha_cu`;
- *   • nhà trống ⇒ xoá nhà trống như trước. */
+ *   • nhà trống ⇒ xoá nhà trống như trước.
+ *  #928: «mang_theo» / «bo_nha_cu» giữ nhà cũ làm vỏ 7 ngày (rút lại được — lib/rut-lai-nha.ts), trả `rutLaiDen`. */
 export async function nhanLoiMoi(bm: BaMe, vao: unknown) {
   await bangTvTb(); await damBaoBang(); await bangLog(); await bangMang(); await bangM4b();     // bảng tạo lười có trước giao dịch (PGlite: không DDL trong tx)
   const b = (vao && typeof vao === "object" ? vao : { ma: vao }) as { ma?: unknown; id?: unknown; huong?: unknown };
@@ -411,24 +414,42 @@ export async function nhanLoiMoi(bm: BaMe, vao: unknown) {
     }
     await t(`update parents set family_id = $2, vai = $3 where id = $1`, [bm.id, m.family_id, quyen]);
     await t(`update loi_moi set dung_luc = now(), dung_boi = $2 where id = $1`, [m.id, bm.id]);
-    if (xuLy === "mang_theo") {
-      await mangTheoSangNha(t, cu, m.family_id);
-      // nhà cũ chỉ còn dòng «roi» / lời mời đã gửi / báo trùng khoá ⇒ xoá, audit giữ mốc 90 ngày
-      await t(`delete from families where id = $1`, [cu]);
-      await ghiKiemToan(null, "xoa_gia_dinh", { soCon: nha.soBe, qua: "nhan_loi_moi", mangTheo: true }, cu, t);
-    } else if (xuLy === "bo") {
-      await xoaGiaDinhTrongTx(t, cu, { qua: "nhan_loi_moi", boNhaCu: true });
+    let rutLaiDen: Date | null = null;
+    if (xuLy === "mang_theo" || xuLy === "bo") {
+      // #928: nhà cũ KHÔNG xoá ngay — ở lại làm vỏ 7 ngày để rút lại được (lib/rut-lai-nha.ts); lời mời nhà cũ còn chờ huỷ (không ai vào vỏ)
+      const chup = xuLy === "mang_theo" ? await chupTruocMangTheo(t, cu, m.family_id, BANG_CHUYEN_NHA) : null;
+      if (xuLy === "mang_theo") await mangTheoSangNha(t, cu, m.family_id);
+      await t(`update loi_moi set huy_luc = now() where family_id = $1 and dung_luc is null and huy_luc is null`, [cu]);
+      rutLaiDen = await ghiRutLai(t, { parent: bm.id, cu, moi: m.family_id, kieu: xuLy, vaiCu: toi.vai, chup });
+      await ghiKiemToan(null, "nhan_loi_moi_doi_nha", { soCon: nha.soBe, kieu: xuLy, rutLaiDen: rutLaiDen.toISOString() }, cu, t);
     } else if (xuLy === "trong") {
       await xoaGiaDinhTrongTx(t, cu, { qua: "nhan_loi_moi" });
     }
     if (xuLy === "roi") await ghiSuKien(cu, "roi_nha", { ten: bm.ten, qua: "nhan_loi_moi", chuMoi }, { nguoi: bm.id }, t);
     await ghiSuKien(m.family_id, "thanh_vien_vao", { ten: bm.ten, vai: quyen, ...(xuLy === "mang_theo" ? { mangTheo: { soBe: nha.soBe, soMay: nha.soMay } } : {}) }, { nguoi: bm.id }, t);
-    return { quyen, vai: quyen === "trong_giup" ? "xem" : "duyet", xuLy, moi: m.family_id, cu: xuLy === "roi" ? cu : null, soBe: xuLy === "mang_theo" ? nha.soBe : 0, soMay: xuLy === "mang_theo" ? nha.soMay : 0 };
+    return { quyen, vai: quyen === "trong_giup" ? "xem" : "duyet", xuLy, moi: m.family_id, cu: xuLy === "roi" ? cu : null, soBe: xuLy === "mang_theo" ? nha.soBe : 0, soMay: xuLy === "mang_theo" ? nha.soMay : 0, rutLaiDen };
   });
   // máy Con vừa đổi nhà ⇒ gõ cửa ngay (agent vẫn kịp theo vòng 60 giây nếu bỏ lỡ)
   await baoThayDoi(kq.moi);
-  if (kq.cu) await baoThayDoi(kq.cu);
-  return { quyen: kq.quyen, vai: kq.vai, ...(kq.xuLy === "mang_theo" ? { mangTheo: { soBe: kq.soBe, soMay: kq.soMay } } : {}) };
+  if (kq.cu) { await baoThayDoi(kq.cu); await quetMayMoCoi([kq.cu]).catch((e) => console.error("quét máy mồ côi nhà cũ lỗi", e)); }
+  return { quyen: kq.quyen, vai: kq.vai, ...(kq.xuLy === "mang_theo" ? { mangTheo: { soBe: kq.soBe, soMay: kq.soMay } } : {}),
+    ...(kq.rutLaiDen ? { rutLaiDen: kq.rutLaiDen.toISOString() } : {}) };
+}
+
+/** POST moi/tu-choi {id | ma} — «Không nhận, ở lại nhà của tôi» (#928): lời mời thôi hiệu lực, nhà mình giữ nguyên. */
+export async function tuChoiLoiMoi(bm: BaMe, vao: unknown) {
+  await bangTvTb();
+  const b = (vao && typeof vao === "object" ? vao : { ma: vao }) as { ma?: unknown; id?: unknown };
+  const theoId = b.id !== undefined && b.id !== null && String(b.id) !== "";
+  await tx(async (t) => {
+    const m = theoId
+      ? (await t<LoiMoi>(`select * from loi_moi where id = $1 and dinh_danh = any($2::text[]) for update`, [String(b.id), await dinhDanhNhanMoi(t, bm)]))[0]
+      : (await t<LoiMoi>(`select * from loi_moi where ma_hash = $1 for update`, [sha(chuanMa(b.ma))]))[0];
+    kiemLoiMoi(m);
+    if (m.family_id === bm.family_id) throw new LoiNghiepVu("da_trong_gia_dinh", "Bạn đã ở trong nhà này rồi", 409);
+    await tuChoiTrongTx(t, m, bm);
+  });
+  return { ok: true };
 }
 
 /** Người khác trong nhà mà `bm` được đổi quyền / mời ra: Ba Mẹ mới làm; không tự đổi mình; không đụng người tạo nhà. */

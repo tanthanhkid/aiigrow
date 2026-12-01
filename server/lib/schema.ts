@@ -608,6 +608,25 @@ export const SCHEMA_TV_TB = [
     created_at timestamptz not null default now(),
     primary key (child_id, ngay)
   )`,
+  // #928 (lib/rut-lai-nha.ts): nhận lời mời «Mang các bé theo» / «Bỏ nhà cũ» rút lại được trong 7 ngày — nhà cũ ở lại làm vỏ tới cho_xoa_den
+  // (cron xoá hẳn), rut_lai_nha giữ bản chụp khoá dòng đã chuyển. Không đặt tên cột family_id (không phải dữ liệu của một nhà để chuyển).
+  `alter table families add column if not exists cho_xoa_den timestamptz`,
+  `create index if not exists families_cho_xoa on families(cho_xoa_den) where cho_xoa_den is not null`,
+  `create table if not exists rut_lai_nha (
+    id text primary key,
+    parent_id text not null references parents(id) on delete cascade,
+    nha_cu text not null,
+    nha_moi text not null,
+    kieu text not null,
+    vai_cu text not null,
+    chup jsonb not null default '{}',
+    tao_luc timestamptz not null default now(),
+    het_luc timestamptz not null,
+    rut_luc timestamptz
+  )`,
+  `create index if not exists rut_lai_nha_nguoi on rut_lai_nha(parent_id, tao_luc desc)`,
+  // «Không nhận, ở lại nhà của tôi» (#928): lời mời bị người được mời từ chối (kèm huy_luc ⇒ link không dùng lại được)
+  `alter table loi_moi add column if not exists tu_choi_luc timestamptz`,
 ];
 
 // ================================================================ S2 «gia đình + chặn» theo thiết kế chốt 05/11 (docs/KE-HOACH-KHOP-THIET-KE-0511.md L4–L8).

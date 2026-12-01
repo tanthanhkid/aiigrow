@@ -43,7 +43,7 @@ export function chiBaMe(bm: { vai: string }, viec = "đổi cài đặt") {
 /** POST mà Người trông giúp được gọi trên /api/m (đường đã tách theo «/»): xem, duyệt, khoá máy — còn lại là đổi cài đặt. */
 export function trongGiupDuoc(p: string[]): boolean {
   const d = p.join("/");
-  if (["dang-xuat", "xoa-tai-khoan", "duyet-hang-loat", "moi/nhan", "thanh-vien/roi-nha"].includes(d)) return true;
+  if (["dang-xuat", "xoa-tai-khoan", "duyet-hang-loat", "moi/nhan", "moi/tu-choi", "moi/rut-lai", "thanh-vien/roi-nha"].includes(d)) return true;
   if (p[0] === "thong-bao" || d === "ho-tro") return true;                                           // thông báo riêng · nhắn hỗ trợ
   if (p[0] === "canh-bao" && p[1] && p[2] === "doc" && p.length === 3) return true;                    // đánh dấu cảnh báo đã đọc
   if (p[0] === "con" && p[1] && p.length === 3 && ["khoa", "loi-khen"].includes(p[2])) return true;   // khoá / mở lại máy · khen khi duyệt
