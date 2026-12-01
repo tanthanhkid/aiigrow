@@ -31,6 +31,7 @@ data class BoSo(
 )
 
 /** Số có dấu chấm nghìn «1.020», dấu trừ U+2212 (như `so()` ở máy chủ; làm tròn nửa lên như Math.round). */
+fun soBo(n: Int): String = soBo(n.toDouble())
 fun soBo(x: Double): String {
     val n = Math.floor(x + 0.5).toLong()
     val s = Math.abs(n).toString().replace(Regex("\\B(?=(\\d{3})+(?!\\d))"), ".")
