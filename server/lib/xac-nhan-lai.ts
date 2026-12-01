@@ -67,7 +67,7 @@ export async function guiMaXacNhan(bm: BaMe, env: Record<string, string | undefi
   const c = await cachXacNhan(bm, env);
   if (!c.ma) throw new LoiNghiepVu("khong_gui_ma", c.google || c.facebook
     ? `Tài khoản này xác nhận bằng ${c.google ? "Google" : "Facebook"} — bấm «Xác nhận bằng ${c.google ? "Google" : "Facebook"}»`
-    : "Chưa gửi được mã về số điện thoại — xác nhận bằng mật khẩu nhé", 409);
+    : `Chưa gửi được mã qua ${p.dinh_danh.includes("@") ? "email" : "số điện thoại"} lúc này — xác nhận bằng mật khẩu nhé`, 409);
   const thu = !thatSu(env);
   const ma = await taoMaXacNhan(p.dinh_danh, async (m) => {
     if (c.ma === "email" && (await guiMail(thuMa(p.dinh_danh, m), env))) return true;

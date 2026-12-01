@@ -20,7 +20,7 @@ import { BangKhoaMay, HangViec, quyenToi, tenGoi, TieuMuc, type ChoDuyetMoi, typ
 import { cauMoTam, conHan, datKhoaMay, moLaiMay } from "@/lib/khoa-may";
 import { cauKhoaMay, mayDangKhoa } from "@/lib/noi-1411";
 import { tieuXin } from "@/lib/hom-nay-xin";
-import { xacNhanTu, XacNhanGo, type BangChung } from "@/lib/xac-nhan-go";
+import { useXacNhanGo, xacNhanTu, XacNhanGo, type BangChung } from "@/lib/xac-nhan-go";
 import {
   appTrenMay, AvtCon, BangKhoaTheoMay, conCuaMay, mayCuaCon, nganTen as ngan, ganBoCon, hinhMay, keDau, laMayChung, laMotCon, MucPhai, SaoNho, TEN_NEN, TheDs, type ConMay, type ConNganMay,
 } from "@/lib/may-nhieu-con";
@@ -45,7 +45,8 @@ export default function AnToanMay() {
   const { d, loi, matMang, tai } = useTai(async () => {
     // coMk: tài khoản Google / Facebook chưa đặt mật khẩu ⇒ gỡ máy dẫn sang «Đặt mật khẩu» thay vì ô mật khẩu (app/dat-mat-khau.tsx)
     // #896: xác nhận gỡ máy theo đúng cách tài khoản đăng nhập (GET toi › xacNhan — lib/xac-nhan-go.tsx)
-    const [quyen, xn] = await Promise.all([quyenToi(), bm.goi<{ baMe: Parameters<typeof xacNhanTu>[0] }>("toi").then((t) => xacNhanTu(t.baMe), () => xacNhanTu({}))]);
+    const [quyen, { xn, dd }] = await Promise.all([quyenToi(), bm.goi<{ baMe: Parameters<typeof xacNhanTu>[0] }>("toi")
+      .then((t) => ({ xn: xacNhanTu(t.baMe), dd: t.baMe.dinhDanh ?? "" }), () => ({ xn: xacNhanTu({}), dd: "" }))]);
     // Máy đã gỡ xong (agent báo đã gỡ / đã xoá hẳn) ⇒ không còn trong gia đình
     const m = await bm.goi<ChiTietTuanThu>(`may/${id}/tuan-thu`).catch((e) => { if (e instanceof LoiApi && e.ma === "khong_thay") return null; throw e; });
     // bé «chính» của máy (bé đang dùng › máy riêng = bé của máy) suy ngay từ tuan-thu ⇒ gọi con/:id SONG SONG với các lời gọi khác
@@ -72,7 +73,7 @@ export default function AnToanMay() {
     const km = m?.khoaMay ?? ctMay?.may.find((x) => x.id === id)?.khoaMay ?? null;
     // #903: bộ số của bé (may/:id/con › ds[] › so; chưa có ⇒ gia-dinh › con[] › so) — cùng số Hôm nay, ví, app Con
     const sao = (cid: string) => { const x = cm?.ds.find((c) => c.id === cid) ?? g.con.find((c) => c.id === cid); return x ? saoTu(x) : null; };
-    return { m, caNha, conDs, cm, ai, ct, xin, app, km, sao, khac: (tt?.ds ?? []).filter((x) => x.id !== id), chu: !xem, xem, xn };
+    return { m, caNha, conDs, cm, ai, ct, xin, app, km, sao, khac: (tt?.ds ?? []).filter((x) => x.id !== id), chu: !xem, xem, xn, dd };
   });
   const [mo, setMo] = useState<"khan" | "go" | "xoa" | "tai_may" | "khoa" | "khoa_be" | null>(null);
   const [phut, setPhut] = useState(30);
@@ -80,7 +81,8 @@ export default function AnToanMay() {
   const { lam, loi: loiLam, dangChay, setLoi } = useLam();
   const { lam: lamGan, loi: loiGan, dangChay: dangGan } = useLam();
   const { bao, noi } = useHoanTac();
-  const dong = () => { setMo(null); setLyDo(""); setLoi(null); };
+  const xnTt = useXacNhanGo();
+  const dong = () => { setMo(null); setLyDo(""); setLoi(null); xnTt.datLai(); };
   // Trang chủ mở thẳng bảng «Mở khẩn cấp» / «Mã mở khi mất mạng» (?mo=khan|offline): Ba Mẹ đang vội, không đi qua thêm màn nào
   // Chỉ đổi state ⇒ chỉnh ngay lúc render (mẫu «điều chỉnh state khi dữ liệu đổi» của React), không setState trong effect; mở MỘT lần khi dữ liệu máy về.
   const [daMoSan, setDaMoSan] = useState(false);
@@ -477,7 +479,7 @@ export default function AnToanMay() {
           ))}
         </TheDs>
         <Chu co={13} mau={M.chu3}>Máy tự gỡ sạch AiiGrow ở lần đồng bộ tới (máy tắt / mất mạng thì chờ tới khi có mạng). Xác nhận lại tài khoản để chắc là Ba Mẹ.</Chu>
-        <XacNhanGo key={`go-${mo === "go"}`} xn={d.xn} chuNut={`Gỡ ${tenNgan} khỏi AiiGrow`} dangChay={dangChay} loi={loiLam} lam={(bc) => goMay(false, bc)} quenMk={() => { dong(); router.push("/quen-mat-khau"); }} />
+        <XacNhanGo xn={d.xn} tt={xnTt} chuNut={`Gỡ ${tenNgan} khỏi AiiGrow`} dangChay={dangChay} loi={loiLam} lam={(bc) => goMay(false, bc)} quenMk={() => { const dd = d.dd; dong(); router.push({ pathname: "/quen-mat-khau", params: /^\d+$/.test(dd) ? { dd } : {} }); }} />
         <View style={{ marginTop: 8 }}><Nut chu="Giữ máy này" loai="vien" rong bam={dong} /></View>
       </BangTruot>
 
@@ -489,7 +491,7 @@ export default function AnToanMay() {
             ? `Máy đã ${NGAY_XOA_HAN} ngày không liên lạc nên chưa nhận được lệnh gỡ. Xoá hẳn thì máy rời danh sách ngay, nhưng nếu AiiGrow vẫn còn trên máy, bạn phải gỡ tại máy (xem «Gỡ tại máy»).`
             : "Máy này chưa đồng bộ lần nào nên không nhận được lệnh gỡ. Xoá hẳn thì máy rời danh sách ngay. Nếu đã lỡ cài AiiGrow trên máy đó, hãy gỡ tại máy (xem «Gỡ tại máy»)."}
         </Chu>
-        <XacNhanGo key={`xoa-${mo === "xoa"}`} xn={d.xn} chuNut="Xoá hẳn" dangChay={dangChay} loi={loiLam} lam={(bc) => goMay(true, bc)} quenMk={() => { dong(); router.push("/quen-mat-khau"); }} />
+        <XacNhanGo xn={d.xn} tt={xnTt} chuNut="Xoá hẳn" dangChay={dangChay} loi={loiLam} lam={(bc) => goMay(true, bc)} quenMk={() => { const dd = d.dd; dong(); router.push({ pathname: "/quen-mat-khau", params: /^\d+$/.test(dd) ? { dd } : {} }); }} />
         <View style={{ marginTop: 8 }}><Nut chu="Xem cách gỡ tại máy" loai="vien" rong bam={() => { dong(); setMo("tai_may"); }} /></View>
         <View style={{ marginTop: 8 }}><Nut chu="Giữ lại" loai="ma" rong bam={dong} /></View>
       </BangTruot>

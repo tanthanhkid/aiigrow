@@ -177,15 +177,19 @@ export async function huyGoMay(bm: BaMe, mayId: string) {
  *    AiiGrow trên máy là dòng mới, KHÔNG nhắc gỡ tại máy.
  *  • máy chưa đồng bộ mà không gửi xoaHan ⇒ 409 can_xoa_han (app hỏi lại Ba Mẹ).
  */
+const loiChuaXoaHan = () => new LoiNghiepVu("chua_duoc_xoa_han",
+  `Máy vẫn còn liên lạc gần đây — hãy chờ máy nhận lệnh gỡ. Lệnh chờ quá ${NGAY_XOA_HAN} ngày mà máy vẫn không liên lạc thì xoá hẳn được.`, 409);
+
 export async function goMayAnToan(bm: BaMe, mayId: string, b: Record<string, unknown> & { xoaHan?: unknown }, now = new Date()) {
   const m = await xacThucChu(bm, mayId, b, "gỡ được máy", async (m) => {
-    if (b.xoaHan !== true && !(await trangThaiGo(m, now)).daDongBo) throw new LoiNghiepVu("can_xoa_han",
+    const t = await trangThaiGo(m, now);
+    if (b.xoaHan !== true && !t.daDongBo) throw new LoiNghiepVu("can_xoa_han",
       "Máy này chưa đồng bộ lần nào nên không nhận được lệnh gỡ. Xác nhận «Xoá hẳn» để bỏ máy khỏi danh sách.", 409);
+    if (b.xoaHan === true && !t.coTheXoaHan) throw loiChuaXoaHan();
   });
   const t = await trangThaiGo(m, now);
   if (b.xoaHan === true) {
-    if (!t.coTheXoaHan) throw new LoiNghiepVu("chua_duoc_xoa_han",
-      `Máy vẫn còn liên lạc gần đây — hãy chờ máy nhận lệnh gỡ. Lệnh chờ quá ${NGAY_XOA_HAN} ngày mà máy vẫn không liên lạc thì xoá hẳn được.`, 409);
+    if (!t.coTheXoaHan) throw loiChuaXoaHan();
     await q(`update lenh_may set trang_thai = 'huy' where device_id = $1 and trang_thai = 'cho'`, [m.id]);
     await q(`delete from devices where id = $1`, [m.id]);
     await ghiSuKien(bm.family_id, "go_may", { ten: m.name, cach: "xoa_han", daDongBo: t.daDongBo, ...(t.banMoi ? { banMoi: t.banMoi.id } : {}) },

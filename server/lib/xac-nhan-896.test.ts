@@ -170,8 +170,8 @@ test("tài khoản email có mật khẩu: production gửi mã qua email thật
     assert.deepEqual(kq, { guiDen: "m***@vidu.vn", kenh: "email" });                                   // không có `ma`
     assert.equal(thu.length, 1); assert.equal(thu[0].den, "mai.ba@vidu.vn");
     const ma = /(\d{6})/.exec(thu[0].text)![1];
-    assert.equal(await xn.xacNhanChinhChu(ba, { ma }, prod), "ma");
-    // Resend từ chối ⇒ 503, mã vừa ghi bị xoá
+    assert.equal(await xn.xacNhanChinhChu(ba, { ma }, prod, now), "ma");
+    // Resend từ chối ⇒ 503, không ghi mã mới
     mail.datFetchMail((async () => new Response("loi", { status: 500 })) as typeof fetch);
     await assert.rejects(xn.guiMaXacNhan(ba, prod, now), (e: any) => e.ma === "otp_chua_mo");
     assert.equal(await one(`select 1 from otp where dinh_danh = 'mai.ba@vidu.vn'`), undefined);
@@ -179,13 +179,20 @@ test("tài khoản email có mật khẩu: production gửi mã qua email thật
     mail.datFetchMail((async () => new Response("{}", { status: 200 })) as typeof fetch);
     await xn.guiMaXacNhan(ba, prod, now);
     await assert.rejects(xn.guiMaXacNhan(ba, prod, now), (e: any) => e.ma === "otp_gui_nhieu");
+    // người ngoài xin mã đăng ký / quên mật khẩu cho email này không ăn vào trần mã xác nhận (bộ đếm riêng)
+    const { guiOtp } = await import("./auth.ts");
+    const mai2 = await taoNha("Mai2");
+    await q(`update parents set dinh_danh = 'mai2@vidu.vn', pass_hash = $2 where id = $1`, [mai2.bm, await bamMatKhau("matkhau123")]);
+    for (let i = 0; i < 3; i++) await guiOtp("mai2@vidu.vn", "dang_ky", `ip${i}`, now).catch(() => undefined);
+    const ba2 = (await baMeTuToken(await taoPhien(mai2.bm)))!;
+    assert.deepEqual(await xn.guiMaXacNhan(ba2, prod, now), { guiDen: "m***@vidu.vn", kenh: "email" });
   } finally { mail.datFetchMail(null); }
 
   // SĐT ở production: chưa có SMS ⇒ không có cách mã, gửi mã báo rõ dùng mật khẩu
   const sdt = await nhaSdt("0912000896");
   const baSdt = (await baMeTuToken(sdt.tok))!;
   assert.equal((await xn.cachXacNhan(baSdt, prod)).ma, null);
-  await assert.rejects(xn.guiMaXacNhan(baSdt, prod), (e: any) => e.ma === "khong_gui_ma" && /mật khẩu/.test(e.message));
+  await assert.rejects(xn.guiMaXacNhan(baSdt, prod, Date.UTC(2026, 11, 1, 3, 0)), (e: any) => e.ma === "khong_gui_ma" && /số điện thoại.*mật khẩu/.test(e.message));
 });
 
 test("tài khoản SĐT có mật khẩu đã gắn Google: xác nhận được bằng mật khẩu, mã, hoặc Google đã gắn", async () => {

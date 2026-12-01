@@ -19,29 +19,41 @@ export const xacNhanTu = (b: { coMatKhau?: boolean; dinhDanh?: string; laFaceboo
 
 const tenKenh = (x: XacNhan) => (x.ma === "email" ? "email" : "số điện thoại");
 
-export function XacNhanGo({ xn, chuNut, dangChay, loi, lam, quenMk }: {
-  xn: XacNhan; chuNut: string; dangChay: boolean; loi: string | null;
+type Gui = { guiDen: string; ma?: string };
+/** Trạng thái phần xác nhận — giữ ở MÀN (dùng chung cho bảng Gỡ và Xoá hẳn): chuyển bảng (máy chưa đồng bộ ⇒ «Xoá hẳn») không mất mật khẩu đã
+ *  gõ / mã đã gửi. `datLai()` khi đóng bảng. */
+export function useXacNhanGo() {
+  const [cach, setCach] = useState<"mk" | "ma" | null>(null);
+  const [mk, setMk] = useState("");
+  const [ma, setMa] = useState("");
+  const [gui, setGui] = useState<Gui | null>(null);
+  return { cach, setCach, mk, setMk, ma, setMa, gui, setGui, datLai: () => { setCach(null); setMk(""); setMa(""); setGui(null); } };
+}
+export type TrangThaiXn = ReturnType<typeof useXacNhanGo>;
+
+export function XacNhanGo({ xn, tt, chuNut, dangChay, loi, lam, quenMk }: {
+  xn: XacNhan; tt: TrangThaiXn; chuNut: string; dangChay: boolean; loi: string | null;
   /** gửi lệnh với bằng chứng đã có */ lam: (bc: BangChung) => void;
   /** tài khoản có mật khẩu nhưng không nhận mã được (SĐT chưa có tin nhắn) ⇒ sang «Quên mật khẩu» */ quenMk: () => void;
 }) {
   const co = useCoMxh();
   const mxh = (["google", "facebook"] as const).filter((n) => xn[n] && co[n]);
-  const [cach, setCach] = useState<"mk" | "ma">(xn.matKhau || !xn.ma ? "mk" : "ma");
-  const [mk, setMk] = useState("");
-  const [ma, setMa] = useState("");
-  const [gui, setGui] = useState<{ guiDen: string; ma?: string } | null>(null);
+  const cach = tt.cach ?? (xn.matKhau || !xn.ma ? "mk" : "ma");
+  const { mk, setMk, ma, setMa, gui, setGui } = tt;
   const [dangGui, setDangGui] = useState(false);
   const [loiGui, setLoiGui] = useState<string | null>(null);
   const [loiMxh, setLoiMxh] = useState<string | null>(null);
+  const nop = (bc: BangChung) => { setLoiMxh(null); setLoiGui(null); lam(bc); };
+  const tenTk = xn.den && xn.den !== "Facebook" ? `Tài khoản ${xn.den}` : "Tài khoản này";
   const guiMa = async () => {
     setDangGui(true); setLoiGui(null);
-    try { setGui(await bm.goi<{ guiDen: string; ma?: string }>("xac-nhan/gui-ma", {})); setMa(""); }
+    try { setGui(await bm.goi<Gui>("xac-nhan/gui-ma", {})); setMa(""); }
     catch (e) { setLoiGui(e instanceof Error ? e.message : "Chưa gửi được mã — thử lại"); }
     finally { setDangGui(false); }
   };
   const nutMxh = mxh.map((n) => (
     <View key={n} style={{ marginTop: 8 }}>
-      <NutMxhThat loai={n} chu={`Xác nhận bằng ${n === "google" ? "Google" : "Facebook"}`} bao={setLoiMxh} khiCo={async (t) => { setLoiMxh(null); lam(t); }} />
+      <NutMxhThat loai={n} chu={`Xác nhận bằng ${n === "google" ? "Google" : "Facebook"}`} bao={setLoiMxh} khiCo={async (t) => nop(t)} />
     </View>
   ));
   const tenMxh = xn.google ? "Google" : "Facebook";
@@ -49,9 +61,16 @@ export function XacNhanGo({ xn, chuNut, dangChay, loi, lam, quenMk }: {
   // ---- không mật khẩu, đăng nhập bằng Google / Facebook
   if (!xn.matKhau && (xn.google || xn.facebook)) return (
     <View style={{ marginTop: 12 }}>
-      <Chu co={13} mau={M.chu3}>{`Tài khoản ${xn.den} đăng nhập bằng ${tenMxh}. Đăng nhập lại ${tenMxh} để xác nhận là Ba Mẹ — không cần mật khẩu.`}</Chu>
+      <Chu co={13} mau={M.chu3}>{`${tenTk} đăng nhập bằng ${tenMxh}. Đăng nhập lại ${tenMxh} để xác nhận là Ba Mẹ — không cần mật khẩu.`}</Chu>
       {co.san && !mxh.length ? <Bao loai="canh" tieu="Chưa xác nhận được" loi={`Đăng nhập ${tenMxh} đang tắt — thử lại sau.`} /> : nutMxh}
       <BaoLoi loi={loiMxh ?? loi} />
+    </View>
+  );
+
+  // ---- chưa có cách nào dùng được lúc này (vd đăng nhập Google đang tắt phía máy chủ)
+  if (!xn.matKhau && !xn.ma && !xn.google && !xn.facebook) return (
+    <View style={{ marginTop: 12 }}>
+      <Bao loai="canh" tieu="Chưa xác nhận được" loi={`${tenTk} chưa có cách xác nhận dùng được lúc này — thử lại sau ít phút hoặc nhờ hỗ trợ AiiGrow.`} />
     </View>
   );
 
@@ -63,8 +82,8 @@ export function XacNhanGo({ xn, chuNut, dangChay, loi, lam, quenMk }: {
           <Chu co={13} mau={M.chu3}>{`Đã gửi mã 6 số tới ${gui.guiDen}. Mã dùng trong 10 phút.`}</Chu>
           {gui.ma ? <Bao loai="canh" tieu={`Bản thử: mã là ${gui.ma}`} loi="Chưa có kênh gửi tin nhắn thật — mã hiện ở đây để dùng thử." /> : null}
           <ONhap nhan="Mã 6 số" value={ma} onChangeText={(t) => setMa(t.replace(/\D/g, "").slice(0, 6))} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" placeholder="••••••" />
-          <BaoLoi loi={loi ?? loiGui} />
-          <Nut chu={chuNut} loai="huy" rong dangChay={dangChay} tat={ma.length !== 6} bam={() => lam({ ma })} />
+          <BaoLoi loi={loiGui ?? loi} />
+          <Nut chu={chuNut} loai="huy" rong dangChay={dangChay} tat={ma.length !== 6} bam={() => nop({ ma })} />
           <Pressable onPress={guiMa} disabled={dangGui} accessibilityRole="link" style={{ minHeight: 44, justifyContent: "center" }}>
             <Chu kieu="rat" co={14} mau={M.chinhInk}>{dangGui ? "Đang gửi…" : "Gửi lại mã"}</Chu>
           </Pressable>
@@ -77,7 +96,7 @@ export function XacNhanGo({ xn, chuNut, dangChay, loi, lam, quenMk }: {
         </>
       )}
       {xn.matKhau ? (
-        <Pressable onPress={() => setCach("mk")} accessibilityRole="link" style={{ minHeight: 44, justifyContent: "center" }}>
+        <Pressable onPress={() => tt.setCach("mk")} accessibilityRole="link" style={{ minHeight: 44, justifyContent: "center" }}>
           <Chu kieu="rat" co={14} mau={M.chinhInk}>Nhập mật khẩu thay cho mã</Chu>
         </Pressable>
       ) : null}
@@ -88,11 +107,11 @@ export function XacNhanGo({ xn, chuNut, dangChay, loi, lam, quenMk }: {
   return (
     <View style={{ marginTop: 12 }}>
       <ONhap nhan={`Mật khẩu đăng nhập AiiGrow của tài khoản ${xn.den || "này"}`} value={mk} onChangeText={setMk} secureTextEntry autoCapitalize="none" placeholder="••••••••" />
-      <Pressable onPress={() => { if (xn.ma) { setCach("ma"); if (!gui) guiMa(); } else quenMk(); }} accessibilityRole="link" style={{ minHeight: 44, justifyContent: "center" }}>
+      <Pressable onPress={() => { if (xn.ma) { tt.setCach("ma"); if (!gui) guiMa(); } else quenMk(); }} accessibilityRole="link" style={{ minHeight: 44, justifyContent: "center" }}>
         <Chu kieu="rat" co={14} mau={M.chinhInk}>{xn.ma ? `Quên mật khẩu? Nhận mã qua ${tenKenh(xn)}` : "Quên mật khẩu? Nhận mã để đặt mật khẩu mới"}</Chu>
       </Pressable>
       <BaoLoi loi={loiMxh ?? loi} />
-      <Nut chu={chuNut} loai="huy" rong dangChay={dangChay} tat={mk.length < 1} bam={() => lam({ matKhau: mk })} />
+      <Nut chu={chuNut} loai="huy" rong dangChay={dangChay} tat={mk.length < 1} bam={() => nop({ matKhau: mk })} />
       {nutMxh.length ? <Chu co={13} mau={M.chu3} style={{ marginTop: 10, textAlign: "center" }}>hoặc</Chu> : null}
       {nutMxh}
     </View>
