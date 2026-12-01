@@ -775,7 +775,9 @@ internal sealed class TrayContext : ApplicationContext
         _thayBanMoiLuc ??= bay;
         // #777: hộp chặn / lớp mờ / hộp báo không giữ khay cũ (trước đây hộp kẹt làm khay bản cũ chạy mãi, bản vá khay không có hiệu lực);
         // hộp bé đang nhập dở được chờ tối đa ChayLaiKhay.ChoToiDa
-        var hop = Application.OpenForms.Cast<Form>().Where(f => f.Visible && !ReferenceEquals(f, _app)).Select(f => f.GetType().Name).ToList();
+        // hộp chặn đang gửi / chờ lời xin của bé giữ khay như hộp đang nhập (chạy lại giữa chừng là mất lời xin)
+        var hop = Application.OpenForms.Cast<Form>().Where(f => f.Visible && !ReferenceEquals(f, _app))
+            .Select(f => f is BlockedForm { DangChoBaMe: true } ? "BlockedForm:cho" : f.GetType().Name).ToList();
         if (ChayLaiKhay.CoHopGiu(hop)) _hopGiuLuc ??= bay; else _hopGiuLuc = null;
         var moc = _hopGiuLuc is { } h && h > _thayBanMoiLuc.Value ? h : _thayBanMoiLuc.Value;   // hộp vừa mở vẫn được chờ đủ ChoToiDa
         if (!ChayLaiKhay.Duoc(hop, bay - moc, _state.Locked)) return;

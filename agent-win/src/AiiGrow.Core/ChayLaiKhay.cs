@@ -18,7 +18,6 @@ public static class ChayLaiKhay
     };
 
     /// <param name="hopDangHien">Tên lớp các cửa sổ đang hiện (trừ app chính của khay — app chính được mở lại đúng mục sau khi chạy lại).</param>
-    /// <param name="daCho">Đã thấy bản mới bao lâu.</param>
     /// <param name="daCho">Đã chờ bao lâu — tính từ mốc MUỘN hơn giữa lúc thấy bản mới và lúc hộp giữ khay đầu tiên hiện (hộp vừa mở luôn có đủ thời gian).</param>
     /// <param name="khoa">Máy đang khoá: KHÔNG chạy lại (khay mới cần vài giây mới dựng lại màn khoá — bé dùng được màn hình trong lúc đó); chờ mở khoá.
     /// Màn «Hết sao / Nghỉ một chút» (LockForm chỉ báo, máy không khoá) đi theo hạn ChoToiDa như hộp khác.</param>

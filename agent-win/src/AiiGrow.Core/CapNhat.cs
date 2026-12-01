@@ -71,6 +71,12 @@ public static class CapNhatMay
 {
     /// <summary>#854: tham số chạy thử của AiiGrow.Service.exe — in số bản rồi thoát, không dựng dịch vụ (Program.cs của dịch vụ).</summary>
     public const string ThamSoKiemBan = "--kiem-ban";
+    /// <summary>Bản đầu tiên của dịch vụ hiểu <see cref="ThamSoKiemBan"/>. Bản cũ hơn bỏ qua tham số và chạy CẢ dịch vụ như ứng dụng dòng lệnh ⇒ không chạy thử
+    /// (đường khôi phục chép lại exe bản cũ).</summary>
+    public static readonly Version BanCoKiemBan = new(0, 2, 45);
+
+    /// <summary>Exe dịch vụ bản <paramref name="ban"/> chạy thử được bằng <see cref="ThamSoKiemBan"/> không (bản không đọc được ⇒ không).</summary>
+    public static bool ChayThuDuoc(Version? ban) => ban != null && ban >= BanCoKiemBan;
 
     /// <summary>#854: số lần nhờ SCM chạy dịch vụ bản mới (mỗi lần chờ tới khi Running hoặc hết hạn) trước khi coi là hỏng và khôi phục.</summary>
     public const int SoLanChayDichVu = 2;

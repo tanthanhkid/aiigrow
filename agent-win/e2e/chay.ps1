@@ -477,7 +477,7 @@ KichBan 'KB4' 'Chặn thật: AppLocker + web (Theo danh sách — danh sách tr
   Copy-Item (Join-Path $env:WINDIR 'System32\notepad.exe') $BoCaiGia -Force
   $qb = Cho { $x = QuyetDinh $BoCaiBan; if ($x -eq 'Allowed') { $x } } 150 5
   $qbg = QuyetDinh $BoCaiGia
-  Dat '4.18' 'TK bé: bộ cài AiiGrow (tên biến thể) chạy được theo băm, tệp giả cùng tên bị chặn' ($qb -eq 'Allowed' -and $qbg -like 'Denied*') ("«AiiGrow-Setup (1).exe»: {0} · notepad đổi tên: {1}" -f (QuyetDinh $BoCaiBan), $qbg)
+  Dat '4.18' 'TK bé, lớp AppLocker: bản sao bộ cài AiiGrow (tên khác, ngoài thư mục cài) được cho theo băm, tệp giả cùng tên bị chặn' ($qb -eq 'Allowed' -and $qbg -like 'Denied*') ("«AiiGrow-Setup (1).exe»: {0} · notepad đổi tên: {1}" -f (QuyetDinh $BoCaiBan), $qbg)
   # tên nhà phát hành / sản phẩm AiiGrow ghim (agent-win/src/AiiGrow.Core/TrinhDuyetLoc.cs) phải khớp chữ ký thật của bản trên máy
   $ky = @()
   $okKy = $true
@@ -691,6 +691,7 @@ KichBan 'KB7b' "Tự cập nhật qua ban-moi lên $BanMoi2" {
   if ((BanDichVu) -eq $BanMoi2) { Bo '7b' 'Tự cập nhật' "máy đã là $BanMoi2 (KB8 không lỗi như dự kiến)"; return }
   $m = @{ version = $BanMoi2; url = "https://127.0.0.1:$CONG_TEP/$($Chung.TenTepMoi2)"; sha256 = $Chung.ShaMoi2 }
   [void](Invoke-WebRequest -UseBasicParsing "$MayChu/__e2e/manifest" -Method Post -ContentType 'application/json' -Body (ConvertTo-Json $m -Compress))
+  $ilTruoc = if (Test-Path (Join-Path $DataDir 'install.log')) { @(Get-Content (Join-Path $DataDir 'install.log') -Encoding UTF8).Count } else { 0 }   # 7.11 chỉ xét dòng của lượt này (KB8 cố ý hỏng cùng bản)
   Restart-Service $Svc -Force   # UpdateWorker hỏi ban-moi 2 phút sau khi dịch vụ chạy
   $t = Get-Date
   $ok = Cho { (BanDichVu) -eq $BanMoi2 -and (DangChay) } 480 10
@@ -704,7 +705,7 @@ KichBan 'KB7b' "Tự cập nhật qua ban-moi lên $BanMoi2" {
   Dat '7.10' 'Recovery bật sau tự cập nhật' $rc.Ok ($rc.Text -replace "`n", ' ' -replace '\s+', ' ')
   # 7.11 — #854: bộ cập nhật chạy thử exe dịch vụ mới trước khi SCM bật, không khôi phục bản cũ; install.log ghi thời gian từng bước (chẩn đoán máy chậm)
   $il = Join-Path $DataDir 'install.log'
-  $dong = if (Test-Path $il) { @(Get-Content $il -Encoding UTF8 | Where-Object { $_ -match 'chạy thử dịch vụ mới mất|chờ dịch vụ Running|khôi phục bản cũ' }) } else { @() }
+  $dong = if (Test-Path $il) { @(Get-Content $il -Encoding UTF8 | Select-Object -Skip $ilTruoc | Where-Object { $_ -match 'chạy thử dịch vụ mới mất|chờ dịch vụ Running|khôi phục bản cũ' }) } else { @() }
   $thu = @($dong | Where-Object { $_ -match 'chạy thử dịch vụ mới mất' -and $_ -match [regex]::Escape($BanMoi2) })   # dòng của chính lượt lên $BanMoi2 (in bản exe mới)
   $khoiPhuc = @($dong | Where-Object { $_ -match 'khôi phục bản cũ' -and $_ -match [regex]::Escape($BanMoi2) })
   Dat '7.11' 'Cập nhật: chạy thử exe mới rồi mới bật dịch vụ, không khôi phục' ($thu.Count -gt 0 -and $khoiPhuc.Count -eq 0) (($dong | Select-Object -Last 4) -join ' | ')

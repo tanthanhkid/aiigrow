@@ -172,6 +172,13 @@ public class CapNhatMayTests : IDisposable
         Assert.Contains("chay", loi.Buoc);
     }
 
+    [Theory]
+    [InlineData("0.2.44", false)]   // bản cũ không hiểu --kiem-ban: chạy thử là chạy cả dịch vụ như ứng dụng dòng lệnh
+    [InlineData("0.2.45", true)]
+    [InlineData("9.9.9", true)]
+    [InlineData(null, false)]
+    public void ChayThu_ChiBanHieuThamSo(string? ban, bool duoc) => Assert.Equal(duoc, CapNhatMay.ChayThuDuoc(ban == null ? null : Version.Parse(ban)));
+
     private sealed class LoiLamNong : ICapNhatOps
     {
         public List<string> Buoc = new();

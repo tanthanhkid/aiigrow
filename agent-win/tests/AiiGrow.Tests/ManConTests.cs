@@ -301,6 +301,8 @@ public class ManConTests
         // mục «www.youtube.com» chỉ phủ youtube.com, không nới sang m.youtube.com (cùng cách khớp với dịch vụ) ⇒ hộp m.youtube.com giữ
         Assert.True(HL(web: true, muc: "m.youtube.com", webCho: new[] { "www.youtube.com" }));
         Assert.False(HL(web: true, muc: "youtube.com", webCho: new[] { "www.youtube.com" }));
+        // hộp mang mục chặn google.com, Ba Mẹ cho mail.google.com (trang bé đang xem) ⇒ đóng
+        Assert.False(HL(web: true, muc: "google.com", webCho: new[] { "mail.google.com" }));
         // bé đã gửi lời xin: hộp tự báo «Ba Mẹ đã cho» — không đóng ngang
         Assert.True(HL(web: true, muc: "tiktok.com", cho: true, webCho: new[] { "tiktok.com" }));
     }
@@ -336,5 +338,7 @@ public class ManConTests
         Assert.True(ChayLaiKhay.Duoc(new[] { "LockForm" }, ChayLaiKhay.ChoToiDa));
         Assert.True(ChayLaiKhay.CoHopGiu(new[] { "BlockedForm", "XinVayForm" }));
         Assert.False(ChayLaiKhay.CoHopGiu(new[] { "BlockedForm", "ManPhu" }));
+        Assert.True(ChayLaiKhay.CoHopGiu(new[] { "BlockedForm:cho" }));   // hộp chặn đang gửi / chờ lời xin
+        Assert.False(ChayLaiKhay.Duoc(new[] { "BlockedForm:cho" }, TimeSpan.FromMinutes(1)));
     }
 }

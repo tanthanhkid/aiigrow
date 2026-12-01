@@ -35,6 +35,8 @@ public static class ManChanView
             var m = muc.Trim().ToLowerInvariant();
             // Ba Mẹ đã cho trang này — và không có mục chặn nào cụ thể hơn mục cho (trình duyệt theo mục cụ thể nhất)
             if (DoKhop(m, webCho) > DoKhop(m, webChan)) return false;
+            // hộp mang MỤC CHẶN (google.com) chứ không phải trang bé đang xem (mail.google.com): Ba Mẹ cho một trang con của mục đó ⇒ coi là đã cho
+            if (webCho.Any(c => (c ?? "").Trim().ToLowerInvariant().TrimStart('*', '.').EndsWith("." + m, StringComparison.Ordinal))) return false;
         }
         return true;
     }

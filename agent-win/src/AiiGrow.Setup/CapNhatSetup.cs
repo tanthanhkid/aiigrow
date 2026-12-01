@@ -97,6 +97,8 @@ internal static class CapNhatSetup
         public void LamNong(string thuMucCai)
         {
             var exe = Path.Combine(thuMucCai, Paths.ServiceExeName);
+            var ban = CapNhat.DocBan(FileVersionInfo.GetVersionInfo(exe).ProductVersion);
+            if (!CapNhatMay.ChayThuDuoc(ban)) { Program.WriteLog($"Cập nhật: bỏ chạy thử — dịch vụ bản {ban?.ToString(3) ?? "?"} chưa hiểu {CapNhatMay.ThamSoKiemBan}"); return; }
             var dongHo = Stopwatch.StartNew();
             var r = Shell.Run(exe, new[] { CapNhatMay.ThamSoKiemBan }, (int)LuatThuCapNhat.ChoLamNong.TotalMilliseconds);
             Program.WriteLog($"Cập nhật: chạy thử dịch vụ mới mất {dongHo.Elapsed.TotalSeconds:0.0} giây (mã {r.ExitCode}, bản {r.Output.Trim()})");
