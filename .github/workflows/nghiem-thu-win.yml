@@ -1,0 +1,139 @@
+name: nghiem-thu-win
+
+# Nghiệm thu tự động #777 + #741 trên runner Windows (tools/nghiem-thu-win/nghiem-thu.ps1): bé có phiên đăng nhập THẬT (tài khoản chuẩn, Remote
+# Desktop vòng lặp 127.0.0.2), cài BẢN PHÁT HÀNH THẬT (bộ cài công khai ở tanthanhkid/aiigrow-tai) rồi tự cập nhật lên bản build từ mã nguồn (9.9.9).
+#   #777 — khay trong phiên bé chạy lại bằng bản mới ≤30 giây sau khi dịch vụ mới chạy, khay cũ thoát (có / không có hộp chặn đang mở)
+#   #741 — Edge «Theo danh sách» mở trang bị chặn ⇒ tab chuyển sang <máy chủ>/trang-chan?trang=…; «Xin Ba Mẹ mở» ⇒ lời xin mo_web tới máy chủ
+# Kết quả ĐẠT / ĐỎ / BỎ ở Summary từng job; log + ảnh màn hình ở artifact nghiem-thu-<bản>-<hop>. Không required, không phát bản.
+# Chạy lại (sau khi merge): gh workflow run nghiem-thu-win -R tanthanhkid/aiigrow [-f ban_cu=0.2.47]
+on:
+  workflow_dispatch:
+    inputs:
+      ban_cu:
+        description: 'Bản phát hành thật cài trước (bỏ trống = 0.2.46 và 0.2.47)'
+        required: false
+        default: ''
+  pull_request:
+    paths:
+      - '.github/workflows/nghiem-thu-win.yml'
+      - 'tools/nghiem-thu-win/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nghiem-thu-win-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  BAN_MOI: '9.9.9'
+
+jobs:
+  build-moi:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73  # v6
+        id: dotnet
+        with:
+          dotnet-version: '8.0.x'
+      - name: Cache NuGet
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-win-build-${{ steps.dotnet.outputs.dotnet-version }}-${{ hashFiles('agent-win/**/*.csproj') }}
+          restore-keys: nuget-win-build-
+      - name: Đặt số bản thử (chỉ trong job, không commit)
+        shell: bash
+        run: sed -i -E "s#<Version>[^<]*</Version>#<Version>${BAN_MOI}</Version>#" agent-win/Directory.Build.props && grep Version agent-win/Directory.Build.props
+      - name: Build bộ cài một tệp (như agent-win.yml)
+        shell: bash
+        run: |
+          mkdir -p "$HOME/shim"
+          printf '#!/usr/bin/env bash\nshift 2\nexec sha256sum "$@"\n' > "$HOME/shim/shasum"
+          chmod +x "$HOME/shim/shasum"
+          PATH="$HOME/shim:$PATH" agent-win/build-mot-file.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: nghiem-thu-setup-moi
+          path: agent-win/ra/AiiGrow-Setup.exe
+          if-no-files-found: error
+          retention-days: 3
+
+  ma-tran:
+    runs-on: ubuntu-latest
+    outputs:
+      ds: ${{ steps.ds.outputs.ds }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - name: Cú pháp PowerShell (lỗi cú pháp ⇒ dừng sớm, không tốn runner Windows)
+        shell: pwsh
+        run: |
+          $t = $null; $e = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile("$PWD/tools/nghiem-thu-win/nghiem-thu.ps1", [ref]$t, [ref]$e)
+          $e | ForEach-Object { Write-Host "::error file=tools/nghiem-thu-win/nghiem-thu.ps1,line=$($_.Extent.StartLineNumber)::$($_.Message)" }
+          exit $e.Count
+      - id: ds
+        env:
+          BAN: ${{ github.event.inputs.ban_cu }}
+        run: |
+          if [ -n "$BAN" ]; then
+            [[ "$BAN" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::ban_cu phải dạng X.Y.Z"; exit 1; }
+            b="[\"$BAN\"]"
+          else b='["0.2.46","0.2.47"]'; fi
+          echo "ds=$b" >> "$GITHUB_OUTPUT"
+
+  nghiem-thu:
+    needs: [build-moi, ma-tran]
+    runs-on: windows-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        ban_cu: ${{ fromJSON(needs.ma-tran.outputs.ds) }}
+        hop: [co, khong]
+    name: nghiem-thu (${{ matrix.ban_cu }} → 9.9.9, hộp ${{ matrix.hop }})
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8
+        with:
+          name: nghiem-thu-setup-moi
+          path: nt-bin/moi
+      - name: Tải bộ cài bản phát hành thật ${{ matrix.ban_cu }} (công khai)
+        shell: bash
+        run: |
+          mkdir -p nt-bin/cu
+          curl -fsSL --retry 3 -o "nt-bin/cu/AiiGrow-Setup-${{ matrix.ban_cu }}.exe" \
+            "https://github.com/tanthanhkid/aiigrow-tai/releases/download/v${{ matrix.ban_cu }}/AiiGrow-Setup-${{ matrix.ban_cu }}.exe"
+          sha256sum nt-bin/cu/*.exe nt-bin/moi/*.exe
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6
+        with:
+          version: 10
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: server/pnpm-lock.yaml
+      - name: pnpm install (server)
+        working-directory: server
+        run: pnpm install --frozen-lockfile
+      - name: Nghiệm thu ${{ matrix.ban_cu }} → 9.9.9 (hộp ${{ matrix.hop }})
+        shell: powershell
+        run: >-
+          & "$env:GITHUB_WORKSPACE\tools\nghiem-thu-win\nghiem-thu.ps1"
+          -SetupCu "$env:GITHUB_WORKSPACE\nt-bin\cu\AiiGrow-Setup-${{ matrix.ban_cu }}.exe" -BanCu "${{ matrix.ban_cu }}"
+          -SetupMoi "$env:GITHUB_WORKSPACE\nt-bin\moi\AiiGrow-Setup.exe" -BanMoi "$env:BAN_MOI"
+          ${{ matrix.hop == 'co' && '-CoHop' || '' }}
+          -DoiChung:([version]'${{ matrix.ban_cu }}' -lt [version]'0.2.47')
+          -ThuMucLog "$env:GITHUB_WORKSPACE\nghiem-thu-logs";
+          exit $LASTEXITCODE
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: nghiem-thu-${{ matrix.ban_cu }}-hop-${{ matrix.hop }}
+          path: nghiem-thu-logs
+          if-no-files-found: warn
+          retention-days: 14
