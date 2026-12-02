@@ -73,7 +73,7 @@ export default function VaoNha() {
   const moHoi = (mo: boolean) => { setLoi(null); setHoi(mo); };
   const bamChinh = () => (khongNhan ? tuChoi() : canChon ? moHoi(true) : vao());
   // «Nhà Mẹ Lan» ⇒ «Mẹ Lan» để câu «Người trong nhà Mẹ Lan…» không lặp chữ «nhà»
-  const tenNhaMoi = (x.tenGiaDinh || "").replace(/^nhà\s+/i, "") || ai;
+  const tenNhaMoi = (x.tenGiaDinh || "").normalize("NFC").replace(/^nhà\s+/i, "") || ai;
   const viec: [TenIcon, string][] = x.quyen === "ba_me"
     ? [["dongho", "Xem con\ndùng máy"], ["chuong", "Duyệt khi\ncon xin"], ["banhrang", "Đổi\ncài đặt"]]
     : [["dongho", "Xem con\ndùng máy"], ["chuong", "Duyệt khi\ncon xin"], ["khoa", "Khoá máy\nkhi cần"]];
@@ -82,7 +82,7 @@ export default function VaoNha() {
   return (
     <Man dau={<View style={{ height: 4 }} />} dayStyle={{ paddingTop: 0, paddingBottom: 22, gap: 6 }}
       day={<><BaoLoi loi={hoi ? null : loiLam} /><Nut chu={khongNhan ? "Không nhận, ở lại nhà của tôi" : `Vào nhà cùng ${ai}`} rong lon dangChay={dangChay && !hoi} tat={!bamDuoc} bam={bamChinh} />
-        {/* «Để sau»: rời màn, lời mời vẫn còn (khác «Không nhận» là từ chối hẳn) */}
+        {/* «Để sau»: rời màn, lời mời vẫn còn — banner lời mời (#876) trên màn chính mở lại được; khác «Không nhận» là từ chối hẳn */}
         <LienKet chu={canChon ? "Để sau" : d.coNha ? "Ở lại nhà mình" : "Không phải tôi"} mau={VANG_NAU} kieu="rat" co={15} bam={() => router.replace(canChon || d.coNha ? "/" : "/thiet-lap/ten-con")} /></>}>
       {/* bàn bm1-moi (v18): sân navy 320 bo 36 viền vàng mờ; hàng chữ cái (người mời + tối đa 4 bé, viên kem 54 viền navy 4, chồng -5) + «T» (bạn, vàng kim, viền vàng mật);
           Grow chỉ tay 190 đứng đáy; tiêu đề 28/34; 3 thẻ việc cao 112 bo 24 với icon nét trong ô lõm 48 */}

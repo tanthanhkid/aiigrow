@@ -63,7 +63,7 @@ export default function CaiDat() {
   const tatTb = (d.tatTb ?? []).filter((x) => x !== "canh_bao").length;
   return (
     <Man tieuLon="Cả nhà" noi={noi} tai={tai} vongTai>
-      <TheRutLai key={lanTai} />
+      <TheRutLai lan={lanTai} />
       <MucTieu chu="Các con" />
       {/* thiết kế .cac-con: lưới 5 cột, avatar tròn 54 + tên 13/800 dưới (không thẻ, không số sao); «＋ Thêm con» avatar sáng nổi */}
       <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 8, paddingTop: 6 }}>
