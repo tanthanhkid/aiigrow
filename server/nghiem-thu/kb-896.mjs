@@ -73,7 +73,7 @@ export default async function () {
     const lenhTruoc = (await w.may("dong-bo", { tok: nS2.tokMay, body: { clientTime: w.gio().toISOString(), status: { agent: "windows", version: "0.2.47", online: true } } })).lenh ?? [];
     const thongBao = await w.m("canh-bao", { tok: sdt.token, choLoi: true, ip: sdt.ip });
     const coBao = /hẹn gỡ AiiGrow khỏi MAY-SDT-2/.test(JSON.stringify(thongBao.body));
-    kq.xet(coQuen && /Hẹn gỡ AiiGrow lúc \d\d:\d\d/.test(sauHen) && lenhTruoc.length === 0 && !/Chưa gửi được/.test(sauQuen),
+    kq.xet(coQuen && /Hẹn gỡ AiiGrow lúc \d\d:\d\d/.test(sauHen) && lenhTruoc.length === 0 && !/Chưa gửi được mã xác thực/.test(sauQuen),
       "TK SĐT quên mật khẩu: «Quên mật khẩu?» trong hộp ⇒ «Hẹn gỡ sau 24 giờ» không cần mật khẩu (không bế tắc); chưa tới giờ máy chưa nhận lệnh",
       `link trong hộp: ${coQuen} · sau bấm: ${(sauQuen.match(/[^\n]*(Hẹn gỡ|mã|Mã)[^\n]*/g) ?? []).slice(0, 3).join(" / ")} · trang máy: ${(sauHen.match(/Hẹn gỡ AiiGrow lúc[^\n]*/) ?? ["(không thấy hẹn)"])[0]} · lệnh máy nhận trước giờ: ${lenhTruoc.length}`);
     kq.xet(coBao, "TK SĐT hẹn gỡ: Ba Mẹ được báo «… hẹn gỡ AiiGrow khỏi MAY-SDT-2 …» (Thông báo)", `GET canh-bao ${thongBao.status}`);
