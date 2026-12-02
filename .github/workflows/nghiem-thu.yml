@@ -1,0 +1,99 @@
+name: nghiem-thu
+
+# Nghiệm thu tự động các issue «sửa nhiều vòng» trên máy chủ THẬT + web app Ba Mẹ thật (server/nghiem-thu, README ở đầu chay.mjs):
+#   next start (NODE_ENV=production như VPS) + PGlite tạm + bản web Expo trong server/public/app + Chrome headless; đồng hồ và mạng ngoài
+#   (Resend, Google/Facebook, push) là bản giả (server/nghiem-thu/the-gioi-gia.mjs). Mỗi issue một kịch bản kb-<số>.mjs, kết quả ĐẠT / ĐỎ / BỎ
+#   ở Summary của run + ảnh màn ở artifact «nghiem-thu».
+# KHÔNG chạy theo push lên main và KHÔNG là check bắt buộc: kịch bản ĐỎ = lỗi sản phẩm chưa đạt (cần giao sửa), không phải hỏng CI —
+# để chạy trên main không làm đỏ main. Chạy lại: gh workflow run nghiem-thu -R tanthanhkid/aiigrow [-f kich_ban="903 896"] [--ref <nhánh>]
+on:
+  workflow_dispatch:
+    inputs:
+      kich_ban:
+        description: 'Số issue cần chạy, cách nhau bằng dấu cách (trống = tất cả)'
+        type: string
+        default: ''
+  pull_request:
+    paths:
+      - 'server/nghiem-thu/**'
+      - '.github/workflows/nghiem-thu.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nghiem-thu-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TZ: Asia/Ho_Chi_Minh
+  NEXT_TELEMETRY_DISABLED: '1'
+  EXPO_NO_TELEMETRY: '1'
+
+jobs:
+  may-chu-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6
+        with:
+          version: 10
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: server/pnpm-lock.yaml
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ hashFiles('mobile/package-lock.json') }}
+          restore-keys: npm-${{ runner.os }}-
+      - name: mobile — cài
+        working-directory: mobile
+        run: npm ci --no-audit --no-fund
+      - name: server — cài
+        working-directory: server
+        # cùng cách job kiem của mobile.yml: pnpm 10 trả ERR_PNPM_IGNORED_BUILDS dù đã cài xong ⇒ chỉ bỏ qua đúng lỗi đó
+        run: |
+          rc=0; o="$(pnpm install --frozen-lockfile 2>&1)" || rc=$?
+          echo "$o" | tail -15
+          if [ $rc != 0 ] && grep -oE 'ERR_PNPM_[A-Z_]+' <<<"$o" | grep -vq '^ERR_PNPM_IGNORED_BUILDS$'; then exit 1; fi
+          rm -f pnpm-workspace.yaml
+          [ -d node_modules/next ] || { echo "pnpm install lỗi (thiếu node_modules/next)"; exit 1; }
+      - name: web app Ba Mẹ (public/app) + next build
+        working-directory: server
+        # mã OAuth giả: nút Google / Facebook của web app bật như bản thật; máy chủ kiểm chữ ký bằng JWKS giả (the-gioi-gia.mjs)
+        env:
+          EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: nt-web.apps.googleusercontent.com
+          EXPO_PUBLIC_FACEBOOK_APP_ID: nt-fb
+        run: |
+          node scripts/build-app.mjs
+          npx next build
+      - name: Chrome
+        run: |
+          C="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium)"
+          "$C" --version
+          echo "NT_CHROME=$C" >> "$GITHUB_ENV"
+      - name: Chạy kịch bản nghiệm thu
+        working-directory: server
+        env:
+          NT_ANH: ${{ github.workspace }}/nghiem-thu/anh
+          NT_TOM_TAT: ${{ github.workspace }}/nghiem-thu/tom-tat.md
+          KICH_BAN: ${{ inputs.kich_ban }}
+        run: |
+          mkdir -p "$NT_ANH"
+          set +e
+          node nghiem-thu/chay.mjs $KICH_BAN 2>&1 | tee "$GITHUB_WORKSPACE/nghiem-thu/log.txt"
+          rc=${PIPESTATUS[0]}
+          set -e
+          cat "$NT_TOM_TAT" >> "$GITHUB_STEP_SUMMARY" || true
+          echo "mã thoát $rc (0 = mọi tiêu chí ĐẠT · 1 = có ĐỎ: lỗi sản phẩm chưa đạt · 2 = có kịch bản hỏng (xem bảng, có thể kèm ĐỎ))"
+          exit $rc
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: nghiem-thu
+          path: nghiem-thu
+          if-no-files-found: warn
+          retention-days: 14
