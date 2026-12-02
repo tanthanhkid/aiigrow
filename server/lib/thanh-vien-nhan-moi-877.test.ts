@@ -7,12 +7,8 @@ import assert from "node:assert/strict";
 delete process.env.DATABASE_URL;
 const { xuLyM } = await import("./api-m.ts");
 const { q } = await import("./db.ts");
-const { sha } = await import("./auth.ts");
 const tv = await import("./thanh-vien.ts");
-const { bangM4b } = await import("./tuan-thu.ts");
-const { bangMang } = await import("./dns-gia-dinh.ts");
-const { bangLog } = await import("./log-may.ts");
-const { damBaoBang } = await import("./admin.ts");
+const rl = await import("./rut-lai-nha.ts");
 
 type Kq = { status: number; body: any };
 let soIp = 0;
@@ -46,49 +42,7 @@ async function vaoBangLoiMoi(ma: string, ten: string) {
   return r.body.token as string;
 }
 
-const BANG_NGOAI_TRU = new Set<string>([...tv.BANG_KHONG_CHUYEN]);
-async function bangCoFamilyId() {
-  await tv.bangTvTb(); await bangM4b(); await bangMang(); await bangLog(); await damBaoBang();
-  return (await q<{ table_name: string }>(`select table_name from information_schema.columns where column_name = 'family_id' and table_schema = 'public' order by 1`)).map((x) => x.table_name);
-}
-
-/** Gieo MỘT dòng vào mọi bảng có family_id (trừ parents / loi_moi đã có sẵn), tự điền cột bắt buộc theo kiểu + khoá ngoại. → số dòng mỗi bảng. */
-async function gieo(fam: string, conId: string, mayId: string, nguoiId: string) {
-  const bang = await bangCoFamilyId();
-  const thuTu = ["children", "devices", ...bang.filter((b) => !["children", "devices", "parents", "loi_moi"].includes(b))];
-  const dem: Record<string, number> = {};
-  for (const b of thuTu) {
-    const cot = await q<{ column_name: string; data_type: string; is_nullable: string; column_default: string | null }>(
-      `select column_name, data_type, is_nullable, column_default from information_schema.columns where table_name = $1 and table_schema = 'public' order by ordinal_position`, [b]);
-    const fk = Object.fromEntries((await q<{ col: string; bang: string }>(
-      `select a.attname as col, c.confrelid::regclass::text as bang from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any(c.conkey)
-        where c.contype = 'f' and c.conrelid = $1::regclass`, [b])).map((x) => [x.col, x.bang]));
-    const ten: string[] = [], val: unknown[] = [];
-    const them = (c: string, v: unknown) => { ten.push(c); val.push(v); };
-    for (const c of cot) {
-      const goi = c.column_name;
-      if (goi === "family_id") { them(goi, fam); continue; }
-      if (b === "children" && goi === "id") { them(goi, conId); continue; }
-      if (b === "devices" && goi === "id") { them(goi, mayId); continue; }
-      if (goi === "child_id" && b !== "children") { them(goi, conId); continue; }
-      if (goi === "device_id" && b !== "devices" && (c.is_nullable === "NO" || b === "tuan_thu_may" || b === "device_children" || b === "dns_thiet_bi")) { them(goi, mayId); continue; }
-      if (fk[goi] === "parents") { them(goi, nguoiId); continue; }
-      if (c.is_nullable === "YES" || c.column_default !== null) continue;
-      const k = `${b}_${goi}_${Math.random().toString(36).slice(2, 8)}`;
-      if (c.data_type === "text") them(goi, goi === "token_hash" ? sha(k) : k);
-      else if (["integer", "bigint", "smallint", "double precision", "numeric"].includes(c.data_type)) them(goi, 0);
-      else if (c.data_type === "boolean") them(goi, false);
-      else if (c.data_type === "jsonb") them(goi, "{}");
-      else if (c.data_type.startsWith("timestamp")) them(goi, new Date().toISOString());
-      else throw new Error(`gieo: chưa biết kiểu ${c.data_type} của ${b}.${goi}`);
-    }
-    if (b !== "children") await q(`insert into ${b}(${ten.join(",")}) values (${ten.map((_, i) => `$${i + 1}${["jsonb"].includes(cot.find((c) => c.column_name === ten[i])?.data_type ?? "") ? "::text::jsonb" : ""}`).join(",")})`, val);
-    dem[b] = Number((await q<{ n: string }>(`select count(*) as n from ${b} where family_id = $1`, [fam]))[0].n);
-  }
-  return dem;
-}
-const demBang = async (fam: string) => Object.fromEntries(await Promise.all((await bangCoFamilyId()).map(async (b) =>
-  [b, Number((await q<{ n: string }>(`select count(*) as n from ${b} where family_id = $1`, [fam]))[0].n)] as const)));
+const { bangCoFamilyId, gieo, demBang } = await import("./test-fixtures/gieo-nha.ts");
 
 test("#877 mọi bảng có family_id đều được liệt kê: chuyển hoặc có lý do không chuyển", async () => {
   const bang = (await bangCoFamilyId()).filter((b) => b !== "families");
@@ -139,7 +93,10 @@ test("#877 nhánh 1 «Mang các bé theo»: Con + máy + dữ liệu của MỌI
   const riengBe = luat.filter((x) => x.child_id === conB).map((x) => x.muc);
   assert.ok(riengBe.includes("roblox.exe") && riengBe.includes("youtube.com") && luat.every((x) => x.family_id === famA), "luật cả nhà cũ ⇒ luật riêng bé");
   assert.ok(luat.some((x) => x.child_id === conB && x.family_id === famA), "luật theo bé đã gieo chuyển sang");
-  assert.equal((await q(`select 1 from families where id = $1`, [famB])).length, 0, "nhà cũ phải bị xoá");
+  // #928: nhà cũ ở lại làm vỏ 7 ngày (rút lại được), quá hạn cron xoá hẳn
+  assert.ok((await q<{ cho_xoa_den: Date | null }>(`select cho_xoa_den from families where id = $1`, [famB]))[0]?.cho_xoa_den, "nhà cũ có mốc xoá");
+  await rl.donNhaChoXoa(new Date("2099-01-01T00:00:00Z"));
+  assert.equal((await q(`select 1 from families where id = $1`, [famB])).length, 0, "nhà cũ phải bị xoá sau hạn rút lại");
   // audit ở lại id nhà cũ (không lộ cho nhà mời), có mốc xoá để dọn sau 90 ngày
   assert.ok((await q<{ hanh_dong: string }>(`select hanh_dong from audit where family_id = $1`, [famB])).map((x) => x.hanh_dong).includes("xoa_gia_dinh"));
   // máy Con: cùng token ⇒ tra ra nhà mời; Con vẫn gắn máy; sao còn
@@ -176,6 +133,8 @@ test("#877 nhánh 2 «Bỏ nhà cũ»: xoá nhà cũ + dữ liệu, vào nhà m�
   const r = await m("moi/nhan", { tok: c.tok, body: { id: idMoiC, huong: "bo_nha_cu" } });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal((await famCua(c.tok)).fam, famA);
+  assert.equal((await q(`select 1 from children where id = $1`, [conC])).length, 1, "#928: trong 7 ngày rút lại, dữ liệu nhà cũ còn giữ");
+  await rl.donNhaChoXoa(new Date("2099-01-01T00:00:00Z"));
   assert.equal((await q(`select 1 from families where id = $1`, [famC])).length, 0);
   for (const t of await bangCoFamilyId()) if (t !== "audit") assert.equal(Number((await q<{ n: string }>(`select count(*) as n from ${t} where family_id = $1`, [famC]))[0].n), 0, `${t} còn dữ liệu nhà đã bỏ`);
   assert.equal((await q(`select 1 from children where id = $1`, [conC])).length, 0, "Con của nhà bỏ phải xoá");

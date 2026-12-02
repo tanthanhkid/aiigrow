@@ -2,7 +2,7 @@
 //   không cần đăng nhập: GET moi/:ma · POST moi/dang-ky
 //   cần đăng nhập:       GET thanh-vien · POST thanh-vien/moi · POST thanh-vien/moi/:id/gui-lai · POST thanh-vien/moi/:id/huy
 //                        POST thanh-vien/:id/quyen (bí danh /vai) · POST thanh-vien/:id/moi-ra · POST thanh-vien/roi-nha
-//                        GET moi/cho-toi · GET moi/nha-cu · POST moi/nhan {id | ma, huong?} · GET con/:id/bao-cao/csv
+//                        GET moi/cho-toi · GET moi/nha-cu · POST moi/nhan {id | ma, huong?} · POST moi/tu-choi {id | ma} · GET|POST moi/rut-lai · GET con/:id/bao-cao/csv
 //                        GET thong-bao · POST thong-bao/doc · GET/POST thong-bao/cai-dat · POST thong-bao/push-token[/huy]
 // Thông báo là của RIÊNG từng người ⇒ Người trông giúp vẫn đánh dấu đã đọc / đặt giờ yên lặng được (đi trước chặn quyền của api-m).
 import { docJson, json } from "./api.ts";
@@ -11,6 +11,7 @@ import { taoPhien, type BaMe } from "./auth.ts";
 import { laChuNha, quyenCua, vaiCu } from "./quyen.ts";
 import * as tv from "./thanh-vien.ts";
 import * as tb from "./thong-bao.ts";
+import * as rl from "./rut-lai-nha.ts";
 import { dangKyPushToken, huyPushToken } from "./push.ts";
 import { conCua } from "./gia-dinh.ts";
 import { canDeY } from "./can-de-y.ts";
@@ -23,7 +24,7 @@ export async function xuLyMoiCongKhai(req: Request, p: string[]): Promise<Respon
   if (p[0] !== "moi") return null;
   if (p[1] === "dang-ky" && p.length === 2 && req.method === "POST")
     return json({ token: await taoPhien(await tv.dangKyTheoLoiMoi(await docJson(req))) });
-  if (p[1] && !["nhan", "dang-ky", "cho-toi", "nha-cu"].includes(p[1]) && p.length === 2 && req.method === "GET") return json(await tv.xemLoiMoi(p[1]));
+  if (p[1] && !["nhan", "dang-ky", "cho-toi", "nha-cu", "tu-choi", "rut-lai"].includes(p[1]) && p.length === 2 && req.method === "GET") return json(await tv.xemLoiMoi(p[1]));
   return null;
 }
 
@@ -52,6 +53,10 @@ export async function xuLyThanhVien(req: Request, bm: BaMe, p: string[], b: Reco
   if (p[0] === "moi" && p[1] === "nhan" && p.length === 2 && post) return json(await tv.nhanLoiMoi(bm, { ...(b.id ? { id: b.id } : { ma: b.ma }), huong: b.huong }));
   if (p[0] === "moi" && p[1] === "cho-toi" && p.length === 2 && get) return json({ ds: await tv.loiMoiChoToi(bm), chiQuaLink: await tv.emailChuaXacMinh(q, bm.id) });   // Facebook: chỉ nhận qua link
   if (p[0] === "moi" && p[1] === "nha-cu" && p.length === 2 && get) return json(await tv.tomTatNhaCu(bm));   // #877: «Nhà của bạn đang có N bé, M máy, K người lớn»
+  // #928: «Không nhận, ở lại nhà của tôi» · rút lại «Mang các bé theo» / «Bỏ nhà cũ» trong 7 ngày
+  if (p[0] === "moi" && p[1] === "tu-choi" && p.length === 2 && post) return json(await tv.tuChoiLoiMoi(bm, b.id ? { id: b.id } : { ma: b.ma }));
+  if (p[0] === "moi" && p[1] === "rut-lai" && p.length === 2 && get) return json({ rutLai: await rl.xemRutLai(bm) });
+  if (p[0] === "moi" && p[1] === "rut-lai" && p.length === 2 && post) return json(await rl.rutLai(bm));
   // FR-03.06 đóng băng chuỗi ngày · FR-06.02 xuất CSV báo cáo tuần
   if (p[0] === "con" && p[1] && p.length >= 3) {
     const sau = p.slice(2).join("/");
