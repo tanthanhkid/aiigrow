@@ -57,10 +57,13 @@ export async function chupTruocMangTheo(t: Q, cu: string, moi: string, bang: rea
   for (const b of [...bang, "alerts"]) {
     const k = KHOA_BANG[b];
     if (!k) throw new LoiNghiepVu("bang_chua_khai_bao", `Bảng ${b} chưa khai báo khoá để rút lại — báo AiiGrow`, 500);
-    // dòng gắn bé / máy về theo bé / máy (dua_ve) ⇒ chỉ chụp khoá dòng KHÔNG gắn bé / máy nào (bản chụp nhỏ — may_log, events của máy không vào đây)
-    const ganBe = [...COT_BE, ...COT_MAY].filter((x) => cot.get(b)?.has(x) && !(b === "children" && x === "child_id"));
-    const loc = b === "children" || b === "devices" ? "" : ganBe.map((x) => ` and ${x} is null`).join("");
-    khoa[b] = (await t<{ k: string }>(`select ${k}::text as k from ${b} where family_id = $1${loc}`, [cu])).map((x) => x.k);
+    // dòng gắn bé / máy đang mang theo về theo bé / máy (dua_ve) ⇒ chỉ chụp khoá dòng KHÔNG gắn bé / máy hiện có (bản chụp nhỏ — may_log, events
+    // của máy đang dùng không vào đây; dòng của máy đã gỡ / bé đã xoá trước đó vẫn chụp để về đủ)
+    const be0 = COT_BE.filter((x) => cot.get(b)?.has(x)), may0 = COT_MAY.filter((x) => cot.get(b)?.has(x));
+    const loc = b === "children" || b === "devices" ? ""
+      : [...be0.map((x) => ` and (${x} is null or not (${x} = any($2::text[])))`), ...may0.map((x) => ` and (${x} is null or not (${x} = any($3::text[])))`)].join("");
+    khoa[b] = (await t<{ k: string }>(`select ${k}::text as k from ${b} where family_id = $1${loc} and $2::text[] is not null and $3::text[] is not null`,
+      [cu, be, may])).map((x) => x.k);
   }
   const luat = await t<LuatApp>(`select child_id, muc, ten, loai, nhom, het::text as het from app_rules where family_id = $1`, [cu]);
   const dns = (await t(`select 1 from dns_gia_dinh where family_id = $1`, [cu])).length > 0
@@ -88,6 +91,9 @@ async function dongRutLai(t: Q, bm: { id: string }, now: Date, khoa = false) {
   return (await t<DongRut>(`select * from rut_lai_nha where parent_id = $1 and rut_luc is null and het_luc > $2 order by tao_luc desc limit 1${khoa ? " for update" : ""}`,
     [bm.id, now]))[0];
 }
+
+/** Người `bm` còn rút lại được về nhà cũ từ nhà hiện tại? */
+export const coRutLai = async (bm: { id: string; family_id: string }, now = new Date()) => (await dongRutLai(q, bm, now))?.nha_moi === bm.family_id;
 
 /** GET moi/rut-lai — lần nhận lời mời còn rút lại được (null nếu không): app hiện «Về lại nhà cũ» ở Cả nhà. */
 export async function xemRutLai(bm: BaMe, now = new Date()) {
@@ -117,6 +123,8 @@ export async function rutLai(bm: BaMe, now = new Date()) {
     const khac = await t<{ id: string; vai: string }>(`select id, vai from parents where family_id = $1 and id <> $2 and vai <> 'roi' order by created_at for update`, [moi, bm.id]);
     const conLai = await t(`select 1 from children where family_id = $1 and not (id = any($2::text[]))
       union all select 1 from devices where family_id = $1 and not (id = any($3::text[])) limit 1`, [moi, r.kieu === "mang_theo" ? chup.be : [], r.kieu === "mang_theo" ? chup.may : []]);
+    // nhà mời chỉ còn mình và không còn bé / máy nào khác ⇒ xoá luôn (không để nhà không người lớn mà lời mời còn mở)
+    const xoaNhaMoi = !khac.length && !conLai.length;
     if (!khac.length && conLai.length)
       throw new LoiNghiepVu("can_nguoi_giu_nha", "Bạn đang là người lớn duy nhất của nhà này mà nhà còn bé / máy khác — mời một người lớn vào trông trước khi về lại nhà cũ", 409);
     const chu = (await t<{ chu_id: string | null }>(`select chu_id from families where id = $1`, [moi]))[0]?.chu_id;
@@ -135,6 +143,7 @@ export async function rutLai(bm: BaMe, now = new Date()) {
     await ghiSuKien(moi, "roi_nha", { ten: bm.ten, qua: "rut_lai", ...(r.kieu === "mang_theo" ? { mangVe: { soBe: chup.be.length, soMay: chup.may.length } } : {}) }, { nguoi: bm.id }, t);
     await ghiSuKien(cu, "rut_lai_nha", { ten: bm.ten, kieu: r.kieu }, { nguoi: bm.id }, t);
     await ghiKiemToan(null, "rut_lai_nha", { kieu: r.kieu, moi }, cu, t);
+    if (xoaNhaMoi) await xoaGiaDinhTrongTx(t, moi, { qua: "rut_lai_nha_trong" });
     return { cu, moi, kieu: r.kieu, soBe: r.kieu === "mang_theo" ? chup.be.length : 0 };
   });
   await baoThayDoi(kq.cu);

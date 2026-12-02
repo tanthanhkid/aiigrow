@@ -16,7 +16,7 @@ import { damBaoBang, ghiKiemToan } from "./admin.ts";
 import { SCHEMA_TV_TB } from "./schema.ts";
 import { baoThayDoi } from "./cho-thay-doi.ts";
 import { xoaGiaDinhTrongTx } from "./xoa-gia-dinh.ts";
-import { chupTruocMangTheo, ghiRutLai, quetMayMoCoi, tuChoiLoiMoi as tuChoiTrongTx } from "./rut-lai-nha.ts";
+import { chupTruocMangTheo, coRutLai, ghiRutLai, quetMayMoCoi, rutLai as rutLaiNha, tuChoiLoiMoi as tuChoiTrongTx } from "./rut-lai-nha.ts";
 import { bangLog } from "./log-may.ts";
 import { bangMang } from "./dns-gia-dinh.ts";
 import { bangM4b } from "./tuan-thu.ts";
@@ -473,6 +473,12 @@ export async function doiQuyen(bm: BaMe, id: string, quyenVaoV: unknown) {
 
 export async function moiRa(bm: BaMe, id: string) {
   const p = await thanhVienKhac(bm, id);
+  // #928: người vừa «Mang các bé theo» / «Bỏ nhà cũ» vào nhà này (còn hạn rút lại) ⇒ mời ra = đưa họ về nhà cũ cùng các bé, không giữ bé ở lại
+  if (await coRutLai({ id, family_id: bm.family_id })) {
+    await rutLaiNha({ id, ten: p.ten, family_id: bm.family_id } as BaMe);
+    await ghiSuKien(bm.family_id, "moi_ra", { ten: p.ten, veNhaCu: true }, { nguoi: bm.id });
+    return;
+  }
   await tx(async (t) => {
     const cu = await t<{ d: string }>(`update parents x set vai = 'roi', dinh_danh = x.dinh_danh || '#roi:' || x.id, pass_hash = null
       from parents y where x.id = $1 and y.id = x.id returning y.dinh_danh as d`, [id]);

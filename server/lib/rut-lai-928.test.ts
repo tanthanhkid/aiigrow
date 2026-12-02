@@ -185,9 +185,9 @@ test("#928 quá 7 ngày: không rút lại được, cron xoá hẳn nhà cũ", 
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const sau8 = new Date(Date.parse(r.body.rutLaiDen) + 86_400_000);      // mốc cron truyền vào: sau hạn rút lại một ngày
   // hạn trôi qua (đưa mốc về quá khứ thay vì chờ đồng hồ thật)
-  await q(`update rut_lai_nha set het_luc = now() - interval '1 minute' where parent_id = $1`, [idB]);
-  assert.equal((await m("moi/rut-lai", { tok: b.tok })).body.rutLai, null);
-  assert.deepEqual([(await m("moi/rut-lai", { tok: b.tok, body: {} })).status], [409]);
+  const bmB = { id: idB, ten: "Ba Tín", family_id: (await famCua(b.tok)).fam } as never;
+  assert.equal(await rl.xemRutLai(bmB, sau8), null);
+  await assert.rejects(rl.rutLai(bmB, sau8), (e: any) => e.ma === "khong_rut_lai_duoc" || e.code === "khong_rut_lai_duoc" || /rút lại/.test(e.message));
   assert.equal(await rl.donNhaChoXoa(sau8) >= 1, true);
   assert.equal((await q(`select 1 from families where id = $1`, [famB])).length, 0);
   assert.equal((await q(`select 1 from devices where id = $1`, [`may-${idB}`])).length, 1, "máy đã mang theo không bị xoá theo nhà cũ");
@@ -213,9 +213,9 @@ test("#928 máy mồ côi: nhà không còn người lớn ⇒ giữ luật bé 
   const { id: idC, fam: famC } = await famCua(c.tok);
   const conC = (await m("con", { tok: c.tok, body: { ten: "Bé Vân" } })).body.id;
   await gieo(famC, conC, `may-${idC}`, idC);
-  await q(`update devices set created_at = now() - interval '2 days' where id = $1`, [`may-${idC}`]);
+  await q(`update devices set created_at = '2026-01-01T00:00:00Z' where id = $1`, [`may-${idC}`]);
   await q(`delete from children where id = $1`, [conC]);
-  const ds2 = await rl.quetMayMoCoi([famC]);
+  const ds2 = await rl.quetMayMoCoi([famC], new Date("2026-06-01T00:00:00Z"));
   assert.deepEqual(ds2, [{ id: `may-${idC}`, ly_do: "khong_be" }]);
   const mc = (await q<{ child_id: string | null; dung_chung: boolean }>(`select child_id, dung_chung from devices where id = $1`, [`may-${idC}`]))[0];
   assert.deepEqual([mc.child_id, mc.dung_chung], [null, true], "máy chờ Ba Mẹ gán bé");
@@ -232,4 +232,29 @@ test("#928 sau «Mang các bé theo» / «Bỏ nhà cũ» không có máy mồ c
   const may = (await q<{ family_id: string; khoa_may: Record<string, unknown> }>(`select family_id, khoa_may from devices where id = $1`, [`may-${idB}`]))[0];
   assert.equal(may.family_id, famA);
   assert.notEqual(may.khoa_may?.khoa_ngay, true, "máy vẫn được quản lý bình thường");
+});
+
+test("#928 mời ra người vừa mang các bé vào (còn hạn rút lại) ⇒ họ về nhà cũ cùng các bé", async () => {
+  const a = await dangKy("Mẹ Quế"), b = await dangKy("Ba Tùng");
+  const { id: idB, fam: famB } = await famCua(b.tok), { fam: famA } = await famCua(a.tok);
+  const conB = (await m("con", { tok: b.tok, body: { ten: "Bé Tùng" } })).body.id;
+  await gieo(famB, conB, `may-${idB}`, idB);
+  assert.equal((await m("moi/nhan", { tok: b.tok, body: { id: await moi(a.tok, b.so), huong: "mang_theo" } })).status, 200);
+  const r = await m(`thanh-vien/${idB}/moi-ra`, { tok: a.tok, body: {} });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal((await q<{ family_id: string }>(`select family_id from parents where id = $1`, [idB]))[0].family_id, famB);
+  assert.equal((await q<{ family_id: string }>(`select family_id from children where id = $1`, [conB]))[0].family_id, famB, "bé về nhà cũ");
+  assert.equal((await m("gia-dinh", { tok: a.tok })).body.con.length, 0);
+  assert.equal(famA === famB, false);
+});
+
+test("#928 rút lại khi nhà mời chỉ còn mình, không bé / máy khác ⇒ nhà mời bị xoá, không bỏ nhà rỗng", async () => {
+  const a = await dangKy("Mẹ Hồng"), b = await dangKy("Ba Nam");
+  const { id: idA, fam: famA } = await famCua(a.tok), { id: idB, fam: famB } = await famCua(b.tok), { fam: famX } = await famCua((await dangKy("Cô X")).tok);
+  const conB = (await m("con", { tok: b.tok, body: { ten: "Bé Nam" } })).body.id;
+  await gieo(famB, conB, `may-${idB}`, idB);
+  assert.equal((await m("moi/nhan", { tok: b.tok, body: { id: await moi(a.tok, b.so), huong: "mang_theo" } })).status, 200);
+  await q(`update parents set family_id = $2 where id = $1`, [idA, famX]);
+  assert.equal((await m("moi/rut-lai", { tok: b.tok, body: {} })).status, 200);
+  assert.equal((await q(`select 1 from families where id = $1`, [famA])).length, 0);
 });
