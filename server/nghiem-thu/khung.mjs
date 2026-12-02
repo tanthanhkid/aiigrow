@@ -15,6 +15,10 @@ const CHROME = process.env.NT_CHROME || (process.platform === "darwin" ? "/Appli
   : process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "google-chrome");
 export const GOOGLE_WEB = "nt-web.apps.googleusercontent.com";
 
+/** Tắt và CHỜ tiến trình thoát hẳn (cổng cố định: thế giới sau không được nói chuyện với máy chủ / Chrome cũ đang tắt). */
+const tatHet = (ds) => Promise.all(ds.map((t) => t.exitCode !== null || t.signalCode !== null ? null
+  : new Promise((r) => { const h = setTimeout(() => { try { t.kill("SIGKILL"); } catch { /* đã tắt */ } r(); }, 8000); t.once("exit", () => { clearTimeout(h); r(); }); try { t.kill(); } catch { r(); } })));
+
 /** Mở một «thế giới» mới cho một kịch bản: DB rỗng, máy chủ riêng, đồng hồ giả bắt đầu ở `gioDau`. */
 export async function moTheGioi({ ten, gioDau, cong = Number(process.env.NT_CONG ?? 3391), cdp = Number(process.env.NT_CDP ?? 9591) }) {
   const tam = mkdtempSync(join(tmpdir(), `aiig-nt-${ten}-`));
@@ -36,7 +40,7 @@ export async function moTheGioi({ ten, gioDau, cong = Number(process.env.NT_CONG
   let nextLog = ""; next.stdout.on("data", (b) => { nextLog += b; }); next.stderr.on("data", (b) => { nextLog += b; });
   let song = false;
   for (let i = 0; i < 120 && !song; i++) { try { song = (await fetch(`${GOC}/api/suc-khoe`)).ok; } catch { /* chờ */ } if (!song) await sleep(500); }
-  if (!song) { next.kill(); throw new Error("next start không lên:\n" + nextLog.slice(-3000)); }
+  if (!song) { await tatHet(tienTrinh); try { rmSync(tam, { recursive: true, force: true }); } catch { /* còn giữ */ } throw new Error("next start không lên:\n" + nextLog.slice(-3000)); }
 
   // ---- đồng hồ
   let bay = new Date(gioDau).getTime();
@@ -136,9 +140,7 @@ export async function moTheGioi({ ten, gioDau, cong = Number(process.env.NT_CONG
 
   const dong = async () => {
     try { ws?.close(); } catch { /* đã đóng */ }
-    // chờ tiến trình thoát hẳn (cổng cố định: thế giới sau không được nói chuyện với máy chủ / Chrome cũ đang tắt)
-    await Promise.all(tienTrinh.map((t) => t.exitCode !== null || t.signalCode !== null ? null
-      : new Promise((r) => { const h = setTimeout(() => { try { t.kill("SIGKILL"); } catch { /* đã tắt */ } r(); }, 8000); t.once("exit", () => { clearTimeout(h); r(); }); try { t.kill(); } catch { r(); } })));
+    await tatHet(tienTrinh);
     try { rmSync(tam, { recursive: true, force: true }); } catch { /* còn giữ */ }
   };
   process.on("exit", () => { for (const t of tienTrinh) try { t.kill(); } catch { /* đã tắt */ } });

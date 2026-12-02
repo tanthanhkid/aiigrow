@@ -34,10 +34,10 @@ export default async function () {
     const phuDeG = /Gỡ AiiGrow khỏi máy này \(từ xa\)\n([^\n]*)/.exec(hopG)?.[1] ?? "";
     kq.xet(!/mật khẩu/i.test(phuDeG), "TK Google: dòng «Gỡ AiiGrow khỏi máy này (từ xa)» trên trang máy không bảo nhập mật khẩu", `dòng phụ: «${phuDeG}»`);
     kq.xet(/Xác nhận bằng Google/.test(hopG) && !mkG, "TK Google: hộp gỡ có «Xác nhận bằng Google», không đòi mật khẩu", `nút Google: ${/Xác nhận bằng Google/.test(hopG)} · ô mật khẩu: ${mkG}`);
+    const goGsai = await w.m(`may/${nG.mayId}/go`, { tok: gg.token, body: { idToken: w.idTokenGoogle("nguoi.khac@gmail.com", "Người khác") }, choLoi: true });
+    kq.xet(goGsai.status === 403 && /không phải tài khoản đang đăng nhập/.test(goGsai.body.message ?? ""), "TK Google: tài khoản Google KHÁC không gỡ được (máy chưa gỡ)", `${goGsai.status} ${goGsai.body.message ?? ""}`);
     const goG = await w.m(`may/${nG.mayId}/go`, { tok: gg.token, body: { idToken: w.idTokenGoogle("me.google@gmail.com", "Mẹ Google") }, choLoi: true });
     kq.xet(goG.status === 200 && /dang_go|da_xoa/.test(JSON.stringify(goG.body)), "TK Google: đăng nhập lại Google ⇒ máy chuyển «Đang gỡ» (không cần mật khẩu)", `${goG.status} ${JSON.stringify(goG.body).slice(0, 200)}`);
-    const goGsai = await w.m(`may/${nG.mayId}/go`, { tok: gg.token, body: { idToken: w.idTokenGoogle("nguoi.khac@gmail.com", "Người khác") }, choLoi: true });
-    kq.xet(goGsai.status >= 400, "TK Google: tài khoản Google KHÁC không gỡ được", `${goGsai.status} ${goGsai.body.message ?? ""}`);
 
     // ---- 2. Tài khoản chỉ Facebook
     const fb = await w.m("dang-nhap/facebook", { body: { accessToken: "fb-77001" }, ip: "10.9.2.2" });
@@ -67,7 +67,8 @@ export default async function () {
         await w.bam("Gửi mã"); await sleep(2000); ketQuaGuiMa = await w.chu(); await w.chup("sdt-quen-gui-ma");
       }
     }
-    const quenOk = /Nhập mã 6 số/.test(ketQuaGuiMa) && !/chưa gửi được|không gửi được|tạm tắt|đang tắt|lỗi/i.test(ketQuaGuiMa);
+    // bằng chứng ĐÃ gửi mã: đếm ngược «Gửi lại sau mm:ss» hoặc hộp «Bản thử: mã là …» (nhãn «Nhập mã 6 số vừa nhận» luôn có sẵn, không tính)
+    const quenOk = /Gửi lại sau \d|Bản thử: mã là \d{6}/.test(ketQuaGuiMa) && !/Chưa gửi được/i.test(ketQuaGuiMa);
     if (process.env.NT_IN_MAN) console.log("----- sau bấm Quên (SĐT)\n" + sauQuen.slice(0, 2500));
     const guiMaS = await w.m("xac-nhan/gui-ma", { tok: sdt.token, body: {}, choLoi: true, ip: sdt.ip });
     kq.xet(coQuen && (guiMaS.status === 200 || quenOk), "TK SĐT quên mật khẩu: «Quên mật khẩu? Nhận mã» trong hộp ⇒ nhận được mã để gỡ (không bế tắc)",

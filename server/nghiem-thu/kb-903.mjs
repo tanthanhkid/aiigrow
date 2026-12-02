@@ -29,9 +29,9 @@ export default async function () {
       clientTime: w.gio().toISOString(), status: { agent: "windows", version: "0.2.47", online: true, childSessionActive: true },
       usage: phut > 0 ? [{ muc: "robloxplayerbeta.exe", phut, day: "2026-12-01", cuoiLuc: new Date(w.gio().getTime() - 3000).toISOString() }] : [] } });
 
-    for (const ca of [{ ten: "C", be: "Bé Mây", may: "MAC-CUA-MAY", sdt: "0996000767", nen: "mac", nhip: [30], dau: "2026-12-01T15:06:17+07:00" },
-      { ten: "A", be: "Máy ảo", may: "AIIGROW-CON", sdt: "0996000765", nhip: [60], dau: "2026-12-01T11:06:17+07:00" },
-      { ten: "B", be: "Bé Na", may: "AIIGROW-CON-2", sdt: "0996000766", nhip: [62, 58], dau: "2026-12-01T13:06:17+07:00" }]) {
+    for (const ca of [{ ten: "A", be: "Máy ảo", may: "AIIGROW-CON", sdt: "0996000765", nhip: [60], dau: "2026-12-01T11:06:17+07:00" },
+      { ten: "B", be: "Bé Na", may: "AIIGROW-CON-2", sdt: "0996000766", nhip: [62, 58], dau: "2026-12-01T13:06:17+07:00" },
+      { ten: "C", be: "Bé Mây", may: "MAC-CUA-MAY", sdt: "0996000767", nen: "mac", nhip: [30], dau: "2026-12-01T15:06:17+07:00" }]) {   // theo thứ tự giờ (đồng hồ chỉ tiến)
       const be = await taoBe(ca.be, ca.may, ca.sdt, ca.nen), bm = be.bm;
       let t = new Date(ca.dau).getTime(), pol, nhan;
       await w.datGio(t); await dongBo(be, 0);

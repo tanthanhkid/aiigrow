@@ -112,7 +112,15 @@ export default async function () {
     // ---- không máy mồ côi: mọi máy đã ghép đều thuộc một nhà còn người lớn và một bé còn trong nhà đó
     const dsMay = [...(await w.m("tuan-thu", { tok: A.token })).ds, ...(await w.m("tuan-thu", { tok: B.token })).ds, ...(await w.m("tuan-thu", { tok: C.token })).ds, ...(await w.m("tuan-thu", { tok: D.token })).ds];
     const moCoi = dsMay.filter((x) => !x.con && !x.dungChung);
-    kq.xet(moCoi.length === 0, "Không có máy ghép mà không thuộc bé nào", `máy: ${dsMay.map((x) => `${x.ten}→${x.con ?? "∅"}`).join(", ")}`);
+    // độc lập với danh sách nhà: chính các máy đã ghép đồng bộ lại ⇒ mỗi máy phải còn bé + nhà quản lý (máy rơi vào nhà không người lớn không hiện ở tuan-thu của ai)
+    const theoMay = [];
+    for (const [ten, P] of [["B", B], ["C", C], ["D", D]]) {
+      const r = await w.may("dong-bo", { tok: P.tokMay, body: { clientTime: w.gio().toISOString(), status: { agent: "windows", version: "0.2.47", online: true } }, choLoi: true });
+      const thuocNha = dsMay.some((x) => x.ten === `MAY-${ten === "B" ? "BBNG" : ten === "C" ? "BCAM" : "BDA"}`);
+      theoMay.push({ ten, ok: r.status === 200 && !!r.body?.con?.ten && thuocNha, ct: `${ten}: ${r.status} bé «${r.body?.con?.ten ?? "-"}» trong danh sách nhà: ${thuocNha}` });
+    }
+    kq.xet(moCoi.length === 0 && theoMay.every((x) => x.ok), "Không có máy ghép mà không thuộc bé / nhà nào (kiểm từ chính máy)",
+      `${theoMay.map((x) => x.ct).join(" · ")} · danh sách: ${dsMay.map((x) => `${x.ten}→${x.con ? "bé" : "∅"}`).join(", ")}`);
     kq.bo("Chạy trên iOS / Android", "bộ này chạy web Ba Mẹ; app điện thoại cần thử trên bản phát (TestFlight / APK)");
   } finally { await w.dong(); }
   return kq.ds;
