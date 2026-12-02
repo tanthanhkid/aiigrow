@@ -8,8 +8,9 @@
 //     luật app của nhà cũ (kể cả luật «cả nhà» đã tách thành luật riêng từng bé) ghi lại nguyên văn từ bản chụp; dns_gia_dinh về nếu đã chuyển.
 //   Quá 7 ngày ⇒ cron (xoa-tai-khoan.ts › chayDonKiemToan › donNhaChoXoa) xoá hẳn vỏ nhà cũ như xoá gia đình.
 // Từ chối: «Không nhận, ở lại nhà của tôi» ⇒ lời mời đánh dấu huy_luc + tu_choi_luc (link không dùng lại được), nhà mời có sự kiện «tu_choi_loi_moi».
-// Máy mồ côi: máy còn ghép mà (a) nhà không còn người lớn nào quản lý, hoặc (b) nhà không còn bé nào ⇒ về trạng thái an toàn
-//   (khoá riêng máy — khoa_may, agent mọi OS đã đọc qua Policy.khoaNgay; máy không còn bé ⇒ dùng chung chờ Ba Mẹ gán) + báo Ba Mẹ
+// Máy mồ côi: máy còn ghép mà (a) nhà không còn người lớn nào quản lý, hoặc (b) nhà không còn bé nào ⇒ trạng thái an toàn
+//   ((b) bỏ nối ⇒ máy dùng chung chờ Ba Mẹ gán: Policy không bé — chỉ app hệ thống; (a) máy giữ nguyên luật của bé, không mở thêm — không khoá cứng
+//   vì nhà đó không còn ai mở / gỡ được) + báo Ba Mẹ
 //   (cảnh báo trong app + push; nhà không còn người lớn ⇒ báo người lớn đã rời nhà đó, ở nhà hiện tại của họ). Báo một lần mỗi máy (khoá alerts).
 import { newId, q, tx, type Q } from "./db.ts";
 import { LoiNghiepVu } from "./loi.ts";
@@ -34,7 +35,7 @@ export const KHOA_BANG: Record<string, string> = {
 const COT_BE = ["child_id", "giao_cho"], COT_MAY = ["device_id"];
 
 type LuatApp = { child_id: string; muc: string; ten: string; loai: string; nhom: string; het: string | null };
-type ChupNha = { be: string[]; may: string[]; khoa: Record<string, string[]>; luat: LuatApp[]; dns: boolean };
+type ChupNha = { be: string[]; may: string[]; khoa: Record<string, string[]>; luat: LuatApp[]; dns: boolean; moiHuy?: string[] };
 type DongRut = { id: string; parent_id: string; nha_cu: string; nha_moi: string; kieu: "mang_theo" | "bo"; vai_cu: string; chup: ChupNha;
   tao_luc: Date; het_luc: Date; rut_luc: Date | null };
 
@@ -52,10 +53,14 @@ export async function chupTruocMangTheo(t: Q, cu: string, moi: string, bang: rea
   const be = (await t<{ id: string }>(`select id from children where family_id = $1`, [cu])).map((x) => x.id);
   const may = (await t<{ id: string }>(`select id from devices where family_id = $1`, [cu])).map((x) => x.id);
   const khoa: Record<string, string[]> = {};
+  const cot = await cotCuaBang(t, [...bang, "alerts"]);
   for (const b of [...bang, "alerts"]) {
     const k = KHOA_BANG[b];
     if (!k) throw new LoiNghiepVu("bang_chua_khai_bao", `Bảng ${b} chưa khai báo khoá để rút lại — báo AiiGrow`, 500);
-    khoa[b] = (await t<{ k: string }>(`select ${k}::text as k from ${b} where family_id = $1`, [cu])).map((x) => x.k);
+    // dòng gắn bé / máy về theo bé / máy (dua_ve) ⇒ chỉ chụp khoá dòng KHÔNG gắn bé / máy nào (bản chụp nhỏ — may_log, events của máy không vào đây)
+    const ganBe = [...COT_BE, ...COT_MAY].filter((x) => cot.get(b)?.has(x) && !(b === "children" && x === "child_id"));
+    const loc = b === "children" || b === "devices" ? "" : ganBe.map((x) => ` and ${x} is null`).join("");
+    khoa[b] = (await t<{ k: string }>(`select ${k}::text as k from ${b} where family_id = $1${loc}`, [cu])).map((x) => x.k);
   }
   const luat = await t<LuatApp>(`select child_id, muc, ten, loai, nhom, het::text as het from app_rules where family_id = $1`, [cu]);
   const dns = (await t(`select 1 from dns_gia_dinh where family_id = $1`, [cu])).length > 0
@@ -66,6 +71,11 @@ export async function chupTruocMangTheo(t: Q, cu: string, moi: string, bang: rea
 /** Ghi bản chụp + đặt mốc xoá vỏ nhà cũ (cùng giao dịch nhận lời mời). → hạn rút lại. */
 export async function ghiRutLai(t: Q, o: { parent: string; cu: string; moi: string; kieu: "mang_theo" | "bo"; vaiCu: string; chup: ChupNha | null }, now = new Date()) {
   const het = new Date(now.getTime() + RUT_LAI_NGAY * NGAY_MS);
+  // vỏ nhà cũ: lời mời còn chờ huỷ (ghi lại để rút lại thì mở lại), mã ghép / gói cài chưa dùng hết hạn ⇒ không ai / máy nào vào vỏ nhà
+  const moiHuy = (await t<{ id: string }>(`update loi_moi set huy_luc = $2 where family_id = $1 and dung_luc is null and huy_luc is null returning id`, [o.cu, now])).map((x) => x.id);
+  await t(`update pair_codes set expires_at = least(expires_at, $2) where family_id = $1 and used_at is null`, [o.cu, now]);
+  await t(`update goi_cai set expires_at = least(expires_at, $2) where family_id = $1 and used_at is null`, [o.cu, now]);
+  o = { ...o, chup: { ...(o.chup ?? { be: [], may: [], khoa: {}, luat: [], dns: false }), moiHuy } };
   // lần nhận trước còn treo (vd nhận tiếp lời mời khác) không rút được nữa — chỉ lần mới nhất
   await t(`update rut_lai_nha set het_luc = least(het_luc, $2) where parent_id = $1 and rut_luc is null`, [o.parent, now]);
   await t(`insert into rut_lai_nha(id, parent_id, nha_cu, nha_moi, kieu, vai_cu, chup, tao_luc, het_luc) values ($1,$2,$3,$4,$5,$6,$7::text::jsonb,$8,$9)`,
@@ -103,7 +113,22 @@ export async function rutLai(bm: BaMe, now = new Date()) {
     if (!(await t(`select 1 from families where id = $1`, [r.nha_cu])).length)
       throw new LoiNghiepVu("khong_rut_lai_duoc", "Nhà cũ đã bị xoá hẳn — không rút lại được", 409);
     const { nha_cu: cu, nha_moi: moi, chup } = r;
+    // rời nhà mời như «Rời nhà»: còn người lớn khác thì mới đi được (nhà mời còn bé / máy của họ); mình đang là chủ nhà ⇒ chuyển cho Ba Mẹ còn lại
+    const khac = await t<{ id: string; vai: string }>(`select id, vai from parents where family_id = $1 and id <> $2 and vai <> 'roi' order by created_at for update`, [moi, bm.id]);
+    const conLai = await t(`select 1 from children where family_id = $1 and not (id = any($2::text[]))
+      union all select 1 from devices where family_id = $1 and not (id = any($3::text[])) limit 1`, [moi, r.kieu === "mang_theo" ? chup.be : [], r.kieu === "mang_theo" ? chup.may : []]);
+    if (!khac.length && conLai.length)
+      throw new LoiNghiepVu("can_nguoi_giu_nha", "Bạn đang là người lớn duy nhất của nhà này mà nhà còn bé / máy khác — mời một người lớn vào trông trước khi về lại nhà cũ", 409);
+    const chu = (await t<{ chu_id: string | null }>(`select chu_id from families where id = $1`, [moi]))[0]?.chu_id;
+    if (chu === bm.id && khac.length) {
+      const ke = khac.find((x) => ["ba_me", "chu", "duyet"].includes(x.vai));
+      if (!ke) throw new LoiNghiepVu("can_ba_me_giu_nha", "Nhà này chỉ còn người trông giúp — nâng một người lên «Như Ba Mẹ» (Cả nhà › Thành viên) trước khi về lại nhà cũ", 409);
+      await t(`update families set chu_id = $2 where id = $1`, [moi, ke.id]);
+      await t(`update parents set vai = 'ba_me' where id = $1 and vai <> 'ba_me'`, [ke.id]);
+    }
     if (r.kieu === "mang_theo") await dua_ve(t, cu, moi, chup);
+    // lời mời nhà cũ bị huỷ lúc nhận ⇒ còn hạn thì dùng lại được
+    if (chup.moiHuy?.length) await t(`update loi_moi set huy_luc = null where id = any($1::text[]) and family_id = $2 and dung_luc is null and het > $3`, [chup.moiHuy, cu, now]);
     await t(`update parents set family_id = $2, vai = $3 where id = $1`, [bm.id, cu, r.vai_cu]);
     await t(`update families set cho_xoa_den = null where id = $1`, [cu]);
     await t(`update rut_lai_nha set rut_luc = $2 where id = $1`, [r.id, now]);
@@ -114,6 +139,7 @@ export async function rutLai(bm: BaMe, now = new Date()) {
   });
   await baoThayDoi(kq.cu);
   await baoThayDoi(kq.moi);
+  await quetMayMoCoi([kq.moi, kq.cu], now).catch((e) => console.error("quét máy mồ côi sau rút lại lỗi", e));
   return { ok: true, kieu: kq.kieu };
 }
 
@@ -124,12 +150,18 @@ async function dua_ve(t: Q, cu: string, moi: string, c: ChupNha) {
   for (const b of bang) {
     const co = cot.get(b);
     if (!co) continue;                                                    // bảng đã bỏ khỏi lược đồ
-    const ts: unknown[] = [cu, moi, c.khoa[b]];
+    const ts: unknown[] = [cu, moi, b === "children" ? c.be : b === "devices" ? c.may : c.khoa[b]];
     const dk = [`${KHOA_BANG[b]}::text = any($3::text[])`];
-    const them = (cot: string, v: string[]) => { ts.push(v); dk.push(`${cot} = any($${ts.length}::text[])`); };
-    for (const x of COT_BE) if (co.has(x)) them(x, c.be);
-    for (const x of COT_MAY) if (co.has(x)) them(x, c.may);
-    await t(`update ${b} set family_id = $1 where family_id = $2 and (${dk.join(" or ")})`, ts);
+    let chiBeVe = "";
+    if (b !== "children" && b !== "devices") {
+      const be = COT_BE.filter((x) => co.has(x)), may = COT_MAY.filter((x) => co.has(x));
+      const pBe = be.length ? `$${ts.push(c.be)}` : "", pMay = may.length ? `$${ts.push(c.may)}` : "";
+      for (const x of be) dk.push(`${x} = any(${pBe}::text[])`);
+      for (const x of may) dk.push(`${x} = any(${pMay}::text[])`);
+      // dòng có bé của nhà mời (vd bé nhà mời dùng máy mang theo) ở lại nhà mời
+      chiBeVe = be.map((x) => ` and (${x} is null or ${x} = any(${pBe}::text[]))`).join("");
+    }
+    await t(`update ${b} set family_id = $1 where family_id = $2 and (${dk.join(" or ")})${chiBeVe}`, ts);
   }
   // nối máy–bé lệch nhà sau khi tách (máy mang theo đã được nối thêm bé nhà mời, hoặc ngược lại) ⇒ bỏ nối lệch, đồng bộ cột cũ
   const lech = await t<{ device_id: string }>(`delete from device_children x where x.family_id in ($1, $2)
@@ -158,7 +190,8 @@ export async function donNhaChoXoa(now = new Date()) {
         await t(`update families set cho_xoa_den = null where id = $1`, [f.id]);   // có người lớn quay lại bằng đường khác ⇒ không xoá
         return;
       }
-      await xoaGiaDinhTrongTx(t, f.id, { qua: "het_han_rut_lai" });
+      const kieu = (await t<{ kieu: string }>(`select kieu from rut_lai_nha where nha_cu = $1 order by tao_luc desc limit 1`, [f.id]))[0]?.kieu;
+      await xoaGiaDinhTrongTx(t, f.id, { qua: "het_han_rut_lai", ...(kieu === "mang_theo" ? { mangTheo: true } : kieu === "bo" ? { boNhaCu: true } : {}) });
       n++;
     }).catch((e) => console.error("cron: xoá nhà cũ quá hạn rút lại lỗi", f.id, e));
   }
@@ -176,20 +209,22 @@ export async function tuChoiLoiMoi(t: Q, m: { id: string; family_id: string }, b
 
 const TIN_MO_COI = {
   khong_be: (ten: string) => `Máy «${ten}» không còn gắn bé nào nên đã về chế độ khoá an toàn. Mở máy để gắn cho một bé, hoặc gỡ máy.`,
-  khong_nguoi_lon: (ten: string, nha: string) => `Máy «${ten}» ở nhà «${nha}» không còn người lớn nào quản lý nên đã được khoá an toàn. Muốn dùng lại, mở AiiGrow trên máy để gỡ, rồi ghép lại vào nhà hiện tại.`,
+  khong_nguoi_lon: (ten: string, nha: string) => `Máy «${ten}» ở nhà «${nha}» không còn người lớn nào quản lý. Máy vẫn giữ luật cũ của bé, không mở thêm gì. Nhắn AiiLab ở mục Hỗ trợ để chuyển máy về nhà bạn hoặc gỡ máy.`,
 };
 
 /** Quét máy mồ côi (cron + sau khi đổi nhà). `fams` = chỉ xét các nhà này. → danh sách máy đã đưa về an toàn. */
 export async function quetMayMoCoi(fams?: string[], now = new Date()) {
   const loc = fams ? `and d.family_id = any($2::text[])` : "";
   const p: unknown[] = fams ? [new Date(now.getTime() - 3_600_000), fams] : [new Date(now.getTime() - 3_600_000)];
-  // nhà đang chờ xoá (vỏ sau «Bỏ nhà cũ», chỉ khi không còn máy) không tính
+  // nhà đang chờ xoá (vỏ sau «Bỏ nhà cũ» — chỉ khi không còn máy, mã ghép đã hết hạn) không tính; máy đã báo (khoá alerts) bỏ qua ⇒ mỗi lượt cron tới máy mới
   const ds = await q<{ id: string; name: string; family_id: string; ten_nha: string; khong_nguoi_lon: boolean; khong_be: boolean }>(
     `select d.id, d.name, d.family_id, f.ten as ten_nha,
             not exists (select 1 from parents p where p.family_id = d.family_id and p.vai <> 'roi') as khong_nguoi_lon,
             not exists (select 1 from children c where c.family_id = d.family_id) as khong_be
        from devices d join families f on f.id = d.family_id
-      where (not exists (select 1 from parents p where p.family_id = d.family_id and p.vai <> 'roi')
+      where f.cho_xoa_den is null
+        and not exists (select 1 from alerts a where a.family_id = d.family_id and a.khoa = 'may_mo_coi:' || d.id)
+        and (not exists (select 1 from parents p where p.family_id = d.family_id and p.vai <> 'roi')
              -- nhà mới ghép máy trước khi thêm bé (trong giờ đầu) chưa tính là mồ côi
              or (not exists (select 1 from children c where c.family_id = d.family_id) and d.created_at < $1)) ${loc}
       order by d.created_at limit 500`, p);
@@ -197,9 +232,8 @@ export async function quetMayMoCoi(fams?: string[], now = new Date()) {
   for (const d of ds) {
     const lyDo = d.khong_nguoi_lon ? "khong_nguoi_lon" as const : "khong_be" as const;
     await tx(async (t) => {
-      // không bé ⇒ máy dùng chung chờ Ba Mẹ gán (Policy không bé: chỉ app hệ thống); không người lớn ⇒ khoá riêng máy (Policy.khoaNgay) tới khi gỡ
-      if (lyDo === "khong_nguoi_lon")
-        await t(`update devices set khoa_may = '{"khoa_ngay": true, "mo_coi": true}'::jsonb where id = $1 and not coalesce((khoa_may->>'khoa_ngay')::boolean, false)`, [d.id]);
+      // không bé ⇒ bỏ nối ⇒ máy dùng chung chờ Ba Mẹ gán (Policy không bé: chỉ app hệ thống, không sao, không mở thêm).
+      // không người lớn ⇒ máy GIỮ luật của bé (không khoá: không còn ai mở / gỡ được bằng mật khẩu nhà đó) — chỉ báo, AiiLab chuyển / gỡ
       await dongBoCotCu(t, d.id);
       const moi = await canhBao(d.family_id, "may_mo_coi", "nghiem_trong",
         lyDo === "khong_be" ? TIN_MO_COI.khong_be(d.name) : TIN_MO_COI.khong_nguoi_lon(d.name, d.ten_nha), { may: d.id, khoa: `may_mo_coi:${d.id}` }, t);
@@ -208,7 +242,7 @@ export async function quetMayMoCoi(fams?: string[], now = new Date()) {
         xong.push({ id: d.id, ly_do: lyDo });
       }
     });
-    await baoThayDoi(d.family_id);
+    if (lyDo === "khong_be") await baoThayDoi(d.family_id);
   }
   // báo Ba Mẹ (push + cảnh báo ở nhà hiện tại của người lớn đã rời, khi nhà máy không còn ai)
   for (const x of xong) {

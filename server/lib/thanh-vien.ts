@@ -419,7 +419,6 @@ export async function nhanLoiMoi(bm: BaMe, vao: unknown) {
       // #928: nhà cũ KHÔNG xoá ngay — ở lại làm vỏ 7 ngày để rút lại được (lib/rut-lai-nha.ts); lời mời nhà cũ còn chờ huỷ (không ai vào vỏ)
       const chup = xuLy === "mang_theo" ? await chupTruocMangTheo(t, cu, m.family_id, BANG_CHUYEN_NHA) : null;
       if (xuLy === "mang_theo") await mangTheoSangNha(t, cu, m.family_id);
-      await t(`update loi_moi set huy_luc = now() where family_id = $1 and dung_luc is null and huy_luc is null`, [cu]);
       rutLaiDen = await ghiRutLai(t, { parent: bm.id, cu, moi: m.family_id, kieu: xuLy, vaiCu: toi.vai, chup });
       await ghiKiemToan(null, "nhan_loi_moi_doi_nha", { soCon: nha.soBe, kieu: xuLy, rutLaiDen: rutLaiDen.toISOString() }, cu, t);
     } else if (xuLy === "trong") {

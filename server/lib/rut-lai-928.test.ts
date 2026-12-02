@@ -89,7 +89,15 @@ test("#928 rút lại «Mang các bé theo» trong 7 ngày: bé, máy, luật, s
   await q(`insert into tasks(id, family_id, ten, diem, giao_cho) values ('viec928', $1, 'Đọc sách', 5, $2)`, [famA, conB]);
   await q(`insert into tasks(id, family_id, ten, diem) values ('viecA928', $1, 'Việc nhà A', 5)`, [famA]);
   const xem = (await m("moi/rut-lai", { tok: b.tok })).body.rutLai;
-  assert.deepEqual([xem.kieu, xem.soBe, xem.soMay, xem.conNgay], ["mang_theo", 1, 1, 7]);
+  assert.deepEqual([xem.kieu, xem.soBe, xem.soMay], ["mang_theo", 1, 1]);
+  // số ngày còn lại tính theo mốc truyền vào (không theo đồng hồ thật)
+  const het = Date.parse(r.body.rutLaiDen);
+  assert.equal((await rl.xemRutLai({ id: idB, family_id: famA } as never, new Date(het - 6.5 * 86_400_000)))?.conNgay, 7);
+  assert.equal((await rl.xemRutLai({ id: idB, family_id: famA } as never, new Date(het - 0.2 * 86_400_000)))?.conNgay, 1);
+  // nhà mời trong 7 ngày: máy của nhà mời gắn riêng bé mang theo, bé nhà mời dùng máy mang theo ⇒ rút lại không kéo đồ của nhà mời đi
+  await q(`insert into devices(id, family_id, platform, name, token_hash, child_id) values ('mayA928', $1, 'windows', 'Laptop A', 'th-mayA928', $2)`, [famA, conB]);
+  await q(`insert into device_children(device_id, child_id, family_id) values ('mayA928', $1, $2)`, [conB, famA]);
+  await q(`insert into events(id, family_id, child_id, device_id, loai) values ('evA928', $1, $2, $3, 'doi_nguoi_may')`, [famA, conA, mayB]);
 
   const rr = await m("moi/rut-lai", { tok: b.tok, body: {} });
   assert.equal(rr.status, 200, JSON.stringify(rr.body));
@@ -102,7 +110,7 @@ test("#928 rút lại «Mang các bé theo» trong 7 ngày: bé, máy, luật, s
     if (t === "events") { assert.ok(sauB[t] >= dem[t], "events về thiếu"); continue; }
     const them = t === "messages" || t === "tasks" ? 1 : 0;                    // dòng mới của bé trong 7 ngày về theo bé
     assert.equal(sauB[t], truocB[t] + them, `bảng ${t} nhà cũ không về đúng`);
-    assert.equal(sauA[t], truocA[t] + (t === "tasks" ? 1 : 0), `bảng ${t} nhà mời không như trước`);
+    assert.equal(sauA[t], truocA[t] + (t === "tasks" || t === "devices" ? 1 : 0), `bảng ${t} nhà mời không như trước`);
   }
   assert.deepEqual(await luatCua(famB), luatB, "luật nhà cũ (cả luật «cả nhà») về nguyên văn");
   assert.deepEqual(await luatCua(famA), luatA, "luật nhà mời như trước");
@@ -111,9 +119,12 @@ test("#928 rút lại «Mang các bé theo» trong 7 ngày: bé, máy, luật, s
   assert.equal((await q(`select 1 from points where child_id = $1 and delta = 9`, [conB])).length, 1, "sổ sao còn");
   assert.deepEqual((await m("gia-dinh", { tok: a.tok })).body.con.map((c: any) => c.id), [conA], "nhà mời chỉ còn bé của mình");
   assert.deepEqual((await m("gia-dinh", { tok: b.tok })).body.con.map((c: any) => c.id), [conB]);
+  assert.equal((await q<{ family_id: string }>(`select family_id from devices where id = 'mayA928'`))[0].family_id, famA, "máy của nhà mời ở lại");
+  assert.equal((await q<{ family_id: string }>(`select family_id from events where id = 'evA928'`))[0].family_id, famA, "dữ liệu bé nhà mời ở lại");
+  assert.equal((await q(`select 1 from device_children where device_id = 'mayA928'`)).length, 0, "nối lệch nhà được bỏ");
   // không còn rút lại lần hai; cron không xoá nhà đã rút lại
   assert.equal((await m("moi/rut-lai", { tok: b.tok, body: {} })).status, 409);
-  await rl.donNhaChoXoa(new Date(Date.now() + 8 * 86_400_000));
+  await rl.donNhaChoXoa(new Date("2099-01-01T00:00:00Z"));
   assert.equal((await q(`select 1 from families where id = $1`, [famB])).length, 1);
 });
 
@@ -139,6 +150,30 @@ test("#928 rút lại «Bỏ nhà cũ»: nhà cũ còn nguyên trong 7 ngày, v�
   for (const t of Object.keys(truoc)) if (!["events", "loi_moi", "audit"].includes(t)) assert.equal(sau[t], truoc[t], `bảng ${t} không như trước`);
   assert.deepEqual((await m("gia-dinh", { tok: b.tok })).body.con.map((c: any) => c.id), [conB]);
   assert.equal((await m("gia-dinh", { tok: a.tok })).body.con.length, 0);
+  assert.ok((await q(`select 1 from loi_moi where id = $1 and huy_luc is null`, [moiCu])).length, "lời mời nhà cũ còn hạn mở lại");
+});
+
+test("#928 rút lại không bỏ nhà mời không người lớn: còn bé / máy của nhà mời ⇒ chặn; mình là chủ nhà ⇒ chuyển cho Ba Mẹ còn lại", async () => {
+  const a = await dangKy("Mẹ Kim"), b = await dangKy("Ba Lâm"), c = await dangKy("Bà Nhàn");
+  const { id: idA, fam: famA } = await famCua(a.tok), { id: idB, fam: famB } = await famCua(b.tok), { fam: famC } = await famCua(c.tok);
+  await m("con", { tok: a.tok, body: { ten: "Bé Kim" } });
+  const conB = (await m("con", { tok: b.tok, body: { ten: "Bé Lâm" } })).body.id;
+  await gieo(famB, conB, `may-${idB}`, idB);
+  assert.equal((await m("moi/nhan", { tok: b.tok, body: { id: await moi(a.tok, b.so), huong: "mang_theo" } })).status, 200);
+  // A (chủ nhà mời) sang nhà C; chủ nhà famA chuyển cho B
+  await q(`update parents set family_id = $2 where id = $1`, [idA, famC]);
+  await q(`update families set chu_id = $2 where id = $1`, [famA, idB]);
+  const chan = await m("moi/rut-lai", { tok: b.tok, body: {} });
+  assert.deepEqual([chan.status, chan.body.error], [409, "can_nguoi_giu_nha"]);
+  assert.equal((await famCua(b.tok)).fam, famA, "chưa đổi gì");
+  // có Ba Mẹ khác vào nhà mời ⇒ rút lại được, chủ nhà chuyển cho người đó
+  const d = await dangKy("Ba Dũng");
+  assert.equal((await m("moi/nhan", { tok: d.tok, body: { id: await moi(b.tok, d.so) } })).status, 200);
+  const idD = (await famCua(d.tok)).id;
+  const rr = await m("moi/rut-lai", { tok: b.tok, body: {} });
+  assert.equal(rr.status, 200, JSON.stringify(rr.body));
+  assert.equal((await famCua(b.tok)).fam, famB);
+  assert.equal((await q<{ chu_id: string }>(`select chu_id from families where id = $1`, [famA]))[0].chu_id, idD);
 });
 
 test("#928 quá 7 ngày: không rút lại được, cron xoá hẳn nhà cũ", async () => {
@@ -148,7 +183,7 @@ test("#928 quá 7 ngày: không rút lại được, cron xoá hẳn nhà cũ", 
   await gieo(famB, conB, `may-${idB}`, idB);
   const r = await m("moi/nhan", { tok: b.tok, body: { id: await moi(a.tok, b.so), huong: "mang_theo" } });
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  const sau8 = new Date(Date.parse(r.body.rutLaiDen) + 86_400_000);
+  const sau8 = new Date(Date.parse(r.body.rutLaiDen) + 86_400_000);      // mốc cron truyền vào: sau hạn rút lại một ngày
   // hạn trôi qua (đưa mốc về quá khứ thay vì chờ đồng hồ thật)
   await q(`update rut_lai_nha set het_luc = now() - interval '1 minute' where parent_id = $1`, [idB]);
   assert.equal((await m("moi/rut-lai", { tok: b.tok })).body.rutLai, null);
@@ -158,7 +193,7 @@ test("#928 quá 7 ngày: không rút lại được, cron xoá hẳn nhà cũ", 
   assert.equal((await q(`select 1 from devices where id = $1`, [`may-${idB}`])).length, 1, "máy đã mang theo không bị xoá theo nhà cũ");
 });
 
-test("#928 máy mồ côi: nhà không còn người lớn ⇒ khoá an toàn + báo người lớn đã rời; nhà không còn bé ⇒ chờ gán + báo; báo một lần", async () => {
+test("#928 máy mồ côi: nhà không còn người lớn ⇒ giữ luật bé + báo người lớn đã rời; nhà không còn bé ⇒ chờ gán + báo; báo một lần", async () => {
   const a = await dangKy("Mẹ Mai"), b = await dangKy("Ba Đông");
   const { fam: famA } = await famCua(a.tok), { id: idB, fam: famB } = await famCua(b.tok);
   const conB = (await m("con", { tok: b.tok, body: { ten: "Bé Đông" } })).body.id;
@@ -168,8 +203,8 @@ test("#928 máy mồ côi: nhà không còn người lớn ⇒ khoá an toàn + 
   await q(`insert into events(id, family_id, loai, nguoi) values ('roi928', $1, 'roi_nha', $2)`, [famB, idB]);
   const ds = await rl.quetMayMoCoi([famB]);
   assert.deepEqual(ds, [{ id: `may-${idB}`, ly_do: "khong_nguoi_lon" }]);
-  const may = (await q<{ khoa_may: Record<string, unknown> }>(`select khoa_may from devices where id = $1`, [`may-${idB}`]))[0];
-  assert.equal(may.khoa_may.khoa_ngay, true, "máy khoá an toàn");
+  const may = (await q<{ child_id: string | null; khoa_may: Record<string, unknown> }>(`select child_id, khoa_may from devices where id = $1`, [`may-${idB}`]))[0];
+  assert.equal(may.child_id, conB, "máy giữ luật của bé (không mở thêm)");
   assert.equal((await q(`select 1 from alerts where family_id = $1 and loai = 'may_mo_coi'`, [famA])).length, 1, "người lớn đã rời được báo ở nhà hiện tại");
   assert.deepEqual(await rl.quetMayMoCoi([famB]), [], "không báo lặp");
 

@@ -95,7 +95,7 @@ test("#877 nhánh 1 «Mang các bé theo»: Con + máy + dữ liệu của MỌI
   assert.ok(luat.some((x) => x.child_id === conB && x.family_id === famA), "luật theo bé đã gieo chuyển sang");
   // #928: nhà cũ ở lại làm vỏ 7 ngày (rút lại được), quá hạn cron xoá hẳn
   assert.ok((await q<{ cho_xoa_den: Date | null }>(`select cho_xoa_den from families where id = $1`, [famB]))[0]?.cho_xoa_den, "nhà cũ có mốc xoá");
-  await rl.donNhaChoXoa(new Date(Date.now() + 8 * 86_400_000));
+  await rl.donNhaChoXoa(new Date("2099-01-01T00:00:00Z"));
   assert.equal((await q(`select 1 from families where id = $1`, [famB])).length, 0, "nhà cũ phải bị xoá sau hạn rút lại");
   // audit ở lại id nhà cũ (không lộ cho nhà mời), có mốc xoá để dọn sau 90 ngày
   assert.ok((await q<{ hanh_dong: string }>(`select hanh_dong from audit where family_id = $1`, [famB])).map((x) => x.hanh_dong).includes("xoa_gia_dinh"));
@@ -134,7 +134,7 @@ test("#877 nhánh 2 «Bỏ nhà cũ»: xoá nhà cũ + dữ liệu, vào nhà m�
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal((await famCua(c.tok)).fam, famA);
   assert.equal((await q(`select 1 from children where id = $1`, [conC])).length, 1, "#928: trong 7 ngày rút lại, dữ liệu nhà cũ còn giữ");
-  await rl.donNhaChoXoa(new Date(Date.now() + 8 * 86_400_000));
+  await rl.donNhaChoXoa(new Date("2099-01-01T00:00:00Z"));
   assert.equal((await q(`select 1 from families where id = $1`, [famC])).length, 0);
   for (const t of await bangCoFamilyId()) if (t !== "audit") assert.equal(Number((await q<{ n: string }>(`select count(*) as n from ${t} where family_id = $1`, [famC]))[0].n), 0, `${t} còn dữ liệu nhà đã bỏ`);
   assert.equal((await q(`select 1 from children where id = $1`, [conC])).length, 0, "Con của nhà bỏ phải xoá");
