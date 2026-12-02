@@ -1,7 +1,8 @@
 // #896 — gỡ máy từ xa không bắt nhớ mật khẩu. Tiêu chí (Nghi 01/12 + trả lời 01/12 14:19):
 //   · tài khoản Google / Facebook (không mật khẩu): xác nhận gỡ được KHÔNG cần mật khẩu (đăng nhập lại Google / Facebook);
 //   · tài khoản SĐT / email có mật khẩu: vẫn dùng mật khẩu; nhập sai ⇒ báo rõ lý do + cách khác;
-//   · quên mật khẩu: «Quên mật khẩu? Nhận mã …» ngay trong hộp ⇒ nhận mã là gỡ được, không bế tắc, không phải đăng xuất.
+//   · quên mật khẩu: «Quên mật khẩu? …» ngay trong hộp ⇒ nhận mã là gỡ được (email); SĐT chưa có kênh tin nhắn ⇒ «Hẹn gỡ sau 24 giờ» không mật khẩu
+//     (mọi Ba Mẹ được báo, huỷ được, tới giờ máy nhận lệnh gỡ) — không bế tắc, không phải đăng xuất.
 // Chạy cấu hình như bản thật (NODE_ENV=production, RESEND có khoá — thư giả, đọc mã trong thư; chưa có nhà cung cấp SMS như bản thật).
 import { moTheGioi, soKetQua, sleep } from "./khung.mjs";
 
@@ -56,23 +57,30 @@ export default async function () {
     kq.xet(/Mật khẩu đăng nhập AiiGrow/.test(hopS) && /0996 \*\*\* 765/.test(hopS), "TK SĐT có mật khẩu: hộp ghi rõ «Mật khẩu đăng nhập AiiGrow của tài khoản 0996 *** 765»", hopS.match(/Mật khẩu[^\n]*/)?.[0] ?? "(không thấy dòng mật khẩu)");
     const sai = await w.m(`may/${nS.mayId}/go`, { tok: sdt.token, body: { matKhau: "sai-mat-khau" }, choLoi: true, ip: sdt.ip });
     kq.xet(sai.status === 401 && /Mật khẩu chưa đúng/.test(sai.body.message ?? ""), "TK SĐT: sai mật khẩu ⇒ báo rõ «Mật khẩu chưa đúng …»", `${sai.status} ${sai.body.message ?? ""}`);
-    // quên mật khẩu trong hộp
-    const coQuen = /Quên mật khẩu/.test(hopS);
-    let sauQuen = "";
-    let ketQuaGuiMa = "";
+    // quên mật khẩu trong hộp. Bản thật chưa có nhà cung cấp SMS ⇒ không gửi được mã về SĐT; lối gỡ: «Hẹn gỡ sau 24 giờ» (không mật khẩu,
+    // mọi Ba Mẹ được báo, huỷ được; tới giờ máy nhận lệnh gỡ). Làm trên máy thứ hai của cùng tài khoản (máy đầu để ca «mật khẩu đúng»).
+    const nS2 = await nhaCoMay(sdt.token, "MAY-SDT-2");
+    const hopS2 = await moHopGo(sdt.token, nS2.mayId);
+    const coQuen = /Quên mật khẩu/.test(hopS2);
+    let sauQuen = "", sauHen = "", sauHuy = "";
     if (coQuen) {
-      await w.bam("Quên mật khẩu? Nhận mã để đặt mật khẩu mới"); await sleep(1500); sauQuen = await w.chu(); await w.chup("sdt-quen");
-      if (/Gửi mã/.test(sauQuen)) {
-        await w.js(`(() => { const i = [...document.querySelectorAll("input")].find((e) => e.offsetParent); if (!i) return; const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(i), "value").set; set.call(i, "0996111765"); i.dispatchEvent(new Event("input", { bubbles: true })); })()`);
-        await w.bam("Gửi mã"); await sleep(2000); ketQuaGuiMa = await w.chu(); await w.chup("sdt-quen-gui-ma");
+      await w.bam("Quên mật khẩu? Hẹn gỡ sau 24 giờ"); await sleep(1200); sauQuen = await w.chu(); await w.chup("sdt-quen");
+      if (/Hẹn gỡ sau \d+ giờ/.test(sauQuen)) {
+        await w.bam("Hẹn gỡ sau 24 giờ"); await w.doi("Huỷ hẹn gỡ", 8000).catch(() => {}); await sleep(800); sauHen = await w.chu(); await w.chup("sdt-hen-go");
       }
     }
-    // bằng chứng ĐÃ gửi mã: đếm ngược «Gửi lại sau mm:ss» hoặc hộp «Bản thử: mã là …» (nhãn «Nhập mã 6 số vừa nhận» luôn có sẵn, không tính)
-    const quenOk = /Gửi lại sau \d|Bản thử: mã là \d{6}/.test(ketQuaGuiMa) && !/Chưa gửi được/i.test(ketQuaGuiMa);
-    if (process.env.NT_IN_MAN) console.log("----- sau bấm Quên (SĐT)\n" + sauQuen.slice(0, 2500));
-    const guiMaS = await w.m("xac-nhan/gui-ma", { tok: sdt.token, body: {}, choLoi: true, ip: sdt.ip });
-    kq.xet(coQuen && (guiMaS.status === 200 || quenOk), "TK SĐT quên mật khẩu: «Quên mật khẩu? Nhận mã» trong hộp ⇒ nhận được mã để gỡ (không bế tắc)",
-      `link trong hộp: ${coQuen} · (bản thật chưa có nhà cung cấp SMS) API gửi mã xác nhận gỡ: ${guiMaS.status} ${guiMaS.body.message ?? JSON.stringify(guiMaS.body).slice(0, 120)} · màn sau khi bấm link: ${sauQuen.split("\n").slice(0, 3).join(" / ")} · bấm «Gửi mã»: ${(ketQuaGuiMa.match(/[^\n]*(mã|Mã)[^\n]*/g) ?? []).slice(-3).join(" / ")}`);
+    if (process.env.NT_IN_MAN) console.log("----- sau bấm Quên (SĐT)\n" + sauQuen.slice(0, 2500) + "\n----- sau hẹn\n" + sauHen.slice(0, 2000));
+    const lenhTruoc = (await w.may("dong-bo", { tok: nS2.tokMay, body: { clientTime: w.gio().toISOString(), status: { agent: "windows", version: "0.2.47", online: true } } })).lenh ?? [];
+    const thongBao = await w.m("canh-bao", { tok: sdt.token, choLoi: true, ip: sdt.ip });
+    const coBao = /hẹn gỡ AiiGrow khỏi MAY-SDT-2/.test(JSON.stringify(thongBao.body));
+    kq.xet(coQuen && /Hẹn gỡ AiiGrow lúc \d\d:\d\d/.test(sauHen) && lenhTruoc.length === 0 && !/Chưa gửi được mã xác thực/.test(sauQuen),
+      "TK SĐT quên mật khẩu: «Quên mật khẩu?» trong hộp ⇒ «Hẹn gỡ sau 24 giờ» không cần mật khẩu (không bế tắc); chưa tới giờ máy chưa nhận lệnh",
+      `link trong hộp: ${coQuen} · sau bấm: ${(sauQuen.match(/[^\n]*(Hẹn gỡ|mã|Mã)[^\n]*/g) ?? []).slice(0, 3).join(" / ")} · trang máy: ${(sauHen.match(/Hẹn gỡ AiiGrow lúc[^\n]*/) ?? ["(không thấy hẹn)"])[0]} · lệnh máy nhận trước giờ: ${lenhTruoc.length}`);
+    kq.xet(coBao, "TK SĐT hẹn gỡ: Ba Mẹ được báo «… hẹn gỡ AiiGrow khỏi MAY-SDT-2 …» (Thông báo)", `GET canh-bao ${thongBao.status}`);
+    if (/Huỷ hẹn gỡ/.test(sauHen)) { await w.bam("Huỷ hẹn gỡ"); await sleep(1500); sauHuy = await w.chu(); await w.chup("sdt-huy-hen"); }
+    kq.xet(/Đã huỷ hẹn gỡ/.test(sauHuy) && !/Hẹn gỡ AiiGrow lúc/.test(sauHuy) && /Gỡ AiiGrow khỏi máy này \(từ xa\)/.test(sauHuy),
+      "TK SĐT: «Huỷ hẹn gỡ» ⇒ hết hẹn, máy vẫn được bảo vệ", (sauHuy.match(/[^\n]*hẹn gỡ[^\n]*/gi) ?? ["(không bấm được Huỷ hẹn gỡ)"]).slice(0, 2).join(" / "));
+    const henLai = await w.m(`may/${nS2.mayId}/go`, { tok: sdt.token, body: { henGio: true }, choLoi: true, ip: sdt.ip });
     const okS = await w.m(`may/${nS.mayId}/go`, { tok: sdt.token, body: { matKhau: "matkhau-896" }, choLoi: true, ip: sdt.ip });
     kq.xet(okS.status === 200, "TK SĐT: mật khẩu đúng ⇒ gỡ được", `${okS.status} ${JSON.stringify(okS.body).slice(0, 160)}`);
 
@@ -95,6 +103,14 @@ export default async function () {
     const maThat = /\b(\d{6})\b/.exec(w.thu().pop()?.text ?? "")?.[1];
     const maSai = await w.m(`may/${nE2.mayId}/go`, { tok: em.token, body: { ma: maThat === "000000" ? "111111" : "000000" }, choLoi: true, ip: em.ip });
     kq.xet(maSai.status === 401 && /Mã chưa đúng/.test(maSai.body.message ?? ""), "TK email: nhập sai mã ⇒ báo «Mã chưa đúng …»", `${maSai.status} ${maSai.body.message ?? ""}`);
+    // ---- 5. (cuối kịch bản vì đẩy đồng hồ 24 giờ) hẹn gỡ của TK SĐT tới giờ ⇒ máy nhận lệnh gỡ ở lượt đồng bộ, báo xong ⇒ rời danh sách
+    await w.toi(24 * 3600 + 5);
+    const pol2 = await w.may("dong-bo", { tok: nS2.tokMay, body: { clientTime: w.gio().toISOString(), status: { agent: "windows", version: "0.2.47", online: true } } });
+    const lenhGo = (pol2.lenh ?? []).find((x) => x.loai === "go");
+    const xong = lenhGo ? await w.may(`lenh/${lenhGo.id}/xong`, { tok: nS2.tokMay, body: {} }) : null;
+    const conMay = (await w.m("tuan-thu", { tok: sdt.token })).ds.some((x) => x.id === nS2.mayId);
+    kq.xet(henLai.status === 200 && henLai.body.trangThai === "hen_go" && !!lenhGo && xong?.ok === true && !conMay,
+      "TK SĐT hẹn gỡ: sau 24 giờ máy nhận lệnh gỡ, gỡ xong thì rời danh sách", `hẹn ${henLai.status} ${henLai.body.trangThai ?? henLai.body.message ?? ""} · lệnh sau 24 giờ: ${lenhGo ? "có" : "không"} · báo xong ${JSON.stringify(xong)} · còn trong danh sách: ${conMay}`);
     kq.bo("Nút «Xác nhận bằng Google/Facebook» mở cửa sổ đăng nhập thật", "cần tài khoản Google/Facebook thật — bộ này kiểm máy chủ nhận id_token/access token hợp lệ (ký bằng khoá giả) và hộp có đúng nút");
   } finally { await w.dong(); }
   return kq.ds;

@@ -167,6 +167,8 @@ export type TuanThuMay = {
   lienLacCuoi?: string | null; choMayBat?: boolean;
   /** #858: máy đã được cài lại thành dòng mới cùng tên ⇒ lệnh gỡ dòng cũ không tới được; gỡ máy thật thì gỡ dòng mới. */
   banMoi?: { id: string; ten: string } | null;
+  /** #896 (b): «Hẹn gỡ» chưa tới giờ (đặt lúc `tu`, thành lệnh gỡ lúc `luc`) — Ba Mẹ huỷ được (POST may/:id/go/huy). Máy chủ cũ không gửi. */
+  henGo?: { tu: string; luc: string } | null;
   /** #267 (docs/API.md): khoá theo máy · Con nối với máy (≥ 2 = máy chung, 0 = chờ Ba Mẹ gán) · bé đang dùng (máy riêng = Con của máy) ·
    *  số Con · iPhone/iPad chỉ một Con · Ba Mẹ đang dùng máy tới. Máy chủ cũ không gửi ⇒ suy từ con / dungChung (lib/may-nhieu-con). */
   khoaMay?: { khoa: boolean; den: string | null }; /** #772: bé trên máy đang bị khoá THEO BÉ (mọi máy của bé) */ khoaBe?: { id: string; ten: string; den: string | null }[]; conDs?: { id: string; ten: string; avatar: string }[];
@@ -179,7 +181,8 @@ export type CheDoMay = "giam-sat" | "chan";
 export const mauMay = (m: TuanThuMay): "do" | "cam" | "xanh" =>
   (m.trangThai === "ngoai_vong" ? "do" : m.trangThai === "lech_chuan" || m.baoVe === "mot_phan" ? "cam" : "xanh");
 /** POST may/:id/go {matKhau, xoaHan?} */
-export type KqGoMay = { trangThai: "dang_go"; id: string; lapLai: boolean; cach: string } | { trangThai: "da_xoa"; canGoTaiMay: boolean };
+export type KqGoMay = { trangThai: "dang_go"; id: string; lapLai: boolean; cach: string } | { trangThai: "da_xoa"; canGoTaiMay: boolean }
+  | { trangThai: "hen_go"; luc: string; lapLai: boolean };
 export type SuKienTuanThu = { loai: string; chi_tiet: Record<string, unknown>; nguoi: string | null; created_at: string };
 /** `GET may/:id/tuan-thu`: #267 thêm `tungCon` (Con đã gán, cùng dạng `GET may/:id/con › ds`). */
 export type ChiTietTuanThu = TuanThuMay & { suKien: SuKienTuanThu[]; tungCon?: import("./may-nhieu-con").ConCuaMay[] };

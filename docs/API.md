@@ -166,6 +166,12 @@ Xử lý: `server/lib/lenh-may.ts` (`datCheDo`, `goMayAnToan`, `trangThaiGo`). T
     lần liên lạc cuối, dòng cũ im ≥ 24 giờ, không cùng có `ma_may` khác nhau — `banMoi`; khi đó `canGoTaiMay: false`) ⇒ lệnh chờ chuyển `huy`,
     máy xoá, `{trangThai: "da_xoa", canGoTaiMay: true}` (app nhắc gỡ tại máy). Chưa đủ điều kiện ⇒ 409 `chua_duoc_xoa_han`.
   - Lỗi khác: `sai_mat_khau` 401 · `chi_chu` 403 · `khong_thay` 404. Sự kiện: `lenh_go` · `go_may {cach: tu_xa | xoa_han}`.
+  - #896 (b) **`{henGio: true}` — Hẹn gỡ** (không mật khẩu): chỉ khi `GET toi › xacNhan.henGio` khác null (tài khoản không có cách xác nhận ngay
+    nào ngoài mật khẩu — SĐT ở production chưa có nhà cung cấp tin nhắn, không Google / Facebook; khác ⇒ 409 `cach_khong_hop`). Máy đã đồng bộ ⇒
+    ghi `hen_go_may` (hiệu lực sau `henGio` giờ, hiện 24), báo mọi Ba Mẹ (thông báo `go_may` mức `chu_y` + đẩy), sự kiện `hen_go` ⇒
+    `{trangThai: "hen_go", luc, lapLai}`. Tới giờ, lượt đọc kế (`dong-bo` / `nhip` / trang máy) đổi hẹn thành lệnh `go` thường (sự kiện `lenh_go
+    {cach: hen_gio}`). Trang máy (`tuan-thu`) có `henGo {tu, luc}`; `go/huy` huỷ cả hẹn (sự kiện `huy_hen_go`). Chỉ tài khoản SĐT (OTP);
+    rủi ro chấp nhận: người cầm máy Ba Mẹ đang đăng nhập đặt được hẹn — khoảng chờ 24 giờ + báo mọi Ba Mẹ để huỷ (cùng mức như «Mở hết» vốn không cần mật khẩu).
 - **`POST may/:id/go/huy`** (#858 «Huỷ gỡ») — Ba Mẹ, không cần mật khẩu (huỷ = giữ bảo vệ): lệnh `go` đang chờ ⇒ `huy`, máy về chặn thật ở lần
   đồng bộ tới ⇒ `{ok: true, huy}` (`huy: false` = không có lệnh chờ). Sự kiện `huy_lenh_go`. Agent đã nhận lệnh trước khi huỷ mà vẫn gỡ xong ⇒
   `lenh/:id/xong` vẫn nhận (lệnh `huy` ⇒ `xong`), máy rời danh sách.

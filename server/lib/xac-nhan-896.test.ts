@@ -72,7 +72,7 @@ async function nhaSdt(sdt: string) {
 test("tài khoản có mật khẩu (SĐT): GET toi › xacNhan = mật khẩu + mã về SĐT; gỡ bằng mật khẩu, sai báo rõ; gỡ bằng mã 6 số; mã sai / mã mục đích khác bị từ chối", async () => {
   const { fam, con, tok } = await nhaSdt("0996123765");
   const toi = (await m("toi", { tok })).body.baMe;
-  assert.deepEqual(toi.xacNhan, { matKhau: true, google: false, facebook: false, ma: "sdt", den: "0996 *** 765" });
+  assert.deepEqual(toi.xacNhan, { matKhau: true, google: false, facebook: false, ma: "sdt", den: "0996 *** 765", henGio: null });
 
   const may1 = await ghep(fam, con, "PC 1");
   const sai = await m(`may/${may1}/go`, { tok, body: { matKhau: "sai" } });
@@ -114,7 +114,7 @@ test("tài khoản chỉ Google (không mật khẩu): xacNhan = Google; gỡ b�
   const tok = vao.body.token as string;
   const toi = (await m("toi", { tok })).body.baMe;
   assert.equal(toi.coMatKhau, false);
-  assert.deepEqual(toi.xacNhan, { matKhau: false, google: true, facebook: false, ma: null, den: "m***@gmail.com" });
+  assert.deepEqual(toi.xacNhan, { matKhau: false, google: true, facebook: false, ma: null, den: "m***@gmail.com", henGio: null });
   const bm = (await baMeTuToken(tok))!;
   const con = await g.taoCon(bm.family_id, { ten: "Bin" });
   const may = await ghep(bm.family_id, con, "Laptop Bin");
@@ -146,7 +146,7 @@ test("tài khoản chỉ Facebook: xacNhan = Facebook; gỡ bằng đúng Facebo
   const vao = await m("dang-nhap/facebook", { body: { accessToken: "fb-me" } });
   assert.equal(vao.status, 200, JSON.stringify(vao.body));
   const tok = vao.body.token as string;
-  assert.deepEqual((await m("toi", { tok })).body.baMe.xacNhan, { matKhau: false, google: false, facebook: true, ma: null, den: "Facebook" });
+  assert.deepEqual((await m("toi", { tok })).body.baMe.xacNhan, { matKhau: false, google: false, facebook: true, ma: null, den: "Facebook", henGio: null });
   const bm = (await baMeTuToken(tok))!;
   const may = await ghep(bm.family_id, await g.taoCon(bm.family_id, { ten: "Na" }), "PC Na");
   assert.equal((await m(`may/${may}/go`, { tok, body: { accessToken: "fb-nguoi-khac" } })).body.error, "mxh_khong_khop");
@@ -159,7 +159,7 @@ test("tài khoản email có mật khẩu: production gửi mã qua email thật
   await q(`update parents set dinh_danh = 'mai.ba@vidu.vn', pass_hash = $2 where id = $1`, [bm, await bamMatKhau("matkhau123")]);
   const ba = (await baMeTuToken(await taoPhien(bm)))!;
   const prod = { NODE_ENV: "production", RESEND_API_KEY: "re_thu_896" };
-  assert.deepEqual(await xn.cachXacNhan(ba, prod), { matKhau: true, google: false, facebook: false, ma: "email", den: "m***@vidu.vn" });
+  assert.deepEqual(await xn.cachXacNhan(ba, prod), { matKhau: true, google: false, facebook: false, ma: "email", den: "m***@vidu.vn", henGio: null });
   assert.equal((await xn.cachXacNhan(ba, { NODE_ENV: "production" })).ma, null);                          // chưa có khoá gửi thư
   assert.equal((await xn.cachXacNhan(ba, { NODE_ENV: "production", AIIGROW_OTP_THU: "1" })).ma, null);     // chế độ thử không mở mã ở production
 
@@ -203,9 +203,61 @@ test("tài khoản email có mật khẩu: production gửi mã qua email thật
 test("tài khoản SĐT có mật khẩu đã gắn Google: chỉ mật khẩu hoặc mã — Google đang đăng nhập sẵn KHÔNG thay được mật khẩu", async () => {
   const { fam, bm, con, tok } = await nhaSdt("0933000896");
   await q(`insert into ba_me_mxh(nguon, sub, parent_id, email, lien_ket) values ('google', 'g-gan-896', $1, 'gan@gmail.com', true)`, [bm]);
-  assert.deepEqual((await m("toi", { tok })).body.baMe.xacNhan, { matKhau: true, google: false, facebook: false, ma: "sdt", den: "0933 *** 896" });
+  assert.deepEqual((await m("toi", { tok })).body.baMe.xacNhan, { matKhau: true, google: false, facebook: false, ma: "sdt", den: "0933 *** 896", henGio: null });
   const may = await ghep(fam, con, "PC gắn Google");
   assert.equal((await m(`may/${may}/go`, { tok, body: { idToken: jwt({ sub: "g-gan-896", email: "gan@gmail.com" }) } })).body.error, "cach_khong_hop");
   assert.equal(await soLenh(may), 0);
   assert.equal((await m(`may/${may}/go`, { tok, body: { matKhau: "matkhau123" } })).body.trangThai, "dang_go");
+});
+
+test("#896 (b) SĐT quên mật khẩu ở production (chưa có SMS): «Hẹn gỡ» sau 24 giờ không cần mật khẩu — báo cả nhà, chưa tới giờ máy chưa nhận lệnh, huỷ được; tới giờ thành lệnh gỡ", async () => {
+  const lm = await import("./lenh-may.ts");
+  const prod = { NODE_ENV: "production" };
+  const { fam, bm, con, tok } = await nhaSdt("0912111896");
+  const ba = (await baMeTuToken(tok))!;
+  const c = await xn.cachXacNhan(ba, prod);
+  assert.deepEqual([c.matKhau, c.ma, c.henGio], [true, null, xn.GIO_HEN_GO]);
+  await assert.rejects(xn.guiMaXacNhan(ba, prod), (e: any) => e.ma === "khong_gui_ma" && /Hẹn gỡ sau 24 giờ/.test(e.message));
+  const may = await ghep(fam, con, "PC Hẹn");
+  const t0 = new Date("2026-12-02T09:15:00+07:00");
+  const kq = await lm.henGoMay(ba, may, t0, prod);
+  assert.deepEqual(kq, { trangThai: "hen_go", luc: new Date(t0.getTime() + 24 * 3600_000).toISOString(), lapLai: false });
+  // gọi lại ⇒ cùng hẹn (không dời giờ)
+  assert.equal((await lm.henGoMay(ba, may, new Date(t0.getTime() + 60_000), prod)).lapLai, true);
+  const bao = await one<{ noi_dung: string; muc: string }>(`select noi_dung, muc from alerts where family_id = $1 and khoa like 'hen_go:%'`, [fam]);
+  assert.equal(bao?.muc, "chu_y");
+  assert.match(bao!.noi_dung, /hẹn gỡ AiiGrow khỏi PC Hẹn lúc 09:15 ngày 03\/12 \(không nhập mật khẩu\).*Huỷ hẹn gỡ/);
+  // chưa tới giờ: máy không nhận lệnh, trang máy thấy hẹn, không «đang gỡ»
+  const dev = (await one<any>(`select * from devices where id = $1`, [may]))!;
+  assert.deepEqual(await lm.lenhCho(dev, new Date(t0.getTime() + 23 * 3600_000)), []);
+  const tt = await lm.trangThaiGo(dev, new Date(t0.getTime() + 23 * 3600_000));
+  assert.equal(tt.dangGo, null); assert.equal(tt.henGo?.luc, kq.luc);
+  // huỷ ⇒ hết hẹn, tới giờ cũng không có lệnh
+  assert.equal((await lm.huyGoMay(ba, may)).huy, true);
+  assert.deepEqual(await lm.lenhCho(dev, new Date(t0.getTime() + 25 * 3600_000)), []);
+  // hẹn lại ⇒ tới giờ máy nhận lệnh gỡ ở lượt đồng bộ
+  const t1 = new Date(t0.getTime() + 26 * 3600_000);
+  await lm.henGoMay(ba, may, t1, prod);
+  const toi = new Date(t1.getTime() + 24 * 3600_000 + 1000);
+  const lenh = await lm.lenhCho(dev, toi);
+  assert.deepEqual(lenh.map((x) => x.loai), ["go"]);
+  const tt2 = await lm.trangThaiGo(dev, toi);
+  assert.ok(tt2.dangGo && !tt2.henGo);
+  assert.equal(await soLenh(may), 1);
+  // sự kiện hẹn / huỷ hẹn hiện trong nhật ký máy
+  const { chiTietTuanThu } = await import("./tuan-thu.ts");
+  const sk = (await chiTietTuanThu(fam, may, toi)).suKien.map((x: any) => x.loai);
+  assert.ok(sk.includes("hen_go") && sk.includes("huy_hen_go"), sk.join(","));
+  // trần 3 lần hẹn / máy / ngày (đã hẹn 2 lần trong ngày t1 ⇒ thêm 1 lần, lần sau 429)
+  const may3 = await ghep(fam, con, "PC Trần");
+  const t2 = new Date(t1.getTime() + 2 * 86_400_000);
+  for (let i = 0; i < 3; i++) { await lm.henGoMay(ba, may3, t2, prod); await lm.huyGoMay(ba, may3); }
+  await assert.rejects(lm.henGoMay(ba, may3, t2, prod), (e: any) => e.ma === "hen_go_nhieu");
+  // qua đường HTTP: tài khoản xác nhận được ngay (ngoài production SĐT nhận được mã) ⇒ không dùng hẹn gỡ
+  const khac = await nhaSdt("0912222896");
+  const may2 = await ghep(khac.fam, khac.con, "PC 2");
+  const r = await m(`may/${may2}/go`, { tok: khac.tok, body: { henGio: true } });
+  assert.deepEqual([r.status, r.body.error], [409, "cach_khong_hop"]);
+  assert.equal(await soLenh(may2), 0);
+  void bm;
 });

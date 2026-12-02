@@ -20,7 +20,7 @@ import { BangKhoaMay, HangViec, quyenToi, tenGoi, TieuMuc, type ChoDuyetMoi, typ
 import { cauMoTam, conHan, datKhoaMay, moLaiMay } from "@/lib/khoa-may";
 import { cauKhoaMay, mayDangKhoa } from "@/lib/noi-1411";
 import { tieuXin } from "@/lib/hom-nay-xin";
-import { useXacNhanGo, xacNhanTu, XacNhanGo, type BangChung } from "@/lib/xac-nhan-go";
+import { cauXacNhanNgan, useXacNhanGo, xacNhanTu, XacNhanGo, type BangChung } from "@/lib/xac-nhan-go";
 import {
   appTrenMay, AvtCon, BangKhoaTheoMay, conCuaMay, mayCuaCon, nganTen as ngan, ganBoCon, hinhMay, keDau, laMayChung, laMotCon, MucPhai, SaoNho, TEN_NEN, TheDs, type ConMay, type ConNganMay,
 } from "@/lib/may-nhieu-con";
@@ -30,10 +30,12 @@ import {
 import { BONG, KHOI, HERO, KHOI_HERO } from "@/lib/clay";
 
 const PHUT = [15, 30, 60, 120];
+/** Giờ hẹn gỡ «09:15 ngày 03/12» theo giờ máy đang xem (như mọi giờ khác trên app; câu thông báo của máy chủ theo giờ gia đình). */
+const gioHen = (iso: string) => { const d = new Date(iso), h = (n: number) => String(n).padStart(2, "0"); return `${h(d.getHours())}:${h(d.getMinutes())} ngày ${h(d.getDate())}/${h(d.getMonth() + 1)}`; };
 const SU_KIEN: Record<string, string> = {
   tuan_thu_lech: "Lệch chuẩn tuân thủ", tuan_thu_on: "Tuân thủ trở lại", may_ngoai_vong: "Máy ngoài vòng kiểm soát", may_tro_lai: "Máy đồng bộ trở lại",
   mo_khan_cap: "Ba Mẹ mở khẩn cấp", huy_mo_khan_cap: "Huỷ mở khẩn cấp", het_mo_khan_cap: "Hết giờ mở khẩn cấp", tin_cay_admin: "Xác nhận tài khoản quản trị",
-  lenh_go: "Ra lệnh gỡ từ xa", huy_lenh_go: "Huỷ lệnh gỡ", go_may: "Máy đã gỡ AiiGrow", xem_ma_offline: "Xem mã mở offline", may_mo_ma_offline: "Máy mở bằng mã offline", may_sai_ma_offline: "Gõ sai mã offline nhiều lần", may_het_ma_offline: "Có mạng lại, hết mở bằng mã", doi_che_do: "Đổi chế độ", doi_ten_may: "Đổi tên máy",
+  lenh_go: "Ra lệnh gỡ từ xa", hen_go: "Hẹn gỡ (không mật khẩu)", huy_hen_go: "Huỷ hẹn gỡ", huy_lenh_go: "Huỷ lệnh gỡ", go_may: "Máy đã gỡ AiiGrow", xem_ma_offline: "Xem mã mở offline", may_mo_ma_offline: "Máy mở bằng mã offline", may_sai_ma_offline: "Gõ sai mã offline nhiều lần", may_het_ma_offline: "Có mạng lại, hết mở bằng mã", doi_che_do: "Đổi chế độ", doi_ten_may: "Đổi tên máy",
   doi_con_may: "Đổi bé dùng máy", quan_tri_trong_mat_khau: "Có tài khoản quản trị chưa có mật khẩu", quan_tri_co_mat_khau: "Tài khoản quản trị đã có mật khẩu", khoa_may: "Ba Mẹ khoá máy", mo_khoa_may: "Ba Mẹ mở khoá máy", khoa_ngay: "Ba Mẹ khoá bé trên mọi máy", mo_lai: "Ba Mẹ mở khoá bé",
 };
 const NGAY_XOA_HAN = 7;
@@ -105,6 +107,7 @@ export default function AnToanMay() {
     try {
       const r = await bm.goi<KqGoMay>(`may/${id}/go`, { ...bc, ...(xoaHan ? { xoaHan: true } : {}) });
       dong();
+      if (r.trangThai === "hen_go") { bao(`${r.lapLai ? "Đã có hẹn gỡ" : "Đã hẹn gỡ"} ${d?.m?.ten ?? "máy"} lúc ${gioHen(r.luc)} — mọi Ba Mẹ trong nhà được báo`); await tai(); return; }
       if (r.trangThai === "da_xoa") { bao(r.canGoTaiMay ? "Đã xoá khỏi danh sách — nhớ gỡ tại máy nếu AiiGrow còn trên đó" : "Đã xoá máy khỏi danh sách"); await tai(); return; }
       const chu = r.lapLai ? `${d?.m?.ten ?? "Máy"} đã có lệnh gỡ đang chờ` : `Đã gửi lệnh gỡ tới ${d?.m?.ten ?? "máy"}`;
       // thiết kế them-v4ovqk42 / them-18q14mik: gỡ xong về «Máy của con» (máy hiện «Đang gỡ AiiGrow khỏi máy này» tới khi máy báo đã gỡ);
@@ -432,10 +435,21 @@ export default function AnToanMay() {
         </Bao>
       ) : null}
 
+      {m.henGo && !m.dangGo ? (
+        <Bao loai="canh" ic="dong_ho_cat" tieu={`Hẹn gỡ AiiGrow lúc ${gioHen(m.henGo.luc)}`}
+          loi={`Đặt ${truoc(m.henGo.tu)}, không nhập mật khẩu. Tới giờ máy nhận lệnh gỡ như bình thường; tới lúc đó máy vẫn được bảo vệ. Không phải bạn đặt hoặc đổi ý: bấm «Huỷ hẹn gỡ».`}>
+          {d.chu ? (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              <Nut chu="Huỷ hẹn gỡ" loai="vien" nho dangChay={dangChay} bam={() => lam(async () => { const r = await bm.goi<{ huy: boolean }>(`may/${id}/go/huy`, {}); bao(r.huy ? `Đã huỷ hẹn gỡ — ${m.ten} tiếp tục được bảo vệ` : "Không còn hẹn gỡ nào"); await tai(); })} />
+            </View>
+          ) : null}
+        </Bao>
+      ) : null}
+
       <NhomTieu chu="Gỡ cài đặt" />
       <Nhom>
-        {d.chu && !m.dangGo && m.daDongBo ? (
-          <Dong dau tieu="Gỡ AiiGrow khỏi máy này (từ xa)" phu="Máy tự gỡ sạch ở lần đồng bộ tới — cần nhập lại mật khẩu của bạn" trai={<BieuTron ic="thoat" mau="do" />} bam={() => setMo("go")} />
+        {d.chu && !m.dangGo && m.daDongBo && (!m.henGo || d.xn.matKhau) ? (
+          <Dong dau tieu="Gỡ AiiGrow khỏi máy này (từ xa)" phu={m.henGo ? "Gỡ ngay, không chờ hẹn — cần nhập lại mật khẩu đăng nhập AiiGrow" : `Máy tự gỡ sạch ở lần đồng bộ tới — ${cauXacNhanNgan(d.xn)}`} trai={<BieuTron ic="thoat" mau="do" />} bam={() => setMo("go")} />
         ) : null}
         {d.chu && !m.daDongBo ? (
           <Dong dau tieu="Xoá máy khỏi danh sách" phu="Máy chưa đồng bộ lần nào nên không nhận được lệnh gỡ" trai={<BieuTron ic="thoat" mau="do" />} bam={() => setMo("xoa")} />
@@ -478,7 +492,7 @@ export default function AnToanMay() {
           ))}
         </TheDs>
         <Chu co={13} mau={M.chu3}>Máy tự gỡ sạch AiiGrow ở lần đồng bộ tới (máy tắt / mất mạng thì chờ tới khi có mạng). Xác nhận lại tài khoản để chắc là Ba Mẹ.</Chu>
-        <XacNhanGo xn={d.xn} tt={xnTt} chuNut={`Gỡ ${tenNgan} khỏi AiiGrow`} dangChay={dangChay} loi={loiLam} lam={(bc) => goMay(false, bc)} quenMk={() => { const dd = d.dd; dong(); router.push({ pathname: "/quen-mat-khau", params: /^\d+$/.test(dd) ? { dd } : {} }); }} />
+        <XacNhanGo xn={d.xn} tt={xnTt} chuNut={`Gỡ ${tenNgan} khỏi AiiGrow`} choHen dangChay={dangChay} loi={loiLam} lam={(bc) => goMay(false, bc)} quenMk={() => { const dd = d.dd; dong(); router.push({ pathname: "/quen-mat-khau", params: /^\d+$/.test(dd) ? { dd } : {} }); }} />
         <View style={{ marginTop: 8 }}><Nut chu="Giữ máy này" loai="vien" rong bam={dong} /></View>
       </BangTruot>
 

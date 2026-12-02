@@ -148,7 +148,7 @@ export async function nhip(con: string, phienId: string, dangDung: boolean, now 
       phutDung = Math.round((phutDung + them) * 100) / 100;
       // 15/11: 1 sao = 1 phút «Tính phút» (Mở hết ⇒ không trừ)
       const phutTinh = await phutTheoDanhSach(t, con, them, now);        // #433 A10: đổi chế độ giữa chừng tính theo từng đoạn
-      if (phutTinh > 0) await tinhPhutChoi(t, con, phutTinh, now, { muc: p.muc, tz: b.tz, may: p.device_id });
+      if (phutTinh > 0) await tinhPhutChoi(t, con, phutTinh, now, { muc: p.muc, tz: b.tz, may: p.device_id, kenh: `ph:${p.id}` });
       phanNghin += Math.round(tinhTien * p.gia_phan_nghin);
       const nguyen = Math.floor(phanNghin / 1000) - diemTru;
       if (nguyen > 0) {

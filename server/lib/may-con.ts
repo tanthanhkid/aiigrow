@@ -156,7 +156,7 @@ export async function dongBo(may: May, b: DongBoVao, now = new Date()) {
     if (phut <= 0) continue;
     // lỗi trừ sao không làm hỏng cả lượt đồng bộ (agent vẫn cần Policy) — phút đã ghi usage, lần sau không tính lại
     const luc = x.ngay === nay ? now : new Date(dauNay.getTime() - 1);   // phần hôm qua: ghi ở giây cuối hôm qua (sổ + «đã dùng gì» đúng ngày)
-    try { await truPhutChoi(be, phut, luc, { may: may.id, muc: x.muc, tz: f.tz, theoMuc: x.theoMuc, den: x.ngay === nay && x.den && x.den >= dauNay ? x.den : undefined }); } catch (e) { console.error("dong-bo: trừ sao phút chơi lỗi", e); }
+    try { await truPhutChoi(be, phut, luc, { may: may.id, kenh: `db:${may.id}`, muc: x.muc, tz: f.tz, theoMuc: x.theoMuc, den: x.ngay === nay && x.den && x.den >= dauNay ? x.den : undefined }); } catch (e) { console.error("dong-bo: trừ sao phút chơi lỗi", e); }
   }
   // #861: lưu danh sách đã chuẩn hoá (agent gửi bao nhiêu cũng chỉ giữ ≤ 20 tên); không có trường ⇒ giữ giá trị cũ
   // (Windows; giá trị không phải mảng ⇒ coi như không gửi). quanTriTrongTu = lúc máy bắt đầu báo trống («Cần Ba Mẹ để ý» xếp theo mốc này).
@@ -461,7 +461,7 @@ export async function buPhien(may: May, con: string, b: BuVao, now = new Date())
     if (tru > 0) await ghiDiem(t, con, -tru, "phien", `Chơi ${p.muc} (khi mất mạng)`, { ref: p.id });
     // 15/11: phút chơi khi mất mạng cũng trừ sao 1:1 (cùng đồng hồ với dong-bo — phần đã tính qua usage không trừ lại)
     const phutTinh = them > 0 && b.boiMa !== true ? await phutTheoDanhSach(t, con, them, now) : 0;      // #433 A10: theo từng đoạn chế độ
-    const truSao = phutTinh > 0 ? (await tinhPhutChoi(t, con, phutTinh, now, { muc: p.muc, tz: r.tz, may: may.id })).tru : 0;
+    const truSao = phutTinh > 0 ? (await tinhPhutChoi(t, con, phutTinh, now, { muc: p.muc, tz: r.tz, may: may.id, kenh: `ph:${p.id}` })).tru : 0;
     await t(`update play_sessions set phut_dung = phut_dung + $2, phan_nghin_tru = $3, diem_tru = diem_tru + $4, phut_thuong = phut_thuong + $5,
              nhip_cuoi = $6::timestamptz,
              -- có phút chơi bù ⇒ phiên đang chơi (hết tạm dừng); không có ⇒ giữ mốc tạm dừng cũ (không kéo dài «tạm» thêm 3 phút)

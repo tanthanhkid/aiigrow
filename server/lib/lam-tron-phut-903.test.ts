@@ -123,10 +123,9 @@ test("#903 ca 2: agent báo từng phút với nhịp lệch giây (58″ / 62�
     }
     const now = sauGiay(t, 20), nhan = `nhịp ${nhip.join("/")}″`;
     const { so } = await kiemLamTron(nhan, n, now, 45);
-    // thời gian thật trôi giữa lần báo đầu và cuối + 1 phút đầu; mỗi nhịp ngắn chỉ mất đúng số giây trùng (trước đây mất cả phút: 13′ chỉ trừ 7 sao)
-    const giayNgan = Array.from({ length: 12 }, (_, i) => Math.max(0, 60 - nhip[(i + 1) % nhip.length])).reduce((a, b) => a + b, 0);
-    assert.equal(so.daChoi, Math.floor(13 - giayNgan / 60 + 1e-6), `${nhan}: sao trừ`);
-    assert.ok(13 - so.daChoi <= (nhip.includes(45) ? 2 : 1), `${nhan}: phút đo 13 mà chỉ trừ ${so.daChoi} sao`);
+    // 02/12 (nghiệm thu kb-903 ca B): MỘT máy báo phần tăng của bộ đếm của nó ⇒ đoạn của chính máy không bị coi là trùng: 13 phút máy đo = 13 sao
+    // ở MỌI nhịp (trước 01/12 mất cả phút: 13′ chỉ trừ 7 sao; 01/12 còn mất đúng số giây «trùng»: nhịp 62/58 ⇒ 9 phút báo chỉ trừ 8)
+    assert.equal(so.daChoi, 13, `${nhan}: sao trừ`);
     const dd = await homNayDung(n.fam, n.con, now);
     const dong = dd.dung.filter((x) => x.tinhGio);
     assert.deepEqual(dong.map((x) => [x.ten, x.phut]), [["Roblox", 13]], `${nhan}: dòng nhật ký`);
@@ -151,6 +150,44 @@ test("#903 ca 2: hai máy chơi SONG SONG vẫn không trừ đôi; nối tiếp
   const so = await boSoCon(n.con, sauGiay(t1, 300));
   assert.equal(so.daChoi, 10);   // 5 + 20″ + 4′48″ = 10 phút 8 giây ⇒ 10 phút trọn
   assert.equal(so.sao, 50);
+});
+
+test("#903 (02/12): nhịp 62/58″ máy báo 9 phút ⇒ trừ đúng 9 sao (nghiệm thu kb-903 ca B); hai máy song song qua đồng bộ vẫn không trừ đôi", async () => {
+  const n = await nha(53);
+  const ngay = "2026-12-01";
+  let t = VN("2026-12-01T13:06:17");
+  for (let i = 1; i <= 9; i++) {
+    t = sauGiay(t, [62, 58][(i - 1) % 2]);
+    await dongBo(await n.may(), { usage: [{ muc: "roblox.exe", phut: i, day: ngay, cuoiLuc: sauGiay(t, -3).toISOString() }] }, t);
+  }
+  await dongBo(await n.may(), { usage: [{ muc: "roblox.exe", phut: 9, day: ngay, cuoiLuc: t.toISOString() }] }, sauGiay(t, 24));
+  const { so } = await kiemLamTron("62/58″", n, sauGiay(t, 24), 45);
+  assert.deepEqual([so.daChoi, so.conNgay, so.sao], [9, 36, 44]);
+  const dd = await homNayDung(n.fam, n.con, sauGiay(t, 24));
+  assert.deepEqual(dd.dung.filter((x) => x.tinhGio).map((x) => [x.ten, x.phut, x.sao]), [["Roblox", 9, 9]]);
+
+  // máy thứ hai của cùng bé chơi CÙNG khung ⇒ đoạn của máy kia vẫn là trùng (kênh khác) — 5 phút song song chỉ trừ ~5, không 10
+  const m = await nha(60, 0);
+  const may2 = (await g.ghepMay(await g.taoMaGhep(m.fam, m.con, "windows"), "windows", "AIIGROW-CON-2")).deviceId as string;
+  const docMay = async (id: string) => (await q<Record<string, unknown>>(`select * from devices where id = $1`, [id]))[0] as MayRow;
+  let u = VN("2026-12-01T19:00:09");
+  for (let i = 1; i <= 5; i++) {
+    u = sauGiay(u, 60);
+    await dongBo(await m.may(), { usage: [{ muc: "roblox.exe", phut: i, day: ngay, cuoiLuc: u.toISOString() }] }, sauGiay(u, 1));
+    await dongBo(await docMay(may2), { usage: [{ muc: "roblox.exe", phut: i, day: ngay, cuoiLuc: sauGiay(u, 10).toISOString() }] }, sauGiay(u, 11));
+  }
+  const so2 = await boSoCon(m.con, sauGiay(u, 30));
+  assert.ok(so2.daChoi >= 5 && so2.daChoi <= 6, `song song 5 phút (lệch 10″) trừ ${so2.daChoi}`);
+
+  // MỘT máy, hai app «Tính phút» cùng đếm (mỗi phút báo +1 cho mỗi app) ⇒ phần chồng cả phút với đoạn trước của chính máy vẫn là trùng: 5 phút ⇒ ~5 sao
+  const k = await nha(60, 0);
+  let x = VN("2026-12-01T20:00:09");
+  for (let i = 1; i <= 5; i++) {
+    x = sauGiay(x, 60);
+    await dongBo(await k.may(), { usage: [{ muc: "roblox.exe", phut: i, day: ngay, cuoiLuc: x.toISOString() }, { muc: "minecraft.exe", phut: i, day: ngay, cuoiLuc: x.toISOString() }] }, sauGiay(x, 2));
+  }
+  const so3 = await boSoCon(k.con, sauGiay(x, 30));
+  assert.equal(so3.daChoi, 5, `hai app cùng lúc trên một máy 5 phút trừ ${so3.daChoi}`);
 });
 
 test("#903: phút chơi mà KHÔNG trừ được sao (hết sao lúc báo bù) vẫn ăn vào giới hạn ngày", async () => {
