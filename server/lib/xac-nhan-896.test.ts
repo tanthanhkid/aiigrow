@@ -244,6 +244,15 @@ test("#896 (b) SĐT quên mật khẩu ở production (chưa có SMS): «Hẹn g
   const tt2 = await lm.trangThaiGo(dev, toi);
   assert.ok(tt2.dangGo && !tt2.henGo);
   assert.equal(await soLenh(may), 1);
+  // sự kiện hẹn / huỷ hẹn hiện trong nhật ký máy
+  const { chiTietTuanThu } = await import("./tuan-thu.ts");
+  const sk = (await chiTietTuanThu(fam, may, toi)).suKien.map((x: any) => x.loai);
+  assert.ok(sk.includes("hen_go") && sk.includes("huy_hen_go"), sk.join(","));
+  // trần 3 lần hẹn / máy / ngày (đã hẹn 2 lần trong ngày t1 ⇒ thêm 1 lần, lần sau 429)
+  const may3 = await ghep(fam, con, "PC Trần");
+  const t2 = new Date(t1.getTime() + 2 * 86_400_000);
+  for (let i = 0; i < 3; i++) { await lm.henGoMay(ba, may3, t2, prod); await lm.huyGoMay(ba, may3); }
+  await assert.rejects(lm.henGoMay(ba, may3, t2, prod), (e: any) => e.ma === "hen_go_nhieu");
   // qua đường HTTP: tài khoản xác nhận được ngay (ngoài production SĐT nhận được mã) ⇒ không dùng hẹn gỡ
   const khac = await nhaSdt("0912222896");
   const may2 = await ghep(khac.fam, khac.con, "PC 2");

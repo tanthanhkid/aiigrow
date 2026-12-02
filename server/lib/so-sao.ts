@@ -138,7 +138,8 @@ export function daTinhTrongCuaSo(doan: { luc: Date | string; phut: number; kenh?
     const chong = Math.max(0, Math.min(e, den.getTime()) - Math.max(s, tu.getTime()));
     // #903 (02/12): đoạn của CHÍNH kênh chồng ≤ LECH_NHIP_GIAY giây = lệch nhịp đồng bộ giữa hai lần báo liền nhau ⇒ bỏ qua; chồng nhiều hơn
     // (hai app «Tính phút» cùng đếm trên một máy ⇒ chồng cả phút) vẫn là trùng, tính đủ
-    ms += kenh && d.kenh === kenh && chong <= LECH_NHIP_GIAY * 1000 ? 0 : chong;
+    // (chỉ đoạn nằm ở MÉP đầu cửa sổ — bắt đầu trước `tu`; đoạn nằm gọn trong cửa sổ là trùng thật)
+    ms += kenh && d.kenh === kenh && s < tu.getTime() && chong <= LECH_NHIP_GIAY * 1000 ? 0 : chong;
   }
   return ms / 60_000;
 }

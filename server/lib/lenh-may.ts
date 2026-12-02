@@ -164,10 +164,9 @@ export async function trangThaiGo(m: MayGo, now = new Date()) {
 /** #896 (b): hẹn gỡ đã tới giờ ⇒ thành lệnh «go» thường (created_at = giờ hẹn), xoá hẹn. Chưa tới giờ ⇒ trả hẹn (null = không có).
  *  Gọi lười ở mọi chỗ đọc lệnh / trạng thái gỡ (trangThaiGo, lenhCho) — không cần lịch chạy riêng. */
 async function chotHenGo(mayId: string, now: Date) {
-  const h0 = await one<{ hieu_luc: Date }>(`select hieu_luc from hen_go_may where device_id = $1`, [mayId]);
+  const h0 = await one<{ tao_luc: Date; hieu_luc: Date; nguoi: string | null }>(`select tao_luc, hieu_luc, nguoi from hen_go_may where device_id = $1`, [mayId]);
   if (!h0) return null;
-  if (new Date(h0.hieu_luc).getTime() > now.getTime()) return await one<{ tao_luc: Date; hieu_luc: Date; nguoi: string | null }>(
-    `select tao_luc, hieu_luc, nguoi from hen_go_may where device_id = $1`, [mayId]) ?? null;
+  if (new Date(h0.hieu_luc).getTime() > now.getTime()) return h0;
   // tới giờ: xoá hẹn + ghi lệnh trong MỘT giao dịch, khoá dòng máy (huyGoMay khoá cùng dòng) ⇒ «Huỷ hẹn gỡ» đúng lúc tới giờ hoặc thắng
   // (không có lệnh) hoặc thấy lệnh mới để huỷ; ghi lệnh hỏng thì hẹn vẫn còn
   await tx(async (t) => {
@@ -176,7 +175,7 @@ async function chotHenGo(mayId: string, now: Date) {
     if (!m || !h) return;
     if ((await t(`select id from lenh_may where device_id = $1 and loai = 'go' and trang_thai = 'cho'`, [mayId])).length) return;
     await t(`insert into lenh_may(id, family_id, device_id, token_hash, loai, nguoi, created_at) values ($1,$2,$3,$4,'go',$5,$6)`,
-      [newId(), m.family_id, m.id, m.token_hash, h.nguoi, new Date(h.hieu_luc)]);
+      [newId(), m.family_id, m.id, m.token_hash, h.nguoi, now]);   // giờ chốt (không lùi về giờ hẹn: «chờ 7 ngày mới xoá hẳn» tính từ lúc lệnh có)
     await ghiSuKien(m.family_id, "lenh_go", { ten: m.name, cach: "hen_gio" }, { con: m.child_id, may: m.id, nguoi: h.nguoi }, t);
   });
   return null;
@@ -199,10 +198,15 @@ export async function henGoMay(bm: BaMe, mayId: string, now = new Date(), env: R
   if (!t.daDongBo) throw new LoiNghiepVu("can_xoa_han", "Máy này chưa đồng bộ lần nào nên không nhận được lệnh gỡ.", 409);
   if (t.dangGo) return { trangThai: "dang_go" as const, id: t.dangGo.lenhId, lapLai: true, cach: CACH_GO_TU_XA[m.platform] };
   if (t.henGo) return { trangThai: "hen_go" as const, luc: t.henGo.luc, lapLai: true };
+  // trần 3 lần hẹn / máy / 24 giờ (hẹn rồi huỷ lặp lại = mỗi lần một thông báo + đẩy cho mọi Ba Mẹ)
+  const khoaLan = `hengo:${m.id}:${Math.floor(now.getTime() / 86_400_000)}`;
+  const lan = (await q<{ so_lan: number }>(`select so_lan from pin_sai where khoa = $1`, [khoaLan]))[0]?.so_lan ?? 0;
+  if (lan >= 3) throw new LoiNghiepVu("hen_go_nhieu", "Đã hẹn gỡ máy này nhiều lần hôm nay — thử lại sau, hoặc gỡ bằng mật khẩu", 429);
   const luc = new Date(now.getTime() + c.henGio * 3600_000);
   const moi = await q(`insert into hen_go_may(device_id, nguoi, tao_luc, hieu_luc) values ($1, $2, $3, $4) on conflict (device_id) do nothing returning device_id`,
     [m.id, bm.id, now, luc]);
   if (!moi.length) return { trangThai: "hen_go" as const, luc: (await trangThaiGo(m, now)).henGo?.luc ?? luc.toISOString(), lapLai: true };
+  await q(`insert into pin_sai(khoa, so_lan) values ($1, 1) on conflict (khoa) do update set so_lan = pin_sai.so_lan + 1`, [khoaLan]);
   const f = await one<{ tz: string }>(`select tz from families where id = $1`, [m.family_id]);
   const tz = f?.tz ?? "Asia/Ho_Chi_Minh", ngay = gioDiaPhuong(luc, tz).ngay;
   const gio = `${hhmmDiaPhuong(luc, tz)} ngày ${ngay.slice(8, 10)}/${ngay.slice(5, 7)}`;
