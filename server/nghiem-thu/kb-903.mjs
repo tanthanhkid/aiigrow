@@ -89,6 +89,7 @@ export default async function () {
       const bang = (o) => Object.entries(o).map(([k, v]) => `${k}=${v ?? "không đọc được"}`).join(", ");
       const dong = (o) => Object.values(o).every((v) => v !== null) && new Set(Object.values(o)).size === 1;
       kq.xet(dong(S), `${nhan}: số sao còn giống nhau ở mọi màn`, bang(S));
+      kq.xet(DA["Đã dùng gì"] !== null && Object.values(S).every((v) => v === 53 - DA["Đã dùng gì"]), `${nhan}: sao còn = 53 − «đã chơi»`, `đã chơi ${DA["Đã dùng gì"]} · ${bang(S)}`);
       kq.xet(dong(DA), `${nhan}: «đã chơi» giống nhau ở mọi màn`, bang(DA));
       kq.xet(dong(CON), `${nhan}: «còn … phút» giống nhau ở mọi màn`, bang(CON));
       const daChoi = DA["Đã dùng gì"], con = CON["Đã dùng gì"];

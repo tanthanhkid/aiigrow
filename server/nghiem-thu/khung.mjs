@@ -113,7 +113,10 @@ export async function moTheGioi({ ten, gioDau, cong = Number(process.env.NT_CONG
   const bam = async (txt) => {
     const ok = await js(`(() => { const t = ${JSON.stringify(txt)}; const ds = [...document.querySelectorAll('[role=button],button,a,[tabindex]')];
       const hien = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
-      const e = ds.find((x) => hien(x) && x.innerText.trim() === t) || ds.find((x) => hien(x) && x.innerText.includes(t))
+      // khớp đúng trước; khớp chứa thì lấy phần tử NHỎ nhất (không bấm nhầm khung / nền hộp bao ngoài)
+      const dt = (x) => { const r = x.getBoundingClientRect(); return r.width * r.height; };
+      const chua = ds.filter((x) => hien(x) && x.innerText.includes(t)).sort((a, b) => dt(a) - dt(b))[0];
+      const e = ds.find((x) => hien(x) && x.innerText.trim() === t) || chua
         || [...document.querySelectorAll('div,span')].find((x) => hien(x) && x.innerText.trim() === t);
       if (!e) return false; e.scrollIntoView({ block: "center" }); e.click(); return true; })()`);
     await sleep(700);
@@ -133,8 +136,9 @@ export async function moTheGioi({ ten, gioDau, cong = Number(process.env.NT_CONG
 
   const dong = async () => {
     try { ws?.close(); } catch { /* đã đóng */ }
-    for (const t of tienTrinh) try { t.kill(); } catch { /* đã tắt */ }
-    await sleep(800);
+    // chờ tiến trình thoát hẳn (cổng cố định: thế giới sau không được nói chuyện với máy chủ / Chrome cũ đang tắt)
+    await Promise.all(tienTrinh.map((t) => t.exitCode !== null || t.signalCode !== null ? null
+      : new Promise((r) => { const h = setTimeout(() => { try { t.kill("SIGKILL"); } catch { /* đã tắt */ } r(); }, 8000); t.once("exit", () => { clearTimeout(h); r(); }); try { t.kill(); } catch { r(); } })));
     try { rmSync(tam, { recursive: true, force: true }); } catch { /* còn giữ */ }
   };
   process.on("exit", () => { for (const t of tienTrinh) try { t.kill(); } catch { /* đã tắt */ } });
@@ -143,9 +147,11 @@ export async function moTheGioi({ ten, gioDau, cong = Number(process.env.NT_CONG
 }
 
 /** Sổ kết quả của một kịch bản: ĐẠT / ĐỎ / BỎ theo tiêu chí. */
+/** Mọi kết quả của lượt chạy (chay.mjs đọc kể cả khi một kịch bản hỏng giữa chừng). */
+export const KET_QUA = [];
 export function soKetQua(issue) {
   const ds = [];
-  const ghi = (kq, tieuChi, chiTiet = "") => { ds.push({ issue, kq, tieuChi, chiTiet: String(chiTiet).replace(/\s+/g, " ").slice(0, 600) }); console.log(`${kq.padEnd(3)} #${issue} ${tieuChi}${chiTiet ? ` — ${String(chiTiet).replace(/\s+/g, " ").slice(0, 400)}` : ""}`); };
+  const ghi = (kq, tieuChi, chiTiet = "") => { const x = { issue, kq, tieuChi, chiTiet: String(chiTiet).replace(/\s+/g, " ").slice(0, 600) }; ds.push(x); KET_QUA.push(x); console.log(`${kq.padEnd(3)} #${issue} ${tieuChi}${chiTiet ? ` — ${String(chiTiet).replace(/\s+/g, " ").slice(0, 400)}` : ""}`); };
   return {
     ds,
     xet: (dk, tieuChi, chiTiet) => ghi(dk ? "ĐẠT" : "ĐỎ", tieuChi, chiTiet),

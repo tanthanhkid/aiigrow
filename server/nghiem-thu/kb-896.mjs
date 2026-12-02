@@ -70,8 +70,8 @@ export default async function () {
     const quenOk = /Nhập mã 6 số/.test(ketQuaGuiMa) && !/chưa gửi được|không gửi được|tạm tắt|đang tắt|lỗi/i.test(ketQuaGuiMa);
     if (process.env.NT_IN_MAN) console.log("----- sau bấm Quên (SĐT)\n" + sauQuen.slice(0, 2500));
     const guiMaS = await w.m("xac-nhan/gui-ma", { tok: sdt.token, body: {}, choLoi: true, ip: sdt.ip });
-    kq.xet(coQuen && guiMaS.status === 200, "TK SĐT quên mật khẩu: «Quên mật khẩu? Nhận mã» trong hộp ⇒ nhận được mã để gỡ (không bế tắc)",
-      `link trong hộp: ${coQuen} · API gửi mã xác nhận gỡ: ${guiMaS.status} ${guiMaS.body.message ?? JSON.stringify(guiMaS.body).slice(0, 120)} · màn sau khi bấm link: ${sauQuen.split("\n").slice(0, 3).join(" / ")} · bấm «Gửi mã»: ${(ketQuaGuiMa.match(/[^\n]*(mã|Mã)[^\n]*/g) ?? []).slice(-3).join(" / ")}`);
+    kq.xet(coQuen && (guiMaS.status === 200 || quenOk), "TK SĐT quên mật khẩu: «Quên mật khẩu? Nhận mã» trong hộp ⇒ nhận được mã để gỡ (không bế tắc)",
+      `link trong hộp: ${coQuen} · (bản thật chưa có nhà cung cấp SMS) API gửi mã xác nhận gỡ: ${guiMaS.status} ${guiMaS.body.message ?? JSON.stringify(guiMaS.body).slice(0, 120)} · màn sau khi bấm link: ${sauQuen.split("\n").slice(0, 3).join(" / ")} · bấm «Gửi mã»: ${(ketQuaGuiMa.match(/[^\n]*(mã|Mã)[^\n]*/g) ?? []).slice(-3).join(" / ")}`);
     const okS = await w.m(`may/${nS.mayId}/go`, { tok: sdt.token, body: { matKhau: "matkhau-896" }, choLoi: true, ip: sdt.ip });
     kq.xet(okS.status === 200, "TK SĐT: mật khẩu đúng ⇒ gỡ được", `${okS.status} ${JSON.stringify(okS.body).slice(0, 160)}`);
 

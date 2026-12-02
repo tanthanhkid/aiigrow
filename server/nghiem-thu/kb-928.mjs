@@ -55,7 +55,8 @@ export default async function () {
     const sauB = await trangThai(B);
     const lai = await w.m("moi/nhan", { tok: B.token, body: { ma: maB }, choLoi: true, ip: B.ip });
     const linkB = await w.m(`moi/${maB}`, { choLoi: true });
-    kq.xet(JSON.stringify(truocB) === JSON.stringify(sauB) && lai.status >= 400, "«Không nhận» ⇒ nhà, bé, máy giữ nguyên; lời mời bị từ chối (link không dùng lại được)",
+    // lời mời đã từ chối ⇒ máy chủ báo link không dùng được nữa (410), không phải 409 «chọn mang các bé theo / bỏ nhà cũ» của lời mời còn chờ
+    kq.xet(JSON.stringify(truocB) === JSON.stringify(sauB) && lai.status === 410 && linkB.status === 410, "«Không nhận» ⇒ nhà, bé, máy giữ nguyên; lời mời bị từ chối (link không dùng lại được)",
       `trước ${JSON.stringify(truocB)} · sau ${JSON.stringify(sauB)} · nhận lại bằng link: ${lai.status} ${lai.body.message ?? ""} · xem link: ${linkB.status} ${linkB.body.message ?? ""}`);
 
     // ---- C: Mang các bé theo
@@ -94,9 +95,9 @@ export default async function () {
     const maD = await moi();
     await xemMoi(D, maD); await w.bam("Bỏ nhà cũ"); await sleep(800);
     const manD = await w.chu(); await w.chup("D-bo-nha-co-may");
-    const nutTat = await w.js(`(() => { const e = [...document.querySelectorAll('[role=button],button')].filter((x) => /^Vào nhà cùng/.test(x.innerText.trim())).pop(); return !e || e.getAttribute("aria-disabled") === "true" || e.disabled === true; })()`);
+    const nutTat = await w.js(`(() => { const e = [...document.querySelectorAll('[role=button],button')].filter((x) => /^Vào nhà cùng/.test(x.innerText.trim())).pop(); return !!e && (e.getAttribute("aria-disabled") === "true" || e.disabled === true); })()`);
     const apiD = await w.m("moi/nhan", { tok: D.token, body: { ma: maD, huong: "bo_nha_cu" }, choLoi: true, ip: D.ip });
-    kq.xet(nutTat && apiD.status >= 400, "«Bỏ nhà cũ» khi nhà cũ còn máy ⇒ không cho bỏ (phải gỡ máy trước) — không sinh máy mồ côi",
+    kq.xet(nutTat && apiD.status === 409 && /máy/.test(apiD.body.message ?? ""), "«Bỏ nhà cũ» khi nhà cũ còn máy ⇒ không cho bỏ (phải gỡ máy trước) — không sinh máy mồ côi",
       `nút vào nhà tắt: ${nutTat} · máy chủ: ${apiD.status} ${apiD.body.message ?? ""} · ${(manD.match(/[^\n]*gỡ[^\n]*máy[^\n]*/i) ?? [""])[0]}`);
     const E = await nhaRieng("0966000928", "Mẹ Én", "Bé Em", false);
     const maE = await moi();

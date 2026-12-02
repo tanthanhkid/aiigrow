@@ -6,16 +6,19 @@
 // Mã thoát: 0 = mọi tiêu chí ĐẠT (BỎ không tính), 1 = có ĐỎ (lỗi thật chưa đạt), 2 = kịch bản tự hỏng (không kết luận được).
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { GOC_SV, ghiTomTat } from "./khung.mjs";
+import { GOC_SV, ghiTomTat, KET_QUA } from "./khung.mjs";
 
 const chon = process.argv.slice(2).filter((x) => /^\d+$/.test(x));
 const ds = readdirSync(join(GOC_SV, "nghiem-thu")).map((f) => /^kb-(\d+)\.mjs$/.exec(f)?.[1]).filter(Boolean).filter((n) => !chon.length || chon.includes(n)).sort();
-const tatCa = []; let hong = 0;
+const thieu = chon.filter((n) => !ds.includes(n));
+if (!ds.length || thieu.length) { console.log(`Không có kịch bản cho: ${thieu.join(" ") || "(trống)"} — có: ${readdirSync(join(GOC_SV, "nghiem-thu")).filter((f) => /^kb-\d+\.mjs$/.test(f)).join(" ")}`); process.exit(2); }
+let hong = 0;
 for (const n of ds) {
   console.log(`\n=== #${n}`);
-  const { default: chayKb } = await import(`./kb-${n}.mjs`);
-  try { tatCa.push(...(await chayKb())); }
-  catch (e) { hong++; console.log(`HỎNG kịch bản #${n}: ${e?.stack ?? e}`); tatCa.push({ issue: n, kq: "HỎNG", tieuChi: "kịch bản chạy hết", chiTiet: String(e?.message ?? e) }); }
+  // kết quả đã ghi trước khi kịch bản hỏng giữa chừng vẫn giữ (KET_QUA chung của khung.mjs)
+  try { const { default: chayKb } = await import(`./kb-${n}.mjs`); await chayKb(); }
+  catch (e) { hong++; console.log(`HỎNG kịch bản #${n}: ${e?.stack ?? e}`); KET_QUA.push({ issue: n, kq: "HỎNG", tieuChi: "kịch bản chạy hết", chiTiet: String(e?.message ?? e).slice(0, 600) }); }
 }
+const tatCa = KET_QUA;
 console.log("\n" + ghiTomTat(tatCa, process.env.NT_TOM_TAT));
 process.exit(tatCa.some((x) => x.kq === "ĐỎ") ? 1 : hong ? 2 : 0);
