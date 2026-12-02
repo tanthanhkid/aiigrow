@@ -68,6 +68,14 @@ jobs:
     outputs:
       ds: ${{ steps.ds.outputs.ds }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - name: Cú pháp PowerShell (lỗi cú pháp ⇒ dừng sớm, không tốn runner Windows)
+        shell: pwsh
+        run: |
+          $t = $null; $e = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile("$PWD/tools/nghiem-thu-win/nghiem-thu.ps1", [ref]$t, [ref]$e)
+          $e | ForEach-Object { Write-Host "::error file=tools/nghiem-thu-win/nghiem-thu.ps1,line=$($_.Extent.StartLineNumber)::$($_.Message)" }
+          exit $e.Count
       - id: ds
         env:
           BAN: ${{ github.event.inputs.ban_cu }}

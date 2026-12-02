@@ -425,7 +425,7 @@ try {
   $dem = @{ 'ĐẠT' = 0; 'ĐỎ' = 0; 'BỎ' = 0 }
   foreach ($k in $KQ) { $dem[$k.KetQua]++ }
   $md = New-Object System.Text.StringBuilder
-  [void]$md.AppendLine("## Nghiệm thu Windows #777 #741 — $NhanLuot: $($dem['ĐẠT']) ĐẠT · $($dem['ĐỎ']) ĐỎ · $($dem['BỎ']) BỎ")
+  [void]$md.AppendLine("## Nghiệm thu Windows #777 #741 — ${NhanLuot}: $($dem['ĐẠT']) ĐẠT · $($dem['ĐỎ']) ĐỎ · $($dem['BỎ']) BỎ")
   [void]$md.AppendLine('')
   [void]$md.AppendLine("Bản phát hành thật $BanCu (bộ cài công khai) → tự cập nhật lên $BanMoi build từ mã nguồn ($env:GITHUB_SHA) · máy $env:COMPUTERNAME · $((Get-CimInstance Win32_OperatingSystem).Caption)")
   [void]$md.AppendLine('')
