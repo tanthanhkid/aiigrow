@@ -273,6 +273,18 @@ try {
   if (-not $st) { throw "dịch vụ chưa ở trạng thái «bé đang dùng, không khoá, chặn thật»: nguoiDung $($hien.nguoiDung) locked $($hien.locked) lockReason $($hien.lockReason) cheDo $($hien.cheDo)" }
   Log "dịch vụ: nguoiDung $($st.nguoiDung) · locked $($st.locked) · cheDo $($st.cheDo) · mode $($st.mode)"
 
+  # Máy runner tự bật app lúc đăng nhập (vd «Service Fabric Local Cluster Manager») — máy gia đình không có; trong phiên bé AiiGrow chặn app đó và
+  # hiện hộp «Xin thêm app» giành tiền cảnh khỏi Edge ⇒ kết quả #741 lẫn đồ của runner. Gỡ mục tự chạy KHÔNG phải AiiGrow (ghi log mục đã gỡ).
+  $goTuChay = @()
+  foreach ($k in @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run')) {
+    $it = Get-Item -LiteralPath $k -ErrorAction SilentlyContinue
+    if (-not $it) { continue }
+    foreach ($n in $it.GetValueNames()) { if ($n -and $n -notlike 'AiiGrow*') { Remove-ItemProperty -LiteralPath $k -Name $n -ErrorAction SilentlyContinue; $goTuChay += "$n=$($it.GetValue($n))" } }
+  }
+  $khoiDong = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\StartUp'
+  Get-ChildItem -LiteralPath $khoiDong -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'desktop.ini' } | ForEach-Object { $goTuChay += $_.Name; Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
+  Log ('gỡ mục tự chạy của runner: ' + ($goTuChay -join ' · '))
+
   # ---------------- phiên đăng nhập thật của bé: Remote Desktop vòng lặp 127.0.0.2 (Windows Server cho 2 phiên quản trị từ xa, không cần giấy phép RDS)
   Log ("qwinsta trước: " + ((& qwinsta 2>&1) -join ' | '))
   $ts = 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server'
@@ -378,7 +390,7 @@ try {
       $thay = Cho { (DongLogDichVu $mauLog $tMo).Count -gt 0 } 25 1
       if (-not $thay -and (MoCuaSoRdp)) { Log '741: chưa thấy log — bấm giữa màn để Edge lên tiền cảnh'; BamChuot ([int]($man.Width / 2)) ([int]($man.Height / 2)); $thay = Cho { (DongLogDichVu $mauLog $tMo).Count -gt 0 } 40 1 }
       Dat '741.1' 'Dịch vụ nhận ra tab tiền cảnh là trang bị chặn (log «#741 Trang bị chặn đang mở … tiktok»)' $thay ((@(DongLogDichVu '#741' $tMo) | Select-Object -Last 2) -join ' | ')
-      $tabVi = Cho { $t = @(TabEdge | Where-Object { $_.url -match '/trang-chan\?trang=' }); if ($t.Count) { $t[0] } } 45 1
+      $tabVi = Cho { $t = @(TabEdge | Where-Object { $_.url -match '/trang-chan\?trang=' }); if ($t.Count) { $t[0] } } 60 1
       Start-Sleep -Seconds 3
       Chup 'sau-chuyen-tab'
       $tabSau = TabEdge
