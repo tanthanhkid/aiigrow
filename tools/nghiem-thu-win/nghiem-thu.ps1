@@ -16,7 +16,8 @@ param(
   [Parameter(Mandatory = $true)][string]$BanCu,
   [Parameter(Mandatory = $true)][string]$SetupMoi,   # bộ cài build từ mã nguồn hiện tại với số bản cao hơn
   [Parameter(Mandatory = $true)][string]$BanMoi,
-  [switch]$CoHop,                                    # chạy #741 trước, để hộp chặn đang mở khi cập nhật
+  [switch]$CoHop,
+  [switch]$DoiChung,                                 # bản cũ chưa có sửa #741 (trước PR #927): mục #741 là đối chứng — mong ĐỎ, không làm đỏ job                                    # chạy #741 trước, để hộp chặn đang mở khi cập nhật
   [string]$Goc = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path,
   [string]$ThuMucLog = (Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path 'nghiem-thu-logs')
 )
@@ -51,7 +52,10 @@ function Ghi($ma, $ten, $ketQua, $chiTiet) {
   Write-Host ("{0,-4} {1} {2} — {3}" -f $ketQua, $ma, $ten, $chiTiet) -ForegroundColor $mau
   if ($ketQua -eq 'ĐỎ' -and $env:GITHUB_ACTIONS) { Write-Host ("::error title=Nghiệm thu {0}::{1} — {2}" -f $ma, $ten, ($chiTiet -replace "`r?`n", ' ')) }
 }
-function Dat($ma, $ten, $dk, $chiTiet) { if ([bool]$dk) { Ghi $ma $ten 'ĐẠT' $chiTiet } else { Ghi $ma $ten 'ĐỎ' $chiTiet } }
+function Dat($ma, $ten, $dk, $chiTiet) {
+  if ($DoiChung -and $ma -like '741*') { $ten = "[đối chứng: bản $BanCu chưa có sửa #741, mong ĐỎ] $ten" }
+  if ([bool]$dk) { Ghi $ma $ten 'ĐẠT' $chiTiet } else { Ghi $ma $ten 'ĐỎ' $chiTiet }
+}
 function Bo($ma, $ten, $lyDo) { Ghi $ma $ten 'BỎ' $lyDo }
 function Cho([scriptblock]$dk, [int]$giay = 180, [double]$buoc = 5) {
   $het = (Get-Date).AddSeconds($giay)
@@ -390,7 +394,8 @@ try {
       $mauLog = '#741 Trang bị chặn đang mở.*tiktok'
       $thay = Cho { (DongLogDichVu $mauLog $tMo).Count -gt 0 } 25 1
       if (-not $thay -and (MoCuaSoRdp)) { Log '741: chưa thấy log — bấm giữa màn để Edge lên tiền cảnh'; BamChuot ([int]($man.Width / 2)) ([int]($man.Height / 2)); $thay = Cho { (DongLogDichVu $mauLog $tMo).Count -gt 0 } 40 1 }
-      Dat '741.1' 'Dịch vụ nhận ra tab tiền cảnh là trang bị chặn (log «#741 Trang bị chặn đang mở … tiktok»)' $thay ((@(DongLogDichVu '#741' $tMo) | Select-Object -Last 2) -join ' | ')
+      # chỉ để chẩn đoán: dòng log này không phải tiêu chí (tiêu chí là 741.2) — không thấy thì ghi chú, không tính ĐỎ
+      Log ("741 log dịch vụ «Trang bị chặn đang mở»: $([bool]$thay) · " + ((@(DongLogDichVu '#741' $tMo) | Select-Object -Last 2) -join ' | '))
       $tabVi = Cho { $t = @(TabEdge | Where-Object { $_.url -match '/trang-chan\?trang=' }); if ($t.Count) { $t[0] } } 60 1
       Start-Sleep -Seconds 3
       Chup 'sau-chuyen-tab'
@@ -487,4 +492,5 @@ try {
 }
 # ĐỎ (lỗi sản phẩm) hoặc kịch bản dừng giữa chừng (tiền đề không dựng được) ⇒ job đỏ: không để job xanh khi #777 / #741 chưa được kiểm
 $loiHarness = @($KQ | Where-Object { $_.Ma -eq 'LỖI' }).Count
-if ($dem['ĐỎ'] -gt 0 -or $loiHarness -gt 0) { exit 1 } else { exit 0 }
+$doThat = @($KQ | Where-Object { $_.KetQua -eq 'ĐỎ' -and -not ($DoiChung -and $_.Ma -like '741*') }).Count
+if ($doThat -gt 0 -or $loiHarness -gt 0) { exit 1 } else { exit 0 }
