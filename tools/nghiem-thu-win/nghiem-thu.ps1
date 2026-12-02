@@ -309,7 +309,17 @@ try {
     ) | Set-Content -LiteralPath $rdp -Encoding Unicode
     Log "RDP lượt $nhan (CredSSP $credssp)"
     $script:TienTrinh += Start-Process mstsc.exe -ArgumentList '/v:127.0.0.2', '/f' -PassThru
-    $ph = Cho { PhienCuaCon } 75 3
+    # Trước màn đăng nhập có thông báo «Máy được Ba Mẹ quản lý» của AiiGrow (nút OK) ⇒ như bé: bấm Enter qua cửa sổ Remote Desktop
+    $ph = $null; $het = (Get-Date).AddSeconds(90); $lanEnter = 0
+    while (-not $ph -and (Get-Date) -lt $het) {
+      Start-Sleep -Seconds 8
+      $ph = PhienCuaCon
+      if (-not $ph -and (Get-Process mstsc -ErrorAction SilentlyContinue)) {
+        if ($lanEnter -eq 0) { Chup "rdp-$nhan-truoc-ok" }
+        if (MoCuaSoRdp) { BamPhim 0x0D; $lanEnter++ }
+      }
+    }
+    if ($lanEnter) { Log "RDP lượt ${nhan}: đã bấm Enter $lanEnter lần (thông báo trước đăng nhập)" }
     if (-not $ph) { Chup "rdp-$nhan"; Log ('mstsc: ' + ((Get-Process mstsc -ErrorAction SilentlyContinue | ForEach-Object { "pid $($_.Id) «$($_.MainWindowTitle)»" }) -join ' · ')) }
     $ph
   }
