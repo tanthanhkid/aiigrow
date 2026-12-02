@@ -28,13 +28,13 @@ export function TheRutLai() {
       <Bao loai="lam" ic="nha" tieu="Đổi ý? Về lại nhà cũ" loi={cau}>
         <View style={{ marginTop: 8 }}><Nut chu="Về lại nhà cũ" loai="vien" nho bam={() => setHoi(true)} /></View>
       </Bao>
-      <BangTruot mo={hoi} dong={dong} tieu={`Về lại «${r.tenNhaCu}»?`}>
+      <BangTruot mo={hoi} dong={() => { if (!dangChay) dong(); }} tieu={`Về lại «${r.tenNhaCu}»?`}>
         <Chu kieu="dam" co={14.5} mau={M.chu2}>{r.kieu === "mang_theo"
           ? `Bạn rời nhà này và về «${r.tenNhaCu}» cùng ${r.soBe} bé, ${r.soMay} máy. Người trong nhà này không còn thấy các bé nữa.`
           : `Bạn rời nhà này và về «${r.tenNhaCu}», các bé và dữ liệu như trước.`}</Chu>
         <BaoLoi loi={loi} />
         <Nut chu="Về lại nhà cũ" rong dangChay={dangChay} bam={ve} />
-        <Nut chu="Ở lại nhà này" loai="vien" rong bam={dong} />
+        <Nut chu="Ở lại nhà này" loai="vien" rong tat={dangChay} bam={dong} />
       </BangTruot>
     </View>
   );

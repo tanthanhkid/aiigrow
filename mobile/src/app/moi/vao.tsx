@@ -32,7 +32,7 @@ export default function VaoNha() {
     } else x = cho.ds[0] ?? null;
     return { x, loiLink, dinhDanh: toi.baMe.dinhDanh ?? toi.baMe.dinh_danh ?? "", nhaCu: nc, coNha: (nc.soBe > 0 || nc.soMay > 0 || nc.soNguoiLon > 1), chiQuaLink: !!cho.chiQuaLink };
   });
-  const { lam, loi: loiLam, dangChay } = useLam();
+  const { lam, loi: loiLam, dangChay, setLoi } = useLam();
   const [huong, setHuong] = useState<Huong>("khong_nhan");
   const [hoi, setHoi] = useState(false);   // bảng hỏi lại trước «Mang các bé theo» / «Bỏ nhà cũ» (#928)
   if (!d) return <Man dau={<DauMan ve="/" />}><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
@@ -70,8 +70,10 @@ export default function VaoNha() {
     await bm.goi("moi/tu-choi", loiMoi);
     router.replace("/hom-nay");
   });
-  const bamChinh = () => (khongNhan ? tuChoi() : canChon ? setHoi(true) : vao());
-  const tenNhaMoi = x.tenGiaDinh || `nhà ${ai}`;
+  const moHoi = (mo: boolean) => { setLoi(null); setHoi(mo); };
+  const bamChinh = () => (khongNhan ? tuChoi() : canChon ? moHoi(true) : vao());
+  // «Nhà Mẹ Lan» ⇒ «Mẹ Lan» để câu «Người trong nhà Mẹ Lan…» không lặp chữ «nhà»
+  const tenNhaMoi = (x.tenGiaDinh || "").replace(/^nhà\s+/i, "") || ai;
   const viec: [TenIcon, string][] = x.quyen === "ba_me"
     ? [["dongho", "Xem con\ndùng máy"], ["chuong", "Duyệt khi\ncon xin"], ["banhrang", "Đổi\ncài đặt"]]
     : [["dongho", "Xem con\ndùng máy"], ["chuong", "Duyệt khi\ncon xin"], ["khoa", "Khoá máy\nkhi cần"]];
@@ -80,7 +82,8 @@ export default function VaoNha() {
   return (
     <Man dau={<View style={{ height: 4 }} />} dayStyle={{ paddingTop: 0, paddingBottom: 22, gap: 6 }}
       day={<><BaoLoi loi={hoi ? null : loiLam} /><Nut chu={khongNhan ? "Không nhận, ở lại nhà của tôi" : `Vào nhà cùng ${ai}`} rong lon dangChay={dangChay && !hoi} tat={!bamDuoc} bam={bamChinh} />
-        {canChon ? null : <LienKet chu={d.coNha ? "Ở lại nhà mình" : "Không phải tôi"} mau={VANG_NAU} kieu="rat" co={15} bam={() => router.replace(d.coNha ? "/" : "/thiet-lap/ten-con")} />}</>}>
+        {/* «Để sau»: rời màn, lời mời vẫn còn (khác «Không nhận» là từ chối hẳn) */}
+        <LienKet chu={canChon ? "Để sau" : d.coNha ? "Ở lại nhà mình" : "Không phải tôi"} mau={VANG_NAU} kieu="rat" co={15} bam={() => router.replace(canChon || d.coNha ? "/" : "/thiet-lap/ten-con")} /></>}>
       {/* bàn bm1-moi (v18): sân navy 320 bo 36 viền vàng mờ; hàng chữ cái (người mời + tối đa 4 bé, viên kem 54 viền navy 4, chồng -5) + «T» (bạn, vàng kim, viền vàng mật);
           Grow chỉ tay 190 đứng đáy; tiêu đề 28/34; 3 thẻ việc cao 112 bo 24 với icon nét trong ô lõm 48 */}
       <View style={{ height: 320, marginTop: 12, borderRadius: 36, backgroundColor: M.chu, overflow: "hidden", boxShadow: `${BONG.the}, inset 0px 0px 0px 1px rgba(244,199,106,0.35)` }}>
@@ -112,23 +115,24 @@ export default function VaoNha() {
           </View>
         ))}
       </View>
-      <BangTruot mo={hoi} dong={() => setHoi(false)} tieu={huongThat === "bo_nha_cu" ? "Bỏ nhà cũ?" : "Mang các bé theo?"} cuon>
+      <BangTruot mo={hoi} dong={() => { if (!dangChay) moHoi(false); }} tieu={huongThat === "bo_nha_cu" ? "Bỏ nhà cũ?" : "Mang các bé theo?"} cuon>
         {huongThat === "bo_nha_cu"
-          ? <Chu kieu="dam" co={14.5} mau={M.chu2}>{`Nhà «${d.nhaCu.tenNha}» cùng ${d.nhaCu.soBe} bé và toàn bộ dữ liệu (sao, nhiệm vụ, quà, tin nhắn, nhật ký) sẽ bị xoá. Bạn vào nhà ${tenNhaMoi}.`}</Chu>
-          : <><Chu kieu="dam" co={14.5} mau={M.chu2}>{canhBaoMangTheo(tenNhaMoi, d.nhaCu.soBe)}</Chu>
+          ? <Chu kieu="dam" co={14.5} mau={M.chu2}>{`Nhà «${d.nhaCu.tenNha}» cùng ${d.nhaCu.soBe} bé và toàn bộ dữ liệu (sao, nhiệm vụ, quà, tin nhắn, nhật ký) sẽ bị xoá sau 7 ngày nếu bạn không về lại. Bạn vào nhà ${tenNhaMoi}.`}</Chu>
+          : <><Chu kieu="dam" co={14.5} mau={M.chu2}>{canhBaoMangTheo(tenNhaMoi, d.nhaCu.soBe, d.nhaCu.soMay)}</Chu>
             <Bao loai="canh" tieu="Chỉ hợp khi hai người là bố mẹ của cùng các bé" /></>}
         <Chu kieu="dam" co={13.5} mau={M.chu2}>Đổi ý thì rút lại được trong 7 ngày (Cả nhà › Về lại nhà cũ).</Chu>
         <BaoLoi loi={loiLam} />
         <Nut chu={huongThat === "bo_nha_cu" ? "Bỏ nhà cũ" : "Mang các bé theo"} loai={huongThat === "bo_nha_cu" ? "do" : "chinh"} rong dangChay={dangChay} bam={vao} />
-        <Nut chu="Quay lại" loai="vien" rong bam={() => setHoi(false)} />
+        <Nut chu="Quay lại" loai="vien" rong tat={dangChay} bam={() => moHoi(false)} />
       </BangTruot>
     </Man>
   );
 }
 
 /** Cảnh báo trước «Mang các bé theo» — nguyên văn issue #928. */
-const canhBaoMangTheo = (tenNha: string, soBe: number) =>
-  `Người trong nhà ${tenNha} sẽ thấy và quản lý được ${soBe} bé (luật, khoá máy, nhiệm vụ, quà) và xem được cả lịch sử cũ (sao, tin nhắn, nhật ký web/app). Sau này bạn rời nhà thì các bé ở lại nhà ${tenNha}.`;
+const canhBaoMangTheo = (tenNha: string, soBe: number, soMay: number) => soBe > 0
+  ? `Người trong nhà ${tenNha} sẽ thấy và quản lý được ${soBe} bé (luật, khoá máy, nhiệm vụ, quà) và xem được cả lịch sử cũ (sao, tin nhắn, nhật ký web/app). Sau này bạn rời nhà thì các bé ở lại nhà ${tenNha}.`
+  : `Người trong nhà ${tenNha} sẽ thấy và quản lý được ${soMay} máy của nhà bạn và xem được cả lịch sử cũ (nhật ký web/app). Sau này bạn rời nhà thì máy ở lại nhà ${tenNha}.`;
 
 /** Bước xác nhận khi tài khoản đã có nhà riêng (#877, #928). */
 function NhaCuXacNhan({ nc, huong, doi, trongGiup }: { nc: NhaCu; huong: Huong | null; doi: (h: Huong) => void; trongGiup: boolean }) {
@@ -143,7 +147,7 @@ function NhaCuXacNhan({ nc, huong, doi, trongGiup }: { nc: NhaCu; huong: Huong |
       <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
         <OChon chon={huong === "khong_nhan"} bam={() => doi("khong_nhan")} tieu="Không nhận, ở lại nhà của tôi" phu="Nhà, các bé và máy giữ nguyên" />
         {trongGiup ? <Bao tieu="Chưa mang các bé theo được" loi="Lời mời chỉ có quyền «Chỉ trông con». Nhờ người mời gửi lại quyền «Như Ba Mẹ», hoặc bỏ nhà cũ." /> : <OChon chon={huong === "mang_theo"} bam={() => doi("mang_theo")} tieu="Mang các bé theo" phu="Các bé và máy chuyển sang nhà mới, nhà cũ bị xoá" />}
-        <OChon chon={huong === "bo_nha_cu"} bam={() => doi("bo_nha_cu")} tieu="Bỏ nhà cũ" phu="Nhà cũ và dữ liệu bị xoá" />
+        <OChon chon={huong === "bo_nha_cu"} bam={() => doi("bo_nha_cu")} tieu="Bỏ nhà cũ" phu="Nhà cũ và dữ liệu bị xoá (sau 7 ngày nếu không về lại)" />
       </View>
       {huong === "bo_nha_cu" && nc.soMay > 0 ? <Bao loai="loi" tieu="Còn máy đã ghép" loi={`Nhà cũ còn ${nc.soMay} máy đã ghép — gỡ máy trước khi bỏ nhà, hoặc chọn mang các bé theo.`} /> : null}
     </View>

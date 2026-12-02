@@ -33,7 +33,9 @@ export default function CaiDat() {
   const huy = useLam();                                            // huỷ lời mời: lỗi riêng, không lẫn lỗi «Gửi lại»
   const [huyMoi, setHuyMoi] = useState<LoiMoiCho | null>(null);   // lời mời đang hỏi «Huỷ lời mời?» (#876)
   const { noi } = useHoanTac();
-  const { d, loi, matMang, tai } = useTai(napCaNha, KHOA_CA_NHA);
+  const { d, loi, matMang, tai: tai0 } = useTai(napCaNha, KHOA_CA_NHA);
+  const [lanTai, setLanTai] = useState(0);                           // kéo làm mới ⇒ thẻ «Về lại nhà cũ» tải lại theo (#928)
+  const tai = async () => { setLanTai((x) => x + 1); await tai0(); };
   if (!d) return <Man tieuLon="Cả nhà"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const laBaMe = (d.toi.baMe.quyen ?? (d.toi.baMe.vai === "xem" ? "trong_giup" : "ba_me")) === "ba_me";
   const moDaMoi = (m: LoiMoiCho) => router.push({ pathname: "/moi-nguoi-nha", params: { moi: m.id } });
@@ -61,7 +63,7 @@ export default function CaiDat() {
   const tatTb = (d.tatTb ?? []).filter((x) => x !== "canh_bao").length;
   return (
     <Man tieuLon="Cả nhà" noi={noi} tai={tai} vongTai>
-      <TheRutLai />
+      <TheRutLai key={lanTai} />
       <MucTieu chu="Các con" />
       {/* thiết kế .cac-con: lưới 5 cột, avatar tròn 54 + tên 13/800 dưới (không thẻ, không số sao); «＋ Thêm con» avatar sáng nổi */}
       <View style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 8, paddingTop: 6 }}>

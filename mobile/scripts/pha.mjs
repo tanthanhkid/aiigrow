@@ -1419,7 +1419,7 @@ await kichBan("#928 «Mang các bé theo»: bảng cảnh báo trước khi nh�
   await bam("Mang các bé theo");
   await sleep(200);
   await bam("Vào nhà cùng Mẹ Lan");
-  xet(await doi("Người trong nhà Nhà Mẹ Lan sẽ thấy và quản lý được 1 bé"), "cảnh báo nguyên văn");
+  xet(await doi("Người trong nhà Mẹ Lan sẽ thấy và quản lý được 1 bé"), "cảnh báo nguyên văn");
   xet(await doi("Chỉ hợp khi hai người là bố mẹ của cùng các bé"), "ghi chú bố mẹ của cùng các bé");
   await bam("Quay lại");
   await sleep(300);
