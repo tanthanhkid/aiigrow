@@ -475,9 +475,12 @@ export async function moiRa(bm: BaMe, id: string) {
   const p = await thanhVienKhac(bm, id);
   // #928: người vừa «Mang các bé theo» / «Bỏ nhà cũ» vào nhà này (còn hạn rút lại) ⇒ mời ra = đưa họ về nhà cũ cùng các bé, không giữ bé ở lại
   if (await coRutLai({ id, family_id: bm.family_id })) {
-    await rutLaiNha({ id, ten: p.ten, family_id: bm.family_id } as BaMe);
-    await ghiSuKien(bm.family_id, "moi_ra", { ten: p.ten, veNhaCu: true }, { nguoi: bm.id });
-    return;
+    const ve = await rutLaiNha({ id, ten: p.ten, family_id: bm.family_id } as BaMe).then(() => true, (e) => {
+      if (e instanceof LoiNghiepVu && e.ma === "khong_rut_lai_duoc") return false;      // vừa tự rút / hết hạn giữa chừng ⇒ mời ra như thường
+      throw e;
+    });
+    if (ve) { await ghiSuKien(bm.family_id, "moi_ra", { ten: p.ten, veNhaCu: true }, { nguoi: bm.id }); return; }
+    if (!(await one(`select 1 from parents where id = $1 and family_id = $2 and vai <> 'roi'`, [id, bm.family_id]))) return;   // đã tự về nhà cũ
   }
   await tx(async (t) => {
     const cu = await t<{ d: string }>(`update parents x set vai = 'roi', dinh_danh = x.dinh_danh || '#roi:' || x.id, pass_hash = null

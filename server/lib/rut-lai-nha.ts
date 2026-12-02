@@ -122,7 +122,9 @@ export async function rutLai(bm: BaMe, now = new Date()) {
     // rời nhà mời như «Rời nhà»: còn người lớn khác thì mới đi được (nhà mời còn bé / máy của họ); mình đang là chủ nhà ⇒ chuyển cho Ba Mẹ còn lại
     const khac = await t<{ id: string; vai: string }>(`select id, vai from parents where family_id = $1 and id <> $2 and vai <> 'roi' order by created_at for update`, [moi, bm.id]);
     const conLai = await t(`select 1 from children where family_id = $1 and not (id = any($2::text[]))
-      union all select 1 from devices where family_id = $1 and not (id = any($3::text[])) limit 1`, [moi, r.kieu === "mang_theo" ? chup.be : [], r.kieu === "mang_theo" ? chup.may : []]);
+      union all select 1 from devices where family_id = $1 and not (id = any($3::text[]))
+      union all select 1 from dns_thiet_bi where family_id = $1 and device_id is null and not (id = any($4::text[]) or coalesce(child_id, '') = any($2::text[])) limit 1`,
+      [moi, r.kieu === "mang_theo" ? chup.be : [], r.kieu === "mang_theo" ? chup.may : [], r.kieu === "mang_theo" ? chup.khoa.dns_thiet_bi ?? [] : []]);
     // nhà mời chỉ còn mình và không còn bé / máy nào khác ⇒ xoá luôn (không để nhà không người lớn mà lời mời còn mở)
     const xoaNhaMoi = !khac.length && !conLai.length;
     if (!khac.length && conLai.length)
@@ -168,7 +170,7 @@ async function dua_ve(t: Q, cu: string, moi: string, c: ChupNha) {
       for (const x of be) dk.push(`${x} = any(${pBe}::text[])`);
       for (const x of may) dk.push(`${x} = any(${pMay}::text[])`);
       // dòng có bé của nhà mời (vd bé nhà mời dùng máy mang theo) ở lại nhà mời
-      chiBeVe = be.map((x) => ` and (${x} is null or ${x} = any(${pBe}::text[]))`).join("");
+      chiBeVe = be.map((x) => ` and (${x} is null or ${x} = any(${pBe}::text[]) or ${KHOA_BANG[b]}::text = any($3::text[]))`).join("");
     }
     await t(`update ${b} set family_id = $1 where family_id = $2 and (${dk.join(" or ")})${chiBeVe}`, ts);
   }
