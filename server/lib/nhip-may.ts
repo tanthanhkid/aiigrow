@@ -23,7 +23,7 @@ export async function nhipMay(may: May, con: string | null, b: NhipVao, now = ne
   if (may.platform === "ios") await luuIosNhip(may, con, b as NhipIosVao, now);
   const cs = await chinhSachChung(may, con, kq.tuanThu, now);
   const nen = ((NEN_CHUYEN_DOI as readonly string[]).includes(may.platform) ? may.platform : "windows") as NenChuyenDoi;
-  const kqNhip = { serverTime: now.toISOString(), tuanThu: kq.tuanThu, chinhSach: cs, nenTang: chuyenDoi(cs, nen), lenh: await lenhCho(may),
+  const kqNhip = { serverTime: now.toISOString(), tuanThu: kq.tuanThu, chinhSach: cs, nenTang: chuyenDoi(cs, nen), lenh: await lenhCho(may, now),
     danhSachApp: await tinHieuDanhSachApp(may.id, may) };   // agent gửi lại danh sách app thật khi bam lệch / Ba Mẹ bấm «Làm mới» (lib/app-may.ts)
   if (may.platform !== "ios" && may.platform !== "android") return kqNhip;
   // iPhone/iPad: lưu phần `ios` + trả hạn «thêm giờ đã duyệt / mở khẩn cấp» (app lập lịch DeviceActivity «themgio» kết thúc đúng hạn).

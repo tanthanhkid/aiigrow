@@ -187,7 +187,7 @@ test("#903 (02/12): nhịp 62/58″ máy báo 9 phút ⇒ trừ đúng 9 sao (ng
     await dongBo(await k.may(), { usage: [{ muc: "roblox.exe", phut: i, day: ngay, cuoiLuc: x.toISOString() }, { muc: "minecraft.exe", phut: i, day: ngay, cuoiLuc: x.toISOString() }] }, sauGiay(x, 2));
   }
   const so3 = await boSoCon(k.con, sauGiay(x, 30));
-  assert.ok(so3.daChoi >= 5 && so3.daChoi <= 7, `hai app cùng lúc trên một máy 5 phút trừ ${so3.daChoi} (không được ~10)`);
+  assert.equal(so3.daChoi, 5, `hai app cùng lúc trên một máy 5 phút trừ ${so3.daChoi}`);
 });
 
 test("#903: phút chơi mà KHÔNG trừ được sao (hết sao lúc báo bù) vẫn ăn vào giới hạn ngày", async () => {

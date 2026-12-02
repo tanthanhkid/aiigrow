@@ -61,7 +61,9 @@ export async function cachXacNhan(bm: BaMe, env: Record<string, string | undefin
     den: cheDinhDanh(p.dinh_danh),
     henGio: null,
   };
-  c.henGio = !c.google && !c.facebook && !c.ma ? GIO_HEN_GO : null;
+  // chỉ tài khoản SĐT (đăng ký bằng OTP, không gắn MXH nào nếu chưa có mật khẩu) mà không nhận được mã — KHÔNG mở khi Google / Facebook tạm tắt
+  // phía máy chủ (tài khoản MXH khi đó «chưa xác nhận được — thử lại sau» như trước), không cho email (thư gửi được thì đã có mã)
+  c.henGio = theoOtp && !c.ma && !p.dinh_danh.startsWith(TIEN_TO_FB) && !p.dinh_danh.includes("@") ? GIO_HEN_GO : null;
   return c;
 }
 

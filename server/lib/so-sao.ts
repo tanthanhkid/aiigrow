@@ -136,8 +136,9 @@ export function daTinhTrongCuaSo(doan: { luc: Date | string; phut: number; kenh?
   for (const d of doan) {
     const e = new Date(d.luc).getTime(), s = e - Number(d.phut) * 60_000;
     const chong = Math.max(0, Math.min(e, den.getTime()) - Math.max(s, tu.getTime()));
-    // #903 (02/12): đoạn của CHÍNH kênh ⇒ bỏ phần chồng do lệch nhịp đồng bộ (≤ LECH_NHIP_GIAY giây), phần chồng lớn hơn vẫn là trùng
-    ms += kenh && d.kenh === kenh ? Math.max(0, chong - LECH_NHIP_GIAY * 1000) : chong;
+    // #903 (02/12): đoạn của CHÍNH kênh chồng ≤ LECH_NHIP_GIAY giây = lệch nhịp đồng bộ giữa hai lần báo liền nhau ⇒ bỏ qua; chồng nhiều hơn
+    // (hai app «Tính phút» cùng đếm trên một máy ⇒ chồng cả phút) vẫn là trùng, tính đủ
+    ms += kenh && d.kenh === kenh && chong <= LECH_NHIP_GIAY * 1000 ? 0 : chong;
   }
   return ms / 60_000;
 }

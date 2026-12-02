@@ -228,7 +228,8 @@ export async function huyGoMay(bm: BaMe, mayId: string) {
     return { hen: await t(`delete from hen_go_may where device_id = $1 returning device_id`, [m.id]),
       huy: await t(`update lenh_may set trang_thai = 'huy' where device_id = $1 and loai = 'go' and trang_thai = 'cho' returning id`, [m.id]) };
   });
-  if (huy.length || hen.length) await ghiSuKien(bm.family_id, "huy_lenh_go", { ten: m.name, ...(hen.length ? { hen: true } : {}) }, { con: m.child_id, may: m.id, nguoi: bm.id });
+  if (huy.length) await ghiSuKien(bm.family_id, "huy_lenh_go", { ten: m.name }, { con: m.child_id, may: m.id, nguoi: bm.id });
+  if (hen.length) await ghiSuKien(bm.family_id, "huy_hen_go", { ten: m.name }, { con: m.child_id, may: m.id, nguoi: bm.id });
   return { ok: true, huy: huy.length > 0 || hen.length > 0 };
 }
 
