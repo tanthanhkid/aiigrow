@@ -277,15 +277,18 @@ try {
   Log ("qwinsta trước: " + ((& qwinsta 2>&1) -join ' | '))
   $ts = 'HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server'
   Set-ItemProperty $ts -Name fDenyTSConnections -Value 0
-  Set-ItemProperty "$ts\WinStations\RDP-Tcp" -Name UserAuthentication -Value 0   # không NLA: thông tin đăng nhập đi trong gói RDP, không cần CredSSP uỷ quyền
   New-Item -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services' -Force | Out-Null
   Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services' -Name fPromptForPassword -Value 0 -Type DWord
+  # NLA (CredSSP) với thông tin đăng nhập đã lưu: máy không vào domain ⇒ máy chủ xác thực bằng NTLM ⇒ cần cho phép uỷ quyền «saved credentials NTLM-only» tới TERMSRV/*
+  $cd = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CredentialsDelegation'
+  foreach ($k in @('AllowSavedCredentials', 'AllowSavedCredentialsWhenNTLMOnly', 'AllowDefaultCredentials', 'AllowDefCredentialsWhenNTLMOnly')) {
+    New-Item -Path "$cd\$k" -Force | Out-Null
+    New-ItemProperty -Path "$cd\$k" -Name '1' -Value 'TERMSRV/*' -PropertyType String -Force | Out-Null
+    New-ItemProperty -Path $cd -Name $k -Value 1 -PropertyType DWord -Force | Out-Null
+  }
+  foreach ($k in @('ConcatenateDefaults_AllowSaved', 'ConcatenateDefaults_AllowSavedNTLMOnly', 'ConcatenateDefaults_AllowDefault', 'ConcatenateDefaults_AllowDefNTLMOnly')) { New-ItemProperty -Path $cd -Name $k -Value 1 -PropertyType DWord -Force | Out-Null }
   try { Set-Service TermService -StartupType Manual; Start-Service TermService } catch { Log "TermService: $($_.Exception.Message)" }
   $nghe = Cho { Get-NetTCPConnection -LocalPort 3389 -State Listen -ErrorAction SilentlyContinue } 30 2
-  if (-not $nghe -and (& qwinsta 2>&1 | Out-String) -match '>console') {
-    Log 'cổng 3389 chưa nghe — khởi động lại TermService (phiên runner là console, không bị ngắt)'
-    try { Restart-Service TermService -Force; $nghe = Cho { Get-NetTCPConnection -LocalPort 3389 -State Listen -ErrorAction SilentlyContinue } 60 2 } catch { Log "Restart TermService: $($_.Exception.Message)" }
-  }
   Log "cổng 3389 nghe: $([bool]$nghe)"
   New-Item -Path 'HKCU:\Software\Microsoft\Terminal Server Client' -Force | Out-Null
   Set-ItemProperty 'HKCU:\Software\Microsoft\Terminal Server Client' -Name AuthenticationLevelOverride -Value 0 -Type DWord
@@ -295,23 +298,38 @@ try {
   # Default.rdp (hồ sơ mặc định của mstsc) thay vì mở tệp .rdp: Windows mới hỏi «tệp .rdp không rõ nhà phát hành» khi mở tệp .rdp chưa ký
   $docs = [Environment]::GetFolderPath('MyDocuments'); New-Item -ItemType Directory -Force $docs | Out-Null
   $rdp = Join-Path $docs 'Default.rdp'
-  if (Test-Path -LiteralPath $rdp) { (Get-Item -LiteralPath $rdp -Force).Attributes = 'Normal' }
-  @(
-    'full address:s:127.0.0.2', "username:s:$env:COMPUTERNAME\$TenCon", "password 51:b:$mkRdp", 'screen mode id:i:2',
-    "desktopwidth:i:$($man.Width)", "desktopheight:i:$($man.Height)", 'session bpp:i:24', 'authentication level:i:0', 'prompt for credentials:i:0',
-    'enablecredsspsupport:i:0', 'negotiate security layer:i:1', 'autoreconnection enabled:i:1', 'displayconnectionbar:i:0', 'keyboardhook:i:1',
-    'redirectclipboard:i:0', 'audiomode:i:2'
-  ) | Set-Content -LiteralPath $rdp -Encoding Unicode
+  function KetNoiRdp([int]$credssp, [string]$nhan) {
+    Get-Process mstsc -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $rdp) { (Get-Item -LiteralPath $rdp -Force).Attributes = 'Normal' }
+    @(
+      'full address:s:127.0.0.2', "username:s:$env:COMPUTERNAME\$TenCon", "password 51:b:$mkRdp", 'screen mode id:i:2',
+      "desktopwidth:i:$($man.Width)", "desktopheight:i:$($man.Height)", 'session bpp:i:24', 'authentication level:i:0', 'prompt for credentials:i:0',
+      "enablecredsspsupport:i:$credssp", 'negotiate security layer:i:1', 'autoreconnection enabled:i:1', 'displayconnectionbar:i:0', 'keyboardhook:i:1',
+      'redirectclipboard:i:0', 'audiomode:i:2'
+    ) | Set-Content -LiteralPath $rdp -Encoding Unicode
+    Log "RDP lượt $nhan (CredSSP $credssp)"
+    $script:TienTrinh += Start-Process mstsc.exe -ArgumentList '/v:127.0.0.2', '/f' -PassThru
+    $ph = Cho { PhienCuaCon } 75 3
+    if (-not $ph) { Chup "rdp-$nhan"; Log ('mstsc: ' + ((Get-Process mstsc -ErrorAction SilentlyContinue | ForEach-Object { "pid $($_.Id) «$($_.MainWindowTitle)»" }) -join ' · ')) }
+    $ph
+  }
   $tLogon = Get-Date
-  $TienTrinh += Start-Process mstsc.exe -ArgumentList '/v:127.0.0.2', '/f' -PassThru
-  $Chung.PhienCon = Cho { PhienCuaCon } 60 3
-  if (-not $Chung.PhienCon) { Chup 'rdp-60s'; Log ('mstsc: ' + ((Get-Process mstsc -ErrorAction SilentlyContinue | ForEach-Object { "pid $($_.Id) «$($_.MainWindowTitle)»" }) -join ' · ')); $Chung.PhienCon = Cho { PhienCuaCon } 90 3 }
+  $Chung.PhienCon = KetNoiRdp 1 'nla'
+  if (-not $Chung.PhienCon -and (& qwinsta 2>&1 | Out-String) -match '>console') {
+    # lượt 2: tắt NLA ở máy chủ (chính sách + WinStation) rồi khởi động lại TermService — phiên runner là console, không bị ngắt
+    Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services' -Name UserAuthentication -Value 0 -Type DWord
+    Set-ItemProperty "$ts\WinStations\RDP-Tcp" -Name UserAuthentication -Value 0
+    try { Restart-Service TermService -Force -ErrorAction Stop; $nghe = Cho { Get-NetTCPConnection -LocalPort 3389 -State Listen -ErrorAction SilentlyContinue } 60 2 } catch { Log "Restart TermService: $($_.Exception.Message)" }
+    $tLogon = Get-Date
+    $Chung.PhienCon = KetNoiRdp 0 'khong-nla'
+  }
+  if (-not $Chung.PhienCon) { $Chung.PhienCon = Cho { PhienCuaCon } 30 3 }
   Start-Sleep -Seconds 5
   Chup 'sau-dang-nhap'
   Log ("qwinsta sau: " + ((& qwinsta 2>&1) -join ' | '))
   if (-not $Chung.PhienCon) {
     $ev = try { (Get-WinEvent -LogName 'Microsoft-Windows-TerminalServices-RemoteConnectionManager/Operational' -MaxEvents 8 -ErrorAction Stop | ForEach-Object { "$($_.Id): $($_.Message -replace '\s+', ' ')" }) -join ' | ' } catch { '(không đọc được log RCM)' }
-    throw "không dựng được phiên đăng nhập của bé qua Remote Desktop vòng lặp (cổng 3389 nghe: $([bool]$nghe)) — $ev"
+    throw "không dựng được phiên đăng nhập của bé qua Remote Desktop vòng lặp (cổng 3389 nghe: $([bool]$nghe); ảnh rdp-*.png) — $ev"
   }
   $khayCon = Cho { @(Khay | Where-Object { $_.Phien -eq $Chung.PhienCon }) | Select-Object -First 1 } 120 3
   Dat 'C2' 'Bé có phiên đăng nhập thật (tài khoản chuẩn aiicon); khay bật từ HKLM Run trong phiên đó' ([bool]$khayCon) ("phiên bé $($Chung.PhienCon) sau {0:N0} giây · khay: {1}" -f ((Get-Date) - $tLogon).TotalSeconds, (MoTaKhay (Khay)))
