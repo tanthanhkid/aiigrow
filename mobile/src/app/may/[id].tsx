@@ -30,8 +30,8 @@ import {
 import { BONG, KHOI, HERO, KHOI_HERO } from "@/lib/clay";
 
 const PHUT = [15, 30, 60, 120];
-/** «ngày 03/12» (giờ máy đang xem) — kèm giờ hẹn gỡ. */
-const ngayNgan = (iso: string) => { const d = new Date(iso); return `ngày ${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`; };
+/** Giờ hẹn gỡ «09:15 ngày 03/12» (giờ máy đang xem; cùng dạng câu thông báo của máy chủ). */
+const gioHen = (iso: string) => { const d = new Date(iso), h = (n: number) => String(n).padStart(2, "0"); return `${h(d.getHours())}:${h(d.getMinutes())} ngày ${h(d.getDate())}/${h(d.getMonth() + 1)}`; };
 const SU_KIEN: Record<string, string> = {
   tuan_thu_lech: "Lệch chuẩn tuân thủ", tuan_thu_on: "Tuân thủ trở lại", may_ngoai_vong: "Máy ngoài vòng kiểm soát", may_tro_lai: "Máy đồng bộ trở lại",
   mo_khan_cap: "Ba Mẹ mở khẩn cấp", huy_mo_khan_cap: "Huỷ mở khẩn cấp", het_mo_khan_cap: "Hết giờ mở khẩn cấp", tin_cay_admin: "Xác nhận tài khoản quản trị",
@@ -107,7 +107,7 @@ export default function AnToanMay() {
     try {
       const r = await bm.goi<KqGoMay>(`may/${id}/go`, { ...bc, ...(xoaHan ? { xoaHan: true } : {}) });
       dong();
-      if (r.trangThai === "hen_go") { bao(`${r.lapLai ? "Đã có hẹn gỡ" : "Đã hẹn gỡ"} ${d?.m?.ten ?? "máy"} lúc ${gioPhut(r.luc)} ${ngayNgan(r.luc)} — mọi Ba Mẹ trong nhà được báo`); await tai(); return; }
+      if (r.trangThai === "hen_go") { bao(`${r.lapLai ? "Đã có hẹn gỡ" : "Đã hẹn gỡ"} ${d?.m?.ten ?? "máy"} lúc ${gioHen(r.luc)} — mọi Ba Mẹ trong nhà được báo`); await tai(); return; }
       if (r.trangThai === "da_xoa") { bao(r.canGoTaiMay ? "Đã xoá khỏi danh sách — nhớ gỡ tại máy nếu AiiGrow còn trên đó" : "Đã xoá máy khỏi danh sách"); await tai(); return; }
       const chu = r.lapLai ? `${d?.m?.ten ?? "Máy"} đã có lệnh gỡ đang chờ` : `Đã gửi lệnh gỡ tới ${d?.m?.ten ?? "máy"}`;
       // thiết kế them-v4ovqk42 / them-18q14mik: gỡ xong về «Máy của con» (máy hiện «Đang gỡ AiiGrow khỏi máy này» tới khi máy báo đã gỡ);
@@ -436,7 +436,7 @@ export default function AnToanMay() {
       ) : null}
 
       {m.henGo && !m.dangGo ? (
-        <Bao loai="canh" ic="dong_ho_cat" tieu={`Hẹn gỡ AiiGrow lúc ${gioPhut(m.henGo.luc)} ${ngayNgan(m.henGo.luc)}`}
+        <Bao loai="canh" ic="dong_ho_cat" tieu={`Hẹn gỡ AiiGrow lúc ${gioHen(m.henGo.luc)}`}
           loi={`Đặt ${truoc(m.henGo.tu)}, không nhập mật khẩu. Tới giờ máy nhận lệnh gỡ như bình thường; tới lúc đó máy vẫn được bảo vệ. Không phải bạn đặt hoặc đổi ý: bấm «Huỷ hẹn gỡ».`}>
           {d.chu ? (
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>

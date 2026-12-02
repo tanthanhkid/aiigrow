@@ -64,7 +64,7 @@ export default async function () {
     const coQuen = /Quên mật khẩu/.test(hopS2);
     let sauQuen = "", sauHen = "", sauHuy = "";
     if (coQuen) {
-      await w.bam("Quên mật khẩu?"); await sleep(1200); sauQuen = await w.chu(); await w.chup("sdt-quen");
+      await w.bam("Quên mật khẩu? Hẹn gỡ sau 24 giờ"); await sleep(1200); sauQuen = await w.chu(); await w.chup("sdt-quen");
       if (/Hẹn gỡ sau \d+ giờ/.test(sauQuen)) {
         await w.bam("Hẹn gỡ sau 24 giờ"); await w.doi("Huỷ hẹn gỡ", 8000).catch(() => {}); await sleep(800); sauHen = await w.chu(); await w.chup("sdt-hen-go");
       }
