@@ -448,8 +448,8 @@ export default function AnToanMay() {
 
       <NhomTieu chu="Gỡ cài đặt" />
       <Nhom>
-        {d.chu && !m.dangGo && !m.henGo && m.daDongBo ? (
-          <Dong dau tieu="Gỡ AiiGrow khỏi máy này (từ xa)" phu={`Máy tự gỡ sạch ở lần đồng bộ tới — ${cauXacNhanNgan(d.xn)}`} trai={<BieuTron ic="thoat" mau="do" />} bam={() => setMo("go")} />
+        {d.chu && !m.dangGo && m.daDongBo ? (
+          <Dong dau tieu="Gỡ AiiGrow khỏi máy này (từ xa)" phu={m.henGo ? "Gỡ ngay, không chờ hẹn — cần nhập lại mật khẩu đăng nhập AiiGrow" : `Máy tự gỡ sạch ở lần đồng bộ tới — ${cauXacNhanNgan(d.xn)}`} trai={<BieuTron ic="thoat" mau="do" />} bam={() => setMo("go")} />
         ) : null}
         {d.chu && !m.daDongBo ? (
           <Dong dau tieu="Xoá máy khỏi danh sách" phu="Máy chưa đồng bộ lần nào nên không nhận được lệnh gỡ" trai={<BieuTron ic="thoat" mau="do" />} bam={() => setMo("xoa")} />

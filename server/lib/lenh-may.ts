@@ -164,16 +164,21 @@ export async function trangThaiGo(m: MayGo, now = new Date()) {
 /** #896 (b): hẹn gỡ đã tới giờ ⇒ thành lệnh «go» thường (created_at = giờ hẹn), xoá hẹn. Chưa tới giờ ⇒ trả hẹn (null = không có).
  *  Gọi lười ở mọi chỗ đọc lệnh / trạng thái gỡ (trangThaiGo, lenhCho) — không cần lịch chạy riêng. */
 async function chotHenGo(mayId: string, now: Date) {
-  const h = await one<{ tao_luc: Date; hieu_luc: Date; nguoi: string | null }>(`select tao_luc, hieu_luc, nguoi from hen_go_may where device_id = $1`, [mayId]);
-  if (!h) return null;
-  if (new Date(h.hieu_luc).getTime() > now.getTime()) return h;
-  const xoa = await q(`delete from hen_go_may where device_id = $1 and hieu_luc <= $2 returning device_id`, [mayId, now]);
-  if (!xoa.length) return null;                                                // lượt đọc song song đã chốt
-  const m = await one<MayDb>(`select * from devices where id = $1`, [mayId]);
-  if (!m || (await one(`select id from lenh_may where device_id = $1 and loai = 'go' and trang_thai = 'cho'`, [mayId]))) return null;
-  await q(`insert into lenh_may(id, family_id, device_id, token_hash, loai, nguoi, created_at) values ($1,$2,$3,$4,'go',$5,$6)`,
-    [newId(), m.family_id, m.id, m.token_hash, h.nguoi, new Date(h.hieu_luc)]);
-  await ghiSuKien(m.family_id, "lenh_go", { ten: m.name, cach: "hen_gio" }, { con: m.child_id, may: m.id, nguoi: h.nguoi });
+  const h0 = await one<{ hieu_luc: Date }>(`select hieu_luc from hen_go_may where device_id = $1`, [mayId]);
+  if (!h0) return null;
+  if (new Date(h0.hieu_luc).getTime() > now.getTime()) return await one<{ tao_luc: Date; hieu_luc: Date; nguoi: string | null }>(
+    `select tao_luc, hieu_luc, nguoi from hen_go_may where device_id = $1`, [mayId]) ?? null;
+  // tới giờ: xoá hẹn + ghi lệnh trong MỘT giao dịch, khoá dòng máy (huyGoMay khoá cùng dòng) ⇒ «Huỷ hẹn gỡ» đúng lúc tới giờ hoặc thắng
+  // (không có lệnh) hoặc thấy lệnh mới để huỷ; ghi lệnh hỏng thì hẹn vẫn còn
+  await tx(async (t) => {
+    const m = (await t<MayDb>(`select * from devices where id = $1 for update`, [mayId]))[0];
+    const h = (await t<{ hieu_luc: Date; nguoi: string | null }>(`delete from hen_go_may where device_id = $1 and hieu_luc <= $2 returning hieu_luc, nguoi`, [mayId, now]))[0];
+    if (!m || !h) return;
+    if ((await t(`select id from lenh_may where device_id = $1 and loai = 'go' and trang_thai = 'cho'`, [mayId])).length) return;
+    await t(`insert into lenh_may(id, family_id, device_id, token_hash, loai, nguoi, created_at) values ($1,$2,$3,$4,'go',$5,$6)`,
+      [newId(), m.family_id, m.id, m.token_hash, h.nguoi, new Date(h.hieu_luc)]);
+    await ghiSuKien(m.family_id, "lenh_go", { ten: m.name, cach: "hen_gio" }, { con: m.child_id, may: m.id, nguoi: h.nguoi }, t);
+  });
   return null;
 }
 
@@ -217,8 +222,12 @@ export async function huyGoMay(bm: BaMe, mayId: string) {
   chiBaMe(bm, "huỷ gỡ máy");
   const m = await one<May>(`select * from devices where id = $1 and family_id = $2`, [mayId, bm.family_id]);
   if (!m) throw new LoiNghiepVu("khong_thay", "Không thấy thiết bị", 404);
-  const hen = await q(`delete from hen_go_may where device_id = $1 returning device_id`, [m.id]);           // #896 (b): huỷ cả hẹn gỡ chưa tới giờ
-  const huy = await q(`update lenh_may set trang_thai = 'huy' where device_id = $1 and loai = 'go' and trang_thai = 'cho' returning id`, [m.id]);
+  // #896 (b): huỷ cả hẹn gỡ chưa tới giờ — cùng giao dịch, khoá dòng máy như chotHenGo (huỷ đúng lúc tới giờ không lọt lệnh)
+  const { hen, huy } = await tx(async (t) => {
+    await t(`select id from devices where id = $1 for update`, [m.id]);
+    return { hen: await t(`delete from hen_go_may where device_id = $1 returning device_id`, [m.id]),
+      huy: await t(`update lenh_may set trang_thai = 'huy' where device_id = $1 and loai = 'go' and trang_thai = 'cho' returning id`, [m.id]) };
+  });
   if (huy.length || hen.length) await ghiSuKien(bm.family_id, "huy_lenh_go", { ten: m.name, ...(hen.length ? { hen: true } : {}) }, { con: m.child_id, may: m.id, nguoi: bm.id });
   return { ok: true, huy: huy.length > 0 || hen.length > 0 };
 }
@@ -308,7 +317,11 @@ export async function datCheDo(fam: string, mayId: string, b: { cheDo?: unknown 
 /** Lệnh đang chờ cho máy — gửi kèm phản hồi dong-bo / nhịp. */
 export async function lenhCho(may: Pick<May, "id">, now = new Date()) {
   await bangM4b();
-  await chotHenGo(may.id, now);                   // #896 (b): hẹn gỡ tới giờ ⇒ thành lệnh gỡ ngay ở lượt đồng bộ này
+  // #896 (b): hẹn gỡ tới giờ ⇒ thành lệnh gỡ ngay ở lượt đồng bộ này. Cùng MỘT câu với đọc lệnh (đường nhịp / dong-bo rảnh đếm số câu SQL).
+  const ds = await q<{ id: string | null; loai: string }>(`select id, loai, created_at from lenh_may where device_id = $1 and trang_thai = 'cho'
+     union all select null, 'hen', hieu_luc from hen_go_may where device_id = $1 and hieu_luc <= $2 order by 3`, [may.id, now]);
+  if (!ds.some((x) => x.loai === "hen")) return ds.map(({ id, loai }) => ({ id: id!, loai: loai as "go" }));
+  await chotHenGo(may.id, now);
   return q<{ id: string; loai: "go" }>(`select id, loai from lenh_may where device_id = $1 and trang_thai = 'cho' order by created_at`, [may.id]);
 }
 

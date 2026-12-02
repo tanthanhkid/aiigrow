@@ -103,9 +103,9 @@ export async function tinhPhutChoi(t: Q, con: string, phut: number, now = new Da
   // bỏ cả phút: chơi 13 phút chỉ trừ 7–9 sao («13′ · −9 sao»). Giờ chỉ bỏ đúng 2 giây trùng.
   // #903 (02/12): bỏ đoạn của CHÍNH kênh này (kenh = $4): máy báo 1 phút sau 58 giây không phải 2 giây «trùng» — bộ đếm của máy đã đủ 60 giây,
   // chỉ nhịp đồng bộ lệch. Trước đây bỏ 2 giây ấy ⇒ 9 phút máy báo chỉ thành 8,87 phút = 8 sao, Báo cáo vẫn ghi «Chơi 9′».
-  const da = Math.min(phut, daTinhTrongCuaSo(await t<{ luc: Date; phut: number }>(
-    `select luc, phut from choi_tru where child_id = $1 and luc > $2 and luc - phut * interval '1 minute' < $3
-       and ($4::text is null or kenh is null or kenh <> $4::text)`, [con, tu, den, o.kenh ?? null]), tu, den));
+  //   Chỉ bỏ tới LECH_NHIP_GIAY giây chồng với mỗi đoạn của chính kênh: một máy báo 2 phút sau 1 phút (hai app «Tính phút» đếm cùng lúc) vẫn là trùng.
+  const da = Math.min(phut, daTinhTrongCuaSo(await t<{ luc: Date; phut: number; kenh: string | null }>(
+    `select luc, phut, kenh from choi_tru where child_id = $1 and luc > $2 and luc - phut * interval '1 minute' < $3`, [con, tu, den]), tu, den, o.kenh ?? null));
   const tinh = Math.max(0, Math.round((phut - da) * 1000) / 1000);
   if (tinh <= 0) return { tru: 0, tinh: 0 };
   await t(`insert into choi_tru(child_id, luc, phut, kenh) values ($1, $2, $3, $4)`, [con, den, tinh, o.kenh ?? null]);
@@ -126,12 +126,18 @@ export async function tinhPhutChoi(t: Q, con: string, phut: number, now = new Da
   return { tru, tinh };
 }
 
+/** #903 (02/12): số giây chồng giữa hai lần báo liền nhau của CÙNG một kênh được coi là lệch nhịp đồng bộ (không phải chơi đôi). Nhịp lệch
+ *  45/75″ chồng 15 giây; hai app «Tính phút» cùng đếm trên một máy chồng cả phút ⇒ vẫn trừ một lần. */
+export const LECH_NHIP_GIAY = 20;
+
 /** Phút đã tính (mọi kênh) nằm TRONG cửa sổ (tu, den] — hàm thuần: cộng phần giao nhau của từng đoạn chơi đã ghi (luc − phut, luc] với cửa sổ. */
-export function daTinhTrongCuaSo(doan: { luc: Date | string; phut: number }[], tu: Date, den: Date): number {
+export function daTinhTrongCuaSo(doan: { luc: Date | string; phut: number; kenh?: string | null }[], tu: Date, den: Date, kenh: string | null = null): number {
   let ms = 0;
   for (const d of doan) {
     const e = new Date(d.luc).getTime(), s = e - Number(d.phut) * 60_000;
-    ms += Math.max(0, Math.min(e, den.getTime()) - Math.max(s, tu.getTime()));
+    const chong = Math.max(0, Math.min(e, den.getTime()) - Math.max(s, tu.getTime()));
+    // #903 (02/12): đoạn của CHÍNH kênh ⇒ bỏ phần chồng do lệch nhịp đồng bộ (≤ LECH_NHIP_GIAY giây), phần chồng lớn hơn vẫn là trùng
+    ms += kenh && d.kenh === kenh ? Math.max(0, chong - LECH_NHIP_GIAY * 1000) : chong;
   }
   return ms / 60_000;
 }
