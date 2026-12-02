@@ -258,7 +258,7 @@ try {
   Stop-Service $Svc -Force
   $json = DocConfigJson
   $json = $json -replace '"childUser":"[^"]*"', ('"childUser":"' + $TenCon + '"') -replace '"childSid":"[^"]*"', ('"childSid":"' + $Chung.SidCon + '"')
-  if ($json -notmatch '"childSid"') { $json = $json.TrimEnd('}') + ',"childUser":"' + $TenCon + '","childSid":"' + $Chung.SidCon + '"}' }
+  if ($json -notmatch '"childSid"') { $json = $json.Substring(0, $json.LastIndexOf('}')) + ',"childUser":"' + $TenCon + '","childSid":"' + $Chung.SidCon + '"}' }
   $re = [regex]::new('"dangNhap":\{"loai":"[a-z_]*"')
   if (-not $re.IsMatch($json)) { throw 'config không có khối dangNhap dạng {"loai":...}' }
   $dn = '"dangNhap":{"loai":"con","conId":"' + $Chung.ConId + '","tenCon":"Con NT","tu":"' + (Get-Date).ToUniversalTime().ToString('o') + '"'
@@ -279,7 +279,7 @@ try {
   foreach ($k in @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run')) {
     $it = Get-Item -LiteralPath $k -ErrorAction SilentlyContinue
     if (-not $it) { continue }
-    foreach ($n in $it.GetValueNames()) { if ($n -and $n -notlike 'AiiGrow*') { Remove-ItemProperty -LiteralPath $k -Name $n -ErrorAction SilentlyContinue; $goTuChay += "$n=$($it.GetValue($n))" } }
+    foreach ($n in $it.GetValueNames()) { if ($n -and $n -notlike 'AiiGrow*') { $goTuChay += "$n=$($it.GetValue($n))"; Remove-ItemProperty -LiteralPath $k -Name $n -ErrorAction SilentlyContinue } }
   }
   $khoiDong = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\StartUp'
   Get-ChildItem -LiteralPath $khoiDong -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'desktop.ini' } | ForEach-Object { $goTuChay += $_.Name; Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
@@ -357,6 +357,7 @@ try {
   Dat 'C2' 'Bé có phiên đăng nhập thật (tài khoản chuẩn aiicon); khay bật từ HKLM Run trong phiên đó' ([bool]$khayCon) ("phiên bé $($Chung.PhienCon) sau {0:N0} giây · khay: {1}" -f ((Get-Date) - $tLogon).TotalSeconds, (MoTaKhay (Khay)))
   if (-not $khayCon) { throw 'khay không chạy trong phiên của bé' }
   $st = Cho { $x = TrangThai; if (-not $x.locked) { $x } } 30 3
+  if (-not $st) { throw 'máy còn bị khoá sau khi bé đăng nhập — không kiểm #741/#777 trên màn khoá' }
   Log "sau đăng nhập: locked $($st.locked) · nguoiDung $($st.nguoiDung) · cheDo $($st.cheDo)"
 
   # ======================================================== #741 — Edge «Theo danh sách» › trang bị chặn
@@ -428,12 +429,13 @@ try {
   # đo theo giây: lúc dịch vụ bản mới chạy, lúc khay bản mới (đúng tệp AiiGrow.Tray.exe, ProductVersion mới) có trong phiên bé, lúc khay cũ thoát
   $svcMoiLuc = $null; $khayMoi = $null; $cuThoatLuc = $null; $han = $tCapNhat.AddMinutes(9)
   while ((Get-Date) -lt $han) {
+    $bayGio = Get-Date   # mốc TRƯỚC các truy vấn CIM (một lượt có thể mất vài giây) — không đẩy «khay cũ thoát» muộn hơn thật
     if (-not $svcMoiLuc) {
       $sv = TienTrinhDichVu
-      if ($sv -and $sv.Ban -eq $BanMoi) { $svcMoiLuc = $sv.Luc; $han = $svcMoiLuc.AddMinutes(12); Log ("dịch vụ $BanMoi chạy lúc {0:HH:mm:ss} ({1:N0} giây sau khi đặt manifest)" -f $svcMoiLuc, ($svcMoiLuc - $tCapNhat).TotalSeconds) }
+      if ($sv -and $sv.Ban -eq $BanMoi) { $svcMoiLuc = $sv.Luc; $han = $svcMoiLuc.AddMinutes(3); Log ("dịch vụ $BanMoi chạy lúc {0:HH:mm:ss} ({1:N0} giây sau khi đặt manifest)" -f $svcMoiLuc, ($svcMoiLuc - $tCapNhat).TotalSeconds) }
     }
     $ds = @(Khay | Where-Object { $_.Phien -eq $Chung.PhienCon })
-    if (-not $cuThoatLuc -and $idCu.Count -and -not @($ds | Where-Object { $idCu -contains $_.Id }).Count) { $cuThoatLuc = Get-Date; Log "khay cũ đã thoát ($('{0:HH:mm:ss}' -f $cuThoatLuc))" }
+    if (-not $cuThoatLuc -and $idCu.Count -and -not @($ds | Where-Object { $idCu -contains $_.Id }).Count) { $cuThoatLuc = $bayGio; Log "khay cũ đã thoát ($('{0:HH:mm:ss}' -f $cuThoatLuc))" }
     if (-not $khayMoi) { $khayMoi = @($ds | Where-Object { $idCu -notcontains $_.Id -and $_.Ban -eq $BanMoi -and (Split-Path -Leaf ([string]$_.Duong)) -ieq 'AiiGrow.Tray.exe' }) | Select-Object -First 1; if ($khayMoi) { Log "khay mới: $(MoTaKhay $khayMoi)" } }
     if ($svcMoiLuc -and $khayMoi -and $cuThoatLuc) { break }
     Start-Sleep -Seconds 1
@@ -483,4 +485,6 @@ try {
   Write-Host ''
   Write-Host $txt
 }
-if ($dem['ĐỎ'] -gt 0) { exit 1 } else { exit 0 }
+# ĐỎ (lỗi sản phẩm) hoặc kịch bản dừng giữa chừng (tiền đề không dựng được) ⇒ job đỏ: không để job xanh khi #777 / #741 chưa được kiểm
+$loiHarness = @($KQ | Where-Object { $_.Ma -eq 'LỖI' }).Count
+if ($dem['ĐỎ'] -gt 0 -or $loiHarness -gt 0) { exit 1 } else { exit 0 }

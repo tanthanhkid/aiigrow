@@ -80,7 +80,10 @@ jobs:
         env:
           BAN: ${{ github.event.inputs.ban_cu }}
         run: |
-          if [ -n "$BAN" ]; then b="[\"$BAN\"]"; else b='["0.2.46","0.2.47"]'; fi
+          if [ -n "$BAN" ]; then
+            [[ "$BAN" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::ban_cu phải dạng X.Y.Z"; exit 1; }
+            b="[\"$BAN\"]"
+          else b='["0.2.46","0.2.47"]'; fi
           echo "ds=$b" >> "$GITHUB_OUTPUT"
 
   nghiem-thu:
