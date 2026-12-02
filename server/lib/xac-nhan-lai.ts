@@ -18,7 +18,13 @@ import { guiMail, type ThuGui } from "./mail.ts";
 
 export type KenhMa = "sdt" | "email";
 /** Các cách xác nhận lại tài khoản này dùng được ngay lúc này. `den` = định danh đã che («0996 *** 765», «a***@gmail.com»). */
-export type CachXacNhan = { matKhau: boolean; google: boolean; facebook: boolean; ma: KenhMa | null; den: string };
+export type CachXacNhan = { matKhau: boolean; google: boolean; facebook: boolean; ma: KenhMa | null; den: string;
+  /** #896 (b, 02/12): số giờ chờ của «Hẹn gỡ» (gỡ không cần mật khẩu, mọi Ba Mẹ được báo, huỷ được) — CHỈ khi tài khoản không có cách xác nhận
+   *  ngay nào ngoài mật khẩu (không Google / Facebook, không nhận được mã: SĐT chưa có nhà cung cấp tin nhắn). null = không dùng. */
+  henGio: number | null };
+
+/** Giờ chờ của «Hẹn gỡ» (lenh-may.ts › henGoMay). */
+export const GIO_HEN_GO = 24;
 
 const thatSu = (env: Record<string, string | undefined>) => env.NODE_ENV === "production";
 
@@ -46,14 +52,17 @@ export async function cachXacNhan(bm: BaMe, env: Record<string, string | undefin
   const gan = await nguonDaGan(bm.id), bat = cauHinhMxh();
   // «mã»: tài khoản SĐT / email đăng ký bằng OTP (có mật khẩu, hoặc không gắn MXH nào). Tài khoản tạo bằng Google chưa có mật khẩu ⇒ Google.
   const theoOtp = !!p.pass_hash || gan.length === 0;
-  return {
+  const c: CachXacNhan = {
     matKhau: !!p.pass_hash,
     // có mật khẩu ⇒ mật khẩu (hoặc mã khi quên) — không thay mật khẩu bằng Google / Facebook đang đăng nhập sẵn trên máy
     google: !p.pass_hash && bat.google && gan.includes("google"),
     facebook: !p.pass_hash && bat.facebook && gan.includes("facebook"),
     ma: theoOtp ? kenhMa(p.dinh_danh, env) : null,
     den: cheDinhDanh(p.dinh_danh),
+    henGio: null,
   };
+  c.henGio = !c.google && !c.facebook && !c.ma ? GIO_HEN_GO : null;
+  return c;
 }
 
 function thuMa(den: string, ma: string): ThuGui {
@@ -71,7 +80,7 @@ export async function guiMaXacNhan(bm: BaMe, env: Record<string, string | undefi
   const c = await cachXacNhan(bm, env);
   if (!c.ma) throw new LoiNghiepVu("khong_gui_ma", c.google || c.facebook
     ? `Tài khoản này xác nhận bằng ${c.google ? "Google" : "Facebook"} — bấm «Xác nhận bằng ${c.google ? "Google" : "Facebook"}»`
-    : `Chưa gửi được mã qua ${p.dinh_danh.includes("@") ? "email" : "số điện thoại"} lúc này — xác nhận bằng mật khẩu nhé`, 409);
+    : `Chưa gửi được mã qua ${p.dinh_danh.includes("@") ? "email" : "số điện thoại"} lúc này — xác nhận bằng mật khẩu${c.henGio ? `, hoặc «Hẹn gỡ sau ${c.henGio} giờ» (không cần mật khẩu)` : ""}`, 409);
   const thu = !thatSu(env);
   let daGui = false;
   const ma = await taoMaXacNhan(p.dinh_danh, async (m) => {

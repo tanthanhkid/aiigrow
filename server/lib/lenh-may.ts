@@ -4,7 +4,8 @@
 //     {token, nen, tenMay}` — tái dùng ghepMay (mã 6 số tạm tạo từ token) nên mọi kiểm tra / sự kiện ghép giữ nguyên một chỗ.
 // (b) Gỡ từ xa: chủ gia đình xác thực lại bằng mật khẩu ⇒ máy chủ ghi lệnh «go» ⇒ agent lấy lệnh qua nhịp / dong-bo (`lenh: [{id, loai}]`)
 //     ⇒ `POST /api/device/lenh/:id/xong` ⇒ máy chuyển «đã gỡ» (xoá khỏi gia đình, hết cảnh báo mất nhịp). Báo xong lần hai ⇒ ok, không ghi đôi.
-import { xacNhanChinhChu } from "./xac-nhan-lai.ts";
+import { cachXacNhan, xacNhanChinhChu } from "./xac-nhan-lai.ts";
+import { gioDiaPhuong, hhmmDiaPhuong } from "./gio.ts";
 import { newId, one, q, tx } from "./db.ts";
 import { sha, taoToken } from "./auth.ts";
 import { LoiNghiepVu } from "./loi.ts";
@@ -16,6 +17,7 @@ import { laMotCon, loiMotCon } from "./may-nhieu-con.ts";
 import { huongDanCai, CACH_GO_TU_XA } from "./chuyen-doi.ts";
 import type { BaMe } from "./auth.ts";
 import { chiBaMe } from "./quyen.ts";
+import { guiPushChoBaMe } from "./push.ts";
 
 // ---------------------------------------------------------------- gói cài
 export async function taoGoiCai(fam: string, b: { con?: unknown; nen?: unknown }, goc: string, nguoi?: string, now = new Date()) {
@@ -145,6 +147,7 @@ export async function trangThaiGo(m: MayGo, now = new Date()) {
   const tt = await one<{ nhip_cuoi: Date | null }>(`select nhip_cuoi from tuan_thu_may where device_id = $1`, [m.id]);
   // Ghép xong (ghepMay) đã đặt last_seen = lúc ghép ⇒ «đã đồng bộ» = agent đã gọi dong-bo (status có dữ liệu) hoặc đã gửi nhịp.
   const daDongBo = await daDongBoMay(m.id, m.status);
+  const hen = await chotHenGo(m.id, now);
   const l = await one<{ id: string; created_at: Date }>(
     `select id, created_at from lenh_may where device_id = $1 and loai = 'go' and trang_thai = 'cho' order by created_at limit 1`, [m.id]);
   const moc = now.getTime() - NGAY_XOA_HAN * 86400_000;
@@ -154,7 +157,57 @@ export async function trangThaiGo(m: MayGo, now = new Date()) {
     || lienLacCuoi < now.getTime() - NGAY_IM_HAN * 86400_000 || !!moi));
   return { daDongBo, dangGo: l ? { lenhId: l.id, tu: new Date(l.created_at).toISOString() } : null, coTheXoaHan,
     lienLacCuoi: lienLacCuoi ? new Date(lienLacCuoi).toISOString() : null, choMayBat: !!l && lienLacCuoi < new Date(l.created_at).getTime(),
-    banMoi: moi ? { id: moi.id, ten: moi.name } : null };
+    banMoi: moi ? { id: moi.id, ten: moi.name } : null,
+    henGo: hen ? { tu: new Date(hen.tao_luc).toISOString(), luc: new Date(hen.hieu_luc).toISOString() } : null };
+}
+
+/** #896 (b): hẹn gỡ đã tới giờ ⇒ thành lệnh «go» thường (created_at = giờ hẹn), xoá hẹn. Chưa tới giờ ⇒ trả hẹn (null = không có).
+ *  Gọi lười ở mọi chỗ đọc lệnh / trạng thái gỡ (trangThaiGo, lenhCho) — không cần lịch chạy riêng. */
+async function chotHenGo(mayId: string, now: Date) {
+  const h = await one<{ tao_luc: Date; hieu_luc: Date; nguoi: string | null }>(`select tao_luc, hieu_luc, nguoi from hen_go_may where device_id = $1`, [mayId]);
+  if (!h) return null;
+  if (new Date(h.hieu_luc).getTime() > now.getTime()) return h;
+  const xoa = await q(`delete from hen_go_may where device_id = $1 and hieu_luc <= $2 returning device_id`, [mayId, now]);
+  if (!xoa.length) return null;                                                // lượt đọc song song đã chốt
+  const m = await one<MayDb>(`select * from devices where id = $1`, [mayId]);
+  if (!m || (await one(`select id from lenh_may where device_id = $1 and loai = 'go' and trang_thai = 'cho'`, [mayId]))) return null;
+  await q(`insert into lenh_may(id, family_id, device_id, token_hash, loai, nguoi, created_at) values ($1,$2,$3,$4,'go',$5,$6)`,
+    [newId(), m.family_id, m.id, m.token_hash, h.nguoi, new Date(h.hieu_luc)]);
+  await ghiSuKien(m.family_id, "lenh_go", { ten: m.name, cach: "hen_gio" }, { con: m.child_id, may: m.id, nguoi: h.nguoi });
+  return null;
+}
+
+/** #896 (b, 02/12) «Hẹn gỡ» (POST may/:id/go {henGio: true}): tài khoản KHÔNG xác nhận ngay được — SĐT quên mật khẩu (chưa có nhà cung cấp
+ *  tin nhắn ⇒ không gửi được mã), không Google / Facebook (cachXacNhan › henGio) — vẫn gỡ được máy mà không cần mật khẩu: lệnh gỡ có hiệu lực sau
+ *  GIO_HEN_GO giờ; mọi Ba Mẹ trong nhà được báo ngay (thông báo + đẩy) và «Huỷ hẹn gỡ» được trước giờ đó (huyGoMay). Người cầm máy đang đăng nhập
+ *  sẵn không gỡ tức thì được: khoảng chờ cho Ba Mẹ thật thấy và huỷ. Chỉ máy đã đồng bộ (máy chưa đồng bộ không có gì để gỡ — «Xoá hẳn»). */
+export async function henGoMay(bm: BaMe, mayId: string, now = new Date(), env: Record<string, string | undefined> = process.env) {
+  await bangM4b();
+  chiBaMe(bm, "gỡ máy");
+  const m = await one<MayDb>(`select * from devices where id = $1 and family_id = $2`, [mayId, bm.family_id]);
+  if (!m) throw new LoiNghiepVu("khong_thay", "Không thấy thiết bị", 404);
+  const c = await cachXacNhan(bm, env);
+  if (!c.henGio) throw new LoiNghiepVu("cach_khong_hop", c.matKhau || c.ma
+    ? `Tài khoản này xác nhận được ngay — ${c.ma ? `nhận mã gửi tới ${c.den}` : "nhập mật khẩu đăng nhập AiiGrow"}`
+    : `Tài khoản này xác nhận được ngay — bấm «Xác nhận bằng ${c.google ? "Google" : "Facebook"}»`, 409);
+  const t = await trangThaiGo(m, now);
+  if (!t.daDongBo) throw new LoiNghiepVu("can_xoa_han", "Máy này chưa đồng bộ lần nào nên không nhận được lệnh gỡ.", 409);
+  if (t.dangGo) return { trangThai: "dang_go" as const, id: t.dangGo.lenhId, lapLai: true, cach: CACH_GO_TU_XA[m.platform] };
+  if (t.henGo) return { trangThai: "hen_go" as const, luc: t.henGo.luc, lapLai: true };
+  const luc = new Date(now.getTime() + c.henGio * 3600_000);
+  const moi = await q(`insert into hen_go_may(device_id, nguoi, tao_luc, hieu_luc) values ($1, $2, $3, $4) on conflict (device_id) do nothing returning device_id`,
+    [m.id, bm.id, now, luc]);
+  if (!moi.length) return { trangThai: "hen_go" as const, luc: (await trangThaiGo(m, now)).henGo?.luc ?? luc.toISOString(), lapLai: true };
+  const f = await one<{ tz: string }>(`select tz from families where id = $1`, [m.family_id]);
+  const tz = f?.tz ?? "Asia/Ho_Chi_Minh", ngay = gioDiaPhuong(luc, tz).ngay;
+  const gio = `${hhmmDiaPhuong(luc, tz)} ngày ${ngay.slice(8, 10)}/${ngay.slice(5, 7)}`;
+  const ai = (await one<{ ten: string | null }>(`select ten from parents where id = $1`, [bm.id]))?.ten || "Ba Mẹ";
+  await ghiSuKien(m.family_id, "hen_go", { ten: m.name, luc: luc.toISOString() }, { con: m.child_id, may: m.id, nguoi: bm.id });
+  const tin = `${ai} đã hẹn gỡ AiiGrow khỏi ${m.name} lúc ${gio} (không nhập mật khẩu). Không phải bạn hoặc đổi ý: mở trang máy, bấm «Huỷ hẹn gỡ».`;
+  await canhBao(m.family_id, "go_may", "chu_y", tin, { con: m.child_id, may: m.id, khoa: `hen_go:${m.id}:${now.getTime()}`, chiTiet: { luc: luc.toISOString(), nguoi: bm.id } });
+  const baMe = await q<{ id: string }>(`select id from parents where family_id = $1 and vai <> 'roi'`, [m.family_id]);
+  await Promise.all(baMe.map((x) => guiPushChoBaMe(x.id, { title: `Hẹn gỡ AiiGrow khỏi ${m.name}`, body: tin, data: { den: `/may/${m.id}`, loai: "hen_go" } }).catch(() => 0)));
+  return { trangThai: "hen_go" as const, luc: luc.toISOString(), lapLai: false };
 }
 
 /** #858 «Huỷ gỡ» (POST may/:id/go/huy): Ba Mẹ đổi ý / gửi nhầm máy ⇒ lệnh gỡ đang chờ huỷ, máy về chặn thật ở lần đồng bộ tới.
@@ -164,9 +217,10 @@ export async function huyGoMay(bm: BaMe, mayId: string) {
   chiBaMe(bm, "huỷ gỡ máy");
   const m = await one<May>(`select * from devices where id = $1 and family_id = $2`, [mayId, bm.family_id]);
   if (!m) throw new LoiNghiepVu("khong_thay", "Không thấy thiết bị", 404);
+  const hen = await q(`delete from hen_go_may where device_id = $1 returning device_id`, [m.id]);           // #896 (b): huỷ cả hẹn gỡ chưa tới giờ
   const huy = await q(`update lenh_may set trang_thai = 'huy' where device_id = $1 and loai = 'go' and trang_thai = 'cho' returning id`, [m.id]);
-  if (huy.length) await ghiSuKien(bm.family_id, "huy_lenh_go", { ten: m.name }, { con: m.child_id, may: m.id, nguoi: bm.id });
-  return { ok: true, huy: huy.length > 0 };
+  if (huy.length || hen.length) await ghiSuKien(bm.family_id, "huy_lenh_go", { ten: m.name, ...(hen.length ? { hen: true } : {}) }, { con: m.child_id, may: m.id, nguoi: bm.id });
+  return { ok: true, huy: huy.length > 0 || hen.length > 0 };
 }
 
 /**
@@ -181,6 +235,7 @@ const loiChuaXoaHan = () => new LoiNghiepVu("chua_duoc_xoa_han",
   `Máy vẫn còn liên lạc gần đây — hãy chờ máy nhận lệnh gỡ. Lệnh chờ quá ${NGAY_XOA_HAN} ngày mà máy vẫn không liên lạc thì xoá hẳn được.`, 409);
 
 export async function goMayAnToan(bm: BaMe, mayId: string, b: Record<string, unknown> & { xoaHan?: unknown }, now = new Date()) {
+  if (b.henGio === true && b.xoaHan !== true) return henGoMay(bm, mayId, now);
   const m = await xacThucChu(bm, mayId, b, "gỡ được máy", async (m) => {
     const t = await trangThaiGo(m, now);
     if (b.xoaHan !== true && !t.daDongBo) throw new LoiNghiepVu("can_xoa_han",
@@ -251,8 +306,9 @@ export async function datCheDo(fam: string, mayId: string, b: { cheDo?: unknown 
 }
 
 /** Lệnh đang chờ cho máy — gửi kèm phản hồi dong-bo / nhịp. */
-export async function lenhCho(may: Pick<May, "id">) {
+export async function lenhCho(may: Pick<May, "id">, now = new Date()) {
   await bangM4b();
+  await chotHenGo(may.id, now);                   // #896 (b): hẹn gỡ tới giờ ⇒ thành lệnh gỡ ngay ở lượt đồng bộ này
   return q<{ id: string; loai: "go" }>(`select id, loai from lenh_may where device_id = $1 and trang_thai = 'cho' order by created_at`, [may.id]);
 }
 

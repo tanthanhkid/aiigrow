@@ -423,6 +423,14 @@ export const SCHEMA_M4B = [
     xong_luc timestamptz
   )`,
   `create index if not exists lenh_may_cho on lenh_may(device_id) where trang_thai = 'cho'`,
+  // #896 (b, 02/12): «Hẹn gỡ» — tài khoản không xác nhận ngay được (SĐT quên mật khẩu, chưa có kênh tin nhắn) đặt lệnh gỡ có hiệu lực sau
+  // GIO_HEN_GO giờ (lenh-may.ts › henGoMay); tới giờ thì thành lệnh «go» thường (chotHenGo). Theo máy ⇒ xoá máy là xoá hẹn.
+  `create table if not exists hen_go_may (
+    device_id text primary key references devices(id) on delete cascade,
+    nguoi text,
+    tao_luc timestamptz not null,
+    hieu_luc timestamptz not null
+  )`,
   `create table if not exists goi_cai (
     token_hash text primary key,
     family_id text not null references families(id) on delete cascade,
@@ -819,6 +827,8 @@ export const SCHEMA_SAO = [
     phut real not null
   )`,
   `create index if not exists choi_tru_con_luc on choi_tru(child_id, luc)`,
+  // #903 (02/12): kênh báo (db:<máy> / ph:<phiên>) — so-sao › tinhPhutChoi không coi đoạn của chính kênh là trùng
+  `alter table choi_tru add column if not exists kenh text`,
   `alter table requests add column if not exists muc_dich text`,
   // #264: bỏ quỹ phút miễn phí mỗi ngày — XOÁ cấu hình quỹ / đổi sao / xin thêm giờ / ngoại lệ cũ của mọi nhà (không quy đổi thành sao).
   `update children set cau_hinh = cau_hinh - 'quy_ngay_thuong' - 'quy_cuoi_tuan' - 'quy_phut_ngay_thuong' - 'quy_phut_cuoi_tuan' - 'phut_10_sao'
