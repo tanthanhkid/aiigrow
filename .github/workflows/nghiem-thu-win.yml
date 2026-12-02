@@ -127,7 +127,7 @@ jobs:
           -SetupCu "$env:GITHUB_WORKSPACE\nt-bin\cu\AiiGrow-Setup-${{ matrix.ban_cu }}.exe" -BanCu "${{ matrix.ban_cu }}"
           -SetupMoi "$env:GITHUB_WORKSPACE\nt-bin\moi\AiiGrow-Setup.exe" -BanMoi "$env:BAN_MOI"
           ${{ matrix.hop == 'co' && '-CoHop' || '' }}
-          ${{ matrix.ban_cu == '0.2.46' && '-DoiChung' || '' }}
+          -DoiChung:([version]'${{ matrix.ban_cu }}' -lt [version]'0.2.47')
           -ThuMucLog "$env:GITHUB_WORKSPACE\nghiem-thu-logs";
           exit $LASTEXITCODE
       - if: always()

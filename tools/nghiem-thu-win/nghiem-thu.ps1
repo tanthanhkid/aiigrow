@@ -16,8 +16,8 @@ param(
   [Parameter(Mandatory = $true)][string]$BanCu,
   [Parameter(Mandatory = $true)][string]$SetupMoi,   # bộ cài build từ mã nguồn hiện tại với số bản cao hơn
   [Parameter(Mandatory = $true)][string]$BanMoi,
-  [switch]$CoHop,
-  [switch]$DoiChung,                                 # bản cũ chưa có sửa #741 (trước PR #927): mục #741 là đối chứng — mong ĐỎ, không làm đỏ job                                    # chạy #741 trước, để hộp chặn đang mở khi cập nhật
+  [switch]$CoHop,                                    # chạy #741 trước, để hộp chặn đang mở khi cập nhật
+  [switch]$DoiChung,                                 # bản cũ chưa có sửa #741 (trước PR #927): mục #741 là đối chứng — mong ĐỎ, không làm đỏ job
   [string]$Goc = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path,
   [string]$ThuMucLog = (Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path 'nghiem-thu-logs')
 )
@@ -264,7 +264,7 @@ try {
   $json = $json -replace '"childUser":"[^"]*"', ('"childUser":"' + $TenCon + '"') -replace '"childSid":"[^"]*"', ('"childSid":"' + $Chung.SidCon + '"')
   if ($json -notmatch '"childSid"') { $json = $json.Substring(0, $json.LastIndexOf('}')) + ',"childUser":"' + $TenCon + '","childSid":"' + $Chung.SidCon + '"}' }
   $re = [regex]::new('"dangNhap":\{"loai":"[a-z_]*"')
-  if (-not $re.IsMatch($json)) { throw 'config không có khối dangNhap dạng {"loai":...}' }
+  if (-not $re.IsMatch($json)) { Start-Service $Svc; throw 'config không có khối dangNhap dạng {"loai":...}' }
   $dn = '"dangNhap":{"loai":"con","conId":"' + $Chung.ConId + '","tenCon":"Con NT","tu":"' + (Get-Date).ToUniversalTime().ToString('o') + '"'
   $json = $re.Replace($json, [System.Text.RegularExpressions.MatchEvaluator]{ param($m) $dn }, 1)
   $null = ConvertFrom-Json $json
@@ -408,11 +408,13 @@ try {
       Dat '741.3' 'Trang chặn tiếng Việt của máy chủ trả 200, có «… chưa được mở» + tên trang' ($tc -and $tc.StatusCode -eq 200 -and $html -match 'chưa được mở' -and $html -match 'tiktok') ("GET $u → $(if ($tc) { $tc.StatusCode } else { 'lỗi' }) · $(([regex]::Match($html, '<title>[^<]*</title>')).Value)")
       if (-not $dungTrang) { Log '741.2 ĐỎ ⇒ vẫn thử nút «Xin Ba Mẹ mở» trên hộp (nếu hộp có hiện)' }
       # «Xin Ba Mẹ mở»: hộp chặn hiện trên cùng, nút đầu tiên giữ tiêu điểm ⇒ Enter (qua cửa sổ RDP) = bấm nút. Đếm lời xin mo_web trước / sau.
-      $ycTruoc = @((Api GET '/api/m/cho-duyet' $null $Chung.TokenBaMe).yeuCau | Where-Object { $_.loai -eq 'mo_web' }).Count
+      $dsYcTiktok = { @((Api GET '/api/m/cho-duyet' $null $Chung.TokenBaMe).yeuCau | Where-Object { $_.loai -eq 'mo_web' -and [string]$_.gia_tri -match 'tiktok' }) }
+      $idTruoc = @(& $dsYcTiktok | ForEach-Object { $_.id })
+      $ycTruoc = $idTruoc.Count
       $tBam = Get-Date
       $daBam = $false
       if (MoCuaSoRdp) { BamPhim 0x0D; $daBam = $true }
-      $yc = Cho { @((Api GET '/api/m/cho-duyet' $null $Chung.TokenBaMe).yeuCau | Where-Object { $_.loai -eq 'mo_web' -and [string]$_.gia_tri -match 'tiktok' }) | Select-Object -First 1 } 40 2
+      $yc = Cho { @(& $dsYcTiktok | Where-Object { $idTruoc -notcontains $_.id }) | Select-Object -First 1 } 40 2   # chỉ lời xin MỚI sau phím Enter
       Start-Sleep -Seconds 2
       Chup 'sau-enter'
       if ($yc) { Ghi '741.4' 'Bấm «Xin Ba Mẹ mở» trên hộp ⇒ lời xin mo_web tới máy chủ (Ba Mẹ › Yêu cầu)' 'ĐẠT' ("lời xin $($yc.id) loai $($yc.loai) gia_tri $($yc.gia_tri) · trước có $ycTruoc lời xin mo_web") }
@@ -431,6 +433,11 @@ try {
   [void](Invoke-WebRequest -UseBasicParsing "$MayChu/__e2e/manifest" -Method Post -ContentType 'application/json' -Body (ConvertTo-Json $m -Compress))
   $tCapNhat = Get-Date
   Restart-Service $Svc -Force   # UpdateWorker hỏi ban-moi 2 phút sau khi dịch vụ chạy
+  # chụp lại khay CŨ sau khi dịch vụ cũ khởi động lại xong (khởi động lại dịch vụ không được tính là «khay cũ thoát»)
+  [void](Cho { DangChay } 30 2); Start-Sleep -Seconds 10
+  $cuTruoc = @(Khay | Where-Object { $_.Phien -eq $Chung.PhienCon -and $_.Ban -eq $BanCu })
+  $idCu = @($cuTruoc | ForEach-Object { $_.Id })
+  Log ("khay cũ (sau khởi động lại dịch vụ cũ): " + (MoTaKhay $cuTruoc))
   # đo theo giây: lúc dịch vụ bản mới chạy, lúc khay bản mới (đúng tệp AiiGrow.Tray.exe, ProductVersion mới) có trong phiên bé, lúc khay cũ thoát
   $svcMoiLuc = $null; $khayMoi = $null; $cuThoatLuc = $null; $han = $tCapNhat.AddMinutes(9)
   while ((Get-Date) -lt $han) {
@@ -493,4 +500,7 @@ try {
 # ĐỎ (lỗi sản phẩm) hoặc kịch bản dừng giữa chừng (tiền đề không dựng được) ⇒ job đỏ: không để job xanh khi #777 / #741 chưa được kiểm
 $loiHarness = @($KQ | Where-Object { $_.Ma -eq 'LỖI' }).Count
 $doThat = @($KQ | Where-Object { $_.KetQua -eq 'ĐỎ' -and -not ($DoiChung -and $_.Ma -like '741*') }).Count
+# lượt «có hộp» của bản có sửa #741: #741 chưa kiểm được (BỎ) hoặc thiếu dòng nào ⇒ không cho job xanh
+if ($CoHop -and -not $DoiChung) { foreach ($ma in @('741.0', '741.2', '741.4')) { if (-not @($KQ | Where-Object { $_.Ma -eq $ma -and $_.KetQua -eq 'ĐẠT' }).Count) { $doThat++ } } }
+if (-not @($KQ | Where-Object { $_.Ma -eq '777.1' -and $_.KetQua -eq 'ĐẠT' }).Count) { $doThat++ }
 if ($doThat -gt 0 -or $loiHarness -gt 0) { exit 1 } else { exit 0 }
