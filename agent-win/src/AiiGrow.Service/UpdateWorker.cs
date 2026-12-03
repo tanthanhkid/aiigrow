@@ -116,6 +116,8 @@ public sealed class UpdateWorker : BackgroundService
     /// (Wi-Fi đổi địa chỉ lúc bình thường chỉ làm vòng thức dậy một lần, không hỏi máy chủ).</summary>
     private void KhiMangDoi(object? _, EventArgs e)
     {
+        // NetworkAddressChanged bắn cả lúc MẤT địa chỉ ⇒ chỉ ghi mốc khi Windows thấy có mạng
+        try { if (!System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable()) return; } catch { }
         Interlocked.Exchange(ref _mangVeTicks, DateTimeOffset.UtcNow.UtcTicks);
         try { if (Danh.CurrentCount == 0) Danh.Release(); } catch (SemaphoreFullException) { }
     }
