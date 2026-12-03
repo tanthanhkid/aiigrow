@@ -1,4 +1,5 @@
 // #947 «Đã phát gần đây»: GET con/:id/da-phat (đường HTTP Ba Mẹ) liệt kê lần Ba Mẹ «Phát quà», huỷ được trong 24 giờ, sau đó chỉ xem.
+// Đồng hồ cố định: hàm lõi nhận `now`; đường HTTP (new Date() bên trong) chạy dưới t.mock.timers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
@@ -7,27 +8,33 @@ delete process.env.DATABASE_URL;
 const g = await import("./gia-dinh.ts");
 const v = await import("./vi.ts");
 const pt = await import("./phan-thuong.ts");
-const { q } = await import("./db.ts");
-const { taoNha } = await import("./test-fixtures/nha.ts");
+const { taoNha, taoBaMe } = await import("./test-fixtures/nha.ts");
 const { taoPhien } = await import("./auth.ts");
 const { xuLyM } = await import("./api-m.ts");
+
+const NOW = new Date("2026-11-20T10:00:00+07:00");
+const sau = (gio: number) => new Date(NOW.getTime() + gio * 3600_000);
 
 async function nha(sao: number) {
   const { fam, bm } = await taoNha();
   const con = await g.taoCon(fam, { ten: "Ken" });
   if (sao) await v.dieuChinhTay(fam, con, sao, "thưởng", bm);
   const kem = await pt.taoQua(fam, { ten: "Đi ăn kem", loai: "dac_quyen", diem: 100 });
-  const tok = await taoPhien(bm);
-  const m = async (duong: string, body?: unknown) => {
+  return { fam, bm, con, kem };
+}
+const http = async (ai: string) => {
+  const tok = await taoPhien(ai);
+  return async (duong: string, body?: unknown) => {
     const r = await xuLyM(new Request(`http://x/api/m/${duong}`, body === undefined ? { headers: { authorization: `Bearer ${tok}` } }
       : { method: "POST", headers: { authorization: `Bearer ${tok}`, "content-type": "application/json" }, body: JSON.stringify(body) }), duong.split("/"));
     return { status: r.status, d: (await r.json()) as Record<string, any> };
   };
-  return { fam, bm, con, kem, m };
-}
+};
 
-test("phát ⇒ có trong da-phat (ứng, huyDuoc); huỷ qua HTTP ⇒ trạng thái huy, sao về như cũ", async () => {
-  const { con, kem, m } = await nha(80);
+test("HTTP: phát ⇒ có trong da-phat (ứng, huyDuoc); huỷ ⇒ trạng thái huy, sao về như cũ", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW });
+  const { bm, con, kem } = await nha(80);
+  const m = await http(bm);
   const r = await m(`qua/${kem}/phat`, { con });
   assert.equal(r.status, 200);
   assert.equal(r.d.ung, 20);
@@ -41,32 +48,44 @@ test("phát ⇒ có trong da-phat (ứng, huyDuoc); huỷ qua HTTP ⇒ trạng t
   assert.equal(ds[0].huyDuoc, true);
   assert.equal((await m(`phieu/${r.d.phieu}/huy`, {})).status, 200);
   assert.equal(await v.soDu(con), 80);
-  const sau = (await m(`con/${con}/da-phat`)).d.ds;
-  assert.equal(sau[0].trangThai, "huy");
-  assert.equal(sau[0].huyDuoc, false);
+  const lai = (await m(`con/${con}/da-phat`)).d.ds;
+  assert.equal(lai[0].trangThai, "huy");
+  assert.equal(lai[0].huyDuoc, false);
 });
 
-test("quá 24 giờ ⇒ huyDuoc false và huỷ 409; quà con tự đổi không vào danh sách; Con nhà khác ⇒ không xem được", async () => {
-  const { fam, bm, con, kem, m } = await nha(500);
-  const r = await pt.phatQua(fam, kem, con, bm);
-  await pt.doiQua(con, kem);   // con tự đổi (chờ trao) — không phải lần Ba Mẹ phát
-  await q(`update redemptions set xu_ly_luc = $2, created_at = $2 where id = $1`, [r.phieu, new Date(Date.now() - 25 * 3600_000)]);
-  const ds = (await m(`con/${con}/da-phat`)).d.ds;
-  assert.equal(ds.length, 1);
-  assert.equal(ds[0].huyDuoc, false);
-  assert.equal((await m(`phieu/${r.phieu}/huy`, {})).status, 409);
-  const khac = await nha(0);
-  assert.notEqual((await khac.m(`con/${con}/da-phat`)).status, 200);
-});
-
-test("trong 24 giờ vẫn huỷ được (không còn hạn 5 phút); quà phút chơi đã cộng ⇒ huyDuoc false", async () => {
+test("HTTP: «Chỉ trông con» không huỷ được lần Ba Mẹ phát; Con nhà khác ⇒ không xem được", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW });
   const { fam, bm, con, kem } = await nha(500);
-  const r = await pt.phatQua(fam, kem, con, bm);
-  const sau2Gio = new Date(Date.now() + 2 * 3600_000);
-  assert.equal((await pt.daPhat(con, sau2Gio))[0].huyDuoc, true);
-  await pt.huyPhieu(fam, r.phieu, bm, sau2Gio);
-  assert.equal(await v.soDu(con), 500);
-  const phut = await pt.taoQua(fam, { ten: "Thêm 15 phút chơi", loai: "phut", diem: 15, phut: 15 });
-  await pt.phatQua(fam, phut, con, bm);
-  assert.equal((await pt.daPhat(con)).find((x) => x.loai === "phut")!.huyDuoc, false);
+  const r = await pt.phatQua(fam, kem, con, bm, NOW);
+  const ba = await http(await taoBaMe(fam, "Bà Hoa", "trong_giup"));
+  assert.equal((await ba(`con/${con}/da-phat`)).status, 200, "trông con vẫn xem được");
+  assert.equal((await ba(`phieu/${r.phieu}/huy`, {})).status, 409);
+  assert.equal(await v.soDu(con), 400, "sổ không đổi");
+  const khac = await nha(0);
+  assert.notEqual((await (await http(khac.bm))(`con/${con}/da-phat`)).status, 200);
+});
+
+test("quá 24 giờ ⇒ huyDuoc false và huỷ 409; trong 24 giờ huỷ được; quà con tự đổi không vào danh sách", async () => {
+  const { fam, bm, con, kem } = await nha(500);
+  const r = await pt.phatQua(fam, kem, con, bm, NOW);
+  await pt.doiQua(con, kem, NOW);   // con tự đổi (chờ trao) — không phải lần Ba Mẹ phát
+  assert.equal((await pt.daPhat(con, sau(2))).length, 1);
+  assert.equal((await pt.daPhat(con, sau(2)))[0].huyDuoc, true);
+  assert.equal((await pt.daPhat(con, sau(25)))[0].huyDuoc, false);
+  await assert.rejects(pt.huyPhieu(fam, r.phieu, bm, sau(25)), (e: { ma?: string }) => e.ma === "da_xu_ly");
+  await pt.huyPhieu(fam, r.phieu, bm, sau(2));
+  assert.equal(await v.soDu(con), 400, "hoàn 100 (phiếu con tự đổi vẫn giữ 100)");
+});
+
+test("con đã trả bớt phần ứng ⇒ huyDuoc false (khớp huyPhieu da_tieu); quà phút chơi ⇒ huyDuoc false", async () => {
+  const a = await nha(80);
+  const r = await pt.phatQua(a.fam, a.kem, a.con, a.bm, NOW);
+  assert.equal((await pt.daPhat(a.con, sau(1)))[0].huyDuoc, true);
+  await v.dieuChinhTay(a.fam, a.con, 30, "thưởng", a.bm);   // sao kiếm trả nợ trước ⇒ phần ứng đã trả
+  assert.equal((await pt.daPhat(a.con, sau(1)))[0].huyDuoc, false);
+  await assert.rejects(pt.huyPhieu(a.fam, r.phieu, a.bm, sau(1)), (e: { ma?: string }) => e.ma === "da_tieu");
+  const b = await nha(500);
+  const phut = await pt.taoQua(b.fam, { ten: "Thêm 15 phút chơi", loai: "phut", diem: 15, phut: 15 });
+  await pt.phatQua(b.fam, phut, b.con, b.bm, NOW);
+  assert.equal((await pt.daPhat(b.con, sau(1)))[0].huyDuoc, false);
 });

@@ -38,6 +38,9 @@ export default function TabNhiemVu() {
   const [chon, setChon] = useState<string | null>(null);
   const [trao, setTrao] = useState<PhieuCho | null>(null);
   const { bao, noi } = useHoanTac();
+  // #947: kéo để tải lại ⇒ phần Quà (tự tải riêng) tải lại theo
+  const [lanTai, setLanTai] = useState(0);
+  const taiMan = async () => { setLanTai((x) => x + 1); await tai(); };
   const c = d ? d.g.con.find((x) => x.id === chon) ?? d.g.con[0] : undefined;
   const cua = useMemo(() => {
     if (!d || !c) return null;
@@ -69,7 +72,7 @@ export default function TabNhiemVu() {
   const anVi = trong && ss.no <= 0;
   const ten = tenGoi(c.ten);
   return (
-    <Man tieuLon="Việc & quà" tai={tai} vongTai noi={noi}
+    <Man tieuLon="Việc & quà" tai={taiMan} vongTai noi={noi}
       phaiTieu={baMe && !anVi ? (
         // thiết kế .them (them-e91jg28j@v13): hai viên sáng 44 — «✅ + Việc» (→ Giao việc) · «🎁 + Quà» (→ Thêm quà), icon 3D 22, chữ 14/800 ngọc
         <View style={{ flexDirection: "row", gap: 8 }}>
@@ -138,7 +141,7 @@ export default function TabNhiemVu() {
 
       {/* #947: phần «Quà» của bé đang chọn — mỗi món nút «Phát quà» (giá sao, «ứng N» khi thiếu, voucher «Con tự đổi») + «Đã phát gần đây» (huỷ trong 24 giờ);
           «Ví sao ›» là đường vào Ví sao rõ ràng (trước chỉ có dòng chữ nhỏ «≈ N phút chơi» ở Hôm nay) */}
-      <MucPhatQua key={c.id} con={c.id} ten={ten} sao={ss.sao} baMe={baMe} phieu={cua.phieu} anKhiTrong={trong} tieu={`Quà của ${ten}`} xong={tai} bao={bao}
+      <MucPhatQua key={c.id} con={c.id} ten={ten} sao={ss.sao} baMe={baMe} phieu={cua.phieu} anKhiTrong={trong} tieu={`Quà của ${ten}`} xong={tai} bao={bao} lanTai={lanTai}
         phaiTieu={{ chu: "Ví sao ›", bam: () => router.push(`/vi/${c.id}` as never) }} />
 
       <BangTraoQua p={trao} dong={() => setTrao(null)} xong={(chu) => { bao(chu); tai(); }} />

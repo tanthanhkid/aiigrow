@@ -3,10 +3,10 @@
 // «Đã trao» (Ví sao) hoặc nhãn «Chờ trao» (tab Việc & quà — đã có khối «Quà chờ trao» riêng). Dưới là «Đã phát gần đây» (GET con/:id/da-phat):
 // xem lại các lần đã phát, huỷ lần bấm nhầm trong 24 giờ (POST phieu/:id/huy — hoàn sao, gỡ phần đã ứng). Dùng ở tab «Việc & quà» và màn Ví sao.
 // Gắn `key={con}` ở chỗ gọi: useTai giữ hàm tải của lần đầu.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { router } from "expo-router";
 import { bm, LoiApi, type Qua } from "./api";
-import { BangTruot, BaoLoi, Chu, M, Nhan, Nut, The, gioPhut, useLam, useTai, type TenIcon } from "./ui";
+import { BangTruot, BaoLoi, ChoTai, Chu, M, Nhan, Nut, The, gioPhut, useLam, useTai, type TenIcon } from "./ui";
 import { OLomIcon } from "./ui-viec";
 import { HangViec, TieuMuc, type PhieuCho } from "./hang-ngay";
 import { HoiLai } from "./ui-chung";
@@ -24,15 +24,16 @@ const khiPhat = (iso: string) => {
   return t.toDateString() === h.toDateString() ? `hôm qua ${gioPhut(t)}` : `${t.getDate()}/${t.getMonth() + 1}`;
 };
 
-export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong, tieu, phaiTieu, xong, bao }: {
+export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong, tieu, phaiTieu, xong, bao, lanTai }: {
   con: string; /** tên gọi của bé */ ten: string; /** sao con đang tiêu được (ứng = giá − sao) */ sao: number; baMe: boolean;
   /** phiếu con đã đổi đang chờ trao (của bé này) */ phieu: PhieuCho[];
   /** true (Ví sao): quà chờ trao có nút «Đã trao» + liệt kê cả phiếu không còn quà; false (tab): chỉ nhãn «Chờ trao» */ traoTaiCho?: boolean;
   /** nhà chưa có quà nào và chưa phát lần nào ⇒ không vẽ gì (tab) */ anKhiTrong?: boolean;
   tieu: string; phaiTieu?: { chu: string; bam: () => void };
   /** sau khi phát / huỷ / trao: màn gọi tải lại số sao */ xong: () => void; bao: (chu: string, hoan?: () => void) => void;
+  /** đổi mỗi lần màn tải lại (kéo để tải) ⇒ mục này tải lại theo */ lanTai?: unknown;
 }) {
-  const { d, tai } = useTai(async () => {
+  const { d, loi, matMang, tai } = useTai(async () => {
     const [qua, dp] = await Promise.all([bm.goi<{ ds: Qua[] }>(`qua?con=${encodeURIComponent(con)}`),
       bm.goi<{ ds: DaPhat[] }>(`con/${con}/da-phat`).catch(() => ({ ds: [] as DaPhat[] }))]);   // máy chủ cũ chưa có da-phat ⇒ chỉ thiếu mục «Đã phát»
     return { qua: qua.ds.filter((x) => x.bat), daPhat: dp.ds };
@@ -40,21 +41,25 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
   const [phat, setPhat] = useState<Qua | null>(null);
   const [huy, setHuy] = useState<DaPhat | null>(null);
   const [loiPhat, setLoiPhat] = useState<string | null>(null);
-  const { lam, loi: loiLam, dangChay } = useLam();
+  // ba việc ba useLam riêng: lỗi của bảng này không hiện sang bảng kia
+  const lamPhat = useLam(), lamHuy = useLam(), lamTrao = useLam();
   const taiHet = async () => { await tai(); xong(); };
-  if (!d) return null;
+  // màn kéo để tải lại ⇒ tải lại quà + «Đã phát gần đây» (lần đầu useTai đã tự tải)
+  const dau = useRef(true);
+  useEffect(() => { if (dau.current) { dau.current = false; return; } void tai(); }, [lanTai, tai]);
+  if (!d) return loi ? <><TieuMuc ic="qua" chu={tieu} phai={phaiTieu} /><ChoTai loi={loi} matMang={matMang} tai={tai} /></> : null;
   const phieuLe = traoTaiCho ? phieu.filter((p) => !d.qua.some((q) => tenVoucher(q.ten) === tenVoucher(p.ten))) : [];
   if (anKhiTrong && !d.qua.length && !d.daPhat.length && !phieuLe.length) return null;
-  const daTrao = (id: string) => lam(async () => { await bm.goi(`phieu/${id}/xac-nhan`, {}); bao("Đã trao quà"); await taiHet(); });
+  const daTrao = (id: string) => lamTrao.lam(async () => { await bm.goi(`phieu/${id}/xac-nhan`, {}); bao("Đã trao quà"); await taiHet(); });
   const ungPhat = phat ? Math.max(0, phat.diem - sao) : 0;
   const huyPhieu = (id: string) => bm.goi(`phieu/${id}/huy`, {});
-  const xacNhanPhat = () => lam(async () => {
+  const xacNhanPhat = () => lamPhat.lam(async () => {
     if (!phat) return;
     try {
       const r = await bm.goi<{ phieu: string; ung: number }>(`qua/${phat.id}/phat`, { con });
       const tq = tenVoucher(phat.ten);
       setPhat(null);
-      bao(`Đã phát ${tq} cho ${ten}${r.ung > 0 ? ` · ứng ${soVN(r.ung)} sao` : ""}`, () => { void lam(async () => { await huyPhieu(r.phieu); await taiHet(); }); });
+      bao(`Đã phát ${tq} cho ${ten}${r.ung > 0 ? ` · ứng ${soVN(r.ung)} sao` : ""}`, () => { void lamTrao.lam(async () => { await huyPhieu(r.phieu); await taiHet(); }); });
       await taiHet();
     } catch (e) {
       if (e instanceof LoiApi && e.ma === "het_hang") { setLoiPhat("Quà này đã hết"); return; }
@@ -62,9 +67,13 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
       throw e;
     }
   });
-  const xacNhanHuy = () => lam(async () => {
+  const xacNhanHuy = () => lamHuy.lam(async () => {
     if (!huy) return;
-    await huyPhieu(huy.id);
+    try { await huyPhieu(huy.id); } catch (e) {
+      // hết hạn / con đã dùng phần ứng ⇒ tải lại để nút «Huỷ» biến mất, lỗi vẫn hiện trong bảng
+      if (e instanceof LoiApi && (e.ma === "da_tieu" || e.ma === "da_xu_ly")) void taiHet();
+      throw e;
+    }
     setHuy(null);
     bao(`Đã huỷ ${tenVoucher(huy.ten)} · hoàn ${soVN(huy.diem)} sao cho ${ten}`);
     await taiHet();
@@ -83,18 +92,20 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
           return (
             <HangViec key={q.id} dau={i === 0} trai={<OLomIcon ic={icQua(q) as TenIcon} />} tieu={tenVoucher(q.ten)} phu={phuQua}
               phai={!baMe ? (cho ? <Nhan loai="canh" chu="Chờ Ba Mẹ trao" /> : undefined)
-                : cho ? (traoTaiCho ? <Nut chu="Đã trao" ic="tick" loai="ngoc" nho dangChay={dangChay} bam={() => daTrao(cho.id)} /> : <Nhan loai="canh" chu="Chờ trao" />)
+                : cho ? (traoTaiCho ? <Nut chu="Đã trao" ic="tick" loai="ngoc" nho dangChay={lamTrao.dangChay} bam={() => daTrao(cho.id)} /> : <Nhan loai="canh" chu="Chờ trao" />)
                 : q.loai === "voucher" ? <Nhan loai="xam" chu="Con tự đổi" />
                 : <Nut chu="Phát quà" ic="qua" loai="chinh" nho nhanDoc={`Phát ${tenVoucher(q.ten)} cho ${ten}`} bam={() => { setLoiPhat(null); setPhat(q); }} />} />
           );
         })}
         {phieuLe.map((p, i) => (
           <HangViec key={p.id} dau={!d.qua.length && i === 0} trai={<OLomIcon ic={icQua({ loai: p.loai, ten: p.ten }) as TenIcon} />} tieu={tenVoucher(p.ten)} phu="Con đã đổi · chờ trao"
-            phai={baMe ? <Nut chu="Đã trao" ic="tick" loai="ngoc" nho dangChay={dangChay} bam={() => daTrao(p.id)} /> : <Nhan loai="canh" chu="Chờ Ba Mẹ trao" />} />
+            phai={baMe ? <Nut chu="Đã trao" ic="tick" loai="ngoc" nho dangChay={lamTrao.dangChay} bam={() => daTrao(p.id)} /> : <Nhan loai="canh" chu="Chờ Ba Mẹ trao" />} />
         ))}
         {!d.qua.length && !phieuLe.length ? (
           <Chu co={14} mau={M.chu2}>{baMe ? "Chưa có quà nào. Thêm quà để con có mục tiêu." : "Chưa có quà nào."}</Chu>
         ) : null}
+        {/* lỗi «Đã trao» / «Hoàn tác» (không có bảng nào đang mở để hiện) */}
+        <BaoLoi loi={lamTrao.loi} />
         {baMe && !d.qua.length ? <Nut chu="Thêm quà" ic="cong" loai="vien" nho bam={() => router.push({ pathname: "/vi/qua-thu-vien", params: { con } })} /> : null}
       </The>
 
@@ -119,13 +130,13 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
           {ungPhat > 0 ? `${ten} còn ${soVN(sao)} sao, quà ${soVN(phat?.diem ?? 0)} sao. Ba Mẹ ứng trước ${soVN(ungPhat)} sao, con trả bằng sao nhiệm vụ.`
             : `Trừ ${soVN(phat?.diem ?? 0)} sao của ${ten}. Quà ghi là đã trao.`}
         </Chu>
-        <BaoLoi loi={loiPhat ?? loiLam} />
-        <Nut chu={ungPhat > 0 ? `Phát quà · ứng ${soVN(ungPhat)}` : "Phát quà"} rong dangChay={dangChay} bam={xacNhanPhat} />
+        <BaoLoi loi={loiPhat ?? lamPhat.loi} />
+        <Nut chu={ungPhat > 0 ? `Phát quà · ứng ${soVN(ungPhat)}` : "Phát quà"} rong dangChay={lamPhat.dangChay} bam={xacNhanPhat} />
         <Nut chu="Thôi" loai="ma" rong bam={() => setPhat(null)} />
       </BangTruot>
       <HoiLai mo={huy !== null} dong={() => setHuy(null)} tieu={huy ? `Huỷ lần phát ${tenVoucher(huy.ten)}?` : ""}
         phu={huy ? `Hoàn ${soVN(huy.diem)} sao cho ${ten}${huy.ung > 0 ? `, gỡ ${soVN(huy.ung)} sao Ba Mẹ đã ứng` : ""}.` : undefined}
-        nutDo={huy ? `Huỷ quà ${tenVoucher(huy.ten)}` : "Huỷ"} lamDo={xacNhanHuy} dangChay={dangChay} loi={loiLam} />
+        nutDo={huy ? `Huỷ quà ${tenVoucher(huy.ten)}` : "Huỷ"} lamDo={xacNhanHuy} dangChay={lamHuy.dangChay} loi={lamHuy.loi} />
     </>
   );
 }

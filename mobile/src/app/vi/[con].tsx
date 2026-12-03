@@ -87,6 +87,8 @@ export default function ViSao() {
   const [lyDo, setLyDo] = useState("");
   const { lam, loi: loiLam, dangChay } = useLam();
   const { bao, noi } = useHoanTac();
+  const [lanTai, setLanTai] = useState(0);   // #947: kéo để tải lại ⇒ mục Phát quà (tự tải riêng) tải lại theo
+  const taiMan = async () => { setLanTai((x) => x + 1); await tai(); };
   if (!d) return <Man lui={{ chu: "Việc & quà" }} tieu="Ví sao"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const s = d.s, sao = s.sao, k = kieuSao(s), no = cauNo(s);
   const kiem = d.bayNgay?.saoKiem ?? d.lich.filter((x) => x.kieu === "kiem" && x.loai !== "tay" && x.loai !== "tang" && d.bay - new Date(x.luc).getTime() < 7 * 86_400_000).reduce((a, x) => a + x.delta, 0);
@@ -100,7 +102,7 @@ export default function ViSao() {
     await tai();
   });
   return (
-    <Man lui={{ chu: "Việc & quà" }} tieu={`Ví sao của ${d.ten}`} noi={noi} tai={tai}
+    <Man lui={{ chu: "Việc & quà" }} tieu={`Ví sao của ${d.ten}`} noi={noi} tai={taiMan}
       phai={d.baMe ? <Pressable onPress={() => setMo(true)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center" }}><Nhan chu="± Điều chỉnh" /></Pressable> : undefined}>
       {/* thiết kế .vi: thẻ cao ~164 — «⭐ 30 sao» 50/800 trái; nợ ⇒ nền cảnh báo canhSoft #F0DCC8 chữ canh #983e04; Grow «xong» tràn góc phải dưới */}
       <View style={[{ minHeight: 164, padding: 20, borderRadius: 28, overflow: "hidden" },
@@ -135,7 +137,7 @@ export default function ViSao() {
       </View>
 
       {/* #887 (bàn them-1akngbxb v9) · #947: «Phát quà cho con» + «Đã phát gần đây» (huỷ trong 24 giờ) — lib/phat-qua, dùng chung với tab Việc & quà */}
-      <MucPhatQua key={con} con={con} ten={d.ten} sao={sao} baMe={d.baMe} phieu={d.phieu} traoTaiCho tieu="Phát quà cho con" xong={tai} bao={bao}
+      <MucPhatQua key={con} con={con} ten={d.ten} sao={sao} baMe={d.baMe} phieu={d.phieu} traoTaiCho tieu="Phát quà cho con" xong={tai} bao={bao} lanTai={lanTai}
         phaiTieu={{ chu: d.baMe ? "Sửa quà ›" : "Quà ›", bam: () => router.push({ pathname: "/vi/qua", params: { con, tab: "nha" } }) }} />
 
       <TieuMuc chu="Sao vào, sao ra, vay và trả" />
