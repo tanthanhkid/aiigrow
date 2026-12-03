@@ -59,7 +59,7 @@ test("HTTP: «Chỉ trông con» không huỷ được lần Ba Mẹ phát; Con 
   const r = await pt.phatQua(fam, kem, con, bm, NOW);
   const ba = await http(await taoBaMe(fam, "Bà Hoa", "trong_giup"));
   assert.equal((await ba(`con/${con}/da-phat`)).status, 200, "trông con vẫn xem được");
-  assert.equal((await ba(`phieu/${r.phieu}/huy`, {})).status, 409);
+  assert.equal((await ba(`phieu/${r.phieu}/huy`, {})).status, 403);
   assert.equal(await v.soDu(con), 400, "sổ không đổi");
   const khac = await nha(0);
   assert.notEqual((await (await http(khac.bm))(`con/${con}/da-phat`)).status, 200);

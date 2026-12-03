@@ -265,7 +265,7 @@ export async function daPhat(con: string, now = new Date()) {
   const coUng = ds.some((x) => x.ung_sao > 0);
   const [no, du] = coUng ? [await noCua(con), await soDu(con)] : [0, 0];
   return ds.map((x) => {
-    const luc = new Date(x.created_at);
+    const luc = new Date(x.xu_ly_luc ?? x.created_at);   // lúc phát = lúc trao (xacNhanTrong ghi theo `now`, cùng đồng hồ với hạn huỷ)
     const conHan = x.trang_thai === "da_trao" && x.xu_ly_luc !== null && now.getTime() - new Date(x.xu_ly_luc).getTime() <= HAN_HUY_PHAT_GIAY * 1000
       && (x.ung_sao <= 0 || Math.min(no, du + x.diem) >= x.ung_sao);
     return { id: x.id, ten: x.ten, loai: x.loai, diem: x.diem, ung: x.ung_sao, hinh: x.hinh, luc: luc.toISOString(),
@@ -285,10 +285,11 @@ export const dsPhieuCho = (fam: string) =>
 export async function huyPhieu(fam: string, phieu: string, nguoi: string, now = new Date(), o: { baMe?: boolean } = {}) {
   return tx(async (t) => {
     // #947: lần «Phát quà» (ba_me_phat) chỉ Ba Mẹ huỷ — «Chỉ trông con» không phát được thì cũng không huỷ lần Ba Mẹ đã phát
-    const p = await layPhieu(t, fam, phieu, { choPhat: o.baMe !== false, now });
+    const p = await layPhieu(t, fam, phieu, { choPhat: true, now });
+    if (o.baMe === false && p.ba_me_phat) throw new LoiNghiepVu("chi_ba_me", "Vai «Chỉ trông con» không huỷ được quà Ba Mẹ đã phát — nhờ Ba Mẹ làm nhé", 403);
     await khoaCon(t, p.child_id);
     if (p.trang_thai === "da_trao" && p.loai === "phut") throw new LoiNghiepVu("da_xu_ly", "Quà phút chơi đã cộng cho con — không huỷ được", 409);
-    await t(`update redemptions set trang_thai = 'huy', xu_ly_boi = $2, xu_ly_luc = now() where id = $1`, [p.id, nguoi]);
+    await t(`update redemptions set trang_thai = 'huy', xu_ly_boi = $2, xu_ly_luc = $3 where id = $1`, [p.id, nguoi, now]);
     await ghiDiem(t, p.child_id, p.diem, "hoan", `Hoàn điểm ${p.ten}`, { ref: p.id, nguoi });
     if (p.reward_id) await t(`update rewards set ton_kho = ton_kho + 1 where id = $1 and ton_kho is not null`, [p.reward_id]);
     if (p.loai === "voucher") await t(`update vouchers set trang_thai = 'thu_hoi' where redemption_id = $1`, [p.id]);

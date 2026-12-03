@@ -35,7 +35,8 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
 }) {
   const { d, loi, matMang, tai } = useTai(async () => {
     const [qua, dp] = await Promise.all([bm.goi<{ ds: Qua[] }>(`qua?con=${encodeURIComponent(con)}`),
-      bm.goi<{ ds: DaPhat[] }>(`con/${con}/da-phat`).catch(() => ({ ds: [] as DaPhat[] }))]);   // máy chủ cũ chưa có da-phat ⇒ chỉ thiếu mục «Đã phát»
+      // máy chủ cũ chưa có da-phat (404) ⇒ chỉ thiếu mục «Đã phát»; lỗi khác báo như lỗi tải
+      bm.goi<{ ds: DaPhat[] }>(`con/${con}/da-phat`).catch((e) => { if (e instanceof LoiApi && e.status === 404) return { ds: [] as DaPhat[] }; throw e; })]);
     return { qua: qua.ds.filter((x) => x.bat), daPhat: dp.ds };
   });
   const [phat, setPhat] = useState<Qua | null>(null);
@@ -55,11 +56,15 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
   const huyPhieu = (id: string) => bm.goi(`phieu/${id}/huy`, {});
   const xacNhanPhat = () => lamPhat.lam(async () => {
     if (!phat) return;
+    setLoiPhat(null);
     try {
       const r = await bm.goi<{ phieu: string; ung: number }>(`qua/${phat.id}/phat`, { con });
       const tq = tenVoucher(phat.ten);
       setPhat(null);
-      bao(`Đã phát ${tq} cho ${ten}${r.ung > 0 ? ` · ứng ${soVN(r.ung)} sao` : ""}`, () => { void lamTrao.lam(async () => { await huyPhieu(r.phieu); await taiHet(); }); });
+      bao(`Đã phát ${tq} cho ${ten}${r.ung > 0 ? ` · ứng ${soVN(r.ung)} sao` : ""}`, () => {
+        // toast thuộc màn — mục này có thể đã đổi bé (gỡ) ⇒ báo lỗi bằng toast, không dựa vào state của mục
+        void huyPhieu(r.phieu).then(() => { void taiHet(); }, (e: unknown) => bao(`Chưa huỷ được: ${e instanceof Error ? e.message : "lỗi mạng"}`));
+      });
       await taiHet();
     } catch (e) {
       if (e instanceof LoiApi && e.ma === "het_hang") { setLoiPhat("Quà này đã hết"); return; }
@@ -78,7 +83,8 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
     bao(`Đã huỷ ${tenVoucher(huy.ten)} · hoàn ${soVN(huy.diem)} sao cho ${ten}`);
     await taiHet();
   });
-  const daPhat = d.daPhat.slice(0, 5);
+  // 5 lần gần nhất + mọi lần còn huỷ được (không giấu chỗ huỷ của lần cũ hơn)
+  const daPhat = d.daPhat.filter((x, i) => i < 5 || x.huyDuoc);
   return (
     <>
       <TieuMuc ic="qua" chu={tieu} phai={phaiTieu} />
