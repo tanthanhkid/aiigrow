@@ -1483,6 +1483,9 @@ await kichBan("#947 Việc & quà: phần «Quà của <bé>» có «Phát quà�
     { id: "ph0", ten: "Đi xem phim cuối tuần", loai: "dac_quyen", diem: 300, ung: 0, hinh: null, luc: luc(3000), trangThai: "huy", huyDuoc: false }] };
   for (const k of ["q2", "q3"]) kb[`POST qua/${k}/phat`] = { ok: true, phieu: "ph-moi", trangThai: "da_trao", saoTru: 300, ung: 155 };
   kb["POST phieu/ph1/huy"] = { ok: true, hoan: 50, goVay: 5 };
+  // bộ quà gốc của pha đã bỏ voucher (L10) ⇒ thêm một voucher AiiCafe để soát nhãn «Con tự đổi»
+  kb["GET qua"] = { ds: [...kb["GET qua"].ds.filter((x) => x.loai !== "voucher"),
+    { id: "qv", ten: "AiiCafe 20k", loai: "voucher", diem: 200, menh_gia: 20000, ton_kho: null, toi_da_thang: null, chi_cuoi_tuan: false, bat: true }] };
   await di("/diem-qua");
   xet(await doi(`Quà của ${BA}`), "tab Việc & quà có phần «Quà của <bé>»");
   xet(await doi("300 sao · ứng 155"), "quà thiếu sao ghi «300 sao · ứng 155»");
