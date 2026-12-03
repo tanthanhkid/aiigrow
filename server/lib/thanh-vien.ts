@@ -168,17 +168,26 @@ export async function taoLoiMoi(bm: BaMe, b: { vai?: unknown; quyen?: unknown; t
   // lời mời chờ cho đúng định danh này sẽ được thay ⇒ không tính vào trần; huỷ nó CHỈ sau khi qua mọi kiểm tra
   if (loiMoi.filter((x) => !dinhDanh || x.dinh_danh !== dinhDanh).length >= MOI_CHO_TOI_DA)
     throw new LoiNghiepVu("qua_nhieu_loi_moi", `Đang có ${MOI_CHO_TOI_DA} lời mời chờ — huỷ bớt rồi mời tiếp`, 409);
-  if (dinhDanh) await q(`update loi_moi set huy_luc = now() where family_id = $1 and dinh_danh = $2 and dung_luc is null and huy_luc is null`, [bm.family_id, dinhDanh]);
-  for (let i = 0; i < 10; i++) {
-    const ma = taoMa(), id = newId();
-    const r = await q<{ het: Date }>(`insert into loi_moi(id, family_id, ma_hash, vai, ten_goi, nguoi, het, dinh_danh, gui_luc)
-                       values ($1,$2,$3,$4,$5,$6, now() + make_interval(hours => $7), $8, now())
-                       on conflict (ma_hash) do nothing returning het`, [id, bm.family_id, sha(ma), quyen, tenGoi, bm.id, LOI_MOI_GIO, dinhDanh]);
-    if (r.length) {
-      await ghiSuKien(bm.family_id, "moi_thanh_vien", { vai: quyen, ten_goi: tenGoi, co_dinh_danh: !!dinhDanh }, { nguoi: bm.id });
-      void baoLoiMoiQuaPush(bm.family_id, bm.id, dinhDanh).catch(() => 0);   // không chặn lời mời khi APNs / FCM chậm
-      return ketQuaMoi(bm.family_id, bm.id, id, ma, quyen, tenGoi, dinhDanh, r[0].het, goc);
+  // #876: bấm đúp «Gửi lời mời» ⇒ hai yêu cầu song song. Huỷ lời mời chờ cũ + tạo lời mời mới nằm trong MỘT giao dịch giữ khoá theo (nhà, định danh)
+  // ⇒ yêu cầu sau chờ yêu cầu trước xong rồi mới huỷ nó — luôn chỉ còn một lời mời chờ cho mỗi SĐT / email (không ra hai dòng «Đang chờ» trùng).
+  const moi = await tx(async (t) => {
+    if (dinhDanh) {
+      await t(`select pg_advisory_xact_lock(hashtext($1))`, [`loi-moi:${bm.family_id}:${dinhDanh}`]);
+      await t(`update loi_moi set huy_luc = now() where family_id = $1 and dinh_danh = $2 and dung_luc is null and huy_luc is null`, [bm.family_id, dinhDanh]);
     }
+    for (let i = 0; i < 10; i++) {
+      const ma = taoMa(), id = newId();
+      const r = await t<{ het: Date }>(`insert into loi_moi(id, family_id, ma_hash, vai, ten_goi, nguoi, het, dinh_danh, gui_luc)
+                         values ($1,$2,$3,$4,$5,$6, now() + make_interval(hours => $7), $8, now())
+                         on conflict (ma_hash) do nothing returning het`, [id, bm.family_id, sha(ma), quyen, tenGoi, bm.id, LOI_MOI_GIO, dinhDanh]);
+      if (r.length) return { id, ma, het: r[0].het };
+    }
+    return null;
+  });
+  if (moi) {
+    await ghiSuKien(bm.family_id, "moi_thanh_vien", { vai: quyen, ten_goi: tenGoi, co_dinh_danh: !!dinhDanh }, { nguoi: bm.id });
+    void baoLoiMoiQuaPush(bm.family_id, bm.id, dinhDanh).catch(() => 0);   // không chặn lời mời khi APNs / FCM chậm
+    return ketQuaMoi(bm.family_id, bm.id, moi.id, moi.ma, quyen, tenGoi, dinhDanh, moi.het, goc);
   }
   throw new Error("Không tạo được lời mời");
 }
