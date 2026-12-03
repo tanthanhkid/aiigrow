@@ -364,7 +364,7 @@ internal sealed class BlockedForm : Form
         _busy = false;
         if (_dong || IsDisposed) return;
         var (daGui, loi) = ManChanView.KetQuaGui(r.Ok, r.Error);
-        if (!daGui && r.Status == XinMoView.BoQua && !_web) { _boQua = true; Ve(Buoc.ChuaMo); return; }   // #741: hiện nút nhắn Ba Mẹ thay nút xin
+        if (!daGui && r.Status == XinMoView.BoQua && !_web) { _boQua = true; Ve(Buoc.ChuaMo); _msg.Text = XinMoView.BoQuaCau; return; }   // #741: hiện nút nhắn Ba Mẹ thay nút xin
         if (!daGui)
         {
             // không gửi được (dịch vụ không trả lời, máy chủ từ chối…) ⇒ về màn chặn có nút xin + câu lỗi (#642: đóng được bằng nút / Esc / bấm nền)

@@ -180,6 +180,16 @@ internal sealed class XinThemForm : HopKhayCoBan
         {
             // web_sai / quá nhiều lời xin chờ: hiện đúng câu máy chủ (dịch vụ chuyển nguyên văn)
             if (_msg != null) { _msg.ForeColor = UI.Error; _msg.Text = r.Error ?? "Chưa gửi được. Con thử lại nhé."; }
+            if (r.Status == XinMoView.BoQua && !_chon)
+            {
+                // #741: máy chủ bỏ qua lời xin app này (công cụ hệ thống) ⇒ thôi nút gửi (bấm lại cũng vậy), chỉ đường nhắn Ba Mẹ trong Tin nhắn
+                b.Visible = false;
+                var nhan = KhoiCon.Nut(ManChanView.NutNhanXin(_ten), true, W, "tin");
+                nhan.Click += (_, _) => { Sau = SauNhan; Close(); };
+                Flow.Controls.Add(nhan);
+                Xong();
+                return;
+            }
             if (_chon) { (_muc, _ten, _web) = (mucCu, tenCu, webCu); CapNhatNut(); } else b.Enabled = true;   // chưa gửi được ⇒ hộp không «đang xin» mục này
             return;
         }
