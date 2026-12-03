@@ -54,7 +54,7 @@ export default function MoiNguoiNha() {
   const rongSan = Math.min(useWindowDimensions().width, 390) - 32;
   const { lam, loi, dangChay, setLoi } = useLam();
   const ve = () => veHoac("/cai-dat");
-  const sach = cach === "sdt" ? chuanSdt(dd) : dd.trim();
+  const sach = cach === "sdt" ? chuanSdt(dd) : dd.trim().toLowerCase();     // máy chủ lưu email chữ thường — so với kq.dinhDanh phải cùng dạng
   const hop = cach === "sdt" ? SDT.test(sach) : EMAIL.test(sach);
   const [dangGo, setDangGo] = useState(false);
   // báo sai độ dài: rời ô mà chưa đúng, hoặc đang gõ đã đủ/quá 10 số mà vẫn sai (vd không bắt đầu bằng 0)
@@ -103,12 +103,13 @@ export default function MoiNguoiNha() {
     setLinkMoi(r.chiaSe);
     return r.chiaSe;
   };
-  const guiZalo = () => lam(async () => { const c = await layLink(); await Share.share({ title: c.tieuDe, message: c.noiDung }).catch(() => {}); });
-  const chepLink = () => lam(async () => { const c = await layLink(); if (await saoChep(c.noiDung)) bao("Đã sao chép link mời"); });
-  const huy = () => lam(async () => {
+  // xin link mới (gui-lai) làm link cũ hết dùng ⇒ bấm đúp cũng phải chỉ một lần
+  const guiZalo = motLan(() => lam(async () => { const c = await layLink(); await Share.share({ title: c.tieuDe, message: c.noiDung }).catch(() => {}); }));
+  const chepLink = motLan(() => lam(async () => { const c = await layLink(); if (await saoChep(c.noiDung)) bao("Đã sao chép link mời"); }));
+  const huy = motLan(() => lam(async () => {
     if (daMoi) await bm.goi(`thanh-vien/moi/${daMoi.id}/huy`, {});
     ve();
-  });
+  }));
 
   if (guiLinkMo) {
     const ai = ten.trim() || sach || "người nhà";
