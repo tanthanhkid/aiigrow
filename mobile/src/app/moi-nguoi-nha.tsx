@@ -9,7 +9,7 @@
 // #325 bm-cai-dat (bàn them-mflye65x@v6 «B3 Đã mời, <tên> chưa có app»): «… chưa có app? Xem cách gửi link» tạo lời mời rồi mở màn «Mời <tên>» —
 // Grow «<tên> chưa có app, gửi link nha!», «<tên> chưa có AiiGrow», thẻ «Tin sẽ gửi cho <tên>» (câu + link mời thật của máy chủ), «Gửi link cho <tên> qua
 // Zalo» / «Gửi bằng SMS hoặc email» (cùng mở hàng chia sẻ của máy). Lùi ⇒ «Đã mời» (lời mời đã tạo, huỷ ở đó).
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Linking, Pressable, Share, TextInput, View, useWindowDimensions } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { bm, type GiaDinh } from "@/lib/api";
@@ -67,10 +67,17 @@ export default function MoiNguoiNha() {
   const tenCon = d?.con.length ? d.con.join(", ") : "các con";
   const soCon = d?.con.length ? `${d.con.length} bé` : "các con";
 
-  const gui = () => lam(async () => {
+  // #876: bấm đúp «Gửi lời mời» — dangChay (state) chỉ khoá nút ở lần vẽ sau, lần bấm thứ hai trong cùng khung vẫn lọt ⇒ khoá bằng ref ngay khi bấm
+  const dangGui = useRef(false);
+  const motLan = (fn: () => Promise<unknown>) => async () => {
+    if (dangGui.current) return;
+    dangGui.current = true;
+    try { await fn(); } finally { dangGui.current = false; }
+  };
+  const gui = motLan(() => lam(async () => {
     const r = await bm.goi<KqMoi>("thanh-vien/moi", { dinhDanh: sach, quyen, tenGoi: ten.trim() || undefined });
     setKq(r);
-  });
+  }));
   // lời mời chỉ được TẠO khi Ba Mẹ bấm «Gửi lời mời» hoặc bấm gửi link thật (#508): xem hướng dẫn không sinh lời mời; đã tạo rồi thì dùng lại, không tạo trùng
   const taoMoi = async () => {
     if (kq && kq.dinhDanh === sach && kq.quyen === quyen) return kq;        // chỉ dùng lại lời mời ĐÚNG người + vai đang xem (đổi người ⇒ tạo mới)
@@ -82,10 +89,10 @@ export default function MoiNguoiNha() {
   const guiEmail = (r: KqMoi) => Linking.openURL(`mailto:${encodeURIComponent(r.dinhDanh ?? sach)}?subject=${encodeURIComponent(r.chiaSe.tieuDe)}&body=${encodeURIComponent(r.chiaSe.noiDung)}`).catch(() => chiaSe(r));        // máy không có ứng dụng thư ⇒ mở hàng chia sẻ
   // «<tên> chưa có app? Xem cách gửi link»: chỉ mở màn «Mời <tên>» (B3); nút gửi ở đó mới tạo lời mời rồi mở email / hàng chia sẻ (Zalo, Tin nhắn…)
   const guiLink = () => setGuiLinkMo(true);
-  const guiQua = (kenh: "email" | "chia_se") => lam(async () => {
+  const guiQua = (kenh: "email" | "chia_se") => motLan(() => lam(async () => {
     const r = await taoMoi();
     if (kenh === "email") await guiEmail(r); else await chiaSe(r);
-  });
+  }))();
   const daMoi = kq ?? d?.cho ?? null;
   // link để gửi từ «Đã mời»: lời mới tạo / link mới của «Gửi lại» (nd) — chưa có thì xin link mới (link cũ hết dùng)
   const [linkMoi, setLinkMoi] = useState<{ tieuDe: string; noiDung: string } | null>(null);   // link xin lúc bấm: một lần thăm màn = một link (xin lại sẽ làm link đã gửi hết dùng)
