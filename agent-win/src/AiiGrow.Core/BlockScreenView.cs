@@ -35,7 +35,7 @@ public static class BlockScreenView
     /// <param name="appId">App vừa bị chặn: công cụ của Windows (cmd, taskmgr…) không bao giờ là app Giải trí ⇒ không mời «dùng sao» (phien/xet luôn từ chối).</param>
     /// <param name="offline">Mất mạng ⇒ phien/xet không gọi được ⇒ không mời.</param>
     public static bool CanUsePoints(string? reason, bool canExchangePoints, string? appId = null, bool offline = false)
-        => canExchangePoints && reason != LockReasons.Khoa && !offline && !(appId != null && LaCongCuWindows(appId) && !AppXinDuocTrongWindows.Contains(TenExe(appId)));
+        => canExchangePoints && reason != LockReasons.Khoa && !offline && !(appId != null && LaCongCuWindows(appId));
 
     /// <summary>App là công cụ của Windows (cmd, taskmgr… — <see cref="ProcessGuard.UngDungTrongWindows"/>), so theo tên exe.</summary>
     private static bool LaCongCuWindows(string appId) => ProcessGuard.UngDungTrongWindows.Contains(TenExe(appId));
@@ -47,7 +47,7 @@ public static class BlockScreenView
     }
 
     /// <summary>#741 (thử 03/12, 0.2.47): app người dùng nằm ngay trong Windows (Paint, Notepad, WordPad) — Ba Mẹ thêm được (#780, máy chủ nhận lời xin;
-    /// Máy tính / Snipping Tool vốn ở allowlist hệ thống của máy chủ nên không bị chặn) ⇒ hộp chặn có nút xin THẬT, Ba Mẹ đặt «Tính phút» thì bé dùng sao được. Trước đây cả <see cref="ProcessGuard.UngDungTrongWindows"/> bị coi là công cụ ⇒ «Xin Ba Mẹ mở Paint»
+    /// Máy tính / Snipping Tool vốn ở allowlist hệ thống của máy chủ nên không bị chặn) ⇒ hộp chặn có nút xin THẬT. Trước đây cả <see cref="ProcessGuard.UngDungTrongWindows"/> bị coi là công cụ ⇒ «Xin Ba Mẹ mở Paint»
     /// chỉ mở Tin nhắn, Ba Mẹ không nhận lời xin nào.</summary>
     public static readonly HashSet<string> AppXinDuocTrongWindows = new(StringComparer.OrdinalIgnoreCase)
     {

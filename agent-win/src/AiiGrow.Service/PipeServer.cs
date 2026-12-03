@@ -201,6 +201,7 @@ public sealed class PipeServer : BackgroundService
                     {
                         using var api = new ApiClient(cfg.Server, cfg.Token);
                         var res = await api.CreateOpenRequestAsync(req.Kind!, muc, req.Note, ct);
+                        if (res.KetQua == XinMoView.BoQua) return new PipeResponse { Ok = false, Status = res.KetQua, Error = XinMoView.BoQuaCau };   // #741: không có lời xin ở Ba Mẹ
                         if (res.KetQua != "cho") _rt.RequestSyncSoon();   // quy tắc tự duyệt ⇒ luật mới về ngay
                         return new PipeResponse { Ok = true, Id = res.Id, Status = res.KetQua };
                     }

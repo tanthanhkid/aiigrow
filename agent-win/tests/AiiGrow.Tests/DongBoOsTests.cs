@@ -55,7 +55,7 @@ public class DongBoOsTests
     [InlineData("minecraft", true)]
     [InlineData("cmd.exe", false)]
     [InlineData("taskmgr", false)]
-    [InlineData("mspaint.exe", true)]       // #741: Paint / Notepad / Máy tính — Ba Mẹ thêm được ⇒ nút xin thật
+    [InlineData("mspaint.exe", true)]       // #741: Paint / Notepad / WordPad — Ba Mẹ thêm được ⇒ nút xin thật
     [InlineData("notepad.exe", true)]
     [InlineData("wordpad", true)]
     [InlineData("iexplore.exe", false)]     // bảng #780: máy chủ bỏ qua ⇒ nút nhắn Ba Mẹ thay cho nút xin
@@ -71,15 +71,10 @@ public class DongBoOsTests
     [Theory]
     [InlineData("microsoft.windowsterminal", "Windows Terminal", false)]   // #741: máy chủ bỏ qua theo TÊN ⇒ không nút xin thật (không báo «Đã gửi» giả)
     [InlineData("pwsh7", "PowerShell 7", false)]
+    [InlineData("Windows Terminal", null, false)]                         // không có tên ⇒ so mục với bảng tên, như máy chủ
+    [InlineData("psstudio.exe", "PowerShellStudio", true)]                // «powershell» phải là từ trọn vẹn
     [InlineData("microsoft.paint", "Paint", true)]
-    public void ManChan_XinMoHanApp_TheoTen(string appId, string ten, bool hien) => Assert.Equal(hien, BlockScreenView.CanAskOpen(appId, null, ten));
-
-    [Fact]
-    public void ManChan_DungSao_PaintTheoLuatBaMe() // #741: Paint là app người dùng — Ba Mẹ đặt «Tính phút» thì được mời dùng sao; cmd vẫn không
-    {
-        Assert.True(BlockScreenView.CanUsePoints(LockReasons.HetDiem, true, "mspaint.exe"));
-        Assert.False(BlockScreenView.CanUsePoints(LockReasons.HetDiem, true, "cmd.exe"));
-    }
+    public void ManChan_XinMoHanApp_TheoTen(string appId, string? ten, bool hien) => Assert.Equal(hien, BlockScreenView.CanAskOpen(appId, null, ten));
 
     [Theory]
     [InlineData(LockReasons.ChuaPhanLoai, true)]
