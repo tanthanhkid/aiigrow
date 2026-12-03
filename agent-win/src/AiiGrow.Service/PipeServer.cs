@@ -201,6 +201,7 @@ public sealed class PipeServer : BackgroundService
                     {
                         using var api = new ApiClient(cfg.Server, cfg.Token);
                         var res = await api.CreateOpenRequestAsync(req.Kind!, muc, req.Note, ct);
+                        if (res.KetQua == XinMoView.BoQua) return new PipeResponse { Ok = false, Status = res.KetQua, Error = XinMoView.BoQuaCau };   // #741: không có lời xin ở Ba Mẹ
                         if (res.KetQua != "cho") _rt.RequestSyncSoon();   // quy tắc tự duyệt ⇒ luật mới về ngay
                         return new PipeResponse { Ok = true, Id = res.Id, Status = res.KetQua };
                     }
@@ -248,6 +249,8 @@ public sealed class PipeServer : BackgroundService
                     using var api = new ApiClient(cfg.Server, cfg.Token);
                     var res = await api.XinDuyetAsync(muc, req.AppName, req.Note, kieu, ct);
                     var st = string.IsNullOrEmpty(res.KetQua) ? "cho" : res.KetQua;
+                    // #741: máy chủ bỏ qua lời xin (công cụ hệ thống — bảng #780) ⇒ KHÔNG có lời xin nào ở Ba Mẹ: không báo bé «Đã gửi»
+                    if (st == XinMoView.BoQua) return new PipeResponse { Ok = false, Status = st, Error = XinMoView.BoQuaCau };
                     RequestStatus? kq = null;
                     if (st != "cho")
                     {

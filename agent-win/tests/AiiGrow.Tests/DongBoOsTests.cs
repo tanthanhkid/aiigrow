@@ -55,10 +55,26 @@ public class DongBoOsTests
     [InlineData("minecraft", true)]
     [InlineData("cmd.exe", false)]
     [InlineData("taskmgr", false)]
+    [InlineData("mspaint.exe", true)]       // #741: Paint / Notepad / WordPad — Ba Mẹ thêm được ⇒ nút xin thật
+    [InlineData("notepad.exe", true)]
+    [InlineData("wordpad", true)]
+    [InlineData("iexplore.exe", false)]     // bảng #780: máy chủ bỏ qua ⇒ nút nhắn Ba Mẹ thay cho nút xin
+    [InlineData("wt.exe", false)]
+    [InlineData("powershell.exe", false)]
+    [InlineData("mshta.exe", false)]        // exe trong Windows chạy mã tuỳ ý: vẫn không xin
+    [InlineData("msiexec.exe", false)]      // công cụ máy chủ bỏ qua (#780)
     [InlineData("khong-ro", false)]
     [InlineData("", false)]
     [InlineData(null, false)]
     public void ManChan_XinMoHanApp(string? appId, bool hien) => Assert.Equal(hien, BlockScreenView.CanAskOpen(appId));
+
+    [Theory]
+    [InlineData("microsoft.windowsterminal", "Windows Terminal", false)]   // #741: máy chủ bỏ qua theo TÊN ⇒ không nút xin thật (không báo «Đã gửi» giả)
+    [InlineData("pwsh7", "PowerShell 7", false)]
+    [InlineData("Windows Terminal", null, false)]                         // không có tên ⇒ so mục với bảng tên, như máy chủ
+    [InlineData("psstudio.exe", "PowerShellStudio", true)]                // «powershell» phải là từ trọn vẹn
+    [InlineData("microsoft.paint", "Paint", true)]
+    public void ManChan_XinMoHanApp_TheoTen(string appId, string? ten, bool hien) => Assert.Equal(hien, BlockScreenView.CanAskOpen(appId, null, ten));
 
     [Theory]
     [InlineData(LockReasons.ChuaPhanLoai, true)]

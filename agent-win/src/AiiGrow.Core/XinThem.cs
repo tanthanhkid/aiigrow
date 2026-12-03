@@ -62,7 +62,10 @@ public static class CongCuHeThongView
         var m = (muc ?? "").Trim();
         if (m.Length > 0 && (Muc.Contains(m) || Muc.Contains(m + ".exe"))) return true;
         var t = (ten ?? "").Trim();
-        return t.Length > 0 && (Array.Exists(Ten, x => string.Equals(x, t, StringComparison.OrdinalIgnoreCase)) || t.Contains("powershell", StringComparison.OrdinalIgnoreCase));
+        if (t.Length == 0) t = m;   // như máy chủ: không có tên ⇒ so mục với bảng tên («Windows Terminal»)
+        // «powershell» là TỪ trọn vẹn như máy chủ (/\bpowershell\b/) — «PowerShellStudio» không phải công cụ
+        return t.Length > 0 && (Array.Exists(Ten, x => string.Equals(x, t, StringComparison.OrdinalIgnoreCase))
+            || System.Text.RegularExpressions.Regex.IsMatch(t, @"\bpowershell\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
     }
 }
 

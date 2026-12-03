@@ -122,4 +122,15 @@ public class TrangChanWebTheoDanhSachTests
         Assert.False(ManChanView.CoNutNhanXin(null));
         Assert.False(ManChanView.CoNutNhanXin(UsageTracker.KhongRo));
     }
+
+    [Fact]
+    public void Paint_CoNutXinThat_KhongChiMoTinNhan()
+    {
+        // #741 (thử 03/12): «Xin Ba Mẹ mở Paint» chỉ mở Tin nhắn, Ba Mẹ không nhận lời xin — Paint phải đi đường xin thật (XinDuyet → Ba Mẹ › Yêu cầu)
+        Assert.True(ManChanView.CoNutXin("mspaint.exe"));
+        Assert.False(ManChanView.CoNutNhanXin("mspaint.exe"));
+        Assert.True(ManChanView.CoNutXin("notepad.exe"));
+        Assert.False(ManChanView.CoNutXin("cmd.exe"));
+        Assert.True(ManChanView.CoNutNhanXin("cmd.exe"));
+    }
 }
