@@ -590,5 +590,12 @@ public class ChanDoanCapNhatTests
         Assert.True(TuCapNhat.LaLoiMang(new InvalidOperationException("bọc", new System.Net.Sockets.SocketException())));
         Assert.False(TuCapNhat.LaLoiMang(new System.Text.Json.JsonException("thân lạ")));
         Assert.False(TuCapNhat.LaLoiMang(new UnauthorizedAccessException()));
+        // máy chủ trả mã lỗi (503 / 404) không phải mất mạng — không thử lại dày dồn tải lên máy chủ
+        Assert.False(TuCapNhat.LaLoiMang(new HttpRequestException("503", null, System.Net.HttpStatusCode.ServiceUnavailable)));
+        Assert.False(TuCapNhat.LaLoiMang(new HttpRequestException("404", null, System.Net.HttpStatusCode.NotFound)));
+        // lỗi đĩa (đầy, tệp bị khoá) không phải mất mạng; luồng HTTP đứt thì là
+        Assert.False(TuCapNhat.LaLoiMang(new IOException("There is not enough space on the disk.")));
+        Assert.True(TuCapNhat.LaLoiMang(new IOException("Unable to read data from the transport connection", new System.Net.Sockets.SocketException(10054))));
+        Assert.True(TuCapNhat.LaLoiMang(new HttpIOException(HttpRequestError.ResponseEnded)));
     }
 }

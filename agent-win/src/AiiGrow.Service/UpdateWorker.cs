@@ -74,8 +74,11 @@ public sealed class UpdateWorker : BackgroundService
             try { await Danh.WaitAsync(doi, ct); } catch (OperationCanceledException) { break; }
             // «Cập nhật ngay» bỏ qua thời gian nghỉ thử lại (chỉ chờ bộ cài lượt trước chạy xong; bộ cài sai chữ ký vẫn chặn 24 giờ) — #683
             if (Interlocked.Exchange(ref _kiemNgay, 0) == 1) { hen = DateTimeOffset.UtcNow; _epHoi = true; }
-            if (Interlocked.Exchange(ref _mangVe, 0) == 1 && _loiMang is { } lm)
+            // mạng có lại SAU khi lượt hỏng bắt đầu (kể cả khi lượt đó còn đang chạy — tải treo tới hạn 2 phút mới đứt) ⇒ xử lý một lần
+            var ve = Interlocked.Read(ref _mangVeTicks);
+            if (ve != _daXuLyVe && _loiMang is { } lm && ve > lm.BatDau.UtcTicks)
             {
+                _daXuLyVe = ve;
                 var som = TuCapNhat.HenKhiMangVe(hen, DateTimeOffset.UtcNow, lm.Luc, lm.KhiTai);
                 if (som < hen)
                 {
@@ -98,19 +101,22 @@ public sealed class UpdateWorker : BackgroundService
     private static int _kiemNgay;
 
     // #854: lượt kiểm gần nhất hỏng vì mạng (đọc manifest / tải bộ cài) — null khi lượt sau đọc được manifest.
-    private (DateTimeOffset Luc, bool KhiTai)? _loiMang;
-    private static int _mangVe;
+    private (DateTimeOffset Luc, DateTimeOffset BatDau, bool KhiTai)? _loiMang;
+    /// <summary>Lần gần nhất Windows báo có mạng lại / đổi địa chỉ (UtcTicks) — luôn ghi, không phụ thuộc lượt kiểm đang chạy.</summary>
+    private static long _mangVeTicks;
+    private long _daXuLyVe;
+    private DateTimeOffset _batDauLuot = DateTimeOffset.UtcNow;
     private int _soLanLoiMang;
 
-    private void GhiLoiMang(bool loiKhiTai) => _loiMang = (DateTimeOffset.UtcNow, loiKhiTai);
+    private void GhiLoiMang(bool loiKhiTai) => _loiMang = (DateTimeOffset.UtcNow, _batDauLuot, loiKhiTai);
 
     private void KhiMangCoLai(object? _, System.Net.NetworkInformation.NetworkAvailabilityEventArgs e) { if (e.IsAvailable) KhiMangDoi(null, EventArgs.Empty); }
 
-    /// <summary>Đổi địa chỉ / có mạng lại: chỉ đánh thức vòng kiểm khi lượt trước hỏng vì mạng (Wi-Fi đổi địa chỉ lúc bình thường không làm gì).</summary>
+    /// <summary>Đổi địa chỉ / có mạng lại: ghi mốc rồi đánh thức vòng kiểm; vòng kiểm chỉ kéo hẹn về sớm khi có lượt hỏng vì mạng bắt đầu trước mốc này
+    /// (Wi-Fi đổi địa chỉ lúc bình thường chỉ làm vòng thức dậy một lần, không hỏi máy chủ).</summary>
     private void KhiMangDoi(object? _, EventArgs e)
     {
-        if (_loiMang == null) return;
-        Interlocked.Exchange(ref _mangVe, 1);
+        Interlocked.Exchange(ref _mangVeTicks, DateTimeOffset.UtcNow.UtcTicks);
         try { if (Danh.CurrentCount == 0) Danh.Release(); } catch (SemaphoreFullException) { }
     }
 
@@ -150,6 +156,7 @@ public sealed class UpdateWorker : BackgroundService
     private async Task<TimeSpan> KiemMotLuot(CancellationToken ct)
     {
         _dangTai = false;
+        _batDauLuot = DateTimeOffset.UtcNow;
         var epHoi = _epHoi;
         _epHoi = false;
         var cfg = _store.Load();

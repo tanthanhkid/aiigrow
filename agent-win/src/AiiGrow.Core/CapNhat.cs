@@ -296,9 +296,12 @@ public static class TuCapNhat
     }
 
     /// <summary>#854: lỗi này là do mạng (mất mạng, DNS, kết nối đứt, hết giờ chờ) — để biết mạng về thì nên kiểm lại sớm.</summary>
+    /// Máy chủ trả mã lỗi HTTP (503, 404…) KHÔNG phải lỗi mạng (thử lại dày chỉ dồn tải lên máy chủ đang lỗi); IOException của đĩa (đầy, tệp bị khoá)
+    /// cũng không — chỉ IOException của luồng HTTP (HttpIOException / bọc SocketException).
     public static bool LaLoiMang(Exception e) => e switch
     {
-        HttpRequestException or System.Net.Sockets.SocketException or IOException or TimeoutException => true,
+        HttpRequestException { StatusCode: not null } => false,
+        HttpRequestException or System.Net.Sockets.SocketException or HttpIOException or TimeoutException => true,
         OperationCanceledException => true,                       // hết giờ CancelAfter / HttpClient (dừng dịch vụ đã lọc ở nơi gọi)
         _ => e.InnerException is { } i && LaLoiMang(i),
     };
