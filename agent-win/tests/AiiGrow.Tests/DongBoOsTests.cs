@@ -55,6 +55,12 @@ public class DongBoOsTests
     [InlineData("minecraft", true)]
     [InlineData("cmd.exe", false)]
     [InlineData("taskmgr", false)]
+    [InlineData("mspaint.exe", true)]       // #741: Paint / Notepad / Máy tính — Ba Mẹ thêm được ⇒ nút xin thật
+    [InlineData("notepad.exe", true)]
+    [InlineData("calc", true)]
+    [InlineData("powershell.exe", false)]
+    [InlineData("mshta.exe", false)]        // exe trong Windows chạy mã tuỳ ý: vẫn không xin
+    [InlineData("msiexec.exe", false)]      // công cụ máy chủ bỏ qua (#780)
     [InlineData("khong-ro", false)]
     [InlineData("", false)]
     [InlineData(null, false)]

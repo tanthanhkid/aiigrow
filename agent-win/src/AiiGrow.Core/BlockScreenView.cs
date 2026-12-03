@@ -44,12 +44,30 @@ public static class BlockScreenView
         return ProcessGuard.UngDungTrongWindows.Contains(t.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? t : t + ".exe");
     }
 
+    /// <summary>#741 (thử 03/12, 0.2.47): app người dùng nằm ngay trong Windows (Paint, Notepad, Máy tính, WordPad, Snipping Tool) — Ba Mẹ thêm được (#780,
+    /// máy chủ nhận lời xin) ⇒ hộp chặn có nút xin THẬT. Trước đây cả <see cref="ProcessGuard.UngDungTrongWindows"/> bị coi là công cụ ⇒ «Xin Ba Mẹ mở Paint»
+    /// chỉ mở Tin nhắn, Ba Mẹ không nhận lời xin nào.</summary>
+    public static readonly HashSet<string> AppXinDuocTrongWindows = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "notepad.exe", "mspaint.exe", "calc.exe", "write.exe", "wordpad.exe", "snippingtool.exe",
+    };
+
+    /// <summary>Bé xin Ba Mẹ thêm được app này không: không phải công cụ hệ thống máy chủ bỏ qua (<see cref="CongCuHeThongView"/>, khớp bảng máy chủ #780),
+    /// và nếu là exe nằm trong Windows (<see cref="ProcessGuard.UngDungTrongWindows"/>: cmd, mshta, taskkill…) thì chỉ khi là app người dùng ở <see cref="AppXinDuocTrongWindows"/>.</summary>
+    private static bool XinDuocApp(string appId)
+    {
+        var t = appId.Trim();
+        if (CongCuHeThongView.La(t, null)) return false;
+        var exe = t.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? t : t + ".exe";
+        return !ProcessGuard.UngDungTrongWindows.Contains(exe) || AppXinDuocTrongWindows.Contains(exe);
+    }
+
     /// <summary>Nút «Xin mở hẳn app này» trên màn chặn: chỉ khi app bị chặn vì LUẬT (chưa phân loại / Ba Mẹ chặn) — Ba Mẹ đồng ý thì máy chủ đổi luật cho app đó.
     /// Ngoài giờ, giờ ngủ, hết sao, máy đang khoá: đổi luật không mở được ⇒ không mời (Con xin thêm giờ / dùng sao). Không mời với công cụ của Windows.</summary>
     public static bool CanAskOpen(string? appId, string? reason = null)
     {
         var t = (appId ?? "").Trim();
-        if (t.Length == 0 || t == UsageTracker.KhongRo || LaCongCuWindows(t)) return false;
+        if (t.Length == 0 || t == UsageTracker.KhongRo || !XinDuocApp(t)) return false;
         return reason is not (LockReasons.HetGio or LockReasons.Ngu or LockReasons.HetDiem or LockReasons.Khoa);
     }
 
