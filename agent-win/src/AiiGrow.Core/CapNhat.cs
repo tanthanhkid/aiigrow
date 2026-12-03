@@ -267,6 +267,44 @@ public static class TuCapNhat
 
     /// <summary>Lần kiểm kế tiếp theo GIỜ THẬT. Đồng hồ máy bị lùi (Con chỉnh giờ) ⇒ không để hẹn xa quá một chu kỳ tính từ bây giờ.</summary>
     public static DateTimeOffset KeTiep(DateTimeOffset hen, DateTimeOffset bayGio, TimeSpan chuKy) => hen > bayGio + chuKy ? bayGio + chuKy : hen;
+
+    /// <summary>#854: mạng vừa có lại thì chờ ngần này (DHCP/DNS ổn định) rồi mới hỏi manifest.</summary>
+    public static readonly TimeSpan ChoMangOn = TimeSpan.FromSeconds(15);
+    /// <summary>#854: lượt tải bộ cài đứt vì mạng ⇒ mạng về cũng chỉ tải lại khi đã cách lần đứt ít nhất ngần này (Wi-Fi chập chờn không thành vòng tải 182 MB liên tục).</summary>
+    public static readonly TimeSpan GianTaiLaiKhiMangVe = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// #854: lượt kiểm trước hỏng vì mạng (<paramref name="loiMangLuc"/>) và mạng vừa có lại ⇒ kéo lần kiểm kế về sớm (sau <see cref="ChoMangOn"/>),
+    /// không đợi hết thời gian thử lại 15 phút / 1 giờ — trước đây phải khởi động lại dịch vụ mới kiểm ngay. Lỗi khi đang tải
+    /// (<paramref name="loiKhiTai"/>) thì không sớm hơn lần đứt + <see cref="GianTaiLaiKhiMangVe"/>. Không có lỗi mạng ⇒ giữ nguyên hẹn; không bao giờ đẩy hẹn ra xa.
+    /// </summary>
+    public static DateTimeOffset HenKhiMangVe(DateTimeOffset hen, DateTimeOffset bayGio, DateTimeOffset? loiMangLuc, bool loiKhiTai)
+    {
+        if (loiMangLuc is not { } l) return hen;
+        var som = bayGio + ChoMangOn;
+        if (loiKhiTai && l + GianTaiLaiKhiMangVe > som) som = l + GianTaiLaiKhiMangVe;
+        return som < hen ? som : hen;
+    }
+
+    /// <summary>#854: đọc manifest hỏng vì mạng lần thứ <paramref name="lan"/> liên tiếp ⇒ thử lại sau 1, 2, 4, 8 rồi 15 phút (trần <paramref name="tran"/>) —
+    /// mạng về mà Windows không báo đổi địa chỉ (router mất Internet rồi có lại) cũng chỉ chậm vài phút. Một GET nhỏ, không tốn băng thông.</summary>
+    public static TimeSpan ThuLaiKhiLoiMang(int lan, TimeSpan tran)
+    {
+        var phut = lan <= 1 ? 1 : lan >= 5 ? 16 : 1 << (lan - 1);
+        var t = TimeSpan.FromMinutes(phut);
+        return t < tran ? t : tran;
+    }
+
+    /// <summary>#854: lỗi này là do mạng (mất mạng, DNS, kết nối đứt, hết giờ chờ) — để biết mạng về thì nên kiểm lại sớm.</summary>
+    /// Máy chủ trả mã lỗi HTTP (503, 404…) KHÔNG phải lỗi mạng (thử lại dày chỉ dồn tải lên máy chủ đang lỗi); IOException của đĩa (đầy, tệp bị khoá)
+    /// cũng không — chỉ IOException của luồng HTTP (HttpIOException / bọc SocketException).
+    public static bool LaLoiMang(Exception e) => e switch
+    {
+        HttpRequestException { StatusCode: not null } => false,
+        HttpRequestException or System.Net.Sockets.SocketException or HttpIOException or TimeoutException => true,
+        OperationCanceledException => true,                       // hết giờ CancelAfter / HttpClient (dừng dịch vụ đã lọc ở nơi gọi)
+        _ => e.InnerException is { } i && LaLoiMang(i),
+    };
     /// <summary>
     /// Có nên tải bản này không. Chỉ nhận: bản MỚI HƠN bản đang chạy, URL https thuộc máy chủ AiiGrow (cùng host với <paramref name="server"/>)
     /// sha256 đủ 64 ký tự hex. → null nếu nên tải, còn lại là lý do bỏ qua.
