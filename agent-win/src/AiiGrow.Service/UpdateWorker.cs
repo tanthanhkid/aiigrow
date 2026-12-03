@@ -27,6 +27,19 @@ public sealed class UpdateWorker : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         _ = Task.Run(BatLaiTuKhoiDong);   // không chặn dịch vụ khởi động (sc.exe tối đa 30 giây/lệnh)
+        // #854: mạng có lại sau lượt kiểm hỏng vì mạng ⇒ kiểm sớm (trước đây phải khởi động lại dịch vụ)
+        System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged += KhiMangDoi;
+        System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged += KhiMangCoLai;
+        try { await VongKiem(ct); }
+        finally
+        {
+            System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged -= KhiMangDoi;
+            System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged -= KhiMangCoLai;
+        }
+    }
+
+    private async Task VongKiem(CancellationToken ct)
+    {
         var cho = TimeSpan.FromMinutes(2);
         var hen = DateTimeOffset.UtcNow + cho;
         while (!ct.IsCancellationRequested)
@@ -44,15 +57,32 @@ public sealed class UpdateWorker : BackgroundService
                     // đã bắt đầu tải/giao bộ cài mà lỗi (kiểm sha, đổi tên tệp, không giao được bộ cài…) ⇒ máy kẹt bản cũ, lên Sentry (#687); chỉ đọc manifest lỗi (mạng) thì giữ Warning
                     if (_dangTai) _log.LogError("Tự cập nhật: lỗi sau khi bắt đầu tải: {Loi}", e.Message);
                     else _log.LogWarning("Tự cập nhật: {Loi}", e.Message);
+                    var loiMang = !_dangTai && TuCapNhat.LaLoiMang(e);
+                    if (loiMang) GhiLoiMang(loiKhiTai: false);
                     // đã bắt đầu tải (lỗi ở bước sau: kiểm sha, đổi tên tệp bị khoá…) thì giãn như tải hỏng, không tải lại 182 MB mỗi chu kỳ
-                    cho = _dangTai ? (_chuKy > ThuLaiTai ? _chuKy : ThuLaiTai) : (_chuKy < ThuLaiManifest ? _chuKy : ThuLaiManifest);
+                    // #854: mất mạng ⇒ thử lại dày lúc đầu (1, 2, 4, 8 phút…) để mạng về là thấy bản mới, không đợi trọn 15 phút
+                    var tran = _chuKy < ThuLaiManifest ? _chuKy : ThuLaiManifest;
+                    cho = _dangTai ? (_chuKy > ThuLaiTai ? _chuKy : ThuLaiTai) : loiMang ? TuCapNhat.ThuLaiKhiLoiMang(++_soLanLoiMang, tran) : tran;
                 }
                 catch (OperationCanceledException) { break; }
                 hen = DateTimeOffset.UtcNow + cho;
             }
-            try { await Danh.WaitAsync(TimeSpan.FromMinutes(1), ct); } catch (OperationCanceledException) { break; }
+            // thức mỗi phút (giờ thật — xem remarks), sớm hơn nếu hẹn gần (mạng vừa về ⇒ hẹn sau 15 giây)
+            var doi = hen - DateTimeOffset.UtcNow;
+            if (doi > TimeSpan.FromMinutes(1)) doi = TimeSpan.FromMinutes(1);
+            if (doi < TimeSpan.FromSeconds(1)) doi = TimeSpan.FromSeconds(1);
+            try { await Danh.WaitAsync(doi, ct); } catch (OperationCanceledException) { break; }
             // «Cập nhật ngay» bỏ qua thời gian nghỉ thử lại (chỉ chờ bộ cài lượt trước chạy xong; bộ cài sai chữ ký vẫn chặn 24 giờ) — #683
             if (Interlocked.Exchange(ref _kiemNgay, 0) == 1) { hen = DateTimeOffset.UtcNow; _epHoi = true; }
+            if (Interlocked.Exchange(ref _mangVe, 0) == 1 && _loiMang is { } lm)
+            {
+                var som = TuCapNhat.HenKhiMangVe(hen, DateTimeOffset.UtcNow, lm.Luc, lm.KhiTai);
+                if (som < hen)
+                {
+                    _log.LogInformation("Tự cập nhật: mạng đã có lại (lượt trước lỗi mạng lúc {Luc:o}) ⇒ kiểm bản mới lúc {Hen:o}", lm.Luc, som);
+                    hen = som;
+                }
+            }
         }
     }
 
@@ -66,6 +96,23 @@ public sealed class UpdateWorker : BackgroundService
     // 05/11: khay «Kiểm tra cập nhật › Cập nhật để sửa lỗi» (PipeCmd.CapNhatNgay) ⇒ chạy lượt kiểm + tải + cài ngay, không chờ chu kỳ.
     private static readonly SemaphoreSlim Danh = new(0, 1);
     private static int _kiemNgay;
+
+    // #854: lượt kiểm gần nhất hỏng vì mạng (đọc manifest / tải bộ cài) — null khi lượt sau đọc được manifest.
+    private (DateTimeOffset Luc, bool KhiTai)? _loiMang;
+    private static int _mangVe;
+    private int _soLanLoiMang;
+
+    private void GhiLoiMang(bool loiKhiTai) => _loiMang = (DateTimeOffset.UtcNow, loiKhiTai);
+
+    private void KhiMangCoLai(object? _, System.Net.NetworkInformation.NetworkAvailabilityEventArgs e) { if (e.IsAvailable) KhiMangDoi(null, EventArgs.Empty); }
+
+    /// <summary>Đổi địa chỉ / có mạng lại: chỉ đánh thức vòng kiểm khi lượt trước hỏng vì mạng (Wi-Fi đổi địa chỉ lúc bình thường không làm gì).</summary>
+    private void KhiMangDoi(object? _, EventArgs e)
+    {
+        if (_loiMang == null) return;
+        Interlocked.Exchange(ref _mangVe, 1);
+        try { if (Danh.CurrentCount == 0) Danh.Release(); } catch (SemaphoreFullException) { }
+    }
 
     public static void KiemNgay()
     {
@@ -119,6 +166,7 @@ public sealed class UpdateWorker : BackgroundService
             var json = await http.GetStringAsync(server + TuCapNhat.DuongManifest, cts.Token);
             m = JsonSerializer.Deserialize<BanMoi>(json);
         }
+        _loiMang = null; _soLanLoiMang = 0;                         // đọc được manifest ⇒ mạng ổn
         if (m == null) return ThuLaiManifest;                       // thân lạ (null) — giữ chu kỳ cũ, không đè về 6 giờ
         _chuKy = TuCapNhat.ChuKyKiem(m.ChuKyKiemPhut);
         var lyDo = TuCapNhat.KiemManifest(m, server, hienTai);
@@ -173,6 +221,7 @@ public sealed class UpdateWorker : BackgroundService
             {
                 try { File.Delete(tam); } catch { }
                 _log.LogError("Tự cập nhật: tải bản {Ban} lỗi ({Loi}) ⇒ thử lại sau {Gio}", m.Version, e.Message, ThuLaiTai);
+                if (TuCapNhat.LaLoiMang(e)) GhiLoiMang(loiKhiTai: true);   // mạng về thì tải lại sớm hơn (≥10 phút sau lần đứt), không đợi trọn 1 giờ
                 return _chuKy > ThuLaiTai ? _chuKy : ThuLaiTai;
             }
 
@@ -274,7 +323,7 @@ public sealed class UpdateWorker : BackgroundService
     /// <summary>Chạy bộ cài bằng tác vụ SYSTEM tách rời: dịch vụ bị bộ cài dừng không kéo bộ cài chết theo.</summary>
     /// <remarks>#854: lượt trước còn chạy (tác vụ «Đang chạy») thì Task Scheduler BỎ QUA lần chạy mới (MultipleInstances mặc định IgnoreNew) mà
     /// Start-ScheduledTask vẫn báo thành công ⇒ máy kẹt bản cũ, log ghi «đã giao». Nay: trước khi tải/giao, kết thúc bộ cài cũ đã treo quá
-    /// <see cref="HanBoCaiTreo"/> (DungBoCaiCu, gọi ở KiemMotLuot); sau khi Start kiểm LastRunTime có đổi không — không đổi chỉ GHI LỖI (máy bận có thể
+    /// <see cref="HanBoCaiTreo"/> (DungBoCaiCu, gọi ở KiemMotLuot); sau khi Start kiểm LastRunTime có đổi không — không đổi chỉ GHI CẢNH BÁO (máy bận có thể
     /// chưa kịp cập nhật LastRunTime, không báo Ba Mẹ nhầm); lần hỏng thật do LanTruocHong bắt ở lượt sau, kèm chẩn đoán.</remarks>
     private void ChayBoCai(string tep)
     {
@@ -288,8 +337,10 @@ public sealed class UpdateWorker : BackgroundService
             // chỉ để log: máy bận có thể chưa kịp cập nhật LastRunTime ⇒ KHÔNG coi là lỗi giao (lần hỏng thật do LanTruocHong bắt + chẩn đoán)
             $"try {{ Start-Sleep -Seconds 3; $i = Get-ScheduledTaskInfo -TaskName {tn} -ErrorAction Stop; if ($i.LastRunTime -lt $t0) {{ 'chua-chay ' + $i.LastRunTime.ToString('o') + ' ma ' + $i.LastTaskResult }} }} catch {{}}", 60000);
         if (!r.Ok) throw new InvalidOperationException("không giao được bộ cài: " + r.Error);
+        // #854 (03/12): chỉ là dấu hiệu sớm — máy bận thường chưa kịp ghi LastRunTime dù cập nhật vẫn thành công ⇒ Warning, không lên Sentry.
+        // Lần giao hỏng thật được LanTruocHong bắt ở lượt sau và ghi LogError kèm chẩn đoán (tác vụ + install.log).
         if (r.Output.Contains("chua-chay"))
-            _log.LogError("Tự cập nhật: 3 giây sau khi giao, tác vụ AiiGrowCapNhat chưa ghi lần chạy mới ({TacVu}) — lượt trước còn chạy thì lần này bị bỏ qua", r.Output.Trim());
+            _log.LogWarning("Tự cập nhật: 3 giây sau khi giao, tác vụ AiiGrowCapNhat chưa ghi lần chạy mới ({TacVu}) — thường chỉ là máy bận; cập nhật không thành thì lượt sau báo lỗi kèm chẩn đoán", r.Output.Trim());
     }
 
     /// <summary>Bộ cài tự cập nhật chạy quá ngần này là treo: xa hơn ExecutionTimeLimit 30 phút của tác vụ (Task Scheduler lẽ ra đã dừng nó).</summary>

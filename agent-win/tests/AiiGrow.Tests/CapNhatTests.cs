@@ -532,4 +532,63 @@ public class ChanDoanCapNhatTests
         Assert.EndsWith("bước 29", kq);
         Assert.True(ChanDoanCapNhat.DongSau(dong, Giao, toiDa: 30, tran: 50).Length <= 51);
     }
+    // #854 (03/12): mạng về sau lượt kiểm hỏng vì mạng ⇒ kiểm sớm, không phải khởi động lại dịch vụ. Mốc giờ truyền vào, không đồng hồ thật.
+    [Fact]
+    public void HenKhiMangVe_LoiManifest_KiemSau15Giay()
+    {
+        var bayGio = new DateTimeOffset(2026, 12, 3, 15, 30, 0, TimeSpan.Zero);
+        var hen = bayGio.AddMinutes(14);                                         // hẹn thử lại 15 phút sau lượt hỏng
+        Assert.Equal(bayGio + TuCapNhat.ChoMangOn, TuCapNhat.HenKhiMangVe(hen, bayGio, bayGio.AddMinutes(-1), loiKhiTai: false));
+    }
+
+    [Fact]
+    public void HenKhiMangVe_KhongCoLoiMang_GiuNguyenHen()
+    {
+        var bayGio = new DateTimeOffset(2026, 12, 3, 15, 30, 0, TimeSpan.Zero);
+        var hen = bayGio.AddHours(5);
+        Assert.Equal(hen, TuCapNhat.HenKhiMangVe(hen, bayGio, null, loiKhiTai: false));
+    }
+
+    [Fact]
+    public void HenKhiMangVe_KhongDayHenRaXa()
+    {
+        var bayGio = new DateTimeOffset(2026, 12, 3, 15, 30, 0, TimeSpan.Zero);
+        var hen = bayGio.AddSeconds(5);                                          // sắp tới giờ kiểm rồi
+        Assert.Equal(hen, TuCapNhat.HenKhiMangVe(hen, bayGio, bayGio.AddMinutes(-3), loiKhiTai: false));
+    }
+
+    [Fact]
+    public void HenKhiMangVe_DutKhiTai_ChoDu10PhutSauLanDut()
+    {
+        var bayGio = new DateTimeOffset(2026, 12, 3, 15, 30, 0, TimeSpan.Zero);
+        var hen = bayGio.AddMinutes(58);                                         // tải đứt ⇒ hẹn 1 giờ
+        // mạng về 2 phút sau lần đứt ⇒ tải lại lúc lần đứt + 10 phút, không ngay (Wi-Fi chập chờn không thành vòng tải 182 MB)
+        Assert.Equal(bayGio.AddMinutes(8), TuCapNhat.HenKhiMangVe(hen, bayGio, bayGio.AddMinutes(-2), loiKhiTai: true));
+        // mạng về 30 phút sau lần đứt ⇒ tải lại sau 15 giây
+        Assert.Equal(bayGio + TuCapNhat.ChoMangOn, TuCapNhat.HenKhiMangVe(hen, bayGio, bayGio.AddMinutes(-30), loiKhiTai: true));
+    }
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(2, 2)]
+    [InlineData(3, 4)]
+    [InlineData(4, 8)]
+    [InlineData(5, 15)]
+    [InlineData(40, 15)]
+    public void ThuLaiKhiLoiMang_DayLucDauTranChuKy(int lan, int phut) =>
+        Assert.Equal(TimeSpan.FromMinutes(phut), TuCapNhat.ThuLaiKhiLoiMang(lan, TimeSpan.FromMinutes(15)));
+
+    [Fact]
+    public void ThuLaiKhiLoiMang_KhongQuaChuKyMayChu() =>
+        Assert.Equal(TimeSpan.FromMinutes(5), TuCapNhat.ThuLaiKhiLoiMang(4, TimeSpan.FromMinutes(5)));
+
+    [Fact]
+    public void LaLoiMang_PhanBietLoiMangVoiLoiKhac()
+    {
+        Assert.True(TuCapNhat.LaLoiMang(new HttpRequestException("No such host is known")));
+        Assert.True(TuCapNhat.LaLoiMang(new TaskCanceledException("timeout")));
+        Assert.True(TuCapNhat.LaLoiMang(new InvalidOperationException("bọc", new System.Net.Sockets.SocketException())));
+        Assert.False(TuCapNhat.LaLoiMang(new System.Text.Json.JsonException("thân lạ")));
+        Assert.False(TuCapNhat.LaLoiMang(new UnauthorizedAccessException()));
+    }
 }
