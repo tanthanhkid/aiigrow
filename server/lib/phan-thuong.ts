@@ -154,7 +154,9 @@ export async function doiQua(con: string, quaId: string, now = new Date(), o: { 
 type Phieu = { id: string; child_id: string; reward_id: string | null; ten: string; loai: string; diem: number; trang_thai: string; phut: number | null;
   ba_me_phat: boolean; ung_sao: number; vay_id: string | null; xu_ly_luc: Date | null };
 /** Ba Mẹ huỷ phiếu vừa phát (hoàn sao + gỡ phần ứng) trong 5 phút. */
-export const HAN_HUY_PHAT_GIAY = 300;
+/** #947: huỷ lần «Phát quà» bấm nhầm được trong 24 giờ (trước: 5 phút — hết thông báo «Hoàn tác» là không còn chỗ huỷ).
+ *  Con đã tiêu / trả bớt phần sao ứng ⇒ vẫn chặn (da_tieu); quà phút chơi đã cộng ⇒ không huỷ. */
+export const HAN_HUY_PHAT_GIAY = 24 * 3600;
 /** `choPhat`: huỷ cho phép cả phiếu «Phát quà» (đã trao ngay) còn trong HAN_HUY_PHAT_GIAY. */
 async function layPhieu(t: Q, fam: string, phieu: string, o: { choPhat?: boolean; now?: Date } = {}) {
   const p = (await t<Phieu>(
@@ -248,6 +250,21 @@ export async function phatQua(fam: string, quaId: string, con: string, nguoi: st
     const r = await xacNhanTrong(t, fam, phieu, nguoi, now);
     await ghiSuKien(fam, "phat_qua", { ten: x.ten, diem: x.diem, ung }, { con, nguoi }, t);
     return { phieu, ...r, ung };
+  });
+}
+
+/** #947 «Đã phát gần đây» của một Con: phiếu Ba Mẹ phát (ba_me_phat) trong 30 ngày, mới nhất trước, ≤ 20.
+ *  `huyDuoc` = còn trong HAN_HUY_PHAT_GIAY, chưa huỷ, không phải quà phút chơi (đã cộng sao); `ung` = sao Ba Mẹ đã ứng. Con phải thuộc nhà (gọi conCua trước). */
+export async function daPhat(con: string, now = new Date()) {
+  const ds = await q<{ id: string; ten: string; loai: string; diem: number; ung_sao: number; trang_thai: string; xu_ly_luc: Date | null; created_at: Date; hinh: string | null }>(
+    `select r.id, r.ten, r.loai, r.diem, r.ung_sao, r.trang_thai, r.xu_ly_luc, r.created_at, w.hinh from redemptions r left join rewards w on w.id = r.reward_id
+      where r.child_id = $1 and r.ba_me_phat and r.trang_thai in ('da_trao', 'huy') and r.created_at > $2 order by r.created_at desc, r.id desc limit 20`,
+    [con, new Date(now.getTime() - 30 * 86_400_000)]);
+  return ds.map((x) => {
+    const luc = new Date(x.created_at);
+    const conHan = x.trang_thai === "da_trao" && x.xu_ly_luc !== null && now.getTime() - new Date(x.xu_ly_luc).getTime() <= HAN_HUY_PHAT_GIAY * 1000;
+    return { id: x.id, ten: x.ten, loai: x.loai, diem: x.diem, ung: x.ung_sao, hinh: x.hinh, luc: luc.toISOString(),
+      trangThai: x.trang_thai as "da_trao" | "huy", huyDuoc: conHan && x.loai !== "phut" };
   });
 }
 

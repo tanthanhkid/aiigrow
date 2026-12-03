@@ -180,6 +180,8 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
       const id = p[1], sau = p.slice(2).join("/");
       if (!sau && get) return json(await chiTietCon(bm, id));
       await gd.conCua(fam, id);
+      // #947: các lần Ba Mẹ «Phát quà» gần đây (xem / huỷ — POST phieu/:id/huy) — tab Việc & quà, Ví sao
+      if (sau === "da-phat" && get) return json({ ds: await pt.daPhat(id) });
       if (sau === "anh" && get) return json(await gd.anhDaiDien(fam, id));
       if (sau === "anh" && post) return json(await gd.datAnhDaiDien(fam, id, b, bm.id));
       if (sau === "sua" && post) { await gd.suaCon(fam, id, b, bm.id); return json({ ok: true }); }

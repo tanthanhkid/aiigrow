@@ -1476,6 +1476,35 @@ await kichBan("Ví sao: số sao = phút chơi, quà đủ / thiếu sao, Ba M�
   xet(await doi(`Đã trừ 15 sao cho ${KEN}`), "báo đã trừ");
 });
 
+await kichBan("#947 Việc & quà: phần «Quà của <bé>» có «Phát quà» (ứng N, Con tự đổi), «Đã phát gần đây» huỷ được, «Ví sao ›» + viên sao dưới avatar mở Ví sao", async () => {
+  const BA = "Bảo Anh";
+  kb["GET con/c1/da-phat"] = { ds: [
+    { id: "ph1", ten: "Chọn thực đơn bữa tối", loai: "dac_quyen", diem: 50, ung: 5, hinh: null, luc: luc(30), trangThai: "da_trao", huyDuoc: true },
+    { id: "ph0", ten: "Đi xem phim cuối tuần", loai: "dac_quyen", diem: 300, ung: 0, hinh: null, luc: luc(3000), trangThai: "huy", huyDuoc: false }] };
+  for (const k of ["q2", "q3"]) kb[`POST qua/${k}/phat`] = { ok: true, phieu: "ph-moi", trangThai: "da_trao", saoTru: 300, ung: 155 };
+  kb["POST phieu/ph1/huy"] = { ok: true, hoan: 50, goVay: 5 };
+  await di("/diem-qua");
+  xet(await doi(`Quà của ${BA}`), "tab Việc & quà có phần «Quà của <bé>»");
+  xet(await doi("300 sao · ứng 155"), "quà thiếu sao ghi «300 sao · ứng 155»");
+  xet(await doi("Con tự đổi"), "voucher AiiCafe ghi «Con tự đổi»");
+  xet(await doi("Đã phát gần đây"), "có mục «Đã phát gần đây»");
+  xet(await doi("Đã huỷ · hoàn 300 sao"), "lần đã huỷ ghi «Đã huỷ · hoàn 300 sao»");
+  await bamChon(`[aria-label="Phát Đi xem phim cuối tuần cho ${BA}"]`);
+  xet(await doi(`Phát Đi xem phim cuối tuần cho ${BA}?`) && await doi("Phát quà · ứng 155"), "bấm «Phát quà» ⇒ bảng xác nhận «Phát quà · ứng 155»");
+  await bam("Phát quà · ứng 155");
+  xet(await choGoi((x) => x.d === "qua/q2/phat" && x.m === "POST" && x.body?.con === "c1"), "xác nhận ⇒ POST qua/q2/phat {con: c1}");
+  xet(await doi(`Đã phát Đi xem phim cuối tuần cho ${BA} · ứng 155 sao`), "báo đã phát kèm phần ứng");
+  await bamChon('[aria-label="Huỷ lần phát Chọn thực đơn bữa tối"]');
+  xet(await doi("Huỷ lần phát Chọn thực đơn bữa tối?") && await doi("gỡ 5 sao Ba Mẹ đã ứng"), "hỏi lại trước khi huỷ (hoàn sao + gỡ phần ứng)");
+  await bam("Huỷ quà Chọn thực đơn bữa tối");
+  xet(await choGoi((x) => x.d === "phieu/ph1/huy" && x.m === "POST"), "huỷ ⇒ POST phieu/ph1/huy");
+  await bam("Ví sao ›");
+  xet(await doi(`Ví sao của ${KEN}`), "«Ví sao ›» ở phần Quà ⇒ màn Ví sao");
+  await di("/hom-nay");
+  await bamChon(`[aria-label="Ví sao của ${KEN}"]`);
+  xet(await doi(`Ví sao của ${KEN}`) && await doi("Phát quà cho con"), "Hôm nay: chạm viên sao dưới avatar ⇒ Ví sao (vẫn giữ «Phát quà cho con»)");
+});
+
 // ---------------------------------------------------------------- nhóm B: Hôm nay · App & web · máy · hồ sơ (thiết kế chốt 05/11)
 /** Chữ cũ không được sót trên màn Ba Mẹ (L1 sao thay điểm, L4 bỏ Giám sát / Chặn thật, L5 bỏ PIN, L10 bỏ phiếu AiiCafe). */
 // «điểm»: \b của regex không cờ u chỉ hiểu chữ ASCII (đ không phải «chữ») ⇒ /\bđiểm\b/ không bao giờ khớp — dùng ranh giới Unicode

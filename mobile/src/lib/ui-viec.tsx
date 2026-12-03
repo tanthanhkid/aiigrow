@@ -14,19 +14,25 @@ const chuCai = (ten: string) => (ten.trim().split(/\s+/).pop() ?? "?").charAt(0)
  * Dải các con (thiết kế .cac-con): avatar tròn 56, tên dưới, con đang chọn có vòng ngọc, số việc chờ (cam) góc trên.
  * Nhà 1 con thì gọi chỗ khác không vẽ dải này (N9: chỉ hiện chọn con khi > 1 con).
  */
-export function DaiCon<T extends { id: string; ten: string; avatar?: string | null }>({ ds, chon, doi, so, phu, ic, them, nhanSo = "việc chờ duyệt", duoi }: {
+export function DaiCon<T extends { id: string; ten: string; avatar?: string | null }>({ ds, chon, doi, so, phu, ic, them, nhanSo = "việc chờ duyệt", duoi, bamDuoi, nhanDuoi }: {
   ds: T[]; chon?: string | null; doi?: (c: T) => void; /** số việc chờ theo id con */ so?: Record<string, number>;
   /** dòng nhỏ dưới tên theo id con (Trang chủ: «còn 18′») */ phu?: Record<string, string>; /** ô «＋ Thêm con» cuối dải */ them?: () => void;
   /** icon trạng thái nhỏ góc dưới phải avatar (Trang chủ 14/11 .av i: chơi / học / khoá / chưa dùng) */ ic?: Record<string, TenIcon | null>;
   /** chữ đọc màn hình cho số góc trên (Trang chủ: «lời xin») */ nhanSo?: string;
   /** khối dưới tên theo id con (15/11: viên sao «⭐ −20 sao» — lib/so-sao › VienSao) */ duoi?: Record<string, ReactNode>;
+  /** #947: bấm khối dưới tên (viên sao) ⇒ việc riêng (mở Ví sao) — khối thành nút riêng, không chọn con */ bamDuoi?: (c: T) => void;
+  /** chữ đọc màn hình cho nút khối dưới tên (mặc định «Ví sao của <tên>») */ nhanDuoi?: (c: T) => string;
 }) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 6, paddingRight: 8 }} accessibilityRole="tablist">
       {ds.map((x, k) => {
         const on = x.id === chon;
         const n = so?.[x.id] ?? 0;
-        return (
+        const khoiDuoi = duoi?.[x.id] ? (bamDuoi
+          ? <Pressable onPress={() => bamDuoi(x)} accessibilityRole="button" accessibilityLabel={nhanDuoi ? nhanDuoi(x) : `Ví sao của ${x.ten}`} hitSlop={6}
+              style={{ marginTop: -3, minHeight: 28, justifyContent: "center" }}>{duoi[x.id]}</Pressable>
+          : <View style={{ marginTop: -3 }}>{duoi[x.id]}</View>) : null;
+        const nut = (
           <Pressable key={x.id} onPress={doi ? () => doi(x) : undefined} disabled={!doi} accessibilityRole="tab" accessibilityState={{ selected: on }}
             accessibilityLabel={[x.ten, n ? `${n} ${nhanSo}` : "", phu?.[x.id] ?? ""].filter(Boolean).join(", ")} style={{ minWidth: 72, alignItems: "center", gap: 5 }}>
             <View style={[{ borderRadius: 34, padding: 3 }, { borderWidth: 3, borderColor: "transparent" }]}>
@@ -46,9 +52,11 @@ export function DaiCon<T extends { id: string; ten: string; avatar?: string | nu
             </View>
             <Chu kieu={on ? "den" : "rat"} co={13} mau={on ? M.chinhInk : M.chu2} dong={1}>{x.ten}</Chu>
             {phu?.[x.id] ? <Chu kieu="dam" co={12} mau={M.chu3} dong={1} style={{ marginTop: -5 }}>{phu[x.id]}</Chu> : null}
-            {duoi?.[x.id] ? <View style={{ marginTop: -3 }}>{duoi[x.id]}</View> : null}
+            {bamDuoi ? null : khoiDuoi}
           </Pressable>
         );
+        // bamDuoi: viên sao nằm NGOÀI nút chọn con (hai nút cạnh nhau, không lồng nhau) ⇒ chạm sao mở Ví sao, chạm ảnh / tên chọn con
+        return bamDuoi ? <View key={x.id} style={{ minWidth: 72, alignItems: "center", gap: 2 }}>{nut}{khoiDuoi}</View> : nut;
       })}
       {them ? (
         <Pressable onPress={them} accessibilityRole="button" accessibilityLabel="Thêm con" style={{ width: 72, alignItems: "center", gap: 5 }}>

@@ -20,9 +20,10 @@ type Be = { id: string; ten: string; avatar?: string | null; sao?: number; soDu?
  * Hàng chọn bé (Bàn: ảnh tròn chữ cái A/M/N/K + chip sao dưới tên). Thay mọi kiểu pill «Tất cả / Bảo Anh / …».
  * `chon` = id bé đang chọn (null/"" khi chọn «Tất cả»); `tatCa` = hiện ô «Tất cả» đầu hàng (bấm ⇒ doi(null)).
  */
-export function HangChonBe<T extends Be>({ ds, chon, doi, tatCa, them, so, ic, nhanSo, tenNgan }: {
+export function HangChonBe<T extends Be>({ ds, chon, doi, tatCa, them, so, ic, nhanSo, tenNgan, bamSao }: {
   ds: T[]; chon: string | null | undefined; doi: (c: T | null) => void; tatCa?: boolean; them?: () => void;
   so?: Record<string, number>; ic?: Record<string, TenIcon | null>; nhanSo?: string; /** rút tên còn 2 từ cuối */ tenNgan?: boolean;
+  /** #947: chạm viên sao dưới tên ⇒ mở Ví sao của bé đó */ bamSao?: (c: T) => void;
 }) {
   const rut = (t: string) => (tenNgan ? t.trim().split(/\s+/).slice(-2).join(" ") : t);
   const mucDo = Object.fromEntries(ds.map((x) => [x.id, <ChipNo key={x.id} s={saoTu(x)} />]));
@@ -38,7 +39,8 @@ export function HangChonBe<T extends Be>({ ds, chon, doi, tatCa, them, so, ic, n
         </Pressable>
       ) : null}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <DaiCon ds={dsHien} chon={chon} doi={(x) => doi(ds.find((d) => d.id === x.id) ?? null)} duoi={mucDo} so={so} ic={ic} nhanSo={nhanSo} them={them} />
+        <DaiCon ds={dsHien} chon={chon} doi={(x) => doi(ds.find((d) => d.id === x.id) ?? null)} duoi={mucDo} so={so} ic={ic} nhanSo={nhanSo} them={them}
+          bamDuoi={bamSao ? (x) => { const c = ds.find((d) => d.id === x.id); if (c) bamSao(c); } : undefined} />
       </View>
     </View>
   );
