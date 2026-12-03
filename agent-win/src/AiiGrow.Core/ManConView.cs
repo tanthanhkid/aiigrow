@@ -131,12 +131,12 @@ public static class ManChanView
     public const string ChuaGuiDuoc = "Chưa gửi được. Con thử lại nhé.";
 
     /// <summary>Có nút «Xin Ba Mẹ mở …» không (công cụ Windows như cmd, taskmgr… thì không).</summary>
-    public static bool CoNutXin(string? appId) => BlockScreenView.CanAskOpen(appId);
+    public static bool CoNutXin(string? appId, string? ten = null) => BlockScreenView.CanAskOpen(appId, null, ten);
 
     /// <summary>#741 (test 28/11): công cụ Windows (PowerShell, cmd…) không gửi lời xin «thêm app» được (máy chủ bỏ qua — #525/#780), nhưng hộp chặn vẫn phải có
     /// đường xin ⇒ nút «Xin Ba Mẹ mở …» mở mục Tin nhắn để bé nhắn Ba Mẹ. Chỉ khi KHÔNG có nút xin thật và biết tên app.</summary>
-    public static bool CoNutNhanXin(string? appId) =>
-        !CoNutXin(appId) && !string.IsNullOrWhiteSpace(appId) && appId.Trim() != UsageTracker.KhongRo;
+    public static bool CoNutNhanXin(string? appId, string? ten = null) =>
+        !CoNutXin(appId, ten) && !string.IsNullOrWhiteSpace(appId) && appId.Trim() != UsageTracker.KhongRo;
     public static string NutNhanXin(string ten) => "Xin Ba Mẹ mở " + ten;
     public const string NhanXinPhu = "Con nhắn Ba Mẹ trong mục Tin nhắn nhé.";
 

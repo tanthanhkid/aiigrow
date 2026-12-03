@@ -23,6 +23,10 @@ public static class XinMoView
     public const int MucToiDa = 200;
     public const int LoiNhanToiDa = 100;   // máy chủ cắt lyDo ở 100 ký tự
 
+    /// <summary>#741: máy chủ trả «bo_qua» (công cụ hệ thống, bảng #780) — không có lời xin nào ở Ba Mẹ ⇒ khay báo câu này thay vì «Đã gửi».</summary>
+    public const string BoQua = "bo_qua";
+    public const string BoQuaCau = "Ba Mẹ không nhận lời xin cho app này. Con nhắn Ba Mẹ trong mục Tin nhắn nhé.";
+
     /// <summary>Hai lựa chọn (giá trị gửi đi, nhãn chip).</summary>
     public static readonly (string Loai, string Nhan)[] Loai = { (LoaiXin.MoWeb, "Trang web"), (LoaiXin.CaiApp, "App") };
 

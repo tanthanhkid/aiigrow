@@ -175,7 +175,7 @@ internal sealed class BlockedForm : Form
                 // them-dnm1pzqs: «Trang này chưa có trong danh sách» · Xin Ba Mẹ mở · Về trang chính
                 _flow.Controls.Add(KhoiCon.Dau("web", KhoiCon.Mau.Ngoc, ManChanView.WebTieu, LaTrangWeb(_ten) ? _ten : null, _w));
                 _flow.Controls.Add(KhoiCon.RobNoi("cho", ManChanView.WebVui1, ManChanView.WebVui2, _w));
-                if (ManChanView.CoNutXin(_appId))
+                if (ManChanView.CoNutXin(_appId, _ten))
                 {
                     var xw = KhoiCon.Nut(ManChanView.WebNutXin, true, _w);
                     xw.Click += async (_, _) => { Ve(Buoc.DaGui); await GuiAsync(); };
@@ -195,7 +195,7 @@ internal sealed class BlockedForm : Form
                         .Concat(_appTinhPhut.Where(a => !_appDuocPhep.Contains(a)).Take(6).Select(a => (Control)new ChipClay(TenChip(_appTinhPhut, _tenTinhPhut, a), Clay.DiemSoft, Clay.DiemInk, Anh3D.Icon(ManChanView.IconMuc(a)), kim: true)))
                         .ToArray()));
                 }
-                if (ManChanView.CoNutXin(_appId))
+                if (ManChanView.CoNutXin(_appId, _ten))
                 {
                     var xin = KhoiCon.Nut(ManChanView.NutXin(_ten), true, _w, "gui");
                     // #307: Bàn đi tới «Xin thêm …» (them-bxw40sw9); không có khay nghe (hộp mở riêng) thì gửi thẳng như trước
@@ -206,7 +206,7 @@ internal sealed class BlockedForm : Form
                     };
                     _flow.Controls.Add(xin);
                 }
-                else if (ManChanView.CoNutNhanXin(_appId))
+                else if (ManChanView.CoNutNhanXin(_appId, _ten))
                 {
                     // #741: công cụ Windows (PowerShell…) — máy chủ không nhận lời xin thêm app ⇒ bé nhắn Ba Mẹ trong mục Tin nhắn
                     var nhan = KhoiCon.Nut(ManChanView.NutNhanXin(_ten), true, _w, "tin");
@@ -295,7 +295,7 @@ internal sealed class BlockedForm : Form
                 cau.AutoSize = false; cau.Width = _w; cau.TextAlign = ContentAlignment.TopCenter;
                 cau.Height = TextRenderer.MeasureText(cau.Text, cau.Font, new Size(_w, 0), TextFormatFlags.WordBreak).Height + UI.Px(10);
                 _flow.Controls.Add(cau);
-                if (ManChanView.CoNutXin(_appId))
+                if (ManChanView.CoNutXin(_appId, _ten))
                 {
                     // Bàn: «Xin lại» → Tin nhắn (nhắn Ba Mẹ xin lại)
                     var lai = KhoiCon.Nut(KetQuaXinView.XinLai, true, _w, "tin");
@@ -309,7 +309,7 @@ internal sealed class BlockedForm : Form
             case Buoc.MatMang:
             {
                 _flow.Controls.Add(KhoiCon.Dau("khien", KhoiCon.Mau.Cam, ManChanView.MatMangTieu(_ten), ManChanView.MatMangPhu, _w));
-                if (ManChanView.CoNutXin(_appId))
+                if (ManChanView.CoNutXin(_appId, _ten))
                 {
                     // đã lưu lời xin (quay lại bằng «‹ Lùi») ⇒ nút thành trạng thái «đã lưu», không lưu lại
                     var xin = KhoiCon.Nut(_daLuu ? ManChanView.DaLuuTieu : ManChanView.NutXin(_ten), true, _w, _daLuu ? "tick" : "gui");
