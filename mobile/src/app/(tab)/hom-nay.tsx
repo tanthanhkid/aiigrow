@@ -3,7 +3,7 @@
 //  1. Thẻ con: đang làm gì (chip → máy) · SỐ SAO (15/11 #263–#266, lib/so-sao: «⭐ 30 sao» · «còn 10 sao = 10 phút chơi» + «Đang nợ Ba Mẹ 20 sao» ·
 //     «⭐ −20 sao» + «Đang nợ Ba Mẹ 20 sao · sao nhiệm vụ trả nợ trước ›» → Ví sao) · «Khoá mọi máy» rộng hết thẻ (#421 — cho vay chỉ ở thẻ «Con xin vay … sao»).
 //     Máy đang khoá (them-0kwhgpq6): «Laptop, iPad đã khoá» · «Mở lại lúc HH:MM» · «Đang khoá · còn N sao = N phút ›» · «Mở khoá ngay» rộng hết thẻ (#421).
-//     Dải avatar: viên sao dưới tên mỗi con (âm = viên cảnh báo). Bỏ vạch quỹ phút, «Giờ dùng máy» (bm2-gio đã bỏ).
+//     Dải avatar: viên sao dưới tên mỗi con (âm = viên cảnh báo) — #947: chạm viên sao ⇒ Ví sao của bé đó (đường vào Ví sao rõ, không chỉ dòng «≈ N phút chơi»). Bỏ vạch quỹ phút, «Giờ dùng máy» (bm2-gio đã bỏ).
 //  2. «Cần Ba Mẹ để ý N» — CHỈ 1 mục gấp nhất + «Tất cả ›» (→ Thông báo): máy mất mạng (+ «Lấy mã mở máy») › lời xin của con (Không cho / Cho vay N sao;
 //     máy đang khoá ⇒ «Xin mở khoá máy · chơi vẫn trừ sao» Không cho / Mở khoá)
 //     › máy chưa được bảo vệ › quên PIN › cảnh báo › app mới chờ xếp. N = tổng các mục của con này.
@@ -122,7 +122,8 @@ function DaiConTrangChu({ d, chon, doi }: { d: DuLieu & { quyen?: string }; chon
     <DaiCon ds={d.g.con} chon={chon} doi={(x) => doi(x.id)}
       so={Object.fromEntries(d.g.con.map((x) => [x.id, x.yeuCauCho]))} ic={ic}
       duoi={Object.fromEntries(d.g.con.map((x) => [x.id, <VienSao key={x.id} s={saoTu(x)} nho />]))}
-      nhanSo="lời xin" them={d.quyen === "ba_me" ? () => router.push("/ho-so/them" as never) : undefined} />
+      nhanSo="lời xin" them={d.quyen === "ba_me" ? () => router.push("/ho-so/them" as never) : undefined}
+      bamDuoi={(x) => router.push(`/vi/${x.id}` as never)} />
   );
 }
 

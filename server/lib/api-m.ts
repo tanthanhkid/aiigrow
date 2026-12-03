@@ -180,6 +180,8 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
       const id = p[1], sau = p.slice(2).join("/");
       if (!sau && get) return json(await chiTietCon(bm, id));
       await gd.conCua(fam, id);
+      // #947: các lần Ba Mẹ «Phát quà» gần đây (xem / huỷ — POST phieu/:id/huy) — tab Việc & quà, Ví sao
+      if (sau === "da-phat" && get) return json({ ds: await pt.daPhat(id) });
       if (sau === "anh" && get) return json(await gd.anhDaiDien(fam, id));
       if (sau === "anh" && post) return json(await gd.datAnhDaiDien(fam, id, b, bm.id));
       if (sau === "sua" && post) { await gd.suaCon(fam, id, b, bm.id); return json({ ok: true }); }
@@ -380,7 +382,7 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
     // #887 «Phát quà cho con» (không cần máy của con; thiếu sao tự ứng): {con} ⇒ {phieu, trangThai, saoTru, ung} — chỉ Ba Mẹ (không nằm trong trongGiupDuoc)
     if (p[0] === "qua" && p[1] && p[2] === "phat" && p.length === 3 && post) return json({ ok: true, ...(await pt.phatQua(fam, p[1], s(b.con, 40), bm.id)) });
     if (p[0] === "phieu" && p[1] && p[2] === "xac-nhan" && post) return json({ ok: true, ...(await pt.xacNhanPhieu(fam, p[1], bm.id)) });   // 06/11: kèm voucher {ma, qr, hetHan}
-    if (p[0] === "phieu" && p[1] && p[2] === "huy" && post) { const r = await pt.huyPhieu(fam, p[1], bm.id); return json({ ok: true, hoan: r.hoan, goVay: r.goVay }); }
+    if (p[0] === "phieu" && p[1] && p[2] === "huy" && post) { const r = await pt.huyPhieu(fam, p[1], bm.id, new Date(), { baMe: quyenCua(bm) === "ba_me" }); return json({ ok: true, hoan: r.hoan, goVay: r.goVay }); }
     if (d === "phieu" && get)
       return json({ ds: await pt.dsPhieuCho(fam) });
     if (d === "quy" && get)
