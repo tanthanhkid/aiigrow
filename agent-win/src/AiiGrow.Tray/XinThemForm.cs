@@ -233,13 +233,17 @@ internal sealed class XinThemForm : HopKhayCoBan
         if (AppDaQuet(muc) is { } a) return a;
         var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.AppMay });
         if (r.Ok && !string.IsNullOrEmpty(r.Data))
-            try { var ds = XinThemChonView.Loc(JsonSerializer.Deserialize<List<AppTrenMay>>(r.Data, Json.Options)); if (ds.Count > 0) _dsApp = ds; } catch (JsonException) { }
+            try { var ds = XinThemChonView.Loc(JsonSerializer.Deserialize<List<AppTrenMay>>(r.Data, Json.Options)); if (ds.Count > 0) _dsAppKhay = ds; } catch (JsonException) { }
         return AppDaQuet(muc);
     }
 
+    /// <summary>Danh sách app khay đọc riêng cho hộp kết quả / «Xin lại» — không đụng <see cref="_dsApp"/> (lưới hộp chọn so danh sách cũ ⇔ mới để dựng lại).</summary>
+    private static List<AppTrenMay>? _dsAppKhay;
+
     /// <summary>#741: app có mục này trong danh sách đã đọc (không hỏi dịch vụ) — null nếu chưa đọc / không có.</summary>
     internal static AppTrenMay? AppDaQuet(string muc)
-        => _dsApp?.FirstOrDefault(a => string.Equals(a.Muc, muc.Trim(), StringComparison.OrdinalIgnoreCase));
+        => _dsApp?.FirstOrDefault(a => Khop(a, muc)) ?? _dsAppKhay?.FirstOrDefault(a => Khop(a, muc));
+    private static bool Khop(AppTrenMay a, string muc) => string.Equals(a.Muc, muc.Trim(), StringComparison.OrdinalIgnoreCase);
 
     // ---------------------------------------------------------------- #422 chế độ chọn
 
