@@ -7,7 +7,7 @@ import { thamSo } from "./cau-hinh.ts";
 import { tongHop } from "./tuan-thu.ts";
 import type { Policy } from "./may-con.ts";
 
-function cs(o: { now?: string; khoaNgay?: boolean; khoa?: boolean; lich?: Partial<Policy["lich"]> } = {}): ChinhSachChung {
+function cs(o: { now?: string; khoaNgay?: boolean; khoa?: boolean; lich?: Partial<Policy["lich"]>; khoaHetLuc?: string | null } = {}): ChinhSachChung {
   const p: Policy = {
     serverTime: new Date(o.now ?? "2026-10-21T18:00:00+07:00").toISOString(), nextCheckSec: 300, gioMaySai: false,
     con: { id: "c1", ten: "Ken", nhom: "nhi" }, canChonCon: false, allowlistHeThong: ["explorer.exe", "com.android.settings", "aiilab.vn"],
@@ -21,6 +21,7 @@ function cs(o: { now?: string; khoaNgay?: boolean; khoa?: boolean; lich?: Partia
     ],
     lich: { ngayThuong: [{ tu: "17:00", den: "22:00" }], cuoiTuan: [{ tu: "09:00", den: "21:00" }], ngu: { tu: "21:00", den: "06:30" }, ...(o.lich ?? {}) },
     khoaNgay: o.khoaNgay === true, soDu: 12, phien: null, tz: "Asia/Ho_Chi_Minh", lechGioPhut: 10, phienToiDa: 30,
+    ...(o.khoaHetLuc !== undefined ? { khoaHetLuc: o.khoaHetLuc } : {}),
   };
   const now = new Date(p.serverTime);
   const tt = o.khoa ? tongHop([{ loai: "app_tat", tru: 50, cauBaMe: "x", cauCon: "y" }], 80, null, now) : tongHop([], 80, null, now);
@@ -38,6 +39,14 @@ test("chính sách chung: phân app / web, gom học / giải trí / chặn, ch�
   assert.equal(c.gioChoi.tranNgayPhut, 90);
   assert.equal(c.hieuLuc.giaiTriDuocMo, true);
   assert.deepEqual(cs({ khoa: true, khoaNgay: true }).hieuLuc.lyDo, ["khoa_ngay", "khong_tuan_thu"]);
+});
+
+test("#980: chính sách chung mang hạn khoá (khoaHetLuc) cho agent Android ghi «Khoá tới HH:MM»; không hạn / Policy cũ ⇒ null", () => {
+  assert.equal(cs({ khoaNgay: true, khoaHetLuc: "2026-10-21T23:30:00.000Z" }).khoaHetLuc, "2026-10-21T23:30:00.000Z");
+  const khongHan = cs({ khoaNgay: true, khoaHetLuc: null });
+  assert.ok("khoaHetLuc" in khongHan);
+  assert.equal(khongHan.khoaHetLuc, null);
+  assert.equal(cs().khoaHetLuc, null);
 });
 
 test("mọi nền tảng phủ đủ mọi khả năng; khả năng không làm được / một phần luôn có «thay bằng»", () => {

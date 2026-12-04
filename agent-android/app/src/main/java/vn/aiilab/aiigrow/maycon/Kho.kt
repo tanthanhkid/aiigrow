@@ -154,6 +154,10 @@ data class HienThi(
     val lyDoKhoa: String? = null, val nghiDenGio: String? = null, val conNgay: Int? = null,
     /** #903 bộ số: sao khả dụng, phút chơi được lúc này (đã kẹp giới hạn) và câu dựng sẵn «= 49 phút chơi» / «còn 49 sao · …» — màn không tự ghép số. */
     val saoKhaDung: Int? = null, val phutChoiDuoc: Int? = null, val cauPhut: String? = null, val cauSaoPhut: String? = null,
+    /** #980: Ba Mẹ khoá và máy chủ có gửi hạn (`khoaHetLuc`) ⇒ màn khoá ghi «Khoá tới …»; `khoaHetLuc` 0 = khoá tới khi Ba Mẹ mở. */
+    val bietHanKhoa: Boolean = false, val khoaHetLuc: Long = 0,
+    /** #980: múi giờ gia đình (`tz` của chính sách) — chữ giờ màn khoá / tin nhắn theo giờ gia đình; null = giờ máy. */
+    val tz: String? = null,
 ) {
     /** Máy chủ có sổ sao (1 sao = 1 phút) — giao diện nói «sao» thay «phút chơi hôm nay». */
     val coSao: Boolean get() = soDu != null
@@ -167,7 +171,8 @@ data class HienThi(
         .put("goiChuaXep", JSONArray(goiChuaXep.toList())).put("cong", cong).put("baMeDen", baMeDen)
         .apply { soDu?.let { put("soDu", it) } }.put("no", no).put("moHet", moHet)
         .apply { lyDoKhoa?.let { put("lyDoKhoa", it) }; nghiDenGio?.let { put("nghiDenGio", it) }; conNgay?.let { put("conNgay", it) }
-            saoKhaDung?.let { put("saoKhaDung", it) }; phutChoiDuoc?.let { put("phutChoiDuoc", it) }; cauPhut?.let { put("cauPhut", it) }; cauSaoPhut?.let { put("cauSaoPhut", it) } }.toString()
+            saoKhaDung?.let { put("saoKhaDung", it) }; phutChoiDuoc?.let { put("phutChoiDuoc", it) }; cauPhut?.let { put("cauPhut", it) }; cauSaoPhut?.let { put("cauSaoPhut", it) }
+            if (bietHanKhoa) put("bietHanKhoa", true).put("khoaHetLuc", khoaHetLuc); tz?.let { put("tz", it) } }.toString()
 
     companion object {
         fun doc(s: String?): HienThi? = try {
@@ -185,6 +190,7 @@ data class HienThi(
                     o.optString("lyDoKhoa").ifBlank { null }, o.optString("nghiDenGio").ifBlank { null }, if (o.has("conNgay")) o.optInt("conNgay") else null,
                     if (o.has("saoKhaDung")) o.optInt("saoKhaDung") else null, if (o.has("phutChoiDuoc")) o.optInt("phutChoiDuoc") else null,
                     o.optString("cauPhut").ifBlank { null }, o.optString("cauSaoPhut").ifBlank { null },
+                    o.optBoolean("bietHanKhoa"), o.optLong("khoaHetLuc"), o.optString("tz").ifBlank { null },
                 )
             }
         } catch (_: Exception) { null }

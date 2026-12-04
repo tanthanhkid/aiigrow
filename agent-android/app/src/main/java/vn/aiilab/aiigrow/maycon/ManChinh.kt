@@ -115,6 +115,7 @@ class ManChinh : Activity() {
                 cong == Cong.BA_ME -> dungManBaMe()
                 else -> dungManDaGhep()
             }
+            if (k.daGhep) theThongTinMay(k, cong, anhCong.tenDangDung)
             theQuyen(k.daGhep)
             minhBach()
         }
@@ -348,6 +349,7 @@ class ManChinh : Activity() {
             ht.demNguoc > 0 -> G.dongDemNguoc(ht)
             ht.trangThai == TrangThai.DUOC_THEM_GIO.name && ht.moLaiLuc > 0 -> if (ht.coSao) "Ba Mẹ mở máy tới ${G.gio(ht.moLaiLuc)} · không trừ sao" else "Thêm giờ tới ${G.gio(ht.moLaiLuc)}"
             ht.moLaiLuc > System.currentTimeMillis() -> "Mở lại lúc ${G.gio(ht.moLaiLuc)}"
+            ht.trangThai == TrangThai.KHOA_NGAY.name -> G.chuKhoaToi(ht) ?: ""     // #980: «Khoá tới 06:30 sáng mai»
             else -> ""
         }
         tMoLai.visibility = if (tMoLai.text.isEmpty()) View.GONE else View.VISIBLE
@@ -505,6 +507,9 @@ class ManChinh : Activity() {
         for (i in 0 until minOf(3, ln.length())) {
             val x = ln.optJSONObject(i) ?: continue
             dsNhan?.addView(G.chu(this, "«${x.optString("noiDung")}»", 16f, G.CHU).apply { setPadding(0, G.dp(this@ManChinh, 6), 0, 0) })
+            // #980: «20:15» / «Hôm qua 20:15» / «02/12 08:30» theo giờ gia đình
+            vn.aiilab.aiigrow.maycon.logic.GioHienThi.tin(x.optString("luc"), java.time.Instant.now(), muiGiaDinh(k))
+                ?.let { dsNhan?.addView(G.chu(this, "Ba Mẹ · $it", 13f, Diu.CHU3)) }
             val ph = x.optString("phanHoi").takeIf { it.isNotBlank() && it != "null" }
             if (ph != null) { dsNhan?.addView(G.chu(this, "Con đã trả lời: $ph", 14f, Diu.OK)); continue }
             val id = x.optString("id")
@@ -519,6 +524,26 @@ class ManChinh : Activity() {
             dsNhan?.addView(bao)
         }
         saoCanVe = true   // sao có thể đổi theo tổng quan mới
+    }
+
+    /** #980: múi giờ gia đình (`tz` của chính sách đã lưu; chưa có ⇒ giờ máy). */
+    private fun muiGiaDinh(k: Kho) = vn.aiilab.aiigrow.maycon.logic.GioHienThi.mui(chinhSach(k)?.tz)
+
+    /** #980: «Thông tin máy» — số bản app, tên máy, ai đang dùng (Ba Mẹ / AiiLab hỗ trợ đọc ngay). */
+    private fun theThongTinMay(k: Kho, cong: Cong, tenDangDung: String?) {
+        val t = G.the(this)
+        t.addView(G.dauKhoi(this, R.drawable.fl_dien_thoai, vn.aiilab.aiigrow.maycon.logic.ThongTinMay.TIEU, Clay.THE, 17f))
+        val nguoi = when (cong) { Cong.BA_ME -> "ba_me"; Cong.CHON_TEN -> "chua"; else -> null }
+        val ds = vn.aiilab.aiigrow.maycon.logic.ThongTinMay.dong(BuildConfig.VERSION_NAME,
+            chinhSach(k)?.tenMay ?: PinMay.hoSo(k)?.tenMay ?: Build.MODEL, tenDangDung ?: HienThi.doc(k.hienThi)?.tenCon ?: k.tenCon, nguoi)
+        for (d in ds) t.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = G.dp(this@ManChinh, 36)
+            addView(Diu.chu(this@ManChinh, d.nhan, 16f, Diu.CHU2), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(Diu.chu(this@ManChinh, d.giaTri, 17f, Diu.CHU, true).apply { setTextIsSelectable(true); gravity = Gravity.END },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f))
+            contentDescription = d.chu
+        })
+        goc.addView(t)
     }
 
     private fun chinhSach(k: Kho) = try { (if (k.cheDoThu) k.tepThu.readText() else k.phanHoi)?.let { docPhanHoiNhip(it).chinhSach } } catch (_: Exception) { null }

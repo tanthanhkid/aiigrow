@@ -75,6 +75,12 @@ data class ChinhSach(
     val cheDo: String? = null,
     /** #337: id bé của chính sách (`chinhSach.con.id`) — máy chung đổi bé lúc mất mạng thì biết nhịp cuối là của bé nào; null = chưa ai vào. */
     val conId: String? = null,
+    /** #980: tên máy Ba Mẹ đặt (`chinhSach.may.ten`); null = máy chủ cũ / chưa ghép. */
+    val tenMay: String? = null,
+    /** #980: hạn «Ba Mẹ khoá» (`chinhSach.khoaHetLuc`); null + [bietHanKhoa] = khoá tới khi Ba Mẹ mở. Chỉ để màn khoá ghi «Khoá tới HH:MM». */
+    val khoaHetLuc: Instant? = null,
+    /** #980: máy chủ có gửi `khoaHetLuc` (kể cả null) — false = máy chủ cũ / sai định dạng ⇒ màn khoá không ghi hạn. */
+    val bietHanKhoa: Boolean = false,
 ) {
     /** «Mở hết» kiểu 15/11: không chặn gì, không tính phút. Chỉ khi máy chủ gửi `cheDo` (máy chủ cũ: Mở hết vẫn đếm phút giải trí). */
     val moHet: Boolean get() = cheDo == "mo_het"
@@ -135,6 +141,7 @@ fun docChinhSach(o: JSONObject): ChinhSach {
         val a = tt?.optJSONArray("vanDe") ?: JSONArray()
         for (i in 0 until a.length()) a.optJSONObject(i)?.optString("cauCon")?.takeIf { it.isNotBlank() }?.let(::add)
     }
+    val han = docHanKhoa(o)
     return ChinhSach(
         tz = o.optString("tz", "Asia/Ho_Chi_Minh").ifBlank { "Asia/Ho_Chi_Minh" },
         tenCon = o.optJSONObject("con")?.chuoi("ten"),
@@ -159,7 +166,17 @@ fun docChinhSach(o: JSONObject): ChinhSach {
         gioiHan = docGioiHan(o.optJSONObject("gioiHan")),
         cheDo = u.chuoi("cheDo")?.takeIf { it == "mo_het" || it == "theo_danh_sach" },
         conId = o.optJSONObject("con")?.chuoi("id")?.takeIf { it.isNotBlank() },
+        tenMay = o.optJSONObject("may")?.chuoi("ten")?.trim()?.takeIf { it.isNotEmpty() },
+        khoaHetLuc = han?.getOrNull(),
+        bietHanKhoa = han != null,
     )
+}
+
+/** #980: `khoaHetLuc` thô — null JSON ⇒ biết, không hạn (Result rỗng); chuỗi ISO ⇒ biết hạn; thiếu / sai định dạng ⇒ null (không biết). */
+private fun docHanKhoa(o: JSONObject): Result<Instant?>? = when {
+    !o.has("khoaHetLuc") -> null
+    o.isNull("khoaHetLuc") -> Result.success(null)
+    else -> thoiDiem(o.optString("khoaHetLuc"))?.let { Result.success(it) }
 }
 
 /** `{sao, no, phutCon, hetSao, …}` (Policy / chính sách chung) — agent chỉ cần số dư, nợ, phút còn, hết sao; câu chữ dựng tại máy. */
