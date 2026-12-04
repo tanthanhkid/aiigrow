@@ -141,6 +141,7 @@ internal sealed class XinThemForm : HopKhayCoBan
         Flow.Controls.Add(ONhapClay.Boc(_note, W));
         var gui = KhoiCon.Nut(XinThemView.Nut(_ten), true, W, "tin");
         gui.Click += async (_, _) => await GuiAsync(gui);
+        _gui = gui;
         // quay lại từ «Đã gửi» khi lời xin còn chờ ⇒ không cho gửi trùng
         if (_daGui) { gui.Enabled = false; gui.Text = XinThemView.DangCho; }
         Flow.Controls.Add(gui);
@@ -208,6 +209,12 @@ internal sealed class XinThemForm : HopKhayCoBan
         if (kq != KetQuaXinView.Loai.Cho) { VeKetQua(kq, r.KetQua); return; }
         VeDaGui();
         if (!string.IsNullOrEmpty(_id)) _poll.Start();
+    }
+
+    /// <summary>#741: «Xin lại» trên hộp kết quả của khay (Ba Mẹ chưa thêm …) ⇒ gửi ngay lời xin mới cho mục của hộp, như Con bấm nút gửi.</summary>
+    internal async Task GuiNgayAsync()
+    {
+        if (!_chon && _gui is { Enabled: true } g) await GuiAsync(g);
     }
 
     // ---------------------------------------------------------------- #422 chế độ chọn
@@ -555,13 +562,16 @@ internal sealed class XinThemForm : HopKhayCoBan
         Text = "AiiGrow · Ba Mẹ trả lời";
         Flow.Controls.Add(KhoiCon.Dau("tin", KhoiCon.Mau.Trang, XinThemView.ChuaThem(_ten), XinThemView.ConPhut(_so), W));
         Flow.Controls.Add(KhoiXin.BongLoi(XinVayView.TenBaMe(s?.TenNguoiDuyet), XinThemView.LoiChuaThem(_ten, s?.LoiNhan), W, ngoac: false));
-        // Bàn: «Xin lại» → Tin nhắn (nhắn Ba Mẹ), «Về trang chính» → Hôm nay
-        var lai = KhoiCon.Nut(XinThemView.XinLai, true, W, "tin");
-        lai.Click += (_, _) => { Sau = SauNhan; Close(); };
+        // #741 (Nghi 04/12): «Xin lại» GỬI LẠI lời xin cho đúng mục này (máy chủ tạo lời xin mới vì lời cũ đã được trả lời) ⇒ «Đã gửi Ba Mẹ!» / chờ như lần đầu;
+        // trước đây chỉ mở Tin nhắn. «Về trang chính» → Hôm nay
+        var lai = KhoiCon.Nut(XinThemView.XinLai, true, W, "gui");
+        lai.Click += async (_, _) => await GuiAsync(lai);
         Flow.Controls.Add(lai);
         var ve = KhoiCon.Nut(XinThemView.VeTrangChinh, false, W);
         ve.Click += (_, _) => { Sau = SauHomNay; Close(); };
         Flow.Controls.Add(ve);
+        _msg = UI.Text("", 10f, true, UI.Error, W);   // chưa gửi lại được ⇒ câu lỗi hiện ngay dưới nút
+        Flow.Controls.Add(_msg);
         Xong();
     }
 

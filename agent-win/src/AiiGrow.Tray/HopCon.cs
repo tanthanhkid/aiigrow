@@ -92,15 +92,31 @@ internal sealed class KetQuaHop : HopKhayCoBan
         hang.Margin = new Padding(0, 0, 0, UI.Px(10));
         var c = vang ? KhoiApp.ChipSao(chu) : new ChipClay(chu, Clay.NgocSoft, Clay.NgocInk, Anh3D.Icon("dongho"));
         c.Font = UI.F(13f, FontStyle.Bold);
-        c.Size = new Size(c.Width + UI.Px(16), UI.Px(38));
+        // #741: đo lại theo cỡ chữ 13 (ChipClay chỉ đo khi đổi chữ — đo theo 9.75 rồi +16 làm «Nhóm «Không tính phút»» bị cắt); lề trái 12 + icon 24 + lề phải 16
+        var rong = Math.Min(W, UI.Px(12) + UI.Px(24) + TextRenderer.MeasureText(chu, c.Font).Width + UI.Px(16));
+        c.Size = new Size(rong, UI.Px(38));
         hang.Controls.Add(c);
+        Flow.Controls.Add(hang);
         if (canh != null)
         {
-            var l = UI.Text(canh, 13f, true, vang ? Clay.DiemInk : Clay.NgocInk, W - c.Width - UI.Px(20));
-            l.Margin = new Padding(UI.Px(8), UI.Px(9), 0, 0);
-            hang.Controls.Add(l);
+            var mau = vang ? Clay.DiemInk : Clay.NgocInk;
+            var conLai = W - c.Width - c.Margin.Horizontal - UI.Px(8);
+            using var f = UI.F(13f, FontStyle.Bold);
+            if (TextRenderer.MeasureText(canh, f).Width <= conLai)
+            {
+                var l = UI.Text(canh, 13f, true, mau, conLai);
+                l.Margin = new Padding(UI.Px(8), UI.Px(9), 0, 0);
+                hang.Controls.Add(l);
+            }
+            else
+            {
+                // không đủ chỗ cạnh chip ⇒ xuống dòng dưới chip, đủ bề rộng (không cắt / không gãy chữ cạnh chip)
+                hang.Margin = new Padding(0, 0, 0, UI.Px(4));
+                var l = UI.Text(canh, 12f, true, mau, W);
+                l.Margin = new Padding(0, 0, 0, UI.Px(10));
+                Flow.Controls.Add(l);
+            }
         }
-        Flow.Controls.Add(hang);
         return this;
     }
 
