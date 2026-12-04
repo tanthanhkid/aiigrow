@@ -926,6 +926,11 @@ public sealed class AgentRuntime
             // #307: mốc theo lệnh khoá của CHÍNH SÁCH (trước mở tạm bằng mã — mở tạm không xoá mốc); chỉ gửi khi màn đang là «Ba Mẹ khoá» (cùng nguồn LockReason)
             var khoaLuc = KhoaLuc(effChinhSach.Locked && effChinhSach.LockReason == LockReasons.Khoa, now);
             s.KhoaLuc = s.Locked && s.LockReason == LockReasons.Khoa ? khoaLuc : null;
+            // #978: hạn khoá của luật bé đang dùng — chỉ khi màn đang là «Ba Mẹ khoá» (cùng điều kiện mốc khoá ở trên)
+            s.BietHanKhoa = s.Locked && s.LockReason == LockReasons.Khoa && pBe.BietHanKhoa;
+            s.KhoaHetLuc = s.BietHanKhoa ? pBe.KhoaHetLuc : null;
+            s.Tz = _policy.Tz;
+            s.TzPhut = _policy.TzPhut;
             s.MinutesLeft = eff.MinutesLeft;
             s.GrantEndsAt = eff.GrantEndsAt;
             s.CanExchangePoints = pBe.CanExchangePoints;

@@ -63,6 +63,11 @@ public sealed class Policy
     public string? Tz { get; set; }
     /// <summary>#703: độ lệch (phút) của múi gia đình so với UTC lúc máy chủ trả — dùng khi máy không tra được tên múi (InvariantGlobalization không có dữ liệu IANA).</summary>
     public int? TzPhut { get; set; }
+    /// <summary>#978: hạn khoá hiện tại (`khoaHetLuc` của policy — gốc phản hồi dong-bo, hoặc trong `windows` nếu máy chủ gửi ở đó); null = khoá không hạn
+    /// (khi <see cref="BietHanKhoa"/>). <see cref="PolicyParser.TuDongBo"/> gắn vào — chỉ để màn khoá ghi «Khoá tới HH:MM», không đổi luật khoá.</summary>
+    [JsonIgnore] public DateTimeOffset? KhoaHetLuc { get; set; }
+    /// <summary>#978: phản hồi có trường `khoaHetLuc` (kể cả null). false = máy chủ cũ / gói luật không mang ⇒ màn khoá không ghi hạn.</summary>
+    [JsonIgnore] public bool BietHanKhoa { get; set; }
     public string ChildName { get; set; } = "";
     public string Mode { get; set; } = Modes.TuDo;
     public bool Locked { get; set; }

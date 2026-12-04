@@ -46,6 +46,17 @@ internal sealed class AppForm : Form
     /// <summary>Mục đang hiện — khay chạy lại sau cập nhật mở lại đúng mục này.</summary>
     public MucApp Muc => _muc;
     private TrayState _s = new();
+    // #978: khối «Thông tin máy» ở chân thanh bên
+    private readonly Label _thongTinTieu = new() { AutoSize = true, BackColor = Color.Transparent, UseMnemonic = false };
+    private readonly Label _thongTin = new() { AutoSize = true, BackColor = Color.Transparent, UseMnemonic = false };
+
+    /// <summary>#978: «Bản app: 0.2.47 / Tên máy: … / Đang dùng: …» — đổi chữ chỉ khi khác (khay đẩy trạng thái mỗi ~3 giây).</summary>
+    private void CapNhatThongTin()
+    {
+        var chu = string.Join(Environment.NewLine, ThongTinMayView.Dong(TuCapNhat.BanHienTai().ToString(3), ManChonTenView.TenMayThat(), _s.ChildName, _s.NguoiDung)
+            .Select(ThongTinMayView.Chu));
+        if (_thongTin.Text != chu) _thongTin.Text = chu;
+    }
     private DateTimeOffset _at = DateTimeOffset.Now;
     private KetNoiInfo _kn = KetNoiView.Chon(false, null);
     private HvTongQuan? _tq;
@@ -177,9 +188,19 @@ internal sealed class AppForm : Form
         // 06/11 (con-ngay-thuong 09): chân thanh bên «Đổi người / Đăng xuất» + «Ba Mẹ dùng máy» thu nhỏ (→ Ba Mẹ nhập mã)
         var chan = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, BackColor = Color.Transparent, Padding = new Padding(Px(12), 0, 0, 0),
             FlowDirection = FlowDirection.TopDown, WrapContents = false };
-        // #639/#670: số bản đang chạy ở ĐẦU chân thanh bên (không bị cắt khi hết chỗ), chữ đậm vừa, Ba Mẹ / Con đối chiếu với bản máy chủ phát
-        chan.Controls.Add(new Label { AutoSize = true, Text = NhanBan.Chu(ngan: true), Font = UI.F(10.5f, FontStyle.Bold), ForeColor = Clay.NgocInk,
-            BackColor = Color.Transparent, Margin = new Padding(Px(2), 0, 0, Px(6)), UseMnemonic = false });
+        // #639/#670 → #978: khối «Thông tin máy» ở ĐẦU chân thanh bên (không bị cắt khi hết chỗ): số bản đang chạy, tên máy, ai đang dùng —
+        // Ba Mẹ / AiiLab hỗ trợ đọc ngay, đối chiếu với bản máy chủ phát
+        _thongTinTieu.Text = ThongTinMayView.Tieu;
+        _thongTinTieu.Font = UI.F(10.5f, FontStyle.Bold);
+        _thongTinTieu.ForeColor = Clay.NgocInk;
+        _thongTinTieu.Margin = new Padding(Px(2), 0, 0, Px(2));
+        chan.Controls.Add(_thongTinTieu);
+        _thongTin.Font = UI.F(10.5f);
+        _thongTin.ForeColor = UI.Ink;
+        _thongTin.MaximumSize = new Size(inner, 0);
+        _thongTin.Margin = new Padding(Px(2), 0, 0, Px(8));
+        chan.Controls.Add(_thongTin);
+        CapNhatThongTin();
         var doi = KhoiCon.LienKet("Đổi người / Đăng xuất", "nguoi", () => DoiBeClicked?.Invoke(), 12f, Clay.NgocInk);
         doi.Margin = Padding.Empty;
         chan.Controls.Add(doi);
@@ -266,6 +287,7 @@ internal sealed class AppForm : Form
     {
         if (s != null) { _s = s; _at = receivedAt; }
         _kn = kn;
+        CapNhatThongTin();
         ApplyKetNoiUi();
         // 15/11: số sao / phút còn đổi (mỗi phút chơi một lần) ⇒ dựng lại thẻ Hôm nay (chip, màu số âm, dòng nợ đổi theo)
         var sig = $"{kn.Loai}|{_s.Paired}|{_s.MoCoi}|{_s.Locked}|{_s.ChildName}|{_s.MoOfflineDen}|{TinMoi}|{_s.Sao}|{SaoView.Phut(_s.QuyConPhut)}|{_s.QuyConPhut.HasValue}|{_s.So?.Cau.Con}|{_s.No}|{_s.MoHet}|{_s.BaiChoMang}|{_s.OfflineSince}|{_s.PhutBoiMaHomNay}|{_s.PhutChoiHomNay}";
@@ -568,7 +590,7 @@ internal sealed class AppForm : Form
             var ht = HangNgang();
             ht.Controls.Add(KhoiApp.Vien("tin"));
             var ct = KhoiCon.Cot();
-            var a = T("Ba Mẹ" + (tin.Luc is { } l ? " · " + l.ToLocalTime().ToString("HH:mm") : ""), 12f, true, UI.Ink, r - Px(240)); a.Margin = new Padding(0, Px(4), 0, Px(2));
+            var a = T("Ba Mẹ" + (tin.Luc is { } l ? " · " + GioTin(l) : ""), 12f, true, UI.Ink, r - Px(240)); a.Margin = new Padding(0, Px(4), 0, Px(2));
             var b = new Label { Text = "«" + tin.NoiDung + "»", AutoSize = false, AutoEllipsis = true, Width = r - Px(240), Height = Px(24), Font = UI.F(11.5f), ForeColor = Clay.Chu2, BackColor = Color.Transparent, UseMnemonic = false };
             ct.Controls.Add(a); ct.Controls.Add(b);
             ht.Controls.Add(ct);
@@ -1115,6 +1137,9 @@ internal sealed class AppForm : Form
 
     // ---------------------------------------------------------------- Tin nhắn (con-ngay-thuong 17)
 
+    /// <summary>#978: «20:15» / «Hôm qua 20:15» / «02/12 08:30» theo giờ gia đình.</summary>
+    private string GioTin(DateTimeOffset luc) => GioHienThi.Tin(luc, DateTimeOffset.Now, GioHienThi.Mui(_s.Tz, _s.TzPhut));
+
     private void RenderTinNhan()
     {
         _title.Text = "Tin nhắn";
@@ -1131,7 +1156,7 @@ internal sealed class AppForm : Form
         if (ds.Count == 0) the.Controls.Add(T("Ba Mẹ nhắn là con thấy ở đây.", 11.5f, false, UI.Muted, r));
         foreach (var l in ds)
         {
-            the.Controls.Add(Bong("Ba Mẹ" + (l.Luc is { } lc ? " · " + lc.ToLocalTime().ToString("HH:mm") : ""), l.NoiDung, false, r));
+            the.Controls.Add(Bong("Ba Mẹ" + (l.Luc is { } lc ? " · " + GioTin(lc) : ""), l.NoiDung, false, r));
             if (!string.IsNullOrWhiteSpace(l.PhanHoi)) the.Controls.Add(Bong("Con", l.PhanHoi!, true, r));
         }
         var cho = tq == null ? null : AppConView.TinChoTraLoi(tq.LoiKhen);

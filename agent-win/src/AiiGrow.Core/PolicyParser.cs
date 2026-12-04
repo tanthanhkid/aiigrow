@@ -48,6 +48,7 @@ public static class PolicyParser
             catch (JsonException e) { throw new PolicyException("Policy không đúng JSON: " + e.Message); }
             if (p == null) throw new PolicyException("Policy rỗng");
             p = Normalize(p);
+            DocHanKhoa(p, nguon, g);
             if (g.ValueKind != JsonValueKind.Object) return p;
             if (g.TryGetProperty("sao", out var s) && s.ValueKind == JsonValueKind.Object)
             {
@@ -66,6 +67,20 @@ public static class PolicyParser
                 p.CheDoCon = cd is CheDoCon.MoHet or CheDoCon.TheoDanhSach ? cd : null;
             }
             return p;
+        }
+    }
+
+    /// <summary>#978: `khoaHetLuc` (ISO | null) — trong `windows` trước, không có thì ở gốc phản hồi (Policy chung, server/lib/may-con.ts). Sai định dạng ⇒ coi như không biết.</summary>
+    private static void DocHanKhoa(Policy p, JsonElement nguon, JsonElement goc)
+    {
+        foreach (var e in new[] { nguon, goc })
+        {
+            if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty("khoaHetLuc", out var v)) continue;
+            if (v.ValueKind == JsonValueKind.Null) { p.BietHanKhoa = true; p.KhoaHetLuc = null; return; }
+            if (v.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(v.GetString(), System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.AssumeUniversal, out var d))
+            { p.BietHanKhoa = true; p.KhoaHetLuc = d; return; }
+            return;
         }
     }
 
