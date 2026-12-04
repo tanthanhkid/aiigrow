@@ -3,7 +3,7 @@
 // Khoá = SQL + tham số, nên hằng SQL dùng chung với nơi đọc (bao-cao.ts, vi.ts, so-sao.ts, quy-gio.ts); lệch ⇒ test gia-dinh-dem-cau báo số câu tăng.
 import { napDem, q } from "./db.ts";
 import { dauNgayUtc, gioDiaPhuong } from "./gio.ts";
-import { SQL_HOM_NAY_DEM, SQL_HOM_NAY_XONG, SQL_YC_CAI } from "./bao-cao.ts";
+import { SQL_HOM_NAY_DEM, SQL_HOM_NAY_XONG, SQL_YC_CAI, SQL_YC_KHAC } from "./bao-cao.ts";
 import { KIEM_SQL, SQL_TOM_TAT_VI } from "./vi.ts";
 import { SQL_TRANG_THAI_SAO } from "./so-sao.ts";
 import { SQL_PHUT_DA_DUNG } from "./quy-gio.ts";
@@ -22,7 +22,7 @@ export async function napTongHopNha(fam: string, con: Hang[], tz: string, now: D
       `select c.id, d.*, v.* from children c
          left join lateral (select
             (select count(*)::int from submissions where child_id = c.id and trang_thai = 'cho_duyet') as nv_cho,
-            (select count(*)::int from requests where child_id = c.id and trang_thai = 'cho' and het_han > now() and loai <> 'cai_app') as yc_khac,
+            ${SQL_YC_KHAC("c.id")} as yc_khac,
             ${SQL_YC_CAI("c.id")} as yc_cai,
             (select count(*)::int from redemptions where child_id = c.id and trang_thai = 'giu') as phieu_cho,
             (select count(*)::int from submissions where child_id = c.id and trang_thai = 'duoc_duyet' and duyet_luc >= $2) as xong,

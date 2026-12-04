@@ -7,7 +7,7 @@ import { chiTietBaoVe, mucBaoVe, type May } from "./gia-dinh.ts";
 import { gioDiaPhuong } from "./gio.ts";
 import { dsChoYc } from "./yeu-cau.ts";
 import { choDuyet } from "./nhiem-vu.ts";
-import { allowlistHieuLuc, dsLuat, khoaAppXin, laAppAiiGrow, laCongCuHeThong, laTienTrinhNenWindows } from "./luat-app.ts";
+import { allowlistHieuLuc, dsLuat, laAppAiiGrow, laCongCuHeThong, laTienTrinhNenWindows } from "./luat-app.ts";
 import { tenAppDep } from "./ten-app.ts";
 import { trangThaiApp } from "./app-may.ts";
 import { mayMatMang, type MayMatMang } from "./may-mat-mang.ts";
@@ -83,25 +83,14 @@ export async function canDeY(fam: string, now = new Date(), san: { yc?: Awaited<
       luc: new Date(a.created_at).toISOString(), con: a.child_id, ...(a.device_id ? { may: a.device_id } : {}), so: 1, nut: "Xem", den: `/canh-bao/${a.id}` });
   }
   // #727: MỖI lời xin một dòng (cùng đơn vị với Chờ duyệt: lời xin) — số trên chuông, thẻ Trang chủ, chấm tab đều đếm cùng một thứ
-  // #962: Con xin CÙNG một app / trang web nhiều lần lúc đang chờ ⇒ một dòng «… · xin 2 lần» (Paint / mspaint.exe cùng khoá — khoaAppXin), giờ = lần mới nhất
-  const gopXin = new Map<string, { muc: MucCanDeY; lan: number; gio: string; tenCon: string }>();
+  // #962: Con xin CÙNG một app / trang web nhiều lần lúc đang chờ ⇒ dsChoYc đã gộp một dòng (lần mới nhất) kèm `so_lan` ⇒ «… · xin 2 lần»
   for (const r of yc) {
     const vay = r.loai !== "mo_web" && r.loai !== "cai_app" && r.loai !== "khac";
     const ten = r.loai === "mo_web" ? (r.gia_tri ?? "trang web") : tenAppDep(r.gia_tri, r.ten_app);
-    const luc = new Date(r.created_at).toISOString(), gio = hhmm(new Date(r.created_at), tz);
-    const khoa = (r.loai === "mo_web" || r.loai === "cai_app") && r.gia_tri ? `${r.child_id}|${r.loai === "mo_web" ? "web" : "app"}|${khoaAppXin(r.gia_tri)}` : null;
-    const cu = khoa ? gopXin.get(khoa) : undefined;
-    if (cu) {
-      cu.lan++;
-      if (luc > cu.muc.luc) { cu.muc.luc = luc; cu.gio = gio; }
-      cu.muc.phu = `${cu.tenCon} · ${cu.gio} · xin ${cu.lan} lần`;
-      continue;
-    }
-    const muc: MucCanDeY = { id: `con_xin:${r.id}`, loai: "con_xin", tieu: r.loai === "mo_web" ? `Xin mở ${ten}` : r.loai === "cai_app" ? `Xin mở ${ten}`
+    ds.push({ id: `con_xin:${r.id}`, loai: "con_xin", tieu: r.loai === "mo_web" ? `Xin mở ${ten}` : r.loai === "cai_app" ? `Xin mở ${ten}`
         : vay ? (r.phut ? `Xin vay ${r.phut} sao` : "Xin vay sao") : "Xin phép",
-      phu: `${r.ten_con} · ${gio}`, luc, con: r.child_id, so: 1, nut: "Trả lời", den: "/cho-duyet" };
-    if (khoa) gopXin.set(khoa, { muc, lan: 1, gio, tenCon: r.ten_con });
-    ds.push(muc);
+      phu: `${r.ten_con} · ${hhmm(new Date(r.created_at), tz)}${r.so_lan > 1 ? ` · xin ${r.so_lan} lần` : ""}`, luc: new Date(r.created_at).toISOString(), con: r.child_id,
+      so: 1, nut: "Trả lời", den: "/cho-duyet" });
   }
   for (const r of nv) {
     ds.push({ id: `nop_bai:${r.id}`, loai: "nop_bai", tieu: `${r.ten_con} nộp «${r.ten}»`, phu: hhmm(new Date(r.nop_luc), tz),

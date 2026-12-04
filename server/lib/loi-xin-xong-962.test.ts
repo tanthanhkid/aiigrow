@@ -41,6 +41,10 @@ test("xin Paint 2 lần ⇒ «Cần trả lời» một dòng «xin 2 lần», s
   assert.match(xin[0].phu, /xin 2 lần$/);
   assert.equal(c.soTab, 1);
   assert.equal(c.soChuong, 1);
+  const cho = await yc.dsChoYc(fam, sau(5));
+  assert.equal(cho.length, 1, "Chờ duyệt cũng một dòng — cùng số với chuông / tab");
+  assert.equal(cho[0].so_lan, 2);
+  assert.equal(cho[0].gia_tri, "mspaint.exe", "giữ lần xin mới nhất");
   // lời xin app khác vẫn là dòng riêng
   await yc.guiYeuCau(con, null, { loai: "cai_app", giaTri: "Minecraft", theoTen: true }, sau(4));
   assert.equal((await cdy.canDeY(fam, sau(5))).soTab, 2);

@@ -222,6 +222,26 @@ export async function xoaLuat(fam: string, b: { con?: string; muc: unknown }, t:
 /** #962: khoá gộp «cùng một app» của lời xin — Paint / mspaint.exe / MSPaint ⇒ cùng khoá (ten-than-thien › mucGop); trang web theo tên miền. */
 export const khoaAppXin = (v: unknown) => mucGop(chuanMuc(v)).replace(/\.exe$/, "");   // không bỏ ký tự: «Notepad++» ≠ notepad.exe
 
+/** #962: khoá gộp lời xin trùng — app / web cùng mục của cùng Con; lời xin khác ⇒ null (không gộp). */
+export const khoaGopXin = (r: { child_id?: string | null; loai: string; gia_tri?: string | null }) =>
+  (r.loai === "cai_app" || r.loai === "mo_web") && r.gia_tri ? `${r.child_id ?? ""}|${r.loai === "mo_web" ? "web" : "app"}|${khoaAppXin(r.gia_tri)}` : null;
+/** #962: Con xin cùng một app / web nhiều lần lúc đang chờ ⇒ MỘT lời xin (mới nhất) kèm `so_lan`. Giữ thứ tự của lần xin mới nhất trong nhóm. */
+export function gopLoiXinTrung<T extends { child_id?: string | null; loai: string; gia_tri?: string | null; created_at?: Date | string }>(ds: T[]): (T & { so_lan: number })[] {
+  const nhom = new Map<string, T & { so_lan: number }>();
+  const ra: (T & { so_lan: number })[] = [];
+  for (const r of ds) {
+    const k = khoaGopXin(r);
+    const cu = k ? nhom.get(k) : undefined;
+    if (!cu) { const x = { ...r, so_lan: 1 }; if (k) nhom.set(k, x); ra.push(x); continue; }
+    const n = cu.so_lan + 1;
+    if (r.created_at !== undefined && cu.created_at !== undefined && new Date(r.created_at) > new Date(cu.created_at)) {
+      const x = { ...r, so_lan: n };
+      ra[ra.indexOf(cu)] = x; nhom.set(k!, x);
+    } else cu.so_lan = n;
+  }
+  return ra;
+}
+
 /** #962: Ba Mẹ xử lý một app / trang web qua danh sách (thêm, đổi nhóm, mở tạm, bỏ — không qua màn lời xin) ⇒ các lời xin app / web ĐANG CHỜ
  *  của đúng mục đó (Con `con`; '' = mọi Con trong nhà) coi như đã xử lý: «Cần trả lời» / số trên tab hết đứng, Con thấy kết quả (đã thêm / mở tạm /
  *  chưa thêm). Khớp theo mục (kể cả tên miền con: m.youtube.com ⇐ youtube.com) hoặc theo tên app (`ten`, lời xin theo tên «Paint»).

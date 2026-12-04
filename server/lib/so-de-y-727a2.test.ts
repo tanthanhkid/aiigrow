@@ -22,7 +22,8 @@ test("tiêu đề Trang chủ = số thẻ = chuông = chấm tab, với lời x
   const cho = await yc.dsChoYc(fam);
   const c = await cdy.canDeY(fam);
   const the = c.ds.filter((x) => x.loai !== "nop_bai" && (!x.con || x.con === con));
-  assert.equal(cho.length, 3, "Chờ duyệt: 3 lời xin thật");
+  assert.equal(cho.length, 2, "Chờ duyệt: 2 dòng — solitaire xin 2 lần gộp một (#962)");
+  assert.equal(cho.find((x) => x.gia_tri === "solitaire.exe")?.so_lan, 2);
   assert.equal(c.soTheoCon[con], the.length, "số tiêu đề = số thẻ");
   assert.equal(c.soTheoCon[con], cho.length, "= số lời xin ở Chờ duyệt");
   assert.equal(c.soChuong, the.length, "= chuông");
