@@ -12,7 +12,7 @@ import { BONG, KHOI, MEN } from "@/lib/clay";
 import { DongQua } from "@/lib/dong-qua";
 import { DauMan, LienKet } from "@/lib/lan-dau";
 import { TheDs } from "@/lib/lan-dau-ds";
-import { tenVoucher, type NhomThuVien, type MauQua } from "@/lib/s3";
+import { khoaTenQua, tenVoucher, type NhomThuVien, type MauQua } from "@/lib/s3";
 import { layTl } from "@/lib/thiet-lap";
 import { docSoNguyen, loiSoNguyen, soNguyenGo } from "@/lib/so-nguyen";
 import { BangTruot, BaoLoi, ChoTai, Chu, F, IconNet, LopMen, M, Man, Nut, ONhap, useHoanTac, useLam, useTai } from "@/lib/ui";
@@ -20,7 +20,7 @@ import { ThanhBuoc5 } from "@/lib/ui-s3";
 import { dong, soCham } from "@/lib/voucher-lan-dau";
 
 type Tab = "tat_ca" | "ba_me_mua" | "qua_nha";
-type Qua = { id: string; ten: string; sao: number; mau: string | null; loai: string };
+type Qua = { id: string; ten: string; sao: number; mau: string | null; loai: string; bat?: boolean };
 const GOI_Y = ["Xem phim", "Chọn món tối", "Đi công viên", "Đồ chơi nhỏ"];
 const SAO = [50, 100, 200, 300];
 /** Mã mẫu thư viện ⇒ mã voucher của màn chi tiết (them-hn2754ce). */
@@ -41,7 +41,7 @@ export default function ObQua() {
   const { d, loi: loiTai, matMang, tai } = useTai(async () => {
     const [tv, q] = await Promise.all([bm.goi<{ nhom: NhomThuVien[] }>(`qua/thu-vien${con ? `?con=${encodeURIComponent(con)}` : ""}`),
       bm.goi<{ ds: Qua[] }>(`qua${con ? `?con=${encodeURIComponent(con)}` : ""}`)]);
-    return { nhom: tv.nhom, rieng: q.ds.filter((x) => !x.mau && x.loai !== "voucher") };
+    return { nhom: tv.nhom, rieng: q.ds.filter((x) => !x.mau && x.loai !== "voucher"), daCo: q.ds.filter((x) => x.bat !== false).map((x) => khoaTenQua(x.ten)) };
   });
   const [daXoa, setDaXoa] = useState<string[]>([]);
   const sang = () => router.push("/thiet-lap/gio");
@@ -82,7 +82,7 @@ export default function ObQua() {
               </TheDs>
             </Nhom>
           ) : null}
-          {tab === "qua_nha" ? <ThemQuaNha con={con} lam={lam} setLoi={setLoi} dangChay={dangChay} tai={tai} /> : null}
+          {tab === "qua_nha" ? <ThemQuaNha con={con} lam={lam} setLoi={setLoi} dangChay={dangChay} tai={tai} daCo={d?.daCo ?? []} /> : null}
           {tab !== "ba_me_mua" ? (
             <Nhom ic="nha" chu="Quà nhà" phu={tab === "qua_nha" ? `${dsNha.length + d.rieng.filter((q) => !daXoa.includes(q.id)).length} quà` : "không tốn tiền"}>
               <TheDs le>
@@ -138,7 +138,7 @@ function Nhom({ ic, chu, phu, children }: { ic: "the_qua" | "nha"; chu: string; 
 }
 
 /** Khung «Thêm quà nhà» (them-u60j9p7w): ô tên, 4 gợi ý, 4 mốc sao, nút ＋ vàng kim. */
-function ThemQuaNha({ con, lam, setLoi, dangChay, tai }: { con?: string; lam: (f: () => Promise<unknown>) => void; setLoi: (s: string | null) => void; dangChay: boolean; tai: () => unknown }) {
+function ThemQuaNha({ con, lam, setLoi, dangChay, tai, daCo }: { con?: string; lam: (f: () => Promise<unknown>) => void; setLoi: (s: string | null) => void; dangChay: boolean; tai: () => unknown; daCo: string[] }) {
   const [ten, setTen] = useState("");
   const [sao, setSao] = useState(100);
   const [nhap, setNhap] = useState(false);
@@ -162,11 +162,12 @@ function ThemQuaNha({ con, lam, setLoi, dangChay, tai }: { con?: string; lam: (f
       </View>
       <View style={{ borderRadius: 24, backgroundColor: M.the, padding: 16, gap: 10, ...KHOI.the }}>
         <View style={{ minHeight: 52, borderRadius: 26, backgroundColor: M.xamSoft, boxShadow: BONG.lom, justifyContent: "center", paddingHorizontal: 18 }}>
-          <TextInput value={ten} onChangeText={setTen} placeholder="Quà con muốn, ví dụ: Đi ăn kem" placeholderTextColor={M.chu3} maxLength={60} accessibilityLabel="Quà con muốn"
+          <TextInput value={ten} onChangeText={setTen} placeholder="Quà con muốn, ví dụ: Đi bơi cuối tuần" placeholderTextColor={M.chu3} maxLength={60} accessibilityLabel="Quà con muốn"
             style={{ fontFamily: F.dam, fontSize: 15.5, color: M.chu, paddingVertical: 10, outlineStyle: "none" } as never} />
         </View>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {GOI_Y.map((g) => <Pressable key={g} onPress={() => setTen(g)} accessibilityRole="button" style={chip(false)}><Chu kieu="rat" co={14}>{g}</Chu></Pressable>)}
+          {/* #964: gợi ý trùng tên quà đã có (máy chủ chặn trùng) thì ẩn */}
+          {GOI_Y.filter((g) => !daCo.includes(khoaTenQua(g))).map((g) => <Pressable key={g} onPress={() => setTen(g)} accessibilityRole="button" style={chip(false)}><Chu kieu="rat" co={14}>{g}</Chu></Pressable>)}
         </View>
         {/* Bàn them-u60j9p7w: 4 chip sao + ＋ vàng cùng hàng; «Tự chọn…» chip rộng ngay dưới (nhập số sao) */}
         <View style={{ flexDirection: "row", gap: 4, alignItems: "center" }} accessibilityRole="radiogroup">

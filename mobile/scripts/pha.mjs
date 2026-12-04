@@ -2640,7 +2640,10 @@ await kichBan("#964 Kiểm ô nhập: web IP không gợi ý, quà trùng tên, 
   await go("Số sao", "-5");
   xet(await doi("Số sao phải lớn hơn 0"), "«-5» ⇒ báo số phải lớn hơn 0 (không thành 5)");
   await go("Số sao", "101");
-  xet(await doi("Tối đa 100 sao"), "«101» ⇒ báo tối đa 100 sao (không thành 100)");
+  // dòng dưới bảng luôn có «Tối đa 100 sao mỗi ngày» ⇒ đếm: lỗi tại ô là lần xuất hiện thứ hai
+  let haiLan = false;
+  for (let t = 0; t < 6000 && !haiLan; t += 250) { haiLan = ((await chu()).match(/Tối đa 100 sao/g) ?? []).length >= 2; if (!haiLan) await sleep(250); }
+  xet(haiLan, "«101» ⇒ báo tối đa 100 sao tại ô (không thành 100)");
   xet(await doi(`Tặng ${KEN} 10 sao`), "số đang chọn giữ nguyên 10, không bị kẹp");
   // Trừ sao: lỗi máy chủ «trừ tối đa 48 sao» mất ngay khi sửa số
   kb["POST con/c1/diem"] = { status: 409, body: { error: "khong_du_diem", message: `${KEN} chỉ còn 48 sao — trừ tối đa 48 sao` } };
