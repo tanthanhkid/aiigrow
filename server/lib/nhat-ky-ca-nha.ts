@@ -17,11 +17,25 @@ const XIN: Record<string, string> = { vay_sao: "vay sao", them_gio: "thêm giờ
 const LOAI_NHAT_KY = ["gui_yeu_cau", "dong_y_yeu_cau", "tu_choi_yeu_cau", "cho_vay", "tang_sao", "hoan_tac_vay", "them_gio", "hoan_tac_them_gio", "doi_sao_lay_gio", "nop_nhiem_vu",
   "duyet_nhiem_vu", "tu_duyet_nhiem_vu", "tu_choi_nhiem_vu", "can_bo_sung", "lam_lai_nhiem_vu", "hoan_tac_duyet", "giao_nhiem_vu", "doi_qua", "xac_nhan_qua",
   "huy_qua", "doi_che_do_chan", "cho_phep_app", "doi_luat_web", "dat_luat_app", "doi_gio_choi", "doi_lich", "khoa_ngay", "mo_lai", "dat_pin", "go_may", "doi_ten_may",
-  "khoa_may", "mo_khoa_may", "xoa_con", "bo_qua_yeu_cau", "them_vao_danh_sach", "doi_nhom_danh_sach", "bo_khoi_danh_sach"];
+  "khoa_may", "mo_khoa_may", "xoa_con", "bo_qua_yeu_cau", "them_vao_danh_sach", "doi_nhom_danh_sach", "bo_khoi_danh_sach",
+  // #961: đổi giờ chơi, cộng/trừ sao tay, sửa/xoá việc, thêm/xoá quà, thêm con
+  "dat_gioi_han_choi", "dieu_chinh_diem", "sua_nhiem_vu", "xoa_nhiem_vu", "tao_qua", "them_qua", "xoa_qua", "tao_con"];
 /** Sự kiện do Con / Grow tự làm — mọi loại khác trong nhật ký là việc của người lớn. */
 const LOAI_CON_LAM = new Set(["gui_yeu_cau", "doi_sao_lay_gio", "nop_nhiem_vu", "tu_duyet_nhiem_vu", "doi_qua"]);
 const s = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
 const n = (v: unknown) => (typeof v === "number" ? v : Number(v) || 0);
+/** #961: giới hạn giờ chơi (0 = không giới hạn) → chữ; «45 → 10 phút» khi biết số cũ. */
+const GH_CHU: [string, string][] = [["gh_ngay_thuong", "T2–T6"], ["gh_cuoi_tuan", "T7, CN"], ["gh_moi_luot", "Mỗi lượt"]];
+const phutGh = (v: unknown) => (n(v) > 0 ? `${n(v)} phút` : "Không giới hạn");
+export function moTaDoiGioChoi(ct: Record<string, unknown>): string {
+  const cu = ct.cu && typeof ct.cu === "object" ? (ct.cu as Record<string, unknown>) : null;
+  return GH_CHU.filter(([k]) => ct[k] !== undefined).map(([k, chu]) => {
+    const moi = phutGh(ct[k]);
+    if (!cu || cu[k] === undefined) return `${chu} ${moi}`;
+    const truoc = phutGh(cu[k]);
+    return n(cu[k]) > 0 && n(ct[k]) > 0 ? `${chu} ${n(cu[k])} → ${moi}` : `${chu} ${truoc} → ${moi}`;
+  }).join(" · ");
+}
 
 /** Một sự kiện → câu hiển thị; null = không hiện trong nhật ký. `ai` = tên người lớn làm (null = con / Grow tự làm). */
 export function cauSuKien(loai: string, ct: Record<string, unknown>, ai: string | null):
@@ -71,7 +85,8 @@ export function cauSuKien(loai: string, ct: Record<string, unknown>, ai: string 
     case "giao_nhiem_vu": return { tieu: `${nguoi} giao «${s(ct.ten)}»`, nhan: null, kieu: "thuong" };
     case "doi_qua": return { tieu: `Đổi quà «${s(ct.ten)}»`, nhan: `−${n(ct.diem)}`, kieu: "thuong" };
     case "xac_nhan_qua": return { tieu: `${nguoi} trao quà`, nhan: null, kieu: "tot", phu: s(ct.ten) };
-    case "huy_qua": { const h = n(ct.hoan) - n(ct.go_vay); return { tieu: `${nguoi} huỷ quà «${s(ct.ten)}»`, nhan: h > 0 ? `+${h}` : null, kieu: "thuong" }; }   // #947: trừ phần ứng đã gỡ
+    case "huy_qua": if (ct.gop_xoa) return null;   // #961: xoá quà riêng một Con còn phiếu giữ ⇒ một dòng «xoá quà» (đã ghi số sao hoàn)
+    { const h = n(ct.hoan) - n(ct.go_vay); return { tieu: `${nguoi} huỷ quà «${s(ct.ten)}»`, nhan: h > 0 ? `+${h}` : null, kieu: "thuong" }; }   // #947: trừ phần ứng đã gỡ
     case "doi_che_do_chan": return { tieu: `${nguoi} bật «${tenCheDo(ct.sang)}»`, nhan: null, kieu: "thuong" };
     case "cho_phep_app": { const a = Array.isArray(ct.app) ? ct.app.length : 0; return { tieu: `${nguoi} cho dùng ${a} app`, nhan: null, kieu: "thuong" }; }
     case "doi_luat_web": return { tieu: `${nguoi} đổi trang ${s(ct.muc)}`, nhan: null, kieu: "thuong" };
@@ -79,6 +94,22 @@ export function cauSuKien(loai: string, ct: Record<string, unknown>, ai: string 
     case "dat_luat_app": return { tieu: ct.loai === "chan" ? `${nguoi} bỏ ${s(ct.muc)} khỏi danh sách` : `${nguoi} đổi app ${s(ct.muc)}`,
       nhan: ct.loai === "giai_tri" || ct.loai === "tinh_phut" ? TEN_NHOM_DS.tinh_phut : ct.loai === "hoc" || ct.loai === "cho_phep" || ct.loai === "khong_tinh_phut" ? TEN_NHOM_DS.khong_tinh_phut : null, kieu: "thuong" };
     case "doi_gio_choi": return { tieu: `${nguoi} đổi giờ chơi`, nhan: null, kieu: "thuong" };
+    // #961: «Mẹ Lan đổi giờ chơi · T2–T6 45 → 10 phút»
+    // sự kiện trước #961 (không có `cu`) ghi cả lần Lưu không đổi gì ⇒ không hiện
+    case "dat_gioi_han_choi": return !ct.cu ? null : { tieu: `${nguoi} đổi giờ chơi`, nhan: null, kieu: "thuong", phu: moTaDoiGioChoi(ct) || undefined };
+    case "dieu_chinh_diem": { const d = n(ct.delta); return d < 0
+      ? { tieu: `${nguoi} trừ ${soVN(-d)} sao`, nhan: "Trừ sao", kieu: "xau", phu: s(ct.ly_do) || undefined }
+      : { tieu: `${nguoi} cộng ${soVN(d)} sao`, nhan: null, kieu: "thuong", phu: s(ct.ly_do) || undefined }; }
+    case "sua_nhiem_vu": return ct.khoi_phuc ? { tieu: `${nguoi} khôi phục việc «${s(ct.ten)}»`, nhan: null, kieu: "thuong" } : { tieu: ct.ten_cu ? `${nguoi} đổi tên việc «${s(ct.ten_cu)}» thành «${s(ct.ten)}»` : `${nguoi} sửa việc «${s(ct.ten)}»`, nhan: null, kieu: "thuong",
+      phu: ct.diem_cu !== undefined ? `${n(ct.diem_cu)} → ${n(ct.diem)} sao` : undefined };
+    case "xoa_nhiem_vu": return { tieu: `${nguoi} xoá việc «${s(ct.ten)}»`, nhan: null, kieu: "thuong" };
+    case "tao_qua": return { tieu: `${nguoi} thêm quà «${s(ct.ten)}»`, nhan: null, kieu: "thuong", phu: ct.diem !== undefined ? `${n(ct.diem)} sao` : undefined };
+    case "them_qua": { const ten = Array.isArray(ct.ten) ? (ct.ten as unknown[]).map(s).filter(Boolean) : [];
+      return { tieu: n(ct.so) === 1 && ten.length === 1 ? `${nguoi} thêm quà «${ten[0]}»` : `${nguoi} thêm ${n(ct.so)} quà`, nhan: null, kieu: "thuong" }; }
+    case "xoa_qua": return { tieu: `${nguoi} xoá quà «${s(ct.ten)}»`, nhan: null, kieu: "thuong",
+      phu: ct.gop && n(ct.hoanSao) ? `hoàn ${soVN(ct.hoanSao)} sao cho con` : undefined };   // quà nhiều Con: số sao hoàn ở dòng huỷ từng phiếu
+    case "tao_con": return { tieu: `${nguoi} thêm hồ sơ ${s(ct.ten) || "một bé"}`, nhan: null, kieu: "thuong",
+      phu: n(ct.sao_khoi_dau) ? `tặng ${soVN(ct.sao_khoi_dau)} sao khởi đầu` : undefined };
     case "doi_lich": return null;     // giờ ngủ / giờ học đã bỏ (#258)
     case "khoa_ngay": return ct.hoanTac ? null : { tieu: `${nguoi} khoá máy`, nhan: null, kieu: "thuong" };
     case "mo_lai": return { tieu: `${nguoi} mở lại máy`, nhan: null, kieu: "thuong" };

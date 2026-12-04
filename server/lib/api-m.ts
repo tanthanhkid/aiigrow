@@ -345,7 +345,7 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
     if (d === "nhiem-vu" && get) return json({ ds: await q(`select * from tasks where family_id = $1 order by created_at`, [fam]) });
     if (d === "nhiem-vu" && post) return json({ id: await nv.taoNv(fam, b, bm.id) });
     if (d === "nhiem-vu/mau" && post) return json({ taoMoi: await nv.apDungMau(fam, b.nhom === "teen" ? "teen" : "nhi") });
-    if (p[0] === "nhiem-vu" && p[1] && p.length === 2 && post) { await nv.suaNv(fam, p[1], b); return json({ ok: true }); }
+    if (p[0] === "nhiem-vu" && p[1] && p.length === 2 && post) { await nv.suaNv(fam, p[1], b, undefined, bm.id); return json({ ok: true }); }
 
     if (d === "cho-duyet" && get) { await nv.xuLyQuaHan(fam); }   // màn «Chờ duyệt»: Ba Mẹ chủ động mở ⇒ xử lý quá hạn như trước (GET gia-dinh thì không — #561)
     if (d === "cho-duyet" && get) return json({ nhiemVu: await nv.choDuyet(fam), yeuCau: await yc.dsChoYc(fam), phieu: await pt.dsPhieuCho(fam), tuDong: await nv.tuDongHomNay(fam) });
