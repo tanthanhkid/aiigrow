@@ -24,11 +24,21 @@ export type PinCon = { coPin: boolean; pin?: string | null; pinDatLuc?: string |
 export type MucCanDeY = { id: string; loai: "mat_mang" | "quen_pin" | "canh_bao" | "con_xin" | "nop_bai" | "chua_bao_ve" | string; tieu: string; phu: string;
   luc: string; con: string | null; may?: string; so: number; nut: string; den: string };
 
+/** #964: khoá so tên quà — không phân biệt hoa thường, bỏ mọi dấu cách. Cùng luật máy chủ (qua-bang-gia.ts › khoaTenQua). */
+export const khoaTenQua = (t: string) => t.normalize("NFC").toLowerCase().replace(/\s+/g, "");
+
 // ---------------------------------------------------------------- PIN 4 số (L13)
 
 /** Chỉ giữ chữ số, tối đa 4. */
 export const locPin = (s: string) => s.replace(/\D/g, "").slice(0, 4);
 export const pinHop = (pin: string) => /^\d{4}$/.test(pin);
+/** #964: PIN dễ đoán — 4 số giống nhau (0000, 1111…) hoặc 4 số liền nhau tăng / giảm (1234, 0123, 4321…). Cùng luật máy chủ (pin-ma.ts › pinDeDoan). */
+export const pinDeDoan = (pin: string) => {
+  if (!pinHop(pin)) return false;
+  const d = [...pin].map(Number), b = d[1] - d[0];
+  return Math.abs(b) <= 1 && d.every((x, i) => i === 0 || x - d[i - 1] === b);
+};
+export const LOI_PIN_DE_DOAN = "PIN này dễ đoán (như 1234, 0000) — chọn 4 số khác.";
 
 /**
  * Kiểm PIN ở form Thêm con / Đặt PIN: bỏ trống = chưa đặt (hợp lệ — máy chủ cho «chưa có PIN»). Trả câu lỗi hoặc null.
@@ -37,6 +47,7 @@ export const pinHop = (pin: string) => /^\d{4}$/.test(pin);
 export function kiemPin(pin: string, lai: string | null, namSinh?: number | null): string | null {
   if (!pin && !lai) return null;
   if (!pinHop(pin)) return "PIN cần đủ 4 số.";
+  if (pinDeDoan(pin)) return LOI_PIN_DE_DOAN;
   if (namSinh && String(namSinh) === pin) return "Đừng dùng năm sinh làm PIN — dễ đoán.";
   if (lai !== null && lai !== pin) return lai.length < 4 ? "Nhập lại PIN cho đủ 4 số." : "Hai lần nhập PIN chưa khớp.";
   return null;

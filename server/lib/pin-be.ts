@@ -16,7 +16,7 @@ import { conCua, type May } from "./gia-dinh.ts";
 import { biMatOfflineMay } from "./tuan-thu.ts";
 import { kiemMaOfflinePhut } from "./ma-offline.ts";
 import { coNoi, conNoiMay, idConMay, ketThucPhienTrenMay, laMotCon } from "./may-nhieu-con.ts";
-import { giaiPin, maHoaPin } from "./pin-ma.ts";
+import { giaiPin, LOI_PIN_DE_DOAN, maHoaPin, pinDeDoan } from "./pin-ma.ts";
 
 const PIN_SAI_TOI_DA = 5;
 const PIN_CHO_GIAY = 15;
@@ -34,6 +34,7 @@ class LoiPin extends LoiNghiepVu {
 function pinHopLe(v: unknown): string {
   const s = String(v ?? "").trim();
   if (!/^\d{4}$/.test(s)) throw new LoiNghiepVu("pin_sai_dang", "PIN gồm đúng 4 chữ số");
+  if (pinDeDoan(s)) throw new LoiNghiepVu("pin_de_doan", LOI_PIN_DE_DOAN);
   return s;
 }
 

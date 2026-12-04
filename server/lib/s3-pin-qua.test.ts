@@ -59,11 +59,19 @@ test("L13 Ba Mẹ: đặt PIN lúc Thêm con, xem / đặt lại ở Hồ sơ; s
   assert.ok(xem.pinDatLuc);
   assert.equal((await m(tokBm, `con/${anh}/pin`, { pin: "12a4" })).body.error, "pin_sai_dang");
   assert.equal((await m(tokBm, "con", { ten: "Khang", pin: "123" })).body.error, "pin_sai_dang");
+  // #964: PIN dễ đoán (4 số giống nhau / liền nhau tăng-giảm) bị từ chối kèm lý do — cả đặt lại lẫn Thêm con
+  for (const pin of ["1234", "0000", "1111", "9876", "0123"]) {
+    const r = (await m(tokBm, `con/${anh}/pin`, { pin })).body;
+    assert.equal(r.error, "pin_de_doan", pin);
+    assert.match(r.message, /dễ đoán/);
+  }
+  assert.equal((await m(tokBm, "con", { ten: "Khang", pin: "4321" })).body.error, "pin_de_doan");
+  assert.equal((await m(tokBm, `con/${anh}/pin`)).body.pin, "4821", "PIN cũ giữ nguyên khi bị từ chối");
   const dat = (await m(tokBm, `con/${minh}/pin`, { pin: "0707" })).body;
   assert.deepEqual([dat.coPin, dat.ten], [true, "Bảo Minh"]);
   assert.equal((await m(tokBm, `con/${minh}/pin`)).body.pin, "0707");
   const tg = await taoPhien(await taoBaMe(fam, "Bà", "trong_giup"));
-  assert.equal((await m(tg, `con/${minh}/pin`, { pin: "1111" })).status, 403);
+  assert.equal((await m(tg, `con/${minh}/pin`, { pin: "1357" })).status, 403);
   assert.equal((await m(tg, `con/${minh}/pin`)).body.pin, "0707", "Người trông giúp vẫn xem được");
   // bỏ PIN ⇒ bé chọn tên vào thẳng
   assert.equal((await m(tokBm, `con/${minh}/pin`, { pin: null })).body.coPin, false);
@@ -137,11 +145,11 @@ test("L13 máy riêng vào thẳng không PIN (#267); agent cũ chọn tên (cho
   let c = (await m(tokBm, "can-de-y")).body;
   const muc = c.ds.find((x: any) => x.loai === "quen_pin");
   assert.ok(muc && /Bảo Anh quên PIN/.test(muc.tieu) && muc.den === `/ho-so/${anh}/pin`);
-  await m(tokBm, `con/${anh}/pin`, { pin: "5555" });
+  await m(tokBm, `con/${anh}/pin`, { pin: "5926" });
   c = (await m(tokBm, "can-de-y")).body;
   assert.ok(!c.ds.some((x: any) => x.loai === "quen_pin"), "đặt PIN mới ⇒ mục quên PIN xong");
   assert.equal((await dv(chung.tok, "dang-nhap-be", { con: anh, pin: "4821" })).body.error, "pin_sai");
-  assert.ok((await dv(chung.tok, "dang-nhap-be", { con: anh, pin: "5555" })).body.phienCon);
+  assert.ok((await dv(chung.tok, "dang-nhap-be", { con: anh, pin: "5926" })).body.phienCon);
   void fam;
 });
 
@@ -274,6 +282,28 @@ test("L14 thư viện (14/11: Ba Mẹ mua · Quà nhà) + «Đã có»; thêm t�
   const sua = (await m(tokBm, `qua/${id}`, { sao: 280, toiDaThang: 2, chiCuoiTuan: true, hinh: "aiicafe" })).body.qua;
   assert.deepEqual([sua.sao, sua.toiDaThang, sua.chiCuoiTuan, sua.hinh, sua.apCho], [280, 2, true, "aiicafe", [anh]]);
   assert.equal((await m(tokBm, `qua/${id}`, { apCho: ["khong-co"] })).status, 404);
+});
+
+test("#964 tự đặt quà trùng tên (không phân biệt hoa thường, dấu cách) ⇒ 409 qua_trung_ten kèm câu rõ; khác con / quà đã cất thì không tính", async () => {
+  const { tokBm, anh, minh } = await nha();
+  const kem = (await m(tokBm, "qua")).body.ds.find((x: any) => x.ten === "Đi ăn kem");
+  const trung = await m(tokBm, "qua", { ten: "  đi ĂN   kem ", sao: 80 });
+  assert.deepEqual([trung.status, trung.body.error], [409, "qua_trung_ten"]);
+  assert.match(trung.body.message, /Đã có quà «Đi ăn kem»/);
+  const lon = (await m(tokBm, "qua", { ten: "Đi ăn kem lớn", sao: 120 })).body.id as string;
+  assert.ok(lon);
+  // đổi tên quà khác sang tên đã có ⇒ chặn; sửa giá giữ tên ⇒ được
+  assert.equal((await m(tokBm, `qua/${lon}`, { ten: "Đi ăn  KEM" })).body.error, "qua_trung_ten");
+  assert.equal((await m(tokBm, `qua/${lon}`, { ten: "Đi ăn kem lớn", sao: 130 })).body.qua.sao, 130);
+  // áp riêng cho hai con khác nhau ⇒ không trùng; áp cho cả nhà ⇒ trùng
+  assert.ok((await m(tokBm, "qua", { ten: "Đọc truyện", sao: 30, apCho: [anh] })).body.id);
+  assert.ok((await m(tokBm, "qua", { ten: "đọc truyện", sao: 30, apCho: [minh] })).body.id);
+  assert.equal((await m(tokBm, "qua", { ten: "ĐỌC TRUYỆN", sao: 30 })).body.error, "qua_trung_ten");
+  // quà đã cất không tính; bật lại khi đã có quà cùng tên ⇒ chặn
+  await m(tokBm, `qua/${kem.id}`, { bat: false });
+  const moi = (await m(tokBm, "qua", { ten: "Đi ăn kem", sao: 90 })).body.id;
+  assert.ok(moi, "quà cũ đã cất ⇒ tạo lại cùng tên được");
+  assert.equal((await m(tokBm, `qua/${kem.id}`, { bat: true })).body.error, "qua_trung_ten");
 });
 
 test("L13 khoá PIN chịu được gửi song song: 20 lượt cùng lúc chỉ 5 lượt được so", async () => {

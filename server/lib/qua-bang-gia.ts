@@ -246,10 +246,24 @@ export async function luuQuaMacDinh(fam: string, b: { chon?: unknown; con?: unkn
   return dsQua(fam, con);
 }
 
+/** #964: khoá so tên quà — không phân biệt hoa thường, bỏ mọi dấu cách («Đi  ăn KEM» = «đi ăn kem»). */
+export const khoaTenQua = (t: string) => t.normalize("NFC").toLowerCase().replace(/\s+/g, "");
+
+/** #964: chặn quà trùng tên với quà đang bật cho cùng Con (áp cho cả nhà = trùng với mọi Con). `boId` = quà đang sửa (không so với chính nó). */
+async function chanTrungTen(fam: string, ten: unknown, apCho: string[] | null, boId?: string) {
+  const k = khoaTenQua(String(ten ?? "").trim().slice(0, 60));
+  if (!k) return;
+  const co = await q<{ id: string; ten: string; ap_cho: string[] | null }>(
+    `select id, ten, ap_cho from rewards where family_id = $1 and bat and ($2::text is null or id <> $2)`, [fam, boId ?? null]);
+  const trung = co.find((x) => khoaTenQua(x.ten) === k && (!apCho || !x.ap_cho || x.ap_cho.some((c) => apCho.includes(c))));
+  if (trung) throw new LoiNghiepVu("qua_trung_ten", `Đã có quà «${trung.ten}» — đặt tên khác nhé`, 409);
+}
+
 /** Ba Mẹ tạo quà riêng («Tự đặt quà riêng») — voucher AiiCafe được tạo lại (06/11). */
 export async function taoQuaRieng(fam: string, b: Record<string, unknown>, nguoi?: string | null) {
   const v = thanQua(b);
   const apCho = await apChoVao(fam, v.ap_cho);
+  await chanTrungTen(fam, v.ten, apCho);
   return tx(async (t) => {
     const id = await pt.taoQua(fam, { ...v, ap_cho: apCho }, { t });
     // #961: nhật ký cả nhà «Mẹ Lan thêm quà «Đi ăn kem»» (áp cho đúng một Con ⇒ kèm tên Con) — cùng giao dịch với quà
@@ -263,6 +277,15 @@ export async function taoQuaRieng(fam: string, b: Record<string, unknown>, nguoi
 export async function suaQuaS3(fam: string, id: string, b: Record<string, unknown>) {
   const v = thanQua(b);
   if (v.ap_cho !== undefined) v.ap_cho = await apChoVao(fam, v.ap_cho);
+  // #964: đổi tên / áp cho ⇒ không trùng tên quà khác (quà đang cất không tính)
+  const cu = await one<{ ten: string; ap_cho: string[] | null; bat: boolean }>(`select ten, ap_cho, bat from rewards where id = $1 and family_id = $2`, [id, fam]);
+  // chỉ kiểm khi tên / áp cho thật sự đổi hoặc quà cất được bật lại — quà trùng có từ trước vẫn sửa giá, hình… được
+  if (cu) {
+    const ten = v.ten !== undefined ? String(v.ten) : cu.ten, ap = v.ap_cho !== undefined ? v.ap_cho as string[] | null : cu.ap_cho;
+    const bat = v.bat === undefined ? cu.bat : v.bat === true;
+    const doi = khoaTenQua(ten.trim()) !== khoaTenQua(cu.ten) || JSON.stringify([...(ap ?? [])].sort()) !== JSON.stringify([...(cu.ap_cho ?? [])].sort()) || (bat && !cu.bat);
+    if (bat && doi) await chanTrungTen(fam, ten, ap, id);
+  }
   await pt.suaQua(fam, id, v);
   const x = await one<pt.Qua>(`select * from rewards where id = $1`, [id]);
   return quaRa(x!);

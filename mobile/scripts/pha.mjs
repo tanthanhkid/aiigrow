@@ -2607,6 +2607,59 @@ await kichBan("#502 Tặng sao: chưa ghi lý do thì chưa tặng được; tab
   xet(await doi(`Cho ${KEN} vay sao`), "sang tab Cho vay");
 });
 
+await kichBan("#964 Kiểm ô nhập: web IP không gợi ý, quà trùng tên, PIN dễ đoán, tặng sao âm / quá trần, lỗi trừ sao tự mất", async () => {
+  // web: 192.168.1.1 (modem) không thành gợi ý, nói rõ vì sao
+  await di("/web/them?con=c1");
+  await doi(`Thêm web cho ${KEN}`);
+  await go("Địa chỉ trang web", "192.168.1.1");
+  xet(await doi("Đây là địa chỉ trong mạng nhà"), "gõ IP ⇒ báo địa chỉ mạng nhà, không phải trang web");
+  xet(!(await js(`!!document.querySelector('[role="checkbox"]')`)), "IP không thành dòng gợi ý để thêm");
+  // quà: trùng tên quà đã có (khác hoa thường, dấu cách) ⇒ lỗi tại ô, nút Lưu tắt
+  await di("/vi/qua-sua");
+  await doi("Tự đặt quà riêng");
+  await go("Tên quà", "  KEM ");
+  xet(await doi("Đã có quà «Kem» — đặt tên khác nhé"), "«  KEM » trùng «Kem» ⇒ báo tại ô");
+  nhatKy.length = 0;
+  await bam("Lưu quà KEM");
+  await sleep(500);
+  xet(!nhatKy.some((x) => x.d === "qua" && x.m === "POST"), "trùng tên ⇒ không gửi máy chủ");
+  // PIN dễ đoán ⇒ từ chối kèm lý do
+  kb["GET con/c1/pin"] = { coPin: true, pin: "2581", pinDatLuc: luc(60 * 24 * 11), ten: KEN };
+  await di("/ho-so/c1/pin");
+  await doi("Lưu PIN mới");
+  await go("Mã PIN vào máy", "1234");
+  xet(await doi("PIN này dễ đoán (như 1234, 0000) — chọn 4 số khác."), "PIN 1234 ⇒ báo dễ đoán");
+  await go("Mã PIN vào máy", "0000");
+  xet(await doi("PIN này dễ đoán"), "PIN 0000 ⇒ báo dễ đoán");
+  // Tặng sao «Tự nhập…»: -5 / 101 báo lỗi tại ô, không tự đổi
+  await di("/vi/c1");
+  await doi("Tặng sao"); await bam("Tặng sao");
+  await doi(`Tặng sao cho ${KEN}`);
+  await bam("Tự nhập…");
+  await doi("Chọn");
+  await go("Số sao", "-5");
+  xet(await doi("Số sao phải lớn hơn 0"), "«-5» ⇒ báo số phải lớn hơn 0 (không thành 5)");
+  await go("Số sao", "101");
+  // dòng dưới bảng luôn có «Tối đa 100 sao mỗi ngày» ⇒ đếm: lỗi tại ô là lần xuất hiện thứ hai
+  let haiLan = false;
+  for (let t = 0; t < 6000 && !haiLan; t += 250) { haiLan = ((await chu()).match(/Tối đa 100 sao/g) ?? []).length >= 2; if (!haiLan) await sleep(250); }
+  xet(haiLan, "«101» ⇒ báo tối đa 100 sao tại ô (không thành 100)");
+  xet(await doi(`Tặng ${KEN} 10 sao`), "số đang chọn giữ nguyên 10, không bị kẹp");
+  // Trừ sao: lỗi máy chủ «trừ tối đa 48 sao» mất ngay khi sửa số
+  kb["POST con/c1/diem"] = { status: 409, body: { error: "khong_du_diem", message: `${KEN} chỉ còn 48 sao — trừ tối đa 48 sao` } };
+  await di("/vi/c1");
+  await doi("± Điều chỉnh"); await bam("± Điều chỉnh");
+  await doi(`Điều chỉnh sao của ${KEN}`);
+  await bam("Trừ sao");
+  await go("Số sao", "60"); await go("Lý do", "Nói dối");
+  await sleep(300);
+  await bam("Trừ 60 sao");
+  xet(await doi("trừ tối đa 48 sao"), "trừ quá số sao ⇒ máy chủ báo trừ tối đa 48");
+  await go("Số sao", "40");
+  await sleep(400);
+  xet(!(await chu()).includes("trừ tối đa 48 sao"), "sửa về số hợp lệ ⇒ dòng lỗi mất ngay");
+});
+
 await kichBan("#502 Thêm quà (Hằng ngày): Ba Mẹ mua có +/− «Đang có: N», Hết ⇒ Mua thêm; gửi soLuong", async () => {
   const tv = coBan["GET qua/thu-vien"].nhom.map((n) => ({ ...n, ds: n.ds.map((x) => (x.ma === "aiicafe_20k" ? { ...x, daCo: true, dem: true, dangCo: 1, het: false }
     : x.ma === "lego" ? { ...x, daCo: true, dem: true, dangCo: 0, het: true } : x)) }));

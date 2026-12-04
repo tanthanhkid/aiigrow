@@ -15,7 +15,7 @@ const loi = async (p: Promise<unknown>, ma: string) => assert.rejects(p, (e: { m
 test("tạo hồ sơ Con: đề xuất Nhí/Teen theo tuổi, nhiều Con mỗi gia đình; PIN 4 số lưu (06/11 L13); Con mới «Chặn app & web»", async () => {
   const { fam } = await taoNha();
   const nam = new Date().getFullYear();
-  const ken = await g.taoCon(fam, { ten: "Ken", namSinh: nam - 9, pin: "1234" });
+  const ken = await g.taoCon(fam, { ten: "Ken", namSinh: nam - 9, pin: "2580" });
   const bill = await g.taoCon(fam, { ten: "Bill", namSinh: nam - 13 });
   const ds = await g.dsCon(fam);
   assert.deepEqual(ds.map((c) => [c.ten, c.nhom]), [["Ken", "nhi"], ["Bill", "teen"]]);
@@ -23,8 +23,8 @@ test("tạo hồ sơ Con: đề xuất Nhí/Teen theo tuổi, nhiều Con mỗi 
   await loi(g.taoCon(fam, { ten: "X", pin: "12" }), "pin_sai_dang");
   const x = await g.taoCon(fam, { ten: "X" });
   const pinKen = (await q<{ pin_ma: string }>(`select pin_ma from children where id = $1`, [ken]))[0].pin_ma;
-  assert.ok(pinKen.startsWith("p1.") && !pinKen.includes("1234"), "#555: PIN lưu bản mã, không lưu rõ");
-  assert.equal((await import("./pin-ma.ts")).giaiPin(ken, pinKen), "1234");
+  assert.ok(pinKen.startsWith("p1.") && !pinKen.includes("2580"), "#555: PIN lưu bản mã, không lưu rõ");
+  assert.equal((await import("./pin-ma.ts")).giaiPin(ken, pinKen), "2580");
   assert.equal((await q<{ pin_ma: string | null; che_do_chan: string }>(`select pin_ma, che_do_chan from children where id = $1`, [x]))[0].che_do_chan, "theo_danh_sach", "#262: Con mới ở Theo danh sách");
   await loi(g.suaCon(fam, x, { pin: "9" }), "pin_sai_dang");
   await g.suaCon(fam, x, { pin: "0912" });

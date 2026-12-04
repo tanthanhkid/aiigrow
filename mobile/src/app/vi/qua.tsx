@@ -12,7 +12,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, TextInput, View } from "react-native";
 import { bm, type GiaDinh } from "@/lib/api";
 import { CAU_TRONG_GIUP, quyenToi } from "@/lib/hang-ngay";
-import { icQua, tenVoucher, type NhomThuVien, type QuaS3 } from "@/lib/s3";
+import { icQua, khoaTenQua, tenVoucher, type NhomThuVien, type QuaS3 } from "@/lib/s3";
 import { veHoac } from "@/lib/ui-bm3";
 import { BaoLoi, baoKhiVe, ChoTai, Chips, ChonMot, Chu, Dong, F, Icon3D, IconNet, M, Man, NhanMen, Nhom, Nut, The, tien, useHoanTac, useLam, useTai, type TenIcon } from "@/lib/ui";
 import { GiaSao, OHinhQua } from "@/lib/ui-s3";
@@ -142,7 +142,7 @@ function QuaCon({ c, coCon, dsCon, baMe, quyVoucher, doiCon, tabDau }: { c: Con 
                   <TextInput value={ten} onChangeText={setTen} placeholder="Ví dụ: Đi ăn kem" placeholderTextColor={M.chu3} maxLength={60} accessibilityLabel="Quà con muốn"
                     style={{ flex: 1, minHeight: 50, borderRadius: 25, paddingHorizontal: 18, backgroundColor: M.xamSoft, boxShadow: BONG.lom, fontFamily: F.dam7, fontSize: 16, color: M.chu }} />
                 </View>
-                <Chips ds={GOI_Y.map((x) => ({ gia: x, chu: x }))} chon={GOI_Y.includes(ten.trim()) ? [ten.trim()] : []} doi={setTen} />
+                <Chips ds={GOI_Y.filter((x) => !(q.d?.qua ?? []).some((y) => y.bat && khoaTenQua(y.ten) === khoaTenQua(x))).map((x) => ({ gia: x, chu: x }))} chon={GOI_Y.includes(ten.trim()) ? [ten.trim()] : []} doi={setTen} />
                 <Chu kieu="rat" co={14} style={{ paddingHorizontal: 4, marginTop: 4 }}>Con đổi bằng</Chu>
                 <ChonSao muc={SO_SAO} gia={sao} doi={setSao} st={st} />
                 <BaoLoi loi={loiLam} />

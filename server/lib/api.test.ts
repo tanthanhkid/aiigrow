@@ -96,8 +96,8 @@ test("cách ly: Ba Mẹ nhà khác không xem/duyệt được Con nhà này; to
 
 test("máy dùng chung (L5 không PIN): Con chọn tên rồi mới mở phiên / gửi yêu cầu; Con nhà khác không vào được", async () => {
   const bm = await dangKy("0911000004", "Ba Tú");
-  const an = (await m("con", { tok: bm, body: { ten: "An", pin: "1111" } })).body.id;
-  await m("con", { tok: bm, body: { ten: "Bin", pin: "2222" } });
+  const an = (await m("con", { tok: bm, body: { ten: "An", pin: "1357" } })).body.id;
+  await m("con", { tok: bm, body: { ten: "Bin", pin: "2468" } });
   const may = (await dv("ghep", { body: { ma: (await m("ma-ghep", { tok: bm, body: { nen: "windows" } })).body.ma, nen: "windows", tenMay: "Máy chung" } })).body.token;
   assert.equal((await dv("ho-so", { tok: may, body: {} })).body.con.length, 2);
   assert.equal((await dv("dong-bo", { tok: may, body: {} })).body.canChonCon, true);

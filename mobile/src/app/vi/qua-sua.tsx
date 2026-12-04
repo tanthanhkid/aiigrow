@@ -8,7 +8,7 @@ import { Pressable, View } from "react-native";
 import { bm, type GiaDinh } from "@/lib/api";
 import { KHOI } from "@/lib/clay";
 import { tenGoi, type NhiemVuMoi } from "@/lib/hang-ngay";
-import { cauNgayDoi, HINH_CHON, icQua, saoMoiNgay, thanSuaQua, type QuaS3 } from "@/lib/s3";
+import { cauNgayDoi, HINH_CHON, icQua, khoaTenQua, saoMoiNgay, thanSuaQua, type QuaS3 } from "@/lib/s3";
 import { GiaSao } from "@/lib/ui-s3";
 import { ChonSao } from "@/lib/chon-sao";
 import { useSaoTu } from "@/lib/sao-tu-nhap";
@@ -34,7 +34,7 @@ export default function SuaQua() {
   const { id, con: conSan } = useLocalSearchParams<{ id?: string; con?: string }>();
   const { d, loi, matMang, tai } = useTai(async () => {
     const [qua, g, nv] = await Promise.all([bm.goi<{ ds: QuaS3[] }>("qua"), bm.goi<GiaDinh>("gia-dinh"), bm.goi<{ ds: NhiemVuMoi[] }>("nhiem-vu").catch(() => null)]);
-    return { q: id ? qua.ds.find((x) => x.id === id) ?? null : null, con: g.con, nv: nv?.ds ?? [] };
+    return { q: id ? qua.ds.find((x) => x.id === id) ?? null : null, ds: qua.ds, con: g.con, nv: nv?.ds ?? [] };
   });
   const [ten, setTen] = useState<string | null>(null);
   const [hinh, setHinh] = useState<string | null | undefined>(undefined);
@@ -72,7 +72,11 @@ export default function SuaQua() {
   // «Bảo Anh làm đủ việc được khoảng 60 sao/ngày → 2 ngày đổi được» — theo Con đang xem (hoặc Con đầu tiên được áp)
   const conXem = d.con.find((c) => c.id === conSan) ?? d.con.find((c) => ap.includes(c.id)) ?? d.con[0];
   const ghi = conXem ? cauNgayDoi(conXem.ten, s, saoMoiNgay(d.nv, conXem.id)) : null;
-  const ok = t.trim().length > 0 && ap.length > 0 && !st.loi;
+  // #964: trùng tên quà đang bật cho cùng con (không phân biệt hoa thường, dấu cách) ⇒ báo ngay tại ô, chặn Lưu (máy chủ cũng chặn)
+  const k = khoaTenQua(t);
+  const doiTen = !q || k !== khoaTenQua(q.ten);
+  const trung = k && doiTen ? d.ds.find((x) => x.bat && x.id !== q?.id && khoaTenQua(x.ten) === k && (ap.length === moiCon.length || !x.apCho || x.apCho.some((c) => ap.includes(c)))) : undefined;
+  const ok = t.trim().length > 0 && ap.length > 0 && !st.loi && !trung;
   const hinhDs = [...new Set([...(h ? [h] : []), ...HINH_CHON])];
   const icHienTai = icQua({ hinh: h, loai: q?.loai ?? "qua", ten: t });
   const luu = () => lam(async () => {
@@ -96,7 +100,7 @@ export default function SuaQua() {
         {/* thiết kế 79kgpij8: «Xoá quà này» là nút chữ đỏ */}
         {q ? <Pressable onPress={() => setXoa(true)} accessibilityRole="button" style={({ pressed }) => [{ minHeight: 44, alignItems: "center", justifyContent: "center" }, pressed && { opacity: 0.6 }]}>
           <Chu kieu="rat" co={15} mau={M.huy}>Xoá quà này</Chu></Pressable> : null}</>}>
-      <ONhap nhan="Tên quà" value={t} onChangeText={setTen} placeholder="Đi ăn kem" maxLength={60} />
+      <ONhap nhan="Tên quà" value={t} onChangeText={setTen} placeholder="Đi ăn kem" maxLength={60} loi={trung ? `Đã có quà «${trung.ten}» — đặt tên khác nhé` : null} />
 
       <View style={{ gap: 8 }}>
         <Chu kieu="rat" co={14} style={{ paddingHorizontal: 4 }}>Hình quà</Chu>

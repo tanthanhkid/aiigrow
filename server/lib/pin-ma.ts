@@ -98,3 +98,11 @@ export async function chuyenPinCu(q: Truy, ds = vongKhoa()): Promise<number | nu
   if (mat) console.error(`[pin-ma] ${mat} PIN không giải được bằng khoá hiện có (thiếu khoá cũ trong AIIGROW_PIN_KHOA_CU?) — Ba Mẹ cần đặt lại.`);
   return n;
 }
+
+/** #964: PIN dễ đoán — 4 số giống nhau (0000, 1111…) hoặc 4 số liền nhau tăng / giảm (1234, 0123, 4321…) ⇒ Ba Mẹ đặt PIN bị từ chối kèm lý do. */
+export function pinDeDoan(pin: string): boolean {
+  if (!/^\d{4}$/.test(pin)) return false;
+  const d = [...pin].map(Number), b = d[1] - d[0];
+  return Math.abs(b) <= 1 && d.every((x, i) => i === 0 || x - d[i - 1] === b);
+}
+export const LOI_PIN_DE_DOAN = "PIN này dễ đoán (như 1234, 0000) — chọn 4 số khác.";
