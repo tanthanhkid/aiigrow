@@ -30,15 +30,19 @@ public static class ManChanView
         if (moHet || moCoi) return false;
         if (khoa && !dangChoBaMe) return false;   // hộp đang chờ Ba Mẹ trả lời giữ lại (màn khoá nằm trên) để bé thấy kết quả
         if (cheDo != null && !CheDoHieuLuc.LaChan(cheDo)) return false;   // về Giám sát: không chặn gì nữa
-        if (hopWeb && !dangChoBaMe && webCho != null && !string.IsNullOrWhiteSpace(muc))
-        {
-            var m = muc.Trim().ToLowerInvariant();
-            // Ba Mẹ đã cho trang này — và không có mục chặn nào cụ thể hơn mục cho (trình duyệt theo mục cụ thể nhất)
-            if (DoKhop(m, webCho) > DoKhop(m, webChan)) return false;
-            // hộp mang MỤC CHẶN (google.com) chứ không phải trang bé đang xem (mail.google.com): Ba Mẹ cho một trang con của mục đó ⇒ coi là đã cho
-            if (webCho.Any(c => (c ?? "").Trim().ToLowerInvariant().TrimStart('*', '.').EndsWith("." + m, StringComparison.Ordinal))) return false;
-        }
+        if (hopWeb && !dangChoBaMe && WebDaCho(muc, webCho, webChan)) return false;
         return true;
+    }
+
+    /// <summary>#741 / #963: Ba Mẹ đã cho trang <paramref name="muc"/> (cùng cách khớp với hộp chặn web ở trên).</summary>
+    public static bool WebDaCho(string? muc, IReadOnlyCollection<string>? webCho, IReadOnlyCollection<string>? webChan = null)
+    {
+        if (webCho == null || string.IsNullOrWhiteSpace(muc)) return false;
+        var m = muc.Trim().ToLowerInvariant();
+        // Ba Mẹ đã cho trang này — và không có mục chặn nào cụ thể hơn mục cho (trình duyệt theo mục cụ thể nhất)
+        if (DoKhop(m, webCho) > DoKhop(m, webChan)) return true;
+        // hộp mang MỤC CHẶN (google.com) chứ không phải trang bé đang xem (mail.google.com): Ba Mẹ cho một trang con của mục đó ⇒ coi là đã cho
+        return webCho.Any(c => (c ?? "").Trim().ToLowerInvariant().TrimStart('*', '.').EndsWith("." + m, StringComparison.Ordinal));
     }
 
     /// <summary>Độ dài mục khớp dài nhất của <paramref name="ds"/> với tên miền <paramref name="m"/>; không khớp ⇒ -1. Cùng cách khớp với dịch vụ khi tìm trang

@@ -319,7 +319,8 @@ internal sealed class TrayContext : ApplicationContext
             var thuHoi = _tin.ThuHoi(r);
             if (thuHoi.Count > 0 && _ketQua is { IsDisposed: false } kh && _ketQuaTinId != null && thuHoi.Any(x => x.Id == _ketQuaTinId)) kh.DongLang();
             // #757: Ba Mẹ trao / từ chối quà vừa đổi ⇒ hộp «Đã gửi Ba Mẹ · Chờ Ba Mẹ trao quà…» tự đóng (bóng báo ghi kết quả)
-            if (moi.Count > 0 && DoiQuaHop.DangCho is { IsDisposed: false } dq && HocVienView.XongQuaCho(moi, dq.TenQua)) dq.Close();
+            // #963: so theo id phiếu — Ba Mẹ huỷ / trao phiếu KHÁC cùng tên quà (lần «Phát quà») không đóng hộp của phiếu bé vừa đổi
+            if (moi.Count > 0 && DoiQuaHop.DangCho is { IsDisposed: false } dq && HocVienView.XongQuaCho(moi, dq.TenQua, dq.Phieu)) dq.Close();
             if (thuHoi.Count > 0 && moi.Count == 0)
             {
                 var (tt, nt) = HocVienView.ThuHoiText(thuHoi);
@@ -354,7 +355,9 @@ internal sealed class TrayContext : ApplicationContext
                 if (_bat.Nhan(HocVienView.CoNhiemVuMoi(moi), _state.Locked, AppDangHien, UI.DangBanToanManHinh(), DateTimeOffset.Now))
                     OpenApp(MucApp.NhiemVu, tuBat: true);
                 // 05/11: Ba Mẹ duyệt / nhờ làm lại / trao quà / cho thêm giờ ⇒ màn kết quả (con-ngay-thuong 09/11/12/26) — không khi máy khoá / Con đang toàn màn hình
-                else if (AppConView.ChonTinKetQua(moi) is { } tk && tk.Kq is var kq && !_state.Locked && !UI.DangBanToanManHinh() && !(kq.Loai is "da_them" or "chua_them" && (_blocked is { IsDisposed: false } || (_xinThem is { IsDisposed: false } x && (string.Equals(x.Ten, kq.Ten, StringComparison.OrdinalIgnoreCase) || string.Equals(x.Muc, kq.Ten, StringComparison.OrdinalIgnoreCase))))))
+                // #963: kết quả lời xin app / web đã cũ (máy vừa thức / bật lại, khay hỏi bù tin) ⇒ chỉ bóng báo, không bật lại hộp cũ (giờ theo đồng hồ máy chủ)
+                else if (AppConView.ChonTinKetQua(moi) is { } tk && tk.Kq is var kq && !_state.Locked && !UI.DangBanToanManHinh()
+                    && !(kq.Loai is "da_them" or "chua_them" && HopMotApp.TinCu(tk.Tin.Luc, r.Bay ?? DateTimeOffset.Now)) && !(kq.Loai is "da_them" or "chua_them" && (_blocked is { IsDisposed: false } || (_xinThem is { IsDisposed: false } x && (string.Equals(x.Ten, kq.Ten, StringComparison.OrdinalIgnoreCase) || string.Equals(x.Muc, kq.Ten, StringComparison.OrdinalIgnoreCase))))))
                     _ = HienKetQuaAsync(kq, tk.Tin.Id);
             }
             PushApp();
@@ -633,7 +636,7 @@ internal sealed class TrayContext : ApplicationContext
         var khong = kq.Nhom == "khong_tinh_phut";
         var web = XinThemForm.AppDaQuet(kq.Ten) == null && BlockedForm.LaTrangWeb(kq.Ten);   // #741: «mspaint.exe» / mã gói Store có dấu chấm nhưng là app
         var ten = TenKetQua(kq.Ten);
-        return new KetQuaHop("Ba Mẹ trả lời")
+        return new KetQuaHop("Ba Mẹ trả lời").GanApp(kq.Ten, web, LoaiHopApp.DaThem)
             .Dau("phao_hoa", KhoiCon.Mau.Ngoc, $"{XinVayView.TenBaMe(kq.Nguoi)} đã thêm!", ten)
             .Chip(KetQuaXinView.Nhom(khong, web), !khong, KetQuaXinView.NhomPhu(khong, _state.SoHienThi))
             .Loi(XinVayView.TenBaMe(kq.Nguoi), kq.LoiNhan)
@@ -643,7 +646,7 @@ internal sealed class TrayContext : ApplicationContext
     /// <summary>#258: «Ba Mẹ chưa thêm YouTube · Con còn 18 sao = 18 phút chơi · Xin lại / Về trang chính» (them-vkdikuo0).</summary>
     /// <remarks>#741: «Xin lại» gửi lại ngay lời xin cho đúng mục (<see cref="XinLai"/>), không bắt Con chọn lại app.</remarks>
     private KetQuaHop HopChuaThem(KetQuaTin kq)
-        => new KetQuaHop("Ba Mẹ trả lời")
+        => new KetQuaHop("Ba Mẹ trả lời").GanApp(kq.Ten, XinThemForm.AppDaQuet(kq.Ten) == null && BlockedForm.LaTrangWeb(kq.Ten), LoaiHopApp.ChuaThem)
             .Dau("khoa", KhoiCon.Mau.Cam, KetQuaXinView.ChuaThemTieu(TenKetQua(kq.Ten)), _state.SoHienThi is { } so ? "Con " + so.Cau.Con : null)
             .Loi(XinVayView.TenBaMe(kq.Nguoi), KetQuaXinView.ChuaThemCau(TenKetQua(kq.Ten)) + " " + KetQuaXinView.XinLaiSau)
             .Nut(KetQuaXinView.XinLai, true, "gui", () => XinLai(kq.Ten))
@@ -898,6 +901,7 @@ internal sealed class TrayContext : ApplicationContext
             HandleLock();
             if (_ketQua is { IsDisposed: false } hopKq && _state.So is { } soKhay) hopKq.CapNhatSao(soKhay.Sao);   // #903: «Còn N sao» của hộp đang mở theo bộ số mới
             DongHopKhiMoHet();
+            GiuHopApp();
             HandleBlocked();
             HandleTrangChan();
             HandleWarnings();
@@ -1178,6 +1182,33 @@ internal sealed class TrayContext : ApplicationContext
         if (_blocked is not { IsDisposed: false } b || !_state.Paired) return;   // dịch vụ chưa nạp cấu hình (vừa khởi động) ⇒ trạng thái mặc định, không xét
         if (ManChanView.HopConHopLe(b.LaHopDanhSach, b.LaHopWeb, b.Muc, b.DangChoBaMe, _state.Locked, _state.MoHet, _state.MoCoi, _state.CheDo, _state.WebCho, _state.WebChan)) return;
         try { b.Close(); } catch { }
+    }
+
+    private readonly Dictionary<IHopApp, TheoDoiHopApp> _theoDoiHop = new();
+
+    /// <summary>#963 (Nghi 04/12): mỗi lượt hỏi dịch vụ — (1) mỗi app / trang chỉ MỘT hộp: hộp chặn, hộp «Xin thêm …» (kể cả hộp chọn của menu khay) và hộp
+    /// kết quả của khay cùng app ⇒ giữ hộp mới nhất, đóng hộp cũ; (2) hộp đã sai trạng thái tự đóng: «đã thêm · Mở Paint» khi Ba Mẹ đã bỏ Paint,
+    /// «chưa được thêm / chưa thêm» khi Ba Mẹ đã thêm app đó (luật ở <see cref="HopMotApp"/>).</summary>
+    private void GiuHopApp()
+    {
+        if (!_state.Paired || _state.NguoiDung != LoaiNguoiDung.Con) return;   // dịch vụ chưa nạp cấu hình ⇒ danh sách rỗng mặc định, không xét
+        var bay = DateTimeOffset.Now;
+        var hop = Application.OpenForms.OfType<IHopApp>().Where(h => h is Form { IsDisposed: false, Visible: true } && h.MucHop != null).ToList();
+        foreach (var cu in _theoDoiHop.Keys.Where(k => !hop.Contains(k)).ToList()) _theoDoiHop.Remove(cu);
+        var khongChan = _state.MoHet || _state.MoCoi || !CheDoHieuLuc.LaChan(_state.CheDo);
+        var dong = new List<IHopApp>();
+        foreach (var h in hop)
+        {
+            if (!_theoDoiHop.TryGetValue(h, out var t)) _theoDoiHop[h] = t = new TheoDoiHopApp(h.LucGanMuc);
+            var trong = HopMotApp.TrongDs(h.MucHop, h.WebHop, _state.AppDuocPhep, _state.AppTinhPhut, _state.WebCho, _state.WebChan);
+            if (!HopMotApp.ConDung(h.LoaiHop, t, trong, khongChan, bay)) dong.Add(h);
+        }
+        dong.AddRange(HopMotApp.HopThua(hop.Where(h => !dong.Contains(h)).Select(h => (h, h.MucHop, h.LucGanMuc))));
+        foreach (var h in dong)
+        {
+            _theoDoiHop.Remove(h);
+            try { if (h is KetQuaHop k) k.DongLang(); else ((Form)h).Close(); } catch { }
+        }
     }
 
     private void HandleBlocked()

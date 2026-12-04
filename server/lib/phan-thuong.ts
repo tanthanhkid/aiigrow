@@ -200,7 +200,7 @@ async function xacNhanTrong(t: Q, fam: string, phieu: string, nguoi: string, now
   }
   // xu_ly_luc theo `now` của lời gọi (cùng đồng hồ với hạn huỷ phát — layPhieu, daPhat), không theo đồng hồ DB
   await t(`update redemptions set trang_thai = $2, xu_ly_boi = $3, xu_ly_luc = $4 where id = $1`, [p.id, p.loai === "voucher" ? "xong" : "da_trao", nguoi, now]);
-  await ghiSuKien(fam, "xac_nhan_qua", { ten: p.ten, ...(phut ? { phut } : {}), ...(voucher ? { voucher: true } : {}), ...(o.traoLuon ? { trao_luon: true } : {}) },
+  await ghiSuKien(fam, "xac_nhan_qua", { ten: p.ten, phieu: p.id, ...(phut ? { phut } : {}), ...(voucher ? { voucher: true } : {}), ...(o.traoLuon ? { trao_luon: true } : {}) },
     { con: p.child_id, nguoi }, t);
   return { trangThai: p.loai === "voucher" ? "xong" : "da_trao", ...(phut ? { phut } : {}), ...(voucher ? { voucher } : {}), saoTru: p.diem };
 }
@@ -302,7 +302,7 @@ export async function huyPhieu(fam: string, phieu: string, nguoi: string, now = 
         [newId(), p.child_id, -goVay, `Gỡ ${goVay} sao ứng · huỷ ${p.ten}`.slice(0, 120), `hoan:${p.vay_id}`, nguoi]);
     }
     // #947: huỷ lần «Phát quà» (quà đã trao) ⇒ ly_do huy_phat — máy Con báo «Ba Mẹ đã huỷ quà», không phải «đã từ chối» (phiếu con đổi đang chờ)
-    await ghiSuKien(fam, "huy_qua", { ten: p.ten, hoan: p.diem, ...(goVay ? { go_vay: goVay } : {}), ...(p.ba_me_phat ? { ly_do: "huy_phat" } : {}) }, { con: p.child_id, nguoi }, t);
+    await ghiSuKien(fam, "huy_qua", { ten: p.ten, phieu: p.id, hoan: p.diem, ...(goVay ? { go_vay: goVay } : {}), ...(p.ba_me_phat ? { ly_do: "huy_phat" } : {}) }, { con: p.child_id, nguoi }, t);
     return { hoan: p.diem, goVay };
   });
 }

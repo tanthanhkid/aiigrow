@@ -194,6 +194,8 @@ public sealed class HvTin
     public string Tieu { get; set; } = "";
     public string Noi { get; set; } = "";
     public DateTimeOffset? Luc { get; set; }
+    /// <summary>#963: id phiếu quà của tin «đã trao» / «đã huỷ» (máy chủ cũ không gửi ⇒ null).</summary>
+    public string? Phieu { get; set; }
 }
 
 /// <summary>#759: tin duyệt đã gửi Con rồi bị Ba Mẹ «Hoàn tác» — <see cref="Id"/> = id tin duyệt cũ (máy chủ cũ không gửi).</summary>
@@ -371,10 +373,18 @@ public static class HocVienView
     }
 
     /// <summary>#757: tin Ba Mẹ trao / từ chối đúng quà <paramref name="tenQua"/> ⇒ hộp «Đã gửi Ba Mẹ · Chờ Ba Mẹ trao quà…» tự đóng.
-    /// Tên quà = phần đầu của nội dung tin («Bộ Lego» / «Bộ Lego · +30 phút», bỏ ngoặc «»), so KHỚP ĐỦ (không đóng nhầm hộp của quà tên gần giống).</summary>
-    public static bool XongQuaCho(IReadOnlyList<HvTin> moi, string tenQua)
-        => moi.Any(t => t.Loai is "huy_qua" or "xac_nhan_qua"
-                        && string.Equals(TenQuaTrongTin(t.Noi), tenQua.Trim(), StringComparison.OrdinalIgnoreCase));
+    /// Tên quà = phần đầu của nội dung tin («Bộ Lego» / «Bộ Lego · +30 phút», bỏ ngoặc «»), so KHỚP ĐỦ (không đóng nhầm hộp của quà tên gần giống).
+    /// #963: tin và hộp cùng biết id phiếu ⇒ so theo PHIẾU — Ba Mẹ huỷ / trao một phiếu khác cùng tên quà (lần «Phát quà», phiếu cũ) không đóng hộp
+    /// của phiếu bé vừa đổi. Máy chủ cũ (tin không có phiếu) ⇒ so tên như trước, trừ tin «Ba Mẹ đã huỷ quà» (huỷ lần «Phát quà» — phiếu đã trao,
+    /// không bao giờ là phiếu đang chờ).</summary>
+    public static bool XongQuaCho(IReadOnlyList<HvTin> moi, string tenQua, string? phieu = null)
+        => moi.Any(t => t.Loai is "huy_qua" or "xac_nhan_qua" && (!string.IsNullOrEmpty(t.Phieu) && !string.IsNullOrEmpty(phieu)
+            ? string.Equals(t.Phieu, phieu, StringComparison.Ordinal)
+            : !(t.Loai == "huy_qua" && (t.Tieu ?? "").StartsWith(TieuHuyPhat, StringComparison.Ordinal))
+              && string.Equals(TenQuaTrongTin(t.Noi), tenQua.Trim(), StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>Đầu tin máy chủ khi Ba Mẹ huỷ lần «Phát quà» (#947, ly_do huy_phat).</summary>
+    public const string TieuHuyPhat = "Ba Mẹ đã huỷ quà";
 
     /// <summary>huy_qua: «Kem · socola» (cả chuỗi trong ngoặc) · xac_nhan_qua: «Kem · socola» / «Thêm 30 phút · +30 phút» (bỏ đuôi « · +N phút»).</summary>
     private static string TenQuaTrongTin(string? noi)

@@ -7,9 +7,18 @@ namespace AiiGrow.Tray;
 /// Hộp kết quả của app Con (thiết kế chốt 05/11: con-xin 04/06/08/25/27, con-ngay-thuong 07/09/11/12/26/28): đầu hộp (icon 3D + tiêu đề),
 /// chip lớn (+10 sao / +20 phút), dòng chữ, lời nhắn của Ba Mẹ, các nút nói rõ kết quả. Dựng kiểu chuỗi: <c>new KetQuaHop(…).Dau(…).Chip(…).Nut(…)</c>.
 /// </summary>
-internal sealed class KetQuaHop : HopKhayCoBan
+internal sealed class KetQuaHop : HopKhayCoBan, IHopApp
 {
     public KetQuaHop(string tieuCuaSo) : base("AiiGrow · " + tieuCuaSo, UI.Px(425)) { }
+
+    // #963: hộp «… đã thêm!» / «Ba Mẹ chưa thêm …» gắn với app của lời xin (GanApp) — các hộp kết quả khác không gắn (MucHop null)
+    public string? MucHop { get; private set; }
+    public bool WebHop { get; private set; }
+    public LoaiHopApp LoaiHop { get; private set; } = LoaiHopApp.Khac;
+    public DateTimeOffset LucGanMuc { get; } = DateTimeOffset.Now;
+
+    /// <summary>#963: hộp kết quả lời xin của app <paramref name="muc"/>.</summary>
+    public KetQuaHop GanApp(string muc, bool web, LoaiHopApp loai) { MucHop = muc; WebHop = web; LoaiHop = loai; return this; }
 
     /// <summary>Con đã bấm một nút / liên kết của hộp (false = đóng bằng × / Esc) — khay dùng để nối màn sau theo thiết kế (× ⇒ màn khác).</summary>
     public bool DaBam { get; private set; }
@@ -225,6 +234,8 @@ internal sealed class DoiQuaHop : HopKhayCoBan
     /// <summary>#757: hộp đang ở màn «Đã gửi Ba Mẹ · Chờ Ba Mẹ trao quà…» — khay đóng khi có tin Ba Mẹ trao / từ chối quà này.</summary>
     public static DoiQuaHop? DangCho { get; private set; }
     public string TenQua => _qua.Ten;
+    /// <summary>#963: id phiếu máy chủ vừa tạo cho lần đổi này (null khi chưa gửi xong) — khay chỉ đóng hộp khi tin nói về ĐÚNG phiếu này.</summary>
+    public string? Phieu { get; private set; }
     /// <summary>«Làm thêm sao» ⇒ mở mục Nhiệm vụ.</summary>
     public event Action? LamThemSao;
 
@@ -306,6 +317,7 @@ internal sealed class DoiQuaHop : HopKhayCoBan
         _busy = false;
         if (IsDisposed) return;
         if (kq == null) { if (DangCho == this) DangCho = null; _loi.Text = loi ?? "Chưa gửi được. Con thử lại nhé."; b.Enabled = true; return; }
+        Phieu = string.IsNullOrEmpty(kq.Phieu) ? null : kq.Phieu;
         DaDoi?.Invoke();
         XoaHet();
         Flow.Controls.Add(KhoiCon.Dau("gui", KhoiCon.Mau.Ngoc, "Đã gửi Ba Mẹ", "Chờ Ba Mẹ trao quà…", W));

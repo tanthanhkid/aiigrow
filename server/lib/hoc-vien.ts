@@ -14,7 +14,8 @@ import { gioiHanMay, quyHomNay, saoKepGioiHan } from "./quy-gio.ts";
 import { cheDoCua, TEN_NHOM_DS } from "./chan-co-ban.ts";
 import { hhmmDiaPhuong } from "./gio.ts";
 
-type TinHocVien = { id: string; loai: string; tieu: string; noi: string; luc: string };
+/** `phieu` (#963): id phiếu quà của tin «đã trao» / «đã huỷ» — máy Con chỉ đóng hộp «Chờ Ba Mẹ trao» của ĐÚNG phiếu đó (sự kiện cũ không có ⇒ bỏ trống). */
+type TinHocVien = { id: string; loai: string; tieu: string; noi: string; luc: string; phieu?: string };
 /** #759: tin duyệt đã gửi Con rồi bị Ba Mẹ «Hoàn tác» — `id` = id tin duyệt cũ (khay đã hiện thì đóng popup, báo «Ba Mẹ đã hoàn tác»). */
 type TinThuHoi = { id: string; ten: string; luc: string };
 
@@ -120,7 +121,8 @@ export async function tinCho(con: string, sau?: Date | null, may?: string | null
   for (const e of ev) {
     const d = e.chi_tiet ?? {};
     const luc = new Date(e.created_at).toISOString();
-    const them = (tieu: string, noi: string, loai = e.loai) => ra.push({ id: e.id, loai, tieu, noi, luc });
+    const phieu = (e.loai === "xac_nhan_qua" || e.loai === "huy_qua") && d.phieu ? { phieu: s(d.phieu) } : {};
+    const them = (tieu: string, noi: string, loai = e.loai) => ra.push({ id: e.id, loai, tieu, noi, luc, ...phieu });
     switch (e.loai) {
       case "giao_nhiem_vu": them("Nhiệm vụ mới từ Ba Mẹ", `«${s(d.ten)}» · ${s(d.diem)} sao`); break;
       case "duyet_nhiem_vu": them("Ba Mẹ đã duyệt", `«${s(d.ten)}» · +${s(d.diem)} sao`); break;

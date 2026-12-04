@@ -12,7 +12,7 @@ namespace AiiGrow.Tray;
 /// #422: chế độ CHỌN (chưa có mục — mở từ nút «Xin thêm app / web» ở Hôm nay / menu khay / «Xin lại»): hai thẻ «App trên máy» (lưới app đã cài, them-c0sycsos)
 /// / «Trang web» (ô địa chỉ, them-u94tbp3x); gửi kèm kieu app | web, rồi dùng lại đúng các màn kết quả bên dưới.
 /// </summary>
-internal sealed class XinThemForm : HopKhayCoBan
+internal sealed class XinThemForm : HopKhayCoBan, IHopApp
 {
     public const string SauNhan = "nhan", SauHomNay = "hom_nay";
 
@@ -57,6 +57,14 @@ internal sealed class XinThemForm : HopKhayCoBan
 
     /// <summary>#422: hộp «Xin thêm app / web» (Con tự chọn) — khác hộp xin một mục có sẵn từ màn chặn.</summary>
     public bool LaHopChon => _chon;
+
+    // #963: mỗi app một hộp — hộp chọn đang ở lưới chọn (bé đang chọn app / gõ trang) không gắn app nào
+    private LoaiHopApp _loaiHop = LoaiHopApp.Chan;
+    private DateTimeOffset _lucGanMuc = DateTimeOffset.Now;
+    public string? MucHop => _dangChon || _muc.Length == 0 ? null : _muc;
+    public bool WebHop => _web;
+    public LoaiHopApp LoaiHop => _loaiHop;
+    public DateTimeOffset LucGanMuc => _lucGanMuc;
 
     /// <summary>Con muốn đi đâu sau khi đóng hộp (null = về chỗ cũ): <see cref="SauNhan"/> | <see cref="SauHomNay"/>.</summary>
     public string? Sau { get; private set; }
@@ -122,6 +130,7 @@ internal sealed class XinThemForm : HopKhayCoBan
     {
         if (_chon) { VeChon(); return; }
         _poll.Stop();
+        _loaiHop = _daGui ? LoaiHopApp.Cho : LoaiHopApp.Chan;
         Xoa();
         Text = XinThemView.TieuDeCuaSo;
         var dau = KhoiCon.Hang();
@@ -169,11 +178,13 @@ internal sealed class XinThemForm : HopKhayCoBan
                 var web = XinThemChonView.ChuanWeb(_diaChi.Text);
                 if (web == null) { if (_msg != null) { _msg.ForeColor = UI.Error; _msg.Text = XinThemChonView.WebSai; } return; }
                 (_muc, _ten, _web, kieu) = (web, web, true, XinThemChonView.KieuWeb);
+                if (!string.Equals(_muc, mucCu, StringComparison.OrdinalIgnoreCase)) _lucGanMuc = DateTimeOffset.Now;
             }
             else
             {
                 if (_appChon is not { } a) return;
                 (_muc, _ten, _web, kieu) = (a.Muc, a.Ten, false, XinThemChonView.KieuApp);
+                if (!string.Equals(_muc, mucCu, StringComparison.OrdinalIgnoreCase)) _lucGanMuc = DateTimeOffset.Now;
             }
         }
         else kieu = _kieuBiet;
@@ -483,6 +494,7 @@ internal sealed class XinThemForm : HopKhayCoBan
     /// <summary>them-6tn8aozf.</summary>
     internal void VeDaGui()
     {
+        _loaiHop = LoaiHopApp.Cho;
         Xoa();
         Text = "AiiGrow · Đã gửi";
         Flow.Controls.Add(KhoiXin.DauRob("so-tay", W, () => { VeXin(); if (_id != null) _poll.Start(); },
@@ -564,6 +576,7 @@ internal sealed class XinThemForm : HopKhayCoBan
     /// <param name="moTam">Kết quả đã tính (<see cref="KetQuaXinView.Loai.MoTam"/>) — không đọc lại s.KetQua.</param>
     private void VeDaThem(RequestStatus? s, bool moTam)
     {
+        _loaiHop = moTam ? LoaiHopApp.MoTam : LoaiHopApp.DaThem;
         Xoa();
         Text = "AiiGrow · Ba Mẹ trả lời";
         var khong = s?.Nhom == "khong_tinh_phut";
@@ -586,6 +599,7 @@ internal sealed class XinThemForm : HopKhayCoBan
     /// <summary>them-vkdikuo0.</summary>
     private void VeChuaThem(RequestStatus? s)
     {
+        _loaiHop = LoaiHopApp.ChuaThem;
         Xoa();
         Text = "AiiGrow · Ba Mẹ trả lời";
         Flow.Controls.Add(KhoiCon.Dau("tin", KhoiCon.Mau.Trang, XinThemView.ChuaThem(_ten), XinThemView.ConPhut(_so), W));
