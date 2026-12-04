@@ -6,7 +6,7 @@
 import { q, one, type Q } from "./db.ts";
 import { heThong } from "./he-thong.ts";
 import { LoiNghiepVu } from "./loi.ts";
-import { khoaTen as khoaTenApp, mucGop } from "./ten-than-thien.ts";
+import { mucGop } from "./ten-than-thien.ts";
 
 /** «chan» chỉ còn trong kiểu để đọc dữ liệu / lời gọi cũ — không ghi mới.
  *  «loai_tru» (#262): luật RIÊNG một Con đè luật cả nhà cùng mục — «mục này không nằm trong danh sách của Con này» (luật cả nhà vẫn giữ cho máy
@@ -220,7 +220,7 @@ export async function xoaLuat(fam: string, b: { con?: string; muc: unknown }, t:
 }
 
 /** #962: khoá gộp «cùng một app» của lời xin — Paint / mspaint.exe / MSPaint ⇒ cùng khoá (ten-than-thien › mucGop); trang web theo tên miền. */
-export const khoaAppXin = (v: unknown) => { const m = chuanMuc(v); return khoaTenApp(mucGop(m)) || m; };
+export const khoaAppXin = (v: unknown) => mucGop(chuanMuc(v)).replace(/\.exe$/, "");   // không bỏ ký tự: «Notepad++» ≠ notepad.exe
 
 /** #962: Ba Mẹ xử lý một app / trang web qua danh sách (thêm, đổi nhóm, mở tạm, bỏ — không qua màn lời xin) ⇒ các lời xin app / web ĐANG CHỜ
  *  của đúng mục đó (Con `con`; '' = mọi Con trong nhà) coi như đã xử lý: «Cần trả lời» / số trên tab hết đứng, Con thấy kết quả (đã thêm / mở tạm /
@@ -235,7 +235,7 @@ export async function xongLoiXinTheoMuc(t: Q, fam: string, con: string, o: { muc
   const ds = await t<{ id: string; loai: string; gia_tri: string | null; ten_app: string | null }>(
     `select r.id, r.loai, r.gia_tri, r.ten_app from requests r join children c on c.id = r.child_id
       where c.family_id = $1 and ($2::text = '' or r.child_id = $2) and r.loai in ('cai_app', 'mo_web') and r.trang_thai = 'cho'
-        ${kq.boQua ? "and r.id <> $3" : ""} for update of r`, kq.boQua ? [fam, con, kq.boQua] : [fam, con]);   // cả lời xin quá hạn chưa đánh dấu: đóng luôn, vô hại
+        ${kq.boQua ? "and r.id <> $3" : ""} for update of r skip locked`, kq.boQua ? [fam, con, kq.boQua] : [fam, con]);   // cả lời xin quá hạn chưa đánh dấu: đóng luôn, vô hại · skip locked: dòng đang bị khoá = người khác đang trả lời nó (không deadlock)
   const ids = ds.filter((r) => {
     const g = chuanMuc(r.gia_tri);
     if (muc && g && (g === muc || khoaSo(g).includes(muc) || g.replace(/\.exe$/, "") === muc.replace(/\.exe$/, ""))) return true;

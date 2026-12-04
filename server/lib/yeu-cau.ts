@@ -311,6 +311,10 @@ export async function moLaiYc(fam: string, id: string, nguoi: string, now = new 
       throw new LoiNghiepVu("khong_mo_lai", "Lời xin này không hoàn tác được nữa", 409);
     if (new Date(r.het_han) <= now) throw new LoiNghiepVu("het_han", "Yêu cầu đã hết hạn", 409);
     await t(`update requests set trang_thai = 'cho', nguoi_duyet = null, xu_ly_luc = null, ly_do_tu_choi = null, loi_nhan = null where id = $1`, [r.id]);
+    // #962: lời xin trùng app đã đóng cùng lượt (cùng Con, trạng thái, lúc xử lý, người) ⇒ mở lại cùng
+    await t(`update requests set trang_thai = 'cho', nguoi_duyet = null, xu_ly_luc = null, ly_do_tu_choi = null, loi_nhan = null
+              where child_id = $1 and id <> $2 and loai in ('cai_app', 'mo_web') and trang_thai = $3 and xu_ly_luc = $4 and nguoi_duyet is not distinct from $5 and het_han > $6`,
+      [r.child_id, r.id, r.trang_thai, r.xu_ly_luc, (r as { nguoi_duyet?: string | null }).nguoi_duyet ?? null, now]);
     // Hoàn tác «Bỏ qua»: thu hồi sự kiện bo_qua (tin khay «chưa thêm» của Con, nhật ký, thông báo) — Con không thấy gì
     if (r.trang_thai === "bo_qua") await t(`delete from events where family_id = $1 and child_id = $2 and loai = 'bo_qua_yeu_cau' and chi_tiet->>'yeu_cau' = $3`, [fam, r.child_id, r.id]);
     await ghiSuKien(fam, "mo_lai_yeu_cau", { loai: r.loai, tu: r.trang_thai }, { con: r.child_id, nguoi }, t);

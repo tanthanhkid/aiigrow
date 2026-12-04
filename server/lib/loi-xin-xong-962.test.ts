@@ -81,6 +81,13 @@ test("bỏ app khỏi danh sách (luật cả nhà / luật riêng) ⇒ lời xi
   assert.notEqual(lai.id, a.id);
 });
 
+test("khớp tên chính xác: thêm notepad.exe không đóng lời xin «Notepad++»", async () => {
+  const { fam, bm, con } = await nha();
+  const a = await yc.guiYeuCau(con, null, { loai: "cai_app", giaTri: "Notepad++", theoTen: true }, T);
+  await cd.themVaoDanhSach(fam, con, { nhom: "tinh_phut", muc: "notepad.exe", ten: "Notepad", kieu: "app" }, bm);
+  assert.deepEqual(await trangThai([a.id]), ["cho"]);
+});
+
 test("mở tạm qua luật có hạn ⇒ lời xin xong với kết quả «mở tạm»", async () => {
   const { fam, con } = await nha();
   const a = await yc.guiYeuCau(con, null, { loai: "mo_web", giaTri: "https://m.youtube.com/watch?v=1" }, T);
@@ -103,6 +110,9 @@ test("trả lời một lời xin ở Chờ duyệt (đồng ý / bỏ qua / t�
   await yc.boQuaYc(f2, ids[0], b2, {}, sau(5));
   assert.deepEqual(await trangThai(ids), ["bo_qua", "bo_qua"]);
   assert.equal((await cdy.canDeY(f2, sau(6))).soTab, 0);
+  await yc.moLaiYc(f2, ids[0], b2, sau(5.5));          // Hoàn tác ⇒ cả hai lời xin về chờ, vẫn một dòng «xin 2 lần»
+  assert.deepEqual(await trangThai(ids), ["cho", "cho"]);
+  assert.match((await cdy.canDeY(f2, sau(6))).ds.find((x) => x.loai === "con_xin")!.phu, /xin 2 lần$/);
 
   const { fam: f3, bm: b3, con: c3 } = await nha();
   ids = await xinPaint2(c3);
