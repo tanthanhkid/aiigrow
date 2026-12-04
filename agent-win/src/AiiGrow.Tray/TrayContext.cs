@@ -354,7 +354,7 @@ internal sealed class TrayContext : ApplicationContext
                 if (_bat.Nhan(HocVienView.CoNhiemVuMoi(moi), _state.Locked, AppDangHien, UI.DangBanToanManHinh(), DateTimeOffset.Now))
                     OpenApp(MucApp.NhiemVu, tuBat: true);
                 // 05/11: Ba Mẹ duyệt / nhờ làm lại / trao quà / cho thêm giờ ⇒ màn kết quả (con-ngay-thuong 09/11/12/26) — không khi máy khoá / Con đang toàn màn hình
-                else if (AppConView.ChonTinKetQua(moi) is { } tk && tk.Kq is var kq && !_state.Locked && !UI.DangBanToanManHinh() && !(kq.Loai is "da_them" or "chua_them" && (_blocked is { IsDisposed: false } || (_xinThem is { IsDisposed: false } x && string.Equals(x.Ten, kq.Ten, StringComparison.OrdinalIgnoreCase)))))
+                else if (AppConView.ChonTinKetQua(moi) is { } tk && tk.Kq is var kq && !_state.Locked && !UI.DangBanToanManHinh() && !(kq.Loai is "da_them" or "chua_them" && (_blocked is { IsDisposed: false } || (_xinThem is { IsDisposed: false } x && (string.Equals(x.Ten, kq.Ten, StringComparison.OrdinalIgnoreCase) || string.Equals(x.Muc, kq.Ten, StringComparison.OrdinalIgnoreCase))))))
                     _ = HienKetQuaAsync(kq, tk.Tin.Id);
             }
             PushApp();
@@ -630,7 +630,7 @@ internal sealed class TrayContext : ApplicationContext
     {
         _ = PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.SyncNow });   // luật mới ⇒ app / trang mở được ngay
         var khong = kq.Nhom == "khong_tinh_phut";
-        var web = BlockedForm.LaTrangWeb(kq.Ten);   // #741: «mspaint.exe» có dấu chấm nhưng là app
+        var web = XinThemForm.AppDaQuet(kq.Ten) == null && BlockedForm.LaTrangWeb(kq.Ten);   // #741: «mspaint.exe» / mã gói Store có dấu chấm nhưng là app
         var ten = TenKetQua(kq.Ten);
         return new KetQuaHop("Ba Mẹ trả lời")
             .Dau("phao_hoa", KhoiCon.Mau.Ngoc, $"{XinVayView.TenBaMe(kq.Nguoi)} đã thêm!", ten)
@@ -649,22 +649,27 @@ internal sealed class TrayContext : ApplicationContext
             .LienKet(KetQuaXinView.VeTrangChinh, "nha", () => OpenApp(MucApp.HomNay));
 
     /// <summary>#741: tên trong tin kết quả là mục máy chủ lưu («mspaint.exe») ⇒ tên bé đọc («Paint»); tên miền / tên app giữ nguyên.</summary>
-    private static string TenKetQua(string muc) => BlockedForm.LaTrangWeb(muc) ? muc : TrayView.FriendlyAppName(muc, null);
+    private static string TenKetQua(string muc)
+        => XinThemForm.AppDaQuet(muc) is { } a ? TrayView.FriendlyAppName(a.Muc, a.Ten) : BlockedForm.LaTrangWeb(muc) ? muc : TrayView.FriendlyAppName(muc, null);
 
     /// <summary>#741 «Xin lại» trên hộp «Ba Mẹ chưa thêm …»: mở hộp «Xin thêm …» của đúng mục và gửi ngay lời xin mới (máy chủ tạo lời xin mới vì lời cũ
-    /// đã được trả lời) ⇒ hộp hiện «Đã gửi Ba Mẹ!» rồi chờ kết quả như lần đầu; gửi không được thì hộp giữ nút gửi + câu lỗi.</summary>
-    private void XinLai(string muc)
+    /// đã được trả lời) ⇒ hộp hiện «Đã gửi Ba Mẹ!» rồi chờ kết quả như lần đầu; gửi không được thì hộp giữ nút gửi + câu lỗi.
+    /// Loại lời xin: mục có trong danh sách app máy quét ⇒ app (kể cả mã gói Store có dấu chấm); không thì đoán theo dạng mục như trước.</summary>
+    private async void XinLai(string muc)
     {
-        if (string.IsNullOrWhiteSpace(muc)) { OpenXinMo(); return; }
-        if (_xinThem is { IsDisposed: false } cu)
+        try
         {
-            if (!cu.LaHopChon && string.Equals(cu.Muc, muc.Trim(), StringComparison.OrdinalIgnoreCase)) { cu.Activate(); _ = cu.GuiNgayAsync(); return; }
-            cu.Close();
+            if (string.IsNullOrWhiteSpace(muc)) { OpenXinMo(); return; }
+            var app = await XinThemForm.TimAppAsync(muc);
+            // hộp cũ (bất kỳ màn nào) ⇒ đóng rồi mở hộp mới gửi ngay: lời xin cũ còn chờ thì máy chủ gộp, trả đúng lời xin đó
+            if (_xinThem is { IsDisposed: false } cu) cu.Close();
+            var f = app != null ? new XinThemForm(app.Muc, app.Ten, _state.SoHienThi, web: false)
+                : new XinThemForm(muc, null, _state.SoHienThi, web: BlockedForm.LaTrangWeb(muc));
+            GanXinThem(f);
+            f.Show();
+            await f.GuiNgayAsync();
         }
-        var f = new XinThemForm(muc, null, _state.SoHienThi);
-        GanXinThem(f);
-        f.Show();
-        _ = f.GuiNgayAsync();
+        catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
     }
 
     private ThoatForm? _thoat;
