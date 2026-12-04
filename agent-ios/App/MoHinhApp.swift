@@ -536,6 +536,8 @@ final class MoHinhApp: ObservableObject {
                      ngu: Khung(tu: "21:30", den: "06:30"), tranPhut: 60, buocPhut: 5, webChan: [], webGiaiTri: [], khoaNgay: m == "khoaMay", khoaGiaiTri: false,
                      lyDoKhoa: [], moDen: nil, chanCaiApp: true, lich: [], canhBao: [], serverTime: now, tenCon: "Bảo Anh", dungChung: false)
     kh.ngu = nil
+    kh.tenMay = "iPad của Bảo Anh"
+    if m == "khoaMay" { kh.bietHanKhoa = true; kh.khoaHetLuc = now.addingTimeInterval(2 * 3600) }   // #981: «Khoá tới HH:MM»
     let soDu = m == "no" ? -20 : (["hetGio", "maOffline", "maSai", "maHetHan", "luuXin"].contains(m) ? 0 : 18)
     kh.sao = ChinhSach.SaoCon(sao: soDu, no: m == "no" ? 20 : 0, phutCon: max(0, soDu), hetSao: soDu <= 0)
     kh.tranPhut = 42 + max(0, soDu); kh.ngayDaDung = TinhKhien.diaPhuong(now, tz: kh.tz).ngay; kh.dungTaiChoLucDongBo = 42

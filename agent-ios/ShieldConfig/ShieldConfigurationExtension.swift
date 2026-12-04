@@ -40,7 +40,9 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     let tieuDe: String, phu: String, nut: String
     switch lyDo {
     case .ngu: tieuDe = "Đến giờ ngủ rồi"; phu = "Chúc con ngủ ngon! Mai mình chơi tiếp nhé."; nut = "Mở AiiGrow Con"
-    case .khoaNgay: tieuDe = "Ba Mẹ đang khoá máy"; phu = "Đọc sách hoặc ra ngoài chơi nhé!"; nut = "Mở AiiGrow Con"
+    // #981: dòng «Khoá tới 06:30 sáng mai» / «Khoá tới khi Ba Mẹ mở» trên cùng (khoaHetLuc, giờ gia đình); không biết hạn ⇒ không ghi
+    case .khoaNgay: tieuDe = "Ba Mẹ đang khoá máy"
+      phu = [kh?.chuKhoaToi(now: Date()), "Đọc sách hoặc ra ngoài chơi nhé!"].compactMap { $0 }.joined(separator: "\n"); nut = "Mở AiiGrow Con"
     // 15/11 (#264): hết sao = hết phút «Tính phút» (cdt-het-phien)
     // 16/11 (#302): khoá vì giới hạn giờ chơi (đọc KeHoach.gioiHan từ app group) — không nói «Hết sao»
     case .hetGio where gioiHan != nil:
