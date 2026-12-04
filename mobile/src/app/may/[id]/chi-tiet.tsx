@@ -117,7 +117,7 @@ export default function MayChiTiet() {
           <Icon3D ten="khoa" co={24} />
           <Chu kieu="rat" co={13.5} mau={M.chu2} style={{ flex: 1 }}>{`${tenNgan} ${(cauKhoaMay(cm.khoaMay) ?? "đang khoá").replace(/^./, (x) => x.toLowerCase())} · mọi bé`}</Chu>
           {d.xem ? null : <Nut chu="Mở khoá" ic="mo_khoa" loai="vien" nho dangChay={dangChay} bam={() => lam(async () => {
-            await datKhoaMay(id, false); xong(`Đã mở khoá ${tenNgan}`, () => datKhoaMay(id, true, cm.khoaMay.den ? new Date(cm.khoaMay.den) : null));
+            const kq = await datKhoaMay(id, false); xong(kq?.choMang ? `Đã gửi — ${tenNgan} sẽ nhận khi có mạng` : `Đã mở khoá ${tenNgan}`, () => datKhoaMay(id, true, cm.khoaMay.den ? new Date(cm.khoaMay.den) : null));
           })} />}
         </View>
       ) : null}

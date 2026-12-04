@@ -6,7 +6,9 @@
 // đầu mục ⇒ /may/<id>/con), «Cài đặt», Đổi tên / Gỡ, «Khoá riêng <máy>» + «Khoá mọi máy của <bé>».
 // Chưa bảo vệ: cảnh đào (bong bóng việc thiếu, chip «Hôm nay N phút · vẫn trừ sao»), «Nếu để vậy», «Sửa <máy> trong N bước», Đổi tên / Gỡ, «Để sau».
 // iPhone / iPad: «Máy riêng của <bé> · iPad không đổi người dùng được nên chỉ một bé dùng» (không có «Máy này ai dùng?»).
-// Mục «An toàn & sự cố» giữ các tính năng cũ: mở khẩn cấp, gỡ từ xa (nhập lại mật khẩu), gỡ tại máy, nhật ký. Người trông giúp: xem, khoá máy, mã mất mạng.
+// Mục «An toàn & sự cố» giữ các tính năng cũ: mở khẩn cấp, nhật ký. Người trông giúp: xem, khoá máy, mã mất mạng.
+// #967: MỘT nút «Gỡ máy» ⇒ bảng «Gỡ <máy> bằng cách nào?» (gỡ từ xa — nhập lại mật khẩu · gỡ tại máy), mỗi cách một câu giải thích;
+// lệnh khoá / mở chưa tới máy đang mất mạng ⇒ «Đã gửi — máy sẽ nhận khi có mạng» tới khi máy báo về.
 // Dữ liệu: GET may/:id/tuan-thu (conDs, dangDung, khoaMay, tungCon) + GET may/:id/con (mọi bé, gán chưa, sao) + GET tuan-thu (máy khác) + gia-dinh.
 import { cauGo, maMay, TEN_HIEN_THI } from "@/lib/trang-thai-may";
 import { cheDoTu } from "@/lib/app-web";
@@ -39,6 +41,8 @@ const SU_KIEN: Record<string, string> = {
   doi_con_may: "Đổi bé dùng máy", quan_tri_trong_mat_khau: "Có tài khoản quản trị chưa có mật khẩu", quan_tri_co_mat_khau: "Tài khoản quản trị đã có mật khẩu", khoa_may: "Ba Mẹ khoá máy", mo_khoa_may: "Ba Mẹ mở khoá máy", khoa_ngay: "Ba Mẹ khoá bé trên mọi máy", mo_lai: "Ba Mẹ mở khoá bé",
 };
 const NGAY_XOA_HAN = 7;
+/** Sự kiện khoá / mở (theo máy, theo bé) — máy chưa báo về từ sau lệnh gần nhất ⇒ «Đã gửi — máy sẽ nhận khi có mạng» (#967). */
+const LENH_KHOA = ["khoa_may", "mo_khoa_may", "khoa_ngay", "mo_lai"];
 /** Agent-win tự thôi theo danh sách khi bị bỏ khỏi gia đình quá ngần này giờ (agent-win AnToan.cs › MoCoi.GioNguong). */
 const GIO_MO_COI = 6;
 
@@ -76,7 +80,7 @@ export default function AnToanMay() {
     const sao = (cid: string) => { const x = cm?.ds.find((c) => c.id === cid) ?? g.con.find((c) => c.id === cid); return x ? saoTu(x) : null; };
     return { m, caNha, conDs, cm, ai, ct, xin, app, km, sao, khac: (tt?.ds ?? []).filter((x) => x.id !== id), chu: !xem, xem, xn, dd };
   });
-  const [mo, setMo] = useState<"khan" | "go" | "xoa" | "tai_may" | "khoa" | "khoa_be" | null>(null);
+  const [mo, setMo] = useState<"khan" | "chon_go" | "go" | "xoa" | "tai_may" | "khoa" | "khoa_be" | null>(null);
   const [phut, setPhut] = useState(30);
   const [lyDo, setLyDo] = useState("");
   const { lam, loi: loiLam, dangChay, setLoi } = useLam();
@@ -92,8 +96,8 @@ export default function AnToanMay() {
     // đang mở khẩn cấp / đang gỡ ⇒ không mở bảng (màn này cũng ẩn nút đó): khỏi tạo/kéo dài mở khẩn cấp thứ hai
     const dangKhan = !!d.m.moKhanCapDen && new Date(d.m.moKhanCapDen) > new Date();
     if (moSan === "khan" && !d.xem && !dangKhan && !d.m.dangGo) setMo("khan");
-    // «Gỡ máy này» từ màn kết quả xoá hồ sơ Con (ho-so/[id]/xoa)
-    if (moSan === "go" && d.chu && !d.m.dangGo) setMo(d.m.daDongBo ? "go" : "xoa");
+    // «Gỡ máy» từ màn kết quả xoá hồ sơ Con (ho-so/[id]/xoa) ⇒ hỏi cách gỡ như nút «Gỡ máy» trên màn này
+    if (moSan === "go" && d.chu && !d.m.dangGo) setMo("chon_go");
   }
   const dangGo = !!d?.m?.dangGo;
   // Đang chờ máy nhận lệnh gỡ ⇒ tự tải lại mỗi 20 giây để thấy «đã gỡ» ngay khi máy báo xong — chỉ khi màn đang hiện
@@ -153,8 +157,9 @@ export default function AnToanMay() {
   // khoá theo bé (bé chính) vẫn còn ⇒ mở khoá máy xong máy VẪN khoá với bé đó — nói rõ
   const conConKhoa = !!d.ct?.khoaNgay && conHan(d.ct.khoaDen) && !cauMoTam(d.ct.moTamDen, d.ct.khoaDen);
   const moKhoaRieng = () => lam(async () => {
-    await datKhoaMay(id, false);
-    bao(conConKhoa && !chung ? `Đã mở khoá ${tenNgan} — máy vẫn khoá theo khoá của ${tenAi}` : `Đã mở khoá ${tenNgan}`, () => { datKhoaMay(id, true, km?.den ? new Date(km.den) : null).then(tai, tai); }); await tai();
+    const kq = await datKhoaMay(id, false);
+    // #967: máy đang mất mạng ⇒ lệnh chưa tới, không báo «Đã mở khoá»
+    bao(kq?.choMang ? `Đã gửi — ${tenNgan} sẽ nhận khi có mạng` : conConKhoa && !chung ? `Đã mở khoá ${tenNgan} — máy vẫn khoá theo khoá của ${tenAi}` : `Đã mở khoá ${tenNgan}`, () => { datKhoaMay(id, true, km?.den ? new Date(km.den) : null).then(tai, tai); }); await tai();
   });
   // công tắc «Máy này ai dùng?»: gán / bỏ gán một bé (máy chủ chặn bỏ bé cuối — 400 can_mot_con; iPhone/iPad — 409 ios_mot_con)
   const doiGan = (c: ConNganMay, gan: boolean) => lamGan(async () => {
@@ -165,6 +170,9 @@ export default function AnToanMay() {
   const khac = d.khac.map((x) => ({ id: x.id, ten: ngan(x.ten), nen: x.nen, rieng: !laMayChung(x) }));
   const mayCuaAi = ai ? [{ ...m, id }, ...d.khac].filter((x) => mayCuaCon(x, ai.id)) : [];
   const xin0 = d.xin[0];
+  // #967: lệnh khoá / mở gần nhất gửi SAU lần cuối máy báo về, máy đang mất mạng / tắt ⇒ máy chưa nhận
+  const lenhKhoa = m.suKien.find((s) => LENH_KHOA.includes(s.loai));
+  const choNhan = lenhKhoa && (hien === "mat_mang" || hien === "tat") && (!m.lanCuoi || Date.parse(lenhKhoa.created_at) > Date.parse(m.lanCuoi)) ? lenhKhoa : null;
   const tenXin = xin0 ? tenGoi(d.caNha.find((c) => c.id === xin0.child_id)?.ten ?? xin0.ten_con) : "";
 
   const hangRieng = motCon && d.conDs[0] ? (
@@ -178,7 +186,7 @@ export default function AnToanMay() {
   const nutSuaGo = d.xem ? null : (
     <HaiNut>
       <Nut chu="Đổi tên máy" ic="but" ic3d loai="vien" bam={doiTen} />
-      {!m.dangGo ? <Nut chu="Gỡ máy này" loai="huy" bam={() => setMo(m.daDongBo ? "go" : "xoa")} /> : null}
+      {!m.dangGo ? <Nut chu="Gỡ máy" loai="huy" bam={() => setMo("chon_go")} /> : null}
     </HaiNut>
   );
   const caiDat = (
@@ -191,7 +199,7 @@ export default function AnToanMay() {
         ) : <>
           <HangViec dau ic="khien" mau="xanh" tieu={cheDo} phu={cheDoTu(d.ct) === "mo_het" ? "Con mở mọi app, web · không tính phút" : "Chỉ mở app, web Ba Mẹ đã thêm"}
             phai={<Chu kieu="rat" co={14} mau={M.chinhInk}>Đổi ›</Chu>} bam={() => router.push((ai ? `/app-web?con=${ai.id}` : "/app-web") as never)} />
-          {["windows", "mac", "android"].includes(m.nen) ? <HangViec ic="laptop" mau="lam" tieu="Ứng dụng trên máy này" phu="App đã cài thật trên máy — thêm vào danh sách"
+          {["windows", "mac", "android"].includes(m.nen) ? <HangViec ic="laptop" mau="lam" tieu={`Phần mềm đã cài trên ${tenNgan}`} phu="Chọn từ app có thật trên máy để đưa vào App & web"
             bam={() => router.push({ pathname: "/ung-dung/[may]", params: { may: id } })} /> : null}
         </>}
         {coMaOff(m) ? <HangViec ic="mo_khoa" mau="xanh" tieu="Mã mở máy" phu={d.ct?.may.find((x) => x.id === id)?.matMang ? "Máy đang mất mạng · lấy mã cho con" : "Mã 6 số, máy không cần mạng"}
@@ -302,7 +310,7 @@ export default function AnToanMay() {
           {!d.xem && m.baoVeThieu?.length ? <Nut chu={`Sửa ${tenNgan} trong ${m.baoVeThieu.length} bước`} rong bam={() => router.push({ pathname: "/may/[id]/sua", params: { id } })} /> : null}
         </>
       ) : null}
-      {/* «Đổi tên máy» luôn có cho Ba Mẹ (cả lúc máy đang gỡ — chỉ ẩn «Gỡ máy này») */}
+      {/* «Đổi tên máy» luôn có cho Ba Mẹ (cả lúc máy đang gỡ — chỉ ẩn «Gỡ máy») */}
       {!tot ? <>
         {nutSuaGo}
         {/* data-toi bm2-trang-chu: về màn trước (Trang chủ hoặc Máy của con); mở thẳng (không có màn trước) ⇒ Trang chủ */}
@@ -376,6 +384,10 @@ export default function AnToanMay() {
       {tot ? caiDat : null}
       {tot ? nutSuaGo : null}
       {/* #772: khoá THEO BÉ (con/:id/khoa) áp xuống mọi máy của bé — hiện ở trang máy + nút Mở khoá (trước chỉ khoá theo máy mới có) */}
+      {choNhan ? (
+        <Bao loai="canh" ic="wifi" tieu="Đã gửi — máy sẽ nhận khi có mạng"
+          loi={`Lệnh «${SU_KIEN[choNhan.loai]}» gửi lúc ${gio(choNhan.created_at)}; ${tenNgan} chưa báo về từ lúc đó. Máy có mạng lại là tự làm theo.`} />
+      ) : null}
       {(m.khoaBe ?? []).map((b) => (
         <Bao key={b.id} loai="lam" ic="khoa" tieu={`${tenGoi(b.ten)} đang bị khoá · mọi máy`}
           loi={`${b.den ? `Khoá tới ${gio(b.den)}` : "Khoá tới khi Ba Mẹ mở"} — ${(m.conDs?.length ?? 0) >= 2 ? `máy dùng chung: khoá áp khi ${tenGoi(b.ten)} dùng máy này, ` : ""}các máy khác của ${tenGoi(b.ten)} cũng khoá.`}>
@@ -430,6 +442,7 @@ export default function AnToanMay() {
               {m.coTheXoaHan ? <Nut chu="Xoá hẳn khỏi danh sách" loai="vien" nho bam={() => setMo("xoa")} /> : null}
               {m.banMoi ? <Nut chu={`Mở «${m.banMoi.ten}»`} loai="vien" nho bam={() => router.push({ pathname: "/may/[id]", params: { id: m.banMoi!.id } })} /> : null}
               {m.banMoi ? null : <Nut chu="Huỷ gỡ" loai="vien" nho dangChay={dangChay} bam={() => lam(async () => { const r = await bm.goi<{ huy: boolean }>(`may/${id}/go/huy`, {}); bao(r.huy ? `Đã huỷ lệnh gỡ — ${m.ten} tiếp tục được bảo vệ` : "Không còn lệnh gỡ nào đang chờ"); await tai(); })} />}
+              {m.banMoi ? null : <Nut chu="Gỡ tại máy" loai="vien" nho bam={() => setMo("tai_may")} />}
             </View>
           ) : null}
         </Bao>
@@ -446,17 +459,16 @@ export default function AnToanMay() {
         </Bao>
       ) : null}
 
-      <NhomTieu chu="Gỡ cài đặt" />
-      <Nhom>
-        {d.chu && !m.dangGo && m.daDongBo && (!m.henGo || d.xn.matKhau) ? (
-          <Dong dau tieu="Gỡ AiiGrow khỏi máy này (từ xa)" phu={m.henGo ? "Gỡ ngay, không chờ hẹn — cần nhập lại mật khẩu đăng nhập AiiGrow" : `Máy tự gỡ sạch ở lần đồng bộ tới — ${cauXacNhanNgan(d.xn)}`} trai={<BieuTron ic="thoat" mau="do" />} bam={() => setMo("go")} />
-        ) : null}
-        {d.chu && !m.daDongBo ? (
-          <Dong dau tieu="Xoá máy khỏi danh sách" phu="Máy chưa đồng bộ lần nào nên không nhận được lệnh gỡ" trai={<BieuTron ic="thoat" mau="do" />} bam={() => setMo("xoa")} />
-        ) : null}
-        <Dong dau={!d.chu || (!!m.dangGo && m.daDongBo)} tieu="Gỡ tại máy" phu="Cài đặt › Ứng dụng › AiiGrow trên máy của Con — cần mật khẩu quản trị của Ba Mẹ" trai={<BieuTron ic="may_tinh" mau="lam" />} bam={() => setMo("tai_may")} />
-      </Nhom>
-      {!d.chu ? <Chu co={13} mau={M.chu3}>Chỉ vai «Như Ba Mẹ» mới gỡ AiiGrow được — vai «Chỉ trông con» nhờ Ba Mẹ.</Chu> : null}
+      {/* #967: Ba Mẹ gỡ bằng nút «Gỡ máy» (bảng chọn cách gỡ); vai «Chỉ trông con» chỉ xem được cách gỡ tại máy */}
+      {!d.chu ? (
+        <>
+          <NhomTieu chu="Gỡ cài đặt" />
+          <Nhom>
+            <Dong dau tieu="Gỡ tại máy" phu="Cài đặt › Ứng dụng › AiiGrow trên máy của Con — cần mật khẩu quản trị của Ba Mẹ" trai={<BieuTron ic="may_tinh" mau="lam" />} bam={() => setMo("tai_may")} />
+          </Nhom>
+          <Chu co={13} mau={M.chu3}>Chỉ vai «Như Ba Mẹ» mới gỡ AiiGrow được — vai «Chỉ trông con» nhờ Ba Mẹ.</Chu>
+        </>
+      ) : null}
 
       {m.suKien.length ? (
         <>
@@ -478,6 +490,24 @@ export default function AnToanMay() {
         <Nut chu={`Mở ${phut} phút`} rong dangChay={dangChay} bam={() => lam(async () => {
           await bm.goi(`may/${id}/mo-khan-cap`, { phut, lyDo: lyDo.trim() || undefined }); dong(); bao(`Đã mở khẩn cấp ${m.ten} ${phut} phút`); await tai();
         })} />
+      </BangTruot>
+
+      {/* #967 «Gỡ <máy> bằng cách nào?»: một nút «Gỡ máy» rồi mới chọn gỡ từ xa (hoặc xoá khỏi danh sách khi máy chưa đồng bộ lần nào) hay gỡ tại máy */}
+      <BangTruot mo={mo === "chon_go"} dong={dong} hinh={hinhMay(m.nen, chung)} hinhDao tieu={`Gỡ ${ten} bằng cách nào?`}>
+        <Nhom>
+          {/* đã có hẹn gỡ mà tài khoản không có mật khẩu ⇒ gỡ từ xa chỉ hẹn lại đúng hẹn cũ (#945) ⇒ ẩn, hẹn gỡ hiện ở thẻ trên */}
+          {m.daDongBo ? (!m.henGo || d.xn.matKhau ? (
+            <Dong dau tieu="Gỡ từ xa" phu={m.henGo ? "Gỡ ngay, không chờ hẹn — cần nhập lại mật khẩu đăng nhập AiiGrow"
+              : `Không cần cầm máy của con: máy tự gỡ sạch AiiGrow ở lần có mạng tới — ${cauXacNhanNgan(d.xn)}`}
+              trai={<BieuTron ic="thoat" mau="do" />} bam={() => setMo("go")} />
+          ) : null) : (
+            <Dong dau tieu="Xoá khỏi danh sách" phu="Máy chưa đồng bộ lần nào nên không nhận được lệnh gỡ từ xa — chỉ bỏ máy khỏi danh sách"
+              trai={<BieuTron ic="thoat" mau="do" />} bam={() => setMo("xoa")} />
+          )}
+          <Dong dau={!!m.daDongBo && !!m.henGo && !d.xn.matKhau} tieu="Gỡ tại máy" phu="Cầm máy của con, gỡ AiiGrow trong Cài đặt bằng mật khẩu quản trị của Ba Mẹ — dùng được cả khi máy mất mạng"
+            trai={<BieuTron ic="may_tinh" mau="lam" />} bam={() => setMo("tai_may")} />
+        </Nhom>
+        <View style={{ marginTop: 8 }}><Nut chu="Giữ máy này" loai="vien" rong bam={dong} /></View>
       </BangTruot>
 
       {/* them-v4ovqk42 «Gỡ Máy cả nhà?» · them-18q14mik «Gỡ iPad của Bảo Minh?» */}
@@ -514,7 +544,7 @@ export default function AnToanMay() {
           <>
             <Chu mau={M.chu2}>Máy có mạng thì dùng «Gỡ từ xa» cho nhanh. Gỡ ngay trên máy của Con (có mạng hay không đều được):</Chu>
             <Chu style={{ marginTop: 10 }}>1. Trên máy đó, mở Cài đặt → Ứng dụng → Ứng dụng đã cài → AiiGrow → Gỡ cài đặt. Đang ở tài khoản của Con cũng được: Windows sẽ hỏi tài khoản và mật khẩu quản trị — của Ba Mẹ, nên Con không tự gỡ được.</Chu>
-            <Chu style={{ marginTop: 6 }}>2. Bấm Yes. AiiGrow gỡ dịch vụ, danh sách app, khay, thông báo đăng nhập, tệp và cấu hình. Máy có mạng thì tự báo về và rời danh sách ở đây; không có mạng thì vào lại đây bấm «Gỡ AiiGrow khỏi máy này», sau {NGAY_XOA_HAN} ngày bạn xoá hẳn được.</Chu>
+            <Chu style={{ marginTop: 6 }}>2. Bấm Yes. AiiGrow gỡ dịch vụ, danh sách app, khay, thông báo đăng nhập, tệp và cấu hình. Máy có mạng thì tự báo về và rời danh sách ở đây; không có mạng thì vào lại đây bấm «Gỡ máy» › «Gỡ từ xa», sau {NGAY_XOA_HAN} ngày bạn xoá hẳn được.</Chu>
             <Chu style={{ marginTop: 6 }}>3. Không thấy AiiGrow trong «Ứng dụng» (máy cài bản cũ)? Bấm Start, gõ PowerShell, chuột phải → «Run as administrator», rồi gõ:</Chu>
             <Chu kieu="rat" co={13.5} style={{ marginTop: 6 }} mau={M.chinhInk}>{'& "C:\\Program Files\\AiiGrow\\AiiGrow.Setup.exe" --uninstall'}</Chu>
             <Chu co={13} mau={M.chu3} style={{ marginTop: 4 }}>Báo không tìm thấy tệp thì tải lại bộ cài ở {GOC}/tai, giải nén, rồi chạy AiiGrow.Setup.exe --uninstall từ thư mục đó (thường là thư mục Tải về của tài khoản bạn đang dùng).</Chu>

@@ -161,7 +161,7 @@ export default function UngDungMay() {
   return (
     <Man lui={{ chu: "" }} tieu="Mọi app trên máy" noi={noi} tai={tai} vongTai>
       <View style={{ gap: 4 }}>
-        <Chu kieu="dam" co={22}>Ứng dụng trên máy {d.may.ten}</Chu>
+        <Chu kieu="dam" co={22}>Phần mềm đã cài trên {d.may.ten}</Chu>
         <Chu co={14} mau={M.chu3}>Danh sách lấy thẳng từ máy — chọn đúng app để thêm vào danh sách của con.</Chu>
       </View>
       {conDs.length > 1 ? (

@@ -224,7 +224,7 @@ coBan["POST luat/xoa"] = { muc: "x" };
 coBan["POST xoa-tai-khoan"] = (b) => {
   const tv = kb["GET thanh-vien"].ds, may = kb["GET tuan-thu"].ds;
   if (tv.length > 1) return { status: 409, body: { error: "con_thanh_vien", message: `Gia đình còn ${tv.slice(1).map((x) => x.ten).join(", ")}. Hãy mời họ ra khỏi gia đình (Gia đình › Thành viên) rồi mới xoá tài khoản Chủ gia đình.` } };
-  if (may.length) return { status: 409, body: { error: "con_may", message: `Gia đình còn ${may.length} máy đã ghép: ${may.map((m) => m.ten).join(", ")}. Gỡ từng máy trước (mở máy › Gỡ máy này) để AiiGrow rời máy của Con — xoá tài khoản rồi thì không gửi lệnh gỡ được nữa.` } };
+  if (may.length) return { status: 409, body: { error: "con_may", message: `Gia đình còn ${may.length} máy đã ghép: ${may.map((m) => m.ten).join(", ")}. Gỡ từng máy trước (mở máy › Gỡ máy) để AiiGrow rời máy của Con — xoá tài khoản rồi thì không gửi lệnh gỡ được nữa.` } };
   return b?.kiemTra ? { duoc: true } : { xoa: "gia_dinh" };
 };
 // ---------------------------------------------------------------- thiết kế chốt 05/11 (docs/KE-HOACH-KHOP-THIET-KE-0511.md, docs/API.md cuối tệp)
@@ -863,14 +863,16 @@ if (process.argv.includes("--giao-dien")) {
     // #325 bm-may-con: đổi tên (them-tw6apkag máy bảo vệ · them-4e4o5c72 máy chưa bảo vệ), gỡ (them-v4ovqk42), sửa (them-slv33bgc), đổi người (them-jjrfg2hs)
     M("bm-may-doi-ten (Máy cả nhà · tw6apkag)", "/may/m4/doi-ten", "Ba Mẹ sẽ thấy máy thế này", { kb: MAY_CHUNG }),
     M("bm-may-doi-ten (iPad · 4e4o5c72)", "/may/m2/doi-ten", "Lưu tên máy", { kb: MAY_CHUNG }),
-    M("bm-may-go (Máy cả nhà · v4ovqk42)", "/may/m4", "Mật khẩu đăng nhập AiiGrow của tài khoản 0912 *** 678", { kb: MAY_CHUNG, truoc: async () => { await di("/may/m4"); await doi("Gỡ máy này"); await bam("Gỡ máy này"); } }),
-    M("bm-may-go (iPad · 18q14mik)", "/may/m2", "Mật khẩu đăng nhập AiiGrow của tài khoản", { kb: MAY_CHUNG, truoc: async () => { await di("/may/m2"); await doi("Gỡ máy này"); await bam("Gỡ máy này"); } }),
+    M("bm-may-go (Máy cả nhà · v4ovqk42)", "/may/m4", "Mật khẩu đăng nhập AiiGrow của tài khoản 0912 *** 678", { kb: MAY_CHUNG, truoc: async () => { await di("/may/m4"); await doi("Gỡ máy"); await bam("Gỡ máy"); await doi("Gỡ từ xa"); await bam("Gỡ từ xa"); } }),
+    // #967: một nút «Gỡ máy» ⇒ hỏi cách gỡ (từ xa / tại máy), mỗi cách một câu giải thích
+    M("bm-may-chon-go (#967)", "/may/m1", "dùng được cả khi máy mất mạng", { truoc: async () => { await di("/may/m1"); await doi("Gỡ máy"); await bam("Gỡ máy"); } }),
+    M("bm-may-go (iPad · 18q14mik)", "/may/m2", "Mật khẩu đăng nhập AiiGrow của tài khoản", { kb: MAY_CHUNG, truoc: async () => { await di("/may/m2"); await doi("Gỡ máy"); await bam("Gỡ máy"); await doi("Gỡ từ xa"); await bam("Gỡ từ xa"); } }),
     // #896: xác nhận gỡ máy theo cách tài khoản đăng nhập — quên mật khẩu ⇒ nhận mã ngay trong bảng; tài khoản Google ⇒ xác nhận bằng Google
     M("bm-may-go (quên mật khẩu · nhận mã · #896)", "/may/m2", "Đã gửi mã 6 số tới 0912 *** 678", { kb: { ...MAY_CHUNG, "POST xac-nhan/gui-ma": { guiDen: "0912 *** 678", kenh: "sdt" } },
-      truoc: async () => { await di("/may/m2"); await doi("Gỡ máy này"); await bam("Gỡ máy này"); await doi("Quên mật khẩu? Nhận mã qua số điện thoại"); await bam("Quên mật khẩu? Nhận mã qua số điện thoại"); } }),
+      truoc: async () => { await di("/may/m2"); await doi("Gỡ máy"); await bam("Gỡ máy"); await doi("Gỡ từ xa"); await bam("Gỡ từ xa"); await doi("Quên mật khẩu? Nhận mã qua số điện thoại"); await bam("Quên mật khẩu? Nhận mã qua số điện thoại"); } }),
     M("bm-may-go (tài khoản Google · #896)", "/may/m2", "đăng nhập bằng Google. Đăng nhập lại Google để xác nhận là Ba Mẹ", { kb: { ...MAY_CHUNG,
       "GET toi": { baMe: { ...coBan["GET toi"].baMe, dinhDanh: "lan@gmail.com", coMatKhau: false, xacNhan: { matKhau: false, google: true, facebook: false, ma: null, den: "l***@gmail.com" } } } },
-      truoc: async () => { await di("/may/m2"); await doi("Gỡ máy này"); await bam("Gỡ máy này"); } }),
+      truoc: async () => { await di("/may/m2"); await doi("Gỡ máy"); await bam("Gỡ máy"); await doi("Gỡ từ xa"); await bam("Gỡ từ xa"); } }),
     M("bm-may-sua (iPad · slv33bgc)", "/may/m2/sua", "Đã làm xong, kiểm tra lại", { kb: MAY_CHUNG }),
     M("bm-may-doi-nguoi (jjrfg2hs)", "/may/m4/chi-tiet", "Phút của bé trước dừng ngay", { kb: MAY_CHUNG, truoc: async () => { await di("/may/m4/chi-tiet"); await doi("Đổi người"); await bam("Đổi người"); } }),
     M("bm-may-ghep (máy chung 2 bé)", "/thiet-lap/ghep?con=c1&conDs=c1,c2&nguon=them", "Ghép máy chung · 2 bé"),
@@ -2071,11 +2073,11 @@ await kichBan("#420 Con thứ 2+: «Giống <con trước>» ⇒ POST con/:id/ch
   xet(!nhatKy.some((x) => x.d === "con/c2/chep-tu" && x.m === "POST"), "Thiết lập riêng không chép gì");
 });
 
-await kichBan("Ứng dụng trên máy: Roblox Player ⇒ «Tính phút» ⇒ ung-dung/dat {tinh_phut} ⇒ Hoàn tác; «Bỏ … khỏi danh sách» ⇒ bo; không còn «Chặn»; Làm mới", async () => {
+await kichBan("Phần mềm đã cài trên máy: Roblox Player ⇒ «Tính phút» ⇒ ung-dung/dat {tinh_phut} ⇒ Hoàn tác; «Bỏ … khỏi danh sách» ⇒ bo; không còn «Chặn»; Làm mới", async () => {
   await di("/may/m1");
-  await doi("Ứng dụng trên máy này");
-  await bam("Ứng dụng trên máy này");
-  xet(await doi("Ứng dụng trên máy Laptop của Bảo Anh"), "mở danh sách mọi app trên máy");
+  await doi("Phần mềm đã cài trên Laptop");
+  await bam("Phần mềm đã cài trên Laptop");
+  xet(await doi("Phần mềm đã cài trên Laptop của Bảo Anh"), "mở danh sách mọi app trên máy");
   xet(await js(`[...document.querySelectorAll("img")].filter((i) => i.src.startsWith("data:image/png") && i.naturalWidth >= 96).length >= 5`), "icon thật ≥ 96 px hiện trong danh sách");
   await go("Tìm theo tên app hoặc nhà phát hành", "rob");
   await sleep(300);
@@ -2429,6 +2431,29 @@ await kichBan("Màn máy: «Khoá riêng Laptop» ⇒ bảng them-tmezw761 (máy
   await bam("Mở khoá Laptop");
   xet(await choGoi((x) => x.d === "may/m1/khoa" && x.body?.khoa === false), "mở khoá riêng Laptop");
   xet(await doi("Đã mở khoá Laptop"), "báo đã mở khoá");
+});
+
+await kichBan("#967 Máy mất mạng: «Mở khoá Laptop» ⇒ «Đã gửi — Laptop sẽ nhận khi có mạng» (không báo «Đã mở khoá») + thẻ chờ tới khi máy báo về", async () => {
+  const tt = coBan["GET may/m1/tuan-thu"];
+  kb = { ...kb, ...CON_KHOA_M1, "POST may/m1/khoa": (b) => ({ ...khoaMayGia(b), choMang: true }),
+    "GET may/m1/tuan-thu": { ...tt, hienThi: "mat_mang", matMang: true, trangThai: "ngoai_vong", lanCuoi: luc(40), khoaMay: { khoa: true, den: luc(-60) } } };
+  await di("/may/m1");
+  await doi("Mở khoá Laptop");
+  kb = { ...kb, "GET may/m1/tuan-thu": { ...kb["GET may/m1/tuan-thu"], khoaMay: { khoa: false, den: null },
+    suKien: [{ loai: "mo_khoa_may", chi_tiet: { ten: "Laptop" }, nguoi: "bm1", created_at: luc(0) }] } };
+  nhatKy.length = 0;
+  await bam("Mở khoá Laptop");
+  xet(await choGoi((x) => x.d === "may/m1/khoa" && x.body?.khoa === false), "gửi lệnh mở khoá");
+  xet(await doi("Đã gửi — Laptop sẽ nhận khi có mạng"), "máy mất mạng ⇒ báo «Đã gửi», không «Đã mở khoá»");
+  xet(await doi("chưa báo về từ lúc đó"), "thẻ «Đã gửi — máy sẽ nhận khi có mạng» ở trang máy tới khi máy báo về");
+});
+
+await kichBan("#967 Tab App & web: «+ Thêm app» ngay trên tab (không qua «Sửa ›»); nút đáy chưa chọn nói rõ phải chạm chọn app", async () => {
+  await di("/chan?con=c1");
+  await doi("+ Thêm app");
+  await bam("+ Thêm app");
+  xet(await doi("Thêm app cho"), "mở thẳng màn Thêm app của bé");
+  xet(await doi("Chạm chọn app ở danh sách trên"), "nút đáy xám nói rõ cần chọn app");
 });
 
 await kichBan("#772 Khoá THEO BÉ hiện ở trang máy: «<bé> đang bị khoá · mọi máy» + «Mở khoá <bé>» ⇒ con/c1/khoa {khoa:false}", async () => {

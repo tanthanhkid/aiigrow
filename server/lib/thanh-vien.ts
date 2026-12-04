@@ -410,7 +410,7 @@ export async function nhanLoiMoi(bm: BaMe, vao: unknown) {
     if (xuLy === "mang_theo" && quyen === "trong_giup")
       throw new LoiNghiepVu("mang_theo_can_ba_me", "Lời mời chỉ có quyền «Chỉ trông con» nên không mang các bé theo được — nhờ người mời gửi lại quyền «Như Ba Mẹ»", 409);
     if (xuLy === "bo" && nha.soMay > 0)
-      throw new LoiNghiepVu("con_may", `Nhà cũ còn ${nha.soMay} máy đã ghép — gỡ từng máy trước (mở máy › Gỡ máy này), hoặc chọn «Mang các bé theo»`, 409);
+      throw new LoiNghiepVu("con_may", `Nhà cũ còn ${nha.soMay} máy đã ghép — gỡ từng máy trước (mở máy › Gỡ máy), hoặc chọn «Mang các bé theo»`, 409);
     let chuMoi: string | null = null;
     if (xuLy === "roi" && nha.laChu) {
       // người tạo nhà rời đi ⇒ chuyển chủ cho Ba Mẹ còn lại (chỉ còn người trông giúp ⇒ chặn, không tự nâng quyền)

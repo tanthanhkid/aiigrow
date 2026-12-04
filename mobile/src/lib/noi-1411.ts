@@ -2,7 +2,8 @@
 // khoá riêng từng máy, xoá hồ sơ Con, «Trao luôn cho <Con>», hộp thư hỗ trợ quản trị. Test: noi-1411.test.ts.
 
 /** Trạng thái khoá riêng một máy (`GET con/:id` → `may[].khoaMay`). `den` null = khoá tới khi Ba Mẹ mở. */
-export type KhoaMayTt = { khoa: boolean; den: string | null };
+/** `choMang` (#967, chỉ có ở kết quả POST may/:id/khoa): máy đang mất mạng nên chưa nhận lệnh. */
+export type KhoaMayTt = { khoa: boolean; den: string | null; choMang?: boolean };
 
 const hhmm = (iso: string) => { const t = new Date(iso); return `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`; };
 
