@@ -825,6 +825,7 @@ if (process.argv.includes("--giao-dien")) {
     // #325 khớp bàn bm-hang-ngay (bm2-trang-chu@v35, them-1mnk3mjz@v11, them-cjrbm5gj@v1, them-rz77kk45@v4, them-c4ldnqj8@v4, them-y5iwt1fv@v8, them-lsf4eews@v8)
     M("bm-trang (đã dùng gì hôm nay)", "/hom-nay", "đã dùng gì hôm nay", { kb: { ...SO_SAO, ...HN_C1, "GET cho-duyet": CHO_DUYET_Y5() } }),
     M("bm-trang (máy con mất mạng)", "/hom-nay", "Lấy mã mở máy", { kb: MAT_MANG_C1 }),
+    M("bm-trang (nhắc về lại nhà cũ · #966)", "/hom-nay", "Còn 5 ngày để về lại «Nhà Mẹ Hoa»", { kb: { "GET moi/rut-lai": { rutLai: { kieu: "mang_theo", tenNhaCu: "Nhà Mẹ Hoa", soBe: 1, soMay: 1, hetLuc: luc(-6000), conNgay: 5 } } } }),
     M("bm-trang (bảng khoá máy · bé thứ 2)", "/hom-nay", "Thôi, để con chơi tiếp", { truoc: async () => { await di("/hom-nay"); await doi("Khoá mọi máy");
       // bé thứ 2 trong dải avatar (lượt chữ dài đổi tên ⇒ chọn theo vị trí)
       await nhanChuot(await viTriYen(`() => document.querySelectorAll('[role="tab"]')[1]`));
@@ -1439,6 +1440,20 @@ await kichBan("#928 Cả nhà: «Về lại nhà cũ» trong 7 ngày ⇒ hỏi l
   xet(!nhatKy.some((x) => x.d === "moi/rut-lai" && x.m === "POST"), "chưa gửi khi mới mở hộp");
   await bam("Về lại nhà cũ");
   xet(await choGoi((x) => x.d === "moi/rut-lai" && x.m === "POST"), "POST moi/rut-lai");
+});
+
+await kichBan("#966 Hôm nay: nút «Chặn: … · Đổi chế độ» ⇒ App & web; nhắc «Về lại nhà cũ» trong 7 ngày ⇒ Cả nhà", async () => {
+  await di("/hom-nay");
+  xet(await doi("Đổi chế độ"), "nút ghi hành động «Đổi chế độ»");
+  xet((await chu()).includes("Chặn: Theo danh sách"), "nút ghi chế độ hiện tại");
+  xet(!(await chu()).includes("để về lại"), "không có hạn rút lại ⇒ không nhắc");
+  await bamChon('[aria-label="Chặn: Theo danh sách. Đổi chế độ"]');
+  xet(await coChon('[role="radio"][aria-label="Theo danh sách"]'), "mở App & web có chọn Mở hết / Theo danh sách");
+  kb["GET moi/rut-lai"] = { rutLai: { kieu: "mang_theo", tenNhaCu: "Nhà Mẹ Hoa", soBe: 1, soMay: 1, hetLuc: luc(-6000), conNgay: 5 } };
+  await di("/hom-nay");
+  xet(await doi("Còn 5 ngày để về lại «Nhà Mẹ Hoa»"), "Hôm nay nhắc còn hạn rút lại");
+  await bamChon('[aria-label="Còn 5 ngày để về lại «Nhà Mẹ Hoa». Về lại nhà cũ"]');
+  xet(await doi("Đổi ý? Về lại nhà cũ"), "dẫn tới thẻ «Về lại nhà cũ» ở Cả nhà");
 });
 
 await kichBan("Thông báo: chuông có số ⇒ danh sách gộp ⇒ đánh dấu đã đọc ⇒ bấm tới Chờ duyệt", async () => {

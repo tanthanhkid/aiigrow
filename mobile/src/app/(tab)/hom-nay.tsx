@@ -28,6 +28,7 @@ import {
 } from "@/lib/hang-ngay";
 import { tenMayXin, TheXin } from "@/lib/hom-nay-xin";
 import { mayCuaCon } from "@/lib/may-nhieu-con";
+import { NhacRutLai } from "@/lib/rut-lai";
 import { mayCanDeY } from "@/lib/trang-thai-may";
 import { cauNo, saoTu, VienSao } from "@/lib/so-sao";
 import { DaiCon, OLomIcon } from "@/lib/ui-viec";
@@ -93,6 +94,8 @@ export default function HomNay() {
         {/* N9: nhà nhiều con — dải avatar tròn (thiết kế bm2-trang-chu 14/11: tên + «còn 18′» dưới, số lời xin góc trên, ＋ Thêm con cuối dải) */}
         {/* key theo danh sách con: thêm / bớt con ⇒ dựng lại (useTai giữ hàm tải của lần đầu) */}
         <DaiConTrangChu key={d.g.con.map((x) => x.id).join(",")} d={d} chon={c.id} doi={setChon} />
+        {/* #966: vừa «Mang các bé theo» / «Bỏ nhà cũ» — còn hạn 7 ngày ⇒ một dòng nhắc dẫn tới «Về lại nhà cũ» (tab Cả nhà) */}
+        <NhacRutLai lan={d} />
         <BangCon key={c.id} conId={c.id} d={d} taiLai={tai} bao={bao} />
       </Man>
     </View>
@@ -231,10 +234,10 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
       <The hero style={{ overflow: "visible" }}>
         <View style={{ position: "absolute", left: 24, top: 0 }} pointerEvents="none"><DauSach mau={HERO.phu} rong={16} cao={22} /></View>
         <View style={{ position: "absolute", right: ROB_PHAI, top: ROB_TREN }} pointerEvents="none"><Rob ten={khoa ? "ngu" : "chi"} co={ROB_CO} /></View>
-        {/* chip trạng thái: máy khoá «Laptop, iPad · Đã khoá» (không bấm) — còn lại «Chặn: Theo danh sách ›» → tab App & web (Con mở được gì: App + Web) */}
+        {/* chip trạng thái: máy khoá «Laptop, iPad · Đã khoá» (không bấm) — còn lại nút «Chặn: Theo danh sách / Đổi chế độ ›» (#966) → tab App & web (Mở hết / Theo danh sách) */}
         {khoa ? <ChipThe ic="khoa" nen="#1F2A44" dau={mayKhoa.length ? mayKhoa.join(", ") : "Máy"} cuoi="Đã khoá" />
           : matMangMay.length ? <ChipThe ic="wifi" icMau={HERO.phu} dau={matMangMay.join(", ")} cuoi="Mất mạng" cuoiMau={HERO.phu} />
-          : <ChipThe ic="khien" dau="Chặn:" cuoi={`${cheDo}\u00A0›`} cuoiMau={HERO.phu} bam={() => router.push(`/chan?con=${conId}&k=${Date.now()}` as never)} nhanDoc={`Chặn: ${cheDo}`} gon />}
+          : <NutCheDo cheDo={cheDo} bam={() => router.push(`/chan?con=${conId}&k=${Date.now()}` as never)} />}
         <View style={{ marginTop: 10, marginRight: CHUA_ROB, minHeight: 30 }}>
           <Chu kieu="tieu7" co={24} so mau={khoa ? HERO.phu : HERO.chu} style={{ letterSpacing: -0.6 }}>{tieuLon}</Chu>
         </View>
@@ -368,20 +371,38 @@ function OSo({ vong, mau, ic, so, nhan, bam }: { vong: number; mau: string; ic: 
   );
 }
 
+/** #966: nút chế độ chặn đầu thẻ navy — dòng 1 chế độ hiện tại «Chặn: Theo danh sách», dòng 2 hành động «Đổi chế độ ›» (vàng).
+ *  Cao ≥ 44 (chạm được), vừa phần chữ chừa Grow ở 320px; chữ chế độ quá dài thì «…». */
+function NutCheDo({ cheDo, bam }: { cheDo: string; bam: () => void }) {
+  return (
+    <View style={{ alignSelf: "stretch", marginRight: CHUA_ROB, flexDirection: "row" }}>
+      <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={`Chặn: ${cheDo}. Đổi chế độ`}
+        style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingVertical: 5, paddingLeft: 10, paddingRight: 12, borderRadius: 14,
+          backgroundColor: "rgba(255,255,255,0.12)", boxShadow: "inset 0px 0px 0px 1px rgba(244,199,106,0.35)", maxWidth: "100%" }}>
+        <IconNet ten="khien" co={18} mau={HERO.chu} />
+        <View style={{ flexShrink: 1, minWidth: 0 }}>
+          <Chu kieu="dam" co={12} dong={1} mau={HERO.chu} style={{ opacity: 0.85 }}>{`Chặn: ${cheDo}`}</Chu>
+          <Chu kieu="rat" co={14} dong={1} mau={HERO.phu}>{"Đổi chế độ\u00A0›"}</Chu>
+        </View>
+      </Pressable>
+    </View>
+  );
+}
+
 /** Viên trạng thái đầu thẻ navy (Bàn `.chan`: cao 30, bo 15, icon vàng + «<máy> · <trạng thái>»). Chừa chỗ cho Grow bên phải; chữ quá dài thì «…» ở phần đầu. */
-function ChipThe({ ic, icMau = HERO.chu, nen = "rgba(255,255,255,0.12)", dau, cuoi, cuoiMau = HERO.chu, bam, nhanDoc, gon }: {
-  ic: TenIcon; icMau?: string; nen?: string; dau: string; cuoi: string; cuoiMau?: string; bam?: () => void; nhanDoc?: string; gon?: boolean;
+function ChipThe({ ic, icMau = HERO.chu, nen = "rgba(255,255,255,0.12)", dau, cuoi, cuoiMau = HERO.chu }: {
+  ic: TenIcon; icMau?: string; nen?: string; dau: string; cuoi: string; cuoiMau?: string;
 }) {
   const trong = (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: NHAN_CAO, paddingLeft: 8, paddingRight: 12, borderRadius: 16, backgroundColor: nen, maxWidth: "100%" }}>
       <IconNet ten={ic} co={17} mau={icMau} />
       <Chu kieu="rat" co={13.5} dong={1} mau={HERO.chu} style={{ flexShrink: 1, minWidth: 0 }}>{dau}</Chu>
-      <Chu kieu="rat" co={13.5} mau={cuoiMau} style={{ flexShrink: 0, marginLeft: -2 }}>{gon ? cuoi : `· ${cuoi}`}</Chu>
+      <Chu kieu="rat" co={13.5} mau={cuoiMau} style={{ flexShrink: 0, marginLeft: -2 }}>{`· ${cuoi}`}</Chu>
     </View>
   );
   return (
     <View style={{ alignSelf: "stretch", marginRight: CHUA_ROB, flexDirection: "row" }}>
-      {bam ? <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={nhanDoc} style={{ maxWidth: "100%" }}>{trong}</Pressable> : trong}
+      {trong}
     </View>
   );
 }
