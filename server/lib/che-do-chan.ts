@@ -275,6 +275,19 @@ export async function themVaoDanhSach(fam: string, con: string, b: MucThem & { d
   const ds = (Array.isArray(b.ds) ? b.ds : [b]).slice(0, 60) as MucThem[];
   if (!ds.length) throw new LoiNghiepVu("thieu_muc", "Chọn app hoặc trang web để thêm");
   return tx(async (t) => {
+    // #948: bấm đúp «Thêm» ⇒ hai yêu cầu song song. Khoá theo Con ⇒ chạy lần lượt; chụp danh sách trước / sau ⇒ chỉ ghi Nhật ký cả nhà
+    // cho mục thật sự mới / đổi nhóm (yêu cầu thứ hai không đổi gì ⇒ không thêm dòng «thêm Notepad» thứ hai)
+    await t(`select pg_advisory_xact_lock(hashtext($1))`, [`danh-sach:${fam}:${con}`]);
+    const chup = async () => {
+      const luat = new Map<string, string>();
+      for (const l of await t<{ child_id: string; muc: string; loai: string; het: Date | null }>(`select child_id, muc, loai, het from app_rules
+          where family_id = $1 and child_id in ('', $2) and (het is null or het > now()) order by child_id`, [fam, con]))
+        luat.set(l.muc, `${l.loai}|${l.het ? new Date(l.het).toISOString() : ""}`);     // luật riêng của Con (child_id ≠ '') đè luật cả nhà
+      const theoTen = new Map((await t<{ ten_khoa: string; tinh_gio: boolean }>(`select ten_khoa, tinh_gio from app_theo_ten where child_id = $1`, [con]))
+        .map((x) => [x.ten_khoa, x.tinh_gio]));
+      return { luat, theoTen };
+    };
+    const truoc = await chup();
     const webMuc = new Set<string>();
     const daDat: { ten: string; muc: string[]; nhom: NhomDs }[] = [], choKhop: string[] = [], gopVe: { tu: string; ve: string }[] = [];
     for (const x of ds) {
@@ -299,8 +312,11 @@ export async function themVaoDanhSach(fam: string, con: string, b: MucThem & { d
       for (const d of r.daDat) daDat.push({ ...d, nhom });
       choKhop.push(...r.choKhop);
     }
-    if (daDat.length || choKhop.length)
-      await ghiSuKien(fam, "them_vao_danh_sach", { ds: [...daDat.map((d) => ({ ten: d.ten, nhom: d.nhom, ...(d.muc.length === 1 && webMuc.has(d.muc[0]) ? { web: true } : {}) })), ...choKhop.map((ten) => ({ ten, nhom: null }))] }, { con, nguoi }, t);
+    const sau = await chup();
+    const doiLuat = daDat.filter((d) => d.muc.some((m) => truoc.luat.get(m) !== sau.luat.get(m)));
+    const doiTen = choKhop.filter((ten) => truoc.theoTen.get(khoaTen(ten)) !== sau.theoTen.get(khoaTen(ten)));
+    if (doiLuat.length || doiTen.length)
+      await ghiSuKien(fam, "them_vao_danh_sach", { ds: [...doiLuat.map((d) => ({ ten: d.ten, nhom: d.nhom, ...(d.muc.length === 1 && webMuc.has(d.muc[0]) ? { web: true } : {}) })), ...doiTen.map((ten) => ({ ten, nhom: null }))] }, { con, nguoi }, t);
     return { daDat, choKhop, ...(gopVe.length ? { gopVe } : {}) };   // gopVe: mục dán kèm đường dẫn con, luật chỉ giữ tên miền (#750)
   });
 }
