@@ -39,7 +39,7 @@ const LOAI_SU_KIEN = ["nop_nhiem_vu", "gui_yeu_cau", "doi_qua", "dung_voucher", 
 
 const GIO = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export async function caiDatTb(parent: string): Promise<CaiDatTb & { docDen: Date | null }> {
+export async function caiDatTb(parent: string): Promise<CaiDatTb & { docDen: Date | null; daTach: boolean }> {
   await bangTvTb();
   const r = await one<{ doc_den: Date | null; yen_lang: Partial<CaiDatTb["yenLang"]>; tat: string[] }>(
     `select doc_den, yen_lang, tat from ba_me_tb where parent_id = $1`, [parent]);
@@ -49,6 +49,7 @@ export async function caiDatTb(parent: string): Promise<CaiDatTb & { docDen: Dat
     yenLang: { bat: y.bat === true, tu: GIO.test(String(y.tu)) ? String(y.tu) : YEN_LANG_MD.tu, den: GIO.test(String(y.den)) ? String(y.den) : YEN_LANG_MD.den },
     tat: tachXinApp(r?.tat ?? [], true),
     tatHieuLuc: tachXinApp(r?.tat ?? [], (y as Record<string, unknown>).tachXinApp === true),
+    daTach: (y as Record<string, unknown>).tachXinApp === true,
   };
 }
 
@@ -59,7 +60,9 @@ export function tachXinApp(tat: readonly string[], daTach: boolean): NhomTb[] {
   return !daTach && ds.includes("yeu_cau") && !ds.includes("xin_app") ? [...ds, "xin_app"] : ds;
 }
 
-export async function luuCaiDatTb(parent: string, b: { yenLang?: unknown; tat?: unknown }) {
+// #970: app mới gửi `daTach: true` (có công tắc riêng `xin_app`). Không có dấu = app cũ: công tắc gộp quyết cả hai nhóm (`yeu_cau` tắt ⇔ `xin_app` tắt),
+// và không đặt cờ đã tách — app cũ lưu cài đặt khác không làm bật / tắt ngầm `xin_app`.
+export async function luuCaiDatTb(parent: string, b: { yenLang?: unknown; tat?: unknown; daTach?: unknown }) {
   const cu = await caiDatTb(parent);
   const y = (b.yenLang ?? {}) as Record<string, unknown>;
   const yenLang = {
@@ -69,10 +72,12 @@ export async function luuCaiDatTb(parent: string, b: { yenLang?: unknown; tat?: 
   };
   if (!GIO.test(yenLang.tu) || !GIO.test(yenLang.den) || yenLang.tu === yenLang.den)
     throw new LoiNghiepVu("gio_sai", "Giờ yên lặng cần dạng 22:00 – 06:30, giờ bắt đầu khác giờ kết thúc");
-  const tat = b.tat === undefined ? cu.tatHieuLuc ?? cu.tat : (Array.isArray(b.tat) ? b.tat : []).map(String).filter((x): x is NhomTb => (NHOM_TB as readonly string[]).includes(x));
+  const moi = b.daTach === true;
+  let tat = b.tat === undefined ? cu.tatHieuLuc ?? cu.tat : (Array.isArray(b.tat) ? b.tat : []).map(String).filter((x): x is NhomTb => (NHOM_TB as readonly string[]).includes(x));
+  if (b.tat !== undefined && !moi) tat = [...tat.filter((x) => x !== "xin_app"), ...(tat.includes("yeu_cau") ? ["xin_app" as const] : [])];
   await q(`insert into ba_me_tb(parent_id, yen_lang, tat) values ($1, $2::text::jsonb, $3::text::jsonb)
            on conflict (parent_id) do update set yen_lang = excluded.yen_lang, tat = excluded.tat, updated_at = now()`,
-    [parent, JSON.stringify({ ...yenLang, tachXinApp: true }), JSON.stringify([...new Set(tat)])]);   // cờ: đã lưu sau khi tách `xin_app`
+    [parent, JSON.stringify({ ...yenLang, ...(moi || cu.daTach ? { tachXinApp: true } : {}) }), JSON.stringify([...new Set(tat)])]);   // cờ: app mới đã lưu sau khi tách `xin_app`
   return { yenLang, tat: [...new Set(tat)] };
 }
 

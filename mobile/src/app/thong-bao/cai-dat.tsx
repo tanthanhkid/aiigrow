@@ -47,12 +47,12 @@ export default function CaiDatThongBao() {
   const coTatCanhBao = !!d?.tat.includes("canh_bao");
   useEffect(() => {
     if (!coTatCanhBao || !d) return;
-    bm.goi<CaiDat>("thong-bao/cai-dat", { yenLang: d.yenLang, tat: d.tat.filter((x) => x !== "canh_bao") }).then(setD, () => {});
+    bm.goi<CaiDat>("thong-bao/cai-dat", { yenLang: d.yenLang, tat: d.tat.filter((x) => x !== "canh_bao"), daTach: true }).then(setD, () => {});
   }, [coTatCanhBao]);     // eslint-disable-line react-hooks/exhaustive-deps
   if (!d) return <Man lui={{ chu: "" }} tieu="Cài đặt thông báo"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const luu = (moi: Partial<CaiDat>, chu: string) => lam(async () => {
     const tat = (moi.tat ?? d.tat).filter((x) => x !== "canh_bao");
-    const r = await bm.goi<CaiDat>("thong-bao/cai-dat", { yenLang: moi.yenLang ?? d.yenLang, tat });
+    const r = await bm.goi<CaiDat>("thong-bao/cai-dat", { yenLang: moi.yenLang ?? d.yenLang, tat, daTach: true });   // #970: app có công tắc riêng xin_app
     setD(r);
     bao(chu);
   }, { hangDoi: true });

@@ -44,7 +44,7 @@ test("#970: lời xin app / web thuộc nhóm xin_app, xin vay thuộc yeu_cau �
   assert.equal(vay.nhom, "yeu_cau");
   assert.ok(web.day && vay.day);
   // tắt «Con xin thêm app / web» ⇒ chỉ lời xin web không đẩy; lời xin vay vẫn đẩy
-  const r = await m("thong-bao/cai-dat", { tok: me.tok, body: { tat: ["xin_app"] } });
+  const r = await m("thong-bao/cai-dat", { tok: me.tok, body: { tat: ["xin_app"], daTach: true } });
   assert.deepEqual(r.body.tat, ["xin_app"]);
   const sau = await ds();
   assert.equal(sau.find((x) => x.nhom === "xin_app")!.day, false);
@@ -63,7 +63,7 @@ test("#970: tài khoản cũ đã tắt «Con xin vay sao» (công tắc gộp) 
   const luc = new Date("2026-12-04T05:00:00Z");
   assert.equal(tb.quyetDinhDay("thong_tin", "xin_app", luc, cd, "Asia/Ho_Chi_Minh").day, false);
   // Ba bật lại riêng «xin thêm app / web» (app mới) ⇒ giữ đúng như vậy
-  assert.deepEqual((await m("thong-bao/cai-dat", { tok: me.tok, body: { tat: ["yeu_cau"] } })).body.tat, ["yeu_cau"]);
+  assert.deepEqual((await m("thong-bao/cai-dat", { tok: me.tok, body: { tat: ["yeu_cau"], daTach: true } })).body.tat, ["yeu_cau"]);
   assert.deepEqual((await m("thong-bao/cai-dat", { tok: me.tok })).body, { yenLang: { bat: false, tu: "22:00", den: "06:30" }, tat: ["yeu_cau"] });
   assert.equal(tb.quyetDinhDay("thong_tin", "xin_app", luc, await tb.caiDatTb(me.id), "Asia/Ho_Chi_Minh").day, true);
   assert.deepEqual(tb.tachXinApp(["yeu_cau", "la"], false), ["yeu_cau", "xin_app"]);
@@ -79,6 +79,13 @@ test("#970: app cũ (một công tắc gộp) bật lại «Con xin vay sao» �
   assert.deepEqual(cd.tatHieuLuc, []);
   assert.equal(tb.quyetDinhDay("thong_tin", "xin_app", luc, cd, "Asia/Ho_Chi_Minh").day, true);
   assert.equal(tb.quyetDinhDay("thong_tin", "yeu_cau", luc, cd, "Asia/Ho_Chi_Minh").day, true);
+  // app cũ lưu cài đặt KHÁC khi công tắc gộp đang tắt ⇒ xin_app vẫn tắt (không bật ngầm); app cũ bật gộp ⇒ cả hai bật
+  const tatCu = (await m("thong-bao/cai-dat", { tok: me.tok, body: { tat: ["yeu_cau", "qua"] } })).body.tat;
+  assert.deepEqual([...tatCu].sort(), ["qua", "xin_app", "yeu_cau"]);
+  await m("thong-bao/cai-dat", { tok: me.tok, body: { yenLang: { bat: true } } });
+  assert.equal(tb.quyetDinhDay("thong_tin", "xin_app", luc, await tb.caiDatTb(me.id), "Asia/Ho_Chi_Minh").day, false);
+  await m("thong-bao/cai-dat", { tok: me.tok, body: { tat: ["qua", "xin_app"] } });                     // app cũ gửi lại cả nhóm lạ nó nhận được
+  assert.deepEqual((await tb.caiDatTb(me.id)).tatHieuLuc, ["qua"]);
   assert.deepEqual(tb.tachXinApp(["yeu_cau"], true), ["yeu_cau"]);
 });
 
