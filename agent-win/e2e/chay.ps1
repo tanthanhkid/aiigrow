@@ -285,7 +285,7 @@ KichBan 'KB1' 'Đăng ký Ba Mẹ, tạo Con, gói cài một chạm' {
   $dk = Api POST '/api/m/dang-ky' @{ dinhDanh = $sdt; ma = $otp.ma; ten = 'Ba E2E'; matKhau = 'MatKhau-E2e-' + (Get-Random) }
   $Chung.TokenBaMe = $dk.token
   Dat '1.2' 'Đăng ký Ba Mẹ → token phiên' ([bool]$dk.token) 'có token'
-  $con = Api POST '/api/m/con' @{ ten = 'Con E2E'; namSinh = ((Get-Date).Year - 10); pin = '1234' } $Chung.TokenBaMe
+  $con = Api POST '/api/m/con' @{ ten = 'Con E2E'; namSinh = ((Get-Date).Year - 10); pin = '2580' } $Chung.TokenBaMe
   $Chung.ConId = $con.id
   Dat '1.3' 'Tạo Con' ([bool]$con.id) "con $($con.id)"
   # Giờ ngủ mặc định 21:00–06:30 (giờ gia đình) ⇒ chạy CI buổi tối giờ VN thì máy bị khoá «ngu», mode khoa, AppLocker không áp.
@@ -583,7 +583,7 @@ KichBan 'KB11' 'Thêm / bỏ app chọn từ danh sách app thật của máy (d
 # KB6 trở đi chạy với bé đã vào máy (như máy thật sau khi bé chọn tên). Runner không có khay nên không gõ tên + PIN được ⇒ báo máy chủ «bé vào máy» bằng token máy (đúng lời gọi khay làm) rồi ghi trạng thái «bé đang dùng» vào cấu hình.
 function BeVaoMay {
   $cfg = DocConfig
-  [void](Api POST '/api/device/dang-nhap-be' @{ con = $Chung.ConId; pin = '1234' } $cfg.token)
+  [void](Api POST '/api/device/dang-nhap-be' @{ con = $Chung.ConId; pin = '2580' } $cfg.token)
   Stop-Service $Svc -Force
   $json = DocConfigJson
   $tu = (Get-Date).ToUniversalTime().ToString('o')

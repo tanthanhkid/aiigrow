@@ -221,7 +221,7 @@ try {
   $sdt = '09' + (Get-Random -Minimum 10000000 -Maximum 99999999)
   $otp = Api POST '/api/m/otp' @{ dinhDanh = $sdt; mucDich = 'dang_ky' }
   $Chung.TokenBaMe = (Api POST '/api/m/dang-ky' @{ dinhDanh = $sdt; ma = $otp.ma; ten = 'Ba NT'; matKhau = 'MatKhau-Nt-' + (Get-Random) }).token
-  $Chung.ConId = (Api POST '/api/m/con' @{ ten = 'Con NT'; namSinh = ((Get-Date).Year - 10); pin = '1234' } $Chung.TokenBaMe).id
+  $Chung.ConId = (Api POST '/api/m/con' @{ ten = 'Con NT'; namSinh = ((Get-Date).Year - 10); pin = '2580' } $Chung.TokenBaMe).id
   $vn = (Get-Date).ToUniversalTime().AddHours(7)   # giờ ngủ ra xa giờ chạy (máy bị khoá «ngủ» thì dịch vụ hoãn thay khay — đỏ giả)
   [void](Api POST "/api/m/con/$($Chung.ConId)/lich" @{ ngu = @{ tu = $vn.AddHours(11).ToString('HH:00'); den = $vn.AddHours(12).ToString('HH:00') } } $Chung.TokenBaMe)
   $mkCon = 'Aa1!' + [guid]::NewGuid().ToString('N').Substring(0, 20)
@@ -258,7 +258,7 @@ try {
   # Gắn tài khoản Con vào cấu hình (luồng cài có giao diện ghi ChildUser/ChildSid — cài một chạm thì không) + bé đã vào máy (chạm tên + PIN):
   # chưa ai vào máy ⇒ dịch vụ khoá «chọn tên» và NGẮT phiên của bé sau thời gian ân hạn — không dựng được kịch bản.
   $cfg = DocConfig
-  [void](Api POST '/api/device/dang-nhap-be' @{ con = $Chung.ConId; pin = '1234' } $cfg.token)
+  [void](Api POST '/api/device/dang-nhap-be' @{ con = $Chung.ConId; pin = '2580' } $cfg.token)
   Stop-Service $Svc -Force
   $json = DocConfigJson
   $json = $json -replace '"childUser":"[^"]*"', ('"childUser":"' + $TenCon + '"') -replace '"childSid":"[^"]*"', ('"childSid":"' + $Chung.SidCon + '"')

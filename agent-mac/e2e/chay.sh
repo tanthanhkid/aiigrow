@@ -79,7 +79,7 @@ dat 1.1 'OTP chế độ thử trả mã' "$([[ "$OTP" =~ ^[0-9]{6}$ ]] && echo 
 api POST /api/m/dang-ky "{\"dinhDanh\":\"$SDT\",\"ma\":\"$OTP\",\"ten\":\"Ba E2E\",\"matKhau\":\"MatKhau-E2e-$RANDOM$RANDOM\"}"; TOKEN_BM=$(jqr "$API_THAN" .token)
 [ -n "$TOKEN_BM" ] && echo "::add-mask::$TOKEN_BM"
 dat 1.2 'Đăng ký Ba Mẹ → token phiên' "$([ -n "$TOKEN_BM" ] && echo 1 || echo 0)" "mã HTTP $API_MA"
-api POST /api/m/con "{\"ten\":\"Con E2E\",\"namSinh\":$(( $(date +%Y) - 10 )),\"pin\":\"1234\"}" "$TOKEN_BM"; CON_ID=$(jqr "$API_THAN" .id)
+api POST /api/m/con "{\"ten\":\"Con E2E\",\"namSinh\":$(( $(date +%Y) - 10 )),\"pin\":\"2580\"}" "$TOKEN_BM"; CON_ID=$(jqr "$API_THAN" .id)
 dat 1.3 'Tạo Con' "$([ -n "$CON_ID" ] && echo 1 || echo 0)" "con $CON_ID"
 # #258: giờ ngủ / giờ học đã bỏ — không đặt lịch
 MK_CON="Aa1!$(uuidgen | tr -d -)"
