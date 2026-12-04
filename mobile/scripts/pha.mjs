@@ -1501,6 +1501,7 @@ await kichBan("#947 Việc & quà: phần «Quà của <bé>» có «Phát quà�
   xet(await doi("Huỷ lần phát Chọn thực đơn bữa tối?") && await doi("gỡ 5 sao Ba Mẹ đã ứng"), "hỏi lại trước khi huỷ (hoàn sao + gỡ phần ứng)");
   await bam("Huỷ quà Chọn thực đơn bữa tối");
   xet(await choGoi((x) => x.d === "phieu/ph1/huy" && x.m === "POST"), "huỷ ⇒ POST phieu/ph1/huy");
+  xet(await doi("Đã huỷ Chọn thực đơn bữa tối · hoàn 45 sao"), "báo huỷ ghi số sao thật về ví (50 − 5 ứng đã gỡ)");
   await bam("Ví sao ›");
   xet(await doi(`Ví sao của ${KEN}`), "«Ví sao ›» ở phần Quà ⇒ màn Ví sao");
   await di("/hom-nay");

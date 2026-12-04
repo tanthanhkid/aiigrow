@@ -125,7 +125,7 @@ function tuSuKien(e: SuKien): Omit<ThongBao, "moi" | "day" | "imLang" | "so" | "
     case "tu_choi_yeu_cau": return g("ba_me_khac", `${ai} đã từ chối yêu cầu của ${con}`, c.ly_do ? `Lý do: ${c.ly_do}` : "Đã báo Con lý do", veCon);
     case "xac_nhan_qua": return g("ba_me_khac", `${ai} đã trao «${c.ten ?? "quà"}» cho ${con}`, "Đã trao quà cho con", "/diem-qua");
     case "huy_qua": { const h = (Number(c.hoan) || 0) - (Number(c.go_vay) || 0);   // #947: trừ phần ứng đã gỡ; không còn sao về ví thì không nói «đã hoàn»
-      return g("ba_me_khac", `${ai} đã huỷ một quà của ${con}`, h > 0 ? `Đã hoàn ${h} sao cho Con` : "Đã gỡ phần sao ứng", "/diem-qua"); }
+      return g("ba_me_khac", `${ai} đã huỷ một quà của ${con}`, h > 0 ? `Đã hoàn ${h} sao cho Con` : Number(c.go_vay) > 0 ? "Đã gỡ phần sao ứng" : "Đã huỷ quà", "/diem-qua"); }
     case "mo_khan_cap": return g("ba_me_khac", `${ai} mở khẩn cấp máy của ${con} ${c.phut ?? ""} phút`.replace("  ", " "), c.lyDo ? `Lý do: ${c.lyDo}` : "Hết hạn tự khoá lại", veCon, "chu_y");
     case "lenh_go": return g("ba_me_khac", `${ai} đã ra lệnh gỡ một máy khỏi gia đình`, "Máy gỡ xong sẽ biến khỏi danh sách", veCon, "chu_y");
     case "loi_khen": return g("ba_me_khac", `${ai} đã khen ${con}`, `«${String(c.noi_dung ?? "").slice(0, 80)}»`, veCon);
