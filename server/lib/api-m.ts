@@ -9,6 +9,8 @@ import { napTongHopNha } from "./gia-dinh-tong-hop.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { lichCua, sachCauHinh, thamSo, khoaGoc, khoaDen, moTamDen } from "./cau-hinh.ts";
 import * as gd from "./gia-dinh.ts";
+import { phanGhi } from "./gioi-han-choi.ts";
+import { luuGioiHan } from "./quy-gio.ts";
 import * as nv from "./nhiem-vu.ts";
 import * as yc from "./yeu-cau.ts";
 import * as pt from "./phan-thuong.ts";
@@ -57,7 +59,6 @@ import { chepThietLap, nguonChep } from "./chep-thiet-lap.ts";
 import { taoPhienGhep, trangThaiGhep } from "./ghep-may.ts";
 // Thiết kế chốt 05/11 (S1): sao, quỹ giờ chơi, nhiệm vụ theo bộ, làm lại, quà trao tay — lib/api-sao.ts
 import { xuLyMSao } from "./api-sao.ts";
-import { SAO_KHOI_DAU_MD } from "./so-sao.ts";
 // S3 thiết kế 06/11 (L13 L14 L19): PIN theo bé, quà bảng giá, mã mở máy, chuông «Cần Ba Mẹ để ý» — lib/api-s3.ts
 import { xuLyMS3 } from "./api-s3.ts";
 import { canDeY, mayMatMang } from "./can-de-y.ts";
@@ -175,8 +176,14 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
           matMang: mm.filter((x) => x.conId === c.id).map((x) => ({ mayId: x.mayId, ten: x.ten, nen: x.nen, tu: x.tu, phut: x.phut })) }))) });
       });
     }
-    // 15/11: tặng sao khởi đầu (0…200, bước 10) — không gửi ⇒ 30 (lib/so-sao.ts)
-    if (d === "con" && post) return json({ id: await gd.taoCon(fam, { ...b, saoKhoiDau: b.saoKhoiDau ?? SAO_KHOI_DAU_MD }, bm.id) });
+    // #965 «Thêm con»: Ba Mẹ chọn sao ban đầu (0…200, bước 10 — không gửi ⇒ 0, trước đây tự tặng 30) và giờ chơi mỗi ngày
+    // (gioiHanNgayThuong / gioiHanCuoiTuan / phutMoiLuot — lib/gioi-han-choi.ts) trong CÙNG lời tạo. Giờ chơi sai ⇒ lỗi TRƯỚC khi tạo Con.
+    if (d === "con" && post) {
+      phanGhi(b);
+      const id = await gd.taoCon(fam, b, bm.id);
+      await luuGioiHan(fam, id, b, bm.id);
+      return json({ id });
+    }
     if (p[0] === "con" && p[1]) {
       const id = p[1], sau = p.slice(2).join("/");
       if (!sau && get) return json(await chiTietCon(bm, id));

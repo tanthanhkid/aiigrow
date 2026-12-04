@@ -27,8 +27,8 @@ const m = goi(xuLyM, "m"), dv = goi(xuLyMay, "device");
 test("S4 hai bé một máy, cùng app Giải trí: usage ghi riêng từng bé, trừ sao theo bé", async () => {
   const { fam, bm } = await taoNha();
   const tokBm = await taoPhien(bm);
-  const anh = (await m(tokBm, "con", { ten: "Bảo Anh", pin: "4821" })).body.id as string;
-  const minh = (await m(tokBm, "con", { ten: "Bảo Minh", pin: "1357" })).body.id as string;
+  const anh = (await m(tokBm, "con", { ten: "Bảo Anh", pin: "4821", saoKhoiDau: 30 })).body.id as string;
+  const minh = (await m(tokBm, "con", { ten: "Bảo Minh", pin: "1357", saoKhoiDau: 30 })).body.id as string;
   await q(`insert into app_rules(family_id, child_id, muc, ten, loai, nhom) values ($1,'',$2,$2,'giai_tri','khac')`, [fam, "roblox.exe"]);
   const chung = await g.ghepMay(await g.taoMaGhep(fam, null, "windows"), "windows", "PC phòng khách");
   const tok = chung.token as string, id = chung.deviceId as string;

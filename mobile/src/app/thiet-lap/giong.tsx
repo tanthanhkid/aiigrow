@@ -36,7 +36,8 @@ export default function GiongCon() {
   const ten = tenGoi(d.ten), tenTu = tenGoi(tu.ten);
   const nhieu = nguon.length > 1;
   const giong = () => lam(async () => {
-    await bm.goi(`con/${con}/chep-tu`, { tu: tu.id });
+    // #965: từ «Thêm con» ⇒ giữ sao ban đầu + giờ chơi Ba Mẹ vừa chọn ở form (máy chủ không chép giới hạn chơi, không tặng sao theo bé nguồn)
+    await bm.goi(`con/${con}/chep-tu`, { tu: tu.id, ...(them ? { giuSaoGio: true } : {}) });
     if (them) xoaTl();
     router.replace({ pathname: "/thiet-lap/ghep", params: { con, nguon: them ? "them" : "lan-dau", ...(them ? {} : { sau: "xong" }) } });
   });
@@ -86,7 +87,7 @@ export default function GiongCon() {
       ) : (
         <View style={{ paddingVertical: 6, paddingHorizontal: 14, borderRadius: 24, backgroundColor: M.the, ...KHOI.the }}>
           <Chu kieu="rat" co={12.5} mau={M.chu2} style={{ paddingTop: 10, paddingBottom: 2, letterSpacing: 0.3, textTransform: "uppercase" }}>{`Sẽ chép từ ${tenTu}`}</Chu>
-          {dongChep(tu).map(([tieu, phu], k) => (
+          {dongChep(tu).map(([tieu, phu], k) => [tieu, them && k === 3 ? "Giữ sao ban đầu và giờ chơi vừa chọn" : phu] as const).map(([tieu, phu], k) => (
             <View key={tieu} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 58, paddingVertical: 6, borderTopWidth: k ? 1 : 0, borderTopColor: "rgba(120,98,70,0.14)" }}>
               <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: M.the, boxShadow: BONG.lom }}><Icon3D ten={IC[k]} co={24} /></View>
               <View style={{ flex: 1, minWidth: 0 }}>

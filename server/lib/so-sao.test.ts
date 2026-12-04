@@ -206,10 +206,10 @@ test("tương thích agent cũ: Policy.quy (conPhut = sao, ngayPhut + themPhut �
   assert.deepEqual([p.sao.sao, p.sao.no, p.sao.hetSao, p.sao.cau.soDu, p.sao.cau.no, p.windows.sao], [0, 15, true, "0 sao", "Đang nợ Ba Mẹ 15 sao · sao nhiệm vụ trả nợ trước", 0]);
 });
 
-test("API Ba Mẹ: gia-dinh có số sao từng Con (âm được); ví sao; xem trước + cho vay; báo cáo theo sao; tạo Con tặng 30 sao (chọn 0/20/30/60)", async () => {
+test("API Ba Mẹ: gia-dinh có số sao từng Con (âm được); ví sao; xem trước + cho vay; báo cáo theo sao; tạo Con tặng sao Ba Mẹ chọn (0…200)", async () => {
   const { fam, bm } = await taoNha();
   const tok = await taoPhien(bm);
-  const anh = (await m(tok, "con", { ten: "Bảo Anh" })).body.id;
+  const anh = (await m(tok, "con", { ten: "Bảo Anh", saoKhoiDau: 30 })).body.id;
   const minh = (await m(tok, "con", { ten: "Bảo Minh", saoKhoiDau: 60 })).body.id;
   assert.equal((await m(tok, "con", { ten: "X", saoKhoiDau: 15 })).body.error, "sao_khoi_dau_sai");
   // #306: nới trần — số nguyên 0…200, bước 10
