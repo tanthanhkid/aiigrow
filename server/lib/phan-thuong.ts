@@ -301,7 +301,8 @@ export async function huyPhieu(fam: string, phieu: string, nguoi: string, now = 
       await t(`insert into points(id, child_id, delta, loai, ly_do, ref, nguoi) values ($1,$2,$3,'vay',$4,$5,$6)`,
         [newId(), p.child_id, -goVay, `Gỡ ${goVay} sao ứng · huỷ ${p.ten}`.slice(0, 120), `hoan:${p.vay_id}`, nguoi]);
     }
-    await ghiSuKien(fam, "huy_qua", { ten: p.ten, hoan: p.diem, ...(goVay ? { go_vay: goVay } : {}) }, { con: p.child_id, nguoi }, t);
+    // #947: huỷ lần «Phát quà» (quà đã trao) ⇒ ly_do huy_phat — máy Con báo «Ba Mẹ đã huỷ quà», không phải «đã từ chối» (phiếu con đổi đang chờ)
+    await ghiSuKien(fam, "huy_qua", { ten: p.ten, hoan: p.diem, ...(goVay ? { go_vay: goVay } : {}), ...(p.ba_me_phat ? { ly_do: "huy_phat" } : {}) }, { con: p.child_id, nguoi }, t);
     return { hoan: p.diem, goVay };
   });
 }
@@ -360,8 +361,9 @@ export async function viQua(con: string) {
     phieu: await q<{ id: string; ten: string; loai: string; diem: number; trang_thai: string; created_at: Date }>(
       `select id, ten, loai, diem, trang_thai, created_at from redemptions where child_id = $1 and trang_thai = 'giu' order by created_at desc`, [con]),
     // quà Ba Mẹ từ chối / huỷ trong 14 ngày gần đây (quà bị xoá khỏi bảng giá ⇒ reward_id null ⇒ không tính là từ chối) — con thấy «Ba Mẹ đã từ chối · hoàn N sao»
-    daTuChoi: await q<{ id: string; ten: string; loai: string; diem: number; xu_ly_luc: Date }>(
-      `select id, ten, loai, diem, xu_ly_luc from redemptions where child_id = $1 and trang_thai = 'huy' and reward_id is not null and xu_ly_luc > now() - interval '14 days' order by xu_ly_luc desc limit 5`, [con]),
+    // #947 `ba_me_phat` = lần «Phát quà» Ba Mẹ đã huỷ ⇒ con thấy «Ba Mẹ đã huỷ quà», không phải «đã từ chối»
+    daTuChoi: await q<{ id: string; ten: string; loai: string; diem: number; xu_ly_luc: Date; ba_me_phat: boolean }>(
+      `select id, ten, loai, diem, xu_ly_luc, ba_me_phat from redemptions where child_id = $1 and trang_thai = 'huy' and reward_id is not null and xu_ly_luc > now() - interval '14 days' order by xu_ly_luc desc limit 5`, [con]),
   };
 }
 

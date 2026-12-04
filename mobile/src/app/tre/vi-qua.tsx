@@ -88,8 +88,8 @@ export default function ViQuaTre() {
         <DongD key={p.id} ic="qua" tieu={tenVoucher(p.ten)} phu={`Ba Mẹ đã trao ${ngayCua(p.xu_ly_luc).slice(0, 5)}`} nhan={<PillD chu="Đã trao" loai="xanh" ic="tick" />} />
       ))}
       {(d.vi.daTuChoi ?? []).map((p) => (
-        <DongD key={p.id} ic="qua" tieu={tenVoucher(p.ten)} phu={`Ba Mẹ đã từ chối ${ngayCua(p.xu_ly_luc).slice(0, 5)}${p.diem > 0 ? ` · đã hoàn ${p.diem} sao` : ""}`}
-          nhan={<PillD chu="Đã từ chối" loai="cho" />} />
+        <DongD key={p.id} ic="qua" tieu={tenVoucher(p.ten)} phu={`${p.ba_me_phat ? "Ba Mẹ đã huỷ quà" : "Ba Mẹ đã từ chối"} ${ngayCua(p.xu_ly_luc).slice(0, 5)}${p.diem > 0 ? ` · đã hoàn ${p.diem} sao` : ""}`}
+          nhan={<PillD chu={p.ba_me_phat ? "Đã huỷ" : "Đã từ chối"} loai="cho" />} />
       ))}
       <DongD ic="ngoi_sao_nho" tieu="Huy hiệu" phu={coHH ? `Có ${coHH} · làm nhiệm vụ để có thêm` : "Làm nhiệm vụ để có huy hiệu"} bam={() => router.push("/tre/huy-hieu")} />
       <NutD chu="Xem quà đổi được" loai="phu" ic="qua" bam={() => router.push("/tre/cua-hang")} />

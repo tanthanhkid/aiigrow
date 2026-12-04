@@ -134,7 +134,8 @@ export async function tinCho(con: string, sau?: Date | null, may?: string | null
       // #757: Ba Mẹ từ chối phiếu đang chờ trao ⇒ «Ba Mẹ đã từ chối · đã hoàn 50 sao»; quà bị xoá khỏi bảng giá (ly_do xoa_qua) ⇒ câu riêng
       case "huy_qua": {
         const hoan = Number(d.hoan) > 0 ? ` · đã hoàn ${s(d.hoan)} sao` : "";
-        them(d.ly_do === "xoa_qua" ? `Quà không còn trong danh sách${hoan}` : `Ba Mẹ đã từ chối${hoan}`, `«${s(d.ten)}»`);
+        // #947: Ba Mẹ huỷ lần «Phát quà» (ly_do huy_phat) ⇒ «Ba Mẹ đã huỷ quà · đã hoàn N sao»
+        them(d.ly_do === "xoa_qua" ? `Quà không còn trong danh sách${hoan}` : d.ly_do === "huy_phat" ? `Ba Mẹ đã huỷ quà${hoan}` : `Ba Mẹ đã từ chối${hoan}`, `«${s(d.ten)}»`);
         break;
       }
       case "huy_hieu": them("Huy hiệu mới", s(d.ten ?? d.ma)); break;
