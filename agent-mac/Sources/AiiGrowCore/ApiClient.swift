@@ -243,7 +243,8 @@ public final class ApiClient: MayChuApi {
       p.gioiHan = GioiHan.doc(o["gioiHan"])
       if (o["cheDo"] as? String) == CheDoApp.moHet { p.moHet = true }
       // #979: hạn khoá — khối mac/windows có trường thì đã đọc ở Policy; không thì lấy ở gốc (Policy chung, server/lib/may-con.ts)
-      if !p.bietHanKhoa, o.keys.contains("khoaHetLuc"), let h = Policy.docHanKhoa(o["khoaHetLuc"]) { p.bietHanKhoa = true; p.khoaHetLuc = h }
+      let khoi = (o["mac"] ?? o["windows"]) as? [String: Any]          // khối có trường (kể cả sai định dạng) ⇒ không lấy gốc — như agent-win
+      if !p.bietHanKhoa, khoi?.keys.contains("khoaHetLuc") != true, o.keys.contains("khoaHetLuc"), let h = Policy.docHanKhoa(o["khoaHetLuc"]) { p.bietHanKhoa = true; p.khoaHetLuc = h }
       if p.tz == nil, let t = o["tz"] as? String, !t.trimmingCharacters(in: .whitespaces).isEmpty { p.tz = t }
     }
     var kq = KetQuaDongBo(policy: p, nextCheckSec: min(max(next, 10), 600), lenh: lenh, danhSachApp: dsApp)

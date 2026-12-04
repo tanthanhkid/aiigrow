@@ -1584,7 +1584,7 @@ public actor BoMay {
       yeuCauCho: [], duocDoiDiem: p?.canExchangePoints ?? false,
       matMang: matMang, trangChan: cheDoHieuLuc() == CheDoAgent.chan ? chan : [], canhBaoAdmin: canhBaoAdmin)
     // #979: hạn khoá chỉ khi màn đang là «Ba Mẹ khoá» (hạn của policy bé đang dùng); múi giờ gia đình cho chữ giờ của app Con
-    if let p, let hl, hl.khoa, LyDoKhoa.choTray(hl.lyDoKhoa) == "ba_me_khoa", p.bietHanKhoa { tt.bietHanKhoa = true; tt.khoaDen = p.khoaHetLuc }
+    if let p, let hl, hl.khoa, hl.lyDoKhoa == LyDoKhoa.khoa, p.bietHanKhoa { tt.bietHanKhoa = true; tt.khoaDen = p.khoaHetLuc }
     tt.tz = p?.tz; tt.tzPhut = p?.tzPhut
     if laCon {                                         // phần riêng của Con (danh sách chơi, app vừa chặn) chỉ cho phiên Con
       tt.dsChoi = p?.playChoices ?? []
