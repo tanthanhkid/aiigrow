@@ -88,6 +88,17 @@ export default function CaiDat() {
 
       <MucTieu chu="Người lớn trông con" />
       <Nhom>
+        {/* #969: «Mời người nhà» đứng ĐẦU khối người lớn — nhà đông người không phải cuộn mới thấy */}
+        {laBaMe ? (
+          <NhanMen onPress={() => router.push("/moi-nguoi-nha")} accessibilityRole="button" muc="khoi" sang
+            style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, margin: 10, marginBottom: 6, paddingLeft: 10, paddingRight: 12, borderRadius: 22, backgroundColor: M.xamSoft, boxShadow: BONG.lom }}>
+            <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: M.chinhSoft, alignItems: "center", justifyContent: "center" }}>
+              <Icon ten="cong" mau={M.chinhInk} co={20} />
+            </View>
+            <Chu kieu="rat" co={15} mau={M.chinhInk} style={{ flex: 1 }}>Mời người nhà</Chu>
+            <Icon ten="phai" mau={M.chinhInk} co={18} />
+          </NhanMen>
+        ) : null}
         {d.tv.ds.slice(0, 1).map((x, i) => dongNguoi(x, i))}
         {/* lời mời đang chờ nằm ngay trong danh sách (hàng vàng «Đang chờ nhận lời mời · Gửi lại») */}
         {d.tv.loiMoi.map((m) => (
@@ -113,16 +124,6 @@ export default function CaiDat() {
           </NhanMen>
         ))}
         {d.tv.ds.slice(1).map((x, i) => dongNguoi(x, i + 1))}
-        {laBaMe ? (
-          <NhanMen onPress={() => router.push("/moi-nguoi-nha")} accessibilityRole="button" muc="khoi" sang
-            style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, margin: 10, marginTop: 6, paddingLeft: 10, paddingRight: 12, borderRadius: 22, backgroundColor: M.xamSoft, boxShadow: BONG.lom }}>
-            <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: M.chinhSoft, alignItems: "center", justifyContent: "center" }}>
-              <Icon ten="cong" mau={M.chinhInk} co={20} />
-            </View>
-            <Chu kieu="rat" co={15} mau={M.chinhInk} style={{ flex: 1 }}>Mời người nhà</Chu>
-            <Icon ten="phai" mau={M.chinhInk} co={18} />
-          </NhanMen>
-        ) : null}
       </Nhom>
       <BaoLoi loi={moi.loi} />
 

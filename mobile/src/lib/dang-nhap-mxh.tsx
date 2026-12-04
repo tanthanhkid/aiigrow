@@ -77,26 +77,49 @@ export function NutMxhThat(p: { loai: LoaiMxh; to?: boolean; bien?: "moi" | "dn"
 /** Kết quả «success» của hook (params + authentication). */
 type KqXong = { params: Record<string, string>; authentication: { idToken?: string; accessToken?: string } | null };
 
-/** `layToken`: kết quả «success» ⇒ token gửi máy chủ (Google native: đổi mã ở đây). Ném lỗi có câu báo ⇒ hiện đúng câu đó cho Ba Mẹ. */
-function useXuLy(loai: LoaiMxh, res: AuthSessionResult | null, bao: (chu: string) => void, khiCo: (t: TokenMxh) => Promise<void>,
-  layToken: (r: KqXong) => Promise<string | undefined>) {
-  const dang = useRef(false);          // đang gửi máy chủ ⇒ bấm lại không mở cửa sổ mới (ref: không cần vẽ lại)
+/** `layToken`: kết quả «success» ⇒ token gửi máy chủ (Google native: đổi mã ở đây). Ném lỗi có câu báo ⇒ hiện đúng câu đó cho Ba Mẹ.
+ *  #969: bấm là nút chuyển NGAY sang «Đang mở …» và khoá bấm lần hai tới khi xong / Ba Mẹ đóng cửa sổ / lỗi. Yêu cầu OAuth chưa dựng xong
+ *  (lần bấm đầu sau khi mở màn — trước đây nút đứng im) ⇒ nhớ lần bấm, dựng xong thì tự mở; quá HAN_CHO_MS vẫn chưa dựng được ⇒ báo lỗi. */
+const HAN_CHO_MS = 10_000;
+function useXuLy(loai: LoaiMxh, req: unknown, res: AuthSessionResult | null, moCua: () => Promise<AuthSessionResult>, bao: (chu: string) => void,
+  khiCo: (t: TokenMxh) => Promise<void>, layToken: (r: KqXong) => Promise<string | undefined>) {
+  const [dang, setDang] = useState(false);
+  const dangRef = useRef(false);       // chặn bấm đúp trong cùng một khung hình (state chưa kịp vẽ lại)
+  const choReq = useRef(false);        // đã bấm khi yêu cầu chưa sẵn ⇒ mở khi sẵn
   const daXuLy = useRef<AuthSessionResult | null>(null);
+  const datDang = (v: boolean) => { dangRef.current = v; setDang(v); };
+  const mo = () => {
+    moCua()
+      .then((r) => { if (r.type !== "success") datDang(false); })
+      .catch(() => { datDang(false); bao(LOI_HUY); });
+  };
+  useEffect(() => {
+    if (!choReq.current) return;
+    if (req) { choReq.current = false; mo(); return; }
+    const t = setTimeout(() => { if (!choReq.current) return; choReq.current = false; datDang(false); bao(LOI_HUY); }, HAN_CHO_MS);
+    return () => clearTimeout(t);
+  }, [req, dang]);    // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!res || daXuLy.current === res) return;
     daXuLy.current = res;
+    // nút đã ở «đang» từ lúc bấm; kết quả khác «success» thì mo() (moCua().then) mở khoá — ở đây chỉ báo lỗi
     if (res.type === "cancel" || res.type === "dismiss" || res.type === "opened" || res.type === "locked") return;   // Ba Mẹ tự đóng cửa sổ — không báo lỗi
     if (res.type !== "success") { bao(LOI_HUY); return; }
-    dang.current = true;
+    dangRef.current = true;
     layToken(res)
       .then((tk) => {
         if (!tk) { bao(LOI_HUY); return; }
         return khiCo(loai === "google" ? { idToken: tk } : { accessToken: tk });
       })
       .catch((e) => bao(e instanceof Error && e.message ? e.message : LOI_HUY))
-      .finally(() => { dang.current = false; });
+      .finally(() => datDang(false));
   }, [res]);          // eslint-disable-line react-hooks/exhaustive-deps
-  return { dang };
+  const bam = () => {
+    if (dangRef.current) return;
+    datDang(true);
+    if (req) mo(); else choReq.current = true;
+  };
+  return { dang, bam };
 }
 
 type PNut = { to?: boolean; bien?: "moi" | "dn"; chu?: string; bao: (chu: string) => void; khiCo: (t: TokenMxh) => Promise<void> };
@@ -106,16 +129,16 @@ function NutGoogle({ to, bien, chu, bao, khiCo }: PNut) {
     webClientId: GOOGLE.web, iosClientId: GOOGLE.ios, androidClientId: GOOGLE.android, selectAccount: true, redirectUri: veWeb(),
     shouldAutoExchangeCode: false,
   });
-  const { dang } = useXuLy("google", res, bao, khiCo, (r) => layIdTokenGoogle(r, (code) => exchangeCodeAsync({
+  const { dang, bam } = useXuLy("google", req, res, moCua, bao, khiCo, (r) => layIdTokenGoogle(r, (code) => exchangeCodeAsync({
     clientId: googleMayNay ?? "", redirectUri: req?.redirectUri ?? "", code, extraParams: { code_verifier: req?.codeVerifier ?? "" },
   }, Google.discovery)));
-  return <NutMxh loai="google" to={to} bien={bien} chu={chu} bam={() => { if (req && !dang.current) moCua().catch(() => bao(LOI_HUY)); }} />;
+  return <NutMxh loai="google" to={to} bien={bien} chu={chu} dang={dang} bam={bam} />;
 }
 
 function NutFacebook({ to, bien, chu, bao, khiCo }: PNut) {
   const [req, res, moCua] = Facebook.useAuthRequest({ clientId: FB_APP_ID, scopes: ["public_profile", "email"], redirectUri: veWeb() });
-  const { dang } = useXuLy("facebook", res, bao, khiCo, async (r) => r.params.access_token || r.authentication?.accessToken);
-  return <NutMxh loai="facebook" to={to} bien={bien} chu={chu} bam={() => { if (req && !dang.current) moCua().catch(() => bao(LOI_HUY)); }} />;
+  const { dang, bam } = useXuLy("facebook", req, res, moCua, bao, khiCo, async (r) => r.params.access_token || r.authentication?.accessToken);
+  return <NutMxh loai="facebook" to={to} bien={bien} chu={chu} dang={dang} bam={bam} />;
 }
 
 /** Nút «Tiếp tục với Google / Facebook» ở màn Chào / Đăng ký / Đăng nhập: token ⇒ POST dang-nhap/<loai> ⇒ vào. */

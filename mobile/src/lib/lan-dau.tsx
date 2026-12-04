@@ -5,7 +5,7 @@
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
 import { Image } from "expo-image";
 import { ICON_3D, type Ten3D } from "./icon-3d";
-import { Linking, Platform, Pressable, ScrollView, Share, Text, TextInput, View, useWindowDimensions, type TextInputProps } from "react-native";
+import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, Share, Text, TextInput, View, useWindowDimensions, type TextInputProps } from "react-native";
 import { router } from "expo-router";
 import { SvgXml } from "react-native-svg";
 import { BONG, BO_CLAY, KHOI, KHOI_HERO, MEN, HERO } from "./clay";
@@ -118,32 +118,36 @@ const DT_BAN = `<svg viewBox="0 0 256 256" fill="#0A1629"><path d="M176,16H80A24
 
 /** Nút Google / Facebook (chỉ phần hình) — nối OAuth ở lib/dang-nhap-mxh.tsx › NutMxhThat.
  *  `to` = nút Google to của màn «Tạo tài khoản» (bàn bm1-chao `.nut.chinh`): vàng kim chữ navy, chữ G trong viên kem lõm 26. */
-export function NutMxh({ loai, bam, to, bien, chu }: { loai: "google" | "facebook"; bam: () => void; to?: boolean; /** nhãn riêng (vd «Xác nhận bằng Google» — #896) */ chu?: string;
+export function NutMxh({ loai, bam, to, bien, chu, dang }: { loai: "google" | "facebook"; bam: () => void; to?: boolean;
+  /** #969: đang mở cửa sổ / đang gửi máy chủ ⇒ vòng xoay + «Đang mở <Google>…», khoá bấm lần hai */ dang?: boolean; /** nhãn riêng (vd «Xác nhận bằng Google» — #896) */ chu?: string;
   /** `moi` = bàn them-ux0c23p4 (nút cao 56, chữ G trong viên trắng 30, chữ 17/16 đậm); `dn` = bàn bm1-dang-nhap (nút cao 54, chữ 15 đậm, Facebook tròn xanh) */ bien?: "moi" | "dn" }) {
   const ten = loai === "google" ? "Google" : "Facebook";
+  const chuDang = `Đang mở ${ten}…`;
+  const xoay = <ActivityIndicator size="small" color={M.chu} />;
+  const khoa = { disabled: !!dang, accessibilityState: { busy: !!dang, disabled: !!dang } };
   if (bien) {
     const moi = bien === "moi";
     return (
-      <NhanMen onPress={bam} accessibilityRole="button" accessibilityLabel={`Tiếp tục với ${ten}`} muc="nut" sang men={moi && to ? MEN.vang : MEN.sang}
+      <NhanMen onPress={bam} {...khoa} accessibilityRole="button" accessibilityLabel={dang ? chuDang : `Tiếp tục với ${ten}`} muc="nut" sang men={moi && to ? MEN.vang : MEN.sang}
         style={[{ flexGrow: 1, flexBasis: 0, minHeight: moi ? 56 : 54, borderRadius: BO_CLAY.nut, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: moi ? 10 : 8, paddingHorizontal: 14 },
           moi && to ? { backgroundColor: M.diem, boxShadow: BONG.vang, alignSelf: "stretch" } : { backgroundColor: M.the, boxShadow: BONG.nho }]}>
-        {moi && to ? (
+        {dang ? xoay : moi && to ? (
           <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" }}><SvgXml xml={G_SVG} width={18} height={18} /></View>
         ) : <SvgXml xml={loai === "google" ? G_SVG : moi ? FB_BAN : FB_TRON} width={22} height={22} />}
-        <Text numberOfLines={1} style={{ fontFamily: moi ? F.dam7 : F.dam7, fontSize: moi ? (to ? 17 : 16) : 15, color: M.chu }}>{moi && to ? `Tiếp tục với ${ten}` : ten}</Text>
+        <Text numberOfLines={1} style={{ fontFamily: moi ? F.dam7 : F.dam7, fontSize: moi ? (to ? 17 : 16) : 15, color: M.chu }}>{dang ? chuDang : moi && to ? `Tiếp tục với ${ten}` : ten}</Text>
       </NhanMen>
     );
   }
   return (
-    <NhanMen onPress={bam} accessibilityRole="button" accessibilityLabel={chu ?? `Tiếp tục với ${ten}`} muc="nut" sang men={to ? MEN.vang : MEN.sang}
+    <NhanMen onPress={bam} {...khoa} accessibilityRole="button" accessibilityLabel={dang ? chuDang : chu ?? `Tiếp tục với ${ten}`} muc="nut" sang men={to ? MEN.vang : MEN.sang}
       style={[{ flexGrow: 1, flexBasis: 0, minHeight: to ? 56 : 52, borderRadius: BO_CLAY.nut, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 14 },
         to ? { backgroundColor: M.diem, boxShadow: BONG.vang, alignSelf: "stretch" } : { backgroundColor: M.the, boxShadow: BONG.nho }]}>
-      {to ? (
+      {dang ? xoay : to ? (
         <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: M.the, alignItems: "center", justifyContent: "center", boxShadow: "inset 2px 2px 4px rgba(120,98,70,0.28), inset -2px -2px 4px #FFFBF5" }}>
           <SvgXml xml={G_SVG} width={18} height={18} />
         </View>
       ) : <SvgXml xml={loai === "google" ? G_SVG : FB_BAN} width={22} height={22} />}
-      <Text numberOfLines={1} style={{ fontFamily: F.rat, fontSize: to ? 16.5 : 15.5, color: M.chu }}>{chu ?? (to ? `Tiếp tục với ${ten}` : ten)}</Text>
+      <Text numberOfLines={1} style={{ fontFamily: F.rat, fontSize: to ? 16.5 : 15.5, color: M.chu }}>{dang ? chuDang : chu ?? (to ? `Tiếp tục với ${ten}` : ten)}</Text>
     </NhanMen>
   );
 }
