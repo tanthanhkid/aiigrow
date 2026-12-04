@@ -70,7 +70,8 @@ public static class ThongTinMayView
     {
         ("Bản app", string.IsNullOrWhiteSpace(ban) ? "—" : ban.Trim()),
         ("Tên máy", string.IsNullOrWhiteSpace(tenMay) ? "Máy tính này" : tenMay.Trim()),
-        ("Đang dùng", nguoiDung == LoaiNguoiDung.BaMe ? "Ba Mẹ" : string.IsNullOrWhiteSpace(tenBe) ? "Chưa có bé nào" : tenBe.Trim()),
+        // máy dùng chung chưa ai đăng nhập (Chua): TrayState.ChildName còn tên bé của policy cũ ⇒ không hiện tên đó
+        ("Đang dùng", nguoiDung == LoaiNguoiDung.BaMe ? "Ba Mẹ" : nguoiDung == LoaiNguoiDung.Chua || string.IsNullOrWhiteSpace(tenBe) ? "Chưa có bé nào" : tenBe.Trim()),
     };
 
     /// <summary>Một dòng cho menu khay / chỗ hẹp: «Bản app: 0.2.47».</summary>

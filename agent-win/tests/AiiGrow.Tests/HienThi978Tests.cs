@@ -110,7 +110,8 @@ public class HienThi978Tests
         var d = ThongTinMayView.Dong("0.2.49", "DESKTOP-BAOANH", "Bảo Anh", LoaiNguoiDung.Con);
         Assert.Equal(new[] { "Bản app: 0.2.49", "Tên máy: DESKTOP-BAOANH", "Đang dùng: Bảo Anh" }, d.Select(ThongTinMayView.Chu));
         Assert.Equal("Đang dùng: Ba Mẹ", ThongTinMayView.Chu(ThongTinMayView.Dong("0.2.49", "PC", "Bảo Anh", LoaiNguoiDung.BaMe)[2]));
-        var trong = ThongTinMayView.Dong(" ", null, "", LoaiNguoiDung.Chua);
+        Assert.Equal("Đang dùng: Chưa có bé nào", ThongTinMayView.Chu(ThongTinMayView.Dong("0.2.49", "PC", "Bảo Anh", LoaiNguoiDung.Chua)[2]));   // máy chung chưa ai đăng nhập
+        var trong = ThongTinMayView.Dong(" ", null, "", LoaiNguoiDung.Con);
         Assert.Equal(new[] { "Bản app: —", "Tên máy: Máy tính này", "Đang dùng: Chưa có bé nào" }, trong.Select(ThongTinMayView.Chu));
         Assert.Equal("Thông tin máy", ThongTinMayView.Tieu);
     }
