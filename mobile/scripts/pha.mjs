@@ -1309,6 +1309,10 @@ await kichBan("Mời người nhà bằng số điện thoại (thiết kế 14/
   await di("/cai-dat");
   xet(await doi("Ông ngoại"), "thấy người lớn + lời mời đang chờ");
   xet(await doi("Đang chờ nhận lời mời"), "lời mời chờ ghi «Đang chờ nhận lời mời»");
+  {
+    const t = (await chu()) ?? "", dau = t.indexOf("Người lớn trông con"), moiNn = t.indexOf("Mời người nhà", dau), cho = t.indexOf("Đang chờ nhận lời mời", dau);
+    xet(dau >= 0 && moiNn > dau && moiNn < cho && !t.slice(dau, moiNn).includes("Ông ngoại"), "#969: «Mời người nhà» đứng đầu khối người lớn (trước người lớn + lời mời chờ)");
+  }
   await bam("Mời người nhà");
   xet(await doi("làm được gì?"), "mở màn Mời người nhà: chọn vai («… làm được gì?»)");
   xet(await doi("Như Ba Mẹ") && await doi("Chỉ trông con"), "hai thẻ vai «Như Ba Mẹ» · «Chỉ trông con»");
