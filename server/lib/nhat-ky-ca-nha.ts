@@ -71,7 +71,7 @@ export function cauSuKien(loai: string, ct: Record<string, unknown>, ai: string 
     case "giao_nhiem_vu": return { tieu: `${nguoi} giao «${s(ct.ten)}»`, nhan: null, kieu: "thuong" };
     case "doi_qua": return { tieu: `Đổi quà «${s(ct.ten)}»`, nhan: `−${n(ct.diem)}`, kieu: "thuong" };
     case "xac_nhan_qua": return { tieu: `${nguoi} trao quà`, nhan: null, kieu: "tot", phu: s(ct.ten) };
-    case "huy_qua": return { tieu: `${nguoi} huỷ quà «${s(ct.ten)}»`, nhan: n(ct.hoan) ? `+${n(ct.hoan)}` : null, kieu: "thuong" };
+    case "huy_qua": { const h = n(ct.hoan) - n(ct.go_vay); return { tieu: `${nguoi} huỷ quà «${s(ct.ten)}»`, nhan: h > 0 ? `+${h}` : null, kieu: "thuong" }; }   // #947: trừ phần ứng đã gỡ
     case "doi_che_do_chan": return { tieu: `${nguoi} bật «${tenCheDo(ct.sang)}»`, nhan: null, kieu: "thuong" };
     case "cho_phep_app": { const a = Array.isArray(ct.app) ? ct.app.length : 0; return { tieu: `${nguoi} cho dùng ${a} app`, nhan: null, kieu: "thuong" }; }
     case "doi_luat_web": return { tieu: `${nguoi} đổi trang ${s(ct.muc)}`, nhan: null, kieu: "thuong" };

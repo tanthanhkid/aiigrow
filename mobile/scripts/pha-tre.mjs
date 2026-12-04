@@ -235,6 +235,9 @@ if (process.argv.includes("--giao-dien")) {
     M("con-cua-hang (trống)", "/tre/cua-hang", "Chưa có quà nào", { kb: { "GET cua-hang": { soDu: 45, qua: [] }, "GET nha": nha({ quy: quy({ doiSao: { bat: false, toiDaNgay: 30, conDoiDuoc: 30 } }) }) } }),
     M("con-doi-qua", "/tre/doi/q1", "Gửi Ba Mẹ đổi quà"),
     M("con-vi-qua", "/tre/vi-qua", "Đã trao"),
+    // #947: quà Ba Mẹ phát rồi huỷ ⇒ «Ba Mẹ huỷ <ngày> · hoàn N sao» + nhãn «Đã huỷ» (không phải «Đã từ chối»); hoàn = giá − phần ứng đã gỡ
+    M("con-vi-qua (đã huỷ)", "/tre/vi-qua", "Ba Mẹ huỷ", { kb: { "GET vi-qua": { voucher: [], phieu: [], daTrao: [],
+      daTuChoi: [{ id: "r4", ten: "Đi ăn kem", loai: "dac_quyen", diem: 100, hoan: 80, ba_me_phat: true, xu_ly_luc: luc(60) }] } } }),
     M("con-vi-qua (trống)", "/tre/vi-qua", "Chưa có quà nào", { kb: { "GET vi-qua": { voucher: [], phieu: [], daTrao: [] } } }),
     M("con-quy-tac", "/tre/quy-tac", "App Tính phút trả bằng sao"),
     M("con-quy-tac (teen)", "/tre/quy-tac", "App Tính phút trả bằng sao", { kb: teen }),
