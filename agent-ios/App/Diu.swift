@@ -6,6 +6,7 @@
 // chu/kimDam 6,9 · kim/navy 11,4 · nenSang/navy 15,3 · noChu/noNen 5,9 · doChu/nen 5,2.
 // Icon 3D: Fluent Emoji (MIT — TaiNguyen/FLUENT-EMOJI-LICENSE.txt) + Grow của AiiLab, chép từ mobile/assets ⇒ TaiNguyen/Diu.xcassets.
 import SwiftUI
+import ConCore
 
 extension Color {
   init(hex: UInt32, a: Double = 1) {
