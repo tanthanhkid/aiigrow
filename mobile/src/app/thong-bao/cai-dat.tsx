@@ -8,33 +8,37 @@
 // #325 (bàn them-2ru3t5iw@v7, 16/11 khớp #291): bỏ hàng «Cảnh báo nội dung xấu» (bàn bỏ mục ngoài phạm vi — nhóm `canh_bao` vẫn luôn bật, nằm chung
 // «Máy của con mất bảo vệ»); giờ viết «22:00 – 6:00»; câu dưới «Cảnh báo vẫn báo ngay» (chạm hàng vẫn mở bảng đổi giờ). «Báo cáo tuần · Tối Chủ nhật»
 // của bàn chưa có nhóm thông báo ở máy chủ — chưa hiện.
+// #970: tách công tắc «Con xin vay sao» (nhóm `yeu_cau`) và «Con xin thêm app / web» (nhóm `xin_app`); giờ yên lặng có hai hàng «Bắt đầu» / «Kết thúc»
+// — chạm mở bảng chọn giờ (chip giờ 0–23 + phút 00/15/30/45), lưu POST thong-bao/cai-dat, máy chủ áp vào cờ «trong giờ yên lặng» / quyết định đẩy.
 import { useEffect, useState } from "react";
-import { View } from "react-native";
 import { bm } from "@/lib/api";
 import { MucTieu, NhanLuon, OIcon } from "@/lib/ui-bm3";
 import { gioGon } from "@/lib/hang-ngay";
 import { NGUONG_NO, soVN } from "@/lib/so-sao";
-import { BangTruot, BaoLoi, ChoTai, Chu, CongTac, Dong, M, Man, Nhom, Nut, ONhap, type TenIcon, useHoanTac, useLam, useTai } from "@/lib/ui";
+import { BangTruot, BaoLoi, ChoTai, Chips, Chu, CongTac, Dong, M, Man, Nhom, Nut, type TenIcon, useHoanTac, useLam, useTai } from "@/lib/ui";
 
 type CaiDat = { yenLang: { bat: boolean; tu: string; den: string }; tat: string[] };
 type Hang = { ma: string; ten: string; phu?: string; ic: TenIcon };
 const BAO_NGAY: Hang[] = [
-  { ma: "yeu_cau", ten: "Con xin vay sao", phu: "Và xin thêm app, web vào danh sách", ic: "game" },
+  { ma: "yeu_cau", ten: "Con xin vay sao", phu: "Khi con hết sao, xin Ba Mẹ cho vay", ic: "sao" },
+  { ma: "xin_app", ten: "Con xin thêm app / web", phu: "App, trang web chưa có trong danh sách", ic: "web" },
   { ma: "nhiem_vu", ten: "Con nộp bài nhiệm vụ", phu: "Ảnh, ghi âm, bài viết hoặc bấm «Xong»", ic: "camera" },
   { ma: "canh_bao_no", ten: `Cảnh báo nợ quá ${soVN(NGUONG_NO)} sao`, phu: "Mỗi lần vượt mốc · nhắc lại khi Ba Mẹ cho vay thêm", ic: "canh_bao" },
 ];
 const DE_BIET: Hang[] = [
   { ma: "qua", ten: "Con đổi sao lấy quà", ic: "qua" },
 ];
-const GIO = /^([01]\d|2[0-3]):[0-5]\d$/;
+const GIO_CHON = Array.from({ length: 24 }, (_, i) => ({ gia: i, chu: `${i}h` }));
+const PHUT_CHON = [0, 15, 30, 45].map((p) => ({ gia: p, chu: `:${String(p).padStart(2, "0")}` }));
+const hai = (n: number) => String(n).padStart(2, "0");
 
 export default function CaiDatThongBao() {
   const { d, loi, matMang, tai, setD } = useTai(() => bm.goi<CaiDat>("thong-bao/cai-dat"));
   const { lam, loi: loiLam, dangChay } = useLam();
   const { bao, noi } = useHoanTac();
-  const [mo, setMo] = useState(false);
-  const [tu, setTu] = useState("22:00");
-  const [den, setDen] = useState("06:00");
+  const [sua, setSua] = useState<"tu" | "den" | null>(null);   // đang chọn giờ bắt đầu / kết thúc
+  const [gio, setGio] = useState(22);
+  const [phut, setPhut] = useState(0);
   // «Cảnh báo» giờ luôn bật: tài khoản cũ từng tắt nhóm canh_bao ⇒ gỡ khỏi `tat` một lần khi mở màn
   const coTatCanhBao = !!d?.tat.includes("canh_bao");
   useEffect(() => {
@@ -54,6 +58,12 @@ export default function CaiDatThongBao() {
       phai={<CongTac bat={bat} nhan={x.ten} doi={(v) => luu({ tat: v ? d.tat.filter((y) => y !== x.ma) : [...d.tat, x.ma] }, `${v ? "Bật" : "Tắt"}: ${x.ten}`)} />} />;
   };
   const yl = d.yenLang;
+  const moChon = (k: "tu" | "den") => {
+    const [h, p] = yl[k].split(":").map(Number);
+    setGio(h); setPhut(PHUT_CHON.some((x) => x.gia === p) ? p : 0); setSua(k);
+  };
+  const moi = `${hai(gio)}:${hai(phut)}`;
+  const trung = sua !== null && moi === (sua === "tu" ? yl.den : yl.tu);
   return (
     <Man lui={{ chu: "" }} tieu="Cài đặt thông báo" noi={noi}>
       <MucTieu chu="Báo ngay" />
@@ -66,19 +76,25 @@ export default function CaiDatThongBao() {
       <MucTieu chu="Giờ yên lặng" />
       <Nhom>
         <Dong dau tieu={`Không rung ${gioGon(yl.tu)} – ${gioGon(yl.den)}`} phu="Cảnh báo vẫn báo ngay" trai={<OIcon ic="trang_ngu" />}
-          bam={() => { setTu(yl.tu); setDen(yl.den); setMo(true); }}
           phai={<CongTac bat={yl.bat} nhan="Giờ yên lặng" doi={(v) => luu({ yenLang: { ...yl, bat: v } }, v ? "Đã bật giờ yên lặng" : "Đã tắt giờ yên lặng")} />} />
+        <Dong tieu="Bắt đầu" trai={<OIcon ic="trang_ngu" />} bam={() => moChon("tu")} phai={<Chu kieu="rat" co={15} mau={M.lienKet}>{`${yl.tu} ›`}</Chu>} />
+        <Dong tieu="Kết thúc" trai={<OIcon ic="dongho" />} bam={() => moChon("den")} phai={<Chu kieu="rat" co={15} mau={M.lienKet}>{`${yl.den} ›`}</Chu>} />
       </Nhom>
       <BaoLoi loi={loiLam} />
-      <BangTruot mo={mo} dong={() => setMo(false)} tieu="Giờ yên lặng">
-        <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap" }}>
-          <View style={{ flex: 1, minWidth: 120 }}><ONhap nhan="Từ" value={tu} onChangeText={setTu} placeholder="22:00" maxLength={5} keyboardType="numbers-and-punctuation" /></View>
-          <View style={{ flex: 1, minWidth: 120 }}><ONhap nhan="Đến" value={den} onChangeText={setDen} placeholder="06:00" maxLength={5} keyboardType="numbers-and-punctuation" /></View>
-        </View>
-        <Chu co={13} mau={M.chu3}>Giờ dạng 24 giờ, ví dụ 22:00 – 06:00 (qua nửa đêm được).</Chu>
+      <BangTruot mo={sua !== null} dong={() => setSua(null)} tieu={sua === "den" ? "Giờ kết thúc yên lặng" : "Giờ bắt đầu yên lặng"}>
+        <Chu kieu="rat" co={30} so style={{ textAlign: "center" }}>{moi}</Chu>
+        <Chu kieu="dam7" co={14} mau={M.chu3}>Giờ</Chu>
+        <Chips ds={GIO_CHON} chon={[gio]} doi={setGio} />
+        <Chu kieu="dam7" co={14} mau={M.chu3}>Phút</Chu>
+        <Chips ds={PHUT_CHON} chon={[phut]} doi={setPhut} />
+        <Chu co={13} mau={trung ? M.loi : M.chu3}>{trung ? "Giờ bắt đầu và kết thúc phải khác nhau." : "Qua nửa đêm được, ví dụ 22:00 – 06:30."}</Chu>
         <BaoLoi loi={loiLam} />
-        <Nut chu="Lưu giờ yên lặng" rong dangChay={dangChay} tat={!GIO.test(tu) || !GIO.test(den) || tu === den}
-          bam={async () => { if (await luu({ yenLang: { bat: true, tu, den } }, `Giờ yên lặng ${tu} – ${den}`)) setMo(false); }} />
+        <Nut chu="Lưu giờ" rong dangChay={dangChay} tat={trung}
+          bam={async () => {
+            if (!sua) return;
+            const yenLang = { ...yl, [sua]: moi };
+            if (await luu({ yenLang }, `Giờ yên lặng ${gioGon(yenLang.tu)} – ${gioGon(yenLang.den)}`)) setSua(null);
+          }} />
       </BangTruot>
     </Man>
   );

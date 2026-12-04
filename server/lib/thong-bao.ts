@@ -13,10 +13,12 @@ import { tenAppDep } from "./ten-app.ts";
 import { laTienTrinhNenWindows } from "./luat-app.ts";
 
 // canh_bao_no (15/11, #266): «<Tên> đã nợ quá 1.000 sao» — công tắc «Cảnh báo nợ» trong cài đặt thông báo (tắt ⇒ vẫn có dòng, không đẩy)
-export const NHOM_TB = ["nhiem_vu", "yeu_cau", "qua", "thanh_tich", "ba_me_khac", "canh_bao", "canh_bao_no", "gia_dinh"] as const;
+// xin_app (#970): lời con xin thêm app / web vào danh sách tách khỏi `yeu_cau` (giờ chỉ còn xin vay sao / lời xin khác) — công tắc riêng.
+// Tài khoản cũ đã tắt `yeu_cau` trước khi tách: tắt luôn `xin_app` (công tắc cũ gộp cả hai) — xem `tachXinApp`.
+export const NHOM_TB = ["nhiem_vu", "yeu_cau", "xin_app", "qua", "thanh_tich", "ba_me_khac", "canh_bao", "canh_bao_no", "gia_dinh"] as const;
 type NhomTb = (typeof NHOM_TB)[number];
 export const TEN_NHOM_TB: Record<NhomTb, string> = {
-  nhiem_vu: "Con nộp nhiệm vụ", yeu_cau: "Con xin phép", qua: "Đổi quà, phiếu quà", thanh_tich: "Huy hiệu, AiiRob",
+  nhiem_vu: "Con nộp nhiệm vụ", yeu_cau: "Con xin vay sao", xin_app: "Con xin thêm app / web", qua: "Đổi quà, phiếu quà", thanh_tich: "Huy hiệu, AiiRob",
   ba_me_khac: "Việc Ba Mẹ khác làm", canh_bao: "Cảnh báo", canh_bao_no: "Cảnh báo nợ", gia_dinh: "Thành viên gia đình",
 };
 const GOP_PHUT = 60;          // nộp nhiệm vụ cách nhau ≤ 60 phút ⇒ gộp một dòng
@@ -44,8 +46,14 @@ export async function caiDatTb(parent: string): Promise<CaiDatTb & { docDen: Dat
   return {
     docDen: r?.doc_den ?? null,
     yenLang: { bat: y.bat === true, tu: GIO.test(String(y.tu)) ? String(y.tu) : YEN_LANG_MD.tu, den: GIO.test(String(y.den)) ? String(y.den) : YEN_LANG_MD.den },
-    tat: (r?.tat ?? []).filter((x): x is NhomTb => (NHOM_TB as readonly string[]).includes(x)),
+    tat: tachXinApp(r?.tat ?? [], (y as Record<string, unknown>).tachXinApp === true),
   };
+}
+
+/** #970: danh sách nhóm tắt đã lọc; bản ghi lưu TRƯỚC khi tách `xin_app` (chưa có cờ `tachXinApp`) mà tắt `yeu_cau` ⇒ coi như tắt cả `xin_app`. Thuần, test được. */
+export function tachXinApp(tat: readonly string[], daTach: boolean): NhomTb[] {
+  const ds = tat.filter((x): x is NhomTb => (NHOM_TB as readonly string[]).includes(x));
+  return !daTach && ds.includes("yeu_cau") && !ds.includes("xin_app") ? [...ds, "xin_app"] : ds;
 }
 
 export async function luuCaiDatTb(parent: string, b: { yenLang?: unknown; tat?: unknown }) {
@@ -61,7 +69,7 @@ export async function luuCaiDatTb(parent: string, b: { yenLang?: unknown; tat?: 
   const tat = b.tat === undefined ? cu.tat : (Array.isArray(b.tat) ? b.tat : []).map(String).filter((x): x is NhomTb => (NHOM_TB as readonly string[]).includes(x));
   await q(`insert into ba_me_tb(parent_id, yen_lang, tat) values ($1, $2::text::jsonb, $3::text::jsonb)
            on conflict (parent_id) do update set yen_lang = excluded.yen_lang, tat = excluded.tat, updated_at = now()`,
-    [parent, JSON.stringify(yenLang), JSON.stringify([...new Set(tat)])]);
+    [parent, JSON.stringify({ ...yenLang, tachXinApp: true }), JSON.stringify([...new Set(tat)])]);   // cờ: đã lưu sau khi tách `xin_app`
   return { yenLang, tat: [...new Set(tat)] };
 }
 
@@ -104,7 +112,7 @@ function tuSuKien(e: SuKien): Omit<ThongBao, "moi" | "day" | "imLang" | "so" | "
     case "bat_dau_nhiem_vu": return g("nhiem_vu", `${con} đã nhận «${c.ten ?? "nhiệm vụ"}»`, "Đang làm, nộp xong sẽ báo Ba Mẹ", veCon);
     case "phan_hoi_con": return g("nhiem_vu", `${con} nhắn lại Ba Mẹ`, `«${String(c.noi_dung ?? "").slice(0, 80)}»`, veCon);
     case "gui_yeu_cau": if (c.loai === "cai_app" && laTienTrinhNenWindows(c.gia_tri)) return null;   // #727: lời xin của tiến trình nền không báo
-      return g("yeu_cau", `${con} ${(YC[c.loai] ?? YC.khac)(c)}`,
+      return g(c.loai === "mo_web" || c.loai === "cai_app" ? "xin_app" : "yeu_cau", `${con} ${(YC[c.loai] ?? YC.khac)(c)}`,
       c.loai === "mo_web" || c.loai === "cai_app" ? "Chưa có trong danh sách · Tính phút, Không tính phút hoặc Bỏ qua" : "Đồng ý hoặc từ chối trong Chờ duyệt", "/cho-duyet");
     case "doi_qua": return g("qua", `${con} đổi «${c.ten ?? "phần thưởng"}»`, `${c.diem ?? 0} sao${c.cho_xac_nhan ? " · chờ Ba Mẹ trao quà" : ""}`, "/diem-qua");
     case "dung_voucher": return g("qua", `Phiếu quà ${tien(Number(c.menh_gia ?? 0))} đã dùng ở AiiCafe`, c.ma ? `Mã ${c.ma}` : "Quầy đã quét", "/quy");

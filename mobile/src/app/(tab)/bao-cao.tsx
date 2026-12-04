@@ -94,8 +94,10 @@ function BaoCaoCon({ id }: { id: string }) {
   const ten = tenGoi(bc.ten);
   return (
     <>
-      <Pressable onPress={xemDung} accessibilityRole="button" accessibilityHint="Mở «Hôm nay con dùng gì»">
-        <The dem style={{ gap: 2, padding: 18 }}>
+      {/* #970: «Giờ chơi mỗi ngày ›» nằm NGOÀI vùng bấm mở «đã dùng gì» (trước lồng trong ⇒ trên web bấm link lại rơi vào trang đã dùng)
+          và luôn hiện (chưa đặt giới hạn cũng đi tới đúng màn đặt giờ: Cả nhà › <bé> › Giờ chơi) */}
+      <The dem style={{ gap: 2, padding: 18 }}>
+       <Pressable onPress={xemDung} accessibilityRole="button" accessibilityHint="Mở «Hôm nay con dùng gì»" style={{ gap: 2 }}>
           <Chu kieu="dam7" co={14} mau={M.chu3}>{`Giờ chơi của ${ten}${ngay.length ? ` · ${ngayNgan(ngay[0].ngay)} – ${ngayNgan(ngay[ngay.length - 1].ngay)}` : ""}`}</Chu>
           <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
             <Chu kieu="rat" co={38} so style={{ letterSpacing: -1 }}>{gio(nay.tongGiaiTri)}</Chu>
@@ -121,13 +123,12 @@ function BaoCaoCon({ id }: { id: string }) {
           <ChuGiaiVuong ds={[{ chu: "Chơi bằng sao tự kiếm", mau: M.chinh }, { chu: "Chơi bằng sao vay", mau: M.badge },
             ...(d.goc ? [{ chu: `Giới hạn ngày ${chuPhut(d.goc)}`, dut: true }] : []),
             { chu: d.tran ? `Nay: ${chuPhut(phutNay)} / ${chuPhut(d.tran)} = ${soVN(phutNay)} sao · còn ${chuPhut(d.conNgay ?? 0)}` : `Nay: ${chuPhut(phutNay)} = ${soVN(phutNay)} sao` }]} />
-          {d.goc ? (
-            <Pressable onPress={() => router.push(`/ho-so/${id}/gio-choi` as never)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>
-              <Chu kieu="rat" co={14} mau={M.lienKet}>Giờ chơi mỗi ngày ›</Chu>
-            </Pressable>
-          ) : null}
-        </The>
-      </Pressable>
+       </Pressable>
+        <Pressable onPress={() => router.push(`/ho-so/${id}/gio-choi` as never)} accessibilityRole="button" accessibilityHint={`Đặt giờ chơi mỗi ngày của ${ten}`}
+          style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}>
+          <Chu kieu="rat" co={14} mau={M.lienKet}>Giờ chơi mỗi ngày ›</Chu>
+        </Pressable>
+      </The>
 
       {dung.length ? (
         <>

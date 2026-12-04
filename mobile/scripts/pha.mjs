@@ -1080,7 +1080,7 @@ if (process.argv.includes("--giao-dien")) {
     M("thong-bao (trống)", "/thong-bao", "Chưa có gì mới", { kb: { "GET thong-bao": { ds: [], chuaDoc: 0, caiDat: { yenLang: { bat: false, tu: "22:00", den: "06:30" }, tat: [] } } } }),
     M("thong-bao (mất mạng)", "/thong-bao", "Đang chờ mạng", { matMang: true }),
     M("thong-bao/cai-dat", "/thong-bao/cai-dat", "Giờ yên lặng"),
-    M("thong-bao/cai-dat (bảng giờ)", "/thong-bao/cai-dat", "Lưu giờ yên lặng", { truoc: async () => { await di("/thong-bao/cai-dat"); await doi("Cảnh báo vẫn báo ngay"); await bam("Không rung 22:00 – 6:30"); } }),
+    M("thong-bao/cai-dat (bảng giờ)", "/thong-bao/cai-dat", "Giờ bắt đầu yên lặng", { truoc: async () => { await di("/thong-bao/cai-dat"); await doi("Cảnh báo vẫn báo ngay"); await bam("Bắt đầu"); } }),
   ];
   // PHA_MAN=<biểu thức chính quy>: chỉ chạy các màn khớp tên (soát nhanh khi sửa)
   if (process.env.PHA_MAN) dsMan.splice(0, dsMan.length, ...dsMan.filter((m) => new RegExp(process.env.PHA_MAN).test(m.ten)));
@@ -1479,14 +1479,8 @@ await kichBan("Ví sao: số sao = phút chơi, quà đủ / thiếu sao, Ba M�
   await di("/vi/c1");
   xet(await doi("155 sao"), "ví hiện số sao");
   xet(await doi("= 155 phút chơi"), "đổi ra phút theo tỷ lệ 10 sao = 10 phút");
-  xet(await doi("Phát quà cho con"), "mục «Phát quà cho con» (#887)");
-  xet(await doi("50 sao") && !/Chưa đủ/.test(await chu()), "quà đủ sao: «50 sao», không còn nhãn «Chưa đủ»");
-  xet(await doi("300 sao · ứng 145"), "quà thiếu sao: «300 sao · ứng 145»");
-  for (const k of ["q1", "q2", "q3"]) kb[`POST qua/${k}/phat`] = { ok: true, phieu: "ph-moi", trangThai: "da_trao", saoTru: 50, ung: 0 };
-  await bam("Phát quà");
-  xet(await doi("Thôi") && (await chu()).includes("Phát quà"), "bấm «Phát quà» ⇒ bảng xác nhận một bước");
-  await bam("Phát quà");
-  xet(await choGoi((x) => /^qua\/q\d\/phat$/.test(x.d) && x.m === "POST" && x.body?.con === "c1"), "xác nhận ⇒ POST qua/:id/phat {con}");
+  // #970: quà chỉ còn một chỗ chính (tab Việc & quà) — Ví sao không còn mục phát quà, chỉ một hàng dẫn về đó
+  xet(await doi(`Quà của ${KEN}`) && !(await chu()).includes("Phát quà cho con"), "Ví sao: hàng «Quà của <bé>» thay mục «Phát quà cho con» (#970)");
   xet(!/điểm|voucher|AiiCafe/i.test(await chu()), "không còn chữ điểm / phiếu AiiCafe");
   await bam("± Điều chỉnh");
   xet(await doi(`Điều chỉnh sao của ${KEN}`), "mở bảng điều chỉnh");
@@ -1495,6 +1489,8 @@ await kichBan("Ví sao: số sao = phút chơi, quà đủ / thiếu sao, Ba M�
   await bam("Trừ 15 sao");
   xet(await choGoi((x) => x.d === "con/c1/diem" && x.body?.delta === -15 && x.body?.lyDo === "Nói dối"), "gửi trừ 15 sao kèm lý do");
   xet(await doi(`Đã trừ 15 sao cho ${KEN}`), "báo đã trừ");
+  await bamChon(`[aria-label="Quà của ${KEN} ở Việc & quà"]`);
+  xet(await doi("Việc chờ Ba Mẹ duyệt") && await doi("Quà của Bảo Anh") && await doi("+ Quà"), "#970: «Quà của <bé> · Việc & quà ›» ở Ví sao ⇒ tab Việc & quà đúng bé");
 });
 
 await kichBan("#947 Việc & quà: phần «Quà của <bé>» có «Phát quà» (ứng N, Con tự đổi), «Đã phát gần đây» huỷ được, «Ví sao ›» + viên sao dưới avatar mở Ví sao", async () => {
@@ -1527,7 +1523,7 @@ await kichBan("#947 Việc & quà: phần «Quà của <bé>» có «Phát quà�
   xet(await doi(`Ví sao của ${KEN}`), "«Ví sao ›» ở phần Quà ⇒ màn Ví sao");
   await di("/hom-nay");
   await bamChon(`[aria-label="Ví sao của ${KEN}"]`);
-  xet(await doi(`Ví sao của ${KEN}`) && await doi("Phát quà cho con"), "Hôm nay: chạm viên sao dưới avatar ⇒ Ví sao (vẫn giữ «Phát quà cho con»)");
+  xet(await doi(`Ví sao của ${KEN}`) && await doi("Việc & quà ›"), "Hôm nay: chạm viên sao dưới avatar ⇒ Ví sao (quà dẫn về Việc & quà — #970)");
 });
 
 // ---------------------------------------------------------------- nhóm B: Hôm nay · App & web · máy · hồ sơ (thiết kế chốt 05/11)
@@ -1684,6 +1680,31 @@ await kichBan("Giờ yên lặng: bật ⇒ lưu ⇒ báo đã bật", async () 
   await sleep(500);
   xet(nhatKy.some((x) => x.d === "thong-bao/cai-dat" && x.body?.yenLang?.bat === true && x.body?.tat?.includes("thanh_tich")), "bật giờ yên lặng, giữ nhóm đã tắt");
   xet(await doi("Đã bật giờ yên lặng"), "báo đã bật");
+});
+
+await kichBan("#970 Cài đặt thông báo: công tắc riêng «Con xin vay sao» / «Con xin thêm app / web»; giờ yên lặng chọn giờ bắt đầu, kết thúc", async () => {
+  await di("/thong-bao/cai-dat");
+  xet(await doi("Con xin thêm app / web") && await doi("Con xin vay sao"), "hai công tắc riêng");
+  await bamChon('[role="switch"][aria-label="Con xin thêm app / web"]');
+  xet(await choGoi((x) => x.d === "thong-bao/cai-dat" && x.m === "POST" && x.body?.tat?.includes("xin_app") && !x.body?.tat?.includes("yeu_cau")), "tắt riêng nhóm xin_app");
+  await bam("Bắt đầu");
+  xet(await doi("Giờ bắt đầu yên lặng"), "bảng chọn giờ bắt đầu");
+  await bam("21h"); await bam(":30");
+  xet(await doi("21:30"), "giờ đang chọn hiện 21:30");
+  await bam("Lưu giờ");
+  xet(await choGoi((x) => x.d === "thong-bao/cai-dat" && x.m === "POST" && x.body?.yenLang?.tu === "21:30" && x.body?.yenLang?.den === "06:30"), "lưu giờ bắt đầu, giữ giờ kết thúc");
+  xet(await doi("Giờ yên lặng 21:30 – 6:30"), "báo đã lưu giờ");
+});
+
+await kichBan("#970 Báo cáo: «Giờ chơi mỗi ngày ›» mở màn đặt giờ chơi của bé; trang đã dùng có nút «Đặt giờ chơi»", async () => {
+  await di("/bao-cao");
+  await doi("Giờ chơi mỗi ngày ›");
+  await bam("Giờ chơi mỗi ngày ›");
+  xet(await choGoi((x) => x.d === "con/c1/gio-choi" && x.m === "GET") && await doi("Mỗi ngày chơi bao lâu?") && !(await chu()).includes("đã dùng gì"), "link mở màn Giờ chơi của bé, không rơi vào trang đã dùng");
+  await di("/da-dung/c1");
+  await doi("Đặt giờ chơi");
+  await bam("Đặt giờ chơi");
+  xet(await doi("Mỗi ngày chơi bao lâu?"), "nút «Đặt giờ chơi» ⇒ màn đặt giờ của bé");
 });
 
 await kichBan("Hồ sơ Con: mục «Liên kết AiiRob» hiện mã <family_id>.<child_id> + nút Sao chép mã; lỗi tải mã không làm hỏng màn", async () => {

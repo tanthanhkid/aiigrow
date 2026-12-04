@@ -5,7 +5,7 @@
 // 15/11 (#263/#266, them-e91jg28j): viên sao dưới từng con (âm = viên cảnh báo); đang nợ ⇒ thẻ cảnh báo «<Con> đang nợ Ba Mẹ 20 sao · −20 sao ·
 // Duyệt 2 việc chờ là hết nợ ›», việc chờ duyệt ghi «trả nợ 10 sao». 1 sao = 1 phút chơi (bỏ «đổi ra phút»).
 import { useMemo, useState } from "react";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, View } from "react-native";
 import { KHOI } from "@/lib/clay";
 import {
@@ -36,12 +36,16 @@ const phuLuot = (x: LuotChoMoi, traNo = 0) => {
 export default function TabNhiemVu() {
   const { d, loi, matMang, tai } = useTai(napNvTab, KHOA_NV_TAB);
   const [chon, setChon] = useState<string | null>(null);
+  // #970: tab Việc & quà là chỗ chính của quà — Ví sao / Cài đặt / Hồ sơ dẫn về đây kèm ?con= ⇒ bé đó thắng lựa chọn chip cũ (như tab Báo cáo)
+  const { con: conVao } = useLocalSearchParams<{ con?: string }>();
+  const [vaoCu, setVaoCu] = useState(conVao);
+  if (conVao !== vaoCu) { setVaoCu(conVao); setChon(conVao ?? null); }
   const [trao, setTrao] = useState<PhieuCho | null>(null);
   const { bao, noi } = useHoanTac();
   // #947: kéo để tải lại ⇒ phần Quà (tự tải riêng) tải lại theo
   const [lanTai, setLanTai] = useState(0);
   const taiMan = async () => { setLanTai((x) => x + 1); await tai(); };
-  const c = d ? d.g.con.find((x) => x.id === chon) ?? d.g.con[0] : undefined;
+  const c = d ? d.g.con.find((x) => x.id === (chon ?? conVao)) ?? d.g.con[0] : undefined;
   const cua = useMemo(() => {
     if (!d || !c) return null;
     const viec = viecCuaCon(d.nv, c.id);

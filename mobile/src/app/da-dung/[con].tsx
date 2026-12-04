@@ -11,7 +11,7 @@ import { OLomIcon } from "@/lib/ui-viec";
 import { saoTu, soVN } from "@/lib/so-sao";
 import { hoaDau } from "@/lib/con-diu";
 import { BONG } from "@/lib/clay";
-import { ChoTai, Chu, gioPhut, IconNet, M, Man, Nhan, The, useTai, type TenIcon } from "@/lib/ui";
+import { ChoTai, Chu, gioPhut, IconNet, M, Man, Nhan, Nut, The, useTai, type TenIcon } from "@/lib/ui";
 import { icDung, nhanDung, tenNgan, type HomNayDung } from "@/lib/da-dung";
 
 export type { HomNayDung };
@@ -53,6 +53,8 @@ export default function DaDung() {
           </The>
         </Pressable>
       </View>
+      {/* #970: lối rõ ràng tới màn đặt giờ chơi của bé (Cả nhà › <bé> › Giờ chơi) */}
+      <Nut chu="Đặt giờ chơi" ic="dong_ho_cat" loai="vien" rong bam={() => router.push(`/ho-so/${con}/gio-choi` as never)} />
 
       <TieuMuc chu="Đã dùng" so={d.soDung ?? d.dung.length} />
       <The style={{ paddingVertical: 4 }}>
