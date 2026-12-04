@@ -213,7 +213,12 @@ export async function datGioChoi(fam: string, con: string, b: Record<string, unk
 export async function luuGioiHan(fam: string, con: string, b: Record<string, unknown>, nguoi: string | null, t: Q = q) {
   const ghi = phanGhi(b ?? {});
   if (!Object.keys(ghi).length) return false;
+  // #961: nhật ký ghi cũ → mới, chỉ ô thực sự đổi (bấm Lưu mà không đổi gì ⇒ không thêm dòng)
+  const cfgCu = (await t<{ cau_hinh: Record<string, unknown> | null }>(`select cau_hinh from children where id = $1 and family_id = $2`, [con, fam]))[0]?.cau_hinh ?? {};
+  const cu = cauHinhCua(cfgCu), cuTheoKhoa: Record<string, number> = { gh_ngay_thuong: cu.ngayThuong, gh_cuoi_tuan: cu.cuoiTuan, gh_moi_luot: cu.moiLuot };
+  const doi = Object.keys(ghi).filter((k) => ghi[k] !== cuTheoKhoa[k]);
   await t(`update children set cau_hinh = coalesce(cau_hinh, '{}'::jsonb) || $3::text::jsonb where id = $1 and family_id = $2`, [con, fam, JSON.stringify(ghi)]);
-  await ghiSuKien(fam, "dat_gioi_han_choi", ghi, { con, ...(nguoi ? { nguoi } : {}) }, t);
+  if (doi.length) await ghiSuKien(fam, "dat_gioi_han_choi", { ...Object.fromEntries(doi.map((k) => [k, ghi[k]])), cu: Object.fromEntries(doi.map((k) => [k, cuTheoKhoa[k]])) },
+    { con, ...(nguoi ? { nguoi } : {}) }, t);
   return true;
 }

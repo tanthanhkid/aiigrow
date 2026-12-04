@@ -108,7 +108,7 @@ test("nhat-ky?ca-nha=1: câu đời thường, tên người lớn, đếm «cho
 
   const r = await nhatKyCaNha(fam);
   assert.equal(r.soNgay, 7);
-  assert.equal(r.ds.length, 7);
+  assert.equal(r.ds.length, 9, "7 dòng + 2 dòng «thêm hồ sơ» (#961)");
   assert.deepEqual([r.choVay.so, r.choVay.sao], [3, 55]);
   assert.deepEqual(r.choVay.theoNguoi, [{ ten: "Bà Hoa", so: 2, sao: 45 }, { ten: "Mẹ Lan", so: 1, sao: 10 }]);
   assert.deepEqual(r.ngoaiQuyTac, { so: 3, theoNguoi: [{ ten: "Bà Hoa", so: 2 }, { ten: "Mẹ Lan", so: 1 }] }, "trường cũ = số lần cho vay");
@@ -118,7 +118,7 @@ test("nhat-ky?ca-nha=1: câu đời thường, tên người lớn, đếm «cho
   assert.ok(!r.ds.some((x) => /ngoài quy tắc/i.test(`${x.tieu} ${x.nhan ?? ""}`)));
   assert.ok(r.ds.every((x) => /^\d\d:\d\d/.test(x.phu)));
   const chiCon = await nhatKyCaNha(fam, { con: con2 });
-  assert.equal(chiCon.ds.length, 1);
+  assert.equal(chiCon.ds.length, 2, "cho vay + thêm hồ sơ Bảo Minh (#961)");
   assert.equal(cauSuKien("mo_phien", {}, null), null);
 });
 

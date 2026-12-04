@@ -155,7 +155,7 @@ export async function themTuThuVien(fam: string, b: { mau?: unknown; con?: unkno
       }
     } else if (mua && id) await q(`update rewards set ton_kho = $2 where id = $1 and ton_kho is null`, [id, 1]);
   }
-  if (ids.length) await ghiSuKien(fam, "them_qua", { so: ids.length, mau: ma }, { con, nguoi });
+  if (ids.length) await ghiSuKien(fam, "them_qua", { so: ids.length, mau: ma, ten: ma.map((m) => theoMa.get(m)?.ten).filter(Boolean) }, { con, nguoi });
   return { taoMoi: ids.length, ids: [...new Set(ids)] };
 }
 
@@ -247,9 +247,14 @@ export async function luuQuaMacDinh(fam: string, b: { chon?: unknown; con?: unkn
 }
 
 /** Ba Mẹ tạo quà riêng («Tự đặt quà riêng») — voucher AiiCafe được tạo lại (06/11). */
-export async function taoQuaRieng(fam: string, b: Record<string, unknown>) {
+export async function taoQuaRieng(fam: string, b: Record<string, unknown>, nguoi?: string | null) {
   const v = thanQua(b);
-  return pt.taoQua(fam, { ...v, ap_cho: await apChoVao(fam, v.ap_cho) });
+  const apCho = await apChoVao(fam, v.ap_cho);
+  const id = await pt.taoQua(fam, { ...v, ap_cho: apCho });
+  // #961: nhật ký cả nhà «Mẹ Lan thêm quà «Đi ăn kem»» (áp cho đúng một Con ⇒ kèm tên Con)
+  const x = await one<{ ten: string; diem: number }>(`select ten, diem from rewards where id = $1`, [id]);
+  if (x) await ghiSuKien(fam, "tao_qua", { ten: x.ten, diem: x.diem }, { con: apCho?.length === 1 ? apCho[0] : null, nguoi: nguoi ?? null });
+  return id;
 }
 
 /** Ba Mẹ sửa quà (tên, hình, giá, điều kiện, áp cho). */
