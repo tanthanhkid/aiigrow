@@ -83,12 +83,14 @@ export async function canDeY(fam: string, now = new Date(), san: { yc?: Awaited<
       luc: new Date(a.created_at).toISOString(), con: a.child_id, ...(a.device_id ? { may: a.device_id } : {}), so: 1, nut: "Xem", den: `/canh-bao/${a.id}` });
   }
   // #727: MỖI lời xin một dòng (cùng đơn vị với Chờ duyệt: lời xin) — số trên chuông, thẻ Trang chủ, chấm tab đều đếm cùng một thứ
+  // #962: Con xin CÙNG một app / trang web nhiều lần lúc đang chờ ⇒ dsChoYc đã gộp một dòng (lần mới nhất) kèm `so_lan` ⇒ «… · xin 2 lần»
   for (const r of yc) {
     const vay = r.loai !== "mo_web" && r.loai !== "cai_app" && r.loai !== "khac";
     const ten = r.loai === "mo_web" ? (r.gia_tri ?? "trang web") : tenAppDep(r.gia_tri, r.ten_app);
     ds.push({ id: `con_xin:${r.id}`, loai: "con_xin", tieu: r.loai === "mo_web" ? `Xin mở ${ten}` : r.loai === "cai_app" ? `Xin mở ${ten}`
         : vay ? (r.phut ? `Xin vay ${r.phut} sao` : "Xin vay sao") : "Xin phép",
-      phu: `${r.ten_con} · ${hhmm(new Date(r.created_at), tz)}`, luc: new Date(r.created_at).toISOString(), con: r.child_id, so: 1, nut: "Trả lời", den: "/cho-duyet" });
+      phu: `${r.ten_con} · ${hhmm(new Date(r.created_at), tz)}${r.so_lan > 1 ? ` · xin ${r.so_lan} lần` : ""}`, luc: new Date(r.created_at).toISOString(), con: r.child_id,
+      so: 1, nut: "Trả lời", den: "/cho-duyet" });
   }
   for (const r of nv) {
     ds.push({ id: `nop_bai:${r.id}`, loai: "nop_bai", tieu: `${r.ten_con} nộp «${r.ten}»`, phu: hhmm(new Date(r.nop_luc), tz),

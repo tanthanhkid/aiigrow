@@ -6,6 +6,7 @@
 import { q, one, type Q } from "./db.ts";
 import { heThong } from "./he-thong.ts";
 import { LoiNghiepVu } from "./loi.ts";
+import { mucGop } from "./ten-than-thien.ts";
 
 /** «chan» chỉ còn trong kiểu để đọc dữ liệu / lời gọi cũ — không ghi mới.
  *  «loai_tru» (#262): luật RIÊNG một Con đè luật cả nhà cùng mục — «mục này không nằm trong danh sách của Con này» (luật cả nhà vẫn giữ cho máy
@@ -154,9 +155,12 @@ export async function boMucChoCon(t: Q, fam: string, con: string, mucTho: unknow
   if (caNha) {
     const r = await t(`insert into app_rules(family_id, child_id, muc, ten, loai, nhom, het) values ($1,$2,$3,$4,'loai_tru','khac',null)
       on conflict (family_id, child_id, muc) do update set loai = 'loai_tru', het = null where app_rules.loai <> 'loai_tru' returning muc`, [fam, con, muc, caNha.ten]);
+    if (r.length) await xongLoiXinTheoMuc(t, fam, con, { muc, ten: caNha.ten }, { trangThai: "bo_qua" });   // #962
     return r.length > 0;
   }
-  return (await t(`delete from app_rules where family_id = $1 and child_id = $2 and muc = $3 and loai <> 'loai_tru' returning muc`, [fam, con, muc])).length > 0;
+  const xoa = await t<{ ten: string }>(`delete from app_rules where family_id = $1 and child_id = $2 and muc = $3 and loai <> 'loai_tru' returning ten`, [fam, con, muc]);
+  if (xoa.length) await xongLoiXinTheoMuc(t, fam, con, { muc, ten: xoa[0].ten }, { trangThai: "bo_qua" });   // #962
+  return xoa.length > 0;
 }
 
 /** Ba Mẹ thêm / đổi nhóm một mục của danh sách (FR-02.02). `con` '' = cả gia đình. `het` = hết hạn (phê duyệt Lần này / Hôm nay — cũ).
@@ -180,6 +184,7 @@ export async function datLuat(fam: string, b: { con?: string; muc: unknown; ten?
   await t(`insert into app_rules(family_id, child_id, muc, ten, loai, nhom, het) values ($1,$2,$3,$4,$5,$6,$7)
            on conflict (family_id, child_id, muc) do update set ten = excluded.ten, loai = excluded.loai, nhom = excluded.nhom, het = excluded.het`,
     [fam, con, muc, String(b.ten ?? muc).slice(0, 80), loai, nhom, b.het ?? null]);
+  await xongLoiXinTheoMuc(t, fam, con, { muc, ten: b.ten }, { trangThai: "dong_y", loai, het: b.het ?? null });   // #962
   return muc;
 }
 
@@ -209,8 +214,59 @@ export async function xoaLuat(fam: string, b: { con?: string; muc: unknown }, t:
   const muc = chuanMuc(b.muc);
   if (!muc) throw new LoiNghiepVu("thieu_muc", "Thiếu tên ứng dụng hoặc website");
   await khoaLuat(t, fam, b.con ?? "", muc);
-  await t(`delete from app_rules where family_id = $1 and child_id = $2 and muc = $3`, [fam, b.con ?? "", muc]);
+  const xoa = await t<{ ten: string; loai: string }>(`delete from app_rules where family_id = $1 and child_id = $2 and muc = $3 returning ten, loai`, [fam, b.con ?? "", muc]);
+  if (xoa.some((x) => x.loai === "hoc" || x.loai === "giai_tri")) await xongLoiXinTheoMuc(t, fam, b.con ?? "", { muc, ten: xoa[0].ten }, { trangThai: "bo_qua" });   // #962
   return muc;
+}
+
+/** #962: khoá gộp «cùng một app» của lời xin — Paint / mspaint.exe / MSPaint ⇒ cùng khoá (ten-than-thien › mucGop); trang web theo tên miền. */
+export const khoaAppXin = (v: unknown) => mucGop(chuanMuc(v)).replace(/\.exe$/, "");   // không bỏ ký tự: «Notepad++» ≠ notepad.exe
+
+/** #962: khoá gộp lời xin trùng — app / web cùng mục của cùng Con; lời xin khác ⇒ null (không gộp). */
+export const khoaGopXin = (r: { child_id?: string | null; loai: string; gia_tri?: string | null }) =>
+  (r.loai === "cai_app" || r.loai === "mo_web") && r.gia_tri ? `${r.child_id ?? ""}|${r.loai === "mo_web" ? "web" : "app"}|${khoaAppXin(r.gia_tri)}` : null;
+/** #962: Con xin cùng một app / web nhiều lần lúc đang chờ ⇒ MỘT lời xin (mới nhất) kèm `so_lan`. Giữ thứ tự của lần xin mới nhất trong nhóm. */
+export function gopLoiXinTrung<T extends { child_id?: string | null; loai: string; gia_tri?: string | null; created_at?: Date | string }>(ds: T[]): (T & { so_lan: number })[] {
+  const nhom = new Map<string, T & { so_lan: number }>();
+  const ra: (T & { so_lan: number })[] = [];
+  for (const r of ds) {
+    const k = khoaGopXin(r);
+    const cu = k ? nhom.get(k) : undefined;
+    if (!cu) { const x = { ...r, so_lan: 1 }; if (k) nhom.set(k, x); ra.push(x); continue; }
+    const n = cu.so_lan + 1;
+    if (r.created_at !== undefined && cu.created_at !== undefined && new Date(r.created_at) > new Date(cu.created_at)) {
+      const x = { ...r, so_lan: n };
+      ra[ra.indexOf(cu)] = x; nhom.set(k!, x);
+    } else cu.so_lan = n;
+  }
+  return ra;
+}
+
+/** #962: Ba Mẹ xử lý một app / trang web qua danh sách (thêm, đổi nhóm, mở tạm, bỏ — không qua màn lời xin) ⇒ các lời xin app / web ĐANG CHỜ
+ *  của đúng mục đó (Con `con`; '' = mọi Con trong nhà) coi như đã xử lý: «Cần trả lời» / số trên tab hết đứng, Con thấy kết quả (đã thêm / mở tạm /
+ *  chưa thêm). Khớp theo mục (kể cả tên miền con: m.youtube.com ⇐ youtube.com) hoặc theo tên app (`ten`, lời xin theo tên «Paint»).
+ *  `kq.trangThai`: dong_y (thêm / mở tạm — `het` có ⇒ mở tạm) | bo_qua (bỏ khỏi danh sách — Con xin lại được) | tu_choi (kiểu cũ «Không cho»,
+ *  cùng `lyDo`) — trả lời một lời xin ở Chờ duyệt cũng đóng luôn lời xin trùng app của Con đó. → số lời xin đã đóng. */
+export async function xongLoiXinTheoMuc(t: Q, fam: string, con: string, o: { muc?: string | null; ten?: unknown }, kq: { trangThai: "dong_y" | "bo_qua" | "tu_choi"; loai?: string | null;
+  het?: Date | null; nguoi?: string | null; lyDo?: string | null; /** id lời xin vừa trả lời trực tiếp — không đụng lại */ boQua?: string }, now = new Date()) {
+  const muc = o.muc ? chuanMuc(o.muc) : "";
+  const kTen = [muc ? khoaAppXin(muc) : "", o.ten ? khoaAppXin(o.ten) : ""].filter(Boolean);
+  if (!muc && !kTen.length) return 0;
+  const ds = await t<{ id: string; loai: string; gia_tri: string | null; ten_app: string | null }>(
+    `select r.id, r.loai, r.gia_tri, r.ten_app from requests r join children c on c.id = r.child_id
+      where c.family_id = $1 and ($2::text = '' or r.child_id = $2) and r.loai in ('cai_app', 'mo_web') and r.trang_thai = 'cho'
+        ${kq.boQua ? "and r.id <> $3" : ""} for update of r skip locked`, kq.boQua ? [fam, con, kq.boQua] : [fam, con]);   // cả lời xin quá hạn chưa đánh dấu: đóng luôn, vô hại · skip locked: dòng đang bị khoá = người khác đang trả lời nó (không deadlock)
+  const ids = ds.filter((r) => {
+    const g = chuanMuc(r.gia_tri);
+    if (muc && g && (g === muc || khoaSo(g).includes(muc) || g.replace(/\.exe$/, "") === muc.replace(/\.exe$/, ""))) return true;
+    return r.loai === "cai_app" && kTen.length > 0 && [r.gia_tri, r.ten_app].some((x) => x && kTen.includes(khoaAppXin(x)));
+  }).map((r) => r.id);
+  if (!ids.length) return 0;
+  const phamVi = kq.trangThai === "dong_y" ? (kq.het ? "lan_nay" : "vinh_vien") : null;
+  await t(`update requests set trang_thai = $2, xu_ly_luc = $3, nguoi_duyet = coalesce($4, nguoi_duyet), pham_vi = coalesce($5, pham_vi), phan_loai = coalesce($6, phan_loai),
+            ly_do_tu_choi = coalesce($7, ly_do_tu_choi) where id = any($1::text[]) and trang_thai = 'cho'`,
+    [ids, kq.trangThai, now, kq.nguoi ?? null, phamVi, kq.trangThai === "dong_y" ? kq.loai ?? null : null, kq.trangThai === "tu_choi" ? kq.lyDo ?? null : null]);
+  return ids.length;
 }
 
 export const dsLuat = (fam: string, t: Q = q) =>

@@ -13,7 +13,7 @@ import { LoiNghiepVu } from "./loi.ts";
 import { thamSo } from "./cau-hinh.ts";
 import { dauNgayUtc, gioDiaPhuong } from "./gio.ts";
 import { khoaCon } from "./vi.ts";
-import { allowlistHieuLuc, chuanMuc, datLuat, dsLuat, khoaDanhSachCon, laCongCuHeThong, loiXinHienDuoc, phanLoaiTu, SQL_CO_LUAT_YC } from "./luat-app.ts";
+import { allowlistHieuLuc, chuanMuc, datLuat, dsLuat, khoaDanhSachCon, laCongCuHeThong, gopLoiXinTrung, loiXinHienDuoc, phanLoaiTu, SQL_CO_LUAT_YC, xongLoiXinTheoMuc } from "./luat-app.ts";
 import { loaiTuNhom, nhanNhom, nhomTuLoai, type NhomDs } from "./chan-co-ban.ts";
 import { ghiSuKien } from "./nhat-ky.ts";
 import { kieuMuc } from "./chinh-sach.ts";
@@ -186,6 +186,8 @@ export async function dongY(fam: string, id: string, nguoi: string | null, o: Do
     const phanLoaiGhi = nhomThem ? loaiTuNhom(nhomThem) : phanLoaiCu ?? o.phanLoai ?? null;
     await t(`update requests set trang_thai = 'dong_y', nguoi_duyet = $2, xu_ly_luc = $3, tru_diem = null, ngoai_le = false, pham_vi = coalesce($4, pham_vi), phan_loai = $5,
              tu_dong = $6, loi_nhan = $7 where id = $1`, [r.id, nguoi, now, (nhomThem || moTam) && !o.phamVi ? "vinh_vien" : o.phamVi ?? null, phanLoaiGhi, nguoi === null, loiNhan]);
+    if (r.loai === "mo_web" || r.loai === "cai_app")   // #962: lời xin trùng app (đã gộp một dòng ở Chờ duyệt) cùng xong — kể cả khi tên Con gõ khác tên máy báo
+      await xongLoiXinTheoMuc(t, fam, r.child_id, { muc: r.gia_tri, ten: r.ten_app ?? r.gia_tri }, { trangThai: "dong_y", loai: phanLoaiGhi, het: moTam?.den ?? null, nguoi, boQua: r.id }, now);
     await ghiSuKien(fam, "dong_y_yeu_cau", { loai: r.loai, ...(vay ? { vay: true, so_sao: vay.soSao } : {}),
       ...(nhomThem ? { gia_tri: r.gia_tri, nhom: nhomThem, ten_nguoi: await tenNguoi(t, nguoi), ...(loiNhan ? { loi_nhan: loiNhan } : {}) } : {}),
       ...(moTam ? { gia_tri: r.gia_tri, mo_tam: true, phut: moTam.phut, den: moTam.den.toISOString(), ten_nguoi: await tenNguoi(t, nguoi) } : {}) }, { con: r.child_id, nguoi }, t);
@@ -229,6 +231,8 @@ export async function boQuaYc(fam: string, id: string, nguoi: string, b: { loiNh
     if (r.loai !== "mo_web" && r.loai !== "cai_app") throw new LoiNghiepVu("khong_bo_qua", "Chỉ bỏ qua được lời xin mở app / trang web", 409);
     const loiNhan = sachLoiNhan(b.loiNhan);
     await t(`update requests set trang_thai = 'bo_qua', nguoi_duyet = $2, xu_ly_luc = $3, loi_nhan = $4 where id = $1`, [r.id, nguoi, now, loiNhan]);
+    // #962: Con xin cùng app nhiều lần (Cần trả lời gộp một dòng) ⇒ bỏ qua cả các lời xin trùng đang chờ
+    await xongLoiXinTheoMuc(t, fam, r.child_id, { muc: r.gia_tri, ten: r.ten_app }, { trangThai: "bo_qua", nguoi, boQua: r.id }, now);
     await ghiSuKien(fam, "bo_qua_yeu_cau", { yeu_cau: r.id, loai: r.loai, gia_tri: r.gia_tri, ten_nguoi: await tenNguoi(t, nguoi), ...(loiNhan ? { loi_nhan: loiNhan } : {}) },
       { con: r.child_id, nguoi }, t);
     return { ok: true, trangThai: "bo_qua" as const, hoanTacDen: new Date(now.getTime() + BO_QUA_HOAN_TAC_GIAY * 1000).toISOString() };
@@ -254,6 +258,7 @@ export async function themLuonYc(fam: string, id: string, nguoi: string, b: { nh
     const loiNhan = sachLoiNhan(b.loiNhan);
     await t(`update requests set trang_thai = 'dong_y', nguoi_duyet = $2, xu_ly_luc = $3, pham_vi = 'vinh_vien', phan_loai = $4, loi_nhan = coalesce($5, loi_nhan),
              ly_do_tu_choi = null where id = $1`, [r.id, nguoi, now, loaiTuNhom(nhom), loiNhan]);
+    await xongLoiXinTheoMuc(t, fam, r.child_id, { muc: r.gia_tri, ten: r.ten_app ?? r.gia_tri }, { trangThai: "dong_y", loai: loaiTuNhom(nhom), nguoi, boQua: r.id }, now);   // #962
     await ghiSuKien(fam, "dong_y_yeu_cau", { loai: r.loai, gia_tri: r.gia_tri, nhom, them_luon: true, ten_nguoi: await tenNguoi(t, nguoi), ...(loiNhan ? { loi_nhan: loiNhan } : {}) },
       { con: r.child_id, nguoi }, t);
     return { ok: true, ngoaiLe: false, nhom, muc: r.gia_tri };
@@ -290,6 +295,8 @@ export async function tuChoiYc(fam: string, id: string, nguoi: string, lyDo: str
   return tx(async (t) => {
     const r = await layYc(t, fam, id, now);
     await t(`update requests set trang_thai = 'tu_choi', nguoi_duyet = $2, xu_ly_luc = $4, ly_do_tu_choi = $3 where id = $1`, [r.id, nguoi, ly, now]);
+    if (r.loai === "cai_app" || r.loai === "mo_web")   // #962: lời xin trùng app đang chờ cùng nhận câu trả lời
+      await xongLoiXinTheoMuc(t, fam, r.child_id, { muc: r.gia_tri, ten: r.ten_app }, { trangThai: "tu_choi", nguoi, lyDo: ly, boQua: r.id }, now);
     await ghiSuKien(fam, "tu_choi_yeu_cau", { loai: r.loai, ly_do: ly }, { con: r.child_id, nguoi }, t);
   });
 }
@@ -307,6 +314,10 @@ export async function moLaiYc(fam: string, id: string, nguoi: string, now = new 
       throw new LoiNghiepVu("khong_mo_lai", "Lời xin này không hoàn tác được nữa", 409);
     if (new Date(r.het_han) <= now) throw new LoiNghiepVu("het_han", "Yêu cầu đã hết hạn", 409);
     await t(`update requests set trang_thai = 'cho', nguoi_duyet = null, xu_ly_luc = null, ly_do_tu_choi = null, loi_nhan = null where id = $1`, [r.id]);
+    // #962: lời xin trùng app đã đóng cùng lượt (cùng Con, trạng thái, lúc xử lý, người) ⇒ mở lại cùng
+    await t(`update requests set trang_thai = 'cho', nguoi_duyet = null, xu_ly_luc = null, ly_do_tu_choi = null, loi_nhan = null
+              where child_id = $1 and id <> $2 and loai in ('cai_app', 'mo_web') and trang_thai = $3 and xu_ly_luc = $4 and nguoi_duyet is not distinct from $5 and het_han > $6`,
+      [r.child_id, r.id, r.trang_thai, r.xu_ly_luc, (r as { nguoi_duyet?: string | null }).nguoi_duyet ?? null, now]);
     // Hoàn tác «Bỏ qua»: thu hồi sự kiện bo_qua (tin khay «chưa thêm» của Con, nhật ký, thông báo) — Con không thấy gì
     if (r.trang_thai === "bo_qua") await t(`delete from events where family_id = $1 and child_id = $2 and loai = 'bo_qua_yeu_cau' and chi_tiet->>'yeu_cau' = $3`, [fam, r.child_id, r.id]);
     await ghiSuKien(fam, "mo_lai_yeu_cau", { loai: r.loai, tu: r.trang_thai }, { con: r.child_id, nguoi }, t);
@@ -331,7 +342,7 @@ export async function dsChoYc(fam: string, now = new Date(), o: { ghi?: boolean 
   if (o.ghi !== false) await hetHanLoiXin(now, fam);
   return q<Yc & { ten_con: string; co_luat: boolean }>(`select r.*, c.ten as ten_con, ${SQL_CO_LUAT_YC("r")} as co_luat from requests r join children c on c.id = r.child_id
                                      where c.family_id = $1 and r.trang_thai = 'cho' and r.het_han > $2 order by r.created_at`, [fam, now])
-    .then((ds) => ds.filter(loiXinHienDuoc));   // #525: lời xin cũ của thành phần Windows
+    .then((ds) => gopLoiXinTrung(ds.filter(loiXinHienDuoc)));   // #525: lời xin cũ của thành phần Windows · #962: trùng app ⇒ một dòng (`so_lan`); trả lời nó đóng cả nhóm
 }
 
 /** Lời xin của Con (màn Con) — kèm KẾT QUẢ cho lời xin app / web (#258): `ketQua` cho | da_them | chua_them | het_han | huy · `nhom`
