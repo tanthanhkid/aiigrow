@@ -151,17 +151,21 @@ export async function suaNv(fam: string, id: string, b: Record<string, unknown>,
   // bỏ «Một lần» (lap_lai khác mot_lan) mà không gửi kieu ⇒ không còn là việc một lần
   const boMotLan = b.lap_lai !== undefined && b.lap_lai !== "mot_lan" && b.kieu === undefined && cu.kieu === "mot_lan";
   const v = kiemNv({ ...cu, ...b, ...(boMotLan ? { kieu: "thuong" } : {}) }, doiTen);
+  const batMoi = b.bat === undefined ? cu.bat : b.bat === true;
   await t(`update tasks set ten=$2, mo_ta=$3, nhom=$4, diem=$5, bang_chung=$6, kieu=$7, toi_da_ngay=$8, toi_da_tuan=$9, phut_toi_thieu=$10,
            tu_duyet=$11, bat=$12, hinh=$13, lap_lai=$14, gio_nhac=$15, bo=$16 where id = $1`,
-    [id, v.ten, v.mo_ta, v.nhom, v.diem, v.bang_chung, v.kieu, v.toi_da_ngay, v.toi_da_tuan, v.phut_toi_thieu, v.tu_duyet, b.bat === undefined ? cu.bat : b.bat === true,
+    [id, v.ten, v.mo_ta, v.nhom, v.diem, v.bang_chung, v.kieu, v.toi_da_ngay, v.toi_da_tuan, v.phut_toi_thieu, v.tu_duyet, batMoi,
       v.hinh, v.lap_lai, v.gio_nhac, v.bo]);
   // #961: một dòng nhật ký cho mỗi lần Ba Mẹ sửa / xoá (so giá trị cũ, không ghi khi không đổi gì)
   const o = { con: cu.giao_cho ?? null, nguoi: nguoi ?? null };
-  if (cu.bat && b.bat === false) { await ghiSuKien(fam, "xoa_nhiem_vu", { ten: cu.ten }, o, t); return; }
-  if (!cu.bat && b.bat === true) { await ghiSuKien(fam, "sua_nhiem_vu", { ten: v.ten, khoi_phuc: true }, o, t); return; }
+  if (cu.bat && !batMoi) { await ghiSuKien(fam, "xoa_nhiem_vu", { ten: cu.ten }, o, t); return; }
+  if (!cu.bat && batMoi) await ghiSuKien(fam, "sua_nhiem_vu", { ten: v.ten, khoi_phuc: true }, o, t);
   const k = (x: unknown) => JSON.stringify(x ?? null);
   const COT = ["ten", "mo_ta", "nhom", "diem", "bang_chung", "kieu", "toi_da_ngay", "toi_da_tuan", "phut_toi_thieu", "tu_duyet", "hinh", "lap_lai", "gio_nhac", "bo"] as const;
-  const vv = v as unknown as Record<string, unknown>, cc = cu as unknown as Record<string, unknown>;
+  // so với bản cũ ĐÃ chuẩn hoá cùng cách (dòng cũ: bí danh bằng chứng, nhóm lạ…) ⇒ Lưu không đổi gì không ra «sửa việc»
+  let cuChuan: unknown = cu;
+  try { cuChuan = kiemNv({ ...cu }, false); } catch { /* dòng cũ không qua kiểm ⇒ so bản thô */ }
+  const vv = v as unknown as Record<string, unknown>, cc = cuChuan as Record<string, unknown>;
   if (!COT.some((c) => k(vv[c]) !== k(cc[c]))) return;
   await ghiSuKien(fam, "sua_nhiem_vu", { ten: v.ten, ...(v.ten !== cu.ten ? { ten_cu: cu.ten } : {}), ...(v.diem !== cu.diem ? { diem_cu: cu.diem, diem: v.diem } : {}) }, o, t);
 }

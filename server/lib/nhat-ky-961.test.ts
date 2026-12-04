@@ -60,6 +60,7 @@ test("#961 việc: đổi tên ⇒ «đổi tên việc «A» thành «B»»; đ
   await nv.suaNv(fam, id, { bat: false }, undefined, ba);
   await nv.suaNv(fam, id, { bat: false }, undefined, ba);           // đã xoá rồi ⇒ không ghi lại
   await nv.suaNv(fam, id, { bat: true }, undefined, bm);            // bật lại
+  await nv.suaNv(fam, id, { ten: "Gấp chăn màn" }, undefined, bm);  // Lưu không đổi gì
   const ds = await dong(fam);
   const viec = ds.filter((x) => /việc/.test(x.tieu));
   assert.deepEqual(viec.map((x) => x.tieu), ["Mẹ Lan khôi phục việc «Gấp chăn màn»", "Ba Hùng xoá việc «Gấp chăn màn»", "Mẹ Lan sửa việc «Gấp chăn màn»",
@@ -98,11 +99,19 @@ test("#961 xoá quà còn phiếu đang giữ ⇒ một dòng «xoá quà» kèm
   const { fam, bm, con } = await nha();
   const { doiQua } = await import("./phan-thuong.ts");
   await tangSao(fam, con, 100, "Khởi đầu", bm);
-  const id = await qb.taoQuaRieng(fam, { ten: "Đi bơi", loai: "qua", sao: 20 }, bm);
+  const id = await qb.taoQuaRieng(fam, { ten: "Đi bơi", loai: "qua", sao: 20, apCho: [con] }, bm);
   await q(`update rewards set can_xac_nhan = true where id = $1`, [id]);
   await doiQua(con, id);
   await qb.xoaQua(fam, id, bm);
-  const ds = await dong(fam);
+  const ds = (await nhatKyCaNha(fam, { con })).ds;
   assert.ok(ds.some((x) => x.tieu === "Mẹ Lan xoá quà «Đi bơi»" && /hoàn 20 sao cho con$/.test(x.phu)), JSON.stringify(ds.map((x) => [x.tieu, x.phu])));
   assert.ok(!ds.some((x) => /huỷ quà «Đi bơi»/.test(x.tieu)));
+  // quà cả nhà ⇒ dòng huỷ từng phiếu (theo Con, có số sao hoàn) vẫn hiện khi lọc theo Con; dòng «xoá quà» không lặp số sao
+  const id2 = await qb.taoQuaRieng(fam, { ten: "Đi sở thú", loai: "qua", sao: 10 }, bm);
+  await q(`update rewards set can_xac_nhan = true where id = $1`, [id2]);
+  await doiQua(con, id2);
+  await qb.xoaQua(fam, id2, bm);
+  const ds2 = (await nhatKyCaNha(fam, { con })).ds;
+  assert.ok(ds2.some((x) => x.tieu === "Mẹ Lan huỷ quà «Đi sở thú»" && x.nhan === "+10"), JSON.stringify(ds2.map((x) => x.tieu)));
+  assert.ok((await dong(fam)).some((x) => x.tieu === "Mẹ Lan xoá quà «Đi sở thú»" && !/hoàn/.test(x.phu)));
 });

@@ -85,7 +85,7 @@ export function cauSuKien(loai: string, ct: Record<string, unknown>, ai: string 
     case "giao_nhiem_vu": return { tieu: `${nguoi} giao «${s(ct.ten)}»`, nhan: null, kieu: "thuong" };
     case "doi_qua": return { tieu: `Đổi quà «${s(ct.ten)}»`, nhan: `−${n(ct.diem)}`, kieu: "thuong" };
     case "xac_nhan_qua": return { tieu: `${nguoi} trao quà`, nhan: null, kieu: "tot", phu: s(ct.ten) };
-    case "huy_qua": if (ct.ly_do === "xoa_qua") return null;   // #961: xoá quà còn phiếu giữ ⇒ một dòng «xoá quà» (đã ghi số sao hoàn), không thêm dòng huỷ từng phiếu
+    case "huy_qua": if (ct.gop_xoa) return null;   // #961: xoá quà riêng một Con còn phiếu giữ ⇒ một dòng «xoá quà» (đã ghi số sao hoàn)
     { const h = n(ct.hoan) - n(ct.go_vay); return { tieu: `${nguoi} huỷ quà «${s(ct.ten)}»`, nhan: h > 0 ? `+${h}` : null, kieu: "thuong" }; }   // #947: trừ phần ứng đã gỡ
     case "doi_che_do_chan": return { tieu: `${nguoi} bật «${tenCheDo(ct.sang)}»`, nhan: null, kieu: "thuong" };
     case "cho_phep_app": { const a = Array.isArray(ct.app) ? ct.app.length : 0; return { tieu: `${nguoi} cho dùng ${a} app`, nhan: null, kieu: "thuong" }; }
@@ -107,7 +107,7 @@ export function cauSuKien(loai: string, ct: Record<string, unknown>, ai: string 
     case "them_qua": { const ten = Array.isArray(ct.ten) ? (ct.ten as unknown[]).map(s).filter(Boolean) : [];
       return { tieu: n(ct.so) === 1 && ten.length === 1 ? `${nguoi} thêm quà «${ten[0]}»` : `${nguoi} thêm ${n(ct.so)} quà`, nhan: null, kieu: "thuong" }; }
     case "xoa_qua": return { tieu: `${nguoi} xoá quà «${s(ct.ten)}»`, nhan: null, kieu: "thuong",
-      phu: n(ct.hoanSao) ? `hoàn ${soVN(ct.hoanSao)} sao cho con` : undefined };
+      phu: ct.gop && n(ct.hoanSao) ? `hoàn ${soVN(ct.hoanSao)} sao cho con` : undefined };   // quà nhiều Con: số sao hoàn ở dòng huỷ từng phiếu
     case "tao_con": return { tieu: `${nguoi} thêm hồ sơ ${s(ct.ten) || "một bé"}`, nhan: null, kieu: "thuong",
       phu: n(ct.sao_khoi_dau) ? `tặng ${soVN(ct.sao_khoi_dau)} sao khởi đầu` : undefined };
     case "doi_lich": return null;     // giờ ngủ / giờ học đã bỏ (#258)

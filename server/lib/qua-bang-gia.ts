@@ -276,17 +276,18 @@ export async function xoaQua(fam: string, id: string, nguoi: string) {
     const giu = await t<{ id: string; child_id: string; diem: number; ten: string }>(
       `select id, child_id, diem, ten from redemptions where reward_id = $1 and trang_thai = 'giu' order by created_at`, [id]);
     let hoan = 0;
+    // #961: quà riêng MỘT Con ⇒ một dòng «xoá quà» (kèm tên Con + số sao hoàn), ẩn dòng huỷ từng phiếu; quà nhiều Con / cả nhà ⇒ giữ dòng huỷ từng phiếu (theo Con)
+    const motCon = Array.isArray(x.ap_cho) && x.ap_cho.length === 1 ? x.ap_cho[0] : null;
     for (const p of giu) {
       await khoaCon(t, p.child_id);
       await t(`update redemptions set trang_thai = 'huy', xu_ly_boi = $2, xu_ly_luc = now() where id = $1`, [p.id, nguoi]);
       await ghiDiem(t, p.child_id, p.diem, "hoan", `Hoàn sao ${p.ten} (quà đã xoá)`, { ref: p.id, nguoi });
       await t(`update vouchers set trang_thai = 'thu_hoi' where redemption_id = $1 and trang_thai = 'cho_xac_nhan'`, [p.id]);
-      await ghiSuKien(fam, "huy_qua", { ten: p.ten, hoan: p.diem, ly_do: "xoa_qua" }, { con: p.child_id, nguoi }, t);
+      await ghiSuKien(fam, "huy_qua", { ten: p.ten, hoan: p.diem, ly_do: "xoa_qua", ...(motCon && p.child_id === motCon ? { gop_xoa: true } : {}) }, { con: p.child_id, nguoi }, t);
       hoan += p.diem;
     }
     await t(`delete from rewards where id = $1`, [id]);
-    await ghiSuKien(fam, "xoa_qua", { ten: x.ten, hoanPhieu: giu.length, hoanSao: hoan },
-      { nguoi, con: Array.isArray(x.ap_cho) && x.ap_cho.length === 1 ? x.ap_cho[0] : null }, t);   // #961: quà riêng một Con ⇒ dòng nhật ký có tên Con
+    await ghiSuKien(fam, "xoa_qua", { ten: x.ten, hoanPhieu: giu.length, hoanSao: hoan, ...(motCon ? { gop: true } : {}) }, { nguoi, con: motCon }, t);
     return { ok: true, hoanPhieu: giu.length, hoanSao: hoan };
   });
 }
