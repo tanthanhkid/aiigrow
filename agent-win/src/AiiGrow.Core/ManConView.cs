@@ -222,7 +222,8 @@ public static class ManKhoaView
 
     /// <param name="khoaLuc">«Mẹ Lan khoá lúc 19:30.» khi biết (null = không ghi).</param>
     /// <param name="hetSao">Mất mạng mà Con đang hết sao ⇒ thẻ «Hết sao rồi» + «Xin Ba Mẹ cho vay sao» (lưu, có mạng tự gửi) + mã 6 số (cmt-khoa-mat-mang).</param>
-    public static ManKhoa For(string? lyDo, string tenCon, bool offline, string? khoaLuc = null, bool hetSao = false)
+    /// <param name="khoaToi">#978: «Khoá tới 06:30 sáng mai» / «Khoá tới khi Ba Mẹ mở» (<see cref="GioHienThi.KhoaToi"/>) — null = không biết hạn, không ghi.</param>
+    public static ManKhoa For(string? lyDo, string tenCon, bool offline, string? khoaLuc = null, bool hetSao = false, string? khoaToi = null)
     {
         var nut = new List<NutKhoa>();
         if (lyDo == LockReasons.CanMang)
@@ -238,11 +239,14 @@ public static class ManKhoaView
                 nut.Add(new NutKhoa(XinVay, "Xin Ba Mẹ cho vay sao", "gui"));
                 return new ManKhoa("ngu", "Hết sao rồi", "Con còn 0 sao · app «Tính phút» tạm khoá.", "Có mạng là AiiGrow gửi Ba Mẹ ngay.", false, null, nut, true);
             }
-            return new ManKhoa("ngu", "Ba Mẹ đang khoá máy", "Mở lại là máy báo con ngay", null, false, null, nut, true);
+            return new ManKhoa("ngu", "Ba Mẹ đang khoá máy", khoaToi ?? "Mở lại là máy báo con ngay", khoaToi != null ? "Mở lại là máy báo con ngay" : null, false, null, nut, true);
         }
         // #307 cmt-khoa-ba-me-khoa: Ba Mẹ «Khoá ngay» ⇒ «Nhắn Ba Mẹ» là nút chính; lý do cũ (ngu / het_gio) giữ liên kết chữ
         nut.Add(new NutKhoa(NhanBaMe, "Nhắn Ba Mẹ", "tin", lyDo == LockReasons.Khoa));
         nut.Add(new NutKhoa(BaMeDungMay, "Ba Mẹ dùng máy", "khoa"));
+        // #978: biết hạn ⇒ «Khoá tới …» là dòng phụ đầu, dưới là «Ba Mẹ khoá lúc …» (không có thì «Mở lại là máy báo con ngay»)
+        if (khoaToi != null)
+            return new ManKhoa("cho", "Ba Mẹ đang khoá máy", khoaToi, khoaLuc ?? "Mở lại là máy báo con ngay", false, null, nut, false);
         return new ManKhoa("cho", "Ba Mẹ đang khoá máy", khoaLuc ?? "Mở lại là máy báo con ngay", khoaLuc != null ? "Mở lại là máy báo con ngay" : null, false, null, nut, false);
     }
 

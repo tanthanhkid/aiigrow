@@ -145,7 +145,8 @@ internal sealed partial class LockForm : Form, IVeNenRieng   // nền gradient: 
         _matMangTu = s.OfflineSince;
         // 06/11 (L13): chưa ai đăng nhập ⇒ «Ai đang dùng máy?» (chọn tên + PIN / Ba Mẹ nhập mã) — LockForm.ChonTen.cs
         if (ApChonTen(s)) return;
-        var m = ManKhoaView.For(s.LockReason, s.ChildName, s.Offline && MoTamOffline.MoDuocKhoa(s.LockReason), ManKhoaView.KhoaLucCau(s.KhoaLuc));
+        var khoaToi = s.LockReason == LockReasons.Khoa ? GioHienThi.KhoaToi(s.KhoaHetLuc, s.BietHanKhoa, DateTimeOffset.Now, GioHienThi.Mui(s.Tz, s.TzPhut)) : null;   // #978
+        var m = ManKhoaView.For(s.LockReason, s.ChildName, s.Offline && MoTamOffline.MoDuocKhoa(s.LockReason), ManKhoaView.KhoaLucCau(s.KhoaLuc), khoaToi: khoaToi);
         var khoa = string.Join("|", m.Tieu, m.Phu, m.Phu2, m.DemNguoc, m.SaoDong, m.MatMang, string.Join(",", m.Nut.Select(n => n.Ma + n.Chu + (n.Chinh ? "*" : ""))), s.ChildName);
         if (khoa != _khoa && !DangNhapMaTuManKhoa)
         {

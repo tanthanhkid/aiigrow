@@ -81,6 +81,13 @@ public sealed class TrayState
     public string? LockReason { get; set; }
     /// <summary>16/11 (#307, cmt-khoa-ba-me-khoa): lúc máy bắt đầu khoá vì Ba Mẹ «Khoá ngay» (null = không khoá / không biết) — «Ba Mẹ khoá lúc 19:30.».</summary>
     public DateTimeOffset? KhoaLuc { get; set; }
+    /// <summary>#978: hạn khoá (`khoaHetLuc`) khi màn đang là «Ba Mẹ khoá»; null + <see cref="BietHanKhoa"/> = khoá tới khi Ba Mẹ mở.</summary>
+    public DateTimeOffset? KhoaHetLuc { get; set; }
+    /// <summary>#978: máy chủ có gửi hạn khoá (kể cả null) — false thì màn khoá không ghi «Khoá tới …».</summary>
+    public bool BietHanKhoa { get; set; }
+    /// <summary>#978: múi giờ gia đình (IANA) + độ lệch dự phòng — khay ghi giờ tin nhắn / hạn khoá theo giờ gia đình.</summary>
+    public string? Tz { get; set; }
+    public int? TzPhut { get; set; }
     public double? MinutesLeft { get; set; }
     public DateTimeOffset? GrantEndsAt { get; set; }
     public bool CanExchangePoints { get; set; }

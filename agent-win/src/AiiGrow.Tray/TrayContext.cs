@@ -127,6 +127,19 @@ internal sealed class TrayContext : ApplicationContext
         menu.Items.Add(new ToolStripMenuItem("Máy này do Ba Mẹ quản lý bằng AiiGrow") { Enabled = false });
         var banItem = new ToolStripMenuItem(NhanBan.Chu(), null, (_, _) => { }) { Font = UI.F(10.5f, FontStyle.Bold) };
         menu.Items.Add(banItem);
+        // #978: «Thông tin máy» — tên máy + ai đang dùng ngay dưới số bản (mục bật để đọc rõ, chỉ để xem)
+        var mayItem = new ToolStripMenuItem("", null, (_, _) => { });
+        var dungItem = new ToolStripMenuItem("", null, (_, _) => { });
+        menu.Items.Add(mayItem);
+        menu.Items.Add(dungItem);
+        void DatThongTin()
+        {
+            var d = ThongTinMayView.Dong("", ManChonTenView.TenMayThat(), _state.ChildName, _state.NguoiDung);
+            mayItem.Text = ThongTinMayView.Chu(d[1]);
+            dungItem.Text = ThongTinMayView.Chu(d[2]);
+        }
+        DatThongTin();
+        menu.Opening += (_, _) => DatThongTin();
         menu.Opening += (_, _) => banItem.Text = NhanBan.Chu();   // #777: khay chạy lâu, bộ cập nhật chép bản mới trong lúc đó ⇒ nhãn đọc lại mỗi lần mở menu   // #639/#670: mục bật (không xám) để đọc rõ, chỉ để xem
 
         _ni = new NotifyIcon
