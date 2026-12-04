@@ -7,7 +7,7 @@ import { q, one, tx, type Q } from "./db.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { ghiSuKien } from "./nhat-ky.ts";
 import { conCua, type May } from "./gia-dinh.ts";
-import { allowlistHieuLuc, boMucChoCon, chuanMuc, datLuat, khoaSo, type NhomGiaiTri } from "./luat-app.ts";
+import { allowlistHieuLuc, boMucChoCon, chuanMuc, datLuat, khoaDanhSachCon, khoaSo, type NhomGiaiTri } from "./luat-app.ts";
 import { kieuMuc } from "./chinh-sach.ts";
 import { dsBoQua, guiYeuCau } from "./yeu-cau.ts";
 import { gioDiaPhuong } from "./gio.ts";
@@ -84,8 +84,11 @@ type AppVao = { ma?: unknown; ten?: unknown; tinhGio?: unknown; nhom?: unknown }
 /** Cho Con dùng các app (thêm, không bỏ app đã cho): app trong lưới (theo `ma`, hoặc tên trùng tên lưới) ⇒ luật cho mọi định danh của app;
  *  app khác theo TÊN ⇒ khớp ngay với app thật máy của Con đã báo (app_may), chưa thấy thì chờ (app_theo_ten) tới khi máy báo danh sách app.
  *  → { daDat: [{ten, muc[]}], choKhop: [ten] }. */
+const khoaDs = khoaDanhSachCon;   // #948 (luat-app.ts)
+
 export async function datAppChoPhep(fam: string, con: string, ds: unknown, nguoi?: string, t: Q = q, ghi = true) {
   if (!Array.isArray(ds)) throw new LoiNghiepVu("thieu_app", "Gửi danh sách app");
+  if (t !== q) await khoaDs(t, fam, con);
   const daDat: { ten: string; muc: string[] }[] = [], choKhop: string[] = [];
   const he = allowlistHieuLuc();
   let that: { muc: string; ten: string }[] | null = null;      // app thật máy của Con — đọc một lần
@@ -275,6 +278,19 @@ export async function themVaoDanhSach(fam: string, con: string, b: MucThem & { d
   const ds = (Array.isArray(b.ds) ? b.ds : [b]).slice(0, 60) as MucThem[];
   if (!ds.length) throw new LoiNghiepVu("thieu_muc", "Chọn app hoặc trang web để thêm");
   return tx(async (t) => {
+    // #948: bấm đúp «Thêm» ⇒ hai yêu cầu song song. Khoá theo Con ⇒ chạy lần lượt; chụp danh sách trước / sau ⇒ chỉ ghi Nhật ký cả nhà
+    // cho mục thật sự mới / đổi nhóm (yêu cầu thứ hai không đổi gì ⇒ không thêm dòng «thêm Notepad» thứ hai)
+    await khoaDs(t, fam, con);
+    const chup = async () => {
+      const luat = new Map<string, string>();
+      for (const l of await t<{ child_id: string; muc: string; loai: string; het: Date | null }>(`select child_id, muc, loai, het from app_rules
+          where family_id = $1 and child_id in ('', $2) and (het is null or het > now()) order by child_id`, [fam, con]))
+        luat.set(l.muc, `${l.loai}|${l.het ? new Date(l.het).toISOString() : ""}`);     // luật riêng của Con (child_id ≠ '') đè luật cả nhà
+      const theoTen = new Map((await t<{ ten_khoa: string; tinh_gio: boolean }>(`select ten_khoa, tinh_gio from app_theo_ten where child_id = $1`, [con]))
+        .map((x) => [x.ten_khoa, x.tinh_gio]));
+      return { luat, theoTen };
+    };
+    const truoc = await chup();
     const webMuc = new Set<string>();
     const daDat: { ten: string; muc: string[]; nhom: NhomDs }[] = [], choKhop: string[] = [], gopVe: { tu: string; ve: string }[] = [];
     for (const x of ds) {
@@ -299,8 +315,13 @@ export async function themVaoDanhSach(fam: string, con: string, b: MucThem & { d
       for (const d of r.daDat) daDat.push({ ...d, nhom });
       choKhop.push(...r.choKhop);
     }
-    if (daDat.length || choKhop.length)
-      await ghiSuKien(fam, "them_vao_danh_sach", { ds: [...daDat.map((d) => ({ ten: d.ten, nhom: d.nhom, ...(d.muc.length === 1 && webMuc.has(d.muc[0]) ? { web: true } : {}) })), ...choKhop.map((ten) => ({ ten, nhom: null }))] }, { con, nguoi }, t);
+    const sau = await chup();
+    // luật lưu `chuanMuc` (chữ thường) còn daDat có thể mang định danh thô máy báo (gói Android giữ hoa) ⇒ so theo dạng chuẩn;
+    // mục toàn định danh hệ thống (muc rỗng, luôn mở sẵn) ⇒ vẫn ghi như trước
+    const doiLuat = daDat.filter((d) => !d.muc.length || d.muc.some((m) => truoc.luat.get(chuanMuc(m)) !== sau.luat.get(chuanMuc(m))));
+    const doiTen = choKhop.filter((ten) => truoc.theoTen.get(khoaTen(ten)) !== sau.theoTen.get(khoaTen(ten)));
+    if (doiLuat.length || doiTen.length)
+      await ghiSuKien(fam, "them_vao_danh_sach", { ds: [...doiLuat.map((d) => ({ ten: d.ten, nhom: d.nhom, ...(d.muc.length === 1 && webMuc.has(d.muc[0]) ? { web: true } : {}) })), ...doiTen.map((ten) => ({ ten, nhom: null }))] }, { con, nguoi }, t);
     return { daDat, choKhop, ...(gopVe.length ? { gopVe } : {}) };   // gopVe: mục dán kèm đường dẫn con, luật chỉ giữ tên miền (#750)
   });
 }
@@ -316,6 +337,7 @@ export async function doiNhomDanhSach(fam: string, con: string, b: { muc?: unkno
   const ds = dsMuc(b.muc);
   if (!ds.length && !b.ten) throw new LoiNghiepVu("thieu_muc", "Chọn app hoặc trang web");
   return tx(async (t) => {
+    await khoaDs(t, fam, con);
     const doi: string[] = [];
     for (const muc of ds) {
       const cu = (await t<{ child_id: string; ten: string }>(`select child_id, ten from app_rules where family_id = $1 and child_id in ('', $2) and muc = $3
@@ -339,6 +361,7 @@ export async function boKhoiDanhSach(fam: string, con: string, b: { muc?: unknow
   const ds = dsMuc(b.muc);
   if (!ds.length && !b.ten) throw new LoiNghiepVu("thieu_muc", "Chọn app hoặc trang web");
   return tx(async (t) => {
+    await khoaDs(t, fam, con);
     let n = 0;
     for (const muc of ds) if (await boMucChoCon(t, fam, con, muc)) n++;
     if (b.ten) n += (await t(`delete from app_theo_ten where child_id = $1 and ten_khoa = $2 returning ten`, [con, khoaTen(b.ten)])).length;

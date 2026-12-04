@@ -189,6 +189,10 @@ export async function datLuat(fam: string, b: { con?: string; muc: unknown; ten?
 const khoaLuat = (t: Q, fam: string, con: string, muc: string) =>
   t(`select pg_advisory_xact_lock(hashtext($1))`, [`luat-app:${fam}:${con}:${muc}`]);
 
+/** #948: khoá danh sách của một Con trong giao dịch — thêm / đổi nhóm / bỏ (che-do-chan.ts) và duyệt lời xin app / web (yeu-cau.ts) chạy lần lượt,
+ *  để «chụp trước / sau» của themVaoDanhSach không ghi trùng Nhật ký. Lấy TRƯỚC khoaLuat; lặp lại trong cùng giao dịch không sao. */
+export const khoaDanhSachCon = (t: Q, fam: string, con: string) => t(`select pg_advisory_xact_lock(hashtext($1))`, [`danh-sach:${fam}:${con}`]);
+
 /** Luật CÒN HIỆU LỰC của đúng (Con, mục) — để «Hoàn tác» khôi phục như trước. Luật đã hết hạn coi như chưa có (Hoàn tác ⇒ luat/xoa).
  *  `khoa` (chỉ trong giao dịch): giữ khoá (nhà, Con, mục) tới hết giao dịch rồi mới đọc. */
 export async function luatHienCo(fam: string, con: string, mucTho: unknown, t: Q = q, khoa = false) {

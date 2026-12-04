@@ -13,7 +13,7 @@ import { LoiNghiepVu } from "./loi.ts";
 import { thamSo } from "./cau-hinh.ts";
 import { dauNgayUtc, gioDiaPhuong } from "./gio.ts";
 import { khoaCon } from "./vi.ts";
-import { allowlistHieuLuc, chuanMuc, datLuat, dsLuat, laCongCuHeThong, loiXinHienDuoc, phanLoaiTu, SQL_CO_LUAT_YC } from "./luat-app.ts";
+import { allowlistHieuLuc, chuanMuc, datLuat, dsLuat, khoaDanhSachCon, laCongCuHeThong, loiXinHienDuoc, phanLoaiTu, SQL_CO_LUAT_YC } from "./luat-app.ts";
 import { loaiTuNhom, nhanNhom, nhomTuLoai, type NhomDs } from "./chan-co-ban.ts";
 import { ghiSuKien } from "./nhat-ky.ts";
 import { kieuMuc } from "./chinh-sach.ts";
@@ -158,6 +158,7 @@ export async function dongY(fam: string, id: string, nguoi: string | null, o: Do
       grantId = vay.id;
       await t(`update requests set phut = $2 where id = $1`, [r.id, vay.soSao]);
     } else if (r.loai === "mo_web" || r.loai === "cai_app") {
+      await khoaDanhSachCon(t, fam, r.child_id);   // #948: chạy lần lượt với «Thêm» / đổi nhóm / bỏ của danh sách Con này
       // app theo tên (#422) không mở tạm được (chưa có định danh) ⇒ đường cũ «Lần này» / «Hôm nay» cũng thêm vào danh sách theo nhóm tương ứng
       const nhomDs = nhanNhom(o.nhom === "tinh_phut" || o.nhom === "khong_tinh_phut" ? o.nhom
         : laAppTheoTen(r) ? (o.phanLoai === "hoc" ? "khong_tinh_phut" : "tinh_phut") : null);

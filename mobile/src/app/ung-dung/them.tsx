@@ -2,7 +2,7 @@
 // «Kết quả cho «…»» — app THẬT trên các máy của con (GET may/:id/ung-dung) + app Grow gợi ý (GET app-goi-y) khớp tên / tương tự. Chạm ＋ ⇒ ngay dưới
 // app đó hiện «<app> có tính phút không?» (Tính phút · Trả bằng sao | Không tính phút · Vào thoải mái); chọn được nhiều app.
 // «Thêm Minecraft · Tính phút» ⇒ POST con/:id/danh-sach {ds: [{nhom, ma} | {nhom, ten}]} (máy chủ ghi mọi định danh cùng tên trên mọi máy) ⇒ về danh sách App.
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { bm, type ConChiTiet } from "@/lib/api";
@@ -62,7 +62,15 @@ function ThemAppCon({ con }: { con: string }) {
   // Lần đầu · bước App và màn này CÙNG bố cục (#508 mục 6): «App trên <máy>» + «Chưa xếp» (hai nút nhóm ngay dòng), chưa ghép máy ⇒ thẻ «Ghép máy» + gợi ý ＋
   const daXep = useMemo(() => new Set((d?.luat ?? []).map((l) => chuan(l.ten || l.muc))), [d]);
   const goiYHien = useMemo(() => (d?.may.some((m) => m.ds.some((x) => x.trangThai !== "he_thong")) ? [] : (d?.gy ?? []).filter((g) => !daXep.has(chuan(g.ten))).slice(0, 5)), [d, daXep]);
-  const themNgay = (ten: string, nhom: "tinh_phut" | "khong_tinh_phut", ma?: string) => lam(async () => { await themVaoDs(con, [ma ? { nhom, ma } : { nhom, ten }]); await tai(); });
+  // #948: bấm đúp «Thêm» — dangChay (state) chỉ khoá nút ở lần vẽ sau, lần bấm thứ hai trong cùng khung vẫn lọt ⇒ khoá bằng ref ngay khi bấm
+  // khoá theo từng app + nhóm (bấm nhanh app khác / sửa sang nhóm kia vẫn gửi được); nút «Thêm» đáy có khoá riêng
+  const dangGui = useRef(new Set<string>());
+  const motLan = async (k: string, fn: () => Promise<unknown>) => {
+    if (dangGui.current.has(k)) return;
+    dangGui.current.add(k);
+    try { await fn(); } finally { dangGui.current.delete(k); }
+  };
+  const themNgay = (ten: string, nhom: "tinh_phut" | "khong_tinh_phut", ma?: string) => motLan(`app:${ma ?? chuan(ten)}:${nhom}`, () => lam(async () => { await themVaoDs(con, [ma ? { nhom, ma } : { nhom, ten }]); await tai(); }));
   if (!d) return <Man lui={{ chu: "", bam: ve }} tieu="Thêm app"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const q = chuan(tim);
   // gõ ≥ 2 ký tự mới hiện kết quả: khớp đúng tên trước, rồi tên bắt đầu bằng chữ gõ, rồi tên chứa chữ gõ (app tương tự)
@@ -70,10 +78,10 @@ function ThemAppCon({ con }: { con: string }) {
     .sort((a, b) => Number(chuan(b.ten) === q) - Number(chuan(a.ten) === q) || Number(chuan(b.ten).startsWith(q)) - Number(chuan(a.ten).startsWith(q)) || a.ten.localeCompare(b.ten, "vi"))
     .slice(0, 20);
   const mt = (u: Ung): MucThem => ({ k: u.k, ten: u.ten, phu: u.phu, anh: u.anh, ic: icCuaApp(`${u.ten} ${u.muc}`), nhom: u.tinhGio ? "tinh_phut" : "khong_tinh_phut" });
-  const luu = () => lam(async () => {
+  const luu = () => motLan("luu", () => lam(async () => {
     await themVaoDs(con, [...chon.values()].map(({ m, nhom: n }) => { const nhom = n ?? "khong_tinh_phut"; const u = tatCa.find((x) => x.k === m.k); return u?.ma ? { nhom, ma: u.ma } : { nhom, ten: m.ten }; }));
     ve();
-  });
+  }));
   return (
     <Man lui={{ chu: "", bam: ve }} tieu={`Thêm app cho ${d.ten}`} dau={<View style={{ paddingHorizontal: 16, paddingBottom: 6 }}>
       <OTim gia={tim} doi={setTim} goiY="Gõ tên app: Minecraft, Zalo…" nhan="Tìm app" khongKinh />
