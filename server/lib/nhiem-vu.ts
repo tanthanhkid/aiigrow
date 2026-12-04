@@ -158,6 +158,7 @@ export async function suaNv(fam: string, id: string, b: Record<string, unknown>,
   // #961: một dòng nhật ký cho mỗi lần Ba Mẹ sửa / xoá (so giá trị cũ, không ghi khi không đổi gì)
   const o = { con: cu.giao_cho ?? null, nguoi: nguoi ?? null };
   if (cu.bat && b.bat === false) { await ghiSuKien(fam, "xoa_nhiem_vu", { ten: cu.ten }, o, t); return; }
+  if (!cu.bat && b.bat === true) { await ghiSuKien(fam, "sua_nhiem_vu", { ten: v.ten, khoi_phuc: true }, o, t); return; }
   const k = (x: unknown) => JSON.stringify(x ?? null);
   const COT = ["ten", "mo_ta", "nhom", "diem", "bang_chung", "kieu", "toi_da_ngay", "toi_da_tuan", "phut_toi_thieu", "tu_duyet", "hinh", "lap_lai", "gio_nhac", "bo"] as const;
   const vv = v as unknown as Record<string, unknown>, cc = cu as unknown as Record<string, unknown>;

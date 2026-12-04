@@ -136,15 +136,15 @@ export async function themTuThuVien(fam: string, b: { mau?: unknown; con?: unkno
   if (!ma.length || ma.some((x) => !theoMa.has(x))) throw new LoiNghiepVu("mau_sai", "Chọn quà trong thư viện");
   const con = (await apChoVao(fam, b.con))?.[0] ?? null;     // màn thư viện mở theo MỘT Con (hoặc cả nhà)
   const co = await q<CungMau>(`select id, mau, ap_cho, bat from rewards where family_id = $1 and mau = any($2::text[]) order by created_at`, [fam, ma]);
-  const ids: string[] = [];
+  const ids: string[] = [], tenThem: string[] = [];
   const sl = soLuongTuBody(b.soLuong);
   for (const m of ma) {
     const mua = LA_BA_ME_MUA.has(m);
     const n = sl.get(m);                                    // số «Đang có» Ba Mẹ đặt (tuyệt đối); quà nhà không đếm
     const cung = co.filter((x) => x.mau === m);
-    if (!cung.length) { ids.push(await pt.taoQua(fam, { ...theoMa.get(m)!, mau: m, ap_cho: con ? [con] : null, ton_kho: mua ? n ?? 1 : null })); continue; }
+    if (!cung.length) { ids.push(await pt.taoQua(fam, { ...theoMa.get(m)!, mau: m, ap_cho: con ? [con] : null, ton_kho: mua ? n ?? 1 : null })); tenThem.push(theoMa.get(m)!.ten); continue; }
     const id = await apDungChoCon(fam, cung, con, m);
-    if (id) ids.push(id);
+    if (id) { ids.push(id); tenThem.push(theoMa.get(m)!.ten); }
     if (mua && n !== undefined) {
       // quà đã có ⇒ đặt lại số lượng cho dòng quà Con này thấy (bật lại / áp thêm xong vẫn đúng số)
       const r = await one<{ id: string }>(`select id from rewards where family_id = $1 and mau = $2 and bat and ($3::text is null or ap_cho is null or ap_cho ? $3) order by created_at limit 1`, [fam, m, con]);
@@ -155,7 +155,7 @@ export async function themTuThuVien(fam: string, b: { mau?: unknown; con?: unkno
       }
     } else if (mua && id) await q(`update rewards set ton_kho = $2 where id = $1 and ton_kho is null`, [id, 1]);
   }
-  if (ids.length) await ghiSuKien(fam, "them_qua", { so: ids.length, mau: ma, ten: ma.map((m) => theoMa.get(m)?.ten).filter(Boolean) }, { con, nguoi });
+  if (ids.length) await ghiSuKien(fam, "them_qua", { so: ids.length, mau: ma, ten: tenThem }, { con, nguoi });
   return { taoMoi: ids.length, ids: [...new Set(ids)] };
 }
 
@@ -250,11 +250,13 @@ export async function luuQuaMacDinh(fam: string, b: { chon?: unknown; con?: unkn
 export async function taoQuaRieng(fam: string, b: Record<string, unknown>, nguoi?: string | null) {
   const v = thanQua(b);
   const apCho = await apChoVao(fam, v.ap_cho);
-  const id = await pt.taoQua(fam, { ...v, ap_cho: apCho });
-  // #961: nhật ký cả nhà «Mẹ Lan thêm quà «Đi ăn kem»» (áp cho đúng một Con ⇒ kèm tên Con)
-  const x = await one<{ ten: string; diem: number }>(`select ten, diem from rewards where id = $1`, [id]);
-  if (x) await ghiSuKien(fam, "tao_qua", { ten: x.ten, diem: x.diem }, { con: apCho?.length === 1 ? apCho[0] : null, nguoi: nguoi ?? null });
-  return id;
+  return tx(async (t) => {
+    const id = await pt.taoQua(fam, { ...v, ap_cho: apCho }, { t });
+    // #961: nhật ký cả nhà «Mẹ Lan thêm quà «Đi ăn kem»» (áp cho đúng một Con ⇒ kèm tên Con) — cùng giao dịch với quà
+    const x = (await t<{ ten: string; diem: number }>(`select ten, diem from rewards where id = $1`, [id]))[0];
+    if (x) await ghiSuKien(fam, "tao_qua", { ten: x.ten, diem: x.diem }, { con: apCho?.length === 1 ? apCho[0] : null, nguoi: nguoi ?? null }, t);
+    return id;
+  });
 }
 
 /** Ba Mẹ sửa quà (tên, hình, giá, điều kiện, áp cho). */
@@ -269,7 +271,7 @@ export async function suaQuaS3(fam: string, id: string, b: Record<string, unknow
 /** «Xoá quà này»: mọi phiếu đang GIỮ sao của quà ⇒ huỷ + hoàn sao cho Con («Sao con đã có không bị mất»), voucher chưa phát ⇒ thu hồi. */
 export async function xoaQua(fam: string, id: string, nguoi: string) {
   return tx(async (t) => {
-    const x = (await t<{ id: string; ten: string }>(`select id, ten from rewards where id = $1 and family_id = $2 for update`, [id, fam]))[0];
+    const x = (await t<{ id: string; ten: string; ap_cho: string[] | null }>(`select id, ten, ap_cho from rewards where id = $1 and family_id = $2 for update`, [id, fam]))[0];
     if (!x) throw new LoiNghiepVu("khong_thay", "Không thấy phần thưởng", 404);
     const giu = await t<{ id: string; child_id: string; diem: number; ten: string }>(
       `select id, child_id, diem, ten from redemptions where reward_id = $1 and trang_thai = 'giu' order by created_at`, [id]);
@@ -283,7 +285,8 @@ export async function xoaQua(fam: string, id: string, nguoi: string) {
       hoan += p.diem;
     }
     await t(`delete from rewards where id = $1`, [id]);
-    await ghiSuKien(fam, "xoa_qua", { ten: x.ten, hoanPhieu: giu.length, hoanSao: hoan }, { nguoi }, t);
+    await ghiSuKien(fam, "xoa_qua", { ten: x.ten, hoanPhieu: giu.length, hoanSao: hoan },
+      { nguoi, con: Array.isArray(x.ap_cho) && x.ap_cho.length === 1 ? x.ap_cho[0] : null }, t);   // #961: quà riêng một Con ⇒ dòng nhật ký có tên Con
     return { ok: true, hoanPhieu: giu.length, hoanSao: hoan };
   });
 }
