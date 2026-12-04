@@ -250,9 +250,9 @@ export function BangKhoaMay({ mo, dong, con, ten, may, dang, xong, caNha }: {
     if (!ok.length) throw (kq[0] as PromiseRejectedResult).reason;
     dongBang();
     const tenCua = (ids: string[]) => may.filter((m) => ids.includes(m.id)).map((m) => nganTen(m.ten)).join(", ");
-    // #967: máy đang mất mạng ⇒ «Đã gửi — <máy> sẽ nhận khi có mạng»
+    // #967: máy đang mất mạng ⇒ «Đã gửi — <máy> sẽ nhận khi có mạng»; còn máy lỗi (hong) ⇒ giữ câu «chưa khoá được …» (soMay tính cả máy lỗi)
     const cho = ok.filter((id) => { const i = cach.ids.indexOf(id), r = kq[i]; return r.status === "fulfilled" && !!r.value?.choMang; });
-    xong(cauDaGui(`Đã khoá ${tenCua(ok)} ${cauDen(han, luc)}${hong.length ? ` · chưa khoá được ${tenCua(hong)}, thử lại` : ""}`, may.filter((m) => cho.includes(m.id)).map((m) => nganTen(m.ten)), ok.length), async () => {
+    xong(cauDaGui(`Đã khoá ${tenCua(ok)} ${cauDen(han, luc)}${hong.length ? ` · chưa khoá được ${tenCua(hong)}, thử lại` : ""}`, may.filter((m) => cho.includes(m.id)).map((m) => nganTen(m.ten)), ok.length + hong.length), async () => {
       await Promise.all(ok.map((id) => { const cu = truocDo.get(id);
         return mayDangKhoa(cu) ? datKhoaMay(id, true, cu!.den ? new Date(cu!.den) : null) : datKhoaMay(id, false); }));
     });

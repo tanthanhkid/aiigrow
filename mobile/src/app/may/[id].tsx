@@ -495,14 +495,16 @@ export default function AnToanMay() {
       {/* #967 «Gỡ <máy> bằng cách nào?»: một nút «Gỡ máy» rồi mới chọn gỡ từ xa (hoặc xoá khỏi danh sách khi máy chưa đồng bộ lần nào) hay gỡ tại máy */}
       <BangTruot mo={mo === "chon_go"} dong={dong} hinh={hinhMay(m.nen, chung)} hinhDao tieu={`Gỡ ${ten} bằng cách nào?`}>
         <Nhom>
-          {m.daDongBo ? (
-            <Dong dau tieu="Gỡ từ xa" phu={`Không cần cầm máy của con: máy tự gỡ sạch AiiGrow ở lần có mạng tới — ${cauXacNhanNgan(d.xn)}`}
+          {/* đã có hẹn gỡ mà tài khoản không có mật khẩu ⇒ gỡ từ xa chỉ hẹn lại đúng hẹn cũ (#945) ⇒ ẩn, hẹn gỡ hiện ở thẻ trên */}
+          {m.daDongBo ? (!m.henGo || d.xn.matKhau ? (
+            <Dong dau tieu="Gỡ từ xa" phu={m.henGo ? "Gỡ ngay, không chờ hẹn — cần nhập lại mật khẩu đăng nhập AiiGrow"
+              : `Không cần cầm máy của con: máy tự gỡ sạch AiiGrow ở lần có mạng tới — ${cauXacNhanNgan(d.xn)}`}
               trai={<BieuTron ic="thoat" mau="do" />} bam={() => setMo("go")} />
-          ) : (
+          ) : null) : (
             <Dong dau tieu="Xoá khỏi danh sách" phu="Máy chưa đồng bộ lần nào nên không nhận được lệnh gỡ từ xa — chỉ bỏ máy khỏi danh sách"
               trai={<BieuTron ic="thoat" mau="do" />} bam={() => setMo("xoa")} />
           )}
-          <Dong tieu="Gỡ tại máy" phu="Cầm máy của con, gỡ AiiGrow trong Cài đặt bằng mật khẩu quản trị của Ba Mẹ — dùng được cả khi máy mất mạng"
+          <Dong dau={!!m.daDongBo && !!m.henGo && !d.xn.matKhau} tieu="Gỡ tại máy" phu="Cầm máy của con, gỡ AiiGrow trong Cài đặt bằng mật khẩu quản trị của Ba Mẹ — dùng được cả khi máy mất mạng"
             trai={<BieuTron ic="may_tinh" mau="lam" />} bam={() => setMo("tai_may")} />
         </Nhom>
         <View style={{ marginTop: 8 }}><Nut chu="Giữ máy này" loai="vien" rong bam={dong} /></View>
