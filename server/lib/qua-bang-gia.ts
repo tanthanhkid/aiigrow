@@ -283,7 +283,7 @@ export async function xoaQua(fam: string, id: string, nguoi: string) {
       await t(`update redemptions set trang_thai = 'huy', xu_ly_boi = $2, xu_ly_luc = now() where id = $1`, [p.id, nguoi]);
       await ghiDiem(t, p.child_id, p.diem, "hoan", `Hoàn sao ${p.ten} (quà đã xoá)`, { ref: p.id, nguoi });
       await t(`update vouchers set trang_thai = 'thu_hoi' where redemption_id = $1 and trang_thai = 'cho_xac_nhan'`, [p.id]);
-      await ghiSuKien(fam, "huy_qua", { ten: p.ten, hoan: p.diem, ly_do: "xoa_qua", ...(motCon && p.child_id === motCon ? { gop_xoa: true } : {}) }, { con: p.child_id, nguoi }, t);
+      await ghiSuKien(fam, "huy_qua", { ten: p.ten, phieu: p.id, hoan: p.diem, ly_do: "xoa_qua", ...(motCon && p.child_id === motCon ? { gop_xoa: true } : {}) }, { con: p.child_id, nguoi }, t);
       hoan += p.diem;
     }
     await t(`delete from rewards where id = $1`, [id]);

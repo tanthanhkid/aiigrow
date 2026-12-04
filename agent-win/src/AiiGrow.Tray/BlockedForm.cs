@@ -12,7 +12,7 @@ namespace AiiGrow.Tray;
 /// Mất mạng ⇒ vẫn chặn; lời xin lưu lại, có mạng tự gửi; Ba Mẹ ở cạnh đọc mã 6 số.
 /// Nút chỉ GỬI lên máy chủ (qua dịch vụ); mọi quyết định do máy chủ. Chữ lấy từ lớp thuần <see cref="ManChanView"/>.
 /// </summary>
-internal sealed class BlockedForm : Form
+internal sealed class BlockedForm : Form, IHopApp
 {
     private enum Buoc { ChuaMo, DaGui, Duoc, MoTam, ChuaCho, MatMang, DaLuu, HetSao }
 
@@ -163,6 +163,20 @@ internal sealed class BlockedForm : Form
     public string? Muc => _appId;
     /// <summary>Bé đã gửi lời xin, hộp đang chờ Ba Mẹ trả lời (hộp tự báo kết quả).</summary>
     public bool DangChoBaMe => _buoc == Buoc.DaGui;
+
+    // #963: mỗi app một hộp — hộp mất mạng / đã lưu lời xin (Ba Mẹ có thể đang đọc mã) không thuộc luật này
+    public string? MucHop => _buoc is Buoc.MatMang or Buoc.DaLuu ? null : _appId;
+    public bool WebHop => _web;
+    public LoaiHopApp LoaiHop => _buoc switch
+    {
+        Buoc.ChuaMo => LoaiHopApp.Chan,
+        Buoc.DaGui => LoaiHopApp.Cho,
+        Buoc.Duoc => LoaiHopApp.DaThem,
+        Buoc.MoTam => LoaiHopApp.MoTam,
+        Buoc.ChuaCho => LoaiHopApp.ChuaThem,
+        _ => LoaiHopApp.Khac,
+    };
+    public DateTimeOffset LucGanMuc { get; } = DateTimeOffset.Now;
 
     private void Ve(Buoc b)
     {

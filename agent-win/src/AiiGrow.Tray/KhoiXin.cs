@@ -37,6 +37,7 @@ internal static class KhoiXin
         foreach (var x in cot)
         {
             if (x is Label l) l.MaximumSize = new Size(Math.Max(UI.Px(120), conLai), 0);
+            else if (x is ChipClay ch && ch.Width > conLai) ch.GioiHan(Math.Max(UI.Px(120), conLai));   // #963: chip nhóm dài («Tính phút · còn 48 sao…») xuống dòng, không bị cắt
             c.Controls.Add(x);
         }
         c.Margin = new Padding(0, Math.Max(0, (h.Height - c.PreferredSize.Height) / 2), 0, 0);

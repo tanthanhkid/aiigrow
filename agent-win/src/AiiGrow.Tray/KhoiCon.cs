@@ -79,7 +79,11 @@ internal static class KhoiCon
             AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, FlowDirection = FlowDirection.LeftToRight, WrapContents = true,
             BackColor = Color.Transparent, MaximumSize = new Size(rong, 0), Margin = new Padding(0, 0, 0, UI.Px(12)),
         };
-        foreach (var c in chips) f.Controls.Add(c);
+        foreach (var c in chips)
+        {
+            if (c is ChipClay ch && ch.Width + ch.Margin.Horizontal > rong) ch.GioiHan(rong - ch.Margin.Horizontal);   // #963: chip dài không bị cắt chữ
+            f.Controls.Add(c);
+        }
         return f;
     }
 
@@ -163,10 +167,23 @@ internal sealed class ChipClay : Control
 
     private int TruocChu => ChamCho ? UI.Px(14) : Hinh != null ? UI.Px(24) : 0;
 
+    /// <summary>#963: bề rộng tối đa (0 = không giới hạn) — chữ dài hơn ⇒ chip cao lên, chữ xuống dòng, không bị cắt.</summary>
+    private int _toiDa;
+    private bool NhieuDong => Height > UI.Px(30);
+
+    /// <summary>#963 (Nghi 04/12 «dòng nhóm bị cắt chữ»): chip không rộng quá <paramref name="rong"/>; chữ không đủ chỗ thì xuống dòng trong chip.</summary>
+    public void GioiHan(int rong) { _toiDa = Math.Max(0, rong); DoCo(); }
+
     private void DoCo()
     {
         var w = TextRenderer.MeasureText(Text, Font).Width;
-        Size = new Size(UI.Px(12) + TruocChu + w + UI.Px(10), UI.Px(30));
+        var ngoai = UI.Px(12) + TruocChu + UI.Px(10);
+        if (_toiDa > ngoai && ngoai + w > _toiDa)
+        {
+            var h = TextRenderer.MeasureText(Text, Font, new Size(_toiDa - ngoai, 0), TextFormatFlags.WordBreak | TextFormatFlags.NoPadding).Height;
+            Size = new Size(_toiDa, Math.Max(UI.Px(30), h + UI.Px(12)));
+        }
+        else Size = new Size(ngoai + w, UI.Px(30));
     }
 
     protected override void OnTextChanged(EventArgs e) { base.OnTextChanged(e); DoCo(); Invalidate(); }
@@ -177,7 +194,7 @@ internal sealed class ChipClay : Control
         var g = e.Graphics;
         Clay.ChatLuong(g);
         var r = new RectangleF(0, 0, Width - 1, Height - 1);
-        using (var p = Clay.Bo(r, r.Height / 2))
+        using (var p = Clay.Bo(r, Math.Min(r.Height / 2, UI.Px(15))))
         {
             // chip sao (cờ Kim): viên vàng kim bản nhạt — chữ vàng sẫm vẫn ≥ 4,5:1
             if (Kim) Clay.ToKim(g, p, r, nhat: true);
@@ -190,8 +207,8 @@ internal sealed class ChipClay : Control
             g.FillEllipse(b, x, (Height - UI.Px(8)) / 2f, UI.Px(8), UI.Px(8));
         }
         else if (Hinh != null) Clay.VeHinh(g, new RectangleF(x, (Height - UI.Px(18)) / 2f, UI.Px(18), UI.Px(18)), Hinh, 1f);
-        TextRenderer.DrawText(g, Text, Font, new Rectangle((int)x + TruocChu, 0, Width - (int)x - TruocChu, Height), ForeColor,
-            TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+        TextRenderer.DrawText(g, Text, Font, new Rectangle((int)x + TruocChu, 0, Width - (int)x - TruocChu - (NhieuDong ? UI.Px(10) : 0), Height), ForeColor,
+            TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding | (NhieuDong ? TextFormatFlags.WordBreak : TextFormatFlags.SingleLine));
     }
 
     protected override void Dispose(bool disposing)

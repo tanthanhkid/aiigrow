@@ -114,3 +114,15 @@ test("huỷ lần «Phát quà · ứng 20» ⇒ máy Con báo hoàn đúng 80 s
   assert.deepEqual((await tinCho(con)).ds.filter((x) => x.loai === "huy_qua").map((x) => x.tieu), ["Ba Mẹ đã huỷ quà · đã hoàn 80 sao"]);
   assert.deepEqual((await pt.viQua(con)).daTuChoi.map((x) => x.hoan), [80]);
 });
+
+test("#963: tin «đã huỷ» / «đã trao» mang id phiếu — máy Con chỉ đóng hộp chờ của đúng phiếu (phiếu khác cùng tên quà giữ nguyên)", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW });
+  const { tinCho } = await import("./hoc-vien.ts");
+  const { fam, bm, con, kem } = await nha(500);
+  const phat = await pt.phatQua(fam, kem, con, bm, NOW);
+  const doi = await pt.doiQua(con, kem, sau(1));   // con tự đổi cùng quà ⇒ phiếu khác, đang chờ Ba Mẹ trao
+  await pt.huyPhieu(fam, phat.phieu, bm, sau(1));
+  const tin = (await tinCho(con)).ds.filter((x) => x.loai === "huy_qua" || x.loai === "xac_nhan_qua");
+  assert.deepEqual(tin.map((x) => [x.loai, x.phieu]).sort(), [["huy_qua", phat.phieu], ["xac_nhan_qua", phat.phieu]].sort());
+  assert.ok(!tin.some((x) => x.phieu === doi.phieu), "phiếu con đang chờ chưa có tin nào");
+});
