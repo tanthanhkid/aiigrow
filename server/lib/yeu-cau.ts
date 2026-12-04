@@ -13,7 +13,7 @@ import { LoiNghiepVu } from "./loi.ts";
 import { thamSo } from "./cau-hinh.ts";
 import { dauNgayUtc, gioDiaPhuong } from "./gio.ts";
 import { khoaCon } from "./vi.ts";
-import { allowlistHieuLuc, chuanMuc, datLuat, dsLuat, khoaDanhSachCon, laCongCuHeThong, loiXinHienDuoc, phanLoaiTu, SQL_CO_LUAT_YC } from "./luat-app.ts";
+import { allowlistHieuLuc, chuanMuc, datLuat, dsLuat, khoaDanhSachCon, laCongCuHeThong, loiXinHienDuoc, phanLoaiTu, SQL_CO_LUAT_YC, xongLoiXinTheoMuc } from "./luat-app.ts";
 import { loaiTuNhom, nhanNhom, nhomTuLoai, type NhomDs } from "./chan-co-ban.ts";
 import { ghiSuKien } from "./nhat-ky.ts";
 import { kieuMuc } from "./chinh-sach.ts";
@@ -229,6 +229,8 @@ export async function boQuaYc(fam: string, id: string, nguoi: string, b: { loiNh
     if (r.loai !== "mo_web" && r.loai !== "cai_app") throw new LoiNghiepVu("khong_bo_qua", "Chỉ bỏ qua được lời xin mở app / trang web", 409);
     const loiNhan = sachLoiNhan(b.loiNhan);
     await t(`update requests set trang_thai = 'bo_qua', nguoi_duyet = $2, xu_ly_luc = $3, loi_nhan = $4 where id = $1`, [r.id, nguoi, now, loiNhan]);
+    // #962: Con xin cùng app nhiều lần (Cần trả lời gộp một dòng) ⇒ bỏ qua cả các lời xin trùng đang chờ
+    await xongLoiXinTheoMuc(t, fam, r.child_id, { muc: r.gia_tri, ten: r.ten_app }, { trangThai: "bo_qua", nguoi, boQua: r.id }, now);
     await ghiSuKien(fam, "bo_qua_yeu_cau", { yeu_cau: r.id, loai: r.loai, gia_tri: r.gia_tri, ten_nguoi: await tenNguoi(t, nguoi), ...(loiNhan ? { loi_nhan: loiNhan } : {}) },
       { con: r.child_id, nguoi }, t);
     return { ok: true, trangThai: "bo_qua" as const, hoanTacDen: new Date(now.getTime() + BO_QUA_HOAN_TAC_GIAY * 1000).toISOString() };
@@ -290,6 +292,8 @@ export async function tuChoiYc(fam: string, id: string, nguoi: string, lyDo: str
   return tx(async (t) => {
     const r = await layYc(t, fam, id, now);
     await t(`update requests set trang_thai = 'tu_choi', nguoi_duyet = $2, xu_ly_luc = $4, ly_do_tu_choi = $3 where id = $1`, [r.id, nguoi, ly, now]);
+    if (r.loai === "cai_app" || r.loai === "mo_web")   // #962: lời xin trùng app đang chờ cùng nhận câu trả lời
+      await xongLoiXinTheoMuc(t, fam, r.child_id, { muc: r.gia_tri, ten: r.ten_app }, { trangThai: "tu_choi", nguoi, lyDo: ly, boQua: r.id }, now);
     await ghiSuKien(fam, "tu_choi_yeu_cau", { loai: r.loai, ly_do: ly }, { con: r.child_id, nguoi }, t);
   });
 }

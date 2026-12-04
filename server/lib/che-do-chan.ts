@@ -7,7 +7,7 @@ import { q, one, tx, type Q } from "./db.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { ghiSuKien } from "./nhat-ky.ts";
 import { conCua, type May } from "./gia-dinh.ts";
-import { allowlistHieuLuc, boMucChoCon, chuanMuc, datLuat, khoaDanhSachCon, khoaSo, type NhomGiaiTri } from "./luat-app.ts";
+import { allowlistHieuLuc, boMucChoCon, chuanMuc, datLuat, khoaDanhSachCon, khoaSo, xongLoiXinTheoMuc, type NhomGiaiTri } from "./luat-app.ts";
 import { kieuMuc } from "./chinh-sach.ts";
 import { dsBoQua, guiYeuCau } from "./yeu-cau.ts";
 import { gioDiaPhuong } from "./gio.ts";
@@ -116,6 +116,8 @@ export async function datAppChoPhep(fam: string, con: string, ds: unknown, nguoi
              on conflict (child_id, ten_khoa) do update set ten = excluded.ten, tinh_gio = excluded.tinh_gio, khop_luc = coalesce(excluded.khop_luc, app_theo_ten.khop_luc)`,
       [con, fam, ten, khoaTen(ten), tinhGio, khop.length ? new Date() : null]);
     if (khop.length) daDat.push({ ten, muc: khop.map((a) => a.muc) }); else choKhop.push(ten);
+    // #962: app theo tên chưa khớp (không qua datLuat) ⇒ lời xin đang chờ cùng tên coi như đã thêm
+    if (!khop.length) await xongLoiXinTheoMuc(t, fam, con, { ten }, { trangThai: "dong_y", loai, nguoi: nguoi ?? null });
   }
   if (ghi && (daDat.length || choKhop.length)) await ghiSuKien(fam, "cho_phep_app", { app: [...daDat.map((x) => x.ten), ...choKhop] }, { con, nguoi }, t);
   return { daDat, choKhop };
@@ -364,7 +366,11 @@ export async function boKhoiDanhSach(fam: string, con: string, b: { muc?: unknow
     await khoaDs(t, fam, con);
     let n = 0;
     for (const muc of ds) if (await boMucChoCon(t, fam, con, muc)) n++;
-    if (b.ten) n += (await t(`delete from app_theo_ten where child_id = $1 and ten_khoa = $2 returning ten`, [con, khoaTen(b.ten)])).length;
+    if (b.ten) {
+      const xoa = (await t(`delete from app_theo_ten where child_id = $1 and ten_khoa = $2 returning ten`, [con, khoaTen(b.ten)])).length;
+      if (xoa) await xongLoiXinTheoMuc(t, fam, con, { ten: b.ten }, { trangThai: "bo_qua", nguoi: nguoi ?? null });   // #962
+      n += xoa;
+    }
     await ghiSuKien(fam, "bo_khoi_danh_sach", { muc: ds, ten: b.ten ? String(b.ten).slice(0, 60) : null }, { con, nguoi }, t);
     return { bo: n };
   });
