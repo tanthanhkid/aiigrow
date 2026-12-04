@@ -48,7 +48,11 @@ const NHAN_CAO = 32;
 const NEN_XIN = M.chonSoft;
 const THU = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
 /** Giờ máy tự khoá khi hết sao: bây giờ + số phút còn. */
-const gioHetSao = (phut: number) => gioPhut(new Date(Date.now() + phut * 60000).toISOString());
+/** Giờ máy tự khoá (mốc kế tiếp, trong vài giờ tới) — chỉ «HH:MM», không kèm ngày kể cả qua nửa đêm: nút «Tự khoá lúc … ›» giữ một dòng ở 320px. */
+const gioHetSao = (phut: number, bayGio = Date.now()) => {
+  const t = new Date(bayGio + phut * 60000);
+  return `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
+};
 const ngayHomNay = () => { const t = new Date(); return `${THU[t.getDay()]}, ${t.getDate()}/${t.getMonth() + 1}`; };
 /** «21:30» → phút trong ngày. */
 

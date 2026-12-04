@@ -42,6 +42,8 @@ export type ChinhSachChung = {
   ungDung: { heThong: string[]; hoc: MucChung[]; giaiTri: MucChung[]; chan: MucChung[]; chuaXep: "chan" | "cho_phep"; cheDo: CheDo; cheDoChan: CheDoChan; webLuonChan: string[] };
   phienDiem: { soDu: number; phien: Policy["phien"]; giaTheoNhom: Record<NhomGiaiTri, number> };
   khoaNgay: boolean;
+  /** #980: hạn khoá hiện tại (Policy.khoaHetLuc, ISO) — null = khoá không hạn / không khoá. Agent chỉ dùng để ghi «Khoá tới HH:MM». */
+  khoaHetLuc: string | null;
   ngoaiLe: { phutThemHomNay: number; mucTamThoi: { muc: string; loai: string; het: string }[]; moKhanCapDen: string | null };
   gioMaySai: boolean;
   tuanThu: TuanThu;
@@ -105,7 +107,7 @@ export function dungChinhSach(p: Policy, o: {
       soDu: p.soDu, phien: p.phien,
       giaTheoNhom: { game: o.ts.gia_game, video_ngan: o.ts.gia_video_ngan, mxh: o.ts.gia_mxh, phim_gd: o.ts.gia_phim_gd, khac: o.ts.gia_khac },
     },
-    khoaNgay: p.khoaNgay,
+    khoaNgay: p.khoaNgay, khoaHetLuc: p.khoaHetLuc ?? null,
     ngoaiLe: {
       phutThemHomNay: o.phutThem,
       mucTamThoi: o.mucTamThoi.map((x) => ({ muc: x.muc, loai: x.loai, het: new Date(x.het).toISOString() })),

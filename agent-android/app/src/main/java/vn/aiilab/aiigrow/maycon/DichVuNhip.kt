@@ -271,7 +271,9 @@ class DichVuNhip : Service() {
 
         val top = dung.entries.sortedByDescending { it.value }.map { it.key to (it.value / 60_000).toInt() }.filter { it.second > 0 }.take(5)
         val ht = HienThi.tu(qd, demNguoc, top, nowMay, QuanTri.laDeviceOwner(this), anhCong.tenDangDung ?: cs.tenCon ?: k.tenCon)
-            .copy(goiChan = goiChan, cong = cong.name, baMeDen = baMe)
+            .copy(goiChan = goiChan, cong = cong.name, baMeDen = baMe, tz = cs.tz,
+                // #980: hạn chỉ cho màn «Ba Mẹ khoá» (hạn của chính sách bé đang dùng)
+                bietHanKhoa = qd.trangThai == TrangThai.KHOA_NGAY && cs.bietHanKhoa, khoaHetLuc = cs.khoaHetLuc?.toEpochMilli() ?: 0)
         k.hienThi = ht.json()
         capNhatThongBao(ht)
         TroNang.capNhat()

@@ -88,6 +88,11 @@ object GiaoDien {
 
     fun gio(ms: Long): String = DateTimeFormatter.ofPattern("HH:mm").format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
 
+    /** #980: dòng «Khoá tới …» theo hạn đã lưu ở HienThi (giờ gia đình); null = không ghi. */
+    fun chuKhoaToi(ht: HienThi, now: Long = System.currentTimeMillis()): String? = vn.aiilab.aiigrow.maycon.logic.GioHienThi.khoaToi(
+        if (ht.khoaHetLuc > 0) Instant.ofEpochMilli(ht.khoaHetLuc) else null, ht.bietHanKhoa, Instant.ofEpochMilli(now),
+        vn.aiilab.aiigrow.maycon.logic.GioHienThi.mui(ht.tz))
+
     fun tieuDeKhoa(t: String, sao: Boolean = false) = when (t) {
         TrangThai.KHOA_NGAY.name -> "Ba Mẹ đang khoá máy"
         TrangThai.HET_GIO.name -> if (sao) "Hết sao rồi" else "Hết giờ chơi"
@@ -148,6 +153,8 @@ object GiaoDien {
         }
         val tieuDe = Diu.chu(c, "", 26f, CHU, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(c, 14), 0, 0) }
         val cau = Diu.chu(c, "", 16f, Diu.CHU2).apply { gravity = Gravity.CENTER; setPadding(0, dp(c, 6), 0, 0) }
+        /** #980: «Khoá tới 06:30 sáng mai» / «Khoá tới khi Ba Mẹ mở» ngay dưới tiêu đề khi Ba Mẹ khoá (logic/GioHienThi.kt › khoaToi). */
+        val khoaToi = Diu.chu(c, "", 20f, Diu.XANH_DAM, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(c, 6), 0, 0); visibility = View.GONE }
         private val theDem = Diu.the(c).apply { gravity = Gravity.CENTER_HORIZONTAL }
         val dem = Diu.chu(c, "", 44f, CHU, true).apply { gravity = Gravity.CENTER; fontFeatureSettings = "tnum" }
         private val moLai = Diu.chu(c, "", 15f, Diu.CHU2).apply { gravity = Gravity.CENTER }
@@ -277,7 +284,7 @@ object GiaoDien {
         val pin = ManPin(c)
 
         init {
-            phanKhoa.addView(vien); phanKhoa.addView(tieuDe); phanKhoa.addView(cau)
+            phanKhoa.addView(vien); phanKhoa.addView(tieuDe); phanKhoa.addView(khoaToi); phanKhoa.addView(cau)
             theDem.addView(dem); theDem.addView(moLai); theDem.addView(goiY)
             phanKhoa.addView(theDem); phanKhoa.addView(nutNhiemVu); phanKhoa.addView(oLyDo); phanKhoa.addView(hangLyDo); phanKhoa.addView(nutXin); nutVe?.let(phanKhoa::addView)
             phanKhoa.addView(linkMa); phanKhoa.addView(linkBaMe); phanKhoa.addView(theMa); phanKhoa.addView(ghi)
@@ -374,6 +381,7 @@ object GiaoDien {
             datToi(!chanApp && ht.trangThai == TrangThai.GIO_NGU.name)
             oLyDo.visibility = if (duyet && xinKq == null && choGoLyDo) View.VISIBLE else View.GONE
             hangLyDo.visibility = if (duyet && xinKq == null && !choGoLyDo) View.VISIBLE else View.GONE
+            if (chanApp) khoaToi.visibility = View.GONE   // #980: «Khoá tới …» chỉ cho màn Ba Mẹ khoá
             if (chanApp && xinKq != null) {
                 capNhatKetQua(goiChan!!)
             } else if (chanApp) {
@@ -393,6 +401,8 @@ object GiaoDien {
             } else {
                 // #337: bé chưa có luật trên máy (mất mạng) — không nói «Ba Mẹ đang khoá máy»
                 tieuDe.text = vi ?: if (ht.cauCon == vn.aiilab.aiigrow.maycon.logic.CAU_CHO_MANG_LUAT) "Máy đang chờ mạng" else tieuDeKhoa(ht.trangThai, ht.coSao)
+                val toi = if (ht.trangThai == TrangThai.KHOA_NGAY.name) chuKhoaToi(ht) else null
+                khoaToi.text = toi ?: ""; khoaToi.visibility = if (toi == null) View.GONE else View.VISIBLE
                 cau.text = if (hetSao) "${cauHetSao(ht)} · app học vẫn mở" else ht.cauCon
                 val now = System.currentTimeMillis()
                 dem.text = dongDemNguoc(ht, now); dem.textSize = if (ht.demNguoc > 0 || ht.moLaiLuc > now || hetSao || vi != null) 44f else 24f
