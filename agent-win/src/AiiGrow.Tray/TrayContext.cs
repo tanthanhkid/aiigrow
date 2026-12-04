@@ -498,6 +498,7 @@ internal sealed class TrayContext : ApplicationContext
         try
         {
             (tq, _) = await HvApi.GetAsync<HvTongQuan>("hoc-vien/tong-quan");
+            if (kq.Loai is "da_them" or "chua_them") await XinThemForm.TimAppAsync(kq.Ten);   // #741: tên app / loại (mã gói Store) cho hộp kết quả
             if (kq.Loai == "trao_qua" && kq.Phut == null)
             {
                 var (ch, _) = await HvApi.GetAsync<HvCuaHang>("hoc-vien/cua-hang");
@@ -661,10 +662,15 @@ internal sealed class TrayContext : ApplicationContext
         {
             if (string.IsNullOrWhiteSpace(muc)) { OpenXinMo(); return; }
             var app = await XinThemForm.TimAppAsync(muc);
-            // hộp cũ (bất kỳ màn nào) ⇒ đóng rồi mở hộp mới gửi ngay: lời xin cũ còn chờ thì máy chủ gộp, trả đúng lời xin đó
-            if (_xinThem is { IsDisposed: false } cu) cu.Close();
-            var f = app != null ? new XinThemForm(app.Muc, app.Ten, _state.SoHienThi, web: false)
-                : new XinThemForm(muc, null, _state.SoHienThi, web: BlockedForm.LaTrangWeb(muc));
+            if (_xinThem is { IsDisposed: false } cu)
+            {
+                // hộp chọn đang mở (Con có thể đang gõ dở) ⇒ giữ, chỉ điền sẵn mục như trước; hộp một mục (bất kỳ màn nào) ⇒ đóng rồi mở hộp mới gửi ngay
+                // (lời xin cũ còn chờ thì máy chủ gộp, trả đúng lời xin đó)
+                if (cu.LaHopChon) { cu.DienSan(app == null && BlockedForm.LaTrangWeb(muc), app?.Muc ?? muc); cu.Activate(); return; }
+                cu.Close();
+            }
+            // không thấy trong danh sách app ⇒ không ép loại (web: null), máy chủ tự đoán như lời xin từ màn chặn
+            var f = app != null ? new XinThemForm(app.Muc, app.Ten, _state.SoHienThi, web: false) : new XinThemForm(muc, null, _state.SoHienThi);
             GanXinThem(f);
             f.Show();
             await f.GuiNgayAsync();

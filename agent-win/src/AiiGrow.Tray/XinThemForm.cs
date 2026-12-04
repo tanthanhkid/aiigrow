@@ -154,12 +154,14 @@ internal sealed class XinThemForm : HopKhayCoBan
         Xong();
     }
 
-    private async Task GuiAsync(Button b)
+    /// <param name="mucVuaXin">#741 «Xin lại»: gửi lại đúng mục vừa được trả lời (<c>_muc</c> / <c>_web</c>), không đọc lại thẻ / lưới của hộp chọn.</param>
+    private async Task GuiAsync(Button b, bool mucVuaXin = false)
     {
         if (_busy) return;
         string? kieu = null;
         var (mucCu, tenCu, webCu) = (_muc, _ten, _web);
-        if (_chon)
+        if (_chon && mucVuaXin) kieu = _web ? XinThemChonView.KieuWeb : XinThemChonView.KieuApp;
+        else if (_chon)
         {
             // #422: lấy mục theo thẻ đang chọn; web kiểm cơ bản tại máy (có dấu chấm, không khoảng trắng) trước khi gửi
             if (_theWeb)
@@ -196,7 +198,8 @@ internal sealed class XinThemForm : HopKhayCoBan
                 Xong();
                 return;
             }
-            if (_chon) { (_muc, _ten, _web) = (mucCu, tenCu, webCu); CapNhatNut(); if (b != _gui) b.Enabled = true; } else b.Enabled = true;   // «Xin lại» (không phải nút của hộp chọn) ⇒ bấm lại được   // chưa gửi được ⇒ hộp không «đang xin» mục này
+            // hộp chọn: «Xin lại» trên màn «Chưa thêm» (_gui đã null sau Xoa, b là nút «Xin lại») ⇒ bấm lại được
+            if (_chon) { (_muc, _ten, _web) = (mucCu, tenCu, webCu); CapNhatNut(); if (b != _gui) b.Enabled = true; } else b.Enabled = true;   // chưa gửi được ⇒ hộp không «đang xin» mục này
             return;
         }
         if (r.Status == "cho_mang")
@@ -586,7 +589,7 @@ internal sealed class XinThemForm : HopKhayCoBan
         // #741 (Nghi 04/12): «Xin lại» GỬI LẠI lời xin cho đúng mục này (máy chủ tạo lời xin mới vì lời cũ đã được trả lời) ⇒ «Đã gửi Ba Mẹ!» / chờ như lần đầu;
         // trước đây chỉ mở Tin nhắn. «Về trang chính» → Hôm nay
         var lai = KhoiCon.Nut(XinThemView.XinLai, true, W, "gui");
-        lai.Click += async (_, _) => { _note.Text = ""; await GuiAsync(lai); };   // lời nhắn cũ đã gửi lần trước — lần này không lặp lại
+        lai.Click += async (_, _) => { _note.Text = ""; await GuiAsync(lai, mucVuaXin: true); };   // lời nhắn cũ đã gửi lần trước — lần này không lặp lại
         Flow.Controls.Add(lai);
         var ve = KhoiCon.Nut(XinThemView.VeTrangChinh, false, W);
         ve.Click += (_, _) => { Sau = SauHomNay; Close(); };
