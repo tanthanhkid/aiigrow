@@ -127,6 +127,14 @@ public struct Policy: Codable, Equatable {
   public var moHet: Bool = false
   /// 16/11 giới hạn giờ chơi (#302 mục 4). nil = máy chủ cũ (chạy y như trước).
   public var gioiHan: GioiHan?
+  /// #979: múi giờ gia đình (IANA, khối `windows.tz`) + độ lệch dự phòng (phút) — app Con ghi giờ tin nhắn / hạn khoá theo giờ gia đình. nil = máy chủ cũ (giờ máy).
+  public var tz: String?
+  public var tzPhut: Int?
+  /// #979: hạn khoá hiện tại (`khoaHetLuc` — trong khối, không có thì ở gốc phản hồi dong-bo; ApiClient.tachDongBo gắn). nil = khoá không hạn (khi `bietHanKhoa`).
+  /// Chỉ để màn khoá ghi «Khoá tới HH:MM», không đổi luật khoá.
+  public var khoaHetLuc: Date?
+  /// #979: phản hồi có trường `khoaHetLuc` (kể cả null). false = máy chủ cũ / sai định dạng ⇒ màn khoá không ghi hạn.
+  public var bietHanKhoa: Bool = false
 
   public init() {}
 
@@ -167,6 +175,19 @@ public struct Policy: Codable, Equatable {
     else { saoCon = (try? c.decodeIfPresent(Int.self, forKey: .saoCon)) ?? nil }
     moHet = ((try? c.decodeIfPresent(Bool.self, forKey: .moHet)) ?? nil) ?? false
     gioiHan = (try? c.decodeIfPresent(GioiHan.self, forKey: .gioiHan)) ?? nil
+    tz = s(.tz).flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
+    if let d = (try? c.decodeIfPresent(Double.self, forKey: .tzPhut)) ?? nil, d.isFinite { tzPhut = Int(d.rounded()) }
+    if c.contains(.khoaHetLuc) {
+      let v: Any? = (try? c.decodeNil(forKey: .khoaHetLuc)) == true ? NSNull() : s(.khoaHetLuc)
+      if let h = Policy.docHanKhoa(v) { bietHanKhoa = true; khoaHetLuc = h }
+    }
+  }
+
+  /// #979: đọc một giá trị `khoaHetLuc` thô — `NSNull` ⇒ `.some(nil)` (biết, không hạn); chuỗi ISO ⇒ `.some(hạn)`; thiếu / sai định dạng ⇒ nil (không biết).
+  public static func docHanKhoa(_ v: Any?) -> Date?? {
+    if v is NSNull { return .some(nil) }
+    if let s = v as? String, let d = NgayGio.doc(s) { return .some(d) }
+    return nil
   }
 
   public func encode(to encoder: Encoder) throws {
@@ -198,12 +219,16 @@ public struct Policy: Codable, Equatable {
     try c.encodeIfPresent(soSao, forKey: .soSao)
     try c.encodeIfPresent(saoCon, forKey: .saoCon)
     if moHet { try c.encode(moHet, forKey: .moHet) }
+    try c.encodeIfPresent(tz, forKey: .tz)
+    try c.encodeIfPresent(tzPhut, forKey: .tzPhut)
+    if bietHanKhoa { if let h = khoaHetLuc { try c.encode(NgayGio.viet(h), forKey: .khoaHetLuc) } else { try c.encodeNil(forKey: .khoaHetLuc) } }
     try c.encodeIfPresent(gioiHan, forKey: .gioiHan)
   }
 
   enum CodingKeys: String, CodingKey {
     case serverTime, childName, mode, locked, lockReason, allowedApps, learningApps, minutesLeft, grantEndsAt, nextCheckSec, canExchangePoints, cheDo, web, blockedApps, playChoices, playSessionId, playApp, playWeb, playOfflineMinutes, maOfflineBiMat
     case quyConPhut, quyTongPhut, quyDaDung, appTinhGio, soSao, saoCon, sao, moHet, gioiHan
+    case tz, tzPhut, khoaHetLuc
   }
 }
 
