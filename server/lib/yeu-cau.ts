@@ -186,6 +186,8 @@ export async function dongY(fam: string, id: string, nguoi: string | null, o: Do
     const phanLoaiGhi = nhomThem ? loaiTuNhom(nhomThem) : phanLoaiCu ?? o.phanLoai ?? null;
     await t(`update requests set trang_thai = 'dong_y', nguoi_duyet = $2, xu_ly_luc = $3, tru_diem = null, ngoai_le = false, pham_vi = coalesce($4, pham_vi), phan_loai = $5,
              tu_dong = $6, loi_nhan = $7 where id = $1`, [r.id, nguoi, now, (nhomThem || moTam) && !o.phamVi ? "vinh_vien" : o.phamVi ?? null, phanLoaiGhi, nguoi === null, loiNhan]);
+    if (r.loai === "mo_web" || r.loai === "cai_app")   // #962: lời xin trùng app (đã gộp một dòng ở Chờ duyệt) cùng xong — kể cả khi tên Con gõ khác tên máy báo
+      await xongLoiXinTheoMuc(t, fam, r.child_id, { muc: r.gia_tri, ten: r.ten_app ?? r.gia_tri }, { trangThai: "dong_y", loai: phanLoaiGhi, het: moTam?.den ?? null, nguoi, boQua: r.id }, now);
     await ghiSuKien(fam, "dong_y_yeu_cau", { loai: r.loai, ...(vay ? { vay: true, so_sao: vay.soSao } : {}),
       ...(nhomThem ? { gia_tri: r.gia_tri, nhom: nhomThem, ten_nguoi: await tenNguoi(t, nguoi), ...(loiNhan ? { loi_nhan: loiNhan } : {}) } : {}),
       ...(moTam ? { gia_tri: r.gia_tri, mo_tam: true, phut: moTam.phut, den: moTam.den.toISOString(), ten_nguoi: await tenNguoi(t, nguoi) } : {}) }, { con: r.child_id, nguoi }, t);
@@ -256,6 +258,7 @@ export async function themLuonYc(fam: string, id: string, nguoi: string, b: { nh
     const loiNhan = sachLoiNhan(b.loiNhan);
     await t(`update requests set trang_thai = 'dong_y', nguoi_duyet = $2, xu_ly_luc = $3, pham_vi = 'vinh_vien', phan_loai = $4, loi_nhan = coalesce($5, loi_nhan),
              ly_do_tu_choi = null where id = $1`, [r.id, nguoi, now, loaiTuNhom(nhom), loiNhan]);
+    await xongLoiXinTheoMuc(t, fam, r.child_id, { muc: r.gia_tri, ten: r.ten_app ?? r.gia_tri }, { trangThai: "dong_y", loai: loaiTuNhom(nhom), nguoi, boQua: r.id }, now);   // #962
     await ghiSuKien(fam, "dong_y_yeu_cau", { loai: r.loai, gia_tri: r.gia_tri, nhom, them_luon: true, ten_nguoi: await tenNguoi(t, nguoi), ...(loiNhan ? { loi_nhan: loiNhan } : {}) },
       { con: r.child_id, nguoi }, t);
     return { ok: true, ngoaiLe: false, nhom, muc: r.gia_tri };

@@ -92,6 +92,17 @@ test("khớp tên chính xác: thêm notepad.exe không đóng lời xin «Notep
   assert.deepEqual(await trangThai([a.id]), ["cho"]);
 });
 
+test("đồng ý dòng đã gộp ở Chờ duyệt ⇒ lời xin trùng cũng xong (dongY tự đóng nhóm)", async () => {
+  const { fam, bm, con } = await nha();
+  const a = await yc.guiYeuCau(con, null, { loai: "cai_app", giaTri: "lien quan mobile", theoTen: true }, T);
+  const b = await yc.guiYeuCau(con, null, { loai: "cai_app", giaTri: "Lien Quan Mobile", theoTen: true }, sau(2));
+  const cho = await yc.dsChoYc(fam, sau(3));
+  assert.equal(cho.length, 1);
+  await yc.dongY(fam, cho[0].id, bm, { nhom: "tinh_phut" }, sau(3));
+  assert.deepEqual(await trangThai([a.id, b.id]), ["dong_y", "dong_y"]);
+  assert.equal((await yc.dsChoYc(fam, sau(4))).length, 0);
+});
+
 test("mở tạm qua luật có hạn ⇒ lời xin xong với kết quả «mở tạm»", async () => {
   const { fam, con } = await nha();
   const a = await yc.guiYeuCau(con, null, { loai: "mo_web", giaTri: "https://m.youtube.com/watch?v=1" }, T);
