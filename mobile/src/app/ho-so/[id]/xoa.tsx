@@ -3,6 +3,8 @@
 // trên Hồ sơ con; app giữ màn riêng (màn kết quả sau khi xoá cần chỗ) — nội dung canh đáy như bảng.
 // «Xoá hồ sơ X» ⇒ POST con/:id/xoa {xacNhan: true} (PR #253 — xoá HẲN). Máy chủ KHÔNG gỡ máy: máy đã ghép của Con thành máy dùng chung
 // (`mayChuyenDungChung`) ⇒ màn kết quả gợi ý từng máy «Máy của <Con khác>» (POST may/:id/gan-con) hoặc «Gỡ máy» (⇒ /may/<id>?mo=go).
+// #965: bấm «Xoá hồ sơ X» chưa xoá ngay — mở bảng hỏi lại «Xoá hẳn hồ sơ X?» nói rõ mất gì (N sao + quà chờ trao, lịch sử nhiệm vụ / báo cáo,
+// M máy đã ghép thôi được trông cho X) ⇒ «Xoá hẳn» mới gửi POST con/:id/xoa; «Giữ lại» đóng bảng.
 // Lỗi 409 `con_may` (bé cuối, nhà còn máy) / `con_thiet_bi_mang` (TV, console lọc mạng) ⇒ câu dễ hiểu + lối đi tiếp (lib/noi-1411 › loiXoaCon).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -12,7 +14,9 @@ import { CAU_TRONG_GIUP, ManKetQua, quyenToi, type ConCt } from "@/lib/hang-ngay
 import { loiXoaCon } from "@/lib/noi-1411";
 import { BONG, KHOI } from "@/lib/clay";
 import { keDau, TheDs } from "@/lib/may-nhieu-con";
-import { Bao, BaoLoi, ChoTai, Chu, Icon3D, M, Man, Nut, The, useHoanTac, useLam, useTai } from "@/lib/ui";
+import { DsBang } from "@/lib/ca-nha-ui";
+import { soVN } from "@/lib/so-sao";
+import { Bao, BangTruot, BaoLoi, ChoTai, Chu, Icon3D, M, Man, Nut, The, useHoanTac, useLam, useTai } from "@/lib/ui";
 
 /** Hồ sơ đã xoá ⇒ bỏ cả ngăn xếp (không «quay lại» về /ho-so/<id> đã mất) rồi về Trang chủ. */
 const veTrangChu = () => { if (router.canDismiss()) router.dismissAll(); router.replace("/hom-nay"); };
@@ -32,6 +36,7 @@ export default function XoaHoSo() {
   const { lam, loi: loiLam, dangChay } = useLam();
   const [loiXoa, setLoiXoa] = useState<{ cau: string; loi: "may" | "ho_tro" | "ve" | null } | null>(null);
   const [kq, setKq] = useState<KqXoa | null>(null);
+  const [hoi, setHoi] = useState(false);     // #965: bảng hỏi lại trước khi xoá hẳn
   // quay lại màn (vd sau «Thêm con» / gỡ máy) ⇒ bỏ lỗi 409 cũ, hiện lại nút xoá
   useFocusEffect(useCallback(() => { setLoiXoa(null); }, []));
   const ve = () => (router.canGoBack() ? router.back() : router.replace(`/ho-so/${id}` as never));
@@ -51,6 +56,7 @@ export default function XoaHoSo() {
   // máy chung có bé này: chỉ bỏ bé khỏi danh sách, các con khác vẫn dùng
   const mayChung = c.may.filter((m) => m.dungChung);
   const xoa = () => lam(async () => {
+    setHoi(false);
     setLoiXoa(null);
     try {
       const r = await bm.goi<KqXoa>(`con/${id}/xoa`, { xacNhan: true });
@@ -75,7 +81,7 @@ export default function XoaHoSo() {
       <Nut chu="Giữ lại" loai="ma" rong bam={ve} />
     </> : <>
       <BaoLoi loi={loiLam} />
-      <Nut chu={`Xoá hồ sơ ${c.ten}`} loai="do" rong dangChay={dangChay} bam={xoa} />
+      <Nut chu={`Xoá hồ sơ ${c.ten}`} loai="do" rong dangChay={dangChay} bam={() => setHoi(true)} />
       <Nut chu="Giữ lại" loai="vien" rong bam={ve} />
     </>}>
       <View style={{ flexGrow: 1, minHeight: 120 }} />
@@ -95,6 +101,16 @@ export default function XoaHoSo() {
           </View>
         ))}
       </TheDs>
+      <BangTruot mo={hoi} dong={() => setHoi(false)} tieu={`Xoá hẳn hồ sơ ${c.ten}?`} hinh="canh_bao" hinhDao>
+        <Chu kieu="dam" co={14} mau={M.chu2} style={{ textAlign: "center" }}>Xoá rồi không lấy lại được. Những thứ này mất luôn:</Chu>
+        <DsBang ds={[
+          { ic: "sao", chu: `${soVN(c.sao ?? 0)} sao của ${c.ten}${c.saoChoDuyet ? ` và ${soVN(c.saoChoDuyet)} sao chờ duyệt` : ""}, cả quà đang chờ trao` },
+          { ic: "lich", chu: "Lịch sử nhiệm vụ, báo cáo, giờ chơi đã đặt" },
+          ...(c.may.length ? [{ ic: "laptop" as const, chu: `${c.may.length} máy đã ghép thôi được Grow trông cho ${c.ten}` }] : []),
+        ]} />
+        <Nut chu="Xoá hẳn" loai="do" rong dangChay={dangChay} bam={xoa} />
+        <Nut chu="Giữ lại" loai="vien" rong bam={() => setHoi(false)} />
+      </BangTruot>
     </Man>
   );
 }

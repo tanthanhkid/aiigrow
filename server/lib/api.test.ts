@@ -36,7 +36,7 @@ async function dangKy(sdt: string, ten: string) {
 test("đầu-cuối: đăng ký → Con → ghép máy → đồng bộ → nhiệm vụ → duyệt → điểm → xin thêm giờ → đồng ý", async () => {
   const bm = await dangKy("0911000001", "Chị Lan");
   assert.equal((await m("toi", { tok: bm })).body.baMe.vai, "chu");
-  const con = (await m("con", { tok: bm, body: { ten: "Ken", namSinh: new Date().getFullYear() - 9 } })).body.id;
+  const con = (await m("con", { tok: bm, body: { ten: "Ken", namSinh: new Date().getFullYear() - 9, saoKhoiDau: 30 } })).body.id;
   assert.ok((await m("nhiem-vu/mau", { tok: bm, body: { nhom: "nhi" } })).body.taoMoi >= 8);
   const ma = (await m("ma-ghep", { tok: bm, body: { con, nen: "windows" } })).body.ma;
   const ghep = await dv("ghep", { body: { ma, nen: "windows", tenMay: "Laptop của Ken" } });
@@ -55,7 +55,7 @@ test("đầu-cuối: đăng ký → Con → ghép máy → đồng bộ → nhi�
   const cho = (await m("cho-duyet", { tok: bm })).body;
   assert.equal(cho.nhiemVu.length, 1);
   assert.equal((await m(`luot/${luot}/anh`, { tok: bm })).body.anh.length, 1);
-  // 15/11: Con tạo qua API được tặng 30 sao khởi đầu (mặc định) + 10 chào mừng + 10 nhiệm vụ
+  // 15/11: Con tạo qua API được tặng 30 sao khởi đầu (Ba Mẹ chọn — #965 không gửi ⇒ 0) + 10 chào mừng + 10 nhiệm vụ
   assert.equal((await m(`luot/${luot}/duyet`, { tok: bm, body: { loiKhen: "Giỏi lắm!" } })).body.soDu, 50);
   const toi = (await k("toi", { tok: may })).body;
   assert.equal(toi.soDu, 50);
