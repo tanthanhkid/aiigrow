@@ -354,7 +354,7 @@ internal sealed class TrayContext : ApplicationContext
                 if (_bat.Nhan(HocVienView.CoNhiemVuMoi(moi), _state.Locked, AppDangHien, UI.DangBanToanManHinh(), DateTimeOffset.Now))
                     OpenApp(MucApp.NhiemVu, tuBat: true);
                 // 05/11: Ba Mẹ duyệt / nhờ làm lại / trao quà / cho thêm giờ ⇒ màn kết quả (con-ngay-thuong 09/11/12/26) — không khi máy khoá / Con đang toàn màn hình
-                else if (AppConView.ChonTinKetQua(moi) is { } tk && tk.Kq is var kq && !_state.Locked && !UI.DangBanToanManHinh() && !(kq.Loai is "da_them" or "chua_them" && (_blocked is { IsDisposed: false } || (_xinThem is { IsDisposed: false } x && string.Equals(x.Ten, kq.Ten, StringComparison.OrdinalIgnoreCase)))))
+                else if (AppConView.ChonTinKetQua(moi) is { } tk && tk.Kq is var kq && !_state.Locked && !UI.DangBanToanManHinh() && !(kq.Loai is "da_them" or "chua_them" && (_blocked is { IsDisposed: false } || (_xinThem is { IsDisposed: false } x && (string.Equals(x.Ten, kq.Ten, StringComparison.OrdinalIgnoreCase) || string.Equals(x.Muc, kq.Ten, StringComparison.OrdinalIgnoreCase))))))
                     _ = HienKetQuaAsync(kq, tk.Tin.Id);
             }
             PushApp();
@@ -498,6 +498,7 @@ internal sealed class TrayContext : ApplicationContext
         try
         {
             (tq, _) = await HvApi.GetAsync<HvTongQuan>("hoc-vien/tong-quan");
+            if (kq.Loai is "da_them" or "chua_them") await XinThemForm.TimAppAsync(kq.Ten);   // #741: tên app / loại (mã gói Store) cho hộp kết quả
             if (kq.Loai == "trao_qua" && kq.Phut == null)
             {
                 var (ch, _) = await HvApi.GetAsync<HvCuaHang>("hoc-vien/cua-hang");
@@ -630,21 +631,52 @@ internal sealed class TrayContext : ApplicationContext
     {
         _ = PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.SyncNow });   // luật mới ⇒ app / trang mở được ngay
         var khong = kq.Nhom == "khong_tinh_phut";
-        var web = kq.Ten.Contains('.');
+        var web = XinThemForm.AppDaQuet(kq.Ten) == null && BlockedForm.LaTrangWeb(kq.Ten);   // #741: «mspaint.exe» / mã gói Store có dấu chấm nhưng là app
+        var ten = TenKetQua(kq.Ten);
         return new KetQuaHop("Ba Mẹ trả lời")
-            .Dau("phao_hoa", KhoiCon.Mau.Ngoc, $"{XinVayView.TenBaMe(kq.Nguoi)} đã thêm!", kq.Ten)
+            .Dau("phao_hoa", KhoiCon.Mau.Ngoc, $"{XinVayView.TenBaMe(kq.Nguoi)} đã thêm!", ten)
             .Chip(KetQuaXinView.Nhom(khong, web), !khong, KetQuaXinView.NhomPhu(khong, _state.SoHienThi))
             .Loi(XinVayView.TenBaMe(kq.Nguoi), kq.LoiNhan)
-            .Nut(KetQuaXinView.Mo(kq.Ten), true, "game", null);
+            .Nut(KetQuaXinView.Mo(ten), true, "game", null);
     }
 
     /// <summary>#258: «Ba Mẹ chưa thêm YouTube · Con còn 18 sao = 18 phút chơi · Xin lại / Về trang chính» (them-vkdikuo0).</summary>
+    /// <remarks>#741: «Xin lại» gửi lại ngay lời xin cho đúng mục (<see cref="XinLai"/>), không bắt Con chọn lại app.</remarks>
     private KetQuaHop HopChuaThem(KetQuaTin kq)
         => new KetQuaHop("Ba Mẹ trả lời")
-            .Dau("khoa", KhoiCon.Mau.Cam, KetQuaXinView.ChuaThemTieu(kq.Ten), _state.SoHienThi is { } so ? "Con " + so.Cau.Con : null)
-            .Loi(XinVayView.TenBaMe(kq.Nguoi), KetQuaXinView.ChuaThemCau(kq.Ten) + " " + KetQuaXinView.XinLaiSau)
-            .Nut(KetQuaXinView.XinLai, true, "gui", () => OpenXinMo(BlockedForm.LaTrangWeb(kq.Ten) ? LoaiXin.MoWeb : LoaiXin.CaiApp, kq.Ten))
+            .Dau("khoa", KhoiCon.Mau.Cam, KetQuaXinView.ChuaThemTieu(TenKetQua(kq.Ten)), _state.SoHienThi is { } so ? "Con " + so.Cau.Con : null)
+            .Loi(XinVayView.TenBaMe(kq.Nguoi), KetQuaXinView.ChuaThemCau(TenKetQua(kq.Ten)) + " " + KetQuaXinView.XinLaiSau)
+            .Nut(KetQuaXinView.XinLai, true, "gui", () => XinLai(kq.Ten))
             .LienKet(KetQuaXinView.VeTrangChinh, "nha", () => OpenApp(MucApp.HomNay));
+
+    /// <summary>#741: tên trong tin kết quả là mục máy chủ lưu («mspaint.exe») ⇒ tên bé đọc («Paint»); tên miền / tên app giữ nguyên.</summary>
+    private static string TenKetQua(string muc)
+        => XinThemForm.AppDaQuet(muc) is { } a ? TrayView.FriendlyAppName(a.Muc, a.Ten) : BlockedForm.LaTrangWeb(muc) ? muc : TrayView.FriendlyAppName(muc, null);
+
+    /// <summary>#741 «Xin lại» trên hộp «Ba Mẹ chưa thêm …»: mở hộp «Xin thêm …» của đúng mục và gửi ngay lời xin mới (máy chủ tạo lời xin mới vì lời cũ
+    /// đã được trả lời) ⇒ hộp hiện «Đã gửi Ba Mẹ!» rồi chờ kết quả như lần đầu; gửi không được thì hộp giữ nút gửi + câu lỗi.
+    /// Loại lời xin: mục có trong danh sách app máy quét ⇒ app (kể cả mã gói Store có dấu chấm); không thì đoán theo dạng mục như trước.</summary>
+    private async void XinLai(string muc)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(muc)) { OpenXinMo(); return; }
+            var app = await XinThemForm.TimAppAsync(muc);
+            if (_xinThem is { IsDisposed: false } cu)
+            {
+                // hộp chọn đang mở (Con có thể đang gõ dở) ⇒ giữ, chỉ điền sẵn mục như trước; hộp một mục (bất kỳ màn nào) ⇒ đóng rồi mở hộp mới gửi ngay
+                // (lời xin cũ còn chờ thì máy chủ gộp, trả đúng lời xin đó)
+                if (cu.LaHopChon) { cu.DienSan(app == null && BlockedForm.LaTrangWeb(muc), app?.Muc ?? muc); cu.Activate(); return; }
+                cu.Close();
+            }
+            // không thấy trong danh sách app ⇒ không ép loại (web: null), máy chủ tự đoán như lời xin từ màn chặn
+            var f = app != null ? new XinThemForm(app.Muc, app.Ten, _state.SoHienThi, web: false) : new XinThemForm(muc, null, _state.SoHienThi);
+            GanXinThem(f);
+            f.Show();
+            await f.GuiNgayAsync();
+        }
+        catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
+    }
 
     private ThoatForm? _thoat;
 

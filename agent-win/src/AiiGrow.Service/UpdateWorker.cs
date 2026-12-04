@@ -175,14 +175,22 @@ public sealed class UpdateWorker : BackgroundService
             var json = await http.GetStringAsync(server + TuCapNhat.DuongManifest, cts.Token);
             m = JsonSerializer.Deserialize<BanMoi>(json);
         }
+        var sauLoiMang = _loiMang != null;
         _loiMang = null; _soLanLoiMang = 0;                         // đọc được manifest ⇒ mạng ổn
         if (m == null) return ThuLaiManifest;                       // thân lạ (null) — giữ chu kỳ cũ, không đè về 6 giờ
         _chuKy = TuCapNhat.ChuKyKiem(m.ChuKyKiemPhut);
         var lyDo = TuCapNhat.KiemManifest(m, server, hienTai);
         if (lyDo != null)
         {
-            // #639: «đã là bản mới nhất» là bình thường (Debug); mọi lý do khác (URL/host/sha lạ…) là máy kẹt bản cũ — phải thấy trong log
-            if (CapNhat.DocBan(m.Version) is { } mb && mb > hienTai) _log.LogError("Tự cập nhật: máy chủ phát {Moi} (máy {Cu}) nhưng bỏ qua — {LyDo} (máy chủ {Server}, url {Url})", m.Version, hienTai.ToString(3), lyDo, server, m.Url);
+            // #639: «đã là bản mới nhất» là bình thường (#854: dòng tin bên dưới); mọi lý do khác (URL/host/sha lạ…) là máy kẹt bản cũ — phải thấy trong log
+            var mb = CapNhat.DocBan(m.Version);
+            if (mb != null && mb > hienTai) _log.LogError("Tự cập nhật: máy chủ phát {Moi} (máy {Cu}) nhưng bỏ qua — {LyDo} (máy chủ {Server}, url {Url})", m.Version, hienTai.ToString(3), lyDo, server, m.Url);
+            else if (mb != null)
+            {
+                // #854: mỗi lượt tự kiểm không có bản mới hơn ⇒ một dòng tin (chu kỳ 15 phút ⇒ ~100 dòng ngắn/ngày) để thấy máy đã tự kiểm, nhất là sau khi mạng về
+                _log.LogInformation("Tự cập nhật: đã mới nhất — máy {Cu}, máy chủ phát {Moi}{Vi}; kiểm lại sau {ChuKy}",
+                    hienTai.ToString(3), m.Version, sauLoiMang ? " (kiểm lại sau khi mạng về)" : epHoi ? " (Cập nhật ngay)" : "", _chuKy);
+            }
             else _log.LogDebug("Tự cập nhật: bỏ qua — {LyDo}", lyDo);
             return _chuKy;
         }

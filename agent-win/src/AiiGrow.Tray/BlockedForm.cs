@@ -36,7 +36,7 @@ internal sealed class BlockedForm : Form
     private static int IndexOf(IReadOnlyList<string> ds, string m) { for (int i = 0; i < ds.Count; i++) if (ds[i] == m) return i; return -1; }
     private readonly (string Tieu, string Phu, string Dong)? _gioiHan;   // #302: khoá vì giới hạn (còn sao) thay «Hết sao rồi»
     private RequestStatus? _kq;
-    private readonly bool _tuGui;
+    private bool _tuGui;   // #741: «Xin lại» (Con tự bấm) ⇒ false
     private readonly FlowLayoutPanel _flow;
     private readonly Label _msg;
     private readonly System.Windows.Forms.Timer _poll = new() { Interval = 3000 };
@@ -299,9 +299,10 @@ internal sealed class BlockedForm : Form
                 _flow.Controls.Add(cau);
                 if (!_boQua && ManChanView.CoNutXin(_appId, _ten))
                 {
-                    // Bàn: «Xin lại» → Tin nhắn (nhắn Ba Mẹ xin lại)
-                    var lai = KhoiCon.Nut(KetQuaXinView.XinLai, true, _w, "tin");
-                    lai.Click += (_, _) => { NhanBaMe?.Invoke(); DongHan(); };
+                    // #741 (Nghi 04/12): «Xin lại» GỬI LẠI lời xin cho mục này (máy chủ tạo lời xin mới vì lời cũ đã được trả lời) — trước đây chỉ mở Tin nhắn
+                    var lai = KhoiCon.Nut(KetQuaXinView.XinLai, true, _w, "gui");
+                    // chỉ vẽ «Đã gửi» khi gửi được (GuiAsync › NhanKetQua); lỗi ⇒ về màn chặn có nút xin + câu lỗi
+                    lai.Click += async (_, _) => { if (_busy) return; lai.Enabled = false; _id = null; _kq = null; _tuGui = false; await GuiAsync(); };
                     _flow.Controls.Add(lai);
                 }
                 ThemNutVeHomNay(chinh: false, chu: KetQuaXinView.VeTrangChinh);

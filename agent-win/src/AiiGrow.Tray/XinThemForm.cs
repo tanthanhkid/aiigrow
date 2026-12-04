@@ -19,6 +19,8 @@ internal sealed class XinThemForm : HopKhayCoBan
     private string _muc;
     private string _ten;
     private bool _web;
+    /// <summary>#741: hộp một mục mở từ «Xin lại» của khay — loại đã biết (app / web) gửi kèm lời xin; null = máy chủ tự đoán như màn chặn.</summary>
+    private readonly string? _kieuBiet;
     private readonly BoSo? _so;   // #903: bộ số — mọi câu «còn N sao …» lấy từ đây
     private readonly TextBox _note = new() { Font = UI.F(11f), MaxLength = XinMoView.LoiNhanToiDa, ForeColor = UI.Ink, PlaceholderText = XinThemView.GoiYNhan };
     // ---- #422 chế độ chọn
@@ -63,11 +65,13 @@ internal sealed class XinThemForm : HopKhayCoBan
 
     public XinThemForm(string muc, string? ten, double? phutCon) : this(muc, ten, BoSoSao.TuPhut(phutCon)) { }
 
-    public XinThemForm(string muc, string? ten, BoSo? so) : base(XinThemView.TieuDeCuaSo, UI.Px(380))
+    /// <param name="web">#741: loại đã biết (null = đoán theo dạng mục) — «Xin lại» gửi lại đúng loại lời xin cũ (mã gói Store «microsoft.minecraftuwp» có dấu chấm nhưng là app).</param>
+    public XinThemForm(string muc, string? ten, BoSo? so, bool? web = null) : base(XinThemView.TieuDeCuaSo, UI.Px(380))
     {
         _muc = muc.Trim();
         _ten = TrayView.FriendlyAppName(muc, ten);
-        _web = BlockedForm.LaTrangWeb(_muc);
+        _web = web ?? BlockedForm.LaTrangWeb(_muc);
+        if (web is { } w) _kieuBiet = w ? XinThemChonView.KieuWeb : XinThemChonView.KieuApp;
         _so = so;
         _poll.Tick += async (_, _) => await PollAsync();
         FormClosed += (_, _) => DonDep();
@@ -141,6 +145,7 @@ internal sealed class XinThemForm : HopKhayCoBan
         Flow.Controls.Add(ONhapClay.Boc(_note, W));
         var gui = KhoiCon.Nut(XinThemView.Nut(_ten), true, W, "tin");
         gui.Click += async (_, _) => await GuiAsync(gui);
+        _gui = gui;
         // quay lại từ «Đã gửi» khi lời xin còn chờ ⇒ không cho gửi trùng
         if (_daGui) { gui.Enabled = false; gui.Text = XinThemView.DangCho; }
         Flow.Controls.Add(gui);
@@ -149,12 +154,14 @@ internal sealed class XinThemForm : HopKhayCoBan
         Xong();
     }
 
-    private async Task GuiAsync(Button b)
+    /// <param name="mucVuaXin">#741 «Xin lại»: gửi lại đúng mục vừa được trả lời (<c>_muc</c> / <c>_web</c>), không đọc lại thẻ / lưới của hộp chọn.</param>
+    private async Task GuiAsync(Button b, bool mucVuaXin = false)
     {
         if (_busy) return;
         string? kieu = null;
         var (mucCu, tenCu, webCu) = (_muc, _ten, _web);
-        if (_chon)
+        if (_chon && mucVuaXin) kieu = _web ? XinThemChonView.KieuWeb : XinThemChonView.KieuApp;
+        else if (_chon)
         {
             // #422: lấy mục theo thẻ đang chọn; web kiểm cơ bản tại máy (có dấu chấm, không khoảng trắng) trước khi gửi
             if (_theWeb)
@@ -169,6 +176,7 @@ internal sealed class XinThemForm : HopKhayCoBan
                 (_muc, _ten, _web, kieu) = (a.Muc, a.Ten, false, XinThemChonView.KieuApp);
             }
         }
+        else kieu = _kieuBiet;
         if (_muc.Length == 0) return;
         _busy = true; b.Enabled = false;
         if (_msg != null) _msg.Text = "";
@@ -190,7 +198,8 @@ internal sealed class XinThemForm : HopKhayCoBan
                 Xong();
                 return;
             }
-            if (_chon) { (_muc, _ten, _web) = (mucCu, tenCu, webCu); CapNhatNut(); } else b.Enabled = true;   // chưa gửi được ⇒ hộp không «đang xin» mục này
+            // hộp chọn: «Xin lại» trên màn «Chưa thêm» (_gui đã null sau Xoa, b là nút «Xin lại») ⇒ bấm lại được
+            if (_chon) { (_muc, _ten, _web) = (mucCu, tenCu, webCu); CapNhatNut(); if (b != _gui) b.Enabled = true; } else b.Enabled = true;   // chưa gửi được ⇒ hộp không «đang xin» mục này
             return;
         }
         if (r.Status == "cho_mang")
@@ -209,6 +218,32 @@ internal sealed class XinThemForm : HopKhayCoBan
         VeDaGui();
         if (!string.IsNullOrEmpty(_id)) _poll.Start();
     }
+
+    /// <summary>#741: «Xin lại» trên hộp kết quả của khay (Ba Mẹ chưa thêm …) ⇒ gửi ngay lời xin mới cho mục của hộp, như Con bấm nút gửi.</summary>
+    internal async Task GuiNgayAsync()
+    {
+        if (_chon || _busy) return;
+        if (_gui is not { IsDisposed: false }) VeXin();   // đang ở màn kết quả ⇒ về màn gửi (lời xin còn chờ thì nút khoá «Đang chờ»)
+        if (_gui is { Enabled: true } g) await GuiAsync(g);
+    }
+
+    /// <summary>#741: app trong lần quét gần nhất có mục này (không phân biệt hoa thường — máy chủ lưu chữ thường); chưa có danh sách thì hỏi dịch vụ một lần.</summary>
+    internal static async Task<AppTrenMay?> TimAppAsync(string muc)
+    {
+        if (AppDaQuet(muc) is { } a) return a;
+        var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.AppMay });
+        if (r.Ok && !string.IsNullOrEmpty(r.Data))
+            try { var ds = XinThemChonView.Loc(JsonSerializer.Deserialize<List<AppTrenMay>>(r.Data, Json.Options)); if (ds.Count > 0) _dsAppKhay = ds; } catch (JsonException) { }
+        return AppDaQuet(muc);
+    }
+
+    /// <summary>Danh sách app khay đọc riêng cho hộp kết quả / «Xin lại» — không đụng <see cref="_dsApp"/> (lưới hộp chọn so danh sách cũ ⇔ mới để dựng lại).</summary>
+    private static List<AppTrenMay>? _dsAppKhay;
+
+    /// <summary>#741: app có mục này trong danh sách đã đọc (không hỏi dịch vụ) — null nếu chưa đọc / không có.</summary>
+    internal static AppTrenMay? AppDaQuet(string muc)
+        => _dsApp?.FirstOrDefault(a => Khop(a, muc)) ?? _dsAppKhay?.FirstOrDefault(a => Khop(a, muc));
+    private static bool Khop(AppTrenMay a, string muc) => string.Equals(a.Muc, muc.Trim(), StringComparison.OrdinalIgnoreCase);
 
     // ---------------------------------------------------------------- #422 chế độ chọn
 
@@ -555,13 +590,16 @@ internal sealed class XinThemForm : HopKhayCoBan
         Text = "AiiGrow · Ba Mẹ trả lời";
         Flow.Controls.Add(KhoiCon.Dau("tin", KhoiCon.Mau.Trang, XinThemView.ChuaThem(_ten), XinThemView.ConPhut(_so), W));
         Flow.Controls.Add(KhoiXin.BongLoi(XinVayView.TenBaMe(s?.TenNguoiDuyet), XinThemView.LoiChuaThem(_ten, s?.LoiNhan), W, ngoac: false));
-        // Bàn: «Xin lại» → Tin nhắn (nhắn Ba Mẹ), «Về trang chính» → Hôm nay
-        var lai = KhoiCon.Nut(XinThemView.XinLai, true, W, "tin");
-        lai.Click += (_, _) => { Sau = SauNhan; Close(); };
+        // #741 (Nghi 04/12): «Xin lại» GỬI LẠI lời xin cho đúng mục này (máy chủ tạo lời xin mới vì lời cũ đã được trả lời) ⇒ «Đã gửi Ba Mẹ!» / chờ như lần đầu;
+        // trước đây chỉ mở Tin nhắn. «Về trang chính» → Hôm nay
+        var lai = KhoiCon.Nut(XinThemView.XinLai, true, W, "gui");
+        lai.Click += async (_, _) => { _note.Text = ""; await GuiAsync(lai, mucVuaXin: true); };   // lời nhắn cũ đã gửi lần trước — lần này không lặp lại
         Flow.Controls.Add(lai);
         var ve = KhoiCon.Nut(XinThemView.VeTrangChinh, false, W);
         ve.Click += (_, _) => { Sau = SauHomNay; Close(); };
         Flow.Controls.Add(ve);
+        _msg = UI.Text("", 10f, true, UI.Error, W);   // chưa gửi lại được ⇒ câu lỗi hiện ngay dưới nút
+        Flow.Controls.Add(_msg);
         Xong();
     }
 
