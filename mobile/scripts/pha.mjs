@@ -2060,7 +2060,7 @@ await kichBan("#420 Con thứ 2+: «Giống <con trước>» ⇒ POST con/:id/ch
   xet(c.includes("Con thứ 2") && /sẽ chép từ/i.test(c) && c.includes("6 app · 4 trang web") && c.includes("YouTube, Roblox tính") && c.includes("5 việc · Học · Vận động · Giúp Ba Mẹ"), "thẻ «Sẽ chép từ …» đủ 4 dòng");
   nhatKy.length = 0;
   await bam("Giống Bảo Anh");
-  xet(await choGoi((x) => x.d === "con/c2/chep-tu" && x.m === "POST" && x.body?.tu === "c1"), "POST con/c2/chep-tu {tu: c1}");
+  xet(await choGoi((x) => x.d === "con/c2/chep-tu" && x.m === "POST" && x.body?.tu === "c1" && x.body?.giuSaoGio === undefined), "POST con/c2/chep-tu {tu: c1} (Lần đầu: chép cả sao + giờ)");
   xet(await doi("Ghép máy cho con"), "chép xong ⇒ thẳng Ghép máy");
   kb = { ...coBan, ...NGUON_3 };
   await di("/thiet-lap/giong?con=c2&nguon=them");
@@ -2069,7 +2069,7 @@ await kichBan("#420 Con thứ 2+: «Giống <con trước>» ⇒ POST con/:id/ch
   xet(await doi("Giống Bảo Ngọc"), "chọn Bảo Ngọc ⇒ nút «Giống Bảo Ngọc»");
   nhatKy.length = 0;
   await bam("Giống Bảo Ngọc");
-  xet(await choGoi((x) => x.d === "con/c2/chep-tu" && x.body?.tu === "c4"), "POST chep-tu {tu: c4}");
+  xet(await choGoi((x) => x.d === "con/c2/chep-tu" && x.body?.tu === "c4" && x.body?.giuSaoGio === true), "POST chep-tu {tu: c4, giuSaoGio} (#965: Thêm con giữ sao + giờ vừa chọn)");
   xet(await doi("Ghép máy cho con"), "Thêm con: chép xong ⇒ Ghép máy");
   await di("/thiet-lap/giong?con=c2&nguon=them");
   await doi("dùng luật giống ai?");

@@ -34,3 +34,21 @@ test("POST con: không chọn sao ⇒ 0 sao; chọn 50 ⇒ 50; giờ chơi Ba M�
   assert.equal(sai.body.error, "gioi_han_sai");
   assert.equal((await m(tok, "gia-dinh")).body.con.length, 2, "giờ chơi sai ⇒ không tạo Con");
 });
+
+test("«Giống con trước» sau «Thêm con» (giuSaoGio) ⇒ giữ sao ban đầu + giờ chơi Ba Mẹ vừa chọn, vẫn chép phần còn lại", async () => {
+  const { bm } = await taoNha();
+  const tok = await taoPhien(bm);
+  const a = (await m(tok, "con", { ten: "Anh", saoKhoiDau: 30, gioiHanNgayThuong: 120, gioiHanCuoiTuan: 180, phutMoiLuot: 45 })).body.id;
+  const b = (await m(tok, "con", { ten: "Bảo", saoKhoiDau: 0, gioiHanNgayThuong: 60, gioiHanCuoiTuan: 90, phutMoiLuot: 30 })).body.id;
+  const r = await m(tok, `con/${b}/chep-tu`, { tu: a, giuSaoGio: true });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.daTangSao, 0);
+  const g = (await m(tok, `con/${b}/gio-choi`)).body;
+  assert.deepEqual([g.gioiHanNgayThuong, g.gioiHanCuoiTuan, g.phutMoiLuot], [60, 90, 30]);
+  assert.deepEqual((await m(tok, "gia-dinh")).body.con.map((c: any) => c.sao), [30, 0]);
+  // không cờ (Lần đầu «Giống …») ⇒ chép cả giới hạn + tặng sao như cũ
+  const c = (await m(tok, "con", { ten: "Cúc" })).body.id;
+  assert.equal((await m(tok, `con/${c}/chep-tu`, { tu: a })).body.daTangSao, 30);
+  const gc = (await m(tok, `con/${c}/gio-choi`)).body;
+  assert.deepEqual([gc.gioiHanNgayThuong, gc.gioiHanCuoiTuan, gc.phutMoiLuot], [120, 180, 45]);
+});

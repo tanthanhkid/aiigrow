@@ -6,6 +6,7 @@
 //     nếu Con đích chưa được tặng — như tangSaoKhoiDau);
 //   · việc mỗi ngày: việc giao riêng cho Con nguồn (đang bật, chưa hết hạn) chép thành việc mới giao cho Con đích. Việc riêng cũ của Con đích:
 //     chưa có bài nộp ⇒ xoá; đã có bài nộp ⇒ tắt (giữ lịch sử). Việc chung cả nhà (giao_cho null) không đụng.
+// #965: `giuSaoGio: true` (từ «Thêm con» — Ba Mẹ vừa chọn sao ban đầu + giờ chơi ở form) ⇒ GIỮ giới hạn chơi (gh_*) của Con đích, không tặng sao khởi đầu theo Con nguồn.
 // Sau đó Ba Mẹ vẫn sửa riêng từng Con như bình thường (không còn nối gì giữa hai Con).
 import { newId, one, q, tx } from "./db.ts";
 import { LoiNghiepVu } from "./loi.ts";
@@ -44,7 +45,11 @@ export async function nguonChep(fam: string, den: string) {
 }
 
 /** POST con/:id/chep-tu {tu} — chép luật Con `tu` sang Con `den` (cùng nhà), một giao dịch. → tóm tắt Con đích. */
-export async function chepThietLap(fam: string, den: string, b: { tu?: unknown }, nguoi: string) {
+/** Khoá cấu hình giới hạn chơi (lib/gioi-han-choi.ts › phanGhi) — giữ của Con đích khi `giuSaoGio`. */
+const KHOA_GIO = ["gh_ngay_thuong", "gh_cuoi_tuan", "gh_moi_luot"];
+
+export async function chepThietLap(fam: string, den: string, b: { tu?: unknown; giuSaoGio?: unknown }, nguoi: string) {
+  const giu = b?.giuSaoGio === true;
   const tu = typeof b?.tu === "string" ? b.tu.trim() : "";
   if (!tu) throw new LoiNghiepVu("thieu_con", "Chọn con để chép luật");
   if (tu === den) throw new LoiNghiepVu("cung_con", "Chọn một con khác để chép luật");
@@ -56,7 +61,7 @@ export async function chepThietLap(fam: string, den: string, b: { tu?: unknown }
     await t(`update children d set che_do_chan = coalesce(s.che_do_chan, d.che_do_chan),
                lich = s.lich,
                cau_hinh = (d.cau_hinh - array(select jsonb_object_keys(d.cau_hinh) except select unnest($3::text[]))) || (s.cau_hinh - $3::text[])
-             from children s where d.id = $1 and s.id = $2 and s.family_id = d.family_id`, [den, tu, KHONG_CHEP]);
+             from children s where d.id = $1 and s.id = $2 and s.family_id = d.family_id`, [den, tu, giu ? [...KHONG_CHEP, ...KHOA_GIO] : KHONG_CHEP]);
     // App & web: thay luật lâu dài của Con đích bằng luật của Con nguồn (luật có hạn — duyệt tạm — giữ nguyên).
     // Lấy khoá (nhà, Con đích, mục) như datLuat / xoaLuat — xếp hàng sau lượt xếp / hoàn tác đang chạy; theo thứ tự mục để không khoá chéo
     await t(`select pg_advisory_xact_lock(hashtext('luat-app:' || $1 || ':' || $3 || ':' || muc)) from (
@@ -84,7 +89,7 @@ export async function chepThietLap(fam: string, den: string, b: { tu?: unknown }
     // sao khởi đầu: Con đích chưa được tặng ⇒ tặng bằng số Con nguồn đã được tặng (một lần, như tangSaoKhoiDau)
     const sao = (await t<{ s: number }>(`select coalesce(sum(delta), 0)::int as s from points where child_id = $1 and loai = 'khoi_dau'`, [tu]))[0].s;
     let daTang = 0;
-    if (sao > 0 && !(await t(`select 1 from points where child_id = $1 and loai = 'khoi_dau' limit 1`, [den])).length) {
+    if (!giu && sao > 0 && !(await t(`select 1 from points where child_id = $1 and loai = 'khoi_dau' limit 1`, [den])).length) {
       await ghiDiem(t, den, sao, "khoi_dau", `Ba Mẹ tặng ${sao} sao khởi đầu`, { nguoi });
       daTang = sao;
     }
