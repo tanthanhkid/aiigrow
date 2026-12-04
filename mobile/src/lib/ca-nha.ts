@@ -31,10 +31,10 @@ export const napCaNha = async () => {
   const [toi, g, tv, may, tb, qua] = await Promise.all([
     bm.goi<ToiCaNha>("toi"), bm.goi<GiaDinh>("gia-dinh"), bm.goi<DsThanhVien>("thanh-vien"),
     bm.goi<{ ds: TuanThuMay[] }>("tuan-thu?nhe=1").catch(() => null),
-    bm.goi<{ tat: string[] }>("thong-bao/cai-dat").catch(() => null),
+    bm.goi<{ tat: string[]; tatHieuLuc?: string[] }>("thong-bao/cai-dat").catch(() => null),
     bm.goi<{ ds: { id: string; loai: string; bat: boolean }[] }>("qua").catch(() => null),
   ]);
-  return { toi, g, tv, may: may?.ds ?? null, tatTb: tb?.tat ?? null, soQua: qua ? qua.ds.filter((x) => x.bat).length : null };
+  return { toi, g, tv, may: may?.ds ?? null, tatTb: tb ? tb.tatHieuLuc ?? tb.tat : null, soQua: qua ? qua.ds.filter((x) => x.bat).length : null };
 };
 
 /** «Mẹ Lan» → «L»: chữ cái cuối tên (như Avt). */

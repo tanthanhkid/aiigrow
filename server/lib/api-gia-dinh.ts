@@ -40,7 +40,9 @@ export async function xuLyThongBao(req: Request, bm: BaMe, p: string[]): Promise
     await tb.danhDauDoc(bm.id, Number.isFinite(den.getTime()) && den <= new Date() ? den : new Date());
     return json({ ok: true });
   }
-  if (d === "thong-bao/cai-dat" && get) { const c = await tb.caiDatTb(bm.id); return json({ yenLang: c.yenLang, tat: c.tat }); }
+  if (d === "thong-bao/cai-dat" && get) { const c = await tb.caiDatTb(bm.id);
+    // #970: `tatHieuLuc` chỉ khi khác `tat` (tài khoản cũ tắt công tắc gộp) — app mới hiện theo nó, app cũ bỏ qua
+    return json({ yenLang: c.yenLang, tat: c.tat, ...(c.tatHieuLuc && c.tatHieuLuc.length !== c.tat.length ? { tatHieuLuc: c.tatHieuLuc } : {}) }); }
   if (d === "thong-bao/cai-dat" && post) return json(await tb.luuCaiDatTb(bm.id, await docJson(req)));
   if (d === "thong-bao/push-token" && post) return json(await dangKyPushToken(bm.id, await docJson(req)));
   if (d === "thong-bao/push-token/huy" && post) return json(await huyPushToken(bm.id, await docJson(req)));

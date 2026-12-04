@@ -1,7 +1,7 @@
 // «Ví sao của <Con>» (bàn 17/11 them-1akngbxb@v6 — #263/#264/#266; máy chủ GET con/:id/vi-sao, docs/API.md «Sổ sao 15/11»):
 // thẻ lớn theo cách hiện sao chốt (lib/so-sao): chưa nợ ⇒ thẻ vàng «⭐ 30 sao = 30 phút chơi»; đang nợ ⇒ thẻ cảnh báo «−20 sao · Đang nợ Ba Mẹ 20 sao ·
 // Sao nhiệm vụ trả nợ trước · Tuần này: vay 45 · đã trả 25 sao» (còn sao vay chưa tiêu ⇒ «còn N sao = N phút chơi»). Dải «1 sao = 1 phút chơi app
-// «Tính phút». Hết sao thì con xin Ba Mẹ cho vay.» Quà con đổi bằng sao (chờ trao / còn thiếu). «Sao vào, sao ra, vay và trả»: cho vay «vay 15»,
+// «Tính phút». Hết sao thì con xin Ba Mẹ cho vay.» Quà: #970 chỉ một hàng dẫn về tab Việc & quà (chỗ chính phát quà / trao quà). «Sao vào, sao ra, vay và trả»: cho vay «vay 15»,
 // chơi «Chơi YouTube 20 phút −20 sao», sao kiếm đã trả nợ gộp một dòng «Trả nợ 10 sao · Tự xếp cặp +10 sao». Giữ «± Điều chỉnh» tay (chỉ Ba Mẹ).
 // Máy chủ cũ (chưa có vi-sao) ⇒ dự phòng con/:id/vi.
 import { useState } from "react";
@@ -10,7 +10,6 @@ import { Pressable, View } from "react-native";
 import { bm, type Diem } from "@/lib/api";
 import { KHOI } from "@/lib/clay";
 import { BangTruot, BaoLoi, ChoTai, ChonMot, Chu, Icon3D, M, Man, Nhan, Nut, ONhap, Rob, The, useHoanTac, useLam, useTai } from "@/lib/ui";
-import { MucPhatQua } from "@/lib/phat-qua";
 import { OLomIcon } from "@/lib/ui-viec";
 import { HangViec, quyenToi, TieuMuc, type ChoDuyetMoi } from "@/lib/hang-ngay";
 import { docSoNguyen, loiSoTrongKhoang, soCoDauGo } from "@/lib/so-nguyen";
@@ -87,8 +86,6 @@ export default function ViSao() {
   const [lyDo, setLyDo] = useState("");
   const { lam, loi: loiLam, dangChay, setLoi } = useLam();
   const { bao, noi } = useHoanTac();
-  const [lanTai, setLanTai] = useState(0);   // #947: kéo để tải lại ⇒ mục Phát quà (tự tải riêng) tải lại theo
-  const taiMan = async () => { setLanTai((x) => x + 1); await tai(); };
   if (!d) return <Man lui={{ chu: "Việc & quà" }} tieu="Ví sao"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const s = d.s, sao = s.sao, k = kieuSao(s), no = cauNo(s);
   const kiem = d.bayNgay?.saoKiem ?? d.lich.filter((x) => x.kieu === "kiem" && x.loai !== "tay" && x.loai !== "tang" && d.bay - new Date(x.luc).getTime() < 7 * 86_400_000).reduce((a, x) => a + x.delta, 0);
@@ -102,7 +99,7 @@ export default function ViSao() {
     await tai();
   });
   return (
-    <Man lui={{ chu: "Việc & quà" }} tieu={`Ví sao của ${d.ten}`} noi={noi} tai={taiMan}
+    <Man lui={{ chu: "Việc & quà" }} tieu={`Ví sao của ${d.ten}`} noi={noi} tai={tai}
       phai={d.baMe ? <Pressable onPress={() => setMo(true)} accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center" }}><Nhan chu="± Điều chỉnh" /></Pressable> : undefined}>
       {/* thiết kế .vi: thẻ cao ~164 — «⭐ 30 sao» 50/800 trái; nợ ⇒ nền cảnh báo canhSoft #F0DCC8 chữ canh #983e04; Grow «xong» tràn góc phải dưới */}
       <View style={[{ minHeight: 164, padding: 20, borderRadius: 28, overflow: "hidden" },
@@ -136,9 +133,13 @@ export default function ViSao() {
         {d.baMe ? <View style={{ flex: 1 }}><Nut chu="Tặng sao" rong bam={() => setVayTang("tang")} /></View> : null}
       </View>
 
-      {/* #887 (bàn them-1akngbxb v9) · #947: «Phát quà cho con» + «Đã phát gần đây» (huỷ trong 24 giờ) — lib/phat-qua, dùng chung với tab Việc & quà */}
-      <MucPhatQua key={con} con={con} ten={d.ten} sao={sao} baMe={d.baMe} phieu={d.phieu} traoTaiCho tieu="Phát quà cho con" xong={tai} bao={bao} lanTai={lanTai}
-        phaiTieu={{ chu: d.baMe ? "Sửa quà ›" : "Quà ›", bam: () => router.push({ pathname: "/vi/qua", params: { con, tab: "nha" } }) }} />
+      {/* #970: quà chỉ còn MỘT chỗ chính — tab Việc & quà (phát quà, quà chờ trao, đã phát gần đây); Ví sao chỉ dẫn về đó */}
+      <TieuMuc chu="Quà" />
+      <The>
+        <HangViec dau trai={<OLomIcon ic="qua" />} tieu={`Quà của ${d.ten}`} phu={d.phieu.length ? `${d.phieu.length} quà chờ trao · phát quà ở Việc & quà` : "Phát quà, quà chờ trao ở Việc & quà"}
+          phai={<Chu kieu="rat" co={14} mau={M.lienKet}>Việc & quà ›</Chu>} nhanDoc={`Quà của ${d.ten} ở Việc & quà`}
+          bam={() => router.navigate({ pathname: "/diem-qua", params: { con } } as never)} />
+      </The>
 
       <TieuMuc chu="Sao vào, sao ra, vay và trả" />
       <The>

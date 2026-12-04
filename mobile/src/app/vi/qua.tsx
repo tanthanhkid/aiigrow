@@ -24,7 +24,7 @@ import { quaNha } from "@/lib/qua-nhom";
 const TIEU = "Quà con đổi bằng sao";
 const GOI_Y = ["Đi ăn kem", "Xem phim", "Chọn món tối", "Đi công viên", "Đồ chơi nhỏ"];
 const SO_SAO = [50, 100, 200, 300];
-const ve = () => veHoac("/cai-dat");
+const ve = () => veHoac("/diem-qua");   // #970: chỗ chính của quà là tab Việc & quà
 /** Hình voucher ở tab «Voucher AiiGrow» (thiết kế 473f52w6): AiiCafe ⇒ cốc, Workshop ⇒ máy tính, còn lại theo icQua (sách…). */
 const icVoucher = (m: { hinh?: string | null; loai: string; ten: string }) => (/aiicafe/i.test(m.ten) ? "coc" : /workshop/i.test(m.ten) ? "may_tinh" : icQua(m));
 
