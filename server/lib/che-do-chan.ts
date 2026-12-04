@@ -7,7 +7,7 @@ import { q, one, tx, type Q } from "./db.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { ghiSuKien } from "./nhat-ky.ts";
 import { conCua, type May } from "./gia-dinh.ts";
-import { allowlistHieuLuc, boMucChoCon, chuanMuc, datLuat, khoaSo, type NhomGiaiTri } from "./luat-app.ts";
+import { allowlistHieuLuc, boMucChoCon, chuanMuc, datLuat, khoaDanhSachCon, khoaSo, type NhomGiaiTri } from "./luat-app.ts";
 import { kieuMuc } from "./chinh-sach.ts";
 import { dsBoQua, guiYeuCau } from "./yeu-cau.ts";
 import { gioDiaPhuong } from "./gio.ts";
@@ -84,8 +84,7 @@ type AppVao = { ma?: unknown; ten?: unknown; tinhGio?: unknown; nhom?: unknown }
 /** Cho Con dùng các app (thêm, không bỏ app đã cho): app trong lưới (theo `ma`, hoặc tên trùng tên lưới) ⇒ luật cho mọi định danh của app;
  *  app khác theo TÊN ⇒ khớp ngay với app thật máy của Con đã báo (app_may), chưa thấy thì chờ (app_theo_ten) tới khi máy báo danh sách app.
  *  → { daDat: [{ten, muc[]}], choKhop: [ten] }. */
-/** #948: khoá danh sách của một Con trong giao dịch — thêm / đổi nhóm / bỏ / duyệt lời xin chạy lần lượt (khoá lặp lại trong cùng giao dịch không sao). */
-const khoaDs = (t: Q, fam: string, con: string) => t(`select pg_advisory_xact_lock(hashtext($1))`, [`danh-sach:${fam}:${con}`]);
+const khoaDs = khoaDanhSachCon;   // #948 (luat-app.ts)
 
 export async function datAppChoPhep(fam: string, con: string, ds: unknown, nguoi?: string, t: Q = q, ghi = true) {
   if (!Array.isArray(ds)) throw new LoiNghiepVu("thieu_app", "Gửi danh sách app");
