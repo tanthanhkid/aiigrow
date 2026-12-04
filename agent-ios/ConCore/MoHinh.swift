@@ -248,6 +248,8 @@ public struct ChinhSach: Codable {
   public var sao: SaoCon? = nil
   /// 16/11 (#302): giới hạn ngày + mỗi lượt. Máy chủ cũ / máy chung chưa chọn bé: nil.
   public var gioiHan: GioiHan? = nil
+  /// #981: hạn khoá hiện tại (Policy.khoaHetLuc) — thiếu trường (máy chủ cũ) ⇒ `.khongBiet`; null ⇒ khoá không hạn. Chỉ để ghi «Khoá tới HH:MM».
+  public var khoaHetLuc: HanKhoa = .khongBiet
 }
 
 public struct MucNenTang: Codable {

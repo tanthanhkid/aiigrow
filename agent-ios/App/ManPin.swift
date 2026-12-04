@@ -223,6 +223,7 @@ struct ManBaMeDung: View {
       .theDiu(chinh: true)
       Text("iPhone/iPad: các app vẫn mở bằng màn hình chính của máy — AiiGrow chỉ gỡ khoá tới hạn trên.")
         .font(Diu.chu(13, .semibold)).foregroundColor(Diu.chu3).multilineTextAlignment(.center)
+      TheThongTinMay(dangDung: "ba_me")
     }
   }
 }

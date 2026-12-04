@@ -88,6 +88,18 @@ public struct KeHoach: Codable, Equatable {
   public var webTinhPhut: [String]? = nil
   /// «Theo danh sách»: danh sách trắng — app / web ngoài danh sách không mở.
   public var theoDanhSach: Bool { cheDo == "theo_danh_sach" }
+  // ---- 04/12 (#981 — kế hoạch cũ trong kho không có ⇒ nil ⇒ không ghi hạn khoá / tên máy)
+  /// Tên máy Ba Mẹ đặt (chinhSach.may.ten) — mục «Thông tin máy».
+  public var tenMay: String? = nil
+  /// Hạn «Ba Mẹ khoá» (chinhSach.khoaHetLuc); nil + `bietHanKhoa` = khoá tới khi Ba Mẹ mở.
+  public var khoaHetLuc: Date? = nil
+  /// Máy chủ có gửi `khoaHetLuc` (kể cả null). nil / false = máy chủ cũ ⇒ màn khoá không ghi hạn.
+  public var bietHanKhoa: Bool? = nil
+
+  /// «Khoá tới 22:30» / «Khoá tới 06:30 sáng mai» / «Khoá tới khi Ba Mẹ mở» theo giờ gia đình; nil = không ghi (không biết hạn / hạn đã qua).
+  public func chuKhoaToi(now: Date) -> String? {
+    GioHienThi.khoaToi(het: khoaHetLuc, biet: bietHanKhoa == true, bayGio: now, mui: GioHienThi.mui(tz: tz))
+  }
 
   public init(tz: String, moNgayThuong: [Khung], moCuoiTuan: [Khung], ngu: Khung?, tranPhut: Int, buocPhut: Int,
               webChan: [String], webGiaiTri: [String], khoaNgay: Bool, khoaGiaiTri: Bool, lyDoKhoa: [String], moDen: Date?,
@@ -244,6 +256,12 @@ public enum LapKeHoach {
     kh.cheDo = cs.ungDung.cheDo
     kh.webKhongTinhPhut = webHoc; kh.webTinhPhut = webTinhPhut
     kh.gioiHan = cs.gioiHan
+    kh.tenMay = cs.may.ten
+    switch cs.khoaHetLuc {
+    case .khongBiet: kh.bietHanKhoa = false
+    case .khongHan: kh.bietHanKhoa = true
+    case .den(let d): kh.bietHanKhoa = true; kh.khoaHetLuc = d
+    }
     if let s = cs.sao {
       // sổ sao: phút còn = trần − phút đo tại chỗ (không dùng phút máy chủ cộng, không quỹ ngày)
       kh.sao = s; kh.daDungMayChu = nil; kh.quyNgayPhut = nil; kh.phut10Sao = nil

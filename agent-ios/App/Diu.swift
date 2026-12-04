@@ -368,6 +368,29 @@ struct DongQuanLy: View {
   }
 }
 
+/// #981: «Thông tin máy» — số bản app, tên máy, ai đang dùng (Ba Mẹ / AiiLab hỗ trợ đọc ngay). Chữ chung ConCore › MucThongTinMay.
+/// `dangDung`: con | ba_me | chua.
+struct TheThongTinMay: View {
+  @EnvironmentObject var m: MoHinhApp
+  let dangDung: String
+  var body: some View {
+    let ds = MucThongTinMay.dong(ban: MucThongTinMay.ban(info: Bundle.main.infoDictionary), tenMay: m.keHoach?.tenMay, tenBe: m.tenCon, nguoiDung: dangDung)
+    VStack(alignment: .leading, spacing: 8) {
+      HStack(spacing: 8) { Anh(ten: "ic_banhrang", co: 24); Text(MucThongTinMay.tieu).font(Diu.t1).foregroundColor(Diu.chu) }
+      ForEach(ds, id: \.nhan) { d in
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+          Text(d.nhan).font(Diu.t2).foregroundColor(Diu.chu2)
+          Spacer(minLength: 8)
+          Text(d.giaTri).font(Diu.chu(15, .heavy)).foregroundColor(Diu.chu).multilineTextAlignment(.trailing).textSelection(.enabled)
+        }
+        .accessibilityElement(children: .combine)
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .theDiu(dem: 14)
+  }
+}
+
 /// Nhãn nhỏ có viền (trạng thái «⏳ Chờ duyệt», «Mất mạng»…).
 struct NhanNho: View {
   let chu: String

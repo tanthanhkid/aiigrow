@@ -33,6 +33,7 @@ struct ManHomNay: View {
         Button("Lọc web gia đình (DNS)") { m.manPhu = .dns }
         if m.uyQuyen != "approved" { Button("Cấp quyền Thời gian sử dụng") { m.moQuyen = true } }
       } label: { Text("Dành cho Ba Mẹ ›").font(Diu.chu(14, .heavy)).foregroundColor(Diu.chu3).frame(minHeight: 44) }
+      TheThongTinMay(dangDung: "con")
       DongQuanLy(ten: m.tenCon)
     }
   }
@@ -208,6 +209,8 @@ struct TheKhoa: View {
       case .khoaNgay:
         Anh(ten: "rob_nghi", co: 120)
         Text("Ba Mẹ đang khoá máy").font(Diu.tieuDe).foregroundColor(Diu.chu)
+        // #981: «Khoá tới 06:30 sáng mai» / «Khoá tới khi Ba Mẹ mở» (khoaHetLuc, giờ gia đình); không biết hạn ⇒ không ghi
+        if let toi = m.keHoach?.chuKhoaToi(now: Date()) { Text(toi).font(Diu.t1).foregroundColor(Diu.xanhDam).multilineTextAlignment(.center) }
         Text("Đọc sách hoặc ra ngoài chơi nhé!").font(Diu.phu).foregroundColor(Diu.chu2)
       case .gioHoc:
         Anh(ten: "rob_hoc", co: 120)
@@ -453,6 +456,8 @@ struct ManTin: View {
   @EnvironmentObject var m: MoHinhApp
   @State var daGui: Set<String> = []
   let nhanh = ["Dạ, con làm ngay!", "Con cảm ơn Ba Mẹ", "Con yêu Ba Mẹ"]
+  /// #981: giờ tin nhắn theo giờ gia đình (`tz` của chính sách; chưa có ⇒ giờ máy) — «20:15» / «Hôm qua 20:15» / «02/12 08:30».
+  var mui: TimeZone? { GioHienThi.mui(tz: m.keHoach?.tz) }
   var body: some View {
     KhungMan {
       DauMan(tieuDe: "Tin nhắn")
@@ -462,7 +467,7 @@ struct ManTin: View {
             AvatarBe(ten: "Ba Mẹ", co: 36)
             VStack(alignment: .leading, spacing: 0) {
               Text("Ba Mẹ").font(Diu.t1).foregroundColor(Diu.chu)
-              if let l = lk.luc.flatMap(NgayISO.doc) { Text(l.gioPhut).font(Diu.t2).foregroundColor(Diu.chu3) }
+              if let l = GioHienThi.tin(iso: lk.luc, bayGio: Date(), mui: mui) { Text(l).font(Diu.t2).foregroundColor(Diu.chu3) }
             }
           }
           Text("«\(lk.noiDung)»").font(Diu.chu(17, .bold)).foregroundColor(Diu.chu)
@@ -478,7 +483,7 @@ struct ManTin: View {
         .theDiu()
       }
       ForEach(m.tin.filter { $0.loai != "loi_khen" }) { t in
-        HangDs(icon: Self.icon(t.loai), t1: t.tieu, t2: [t.noi, t.luc.flatMap(NgayISO.doc)?.gioPhut].compactMap { $0 }.joined(separator: " · ")).theDiu(dem: 12)
+        HangDs(icon: Self.icon(t.loai), t1: t.tieu, t2: [t.noi, GioHienThi.tin(iso: t.luc, bayGio: Date(), mui: mui)].compactMap { $0 }.joined(separator: " · ")).theDiu(dem: 12)
       }
       if (m.tq?.loiKhen ?? []).isEmpty && m.tin.isEmpty {
         Anh(ten: "rob_cho", co: 110).padding(.top, 24)
