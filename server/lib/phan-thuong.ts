@@ -362,8 +362,10 @@ export async function viQua(con: string) {
       `select id, ten, loai, diem, trang_thai, created_at from redemptions where child_id = $1 and trang_thai = 'giu' order by created_at desc`, [con]),
     // quà Ba Mẹ từ chối / huỷ trong 14 ngày gần đây (quà bị xoá khỏi bảng giá ⇒ reward_id null ⇒ không tính là từ chối) — con thấy «Ba Mẹ đã từ chối · hoàn N sao»
     // #947 `ba_me_phat` = lần «Phát quà» Ba Mẹ đã huỷ ⇒ con thấy «Ba Mẹ đã huỷ quà», không phải «đã từ chối»
-    daTuChoi: await q<{ id: string; ten: string; loai: string; diem: number; xu_ly_luc: Date; ba_me_phat: boolean }>(
-      `select id, ten, loai, diem, xu_ly_luc, ba_me_phat from redemptions where child_id = $1 and trang_thai = 'huy' and reward_id is not null and xu_ly_luc > now() - interval '14 days' order by xu_ly_luc desc limit 5`, [con]),
+    //   `hoan` = sao thật về ví (giá quà − phần ứng Ba Mẹ đã gỡ lại khi huỷ)
+    daTuChoi: (await q<{ id: string; ten: string; loai: string; diem: number; xu_ly_luc: Date; ba_me_phat: boolean; ung_sao: number }>(
+      `select id, ten, loai, diem, xu_ly_luc, ba_me_phat, ung_sao from redemptions where child_id = $1 and trang_thai = 'huy' and reward_id is not null and xu_ly_luc > now() - interval '14 days' order by xu_ly_luc desc limit 5`, [con]))
+      .map(({ ung_sao, ...x }) => ({ ...x, hoan: Math.max(0, x.diem - (Number(ung_sao) || 0)) })),
   };
 }
 

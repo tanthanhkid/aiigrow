@@ -90,16 +90,27 @@ test("con đã trả bớt phần ứng ⇒ huyDuoc false (khớp huyPhieu da_ti
   assert.equal((await pt.daPhat(b.con, sau(1)))[0].huyDuoc, false);
 });
 
-test("máy Con: huỷ lần «Phát quà» ⇒ tin «Ba Mẹ đã huỷ quà», ví ghi «đã huỷ»; từ chối phiếu con đổi vẫn là «đã từ chối»", async () => {
+test("máy Con: huỷ lần «Phát quà» ⇒ tin «Ba Mẹ đã huỷ quà», ví ghi «đã huỷ»; từ chối phiếu con đổi vẫn là «đã từ chối»", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW });
   const { tinCho } = await import("./hoc-vien.ts");
   const { fam, bm, con, kem } = await nha(500);
-  const luc = new Date();   // tin máy Con lọc theo giờ máy chủ ghi sự kiện ⇒ phát / huỷ cùng một mốc, còn trong hạn 24 giờ
-  const r = await pt.phatQua(fam, kem, con, bm, luc);
-  await pt.huyPhieu(fam, r.phieu, bm, luc);
-  const doi = await pt.doiQua(con, kem, luc);
-  await pt.huyPhieu(fam, doi.phieu, bm, luc);
+  const r = await pt.phatQua(fam, kem, con, bm, NOW);
+  await pt.huyPhieu(fam, r.phieu, bm, sau(1));
+  const doi = await pt.doiQua(con, kem, sau(1));
+  await pt.huyPhieu(fam, doi.phieu, bm, sau(1));
   const tin = (await tinCho(con)).ds.filter((x) => x.loai === "huy_qua").map((x) => x.tieu).sort();
   assert.deepEqual(tin, ["Ba Mẹ đã huỷ quà · đã hoàn 100 sao", "Ba Mẹ đã từ chối · đã hoàn 100 sao"]);
   const vq = (await pt.viQua(con)).daTuChoi;
-  assert.deepEqual(vq.map((x) => [x.id, x.ba_me_phat]).sort(), [[doi.phieu, false], [r.phieu, true]].sort());
+  assert.deepEqual(vq.map((x) => [x.id, x.ba_me_phat, x.hoan]).sort(), [[doi.phieu, false, 100], [r.phieu, true, 100]].sort());
+});
+
+test("huỷ lần «Phát quà · ứng 20» ⇒ máy Con báo hoàn đúng 80 sao về ví (không phải 100)", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW });
+  const { tinCho } = await import("./hoc-vien.ts");
+  const { fam, bm, con, kem } = await nha(80);
+  const r = await pt.phatQua(fam, kem, con, bm, NOW);
+  await pt.huyPhieu(fam, r.phieu, bm, sau(1));
+  assert.equal(await v.soDu(con), 80);
+  assert.deepEqual((await tinCho(con)).ds.filter((x) => x.loai === "huy_qua").map((x) => x.tieu), ["Ba Mẹ đã huỷ quà · đã hoàn 80 sao"]);
+  assert.deepEqual((await pt.viQua(con)).daTuChoi.map((x) => x.hoan), [80]);
 });

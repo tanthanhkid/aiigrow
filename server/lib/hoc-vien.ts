@@ -133,7 +133,9 @@ export async function tinCho(con: string, sau?: Date | null, may?: string | null
       case "xac_nhan_qua": them("Ba Mẹ đã trao quà!", d.phut ? `${s(d.ten)} · +${s(d.phut)} phút` : s(d.ten)); break;
       // #757: Ba Mẹ từ chối phiếu đang chờ trao ⇒ «Ba Mẹ đã từ chối · đã hoàn 50 sao»; quà bị xoá khỏi bảng giá (ly_do xoa_qua) ⇒ câu riêng
       case "huy_qua": {
-        const hoan = Number(d.hoan) > 0 ? ` · đã hoàn ${s(d.hoan)} sao` : "";
+        // sao thật về ví = giá quà − phần ứng đã gỡ (go_vay, phiếu «Phát quà · ứng N») — không báo «hoàn 100» khi con chỉ được lại 80
+        const soHoan = Number(d.hoan) - (Number(d.go_vay) || 0);
+        const hoan = soHoan > 0 ? ` · đã hoàn ${soHoan} sao` : "";
         // #947: Ba Mẹ huỷ lần «Phát quà» (ly_do huy_phat) ⇒ «Ba Mẹ đã huỷ quà · đã hoàn N sao»
         them(d.ly_do === "xoa_qua" ? `Quà không còn trong danh sách${hoan}` : d.ly_do === "huy_phat" ? `Ba Mẹ đã huỷ quà${hoan}` : `Ba Mẹ đã từ chối${hoan}`, `«${s(d.ten)}»`);
         break;
