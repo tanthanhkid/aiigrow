@@ -29,7 +29,8 @@ type ThongBao = {
   id: string; nhom: NhomTb; muc: MucTb; tieu: string; phu: string; luc: string; con: string | null; den: string; so: number;
   moi: boolean; day: boolean; imLang: boolean;
 };
-type CaiDatTb = { yenLang: { bat: boolean; tu: string; den: string }; tat: NhomTb[] };
+// `tat` = đúng như đã lưu (app cũ đọc / ghi lại nguyên); `tatHieuLuc` (#970) = nhóm thực sự tắt khi quyết định đẩy (có thể thêm `xin_app`, xem tachXinApp)
+type CaiDatTb = { yenLang: { bat: boolean; tu: string; den: string }; tat: NhomTb[]; tatHieuLuc?: NhomTb[] };
 const YEN_LANG_MD = { bat: false, tu: "22:00", den: "06:30" };
 
 const LOAI_SU_KIEN = ["nop_nhiem_vu", "gui_yeu_cau", "doi_qua", "dung_voucher", "nap_quy", "huy_hieu", "tu_duyet_nhiem_vu",
@@ -46,11 +47,13 @@ export async function caiDatTb(parent: string): Promise<CaiDatTb & { docDen: Dat
   return {
     docDen: r?.doc_den ?? null,
     yenLang: { bat: y.bat === true, tu: GIO.test(String(y.tu)) ? String(y.tu) : YEN_LANG_MD.tu, den: GIO.test(String(y.den)) ? String(y.den) : YEN_LANG_MD.den },
-    tat: tachXinApp(r?.tat ?? [], (y as Record<string, unknown>).tachXinApp === true),
+    tat: tachXinApp(r?.tat ?? [], true),
+    tatHieuLuc: tachXinApp(r?.tat ?? [], (y as Record<string, unknown>).tachXinApp === true),
   };
 }
 
-/** #970: danh sách nhóm tắt đã lọc; bản ghi lưu TRƯỚC khi tách `xin_app` (chưa có cờ `tachXinApp`) mà tắt `yeu_cau` ⇒ coi như tắt cả `xin_app`. Thuần, test được. */
+/** #970: danh sách nhóm tắt đã lọc; bản ghi lưu TRƯỚC khi tách `xin_app` (chưa có cờ `tachXinApp`) mà tắt `yeu_cau` ⇒ coi như tắt cả `xin_app`.
+ *  Chỉ áp vào `tatHieuLuc`, KHÔNG trả trong `tat`: app cũ (một công tắc gộp) bật lại `yeu_cau` ⇒ ghi `tat` không có `yeu_cau` ⇒ cả hai cùng bật lại. Thuần, test được. */
 export function tachXinApp(tat: readonly string[], daTach: boolean): NhomTb[] {
   const ds = tat.filter((x): x is NhomTb => (NHOM_TB as readonly string[]).includes(x));
   return !daTach && ds.includes("yeu_cau") && !ds.includes("xin_app") ? [...ds, "xin_app"] : ds;
@@ -66,7 +69,7 @@ export async function luuCaiDatTb(parent: string, b: { yenLang?: unknown; tat?: 
   };
   if (!GIO.test(yenLang.tu) || !GIO.test(yenLang.den) || yenLang.tu === yenLang.den)
     throw new LoiNghiepVu("gio_sai", "Giờ yên lặng cần dạng 22:00 – 06:30, giờ bắt đầu khác giờ kết thúc");
-  const tat = b.tat === undefined ? cu.tat : (Array.isArray(b.tat) ? b.tat : []).map(String).filter((x): x is NhomTb => (NHOM_TB as readonly string[]).includes(x));
+  const tat = b.tat === undefined ? cu.tatHieuLuc ?? cu.tat : (Array.isArray(b.tat) ? b.tat : []).map(String).filter((x): x is NhomTb => (NHOM_TB as readonly string[]).includes(x));
   await q(`insert into ba_me_tb(parent_id, yen_lang, tat) values ($1, $2::text::jsonb, $3::text::jsonb)
            on conflict (parent_id) do update set yen_lang = excluded.yen_lang, tat = excluded.tat, updated_at = now()`,
     [parent, JSON.stringify({ ...yenLang, tachXinApp: true }), JSON.stringify([...new Set(tat)])]);   // cờ: đã lưu sau khi tách `xin_app`
@@ -83,7 +86,7 @@ export async function danhDauDoc(parent: string, den = new Date()) {
 /** Có đẩy (push) dòng này không: nhóm bị tắt hoặc đang giờ yên lặng ⇒ không, TRỪ cảnh báo nghiêm trọng. Thuần, test được. */
 export function quyetDinhDay(muc: MucTb, nhom: NhomTb, luc: Date, cd: CaiDatTb, tz: string) {
   if (muc === "nghiem_trong") return { day: true, imLang: false };
-  if (cd.tat.includes(nhom)) return { day: false, imLang: false };
+  if ((cd.tatHieuLuc ?? cd.tat).includes(nhom)) return { day: false, imLang: false };
   const imLang = cd.yenLang.bat && trongKhung(gioDiaPhuong(luc, tz).phut, cd.yenLang);
   return { day: !imLang, imLang };
 }

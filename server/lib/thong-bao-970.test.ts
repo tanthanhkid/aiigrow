@@ -57,11 +57,28 @@ test("#970: tài khoản cũ đã tắt «Con xin vay sao» (công tắc gộp) 
   // bản ghi kiểu cũ: chưa có cờ tachXinApp
   await q(`insert into ba_me_tb(parent_id, yen_lang, tat) values ($1, '{"bat":false,"tu":"22:00","den":"06:30"}'::jsonb, '["yeu_cau"]'::jsonb)
            on conflict (parent_id) do update set yen_lang = excluded.yen_lang, tat = excluded.tat`, [me.id]);
-  assert.deepEqual((await m("thong-bao/cai-dat", { tok: me.tok })).body.tat, ["yeu_cau", "xin_app"]);
-  // Ba bật lại riêng «xin thêm app / web» ⇒ giữ đúng như vậy
+  // `tat` giữ nguyên như đã lưu (app cũ), `tatHieuLuc` có thêm xin_app (app mới hiện theo) và áp khi quyết định đẩy
+  assert.deepEqual((await m("thong-bao/cai-dat", { tok: me.tok })).body, { yenLang: { bat: false, tu: "22:00", den: "06:30" }, tat: ["yeu_cau"], tatHieuLuc: ["yeu_cau", "xin_app"] });
+  const cd = await tb.caiDatTb(me.id);
+  const luc = new Date("2026-12-04T05:00:00Z");
+  assert.equal(tb.quyetDinhDay("thong_tin", "xin_app", luc, cd, "Asia/Ho_Chi_Minh").day, false);
+  // Ba bật lại riêng «xin thêm app / web» (app mới) ⇒ giữ đúng như vậy
   assert.deepEqual((await m("thong-bao/cai-dat", { tok: me.tok, body: { tat: ["yeu_cau"] } })).body.tat, ["yeu_cau"]);
-  assert.deepEqual((await m("thong-bao/cai-dat", { tok: me.tok })).body.tat, ["yeu_cau"]);
+  assert.deepEqual((await m("thong-bao/cai-dat", { tok: me.tok })).body, { yenLang: { bat: false, tu: "22:00", den: "06:30" }, tat: ["yeu_cau"] });
+  assert.equal(tb.quyetDinhDay("thong_tin", "xin_app", luc, await tb.caiDatTb(me.id), "Asia/Ho_Chi_Minh").day, true);
   assert.deepEqual(tb.tachXinApp(["yeu_cau", "la"], false), ["yeu_cau", "xin_app"]);
+});
+
+test("#970: app cũ (một công tắc gộp) bật lại «Con xin vay sao» ⇒ cả xin vay lẫn xin app / web cùng bật lại, không tắt ngầm xin_app", async () => {
+  const me = await dangKy("Mẹ App Cũ");
+  await q(`insert into ba_me_tb(parent_id, yen_lang, tat) values ($1, '{"bat":false,"tu":"22:00","den":"06:30"}'::jsonb, '["yeu_cau"]'::jsonb)
+           on conflict (parent_id) do update set yen_lang = excluded.yen_lang, tat = excluded.tat`, [me.id]);
+  const doc = (await m("thong-bao/cai-dat", { tok: me.tok })).body;
+  await m("thong-bao/cai-dat", { tok: me.tok, body: { yenLang: doc.yenLang, tat: doc.tat.filter((x: string) => x !== "yeu_cau") } });   // app cũ chỉ biết `tat`
+  const cd = await tb.caiDatTb(me.id), luc = new Date("2026-12-04T05:00:00Z");
+  assert.deepEqual(cd.tatHieuLuc, []);
+  assert.equal(tb.quyetDinhDay("thong_tin", "xin_app", luc, cd, "Asia/Ho_Chi_Minh").day, true);
+  assert.equal(tb.quyetDinhDay("thong_tin", "yeu_cau", luc, cd, "Asia/Ho_Chi_Minh").day, true);
   assert.deepEqual(tb.tachXinApp(["yeu_cau"], true), ["yeu_cau"]);
 });
 

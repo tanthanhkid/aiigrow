@@ -33,7 +33,11 @@ const PHUT_CHON = [0, 15, 30, 45].map((p) => ({ gia: p, chu: `:${String(p).padSt
 const hai = (n: number) => String(n).padStart(2, "0");
 
 export default function CaiDatThongBao() {
-  const { d, loi, matMang, tai, setD } = useTai(() => bm.goi<CaiDat>("thong-bao/cai-dat"));
+  const { d, loi, matMang, tai, setD } = useTai(async () => {
+    // #970: tài khoản cũ tắt công tắc gộp ⇒ máy chủ trả thêm `tatHieuLuc` (gồm `xin_app`) — hiện và ghi theo nó
+    const r = await bm.goi<CaiDat & { tatHieuLuc?: string[] }>("thong-bao/cai-dat");
+    return { yenLang: r.yenLang, tat: r.tatHieuLuc ?? r.tat };
+  });
   const { lam, loi: loiLam, dangChay } = useLam();
   const { bao, noi } = useHoanTac();
   const [sua, setSua] = useState<"tu" | "den" | null>(null);   // đang chọn giờ bắt đầu / kết thúc
