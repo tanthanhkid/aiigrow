@@ -79,6 +79,16 @@ public class HopMotAppTests
     }
 
     [Fact]
+    public void ChanSangChuaThem_CungApp_GiuTrangThaiLucMo()
+    {
+        // hộp chặn mở khi Paint chưa có trong danh sách; Ba Mẹ từ chối rồi thêm ngay trước khi khay kịp thấy loại «chưa thêm» ⇒ hộp vẫn đóng
+        var t = HopMotApp.TheoDoi(null, LoaiHopApp.Chan, "mspaint.exe", Mo, Mo);
+        Assert.True(HopMotApp.ConDung(LoaiHopApp.Chan, t, false, false, Mo.AddSeconds(3)));
+        t = HopMotApp.TheoDoi(t, LoaiHopApp.ChuaThem, "mspaint.exe", Mo, Mo.AddSeconds(6));
+        Assert.False(HopMotApp.ConDung(LoaiHopApp.ChuaThem, t, true, false, Mo.AddSeconds(6)));
+    }
+
+    [Fact]
     public void ChuaThem_BaMeThemSauDo_HopTuDong()
     {
         var t = new TheoDoiHopApp(Mo);

@@ -101,7 +101,10 @@ public static class HopMotApp
     {
         var k = Khoa(muc);
         if (cu == null) return new TheoDoiHopApp(lucGan, loai, k);
-        return cu.Loai == loai && cu.Khoa == k ? cu : new TheoDoiHopApp(bay, loai, k);
+        if (cu.Khoa != k) return new TheoDoiHopApp(bay, loai, k);
+        if (cu.Loai == loai) return cu;
+        // cùng app, chỉ đổi loại: «lúc mở app có trong danh sách không» vẫn là của lần mở hộp (Ba Mẹ từ chối rồi thêm ngay ⇒ hộp «chưa thêm» vẫn đóng)
+        return new TheoDoiHopApp(bay, loai, k) { TrongDsLucDau = cu.TrongDsLucDau };
     }
 
     /// <summary>Mỗi app một hộp: các hộp cùng khoá ⇒ giữ hộp gắn app MỚI NHẤT, trả về những hộp cần đóng. Hộp chưa gắn app (khoá trống) không tính.</summary>
