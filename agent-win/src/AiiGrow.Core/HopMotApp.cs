@@ -20,9 +20,13 @@ public enum LoaiHopApp
 /// <summary>#963: điều khay quan sát được về một hộp qua các lượt hỏi dịch vụ (mỗi hộp một bản).</summary>
 public sealed class TheoDoiHopApp
 {
-    public TheoDoiHopApp(DateTimeOffset mo) => Mo = mo;
-    /// <summary>Lúc hộp gắn với app (mở hộp / hộp chọn vừa gửi lời xin cho app).</summary>
+    public TheoDoiHopApp(DateTimeOffset mo, LoaiHopApp loai = LoaiHopApp.Khac, string khoa = "") { Mo = mo; Loai = loai; Khoa = khoa; }
+    /// <summary>Lúc hộp vào trạng thái đang xét (mở hộp / gắn app / chuyển loại — vd «đang chờ» sang «đã thêm»).</summary>
     public DateTimeOffset Mo { get; }
+    /// <summary>Loại hộp lúc tạo bản ghi — loại đổi ⇒ bản ghi mới.</summary>
+    public LoaiHopApp Loai { get; }
+    /// <summary>Khoá app lúc tạo bản ghi — hộp chọn đổi sang app khác ⇒ bản ghi mới.</summary>
+    public string Khoa { get; }
     /// <summary>Lần xét đầu tiên: app có trong danh sách của con không (null = chưa xét lần nào).</summary>
     public bool? TrongDsLucDau { get; set; }
     /// <summary>Đã từng thấy app trong danh sách của con lúc hộp còn mở.</summary>
@@ -88,6 +92,16 @@ public static class HopMotApp
             default:
                 return true;
         }
+    }
+
+    /// <summary>Bản ghi theo dõi cho lượt này: giữ bản cũ nếu hộp vẫn cùng loại và cùng app; khác ⇒ bản mới. Bản đầu tiên tính từ lúc gắn app
+    /// (<paramref name="lucGan"/>); đổi loại / đổi app tính từ <paramref name="bay"/> — hộp «đang chờ» 3 phút rồi sang «đã thêm» vẫn được chờ đồng bộ đủ
+    /// <see cref="ChoDongBo"/>, cờ «đã thấy trong danh sách» của app trước không dính sang app sau.</summary>
+    public static TheoDoiHopApp TheoDoi(TheoDoiHopApp? cu, LoaiHopApp loai, string? muc, DateTimeOffset lucGan, DateTimeOffset bay)
+    {
+        var k = Khoa(muc);
+        if (cu == null) return new TheoDoiHopApp(lucGan, loai, k);
+        return cu.Loai == loai && cu.Khoa == k ? cu : new TheoDoiHopApp(bay, loai, k);
     }
 
     /// <summary>Mỗi app một hộp: các hộp cùng khoá ⇒ giữ hộp gắn app MỚI NHẤT, trả về những hộp cần đóng. Hộp chưa gắn app (khoá trống) không tính.</summary>

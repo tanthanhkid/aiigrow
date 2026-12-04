@@ -1199,7 +1199,8 @@ internal sealed class TrayContext : ApplicationContext
         var dong = new List<IHopApp>();
         foreach (var h in hop)
         {
-            if (!_theoDoiHop.TryGetValue(h, out var t)) _theoDoiHop[h] = t = new TheoDoiHopApp(h.LucGanMuc);
+            TheoDoiHopApp t;
+            _theoDoiHop[h] = t = HopMotApp.TheoDoi(_theoDoiHop.GetValueOrDefault(h), h.LoaiHop, h.MucHop, h.LucGanMuc, bay);
             var trong = HopMotApp.TrongDs(h.MucHop, h.WebHop, _state.AppDuocPhep, _state.AppTinhPhut, _state.WebCho, _state.WebChan);
             if (!HopMotApp.ConDung(h.LoaiHop, t, trong, khongChan, bay)) dong.Add(h);
         }

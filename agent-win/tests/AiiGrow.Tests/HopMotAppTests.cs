@@ -52,6 +52,33 @@ public class HopMotAppTests
     }
 
     [Fact]
+    public void ChoRoiSangDaThem_ChoDongBoTinhTuLucDoiLoai()
+    {
+        // hộp mở lúc Mo đang chờ Ba Mẹ; 3 phút sau Ba Mẹ duyệt ⇒ hộp sang «đã thêm», luật mới chưa về: chưa được đóng ngay
+        var t = HopMotApp.TheoDoi(null, LoaiHopApp.Cho, "mspaint.exe", Mo, Mo.AddSeconds(3));
+        Assert.True(HopMotApp.ConDung(LoaiHopApp.Cho, t, false, false, Mo.AddSeconds(3)));
+        var doi = Mo.AddMinutes(3);
+        t = HopMotApp.TheoDoi(t, LoaiHopApp.DaThem, "mspaint.exe", Mo, doi);
+        Assert.Equal(doi, t.Mo);
+        Assert.True(HopMotApp.ConDung(LoaiHopApp.DaThem, t, false, false, doi.AddSeconds(3)));
+        Assert.True(HopMotApp.ConDung(LoaiHopApp.DaThem, t, false, false, doi.AddSeconds(30)));
+        Assert.False(HopMotApp.ConDung(LoaiHopApp.DaThem, t, false, false, doi + HopMotApp.ChoDongBo));
+    }
+
+    [Fact]
+    public void TheoDoi_CungLoaiCungApp_GiuBanCu_DoiAppThiBanMoi()
+    {
+        var t = HopMotApp.TheoDoi(null, LoaiHopApp.DaThem, "mspaint.exe", Mo, Mo);
+        Assert.True(HopMotApp.ConDung(LoaiHopApp.DaThem, t, true, false, Mo.AddSeconds(3)));
+        Assert.Same(t, HopMotApp.TheoDoi(t, LoaiHopApp.DaThem, "MSPaint", Mo, Mo.AddSeconds(6)));
+        // hộp chọn đổi sang app khác: cờ «đã thấy trong danh sách» của Paint không dính sang PowerShell
+        var moi = HopMotApp.TheoDoi(t, LoaiHopApp.DaThem, "powershell.exe", Mo, Mo.AddSeconds(9));
+        Assert.NotSame(t, moi);
+        Assert.False(moi.DaThayTrongDs);
+        Assert.True(HopMotApp.ConDung(LoaiHopApp.DaThem, moi, false, false, Mo.AddSeconds(12)));
+    }
+
+    [Fact]
     public void ChuaThem_BaMeThemSauDo_HopTuDong()
     {
         var t = new TheoDoiHopApp(Mo);
