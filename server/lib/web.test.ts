@@ -38,6 +38,9 @@ test("tên miền sạch: bỏ www, chữ thường, từ chối IP / localhost 
   assert.equal(web.tenMienSach("WWW.GameK.vn"), "gamek.vn");
   assert.equal(web.tenMienSach("https://m.youtube.com/watch?v=1"), "m.youtube.com");
   for (const x of ["localhost", "192.168.1.1", "", "a b.com", "http://", "x"]) assert.equal(web.tenMienSach(x), null, x);
+  // #964: địa chỉ mạng nội bộ (modem, máy in, máy trong nhà) không phải trang web
+  for (const x of ["router.local", "nas.lan", "modem.home", "printer.internal", "app.localhost", "1.168.192.in-addr.arpa", "10.0.0.1"]) assert.equal(web.tenMienSach(x), null, x);
+  assert.equal(web.tenMienSach("vuihoc.vn"), "vuihoc.vn");
 });
 
 test("agent gửi lịch sử web: lưu tổng theo ngày, gửi lại không cộng đôi, bỏ dòng sai / ngày quá cũ", async () => {

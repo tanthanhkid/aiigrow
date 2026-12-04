@@ -6,7 +6,7 @@ import { coTacTu } from "./chuyen-doi.ts";
 import { newId, one, q, tx, type Q } from "./db.ts";
 import { sha, taoToken } from "./auth.ts";
 import { LoiNghiepVu } from "./loi.ts";
-import { maHoaPin } from "./pin-ma.ts";
+import { LOI_PIN_DE_DOAN, maHoaPin, pinDeDoan } from "./pin-ma.ts";
 import { canhBao, ghiSuKien } from "./nhat-ky.ts";
 import { saoChepCaiDat } from "./ghep-may.ts";
 import { coNoi, conChoMayMoi, datConMay, ghiNoi, idConMay, kiemConNha, laMotCon, loiMotCon, noiConMoiVaoMayChung } from "./may-nhieu-con.ts";
@@ -176,6 +176,7 @@ function pinVao(v: unknown): string | null {
   if (v === undefined || v === null || v === "") return null;
   const s = String(v).trim();
   if (!/^\d{4}$/.test(s)) throw new LoiNghiepVu("pin_sai_dang", "PIN gồm đúng 4 chữ số");
+  if (pinDeDoan(s)) throw new LoiNghiepVu("pin_de_doan", LOI_PIN_DE_DOAN);
   return s;
 }
 

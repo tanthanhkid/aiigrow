@@ -71,16 +71,16 @@ test("#961 việc: đổi tên ⇒ «đổi tên việc «A» thành «B»»; đ
 
 test("#961 quà: tự đặt quà, thêm từ thư viện, xoá quà — mỗi việc một dòng có tên người làm", async () => {
   const { fam, bm, ba, con } = await nha();
-  const id = await qb.taoQuaRieng(fam, { ten: "Đi ăn kem", loai: "qua", sao: 25, apCho: [con] }, bm);
+  const id = await qb.taoQuaRieng(fam, { ten: "Đi ăn kem dâu", loai: "qua", sao: 25, apCho: [con] }, bm);
   await qb.themTuThuVien(fam, { mau: ["sach_aiilab"], con }, ba);
   await qb.xoaQua(fam, id, ba);
   const ds = await dong(fam);
-  const tao = ds.find((x) => x.tieu === "Mẹ Lan thêm quà «Đi ăn kem»");
+  const tao = ds.find((x) => x.tieu === "Mẹ Lan thêm quà «Đi ăn kem dâu»");
   assert.ok(tao, JSON.stringify(ds.map((x) => x.tieu)));
   assert.match(tao.phu, /Máy ảo · 25 sao$/);
   assert.ok(ds.some((x) => x.tieu === "Ba Hùng thêm quà «Sách AiiLab con chọn»"));
-  assert.ok(ds.some((x) => x.tieu === "Ba Hùng xoá quà «Đi ăn kem»"));
-  assert.ok((await nhatKyCaNha(fam, { con })).ds.some((x) => x.tieu === "Ba Hùng xoá quà «Đi ăn kem»"), "quà riêng một Con ⇒ lọc theo Con vẫn thấy");
+  assert.ok(ds.some((x) => x.tieu === "Ba Hùng xoá quà «Đi ăn kem dâu»"));
+  assert.ok((await nhatKyCaNha(fam, { con })).ds.some((x) => x.tieu === "Ba Hùng xoá quà «Đi ăn kem dâu»"), "quà riêng một Con ⇒ lọc theo Con vẫn thấy");
   assert.equal(cauSuKien("them_qua", { so: 3, ten: ["a", "b", "c"] }, "Mẹ Lan")?.tieu, "Mẹ Lan thêm 3 quà");
 });
 

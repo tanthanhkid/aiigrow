@@ -7,6 +7,7 @@ import { View } from "react-native";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { bm, type ConChiTiet, type ThongKeWeb } from "@/lib/api";
 import { themVaoDs } from "@/lib/app-web";
+import { tenMien as tenMienDung } from "@/lib/lan-dau-ds";
 import { bamChonThem, chuNutThem, datNhomThem, KetQuaThem, type ChonThem, type MucThem } from "@/lib/ds-chung";
 import { OTim, icCuaApp, veHoac } from "@/lib/ui-bm3";
 import { BaoLoi, ChoTai, Man, Nut, useLam, useTai } from "@/lib/ui";
@@ -25,7 +26,8 @@ const HO: Record<string, { ten: string; mien: [string, string][]; tuoi?: number 
   netflix: { ten: "Netflix", mien: [["netflix.com", "Phim Netflix"], ["nflxvideo.net", "Phát phim Netflix"]] },
 };
 const tenMien = (t: string) => t.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split(/[/?#\s]/)[0];
-const hopLe = (m: string) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(m);
+/** #964: tên miền thật (cùng luật máy chủ) — địa chỉ IP (192.168.1.1), router.local… không đề xuất. */
+const hopLe = (m: string) => tenMienDung(m) === m;
 /** «m.tiktok.com» ⇒ «tiktok»: nhãn đứng trước đuôi (bỏ đuôi 2 tầng .com.vn). */
 const goc = (m: string) => { const p = m.split("."); const bo = p.length > 2 && p[p.length - 2].length <= 3 ? 2 : 1; return p[p.length - 1 - bo] ?? p[0]; };
 type Trang = { muc: string; phu: string };
@@ -55,6 +57,8 @@ function ThemWebCon({ con }: { con: string }) {
   if (!d) return <Man lui={{ chu: "", bam: ve }} tieu="Thêm web"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
 
   const muc = tenMien(go);
+  // #964: địa chỉ IP / localhost / tên mạng nội bộ ⇒ không đề xuất, nói rõ vì sao
+  const noiBo = muc === "localhost" || /^\d+(\.\d+){1,3}$/.test(muc) || /\.(local|lan|home|internal|intranet|localhost|localdomain|arpa)$/.test(muc);
   const da = d.w?.top ?? [];
   const ketQua = (): Trang[] => {
     if (muc.length < 2) return [];
@@ -90,7 +94,7 @@ function ThemWebCon({ con }: { con: string }) {
       <Nut thu chu={chuNutThem(chon, "trang")} rong dangChay={dangChay} tat={!chon.size} bam={luu} />
     </>}>
       <KetQuaThem go={go} kq={kq.map(mt)} chon={chon} doi={(m) => { setNhac(null); setChon(bamChonThem(m)); }} datNhom={(m, n) => { setNhac(null); setChon(datNhomThem(m, n)); }}
-        trong="Gõ đủ địa chỉ trang, vd vuihoc.vn."
+        trong={noiBo ? "Đây là địa chỉ trong mạng nhà (modem, máy in) — không phải trang web. Gõ tên trang, vd vuihoc.vn." : "Gõ đủ địa chỉ trang, vd vuihoc.vn."}
         chuaGo={muc.length >= 2 ? "Gõ đủ địa chỉ trang, vd vuihoc.vn." : `Gõ địa chỉ trang web ${d.ten} được vào. Dán được cả đường link — mọi trang con theo cùng nhóm.`} />
     </Man>
   );

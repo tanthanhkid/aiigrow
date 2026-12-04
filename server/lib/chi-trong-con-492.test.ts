@@ -74,7 +74,7 @@ test("#492 Chỉ trông con: máy chủ chặn đổi luật (403 chi_xem, dữ 
     [`con/${con}/che-do`, { cheDo: "mo_het" }],
     [`con/${con}/sua`, { ten: "Đổi tên" }],
     [`con/${con}/xoa`, {}],
-    [`con/${con}/pin`, { pin: "1234" }],
+    [`con/${con}/pin`, { pin: "2580" }],
     [`con/${con}/gioi-han`, { ngayThuong: 120 }],
     [`con/${con}/cau-hinh`, { gioiHan: 120 }],
     ["con", { ten: "Con lậu" }],
@@ -96,7 +96,7 @@ test("#492 Chỉ trông con: không mua quà / sửa quà / trao quà luôn", as
   const lan = await dangKy("Mẹ Lan");
   const hoa = await vaoNha(lan, "trong_giup", "Bà Hoa");
   const con = (await m("con", { tok: lan, body: { ten: "Bảo Anh" } })).body.id;
-  const qua = (await m("qua", { tok: lan, body: { ten: "Đi ăn kem", diem: 50, loai: "qua" } })).body.id;
+  const qua = (await m("qua", { tok: lan, body: { ten: "Đi ăn kem tối thứ 7", diem: 50, loai: "qua" } })).body.id;
   assert.ok(qua);
   const soQua = (await m("qua", { tok: lan })).body.ds.length;
   for (const [d, b] of [["qua", { ten: "Quà lậu", diem: 10, loai: "qua" }], ["qua/mau", {}], [`qua/${qua}`, { diem: 1 }], [`qua/${qua}/trao-luon`, { con }]] as const) {
@@ -182,7 +182,7 @@ test("#492 Như Ba Mẹ: làm được mọi việc (đổi luật, mua quà, m�
   const con = (await m("con", { tok: ba, body: { ten: "Bảo Anh" } })).body.id;
   assert.ok(con, "thêm con");
   assert.equal((await m("cau-hinh", { tok: ba, body: { tran_ngay: 30 } })).status, 200);
-  assert.equal((await m("qua", { tok: ba, body: { ten: "Đi ăn kem", diem: 50, loai: "qua" } })).status, 200);
+  assert.equal((await m("qua", { tok: ba, body: { ten: "Đi ăn kem tối thứ 7", diem: 50, loai: "qua" } })).status, 200);
   assert.equal((await m("thanh-vien/moi", { tok: ba, body: { dinhDanh: sdt(), quyen: "trong_giup" } })).status, 200);
   assert.equal((await m("ma-ghep", { tok: ba, body: { con, nen: "windows" } })).status, 200);
   assert.equal((await m(`con/${con}/cho-vay`, { tok: ba, body: { soSao: 10 } })).status, 200);

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  boTheoTuoi, buocGia, CHIP_TUOI, cauDatPin, cauDoiSau, cauHanVoucher, cauLuuQuaLanDau, cauNgayDoi, cauThemQua, chiaMa, doiChonMau, icQua, kiemPin, locPin, loiGuiMa, phuQua,
+  boTheoTuoi, buocGia, CHIP_TUOI, cauDatPin, cauDoiSau, cauHanVoucher, cauLuuQuaLanDau, cauNgayDoi, cauThemQua, chiaMa, doiChonMau, icQua, khoaTenQua, kiemPin, locPin, LOI_PIN_DE_DOAN, pinDeDoan, loiGuiMa, phuQua,
   namTuChipTuoi, saoMoiNgay, soTrenChuong, suKienMoMa, tenVoucher, thanSuaQua,
 } from "./s3.ts";
 
@@ -20,6 +20,13 @@ test("PIN: bỏ trống hợp lệ, thiếu số / không khớp / trùng năm s
   assert.equal(kiemPin("2017", "2017", 2017), "Đừng dùng năm sinh làm PIN — dễ đoán.");
   assert.equal(kiemPin("4821", "4821", 2017), null);
   assert.equal(kiemPin("4821", null), null);                  // màn Đặt lại PIN không có ô nhập lại
+});
+
+test("#964: PIN dễ đoán (4 số giống nhau / liền nhau tăng-giảm) bị từ chối kèm lý do; tên quà so không phân biệt hoa thường, dấu cách", () => {
+  for (const p of ["1234", "0000", "1111", "9999", "0123", "6789", "4321", "9876", "3210"]) assert.equal(kiemPin(p, null), LOI_PIN_DE_DOAN, p);
+  for (const p of ["4821", "1235", "1212", "2580", "0707", "1243"]) assert.equal(pinDeDoan(p), false, p);
+  assert.equal(khoaTenQua("  Đi ăn  KEM "), khoaTenQua("đi ăn kem"));
+  assert.notEqual(khoaTenQua("Đi ăn kem"), khoaTenQua("Đi ăn kẹo"));
 });
 
 test("PIN: «Đặt lần cuối dd/mm»", () => {

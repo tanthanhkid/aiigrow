@@ -127,8 +127,10 @@ export const boDau = (t: string) => t.toLowerCase().normalize("NFD").replace(/[�
 export const WEB_TOI_DA = 60;
 export const tenMien = (t: string) => {
   const s = t.trim().toLowerCase().replace(/^[a-z]+:\/\//, "").replace(/^www\./, "").split(/[/?#\s]/)[0];
-  // cùng luật máy chủ (server/lib/web.ts › tenMienSach): nhãn không bắt đầu/kết thúc bằng «-», ≤ 100 ký tự, không phải địa chỉ IP
-  return s.length <= 100 && /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(s) && !/^\d+(\.\d+)+$/.test(s) ? s : null;
+  // cùng luật máy chủ (server/lib/web.ts › tenMienSach): nhãn không bắt đầu/kết thúc bằng «-», ≤ 100 ký tự, không phải địa chỉ IP,
+  // #964: không phải địa chỉ mạng nội bộ (router.local, máy.lan…)
+  return s.length <= 100 && /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(s) && !/^\d+(\.\d+)+$/.test(s)
+    && !/\.(local|lan|home|internal|intranet|localhost|localdomain|arpa)$/.test(s) ? s : null;
 };
 /** Nhóm «Giải trí» của danh mục = Tính phút; nhóm khác = Không tính phút. */
 export const tinhGioDm = (m: { nhom: string }) => m.nhom.startsWith("Giải trí");

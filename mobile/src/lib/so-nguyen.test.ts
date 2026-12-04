@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { docSoNguyen, LOI_SO_NGUYEN, loiSoNguyen, soNguyenGo } from "./so-nguyen.ts";
+import { docSoNguyen, LOI_SO_NGUYEN, loiSoNguyen, loiSoTrongKhoang, soCoDauGo, soNguyenGo } from "./so-nguyen.ts";
 
 test("#743: gõ từng phím «2» «.» «5» giữ nguyên «2.5» (không dính thành 25), báo chỉ nhập số nguyên", () => {
   let o = "";
@@ -24,4 +24,16 @@ test("số nguyên, trống, hàng nghìn", () => {
   assert.ok(Number.isNaN(docSoNguyen("2,500")), "dấu phẩy là thập phân kiểu Việt");
   assert.equal(loiSoNguyen("25"), null);
   assert.equal(loiSoNguyen(""), null);
+});
+
+test("#964: Tặng sao «-5» / «101» báo lỗi tại ô, không tự đổi số", () => {
+  assert.equal(soCoDauGo("-5"), "-5");
+  assert.equal(soCoDauGo("5-"), "5");
+  assert.equal(loiSoTrongKhoang("-5", 100), "Số sao phải lớn hơn 0");
+  assert.equal(loiSoTrongKhoang("0", 100), "Số sao phải lớn hơn 0");
+  assert.equal(loiSoTrongKhoang("101", 100), "Tối đa 100 sao");
+  assert.equal(loiSoTrongKhoang("10000", 9999), "Tối đa 9.999 sao");
+  assert.equal(loiSoTrongKhoang("2.5", 100), LOI_SO_NGUYEN);
+  assert.equal(loiSoTrongKhoang("100", 100), null);
+  assert.equal(loiSoTrongKhoang("", 100), null);
 });

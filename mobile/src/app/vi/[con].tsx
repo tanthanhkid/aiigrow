@@ -13,7 +13,7 @@ import { BangTruot, BaoLoi, ChoTai, ChonMot, Chu, Icon3D, M, Man, Nhan, Nut, ONh
 import { MucPhatQua } from "@/lib/phat-qua";
 import { OLomIcon } from "@/lib/ui-viec";
 import { HangViec, quyenToi, TieuMuc, type ChoDuyetMoi } from "@/lib/hang-ngay";
-import { docSoNguyen, loiSoNguyen, soNguyenGo } from "@/lib/so-nguyen";
+import { docSoNguyen, loiSoTrongKhoang, soCoDauGo } from "@/lib/so-nguyen";
 import { BangChoVay, cauNo, kieuSao, MAU_NO, saoTu, soChinh, soVN, thamSoXongVay, type SaoCon } from "@/lib/so-sao";
 import type { TenIcon } from "@/lib/ui";
 
@@ -85,7 +85,7 @@ export default function ViSao() {
   const [dau, setDau] = useState<1 | -1>(1);
   const [so, setSo] = useState("10");
   const [lyDo, setLyDo] = useState("");
-  const { lam, loi: loiLam, dangChay } = useLam();
+  const { lam, loi: loiLam, dangChay, setLoi } = useLam();
   const { bao, noi } = useHoanTac();
   const [lanTai, setLanTai] = useState(0);   // #947: kéo để tải lại ⇒ mục Phát quà (tự tải riêng) tải lại theo
   const taiMan = async () => { setLanTai((x) => x + 1); await tai(); };
@@ -150,10 +150,11 @@ export default function ViSao() {
       <BangChoVay mo={vayTang !== null} dong={() => setVayTang(null)} con={con} ten={d.ten} choTang={d.baMe} tabDau={vayTang ?? "vay"}
         xong={(k) => { tai(); router.push({ pathname: "/yeu-cau/xong", params: thamSoXongVay({ ...k, ten: d.ten, con }) } as never); }}
         tangXong={(k) => { bao(`Đã tặng ${d.ten} ${soVN(k.soSao)} sao${k.traNo > 0 ? ` · ${soVN(k.traNo)} sao trả nợ trước` : ""}`); tai(); }} />
-      <BangTruot mo={mo} dong={() => setMo(false)} tieu={`Điều chỉnh sao của ${d.ten}`}>
-        <ChonMot ds={[{ gia: 1 as const, chu: "Cộng sao" }, { gia: -1 as const, chu: "Trừ sao" }]} gia={dau} doi={setDau} />
+      {/* #964: dòng lỗi máy chủ («chỉ còn N sao — trừ tối đa N sao») mất ngay khi Ba Mẹ sửa số / đổi Cộng-Trừ / đóng bảng */}
+      <BangTruot mo={mo} dong={() => { setLoi(null); setMo(false); }} tieu={`Điều chỉnh sao của ${d.ten}`}>
+        <ChonMot ds={[{ gia: 1 as const, chu: "Cộng sao" }, { gia: -1 as const, chu: "Trừ sao" }]} gia={dau} doi={(v) => { setLoi(null); setDau(v); }} />
         <View style={{ flexDirection: "row", gap: 10 }}>
-          <View style={{ width: 120 }}><ONhap nhan="Số sao" value={so} onChangeText={(t) => setSo(soNguyenGo(t).slice(0, 5))} keyboardType="number-pad" loi={loiSoNguyen(so) ?? ((docSoNguyen(so) ?? 0) > 9999 ? "Tối đa 9.999 sao" : null)} /></View>
+          <View style={{ width: 120 }}><ONhap nhan="Số sao" value={so} onChangeText={(t) => { setLoi(null); setSo(soCoDauGo(t).slice(0, 6)); }} keyboardType="number-pad" loi={loiSoTrongKhoang(so, 9999)} /></View>
           <View style={{ flex: 1 }}><ONhap nhan="Lý do" value={lyDo} onChangeText={setLyDo} placeholder={dau > 0 ? "Thưởng sinh nhật" : "Nói dối"} maxLength={120} /></View>
         </View>
         <Chu co={13} mau={M.chu3}>Mọi điều chỉnh tay được ghi lại trong ví và báo cáo.</Chu>

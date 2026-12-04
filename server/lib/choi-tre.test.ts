@@ -34,8 +34,8 @@ async function nha() {
   const sdt = `09112223${String(++soNha).padStart(2, "0")}`;
   const otp = await m("otp", { body: { dinhDanh: sdt } });
   const bm = (await m("dang-ky", { body: { dinhDanh: sdt, ma: otp.body.ma, ten: "Mẹ Lan", matKhau: "matkhau123" } })).body.token as string;
-  const ken = (await m("con", { tok: bm, body: { ten: "Ken", namSinh: new Date().getFullYear() - 9, pin: "1234", saoKhoiDau: 0 } })).body.id as string;
-  const bill = (await m("con", { tok: bm, body: { ten: "Bill", namSinh: new Date().getFullYear() - 13, pin: "5678", saoKhoiDau: 0 } })).body.id as string;
+  const ken = (await m("con", { tok: bm, body: { ten: "Ken", namSinh: new Date().getFullYear() - 9, pin: "2580", saoKhoiDau: 0 } })).body.id as string;
+  const bill = (await m("con", { tok: bm, body: { ten: "Bill", namSinh: new Date().getFullYear() - 13, pin: "3691", saoKhoiDau: 0 } })).body.id as string;
   const ma = (await m("ma-ghep", { tok: bm, body: { nen: "android" } })).body.ma;
   const may = (await dv("ghep", { body: { ma, nen: "android", tenMay: "Máy tính bảng chung" } })).body.token as string;
   return { bm, ken, bill, may };
@@ -50,7 +50,7 @@ test("máy dùng chung (L5): chọn tên → phiên Con, không PIN; đổi ngư
   const toi = (await k("toi", { tok })).body;
   assert.equal(toi.con.ten, "Ken");
   assert.equal(toi.con.nhom, "nhi");
-  const tokB = (await dv("pin", { tok: may, body: { con: bill, pin: "5678" } })).body.phienCon as string;
+  const tokB = (await dv("pin", { tok: may, body: { con: bill, pin: "3691" } })).body.phienCon as string;
   assert.equal((await k("toi", { tok: tokB })).body.con.nhom, "teen");
   assert.equal((await k("dang-xuat", { tok, body: {} })).status, 200);
   assert.equal((await k("toi", { tok })).status, 401);
@@ -61,7 +61,7 @@ test("Nhà: số dư, mục tiêu còn thiếu, nhiệm vụ mở, phút chơi c
   await m("nhiem-vu/mau", { tok: bm, body: { nhom: "nhi" } });
   await m("qua/mau", { tok: bm, body: {} });
   await m(`con/${ken}/diem`, { tok: bm, body: { delta: 45, lyDo: "Thưởng" } });
-  const tok = (await dv("pin", { tok: may, body: { con: ken, pin: "1234" } })).body.phienCon as string;
+  const tok = (await dv("pin", { tok: may, body: { con: ken, pin: "2580" } })).body.phienCon as string;
   const n = (await k("nha", { tok })).body;
   assert.equal(n.soDu, 45);
   assert.ok(n.nhiemVuMo >= 3);
@@ -80,7 +80,7 @@ test("15/11 chơi bằng sao: xét → mở → nhịp trừ 1 sao/phút → d�
   const { bm, ken, may } = await nha();
   await m("luat", { tok: bm, body: { muc: "roblox.exe", ten: "Roblox", loai: "giai_tri", nhom: "game" } });
   await m(`con/${ken}/diem`, { tok: bm, body: { delta: 45, lyDo: "Thưởng" } });
-  const tok = (await dv("pin", { tok: may, body: { con: ken, pin: "1234" } })).body.phienCon as string;
+  const tok = (await dv("pin", { tok: may, body: { con: ken, pin: "2580" } })).body.phienCon as string;
   const ds = (await k("tro-choi", { tok })).body.ds;
   assert.deepEqual(ds, [{ muc: "roblox.exe", ten: "Roblox", nhom: "game", giaPhut: 0 }]);
   const con = (await one<{ id: string; family_id: string }>(`select id, family_id from children where id = $1`, [ken]))!;
@@ -114,7 +114,7 @@ test("15/11 chơi bằng sao: xét → mở → nhịp trừ 1 sao/phút → d�
 
 test("Con không gọi được phiên của Con khác; thiếu trò chơi báo rõ", async () => {
   const { ken, bill, may } = await nha();
-  const tok = (await dv("pin", { tok: may, body: { con: ken, pin: "1234" } })).body.phienCon as string;
+  const tok = (await dv("pin", { tok: may, body: { con: ken, pin: "2580" } })).body.phienCon as string;
   const r = await k("phien/xet", { tok, body: {} });
   assert.equal(r.status, 400);
   assert.equal(r.body.error, "thieu_muc");

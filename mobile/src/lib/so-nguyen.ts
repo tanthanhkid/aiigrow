@@ -4,6 +4,8 @@
 
 /** Chữ còn lại trong ô: chữ số và dấu . , (ký tự khác bỏ). */
 export const soNguyenGo = (t: string): string => t.replace(/[^\d.,]/g, "");
+/** #964: như soNguyenGo nhưng GIỮ dấu «-» đầu ô (Ba Mẹ gõ «-5» thấy đúng «-5» và được báo lỗi, không tự thành 5). */
+export const soCoDauGo = (t: string): string => t.replace(/[^\d.,-]/g, "").replace(/(?!^)-/g, "");
 
 export const LOI_SO_NGUYEN = "Chỉ nhập số nguyên";
 const NGHIN = /^\d{1,3}(\.\d{3})+$/;
@@ -19,3 +21,16 @@ export function docSoNguyen(t: string): number | null {
 
 /** Câu lỗi khi ô có phần lẻ, không thì null. */
 export const loiSoNguyen = (t: string): string | null => (Number.isNaN(docSoNguyen(t)) ? LOI_SO_NGUYEN : null);
+
+/** #964: ô số có chặn trên (Tặng sao «Tự nhập…»): số âm / 0 / quá trần ⇒ báo lỗi TẠI Ô, không tự đổi số (trước đây «-5» thành 5, «101» thành 100 lặng lẽ). */
+export function loiSoTrongKhoang(t: string, toiDa: number, donVi = "sao"): string | null {
+  const s = t.trim();
+  if (!s) return null;
+  if (s.startsWith("-")) return `Số ${donVi} phải lớn hơn 0`;
+  const n = docSoNguyen(s);
+  if (n === null) return null;
+  if (Number.isNaN(n)) return LOI_SO_NGUYEN;
+  if (n < 1) return `Số ${donVi} phải lớn hơn 0`;
+  if (n > toiDa) return `Tối đa ${String(toiDa).replace(/\B(?=(\d{3})+(?!\d))/g, ".")} ${donVi}`;
+  return null;
+}

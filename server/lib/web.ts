@@ -25,10 +25,13 @@ const TOI_DA_MOT_LAN = 500;
 
 type DongWeb = { ngay?: unknown; tenMien?: unknown; soLan?: unknown; giay?: unknown; lanCuoi?: unknown; /** giờ bắt đầu dùng trong ngày (ISO, tuỳ chọn) */ dauLuc?: unknown };
 
-/** Tên miền hợp lệ (không IP, không localhost) hoặc null. */
+/** #964: đuôi tên miền chỉ có trong mạng nội bộ (router, máy in, máy trong nhà) — không phải trang web cho bé. */
+const DUOI_NOI_BO = /\.(local|lan|home|internal|intranet|localhost|localdomain|arpa)$/;
+
+/** Tên miền hợp lệ (không IP, không localhost, không địa chỉ mạng nội bộ) hoặc null. */
 export function tenMienSach(v: unknown): string | null {
   const m = chuanMuc(v);
-  return m.length <= 100 && TEN_MIEN.test(m) && !/^\d+(\.\d+)+$/.test(m) ? m : null;
+  return m.length <= 100 && TEN_MIEN.test(m) && !/^\d+(\.\d+)+$/.test(m) && !DUOI_NOI_BO.test(m) ? m : null;
 }
 
 /** Agent gửi TỔNG của ngày theo từng tên miền (gửi lại bao nhiêu lần cũng không cộng đôi: lấy giá trị lớn hơn). */
