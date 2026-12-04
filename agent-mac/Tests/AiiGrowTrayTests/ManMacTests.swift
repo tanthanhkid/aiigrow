@@ -236,3 +236,33 @@ final class GioiHanManMacTests: XCTestCase {
     XCTAssertFalse(TrayLogic.maHopLe(m))
   }
 }
+
+// #979: màn khoá «Ba Mẹ khoá» ghi «Khoá tới HH:MM» theo hạn daemon gửi (khoaDen + bietHanKhoa), giờ gia đình; mốc giờ truyền vào.
+final class KhoaToi979Tests: XCTestCase {
+  private func vn7(_ d: Int, _ h: Int, _ mi: Int) -> Date {
+    var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(secondsFromGMT: 7 * 3600)!
+    return c.date(from: DateComponents(year: 2026, month: 12, day: d, hour: h, minute: mi))!
+  }
+  private func tt(lyDo: String?, den: Date?, biet: Bool?) -> TrangThai {
+    var t = TrangThai(daGhep: true, laPhienCon: true, tenCon: "Bảo Anh", cheDo: .khoa, lyDoKhoa: lyDo, conPhut: nil, moDen: nil, khoaDen: den,
+                      demNguocGiay: nil, yeuCauCho: [], duocDoiDiem: true, matMang: false, trangChan: [])
+    t.bietHanKhoa = biet; t.tz = "Asia/Ho_Chi_Minh"; t.tzPhut = 420
+    return t
+  }
+
+  func testBaMeKhoaCoHan() {
+    let c = ManMac.chuKhoa(tt(lyDo: "ba_me_khoa", den: vn7(5, 6, 30), biet: true), bayGio: vn7(4, 21, 0))
+    XCTAssertEqual(c.tieuDe, "Ba Mẹ đang khoá máy")
+    XCTAssertEqual(c.khoaToi, "Khoá tới 06:30 sáng mai")
+    XCTAssertEqual(c.phu, "Mở lại là máy báo con ngay.")
+    XCTAssertEqual(ManMac.chuKhoa(tt(lyDo: "ba_me_khoa", den: vn7(4, 22, 30), biet: true), bayGio: vn7(4, 21, 0)).khoaToi, "Khoá tới 22:30")
+    XCTAssertEqual(ManMac.chuKhoa(tt(lyDo: "ba_me_khoa", den: vn7(7, 6, 30), biet: true), bayGio: vn7(4, 21, 0)).khoaToi, "Khoá tới 07/12 06:30")
+  }
+
+  func testKhongHan_KhongBiet_HetSao() {
+    XCTAssertEqual(ManMac.chuKhoa(tt(lyDo: "ba_me_khoa", den: nil, biet: true), bayGio: vn7(4, 21, 0)).khoaToi, "Khoá tới khi Ba Mẹ mở")
+    XCTAssertNil(ManMac.chuKhoa(tt(lyDo: "ba_me_khoa", den: nil, biet: nil), bayGio: vn7(4, 21, 0)).khoaToi, "daemon / máy chủ cũ ⇒ không ghi")
+    XCTAssertNil(ManMac.chuKhoa(tt(lyDo: "ba_me_khoa", den: vn7(4, 20, 0), biet: true), bayGio: vn7(4, 21, 0)).khoaToi, "hạn đã qua ⇒ không đoán")
+    XCTAssertNil(ManMac.chuKhoa(tt(lyDo: "het_gio", den: nil, biet: true), bayGio: vn7(4, 21, 0)).khoaToi, "hết sao không ghi hạn khoá")
+  }
+}

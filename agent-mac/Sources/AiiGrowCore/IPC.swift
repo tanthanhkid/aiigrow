@@ -81,7 +81,12 @@ public struct TrangThai: Codable, Equatable {
   public var lyDoKhoa: String?             // "het_gio" | "gio_ngu" | "ba_me_khoa" | ... — tray dịch ra câu
   public var conPhut: Int?                 // phút còn theo minutesLeft cũ (máy chủ 15/11 không gửi ⇒ nil); sao = phút ở `soSao` / `phutSao`
   public var moDen: Date?                  // cửa sổ mở (được thêm giờ) tới lúc nào
-  public var khoaDen: Date?                // «Khoá ngay» có hạn
+  public var khoaDen: Date?                // #979: hạn «Ba Mẹ khoá» (`khoaHetLuc`) khi màn đang khoá vì Ba Mẹ; nil + bietHanKhoa = khoá tới khi Ba Mẹ mở
+  /// #979: máy chủ có gửi hạn khoá (kể cả null) — nil/false thì màn khoá không ghi «Khoá tới …».
+  public var bietHanKhoa: Bool?
+  /// #979: múi giờ gia đình (IANA) + độ lệch dự phòng (phút) — app Con ghi giờ tin nhắn / hạn khoá theo giờ gia đình. nil = giờ máy.
+  public var tz: String?
+  public var tzPhut: Int?
   public var demNguocGiay: Int?            // >0: sắp khoá phiên, tray hiện màn đếm ngược
   public var yeuCauCho: [YeuCauDangCho]
   public var duocDoiDiem: Bool             // KHÔNG bao giờ có số sao

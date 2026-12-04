@@ -2,6 +2,7 @@
 // thanh bên (Rob, tên Con, trạng thái kết nối, 4 mục) + nội dung Hôm nay · Nhiệm vụ · Phần quà & sao · Tin nhắn; nộp bài; chơi bằng sao;
 // màn «… chưa được mở». Clay gương (docs/THIET-KE-CLAY.md): lề thẻ ≥ 16, vùng bấm ≥ 44, chữ dài cắt «…» (không co cỡ chữ).
 import AppKit
+import SystemConfiguration
 import SwiftUI
 import AiiGrowCore
 
@@ -180,6 +181,7 @@ struct AppConView: View {
         .accessibilityAddTraits(app.muc == m.0 ? .isSelected : [])
       }
       Spacer(minLength: 8)
+      thongTinMay
       if coDoiBe {
         Button { hoiDoiBe = true } label: {
           HStack(spacing: 8) { HinhFluent(ten: "nguoi", duPhong: "person.2.fill", co: 20); Text("Đổi người / Đăng xuất") }
@@ -194,6 +196,23 @@ struct AppConView: View {
     .frame(maxHeight: .infinity, alignment: .top)
     .clayThe(bo: 30)
   }
+
+  /// #979: «Thông tin máy» ở chân thanh bên — số bản app (bản daemon đang chạy), tên máy, ai đang dùng; Ba Mẹ / AiiLab hỗ trợ đọc ngay.
+  private var thongTinMay: some View {
+    VStack(alignment: .leading, spacing: 3) {
+      Text(ThongTinMay.tieu).font(.clay(size: 13, weight: .bold)).foregroundColor(ClayMau.ngocInk)
+      ForEach(ThongTinMay.dong(ban: tt?.banDaemon ?? PhienBan.hienTai, tenMay: AppConView.tenMay, tenBe: tt?.beTen ?? tenCon, nguoiDung: tt?.nguoiDung),
+              id: \.nhan) { d in
+        Text(d.chu).font(.clay(size: 12)).foregroundColor(ClayMau.chu2).lineLimit(2).truncationMode(.middle).textSelection(.enabled)
+      }
+    }
+    .padding(.horizontal, 4).padding(.bottom, 4)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .accessibilityElement(children: .combine)
+  }
+
+  /// Tên máy như Cài đặt › Chung › Giới thiệu (cùng nguồn với tên gửi lúc ghép — HeThongMac.tenMay; không dùng Host.current() vì có thể treo tra mạng).
+  static let tenMay: String = (SCDynamicStoreCopyComputerName(nil, nil) as String?) ?? ""
 
   static let dsMuc: [(MucApp, String, String)] = [
     (.homNay, "Hôm nay", "alarm_clock"), (.nhiemVu, "Nhiệm vụ", "memo"), (.phanQua, "Sao & quà", "wrapped_gift"), (.tinNhan, "Tin nhắn", "speech_balloon"),
@@ -284,7 +303,7 @@ struct AppConView: View {
           HStack(spacing: 14) {
             VienClay(ten: "speech_balloon", duPhong: "bubble.left.fill", nen: ClayMau.the, co: 48)
             VStack(alignment: .leading, spacing: 2) {
-              Chu("Ba Mẹ" + (k.luc.map { " · " + AppConView.gioPhut.string(from: $0) } ?? ""), co: 15, dam: .bold, dong: 1)
+              Chu("Ba Mẹ" + (k.luc.map { " · " + gioTin($0) } ?? ""), co: 15, dam: .bold, dong: 1)
               Chu("«\(k.noiDung)»", co: 14, mau: ClayMau.chu2, dong: 2)
             }
             .frame(minWidth: 0, idealWidth: 300, maxWidth: .infinity, alignment: .leading)
@@ -584,6 +603,7 @@ struct AppConView: View {
       ForEach(khen, id: \.id) { l in
         TheCon {
           Chu("Ba Mẹ: " + l.noiDung, co: 15, dam: .bold, mau: ClayMau.ngocInk)
+          if let lc = l.luc { Chu(gioTin(lc), co: 12, mau: ClayMau.chu3, dong: 1) }      // #979: «20:15» / «Hôm qua 20:15» / «02/12 08:30»
           if let ph = l.phanHoi, !ph.isEmpty {
             Chu("Con: " + ph, co: 14)
           } else {
@@ -604,7 +624,7 @@ struct AppConView: View {
         TheCon {
           Chu(x.tieu, co: 15, dam: .bold, dong: 2)
           if !x.noi.isEmpty { Chu(x.noi, co: 14, mau: ClayMau.chu3) }
-          if let l = x.luc { Chu(AppConView.gio.string(from: l), co: 12, mau: ClayMau.chu3, dong: 1) }
+          if let l = x.luc { Chu(gioTin(l), co: 12, mau: ClayMau.chu3, dong: 1) }
         }
       }
     }
@@ -614,7 +634,8 @@ struct AppConView: View {
     }
   }
 
-  static let gio: DateFormatter = { let f = DateFormatter(); f.dateFormat = "HH:mm dd/MM"; return f }()
+  /// #979: giờ tin nhắn theo giờ gia đình (`tz` của policy, daemon gửi) — «20:15» / «Hôm qua 20:15» / «02/12 08:30».
+  private func gioTin(_ luc: Date) -> String { GioHienThi.tin(luc, bayGio: Date(), mui: GioHienThi.mui(tz: tt?.tz, tzPhut: tt?.tzPhut)) }
 }
 
 // MARK: - Nộp bài

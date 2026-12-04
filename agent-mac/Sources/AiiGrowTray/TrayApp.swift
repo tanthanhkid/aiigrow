@@ -194,6 +194,10 @@ final class TrayApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
       m.addItem(.separator())
     }
     dong(TrayLogic.dongBanDangChay(t))
+    // #979: «Thông tin máy» — tên máy + ai đang dùng ngay dưới số bản (chỉ để đọc)
+    if t?.daGhep == true {
+      for d in ThongTinMay.dong(ban: nil, tenMay: AppConView.tenMay, tenBe: t?.beTen ?? t?.tenCon, nguoiDung: t?.nguoiDung).dropFirst() { dong(d.chu) }
+    }
     dong(TrayLogic.dongDangBat)
     return m
   }

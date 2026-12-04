@@ -132,6 +132,8 @@ public enum ManMac {
     public var hetSao: Bool
     /// 16/11 (#302 mục 4): khoá VÌ giới hạn giờ chơi (nghỉ giữa lượt / đủ giờ hôm nay), sao còn nguyên ⇒ không «Hết sao», không đẩy «Làm nhiệm vụ»; vẫn «Xin Ba Mẹ».
     public var theoGioiHan: Bool = false
+    /// #979: «Khoá tới 06:30 sáng mai» / «Khoá tới khi Ba Mẹ mở» khi Ba Mẹ khoá và máy chủ gửi hạn (GioHienThi.khoaToi). nil = không ghi.
+    public var khoaToi: String? = nil
   }
 
   /// Sao tiêu được THẬT (không kẹp giới hạn giờ chơi): `saoTieuDuoc` › `phutCon`. nil = chưa biết.
@@ -141,7 +143,7 @@ public enum ManMac {
   public static func chuGioiHan(_ t: TrangThai) -> GioiHan.Chu? { t.gioiHan?.chuKhoa(saoThat: saoThat(t)) }
 
   /// Thiết kế them-kofpo0dl «Hết sao rồi» / Ba Mẹ khoá. «het_gio» (máy chủ cũ, minutesLeft) = hết sao. Giờ ngủ đã bỏ (#258) ⇒ như Ba Mẹ khoá.
-  public static func chuKhoa(_ t: TrangThai, phutDaChoi: Int? = nil) -> ChuKhoa {
+  public static func chuKhoa(_ t: TrangThai, phutDaChoi: Int? = nil, bayGio: Date = Date()) -> ChuKhoa {
     let ten = t.beTen ?? t.tenCon ?? "Con"
     let appMo = t.dsKhongTinhPhut?.first.map { HocVienView.tenMucChoi($0) + " vẫn mở được · không tính phút." } ?? "App không tính phút vẫn mở được."
     // chữ giới hạn CHỈ khi khoá vì hết phút/nghỉ (het_gio, hết sao, hoặc không rõ lý do mà phút chơi đã về 0); Ba Mẹ khoá, v.v. giữ chữ mặc định
@@ -155,7 +157,8 @@ public enum ManMac {
       let da = phutDaChoi.map { " đã chơi \($0) phút hôm nay · dùng hết \(ChuSao.so($0)) sao." } ?? " đã dùng hết sao."
       return ChuKhoa(tieuDe: "Hết sao rồi", phu: ten + da + " " + appMo, hetSao: true)
     default:
-      return ChuKhoa(tieuDe: "Ba Mẹ đang khoá máy", phu: "Mở lại là máy báo con ngay.", hetSao: false)
+      let toi = GioHienThi.khoaToi(het: t.khoaDen, biet: t.bietHanKhoa == true, bayGio: bayGio, mui: GioHienThi.mui(tz: t.tz, tzPhut: t.tzPhut))
+      return ChuKhoa(tieuDe: "Ba Mẹ đang khoá máy", phu: "Mở lại là máy báo con ngay.", hetSao: false, khoaToi: toi)
     }
   }
 

@@ -136,6 +136,8 @@ final class ChupClayTests: XCTestCase {
     let khoa = TrayModel(); khoa.capNhat(tk)
     chup(ManKhoaView(tray: khoa, xin: XinModel()), "kofpo0dl-het-sao", man, dir: dir)
     var tn = tk; tn.lyDoKhoa = "ba_me_khoa"
+    // #979: «Khoá tới 06:30 sáng mai»
+    tn.bietHanKhoa = true; tn.khoaDen = Calendar.current.date(bySettingHour: 6, minute: 30, second: 0, of: Date().addingTimeInterval(86_400))
     let bmk = TrayModel(); bmk.capNhat(tn)
     chup(ManKhoaView(tray: bmk, xin: XinModel()), "ba-me-khoa", man, dir: dir)
     var tm = tk; tm.matMang = true; tm.nhapMaOffline = true

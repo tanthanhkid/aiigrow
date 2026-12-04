@@ -558,9 +558,12 @@ struct ManKhoaView: View {
         nutHanhDong(hetSao: het)
       case .khoa:
         if let t = tray.tt {
-          let c = ManMac.chuKhoa(t, phutDaChoi: app.tq?.quy?.daDung)
+          let c = ManMac.chuKhoa(t, phutDaChoi: app.tq?.quy?.daDung, bayGio: bayGio)
           if t.matMang { VienNho(chu: "Mất mạng · " + AppConView.gioPhut.string(from: bayGio), mau: ClayMau.canh) }
           Text(t.matMang ? "Mất mạng, luật vẫn vậy nhé!" : c.tieuDe).font(.clay(size: 38, weight: .bold, vai: .tieuDe)).fixedSize(horizontal: false, vertical: true)
+          if let toi = c.khoaToi {                                   // #979: «Khoá tới 06:30 sáng mai» ngay dưới tiêu đề
+            Text(toi).font(.clay(size: 22, weight: .bold)).foregroundColor(ClayMau.ngocInk).fixedSize(horizontal: false, vertical: true)
+          }
           Text(t.matMang && c.hetSao ? "Hết sao rồi · con còn 0 sao = 0 phút chơi." : t.matMang && !c.theoGioiHan ? c.tieuDe + " · " + c.phu : c.phu)
             .font(.clay(size: 17)).foregroundColor(ClayMau.chu2).fixedSize(horizontal: false, vertical: true)
           nutHanhDong(hetSao: c.hetSao, theoGioiHan: c.theoGioiHan)
