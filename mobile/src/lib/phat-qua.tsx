@@ -74,13 +74,14 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
   });
   const xacNhanHuy = () => lamHuy.lam(async () => {
     if (!huy) return;
-    try { await huyPhieu(huy.id); } catch (e) {
+    let veVi = huy.diem - huy.ung;   // sao thật về ví = giá − phần ứng gỡ lại (máy chủ trả goVay)
+    try { const r = await huyPhieu(huy.id) as { hoan?: number; goVay?: number }; veVi = (r.hoan ?? huy.diem) - (r.goVay ?? 0); } catch (e) {
       // hết hạn / con đã dùng phần ứng ⇒ tải lại để nút «Huỷ» biến mất, lỗi vẫn hiện trong bảng
       if (e instanceof LoiApi && (e.ma === "da_tieu" || e.ma === "da_xu_ly")) void taiHet();
       throw e;
     }
     setHuy(null);
-    bao(`Đã huỷ ${tenVoucher(huy.ten)} · hoàn ${soVN(huy.diem)} sao cho ${ten}`);
+    bao(`Đã huỷ ${tenVoucher(huy.ten)}${veVi > 0 ? ` · hoàn ${soVN(veVi)} sao cho ${ten}` : ""}`);
     await taiHet();
   });
   // 5 lần gần nhất + mọi lần còn huỷ được (không giấu chỗ huỷ của lần cũ hơn)
@@ -121,7 +122,7 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
           <The>
             {daPhat.map((x, i) => (
               <HangViec key={x.id} dau={i === 0} trai={<OLomIcon ic={icQua({ hinh: x.hinh, loai: x.loai, ten: x.ten }) as TenIcon} />} tieu={tenVoucher(x.ten)}
-                phu={x.trangThai === "huy" ? `Đã huỷ · hoàn ${soVN(x.diem)} sao` : `${khiPhat(x.luc)} · ${soVN(x.diem)} sao${x.ung > 0 ? ` · ứng ${soVN(x.ung)}` : ""}`}
+                phu={x.trangThai === "huy" ? (x.diem - x.ung > 0 ? `Đã huỷ · hoàn ${soVN(x.diem - x.ung)} sao` : "Đã huỷ") : `${khiPhat(x.luc)} · ${soVN(x.diem)} sao${x.ung > 0 ? ` · ứng ${soVN(x.ung)}` : ""}`}
                 phai={x.trangThai === "huy" ? <Nhan loai="xam" chu="Đã huỷ" />
                   : baMe && x.huyDuoc ? <Nut chu="Huỷ" loai="vien" nho nhanDoc={`Huỷ lần phát ${tenVoucher(x.ten)}`} bam={() => setHuy(x)} />
                   : <Nhan loai="ok" chu="Đã trao" />} />

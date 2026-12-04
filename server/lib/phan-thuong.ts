@@ -364,7 +364,7 @@ export async function viQua(con: string) {
     // #947 `ba_me_phat` = lần «Phát quà» Ba Mẹ đã huỷ ⇒ con thấy «Ba Mẹ đã huỷ quà», không phải «đã từ chối»
     //   `hoan` = sao thật về ví (giá quà − phần ứng Ba Mẹ đã gỡ lại khi huỷ)
     daTuChoi: (await q<{ id: string; ten: string; loai: string; diem: number; xu_ly_luc: Date; ba_me_phat: boolean; ung_sao: number }>(
-      `select id, ten, loai, diem, xu_ly_luc, ba_me_phat, ung_sao from redemptions where child_id = $1 and trang_thai = 'huy' and reward_id is not null and xu_ly_luc > now() - interval '14 days' order by xu_ly_luc desc limit 5`, [con]))
+      `select id, ten, loai, diem, xu_ly_luc, ba_me_phat, case when vay_id is not null then ung_sao else 0 end as ung_sao from redemptions where child_id = $1 and trang_thai = 'huy' and reward_id is not null and xu_ly_luc > now() - interval '14 days' order by xu_ly_luc desc limit 5`, [con]))
       .map(({ ung_sao, ...x }) => ({ ...x, hoan: Math.max(0, x.diem - (Number(ung_sao) || 0)) })),
   };
 }
