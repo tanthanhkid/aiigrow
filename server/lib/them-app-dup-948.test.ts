@@ -1,4 +1,5 @@
 // #948: bấm đúp «Thêm» ở «Thêm app cho <con>» (hai yêu cầu song song) ⇒ danh sách một mục VÀ Nhật ký cả nhà một dòng «thêm …».
+// PGlite một kết nối ⇒ hai giao dịch không chồng nhau thật; test giữ phần so trước / sau (đỏ trên mã cũ), khoá advisory chỉ có tác dụng trên Postgres thật.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 

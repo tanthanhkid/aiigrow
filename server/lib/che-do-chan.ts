@@ -84,8 +84,12 @@ type AppVao = { ma?: unknown; ten?: unknown; tinhGio?: unknown; nhom?: unknown }
 /** Cho Con dùng các app (thêm, không bỏ app đã cho): app trong lưới (theo `ma`, hoặc tên trùng tên lưới) ⇒ luật cho mọi định danh của app;
  *  app khác theo TÊN ⇒ khớp ngay với app thật máy của Con đã báo (app_may), chưa thấy thì chờ (app_theo_ten) tới khi máy báo danh sách app.
  *  → { daDat: [{ten, muc[]}], choKhop: [ten] }. */
+/** #948: khoá danh sách của một Con trong giao dịch — thêm / đổi nhóm / bỏ / duyệt lời xin chạy lần lượt (khoá lặp lại trong cùng giao dịch không sao). */
+const khoaDs = (t: Q, fam: string, con: string) => t(`select pg_advisory_xact_lock(hashtext($1))`, [`danh-sach:${fam}:${con}`]);
+
 export async function datAppChoPhep(fam: string, con: string, ds: unknown, nguoi?: string, t: Q = q, ghi = true) {
   if (!Array.isArray(ds)) throw new LoiNghiepVu("thieu_app", "Gửi danh sách app");
+  if (t !== q) await khoaDs(t, fam, con);
   const daDat: { ten: string; muc: string[] }[] = [], choKhop: string[] = [];
   const he = allowlistHieuLuc();
   let that: { muc: string; ten: string }[] | null = null;      // app thật máy của Con — đọc một lần
@@ -277,7 +281,7 @@ export async function themVaoDanhSach(fam: string, con: string, b: MucThem & { d
   return tx(async (t) => {
     // #948: bấm đúp «Thêm» ⇒ hai yêu cầu song song. Khoá theo Con ⇒ chạy lần lượt; chụp danh sách trước / sau ⇒ chỉ ghi Nhật ký cả nhà
     // cho mục thật sự mới / đổi nhóm (yêu cầu thứ hai không đổi gì ⇒ không thêm dòng «thêm Notepad» thứ hai)
-    await t(`select pg_advisory_xact_lock(hashtext($1))`, [`danh-sach:${fam}:${con}`]);
+    await khoaDs(t, fam, con);
     const chup = async () => {
       const luat = new Map<string, string>();
       for (const l of await t<{ child_id: string; muc: string; loai: string; het: Date | null }>(`select child_id, muc, loai, het from app_rules
@@ -313,7 +317,9 @@ export async function themVaoDanhSach(fam: string, con: string, b: MucThem & { d
       choKhop.push(...r.choKhop);
     }
     const sau = await chup();
-    const doiLuat = daDat.filter((d) => d.muc.some((m) => truoc.luat.get(m) !== sau.luat.get(m)));
+    // luật lưu `chuanMuc` (chữ thường) còn daDat có thể mang định danh thô máy báo (gói Android giữ hoa) ⇒ so theo dạng chuẩn;
+    // mục toàn định danh hệ thống (muc rỗng, luôn mở sẵn) ⇒ vẫn ghi như trước
+    const doiLuat = daDat.filter((d) => !d.muc.length || d.muc.some((m) => truoc.luat.get(chuanMuc(m)) !== sau.luat.get(chuanMuc(m))));
     const doiTen = choKhop.filter((ten) => truoc.theoTen.get(khoaTen(ten)) !== sau.theoTen.get(khoaTen(ten)));
     if (doiLuat.length || doiTen.length)
       await ghiSuKien(fam, "them_vao_danh_sach", { ds: [...doiLuat.map((d) => ({ ten: d.ten, nhom: d.nhom, ...(d.muc.length === 1 && webMuc.has(d.muc[0]) ? { web: true } : {}) })), ...doiTen.map((ten) => ({ ten, nhom: null }))] }, { con, nguoi }, t);
@@ -332,6 +338,7 @@ export async function doiNhomDanhSach(fam: string, con: string, b: { muc?: unkno
   const ds = dsMuc(b.muc);
   if (!ds.length && !b.ten) throw new LoiNghiepVu("thieu_muc", "Chọn app hoặc trang web");
   return tx(async (t) => {
+    await khoaDs(t, fam, con);
     const doi: string[] = [];
     for (const muc of ds) {
       const cu = (await t<{ child_id: string; ten: string }>(`select child_id, ten from app_rules where family_id = $1 and child_id in ('', $2) and muc = $3
@@ -355,6 +362,7 @@ export async function boKhoiDanhSach(fam: string, con: string, b: { muc?: unknow
   const ds = dsMuc(b.muc);
   if (!ds.length && !b.ten) throw new LoiNghiepVu("thieu_muc", "Chọn app hoặc trang web");
   return tx(async (t) => {
+    await khoaDs(t, fam, con);
     let n = 0;
     for (const muc of ds) if (await boMucChoCon(t, fam, con, muc)) n++;
     if (b.ten) n += (await t(`delete from app_theo_ten where child_id = $1 and ten_khoa = $2 returning ten`, [con, khoaTen(b.ten)])).length;

@@ -63,13 +63,14 @@ function ThemAppCon({ con }: { con: string }) {
   const daXep = useMemo(() => new Set((d?.luat ?? []).map((l) => chuan(l.ten || l.muc))), [d]);
   const goiYHien = useMemo(() => (d?.may.some((m) => m.ds.some((x) => x.trangThai !== "he_thong")) ? [] : (d?.gy ?? []).filter((g) => !daXep.has(chuan(g.ten))).slice(0, 5)), [d, daXep]);
   // #948: bấm đúp «Thêm» — dangChay (state) chỉ khoá nút ở lần vẽ sau, lần bấm thứ hai trong cùng khung vẫn lọt ⇒ khoá bằng ref ngay khi bấm
-  const dangGui = useRef(false);
-  const motLan = async (fn: () => Promise<unknown>) => {
-    if (dangGui.current) return;
-    dangGui.current = true;
-    try { await fn(); } finally { dangGui.current = false; }
+  // khoá theo từng app (bấm nhanh app khác vẫn thêm được); nút «Thêm» đáy có khoá riêng
+  const dangGui = useRef(new Set<string>());
+  const motLan = async (k: string, fn: () => Promise<unknown>) => {
+    if (dangGui.current.has(k)) return;
+    dangGui.current.add(k);
+    try { await fn(); } finally { dangGui.current.delete(k); }
   };
-  const themNgay = (ten: string, nhom: "tinh_phut" | "khong_tinh_phut", ma?: string) => motLan(() => lam(async () => { await themVaoDs(con, [ma ? { nhom, ma } : { nhom, ten }]); await tai(); }));
+  const themNgay = (ten: string, nhom: "tinh_phut" | "khong_tinh_phut", ma?: string) => motLan(`app:${ma ?? chuan(ten)}`, () => lam(async () => { await themVaoDs(con, [ma ? { nhom, ma } : { nhom, ten }]); await tai(); }));
   if (!d) return <Man lui={{ chu: "", bam: ve }} tieu="Thêm app"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const q = chuan(tim);
   // gõ ≥ 2 ký tự mới hiện kết quả: khớp đúng tên trước, rồi tên bắt đầu bằng chữ gõ, rồi tên chứa chữ gõ (app tương tự)
@@ -77,7 +78,7 @@ function ThemAppCon({ con }: { con: string }) {
     .sort((a, b) => Number(chuan(b.ten) === q) - Number(chuan(a.ten) === q) || Number(chuan(b.ten).startsWith(q)) - Number(chuan(a.ten).startsWith(q)) || a.ten.localeCompare(b.ten, "vi"))
     .slice(0, 20);
   const mt = (u: Ung): MucThem => ({ k: u.k, ten: u.ten, phu: u.phu, anh: u.anh, ic: icCuaApp(`${u.ten} ${u.muc}`), nhom: u.tinhGio ? "tinh_phut" : "khong_tinh_phut" });
-  const luu = () => motLan(() => lam(async () => {
+  const luu = () => motLan("luu", () => lam(async () => {
     await themVaoDs(con, [...chon.values()].map(({ m, nhom: n }) => { const nhom = n ?? "khong_tinh_phut"; const u = tatCa.find((x) => x.k === m.k); return u?.ma ? { nhom, ma: u.ma } : { nhom, ten: m.ten }; }));
     ve();
   }));
