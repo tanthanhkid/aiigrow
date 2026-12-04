@@ -1,6 +1,6 @@
 // Tab «App & web» (bàn bm-ung-dung: bm2-ung-dung-may@v21 · them-a4nqjrmp@v17 — #490): chọn bé (dải tròn kiểu Hôm nay, viên sao), thẻ navy «Máy của <con> đang ở chế độ» +
 // công tắc «Mở hết | Theo danh sách» (lib/ds-chung › TheCheDo), «Con đang xin» (thẻ xin ngay trên tab: Tính phút | Không tính phút | Bỏ qua — ẩn khi Mở hết),
-// «Danh sách của <con>» hai hàng App / Web (icon + chấm nhóm vàng Tính phút / navy Không tính phút, «Sửa ›»), «Đã bỏ qua N lời xin — Xem ›». Đang «Mở hết» ⇒ danh sách mờ,
+// «Danh sách của <con>» hai hàng App / Web (icon + chấm nhóm vàng Tính phút / navy Không tính phút, «Sửa ›»), «+ Thêm app» / «+ Thêm trang web» (#967), «Đã bỏ qua N lời xin — Xem ›». Đang «Mở hết» ⇒ danh sách mờ,
 // «Đang tạm nghỉ, vẫn giữ nguyên». Đọc: gia-dinh, con/:id/danh-sach. Ghi: POST con/:id/che-do {cheDo}. (Tên tệp route giữ «chan» cho các liên kết cũ /chan?con=.)
 import { useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -14,7 +14,7 @@ import { BONG, KHOI } from "@/lib/clay";
 import { HangBoQua } from "@/lib/ui-bm3";
 import { icMuc, xinThanhYc } from "@/lib/ds-con";
 import { cheDoTu, doiCheDo as ghiCheDo, hangCua, MAU_NHOM, napDanhSach, TEN_CHE_DO, TEN_NHOM, type CheDo, type DanhSach, type DongDs, type Nhom } from "@/lib/app-web";
-import { BaoLoi, CanhGiua, ChoTai, Chu, DauSach, IconNet, M, Man, The, useHoanTac, useLam, useTai, type TenIcon } from "@/lib/ui";
+import { BaoLoi, CanhGiua, ChoTai, Chu, DauSach, HaiNut, IconNet, M, Man, Nut, The, useHoanTac, useLam, useTai, type TenIcon } from "@/lib/ui";
 
 const TIEU = "App & web";
 
@@ -110,6 +110,14 @@ function ChanCon({ id, ds, dau, doi }: { id: string; ds: GiaDinh["con"]; dau: Re
             </View>
           ) : null}
         </View>
+
+        {/* #967: thêm app / trang ngay ở đây — không phải vào «Sửa ›» rồi mới thấy «+ Thêm app» */}
+        {!moHet && !d.xem ? (
+          <HaiNut>
+            <Nut chu="+ Thêm app" loai="vien" bam={() => router.push({ pathname: "/ung-dung/them", params: { con: id } })} />
+            <Nut chu="+ Thêm trang web" loai="vien" bam={() => router.push({ pathname: "/web/them", params: { con: id } })} />
+          </HaiNut>
+        ) : null}
 
         {!moHet && d.ds.boQua.so ? <HangBoQua so={d.ds.boQua.so} bam={() => router.push({ pathname: "/bo-qua", params: { con: id } })} /> : null}
       </Man>

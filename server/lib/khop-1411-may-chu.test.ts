@@ -71,7 +71,7 @@ test("may/:id/khoa: khoá MỘT máy ⇒ Policy.khoaNgay của máy đó, máy k
   const nk = (await m("nhat-ky?ca-nha=1", { tok })).body;
   assert.ok(JSON.stringify(nk).includes("khoá Laptop"));
   // mở lại
-  assert.deepEqual((await m(`may/${m1.deviceId}/khoa`, { tok, body: { khoa: false } })).body, { khoa: false, den: null });
+  assert.deepEqual((await m(`may/${m1.deviceId}/khoa`, { tok, body: { khoa: false } })).body, { khoa: false, den: null, choMang: false });   // #967: máy vừa đồng bộ ⇒ lệnh tới ngay
   assert.equal((await dv("dong-bo", { tok: m1.token, body: {} })).body.khoaNgay, false);
 });
 

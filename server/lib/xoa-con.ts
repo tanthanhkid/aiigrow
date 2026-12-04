@@ -40,7 +40,7 @@ export async function xoaCon(fam: string, con: string, b: { xacNhan?: unknown },
     const mayNha = conKhac ? [] : await t<{ name: string }>(`select name from devices where family_id = $1
       union all select ten from dns_thiet_bi where family_id = $1 and device_id is null`, [fam]);
     if (mayNha.length) throw new LoiNghiepVu("con_may",
-      `Nhà còn ${mayNha.length} máy đã ghép: ${mayNha.map((m) => m.name).join(", ")}. ${c.ten} là bé cuối — gỡ máy trước (mở máy › Gỡ máy này) hoặc thêm Con khác rồi mới xoá hồ sơ.`, 409);
+      `Nhà còn ${mayNha.length} máy đã ghép: ${mayNha.map((m) => m.name).join(", ")}. ${c.ten} là bé cuối — gỡ máy trước (mở máy › Gỡ máy) hoặc thêm Con khác rồi mới xoá hồ sơ.`, 409);
     // #267: bỏ nối Con này khỏi mọi máy. Máy RIÊNG của bé (bé là Con duy nhất) ⇒ nối mọi Con còn lại (= máy dùng chung như trước 15/11;
     // còn đúng một Con ⇒ máy riêng của Con đó). iPhone/iPad chỉ một Con: nhà còn đúng một Con ⇒ nối Con đó, nhiều Con ⇒ chưa nối ai (máy khoá,
     // Ba Mẹ chọn ở «Máy này ai dùng?»). Máy dùng chung đang có bé này đăng nhập ⇒ thả ra.

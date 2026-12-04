@@ -2,7 +2,7 @@
 // (laptop: máy của Con · sao: Mất N sao, cả quà đang chờ trao · lich: Mất báo cáo và cài đặt), «Xoá hồ sơ X» đỏ đặc / «Giữ lại» viền. Bàn vẽ dạng bảng trượt
 // trên Hồ sơ con; app giữ màn riêng (màn kết quả sau khi xoá cần chỗ) — nội dung canh đáy như bảng.
 // «Xoá hồ sơ X» ⇒ POST con/:id/xoa {xacNhan: true} (PR #253 — xoá HẲN). Máy chủ KHÔNG gỡ máy: máy đã ghép của Con thành máy dùng chung
-// (`mayChuyenDungChung`) ⇒ màn kết quả gợi ý từng máy «Máy của <Con khác>» (POST may/:id/gan-con) hoặc «Gỡ máy này» (⇒ /may/<id>?mo=go).
+// (`mayChuyenDungChung`) ⇒ màn kết quả gợi ý từng máy «Máy của <Con khác>» (POST may/:id/gan-con) hoặc «Gỡ máy» (⇒ /may/<id>?mo=go).
 // Lỗi 409 `con_may` (bé cuối, nhà còn máy) / `con_thiet_bi_mang` (TV, console lọc mạng) ⇒ câu dễ hiểu + lối đi tiếp (lib/noi-1411 › loiXoaCon).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -99,7 +99,7 @@ export default function XoaHoSo() {
   );
 }
 
-/** Đã xoá: máy của Con thành máy dùng chung ⇒ mỗi máy một thẻ: «Máy của <Con khác>» (gan-con) / «Gỡ máy này». */
+/** Đã xoá: máy của Con thành máy dùng chung ⇒ mỗi máy một thẻ: «Máy của <Con khác>» (gan-con) / «Gỡ máy». */
 function KetQua({ kq }: { kq: KqXoa }) {
   const { bao, noi } = useHoanTac();
   // Con còn lại (tải SAU khi xoá — đúng danh sách mới); lỗi ⇒ chỉ thiếu nút gắn, vẫn gỡ được
@@ -109,7 +109,7 @@ function KetQua({ kq }: { kq: KqXoa }) {
   useEffect(() => { const h = BackHandler.addEventListener("hardwareBackPress", () => { veTrangChu(); return true; }); return () => h.remove(); }, []);
   const { lam, loi, dangChay } = useLam();
   const [daGan, setDaGan] = useState<Record<string, string>>({});
-  // đã bấm «Gỡ máy này» ⇒ thôi mời gắn máy đó cho Con khác (máy đang / đã gỡ)
+  // đã bấm «Gỡ máy» ⇒ thôi mời gắn máy đó cho Con khác (máy đang / đã gỡ)
   const [daGo, setDaGo] = useState<ReadonlySet<string>>(new Set());
   const xong = veTrangChu;
   const ganCon = (may: string, con: { id: string; ten: string }) => lam(async () => {
@@ -132,7 +132,7 @@ function KetQua({ kq }: { kq: KqXoa }) {
           {daGan[m.id] || daGo.has(m.id) ? null : (
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
               {conKhac.map((c) => <Nut key={c.id} chu={`Máy của ${c.ten}`} loai="vien" nho dangChay={dangChay} bam={() => ganCon(m.id, c)} />)}
-              <Nut chu="Gỡ máy này" loai="huy" nho bam={() => { setDaGo((s) => new Set(s).add(m.id)); router.push({ pathname: "/may/[id]", params: { id: m.id, mo: "go" } }); }} />
+              <Nut chu="Gỡ máy" loai="huy" nho bam={() => { setDaGo((s) => new Set(s).add(m.id)); router.push({ pathname: "/may/[id]", params: { id: m.id, mo: "go" } }); }} />
             </View>
           )}
         </The>

@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { bm, type ConChiTiet, type LuotCho, type MayCon, type YeuCau } from "./api";
 import { BONG, KHOI } from "./clay";
-import { cauChuaCoMay, datKhoa, datKhoaMay } from "./khoa-may";
+import { cauChuaCoMay, cauDaGui, datKhoa, datKhoaMay } from "./khoa-may";
 import { cachKhoa, cauKhoaMay, mayDangKhoa } from "./noi-1411";
 import { nganTen, tenGocMay } from "./may-nhieu-con";
 import { khoaTen, laWeb } from "./ui-bm3";
@@ -239,7 +239,7 @@ export function BangKhoaMay({ mo, dong, con, ten, may, dang, xong, caNha }: {
     if (cach.kieu === "con") {
       const kq = await datKhoa(con, true, den);
       dongBang();
-      xong(`Đã khoá ${ten} trên mọi máy ${cauDen(han, luc)}${cauChuaCoMay(kq?.soMay, ten)}`, async () => { await datKhoa(con, false, null); });
+      xong(cauDaGui(`Đã khoá ${ten} trên mọi máy ${cauDen(han, luc)}${cauChuaCoMay(kq?.soMay, ten)}`, kq?.choMang, kq?.soMay), async () => { await datKhoa(con, false, null); });
       return;
     }
     // khoá riêng từng máy: máy nào lỗi thì báo, máy đã khoá vẫn có Hoàn tác; Hoàn tác trả lại khoá riêng CŨ (nếu có), không mở trắng
@@ -250,7 +250,9 @@ export function BangKhoaMay({ mo, dong, con, ten, may, dang, xong, caNha }: {
     if (!ok.length) throw (kq[0] as PromiseRejectedResult).reason;
     dongBang();
     const tenCua = (ids: string[]) => may.filter((m) => ids.includes(m.id)).map((m) => nganTen(m.ten)).join(", ");
-    xong(`Đã khoá ${tenCua(ok)} ${cauDen(han, luc)}${hong.length ? ` · chưa khoá được ${tenCua(hong)}, thử lại` : ""}`, async () => {
+    // #967: máy đang mất mạng ⇒ «Đã gửi — <máy> sẽ nhận khi có mạng»
+    const cho = ok.filter((id) => { const i = cach.ids.indexOf(id), r = kq[i]; return r.status === "fulfilled" && !!r.value?.choMang; });
+    xong(cauDaGui(`Đã khoá ${tenCua(ok)} ${cauDen(han, luc)}${hong.length ? ` · chưa khoá được ${tenCua(hong)}, thử lại` : ""}`, may.filter((m) => cho.includes(m.id)).map((m) => nganTen(m.ten)), ok.length), async () => {
       await Promise.all(ok.map((id) => { const cu = truocDo.get(id);
         return mayDangKhoa(cu) ? datKhoaMay(id, true, cu!.den ? new Date(cu!.den) : null) : datKhoaMay(id, false); }));
     });

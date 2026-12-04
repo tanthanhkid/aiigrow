@@ -189,8 +189,8 @@ export function BangKhoaTheoMay({ mo, dong, may, con, dangDung, app, khac, xong 
       </> : null}
       <BaoLoi loi={loi} />
       <Nut chu={`Khoá ${ngan} ngay`} ic="khoa" ic3d rong dangChay={dangChay} bam={() => lam(async () => {
-        await datKhoaMay(may.id, true); dong();
-        xong(`Đã khoá ${ngan}`, () => datKhoaMay(may.id, false));
+        const kq = await datKhoaMay(may.id, true); dong();
+        xong(kq?.choMang ? `Đã gửi — ${ngan} sẽ nhận khi có mạng` : `Đã khoá ${ngan}`, () => datKhoaMay(may.id, false));
       })} />
       <Nut chu="Để sau" loai="vien" rong bam={dong} />
     </BangTruot>

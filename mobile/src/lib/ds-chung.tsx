@@ -188,10 +188,11 @@ export type MucThem = { k: string; ten: string; phu: string; ic?: TenIcon; anh?:
 /** `nhom` null = Ba Mẹ chưa chọn (Thêm web: không chọn sẵn). */
 export type ChonThem = Map<string, { m: MucThem; nhom: Nhom | null }>;
 
-/** Chữ nút đáy màn Thêm: «Thêm Duolingo ABC · Không tính phút» / «Thêm 3 app» / «Chọn app để thêm». `loai` = «app» | «trang». */
+/** Chữ nút đáy màn Thêm: «Thêm Duolingo ABC · Không tính phút» / «Thêm 3 app» / chưa chọn (nút xám) ⇒ nói rõ phải làm gì: «Chạm chọn app ở danh sách trên» (#967).
+ *  `loai` = «app» | «trang». */
 export function chuNutThem(chon: ChonThem, loai: "app" | "trang") {
   const so = chon.size, mot = so === 1 ? [...chon.values()][0] : null;
-  return mot ? `Thêm ${mot.m.ten}${mot.nhom ? ` · ${TEN_NHOM[mot.nhom]}` : ""}` : so ? `Thêm ${so} ${loai}` : `Chọn ${loai} để thêm`;
+  return mot ? `Thêm ${mot.m.ten}${mot.nhom ? ` · ${TEN_NHOM[mot.nhom]}` : ""}` : so ? `Thêm ${so} ${loai}` : `Chạm chọn ${loai === "app" ? "app" : "trang web"} ở danh sách trên`;
 }
 
 /** Danh sách kết quả màn Thêm: khối «Đã chọn» (đã chọn nhưng không khớp chữ đang gõ) + «Kết quả cho «…»» ; chạm dòng ⇒ chọn / bỏ, ngay dưới dòng hiện câu hỏi nhóm. */

@@ -15,6 +15,14 @@ export function denCua(han: Han, now = new Date()): Date | null {
 /** #738: Con chưa có máy nào ⇒ lệnh khoá chưa tới máy nào — báo rõ (máy chủ trả `soMay`; máy chủ cũ không có ⇒ không nói gì). */
 export const cauChuaCoMay = (soMay: number | undefined, ten: string) => (soMay === 0 ? ` · ${ten} chưa ghép máy nào nên chưa có máy bị khoá` : "");
 
+/** #967: máy chủ trả `choMang` = tên máy đang mất mạng (lệnh chưa tới). Mọi máy đều mất mạng ⇒ «Đã gửi — <máy> sẽ nhận khi có mạng» thay câu «Đã …»;
+ *  chỉ một phần ⇒ câu cũ kèm «· <máy> sẽ nhận khi có mạng». Máy chủ cũ không trả ⇒ câu cũ. */
+export function cauDaGui(chu: string, choMang: string[] | undefined, soMay?: number) {
+  if (!choMang?.length) return chu;
+  const ten = choMang.join(", ");
+  return soMay !== undefined && choMang.length < soMay ? `${chu} · ${ten} sẽ nhận khi có mạng` : `Đã gửi — ${ten} sẽ nhận khi có mạng`;
+}
+
 /** Khoá còn hiệu lực theo hạn: không hạn = tới khi mở; hạn đã qua = hết khoá. */
 export const conHan = (den: string | null | undefined, now = new Date()) => !den || Date.parse(den) > now.getTime();
 
@@ -28,13 +36,13 @@ export function cauMoTam(moTamDen: string | null | undefined, khoaDen?: string |
 /** Gọi API khoá (có hạn hoặc không) / mở lại. «sang» để máy chủ tính 6:30 theo múi giờ gia đình (Ba Mẹ ở nước ngoài vẫn đúng giờ Con).
  *  `hoanTac`: Hoàn tác «Mở lại máy» — máy chủ bật lại đúng khoá đang lưu (hạn + mốc mở tạm), không dựa dữ liệu màn (Ba Mẹ khác có thể vừa đổi). */
 export async function datKhoa(con: string, khoa: boolean, den: Date | "sang" | null, hoanTac = false) {
-  return bm.goi<{ ok: boolean; soMay?: number }>(`con/${con}/khoa`, { ...thanKhoaMay(khoa, den), ...(khoa && hoanTac ? { hoanTac } : {}) });
+  return bm.goi<{ ok: boolean; soMay?: number; choMang?: string[] }>(`con/${con}/khoa`, { ...thanKhoaMay(khoa, den), ...(khoa && hoanTac ? { hoanTac } : {}) });
 }
 
 /** «Mở lại máy» (trang chủ + Giờ dùng máy). Hoàn tác = máy chủ bật lại khoá đang lưu (hạn đã qua thì tự hết); lỗi thì báo. */
 export async function moLaiMay(con: string, ten: string, bao: (chu: string, hoan?: () => void) => void, tai: () => unknown) {
-  await datKhoa(con, false, null);
-  bao(`Đã mở lại máy của ${ten}`, () => {
+  const kq = await datKhoa(con, false, null);
+  bao(cauDaGui(`Đã mở lại máy của ${ten}`, kq?.choMang, kq?.soMay), () => {
     datKhoa(con, true, null, true).then(() => tai(), () => { bao(`Chưa khoá lại được máy của ${ten} — bấm «Khoá máy ngay»`); tai(); });
   });
 }
@@ -66,7 +74,7 @@ export function BangKhoa({ mo, dong, con, ten, xong }: {
         const den = han === "sang" ? "sang" : denCua(han);
         const kq = await datKhoa(con, true, den);
         dong();
-        xong(`Đã khoá máy của ${ten}${den === "sang" ? " tới 6:30 sáng" : den ? ` tới ${gioPhut(den)}` : ""}${cauChuaCoMay(kq?.soMay, ten)}`, async () => { await datKhoa(con, false, null); });
+        xong(cauDaGui(`Đã khoá máy của ${ten}${den === "sang" ? " tới 6:30 sáng" : den ? ` tới ${gioPhut(den)}` : ""}${cauChuaCoMay(kq?.soMay, ten)}`, kq?.choMang, kq?.soMay), async () => { await datKhoa(con, false, null); });
       })} />
     </BangTruot>
   );

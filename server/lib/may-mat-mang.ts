@@ -25,3 +25,13 @@ export async function mayMatMang(fam: string, now = new Date()): Promise<MayMatM
       tu: new Date(d.last_seen).toISOString(), phut: Math.floor((now.getTime() - new Date(d.last_seen).getTime()) / 60_000) }));
 }
 
+
+/** #967: máy (của một Con, hoặc đúng một máy) đang im lặng quá MAT_MANG_PHUT ⇒ lệnh khoá / mở vừa gửi chưa tới — app báo «Đã gửi — <máy> sẽ nhận khi có mạng»
+ *  thay vì «Đã mở lại máy». Không giới hạn trong hôm nay (máy im từ hôm qua cũng chưa nhận). Máy chưa liên lạc lần nào / iPhone / iPad không tính. → tên máy. */
+export async function mayChoMang(fam: string, o: { con?: string; may?: string }, now = new Date()): Promise<string[]> {
+  const ds = await q<{ name: string }>(
+    `select d.name from devices d where d.family_id = $1 and d.last_seen is not null and d.last_seen < $2 and d.platform = any($3::text[])
+        and ${o.may ? "d.id = $4" : "(d.child_id = $4 or exists (select 1 from device_children x where x.device_id = d.id and x.child_id = $4))"}
+      order by d.created_at`, [fam, new Date(now.getTime() - MAT_MANG_PHUT * 60_000), NEN_NHIP_DEU, o.may ?? o.con ?? ""]);
+  return ds.map((d) => d.name);
+}

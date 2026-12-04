@@ -75,7 +75,7 @@ async function kiemChan(t: Q, bm: BaMe) {
   const may = await t<{ name: string }>(`select name from (select name, created_at from devices where family_id = $1
       union all select ten, created_at from dns_thiet_bi where family_id = $1 and device_id is null) x order by created_at`, [bm.family_id]);
   if (may.length) throw new LoiNghiepVu("con_may",
-    `Gia đình còn ${may.length} máy đã ghép: ${may.map((m) => m.name).join(", ")}. Gỡ từng máy trước (mở máy › Gỡ máy này) để AiiGrow rời máy của Con — xoá tài khoản rồi thì không gửi lệnh gỡ được nữa.`, 409);
+    `Gia đình còn ${may.length} máy đã ghép: ${may.map((m) => m.name).join(", ")}. Gỡ từng máy trước (mở máy › Gỡ máy) để AiiGrow rời máy của Con — xoá tài khoản rồi thì không gửi lệnh gỡ được nữa.`, 409);
   return toi;
 }
 

@@ -41,6 +41,7 @@ import { xoaTaiKhoan } from "./xoa-tai-khoan.ts";
 // 14/11: xoá hồ sơ Con · khoá riêng một máy · «Trao luôn» quà Ba Mẹ mua
 import { xoaCon } from "./xoa-con.ts";
 import { khoaMay, trangThaiKhoaMay } from "./khoa-may.ts";
+import { mayChoMang } from "./may-mat-mang.ts";
 import { traoLuon } from "./phan-thuong.ts";
 import { cauHinhMxh, dangNhapMxh, datMatKhauMxh, doiMatKhau, lienKetMxh } from "./dang-nhap-mxh.ts";
 import { cachXacNhan, guiMaXacNhan } from "./xac-nhan-lai.ts";
@@ -231,10 +232,12 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
       if (sau === "khoa" && post) { await khoaNgay(fam, id, b.khoa !== false, bm.id, hanTuBody(b.den), new Date(),
         b.hoanTac === true);
         // #738: Con chưa có máy nào ⇒ lệnh khoá không tới máy nào — app báo Ba Mẹ thay vì im lặng (`soMay` = máy nối với Con này)
-        // chỉ khi khoá (mở khoá không cần); lỗi đếm không làm hỏng lệnh đã áp
-        const soMay = b.khoa === false ? undefined : await one<{ n: number }>(`select count(*)::int as n from devices d where d.family_id = $2
+        // (#967: cả lúc mở — app so với số máy chưa nhận `choMang`); lỗi đếm không làm hỏng lệnh đã áp
+        const soMay = await one<{ n: number }>(`select count(*)::int as n from devices d where d.family_id = $2
             and (d.child_id = $1 or exists (select 1 from device_children x where x.device_id = d.id and x.child_id = $1))`, [id, fam]).then((r) => Number(r?.n ?? 0), () => undefined);
-        return json({ ok: true, ...(soMay === undefined ? {} : { soMay }) }); }
+        // #967: máy của Con đang mất mạng ⇒ lệnh chưa tới — app báo «Đã gửi — <máy> sẽ nhận khi có mạng»; lỗi đếm không làm hỏng lệnh đã áp
+        const choMang = await mayChoMang(fam, { con: id }).catch(() => undefined);
+        return json({ ok: true, ...(soMay === undefined ? {} : { soMay }), ...(choMang ? { choMang } : {}) }); }
       if (sau === "diem" && post) return json({ soDu: await dieuChinhTay(fam, id, Number(b.delta), s(b.lyDo, 120), bm.id) });
       if (sau === "vi" && get) return json({ ...(await tomTatVi(id)), so: await boSoCon(id), lichSu: await lichSu(id) });
       if (sau === "bao-cao" && get) return json(await baoCaoTuan(fam, id, new Date(), new URL(req.url).searchParams.get("bay") === "1"));
@@ -280,7 +283,7 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
       if (sau === "doi-ten" && post) return json(await gd.doiTenMay(fam, p[1], b.ten, bm.id));
       // 14/11 «Khoá riêng máy này»: {khoa, den?: "sang" | ISO} — Người trông giúp được (khoá máy) — lib/khoa-may.ts
       if (sau === "khoa" && post)
-        return json(await khoaMay(fam, p[1], b.khoa !== false, bm.id, hanTuBody(b.den)));
+        return json({ ...(await khoaMay(fam, p[1], b.khoa !== false, bm.id, hanTuBody(b.den))), choMang: (await mayChoMang(fam, { may: p[1] }).catch(() => [])).length > 0 });
       if (sau === "gan-con" && post) return json(await gd.ganConMay(fam, p[1], b.con, bm.id));
       // #267 «Máy này ai dùng?»: GET danh sách Con (đã gán, đang dùng, sao, phút hôm nay…) · POST {ds} đặt danh sách · gán / bỏ gán một Con
       if (sau === "con" && get) return json(await mnc.conMay(fam, p[1]));

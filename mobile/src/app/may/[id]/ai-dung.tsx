@@ -121,7 +121,7 @@ export default function MayNayAiDung() {
         ) : so === 1 ? (
           <HopChu loai="ngoc"><Chu kieu="rat" co={13} mau={M.chinhInk}>1 bé = máy riêng. </Chu>{`${tenChon[0]} vào thẳng, không hỏi PIN.`}</HopChu>
         ) : (
-          <HopChu loai="dao">Chọn ít nhất một bé. Muốn bỏ hẳn máy này thì gỡ máy (màn máy › «Gỡ máy này»).</HopChu>
+          <HopChu loai="dao">Chọn ít nhất một bé. Muốn bỏ hẳn máy này thì gỡ máy (màn máy › «Gỡ máy»).</HopChu>
         )}
         {cm.ds.length > 1 ? d.ios.map(mucIos) : null}
       </>}
