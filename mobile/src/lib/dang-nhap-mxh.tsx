@@ -10,7 +10,8 @@ import { useEffect, useRef, useState } from "react";
 import { Platform, View } from "react-native";
 import * as Google from "expo-auth-session/providers/google";
 import * as Facebook from "expo-auth-session/providers/facebook";
-import { exchangeCodeAsync, type AuthSessionResult } from "expo-auth-session";
+import { exchangeCodeAsync, type AuthRequest, type AuthSessionResult } from "expo-auth-session";
+import * as WebBrowser from "expo-web-browser";
 import { bm } from "./api";
 import { layIdTokenGoogle } from "./doi-ma-google";
 import { usePhien } from "./phien";
@@ -79,45 +80,83 @@ type KqXong = { params: Record<string, string>; authentication: { idToken?: stri
 
 /** `layToken`: kết quả «success» ⇒ token gửi máy chủ (Google native: đổi mã ở đây). Ném lỗi có câu báo ⇒ hiện đúng câu đó cho Ba Mẹ.
  *  #969: bấm là nút chuyển NGAY sang «Đang mở …» và khoá bấm lần hai tới khi xong / Ba Mẹ đóng cửa sổ / lỗi. Yêu cầu OAuth chưa dựng xong
- *  (lần bấm đầu sau khi mở màn — trước đây nút đứng im) ⇒ nhớ lần bấm, dựng xong thì tự mở; quá HAN_CHO_MS vẫn chưa dựng được ⇒ báo lỗi. */
+ *  (lần bấm đầu sau khi mở màn — trước đây nút đứng im) ⇒ nhớ lần bấm, dựng xong thì tự mở; quá HAN_CHO_MS vẫn chưa dựng được ⇒ báo lỗi.
+ *  Web (Nghi test 05/12): cửa sổ Google còn mở (Ba Mẹ không thấy — nằm sau / ở tab khác) thì bấm Facebook đứng im — thư viện khoá một phiên
+ *  một lúc, trả «locked» ⇒ nút về ngay, không đổi chữ. Nên web tự mở cửa sổ (WebBrowser.openAuthSessionAsync, không qua khoá promptAsync):
+ *  bấm nút kia ⇒ đóng cửa sổ cũ, nút cũ về thường, mở cửa sổ mới ngay trong lần bấm; trình duyệt chặn cửa sổ bật lên ⇒ báo rõ cách mở. */
 const HAN_CHO_MS = 10_000;
-function useXuLy(loai: LoaiMxh, req: unknown, res: AuthSessionResult | null, moCua: () => Promise<AuthSessionResult>, bao: (chu: string) => void,
+export const LOI_CHAN_CUA_SO = "Trình duyệt đang chặn cửa sổ đăng nhập — cho phép cửa sổ bật lên của trang này rồi bấm lại nhé.";
+export const LOI_BAM_LAI = "Cửa sổ đăng nhập chưa mở được — bấm lại nút nhé.";
+// không đặt windowName: cửa sổ cũ vừa close() có thể vẫn trả về theo tên ⇒ cửa sổ mới chết theo (mỗi lần một cửa sổ _blank)
+const CUA_SO_WEB = { windowFeatures: { width: 515, height: 680 } };
+/** Web: phiên đăng nhập đang mở (một cửa sổ một lúc, chung mọi nút MXH trên màn). `bo` = nút đó về thường, bỏ kết quả muộn. */
+let phienWeb: { bo: () => void } | null = null;
+function useXuLy(loai: LoaiMxh, req: AuthRequest | null, res: AuthSessionResult | null, moCua: () => Promise<AuthSessionResult>, bao: (chu: string) => void,
   khiCo: (t: TokenMxh) => Promise<void>, layToken: (r: KqXong) => Promise<string | undefined>) {
   const [dang, setDang] = useState(false);
   const dangRef = useRef(false);       // chặn bấm đúp trong cùng một khung hình (state chưa kịp vẽ lại)
   const choReq = useRef(false);        // đã bấm khi yêu cầu chưa sẵn ⇒ mở khi sẵn
   const daXuLy = useRef<AuthSessionResult | null>(null);
+  const cuaToi = useRef<{ bo: () => void } | null>(null);   // phiên web của chính nút này (rời màn chỉ đóng cửa sổ của mình)
+  const san = Platform.OS === "web" ? !!req?.url : !!req;   // web luôn tự mở cửa sổ (không lẫn promptAsync — khoá của nó treo khi cửa sổ bị đóng hộ)
   const datDang = (v: boolean) => { dangRef.current = v; setDang(v); };
-  const mo = () => {
-    moCua()
-      .then((r) => { if (r.type !== "success") datDang(false); })
-      .catch(() => { datDang(false); bao(LOI_HUY); });
+  /** `muon`: mở sau lần bấm (yêu cầu vừa dựng xong) — bị chặn là do mất cử chỉ bấm, không phải cài đặt trình duyệt ⇒ bảo bấm lại. */
+  const baoLoi = (e: unknown, muon = false) => bao((e as { code?: string } | null)?.code === "ERR_WEB_BROWSER_BLOCKED" ? (muon ? LOI_BAM_LAI : LOI_CHAN_CUA_SO) : LOI_HUY);
+  /** Kết quả cửa sổ (đã ở «đang» từ lúc bấm). Khác «success» thì về thường; Ba Mẹ tự đóng cửa sổ ⇒ không báo lỗi. */
+  const xuLy = (r: AuthSessionResult) => {
+    if (r.type === "cancel" || r.type === "dismiss" || r.type === "opened" || r.type === "locked") { datDang(false); return; }
+    if (r.type !== "success") { datDang(false); bao(LOI_HUY); return; }
+    vaoBang(r);
   };
-  useEffect(() => {
-    if (!choReq.current) return;
-    if (req) { choReq.current = false; mo(); return; }
-    const t = setTimeout(() => { if (!choReq.current) return; choReq.current = false; datDang(false); bao(LOI_HUY); }, HAN_CHO_MS);
-    return () => clearTimeout(t);
-  }, [req, dang]);    // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!res || daXuLy.current === res) return;
-    daXuLy.current = res;
-    // nút đã ở «đang» từ lúc bấm; kết quả khác «success» thì mo() (moCua().then) mở khoá — ở đây chỉ báo lỗi
-    if (res.type === "cancel" || res.type === "dismiss" || res.type === "opened" || res.type === "locked") return;   // Ba Mẹ tự đóng cửa sổ — không báo lỗi
-    if (res.type !== "success") { bao(LOI_HUY); return; }
+  const vaoBang = (r: AuthSessionResult) => {
     dangRef.current = true;
-    layToken(res)
+    layToken(r as KqXong)
       .then((tk) => {
         if (!tk) { bao(LOI_HUY); return; }
         return khiCo(loai === "google" ? { idToken: tk } : { accessToken: tk });
       })
       .catch((e) => bao(e instanceof Error && e.message ? e.message : LOI_HUY))
       .finally(() => datDang(false));
+  };
+  const moWeb = (rq: AuthRequest, muon: boolean) => {
+    phienWeb?.bo();                        // nút kia đang mở cửa sổ ⇒ về thường (kết quả muộn của nó bị bỏ)
+    WebBrowser.dismissAuthSession();       // đóng cửa sổ cũ ⇒ cửa sổ mới mở ngay trong lần bấm này (không bị coi là bật lên tự ý)
+    let bo = false;
+    const phien = { bo: () => { bo = true; datDang(false); } };
+    phienWeb = phien; cuaToi.current = phien;
+    const xong = () => { if (phienWeb === phien) phienWeb = null; if (cuaToi.current === phien) cuaToi.current = null; };
+    let mo: Promise<WebBrowser.WebBrowserAuthSessionResult>;
+    try { mo = WebBrowser.openAuthSessionAsync(rq.url ?? "", rq.redirectUri, CUA_SO_WEB); } catch (e) { mo = Promise.reject(e); }
+    mo.then((r) => {
+      if (bo) return; xong();
+      xuLy(r.type === "success" ? (rq.parseReturnUrl(r.url) as AuthSessionResult) : { type: r.type } as AuthSessionResult); })
+      .catch((e) => { if (bo) return; xong(); datDang(false); baoLoi(e, muon); });
+  };
+  const mo = (muon = false) => {
+    if (Platform.OS === "web") { if (req?.url) moWeb(req, muon); return; }
+    moCua()
+      .then((r) => { if (r.type !== "success") datDang(false); })
+      .catch((e) => { datDang(false); baoLoi(e); });
+  };
+  useEffect(() => {
+    if (!choReq.current) return;
+    if (san) { choReq.current = false; mo(true); return; }
+    const t = setTimeout(() => { if (!choReq.current) return; choReq.current = false; datDang(false); bao(LOI_HUY); }, HAN_CHO_MS);
+    return () => clearTimeout(t);
+  }, [san, dang]);    // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    // native: kết quả đọc từ `response` của hook (Google iOS / Android chỉ có id_token SAU bước đổi mã); nút về thường do mo() (moCua().then)
+    if (!res || daXuLy.current === res) return;
+    daXuLy.current = res;
+    if (res.type === "cancel" || res.type === "dismiss" || res.type === "opened" || res.type === "locked") return;
+    if (res.type !== "success") { bao(LOI_HUY); return; }
+    vaoBang(res);
   }, [res]);          // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { if (cuaToi.current && phienWeb === cuaToi.current) { phienWeb = null; WebBrowser.dismissAuthSession(); } }, []);   // rời màn ⇒ đóng cửa sổ của mình
   const bam = () => {
     if (dangRef.current) return;
     datDang(true);
-    if (req) mo(); else choReq.current = true;
+    if (san) mo(); else choReq.current = true;
   };
   return { dang, bam };
 }

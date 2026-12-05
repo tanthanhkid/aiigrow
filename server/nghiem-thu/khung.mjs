@@ -20,7 +20,7 @@ const tatHet = (ds) => Promise.all(ds.map((t) => t.exitCode !== null || t.signal
   : new Promise((r) => { const h = setTimeout(() => { try { t.kill("SIGKILL"); } catch { /* đã tắt */ } r(); }, 8000); t.once("exit", () => { clearTimeout(h); r(); }); try { t.kill(); } catch { r(); } })));
 
 /** Mở một «thế giới» mới cho một kịch bản: DB rỗng, máy chủ riêng, đồng hồ giả bắt đầu ở `gioDau`. */
-export async function moTheGioi({ ten, gioDau, cong = Number(process.env.NT_CONG ?? 3391), cdp = Number(process.env.NT_CDP ?? 9591) }) {
+export async function moTheGioi({ ten, gioDau, chanMxh = false, cong = Number(process.env.NT_CONG ?? 3391), cdp = Number(process.env.NT_CDP ?? 9591) }) {
   const tam = mkdtempSync(join(tmpdir(), `aiig-nt-${ten}-`));
   const tepGio = join(tam, "gio.txt"), tepThu = join(tam, "thu.jsonl");
   writeFileSync(tepGio, new Date(gioDau).toISOString()); writeFileSync(tepThu, "");
@@ -85,7 +85,9 @@ export async function moTheGioi({ ten, gioDau, cong = Number(process.env.NT_CONG
     if (ws) return;
     const hoSo = join(tam, "chrome");
     chrome = spawn(CHROME, ["--headless=new", "--use-mock-keychain", "--password-store=basic", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
-      `--remote-debugging-port=${cdp}`, `--user-data-dir=${hoSo}`, ...(process.env.CI ? ["--no-sandbox", "--disable-dev-shm-usage"] : []), "about:blank"], { stdio: "ignore" });
+      `--remote-debugging-port=${cdp}`,
+      // `chanMxh` — đăng nhập Google / Facebook: không vào trang thật (mã OAuth giả) — cửa sổ bật lên đứng yên ở đúng URL app mở (kịch bản đọc state rồi trả kết quả giả)
+      ...(chanMxh ? ["--host-resolver-rules=MAP accounts.google.com 127.0.0.1:9, MAP www.facebook.com 127.0.0.1:9, MAP facebook.com 127.0.0.1:9, MAP m.facebook.com 127.0.0.1:9"] : []), `--user-data-dir=${hoSo}`, ...(process.env.CI ? ["--no-sandbox", "--disable-dev-shm-usage"] : []), "about:blank"], { stdio: "ignore" });
     tienTrinh.push(chrome);
     let trang = null;
     for (let i = 0; i < 60 && !trang; i++) { try { trang = (await (await fetch(`http://127.0.0.1:${cdp}/json`)).json()).find((x) => x.type === "page"); } catch { /* chờ */ } if (!trang) await sleep(250); }
@@ -129,6 +131,33 @@ export async function moTheGioi({ ten, gioDau, cong = Number(process.env.NT_CONG
   /** Bấm phần tử theo aria-label (accessibilityLabel của app). */
   const bamNhan = async (nhan) => { const ok = await js(`(() => { const e = [...document.querySelectorAll("[aria-label]")].find((x) => x.getAttribute("aria-label") === ${JSON.stringify(nhan)});
     if (!e) return false; e.scrollIntoView({ block: "center" }); e.click(); return true; })()`); await sleep(700); return ok; };
+  /** Bấm THẬT (chuột qua CDP — có cử chỉ người dùng, window.open không bị chặn) vào phần tử theo aria-label. */
+  const bamThat = async (nhan) => {
+    const r = await js(`(() => { const e = [...document.querySelectorAll("[aria-label]")].find((x) => x.getAttribute("aria-label") === ${JSON.stringify(nhan)});
+      if (!e) return null; e.scrollIntoView({ block: "center" }); const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
+    if (!r) throw new Error(`không thấy nút «${nhan}»`);
+    for (const type of ["mousePressed", "mouseReleased"]) await cdpGoi("Input.dispatchMouseEvent", { type, x: r.x, y: r.y, button: "left", clickCount: 1 });
+    await sleep(700);
+    return true;
+  };
+  /** Các trang (tab / cửa sổ bật lên) Chrome đang mở: [{id, url, webSocketDebuggerUrl}]. */
+  const trangMo = async () => (await (await fetch(`http://127.0.0.1:${cdp}/json`)).json()).filter((x) => x.type === "page");
+  /** Chạy biểu thức JS trong một trang khác (vd cửa sổ bật lên) — trả giá trị. Điều hướng cửa sổ bật lên bằng `location.href = …` ở đây
+   *  (Page.navigate của CDP là điều hướng phía trình duyệt ⇒ cắt window.opener, kết quả OAuth không về được trang mở nó). */
+  const jsTrang = async (t, expr) => {
+    const w2 = new WebSocket(t.webSocketDebuggerUrl);
+    let hen;
+    try {
+      return await Promise.race([
+        new Promise((r, j) => { w2.onerror = j; w2.onclose = () => j(new Error("trang đã đóng"));
+          w2.onopen = () => { w2.onmessage = (e) => { const x = JSON.parse(String(e.data)); if (x.id !== 1) return;
+            if (x.error || x.result?.exceptionDetails) j(new Error(x.error?.message ?? x.result.exceptionDetails.exception?.description ?? "lỗi chạy JS")); else r(x.result?.result?.value); };
+          w2.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression: expr, returnByValue: true } })); }; }),
+        new Promise((_, j) => { hen = setTimeout(() => j(new Error("jsTrang quá hạn")), 5000); }),
+      ]);
+    } finally { clearTimeout(hen); try { w2.close(); } catch { /* đã đóng */ } }
+  };
+  const dongTrang = async (id) => { await fetch(`http://127.0.0.1:${cdp}/json/close/${id}`).catch(() => {}); await sleep(300); };
   const coNhan = (nhan) => js(`[...document.querySelectorAll("[aria-label]")].some((x) => x.getAttribute("aria-label") === ${JSON.stringify(nhan)})`);
   const go = (nhan, gt) => js(`(() => { const i = [...document.querySelectorAll("input,textarea")].find((e) => (e.getAttribute("aria-label") || e.getAttribute("placeholder") || "").includes(${JSON.stringify(nhan)}));
     if (!i) return false; const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(i), "value").set; set.call(i, ${JSON.stringify(gt)});
@@ -144,7 +173,7 @@ export async function moTheGioi({ ten, gioDau, cong = Number(process.env.NT_CONG
     try { rmSync(tam, { recursive: true, force: true }); } catch { /* còn giữ */ }
   };
   process.on("exit", () => { for (const t of tienTrinh) try { t.kill(); } catch { /* đã tắt */ } });
-  return { GOC, datGio, toi, gio: () => new Date(bay), m, may, kid, thu, dangKy, idTokenGoogle, vao, chu, doi, bam, bamNhan, coNhan, go, js, chup, dong, nextLog: () => nextLog,
+  return { GOC, datGio, toi, gio: () => new Date(bay), m, may, kid, thu, dangKy, idTokenGoogle, vao, chu, doi, bam, bamNhan, bamThat, trangMo, jsTrang, dongTrang, coNhan, go, js, chup, dong, nextLog: () => nextLog,
     ngauNhien: () => randomBytes(4).toString("hex") };
 }
 
