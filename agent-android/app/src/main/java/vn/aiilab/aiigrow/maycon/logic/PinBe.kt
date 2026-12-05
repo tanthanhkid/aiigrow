@@ -180,10 +180,12 @@ fun docLoiPin(ma: String, than: JSONObject, toiDa: Int = PIN_SAI_TOI_DA): KetQua
 
 /** Việc tại máy chưa báo được máy chủ (lúc mất mạng): «vao» = bé vào bằng PIN kiểm offline (gửi lại `dang-nhap-be`),
  *  «roi» = đăng xuất / khoá lại (gửi `dang-xuat`). Chỉ giữ việc cuối cùng. PIN giữ tới khi gửi xong rồi xoá. */
-data class ViecCho(val loai: String, val conId: String? = null, val pin: String? = null, val luc: Long = 0) {
-    fun json(): String = JSONObject().put("loai", loai).put("luc", luc).apply { conId?.let { put("conId", it) }; pin?.let { put("pin", it) } }.toString()
+data class ViecCho(val loai: String, val conId: String? = null, val pin: String? = null, val luc: Long = 0,
+                   /** #1008: «roi» do máy tự đăng xuất (khong_dung / khoa_man) ⇒ gửi `dang-xuat {lyDo}`; null = bé / Ba Mẹ tự bấm. */
+                   val lyDo: String? = null) {
+    fun json(): String = JSONObject().put("loai", loai).put("luc", luc).apply { conId?.let { put("conId", it) }; pin?.let { put("pin", it) }; lyDo?.let { put("lyDo", it) } }.toString()
     companion object {
-        fun doc(s: String?): ViecCho? = try { if (s.isNullOrBlank()) null else JSONObject(s).let { ViecCho(it.getString("loai"), it.chuoi("conId"), it.chuoi("pin"), it.optLong("luc")) } }
+        fun doc(s: String?): ViecCho? = try { if (s.isNullOrBlank()) null else JSONObject(s).let { ViecCho(it.getString("loai"), it.chuoi("conId"), it.chuoi("pin"), it.optLong("luc"), it.chuoi("lyDo")) } }
             catch (_: Exception) { null }
     }
 }
@@ -193,8 +195,9 @@ data class ViecCho(val loai: String, val conId: String? = null, val pin: String?
 fun boViecCho(http: Int): Boolean = http in 400..499 && http != 408 && http != 429
 
 /** Bé / Ba Mẹ rời máy (Đổi người / Đăng xuất / Khoá lại): việc chờ cuối cùng LUÔN là «roi» — «vao» đang chờ bị thay
- *  (gửi dang-nhap-be sau dang-xuat sẽ mở lại máy cho bé đã đăng xuất). */
-fun viecSauRoi(@Suppress("UNUSED_PARAMETER") cu: ViecCho?, now: Long): ViecCho = ViecCho("roi", luc = now)
+ *  (gửi dang-nhap-be sau dang-xuat sẽ mở lại máy cho bé đã đăng xuất). #1008: `lyDo` của lần tự đăng xuất theo việc chờ tới máy chủ. */
+fun viecSauRoi(@Suppress("UNUSED_PARAMETER") cu: ViecCho?, now: Long, lyDo: String? = null): ViecCho =
+    ViecCho("roi", luc = now, lyDo = lyDo?.takeIf { LyDoTuDangXuat.hopLe(it) })
 
 /** Sau khi gửi xong `daGui`: việc đang chờ còn đúng là việc đó thì xoá; trong lúc gửi đã có việc mới (vd bé vừa đăng xuất) thì giữ việc mới. */
 fun viecConLai(hienTai: ViecCho?, daGui: ViecCho): ViecCho? = if (hienTai == daGui) null else hienTai
