@@ -129,6 +129,25 @@ export async function moTheGioi({ ten, gioDau, cong = Number(process.env.NT_CONG
   /** Bấm phần tử theo aria-label (accessibilityLabel của app). */
   const bamNhan = async (nhan) => { const ok = await js(`(() => { const e = [...document.querySelectorAll("[aria-label]")].find((x) => x.getAttribute("aria-label") === ${JSON.stringify(nhan)});
     if (!e) return false; e.scrollIntoView({ block: "center" }); e.click(); return true; })()`); await sleep(700); return ok; };
+  /** Bấm THẬT (chuột qua CDP — có cử chỉ người dùng, window.open không bị chặn) vào phần tử theo aria-label. */
+  const bamThat = async (nhan) => {
+    const r = await js(`(() => { const e = [...document.querySelectorAll("[aria-label]")].find((x) => x.getAttribute("aria-label") === ${JSON.stringify(nhan)});
+      if (!e) return null; e.scrollIntoView({ block: "center" }); const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
+    if (!r) return false;
+    for (const type of ["mousePressed", "mouseReleased"]) await cdpGoi("Input.dispatchMouseEvent", { type, x: r.x, y: r.y, button: "left", clickCount: 1 });
+    await sleep(700);
+    return true;
+  };
+  /** Các trang (tab / cửa sổ bật lên) Chrome đang mở: [{id, url, webSocketDebuggerUrl}]. */
+  const trangMo = async () => (await (await fetch(`http://127.0.0.1:${cdp}/json`)).json()).filter((x) => x.type === "page");
+  /** Điều hướng một trang khác (vd cửa sổ đăng nhập bật lên) tới `url` qua CDP của chính trang đó. */
+  const dieuHuongTrang = async (t, url) => {
+    const w2 = new WebSocket(t.webSocketDebuggerUrl);
+    await new Promise((r, j) => { w2.onopen = r; w2.onerror = j; });
+    await new Promise((r) => { w2.onmessage = (e) => { if (JSON.parse(String(e.data)).id === 1) r(); }; w2.send(JSON.stringify({ id: 1, method: "Page.navigate", params: { url } })); });
+    w2.close();
+  };
+  const dongTrang = async (id) => { await fetch(`http://127.0.0.1:${cdp}/json/close/${id}`).catch(() => {}); await sleep(300); };
   const coNhan = (nhan) => js(`[...document.querySelectorAll("[aria-label]")].some((x) => x.getAttribute("aria-label") === ${JSON.stringify(nhan)})`);
   const go = (nhan, gt) => js(`(() => { const i = [...document.querySelectorAll("input,textarea")].find((e) => (e.getAttribute("aria-label") || e.getAttribute("placeholder") || "").includes(${JSON.stringify(nhan)}));
     if (!i) return false; const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(i), "value").set; set.call(i, ${JSON.stringify(gt)});
@@ -144,7 +163,7 @@ export async function moTheGioi({ ten, gioDau, cong = Number(process.env.NT_CONG
     try { rmSync(tam, { recursive: true, force: true }); } catch { /* còn giữ */ }
   };
   process.on("exit", () => { for (const t of tienTrinh) try { t.kill(); } catch { /* đã tắt */ } });
-  return { GOC, datGio, toi, gio: () => new Date(bay), m, may, kid, thu, dangKy, idTokenGoogle, vao, chu, doi, bam, bamNhan, coNhan, go, js, chup, dong, nextLog: () => nextLog,
+  return { GOC, datGio, toi, gio: () => new Date(bay), m, may, kid, thu, dangKy, idTokenGoogle, vao, chu, doi, bam, bamNhan, bamThat, trangMo, dieuHuongTrang, dongTrang, coNhan, go, js, chup, dong, nextLog: () => nextLog,
     ngauNhien: () => randomBytes(4).toString("hex") };
 }
 
