@@ -420,7 +420,7 @@ public sealed class PipeServer : BackgroundService
                     PipeCmd.DangNhapBe => await _nd.DangNhapBeAsync(req.Id, req.Code, ct),
                     PipeCmd.QuenPin => await _nd.QuenPinAsync(req.Id, ct),
                     PipeCmd.BaMeMo => await _nd.BaMeMoAsync(req.Code, ct),
-                    _ => _nd.Roi(khoaLai: req.Cmd == PipeCmd.KhoaLai),
+                    _ => _nd.Roi(khoaLai: req.Cmd == PipeCmd.KhoaLai, lyDo: req.Cmd == PipeCmd.DangXuat ? req.LyDo : null),
                 };
                 r.State = TrangThaiChoPhien(DateTimeOffset.Now, clientSession);
                 return r;

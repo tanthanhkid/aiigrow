@@ -895,6 +895,17 @@ public sealed class AgentRuntime
         lock (_gate) return _lockStartedAt.HasValue && (now - _lockStartedAt.Value).TotalSeconds >= _lockGraceSec;
     }
 
+    private string? _tdxRaw;
+    private (bool Co, TuDangXuatCauHinh? Gia) _tdx;
+
+    /// <summary>#1006: `tuDangXuat` trong phản hồi dong-bo đã lưu (đọc lại khi phản hồi đổi). Gọi trong khoá.</summary>
+    private (bool Co, TuDangXuatCauHinh? Gia) TuDangXuatCuoi()
+    {
+        var raw = Config?.LastPolicyJson;
+        if (!ReferenceEquals(raw, _tdxRaw)) { _tdxRaw = raw; _tdx = TuDangXuatView.Doc(raw); }
+        return _tdx;
+    }
+
     public TrayState BuildState(DateTimeOffset now)
     {
         lock (_gate)
@@ -923,6 +934,10 @@ public sealed class AgentRuntime
             // 06/11 (L13): ai đang dùng máy — tên trên màn là bé đang đăng nhập (Policy có thể còn của lượt đồng bộ trước)
             s.NguoiDung = coDn ? DangNhapView.HienTai(dn, now) : LoaiNguoiDung.Con;
             s.MayRieng = dn?.HoSo?.MayRieng ?? Config?.DungChung == false;
+            // #1006: máy chung tự đăng xuất — `tuDangXuat` của lượt dong-bo cuối (máy chủ cũ không có ⇒ 10 phút; null ⇒ tắt)
+            var tdx = TuDangXuatCuoi();
+            s.TuDangXuatPhut = TuDangXuatView.PhutApDung(s.MayRieng, tdx.Co, tdx.Gia);
+            s.TuDangXuatHoiGiay = TuDangXuatView.HoiGiayApDung(s.TuDangXuatPhut, tdx.Gia);
             if (s.NguoiDung == LoaiNguoiDung.Con) { s.BeId = dn!.ConId; s.BeTen = dn.TenCon; if (!string.IsNullOrWhiteSpace(dn.TenCon)) s.ChildName = dn.TenCon!; }
             else if (s.NguoiDung == LoaiNguoiDung.BaMe) s.BaMeDen = dn!.BaMeDen;
             s.Mode = tt.Mode;

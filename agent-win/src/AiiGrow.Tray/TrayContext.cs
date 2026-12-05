@@ -178,6 +178,27 @@ internal sealed class TrayContext : ApplicationContext
         _hvTimer.Tick += async (_, _) => await HocVienTickAsync();
         _hvTimer.Start();
         _ = HocVienTickAsync();
+
+        _uiCtx = SynchronizationContext.Current;
+        _tuDangXuat = new TuDangXuatKhay(() => _state, TuDangXuatAsync);   // #1006: máy chung tự đăng xuất bé
+    }
+
+    private readonly TuDangXuatKhay _tuDangXuat;
+    private SynchronizationContext? _uiCtx;
+
+    /// <summary>Chạy trên luồng UI (lời gọi từ luồng khác — vd SystemEvents lúc máy sắp ngủ — chuyển về UI).</summary>
+    private void TrenUi(Action a)
+    {
+        var ui = _uiCtx;
+        if (ui == null || SynchronizationContext.Current == ui) a(); else ui.Post(_ => a(), null);
+    }
+
+    /// <summary>#1006: máy chung tự đăng xuất (không thao tác / khoá máy / ngủ) ⇒ dịch vụ về «Ai đang dùng máy?». true = dịch vụ đã nhận.</summary>
+    private async Task<bool> TuDangXuatAsync(string lyDo)
+    {
+        var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.DangXuat, LyDo = lyDo });
+        if (r.State != null) TrenUi(() => ApDungTrangThai(r.State));
+        return r.Ok;
     }
 
     /// <summary>Lần đầu biết đây là phiên của Con (hoặc dịch vụ không chạy ⇒ Con cần thấy lỗi): hiện biểu tượng + lời chào.</summary>
@@ -1476,7 +1497,7 @@ internal sealed class TrayContext : ApplicationContext
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { _timer.Dispose(); _hvTimer.Dispose(); _app?.Dispose(); _baMeForm?.Dispose(); _baMeVien?.Dispose(); _nhacQtForm?.Dispose(); _ni.Visible = false; _ni.Dispose(); }
+        if (disposing) { _tuDangXuat?.Dispose(); _timer.Dispose(); _hvTimer.Dispose(); _app?.Dispose(); _baMeForm?.Dispose(); _baMeVien?.Dispose(); _nhacQtForm?.Dispose(); _ni.Visible = false; _ni.Dispose(); }
         base.Dispose(disposing);
     }
 }
