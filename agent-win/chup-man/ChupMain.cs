@@ -201,6 +201,8 @@ internal static class ChupMain
         }));
         // #996: bàn phím trên hộp chặn («Xin lại» tới được bằng Tab) + lưới chọn app (mỗi ô nhận Tab, Enter chọn) — kiểm, không chụp
         await Mot("kiem-phim-996", () => KiemPhim996(appMau));
+        // #996 (test 0.2.52): mở hộp «Xin thêm app / web» từ app Con bằng chuột thật rồi gõ phím thật (SendInput) — phím phải vào hộp, kể cả khi app dựng lại
+        await Mot("kiem-focus-996", () => KiemFocusThat996(appMau));
         // Nộp bài (con-ngay-thuong 05 / 07 / 14)
         await Mot("nop-anh", () => ManHop("nop-anh", () => new NopBaiForm(NhiemVuMoi()[3])));
         await Mot("nop-ghi-am", () => ManHop("nop-ghi-am", () => new NopBaiForm(NhiemVuMoi()[1])));
@@ -490,6 +492,136 @@ internal static class ChupMain
         }
         finally { w.Dispose(); }
     }
+
+    /// <summary>#996 (test 0.2.52 «form Xin thêm app / web: bàn phím vẫn vào cửa sổ chính phía sau»): app Con (Hôm nay) hiện + được bấm bằng chuột thật vào
+    /// nút «Xin thêm app / web» (như máy Con: nút đó thành ActiveControl của app), hộp mở ⇒ hộp phải là cửa sổ tiền cảnh; app dựng lại nội dung (số phút đổi /
+    /// tải lại) lúc hộp mở ⇒ hộp vẫn giữ bàn phím; gõ chữ thật vào ô lời nhắn; Tab thật tới ô app, Space chọn; Esc đóng hộp.
+    /// Mọi phím / chuột đi qua SendInput (hàng đợi nhập của Windows như bàn phím thật), không gọi thẳng OnKeyDown.</summary>
+    private static async Task KiemFocusThat996(AppTrenMay[] appMau)
+    {
+        if (IntPtr.Size != 8) { Log("kiem-focus-996: BỎ (chỉ dựng INPUT cho tiến trình 64-bit)"); return; }
+        if (Math.Abs(ChupDpi.K - 1f) > 0.01f) { Log("kiem-focus-996: chỉ chạy ở lượt 100% (tỉ lệ giả lập làm cửa sổ to hơn màn runner — chuột thật bấm trượt)"); return; }
+        var app = new AppForm();
+        DatTruong(app, "_dangTai", true);   // không gọi dịch vụ
+        DatTruong(app, "_tq", TongQuan());
+        DatTruong(app, "_ch", CuaHang());
+        DatTruong(app, "_tin", Tin());
+        DatTruong(app, "_viQua", ViQuaMau());
+        DatCuaSo(app, new Size(UI.Px(1000), UI.Px(680)), laClient: true);
+        app.Apply(TrangThai(), DateTimeOffset.Now, KetNoiView.Chon(true, TrangThai()));
+        XinThemForm? x = null;
+        app.XinMoClicked += () =>
+        {
+            // như TrayContext.OpenXinMo: hộp chọn mới, Show() không chủ
+            x = new XinThemForm(18);
+            x.DatMau(appMau, null);
+            x.StartPosition = FormStartPosition.Manual;
+            x.Location = new Point(UI.Px(260), UI.Px(60));
+            x.Show();
+        };
+        try
+        {
+            app.ShowFront(MucApp.HomNay);
+            await Cho(1200);
+            var nut = TatCa(app).OfType<Button>().FirstOrDefault(b => b.Text == XinThemChonView.NutHomNay && b.Visible);
+            if (nut == null) { Loi996($"focus-that: không thấy nút «{XinThemChonView.NutHomNay}» trên Hôm nay"); return; }
+            BamChuot(nut.PointToScreen(new Point(nut.Width / 2, nut.Height / 2)));
+            await Cho(900);
+            if (x == null) { Loi996("focus-that: bấm chuột thật vào nút mà hộp không mở (runner không nhận input?)"); return; }
+            if (!ReferenceEquals(app.ActiveControl, nut)) Log($"focus-that: (ghi chú) ActiveControl app sau khi bấm: {app.ActiveControl?.GetType().Name} «{app.ActiveControl?.Text}»");
+            Log($"focus-that: sau khi mở — tiền cảnh {TenCuaSo(GetForegroundWindow())}, ActiveForm «{Form.ActiveForm?.Text}», focus hộp {x.ActiveControl?.GetType().Name}");
+            if (GetForegroundWindow() != x.Handle) Loi996($"focus-that: mở hộp xong cửa sổ tiền cảnh là {TenCuaSo(GetForegroundWindow())}, không phải hộp");
+
+            // app Con dựng lại lúc hộp đang mở (số phút / tải lại 60 giây / tin mới) — trước bản sửa: WinForms SetFocus control kế của app ⇒ app giành bàn phím
+            Goi(app, "Render");
+            await Cho(400);
+            Log($"focus-that: sau khi app dựng lại — tiền cảnh {TenCuaSo(GetForegroundWindow())}");
+            if (GetForegroundWindow() != x.Handle) Loi996($"focus-that: app Con dựng lại ⇒ tiền cảnh {TenCuaSo(GetForegroundWindow())}, hộp mất bàn phím");
+
+            // chữ thật: focus mở hộp ở ô lời nhắn (ô nhập đầu tiên) ⇒ «abc» phải vào ô đó, app phía sau không nhận
+            var note = (TextBox)Lay(x, "_note")!;
+            var noteTruoc = note.Text;
+            GoPhim(Keys.A, Keys.B, Keys.C);
+            await Cho(400);
+            if (note.Text != noteTruoc + "abc") Loi996($"focus-that: gõ «abc» bằng bàn phím thật — ô lời nhắn «{note.Text}» (focus {x.ActiveControl?.GetType().Name}, tiền cảnh {TenCuaSo(GetForegroundWindow())})");
+
+            // Tab thật tới ô app đầu tiên, Space chọn
+            var o = TatCa(x).OfType<AiiGrow.ClayUi.ClayRadio>().Where(r => r.MoiODungTab).ToList();
+            AiiGrow.ClayUi.ClayRadio? toi = null;
+            for (int i = 0; i < 20 && toi == null; i++)
+            {
+                GoPhim(Keys.Tab);
+                await Cho(120);
+                if (x.ActiveControl is AiiGrow.ClayUi.ClayRadio { MoiODungTab: true } r) toi = r;
+            }
+            if (toi == null) Loi996($"focus-that: 20 lần Tab thật không tới ô app nào (focus {x.ActiveControl?.GetType().Name} «{x.ActiveControl?.Text}»)");
+            else
+            {
+                Log($"focus-that: Tab thật tới ô «{toi.Text}» (đã chọn trước Space: {toi.Checked})");
+                GoPhim(Keys.Tab);   // sang ô kế (chưa chọn) rồi Space
+                await Cho(150);
+                if (x.ActiveControl is AiiGrow.ClayUi.ClayRadio { MoiODungTab: true } ke) toi = ke;
+                var daChon = toi.Checked;
+                GoPhim(Keys.Space);
+                await Cho(300);
+                if (!toi.Checked) Loi996($"focus-that: Space thật không chọn ô «{toi.Text}»");
+                else Log($"focus-that: Space chọn ô «{toi.Text}» (trước đó {(daChon ? "đã" : "chưa")} chọn) — nút gửi «{((Button?)Lay(x, "_gui"))?.Text}»");
+            }
+
+            // dựng lại lần nữa khi đang ở lưới ⇒ focus vẫn ở hộp
+            Goi(app, "Render");
+            await Cho(300);
+            if (GetForegroundWindow() != x.Handle) Loi996($"focus-that: app dựng lại lần hai ⇒ tiền cảnh {TenCuaSo(GetForegroundWindow())}");
+
+            GoPhim(Keys.Escape);
+            await Cho(500);
+            if (!x.IsDisposed && x.Visible) Loi996("focus-that: Esc thật không đóng hộp");
+            else Log("focus-that: Esc đóng hộp");
+        }
+        finally
+        {
+            if (x is { IsDisposed: false }) x.Dispose();
+            app.Dispose();
+        }
+    }
+
+    private static string TenCuaSo(IntPtr h)
+    {
+        if (h == IntPtr.Zero) return "(không có)";
+        var c = Control.FromHandle(h);
+        return c != null ? $"{c.GetType().Name} «{c.Text}»" : $"cửa sổ ngoài 0x{h.ToInt64():X}";
+    }
+
+    private static void BamChuot(Point p)
+    {
+        Cursor.Position = p;
+        var a = new INPUT[]
+        {
+            new() { type = 0, u = new INPUTU { mi = new MOUSEINPUT { dwFlags = 0x0002 } } },   // LEFTDOWN
+            new() { type = 0, u = new INPUTU { mi = new MOUSEINPUT { dwFlags = 0x0004 } } },   // LEFTUP
+        };
+        var n = SendInput((uint)a.Length, a, Marshal.SizeOf<INPUT>());
+        if (n != a.Length) Log($"SendInput chuột: gửi {n}/{a.Length} (lỗi {Marshal.GetLastWin32Error()})");
+    }
+
+    private static void GoPhim(params Keys[] ds)
+    {
+        var a = new List<INPUT>();
+        foreach (var k in ds)
+        {
+            a.Add(new INPUT { type = 1, u = new INPUTU { ki = new KEYBDINPUT { wVk = (ushort)k } } });
+            a.Add(new INPUT { type = 1, u = new INPUTU { ki = new KEYBDINPUT { wVk = (ushort)k, dwFlags = 0x0002 } } });   // KEYUP
+        }
+        var n = SendInput((uint)a.Count, a.ToArray(), Marshal.SizeOf<INPUT>());
+        if (n != a.Count) Log($"SendInput phím: gửi {n}/{a.Count} (lỗi {Marshal.GetLastWin32Error()})");
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private struct INPUT { public uint type; public INPUTU u; }
+    [StructLayout(LayoutKind.Explicit)] private struct INPUTU { [FieldOffset(0)] public MOUSEINPUT mi; [FieldOffset(0)] public KEYBDINPUT ki; }
+    [StructLayout(LayoutKind.Sequential)] private struct MOUSEINPUT { public int dx, dy; public uint mouseData, dwFlags, time; public IntPtr dwExtraInfo; }
+    [StructLayout(LayoutKind.Sequential)] private struct KEYBDINPUT { public ushort wVk, wScan; public uint dwFlags, time; public IntPtr dwExtraInfo; }
+    [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint n, INPUT[] inputs, int size);
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
 
     /// <summary>Thứ tự Tab của cửa sổ (control nhận được focus bằng Tab). Có chip / thanh tiến độ trong đó ⇒ LỖI (Tab dừng ở chỗ vô hình);
     /// <paramref name="canToi"/> ≠ null mà không có nút đó ⇒ LỖI.</summary>
