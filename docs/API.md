@@ -465,7 +465,7 @@ iPhone / Android — `hanMoCuaMay`, như mở khẩn cấp) và **thắng giờ 
 | `GET vi-qua` | thêm `daTrao[]` («Quà của con» đã trao) |
 | `hoc-vien/tong-quan` | thêm `sao, saoChoDuyet, quy {conPhut, daDung, tongPhut, quyNgayPhut, themPhut, dangNgu, dangHoc, khoa, gioNgu, gioHoc, tyLe, doiSao, choXinThem}`; việc thêm `sao, hinh, lapLai, gioNhac, lamLai, loiNhan` |
 | `hoc-vien/vi-qua` (chỉ khay) | `{daTrao[{id, ten, loai, diem, xu_ly_luc}], voucher[], phieu[]}` — «Quà của con» trên khay Windows (W1). `tong-quan` › `nhiemVu[]` thêm `bo` (mã bộ: tu_lap…) |
-| `hoc-vien/tin` | loại mới `lam_lai_nhiem_vu` («Ba Mẹ nhờ con làm lại»), `them_gio` («Ba Mẹ cho thêm giờ»); `xac_nhan_qua` = «Ba Mẹ đã trao quà!» (+N phút); chữ «điểm» ⇒ «sao» |
+| `hoc-vien/tin` | loại mới `lam_lai_nhiem_vu` («Ba Mẹ nhờ con làm lại»), `them_gio` («Ba Mẹ cho thêm giờ»); `xac_nhan_qua` = «Ba Mẹ đã trao quà!» (+N phút; #947 lần «Phát quà» thêm `sao: {gia, truoc, sau, ung}` = sao khả dụng trước / sau lúc phát, `huy: true` khi Ba Mẹ đã huỷ phiếu đó); chữ «điểm» ⇒ «sao» |
 
 Quyền (L6 của S2): **Người trông giúp** gọi được `luot/:id/lam-lai`, `con/:id/them-gio`, `them-gio/:id/hoan-tac`, `phieu/:id/trao` (xem / duyệt / trao); `con/:id/gio-choi` (POST), `nhiem-vu/bo` (POST), `qua` (POST) là đổi cài đặt ⇒ chỉ Ba Mẹ (`lib/quyen.ts` › `trongGiupDuoc`).
 

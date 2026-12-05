@@ -301,6 +301,22 @@ public class AppConTests
     }
 
     [Fact]
+    public void Tin_TraoQua_PhatQua_SoTruocSauThat_947()
+    {
+        // Phát quà 50 sao khi con có 43 (ứng 7): máy chủ gửi số lúc phát — không lấy giá cộng số sao hiện tại (Nghi: «93 → 43»)
+        var s = new HvTinSao { Gia = 50, Truoc = 43, Sau = 0, Ung = 7 };
+        var kq = AppConView.DocTin(new HvTin { Loai = "xac_nhan_qua", Noi = "Xem phim", Phieu = "p1", Sao = s })!;
+        Assert.Same(s, kq.SaoQua);
+        Assert.Equal("Đổi 50 sao · ứng 7 · 43 → 0 sao", AppConView.TheNhanQua(kq.SaoQua, 50, 43));
+        Assert.Equal("Đổi 30 sao · 80 → 50 sao", AppConView.TheNhanQua(new HvTinSao { Gia = 30, Truoc = 80, Sau = 50 }, null, null));
+        // Ba Mẹ đã huỷ lần phát ⇒ không bật «Ba Mẹ đã trao quà!»
+        Assert.Null(AppConView.DocTin(new HvTin { Loai = "xac_nhan_qua", Noi = "Xem phim", Sao = s, Huy = true }));
+        // quà con tự đổi (máy chủ không gửi số) ⇒ cách cũ theo số sao hiện tại
+        Assert.Equal("Đổi 30 sao · 30 → 0 sao", AppConView.TheNhanQua(null, 30, 0));
+        Assert.Equal("", AppConView.TheNhanQua(null, null, 5));
+    }
+
+    [Fact]
     public void Tin_DocKetQua()
     {
         var duyet = AppConView.DocTin(new HvTin { Loai = "duyet_nhiem_vu", Noi = "«Dọn phòng» · +10 sao" })!;

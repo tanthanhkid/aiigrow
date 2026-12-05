@@ -196,6 +196,19 @@ public sealed class HvTin
     public DateTimeOffset? Luc { get; set; }
     /// <summary>#963: id phiếu quà của tin «đã trao» / «đã huỷ» (máy chủ cũ không gửi ⇒ null).</summary>
     public string? Phieu { get; set; }
+    /// <summary>#947: tin «đã trao» của lần «Phát quà» — sao khả dụng trước / sau lần phát (máy chủ cũ / quà con tự đổi ⇒ null).</summary>
+    public HvTinSao? Sao { get; set; }
+    /// <summary>#947: phiếu của tin «đã trao» đã bị Ba Mẹ huỷ sau đó ⇒ không bật hộp «Ba Mẹ đã trao quà!».</summary>
+    public bool Huy { get; set; }
+}
+
+/// <summary>#947: «Phát quà» — giá, sao trước → sau, phần Ba Mẹ ứng.</summary>
+public sealed class HvTinSao
+{
+    public int Gia { get; set; }
+    public int Truoc { get; set; }
+    public int Sau { get; set; }
+    public int Ung { get; set; }
 }
 
 /// <summary>#759: tin duyệt đã gửi Con rồi bị Ba Mẹ «Hoàn tác» — <see cref="Id"/> = id tin duyệt cũ (máy chủ cũ không gửi).</summary>

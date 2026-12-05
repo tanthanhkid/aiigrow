@@ -15,7 +15,9 @@ import { cheDoCua, TEN_NHOM_DS } from "./chan-co-ban.ts";
 import { hhmmDiaPhuong } from "./gio.ts";
 
 /** `phieu` (#963): id phiếu quà của tin «đã trao» / «đã huỷ» — máy Con chỉ đóng hộp «Chờ Ba Mẹ trao» của ĐÚNG phiếu đó (sự kiện cũ không có ⇒ bỏ trống). */
-type TinHocVien = { id: string; loai: string; tieu: string; noi: string; luc: string; phieu?: string };
+/** `sao` (#947): tin «đã trao» của lần «Phát quà» — sao khả dụng trước / sau lần phát, giá, phần ứng; `huy`: phiếu đó Ba Mẹ đã huỷ sau đó. */
+type TinHocVien = { id: string; loai: string; tieu: string; noi: string; luc: string; phieu?: string;
+  sao?: { gia: number; truoc: number; sau: number; ung: number }; huy?: boolean };
 /** #759: tin duyệt đã gửi Con rồi bị Ba Mẹ «Hoàn tác» — `id` = id tin duyệt cũ (khay đã hiện thì đóng popup, báo «Ba Mẹ đã hoàn tác»). */
 type TinThuHoi = { id: string; ten: string; luc: string };
 
@@ -114,7 +116,11 @@ export async function tinCho(con: string, sau?: Date | null, may?: string | null
   const moiQ = q<{ id: string; ten: string; diem: number; created_at: Date }>(
     `select id, ten, diem, created_at from tasks where family_id = $1 and bat and giao_cho is null and bang_chung <> 'tu_dong' and created_at > $2
      and (han is null or han > now()) order by created_at desc limit 20`, [c.family_id, tu]);
-  const [ev, moi, thuHoiR] = await Promise.all([evQ, moiQ, thuHoiQ]);
+  // #947: phiếu «Phát quà» đã bị huỷ ⇒ tin «đã trao» của nó mang cờ huy (khay không bật hộp «Ba Mẹ đã trao quà!» cho quà đã huỷ)
+  const huyQ = q<{ id: string }>(
+    `select id from redemptions where child_id = $1 and ba_me_phat and trang_thai = 'huy' and xu_ly_luc > $2`, [con, tu]);
+  const [ev, moi, thuHoiR, huyR] = await Promise.all([evQ, moiQ, thuHoiQ, huyQ]);
+  const daHuy = new Set(huyR.map((x) => x.id));
   const s = (v: unknown) => String(v ?? "").trim();
   const tz = c.tz || "Asia/Ho_Chi_Minh";
   const ra: TinHocVien[] = [];
@@ -132,7 +138,13 @@ export async function tinCho(con: string, sau?: Date | null, may?: string | null
       case "tu_choi_nhiem_vu": them("Ba Mẹ chưa nhận bài", `«${s(d.ten)}» · ${s(d.ly_do)}`); break;
       case "can_bo_sung": them("Ba Mẹ nhờ bổ sung", `«${s(d.ten)}» · ${s(d.ly_do)}`); break;
       case "loi_khen": them("Lời nhắn từ Ba Mẹ", s(d.noi_dung)); break;
-      case "xac_nhan_qua": them("Ba Mẹ đã trao quà!", d.phut ? `${s(d.ten)} · +${s(d.phut)} phút` : s(d.ten)); break;
+      case "xac_nhan_qua": {
+        them("Ba Mẹ đã trao quà!", d.phut ? `${s(d.ten)} · +${s(d.phut)} phút` : s(d.ten));
+        const tin = ra[ra.length - 1];
+        if (d.truoc !== undefined && d.sau !== undefined) tin.sao = { gia: Number(d.diem) || 0, truoc: Number(d.truoc) || 0, sau: Number(d.sau) || 0, ung: Number(d.ung) || 0 };
+        if (d.phieu && daHuy.has(s(d.phieu))) tin.huy = true;
+        break;
+      }
       // #757: Ba Mẹ từ chối phiếu đang chờ trao ⇒ «Ba Mẹ đã từ chối · đã hoàn 50 sao»; quà bị xoá khỏi bảng giá (ly_do xoa_qua) ⇒ câu riêng
       case "huy_qua": {
         // sao thật về ví = giá quà − phần ứng đã gỡ (go_vay, phiếu «Phát quà · ứng N») — không báo «hoàn 100» khi con chỉ được lại 80

@@ -515,7 +515,7 @@ internal sealed class TrayContext : ApplicationContext
         {
             (tq, _) = await HvApi.GetAsync<HvTongQuan>("hoc-vien/tong-quan");
             if (kq.Loai is "da_them" or "chua_them") await XinThemForm.TimAppAsync(kq.Ten);   // #741: tên app / loại (mã gói Store) cho hộp kết quả
-            if (kq.Loai == "trao_qua" && kq.Phut == null)
+            if (kq.Loai == "trao_qua" && kq.Phut == null && kq.SaoQua == null)
             {
                 var (ch, _) = await HvApi.GetAsync<HvCuaHang>("hoc-vien/cua-hang");
                 if (ch?.Qua.FirstOrDefault(q => string.Equals(q.Ten, kq.Ten, StringComparison.OrdinalIgnoreCase)) is { SoSao: > 0 } q0) saoQua = q0.SoSao;
@@ -628,11 +628,11 @@ internal sealed class TrayContext : ApplicationContext
             h.Chip($"+{p} sao", true, so?.Cau.Con);   // #903: câu của bộ số (sao khả dụng, phút chơi được; bị giới hạn kẹp thì ghi lý do)
             _ = PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.SyncNow });   // sao tăng ⇒ app «Tính phút» được thả ngay
         }
-        else if (saoQua is int gia && tq != null)
+        else if (kq.SaoQua != null || (saoQua is int && tq != null))
         {
-            // them-dm6hkqqy: khối «Đã nhận · Đổi 30 sao · 30 → 0 sao» (số sao sau = tổng quan tải SAU khi trao)
-            var sau = Math.Max(0, tq.SoSaoCt?.SoHienThi.Sao ?? tq.SoSao);
-            h.TheNhan("Đã nhận", $"Đổi {gia} sao · {sau + gia} → {sau} sao");
+            // them-dm6hkqqy: khối «Đã nhận · Đổi 30 sao · 30 → 0 sao». #947: «Phát quà» lấy số trước / sau máy chủ ghi lúc phát (ứng sao, Ba Mẹ huỷ
+            // trước khi hộp mở ⇒ tổng quan không còn là ví lúc trao); quà con tự đổi giữ cách cũ (sao sau = tổng quan tải SAU khi trao)
+            h.TheNhan("Đã nhận", AppConView.TheNhanQua(kq.SaoQua, saoQua, tq?.SoSaoCt?.SoHienThi.Sao ?? tq?.SoSao));
         }
         // #903: số sao = sao khả dụng của BỘ SỐ (tổng quan vừa tải); dòng tự ghi lại khi số sao đổi lúc hộp còn mở (ApDungTrangThai › CapNhatSao)
         if (tq != null) h.DongSao(tq.SoSaoCt?.SoHienThi.Sao ?? tq.SoSao, AppConView.ConSao, Clay.DiemInk);
