@@ -2777,18 +2777,22 @@ await kichBan("#1001 Web Ba Mẹ: «+ Việc» mở Giao việc đúng bé chọ
   }
   // ?con= không khớp bé nào ⇒ không lặng lẽ giao cho bé đầu danh sách: hiện dải các con để chọn
   await di("/giao-nv?con=khong-co");
-  await doi("Một ngày của");
-  xet(await coChon(`[role="tab"][aria-label^="${BILL}"]`), "?con= lạ ⇒ Giao việc hiện dải các con để Ba Mẹ chọn");
+  await doi("Chọn bé để giao việc");
+  xet(!(await chu()).includes("Một ngày của") && await coChon(`[role="tab"][aria-label^="${BILL}"]`), "?con= lạ ⇒ chưa giao cho ai, hiện dải các con để Ba Mẹ chọn");
+  await bamChon(`[role="tab"][aria-label^="${BILL}"]`);
+  xet(await doi(`Một ngày của ${BILL}`), "chọn Bill ở dải ⇒ Giao việc cho Bill");
   // 2. Thêm con: nút Lưu mờ ⇒ có dòng nói thiếu gì
   await di("/ho-so/them");
   await doi("Tên gọi ở nhà");
-  xet(await doi("Nhập tên gọi để lưu"), "#1001: chưa có tên ⇒ «Nhập tên gọi để lưu»");
+  xet(await doi("Cần tên gọi, năm sinh, PIN 4 số để lưu"), "#1001: form trống ⇒ nói đủ các ô còn thiếu");
   await go("Tên gọi ở nhà", "Khang");
-  xet(await doi("Chọn năm sinh để lưu"), "#1001: chưa chọn năm sinh ⇒ «Chọn năm sinh để lưu»");
+  xet(await doi("Cần năm sinh, PIN 4 số để lưu"), "#1001: chưa chọn năm sinh ⇒ nhắc năm sinh + PIN");
   await nhanChuot(await viTriYen(`() => document.querySelector('[aria-label^="Chọn năm sinh của con"]')`));
   await doi("Chọn 20");
   await bamDauCo("Chọn 20");
-  xet(await doi("Đặt PIN 4 số để lưu"), "#1001: đã có năm sinh, chưa PIN ⇒ «Đặt PIN 4 số để lưu»");
+  xet(await doi("Cần PIN 4 số để lưu"), "#1001: đã có năm sinh, chưa PIN ⇒ «Cần PIN 4 số để lưu»");
+  await go("Đặt PIN 4 số", "1234");
+  xet(await doi("Sửa PIN để lưu"), "#1001: PIN dễ đoán ⇒ nút mờ kèm «Sửa PIN để lưu»");
   await go("Đặt PIN 4 số", "4821");
   await sleep(400);
   const c2 = await chu();
