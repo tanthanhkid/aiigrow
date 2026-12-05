@@ -9,7 +9,7 @@ import { moTheGioi, soKetQua, sleep } from "./khung.mjs";
 
 export default async function () {
   const kq = soKetQua(969);
-  const w = await moTheGioi({ ten: "969", gioDau: "2026-12-05T09:00:00+07:00" });
+  const w = await moTheGioi({ ten: "969", gioDau: "2026-12-05T09:00:00+07:00", chanMxh: true });
   try {
     const G = "Tiếp tục với Google", F = "Tiếp tục với Facebook", GD = "Đang mở Google…", FD = "Đang mở Facebook…";
     const cuaSo = async (host) => (await w.trangMo()).filter((t) => { try { return new URL(t.url).host.endsWith(host); } catch { return false; } });

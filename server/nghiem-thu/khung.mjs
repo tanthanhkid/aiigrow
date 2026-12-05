@@ -20,7 +20,7 @@ const tatHet = (ds) => Promise.all(ds.map((t) => t.exitCode !== null || t.signal
   : new Promise((r) => { const h = setTimeout(() => { try { t.kill("SIGKILL"); } catch { /* đã tắt */ } r(); }, 8000); t.once("exit", () => { clearTimeout(h); r(); }); try { t.kill(); } catch { r(); } })));
 
 /** Mở một «thế giới» mới cho một kịch bản: DB rỗng, máy chủ riêng, đồng hồ giả bắt đầu ở `gioDau`. */
-export async function moTheGioi({ ten, gioDau, cong = Number(process.env.NT_CONG ?? 3391), cdp = Number(process.env.NT_CDP ?? 9591) }) {
+export async function moTheGioi({ ten, gioDau, chanMxh = false, cong = Number(process.env.NT_CONG ?? 3391), cdp = Number(process.env.NT_CDP ?? 9591) }) {
   const tam = mkdtempSync(join(tmpdir(), `aiig-nt-${ten}-`));
   const tepGio = join(tam, "gio.txt"), tepThu = join(tam, "thu.jsonl");
   writeFileSync(tepGio, new Date(gioDau).toISOString()); writeFileSync(tepThu, "");
@@ -86,8 +86,8 @@ export async function moTheGioi({ ten, gioDau, cong = Number(process.env.NT_CONG
     const hoSo = join(tam, "chrome");
     chrome = spawn(CHROME, ["--headless=new", "--use-mock-keychain", "--password-store=basic", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
       `--remote-debugging-port=${cdp}`,
-      // đăng nhập Google / Facebook: không vào trang thật (mã OAuth giả) — cửa sổ bật lên đứng yên ở đúng URL app mở (kịch bản đọc state rồi trả kết quả giả)
-      "--host-resolver-rules=MAP accounts.google.com 127.0.0.1:9, MAP www.facebook.com 127.0.0.1:9, MAP facebook.com 127.0.0.1:9, MAP m.facebook.com 127.0.0.1:9", `--user-data-dir=${hoSo}`, ...(process.env.CI ? ["--no-sandbox", "--disable-dev-shm-usage"] : []), "about:blank"], { stdio: "ignore" });
+      // `chanMxh` — đăng nhập Google / Facebook: không vào trang thật (mã OAuth giả) — cửa sổ bật lên đứng yên ở đúng URL app mở (kịch bản đọc state rồi trả kết quả giả)
+      ...(chanMxh ? ["--host-resolver-rules=MAP accounts.google.com 127.0.0.1:9, MAP www.facebook.com 127.0.0.1:9, MAP facebook.com 127.0.0.1:9, MAP m.facebook.com 127.0.0.1:9"] : []), `--user-data-dir=${hoSo}`, ...(process.env.CI ? ["--no-sandbox", "--disable-dev-shm-usage"] : []), "about:blank"], { stdio: "ignore" });
     tienTrinh.push(chrome);
     let trang = null;
     for (let i = 0; i < 60 && !trang; i++) { try { trang = (await (await fetch(`http://127.0.0.1:${cdp}/json`)).json()).find((x) => x.type === "page"); } catch { /* chờ */ } if (!trang) await sleep(250); }
