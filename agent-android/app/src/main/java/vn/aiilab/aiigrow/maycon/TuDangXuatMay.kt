@@ -39,6 +39,9 @@ object TuDangXuatMay {
     private var lanDocDung = 0L
     @Volatile private var hoiHanLuc = 0L   // hạn của hộp đang hiện (0 = không hiện)
 
+    /** Hạn của hộp hỏi đang mở (0 = không). */
+    fun hanHoiDangMo(): Long = hoiHanLuc
+
     /** Bé chạm / gõ / đổi app (luồng bất kỳ). */
     fun thaoTac(now: Long = System.currentTimeMillis()) { if (now > lanThaoTac) lanThaoTac = now }
 

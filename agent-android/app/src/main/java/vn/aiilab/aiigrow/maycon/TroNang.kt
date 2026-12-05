@@ -34,7 +34,10 @@ class TroNang : AccessibilityService() {
     private val demHoi = object : Runnable { override fun run() { veHoi(); if (hoi != null) h.postDelayed(this, 1_000) } }
     private var hoiHanLuc = 0L
 
-    override fun onServiceConnected() { dangChay = this; DichVuNhip.batDau(this); xet(); ganTheoDoi() }
+    override fun onServiceConnected() {
+        dangChay = this; DichVuNhip.batDau(this); xet(); ganTheoDoi()
+        TuDangXuatMay.hanHoiDangMo().takeIf { it > 0 }?.let { moHoi(it) }   // #1008 trợ năng nối lại khi đang hỏi ⇒ hiện lại hộp
+    }
     override fun onDestroy() { an(); boHoi(); goTheoDoi(); if (dangChay === this) dangChay = null; super.onDestroy() }
     override fun onInterrupt() {}
 
@@ -43,7 +46,11 @@ class TroNang : AccessibilityService() {
         val g = e.packageName?.toString()
         // #1008: chạm / gõ (mọi app) hoặc app khác lên tiền cảnh = bé còn dùng máy (chỉ lấy GIỜ, không đọc nội dung). Không tính cửa sổ của
         //     systemui (thông báo nổi «Con còn dùng không?») hay của chính AiiGrow (hộp hỏi, màn chặn) — không thì hộp tự đóng, không bao giờ hết giờ.
-        if (e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) { TuDangXuatMay.thaoTac(); return }
+        //     Cuộn của app khác vẫn tính (đọc / xem video chỉ cuộn) — băng chuyền tự cuộn chỉ làm chậm lúc đăng xuất, không đá bé đang dùng ra.
+        if (e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            if (e.eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED || g != packageName && g != "com.android.systemui") TuDangXuatMay.thaoTac()
+            return
+        }
         if (g == null || g == "com.android.systemui") return
         if (g != packageName) TuDangXuatMay.thaoTac()
         goiTienCanh = g
