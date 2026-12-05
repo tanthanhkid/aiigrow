@@ -116,7 +116,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
     protected override void OnShown(EventArgs e)
     {
         base.OnShown(e);
-        if (!ReferenceEquals(ActiveForm, this)) Activate();
+        if (!ReferenceEquals(ActiveForm, this) && !UI.DangBanToanManHinh()) Activate();   // Con đã quay lại game toàn màn hình thì không giành phím
         FocusHop.ChonLai(this, moHop: true);
     }
 

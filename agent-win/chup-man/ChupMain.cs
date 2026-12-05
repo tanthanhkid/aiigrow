@@ -508,7 +508,8 @@ internal static class ChupMain
         DatTruong(app, "_tin", Tin());
         DatTruong(app, "_viQua", ViQuaMau());
         DatCuaSo(app, new Size(UI.Px(1000), UI.Px(680)), laClient: true);
-        app.Apply(TrangThai(), DateTimeOffset.Now, KetNoiView.Chon(true, TrangThai()));
+        app.Apply(TrangThai(), new DateTimeOffset(2026, 12, 5, 19, 30, 0, TimeSpan.FromHours(7)), KetNoiView.Chon(true, TrangThai()));   // mốc giờ cố định
+        var chuotCu = Cursor.Position;
         XinThemForm? x = null;
         app.XinMoClicked += () =>
         {
@@ -526,7 +527,7 @@ internal static class ChupMain
             var nut = TatCa(app).OfType<Button>().FirstOrDefault(b => b.Text == XinThemChonView.NutHomNay && b.Visible);
             if (nut == null) { Loi996($"focus-that: không thấy nút «{XinThemChonView.NutHomNay}» trên Hôm nay"); return; }
             BamChuot(nut.PointToScreen(new Point(nut.Width / 2, nut.Height / 2)));
-            await Cho(900);
+            await ChoDen(() => x is { Visible: true } && GetForegroundWindow() == x.Handle, 3000);
             if (x == null) { Loi996("focus-that: bấm chuột thật vào nút mà hộp không mở (runner không nhận input?)"); return; }
             if (!ReferenceEquals(app.ActiveControl, nut)) Log($"focus-that: (ghi chú) ActiveControl app sau khi bấm: {app.ActiveControl?.GetType().Name} «{app.ActiveControl?.Text}»");
             Log($"focus-that: sau khi mở — tiền cảnh {TenCuaSo(GetForegroundWindow())}, ActiveForm «{Form.ActiveForm?.Text}», focus hộp {x.ActiveControl?.GetType().Name}");
@@ -542,11 +543,10 @@ internal static class ChupMain
             var note = (TextBox)Lay(x, "_note")!;
             var noteTruoc = note.Text;
             GoPhim(Keys.A, Keys.B, Keys.C);
-            await Cho(400);
+            await ChoDen(() => note.Text == noteTruoc + "abc", 2000);
             if (note.Text != noteTruoc + "abc") Loi996($"focus-that: gõ «abc» bằng bàn phím thật — ô lời nhắn «{note.Text}» (focus {x.ActiveControl?.GetType().Name}, tiền cảnh {TenCuaSo(GetForegroundWindow())})");
 
             // Tab thật tới ô app đầu tiên, Space chọn
-            var o = TatCa(x).OfType<AiiGrow.ClayUi.ClayRadio>().Where(r => r.MoiODungTab).ToList();
             AiiGrow.ClayUi.ClayRadio? toi = null;
             for (int i = 0; i < 20 && toi == null; i++)
             {
@@ -578,7 +578,7 @@ internal static class ChupMain
             if (GetForegroundWindow() != x.Handle) Loi996($"focus-that: app dựng lại lần hai ⇒ tiền cảnh {TenCuaSo(GetForegroundWindow())}");
 
             GoPhim(Keys.Escape);
-            await Cho(500);
+            await ChoDen(() => x.IsDisposed || !x.Visible, 2000);
             if (!x.IsDisposed && x.Visible) Loi996("focus-that: Esc thật không đóng hộp");
             else Log("focus-that: Esc đóng hộp");
         }
@@ -586,7 +586,15 @@ internal static class ChupMain
         {
             if (x is { IsDisposed: false }) x.Dispose();
             app.Dispose();
+            try { Cursor.Position = chuotCu; } catch { }   // các màn chụp sau không dính trạng thái hover
         }
+    }
+
+    /// <summary>Chờ tới khi điều kiện đúng (tối đa <paramref name="hanMs"/>) — runner chậm không báo sai vì chờ cứng.</summary>
+    private static async Task ChoDen(Func<bool> dk, int hanMs)
+    {
+        var sw = Stopwatch.StartNew();
+        while (!dk() && sw.ElapsedMilliseconds < hanMs) await Cho(50);
     }
 
     private static string TenCuaSo(IntPtr h)

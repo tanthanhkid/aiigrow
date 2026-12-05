@@ -55,7 +55,8 @@ internal static class FocusHop
     {
         if (f.IsDisposed || !f.IsHandleCreated) return;
         if (f.ActiveControl is { IsDisposed: false } a && f.Contains(a) && a.CanSelect && !(moHop && LaNutDong(a))) return;
-        var chinh = TatCa(f).OfType<ClayButton>().FirstOrDefault(b => b.LaChinh && b.Enabled && b.Visible && b.TabStop);
+        // vừa mở hộp: ô nhập trước nút chính (gõ lời nhắn được ngay; Enter / Space lạc tay không gửi luôn lời xin trống)
+        var chinh = moHop ? null : TatCa(f).OfType<ClayButton>().FirstOrDefault(b => b.LaChinh && b.Enabled && b.Visible && b.TabStop);
         if (chinh != null) { f.ActiveControl = chinh; return; }
         var ds = new List<Control>();
         Control? c = null;
