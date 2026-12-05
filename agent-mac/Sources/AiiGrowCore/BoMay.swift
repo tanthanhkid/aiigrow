@@ -986,7 +986,9 @@ public actor BoMay {
       cauHinh.moTamOffline?.moDen = dongHo()
       let m = cauHinh.moTamOffline; _ = try? kho.sua { $0.moTamOffline = m }
     }
-    if !matMang, !dangDongBo {                         // gửi giờ đã dùng của bé đang ra TRƯỚC (không thì phút cuối tính cho bé sau / mất)
+    // #1007 tự đăng xuất (than có lyDo): gửi dang-xuat {lyDo} TRƯỚC mọi lời gọi khác — sau giấc ngủ dài, lượt dong-bo đến trước sẽ bị máy chủ
+    // đăng xuất bé với lý do mat_ket_noi (lưới an toàn N + 2 phút). Phút đã dùng gắn sẵn id bé (usage[].con) nên lượt đồng bộ ngay sau vẫn đúng bé.
+    if than["lyDo"] == nil, !matMang, !dangDongBo {   // gửi giờ đã dùng của bé đang ra TRƯỚC (không thì phút cuối tính cho bé sau / mất)
       dangDongBo = true; await dongBo(); dangDongBo = false
     }
     datCucBo(.chua)

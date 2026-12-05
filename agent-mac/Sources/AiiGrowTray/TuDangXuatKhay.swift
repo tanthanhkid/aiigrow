@@ -69,7 +69,11 @@ struct TuDangXuatHoiView: View {
     let t = layTrangThai()
     let ap = TuDangXuatView.apDung(t)
     let idle = TuDangXuatKhay.khongThaoTacGiay()
-    if !dangGui, let ly = cho.denHan(now: now, apDung: ap, khongThaoTacGiay: idle) { gui(ly, con: t?.beId); return }
+    // mất kết nối daemon (t nil) ⇒ chưa biết có áp không: giữ lệnh chờ, không bỏ
+    if t != nil, !dangGui, cho.lyDo != nil {
+      if let ly = cho.denHan(now: now, apDung: ap, khongThaoTacGiay: idle) { gui(ly, con: t?.beId); return }
+      if cho.lyDo == nil { boDem.moLai(now: now) }          // bỏ lệnh vì bé đã quay lại dùng ⇒ đếm lại, không kẹt cả phiên
+    }
     let phut = t?.tuDangXuatPhut ?? 0
     let (viec, con) = boDem.buoc(now: now, khongThaoTacGiay: idle, apDung: ap, beId: t?.beId, phut: phut,
                                  hoiGiay: t?.tuDangXuatHoiGiay ?? TuDangXuatView.hoiMacDinhGiay)
