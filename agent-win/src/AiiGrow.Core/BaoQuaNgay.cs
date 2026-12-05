@@ -3,7 +3,7 @@ namespace AiiGrow.Core;
 /// <summary>
 /// #996 (test 05/12): hộp báo quà tới máy Con chậm ~1 phút vì khay chỉ hỏi tin của Con mỗi 30 giây. Dịch vụ đã giữ kênh «chờ thay đổi»
 /// (ChoThayDoiWorker — máy chủ trả ngay khi Ba Mẹ ghi gì đó) và đếm số lần nghe được vào <see cref="TrayState.BaMeDoiRev"/>; khay hỏi dịch vụ
-/// 3 giây/lần, thấy số tăng ⇒ hỏi tin ngay. Lớp này quyết định «số vừa tăng thật» (lần đầu chỉ ghi nhớ; dịch vụ chạy lại đếm lại từ 0 ⇒ chỉ ghi nhớ).
+/// 3 giây/lần, thấy số đổi ⇒ hỏi tin ngay. Lần đầu chỉ ghi nhớ; số lùi (dịch vụ chạy lại, có thể Ba Mẹ vừa đổi ngay sau đó) cũng hỏi — thừa một lượt hỏi rẻ hơn lỡ hộp quà.
 /// </summary>
 public sealed class NhipBaMeDoi
 {
@@ -14,7 +14,7 @@ public sealed class NhipBaMeDoi
     {
         var cu = _da;
         _da = rev;
-        return cu is int c && rev > c;
+        return cu is int c && rev != c;
     }
 }
 
@@ -24,7 +24,7 @@ public sealed class NhipBaMeDoi
 /// </summary>
 public sealed class HangChoSauXin<T>
 {
-    public const int ToiDa = 5;
+    public const int ToiDa = 10;
     private readonly List<T> _ds = new();
 
     public int SoMuc => _ds.Count;
@@ -56,9 +56,17 @@ public static class BaoHuyQua
 
     public const string NutDong = "Đã hiểu";
 
-    /// <summary>Tin «huỷ / từ chối quà» mới nhất trong lượt (danh sách máy chủ xếp mới trước — vẫn so theo giờ cho chắc), không có ⇒ null.</summary>
-    public static HvTin? MoiNhat(IEnumerable<HvTin> moi)
-        => moi.Where(t => t.Loai == "huy_qua").OrderByDescending(t => t.Luc ?? DateTimeOffset.MinValue).FirstOrDefault();
+    /// <summary>Mọi tin «huỷ / từ chối quà» trong lượt, mới trước (không bỏ tin nào — mỗi tin là một khoản sao hoàn khác nhau).</summary>
+    public static List<HvTin> Tat(IEnumerable<HvTin> moi)
+        => moi.Where(t => t.Loai == "huy_qua").OrderByDescending(t => t.Luc ?? DateTimeOffset.MinValue).ToList();
+
+    /// <summary>Chữ của hộp cho các tin huỷ bé chưa đọc (mới trước): một tin ⇒ tiêu đề + tên quà; nhiều tin ⇒ «Ba Mẹ đã huỷ / từ chối N quà»
+    /// + mỗi tin một dòng (không mất khoản sao hoàn nào).</summary>
+    public static (string Tieu, string Phu) Chu(IReadOnlyList<HvTin> ds)
+    {
+        if (ds.Count == 1) return (ds[0].Tieu, ds[0].Noi);
+        return ($"Ba Mẹ đã huỷ / từ chối {ds.Count} quà", string.Join("\n", ds.Select(t => $"{t.Noi}: {t.Tieu}")));
+    }
 
     /// <summary>Tin còn lại cho bóng báo khi đã có hộp «huỷ quà» (không báo hai lần cùng một việc).</summary>
     public static List<HvTin> ConLai(IEnumerable<HvTin> moi) => moi.Where(t => t.Loai != "huy_qua").ToList();

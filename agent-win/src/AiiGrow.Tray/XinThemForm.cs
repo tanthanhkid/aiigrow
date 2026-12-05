@@ -295,7 +295,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
             o.ForeColor = o.Checked ? Clay.NgocInk : UI.Ink;
             var w = web;
             // #996: đổi thẻ bằng bàn phím (mũi tên) ⇒ vẽ lại xong focus về đúng thẻ vừa chọn (thẻ web: ô địa chỉ nhận focus như cũ)
-            o.CheckedChanged += (_, _) => { if (o.Checked && _theWeb != w) { _theWeb = w; var coFocus = o.Focused; BeginInvoke(() => { VeChon(); if (coFocus && !w) _theDangChon?.Focus(); }); } };
+            o.CheckedChanged += (_, _) => { if (o.Checked && _theWeb != w) { _theWeb = w; var coFocus = o.Focused && VienPhim.TuBanPhim(); BeginInvoke(() => { VeChon(); if (coFocus && !w) _theDangChon?.Focus(); }); } };
             if (o.Checked) _theDangChon = o;
             the.Controls.Add(o);
         }

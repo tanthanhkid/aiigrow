@@ -92,6 +92,8 @@ internal sealed class TrayContext : ApplicationContext
     private bool DangXinThem => _xinThem is { IsDisposed: false, Visible: true };
     /// <summary>#996: hộp «Ba Mẹ đã huỷ quà» (ở lại tới khi bé bấm «Đã hiểu») — bóng báo vài giây bé không kịp thấy.</summary>
     private HopThongBao? _hopHuy;
+    /// <summary>Tin huỷ quà của hộp đang mở (bé chưa bấm «Đã hiểu») — tin huỷ mới gộp thêm vào, không thay mất tin cũ.</summary>
+    private readonly List<HvTin> _huyChuaDoc = new();
     // Bóng báo vừa hiện dẫn tới mục nào của app to (bấm vào bóng báo trong 20 giây ⇒ mở đúng mục).
     private MucApp _toastMuc = MucApp.HomNay;
     private DateTimeOffset _toastAt = DateTimeOffset.MinValue;
@@ -371,11 +373,12 @@ internal sealed class TrayContext : ApplicationContext
                 }
                 // #947: tin «đã trao» của phiếu Ba Mẹ đã huỷ (cờ huy) không vào bóng báo — chỉ «Ba Mẹ đã huỷ quà» (không báo con vừa được trao)
                 var thuong = (daHop ? BaoTuTin.ConLai(moi) : moi).Where(t => !(t.Loai == "xac_nhan_qua" && t.Huy)).ToList();
-                // #996: «Ba Mẹ đã huỷ quà» ⇒ hộp ở lại tới khi bé bấm «Đã hiểu» (bóng báo vài giây bé không kịp thấy); máy khoá thì vẫn bóng báo như cũ
-                if (!_state.Locked && BaoHuyQua.MoiNhat(thuong) is { } huy)
+                // #996: «Ba Mẹ đã huỷ quà» ⇒ hộp ở lại tới khi bé bấm «Đã hiểu» (bóng báo vài giây bé không kịp thấy). Máy khoá / bé đang chơi toàn
+                // màn hình ⇒ bóng báo như cũ (không đè game). Bé đang ở hộp «Xin thêm app / web» ⇒ bóng báo ngay + hộp chờ bé đóng hộp xin.
+                if (!_state.Locked && !UI.DangBanToanManHinh() && BaoHuyQua.Tat(thuong) is { Count: > 0 } huy)
                 {
-                    thuong = BaoHuyQua.ConLai(thuong);
-                    HienHopHuyQua(huy.Tieu, huy.Noi);
+                    if (!DangXinThem) thuong = BaoHuyQua.ConLai(thuong);
+                    HienHopHuyQua(huy);
                 }
                 // cùng lượt có cả tin mới lẫn hoàn tác ⇒ MỘT bóng báo (bóng sau đè bóng trước): «Có N tin mới» gồm cả «Ba Mẹ đã hoàn tác»
                 var bong = thuHoi.Count > 0 ? thuong.Append(HocVienView.TinThuHoi(thuHoi)).ToList() : thuong;
@@ -391,7 +394,7 @@ internal sealed class TrayContext : ApplicationContext
                 // #963: kết quả lời xin app / web đã cũ (máy vừa thức / bật lại, khay hỏi bù tin) ⇒ chỉ bóng báo, không bật lại hộp cũ (giờ theo đồng hồ máy chủ)
                 else if (AppConView.ChonTinKetQua(moi) is { } tk && tk.Kq is var kq && !_state.Locked && !UI.DangBanToanManHinh()
                     && !(kq.Loai is "da_them" or "chua_them" && HopMotApp.TinCu(tk.Tin.Luc, r.Bay ?? DateTimeOffset.Now)) && !(kq.Loai is "da_them" or "chua_them" && (_blocked is { IsDisposed: false } || (_xinThem is { IsDisposed: false } x && (string.Equals(x.Ten, kq.Ten, StringComparison.OrdinalIgnoreCase) || string.Equals(x.Muc, kq.Ten, StringComparison.OrdinalIgnoreCase))))))
-                    _ = HienKetQuaAsync(kq, tk.Tin.Id);
+                    _ = HienKetQuaAsync(kq, tk.Tin.Id, tk.Tin.Luc);
             }
             PushApp();
         }
@@ -405,15 +408,20 @@ internal sealed class TrayContext : ApplicationContext
 
     /// <summary>#996: hộp «Ba Mẹ đã huỷ quà · đã hoàn N sao» — không giành phím, ở lại tới khi bé bấm «Đã hiểu» (tối đa 5 phút); bé đang ở hộp
     /// «Xin thêm app / web» thì chờ bé đóng hộp đó. Một hộp một lúc (tin huỷ mới thay hộp cũ).</summary>
-    private void HienHopHuyQua(string tieu, string noi)
+    private void HienHopHuyQua(List<HvTin> moi)
     {
-        if (DangXinThem) { _choSauXin.Them(() => HienHopHuyQua(tieu, noi)); return; }
-        if (_state.Locked || _state.NguoiDung != LoaiNguoiDung.Con) { Toast(8000, tieu, noi, ToolTipIcon.Info, MucApp.PhanQua); return; }
+        if (DangXinThem) { _choSauXin.Them(() => HienHopHuyQua(moi)); return; }
+        if (_state.NguoiDung != LoaiNguoiDung.Con) return;
+        // hộp cũ bé chưa đọc ⇒ gộp tin cũ vào hộp mới (mới trước), không thay mất khoản sao hoàn
+        if (_hopHuy is not { IsDisposed: false }) _huyChuaDoc.Clear();
+        _huyChuaDoc.InsertRange(0, moi.Where(t => !_huyChuaDoc.Any(c => c.Id == t.Id)));
+        var (tieu, noi) = BaoHuyQua.Chu(_huyChuaDoc);
+        if (_state.Locked || UI.DangBanToanManHinh()) { Toast(8000, tieu, noi, ToolTipIcon.Info, MucApp.PhanQua); _huyChuaDoc.Clear(); return; }
         try
         {
             if (_hopHuy is { IsDisposed: false } cu) { _hopHuy = null; cu.Close(); cu.Dispose(); }
             var h = new HopThongBao("qua", tieu, noi, BaoHuyQua.NutDong, khongCuopPhim: true, tuDongDong: BaoHuyQua.ODuoc);
-            h.FormClosed += (_, _) => { if (_hopHuy == h) _hopHuy = null; h.Dispose(); };
+            h.FormClosed += (_, _) => { if (_hopHuy == h) { _hopHuy = null; _huyChuaDoc.Clear(); } h.Dispose(); };
             _hopHuy = h;
             h.Show();
         }
@@ -565,10 +573,20 @@ internal sealed class TrayContext : ApplicationContext
     private bool _dangMoKetQua;
 
     /// <summary>Màn kết quả Ba Mẹ trả lời (một hộp một lúc). Số sao trước / sau và lời khen đọc từ tổng quan mới nhất.</summary>
-    private async Task HienKetQuaAsync(KetQuaTin kq, string? tinId = null)
+    private async Task HienKetQuaAsync(KetQuaTin kq, string? tinId = null, DateTimeOffset? lucTin = null)
     {
-        // #996: bé đang ở hộp «Xin thêm app / web» ⇒ hộp kết quả (quà Ba Mẹ trao…) chờ bé đóng hộp đó, không nằm chồng lên form
-        if (DangXinThem) { _choSauXin.Them(() => _ = HienKetQuaAsync(kq, tinId)); return; }
+        // #996: bé đang ở hộp «Xin thêm app / web» ⇒ hộp kết quả (quà Ba Mẹ trao…) chờ bé đóng hộp đó, không nằm chồng lên form.
+        // Lúc hiện lại xét lại như nơi gọi: kết quả lời xin app / web đã cũ (#963) hoặc màn chặn đang mở ⇒ thôi (bóng báo đã báo lúc tin tới).
+        if (DangXinThem)
+        {
+            _choSauXin.Them(() =>
+            {
+                if (kq.Loai is "da_them" or "chua_them" && (HopMotApp.TinCu(lucTin, DateTimeOffset.Now) || _blocked is { IsDisposed: false })) return;
+                if (_state.Locked || UI.DangBanToanManHinh()) return;
+                _ = HienKetQuaAsync(kq, tinId, lucTin);
+            });
+            return;
+        }
         if (_ketQua is { IsDisposed: false } || _dangMoKetQua) return;
         if (kq.Loai is "cho_vay" or "chua_vay") { await HienKetQuaVayAsync(kq); return; }
         _dangMoKetQua = true;   // giữ chỗ qua lượt await — hai lượt tin gần nhau không mở hai hộp
@@ -1015,6 +1033,7 @@ internal sealed class TrayContext : ApplicationContext
         if (_ketQua is { IsDisposed: false }) _ketQua.DongLang();
         _choSauXin.Bo();   // #996: hộp báo đang chờ của bé trước không hiện cho bé sau
         if (_hopHuy is { IsDisposed: false } hh) { _hopHuy = null; hh.Close(); }
+        _huyChuaDoc.Clear();
         if (_thoat is { IsDisposed: false }) _thoat.Close();   // «Cần mã của Ba Mẹ» của bé trước
         if (_nhac is { IsDisposed: false }) _nhac.Close();
         DongHetSao();

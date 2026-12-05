@@ -45,7 +45,7 @@ internal abstract class HopKhayCoBan : Form
 /// <summary>
 /// #996 (test 05/12 «Tab không tới được nút Xin lại»): hộp vẽ lại cả màn (bỏ hết control cũ, kể cả control đang giữ focus) ⇒ cửa sổ không còn control
 /// nào giữ focus, phím Tab / Enter không đi đâu. Sau mỗi lần vẽ lại (cửa sổ đã hiện): focus cũ còn hợp lệ thì giữ; không thì đặt vào nút chính
-/// đang bấm được (vd «Xin lại»), không có nút chính thì control đầu tiên theo thứ tự Tab.
+/// đang bấm được (vd «Xin lại»), không có thì ô chọn / ô nhập đầu tiên — KHÔNG rơi vào nút ✕ / ‹ (Enter / Space sẽ đóng hộp); không có gì thì để trống.
 /// </summary>
 internal static class FocusHop
 {
@@ -55,7 +55,9 @@ internal static class FocusHop
         if (f.ActiveControl is { IsDisposed: false } a && f.Contains(a) && a.CanSelect) return;
         var chinh = TatCa(f).OfType<ClayButton>().FirstOrDefault(b => b.LaChinh && b.Enabled && b.Visible && b.TabStop);
         if (chinh != null) { f.ActiveControl = chinh; return; }
-        f.SelectNextControl(null, true, true, true, false);
+        Control? c = null;
+        for (int i = 0; i < 5000 && (c = f.GetNextControl(c, true)) != null; i++)
+            if (c is RadioButton or TextBoxBase && c.CanSelect && c.TabStop) { f.ActiveControl = c; return; }
     }
 
     private static IEnumerable<Control> TatCa(Control goc)

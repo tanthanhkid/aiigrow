@@ -27,8 +27,9 @@ public class BaoQua996Tests
     {
         var n = new NhipBaMeDoi();
         n.Thay(7);
-        Assert.False(n.Thay(0));    // dịch vụ khởi động lại ⇒ số về 0: không phải Ba Mẹ đổi gì
-        Assert.True(n.Thay(1));
+        Assert.True(n.Thay(1));     // dịch vụ chạy lại rồi Ba Mẹ đổi ngay (7 → 1) ⇒ vẫn hỏi
+        Assert.False(n.Thay(1));
+        Assert.True(n.Thay(0));     // số lùi về 0 (chạy lại): hỏi thừa một lượt, không lỡ tin
     }
 
     [Fact]
@@ -72,9 +73,15 @@ public class BaoQua996Tests
             Tin("huy_qua", "Ba Mẹ đã từ chối · đã hoàn 20 sao", 1),
             Tin("huy_qua", "Ba Mẹ đã huỷ quà · đã hoàn 50 sao", 2),
         };
-        Assert.Equal("Ba Mẹ đã huỷ quà · đã hoàn 50 sao", BaoHuyQua.MoiNhat(moi)!.Tieu);
+        var huy = BaoHuyQua.Tat(moi);
+        Assert.Equal(new[] { "Ba Mẹ đã huỷ quà · đã hoàn 50 sao", "Ba Mẹ đã từ chối · đã hoàn 20 sao" }, huy.Select(t => t.Tieu));
+        var (tieu, phu) = BaoHuyQua.Chu(huy);
+        Assert.Equal("Ba Mẹ đã huỷ / từ chối 2 quà", tieu);
+        Assert.Contains("đã hoàn 50 sao", phu);
+        Assert.Contains("đã hoàn 20 sao", phu);   // không mất khoản hoàn nào
+        Assert.Equal(("Ba Mẹ đã từ chối · đã hoàn 20 sao", "«Gấu bông»"), BaoHuyQua.Chu(new[] { moi[1] }));
         Assert.Equal("duyet_nhiem_vu", Assert.Single(BaoHuyQua.ConLai(moi)).Loai);
-        Assert.Null(BaoHuyQua.MoiNhat(new[] { Tin("xac_nhan_qua", "Ba Mẹ đã trao quà!") }));
+        Assert.Empty(BaoHuyQua.Tat(new[] { Tin("xac_nhan_qua", "Ba Mẹ đã trao quà!") }));
         Assert.True(BaoHuyQua.ODuoc >= TimeSpan.FromMinutes(1));   // đủ lâu để đọc (bóng báo cũ chỉ vài giây)
     }
 }

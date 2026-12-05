@@ -435,7 +435,7 @@ internal static class ChupMain
             f.Show();   // bước đầu: «CapCut chưa được thêm» + chip danh sách của con + nút xin
             await Cho(600);
             KiemTab(f, "chan-app", null);
-            DatTruong(f, "_kq", new RequestStatus { KetQua = "chua_them", TenNguoiDuyet = "Mẹ Lan", Luc = DateTimeOffset.Now });
+            DatTruong(f, "_kq", new RequestStatus { KetQua = "chua_them", TenNguoiDuyet = "Mẹ Lan", Luc = new DateTimeOffset(2026, 12, 5, 19, 32, 0, TimeSpan.FromHours(7)) });
             Goi(f, "Ve", Enum.Parse(typeof(BlockedForm).GetNestedType("Buoc", Moi)!, "ChuaCho"));   // Ba Mẹ trả lời lúc hộp đang mở
             await Cho(300);
             if (f.ActiveControl is not Button { } b || b.Text != KetQuaXinView.XinLai)
@@ -458,7 +458,8 @@ internal static class ChupMain
             foreach (var r in o) if (!tab.Contains(r)) Loi996($"xin-them-chon-app: ô «{r.Text}» không nhận Tab");
             if (o.Count > 2)
             {
-                o[2].Focus();
+                // không Focus() trước: RadioButton tự chọn khi nhận focus không qua Tab ⇒ kiểm sẽ luôn đạt; gửi thẳng phím Enter cho ô
+                if (o[2].Checked) Loi996($"xin-them-chon-app: ô «{o[2].Text}» đã chọn trước khi bấm Enter");
                 Goi(o[2], "OnKeyDown", new KeyEventArgs(Keys.Enter));
                 await Cho(100);
                 if (!o[2].Checked) Loi996($"xin-them-chon-app: Enter không chọn ô «{o[2].Text}»");
