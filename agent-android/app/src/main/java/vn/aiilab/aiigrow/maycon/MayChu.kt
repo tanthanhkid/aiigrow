@@ -64,5 +64,6 @@ class MayChu(private val goc: String, private val token: String?, private val do
     fun dangNhapBe(con: String, pin: String?) = goi("dang-nhap-be", JSONObject().put("con", con).apply { pin?.let { put("pin", it) } })
     fun quenPin(con: String) = goi("quen-pin", JSONObject().put("con", con))
     fun baMeMo(ma: String) = goi("ba-me-mo", JSONObject().put("ma", ma))
-    fun dangXuat() = goi("dang-xuat", JSONObject())
+    /** #1008: `lyDo` (khong_dung / khoa_man) khi máy tự đăng xuất bé; máy chủ cũ bỏ qua thân. */
+    fun dangXuat(lyDo: String? = null) = goi("dang-xuat", JSONObject().apply { lyDo?.let { put("lyDo", it) } })
 }

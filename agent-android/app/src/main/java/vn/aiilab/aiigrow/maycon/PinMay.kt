@@ -89,7 +89,7 @@ object PinMay {
             },
             gui = { v ->
                 try {
-                    when (v.loai) { "vao" -> v.conId?.let { may.dangNhapBe(it, v.pin) }; else -> may.dangXuat() }
+                    when (v.loai) { "vao" -> v.conId?.let { may.dangNhapBe(it, v.pin) }; else -> may.dangXuat(v.lyDo) }
                     KetQuaGui.XONG
                 } catch (e: MayChu.Loi) {
                     if (boViecCho(e.http)) { NhatKy.canh(TAG, "việc chờ ${v.loai} bị máy chủ từ chối: ${e.ma}"); KetQuaGui.BO } else KetQuaGui.GIU
@@ -212,17 +212,23 @@ object PinMay {
         return KetQuaVao.Vao
     }
 
-    /** «Đổi người / Đăng xuất» (bé) hoặc «Khoá lại» (Ba Mẹ): máy về màn chọn tên ngay, báo máy chủ (mất mạng ⇒ gửi bù). */
-    fun roiMay(ctx: Context, @Suppress("UNUSED_PARAMETER") baMe: Boolean) {
+    /** «Đổi người / Đăng xuất» (bé) hoặc «Khoá lại» (Ba Mẹ): máy về màn chọn tên ngay, báo máy chủ (mất mạng ⇒ gửi bù).
+     *  #1008 máy tự đăng xuất: `lyDo` (khong_dung / khoa_man) theo dang-xuat; `chiCon` = chỉ đăng xuất khi bé này vẫn đang dùng
+     *  (bé đã tự đăng xuất / bé khác / Ba Mẹ vào giữa chừng ⇒ bỏ). */
+    fun roiMay(ctx: Context, @Suppress("UNUSED_PARAMETER") baMe: Boolean, lyDo: String? = null, chiCon: String? = null) {
         val k = Kho(ctx)
         // chạy nền hết: ghi Kho + gửi máy chủ. Việc chờ thành «roi» (thay «vao» đang chờ) rồi gửi ngay; mất mạng / 5xx ⇒ nhịp sau gửi lại.
         // «Khoá lại» và «Đăng xuất» cùng một tác dụng ở máy chủ (pin-be.ts › roiMay) ⇒ đều gửi dang-xuat.
         Thread {
+            if (chiCon != null && cong(k) != Cong.CON || chiCon != null && nguoiDung(k)?.conId != chiCon) {
+                NhatKy.tin(TAG, "tự đăng xuất ($lyDo) bỏ — máy đã đổi người"); return@Thread
+            }
+            if (lyDo != null) NhatKy.tin(TAG, "máy dùng chung tự đăng xuất bé ($lyDo)")
             // 15/11 (#267): chốt phút bé đang dùng TRƯỚC khi máy về chọn tên ⇒ phút bé trước dừng tính, gửi dong-bo có `con` của bé đó
             try { DichVuNhip.chotPhut(ctx) } catch (e: Exception) { NhatKy.canh(TAG, "chốt phút bé trước lỗi", e) }
             synchronized(khoa) {
                 k.baMeDen = 0; datNguoi(k, NguoiDung(LoaiNguoiDung.CHUA), null)
-                if (!k.cheDoThu) k.viecCho = viecSauRoi(ViecCho.doc(k.viecCho), System.currentTimeMillis()).json()
+                if (!k.cheDoThu) k.viecCho = viecSauRoi(ViecCho.doc(k.viecCho), System.currentTimeMillis(), lyDo).json()
             }
             // cửa sổ mở bằng mã offline (của bé trước) kết thúc — bé sau không hưởng (vượt giờ ngủ)
             MoMaOffline.dongCuaSo(ctx)

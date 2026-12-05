@@ -93,6 +93,17 @@ class DichVuNhip : Service() {
         }
     }
 
+    /** #1008: màn hình tắt / bật — máy dùng chung tắt màn hình liên tục ≥ 60 giây ⇒ tự đăng xuất bé (TuDangXuatMay). */
+    private val nhanManHinh = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            val now = System.currentTimeMillis()
+            when (i.action) {
+                Intent.ACTION_SCREEN_OFF -> TuDangXuatMay.manTat(now)
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> h.post { TuDangXuatMay.manBat(this@DichVuNhip, now) }
+            }
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -108,6 +119,9 @@ class DichVuNhip : Service() {
             addAction(Intent.ACTION_PACKAGE_CHANGED)   // bật / tắt activity launcher
             addDataScheme("package") },
             ContextCompat.RECEIVER_NOT_EXPORTED)
+        // ACTION_SCREEN_* chỉ nhận bằng đăng ký động (hệ thống phát, không cần exported)
+        ContextCompat.registerReceiver(this, nhanManHinh, IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
+            addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) }, ContextCompat.RECEIVER_NOT_EXPORTED)
         h.post(::lap)
         dangChay = true
         threadCho = Thread(::vongChoThayDoi, "aiigrow-cho").apply { isDaemon = true; start() }
@@ -116,6 +130,7 @@ class DichVuNhip : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == HANH_DONG_LAM_MOI && ::h.isInitialized) h.post { vong(true) }
         if (intent?.action == HANH_DONG_AP && ::h.isInitialized) h.post { vong(false) }   // áp ngay, không ép gọi máy chủ (mã offline)
+        if (intent?.action == TuDangXuatMay.HANH_DONG_GIU && ::h.isInitialized) h.post { TuDangXuatMay.giuLai(this) }   // #1008 «Con vẫn đang dùng»
         return START_STICKY
     }
 
@@ -138,6 +153,7 @@ class DichVuNhip : Service() {
         dangChay = false
         threadCho?.interrupt()
         try { unregisterReceiver(nhanCaiApp) } catch (_: Exception) {}
+        try { unregisterReceiver(nhanManHinh) } catch (_: Exception) {}
         dsApp.dung()
         luong.quitSafely()
         super.onDestroy()
@@ -201,6 +217,8 @@ class DichVuNhip : Service() {
         if (ph0 == null) { capNhatThongBao(null); return }
         if (k.cheDoThu) ph0.maOfflineBiMat?.let { if (it != k.maOfflineBiMat) k.maOfflineBiMat = it }   // thử mã offline không cần máy chủ
         val anhCong = PinMay.anh(k, nowMay)
+        // #1008: máy dùng chung — không thao tác N phút / tắt màn hình ≥ 60 giây ⇒ tự đăng xuất bé (đổi cổng ở vòng sau, roiMay gọi apNgay)
+        try { TuDangXuatMay.xet(this, k, nowMay) } catch (e: Exception) { NhatKy.canh(TAG, "tự đăng xuất lỗi", e) }
         // #337: máy chung đổi bé lúc mất mạng ⇒ nhịp cuối là của bé trước: dùng gói luật của ĐÚNG bé đang dùng; chưa có gói ⇒ khoá tới khi có mạng
         val luat = luatTheoBe(k, ph0, anhCong)
         val tuGoi = luat is LuatBe.TuGoi
@@ -498,6 +516,11 @@ class DichVuNhip : Service() {
         /** Áp lại ngay từ trạng thái đã nhớ (không ép gọi máy chủ) — vd vừa mở bằng mã offline. */
         fun apNgay(ctx: Context) {
             try { ContextCompat.startForegroundService(ctx, Intent(ctx, DichVuNhip::class.java).setAction(HANH_DONG_AP)) } catch (_: Exception) {}
+        }
+
+        /** #1008 «Con vẫn đang dùng» ⇒ bộ đếm tự đăng xuất chạy trên luồng nhịp. */
+        fun giuLai(ctx: Context) {
+            try { ContextCompat.startForegroundService(ctx, Intent(ctx, DichVuNhip::class.java).setAction(TuDangXuatMay.HANH_DONG_GIU)) } catch (_: Exception) {}
         }
 
         fun lamMoi(ctx: Context) {
