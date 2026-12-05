@@ -68,7 +68,9 @@ final class TuDangXuatTests: XCTestCase {
   }
 
   func testApDungTheoTrangThaiTray() {
-    var t = TrangThai(); t.laPhienCon = true; t.daGhep = true; t.nguoiDung = "con"; t.beId = "c1"; t.mayRieng = false; t.tuDangXuatPhut = 10
+    var t = TrangThai(daGhep: true, laPhienCon: true, tenCon: "Bi", cheDo: .tuDo, lyDoKhoa: nil, conPhut: nil, moDen: nil, khoaDen: nil,
+                      demNguocGiay: nil, yeuCauCho: [], duocDoiDiem: false, matMang: false, trangChan: [])
+     t.nguoiDung = "con"; t.beId = "c1"; t.mayRieng = false; t.tuDangXuatPhut = 10
     XCTAssertTrue(TuDangXuatView.apDung(t))
     var r = t; r.mayRieng = true; XCTAssertFalse(TuDangXuatView.apDung(r))
     var bm = t; bm.nguoiDung = "ba_me"; XCTAssertFalse(TuDangXuatView.apDung(bm), "Ba Mẹ đang dùng máy không áp")
@@ -93,7 +95,7 @@ final class TuDangXuatTests: XCTestCase {
 
   // MARK: daemon
 
-  private func dung(_ api: MayChuGia, _ kq: KetQuaDongBo, hoSo: String) throws -> (BoMay, ConfigStore, String) {
+  private func dung(_ api: MayChuGia, _ kq: KetQuaDongBo, hoSo: String) throws -> (BoMay, ConfigStore, String, DongHoGia) {
     let tm = NSTemporaryDirectory() + "aiigrow-tdx-\(UUID().uuidString)"
     try FileManager.default.createDirectory(atPath: tm, withIntermediateDirectories: true)
     let fake = HeThongGia(), dh = DongHoGia()
@@ -107,7 +109,7 @@ final class TuDangXuatTests: XCTestCase {
     let b = BoMay(api: api, heThong: fake, kho: kho,
                   tuyChon: TuyChonBoMay(duongDanHosts: tm + "/hosts", thuMucChinhSach: tm + "/Managed", tienCanhDongBo: true, tuCapNhat: false),
                   dongHo: { dh.thuc }, donDieu: { dh.donDieu })
-    return (b, kho, tm)
+    return (b, kho, tm, dh)
   }
 
   private let hoSoChung = #"{"con":[{"id":"c1","ten":"Bảo Anh","coPin":false},{"id":"c2","ten":"Bảo Minh","coPin":false}],"mayRieng":false}"#
@@ -126,7 +128,7 @@ final class TuDangXuatTests: XCTestCase {
 
   func testDaemonMayChungMayChuCuDangXuatKemLyDo() async throws {
     let api = MayChuGia()
-    let (b, kho, tm) = try dung(api, kq(.con(id: "c1", ten: "Bảo Anh")), hoSo: hoSoChung)
+    let (b, kho, tm, _) = try dung(api, kq(.con(id: "c1", ten: "Bảo Anh")), hoSo: hoSoChung)
     defer { try? FileManager.default.removeItem(atPath: tm) }
     _ = await b.motVong()
     let t = await trangThai(b)
@@ -151,7 +153,7 @@ final class TuDangXuatTests: XCTestCase {
 
   func testDaemonMatMangVanDangXuatVaGuiNguSau() async throws {
     let api = MayChuGia()
-    let (b, _, tm) = try dung(api, kq(.con(id: "c1", ten: "Bảo Anh"), TuDangXuatCauHinh(co: true, phut: 5, hoiTruocGiay: 60)), hoSo: hoSoChung)
+    let (b, _, tm, dh) = try dung(api, kq(.con(id: "c1", ten: "Bảo Anh"), TuDangXuatCauHinh(co: true, phut: 5, hoiTruocGiay: 60)), hoSo: hoSoChung)
     defer { try? FileManager.default.removeItem(atPath: tm) }
     _ = await b.motVong()
     let t0s = await trangThai(b)
@@ -164,14 +166,14 @@ final class TuDangXuatTests: XCTestCase {
     api.matMang = false
     api.dongBoTraVe = kq(.chua, TuDangXuatCauHinh(co: true, phut: 5, hoiTruocGiay: 60))
     let truoc = api.lanMayChung.count
-    _ = await b.dongBoNgay()
+    dh.tien(700); _ = await b.motVong()
     let sau = api.lanMayChung.dropFirst(truoc).filter { $0.0 == "POST dang-xuat" }
     XCTAssertEqual(sau.first?.1?["lyDo"] as? String, "ngu", "có mạng lại ⇒ gửi đúng lý do")
   }
 
   func testDaemonMayRiengVaBaMeTatKhongAp() async throws {
     let api = MayChuGia()
-    let (b, _, tm) = try dung(api, kq(.con(id: "c1", ten: "Bảo Anh")), hoSo: hoSoRieng)
+    let (b, _, tm, _) = try dung(api, kq(.con(id: "c1", ten: "Bảo Anh")), hoSo: hoSoRieng)
     defer { try? FileManager.default.removeItem(atPath: tm) }
     _ = await b.motVong()
     let t = await trangThai(b)
@@ -180,14 +182,14 @@ final class TuDangXuatTests: XCTestCase {
     XCTAssertEqual(r, .thongBao(chu: "khong_ap"))
 
     let api2 = MayChuGia()
-    let (b2, _, tm2) = try dung(api2, kq(.con(id: "c1", ten: "Bảo Anh"), TuDangXuatCauHinh(co: true)), hoSo: hoSoChung)
+    let (b2, _, tm2, _) = try dung(api2, kq(.con(id: "c1", ten: "Bảo Anh"), TuDangXuatCauHinh(co: true)), hoSo: hoSoChung)
     defer { try? FileManager.default.removeItem(atPath: tm2) }
     _ = await b2.motVong()
     let t2 = await trangThai(b2)
     XCTAssertEqual(t2?.tuDangXuatPhut ?? 0, 0, "Ba Mẹ đặt Tắt (null)")
 
     let api3 = MayChuGia()
-    let (b3, _, tm3) = try dung(api3, kq(.baMe(den: Date().addingTimeInterval(3600))), hoSo: hoSoChung)
+    let (b3, _, tm3, _) = try dung(api3, kq(.baMe(den: Date().addingTimeInterval(3600))), hoSo: hoSoChung)
     defer { try? FileManager.default.removeItem(atPath: tm3) }
     _ = await b3.motVong()
     let r3 = await b3.xuLyIPC(.tuDangXuat(lyDo: LyDoTuDangXuat.khongDung, con: nil), uidGoi: 501)
