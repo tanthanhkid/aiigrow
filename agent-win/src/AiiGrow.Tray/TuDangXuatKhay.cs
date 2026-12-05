@@ -46,8 +46,9 @@ internal sealed class TuDangXuatKhay : IDisposable
         {
             var now = DateTimeOffset.Now;
             var s = _state();
-            if (_cho.DenHan(now, TuDangXuatView.ApDung(s)) is { } lai) _ = GuiAsync(lai);
-            var (viec, con) = _bo.Buoc(now, GiayKhongThaoTac(), TuDangXuatView.ApDung(s), s.BeId, s.TuDangXuatPhut, s.TuDangXuatHoiGiay);
+            var khong = GiayKhongThaoTac();
+            if (_cho.DenHan(now, TuDangXuatView.ApDung(s), khong) is { } lai) _ = GuiAsync(lai);
+            var (viec, con) = _bo.Buoc(now, khong, TuDangXuatView.ApDung(s), s.BeId, s.TuDangXuatPhut, s.TuDangXuatHoiGiay);
             switch (viec)
             {
                 case ViecTuDangXuat.Hoi:
@@ -75,7 +76,7 @@ internal sealed class TuDangXuatKhay : IDisposable
 
     private async Task GuiAsync(string lyDo)
     {
-        if (_dangGui) return;
+        if (_dangGui) { _cho.Loi(lyDo, DateTimeOffset.Now); return; }   // đang gửi lệnh khác ⇒ giữ lý do mới, gửi sau
         _dangGui = true;
         try
         {
@@ -94,9 +95,13 @@ internal sealed class TuDangXuatKhay : IDisposable
         if (_ui != null) _ui.Post(_ => a(), null); else a();
     }
 
+    /// <summary>Lúc AiiGrow tự khoá Windows (màn hết giờ — LockForm) — SessionLock ngay sau đó không phải bé bấm Win+L.</summary>
+    public static DateTimeOffset? TuKhoaLuc;
+
     private void KhiDoiPhien(object? sender, SessionSwitchEventArgs e)
     {
         if (e.Reason != SessionSwitchReason.SessionLock) return;
+        if (TuKhoaLuc is { } tk && (DateTimeOffset.Now - tk).Duration() < TimeSpan.FromSeconds(10)) return;
         TrenUi(() =>
         {
             if (!ApDung()) return;

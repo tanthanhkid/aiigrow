@@ -183,7 +183,7 @@ public sealed class NguoiDungMay
         {
             // tự đăng xuất chỉ cho bé trên máy chung (khay cũ / lệnh lạc không đá Ba Mẹ đang dùng hay bé máy riêng ra)
             if (khoaLai || !LyDoTuDangXuat.HopLe(lyDo)) return Loi("ly_do_sai", "Lý do không hợp lệ");
-            if (truoc != LoaiNguoiDung.Con || _rt.MayRieng || string.IsNullOrEmpty(_rt.DangNhap().ConId)) return new PipeResponse { Ok = true, Status = "khong_ap" };
+            if (!_rt.DangNhapApDung(now) || truoc != LoaiNguoiDung.Con || _rt.MayRieng || string.IsNullOrEmpty(_rt.DangNhap().ConId)) return new PipeResponse { Ok = true, Status = "khong_ap" };
         }
         _rt.CapNhatDangNhap(d => { DangNhapView.Roi(d, now, baoMayChu: true, lyDo: khoaLai ? null : lyDo); return true; });
         _log.LogInformation("{ai} — máy về màn chọn tên", khoaLai ? "Ba Mẹ khoá lại" : lyDo != null ? "Máy chung tự đăng xuất (" + lyDo + ")" : truoc == LoaiNguoiDung.Con ? "Bé đăng xuất" : "Đăng xuất");
@@ -239,7 +239,7 @@ public sealed class NguoiDungMay
                 if (!DangNhapView.CanBaoRoiSau(_rt.DangNhap(), DateTimeOffset.Now)) return;
                 var lyDo = _rt.DangNhap().LyDoRoi;
                 await api.RoiMayAsync(khoaLai: false, ct, lyDo);
-                _rt.CapNhatDangNhap(d => { if (!d.CanBaoRoi) return false; d.CanBaoRoi = false; d.LyDoRoi = null; return true; });
+                _rt.CapNhatDangNhap(d => { if (!d.CanBaoRoi && d.LyDoRoi == null) return false; d.CanBaoRoi = false; d.LyDoRoi = null; return true; });
                 _log.LogInformation("Đã báo máy chủ: máy về màn chọn tên");
             }
             catch (Exception e) when (e is not OperationCanceledException) { _log.LogDebug("Báo đăng xuất lỗi, để lần sau: {m}", e.Message); }

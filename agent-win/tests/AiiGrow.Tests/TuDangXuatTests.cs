@@ -120,6 +120,20 @@ public class TuDangXuatTests
     }
 
     [Fact]
+    public void GuiLoi_BeQuayLaiDung_ThoiGui()
+    {
+        var c = new ChoGuiTuDangXuat();
+        c.Loi(LyDoTuDangXuat.KhoaMan, T0);
+        // 10 giây sau: bé đã mở khoá và chạm phím 2 giây trước ⇒ bỏ, không đá bé ra
+        Assert.Null(c.DenHan(T0.AddSeconds(10), true, khongThaoTacGiay: 2));
+        Assert.Null(c.LyDo);
+        c.Loi(LyDoTuDangXuat.KhoaMan, T0);
+        Assert.Equal(LyDoTuDangXuat.KhoaMan, c.DenHan(T0.AddSeconds(10), true, khongThaoTacGiay: 15));
+        Assert.Null(TuDangXuatView.Doc("{hỏng").Gia);
+        Assert.Equal(0, TuDangXuatView.PhutApDung(false, TuDangXuatView.Doc("{hỏng").Co, null));   // phản hồi hỏng ⇒ tắt
+    }
+
+    [Fact]
     public void DoiBeLucHopDangMo_DongHop()
     {
         var bo = new BoDemTuDangXuat(); var d = new Dong();
@@ -187,7 +201,6 @@ public class TuDangXuatTests
         // chưa có phản hồi dong-bo nào (máy mới / mồ côi xoá Policy) ⇒ tắt, không tự bật 10 phút
         var rong = TuDangXuatView.Doc(null);
         Assert.Equal(0, TuDangXuatView.PhutApDung(false, rong.Co, rong.Gia));
-        Assert.False(TuDangXuatView.Doc("{hỏng").Co);
         var khongHoi = TuDangXuatView.Doc("""{"tuDangXuat":{"phut":5,"hoiTruocGiay":0}}""");
         Assert.Equal(0, TuDangXuatView.HoiGiayApDung(5, khongHoi.Gia));
         var thieuHoi = TuDangXuatView.Doc("""{"tuDangXuat":{"phut":5}}""");

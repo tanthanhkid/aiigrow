@@ -62,7 +62,7 @@ public static class TuDangXuatView
             if (t.TryGetProperty("hoiTruocGiay", out var h) && h.ValueKind == JsonValueKind.Number && h.TryGetInt32(out var hoi)) cfg.HoiTruocGiay = hoi;
             return (true, cfg);
         }
-        catch (JsonException) { return (false, null); }
+        catch (JsonException) { return (true, null); }   // phản hồi hỏng ⇒ tắt (không tự bật trái lựa chọn của Ba Mẹ)
     }
 
     /// <summary>Phút tự đăng xuất áp cho máy (0 = không áp): máy riêng ⇒ 0; máy chủ cũ (không có trường) ⇒ 10; null / phut ≤ 0 ⇒ 0; tối đa 24 giờ.</summary>
@@ -180,23 +180,26 @@ public sealed class ChoGuiTuDangXuat
     /// <summary>Lý do đang chờ gửi lại (null = không có).</summary>
     public string? LyDo { get; private set; }
     public DateTimeOffset? Luc { get; private set; }
+    /// <summary>Lúc sự việc xảy ra (lần gửi lỗi đầu) — có thao tác sau lúc này thì bé đã quay lại dùng, thôi gửi.</summary>
+    public DateTimeOffset? SuKienLuc { get; private set; }
 
     /// <summary>Gửi lỗi ⇒ hẹn gửi lại (lần sau giãn gấp đôi).</summary>
     public void Loi(string lyDo, DateTimeOffset now)
     {
-        if (LyDo != lyDo) _gian = GianDau;
+        if (LyDo != lyDo) { _gian = GianDau; SuKienLuc = now; }
         LyDo = lyDo;
         Luc = now + _gian;
         _gian = TimeSpan.FromTicks(Math.Min(_gian.Ticks * 2, GianToiDa.Ticks));
     }
 
     /// <summary>Đến hạn gửi lại: trả lý do (còn áp cho bé). Không còn áp (bé đã ra / Ba Mẹ dùng) ⇒ bỏ.</summary>
-    public string? DenHan(DateTimeOffset now, bool apDung)
+    /// <param name="khongThaoTacGiay">Giây không thao tác hiện tại — bé đã chạm chuột / phím sau sự việc ⇒ bỏ (không đá bé đang dùng ra).</param>
+    public string? DenHan(DateTimeOffset now, bool apDung, double khongThaoTacGiay = double.MaxValue)
     {
         if (LyDo == null) return null;
-        if (!apDung) { Xong(); return null; }
+        if (!apDung || SuKienLuc is { } sk && khongThaoTacGiay < (now - sk).TotalSeconds) { Xong(); return null; }
         return Luc is { } l && now >= l ? LyDo : null;
     }
 
-    public void Xong() { LyDo = null; Luc = null; _gian = GianDau; }
+    public void Xong() { LyDo = null; Luc = null; SuKienLuc = null; _gian = GianDau; }
 }

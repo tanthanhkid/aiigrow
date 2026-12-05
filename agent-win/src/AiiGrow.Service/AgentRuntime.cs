@@ -580,6 +580,9 @@ public sealed class AgentRuntime
 
     /// <summary>Chọn tên + PIN áp khi máy chặn thật («giam-sat» của máy chung chưa có bé đã đổi thành chặn ở <see cref="DangNhapView.CheDoMayChung"/>).
     /// Máy mồ côi / đang gỡ / giám sát vì lệnh gỡ ⇒ bỏ hẳn (coi như bé đang dùng, không kẹt màn chọn tên). Gọi trong khoá.</summary>
+    /// <summary>#1006: màn chọn tên đang có hiệu lực (chặn thật, không gỡ, không mồ côi).</summary>
+    public bool DangNhapApDung(DateTimeOffset now) { lock (_gate) return DangNhapCoHieuLuc(now); }
+
     private bool DangNhapCoHieuLuc(DateTimeOffset now) => !DangGo && AiiGrow.Core.CheDoHieuLuc.LaChan(_cheDo) && !MoCoi.La(Config, now);
 
     private long _hoSoHoiTick = long.MinValue;
@@ -936,7 +939,7 @@ public sealed class AgentRuntime
             s.MayRieng = dn?.HoSo?.MayRieng ?? Config?.DungChung == false;
             // #1006: máy chung tự đăng xuất — `tuDangXuat` của lượt dong-bo cuối (máy chủ cũ không có ⇒ 10 phút; null ⇒ tắt)
             var tdx = TuDangXuatCuoi();
-            s.TuDangXuatPhut = TuDangXuatView.PhutApDung(s.MayRieng, tdx.Co, tdx.Gia);
+            s.TuDangXuatPhut = coDn ? TuDangXuatView.PhutApDung(s.MayRieng, tdx.Co, tdx.Gia) : 0;   // giám sát / đang gỡ: không có màn chọn tên ⇒ không áp
             s.TuDangXuatHoiGiay = TuDangXuatView.HoiGiayApDung(s.TuDangXuatPhut, tdx.Gia);
             if (s.NguoiDung == LoaiNguoiDung.Con) { s.BeId = dn!.ConId; s.BeTen = dn.TenCon; if (!string.IsNullOrWhiteSpace(dn.TenCon)) s.ChildName = dn.TenCon!; }
             else if (s.NguoiDung == LoaiNguoiDung.BaMe) s.BaMeDen = dn!.BaMeDen;
