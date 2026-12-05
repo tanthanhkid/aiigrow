@@ -67,10 +67,13 @@ export default function ThemCon() {
     // #420: nhà đã có con khác ⇒ «Giống <con trước>» / «Thiết lập riêng» (màn giong tự đi thẳng «bước tiếp» khi nhà chưa có con nào khác)
     router.replace({ pathname: "/thiet-lap/giong", params: { con: id, nguon: "them" } });
   });
+  const thieu = !tenGon ? "Nhập tên gọi để lưu" : !namSinh ? "Chọn năm sinh để lưu" : pin.length < 4 ? "Đặt PIN 4 số để lưu" : null;
   return (
     <Man lui={{ chu: "", ve: "/cai-dat" }} tieu="Thêm con"
       day={<><BaoLoi loi={loi} />
-        <Nut chu={`Lưu hồ sơ ${tenGon || "con"}`} rong dangChay={dangChay} tat={!tenGon || !namSinh || pin.length < 4 || !!loiPin || !!ghLoi} bam={tao} /></>}>
+        {/* #1001: nút Lưu mờ vì còn thiếu ô bắt buộc ⇒ nói rõ thiếu gì (như nút Trừ sao #996), không để Ba Mẹ đoán */}
+        {thieu ? <Chu kieu="dam" co={13.5} mau={M.canh} style={{ textAlign: "center" }}>{thieu}</Chu> : null}
+        <Nut chu={`Lưu hồ sơ ${tenGon || "con"}`} rong dangChay={dangChay} tat={!!thieu || !!loiPin || !!ghLoi} bam={tao} /></>}>
       <TheHoSoCon ten={ten} nam={nam} mau={mau} anh={af.uri} f={af} />
       <OLom nhan="Tên gọi ở nhà" value={ten} onChangeText={setTen} placeholder="Khang" maxLength={30} autoComplete="off" />
       <ONamSinh nam={nam} doi={setNam} />

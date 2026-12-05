@@ -1,6 +1,6 @@
 // «Thêm quà cho <Con>» (bàn 17/11 them-dlul0jlr@v8; thiết kế 14/11 bm-sao-qua/04, L14 · N12): lọc Tất cả · Ba Mẹ mua · Quà nhà; hai nhóm «Quà Ba Mẹ mua · trả tiền»
 // (voucher AiiGrow có giá tiền) và «Quà nhà · không tốn tiền»; mỗi mẫu có giá sao gợi ý, quà đã có đánh «Đã có», bấm + để chọn;
-// «Tự đặt quà nhà» ⇒ tab «Ba Mẹ tự điền» của «Quà của <Con>»; «Thêm N quà» ⇒ POST qua/thu-vien {mau, soLuong, con} (#502: «Ba Mẹ mua» có +/− «Đang có: N»). GET qua/thu-vien?con= (docs/API.md «S3»).
+// «Tự đặt quà nhà» (đầu trang — #1001) ⇒ tab «Ba Mẹ tự điền» của «Quà của <Con>»; «Thêm N quà» ⇒ POST qua/thu-vien {mau, soLuong, con} (#502: «Ba Mẹ mua» có +/− «Đang có: N»). GET qua/thu-vien?con= (docs/API.md «S3»).
 import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
@@ -45,6 +45,12 @@ export default function ThuVienQua() {
   return (
     <Man lui={{ chu: "" }} tieu={tieu}
       day={<><BaoLoi loi={loiLam} /><Nut chu={cauThemQua(soDoi, d.ten)} rong dangChay={dangChay} tat={!soDoi} bam={them} /></>}>
+      {/* #1001: «Tự đặt quà nhà» đứng ĐẦU trang (trước ở cuối, phải kéo xuống tận đáy mới thấy) */}
+      <NhanMen onPress={() => router.push({ pathname: "/vi/qua", params: { tab: "nha", ...(con ? { con } : {}) } })} accessibilityRole="button" muc="khoi" sang men={MEN.sang}
+        style={[{ minHeight: 56, borderRadius: 22, backgroundColor: M.the, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
+          borderWidth: 2, borderStyle: "dashed", borderColor: M.vien2 }, KHOI.nho]}>
+        <Anh3D ten="but" co={22} /><Chu kieu="rat" co={15.5} mau={M.chinhInk}>Tự đặt quà nhà</Chu>
+      </NhanMen>
       {/* #492 Bàn: ba tab chia đều «Tất cả / Ba Mẹ mua / Quà nhà» */}
       <ChonMot ds={[{ gia: "", chu: "Tất cả" }, ...d.nhom.map((g) => ({ gia: g.ma as string, chu: NGAN[g.ma] ?? g.ten }))]} gia={loc ?? ""} doi={(v) => setLoc(v || null)} />
       {nhom.map((g) => (
@@ -80,11 +86,6 @@ export default function ThuVienQua() {
           </The>
         </View>
       ))}
-      <NhanMen onPress={() => router.push({ pathname: "/vi/qua", params: { tab: "nha", ...(con ? { con } : {}) } })} accessibilityRole="button" muc="khoi" sang men={MEN.sang}
-        style={[{ minHeight: 56, borderRadius: 22, backgroundColor: M.the, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
-          borderWidth: 2, borderStyle: "dashed", borderColor: M.vien2 }, KHOI.nho]}>
-        <Anh3D ten="but" co={22} /><Chu kieu="rat" co={15.5} mau={M.chinhInk}>Tự đặt quà nhà</Chu>
-      </NhanMen>
     </Man>
   );
 }

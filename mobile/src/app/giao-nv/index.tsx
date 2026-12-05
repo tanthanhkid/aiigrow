@@ -22,12 +22,17 @@ const MUC_TAB: Record<MucDm["ma"], { e: string; mau: MauMuc }> = { hoc: { e: "�
 export default function GiaoViec() {
   const { con: conSan } = useLocalSearchParams<{ con?: string }>();
   const [conChon, setConChon] = useState<string | null>(conSan ?? null);
+  // #1001: màn có thể được dùng lại với ?con= mới (web: «+ Việc» ở Việc & quà sau khi đã mở Giao việc từ Hôm nay) ⇒ bé trong đường dẫn luôn thắng lựa chọn cũ
+  const [sanCu, setSanCu] = useState(conSan);
+  if (conSan !== sanCu) { setSanCu(conSan); setConChon(conSan ?? null); }
   const g = useTai(() => bm.goi<GiaDinh>("gia-dinh"));
   if (!g.d) return <Man lui={{ chu: "" }} tieu={TIEU}><ChoTai loi={g.loi} matMang={g.matMang} tai={g.tai} /></Man>;
   const c = g.d.con.find((x) => x.id === conChon) ?? g.d.con[0];
   if (!c) return <Man lui={{ chu: "" }} tieu={TIEU}><The><Chu mau={M.chu2}>Chưa có hồ sơ con. Thêm con ở «Cả nhà» để giao việc.</Chu></The></Man>;
   // một khối theo Con (key) ⇒ đổi con là tải lại đúng danh mục (đánh dấu «Đã có» theo con) và xoá lựa chọn cũ
-  return <GiaoCho key={c.id} c={c} dsCon={g.d.con.length > 1 && !conSan ? g.d.con : null} tatCaCon={g.d.con} doiCon={setConChon} />;
+  // #1001: ?con= không khớp bé nào (hồ sơ vừa đổi / đường dẫn cũ) ⇒ KHÔNG lặng lẽ giao cho bé đầu danh sách — hiện dải các con để Ba Mẹ thấy đang giao cho ai
+  const coSan = !!conSan && g.d.con.some((x) => x.id === conSan);
+  return <GiaoCho key={c.id} c={c} dsCon={g.d.con.length > 1 && !coSan ? g.d.con : null} tatCaCon={g.d.con} doiCon={setConChon} />;
 }
 
 const TIEU = "Giao việc";
