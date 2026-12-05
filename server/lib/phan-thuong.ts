@@ -173,7 +173,8 @@ export async function xacNhanPhieu(fam: string, phieu: string, nguoi: string, no
   return tx((t) => xacNhanTrong(t, fam, phieu, nguoi, now));
 }
 
-async function xacNhanTrong(t: Q, fam: string, phieu: string, nguoi: string, now: Date, o: { traoLuon?: boolean } = {}) {
+async function xacNhanTrong(t: Q, fam: string, phieu: string, nguoi: string, now: Date,
+  o: { traoLuon?: boolean; sao?: { truoc: number; sau: number; ung: number } } = {}) {
   const p = await layPhieu(t, fam, phieu);
   let phut: number | null = null;
   if (p.loai === "phut") {
@@ -200,7 +201,9 @@ async function xacNhanTrong(t: Q, fam: string, phieu: string, nguoi: string, now
   }
   // xu_ly_luc theo `now` của lời gọi (cùng đồng hồ với hạn huỷ phát — layPhieu, daPhat), không theo đồng hồ DB
   await t(`update redemptions set trang_thai = $2, xu_ly_boi = $3, xu_ly_luc = $4 where id = $1`, [p.id, p.loai === "voucher" ? "xong" : "da_trao", nguoi, now]);
-  await ghiSuKien(fam, "xac_nhan_qua", { ten: p.ten, phieu: p.id, ...(phut ? { phut } : {}), ...(voucher ? { voucher: true } : {}), ...(o.traoLuon ? { trao_luon: true } : {}) },
+  await ghiSuKien(fam, "xac_nhan_qua", { ten: p.ten, phieu: p.id, ...(phut ? { phut } : {}), ...(voucher ? { voucher: true } : {}), ...(o.traoLuon ? { trao_luon: true } : {}),
+    // #947: «Phát quà» ghi sao khả dụng trước / sau lần phát (và phần ứng) ⇒ máy Con hiện «43 → 0 sao · ứng 7» đúng ví lúc đó, không tự cộng giá vào số đang có
+    ...(o.sao && p.loai !== "phut" ? { diem: p.diem, truoc: o.sao.truoc, sau: o.sao.sau, ung: o.sao.ung } : {}) },   // quà phút: +N sao cộng sau ⇒ máy Con dùng nhánh phút
     { con: p.child_id, nguoi }, t);
   return { trangThai: p.loai === "voucher" ? "xong" : "da_trao", ...(phut ? { phut } : {}), ...(voucher ? { voucher } : {}), saoTru: p.diem };
 }
@@ -247,7 +250,9 @@ export async function phatQua(fam: string, quaId: string, con: string, nguoi: st
     if (x.ton_kho !== null) await t(`update rewards set ton_kho = ton_kho - 1 where id = $1`, [x.id]);
     await t(`insert into redemptions(id, child_id, reward_id, ten, loai, diem, trang_thai, phut, ba_me_phat, ung_sao, vay_id) values ($1,$2,$3,$4,$5,$6,'giu',$7,true,$8,$9)`,
       [phieu, con, x.id, x.ten, x.loai, x.diem, x.loai === "phut" ? x.phut : null, ung, vayId]);
-    const r = await xacNhanTrong(t, fam, phieu, nguoi, now);
+    // #947: sao khả dụng sau lần trừ — đọc TRƯỚC xacNhanTrong (quà phút cộng +N sao ở đó; quà phút không gửi số trước / sau)
+    const sao = x.loai === "phut" ? undefined : { truoc: co, sau: saoKhaDung(await soDu(con, t), con), ung };
+    const r = await xacNhanTrong(t, fam, phieu, nguoi, now, { sao });
     await ghiSuKien(fam, "phat_qua", { ten: x.ten, diem: x.diem, ung }, { con, nguoi }, t);
     return { phieu, ...r, ung };
   });

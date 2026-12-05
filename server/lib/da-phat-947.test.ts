@@ -126,3 +126,32 @@ test("#963: tin «đã huỷ» / «đã trao» mang id phiếu — máy Con ch�
   assert.deepEqual(tin.map((x) => [x.loai, x.phieu]).sort(), [["huy_qua", phat.phieu], ["xac_nhan_qua", phat.phieu]].sort());
   assert.ok(!tin.some((x) => x.phieu === doi.phieu), "phiếu con đang chờ chưa có tin nào");
 });
+
+test("#947: tin «đã trao» của lần «Phát quà» mang sao trước / sau thật (43 → 0 · ứng 7) và cờ huy khi Ba Mẹ đã huỷ", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: NOW });
+  const { tinCho } = await import("./hoc-vien.ts");
+  const { fam, bm, con } = await nha(43);
+  const qua50 = await pt.taoQua(fam, { ten: "Xem phim", loai: "dac_quyen", diem: 50 });
+  const r = await pt.phatQua(fam, qua50, con, bm, NOW);
+  assert.equal(r.ung, 7);
+  const trao = () => tinCho(con).then((x) => x.ds.find((y) => y.loai === "xac_nhan_qua" && y.phieu === r.phieu)!);
+  const a = await trao();
+  assert.deepEqual(a.sao, { gia: 50, truoc: 43, sau: 0, ung: 7 });
+  assert.equal(a.huy, undefined);
+  await pt.huyPhieu(fam, r.phieu, bm, sau(1));
+  const b = await trao();
+  assert.deepEqual(b.sao, { gia: 50, truoc: 43, sau: 0, ung: 7 }, "số lúc phát giữ nguyên — không đọc lại ví sau khi huỷ");
+  assert.equal(b.huy, true);
+  // con tự đổi rồi Ba Mẹ «Đã trao» ⇒ không có sao trước / sau (khay giữ cách cũ)
+  const n2 = await nha(120);
+  const doi = await pt.doiQua(n2.con, n2.kem, NOW);
+  await pt.xacNhanPhieu(n2.fam, doi.phieu, n2.bm, NOW);
+  const c = (await tinCho(n2.con)).ds.find((y) => y.loai === "xac_nhan_qua")!;
+  assert.equal(c.sao, undefined);
+  assert.equal(c.huy, undefined);
+  // quà «Thêm N phút» phát luôn ⇒ +N sao cộng sau lần trừ, không gửi số trước / sau (máy Con dùng nhánh phút)
+  const n3 = await nha(40);
+  const phut = await pt.taoQua(n3.fam, { ten: "Thêm 30 phút", loai: "phut", diem: 30, phut: 30 });
+  await pt.phatQua(n3.fam, phut, n3.con, n3.bm, NOW);
+  assert.equal((await tinCho(n3.con)).ds.find((y) => y.loai === "xac_nhan_qua")!.sao, undefined);
+});

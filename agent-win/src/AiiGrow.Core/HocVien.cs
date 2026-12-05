@@ -196,6 +196,19 @@ public sealed class HvTin
     public DateTimeOffset? Luc { get; set; }
     /// <summary>#963: id phiếu quà của tin «đã trao» / «đã huỷ» (máy chủ cũ không gửi ⇒ null).</summary>
     public string? Phieu { get; set; }
+    /// <summary>#947: tin «đã trao» của lần «Phát quà» — sao khả dụng trước / sau lần phát (máy chủ cũ / quà con tự đổi ⇒ null).</summary>
+    public HvTinSao? Sao { get; set; }
+    /// <summary>#947: phiếu của tin «đã trao» đã bị Ba Mẹ huỷ sau đó ⇒ không bật hộp «Ba Mẹ đã trao quà!».</summary>
+    public bool Huy { get; set; }
+}
+
+/// <summary>#947: «Phát quà» — giá, sao trước → sau, phần Ba Mẹ ứng.</summary>
+public sealed class HvTinSao
+{
+    public int Gia { get; set; }
+    public int Truoc { get; set; }
+    public int Sau { get; set; }
+    public int Ung { get; set; }
 }
 
 /// <summary>#759: tin duyệt đã gửi Con rồi bị Ba Mẹ «Hoàn tác» — <see cref="Id"/> = id tin duyệt cũ (máy chủ cũ không gửi).</summary>
@@ -371,6 +384,11 @@ public static class HocVienView
         var (tieu, noi) = ThuHoiText(ds);
         return new HvTin { Id = "thu_hoi", Loai = "hoan_tac_duyet", Tieu = tieu, Noi = noi };
     }
+
+    /// <summary>#947: Ba Mẹ huỷ lần «Phát quà» trong lúc hộp «Ba Mẹ đã trao quà!» của đúng phiếu đó còn mở ⇒ đóng hộp (số «43 → 0» không còn đúng);
+    /// tin «Ba Mẹ đã huỷ quà · đã hoàn N sao» báo tiếp như thường.</summary>
+    public static bool HuyPhieuDangMo(IEnumerable<HvTin> moi, string? phieu)
+        => !string.IsNullOrEmpty(phieu) && moi.Any(t => t.Loai == "huy_qua" && t.Phieu == phieu);
 
     /// <summary>#757: tin Ba Mẹ trao / từ chối đúng quà <paramref name="tenQua"/> ⇒ hộp «Đã gửi Ba Mẹ · Chờ Ba Mẹ trao quà…» tự đóng.
     /// Tên quà = phần đầu của nội dung tin («Bộ Lego» / «Bộ Lego · +30 phút», bỏ ngoặc «»), so KHỚP ĐỦ (không đóng nhầm hộp của quà tên gần giống).

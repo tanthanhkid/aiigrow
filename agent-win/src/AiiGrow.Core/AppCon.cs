@@ -50,7 +50,7 @@ public sealed record ViecCon(string Nhom, string Ten, string Phu, int Sao, strin
 /// <param name="Loai">duyet | lam_lai | trao_qua | da_them | chua_them | cho_vay | chua_vay.</param>
 /// <param name="Nhom">da_them: tinh_phut | khong_tinh_phut.</param>
 /// <param name="Nguoi">Người trả lời («Mẹ Lan»), đọc từ tiêu đề tin.</param>
-public sealed record KetQuaTin(string Loai, string Ten, int? Sao, int? Phut, string? LoiNhan, string? Nhom = null, string? Nguoi = null);
+public sealed record KetQuaTin(string Loai, string Ten, int? Sao, int? Phut, string? LoiNhan, string? Nhom = null, string? Nguoi = null, HvTinSao? SaoQua = null, string? Phieu = null);
 
 public static class AppConView
 {
@@ -212,6 +212,16 @@ public static class AppConView
     /// <summary>#759: «Ba Mẹ duyệt rồi!» — «0 → 51 sao»: số dư Con thấy kẹp ≥ 0 (như web); trước = sau − sao cộng, không âm (sao âm do chơi lố phút / nợ không hiện).</summary>
     public static string TruocSau(int sau, int them) => $"{Math.Max(0, sau - them)} → {Math.Max(0, sau)} sao";
 
+    /// <summary>#947: khối «Đã nhận» của hộp trao quà. Máy chủ gửi số lúc phát (<paramref name="s"/>) ⇒ «Đổi 50 sao · ứng 7 · 43 → 0 sao» đúng ví;
+    /// không có (máy chủ cũ / quà con tự đổi đã trừ sao từ lúc đổi) ⇒ «Đổi 30 sao · 30 → 0 sao» theo số sao hiện tại.</summary>
+    public static string TheNhanQua(HvTinSao? s, int? gia, int? saoHienTai)
+    {
+        if (s != null) return $"Đổi {s.Gia} sao{(s.Ung > 0 ? $" · ứng {s.Ung}" : "")} · {Math.Max(0, s.Truoc)} → {Math.Max(0, s.Sau)} sao";
+        if (gia is not int g || saoHienTai is not int h) return "";
+        var sau = Math.Max(0, h);
+        return $"Đổi {g} sao · {sau + g} → {sau} sao";
+    }
+
     /// <summary>Hộp đổi quà: <paramref name="dungDuoc"/> = sao TIÊU ĐƯỢC (gồm sao Ba Mẹ cho vay chưa tiêu — không phải số dư «sao», âm khi nợ).
     /// «Con dùng được 30 sao · còn thiếu 20 sao» (chưa đủ) hoặc null (đủ — hiện «30 sao → còn 0 sao»).</summary>
     public static string? ThieuSao(HvQua q, int dungDuoc) => dungDuoc >= q.SoSao ? null : $"{DungDuoc(dungDuoc)} · còn thiếu {q.SoSao - Math.Max(0, dungDuoc)} sao";
@@ -283,7 +293,8 @@ public static class AppConView
             case "xac_nhan_qua":
             {
                 var tenQua = noi.Split('·')[0].Trim();
-                return tenQua.Length == 0 ? null : new KetQuaTin("trao_qua", tenQua, null, phut, null);
+                if (t.Huy) return null;   // #947: Ba Mẹ đã huỷ lần phát này ⇒ chỉ báo «Ba Mẹ đã huỷ quà», không bật «đã trao»
+                return tenQua.Length == 0 ? null : new KetQuaTin("trao_qua", tenQua, null, phut, null, SaoQua: t.Sao, Phieu: t.Phieu);
             }
             // 15/11 (#258): «Mẹ Lan đã thêm Roblox» / «Nhóm «Tính phút» · 1 sao = 1 phút · «lời nhắn»» · «Mẹ Lan chưa thêm Roblox lúc này»
             case "dong_y_yeu_cau":
