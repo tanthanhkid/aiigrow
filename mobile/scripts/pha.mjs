@@ -2518,6 +2518,8 @@ await kichBan("Thêm con (#965): «Sao ban đầu» mặc định 0, chọn đư
   await doi("Tên gọi ở nhà");
   const c0 = await chu();
   xet(c0.includes("Sao ban đầu") && c0.includes("bắt đầu từ 0 sao") && c0.includes("Mỗi ngày chơi bao lâu?") && !c0.includes("Không giới hạn"), "thẻ «Sao ban đầu» 0 sao + «Mỗi ngày chơi bao lâu?», không «Không giới hạn»");
+  await go("Tên gọi ở nhà", "Test 05-12");
+  xet(await doi("Test 05-12 dùng PIN này để vào máy."), "#996: câu nhắc PIN dùng nguyên tên Ba Mẹ gõ, không rút còn «05-12»");
   await go("Tên gọi ở nhà", "Khang");
   await nhanChuot(await viTriYen(`() => document.querySelector('[aria-label^="Chọn năm sinh của con"]')`));
   await doi("Chọn 20");
@@ -2678,6 +2680,19 @@ await kichBan("#964 Kiểm ô nhập: web IP không gợi ý, quà trùng tên, 
   await bam("Lưu quà KEM");
   await sleep(500);
   xet(!nhatKy.some((x) => x.d === "qua" && x.m === "POST"), "trùng tên ⇒ không gửi máy chủ");
+  // #996: «Quà nhà» › Thêm quà: lỗi máy chủ (trùng tên) mất ngay khi sửa ô tên, không đợi bấm Thêm lại
+  const quaCu = kb["POST qua"];
+  kb["POST qua"] = { status: 409, body: { error: "qua_trung", message: "Đã có quà «Bơi» — đặt tên khác nhé" } };
+  await di("/vi/qua?con=c1&tab=nha");
+  await doi("Quà Ba Mẹ đã điền");
+  await go("Quà con muốn", "Bơi");
+  await sleep(300);
+  await bam("Thêm quà");
+  xet(await doi("Đã có quà «Bơi»"), "#996: máy chủ báo trùng tên quà");
+  await go("Quà con muốn", "Bơi lội");
+  await sleep(400);
+  xet(!(await chu()).includes("Đã có quà «Bơi»"), "#996: sửa tên ⇒ dòng lỗi mất ngay");
+  if (quaCu === undefined) delete kb["POST qua"]; else kb["POST qua"] = quaCu;
   // PIN dễ đoán ⇒ từ chối kèm lý do
   kb["GET con/c1/pin"] = { coPin: true, pin: "2581", pinDatLuc: luc(60 * 24 * 11), ten: KEN };
   await di("/ho-so/c1/pin");
@@ -2706,13 +2721,44 @@ await kichBan("#964 Kiểm ô nhập: web IP không gợi ý, quà trùng tên, 
   await doi("± Điều chỉnh"); await bam("± Điều chỉnh");
   await doi(`Điều chỉnh sao của ${KEN}`);
   await bam("Trừ sao");
-  await go("Số sao", "60"); await go("Lý do", "Nói dối");
+  await go("Số sao", "60");
+  xet(await doi("Nhập lý do để trừ sao"), "#996: chưa có Lý do ⇒ nói rõ vì sao nút Trừ mờ");
+  await go("Lý do", "Nói dối");
   await sleep(300);
+  xet(!(await chu()).includes("Nhập lý do để trừ sao"), "#996: có Lý do ⇒ dòng nhắc mất");
   await bam("Trừ 60 sao");
   xet(await doi("trừ tối đa 48 sao"), "trừ quá số sao ⇒ máy chủ báo trừ tối đa 48");
   await go("Số sao", "40");
   await sleep(400);
   xet(!(await chu()).includes("trừ tối đa 48 sao"), "sửa về số hợp lệ ⇒ dòng lỗi mất ngay");
+});
+
+await kichBan("#996 Web Ba Mẹ: Thêm app báo rõ + app vừa thêm biến khỏi danh sách; nút Thêm việc dính đáy; /dang-nhap khi đã đăng nhập về Hôm nay", async () => {
+  // Thêm app cho bé: chạm nhóm ⇒ xác nhận ⇒ toast «Đã thêm …», dòng app đó biến khỏi «Chưa xếp» (kể cả khi máy chủ chưa ghi luật — app chờ khớp tên)
+  kb["POST con/c1/danh-sach"] = { daDat: [], choKhop: [] };
+  await di("/ung-dung/them?con=c1");
+  await doi("Chưa xếp ·");
+  const demNut = () => js(`[...document.querySelectorAll('[aria-label^="Không tính "]')].filter((e) => e.getBoundingClientRect().width > 0).length`);
+  const truoc = await demNut();
+  await bamChon('[aria-label^="Không tính "]');
+  await doi("vào Không tính phút?");
+  await bamChon('[aria-label^="Thêm "][aria-label*=" vào "]');
+  xet(await doi(`cho ${KEN} · Không tính phút`), "thêm xong ⇒ thông báo «Đã thêm <app> cho <bé> · Không tính phút»");
+  let sau = truoc;
+  for (let t = 0; t < 4000 && sau >= truoc; t += 250) { sau = await demNut(); if (sau >= truoc) await sleep(250); }
+  xet(sau === truoc - 1, `app vừa thêm biến khỏi «Chưa xếp» (${truoc} ⇒ ${sau})`);
+  // Thêm việc riêng: nút «Thêm việc» nằm trong khung nhìn ngay khi mở (dính đáy), không phải cuộn xuống cuối trang
+  await di("/giao-nv/tu-dat?con=c1");
+  await doi("Con sẽ làm gì?");
+  await sleep(400);
+  const dinh = await js(`(() => { const b = [...document.querySelectorAll('[role="button"]')].filter((e) => e.getBoundingClientRect().width > 0 && e.innerText.trim() === "Thêm việc").pop();
+    if (!b) return "không thấy"; const r = b.getBoundingClientRect(); return r.bottom <= innerHeight + 1 && r.top > innerHeight - 200 ? "ok" : \`top \${Math.round(r.top)} / \${innerHeight}\`; })()`);
+  xet(dinh === "ok", `nút «Thêm việc» dính đáy màn (${dinh})`);
+  // /dang-nhap khi đang có phiên Ba Mẹ ⇒ tự về Hôm nay
+  await di("/dang-nhap");
+  let duong = "";
+  for (let t = 0; t < 8000 && duong !== "/hom-nay"; t += 250) { duong = await js("location.pathname"); if (duong !== "/hom-nay") await sleep(250); }
+  xet(duong === "/hom-nay", `đã đăng nhập mở /dang-nhap ⇒ về /hom-nay (${duong})`);
 });
 
 await kichBan("#502 Thêm quà (Hằng ngày): Ba Mẹ mua có +/− «Đang có: N», Hết ⇒ Mua thêm; gửi soLuong", async () => {

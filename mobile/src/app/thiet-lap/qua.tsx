@@ -162,12 +162,12 @@ function ThemQuaNha({ con, lam, setLoi, dangChay, tai, daCo }: { con?: string; l
       </View>
       <View style={{ borderRadius: 24, backgroundColor: M.the, padding: 16, gap: 10, ...KHOI.the }}>
         <View style={{ minHeight: 52, borderRadius: 26, backgroundColor: M.xamSoft, boxShadow: BONG.lom, justifyContent: "center", paddingHorizontal: 18 }}>
-          <TextInput value={ten} onChangeText={setTen} placeholder="Quà con muốn, ví dụ: Đi bơi cuối tuần" placeholderTextColor={M.chu3} maxLength={60} accessibilityLabel="Quà con muốn"
+          <TextInput value={ten} onChangeText={(t) => { setLoi(null); setTen(t); }} placeholder="Quà con muốn, ví dụ: Đi bơi cuối tuần" placeholderTextColor={M.chu3} maxLength={60} accessibilityLabel="Quà con muốn"
             style={{ fontFamily: F.dam, fontSize: 15.5, color: M.chu, paddingVertical: 10, outlineStyle: "none" } as never} />
         </View>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          {/* #964: gợi ý trùng tên quà đã có (máy chủ chặn trùng) thì ẩn */}
-          {GOI_Y.filter((g) => !daCo.includes(khoaTenQua(g))).map((g) => <Pressable key={g} onPress={() => setTen(g)} accessibilityRole="button" style={chip(false)}><Chu kieu="rat" co={14}>{g}</Chu></Pressable>)}
+          {/* #996: lỗi máy chủ (quà trùng tên…) mất ngay khi sửa tên. #964: gợi ý trùng tên quà đã có (máy chủ chặn trùng) thì ẩn */}
+          {GOI_Y.filter((g) => !daCo.includes(khoaTenQua(g))).map((g) => <Pressable key={g} onPress={() => { setLoi(null); setTen(g); }} accessibilityRole="button" style={chip(false)}><Chu kieu="rat" co={14}>{g}</Chu></Pressable>)}
         </View>
         {/* Bàn them-u60j9p7w: 4 chip sao + ＋ vàng cùng hàng; «Tự chọn…» chip rộng ngay dưới (nhập số sao) */}
         <View style={{ flexDirection: "row", gap: 4, alignItems: "center" }} accessibilityRole="radiogroup">

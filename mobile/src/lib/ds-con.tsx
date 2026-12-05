@@ -11,7 +11,7 @@ import { ChiTietMuc, HaiNhomMuc } from "./ds-chung";
 import type { YeuCauMoi } from "./hang-ngay";
 import { laAppWeb, TheXin } from "./hom-nay-xin";
 import { HangBoQua, icCuaApp, veHoac } from "./ui-bm3";
-import { BaoLoi, ChoTai, Chu, M, Man, Nut, The, useLam, useTai, type TenIcon } from "./ui";
+import { BaoLoi, ChoTai, Chu, M, Man, Nut, The, useHoanTac, useLam, useTai, type TenIcon } from "./ui";
 import { chuPhut } from "@/lib/chu-phut";
 
 /** Icon một mục trong DANH SÁCH: trang / app xem video (YouTube, Netflix, TikTok) = máy quay, trang web khác không rõ loại = sách. */
@@ -40,6 +40,7 @@ function DsMucConTrong({ con, kieu }: { con: string; kieu: Kieu }) {
     return { ds, xem, heThong, soBoQua: bq ? bq.ds.filter((x) => x.kieu === kieu).length : 0 };
   });
   const { lam, loi: loiLam, dangChay } = useLam();
+  const { noi } = useHoanTac();   // #996: nhận câu «Đã thêm …» từ màn Thêm app / Thêm web (baoKhiVe)
   const web = kieu === "web";
   const ve = () => veHoac(`/chan?con=${con}`);
   if (!d) return <Man lui={{ chu: "", bam: ve }} tieu={web ? "Web của con" : "App của con"}><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
@@ -48,7 +49,7 @@ function DsMucConTrong({ con, kieu }: { con: string; kieu: Kieu }) {
   const xin = d.ds.dangXin.filter((y) => y.kieu === kieu);
   const mo = (h: DongDs) => router.push({ pathname: web ? "/web/trang" : "/ung-dung/app", params: { con, ten: h.ten } });
   return (
-    <Man lui={{ chu: "", bam: ve }} tieu={`${web ? "Web" : "App"} của ${ten}`} tai={tai} vongTai
+    <Man lui={{ chu: "", bam: ve }} tieu={`${web ? "Web" : "App"} của ${ten}`} tai={tai} vongTai noi={noi}
       day={d.xem ? undefined : (
         <Nut thu chu={web ? `+ Thêm trang web cho ${ten}` : `+ Thêm app cho ${ten}`} rong
           bam={() => router.push({ pathname: web ? "/web/them" : "/ung-dung/them", params: { con } })} />

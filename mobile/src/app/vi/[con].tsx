@@ -158,6 +158,8 @@ export default function ViSao() {
           <View style={{ width: 120 }}><ONhap nhan="Số sao" value={so} onChangeText={(t) => { setLoi(null); setSo(soCoDauGo(t).slice(0, 6)); }} keyboardType="number-pad" loi={loiSoTrongKhoang(so, 9999)} /></View>
           <View style={{ flex: 1 }}><ONhap nhan="Lý do" value={lyDo} onChangeText={setLyDo} placeholder={dau > 0 ? "Thưởng sinh nhật" : "Nói dối"} maxLength={120} /></View>
         </View>
+        {/* #996: nút mờ vì thiếu Lý do (bắt buộc) ⇒ nói rõ, không để Ba Mẹ đoán */}
+        {!lyDo.trim() ? <Chu kieu="dam" co={13.5} mau={M.canh}>{`Nhập lý do để ${dau > 0 ? "cộng" : "trừ"} sao`}</Chu> : null}
         <Chu co={13} mau={M.chu3}>Mọi điều chỉnh tay được ghi lại trong ví và báo cáo.</Chu>
         <BaoLoi loi={loiLam} />
         <Nut chu={`${dau > 0 ? "Cộng" : "Trừ"} ${so || 0} sao`} rong dangChay={dangChay} tat={!lyDo.trim() || !((docSoNguyen(so) ?? 0) >= 1 && (docSoNguyen(so) ?? 0) <= 9999)} bam={luu} />

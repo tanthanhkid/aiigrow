@@ -37,7 +37,8 @@ export default function ThemCon() {
   const af = useAnhForm();
   const { lam, loi, dangChay } = useLam();
   const tenGon = ten.trim();
-  const goi = tenGon.split(/\s+/).pop() ?? "";
+  // #996: ô là «Tên gọi ở nhà» ⇒ câu nhắc dùng nguyên tên Ba Mẹ gõ («Test 05-12» không thành «05-12»)
+  const goi = tenGon;
   const namSinh = namCua(nam);
   const tuoi = chipTuNam(namSinh);
   const loiPin = kiemPin(pin, null, namSinh);

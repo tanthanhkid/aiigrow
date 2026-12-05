@@ -57,7 +57,9 @@ function QuaCon({ c, coCon, dsCon, baMe, quyVoucher, doiCon, tabDau }: { c: Con 
   const [ten, setTen] = useState("");
   const [sao, setSao] = useState(100);
   const st = useSaoTu(1000);
-  const { lam, loi: loiLam, dangChay } = useLam();
+  const { lam, loi: loiLam, dangChay, setLoi } = useLam();
+  // #996: lỗi máy chủ (quà trùng tên…) mất ngay khi Ba Mẹ sửa tên, như dòng lỗi trừ sao (#964)
+  const doiTen = (t: string) => { setLoi(null); setTen(t); };
   // tiêu đề theo bé đang chọn (#660); vào không kèm bé mà nhà có nhiều bé ⇒ không gán đại cho bé đầu
   const tieu = c && (coCon || dsCon.length < 2) ? `Quà của ${c.ten}` : TIEU;
   if (!q.d) return <Man lui={{ chu: "", bam: ve }} tieu={tieu}><ChoTai loi={q.loi} matMang={q.matMang} tai={q.tai} /></Man>;
@@ -139,10 +141,10 @@ function QuaCon({ c, coCon, dsCon, baMe, quyVoucher, doiCon, tabDau }: { c: Con 
                 <Chu kieu="rat" co={14} style={{ paddingHorizontal: 4 }}>Quà con muốn</Chu>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                   <View style={[{ width: 52, height: 52, borderRadius: 18, backgroundColor: M.the, alignItems: "center", justifyContent: "center" }, KHOI.nho]}><Icon3D ten="qua" co={30} /></View>
-                  <TextInput value={ten} onChangeText={setTen} placeholder="Ví dụ: Đi ăn kem" placeholderTextColor={M.chu3} maxLength={60} accessibilityLabel="Quà con muốn"
+                  <TextInput value={ten} onChangeText={doiTen} placeholder="Ví dụ: Đi ăn kem" placeholderTextColor={M.chu3} maxLength={60} accessibilityLabel="Quà con muốn"
                     style={{ flex: 1, minHeight: 50, borderRadius: 25, paddingHorizontal: 18, backgroundColor: M.xamSoft, boxShadow: BONG.lom, fontFamily: F.dam7, fontSize: 16, color: M.chu }} />
                 </View>
-                <Chips ds={GOI_Y.filter((x) => !(q.d?.qua ?? []).some((y) => y.bat && khoaTenQua(y.ten) === khoaTenQua(x))).map((x) => ({ gia: x, chu: x }))} chon={GOI_Y.includes(ten.trim()) ? [ten.trim()] : []} doi={setTen} />
+                <Chips ds={GOI_Y.filter((x) => !(q.d?.qua ?? []).some((y) => y.bat && khoaTenQua(y.ten) === khoaTenQua(x))).map((x) => ({ gia: x, chu: x }))} chon={GOI_Y.includes(ten.trim()) ? [ten.trim()] : []} doi={doiTen} />
                 <Chu kieu="rat" co={14} style={{ paddingHorizontal: 4, marginTop: 4 }}>Con đổi bằng</Chu>
                 <ChonSao muc={SO_SAO} gia={sao} doi={setSao} st={st} />
                 <BaoLoi loi={loiLam} />
