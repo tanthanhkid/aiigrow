@@ -53,7 +53,9 @@ export default async function () {
       const u = new URL(gc.url);
       const state = u.searchParams.get("state") ?? "";
       const tok = w.idTokenGoogle("me.969@gmail.com", "Mẹ Hoa");
-      await w.dieuHuongTrang(gc, `${w.GOC}/oauthredirect#id_token=${encodeURIComponent(tok)}&state=${encodeURIComponent(state)}`);
+      // điều hướng TỪ trong cửa sổ (như trang Google tự chuyển về) — Page.navigate của CDP là điều hướng phía trình duyệt, cắt window.opener
+      await w.jsTrang(gc, `location.href = ${JSON.stringify(`${w.GOC}/oauthredirect#id_token=${encodeURIComponent(tok)}&state=${encodeURIComponent(state)}`)}`);
+      await sleep(800);
       const vaoDuoc = await doiDk(async () => !!(await w.js(`localStorage.getItem("aiig_bm")`)), 15000);
       const conCuaSo = (await w.trangMo()).length;
       kq.xet(vaoDuoc, "cửa sổ Google trả id_token ⇒ app đăng nhập (có phiên Ba Mẹ)", `phiên: ${vaoDuoc} · trang còn mở: ${conCuaSo} · state: ${state ? "có" : "thiếu"}`);

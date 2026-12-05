@@ -154,6 +154,18 @@ export async function moTheGioi({ ten, gioDau, chanMxh = false, cong = Number(pr
       ]);
     } finally { clearTimeout(hen); try { w2.close(); } catch { /* đã đóng */ } }
   };
+  /** Chạy biểu thức JS trong một trang khác (vd cửa sổ bật lên) — trả giá trị. */
+  const jsTrang = async (t, expr) => {
+    const w2 = new WebSocket(t.webSocketDebuggerUrl);
+    let hen;
+    try {
+      return await Promise.race([
+        new Promise((r, j) => { w2.onerror = j; w2.onopen = () => { w2.onmessage = (e) => { const x = JSON.parse(String(e.data)); if (x.id === 1) r(x.result?.result?.value); };
+          w2.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression: expr, returnByValue: true } })); }; }),
+        new Promise((_, j) => { hen = setTimeout(() => j(new Error("jsTrang quá hạn")), 5000); }),
+      ]);
+    } finally { clearTimeout(hen); try { w2.close(); } catch { /* đã đóng */ } }
+  };
   const dongTrang = async (id) => { await fetch(`http://127.0.0.1:${cdp}/json/close/${id}`).catch(() => {}); await sleep(300); };
   const coNhan = (nhan) => js(`[...document.querySelectorAll("[aria-label]")].some((x) => x.getAttribute("aria-label") === ${JSON.stringify(nhan)})`);
   const go = (nhan, gt) => js(`(() => { const i = [...document.querySelectorAll("input,textarea")].find((e) => (e.getAttribute("aria-label") || e.getAttribute("placeholder") || "").includes(${JSON.stringify(nhan)}));
@@ -170,7 +182,7 @@ export async function moTheGioi({ ten, gioDau, chanMxh = false, cong = Number(pr
     try { rmSync(tam, { recursive: true, force: true }); } catch { /* còn giữ */ }
   };
   process.on("exit", () => { for (const t of tienTrinh) try { t.kill(); } catch { /* đã tắt */ } });
-  return { GOC, datGio, toi, gio: () => new Date(bay), m, may, kid, thu, dangKy, idTokenGoogle, vao, chu, doi, bam, bamNhan, bamThat, trangMo, dieuHuongTrang, dongTrang, coNhan, go, js, chup, dong, nextLog: () => nextLog,
+  return { GOC, datGio, toi, gio: () => new Date(bay), m, may, kid, thu, dangKy, idTokenGoogle, vao, chu, doi, bam, bamNhan, bamThat, trangMo, dieuHuongTrang, jsTrang, dongTrang, coNhan, go, js, chup, dong, nextLog: () => nextLog,
     ngauNhien: () => randomBytes(4).toString("hex") };
 }
 
