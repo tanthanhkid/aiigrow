@@ -259,6 +259,7 @@ export async function roiMay(may: MayS3, now = new Date(), lyDo?: LyDoTuDangXuat
   await q(`delete from kid_sessions where device_id = $1`, [may.id]);
   await ketThucPhienTrenMay(may.id, ai, now);            // #267: «Đổi người» / đăng xuất ⇒ phút của bé trước dừng tính
   if (lyDo && ai && !baMe) await ghiTuDangXuat(may, ai, lyDo, now);
+  else if (lyDo && !ai && !baMe) { /* máy đã trống (vd lưới an toàn mat_ket_noi đã đăng xuất trước khi agent gửi bù «ngu») ⇒ không ghi sự kiện rỗng */ }
   else await ghiSuKien(may.family_id, baMe ? "ba_me_khoa_lai" : "dang_xuat_may", {}, { con: ai, may: may.id });
   return { ok: true, khoa: true };
 }

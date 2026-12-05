@@ -185,6 +185,10 @@ test("lưới an toàn qua đường máy: dong-bo kế tiếp của máy im lâ
   assert.equal((await mayCua(chung.id)).con_dang_dung, null);
   assert.equal((await q(`select 1 from kid_sessions where device_id = $1`, [chung.id])).length, 0);
   assert.equal((await suKien(chung.id, "tu_dang_xuat"))[0]?.chi_tiet.lyDo, "mat_ket_noi");
+  // máy thức dậy gửi bù dang-xuat {lyDo: ngu} sau khi máy chủ đã đăng xuất ⇒ không thêm sự kiện rỗng
+  await dv(chung.tok, "dang-xuat", { lyDo: "ngu" });
+  assert.equal((await suKien(chung.id, "tu_dang_xuat")).length, 1);
+  assert.equal((await suKien(chung.id, "dang_xuat_may")).length, 0);
 });
 
 test("lưới an toàn không xoá lượt vào mới: bản máy đọc trước khi bé đăng nhập lại ⇒ không đăng xuất; dang-xuat {lyDo} sau khi im lâu ⇒ lý do của agent thắng", async () => {
