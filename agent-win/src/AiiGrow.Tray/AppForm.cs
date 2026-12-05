@@ -351,6 +351,16 @@ internal sealed class AppForm : Form
     /// Windows chặn tiến trình nền giành tiêu điểm ⇒ bật TopMost rồi tắt ngay để cửa sổ nằm trên cùng mà không ghim mãi.</summary>
     public void ShowFront(MucApp? muc = null, bool noiLen = false)
     {
+        _dieuHuong = true;   // #996: Con chủ động mở app (từ hộp / khay) ⇒ app được lên trước, không trả phím về hộp cũ
+        try { ShowFrontCore(muc, noiLen); }
+        finally { _dieuHuong = false; }
+    }
+
+    /// <summary>#996: đang trong <see cref="ShowFront"/> — Render không giữ bàn phím cho hộp khác.</summary>
+    private bool _dieuHuong;
+
+    private void ShowFrontCore(MucApp? muc, bool noiLen)
+    {
         if (muc != null) Select(muc.Value);
         bool moMoi = !Visible;
         if (!Visible) Show(); else _ = RefreshAsync();
@@ -442,6 +452,7 @@ internal sealed class AppForm : Form
     private void Render()
     {
         // #308: dựng lại TRONG lúc tắt vẽ — trước đây vùng nội dung trắng xoá rồi hiện lại từng thẻ (video máy Con: chớp mỗi lần số phút / dữ liệu đổi)
+        using var giuPhim = _dieuHuong ? null : UI.GiuPhimHop(this);   // #996: dựng lại lúc hộp «Xin thêm app / web»… đang mở ⇒ bàn phím ở lại hộp (Dispose sau khi bật vẽ lại)
         using var veMotLan = KhongNhay.DungVe(_main);
         _dauDaVe = DauDuLieu();
         _banDo = false;
