@@ -127,11 +127,8 @@ function useXuLy(loai: LoaiMxh, req: AuthRequest | null, res: AuthSessionResult 
     const xong = () => { if (phienWeb === phien) phienWeb = null; if (cuaToi.current === phien) cuaToi.current = null; };
     let mo: Promise<WebBrowser.WebBrowserAuthSessionResult>;
     try { mo = WebBrowser.openAuthSessionAsync(rq.url ?? "", rq.redirectUri, CUA_SO_WEB); } catch (e) { mo = Promise.reject(e); }
-    const luc = performance.now();   // không Date.now(): đồng hồ trang có thể bị chỉnh / giả
     mo.then((r) => {
       if (bo) return; xong();
-      // trình chặn cửa sổ bật lên kiểu đóng ngay (Brave, tiện ích chặn, trình duyệt trong app) ⇒ «dismiss» sau ~1 giây: báo, không im lặng
-      if (r.type === "dismiss" && performance.now() - luc < 1500) { datDang(false); bao(LOI_CHAN_CUA_SO); return; }
       xuLy(r.type === "success" ? (rq.parseReturnUrl(r.url) as AuthSessionResult) : { type: r.type } as AuthSessionResult); })
       .catch((e) => { if (bo) return; xong(); datDang(false); baoLoi(e, muon); });
   };

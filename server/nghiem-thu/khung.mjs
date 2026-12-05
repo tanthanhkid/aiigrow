@@ -135,32 +135,23 @@ export async function moTheGioi({ ten, gioDau, chanMxh = false, cong = Number(pr
   const bamThat = async (nhan) => {
     const r = await js(`(() => { const e = [...document.querySelectorAll("[aria-label]")].find((x) => x.getAttribute("aria-label") === ${JSON.stringify(nhan)});
       if (!e) return null; e.scrollIntoView({ block: "center" }); const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
-    if (!r) return false;
+    if (!r) throw new Error(`không thấy nút «${nhan}»`);
     for (const type of ["mousePressed", "mouseReleased"]) await cdpGoi("Input.dispatchMouseEvent", { type, x: r.x, y: r.y, button: "left", clickCount: 1 });
     await sleep(700);
     return true;
   };
   /** Các trang (tab / cửa sổ bật lên) Chrome đang mở: [{id, url, webSocketDebuggerUrl}]. */
   const trangMo = async () => (await (await fetch(`http://127.0.0.1:${cdp}/json`)).json()).filter((x) => x.type === "page");
-  /** Điều hướng một trang khác (vd cửa sổ đăng nhập bật lên) tới `url` qua CDP của chính trang đó. */
-  const dieuHuongTrang = async (t, url) => {
-    const w2 = new WebSocket(t.webSocketDebuggerUrl);
-    let hen;
-    try {
-      await Promise.race([
-        new Promise((r, j) => { w2.onerror = j; w2.onclose = () => j(new Error("trang đã đóng"));
-          w2.onopen = () => { w2.onmessage = (e) => { if (JSON.parse(String(e.data)).id === 1) r(); }; w2.send(JSON.stringify({ id: 1, method: "Page.navigate", params: { url } })); }; }),
-        new Promise((_, j) => { hen = setTimeout(() => j(new Error("điều hướng trang quá hạn")), 5000); }),
-      ]);
-    } finally { clearTimeout(hen); try { w2.close(); } catch { /* đã đóng */ } }
-  };
-  /** Chạy biểu thức JS trong một trang khác (vd cửa sổ bật lên) — trả giá trị. */
+  /** Chạy biểu thức JS trong một trang khác (vd cửa sổ bật lên) — trả giá trị. Điều hướng cửa sổ bật lên bằng `location.href = …` ở đây
+   *  (Page.navigate của CDP là điều hướng phía trình duyệt ⇒ cắt window.opener, kết quả OAuth không về được trang mở nó). */
   const jsTrang = async (t, expr) => {
     const w2 = new WebSocket(t.webSocketDebuggerUrl);
     let hen;
     try {
       return await Promise.race([
-        new Promise((r, j) => { w2.onerror = j; w2.onopen = () => { w2.onmessage = (e) => { const x = JSON.parse(String(e.data)); if (x.id === 1) r(x.result?.result?.value); };
+        new Promise((r, j) => { w2.onerror = j; w2.onclose = () => j(new Error("trang đã đóng"));
+          w2.onopen = () => { w2.onmessage = (e) => { const x = JSON.parse(String(e.data)); if (x.id !== 1) return;
+            if (x.error || x.result?.exceptionDetails) j(new Error(x.error?.message ?? x.result.exceptionDetails.exception?.description ?? "lỗi chạy JS")); else r(x.result?.result?.value); };
           w2.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression: expr, returnByValue: true } })); }; }),
         new Promise((_, j) => { hen = setTimeout(() => j(new Error("jsTrang quá hạn")), 5000); }),
       ]);
@@ -182,7 +173,7 @@ export async function moTheGioi({ ten, gioDau, chanMxh = false, cong = Number(pr
     try { rmSync(tam, { recursive: true, force: true }); } catch { /* còn giữ */ }
   };
   process.on("exit", () => { for (const t of tienTrinh) try { t.kill(); } catch { /* đã tắt */ } });
-  return { GOC, datGio, toi, gio: () => new Date(bay), m, may, kid, thu, dangKy, idTokenGoogle, vao, chu, doi, bam, bamNhan, bamThat, trangMo, dieuHuongTrang, jsTrang, dongTrang, coNhan, go, js, chup, dong, nextLog: () => nextLog,
+  return { GOC, datGio, toi, gio: () => new Date(bay), m, may, kid, thu, dangKy, idTokenGoogle, vao, chu, doi, bam, bamNhan, bamThat, trangMo, jsTrang, dongTrang, coNhan, go, js, chup, dong, nextLog: () => nextLog,
     ngauNhien: () => randomBytes(4).toString("hex") };
 }
 
