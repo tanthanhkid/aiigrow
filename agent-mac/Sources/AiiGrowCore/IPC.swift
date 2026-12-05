@@ -64,6 +64,9 @@ public enum YeuCauTray: Codable, Equatable {
   case dangXuat
   /// «Khoá lại» khi Ba Mẹ dùng xong ⇒ máy về màn chọn tên.
   case khoaLai
+  /// #1007: tray tự đăng xuất bé trên máy dùng chung — `lyDo` khong_dung | khoa_man | ngu (LyDoTuDangXuat), `con` = bé tray đã đếm (bé khác vừa vào
+  /// ⇒ không đá ra). ⇒ `.ok` (máy về màn chọn tên, máy chủ nhận {lyDo}; mất mạng thì gửi khi có mạng) | `.thongBao("khong_ap")` | `.loi`.
+  case tuDangXuat(lyDo: String, con: String?)
   /// 14/11 (con-cai-mac 60 — FR-01.05): Con bấm «Thoát AiiGrow…» ⇒ daemon báo Ba Mẹ ngay (sự kiện `con_muon_thoat`, mất mạng thì vào
   /// hàng đợi sự kiện). Trả `.thongBao("da_bao" | "cho_mang")`. Không tắt gì — tắt / gỡ chỉ khi Ba Mẹ gõ mã 6 số (`baMeMo`).
   case baoThoat
@@ -130,6 +133,10 @@ public struct TrangThai: Codable, Equatable {
   public var baMeDungDen: Date?
   /// Máy chỉ gán một bé.
   public var mayRieng: Bool?
+  /// #1007: máy dùng chung tự đăng xuất bé sau chừng này phút không thao tác (nil / 0 = không áp: máy riêng / Ba Mẹ đặt Tắt / giám sát / daemon cũ).
+  public var tuDangXuatPhut: Int?
+  /// #1007: hiện «Con còn dùng không?» chừng này giây trước hạn.
+  public var tuDangXuatHoiGiay: Int?
   /// #339: tăng mỗi lần daemon thấy danh sách bé của máy đổi (Ba Mẹ thêm / bỏ gán) — màn chọn tên đang mở thì tải lại. nil = daemon cũ.
   public var hoSoSeq: Int?
   /// Máy chưa ghép nhưng có token gói cài một chạm ⇒ cửa sổ Ghép chỉ hỏi tài khoản của Con, không hỏi mã 6 số. Chỉ cho phiên Ba Mẹ.

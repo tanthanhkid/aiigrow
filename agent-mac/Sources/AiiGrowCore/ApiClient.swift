@@ -250,7 +250,10 @@ public final class ApiClient: MayChuApi {
     var kq = KetQuaDongBo(policy: p, nextCheckSec: min(max(next, 10), 600), lenh: lenh, danhSachApp: dsApp)
     kq.nguoiDung = nguoiDung
     // #339: bé được gán máy — lệch danh sách đang nhớ ⇒ tải lại ho-so ngay / đẩy bé bị bỏ gán ra (nil = máy chủ cũ)
-    if let o = try? JSONSerialization.jsonObject(with: raw) as? [String: Any], let ds = o["dsCon"] as? [Any] { kq.dsCon = ds.compactMap { chuoi($0) } }
+    if let o = try? JSONSerialization.jsonObject(with: raw) as? [String: Any] {
+      if let ds = o["dsCon"] as? [Any] { kq.dsCon = ds.compactMap { chuoi($0) } }
+      kq.tuDangXuat = TuDangXuatCauHinh.doc(o)        // #1007: máy chung tự đăng xuất
+    }
     return kq
   }
 
