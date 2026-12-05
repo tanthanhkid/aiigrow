@@ -452,7 +452,7 @@ internal static class ChupMain
         {
             x.Show();
             await Cho(500);
-            var o = TatCa(x).OfType<ClayRadio>().Where(r => r.MoiODungTab).ToList();
+            var o = TatCa(x).OfType<AiiGrow.ClayUi.ClayRadio>().Where(r => r.MoiODungTab).ToList();
             if (o.Count != appMau.Length) Loi996($"xin-them-chon-app: {o.Count} ô app có MoiODungTab, cần {appMau.Length}");
             var tab = KiemTab(x, "xin-them-chon-app", null);
             foreach (var r in o) if (!tab.Contains(r)) Loi996($"xin-them-chon-app: ô «{r.Text}» không nhận Tab");
@@ -463,7 +463,7 @@ internal static class ChupMain
                 await Cho(100);
                 if (!o[2].Checked) Loi996($"xin-them-chon-app: Enter không chọn ô «{o[2].Text}»");
                 if (o.Any(r => !r.TabStop)) Loi996("xin-them-chon-app: chọn một ô xong các ô khác mất điểm dừng Tab");
-                if (KiemTab(x, "xin-them-chon-app (đã chọn)", null).Count(c => c is ClayRadio { MoiODungTab: true }) != o.Count) Loi996("xin-them-chon-app: sau khi chọn, Tab không còn qua mọi ô");
+                if (KiemTab(x, "xin-them-chon-app (đã chọn)", null).Count(c => c is AiiGrow.ClayUi.ClayRadio { MoiODungTab: true }) != o.Count) Loi996("xin-them-chon-app: sau khi chọn, Tab không còn qua mọi ô");
             }
         }
         finally { x.Dispose(); }
