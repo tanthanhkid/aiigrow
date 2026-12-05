@@ -28,7 +28,7 @@ import { xuLyConSao } from "./api-sao.ts";
 // S3 thiết kế 06/11 (L13): PIN theo bé, Ba Mẹ dùng máy, bé đang đăng nhập trên máy dùng chung
 import { xuLyMayS3 } from "./api-s3.ts";
 import { baMeDen, nguoiDungMay, xetMatKetNoi } from "./pin-be.ts";
-import { tuDangXuatPolicy } from "./tu-dang-xuat.ts";
+import { laLyDoAgent, tuDangXuatPolicy } from "./tu-dang-xuat.ts";
 import { viQuaMay } from "./vi-qua-may.ts";
 import { coNoi } from "./may-nhieu-con.ts";
 import { chinhSachWebCho } from "./web.ts";
@@ -54,7 +54,9 @@ async function xuLyMay0(req: Request, p: string[]): Promise<Response> {
     const may = await (async () => { const t = bearer(req); return t ? mayTuToken(t) : undefined; })();
     if (!may) return loi("token_sai", "Thiết bị chưa ghép hoặc đã bị gỡ khỏi gia đình", 401);
     // #1005 lưới an toàn: máy chung im quá N + 2 phút mà còn ghi bé đang dùng ⇒ lần liên lạc này đăng xuất bé (mat_ket_noi) trước mọi việc khác
-    try { await xetMatKetNoi(may); } catch (e) { console.error("xét mất kết nối lỗi", e); }
+    // (trừ dang-xuat kèm lyDo — agent đã tự đăng xuất tại máy lúc mất mạng, lý do + giờ của agent thắng)
+    if (!(d === "dang-xuat" && req.method === "POST" && laLyDoAgent((await docJson(req.clone())).lyDo)))
+      try { await xetMatKetNoi(may); } catch (e) { console.error("xét mất kết nối lỗi", e); }
     // P1 (07/11): long-poll «chờ thay đổi» — Ba Mẹ đổi gì thì trả ngay (≤ ~25 giây giữ), agent gọi dong-bo/nhip rồi áp (lib/cho-thay-doi.ts)
     if (d === "cho-thay-doi" && req.method === "GET") {
       const v = new URL(req.url).searchParams.get("ver");

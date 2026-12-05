@@ -39,7 +39,7 @@ const chuTuDangXuat = (phut: number) => (phut ? `${phut} phút` : "Tắt");
 export function HangTuDangXuat({ may, phut, xem, dau, xong }: { may: string; phut: number; xem?: boolean; dau?: boolean; xong: (chu: string) => void }) {
   const [mo, setMo] = useState(false);
   const { lam, loi, dangChay } = useLam();
-  const doi = (n: number) => { if (n === phut || dangChay) { setMo(false); return; } lam(async () => {
+  const doi = (n: number) => { if (dangChay) return; if (n === phut) { setMo(false); return; } lam(async () => {
     await bm.goi(`may/${may}/tu-dang-xuat`, { phut: n }); setMo(false);
     xong(n ? `Máy tự đăng xuất sau ${n} phút không dùng` : "Đã tắt tự đăng xuất");
   }); };

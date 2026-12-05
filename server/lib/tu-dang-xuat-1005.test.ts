@@ -186,3 +186,25 @@ test("lưới an toàn qua đường máy: dong-bo kế tiếp của máy im lâ
   assert.equal((await q(`select 1 from kid_sessions where device_id = $1`, [chung.id])).length, 0);
   assert.equal((await suKien(chung.id, "tu_dang_xuat"))[0]?.chi_tiet.lyDo, "mat_ket_noi");
 });
+
+test("lưới an toàn không xoá lượt vào mới: bản máy đọc trước khi bé đăng nhập lại ⇒ không đăng xuất; dang-xuat {lyDo} sau khi im lâu ⇒ lý do của agent thắng", async () => {
+  const { anh, minh, chung } = await nha();
+  const t0 = VN("2026-12-05T14:05:00");
+  await pin.dangNhapBe(await mayCua(chung.id), anh, undefined, t0);
+  await q(`update devices set last_seen = $2 where id = $1`, [chung.id, t0]);
+  const cu = await mayCua(chung.id);                          // lời gọi A đọc dòng máy (Bảo Anh, im lâu)
+  const sau = new Date(t0.getTime() + 30 * PHUT);
+  await pin.dangNhapBe(await mayCua(chung.id), minh, undefined, sau);   // lời gọi B: Bảo Minh vừa vào
+  assert.equal(await pin.xetMatKetNoi(cu, sau), false, "dòng máy đã đổi ⇒ không đăng xuất");
+  assert.equal((await mayCua(chung.id)).con_dang_dung, minh);
+  assert.equal((await q(`select 1 from kid_sessions where device_id = $1 and child_id = $2`, [chung.id, minh])).length, 1);
+  assert.equal((await suKien(chung.id, "tu_dang_xuat")).length, 0);
+  // agent đã tự đăng xuất tại máy lúc mất mạng, gửi bù khi có mạng: không bị lưới an toàn giành trước
+  await pin.roiMay(await mayCua(chung.id), sau);
+  await dv(chung.tok, "dang-nhap-be", { con: anh });
+  await q(`update devices set dang_nhap_luc = $2, last_seen = $2 where id = $1`, [chung.id, new Date("2000-01-01T00:00:00Z")]);
+  await dv(chung.tok, "dang-xuat", { lyDo: "khong_dung" });
+  const sk = await suKien(chung.id, "tu_dang_xuat");
+  assert.deepEqual(sk.map((x) => x.chi_tiet.lyDo), ["khong_dung"]);
+  assert.equal((await mayCua(chung.id)).con_dang_dung, null);
+});

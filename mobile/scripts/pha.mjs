@@ -851,7 +851,7 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-may (khoá riêng · bảng 03)", "/may/m1", "Máy khác · không đổi gì", { truoc: async () => { await di("/may/m1"); await doi("Khoá riêng Laptop"); await bam("Khoá riêng Laptop"); } }),
     M("bm-may (đang khoá riêng)", "/may/m1", "Mở khoá Laptop", { kb: CON_KHOA_M1 }),
     // #267 một máy nhiều Con (thiết kế chốt 15/11: bm2-may-ds, bm2-may-m1, them-okpa735o, them-1016dwpz, them-tmezw761, them-sll7clha, bm1-may-chon-loai)
-    M("bm-may (máy chung · Tất cả)", "/may", "đang dùng:", { kb: MAY_CHUNG }),
+    M("bm-may (máy chung · Tất cả)", "/may", "đang dùng từ", { kb: MAY_CHUNG }),
     M("bm-may-m1 (máy chung)", "/may/m4", "Máy này ai dùng?", { kb: MAY_CHUNG }),
     M("bm-may (khoá theo máy · tmezw761)", "/may/m4", "Máy khác · không đổi gì", { kb: MAY_CHUNG, truoc: async () => { await di("/may/m4"); await doi("Khoá riêng Máy cả nhà"); await bam("Khoá riêng Máy cả nhà"); } }),
     M("bm-may (khoá theo bé · sll7clha)", "/may/m4", "Khoá theo bé", { kb: MAY_CHUNG, truoc: async () => { await di("/may/m4"); await doi("Khoá mọi máy của "); // lượt chữ dài đổi tên bé ⇒ bấm theo đầu chữ

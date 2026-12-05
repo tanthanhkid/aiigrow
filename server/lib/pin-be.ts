@@ -258,23 +258,37 @@ export async function roiMay(may: MayS3, now = new Date(), lyDo?: LyDoTuDangXuat
   await q(`update devices set con_dang_dung = null, dang_nhap_luc = null, ba_me_den = null, ba_me_tu = null where id = $1`, [may.id]);
   await q(`delete from kid_sessions where device_id = $1`, [may.id]);
   await ketThucPhienTrenMay(may.id, ai, now);            // #267: «Đổi người» / đăng xuất ⇒ phút của bé trước dừng tính
-  if (lyDo && ai && !baMe) {
-    // mất kết nối: bé coi như đã ra từ lần liên lạc cuối của máy (không tính phần máy im)
-    const het = lyDo === "mat_ket_noi" && may.last_seen ? Math.min(now.getTime(), new Date(may.last_seen).getTime()) : now.getTime();
-    const phutDung = may.dang_nhap_luc ? Math.max(0, Math.round((het - new Date(may.dang_nhap_luc).getTime()) / 60_000)) : 0;
-    await ghiSuKien(may.family_id, "tu_dang_xuat", { lyDo, phutDung }, { con: ai, may: may.id });
-  } else await ghiSuKien(may.family_id, baMe ? "ba_me_khoa_lai" : "dang_xuat_may", {}, { con: ai, may: may.id });
+  if (lyDo && ai && !baMe) await ghiTuDangXuat(may, ai, lyDo, now);
+  else await ghiSuKien(may.family_id, baMe ? "ba_me_khoa_lai" : "dang_xuat_may", {}, { con: ai, may: may.id });
   return { ok: true, khoa: true };
+}
+
+/** Sự kiện `tu_dang_xuat {lyDo, phutDung}` — mất kết nối: bé coi như đã ra từ lần liên lạc cuối của máy (không tính phần máy im). */
+async function ghiTuDangXuat(may: MayS3, ai: string, lyDo: LyDoTuDangXuat, now: Date) {
+  const het = lyDo === "mat_ket_noi" && may.last_seen ? Math.min(now.getTime(), new Date(may.last_seen).getTime()) : now.getTime();
+  const phutDung = may.dang_nhap_luc ? Math.max(0, Math.round((het - new Date(may.dang_nhap_luc).getTime()) / 60_000)) : 0;
+  await ghiSuKien(may.family_id, "tu_dang_xuat", { lyDo, phutDung }, { con: ai, may: may.id });
 }
 
 /** #1005 lưới an toàn: máy chung im quá N + 2 phút mà còn ghi bé đang dùng ⇒ lần liên lạc này đăng xuất bé (`mat_ket_noi`) TRƯỚC khi xử lý lời gọi
  *  (bé không được tính tiếp, máy về màn chọn tên). Sửa luôn `may` trong bộ nhớ để phần sau của lời gọi thấy máy đã trống. → đã đăng xuất chưa. */
 export async function xetMatKetNoi(may: MayS3, now = new Date()) {
   if (!may.con_dang_dung || may.child_id) return false;            // máy riêng (child_id) / chưa ai vào ⇒ không xét
-  const soCon = (await conNoiMay(may.id)).length;
-  if (!hetDoMatKetNoi(may, soCon, now)) return false;
-  await roiMay(may, now, "mat_ket_noi");
-  Object.assign(may, { con_dang_dung: null, dang_nhap_luc: null, ba_me_den: null, ba_me_tu: null });
+  if (!hetDoMatKetNoi(may, 2, now)) return false;                  // xét giờ trước (rẻ) — đường nóng: long-poll / nhịp mỗi vài chục giây
+  if (!hetDoMatKetNoi(may, (await idConMay(may.id)).length, now)) return false;
+  // khoá dòng máy (như dangNhapBe): chỉ đăng xuất khi máy VẪN ghi đúng lượt vào đã đọc — bé vừa đăng nhập lại song song thì giữ nguyên
+  const ai = may.con_dang_dung, vao = may.dang_nhap_luc ? new Date(may.dang_nhap_luc).getTime() : null;
+  const ra = await tx(async (tq) => {
+    const m = (await tq<{ con_dang_dung: string | null; dang_nhap_luc: Date | null }>(`select con_dang_dung, dang_nhap_luc from devices where id = $1 for update`, [may.id]))[0];
+    if (!m || m.con_dang_dung !== ai || (m.dang_nhap_luc ? new Date(m.dang_nhap_luc).getTime() : null) !== vao) return false;
+    await tq(`update devices set con_dang_dung = null, dang_nhap_luc = null where id = $1`, [may.id]);
+    await tq(`delete from kid_sessions where device_id = $1`, [may.id]);
+    return true;
+  });
+  if (!ra) return false;
+  await ketThucPhienTrenMay(may.id, ai, now, { khongTinhKhoangIm: true });
+  await ghiTuDangXuat(may, ai, "mat_ket_noi", now);
+  Object.assign(may, { con_dang_dung: null, dang_nhap_luc: null });
   return true;
 }
 
