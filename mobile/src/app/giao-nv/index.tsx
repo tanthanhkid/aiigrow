@@ -28,7 +28,7 @@ export default function GiaoViec() {
   const g = useTai(() => bm.goi<GiaDinh>("gia-dinh"));
   if (!g.d) return <Man lui={{ chu: "" }} tieu={TIEU}><ChoTai loi={g.loi} matMang={g.matMang} tai={g.tai} /></Man>;
   // #1001: ?con= không khớp bé nào (hồ sơ đã xoá / đường dẫn cũ) ⇒ KHÔNG lặng lẽ giao cho bé đầu danh sách — bắt Ba Mẹ chọn bé trước
-  const c = g.d.con.find((x) => x.id === conChon) ?? (conChon ? undefined : g.d.con[0]);
+  const c = g.d.con.find((x) => x.id === conChon) ?? (conChon && g.d.con.length > 1 ? undefined : g.d.con[0]);   // nhà một bé: không có ai để nhầm
   if (!c && g.d.con.length) {
     return (
       <Man lui={{ chu: "" }} tieu={TIEU}>
