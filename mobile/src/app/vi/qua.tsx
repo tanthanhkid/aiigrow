@@ -57,14 +57,15 @@ function QuaCon({ c, coCon, dsCon, baMe, quyVoucher, doiCon, tabDau }: { c: Con 
   const [ten, setTen] = useState("");
   const [sao, setSao] = useState(100);
   const st = useSaoTu(1000);
-  const { lam, loi: loiLam, dangChay, setLoi } = useLam();
-  // #996: lỗi máy chủ (quà trùng tên…) mất ngay khi Ba Mẹ sửa tên, như dòng lỗi trừ sao (#964)
-  const doiTen = (t: string) => { setLoi(null); setTen(t); };
+  const { lam, loi: loiLam } = useLam();
+  // #996: khung «Thêm quà» có lỗi riêng ⇒ lỗi máy chủ (quà trùng tên…) mất ngay khi Ba Mẹ sửa tên (như dòng lỗi trừ sao #964), không xoá lỗi khác của màn
+  const lt = useLam();
+  const doiTen = (t: string) => { lt.setLoi(null); setTen(t); };
   // tiêu đề theo bé đang chọn (#660); vào không kèm bé mà nhà có nhiều bé ⇒ không gán đại cho bé đầu
   const tieu = c && (coCon || dsCon.length < 2) ? `Quà của ${c.ten}` : TIEU;
   if (!q.d) return <Man lui={{ chu: "", bam: ve }} tieu={tieu}><ChoTai loi={q.loi} matMang={q.matMang} tai={q.tai} /></Man>;
   const nha = quaNha(q.d.qua, q.d.voucher.map((m) => m.ma));
-  const themQua = () => lam(async () => {
+  const themQua = () => lt.lam(async () => {
     const t = ten.trim();
     await bm.goi("qua", { ten: t, loai: "qua", sao: st.dung(sao), ...(conId ? { apCho: [conId] } : {}) });
     setTen(""); st.xoa();
@@ -147,8 +148,8 @@ function QuaCon({ c, coCon, dsCon, baMe, quyVoucher, doiCon, tabDau }: { c: Con 
                 <Chips ds={GOI_Y.filter((x) => !(q.d?.qua ?? []).some((y) => y.bat && khoaTenQua(y.ten) === khoaTenQua(x))).map((x) => ({ gia: x, chu: x }))} chon={GOI_Y.includes(ten.trim()) ? [ten.trim()] : []} doi={doiTen} />
                 <Chu kieu="rat" co={14} style={{ paddingHorizontal: 4, marginTop: 4 }}>Con đổi bằng</Chu>
                 <ChonSao muc={SO_SAO} gia={sao} doi={setSao} st={st} />
-                <BaoLoi loi={loiLam} />
-                <Nut chu="Thêm quà" ic="cong" ic3d loai="vien" rong dangChay={dangChay} tat={!ten.trim() || !conId || st.loi} bam={themQua} />
+                <BaoLoi loi={lt.loi ?? loiLam} />
+                <Nut chu="Thêm quà" ic="cong" ic3d loai="vien" rong dangChay={lt.dangChay} tat={!ten.trim() || !conId || st.loi} bam={themQua} />
               </View>
             </The>
           ) : <Chu co={13} mau={M.chu3}>{CAU_TRONG_GIUP}</Chu>}

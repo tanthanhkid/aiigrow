@@ -40,7 +40,7 @@ function DsMucConTrong({ con, kieu }: { con: string; kieu: Kieu }) {
     return { ds, xem, heThong, soBoQua: bq ? bq.ds.filter((x) => x.kieu === kieu).length : 0 };
   });
   const { lam, loi: loiLam, dangChay } = useLam();
-  const { noi } = useHoanTac();   // #996: nhận câu «Đã thêm …» từ màn Thêm app / Thêm web (baoKhiVe)
+  const { noi } = useHoanTac();   // #996: nhận câu «Đã thêm …» từ màn Thêm app (baoKhiVe)
   const web = kieu === "web";
   const ve = () => veHoac(`/chan?con=${con}`);
   if (!d) return <Man lui={{ chu: "", bam: ve }} tieu={web ? "Web của con" : "App của con"}><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;

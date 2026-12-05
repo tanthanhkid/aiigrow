@@ -30,9 +30,8 @@ function ThemAppCon({ con }: { con: string }) {
     const [ct, gy, luat] = await Promise.all([
       bm.goi<ConChiTiet>(`con/${con}`), bm.goi<{ ds: GoiY[] }>(`app-goi-y?con=${con}`).catch(() => ({ ds: [] as GoiY[] })), bm.goi<{ ds: LuatApp[] }>("luat"),
     ]);
-    const may = await taiAppCuaCon(con, ct);
     // #996: app thêm theo tên mà máy chưa báo (chờ khớp) không có trong luat ⇒ đọc thêm danh sách của Con để không hiện lại ở gợi ý
-    const ds = await napDanhSach(con).catch(() => null);
+    const [may, ds] = await Promise.all([taiAppCuaCon(con, ct), napDanhSach(con).catch(() => null)]);
     const trongDs = ds ? [...ds.app.tinhPhut, ...ds.app.khongTinhPhut].map((x) => x.ten) : [];
     return { ten: ct.ten, gy: gy.ds, luat: luatCuaCon(luat.ds, con).filter((l) => !laWeb(l.muc)), may, trongDs };
   });
@@ -77,7 +76,12 @@ function ThemAppCon({ con }: { con: string }) {
     dangGui.current.add(k);
     try { await fn(); } finally { dangGui.current.delete(k); }
   };
-  const daThem = (ds: string[]) => setVuaThem((x) => new Set([...x, ...ds.map(chuan)]));
+  // app đã thêm ⇒ bỏ luôn khỏi lựa chọn đang chờ ở nút đáy (không gửi lại lần hai theo tên)
+  const daThem = (ds: string[]) => {
+    const k = new Set(ds.map(chuan));
+    setVuaThem((x) => new Set([...x, ...k]));
+    setChon((c) => (c.size && [...c.keys()].some((x) => k.has(x)) ? new Map([...c].filter(([x]) => !k.has(x))) : c));
+  };
   const themNgay = (ten: string, nhom: Nhom, ma?: string) => motLan(`app:${ma ?? chuan(ten)}:${nhom}`, () => lam(async () => {
     await themVaoDs(con, [ma ? { nhom, ma } : { nhom, ten }]);
     daThem([ten]);
