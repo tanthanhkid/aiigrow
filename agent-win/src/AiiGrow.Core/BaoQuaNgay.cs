@@ -36,6 +36,15 @@ public sealed class HangChoSauXin<T>
         if (_ds.Count > ToiDa) _ds.RemoveAt(0);
     }
 
+    /// <summary>Lấy mục cũ nhất ra khỏi hàng (false = hàng rỗng).</summary>
+    public bool LayDau(out T muc)
+    {
+        if (_ds.Count == 0) { muc = default!; return false; }
+        muc = _ds[0];
+        _ds.RemoveAt(0);
+        return true;
+    }
+
     /// <summary>Lấy hết hộp đang chờ (cũ trước) và làm rỗng hàng.</summary>
     public List<T> LayHet()
     {

@@ -51,6 +51,10 @@ public class BaoQua996Tests
         Assert.Equal(new[] { "trao", "huy" }, h.LayHet());
         Assert.Equal(0, h.SoMuc);
         Assert.Empty(h.LayHet());
+        h.Them("a"); h.Them("b");
+        Assert.True(h.LayDau(out var a) && a == "a");   // hiện lần lượt, cũ trước
+        Assert.True(h.LayDau(out var b) && b == "b");
+        Assert.False(h.LayDau(out _));
     }
 
     [Fact]
