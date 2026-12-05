@@ -24,7 +24,7 @@ import { cauKhoaMay, mayDangKhoa } from "@/lib/noi-1411";
 import { tieuXin } from "@/lib/hom-nay-xin";
 import { cauXacNhanNgan, useXacNhanGo, xacNhanTu, XacNhanGo, type BangChung } from "@/lib/xac-nhan-go";
 import {
-  appTrenMay, AvtCon, BangKhoaTheoMay, conCuaMay, mayCuaCon, nganTen as ngan, ganBoCon, hinhMay, keDau, laMayChung, laMotCon, MucPhai, SaoNho, TEN_NEN, TheDs, type ConMay, type ConNganMay,
+  appTrenMay, AvtCon, BangKhoaTheoMay, cauDangDung, conCuaMay, mayCuaCon, nganTen as ngan, ganBoCon, hinhMay, HangTuDangXuat, keDau, laMayChung, laMotCon, MucPhai, SaoNho, TEN_NEN, TheDs, type ConMay, type ConNganMay,
 } from "@/lib/may-nhieu-con";
 import {
   BangTruot, Bao, BaoLoi, baoKhiVe, BieuTron, Chips, ChoTai, Chu, CongTac, Dong, gioPhut, HaiNut, Icon3D, M, Man, Nhom, NhomTieu, Nut, ONhap, Rob, TickDong, truoc, useHoanTac, useLam, useTai,
@@ -202,6 +202,8 @@ export default function AnToanMay() {
           {["windows", "mac", "android"].includes(m.nen) ? <HangViec ic="laptop" mau="lam" tieu={`Phần mềm đã cài trên ${tenNgan}`} phu="Chọn từ app có thật trên máy để đưa vào App & web"
             bam={() => router.push({ pathname: "/ung-dung/[may]", params: { may: id } })} /> : null}
         </>}
+        {/* #1005: máy chung (không iPhone/iPad) — tự đăng xuất bé sau N phút không dùng */}
+        {chung && !motCon && d.cm?.tuDangXuatPhut != null ? <HangTuDangXuat may={id} phut={d.cm.tuDangXuatPhut} xem={d.xem} xong={(chu) => { bao(chu); tai(); }} /> : null}
         {coMaOff(m) ? <HangViec ic="mo_khoa" mau="xanh" tieu="Mã mở máy" phu={d.ct?.may.find((x) => x.id === id)?.matMang ? "Máy đang mất mạng · lấy mã cho con" : "Mã 6 số, máy không cần mạng"}
           bam={() => router.push({ pathname: "/may/[id]/ma-offline", params: { id } })} /> : null}
       </TheDs>
@@ -227,7 +229,7 @@ export default function AnToanMay() {
             {ai ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <AvtCon c={ai} co={28} toi />
-                <Chu kieu="rat" co={16} dong={2} mau={HERO.chu} style={{ flexShrink: 1 }}>{chung ? `${tenAi} đang dùng` : tenAi!}</Chu>
+                <Chu kieu="rat" co={16} dong={2} mau={HERO.chu} style={{ flexShrink: 1 }}>{chung ? cauDangDung(tenAi!, d.cm?.dangDung ?? m.dangDung) : tenAi!}</Chu>
               </View>
             ) : <Chu kieu="rat" co={16} mau={HERO.chu}>{d.conDs.length ? "Chưa bé nào đang dùng" : "Chưa có bé dùng máy"}</Chu>}
             <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 2, marginTop: 2 }}>

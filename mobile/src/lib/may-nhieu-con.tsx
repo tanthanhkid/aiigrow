@@ -2,14 +2,14 @@
 // iPhone / iPad chỉ một Con. Luật (sao, danh sách) đi theo Con, máy áp luật của bé đang dùng.
 // Một chỗ cho kiểu dữ liệu (GET may/:id/con, trường mới của tuan-thu), cách suy danh sách Con của máy với máy chủ cũ (con / dungChung),
 // và các mảnh giao diện dùng chung của các màn máy (thiết kế chốt 15/11: bm2-may-ds, bm2-may-m1, them-okpa735o, them-1016dwpz, them-tmezw761).
-import { type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { bm, type PhienDang, type TuanThuMay } from "@/lib/api";
 import { BONG, KHOI, MEN } from "@/lib/clay";
 import { mauHoSo } from "@/lib/lan-dau";
-import { Avt, BangTruot, BaoLoi, Chu, DauSach, F, Icon, Icon3D, M, Nut, useLam, type TenIcon } from "@/lib/ui";
+import { Avt, BangTruot, BaoLoi, ChonMot, Chu, DauSach, F, gioPhut, Icon, Icon3D, M, Nut, useLam, type TenIcon } from "@/lib/ui";
 import { datKhoaMay } from "@/lib/khoa-may";
-import { tenGoi } from "@/lib/hang-ngay";
+import { HangViec, tenGoi } from "@/lib/hang-ngay";
 
 export type ConNganMay = { id: string; ten: string; avatar: string };
 /** Một Con trong `GET may/:id/con › ds` (mọi Con trong nhà, kèm đã gán vào máy chưa). */
@@ -21,9 +21,41 @@ export type ConCuaMay = ConNganMay & {
 /** `GET may/:id/con` — «Máy này ai dùng?» + «Máy cả nhà · chi tiết». */
 export type ConMay = {
   may: { id: string; ten: string; nen: string; motCon: boolean; soCon: number; mayChung: boolean; mayRieng: boolean };
-  dangDung: (ConNganMay & { tu: string | null; phutHomNay: number }) | null; baMeDungDen: string | null;
+  dangDung: (ConNganMay & { tu: string | null; /** #1005: «HH:MM» giờ nhà (máy chủ cũ không gửi ⇒ giờ máy Ba Mẹ) */ tuGio?: string | null; phutHomNay: number }) | null; baMeDungDen: string | null;
   khoaMay: { khoa: boolean; den: string | null }; ds: ConCuaMay[];
+  /** #1005: N phút tự đăng xuất (đã áp mặc định 10; 0 = tắt) — máy chủ cũ không gửi ⇒ ẩn dòng cài đặt */ tuDangXuatPhut?: number;
 };
+
+/** #1005 «<bé> đang dùng từ HH:MM»: giờ bé vào máy theo múi giờ nhà (`tuGio` máy chủ tính); máy chủ cũ chỉ có `tu` ⇒ giờ máy Ba Mẹ. */
+export const gioVao = (d?: { tu?: string | null; tuGio?: string | null } | null) => d?.tuGio ?? (d?.tu ? gioPhut(d.tu) : null);
+/** «<bé> đang dùng» + « từ HH:MM» khi biết giờ vào. */
+export const cauDangDung = (ten: string, d?: { tu?: string | null; tuGio?: string | null } | null) => { const g = gioVao(d); return `${ten} đang dùng${g ? ` từ ${g}` : ""}`; };
+
+const CHON_TU_DANG_XUAT = [0, 5, 10, 15, 30, 60] as const;
+const chuTuDangXuat = (phut: number) => (phut ? `${phut} phút` : "Tắt");
+
+/** #1005 dòng cài đặt máy chung «Tự đăng xuất khi không dùng · 10 phút» ⇒ bảng chọn Tắt / 5 / 10 / 15 / 30 / 60 (POST may/:id/tu-dang-xuat).
+ *  `xem` (Người trông giúp) ⇒ chỉ hiện, không đổi. `xong(chu)` = báo + tải lại. */
+export function HangTuDangXuat({ may, phut, xem, dau, xong }: { may: string; phut: number; xem?: boolean; dau?: boolean; xong: (chu: string) => void }) {
+  const [mo, setMo] = useState(false);
+  const { lam, loi, dangChay } = useLam();
+  const doi = (n: number) => { if (n === phut || dangChay) { setMo(false); return; } lam(async () => {
+    await bm.goi(`may/${may}/tu-dang-xuat`, { phut: n }); setMo(false);
+    xong(n ? `Máy tự đăng xuất sau ${n} phút không dùng` : "Đã tắt tự đăng xuất");
+  }); };
+  return <>
+    <HangViec dau={dau} ic="dongho" mau="lam" tieu={`Tự đăng xuất khi không dùng · ${chuTuDangXuat(phut)}`} nhanDoc={`Tự đăng xuất khi không dùng, ${chuTuDangXuat(phut)}`}
+      phai={xem ? undefined : <Chu kieu="rat" co={14} mau={M.chinhInk}>Đổi ›</Chu>} bam={xem ? undefined : () => setMo(true)} />
+    <BangTruot mo={mo} dong={() => setMo(false)} hinh="dongho" tieu="Tự đăng xuất khi không dùng">
+      <Chu kieu="dam" mau={M.chu2} style={{ textAlign: "center", marginTop: -4, lineHeight: 20 }}>
+        Máy về màn chọn tên khi không ai chạm chuột, phím hay màn hình; khoá máy cũng đăng xuất
+      </Chu>
+      <ChonMot ds={CHON_TU_DANG_XUAT.map((n) => ({ gia: n, chu: chuTuDangXuat(n) }))} gia={phut} doi={doi} />
+      <BaoLoi loi={loi} />
+      <Nut chu="Để sau" loai="vien" rong bam={() => setMo(false)} />
+    </BangTruot>
+  </>;
+}
 
 /** iPhone / iPad: hệ điều hành không đổi người dùng ⇒ chỉ một Con (máy chủ trả `motCon`; máy chủ cũ ⇒ theo nền). */
 export const laMotCon = (m: { nen: string; motCon?: boolean }) => m.motCon ?? (m.nen === "ios" || m.nen === "ipados");

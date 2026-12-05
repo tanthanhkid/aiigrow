@@ -17,6 +17,7 @@ import { biMatOfflineMay } from "./tuan-thu.ts";
 import { kiemMaOfflinePhut } from "./ma-offline.ts";
 import { coNoi, conNoiMay, idConMay, ketThucPhienTrenMay, laMotCon } from "./may-nhieu-con.ts";
 import { giaiPin, LOI_PIN_DE_DOAN, maHoaPin, pinDeDoan } from "./pin-ma.ts";
+import { hetDoMatKetNoi, tuDangXuatPolicy, type LyDoTuDangXuat } from "./tu-dang-xuat.ts";
 
 const PIN_SAI_TOI_DA = 5;
 const PIN_CHO_GIAY = 15;
@@ -98,6 +99,8 @@ export async function hoSoMay(may: MayS3, now = new Date()) {
       tu: may.dang_nhap_luc ? new Date(may.dang_nhap_luc).toISOString() : null } : null,
     baMeDung: den ? { den: den.toISOString(), tu: may.ba_me_tu ? new Date(may.ba_me_tu).toISOString() : null } : null,
     pinSaiToiDa: PIN_SAI_TOI_DA, pinChoGiay: PIN_CHO_GIAY,
+    // #1005: máy chung tự đăng xuất sau N phút không dùng (null = máy riêng / iPhone / Ba Mẹ đặt Tắt) — lib/tu-dang-xuat.ts
+    tuDangXuat: tuDangXuatPolicy(ds.length, may.platform, may.tu_dang_xuat_phut),
   };
 }
 
@@ -247,14 +250,32 @@ export async function dangNhapBe(may: MayS3, conId: string, pin: unknown, now = 
   return { phienCon: t, con: { id: c.id, ten: c.ten, avatar: c.avatar }, coPin: !!c.pin_ma, ...(c.pin_ma ? {} : { canDatPin: true }) };
 }
 
-/** «Đổi bé / Đăng xuất» (bé) hoặc «Khoá lại» (Ba Mẹ đang dùng) ⇒ máy về màn chọn tên: bỏ bé đang dùng, xoá phiên Con của máy, hết «Ba Mẹ dùng». */
-export async function roiMay(may: MayS3, now = new Date()) {
+/** «Đổi bé / Đăng xuất» (bé) hoặc «Khoá lại» (Ba Mẹ đang dùng) ⇒ máy về màn chọn tên: bỏ bé đang dùng, xoá phiên Con của máy, hết «Ba Mẹ dùng».
+ *  #1005 `lyDo` (máy chung tự đăng xuất — agent gửi khong_dung / khoa_man / ngu, máy chủ tự gọi mat_ket_noi): hành vi y như trên, chỉ khác sự kiện
+ *  `tu_dang_xuat {lyDo, phutDung}` cho bé vừa ra (thay `dang_xuat_may`). Ba Mẹ đang dùng máy ⇒ lyDo bỏ qua (không áp tự đăng xuất). */
+export async function roiMay(may: MayS3, now = new Date(), lyDo?: LyDoTuDangXuat) {
   const ai = may.con_dang_dung ?? may.child_id ?? null, baMe = !!baMeDen(may, now);   // máy riêng: Con của máy dù chưa ghi con_dang_dung
   await q(`update devices set con_dang_dung = null, dang_nhap_luc = null, ba_me_den = null, ba_me_tu = null where id = $1`, [may.id]);
   await q(`delete from kid_sessions where device_id = $1`, [may.id]);
   await ketThucPhienTrenMay(may.id, ai, now);            // #267: «Đổi người» / đăng xuất ⇒ phút của bé trước dừng tính
-  await ghiSuKien(may.family_id, baMe ? "ba_me_khoa_lai" : "dang_xuat_may", {}, { con: ai, may: may.id });
+  if (lyDo && ai && !baMe) {
+    // mất kết nối: bé coi như đã ra từ lần liên lạc cuối của máy (không tính phần máy im)
+    const het = lyDo === "mat_ket_noi" && may.last_seen ? Math.min(now.getTime(), new Date(may.last_seen).getTime()) : now.getTime();
+    const phutDung = may.dang_nhap_luc ? Math.max(0, Math.round((het - new Date(may.dang_nhap_luc).getTime()) / 60_000)) : 0;
+    await ghiSuKien(may.family_id, "tu_dang_xuat", { lyDo, phutDung }, { con: ai, may: may.id });
+  } else await ghiSuKien(may.family_id, baMe ? "ba_me_khoa_lai" : "dang_xuat_may", {}, { con: ai, may: may.id });
   return { ok: true, khoa: true };
+}
+
+/** #1005 lưới an toàn: máy chung im quá N + 2 phút mà còn ghi bé đang dùng ⇒ lần liên lạc này đăng xuất bé (`mat_ket_noi`) TRƯỚC khi xử lý lời gọi
+ *  (bé không được tính tiếp, máy về màn chọn tên). Sửa luôn `may` trong bộ nhớ để phần sau của lời gọi thấy máy đã trống. → đã đăng xuất chưa. */
+export async function xetMatKetNoi(may: MayS3, now = new Date()) {
+  if (!may.con_dang_dung || may.child_id) return false;            // máy riêng (child_id) / chưa ai vào ⇒ không xét
+  const soCon = (await conNoiMay(may.id)).length;
+  if (!hetDoMatKetNoi(may, soCon, now)) return false;
+  await roiMay(may, now, "mat_ket_noi");
+  Object.assign(may, { con_dang_dung: null, dang_nhap_luc: null, ba_me_den: null, ba_me_tu: null });
+  return true;
 }
 
 /** «Quên PIN» ⇒ báo Ba Mẹ (cảnh báo loai quen_pin — mục «Cần Ba Mẹ để ý»). Đang có báo chưa xử lý ⇒ không báo trùng. */

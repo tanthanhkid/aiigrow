@@ -911,4 +911,6 @@ export const SCHEMA_APP_WEB = [
      and pg_input_is_valid(cau_hinh->>'web_lan_dau', 'jsonb')`,
   // #810: máy phát sinh dòng sổ `choi` (phút trừ sao theo máy — trang máy cùng số với Hôm nay). Dòng cũ null ⇒ suy theo usage.
   `alter table points add column if not exists device_id text`,
+  // #1005: máy dùng chung tự đăng xuất bé sau N phút không dùng (lib/tu-dang-xuat.ts) — null = mặc định 10, 0 = tắt
+  `alter table devices add column if not exists tu_dang_xuat_phut int`,
 ];

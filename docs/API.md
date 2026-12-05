@@ -804,6 +804,27 @@ chỉ khoá lúc Con đó đang dùng, bé khác vẫn vào). Không đổi đư
 Con còn lại (còn một Con ⇒ máy riêng Con đó) và nằm trong `mayChuyenDungChung`; iPhone/iPad riêng của bé mà nhà còn ≥ 2 Con ⇒ chưa nối ai (máy khoá,
 Ba Mẹ chọn ở `may/:id/con`; trong lúc đó máy khoá, `canChonCon` true).
 
+### #1005 Máy chung tự đăng xuất bé khi không dùng N phút (`server/lib/tu-dang-xuat.ts`, `pin-be.ts › roiMay / xetMatKetNoi`; test `tu-dang-xuat-1005.test.ts`)
+
+Chỉ áp cho **máy chung** (nối ≥ 2 Con, Windows / Mac / Android). Máy riêng một bé, iPhone/iPad: không đổi gì. «Ba Mẹ đang dùng máy» (mở bằng mã) không áp (đã có hạn riêng).
+Cấu hình theo máy: cột **`devices.tu_dang_xuat_phut`** (int; `null` = mặc định **10**, `0` = tắt). Lựa chọn: Tắt · 5 · 10 · 15 · 30 · 60.
+
+| Đường | Mô tả |
+|---|---|
+| `POST /api/m/may/:id/tu-dang-xuat {phut: 0\|5\|10\|15\|30\|60}` | Ba Mẹ đặt N (0 = tắt) → `{ok, tuDangXuatPhut}`; ghi sự kiện `doi_tu_dang_xuat {phut, truoc}`; đánh thức máy (long-poll) như mọi POST. Lỗi: giá trị khác ⇒ 400 `phut_sai` · máy riêng / iPhone / iPad ⇒ 400 `khong_ap_dung` · máy nhà khác ⇒ 404 `khong_thay` · Người trông giúp ⇒ 403 `chi_xem` |
+| `GET /api/m/may/:id/con` | thêm `tuDangXuatPhut` (số, đã áp mặc định 10; 0 = tắt) · `dangDung` thêm `tuGio` («HH:MM» theo múi giờ nhà, chỉ máy chung) |
+| `GET /api/m/tuan-thu` | `dangDung` của máy chung thêm `tu` (ISO, lúc bé vào) + `tuGio` («HH:MM» giờ nhà) — app ghi «<bé> đang dùng từ 14:05» |
+| `POST /api/device/dong-bo` · `GET\|POST /api/device/ho-so` | thêm **`tuDangXuat: {phut, hoiTruocGiay: 60} \| null`** (null = máy riêng / iPhone / Ba Mẹ đặt Tắt). **Agent gặp máy chủ cũ không có trường này trên máy chung ⇒ dùng mặc định 10 phút** |
+| `POST /api/device/dang-xuat {lyDo?}` | `lyDo` ∈ `khong_dung` (không thao tác N phút) · `khoa_man` (khoá / tắt màn hình) · `ngu` (máy ngủ — gửi khi thức dậy). Hành vi đăng xuất y như cũ (xoá phiên Con của máy, dừng phiên chơi `het_dang_nhap`); khác ở sự kiện: **`tu_dang_xuat {lyDo, phutDung}`** cho bé vừa ra (thay `dang_xuat_may`). `lyDo` ngoài danh sách / không gửi ⇒ như bé tự bấm (`dang_xuat_may`). Máy chủ cũ bỏ qua body ⇒ tương thích. Mất mạng ⇒ agent vẫn đăng xuất tại máy, xếp hàng lệnh gửi khi có mạng |
+
+**Hộp «Con còn dùng không?» (agent):** hiện khi còn `hoiTruocGiay` (60 giây) trước hạn; nút «Con vẫn đang dùng» (đếm lại từ đầu), dòng «Tự đăng xuất sau 0:59».
+Bé chạm chuột / phím / màn hình cũng tính là còn dùng. Hết giờ ⇒ về màn «Ai đang dùng máy?».
+
+**Lưới an toàn phía máy chủ:** máy chung **im** (không gọi máy chủ — `devices.last_seen`, hoặc lúc bé vào nếu muộn hơn) quá **N + 2 phút** mà còn ghi bé đang dùng
+⇒ coi như bé đã ra: `tuan-thu`, `con/:id`, `may/:id/con` không còn «đang dùng». Lời gọi kế tiếp của máy (bất kỳ đường `/api/device/*` nào có token) đăng xuất bé TRƯỚC khi
+xử lý (`roiMay` với `lyDo: mat_ket_noi`, `phutDung` tính tới lần liên lạc cuối) ⇒ `dong-bo` trả `nguoiDung: {loai: "chua"}`. N = 0 (Tắt) ⇒ không áp.
+`mat_ket_noi` chỉ máy chủ dùng — agent gửi giá trị này ⇒ như bé tự bấm.
+
 ## Sổ sao 15/11 — vay sao, số dư âm, 1 sao = 1 phút «Tính phút», bỏ quỹ ngày + ngoại lệ (#263–#266; `server/lib/so-sao.ts`, test `so-sao.test.ts`)
 
 > **#903 — BỘ SỐ `so` (một nguồn, 01/12).** Mọi phản hồi có số sao / phút chơi của một Con đều mang khoá `so`, dựng ở MỘT chỗ

@@ -9,6 +9,7 @@ import * as pt from "./phan-thuong.ts";
 import { canDeY } from "./can-de-y.ts";
 import { chonCon, type May } from "./gia-dinh.ts";
 import { goiOfflineMay } from "./goi-offline.ts";
+import { laLyDoAgent } from "./tu-dang-xuat.ts";
 
 const tham = (req: Request, k: string) => new URL(req.url).searchParams.get(k);
 
@@ -72,7 +73,8 @@ export async function xuLyMayS3(may: May, req: Request, p: string[], b: Record<s
   if (d === "dang-nhap-be" && post) return json(await pin.dangNhapBe(may, String(b.con ?? ""), b.pin));
   if (d === "quen-pin" && post) return json(await pin.quenPin(may, String(b.con ?? "")));
   if (d === "ba-me-mo" && post) return json(await pin.baMeMoMay(may, b.ma));
-  if ((d === "dang-xuat" || d === "khoa-lai") && post) return json(await pin.roiMay(may));
+  // #1005: `lyDo` (khong_dung | khoa_man | ngu) = máy chung tự đăng xuất ⇒ sự kiện tu_dang_xuat; ngoài danh sách ⇒ như bé tự bấm
+  if ((d === "dang-xuat" || d === "khoa-lai") && post) return json(await pin.roiMay(may, new Date(), d === "dang-xuat" && laLyDoAgent(b.lyDo) ? b.lyDo : undefined));
   // Agent cũ: chọn tên không PIN (L5 05/11) — vẫn chạy y như trước: KHÔNG ghi «bé đang dùng» (agent cũ gửi không header nghĩa là
   // «không bé nào», và không có đường đăng xuất) — chỉ dang-nhap-be mới ghi
   if (d === "chon-con" || d === "pin") return json({ phienCon: await chonCon(may, String(b.con ?? "")) });
