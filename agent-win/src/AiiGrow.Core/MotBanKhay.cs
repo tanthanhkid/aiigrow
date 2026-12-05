@@ -180,6 +180,7 @@ public static class GiuPhimHop
 {
     /// <param name="coHopTruoc">Lúc bắt đầu dựng, một cửa sổ KHÁC của khay (không phải cửa sổ đang dựng) đang hoạt động.</param>
     /// <param name="hopConMo">Cửa sổ đó còn mở và còn hiện sau khi dựng.</param>
-    /// <param name="hopVanHoatDong">Sau khi dựng, cửa sổ đó vẫn đang hoạt động (không bị giành).</param>
-    public static bool CanTraLai(bool coHopTruoc, bool hopConMo, bool hopVanHoatDong) => coHopTruoc && hopConMo && !hopVanHoatDong;
+    /// <param name="cuaSoDungGianh">Sau khi dựng, CHÍNH cửa sổ vừa dựng đang hoạt động (nó giành bàn phím). Con tự chuyển sang app / game khác
+    /// trong lúc dựng thì không kéo hộp lên đè.</param>
+    public static bool CanTraLai(bool coHopTruoc, bool hopConMo, bool cuaSoDungGianh) => coHopTruoc && hopConMo && cuaSoDungGianh;
 }

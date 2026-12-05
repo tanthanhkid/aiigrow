@@ -50,10 +50,11 @@ internal abstract class HopKhayCoBan : Form
 /// </summary>
 internal static class FocusHop
 {
-    public static void ChonLai(Form f)
+    /// <param name="moHop">#996: lúc hộp vừa hiện — WinForms đã tự focus điểm dừng Tab đầu (thường là nút ✕: Space / Enter đóng hộp) ⇒ chọn lại theo thứ tự trên.</param>
+    public static void ChonLai(Form f, bool moHop = false)
     {
         if (f.IsDisposed || !f.IsHandleCreated) return;
-        if (f.ActiveControl is { IsDisposed: false } a && f.Contains(a) && a.CanSelect) return;
+        if (f.ActiveControl is { IsDisposed: false } a && f.Contains(a) && a.CanSelect && !(moHop && LaNutDong(a))) return;
         var chinh = TatCa(f).OfType<ClayButton>().FirstOrDefault(b => b.LaChinh && b.Enabled && b.Visible && b.TabStop);
         if (chinh != null) { f.ActiveControl = chinh; return; }
         var ds = new List<Control>();

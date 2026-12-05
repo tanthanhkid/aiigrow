@@ -117,7 +117,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
     {
         base.OnShown(e);
         if (!ReferenceEquals(ActiveForm, this)) Activate();
-        FocusHop.ChonLai(this);
+        FocusHop.ChonLai(this, moHop: true);
     }
 
     private void DonDep()

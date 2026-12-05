@@ -6,17 +6,17 @@ namespace AiiGrow.Tests;
 public class GiuPhimHop996Tests
 {
     [Fact]
-    public void HopBiGianhLucDungLai_TraBanPhimVeHop()
-        => Assert.True(GiuPhimHop.CanTraLai(coHopTruoc: true, hopConMo: true, hopVanHoatDong: false));
+    public void AppDungLaiGianhPhim_TraBanPhimVeHop()
+        => Assert.True(GiuPhimHop.CanTraLai(coHopTruoc: true, hopConMo: true, cuaSoDungGianh: true));
 
     [Fact]
-    public void HopVanGiuPhim_KhongKichHoatLai()
-        => Assert.False(GiuPhimHop.CanTraLai(coHopTruoc: true, hopConMo: true, hopVanHoatDong: true));
+    public void HopVanGiuPhim_HoacConDaChuyenSangAppKhac_KhongKeoHopLen()
+        => Assert.False(GiuPhimHop.CanTraLai(coHopTruoc: true, hopConMo: true, cuaSoDungGianh: false));   // hộp vẫn hoạt động / Alt-Tab sang game lúc app dựng
 
     [Fact]
     public void KhongCoHopNaoDangMo_HoacHopDaDong_DeYen()
     {
-        Assert.False(GiuPhimHop.CanTraLai(coHopTruoc: false, hopConMo: false, hopVanHoatDong: false));   // chính app đang hoạt động / tiến trình khác giữ phím (game)
-        Assert.False(GiuPhimHop.CanTraLai(coHopTruoc: true, hopConMo: false, hopVanHoatDong: false));    // hộp vừa đóng trong lúc dựng
+        Assert.False(GiuPhimHop.CanTraLai(coHopTruoc: false, hopConMo: false, cuaSoDungGianh: true));   // chính app đang hoạt động từ trước
+        Assert.False(GiuPhimHop.CanTraLai(coHopTruoc: true, hopConMo: false, cuaSoDungGianh: true));    // hộp vừa đóng trong lúc dựng
     }
 }

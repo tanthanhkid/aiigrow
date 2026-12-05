@@ -560,12 +560,16 @@ internal static class ChupMain
                 Log($"focus-that: Tab thật tới ô «{toi.Text}» (đã chọn trước Space: {toi.Checked})");
                 GoPhim(Keys.Tab);   // sang ô kế (chưa chọn) rồi Space
                 await Cho(150);
-                if (x.ActiveControl is AiiGrow.ClayUi.ClayRadio { MoiODungTab: true } ke) toi = ke;
-                var daChon = toi.Checked;
-                GoPhim(Keys.Space);
-                await Cho(300);
-                if (!toi.Checked) Loi996($"focus-that: Space thật không chọn ô «{toi.Text}»");
-                else Log($"focus-that: Space chọn ô «{toi.Text}» (trước đó {(daChon ? "đã" : "chưa")} chọn) — nút gửi «{((Button?)Lay(x, "_gui"))?.Text}»");
+                if (x.ActiveControl is not AiiGrow.ClayUi.ClayRadio { MoiODungTab: true } ke)
+                    Loi996($"focus-that: Tab từ ô «{toi.Text}» không sang ô app kế (focus {x.ActiveControl?.GetType().Name} «{x.ActiveControl?.Text}»)");   // không bấm Space vào chỗ khác (nút gửi)
+                else
+                {
+                    var daChon = ke.Checked;
+                    GoPhim(Keys.Space);
+                    await Cho(300);
+                    if (!ke.Checked) Loi996($"focus-that: Space thật không chọn ô «{ke.Text}»");
+                    else Log($"focus-that: Space chọn ô «{ke.Text}» (trước đó {(daChon ? "đã" : "chưa")} chọn) — nút gửi «{((Button?)Lay(x, "_gui"))?.Text}»");
+                }
             }
 
             // dựng lại lần nữa khi đang ở lưới ⇒ focus vẫn ở hộp

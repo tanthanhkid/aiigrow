@@ -178,10 +178,12 @@ internal static class UI
 
     private sealed class GiuPhim : IDisposable
     {
+        private readonly Form _f;
         private readonly Form? _hop;
 
         public GiuPhim(Form f)
         {
+            _f = f;
             var a = Form.ActiveForm;
             if (a != null && !ReferenceEquals(a, f)) _hop = a;
         }
@@ -189,7 +191,7 @@ internal static class UI
         public void Dispose()
         {
             var h = _hop;
-            if (!AiiGrow.Core.GiuPhimHop.CanTraLai(h != null, h is { IsDisposed: false, Visible: true }, ReferenceEquals(Form.ActiveForm, h))) return;
+            if (!AiiGrow.Core.GiuPhimHop.CanTraLai(h != null, h is { IsDisposed: false, Visible: true }, ReferenceEquals(Form.ActiveForm, _f))) return;
             try { h!.Activate(); } catch { }
         }
     }
