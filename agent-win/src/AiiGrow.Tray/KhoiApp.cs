@@ -126,6 +126,8 @@ internal sealed class ThanhTienDo : Control
     {
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer
                  | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
+        SetStyle(ControlStyles.Selectable, false);   // #996: chỉ để xem — Tab không dừng ở thanh
+        TabStop = false;
         BackColor = Color.Transparent;
         Height = UI.Px(14);
     }

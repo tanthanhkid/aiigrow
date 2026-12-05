@@ -113,6 +113,9 @@ public sealed class TrayState
     /// <summary>0.2.6: tăng mỗi lần dịch vụ đổi / gỡ luật web trong hive của Con. Khay (chạy trong phiên Con) thấy đổi ⇒ gọi RefreshPolicyEx(user) để trình duyệt
     /// đọc lại ngay và nhắc «mở lại trình duyệt nếu luật mới chưa áp» (dịch vụ SYSTEM không làm mới được chính sách của người dùng khác).</summary>
     public int WebRev { get; set; }
+    /// <summary>#996: số lần dịch vụ nghe được «Ba Mẹ vừa đổi gì đó» qua kênh chờ thay đổi (đếm lại từ 0 khi dịch vụ chạy lại) — khay thấy số đổi
+    /// thì hỏi tin của Con ngay (<see cref="NhipBaMeDoi"/>), không chờ nhịp 30 giây.</summary>
+    public int BaMeDoiRev { get; set; }
     /// <summary>#822: trang web Ba Mẹ chặn / cho phép lúc này (null = dịch vụ chưa biết hoặc không áp luật web) — khay so với lượt trước để báo bé khi Ba Mẹ thêm web.</summary>
     public List<string>? WebChan { get; set; }
     public List<string>? WebCho { get; set; }

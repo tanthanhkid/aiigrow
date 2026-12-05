@@ -84,6 +84,21 @@ internal sealed class TrayContext : ApplicationContext
     private readonly TinTracker _tin = new();
     private int _tinMoi;
     private bool _hvPolling;
+    /// <summary>#996: Ba Mẹ vừa đổi gì đó (kênh chờ thay đổi của dịch vụ) ⇒ hỏi tin ngay; đang hỏi dở thì hỏi thêm một lượt ngay sau.</summary>
+    private readonly NhipBaMeDoi _baMeDoi = new();
+    private bool _hvLai;
+    /// <summary>#996: hộp báo tới lúc bé đang ở hộp «Xin thêm app / web» ⇒ chờ bé đóng hộp đó rồi mới hiện (không nằm chồng lên form).</summary>
+    /// <summary>Hộp kết quả chờ (hiện lần lượt, mỗi lần một hộp, khi không còn hộp kết quả nào đang mở).</summary>
+    private readonly HangChoSauXin<(KetQuaTin Kq, string? TinId, DateTimeOffset? Luc)> _kqChoXin = new();
+    private bool DangXinThem => _xinThem is { IsDisposed: false, Visible: true };
+    /// <summary>#996: hộp «Ba Mẹ đã huỷ quà» (ở lại tới khi bé bấm «Đã hiểu») — bóng báo vài giây bé không kịp thấy.</summary>
+    private HopThongBao? _hopHuy;
+    /// <summary>Tin huỷ quà của hộp đang mở (bé chưa bấm «Đã hiểu») — tin huỷ mới gộp thêm vào, không thay mất tin cũ.</summary>
+    private readonly List<HvTin> _huyChuaDoc = new();
+    /// <summary>Tin huỷ chưa hiện được thành hộp (bé đang ở hộp «Xin thêm», máy khoá, đang chơi toàn màn hình) — đã bóng báo lúc tới; giữ tới khi hiện được.</summary>
+    private readonly List<HvTin> _huyChoXin = new();
+    /// <summary>Đồng hồ máy chủ − đồng hồ máy (lượt hỏi tin gần nhất) — xét «tin cũ» của hộp chờ theo giờ máy chủ như #963.</summary>
+    private TimeSpan _lechMayChu;
     // Bóng báo vừa hiện dẫn tới mục nào của app to (bấm vào bóng báo trong 20 giây ⇒ mở đúng mục).
     private MucApp _toastMuc = MucApp.HomNay;
     private DateTimeOffset _toastAt = DateTimeOffset.MinValue;
@@ -318,15 +333,18 @@ internal sealed class TrayContext : ApplicationContext
     }
 
     /// <summary>Hỏi tin mới của Con (nhiệm vụ mới, Ba Mẹ duyệt / từ chối / nhắn, quà đã trao) → bóng báo trên khay. Lỗi mạng thì lặng lẽ thử lại lần sau.</summary>
-    private async Task HocVienTickAsync()
+    /// <param name="ngay">#996: gọi vì Ba Mẹ vừa đổi gì đó — đang hỏi dở thì hỏi lại ngay sau lượt đó (tin mới có thể chưa nằm trong lượt đang chạy).</param>
+    private async Task HocVienTickAsync(bool ngay = false)
     {
-        if (_hvPolling || !_state.Paired || _state.MoCoi || _state.NguoiDung != LoaiNguoiDung.Con) return;   // 06/11: chưa có bé đăng nhập ⇒ không có tin của ai
+        if (!_state.Paired || _state.MoCoi || _state.NguoiDung != LoaiNguoiDung.Con) return;   // 06/11: chưa có bé đăng nhập ⇒ không có tin của ai
+        if (_hvPolling) { if (ngay) _hvLai = true; return; }
         _hvPolling = true;
         try
         {
             var path = "hoc-vien/tin" + (_tin.Moc is { } m ? "?sau=" + Uri.EscapeDataString(m.ToString("O")) : "");
             var (r, _) = await HvApi.GetAsync<HvTinDs>(path);
             if (r == null) return;
+            if (r.Bay is { } bay0) _lechMayChu = bay0 - DateTimeOffset.Now;
             var moi = _tin.Nhan(r);
             // #759: Ba Mẹ hoàn tác lượt duyệt khay đã báo ⇒ đóng popup «Ba Mẹ duyệt rồi!» / «Giỏi lắm!» của ĐÚNG tin đó + báo «Ba Mẹ đã hoàn tác»
             var thuHoi = _tin.ThuHoi(r);
@@ -361,6 +379,13 @@ internal sealed class TrayContext : ApplicationContext
                 }
                 // #947: tin «đã trao» của phiếu Ba Mẹ đã huỷ (cờ huy) không vào bóng báo — chỉ «Ba Mẹ đã huỷ quà» (không báo con vừa được trao)
                 var thuong = (daHop ? BaoTuTin.ConLai(moi) : moi).Where(t => !(t.Loai == "xac_nhan_qua" && t.Huy)).ToList();
+                // #996: «Ba Mẹ đã huỷ quà» ⇒ hộp ở lại tới khi bé bấm «Đã hiểu» (bóng báo vài giây bé không kịp thấy). Máy khoá / bé đang chơi toàn
+                // màn hình ⇒ bóng báo như cũ (không đè game). Bé đang ở hộp «Xin thêm app / web» ⇒ bóng báo ngay + hộp chờ bé đóng hộp xin.
+                if (!_state.Locked && !UI.DangBanToanManHinh() && BaoHuyQua.Tat(thuong) is { Count: > 0 } huy)
+                {
+                    if (!DangXinThem) thuong = BaoHuyQua.ConLai(thuong);
+                    HienHopHuyQua(huy);
+                }
                 // cùng lượt có cả tin mới lẫn hoàn tác ⇒ MỘT bóng báo (bóng sau đè bóng trước): «Có N tin mới» gồm cả «Ba Mẹ đã hoàn tác»
                 var bong = thuHoi.Count > 0 ? thuong.Append(HocVienView.TinThuHoi(thuHoi)).ToList() : thuong;
                 if (bong.Count > 0)
@@ -375,12 +400,62 @@ internal sealed class TrayContext : ApplicationContext
                 // #963: kết quả lời xin app / web đã cũ (máy vừa thức / bật lại, khay hỏi bù tin) ⇒ chỉ bóng báo, không bật lại hộp cũ (giờ theo đồng hồ máy chủ)
                 else if (AppConView.ChonTinKetQua(moi) is { } tk && tk.Kq is var kq && !_state.Locked && !UI.DangBanToanManHinh()
                     && !(kq.Loai is "da_them" or "chua_them" && HopMotApp.TinCu(tk.Tin.Luc, r.Bay ?? DateTimeOffset.Now)) && !(kq.Loai is "da_them" or "chua_them" && (_blocked is { IsDisposed: false } || (_xinThem is { IsDisposed: false } x && (string.Equals(x.Ten, kq.Ten, StringComparison.OrdinalIgnoreCase) || string.Equals(x.Muc, kq.Ten, StringComparison.OrdinalIgnoreCase))))))
-                    _ = HienKetQuaAsync(kq, tk.Tin.Id);
+                    _ = HienKetQuaAsync(kq, tk.Tin.Id, tk.Tin.Luc);
             }
             PushApp();
         }
         catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
-        finally { _hvPolling = false; }
+        finally
+        {
+            _hvPolling = false;
+            if (_hvLai) { _hvLai = false; _ = HocVienTickAsync(); }
+        }
+    }
+
+    /// <summary>#996: hộp «Ba Mẹ đã huỷ quà · đã hoàn N sao» — không giành phím, ở lại tới khi bé bấm «Đã hiểu» (tối đa 5 phút); bé đang ở hộp
+    /// «Xin thêm app / web» thì chờ bé đóng hộp đó. Một hộp một lúc (tin huỷ mới thay hộp cũ).</summary>
+    private void HienHopHuyQua(List<HvTin> moi)
+    {
+        if (_state.NguoiDung != LoaiNguoiDung.Con) return;
+        // bé đang ở hộp xin / máy khoá / đang chơi toàn màn hình ⇒ giữ tin (đã bóng báo), ChayHangChoSauXin hiện khi được
+        if (DangXinThem || _state.Locked || UI.DangBanToanManHinh())
+        {
+            _huyChoXin.InsertRange(0, moi.Where(t => !_huyChoXin.Any(c => c.Id == t.Id)));
+            return;
+        }
+        // hộp cũ bé chưa đọc ⇒ gộp tin cũ vào hộp mới (mới trước), không thay mất khoản sao hoàn
+        if (_hopHuy is not { IsDisposed: false }) _huyChuaDoc.Clear();
+        _huyChuaDoc.InsertRange(0, moi.Where(t => !_huyChuaDoc.Any(c => c.Id == t.Id)));
+        var (tieu, noi) = BaoHuyQua.Chu(_huyChuaDoc);
+        try
+        {
+            if (_hopHuy is { IsDisposed: false } cu) { _hopHuy = null; cu.Close(); cu.Dispose(); }
+            var h = new HopThongBao("qua", tieu, noi, BaoHuyQua.NutDong, khongCuopPhim: true, tuDongDong: BaoHuyQua.ODuoc);
+            h.FormClosed += (_, _) => { if (_hopHuy == h) { _hopHuy = null; _huyChuaDoc.Clear(); } h.Dispose(); };
+            _hopHuy = h;
+            h.Show();
+        }
+        catch (Exception e)
+        {
+            System.Diagnostics.Debug.WriteLine(e);
+            Toast(8000, tieu, noi, ToolTipIcon.Info, MucApp.PhanQua);
+        }
+    }
+
+    /// <summary>#996: hiện các hộp đã chờ khi được (không ở hộp «Xin thêm», máy không khoá, không toàn màn hình): hộp huỷ quà (gộp mọi tin chờ), rồi
+    /// MỘT hộp kết quả — hộp sau hiện ở lượt kế khi hộp trước đã đóng (gọi mỗi nhịp trạng thái 3 giây và khi hộp xin vừa đóng).
+    /// Hộp kết quả lời xin app / web đã cũ (#963, giờ máy chủ) hoặc màn chặn đang mở ⇒ bỏ (bóng báo đã báo lúc tin tới).</summary>
+    private void ChayHangChoSauXin()
+    {
+        if (DangXinThem || _state.Locked || UI.DangBanToanManHinh() || _state.NguoiDung != LoaiNguoiDung.Con) return;
+        if (_huyChoXin.Count > 0) { var l = _huyChoXin.ToList(); _huyChoXin.Clear(); HienHopHuyQua(l); }
+        if (_ketQua is { IsDisposed: false } || _dangMoKetQua) return;
+        while (_kqChoXin.LayDau(out var c))
+        {
+            if (c.Kq.Loai is "da_them" or "chua_them" && (HopMotApp.TinCu(c.Luc, DateTimeOffset.Now + _lechMayChu) || _blocked is { IsDisposed: false })) continue;
+            _ = HienKetQuaAsync(c.Kq, c.TinId, c.Luc);
+            break;
+        }
     }
 
     /// <summary>«Xin Ba Mẹ cho vay sao» / «Sao dùng thế nào?» (XinVayForm). Màn khoá / màn hết sao gọi với chủ là màn đó.</summary>
@@ -512,8 +587,11 @@ internal sealed class TrayContext : ApplicationContext
     private bool _dangMoKetQua;
 
     /// <summary>Màn kết quả Ba Mẹ trả lời (một hộp một lúc). Số sao trước / sau và lời khen đọc từ tổng quan mới nhất.</summary>
-    private async Task HienKetQuaAsync(KetQuaTin kq, string? tinId = null)
+    private async Task HienKetQuaAsync(KetQuaTin kq, string? tinId = null, DateTimeOffset? lucTin = null)
     {
+        // #996: bé đang ở hộp «Xin thêm app / web» ⇒ hộp kết quả (quà Ba Mẹ trao…) chờ bé đóng hộp đó, không nằm chồng lên form.
+        // Lúc hiện lại xét lại như nơi gọi: kết quả lời xin app / web đã cũ (#963) hoặc màn chặn đang mở ⇒ thôi (bóng báo đã báo lúc tin tới).
+        if (DangXinThem) { _kqChoXin.Them((kq, tinId, lucTin)); return; }
         if (_ketQua is { IsDisposed: false } || _dangMoKetQua) return;
         if (kq.Loai is "cho_vay" or "chua_vay") { await HienKetQuaVayAsync(kq); return; }
         _dangMoKetQua = true;   // giữ chỗ qua lượt await — hai lượt tin gần nhau không mở hai hộp
@@ -913,6 +991,7 @@ internal sealed class TrayContext : ApplicationContext
             _state = st;
             _at = DateTimeOffset.Now;
             DoiNguoi();
+            if (_baMeDoi.Thay(st.BaMeDoiRev)) _ = HocVienTickAsync(ngay: true);   // #996: Ba Mẹ vừa đổi gì đó ⇒ hộp quà / huỷ quà tới trong vài giây
             HandleBaMe();
             SetKetNoi(KetNoiView.Chon(true, _state), true);
             if (_state.MoCoi && !_warnedMoCoi)
@@ -929,6 +1008,7 @@ internal sealed class TrayContext : ApplicationContext
             HandleTrangChan();
             HandleWarnings();
             BaoBeDoiTrangThaiXet();
+            ChayHangChoSauXin();   // #996: hộp đã chờ (sau hộp Xin thêm / máy khoá) hiện khi được
             _ = TheoDoiVayAsync();
             _ = TheoDoiXinAppWebAsync();
             HandleXinBo();
@@ -957,6 +1037,10 @@ internal sealed class TrayContext : ApplicationContext
         if (_app is { IsDisposed: false }) { _app.Hide(); _app.Dispose(); }
         _app = null;
         if (_ketQua is { IsDisposed: false }) _ketQua.DongLang();
+        _kqChoXin.Bo();   // #996: hộp báo đang chờ của bé trước không hiện cho bé sau
+        if (_hopHuy is { IsDisposed: false } hh) { _hopHuy = null; hh.Close(); }
+        _huyChuaDoc.Clear();
+        _huyChoXin.Clear();
         if (_thoat is { IsDisposed: false }) _thoat.Close();   // «Cần mã của Ba Mẹ» của bé trước
         if (_nhac is { IsDisposed: false }) _nhac.Close();
         DongHetSao();
@@ -1311,6 +1395,7 @@ internal sealed class TrayContext : ApplicationContext
             f.Dispose();
             if (sau == XinThemForm.SauNhan) OpenApp(MucApp.TinNhan);
             else if (sau == XinThemForm.SauHomNay) OpenApp(MucApp.HomNay);
+            ChayHangChoSauXin();   // #996
         };
     }
 

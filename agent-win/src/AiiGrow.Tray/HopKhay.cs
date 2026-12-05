@@ -35,7 +35,49 @@ internal abstract class HopKhayCoBan : Form
         foreach (Control c in Flow.Controls.Cast<Control>().ToList()) { Flow.Controls.Remove(c); c.Dispose(); }
     }
 
-    protected void Xong() => Flow.ResumeLayout(true);
+    protected void Xong()
+    {
+        Flow.ResumeLayout(true);
+        FocusHop.ChonLai(this);   // #996: vẽ lại màn (Đã gửi → Ba Mẹ trả lời…) làm mất focus ⇒ đặt lại cho Tab / Enter dùng được
+    }
+}
+
+/// <summary>
+/// #996 (test 05/12 «Tab không tới được nút Xin lại»): hộp vẽ lại cả màn (bỏ hết control cũ, kể cả control đang giữ focus) ⇒ cửa sổ không còn control
+/// nào giữ focus, phím Tab / Enter không đi đâu. Sau mỗi lần vẽ lại (cửa sổ đã hiện): focus cũ còn hợp lệ thì giữ; không thì đặt vào nút chính
+/// đang bấm được (vd «Xin lại»); không có thì ô nhập đầu tiên, rồi ô chọn ĐANG chọn (focus vào ô chưa chọn sẽ tự chọn nó — RadioButton), rồi nút đầu tiên
+/// không phải ✕ / ‹ (Enter / Space ở đó sẽ đóng hộp); không có gì thì focus cửa sổ (Tab vẫn đi được).
+/// </summary>
+internal static class FocusHop
+{
+    public static void ChonLai(Form f)
+    {
+        if (f.IsDisposed || !f.IsHandleCreated) return;
+        if (f.ActiveControl is { IsDisposed: false } a && f.Contains(a) && a.CanSelect) return;
+        var chinh = TatCa(f).OfType<ClayButton>().FirstOrDefault(b => b.LaChinh && b.Enabled && b.Visible && b.TabStop);
+        if (chinh != null) { f.ActiveControl = chinh; return; }
+        var ds = new List<Control>();
+        Control? c = null;
+        for (int i = 0; i < 5000 && (c = f.GetNextControl(c, true)) != null; i++)
+            if (c.CanSelect && c.TabStop) ds.Add(c);
+        var chon = ds.FirstOrDefault(x => x is TextBoxBase)
+                   ?? ds.FirstOrDefault(x => x is RadioButton { Checked: true })
+                   ?? ds.FirstOrDefault(x => x is ButtonBase and not RadioButton && !LaNutDong(x));
+        if (chon != null) f.ActiveControl = chon;
+        else f.Focus();
+    }
+
+    /// <summary>Nút tròn ✕ / ‹ đầu hộp (KhoiXin.NutTron) — đóng / lùi.</summary>
+    private static bool LaNutDong(Control c) => c.Text.Trim() is "✕" or "‹" or "×";
+
+    private static IEnumerable<Control> TatCa(Control goc)
+    {
+        foreach (Control c in goc.Controls)
+        {
+            yield return c;
+            foreach (var con in TatCa(c)) yield return con;
+        }
+    }
 }
 
 /// <summary>Hộp báo một dòng (icon 3D + tiêu đề + câu phụ + nút Đóng) — dùng trên màn khoá thay bóng báo (bị ẩn khi màn khoá toàn màn hình).</summary>

@@ -355,6 +355,7 @@ internal sealed class BlockedForm : Form, IHopApp
         }
         _flow.Controls.Add(_msg);
         _flow.ResumeLayout(true);
+        FocusHop.ChonLai(this);   // #996: màn kết quả tới khi hộp đang mở (focus cũ đã bị bỏ) ⇒ Tab / Enter tới được «Xin lại»
     }
 
     /// <summary>Mục là tên miền (y8.com) chứ không phải app (.exe / gói Store).</summary>

@@ -199,6 +199,8 @@ internal static class ChupMain
             f.DatMau(appMau, null, "Con học làm game trên Scratch ạ", "scratch.mit.edu");
             return f;
         }));
+        // #996: bàn phím trên hộp chặn («Xin lại» tới được bằng Tab) + lưới chọn app (mỗi ô nhận Tab, Enter chọn) — kiểm, không chụp
+        await Mot("kiem-phim-996", () => KiemPhim996(appMau));
         // Nộp bài (con-ngay-thuong 05 / 07 / 14)
         await Mot("nop-anh", () => ManHop("nop-anh", () => new NopBaiForm(NhiemVuMoi()[3])));
         await Mot("nop-ghi-am", () => ManHop("nop-ghi-am", () => new NopBaiForm(NhiemVuMoi()[1])));
@@ -419,6 +421,91 @@ internal static class ChupMain
         }
         finally { f.Dispose(); }
     }
+
+    /// <summary>#996 (test 05/12): Tab trên hộp chặn tới được nút «Xin lại» (kể cả khi kết quả Ba Mẹ tới lúc hộp đang mở — focus cũ bị bỏ);
+    /// chip danh sách không nhận focus; lưới «Xin thêm app»: mọi ô app là điểm dừng Tab, Enter chọn ô đang có focus. Sai ⇒ dòng LỖI (CI đỏ).</summary>
+    private static async Task KiemPhim996(AppTrenMay[] appMau)
+    {
+        var st = TrangThai();
+        var f = new BlockedForm("capcut.exe", "CapCut", boiBaMe: true, offline: false, st.AppDuocPhep, appTinhPhut: st.AppTinhPhut, phutCon: st.QuyConPhut,
+            tenDuocPhep: st.TenAppDuocPhep, tenTinhPhut: st.TenAppTinhPhut);
+        try
+        {
+            try { Cursor.Position = new Point(0, 0); } catch { }
+            f.Show();   // bước đầu: «CapCut chưa được thêm» + chip danh sách của con + nút xin
+            await Cho(600);
+            KiemTab(f, "chan-app", null);
+            DatTruong(f, "_kq", new RequestStatus { KetQua = "chua_them", TenNguoiDuyet = "Mẹ Lan", Luc = new DateTimeOffset(2026, 12, 5, 19, 32, 0, TimeSpan.FromHours(7)) });
+            Goi(f, "Ve", Enum.Parse(typeof(BlockedForm).GetNestedType("Buoc", Moi)!, "ChuaCho"));   // Ba Mẹ trả lời lúc hộp đang mở
+            await Cho(300);
+            if (f.ActiveControl is not Button { } b || b.Text != KetQuaXinView.XinLai)
+                Loi996($"chan-chua-cho: focus sau khi vẽ lại không ở «{KetQuaXinView.XinLai}» ({f.ActiveControl?.GetType().Name} «{f.ActiveControl?.Text}»)");
+            KiemTab(f, "chan-chua-cho", KetQuaXinView.XinLai);
+        }
+        finally { f.Dispose(); }
+
+        var x = new XinThemForm(18);
+        x.DatMau(appMau, null);
+        x.StartPosition = FormStartPosition.Manual;
+        x.Location = new Point(40, 40);
+        try
+        {
+            x.Show();
+            await Cho(500);
+            var o = TatCa(x).OfType<AiiGrow.ClayUi.ClayRadio>().Where(r => r.MoiODungTab).ToList();
+            if (o.Count != appMau.Length) Loi996($"xin-them-chon-app: {o.Count} ô app có MoiODungTab, cần {appMau.Length}");
+            var tab = KiemTab(x, "xin-them-chon-app", null);
+            foreach (var r in o) if (!tab.Contains(r)) Loi996($"xin-them-chon-app: ô «{r.Text}» không nhận Tab");
+            if (o.Count > 2)
+            {
+                // không Focus() trước: RadioButton tự chọn khi nhận focus không qua Tab ⇒ kiểm sẽ luôn đạt; gửi thẳng phím Enter cho ô
+                if (o[2].Checked) Loi996($"xin-them-chon-app: ô «{o[2].Text}» đã chọn trước khi bấm Enter");
+                Goi(o[2], "OnKeyDown", new KeyEventArgs(Keys.Enter));
+                await Cho(100);
+                if (!o[2].Checked) Loi996($"xin-them-chon-app: Enter không chọn ô «{o[2].Text}»");
+                if (o.Any(r => !r.TabStop)) Loi996("xin-them-chon-app: chọn một ô xong các ô khác mất điểm dừng Tab");
+                if (KiemTab(x, "xin-them-chon-app (đã chọn)", null).Count(c => c is AiiGrow.ClayUi.ClayRadio { MoiODungTab: true }) != o.Count) Loi996("xin-them-chon-app: sau khi chọn, Tab không còn qua mọi ô");
+            }
+        }
+        finally { x.Dispose(); }
+
+        // đổi sang thẻ «Trang web» khi chưa gõ địa chỉ, chưa chọn app (nút gửi tắt): thẻ web phải ở lại (focus đặt lại không được tự chọn thẻ app)
+        var w = new XinThemForm(18);
+        w.DatMau(appMau, null);
+        w.StartPosition = FormStartPosition.Manual;
+        w.Location = new Point(40, 40);
+        try
+        {
+            w.Show();
+            await Cho(400);
+            var theWeb = TatCa(w).OfType<AiiGrow.ClayUi.ClayRadio>().FirstOrDefault(r => !r.MoiODungTab && r.Text == XinThemChonView.TheWeb);
+            if (theWeb == null) Loi996("xin-them-doi-the: không thấy thẻ «Trang web»");
+            else
+            {
+                theWeb.PerformClick();
+                await Cho(600);
+                if (Lay(w, "_theWeb") is not true) Loi996("xin-them-doi-the: bấm «Trang web» xong hộp quay lại thẻ app");
+                else Log($"xin-them-doi-the: ở thẻ web, focus {w.ActiveControl?.GetType().Name}");
+            }
+        }
+        finally { w.Dispose(); }
+    }
+
+    /// <summary>Thứ tự Tab của cửa sổ (control nhận được focus bằng Tab). Có chip / thanh tiến độ trong đó ⇒ LỖI (Tab dừng ở chỗ vô hình);
+    /// <paramref name="canToi"/> ≠ null mà không có nút đó ⇒ LỖI.</summary>
+    private static List<Control> KiemTab(Form f, string ten, string? canToi)
+    {
+        var ds = new List<Control>();
+        Control? c = null;
+        for (int i = 0; i < 2000 && (c = f.GetNextControl(c, true)) != null; i++)
+            if (c.CanSelect && c.TabStop) ds.Add(c);
+        foreach (var v in ds.Where(v => v is ChipClay or ThanhTienDo)) Loi996($"{ten}: Tab dừng ở {v.GetType().Name} «{v.Text}»");
+        if (canToi != null && !ds.Any(v => v is ButtonBase && v.Text == canToi)) Loi996($"{ten}: Tab không tới nút «{canToi}»");
+        Log($"{ten}: Tab qua {ds.Count} chỗ — " + string.Join(" · ", ds.Select(v => $"{v.GetType().Name} «{v.Text}»")));
+        return ds;
+    }
+
+    private static void Loi996(string m) { _loi++; Log("LỖI " + m); }
 
     /// <summary>«Ai đang dùng máy?» với 2 bé mẫu; <paramref name="buoc"/> đặt bước (PIN, sai, chờ 15 giây, quên PIN, Ba Mẹ nhập mã) rồi vẽ lại.</summary>
     private static async Task ManChonTen(string ten, Action<ManChonTenState>? buoc, int soBe = 2, Func<LockForm, Task>? sau = null)
