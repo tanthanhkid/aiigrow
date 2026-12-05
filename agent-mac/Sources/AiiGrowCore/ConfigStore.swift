@@ -53,6 +53,8 @@ public struct CauHinhMay: Codable, Equatable {
   public var saiPin: BoDemSaiPin?
   /// #337: luật mất mạng theo từng bé của máy dùng chung (GoiOffline.swift) — đổi bé lúc mất mạng thì nạp đúng gói bé đó.
   public var goiOffline: [String: GoiOfflineBe]?
+  /// #1007: `tuDangXuat` của lượt dong-bo được gần nhất (nil = chưa đồng bộ lần nào ⇒ không áp tự đăng xuất).
+  public var tuDangXuat: TuDangXuatCauHinh?
 
   public init() {}
   public var daGhep: Bool { !token.isEmpty }
@@ -79,6 +81,7 @@ public struct CauHinhMay: Codable, Equatable {
     phienMay = (try? c.decodeIfPresent(PhienMay.self, forKey: .phienMay)) ?? nil
     saiPin = (try? c.decodeIfPresent(BoDemSaiPin.self, forKey: .saiPin)) ?? nil
     goiOffline = (try? c.decodeIfPresent([String: GoiOfflineBe].self, forKey: .goiOffline)) ?? nil
+    tuDangXuat = (try? c.decodeIfPresent(TuDangXuatCauHinh.self, forKey: .tuDangXuat)) ?? nil
   }
 }
 
