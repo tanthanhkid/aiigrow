@@ -99,7 +99,7 @@ function ThemAppCon({ con }: { con: string }) {
   const mt = (u: Ung): MucThem => ({ k: u.k, ten: u.ten, phu: u.phu, anh: u.anh, ic: icCuaApp(`${u.ten} ${u.muc}`), nhom: u.tinhGio ? "tinh_phut" : "khong_tinh_phut" });
   const luu = () => motLan("luu", () => lam(async () => {
     const ds = [...chon.values()].filter(({ m }) => !vuaThem.has(m.k));
-    if (!ds.length) { setChon(new Map()); return; }
+    if (!ds.length) { setChon(new Map()); ve(); return; }     // mọi app đã chọn vừa thêm nhanh rồi ⇒ về danh sách như thường
     await themVaoDs(con, ds.map(({ m, nhom: n }) => { const nhom = n ?? "khong_tinh_phut"; const u = tatCa.find((x) => x.k === m.k); return u?.ma ? { nhom, ma: u.ma } : { nhom, ten: m.ten }; }));
     // #996: thêm xong nói rõ rồi đóng màn (về danh sách App của bé)
     baoKhiVe(ds.length === 1 ? `Đã thêm ${ds[0].m.ten} cho ${d.ten}` : `Đã thêm ${ds.length} app cho ${d.ten}`);
