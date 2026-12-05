@@ -141,7 +141,7 @@ export async function tinCho(con: string, sau?: Date | null, may?: string | null
       case "xac_nhan_qua": {
         them("Ba Mẹ đã trao quà!", d.phut ? `${s(d.ten)} · +${s(d.phut)} phút` : s(d.ten));
         const tin = ra[ra.length - 1];
-        if (d.truoc !== undefined && d.sau !== undefined) tin.sao = { gia: Number(d.diem) || 0, truoc: Number(d.truoc) || 0, sau: Number(d.sau) || 0, ung: Number(d.ung) || 0 };
+        if (d.diem !== undefined && d.truoc !== undefined && d.sau !== undefined) tin.sao = { gia: Number(d.diem) || 0, truoc: Number(d.truoc) || 0, sau: Number(d.sau) || 0, ung: Number(d.ung) || 0 };
         if (d.phieu && daHuy.has(s(d.phieu))) tin.huy = true;
         break;
       }

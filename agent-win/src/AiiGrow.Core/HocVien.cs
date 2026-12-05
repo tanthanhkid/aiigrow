@@ -385,6 +385,11 @@ public static class HocVienView
         return new HvTin { Id = "thu_hoi", Loai = "hoan_tac_duyet", Tieu = tieu, Noi = noi };
     }
 
+    /// <summary>#947: Ba Mẹ huỷ lần «Phát quà» trong lúc hộp «Ba Mẹ đã trao quà!» của đúng phiếu đó còn mở ⇒ đóng hộp (số «43 → 0» không còn đúng);
+    /// tin «Ba Mẹ đã huỷ quà · đã hoàn N sao» báo tiếp như thường.</summary>
+    public static bool HuyPhieuDangMo(IEnumerable<HvTin> moi, string? phieu)
+        => !string.IsNullOrEmpty(phieu) && moi.Any(t => t.Loai == "huy_qua" && t.Phieu == phieu);
+
     /// <summary>#757: tin Ba Mẹ trao / từ chối đúng quà <paramref name="tenQua"/> ⇒ hộp «Đã gửi Ba Mẹ · Chờ Ba Mẹ trao quà…» tự đóng.
     /// Tên quà = phần đầu của nội dung tin («Bộ Lego» / «Bộ Lego · +30 phút», bỏ ngoặc «»), so KHỚP ĐỦ (không đóng nhầm hộp của quà tên gần giống).
     /// #963: tin và hộp cùng biết id phiếu ⇒ so theo PHIẾU — Ba Mẹ huỷ / trao một phiếu khác cùng tên quà (lần «Phát quà», phiếu cũ) không đóng hộp

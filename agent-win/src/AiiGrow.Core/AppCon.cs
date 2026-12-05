@@ -50,7 +50,7 @@ public sealed record ViecCon(string Nhom, string Ten, string Phu, int Sao, strin
 /// <param name="Loai">duyet | lam_lai | trao_qua | da_them | chua_them | cho_vay | chua_vay.</param>
 /// <param name="Nhom">da_them: tinh_phut | khong_tinh_phut.</param>
 /// <param name="Nguoi">Người trả lời («Mẹ Lan»), đọc từ tiêu đề tin.</param>
-public sealed record KetQuaTin(string Loai, string Ten, int? Sao, int? Phut, string? LoiNhan, string? Nhom = null, string? Nguoi = null, HvTinSao? SaoQua = null);
+public sealed record KetQuaTin(string Loai, string Ten, int? Sao, int? Phut, string? LoiNhan, string? Nhom = null, string? Nguoi = null, HvTinSao? SaoQua = null, string? Phieu = null);
 
 public static class AppConView
 {
@@ -294,7 +294,7 @@ public static class AppConView
             {
                 var tenQua = noi.Split('·')[0].Trim();
                 if (t.Huy) return null;   // #947: Ba Mẹ đã huỷ lần phát này ⇒ chỉ báo «Ba Mẹ đã huỷ quà», không bật «đã trao»
-                return tenQua.Length == 0 ? null : new KetQuaTin("trao_qua", tenQua, null, phut, null, SaoQua: t.Sao);
+                return tenQua.Length == 0 ? null : new KetQuaTin("trao_qua", tenQua, null, phut, null, SaoQua: t.Sao, Phieu: t.Phieu);
             }
             // 15/11 (#258): «Mẹ Lan đã thêm Roblox» / «Nhóm «Tính phút» · 1 sao = 1 phút · «lời nhắn»» · «Mẹ Lan chưa thêm Roblox lúc này»
             case "dong_y_yeu_cau":

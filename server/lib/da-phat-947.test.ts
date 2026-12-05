@@ -149,4 +149,9 @@ test("#947: tin «đã trao» của lần «Phát quà» mang sao trước / sau
   const c = (await tinCho(n2.con)).ds.find((y) => y.loai === "xac_nhan_qua")!;
   assert.equal(c.sao, undefined);
   assert.equal(c.huy, undefined);
+  // quà «Thêm N phút» phát luôn ⇒ +N sao cộng sau lần trừ, không gửi số trước / sau (máy Con dùng nhánh phút)
+  const n3 = await nha(40);
+  const phut = await pt.taoQua(n3.fam, { ten: "Thêm 30 phút", loai: "phut", diem: 30, phut: 30 });
+  await pt.phatQua(n3.fam, phut, n3.con, n3.bm, NOW);
+  assert.equal((await tinCho(n3.con)).ds.find((y) => y.loai === "xac_nhan_qua")!.sao, undefined);
 });

@@ -203,7 +203,7 @@ async function xacNhanTrong(t: Q, fam: string, phieu: string, nguoi: string, now
   await t(`update redemptions set trang_thai = $2, xu_ly_boi = $3, xu_ly_luc = $4 where id = $1`, [p.id, p.loai === "voucher" ? "xong" : "da_trao", nguoi, now]);
   await ghiSuKien(fam, "xac_nhan_qua", { ten: p.ten, phieu: p.id, ...(phut ? { phut } : {}), ...(voucher ? { voucher: true } : {}), ...(o.traoLuon ? { trao_luon: true } : {}),
     // #947: «Phát quà» ghi sao khả dụng trước / sau lần phát (và phần ứng) ⇒ máy Con hiện «43 → 0 sao · ứng 7» đúng ví lúc đó, không tự cộng giá vào số đang có
-    ...(o.sao ? { diem: p.diem, truoc: o.sao.truoc, sau: o.sao.sau, ung: o.sao.ung } : {}) },
+    ...(o.sao && p.loai !== "phut" ? { diem: p.diem, truoc: o.sao.truoc, sau: o.sao.sau, ung: o.sao.ung } : {}) },   // quà phút: +N sao cộng sau ⇒ máy Con dùng nhánh phút
     { con: p.child_id, nguoi }, t);
   return { trangThai: p.loai === "voucher" ? "xong" : "da_trao", ...(phut ? { phut } : {}), ...(voucher ? { voucher } : {}), saoTru: p.diem };
 }

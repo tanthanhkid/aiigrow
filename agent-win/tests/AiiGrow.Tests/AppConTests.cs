@@ -307,6 +307,12 @@ public class AppConTests
         var s = new HvTinSao { Gia = 50, Truoc = 43, Sau = 0, Ung = 7 };
         var kq = AppConView.DocTin(new HvTin { Loai = "xac_nhan_qua", Noi = "Xem phim", Phieu = "p1", Sao = s })!;
         Assert.Same(s, kq.SaoQua);
+        Assert.Equal("p1", kq.Phieu);
+        // Ba Mẹ huỷ đúng phiếu của hộp đang mở ⇒ đóng hộp; phiếu khác / tin khác thì không
+        Assert.True(HocVienView.HuyPhieuDangMo(new[] { new HvTin { Loai = "huy_qua", Phieu = "p1" } }, "p1"));
+        Assert.False(HocVienView.HuyPhieuDangMo(new[] { new HvTin { Loai = "huy_qua", Phieu = "p2" } }, "p1"));
+        Assert.False(HocVienView.HuyPhieuDangMo(new[] { new HvTin { Loai = "xac_nhan_qua", Phieu = "p1" } }, "p1"));
+        Assert.False(HocVienView.HuyPhieuDangMo(new[] { new HvTin { Loai = "huy_qua", Phieu = "p1" } }, null));
         Assert.Equal("Đổi 50 sao · ứng 7 · 43 → 0 sao", AppConView.TheNhanQua(kq.SaoQua, 50, 43));
         Assert.Equal("Đổi 30 sao · 80 → 50 sao", AppConView.TheNhanQua(new HvTinSao { Gia = 30, Truoc = 80, Sau = 50 }, null, null));
         // Ba Mẹ đã huỷ lần phát ⇒ không bật «Ba Mẹ đã trao quà!»

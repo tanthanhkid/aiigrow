@@ -333,6 +333,8 @@ internal sealed class TrayContext : ApplicationContext
             if (thuHoi.Count > 0 && _ketQua is { IsDisposed: false } kh && _ketQuaTinId != null && thuHoi.Any(x => x.Id == _ketQuaTinId)) kh.DongLang();
             // #757: Ba Mẹ trao / từ chối quà vừa đổi ⇒ hộp «Đã gửi Ba Mẹ · Chờ Ba Mẹ trao quà…» tự đóng (bóng báo ghi kết quả)
             // #963: so theo id phiếu — Ba Mẹ huỷ / trao phiếu KHÁC cùng tên quà (lần «Phát quà») không đóng hộp của phiếu bé vừa đổi
+            // #947: Ba Mẹ huỷ lần «Phát quà» khi hộp «Ba Mẹ đã trao quà!» của phiếu đó còn mở ⇒ đóng hộp (bóng báo «đã huỷ quà» báo tiếp)
+            if (moi.Count > 0 && _ketQua is { IsDisposed: false } kq0 && HocVienView.HuyPhieuDangMo(moi, _ketQuaPhieu)) kq0.DongLang();
             if (moi.Count > 0 && DoiQuaHop.DangCho is { IsDisposed: false } dq && HocVienView.XongQuaCho(moi, dq.TenQua, dq.Phieu)) dq.Close();
             if (thuHoi.Count > 0 && moi.Count == 0)
             {
@@ -501,6 +503,8 @@ internal sealed class TrayContext : ApplicationContext
     private KetQuaHop? _ketQua;
     /// <summary>Id tin của hộp đang hiện ở <see cref="_ketQua"/> (hộp «Giỏi lắm!» mang id tin duyệt mở ra nó) — #759: Ba Mẹ hoàn tác đúng tin đó ⇒ đóng hộp.</summary>
     private string? _ketQuaTinId;
+    /// <summary>#947: id phiếu của hộp «Ba Mẹ đã trao quà!» đang mở (Ba Mẹ huỷ phiếu đó ⇒ đóng hộp).</summary>
+    private string? _ketQuaPhieu;
     private bool _dangMoKetQua;
 
     /// <summary>Màn kết quả Ba Mẹ trả lời (một hộp một lúc). Số sao trước / sau và lời khen đọc từ tổng quan mới nhất.</summary>
@@ -531,13 +535,13 @@ internal sealed class TrayContext : ApplicationContext
             "da_them" => HopDaThem(kq, tq),
             _ => HopChuaThem(kq),
         };
-        _ketQua = h; _ketQuaTinId = tinId;
+        _ketQua = h; _ketQuaTinId = tinId; _ketQuaPhieu = kq.Loai == "trao_qua" ? kq.Phieu : null;
         h.FormClosed += (_, e) =>
         {
             // chỉ coi là «bấm ×» khi người dùng đóng (không phải tắt máy / thoát app / khay tự đóng lúc đổi bé — DongLang) và máy không khoá
             var dongX = !h.DaBam && e.CloseReason == CloseReason.UserClosing && !_state.Locked;
             h.Dispose();
-            if (_ketQua == h) { _ketQua = null; _ketQuaTinId = null; }
+            if (_ketQua == h) { _ketQua = null; _ketQuaTinId = null; _ketQuaPhieu = null; }
             // 14/11 (con-ngay-thuong 14 → 25): đóng «Ba Mẹ duyệt rồi!» bằng × ⇒ «Giỏi lắm! N ngày liền» (mỗi ngày một lần)
             if (dongX && kq.Loai == "duyet" && tq != null && ChuoiView.NenHien(tq.Chuoi, _mung.DaMung(_beId)) && !_state.Locked && !_tin.DaThuHoi(tinId)) HienChuoi(tq, kq.Sao ?? 0, tinId);
         };
@@ -580,13 +584,13 @@ internal sealed class TrayContext : ApplicationContext
             .Tuan(c.Tuan)
             .Cap(tq.CapDo.Cap, ChuoiView.MoiLenCap(tq.CapDo, tq.TongKiem, vuaCong), vuaCong);
         h.Nut(vuaCong > 0 ? $"Tuyệt! Nhận {vuaCong} sao" : "Tuyệt!", true, "sao", () => OpenApp(MucApp.NhiemVu));
-        _ketQua = h; _ketQuaTinId = tinId;
+        _ketQua = h; _ketQuaTinId = tinId; _ketQuaPhieu = null;
         h.FormClosed += (_, e) =>
         {
             // chỉ coi là «bấm ×» khi người dùng đóng (không phải tắt máy / thoát app / khay tự đóng lúc đổi bé — DongLang) và máy không khoá
             var dongX = !h.DaBam && e.CloseReason == CloseReason.UserClosing && !_state.Locked;
             h.Dispose();
-            if (_ketQua == h) { _ketQua = null; _ketQuaTinId = null; }
+            if (_ketQua == h) { _ketQua = null; _ketQuaTinId = null; _ketQuaPhieu = null; }
             if (dongX) OpenApp(MucApp.HomNay);   // người bấm × ⇒ Hôm nay (thiết kế .xa → cmt-hom-nay)
         };
         h.Show();
