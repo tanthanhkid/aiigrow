@@ -334,6 +334,7 @@ internal sealed class TrayContext : ApplicationContext
             // #757: Ba Mẹ trao / từ chối quà vừa đổi ⇒ hộp «Đã gửi Ba Mẹ · Chờ Ba Mẹ trao quà…» tự đóng (bóng báo ghi kết quả)
             // #963: so theo id phiếu — Ba Mẹ huỷ / trao phiếu KHÁC cùng tên quà (lần «Phát quà») không đóng hộp của phiếu bé vừa đổi
             // #947: Ba Mẹ huỷ lần «Phát quà» khi hộp «Ba Mẹ đã trao quà!» của phiếu đó còn mở ⇒ đóng hộp (bóng báo «đã huỷ quà» báo tiếp)
+            foreach (var t in moi) if (t.Loai == "huy_qua" && !string.IsNullOrEmpty(t.Phieu)) _phieuHuy.Add(t.Phieu);   // hộp đang tải dở cũng biết (HienKetQuaAsync)
             if (moi.Count > 0 && _ketQua is { IsDisposed: false } kq0 && HocVienView.HuyPhieuDangMo(moi, _ketQuaPhieu)) kq0.DongLang();
             if (moi.Count > 0 && DoiQuaHop.DangCho is { IsDisposed: false } dq && HocVienView.XongQuaCho(moi, dq.TenQua, dq.Phieu)) dq.Close();
             if (thuHoi.Count > 0 && moi.Count == 0)
@@ -358,7 +359,8 @@ internal sealed class TrayContext : ApplicationContext
                     if (!BaoTuTin.KhopTrangThai(bt.Nhom, _state, bay) || (_hopGop && hopMo)) { }
                     else { daHop = true; if (_chongLap.NenHien(bt, bay, tuTin: hopMo && _hopNhom == bt.Nhom)) HienHopAiiGrow(bt.Icon, bt.Tieu, bt.Phu, bt.Nhom); }
                 }
-                var thuong = daHop ? BaoTuTin.ConLai(moi) : moi;
+                // #947: tin «đã trao» của phiếu Ba Mẹ đã huỷ (cờ huy) không vào bóng báo — chỉ «Ba Mẹ đã huỷ quà» (không báo con vừa được trao)
+                var thuong = (daHop ? BaoTuTin.ConLai(moi) : moi).Where(t => !(t.Loai == "xac_nhan_qua" && t.Huy)).ToList();
                 // cùng lượt có cả tin mới lẫn hoàn tác ⇒ MỘT bóng báo (bóng sau đè bóng trước): «Có N tin mới» gồm cả «Ba Mẹ đã hoàn tác»
                 var bong = thuHoi.Count > 0 ? thuong.Append(HocVienView.TinThuHoi(thuHoi)).ToList() : thuong;
                 if (bong.Count > 0)
@@ -505,6 +507,8 @@ internal sealed class TrayContext : ApplicationContext
     private string? _ketQuaTinId;
     /// <summary>#947: id phiếu của hộp «Ba Mẹ đã trao quà!» đang mở (Ba Mẹ huỷ phiếu đó ⇒ đóng hộp).</summary>
     private string? _ketQuaPhieu;
+    /// <summary>#947: phiếu Ba Mẹ đã huỷ (tin huy_qua đã nhận) — hộp «đã trao» đang tải dở của phiếu đó thì không mở.</summary>
+    private readonly HashSet<string> _phieuHuy = new();
     private bool _dangMoKetQua;
 
     /// <summary>Màn kết quả Ba Mẹ trả lời (một hộp một lúc). Số sao trước / sau và lời khen đọc từ tổng quan mới nhất.</summary>
@@ -527,6 +531,7 @@ internal sealed class TrayContext : ApplicationContext
         }
         finally { _dangMoKetQua = false; }
         if (_state.Locked || _ketQua is { IsDisposed: false } || _tin.DaThuHoi(tinId)) return;   // #759: Ba Mẹ hoàn tác lúc đang tải ⇒ không mở
+        if (kq.Loai == "trao_qua" && kq.Phieu != null && _phieuHuy.Contains(kq.Phieu)) return;     // #947: Ba Mẹ huỷ lần phát lúc đang tải ⇒ không mở
         var h = kq.Loai switch
         {
             "duyet" => HopDuyet(kq, tq),
@@ -634,8 +639,9 @@ internal sealed class TrayContext : ApplicationContext
         }
         else if (kq.SaoQua != null || (saoQua is int && tq != null))
         {
-            // them-dm6hkqqy: khối «Đã nhận · Đổi 30 sao · 30 → 0 sao». #947: «Phát quà» lấy số trước / sau máy chủ ghi lúc phát (ứng sao, Ba Mẹ huỷ
-            // trước khi hộp mở ⇒ tổng quan không còn là ví lúc trao); quà con tự đổi giữ cách cũ (sao sau = tổng quan tải SAU khi trao)
+            // them-dm6hkqqy: khối «Đã nhận · Đổi 30 sao · 30 → 0 sao». #947: «Phát quà» lấy số trước / sau máy chủ ghi lúc phát (có phần ứng; ví đổi
+            // sau lúc trao thì tổng quan không còn là ví lúc đó); quà con tự đổi giữ cách cũ (sao sau = tổng quan tải SAU khi trao).
+            // Ba Mẹ huỷ phiếu: tin có cờ Huy ⇒ không mở; huỷ lúc đang tải ⇒ _phieuHuy; huỷ khi hộp đang mở ⇒ HuyPhieuDangMo đóng hộp
             h.TheNhan("Đã nhận", AppConView.TheNhanQua(kq.SaoQua, saoQua, tq?.SoSaoCt?.SoHienThi.Sao ?? tq?.SoSao));
         }
         // #903: số sao = sao khả dụng của BỘ SỐ (tổng quan vừa tải); dòng tự ghi lại khi số sao đổi lúc hộp còn mở (ApDungTrangThai › CapNhatSao)

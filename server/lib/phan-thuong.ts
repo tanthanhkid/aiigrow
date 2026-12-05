@@ -250,8 +250,9 @@ export async function phatQua(fam: string, quaId: string, con: string, nguoi: st
     if (x.ton_kho !== null) await t(`update rewards set ton_kho = ton_kho - 1 where id = $1`, [x.id]);
     await t(`insert into redemptions(id, child_id, reward_id, ten, loai, diem, trang_thai, phut, ba_me_phat, ung_sao, vay_id) values ($1,$2,$3,$4,$5,$6,'giu',$7,true,$8,$9)`,
       [phieu, con, x.id, x.ten, x.loai, x.diem, x.loai === "phut" ? x.phut : null, ung, vayId]);
-    const sauPhat = saoKhaDung(await soDu(con, t), con);
-    const r = await xacNhanTrong(t, fam, phieu, nguoi, now, { sao: { truoc: co, sau: sauPhat, ung } });
+    // #947: sao khả dụng sau lần trừ — đọc TRƯỚC xacNhanTrong (quà phút cộng +N sao ở đó; quà phút không gửi số trước / sau)
+    const sao = x.loai === "phut" ? undefined : { truoc: co, sau: saoKhaDung(await soDu(con, t), con), ung };
+    const r = await xacNhanTrong(t, fam, phieu, nguoi, now, { sao });
     await ghiSuKien(fam, "phat_qua", { ten: x.ten, diem: x.diem, ung }, { con, nguoi }, t);
     return { phieu, ...r, ung };
   });
