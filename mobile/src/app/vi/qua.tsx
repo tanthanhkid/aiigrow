@@ -87,6 +87,8 @@ function QuaCon({ c, coCon, dsCon, baMe, quyVoucher, doiCon, tabDau }: { c: Con 
     <Man lui={{ chu: "", bam: ve }} tieu={tieu} tai={q.tai} noi={noi} day={<Nut chu="Về Việc & quà" rong bam={() => router.replace("/diem-qua" as never)} />}>
       {/* #492 Bàn them-473f52w6: tab «Tất cả / Ba Mẹ mua / Quà nhà»; bỏ hàng chọn bé và thẻ xin vay (lời xin chỉ hiện ở Trang chủ + Thông báo) */}
       <ChonMot ds={[{ gia: "tat" as const, chu: "Tất cả" }, { gia: "voucher" as const, chu: "Ba Mẹ mua" }, { gia: "nha" as const, chu: "Quà nhà" }]} gia={tab} doi={setTab} />
+      {/* lỗi «Mua thêm» (useLam chung của màn) — luôn thấy, không nằm trong khung Thêm quà */}
+      <BaoLoi loi={loiLam} />
 
       {tab !== "nha" ? (
         <>
@@ -148,7 +150,7 @@ function QuaCon({ c, coCon, dsCon, baMe, quyVoucher, doiCon, tabDau }: { c: Con 
                 <Chips ds={GOI_Y.filter((x) => !(q.d?.qua ?? []).some((y) => y.bat && khoaTenQua(y.ten) === khoaTenQua(x))).map((x) => ({ gia: x, chu: x }))} chon={GOI_Y.includes(ten.trim()) ? [ten.trim()] : []} doi={doiTen} />
                 <Chu kieu="rat" co={14} style={{ paddingHorizontal: 4, marginTop: 4 }}>Con đổi bằng</Chu>
                 <ChonSao muc={SO_SAO} gia={sao} doi={setSao} st={st} />
-                <BaoLoi loi={lt.loi ?? loiLam} />
+                <BaoLoi loi={lt.loi} />
                 <Nut chu="Thêm quà" ic="cong" ic3d loai="vien" rong dangChay={lt.dangChay} tat={!ten.trim() || !conId || st.loi} bam={themQua} />
               </View>
             </The>

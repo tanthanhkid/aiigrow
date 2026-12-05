@@ -73,6 +73,8 @@ function ThemAppCon({ con }: { con: string }) {
   const dangGui = useRef(new Set<string>());
   const motLan = async (k: string, fn: () => Promise<unknown>) => {
     if (dangGui.current.has(k)) return;
+    // #996: nút đáy và thêm nhanh không chạy chồng nhau (cùng một app có thể nằm ở cả hai chỗ ⇒ gửi hai lần)
+    if (k === "luu" ? dangGui.current.size > 0 : dangGui.current.has("luu")) return;
     dangGui.current.add(k);
     try { await fn(); } finally { dangGui.current.delete(k); }
   };
@@ -96,7 +98,8 @@ function ThemAppCon({ con }: { con: string }) {
     .slice(0, 20);
   const mt = (u: Ung): MucThem => ({ k: u.k, ten: u.ten, phu: u.phu, anh: u.anh, ic: icCuaApp(`${u.ten} ${u.muc}`), nhom: u.tinhGio ? "tinh_phut" : "khong_tinh_phut" });
   const luu = () => motLan("luu", () => lam(async () => {
-    const ds = [...chon.values()];
+    const ds = [...chon.values()].filter(({ m }) => !vuaThem.has(m.k));
+    if (!ds.length) { setChon(new Map()); return; }
     await themVaoDs(con, ds.map(({ m, nhom: n }) => { const nhom = n ?? "khong_tinh_phut"; const u = tatCa.find((x) => x.k === m.k); return u?.ma ? { nhom, ma: u.ma } : { nhom, ten: m.ten }; }));
     // #996: thêm xong nói rõ rồi đóng màn (về danh sách App của bé)
     baoKhiVe(ds.length === 1 ? `Đã thêm ${ds[0].m.ten} cho ${d.ten}` : `Đã thêm ${ds.length} app cho ${d.ten}`);

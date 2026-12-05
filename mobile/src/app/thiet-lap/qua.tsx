@@ -38,6 +38,7 @@ export default function ObQua() {
   const [hoi, setHoi] = useState(false);
   const { guiCham, noi } = useHoanTac();            // xoá quà đã điền: hoàn tác 8 giây trước khi gửi máy chủ
   const { lam, loi, dangChay, setLoi } = useLam();
+  const lt = useLam();      // #996: khung «Thêm quà nhà» có lỗi riêng (mất khi sửa tên); «Xong» vẫn chờ khi đang thêm
   const { d, loi: loiTai, matMang, tai } = useTai(async () => {
     const [tv, q] = await Promise.all([bm.goi<{ nhom: NhomThuVien[] }>(`qua/thu-vien${con ? `?con=${encodeURIComponent(con)}` : ""}`),
       bm.goi<{ ds: Qua[] }>(`qua${con ? `?con=${encodeURIComponent(con)}` : ""}`)]);
@@ -69,7 +70,7 @@ export default function ObQua() {
   const cauNut = tongQua ? `Xong, thêm ${tongQua} quà${tongTien ? ` · trả ${dong(tongTien)}` : ""}` : "Xong, sang chơi bằng sao";
   return (
     <Man dau={<DauMan ve="/thiet-lap/mau" phai={<ThanhBuoc5 dang={3} />} />} noi={noi}
-      day={<><BaoLoi loi={loi} /><Nut chu={cauNut} rong dangChay={dangChay} bam={tongQua ? xong : sang} /><LienKet chu="Để sau, chọn quà sau" bam={sang} /></>}>
+      day={<><BaoLoi loi={loi} /><Nut chu={cauNut} rong dangChay={dangChay || lt.dangChay} bam={tongQua ? xong : sang} /><LienKet chu="Để sau, chọn quà sau" bam={() => { if (!lt.dangChay) sang(); }} /></>}>
       <Text accessibilityRole="header" style={{ fontFamily: F.tieu, fontSize: 24, lineHeight: 30, letterSpacing: -0.5, color: M.chu, marginLeft: 4 }}>Quà của {ten}</Text>
       <TabQua dang={tab} doi={setTab} />
       {!d ? <ChoTai loi={loiTai} matMang={matMang} tai={tai} /> : (
@@ -82,7 +83,7 @@ export default function ObQua() {
               </TheDs>
             </Nhom>
           ) : null}
-          {tab === "qua_nha" ? <ThemQuaNha con={con} tai={tai} daCo={d?.daCo ?? []} /> : null}
+          {tab === "qua_nha" ? <ThemQuaNha con={con} tai={tai} daCo={d?.daCo ?? []} lt={lt} xoaLoiMan={() => setLoi(null)} /> : null}
           {tab !== "ba_me_mua" ? (
             <Nhom ic="nha" chu="Quà nhà" phu={tab === "qua_nha" ? `${dsNha.length + d.rieng.filter((q) => !daXoa.includes(q.id)).length} quà` : "không tốn tiền"}>
               <TheDs le>
@@ -138,9 +139,9 @@ function Nhom({ ic, chu, phu, children }: { ic: "the_qua" | "nha"; chu: string; 
 }
 
 /** Khung «Thêm quà nhà» (them-u60j9p7w): ô tên, 4 gợi ý, 4 mốc sao, nút ＋ vàng kim. */
-function ThemQuaNha({ con, tai, daCo }: { con?: string; tai: () => unknown; daCo: string[] }) {
+function ThemQuaNha({ con, tai, daCo, lt, xoaLoiMan }: { con?: string; tai: () => unknown; daCo: string[]; lt: ReturnType<typeof useLam>; xoaLoiMan: () => void }) {
   // #996: lỗi riêng của khung (quà trùng tên…) hiện ngay dưới khung, mất khi sửa tên; không đụng lỗi khác của màn
-  const { lam, loi, dangChay, setLoi } = useLam();
+  const { lam, loi, dangChay, setLoi } = lt;
   const [ten, setTen] = useState("");
   const [sao, setSao] = useState(100);
   const [nhap, setNhap] = useState(false);
@@ -150,6 +151,7 @@ function ThemQuaNha({ con, tai, daCo }: { con?: string; tai: () => unknown; daCo
   const them = () => lam(async () => {
     const t = ten.trim();
     if ([...t].length < 2) throw new Error("Điền tên quà con muốn.");
+    xoaLoiMan();
     await bm.goi("qua", { ten: t, sao, loai: t === "Đồ chơi nhỏ" ? "qua" : "dac_quyen", ...(con ? { apCho: [con] } : {}) });
     setTen("");
     await tai();
