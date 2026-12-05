@@ -578,11 +578,11 @@ public sealed class AgentRuntime
     /// <summary>con | ba_me | chua lúc <paramref name="now"/>.</summary>
     public string NguoiDung(DateTimeOffset now) { lock (_gate) return DangNhapCoHieuLuc(now) ? DangNhapView.HienTai(Config?.DangNhap, now) : LoaiNguoiDung.Con; }
 
-    /// <summary>Chọn tên + PIN áp khi máy chặn thật («giam-sat» của máy chung chưa có bé đã đổi thành chặn ở <see cref="DangNhapView.CheDoMayChung"/>).
-    /// Máy mồ côi / đang gỡ / giám sát vì lệnh gỡ ⇒ bỏ hẳn (coi như bé đang dùng, không kẹt màn chọn tên). Gọi trong khoá.</summary>
     /// <summary>#1006: màn chọn tên đang có hiệu lực (chặn thật, không gỡ, không mồ côi).</summary>
     public bool DangNhapApDung(DateTimeOffset now) { lock (_gate) return DangNhapCoHieuLuc(now); }
 
+    /// <summary>Chọn tên + PIN áp khi máy chặn thật («giam-sat» của máy chung chưa có bé đã đổi thành chặn ở <see cref="DangNhapView.CheDoMayChung"/>).
+    /// Máy mồ côi / đang gỡ / giám sát vì lệnh gỡ ⇒ bỏ hẳn (coi như bé đang dùng, không kẹt màn chọn tên). Gọi trong khoá.</summary>
     private bool DangNhapCoHieuLuc(DateTimeOffset now) => !DangGo && AiiGrow.Core.CheDoHieuLuc.LaChan(_cheDo) && !MoCoi.La(Config, now);
 
     private long _hoSoHoiTick = long.MinValue;

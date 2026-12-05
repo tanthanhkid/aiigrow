@@ -175,7 +175,8 @@ public sealed class NguoiDungMay
     /// <summary>«Đổi người / Đăng xuất» / «Khoá lại»: máy về màn chọn tên NGAY; báo máy chủ ở lượt đồng bộ kế (≤5 giây) — lượt đó gửi nốt phút dùng của bé
     /// vừa ra trước khi máy chủ thả bé (<see cref="SauDongBoAsync"/>). Mất mạng ⇒ báo khi có mạng.</summary>
     /// <param name="lyDo">#1006: khay tự đăng xuất trên máy chung (khong_dung | khoa_man | ngu) — chỉ nhận khi bé đang dùng máy chung; gửi kèm dang-xuat.</param>
-    public PipeResponse Roi(bool khoaLai, string? lyDo = null)
+    /// <param name="conId">#1006: bé khay đã đếm (tự đăng xuất) — bé khác vừa vào ⇒ không đá ra.</param>
+    public PipeResponse Roi(bool khoaLai, string? lyDo = null, string? conId = null)
     {
         var now = DateTimeOffset.Now;
         var truoc = _rt.NguoiDung(now);
@@ -183,7 +184,8 @@ public sealed class NguoiDungMay
         {
             // tự đăng xuất chỉ cho bé trên máy chung (khay cũ / lệnh lạc không đá Ba Mẹ đang dùng hay bé máy riêng ra)
             if (khoaLai || !LyDoTuDangXuat.HopLe(lyDo)) return Loi("ly_do_sai", "Lý do không hợp lệ");
-            if (!_rt.DangNhapApDung(now) || truoc != LoaiNguoiDung.Con || _rt.MayRieng || string.IsNullOrEmpty(_rt.DangNhap().ConId)) return new PipeResponse { Ok = true, Status = "khong_ap" };
+            if (!_rt.DangNhapApDung(now) || truoc != LoaiNguoiDung.Con || _rt.MayRieng || string.IsNullOrEmpty(_rt.DangNhap().ConId)
+                || !string.IsNullOrEmpty(conId) && conId != _rt.DangNhap().ConId) return new PipeResponse { Ok = true, Status = "khong_ap" };
         }
         _rt.CapNhatDangNhap(d => { DangNhapView.Roi(d, now, baoMayChu: true, lyDo: khoaLai ? null : lyDo); return true; });
         _log.LogInformation("{ai} — máy về màn chọn tên", khoaLai ? "Ba Mẹ khoá lại" : lyDo != null ? "Máy chung tự đăng xuất (" + lyDo + ")" : truoc == LoaiNguoiDung.Con ? "Bé đăng xuất" : "Đăng xuất");

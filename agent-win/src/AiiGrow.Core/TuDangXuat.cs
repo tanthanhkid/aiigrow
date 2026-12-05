@@ -161,6 +161,14 @@ public sealed class BoDemTuDangXuat
         DangHoi = false;
     }
 
+    /// <summary>Lệnh đăng xuất không thành (bé đã quay lại dùng / dịch vụ báo không áp) ⇒ đếm lại từ bây giờ, không tắt bộ đếm cả phiên.</summary>
+    public void MoLai(DateTimeOffset now)
+    {
+        _daDangXuat = false;
+        _moc = now;
+        DangHoi = false;
+    }
+
     private ViecTuDangXuat DongHoi()
     {
         if (!DangHoi) return ViecTuDangXuat.KhongLam;

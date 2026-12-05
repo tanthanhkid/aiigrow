@@ -134,6 +134,20 @@ public class TuDangXuatTests
     }
 
     [Fact]
+    public void MoLai_SauLenhKhongThanh_DemLaiTuBayGio()
+    {
+        var bo = new BoDemTuDangXuat(); var d = new Dong();
+        B(bo, d);
+        d.Toi(600);
+        Assert.Equal(ViecTuDangXuat.DangXuat, B(bo, d).Item1);
+        d.Cham(); bo.MoLai(d.Now);   // gửi lỗi, bé quay lại dùng
+        d.Toi(9 * 60 - 1);
+        Assert.Equal(ViecTuDangXuat.KhongLam, B(bo, d).Item1);
+        d.Toi(61);
+        Assert.Equal(ViecTuDangXuat.DangXuat, B(bo, d).Item1);   // bộ đếm vẫn chạy cho phiên này
+    }
+
+    [Fact]
     public void DoiBeLucHopDangMo_DongHop()
     {
         var bo = new BoDemTuDangXuat(); var d = new Dong();
@@ -257,6 +271,8 @@ public class TuDangXuatTests
         DangNhapView.VaoCon(x, "b1", "An", null, T0);
         DangNhapView.Roi(x, T0, baoMayChu: true, lyDo: LyDoTuDangXuat.KhongDung);
         DangNhapView.VaoBaMe(x, T0.AddMinutes(30), offline: true, T0.AddSeconds(1));
+        Assert.Equal(LyDoTuDangXuat.KhongDung, x.LyDoRoi);
+        DangNhapView.Roi(x, T0.AddMinutes(2), baoMayChu: true);   // Ba Mẹ (mã lúc mất mạng) «Khoá lại»
         Assert.Equal(LyDoTuDangXuat.KhongDung, x.LyDoRoi);
     }
 

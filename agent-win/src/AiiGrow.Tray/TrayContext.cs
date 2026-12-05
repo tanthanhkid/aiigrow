@@ -194,11 +194,12 @@ internal sealed class TrayContext : ApplicationContext
     }
 
     /// <summary>#1006: máy chung tự đăng xuất (không thao tác / khoá máy / ngủ) ⇒ dịch vụ về «Ai đang dùng máy?». true = dịch vụ đã nhận.</summary>
-    private async Task<bool> TuDangXuatAsync(string lyDo)
+    /// <returns>Status dịch vụ («ok» | «khong_ap») — null = chưa nhận (gửi lại sau).</returns>
+    private async Task<string?> TuDangXuatAsync(string lyDo, string? beId)
     {
-        var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.DangXuat, LyDo = lyDo });
+        var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.DangXuat, LyDo = lyDo, Id = beId });
         if (r.State != null) TrenUi(() => ApDungTrangThai(r.State));
-        return r.Ok;
+        return r.Ok ? r.Status ?? "ok" : null;
     }
 
     /// <summary>Lần đầu biết đây là phiên của Con (hoặc dịch vụ không chạy ⇒ Con cần thấy lỗi): hiện biểu tượng + lời chào.</summary>

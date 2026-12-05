@@ -248,7 +248,7 @@ public static class DangNhapView
         d.BaMeDen = null; d.BaMeOffline = false;
         d.ChoMang = null;
         d.CanBaoRoi = baoMayChu && (coPhien || d.CanBaoRoi);
-        if (!d.CanBaoRoi) d.LyDoRoi = null;
+        if (!baoMayChu) d.LyDoRoi = null;   // Ba Mẹ (mã lúc mất mạng) khoá lại: giữ lý do cho lượt báo bù bé đã tự đăng xuất
         d.DoiLuc = now;
     }
 
