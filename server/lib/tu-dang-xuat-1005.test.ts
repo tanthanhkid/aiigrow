@@ -1,6 +1,7 @@
 // #1005 (thuộc #1004): máy dùng chung tự đăng xuất bé khi không ai dùng N phút — máy chủ (lib/tu-dang-xuat.ts, pin-be.ts › roiMay / xetMatKetNoi).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { May } from "./gia-dinh.ts";
 
 (process.env as Record<string, string>).NODE_ENV = "test";
 delete process.env.DATABASE_URL;
@@ -41,7 +42,7 @@ async function nha() {
   return { fam, bm, tokBm, anh, minh, chung: await ghep(null, "windows", "PC phòng máy"), rieng: await ghep(anh, "windows", "Laptop của Bảo Anh"),
     ipad: await ghep(minh, "ios", "iPad của Bảo Minh") };
 }
-const mayCua = async (id: string) => (await one<g.May>(`select * from devices where id = $1`, [id]))!;
+const mayCua = async (id: string) => (await one<May>(`select * from devices where id = $1`, [id]))!;
 const suKien = (may: string, loai: string) => q<{ child_id: string | null; chi_tiet: any; nguoi: string | null }>(
   `select child_id, chi_tiet, nguoi from events where device_id = $1 and loai = $2 order by created_at`, [may, loai]);
 
