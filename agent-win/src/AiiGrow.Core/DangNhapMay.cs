@@ -233,7 +233,7 @@ public static class DangNhapView
         d.BaMeDen = den; d.BaMeOffline = offline;
         d.ConId = null; d.TenCon = null; d.Avatar = null; d.Tu = now;
         d.ChoMang = null;
-        d.CanBaoRoi = false; d.LyDoRoi = null;
+        d.CanBaoRoi = false;   // LyDoRoi giữ: lượt báo bù (máy chủ còn ghi bé) vẫn gửi đúng lý do
         d.DoiLuc = now;
     }
 

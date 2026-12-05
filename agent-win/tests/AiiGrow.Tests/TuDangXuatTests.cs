@@ -100,15 +100,34 @@ public class TuDangXuatTests
     }
 
     [Fact]
-    public void ThuLai_SauKhiGuiLoi()
+    public void GuiLoi_GuiLaiDungLyDo_GianDan_HetApThiBo()
+    {
+        var c = new ChoGuiTuDangXuat();
+        Assert.Null(c.DenHan(T0, true));
+        c.Loi(LyDoTuDangXuat.KhoaMan, T0);
+        Assert.Null(c.DenHan(T0.AddSeconds(9), true));
+        Assert.Equal(LyDoTuDangXuat.KhoaMan, c.DenHan(T0.AddSeconds(10), true));   // gửi lại khoa_man, không chờ hết hạn không thao tác
+        c.Loi(LyDoTuDangXuat.KhoaMan, T0.AddSeconds(10));
+        Assert.Null(c.DenHan(T0.AddSeconds(29), true));
+        Assert.Equal(LyDoTuDangXuat.KhoaMan, c.DenHan(T0.AddSeconds(30), true));   // giãn 20 giây
+        for (int i = 0; i < 10; i++) c.Loi(LyDoTuDangXuat.KhoaMan, T0);
+        Assert.Equal(T0 + ChoGuiTuDangXuat.GianToiDa, c.Luc);                       // trần 5 phút
+        Assert.Null(c.DenHan(T0.AddHours(1), false));                                // bé đã ra ⇒ bỏ
+        Assert.Null(c.LyDo);
+        c.Loi(LyDoTuDangXuat.Ngu, T0);
+        c.Xong();
+        Assert.Null(c.DenHan(T0.AddHours(1), true));
+    }
+
+    [Fact]
+    public void DoiBeLucHopDangMo_DongHop()
     {
         var bo = new BoDemTuDangXuat(); var d = new Dong();
-        B(bo, d);
-        d.Toi(600);
-        Assert.Equal(ViecTuDangXuat.DangXuat, B(bo, d).Item1);
-        bo.ThuLai();
-        d.Toi(10);
-        Assert.Equal(ViecTuDangXuat.DangXuat, B(bo, d).Item1);
+        B(bo, d, be: "b1");
+        d.Toi(9 * 60 + 20);
+        Assert.Equal(ViecTuDangXuat.Hoi, B(bo, d, be: "b1").Item1);
+        Assert.Equal(ViecTuDangXuat.AnHoi, B(bo, d, be: "b2").Item1);
+        Assert.False(bo.DangHoi);
     }
 
     [Fact]
@@ -165,8 +184,14 @@ public class TuDangXuatTests
         var khong = TuDangXuatView.Doc("""{"tuDangXuat":{"phut":0}}""");
         Assert.Equal(0, TuDangXuatView.PhutApDung(false, khong.Co, khong.Gia));
 
-        Assert.False(TuDangXuatView.Doc(null).Co);
+        // chưa có phản hồi dong-bo nào (máy mới / mồ côi xoá Policy) ⇒ tắt, không tự bật 10 phút
+        var rong = TuDangXuatView.Doc(null);
+        Assert.Equal(0, TuDangXuatView.PhutApDung(false, rong.Co, rong.Gia));
         Assert.False(TuDangXuatView.Doc("{hỏng").Co);
+        var khongHoi = TuDangXuatView.Doc("""{"tuDangXuat":{"phut":5,"hoiTruocGiay":0}}""");
+        Assert.Equal(0, TuDangXuatView.HoiGiayApDung(5, khongHoi.Gia));
+        var thieuHoi = TuDangXuatView.Doc("""{"tuDangXuat":{"phut":5}}""");
+        Assert.Equal(60, TuDangXuatView.HoiGiayApDung(5, thieuHoi.Gia));
         Assert.Equal(30, TuDangXuatView.HoiGiayApDung(1, null));   // hạn 1 phút ⇒ hỏi nửa hạn
     }
 
@@ -214,6 +239,12 @@ public class TuDangXuatTests
             Assert.Equal(ViecSauDongBo.BaoRoi, viec);
             Assert.Equal(ly, d.LyDoRoi);
         }
+        // Ba Mẹ mở bằng mã lúc mất mạng sau khi máy tự đăng xuất: lượt báo bù vẫn mang lý do
+        var x = new DangNhapMay();
+        DangNhapView.VaoCon(x, "b1", "An", null, T0);
+        DangNhapView.Roi(x, T0, baoMayChu: true, lyDo: LyDoTuDangXuat.KhongDung);
+        DangNhapView.VaoBaMe(x, T0.AddMinutes(30), offline: true, T0.AddSeconds(1));
+        Assert.Equal(LyDoTuDangXuat.KhongDung, x.LyDoRoi);
     }
 
     [Fact]

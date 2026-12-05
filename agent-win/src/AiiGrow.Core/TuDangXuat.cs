@@ -15,7 +15,7 @@ public static class LyDoTuDangXuat
 {
     /// <summary>Không thao tác đủ N phút.</summary>
     public const string KhongDung = "khong_dung";
-    /// <summary>Khoá màn hình / tắt màn hình.</summary>
+    /// <summary>Khoá màn hình (Win+L, SessionLock). Tắt màn hình mà Windows không khoá: bộ đếm không thao tác lo.</summary>
     public const string KhoaMan = "khoa_man";
     /// <summary>Máy ngủ (gửi khi thức dậy).</summary>
     public const string Ngu = "ngu";
@@ -49,7 +49,8 @@ public static class TuDangXuatView
     /// <summary>Đọc `tuDangXuat` ở gốc phản hồi dong-bo / ho-so. <c>Co</c> = máy chủ có gửi trường (kể cả null); <c>Gia</c> = null khi máy chủ gửi null (tắt).</summary>
     public static (bool Co, TuDangXuatCauHinh? Gia) Doc(string? raw)
     {
-        if (string.IsNullOrWhiteSpace(raw)) return (false, null);
+        // chưa có phản hồi dong-bo nào (máy mới / mồ côi đã xoá Policy) ⇒ coi như TẮT — không tự bật 10 phút trái lựa chọn của Ba Mẹ
+        if (string.IsNullOrWhiteSpace(raw)) return (true, null);
         try
         {
             using var doc = JsonDocument.Parse(raw);
@@ -76,7 +77,7 @@ public static class TuDangXuatView
     /// <summary>Giây hỏi trước hạn: mặc định 60, không quá nửa hạn (hạn 1 phút ⇒ hỏi 30 giây trước).</summary>
     public static int HoiGiayApDung(int phut, TuDangXuatCauHinh? gia)
     {
-        var hoi = gia is { HoiTruocGiay: > 0 } g ? g.HoiTruocGiay : HoiMacDinhGiay;
+        var hoi = gia?.HoiTruocGiay ?? HoiMacDinhGiay;   // máy chủ gửi 0 ⇒ không hỏi trước
         return Math.Clamp(hoi, 0, Math.Max(0, phut * 60 / 2));
     }
 
@@ -120,7 +121,12 @@ public sealed class BoDemTuDangXuat
             _beId = null; _moc = null; _daDangXuat = false;
             return (DongHoi(), 0);
         }
-        if (beId != _beId) { _beId = beId; _moc = now; _daDangXuat = false; DangHoi = false; }
+        if (beId != _beId)
+        {
+            var dangHoi = DangHoi;
+            _beId = beId; _moc = now; _daDangXuat = false; DangHoi = false;
+            if (dangHoi) return (ViecTuDangXuat.AnHoi, phut * 60);   // hộp của bé trước còn mở ⇒ đóng
+        }
         if (_daDangXuat) return (ViecTuDangXuat.KhongLam, 0);
         var khong = Math.Max(0, khongThaoTacGiay);
         if (_moc is { } m) khong = Math.Min(khong, Math.Max(0, (now - m).TotalSeconds));
@@ -155,13 +161,42 @@ public sealed class BoDemTuDangXuat
         DangHoi = false;
     }
 
-    /// <summary>Gửi đăng xuất không tới được dịch vụ ⇒ cho bước sau báo DangXuat lại (còn hết hạn thì báo ngay).</summary>
-    public void ThuLai() => _daDangXuat = false;
-
     private ViecTuDangXuat DongHoi()
     {
         if (!DangHoi) return ViecTuDangXuat.KhongLam;
         DangHoi = false;
         return ViecTuDangXuat.AnHoi;
     }
+}
+
+/// <summary>#1006: lệnh tự đăng xuất gửi dịch vụ chưa được nhận ⇒ giữ ĐÚNG lý do (khoa_man / ngu / khong_dung) và gửi lại, giãn dần 10 giây → 5 phút.</summary>
+public sealed class ChoGuiTuDangXuat
+{
+    public static readonly TimeSpan GianDau = TimeSpan.FromSeconds(10);
+    public static readonly TimeSpan GianToiDa = TimeSpan.FromMinutes(5);
+
+    private TimeSpan _gian = GianDau;
+
+    /// <summary>Lý do đang chờ gửi lại (null = không có).</summary>
+    public string? LyDo { get; private set; }
+    public DateTimeOffset? Luc { get; private set; }
+
+    /// <summary>Gửi lỗi ⇒ hẹn gửi lại (lần sau giãn gấp đôi).</summary>
+    public void Loi(string lyDo, DateTimeOffset now)
+    {
+        if (LyDo != lyDo) _gian = GianDau;
+        LyDo = lyDo;
+        Luc = now + _gian;
+        _gian = TimeSpan.FromTicks(Math.Min(_gian.Ticks * 2, GianToiDa.Ticks));
+    }
+
+    /// <summary>Đến hạn gửi lại: trả lý do (còn áp cho bé). Không còn áp (bé đã ra / Ba Mẹ dùng) ⇒ bỏ.</summary>
+    public string? DenHan(DateTimeOffset now, bool apDung)
+    {
+        if (LyDo == null) return null;
+        if (!apDung) { Xong(); return null; }
+        return Luc is { } l && now >= l ? LyDo : null;
+    }
+
+    public void Xong() { LyDo = null; Luc = null; _gian = GianDau; }
 }

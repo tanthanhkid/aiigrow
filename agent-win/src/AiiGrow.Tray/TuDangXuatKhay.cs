@@ -17,7 +17,7 @@ internal sealed class TuDangXuatKhay : IDisposable
     private readonly System.Windows.Forms.Timer _timer = new() { Interval = 1000 };
     private readonly SynchronizationContext? _ui;
     private ConConDungHop? _hop;
-    private DateTimeOffset? _thuLaiLuc;   // gửi dang-xuat lỗi (dịch vụ bận / chưa chạy) ⇒ thử lại sau 10 giây
+    private readonly ChoGuiTuDangXuat _cho = new();   // gửi dang-xuat lỗi (dịch vụ bận / chưa chạy) ⇒ gửi lại đúng lý do, giãn 10 giây → 5 phút
     private volatile bool _nguChuaBao;    // ngủ mà chưa đăng xuất được trước khi ngủ ⇒ đăng xuất khi thức
     private bool _dangGui;
 
@@ -46,7 +46,7 @@ internal sealed class TuDangXuatKhay : IDisposable
         {
             var now = DateTimeOffset.Now;
             var s = _state();
-            if (_thuLaiLuc is { } t && now >= t) { _thuLaiLuc = null; _bo.ThuLai(); }
+            if (_cho.DenHan(now, TuDangXuatView.ApDung(s)) is { } lai) _ = GuiAsync(lai);
             var (viec, con) = _bo.Buoc(now, GiayKhongThaoTac(), TuDangXuatView.ApDung(s), s.BeId, s.TuDangXuatPhut, s.TuDangXuatHoiGiay);
             switch (viec)
             {
@@ -79,7 +79,7 @@ internal sealed class TuDangXuatKhay : IDisposable
         _dangGui = true;
         try
         {
-            if (!await _dangXuat(lyDo)) _thuLaiLuc = DateTimeOffset.Now.AddSeconds(10);
+            if (await _dangXuat(lyDo)) _cho.Xong(); else _cho.Loi(lyDo, DateTimeOffset.Now);
         }
         finally { _dangGui = false; }
     }
@@ -115,8 +115,8 @@ internal sealed class TuDangXuatKhay : IDisposable
             _nguChuaBao = true;
             try
             {
-                var ok = Task.Run(() => _dangXuat(LyDoTuDangXuat.Ngu)).Wait(TimeSpan.FromSeconds(2));
-                if (ok) _nguChuaBao = false;
+                var t = Task.Run(() => _dangXuat(LyDoTuDangXuat.Ngu));
+                if (t.Wait(TimeSpan.FromSeconds(2)) && t.Result) _nguChuaBao = false;   // chỉ khi dịch vụ NHẬN (Ok) — lỗi / quá giờ ⇒ gửi lại khi thức
             }
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); }
             TrenUi(() => { DongHop(); _bo.DaRoi(); });
@@ -124,7 +124,7 @@ internal sealed class TuDangXuatKhay : IDisposable
         else if (e.Mode == PowerModes.Resume && _nguChuaBao)
         {
             _nguChuaBao = false;
-            TrenUi(() => { if (ApDung()) _ = GuiAsync(LyDoTuDangXuat.Ngu); });
+            TrenUi(() => { if (ApDung()) _ = GuiAsync(LyDoTuDangXuat.Ngu); else _cho.Xong(); });
         }
     }
 
