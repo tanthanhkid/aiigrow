@@ -48,6 +48,11 @@ final class TrayApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
   /// Ngày đã hiện «Giỏi lắm!» theo bé (máy dùng chung: bé thứ hai vẫn được mừng).
   var mungChuoi: [String: String] = [:]
   var chuoiDaBam = false
+  /// #1007: máy dùng chung tự đăng xuất bé (không thao tác / khoá màn hình / máy ngủ).
+  lazy var tuDangXuat = TuDangXuatKhay(layTrangThai: { [weak self] in
+    guard let self, !self.model.matKetNoi else { return nil }
+    return self.model.tt
+  }, xong: { [weak self] in self?.hoi() })
 
   func applicationDidFinishLaunching(_ n: Notification) {
     item = NSStatusItem.systemStatusItem
@@ -68,6 +73,7 @@ final class TrayApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     timerTin = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in Task { @MainActor in self?.hoiTin() } }
     DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.hoiTin() }
     batThongBaoHeThong()
+    _ = tuDangXuat                                  // đăng ký theo dõi khoá màn hình / ngủ ngay từ đầu
   }
 
   // MARK: thông báo hệ thống (UNUserNotification) cho tin mới — chỉ khi chạy trong AiiGrow.app (test / dev không có bundle ⇒ dùng bảng nhỏ)
@@ -136,6 +142,7 @@ final class TrayApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
   /// Mỗi giây: cập nhật chữ «Còn X phút» và nhắc giờ.
   func nhip() {
+    tuDangXuat.nhip()
     guard let t = model.tt, !model.matKetNoi else { return }
     let g = TrayLogic.giaySao(t, nhanLuc: model.nhanLuc, bayGio: Date()) ?? TrayLogic.giayConLai(t, nhanLuc: model.nhanLuc, bayGio: Date())
     if t.laPhienCon, t.cheDo != .khoa, t.nguoiDung != "chua", t.nguoiDung != "ba_me", let m = nhac.xet(giayConLai: g) { hienNhac(m) }

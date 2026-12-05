@@ -284,6 +284,9 @@ public actor BoMay {
         pm.nhanMayChu(kq.nguoiDung, guiLuc: guiLuc, now: dongHo(), daGuiHet: lenhCho == nil)
         if pm != cauHinh.phienMay { cauHinh.phienMay = pm; _ = try? kho.sua { $0.phienMay = pm } }
       }
+      if kq.tuDangXuat != cauHinh.tuDangXuat {                   // #1007: máy chung tự đăng xuất (nhớ qua khởi động lại, mất mạng vẫn áp)
+        let t = kq.tuDangXuat; cauHinh.tuDangXuat = t; _ = try? kho.sua { $0.tuDangXuat = t }
+      }
       matMang = false
       dongBoLoi = false
       let lucOk = dongHo()
@@ -681,6 +684,8 @@ public actor BoMay {
       return await baMeMo(ma: ma)
     case .dangXuat:
       return await roiMay(path: "dang-xuat")
+    case let .tuDangXuat(lyDo, con):
+      return await tuDangXuat(lyDo: lyDo, con: con)
     case .khoaLai:
       return await roiMay(path: "khoa-lai")
     case .baoThoat:
@@ -975,7 +980,7 @@ public actor BoMay {
   }
 
   /// «Đổi người / Đăng xuất» (bé) và «Khoá lại» (Ba Mẹ): về màn chọn tên NGAY tại máy; máy chủ nhận ngay hoặc khi có mạng lại.
-  private func roiMay(path: String) async -> TraLoi {
+  private func roiMay(path: String, than: [String: Any] = [:]) async -> TraLoi {
     guard cauHinh.daGhep, !dangGo else { return .loi(ma: "chua_ghep", chu: "Máy chưa ghép với Ba Mẹ.") }
     if moTamDangMo() {                                 // lượt mở bằng mã (Ba Mẹ / con) kết thúc theo
       cauHinh.moTamOffline?.moDen = dongHo()
@@ -985,11 +990,26 @@ public actor BoMay {
       dangDongBo = true; await dongBo(); dangDongBo = false
     }
     datCucBo(.chua)
-    let id = UUID(); lenhCho = (path, [:], id)
-    do { _ = try await api.mayChung("POST", path, [:]); if lenhCho?.id == id { lenhCho = nil }; datMayChu(.chua); dongBoSom() }
+    let id = UUID(); lenhCho = (path, than, id)
+    do { _ = try await api.mayChung("POST", path, than); if lenhCho?.id == id { lenhCho = nil }; datMayChu(.chua); dongBoSom() }
     catch let e as LoiApi where !e.laMang { if lenhCho?.id == id { lenhCho = nil }; heThong.ghiLog("\(path) bị từ chối: \(e.chu)") }
     catch {}
     return .ok(id: nil)
+  }
+
+  /// #1007: phút tự đăng xuất áp cho máy lúc này (0 = không áp): chỉ máy dùng chung (≥ 2 bé), không ở chế độ giám sát / mồ côi.
+  private func tuDangXuatPhut() -> Int {
+    guard BoMay.laMayChung(cauHinh.hoSoMay), cheDoHieuLuc() != CheDoAgent.giamSat else { return 0 }
+    return TuDangXuatView.phutApDung(mayChung: true, cauHinh.tuDangXuat)
+  }
+
+  /// #1007: tray tự đăng xuất bé trên máy dùng chung (không thao tác N phút / khoá màn hình / máy ngủ). Chỉ nhận khi bé `con` (tray đã đếm)
+  /// vẫn là bé đang dùng — bé khác vừa vào, Ba Mẹ đang dùng, máy riêng, Ba Mẹ đặt Tắt ⇒ `.thongBao("khong_ap")`, không đá ai ra.
+  private func tuDangXuat(lyDo: String, con: String?) async -> TraLoi {
+    guard LyDoTuDangXuat.hopLe(lyDo) else { return .loi(ma: "ly_do_sai", chu: "Lý do không hợp lệ.") }
+    guard cauHinh.daGhep, !dangGo, tuDangXuatPhut() > 0, let be = beDangDung(), con == nil || con == be else { return .thongBao(chu: "khong_ap") }
+    heThong.ghiLog("Máy dùng chung tự đăng xuất bé (\(lyDo)) — về màn chọn tên.")
+    return await roiMay(path: "dang-xuat", than: ["lyDo": lyDo])
   }
 
   // MARK: tự cập nhật
@@ -1633,6 +1653,11 @@ public actor BoMay {
         if case let .con(id, ten) = nd { tt.beId = id; tt.beTen = ten.isEmpty ? cauHinh.hoSoMay?.con.first { $0.id == id }?.ten : ten }
         if case let .baMe(den) = nd { tt.baMeDungDen = den }
         tt.mayRieng = cauHinh.hoSoMay?.mayRieng
+        if case .con = nd {                       // #1007: Ba Mẹ đang dùng / chưa ai vào ⇒ không áp (nil)
+          let phut = tuDangXuatPhut()
+          tt.tuDangXuatPhut = phut
+          tt.tuDangXuatHoiGiay = TuDangXuatView.hoiGiayApDung(phut: phut, cauHinh.tuDangXuat)
+        }
         tt.hoSoSeq = hoSoSeq
       }
       if let c = chanCuoi { tt.chanApp = c.bundle; tt.chanTen = c.ten; tt.chanLyDo = c.lyDo }
