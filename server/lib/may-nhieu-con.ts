@@ -22,6 +22,10 @@ import { quyHomNay } from "./quy-gio.ts";
 import { dangKhoa, khoaDen } from "./cau-hinh.ts";
 import { dauNgayUtc, gioDiaPhuong } from "./gio.ts";
 import { docDongDung, docSaoHomNay, phutTheoMay, saoTheoMay } from "./phut-dung.ts";
+import { hetDoMatKetNoi, phutTuDangXuat } from "./tu-dang-xuat.ts";
+
+/** «HH:MM» theo múi giờ nhà (#1005 «<bé> đang dùng từ 14:05»). */
+const gioNha = (d: Date | string, tz: string) => { const p = gioDiaPhuong(new Date(d), tz).phut; return `${String(Math.floor(p / 60)).padStart(2, "0")}:${String(p % 60).padStart(2, "0")}`; };
 
 /** Nền tảng chỉ một Con mỗi máy. NEN_TANG chỉ có "ios"; "ipados" nhận phòng agent sau này báo riêng. */
 const NEN_MOT_CON = ["ios", "ipados"] as const;
@@ -75,14 +79,18 @@ export async function ghiNoi(t: Q, may: { id: string; family_id: string }, ds: s
 }
 
 /** Kết thúc phiên chơi đang chạy của `con` trên máy `mayId` («Đổi người» / bỏ gán / đăng xuất): phút của bé trước dừng tính. Lỗi không chặn việc chính. */
-export async function ketThucPhienTrenMay(mayId: string, con: string | null | undefined, now = new Date()) {
+export async function ketThucPhienTrenMay(mayId: string, con: string | null | undefined, now = new Date(), o: { khongTinhKhoangIm?: boolean } = {}) {
   if (!con) return 0;
   const ds = await q<{ id: string }>(`select id from play_sessions where child_id = $1 and device_id = $2 and trang_thai in ('chay', 'tam')`, [con, mayId]);
   if (!ds.length) return 0;
-  const { dungPhien } = await import("./phien.ts");          // nhập động: phien.ts → … → gia-dinh.ts → tệp này (tránh vòng nhập lúc nạp)
+  const { dungPhien, nhip } = await import("./phien.ts");          // nhập động: phien.ts → … → gia-dinh.ts → tệp này (tránh vòng nhập lúc nạp)
   let n = 0;
   for (const p of ds) {
-    try { if (await dungPhien(con, p.id, "het_dang_nhap", now)) n++; } catch (e) { console.error("ketThucPhienTrenMay", e); }
+    try {
+      // #1005 mất kết nối: tạm dừng trước (như phien-windows › hết đăng nhập) ⇒ khoảng máy im không bị tính thành phút chơi
+      if (o.khongTinhKhoangIm) await nhip(con, p.id, false, now);
+      if (await dungPhien(con, p.id, "het_dang_nhap", now)) n++;
+    } catch (e) { console.error("ketThucPhienTrenMay", e); }
   }
   return n;
 }
@@ -160,21 +168,34 @@ async function dangDungCua(ds: { id: string; con_dang_dung?: string | null }[], 
 
 type ConNgan = { id: string; ten: string; avatar: string };
 
-/** Danh sách máy (dsTuanThu / con/:id): mỗi máy → {conDs, dangDung, motCon}. Một lần đọc cho cả nhà. */
-export async function tomTatNoi(fam: string, ds: { id: string; platform: string; con_dang_dung?: string | null; ba_me_den?: Date | null }[], now = new Date()) {
+type MayTom = { id: string; platform: string; con_dang_dung?: string | null; ba_me_den?: Date | null; dang_nhap_luc?: Date | null; last_seen?: Date | null;
+  tu_dang_xuat_phut?: number | null; /** múi giờ nhà (người gọi đã có thì khỏi đọc lại) */ tz?: string };
+
+/** Danh sách máy (dsTuanThu / con/:id): mỗi máy → {conDs, dangDung, motCon}. Một lần đọc cho cả nhà.
+ *  #1005: máy chung — `dangDung.tu` (lúc bé vào, ISO) + `tuGio` («HH:MM» giờ nhà); máy im quá N + 2 phút ⇒ coi như bé đã ra (không «đang dùng»). */
+export async function tomTatNoi(fam: string, ds: MayTom[], now = new Date()) {
   const noi = await q<{ device_id: string; id: string; ten: string; avatar: string }>(
     `select x.device_id, c.id, c.ten, c.avatar from device_children x join children c on c.id = x.child_id
       where x.family_id = $1 and x.device_id = any($2::text[]) order by x.created_at, c.created_at`, [fam, ds.map((m) => m.id)]);
   const theoMay = new Map<string, ConNgan[]>();
   for (const r of noi) theoMay.set(r.device_id, [...(theoMay.get(r.device_id) ?? []), { id: r.id, ten: r.ten, avatar: r.avatar }]);
   const phien = await dangDungCua(ds, now);
-  const out = new Map<string, { conDs: ConNgan[]; dangDung: (ConNgan & { tu?: string | null }) | null; motCon: boolean; soCon: number }>();
+  const out = new Map<string, { conDs: ConNgan[]; dangDung: (ConNgan & { tu?: string | null; tuGio?: string | null }) | null; motCon: boolean; soCon: number }>();
+  let tz: string | null | undefined;
   for (const m of ds) {
     const conDs = theoMay.get(m.id) ?? [];
     const bm = m.ba_me_den && new Date(m.ba_me_den).getTime() > now.getTime();
-    const ai = bm ? null : conDs.length === 1 ? conDs[0].id : m.con_dang_dung && phien.has(`${m.id}:${m.con_dang_dung}`) ? m.con_dang_dung : null;
+    const chung = conDs.length >= 2;
+    const ai = bm ? null : conDs.length === 1 ? conDs[0].id
+      : m.con_dang_dung && phien.has(`${m.id}:${m.con_dang_dung}`) && !hetDoMatKetNoi(m, conDs.length, now) ? m.con_dang_dung : null;
     const c = ai ? conDs.find((x) => x.id === ai) ?? null : null;
-    out.set(m.id, { conDs, dangDung: c, motCon: laMotCon(m.platform), soCon: conDs.length });
+    let dangDung: (ConNgan & { tu?: string | null; tuGio?: string | null }) | null = c;
+    if (c && chung && m.dang_nhap_luc) {
+      if (!m.tz && tz === undefined) tz = (await one<{ tz: string }>(`select tz from families where id = $1`, [fam]))?.tz ?? null;
+      const z = m.tz ?? tz;
+      dangDung = { ...c, tu: new Date(m.dang_nhap_luc).toISOString(), tuGio: z ? gioNha(m.dang_nhap_luc, z) : null };
+    }
+    out.set(m.id, { conDs, dangDung, motCon: laMotCon(m.platform), soCon: conDs.length });
   }
   return out;
 }
@@ -183,8 +204,8 @@ export async function tomTatNoi(fam: string, ds: { id: string; platform: string;
  *  trên máy này, lần cuối dùng máy này, khoá theo Con, máy riêng khác của bé; khoá theo máy. iPhone/iPad: Con chưa gán ⇒ ganDuoc false + lyDo. */
 export async function conMay(fam: string, mayId: string, now = new Date()) {
   const m = await one<{ id: string; name: string; platform: string; con_dang_dung: string | null; dang_nhap_luc: Date | null; ba_me_den: Date | null;
-    khoa_may: Record<string, unknown> | null; tz: string }>(
-    `select d.id, d.name, d.platform, d.con_dang_dung, d.dang_nhap_luc, d.ba_me_den, d.khoa_may, f.tz from devices d join families f on f.id = d.family_id
+    khoa_may: Record<string, unknown> | null; tz: string; last_seen: Date | null; tu_dang_xuat_phut: number | null }>(
+    `select d.id, d.name, d.platform, d.con_dang_dung, d.dang_nhap_luc, d.ba_me_den, d.khoa_may, d.last_seen, d.tu_dang_xuat_phut, f.tz from devices d join families f on f.id = d.family_id
       where d.id = $1 and d.family_id = $2`, [mayId, fam]);
   if (!m) throw new LoiNghiepVu("khong_thay", "Không thấy thiết bị", 404);
   const con = await q<{ id: string; ten: string; avatar: string; cau_hinh: Record<string, unknown>; pin_ma: string | null }>(
@@ -225,8 +246,9 @@ export async function conMay(fam: string, mayId: string, now = new Date()) {
   }));
   return {
     may: { id: m.id, ten: m.name, nen: m.platform, motCon, soCon: gan.length, mayChung: gan.length >= 2, mayRieng: gan.length === 1 },
-    dangDung: tom.dangDung ? { ...tom.dangDung, tu: gan.length >= 2 && m.dang_nhap_luc ? new Date(m.dang_nhap_luc).toISOString() : null,
-      phutHomNay: phut.get(tom.dangDung.id) ?? 0 } : null,
+    dangDung: tom.dangDung ? { ...tom.dangDung, tu: tom.dangDung.tu ?? null, tuGio: tom.dangDung.tuGio ?? null, phutHomNay: phut.get(tom.dangDung.id) ?? 0 } : null,
+    // #1005: N phút tự đăng xuất của máy (đã áp mặc định 10; 0 = tắt) — app chỉ hiện dòng cài đặt khi máy chung (`may.mayChung`, không motCon)
+    tuDangXuatPhut: phutTuDangXuat(m.tu_dang_xuat_phut),
     baMeDungDen: m.ba_me_den && new Date(m.ba_me_den).getTime() > now.getTime() ? new Date(m.ba_me_den).toISOString() : null,
     khoaMay: { khoa: dangKhoa(m.khoa_may, now), den: khoaDen(m.khoa_may, now) },
     ds,

@@ -65,6 +65,7 @@ import { canDeY, mayMatMang } from "./can-de-y.ts";
 import { baMeDen } from "./pin-be.ts";
 import { baoThayDoi } from "./cho-thay-doi.ts";
 import * as mnc from "./may-nhieu-con.ts";
+import { datTuDangXuat, hetDoMatKetNoi } from "./tu-dang-xuat.ts";
 
 const s = (v: unknown, n = 200) => String(v ?? "").trim().slice(0, n);
 /** `den` của con/:id/khoa và may/:id/khoa: "sang" | ISO | không có (không hạn) — kiểm ở may-con.ts › hanKhoa. */
@@ -90,7 +91,8 @@ async function chiTietCon(bm: BaMe, id: string) {
       lanCuoi: m.last_seen ? new Date(m.last_seen).toISOString() : null,
       truc: !!m.last_seen && Date.now() - new Date(m.last_seen).getTime() < 3 * 60_000, lechGiay: m.status?.lechGiay ?? null,
       // 06/11 (L13, L19): ai đang dùng máy dùng chung · Ba Mẹ đang dùng tới · máy mất mạng hôm nay
-      dangDung: m.con_dang_dung && conPhien.has(`${m.id}:${m.con_dang_dung}`) ? m.con_dang_dung : null, baMeDungDen: baMeDen(m)?.toISOString() ?? null,
+      // #1005: máy chung im quá N + 2 phút ⇒ coi như bé đã ra
+      dangDung: m.con_dang_dung && conPhien.has(`${m.id}:${m.con_dang_dung}`) && !hetDoMatKetNoi(m, noi.get(m.id)?.soCon ?? 0, new Date()) ? m.con_dang_dung : null, baMeDungDen: baMeDen(m)?.toISOString() ?? null,
       matMang: matMang.has(m.id), hienThi: hienThi.get(m.id),
       // 14/11: khoá riêng máy này (lib/khoa-may.ts) — {khoa, den}
       khoaMay: trangThaiKhoaMay(m.khoa_may),
@@ -295,6 +297,8 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
       // #267 «Máy này ai dùng?»: GET danh sách Con (đã gán, đang dùng, sao, phút hôm nay…) · POST {ds} đặt danh sách · gán / bỏ gán một Con
       if (sau === "con" && get) return json(await mnc.conMay(fam, p[1]));
       if (sau === "con" && post) return json(await mnc.datConMay(fam, p[1], b.ds ?? b.con, bm.id));
+      // #1005 máy chung tự đăng xuất bé sau N phút không dùng: {phut: 0|5|10|15|30|60} (0 = tắt) — lib/tu-dang-xuat.ts
+      if (sau === "tu-dang-xuat" && post) return json(await datTuDangXuat(fam, p[1], b.phut, bm.id));
       if (p[2] === "con" && p[3] && p[4] === "gan" && p.length === 5 && post) return json(await mnc.ganThemCon(fam, p[1], p[3], bm.id));
       if (p[2] === "con" && p[3] && p[4] === "bo" && p.length === 5 && post) return json(await mnc.boGanCon(fam, p[1], p[3], bm.id));
       if (sau === "mo-khan-cap/huy" && post) { await tt.huyMoKhanCap(fam, p[1], bm.id); return json({ ok: true }); }

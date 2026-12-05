@@ -172,7 +172,7 @@ export type TuanThuMay = {
   /** #267 (docs/API.md): khoá theo máy · Con nối với máy (≥ 2 = máy chung, 0 = chờ Ba Mẹ gán) · bé đang dùng (máy riêng = Con của máy) ·
    *  số Con · iPhone/iPad chỉ một Con · Ba Mẹ đang dùng máy tới. Máy chủ cũ không gửi ⇒ suy từ con / dungChung (lib/may-nhieu-con). */
   khoaMay?: { khoa: boolean; den: string | null }; /** #772: bé trên máy đang bị khoá THEO BÉ (mọi máy của bé) */ khoaBe?: { id: string; ten: string; den: string | null }[]; conDs?: { id: string; ten: string; avatar: string }[];
-  dangDung?: { id: string; ten: string; avatar: string; tu?: string | null } | null; soCon?: number; motCon?: boolean; baMeDungDen?: string | null;
+  dangDung?: { id: string; ten: string; avatar: string; tu?: string | null; /** #1005 «HH:MM» giờ nhà */ tuGio?: string | null } | null; soCon?: number; motCon?: boolean; baMeDungDen?: string | null;
   /** #861: tài khoản quản trị chưa có mật khẩu agent Windows báo ([] / không có = ổn hoặc agent cũ) */
   quanTriTrong?: string[];
 };

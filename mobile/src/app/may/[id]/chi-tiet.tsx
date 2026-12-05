@@ -11,7 +11,7 @@ import { KHOI, HERO, KHOI_HERO } from "@/lib/clay";
 import { BangKhoaMay, quyenToi, tenGoi } from "@/lib/hang-ngay";
 import { datKhoaMay } from "@/lib/khoa-may";
 import {
-  appTrenMay, AvtCon, BangKhoaTheoMay, conCuaMay, mayCuaCon, nganTen as ngan, DauHaiDong, keDau, laMayChung, MucPhai, SaoNho, TheDs, type ConCuaMay, type ConMay,
+  appTrenMay, AvtCon, BangKhoaTheoMay, cauDangDung, conCuaMay, gioVao, HangTuDangXuat, mayCuaCon, nganTen as ngan, DauHaiDong, keDau, laMayChung, MucPhai, SaoNho, TheDs, type ConCuaMay, type ConMay,
 } from "@/lib/may-nhieu-con";
 import { cauKhoaMay, mayDangKhoa } from "@/lib/noi-1411";
 import { BangTruot, BaoLoi, ChoTai, Chu, gioPhut, Icon3D, M, Man, Nut, useHoanTac, useLam, useTai } from "@/lib/ui";
@@ -80,9 +80,9 @@ export default function MayChiTiet() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           {dangDung ? <AvtCon c={dangDung} co={36} toi /> : <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: M.the, alignItems: "center", justifyContent: "center" }}><Icon3D ten="nguoi" co={22} /></View>}
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Chu kieu="rat" co={16} dong={2} mau={HERO.chu}>{dangDung ? `${tenGoi(dangDung.ten)} đang dùng` : "Chưa bé nào đang dùng"}</Chu>
+            <Chu kieu="rat" co={16} dong={2} mau={HERO.chu}>{dangDung ? cauDangDung(tenGoi(dangDung.ten), cm.dangDung) : "Chưa bé nào đang dùng"}</Chu>
             <Chu kieu="dam7" co={12.5} mau={HERO.phu} dong={2}>
-              {dangDung ? `● ${app ? `${app.tenApp}${cm.dangDung?.tu ? ` từ ${gioPhut(cm.dangDung.tu)}` : ""} · Tính phút` : cm.dangDung?.tu ? `vào máy lúc ${gioPhut(cm.dangDung.tu)}` : "đang dùng"}` : "Bé chọn tên + nhập PIN để vào máy"}
+              {dangDung ? `● ${app ? `${app.tenApp} · Tính phút` : gioVao(cm.dangDung) ? `vào máy lúc ${gioVao(cm.dangDung)}` : "đang dùng"}` : "Bé chọn tên + nhập PIN để vào máy"}
             </Chu>
           </View>
           {gan.length >= 2 ? (
@@ -109,6 +109,12 @@ export default function MayChiTiet() {
         <MucPhai chu="Sao của từng bé" phai="luật đi theo bé" />
         {/* bé đang dùng lên đầu (thiết kế them-1016dwpz) */}
         <TheDs>{[...gan].sort((a, b) => Number(b.dangDung) - Number(a.dangDung)).map(dongBe)}</TheDs>
+      </> : null}
+
+      {/* #1005: máy chung — tự đăng xuất bé sau N phút không dùng (máy riêng / iPhone không có) */}
+      {cm.may.mayChung && !cm.may.motCon && cm.tuDangXuatPhut != null ? <>
+        <MucPhai chu="Máy chung" />
+        <TheDs><HangTuDangXuat dau may={id} phut={cm.tuDangXuatPhut} xem={d.xem} xong={(chu) => { bao(chu); tai(); }} /></TheDs>
       </> : null}
 
       <MucPhai chu="Khoá" />

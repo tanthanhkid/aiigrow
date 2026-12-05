@@ -14,7 +14,7 @@ import { BangKhoaMay, tenGoi, type ConCt } from "@/lib/hang-ngay";
 import { LienKet } from "@/lib/lan-dau";
 import { HangChonBe } from "@/lib/ui-chung";
 import { cauGo, maMay, type HienThiMay } from "@/lib/trang-thai-may";
-import { appTrenMay, AvtCon, CapAvt, conCuaMay, nganTen as ngan, DauHaiDong, hinhMay, laMayChung, laMotCon, mayCuaCon, type ConNganMay } from "@/lib/may-nhieu-con";
+import { appTrenMay, AvtCon, CapAvt, cauDangDung, conCuaMay, gioVao, nganTen as ngan, DauHaiDong, hinhMay, laMayChung, laMotCon, mayCuaCon, type ConNganMay } from "@/lib/may-nhieu-con";
 import { ChoTai, Chu, gioPhut, Icon3D, LopMen, M, Man, Nut, truoc, useHoanTac, useTai } from "@/lib/ui";
 
 const dangMo = (m: TuanThuMay) => { const den = m.moKhanCapDen ?? m.moDen ?? null; return !!den && Date.parse(den) > Date.now(); };
@@ -125,7 +125,8 @@ function TheMay({ m, con, app, sao }: { m: TuanThuMay; con: ConNganMay[]; app: s
             {chung ? <>
               <CapAvt ds={con} co={22} />
               <Chu kieu="dam7" co={12.5} mau={M.chu3} dong={1} style={{ flexShrink: 1 }}>
-                {`${con.length} bé · ${m.dangDung ? `đang dùng: ${tenGoi(m.dangDung.ten)}` : "chưa ai dùng"}`}
+                {/* #1005: «<bé> đang dùng từ HH:MM» (giờ nhà) — cô thấy ngay máy nào chưa đăng xuất */}
+                {`${con.length} bé · ${m.dangDung ? (gioVao(m.dangDung) ? cauDangDung(tenGoi(m.dangDung.ten), m.dangDung) : `đang dùng: ${tenGoi(m.dangDung.ten)}`) : "chưa ai dùng"}`}
               </Chu>
             </> : con.length === 1 ? <>
               <AvtCon c={con[0]} co={22} />
@@ -140,7 +141,7 @@ function TheMay({ m, con, app, sao }: { m: TuanThuMay; con: ConNganMay[]; app: s
             </> : <>
               {ok && (app || ai) ? (
                 <Chu kieu="dam7" co={12.5} mau={chuTt} dong={1}>
-                  <Chu kieu="rat" co={12.5} mau={M.chinh}>● </Chu>{ai ? <Chu kieu="rat" co={12.5} mau={chuTt}>{tenGoi(ai.ten)}</Chu> : null}{app ? `${ai ? " · " : ""}${app}${m.dangDung?.tu ? ` từ ${gioPhut(m.dangDung.tu)}` : " · đang mở"}` : " · đang dùng"}
+                  <Chu kieu="rat" co={12.5} mau={M.chinh}>● </Chu>{ai ? <Chu kieu="rat" co={12.5} mau={chuTt}>{tenGoi(ai.ten)}</Chu> : null}{app ? `${ai ? " · " : ""}${app}${gioVao(m.dangDung) ? ` từ ${gioVao(m.dangDung)}` : " · đang mở"}` : " · đang dùng"}
                 </Chu>
               ) : <Chu kieu="dam7" co={12.5} mau={chuTt} dong={2}>{cauTrangThai(m)}</Chu>}
               {ai && s != null ? (

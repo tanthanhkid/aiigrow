@@ -406,11 +406,11 @@ const XOA_CON_MANG = { "POST con/c1/xoa": { status: 409, body: { error: "con_thi
 // ---- #267 một máy nhiều Con (docs/API.md mục #267): «Máy cả nhà» (m4, Windows, dùng chung Bảo Anh + Bill, Bill đang dùng Roblox), iPad (m2) chỉ một bé.
 // Để riêng (MAY_CHUNG) — dữ liệu chung giữ 3 máy (kịch bản xoá tài khoản đếm «3 máy»).
 const cn = (id) => (id === "c1" ? { id: "c1", ten: KEN, avatar: "mau-0" } : { id: "c2", ten: BILL, avatar: "mau-1" });
-const M4 = { ...coBan["GET tuan-thu"].ds[0], id: "m4", ten: "Máy cả nhà", con: null, dungChung: true, lanCuoi: luc(1), conDs: [cn("c1"), cn("c2")], dangDung: { ...cn("c2"), tu: luc(40) },
+const M4 = { ...coBan["GET tuan-thu"].ds[0], id: "m4", ten: "Máy cả nhà", con: null, dungChung: true, lanCuoi: luc(1), conDs: [cn("c1"), cn("c2")], dangDung: { ...cn("c2"), tu: luc(40), tuGio: "14:05" },
   soCon: 2, motCon: false, khoaMay: { khoa: false, den: null }, baMeDungDen: null };
 const conMayGia = (c, o = {}) => ({ ...cn(c), coPin: true, gan: true, dangDung: false, sao: 30, phutHomNay: 0, lanCuoi: null, khoaCon: { khoa: false, den: null }, mayKhac: [], ganDuoc: true, ...o });
-const M4_CON = { may: { id: "m4", ten: "Máy cả nhà", nen: "windows", motCon: false, soCon: 2, mayChung: true, mayRieng: false }, dangDung: { ...cn("c2"), tu: luc(40), phutHomNay: 39 },
-  baMeDungDen: null, khoaMay: { khoa: false, den: null }, ds: [
+const M4_CON = { may: { id: "m4", ten: "Máy cả nhà", nen: "windows", motCon: false, soCon: 2, mayChung: true, mayRieng: false }, dangDung: { ...cn("c2"), tu: luc(40), tuGio: "14:05", phutHomNay: 39 },
+  baMeDungDen: null, khoaMay: { khoa: false, den: null }, tuDangXuatPhut: 10, ds: [
     conMayGia("c1", { sao: 0, no: 20, lanCuoi: luc(120), mayKhac: [{ id: "m1", ten: "Laptop của Bảo Anh · Windows 11", nen: "windows", rieng: true }, { id: "m2", ten: "iPad của Bảo Anh", nen: "ios", rieng: true }] }),
     conMayGia("c2", { dangDung: true, sao: 25, phutHomNay: 39, lanCuoi: luc(40), mayKhac: [{ id: "m3", ten: "Laptop của Bill", nen: "windows", rieng: true }] })] };
 const datConM4 = (ds) => ({ ...M4_CON, may: { ...M4_CON.may, soCon: ds.length, mayChung: ds.length >= 2, mayRieng: ds.length === 1 }, ds: M4_CON.ds.map((c) => ({ ...c, gan: ds.includes(c.id) })) });
@@ -422,6 +422,7 @@ const MAY_CHUNG = {
   "GET may/m2/con": { may: { id: "m2", ten: "iPad của Bảo Anh", nen: "ios", motCon: true, soCon: 1, mayChung: false, mayRieng: true }, dangDung: null, baMeDungDen: null,
     khoaMay: { khoa: false, den: null }, ds: [conMayGia("c1", { sao: 0, no: 20 }), conMayGia("c2", { gan: false, sao: 25, ganDuoc: false,
       lyDo: "iPhone, iPad chỉ dùng cho một bé: hệ điều hành của Apple không cho đổi người dùng trên máy. Muốn bé khác dùng, gỡ máy rồi ghép lại cho bé đó." })] },
+  "POST may/m4/tu-dang-xuat": (b) => ({ ok: true, tuDangXuatPhut: b?.phut }),
   "POST may/m4/con": (b) => (!b?.ds?.length ? { status: 400, body: { error: "can_mot_con", message: "Máy cần ít nhất một bé. Muốn bỏ hẳn: gỡ máy." } } : { ok: true, them: [], bo: [], ...datConM4(b.ds) }),
   "POST may/m4/con/c1/bo": datConM4(["c2"]), "POST may/m4/con/c1/gan": datConM4(["c1", "c2"]),
   "POST may/m4/khoa": (b) => ({ khoa: b?.khoa === true, den: null }),
@@ -850,7 +851,7 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-may (khoá riêng · bảng 03)", "/may/m1", "Máy khác · không đổi gì", { truoc: async () => { await di("/may/m1"); await doi("Khoá riêng Laptop"); await bam("Khoá riêng Laptop"); } }),
     M("bm-may (đang khoá riêng)", "/may/m1", "Mở khoá Laptop", { kb: CON_KHOA_M1 }),
     // #267 một máy nhiều Con (thiết kế chốt 15/11: bm2-may-ds, bm2-may-m1, them-okpa735o, them-1016dwpz, them-tmezw761, them-sll7clha, bm1-may-chon-loai)
-    M("bm-may (máy chung · Tất cả)", "/may", "đang dùng:", { kb: MAY_CHUNG }),
+    M("bm-may (máy chung · Tất cả)", "/may", "đang dùng từ", { kb: MAY_CHUNG }),
     M("bm-may-m1 (máy chung)", "/may/m4", "Máy này ai dùng?", { kb: MAY_CHUNG }),
     M("bm-may (khoá theo máy · tmezw761)", "/may/m4", "Máy khác · không đổi gì", { kb: MAY_CHUNG, truoc: async () => { await di("/may/m4"); await doi("Khoá riêng Máy cả nhà"); await bam("Khoá riêng Máy cả nhà"); } }),
     M("bm-may (khoá theo bé · sll7clha)", "/may/m4", "Khoá theo bé", { kb: MAY_CHUNG, truoc: async () => { await di("/may/m4"); await doi("Khoá mọi máy của "); // lượt chữ dài đổi tên bé ⇒ bấm theo đầu chữ
@@ -2335,11 +2336,11 @@ await kichBan("Đổi tên máy (them-tw6apkag): mở màn đổi tên từ màn
 });
 
 // ---------------------------------------------------------------- #267 một máy nhiều Con (docs/API.md mục #267)
-await kichBan("#267 Máy trong nhà: máy chung «2 bé · đang dùng: Bill», máy riêng «Máy riêng», sao = phút; lọc theo bé", async () => {
+await kichBan("#267 Máy trong nhà: máy chung «2 bé · Bill đang dùng từ 14:05», máy riêng «Máy riêng», sao = phút; lọc theo bé", async () => {
   kb = { ...kb, ...MAY_CHUNG };
   await di("/may");
   xet(await doi("Máy cả nhà"), "hiện máy chung «Máy cả nhà»");
-  xet(await doi("2 bé · đang dùng: Bill"), "máy chung: 2 bé + bé đang dùng");
+  xet(await doi("2 bé · Bill đang dùng từ 14:05"), "máy chung: 2 bé + bé đang dùng từ giờ vào (#1005, giờ nhà)");
   xet(await doi("Máy riêng"), "máy riêng có nhãn «Máy riêng»");
   xet(await doi("Roblox từ "), "app đang mở trên máy chung (từ giờ bé vào máy)");
   xet(await doi("còn 25 sao"), "sao bé đang dùng (#903: danh sách chỉ nói sao; phút chơi được ở trang máy)");
@@ -2362,6 +2363,25 @@ await kichBan("#267 Máy cả nhà: công tắc bỏ gán Bảo Anh ⇒ may/m4/c
   xet(await doi("Bảo Anh không còn dùng Máy cả nhà"), "báo đã bỏ + Hoàn tác");
   await bam("Hoàn tác");
   xet(await choGoi((x) => x.d === "may/m4/con/c1/gan"), "Hoàn tác ⇒ gán lại");
+});
+
+await kichBan("#1005 Máy chung: «Bill đang dùng từ 14:05» + «Tự đăng xuất khi không dùng · 10 phút» ⇒ chọn 15 ⇒ POST may/m4/tu-dang-xuat; máy riêng không có", async () => {
+  kb = { ...kb, ...MAY_CHUNG };
+  await di("/may/m4");
+  xet(await doi("Bill đang dùng từ 14:05"), "thẻ sân: bé đang dùng từ giờ vào");
+  xet(await doi("Tự đăng xuất khi không dùng · 10 phút"), "trang máy: dòng cài đặt tự đăng xuất (mặc định 10)");
+  await di("/may/m4/chi-tiet");
+  xet(await doi("Bill đang dùng từ 14:05"), "chi tiết: bé đang dùng từ giờ vào");
+  xet(await doi("Tự đăng xuất khi không dùng · 10 phút"), "chi tiết: dòng cài đặt tự đăng xuất");
+  await bam("Tự đăng xuất khi không dùng · 10 phút");
+  xet(await doi("khoá máy cũng đăng xuất"), "bảng chọn có chữ phụ giải thích");
+  nhatKy.length = 0;
+  xet(await bam("15 phút"), "chọn 15 phút");
+  xet(await choGoi((x) => x.d === "may/m4/tu-dang-xuat" && x.m === "POST" && x.body?.phut === 15), "gửi phut 15");
+  xet(await doi("Máy tự đăng xuất sau 15 phút không dùng"), "báo đã đổi");
+  await di("/may/m1");
+  await doi("Cài đặt");
+  xet(!((await chu()) ?? "").includes("Tự đăng xuất khi không dùng"), "máy riêng: không có dòng tự đăng xuất");
 });
 
 await kichBan("#267 Máy này ai dùng?: bỏ Bảo Anh ⇒ «Lưu · máy riêng của Bill» ⇒ POST may/m4/con {ds:[c2]}; iPad: bé khác «Không thêm được»", async () => {

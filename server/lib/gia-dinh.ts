@@ -32,6 +32,8 @@ export type May = {
   con_dang_dung?: string | null; dang_nhap_luc?: Date | null; ba_me_den?: Date | null; ba_me_tu?: Date | null;
   /** 14/11 «Khoá riêng máy này» (lib/khoa-may.ts): {khoa_ngay, khoa_den} như children.cau_hinh — gộp vào Policy.khoaNgay. */
   khoa_may?: Record<string, unknown> | null;
+  /** #1005 (SCHEMA_APP_WEB): máy chung tự đăng xuất bé sau N phút không dùng — null = mặc định 10, 0 = tắt (lib/tu-dang-xuat.ts). */
+  tu_dang_xuat_phut?: number | null;
 };
 
 /** Nhí (6–10) / Teen (11–16) đề xuất theo tuổi (FR-01.02); không rõ tuổi ⇒ Nhí. */
