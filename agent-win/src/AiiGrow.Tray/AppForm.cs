@@ -442,6 +442,7 @@ internal sealed class AppForm : Form
     private void Render()
     {
         // #308: dựng lại TRONG lúc tắt vẽ — trước đây vùng nội dung trắng xoá rồi hiện lại từng thẻ (video máy Con: chớp mỗi lần số phút / dữ liệu đổi)
+        using var giuPhim = UI.GiuPhimHop(this);   // #996: dựng lại lúc hộp «Xin thêm app / web»… đang mở ⇒ bàn phím ở lại hộp (Dispose sau khi bật vẽ lại)
         using var veMotLan = KhongNhay.DungVe(_main);
         _dauDaVe = DauDuLieu();
         _banDo = false;

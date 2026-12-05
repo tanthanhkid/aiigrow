@@ -105,6 +105,21 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         VeXin();
     }
 
+    /// <summary>#996: Esc đóng hộp (như nút ✕) — lời xin đã gửi vẫn được khay theo dõi (<see cref="DonDep"/>).</summary>
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == Keys.Escape) { Close(); return true; }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
+
+    /// <summary>#996: mở hộp là bàn phím vào hộp ngay — hộp mở từ menu khay / bóng báo / sau một lần app Con dựng lại có thể hiện mà chưa được kích hoạt.</summary>
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        if (!ReferenceEquals(ActiveForm, this)) Activate();
+        FocusHop.ChonLai(this);
+    }
+
     private void DonDep()
     {
         if (_idLuu != null) DangTheoDoi.Remove(_idLuu);   // đóng hộp khi còn chờ: tệp giữ, khay tự hỏi tiếp (#727)

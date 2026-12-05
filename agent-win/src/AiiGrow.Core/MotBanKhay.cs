@@ -170,3 +170,16 @@ public static class GiuTrenCung
     /// <summary>Chỉ đặt TopMost khi đổi (đặt lại cùng giá trị vẫn gọi SetWindowPos ⇒ sắp lại thứ tự cửa sổ).</summary>
     public static bool CanDatTopMost(bool dangTopMost, bool muon) => dangTopMost != muon;
 }
+
+/// <summary>
+/// #996 (test 0.2.52 «gõ phím trong hộp Xin thêm app / web vẫn vào cửa sổ chính phía sau»): app Con dựng lại nội dung (số phút đổi, tải lại 60 giây,
+/// tin mới) lúc một hộp của khay đang giữ bàn phím. WinForms gỡ control đang là ActiveControl của app (vd nút «Xin thêm app / web» vừa bấm) thì tự
+/// SetFocus control kế tiếp của app ⇒ Windows kích hoạt lại cửa sổ app, hộp mất bàn phím dù vẫn nằm trên. Dựng xong trả bàn phím về hộp cũ.
+/// </summary>
+public static class GiuPhimHop
+{
+    /// <param name="coHopTruoc">Lúc bắt đầu dựng, một cửa sổ KHÁC của khay (không phải cửa sổ đang dựng) đang hoạt động.</param>
+    /// <param name="hopConMo">Cửa sổ đó còn mở và còn hiện sau khi dựng.</param>
+    /// <param name="hopVanHoatDong">Sau khi dựng, cửa sổ đó vẫn đang hoạt động (không bị giành).</param>
+    public static bool CanTraLai(bool coHopTruoc, bool hopConMo, bool hopVanHoatDong) => coHopTruoc && hopConMo && !hopVanHoatDong;
+}

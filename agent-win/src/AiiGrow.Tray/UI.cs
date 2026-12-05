@@ -172,6 +172,28 @@ internal static class UI
         catch { return false; }
     }
 
+    /// <summary>#996: dựng lại control của <paramref name="f"/> mà không giành bàn phím của hộp khác đang mở — using (UI.GiuPhimHop(this)) { …gỡ / thêm control… }.
+    /// Xem <see cref="AiiGrow.Core.GiuPhimHop"/>.</summary>
+    public static IDisposable GiuPhimHop(Form f) => new GiuPhim(f);
+
+    private sealed class GiuPhim : IDisposable
+    {
+        private readonly Form? _hop;
+
+        public GiuPhim(Form f)
+        {
+            var a = Form.ActiveForm;
+            if (a != null && !ReferenceEquals(a, f)) _hop = a;
+        }
+
+        public void Dispose()
+        {
+            var h = _hop;
+            if (!AiiGrow.Core.GiuPhimHop.CanTraLai(h != null, h is { IsDisposed: false, Visible: true }, ReferenceEquals(Form.ActiveForm, h))) return;
+            try { h!.Activate(); } catch { }
+        }
+    }
+
     /// <summary>Con đang toàn màn hình / game D3D / trình chiếu / app đặt chế độ không làm phiền (Zoom, Teams…) ⇒ đừng bật cửa sổ đè lên.
     /// QUNS: 1 không có người, 2 bận (toàn màn hình), 3 D3D, 4 trình chiếu, 5 nhận thông báo, 6 giờ yên lặng sau cài, 7 app Store toàn màn hình.</summary>
     public static bool DangBanToanManHinh()
