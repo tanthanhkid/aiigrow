@@ -153,6 +153,9 @@ internal sealed class ChipClay : Control
     {
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer
                  | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
+        // #996: chip chỉ để xem — không nhận focus (trước đây Tab dừng ở chip vô hình, bé bấm Tab mãi không tới nút «Xin lại»)
+        SetStyle(ControlStyles.Selectable, false);
+        TabStop = false;
         BackColor = Color.Transparent;
         Text = chu; Hinh = hinh; ChamCho = chamCho;
         MauNen = nen; ForeColor = mauChu; Kim = kim;

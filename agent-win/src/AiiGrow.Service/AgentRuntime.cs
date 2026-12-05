@@ -74,6 +74,11 @@ public sealed class AgentRuntime
     /// <summary>0.2.6: tăng khi luật web trong hive của Con đổi/gỡ — khay thấy đổi thì làm mới chính sách trình duyệt trong phiên Con.</summary>
     public int WebRev => Volatile.Read(ref _webRev);
     public void WebDaDoi() => Interlocked.Increment(ref _webRev);
+    private int _baMeDoiRev;
+    /// <summary>#996: tăng mỗi lần kênh «chờ thay đổi» (ChoThayDoiWorker) báo Ba Mẹ vừa ghi gì đó — khay thấy đổi thì hỏi tin của Con ngay
+    /// (quà trao / huỷ, duyệt nhiệm vụ…) thay vì chờ nhịp 30 giây.</summary>
+    public int BaMeDoiRev => Volatile.Read(ref _baMeDoiRev);
+    public void BaMeVuaDoi() => Interlocked.Increment(ref _baMeDoiRev);
     /// <summary>#822: danh sách web chặn / cho phép luật đang áp (WebGuardWorker đặt mỗi vòng; null = không áp luật web) — khay báo bé khi Ba Mẹ thêm web.</summary>
     public volatile IReadOnlyList<string>? WebChanDangAp, WebChoDangAp;
     /// <summary>#741: luật web đang áp là «Theo danh sách» (chi_cho_phep: trình duyệt chặn «*» trừ WebCho + máy chủ) và tên máy chủ AiiGrow được cho.</summary>
@@ -897,7 +902,7 @@ public sealed class AgentRuntime
             var s = new TrayState
             {
                 Paired = Config?.Paired == true, Offline = _offline, CheDo = _cheDo, MoCoi = MoCoi.La(Config, now),
-                OfflineSince = _offlineSince, LastSyncAt = _lastSyncAt, TokenRejected = TokenInvalid, WebRev = WebRev,
+                OfflineSince = _offlineSince, LastSyncAt = _lastSyncAt, TokenRejected = TokenInvalid, WebRev = WebRev, BaMeDoiRev = BaMeDoiRev,
                 WebChan = WebChanDangAp?.ToList(), WebCho = WebChoDangAp?.ToList(),
                 XinChoMang = Config?.XinCho.Items.Count ?? 0,
                 XinBo = Config?.XinBo.ConHan(now) ?? new(),

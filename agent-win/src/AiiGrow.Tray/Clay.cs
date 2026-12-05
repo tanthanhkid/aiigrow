@@ -595,6 +595,25 @@ internal enum KieuClay
     Lom,
 }
 
+/// <summary>#996: focus tới bằng bàn phím (Tab / mũi tên đang được nhấn) ⇒ nút / ô chọn vẽ viền focus kể cả khi Windows đang ẩn dấu focus
+/// (hộp mở bằng chuột: ShowFocusCues = false tới khi bé bấm Alt) — bé bấm Tab thấy ngay mình đang ở nút nào. Focus đặt sẵn lúc mở hộp không vẽ.</summary>
+internal static class VienPhim
+{
+    [DllImport("user32.dll")] private static extern short GetKeyState(int vk);
+
+    public static bool TuBanPhim()
+    {
+        try
+        {
+            foreach (var k in new[] { Keys.Tab, Keys.Left, Keys.Right, Keys.Up, Keys.Down })
+                if (GetKeyState((int)k) < 0) return true;
+        }
+        catch (DllNotFoundException) { }
+        catch (EntryPointNotFoundException) { }
+        return false;
+    }
+}
+
 /// <summary>Phần vẽ chung cho ClayButton / ClayRadio.</summary>
 internal static class VeNut
 {
@@ -735,8 +754,9 @@ internal class ClayButton : Button
     protected override void OnMouseUp(MouseEventArgs e) { if (e.Button == MouseButtons.Left && _nn.DangNhan) _nn.Tha(); base.OnMouseUp(e); }
     protected override void OnKeyUp(KeyEventArgs e) { if (e.KeyCode is Keys.Space or Keys.Enter) _nn.LuotMen(); base.OnKeyUp(e); }
     protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
-    protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
-    protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+    protected override void OnGotFocus(EventArgs e) { _phim = VienPhim.TuBanPhim(); Invalidate(); base.OnGotFocus(e); }
+    protected override void OnLostFocus(EventArgs e) { _phim = false; Invalidate(); base.OnLostFocus(e); }
+    private bool _phim;
 
     protected override void OnPaintBackground(PaintEventArgs e) => _nen.Ve(e);
 
@@ -745,7 +765,7 @@ internal class ClayButton : Button
         // ButtonBase đặt ControlStyles.Opaque ⇒ WinForms KHÔNG gọi OnPaintBackground; bộ đệm đôi dùng chung còn ảnh của control vẽ trước
         // (100%: chữ ma của nút khác quanh góc bo; 150%: đen). Gốc lỗi 25/10 ⇒ tự vẽ nền ngay đầu OnPaint.
         _nen.Ve(e);
-        VeNut.Ve(this, e, _nn, _hover, _kieu, BoGoc, ShowFocusCues, _laChinh);
+        VeNut.Ve(this, e, _nn, _hover, _kieu, BoGoc, ShowFocusCues || _phim, _laChinh);
     }
 
     protected override void Dispose(bool disposing)
@@ -780,15 +800,46 @@ internal class ClayRadio : RadioButton
     protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left && Enabled) _nn.Ep(); base.OnMouseDown(e); }
     protected override void OnMouseUp(MouseEventArgs e) { if (e.Button == MouseButtons.Left && _nn.DangNhan) _nn.Tha(); base.OnMouseUp(e); }
     protected override void OnCheckedChanged(EventArgs e) { Invalidate(); base.OnCheckedChanged(e); }
-    protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
-    protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+    protected override void OnGotFocus(EventArgs e) { _phim = VienPhim.TuBanPhim(); Invalidate(); base.OnGotFocus(e); }
+    protected override void OnLostFocus(EventArgs e) { _phim = false; Invalidate(); base.OnLostFocus(e); }
+    private bool _phim;
+
+    /// <summary>#996: lưới chọn (app trên máy): MỌI ô là một điểm dừng Tab (RadioButton của WinForms chỉ để ô đang chọn nhận Tab — bé không biết
+    /// dùng phím mũi tên) và Enter / Space chọn ô đang có focus.</summary>
+    [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    public bool MoiODungTab
+    {
+        get => _moiO;
+        set { _moiO = value; if (value) TabStop = true; }
+    }
+    private bool _moiO;
+
+    protected override void OnTabStopChanged(EventArgs e)
+    {
+        // RadioButton tự tắt TabStop của các ô chưa chọn (PerformAutoUpdates / WipeTabStops) ⇒ lưới chọn bật lại
+        if (_moiO && !TabStop) { TabStop = true; return; }
+        base.OnTabStopChanged(e);
+    }
+
+    protected override bool IsInputKey(Keys keyData) => (_moiO && (keyData & Keys.KeyCode) == Keys.Enter && (keyData & Keys.Modifiers) == Keys.None) || base.IsInputKey(keyData);
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (_moiO && e.KeyCode == Keys.Enter && e.Modifiers == Keys.None && Enabled)
+        {
+            e.Handled = true;
+            if (AutoCheck) Checked = true; else PerformClick();
+            return;
+        }
+        base.OnKeyDown(e);
+    }
 
     protected override void OnPaintBackground(PaintEventArgs e) => _nen.Ve(e);
 
     protected override void OnPaint(PaintEventArgs e)
     {
         _nen.Ve(e);   // RadioButton cũng là ButtonBase (Opaque) — xem ClayButton.OnPaint
-        VeNut.Ve(this, e, _nn, _hover, KieuClay.TuDong, 0, ShowFocusCues);
+        VeNut.Ve(this, e, _nn, _hover, KieuClay.TuDong, 0, ShowFocusCues || _phim);
     }
 
     protected override void Dispose(bool disposing)

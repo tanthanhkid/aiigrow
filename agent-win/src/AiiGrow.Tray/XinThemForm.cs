@@ -294,7 +294,9 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
             o.BackColor = o.Checked ? Clay.NgocSoft : UI.Card;
             o.ForeColor = o.Checked ? Clay.NgocInk : UI.Ink;
             var w = web;
-            o.CheckedChanged += (_, _) => { if (o.Checked && _theWeb != w) { _theWeb = w; BeginInvoke(VeChon); } };
+            // #996: đổi thẻ bằng bàn phím (mũi tên) ⇒ vẽ lại xong focus về đúng thẻ vừa chọn (thẻ web: ô địa chỉ nhận focus như cũ)
+            o.CheckedChanged += (_, _) => { if (o.Checked && _theWeb != w) { _theWeb = w; var coFocus = o.Focused; BeginInvoke(() => { VeChon(); if (coFocus && !w) _theDangChon?.Focus(); }); } };
+            if (o.Checked) _theDangChon = o;
             the.Controls.Add(o);
         }
         Flow.Controls.Add(the);
@@ -327,6 +329,9 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         Xong();
         if (_theWeb && IsHandleCreated) BeginInvoke(() => { if (!_diaChi.IsDisposed && _diaChi.Parent != null) _diaChi.Focus(); });
     }
+
+    /// <summary>#996: thẻ «App trên máy» / «Trang web» đang chọn của lần vẽ gần nhất.</summary>
+    private ClayRadio? _theDangChon;
 
     private Label Nhan(string chu)
     {
@@ -370,6 +375,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
                 Text = app.Ten, TextAlign = ContentAlignment.MiddleCenter, UseMnemonic = false, AutoEllipsis = true,
                 Checked = _appChon != null && string.Equals(app.Muc, _appChon.Muc, StringComparison.OrdinalIgnoreCase), Width = rongO, Height = cao, Font = UI.F(10.5f, FontStyle.Bold),
                 Margin = new Padding(0, 0, i % soCot == soCot - 1 ? 0 : gap, gap),   // cột cuối không lề phải ⇒ lưới vừa khít bề rộng
+                MoiODungTab = true,   // #996: mỗi ô app nhận Tab, Enter / Space chọn (trước đây chỉ chọn được bằng chuột)
             };
             o.BackColor = o.Checked ? Clay.NgocSoft : UI.Card;
             o.ForeColor = o.Checked ? Clay.NgocInk : UI.Ink;

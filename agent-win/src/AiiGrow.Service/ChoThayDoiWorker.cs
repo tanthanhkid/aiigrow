@@ -35,6 +35,7 @@ public sealed class ChoThayDoiWorker : BackgroundService
                 {
                     _log.LogInformation("Ba Mẹ vừa đổi gì đó (phiên bản {v}) — đồng bộ ngay", kq.PhienBan);
                     _rt.RequestSyncSoon();
+                    _rt.BaMeVuaDoi();   // #996: khay hỏi tin của Con ngay (hộp quà / huỷ quà tới trong vài giây)
                 }
                 ver = kq.PhienBan;
                 cho = ChoThayDoi.ChoLai(0, kq, DateTimeOffset.UtcNow - t0);

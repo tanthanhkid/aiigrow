@@ -35,7 +35,37 @@ internal abstract class HopKhayCoBan : Form
         foreach (Control c in Flow.Controls.Cast<Control>().ToList()) { Flow.Controls.Remove(c); c.Dispose(); }
     }
 
-    protected void Xong() => Flow.ResumeLayout(true);
+    protected void Xong()
+    {
+        Flow.ResumeLayout(true);
+        FocusHop.ChonLai(this);   // #996: vẽ lại màn (Đã gửi → Ba Mẹ trả lời…) làm mất focus ⇒ đặt lại cho Tab / Enter dùng được
+    }
+}
+
+/// <summary>
+/// #996 (test 05/12 «Tab không tới được nút Xin lại»): hộp vẽ lại cả màn (bỏ hết control cũ, kể cả control đang giữ focus) ⇒ cửa sổ không còn control
+/// nào giữ focus, phím Tab / Enter không đi đâu. Sau mỗi lần vẽ lại (cửa sổ đã hiện): focus cũ còn hợp lệ thì giữ; không thì đặt vào nút chính
+/// đang bấm được (vd «Xin lại»), không có nút chính thì control đầu tiên theo thứ tự Tab.
+/// </summary>
+internal static class FocusHop
+{
+    public static void ChonLai(Form f)
+    {
+        if (f.IsDisposed || !f.IsHandleCreated) return;
+        if (f.ActiveControl is { IsDisposed: false } a && f.Contains(a) && a.CanSelect) return;
+        var chinh = TatCa(f).OfType<ClayButton>().FirstOrDefault(b => b.LaChinh && b.Enabled && b.Visible && b.TabStop);
+        if (chinh != null) { f.ActiveControl = chinh; return; }
+        f.SelectNextControl(null, true, true, true, false);
+    }
+
+    private static IEnumerable<Control> TatCa(Control goc)
+    {
+        foreach (Control c in goc.Controls)
+        {
+            yield return c;
+            foreach (var con in TatCa(c)) yield return con;
+        }
+    }
 }
 
 /// <summary>Hộp báo một dòng (icon 3D + tiêu đề + câu phụ + nút Đóng) — dùng trên màn khoá thay bóng báo (bị ẩn khi màn khoá toàn màn hình).</summary>
