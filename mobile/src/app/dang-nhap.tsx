@@ -2,9 +2,10 @@
 // «Đăng nhập vào nhà mình», hoặc Google / Facebook (lib/dang-nhap-mxh.tsx — chưa bật thì ẩn cả hàng «hoặc»). «Cần giúp?» ⇒ chat AiiLab.
 // Sai 5 lần liền máy chủ tạm khoá 15 phút. Có lời mời chờ cho số này (loiMoi) + nhà còn trống ⇒ màn Lời mời (/moi/vao).
 import { useState } from "react";
-import { router, useLocalSearchParams } from "expo-router";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 import { bm } from "@/lib/api";
+import { usePhien } from "@/lib/phien";
 import { CanGiup, DauMan, LienKet, OLom, SanDangNhap, useOSo } from "@/lib/lan-dau";
 import { NutDangNhapMxh, useCoMxh, useVaoSau, type KetQuaVao } from "@/lib/dang-nhap-mxh";
 import { BaoLoi, Chu, M, Man, Nut, useHoanTac, useLam } from "@/lib/ui";
@@ -19,10 +20,14 @@ export default function DangNhap() {
   const co = useCoMxh();
   const nc = moi ? { moi } : {};
   const vaoSau = useVaoSau(nc);
+  // #996: đã có phiên Ba Mẹ mà mở /dang-nhap ⇒ về Hôm nay. Chỉ xét lúc mở màn (đăng nhập xong thì vao() tự chuyển đường, kể cả nhánh lời mời)
+  const { co: coPhien } = usePhien();
+  const [coLucMo] = useState(coPhien);
   const di = () => lam(async () => {
     // Có lời mời: chỉ rẽ sang màn Lời mời khi nhà của tài khoản này còn trống — luật chung ở lib/dang-nhap-mxh.tsx › useVaoSau
     await vaoSau(await bm.goi<KetQuaVao>("dang-nhap", { dinhDanh: dd, matKhau: mk }));
   });
+  if (coLucMo && !moi) return <Redirect href="/hom-nay" />;
   return (
     <Man noi={noi} dau={<DauMan ve="/chao" phai={<CanGiup />} />} dayStyle={{ paddingTop: 0, paddingBottom: 18 }} day={
       // bàn bm1-dang-nhap (sửa 19/11): nút «Đăng nhập vào nhà mình» vàng 58 + «hoặc» + Google / Facebook cao 54 ghim đáy (đáy cách 18, các hàng cách 12)

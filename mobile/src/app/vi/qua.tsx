@@ -57,12 +57,15 @@ function QuaCon({ c, coCon, dsCon, baMe, quyVoucher, doiCon, tabDau }: { c: Con 
   const [ten, setTen] = useState("");
   const [sao, setSao] = useState(100);
   const st = useSaoTu(1000);
-  const { lam, loi: loiLam, dangChay } = useLam();
+  const { lam, loi: loiLam } = useLam();
+  // #996: khung «Thêm quà» có lỗi riêng ⇒ lỗi máy chủ (quà trùng tên…) mất ngay khi Ba Mẹ sửa tên (như dòng lỗi trừ sao #964), không xoá lỗi khác của màn
+  const lt = useLam();
+  const doiTen = (t: string) => { lt.setLoi(null); setTen(t); };
   // tiêu đề theo bé đang chọn (#660); vào không kèm bé mà nhà có nhiều bé ⇒ không gán đại cho bé đầu
   const tieu = c && (coCon || dsCon.length < 2) ? `Quà của ${c.ten}` : TIEU;
   if (!q.d) return <Man lui={{ chu: "", bam: ve }} tieu={tieu}><ChoTai loi={q.loi} matMang={q.matMang} tai={q.tai} /></Man>;
   const nha = quaNha(q.d.qua, q.d.voucher.map((m) => m.ma));
-  const themQua = () => lam(async () => {
+  const themQua = () => lt.lam(async () => {
     const t = ten.trim();
     await bm.goi("qua", { ten: t, loai: "qua", sao: st.dung(sao), ...(conId ? { apCho: [conId] } : {}) });
     setTen(""); st.xoa();
@@ -84,6 +87,8 @@ function QuaCon({ c, coCon, dsCon, baMe, quyVoucher, doiCon, tabDau }: { c: Con 
     <Man lui={{ chu: "", bam: ve }} tieu={tieu} tai={q.tai} noi={noi} day={<Nut chu="Về Việc & quà" rong bam={() => router.replace("/diem-qua" as never)} />}>
       {/* #492 Bàn them-473f52w6: tab «Tất cả / Ba Mẹ mua / Quà nhà»; bỏ hàng chọn bé và thẻ xin vay (lời xin chỉ hiện ở Trang chủ + Thông báo) */}
       <ChonMot ds={[{ gia: "tat" as const, chu: "Tất cả" }, { gia: "voucher" as const, chu: "Ba Mẹ mua" }, { gia: "nha" as const, chu: "Quà nhà" }]} gia={tab} doi={setTab} />
+      {/* lỗi «Mua thêm» (useLam chung của màn) — luôn thấy, không nằm trong khung Thêm quà */}
+      <BaoLoi loi={loiLam} />
 
       {tab !== "nha" ? (
         <>
@@ -139,14 +144,14 @@ function QuaCon({ c, coCon, dsCon, baMe, quyVoucher, doiCon, tabDau }: { c: Con 
                 <Chu kieu="rat" co={14} style={{ paddingHorizontal: 4 }}>Quà con muốn</Chu>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                   <View style={[{ width: 52, height: 52, borderRadius: 18, backgroundColor: M.the, alignItems: "center", justifyContent: "center" }, KHOI.nho]}><Icon3D ten="qua" co={30} /></View>
-                  <TextInput value={ten} onChangeText={setTen} placeholder="Ví dụ: Đi ăn kem" placeholderTextColor={M.chu3} maxLength={60} accessibilityLabel="Quà con muốn"
+                  <TextInput value={ten} onChangeText={doiTen} placeholder="Ví dụ: Đi ăn kem" placeholderTextColor={M.chu3} maxLength={60} accessibilityLabel="Quà con muốn"
                     style={{ flex: 1, minHeight: 50, borderRadius: 25, paddingHorizontal: 18, backgroundColor: M.xamSoft, boxShadow: BONG.lom, fontFamily: F.dam7, fontSize: 16, color: M.chu }} />
                 </View>
-                <Chips ds={GOI_Y.filter((x) => !(q.d?.qua ?? []).some((y) => y.bat && khoaTenQua(y.ten) === khoaTenQua(x))).map((x) => ({ gia: x, chu: x }))} chon={GOI_Y.includes(ten.trim()) ? [ten.trim()] : []} doi={setTen} />
+                <Chips ds={GOI_Y.filter((x) => !(q.d?.qua ?? []).some((y) => y.bat && khoaTenQua(y.ten) === khoaTenQua(x))).map((x) => ({ gia: x, chu: x }))} chon={GOI_Y.includes(ten.trim()) ? [ten.trim()] : []} doi={doiTen} />
                 <Chu kieu="rat" co={14} style={{ paddingHorizontal: 4, marginTop: 4 }}>Con đổi bằng</Chu>
                 <ChonSao muc={SO_SAO} gia={sao} doi={setSao} st={st} />
-                <BaoLoi loi={loiLam} />
-                <Nut chu="Thêm quà" ic="cong" ic3d loai="vien" rong dangChay={dangChay} tat={!ten.trim() || !conId || st.loi} bam={themQua} />
+                <BaoLoi loi={lt.loi} />
+                <Nut chu="Thêm quà" ic="cong" ic3d loai="vien" rong dangChay={lt.dangChay} tat={!ten.trim() || !conId || st.loi} bam={themQua} />
               </View>
             </The>
           ) : <Chu co={13} mau={M.chu3}>{CAU_TRONG_GIUP}</Chu>}

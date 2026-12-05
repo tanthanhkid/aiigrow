@@ -46,7 +46,7 @@ export default function SuaQua() {
   const [apCho, setApCho] = useState<string[] | null>(null);
   const [xoa, setXoa] = useState(false);
   const st = useSaoTu(1000);
-  const { lam, loi: loiLam, dangChay } = useLam();
+  const { lam, loi: loiLam, dangChay, setLoi } = useLam();
   const tieu = id ? "Sửa quà" : "Tự đặt quà riêng";
   if (!d) return <Man lui={{ chu: "" }} tieu={tieu}><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const q = d.q;
@@ -100,7 +100,7 @@ export default function SuaQua() {
         {/* thiết kế 79kgpij8: «Xoá quà này» là nút chữ đỏ */}
         {q ? <Pressable onPress={() => setXoa(true)} accessibilityRole="button" style={({ pressed }) => [{ minHeight: 44, alignItems: "center", justifyContent: "center" }, pressed && { opacity: 0.6 }]}>
           <Chu kieu="rat" co={15} mau={M.huy}>Xoá quà này</Chu></Pressable> : null}</>}>
-      <ONhap nhan="Tên quà" value={t} onChangeText={setTen} placeholder="Đi ăn kem" maxLength={60} loi={trung ? `Đã có quà «${trung.ten}» — đặt tên khác nhé` : null} />
+      <ONhap nhan="Tên quà" value={t} onChangeText={(v) => { setLoi(null); setTen(v); }} placeholder="Đi ăn kem" maxLength={60} loi={trung ? `Đã có quà «${trung.ten}» — đặt tên khác nhé` : null} />
 
       <View style={{ gap: 8 }}>
         <Chu kieu="rat" co={14} style={{ paddingHorizontal: 4 }}>Hình quà</Chu>

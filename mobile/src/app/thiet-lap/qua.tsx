@@ -4,7 +4,7 @@
 //  · Nút cuối ghi tổng: «Xong, thêm N quà · trả X đ». Quà nhà chọn ≥1 ⇒ POST qua/thu-vien {mau, con} (vào kho của con); quà Ba Mẹ mua có số lượng thật (#502): «Đang có: N» lấy từ máy chủ,
 //    +/− đổi số ⇒ POST qua/thu-vien {mau, soLuong:{mã: N}, con}; quà TRẢ TIỀN mua thêm (chưa có cổng thanh toán) ⇒ bảng «Mua quà qua AiiGrow» rồi đi tiếp. «Để sau, chọn quà sau» ⇒ Chơi bằng sao.
 // 7 quà mặc định (N12) máy chủ đã gieo khi tạo Con (qua-bang-gia › gieoQuaMacDinh) — màn này không bỏ chúng.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { router } from "expo-router";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { bm } from "@/lib/api";
@@ -38,6 +38,7 @@ export default function ObQua() {
   const [hoi, setHoi] = useState(false);
   const { guiCham, noi } = useHoanTac();            // xoá quà đã điền: hoàn tác 8 giây trước khi gửi máy chủ
   const { lam, loi, dangChay, setLoi } = useLam();
+  const lt = useLam();      // #996: khung «Thêm quà nhà» có lỗi riêng (mất khi sửa tên); «Xong» vẫn chờ khi đang thêm
   const { d, loi: loiTai, matMang, tai } = useTai(async () => {
     const [tv, q] = await Promise.all([bm.goi<{ nhom: NhomThuVien[] }>(`qua/thu-vien${con ? `?con=${encodeURIComponent(con)}` : ""}`),
       bm.goi<{ ds: Qua[] }>(`qua${con ? `?con=${encodeURIComponent(con)}` : ""}`)]);
@@ -69,7 +70,7 @@ export default function ObQua() {
   const cauNut = tongQua ? `Xong, thêm ${tongQua} quà${tongTien ? ` · trả ${dong(tongTien)}` : ""}` : "Xong, sang chơi bằng sao";
   return (
     <Man dau={<DauMan ve="/thiet-lap/mau" phai={<ThanhBuoc5 dang={3} />} />} noi={noi}
-      day={<><BaoLoi loi={loi} /><Nut chu={cauNut} rong dangChay={dangChay} bam={tongQua ? xong : sang} /><LienKet chu="Để sau, chọn quà sau" bam={sang} /></>}>
+      day={<><BaoLoi loi={loi} /><Nut chu={cauNut} rong dangChay={dangChay || lt.dangChay} bam={tongQua ? xong : sang} /><LienKet chu="Để sau, chọn quà sau" bam={() => { if (!dangChay && !lt.dangChay) sang(); }} /></>}>
       <Text accessibilityRole="header" style={{ fontFamily: F.tieu, fontSize: 24, lineHeight: 30, letterSpacing: -0.5, color: M.chu, marginLeft: 4 }}>Quà của {ten}</Text>
       <TabQua dang={tab} doi={setTab} />
       {!d ? <ChoTai loi={loiTai} matMang={matMang} tai={tai} /> : (
@@ -82,7 +83,7 @@ export default function ObQua() {
               </TheDs>
             </Nhom>
           ) : null}
-          {tab === "qua_nha" ? <ThemQuaNha con={con} lam={lam} setLoi={setLoi} dangChay={dangChay} tai={tai} daCo={d?.daCo ?? []} /> : null}
+          {tab === "qua_nha" ? <ThemQuaNha con={con} tai={tai} daCo={d?.daCo ?? []} lt={lt} ban={dangChay} xoaLoiMan={() => setLoi(null)} /> : null}
           {tab !== "ba_me_mua" ? (
             <Nhom ic="nha" chu="Quà nhà" phu={tab === "qua_nha" ? `${dsNha.length + d.rieng.filter((q) => !daXoa.includes(q.id)).length} quà` : "không tốn tiền"}>
               <TheDs le>
@@ -138,21 +139,25 @@ function Nhom({ ic, chu, phu, children }: { ic: "the_qua" | "nha"; chu: string; 
 }
 
 /** Khung «Thêm quà nhà» (them-u60j9p7w): ô tên, 4 gợi ý, 4 mốc sao, nút ＋ vàng kim. */
-function ThemQuaNha({ con, lam, setLoi, dangChay, tai, daCo }: { con?: string; lam: (f: () => Promise<unknown>) => void; setLoi: (s: string | null) => void; dangChay: boolean; tai: () => unknown; daCo: string[] }) {
+function ThemQuaNha({ con, tai, daCo, lt, ban, xoaLoiMan }: { con?: string; tai: () => unknown; daCo: string[]; lt: ReturnType<typeof useLam>;
+  /** màn đang gửi «Xong» ⇒ khoá ＋ */ ban: boolean; xoaLoiMan: () => void }) {
+  // #996: lỗi riêng của khung (quà trùng tên…) hiện ngay dưới khung, mất khi sửa tên / rời tab; không đụng lỗi khác của màn
+  const { lam, loi, dangChay, setLoi } = lt;
+  useEffect(() => () => setLoi(null), [setLoi]);
   const [ten, setTen] = useState("");
   const [sao, setSao] = useState(100);
   const [nhap, setNhap] = useState(false);
   const [chuSao, setChuSao] = useState("");
   const ngoai = !SAO.includes(sao);
   const xongSao = () => { const n = docSoNguyen(chuSao) ?? 0; if (Number.isNaN(n)) return; if (n > 0) setSao(Math.min(n, 999)); setNhap(false); setChuSao(""); };
-  const them = () => lam(async () => {
+  const them = () => { if (!ban) lam(async () => {
     const t = ten.trim();
     if ([...t].length < 2) throw new Error("Điền tên quà con muốn.");
-    setLoi(null);
+    xoaLoiMan();
     await bm.goi("qua", { ten: t, sao, loai: t === "Đồ chơi nhỏ" ? "qua" : "dac_quyen", ...(con ? { apCho: [con] } : {}) });
     setTen("");
     await tai();
-  });
+  }); };
   const chip = (on: boolean) => ({ minHeight: 44, borderRadius: 22, paddingHorizontal: 18, alignItems: "center" as const, justifyContent: "center" as const, flexDirection: "row" as const, gap: 4,
     backgroundColor: on ? M.chinh : M.the, boxShadow: on ? BONG.ngoc : BONG.nho });
   return (
@@ -162,12 +167,12 @@ function ThemQuaNha({ con, lam, setLoi, dangChay, tai, daCo }: { con?: string; l
       </View>
       <View style={{ borderRadius: 24, backgroundColor: M.the, padding: 16, gap: 10, ...KHOI.the }}>
         <View style={{ minHeight: 52, borderRadius: 26, backgroundColor: M.xamSoft, boxShadow: BONG.lom, justifyContent: "center", paddingHorizontal: 18 }}>
-          <TextInput value={ten} onChangeText={setTen} placeholder="Quà con muốn, ví dụ: Đi bơi cuối tuần" placeholderTextColor={M.chu3} maxLength={60} accessibilityLabel="Quà con muốn"
+          <TextInput value={ten} onChangeText={(t) => { setLoi(null); setTen(t); }} placeholder="Quà con muốn, ví dụ: Đi bơi cuối tuần" placeholderTextColor={M.chu3} maxLength={60} accessibilityLabel="Quà con muốn"
             style={{ fontFamily: F.dam, fontSize: 15.5, color: M.chu, paddingVertical: 10, outlineStyle: "none" } as never} />
         </View>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {/* #964: gợi ý trùng tên quà đã có (máy chủ chặn trùng) thì ẩn */}
-          {GOI_Y.filter((g) => !daCo.includes(khoaTenQua(g))).map((g) => <Pressable key={g} onPress={() => setTen(g)} accessibilityRole="button" style={chip(false)}><Chu kieu="rat" co={14}>{g}</Chu></Pressable>)}
+          {GOI_Y.filter((g) => !daCo.includes(khoaTenQua(g))).map((g) => <Pressable key={g} onPress={() => { setLoi(null); setTen(g); }} accessibilityRole="button" style={chip(false)}><Chu kieu="rat" co={14}>{g}</Chu></Pressable>)}
         </View>
         {/* Bàn them-u60j9p7w: 4 chip sao + ＋ vàng cùng hàng; «Tự chọn…» chip rộng ngay dưới (nhập số sao) */}
         <View style={{ flexDirection: "row", gap: 4, alignItems: "center" }} accessibilityRole="radiogroup">
@@ -177,7 +182,7 @@ function ThemQuaNha({ con, lam, setLoi, dangChay, tai, daCo }: { con?: string; l
               <IconNet ten="sao" co={11} mau={M.diem} /><Chu kieu="rat" co={12.5} mau={sao === s ? M.diem : M.chu} so>{s}</Chu>
             </Pressable>
           ))}
-          <Pressable onPress={them} disabled={dangChay || !ten.trim()} accessibilityRole="button" accessibilityLabel="Thêm quà nhà"
+          <Pressable onPress={them} disabled={dangChay || ban || !ten.trim()} accessibilityRole="button" accessibilityLabel="Thêm quà nhà"
             style={{ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: M.diem, overflow: "hidden", boxShadow: BONG.vang, opacity: ten.trim() ? 1 : 0.5 }}>
             <LopMen men={MEN.vang} bo={20} /><IconNet ten="cong" co={20} mau={M.chinh} />
           </Pressable>
@@ -194,6 +199,7 @@ function ThemQuaNha({ con, lam, setLoi, dangChay, tai, daCo }: { con?: string; l
             <Nut chu="Chọn" nho bam={xongSao} tat={!((docSoNguyen(chuSao) ?? 0) > 0)} />
           </View>
         ) : null}
+        <BaoLoi loi={loi} />
       </View>
     </View>
   );

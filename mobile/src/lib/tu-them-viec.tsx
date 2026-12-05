@@ -3,7 +3,7 @@
 // #302: «Nằm trong mục» có chip «+ Khác» (Ba Mẹ gõ tên mục mới — lưu tasks.bo = «khac:<tên>»), «Con nhận» có ô tự nhập số sao (1–1000);
 // ghi chú «Con nộp xong, Ba Mẹ nhận thông báo…» ⇒ «Thêm vào mục đã chọn» = POST nhiem-vu {…, bo: mục, giao_cho: id[]}. Nhà > 1 con ⇒ «Áp cho» (N9).
 // Dùng ở bảng trượt của app/giao-nv/index.tsx, app/thiet-lap/mau.tsx (Lần đầu) và màn dự phòng app/giao-nv/tu-dat.tsx.
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { bm, LoiApi, type GiaDinh } from "./api";
 import { BONG } from "./clay";
@@ -36,8 +36,10 @@ const LAP: { gia: string; chu: string }[] = [{ gia: "hang_ngay", chu: "Mỗi ng�
 
 const Nhan = ({ chu }: { chu: string }) => <MucTieu chu={chu} />;
 
-export function FormTuThem({ dsCon, con, mucSan, xong, nhanNut = "Thêm vào mục đã chọn" }: { dsCon: GiaDinh["con"]; con?: string; mucSan?: string;
-  /** đã tạo việc: tên việc + tên các con được giao */ xong: (ten: string, tenCon: string) => void; nhanNut?: string }) {
+export function FormTuThem({ dsCon, con, mucSan, xong, nhanNut = "Thêm vào mục đã chọn", veDay }: { dsCon: GiaDinh["con"]; con?: string; mucSan?: string;
+  /** đã tạo việc: tên việc + tên các con được giao */ xong: (ten: string, tenCon: string) => void; nhanNut?: string;
+  /** #996: màn riêng (giao-nv/tu-dat) ⇒ khối lỗi + nút đưa ra `day` của Man (dính đáy như các màn khác); không có ⇒ nút nằm cuối form (bảng trượt) */
+  veDay?: (day: ReactNode, than: ReactNode) => ReactElement }) {
   const [ten, setTen] = useState("");
   const [hinh, setHinh] = useState("choi");
   const [muc, setMuc] = useState<Muc>(MUC.some((x) => x.gia === mucSan) ? (mucSan as Muc) : "giup_ba_me");
@@ -73,7 +75,14 @@ export function FormTuThem({ dsCon, con, mucSan, xong, nhanNut = "Thêm vào m�
       xong(ten.trim(), dsCon.filter((c) => giao.includes(c.id)).map((c) => c.ten).join(", "));
     }).finally(() => { dangGui.current = false; });
   };
-  return (
+  const day = (
+    <>
+      <BaoLoi loi={loiLam} />
+      {trung ? <Chu kieu="dam" co={13.5} mau={M.loi} style={{ marginHorizontal: 4 }}>{trung}. Muốn thêm một việc nữa thì bấm «Vẫn thêm», hoặc đổi tên.</Chu> : null}
+      <Nut chu={trung ? "Vẫn thêm việc này" : daLuu ? "Đã thêm" : nhanNut} rong dangChay={dangChay} tat={!duDieuKien || daLuu} bam={() => them(!!trung)} />
+    </>
+  );
+  const than = (
     <View style={{ gap: 10 }}>
       <Nhan chu="Con sẽ làm gì?" />
       <TextInput value={ten} onChangeText={(t) => { setTen(t); setTrung(null); }} placeholder="Ví dụ: Tưới cây" placeholderTextColor={M.chu3} maxLength={90} accessibilityLabel="Con sẽ làm gì?"
@@ -135,9 +144,8 @@ export function FormTuThem({ dsCon, con, mucSan, xong, nhanNut = "Thêm vào m�
         <Icon3D ten="chuong" co={22} />
         <Chu kieu="dam" co={13} mau={M.chu2} style={{ flex: 1 }}>Con nộp xong, Ba Mẹ nhận thông báo. Ba Mẹ duyệt thì con mới nhận sao.</Chu>
       </View>
-      <BaoLoi loi={loiLam} />
-      {trung ? <Chu kieu="dam" co={13.5} mau={M.loi} style={{ marginHorizontal: 4 }}>{trung}. Muốn thêm một việc nữa thì bấm «Vẫn thêm», hoặc đổi tên.</Chu> : null}
-      <Nut chu={trung ? "Vẫn thêm việc này" : daLuu ? "Đã thêm" : nhanNut} rong dangChay={dangChay} tat={!duDieuKien || daLuu} bam={() => them(!!trung)} />
+      {veDay ? null : day}
     </View>
   );
+  return veDay ? veDay(day, than) : than;
 }
