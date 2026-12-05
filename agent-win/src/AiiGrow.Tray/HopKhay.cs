@@ -35,10 +35,13 @@ internal abstract class HopKhayCoBan : Form
         foreach (Control c in Flow.Controls.Cast<Control>().ToList()) { Flow.Controls.Remove(c); c.Dispose(); }
     }
 
+    /// <summary>#996: màn đang hiện là màn nhập lời xin (ô lời nhắn + nút gửi) ⇒ focus đặt lại ưu tiên ô nhập, không nút gửi / ✕.</summary>
+    protected virtual bool ManNhap => false;
+
     protected void Xong()
     {
         Flow.ResumeLayout(true);
-        FocusHop.ChonLai(this);   // #996: vẽ lại màn (Đã gửi → Ba Mẹ trả lời…) làm mất focus ⇒ đặt lại cho Tab / Enter dùng được
+        FocusHop.ChonLai(this, ManNhap);   // #996: vẽ lại màn (Đã gửi → Ba Mẹ trả lời…) làm mất focus ⇒ đặt lại cho Tab / Enter dùng được
     }
 }
 
@@ -50,13 +53,13 @@ internal abstract class HopKhayCoBan : Form
 /// </summary>
 internal static class FocusHop
 {
-    /// <param name="moHop">#996: lúc hộp vừa hiện — WinForms đã tự focus điểm dừng Tab đầu (thường là nút ✕: Space / Enter đóng hộp) ⇒ chọn lại theo thứ tự trên.</param>
-    public static void ChonLai(Form f, bool moHop = false)
+    /// <param name="manNhap">#996: màn nhập lời xin (vừa mở hộp / vẽ lại khi danh sách app tải xong) — WinForms tự focus điểm dừng Tab đầu (nút ✕: Space / Enter
+    /// đóng hộp) ⇒ chọn lại; ô nhập trước nút gửi (gõ lời nhắn được ngay; Enter / Space lạc tay không gửi luôn lời xin trống).</param>
+    public static void ChonLai(Form f, bool manNhap = false)
     {
         if (f.IsDisposed || !f.IsHandleCreated) return;
-        if (f.ActiveControl is { IsDisposed: false } a && f.Contains(a) && a.CanSelect && !(moHop && LaNutDong(a))) return;
-        // vừa mở hộp: ô nhập trước nút chính (gõ lời nhắn được ngay; Enter / Space lạc tay không gửi luôn lời xin trống)
-        var chinh = moHop ? null : TatCa(f).OfType<ClayButton>().FirstOrDefault(b => b.LaChinh && b.Enabled && b.Visible && b.TabStop);
+        if (f.ActiveControl is { IsDisposed: false } a && f.Contains(a) && a.CanSelect && !(manNhap && LaNutDong(a))) return;
+        var chinh = manNhap ? null : TatCa(f).OfType<ClayButton>().FirstOrDefault(b => b.LaChinh && b.Enabled && b.Visible && b.TabStop);
         if (chinh != null) { f.ActiveControl = chinh; return; }
         var ds = new List<Control>();
         Control? c = null;

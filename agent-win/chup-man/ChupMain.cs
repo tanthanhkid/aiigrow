@@ -531,13 +531,13 @@ internal static class ChupMain
             if (x == null) { Loi996("focus-that: bấm chuột thật vào nút mà hộp không mở (runner không nhận input?)"); return; }
             if (!ReferenceEquals(app.ActiveControl, nut)) Log($"focus-that: (ghi chú) ActiveControl app sau khi bấm: {app.ActiveControl?.GetType().Name} «{app.ActiveControl?.Text}»");
             Log($"focus-that: sau khi mở — tiền cảnh {TenCuaSo(GetForegroundWindow())}, ActiveForm «{Form.ActiveForm?.Text}», focus hộp {x.ActiveControl?.GetType().Name}");
-            if (GetForegroundWindow() != x.Handle) Loi996($"focus-that: mở hộp xong cửa sổ tiền cảnh là {TenCuaSo(GetForegroundWindow())}, không phải hộp");
+            if (GetForegroundWindow() != x.Handle) { Loi996($"focus-that: mở hộp xong cửa sổ tiền cảnh là {TenCuaSo(GetForegroundWindow())}, không phải hộp"); return; }   // không gõ phím thật vào cửa sổ khác
 
             // app Con dựng lại lúc hộp đang mở (số phút / tải lại 60 giây / tin mới) — trước bản sửa: WinForms SetFocus control kế của app ⇒ app giành bàn phím
             Goi(app, "Render");
             await Cho(400);
             Log($"focus-that: sau khi app dựng lại — tiền cảnh {TenCuaSo(GetForegroundWindow())}");
-            if (GetForegroundWindow() != x.Handle) Loi996($"focus-that: app Con dựng lại ⇒ tiền cảnh {TenCuaSo(GetForegroundWindow())}, hộp mất bàn phím");
+            if (GetForegroundWindow() != x.Handle) { Loi996($"focus-that: app Con dựng lại ⇒ tiền cảnh {TenCuaSo(GetForegroundWindow())}, hộp mất bàn phím"); return; }
 
             // chữ thật: focus mở hộp ở ô lời nhắn (ô nhập đầu tiên) ⇒ «abc» phải vào ô đó, app phía sau không nhận
             var note = (TextBox)Lay(x, "_note")!;
@@ -575,7 +575,7 @@ internal static class ChupMain
             // dựng lại lần nữa khi đang ở lưới ⇒ focus vẫn ở hộp
             Goi(app, "Render");
             await Cho(300);
-            if (GetForegroundWindow() != x.Handle) Loi996($"focus-that: app dựng lại lần hai ⇒ tiền cảnh {TenCuaSo(GetForegroundWindow())}");
+            if (GetForegroundWindow() != x.Handle) { Loi996($"focus-that: app dựng lại lần hai ⇒ tiền cảnh {TenCuaSo(GetForegroundWindow())}"); return; }
 
             GoPhim(Keys.Escape);
             await ChoDen(() => x.IsDisposed || !x.Visible, 2000);
@@ -588,6 +588,17 @@ internal static class ChupMain
             app.Dispose();
             try { Cursor.Position = chuotCu; } catch { }   // các màn chụp sau không dính trạng thái hover
         }
+
+        // hộp một mục («Xin thêm YouTube» của màn chặn): nút gửi bấm được ngay ⇒ mở hộp focus vẫn ở ô lời nhắn, không ở nút gửi / ✕
+        var m = new XinThemForm("youtube.exe", null, 18) { StartPosition = FormStartPosition.Manual, Location = new Point(40, 40) };
+        try
+        {
+            m.Show();
+            await ChoDen(() => m.ActiveControl is TextBox, 1500);
+            if (m.ActiveControl is not TextBox) Loi996($"focus-mot-muc: mở hộp focus ở {m.ActiveControl?.GetType().Name} «{m.ActiveControl?.Text}», không ở ô lời nhắn");
+            else Log("focus-mot-muc: mở hộp focus ở ô lời nhắn");
+        }
+        finally { m.Dispose(); }
     }
 
     /// <summary>Chờ tới khi điều kiện đúng (tối đa <paramref name="hanMs"/>) — runner chậm không báo sai vì chờ cứng.</summary>

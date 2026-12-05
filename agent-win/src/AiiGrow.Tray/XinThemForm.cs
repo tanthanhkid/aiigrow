@@ -116,9 +116,13 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
     protected override void OnShown(EventArgs e)
     {
         base.OnShown(e);
-        if (!ReferenceEquals(ActiveForm, this) && !UI.DangBanToanManHinh()) Activate();   // Con đã quay lại game toàn màn hình thì không giành phím
-        FocusHop.ChonLai(this, moHop: true);
+        if (!ReferenceEquals(ActiveForm, this)) Activate();   // hộp chỉ mở khi Con bấm (nút / menu khay / hộp chặn)
+        FocusHop.ChonLai(this, ManNhap);
     }
+
+    /// <summary>#996: màn nhập lời xin (một mục / hộp chọn) — xem <see cref="HopKhayCoBan.ManNhap"/>.</summary>
+    private bool _manNhap;
+    protected override bool ManNhap => _manNhap;
 
     private void DonDep()
     {
@@ -137,6 +141,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         _khungLuoi?.Parent?.Controls.Remove(_khungLuoi);
         _gui = null;
         _dangChon = false;
+        _manNhap = false;
         XoaHet();
     }
 
@@ -147,6 +152,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         _poll.Stop();
         _loaiHop = _daGui ? LoaiHopApp.Cho : LoaiHopApp.Chan;
         Xoa();
+        _manNhap = true;
         Text = XinThemView.TieuDeCuaSo;
         var dau = KhoiCon.Hang();
         dau.Margin = new Padding(0, 0, 0, UI.Px(10));
@@ -279,6 +285,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         _poll.Stop();
         Xoa();
         _dangChon = true;
+        _manNhap = true;
         Text = XinThemChonView.TieuDeCuaSo;
         var dau = KhoiCon.Hang();
         dau.Margin = new Padding(0, 0, 0, UI.Px(10));
