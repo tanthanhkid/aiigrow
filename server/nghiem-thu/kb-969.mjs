@@ -32,7 +32,9 @@ export default async function () {
     const fMo = await doiDk(async () => (await cuaSo("facebook.com")).length > 0);
     const gDong = await doiDk(async () => (await cuaSo("accounts.google.com")).length === 0);
     kq.xet(await w.coNhan(FD), "cửa sổ Google còn mở, bấm Facebook ⇒ nút «Đang mở Facebook…»", `nhãn: ${await w.coNhan(FD) ? FD : "(không đổi)"}`);
-    kq.xet(fMo && gDong, "… cửa sổ Facebook mở, cửa sổ Google đóng", `Facebook mở: ${fMo} · Google đóng: ${gDong}`);
+    await sleep(2000);   // thư viện dò cửa sổ đóng mỗi giây — cửa sổ Facebook phải còn sống sau đó, nút vẫn «đang»
+    const fCon = (await cuaSo("facebook.com")).length > 0 && await w.coNhan(FD);
+    kq.xet(fMo && gDong && fCon, "… cửa sổ Facebook mở (vẫn còn sau 2 giây), cửa sổ Google đóng", `Facebook mở: ${fMo} · còn sau 2 giây: ${fCon} · Google đóng: ${gDong}`);
     kq.xet(await w.coNhan(G), "… nút Google về «Tiếp tục với Google»", `Google thường: ${await w.coNhan(G)}`);
     await w.chup("facebook-dang-mo");
 

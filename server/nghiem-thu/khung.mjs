@@ -85,7 +85,9 @@ export async function moTheGioi({ ten, gioDau, cong = Number(process.env.NT_CONG
     if (ws) return;
     const hoSo = join(tam, "chrome");
     chrome = spawn(CHROME, ["--headless=new", "--use-mock-keychain", "--password-store=basic", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
-      `--remote-debugging-port=${cdp}`, `--user-data-dir=${hoSo}`, ...(process.env.CI ? ["--no-sandbox", "--disable-dev-shm-usage"] : []), "about:blank"], { stdio: "ignore" });
+      `--remote-debugging-port=${cdp}`,
+      // đăng nhập Google / Facebook: không vào trang thật (mã OAuth giả) — cửa sổ bật lên đứng yên ở đúng URL app mở (kịch bản đọc state rồi trả kết quả giả)
+      "--host-resolver-rules=MAP accounts.google.com 127.0.0.1:9, MAP www.facebook.com 127.0.0.1:9, MAP facebook.com 127.0.0.1:9, MAP m.facebook.com 127.0.0.1:9", `--user-data-dir=${hoSo}`, ...(process.env.CI ? ["--no-sandbox", "--disable-dev-shm-usage"] : []), "about:blank"], { stdio: "ignore" });
     tienTrinh.push(chrome);
     let trang = null;
     for (let i = 0; i < 60 && !trang; i++) { try { trang = (await (await fetch(`http://127.0.0.1:${cdp}/json`)).json()).find((x) => x.type === "page"); } catch { /* chờ */ } if (!trang) await sleep(250); }
@@ -143,9 +145,14 @@ export async function moTheGioi({ ten, gioDau, cong = Number(process.env.NT_CONG
   /** Điều hướng một trang khác (vd cửa sổ đăng nhập bật lên) tới `url` qua CDP của chính trang đó. */
   const dieuHuongTrang = async (t, url) => {
     const w2 = new WebSocket(t.webSocketDebuggerUrl);
-    await new Promise((r, j) => { w2.onopen = r; w2.onerror = j; });
-    await new Promise((r) => { w2.onmessage = (e) => { if (JSON.parse(String(e.data)).id === 1) r(); }; w2.send(JSON.stringify({ id: 1, method: "Page.navigate", params: { url } })); });
-    w2.close();
+    let hen;
+    try {
+      await Promise.race([
+        new Promise((r, j) => { w2.onerror = j; w2.onclose = () => j(new Error("trang đã đóng"));
+          w2.onopen = () => { w2.onmessage = (e) => { if (JSON.parse(String(e.data)).id === 1) r(); }; w2.send(JSON.stringify({ id: 1, method: "Page.navigate", params: { url } })); }; }),
+        new Promise((_, j) => { hen = setTimeout(() => j(new Error("điều hướng trang quá hạn")), 5000); }),
+      ]);
+    } finally { clearTimeout(hen); try { w2.close(); } catch { /* đã đóng */ } }
   };
   const dongTrang = async (id) => { await fetch(`http://127.0.0.1:${cdp}/json/close/${id}`).catch(() => {}); await sleep(300); };
   const coNhan = (nhan) => js(`[...document.querySelectorAll("[aria-label]")].some((x) => x.getAttribute("aria-label") === ${JSON.stringify(nhan)})`);
