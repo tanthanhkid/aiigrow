@@ -2733,6 +2733,81 @@ await kichBan("#964 Kiểm ô nhập: web IP không gợi ý, quà trùng tên, 
   xet(!(await chu()).includes("trừ tối đa 48 sao"), "sửa về số hợp lệ ⇒ dòng lỗi mất ngay");
 });
 
+await kichBan("#1001 Web Ba Mẹ: «+ Việc» mở Giao việc đúng bé chọn ở Việc & quà; Thêm con nói rõ vì sao chưa Lưu được; «Tự đặt quà nhà» ở đầu Thêm quà", async () => {
+  // 1. Hôm nay chọn Bill rồi mở Giao việc cho Bill; sang tab Việc & quà chọn bé khác ⇒ «+ Việc» mở Giao việc cho ĐÚNG bé đó (không lấy bé của Hôm nay)
+  const choDanhMuc = (con) => choGoi((x) => x.d === "nhiem-vu/danh-muc" && x.m === "GET" && x.q === `?con=${con}`);
+  await di("/hom-nay");
+  await doi(HOM_NAY_TAI);
+  await bamChon(`[role="tab"][aria-label^="${BILL}"]`);
+  await doi("Thêm nhiệm vụ");
+  nhatKy.length = 0;
+  await bam("Thêm nhiệm vụ");
+  xet(await choDanhMuc("c2"), "Hôm nay (Bill) › Thêm nhiệm vụ ⇒ Giao việc cho Bill");
+  await js("history.back()");
+  await doi(HOM_NAY_TAI);
+  await bam("Việc & quà");
+  await doi("+ Việc");
+  for (const [con, ten] of [["c1", KEN], ["c2", BILL], ["c1", KEN]]) {
+    await bamChon(`[role="tab"][aria-label^="${con === "c1" ? "Bảo Anh" : BILL}"]`);
+    await sleep(400);
+    nhatKy.length = 0;
+    await bamChon('[aria-label="Thêm việc"]');
+    xet(await choDanhMuc(con) && !nhatKy.some((x) => x.d === "nhiem-vu/danh-muc" && x.m === "GET" && x.q !== `?con=${con}`), `Việc & quà chọn ${ten} › «+ Việc» ⇒ Giao việc cho ${ten}`);
+    xet(await doi(`Một ngày của ${ten}`), `màn Giao việc ghi «Một ngày của ${ten}»`);
+    await bamChon('[aria-label="Quay lại"]');
+    await doi("+ Việc");
+  }
+  // vào Việc & quà kèm ?con= (Hôm nay › viên sao › Ví sao › «Việc & quà ›»), đổi sang bé khác ⇒ «+ Việc» vẫn theo bé đang chọn
+  await di("/hom-nay");
+  await doi(HOM_NAY_TAI);
+  await bamChon(`[role="tab"][aria-label^="${BILL}"]`);
+  await sleep(400);
+  await bamChon(`[aria-label="Ví sao của ${BILL}"]`);
+  await doi(`Ví sao của ${BILL}`);
+  await bam("Việc & quà ›");
+  await doi("+ Việc");
+  for (const [con, ten] of [["c1", KEN], ["c2", BILL]]) {
+    await bamChon(`[role="tab"][aria-label^="${con === "c1" ? "Bảo Anh" : BILL}"]`);
+    await sleep(400);
+    nhatKy.length = 0;
+    await bamChon('[aria-label="Thêm việc"]');
+    xet(await choDanhMuc(con) && await doi(`Một ngày của ${ten}`), `Ví sao › Việc & quà, chọn ${ten} › «+ Việc» ⇒ Giao việc cho ${ten}`);
+    await bamChon('[aria-label="Quay lại"]');
+    await doi("+ Việc");
+  }
+  // ?con= không khớp bé nào ⇒ không lặng lẽ giao cho bé đầu danh sách: hiện dải các con để chọn
+  await di("/giao-nv?con=khong-co");
+  await doi("Chọn bé để giao việc");
+  xet(!(await chu()).includes("Một ngày của") && await coChon(`[role="tab"][aria-label^="${BILL}"]`), "?con= lạ ⇒ chưa giao cho ai, hiện dải các con để Ba Mẹ chọn");
+  await bamChon(`[role="tab"][aria-label^="${BILL}"]`);
+  xet(await doi(`Một ngày của ${BILL}`), "chọn Bill ở dải ⇒ Giao việc cho Bill");
+  // 2. Thêm con: nút Lưu mờ ⇒ có dòng nói thiếu gì
+  await di("/ho-so/them");
+  await doi("Tên gọi ở nhà");
+  xet(await doi("Cần tên gọi, năm sinh, PIN 4 số để lưu"), "#1001: form trống ⇒ nói đủ các ô còn thiếu");
+  await go("Tên gọi ở nhà", "Khang");
+  xet(await doi("Cần năm sinh, PIN 4 số để lưu"), "#1001: chưa chọn năm sinh ⇒ nhắc năm sinh + PIN");
+  await nhanChuot(await viTriYen(`() => document.querySelector('[aria-label^="Chọn năm sinh của con"]')`));
+  await doi("Chọn 20");
+  await bamDauCo("Chọn 20");
+  xet(await doi("Cần PIN 4 số để lưu"), "#1001: đã có năm sinh, chưa PIN ⇒ «Cần PIN 4 số để lưu»");
+  await go("Đặt PIN 4 số", "1234");
+  xet(await doi("Sửa PIN để lưu"), "#1001: PIN dễ đoán ⇒ nút mờ kèm «Sửa PIN để lưu»");
+  await go("Đặt PIN 4 số", "4821");
+  await sleep(400);
+  const c2 = await chu();
+  xet(!c2.includes("để lưu"), "#1001: đủ ô bắt buộc ⇒ dòng nhắc mất");
+  // 3. Thêm quà: «Tự đặt quà nhà» nằm ngay đầu trang (trong khung nhìn khi vừa mở, không phải kéo xuống)
+  await di("/vi/qua-thu-vien?con=c1");
+  await doi("Tự đặt quà nhà");
+  await sleep(400);
+  const tren = await js(`(() => { const e = [...document.querySelectorAll("div,span")].filter((x) => x.innerText?.trim() === "Tự đặt quà nhà" && x.getBoundingClientRect().width > 0).pop();
+    if (!e) return "không thấy"; const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight * 0.5 ? "ok" : \`top \${Math.round(r.top)} / \${innerHeight}\`; })()`);
+  xet(tren === "ok", `«Tự đặt quà nhà» ở nửa trên màn Thêm quà (${tren})`);
+  await bam("Tự đặt quà nhà");
+  xet(await doi("Quà Ba Mẹ đã điền"), "«Tự đặt quà nhà» ⇒ tab Ba Mẹ tự điền của Quà của <bé>");
+});
+
 await kichBan("#996 Web Ba Mẹ: Thêm app báo rõ + app vừa thêm biến khỏi danh sách; nút Thêm việc dính đáy; /dang-nhap khi đã đăng nhập về Hôm nay", async () => {
   // Thêm app cho bé: chạm nhóm ⇒ xác nhận ⇒ toast «Đã thêm …», dòng app đó biến khỏi «Chưa xếp» (kể cả khi máy chủ chưa ghi luật — app chờ khớp tên)
   kb["POST con/c1/danh-sach"] = { daDat: [], choKhop: [] };
