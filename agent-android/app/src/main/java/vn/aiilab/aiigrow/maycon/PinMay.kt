@@ -123,7 +123,10 @@ object PinMay {
         if (nd == null) return
         val now = System.currentTimeMillis()
         val canGap = cong(k, now) == Cong.CHON_TEN && now - k.lanHoSo > 60_000
-        if (canGap || now - k.lanHoSo > 10 * 60_000L || k.hoSo == null) napHoSo(k)
+        // #1008: máy chung có bé đang dùng ⇒ hồ sơ (có `tuDangXuat` Ba Mẹ chọn) mới mỗi 2 phút — Ba Mẹ đặt «Tắt» / đổi N tới máy nhanh
+        val a = anh(k, now)
+        val chuKy = if (a.cong == Cong.CON && vn.aiilab.aiigrow.maycon.logic.laMayChung(a.hs)) 2 * 60_000L else 10 * 60_000L
+        if (canGap || now - k.lanHoSo > chuKy || k.hoSo == null) napHoSo(k)
     }
 
     fun napHoSo(k: Kho): Boolean = try {

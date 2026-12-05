@@ -86,7 +86,9 @@ object TuDangXuatMay {
             var cuoi = 0L
             while (ev.hasNextEvent()) {
                 ev.getNextEvent(e)
-                if (e.eventType == UsageEvents.Event.USER_INTERACTION || e.eventType == SU_KIEN_LEN_TIEN_CANH) cuoi = maxOf(cuoi, e.timeStamp)
+                // bỏ sự kiện của chính AiiGrow (màn khoá / màn chính dịch vụ tự mở, thông báo hỏi) — chạm trong app AiiGrow đã có trợ năng / ô theo dõi
+                if ((e.eventType == UsageEvents.Event.USER_INTERACTION || e.eventType == SU_KIEN_LEN_TIEN_CANH) && e.packageName != ctx.packageName)
+                    cuoi = maxOf(cuoi, e.timeStamp)
             }
             if (cuoi > 0) thaoTac(cuoi)
         } catch (_: Exception) { /* chưa có quyền thống kê sử dụng ⇒ chỉ dựa trợ năng + bật màn hình */ }

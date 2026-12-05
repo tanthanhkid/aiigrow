@@ -39,11 +39,13 @@ class TroNang : AccessibilityService() {
     override fun onInterrupt() {}
 
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
-        // #1008: chạm / cuộn / gõ / đổi cửa sổ = bé còn dùng máy (chỉ lấy GIỜ, không đọc nội dung)
-        if (e != null) TuDangXuatMay.thaoTac()
-        if (e?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
-        val g = e.packageName?.toString() ?: return
-        if (g == "com.android.systemui") return
+        if (e == null) return
+        val g = e.packageName?.toString()
+        // #1008: chạm / gõ (mọi app) hoặc app khác lên tiền cảnh = bé còn dùng máy (chỉ lấy GIỜ, không đọc nội dung). Không tính cửa sổ của
+        //     systemui (thông báo nổi «Con còn dùng không?») hay của chính AiiGrow (hộp hỏi, màn chặn) — không thì hộp tự đóng, không bao giờ hết giờ.
+        if (e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) { TuDangXuatMay.thaoTac(); return }
+        if (g == null || g == "com.android.systemui") return
+        if (g != packageName) TuDangXuatMay.thaoTac()
         goiTienCanh = g
         xet()
     }
@@ -69,7 +71,10 @@ class TroNang : AccessibilityService() {
             phu = it
             val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.OPAQUE)
-            (getSystemService(WINDOW_SERVICE) as WindowManager).addView(it.goc, lp)
+            val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+            wm.addView(it.goc, lp)
+            // #1008: hộp «Con còn dùng không?» đang mở ⇒ đưa lên trên màn chặn vừa phủ (bé vẫn thấy và bấm được «Con vẫn đang dùng»)
+            hoi?.let { v -> try { val l = v.layoutParams; wm.removeView(v); wm.addView(v, l) } catch (_: Exception) {} }
         }
         phuGoi = goi
         v.ve(ht, goi)
