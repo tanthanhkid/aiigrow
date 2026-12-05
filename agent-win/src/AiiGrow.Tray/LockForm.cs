@@ -158,6 +158,7 @@ internal sealed partial class LockForm : Form, IVeNenRieng   // nền gradient: 
         if (s.LockGraceLeftSec == 0 && !_locking)
         {
             _locking = true;
+            TuDangXuatKhay.TuKhoaLuc = DateTimeOffset.Now;   // #1006: khoá do AiiGrow (hết giờ) — không phải bé bấm Win+L, không tự đăng xuất
             UI.LockWorkStation();
         }
         else if (dem) _locking = false;

@@ -139,6 +139,8 @@ public sealed class DangNhapMay
     public DangNhapCho? ChoMang { get; set; }
     /// <summary>Đăng xuất / Khoá lại chưa báo được máy chủ (mất mạng, hoặc chờ lượt đồng bộ gửi nốt phút dùng của bé vừa ra) ⇒ lần đồng bộ được tới gửi.</summary>
     public bool CanBaoRoi { get; set; }
+    /// <summary>#1006: lý do tự đăng xuất (khong_dung | khoa_man | ngu) gửi kèm dang-xuat còn treo; null = bé tự bấm / Ba Mẹ khoá lại.</summary>
+    public string? LyDoRoi { get; set; }
     /// <summary>Lần đổi người tại máy gần nhất — phản hồi dong-bo GỬI TRƯỚC lúc này là cũ, không áp «ai đang dùng» của nó.</summary>
     public DateTimeOffset? DoiLuc { get; set; }
     /// <summary>Danh sách bé lần hỏi ho-so gần nhất (kèm vân PIN) — để màn chọn tên chạy cả khi mất mạng.</summary>
@@ -219,7 +221,7 @@ public static class DangNhapView
         d.ConId = id; d.TenCon = ten; d.Avatar = avatar; d.Tu = now;
         d.BaMeDen = null; d.BaMeOffline = false;
         d.ChoMang = choMang;
-        d.CanBaoRoi = false;
+        d.CanBaoRoi = false; d.LyDoRoi = null;
         d.DoiLuc = now;
         d.SaiPin.Remove(id);
     }
@@ -231,19 +233,22 @@ public static class DangNhapView
         d.BaMeDen = den; d.BaMeOffline = offline;
         d.ConId = null; d.TenCon = null; d.Avatar = null; d.Tu = now;
         d.ChoMang = null;
-        d.CanBaoRoi = false;
+        d.CanBaoRoi = false;   // LyDoRoi giữ: lượt báo bù (máy chủ còn ghi bé) vẫn gửi đúng lý do
         d.DoiLuc = now;
     }
 
     /// <summary>«Đổi người / Đăng xuất» hoặc «Khoá lại» ⇒ về màn chọn tên. <paramref name="baoMayChu"/> = còn phải báo máy chủ (dang-xuat / khoa-lai).</summary>
-    public static void Roi(DangNhapMay d, DateTimeOffset now, bool baoMayChu)
+    /// <param name="lyDo">#1006: máy chung tự đăng xuất (<see cref="LyDoTuDangXuat"/>) — gửi kèm dang-xuat.</param>
+    public static void Roi(DangNhapMay d, DateTimeOffset now, bool baoMayChu, string? lyDo = null)
     {
         var coPhien = d.Loai == LoaiNguoiDung.Con && d.ChoMang == null || d.Loai == LoaiNguoiDung.BaMe && !d.BaMeOffline;
+        if (baoMayChu && coPhien) d.LyDoRoi = LyDoTuDangXuat.HopLe(lyDo) ? lyDo : null;
         d.Loai = LoaiNguoiDung.Chua;
         d.ConId = null; d.TenCon = null; d.Avatar = null; d.Tu = null;
         d.BaMeDen = null; d.BaMeOffline = false;
         d.ChoMang = null;
         d.CanBaoRoi = baoMayChu && (coPhien || d.CanBaoRoi);
+        if (!baoMayChu) d.LyDoRoi = null;   // Ba Mẹ (mã lúc mất mạng) khoá lại: giữ lý do cho lượt báo bù bé đã tự đăng xuất
         d.DoiLuc = now;
     }
 

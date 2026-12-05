@@ -48,7 +48,7 @@ public static class PipeCmd
     public const string QuenPin = "quen-pin";
     /// <summary>Code = mã mở máy 6 số Ba Mẹ gõ ⇒ «Ba Mẹ đang dùng máy».</summary>
     public const string BaMeMo = "ba-me-mo";
-    /// <summary>«Đổi người / Đăng xuất» của bé.</summary>
+    /// <summary>«Đổi người / Đăng xuất» của bé. #1006: khay tự đăng xuất (máy chung) điền <see cref="PipeRequest.LyDo"/> (<see cref="LyDoTuDangXuat"/>).</summary>
     public const string DangXuat = "dang-xuat";
     /// <summary>«Khoá lại» của Ba Mẹ.</summary>
     public const string KhoaLai = "khoa-lai";
@@ -183,6 +183,10 @@ public sealed class TrayState
     public DateTimeOffset? BaMeDen { get; set; }
     /// <summary>Máy chỉ gán một bé (không có «Đổi người»).</summary>
     public bool MayRieng { get; set; }
+    /// <summary>#1006: máy dùng chung tự đăng xuất bé sau chừng này phút không thao tác (0 = không áp: máy riêng / Ba Mẹ đặt Tắt / dịch vụ cũ).</summary>
+    public int TuDangXuatPhut { get; set; }
+    /// <summary>#1006: hiện «Con còn dùng không?» chừng này giây trước hạn.</summary>
+    public int TuDangXuatHoiGiay { get; set; } = TuDangXuatView.HoiMacDinhGiay;
     /// <summary>16/11 (#307): tên hiển thị (dịch vụ đã giải theo danh sách app máy) của <see cref="AppDuocPhep"/> / <see cref="AppTinhPhut"/>, cùng thứ tự —
     /// khay hiện đúng tên này («Từ điển», «YouTube Kids»), không tự tra tên, không hiện tên tiến trình. Rỗng = dịch vụ cũ (khay dùng mục).</summary>
     public List<string> TenAppDuocPhep { get; set; } = new();
@@ -213,6 +217,8 @@ public sealed class PipeRequest
     public string? Path { get; set; }
     /// <summary>Lệnh <see cref="PipeCmd.HocVien"/>: thân JSON (chuỗi) cho POST.</summary>
     public string? Body { get; set; }
+    /// <summary>#1006 lệnh <see cref="PipeCmd.DangXuat"/>: máy chung tự đăng xuất — khong_dung | khoa_man | ngu (null = bé tự bấm).</summary>
+    public string? LyDo { get; set; }
 }
 
 public sealed class PipeResponse

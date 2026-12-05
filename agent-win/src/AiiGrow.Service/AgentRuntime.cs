@@ -578,6 +578,9 @@ public sealed class AgentRuntime
     /// <summary>con | ba_me | chua lúc <paramref name="now"/>.</summary>
     public string NguoiDung(DateTimeOffset now) { lock (_gate) return DangNhapCoHieuLuc(now) ? DangNhapView.HienTai(Config?.DangNhap, now) : LoaiNguoiDung.Con; }
 
+    /// <summary>#1006: màn chọn tên đang có hiệu lực (chặn thật, không gỡ, không mồ côi).</summary>
+    public bool DangNhapApDung(DateTimeOffset now) { lock (_gate) return DangNhapCoHieuLuc(now); }
+
     /// <summary>Chọn tên + PIN áp khi máy chặn thật («giam-sat» của máy chung chưa có bé đã đổi thành chặn ở <see cref="DangNhapView.CheDoMayChung"/>).
     /// Máy mồ côi / đang gỡ / giám sát vì lệnh gỡ ⇒ bỏ hẳn (coi như bé đang dùng, không kẹt màn chọn tên). Gọi trong khoá.</summary>
     private bool DangNhapCoHieuLuc(DateTimeOffset now) => !DangGo && AiiGrow.Core.CheDoHieuLuc.LaChan(_cheDo) && !MoCoi.La(Config, now);
@@ -895,6 +898,17 @@ public sealed class AgentRuntime
         lock (_gate) return _lockStartedAt.HasValue && (now - _lockStartedAt.Value).TotalSeconds >= _lockGraceSec;
     }
 
+    private string? _tdxRaw;
+    private (bool Co, TuDangXuatCauHinh? Gia) _tdx;
+
+    /// <summary>#1006: `tuDangXuat` trong phản hồi dong-bo đã lưu (đọc lại khi phản hồi đổi). Gọi trong khoá.</summary>
+    private (bool Co, TuDangXuatCauHinh? Gia) TuDangXuatCuoi()
+    {
+        var raw = Config?.LastPolicyJson;
+        if (!ReferenceEquals(raw, _tdxRaw)) { _tdxRaw = raw; _tdx = TuDangXuatView.Doc(raw); }
+        return _tdx;
+    }
+
     public TrayState BuildState(DateTimeOffset now)
     {
         lock (_gate)
@@ -923,6 +937,10 @@ public sealed class AgentRuntime
             // 06/11 (L13): ai đang dùng máy — tên trên màn là bé đang đăng nhập (Policy có thể còn của lượt đồng bộ trước)
             s.NguoiDung = coDn ? DangNhapView.HienTai(dn, now) : LoaiNguoiDung.Con;
             s.MayRieng = dn?.HoSo?.MayRieng ?? Config?.DungChung == false;
+            // #1006: máy chung tự đăng xuất — `tuDangXuat` của lượt dong-bo cuối (máy chủ cũ không có ⇒ 10 phút; null ⇒ tắt)
+            var tdx = TuDangXuatCuoi();
+            s.TuDangXuatPhut = coDn ? TuDangXuatView.PhutApDung(s.MayRieng, tdx.Co, tdx.Gia) : 0;   // giám sát / đang gỡ: không có màn chọn tên ⇒ không áp
+            s.TuDangXuatHoiGiay = TuDangXuatView.HoiGiayApDung(s.TuDangXuatPhut, tdx.Gia);
             if (s.NguoiDung == LoaiNguoiDung.Con) { s.BeId = dn!.ConId; s.BeTen = dn.TenCon; if (!string.IsNullOrWhiteSpace(dn.TenCon)) s.ChildName = dn.TenCon!; }
             else if (s.NguoiDung == LoaiNguoiDung.BaMe) s.BaMeDen = dn!.BaMeDen;
             s.Mode = tt.Mode;
