@@ -24,7 +24,7 @@ public sealed class NhipBaMeDoi
 /// </summary>
 public sealed class HangChoSauXin<T>
 {
-    public const int ToiDa = 10;
+    public const int ToiDa = 20;
     private readonly List<T> _ds = new();
 
     public int SoMuc => _ds.Count;
@@ -65,8 +65,13 @@ public static class BaoHuyQua
     public static (string Tieu, string Phu) Chu(IReadOnlyList<HvTin> ds)
     {
         if (ds.Count == 1) return (ds[0].Tieu, ds[0].Noi);
-        return ($"Ba Mẹ đã huỷ / từ chối {ds.Count} quà", string.Join("\n", ds.Select(t => $"{t.Noi}: {t.Tieu}")));
+        var dong = ds.Take(DongToiDa).Select(t => $"{t.Noi}: {t.Tieu}").ToList();
+        if (ds.Count > DongToiDa) dong.Add($"… và {ds.Count - DongToiDa} quà khác (xem ở Sao & quà)");
+        return ($"Ba Mẹ đã huỷ / từ chối {ds.Count} quà", string.Join("\n", dong));
     }
+
+    /// <summary>Hộp không cao quá màn hình: tối đa chừng này dòng tin, còn lại gộp một dòng.</summary>
+    public const int DongToiDa = 4;
 
     /// <summary>Tin còn lại cho bóng báo khi đã có hộp «huỷ quà» (không báo hai lần cùng một việc).</summary>
     public static List<HvTin> ConLai(IEnumerable<HvTin> moi) => moi.Where(t => t.Loai != "huy_qua").ToList();

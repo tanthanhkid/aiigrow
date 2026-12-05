@@ -81,6 +81,11 @@ public class BaoQua996Tests
         Assert.Contains("đã hoàn 20 sao", phu);   // không mất khoản hoàn nào
         Assert.Equal(("Ba Mẹ đã từ chối · đã hoàn 20 sao", "«Gấu bông»"), BaoHuyQua.Chu(new[] { moi[1] }));
         Assert.Equal("duyet_nhiem_vu", Assert.Single(BaoHuyQua.ConLai(moi)).Loai);
+        var nhieu = Enumerable.Range(0, 9).Select(i => Tin("huy_qua", $"Ba Mẹ đã từ chối · đã hoàn {i} sao", i)).ToList();
+        var (t9, p9) = BaoHuyQua.Chu(nhieu);
+        Assert.Equal("Ba Mẹ đã huỷ / từ chối 9 quà", t9);
+        Assert.Equal(BaoHuyQua.DongToiDa + 1, p9.Split('\n').Length);   // hộp không cao quá màn hình
+        Assert.EndsWith("… và 5 quà khác (xem ở Sao & quà)", p9);
         Assert.Empty(BaoHuyQua.Tat(new[] { Tin("xac_nhan_qua", "Ba Mẹ đã trao quà!") }));
         Assert.True(BaoHuyQua.ODuoc >= TimeSpan.FromMinutes(1));   // đủ lâu để đọc (bóng báo cũ chỉ vài giây)
     }

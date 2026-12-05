@@ -45,7 +45,8 @@ internal abstract class HopKhayCoBan : Form
 /// <summary>
 /// #996 (test 05/12 «Tab không tới được nút Xin lại»): hộp vẽ lại cả màn (bỏ hết control cũ, kể cả control đang giữ focus) ⇒ cửa sổ không còn control
 /// nào giữ focus, phím Tab / Enter không đi đâu. Sau mỗi lần vẽ lại (cửa sổ đã hiện): focus cũ còn hợp lệ thì giữ; không thì đặt vào nút chính
-/// đang bấm được (vd «Xin lại»), không có thì ô chọn / ô nhập đầu tiên — KHÔNG rơi vào nút ✕ / ‹ (Enter / Space sẽ đóng hộp); không có gì thì để trống.
+/// đang bấm được (vd «Xin lại»); không có thì ô nhập đầu tiên, rồi ô chọn ĐANG chọn (focus vào ô chưa chọn sẽ tự chọn nó — RadioButton), rồi nút đầu tiên
+/// không phải ✕ / ‹ (Enter / Space ở đó sẽ đóng hộp); không có gì thì focus cửa sổ (Tab vẫn đi được).
 /// </summary>
 internal static class FocusHop
 {
@@ -55,10 +56,19 @@ internal static class FocusHop
         if (f.ActiveControl is { IsDisposed: false } a && f.Contains(a) && a.CanSelect) return;
         var chinh = TatCa(f).OfType<ClayButton>().FirstOrDefault(b => b.LaChinh && b.Enabled && b.Visible && b.TabStop);
         if (chinh != null) { f.ActiveControl = chinh; return; }
+        var ds = new List<Control>();
         Control? c = null;
         for (int i = 0; i < 5000 && (c = f.GetNextControl(c, true)) != null; i++)
-            if (c is RadioButton or TextBoxBase && c.CanSelect && c.TabStop) { f.ActiveControl = c; return; }
+            if (c.CanSelect && c.TabStop) ds.Add(c);
+        var chon = ds.FirstOrDefault(x => x is TextBoxBase)
+                   ?? ds.FirstOrDefault(x => x is RadioButton { Checked: true })
+                   ?? ds.FirstOrDefault(x => x is ButtonBase and not RadioButton && !LaNutDong(x));
+        if (chon != null) f.ActiveControl = chon;
+        else f.Focus();
     }
+
+    /// <summary>Nút tròn ✕ / ‹ đầu hộp (KhoiXin.NutTron) — đóng / lùi.</summary>
+    private static bool LaNutDong(Control c) => c.Text.Trim() is "✕" or "‹" or "×";
 
     private static IEnumerable<Control> TatCa(Control goc)
     {

@@ -94,6 +94,11 @@ internal sealed class TrayContext : ApplicationContext
     private HopThongBao? _hopHuy;
     /// <summary>Tin huỷ quà của hộp đang mở (bé chưa bấm «Đã hiểu») — tin huỷ mới gộp thêm vào, không thay mất tin cũ.</summary>
     private readonly List<HvTin> _huyChuaDoc = new();
+    /// <summary>Tin huỷ tới lúc bé đang ở hộp «Xin thêm» (đã bóng báo) — gộp một mục trong hàng chờ, không mất khi hàng chờ đầy.</summary>
+    private readonly List<HvTin> _huyChoXin = new();
+    private bool _daXepHuy;
+    /// <summary>Đồng hồ máy chủ − đồng hồ máy (lượt hỏi tin gần nhất) — xét «tin cũ» của hộp chờ theo giờ máy chủ như #963.</summary>
+    private TimeSpan _lechMayChu;
     // Bóng báo vừa hiện dẫn tới mục nào của app to (bấm vào bóng báo trong 20 giây ⇒ mở đúng mục).
     private MucApp _toastMuc = MucApp.HomNay;
     private DateTimeOffset _toastAt = DateTimeOffset.MinValue;
@@ -339,6 +344,7 @@ internal sealed class TrayContext : ApplicationContext
             var path = "hoc-vien/tin" + (_tin.Moc is { } m ? "?sau=" + Uri.EscapeDataString(m.ToString("O")) : "");
             var (r, _) = await HvApi.GetAsync<HvTinDs>(path);
             if (r == null) return;
+            if (r.Bay is { } bay0) _lechMayChu = bay0 - DateTimeOffset.Now;
             var moi = _tin.Nhan(r);
             // #759: Ba Mẹ hoàn tác lượt duyệt khay đã báo ⇒ đóng popup «Ba Mẹ duyệt rồi!» / «Giỏi lắm!» của ĐÚNG tin đó + báo «Ba Mẹ đã hoàn tác»
             var thuHoi = _tin.ThuHoi(r);
@@ -410,13 +416,23 @@ internal sealed class TrayContext : ApplicationContext
     /// «Xin thêm app / web» thì chờ bé đóng hộp đó. Một hộp một lúc (tin huỷ mới thay hộp cũ).</summary>
     private void HienHopHuyQua(List<HvTin> moi)
     {
-        if (DangXinThem) { _choSauXin.Them(() => HienHopHuyQua(moi)); return; }
+        if (DangXinThem)
+        {
+            _huyChoXin.InsertRange(0, moi.Where(t => !_huyChoXin.Any(c => c.Id == t.Id)));
+            if (!_daXepHuy)
+            {
+                _daXepHuy = true;
+                _choSauXin.Them(() => { _daXepHuy = false; var l = _huyChoXin.ToList(); _huyChoXin.Clear(); if (l.Count > 0) HienHopHuyQua(l); });
+            }
+            return;
+        }
         if (_state.NguoiDung != LoaiNguoiDung.Con) return;
+        // chỉ tới đây từ hàng chờ (nơi gọi đã xét): máy vừa khoá / bé đang chơi toàn màn hình ⇒ thôi hộp — các tin này đã bóng báo lúc tới; hộp cũ giữ nguyên
+        if (_state.Locked || UI.DangBanToanManHinh()) return;
         // hộp cũ bé chưa đọc ⇒ gộp tin cũ vào hộp mới (mới trước), không thay mất khoản sao hoàn
         if (_hopHuy is not { IsDisposed: false }) _huyChuaDoc.Clear();
         _huyChuaDoc.InsertRange(0, moi.Where(t => !_huyChuaDoc.Any(c => c.Id == t.Id)));
         var (tieu, noi) = BaoHuyQua.Chu(_huyChuaDoc);
-        if (_state.Locked || UI.DangBanToanManHinh()) { Toast(8000, tieu, noi, ToolTipIcon.Info, MucApp.PhanQua); _huyChuaDoc.Clear(); return; }
         try
         {
             if (_hopHuy is { IsDisposed: false } cu) { _hopHuy = null; cu.Close(); cu.Dispose(); }
@@ -581,7 +597,7 @@ internal sealed class TrayContext : ApplicationContext
         {
             _choSauXin.Them(() =>
             {
-                if (kq.Loai is "da_them" or "chua_them" && (HopMotApp.TinCu(lucTin, DateTimeOffset.Now) || _blocked is { IsDisposed: false })) return;
+                if (kq.Loai is "da_them" or "chua_them" && (HopMotApp.TinCu(lucTin, DateTimeOffset.Now + _lechMayChu) || _blocked is { IsDisposed: false })) return;
                 if (_state.Locked || UI.DangBanToanManHinh()) return;
                 _ = HienKetQuaAsync(kq, tinId, lucTin);
             });
@@ -1034,6 +1050,7 @@ internal sealed class TrayContext : ApplicationContext
         _choSauXin.Bo();   // #996: hộp báo đang chờ của bé trước không hiện cho bé sau
         if (_hopHuy is { IsDisposed: false } hh) { _hopHuy = null; hh.Close(); }
         _huyChuaDoc.Clear();
+        _huyChoXin.Clear(); _daXepHuy = false;
         if (_thoat is { IsDisposed: false }) _thoat.Close();   // «Cần mã của Ba Mẹ» của bé trước
         if (_nhac is { IsDisposed: false }) _nhac.Close();
         DongHetSao();

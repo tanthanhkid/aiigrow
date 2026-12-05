@@ -468,6 +468,27 @@ internal static class ChupMain
             }
         }
         finally { x.Dispose(); }
+
+        // đổi sang thẻ «Trang web» khi chưa gõ địa chỉ, chưa chọn app (nút gửi tắt): thẻ web phải ở lại (focus đặt lại không được tự chọn thẻ app)
+        var w = new XinThemForm(18);
+        w.DatMau(appMau, null);
+        w.StartPosition = FormStartPosition.Manual;
+        w.Location = new Point(40, 40);
+        try
+        {
+            w.Show();
+            await Cho(400);
+            var theWeb = TatCa(w).OfType<AiiGrow.ClayUi.ClayRadio>().FirstOrDefault(r => !r.MoiODungTab && r.Text == XinThemChonView.TheWeb);
+            if (theWeb == null) Loi996("xin-them-doi-the: không thấy thẻ «Trang web»");
+            else
+            {
+                theWeb.PerformClick();
+                await Cho(600);
+                if (Lay(w, "_theWeb") is not true) Loi996("xin-them-doi-the: bấm «Trang web» xong hộp quay lại thẻ app");
+                else Log($"xin-them-doi-the: ở thẻ web, focus {w.ActiveControl?.GetType().Name}");
+            }
+        }
+        finally { w.Dispose(); }
     }
 
     /// <summary>Thứ tự Tab của cửa sổ (control nhận được focus bằng Tab). Có chip / thanh tiến độ trong đó ⇒ LỖI (Tab dừng ở chỗ vô hình);
