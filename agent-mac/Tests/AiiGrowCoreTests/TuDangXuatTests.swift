@@ -163,6 +163,19 @@ final class TuDangXuatTests: XCTestCase {
     XCTAssertEqual(r, .ok(id: nil))
     let t1 = await trangThai(b)
     XCTAssertEqual(t1?.nguoiDung, "chua", "mất mạng vẫn về màn chọn tên tại máy")
+    // còn mất mạng: long-poll không đi (lệnh {lyDo} phải tới trước cho-thay-doi)
+    _ = await b.vongChoThayDoi()
+    api.matMang = false
+    api.dongBoTraVe = kq(.chua, TuDangXuatCauHinh(co: true, phut: 5, hoiTruocGiay: 60))
+    let truocCho = api.lanMayChung.count
+    _ = await b.vongChoThayDoi()
+    XCTAssertEqual(api.lanMayChung.dropFirst(truocCho).first?.1?["lyDo"] as? String, "ngu", "có mạng lại ⇒ long-poll gửi dang-xuat {lyDo} trước")
+    // dựng lại tình huống: bé vào lại rồi mất mạng lúc ngủ — lệnh chờ gửi ở lượt đồng bộ kế
+    api.dongBoTraVe = kq(.con(id: "c1", ten: "Bảo Anh"), TuDangXuatCauHinh(co: true, phut: 5, hoiTruocGiay: 60))
+    dh.tien(700); _ = await b.motVong()
+    api.matMang = true
+    let r2 = await b.xuLyIPC(.tuDangXuat(lyDo: LyDoTuDangXuat.ngu, con: "c1"), uidGoi: 501)
+    XCTAssertEqual(r2, .ok(id: nil))
     api.matMang = false
     api.dongBoTraVe = kq(.chua, TuDangXuatCauHinh(co: true, phut: 5, hoiTruocGiay: 60))
     let truoc = api.lanMayChung.count

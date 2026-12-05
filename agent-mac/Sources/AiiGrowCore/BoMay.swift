@@ -185,6 +185,12 @@ public actor BoMay {
   public func vongChoThayDoi() async -> Double {
     guard cauHinh.daGhep, !dangGo else { verCho = nil; return 5 }
     let the = theHeGhep
+    // #1007: lệnh tự đăng xuất {lyDo} còn chờ (máy ngủ / mất mạng lúc gửi) phải tới máy chủ TRƯỚC cho-thay-doi — không thì máy chủ thấy máy
+    // im quá N + 2 phút, ghi bé ra với lý do mat_ket_noi. Mạng chưa thông ⇒ bỏ lượt long-poll này, thử lại sau.
+    if lenhCho?.than["lyDo"] != nil {
+      await guiLaiMayChung()
+      if lenhCho?.than["lyDo"] != nil { loiCho += 1; return ChoThayDoi.choLai(loiLienTiep: loiCho, kq: nil, daCho: 0) }
+    }
     let t0 = donDieu()
     do {
       let kq = try await api.choThayDoi(ver: verCho)
