@@ -54,6 +54,7 @@ export async function ghiTepChoPhep(t: Q, r: { id: string; child_id: string; gia
   await t(`insert into tep_cho_phep(child_id, url, sha256, ten, request_id, tao_luc) values ($1, $2, $3, $4, $5, $6)
            on conflict (child_id, url) do update set sha256 = excluded.sha256, ten = excluded.ten, request_id = excluded.request_id, tao_luc = excluded.tao_luc`,
     [r.child_id, r.gia_tri, r.sha256, r.ten_app || duongDoc(r.gia_tri).split("/").pop() || "tệp", r.id, now]);
+  await datCoTep(t, r.child_id);
   return { url: r.gia_tri, ten: r.ten_app ?? null };
 }
 
@@ -64,20 +65,19 @@ export async function dsTepCon(con: string, t: Q = q) {
   return r.map((x) => ({ url: x.url, ten: x.ten, duong: duongDoc(x.url), sha256: x.sha256, luc: new Date(x.tao_luc).toISOString() }));
 }
 
-/** Biểu thức SQL (cột con) — mảng JSON [{url, sha256}] tệp đã cho của Con `cot` (≤ 100, mới nhất trước). may-con.ts › taoPolicy ghép vào câu
- *  đọc children để khối `windows.web.tep` không thêm vòng SQL mỗi lượt dong-bo / nhip. */
-export const SQL_TEP_CON = (cot: string) => `(select coalesce(json_agg(json_build_object('url', t.url, 'sha256', t.sha256) order by t.tao_luc desc), '[]'::json)
-  from (select url, sha256, tao_luc from tep_cho_phep where child_id = ${cot} order by tao_luc desc limit ${TEP_TOI_DA}) t)`;
-/** Cột JSON của SQL_TEP_CON ⇒ [{url, sha256}] (driver trả đối tượng hoặc chuỗi JSON). */
-export function docTep(v: unknown): { url: string; sha256: string }[] {
-  let ds = v;
-  if (typeof v === "string") try { ds = JSON.parse(v); } catch { return []; }
-  return Array.isArray(ds) ? ds.filter((x) => x && typeof x.url === "string" && typeof x.sha256 === "string").slice(0, TEP_TOI_DA)
-    .map((x) => ({ url: x.url as string, sha256: x.sha256 as string })) : [];
+/** Khối `windows.web.tep` cho máy Con: [{url, sha256}] của bé đang dùng máy (≤ 100). may-con.ts › taoPolicy chỉ gọi khi children.co_tep. */
+export async function tepChoMay(con: string) {
+  return (await q<{ url: string; sha256: string }>(`select url, sha256 from tep_cho_phep where child_id = $1 order by tao_luc desc limit ${TEP_TOI_DA}`, [con]))
+    .map((x) => ({ url: x.url, sha256: x.sha256 }));
 }
+/** children.co_tep theo bảng tep_cho_phep (sau mỗi lần thêm / gỡ). */
+const datCoTep = (t: Q, con: string) =>
+  t(`update children set co_tep = exists(select 1 from tep_cho_phep where child_id = $1) where id = $1`, [con]);
 
 /** Ba Mẹ gỡ một tệp đã cho (POST /api/m/con/:id/tep/go {url}). → { go: số dòng đã gỡ }. */
 export async function goTep(con: string, url: unknown, t: Q = q) {
   if (typeof url !== "string" || !url) throw new LoiNghiepVu("thieu_muc", "Chọn tệp để gỡ");
-  return { go: (await t(`delete from tep_cho_phep where child_id = $1 and url = $2 returning url`, [con, url])).length };
+  const go = (await t(`delete from tep_cho_phep where child_id = $1 and url = $2 returning url`, [con, url])).length;
+  if (go) await datCoTep(t, con);
+  return { go };
 }

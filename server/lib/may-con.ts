@@ -23,7 +23,7 @@ import { dauNgayUtc } from "./gio.ts";
 import { cheDoChanCua, cheDoCua, type CheDo, type CheDoChan } from "./chan-co-ban.ts";
 import { gioiHanMay, quyHomNay, saoKepGioiHan } from "./quy-gio.ts";
 import { kepCuoiLuc, phutTheoDanhSach, tinhPhutChoi, truPhutChoi, type TrangThaiSao } from "./so-sao.ts";
-import { docTep, SQL_TEP_CON } from "./tep-may.ts";
+import { tepChoMay } from "./tep-may.ts";
 
 /** (cũ, #265 đã bỏ) ngoại lệ đang mở — Policy luôn gửi mảng rỗng cho agent cũ. */
 type NgoaiLeMo = { id: string; den: string; muc: string | null; nhom: string };
@@ -221,10 +221,10 @@ export type Policy = {
 
 export async function taoPolicy(may: May, con: string | null, o: { gioMaySai: boolean }, now = new Date()): Promise<Policy> {
   const f = (await one<{ cau_hinh: Record<string, unknown>; tz: string }>(`select cau_hinh, tz from families where id = $1`, [may.family_id]))!;
-  // #1018: tệp HTML trên máy đã cho (tep_cho_phep) đọc CÙNG câu children — dong-bo / nhip không thêm vòng SQL (#557 dem-cau-sql)
+  // #1018: children.co_tep (Con có tệp HTML trên máy đã cho) — câu đọc theo id vẫn trúng bộ đệm `select * from children` (db.ts); chỉ Con có tệp
+  // mới đọc thêm tep_cho_phep ⇒ dong-bo / nhip của Con không có tệp không thêm vòng SQL (#557 dem-cau-sql)
   const c = con ? await one<{ id: string; ten: string; nhom: string; cau_hinh: Record<string, unknown>; lich: Record<string, unknown>; che_do_chan: string | null;
-    tep: { url: string; sha256: string }[] | string | null }>(
-    `select id, ten, nhom, cau_hinh, lich, che_do_chan, ${SQL_TEP_CON("children.id")} as tep from children where id = $1`, [con]) : undefined;
+    co_tep: boolean | null }>(`select id, ten, nhom, cau_hinh, lich, che_do_chan, co_tep from children where id = $1`, [con]) : undefined;
   const ts = thamSo(f.cau_hinh, c?.cau_hinh);
   const cheDo = cheDoCua(c?.che_do_chan), cheDoChan = cheDoChanCua(cheDo);
   // danh sách trắng của Con (#262): chỉ «Tính phút» (giai_tri) / «Không tính phút» (hoc); không còn lưới web cấm cứng
@@ -257,7 +257,7 @@ export async function taoPolicy(may: May, con: string | null, o: { gioMaySai: bo
     // #262: web theo chế độ — «Theo danh sách» chỉ mở trang trong danh sách; «Mở hết» mở mọi trang
     webChiChoPhep: cheDo === "theo_danh_sach",
     cheDo, cheDoChan, webLuonChan: [],
-    tepChoPhep: c ? docTep(c.tep) : [],
+    tepChoPhep: c?.co_tep ? await tepChoMay(c.id) : [],
     // 15/11: quỹ ngày bỏ — conPhut = sao tiêu được; ngayPhut 0 + themPhut (= conPhut + daDung) để agent cũ tính «còn» đúng bằng số sao
     quy: qy && { ngayPhut: qy.quyNgayPhut, themPhut: qy.themPhut, daDung: qy.daDung, conPhut: qy.conPhut, dangNgu: qy.dangNgu, dangHoc: qy.dangHoc,
       phutToiNgu: qy.phutToiNgu, phutToiHoc: qy.phutToiHoc, tyLe: qy.tyLe },

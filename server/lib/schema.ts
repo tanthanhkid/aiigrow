@@ -926,4 +926,6 @@ export const SCHEMA_APP_WEB = [
     primary key (child_id, url)
   )`,
   `create index if not exists requests_con_tep on requests(child_id, gia_tri) where loai = 'mo_tep'`,
+  // Con có tệp đã cho ⇒ taoPolicy mới đọc tep_cho_phep (dong-bo không thêm câu SQL cho Con không có tệp — #557)
+  `alter table children add column if not exists co_tep boolean not null default false`,
 ];
