@@ -19,7 +19,7 @@ const T = VN("2026-10-21T18:00:00");
 test("BRD 6.4: xin mở scratch.mit.edu «Để làm bài tập» ⇒ Ba Mẹ đồng ý Học tập – Vĩnh viễn ⇒ mở được, không tính điểm", async () => {
   const { fam, bm } = await taoNha();
   const con = await g.taoCon(fam, { ten: "Ken" });
-  const r = await yc.guiYeuCau(con, "may1", { loai: "mo_web", giaTri: "https://scratch.mit.edu/projects/1", lyDo: "Để làm bài tập" }, T);
+  const r = await yc.guiYeuCau(con, null, { loai: "mo_web", giaTri: "https://scratch.mit.edu/projects/1", lyDo: "Để làm bài tập" }, T);
   assert.equal((await yc.dsChoYc(fam, T))[0].gia_tri, "scratch.mit.edu");
   await yc.dongY(fam, r.id, bm, { phanLoai: "hoc", phamVi: "vinh_vien" }, T);
   assert.equal((await la.phanLoai(fam, con, "scratch.mit.edu")).loai, "hoc");

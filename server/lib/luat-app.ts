@@ -85,6 +85,16 @@ export const loiXinHienDuoc = (r: { loai: string; gia_tri?: string | null; ten_a
 export const SQL_CO_LUAT_YC = (r: string) => `exists (select 1 from app_rules l join children c on c.id = ${r}.child_id where l.family_id = c.family_id and l.child_id in ('', ${r}.child_id)
   and (l.het is null or l.het > now()) and regexp_replace(l.muc, '\\.exe$', '') = regexp_replace(lower(trim(${r}.gia_tri)), '\\.exe$', ''))`;
 
+/** #1035: lời xin app / web / tệp gửi từ một máy đã gỡ khỏi nhà (dòng devices đã xoá) không còn xử lý được ⇒ không hiện ở Chờ duyệt, không đếm ở chuông /
+ *  chấm tab / avatar Con. Lời xin vay sao (không phụ thuộc máy) và lời xin không gắn máy vẫn tính. Đọc thì lọc bằng điều kiện này; ghi thì `huyYcMayDaGo`
+ *  đổi hẳn sang «huy» (Con xin lại từ máy mới không bị gộp vào lời xin ẩn). */
+const LOAI_YC_THEO_MAY = "('mo_web', 'cai_app', 'mo_tep')";
+export const SQL_YC_MAY_CON = (r: string) => `(${r}.loai not in ${LOAI_YC_THEO_MAY} or ${r}.device_id is null or exists (select 1 from devices dv where dv.id = ${r}.device_id))`;
+/** Huỷ lời xin đang chờ của máy đã gỡ — một Con (`con`) hoặc một nhà (`fam`) hoặc mọi nhà. → số lời xin đã huỷ. */
+export async function huyYcMayDaGo(t: (sql: string, p?: unknown[]) => Promise<unknown[]>, now: Date, o: { con?: string; fam?: string } = {}) {
+  return (await t(`update requests r set trang_thai = 'huy', xu_ly_luc = $1 where r.trang_thai = 'cho' and not ${SQL_YC_MAY_CON("r")}
+    ${o.con ? "and r.child_id = $2" : o.fam ? "and r.child_id in (select id from children where family_id = $2)" : ""} returning r.id`, o.con ? [now, o.con] : o.fam ? [now, o.fam] : [now])).length;
+}
 /** #644: tiến trình nền / thành phần của phiên Windows (đồng bộ ProcessGuard.TienTrinhHeThongPhien ở agent-win, trừ explorer / Ảnh) — tiền cảnh thoáng qua, không phải việc Con làm:
  *  không vào «Đã dùng» (máy Con, web Ba Mẹ), kể cả dòng agent cũ đã ghi — trừ khi Ba Mẹ đã đặt luật riêng cho mục đó. KHÔNG gồm explorer.exe (File Explorer là app người dùng mở). */
 const TIEN_TRINH_NEN_WIN = new Set(["shellexperiencehost.exe", "lockapp.exe", "startmenuexperiencehost.exe", "searchhost.exe", "searchapp.exe", "textinputhost.exe",

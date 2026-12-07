@@ -12,15 +12,15 @@ import { conTheoTran } from "./phien.ts";
 import { thongKeSao } from "./so-sao.ts";
 import { tenDoc } from "./man-hinh.ts";
 import { nhomTuLoai } from "./chan-co-ban.ts";
-import { khoaGopXin, loiXinHienDuoc, SQL_CO_LUAT_YC } from "./luat-app.ts";
+import { khoaGopXin, loiXinHienDuoc, SQL_CO_LUAT_YC, SQL_YC_MAY_CON } from "./luat-app.ts";
 
 const NHOM_NV_CHU: Record<string, string> = { doc_sach: "đọc sách", viec_nha: "việc nhà", hoc_tap: "học tập", van_dong: "vận động", ky_nang: "kỹ năng", khac: "việc khác" };
 
 /** #702: lời xin app / web đang chờ (loai, gia_tri, ten_app) — lọc thành phần Windows bằng JS (luat-app.ts › loiXinHienDuoc) + gộp trùng (#962), cùng điều kiện với Chờ duyệt. */
 export const SQL_YC_CAI = (con: string) => `coalesce((select json_agg(json_build_object('loai', loai, 'gia_tri', gia_tri, 'ten_app', ten_app, 'co_luat', ${SQL_CO_LUAT_YC("requests")})) from requests
-               where child_id = ${con} and trang_thai = 'cho' and het_han > now() and loai in ('cai_app', 'mo_web')), '[]'::json)`;
+               where child_id = ${con} and trang_thai = 'cho' and het_han > now() and loai in ('cai_app', 'mo_web') and ${SQL_YC_MAY_CON("requests")}), '[]'::json)`;
 /** lời xin khác app / web (đếm thẳng) */
-export const SQL_YC_KHAC = (con: string) => `(select count(*)::int from requests where child_id = ${con} and trang_thai = 'cho' and het_han > now() and loai not in ('cai_app', 'mo_web'))`;
+export const SQL_YC_KHAC = (con: string) => `(select count(*)::int from requests where child_id = ${con} and trang_thai = 'cho' and het_han > now() and loai not in ('cai_app', 'mo_web') and ${SQL_YC_MAY_CON("requests")})`;
 type DemYc = { yc_khac: number; yc_cai: { loai?: string; gia_tri: string | null; ten_app: string | null; co_luat?: boolean }[] | null };
 /** #702: số «lời xin» của Con = đúng số dòng của Con trong Chờ duyệt (dsChoYc) — #962: app / web trùng tính một. */
 export const demYcCho = (r: DemYc) => r.yc_khac + new Set((r.yc_cai ?? []).map((x) => ({ ...x, loai: x.loai ?? "cai_app" })).filter((x) => loiXinHienDuoc(x))

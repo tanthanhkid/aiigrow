@@ -1649,6 +1649,30 @@ await kichBan("Hôm nay #727: số ở tiêu đề «Cần Ba Mẹ để ý» do
   xet(/Cần Ba Mẹ để ý 2(?!\d)/.test(t), "tiêu đề «Cần Ba Mẹ để ý 2» = 2 thẻ");
 });
 
+await kichBan("#1035: một bộ số «việc cần Ba Mẹ» — chấm Hôm nay = chuông «Cần trả lời» = Chờ duyệt «Cả nhà»; chấm Việc & quà = bài nộp + quà", async () => {
+  const dong = (id, loai, tieu, nut, den, con = "c1") => ({ id, loai, tieu, phu: "09:00", luc: "2026-10-23T02:00:00.000Z", con, so: 1, nut, den });
+  const cd = coBan["GET cho-duyet"];
+  const ds = [dong("a:a1", "canh_bao", "Cảnh báo thử một", "Xem", "/canh-bao/a1"), dong("chua_bao_ve:m9", "chua_bao_ve", "Máy thử hai chưa được bảo vệ", "Sửa", "/may/m9", "c2"),
+    dong(`con_xin:${cd.yeuCau[0].id}`, "con_xin", "Xin vay 15 sao", "Trả lời", "/cho-duyet", cd.yeuCau[0].child_id),
+    dong(`nop_bai:${cd.nhiemVu[0].id}`, "nop_bai", "Ken nộp «Rửa chén sau bữa tối»", "Duyệt", "/cho-duyet"), dong("qua:ph2", "qua", "Ken đổi «Chọn món bữa tối»", "Trao quà", "/cho-duyet")];
+  kb["GET can-de-y"] = { ds, so: { tong: 5, viecQua: 2, xin: 1, nopBai: 1, qua: 1, deY: 2 }, soChuong: 5, soTab: 5, soTheoCon: { c1: 2, c2: 1 }, soCaNha: 0 };
+  kb["GET cho-duyet"] = { ...cd, nhiemVu: cd.nhiemVu.slice(0, 1), yeuCau: cd.yeuCau.slice(0, 1),
+    phieu: [{ id: "ph2", child_id: "c1", ten: "Chọn món bữa tối", loai: "dac_quyen", diem: 50, ten_con: KEN, created_at: luc(30) }] };
+  kb["GET thong-bao"] = { ...coBan["GET thong-bao"], canDeY: ds, soChuong: 5 };
+  await di("/hom-nay");
+  await doi("Khoá mọi máy");
+  const nhan = async (t) => { for (let i = 0; i < 20; i++) { const v = await js(`document.querySelector('[role="tab"][aria-label^="${t}"]')?.getAttribute("aria-label")`); if (v && /\d/.test(v)) return v; await sleep(250); } return null; };
+  xet((await nhan("Hôm nay")) === "Hôm nay, 5 việc cần Ba Mẹ", "chấm tab Hôm nay = 5 (= chuông)");
+  xet((await nhan("Việc & quà")) === "Việc & quà, 2 việc chờ duyệt", "chấm Việc & quà = bài nộp + quà = 2");
+  await di("/cho-duyet");
+  xet(await doi("5 việc cần Ba Mẹ"), "Chờ duyệt «5 việc cần Ba Mẹ»");
+  xet(/Cả nhà 5(?!\d)/.test(await chu()), "chip «Cả nhà 5»");
+  xet(await doi("Cảnh báo thử một") && await doi("Cần để ý · 2"), "«Cần để ý» = dòng máy chủ (cảnh báo + máy chưa bảo vệ)");
+  await di("/thong-bao");
+  xet(await doi("Cần trả lời"), "Thông báo đã tải");
+  xet(/Cần trả lời 5(?!\d)/.test(await chu()), "«Cần trả lời 5»");
+});
+
 await kichBan("Đổi tab qua lại ×3 rồi về Hôm nay ⇒ vẫn bấm được + cuộn được (TestFlight build 10: Trang chủ đứng)", async () => {
   await di("/hom-nay");
   xet(await doi("Khoá mọi máy"), "Hôm nay đã tải");

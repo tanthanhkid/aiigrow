@@ -2,7 +2,8 @@
 // Hôm nay, màn duyệt). Đầu: «N việc cần Ba Mẹ · cũ nhất từ HH:MM», chip Cả nhà / từng Con kèm số. Các mục theo mức gấp:
 //  • Con xin · n — xin vay sao (15/11): «Cho vay N sao» / «Không cho» một chạm (toast Hoàn tác 60 giây); app / web chưa có trong danh sách:
 //    «Thêm · Tính phút» · «Thêm · Không tính phút» · «Bỏ qua» (lib/hom-nay-xin)
-//  • Cần để ý · n — máy chưa được bảo vệ đủ (tuan-thu?nhe=1) → /may/<id>
+//  • Cần để ý · n — dòng «Cần Ba Mẹ để ý» của máy chủ trừ lời xin / bài nộp / quà (máy mất mạng, quên PIN, cảnh báo, app mới, máy chưa bảo vệ — #1035);
+//    máy chủ cũ ⇒ máy chưa bảo vệ đủ (tuan-thu?nhe=1) → /may/<id>
 //  • Con đã nộp · n — «Duyệt cả n · +S sao» (duyet-hang-loat) + từng việc → màn bằng chứng /duyet/<id>
 //  • Quà chờ trao — «Trao quà» ⇒ bảng them-5otw85h4 (lib/trao-qua: Đã trao trừ sao / Từ chối & hoàn sao / voucher QR + hạn)
 //  • Đã xử lý hôm nay — việc tự cộng sao (AiiRob tự chấm / tự cộng sao)
@@ -18,14 +19,18 @@ import { mayCuaCon } from "@/lib/may-nhieu-con";
 import { mayCanDeY } from "@/lib/trang-thai-may";
 import { tenMayXin, TheXin, type KetQua } from "@/lib/hom-nay-xin";
 import { cauLoiHoanTac } from "@/lib/hoan-tac";
+import { laMucDeY, type MucCanDeY, type SoCanBaMe } from "@/lib/s3";
 import {
   BaoLoi, BieuTron, CanhGiua, ChoTai, ChonMot, Chu, gioPhut, M, Man, Nut, The, truoc, useHoanTac, useLam, useTai,
 } from "@/lib/ui";
 
 const napCho = async () => {
-  const [cd, tt, g] = await Promise.all([bm.goi<ChoDuyetMoi>("cho-duyet"), bm.goi<{ ds: TuanThuMay[] }>("tuan-thu?nhe=1").catch(() => null),
-    bm.goi<GiaDinh>("gia-dinh").catch(() => null)]);   // sổ sao từng con (lời xin vay hiện «−20 sao · Đang nợ Ba Mẹ 20 sao»)
-  return { ...cd, may: tt?.ds ?? [], con: g?.con ?? [] };
+  const [cd, tt, g, cdy] = await Promise.all([bm.goi<ChoDuyetMoi>("cho-duyet"), bm.goi<{ ds: TuanThuMay[] }>("tuan-thu?nhe=1").catch(() => null),
+    bm.goi<GiaDinh>("gia-dinh").catch(() => null),   // sổ sao từng con (lời xin vay hiện «−20 sao · Đang nợ Ba Mẹ 20 sao»)
+    bm.goi<{ ds: MucCanDeY[]; so?: SoCanBaMe }>("can-de-y").catch(() => null)]);
+  // #1035: máy chủ mới (có `so`) ⇒ «Cần để ý» = đúng các dòng máy chủ đếm vào chuông (máy mất mạng, quên PIN, cảnh báo, app mới, máy chưa bảo vệ)
+  // ⇒ «N việc cần Ba Mẹ» / «Cả nhà N» = chuông = chấm Hôm nay. Máy chủ cũ ⇒ như trước: máy chưa bảo vệ đủ (tuan-thu).
+  return { ...cd, may: tt?.ds ?? [], con: g?.con ?? [], deY: cdy?.so ? cdy.ds.filter(laMucDeY) : null };
 };
 
 export default function ChoDuyet() {
@@ -37,17 +42,27 @@ export default function ChoDuyet() {
   if (!d) return <Man tieuLon="Chờ duyệt" lui={{ chu: "Hôm nay", ve: "/hom-nay" }}><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
 
   // Con đang chọn đã hết việc (chip biến mất) ⇒ về «Cả nhà», không kẹt ở màn trống (review PR #183)
-  if (chon !== "ca" && ![...d.yeuCau, ...d.nhiemVu, ...(d.phieu ?? [])].some((x) => x.child_id === chon)) setChon("ca");
+  const deYCon = (d.deY ?? []).filter((x) => x.con).map((x) => ({ child_id: x.con! }));
+  if (chon !== "ca" && ![...d.yeuCau, ...d.nhiemVu, ...(d.phieu ?? []), ...deYCon].some((x) => x.child_id === chon)) setChon("ca");
   const theo = <T extends { child_id: string | null }>(a: T[]) => (chon === "ca" ? a : a.filter((x) => x.child_id === chon));
   const yc = theo(d.yeuCau), nv = theo(d.nhiemVu), qua = theo(d.phieu ?? []), tuDong = theo(d.tuDong ?? []);
-  const canDeY = d.may.filter((m) => mayCanDeY(m) && (chon === "ca" || mayCuaCon(m, chon)));
+  // «Cần để ý»: dòng máy chủ (mục cả nhà — không gắn Con — chỉ ở «Cả nhà») · máy chủ cũ ⇒ máy chưa bảo vệ đủ
+  const canDeY: { id: string; tieu: string; phu: string; den: string; luc?: string }[] = d.deY
+    ? d.deY.filter((x) => chon === "ca" || x.con === chon).map((x) => ({ id: x.id, tieu: x.tieu, phu: x.phu, den: x.den, luc: x.luc }))
+    : d.may.filter((m) => mayCanDeY(m) && (chon === "ca" || mayCuaCon(m, chon))).map((m) => ({ id: m.id, tieu: `${m.ten} chưa được bảo vệ đủ`,
+      phu: `${m.baoVeCau ?? "Con có thể tự tắt AiiGrow"}${m.lanCuoi ? ` · báo về ${truoc(m.lanCuoi)}` : ""}`, den: `/may/${m.id}` }));
   const tong = yc.length + nv.length + qua.length + canDeY.length;
-  // chip: Cả nhà + mọi Con có việc (tên lấy từ chính việc)
+  // chip: Cả nhà + mọi Con có việc (tên lấy từ chính việc / sổ con)
   const tenCon = new Map<string, string>();
   [...d.yeuCau, ...d.nhiemVu, ...(d.phieu ?? [])].forEach((x) => tenCon.set(x.child_id, x.ten_con));
-  const dem = (id: string) => d.yeuCau.filter((x) => x.child_id === id).length + d.nhiemVu.filter((x) => x.child_id === id).length + (d.phieu ?? []).filter((x) => x.child_id === id).length;
-  const tatCa = d.yeuCau.length + d.nhiemVu.length + (d.phieu?.length ?? 0);
-  const cuNhat = [...yc.map((x) => x.created_at), ...nv.map((x) => x.nop_luc), ...qua.map((x) => x.created_at)].sort()[0];
+  // tên bé của dòng «Cần để ý»: sổ con (gia-dinh); lời gọi đó lỗi ⇒ tên từ đầu dòng máy chủ không có ⇒ «Bé»
+  deYCon.forEach((x) => { if (!tenCon.has(x.child_id)) tenCon.set(x.child_id, d.con.find((y) => y.id === x.child_id)?.ten ?? "Bé"); });
+  const dem = (id: string) => d.yeuCau.filter((x) => x.child_id === id).length + d.nhiemVu.filter((x) => x.child_id === id).length + (d.phieu ?? []).filter((x) => x.child_id === id).length
+    + deYCon.filter((x) => x.child_id === id).length;
+  // #1035: «Cả nhà N» = «N việc cần Ba Mẹ» của Cả nhà = chuông (cùng các mục máy chủ đếm); máy chủ cũ ⇒ không tính máy (như trước)
+  const tatCa = d.yeuCau.length + d.nhiemVu.length + (d.phieu?.length ?? 0) + (d.deY?.length ?? 0);
+  const cuNhat = [...yc.map((x) => x.created_at), ...nv.map((x) => x.nop_luc), ...qua.map((x) => x.created_at),
+    ...canDeY.flatMap((x) => (x.luc ? [x.luc] : []))].filter((x) => Number.isFinite(new Date(x).getTime())).map((x) => new Date(x).toISOString()).sort()[0];
   const tenMay = (y: (typeof yc)[number]) => tenMayXin(y, d.may.map((m) => ({ id: m.id, ten: m.ten })));
 
   // Chờ duyệt: trả lời xong ở lại màn, toast (cho vay có Hoàn tác — vay/:id/hoan-tac, 60 giây)
@@ -66,7 +81,8 @@ export default function ChoDuyet() {
   }, { hangDoi: true });
   const saoCa = nv.reduce((n, x) => n + (x.sao ?? x.diem), 0);
 
-  const chip = tenCon.size ? (
+  // «Cả nhà N» hiện cả khi chỉ có mục cả nhà (cảnh báo / máy dùng chung không gắn bé) — cùng số với chuông
+  const chip = tenCon.size || tatCa ? (
     <ChonMot ds={[{ gia: "ca", chu: `Cả nhà ${tatCa}` }, ...[...tenCon].map(([id, ten]) => ({ gia: id, chu: `${ten} ${dem(id)}` }))]} gia={chon} doi={setChon} />
   ) : null;
 
@@ -109,8 +125,7 @@ export default function ChoDuyet() {
         <>
           <TieuMuc chu={`Cần để ý · ${canDeY.length}`} />
           <The>{canDeY.map((m, k) => (
-            <HangViec key={m.id} dau={k === 0} ic="canh_bao" mau="cam" tieu={`${m.ten} chưa được bảo vệ đủ`}
-              phu={`${m.baoVeCau ?? "Con có thể tự tắt AiiGrow"}${m.lanCuoi ? ` · báo về ${truoc(m.lanCuoi)}` : ""}`} bam={() => router.push(`/may/${m.id}` as never)} />
+            <HangViec key={m.id} dau={k === 0} ic="canh_bao" mau="cam" tieu={m.tieu} phu={m.phu} bam={() => router.push(m.den as never)} />
           ))}</The>
         </>
       ) : null}

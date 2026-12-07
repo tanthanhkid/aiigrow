@@ -306,6 +306,8 @@ async function thuHoiMayCu(t: Q, maMay: string, moi: string, famMoi: string) {
   for (const m of cu) {
     const cungNha = m.family_id === famMoi;
     await t(`update lenh_may set trang_thai = 'huy' where device_id = $1 and trang_thai = 'cho'`, [m.id]);
+    // #1035: cùng nhà ghép lại ⇒ lời xin đang chờ của bản cũ chuyển sang máy mới (không bị coi là «máy đã gỡ» rồi huỷ)
+    if (cungNha) await t(`update requests set device_id = $2 where device_id = $1 and trang_thai = 'cho'`, [m.id, moi]);
     await t(`delete from devices where id = $1`, [m.id]);
     await ghiSuKien(m.family_id, "may_chuyen_nha", { ten: m.name, ...(cungNha ? { cungNha: true } : {}) }, { con: m.child_id, may: m.id }, t);
     await canhBao(m.family_id, "may_chuyen_nha", cungNha ? "thong_tin" : "chu_y",

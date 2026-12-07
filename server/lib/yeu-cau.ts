@@ -1,5 +1,5 @@
 // Yêu cầu Con gửi Ba Mẹ (FR-05.01–05.03, BRD 6.4, Phụ lục A.2): xin thêm giờ, mở website, cài/mở ứng dụng, ngoại lệ không đủ điểm,
-// xin ngoài khung giờ, khác. Giới hạn chống spam: ≤ 3 đang chờ, ≤ 10 mỗi ngày. Hết hạn: 24 giờ (thêm giờ…) / 7 ngày (web, app).
+// xin ngoài khung giờ, khác. Giới hạn chống spam: ≤ 3 đang chờ, ≤ 10 mỗi ngày. Hết hạn: 24 giờ (thêm giờ…) / 3 ngày (web, app, tệp — #1035).
 // TỪ 15/11 (#263/#265, lib/so-sao.ts): mọi lời «cho thêm» là LỜI XIN VAY SAO — loai `vay_sao` (`soSao`, `mucDich` choi | qua, `quaId`).
 // Lời xin cũ của agent / app chưa cập nhật (them_gio, ngoai_le, ngoai_gio kèm `phut`) được nhận như xin vay `phut` sao để chơi (1 sao = 1 phút),
 // giữ nguyên `loai` cũ để máy cũ còn đọc được trạng thái. Ba Mẹ đồng ý ⇒ cho vay N sao (choVay) — không còn «ngoại lệ», «trừ điểm», quỹ, cửa sổ mở.
@@ -13,7 +13,7 @@ import { LoiNghiepVu } from "./loi.ts";
 import { thamSo } from "./cau-hinh.ts";
 import { dauNgayUtc, gioDiaPhuong } from "./gio.ts";
 import { khoaCon } from "./vi.ts";
-import { allowlistHieuLuc, chuanMuc, datLuat, dsLuat, khoaDanhSachCon, laCongCuHeThong, gopLoiXinTrung, loiXinHienDuoc, phanLoaiTu, SQL_CO_LUAT_YC, xongLoiXinTheoMuc } from "./luat-app.ts";
+import { allowlistHieuLuc, chuanMuc, datLuat, dsLuat, khoaDanhSachCon, laCongCuHeThong, gopLoiXinTrung, loiXinHienDuoc, phanLoaiTu, SQL_CO_LUAT_YC, SQL_YC_MAY_CON, huyYcMayDaGo, xongLoiXinTheoMuc } from "./luat-app.ts";
 import { loaiTuNhom, nhanNhom, nhomTuLoai, type NhomDs } from "./chan-co-ban.ts";
 import { ghiSuKien } from "./nhat-ky.ts";
 import { kieuMuc } from "./chinh-sach.ts";
@@ -36,6 +36,7 @@ type Yc = { id: string; child_id: string; device_id: string | null; loai: LoaiYc
 
 async function hetHanCu(t: Q, con: string, now: Date) {
   await t(`update requests set trang_thai = 'het_han', xu_ly_luc = $2 where child_id = $1 and trang_thai = 'cho' and het_han <= $2`, [con, now]);
+  await huyYcMayDaGo(t as never, now, { con });   // #1035: trước khi gộp lời xin trùng — lời xin ẩn của máy đã gỡ không «nuốt» lời xin mới
 }
 
 export async function guiYeuCau(con: string, mayId: string | null,
@@ -298,7 +299,7 @@ export async function dsBoQua(fam: string, con: string | null, now = new Date())
       where c.family_id = $1 and ($2::text is null or r.child_id = $2) and r.loai in ('mo_web', 'cai_app') and r.gia_tri is not null
         and r.trang_thai in ('bo_qua', 'tu_choi') and coalesce(r.xu_ly_luc, r.created_at) > $3::timestamptz - interval '30 days'
         and not exists (select 1 from requests x where x.child_id = r.child_id and x.gia_tri = r.gia_tri and x.loai = r.loai
-                         and x.created_at > r.created_at and (x.trang_thai in ('dong_y', 'da_thuc_thi') or (x.trang_thai = 'cho' and x.het_han > $3)))
+                         and x.created_at > r.created_at and (x.trang_thai in ('dong_y', 'da_thuc_thi') or (x.trang_thai = 'cho' and x.het_han > $3 and ${SQL_YC_MAY_CON("x")})))
       order by r.child_id, r.gia_tri, r.created_at desc`, [fam, con, now]);
   const luat = r.length ? await dsLuat(fam) : [];          // phân loại trong bộ nhớ — một lần đọc luật cho cả danh sách
   const allow = allowlistHieuLuc();
@@ -361,14 +362,15 @@ export async function apQuyTacTuDong(_fam: string, _id: string, _now = new Date(
 /** Đánh dấu hết hạn lời xin của MỌI nhà (cron qua-han) hoặc của một nhà (`fam`). */
 export const hetHanLoiXin = async (now = new Date(), fam?: string) =>
   (await q(`update requests set trang_thai = 'het_han', xu_ly_luc = $1 where trang_thai = 'cho' and het_han <= $1
-            ${fam ? "and child_id in (select id from children where family_id = $2)" : ""} returning id`, fam ? [now, fam] : [now])).length;
+            ${fam ? "and child_id in (select id from children where family_id = $2)" : ""} returning id`, fam ? [now, fam] : [now])).length
+  + await huyYcMayDaGo(q as never, now, fam ? { fam } : {});   // #1035: + lời xin của máy đã gỡ
 
 /** Hộp thư «Chờ duyệt» (yêu cầu), gom theo Con. `ghi: false` (đường đọc như GET gia-dinh, #561): không ghi DB — lời xin quá hạn chỉ bị lọc khỏi
  *  danh sách, việc đánh dấu `het_han` để cron qua-han làm. */
 export async function dsChoYc(fam: string, now = new Date(), o: { ghi?: boolean } = {}) {
   if (o.ghi !== false) await hetHanLoiXin(now, fam);
   return q<Yc & { ten_con: string; co_luat: boolean }>(`select r.*, c.ten as ten_con, ${SQL_CO_LUAT_YC("r")} as co_luat from requests r join children c on c.id = r.child_id
-                                     where c.family_id = $1 and r.trang_thai = 'cho' and r.het_han > $2 order by r.created_at`, [fam, now])
+                                     where c.family_id = $1 and r.trang_thai = 'cho' and r.het_han > $2 and ${SQL_YC_MAY_CON("r")} order by r.created_at`, [fam, now])
     .then((ds) => gopLoiXinTrung(ds.filter(loiXinHienDuoc)));   // #525: lời xin cũ của thành phần Windows · #962: trùng app ⇒ một dòng (`so_lan`); trả lời nó đóng cả nhóm
 }
 

@@ -26,7 +26,7 @@ export const THAM_SO = {
   tran_ngay: s(90, 0, 480),
   tran_tuan: s(420, 0, 3000),
   yc_het_gio_them: s(24, 1, 72),           // giờ
-  yc_het_ngay_cai: s(7, 1, 30),            // ngày (mở web / cài app)
+  yc_het_ngay_cai: s(3, 1, 3),             // ngày (mở web / cài app / tệp) — #1035: quá 3 ngày tự hết hạn, không đứng mãi ở «Cần trả lời»
   offline_gio: s(24, 1, 168),
   lech_gio_phut: s(10, 1, 30),             // BRD mặc định 5; master 21/10 («độ bền máy con») chốt 10
   ngung_chay_phut: s(15, 5, 120),          // máy đang bật mà agent im lặng quá ⇒ báo Ba Mẹ (M4b)
