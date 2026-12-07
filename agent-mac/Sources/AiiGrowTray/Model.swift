@@ -40,10 +40,11 @@ final class XinModel: ObservableObject {
   }
   /// «Xin Ba Mẹ mở» app / trang chưa có trong danh sách (#258: xin thêm vào danh sách).
   /// #422: `loai` = kieu «app» | «web»; `ten` = tên app khi `muc` là bundle id (chọn từ lưới).
-  func xinMo(muc: String, loai: String, loiNhan: String, ten: String? = nil) {
+  /// #1020: `loai` «tep» kèm `sha256` (băm lúc Con chọn tệp).
+  func xinMo(muc: String, loai: String, loiNhan: String, ten: String? = nil, sha256: String? = nil) {
     saoDaXin = nil; mucDaXin = XinThem.tenHien(muc: muc, ten: ten)
     let nhan = loiNhan.trimmingCharacters(in: .whitespacesAndNewlines)
-    gui(.xinMo(muc: muc, loai: loai, loiNhan: nhan.isEmpty ? nil : nhan, ten: ten))
+    gui(.xinMo(muc: muc, loai: loai, loiNhan: nhan.isEmpty ? nil : nhan, ten: ten, sha256: sha256))
   }
 
   private func gui(_ yc: YeuCauTray) {

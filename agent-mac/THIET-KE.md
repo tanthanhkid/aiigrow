@@ -69,6 +69,10 @@ nếu đang là admin (bắt buộc còn một admin khác), lưu uid Con.
 - Bundle id: máy chủ lưu luật app bằng chữ thường (`chuanMuc`) ⇒ tác tử so bundle id KHÔNG phân biệt hoa/thường ở mọi chỗ (chặn/cho phép app, đếm phút) và gửi usage bằng chữ thường. Riêng tên tệp plist chính sách trình duyệt giữ đúng chữ hoa của domain (`com.google.Chrome.plist`).
 - App: `hoc` ⇒ chỉ app trong `allowedApps` + app hệ thống; app bị chặn ⇒ đóng (SIGTERM, 3 giây sau SIGKILL) tiến trình của uid Con.
 - Web: chính sách trình duyệt (Chrome/Edge/Brave/Cốc Cốc `URLBlocklist`/`URLAllowlist`) + Safari: khối `/etc/hosts` có mốc `# AiiGrow`.
+- Tệp trên máy (#1020, thuộc #1017 — hợp đồng chung với máy chủ #1018 / Windows #1019): hộp «Xin thêm app / web» có thẻ «Tệp trên máy» (NSOpenPanel chỉ .html/.htm, mở sẵn Tải về; dán `file:` vào thẻ «Trang web» ⇒ chuyển sang thẻ tệp). Tray băm sha256 (CryptoKit) ⇒ IPC `xinMo(loai: "tep", sha256)` ⇒ daemon kiểm `muc` (`TepTrenMay.duongDan`) ⇒ `api/device/xin-duyet {kieu: "tep", muc, ten, sha256}`; lời xin theo dõi là `mo_tep`.
+  Daemon đọc `web.tep` (URL + sha256); MỖI vòng áp, chỉ ở «chỉ cho phép»: tệp thường (không symlink / FIFO, ≤ 20 MB) băm khớp ⇒ thêm đúng URL vào `URLAllowlist`; băm lệch / tệp mất ⇒ không thêm. Không bao giờ thêm `file://*` hay thư mục.
+  Kẽ khớp tiền tố của Chromium (cho `a.html` thì `a.html.html`, `a.htmlx`, `a.html/…` cũng lọt): URLBlocklist không có ký tự đại diện cho đường dẫn và APFS không phân biệt hoa/thường ⇒ không chặn bằng danh sách chặn được. Cách chặn: chỉ thêm khi thư mục KHÔNG có mục nào (kể cả ẩn) có tên bắt đầu bằng tên tệp đã cho (so chữ thường + NFC); liệt kê thư mục lỗi ⇒ không thêm. Có kẽ ⇒ tệp bị chặn tới khi mục kia không còn (log «cùng tiền tố»). Khe hở còn lại: tới 1 vòng (5 giây) + lúc Chrome nạp lại chính sách.
+  Safari: khối hosts không chặn / mở được `file://` — tệp chỉ mở qua Chrome / Edge / Brave / Cốc Cốc (ở «Theo danh sách» Safari đã bị chặn app). Khay mở tệp đã cho bằng trình duyệt có lọc đầu tiên tìm thấy.
 - Khoá: tray hiện màn khoá toàn màn hình + đếm ngược, hết đếm ngược daemon khoá/đăng xuất phiên Con.
 - Mất mạng: chạy theo Policy nhớ, giờ còn lại tự trừ.
 

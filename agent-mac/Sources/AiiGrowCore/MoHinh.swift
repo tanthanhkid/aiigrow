@@ -45,9 +45,12 @@ public struct ChinhSachWeb: Codable, Equatable {
   public var cho: [String]
   /// Mục trong `cho` chỉ mở nhờ cửa sổ «mở» có hạn — hết hạn lúc mất mạng thì chặn lại.
   public var choKhiMo: [String]
+  /// #1020: tệp HTML trên máy Ba Mẹ đã cho mở (`web.tep`: URL file:/// + sha256) — chỉ có nghĩa ở «chỉ cho phép»; daemon kiểm băm mỗi vòng
+  /// (TepTrenMay.urlDuocMo) rồi mới thêm vào URLAllowlist. Máy chủ cũ không gửi ⇒ rỗng.
+  public var tep: [TepChoPhep]
 
-  public init(cheDo: String = ChinhSachWeb.mo, chan: [String] = [], cho: [String] = [], choKhiMo: [String] = []) {
-    self.cheDo = cheDo; self.chan = chan; self.cho = cho; self.choKhiMo = choKhiMo
+  public init(cheDo: String = ChinhSachWeb.mo, chan: [String] = [], cho: [String] = [], choKhiMo: [String] = [], tep: [TepChoPhep] = []) {
+    self.cheDo = cheDo; self.chan = chan; self.cho = cho; self.choKhiMo = choKhiMo; self.tep = tep
   }
 
   public init(from decoder: Decoder) throws {
@@ -57,6 +60,18 @@ public struct ChinhSachWeb: Codable, Equatable {
     chan = ChinhSachWeb.sachDs((try? c.decodeIfPresent([String].self, forKey: .chan)) ?? nil)
     cho = ChinhSachWeb.sachDs((try? c.decodeIfPresent([String].self, forKey: .cho)) ?? nil)
     choKhiMo = ChinhSachWeb.sachDs((try? c.decodeIfPresent([String].self, forKey: .choKhiMo)) ?? nil)
+    // `tep` khoan dung: mảng lạ / mục thiếu trường ⇒ bỏ mục đó, không làm hỏng cả khối web; tối đa 100 mục.
+    let dsTep = ((try? c.decodeIfPresent([TepTho].self, forKey: .tep)) ?? nil) ?? []
+    tep = Array(dsTep.compactMap { t in t.url.flatMap { u in t.sha256.map { TepChoPhep(url: u, sha256: $0) } } }.prefix(TepTrenMay.toiDaMuc))
+  }
+  private struct TepTho: Decodable {
+    var url: String?, sha256: String?
+    init(from d: Decoder) throws {
+      let c = try? d.container(keyedBy: K.self)
+      url = (try? c?.decodeIfPresent(String.self, forKey: .url)) ?? nil
+      sha256 = (try? c?.decodeIfPresent(String.self, forKey: .sha256)) ?? nil
+    }
+    enum K: String, CodingKey { case url, sha256 }
   }
 
   /// Chuẩn hoá một tên miền: chữ thường, bỏ «*.» / «.» đầu, phải có dấu chấm và chỉ chữ-số-chấm-gạch. Sai ⇒ nil (như WebPolicy.Sach).
@@ -78,7 +93,7 @@ public struct ChinhSachWeb: Codable, Equatable {
   public func hetMo(_ now: Date, moDen: Date?) -> ChinhSachWeb {
     guard let den = moDen, now >= den, !choKhiMo.isEmpty else { return self }
     let bo = Set(choKhiMo)
-    return ChinhSachWeb(cheDo: cheDo, chan: Array(Set(chan).union(bo)).sorted(), cho: cho.filter { !bo.contains($0) }, choKhiMo: [])
+    return ChinhSachWeb(cheDo: cheDo, chan: Array(Set(chan).union(bo)).sorted(), cho: cho.filter { !bo.contains($0) }, choKhiMo: [], tep: tep)
   }
 }
 

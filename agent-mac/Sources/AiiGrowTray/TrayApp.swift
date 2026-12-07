@@ -331,7 +331,11 @@ final class TrayApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         nhanBaMe: { [weak self] in self?.cuaSoTraLoi?.close(); self?.moApp(.tinNhan) }))
     } else {
       hienCuaSo(&cuaSoTraLoi, "AiiGrow · Ba Mẹ trả lời", AppKetQuaView(y: y, phutSao: t?.moHet == true ? nil : phut, bo: t?.soSao?.boSo,
-        mo: { [weak self] in self?.cuaSoTraLoi?.close(); if let m = y.muc { TrayApp.moMuc(m, laWeb: y.loai == "mo_web") } },
+        mo: { [weak self] in
+          self?.cuaSoTraLoi?.close()
+          guard let m = y.muc else { return }
+          if y.loai == "mo_tep" { TrayApp.moTep(m) } else { TrayApp.moMuc(m, laWeb: y.loai == "mo_web") }
+        },
         nhanBaMe: { [weak self] in self?.cuaSoTraLoi?.close(); self?.moApp(.tinNhan) },
         veHomNay: { [weak self] in self?.cuaSoTraLoi?.close(); self?.moApp(.homNay) }))
     }
@@ -346,6 +350,16 @@ final class TrayApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
       return
     }
     if let u = TrayApp.timApp(m) { NSWorkspace.shared.openApplication(at: u, configuration: .init()) }
+  }
+
+  /// #1020: mở tệp Ba Mẹ đã cho bằng trình duyệt có lọc (Chrome › Edge › Brave › Cốc Cốc — Safari không mở được tệp ở «Theo danh sách»);
+  /// không có trình duyệt nào thì để hệ thống chọn.
+  static func moTep(_ muc: String) {
+    guard TepTrenMay.duongDan(muc: muc) != nil, let u = URL(string: muc) else { return }
+    let ws = NSWorkspace.shared
+    if let app = ChinhSachTrinhDuyet.tatCa.lazy.compactMap({ ws.urlForApplication(withBundleIdentifier: $0.bundleApp) }).first {
+      ws.open([u], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+    } else { ws.open(u) }
   }
 
   static func timApp(_ m: String) -> URL? {

@@ -32,7 +32,8 @@ public enum YeuCauTray: Codable, Equatable {
   case xinVay(soSao: Int, mucDich: String?, quaId: String?, loiNhan: String?)
   /// Con xin mở một trang web / app đang bị chặn («Xin Ba Mẹ duyệt» — daemon gọi api/device/xin-duyet).
   /// `loai` «app» | «web» = `kieu` gửi máy chủ (#422); `ten` = tên hiển thị khi `muc` là bundle id (chọn từ lưới app đã cài). Tray cũ không gửi `ten`.
-  case xinMo(muc: String, loai: String, loiNhan: String?, ten: String? = nil)
+  /// #1020 `loai` «tep»: `muc` = URL file:/// của tệp HTML, `ten` = tên tệp, `sha256` = băm nội dung tray tính lúc Con chọn (bắt buộc).
+  case xinMo(muc: String, loai: String, loiNhan: String?, ten: String? = nil, sha256: String? = nil)
   /// Ba Mẹ (admin) ghép máy lần đầu: mã 6 số trong app + tên tài khoản macOS của Con (short name)
   case ghep(ma: String, taiKhoanCon: String)
   /// Ba Mẹ (admin) bấm «Kiểm tra cập nhật»: daemon hỏi manifest ngay; có bản mới thì tải + cài nền. Trả `.thongBao`.
@@ -152,7 +153,7 @@ public struct TrangThai: Codable, Equatable {
 
 public struct YeuCauDangCho: Codable, Equatable {
   public var id: String
-  public var loai: String                  // vay_sao | mo_web | cai_app (them_gio cũ)
+  public var loai: String                  // vay_sao | mo_web | cai_app | mo_tep (#1020) (them_gio cũ)
   public var phut: Int?                    // vay_sao: số sao xin vay
   public var trangThai: String             // cho | duyet | tu_choi | het_han
   /// App / trang xin mở (tên hiện), mục đích vay («choi» | «qua»), quà (tên) — để tray soạn câu.

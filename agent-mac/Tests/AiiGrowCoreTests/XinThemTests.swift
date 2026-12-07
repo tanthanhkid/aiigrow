@@ -80,7 +80,7 @@ final class XinThemTests: XCTestCase {
     let yc = YeuCauTray.xinMo(muc: "com.google.YouTube", loai: "app", loiNhan: nil, ten: "YouTube")
     XCTAssertEqual(try JSONDecoder().decode(YeuCauTray.self, from: JSONEncoder().encode(yc)), yc)
     let cu = try JSONEncoder().encode(YeuCauTray.xinMo(muc: "YouTube", loai: "app", loiNhan: nil))
-    guard case let .xinMo(muc, _, _, ten) = try JSONDecoder().decode(YeuCauTray.self, from: cu) else { return XCTFail() }
+    guard case let .xinMo(muc, _, _, ten, _) = try JSONDecoder().decode(YeuCauTray.self, from: cu) else { return XCTFail() }
     XCTAssertEqual(muc, "YouTube"); XCTAssertNil(ten)
   }
 }

@@ -562,11 +562,12 @@ public actor BoMay {
   @discardableResult
   private func apChinhSachTrinhDuyet(taiKhoan tk: String, web: ChinhSachWeb?) -> (dung: Set<String>, vuaVao: Set<String>) {
     let host = URL(string: cauHinh.mayChu)?.host
+    let tepDuoc = tepDuocMo(web)
     var dung = Set<String>(), vuaVao = Set<String>()
     for td in ChinhSachTrinhDuyet.tatCa {
       let duong = ChinhSachTrinhDuyet.duongDan(td, taiKhoan: tk, thuMucGoc: tuyChon.thuMucChinhSach)
       let cu = ChinhSachTrinhDuyet.giaiMa(heThong.docTep(duong))
-      guard let moi = ChinhSachTrinhDuyet.gop(cu: cu, trinhDuyet: td, p: web, mayChuHost: host) else {
+      guard let moi = ChinhSachTrinhDuyet.gop(cu: cu, trinhDuyet: td, p: web, mayChuHost: host, tepDuoc: tepDuoc) else {
         if cu != nil { heThong.xoaTep(duong) }
         continue
       }
@@ -580,6 +581,20 @@ public actor BoMay {
       catch { heThong.ghiLog("Ghi chính sách \(td.ten) lỗi: \(error)") }
     }
     return (dung, vuaVao)
+  }
+
+  /// #1020: tệp trên máy Ba Mẹ đã cho — kiểm lại băm + kẽ tiền tố MỖI vòng áp (TepTrenMay.urlDuocMo); chỉ ở «chỉ cho phép».
+  /// Lý do không thêm chỉ ghi log khi đổi (không ghi mỗi 5 giây).
+  private var lyDoTepDaGhi: [String: String] = [:]
+  private func tepDuocMo(_ web: ChinhSachWeb?) -> [String] {
+    guard let web, web.cheDo == ChinhSachWeb.chiChoPhep, !web.tep.isEmpty else { lyDoTepDaGhi = [:]; return [] }
+    let ht = heThong
+    var lyDo: [String: String] = [:]
+    let ds = TepTrenMay.urlDuocMo(web.tep, bamTep: { ht.bamTep($0, toiDaByte: TepTrenMay.toiDaByte) }, lietKe: { ht.lietKeThuMuc($0) },
+                                  lyDo: { lyDo[$0] = $1 })
+    for (u, l) in lyDo where lyDoTepDaGhi[u] != l { heThong.ghiLog("Tệp trên máy chưa mở được \(u): \(l)") }
+    lyDoTepDaGhi = lyDo
+    return ds
   }
 
   // MARK: khoá + đóng app
@@ -663,7 +678,17 @@ public actor BoMay {
       return await xinVay(soSao: phut, mucDich: nil, quaId: nil, loiNhan: loiNhan)
     case let .xinVay(soSao, mucDich, quaId, loiNhan):
       return await xinVay(soSao: soSao, mucDich: mucDich, quaId: quaId, loiNhan: loiNhan)
-    case let .xinMo(muc, loai, loiNhan, ten):
+    case let .xinMo(muc, loai, loiNhan, ten, sha256) where XinThem.kieuHopLe(loai) == "tep":
+      // #1020 «Tệp trên máy»: kiểm hợp đồng ở daemon (tray chạy dưới tài khoản Con — không tin), gửi kieu «tep» + sha256 tray băm.
+      guard TepTrenMay.duongDan(muc: muc) != nil, let bam = TepTrenMay.bamChuan(sha256),
+            let tenTep = XinThem.tenGon(ten ?? TepTrenMay.duongDan(muc: muc).map { ($0 as NSString).lastPathComponent }) else {
+        return .loi(ma: "tep_sai", chu: XinThem.cauTepSai)
+      }
+      let ln = loiNhan.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : String($0.prefix(300)) }
+      let tra = await guiYeuCau { try await self.api.xinTep(muc: muc, ten: tenTep, sha256: bam, lyDo: ln) }
+      if case let .ok(id?) = tra { theoDoiYeuCau(YeuCauDangCho(id: id, loai: "mo_tep", phut: nil, trangThai: "cho", muc: muc, ten: tenTep, luc: dongHo())) }
+      return tra
+    case let .xinMo(muc, loai, loiNhan, ten, _):
       // #258: «Xin Ba Mẹ mở» = xin thêm vào danh sách — lời xin trùng trả lại lời xin cũ; lý do không bắt buộc.
       // #422: gửi `kieu` (app / web) + tên hiển thị; web sai ⇒ 400 web_sai, message máy chủ về tray nguyên văn.
       let kieu = XinThem.kieuHopLe(loai), ten = XinThem.tenGon(ten)        // ten từ tray (tiến trình của Con) ⇒ cắt gọn, bỏ ký tự điều khiển

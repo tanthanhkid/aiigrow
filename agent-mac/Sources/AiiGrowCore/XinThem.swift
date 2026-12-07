@@ -3,21 +3,63 @@
 import Foundation
 
 public enum XinThem {
-  /// Hai thẻ của hộp xin: «App trên Mac» / «Trang web».
-  public enum The: String, CaseIterable, Sendable { case app, web }
+  /// Ba thẻ của hộp xin: «App trên Mac» / «Trang web» / «Tệp trên máy» (#1020).
+  public enum The: String, CaseIterable, Sendable { case app, web, tep }
+
+  /// Tệp HTML Con đã chọn ở thẻ «Tệp trên máy» (tray băm lúc chọn).
+  public struct TepChon: Equatable, Sendable {
+    public var duongDan: String
+    public var muc: String
+    public var ten: String
+    public var sha256: String
+    public init(duongDan: String, muc: String, ten: String, sha256: String) { self.duongDan = duongDan; self.muc = muc; self.ten = ten; self.sha256 = sha256 }
+  }
 
   /// Một lời xin sẵn sàng gửi (`kieu` = trường `kieu` của api/device/xin-duyet).
   public struct LoiXin: Equatable, Sendable {
     public var muc: String
     public var ten: String?
     public var kieu: String
-    public init(muc: String, ten: String?, kieu: String) { self.muc = muc; self.ten = ten; self.kieu = kieu }
+    /// #1020: băm tệp (chỉ thẻ tệp).
+    public var sha256: String?
+    public init(muc: String, ten: String?, kieu: String, sha256: String? = nil) { self.muc = muc; self.ten = ten; self.kieu = kieu; self.sha256 = sha256 }
   }
 
-  /// Chỉ «app» | «web» đi lên máy chủ; giá trị lạ ⇒ nil (máy chủ tự xếp như trước #422).
+  /// Chỉ «app» | «web» | «tep» đi lên máy chủ; giá trị lạ ⇒ nil (máy chủ tự xếp như trước #422).
   public static func kieuHopLe(_ k: String?) -> String? {
-    guard let k = k?.trimmingCharacters(in: .whitespaces).lowercased(), k == "app" || k == "web" else { return nil }
+    guard let k = k?.trimmingCharacters(in: .whitespaces).lowercased(), ["app", "web", "tep"].contains(k) else { return nil }
     return k
+  }
+
+  /// #1020: một tệp Con chọn (NSOpenPanel / dán file:) ⇒ TepChon; đuôi khác .html/.htm, URL sai hợp đồng, quá lớn ⇒ nil. `noiDung` = nội dung đã đọc.
+  public static func tepChon(duongDan: String, noiDung: Data) -> TepChon? {
+    let muc = TepTrenMay.muc(duongDan: duongDan)
+    guard let p = TepTrenMay.duongDan(muc: muc), noiDung.count <= TepTrenMay.toiDaByte else { return nil }
+    return TepChon(duongDan: p, muc: muc, ten: (p as NSString).lastPathComponent, sha256: TepTrenMay.bam(noiDung))
+  }
+
+  /// #1020: Con dán «file:…» vào thẻ «Trang web» ⇒ đường dẫn tệp (để chọn sẵn ở thẻ tệp); không phải file: ⇒ nil.
+  /// Không kiểm đuôi ở đây — thẻ tệp nói rõ khi không phải .html/.htm.
+  public static func duongDanDan(_ s: String) -> String? {
+    let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard TepTrenMay.laTep(t) else { return nil }
+    let u = URL(string: t) ?? t.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.union(CharacterSet(charactersIn: ":"))).flatMap { URL(string: $0) }
+    guard let u, u.isFileURL, u.path.hasPrefix("/") else { return nil }
+    return u.path
+  }
+
+  /// Câu khi Con dán file: vào thẻ «Trang web» (chuyển sang thẻ tệp, không báo «không hợp lệ»).
+  public static let cauDanTep = "Đây là tệp trên máy. Con xin ở thẻ «Tệp trên máy» này để Ba Mẹ cho mở đúng tệp nhé."
+  /// Câu khi tệp chọn không phải .html / .htm hoặc không đọc được.
+  public static let cauTepSai = "Chỉ xin mở được tệp .html hoặc .htm. Con chọn tệp khác nhé."
+
+  /// Đường dẫn rút gọn cho Con xem: thư mục nhà ⇒ «~», giữa quá dài ⇒ «…».
+  public static func duongDanGon(_ p: String, nha: String = NSHomeDirectory(), toiDa: Int = 60) -> String {
+    var s = p
+    if !nha.isEmpty, s.hasPrefix(nha + "/") { s = "~" + s.dropFirst(nha.count) }
+    guard s.count > toiDa, toiDa > 10 else { return s }
+    let duoi = toiDa * 2 / 3, dau = toiDa - duoi - 1
+    return String(s.prefix(dau)) + "…" + String(s.suffix(duoi))
   }
 
   /// Tên hiển thị đi qua IPC: bỏ ký tự điều khiển, cắt khoảng trắng, tối đa 100 ký tự; rỗng ⇒ nil.
@@ -50,15 +92,18 @@ public enum XinThem {
 
   /// Lời xin của thẻ đang mở; nil = chưa đủ (chưa chọn app / chưa gõ địa chỉ) ⇒ nút gửi tắt.
   /// Thẻ app: `app` chọn từ lưới (muc = bundle id) hoặc `tenTran` (app vừa bị đóng mà không thấy trong lưới — máy chủ nhận tên trần).
-  public static func loiXin(the: The, app: AppMay?, tenTran: String = "", web: String) -> LoiXin? {
+  public static func loiXin(the: The, app: AppMay?, tenTran: String = "", web: String, tep: TepChon? = nil) -> LoiXin? {
     switch the {
+    case .tep:
+      guard let tep, TepTrenMay.duongDan(muc: tep.muc) != nil, let b = TepTrenMay.bamChuan(tep.sha256) else { return nil }
+      return LoiXin(muc: tep.muc, ten: tep.ten, kieu: "tep", sha256: b)
     case .app:
       if let app { return LoiXin(muc: app.muc, ten: app.ten, kieu: "app") }
       let t = tenTran.trimmingCharacters(in: .whitespaces)
       return t.isEmpty ? nil : LoiXin(muc: t, ten: t, kieu: "app")
     case .web:
       let w = web.trimmingCharacters(in: .whitespacesAndNewlines)
-      return w.isEmpty ? nil : LoiXin(muc: w, ten: nil, kieu: "web")
+      return w.isEmpty || TepTrenMay.laTep(w) ? nil : LoiXin(muc: w, ten: nil, kieu: "web")      // file: ⇒ thẻ tệp (#1020)
     }
   }
 
@@ -69,6 +114,7 @@ public enum XinThem {
       let t = tenApp?.trimmingCharacters(in: .whitespaces) ?? ""
       return "Xin Ba Mẹ thêm " + (t.isEmpty ? "app" : t)
     case .web: return "Xin Ba Mẹ mở trang này"
+    case .tep: return "Xin Ba Mẹ mở tệp này"
     }
   }
 }

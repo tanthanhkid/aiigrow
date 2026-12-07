@@ -154,6 +154,11 @@ final class MayChuGia: MayChuApi, @unchecked Sendable {
     if let e = xinVayLoi { throw e }
     lanXinVay.append((soSao, mucDich, quaId)); return yeuCauTraVe
   }
+  /// #1020 xin mở tệp trên máy.
+  @Khoa var lanXinTep: [(muc: String, ten: String, sha256: String, lyDo: String?)] = []
+  func xinTep(muc: String, ten: String, sha256: String, lyDo: String?) async throws -> KetQuaYeuCau {
+    lanXinTep.append((muc, ten, sha256, lyDo)); return yeuCauTraVe
+  }
   @Khoa var ketQuaXin: [String: KetQuaLoiXin] = [:]
   func chiTietYeuCau(id: String) async throws -> KetQuaLoiXin { ketQuaXin[id] ?? KetQuaLoiXin(status: "cho") }
   /// Máy dùng chung (PIN theo bé): trả theo «METHOD path»; thiếu ⇒ lỗi mạng. `matMang` ⇒ mọi lời gọi lỗi mạng.

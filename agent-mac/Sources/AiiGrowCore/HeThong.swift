@@ -32,6 +32,9 @@ public protocol HeThong: AnyObject {
   func lietKeThuMuc(_ duongDan: String) -> [String]
   /// Chủ sở hữu + nhóm + quyền (lstat) của một đường dẫn — nil = không đọc được.
   func thuocTinhTep(_ duongDan: String) -> ThuocTinhTep?
+  /// #1020: sha256 (hex chữ thường) nội dung một TỆP THƯỜNG ≤ `toiDaByte` — không theo symlink, không mở FIFO / thiết bị (không treo daemon);
+  /// không phải tệp thường / quá lớn / không đọc được ⇒ nil.
+  func bamTep(_ duongDan: String, toiDaByte: Int) -> String?
   /// .app có chữ ký hợp lệ (cả tài nguyên trong gói) bởi chứng chỉ Developer ID do Apple cấp cho đúng Team ID `team` không.
   func kyBoiTeam(_ duongDanApp: String, team: String) -> Bool
   /// Bundle id app tiền cảnh của phiên đồ hoạ của uid — daemon TỰ kiểm, không tin tray báo. nil = không xác định được.
@@ -63,6 +66,14 @@ public protocol HeThong: AnyObject {
   func ghiLog(_ s: String)
 }
 
+public extension HeThong {
+  /// Mặc định (bản giả trong test): băm nội dung `docTep`. HeThongMac có bản thật an toàn (O_NOFOLLOW, chỉ tệp thường).
+  func bamTep(_ duongDan: String, toiDaByte: Int) -> String? {
+    guard let d = docTep(duongDan), d.count <= toiDaByte else { return nil }
+    return TepTrenMay.bam(d)
+  }
+}
+
 /// Bọc một HeThong thật: mọi phần ĐỌC chạy thật, mọi TÁC ĐỘNG chỉ in «[thử] sẽ …».
 public final class HeThongThu: HeThong {
   private let that: HeThong
@@ -82,6 +93,7 @@ public final class HeThongThu: HeThong {
   public func tenMay() -> String { that.tenMay() }
   public func lietKeThuMuc(_ duongDan: String) -> [String] { that.lietKeThuMuc(duongDan) }
   public func thuocTinhTep(_ duongDan: String) -> ThuocTinhTep? { that.thuocTinhTep(duongDan) }
+  public func bamTep(_ duongDan: String, toiDaByte: Int) -> String? { that.bamTep(duongDan, toiDaByte: toiDaByte) }
   public func kyBoiTeam(_ duongDanApp: String, team: String) -> Bool { that.kyBoiTeam(duongDanApp, team: team) }
   public func appTienCanh(cuaUid uid: UInt32) -> String? { that.appTienCanh(cuaUid: uid) }
 
