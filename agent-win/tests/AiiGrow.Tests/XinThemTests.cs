@@ -45,7 +45,7 @@ public class XinThemTests
         Assert.Equal("Xin thêm app / web", XinThemChonView.NutHomNay);
         Assert.Equal("Xin thêm app / web…", XinThemChonView.MenuKhay);
         Assert.Equal("AiiGrow · Xin thêm app / web", XinThemChonView.TieuDeCuaSo);
-        Assert.Equal("Chọn app trên máy hoặc gõ địa chỉ trang web", XinThemChonView.Phu);
+        Assert.Equal("Chọn app, trang web hoặc tệp bài học trên máy", XinThemChonView.Phu);
         Assert.Equal("App trên máy", XinThemChonView.TheApp);
         Assert.Equal("Trang web", XinThemChonView.TheWeb);
         Assert.Equal("Gõ địa chỉ trang con muốn vào, ví dụ scratch.mit.edu", XinThemChonView.GoiYWeb);
@@ -58,6 +58,7 @@ public class XinThemTests
     [Theory]
     [InlineData("app", "app")]
     [InlineData("web", "web")]
+    [InlineData("tep", "tep")]
     [InlineData("WEB", null)]
     [InlineData("mo_web", null)]
     [InlineData(null, null)]

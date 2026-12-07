@@ -26,6 +26,19 @@ public sealed class WebPolicy
     /// <summary>Mục trong <see cref="Cho"/> chỉ mở nhờ cửa sổ «mở» có hạn (máy chủ: windows.web.choKhiMo) và hạn đó (windows.grantEndsAt).</summary>
     public List<string> ChoKhiMo { get; set; } = new();
     public DateTimeOffset? MoDen { get; set; }
+    /// <summary>#1019: tệp HTML trên máy Ba Mẹ đã cho mở (windows.web.tep, tối đa <see cref="TepToiDa"/>) — chưa kiểm.</summary>
+    public List<TepCho> Tep { get; set; } = new();
+    /// <summary>#1019: URL tệp ĐÃ KIỂM lượt này (còn đó, băm khớp, không kẽ tiền tố — <see cref="TepChoPhep.Kiem"/>) ⇒ <see cref="WebPolicyKeys.Lap"/> thêm vào URLAllowlist.
+    /// Rỗng khi chưa gọi <see cref="KiemTep"/> (không kiểm thì không cho).</summary>
+    public List<string> TepMo { get; set; } = new();
+    public const int TepToiDa = 100;
+
+    /// <summary>Kiểm tệp được cho trên đĩa (mỗi lượt áp luật). Lý do bỏ từng tệp ⇒ <paramref name="bo"/>.</summary>
+    public WebPolicy KiemTep(ITepMay fs, List<string>? bo = null)
+    {
+        TepMo = CheDo == ChiChoPhep ? TepChoPhep.Kiem(Tep, fs, bo) : new();   // «Mở hết» không chặn file:// ⇒ không cần thêm gì
+        return this;
+    }
 
     /// <summary>Hết hạn «mở» mà chưa đồng bộ lại được (mất mạng) ⇒ trang Giải trí chỉ mở nhờ cửa sổ đó bị chặn lại, như AppLocker tự thu theo GrantEndsAt.</summary>
     public WebPolicy HetMo(DateTimeOffset now)
@@ -59,6 +72,25 @@ public sealed class WebPolicy
         return ds.ToList();
     }
 
+    /// <summary>windows.web.tep = [{url, sha256}] — bỏ mục sai dạng (URL ngoài hợp đồng, băm không phải 64 hex), trùng URL, quá <see cref="TepToiDa"/>.</summary>
+    private static List<TepCho> DocTep(JsonElement e)
+    {
+        var ds = new List<TepCho>();
+        if (e.ValueKind != JsonValueKind.Array) return ds;
+        var thay = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var x in e.EnumerateArray())
+        {
+            if (ds.Count >= TepToiDa) break;
+            if (x.ValueKind != JsonValueKind.Object || !x.TryGetProperty("url", out var u) || u.ValueKind != JsonValueKind.String
+                || !x.TryGetProperty("sha256", out var h) || h.ValueKind != JsonValueKind.String) continue;
+            var url = u.GetString()!;
+            var bam = h.GetString()!.ToLowerInvariant();
+            if (!XinTepView.KiemUrl(url) || !XinTepView.LaSha256(bam) || !thay.Add(url)) continue;
+            ds.Add(new TepCho(url, bam));
+        }
+        return ds;
+    }
+
     /// <summary>Đọc từ JSON đồng bộ cuối (AgentConfig.LastPolicyJson = cả phản hồi dong-bo: windows.web) hoặc từ chính khối windows. Không có ⇒ null.</summary>
     public static WebPolicy? Parse(string? json)
     {
@@ -78,6 +110,7 @@ public sealed class WebPolicy
             if (web.TryGetProperty("chan", out var ch)) p.Chan = SachDs(ch);
             if (web.TryGetProperty("cho", out var cho)) p.Cho = SachDs(cho);
             if (web.TryGetProperty("choKhiMo", out var km)) p.ChoKhiMo = SachDs(km);
+            if (web.TryGetProperty("tep", out var tep)) p.Tep = DocTep(tep);
             if (khoi.TryGetProperty("grantEndsAt", out var g) && g.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(g.GetString(), out var den)) p.MoDen = den;
             return p;
         }
@@ -132,7 +165,20 @@ public static class WebPolicyKeys
         // ở tài khoản Ba Mẹ (#68 S1) là do luật ghi vào HKLM — đã sửa bằng ghi theo hive Con (WebHives.cs), không phải ở đây.
         chan.AddRange(p.Chan);
         cho.AddRange(p.Cho);
-        return (chan.Distinct().Take(TranMuc).ToList(), cho.Distinct().Take(TranMuc).ToList());
+        chan = chan.Distinct().Take(TranMuc).ToList();
+        cho = cho.Distinct().Take(TranMuc).ToList();
+        // #1019: tệp đã kiểm (chỉ ở «chỉ cho phép»): đúng URL vào URLAllowlist + mẫu chặn kẽ tiền tố vào URLBlocklist. Không đủ chỗ cho CẢ HAI ⇒ không cho tệp đó
+        // (cho mà thiếu mẫu chặn là mở kẽ «a.html.html»)
+        if (p.CheDo == WebPolicy.ChiChoPhep)
+            foreach (var url in p.TepMo)
+            {
+                if (!XinTepView.KiemUrl(url) || cho.Contains(url)) continue;
+                var mau = TepChoPhep.MauChan(url).Where(m => !chan.Contains(m)).ToList();
+                if (chan.Count + mau.Count > TranMuc || cho.Count + 1 > TranMuc) continue;
+                chan.AddRange(mau);
+                cho.Add(url);
+            }
+        return (chan, cho);
     }
 }
 

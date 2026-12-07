@@ -235,10 +235,26 @@ public sealed class PipeServer : BackgroundService
                 if (!khayThat) return new PipeResponse { Ok = false, Error = "Chỉ ứng dụng AiiGrow đã cài trên máy được gửi lời xin này" };
                 var cfg = _rt.Config;
                 if (cfg is not { Paired: true }) return new PipeResponse { Ok = false, Error = "Máy chưa ghép với Ba Mẹ" };
-                var muc = XinMoView.ChuanMuc(req.AppId);
+                var kieu = XinThemChonView.ChuanKieu(req.Kieu);
+                string? sha256 = null;
+                string? muc;
+                if (kieu == XinThemChonView.KieuTep)
+                {
+                    // #1019: khay gửi URL file:/// của tệp bé chọn; DỊCH VỤ tự băm (không tin băm của khay) và tự dựng lại URL chuẩn từ đường dẫn
+                    var tep = XinTepView.DuongDan(req.AppId);
+                    if (tep == null || !XinTepView.DuoiHopLe(tep)) return new PipeResponse { Ok = false, Status = "tep_sai", Error = XinTepView.SaiDuoi };
+                    muc = XinTepView.Url(tep);
+                    if (muc == null) return new PipeResponse { Ok = false, Status = "tep_sai", Error = XinTepView.SaiDuoi };
+                    sha256 = XinTepView.BamTep(tep);
+                    if (sha256 == null)
+                        return new PipeResponse { Ok = false, Status = "tep_sai", Error = File.Exists(tep) && new FileInfo(tep).Length > XinTepView.TranByte ? XinTepView.QuaLon : XinTepView.KhongThay };
+                    req.AppName = XinTepView.Ten(tep);
+                }
+                else muc = XinMoView.ChuanMuc(req.AppId);
                 if (muc == null) return new PipeResponse { Ok = false, Error = "Con ghi địa chỉ trang hoặc tên app nhé." };
                 // #422: thẻ «Trang web» ⇒ kiểm tên miền tại máy (máy chủ cũng kiểm, trả web_sai) — lưu chờ mạng chỉ lời xin đúng dạng
-                var kieu = XinThemChonView.ChuanKieu(req.Kieu);
+                // #1019: chuỗi «file:» ở thẻ web ⇒ báo đúng lý do (khay mới đã tự chuyển sang thẻ «Tệp trên máy»)
+                if (kieu == XinThemChonView.KieuWeb && XinTepView.LaChuoiFile(muc)) return new PipeResponse { Ok = false, Status = "la_tep", Error = XinTepView.LaTep };
                 if (kieu == XinThemChonView.KieuWeb)
                 {
                     muc = XinThemChonView.ChuanWeb(muc);
@@ -247,7 +263,7 @@ public sealed class PipeServer : BackgroundService
                 try
                 {
                     using var api = new ApiClient(cfg.Server, cfg.Token);
-                    var res = await api.XinDuyetAsync(muc, req.AppName, req.Note, kieu, ct);
+                    var res = await api.XinDuyetAsync(muc, req.AppName, req.Note, kieu, ct, sha256);
                     var st = string.IsNullOrEmpty(res.KetQua) ? "cho" : res.KetQua;
                     // #741: máy chủ bỏ qua lời xin (công cụ hệ thống — bảng #780) ⇒ KHÔNG có lời xin nào ở Ba Mẹ: không báo bé «Đã gửi»
                     if (st == XinMoView.BoQua) return new PipeResponse { Ok = false, Status = st, Error = XinMoView.BoQuaCau };
@@ -268,7 +284,7 @@ public sealed class PipeServer : BackgroundService
                 }
                 catch (ApiException e) when (e.LaLoiDuongTruyen)
                 {
-                    return LuuChoMang(new LoiXinCho { Loai = LoaiXin.XinDuyet, Muc = muc, Ten = req.AppName, LyDo = req.Note, Kieu = kieu, Luc = now });
+                    return LuuChoMang(new LoiXinCho { Loai = LoaiXin.XinDuyet, Muc = muc, Ten = req.AppName, LyDo = req.Note, Kieu = kieu, Sha256 = sha256, Luc = now });
                 }
                 catch (ApiException e) when (XinTrung.La(e)) { return new PipeResponse { Ok = false, Error = XinTrung.Cau }; }   // #727 (#684)
                 catch (ApiException e) { return new PipeResponse { Ok = false, Error = e.Message }; }

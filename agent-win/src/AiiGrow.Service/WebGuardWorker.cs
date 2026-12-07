@@ -19,6 +19,7 @@ public sealed class WebGuardWorker : BackgroundService
     private string? _daBaoLoiHklm;
     private string? _daBaoDe;
     private string? _daBaoTrinhDuyet;
+    private string? _daBaoTep;
 
     public WebGuardWorker(ILogger<WebGuardWorker> log, AgentRuntime? rt = null, WebPolicyHives? hives = null)
     {
@@ -43,6 +44,18 @@ public sealed class WebGuardWorker : BackgroundService
     {
         var cfg = _store.Load();
         var p = WebGuard.CanAp(cfg, _rt?.DangGo == true, now);
+        // #1019: tệp HTML Ba Mẹ đã cho mở — băm lại MỖI lượt (bé sửa / thay tệp ⇒ thôi cho), kiểm kẽ tiền tố trong thư mục; log khi tập tệp mở được đổi
+        if (p is { Tep.Count: > 0 })
+        {
+            var bo = new List<string>();
+            p.KiemTep(TepMayThat.Mot, bo);
+            var tepChuoi = string.Join(" | ", p.TepMo) + " ## " + string.Join(" | ", bo);
+            if (tepChuoi != _daBaoTep)
+            {
+                _daBaoTep = tepChuoi;
+                _log.LogInformation("Tệp trên máy Ba Mẹ đã cho: mở được {a}/{b}{bo}", p.TepMo.Count, p.Tep.Count, bo.Count > 0 ? " — không mở: " + string.Join("; ", bo) : "");
+            }
+        }
         string? host = null;
         try { if (cfg is { Paired: true }) host = new Uri(ApiClient.NormalizeServer(cfg.Server)).Host; } catch { }
         var kq = _hives.Ap(p, host, _rt?.ChildSids, now);

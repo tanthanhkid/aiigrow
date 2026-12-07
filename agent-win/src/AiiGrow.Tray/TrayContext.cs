@@ -560,7 +560,7 @@ internal sealed class TrayContext : ApplicationContext
                 XinAppWebCho.Xoa(XinThemForm.TepXinCho, x.Id, now);
                 _xinAwLoi.Remove(x.Id);
                 if (kq == TrayView.KetQuaXin.Duoc) _ = PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.SyncNow });
-                Toast(10000, "Ba Mẹ trả lời", XinMoView.ThongBao(kq, string.IsNullOrWhiteSpace(x.Ten) ? x.Muc : x.Ten), ToolTipIcon.Info, MucApp.HomNay);
+                Toast(10000, "Ba Mẹ trả lời", XinMoView.ThongBao(kq, string.IsNullOrWhiteSpace(x.Ten) ? x.Muc : x.Ten, tep: XinTepView.LaChuoiFile(x.Muc)), ToolTipIcon.Info, MucApp.HomNay);
                 break;   // một bóng mỗi lượt
             }
         }
