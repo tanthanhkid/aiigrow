@@ -38,6 +38,10 @@ final class TepTrenMayTests: XCTestCase {
     XCTAssertNotNil(TepTrenMay.duongDan(muc: "file:///Users/be/bai..html"), "«..» trong tên vẫn nhận (như máy chủ) — chỉ cấm khúc đúng bằng ..")
     XCTAssertNotNil(TepTrenMay.duongDan(muc: TepTrenMay.muc(duongDan: "/Users/be/Toán... lớp 3/a.html")))
     XCTAssertNil(TepTrenMay.duongDan(muc: "file:///Users/be/./a.html"))
+    // Quy tắc Chrome như khay Windows: ; ⇒ %3B, [ ] ^ để nguyên — và đọc ngược đúng đường dẫn.
+    let k = TepTrenMay.muc(duongDan: "/Users/be/Bai 1 [Toan]^;x.html")
+    XCTAssertEqual(k, "file:///Users/be/Bai%201%20[Toan]^%3Bx.html")
+    XCTAssertEqual(TepTrenMay.duongDan(muc: k), "/Users/be/Bai 1 [Toan]^;x.html")
   }
 
   func testChiOMayNayVaBienTheURL() {
@@ -257,6 +261,12 @@ final class TepTrenMayTests: XCTestCase {
     guard case .loi("tep_sai", _) = await b.xuLyIPC(.xinMo(muc: url("a.txt"), loai: "tep", loiNhan: nil, ten: "a.txt", sha256: bamDung), uidGoi: 501)
     else { return XCTFail() }
     XCTAssertEqual(api.lanXinTep.count, 1)
+    // Daemon đọc được tệp ⇒ dùng băm tự tính, không tin băm khay.
+    let that = Data("<html>nội dung thật</html>".utf8)
+    fake.tep[thuMuc + "/gemini-code-1.html"] = that
+    _ = await b.xuLyIPC(.xinMo(muc: u, loai: "tep", loiNhan: nil, ten: "khác.html", sha256: bamDung), uidGoi: 501)
+    XCTAssertEqual(api.lanXinTep.last?.sha256, TepTrenMay.bam(that))
+    XCTAssertEqual(api.lanXinTep.last?.ten, "gemini-code-1.html", "tên lấy từ đường dẫn, không tin khay")
   }
 
   func testThanXinTepTheoHopDong() async throws {

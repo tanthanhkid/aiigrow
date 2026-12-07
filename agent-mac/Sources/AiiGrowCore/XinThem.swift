@@ -58,9 +58,12 @@ public enum XinThem {
   public static func duongDanDan(_ s: String) -> String? {
     let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
     guard TepTrenMay.laTep(t) else { return nil }
-    let u = URL(string: t) ?? t.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed.union(CharacterSet(charactersIn: ":"))).flatMap { URL(string: $0) }
-    guard let u, u.isFileURL, u.path.hasPrefix("/") else { return nil }
-    return u.path
+    var con = String(t.dropFirst("file:".count))
+    if con.hasPrefix("//") { con.removeFirst(2) }
+    if con.lowercased().hasPrefix("localhost/") { con.removeFirst("localhost".count) }
+    let p = con.removingPercentEncoding ?? con                // dán chưa mã hoá («Bao Anh», «bài») vẫn đọc được
+    guard p.hasPrefix("/"), !p.hasPrefix("//") else { return nil }
+    return p
   }
 
   /// Câu khi Con dán file: vào thẻ «Trang web» (chuyển sang thẻ tệp, không báo «không hợp lệ»).

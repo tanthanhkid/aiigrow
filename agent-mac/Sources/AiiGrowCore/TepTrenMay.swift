@@ -32,8 +32,12 @@ public enum TepTrenMay {
     s.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("file:")
   }
 
-  /// URL file:/// chuẩn (dạng `URL.absoluteString`: mã hoá phần trăm, giữ hoa thường) của một đường dẫn tuyệt đối.
-  public static func muc(duongDan: String) -> String { URL(fileURLWithPath: duongDan, isDirectory: false).standardizedFileURL.absoluteString }
+  /// URL file:/// của một đường dẫn tuyệt đối theo quy tắc Chrome (như khay Windows #1019): mã hoá phần trăm UTF-8, `;` ⇒ `%3B`,
+  /// `[ ] ^` để nguyên; giữ hoa thường + dạng Unicode như hệ thống trả về (đúng tên trên đĩa).
+  public static func muc(duongDan: String) -> String {
+    let p = (duongDan as NSString).standardizingPath
+    return maHoa(p, deNguyen: ["[", "]", "^"]) ?? URL(fileURLWithPath: p, isDirectory: false).absoluteString
+  }
 
   /// Kiểm `muc` theo hợp đồng ⇒ đường dẫn tuyệt đối (đã giải mã phần trăm); sai ⇒ nil.
   /// file:/// · ≤ 500 ký tự · không `..` · không `?` / `#` · không `*` (ký tự đại diện của bộ lọc) · không ký tự điều khiển / khoảng trắng thô ·
@@ -44,8 +48,8 @@ public enum TepTrenMay {
     guard !muc.unicodeScalars.contains(where: { CharacterSet.whitespacesAndNewlines.contains($0) || CharacterSet.controlCharacters.contains($0) }) else { return nil }
     let thuong = muc.lowercased()
     guard !thuong.contains("%2f"), !thuong.contains("%5c"), !thuong.contains("%00") else { return nil }
-    guard let u = URL(string: muc), u.isFileURL, u.host == nil || u.host == "" else { return nil }
-    let p = u.path
+    // Tự giải mã (URL(string:) mã hoá lại cả chuỗi khi gặp `[ ] ^` để nguyên ⇒ ra đường dẫn sai).
+    guard let p = String(muc.dropFirst("file://".count)).removingPercentEncoding else { return nil }
     // `..` / `.` chỉ cấm khi là CẢ một khúc đường dẫn (như máy chủ tep-may.ts) — «bai..html», «Toán... lớp 3» vẫn nhận.
     let tho = muc.dropFirst("file://".count).split(separator: "/", omittingEmptySubsequences: false).map(String.init)
     guard p.hasPrefix("/"), !p.hasSuffix("/"), !p.contains("//"),

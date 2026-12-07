@@ -687,11 +687,13 @@ public actor BoMay {
     case let .xinMo(muc, loai, loiNhan, _, sha256) where XinThem.kieuHopLe(loai) == "tep":
       // #1020 «Tệp trên máy»: kiểm hợp đồng ở daemon (tray chạy dưới tài khoản Con — không tin), gửi kieu «tep» + sha256 tray băm.
       // Tên tệp luôn lấy từ chính đường dẫn (Ba Mẹ thấy đúng tệp thật), không tin `ten` tray gửi.
-      guard let p = TepTrenMay.duongDan(muc: muc), let bam = TepTrenMay.bamChuan(sha256),
+      guard let p = TepTrenMay.duongDan(muc: muc), let bamKhay = TepTrenMay.bamChuan(sha256),
             let tenTep = XinThem.tenGon((p as NSString).lastPathComponent) else {
         return .loi(ma: "tep_sai", chu: XinThem.cauTepSai)
       }
       guard TepTrenMay.laOMayNay(p) else { return .loi(ma: "tep_sai", chu: XinThem.cauTepONgoai) }
+      // Băm do daemon tự tính khi đọc được (không tin khay); macOS (TCC) chặn đọc ⇒ dùng băm khay — lúc áp daemon vẫn băm lại, lệch thì không mở.
+      let bam = heThong.bamTep(p, toiDaByte: TepTrenMay.toiDaByte) ?? bamKhay
       let ln = loiNhan.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : String($0.prefix(300)) }
       let tra = await guiYeuCau { try await self.api.xinTep(muc: muc, ten: tenTep, sha256: bam, lyDo: ln) }
       if case let .ok(id?) = tra { theoDoiYeuCau(YeuCauDangCho(id: id, loai: "mo_tep", phut: nil, trangThai: "cho", muc: muc, ten: tenTep, luc: dongHo())) }
