@@ -131,7 +131,10 @@ function TheMay({ m, con, app, sao }: { m: TuanThuMay; con: ConNganMay[]; app: s
             </> : con.length === 1 ? <>
               <AvtCon c={con[0]} co={22} />
               <Chu kieu="dam7" co={12.5} mau={M.chu3} dong={1} style={{ flexShrink: 1 }}>{tenGoi(con[0].ten)}</Chu>
-              <View style={{ paddingHorizontal: 7, paddingVertical: 1, borderRadius: 9, backgroundColor: M.xamSoft }}><Chu kieu="rat" co={11.5} mau={M.chu2}>Máy riêng</Chu></View>
+              {/* #1041: nhãn «Máy riêng» (Windows / Mac / Android) dẫn thẳng tới «Máy này ai dùng?» để thêm bé thành máy dùng chung */}
+              {laMotCon(m) ? <View style={{ paddingHorizontal: 7, paddingVertical: 1, borderRadius: 9, backgroundColor: M.xamSoft }}><Chu kieu="rat" co={11.5} mau={M.chu2}>Máy riêng</Chu></View>
+                : <Pressable onPress={() => router.push({ pathname: "/may/[id]/ai-dung", params: { id: m.id } })} accessibilityRole="button" accessibilityLabel={`Máy riêng — đổi bé dùng ${tenNgan}`} hitSlop={10}
+                  style={{ paddingHorizontal: 7, paddingVertical: 1, borderRadius: 9, backgroundColor: M.xamSoft }}><Chu kieu="rat" co={11.5} mau={M.chinhInk}>Máy riêng ›</Chu></Pressable>}
             </> : <Chu kieu="rat" co={12.5} mau={M.canh}>Chưa bé nào dùng · chọn bé ›</Chu>}
           </View>
           <View style={{ marginTop: 8, paddingVertical: 7, paddingHorizontal: 10, borderRadius: 14, backgroundColor: nenTt, gap: 1 }}>

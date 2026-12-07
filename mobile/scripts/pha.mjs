@@ -424,7 +424,7 @@ const MAY_CHUNG = {
       lyDo: "iPhone, iPad chỉ dùng cho một bé: hệ điều hành của Apple không cho đổi người dùng trên máy. Muốn bé khác dùng, gỡ máy rồi ghép lại cho bé đó." })] },
   "POST may/m4/tu-dang-xuat": (b) => ({ ok: true, tuDangXuatPhut: b?.phut }),
   "POST may/m4/con": (b) => (!b?.ds?.length ? { status: 400, body: { error: "can_mot_con", message: "Máy cần ít nhất một bé. Muốn bỏ hẳn: gỡ máy." } } : { ok: true, them: [], bo: [], ...datConM4(b.ds) }),
-  "POST may/m4/con/c1/bo": datConM4(["c2"]), "POST may/m4/con/c1/gan": datConM4(["c1", "c2"]),
+  "POST may/m4/con/c1/bo": datConM4(["c2"]), "POST may/m4/con/c1/gan": datConM4(["c1", "c2"]), "POST may/m4/con/c2/bo": datConM4(["c1"]),
   "POST may/m4/khoa": (b) => ({ khoa: b?.khoa === true, den: null }),
   "GET phien-dang": { ds: [...coBan["GET phien-dang"].ds, { id: "p4", con: "c2", tenCon: BILL, may: "Máy cả nhà", muc: "roblox.exe", tenApp: "Roblox", tam: false, conPhut: 25 }] },
   "GET gia-dinh": { ...coBan["GET gia-dinh"], con: coBan["GET gia-dinh"].con.map((c) => ({ ...c, soDu: c.id === "c1" ? -20 : 25, sao: c.id === "c1" ? 0 : 25 })) },
@@ -2435,7 +2435,7 @@ await kichBan("#267 Máy trong nhà: máy chung «2 bé · Bill đang dùng từ
   await di("/may");
   xet(await doi("Máy cả nhà"), "hiện máy chung «Máy cả nhà»");
   xet(await doi("2 bé · Bill đang dùng từ 14:05"), "máy chung: 2 bé + bé đang dùng từ giờ vào (#1005, giờ nhà)");
-  xet(await doi("Máy riêng"), "máy riêng có nhãn «Máy riêng»");
+  xet(await doi("Máy riêng ›"), "máy riêng có nhãn «Máy riêng ›» (#1041: dẫn tới «Máy này ai dùng?»)");
   xet(await doi("Roblox từ "), "app đang mở trên máy chung (từ giờ bé vào máy)");
   xet(await doi("còn 25 sao"), "sao bé đang dùng (#903: danh sách chỉ nói sao; phút chơi được ở trang máy)");
   await bamChon('[role="tab"][aria-label="Bill"]');
@@ -2476,6 +2476,41 @@ await kichBan("#1005 Máy chung: «Bill đang dùng từ 14:05» + «Tự đăng
   await di("/may/m1");
   await doi("Cài đặt");
   xet(!((await chu()) ?? "").includes("Tự đăng xuất khi không dùng"), "máy riêng: không có dòng tự đăng xuất");
+});
+
+await kichBan("#1041 Nhãn «Máy riêng ›» ⇒ «Máy này ai dùng?»; bỏ bé đang dùng ⇒ hỏi lại; bỏ bé cuối ⇒ «Máy cần ít nhất 1 bé»; máy 1 bé ⇒ dòng «Tự đăng xuất» mờ", async () => {
+  kb = { ...kb, ...MAY_CHUNG };
+  await di("/may");
+  xet(await bamChon('[aria-label="Máy riêng — đổi bé dùng Laptop"]'), "bấm nhãn «Máy riêng ›» của Laptop");
+  await sleep(500);
+  xet(/\/may\/m\d\/ai-dung$/.test(String(await js("location.pathname"))), "nhãn dẫn tới «Máy này ai dùng?» của máy đó");
+  await di("/may/m4");
+  await doi("Máy này ai dùng?");
+  // bấm đúp công tắc Bảo Anh: chỉ MỘT lời gọi (công tắc khoá tới khi máy chủ trả lời)
+  const ct = await viTriYen(`() => [...document.querySelectorAll('[role="switch"][aria-label="Bảo Anh được dùng Máy cả nhà"]')].filter((e) => e.getBoundingClientRect().width > 0).pop()`);
+  nhatKy.length = 0;
+  xet(!!ct, "thấy công tắc Bảo Anh");
+  if (ct) { await Promise.all([nhanChuot(ct), nhanChuot(ct)]); }
+  await choGoi((x) => x.d === "may/m4/con/c1/bo");
+  await sleep(1200);
+  xet(nhatKy.filter((x) => x.d.startsWith("may/m4/con/c1/")).length === 1, "bấm đúp: chỉ gửi một lần");
+  await di("/may/m4");
+  await doi("Máy này ai dùng?");
+  nhatKy.length = 0;
+  xet(await bamChon('[role="switch"][aria-label="Bill được dùng Máy cả nhà"]'), "bấm công tắc Bill (đang dùng máy)");
+  xet(await doi("Bill đang dùng máy này — bỏ ra sẽ đăng xuất bé ngay."), "hỏi lại trước khi bỏ bé đang dùng");
+  xet(!nhatKy.some((x) => x.d === "may/m4/con/c2/bo"), "chưa gửi gì khi còn hỏi");
+  await bam("Bỏ Bill ra");
+  xet(await choGoi((x) => x.d === "may/m4/con/c2/bo" && x.m === "POST"), "đồng ý ⇒ gửi bỏ gán Bill");
+  xet(await doi("Bill không còn dùng Máy cả nhà"), "báo đã bỏ + Hoàn tác");
+  kb = { ...kb, "GET may/m4/con": datConM4(["c2"]) };
+  await di("/may/m4");
+  await doi("Máy này ai dùng?");
+  xet(await doi("Chỉ dùng cho máy dùng chung (từ 2 bé)"), "máy 1 bé: dòng «Tự đăng xuất» nói vì sao không có");
+  nhatKy.length = 0;
+  await bamChon('[role="switch"][aria-label="Bill được dùng Máy cả nhà"]');
+  xet(await doi("Máy cần ít nhất 1 bé."), "bỏ bé cuối ⇒ nói lý do");
+  xet(!nhatKy.some((x) => x.d === "may/m4/con/c2/bo"), "bỏ bé cuối: không gửi");
 });
 
 await kichBan("#267 Máy này ai dùng?: bỏ Bảo Anh ⇒ «Lưu · máy riêng của Bill» ⇒ POST may/m4/con {ds:[c2]}; iPad: bé khác «Không thêm được»", async () => {

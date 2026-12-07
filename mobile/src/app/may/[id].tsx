@@ -14,7 +14,7 @@ import { cauGo, maMay, TEN_HIEN_THI } from "@/lib/trang-thai-may";
 import { cheDoTu } from "@/lib/app-web";
 import { chuPhut } from "@/lib/chu-phut";
 import { saoTu } from "@/lib/so-sao";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Redirect, router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Pressable, View } from "react-native";
 import { bm, coMaOff, GOC, LoiApi, type ChiTietTuanThu, type GiaDinh, type KqGoMay, type PhienDang, type SuKienTuanThu, type TuanThuMay } from "@/lib/api";
@@ -24,7 +24,7 @@ import { cauKhoaMay, mayDangKhoa } from "@/lib/noi-1411";
 import { tieuXin } from "@/lib/hom-nay-xin";
 import { cauXacNhanNgan, useXacNhanGo, xacNhanTu, XacNhanGo, type BangChung } from "@/lib/xac-nhan-go";
 import {
-  appTrenMay, AvtCon, BangKhoaTheoMay, cauDangDung, conCuaMay, mayCuaCon, nganTen as ngan, ganBoCon, hinhMay, HangTuDangXuat, keDau, laMayChung, laMotCon, MucPhai, SaoNho, TEN_NEN, TheDs, type ConMay, type ConNganMay,
+  appTrenMay, AvtCon, BangKhoaTheoMay, cauDangDung, conCuaMay, mayCuaCon, nganTen as ngan, ganBoCon, hinhMay, HangTuDangXuat, HopChu, keDau, laMayChung, laMotCon, MucPhai, SaoNho, TEN_NEN, TheDs, type ConMay, type ConNganMay,
 } from "@/lib/may-nhieu-con";
 import {
   BangTruot, Bao, BaoLoi, baoKhiVe, BieuTron, Chips, ChoTai, Chu, CongTac, Dong, gioPhut, HaiNut, Icon3D, M, Man, Nhom, NhomTieu, Nut, ONhap, Rob, TickDong, truoc, useHoanTac, useLam, useTai,
@@ -84,7 +84,13 @@ export default function AnToanMay() {
   const [phut, setPhut] = useState(30);
   const [lyDo, setLyDo] = useState("");
   const { lam, loi: loiLam, dangChay, setLoi } = useLam();
-  const { lam: lamGan, loi: loiGan, dangChay: dangGan } = useLam();
+  const { lam: lamGan, loi: loiGan } = useLam();
+  // #1041: công tắc «Máy này ai dùng?» — khoá đồng bộ (ref) + bé đang lưu (hiện trạng thái mới, mờ, «Đang lưu…») tới khi máy chủ trả lời;
+  // bỏ bé đang dùng máy ⇒ hỏi lại; bỏ bé cuối ⇒ nói lý do ngay, không gửi
+  const khoaGan = useRef(false);
+  const [luuGan, setLuuGan] = useState<{ id: string; gan: boolean } | null>(null);
+  const [hoiBo, setHoiBo] = useState<ConNganMay | null>(null);
+  const [canMot, setCanMot] = useState(false);
   const { bao, noi } = useHoanTac();
   const xnTt = useXacNhanGo();
   const dong = () => { setMo(null); setLyDo(""); setLoi(null); xnTt.datLai(); };
@@ -162,11 +168,21 @@ export default function AnToanMay() {
     bao(kq?.choMang ? `Đã gửi — ${tenNgan} sẽ nhận khi có mạng` : conConKhoa && !chung ? `Đã mở khoá ${tenNgan} — máy vẫn khoá theo khoá của ${tenAi}` : `Đã mở khoá ${tenNgan}`, () => { datKhoaMay(id, true, km?.den ? new Date(km.den) : null).then(tai, tai); }); await tai();
   });
   // công tắc «Máy này ai dùng?»: gán / bỏ gán một bé (máy chủ chặn bỏ bé cuối — 400 can_mot_con; iPhone/iPad — 409 ios_mot_con)
-  const doiGan = (c: ConNganMay, gan: boolean) => lamGan(async () => {
-    await ganBoCon(id, c.id, gan);
-    bao(gan ? `${tenGoi(c.ten)} dùng được ${tenNgan}` : `${tenGoi(c.ten)} không còn dùng ${tenNgan}`, () => { ganBoCon(id, c.id, !gan).then(tai, tai); });
-    await tai();
-  });
+  const doiGan = (c: ConNganMay, gan: boolean) => {
+    if (khoaGan.current) return;
+    khoaGan.current = true; setLuuGan({ id: c.id, gan }); setCanMot(false);
+    void lamGan(async () => {
+      await ganBoCon(id, c.id, gan);
+      bao(gan ? `${tenGoi(c.ten)} dùng được ${tenNgan}` : `${tenGoi(c.ten)} không còn dùng ${tenNgan}`, () => { ganBoCon(id, c.id, !gan).then(tai, tai); });
+      await tai();
+    }).finally(() => { khoaGan.current = false; setLuuGan(null); });
+  };
+  const bamCongTac = (c: ConNganMay & { gan: boolean; dangDung: boolean }, v: boolean) => {
+    if (khoaGan.current) return;
+    if (!v && (d.cm?.ds.filter((x) => x.gan).length ?? 0) <= 1) { setCanMot(true); return; }
+    if (!v && c.dangDung) { setHoiBo(c); return; }
+    doiGan(c, v);
+  };
   const khac = d.khac.map((x) => ({ id: x.id, ten: ngan(x.ten), nen: x.nen, rieng: !laMayChung(x) }));
   const mayCuaAi = ai ? [{ ...m, id }, ...d.khac].filter((x) => mayCuaCon(x, ai.id)) : [];
   const xin0 = d.xin[0];
@@ -203,7 +219,9 @@ export default function AnToanMay() {
             bam={() => router.push({ pathname: "/ung-dung/[may]", params: { may: id } })} /> : null}
         </>}
         {/* #1005: máy chung (không iPhone/iPad) — tự đăng xuất bé sau N phút không dùng */}
-        {chung && !motCon && d.cm?.tuDangXuatPhut != null ? <HangTuDangXuat may={id} phut={d.cm.tuDangXuatPhut} xem={d.xem} xong={(chu) => { bao(chu); tai(); }} /> : null}
+        {chung && !motCon && d.cm?.tuDangXuatPhut != null ? <HangTuDangXuat may={id} phut={d.cm.tuDangXuatPhut} xem={d.xem} xong={(chu) => { bao(chu); tai(); }} />
+          // #1041: máy 1 bé vẫn nói vì sao không có (đọc #1005 khỏi tưởng chưa phát bản)
+          : !chung && !motCon && d.cm?.tuDangXuatPhut != null ? <HangViec ic="dongho" mau="lam" tieu="Tự đăng xuất" phu="Chỉ dùng cho máy dùng chung (từ 2 bé)" /> : null}
         {coMaOff(m) ? <HangViec ic="mo_khoa" mau="xanh" tieu="Mã mở máy" phu={d.ct?.may.find((x) => x.id === id)?.matMang ? "Máy đang mất mạng · lấy mã cho con" : "Mã 6 số, máy không cần mạng"}
           bam={() => router.push({ pathname: "/may/[id]/ma-offline", params: { id } })} /> : null}
       </TheDs>
@@ -358,22 +376,25 @@ export default function AnToanMay() {
           <TheDs>
             {[...d.cm.ds].sort((a, b) => Number(b.dangDung) - Number(a.dangDung)).map((c, k) => {
               const rieng = c.mayKhac.find((x) => x.rieng);
+              const luu = luuGan?.id === c.id ? luuGan : null;
               return (
                 <View key={c.id} style={[{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 60 }, keDau(k)]}>
                   <AvtCon c={c} co={36} />
                   <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                     <Chu kieu="rat" dong={1}>{tenGoi(c.ten)}</Chu>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
+                      {luu ? <Chu kieu="dam" co={12.5} mau={M.chinhInk}>Đang lưu…</Chu> : null}
                       {c.dangDung ? <Chu kieu="dam" co={12.5} mau={M.chu3}>Đang dùng</Chu> : null}
                       <SaoNho n={saoTu(c).sao} />
                       {!c.dangDung && rieng ? <Chu kieu="dam" co={12.5} mau={M.chu3} dong={1} style={{ flexShrink: 1 }}>{`· có ${rieng.ten.replace(/ (của|·) .*$/, "")} riêng`}</Chu> : null}
                     </View>
                   </View>
-                  {d.xem ? null : <CongTac bat={c.gan} nhan={`${tenGoi(c.ten)} được dùng ${tenNgan}`} doi={(v) => { if (!dangGan) doiGan(c, v); }} />}
+                  {d.xem ? null : <CongTac bat={luu ? luu.gan : c.gan} tat={!!luuGan} nhan={`${tenGoi(c.ten)} được dùng ${tenNgan}`} doi={(v) => bamCongTac(c, v)} />}
                 </View>
               );
             })}
           </TheDs>
+          {canMot ? <HopChu loai="dao">Máy cần ít nhất 1 bé. Muốn bỏ hẳn máy này thì gỡ máy («Gỡ máy» bên dưới).</HopChu> : null}
           <BaoLoi loi={loiGan} />
           <Chu kieu="dam" co={12.5} mau={M.chu3} style={{ marginHorizontal: 8, lineHeight: 18 }}>
             {chung ? "Mỗi bé chọn tên + PIN để vào máy. Chơi trên máy này chỉ trừ sao của bé đang dùng; «Đổi người» dừng tính phút của bé trước."
@@ -482,6 +503,15 @@ export default function AnToanMay() {
           </Nhom>
         </>
       ) : null}
+
+      {/* #1041: bỏ bé đang dùng máy ⇒ hỏi lại (máy chủ đăng xuất bé ngay — devices.con_dang_dung = null) */}
+      <BangTruot mo={!!hoiBo} dong={() => setHoiBo(null)} hinh={hinhMay(m.nen, chung)} hinhDao tieu={hoiBo ? `Bỏ ${tenGoi(hoiBo.ten)} khỏi ${tenNgan}?` : ""}>
+        <Chu kieu="dam" mau={M.chu2} style={{ textAlign: "center", marginTop: -4, lineHeight: 20 }}>
+          {hoiBo ? `${tenGoi(hoiBo.ten)} đang dùng máy này — bỏ ra sẽ đăng xuất bé ngay.` : ""}
+        </Chu>
+        <Nut chu={hoiBo ? `Bỏ ${tenGoi(hoiBo.ten)} ra` : "Bỏ ra"} loai="huy" rong bam={() => { const c = hoiBo; setHoiBo(null); if (c) doiGan(c, false); }} />
+        <Nut chu="Để sau" loai="vien" rong bam={() => setHoiBo(null)} />
+      </BangTruot>
 
       <BangTruot mo={mo === "khan"} dong={dong} tieu={`Mở khẩn cấp ${m.ten}`}>
         <Chu mau={M.chu2}>Giải trí được mở trong khoảng thời gian bạn chọn. Khoá ngày vẫn giữ nguyên. Việc này được ghi nhật ký và báo cho Ba Mẹ khác.</Chu>
