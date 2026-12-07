@@ -160,7 +160,7 @@ public static class GiuTrenCung
     /// <param name="choDong">Form đang được phép đóng (đang đóng thật).</param>
     /// <param name="soFormCon">Số hộp con đang mở (xin giờ, nhập mã…) — đang mở thì để yên cho Con dùng hộp.</param>
     /// <param name="coFormCuaMinhDangActive">Một form của khay đang có tiêu điểm.</param>
-    /// <param name="foregroundLaCuaMinh">Cửa sổ tiền cảnh là chính cửa sổ sắp mở (hộp khác của khay đang giữ phím thì không).</param>
+    /// <param name="foregroundLaCuaMinh">Cửa sổ tiền cảnh thuộc chính tiến trình khay.</param>
     public static bool CanKeoLen(bool choDong, int soFormCon, bool coFormCuaMinhDangActive, bool foregroundLaCuaMinh)
         => !choDong && soFormCon == 0 && !coFormCuaMinhDangActive && !foregroundLaCuaMinh;
 

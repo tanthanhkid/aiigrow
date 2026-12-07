@@ -128,8 +128,8 @@ public sealed class AppLockerController
             var cu = AppLockerDem.DocHieuLuc(out var loi);    // hiệu lực (cục bộ + GPO), không riêng chính sách cục bộ
             if (!AppLockerDem.CanDon(loi, cu)) return false;
             var n = AppLockerDem.DonTrenMay();
-            if (n <= 0) return false;   // tệp bị khoá ⇒ không ghi mốc, lần khởi động sau dọn nốt
-            GhiLanDonDem();
+            if (n <= 0) return false;
+            if (AppLockerDem.SoTepDem() == 0) GhiLanDonDem();   // còn tệp bị khoá ⇒ không ghi mốc, lần khởi động sau dọn nốt
             Thread.Sleep(3000);
             var shell = KhoiDongLaiShell();
             _log.LogWarning("da-don-dem-applocker: chính sách rỗng mà tệp đệm AppLocker cũ còn (Start/Search bị khoá) — đã xoá {n} tệp ({luc}), khởi động lại {s} tiến trình Start/Search", n, luc, shell);
@@ -155,13 +155,20 @@ public sealed class AppLockerController
 
     private static DateTimeOffset? DocLanDonDem()
     {
-        try { return File.Exists(TepLanDonDem) && DateTimeOffset.TryParse(File.ReadAllText(TepLanDonDem).Trim(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var t) ? t : null; }
+        // mốc kèm số bản dịch vụ: cài bản khác (cài lại bản cũ để lại đệm) ⇒ không giới hạn
+        try
+        {
+            if (!File.Exists(TepLanDonDem)) return null;
+            var p = File.ReadAllText(TepLanDonDem).Trim().Split(' ');
+            if (p.Length != 2 || p[1] != TuCapNhat.BanHienTai().ToString(3)) return null;
+            return DateTimeOffset.TryParse(p[0], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var t) ? t : null;
+        }
         catch { return null; }
     }
 
     private void GhiLanDonDem()
     {
-        try { File.WriteAllText(TepLanDonDem, DateTimeOffset.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture)); }
+        try { File.WriteAllText(TepLanDonDem, DateTimeOffset.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture) + " " + TuCapNhat.BanHienTai().ToString(3)); }
         catch (Exception e) { _log.LogDebug("Ghi mốc dọn đệm AppLocker lỗi: {e}", e.Message); }
     }
 
@@ -268,7 +275,13 @@ public sealed class AppLockerController
             }
             var file = Path.Combine(Paths.DataDir, "applocker-aii.xml");
             var moi = AppLockerXml.RemoveOurs(existing!);
-            if (AppLockerXml.CungChinhSach(existing, moi)) { _docLoi = 0; return true; }   // #1016: không có luật AiiGrow nào để gỡ ⇒ không ghi lại, không dọn đệm
+            if (AppLockerXml.CungChinhSach(existing, moi))
+            {
+                // #1016: không có luật AiiGrow nào để gỡ ⇒ không ghi lại; đệm cũ còn (máy cài lại bản cũ) thì vẫn dọn, theo giới hạn lượt khởi động
+                _docLoi = 0;
+                if (AppLockerDem.ChinhSachRong(moi)) KiemDonDem("gỡ luật", gioiHan: true);
+                return true;
+            }
             File.WriteAllText(file, moi, new System.Text.UTF8Encoding(false));
             var set = Shell.PowerShell("Set-AppLockerPolicy -XmlPolicy " + Shell.PsQuote(file));
             if (!set.Ok) { _log.LogError("Gỡ AppLocker lỗi: {e}", set.Error); return false; }

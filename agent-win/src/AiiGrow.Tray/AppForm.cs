@@ -371,9 +371,9 @@ internal sealed class AppForm : Form
     {
         if (muc != null) Select(muc.Value);
         bool moMoi = !Visible;
-        // cửa sổ đã phóng to / thu nhỏ: WinForms hiện bằng SW_SHOWMAXIMIZED / SW_SHOWMINIMIZED (kích hoạt, bỏ qua ShowWithoutActivation) ⇒ không tự mở,
-        // bóng báo khay đã báo bé
-        if (!Visible && !duocKichHoat && WindowState != FormWindowState.Normal) return;
+        // cửa sổ ẩn đang ở trạng thái phóng to / thu nhỏ: WinForms hiện bằng SW_SHOWMAXIMIZED / SW_SHOWMINIMIZED (kích hoạt, bỏ qua ShowWithoutActivation)
+        // ⇒ về Normal trước (cửa sổ ẩn: WinForms chỉ ghi trạng thái, không gọi ShowWindow)
+        if (!Visible && !duocKichHoat && WindowState != FormWindowState.Normal) WindowState = FormWindowState.Normal;
         if (!Visible)
         {
             _hienKhongKichHoat = !duocKichHoat;
