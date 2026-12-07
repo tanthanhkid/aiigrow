@@ -57,7 +57,7 @@ public sealed class AppLockerController
         if (!_daKiemAppx && Environment.TickCount64 >= _appxThuLaiLuc)
         {
             _daKiemAppx = KiemSuaAppx("khởi động") != null || ++_appxLoi >= 10;
-            if (_daKiemAppx) KiemDonDem("khởi động");
+            if (_daKiemAppx) KiemDonDem("khởi động", gioiHan: true);
             _appxThuLaiLuc = Environment.TickCount64 + 60_000;
         }
         var list = apps.Select(AppLockerXml.NormalizeExe).Where(a => a != null).Select(a => a!).OrderBy(a => a).ToList();
@@ -115,19 +115,21 @@ public sealed class AppLockerController
 
     /// <summary>Chính sách AppLocker rỗng hoàn toàn mà tệp đệm <c>System32\AppLocker\*.AppLocker</c> còn (máy cài lại bản cũ ⇒ Start/Search bị khoá dù chính sách rỗng): xoá đệm, nạp lại,
     /// khởi động lại Start/Search, log «da-don-dem-applocker» + sự kiện da_don_dem_applocker. Chính sách còn luật (của quản trị) ⇒ không đụng; đọc lỗi ⇒ không đụng.</summary>
-    private bool KiemDonDem(string luc)
+    /// <param name="gioiHan">#1016: lượt lúc dịch vụ khởi động — tối đa một lần dọn THÀNH CÔNG mỗi 24 giờ (dịch vụ khởi động lại nhiều lần không dọn + kết thúc
+    /// shell mỗi lần). Lượt sau khi gỡ luật (chính sách vừa thành rỗng) không giới hạn.</param>
+    private bool KiemDonDem(string luc, bool gioiHan = false)
     {
         try
         {
             Directory.CreateDirectory(Paths.DataDir);
             if (AppLockerDem.SoTepDem() == 0) return false;   // máy khoẻ: không có tệp đệm chính sách ⇒ không chạy PowerShell, không đụng gì
             // #1016: đã dọn trong 24 giờ qua ⇒ thôi (Windows dựng lại đệm cho chính sách rỗng ⇒ trước đây mỗi lần khởi động / gỡ luật lại dọn + kết thúc shell của bé)
-            if (!AppLockerDem.NenDon(DocLanDonDem(), DateTimeOffset.UtcNow)) return false;
+            if (gioiHan && !AppLockerDem.NenDon(DocLanDonDem(), DateTimeOffset.UtcNow)) return false;
             var cu = AppLockerDem.DocHieuLuc(out var loi);    // hiệu lực (cục bộ + GPO), không riêng chính sách cục bộ
             if (!AppLockerDem.CanDon(loi, cu)) return false;
-            GhiLanDonDem();   // ghi TRƯỚC khi dọn: dọn lỗi giữa chừng / dịch vụ sập lúc dọn cũng không dọn lại ngay ở lần khởi động sau
             var n = AppLockerDem.DonTrenMay();
-            if (n <= 0) return false;
+            if (n <= 0) return false;   // tệp bị khoá ⇒ không ghi mốc, lần khởi động sau dọn nốt
+            GhiLanDonDem();
             Thread.Sleep(3000);
             var shell = KhoiDongLaiShell();
             _log.LogWarning("da-don-dem-applocker: chính sách rỗng mà tệp đệm AppLocker cũ còn (Start/Search bị khoá) — đã xoá {n} tệp ({luc}), khởi động lại {s} tiến trình Start/Search", n, luc, shell);
@@ -221,7 +223,8 @@ public sealed class AppLockerController
             if (loiDoc && _docLoi < AppLockerXml.DocLoiToiDa) return false;
             var opt = new AppLockerOptions { ChildSids = sids, AllowedApps = apps, ThuMucCai = thuMucCai, TrinhDuyetTheoSid = trinhDuyet, BoCaiBam = boCai };
             var xml = chan is { Count: > 0 } ? AppLockerXml.MergeChanApp(cu, sids, chan, hoc ? opt : null) : AppLockerXml.Merge(cu, opt);
-            if (!loiDoc && AppLockerXml.CungChinhSach(cu, xml))
+            // chỉ khi đệm đã biên dịch còn (AppID đang áp đúng chính sách này); đệm bị xoá ⇒ ghi lại để AppID dựng lại đệm
+            if (!loiDoc && AppLockerXml.CungChinhSach(cu, xml) && (AppLockerDem.SoTepDem() > 0 || AppLockerDem.ChinhSachRong(xml)))
             {
                 // #1016: chính sách trên máy đã đúng hệt (dịch vụ vừa khởi động lại, đọc lại cùng luật) ⇒ không ghi lại: Set-AppLockerPolicy làm AppID nạp lại
                 // chính sách, app dạng gói đang chạy (Widgets…) có thể sập — Event Log máy test 05/12 «áp lại AppLocker» lặp lại

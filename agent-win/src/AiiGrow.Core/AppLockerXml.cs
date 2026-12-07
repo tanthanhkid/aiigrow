@@ -246,23 +246,26 @@ public static class AppLockerXml
     {
         if (string.IsNullOrWhiteSpace(xml)) return null;
         XDocument d;
-        try { d = XDocument.Parse(xml.Trim().TrimStart('\uFEFF')); } catch { return null; }
+        try { d = XDocument.Parse(xml.TrimStart('\uFEFF').Trim()); } catch { return null; }
         if (d.Root is not { } root || root.Name.LocalName != "AppLockerPolicy") return null;
         var nhom = root.Elements()
             .Where(e => !(e.Name.LocalName == "RuleCollection" && !e.HasElements && ((string?)e.Attribute("EnforcementMode") ?? "NotConfigured") == "NotConfigured"))
             .Select(ChuanHoaPhanTu).OrderBy(x => x, StringComparer.Ordinal);
-        return ChuanHoaDau(root) + "[" + string.Join("|", nhom) + "]";
+        return ChuanHoaDau(root) + "[" + string.Join("|", nhom.Select(Boc)) + "]";
     }
 
+    /// <summary>Chuỗi có độ dài đứng trước — giá trị chứa «,», «|», «[»… (mô tả luật của quản trị, đường dẫn) không ghép trùng được.</summary>
+    private static string Boc(string s) => s.Length + ":" + s;
+
     private static string ChuanHoaDau(XElement e) =>
-        e.Name.LocalName + "(" + string.Join(",", e.Attributes().Where(x => !x.IsNamespaceDeclaration && x.Value.Length > 0)
-            .Select(x => x.Name.LocalName + "=" + x.Value).OrderBy(x => x, StringComparer.Ordinal)) + ")";
+        Boc(e.Name.LocalName) + "(" + string.Join(",", e.Attributes().Where(x => !x.IsNamespaceDeclaration && x.Value.Length > 0)
+            .Select(x => Boc(x.Name.LocalName) + "=" + Boc(x.Value)).OrderBy(x => x, StringComparer.Ordinal)) + ")";
 
     private static string ChuanHoaPhanTu(XElement e)
     {
         var con = e.Elements().Select(ChuanHoaPhanTu).OrderBy(x => x, StringComparer.Ordinal).ToList();
         var chu = e.HasElements ? "" : e.Value.Trim();
-        return ChuanHoaDau(e) + (chu.Length > 0 ? "'" + chu + "'" : "") + (con.Count > 0 ? "[" + string.Join("|", con) + "]" : "");
+        return ChuanHoaDau(e) + (chu.Length > 0 ? "'" + Boc(chu) : "") + (con.Count > 0 ? "[" + con.Count + ":" + string.Join("|", con.Select(Boc)) + "]" : "");
     }
 
     public static string RemoveOurs(string? existingXml)

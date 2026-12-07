@@ -1271,7 +1271,7 @@ internal sealed class TrayContext : ApplicationContext
             _lock = null;
             _warned5 = false;
             if (_app is { IsDisposed: false } && GiuTrenCung.CanDatTopMost(_app.TopMost, false)) _app.TopMost = false;   // #1016: chỉ khi đổi (gán là kích hoạt)
-            if (_bat.MoKhoa(AppDangHien, UI.DangBanToanManHinh(), DateTimeOffset.Now)) OpenApp(MucApp.NhiemVu, tuBat: true, tuDong: true);
+            if (_bat.MoKhoa(AppDangHien, UI.DangBanToanManHinh(), DateTimeOffset.Now)) OpenApp(MucApp.NhiemVu, tuBat: true);   // #1016: bé vừa ở màn khoá của khay (không gõ ở app nào) ⇒ mở như cũ
         }
     }
 

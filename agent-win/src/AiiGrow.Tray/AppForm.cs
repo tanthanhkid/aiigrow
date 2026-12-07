@@ -353,7 +353,8 @@ internal sealed class AppForm : Form
     /// KHÔNG kích hoạt (không TopMost / Activate): bé đang gõ ở Chrome không bị cướp phím.</param>
     public void ShowFront(MucApp? muc = null, bool noiLen = false, bool tuDong = false)
     {
-        var duoc = UI.DuocKichHoat(tuDong);
+        // tự mở chỉ được kích hoạt khi tiền cảnh là CHÍNH app (không phải app khác, cũng không phải hộp khác của khay như «Nộp bài» / «Xin thêm» đang gõ)
+        var duoc = AiiGrow.Core.KhongGianhPhim.DuocKichHoat(tuDong, ReferenceEquals(ActiveForm, this));
         _dieuHuong = duoc;   // #996: Con chủ động mở app (từ hộp / khay) ⇒ app được lên trước, không trả phím về hộp cũ
         try { ShowFrontCore(muc, noiLen, duoc); }
         finally { _dieuHuong = false; }
@@ -370,6 +371,9 @@ internal sealed class AppForm : Form
     {
         if (muc != null) Select(muc.Value);
         bool moMoi = !Visible;
+        // cửa sổ đã phóng to / thu nhỏ: WinForms hiện bằng SW_SHOWMAXIMIZED / SW_SHOWMINIMIZED (kích hoạt, bỏ qua ShowWithoutActivation) ⇒ không tự mở,
+        // bóng báo khay đã báo bé
+        if (!Visible && !duocKichHoat && WindowState != FormWindowState.Normal) return;
         if (!Visible)
         {
             _hienKhongKichHoat = !duocKichHoat;

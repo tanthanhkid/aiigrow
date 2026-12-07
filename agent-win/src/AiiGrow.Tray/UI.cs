@@ -198,9 +198,6 @@ internal static class UI
         try { SetWindowPos(hWnd, IntPtr.Zero /* HWND_TOP */, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate); } catch { }
     }
 
-    /// <summary>#1016: được kích hoạt cửa sổ khay không — do bé bấm thì được; khay tự bật thì chỉ khi tiền cảnh đang là cửa sổ của khay.</summary>
-    public static bool DuocKichHoat(bool tuDong) => AiiGrow.Core.KhongGianhPhim.DuocKichHoat(tuDong, !tuDong || ForegroundLaCuaMinh());
-
     /// <summary>#996: dựng lại control của <paramref name="f"/> mà không giành bàn phím của hộp khác đang mở — using (UI.GiuPhimHop(this)) { …gỡ / thêm control… }.
     /// Xem <see cref="AiiGrow.Core.GiuPhimHop"/>.</summary>
     public static IDisposable GiuPhimHop(Form f) => new GiuPhim(f);

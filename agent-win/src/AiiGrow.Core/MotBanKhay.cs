@@ -160,7 +160,7 @@ public static class GiuTrenCung
     /// <param name="choDong">Form đang được phép đóng (đang đóng thật).</param>
     /// <param name="soFormCon">Số hộp con đang mở (xin giờ, nhập mã…) — đang mở thì để yên cho Con dùng hộp.</param>
     /// <param name="coFormCuaMinhDangActive">Một form của khay đang có tiêu điểm.</param>
-    /// <param name="foregroundLaCuaMinh">Cửa sổ tiền cảnh thuộc chính tiến trình khay.</param>
+    /// <param name="foregroundLaCuaMinh">Cửa sổ tiền cảnh là chính cửa sổ sắp mở (hộp khác của khay đang giữ phím thì không).</param>
     public static bool CanKeoLen(bool choDong, int soFormCon, bool coFormCuaMinhDangActive, bool foregroundLaCuaMinh)
         => !choDong && soFormCon == 0 && !coFormCuaMinhDangActive && !foregroundLaCuaMinh;
 
@@ -191,7 +191,7 @@ public static class GiuPhimHop
 /// (ContainerControl.AfterControlRemoved) gọi SetFocus control kế tiếp DÙ cửa sổ không giữ bàn phím ⇒ Windows kích hoạt cửa sổ app (đang bị hộp «Nộp bài» chặn
 /// nên kích hoạt chuyền sang hộp), control đang giữ phím bị gửi tạm vào cửa sổ đỗ của WinForms. Cửa sổ tự bật (nhiệm vụ mới, khay chạy lại) cũng
 /// ép TopMost + Activate. Luật: cửa sổ không giữ phím thì bỏ ActiveControl trước khi gỡ (đặt ActiveControl lúc không có phím thì WinForms không SetFocus);
-/// cửa sổ tự bật chỉ được kích hoạt khi tiền cảnh đang là cửa sổ của chính khay.
+/// cửa sổ tự bật chỉ được kích hoạt khi tiền cảnh đang là chính cửa sổ đó.
 /// </summary>
 public static class KhongGianhPhim
 {
@@ -200,6 +200,6 @@ public static class KhongGianhPhim
     public static bool CanBoActive(bool cuaSoGiuPhim, bool activeTrongVung) => !cuaSoGiuPhim && activeTrongVung;
 
     /// <param name="tuDong">Khay tự bật cửa sổ (không do bé bấm: nhiệm vụ mới, mở khoá, khay vừa chạy lại, kết quả Ba Mẹ trả lời).</param>
-    /// <param name="foregroundLaCuaMinh">Cửa sổ tiền cảnh thuộc chính tiến trình khay.</param>
+    /// <param name="foregroundLaCuaMinh">Cửa sổ tiền cảnh là chính cửa sổ sắp mở (hộp khác của khay đang giữ phím thì không).</param>
     public static bool DuocKichHoat(bool tuDong, bool foregroundLaCuaMinh) => !tuDong || foregroundLaCuaMinh;
 }

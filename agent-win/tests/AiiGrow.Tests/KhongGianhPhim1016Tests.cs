@@ -25,7 +25,7 @@ public class KhongGianhPhim1016Tests
     public void KhayTuBat_ChiKichHoatKhiTienCanhLaCuaKhay()
     {
         Assert.False(KhongGianhPhim.DuocKichHoat(tuDong: true, foregroundLaCuaMinh: false));   // nhiệm vụ mới tới lúc bé gõ ở Chrome
-        Assert.True(KhongGianhPhim.DuocKichHoat(tuDong: true, foregroundLaCuaMinh: true));     // bé vừa mở khoá trên màn khoá của khay
+        Assert.True(KhongGianhPhim.DuocKichHoat(tuDong: true, foregroundLaCuaMinh: true));     // app đang ở tiền cảnh sẵn
         Assert.True(KhongGianhPhim.DuocKichHoat(tuDong: false, foregroundLaCuaMinh: false));   // bé bấm AiiGrow ở menu Start / biểu tượng khay
     }
 
@@ -109,6 +109,21 @@ public class KhongGianhPhim1016Tests
     {
         const string rong = "<AppLockerPolicy Version=\"1\"><RuleCollection Type=\"Appx\" EnforcementMode=\"NotConfigured\" /><RuleCollection Type=\"Exe\" EnforcementMode=\"NotConfigured\" /></AppLockerPolicy>";
         Assert.True(AppLockerXml.CungChinhSach(rong, AppLockerXml.RemoveOurs(rong)));
+    }
+
+    [Fact]
+    public void GiaTriChuaKyTuGhep_KhongTrungNhau()
+    {
+        const string a = "<AppLockerPolicy Version=\"1\"><RuleCollection Type=\"Exe\" EnforcementMode=\"Enabled\"><FilePathRule Id=\"1\" Name=\"a,Path=b\" /></RuleCollection></AppLockerPolicy>";
+        const string b = "<AppLockerPolicy Version=\"1\"><RuleCollection Type=\"Exe\" EnforcementMode=\"Enabled\"><FilePathRule Id=\"1\" Name=\"a\" Path=\"b\" /></RuleCollection></AppLockerPolicy>";
+        Assert.False(AppLockerXml.CungChinhSach(a, b));
+    }
+
+    [Fact]
+    public void BomVaXuongDongDau_VanDocDuoc()
+    {
+        var x = ChinhSachAiiGrow();
+        Assert.True(AppLockerXml.CungChinhSach("\uFEFF\r\n" + x, x));
     }
 
     [Theory]
