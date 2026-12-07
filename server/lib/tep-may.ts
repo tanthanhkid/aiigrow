@@ -32,9 +32,9 @@ export function kiemTep(b: { muc?: unknown; sha256?: unknown }): Tep {
   if (!url || url.length > DAI_TOI_DA || !/^file:\/\/\/[^/]/i.test(url) || /[?#\s\\]/.test(url)) throw sai();
   let duong: string;
   try { duong = decodeURIComponent(url.slice("file://".length)); } catch { throw sai(); }
-  // ký tự điều khiển / NUL, khúc «..» / «.» (cả dạng mã hoá %2e%2e, cả dấu \ sau giải mã) ⇒ từ chối; tên «bai...html» vẫn nhận
+  // ký tự điều khiển / NUL, ký tự định dạng vô hình (U+202E đảo chiều… — tên Ba Mẹ đọc khác tên thật), khúc «..» / «.» (cả dạng mã hoá %2e%2e, cả dấu \ sau giải mã) ⇒ từ chối; tên «bai...html» vẫn nhận
   // eslint-disable-next-line no-control-regex
-  if (/[\u0000-\u001f\u007f]/.test(duong) || duong.split(/[\\/]/).some((k) => k === ".." || k === ".")) throw sai();
+  if (/[\u0000-\u001f\u007f]|\p{Cf}/u.test(duong) || duong.split(/[\\/]/).some((k) => k === ".." || k === ".")) throw sai();
   const ten = duong.split(/[\\/]/).pop() ?? "";
   if (!DUOI.test(ten)) throw sai();
   const sha = typeof b.sha256 === "string" ? b.sha256.trim() : "";
@@ -88,9 +88,12 @@ export async function goTep(con: string, b: { url?: unknown; yeuCau?: unknown },
     const xoa = await t<{ request_id: string | null }>(`delete from tep_cho_phep where child_id = $1 and ${url ? "url" : "request_id"} = $2 returning request_id`, [con, url ?? yc]);
     if (!xoa.length) return { go: 0 };
     await datCoTep(t, con);
-    // lời xin đã ghi tệp ⇒ về «chưa cho» (khay Con không còn báo «Ba Mẹ đã cho mở»; Con xin lại được)
+    // mọi lời xin đã cho của tệp đó ⇒ «chưa cho» ngay (khay Con không còn báo «Ba Mẹ đã cho mở»; Con xin lại được). xu_ly_luc lùi quá 60 giây:
+    // không rơi vào «Bỏ qua còn Hoàn tác được» (ketQuaYc coi là «cho», moLaiYc mở lại được) — đây là thu hồi, không phải bỏ qua
     const ids = xoa.map((x) => x.request_id).filter((x): x is string => !!x);
-    if (ids.length) await t(`update requests set trang_thai = 'bo_qua', xu_ly_luc = $3 where id = any($1::text[]) and child_id = $2 and loai = 'mo_tep' and trang_thai = 'dong_y'`, [ids, con, now]);
+    await t(`update requests set trang_thai = 'bo_qua', xu_ly_luc = $3 where child_id = $2 and loai = 'mo_tep' and trang_thai = 'dong_y'
+              and (id = any($1::text[]) or gia_tri = any(select r.gia_tri from requests r where r.id = any($1::text[])) ${url ? "or gia_tri = $4" : ""})`,
+      url ? [ids, con, new Date(now.getTime() - 61_000), url] : [ids, con, new Date(now.getTime() - 61_000)]);
     // «Hoàn tác» ngay sau khi cho ⇒ thu hồi sự kiện «cho mở tệp» (thông báo của Con, nhật ký, thông báo Ba Mẹ khác) — như Hoàn tác «Bỏ qua»
     if (yc) await t(`delete from events where child_id = $1 and loai = 'dong_y_yeu_cau' and chi_tiet->>'yeu_cau' = $2`, [con, yc]);
     return { go: xoa.length };

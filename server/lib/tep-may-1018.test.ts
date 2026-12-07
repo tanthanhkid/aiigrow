@@ -54,6 +54,7 @@ test("kiemTep: nhận URL file:/// .html/.htm + băm 64 hex; từ chối đuôi 
   sai("C:\\Users\\a\\bai.html");
   sai(`file:///C:/${"a".repeat(500)}.html`);
   sai("file:///C:/a/%E0%A4%A.html");
+  sai("file:///C:/a/bai%E2%80%AElmth.html");
   sai(URL1, "");
   sai(URL1, "abc");
   sai(URL1, "g".repeat(64));
@@ -130,7 +131,8 @@ test("xin mở tệp: lời xin mo_tep · chờ trùng theo URL + băm · kieu w
   assert.equal((await q<any>(`select trang_thai from requests where id = $1`, [c.id]))[0].trang_thai, "bo_qua");
   assert.equal((await q<any>(`select count(*)::int as n from events where loai = 'dong_y_yeu_cau' and chi_tiet->>'yeu_cau' = $1`, [c.id]))[0].n, 0, "Hoàn tác thu hồi sự kiện cho mở");
   assert.equal((await q<any>(`select count(*)::int as n from events where loai = 'dong_y_yeu_cau' and chi_tiet->>'yeu_cau' = $1`, [a3.id]))[0].n, 1);
-  assert.deepEqual((await dv(may.token, `yeu-cau/${a3.id}`)).body.ketQua, "da_them", "lời xin cũ đã cho vẫn giữ kết quả");
+  assert.deepEqual([(await dv(may.token, `yeu-cau/${a3.id}`)).body.ketQua, (await dv(may.token, `yeu-cau/${c.id}`)).body.ketQua], ["chua_them", "chua_them"],
+    "thu hồi ⇒ mọi lời xin đã cho của tệp đó về «chưa cho» ngay (không «chờ» 60 giây)");
   await q(`insert into tep_cho_phep(child_id, url, sha256, ten) values ($1, $2, $3, 'gemini-code-1.html')`, [con, URL1, H2]);
   await q(`update children set co_tep = true where id = $1`, [con]);
   assert.deepEqual(await tepDongBo(may.token), [{ url: URL1, sha256: H2 }]);
