@@ -191,7 +191,7 @@ export async function dsThongBao(bm: BaMe, now = new Date()) {
   }
   const daCo = new Set<string>();
   for (const a of cb) {
-    const k = `${a.loai}|${a.noi_dung}|${a.child_id ?? ""}`;     // #657: cùng nội dung chỉ một thông báo
+    const k = `${a.loai}|${a.noi_dung}|${a.child_id ?? ""}${LOAI_MAT_MANG.includes(a.loai) ? `|${a.device_id ?? ""}` : ""}`;     // #657: cùng nội dung chỉ một thông báo (#1037: mất mạng thì theo từng máy)
     if (daCo.has(k)) continue;
     daCo.add(k);
     tho.push({ id: `a:${a.id}`, nhom: a.loai === "no_qua_1000" ? "canh_bao_no" : LOAI_MAT_MANG.includes(a.loai) ? "mat_mang" : "canh_bao", muc: a.muc, tieu: a.noi_dung, phu: a.ten_con ? `Cảnh báo · ${a.ten_con}` : "Cảnh báo",   // phụ luôn khác tiêu (tiêu = nội dung cảnh báo)

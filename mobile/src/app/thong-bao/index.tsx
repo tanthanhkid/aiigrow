@@ -34,7 +34,7 @@ const icXin = (tieu: string, ic: TenIcon): TenIcon => (/^Xin vay /.test(tieu) ? 
  *  Dòng khác (con nhắn lại, lời xin Ba/Mẹ kia đã trả lời, cảnh báo đã đọc) vẫn ở «Để biết». */
 const LOAI_GOM: Partial<Record<Nhom, string>> = { yeu_cau: "con_xin", xin_app: "con_xin", mo_tep: "con_xin", mat_mang: "mat_mang", nhiem_vu: "nop_bai", canh_bao: "canh_bao", canh_bao_no: "canh_bao" };
 const daGom = (x: ThongBao, gom: MucCanDeY[]) => x.moi && !!LOAI_GOM[x.nhom] && gom.some((g) => g.loai === LOAI_GOM[x.nhom]
-  && (x.nhom === "mat_mang" ? !!x.may && g.may === x.may : !x.con || g.con === x.con));   // #1037: mục «mất mạng» là theo từng máy
+  && (x.nhom === "mat_mang" && x.may ? g.may === x.may : !x.con || g.con === x.con));   // #1037: mục «mất mạng» theo từng máy (dòng cũ không có máy ⇒ theo bé)
 const canDeY = (x: ThongBao) => x.muc === "nghiem_trong" || (x.moi && (x.nhom === "canh_bao" || x.nhom === "canh_bao_no" || x.nhom === "yeu_cau" || x.nhom === "xin_app" || x.nhom === "mo_tep" || x.nhom === "mat_mang" || x.nhom === "nhiem_vu"));
 /** «(Cảnh báo: )Bảo Anh đã nợ quá 1.000 sao (đang nợ 1.020)» ⇒ thiết kế: tiêu «Nợ quá 1.000 sao», phụ «Bảo Anh · đang nợ 1.020». Không khớp ⇒ null. */
 export function chuNoQua(tieu: string): { tieu: string; phu: string } | null {
