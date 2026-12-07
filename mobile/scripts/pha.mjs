@@ -164,7 +164,7 @@ Object.assign(coBan, {
     tbDong("e5", "gia_dinh", "Bà nội Nguyễn Thị Ngọc Hạnh đã vào gia đình", "Quyền Chỉ trông con", 3000, { con: null, den: "/thanh-vien" })] },
   "POST thong-bao/doc": { ok: true },
   "GET thong-bao/cai-dat": { yenLang: { bat: false, tu: "22:00", den: "06:30" }, tat: ["thanh_tich"] },
-  "POST thong-bao/cai-dat": { yenLang: { bat: true, tu: "22:00", den: "06:30" }, tat: ["thanh_tich"] },
+  "POST thong-bao/cai-dat": (b) => ({ yenLang: { bat: false, tu: "22:00", den: "06:30", ...(b?.yenLang ?? {}) }, tat: b?.tat ?? ["thanh_tich"] }),   // #1037: trả lại đúng điều đã gửi
   // FR-03.06 giữ (đóng băng) chuỗi ngày · FR-06.02 xuất CSV
   "GET con/c1/thanh-tich": { chuoiNgay: 6, dongBang: { ngay: "2026-10-21", duocDung: true, daDung: [] } },
   "GET phieu": { ds: [{ id: "ph1", ten: "Voucher AiiCafe 50.000đ", loai: "voucher", diem: 500, ten_con: KEN, created_at: luc(90) }] },
@@ -1097,7 +1097,8 @@ if (process.argv.includes("--giao-dien")) {
     M("thong-bao (trống)", "/thong-bao", "Chưa có gì mới", { kb: { "GET thong-bao": { ds: [], chuaDoc: 0, caiDat: { yenLang: { bat: false, tu: "22:00", den: "06:30" }, tat: [] } } } }),
     M("thong-bao (mất mạng)", "/thong-bao", "Đang chờ mạng", { matMang: true }),
     M("thong-bao/cai-dat", "/thong-bao/cai-dat", "Giờ yên lặng"),
-    M("thong-bao/cai-dat (bảng giờ)", "/thong-bao/cai-dat", "Giờ bắt đầu yên lặng", { truoc: async () => { await di("/thong-bao/cai-dat"); await doi("Cảnh báo vẫn báo ngay"); await bam("Bắt đầu"); } }),
+    M("thong-bao/cai-dat (bảng giờ)", "/thong-bao/cai-dat", "Giờ bắt đầu yên lặng", { kb: { "GET thong-bao/cai-dat": { yenLang: { bat: true, tu: "22:00", den: "06:30" }, tat: [] } },   // #1037: giờ yên lặng tắt ⇒ «Bắt đầu» không chạm được
+      truoc: async () => { await di("/thong-bao/cai-dat"); await doi("Cảnh báo vẫn báo ngay"); await bam("Bắt đầu"); } }),
   ];
   // PHA_MAN=<biểu thức chính quy>: chỉ chạy các màn khớp tên (soát nhanh khi sửa)
   if (process.env.PHA_MAN) dsMan.splice(0, dsMan.length, ...dsMan.filter((m) => new RegExp(process.env.PHA_MAN).test(m.ten)));
@@ -1700,6 +1701,7 @@ await kichBan("Giờ yên lặng: bật ⇒ lưu ⇒ báo đã bật", async () 
 });
 
 await kichBan("#970 Cài đặt thông báo: công tắc riêng «Con xin vay sao» / «Con xin thêm app / web»; giờ yên lặng chọn giờ bắt đầu, kết thúc", async () => {
+  kb["GET thong-bao/cai-dat"] = { yenLang: { bat: true, tu: "22:00", den: "06:30" }, tat: ["thanh_tich"] };   // #1037: giờ yên lặng tắt thì «Bắt đầu» không chạm được
   await di("/thong-bao/cai-dat");
   xet(await doi("Con xin thêm app / web") && await doi("Con xin vay sao"), "hai công tắc riêng");
   await bamChon('[role="switch"][aria-label="Con xin thêm app / web"]');
@@ -1711,6 +1713,19 @@ await kichBan("#970 Cài đặt thông báo: công tắc riêng «Con xin vay sa
   await bam("Lưu giờ");
   xet(await choGoi((x) => x.d === "thong-bao/cai-dat" && x.m === "POST" && x.body?.yenLang?.tu === "21:30" && x.body?.yenLang?.den === "06:30"), "lưu giờ bắt đầu, giữ giờ kết thúc");
   xet(await doi("Giờ yên lặng 21:30 – 6:30"), "báo đã lưu giờ");
+});
+
+await kichBan("#1037 Cài đặt thông báo: công tắc «Con xin mở tệp trên máy», «Máy mất mạng»; giờ yên lặng tắt ⇒ giờ bắt đầu / kết thúc mờ, không chạm được", async () => {
+  await di("/thong-bao/cai-dat");
+  xet(await doi("Con xin mở tệp trên máy") && await doi("Máy mất mạng"), "hai công tắc mới");
+  await bam("Bắt đầu");
+  await sleep(500);
+  xet(!(await chu()).includes("Giờ bắt đầu yên lặng"), "giờ yên lặng đang tắt ⇒ chạm «Bắt đầu» không mở bảng chọn giờ");
+  await bamChon('[role="switch"][aria-label="Con xin mở tệp trên máy"]');
+  xet(await choGoi((x) => x.d === "thong-bao/cai-dat" && x.m === "POST" && x.body?.tat?.includes("mo_tep") && x.body?.tat?.includes("thanh_tich")), "tắt nhóm mo_tep, giữ nhóm đã tắt");
+  nhatKy.length = 0;
+  await bamChon('[role="switch"][aria-label="Máy mất mạng"]');
+  xet(await choGoi((x) => x.d === "thong-bao/cai-dat" && x.m === "POST" && x.body?.tat?.includes("mat_mang")), "tắt nhóm mat_mang");
 });
 
 await kichBan("#970 Báo cáo: «Giờ chơi mỗi ngày ›» mở màn đặt giờ chơi của bé; trang đã dùng có nút «Đặt giờ chơi»", async () => {

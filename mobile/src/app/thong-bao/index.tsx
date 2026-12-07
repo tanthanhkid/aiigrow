@@ -12,16 +12,17 @@ import { bm } from "@/lib/api";
 import { type MucCanDeY } from "@/lib/s3";
 import { CanhGiua, ChoTai, Chu, Icon3D, M, Man, gioPhut, type TenIcon, useTai } from "@/lib/ui";
 
-type Nhom = "nhiem_vu" | "yeu_cau" | "xin_app" | "qua" | "thanh_tich" | "ba_me_khac" | "canh_bao" | "canh_bao_no" | "gia_dinh";
+type Nhom = "nhiem_vu" | "yeu_cau" | "xin_app" | "mo_tep" | "qua" | "thanh_tich" | "ba_me_khac" | "canh_bao" | "canh_bao_no" | "mat_mang" | "gia_dinh";
 type ThongBao = {
   id: string; nhom: Nhom; muc: "thong_tin" | "chu_y" | "nghiem_trong";
   tieu: string; phu: string; luc: string; con: string | null; den: string; so: number; moi: boolean; day: boolean; imLang: boolean;
+  /** #1037: máy của cảnh báo (nhóm mat_mang gom theo MÁY, không theo bé) */ may?: string | null;
 };
 type DsThongBao = { ds: ThongBao[]; chuaDoc: number; /** S3 06/11: mục «Cần Ba Mẹ để ý» do máy chủ gom + số chuông */ canDeY?: MucCanDeY[]; soChuong?: number; caiDat: { yenLang: { bat: boolean; tu: string; den: string }; tat: string[] } };
 
 /** icon + nền ô icon (.ic · .ic.cam · .ic.vang) + chữ hành động của thẻ cần để ý */
 const KIEU: Record<Nhom, { ic: TenIcon; nen?: string; lam?: string }> = {
-  canh_bao: { ic: "canh_bao", nen: M.chonSoft, lam: "Xem ›" }, canh_bao_no: { ic: "canh_bao", nen: M.chonSoft, lam: "Xem ›" }, yeu_cau: { ic: "web", lam: "Trả lời ›" }, xin_app: { ic: "web", lam: "Trả lời ›" }, nhiem_vu: { ic: "lau", nen: M.diemSoft, lam: "Duyệt ›" },
+  canh_bao: { ic: "canh_bao", nen: M.chonSoft, lam: "Xem ›" }, canh_bao_no: { ic: "canh_bao", nen: M.chonSoft, lam: "Xem ›" }, yeu_cau: { ic: "web", lam: "Trả lời ›" }, xin_app: { ic: "web", lam: "Trả lời ›" }, mo_tep: { ic: "may_tinh", lam: "Trả lời ›" }, mat_mang: { ic: "wifi", nen: M.chonSoft, lam: "Xem ›" }, nhiem_vu: { ic: "lau", nen: M.diemSoft, lam: "Duyệt ›" },
   qua: { ic: "qua", nen: M.diemSoft }, thanh_tich: { ic: "sao", nen: M.diemSoft }, ba_me_khac: { ic: "nguoi" }, gia_dinh: { ic: "nguoi" },
 };
 /** icon của mục «Cần Ba Mẹ để ý» theo loại (can-de-y.ts) */
@@ -31,9 +32,10 @@ const IC_CAN: Record<string, TenIcon> = { mat_mang: "wifi", quen_pin: "mo_khoa",
 const icXin = (tieu: string, ic: TenIcon): TenIcon => (/^Xin vay /.test(tieu) ? "sao" : ic);
 /** Dòng «moi» mà «Cần Ba Mẹ để ý» của máy chủ ĐANG có mục cùng loại cho cùng Con (con xin / nộp bài / cảnh báo) ⇒ không lặp ở «Để biết».
  *  Dòng khác (con nhắn lại, lời xin Ba/Mẹ kia đã trả lời, cảnh báo đã đọc) vẫn ở «Để biết». */
-const LOAI_GOM: Partial<Record<Nhom, string>> = { yeu_cau: "con_xin", xin_app: "con_xin", nhiem_vu: "nop_bai", canh_bao: "canh_bao", canh_bao_no: "canh_bao" };
-const daGom = (x: ThongBao, gom: MucCanDeY[]) => x.moi && !!LOAI_GOM[x.nhom] && gom.some((g) => g.loai === LOAI_GOM[x.nhom] && (!x.con || g.con === x.con));
-const canDeY = (x: ThongBao) => x.muc === "nghiem_trong" || (x.moi && (x.nhom === "canh_bao" || x.nhom === "canh_bao_no" || x.nhom === "yeu_cau" || x.nhom === "xin_app" || x.nhom === "nhiem_vu"));
+const LOAI_GOM: Partial<Record<Nhom, string>> = { yeu_cau: "con_xin", xin_app: "con_xin", mo_tep: "con_xin", mat_mang: "mat_mang", nhiem_vu: "nop_bai", canh_bao: "canh_bao", canh_bao_no: "canh_bao" };
+const daGom = (x: ThongBao, gom: MucCanDeY[]) => x.moi && !!LOAI_GOM[x.nhom] && gom.some((g) => g.loai === LOAI_GOM[x.nhom]
+  && (x.nhom === "mat_mang" && x.may ? g.may === x.may : !x.con || g.con === x.con));   // #1037: mục «mất mạng» theo từng máy (dòng cũ không có máy ⇒ theo bé)
+const canDeY = (x: ThongBao) => x.muc === "nghiem_trong" || (x.moi && (x.nhom === "canh_bao" || x.nhom === "canh_bao_no" || x.nhom === "yeu_cau" || x.nhom === "xin_app" || x.nhom === "mo_tep" || x.nhom === "mat_mang" || x.nhom === "nhiem_vu"));
 /** «(Cảnh báo: )Bảo Anh đã nợ quá 1.000 sao (đang nợ 1.020)» ⇒ thiết kế: tiêu «Nợ quá 1.000 sao», phụ «Bảo Anh · đang nợ 1.020». Không khớp ⇒ null. */
 export function chuNoQua(tieu: string): { tieu: string; phu: string } | null {
   const m = /^(?:Cảnh báo: )?(.+?) đã nợ quá ([\d.]+) sao \(đang nợ ([\d.]+)\)$/.exec(tieu.trim());

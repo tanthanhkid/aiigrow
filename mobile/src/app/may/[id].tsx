@@ -364,7 +364,7 @@ export default function AnToanMay() {
                   <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                     <Chu kieu="rat" dong={1}>{tenGoi(c.ten)}</Chu>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
-                      {c.dangDung ? <Chu kieu="dam" co={12.5} mau={M.chu3}>Đang dùng ·</Chu> : null}
+                      {c.dangDung ? <Chu kieu="dam" co={12.5} mau={M.chu3}>Đang dùng</Chu> : null}
                       <SaoNho n={saoTu(c).sao} />
                       {!c.dangDung && rieng ? <Chu kieu="dam" co={12.5} mau={M.chu3} dong={1} style={{ flexShrink: 1 }}>{`· có ${rieng.ten.replace(/ (của|·) .*$/, "")} riêng`}</Chu> : null}
                     </View>
@@ -408,7 +408,9 @@ export default function AnToanMay() {
           {/* #822: tên nút khoá thống nhất — «Khoá mọi máy (của <bé>)» = khoá theo bé · «Khoá riêng <máy>» = chỉ máy này */}
           <Nut chu={`Khoá riêng ${tenNgan}`} ic="khoa" ic3d rong bam={() => setMo("khoa")} />
           <Chu kieu="dam" co={12.5} mau={M.chu3} style={{ textAlign: "center", lineHeight: 18, marginHorizontal: 8 }}>
-            {`Khoá máy: ${chung ? `cả ${d.conDs.length} bé` : tenAi ?? "con"} không vào được máy này.${khac.length ? ` ${khac.slice(0, 2).map((x) => x.ten.replace(/ của .*$/, "")).join(", ")} vẫn dùng bình thường.` : ""}`}
+            {/* #1037: không kể tên máy khác (dễ đọc nhầm là bé khác đang dùng máy này) */}
+            {chung ? `Khoá máy: ${d.conDs.length >= 2 ? `cả ${d.conDs.length} bé` : "mọi bé"} không vào được máy này.${khac.length ? " Máy khác vẫn dùng bình thường." : ""}`
+              : `Khoá máy: ${tenAi ? `bé ${tenAi}` : "con"} không vào được máy này.${khac.length ? " Máy khác vẫn dùng bình thường." : ""}`}
           </Chu>
         </>
       ) : null}

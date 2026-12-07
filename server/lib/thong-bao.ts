@@ -15,19 +15,22 @@ import { laTienTrinhNenWindows } from "./luat-app.ts";
 // canh_bao_no (15/11, #266): «<Tên> đã nợ quá 1.000 sao» — công tắc «Cảnh báo nợ» trong cài đặt thông báo (tắt ⇒ vẫn có dòng, không đẩy)
 // xin_app (#970): lời con xin thêm app / web vào danh sách tách khỏi `yeu_cau` (giờ chỉ còn xin vay sao / lời xin khác) — công tắc riêng.
 // Tài khoản cũ đã tắt `yeu_cau` trước khi tách: tắt luôn `xin_app` (công tắc cũ gộp cả hai) — xem `tachXinApp`.
-export const NHOM_TB = ["nhiem_vu", "yeu_cau", "xin_app", "qua", "thanh_tich", "ba_me_khac", "canh_bao", "canh_bao_no", "gia_dinh"] as const;
+// #1037: mo_tep = lời con xin mở tệp trên máy (#1018, trước nằm trong `yeu_cau`); mat_mang = máy của con mất mạng / im lâu (cảnh báo may_ngoai_vong,
+// offline_lau). Hai nhóm mới mặc định bật; tắt `mat_mang` ⇒ không đẩy cả khi cảnh báo mức nghiêm trọng (vẫn có dòng ở Thông báo).
+export const NHOM_TB = ["nhiem_vu", "yeu_cau", "xin_app", "mo_tep", "qua", "thanh_tich", "ba_me_khac", "canh_bao", "canh_bao_no", "mat_mang", "gia_dinh"] as const;
 type NhomTb = (typeof NHOM_TB)[number];
 export const TEN_NHOM_TB: Record<NhomTb, string> = {
-  nhiem_vu: "Con nộp nhiệm vụ", yeu_cau: "Con xin vay sao", xin_app: "Con xin thêm app / web", qua: "Đổi quà, phiếu quà", thanh_tich: "Huy hiệu, AiiRob",
-  ba_me_khac: "Việc Ba Mẹ khác làm", canh_bao: "Cảnh báo", canh_bao_no: "Cảnh báo nợ", gia_dinh: "Thành viên gia đình",
+  nhiem_vu: "Con nộp nhiệm vụ", yeu_cau: "Con xin vay sao", xin_app: "Con xin thêm app / web", mo_tep: "Con xin mở tệp trên máy", qua: "Đổi quà, phiếu quà", thanh_tich: "Huy hiệu, AiiRob",
+  ba_me_khac: "Việc Ba Mẹ khác làm", canh_bao: "Cảnh báo", canh_bao_no: "Cảnh báo nợ", mat_mang: "Máy mất mạng", gia_dinh: "Thành viên gia đình",
 };
+const LOAI_MAT_MANG = ["may_ngoai_vong", "offline_lau"];   // #1037: cảnh báo máy mất mạng / im lâu ⇒ nhóm `mat_mang`
 const GOP_PHUT = 60;          // nộp nhiệm vụ cách nhau ≤ 60 phút ⇒ gộp một dòng
 const NGAY_GIU = 14;          // dòng thời gian lấy 14 ngày gần nhất
 
 type MucTb = "thong_tin" | "chu_y" | "nghiem_trong";
 type ThongBao = {
   id: string; nhom: NhomTb; muc: MucTb; tieu: string; phu: string; luc: string; con: string | null; den: string; so: number;
-  moi: boolean; day: boolean; imLang: boolean;
+  moi: boolean; day: boolean; imLang: boolean; may?: string | null;   // #1037: máy của cảnh báo (app gom dòng mất mạng theo máy)
 };
 // `tat` = đúng như đã lưu (app cũ đọc / ghi lại nguyên); `tatHieuLuc` (#970) = nhóm thực sự tắt khi quyết định đẩy (có thể thêm `xin_app`, xem tachXinApp)
 type CaiDatTb = { yenLang: { bat: boolean; tu: string; den: string }; tat: NhomTb[]; tatHieuLuc?: NhomTb[] };
@@ -39,7 +42,7 @@ const LOAI_SU_KIEN = ["nop_nhiem_vu", "gui_yeu_cau", "doi_qua", "dung_voucher", 
 
 const GIO = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-export async function caiDatTb(parent: string): Promise<CaiDatTb & { docDen: Date | null; daTach: boolean }> {
+export async function caiDatTb(parent: string): Promise<CaiDatTb & { docDen: Date | null; daTach: boolean; daTachMoTep: boolean }> {
   await bangTvTb();
   const r = await one<{ doc_den: Date | null; yen_lang: Partial<CaiDatTb["yenLang"]>; tat: string[] }>(
     `select doc_den, yen_lang, tat from ba_me_tb where parent_id = $1`, [parent]);
@@ -48,8 +51,9 @@ export async function caiDatTb(parent: string): Promise<CaiDatTb & { docDen: Dat
     docDen: r?.doc_den ?? null,
     yenLang: { bat: y.bat === true, tu: GIO.test(String(y.tu)) ? String(y.tu) : YEN_LANG_MD.tu, den: GIO.test(String(y.den)) ? String(y.den) : YEN_LANG_MD.den },
     tat: tachXinApp(r?.tat ?? [], true),
-    tatHieuLuc: tachXinApp(r?.tat ?? [], (y as Record<string, unknown>).tachXinApp === true),
+    tatHieuLuc: tachMoTep(tachXinApp(r?.tat ?? [], (y as Record<string, unknown>).tachXinApp === true), (y as Record<string, unknown>).tachMoTep === true),
     daTach: (y as Record<string, unknown>).tachXinApp === true,
+    daTachMoTep: (y as Record<string, unknown>).tachMoTep === true,
   };
 }
 
@@ -60,9 +64,15 @@ export function tachXinApp(tat: readonly string[], daTach: boolean): NhomTb[] {
   return !daTach && ds.includes("yeu_cau") && !ds.includes("xin_app") ? [...ds, "xin_app"] : ds;
 }
 
+/** #1037: lời xin mở tệp trước nằm trong `yeu_cau` ⇒ bản ghi lưu TRƯỚC khi tách `mo_tep` (chưa có cờ `tachMoTep`) mà tắt `yeu_cau` ⇒ coi như tắt cả `mo_tep`
+ *  (cùng cách `tachXinApp`; chỉ áp vào `tatHieuLuc`). Thuần, test được. */
+export function tachMoTep(tat: NhomTb[], daTach: boolean): NhomTb[] {
+  return !daTach && tat.includes("yeu_cau") && !tat.includes("mo_tep") ? [...tat, "mo_tep"] : tat;
+}
+
 // #970: app mới gửi `daTach: true` (có công tắc riêng `xin_app`). Không có dấu = app cũ: công tắc gộp quyết cả hai nhóm (`yeu_cau` tắt ⇔ `xin_app` tắt),
 // và không đặt cờ đã tách — app cũ lưu cài đặt khác không làm bật / tắt ngầm `xin_app`.
-export async function luuCaiDatTb(parent: string, b: { yenLang?: unknown; tat?: unknown; daTach?: unknown }) {
+export async function luuCaiDatTb(parent: string, b: { yenLang?: unknown; tat?: unknown; daTach?: unknown; tachMoTep?: unknown }) {
   const cu = await caiDatTb(parent);
   const y = (b.yenLang ?? {}) as Record<string, unknown>;
   const yenLang = {
@@ -77,7 +87,8 @@ export async function luuCaiDatTb(parent: string, b: { yenLang?: unknown; tat?: 
   if (b.tat !== undefined && !moi) tat = [...tat.filter((x) => x !== "xin_app"), ...(tat.includes("yeu_cau") ? ["xin_app" as const] : [])];
   await q(`insert into ba_me_tb(parent_id, yen_lang, tat) values ($1, $2::text::jsonb, $3::text::jsonb)
            on conflict (parent_id) do update set yen_lang = excluded.yen_lang, tat = excluded.tat, updated_at = now()`,
-    [parent, JSON.stringify({ ...yenLang, ...(moi || cu.daTach ? { tachXinApp: true } : {}) }), JSON.stringify([...new Set(tat)])]);   // cờ: app mới đã lưu sau khi tách `xin_app`
+    [parent, JSON.stringify({ ...yenLang, ...(moi || cu.daTach ? { tachXinApp: true } : {}), ...(b.tachMoTep === true || cu.daTachMoTep ? { tachMoTep: true } : {}) }),
+      JSON.stringify([...new Set(tat)])]);   // #1037: cờ app có công tắc riêng `mo_tep`   // cờ: app mới đã lưu sau khi tách `xin_app`
   return { yenLang, tat: [...new Set(tat)] };
 }
 
@@ -88,17 +99,20 @@ export async function danhDauDoc(parent: string, den = new Date()) {
     [parent, den.toISOString()]);
 }
 
-/** Có đẩy (push) dòng này không: nhóm bị tắt hoặc đang giờ yên lặng ⇒ không, TRỪ cảnh báo nghiêm trọng. Thuần, test được. */
+/** Có đẩy (push) dòng này không: nhóm bị tắt hoặc đang giờ yên lặng ⇒ không, TRỪ cảnh báo nghiêm trọng (#1037: riêng nhóm `mat_mang` tắt thì
+ *  không đẩy cả khi nghiêm trọng — Ba Mẹ đã chọn không nhận báo máy mất mạng). Thuần, test được. */
 export function quyetDinhDay(muc: MucTb, nhom: NhomTb, luc: Date, cd: CaiDatTb, tz: string) {
+  const tat = (cd.tatHieuLuc ?? cd.tat).includes(nhom);
+  if (tat && nhom === "mat_mang") return { day: false, imLang: false };
   if (muc === "nghiem_trong") return { day: true, imLang: false };
-  if ((cd.tatHieuLuc ?? cd.tat).includes(nhom)) return { day: false, imLang: false };
+  if (tat) return { day: false, imLang: false };
   const imLang = cd.yenLang.bat && trongKhung(gioDiaPhuong(luc, tz).phut, cd.yenLang);
   return { day: !imLang, imLang };
 }
 
 type SuKien = { id: string; loai: string; child_id: string | null; chi_tiet: Record<string, any>; nguoi: string | null; created_at: Date;
   ten_con: string | null; ten_nguoi: string | null };
-type CanhBaoRow = { id: string; child_id: string | null; loai: string; muc: MucTb; noi_dung: string; created_at: Date; ten_con: string | null };
+type CanhBaoRow = { id: string; child_id: string | null; device_id: string | null; loai: string; muc: MucTb; noi_dung: string; created_at: Date; ten_con: string | null };
 
 // 15/11 (#265): lời xin thêm giờ / ngoại lệ (cả từ máy cũ) đều là xin VAY sao (chi_tiet.vay = true, so_sao)
 const xinVay = (c: Record<string, any>) => `xin vay ${c.so_sao ?? c.phut ?? ""} sao${c.muc_dich === "qua" ? " để đổi quà" : ""}`.replace("  ", " ");
@@ -121,7 +135,7 @@ function tuSuKien(e: SuKien): Omit<ThongBao, "moi" | "day" | "imLang" | "so" | "
     case "bat_dau_nhiem_vu": return g("nhiem_vu", `${con} đã nhận «${c.ten ?? "nhiệm vụ"}»`, "Đang làm, nộp xong sẽ báo Ba Mẹ", veCon);
     case "phan_hoi_con": return g("nhiem_vu", `${con} nhắn lại Ba Mẹ`, `«${String(c.noi_dung ?? "").slice(0, 80)}»`, veCon);
     case "gui_yeu_cau": if (c.loai === "cai_app" && laTienTrinhNenWindows(c.gia_tri)) return null;   // #727: lời xin của tiến trình nền không báo
-      return g(c.loai === "mo_web" || c.loai === "cai_app" ? "xin_app" : "yeu_cau", `${con} ${(YC[c.loai] ?? YC.khac)(c)}`,
+      return g(c.loai === "mo_web" || c.loai === "cai_app" ? "xin_app" : c.loai === "mo_tep" ? "mo_tep" : "yeu_cau", `${con} ${(YC[c.loai] ?? YC.khac)(c)}`,
       c.loai === "mo_web" || c.loai === "cai_app" ? "Chưa có trong danh sách · Tính phút, Không tính phút hoặc Bỏ qua"
         : c.loai === "mo_tep" ? "Tệp trên máy · Cho mở tệp này hoặc Không cho" : "Đồng ý hoặc từ chối trong Chờ duyệt", "/cho-duyet");
     case "doi_qua": return g("qua", `${con} đổi «${c.ten ?? "phần thưởng"}»`, `${c.diem ?? 0} sao${c.cho_xac_nhan ? " · chờ Ba Mẹ trao quà" : ""}`, "/diem-qua");
@@ -167,7 +181,7 @@ export async function dsThongBao(bm: BaMe, now = new Date()) {
      where e.family_id = $1 and e.created_at >= $2::timestamptz and e.loai = any($3::text[]) and (e.nguoi is null or e.nguoi <> $4)
      order by e.created_at desc, e.seq desc limit 300`, [bm.family_id, tu, LOAI_SU_KIEN, bm.id]);
   const cb = await q<CanhBaoRow>(
-    `select a.id, a.child_id, a.loai, a.muc, a.noi_dung, a.created_at, c.ten as ten_con from alerts a left join children c on c.id = a.child_id
+    `select a.id, a.child_id, a.device_id, a.loai, a.muc, a.noi_dung, a.created_at, c.ten as ten_con from alerts a left join children c on c.id = a.child_id
      where a.family_id = $1 and a.created_at >= $2::timestamptz order by a.created_at desc limit 100`, [bm.family_id, tu]);
   type Tho = Omit<ThongBao, "moi" | "day" | "imLang"> & { t: number; loai: string };
   const tho: Tho[] = [];
@@ -177,11 +191,11 @@ export async function dsThongBao(bm: BaMe, now = new Date()) {
   }
   const daCo = new Set<string>();
   for (const a of cb) {
-    const k = `${a.loai}|${a.noi_dung}|${a.child_id ?? ""}`;     // #657: cùng nội dung chỉ một thông báo
+    const k = `${a.loai}|${a.noi_dung}|${a.child_id ?? ""}${LOAI_MAT_MANG.includes(a.loai) ? `|${a.device_id ?? ""}` : ""}`;     // #657: cùng nội dung chỉ một thông báo (#1037: mất mạng thì theo từng máy)
     if (daCo.has(k)) continue;
     daCo.add(k);
-    tho.push({ id: `a:${a.id}`, nhom: a.loai === "no_qua_1000" ? "canh_bao_no" : "canh_bao", muc: a.muc, tieu: a.noi_dung, phu: a.ten_con ? `Cảnh báo · ${a.ten_con}` : "Cảnh báo",   // phụ luôn khác tiêu (tiêu = nội dung cảnh báo)
-      luc: new Date(a.created_at).toISOString(), t: new Date(a.created_at).getTime(), con: a.child_id, den: `/canh-bao/${a.id}`, so: 1, loai: "canh_bao" });
+    tho.push({ id: `a:${a.id}`, nhom: a.loai === "no_qua_1000" ? "canh_bao_no" : LOAI_MAT_MANG.includes(a.loai) ? "mat_mang" : "canh_bao", muc: a.muc, tieu: a.noi_dung, phu: a.ten_con ? `Cảnh báo · ${a.ten_con}` : "Cảnh báo",   // phụ luôn khác tiêu (tiêu = nội dung cảnh báo)
+      luc: new Date(a.created_at).toISOString(), t: new Date(a.created_at).getTime(), con: a.child_id, may: a.device_id, den: `/canh-bao/${a.id}`, so: 1, loai: "canh_bao" });
   }
   // #876: lời mời vào nhà khác đang chờ gửi tới đúng SĐT / email của mình ⇒ một dòng «gia_dinh» (bấm ⇒ màn nhận lời mời)
   for (const m of await loiMoiChoToi(bm)) {
@@ -212,7 +226,7 @@ export async function dsThongBao(bm: BaMe, now = new Date()) {
       g.phu = g.ten.filter(Boolean).reverse().slice(0, 3).join(" · ") + (g.muc === "chu_y" ? " · có ảnh giống ảnh cũ" : "");
     }
     const { day, imLang } = quyetDinhDay(g.muc, g.nhom, new Date(g.t), cd, tz);
-    return { id: g.id, nhom: g.nhom, muc: g.muc, tieu: g.tieu, phu: g.phu, luc: g.luc, con: g.con, den: g.den, so: g.so, moi: g.t > docDen, day, imLang };
+    return { id: g.id, nhom: g.nhom, muc: g.muc, tieu: g.tieu, phu: g.phu, luc: g.luc, con: g.con, ...(g.may ? { may: g.may } : {}), den: g.den, so: g.so, moi: g.t > docDen, day, imLang };
   });
   return { ds, chuaDoc: ds.filter((x) => x.moi).length, caiDat: { yenLang: cd.yenLang, tat: cd.tat }, nhom: NHOM_TB.map((k) => ({ ma: k, ten: TEN_NHOM_TB[k] })) };
 }
