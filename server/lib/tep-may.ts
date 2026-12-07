@@ -64,10 +64,16 @@ export async function dsTepCon(con: string, t: Q = q) {
   return r.map((x) => ({ url: x.url, ten: x.ten, duong: duongDoc(x.url), sha256: x.sha256, luc: new Date(x.tao_luc).toISOString() }));
 }
 
-/** Khối `windows.web.tep` cho máy Con: [{url, sha256}] của bé đang dùng máy (≤ 100). */
-export async function tepChoMay(con: string) {
-  return (await q<{ url: string; sha256: string }>(`select url, sha256 from tep_cho_phep where child_id = $1 order by tao_luc desc limit ${TEP_TOI_DA}`, [con]))
-    .map((x) => ({ url: x.url, sha256: x.sha256 }));
+/** Biểu thức SQL (cột con) — mảng JSON [{url, sha256}] tệp đã cho của Con `cot` (≤ 100, mới nhất trước). may-con.ts › taoPolicy ghép vào câu
+ *  đọc children để khối `windows.web.tep` không thêm vòng SQL mỗi lượt dong-bo / nhip. */
+export const SQL_TEP_CON = (cot: string) => `(select coalesce(json_agg(json_build_object('url', t.url, 'sha256', t.sha256) order by t.tao_luc desc), '[]'::json)
+  from (select url, sha256, tao_luc from tep_cho_phep where child_id = ${cot} order by tao_luc desc limit ${TEP_TOI_DA}) t)`;
+/** Cột JSON của SQL_TEP_CON ⇒ [{url, sha256}] (driver trả đối tượng hoặc chuỗi JSON). */
+export function docTep(v: unknown): { url: string; sha256: string }[] {
+  let ds = v;
+  if (typeof v === "string") try { ds = JSON.parse(v); } catch { return []; }
+  return Array.isArray(ds) ? ds.filter((x) => x && typeof x.url === "string" && typeof x.sha256 === "string").slice(0, TEP_TOI_DA)
+    .map((x) => ({ url: x.url as string, sha256: x.sha256 as string })) : [];
 }
 
 /** Ba Mẹ gỡ một tệp đã cho (POST /api/m/con/:id/tep/go {url}). → { go: số dòng đã gỡ }. */
