@@ -68,8 +68,9 @@ function ThanhTab({ state, navigateToTab }: BottomTabBarProps) {
       .then((c) => { setSo(c.nhiemVu.length + (c.phieu?.length ?? 0)); setSoXin(c.yeuCau.length); }).catch(() => {});
     bm.goi<{ so?: SoCanBaMe; soTab?: number }>("can-de-y").then((r) => {
       if (r.so) { setSo(r.so.viecQua); setSoXin(r.so.tong); return; }
+      if (typeof r.soTab === "number") setSoXin(r.soTab);
       bm.goi<{ nhiemVu: unknown[]; yeuCau: unknown[]; phieu?: unknown[] }>("cho-duyet").then((c) => {
-        setSo(c.nhiemVu.length + (c.phieu?.length ?? 0)); setSoXin(typeof r.soTab === "number" ? r.soTab : c.yeuCau.length); }).catch(() => {});
+        setSo(c.nhiemVu.length + (c.phieu?.length ?? 0)); if (typeof r.soTab !== "number") setSoXin(c.yeuCau.length); }).catch(() => {});
     }).catch(cu);
   }, [state.index]);       // đổi tab là cập nhật số chờ duyệt
   return (

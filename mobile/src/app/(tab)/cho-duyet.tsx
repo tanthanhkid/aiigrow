@@ -47,8 +47,8 @@ export default function ChoDuyet() {
   const theo = <T extends { child_id: string | null }>(a: T[]) => (chon === "ca" ? a : a.filter((x) => x.child_id === chon));
   const yc = theo(d.yeuCau), nv = theo(d.nhiemVu), qua = theo(d.phieu ?? []), tuDong = theo(d.tuDong ?? []);
   // «Cần để ý»: dòng máy chủ (mục cả nhà — không gắn Con — chỉ ở «Cả nhà») · máy chủ cũ ⇒ máy chưa bảo vệ đủ
-  const canDeY: { id: string; tieu: string; phu: string; den: string }[] = d.deY
-    ? d.deY.filter((x) => chon === "ca" || x.con === chon).map((x) => ({ id: x.id, tieu: x.tieu, phu: x.phu, den: x.den }))
+  const canDeY: { id: string; tieu: string; phu: string; den: string; luc?: string }[] = d.deY
+    ? d.deY.filter((x) => chon === "ca" || x.con === chon).map((x) => ({ id: x.id, tieu: x.tieu, phu: x.phu, den: x.den, luc: x.luc }))
     : d.may.filter((m) => mayCanDeY(m) && (chon === "ca" || mayCuaCon(m, chon))).map((m) => ({ id: m.id, tieu: `${m.ten} chưa được bảo vệ đủ`,
       phu: `${m.baoVeCau ?? "Con có thể tự tắt AiiGrow"}${m.lanCuoi ? ` · báo về ${truoc(m.lanCuoi)}` : ""}`, den: `/may/${m.id}` }));
   const tong = yc.length + nv.length + qua.length + canDeY.length;
@@ -61,7 +61,8 @@ export default function ChoDuyet() {
     + deYCon.filter((x) => x.child_id === id).length;
   // #1035: «Cả nhà N» = «N việc cần Ba Mẹ» của Cả nhà = chuông (cùng các mục máy chủ đếm); máy chủ cũ ⇒ không tính máy (như trước)
   const tatCa = d.yeuCau.length + d.nhiemVu.length + (d.phieu?.length ?? 0) + (d.deY?.length ?? 0);
-  const cuNhat = [...yc.map((x) => x.created_at), ...nv.map((x) => x.nop_luc), ...qua.map((x) => x.created_at)].sort()[0];
+  const cuNhat = [...yc.map((x) => x.created_at), ...nv.map((x) => x.nop_luc), ...qua.map((x) => x.created_at),
+    ...canDeY.flatMap((x) => (x.luc ? [x.luc] : []))].filter((x) => Number.isFinite(new Date(x).getTime())).map((x) => new Date(x).toISOString()).sort()[0];
   const tenMay = (y: (typeof yc)[number]) => tenMayXin(y, d.may.map((m) => ({ id: m.id, ten: m.ten })));
 
   // Chờ duyệt: trả lời xong ở lại màn, toast (cho vay có Hoàn tác — vay/:id/hoan-tac, 60 giây)
