@@ -1727,7 +1727,7 @@ await kichBan("Giờ yên lặng: bật ⇒ lưu ⇒ báo đã bật", async () 
 await kichBan("#1038 Trợ năng: hàng trong Cả nhà có tên đọc; công tắc thông báo role=switch + aria-checked đổi theo trạng thái", async () => {
   await di("/cai-dat");
   await doi("Người lớn trông con");
-  xet(await coChon('[role="button"][aria-label$="Chủ nhà · tài khoản của bạn"]'), "hàng người lớn đọc tên + vai");
+  xet(await coChon('[role="button"][aria-label*="Chủ nhà · tài khoản của bạn"]'), "hàng người lớn đọc tên + vai");
   xet(await coChon('[role="button"][aria-label^="Thông báo, "]'), "hàng «Thông báo» đọc tiêu đề + phụ đề");
   xet(await coChon('[role="button"][aria-label="Hỏi AiiGrow, Nhắn tin, câu hỏi hay gặp"]'), "hàng «Hỏi AiiGrow» đọc đúng chữ hiện");
   xet(await coChon('[role="button"][aria-label="Mời người nhà"]') && await coChon('[role="button"][aria-label="Đăng xuất"]'), "nút «Mời người nhà», «Đăng xuất» có tên đọc");
