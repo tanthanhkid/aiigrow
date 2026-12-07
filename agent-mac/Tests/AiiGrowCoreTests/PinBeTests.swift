@@ -232,4 +232,16 @@ final class PinBeTests: XCTestCase {
     // tài khoản khác (Ba Mẹ) không gọi được
     if case let .loi(ma, _) = await b.xuLyIPC(.baoThoat, uidGoi: 502) { XCTAssertEqual(ma, "khong_phai_con") } else { XCTFail() }
   }
+
+  /// #1029: máy riêng — hộp «Đổi người / Đăng xuất» nói rõ máy riêng và cách Ba Mẹ gán thêm bé; mục chỉ hiện khi bé đang dùng.
+  func testDoiBeMayRieng1029() {
+    XCTAssertEqual(DoiBeView.tieuMayRieng(" Bảo Anh "), "Máy riêng của Bảo Anh")
+    XCTAssertEqual(DoiBeView.tieuMayRieng(nil), "Máy riêng của con")
+    XCTAssertTrue(DoiBeView.ghiMayRieng("Bảo Anh").contains("chỉ gán cho Bảo Anh"))
+    XCTAssertTrue(DoiBeView.cachThemBe.contains("«Máy này ai dùng?»"))
+    XCTAssertTrue(DoiBeView.coMuc(nguoiDung: "con"))
+    XCTAssertFalse(DoiBeView.coMuc(nguoiDung: "chua"))
+    XCTAssertFalse(DoiBeView.coMuc(nguoiDung: "ba_me"))
+    XCTAssertFalse(DoiBeView.coMuc(nguoiDung: nil))
+  }
 }

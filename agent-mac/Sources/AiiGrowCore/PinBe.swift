@@ -200,3 +200,20 @@ public struct PhienMay: Codable, Equatable, Sendable {
 
   public mutating func datCucBo(_ n: NguoiDungMay, now: Date, baMeOffline: Bool = false) { cucBo = n; cucBoLuc = now; self.baMeOffline = baMeOffline }
 }
+
+/// #1029: «Đổi người / Đăng xuất» trên MÁY RIÊNG (Ba Mẹ gán đúng một bé — ho-so.mayRieng): không có màn chọn tên nên không đổi sang bé khác được.
+/// Trước đây mục này ẩn hẳn trên máy riêng ⇒ bé / cô không biết vì sao không đổi bé được. Nay hiện, mở hộp nói rõ máy riêng và chỉ cách Ba Mẹ
+/// gán thêm bé (app Ba Mẹ › máy › «Máy này ai dùng?») để máy thành máy dùng chung. Chữ giống agent-win (Core/DangNhapMay.cs › DoiBeView).
+public enum DoiBeView {
+  public static func tenGoi(_ tenBe: String?) -> String {
+    let t = (tenBe ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    return t.isEmpty ? "con" : t
+  }
+  public static func tieuMayRieng(_ tenBe: String?) -> String { "Máy riêng của " + tenGoi(tenBe) }
+  public static func ghiMayRieng(_ tenBe: String?) -> String { "Máy này Ba Mẹ chỉ gán cho \(tenGoi(tenBe)) nên chưa đổi sang bé khác được." }
+  public static let cachThemBe = "Bé khác muốn dùng chung máy: Ba Mẹ mở app AiiGrow, vào máy này › «Máy này ai dùng?» rồi đánh dấu thêm bé. "
+    + "Máy sẽ hỏi «Ai đang dùng máy?»: mỗi bé chọn tên + PIN, giờ chơi, sao, app và web tính riêng từng bé."
+  public static let nutHieu = "Đã hiểu"
+  /// Mục «Đổi người / Đăng xuất» có hiện không: bé đang dùng (máy chung đổi người / đăng xuất; máy riêng mở hộp giải thích).
+  public static func coMuc(nguoiDung: String?) -> Bool { nguoiDung == "con" }
+}

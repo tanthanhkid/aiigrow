@@ -290,6 +290,18 @@ public class DangNhapMayTests
     }
 
     [Fact]
+    public void Hop_doi_be_may_rieng_noi_ro_va_chi_cach_them_be_1029()
+    {
+        // máy riêng: đăng xuất tự vào lại đúng bé ⇒ hộp không hứa đổi người, chỉ cách Ba Mẹ gán thêm bé (máy dùng chung)
+        Assert.Equal("Máy riêng của Bảo Anh", DoiBeView.TieuMayRieng(" Bảo Anh "));
+        Assert.Equal("Máy riêng của con", DoiBeView.TieuMayRieng(null));
+        Assert.Contains("chỉ gán cho Bảo Anh", DoiBeView.GhiMayRieng("Bảo Anh"));
+        Assert.Contains("«Máy này ai dùng?»", DoiBeView.CachThemBe);
+        Assert.Contains("tên + PIN", DoiBeView.CachThemBe);
+        Assert.Equal("Đổi người là dừng trừ sao của Bảo Anh.\nVào lại bằng tên + PIN.", DoiBeView.GhiMayChung("Bảo Anh"));
+    }
+
+    [Fact]
     public void Chu_dau_khong_trung_giua_cac_be()
     {
         Assert.Equal(new[] { "B", "M" }, DangNhapView.ChuDauDs(new[] { "Bảo Anh", "Bảo Minh" }));

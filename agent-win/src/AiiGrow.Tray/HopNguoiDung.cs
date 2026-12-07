@@ -5,7 +5,8 @@ namespace AiiGrow.Tray;
 
 // Thiết kế chốt 06/11 (L13 — docs/thiet-ke-chot/con-ngay-thuong 06–08): máy dùng chung, ai đang dùng máy.
 
-/// <summary>«Đổi người / Đăng xuất» (con-ngay-thuong 08): viên chữ + tên bé + «● Đang dùng máy này», hai nút Đổi người · Đăng xuất, «Ở lại».</summary>
+/// <summary>«Đổi người / Đăng xuất» (con-ngay-thuong 08): viên chữ + tên bé + «● Đang dùng máy này», hai nút Đổi người · Đăng xuất, «Ở lại».
+/// #1029: máy riêng (một bé) ⇒ «Máy riêng của …» + cách Ba Mẹ thêm bé + «Đã hiểu» (Chon luôn null — không đăng xuất).</summary>
 internal sealed class DoiBeHop : HopKhayCoBan
 {
     /// <summary>true = «Đổi người», false = «Đăng xuất» (cả hai ⇒ máy về «Ai đang dùng máy?»); null = Ở lại.</summary>
@@ -19,23 +20,33 @@ internal sealed class DoiBeHop : HopKhayCoBan
         Flow.Controls.Add(v);
         Flow.Controls.Add(Giua(UI.Text(string.IsNullOrWhiteSpace(tenBe) ? "Con" : tenBe, 15f, true, UI.Ink, W), 8));
         Flow.Controls.Add(Giua(UI.Text(sao is int s0 ? "● Đang dùng · còn " + SaoView.SoDu(s0) : "● Đang dùng máy này", 10.5f, true, Clay.NgocInk, W), 2));
+        if (mayRieng)
+        {
+            // #1029: máy riêng không có màn chọn tên — đăng xuất xong máy tự vào lại đúng bé này ⇒ không đưa nút «Đăng xuất»;
+            // nói rõ máy riêng và cách Ba Mẹ thêm bé để thành máy dùng chung
+            Flow.Controls.Add(Giua(UI.Text(DoiBeView.TieuMayRieng(tenBe), 12f, true, UI.Ink, W), 16));
+            Flow.Controls.Add(Giua(UI.Text(DoiBeView.GhiMayRieng(tenBe), 10.5f, false, UI.Muted, W), 6));
+            Flow.Controls.Add(Giua(UI.Text(DoiBeView.CachThemBe, 10.5f, false, UI.Muted, W), 8));
+            var hieu = KhoiCon.Nut(DoiBeView.NutHieu, true, W, "nha", 48, 12f);
+            hieu.Margin = new Padding(0, UI.Px(14), 0, 0);
+            hieu.Click += (_, _) => Close();
+            Flow.Controls.Add(hieu);
+            Xong();
+            return;
+        }
         var hai = KhoiCon.Hang();
         hai.Margin = new Padding(0, UI.Px(18), 0, 0);
-        var rong = mayRieng ? W : (W - UI.Px(12)) / 2;
-        if (!mayRieng)
-        {
-            var doi = KhoiCon.Nut("Đổi người", false, rong, "nguoi", 56, 12f);
-            doi.Margin = new Padding(0, 0, UI.Px(12), 0);
-            doi.Click += (_, _) => { Chon = true; Close(); };
-            hai.Controls.Add(doi);
-        }
+        var rong = (W - UI.Px(12)) / 2;
+        var doi = KhoiCon.Nut("Đổi người", false, rong, "nguoi", 56, 12f);
+        doi.Margin = new Padding(0, 0, UI.Px(12), 0);
+        doi.Click += (_, _) => { Chon = true; Close(); };
+        hai.Controls.Add(doi);
         var ra = KhoiCon.Nut("Đăng xuất", false, rong, "khoa", 56, 12f);
         ra.Margin = Padding.Empty;
         ra.Click += (_, _) => { Chon = false; Close(); };
         hai.Controls.Add(ra);
         Flow.Controls.Add(hai);
-        var ghi = UI.Text((mayRieng ? "Đăng xuất là dừng trừ sao" : "Đổi người là dừng trừ sao") + $" của {(string.IsNullOrWhiteSpace(tenBe) ? "con" : tenBe.Trim())}." + (mayRieng ? "" : "\nVào lại bằng tên + PIN."), 10.5f, false, UI.Muted, W);
-        Flow.Controls.Add(Giua(ghi, 10));
+        Flow.Controls.Add(Giua(UI.Text(DoiBeView.GhiMayChung(tenBe), 10.5f, false, UI.Muted, W), 10));
         var o = KhoiCon.Nut("Ở lại", true, W, "nha", 48, 12f);
         o.Margin = new Padding(0, UI.Px(12), 0, 0);
         o.Click += (_, _) => Close();

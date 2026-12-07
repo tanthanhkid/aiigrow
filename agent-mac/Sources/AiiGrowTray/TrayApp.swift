@@ -178,7 +178,8 @@ final class TrayApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         muc("Đồng bộ ngay", #selector(dongBoNgay))
         muc(appCon.tinMoi > 0 ? "Mở AiiGrow (\(appCon.tinMoi) tin mới)" : "Mở AiiGrow", #selector(moAppCon))
       }
-      if t?.nguoiDung == "con", t?.mayRieng != true { muc("Đổi người / Đăng xuất", #selector(doiBe)) }
+      // #1029: máy riêng cũng hiện mục — mở hộp nói rõ máy riêng + cách Ba Mẹ gán thêm bé (trước đây ẩn ⇒ không biết vì sao không đổi bé được)
+      if DoiBeView.coMuc(nguoiDung: t?.nguoiDung) { muc("Đổi người / Đăng xuất", t?.mayRieng == true ? #selector(moMayRieng) : #selector(doiBe)) }
       if t?.moHet != true { muc("Xin Ba Mẹ cho vay sao…", #selector(moXin)) }
       muc(TrayLogic.mucXinThem, #selector(moXinMo))   // #422 (con-cai-mac 42): ngay dưới «Xin Ba Mẹ cho vay sao…», cả chế độ Mở hết
       m.addItem(.separator())
@@ -236,6 +237,13 @@ final class TrayApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
   @objc func doiBe() {
     cuaSoApp?.close()
     Task { _ = try? await IPCClient.guiAsync(.dangXuat, giay: 25); hoi() }
+  }
+  /// #1029: máy riêng — «Đổi người / Đăng xuất» mở hộp giải thích (không đăng xuất: máy riêng không có màn chọn tên).
+  @objc func moMayRieng() {
+    let ten = model.tt?.beTen ?? model.tt?.tenCon
+    let a = NSAlert(); a.messageText = DoiBeView.tieuMayRieng(ten)
+    a.informativeText = DoiBeView.ghiMayRieng(ten) + "\n\n" + DoiBeView.cachThemBe
+    a.addButton(withTitle: DoiBeView.nutHieu); NSApp.activate(ignoringOtherApps: true); a.runModal()
   }
   /// «Ba Mẹ mở máy ›» (màn khoá, app Con): màn «Ba Mẹ nhập mã» toàn màn hình.
   func moBaMeMa() {

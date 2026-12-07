@@ -1,5 +1,6 @@
 package vn.aiilab.aiigrow.maycon
 
+import vn.aiilab.aiigrow.maycon.logic.DoiBeView
 import vn.aiilab.aiigrow.maycon.logic.hoaDau
 import vn.aiilab.aiigrow.maycon.logic.chuPhut
 import android.Manifest
@@ -154,9 +155,17 @@ class ManChinh : Activity() {
         t.addView(Diu.vongTen(this, ten.trim().firstOrNull()?.uppercase() ?: "?", PinMay.hoSo(k)?.con?.indexOfFirst { it.id == PinMay.nguoiDung(k)?.conId }?.coerceAtLeast(0) ?: 0, 64, dangChon = true))
         t.addView(Diu.chu(this, ten, 22f, Diu.CHU, true).apply { gravity = Gravity.CENTER; setPadding(0, G.dp(this@ManChinh, 8), 0, 0) })
         dongMay(PinMay.hoSo(k))?.let { dong -> t.addView(Diu.chu(this, dong, 15f, Diu.CHU2).apply { gravity = Gravity.CENTER }) }
-        t.addView(Diu.nut(this, "Đổi người", Diu.KieuNut.PHU) { d.dismiss(); PinMay.roiMay(this, baMe = false) })
-        t.addView(Diu.nut(this, "Đăng xuất") { d.dismiss(); PinMay.roiMay(this, baMe = false) })
-        t.addView(Diu.chu(this, "Đổi người hay đăng xuất đều dừng tính phút của $ten. Vào lại bằng tên + PIN.", 14f, Diu.CHU3).apply { gravity = Gravity.CENTER; setPadding(0, G.dp(this@ManChinh, 10), 0, 0) })
+        // #1029: máy riêng (một bé) ⇒ «Đổi người» không đổi được sang bé khác — bỏ nút, nói rõ máy riêng + cách Ba Mẹ gán thêm bé
+        if (PinMay.hoSo(k)?.mayRieng == true) {
+            t.addView(Diu.chu(this, DoiBeView.tieuMayRieng(ten), 17f, Diu.CHU, true).apply { gravity = Gravity.CENTER; setPadding(0, G.dp(this@ManChinh, 10), 0, 0) })
+            t.addView(Diu.chu(this, DoiBeView.ghiMayRieng(ten) + "\n" + DoiBeView.CACH_THEM_BE, 14f, Diu.CHU3).apply { gravity = Gravity.CENTER; setPadding(0, G.dp(this@ManChinh, 6), 0, G.dp(this@ManChinh, 6)) })
+            t.addView(Diu.nut(this, "Đăng xuất") { d.dismiss(); PinMay.roiMay(this, baMe = false) })
+            t.addView(Diu.chu(this, DoiBeView.ghiDangXuatMayRieng(ten), 14f, Diu.CHU3).apply { gravity = Gravity.CENTER; setPadding(0, G.dp(this@ManChinh, 10), 0, 0) })
+        } else {
+            t.addView(Diu.nut(this, "Đổi người", Diu.KieuNut.PHU) { d.dismiss(); PinMay.roiMay(this, baMe = false) })
+            t.addView(Diu.nut(this, "Đăng xuất") { d.dismiss(); PinMay.roiMay(this, baMe = false) })
+            t.addView(Diu.chu(this, "Đổi người hay đăng xuất đều dừng tính phút của $ten. Vào lại bằng tên + PIN.", 14f, Diu.CHU3).apply { gravity = Gravity.CENTER; setPadding(0, G.dp(this@ManChinh, 10), 0, 0) })
+        }
         t.addView(Diu.nut(this, "Ở lại", Diu.KieuNut.CHU) { d.dismiss() })
         d.setContentView(t)
         d.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0))

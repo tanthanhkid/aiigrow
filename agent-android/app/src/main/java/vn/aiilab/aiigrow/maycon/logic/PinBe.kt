@@ -272,3 +272,15 @@ fun dongMay(hs: HoSoMay?): String? {
     val loai = if (hs.mayRieng) "máy riêng" else "máy chung"
     return "Đang dùng " + listOfNotNull(ten, "Android", loai).joinToString(" · ")
 }
+
+/** #1029: tấm «Đổi người / Đăng xuất» trên MÁY RIÊNG (Ba Mẹ gán đúng một bé — ho-so.mayRieng): không có màn chọn tên nhiều bé nên «Đổi người»
+ *  không đổi sang bé khác được (về lại đúng bé này). Tấm bỏ nút «Đổi người», nói rõ máy riêng và chỉ cách Ba Mẹ gán thêm bé để thành máy dùng chung.
+ *  Chữ giống agent-win (Core/DangNhapMay.cs › DoiBeView) và agent-mac (PinBe.swift › DoiBeView). */
+object DoiBeView {
+    fun tenGoi(tenBe: String?): String = tenBe?.trim()?.takeIf { it.isNotEmpty() } ?: "con"
+    fun tieuMayRieng(tenBe: String?): String = "Máy riêng của " + tenGoi(tenBe)
+    fun ghiMayRieng(tenBe: String?): String = "Máy này Ba Mẹ chỉ gán cho ${tenGoi(tenBe)} nên chưa đổi sang bé khác được."
+    const val CACH_THEM_BE = "Bé khác muốn dùng chung máy: Ba Mẹ mở app AiiGrow, vào máy này › «Máy này ai dùng?» rồi đánh dấu thêm bé. " +
+        "Máy sẽ hỏi «Ai đang dùng máy?»: mỗi bé chọn tên + PIN, giờ chơi, sao, app và web tính riêng từng bé."
+    fun ghiDangXuatMayRieng(tenBe: String?): String = "Đăng xuất là dừng tính phút của ${tenGoi(tenBe)}. Vào lại ở màn khoá."
+}
