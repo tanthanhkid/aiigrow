@@ -421,9 +421,23 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         };
         if (dlg.ShowDialog(this) != DialogResult.OK || IsDisposed) return;
         _baoTep = null;
-        if (!XinTepView.DuoiHopLe(dlg.FileName) || XinTepView.Url(dlg.FileName) == null) { _tepChon = null; VeChon(); if (_msg != null) _msg.Text = XinTepView.SaiDuoi; return; }
+        if (!XinTepView.DuoiHopLe(dlg.FileName) || XinTepView.Url(dlg.FileName) == null)
+        {
+            _tepChon = null; VeChon();
+            if (_msg != null) _msg.Text = !XinTepView.DuoiHopLe(dlg.FileName) ? XinTepView.SaiDuoi : XinTepView.LaDuongDanO(dlg.FileName) ? XinTepView.DuongDai : XinTepView.KhongPhaiOMay;
+            return;
+        }
         _tepChon = dlg.FileName;
         VeChon();
+    }
+
+    /// <summary>#1019: mở thẳng thẻ «Tệp trên máy» («Xin lại» một tệp Ba Mẹ chưa cho — khay không giữ đường dẫn, bé chọn lại tệp).</summary>
+    public void MoTheTep()
+    {
+        if (!_chon || _busy) return;
+        (_theWeb, _theTep, _baoTep) = (false, true, null);
+        VeChon();
+        if (_id != null) _poll.Start();
     }
 
     /// <summary>#1019: bé dán / gõ «file:…» (hoặc «C:\…») ở thẻ «Trang web» ⇒ không báo «không hợp lệ» mà chuyển sang thẻ «Tệp trên máy», điền sẵn tệp nếu có
@@ -433,7 +447,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         if (!_theWeb || !_dangChon) return false;
         var (kieu, duong) = XinTepView.TuTheWeb(_diaChi.Text);
         if (kieu == XinTepView.DoiThe.KhongPhai) return false;
-        if (kieu == XinTepView.DoiThe.ChuyenTep && duong != null && File.Exists(duong)) _tepChon = duong;
+        _tepChon = kieu == XinTepView.DoiThe.ChuyenTep && duong != null && File.Exists(duong) ? duong : null;   // không còn giữ tệp chọn trước — tránh xin nhầm tệp cũ
         _baoTep = kieu == XinTepView.DoiThe.SaiDuoi ? XinTepView.SaiDuoi : XinTepView.LaTep;
         (_theWeb, _theTep) = (false, true);
         _diaChi.Text = "";   // chuỗi file: không phải địa chỉ trang — về thẻ web là ô trống

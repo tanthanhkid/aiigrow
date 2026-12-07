@@ -242,9 +242,16 @@ public sealed class PipeServer : BackgroundService
                 {
                     // #1019: khay gửi URL file:/// của tệp bé chọn; DỊCH VỤ tự băm (không tin băm của khay) và tự dựng lại URL chuẩn từ đường dẫn
                     var tep = XinTepView.DuongDan(req.AppId);
-                    if (tep == null || !XinTepView.DuoiHopLe(tep)) return new PipeResponse { Ok = false, Status = "tep_sai", Error = XinTepView.SaiDuoi };
+                    if (tep == null) return new PipeResponse { Ok = false, Status = "tep_sai", Error = XinTepView.LaChuoiFile(req.AppId) ? XinTepView.KhongPhaiOMay : XinTepView.KhongThay };
+                    if (!XinTepView.DuoiHopLe(tep)) return new PipeResponse { Ok = false, Status = "tep_sai", Error = XinTepView.SaiDuoi };
+                    // ổ mạng / subst chỉ có trong phiên của bé — dịch vụ (phiên 0) không thấy, Chrome cũng không mở qua luật này được
+                    try { if (new DriveInfo(tep[..1]).DriveType is not (DriveType.Fixed or DriveType.Removable)) return new PipeResponse { Ok = false, Status = "tep_sai", Error = XinTepView.KhongPhaiOMay }; }
+                    catch { return new PipeResponse { Ok = false, Status = "tep_sai", Error = XinTepView.KhongPhaiOMay }; }
+                    // đúng hoa thường trên đĩa: URL được duyệt phải trùng URL Chrome dùng khi mở tệp từ Explorer / thanh tải về
+                    tep = XinTepView.HoaThuongThat(tep, TepMayThat.Mot);
+                    if (tep == null) return new PipeResponse { Ok = false, Status = "tep_sai", Error = XinTepView.KhongThay };
                     muc = XinTepView.Url(tep);
-                    if (muc == null) return new PipeResponse { Ok = false, Status = "tep_sai", Error = XinTepView.SaiDuoi };
+                    if (muc == null) return new PipeResponse { Ok = false, Status = "tep_sai", Error = XinTepView.DuongDai };
                     sha256 = XinTepView.BamTep(tep);
                     if (sha256 == null)
                         return new PipeResponse { Ok = false, Status = "tep_sai", Error = File.Exists(tep) && new FileInfo(tep).Length > XinTepView.TranByte ? XinTepView.QuaLon : XinTepView.KhongThay };

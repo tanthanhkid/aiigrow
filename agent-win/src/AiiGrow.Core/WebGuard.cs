@@ -36,7 +36,12 @@ public sealed class WebPolicy
     /// <summary>Kiểm tệp được cho trên đĩa (mỗi lượt áp luật). Lý do bỏ từng tệp ⇒ <paramref name="bo"/>.</summary>
     public WebPolicy KiemTep(ITepMay fs, List<string>? bo = null)
     {
-        TepMo = CheDo == ChiChoPhep ? TepChoPhep.Kiem(Tep, fs, bo) : new();   // «Mở hết» không chặn file:// ⇒ không cần thêm gì
+        if (CheDo != ChiChoPhep) { TepMo = new(); return this; }   // «Mở hết» không chặn file:// ⇒ không cần thêm gì
+        var ok = TepChoPhep.Kiem(Tep, fs, bo);
+        // đủ chỗ trong hai danh sách (mỗi tệp cần thêm ~20 mẫu chặn kẽ) — tính như Lap để log nói đúng tệp nào không mở vì hết chỗ
+        TepMo = new();
+        var (chan, cho) = WebPolicyKeys.LapGoc(this, null);
+        TepMo = WebPolicyKeys.ThemTep(chan, cho, ok, bo);
         return this;
     }
 
@@ -153,6 +158,32 @@ public static class WebPolicyKeys
     /// <summary>Mục pattern trình duyệt hiểu: tên miền (gồm tên miền con), «*» = tất cả; scheme nội bộ để giao diện trình duyệt không vỡ.</summary>
     public static (List<string> Chan, List<string> Cho) Lap(WebPolicy p, string? maychuHost)
     {
+        var (chan, cho) = LapGoc(p, maychuHost);
+        // #1019: tệp đã kiểm (chỉ ở «chỉ cho phép»): đúng URL vào URLAllowlist + mẫu chặn kẽ tiền tố vào URLBlocklist
+        if (p.CheDo == WebPolicy.ChiChoPhep) ThemTep(chan, cho, p.TepMo, null);
+        return (chan, cho);
+    }
+
+    /// <summary>#1019: thêm tệp vào hai danh sách — mỗi tệp đúng URL vào <paramref name="cho"/> + <see cref="TepChoPhep.MauChan"/> vào <paramref name="chan"/>.
+    /// Không đủ chỗ cho CẢ HAI ⇒ không cho tệp đó (cho mà thiếu mẫu chặn là mở kẽ «a.html.html»), ghi lý do vào <paramref name="bo"/>. → URL đã thêm.</summary>
+    public static List<string> ThemTep(List<string> chan, List<string> cho, IEnumerable<string> tep, List<string>? bo)
+    {
+        var them = new List<string>();
+        foreach (var url in tep)
+        {
+            if (!XinTepView.KiemUrl(url) || cho.Contains(url)) continue;
+            var mau = TepChoPhep.MauChan(url).Where(m => !chan.Contains(m)).ToList();
+            if (chan.Count + mau.Count > TranMuc || cho.Count + 1 > TranMuc) { bo?.Add(url + ": hết chỗ trong danh sách chặn / cho phép của trình duyệt"); continue; }
+            chan.AddRange(mau);
+            cho.Add(url);
+            them.Add(url);
+        }
+        return them;
+    }
+
+    /// <summary>Hai danh sách theo tên miền (chưa có tệp).</summary>
+    public static (List<string> Chan, List<string> Cho) LapGoc(WebPolicy p, string? maychuHost)
+    {
         var chan = new List<string>();
         var cho = new List<string>();
         if (p.CheDo == WebPolicy.ChiChoPhep)
@@ -165,20 +196,7 @@ public static class WebPolicyKeys
         // ở tài khoản Ba Mẹ (#68 S1) là do luật ghi vào HKLM — đã sửa bằng ghi theo hive Con (WebHives.cs), không phải ở đây.
         chan.AddRange(p.Chan);
         cho.AddRange(p.Cho);
-        chan = chan.Distinct().Take(TranMuc).ToList();
-        cho = cho.Distinct().Take(TranMuc).ToList();
-        // #1019: tệp đã kiểm (chỉ ở «chỉ cho phép»): đúng URL vào URLAllowlist + mẫu chặn kẽ tiền tố vào URLBlocklist. Không đủ chỗ cho CẢ HAI ⇒ không cho tệp đó
-        // (cho mà thiếu mẫu chặn là mở kẽ «a.html.html»)
-        if (p.CheDo == WebPolicy.ChiChoPhep)
-            foreach (var url in p.TepMo)
-            {
-                if (!XinTepView.KiemUrl(url) || cho.Contains(url)) continue;
-                var mau = TepChoPhep.MauChan(url).Where(m => !chan.Contains(m)).ToList();
-                if (chan.Count + mau.Count > TranMuc || cho.Count + 1 > TranMuc) continue;
-                chan.AddRange(mau);
-                cho.Add(url);
-            }
-        return (chan, cho);
+        return (chan.Distinct().Take(TranMuc).ToList(), cho.Distinct().Take(TranMuc).ToList());
     }
 }
 

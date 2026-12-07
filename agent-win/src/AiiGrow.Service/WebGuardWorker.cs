@@ -36,7 +36,38 @@ public sealed class WebGuardWorker : BackgroundService
         {
             try { MotVong(DateTimeOffset.UtcNow); }
             catch (Exception e) when (e is not OperationCanceledException) { _log.LogWarning("Áp chính sách web lỗi (thử lại sau): {m}", e.Message); }
-            try { await Task.Delay(TimeSpan.FromSeconds(30), ct); } catch (OperationCanceledException) { break; }
+            // #1019: chờ 30 giây, hoặc tới sớm khi thư mục có tệp Ba Mẹ đã cho đổi (bé sửa tệp / tạo «a.html.html») ⇒ kiểm lại ngay, không để hở tới lượt sau
+            try
+            {
+                // tới sớm cách lượt trước ít nhất 2 giây (thư mục Tải về đang tải tệp ghi liên tục — không áp luật dồn dập)
+                if (await _danh.WaitAsync(TimeSpan.FromSeconds(30), ct)) await Task.Delay(TimeSpan.FromSeconds(2), ct);
+            }
+            catch (OperationCanceledException) { break; }
+        }
+        TheoDoiThuMuc(Array.Empty<string>());
+    }
+
+    private readonly SemaphoreSlim _danh = new(0, 1);
+    private readonly Dictionary<string, FileSystemWatcher> _theoDoi = new(StringComparer.OrdinalIgnoreCase);
+
+    private void Danh(object? _, EventArgs __) { try { if (_danh.CurrentCount == 0) _danh.Release(); } catch (SemaphoreFullException) { } }
+
+    /// <summary>#1019: theo dõi đúng các thư mục chứa tệp được cho (không đệ quy) — tạo / đổi tên / ghi ⇒ đánh thức vòng áp luật.</summary>
+    private void TheoDoiThuMuc(IEnumerable<string> thuMuc)
+    {
+        var muon = new HashSet<string>(thuMuc, StringComparer.OrdinalIgnoreCase);
+        foreach (var cu in _theoDoi.Keys.Where(k => !muon.Contains(k)).ToList()) { _theoDoi[cu].Dispose(); _theoDoi.Remove(cu); }
+        foreach (var d in muon)
+        {
+            if (_theoDoi.ContainsKey(d) || !Directory.Exists(d)) continue;
+            try
+            {
+                var w = new FileSystemWatcher(d) { IncludeSubdirectories = false, NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size };
+                w.Created += Danh; w.Changed += Danh; w.Renamed += Danh; w.Deleted += Danh;
+                w.EnableRaisingEvents = true;
+                _theoDoi[d] = w;
+            }
+            catch (Exception e) { _log.LogDebug("Không theo dõi được thư mục {d}: {m}", d, e.Message); }
         }
     }
 
@@ -45,6 +76,8 @@ public sealed class WebGuardWorker : BackgroundService
         var cfg = _store.Load();
         var p = WebGuard.CanAp(cfg, _rt?.DangGo == true, now);
         // #1019: tệp HTML Ba Mẹ đã cho mở — băm lại MỖI lượt (bé sửa / thay tệp ⇒ thôi cho), kiểm kẽ tiền tố trong thư mục; log khi tập tệp mở được đổi
+        TheoDoiThuMuc(p is { CheDo: WebPolicy.ChiChoPhep, Tep.Count: > 0 }
+            ? p.Tep.Select(t => XinTepView.DuongDan(t.Url)).Where(x => x != null).Select(x => XinTepView.ThuMuc(x!)) : Array.Empty<string>());
         if (p is { Tep.Count: > 0 })
         {
             var bo = new List<string>();

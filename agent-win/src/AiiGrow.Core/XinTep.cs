@@ -22,6 +22,7 @@ public static class XinTepView
     public const string LaTep = "Đây là tệp trên máy — con xin ở thẻ «Tệp trên máy» nhé";
     public const string SaiDuoi = "Chỉ xin được tệp trang web (.html)";
     public const string KhongThay = "Không đọc được tệp này trên máy. Con bấm «Chọn tệp…» để chọn lại nhé.";
+    public const string DuongDai = "Đường dẫn tệp dài quá. Con chép tệp vào thư mục Tải về rồi chọn lại nhé.";
     public const string QuaLon = "Tệp này lớn quá, Ba Mẹ chưa duyệt được.";
     /// <summary>Bộ lọc hộp chọn tệp (OpenFileDialog.Filter).</summary>
     public const string BoLoc = "Trang web (*.html;*.htm)|*.html;*.htm";
@@ -58,8 +59,10 @@ public static class XinTepView
 
     private static readonly char[] KyTuCam = { '/', ':', '*', '?', '"', '<', '>', '|' };
 
-    /// <summary>Đường dẫn ổ đĩa ⇒ URL <c>file:///C:/…</c> dạng <c>Uri.AbsoluteUri</c> (UTF-8, mã hoá phần trăm chữ HOA, giữ hoa thường của tên).
-    /// Tự làm (không gọi <see cref="Uri"/>) để test ngoài Windows cho ra đúng chuỗi như trên máy Con. Sai dạng ⇒ null.</summary>
+    /// <summary>Đường dẫn ổ đĩa ⇒ URL <c>file:///C:/…</c> ĐÚNG như Chrome / Edge tự dựng khi mở tệp (net::FilePathToFileURL rồi chuẩn hoá đường dẫn GURL):
+    /// bộ lọc URLAllowlist so CHUỖI nên URL lệch một ký tự là tệp được duyệt vẫn bị «*» chặn. Giữ nguyên chữ / số / <c>- . _ ~ ! $ &amp; ' ( ) * + , : = @ [ ] ^ |</c>;
+    /// mã hoá phần trăm (UTF-8, chữ HOA) mọi ký tự khác — khoảng trắng, chữ có dấu, <c>% ; # ? " &lt; &gt; ` { }</c>. Với tên thường (chữ, số, có dấu, khoảng trắng,
+    /// ngoặc tròn) trùng dạng <c>Uri.AbsoluteUri</c> của hợp đồng. Tự làm (không gọi <see cref="Uri"/>) để test ngoài Windows ra đúng chuỗi như trên máy Con. Sai dạng ⇒ null.</summary>
     public static string? Url(string? duongDan)
     {
         var p = (duongDan ?? "").Trim();
@@ -72,7 +75,7 @@ public static class XinTepView
             foreach (var b in Encoding.UTF8.GetBytes(phan))
             {
                 var c = (char)b;
-                if (b < 0x80 && (char.IsAsciiLetterOrDigit(c) || "-._~!$&'()*+,;=@".IndexOf(c) >= 0)) sb.Append(c);
+                if (b < 0x80 && (char.IsAsciiLetterOrDigit(c) || GiuNguyen.IndexOf(c) >= 0)) sb.Append(c);
                 else sb.Append('%').Append(b.ToString("X2"));
             }
         }
@@ -80,10 +83,14 @@ public static class XinTepView
         return KiemUrl(url) ? url : null;
     }
 
-    /// <summary>URL đúng hợp đồng: <c>file:///X:/…</c>, ≤ 500 ký tự, không «..», không «?» / «#», đuôi .html / .htm.</summary>
+    /// <summary>Ký tự Chrome để nguyên trong đường dẫn URL tệp (ngoài chữ / số).</summary>
+    private const string GiuNguyen = "-._~!$&'()*+,:=@[]^|";
+
+    /// <summary>URL đúng hợp đồng: <c>file:///X:/…</c>, ≤ 500 ký tự, không khúc «..» / «.», không «?» / «#», đuôi .html / .htm («bai...html» vẫn nhận).</summary>
     public static bool KiemUrl(string? url)
     {
-        if (string.IsNullOrEmpty(url) || url.Length > UrlToiDa || url.Contains("..") || url.IndexOfAny(new[] { '?', '#', '\\' }) >= 0 || url.Any(char.IsWhiteSpace)) return false;
+        if (string.IsNullOrEmpty(url) || url.Length > UrlToiDa || url.IndexOfAny(new[] { '?', '#', '\\' }) >= 0 || url.Any(c => char.IsWhiteSpace(c) || char.IsControl(c))) return false;
+        if (url.Split('/').Any(k => k is ".." or ".")) return false;
         if (!url.StartsWith("file:///", StringComparison.OrdinalIgnoreCase) || url.Length < 13) return false;
         if (!char.IsAsciiLetter(url[8]) || url[9] != ':' || url[10] != '/') return false;
         return DuoiHopLe(url);
@@ -165,6 +172,28 @@ public static class XinTepView
         catch { return null; }
     }
 
+    /// <summary>Tên / chuỗi trông như tệp trang web trên máy («bai.html», «file:///…») — không phải tên miền (không có đuôi tên miền .html / .htm).</summary>
+    public static bool LaTenTep(string? s) => LaChuoiFile(s) || (DuoiHopLe(s) && !(s ?? "").Contains('/'));
+
+    /// <summary>Thông báo khi đường dẫn đọc được nhưng không phải ổ đĩa của máy (UNC / ổ mạng / ổ chỉ có trong phiên của bé).</summary>
+    public const string KhongPhaiOMay = "Con chỉ xin được tệp nằm trên ổ đĩa của máy này (ví dụ thư mục Tải về).";
+
+    /// <summary>Đường dẫn theo ĐÚNG hoa thường trên đĩa (ổ đĩa viết HOA): bé dán «c:\users\…\bai.html» thì URL được duyệt phải là dạng Chrome dùng khi mở tệp
+    /// từ Explorer / thanh tải về (bộ lọc URL so phân biệt hoa thường). Khúc nào không tìm thấy ⇒ null.</summary>
+    public static string? HoaThuongThat(string duongDan, ITepMay fs)
+    {
+        if (!LaDuongDanO(duongDan)) return null;
+        var cur = char.ToUpperInvariant(duongDan[0]) + ":\\";
+        foreach (var phan in duongDan[3..].Split('\\'))
+        {
+            var ds = fs.Ten(cur);
+            var that = ds?.FirstOrDefault(n => string.Equals(n, phan, StringComparison.Ordinal)) ?? ds?.FirstOrDefault(n => string.Equals(n, phan, StringComparison.OrdinalIgnoreCase));
+            if (that == null) return null;
+            cur = cur.EndsWith('\\') ? cur + that : cur + "\\" + that;
+        }
+        return cur;
+    }
+
     public static bool LaSha256(string? s) => s is { Length: 64 } && s.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f');
 
     /// <summary>Thẻ «Trang web» nhận chuỗi bé gõ / dán: không phải tệp ⇒ <see cref="DoiThe.KhongPhai"/>; chuỗi «file:» (hoặc «C:\…») ⇒ chuyển thẻ tệp,
@@ -216,7 +245,8 @@ public sealed class TepMayThat : ITepMay
 public static class TepChoPhep
 {
     /// <summary>Ký tự (dạng trong URL) hay nối sau tên tệp khi lưu / chép đè: «.html», «-copy», «_1», «%20(2)» (khoảng trắng / chữ có dấu ⇒ «%»), «(2)»…</summary>
-    public static readonly string[] NoiChan = { ".", "-", "_", "~", "%", "(", ")", "[", "]", "!", "+", ",", ";", "=", "@", "$", "&", "'" };
+    /// «:» — luồng dữ liệu phụ NTFS «a.html:x.html» (băm luồng chính vẫn khớp, quét thư mục không thấy).
+    public static readonly string[] NoiChan = { ".", ":", "-", "_", "~", "%", "(", ")", "[", "]", "!", "+", ",", "=", "@", "$", "&", "'", "^" };
 
     /// <summary>Mẫu URLBlocklist chặn kẽ tiền tố cho một URL được cho.</summary>
     public static List<string> MauChan(string url)
@@ -244,11 +274,12 @@ public static class TepChoPhep
         }
         var duocCho = new HashSet<string>(khop.Select(k => k.DuongDan), StringComparer.OrdinalIgnoreCase);
         var ra = new List<string>();
+        var tenThuMuc = new Dictionary<string, IReadOnlyList<string>?>(StringComparer.OrdinalIgnoreCase);
         foreach (var (url, p) in khop)
         {
             var ten = XinTepView.Ten(p);
             var thuMuc = XinTepView.ThuMuc(p);
-            var cung = fs.Ten(thuMuc);
+            if (!tenThuMuc.TryGetValue(thuMuc, out var cung)) tenThuMuc[thuMuc] = cung = fs.Ten(thuMuc);   // mỗi thư mục đọc MỘT lần mỗi lượt
             if (cung == null) { bo?.Add(url + ": không đọc được thư mục"); continue; }   // không chắc ⇒ không cho
             var ke = cung.FirstOrDefault(n => !string.Equals(n, ten, StringComparison.OrdinalIgnoreCase) && n.StartsWith(ten, StringComparison.OrdinalIgnoreCase)
                 && !duocCho.Contains(thuMuc.TrimEnd('\\') + "\\" + n));

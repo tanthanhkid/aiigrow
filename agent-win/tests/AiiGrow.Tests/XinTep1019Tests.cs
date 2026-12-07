@@ -19,12 +19,15 @@ internal sealed class FakeTepMay : ITepMay
         SoLanBam++;
         return Tep.TryGetValue(duongDan, out var nd) ? Sha(nd) : null;
     }
+    public int SoLanDocThuMuc;
     public IReadOnlyList<string>? Ten(string thuMuc)
     {
+        SoLanDocThuMuc++;
         if (KhongDocThuMuc.Contains(thuMuc)) return null;
         var goc = thuMuc.TrimEnd('\\') + "\\";
-        return Tep.Keys.Concat(ThuMucThem).Where(p => p.StartsWith(goc, StringComparison.OrdinalIgnoreCase) && p.IndexOf('\\', goc.Length) < 0)
-            .Select(p => p[goc.Length..]).ToList();
+        // mọi khúc con trực tiếp (tệp + thư mục cha của tệp sâu hơn) — HoaThuongThat dò từng khúc từ ổ đĩa xuống
+        return Tep.Keys.Concat(ThuMucThem).Where(p => p.StartsWith(goc, StringComparison.OrdinalIgnoreCase))
+            .Select(p => p[goc.Length..].Split('\\')[0]).Distinct().ToList();
     }
     public static string Sha(string nd) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(nd))).ToLowerInvariant();
 }
@@ -43,7 +46,11 @@ public class XinTep1019Tests
     [InlineData(@"C:\a\x(1)&y'z.html", "file:///C:/a/x(1)&y'z.html")]
     [InlineData(@"C:\a\x#y.html", "file:///C:/a/x%23y.html")]   // «#» trong tên mã hoá — URL không có «#» thô (hợp đồng)
     [InlineData(@"C:\a\x%y.html", "file:///C:/a/x%25y.html")]
-    public void Url_GiongUriAbsoluteUri(string p, string url) => Assert.Equal(url, XinTepView.Url(p));
+    // như Chrome (FilePathToFileURL + chuẩn hoá GURL): «;» mã hoá, «[ ] ^» để nguyên, «{ } `» mã hoá
+    [InlineData(@"C:\a\bai [1];x.html", "file:///C:/a/bai%20[1]%3Bx.html")]
+    [InlineData(@"C:\a\x^y{z}`.html", "file:///C:/a/x^y%7Bz%7D%60.html")]
+    [InlineData(@"C:\a\Bài 1...html", "file:///C:/a/B%C3%A0i%201...html")]   // «...» trong tên không phải khúc «..»
+    public void Url_GiongChrome(string p, string url) => Assert.Equal(url, XinTepView.Url(p));
 
     [Theory]
     [InlineData(@"C:\a\b.txt")]          // sai đuôi
@@ -96,6 +103,8 @@ public class XinTep1019Tests
     [InlineData("file://may/a/b.html", false)]
     [InlineData("file:///C:/a/b c.html", false)]
     [InlineData("https://a.com/b.html", false)]
+    [InlineData("file:///C:/a/Bai%201...html", true)]
+    [InlineData("file:///C:/a/./b.html", false)]
     public void KiemUrl_TheoHopDong(string url, bool dung) => Assert.Equal(dung, XinTepView.KiemUrl(url));
 
     [Fact]
@@ -149,6 +158,24 @@ public class XinTep1019Tests
         Assert.Equal(kieu, k);
         Assert.Equal(duong, p);
     }
+
+    [Fact]
+    public void HoaThuongThat_TheoDia()
+    {
+        var fs = new FakeTepMay();
+        fs.Tep[@"C:\Users\Bao Anh\Downloads\Bai.html"] = "x";
+        Assert.Equal(@"C:\Users\Bao Anh\Downloads\Bai.html", XinTepView.HoaThuongThat(@"c:\users\bao anh\DOWNLOADS\bai.HTML", fs));
+        Assert.Null(XinTepView.HoaThuongThat(@"C:\Users\Bao Anh\Downloads\khac.html", fs));
+    }
+
+    [Theory]
+    [InlineData("bai.html", true)]
+    [InlineData("gemini-code-1.HTM", true)]
+    [InlineData(UrlBai, true)]
+    [InlineData("scratch.mit.edu", false)]
+    [InlineData("roblox.exe", false)]
+    [InlineData("a.com/x.html", false)]
+    public void LaTenTep(string s, bool la) => Assert.Equal(la, XinTepView.LaTenTep(s));
 
     [Fact]
     public void Chu_TheTep()
@@ -395,6 +422,43 @@ public class XinTep1019Tests
         Assert.True(ChromeChan(url + "l", chan, cho));
         Assert.True(ChromeChan(url + "L", chan, cho));
         Assert.False(ChromeChan(url, chan, cho));
+    }
+
+    [Fact]
+    public void KeTienTo_LuongPhuNtfs_BiChan()
+    {
+        // «a.html:x.html» (luồng dữ liệu phụ NTFS): băm luồng chính vẫn khớp, thư mục không liệt kê ⇒ chỉ mẫu chặn «…/a.html:» đỡ được
+        var (p, fs) = Dung(("a.html", "bai"));
+        var url = XinTepView.Url(Dl + @"\a.html")!;
+        p.Tep = new() { new TepCho(url, FakeTepMay.Sha("bai")) };
+        var (chan, cho) = WebPolicyKeys.Lap(p.KiemTep(fs), null);
+        Assert.True(ChromeChan(url + ":x.html", chan, cho));
+        Assert.True(ChromeChan(url + "^x.html", chan, cho));
+    }
+
+    [Fact]
+    public void KiemTep_HetCho_GhiLyDo_KhongDemLaMoDuoc()
+    {
+        var fs = new FakeTepMay();
+        var p = new WebPolicy { CheDo = WebPolicy.ChiChoPhep };
+        for (int i = 0; i < 60; i++) { fs.Tep[Dl + "\\b" + i + ".html"] = "n" + i; p.Tep.Add(new TepCho(XinTepView.Url(Dl + "\\b" + i + ".html")!, FakeTepMay.Sha("n" + i))); }
+        var bo = new List<string>();
+        p.KiemTep(fs, bo);
+        Assert.InRange(p.TepMo.Count, 40, 59);
+        Assert.Equal(60 - p.TepMo.Count, bo.Count(x => x.Contains("hết chỗ")));
+        var (chan, cho) = WebPolicyKeys.Lap(p, null);
+        Assert.Equal(p.TepMo, cho.Where(x => x.StartsWith("file:")).ToList());   // log nói đúng những tệp Lap thật sự cho
+        Assert.True(chan.Count <= WebPolicyKeys.TranMuc);
+    }
+
+    [Fact]
+    public void Kiem_DocThuMucMotLanMoiLuot()
+    {
+        var (p, fs) = Dung(("a.html", "1"), ("b.html", "2"), ("c.html", "3"));
+        p.Tep = new() { new TepCho(XinTepView.Url(Dl + @"\a.html")!, FakeTepMay.Sha("1")), new TepCho(XinTepView.Url(Dl + @"\b.html")!, FakeTepMay.Sha("2")),
+            new TepCho(XinTepView.Url(Dl + @"\c.html")!, FakeTepMay.Sha("3")) };
+        Assert.Equal(3, p.KiemTep(fs).TepMo.Count);
+        Assert.Equal(1, fs.SoLanDocThuMuc);
     }
 
     [Fact]
