@@ -177,4 +177,13 @@ class PinBeTest {
         assertNull(ViecCho.doc("hỏng"))
         assertEquals("0:15", demGiay(15)); assertEquals("12:05", demGiay(725))
     }
+
+    /** #1029: máy riêng — tấm Đổi người nói rõ máy riêng + cách Ba Mẹ gán thêm bé. */
+    @Test fun doiBeView_mayRieng_1029() {
+        assertEquals("Máy riêng của Bảo Anh", DoiBeView.tieuMayRieng(" Bảo Anh "))
+        assertEquals("Máy riêng của con", DoiBeView.tieuMayRieng(null))
+        assertTrue(DoiBeView.ghiMayRieng("Bảo Anh").contains("chỉ gán cho Bảo Anh"))
+        assertTrue(DoiBeView.CACH_THEM_BE.contains("«Máy này ai dùng?»"))
+        assertEquals("Đăng xuất là dừng tính phút của Bảo Anh. Vào lại bằng PIN ở màn khoá.", DoiBeView.ghiDangXuatMayRieng("Bảo Anh"))
+    }
 }

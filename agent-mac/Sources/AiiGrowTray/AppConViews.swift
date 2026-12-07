@@ -100,6 +100,9 @@ struct AppConView: View {
   var moViQuaLucDau = false
   /// Máy dùng chung có màn chọn tên (daemon mới + máy chủ S3).
   private var coDoiBe: Bool { tt?.nguoiDung != nil && tt?.mayRieng != true }
+  /// #1029: máy riêng (một bé) — mục vẫn hiện, hộp nói rõ máy riêng + cách Ba Mẹ gán thêm bé.
+  private var tenBeRieng: String { tt?.beTen ?? tenCon }
+  private var laMayRieng: Bool { tt?.mayRieng == true && DoiBeView.coMuc(nguoiDung: tt?.nguoiDung) }
 
   private var tt: TrangThai? { tray.tt }
   private var dsChoi: [String] { tt?.dsChoi ?? [] }
@@ -182,7 +185,7 @@ struct AppConView: View {
       }
       Spacer(minLength: 8)
       thongTinMay
-      if coDoiBe {
+      if coDoiBe || laMayRieng {
         Button { hoiDoiBe = true } label: {
           HStack(spacing: 8) { HinhFluent(ten: "nguoi", duPhong: "person.2.fill", co: 20); Text("Đổi người / Đăng xuất") }
         }
@@ -412,15 +415,21 @@ struct AppConView: View {
   private var doiBeSheet: some View {
     VStack(spacing: 14) {
       AvatarBe(chu: chuAnh, co: 64)
-      Text(tenCon).font(.clay(size: 20, weight: .bold))
+      Text(laMayRieng ? tenBeRieng : tenCon).font(.clay(size: 20, weight: .bold))
       Text("● Đang dùng" + (soSao(tt).map { " · còn \(ChuSao.vien($0.sao))" } ?? " máy này")).font(.clay(size: 13, weight: .bold)).foregroundColor(ClayMau.ngocInk)
-      HStack(spacing: 12) {
-        Button("Đổi người") { hoiDoiBe = false; doiBe() }.buttonStyle(NutClayStyle(kieu: .ngoc))
-        Button("Đăng xuất") { hoiDoiBe = false; doiBe() }.buttonStyle(NutClayStyle(kieu: .sang))
+      if laMayRieng {
+        Text(DoiBeView.tieuMayRieng(tenBeRieng)).font(.clay(size: 15, weight: .bold))
+        Text(DoiBeView.ghiMayRieng(tenBeRieng) + "\n\n" + DoiBeView.cachThemBe).font(.clay(size: 12)).foregroundColor(ClayMau.chu3)
+          .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+      } else {
+        HStack(spacing: 12) {
+          Button("Đổi người") { hoiDoiBe = false; doiBe() }.buttonStyle(NutClayStyle(kieu: .ngoc))
+          Button("Đăng xuất") { hoiDoiBe = false; doiBe() }.buttonStyle(NutClayStyle(kieu: .sang))
+        }
+        Text("Đổi người hay đăng xuất: dừng tính phút của \(tenCon.isEmpty ? "con" : tenCon), máy khoá lại chờ tên + PIN.").font(.clay(size: 12)).foregroundColor(ClayMau.chu3)
+          .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
       }
-      Text("Đổi người hay đăng xuất: dừng tính phút của \(tenCon.isEmpty ? "con" : tenCon), máy khoá lại chờ tên + PIN.").font(.clay(size: 12)).foregroundColor(ClayMau.chu3)
-        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-      Button("Ở lại") { hoiDoiBe = false }.buttonStyle(NutClayStyle(kieu: .sang)).keyboardShortcut(.cancelAction)
+      Button(laMayRieng ? DoiBeView.nutHieu : "Ở lại") { hoiDoiBe = false }.buttonStyle(NutClayStyle(kieu: .sang)).keyboardShortcut(.cancelAction)
     }
     .padding(26).frame(width: 380).nenClay().foregroundColor(ClayMau.chu)
   }

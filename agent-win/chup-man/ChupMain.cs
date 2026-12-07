@@ -244,6 +244,7 @@ internal static class ChupMain
         await Mot("nhac-quan-tri-trong-2", () => ManHop("nhac-quan-tri-trong-2", () => new NhacQuanTriForm(new[] { "Ba Mẹ", "Administrator" })));
         await Mot("ba-me-nhap-ma-app", () => ManHop("ba-me-nhap-ma-app", () => new BaMeMaHop()));
         await Mot("doi-be", () => ManHop("doi-be", () => new DoiBeHop("Bảo Anh", false, 18)));
+        await Mot("doi-be-may-rieng", () => ManHop("doi-be-may-rieng", () => new DoiBeHop("Bảo Anh", true, 18)));   // #1029
         // 14/11 (docs/thiet-ke-chot/DOI-1411.md): con-ngay-thuong 24 «Cần mã của Ba Mẹ» (menu khay «Thoát AiiGrow…») + 25 «Giỏi lắm! 5 ngày liền»
         await Mot("thoat-can-ma", () => ManHop("thoat-can-ma", () =>
         {

@@ -415,3 +415,26 @@ public static class DangNhapView
         return $"Còn {phut} phút · tới {den.ToLocalTime():HH:mm}";
     }
 }
+
+/// <summary>#1029: hộp «Đổi người / Đăng xuất» theo loại máy.
+/// Máy RIÊNG (Ba Mẹ gán đúng một bé — ho-so.mayRieng) không có màn chọn tên: đăng xuất xong màn khoá tự vào lại đúng bé đó (máy riêng không hỏi PIN),
+/// nên trước đây bấm «Đăng xuất» chỉ chớp màn khoá rồi về desktop và bé khác không vào được. Đổi bé chỉ có ở máy DÙNG CHUNG (≥ 2 bé được gán) —
+/// hộp trên máy riêng nói rõ điều đó và chỉ cách Ba Mẹ thêm bé, không đưa nút đăng xuất vô tác dụng.</summary>
+public static class DoiBeView
+{
+    public static string TenGoi(string? tenBe) => string.IsNullOrWhiteSpace(tenBe) ? "con" : tenBe.Trim();
+
+    /// <summary>Dòng dưới tên bé: máy riêng «Máy riêng của Bảo Anh».</summary>
+    public static string TieuMayRieng(string? tenBe) => "Máy riêng của " + TenGoi(tenBe);
+
+    public static string GhiMayRieng(string? tenBe) => $"Máy này Ba Mẹ chỉ gán cho {TenGoi(tenBe)} nên chưa đổi sang bé khác được.";
+
+    /// <summary>Cách biến máy riêng thành máy dùng chung (app Ba Mẹ › máy › «Máy này ai dùng?» — mobile/src/app/may/[id]/ai-dung.tsx).</summary>
+    public const string CachThemBe = "Bé khác muốn dùng chung máy: Ba Mẹ mở app AiiGrow, vào máy này › «Máy này ai dùng?» rồi đánh dấu thêm bé. "
+        + "Máy sẽ hỏi «Ai đang dùng máy?»: mỗi bé chọn tên + PIN, giờ chơi, sao, app và web tính riêng từng bé.";
+
+    public const string NutHieu = "Đã hiểu";
+
+    /// <summary>Dòng ghi dưới hai nút ở máy dùng chung.</summary>
+    public static string GhiMayChung(string? tenBe) => $"Đổi người là dừng trừ sao của {TenGoi(tenBe)}.\nVào lại bằng tên + PIN.";
+}
