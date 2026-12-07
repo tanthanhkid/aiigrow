@@ -90,7 +90,7 @@ export default function CaiDat() {
       <Nhom>
         {/* #969: «Mời người nhà» đứng ĐẦU khối người lớn — nhà đông người không phải cuộn mới thấy */}
         {laBaMe ? (
-          <NhanMen onPress={() => router.push("/moi-nguoi-nha")} accessibilityRole="button" muc="khoi" sang
+          <NhanMen onPress={() => router.push("/moi-nguoi-nha")} accessibilityRole="button" accessibilityLabel="Mời người nhà" muc="khoi" sang
             style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, margin: 10, marginBottom: 6, paddingLeft: 10, paddingRight: 12, borderRadius: 22, backgroundColor: M.xamSoft, boxShadow: BONG.lom }}>
             <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: M.chinhSoft, alignItems: "center", justifyContent: "center" }}>
               <Icon ten="cong" mau={M.chinhInk} co={20} />
@@ -134,6 +134,7 @@ export default function CaiDat() {
           phai={<View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
             {canSua ? <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 11, backgroundColor: M.canhSoft }}><Chu kieu="rat" co={12} mau={M.canh}>{`${canSua} cần sửa`}</Chu></View> : null}
             <Icon ten="phai" mau={M.oNhap} co={18} /></View>}
+          docThem={canSua ? `${canSua} cần sửa` : undefined}
           bam={() => router.push(laBaMe && !may.length && d.g.con.length ? "/may/them" : "/may")} />
         {/* #791: đường đi thẳng tới ghép máy, khớp lời trong bộ cài «AiiGrow › Cả nhà › Ghép thêm máy» */}
         {may.length && laBaMe ? <Dong tieu="Ghép thêm máy" phu="Lấy mã 6 số hoặc link cho máy mới" trai={<OIcon ic="laptop" />} phai={<Icon ten="phai" mau={M.oNhap} co={18} />} bam={() => router.push("/may/them")} /> : null}
@@ -148,7 +149,7 @@ export default function CaiDat() {
         {d.toi.laAdmin ? <Dong tieu="Hộp thư hỗ trợ" phu="Tin các gia đình gửi AiiGrow — quản trị" trai={<OIcon ic="tin" nen={M.timSoft} />} bam={() => router.push("/admin-ho-tro")} /> : null}
       </Nhom>
 
-      <NhanMen onPress={() => ra()} accessibilityRole="button" muc="khoi" sang
+      <NhanMen onPress={() => ra()} accessibilityRole="button" accessibilityLabel="Đăng xuất" muc="khoi" sang
         style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 6, minHeight: 48, borderRadius: 24, backgroundColor: M.the, ...KHOI.the }}>
         <IconNet ten="thoat" co={21} mau={M.chu2} /><Chu kieu="rat" co={15} mau={M.chu2}>Đăng xuất</Chu>
       </NhanMen>

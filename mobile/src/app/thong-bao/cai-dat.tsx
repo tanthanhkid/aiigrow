@@ -87,8 +87,8 @@ export default function CaiDatThongBao() {
         <Dong dau tieu={`Không rung ${gioGon(yl.tu)} – ${gioGon(yl.den)}`} phu="Cảnh báo vẫn báo ngay" trai={<OIcon ic="trang_ngu" />}
           phai={<CongTac bat={yl.bat} nhan="Giờ yên lặng" doi={(v) => luu({ yenLang: { ...yl, bat: v } }, v ? "Đã bật giờ yên lặng" : "Đã tắt giờ yên lặng")} />} />
         <View style={yl.bat ? undefined : { opacity: 0.45 }} pointerEvents={yl.bat ? "auto" : "none"}>
-          <Dong tieu="Bắt đầu" trai={<OIcon ic="trang_ngu" />} bam={yl.bat ? () => moChon("tu") : undefined} phai={<Chu kieu="rat" co={15} mau={yl.bat ? M.lienKet : M.chu3}>{`${yl.tu}${yl.bat ? " ›" : ""}`}</Chu>} />
-          <Dong tieu="Kết thúc" trai={<OIcon ic="dongho" />} bam={yl.bat ? () => moChon("den") : undefined} phai={<Chu kieu="rat" co={15} mau={yl.bat ? M.lienKet : M.chu3}>{`${yl.den}${yl.bat ? " ›" : ""}`}</Chu>} />
+          <Dong tieu="Bắt đầu" docThem={yl.tu} trai={<OIcon ic="trang_ngu" />} bam={yl.bat ? () => moChon("tu") : undefined} phai={<Chu kieu="rat" co={15} mau={yl.bat ? M.lienKet : M.chu3}>{`${yl.tu}${yl.bat ? " ›" : ""}`}</Chu>} />
+          <Dong tieu="Kết thúc" docThem={yl.den} trai={<OIcon ic="dongho" />} bam={yl.bat ? () => moChon("den") : undefined} phai={<Chu kieu="rat" co={15} mau={yl.bat ? M.lienKet : M.chu3}>{`${yl.den}${yl.bat ? " ›" : ""}`}</Chu>} />
         </View>
       </Nhom>
       <BaoLoi loi={loiLam} />

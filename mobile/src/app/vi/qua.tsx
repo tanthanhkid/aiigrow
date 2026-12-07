@@ -127,7 +127,7 @@ function QuaCon({ c, coCon, dsCon, baMe, quyVoucher, doiCon, tabDau }: { c: Con 
               <Chu kieu="rat" co={15} mau={M.chu2} style={{ marginHorizontal: 6, marginTop: 4 }}>Quà nhà</Chu>
               <Nhom>
                 {nha.map((x, i) => (
-                  <Dong key={x.id} dau={i === 0} tieu={tenVoucher(x.ten)} trai={<IconNet ten={icQua(x) as TenIcon} co={26} />} phai={<GiaSao n={x.sao} />}
+                  <Dong key={x.id} dau={i === 0} tieu={tenVoucher(x.ten)} trai={<IconNet ten={icQua(x) as TenIcon} co={26} />} phai={<GiaSao n={x.sao} />} docThem={`${x.sao} sao`}
                     bam={baMe ? () => router.push({ pathname: "/vi/qua-sua", params: { id: x.id, ...(conId ? { con: conId } : {}) } }) : undefined} />
                 ))}
               </Nhom>
@@ -161,7 +161,7 @@ function QuaCon({ c, coCon, dsCon, baMe, quyVoucher, doiCon, tabDau }: { c: Con 
           </View>
           <Nhom>
             {nha.length ? nha.map((x, i) => (
-              <Dong key={x.id} dau={i === 0} tieu={tenVoucher(x.ten)} trai={<Icon3D ten={icQua(x) as TenIcon} co={30} />} phai={<GiaSao n={x.sao} />}
+              <Dong key={x.id} dau={i === 0} tieu={tenVoucher(x.ten)} trai={<Icon3D ten={icQua(x) as TenIcon} co={30} />} phai={<GiaSao n={x.sao} />} docThem={`${x.sao} sao`}
                 bam={baMe ? () => router.push({ pathname: "/vi/qua-sua", params: { id: x.id, ...(conId ? { con: conId } : {}) } }) : undefined} />
             )) : (
               <View style={{ padding: 16, gap: 2 }}>

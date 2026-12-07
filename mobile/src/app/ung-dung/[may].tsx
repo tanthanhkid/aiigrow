@@ -193,7 +193,7 @@ export default function UngDungMay() {
               <Nhom>
                 {ds.map((a, i) => (
                   <Dong key={a.khoa} dau={i === 0} tieu={a.ten} phu={phuCua(a)} trai={<IconApp a={a} may={may} />}
-                    phai={a.trinhDuyet && tt(a) === "chua_xep" ? <Nhan loai="xam" chu="Theo luật web" /> : <Nhan loai={TT[tt(a)].nhan} chu={TT[tt(a)].chu} />} bam={() => moChon(a)} />
+                    phai={a.trinhDuyet && tt(a) === "chua_xep" ? <Nhan loai="xam" chu="Theo luật web" /> : <Nhan loai={TT[tt(a)].nhan} chu={TT[tt(a)].chu} />} docThem={a.trinhDuyet && tt(a) === "chua_xep" ? "Theo luật web" : TT[tt(a)].chu} bam={() => moChon(a)} />
                 ))}
               </Nhom>
             </>

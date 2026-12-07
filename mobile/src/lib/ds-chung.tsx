@@ -205,7 +205,7 @@ export function KetQuaThem({ go, kq, chon, doi, datNhom, trong, chuaGo }: {
     return (
       <View key={u.k} style={{ paddingBottom: c ? 12 : 0 }}>
         <DongDen dau={i === 0} tieu={u.ten} phu={u.phu} trai={<OIconTrang ic={u.ic} anh={u.anh} e={u.e} />}
-          phai={<View accessibilityRole="checkbox" accessibilityState={{ checked: !!c }}><NutChon chon={!!c} /></View>} bam={() => doi(u)} />
+          phai={<View accessibilityRole="checkbox" accessibilityState={{ checked: !!c }} aria-checked={!!c}><NutChon chon={!!c} /></View>} bam={() => doi(u)} />
         {c ? (
           <View style={{ gap: 8, marginTop: 2 }}>
             <Chu kieu="rat" co={13.5} mau={M.chu} style={{ marginHorizontal: 2 }}>{`${u.ten} có tính phút không?`}</Chu>

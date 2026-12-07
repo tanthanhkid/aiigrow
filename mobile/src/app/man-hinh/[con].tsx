@@ -181,7 +181,7 @@ function Tuan({ con, lui }: { con: string; lui: number }) {
             <Dong key={`${x.kieu}:${x.id}`} dau={i === 0} tieu={x.ten}
               phu={`${MUC[x.muc].chu} · ${x.kieu === "web" ? `Trang web${ngay === null && x.soLan ? ` · ${x.soLan} lượt mở` : ""}` : "Ứng dụng"}`}
               trai={<ODau muc={x.muc} />}
-              phai={<Chu kieu="rat" co={14} so>{gio(x.p)}</Chu>}
+              phai={<Chu kieu="rat" co={14} so>{gio(x.p)}</Chu>} docThem={gio(x.p)}
               bam={x.kieu === "web" ? () => router.push(`/web/${con}`) : x.muc === "chua_xep" ? () => router.push(`/app-web?con=${con}`) : undefined} />
           ))}
         </Nhom>
