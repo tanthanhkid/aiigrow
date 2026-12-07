@@ -13,7 +13,7 @@ import { LoiNghiepVu } from "./loi.ts";
 import { thamSo } from "./cau-hinh.ts";
 import { dauNgayUtc, gioDiaPhuong } from "./gio.ts";
 import { khoaCon } from "./vi.ts";
-import { allowlistHieuLuc, chuanMuc, datLuat, dsLuat, khoaDanhSachCon, laCongCuHeThong, gopLoiXinTrung, loiXinHienDuoc, phanLoaiTu, SQL_CO_LUAT_YC, SQL_YC_MAY_CON, xongLoiXinTheoMuc } from "./luat-app.ts";
+import { allowlistHieuLuc, chuanMuc, datLuat, dsLuat, khoaDanhSachCon, laCongCuHeThong, gopLoiXinTrung, loiXinHienDuoc, phanLoaiTu, SQL_CO_LUAT_YC, SQL_YC_MAY_CON, huyYcMayDaGo, xongLoiXinTheoMuc } from "./luat-app.ts";
 import { loaiTuNhom, nhanNhom, nhomTuLoai, type NhomDs } from "./chan-co-ban.ts";
 import { ghiSuKien } from "./nhat-ky.ts";
 import { kieuMuc } from "./chinh-sach.ts";
@@ -36,6 +36,7 @@ type Yc = { id: string; child_id: string; device_id: string | null; loai: LoaiYc
 
 async function hetHanCu(t: Q, con: string, now: Date) {
   await t(`update requests set trang_thai = 'het_han', xu_ly_luc = $2 where child_id = $1 and trang_thai = 'cho' and het_han <= $2`, [con, now]);
+  await huyYcMayDaGo(t as never, now, { con });   // #1035: trước khi gộp lời xin trùng — lời xin ẩn của máy đã gỡ không «nuốt» lời xin mới
 }
 
 export async function guiYeuCau(con: string, mayId: string | null,
@@ -361,7 +362,8 @@ export async function apQuyTacTuDong(_fam: string, _id: string, _now = new Date(
 /** Đánh dấu hết hạn lời xin của MỌI nhà (cron qua-han) hoặc của một nhà (`fam`). */
 export const hetHanLoiXin = async (now = new Date(), fam?: string) =>
   (await q(`update requests set trang_thai = 'het_han', xu_ly_luc = $1 where trang_thai = 'cho' and het_han <= $1
-            ${fam ? "and child_id in (select id from children where family_id = $2)" : ""} returning id`, fam ? [now, fam] : [now])).length;
+            ${fam ? "and child_id in (select id from children where family_id = $2)" : ""} returning id`, fam ? [now, fam] : [now])).length
+  + await huyYcMayDaGo(q as never, now, fam ? { fam } : {});   // #1035: + lời xin của máy đã gỡ
 
 /** Hộp thư «Chờ duyệt» (yêu cầu), gom theo Con. `ghi: false` (đường đọc như GET gia-dinh, #561): không ghi DB — lời xin quá hạn chỉ bị lọc khỏi
  *  danh sách, việc đánh dấu `het_han` để cron qua-han làm. */

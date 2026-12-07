@@ -7,7 +7,7 @@ import { q, one, tx, type Q } from "./db.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { ghiSuKien } from "./nhat-ky.ts";
 import { conCua, type May } from "./gia-dinh.ts";
-import { allowlistHieuLuc, boMucChoCon, chuanMuc, datLuat, khoaDanhSachCon, khoaSo, xongLoiXinTheoMuc, type NhomGiaiTri } from "./luat-app.ts";
+import { allowlistHieuLuc, boMucChoCon, chuanMuc, datLuat, huyYcMayDaGo, khoaDanhSachCon, khoaSo, SQL_YC_MAY_CON, xongLoiXinTheoMuc, type NhomGiaiTri } from "./luat-app.ts";
 import { kieuMuc } from "./chinh-sach.ts";
 import { dsBoQua, guiYeuCau } from "./yeu-cau.ts";
 import { gioDiaPhuong } from "./gio.ts";
@@ -198,6 +198,7 @@ export async function xinDuyet(con: string, mayId: string | null, b: { muc?: unk
       else { const tho = ten || String(b.muc).trim(); if (!/[/:]/.test(tho)) { muc = tho.slice(0, 60); theoTen = true; } }
     } else if (loai === "cai_app") theoTen = false;
   }
+  await huyYcMayDaGo(q as never, new Date(), { con });   // #1035: lời xin của máy đã gỡ không gộp lời xin mới
   const co = await one<{ id: string; loai: string }>(`select id, loai from requests where child_id = $1 and gia_tri = $2 and loai = $3 and trang_thai = 'cho' and het_han > now()
                                         order by created_at desc limit 1`, [con, muc, loai]);
   if (co) return { id: co.id, trang_thai: "cho", daCo: true, loai: co.loai, muc };
@@ -231,7 +232,7 @@ export async function danhSachCon(fam: string, con: string, now = new Date()) {
     docDongDung(fam, con, ngay, now),            // #810: cùng tập dòng với «Đã dùng gì» / trang máy (không cộng Edge… + tiến trình hệ thống)
     q<{ id: string; loai: string; gia_tri: string | null; ten_app: string | null; ly_do: string; created_at: Date; may: string | null }>(
       `select r.id, r.loai, r.gia_tri, r.ten_app, r.ly_do, r.created_at, d.name as may from requests r left join devices d on d.id = r.device_id
-        where r.child_id = $1 and r.loai in ('mo_web', 'cai_app', 'mo_tep') and r.trang_thai = 'cho' and r.het_han > $2 order by r.created_at`, [con, now]),
+        where r.child_id = $1 and r.loai in ('mo_web', 'cai_app', 'mo_tep') and r.trang_thai = 'cho' and r.het_han > $2 and ${SQL_YC_MAY_CON("r")} order by r.created_at`, [con, now]),
     dsBoQua(fam, con, now),                     // cùng điều kiện với màn «Lời xin đã bỏ qua» (yeu-cau.ts)
     dsTepCon(con),                              // #1018: tệp HTML trên máy Ba Mẹ đã cho mở («Web của <Con>» › «Tệp trên máy»)
   ]);

@@ -60,9 +60,10 @@ test("bộ số chung: tong = ds = chuông = chấm Hôm nay = Chờ duyệt C�
   assert.equal(c.so.tong, c.so.xin + c.so.nopBai + c.so.qua + c.so.deY);
   assert.equal(c.soChuong, c.so.tong);
   assert.equal(c.soTab, c.so.tong, "chấm tab Hôm nay = chuông");
-  // Trang chủ từng bé: không tính bài nộp / quà (đã có mục «vừa làm xong», tab Việc & quà)
-  assert.equal(c.soTheoCon[an], cdy.demCanDeY(c.ds, { con: an, boViecQua: true }));
-  assert.ok(!(binh in c.soTheoCon) || c.soTheoCon[binh] === c.ds.filter((x) => (x.con === binh || !x.con) && x.loai !== "qua" && x.loai !== "nop_bai").length);
+  // Trang chủ từng bé: không tính bài nộp (mục «vừa làm xong»); quà chờ trao là thẻ ⇒ tính (số = số thẻ ở cả app đã phát)
+  assert.equal(c.soTheoCon[an], cdy.demCanDeY(c.ds, { con: an, boNopBai: true }));
+  assert.equal(c.soTheoCon[binh], c.ds.filter((x) => (x.con === binh || !x.con) && x.loai !== "nop_bai").length);
+  assert.ok(c.soTheoCon[binh] >= 1, "quà của Bình nằm trong số Trang chủ của Bình");
 
   // API: các màn đọc cùng một số
   const [deY, tb, cho, gd] = await Promise.all([m(tok, "can-de-y"), m(tok, "thong-bao"), m(tok, "cho-duyet"), m(tok, "gia-dinh")]);
@@ -76,6 +77,21 @@ test("bộ số chung: tong = ds = chuông = chấm Hôm nay = Chờ duyệt C�
   assert.equal(cho.body.nhiemVu.length, deY.body.so.nopBai, "Chờ duyệt «Con đã nộp»");
   assert.equal(cho.body.phieu.length, deY.body.so.qua, "Chờ duyệt «Quà chờ trao»");
   assert.equal(cho.body.nhiemVu.length + cho.body.phieu.length, deY.body.so.viecQua, "chấm Việc & quà");
+});
+
+test("máy đã gỡ: lời xin app / web bị huỷ (Con xin lại từ máy mới thì Ba Mẹ thấy); xin vay sao của máy đó vẫn còn", async () => {
+  const { fam, an } = await nha();
+  const may = await g.ghepMay(await g.taoMaGhep(fam, an, "windows"), "windows", "Máy An");
+  await yc.guiYeuCau(an, may.deviceId, { loai: "mo_web", giaTri: "youtube.com" });
+  await yc.guiYeuCau(an, may.deviceId, { loai: "vay_sao", soSao: 15 });
+  await q(`delete from devices where id = $1`, [may.deviceId]);
+  const cho = await yc.dsChoYc(fam, new Date(), { ghi: false });
+  assert.deepEqual(cho.map((x) => x.loai), ["vay_sao"], "đọc: lời xin web của máy đã gỡ bị lọc, xin vay còn");
+  const moi = await g.ghepMay(await g.taoMaGhep(fam, an, "windows"), "windows", "Máy An mới");
+  const r = await yc.guiYeuCau(an, moi.deviceId, { loai: "mo_web", giaTri: "youtube.com" });
+  assert.ok(!("daCo" in r) || !r.daCo, "không gộp vào lời xin ẩn của máy cũ");
+  assert.deepEqual((await yc.dsChoYc(fam)).map((x) => x.loai).sort(), ["mo_web", "vay_sao"]);
+  assert.equal((await q<{ n: number }>(`select count(*)::int as n from requests where child_id = $1 and trang_thai = 'huy' and loai = 'mo_web'`, [an]))[0]!.n, 1);
 });
 
 test("lời xin 7 ngày tạo trước bản này: kẹp về 3 ngày (câu chuyển đổi), hết đứng ở Chờ duyệt", async () => {

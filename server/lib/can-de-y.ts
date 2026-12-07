@@ -45,13 +45,11 @@ type MucCanDeY = { id: string; loai: "mat_mang" | "quen_pin" | "canh_bao" | "con
 const hhmm = (d: Date, tz: string) => { const g = gioDiaPhuong(d, tz).phut; return `${String(Math.floor(g / 60)).padStart(2, "0")}:${String(g % 60).padStart(2, "0")}`; };
 
 /** #727/#1035: MỘT hàm đếm cho mọi chỗ hiện số «việc cần Ba Mẹ» — số = đúng số dòng/thẻ hiện ra.
- *  `con`: chỉ mục của Con đó + mục cả nhà (không gắn Con) · `boViecQua`: bỏ bài nộp + quà chờ trao (có chỗ riêng ở Việc & quà / «vừa làm xong»). */
-export function demCanDeY(ds: readonly { loai: string; con: string | null }[], o: { con?: string; boViecQua?: boolean } = {}): number {
-  return ds.filter((x) => !(o.boViecQua && LOAI_VIEC_QUA.has(x.loai)) && (!o.con || !x.con || x.con === o.con)).length;
+ *  `con`: chỉ mục của Con đó + mục cả nhà (không gắn Con) · `boNopBai`: bỏ bài nộp (Trang chủ có mục «vừa làm xong» riêng). Quà chờ trao VẪN là thẻ
+ *  ở Trang chủ (app đã phát chỉ lọc nop_bai ⇒ số luôn = số thẻ ở cả bản cũ lẫn mới). */
+export function demCanDeY(ds: readonly { loai: string; con: string | null }[], o: { con?: string; boNopBai?: boolean } = {}): number {
+  return ds.filter((x) => !(o.boNopBai && x.loai === "nop_bai") && (!o.con || !x.con || x.con === o.con)).length;
 }
-/** Nhóm của tab «Việc & quà»: bài Con nộp chờ duyệt + quà chờ trao (= mục «Con đã nộp» + «Quà chờ trao» ở Chờ duyệt). */
-const LOAI_VIEC_QUA = new Set(["nop_bai", "qua"]);
-
 /** #1035: bộ số chung, máy chủ đếm từ CÙNG danh sách `ds` — client không tự cộng:
  *  • `tong` — mọi việc cần Ba Mẹ của cả nhà: chấm tab Hôm nay = chuông = «Cần trả lời» = Chờ duyệt «N việc cần Ba Mẹ» / chip «Cả nhà N»
  *  • `viecQua` — bài nộp chờ duyệt + quà chờ trao: chấm tab «Việc & quà»
@@ -142,11 +140,11 @@ export async function canDeY(fam: string, now = new Date(), san: { yc?: Awaited<
   }
   const thu: Record<MucCanDeY["loai"], number> = { mat_mang: 0, quen_pin: 1, canh_bao: 2, con_xin: 3, app_moi: 4, nop_bai: 5, qua: 6, chua_bao_ve: 7 };
   ds.sort((a, b) => thu[a.loai] - thu[b.loai] || Date.parse(b.luc) - Date.parse(a.luc));
-  // #727: số ở tiêu đề «Cần Ba Mẹ để ý» của Trang chủ từng Con (không tính bài nộp / quà — Trang chủ có mục «vừa làm xong», tab Việc & quà) — client KHÔNG tự đếm;
+  // #727: số ở tiêu đề «Cần Ba Mẹ để ý» của Trang chủ từng Con (không tính bài nộp — Trang chủ có mục «vừa làm xong») — client KHÔNG tự đếm;
   // Con không có dòng riêng ⇒ soCaNha (mục không gắn Con)
   const soTheoCon: Record<string, number> = {};
-  for (const c of new Set(ds.map((x) => x.con).filter((x): x is string => !!x))) soTheoCon[c] = demCanDeY(ds, { con: c, boViecQua: true });
+  for (const c of new Set(ds.map((x) => x.con).filter((x): x is string => !!x))) soTheoCon[c] = demCanDeY(ds, { con: c, boNopBai: true });
   const so = boSoCanBaMe(ds);
   // #1035: chấm tab Hôm nay (soTab) = chuông (soChuong) = so.tong — trước đây chấm tab bỏ bài nộp nên lệch chuông
-  return { ds, so, soChuong: so.tong, soTab: so.tong, soTheoCon, soCaNha: ds.filter((x) => !x.con && !LOAI_VIEC_QUA.has(x.loai)).length };
+  return { ds, so, soChuong: so.tong, soTab: so.tong, soTheoCon, soCaNha: ds.filter((x) => !x.con && x.loai !== "nop_bai").length };
 }

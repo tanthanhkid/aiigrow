@@ -52,7 +52,7 @@ test("chuông = thẻ = Chờ duyệt: mỗi lời xin một dòng, hxtsr bị l
   assert.equal(c.soChuong, c.ds.length);
   assert.equal(cdy.demCanDeY(c.ds, { con }), c.ds.length);
   assert.equal(cdy.demCanDeY(c.ds, { con: "khac" }), c.ds.filter((x) => !x.con).length);
-  assert.equal(cdy.demCanDeY([{ loai: "nop_bai", con }, { loai: "qua", con }, { loai: "con_xin", con }], { boViecQua: true }), 1);
+  assert.equal(cdy.demCanDeY([{ loai: "nop_bai", con }, { loai: "qua", con }, { loai: "con_xin", con }], { boNopBai: true }), 2);
   assert.equal(c.soTab, c.soChuong, "#1035: chấm tab Hôm nay = chuông");
 });
 

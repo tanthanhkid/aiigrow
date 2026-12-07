@@ -930,5 +930,5 @@ export const SCHEMA_APP_WEB = [
   `alter table children add column if not exists co_tep boolean not null default false`,
   // #1035: lời xin app / web / tệp giữ tối đa 3 ngày (cau-hinh yc_het_ngay_cai) — lời xin đang chờ tạo trước đó với hạn 7 ngày kẹp về 3 ngày
   `update requests set het_han = created_at + interval '3 days'
-    where trang_thai = 'cho' and loai in ('mo_web', 'cai_app', 'mo_tep') and het_han > created_at + interval '3 days'`,
+    where trang_thai = 'cho' and loai in ('mo_web', 'cai_app', 'mo_tep') and het_han > created_at + interval '3 days' and created_at > now() - interval '30 days'`,
 ];
