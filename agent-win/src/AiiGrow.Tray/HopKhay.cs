@@ -31,9 +31,13 @@ internal abstract class HopKhayCoBan : Form
 
     protected void XoaHet()
     {
+        NhaPhim();
         Flow.SuspendLayout();
         foreach (Control c in Flow.Controls.Cast<Control>().ToList()) { Flow.Controls.Remove(c); c.Dispose(); }
     }
+
+    /// <summary>#1016: gọi trước khi gỡ control của hộp — hộp không giữ phím (bé ở app / cửa sổ khác) thì gỡ control không kéo phím về hộp.</summary>
+    protected void NhaPhim() => UI.NhaPhimTruocKhiGo(this, Flow);
 
     /// <summary>#996: màn đang hiện là màn nhập lời xin (ô lời nhắn + nút gửi) ⇒ focus đặt lại ưu tiên ô nhập, không nút gửi / ✕.</summary>
     protected virtual bool ManNhap => false;
@@ -68,8 +72,8 @@ internal static class FocusHop
         var chon = ds.FirstOrDefault(x => x is TextBoxBase)
                    ?? ds.FirstOrDefault(x => x is RadioButton { Checked: true })
                    ?? ds.FirstOrDefault(x => x is ButtonBase and not RadioButton && !LaNutDong(x));
-        if (chon != null) f.ActiveControl = chon;
-        else f.Focus();
+        if (chon != null) f.ActiveControl = chon;   // cửa sổ không giữ phím ⇒ WinForms chỉ ghi nhớ, không SetFocus
+        else if (f.ContainsFocus || ReferenceEquals(Form.ActiveForm, f)) f.Focus();   // #1016: Focus() là SetFocus thật — hộp không đang hoạt động thì không giành phím
     }
 
     /// <summary>Nút tròn ✕ / ‹ đầu hộp (KhoiXin.NutTron) — đóng / lùi.</summary>

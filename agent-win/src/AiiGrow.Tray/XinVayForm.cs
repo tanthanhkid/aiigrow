@@ -52,6 +52,7 @@ internal sealed class XinVayForm : HopKhayCoBan
 
     private void Xoa()
     {
+        NhaPhim();   // #1016
         _note.Parent?.Controls.Remove(_note);
         XoaHet();
     }

@@ -57,7 +57,7 @@ public sealed class AppLockerController
         if (!_daKiemAppx && Environment.TickCount64 >= _appxThuLaiLuc)
         {
             _daKiemAppx = KiemSuaAppx("khởi động") != null || ++_appxLoi >= 10;
-            if (_daKiemAppx) KiemDonDem("khởi động");
+            if (_daKiemAppx) KiemDonDem("khởi động", gioiHan: true);
             _appxThuLaiLuc = Environment.TickCount64 + 60_000;
         }
         var list = apps.Select(AppLockerXml.NormalizeExe).Where(a => a != null).Select(a => a!).OrderBy(a => a).ToList();
@@ -115,16 +115,22 @@ public sealed class AppLockerController
 
     /// <summary>Chính sách AppLocker rỗng hoàn toàn mà tệp đệm <c>System32\AppLocker\*.AppLocker</c> còn (máy cài lại bản cũ ⇒ Start/Search bị khoá dù chính sách rỗng): xoá đệm, nạp lại,
     /// khởi động lại Start/Search, log «da-don-dem-applocker» + sự kiện da_don_dem_applocker. Chính sách còn luật (của quản trị) ⇒ không đụng; đọc lỗi ⇒ không đụng.</summary>
-    private bool KiemDonDem(string luc)
+    /// <param name="gioiHan">#1016: lượt lúc dịch vụ khởi động — tối đa một lần dọn THÀNH CÔNG mỗi 24 giờ (dịch vụ khởi động lại nhiều lần không dọn + kết thúc
+    /// shell mỗi lần). Lượt sau khi gỡ luật (chính sách vừa thành rỗng) không giới hạn.</param>
+    private bool KiemDonDem(string luc, bool gioiHan = false)
     {
         try
         {
             Directory.CreateDirectory(Paths.DataDir);
             if (AppLockerDem.SoTepDem() == 0) return false;   // máy khoẻ: không có tệp đệm chính sách ⇒ không chạy PowerShell, không đụng gì
+            // #1016: đã dọn trong 24 giờ qua ⇒ thôi (Windows dựng lại đệm cho chính sách rỗng ⇒ trước đây mỗi lần khởi động / gỡ luật lại dọn + kết thúc shell của bé)
+            if (gioiHan && !AppLockerDem.NenDon(DocLanDonDem(), DateTimeOffset.UtcNow)) return false;
             var cu = AppLockerDem.DocHieuLuc(out var loi);    // hiệu lực (cục bộ + GPO), không riêng chính sách cục bộ
             if (!AppLockerDem.CanDon(loi, cu)) return false;
-            var n = AppLockerDem.DonTrenMay();
+            var n = AppLockerDem.DonTrenMay(out var conKet);
             if (n <= 0) return false;
+            // đếm trước khi AppIDSvc chạy lại: còn tệp bị khoá ⇒ không ghi mốc (lần khởi động sau dọn nốt); tệp AppIDSvc tự dựng lại sau đó không chặn mốc
+            if (conKet == 0) GhiLanDonDem();
             Thread.Sleep(3000);
             var shell = KhoiDongLaiShell();
             _log.LogWarning("da-don-dem-applocker: chính sách rỗng mà tệp đệm AppLocker cũ còn (Start/Search bị khoá) — đã xoá {n} tệp ({luc}), khởi động lại {s} tiến trình Start/Search", n, luc, shell);
@@ -146,6 +152,27 @@ public sealed class AppLockerController
         }
     }
 
+    private static string TepLanDonDem => Path.Combine(Paths.DataDir, "lan-don-dem-applocker.txt");
+
+    private static DateTimeOffset? DocLanDonDem()
+    {
+        // mốc kèm số bản dịch vụ: cài bản khác (cài lại bản cũ để lại đệm) ⇒ không giới hạn
+        try
+        {
+            if (!File.Exists(TepLanDonDem)) return null;
+            var p = File.ReadAllText(TepLanDonDem).Trim().Split(' ');
+            if (p.Length != 2 || p[1] != TuCapNhat.BanHienTai().ToString(3)) return null;
+            return DateTimeOffset.TryParse(p[0], System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var t) ? t : null;
+        }
+        catch { return null; }
+    }
+
+    private void GhiLanDonDem()
+    {
+        try { File.WriteAllText(TepLanDonDem, DateTimeOffset.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture) + " " + TuCapNhat.BanHienTai().ToString(3)); }
+        catch (Exception e) { _log.LogDebug("Ghi mốc dọn đệm AppLocker lỗi: {e}", e.Message); }
+    }
+
     /// <summary>Máy vừa thoát trạng thái Exe bật + Appx rỗng: khởi động lại Start/Search (tiến trình cũ đã bị từ chối), log «da-sua-appx», sự kiện da_sua_appx.</summary>
     private void BaoDaSuaAppx(string luc)
     {
@@ -163,11 +190,15 @@ public sealed class AppLockerController
         catch (Exception e) { _log.LogDebug("Ghi sự kiện da_sua_appx lỗi: {e}", e.Message); }
     }
 
+    /// <summary>#1016: KHÔNG có TextInputHost (bộ gõ / bàn phím ảo của Windows) — kết thúc nó lúc bé đang gõ (UniKey) là mất phím; tiến trình đang chạy được
+    /// thì không bị chính sách chặn, không cần khởi động lại.</summary>
+    internal static readonly string[] ShellKhoiDongLai = { "StartMenuExperienceHost", "SearchHost", "SearchApp", "ShellExperienceHost" };
+
     /// <summary>Đóng tiến trình shell dạng gói ở mọi phiên — Windows tự mở lại ngay, lần này qua luật Appx mới. Không đụng explorer.</summary>
     private static int KhoiDongLaiShell()
     {
         var n = 0;
-        foreach (var ten in new[] { "StartMenuExperienceHost", "SearchHost", "SearchApp", "ShellExperienceHost", "TextInputHost" })
+        foreach (var ten in ShellKhoiDongLai)
             foreach (var p in System.Diagnostics.Process.GetProcessesByName(ten))
             {
                 try { p.Kill(); n++; } catch { }
@@ -200,6 +231,16 @@ public sealed class AppLockerController
             if (loiDoc && _docLoi < AppLockerXml.DocLoiToiDa) return false;
             var opt = new AppLockerOptions { ChildSids = sids, AllowedApps = apps, ThuMucCai = thuMucCai, TrinhDuyetTheoSid = trinhDuyet, BoCaiBam = boCai };
             var xml = chan is { Count: > 0 } ? AppLockerXml.MergeChanApp(cu, sids, chan, hoc ? opt : null) : AppLockerXml.Merge(cu, opt);
+            // chỉ khi đệm đã biên dịch còn (AppID đang áp đúng chính sách này); đệm bị xoá ⇒ ghi lại để AppID dựng lại đệm
+            if (!loiDoc && AppLockerXml.CungChinhSach(cu, xml) && (AppLockerDem.SoTepDem() > 0 || AppLockerDem.ChinhSachRong(xml)))
+            {
+                // #1016: chính sách trên máy đã đúng hệt (dịch vụ vừa khởi động lại, đọc lại cùng luật) ⇒ không ghi lại: Set-AppLockerPolicy làm AppID nạp lại
+                // chính sách, app dạng gói đang chạy (Widgets…) có thể sập — Event Log máy test 05/12 «áp lại AppLocker» lặp lại
+                EnsureAppIdSvc();
+                _docLoi = 0;
+                _log.LogInformation("AppLocker đã đúng ({soTk} tài khoản, {n} app) — không ghi lại", sids.Count, hoc ? apps.Count : 0);
+                return true;
+            }
             var file = Path.Combine(Paths.DataDir, "applocker-aii.xml");
             File.WriteAllText(file, xml, new System.Text.UTF8Encoding(false));
             var set = Shell.PowerShell("Set-AppLockerPolicy -XmlPolicy " + Shell.PsQuote(file));
@@ -235,6 +276,13 @@ public sealed class AppLockerController
             }
             var file = Path.Combine(Paths.DataDir, "applocker-aii.xml");
             var moi = AppLockerXml.RemoveOurs(existing!);
+            if (AppLockerXml.CungChinhSach(existing, moi))
+            {
+                // #1016: không có luật AiiGrow nào để gỡ ⇒ không ghi lại; đệm cũ còn (máy cài lại bản cũ) thì vẫn dọn, theo giới hạn lượt khởi động
+                _docLoi = 0;
+                if (AppLockerDem.ChinhSachRong(moi)) KiemDonDem("gỡ luật", gioiHan: true);
+                return true;
+            }
             File.WriteAllText(file, moi, new System.Text.UTF8Encoding(false));
             var set = Shell.PowerShell("Set-AppLockerPolicy -XmlPolicy " + Shell.PsQuote(file));
             if (!set.Ok) { _log.LogError("Gỡ AppLocker lỗi: {e}", set.Error); return false; }

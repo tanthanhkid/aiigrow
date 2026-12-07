@@ -258,7 +258,8 @@ internal sealed class TrayContext : ApplicationContext
     /// <summary>Mở app to (một bản duy nhất; đã mở thì đưa lên trước). <paramref name="tuToast"/> = bấm từ bóng báo ⇒ coi như đã xem tin mới.
     /// <paramref name="tuBat"/> = khay tự bật (nhiệm vụ mới), không do Con bấm ⇒ ép cửa sổ nổi lên trên cùng.</summary>
     /// <param name="tuManKhoa">Con bấm «Nhắn Ba Mẹ» trên màn khoá ⇒ mở app to NỔI TRÊN màn khoá (chỉ để nhắn tin).</param>
-    private void OpenApp(MucApp? muc, bool tuToast = false, bool tuBat = false, bool tuManKhoa = false)
+    /// <param name="tuDong">#1016: khay tự mở (không do bé bấm) ⇒ bé đang ở app khác thì app hiện mà không cướp phím.</param>
+    private void OpenApp(MucApp? muc, bool tuToast = false, bool tuBat = false, bool tuManKhoa = false, bool tuDong = false)
     {
         if (_state.Locked && !tuManKhoa) { Toast(4000, "Máy đang khoá", "Khi máy mở lại, con xem nhiệm vụ và sao nhé.", ToolTipIcon.Info, MucApp.HomNay); return; }
         // 06/11 (L13): Ba Mẹ đang dùng máy ⇒ app của Con không có bé nào để hiện
@@ -279,7 +280,7 @@ internal sealed class TrayContext : ApplicationContext
         if (tuToast) _tinMoi = 0;
         if (GiuTrenCung.CanDatTopMost(_app.TopMost, tuManKhoa)) _app.TopMost = tuManKhoa;
         PushApp();
-        _app.ShowFront(muc, tuBat || tuManKhoa);
+        _app.ShowFront(muc, tuBat || tuManKhoa, tuDong && !tuManKhoa);
     }
 
     /// <summary>#308: Con bấm AiiGrow (menu Start / biểu tượng màn hình) khi khay đang chạy ⇒ bản mới báo về đây (Program.cs) ⇒ mở app to lên trước.
@@ -417,7 +418,7 @@ internal sealed class TrayContext : ApplicationContext
                 }
                 // Nhiệm vụ mới ⇒ bật app to ngay mục Nhiệm vụ (đang khoá ⇒ chờ mở khoá; app đang hiện / Con đang toàn màn hình / vừa bật ⇒ chỉ bóng báo)
                 if (_bat.Nhan(HocVienView.CoNhiemVuMoi(moi), _state.Locked, AppDangHien, UI.DangBanToanManHinh(), DateTimeOffset.Now))
-                    OpenApp(MucApp.NhiemVu, tuBat: true);
+                    OpenApp(MucApp.NhiemVu, tuBat: true, tuDong: true);
                 // 05/11: Ba Mẹ duyệt / nhờ làm lại / trao quà / cho thêm giờ ⇒ màn kết quả (con-ngay-thuong 09/11/12/26) — không khi máy khoá / Con đang toàn màn hình
                 // #963: kết quả lời xin app / web đã cũ (máy vừa thức / bật lại, khay hỏi bù tin) ⇒ chỉ bóng báo, không bật lại hộp cũ (giờ theo đồng hồ máy chủ)
                 else if (AppConView.ChonTinKetQua(moi) is { } tk && tk.Kq is var kq && !_state.Locked && !UI.DangBanToanManHinh()
@@ -901,7 +902,10 @@ internal sealed class TrayContext : ApplicationContext
     {
         if (_hetSao is { IsDisposed: false }) { try { _hetSao.CloseForReal(); _hetSao.Dispose(); } catch { } }
         _hetSao = null;
-        if (_app is { IsDisposed: false } && !_state.Locked) _app.TopMost = false;
+        // #1016 (BUG-03 máy test 05/12): hàm này chạy MỖI nhịp 3 giây khi không tính phút (Mở hết, mở bằng mã, chưa đặt quỹ phút…) — Form.TopMost
+        // không so giá trị cũ, gán là gọi SetWindowPos KHÔNG kèm SWP_NOACTIVATE ⇒ app Con (kể cả đang ẩn) được kích hoạt mỗi 3 giây, phím bé gõ ở Chrome rơi
+        // vào app / hộp «Nộp bài» đang mở. Chỉ gán khi thật sự đổi.
+        if (_app is { IsDisposed: false } && !_state.Locked && GiuTrenCung.CanDatTopMost(_app.TopMost, false)) _app.TopMost = false;
     }
 
     /// <summary>#422 «Xin thêm app / web» (them-c0sycsos / them-u94tbp3x): MỘT hộp cho nút ở Hôm nay, «App khác? ›», menu khay, link trong hộp xin vay
@@ -985,7 +989,7 @@ internal sealed class TrayContext : ApplicationContext
             _pipeFail = 0;
             _daBietPhien = true;
             ApDungTrangThai(res.State);
-            if (_moLai is { } mo) { _moLai = null; if (!_anPhienKhac) OpenApp(mo, tuManKhoa: _state.Locked); }   // khay vừa chạy lại lúc app đang mở ⇒ mở lại đúng mục
+            if (_moLai is { } mo) { _moLai = null; if (!_anPhienKhac) OpenApp(mo, tuManKhoa: _state.Locked, tuDong: true); }   // khay vừa chạy lại lúc app đang mở ⇒ mở lại đúng mục
         }
         catch (Exception e)
         {
@@ -1266,8 +1270,8 @@ internal sealed class TrayContext : ApplicationContext
             _lock.Dispose();
             _lock = null;
             _warned5 = false;
-            if (_app is { IsDisposed: false }) _app.TopMost = false;
-            if (_bat.MoKhoa(AppDangHien, UI.DangBanToanManHinh(), DateTimeOffset.Now)) OpenApp(MucApp.NhiemVu, tuBat: true);
+            if (_app is { IsDisposed: false } && GiuTrenCung.CanDatTopMost(_app.TopMost, false)) _app.TopMost = false;   // #1016: chỉ khi đổi (gán là kích hoạt)
+            if (_bat.MoKhoa(AppDangHien, UI.DangBanToanManHinh(), DateTimeOffset.Now)) OpenApp(MucApp.NhiemVu, tuBat: true);   // #1016: bé vừa ở màn khoá của khay (không gõ ở app nào) ⇒ mở như cũ
         }
     }
 

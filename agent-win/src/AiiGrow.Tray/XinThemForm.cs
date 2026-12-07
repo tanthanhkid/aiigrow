@@ -136,6 +136,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
 
     private void Xoa()
     {
+        NhaPhim();   // #1016
         _note.Parent?.Controls.Remove(_note);
         _diaChi.Parent?.Controls.Remove(_diaChi);
         _khungLuoi?.Parent?.Controls.Remove(_khungLuoi);
@@ -429,6 +430,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
     private void BoLuoi()
     {
         if (_khungLuoi == null) return;
+        if (!IsDisposed) NhaPhim();   // #1016: danh sách app tải lại (10 giây) lúc bé ở app khác
         _khungLuoi.Parent?.Controls.Remove(_khungLuoi);
         _khungLuoi.Dispose();
         _khungLuoi = null;

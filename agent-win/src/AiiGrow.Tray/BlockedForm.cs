@@ -181,6 +181,7 @@ internal sealed class BlockedForm : Form, IHopApp
     private void Ve(Buoc b)
     {
         _buoc = b;
+        UI.NhaPhimTruocKhiGo(this, _flow);   // #1016: hộp tự vẽ lại (hỏi 3 giây) lúc bé ở app khác không giành phím
         _flow.SuspendLayout();
         foreach (Control c in _flow.Controls.Cast<Control>().ToList()) { _flow.Controls.Remove(c); if (c != _msg) c.Dispose(); }
         _msg.Text = "";

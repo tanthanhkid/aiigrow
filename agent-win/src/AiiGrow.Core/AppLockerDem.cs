@@ -54,6 +54,13 @@ public static class AppLockerDem
     /// <summary>Cần dọn: chính sách hiệu lực đọc được và rỗng, mà đệm chính sách còn tệp. <paramref name="docLoi"/> ⇒ không đụng.</summary>
     public static bool CanDon(bool docLoi, string? xml, string? thuMuc = null) => !docLoi && ChinhSachRong(xml) && SoTepDem(thuMuc) > 0;
 
+    /// <summary>#1016: dọn đệm cách nhau ít nhất ngần này. Windows có thể dựng lại tệp đệm cho chính sách rỗng ⇒ trước đây MỖI lần dịch vụ khởi động / gỡ luật
+    /// lại dừng AppIDSvc, xoá đệm, kết thúc Start / Search / ShellExperienceHost của bé (Event Log máy test 05/12: «dọn bộ đệm» lặp lại, Widgets.exe sập).</summary>
+    public static readonly TimeSpan DonLaiSau = TimeSpan.FromHours(24);
+
+    /// <summary>#1016: được dọn lần này không — chưa dọn bao giờ, hoặc lần trước cách đủ <see cref="DonLaiSau"/> (đồng hồ bị chỉnh lùi / tiến xa cũng tính là đủ).</summary>
+    public static bool NenDon(DateTimeOffset? lanTruoc, DateTimeOffset bay) => lanTruoc is not { } t || (bay - t).Duration() >= DonLaiSau;
+
     /// <summary>Xoá các tệp đệm chính sách. Trả số tệp đã xoá; tệp bị khoá thì bỏ qua (lần khởi động sau dọn nốt).</summary>
     public static int Xoa(string? thuMuc = null)
     {
@@ -70,11 +77,15 @@ public static class AppLockerDem
     }
 
     /// <summary>Dọn thật trên máy: AppIDSvc giữ tệp ⇒ dừng nếu đang chạy, xoá đệm, chạy lại đúng như trước (không đổi kiểu khởi động). Trả số tệp đã xoá.</summary>
-    public static int DonTrenMay()
+    public static int DonTrenMay() => DonTrenMay(out _);
+
+    /// <param name="conLai">#1016: số tệp đệm còn lại NGAY sau khi xoá, trước khi chạy lại AppIDSvc (tệp AppIDSvc dựng lại khi chạy không tính là còn kẹt).</param>
+    public static int DonTrenMay(out int conLai)
     {
+        conLai = 0;
         var r = Shell.PowerShell("$s = Get-Service -Name AppIDSvc -ErrorAction SilentlyContinue; if ($s -and $s.Status -eq 'Running') { Stop-Service -Name AppIDSvc -Force -ErrorAction SilentlyContinue; 'chay' }", 60000);
         var dangChay = r.Ok && r.Output.Contains("chay");
-        try { return Xoa(); }
+        try { var n = Xoa(); conLai = SoTepDem(); return n; }
         finally { if (dangChay) Shell.PowerShell("try { Start-Service -Name AppIDSvc } catch {}", 60000); }
     }
 

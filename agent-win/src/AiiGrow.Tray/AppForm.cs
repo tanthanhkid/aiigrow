@@ -349,25 +349,47 @@ internal sealed class AppForm : Form
 
     /// <summary>Mở app (nếu đang ẩn/thu nhỏ) và đưa lên trước; <paramref name="muc"/> khác null thì chuyển tới mục đó. <paramref name="noiLen"/> = khay tự bật:
     /// Windows chặn tiến trình nền giành tiêu điểm ⇒ bật TopMost rồi tắt ngay để cửa sổ nằm trên cùng mà không ghim mãi.</summary>
-    public void ShowFront(MucApp? muc = null, bool noiLen = false)
+    /// <param name="tuDong">#1016: khay tự mở (nhiệm vụ mới, mở khoá, khay vừa chạy lại), không do bé bấm ⇒ tiền cảnh đang là app khác thì hiện app
+    /// KHÔNG kích hoạt (không TopMost / Activate): bé đang gõ ở Chrome không bị cướp phím.</param>
+    public void ShowFront(MucApp? muc = null, bool noiLen = false, bool tuDong = false)
     {
-        _dieuHuong = true;   // #996: Con chủ động mở app (từ hộp / khay) ⇒ app được lên trước, không trả phím về hộp cũ
-        try { ShowFrontCore(muc, noiLen); }
+        // tự mở chỉ được kích hoạt khi tiền cảnh là CHÍNH app (không phải app khác, cũng không phải hộp khác của khay như «Nộp bài» / «Xin thêm» đang gõ)
+        var duoc = AiiGrow.Core.KhongGianhPhim.DuocKichHoat(tuDong, ReferenceEquals(ActiveForm, this));
+        _dieuHuong = duoc;   // #996: Con chủ động mở app (từ hộp / khay) ⇒ app được lên trước, không trả phím về hộp cũ
+        try { ShowFrontCore(muc, noiLen, duoc); }
         finally { _dieuHuong = false; }
     }
+
+    /// <summary>#1016: đang <see cref="Show"/> mà không được kích hoạt (khay tự mở lúc bé ở app khác).</summary>
+    private bool _hienKhongKichHoat;
+    protected override bool ShowWithoutActivation => _hienKhongKichHoat;
 
     /// <summary>#996: đang trong <see cref="ShowFront"/> — Render không giữ bàn phím cho hộp khác.</summary>
     private bool _dieuHuong;
 
-    private void ShowFrontCore(MucApp? muc, bool noiLen)
+    private void ShowFrontCore(MucApp? muc, bool noiLen, bool duocKichHoat)
     {
         if (muc != null) Select(muc.Value);
         bool moMoi = !Visible;
-        if (!Visible) Show(); else _ = RefreshAsync();
+        // cửa sổ ẩn đang ở trạng thái phóng to / thu nhỏ: WinForms hiện bằng SW_SHOWMAXIMIZED / SW_SHOWMINIMIZED (kích hoạt, bỏ qua ShowWithoutActivation)
+        // ⇒ về Normal trước (cửa sổ ẩn: WinForms chỉ ghi trạng thái, không gọi ShowWindow)
+        if (!Visible && !duocKichHoat && WindowState != FormWindowState.Normal) WindowState = FormWindowState.Normal;
+        if (!Visible)
+        {
+            _hienKhongKichHoat = !duocKichHoat;
+            try { Show(); } finally { _hienKhongKichHoat = false; }
+        }
+        else _ = RefreshAsync();
         if (moMoi)
         {
             if (_nav.TryGetValue(_muc, out var nut)) ActiveControl = nut;
             _content.AutoScrollPosition = Point.Empty;
+        }
+        if (!duocKichHoat)
+        {
+            // thu nhỏ thì để yên (khôi phục cửa sổ thu nhỏ là kích hoạt nó); bóng báo / nút thanh tác vụ vẫn báo bé
+            if (WindowState != FormWindowState.Minimized) UI.DuaLenKhongKichHoat(Handle);
+            return;
         }
         if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
         if (noiLen && !TopMost) { TopMost = true; TopMost = false; }   // một lần khi khay tự bật / Con mở lại từ menu Start — không có timer nào gọi
@@ -457,6 +479,9 @@ internal sealed class AppForm : Form
         _dauDaVe = DauDuLieu();
         _banDo = false;
         ComputeWidths();
+        // #1016: gỡ control đang giữ phím của app lúc bé ở cửa sổ khác ⇒ WinForms SetFocus vào app (app / hộp «Nộp bài» tự lên trước mỗi lần dựng lại)
+        var giuNhan = _nhan.Focused && ContainsFocus;   // bé đang gõ trả lời Ba Mẹ ⇒ dựng xong trả phím về ô nhập
+        UI.NhaPhimTruocKhiGo(this, _content, _nav.TryGetValue(_muc, out var nutMuc) ? nutMuc : null);
         _content.SuspendLayout();
         _nhan.Parent?.Controls.Remove(_nhan);
         foreach (var c in _content.Controls.Cast<Control>().ToList()) { _content.Controls.Remove(c); c.Dispose(); }
@@ -473,6 +498,7 @@ internal sealed class AppForm : Form
         _content.ResumeLayout(true);
         UpdateNav();
         SetMascot();
+        if (giuNhan && _nhan.Parent != null && ContainsFocus) _nhan.Focus();
     }
 
     private Label T(string text, float pt = 12f, bool bold = false, Color? color = null, int w = 0)
