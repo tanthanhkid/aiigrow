@@ -23,10 +23,17 @@ public sealed class GiamSatExePhu
 
     public GiamSatExePhu(ILogger log, AgentRuntime rt, AppLockerController locker) { _log = log; _rt = rt; _locker = locker; }
 
-    /// <summary>Gọi mỗi nhịp khi luật «Chỉ app học» đang áp thật; tự giãn 10 giây / lần đọc nhật ký.</summary>
-    public void Nhip(IReadOnlyCollection<string> sids, Func<IReadOnlyList<RunningProc>> procs, ISet<string> allowed, string winDir)
+    /// <summary>Sự kiện của tài khoản Con KHÁC phiên đang xét (chuyển người dùng nhanh): giữ lại tới khi phiên đó được xét, tối đa 10 phút.</summary>
+    private readonly List<(SuKienChanAppLocker E, long Luc)> _treo = new();
+    /// <summary>Lời xin chờ báo khay: khay chỉ có MỘT ô «app vừa bị chặn» ⇒ mỗi nhịp báo một, không ghi đè nhau.</summary>
+    private readonly Queue<ExePhuMuc> _choBao = new();
+
+    /// <summary>Gọi mỗi nhịp khi luật «Chỉ app học» đang áp thật; tự giãn 10 giây / lần đọc nhật ký. <paramref name="sidPhien"/>: SID tài khoản của phiên
+    /// có <paramref name="procs"/> (null = không rõ ⇒ xét mọi SID Con).</summary>
+    public void Nhip(IReadOnlyCollection<string> sids, string? sidPhien, Func<IReadOnlyList<RunningProc>> procs, ISet<string> allowed, string winDir)
     {
         BoSungBam();
+        BaoMot(allowed);
         var bay = Environment.TickCount64;
         if (bay < _lanSau) return;
         _lanSau = bay + 10_000;
@@ -37,12 +44,24 @@ public sealed class GiamSatExePhu
             if (!_daBaoLoi) { _daBaoLoi = true; _log.LogWarning("Không đọc được nhật ký AppLocker ({log}): {e}", ExePhuAppLocker.LogName, e.Message); }
             return;
         }
-        if (moi.Count == 0) return;
         var sidSet = new HashSet<string>(sids, StringComparer.OrdinalIgnoreCase);
-        List<AppChaChay>? dang = null;
-        foreach (var e in moi)
+        var xet = new List<SuKienChanAppLocker>();
+        foreach (var e in _treo.Where(t => bay - t.Luc < 10 * 60 * 1000).Select(t => t.E).Concat(moi))
         {
             if (!sidSet.Contains(e.Sid) || !string.Equals(e.RuleName, ExePhuAppLocker.LuatHoc, StringComparison.Ordinal)) continue;
+            xet.Add(e);
+        }
+        var treoCu = _treo.ToDictionary(t => t.E, t => t.Luc);
+        _treo.Clear();
+        if (xet.Count == 0) return;
+        List<AppChaChay>? dang = null;
+        foreach (var e in xet)
+        {
+            if (sidPhien != null && !string.Equals(e.Sid, sidPhien, StringComparison.OrdinalIgnoreCase))
+            {
+                if (_treo.Count < 100) _treo.Add((e, treoCu.TryGetValue(e, out var l) ? l : bay));
+                continue;
+            }
             dang ??= AppChaDangChay(procs(), allowed, winDir);
             var cha = ExePhuAppLocker.TimCha(e, dang, winDir);
             if (cha == null)
@@ -51,30 +70,47 @@ public sealed class GiamSatExePhu
                 continue;
             }
             var m = ExePhuAppLocker.TaoMuc(e, cha, DateTimeOffset.UtcNow);
-            if (m.Publisher == null && _locker.BamTep(m.DuongDan) is { } h && !string.IsNullOrEmpty(h.Data)) { m.Bam = h.Data; m.Dai = h.Length; }
-            var cu = _rt.Config?.ExePhu?.FirstOrDefault(x => string.Equals(x.DuongDan, m.DuongDan, StringComparison.OrdinalIgnoreCase));
-            if (cu != null && cu.Bam != null && m.Bam == null && cu.Publisher == m.Publisher) { m.Bam = cu.Bam; m.Dai = cu.Dai; }
-            try { if (_rt.Store.Update(c => c.ExePhu = ExePhuAppLocker.Gop(c.ExePhu, m)) is { } moiCfg) _rt.NapLaiConfig(moiCfg); }
+            if (m.Bam != null) { try { m.Dai = Math.Max(1, new FileInfo(m.DuongDan).Length); } catch { m.Dai = 1; } }
+            else if (_locker.BamTep(m.DuongDan) is { } h && !string.IsNullOrEmpty(h.Data)) { m.Bam = h.Data; m.Dai = h.Length; }   // sự kiện thiếu FileHash
+            try { if (_rt.Store.Update(c => c.ExePhu = ExePhuAppLocker.Gop(c.ExePhu, m, allowed)) is { } moiCfg) _rt.NapLaiConfig(moiCfg); }
             catch (Exception ex) { _log.LogDebug("Lưu exe phụ lỗi: {e}", ex.Message); }
-            var ky = m.Publisher != null ? "chữ ký «" + m.Publisher + "», sản phẩm «" + m.Product + "»" : "không ký";
+            var ky = m.Publisher != null ? "chữ ký «" + m.Publisher + "», sản phẩm «" + m.Product + "», tên gốc «" + m.Binary + "»" : "không ký";
             if (m.TuDong)
             {
                 if (NenBao("tu:" + m.DuongDan)) _log.LogWarning("AppLocker chặn exe phụ {p} của {cha} — cùng chữ ký số và sản phẩm với app cha nên tự cho chạy theo {cha} ({ky}). Mở lại {cha} là dùng được", m.DuongDan, m.TenCha, ky);
                 continue;
             }
-            if (ExePhuAppLocker.HieuLuc(m, allowed)) continue;   // đã cho tên này: ngoại lệ băm sẽ có ở lần áp tới
+            if (ExePhuAppLocker.HieuLuc(m, allowed)) continue;   // đã cho tên này: ngoại lệ có ở lần áp tới
             if (!NenBao("xin:" + m.DuongDan)) continue;
             _log.LogWarning("AppLocker chặn exe phụ {p} của {cha} ({ky}) — báo bé xin Ba Mẹ thêm «{ten}»", m.DuongDan, m.TenCha, ky, ExePhuAppLocker.TenHienThi(m));
+            if (_choBao.Count < 20 && !_choBao.Any(x => string.Equals(x.DuongDan, m.DuongDan, StringComparison.OrdinalIgnoreCase))) _choBao.Enqueue(m);
+        }
+        BaoMot(allowed);
+    }
+
+    private long _baoLuc;
+
+    /// <summary>Báo khay một lời xin (cách nhau ≥15 giây để bé thấy từng cái); mục Ba Mẹ đã cho trong lúc chờ thì bỏ.</summary>
+    private void BaoMot(ISet<string> allowed)
+    {
+        var bay = Environment.TickCount64;
+        if (_choBao.Count == 0 || bay - _baoLuc < 15_000) return;
+        while (_choBao.Count > 0)
+        {
+            var m = _choBao.Dequeue();
+            if (ExePhuAppLocker.HieuLuc(m, allowed)) continue;
             _rt.RecordBlocked(m.Ten, ExePhuAppLocker.TenHienThi(m));
+            _baoLuc = bay;
+            return;
         }
     }
 
-    /// <summary>Exe phụ không ký chưa lấy được băm lúc bị chặn (PowerShell chạy nền) ⇒ lấy ở nhịp sau.</summary>
+    /// <summary>Exe phụ chưa có băm (sự kiện thiếu FileHash; PowerShell lấy băm chạy nền) ⇒ lấy ở nhịp sau.</summary>
     private void BoSungBam()
     {
         var ds = _rt.Config?.ExePhu;
-        if (ds == null || !ds.Any(m => m.Publisher == null && m.Bam == null)) return;
-        foreach (var m in ds.Where(m => m.Publisher == null && m.Bam == null).ToList())
+        if (ds == null || !ds.Any(m => m.Bam == null)) return;
+        foreach (var m in ds.Where(m => m.Bam == null).ToList())
         {
             if (_locker.BamTep(m.DuongDan) is not { } h || string.IsNullOrEmpty(h.Data)) continue;
             try
@@ -112,6 +148,14 @@ public sealed class GiamSatExePhu
             string xml;
             try { xml = ev.ToXml(); } catch { continue; }
             if (ExePhuAppLocker.Doc(xml, oDia) is { } s) kq.Add(s);
+        }
+        if (kq.Count == 0)
+        {
+            // nhật ký bị xoá ⇒ số bản ghi đếm lại từ 1: mốc cũ cao hơn mọi bản ghi mới ⇒ đặt lại theo bản ghi mới nhất
+            using var rn = new EventLogReader(new EventLogQuery(ExePhuAppLocker.LogName, PathType.LogName, "*[System[(EventID=" + ExePhuAppLocker.SuKienChan + ")]]") { ReverseDirection = true });
+            using var en = rn.ReadEvent();
+            var moiNhat = en?.RecordId ?? 0;
+            if (moiNhat < _recordCuoi) _recordCuoi = moiNhat;
         }
         return kq;
     }

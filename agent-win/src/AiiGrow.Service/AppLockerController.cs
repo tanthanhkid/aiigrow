@@ -74,13 +74,14 @@ public sealed class AppLockerController
             ? ds.Where(trinhDuyet.ContainsKey).ToDictionary(s => s, s => (IReadOnlyList<string>)trinhDuyet[s].OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList(), StringComparer.OrdinalIgnoreCase)
             : new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
         var boCai = want && wantApply ? BoCaiBamAppLocker() : null;   // #777: băm AppLocker của bộ cài AiiGrow đã cài (chưa có ⇒ nhịp sau)
-        var vtPhu = want && wantApply && exePhu is { Count: > 0 } ? ExePhuAppLocker.VanTay(exePhu, new HashSet<string>(list.Concat(apps.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim())), StringComparer.OrdinalIgnoreCase)) : "";
+        var tapPhu = want && wantApply && exePhu is { Count: > 0 } ? AppLockerXml.TapChoPhep(apps) : null;   // #1015: cùng tập cho vân tay và lúc sinh luật
+        var vtPhu = tapPhu != null ? ExePhuAppLocker.VanTay(exePhu, tapPhu) : "";
         var key = want ? (boCai == null ? "" : "bc=" + string.Join(",", boCai.Select(b => b.Data)) + "|") + string.Join(";", ds) + "|" + (wantApply ? string.Join(",", list) + "#" + (thuMucCai == null ? "-" : string.Join(",", thuMucCai)) : "-") + "|" + ChanAppThat.VanTay(luatChan) + "|" + string.Join(";", td.OrderBy(x => x.Key).Select(x => x.Key + "=" + string.Join(",", x.Value))) : "off";
         if (vtPhu.Length > 0) key += "|phu=" + vtPhu;
         if (key == _lastKey) return Applied;
         if (DateTimeOffset.UtcNow < _nextTry) return Applied;
 
-        bool ok = want ? Apply(ds, list, td, wantApply, luatChan, thuMucCai, boCai, wantApply ? exePhu : null) : Remove();
+        bool ok = want ? Apply(ds, list, td, wantApply, luatChan, thuMucCai, boCai, wantApply ? exePhu : null, tapPhu) : Remove();
         if (ok) { _lastKey = key; Applied = want; }
         else _nextTry = DateTimeOffset.UtcNow.AddSeconds(60);
         return Applied;
@@ -221,7 +222,7 @@ public sealed class AppLockerController
         try { return File.ReadAllText(tmp); } catch { loi = true; return null; }
     }
 
-    private bool Apply(List<string> sids, List<string> apps, IReadOnlyDictionary<string, IReadOnlyList<string>> trinhDuyet, bool hoc = true, List<LuatChanApp>? chan = null, IReadOnlyList<string>? thuMucCai = null, IReadOnlyList<(string Data, long Length, string SourceFile)>? boCai = null, IReadOnlyList<ExePhuMuc>? exePhu = null)
+    private bool Apply(List<string> sids, List<string> apps, IReadOnlyDictionary<string, IReadOnlyList<string>> trinhDuyet, bool hoc = true, List<LuatChanApp>? chan = null, IReadOnlyList<string>? thuMucCai = null, IReadOnlyList<(string Data, long Length, string SourceFile)>? boCai = null, IReadOnlyList<ExePhuMuc>? exePhu = null, ISet<string>? tapPhu = null)
     {
         try
         {
@@ -231,7 +232,7 @@ public sealed class AppLockerController
             var cu = ReadExisting(out var loiDoc);
             _docLoi = loiDoc ? _docLoi + 1 : 0;
             if (loiDoc && _docLoi < AppLockerXml.DocLoiToiDa) return false;
-            var opt = new AppLockerOptions { ChildSids = sids, AllowedApps = apps, ThuMucCai = thuMucCai, TrinhDuyetTheoSid = trinhDuyet, BoCaiBam = boCai, ExePhu = exePhu };
+            var opt = new AppLockerOptions { ChildSids = sids, AllowedApps = apps, ThuMucCai = thuMucCai, TrinhDuyetTheoSid = trinhDuyet, BoCaiBam = boCai, ExePhu = exePhu, ChoPhepExePhu = tapPhu };
             var xml = chan is { Count: > 0 } ? AppLockerXml.MergeChanApp(cu, sids, chan, hoc ? opt : null) : AppLockerXml.Merge(cu, opt);
             // chỉ khi đệm đã biên dịch còn (AppID đang áp đúng chính sách này); đệm bị xoá ⇒ ghi lại để AppID dựng lại đệm
             if (!loiDoc && AppLockerXml.CungChinhSach(cu, xml) && (AppLockerDem.SoTepDem() > 0 || AppLockerDem.ChinhSachRong(xml)))

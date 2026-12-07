@@ -148,7 +148,7 @@ public sealed class AgentWorker : BackgroundService
                             if (apThat && _rt.AppLockerApplied && childSids is { Count: > 0 })
                             {
                                 var phien = sess.SessionId;
-                                try { _exePhu.Nhip(childSids, () => _procs.ListChildProcesses(phien).ToList(), new HashSet<string>(ChanAppThat.MoRongTen(p.AllowedApps, _rt.MucChinh), StringComparer.OrdinalIgnoreCase), Environment.GetFolderPath(Environment.SpecialFolder.Windows)); }
+                                try { _exePhu.Nhip(childSids, sidPhien, () => _procs.ListChildProcesses(phien).ToList(), AppLockerXml.TapChoPhep(ChanAppThat.MoRongTen(p.AllowedApps, _rt.MucChinh)), Environment.GetFolderPath(Environment.SpecialFolder.Windows)); }
                                 catch (Exception e) { _log.LogDebug("Đọc exe phụ AppLocker lỗi: {e}", e.Message); }
                             }
                         }
@@ -498,7 +498,7 @@ public sealed class AgentWorker : BackgroundService
         var choThemTruoc = choThem;
         // #1015: exe phụ AppLocker đã cho chạy theo ngoại lệ chữ ký số / băm (đúng tệp đó) — đóng-app dự phòng không đóng nó
         var exePhu = apThat && _rt.AppLockerApplied ? _rt.Config?.ExePhu : null;
-        var tapPhu = exePhu is { Count: > 0 } ? new HashSet<string>(choPhep, StringComparer.OrdinalIgnoreCase) : null;
+        var tapPhu = exePhu is { Count: > 0 } ? AppLockerXml.TapChoPhep(choPhep) : null;
         choThem = path => choThemTruoc?.Invoke(path) == true
             || BoCaiAiiGrow.ChoChay(path, BamTepCache.Chung.Bam, tep => KyBoCai.Kiem(tep) == KetQuaKyBoCai.HopLe)
             || (tapPhu != null && ExePhuAppLocker.ChoChay(path, exePhu, tapPhu, _exePhu.KyHopLe));
