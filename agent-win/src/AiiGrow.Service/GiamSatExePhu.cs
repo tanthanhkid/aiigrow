@@ -57,17 +57,27 @@ public sealed class GiamSatExePhu
         List<AppChaChay>? dang = null;
         foreach (var e in xet)
         {
+            try { XetMot(e, sidPhien, procs, allowed, winDir, bay, treoCu, ref dang); }
+            catch (Exception ex) { _log.LogDebug("Xét sự kiện AppLocker {p} lỗi: {e}", e.DuongDan, ex.Message); }
+        }
+        BaoMot(allowed);
+    }
+
+    private void XetMot(SuKienChanAppLocker e, string? sidPhien, Func<IReadOnlyList<RunningProc>> procs, ISet<string> allowed, string winDir, long bay,
+        Dictionary<SuKienChanAppLocker, long> treoCu, ref List<AppChaChay>? dang)
+    {
+        {
             if (sidPhien != null && !string.Equals(e.Sid, sidPhien, StringComparison.OrdinalIgnoreCase))
             {
                 if (_treo.Count < 100) _treo.Add((e, treoCu.TryGetValue(e, out var l) ? l : bay));
-                continue;
+                return;
             }
             dang ??= AppChaDangChay(procs(), allowed, winDir);
             var cha = ExePhuAppLocker.TimCha(e, dang, winDir);
             if (cha == null)
             {
                 if (NenBao("le:" + e.DuongDan)) _log.LogInformation("AppLocker chặn {p} (tài khoản Con, không thấy app được phép nào là app mở nó)", e.DuongDan);
-                continue;
+                return;
             }
             var m = ExePhuAppLocker.TaoMuc(e, cha, DateTimeOffset.UtcNow);
             var cu = _rt.Config?.ExePhu?.FirstOrDefault(x => string.Equals(x.DuongDan, m.DuongDan, StringComparison.OrdinalIgnoreCase));
@@ -76,7 +86,7 @@ public sealed class GiamSatExePhu
                 // tên này đã được cho nhưng ĐÚNG tệp này chưa từng được Ba Mẹ duyệt (game đổi tên thành exe phụ đã cho, hoặc exe phụ không ký vừa cập nhật):
                 // không tự thêm ngoại lệ — Ba Mẹ duyệt lại tên đã cho cũng không đổi gì nên chỉ ghi nhật ký
                 if (NenBao("khac:" + m.DuongDan)) _log.LogWarning("AppLocker chặn {p} của {cha}: tên «{ten}» đã được cho nhưng tệp này khác tệp Ba Mẹ đã duyệt — giữ chặn", m.DuongDan, m.TenCha, m.Ten);
-                continue;
+                return;
             }
             if (cu != null && cu.Bam == (m.Bam ?? cu.Bam) && cu.Publisher == m.Publisher && cu.Cha == m.Cha && cu.TuDong == m.TuDong && cu.XinDuyet == m.XinDuyet
                 && DateTimeOffset.UtcNow - cu.Luc < TimeSpan.FromHours(1))
@@ -93,14 +103,13 @@ public sealed class GiamSatExePhu
             if (m.TuDong)
             {
                 if (NenBao("tu:" + m.DuongDan)) _log.LogWarning("AppLocker chặn exe phụ {p} của {cha} — cùng chữ ký số và sản phẩm với app cha nên tự cho chạy theo {cha} ({ky}). Mở lại {cha} là dùng được", m.DuongDan, m.TenCha, ky);
-                continue;
+                return;
             }
-            if (ExePhuAppLocker.HieuLuc(m, allowed)) continue;   // đã cho tên này: ngoại lệ có ở lần áp tới
-            if (!NenBao("xin:" + m.DuongDan)) continue;
+            if (ExePhuAppLocker.HieuLuc(m, allowed)) return;   // đã cho tên này: ngoại lệ có ở lần áp tới
+            if (!NenBao("xin:" + m.DuongDan)) return;
             _log.LogWarning("AppLocker chặn exe phụ {p} của {cha} ({ky}) — báo bé xin Ba Mẹ thêm «{ten}»", m.DuongDan, m.TenCha, ky, ExePhuAppLocker.TenHienThi(m));
             if (_choBao.Count < 20 && !_choBao.Any(x => string.Equals(x.DuongDan, m.DuongDan, StringComparison.OrdinalIgnoreCase))) _choBao.Enqueue(m);
         }
-        BaoMot(allowed);
     }
 
     private long _baoLuc;

@@ -131,7 +131,7 @@ public sealed class AgentWorker : BackgroundService
                         {
                             // #1015: tên chỉ là exe phụ Ba Mẹ duyệt không vào luật theo tên / thư mục (chạy nhờ ngoại lệ chữ ký / băm của đúng tệp)
                             var choPhepDu = ChanAppThat.MoRongTen(p.AllowedApps, _rt.MucChinh);
-                            var tenPhu = ExePhuAppLocker.TenChiLaExePhu(_rt.Config?.ExePhu);
+                            var tenPhu = ExePhuAppLocker.TenChiLaExePhu(_rt.Config?.ExePhu, _rt.TenDaCai);
                             var applied = _locker.Reconcile(eff.AppLockerWanted, childSids ?? Array.Empty<string>(), choPhepDu.Where(a => !tenPhu.Contains(a)).ToList(), _rt.TrinhDuyetLoc(), GoiNgoaiWindowsApps.LuatChan(ChanAppThat.MoRongBiDanh(p.BlockedApps, _rt.BiDanhMuc), _rt.GoiNgoai), _rt.ThuMucTheoTen, _rt.Config?.ExePhu, choPhepDu);
                             _rt.AppLockerApplied = applied;
                         }
@@ -490,7 +490,7 @@ public sealed class AgentWorker : BackgroundService
         // #690: app gộp (bản Store + bản cài) — Ba Mẹ cho phép một muc thì mọi lối mở của cùng app đều được
         var choPhepDu = ChanAppThat.MoRongTen(p.AllowedApps, _rt.MucChinh);
         // #1015: tên chỉ là exe phụ Ba Mẹ duyệt không được nhận theo tên (game đổi tên thành nó) — exe phụ thật qua ExePhuAppLocker.ChoChay
-        var tenPhu = ExePhuAppLocker.TenChiLaExePhu(_rt.Config?.ExePhu);
+        var tenPhu = ExePhuAppLocker.TenChiLaExePhu(_rt.Config?.ExePhu, _rt.TenDaCai);
         var choPhep = tenPhu.Count > 0 ? choPhepDu.Where(a => !tenPhu.Contains(a)).ToList() : choPhepDu;
         // #695: gói Store cài ngoài WindowsApps (ổ D, XboxGames) — được phép theo thư mục cài của gói
         var goi = _rt.GoiNgoai;
