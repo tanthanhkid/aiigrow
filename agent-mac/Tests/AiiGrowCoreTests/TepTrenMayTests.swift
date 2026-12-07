@@ -35,6 +35,35 @@ final class TepTrenMayTests: XCTestCase {
     XCTAssertNil(TepTrenMay.duongDan(muc: "file:///Users/be/a b.html"), "khoảng trắng thô (không mã hoá)")
     XCTAssertNil(TepTrenMay.duongDan(muc: "file:///" + String(repeating: "a", count: 500) + ".html"), "> 500 ký tự")
     XCTAssertNotNil(TepTrenMay.duongDan(muc: "file:///Users/be/a.html"))
+    XCTAssertNotNil(TepTrenMay.duongDan(muc: "file:///Users/be/bai..html"), "«..» trong tên vẫn nhận (như máy chủ) — chỉ cấm khúc đúng bằng ..")
+    XCTAssertNotNil(TepTrenMay.duongDan(muc: TepTrenMay.muc(duongDan: "/Users/be/Toán... lớp 3/a.html")))
+    XCTAssertNil(TepTrenMay.duongDan(muc: "file:///Users/be/./a.html"))
+  }
+
+  func testChiOMayNayVaBienTheURL() {
+    XCTAssertFalse(TepTrenMay.laOMayNay("/Volumes/NAS/bai.html")); XCTAssertFalse(TepTrenMay.laOMayNay("/Network/x/a.html"))
+    XCTAssertTrue(TepTrenMay.laOMayNay("/Users/be/Downloads/a.html"))
+    XCTAssertNil(XinThem.tepChon(duongDan: "/Volumes/USB/a.html", noiDung: noiDung), "ổ ngoài không xin được")
+    var l: [String: String] = [:]
+    XCTAssertEqual(TepTrenMay.urlDuocMo([TepChoPhep(url: "file:///Volumes/NAS/a.html", sha256: bamDung)], bamTep: { _ in XCTFail("không được đụng ổ mạng"); return nil },
+                                        lietKe: { _ in [] }, lyDo: { l[$0] = $1 }), [])
+    let p = "/Users/be/Downloads/Bài học;1.html"
+    let ds = TepTrenMay.bienThe(TepTrenMay.muc(duongDan: p))
+    XCTAssertTrue(ds.contains(TepTrenMay.muc(duongDan: p.precomposedStringWithCanonicalMapping)))
+    XCTAssertTrue(ds.contains(TepTrenMay.muc(duongDan: p.decomposedStringWithCanonicalMapping)), "Finder đưa NFD")
+    XCTAssertTrue(ds.contains { $0.contains("%3B1.html") }, "Chromium mã hoá ; thành %3B")
+    XCTAssertTrue(ds.allSatisfy { TepTrenMay.duongDan(muc: $0).map { $0.precomposedStringWithCanonicalMapping } == p.precomposedStringWithCanonicalMapping },
+                  "mọi dạng đều là CÙNG một tệp")
+    XCTAssertEqual(TepTrenMay.bienThe(url("a.html")), [url("a.html")])
+  }
+
+  func testLyDoTepSaiChoCon() {
+    XCTAssertEqual(XinThem.lyDoTepSai(duongDan: "/Users/be/a.html", laTepThuong: true, coByte: 30_000_000), XinThem.cauTepLon)
+    XCTAssertEqual(XinThem.lyDoTepSai(duongDan: "/Users/be/a.pdf", laTepThuong: true, coByte: 10), XinThem.cauTepSai)
+    XCTAssertEqual(XinThem.lyDoTepSai(duongDan: "/Volumes/USB/a.html", laTepThuong: true, coByte: 10), XinThem.cauTepONgoai)
+    XCTAssertEqual(XinThem.lyDoTepSai(duongDan: "/Users/be/a.html", laTepThuong: nil, coByte: nil), XinThem.cauTepKhongCo)
+    XCTAssertEqual(XinThem.lyDoTepSai(duongDan: "/Users/be/a.html", laTepThuong: false, coByte: 0), XinThem.cauTepKhongDoc)
+    XCTAssertNil(XinThem.lyDoTepSai(duongDan: "/Users/be/a.html", laTepThuong: true, coByte: 10))
   }
 
   func testBamChuan() {
@@ -92,6 +121,11 @@ final class TepTrenMayTests: XCTestCase {
                    "ổ không phân biệt hoa/thường: bé gõ a.html.html vẫn mở được A.HTML.html")
     XCTAssertEqual(duoc(ds, tep: [thuMuc + "/a.html": noiDung, thuMuc + "/.a.html.swp": Data(), thuMuc + "/ba.html": Data()], lyDo: &l),
                    [url("a.html")], "tên không BẮT ĐẦU bằng a.html thì không phải kẽ")
+    // Cả hai đều là tệp Ba Mẹ đã cho (băm khớp) ⇒ không phải kẽ, mở cả hai.
+    let hai = [TepChoPhep(url: url("a.html"), sha256: bamDung), TepChoPhep(url: url("a.html.html"), sha256: bamDung)]
+    XCTAssertEqual(Set(duoc(hai, tep: [thuMuc + "/a.html": noiDung, thuMuc + "/a.html.html": noiDung], lyDo: &l)), [url("a.html"), url("a.html.html")])
+    XCTAssertEqual(duoc(hai, tep: [thuMuc + "/a.html": noiDung, thuMuc + "/a.html.html": Data("bị thay".utf8)], lyDo: &l), [],
+                   "a.html.html bị thay nội dung ⇒ thành kẽ ⇒ a.html cũng không thêm")
     // Mục kia mất đi ⇒ lượt sau thêm lại.
     XCTAssertEqual(duoc(ds, tep: [thuMuc + "/a.html": noiDung], lyDo: &l), [url("a.html")])
   }
@@ -180,6 +214,14 @@ final class TepTrenMayTests: XCTestCase {
     fake.tep[thuMuc + "/a.html"] = Data("<html>bé sửa</html>".utf8)       // nội dung đổi
     dongHo.tien(5); _ = await b.apChinhSach()
     XCTAssertFalse(cho().contains(u), "tệp đổi nội dung ⇒ chặn lại")
+
+    // macOS (TCC) chặn daemon đọc ⇒ không mở + khay được báo để nhắc Ba Mẹ bật quyền.
+    fake.tep[thuMuc + "/a.html"] = nil; fake.chanQuyen = [thuMuc + "/a.html"]
+    dongHo.tien(5); _ = await b.apChinhSach()
+    XCTAssertFalse(cho().contains(u))
+    guard case let .trangThai(s) = await b.xuLyIPC(.trangThai, uidGoi: 501) else { return XCTFail() }
+    XCTAssertEqual(s.tepThieuQuyen, true)
+    XCTAssertTrue(fake.log.contains { $0.contains("Truy cập toàn bộ ổ đĩa") })
   }
 
   func testIPCXinTepGuiKieuTepVaTheoDoi() async throws {

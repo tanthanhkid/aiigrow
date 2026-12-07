@@ -31,12 +31,27 @@ public enum XinThem {
     return k
   }
 
-  /// #1020: một tệp Con chọn (NSOpenPanel / dán file:) ⇒ TepChon; đuôi khác .html/.htm, URL sai hợp đồng, quá lớn ⇒ nil. `noiDung` = nội dung đã đọc.
+  /// #1020: một tệp Con chọn (NSOpenPanel / dán file:) ⇒ TepChon; đuôi khác .html/.htm, URL sai hợp đồng, ổ ngoài, quá lớn ⇒ nil. `noiDung` = nội dung đã đọc.
   public static func tepChon(duongDan: String, noiDung: Data) -> TepChon? {
     let muc = TepTrenMay.muc(duongDan: duongDan)
-    guard let p = TepTrenMay.duongDan(muc: muc), noiDung.count <= TepTrenMay.toiDaByte else { return nil }
+    guard let p = TepTrenMay.duongDan(muc: muc), TepTrenMay.laOMayNay(p), noiDung.count <= TepTrenMay.toiDaByte else { return nil }
     return TepChon(duongDan: p, muc: muc, ten: (p as NSString).lastPathComponent, sha256: TepTrenMay.bam(noiDung))
   }
+
+  /// Vì sao một tệp chưa xin được (trước khi đọc nội dung) — câu cho Con; nil = đọc tiếp được.
+  /// `laTepThuong` / `coByte`: thuộc tính tệp (nil = không đọc được thuộc tính / không có tệp).
+  public static func lyDoTepSai(duongDan: String, laTepThuong: Bool?, coByte: Int?) -> String? {
+    guard let thuong = laTepThuong, let co = coByte else { return cauTepKhongCo }
+    guard TepTrenMay.duongDan(muc: TepTrenMay.muc(duongDan: duongDan)) != nil else { return cauTepSai }
+    guard TepTrenMay.laOMayNay(duongDan) else { return cauTepONgoai }
+    guard thuong else { return cauTepKhongDoc }
+    guard co <= TepTrenMay.toiDaByte else { return cauTepLon }
+    return nil
+  }
+  public static let cauTepKhongCo = "Không thấy tệp này trên máy. Con bấm «Chọn tệp…» để chọn lại nhé."
+  public static let cauTepONgoai = "Tệp ở ổ ngoài hoặc ổ mạng. Con chép tệp vào máy (vd Tải về) rồi chọn lại nhé."
+  public static let cauTepKhongDoc = "Không đọc được tệp này. Con chọn tệp khác nhé."
+  public static let cauTepLon = "Tệp lớn quá (hơn 20 MB). Con nhờ Ba Mẹ mở giúp nhé."
 
   /// #1020: Con dán «file:…» vào thẻ «Trang web» ⇒ đường dẫn tệp (để chọn sẵn ở thẻ tệp); không phải file: ⇒ nil.
   /// Không kiểm đuôi ở đây — thẻ tệp nói rõ khi không phải .html/.htm.

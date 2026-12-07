@@ -36,6 +36,9 @@ final class HeThongGia: HeThong, @unchecked Sendable {
   func tienTrinh(cuaUid uid: UInt32) -> [TienTrinh] { tienTrinhTheoUid[uid] ?? [] }
   func conSong(pid: Int32) -> Bool { conSongPid.contains(pid) }
   func docTep(_ duongDan: String) -> Data? { tep[duongDan] }
+  /// #1020: đường dẫn macOS (TCC) chặn đọc.
+  @Khoa var chanQuyen: Set<String> = []
+  func thieuQuyenDoc(_ duongDan: String) -> Bool { chanQuyen.contains(duongDan) }
   func uid(cuaTaiKhoan ten: String) -> UInt32? { uidTheoTen[ten] }
   func taiKhoan(cuaUid uid: UInt32) -> String? { uidTheoTen.first(where: { $0.value == uid })?.key }
   func laAdmin(uid: UInt32) -> Bool { uid == 0 || (taiKhoan(cuaUid: uid).map { admin.contains($0) } ?? false) }

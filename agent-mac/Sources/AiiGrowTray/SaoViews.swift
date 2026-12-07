@@ -216,6 +216,8 @@ struct AppKetQuaView: View {
   var mo: () -> Void = {}
   var nhanBaMe: () -> Void = {}
   var veHomNay: () -> Void = {}
+  /// #1020: dịch vụ AiiGrow chưa đọc được tệp (macOS chặn) ⇒ nhắc Ba Mẹ bật quyền.
+  var tepThieuQuyen = false
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       let nguoi = y.tenNguoiDuyet ?? "Ba Mẹ"
@@ -224,6 +226,10 @@ struct AppKetQuaView: View {
       if y.loai == "mo_tep" && y.trangThai == "duyet" {             // #1020: tệp không trừ sao, chỉ mở đúng tệp đã xin
         DauTraLoi(icon: "party_popper", tieu: "\(nguoi) đã cho mở tệp \(ten)!",
                   phu: "Chỉ mở đúng tệp này · tệp bị sửa hoặc thay thì phải xin lại", nguoi: nguoi, loiNhan: y.loiNhan)
+        if tepThieuQuyen {
+          Chu("Máy chưa cho AiiGrow đọc thư mục chứa tệp. Nhờ Ba Mẹ mở Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Truy cập toàn bộ ổ đĩa, bật AiiGrow.",
+              co: 13, dam: .medium, mau: ClayMau.loi, dong: 4)
+        }
         Button("Mở tệp \(ten)", action: mo).buttonStyle(NutClayStyle(kieu: .ngoc))
       } else if y.loai == "mo_tep" {
         DauTraLoi(icon: "speech_balloon", tieu: "Ba Mẹ chưa cho mở tệp \(ten)", phu: "Con xin lại sau được nhé", nguoi: nguoi, loiNhan: y.loiNhan, tot: false)

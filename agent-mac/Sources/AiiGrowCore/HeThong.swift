@@ -35,6 +35,8 @@ public protocol HeThong: AnyObject {
   /// #1020: sha256 (hex chữ thường) nội dung một TỆP THƯỜNG ≤ `toiDaByte` — không theo symlink, không mở FIFO / thiết bị (không treo daemon);
   /// không phải tệp thường / quá lớn / không đọc được ⇒ nil.
   func bamTep(_ duongDan: String, toiDaByte: Int) -> String?
+  /// #1020: mở tệp bị macOS từ chối vì quyền riêng tư (TCC — EPERM, kể cả với root khi thiếu «Truy cập toàn bộ ổ đĩa»).
+  func thieuQuyenDoc(_ duongDan: String) -> Bool
   /// .app có chữ ký hợp lệ (cả tài nguyên trong gói) bởi chứng chỉ Developer ID do Apple cấp cho đúng Team ID `team` không.
   func kyBoiTeam(_ duongDanApp: String, team: String) -> Bool
   /// Bundle id app tiền cảnh của phiên đồ hoạ của uid — daemon TỰ kiểm, không tin tray báo. nil = không xác định được.
@@ -72,6 +74,7 @@ public extension HeThong {
     guard let d = docTep(duongDan), d.count <= toiDaByte else { return nil }
     return TepTrenMay.bam(d)
   }
+  func thieuQuyenDoc(_ duongDan: String) -> Bool { false }
 }
 
 /// Bọc một HeThong thật: mọi phần ĐỌC chạy thật, mọi TÁC ĐỘNG chỉ in «[thử] sẽ …».
@@ -94,6 +97,7 @@ public final class HeThongThu: HeThong {
   public func lietKeThuMuc(_ duongDan: String) -> [String] { that.lietKeThuMuc(duongDan) }
   public func thuocTinhTep(_ duongDan: String) -> ThuocTinhTep? { that.thuocTinhTep(duongDan) }
   public func bamTep(_ duongDan: String, toiDaByte: Int) -> String? { that.bamTep(duongDan, toiDaByte: toiDaByte) }
+  public func thieuQuyenDoc(_ duongDan: String) -> Bool { that.thieuQuyenDoc(duongDan) }
   public func kyBoiTeam(_ duongDanApp: String, team: String) -> Bool { that.kyBoiTeam(duongDanApp, team: team) }
   public func appTienCanh(cuaUid uid: UInt32) -> String? { that.appTienCanh(cuaUid: uid) }
 

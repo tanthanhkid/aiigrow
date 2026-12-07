@@ -33,6 +33,8 @@ struct XinMoView: View {
   @State private var tep: XinThem.TepChon?
   @State private var tepNhac = ""
   @State private var dangDocTep = false
+  /// Lần đọc tệp mới nhất — kết quả lần cũ về sau không ghi đè tệp vừa chọn / vừa dán.
+  @State private var luotDocTep = 0
   /// Bơm sẵn tệp đã chọn (chụp duyệt).
   var tepSan: XinThem.TepChon? = nil
   private var phut: Int? { tray.tt?.moHet == true ? nil : (tray.tt?.phutSao ?? tray.tt?.soSao?.phutCon) }
@@ -183,17 +185,22 @@ struct XinMoView: View {
   /// Đọc + băm ngoài luồng chính (tệp lớn không đơ cửa sổ); không phải .html/.htm / quá lớn / không đọc được ⇒ câu nhắc, bỏ tệp cũ.
   private func docTep(_ p: String, nhac: String) {
     dangDocTep = true
+    luotDocTep += 1
+    let luot = luotDocTep
     Task {
-      let kq: XinThem.TepChon? = await Task.detached(priority: .userInitiated) {
+      let (kq, loi): (XinThem.TepChon?, String?) = await Task.detached(priority: .userInitiated) {
         let fm = FileManager.default
-        guard let a = try? fm.attributesOfItem(atPath: p), (a[.type] as? FileAttributeType) == .typeRegular,
-              let co = a[.size] as? NSNumber, co.intValue <= TepTrenMay.toiDaByte,
-              let d = fm.contents(atPath: p) else { return nil }
-        return XinThem.tepChon(duongDan: p, noiDung: d)
+        let a = try? fm.attributesOfItem(atPath: p)
+        if let l = XinThem.lyDoTepSai(duongDan: p, laTepThuong: a.map { ($0[.type] as? FileAttributeType) == .typeRegular },
+                                      coByte: (a?[.size] as? NSNumber)?.intValue) { return (nil, l) }
+        guard let d = fm.contents(atPath: p) else { return (nil, XinThem.cauTepKhongDoc) }
+        guard let t = XinThem.tepChon(duongDan: p, noiDung: d) else { return (nil, XinThem.cauTepSai) }
+        return (t, nil)
       }.value
+      guard luot == luotDocTep else { return }            // đã có lần chọn / dán mới hơn
       dangDocTep = false
       tep = kq
-      tepNhac = kq == nil ? XinThem.cauTepSai : nhac
+      tepNhac = loi ?? nhac
     }
   }
 

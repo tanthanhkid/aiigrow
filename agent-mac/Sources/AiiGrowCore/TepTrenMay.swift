@@ -38,17 +38,38 @@ public enum TepTrenMay {
   /// không `%2F` / `%5C` / `%00` (một tên tệp chứa «/» làm lệch thư mục khi kiểm kẽ tiền tố) · đuôi .html / .htm (không phân biệt hoa thường).
   public static func duongDan(muc: String) -> String? {
     guard !muc.isEmpty, muc.count <= toiDaKyTu, muc.hasPrefix("file:///") else { return nil }
-    guard !muc.contains(".."), !muc.contains("?"), !muc.contains("#"), !muc.contains("*") else { return nil }
+    guard !muc.contains("?"), !muc.contains("#"), !muc.contains("*") else { return nil }
     guard !muc.unicodeScalars.contains(where: { CharacterSet.whitespacesAndNewlines.contains($0) || CharacterSet.controlCharacters.contains($0) }) else { return nil }
     let thuong = muc.lowercased()
     guard !thuong.contains("%2f"), !thuong.contains("%5c"), !thuong.contains("%00") else { return nil }
     guard let u = URL(string: muc), u.isFileURL, u.host == nil || u.host == "" else { return nil }
     let p = u.path
-    guard p.hasPrefix("/"), !p.hasSuffix("/"), !p.contains(".."), !p.contains("//") else { return nil }
+    // `..` / `.` chỉ cấm khi là CẢ một khúc đường dẫn (như máy chủ tep-may.ts) — «bai..html», «Toán... lớp 3» vẫn nhận.
+    let tho = muc.dropFirst("file://".count).split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+    guard p.hasPrefix("/"), !p.hasSuffix("/"), !p.contains("//"),
+          !(tho + p.split(separator: "/", omittingEmptySubsequences: false).map(String.init)).contains(where: { $0 == ".." || $0 == "." }) else { return nil }
     guard duoiHopLe.contains((p as NSString).pathExtension.lowercased()) else { return nil }
     let ten = (p as NSString).lastPathComponent
     guard !ten.isEmpty, ten != "." else { return nil }
     return p
+  }
+
+  /// Chỉ tệp trên ổ của máy này: ổ mạng / ổ gắn ngoài (/Volumes, /Network, /net, autofs) có thể treo open() / liệt kê thư mục hàng phút
+  /// trong vòng áp của daemon ⇒ không nhận (Mac — chặt hơn hợp đồng chung).
+  public static func laOMayNay(_ p: String) -> Bool {
+    !["/Volumes/", "/Network/", "/net/", "/System/Volumes/Data/Volumes/"].contains { p.hasPrefix($0) }
+  }
+
+  /// Các dạng URL của CÙNG một tệp mà Chromium có thể dựng: chuỗi máy chủ gửi + đường dẫn dạng NFC / NFD (Finder / Launch Services đưa NFD,
+  /// gõ tay thường NFC — APFS coi là một tệp) × `;` để nguyên / `%3B` (Chromium FilePathToFileURL mã hoá `;`). Bộ lọc so theo byte nên thêm đủ.
+  public static func bienThe(_ url: String) -> [String] {
+    guard let p = duongDan(muc: url) else { return [] }
+    var kq: [String] = [url], thay: Set<String> = [url]
+    for d in [p.precomposedStringWithCanonicalMapping, p.decomposedStringWithCanonicalMapping] {
+      let m = muc(duongDan: d)
+      for v in [m, m.replacingOccurrences(of: ";", with: "%3B")] where duongDan(muc: v) != nil && thay.insert(v).inserted { kq.append(v) }
+    }
+    return kq
   }
 
   /// Băm sha256 hex chữ thường.
@@ -70,24 +91,35 @@ public enum TepTrenMay {
     return dsTen.contains { let m = khoaSo($0); return m != k && m.hasPrefix(k) }
   }
 
-  /// URL được thêm vào URLAllowlist lượt này. Mỗi mục: `muc` hợp lệ + băm hợp lệ + `bamTep` (đọc tệp thường, không theo symlink) khớp +
-  /// thư mục liệt kê được và có chính tệp đó + không có mục nào trùng tiền tố (kẽ Chromium). URL đưa vào đúng như máy chủ gửi.
-  /// `lyDo` (tuỳ chọn) nhận câu vì sao một mục không được thêm — để ghi log.
+  public static let lyDoKhongDoc = "không đọc được tệp"
+
+  /// URL được thêm vào URLAllowlist lượt này. Mỗi mục: `muc` hợp lệ + ổ máy này + băm hợp lệ + `bamTep` (đọc tệp thường, không theo symlink) khớp +
+  /// thư mục liệt kê được và có chính tệp đó + không có mục nào trùng tiền tố (kẽ Chromium) — trừ mục cũng là tệp Ba Mẹ đã cho và băm khớp lượt
+  /// này (mở lọt sang đó cũng là tệp được phép). Mỗi tệp đạt ⇒ mọi dạng URL của nó (bienThe). `lyDo` nhận câu vì sao một mục không được thêm.
   public static func urlDuocMo(_ ds: [TepChoPhep], bamTep: (String) -> String?, lietKe: (String) -> [String],
                                lyDo: ((String, String) -> Void)? = nil) -> [String] {
-    var kq: [String] = [], thay = Set<String>()
-    var dsThuMuc: [String: [String]] = [:]
+    // Lượt 1: băm.
+    var dat: [(url: String, p: String)] = [], thay = Set<String>()
     for t in ds.prefix(toiDaMuc) {
       guard let p = duongDan(muc: t.url), let can = bamChuan(t.sha256) else { lyDo?(t.url, "mục sai dạng"); continue }
-      guard !thay.contains(t.url) else { continue }
-      guard let co = bamTep(p) else { lyDo?(t.url, "không đọc được tệp"); continue }
+      guard laOMayNay(p) else { lyDo?(t.url, "tệp không ở ổ của máy này"); continue }
+      guard thay.insert(t.url).inserted else { continue }
+      guard let co = bamTep(p) else { lyDo?(t.url, lyDoKhongDoc); continue }
       guard co == can else { lyDo?(t.url, "băm không khớp (tệp đã đổi)"); continue }
+      dat.append((t.url, p))
+    }
+    // Lượt 2: kẽ tiền tố.
+    let datTheoThuMuc = Dictionary(grouping: dat, by: { ($0.p as NSString).deletingLastPathComponent })
+      .mapValues { Set($0.map { khoaSo(($0.p as NSString).lastPathComponent) }) }
+    var dsThuMuc: [String: [String]] = [:], kq: [String] = [], daCo = Set<String>()
+    for (url, p) in dat {
       let thuMuc = (p as NSString).deletingLastPathComponent, ten = (p as NSString).lastPathComponent
       let dsTen = dsThuMuc[thuMuc] ?? lietKe(thuMuc)
       dsThuMuc[thuMuc] = dsTen
-      guard dsTen.contains(where: { khoaSo($0) == khoaSo(ten) }) else { lyDo?(t.url, "không liệt kê được thư mục"); continue }
-      guard !coKeTienTo(ten: ten, dsTen: dsTen) else { lyDo?(t.url, "có mục cùng tiền tố tên trong thư mục"); continue }
-      thay.insert(t.url); kq.append(t.url)
+      guard dsTen.contains(where: { khoaSo($0) == khoaSo(ten) }) else { lyDo?(url, "không liệt kê được thư mục"); continue }
+      let duocCho = datTheoThuMuc[thuMuc] ?? []
+      guard !coKeTienTo(ten: ten, dsTen: dsTen.filter { !duocCho.contains(khoaSo($0)) }) else { lyDo?(url, "có mục cùng tiền tố tên trong thư mục"); continue }
+      for v in bienThe(url) where daCo.insert(v).inserted { kq.append(v) }
     }
     return kq
   }

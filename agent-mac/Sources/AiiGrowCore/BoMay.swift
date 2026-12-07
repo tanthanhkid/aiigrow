@@ -586,14 +586,20 @@ public actor BoMay {
   /// #1020: tệp trên máy Ba Mẹ đã cho — kiểm lại băm + kẽ tiền tố MỖI vòng áp (TepTrenMay.urlDuocMo); chỉ ở «chỉ cho phép».
   /// Lý do không thêm chỉ ghi log khi đổi (không ghi mỗi 5 giây).
   private var lyDoTepDaGhi: [String: String] = [:]
+  /// Có tệp đã cho mà macOS chặn daemon đọc (TCC) — TrangThai.tepThieuQuyen.
+  private var tepThieuQuyen = false
   private func tepDuocMo(_ web: ChinhSachWeb?) -> [String] {
-    guard let web, web.cheDo == ChinhSachWeb.chiChoPhep, !web.tep.isEmpty else { lyDoTepDaGhi = [:]; return [] }
+    guard let web, web.cheDo == ChinhSachWeb.chiChoPhep, !web.tep.isEmpty else { lyDoTepDaGhi = [:]; tepThieuQuyen = false; return [] }
     let ht = heThong
     var lyDo: [String: String] = [:]
     let ds = TepTrenMay.urlDuocMo(web.tep, bamTep: { ht.bamTep($0, toiDaByte: TepTrenMay.toiDaByte) }, lietKe: { ht.lietKeThuMuc($0) },
                                   lyDo: { lyDo[$0] = $1 })
+    var thieu = false
+    for (u, l) in lyDo where l == TepTrenMay.lyDoKhongDoc {
+      if let p = TepTrenMay.duongDan(muc: u), ht.thieuQuyenDoc(p) { lyDo[u] = "macOS chặn đọc — Ba Mẹ cần bật «Truy cập toàn bộ ổ đĩa» cho AiiGrow"; thieu = true }
+    }
     for (u, l) in lyDo where lyDoTepDaGhi[u] != l { heThong.ghiLog("Tệp trên máy chưa mở được \(u): \(l)") }
-    lyDoTepDaGhi = lyDo
+    lyDoTepDaGhi = lyDo; tepThieuQuyen = thieu
     return ds
   }
 
@@ -1190,6 +1196,7 @@ public actor BoMay {
       theoDoi[i].trangThai = tt; theoDoi[i].ketQua = kq.ketQua; theoDoi[i].nhom = kq.nhom
       theoDoi[i].tenNguoiDuyet = kq.tenNguoiDuyet; theoDoi[i].loiNhan = kq.loiNhan; theoDoi[i].moTamPhut = kq.moTamPhut
       theoDoi[i].luc = now                                     // giữ 30 phút kể từ lúc biết kết quả
+      if tt == "duyet" { dongBoSom() }                          // Policy lượt này có thể chưa mang mục vừa duyệt (web.tep / web.cho) ⇒ lấy ngay
       if let m = kq.muc, !m.isEmpty, theoDoi[i].muc == nil { theoDoi[i].muc = m }
     }
   }
@@ -1670,6 +1677,7 @@ public actor BoMay {
         tt.dangTinhPhut = appDangTinh
       }
       tt.yeuCauCho = theoDoi
+      if tepThieuQuyen { tt.tepThieuQuyen = true }
       if moTamDangMo() { tt.moOfflineDen = cauHinh.moTamOffline?.moDen }
       tt.nhapMaOffline = p.flatMap { pp in hl.map { choNhapMaOffline(pp, $0) } } ?? false
       let homNay = DemPhut.ngay(dongHo()), be = beDangDung()

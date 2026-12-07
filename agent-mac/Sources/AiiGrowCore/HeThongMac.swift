@@ -143,6 +143,12 @@ public final class HeThongMac: HeThong {
     return b
   }
 
+  public func thieuQuyenDoc(_ duongDan: String) -> Bool {
+    let fd = open(duongDan, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+    if fd >= 0 { close(fd); return false }
+    return errno == EPERM
+  }
+
   public func thuocTinhTep(_ duongDan: String) -> ThuocTinhTep? {
     var st = stat()
     guard lstat(duongDan, &st) == 0 else { return nil }
