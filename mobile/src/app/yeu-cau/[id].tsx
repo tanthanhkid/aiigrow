@@ -6,7 +6,7 @@
 //    đã trả lời ⇒ chỉ báo «Lời xin này đã được trả lời»
 // Xử lý xong ⇒ /yeu-cau/xong (lib/hom-nay-xin › denXong).
 //  • #1028: loại lời xin bản app này chưa biết (máy chủ / máy Con mới hơn app — vd «mo_tep» trên APK cũ) ⇒ KHÔNG để mỗi «Không cho»: báo «Bản app này chưa trả
-//    lời được lời xin này» + «Trả lời trên web» (mở /yeu-cau-web/:id trên aiigrow.aiilab.vn — web luôn là bản mới nhất) | «Không cho».
+//    lời được lời xin này» + «Trả lời trên web» (mở /yeu-cau/:id trên aiigrow.aiilab.vn — web luôn là bản mới nhất, tự chuyển đúng màn) | «Không cho».
 import { useState } from "react";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { Linking, Platform, View } from "react-native";
@@ -54,8 +54,10 @@ export default function XuLyYeuCau() {
   const nutDay = daXuLy ? <Nut chu="Quay lại" rong bam={() => router.back()} /> : chuaBiet ? (
     <>
       <BaoLoi loi={loiLam} />
-      {Platform.OS === "web" ? null : <Nut chu="Trả lời trên web" rong ic="web" bam={() => { Linking.openURL(`${GOC}/yeu-cau-web/${y.id}`).catch(() => {}); }} />}
-      <Nut chu="Không cho" loai="huy" rong bam={khong} />
+      {Platform.OS === "web" ? null : <Nut chu="Trả lời trên web" rong ic="web" dangChay={dangChay} bam={() => lam(async () => {
+        try { await Linking.openURL(`${GOC}/yeu-cau/${y.id}`); } catch { throw new Error(`Không mở được trình duyệt. Mở ${GOC}/yeu-cau/${y.id} để trả lời.`); }
+      })} />}
+      <Nut chu="Không cho" loai="huy" rong dangChay={dangChay} bam={khong} />
     </>
   ) : vay ? (
     <>
