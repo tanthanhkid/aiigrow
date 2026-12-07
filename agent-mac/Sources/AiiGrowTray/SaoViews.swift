@@ -218,7 +218,10 @@ struct AppKetQuaView: View {
   var veHomNay: () -> Void = {}
   /// #1020: trạng thái daemon SỐNG (tệp nào macOS chặn daemon đọc) — cửa sổ mở trước khi daemon kịp thử đọc vẫn tự hiện nhắc khi có.
   @ObservedObject var tray: TrayModel = TrayModel()
-  private var tepThieuQuyen: Bool { y.muc.map { m in tray.tt?.tepThieuQuyen?.contains(m) ?? false } ?? false }
+  private var tepThieuQuyen: Bool {
+    guard let m = y.muc, let p = TepTrenMay.duongDan(muc: m) else { return false }
+    return (tray.tt?.tepThieuQuyen ?? []).contains { u in TepTrenMay.duongDan(muc: u).map { TepTrenMay.cungTep($0, p) } ?? false }   // so theo đường dẫn
+  }
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       let nguoi = y.tenNguoiDuyet ?? "Ba Mẹ"

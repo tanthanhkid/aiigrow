@@ -67,6 +67,34 @@ final class TepTrenMayTests: XCTestCase {
     XCTAssertEqual(TepTrenMay.bienThe(url("a.html")), [url("a.html")])
   }
 
+  func testRound3BackslashSymlinkFragmentChuaBamKip() {
+    XCTAssertNil(TepTrenMay.duongDan(muc: "file:///Users/con/x\\..\\y.html"), "\\ thô: Chromium coi là phân cách ⇒ cấm")
+    // symlink trỏ sang ổ mạng / ổ ngoài ⇒ không mở, không đụng ổ đích
+    let lk = ["/Users/con/d": "/Volumes/NAS", "/Users/con/e": "../con/Downloads", "/Users/con/f": "../../Volumes/USB"]
+    XCTAssertNil(TepTrenMay.duongThat("/Users/con/d/a.html", docLienKet: { p in
+      XCTAssertFalse(p.hasPrefix("/Volumes"), "không readlink trong ổ ngoài"); return lk[p] }))
+    XCTAssertNil(TepTrenMay.duongThat("/Users/con/f/a.html", docLienKet: { lk[$0] }))
+    XCTAssertEqual(TepTrenMay.duongThat("/Users/con/e/a.html", docLienKet: { lk[$0] }), "/Users/con/Downloads/a.html")
+    XCTAssertEqual(TepTrenMay.urlDuocMo([TepChoPhep(url: "file:///Users/con/d/a.html", sha256: bamDung)], bamTep: { _ in self.bamDung },
+                                        lietKe: { _ in ["a.html"] }, duongThat: { TepTrenMay.duongThat($0, docLienKet: { lk[$0] }) }), [])
+    // chưa băm kịp (trần đọc) ⇒ giữ quyết định lượt trước, không gỡ
+    let u = url("a.html"), ds = [TepChoPhep(url: u, sha256: bamDung)]
+    XCTAssertEqual(TepTrenMay.urlDuocMo(ds, bamTep: { _ in TepTrenMay.deVongSau }, lietKe: { _ in ["a.html"] }, truoc: [u]), [u])
+    XCTAssertEqual(TepTrenMay.urlDuocMo(ds, bamTep: { _ in TepTrenMay.deVongSau }, lietKe: { _ in ["a.html"] }, truoc: []), [])
+    // dán từ thanh địa chỉ có #phan / ?x
+    XCTAssertEqual(XinThem.duongDanDan("file:///Users/con/Downloads/bai.html#phan2"), "/Users/con/Downloads/bai.html")
+    XCTAssertEqual(XinThem.duongDanDan("file:///Users/con/Downloads/bai.html?x=1"), "/Users/con/Downloads/bai.html")
+    // tên nhiều ký tự hai dạng: có dạng để nguyên từng ký tự
+    let nhieu = TepTrenMay.bienThe(TepTrenMay.muc(duongDan: "/Users/con/a[1];^|{}.html"))
+    XCTAssertTrue(nhieu.contains { $0.contains("|") }); XCTAssertTrue(nhieu.contains { $0.contains("%7C") })
+    // trần 900: tệp vào trọn bộ dạng hoặc không vào; tên miền Ba Mẹ không bị cắt
+    let mien = (0..<895).map { "m\($0).vn" }
+    let w = ChinhSachWeb(cheDo: ChinhSachWeb.chiChoPhep, cho: mien)
+    let (_, cho) = ChinhSachTrinhDuyet.lap(w, mayChuHost: nil, tepDuoc: TepTrenMay.bienThe(TepTrenMay.muc(duongDan: "/Users/con/bài;[x].html")))
+    XCTAssertTrue(mien.allSatisfy(cho.contains), "không cắt tên miền Ba Mẹ")
+    XCTAssertFalse(cho.contains { $0.hasPrefix("file://") }, "không đủ chỗ cho trọn bộ dạng ⇒ bỏ cả tệp")
+  }
+
   func testLyDoTepSaiChoCon() {
     XCTAssertEqual(XinThem.lyDoTepSai(duongDan: "/Users/be/a.html", laTepThuong: true, coByte: 30_000_000), XinThem.cauTepLon)
     XCTAssertEqual(XinThem.lyDoTepSai(duongDan: "/Users/be/a.pdf", laTepThuong: true, coByte: 10), XinThem.cauTepSai)
@@ -249,6 +277,10 @@ final class TepTrenMayTests: XCTestCase {
     let b = try dungBoMay(fake, dongHo: dongHo, tm: tm, api: api)
     _ = await b.motVong()
     let u = url("gemini-code-1.html")
+    guard case .loi("tep_sai", _) = await b.xuLyIPC(.xinMo(muc: u, loai: "tep", loiNhan: nil, ten: nil, sha256: bamDung), uidGoi: 501) else {
+      return XCTFail("daemon không đọc được mà không phải do TCC ⇒ không gửi băm khay")
+    }
+    fake.chanQuyen = [thuMuc + "/gemini-code-1.html"]              // TCC chặn ⇒ dùng băm khay
     guard case .ok = await b.xuLyIPC(.xinMo(muc: u, loai: "tep", loiNhan: " bài cô giao ", ten: "gemini-code-1.html", sha256: bamDung.uppercased()), uidGoi: 501)
     else { return XCTFail() }
     XCTAssertEqual(api.lanXinTep.first?.muc, u); XCTAssertEqual(api.lanXinTep.first?.ten, "gemini-code-1.html")

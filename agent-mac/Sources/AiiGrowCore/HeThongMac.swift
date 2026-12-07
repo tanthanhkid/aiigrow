@@ -136,7 +136,7 @@ public final class HeThongMac: HeThong {
     // Trần đọc mới 64 MB mỗi 5 giây: lần áp đầu (đệm trống) với nhiều tệp lớn không giữ actor hàng chục giây — tệp còn lại băm ở các vòng sau.
     let bayGio = ProcessInfo.processInfo.systemUptime
     if bayGio - cuaSoDoc.batDau > 5 { cuaSoDoc = (bayGio, 0) }
-    guard cuaSoDoc.byte + Int(st.st_size) <= 64 * 1024 * 1024 || cuaSoDoc.byte == 0 else { khoaBam.unlock(); return nil }
+    guard cuaSoDoc.byte + Int(st.st_size) <= 64 * 1024 * 1024 || cuaSoDoc.byte == 0 else { khoaBam.unlock(); return TepTrenMay.deVongSau }
     cuaSoDoc.byte += Int(st.st_size)
     khoaBam.unlock()
     let h = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
@@ -148,6 +148,8 @@ public final class HeThongMac: HeThong {
     khoaBam.unlock()
     return b
   }
+
+  public func docLienKet(_ duongDan: String) -> String? { try? FileManager.default.destinationOfSymbolicLink(atPath: duongDan) }
 
   public func thieuQuyenDoc(_ duongDan: String) -> Bool {
     let fd = open(duongDan, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)

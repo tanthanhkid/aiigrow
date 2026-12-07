@@ -61,6 +61,7 @@ public enum XinThem {
     var con = String(t.dropFirst("file:".count))
     if con.hasPrefix("//") { con.removeFirst(2) }
     if con.lowercased().hasPrefix("localhost/") { con.removeFirst("localhost".count) }
+    if let cat = con.firstIndex(where: { $0 == "?" || $0 == "#" }) { con = String(con[..<cat]) }   // «bai.html#phan2» chép từ thanh địa chỉ
     let p = con.removingPercentEncoding ?? con                // dán chưa mã hoá («Bao Anh», «bài») vẫn đọc được
     guard p.hasPrefix("/"), !p.hasPrefix("//") else { return nil }
     return p

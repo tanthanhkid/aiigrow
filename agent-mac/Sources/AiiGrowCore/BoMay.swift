@@ -588,12 +588,16 @@ public actor BoMay {
   private var lyDoTepDaGhi: [String: String] = [:]
   /// Có tệp đã cho mà macOS chặn daemon đọc (TCC) — TrangThai.tepThieuQuyen.
   private var tepThieuQuyen: [String] = []
+  /// URL (như máy chủ gửi) đã được mở lượt trước — lượt chưa băm kịp (trần đọc) giữ nguyên.
+  private var tepTruoc = Set<String>()
   private func tepDuocMo(_ web: ChinhSachWeb?) -> [String] {
     guard let web, web.cheDo == ChinhSachWeb.chiChoPhep, !web.tep.isEmpty else { lyDoTepDaGhi = [:]; tepThieuQuyen = []; return [] }
     let ht = heThong
     var lyDo: [String: String] = [:]
     let ds = TepTrenMay.urlDuocMo(web.tep, bamTep: { ht.bamTep($0, toiDaByte: TepTrenMay.toiDaByte) }, lietKe: { ht.lietKeThuMuc($0) },
+                                  duongThat: { TepTrenMay.duongThat($0, docLienKet: ht.docLienKet) }, truoc: tepTruoc,
                                   lyDo: { lyDo[$0] = $1 })
+    tepTruoc = Set(web.tep.map(\.url).filter { u in ds.contains(u) })
     var thieu: [String] = []
     for (u, l) in lyDo where l == TepTrenMay.lyDoKhongDoc {
       if let p = TepTrenMay.duongDan(muc: u), ht.thieuQuyenDoc(p) { lyDo[u] = "macOS chặn đọc — Ba Mẹ cần bật «Truy cập toàn bộ ổ đĩa» cho AiiGrow"; thieu.append(u) }
@@ -691,12 +695,21 @@ public actor BoMay {
             let tenTep = XinThem.tenGon((p as NSString).lastPathComponent) else {
         return .loi(ma: "tep_sai", chu: XinThem.cauTepSai)
       }
-      guard TepTrenMay.laOMayNay(p) else { return .loi(ma: "tep_sai", chu: XinThem.cauTepONgoai) }
-      // Băm do daemon tự tính khi đọc được (không tin khay); macOS (TCC) chặn đọc ⇒ dùng băm khay — lúc áp daemon vẫn băm lại, lệch thì không mở.
-      let bam = heThong.bamTep(p, toiDaByte: TepTrenMay.toiDaByte) ?? bamKhay
+      guard TepTrenMay.laOMayNay(p), TepTrenMay.duongThat(p, docLienKet: heThong.docLienKet) != nil else {
+        return .loi(ma: "tep_sai", chu: XinThem.cauTepONgoai)
+      }
+      // Băm do daemon tự tính khi đọc được (không tin khay); CHỈ khi macOS (TCC) chặn đọc mới dùng băm khay — lúc áp daemon vẫn băm lại.
+      let bam: String
+      switch heThong.bamTep(p, toiDaByte: TepTrenMay.toiDaByte) {
+      case let b? where b != TepTrenMay.deVongSau: bam = b
+      case nil where heThong.thieuQuyenDoc(p): bam = bamKhay
+      case .some: bam = bamKhay                                  // trần đọc lượt này — lúc áp vẫn băm lại
+      case nil: return .loi(ma: "tep_sai", chu: XinThem.cauTepKhongDoc)
+      }
+      let mucChuan = TepTrenMay.muc(duongDan: p)                 // gửi dạng chuẩn (quy tắc Chrome) — khớp được với web.tep máy chủ trả
       let ln = loiNhan.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : String($0.prefix(300)) }
-      let tra = await guiYeuCau { try await self.api.xinTep(muc: muc, ten: tenTep, sha256: bam, lyDo: ln) }
-      if case let .ok(id?) = tra { theoDoiYeuCau(YeuCauDangCho(id: id, loai: "mo_tep", phut: nil, trangThai: "cho", muc: muc, ten: tenTep, luc: dongHo())) }
+      let tra = await guiYeuCau { try await self.api.xinTep(muc: mucChuan, ten: tenTep, sha256: bam, lyDo: ln) }
+      if case let .ok(id?) = tra { theoDoiYeuCau(YeuCauDangCho(id: id, loai: "mo_tep", phut: nil, trangThai: "cho", muc: mucChuan, ten: tenTep, luc: dongHo())) }
       return tra
     case let .xinMo(muc, loai, loiNhan, ten, _):
       // #258: «Xin Ba Mẹ mở» = xin thêm vào danh sách — lời xin trùng trả lại lời xin cũ; lý do không bắt buộc.

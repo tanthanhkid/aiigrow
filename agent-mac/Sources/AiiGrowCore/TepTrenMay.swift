@@ -44,7 +44,8 @@ public enum TepTrenMay {
   /// không `%2F` / `%5C` / `%00` (một tên tệp chứa «/» làm lệch thư mục khi kiểm kẽ tiền tố) · đuôi .html / .htm (không phân biệt hoa thường).
   public static func duongDan(muc: String, toiDa: Int = toiDaKyTu) -> String? {
     guard !muc.isEmpty, muc.count <= toiDa, muc.hasPrefix("file:///") else { return nil }
-    guard !muc.contains("?"), !muc.contains("#"), !muc.contains("*") else { return nil }
+    // `\` thô: Chromium coi là dấu phân cách và tự giải `..` ⇒ mục trỏ sang tệp khác ⇒ cấm (như %5C).
+    guard !muc.contains("?"), !muc.contains("#"), !muc.contains("*"), !muc.contains("\\") else { return nil }
     guard !muc.unicodeScalars.contains(where: { CharacterSet.whitespacesAndNewlines.contains($0) || CharacterSet.controlCharacters.contains($0) }) else { return nil }
     let thuong = muc.lowercased()
     guard !thuong.contains("%2f"), !thuong.contains("%5c"), !thuong.contains("%00") else { return nil }
@@ -82,15 +83,41 @@ public enum TepTrenMay {
   public static func bienThe(_ url: String) -> [String] {
     guard let p = duongDan(muc: url, toiDa: toiDaKyTuBienThe) else { return [] }
     var kq: [String] = [url], thay: Set<String> = [url]
-    let co = Array(Set(p.filter { kyTuHaiDang.contains($0) })).sorted().prefix(3)        // 2^3 tổ hợp × 2 dạng Unicode
+    let co = Array(Set(p.filter { kyTuHaiDang.contains($0) })).sorted()
+    // ≤ 4 ký tự khác nhau ⇒ đủ mọi tổ hợp (16 × 2 dạng Unicode); nhiều hơn (hiếm) ⇒ tất cả để nguyên, tất cả %XX, từng ký tự một để nguyên.
+    let toHop: [Set<Character>] = co.count <= 4
+      ? (0..<(1 << co.count)).map { mask in Set(co.enumerated().filter { mask & (1 << $0.offset) != 0 }.map(\.element)) }
+      : [Set(co), [], Set(co.filter { $0 != ";" })] + co.map { [$0] }
     for d in [p.precomposedStringWithCanonicalMapping, p.decomposedStringWithCanonicalMapping] {
-      for mask in 0..<(1 << co.count) {
-        let nguyen = Set(co.enumerated().filter { mask & (1 << $0.offset) != 0 }.map(\.element))
+      for nguyen in toHop {
         guard let v = maHoa(d, deNguyen: nguyen), duongDan(muc: v, toiDa: toiDaKyTuBienThe) != nil, thay.insert(v).inserted else { continue }
         kq.append(v)
       }
     }
     return kq
+  }
+
+  /// Giải symlink từng khúc của `p` bằng `docLienKet` (readlink — chỉ đọc liên kết, không stat đích), dừng ngay khi chạm ổ ngoài / ổ mạng
+  /// (không đi tiếp vào ổ có thể treo). nil = quá 32 lần giải / đích ở ổ ngoài.
+  public static func duongThat(_ p: String, docLienKet: (String) -> String?) -> String? {
+    var cac = p.split(separator: "/").map(String.init), daGiai = "", i = 0, lan = 0
+    while i < cac.count {
+      if cac[i] == "." { i += 1; continue }
+      if cac[i] == ".." { daGiai = (daGiai as NSString).deletingLastPathComponent; if daGiai == "/" { daGiai = "" }; i += 1; continue }
+      let thu = daGiai + "/" + cac[i]
+      guard laOMayNay(thu + "/") else { return nil }
+      if let dich = docLienKet(thu) {
+        lan += 1
+        guard lan <= 32 else { return nil }
+        let moi = dich.hasPrefix("/") ? dich : daGiai + "/" + dich
+        cac = moi.split(separator: "/").map(String.init) + cac[(i + 1)...]
+        daGiai = ""; i = 0
+        continue
+      }
+      daGiai = thu; i += 1
+    }
+    let kq = (daGiai.isEmpty ? "/" : daGiai as NSString).standardizingPath
+    return laOMayNay(kq) ? kq : nil
   }
 
   /// Băm sha256 hex chữ thường.
@@ -102,6 +129,9 @@ public enum TepTrenMay {
           t.unicodeScalars.allSatisfy({ ("0"..."9").contains($0) || ("a"..."f").contains($0) }) else { return nil }
     return t
   }
+
+  /// Hai đường dẫn là cùng một tệp trên APFS (không phân biệt hoa/thường, dạng Unicode).
+  public static func cungTep(_ a: String, _ b: String) -> Bool { khoaSo(a) == khoaSo(b) }
 
   /// Khoá «cùng một tên» trên APFS (không phân biệt hoa/thường, không phân biệt dạng Unicode): NFD + chữ thường.
   static func khoaSo(_ s: String) -> String { s.decomposedStringWithCanonicalMapping.lowercased() }
@@ -124,15 +154,20 @@ public enum TepTrenMay {
   /// URL được thêm vào URLAllowlist lượt này. Mỗi mục: `muc` hợp lệ + ổ máy này + băm hợp lệ + `bamTep` (đọc tệp thường, không theo symlink) khớp +
   /// thư mục liệt kê được và có chính tệp đó + không có mục nào trùng tiền tố (kẽ Chromium) — trừ mục cũng là tệp Ba Mẹ đã cho và băm khớp lượt
   /// này (mở lọt sang đó cũng là tệp được phép). Mỗi tệp đạt ⇒ mọi dạng URL của nó (bienThe). `lyDo` nhận câu vì sao một mục không được thêm.
+  /// `bamTep` trả `deVongSau` ("") khi chưa băm kịp lượt này (trần đọc) ⇒ giữ nguyên quyết định lượt trước (`truoc`), không ghi lý do.
+  /// `duongThat` (đường dẫn sau khi giải symlink, không đụng ổ đích; nil = không giải được) — đích ở ổ ngoài / ổ mạng ⇒ không mở.
+  public static let deVongSau = ""
   public static func urlDuocMo(_ ds: [TepChoPhep], bamTep: (String) -> String?, lietKe: (String) -> [String],
+                               duongThat: (String) -> String? = { $0 }, truoc: Set<String> = [],
                                lyDo: ((String, String) -> Void)? = nil) -> [String] {
     // Lượt 1: băm.
     var dat: [(url: String, p: String)] = [], thay = Set<String>()
     for t in ds.prefix(toiDaMuc) {
       guard let p = duongDan(muc: t.url), let can = bamChuan(t.sha256) else { lyDo?(t.url, "mục sai dạng"); continue }
-      guard laOMayNay(p) else { lyDo?(t.url, "tệp không ở ổ của máy này"); continue }
+      guard laOMayNay(p), let that = duongThat(p), laOMayNay(that) else { lyDo?(t.url, "tệp không ở ổ của máy này"); continue }
       guard thay.insert(t.url).inserted else { continue }
       guard let co = bamTep(p) else { lyDo?(t.url, lyDoKhongDoc); continue }
+      if co == deVongSau { if truoc.contains(t.url) { dat.append((t.url, p)) }; continue }
       guard co == can else { lyDo?(t.url, "băm không khớp (tệp đã đổi)"); continue }
       dat.append((t.url, p))
     }

@@ -103,7 +103,17 @@ public enum ChinhSachTrinhDuyet {
     chan += p.chan
     cho += p.cho
     // Tệp SAU danh sách của Ba Mẹ: chạm trần 900 mục thì cắt tệp, không cắt tên miền Ba Mẹ đã cho.
-    if p.cheDo == ChinhSachWeb.chiChoPhep { cho += tepDuoc.filter { TepTrenMay.duongDan(muc: $0, toiDa: TepTrenMay.toiDaKyTuBienThe) != nil } }
+    if p.cheDo == ChinhSachWeb.chiChoPhep {
+      // Mỗi tệp thêm TRỌN các dạng URL của nó hoặc không thêm (không để còn NFC mất NFD); hết chỗ ⇒ bỏ cả tệp.
+      var nhom: [(khoa: String, ds: [String])] = []
+      for u in tepDuoc {
+        guard let p = TepTrenMay.duongDan(muc: u, toiDa: TepTrenMay.toiDaKyTuBienThe) else { continue }
+        let k = TepTrenMay.khoaSo(p)
+        if let i = nhom.firstIndex(where: { $0.khoa == k }) { nhom[i].ds.append(u) } else { nhom.append((k, [u])) }
+      }
+      var conCho = tranMuc - Set(cho).count
+      for g in nhom where g.ds.count <= conCho { cho += g.ds; conCho -= g.ds.count }
+    }
     func duyNhat(_ a: [String]) -> [String] { var s = Set<String>(); return Array(a.filter { s.insert($0).inserted }.prefix(tranMuc)) }
     return (duyNhat(chan), duyNhat(cho))
   }
