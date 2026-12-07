@@ -1,5 +1,5 @@
 // Thanh điều hướng Ba Mẹ (thiết kế chốt 14/11 — N1; bàn 17/11 them-e91jg28j@v13 đổi «Nhiệm vụ» ⇒ «Việc & quà»): năm mục — Hôm nay · Việc & quà · App & web (icon khiên, bm-ung-dung — #262; route giữ tên «chan») · Báo cáo · Cả nhà. «Chờ duyệt» vẫn là route trong nhóm
-// tab (/cho-duyet, mở từ Thông báo / Hôm nay) nhưng không có nút trên thanh; số đỏ ở Việc & quà = nhiệm vụ + quà đang chờ, ở Hôm nay = lời xin của mọi Con.
+// tab (/cho-duyet, mở từ Thông báo / Hôm nay) nhưng không có nút trên thanh; số đỏ ở Việc & quà = bài nộp + quà chờ trao, ở Hôm nay = mọi việc cần Ba Mẹ của cả nhà (= chuông, #1035).
 import { BONG } from "@/lib/clay";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Animated as RNAnimated, Platform, Text, View, useWindowDimensions } from "react-native";
@@ -9,6 +9,7 @@ import type { BottomTabBarProps } from "expo-router/tabs";
 import { bm } from "@/lib/api";
 import { F, IconNet, M, NhanMen, napTruoc, type TenIcon } from "@/lib/ui";
 import { KHOA_CA_NHA, napCaNha } from "@/lib/ca-nha";
+import { type SoCanBaMe } from "@/lib/s3";
 import { KHOA_NV_TAB, napNvTab } from "@/lib/nv-tab";
 import { useBat, useKhiTang } from "@/lib/chuyen-dong";
 import Animated, { useReducedMotion } from "react-native-reanimated";
@@ -61,10 +62,14 @@ function ThanhTab({ state, navigateToTab }: BottomTabBarProps) {
   const dsTab = useMemo(() => ten.split("|"), [ten]);
   useChuyenTab(dsTab, state.index, !!useReducedMotion());
   useEffect(() => {
-    bm.goi<{ nhiemVu: unknown[]; yeuCau: unknown[]; phieu?: unknown[] }>("cho-duyet").then((r) => { setSo(r.nhiemVu.length + (r.phieu?.length ?? 0));  }).catch(() => {});
-    // #727: chấm Hôm nay = số mục «Cần Ba Mẹ để ý» do máy chủ đếm (cùng hàm với chuông; không tính bài nộp — đã có chấm Việc & quà); máy chủ cũ ⇒ số lời xin
-    bm.goi<{ soTab?: number }>("can-de-y").then((r) => (typeof r.soTab === "number" ? setSoXin(r.soTab) : Promise.reject(new Error("cu"))))
-      .catch(() => bm.goi<{ yeuCau: unknown[] }>("cho-duyet").then((r) => setSoXin(r.yeuCau.length)).catch(() => {}));
+    // #1035: MỘT lời gọi, MỘT bộ số máy chủ đếm — chấm Hôm nay = so.tong (= chuông = «Cần trả lời» = Chờ duyệt «Cả nhà»), chấm Việc & quà = so.viecQua
+    // (bài nộp + quà chờ trao). Máy chủ cũ (không có `so`) ⇒ như trước: cho-duyet (nhiệm vụ + quà) và soTab / số lời xin.
+    const cu = () => {
+      bm.goi<{ nhiemVu: unknown[]; yeuCau: unknown[]; phieu?: unknown[] }>("cho-duyet").then((r) => { setSo(r.nhiemVu.length + (r.phieu?.length ?? 0)); }).catch(() => {});
+      bm.goi<{ soTab?: number }>("can-de-y").then((r) => (typeof r.soTab === "number" ? setSoXin(r.soTab) : Promise.reject(new Error("cu"))))
+        .catch(() => bm.goi<{ yeuCau: unknown[] }>("cho-duyet").then((r) => setSoXin(r.yeuCau.length)).catch(() => {}));
+    };
+    bm.goi<{ so?: SoCanBaMe }>("can-de-y").then((r) => { if (!r.so) return cu(); setSo(r.so.viecQua); setSoXin(r.so.tong); }).catch(cu);
   }, [state.index]);       // đổi tab là cập nhật số chờ duyệt
   return (
     <View accessibilityRole="tablist" style={{ flexDirection: "row", backgroundColor: M.the, paddingHorizontal: 4, paddingTop: 6,

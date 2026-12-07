@@ -1,12 +1,13 @@
 // «Cần Ba Mẹ để ý» + số trên chuông + cờ «máy con mất mạng hôm nay» — thiết kế chốt 06/11 (L19; màn them-0xf9hrgn «Thông báo»,
 // them-1mnk3mjz «Hôm nay · máy con mất mạng»). Số trên chuông = ĐÚNG số mục «Cần Ba Mẹ để ý» (không đếm mục «Để biết»).
 // Mục (mỗi mục một dòng, xếp mới trước): máy mất mạng (Con cần mã để mở máy) · Con quên PIN · cảnh báo chưa đọc (chú ý / nghiêm trọng) ·
-// mỗi lời xin của Con một dòng · mỗi bài Con nộp chờ duyệt một dòng (#727) · #508 Con CÀI app mới trên máy (app thấy sau danh sách đầu, chưa xếp — Con chưa mở được) · máy chưa được bảo vệ đủ.
+// mỗi lời xin của Con một dòng · mỗi bài Con nộp chờ duyệt một dòng (#727) · mỗi quà chờ trao một dòng (#1035) · #508 Con CÀI app mới trên máy (app thấy sau danh sách đầu, chưa xếp — Con chưa mở được) · máy chưa được bảo vệ đủ.
 import { one, q } from "./db.ts";
 import { chiTietBaoVe, mucBaoVe, type May } from "./gia-dinh.ts";
 import { gioDiaPhuong } from "./gio.ts";
 import { dsChoYc } from "./yeu-cau.ts";
 import { choDuyet } from "./nhiem-vu.ts";
+import { dsPhieuCho } from "./phan-thuong.ts";
 import { allowlistHieuLuc, dsLuat, laAppAiiGrow, laCongCuHeThong, laTienTrinhNenWindows } from "./luat-app.ts";
 import { tenAppDep } from "./ten-app.ts";
 import { trangThaiApp } from "./app-may.ts";
@@ -38,30 +39,42 @@ async function appMoiCaiMay(fam: string, now = new Date()) {
   return [...theoMay.values()];
 }
 
-type MucCanDeY = { id: string; loai: "mat_mang" | "quen_pin" | "canh_bao" | "con_xin" | "nop_bai" | "app_moi" | "chua_bao_ve";
+type MucCanDeY = { id: string; loai: "mat_mang" | "quen_pin" | "canh_bao" | "con_xin" | "nop_bai" | "qua" | "app_moi" | "chua_bao_ve";
   tieu: string; phu: string; luc: string; con: string | null; may?: string; so: number; nut: string; den: string };
 
 const hhmm = (d: Date, tz: string) => { const g = gioDiaPhuong(d, tz).phut; return `${String(Math.floor(g / 60)).padStart(2, "0")}:${String(g % 60).padStart(2, "0")}`; };
 
-/** #727: MỘT hàm đếm cho thẻ «Cần Ba Mẹ để ý» (Trang chủ), chuông (Cần trả lời), chấm tab Hôm nay — số = đúng số dòng/thẻ hiện ra.
- *  `con`: chỉ mục của Con đó + mục cả nhà (không gắn Con) · `boNopBai`: bỏ «Con nộp bài» (có chỗ riêng ở Việc & quà / Chờ duyệt). */
-export function demCanDeY(ds: readonly { loai: string; con: string | null }[], o: { con?: string; boNopBai?: boolean } = {}): number {
-  return ds.filter((x) => !(o.boNopBai && x.loai === "nop_bai") && (!o.con || !x.con || x.con === o.con)).length;
+/** #727/#1035: MỘT hàm đếm cho mọi chỗ hiện số «việc cần Ba Mẹ» — số = đúng số dòng/thẻ hiện ra.
+ *  `con`: chỉ mục của Con đó + mục cả nhà (không gắn Con) · `boViecQua`: bỏ bài nộp + quà chờ trao (có chỗ riêng ở Việc & quà / «vừa làm xong»). */
+export function demCanDeY(ds: readonly { loai: string; con: string | null }[], o: { con?: string; boViecQua?: boolean } = {}): number {
+  return ds.filter((x) => !(o.boViecQua && LOAI_VIEC_QUA.has(x.loai)) && (!o.con || !x.con || x.con === o.con)).length;
+}
+/** Nhóm của tab «Việc & quà»: bài Con nộp chờ duyệt + quà chờ trao (= mục «Con đã nộp» + «Quà chờ trao» ở Chờ duyệt). */
+const LOAI_VIEC_QUA = new Set(["nop_bai", "qua"]);
+
+/** #1035: bộ số chung, máy chủ đếm từ CÙNG danh sách `ds` — client không tự cộng:
+ *  • `tong` — mọi việc cần Ba Mẹ của cả nhà: chấm tab Hôm nay = chuông = «Cần trả lời» = Chờ duyệt «N việc cần Ba Mẹ» / chip «Cả nhà N»
+ *  • `viecQua` — bài nộp chờ duyệt + quà chờ trao: chấm tab «Việc & quà»
+ *  • `xin` / `nopBai` / `qua` / `deY` — từng mục của Chờ duyệt (Con xin · Con đã nộp · Quà chờ trao · Cần để ý); tong = xin + nopBai + qua + deY */
+export function boSoCanBaMe(ds: readonly { loai: string }[]) {
+  const n = (f: (l: string) => boolean) => ds.filter((x) => f(x.loai)).length;
+  const xin = n((l) => l === "con_xin"), nopBai = n((l) => l === "nop_bai"), qua = n((l) => l === "qua");
+  return { tong: ds.length, viecQua: nopBai + qua, xin, nopBai, qua, deY: ds.length - xin - nopBai - qua };
 }
 
 /** Danh sách «Cần Ba Mẹ để ý» + `soChuong` (= số mục, qua demCanDeY). */
 /** `san`: dữ liệu người gọi đã đọc (GET gia-dinh) ⇒ không đọc lại (dsChoYc / choDuyet có ghi phụ: hết hạn lời xin, tự duyệt quá hạn). */
 export async function canDeY(fam: string, now = new Date(), san: { yc?: Awaited<ReturnType<typeof dsChoYc>>; nv?: Awaited<ReturnType<typeof choDuyet>>;
-  mm?: MayMatMang[] } = {}) {
+  mm?: MayMatMang[]; phieu?: Awaited<ReturnType<typeof dsPhieuCho>> } = {}) {
   const tz = (await one<{ tz: string }>(`select tz from families where id = $1`, [fam]))?.tz ?? "Asia/Ho_Chi_Minh";
-  const [mm, yc, nv, cb, may, appMoi] = await Promise.all([san.mm ?? mayMatMang(fam, now), san.yc ?? dsChoYc(fam, now, { ghi: false }), san.nv ?? choDuyet(fam),
+  const [mm, yc, nv, cb, may, appMoi, phieu] = await Promise.all([san.mm ?? mayMatMang(fam, now), san.yc ?? dsChoYc(fam, now, { ghi: false }), san.nv ?? choDuyet(fam),
     q<{ id: string; child_id: string | null; device_id: string | null; loai: string; muc: string; noi_dung: string; created_at: Date; ten_con: string | null; ten_may: string | null }>(
       `select a.id, a.child_id, a.device_id, a.loai, a.muc, a.noi_dung, a.created_at, c.ten as ten_con, d.name as ten_may from alerts a
          left join children c on c.id = a.child_id left join devices d on d.id = a.device_id
         where a.family_id = $1 and not a.da_doc and (a.loai in ('quen_pin', 'pin_bi_do') or a.muc in ('chu_y', 'nghiem_trong')) and a.loai <> all($3::text[]) and a.created_at > $2
         order by a.created_at desc limit 40`, [fam, new Date(now.getTime() - 7 * 86_400_000), [...LOAI_CHI_BIET, LOAI_QUAN_TRI_TRONG]]),   // #861: dòng riêng theo máy ở dưới
     q<May & { ten_con: string | null }>(`select d.*, c.ten as ten_con from devices d left join children c on c.id = d.child_id where d.family_id = $1`, [fam]),
-    appMoiCaiMay(fam, now)]);
+    appMoiCaiMay(fam, now), san.phieu ?? dsPhieuCho(fam)]);
   const ds: MucCanDeY[] = [];
   const matMang = new Set(mm.map((x) => x.mayId));
   for (const m of mm) ds.push({ id: `mat_mang:${m.mayId}`, loai: "mat_mang", tieu: `${m.ten} mất mạng`, phu: `${hhmm(new Date(m.tu), tz)} · Con cần mã để mở máy`,
@@ -97,6 +110,11 @@ export async function canDeY(fam: string, now = new Date(), san: { yc?: Awaited<
     ds.push({ id: `nop_bai:${r.id}`, loai: "nop_bai", tieu: `${r.ten_con} nộp «${r.ten}»`, phu: hhmm(new Date(r.nop_luc), tz),
       luc: new Date(r.nop_luc).toISOString(), con: r.child_id, so: 1, nut: "Duyệt", den: "/cho-duyet" });
   }
+  // #1035: quà Con đã đổi, đang giữ chờ Ba Mẹ trao — cũng là việc cần Ba Mẹ (Chờ duyệt «Quà chờ trao», chấm Việc & quà) ⇒ chuông đếm cùng
+  for (const r of phieu) {
+    ds.push({ id: `qua:${r.id}`, loai: "qua", tieu: `${r.ten_con} đổi «${r.ten}»`, phu: `${hhmm(new Date(r.created_at), tz)} · chờ Ba Mẹ trao`,
+      luc: new Date(r.created_at).toISOString(), con: r.child_id, so: 1, nut: "Trao quà", den: "/cho-duyet" });
+  }
   for (const m of appMoi) {
     const ten = m.tenCon ?? m.tenMay;
     ds.push({ id: `app_moi:${m.mayId}`, loai: "app_moi", tieu: `${ten} cài ${m.ds.length} app mới`,
@@ -122,10 +140,13 @@ export async function canDeY(fam: string, now = new Date(), san: { yc?: Awaited<
     ds.push({ id: `chua_bao_ve:${m.id}`, loai: "chua_bao_ve", tieu: `${m.name} chưa được bảo vệ`, phu: ct.thieu[0]?.ten ?? ct.cau,
       luc: new Date(m.last_seen!).toISOString(), con: m.child_id, may: m.id, so: 1, nut: "Sửa", den: `/may/${m.id}` });
   }
-  const thu: Record<MucCanDeY["loai"], number> = { mat_mang: 0, quen_pin: 1, canh_bao: 2, con_xin: 3, app_moi: 4, nop_bai: 5, chua_bao_ve: 6 };
+  const thu: Record<MucCanDeY["loai"], number> = { mat_mang: 0, quen_pin: 1, canh_bao: 2, con_xin: 3, app_moi: 4, nop_bai: 5, qua: 6, chua_bao_ve: 7 };
   ds.sort((a, b) => thu[a.loai] - thu[b.loai] || Date.parse(b.luc) - Date.parse(a.luc));
-  // #727: số ở tiêu đề «Cần Ba Mẹ để ý» của Trang chủ từng Con (không tính bài nộp) — client KHÔNG tự đếm; Con không có dòng riêng ⇒ soCaNha (mục không gắn Con)
+  // #727: số ở tiêu đề «Cần Ba Mẹ để ý» của Trang chủ từng Con (không tính bài nộp / quà — Trang chủ có mục «vừa làm xong», tab Việc & quà) — client KHÔNG tự đếm;
+  // Con không có dòng riêng ⇒ soCaNha (mục không gắn Con)
   const soTheoCon: Record<string, number> = {};
-  for (const c of new Set(ds.map((x) => x.con).filter((x): x is string => !!x))) soTheoCon[c] = demCanDeY(ds, { con: c, boNopBai: true });
-  return { ds, soChuong: demCanDeY(ds), soTab: demCanDeY(ds, { boNopBai: true }), soTheoCon, soCaNha: ds.filter((x) => !x.con && x.loai !== "nop_bai").length };
+  for (const c of new Set(ds.map((x) => x.con).filter((x): x is string => !!x))) soTheoCon[c] = demCanDeY(ds, { con: c, boViecQua: true });
+  const so = boSoCanBaMe(ds);
+  // #1035: chấm tab Hôm nay (soTab) = chuông (soChuong) = so.tong — trước đây chấm tab bỏ bài nộp nên lệch chuông
+  return { ds, so, soChuong: so.tong, soTab: so.tong, soTheoCon, soCaNha: ds.filter((x) => !x.con && !LOAI_VIEC_QUA.has(x.loai)).length };
 }

@@ -928,4 +928,7 @@ export const SCHEMA_APP_WEB = [
   `create index if not exists requests_con_tep on requests(child_id, gia_tri) where loai = 'mo_tep'`,
   // Con có tệp đã cho ⇒ taoPolicy mới đọc tep_cho_phep (dong-bo không thêm câu SQL cho Con không có tệp — #557)
   `alter table children add column if not exists co_tep boolean not null default false`,
+  // #1035: lời xin app / web / tệp giữ tối đa 3 ngày (cau-hinh yc_het_ngay_cai) — lời xin đang chờ tạo trước đó với hạn 7 ngày kẹp về 3 ngày
+  `update requests set het_han = created_at + interval '3 days'
+    where trang_thai = 'cho' and loai in ('mo_web', 'cai_app', 'mo_tep') and het_han > created_at + interval '3 days'`,
 ];

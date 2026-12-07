@@ -21,8 +21,13 @@ export type KqTrao = { trangThai: string; saoTru?: number; voucher?: VoucherPhat
 export type MaOfflineS3 = { ma: string; maHien?: string; phutMo: number; chonPhut?: number[]; doiSauGiay?: number; conGiay: number; hieuLucPhut: number;
   may?: { id: string; ten: string; nen: string } };
 export type PinCon = { coPin: boolean; pin?: string | null; pinDatLuc?: string | null; ten: string };
-export type MucCanDeY = { id: string; loai: "mat_mang" | "quen_pin" | "canh_bao" | "con_xin" | "nop_bai" | "chua_bao_ve" | string; tieu: string; phu: string;
+export type MucCanDeY = { id: string; loai: "mat_mang" | "quen_pin" | "canh_bao" | "con_xin" | "nop_bai" | "qua" | "app_moi" | "chua_bao_ve" | string; tieu: string; phu: string;
   luc: string; con: string | null; may?: string; so: number; nut: string; den: string };
+/** #1035: bộ số «việc cần Ba Mẹ» máy chủ đếm từ CÙNG danh sách (server/lib/can-de-y.ts › boSoCanBaMe) — client không tự cộng.
+ *  tong: chấm Hôm nay = chuông = «Cần trả lời» = Chờ duyệt «Cả nhà» · viecQua: chấm Việc & quà · xin/nopBai/qua/deY: từng mục Chờ duyệt. */
+export type SoCanBaMe = { tong: number; viecQua: number; xin: number; nopBai: number; qua: number; deY: number };
+/** Mục «Cần để ý» ở Chờ duyệt = dòng máy chủ không phải lời xin / bài nộp / quà (máy mất mạng, quên PIN, cảnh báo, app mới, máy chưa bảo vệ). */
+export const laMucDeY = (x: { loai: string }) => x.loai !== "con_xin" && x.loai !== "nop_bai" && x.loai !== "qua";
 
 /** #964: khoá so tên quà — không phân biệt hoa thường, bỏ mọi dấu cách. Cùng luật máy chủ (qua-bang-gia.ts › khoaTenQua). */
 export const khoaTenQua = (t: string) => t.normalize("NFC").toLowerCase().replace(/\s+/g, "");

@@ -179,7 +179,8 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
     nut: "Xếp ›", den: "/app-web" });
   // #727: MỘT nguồn đếm — máy chủ (can-de-y › demCanDeY): thẻ vẽ từ CHÍNH các dòng đó, số tiêu đề = soTheoCon của máy chủ = số thẻ hiện ra (cũng là số trên chuông, chấm tab).
   // Máy chủ cũ không có can-de-y ⇒ dựng như trước từ các nguồn lẻ.
-  const hang = d.cdyOk ? d.cdy.filter((x) => x.loai !== "nop_bai" && cuaCon(x)) : null;
+  // bài nộp + quà chờ trao không lên thẻ này (mục «vừa làm xong» bên dưới, tab Việc & quà) — máy chủ cũng không đếm vào soTheoCon (#1035)
+  const hang = d.cdyOk ? d.cdy.filter((x) => x.loai !== "nop_bai" && x.loai !== "qua" && cuaCon(x)) : null;
   const IC_DONG: Record<string, TenIcon> = { quen_pin: "mo_khoa", canh_bao: "canh_bao", app_moi: "luoi", chua_bao_ve: "khoa" };
   const muc: MucDeY[] = hang ? hang.filter((x) => x.loai === "mat_mang").map((x) => ({ id: x.id, ic: "wifi" as TenIcon, tieu: `${x.tieu.replace(/ của .*? mất mạng$/, " mất mạng")}`, phu: "Hết sao vẫn tự khoá · con cần mã",
     nut: "Lấy mã mở máy", den: x.den, maMay: x.may })) : muc0;

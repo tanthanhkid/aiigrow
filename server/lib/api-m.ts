@@ -170,7 +170,7 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
         one<{ ten: string; quy_voucher: number; tz: string }>(`select ten, quy_voucher, tz from families where id = $1`, [fam]), nv.choDuyet(fam), yc.dsChoYc(fam, now, { ghi: false }), dsCanhBao(fam, true), pt.dsPhieuCho(fam),
         mayMatMang(fam, now)]);
       await napTongHopNha(fam, con as never, f!.tz, now);
-      const cdy = await canDeY(fam, now, { yc: ycCho, nv: cho, mm });
+      const cdy = await canDeY(fam, now, { yc: ycCho, nv: cho, mm, phieu: phieuCho });
       // 06/11 (L19): soChuong = số mục «Cần Ba Mẹ để ý» (lib/can-de-y.ts) · con[].matMang = máy của Con mất mạng hôm nay (dòng «Máy mất mạng · Laptop»)
       return json({ ten: f!.ten, quyVoucher: f!.quy_voucher, choDuyet: cho.length + ycCho.length + phieuCho.length,
         canhBao: cb.filter((x) => x.canSua).length, soChuong: cdy.soChuong,
