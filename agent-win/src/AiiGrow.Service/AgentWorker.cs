@@ -7,6 +7,7 @@ public sealed class AgentWorker : BackgroundService
     private readonly ILogger<AgentWorker> _log;
     private readonly AgentRuntime _rt;
     private readonly AppLockerController _locker;
+    private readonly GiamSatExePhu _exePhu;   // #1015
     private readonly IProcessControl _procs;
     // Cài một chạm (cấu hình không có tài khoản Con): danh sách tài khoản máy, đọc lại mỗi 10 phút
     private List<LocalAccount>? _taiKhoan;          // null = chưa đọc được lần nào ⇒ KHÔNG đổi AppLocker (đọc lỗi ≠ máy không có Con)
@@ -16,7 +17,7 @@ public sealed class AgentWorker : BackgroundService
 
     public AgentWorker(ILogger<AgentWorker> log, AgentRuntime rt, AppLockerController locker, IProcessControl? procs = null)
     {
-        _log = log; _rt = rt; _locker = locker; _procs = procs ?? new WindowsProcessControl();
+        _log = log; _rt = rt; _locker = locker; _procs = procs ?? new WindowsProcessControl(); _exePhu = new GiamSatExePhu(log, rt, locker);
         _nd = new NguoiDungMay(rt, log);
     }
 
@@ -128,7 +129,10 @@ public sealed class AgentWorker : BackgroundService
                         // chưa đọc được tài khoản: không ÁP được, nhưng «Mở»/mã mở tạm (AppLockerWanted=false) vẫn phải GỠ được
                         if (apThat && (childSids != null || !eff.AppLockerWanted))
                         {
-                            var applied = _locker.Reconcile(eff.AppLockerWanted, childSids ?? Array.Empty<string>(), ChanAppThat.MoRongTen(p.AllowedApps, _rt.MucChinh), _rt.TrinhDuyetLoc(), GoiNgoaiWindowsApps.LuatChan(ChanAppThat.MoRongBiDanh(p.BlockedApps, _rt.BiDanhMuc), _rt.GoiNgoai), _rt.ThuMucTheoTen);
+                            // #1015: tên chỉ là exe phụ Ba Mẹ duyệt không vào luật theo tên / thư mục (chạy nhờ ngoại lệ chữ ký / băm của đúng tệp)
+                            var choPhepDu = ChanAppThat.MoRongTen(p.AllowedApps, _rt.MucChinh);
+                            var tenPhu = ExePhuAppLocker.TenChiLaExePhu(_rt.Config?.ExePhu, _rt.TenDaCai);
+                            var applied = _locker.Reconcile(eff.AppLockerWanted, childSids ?? Array.Empty<string>(), choPhepDu.Where(a => !tenPhu.Contains(a)).ToList(), _rt.TrinhDuyetLoc(), GoiNgoaiWindowsApps.LuatChan(ChanAppThat.MoRongBiDanh(p.BlockedApps, _rt.BiDanhMuc), _rt.GoiNgoai), _rt.ThuMucTheoTen, _rt.Config?.ExePhu, choPhepDu);
                             _rt.AppLockerApplied = applied;
                         }
                         else if (eff.AppLockerWanted)
@@ -143,6 +147,13 @@ public sealed class AgentWorker : BackgroundService
                                 ? cfg.ChildSid : taiKhoan?.FirstOrDefault(a => string.Equals(a.Name, childUser, StringComparison.OrdinalIgnoreCase))?.Sid;
                             var td = apThat && sidPhien != null && _rt.TrinhDuyetLoc().TryGetValue(sidPhien, out var t) ? t : null;
                             EnforceAllowList(sess.SessionId, p, apThat, td);
+                            // #1015: exe phụ của app được phép bị AppLocker chặn (OpenCode → opencode-cli.exe) — tự cho theo chữ ký số hoặc báo bé xin Ba Mẹ
+                            if (apThat && _rt.AppLockerApplied && childSids is { Count: > 0 })
+                            {
+                                var phien = sess.SessionId;
+                                try { _exePhu.Nhip(childSids, sidPhien, () => _procs.ListChildProcesses(phien).ToList(), AppLockerXml.TapChoPhep(ChanAppThat.MoRongTen(p.AllowedApps, _rt.MucChinh)), Environment.GetFolderPath(Environment.SpecialFolder.Windows)); }
+                                catch (Exception e) { _log.LogDebug("Đọc exe phụ AppLocker lỗi: {e}", e.Message); }
+                            }
                         }
                         // 25/10: app Ba Mẹ đặt «Chặn» (định danh thật của máy) — MỌI mode kể cả tu_do; giám sát chỉ ghi log (ChanAppThat.cs)
                         // 06/11 (L13): Ba Mẹ đang dùng máy (mở bằng mã) ⇒ không đóng app nào
@@ -477,7 +488,10 @@ public sealed class AgentWorker : BackgroundService
         // Giám sát (apThat=false): dryRun — liệt kê app SẼ bị đóng nhưng KHÔNG đóng thật.
         var pf = TrinhDuyetLoc.ThuMucProgramFiles();
         // #690: app gộp (bản Store + bản cài) — Ba Mẹ cho phép một muc thì mọi lối mở của cùng app đều được
-        var choPhep = ChanAppThat.MoRongTen(p.AllowedApps, _rt.MucChinh);
+        var choPhepDu = ChanAppThat.MoRongTen(p.AllowedApps, _rt.MucChinh);
+        // #1015: tên chỉ là exe phụ Ba Mẹ duyệt không được nhận theo tên (game đổi tên thành nó) — exe phụ thật qua ExePhuAppLocker.ChoChay
+        var tenPhu = ExePhuAppLocker.TenChiLaExePhu(_rt.Config?.ExePhu, _rt.TenDaCai);
+        var choPhep = tenPhu.Count > 0 ? choPhepDu.Where(a => !tenPhu.Contains(a)).ToList() : choPhepDu;
         // #695: gói Store cài ngoài WindowsApps (ổ D, XboxGames) — được phép theo thư mục cài của gói
         var goi = _rt.GoiNgoai;
         var tapChoPhep = goi is { Count: > 0 } ? new HashSet<string>(choPhep, StringComparer.OrdinalIgnoreCase) : null;
@@ -488,8 +502,12 @@ public sealed class AgentWorker : BackgroundService
         // #777: bộ cài AiiGrow (đúng tên + đúng băm / chữ ký ghim) luôn được chạy ở tài khoản của bé — không mở sang tệp khác
         BoCaiAiiGrow.GhiNhanBam(BamTepCache.Chung.BamNen(Path.Combine(Paths.InstallDir, Paths.SetupExeName)));
         var choThemTruoc = choThem;
+        // #1015: exe phụ AppLocker đã cho chạy theo ngoại lệ chữ ký số / băm (đúng tệp đó) — đóng-app dự phòng không đóng nó
+        var exePhu = apThat && _rt.AppLockerApplied ? _rt.Config?.ExePhu : null;
+        var tapPhu = exePhu is { Count: > 0 } ? AppLockerXml.TapChoPhep(choPhepDu) : null;
         choThem = path => choThemTruoc?.Invoke(path) == true
-            || BoCaiAiiGrow.ChoChay(path, BamTepCache.Chung.Bam, tep => KyBoCai.Kiem(tep) == KetQuaKyBoCai.HopLe);
+            || BoCaiAiiGrow.ChoChay(path, BamTepCache.Chung.Bam, tep => KyBoCai.Kiem(tep) == KetQuaKyBoCai.HopLe)
+            || (tapPhu != null && ExePhuAppLocker.ChoChay(path, exePhu, tapPhu, _exePhu.KyHopLe));
         var closed = ProcessEnforcer.Enforce(_procs, sessionId, choPhep, dryRun: !apThat, choThem: choThem,
             khongDong: exe => BaoKhongDong(exe, "ngoài danh sách"), tenDaCai: _rt.TenDaCai ?? ChuaQuet, thuMucDaCai: _rt.ThuMucDaCai);
         // Giám sát: cùng một tập app chạy mãi ⇒ chỉ ghi log khi tập đổi (trước đây ~5 giây một lượt, hàng nghìn dòng may_log mỗi giờ).

@@ -1,0 +1,339 @@
+using System.Xml.Linq;
+using AiiGrow.Core;
+
+namespace AiiGrow.Tests;
+
+/// <summary>#1015: exe phụ của app được phép bị AppLocker chặn (OpenCode → opencode-cli.exe ở %APPDATA%, 7-Zip → 7zG.exe).</summary>
+public class ExePhuAppLockerTests
+{
+    private const string Sid = "S-1-5-21-1111111111-2222222222-3333333333-1001";
+    private static readonly DateTimeOffset Moc = new(2026, 12, 5, 17, 10, 15, TimeSpan.FromHours(7));
+    private const string CliPath = @"C:\USERS\BE\APPDATA\ROAMING\AI.OPENCODE.DESKTOP\CLI\2.4.5-X64\OPENCODE-CLI.EXE";
+    private const string OpenCodeExe = @"C:\Users\Be\AppData\Local\Programs\OpenCode\OpenCode.exe";
+
+    private static string SuKien(string filePath, string fqbn = "-", string rule = ExePhuAppLocker.LuatHoc, string sid = Sid, long rid = 42, int pid = 9999, string hash = "ABCDEF") => $@"
+<Event xmlns=""http://schemas.microsoft.com/win/2004/08/events/event"">
+  <System><Provider Name=""Microsoft-Windows-AppLocker""/><EventID>8004</EventID><EventRecordID>{rid}</EventRecordID><Security UserID=""{sid}""/></System>
+  <UserData><RuleAndFileData xmlns=""http://schemas.microsoft.com/schemas/event/Microsoft.Windows/1.0.0.0"">
+    <PolicyName>EXE</PolicyName><RuleName>{rule}</RuleName><TargetUser>{sid}</TargetUser><TargetProcessId>{pid}</TargetProcessId>
+    <FilePath>{filePath}</FilePath><FileHash>{hash}</FileHash><Fqbn>{fqbn}</Fqbn>
+  </RuleAndFileData></UserData>
+</Event>";
+
+    [Fact]
+    public void Doc_SuKien8004_KhongKy_MoRongOsDrive()
+    {
+        var e = ExePhuAppLocker.Doc(SuKien(@"%OSDRIVE%\USERS\BE\APPDATA\ROAMING\AI.OPENCODE.DESKTOP\CLI\2.4.5-X64\OPENCODE-CLI.EXE"), "C:")!;
+        Assert.Equal(CliPath, e.DuongDan);
+        Assert.Equal(Sid, e.Sid);
+        Assert.Equal(42, e.RecordId);
+        Assert.Equal(ExePhuAppLocker.LuatHoc, e.RuleName);
+        Assert.Null(e.Publisher);
+    }
+
+    [Fact]
+    public void Doc_CoChuKy_TachNhaPhatHanhSanPhamTenTep()
+    {
+        var e = ExePhuAppLocker.Doc(SuKien(CliPath, @"O=""ANOMALY, INC."", L=SAN FRANCISCO, S=CALIFORNIA, C=US\OPENCODE\OPENCODE-CLI.EXE\2.4.5.0"))!;
+        Assert.Equal(@"O=""ANOMALY, INC."", L=SAN FRANCISCO, S=CALIFORNIA, C=US", e.Publisher);
+        Assert.Equal("OPENCODE", e.Product);
+        Assert.Equal("OPENCODE-CLI.EXE", e.Binary);
+        Assert.Equal("ANOMALY, INC.", ExePhuAppLocker.GiaTriO(e.Publisher));
+    }
+
+    [Fact]
+    public void Doc_KhongPhai8004_Null()
+    {
+        Assert.Null(ExePhuAppLocker.Doc(SuKien(CliPath).Replace("<EventID>8004</EventID>", "<EventID>8002</EventID>")));
+        Assert.Null(ExePhuAppLocker.Doc("khong phai xml"));
+    }
+
+    [Fact]
+    public void GiaTriO_DocTuSubjectChungChi()
+    {
+        Assert.Equal("Anomaly, Inc.", ExePhuAppLocker.GiaTriO(@"CN=""Anomaly, Inc."", O=""Anomaly, Inc."", L=San Francisco, C=US"));
+        Assert.Equal("Igor Pavlov", ExePhuAppLocker.GiaTriO("CN=Igor Pavlov, O=Igor Pavlov, C=RU"));
+        Assert.Null(ExePhuAppLocker.GiaTriO("CN=Ai do"));
+    }
+
+    [Fact]
+    public void SanPhamQuaRong_ChanCaWindows()
+    {
+        Assert.True(ExePhuAppLocker.SanPhamQuaRong("Microsoft® Windows® Operating System"));
+        Assert.True(ExePhuAppLocker.SanPhamQuaRong("MICROSOFT WINDOWS OPERATING SYSTEM"));
+        Assert.True(ExePhuAppLocker.SanPhamQuaRong(""));
+        Assert.True(ExePhuAppLocker.SanPhamQuaRong("*"));
+        Assert.False(ExePhuAppLocker.SanPhamQuaRong("OpenCode"));
+    }
+
+    private static AppChaChay OpenCode(string? o = null, string? prod = null, int pid = 100) => new(pid, OpenCodeExe, "opencode.exe", "OpenCode", o, prod);
+
+    [Fact]
+    public void TimCha_TheoTenTrongThuMuc_KhiKhongKy()
+    {
+        var e = ExePhuAppLocker.Doc(SuKien(CliPath))!;
+        var cha = ExePhuAppLocker.TimCha(e, new[] { new AppChaChay(7, @"C:\Program Files\Google\Chrome\Application\chrome.exe", "chrome.exe", "Chrome", null, null), OpenCode() }, @"C:\Windows");
+        Assert.Equal("opencode.exe", cha?.Muc);
+    }
+
+    [Fact]
+    public void TimCha_KhongCoBangChung_KhongDoan()
+    {
+        // một app được phép đang chạy KHÔNG đủ để coi là app cha (bộ cập nhật OneDrive bị chặn không thành «của Chrome»)
+        var e = ExePhuAppLocker.Doc(SuKien(@"C:\USERS\BE\APPDATA\LOCAL\MICROSOFT\ONEDRIVE\ONEDRIVESTANDALONEUPDATER.EXE"))!;
+        Assert.Null(ExePhuAppLocker.TimCha(e, new[] { new AppChaChay(7, @"C:\Program Files\Google\Chrome\Application\chrome.exe", "chrome.exe", "Chrome", null, null) }, @"C:\Windows"));
+    }
+
+    [Fact]
+    public void TimCha_CungThuMuc_7Zip()
+    {
+        var e = ExePhuAppLocker.Doc(SuKien(@"%PROGRAMFILES%\7-ZIP\7ZG.EXE"), "C:", _ => true)!;
+        Assert.Equal(@"C:\Program Files\7-ZIP\7ZG.EXE", e.DuongDan);
+        var cha = ExePhuAppLocker.TimCha(e, new[] { new AppChaChay(5, @"C:\Program Files\7-Zip\7zFM.exe", "7zfm.exe", "7-Zip", null, null) }, @"C:\Windows");
+        Assert.Equal("7zfm.exe", cha?.Muc);
+    }
+
+    [Fact]
+    public void TimCha_AppTrongWindows_KhongKeoTheo()
+    {
+        var e = ExePhuAppLocker.Doc(SuKien(@"C:\USERS\BE\DOWNLOADS\NOTEPADGAME\GAME.EXE"))!;
+        Assert.Null(ExePhuAppLocker.TimCha(e, new[] { new AppChaChay(9999, @"C:\Windows\System32\notepad.exe", "notepad.exe", "Notepad", "Microsoft Corporation", "Microsoft® Windows® Operating System") }, @"C:\Windows"));
+    }
+
+    [Fact]
+    public void TaoMuc_CungChuKySanPham_TuDong()
+    {
+        var e = ExePhuAppLocker.Doc(SuKien(CliPath, @"O=""ANOMALY, INC."", C=US\OPENCODE\OPENCODE-CLI.EXE\2.4.5.0"))!;
+        var m = ExePhuAppLocker.TaoMuc(e, OpenCode("Anomaly, Inc.", "OpenCode"), Moc);
+        Assert.True(m.TuDong);
+        Assert.Equal("opencode-cli.exe", m.Ten);
+        Assert.Equal("opencode.exe", m.Cha);
+        // khác sản phẩm ⇒ không tự cho
+        Assert.False(ExePhuAppLocker.TaoMuc(e, OpenCode("Anomaly, Inc.", "Other"), Moc).TuDong);
+        // app cha không ký ⇒ không tự cho
+        Assert.False(ExePhuAppLocker.TaoMuc(e, OpenCode(), Moc).TuDong);
+    }
+
+    private static ExePhuMuc MucKhongKy(string bam = "0x" + "AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12") => new()
+    {
+        Ten = "opencode-cli.exe", DuongDan = CliPath, Cha = "opencode.exe", TenCha = "OpenCode", XinDuyet = true, Bam = bam, Dai = 1234, Luc = Moc,
+    };
+
+    private static ExePhuMuc MucKyTuDong() => new()
+    {
+        Ten = "opencode-cli.exe", DuongDan = CliPath, Cha = "opencode.exe", TenCha = "OpenCode", TuDong = true,
+        Publisher = @"O=""ANOMALY, INC."", C=US", Product = "OPENCODE", Binary = "OPENCODE-CLI.EXE", Luc = Moc,
+    };
+
+    private static ISet<string> Tap(params string[] a) => new HashSet<string>(a, StringComparer.OrdinalIgnoreCase);
+
+    [Fact]
+    public void NgoaiLe_KhongKy_ChiKhiBaMeChoTen_TheoBam()
+    {
+        Assert.Empty(ExePhuAppLocker.NgoaiLe(new[] { MucKhongKy() }, Tap("opencode.exe")));   // chưa duyệt exe phụ
+        var x = Assert.Single(ExePhuAppLocker.NgoaiLe(new[] { MucKhongKy() }, Tap("opencode.exe", "opencode-cli.exe")));
+        Assert.Equal("FileHashCondition", x.Name.LocalName);
+        Assert.Equal("0xAB12AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12", (string?)x.Element("FileHash")!.Attribute("Data"));
+        // chưa có băm ⇒ chưa có ngoại lệ (không bao giờ mở thư mục)
+        Assert.Empty(ExePhuAppLocker.NgoaiLe(new[] { MucKhongKy(bam: null!) }, Tap("opencode-cli.exe")));
+    }
+
+    [Fact]
+    public void NgoaiLe_KyTuDong_TheoAppCha_DungTenGoc_MoiPhienBan()
+    {
+        var x = Assert.Single(ExePhuAppLocker.NgoaiLe(new[] { MucKyTuDong() }, Tap("opencode.exe")));
+        Assert.Equal("FilePublisherCondition", x.Name.LocalName);
+        Assert.Equal("OPENCODE", (string?)x.Attribute("ProductName"));
+        Assert.Equal("OPENCODE-CLI.EXE", (string?)x.Attribute("BinaryName"));   // không mở «mọi tệp của sản phẩm»
+        Assert.Equal("*", (string?)x.Element("BinaryVersionRange")!.Attribute("HighSection"));
+        // Ba Mẹ bỏ app cha ⇒ ngoại lệ mất theo
+        Assert.Empty(ExePhuAppLocker.NgoaiLe(new[] { MucKyTuDong() }, Tap("chrome.exe")));
+    }
+
+    [Fact]
+    public void NgoaiLe_KyNhungKhongTuDong_ChiDungTenTep()
+    {
+        var m = MucKyTuDong(); m.TuDong = false; m.XinDuyet = true;
+        var x = Assert.Single(ExePhuAppLocker.NgoaiLe(new[] { m }, Tap("opencode-cli.exe")));
+        Assert.Equal("OPENCODE-CLI.EXE", (string?)x.Attribute("BinaryName"));
+    }
+
+    [Fact]
+    public void Merge_ThemNgoaiLeVaoLuatChiAppHoc_KhongMoThuMucAppData()
+    {
+        var xml = AppLockerXml.Build(new AppLockerOptions { ChildSid = Sid, AllowedApps = new[] { "opencode.exe" }, ExePhu = new[] { MucKyTuDong() } });
+        var deny = XDocument.Parse(xml).Descendants("FilePathRule").Single(r => (string?)r.Attribute("Action") == "Deny");
+        Assert.Equal(ExePhuAppLocker.LuatHoc, (string?)deny.Attribute("Name"));
+        var ex = deny.Element("Exceptions")!;
+        Assert.Single(ex.Elements("FilePublisherCondition"));
+        Assert.DoesNotContain(ex.Elements("FilePathCondition"), c => ((string?)c.Attribute("Path"))!.Contains("opencode", StringComparison.OrdinalIgnoreCase) && ((string?)c.Attribute("Path"))!.Contains("ROAMING", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void Gop_ThayCungDuongDan_GiuToiDa()
+    {
+        var ds = ExePhuAppLocker.Gop(null, MucKhongKy());
+        var m2 = MucKyTuDong(); m2.Luc = Moc.AddMinutes(1);
+        ds = ExePhuAppLocker.Gop(ds, m2);
+        Assert.Single(ds);
+        Assert.True(ds[0].TuDong);
+        for (var i = 0; i < ExePhuAppLocker.ToiDa + 5; i++)
+            ds = ExePhuAppLocker.Gop(ds, new ExePhuMuc { Ten = $"x{i}.exe", DuongDan = $@"C:\A\x{i}.exe", Luc = Moc.AddMinutes(2 + i) });
+        Assert.Equal(ExePhuAppLocker.ToiDa, ds.Count);
+        Assert.DoesNotContain(ds, m => m.DuongDan == CliPath);
+    }
+
+    [Fact]
+    public void TenHienThi_CoTenAppCha()
+    {
+        Assert.Equal("opencode-cli của OpenCode", ExePhuAppLocker.TenHienThi(MucKhongKy()));
+        Assert.Equal("7zg", ExePhuAppLocker.TenHienThi(new ExePhuMuc { Ten = "7zg.exe" }));
+    }
+
+    [Fact]
+    public void ChoChay_DongAppDuPhong_KhongDongExePhuDaCho()
+    {
+        (string O, string Product)? KyOpenCode(string p) => p.Contains("2.4.6", StringComparison.Ordinal) || p.EndsWith("updater.exe", StringComparison.OrdinalIgnoreCase) ? ("ANOMALY, INC.", "OpenCode") : null;
+        var ds = new[] { MucKhongKy() };
+        Assert.True(ExePhuAppLocker.ChoChay(CliPath.ToLowerInvariant(), ds, Tap("opencode-cli.exe"), KyOpenCode));
+        Assert.False(ExePhuAppLocker.ChoChay(CliPath, ds, Tap("opencode.exe"), KyOpenCode));   // chưa duyệt
+        var tu = new[] { MucKyTuDong() };
+        // exe phụ cập nhật sang thư mục phiên bản mới: cùng chữ ký + sản phẩm + tên gốc ⇒ không đóng; exe khác cùng sản phẩm ⇒ đóng
+        Assert.True(ExePhuAppLocker.ChoChay(@"C:\Users\Be\AppData\Roaming\ai.opencode.desktop\CLI\2.4.6-x64\opencode-cli.exe", tu, Tap("opencode.exe"), KyOpenCode));
+        Assert.False(ExePhuAppLocker.ChoChay(@"C:\Users\Be\AppData\Roaming\ai.opencode.desktop\opencode-updater.exe", tu, Tap("opencode.exe"), KyOpenCode));
+        Assert.False(ExePhuAppLocker.ChoChay(@"C:\Users\Be\Downloads\game.exe", tu, Tap("opencode.exe"), KyOpenCode));
+    }
+    private const string H64 = "CD34CD34CD34CD34CD34CD34CD34CD34CD34CD34CD34CD34CD34CD34CD34CD34";
+
+    [Fact]
+    public void Doc_LayBamCuaDungTepTuSuKien()
+    {
+        var e = ExePhuAppLocker.Doc(SuKien(CliPath, hash: H64.ToLowerInvariant()))!;
+        Assert.Equal("0x" + H64, e.Bam);
+        Assert.Null(ExePhuAppLocker.Doc(SuKien(CliPath))!.Bam);   // không đủ 64 hex ⇒ không dùng
+        var m = ExePhuAppLocker.TaoMuc(e, OpenCode(), Moc);
+        Assert.Equal("0x" + H64, m.Bam);
+    }
+
+    [Fact]
+    public void TimCha_TuChungKhongLaBangChung_VsCodeVaRobloxStudio()
+    {
+        var vscode = new AppChaChay(3, @"C:\Users\Be\AppData\Local\Programs\Microsoft VS Code\Code.exe", "code.exe", "Visual Studio Code", null, null);
+        var e = ExePhuAppLocker.Doc(SuKien(@"C:\USERS\BE\APPDATA\LOCAL\ROBLOX STUDIO\ROBLOXSTUDIOBETA.EXE"))!;
+        Assert.Null(ExePhuAppLocker.TimCha(e, new[] { vscode }, @"C:\Windows"));
+        // tên người dùng trong hồ sơ không thành bằng chứng
+        var be = new AppChaChay(4, @"C:\Program Files\Opencode\Opencode.exe", "opencode.exe", "Opencode", null, null);
+        var e2 = ExePhuAppLocker.Doc(SuKien(@"C:\USERS\OPENCODE\APPDATA\LOCAL\GAMEX\GAME.EXE"))!;
+        Assert.Null(ExePhuAppLocker.TimCha(e2, new[] { be }, @"C:\Windows"));
+        // exe ở chỗ bé thả tệp (Downloads) không nhận theo tên
+        var e3 = ExePhuAppLocker.Doc(SuKien(@"C:\USERS\BE\DOWNLOADS\OPENCODE\GAME.EXE"))!;
+        Assert.Null(ExePhuAppLocker.TimCha(e3, new[] { OpenCode() }, @"C:\Windows"));
+    }
+
+    [Fact]
+    public void TimCha_DuoiThuMucAppChaOChoThaTep_KhongNhan()
+    {
+        var cha = new AppChaChay(5, @"C:\Users\Be\Downloads\MyApp\app.exe", "app.exe", "MyApp", null, null);
+        var e = ExePhuAppLocker.Doc(SuKien(@"C:\USERS\BE\DOWNLOADS\MYAPP\SUB\ROBLOX.EXE"))!;
+        Assert.Null(ExePhuAppLocker.TimCha(e, new[] { cha }, @"C:\Windows"));
+    }
+
+    [Fact]
+    public void NgoaiLe_KyMaTenGocKhacTenTep_ChiTheoBam()
+    {
+        // game ký số đổi tên thành opencode-cli2.exe: Ba Mẹ duyệt «opencode-cli2.exe» KHÔNG được thành «Roblox ở mọi nơi»
+        var m = new ExePhuMuc { Ten = "opencode-cli2.exe", XinDuyet = true, DuongDan = @"C:\X\opencode-cli2.exe", Publisher = "O=ROBLOX CORPORATION, C=US", Product = "ROBLOX", Binary = "ROBLOXPLAYERBETA.EXE", Bam = "0x" + H64, Dai = 10, Luc = Moc };
+        var x = Assert.Single(ExePhuAppLocker.NgoaiLe(new[] { m }, Tap("opencode-cli2.exe")));
+        Assert.Equal("FileHashCondition", x.Name.LocalName);
+        m.Bam = null;
+        Assert.Empty(ExePhuAppLocker.NgoaiLe(new[] { m }, Tap("opencode-cli2.exe")));
+    }
+
+    [Fact]
+    public void Gop_GiuMucDangHieuLucTruoc()
+    {
+        var ds = ExePhuAppLocker.Gop(null, MucKyTuDong());   // Luc cũ nhất, đang hiệu lực theo opencode.exe
+        for (var i = 0; i < ExePhuAppLocker.ToiDa + 5; i++)
+            ds = ExePhuAppLocker.Gop(ds, new ExePhuMuc { Ten = $"x{i}.exe", DuongDan = $@"C:\A\x{i}.exe", Luc = Moc.AddMinutes(2 + i) }, Tap("opencode.exe"));
+        Assert.Equal(ExePhuAppLocker.ToiDa, ds.Count);
+        Assert.Contains(ds, m => m.DuongDan == CliPath);
+    }
+
+    [Fact]
+    public void Merge_AppChaLaGoiStore_VanCoNgoaiLe()
+    {
+        var m = MucKyTuDong(); m.Cha = "Foo.App_abc123";
+        var xml = AppLockerXml.Build(new AppLockerOptions { ChildSid = Sid, AllowedApps = new[] { "foo.exe" }, ExePhu = new[] { m }, ChoPhepExePhu = AppLockerXml.TapChoPhep(new[] { "foo.exe", "Foo.App_abc123" }) });
+        Assert.Single(XDocument.Parse(xml).Descendants("FilePublisherCondition"), c => (string?)c.Attribute("ProductName") == "OPENCODE");
+        Assert.Contains("Foo.App_abc123", AppLockerXml.TapChoPhep(new[] { "Foo.App_abc123", "OpenCode.EXE" }));
+        Assert.Contains("opencode.exe", AppLockerXml.TapChoPhep(new[] { "OpenCode.EXE" }));
+    }
+    [Fact]
+    public void MoRongBien_CacBienAppLocker()
+    {
+        Assert.Equal(@"C:\Windows\System32\cmd.exe", ExePhuAppLocker.MoRongBien(@"%SYSTEM32%\cmd.exe", "C:"));
+        Assert.Equal(@"D:\Windows\x.exe", ExePhuAppLocker.MoRongBien(@"%WINDIR%\x.exe", "D:"));
+        // %PROGRAMFILES% phủ cả hai thư mục: chọn thư mục có thật
+        Assert.Equal(@"C:\Program Files (x86)\Old\a.exe", ExePhuAppLocker.MoRongBien(@"%PROGRAMFILES%\Old\a.exe", "C:", d => d.Contains("(x86)")));
+        Assert.Equal(@"C:\Program Files\New\a.exe", ExePhuAppLocker.MoRongBien(@"%PROGRAMFILES%\New\a.exe", "C:", _ => true));
+        Assert.Equal(@"%REMOVABLE%\a.exe", ExePhuAppLocker.MoRongBien(@"%REMOVABLE%\a.exe", "C:"));
+    }
+
+    [Fact]
+    public void TimCha_KhongDungPidSuKien()
+    {
+        // TargetProcessId chưa chắc là tiến trình cha (PID có thể đã được dùng lại) ⇒ không làm bằng chứng
+        var e = ExePhuAppLocker.Doc(SuKien(@"C:\USERS\BE\APPDATA\LOCAL\GAMEX\GAME.EXE", pid: 7))!;
+        Assert.Null(ExePhuAppLocker.TimCha(e, new[] { new AppChaChay(7, @"C:\Program Files\Google\Chrome\Application\chrome.exe", "chrome.exe", "Chrome", null, null) }, @"C:\Windows"));
+    }
+
+    [Fact]
+    public void HieuLuc_TheoTen_ChiMucDaXinDuyet()
+    {
+        // game đổi tên thành exe phụ đã được cho: mục mới không phải mục bé đã xin ⇒ không hiệu lực theo tên
+        var m = MucKhongKy(); m.XinDuyet = false;
+        Assert.False(ExePhuAppLocker.HieuLuc(m, Tap("opencode-cli.exe")));
+        Assert.Empty(ExePhuAppLocker.NgoaiLe(new[] { m }, Tap("opencode-cli.exe")));
+        Assert.True(ExePhuAppLocker.HieuLuc(MucKhongKy(), Tap("opencode-cli.exe")));
+        var tu = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(CliPath, @"O=X, C=US\OPENCODE\OPENCODE-CLI.EXE\1.0"))!, OpenCode("X", "OpenCode"), Moc);
+        Assert.True(tu.TuDong); Assert.False(tu.XinDuyet);
+    }
+
+    [Fact]
+    public void TenChiLaExePhu_VaCanBam()
+    {
+        Assert.Equal(new[] { "opencode-cli.exe" }, ExePhuAppLocker.TenChiLaExePhu(new[] { MucKhongKy(), MucKyTuDong() }).ToArray());
+        Assert.False(ExePhuAppLocker.CanBam(MucKyTuDong()));                 // chữ ký đủ, không cần băm
+        Assert.False(ExePhuAppLocker.CanBam(MucKhongKy()));                  // đã có băm
+        Assert.True(ExePhuAppLocker.CanBam(MucKhongKy(bam: null!)));
+        var k = MucKyTuDong(); k.TuDong = false; k.Ten = "khac.exe";
+        Assert.True(ExePhuAppLocker.CanBam(k));                              // tên gốc khác tên tệp ⇒ theo băm
+    }
+    [Fact]
+    public void NgoaiLe_SanPhamWindows_KhongTheoChuKy()
+    {
+        var m = new ExePhuMuc { Ten = "powershell.exe", XinDuyet = true, DuongDan = @"C:\X\powershell.exe", Publisher = "O=MICROSOFT CORPORATION, C=US", Product = "MICROSOFT® WINDOWS® OPERATING SYSTEM", Binary = "POWERSHELL.EXE", Bam = "0x" + H64, Dai = 5, Luc = Moc };
+        Assert.Equal("FileHashCondition", Assert.Single(ExePhuAppLocker.NgoaiLe(new[] { m }, Tap("powershell.exe"))).Name.LocalName);
+    }
+
+    [Fact]
+    public void Gop_LuonGiuMucVuaChan()
+    {
+        List<ExePhuMuc>? ds = null;
+        for (var i = 0; i < ExePhuAppLocker.ToiDa; i++)
+            ds = ExePhuAppLocker.Gop(ds, new ExePhuMuc { Ten = $"x{i}.exe", DuongDan = $@"C:\A\x{i}.exe", XinDuyet = true, Luc = Moc.AddMinutes(10 + i) });
+        var moi = new ExePhuMuc { Ten = "moi.exe", DuongDan = @"C:\A\moi.exe", XinDuyet = true, Luc = Moc };
+        var allowed = Tap(Enumerable.Range(0, ExePhuAppLocker.ToiDa).Select(i => $"x{i}.exe").ToArray());
+        ds = ExePhuAppLocker.Gop(ds, moi, allowed);
+        Assert.Equal(ExePhuAppLocker.ToiDa, ds.Count);
+        Assert.Contains(ds, m => m.Ten == "moi.exe");
+    }
+
+    [Fact]
+    public void TenChiLaExePhu_GiuTenAppDaCai()
+    {
+        var m = MucKhongKy(); m.Ten = "python.exe";
+        Assert.Empty(ExePhuAppLocker.TenChiLaExePhu(new[] { m }, Tap("python.exe")));
+        Assert.Single(ExePhuAppLocker.TenChiLaExePhu(new[] { m }, Tap("chrome.exe")));
+    }
+}

@@ -392,6 +392,8 @@ public sealed class AgentConfig
     public List<string>? ThuMucTheoTen { get; set; }
     /// <summary>#695: gói Store cài ngoài «Program Files\WindowsApps» ([muc gói, thư mục cài, exe…] — <see cref="DanhSachApp.NhomGoiNgoai"/>), lưu như <see cref="NhomMucApp"/>.</summary>
     public List<List<string>>? GoiNgoaiApp { get; set; }
+    /// <summary>#1015: exe phụ AppLocker đã chặn khi app được phép đang chạy (<see cref="ExePhuAppLocker"/>) — ngoại lệ chữ ký số / băm của luật «Chỉ app học».</summary>
+    public List<ExePhuMuc>? ExePhu { get; set; }
 
     [JsonIgnore]
     public bool Paired => !string.IsNullOrEmpty(Token) && !string.IsNullOrEmpty(Server);

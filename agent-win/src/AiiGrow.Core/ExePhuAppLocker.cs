@@ -1,0 +1,278 @@
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+
+namespace AiiGrow.Core;
+
+/// <summary>#1015: một exe phụ AppLocker đã chặn khi app được phép đang chạy (OpenCode → opencode-cli.exe ở %APPDATA%, 7-Zip → 7zG.exe).
+/// Lưu trong cấu hình để luật «Chỉ app học» có ngoại lệ ĐÚNG tệp đó (chữ ký số / băm) — không mở cả thư mục %APPDATA% bé ghi được.</summary>
+public sealed class ExePhuMuc
+{
+    /// <summary>Tên exe chữ thường (opencode-cli.exe) — muc Ba Mẹ duyệt khi không tự cho được.</summary>
+    public string Ten { get; set; } = "";
+    /// <summary>Đường dẫn đầy đủ lúc bị chặn.</summary>
+    public string DuongDan { get; set; } = "";
+    /// <summary>Muc app cha được phép (opencode.exe) và tên hiển thị của nó.</summary>
+    public string? Cha { get; set; }
+    public string? TenCha { get; set; }
+    /// <summary>Chữ ký số AppLocker đọc từ sự kiện 8004 (Fqbn): «O=…, L=…, C=…» / sản phẩm / tên tệp. null = exe không ký.</summary>
+    public string? Publisher { get; set; }
+    public string? Product { get; set; }
+    public string? Binary { get; set; }
+    /// <summary>Cùng chữ ký số + cùng sản phẩm với app cha đang chạy ⇒ tự cho theo app cha (Ba Mẹ không phải duyệt thêm).</summary>
+    public bool TuDong { get; set; }
+    /// <summary>Mục được báo bé xin Ba Mẹ (lúc bị chặn, tên exe CHƯA được cho). Chỉ mục này mới hiệu lực theo tên Ba Mẹ duyệt — exe khác (game đổi tên)
+    /// mang tên đã được cho không tự thành ngoại lệ.</summary>
+    public bool XinDuyet { get; set; }
+    /// <summary>Băm AppLocker («0x» + 64 hex) của ĐÚNG tệp bị chặn — FileHash trong sự kiện 8004 (sự kiện thiếu thì lấy nền ngay sau đó) — + độ dài.
+    /// Dùng cho exe không ký, hoặc exe ký mà tên gốc trong chữ ký khác tên tệp. Tệp bị thay sau đó thì băm khác, không lọt.</summary>
+    public string? Bam { get; set; }
+    public long Dai { get; set; }
+    public DateTimeOffset Luc { get; set; }
+}
+
+/// <summary>Sự kiện AppLocker 8004 (Microsoft-Windows-AppLocker/EXE and DLL) đã đọc.</summary>
+/// <param name="Pid">TargetProcessId của sự kiện — chỉ để ghi nhật ký (chưa chắc là tiến trình cha, không dùng làm bằng chứng).</param>
+/// <param name="Bam">Băm AppLocker của ĐÚNG tệp bị chặn (FileHash trong sự kiện, «0x» + 64 hex) — null nếu sự kiện không có.</param>
+public sealed record SuKienChanAppLocker(long RecordId, string DuongDan, string Sid, string RuleName, int? Pid, string? Publisher, string? Product, string? Binary, string? Bam = null);
+
+/// <summary>Một app được phép đang chạy trong phiên Con — ứng viên «app cha» của exe phụ bị chặn. <paramref name="O"/> / <paramref name="Product"/>: chữ ký
+/// số HỢP LỆ của exe (giá trị O= của người ký, ProductName trong thông tin phiên bản); không ký / chữ ký hỏng ⇒ null.</summary>
+public sealed record AppChaChay(int Pid, string DuongDan, string Muc, string Ten, string? O, string? Product);
+
+public static class ExePhuAppLocker
+{
+    public const string LogName = "Microsoft-Windows-AppLocker/EXE and DLL";
+    public const int SuKienChan = 8004;
+    /// <summary>Tên luật Deny «chỉ app học» của AiiGrow (AppLockerXml.OurRules). Chặn bởi luật «Chặn app …» là Ba Mẹ chủ ý chặn ⇒ không xét.</summary>
+    public const string LuatHoc = AppLockerXml.Prefix + "Chỉ app học cho tài khoản của con";
+    /// <summary>Số exe phụ giữ trong cấu hình (cũ nhất bỏ trước).</summary>
+    public const int ToiDa = 40;
+
+    /// <summary>Đọc XML một sự kiện 8004. Không phải 8004 / thiếu đường dẫn / thiếu SID ⇒ null. <paramref name="oDia"/> thay «%OSDRIVE%» (vd «C:»).</summary>
+    public static SuKienChanAppLocker? Doc(string? xml, string oDia = "C:", Func<string, bool>? coThuMuc = null)
+    {
+        if (string.IsNullOrWhiteSpace(xml)) return null;
+        XDocument d;
+        try { d = XDocument.Parse(xml); } catch { return null; }
+        string? V(string ten) => d.Descendants().FirstOrDefault(e => e.Name.LocalName == ten)?.Value?.Trim();
+        if (V("EventID") != SuKienChan.ToString()) return null;
+        var duong = V("FilePath");
+        var sid = V("TargetUser");
+        if (string.IsNullOrEmpty(sid))
+            sid = d.Descendants().FirstOrDefault(e => e.Name.LocalName == "Security")?.Attribute("UserID")?.Value;
+        if (string.IsNullOrEmpty(duong) || string.IsNullOrEmpty(sid)) return null;
+        duong = MoRongBien(duong, oDia, coThuMuc);
+        long.TryParse(V("EventRecordID"), out var rid);
+        int? pid = int.TryParse(V("TargetProcessId"), out var p) && p > 0 ? p : null;
+        var (pub, prod, bin) = DocFqbn(V("Fqbn"));
+        var h = V("FileHash")?.Trim();
+        if (h != null && h.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) h = h[2..];
+        var bam = h != null && Regex.IsMatch(h, "^[0-9A-Fa-f]{64}$") ? "0x" + h.ToUpperInvariant() : null;
+        return new SuKienChanAppLocker(rid, duong, sid!, V("RuleName") ?? "", pid, pub, prod, bin, bam);
+    }
+
+    /// <summary>Biến đường dẫn AppLocker: %OSDRIVE%, %WINDIR%, %SYSTEM32%, %PROGRAMFILES% (cả Program Files lẫn Program Files (x86) — chọn thư mục có thật,
+    /// <paramref name="coThuMuc"/>; không biết ⇒ Program Files). %REMOVABLE% / %HOT% giữ nguyên (không thành đường dẫn đĩa cứng).</summary>
+    public static string MoRongBien(string duong, string oDia, Func<string, bool>? coThuMuc = null)
+    {
+        var o = string.IsNullOrEmpty(oDia) ? "C:" : oDia.TrimEnd('\\');
+        string Thay(string s, string bien, string gt) => Regex.Replace(s, Regex.Escape(bien), gt.Replace("$", "$$"), RegexOptions.IgnoreCase);
+        var d = Thay(duong, "%OSDRIVE%", o);
+        d = Thay(d, "%WINDIR%", o + @"\Windows");
+        d = Thay(d, "%SYSTEM32%", o + @"\Windows\System32");
+        if (d.StartsWith("%PROGRAMFILES%", StringComparison.OrdinalIgnoreCase))
+        {
+            var sau = d["%PROGRAMFILES%".Length..];
+            var pf = o + @"\Program Files" + sau;
+            var x86 = o + @"\Program Files (x86)" + sau;
+            var thu = sau.LastIndexOf('\\') is > 0 and var i ? sau[..i] : "";
+            d = coThuMuc != null && !coThuMuc(o + @"\Program Files" + thu) && coThuMuc(o + @"\Program Files (x86)" + thu) ? x86 : pf;
+        }
+        return d;
+    }
+
+    /// <summary>Fqbn của AppLocker: «O=…, L=…, C=…\SẢN PHẨM\TÊN TỆP\PHIÊN BẢN»; exe không ký ⇒ «-». Thiếu nhà phát hành / sản phẩm ⇒ coi như không ký.</summary>
+    public static (string? Publisher, string? Product, string? Binary) DocFqbn(string? fqbn)
+    {
+        if (string.IsNullOrWhiteSpace(fqbn) || fqbn.Trim() == "-") return (null, null, null);
+        var p = fqbn.Trim().Split('\\');
+        if (p.Length < 3) return (null, null, null);
+        string? S(string x) => string.IsNullOrWhiteSpace(x) ? null : x.Trim();
+        var pub = S(p[0]); var prod = S(p[1]); var bin = S(p[2]);
+        if (pub == null || prod == null || GiaTriO(pub) == null) return (null, null, null);
+        return (pub, prod, bin);
+    }
+
+    private static readonly Regex ORegex = new(@"(?:^|,\s*)O=(?:""(?<q>[^""]*)""|(?<v>[^,]*))", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    /// <summary>Giá trị O= (tổ chức) trong tên nhà phát hành AppLocker hoặc Subject chứng chỉ («CN=…, O=…, L=…»).</summary>
+    public static string? GiaTriO(string? ten)
+    {
+        if (string.IsNullOrWhiteSpace(ten)) return null;
+        var m = ORegex.Match(ten);
+        if (!m.Success) return null;
+        var v = (m.Groups["q"].Success ? m.Groups["q"].Value : m.Groups["v"].Value).Trim();
+        return v.Length == 0 ? null : v;
+    }
+
+    /// <summary>Sản phẩm quá rộng để cho cả họ theo chữ ký: rỗng / «*» / chính Windows (Microsoft® Windows® Operating System — cho thì mở cả cmd, powershell…).</summary>
+    public static bool SanPhamQuaRong(string? product)
+    {
+        if (string.IsNullOrWhiteSpace(product)) return true;
+        var t = product.Trim();
+        if (t.Contains('*') || t.Contains('?')) return true;
+        var u = t.Replace("®", "").ToUpperInvariant();
+        return u.Contains("WINDOWS") && u.Contains("OPERATING SYSTEM");
+    }
+
+    private static bool CungChuKy(SuKienChanAppLocker e, AppChaChay c) =>
+        e.Publisher != null && c.O != null && c.Product != null && !SanPhamQuaRong(e.Product)
+        && string.Equals(GiaTriO(e.Publisher), c.O.Trim(), StringComparison.OrdinalIgnoreCase)
+        && string.Equals(e.Product!.Trim(), c.Product.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private static string? Thu(string p) { var i = p.LastIndexOf('\\'); return i <= 0 ? null : p[..i]; }
+
+    /// <summary>Từ chung chung không đủ làm bằng chứng «cùng app» (VS Code ≠ «Roblox Studio», «unicode-…»).</summary>
+    private static readonly HashSet<string> TuChung = new(StringComparer.Ordinal)
+    {
+        "windows", "microsoft", "program", "programs", "files", "desktop", "launcher", "setup", "update", "updater", "code", "studio", "visual",
+        "game", "games", "player", "client", "data", "local", "roaming", "locallow", "appdata", "users", "temp", "cache", "tools", "bin", "app", "apps",
+        "helper", "service", "beta", "x64", "x86", "win64", "win32", "common", "shared", "software", "online", "free", "plus", "lite", "portable",
+    };
+
+    private static IEnumerable<string> Tu(string x) => Regex.Split(x.ToLowerInvariant(), "[^a-z0-9]+").Where(t => t.Length >= 4 && !TuChung.Contains(t));
+
+    /// <summary>Từ RIÊNG (≥4 chữ, không chung chung) của tên app cha (OpenCode → «opencode») trùng NGUYÊN một từ trong thư mục của exe bị chặn
+    /// («ai.opencode.desktop» → ai / opencode / desktop), bỏ phần hồ sơ «X:\Users\tên». Exe ở chỗ bé thả tệp (Desktop, Downloads…) không tính.</summary>
+    private static bool CungTen(string duong, AppChaChay c)
+    {
+        if (ProcessGuard.LaChoConThaTep(duong)) return false;
+        var thu = Thu(duong);
+        if (thu == null) return false;
+        var segs = thu.Split('\\', StringSplitOptions.RemoveEmptyEntries).Skip(1).ToList();
+        if (segs.Count >= 2 && segs[0].Equals("Users", StringComparison.OrdinalIgnoreCase)) segs = segs.Skip(2).ToList();
+        var tuThu = new HashSet<string>(segs.SelectMany(Tu), StringComparer.Ordinal);
+        var tuCha = new[] { Path.GetFileNameWithoutExtension(c.DuongDan.Replace('\\', '/').Split('/').Last()), c.Ten }.SelectMany(Tu);
+        return tuCha.Any(tuThu.Contains);
+    }
+
+    /// <summary>App cha của exe bị chặn trong các app được phép đang chạy — CHỈ khi có bằng chứng (không đoán theo «đang chạy một app»):
+    /// cùng chữ ký số + sản phẩm; cùng thư mục / nằm dưới thư mục của app cha (thư mục cha không phải chỗ bé thả tệp);
+    /// một từ riêng của tên app cha có trong thư mục exe bị chặn. App cha trong thư mục Windows không tính (notepad được phép không kéo theo gì).</summary>
+    public static AppChaChay? TimCha(SuKienChanAppLocker e, IReadOnlyList<AppChaChay> dang, string? winDir)
+    {
+        var ds = dang.Where(c => !string.IsNullOrWhiteSpace(c.DuongDan) && (winDir == null || !ProcessGuard.TrongWindows(Thu(c.DuongDan) ?? "", winDir))).ToList();
+        if (ds.Count == 0) return null;
+        if (ds.FirstOrDefault(c => CungChuKy(e, c)) is { } ky) return ky;
+        var thuE = Thu(e.DuongDan);
+        if (thuE != null && ds.FirstOrDefault(c => !ProcessGuard.LaChoConThaTep(c.DuongDan, winDir) && Thu(c.DuongDan) is { } t
+            && (thuE.Equals(t, StringComparison.OrdinalIgnoreCase) || thuE.StartsWith(t + "\\", StringComparison.OrdinalIgnoreCase))) is { } cung) return cung;
+        return ds.FirstOrDefault(c => CungTen(e.DuongDan, c));
+    }
+
+    /// <summary>Exe phụ ghi vào cấu hình. Tự cho theo app cha khi cùng chữ ký số hợp lệ (O=) + cùng sản phẩm với exe app cha.</summary>
+    public static ExePhuMuc TaoMuc(SuKienChanAppLocker e, AppChaChay cha, DateTimeOffset luc) => new()
+    {
+        Ten = TenTep(e.DuongDan).ToLowerInvariant(),
+        DuongDan = e.DuongDan,
+        Cha = cha.Muc,
+        TenCha = cha.Ten,
+        Publisher = e.Publisher,
+        Product = e.Product,
+        Binary = e.Binary,
+        TuDong = CungChuKy(e, cha),
+        XinDuyet = !CungChuKy(e, cha),
+        Bam = e.Bam,
+        Luc = luc,
+    };
+
+    private static string TenTep(string p) { var i = p.LastIndexOfAny(new[] { '\\', '/' }); return i < 0 ? p : p[(i + 1)..]; }
+
+    /// <summary>Thêm / thay (cùng đường dẫn) một exe phụ; giữ <see cref="ToiDa"/> mục. <paramref name="allowed"/>: mục đang hiệu lực giữ trước (exe phụ đã chạy được
+    /// không còn sự kiện làm mới <see cref="ExePhuMuc.Luc"/>), mục chưa duyệt bỏ trước.</summary>
+    public static List<ExePhuMuc> Gop(IEnumerable<ExePhuMuc>? cu, ExePhuMuc moi, ISet<string>? allowed = null)
+    {
+        var ds = (cu ?? Enumerable.Empty<ExePhuMuc>()).Where(m => !string.Equals(m.DuongDan, moi.DuongDan, StringComparison.OrdinalIgnoreCase)).ToList();
+        ds.Add(moi);
+        // mục vừa bị chặn luôn được giữ (còn lời xin chờ Ba Mẹ duyệt cho nó)
+        return ds.Where(m => !ReferenceEquals(m, moi)).OrderByDescending(m => allowed != null && HieuLuc(m, allowed)).ThenByDescending(m => m.Luc)
+            .Take(ToiDa - 1).Append(moi).OrderBy(m => m.Luc).ToList();
+    }
+
+    /// <summary>Mục đang có hiệu lực: tự cho theo app cha mà app cha còn được phép, hoặc Ba Mẹ đã cho phép chính exe phụ (theo tên).</summary>
+    public static bool HieuLuc(ExePhuMuc m, ISet<string> allowed) =>
+        (m.TuDong && m.Cha != null && allowed.Contains(m.Cha)) || (m.XinDuyet && allowed.Contains(m.Ten));
+
+    /// <summary>Tên exe chỉ được cho VÌ là exe phụ Ba Mẹ duyệt (mục <see cref="ExePhuMuc.XinDuyet"/>): bỏ khỏi luật theo tên / thư mục («*\tên.exe» khi chưa quét,
+    /// đóng-app theo tên) — exe đó chạy được nhờ ngoại lệ chữ ký / băm của đúng tệp, game đổi tên thành nó thì không. Tên của app ĐÃ CÀI quét được
+    /// (<paramref name="tenDaCai"/>, vd python.exe ở Program Files) giữ luật thường: Ba Mẹ có thể cho chính app đó.</summary>
+    public static HashSet<string> TenChiLaExePhu(IEnumerable<ExePhuMuc>? ds, ISet<string>? tenDaCai = null) =>
+        new((ds ?? Enumerable.Empty<ExePhuMuc>()).Where(m => m.XinDuyet && !string.IsNullOrEmpty(m.Ten) && tenDaCai?.Contains(m.Ten) != true).Select(m => m.Ten), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Mục cần băm (lấy nền): chưa có băm mà ngoại lệ phải theo băm (không ký, hoặc chữ ký nhưng tên gốc khác tên tệp và không tự cho).</summary>
+    public static bool CanBam(ExePhuMuc m) => m.Bam == null && !TheoChuKy(m);
+
+    /// <summary>Ngoại lệ theo chữ ký số (nhà phát hành + sản phẩm + ĐÚNG tên gốc của tệp, mọi phiên bản): sản phẩm không quá rộng (không cả Windows), và tự cho
+    /// theo app cha HOẶC tên gốc trong chữ ký trùng tên tệp Ba Mẹ duyệt (game ký số đổi tên thành «opencode-cli2.exe» không thành «Roblox ở mọi nơi»).
+    /// Không bao giờ «mọi tệp của sản phẩm» (một bộ app cùng tên sản phẩm không mở cả họ). Còn lại ⇒ theo băm đúng tệp đã chặn.</summary>
+    public static bool TheoChuKy(ExePhuMuc m) =>
+        m.Publisher != null && m.Product != null && !SanPhamQuaRong(m.Product) && !string.IsNullOrWhiteSpace(m.Binary) && !m.Binary!.Contains('*')
+        && (m.TuDong || string.Equals(m.Binary, m.Ten, StringComparison.OrdinalIgnoreCase));
+
+    private static readonly Regex BamRegex = new("^0x[0-9A-Fa-f]{64}$", RegexOptions.Compiled);
+
+    /// <summary>Ngoại lệ thêm vào luật Deny «chỉ app học»: exe ký ⇒ FilePublisherCondition (nhà phát hành + sản phẩm + tên tệp; tự cho theo app cha ⇒ mọi tệp
+    /// của sản phẩm), mọi phiên bản (cập nhật vẫn chạy). Không ký ⇒ FileHashCondition đúng băm lúc bị chặn. Không bao giờ ngoại lệ theo thư mục.</summary>
+    public static IEnumerable<XElement> NgoaiLe(IEnumerable<ExePhuMuc>? ds, ISet<string> allowed)
+    {
+        if (ds == null) yield break;
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var m in ds.Where(m => HieuLuc(m, allowed)))
+        {
+            if (TheoChuKy(m))
+            {
+                if (seen.Add("p|" + m.Publisher + "|" + m.Product + "|" + m.Binary))
+                    yield return new XElement("FilePublisherCondition",
+                        new XAttribute("PublisherName", m.Publisher!), new XAttribute("ProductName", m.Product!), new XAttribute("BinaryName", m.Binary!),
+                        new XElement("BinaryVersionRange", new XAttribute("LowSection", "*"), new XAttribute("HighSection", "*")));
+                continue;
+            }
+            if (m.Bam != null && BamRegex.IsMatch(m.Bam) && m.Dai > 0 && seen.Add("h|" + m.Bam))
+            {
+                yield return new XElement("FileHashCondition",
+                    new XElement("FileHash",
+                        new XAttribute("Type", "SHA256"),
+                        new XAttribute("Data", "0x" + m.Bam[2..].ToUpperInvariant()),
+                        new XAttribute("SourceFileName", m.Ten),
+                        new XAttribute("SourceFileLength", m.Dai)));
+            }
+        }
+    }
+
+    /// <summary>Vân tay các ngoại lệ đang hiệu lực — đổi thì ghi lại chính sách.</summary>
+    public static string VanTay(IEnumerable<ExePhuMuc>? ds, ISet<string> allowed) =>
+        string.Join(";", NgoaiLe(ds, allowed).Select(x => x.ToString(SaveOptions.DisableFormatting)));
+
+    /// <summary>Tên cho khay / lời xin Ba Mẹ: «opencode-cli của OpenCode».</summary>
+    public static string TenHienThi(ExePhuMuc m)
+    {
+        var ten = m.Ten.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? m.Ten[..^4] : m.Ten;
+        return string.IsNullOrWhiteSpace(m.TenCha) ? ten : ten + " của " + m.TenCha!.Trim();
+    }
+
+    /// <summary>Đóng-app dự phòng (ProcessEnforcer) không đóng exe phụ AppLocker đã cho chạy theo ngoại lệ ở trên: đúng đường dẫn của mục đang hiệu lực, hoặc
+    /// (mục theo chữ ký) cùng chữ ký số hợp lệ + sản phẩm + tên tệp — exe phụ cập nhật sang thư mục phiên bản mới vẫn không bị đóng. <paramref name="kyHopLe"/>: O= + ProductName của chữ ký HỢP LỆ của tệp (null = không ký / hỏng).</summary>
+    public static bool ChoChay(string path, IEnumerable<ExePhuMuc>? ds, ISet<string> allowed, Func<string, (string O, string Product)?> kyHopLe)
+    {
+        if (ds == null || string.IsNullOrWhiteSpace(path)) return false;
+        var hl = ds.Where(m => HieuLuc(m, allowed)).ToList();
+        if (hl.Count == 0) return false;
+        if (hl.Any(m => string.Equals(m.DuongDan, path, StringComparison.OrdinalIgnoreCase) && NgoaiLe(new[] { m }, allowed).Any())) return true;
+        var ten = TenTep(path);
+        var ho = hl.Where(m => TheoChuKy(m) && string.Equals(m.Binary, ten, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (ho.Count == 0) return false;
+        var k = kyHopLe(path);
+        return k is { } x && ho.Any(m => string.Equals(GiaTriO(m.Publisher), x.O, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(m.Product!.Trim(), x.Product.Trim(), StringComparison.OrdinalIgnoreCase));
+    }
+}
