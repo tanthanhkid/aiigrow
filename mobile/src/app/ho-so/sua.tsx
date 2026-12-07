@@ -1,7 +1,8 @@
 // them-vnl5rmnz @v4 «Sửa hồ sơ <Con>» (thiết kế bm-gio-ho-so): thẻ hồ sơ như Lần đầu (lib/form-ho-so › TheHoSoCon — chữ cái / ảnh + 📷, tên, «🐓 9 tuổi», Grow),
 // «Tên gọi ở nhà», «Năm sinh · tuổi <con giáp>», «Màu của con» (ChonMauCon — cùng bảng luồng Lần đầu), dòng «PIN vào máy · Đặt lại ›» (⇒ them-z2fyhohj),
 // «Lưu hồ sơ <Con>». Ảnh của con (#302): chạm 📷 ⇒ chụp; «Chụp ảnh» / «Chọn ảnh» / «Bỏ ảnh» (lib/anh-con.tsx; ảnh lưu ở POST con/:id/anh).
-// Năm sinh chỉ đọc: máy chủ (gia-dinh.ts › suaCon) chưa lưu năm sinh khi sửa ⇒ không mở bánh xe năm, nhắc đổi qua «Hỏi AiiGrow».
+// Năm sinh chỉ đọc: máy chủ (gia-dinh.ts › suaCon) chưa lưu năm sinh khi sửa ⇒ không mở bánh xe năm; nút «Đổi năm sinh» mở chat AiiGrow (/ho-tro?soan=…)
+// với lời nhắn soạn sẵn (#1036). Nút Lưu mờ (xoá hết tên) ⇒ dòng «Cần tên gọi để lưu» như «Thêm con» (#1001).
 // Lưu = POST con/:id/sua rồi gửi ảnh.
 import { useState } from "react";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
@@ -44,7 +45,8 @@ function SuaHoSoCon({ id }: { id: string }) {
   return (
     <Man lui={{ chu: "Hồ sơ con" }} tieu={`Sửa hồ sơ ${d.ten}`} day={<>
       <BaoLoi loi={loiLam} />
-      <Nut chu={`Lưu hồ sơ ${chuanHoaTen(tenG) || d.ten}`} rong dangChay={dangChay} tat={!chuanHoaTen(tenG)} bam={luu} />
+      {chuanHoaTen(tenG) ? null : <Chu kieu="dam" co={13.5} mau={M.canh} style={{ textAlign: "center" }}>Cần tên gọi để lưu</Chu>}
+      <Nut chu={chuanHoaTen(tenG) ? `Lưu hồ sơ ${chuanHoaTen(tenG)}` : "Lưu hồ sơ"} rong dangChay={dangChay} tat={!chuanHoaTen(tenG)} bam={luu} />
     </>}>
       <TheHoSoCon ten={tenG || d.ten} nam={namG} mau={mauG ?? 0} anh={af.uri} con={boAnh ? null : d} f={af} coAnh={coAnh(d.avatar) && !boAnh} boDaLuu={() => setBoAnh(true)} />
       <ONhap nhan="Tên gọi ở nhà" value={tenG} onChangeText={setTen} autoCapitalize="words" maxLength={30} />
@@ -55,7 +57,11 @@ function SuaHoSoCon({ id }: { id: string }) {
           <Chu kieu={namSo ? "rat" : "dam"} co={namSo ? 18 : 16} mau={namSo ? M.chu : M.chu3} so>{namSo ? String(namSo) : "Chưa có"}</Chu>
           {namSo ? <Chu kieu="dam7" co={13} mau={M.chu3}>{` · tuổi ${conGiap(namSo)[0]}`}</Chu> : null}
         </View>
-        <Chu co={13} mau={M.chu3} style={{ marginHorizontal: 6 }}>Đổi năm sinh: nhắn AiiGrow trong «Hỏi AiiGrow».</Chu>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 4 }}>
+          <Chu co={13} mau={M.chu3} style={{ flex: 1 }}>AiiGrow đổi giúp, Ba Mẹ nhắn năm sinh đúng.</Chu>
+          <Nut chu="Đổi năm sinh" loai="vien" nho bam={() => router.push({ pathname: "/ho-tro",
+            params: { soan: `Nhờ AiiGrow đổi năm sinh của ${d.ten}${namSo ? ` (đang ghi ${namSo})` : ""} thành: ` } })} />
+        </View>
       </View>
       <ChonMauCon mau={mauG ?? -1} doi={setMau} />
       {/* dòng «PIN vào máy · Đặt lại ›» ⇒ them-z2fyhohj */}

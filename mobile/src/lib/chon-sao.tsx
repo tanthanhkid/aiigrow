@@ -5,6 +5,9 @@ import { BONG } from "./clay";
 import { type useSaoTu } from "./sao-tu-nhap";
 import { Chu, IconNet, M, ONhap } from "./ui";
 
+/** #1036: MỘT hàng mức sao cho việc — «Ba Mẹ tự thêm việc» và «Sửa việc» dùng chung (trước: tạo 5/10/15/20, sửa 5/10/20/30). */
+export const MUC_SAO_VIEC: readonly number[] = [5, 10, 20, 30];
+
 export function ChonSao({ muc, gia, doi, st, nhanTuChon = "Tự chọn…" }: {
   muc: number[]; gia: number; doi: (n: number) => void; st: ReturnType<typeof useSaoTu>; nhanTuChon?: string;
 }) {

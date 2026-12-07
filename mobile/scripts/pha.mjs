@@ -1533,7 +1533,7 @@ await kichBan("#947 Việc & quà: phần «Quà của <bé>» có «Phát quà�
   xet(await choGoi((x) => x.d === "qua/q2/phat" && x.m === "POST" && x.body?.con === "c1"), "xác nhận ⇒ POST qua/q2/phat {con: c1}");
   xet(await doi(`Đã phát Đi xem phim cuối tuần cho ${BA} · ứng 155 sao`), "báo đã phát kèm phần ứng");
   await bamChon('[aria-label="Huỷ lần phát Chọn thực đơn bữa tối"]');
-  xet(await doi("Huỷ lần phát Chọn thực đơn bữa tối?") && await doi("gỡ 5 sao Ba Mẹ đã ứng"), "hỏi lại trước khi huỷ (hoàn sao + gỡ phần ứng)");
+  xet(await doi("Huỷ lần phát Chọn thực đơn bữa tối?") && await doi("nhận lại 45 sao (50 − 5 Ba Mẹ đã ứng)"), "hỏi lại trước khi huỷ: số sao về ví khớp lịch sử (#1036)");
   await bam("Huỷ quà Chọn thực đơn bữa tối");
   xet(await choGoi((x) => x.d === "phieu/ph1/huy" && x.m === "POST"), "huỷ ⇒ POST phieu/ph1/huy");
   xet(await doi("Đã huỷ Chọn thực đơn bữa tối · hoàn 45 sao"), "báo huỷ ghi số sao thật về ví (50 − 5 ứng đã gỡ)");
@@ -1777,6 +1777,7 @@ await kichBan("Giao việc từ danh mục (thiết kế 14/11): đúng Con đan
   await di("/giao-nv?con=c2");
   xet(await doi("Đọc sách 20 phút"), "mở danh mục việc (mục Học)");
   xet(await doi(`Thêm vào ngày của ${BILL}`), "giao cho đúng Con đang xem (Bill)");
+  xet(await doi("Chạm ＋ để chọn việc"), "#1036: chưa chọn việc ⇒ dòng «Chạm ＋ để chọn việc» sát nút mờ");
   await bamChon(nhanNut("Đọc sách 20 phút, 10 sao"));
   await bamChon(nhanNut("Học 1 bài với AiiRob, 20 sao"));
   xet(await doi(`Thêm 2 việc vào ngày của ${BILL}`), "chọn 2 việc ⇒ nút đếm đúng");
@@ -2226,6 +2227,25 @@ await kichBan("Sửa hồ sơ Con: điền sẵn tên cũ, gửi tên đã chu�
   await bam("Lưu hồ sơ Bill");
   xet(await doi("Nhà đã có Con tên"), "tên trùng ⇒ hiện lỗi từ máy chủ");
   xet(await js(`document.body.innerText.includes("Lưu hồ sơ Bill")`), "lỗi ⇒ vẫn ở màn sửa");
+});
+
+await kichBan("#1036 Nút Lưu mờ nói thiếu gì: Sửa hồ sơ xoá tên ⇒ «Cần tên gọi để lưu» (nút không giữ tên cũ); «Đổi năm sinh» ⇒ chat AiiGrow soạn sẵn; Sửa việc xoá tên ⇒ «Cần tên việc để lưu»", async () => {
+  await di("/ho-so/sua?id=c1");
+  await doi("Tên gọi ở nhà");
+  await go("Tên gọi ở nhà", "");
+  xet(await doi("Cần tên gọi để lưu"), "xoá tên ⇒ dòng «Cần tên gọi để lưu»");
+  xet(await js(`!document.body.innerText.includes("Lưu hồ sơ ${KEN}")`), "nút không còn hiện tên cũ");
+  await bam("Đổi năm sinh");
+  xet(await doi("Hay gặp ›"), "«Đổi năm sinh» ⇒ mở chat «AiiGrow hỗ trợ»");
+  xet(await js(`[...document.querySelectorAll("input,textarea")].some((e) => e.getAttribute("aria-label") === "Tin nhắn gửi AiiGrow" && e.value.startsWith("Nhờ AiiGrow đổi năm sinh của ${KEN}"))`),
+    "ô soạn điền sẵn lời nhờ đổi năm sinh");
+  await di("/giao-nv/sua?id=t0");
+  await doi("Lưu việc «Dọn phòng»");
+  await go("Tên việc", "");
+  xet(await doi("Cần tên việc để lưu"), "Sửa việc xoá tên ⇒ «Cần tên việc để lưu»");
+  xet(await js(`!document.body.innerText.includes("Lưu việc «Dọn phòng»")`), "nút Lưu việc không giữ tên cũ");
+  await go("Tên việc", "Dọ");
+  xet(await doi("Tên việc cần ít nhất 3 ký tự để lưu"), "tên quá ngắn ⇒ nói cần ít nhất 3 ký tự");
 });
 
 await kichBan("Lần đầu · Hồ sơ con (#306): PIN 4 số bắt buộc ở cả 3 nút; «+ Thêm con khác» trên, nút nổi dưới (Lưu & ghép máy cho <Con> / Xong, giao việc cho <Con đầu> trước)", async () => {

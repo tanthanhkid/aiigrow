@@ -142,8 +142,16 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
         <Nut chu="Thôi" loai="ma" rong bam={() => setPhat(null)} />
       </BangTruot>
       <HoiLai mo={huy !== null} dong={() => setHuy(null)} tieu={huy ? `Huỷ lần phát ${tenVoucher(huy.ten)}?` : ""}
-        phu={huy ? `Hoàn ${soVN(huy.diem)} sao cho ${ten}${huy.ung > 0 ? `, gỡ ${soVN(huy.ung)} sao Ba Mẹ đã ứng` : ""}.` : undefined}
+        phu={huy ? cauHuy(huy, ten) : undefined}
         nutDo={huy ? `Huỷ quà ${tenVoucher(huy.ten)}` : "Huỷ"} lamDo={xacNhanHuy} dangChay={lamHuy.dangChay} loi={lamHuy.loi} />
     </>
   );
+}
+
+/** #1036: hộp huỷ nói đúng số sao về ví như lịch sử ghi («hoàn 43 sao»): giá − phần Ba Mẹ đã ứng (máy chủ gỡ phần ứng trước). */
+function cauHuy(h: Pick<DaPhat, "diem" | "ung">, ten: string) {
+  if (h.ung <= 0) return `${ten} nhận lại ${soVN(h.diem)} sao.`;
+  const ve = h.diem - h.ung;
+  return ve > 0 ? `${ten} nhận lại ${soVN(ve)} sao (${soVN(h.diem)} − ${soVN(h.ung)} Ba Mẹ đã ứng).`
+    : `Gỡ ${soVN(h.ung)} sao Ba Mẹ đã ứng, ${ten} không nhận lại sao.`;
 }

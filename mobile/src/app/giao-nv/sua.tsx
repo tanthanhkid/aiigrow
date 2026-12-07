@@ -9,13 +9,13 @@ import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, TextInput, View } from "react-native";
 import { BONG, KHOI } from "@/lib/clay";
-import { bm, type GiaDinh } from "@/lib/api";
+import { bm, TEN_NV_TOI_THIEU, type GiaDinh } from "@/lib/api";
 import { Bao, BaoLoi, baoKhiVe, Chips, ChoTai, Chu, CongTac, F, Icon3D, IconNet, M, Man, Nut, The, useLam, useTai, type TenIcon } from "@/lib/ui";
 import { CAU_TRONG_GIUP, hinhNv, quyenToi, tenGoi, type NhiemVuMoi } from "@/lib/hang-ngay";
 import { viecCuaCon } from "@/lib/nv-tab";
 import { tenHopLe } from "@/lib/form-viec";
 import { ChonO } from "@/lib/ui-viec";
-import { ChonSao } from "@/lib/chon-sao";
+import { ChonSao, MUC_SAO_VIEC } from "@/lib/chon-sao";
 import { HoiLai } from "@/lib/ui-chung";
 import { MucTieu } from "@/lib/ui-bm3";
 
@@ -57,7 +57,7 @@ export default function SuaViec() {
   const dsNhac = [{ gia: "", chu: "Không nhắc" }, ...[...new Set([...NHAC, ...(goc.nhac ? [goc.nhac] : [])])].sort().map((x) => ({ gia: x, chu: x.replace(/^0/, "") }))];
   const dsLap = LAP.some((x) => x.gia === lapGoc) ? LAP : [...LAP, { gia: lapGoc, chu: lapGoc === "mot_lan" ? "Một lần" : "Các thứ đã chọn" }];
   const dsBao = BAO.some((x) => x.gia === bcGoc) ? BAO : [...BAO, { gia: bcGoc, chu: bcGoc === "van_ban" ? "Viết" : bcGoc, ic: "but" as const }];
-  const dsSao = [5, 10, 20, 30].includes(goc.sao) ? [5, 10, 20, 30] : [...[5, 10, 20, 30], goc.sao].sort((a, b) => a - b);
+  const dsSao = MUC_SAO_VIEC.includes(goc.sao) ? [...MUC_SAO_VIEC] : [...MUC_SAO_VIEC, goc.sao].sort((a, b) => a - b);
   const conCua = v.giao_cho ? d.con.find((c) => c.id === v.giao_cho) : null;
   const tenCon = conCua ? tenGoi(conCua.ten) : "Các con";
   const conLai = conCua ? viecCuaCon(d.ds, conCua.id).filter((x) => x.id !== v.id).length : null;
@@ -84,10 +84,16 @@ export default function SuaViec() {
     baoKhiVe(`Đã xoá «${v.ten}»`);
     router.back();
   });
+  // #1036 (như «Thêm con» #1001): nút Lưu mờ ⇒ nói rõ thiếu gì; ô tên đã xoá thì nút không còn hiện tên cũ
+  const tenGon = f.ten.trim();
+  const dsThieu = [!tenGon && "tên việc", !f.apCho.length && "chọn ít nhất một con"].filter(Boolean) as string[];
+  const thieu = dsThieu.length ? `Cần ${dsThieu.join(" và ")} để lưu`
+    : !tenHopLe(f.ten) ? `Tên việc cần ít nhất ${TEN_NV_TOI_THIEU} ký tự để lưu` : saoLoi ? "Sửa số sao để lưu" : null;
   return (
     <Man lui={{ chu: "" }} tieu={tieu}
-      day={d.baMe ? <><BaoLoi loi={xoa ? null : loiLam} /><Nut chu={`Lưu việc «${f.ten.trim() || v.ten}»`} ic="tick" ic3d rong dangChay={dangChay}
-        tat={!tenHopLe(f.ten) || !f.apCho.length || saoLoi} bam={luu} /></> : undefined}>
+      day={d.baMe ? <><BaoLoi loi={xoa ? null : loiLam} />
+        {thieu ? <Chu kieu="dam" co={13.5} mau={M.canh} style={{ textAlign: "center" }}>{thieu}</Chu> : null}
+        <Nut chu={tenGon ? `Lưu việc «${tenGon}»` : "Lưu việc"} ic="tick" ic3d rong dangChay={dangChay} tat={!!thieu} bam={luu} /></> : undefined}>
       {d.baMe ? (
         <>
           {/* thiết kế ncq0jtzo@v4: hàng ô hình 56 + ô tên lõm; chạm ô hình mới mở dải chọn hình (giữ từ PR #243, bàn không vẽ) */}

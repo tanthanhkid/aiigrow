@@ -92,6 +92,8 @@ function GiaoCho({ c, dsCon, tatCaCon, doiCon }: { c: GiaDinh["con"][number]; ds
     <Man lui={{ chu: "" }} tieu={tieu} tai={dm.tai}
       day={<>
         <BaoLoi loi={loiLam} />
+        {/* #1036: nút mờ khi chưa chọn việc ⇒ nói cách chọn ngay sát nút */}
+        {chon.length ? null : <Chu kieu="dam" co={13.5} mau={M.chu2} style={{ textAlign: "center" }}>Chạm ＋ để chọn việc</Chu>}
         <Nut chu={chon.length ? `Thêm ${chon.length} việc vào ngày của ${c.ten}` : `Thêm vào ngày của ${c.ten}`} ic="sao" ic3d rong dangChay={dangChay} tat={!chon.length} bam={them} />
         <LienKet chu="+ Ba Mẹ tự thêm việc" bam={() => router.push(`/giao-nv/tu-dat?con=${c.id}&muc=${muc}&sau=2` as never)} />
       </>}>
