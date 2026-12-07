@@ -86,8 +86,8 @@ export default function SuaViec() {
   });
   // #1036 (như «Thêm con» #1001): nút Lưu mờ ⇒ nói rõ thiếu gì; ô tên đã xoá thì nút không còn hiện tên cũ
   const tenGon = f.ten.trim();
-  const dsThieu = [!tenGon && "tên việc", !f.apCho.length && "ít nhất một con"].filter(Boolean) as string[];
-  const thieu = dsThieu.length ? `Cần ${dsThieu.join(", ")} để lưu`
+  const dsThieu = [!tenGon && "tên việc", !f.apCho.length && "chọn ít nhất một con"].filter(Boolean) as string[];
+  const thieu = dsThieu.length ? `Cần ${dsThieu.join(" và ")} để lưu`
     : !tenHopLe(f.ten) ? `Tên việc cần ít nhất ${TEN_NV_TOI_THIEU} ký tự để lưu` : saoLoi ? "Sửa số sao để lưu" : null;
   return (
     <Man lui={{ chu: "" }} tieu={tieu}

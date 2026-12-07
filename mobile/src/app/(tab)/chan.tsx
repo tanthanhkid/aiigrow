@@ -143,12 +143,11 @@ function HangIcon({ nhan, ds, web, trong, sua, bam }: { nhan: string; ds: DongDs
   return (
     <Pressable onPress={bam} accessibilityRole="button"
       accessibilityLabel={`${nhan}: ${ds.length ? `${dem("tinh_phut")} tính phút, ${dem("khong_tinh_phut")} không tính phút` : trong}${sua ? ", sửa" : ""}`}
-      style={{ gap: 6, paddingVertical: 8 }}>
+      style={{ gap: 6, paddingVertical: 8, minHeight: 60, justifyContent: "center" }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <Chu kieu="rat" co={14} mau={M.chu2}>{nhan}</Chu>
         {ds.length > 4 ? <Chu kieu="rat" co={13} mau={M.chu3}>{`+${ds.length - 4}`}</Chu> : null}
-        {ds.length ? null : <Chu kieu="dam" co={13} mau={M.chu3} style={{ flex: 1 }}>{trong}</Chu>}
-        <View style={{ flex: 1 }} />
+        {ds.length ? <View style={{ flex: 1 }} /> : <Chu kieu="dam" co={13} mau={M.chu3} style={{ flex: 1 }}>{trong}</Chu>}
         {sua ? <Chu kieu="rat" co={14} mau={M.chinhInk}>Sửa ›</Chu> : null}
       </View>
       {ds.length ? (

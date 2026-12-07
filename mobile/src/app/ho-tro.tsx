@@ -41,7 +41,7 @@ export default function HoTro() {
   const { lam, loi: loiLam, dangChay } = useLam();
   useEffect(() => { const t = setInterval(tai, 10_000); return () => clearInterval(t); }, [tai]);
   // gợi ý nhanh gửi riêng câu của nó — không xoá bản nháp Ba Mẹ đang gõ
-  const gui = (chu?: string) => lam(async () => { await bm.goi("ho-tro", { noiDung: chu ?? nd }); if (chu === undefined) setNd(""); await tai(); });
+  const gui = (chu?: string) => lam(async () => { await bm.goi("ho-tro", { noiDung: chu ?? nd }); if (chu === undefined) { setNd(""); if (soan) router.setParams({ soan: undefined }); } await tai(); });
   const dauTien = d?.tin[0]?.created_at;
   return (
     <Man lui={{ chu: "" }} tieu="AiiGrow hỗ trợ" phai={<NutVien chu="Hay gặp ›" bam={() => setFaq(true)} />} cuonCuoi day={
