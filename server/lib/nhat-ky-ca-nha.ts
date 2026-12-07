@@ -11,7 +11,7 @@ type DongNhatKy = { luc: string; ngay: string; con: string | null; tenCon: strin
   /** người lớn làm (kể cả khi sự kiện không ghi `nguoi`, vd gỡ máy tại máy) ⇒ app vẽ avatar Ba Mẹ, không phải avatar của Con */ baMe: boolean;
   tieu: string; phu: string; nhan: string | null; kieu: "tot" | "xau" | "cho" | "ngoai" | "thuong" };
 
-const XIN: Record<string, string> = { vay_sao: "vay sao", them_gio: "thêm giờ", mo_web: "mở trang web", cai_app: "dùng app", ngoai_le: "thêm giờ",
+const XIN: Record<string, string> = { vay_sao: "vay sao", them_gio: "thêm giờ", mo_web: "mở trang web", cai_app: "dùng app", mo_tep: "mở tệp trên máy", ngoai_le: "thêm giờ",
   ngoai_gio: "thêm giờ" };
 /** Loại sự kiện có câu trong nhật ký (cauSuKien) — lọc trong SQL TRƯỚC limit để sự kiện kỹ thuật không chiếm chỗ. */
 const LOAI_NHAT_KY = ["gui_yeu_cau", "dong_y_yeu_cau", "tu_choi_yeu_cau", "cho_vay", "tang_sao", "hoan_tac_vay", "them_gio", "hoan_tac_them_gio", "doi_sao_lay_gio", "nop_nhiem_vu",
@@ -45,12 +45,13 @@ export function cauSuKien(loai: string, ct: Record<string, unknown>, ai: string 
     case "gui_yeu_cau": {
       if (ct.vay === true) return { tieu: `Xin vay ${n(ct.so_sao)} sao`, nhan: "Con xin", kieu: "cho", phu: ct.muc_dich === "qua" ? "để đổi quà" : "để chơi" };
       const g = s(ct.gia_tri);
-      const tieu = ct.loai === "them_gio" ? `Xin thêm ${n(ct.phut)} phút` : g ? `Xin ${ct.loai === "cai_app" ? "dùng" : "mở"} ${g}` : `Xin ${XIN[s(ct.loai)] ?? "Ba Mẹ"}`;
+      const tieu = ct.loai === "them_gio" ? `Xin thêm ${n(ct.phut)} phút` : g ? `Xin ${ct.loai === "cai_app" ? "dùng" : ct.loai === "mo_tep" ? "mở tệp" : "mở"} ${g}` : `Xin ${XIN[s(ct.loai)] ?? "Ba Mẹ"}`;
       return { tieu, nhan: "Con xin", kieu: "cho", phu: ct.loai !== "them_gio" && ct.phut ? `${n(ct.phut)} phút` : undefined };
     }
     // đồng ý lời xin vay ⇒ dòng «cho_vay» đã nói đủ (không hiện hai dòng)
     case "dong_y_yeu_cau": return ct.vay === true ? null
       // #262: lời xin app / web ⇒ «Mẹ Lan thêm YouTube · Tính phút»
+      : ct.tep === true ? { tieu: `${nguoi} cho mở tệp ${s(ct.gia_tri) || "trên máy"}`, nhan: null, kieu: "thuong" }
       : ct.nhom ? { tieu: `${nguoi} thêm ${s(ct.gia_tri) || "một mục"}`, nhan: TEN_NHOM_DS[ct.nhom === "khong_tinh_phut" ? "khong_tinh_phut" : "tinh_phut"], kieu: "thuong" }
       : { tieu: `${nguoi} cho ${XIN[s(ct.loai)] ?? "lời xin"}`, nhan: ct.tru_diem === true ? "Trừ sao" : null, kieu: "thuong" };
     case "bo_qua_yeu_cau": return { tieu: `${nguoi} bỏ qua lời xin ${s(ct.gia_tri) || XIN[s(ct.loai)] || ""}`.trim(), nhan: "Bỏ qua", kieu: "thuong" };

@@ -334,7 +334,7 @@ create table if not exists messages (
 // app_rules.het: null = vĩnh viễn; có giá trị = phê duyệt «Lần này / Hôm nay» hết hạn lúc đó. usage.loai: hoc | giai_tri | he_thong | chua_phan_loai.
 // app_rules.muc: tên miền (vd youtube.com) hoặc định danh app (vd roblox.exe, com.roblox.client); child_id '' = cả gia đình.
 //   app_rules.loai: hoc | giai_tri | chan. app_rules.nhom: game | video_ngan | mxh | phim_gd | khac (giá điểm/phút theo nhóm).
-// play_sessions.trang_thai (Phụ lục A.3): chay | tam | ket_thuc. requests.loai: them_gio | mo_web | cai_app | ngoai_le | ngoai_gio | khac.
+// play_sessions.trang_thai (Phụ lục A.3): chay | tam | ket_thuc. requests.loai: them_gio | mo_web | cai_app | mo_tep | ngoai_le | ngoai_gio | khac.
 //   requests.trang_thai (A.2): cho | dong_y | tu_choi | het_han | huy | da_thuc_thi. requests.pham_vi: lan_nay | hom_nay | vinh_vien.
 // alerts.muc: thong_tin | chu_y | nghiem_trong. alerts.khoa: chặn báo trùng (vd «ngoai_le_mem:2026-W43:<con>»).
 
@@ -913,4 +913,19 @@ export const SCHEMA_APP_WEB = [
   `alter table points add column if not exists device_id text`,
   // #1005: máy dùng chung tự đăng xuất bé sau N phút không dùng (lib/tu-dang-xuat.ts) — null = mặc định 10, 0 = tắt
   `alter table devices add column if not exists tu_dang_xuat_phut int`,
+  // #1018 (#1017): lời xin mở TỆP HTML trên máy (loai «mo_tep» — lib/tep-may.ts): gia_tri = URL file:///…, ten_app = tên tệp, sha256 = băm nội dung
+  // lúc bé chọn. Ba Mẹ đồng ý ⇒ tep_cho_phep (mỗi Con + URL một dòng; duyệt băm mới thay băm cũ) ⇒ dong-bo › windows.web.tep.
+  `alter table requests add column if not exists sha256 text`,
+  `create table if not exists tep_cho_phep (
+    child_id text not null references children(id) on delete cascade,
+    url text not null,
+    sha256 text not null,
+    ten text not null,
+    request_id text,
+    tao_luc timestamptz not null default now(),
+    primary key (child_id, url)
+  )`,
+  `create index if not exists requests_con_tep on requests(child_id, gia_tri) where loai = 'mo_tep'`,
+  // Con có tệp đã cho ⇒ taoPolicy mới đọc tep_cho_phep (dong-bo không thêm câu SQL cho Con không có tệp — #557)
+  `alter table children add column if not exists co_tep boolean not null default false`,
 ];

@@ -7,10 +7,11 @@
 //  • mo_khoa: Ba Mẹ mở khoá máy theo lời xin (không cho vay, chơi vẫn trừ sao).
 // 15/11 (#262, them-1ypcydle): kieu «mo» = «Đã thêm YouTube · Tính phút» — viên «Tính phút · 1 sao = 1 phút xem», «Đổi sang Không tính phút» (danh-sach/doi),
 // «Hoàn tác» = bỏ mục khỏi danh sách (danh-sach/bo). phut = 1 ⇒ Tính phút.
+// #1018 kieu «tep»: «Đã cho mở tệp <tên>» (muc = tên tệp, ma = id lời xin) — «Hoàn tác» = gỡ tệp lời xin đó ghi (con/:id/tep/go {yeuCau}).
 import { useState, type ReactNode } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
-import { boKhoiDs, doiNhom, hangCua, napDanhSach, type Nhom } from "@/lib/app-web";
+import { boKhoiDs, doiNhom, goTep, hangCua, napDanhSach, type Nhom } from "@/lib/app-web";
 import { BONG, MEN } from "@/lib/clay";
 import { quyenToi } from "@/lib/hang-ngay";
 import { DaiNhacNo, hoanTacVay, soVN, VienSao } from "@/lib/so-sao";
@@ -37,7 +38,7 @@ export default function XongYeuCau() {
   const phut = Number(p.phut) || 0;
   const [luc] = useState(() => Date.now());          // mốc lúc trả lời — một lần, không đổi khi vẽ lại
   // danh sách chỉ Ba Mẹ sửa được (người trông giúp: máy chủ 403) ⇒ ẩn «Đổi sang…» / «Hoàn tác» của kieu «mo»
-  const q0 = useTai(() => (p.kieu === "mo" ? quyenToi() : Promise.resolve("ba_me" as const)));
+  const q0 = useTai(() => (p.kieu === "mo" || p.kieu === "tep" ? quyenToi() : Promise.resolve("ba_me" as const)));
   const { lam, loi, dangChay } = useLam();
   const [nhom, setNhom] = useState<Nhom>(phut ? "tinh_phut" : "khong_tinh_phut");      // kieu «mo»: nhóm vừa thêm
   const tinh = nhom === "tinh_phut";
@@ -73,6 +74,11 @@ export default function XongYeuCau() {
       doiMo = () => lam(async () => { const moi: Nhom = tinh ? "khong_tinh_phut" : "tinh_phut"; await doiNhom(p.con, await timHang(), moi); setNhom(moi); });
       hoanMo = () => lam(async () => { await boKhoiDs(p.con, await timHang()); router.back(); });
     }
+  } else if (p.kieu === "tep") {
+    tieu = "Đã cho mở tệp"; dong2 = p.muc || "trên máy";
+    phu = `${p.ten} mở lại tệp trên máy là xem được.\nTệp bị sửa hoặc thay thì phải xin lại.`;
+    ds = <Dong dau ic="tin" tieu={`Đã báo ${p.ten}`} phu={baoLuc} />;
+    if (p.con && p.ma && q0.d === "ba_me") hoanMo = () => lam(async () => { await goTep(p.con, { yeuCau: p.ma! }); router.back(); });
   } else if (p.kieu === "mo_khoa") {
     tieu = "Đã mở khoá máy"; dong2 = `cho ${p.ten}`;
     phu = "Chơi app «Tính phút» vẫn trừ sao · 1 sao = 1 phút";

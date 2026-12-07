@@ -18,12 +18,25 @@ export const cheDoTu = (x: { cheDo?: string | null; cheDoChan?: string | null } 
   (x?.cheDo ?? x?.cheDoChan) === "mo_het" ? "mo_het" : "theo_danh_sach";
 
 export type DongDs = { ten: string; kieu: Kieu; nhom: Nhom; muc: string[]; phutHomNay: number; theoCaNha: boolean; choKhop?: boolean };
-export type XinDs = { id: string; loai: "mo_web" | "cai_app"; kieu: Kieu; muc: string | null; ten: string | null; lyDo: string | null; luc: string; may: string | null };
+/** #1018: lời xin tệp HTML trên máy — loai mo_tep, kieu «tep», muc = URL file:///, ten = tên tệp. */
+export type XinDs = { id: string; loai: "mo_web" | "cai_app" | "mo_tep"; kieu: Kieu | "tep"; muc: string | null; ten: string | null; lyDo: string | null; luc: string; may: string | null };
 export type DanhSach = {
   con: { id: string; ten: string }; cheDo: CheDo; tenCheDo: string; tamNghi: boolean;
   app: { tinhPhut: DongDs[]; khongTinhPhut: DongDs[] }; web: { tinhPhut: DongDs[]; khongTinhPhut: DongDs[] };
   soMuc: { app: number; web: number; tinhPhut: number }; dangXin: XinDs[]; boQua: { so: number };
+  /** #1018: tệp HTML trên máy Ba Mẹ đã cho mở (máy chủ cũ không gửi) */ tep?: TepDs[];
 };
+/** Một tệp đã cho mở: url file:///, tên tệp, đường dẫn đọc được (giải mã), lúc cho. */
+export type TepDs = { url: string; ten: string; duong: string; sha256: string; luc: string };
+
+/** Đường dẫn đọc được từ URL file:/// (bỏ «file:///», giải mã phần trăm) — «C:/Users/Bao Anh/Downloads/bai.html». */
+export function duongTep(url: string | null | undefined): string {
+  let d = String(url ?? "").replace(/^file:\/\/\//i, "");
+  try { d = decodeURIComponent(d); } catch { /* giữ nguyên */ }
+  return /^[a-z]:\//i.test(d) || !d ? d : `/${d}`;
+}
+/** Tên tệp từ URL file:/// (khúc cuối, đã giải mã). */
+export const tenTep = (url: string | null | undefined) => duongTep(url).split("/").pop() || "tệp";
 export type BoQua = { id: string; con: string; tenCon: string; loai: string; kieu: Kieu; muc: string | null; ten: string | null; lyDo: string | null; luc: string;
   nguoiBoQua: string | null; may: string | null };
 

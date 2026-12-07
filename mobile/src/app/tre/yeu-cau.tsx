@@ -24,7 +24,7 @@ import { chuPhut } from "@/lib/chu-phut";
 const laVay = (y: YcTre) => y.loai === "vay_sao" || y.loai === "them_gio" || y.loai === "ngoai_le" || y.loai === "ngoai_gio";
 const laAppWeb = (y: YcTre) => y.loai === "mo_web" || y.loai === "cai_app";
 const soVayCua = (y: YcTre) => Number(y.so_sao ?? y.soSao ?? y.phut ?? 0) || 0;
-const tieuYc = (y: YcTre) => laAppWeb(y) ? `Mở ${y.loai === "mo_web" ? (y.gia_tri ? `trang ${y.gia_tri}` : "trang web") : y.gia_tri ? tenMuc(y.gia_tri, (y as { ten_app?: string | null }).ten_app) : "app"}` : laVay(y) ? `Vay ${soVN(soVayCua(y))} sao` : y.gia_tri || y.ly_do;
+const tieuYc = (y: YcTre) => y.loai === "mo_tep" ? `Mở tệp ${(y as { ten_app?: string | null }).ten_app ?? "trên máy"}` : laAppWeb(y) ? `Mở ${y.loai === "mo_web" ? (y.gia_tri ? `trang ${y.gia_tri}` : "trang web") : y.gia_tri ? tenMuc(y.gia_tri, (y as { ten_app?: string | null }).ten_app) : "app"}` : laVay(y) ? `Vay ${soVN(soVayCua(y))} sao` : y.gia_tri || y.ly_do;
 
 type Kq = "cho" | "duoc" | "mo_tam" | "chua" | "het_han" | "huy";
 const BO_QUA_HOAN_TAC_MS = 60_000;

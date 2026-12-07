@@ -13,6 +13,7 @@ import { dsBoQua, guiYeuCau } from "./yeu-cau.ts";
 import { gioDiaPhuong } from "./gio.ts";
 import { docDongDung } from "./phut-dung.ts";
 import { chuanHoaDuongDan, tenMienSach } from "./web.ts";
+import { CAU_LA_TEP, dsTepCon, kiemTep, laDuongTep } from "./tep-may.ts";
 import {
   cheDoChanCua, cheDoCua, loaiTuNhom, nhanCheDo, nhanNhom, nhomTuLoai, TEN_CHE_DO, TEN_NHOM_DS, type NhomDs,
 } from "./chan-co-ban.ts";
@@ -152,10 +153,22 @@ export async function khopAppTheoTen(may: Pick<May, "id" | "family_id" | "child_
 /** App / web ngoài danh sách ⇒ lời xin chờ Ba Mẹ (cai_app cho app, mo_web cho trang web) — Ba Mẹ trả lời Tính phút / Không tính phút / Bỏ qua
  *  (lib/yeu-cau.ts). Lý do không bắt buộc. Đã có lời xin chờ cho đúng mục ⇒ trả lời xin đó (bấm lại không gửi trùng). Bị bỏ qua thì xin lại được.
  *  → { id, trang_thai: "cho", daCo, loai, muc }. */
-export async function xinDuyet(con: string, mayId: string | null, b: { muc?: unknown; ten?: unknown; lyDo?: unknown; kieu?: unknown }) {
+export async function xinDuyet(con: string, mayId: string | null, b: { muc?: unknown; ten?: unknown; lyDo?: unknown; kieu?: unknown; sha256?: unknown }) {
   // #422 «Xin thêm app / web» (Hôm nay, menu khay): Con chọn thẻ «App trên máy» / «Trang web» ⇒ `kieu` quyết loại lời xin. Không gửi `kieu`
   // (màn chặn, agent cũ) ⇒ tự đoán như cũ.
-  if (b.kieu !== undefined && b.kieu !== null && b.kieu !== "app" && b.kieu !== "web") throw new LoiNghiepVu("kieu_sai", "Chọn App trên máy hoặc Trang web");
+  if (b.kieu !== undefined && b.kieu !== null && b.kieu !== "app" && b.kieu !== "web" && b.kieu !== "tep")
+    throw new LoiNghiepVu("kieu_sai", "Chọn App trên máy, Trang web hoặc Tệp trên máy");
+  // #1018 (#1017) thẻ «Tệp trên máy»: URL file:/// + băm sha256 ⇒ lời xin mo_tep (lib/tep-may.ts). Cùng tệp + cùng băm đang chờ ⇒ lời xin cũ.
+  if (b.kieu === "tep") {
+    const tep = kiemTep(b);
+    const co = await one<{ id: string }>(`select id from requests where child_id = $1 and loai = 'mo_tep' and gia_tri = $2 and sha256 = $3 and trang_thai = 'cho'
+                                           and het_han > now() order by created_at desc limit 1`, [con, tep.url, tep.sha256]);
+    if (co) return { id: co.id, trang_thai: "cho", daCo: true, loai: "mo_tep", muc: tep.url, ten: tep.ten };
+    const r = await guiYeuCau(con, mayId, { loai: "mo_tep", giaTri: tep.url, sha256: tep.sha256, lyDo: b.lyDo ?? "" });
+    return { ...r, daCo: !!(r as { daCo?: boolean }).daCo, loai: "mo_tep", muc: tep.url, ten: tep.ten };
+  }
+  // dán đường dẫn tệp (file:…) vào thẻ «Trang web» / màn chặn ⇒ chỉ đường sang thẻ «Tệp trên máy» (không báo «không hợp lệ»)
+  if (laDuongTep(b.muc)) throw new LoiNghiepVu("la_tep", CAU_LA_TEP);
   let muc: string, loai: "mo_web" | "cai_app", theoTen: boolean | undefined, tenApp: string | undefined;
   if (b.kieu === "web") {
     // thẻ Trang web: địa chỉ có / không có https://, đuôi ?… #… :cổng ⇒ tên miền (Con đã chọn «Trang web» ⇒ tin là trang, kể cả app.slack.com)
@@ -211,15 +224,16 @@ export async function danhSachCon(fam: string, con: string, now = new Date()) {
   const c = await conCua(fam, con);
   const tz = (await one<{ tz: string }>(`select tz from families where id = $1`, [fam]))?.tz ?? "Asia/Ho_Chi_Minh";
   const ngay = gioDiaPhuong(now, tz).ngay;
-  const [luat, choKhop, dung, xin, boQua] = await Promise.all([
+  const [luat, choKhop, dung, xin, boQua, tep] = await Promise.all([
     q<{ child_id: string; muc: string; ten: string; loai: string }>(`select child_id, muc, ten, loai from app_rules where family_id = $1 and child_id in ('', $2)
        and loai in ('hoc', 'giai_tri', 'loai_tru') and (het is null or het > $3) order by ten, muc`, [fam, con, now]),
     q<{ ten: string; tinh_gio: boolean }>(`select ten, tinh_gio from app_theo_ten where child_id = $1 and khop_luc is null order by ten`, [con]),
     docDongDung(fam, con, ngay, now),            // #810: cùng tập dòng với «Đã dùng gì» / trang máy (không cộng Edge… + tiến trình hệ thống)
     q<{ id: string; loai: string; gia_tri: string | null; ten_app: string | null; ly_do: string; created_at: Date; may: string | null }>(
       `select r.id, r.loai, r.gia_tri, r.ten_app, r.ly_do, r.created_at, d.name as may from requests r left join devices d on d.id = r.device_id
-        where r.child_id = $1 and r.loai in ('mo_web', 'cai_app') and r.trang_thai = 'cho' and r.het_han > $2 order by r.created_at`, [con, now]),
+        where r.child_id = $1 and r.loai in ('mo_web', 'cai_app', 'mo_tep') and r.trang_thai = 'cho' and r.het_han > $2 order by r.created_at`, [con, now]),
     dsBoQua(fam, con, now),                     // cùng điều kiện với màn «Lời xin đã bỏ qua» (yeu-cau.ts)
+    dsTepCon(con),                              // #1018: tệp HTML trên máy Ba Mẹ đã cho mở («Web của <Con>» › «Tệp trên máy»)
   ]);
   // luật riêng của Con đè luật cả nhà cùng mục
   const theoMuc = new Map<string, (typeof luat)[number]>();
@@ -263,9 +277,12 @@ export async function danhSachCon(fam: string, con: string, now = new Date()) {
     /** «Mở hết»: danh sách vẫn giữ, «tạm nghỉ» */ tamNghi: cheDo === "mo_het",
     app: chia("app"), web: chia("web"),
     soMuc: { app: tat.filter((x) => x.kieu === "app").length, web: tat.filter((x) => x.kieu === "web").length, tinhPhut: tat.filter((x) => x.nhom === "tinh_phut").length },
-    dangXin: xin.map((r) => ({ id: r.id, loai: r.loai, kieu: r.loai === "mo_web" ? "web" : "app", muc: r.gia_tri, ten: (r.loai === "cai_app" ? tenThanThien(r.gia_tri) : undefined) ?? r.ten_app ?? r.gia_tri, lyDo: r.ly_do || null,
+    /** #1018: lời xin tệp có kieu «tep», muc = URL file:///, ten = tên tệp */
+    dangXin: xin.map((r) => ({ id: r.id, loai: r.loai, kieu: r.loai === "mo_web" ? "web" : r.loai === "mo_tep" ? "tep" : "app", muc: r.gia_tri, ten: (r.loai === "cai_app" ? tenThanThien(r.gia_tri) : undefined) ?? r.ten_app ?? r.gia_tri, lyDo: r.ly_do || null,
       luc: new Date(r.created_at).toISOString(), may: r.may })),
     boQua: { so: boQua.ds.length },
+    /** #1018: tệp trên máy đã cho mở — {url, ten, duong (đường dẫn đọc được), sha256, luc} */
+    tep,
     nhom: Object.entries(TEN_NHOM_DS).map(([ma, ten]) => ({ ma, ten })),
   };
 }

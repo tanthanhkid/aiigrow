@@ -17,9 +17,11 @@ import { allowlistHieuLuc, chuanMuc, datLuat, dsLuat, khoaDanhSachCon, laCongCuH
 import { loaiTuNhom, nhanNhom, nhomTuLoai, type NhomDs } from "./chan-co-ban.ts";
 import { ghiSuKien } from "./nhat-ky.ts";
 import { kieuMuc } from "./chinh-sach.ts";
+import { ghiTepChoPhep, kiemTep } from "./tep-may.ts";
 import { choVay, trangThaiSao, VAY_TOI_DA, xemTruocVay, type MucDichVay } from "./so-sao.ts";
 
-const LOAI_YC = ["vay_sao", "them_gio", "mo_web", "cai_app", "ngoai_le", "ngoai_gio", "khac"] as const;
+// #1018: mo_tep — xin mở MỘT tệp HTML trên máy (lib/tep-may.ts): «Cho mở tệp này» (dong-y) / «Không cho» (bo-qua, Hoàn tác 60 giây)
+const LOAI_YC = ["vay_sao", "them_gio", "mo_web", "cai_app", "mo_tep", "ngoai_le", "ngoai_gio", "khac"] as const;
 /** Lời xin vay sao (mới) + các loại cũ nay nhận như xin vay để chơi. */
 const LOAI_VAY = new Set<string>(["vay_sao", "them_gio", "ngoai_le", "ngoai_gio"]);
 type LoaiYc = (typeof LOAI_YC)[number];
@@ -29,7 +31,8 @@ export const BAM_DON_TOI_DA = 10;
 export const LY_DO_NHANH = ["Để làm bài tập", "Bạn rủ chơi", "Hôm nay con ngoan", "Con làm xong việc rồi"];
 
 type Yc = { id: string; child_id: string; device_id: string | null; loai: LoaiYc; phut: number | null; gia_tri: string | null; ly_do: string;
-  trang_thai: string; het_han: Date; created_at: Date; pham_vi: string | null; muc_dich: string | null; theo_ten?: boolean | null; ten_app?: string | null };
+  trang_thai: string; het_han: Date; created_at: Date; pham_vi: string | null; muc_dich: string | null; theo_ten?: boolean | null; ten_app?: string | null;
+  /** #1018: băm nội dung tệp (lời xin mo_tep) */ sha256?: string | null };
 
 async function hetHanCu(t: Q, con: string, now: Date) {
   await t(`update requests set trang_thai = 'het_han', xu_ly_luc = $2 where child_id = $1 and trang_thai = 'cho' and het_han <= $2`, [con, now]);
@@ -39,7 +42,8 @@ export async function guiYeuCau(con: string, mayId: string | null,
   b: { loai?: unknown; phut?: unknown; soSao?: unknown; mucDich?: unknown; quaId?: unknown; giaTri?: unknown; lyDo?: unknown; phamVi?: unknown;
      /** #425: lời xin app theo tên (true) / theo định danh thật (false); không gửi ⇒ đoán theo dạng giaTri */ theoTen?: boolean;
      /** tên hiển thị app (lưới app máy báo) khi giaTri là định danh */ tenApp?: unknown;
-     /** #758: khoá một lần bấm (máy tự sinh) — gửi lại cùng khoá ⇒ cùng lời xin */ khoa?: unknown },
+     /** #758: khoá một lần bấm (máy tự sinh) — gửi lại cùng khoá ⇒ cùng lời xin */ khoa?: unknown;
+     /** #1018: băm sha256 nội dung tệp (lời xin mo_tep) */ sha256?: unknown },
   now = new Date()) {
   const loai = (LOAI_YC as readonly string[]).includes(String(b.loai)) ? (b.loai as LoaiYc) : null;
   if (!loai) throw new LoiNghiepVu("loai_sai", "Chọn điều con muốn xin");
@@ -53,7 +57,9 @@ export async function guiYeuCau(con: string, mayId: string | null,
   // giá trị: web / app ⇒ tên miền / app chuẩn hoá · xin vay đổi quà ⇒ id quà · còn lại (lời xin cũ) ⇒ chữ tự do để hiển thị
   // app theo TÊN (#422, «Minecraft» — không .exe / .app / tên gói) giữ hoa thường như Con gõ / chọn để Ba Mẹ đọc đúng tên
   const theoTen = loai === "cai_app" ? (b.theoTen ?? laTenApp(b.giaTri)) : null;
-  const giaTri = loai === "mo_web" ? chuanMuc(b.giaTri)
+  // #1018: tệp trên máy — URL file:/// giữ nguyên (không chuanMuc), kèm băm; sai dạng ⇒ 400 tep_sai
+  const tep = loai === "mo_tep" ? kiemTep({ muc: b.giaTri, sha256: b.sha256 }) : null;
+  const giaTri = tep ? tep.url : loai === "mo_web" ? chuanMuc(b.giaTri)
     : loai === "cai_app" ? (theoTen ? String(b.giaTri ?? "").trim().slice(0, 60) : chuanMuc(b.giaTri))
     : mucDich === "qua" ? String(b.quaId ?? b.giaTri ?? "").trim().slice(0, 40) || null
     : String(b.giaTri ?? "").trim().slice(0, 200) || null;
@@ -71,20 +77,22 @@ export async function guiYeuCau(con: string, mayId: string | null,
     // 25/11 (#671): không còn trần số lời xin (đang chờ / mỗi ngày). Chỉ chặn bấm dồn:
     //  • cùng loại + cùng mục (+ cùng số sao) trong vòng 5 giây, hoặc đang chờ mà là app / web ⇒ gộp vào lời xin đó (không tạo thêm);
     //  • quá BAM_DON_TOI_DA lời xin trong BAM_DON_GIAY giây ⇒ 429 bam_don.
-    const gan = await t<{ id: string; loai: string; gia_tri: string | null; phut: number | null; ly_do: string; trang_thai: string; created_at: Date }>(
-      `select id, loai, gia_tri, phut, ly_do, trang_thai, created_at from requests where child_id = $1 and created_at > $2 and created_at <= $3 order by created_at desc limit 50`,
+    const gan = await t<{ id: string; loai: string; gia_tri: string | null; phut: number | null; ly_do: string; trang_thai: string; created_at: Date; sha256: string | null }>(
+      `select id, loai, gia_tri, phut, ly_do, trang_thai, created_at, sha256 from requests where child_id = $1 and created_at > $2 and created_at <= $3 order by created_at desc limit 50`,
       [con, new Date(now.getTime() - BAM_DON_GIAY * 1000), now]);
-    const trung = gan.find((x) => x.loai === loai && (x.gia_tri ?? null) === (giaTri ?? null) && (x.phut ?? null) === (soSao ?? null) && (giaTri || x.ly_do === lyDo) && x.trang_thai === "cho");
+    const trung = gan.find((x) => x.loai === loai && (x.gia_tri ?? null) === (giaTri ?? null) && (x.phut ?? null) === (soSao ?? null) && (giaTri || x.ly_do === lyDo) && x.trang_thai === "cho"
+      && (x.sha256 ?? null) === (tep?.sha256 ?? null));
     if (trung) return { id: trung.id, trang_thai: "cho", daCo: true, ...(laVay ? { soSao, mucDich } : {}) };
     // #758: gửi lại cùng một lần bấm (bấm đúp, mất mạng rồi tự gửi lại khi lời xin đầu đã tới) — máy gửi kèm `khoa` riêng cho mỗi lần bấm ⇒ trả lại chính
     // lời xin đó (kể cả đã được trả lời), không tạo thêm: Ba Mẹ thấy một lời xin, «cho vay» một lần, Con nhận một thông báo
     // chỉ khi cùng nội dung (loại, số sao, mục đích, quà) và chưa huỷ / hết hạn; khác ⇒ lời xin mới, không giữ khoá (chỉ lời xin đầu giữ khoá nên không đụng chỉ mục duy nhất)
     let khoaMoi = khoa;
     if (khoa) {
-      const cu = (await t<{ id: string; trang_thai: string; loai: string; phut: number | null; muc_dich: string | null; gia_tri: string | null }>(
-        `select id, trang_thai, loai, phut, muc_dich, gia_tri from requests where child_id = $1 and khoa_gui = $2 limit 1`, [con, khoa]))[0];
+      const cu = (await t<{ id: string; trang_thai: string; loai: string; phut: number | null; muc_dich: string | null; gia_tri: string | null; sha256: string | null }>(
+        `select id, trang_thai, loai, phut, muc_dich, gia_tri, sha256 from requests where child_id = $1 and khoa_gui = $2 limit 1`, [con, khoa]))[0];
       if (cu) {
         if (cu.loai === loai && (cu.phut ?? null) === (soSao ?? null) && (cu.muc_dich ?? null) === (mucDich ?? null) && (cu.gia_tri ?? null) === (giaTri ?? null)
+          && (cu.sha256 ?? null) === (tep?.sha256 ?? null)
           && cu.trang_thai !== "huy" && cu.trang_thai !== "het_han") return { id: cu.id, trang_thai: cu.trang_thai, daCo: true, ...(laVay ? { soSao, mucDich } : {}) };
         khoaMoi = null;
       }
@@ -93,14 +101,24 @@ export async function guiYeuCau(con: string, mayId: string | null,
       const cho = (await t<{ id: string }>(`select id from requests where child_id = $1 and loai = $2 and trang_thai = 'cho' and het_han > $4 and gia_tri is not distinct from $3 limit 1`, [con, loai, giaTri, now]))[0];
       if (cho) return { id: cho.id, trang_thai: "cho", daCo: true };
     }
+    if (tep) {   // #1018: cùng tệp + cùng băm đang chờ ⇒ lời xin cũ (tệp đã đổi nội dung ⇒ lời xin mới)
+      const cho = (await t<{ id: string }>(`select id from requests where child_id = $1 and loai = 'mo_tep' and trang_thai = 'cho' and het_han > $4 and gia_tri = $2 and sha256 = $3 limit 1`,
+        [con, tep.url, tep.sha256, now]))[0];
+      if (cho) return { id: cho.id, trang_thai: "cho", daCo: true };
+      // bản cũ của cùng tệp (băm khác) còn chờ ⇒ huỷ: Ba Mẹ chỉ thấy / duyệt bản mới nhất (duyệt bản cũ sau sẽ đè băm mới)
+      await t(`update requests set trang_thai = 'huy', xu_ly_luc = $3 where child_id = $1 and loai = 'mo_tep' and gia_tri = $2 and trang_thai = 'cho'`, [con, tep.url, now]);
+    }
     if (gan.length >= BAM_DON_TOI_DA) throw new LoiNghiepVu("bam_don", "Con bấm nhanh quá, đợi vài giây rồi gửi lại nhé", 429);
-    const gio = loai === "mo_web" || loai === "cai_app" ? ts.yc_het_ngay_cai * 24 : ts.yc_het_gio_them;
+    const gio = loai === "mo_web" || loai === "cai_app" || loai === "mo_tep" ? ts.yc_het_ngay_cai * 24 : ts.yc_het_gio_them;
     const id = newId();
     // phut = số sao xin vay (1 sao = 1 phút) — cột cũ giữ để máy cũ đọc «xin thêm 20 phút»
-    await t(`insert into requests(id, child_id, device_id, loai, phut, gia_tri, ly_do, het_han, created_at, muc_dich, theo_ten, ten_app, khoa_gui) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+    await t(`insert into requests(id, child_id, device_id, loai, phut, gia_tri, ly_do, het_han, created_at, muc_dich, theo_ten, ten_app, khoa_gui, sha256)
+             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
       [id, con, mayId, loai, soSao, giaTri, lyDo, new Date(now.getTime() + gio * 3600_000), now, mucDich, loai === "cai_app" ? theoTen : null,
-        loai === "cai_app" && typeof b.tenApp === "string" && b.tenApp.trim() ? b.tenApp.trim().slice(0, 60) : null, khoaMoi]);
-    await ghiSuKien(fam, "gui_yeu_cau", { loai, phut: soSao, gia_tri: giaTri, ...(laVay ? { vay: true, so_sao: soSao, muc_dich: mucDich } : {}) }, { con, may: mayId }, t);
+        tep ? tep.ten : loai === "cai_app" && typeof b.tenApp === "string" && b.tenApp.trim() ? b.tenApp.trim().slice(0, 60) : null, khoaMoi, tep?.sha256 ?? null]);
+    // lời xin tệp: nhật ký / thông báo đọc TÊN tệp (gia_tri), URL đầy đủ ở `url`
+    await ghiSuKien(fam, "gui_yeu_cau", { loai, phut: soSao, gia_tri: tep ? tep.ten : giaTri, ...(tep ? { url: tep.url } : {}),
+      ...(laVay ? { vay: true, so_sao: soSao, muc_dich: mucDich } : {}) }, { con, may: mayId }, t);
     return { id, trang_thai: "cho", ...(laVay ? { soSao, mucDich } : {}) };
   });
 }
@@ -151,6 +169,7 @@ export async function dongY(fam: string, id: string, nguoi: string | null, o: Do
     let nhomThem: NhomDs | null = null;
     let moTam: { den: Date; phut: number } | null = null;
     let phanLoaiCu: string | null = null;
+    let tepCho: { url: string; ten: string | null } | null = null;
     if (LOAI_VAY.has(r.loai)) {
       const n = Math.round(Number(o.soSao ?? o.phut ?? r.phut));
       const mucDich: MucDichVay = r.muc_dich === "qua" ? "qua" : "choi";
@@ -181,6 +200,9 @@ export async function dongY(fam: string, id: string, nguoi: string | null, o: Do
         else nhomThem = nhomTuLoai(loai);
         phanLoaiCu = loai;
       }
+    } else if (r.loai === "mo_tep") {
+      // #1018 «Cho mở tệp này»: đúng tệp (URL + băm) — không tính phút, không trừ sao
+      tepCho = await ghiTepChoPhep(t, r, now);
     }
     const loiNhan = sachLoiNhan(o.loiNhan);
     const phanLoaiGhi = nhomThem ? loaiTuNhom(nhomThem) : phanLoaiCu ?? o.phanLoai ?? null;
@@ -190,9 +212,10 @@ export async function dongY(fam: string, id: string, nguoi: string | null, o: Do
       await xongLoiXinTheoMuc(t, fam, r.child_id, { muc: r.gia_tri, ten: r.ten_app ?? r.gia_tri }, { trangThai: "dong_y", loai: phanLoaiGhi, het: moTam?.den ?? null, nguoi, boQua: r.id }, now);
     await ghiSuKien(fam, "dong_y_yeu_cau", { loai: r.loai, ...(vay ? { vay: true, so_sao: vay.soSao } : {}),
       ...(nhomThem ? { gia_tri: r.gia_tri, nhom: nhomThem, ten_nguoi: await tenNguoi(t, nguoi), ...(loiNhan ? { loi_nhan: loiNhan } : {}) } : {}),
-      ...(moTam ? { gia_tri: r.gia_tri, mo_tam: true, phut: moTam.phut, den: moTam.den.toISOString(), ten_nguoi: await tenNguoi(t, nguoi) } : {}) }, { con: r.child_id, nguoi }, t);
+      ...(moTam ? { gia_tri: r.gia_tri, mo_tam: true, phut: moTam.phut, den: moTam.den.toISOString(), ten_nguoi: await tenNguoi(t, nguoi) } : {}),
+      ...(tepCho ? { gia_tri: tepCho.ten ?? tepCho.url, url: tepCho.url, tep: true, yeu_cau: r.id, ten_nguoi: await tenNguoi(t, nguoi) } : {}) }, { con: r.child_id, nguoi }, t);
     return { ngoaiLe: false, ...(grantId ? { grantId } : {}), ...(vay ? { vay } : {}), ...(nhomThem ? { nhom: nhomThem, muc: r.gia_tri } : {}),
-      ...(moTam ? { moTam: { den: moTam.den.toISOString(), phut: moTam.phut }, muc: r.gia_tri } : {}) };
+      ...(moTam ? { moTam: { den: moTam.den.toISOString(), phut: moTam.phut }, muc: r.gia_tri } : {}), ...(tepCho ? { tep: tepCho, muc: tepCho.url } : {}) };
   });
 }
 
@@ -228,12 +251,12 @@ const BO_QUA_HOAN_TAC_GIAY = 60;
 export async function boQuaYc(fam: string, id: string, nguoi: string, b: { loiNhan?: unknown } = {}, now = new Date()) {
   return tx(async (t) => {
     const r = await layYc(t, fam, id, now);
-    if (r.loai !== "mo_web" && r.loai !== "cai_app") throw new LoiNghiepVu("khong_bo_qua", "Chỉ bỏ qua được lời xin mở app / trang web", 409);
+    if (r.loai !== "mo_web" && r.loai !== "cai_app" && r.loai !== "mo_tep") throw new LoiNghiepVu("khong_bo_qua", "Chỉ bỏ qua được lời xin mở app / trang web / tệp", 409);
     const loiNhan = sachLoiNhan(b.loiNhan);
     await t(`update requests set trang_thai = 'bo_qua', nguoi_duyet = $2, xu_ly_luc = $3, loi_nhan = $4 where id = $1`, [r.id, nguoi, now, loiNhan]);
     // #962: Con xin cùng app nhiều lần (Cần trả lời gộp một dòng) ⇒ bỏ qua cả các lời xin trùng đang chờ
-    await xongLoiXinTheoMuc(t, fam, r.child_id, { muc: r.gia_tri, ten: r.ten_app }, { trangThai: "bo_qua", nguoi, boQua: r.id }, now);
-    await ghiSuKien(fam, "bo_qua_yeu_cau", { yeu_cau: r.id, loai: r.loai, gia_tri: r.gia_tri, ten_nguoi: await tenNguoi(t, nguoi), ...(loiNhan ? { loi_nhan: loiNhan } : {}) },
+    if (r.loai !== "mo_tep") await xongLoiXinTheoMuc(t, fam, r.child_id, { muc: r.gia_tri, ten: r.ten_app }, { trangThai: "bo_qua", nguoi, boQua: r.id }, now);
+    await ghiSuKien(fam, "bo_qua_yeu_cau", { yeu_cau: r.id, loai: r.loai, gia_tri: r.loai === "mo_tep" ? r.ten_app ?? r.gia_tri : r.gia_tri, ten_nguoi: await tenNguoi(t, nguoi), ...(loiNhan ? { loi_nhan: loiNhan } : {}) },
       { con: r.child_id, nguoi }, t);
     return { ok: true, trangThai: "bo_qua" as const, hoanTacDen: new Date(now.getTime() + BO_QUA_HOAN_TAC_GIAY * 1000).toISOString() };
   });
@@ -313,6 +336,10 @@ export async function moLaiYc(fam: string, id: string, nguoi: string, now = new 
     if ((r.trang_thai !== "tu_choi" && r.trang_thai !== "bo_qua") || !r.xu_ly_luc || now.getTime() - new Date(r.xu_ly_luc).getTime() > han)
       throw new LoiNghiepVu("khong_mo_lai", "Lời xin này không hoàn tác được nữa", 409);
     if (new Date(r.het_han) <= now) throw new LoiNghiepVu("het_han", "Yêu cầu đã hết hạn", 409);
+    // #1018: Con đã xin bản mới hơn của cùng tệp ⇒ không mở lại bản cũ (duyệt bản cũ sẽ đè băm mới)
+    if (r.loai === "mo_tep" && (await t(`select 1 from requests where child_id = $1 and loai = 'mo_tep' and gia_tri = $2 and id <> $3 and created_at > $4
+                                         and trang_thai in ('cho', 'dong_y') limit 1`, [r.child_id, r.gia_tri, r.id, r.created_at])).length)
+      throw new LoiNghiepVu("khong_mo_lai", "Con đã xin lại bản mới hơn của tệp này", 409);
     await t(`update requests set trang_thai = 'cho', nguoi_duyet = null, xu_ly_luc = null, ly_do_tu_choi = null, loi_nhan = null where id = $1`, [r.id]);
     // #962: lời xin trùng app đã đóng cùng lượt (cùng Con, trạng thái, lúc xử lý, người) ⇒ mở lại cùng
     await t(`update requests set trang_thai = 'cho', nguoi_duyet = null, xu_ly_luc = null, ly_do_tu_choi = null, loi_nhan = null
@@ -357,12 +384,13 @@ export async function dsYcCuaCon(con: string) {
  *  chua_them | het_han | huy (lời xin khác ⇒ null). «Bỏ qua» trong 60 giây đầu (Ba Mẹ còn Hoàn tác được) vẫn là «cho» với Con. */
 export function ketQuaYc(r: { loai: string; trang_thai: string; phan_loai?: string | null; loi_nhan?: string | null; pham_vi?: string | null; xu_ly_luc?: Date | string | null },
   now = new Date()) {
-  if (r.loai !== "mo_web" && r.loai !== "cai_app") return { ketQua: null, nhom: null, loiNhan: r.loi_nhan ?? null };
+  if (r.loai !== "mo_web" && r.loai !== "cai_app" && r.loai !== "mo_tep") return { ketQua: null, nhom: null, loiNhan: r.loi_nhan ?? null };
   const boQuaMoi = r.trang_thai === "bo_qua" && !!r.xu_ly_luc && now.getTime() - new Date(r.xu_ly_luc).getTime() < BO_QUA_HOAN_TAC_GIAY * 1000;
   const ketQua = r.trang_thai === "dong_y" || r.trang_thai === "da_thuc_thi" ? (r.pham_vi === "lan_nay" || r.pham_vi === "hom_nay" ? "mo_tam" : "da_them")
     : boQuaMoi ? "cho" : r.trang_thai === "bo_qua" || r.trang_thai === "tu_choi" ? "chua_them"
     : r.trang_thai === "cho" ? "cho" : r.trang_thai === "huy" ? "huy" : "het_han";
-  return { ketQua, nhom: ketQua === "da_them" ? nhomTuLoai(r.phan_loai ?? "giai_tri") : null, loiNhan: ketQua === "cho" ? null : r.loi_nhan ?? null };
+  // #1018 tệp: «da_them» = Ba Mẹ đã cho mở tệp (không có nhóm Tính phút / Không tính phút)
+  return { ketQua, nhom: ketQua === "da_them" && r.loai !== "mo_tep" ? nhomTuLoai(r.phan_loai ?? "giai_tri") : null, loiNhan: ketQua === "cho" ? null : r.loi_nhan ?? null };
 }
 
 /** Chi tiết một yêu cầu cho màn xử lý: yêu cầu + tên Con + sổ sao (số dư âm được, nợ, phút còn chơi) + xem trước bảng cho vay.

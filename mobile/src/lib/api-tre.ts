@@ -88,7 +88,7 @@ export type ViQua = { daTrao?: QuaDaTrao[]; voucher: { ma: string; menh_gia: num
   phieu: { id: string; ten: string; loai: string; diem: number; trang_thai: string; created_at: string }[];
   /** quà Ba Mẹ từ chối / huỷ 14 ngày gần đây (đã hoàn sao) — máy chủ cũ không gửi */
   daTuChoi?: { id: string; ten: string; loai: string; diem: number; xu_ly_luc: string; ba_me_phat?: boolean; hoan?: number }[] };
-export type YcTre = { id: string; loai: "vay_sao" | "them_gio" | "mo_web" | "cai_app" | "ngoai_le" | "ngoai_gio" | "khac"; phut: number | null; gia_tri: string | null;
+export type YcTre = { id: string; loai: "vay_sao" | "them_gio" | "mo_web" | "cai_app" | "mo_tep" | "ngoai_le" | "ngoai_gio" | "khac"; phut: number | null; gia_tri: string | null;
   ly_do: string; trang_thai: string; created_at: string; xu_ly_luc?: string | null; ly_do_tu_choi?: string | null; het_han: string; pham_vi?: "ca_may" | "app" | null;
   /** 15/11: lời xin vay (`so_sao` / `soSao`), kết quả lời xin app / web (#258) — máy chủ cũ không có */
   so_sao?: number | null; soSao?: number | null; muc_dich?: string | null; ketQua?: KetQuaYc; nhom?: "tinh_phut" | "khong_tinh_phut" | null; loiNhan?: string | null;

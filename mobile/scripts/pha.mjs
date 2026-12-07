@@ -466,6 +466,13 @@ for (const [id, ten] of [["c1", KEN], ["c2", BILL]]) {
 // lời xin YouTube chỉ thêm vào cho-duyet ở kịch bản / màn App & web (không đổi «mục gấp nhất» của Trang chủ trong kịch bản khác)
 const CHO_DUYET_Y5 = () => ({ ...coBan["GET cho-duyet"], yeuCau: [...coBan["GET cho-duyet"].yeuCau,
   { ...yc("y5", "cai_app", { child_id: "c1", ten_con: KEN, phut: null, gia_tri: "YouTube", ly_do: "Con xem video hướng dẫn vẽ ạ", created_at: luc(20) }), device_id: "m1" }] });
+// #1018: lời xin mở tệp HTML trên máy (mo_tep)
+const TEP_URL = "file:///C:/Users/Bao%20Anh/Downloads/gemini-code-1.html";
+const CHO_DUYET_TEP = () => ({ ...coBan["GET cho-duyet"], yeuCau: [...coBan["GET cho-duyet"].yeuCau,
+  { ...yc("y9", "mo_tep", { child_id: "c1", ten_con: KEN, phut: null, gia_tri: TEP_URL, ten_app: "gemini-code-1.html", sha256: "a".repeat(64), ly_do: "Bài toán cô giao ạ", created_at: luc(10) }), device_id: "m1" }] });
+coBan["POST yeu-cau/y9/dong-y"] = () => ({ ngoaiLe: false, tep: { url: TEP_URL, ten: "gemini-code-1.html" }, muc: TEP_URL });
+coBan["POST yeu-cau/y9/bo-qua"] = () => ({ ok: true, trangThai: "bo_qua", hoanTacDen: luc(-1) });
+coBan["POST con/c1/tep/go"] = () => ({ go: 1 });
 coBan["GET yeu-cau/y5"] = { ...yc("y5", "cai_app", { child_id: "c1", ten_con: KEN, phut: null, gia_tri: "YouTube", ly_do: "Con xem video hướng dẫn vẽ ạ" }), soDu: 155 };
 coBan["POST yeu-cau/y5/dong-y"] = (b) => ({ ngoaiLe: false, nhom: b?.nhom, muc: "youtube.exe" });
 coBan["POST yeu-cau/y5/bo-qua"] = () => ({ ok: true, trangThai: "bo_qua", hoanTacDen: new Date(Date.now() + 60_000).toISOString() });
@@ -1005,6 +1012,13 @@ if (process.argv.includes("--giao-dien")) {
       await go("Địa chỉ trang web", "tiktok.com"); await doi("Kết quả cho"); await nhanChuot(await viTriYen(`() => document.querySelector('[role="checkbox"]')`)); } }),
     M("bm-bo-qua", "/bo-qua?con=c1", "Lời xin đã bỏ qua"),
     M("bm-yeu-cau-web-moi", "/yeu-cau-web/y5", "đang xin phép", { kb: { "GET cho-duyet": CHO_DUYET_Y5() } }),
+    // #1018: lời xin TỆP HTML trên máy — tên tệp, đường dẫn đầy đủ (giải mã), «Cho mở tệp này» / «Không cho»
+    M("bm-yeu-cau-tep", "/yeu-cau-web/y9", "Cho mở tệp này", { kb: { "GET cho-duyet": CHO_DUYET_TEP() } }),
+    M("bm-yeu-cau-tep (đường dẫn)", "/yeu-cau-web/y9", "C:/Users/Bao Anh/Downloads/gemini-code-1.html", { kb: { "GET cho-duyet": CHO_DUYET_TEP() } }),
+    M("bm-cho-duyet (xin mở tệp)", "/cho-duyet", "Xin mở tệp gemini-code-1.html", { kb: { "GET cho-duyet": CHO_DUYET_TEP() } }),
+    M("bm-yeu-cau-xong (tệp)", `/yeu-cau/xong?kieu=tep&ten=${encodeURIComponent(KEN)}&con=c1&muc=gemini-code-1.html&ma=y9&may=Laptop`, "Đã cho mở tệp"),
+    M("bm-web (tệp trên máy)", "/web/c1", "Tệp trên máy", { kb: { "GET con/c1/danh-sach": dsCon("c1", KEN, { dangXin: [{ ...XIN_YT, id: "y9", loai: "mo_tep", kieu: "tep", muc: TEP_URL, ten: "gemini-code-1.html" }],
+      tep: [{ url: "file:///C:/Users/Bao%20Anh/Downloads/phan-so.html", ten: "phan-so.html", duong: "C:/Users/Bao Anh/Downloads/phan-so.html", sha256: "a".repeat(64), luc: luc(60) }] }) } }),
     M("bm-yeu-cau-web-bo-qua", `/yeu-cau-web/bo-qua?id=y5&ten=YouTube&con=${encodeURIComponent(KEN)}&may=Laptop&den=${encodeURIComponent(new Date(Date.now() + 3_600_000).toISOString())}`, "Đã bỏ qua YouTube"),
     M("bm-yeu-cau-xong (đã thêm)", `/yeu-cau/xong?kieu=mo&ten=${encodeURIComponent(KEN)}&con=c1&muc=YouTube&phut=1&may=Laptop`, "Đổi sang Không tính phút"),
     M("bm-ung-dung-may", "/ung-dung/m1", "Mọi app trên máy"),
@@ -1882,6 +1896,26 @@ await kichBan("Lời xin app: «Bỏ qua» ⇒ bo-qua ⇒ «Đã bỏ qua YouTub
   await bam("Hoàn tác, xem lại lời xin");
   xet(await choGoi((x) => x.d === "yeu-cau/y5/hoan-tac" && x.m === "POST"), "Hoàn tác ⇒ POST yeu-cau/:id/hoan-tac");
   xet(await doi("YouTube chưa có trong danh sách"), "về lại lời xin để trả lời lại");
+});
+
+await kichBan("Lời xin tệp trên máy (#1018): «Cho mở tệp này» ⇒ dong-y ⇒ «Đã cho mở tệp» ⇒ Hoàn tác = gỡ tệp · «Không cho» ⇒ bo-qua", async () => {
+  kb["GET cho-duyet"] = CHO_DUYET_TEP();
+  await di("/yeu-cau-web/y9");
+  xet(await doi("xin mở tệp trên máy"), "«<Con> xin mở tệp trên máy»");
+  xet((await chu()).includes("C:/Users/Bao Anh/Downloads/gemini-code-1.html"), "đường dẫn đầy đủ đã giải mã phần trăm");
+  xet((await chu()).includes("Chỉ mở đúng tệp này"), "câu giải thích chỉ mở đúng tệp");
+  nhatKy.length = 0;
+  await bam("Cho mở tệp này");
+  xet(await choGoi((x) => x.d === "yeu-cau/y9/dong-y" && x.m === "POST"), "Cho mở tệp này ⇒ POST yeu-cau/:id/dong-y");
+  xet(await doi("Đã cho mở tệp"), "màn «Đã cho mở tệp»");
+  nhatKy.length = 0;
+  await bam("Hoàn tác");
+  xet(await choGoi((x) => x.d === "con/c1/tep/go" && x.body?.yeuCau === "y9"), "Hoàn tác ⇒ gỡ tệp lời xin vừa cho");
+  await di("/yeu-cau-web/y9");
+  await doi("Cho mở tệp này");
+  nhatKy.length = 0;
+  await bam("Không cho");
+  xet(await choGoi((x) => x.d === "yeu-cau/y9/bo-qua" && x.m === "POST"), "Không cho ⇒ POST yeu-cau/:id/bo-qua (Hoàn tác 60 giây)");
 });
 
 await kichBan("Lời xin đã bỏ qua: tab ⇒ «Đã bỏ qua 2 lời xin · Xem ›» ⇒ danh sách ⇒ «Thêm luôn» Minecraft ⇒ chọn Không tính phút ⇒ them-luon {nhom}", async () => {

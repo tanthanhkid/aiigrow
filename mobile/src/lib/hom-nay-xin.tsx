@@ -6,13 +6,15 @@
 //    loại lời xin «mở khoá» riêng nên lời xin được đóng bằng tu-choi kèm lý do «Ba Mẹ đã mở khoá máy»).
 //  • mo_web / cai_app — app / web chưa có trong danh sách (#262, #258 — PR #279): «Tính phút» / «Không tính phút» = yeu-cau/:id/dong-y {nhom} (thêm lâu dài
 //    vào danh sách) · «Bỏ qua» = yeu-cau/:id/bo-qua ⇒ màn «Đã bỏ qua» (/yeu-cau-web/bo-qua, Hoàn tác 60 giây).
+//  • mo_tep (#1018) — tệp HTML trên máy: «Xin mở tệp gemini-code-1.html»; thẻ chỉ có «Không cho» (= bo-qua, Hoàn tác 60 giây) | «Xem tệp» ⇒ màn
+//    /yeu-cau-web/:id (tên tệp + đường dẫn đầy đủ, «Cho mở tệp này» = yeu-cau/:id/dong-y) — Ba Mẹ luôn thấy đường dẫn trước khi cho.
 //  • Không cho = yeu-cau/:id/tu-choi {lyDo: «Ba Mẹ chưa cho lúc này»}.
 // Sau khi xử lý ⇒ màn kết quả /yeu-cau/xong (params: kieu, ten, phut, muc, may, grant, con, no, sao, noTruoc, canh).
 import { router } from "expo-router";
 import { Pressable, View } from "react-native";
 import { BONG } from "./clay";
 import { bm, laXinVay, tenYc, type MayCon } from "./api";
-import { boQuaXin, hoanTacXin, themTuXin } from "./app-web";
+import { boQuaXin, hoanTacXin, tenTep, themTuXin } from "./app-web";
 import type { YeuCauMoi } from "./hang-ngay";
 import { cauNo, saoTu, soVN, VienSao, type KqVay, type SaoCon } from "./so-sao";
 import { Chu, gioPhut, HaiNut, M, Nut, type TenIcon } from "./ui";
@@ -24,12 +26,17 @@ export const LY_DO_MO_KHOA = "Ba Mẹ đã mở khoá máy · chơi vẫn trừ 
 /** Lời xin vay sao (vay_sao + loại cũ them_gio / ngoai_le / ngoai_gio). */
 export const laVay = (y: Pick<YeuCauMoi, "loai">) => laXinVay(y);
 export const laAppWeb = (y: Pick<YeuCauMoi, "loai">) => y.loai === "mo_web" || y.loai === "cai_app";
+/** #1018: lời xin mở một tệp HTML trên máy. */
+export const laTep = (y: Pick<YeuCauMoi, "loai">) => (y.loai as string) === "mo_tep";
+/** Tên tệp của lời xin tệp (máy chủ gửi ten_app; thiếu thì khúc cuối đường dẫn). */
+export const tenTepXin = (y: Pick<YeuCauMoi, "gia_tri" | "ten_app">) => y.ten_app || tenTep(y.gia_tri);
 
 /** Tiêu đề lời xin như thiết kế: «Xin Ba Mẹ cho vay 20 sao», «Xin thêm YouTube», «Xin thêm app CapCut». */
 export function tieuXin(y: Pick<YeuCauMoi, "loai" | "phut" | "gia_tri" | "pham_vi" | "ten_app"> & { muc_dich?: string | null }) {
   if (laVay(y)) return `Xin Ba Mẹ cho vay ${soVN(y.phut ?? 15)} sao${y.muc_dich === "qua" ? " để đổi quà" : ""}`;
   if (y.loai === "cai_app") return `Xin thêm ${tenYc(y) ?? "app mới"}`;
   if (y.loai === "mo_web") return y.gia_tri ? `Xin mở trang ${y.gia_tri}` : "Xin mở trang web";   // #422: lời xin web ghi rõ là trang
+  if (laTep(y)) return `Xin mở tệp ${tenTepXin(y)}`;
   return y.gia_tri ?? "Xin Ba Mẹ";
 }
 
@@ -40,7 +47,7 @@ export const tenMayXin = (y: YeuCauMoi, may: Pick<MayCon, "id" | "ten">[] | unde
 };
 
 export type KetQua = {
-  kieu: "vay" | "mo" | "khong" | "mo_khoa" | "bo_qua"; ten: string; con: string; phut?: number; muc?: string; may?: string | null; grant?: string;
+  kieu: "vay" | "mo" | "khong" | "mo_khoa" | "bo_qua" | "tep"; ten: string; con: string; phut?: number; muc?: string; may?: string | null; grant?: string;
   /** «Bỏ qua» (app / web): hoàn tác trong 60 giây — POST yeu-cau/:id/hoan-tac */ hoan?: () => Promise<unknown>;
   /** «mo»: định danh máy chủ trả (dong-y › muc) — tìm đúng hàng trong danh sách khi đổi nhóm / hoàn tác */ ma?: string;
   /** cho vay: trạng thái sao sau vay + nợ trước + câu cảnh báo nợ > 1.000 */ sau?: SaoCon; noTruoc?: number; canh?: string | null;
@@ -61,6 +68,11 @@ export async function choXin(y: YeuCauMoi, may: string | null, soSao = y.phut ??
 export async function choAppWeb(y: YeuCauMoi, may: string | null, tinhPhut: boolean): Promise<KetQua> {
   const r = await themTuXin(y.id, tinhPhut ? "tinh_phut" : "khong_tinh_phut");
   return { kieu: "mo", ten: y.ten_con, con: y.child_id, muc: tenYc(y) ?? "", ma: r?.muc, may, phut: tinhPhut ? 1 : undefined };
+}
+/** #1018 «Cho mở tệp này»: máy chủ ghi đúng tệp (đường dẫn + băm) ⇒ màn kết quả «Đã cho mở tệp …». */
+export async function choTep(y: YeuCauMoi, may: string | null): Promise<KetQua> {
+  await bm.goi(`yeu-cau/${y.id}/dong-y`, {});
+  return { kieu: "tep", ten: y.ten_con, con: y.child_id, muc: tenTepXin(y), ma: y.id, may };
 }
 /** «Bỏ qua» lời xin app / web: không ghi gì, Con xin lại được. Không có `sau` ⇒ màn «Đã bỏ qua» có Hoàn tác (60 giây, đếm theo đồng hồ máy);
  *  có `sau` (Chờ duyệt) ⇒ trả kết quả kèm `hoan` để màn đó báo toast + tải lại tại chỗ. */
@@ -92,10 +104,11 @@ export function TheXin({ y, may, lam, dang, phu, bo, sau = denXong, truc, sao, m
   const tieu = xinMoKhoa ? "Xin mở khoá máy" : oIcon && y.loai === "cai_app" && y.gia_tri ? `Xin mở ${tenYc(y)}` : tieuXin(y as YeuCauMoi & { muc_dich?: string | null });
   const dong2 = xinMoKhoa ? `${gioPhut(y.created_at)} · chơi vẫn trừ sao`
     : laAppWeb(y) ? `${gioPhut(y.created_at)} · chưa có trong danh sách${mayNgan ? ` · ${mayNgan}` : ""}`
+    : laTep(y) ? `${gioPhut(y.created_at)} · tệp trên máy${mayNgan ? ` · ${mayNgan}` : ""}`
       : `${gioPhut(y.created_at)} · ${vay && sao?.hetSao ? "hết sao, muốn chơi tiếp" : "con đang chờ"}${mayNgan ? ` · ${mayNgan}` : ""}`;
   const no = vay && sao && !xinMoKhoa ? cauNo(sao) : null;
   // icon theo bàn: xin mở khoá máy «sach», app / web «web», xin vay «dongho» (them-1mnk3mjz)
-  const ic: TenIcon = xinMoKhoa ? "sach" : y.loai === "mo_web" ? "web" : y.loai === "cai_app" ? icCuaApp(`${tenYc(y) ?? ""} ${y.gia_tri ?? ""}`) : vay ? "dongho" : "chuong";
+  const ic: TenIcon = xinMoKhoa || laTep(y) ? "sach" : y.loai === "mo_web" ? "web" : y.loai === "cai_app" ? icCuaApp(`${tenYc(y) ?? ""} ${y.gia_tri ?? ""}`) : vay ? "dongho" : "chuong";
   return (
     <View style={{ gap: 8, paddingVertical: 12, borderTopWidth: bo ? 1 : 0, borderTopColor: M.vien }}>
       {dangXin ? (
@@ -144,6 +157,12 @@ export function TheXin({ y, may, lam, dang, phu, bo, sau = denXong, truc, sao, m
             await khongChoXin(y, may, LY_DO_MO_KHOA);
             return { kieu: "mo_khoa", ten: y.ten_con, con: y.child_id, may };
           })} />
+        </HaiNut>
+      ) : laTep(y) ? (
+        // #1018: tệp trên máy — Ba Mẹ xem tên + đường dẫn đầy đủ trước khi cho (màn /yeu-cau-web/:id); «Không cho» = bỏ qua (Hoàn tác 60 giây)
+        <HaiNut>
+          <Nut chu="Không cho" loai="vien" nho dangChay={dang} bam={() => lam(() => boQuaAppWeb(y, may, sau === denXong ? undefined : sau))} />
+          <Nut chu="Xem tệp" nho bam={() => router.push({ pathname: "/yeu-cau-web/[id]", params: { id: y.id } } as never)} />
         </HaiNut>
       ) : laAppWeb(y) && ((truc && dangXin) || oIcon) ? (
         // khuôn them-a4nqjrmp@v17 (#490): hàng 1 «Tính phút» (vàng kim) | «Không tính phút» (kem nổi) rộng ngang nhau; «Bỏ qua» chữ nhỏ bấm được cao ≥ 44
