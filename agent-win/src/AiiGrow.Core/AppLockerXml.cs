@@ -24,6 +24,8 @@ public sealed class AppLockerOptions
     /// <summary>#777: băm AppLocker (Data «0x…64 hex», độ dài, tên tệp) của CHÍNH bộ cài AiiGrow đã cài trên máy — thêm vào ngoại lệ của luật «Chỉ app học»
     /// để bé / Ba Mẹ chạy lại bộ cài ở tài khoản của bé không bị chính luật chặn của AiiGrow giữ lại. Theo băm nên đổi tên / chỗ để tệp khác vẫn không lọt.</summary>
     public IReadOnlyList<(string Data, long Length, string SourceFile)>? BoCaiBam { get; set; }
+    /// <summary>#1015: exe phụ AppLocker đã chặn khi app được phép chạy (<see cref="ExePhuAppLocker"/>) — ngoại lệ theo chữ ký số / băm cho mục đang hiệu lực.</summary>
+    public IReadOnlyList<ExePhuMuc>? ExePhu { get; set; }
 }
 
 /// <summary>Một app bị chặn (trò chơi): chặn theo tên đường dẫn, và nếu có băm thì chặn cả theo băm SHA256 (đổi tên/di chuyển vẫn chặn).</summary>
@@ -147,7 +149,7 @@ public static class AppLockerXml
         var doc = Parse(existingXml);
         StripOurs(doc);
         var exe = Collection(doc, "Exe");
-        if (hoc != null) foreach (var r in OurRules(new AppLockerOptions { ChildSids = sids, AllowedApps = hoc.AllowedApps, AllowProgramFiles = hoc.AllowProgramFiles, ThuMucCai = hoc.ThuMucCai, TrinhDuyetTheoSid = hoc.TrinhDuyetTheoSid, BoCaiBam = hoc.BoCaiBam })) exe.Add(r);
+        if (hoc != null) foreach (var r in OurRules(new AppLockerOptions { ChildSids = sids, AllowedApps = hoc.AllowedApps, AllowProgramFiles = hoc.AllowProgramFiles, ThuMucCai = hoc.ThuMucCai, TrinhDuyetTheoSid = hoc.TrinhDuyetTheoSid, BoCaiBam = hoc.BoCaiBam, ExePhu = hoc.ExePhu })) exe.Add(r);
         else exe.Add(Rule("Cho phép mọi người dùng (nền)", "S-1-1-0", "Allow", "*", null));
         var ds = chan.ToList();
         foreach (var sid in sids)
@@ -321,10 +323,13 @@ public static class AppLockerXml
             // (đổi thư mục phiên bản vẫn chạy). Không có thư mục quét được cho tên này ⇒ không luật theo tên (Program Files thì AllowProgramFiles / thư mục cài ở trên).
             foreach (var d in ThuMucCuaApp(o.ThuMucCai, n)) exceptions.Add(d + @"\*");
         }
+        var dsChoPhep = new HashSet<string>(o.AllowedApps.Select(NormalizeExe).Where(a => a != null).Select(a => a!), StringComparer.OrdinalIgnoreCase);
+        foreach (var a in o.AllowedApps) if (!string.IsNullOrWhiteSpace(a)) dsChoPhep.Add(a.Trim());   // tên gói Store (muc không .exe)
+        var exePhu = ExePhuAppLocker.NgoaiLe(o.ExePhu, dsChoPhep).ToList();
         foreach (var sid in o.Sids)
         {
             var td = o.TrinhDuyetTheoSid != null && o.TrinhDuyetTheoSid.TryGetValue(sid, out var t) ? t : null;
-            yield return Rule("Chỉ app học cho tài khoản của con", sid, "Deny", "*", exceptions, (td is { Count: > 0 } ? TrinhDuyetLoc.NgoaiLeAppLocker(td) : Enumerable.Empty<XElement>()).Concat(BoCaiNgoaiLe(o.BoCaiBam)));
+            yield return Rule("Chỉ app học cho tài khoản của con", sid, "Deny", "*", exceptions, (td is { Count: > 0 } ? TrinhDuyetLoc.NgoaiLeAppLocker(td) : Enumerable.Empty<XElement>()).Concat(BoCaiNgoaiLe(o.BoCaiBam)).Concat(exePhu.Select(x => new XElement(x))));
         }
     }
 

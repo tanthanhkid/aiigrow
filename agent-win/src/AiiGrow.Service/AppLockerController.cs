@@ -48,7 +48,7 @@ public sealed class AppLockerController
     /// <param name="trinhDuyet">«Chặn theo lọc»: SID → trình duyệt được chạy (TrinhDuyetLoc) — chỉ những SID luật web đang áp.</param>
     /// <param name="chan">25/10: app Ba Mẹ đặt «Chặn» (Policy.BlockedApps) — có ⇒ thêm luật Deny cho SID Con ở MỌI mode (kể cả khi không «chỉ app học»).</param>
     public bool Reconcile(bool wantApply, IReadOnlyList<string> sids, IEnumerable<string> apps, IReadOnlyDictionary<string, IReadOnlyList<string>>? trinhDuyet = null,
-        IReadOnlyList<AppBiChan>? chan = null, IReadOnlyList<string>? thuMucCai = null)
+        IReadOnlyList<AppBiChan>? chan = null, IReadOnlyList<string>? thuMucCai = null, IReadOnlyList<ExePhuMuc>? exePhu = null)
     {
         if (!KhaDung) { Applied = false; return false; }   // Win Home: không áp, không gỡ, không log mỗi nhịp
         // 28/10: lần đầu sau khi dịch vụ khởi động (vd ngay sau khi tự cập nhật) — chữa máy bản cũ để lại Exe bật + Appx rỗng (Start đơ), kể cả khi
@@ -74,11 +74,13 @@ public sealed class AppLockerController
             ? ds.Where(trinhDuyet.ContainsKey).ToDictionary(s => s, s => (IReadOnlyList<string>)trinhDuyet[s].OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList(), StringComparer.OrdinalIgnoreCase)
             : new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
         var boCai = want && wantApply ? BoCaiBamAppLocker() : null;   // #777: băm AppLocker của bộ cài AiiGrow đã cài (chưa có ⇒ nhịp sau)
+        var vtPhu = want && wantApply && exePhu is { Count: > 0 } ? ExePhuAppLocker.VanTay(exePhu, new HashSet<string>(list.Concat(apps.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim())), StringComparer.OrdinalIgnoreCase)) : "";
         var key = want ? (boCai == null ? "" : "bc=" + string.Join(",", boCai.Select(b => b.Data)) + "|") + string.Join(";", ds) + "|" + (wantApply ? string.Join(",", list) + "#" + (thuMucCai == null ? "-" : string.Join(",", thuMucCai)) : "-") + "|" + ChanAppThat.VanTay(luatChan) + "|" + string.Join(";", td.OrderBy(x => x.Key).Select(x => x.Key + "=" + string.Join(",", x.Value))) : "off";
+        if (vtPhu.Length > 0) key += "|phu=" + vtPhu;
         if (key == _lastKey) return Applied;
         if (DateTimeOffset.UtcNow < _nextTry) return Applied;
 
-        bool ok = want ? Apply(ds, list, td, wantApply, luatChan, thuMucCai, boCai) : Remove();
+        bool ok = want ? Apply(ds, list, td, wantApply, luatChan, thuMucCai, boCai, wantApply ? exePhu : null) : Remove();
         if (ok) { _lastKey = key; Applied = want; }
         else _nextTry = DateTimeOffset.UtcNow.AddSeconds(60);
         return Applied;
@@ -219,7 +221,7 @@ public sealed class AppLockerController
         try { return File.ReadAllText(tmp); } catch { loi = true; return null; }
     }
 
-    private bool Apply(List<string> sids, List<string> apps, IReadOnlyDictionary<string, IReadOnlyList<string>> trinhDuyet, bool hoc = true, List<LuatChanApp>? chan = null, IReadOnlyList<string>? thuMucCai = null, IReadOnlyList<(string Data, long Length, string SourceFile)>? boCai = null)
+    private bool Apply(List<string> sids, List<string> apps, IReadOnlyDictionary<string, IReadOnlyList<string>> trinhDuyet, bool hoc = true, List<LuatChanApp>? chan = null, IReadOnlyList<string>? thuMucCai = null, IReadOnlyList<(string Data, long Length, string SourceFile)>? boCai = null, IReadOnlyList<ExePhuMuc>? exePhu = null)
     {
         try
         {
@@ -229,7 +231,7 @@ public sealed class AppLockerController
             var cu = ReadExisting(out var loiDoc);
             _docLoi = loiDoc ? _docLoi + 1 : 0;
             if (loiDoc && _docLoi < AppLockerXml.DocLoiToiDa) return false;
-            var opt = new AppLockerOptions { ChildSids = sids, AllowedApps = apps, ThuMucCai = thuMucCai, TrinhDuyetTheoSid = trinhDuyet, BoCaiBam = boCai };
+            var opt = new AppLockerOptions { ChildSids = sids, AllowedApps = apps, ThuMucCai = thuMucCai, TrinhDuyetTheoSid = trinhDuyet, BoCaiBam = boCai, ExePhu = exePhu };
             var xml = chan is { Count: > 0 } ? AppLockerXml.MergeChanApp(cu, sids, chan, hoc ? opt : null) : AppLockerXml.Merge(cu, opt);
             // chỉ khi đệm đã biên dịch còn (AppID đang áp đúng chính sách này); đệm bị xoá ⇒ ghi lại để AppID dựng lại đệm
             if (!loiDoc && AppLockerXml.CungChinhSach(cu, xml) && (AppLockerDem.SoTepDem() > 0 || AppLockerDem.ChinhSachRong(xml)))
@@ -317,6 +319,9 @@ public sealed class AppLockerController
         catch { /* không đọc được thư mục cập nhật: chỉ còn bộ cài đã cài */ }
         return ds.Count > 0 ? ds : null;
     }
+
+    /// <summary>#1015: băm AppLocker của exe phụ bị chặn (cùng bộ nhớ đệm / luồng nền với <see cref="BamAppLocker"/>): chưa có ⇒ null, hỏi lại nhịp sau.</summary>
+    public (string Data, long Length, string SourceFile)? BamTep(string path) => BamAppLocker(path);
 
     /// <summary>Băm AppLocker của tệp (Get-AppLockerFileInformation ⇒ New-AppLockerPolicy -RuleType Hash: băm Authenticode SHA256 mà AppLocker so,
     /// KHÔNG phải SHA-256 phẳng của tệp). Chưa có ⇒ đọc ở luồng nền (PowerShell vài giây/tệp không chặn vòng thực thi — review #126), trả null lần này:
