@@ -201,7 +201,8 @@ public static class XinTepView
     public static (DoiThe Kieu, string? DuongDan) TuTheWeb(string? chuoi)
     {
         var s = (chuoi ?? "").Trim();
-        if (!LaChuoiFile(s) && !LaDuongDanO(s.Trim('"'))) return (DoiThe.KhongPhai, null);
+        // đường dẫn «C:\…» chỉ tính khi đã đủ đuôi .html / .htm (bé đang gõ dở «C:\U…» thì chưa chuyển thẻ); «file:» chuyển ngay
+        if (!LaChuoiFile(s) && !(LaDuongDanO(s.Trim('"')) && DuoiHopLe(s.Trim('"')))) return (DoiThe.KhongPhai, null);
         var p = DuongDan(s);
         if (p == null) return (DoiThe.ChuyenTep, null);
         return DuoiHopLe(p) ? (DoiThe.ChuyenTep, p) : (DoiThe.SaiDuoi, null);

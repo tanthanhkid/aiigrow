@@ -427,7 +427,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
             if (_msg != null) _msg.Text = !XinTepView.DuoiHopLe(dlg.FileName) ? XinTepView.SaiDuoi : XinTepView.LaDuongDanO(dlg.FileName) ? XinTepView.DuongDai : XinTepView.KhongPhaiOMay;
             return;
         }
-        _tepChon = dlg.FileName;
+        _tepChon = XinTepView.HoaThuongThat(dlg.FileName, TepMayThat.Mot) ?? dlg.FileName;   // đúng hoa thường trên đĩa như URL Ba Mẹ duyệt
         VeChon();
     }
 
@@ -447,7 +447,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         if (!_theWeb || !_dangChon) return false;
         var (kieu, duong) = XinTepView.TuTheWeb(_diaChi.Text);
         if (kieu == XinTepView.DoiThe.KhongPhai) return false;
-        _tepChon = kieu == XinTepView.DoiThe.ChuyenTep && duong != null && File.Exists(duong) ? duong : null;   // không còn giữ tệp chọn trước — tránh xin nhầm tệp cũ
+        _tepChon = kieu == XinTepView.DoiThe.ChuyenTep && duong != null && File.Exists(duong) ? XinTepView.HoaThuongThat(duong, TepMayThat.Mot) ?? duong : null;   // đúng hoa thường trên đĩa như URL Ba Mẹ duyệt   // không còn giữ tệp chọn trước — tránh xin nhầm tệp cũ
         _baoTep = kieu == XinTepView.DoiThe.SaiDuoi ? XinTepView.SaiDuoi : XinTepView.LaTep;
         (_theWeb, _theTep) = (false, true);
         _diaChi.Text = "";   // chuỗi file: không phải địa chỉ trang — về thẻ web là ô trống
@@ -714,7 +714,8 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
     /// <param name="moTam">Kết quả đã tính (<see cref="KetQuaXinView.Loai.MoTam"/>) — không đọc lại s.KetQua.</param>
     private void VeDaThem(RequestStatus? s, bool moTam)
     {
-        _loaiHop = moTam ? LoaiHopApp.MoTam : LoaiHopApp.DaThem;
+        // #1019: tệp không nằm trong danh sách app / web ⇒ hộp «đã cho mở tệp» không theo luật tự đóng của «đã thêm» (chờ thấy trong danh sách 60 giây)
+        _loaiHop = _tep ? LoaiHopApp.Khac : moTam ? LoaiHopApp.MoTam : LoaiHopApp.DaThem;
         Xoa();
         Text = "AiiGrow · Ba Mẹ trả lời";
         var khong = s?.Nhom == "khong_tinh_phut";

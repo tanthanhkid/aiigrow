@@ -152,6 +152,8 @@ public class XinTep1019Tests
     [InlineData("file:///C:/Bai/de.pdf", XinTepView.DoiThe.SaiDuoi, null)]
     [InlineData("file://may/chia/a.html", XinTepView.DoiThe.ChuyenTep, null)]   // không đọc được đường dẫn ⇒ vẫn chuyển thẻ, không điền sẵn
     [InlineData("file:", XinTepView.DoiThe.ChuyenTep, null)]
+    [InlineData(@"C:\U", XinTepView.DoiThe.KhongPhai, null)]            // đang gõ dở đường dẫn — chưa chuyển thẻ
+    [InlineData(@"C:\Bai\de.pdf", XinTepView.DoiThe.KhongPhai, null)]
     public void TheWeb_DanFile_ChuyenTheTep(string vao, XinTepView.DoiThe kieu, string? duong)
     {
         var (k, p) = XinTepView.TuTheWeb(vao);

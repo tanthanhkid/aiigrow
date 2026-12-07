@@ -50,12 +50,24 @@ public sealed class WebGuardWorker : BackgroundService
     private readonly SemaphoreSlim _danh = new(0, 1);
     private readonly Dictionary<string, FileSystemWatcher> _theoDoi = new(StringComparer.OrdinalIgnoreCase);
 
-    private void Danh(object? _, EventArgs __) { try { if (_danh.CurrentCount == 0) _danh.Release(); } catch (SemaphoreFullException) { } }
+    /// <summary>Tên tệp được cho theo thư mục — chỉ sự kiện của tệp có tên BẮT ĐẦU bằng một tên này mới đánh thức (tệp khác đang tải về Downloads thì không).</summary>
+    private volatile Dictionary<string, string[]> _tenTheoThuMuc = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>#1019: theo dõi đúng các thư mục chứa tệp được cho (không đệ quy) — tạo / đổi tên / ghi ⇒ đánh thức vòng áp luật.</summary>
-    private void TheoDoiThuMuc(IEnumerable<string> thuMuc)
+    private void Danh(object? sender, FileSystemEventArgs e)
     {
-        var muon = new HashSet<string>(thuMuc, StringComparer.OrdinalIgnoreCase);
+        if (sender is not FileSystemWatcher w || !_tenTheoThuMuc.TryGetValue(w.Path, out var ten)) return;
+        bool Khop(string? n) => n != null && ten.Any(t => n.StartsWith(t, StringComparison.OrdinalIgnoreCase));
+        if (!Khop(e.Name) && !(e is RenamedEventArgs r && Khop(r.OldName))) return;
+        try { if (_danh.CurrentCount == 0) _danh.Release(); } catch (SemaphoreFullException) { }
+    }
+
+    /// <summary>#1019: theo dõi đúng các thư mục chứa tệp được cho (không đệ quy) — tạo / đổi tên / ghi tệp trùng tiền tố ⇒ đánh thức vòng áp luật.</summary>
+    private void TheoDoiThuMuc(IEnumerable<string> duongDanTep)
+    {
+        var bang = duongDanTep.GroupBy(XinTepView.ThuMuc, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Select(XinTepView.Ten).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(), StringComparer.OrdinalIgnoreCase);
+        _tenTheoThuMuc = bang;
+        var muon = new HashSet<string>(bang.Keys, StringComparer.OrdinalIgnoreCase);
         foreach (var cu in _theoDoi.Keys.Where(k => !muon.Contains(k)).ToList()) { _theoDoi[cu].Dispose(); _theoDoi.Remove(cu); }
         foreach (var d in muon)
         {
@@ -75,13 +87,15 @@ public sealed class WebGuardWorker : BackgroundService
     {
         var cfg = _store.Load();
         var p = WebGuard.CanAp(cfg, _rt?.DangGo == true, now);
+        string? host = null;
+        try { if (cfg is { Paired: true }) host = new Uri(ApiClient.NormalizeServer(cfg.Server)).Host; } catch { }
         // #1019: tệp HTML Ba Mẹ đã cho mở — băm lại MỖI lượt (bé sửa / thay tệp ⇒ thôi cho), kiểm kẽ tiền tố trong thư mục; log khi tập tệp mở được đổi
         TheoDoiThuMuc(p is { CheDo: WebPolicy.ChiChoPhep, Tep.Count: > 0 }
-            ? p.Tep.Select(t => XinTepView.DuongDan(t.Url)).Where(x => x != null).Select(x => XinTepView.ThuMuc(x!)) : Array.Empty<string>());
+            ? p.Tep.Select(t => XinTepView.DuongDan(t.Url)).Where(x => x != null).Select(x => x!) : Array.Empty<string>());
         if (p is { Tep.Count: > 0 })
         {
             var bo = new List<string>();
-            p.KiemTep(TepMayThat.Mot, bo);
+            p.KiemTep(TepMayThat.Mot, bo, host);
             var tepChuoi = string.Join(" | ", p.TepMo) + " ## " + string.Join(" | ", bo);
             if (tepChuoi != _daBaoTep)
             {
@@ -89,8 +103,6 @@ public sealed class WebGuardWorker : BackgroundService
                 _log.LogInformation("Tệp trên máy Ba Mẹ đã cho: mở được {a}/{b}{bo}", p.TepMo.Count, p.Tep.Count, bo.Count > 0 ? " — không mở: " + string.Join("; ", bo) : "");
             }
         }
-        string? host = null;
-        try { if (cfg is { Paired: true }) host = new Uri(ApiClient.NormalizeServer(cfg.Server)).Host; } catch { }
         var kq = _hives.Ap(p, host, _rt?.ChildSids, now);
         // «chặn theo lọc»: trình duyệt chỉ được chạy cho tài khoản Con mà luật web đang có trong hive (AgentWorker đưa vào AppLocker + vòng đóng app)
         var td = TrinhDuyetLoc.TheoSid(p, kq.DaApCho, kq.HklmKhongTha);

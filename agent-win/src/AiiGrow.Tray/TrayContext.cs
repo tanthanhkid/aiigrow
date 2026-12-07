@@ -757,6 +757,12 @@ internal sealed class TrayContext : ApplicationContext
     private KetQuaHop HopDaThem(KetQuaTin kq, HvTongQuan? tq)
     {
         _ = PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.SyncNow });   // luật mới ⇒ app / trang mở được ngay
+        // #1019: tệp trên máy — không nhóm phút, không tự đóng theo danh sách app / web; bé mở lại tệp từ chỗ đã lưu
+        if (LaTepKetQua(kq.Ten))
+            return new KetQuaHop("Ba Mẹ trả lời").GanApp(kq.Ten, false, LoaiHopApp.Khac)
+                .Dau("phao_hoa", KhoiCon.Mau.Ngoc, XinTepView.DaChoMo(kq.Nguoi), kq.Ten)
+                .Loi(XinVayView.TenBaMe(kq.Nguoi), XinMoView.ThongBao(TrayView.KetQuaXin.Duoc, kq.Ten, tep: true) + (string.IsNullOrWhiteSpace(kq.LoiNhan) ? "" : " " + kq.LoiNhan!.Trim()))
+                .Nut("Đóng", true, "tick", null);
         var khong = kq.Nhom == "khong_tinh_phut";
         var web = XinThemForm.AppDaQuet(kq.Ten) == null && BlockedForm.LaTrangWeb(kq.Ten);   // #741: «mspaint.exe» / mã gói Store có dấu chấm nhưng là app
         var ten = TenKetQua(kq.Ten);

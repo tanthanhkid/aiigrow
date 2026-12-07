@@ -34,13 +34,13 @@ public sealed class WebPolicy
     public const int TepToiDa = 100;
 
     /// <summary>Kiểm tệp được cho trên đĩa (mỗi lượt áp luật). Lý do bỏ từng tệp ⇒ <paramref name="bo"/>.</summary>
-    public WebPolicy KiemTep(ITepMay fs, List<string>? bo = null)
+    public WebPolicy KiemTep(ITepMay fs, List<string>? bo = null, string? maychuHost = null)
     {
         if (CheDo != ChiChoPhep) { TepMo = new(); return this; }   // «Mở hết» không chặn file:// ⇒ không cần thêm gì
         var ok = TepChoPhep.Kiem(Tep, fs, bo);
         // đủ chỗ trong hai danh sách (mỗi tệp cần thêm ~20 mẫu chặn kẽ) — tính như Lap để log nói đúng tệp nào không mở vì hết chỗ
         TepMo = new();
-        var (chan, cho) = WebPolicyKeys.LapGoc(this, null);
+        var (chan, cho) = WebPolicyKeys.LapGoc(this, maychuHost);
         TepMo = WebPolicyKeys.ThemTep(chan, cho, ok, bo);
         return this;
     }
