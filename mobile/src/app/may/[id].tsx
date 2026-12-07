@@ -171,11 +171,15 @@ export default function AnToanMay() {
   const doiGan = (c: ConNganMay, gan: boolean) => {
     if (khoaGan.current) return;
     khoaGan.current = true; setLuuGan({ id: c.id, gan }); setCanMot(false);
+    let xong = false;
     void lamGan(async () => {
-      await ganBoCon(id, c.id, gan);
-      bao(gan ? `${tenGoi(c.ten)} dùng được ${tenNgan}` : `${tenGoi(c.ten)} không còn dùng ${tenNgan}`, () => { ganBoCon(id, c.id, !gan).then(tai, tai); });
+      await ganBoCon(id, c.id, gan); xong = true;
       await tai();
-    }).finally(() => { khoaGan.current = false; setLuuGan(null); });
+    }).finally(() => {
+      khoaGan.current = false; setLuuGan(null);
+      // báo SAU khi mở khoá: «Hoàn tác» đi cùng khoá công tắc (không gửi chồng lời gọi, lỗi hiện ở BaoLoi) — bấm ngay không bị nuốt
+      if (xong) bao(gan ? `${tenGoi(c.ten)} dùng được ${tenNgan}` : `${tenGoi(c.ten)} không còn dùng ${tenNgan}`, () => doiGan(c, !gan));
+    });
   };
   const bamCongTac = (c: ConNganMay & { gan: boolean; dangDung: boolean }, v: boolean) => {
     if (khoaGan.current) return;
@@ -221,7 +225,7 @@ export default function AnToanMay() {
         {/* #1005: máy chung (không iPhone/iPad) — tự đăng xuất bé sau N phút không dùng */}
         {chung && !motCon && d.cm?.tuDangXuatPhut != null ? <HangTuDangXuat may={id} phut={d.cm.tuDangXuatPhut} xem={d.xem} xong={(chu) => { bao(chu); tai(); }} />
           // #1041: máy 1 bé vẫn nói vì sao không có (đọc #1005 khỏi tưởng chưa phát bản)
-          : !chung && !motCon && d.cm?.tuDangXuatPhut != null ? <HangViec ic="dongho" mau="lam" tieu="Tự đăng xuất" phu="Chỉ dùng cho máy dùng chung (từ 2 bé)" /> : null}
+          : !chung && !motCon && d.cm?.tuDangXuatPhut != null ? <View style={{ opacity: 0.6 }}><HangViec ic="dongho" mau="lam" tieu="Tự đăng xuất" phu="Chỉ dùng cho máy dùng chung (từ 2 bé)" /></View> : null}
         {coMaOff(m) ? <HangViec ic="mo_khoa" mau="xanh" tieu="Mã mở máy" phu={d.ct?.may.find((x) => x.id === id)?.matMang ? "Máy đang mất mạng · lấy mã cho con" : "Mã 6 số, máy không cần mạng"}
           bam={() => router.push({ pathname: "/may/[id]/ma-offline", params: { id } })} /> : null}
       </TheDs>
@@ -394,7 +398,7 @@ export default function AnToanMay() {
               );
             })}
           </TheDs>
-          {canMot ? <HopChu loai="dao">Máy cần ít nhất 1 bé. Muốn bỏ hẳn máy này thì gỡ máy («Gỡ máy» bên dưới).</HopChu> : null}
+          {canMot && d.conDs.length <= 1 ? <HopChu loai="dao">Máy cần ít nhất 1 bé. Muốn bỏ hẳn máy này thì gỡ máy («Gỡ máy» bên dưới).</HopChu> : null}
           <BaoLoi loi={loiGan} />
           <Chu kieu="dam" co={12.5} mau={M.chu3} style={{ marginHorizontal: 8, lineHeight: 18 }}>
             {chung ? "Mỗi bé chọn tên + PIN để vào máy. Chơi trên máy này chỉ trừ sao của bé đang dùng; «Đổi người» dừng tính phút của bé trước."

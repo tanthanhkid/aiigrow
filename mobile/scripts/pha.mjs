@@ -2481,9 +2481,9 @@ await kichBan("#1005 Máy chung: «Bill đang dùng từ 14:05» + «Tự đăng
 await kichBan("#1041 Nhãn «Máy riêng ›» ⇒ «Máy này ai dùng?»; bỏ bé đang dùng ⇒ hỏi lại; bỏ bé cuối ⇒ «Máy cần ít nhất 1 bé»; máy 1 bé ⇒ dòng «Tự đăng xuất» mờ", async () => {
   kb = { ...kb, ...MAY_CHUNG };
   await di("/may");
-  xet(await bamChon('[aria-label="Máy riêng — đổi bé dùng Laptop"]'), "bấm nhãn «Máy riêng ›» của Laptop");
+  xet(await bamChon('[aria-label="Máy riêng — đổi bé dùng Laptop của Bảo Anh"]'), "bấm nhãn «Máy riêng ›» của Laptop");
   await sleep(500);
-  xet(/\/may\/m\d\/ai-dung$/.test(String(await js("location.pathname"))), "nhãn dẫn tới «Máy này ai dùng?» của máy đó");
+  xet(String(await js("location.pathname")).endsWith("/may/m1/ai-dung"), "nhãn dẫn tới «Máy này ai dùng?» của máy đó");
   await di("/may/m4");
   await doi("Máy này ai dùng?");
   // bấm đúp công tắc Bảo Anh: chỉ MỘT lời gọi (công tắc khoá tới khi máy chủ trả lời)
