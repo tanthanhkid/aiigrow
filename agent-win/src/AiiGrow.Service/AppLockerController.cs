@@ -48,7 +48,7 @@ public sealed class AppLockerController
     /// <param name="trinhDuyet">«Chặn theo lọc»: SID → trình duyệt được chạy (TrinhDuyetLoc) — chỉ những SID luật web đang áp.</param>
     /// <param name="chan">25/10: app Ba Mẹ đặt «Chặn» (Policy.BlockedApps) — có ⇒ thêm luật Deny cho SID Con ở MỌI mode (kể cả khi không «chỉ app học»).</param>
     public bool Reconcile(bool wantApply, IReadOnlyList<string> sids, IEnumerable<string> apps, IReadOnlyDictionary<string, IReadOnlyList<string>>? trinhDuyet = null,
-        IReadOnlyList<AppBiChan>? chan = null, IReadOnlyList<string>? thuMucCai = null, IReadOnlyList<ExePhuMuc>? exePhu = null)
+        IReadOnlyList<AppBiChan>? chan = null, IReadOnlyList<string>? thuMucCai = null, IReadOnlyList<ExePhuMuc>? exePhu = null, IEnumerable<string>? choPhepPhu = null)
     {
         if (!KhaDung) { Applied = false; return false; }   // Win Home: không áp, không gỡ, không log mỗi nhịp
         // 28/10: lần đầu sau khi dịch vụ khởi động (vd ngay sau khi tự cập nhật) — chữa máy bản cũ để lại Exe bật + Appx rỗng (Start đơ), kể cả khi
@@ -74,7 +74,7 @@ public sealed class AppLockerController
             ? ds.Where(trinhDuyet.ContainsKey).ToDictionary(s => s, s => (IReadOnlyList<string>)trinhDuyet[s].OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList(), StringComparer.OrdinalIgnoreCase)
             : new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase);
         var boCai = want && wantApply ? BoCaiBamAppLocker() : null;   // #777: băm AppLocker của bộ cài AiiGrow đã cài (chưa có ⇒ nhịp sau)
-        var tapPhu = want && wantApply && exePhu is { Count: > 0 } ? AppLockerXml.TapChoPhep(apps) : null;   // #1015: cùng tập cho vân tay và lúc sinh luật
+        var tapPhu = want && wantApply && exePhu is { Count: > 0 } ? AppLockerXml.TapChoPhep(choPhepPhu ?? apps) : null;   // #1015: cùng tập cho vân tay và lúc sinh luật
         var vtPhu = tapPhu != null ? ExePhuAppLocker.VanTay(exePhu, tapPhu) : "";
         var key = want ? (boCai == null ? "" : "bc=" + string.Join(",", boCai.Select(b => b.Data)) + "|") + string.Join(";", ds) + "|" + (wantApply ? string.Join(",", list) + "#" + (thuMucCai == null ? "-" : string.Join(",", thuMucCai)) : "-") + "|" + ChanAppThat.VanTay(luatChan) + "|" + string.Join(";", td.OrderBy(x => x.Key).Select(x => x.Key + "=" + string.Join(",", x.Value))) : "off";
         if (vtPhu.Length > 0) key += "|phu=" + vtPhu;

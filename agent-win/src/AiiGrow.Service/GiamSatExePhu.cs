@@ -32,11 +32,11 @@ public sealed class GiamSatExePhu
     /// có <paramref name="procs"/> (null = không rõ ⇒ xét mọi SID Con).</summary>
     public void Nhip(IReadOnlyCollection<string> sids, string? sidPhien, Func<IReadOnlyList<RunningProc>> procs, ISet<string> allowed, string winDir)
     {
-        BoSungBam();
         BaoMot(allowed);
         var bay = Environment.TickCount64;
         if (bay < _lanSau) return;
         _lanSau = bay + 10_000;
+        BoSungBam();
         List<SuKienChanAppLocker> moi;
         try { moi = DocMoi(); }
         catch (Exception e)
@@ -70,10 +70,25 @@ public sealed class GiamSatExePhu
                 continue;
             }
             var m = ExePhuAppLocker.TaoMuc(e, cha, DateTimeOffset.UtcNow);
-            if (m.Bam != null) { try { m.Dai = Math.Max(1, new FileInfo(m.DuongDan).Length); } catch { m.Dai = 1; } }
-            else if (_locker.BamTep(m.DuongDan) is { } h && !string.IsNullOrEmpty(h.Data)) { m.Bam = h.Data; m.Dai = h.Length; }   // sự kiện thiếu FileHash
-            try { if (_rt.Store.Update(c => c.ExePhu = ExePhuAppLocker.Gop(c.ExePhu, m, allowed)) is { } moiCfg) _rt.NapLaiConfig(moiCfg); }
-            catch (Exception ex) { _log.LogDebug("Lưu exe phụ lỗi: {e}", ex.Message); }
+            var cu = _rt.Config?.ExePhu?.FirstOrDefault(x => string.Equals(x.DuongDan, m.DuongDan, StringComparison.OrdinalIgnoreCase));
+            if (m.XinDuyet && allowed.Contains(m.Ten) && !(cu is { XinDuyet: true } && cu.Bam != null && cu.Bam == m.Bam))
+            {
+                // tên này đã được cho nhưng ĐÚNG tệp này chưa từng được Ba Mẹ duyệt (game đổi tên thành exe phụ đã cho, hoặc exe phụ không ký vừa cập nhật):
+                // không tự thêm ngoại lệ — Ba Mẹ duyệt lại tên đã cho cũng không đổi gì nên chỉ ghi nhật ký
+                if (NenBao("khac:" + m.DuongDan)) _log.LogWarning("AppLocker chặn {p} của {cha}: tên «{ten}» đã được cho nhưng tệp này khác tệp Ba Mẹ đã duyệt — giữ chặn", m.DuongDan, m.TenCha, m.Ten);
+                continue;
+            }
+            if (cu != null && cu.Bam == (m.Bam ?? cu.Bam) && cu.Publisher == m.Publisher && cu.Cha == m.Cha && cu.TuDong == m.TuDong && cu.XinDuyet == m.XinDuyet
+                && DateTimeOffset.UtcNow - cu.Luc < TimeSpan.FromHours(1))
+                m = cu;   // không đổi gì: không ghi lại cấu hình mỗi sự kiện (app thử mở lại liên tục)
+            else if (m.Bam != null) { try { m.Dai = Math.Max(1, new FileInfo(m.DuongDan).Length); } catch { m.Dai = 1; } }
+            else if (ExePhuAppLocker.CanBam(m) && _locker.BamTep(m.DuongDan) is { } h && !string.IsNullOrEmpty(h.Data)) { m.Bam = h.Data; m.Dai = h.Length; }   // sự kiện thiếu FileHash
+            if (!ReferenceEquals(m, cu))
+            {
+                var luu = m;
+                try { if (_rt.Store.Update(c => c.ExePhu = ExePhuAppLocker.Gop(c.ExePhu, luu, allowed)) is { } moiCfg) _rt.NapLaiConfig(moiCfg); }
+                catch (Exception ex) { _log.LogDebug("Lưu exe phụ lỗi: {e}", ex.Message); }
+            }
             var ky = m.Publisher != null ? "chữ ký «" + m.Publisher + "», sản phẩm «" + m.Product + "», tên gốc «" + m.Binary + "»" : "không ký";
             if (m.TuDong)
             {
@@ -109,8 +124,8 @@ public sealed class GiamSatExePhu
     private void BoSungBam()
     {
         var ds = _rt.Config?.ExePhu;
-        if (ds == null || !ds.Any(m => m.Bam == null)) return;
-        foreach (var m in ds.Where(m => m.Bam == null).ToList())
+        if (ds == null || !ds.Any(ExePhuAppLocker.CanBam)) return;
+        foreach (var m in ds.Where(m => ExePhuAppLocker.CanBam(m) && File.Exists(m.DuongDan)).ToList())
         {
             if (_locker.BamTep(m.DuongDan) is not { } h || string.IsNullOrEmpty(h.Data)) continue;
             try
@@ -126,10 +141,12 @@ public sealed class GiamSatExePhu
         }
     }
 
+    private static string OsDrive => Environment.GetEnvironmentVariable("SystemDrive") is { Length: > 0 } sd ? sd : "C:";
+
     private List<SuKienChanAppLocker> DocMoi()
     {
         var kq = new List<SuKienChanAppLocker>();
-        var oDia = Environment.GetEnvironmentVariable("SystemDrive") is { Length: > 0 } sd ? sd : "C:";
+        var oDia = OsDrive;
         if (_recordCuoi < 0)
         {
             // lần đầu: chỉ lấy mốc sự kiện mới nhất
@@ -147,7 +164,7 @@ public sealed class GiamSatExePhu
             if (ev.RecordId is { } id && id > _recordCuoi) _recordCuoi = id;
             string xml;
             try { xml = ev.ToXml(); } catch { continue; }
-            if (ExePhuAppLocker.Doc(xml, oDia) is { } s) kq.Add(s);
+            if (ExePhuAppLocker.Doc(xml, oDia, Directory.Exists) is { } s) kq.Add(s);
         }
         if (kq.Count == 0)
         {

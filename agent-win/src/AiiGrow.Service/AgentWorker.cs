@@ -129,7 +129,10 @@ public sealed class AgentWorker : BackgroundService
                         // chưa đọc được tài khoản: không ÁP được, nhưng «Mở»/mã mở tạm (AppLockerWanted=false) vẫn phải GỠ được
                         if (apThat && (childSids != null || !eff.AppLockerWanted))
                         {
-                            var applied = _locker.Reconcile(eff.AppLockerWanted, childSids ?? Array.Empty<string>(), ChanAppThat.MoRongTen(p.AllowedApps, _rt.MucChinh), _rt.TrinhDuyetLoc(), GoiNgoaiWindowsApps.LuatChan(ChanAppThat.MoRongBiDanh(p.BlockedApps, _rt.BiDanhMuc), _rt.GoiNgoai), _rt.ThuMucTheoTen, _rt.Config?.ExePhu);
+                            // #1015: tên chỉ là exe phụ Ba Mẹ duyệt không vào luật theo tên / thư mục (chạy nhờ ngoại lệ chữ ký / băm của đúng tệp)
+                            var choPhepDu = ChanAppThat.MoRongTen(p.AllowedApps, _rt.MucChinh);
+                            var tenPhu = ExePhuAppLocker.TenChiLaExePhu(_rt.Config?.ExePhu);
+                            var applied = _locker.Reconcile(eff.AppLockerWanted, childSids ?? Array.Empty<string>(), choPhepDu.Where(a => !tenPhu.Contains(a)).ToList(), _rt.TrinhDuyetLoc(), GoiNgoaiWindowsApps.LuatChan(ChanAppThat.MoRongBiDanh(p.BlockedApps, _rt.BiDanhMuc), _rt.GoiNgoai), _rt.ThuMucTheoTen, _rt.Config?.ExePhu, choPhepDu);
                             _rt.AppLockerApplied = applied;
                         }
                         else if (eff.AppLockerWanted)
@@ -485,7 +488,10 @@ public sealed class AgentWorker : BackgroundService
         // Giám sát (apThat=false): dryRun — liệt kê app SẼ bị đóng nhưng KHÔNG đóng thật.
         var pf = TrinhDuyetLoc.ThuMucProgramFiles();
         // #690: app gộp (bản Store + bản cài) — Ba Mẹ cho phép một muc thì mọi lối mở của cùng app đều được
-        var choPhep = ChanAppThat.MoRongTen(p.AllowedApps, _rt.MucChinh);
+        var choPhepDu = ChanAppThat.MoRongTen(p.AllowedApps, _rt.MucChinh);
+        // #1015: tên chỉ là exe phụ Ba Mẹ duyệt không được nhận theo tên (game đổi tên thành nó) — exe phụ thật qua ExePhuAppLocker.ChoChay
+        var tenPhu = ExePhuAppLocker.TenChiLaExePhu(_rt.Config?.ExePhu);
+        var choPhep = tenPhu.Count > 0 ? choPhepDu.Where(a => !tenPhu.Contains(a)).ToList() : choPhepDu;
         // #695: gói Store cài ngoài WindowsApps (ổ D, XboxGames) — được phép theo thư mục cài của gói
         var goi = _rt.GoiNgoai;
         var tapChoPhep = goi is { Count: > 0 } ? new HashSet<string>(choPhep, StringComparer.OrdinalIgnoreCase) : null;
@@ -498,7 +504,7 @@ public sealed class AgentWorker : BackgroundService
         var choThemTruoc = choThem;
         // #1015: exe phụ AppLocker đã cho chạy theo ngoại lệ chữ ký số / băm (đúng tệp đó) — đóng-app dự phòng không đóng nó
         var exePhu = apThat && _rt.AppLockerApplied ? _rt.Config?.ExePhu : null;
-        var tapPhu = exePhu is { Count: > 0 } ? AppLockerXml.TapChoPhep(choPhep) : null;
+        var tapPhu = exePhu is { Count: > 0 } ? AppLockerXml.TapChoPhep(choPhepDu) : null;
         choThem = path => choThemTruoc?.Invoke(path) == true
             || BoCaiAiiGrow.ChoChay(path, BamTepCache.Chung.Bam, tep => KyBoCai.Kiem(tep) == KetQuaKyBoCai.HopLe)
             || (tapPhu != null && ExePhuAppLocker.ChoChay(path, exePhu, tapPhu, _exePhu.KyHopLe));
