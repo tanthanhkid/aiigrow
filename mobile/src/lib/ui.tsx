@@ -347,10 +347,11 @@ export function Chips<T extends string | number>({ ds, chon, doi }: { ds: { gia:
   );
 }
 
-export function CongTac({ bat, doi, nhan }: { bat: boolean; doi: (v: boolean) => void; nhan: string }) {
+/** `tat` (#1041): đang lưu ⇒ khoá công tắc (mờ, bấm không ăn) tới khi máy chủ trả lời — bấm đúp không lật hai lần. */
+export function CongTac({ bat, doi, nhan, tat }: { bat: boolean; doi: (v: boolean) => void; nhan: string; tat?: boolean }) {
   return (
-    <Pressable onPress={() => doi(!bat)} accessibilityRole="switch" accessibilityLabel={nhan} accessibilityState={{ checked: bat }} hitSlop={8}
-      style={[s.congTac, bat && { backgroundColor: M.chinh, backgroundImage: MEN.nua }]}>
+    <Pressable onPress={tat ? undefined : () => doi(!bat)} disabled={tat} accessibilityRole="switch" accessibilityLabel={nhan} accessibilityState={{ checked: bat, disabled: !!tat, busy: !!tat }} hitSlop={8}
+      style={[s.congTac, bat && { backgroundColor: M.chinh, backgroundImage: MEN.nua }, tat && { opacity: 0.55 }]}>
       <View style={[s.congTacNut, { left: bat ? 23 : 3 }]} />
     </Pressable>
   );

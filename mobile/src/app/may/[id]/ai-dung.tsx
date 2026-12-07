@@ -33,6 +33,8 @@ export default function MayNayAiDung() {
   };
   const doiChua = so !== goc.size || [...dang].some((x) => !goc.has(x));
   const tenChon = cm.ds.filter((c) => dang.has(c.id)).map((c) => tenGoi(c.ten));
+  // #1041: bỏ bé đang dùng máy ⇒ nói trước là lưu xong bé bị đăng xuất ngay
+  const boDang = cm.ds.find((c) => c.dangDung && c.gan && !dang.has(c.id));
   const luu = () => lam(async () => {
     const r = await datConMay(id, [...dang]);
     baoKhiVe(r.may.mayChung ? `${tenNgan} dùng chung ${r.may.soCon} bé` : `${tenNgan} là máy riêng của ${tenChon[0] ?? "bé"}`);
@@ -123,6 +125,7 @@ export default function MayNayAiDung() {
         ) : (
           <HopChu loai="dao">Chọn ít nhất một bé. Muốn bỏ hẳn máy này thì gỡ máy (màn máy › «Gỡ máy»).</HopChu>
         )}
+        {boDang && so ? <HopChu loai="dao">{`${tenGoi(boDang.ten)} đang dùng máy này — lưu xong bé bị đăng xuất ngay.`}</HopChu> : null}
         {cm.ds.length > 1 ? d.ios.map(mucIos) : null}
       </>}
     </Man>
