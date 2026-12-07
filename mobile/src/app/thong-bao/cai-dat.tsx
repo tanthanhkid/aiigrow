@@ -28,7 +28,7 @@ const BAO_NGAY: Hang[] = [
   { ma: "mo_tep", ten: "Con xin mở tệp trên máy", phu: "Tệp bị chặn trên máy tính của con", ic: "may_tinh" },
   { ma: "nhiem_vu", ten: "Con nộp bài nhiệm vụ", phu: "Ảnh, ghi âm, bài viết hoặc bấm «Xong»", ic: "camera" },
   { ma: "canh_bao_no", ten: `Cảnh báo nợ quá ${soVN(NGUONG_NO)} sao`, phu: "Mỗi lần vượt mốc · nhắc lại khi Ba Mẹ cho vay thêm", ic: "canh_bao" },
-  { ma: "mat_mang", ten: "Máy mất mạng", phu: "Máy của con lâu không báo về", ic: "wifi" },
+  { ma: "mat_mang", ten: "Máy mất mạng", phu: "Máy lâu không báo về — mất mạng hoặc AiiGrow bị tắt", ic: "wifi" },
 ];
 const DE_BIET: Hang[] = [
   { ma: "qua", ten: "Con đổi sao lấy quà", ic: "qua" },
@@ -52,12 +52,12 @@ export default function CaiDatThongBao() {
   const coTatCanhBao = !!d?.tat.includes("canh_bao");
   useEffect(() => {
     if (!coTatCanhBao || !d) return;
-    bm.goi<CaiDat>("thong-bao/cai-dat", { yenLang: d.yenLang, tat: d.tat.filter((x) => x !== "canh_bao"), daTach: true }).then(setD, () => {});
+    bm.goi<CaiDat>("thong-bao/cai-dat", { yenLang: d.yenLang, tat: d.tat.filter((x) => x !== "canh_bao"), daTach: true, tachMoTep: true }).then(setD, () => {});
   }, [coTatCanhBao]);     // eslint-disable-line react-hooks/exhaustive-deps
   if (!d) return <Man lui={{ chu: "" }} tieu="Cài đặt thông báo"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const luu = (moi: Partial<CaiDat>, chu: string) => lam(async () => {
     const tat = (moi.tat ?? d.tat).filter((x) => x !== "canh_bao");
-    const r = await bm.goi<CaiDat>("thong-bao/cai-dat", { yenLang: moi.yenLang ?? d.yenLang, tat, daTach: true });   // #970: app có công tắc riêng xin_app
+    const r = await bm.goi<CaiDat>("thong-bao/cai-dat", { yenLang: moi.yenLang ?? d.yenLang, tat, daTach: true, tachMoTep: true });   // #970: app có công tắc riêng xin_app
     setD(r);
     bao(chu);
   }, { hangDoi: true });

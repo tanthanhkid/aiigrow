@@ -52,7 +52,7 @@ test("#1037: lời xin mở tệp thuộc nhóm mo_tep, cảnh báo máy mất m
   assert.equal(truoc.find((x) => x.id === `a:b1037-${me.id}`)!.nhom, "canh_bao");
   assert.ok(tep.day && mm.day, "mặc định hai nhóm mới đều đẩy");
   // tắt hai công tắc mới ⇒ lưu được, đọc lại đúng; lời xin tệp và cảnh báo mất mạng (kể cả mức nghiêm trọng) không đẩy; nhóm khác vẫn đẩy
-  const r = await m("thong-bao/cai-dat", { tok: me.tok, body: { tat: ["mo_tep", "mat_mang"], daTach: true } });
+  const r = await m("thong-bao/cai-dat", { tok: me.tok, body: { tat: ["mo_tep", "mat_mang"], daTach: true, tachMoTep: true } });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.deepEqual([...r.body.tat].sort(), ["mat_mang", "mo_tep"]);
   assert.deepEqual([...(await m("thong-bao/cai-dat", { tok: me.tok })).body.tat].sort(), ["mat_mang", "mo_tep"]);
@@ -68,6 +68,23 @@ test("#1037: lời xin mở tệp thuộc nhóm mo_tep, cảnh báo máy mất m
   const nhom = (await m("thong-bao", { tok: me.tok })).body.nhom;
   assert.deepEqual(nhom.find((x: any) => x.ma === "mo_tep"), { ma: "mo_tep", ten: "Con xin mở tệp trên máy" });
   assert.deepEqual(nhom.find((x: any) => x.ma === "mat_mang"), { ma: "mat_mang", ten: "Máy mất mạng" });
+});
+
+test("#1037: tài khoản cũ đã tắt «Con xin vay sao» (lời xin tệp từng nằm trong nhóm này) ⇒ lời xin tệp cũng không đẩy; app mới lưu lại thì theo lựa chọn mới", async () => {
+  const me = await dangKy("Ba Tệp Cũ");
+  await q(`insert into ba_me_tb(parent_id, yen_lang, tat) values ($1, '{"bat":false,"tu":"22:00","den":"06:30","tachXinApp":true}'::jsonb, '["yeu_cau"]'::jsonb)
+           on conflict (parent_id) do update set yen_lang = excluded.yen_lang, tat = excluded.tat`, [me.id]);
+  const luc = new Date("2026-12-07T05:00:00Z");
+  assert.deepEqual((await m("thong-bao/cai-dat", { tok: me.tok })).body.tatHieuLuc, ["yeu_cau", "mo_tep"]);
+  assert.equal(tb.quyetDinhDay("thong_tin", "mo_tep", luc, await tb.caiDatTb(me.id), "Asia/Ho_Chi_Minh").day, false);
+  // app cũ (không biết mo_tep) lưu cài đặt khác ⇒ vẫn coi như tắt
+  await m("thong-bao/cai-dat", { tok: me.tok, body: { tat: ["yeu_cau"], daTach: true } });
+  assert.equal(tb.quyetDinhDay("thong_tin", "mo_tep", luc, await tb.caiDatTb(me.id), "Asia/Ho_Chi_Minh").day, false);
+  // app mới bật lại riêng «Con xin mở tệp trên máy» ⇒ đẩy
+  await m("thong-bao/cai-dat", { tok: me.tok, body: { tat: ["yeu_cau"], daTach: true, tachMoTep: true } });
+  assert.equal(tb.quyetDinhDay("thong_tin", "mo_tep", luc, await tb.caiDatTb(me.id), "Asia/Ho_Chi_Minh").day, true);
+  assert.deepEqual(tb.tachMoTep(["yeu_cau"], false), ["yeu_cau", "mo_tep"]);
+  assert.deepEqual(tb.tachMoTep(["yeu_cau"], true), ["yeu_cau"]);
 });
 
 test("#1037: quyetDinhDay — tắt mat_mang chặn cả mức nghiêm trọng; giờ yên lặng không chặn cảnh báo mất mạng nghiêm trọng khi nhóm bật", () => {

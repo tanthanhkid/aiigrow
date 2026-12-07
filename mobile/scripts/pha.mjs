@@ -164,7 +164,7 @@ Object.assign(coBan, {
     tbDong("e5", "gia_dinh", "Bà nội Nguyễn Thị Ngọc Hạnh đã vào gia đình", "Quyền Chỉ trông con", 3000, { con: null, den: "/thanh-vien" })] },
   "POST thong-bao/doc": { ok: true },
   "GET thong-bao/cai-dat": { yenLang: { bat: false, tu: "22:00", den: "06:30" }, tat: ["thanh_tich"] },
-  "POST thong-bao/cai-dat": { yenLang: { bat: true, tu: "22:00", den: "06:30" }, tat: ["thanh_tich"] },
+  "POST thong-bao/cai-dat": (b) => ({ yenLang: { bat: false, tu: "22:00", den: "06:30", ...(b?.yenLang ?? {}) }, tat: b?.tat ?? ["thanh_tich"] }),   // #1037: trả lại đúng điều đã gửi
   // FR-03.06 giữ (đóng băng) chuỗi ngày · FR-06.02 xuất CSV
   "GET con/c1/thanh-tich": { chuoiNgay: 6, dongBang: { ngay: "2026-10-21", duocDung: true, daDung: [] } },
   "GET phieu": { ds: [{ id: "ph1", ten: "Voucher AiiCafe 50.000đ", loai: "voucher", diem: 500, ten_con: KEN, created_at: luc(90) }] },
@@ -1701,6 +1701,7 @@ await kichBan("Giờ yên lặng: bật ⇒ lưu ⇒ báo đã bật", async () 
 });
 
 await kichBan("#970 Cài đặt thông báo: công tắc riêng «Con xin vay sao» / «Con xin thêm app / web»; giờ yên lặng chọn giờ bắt đầu, kết thúc", async () => {
+  kb["GET thong-bao/cai-dat"] = { yenLang: { bat: true, tu: "22:00", den: "06:30" }, tat: ["thanh_tich"] };   // #1037: giờ yên lặng tắt thì «Bắt đầu» không chạm được
   await di("/thong-bao/cai-dat");
   xet(await doi("Con xin thêm app / web") && await doi("Con xin vay sao"), "hai công tắc riêng");
   await bamChon('[role="switch"][aria-label="Con xin thêm app / web"]');
