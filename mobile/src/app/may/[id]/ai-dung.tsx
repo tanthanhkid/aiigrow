@@ -53,7 +53,7 @@ export default function MayNayAiDung() {
             <Chu kieu="dam" co={12.5} mau={M.chu3}>{c.gan ? "Máy riêng" : khoa ? "Không thêm được" : "Chọn bé này"}</Chu>
           ) : (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
-              {c.dangDung ? <Chu kieu="dam" co={12.5} mau={M.chu3}>Đang dùng ·</Chu> : null}
+              {c.dangDung ? <Chu kieu="dam" co={12.5} mau={M.chu3}>Đang dùng</Chu> : null}
               <SaoNho n={c.sao} />
               {rieng ? <Chu kieu="dam" co={12.5} mau={M.chu3} dong={1} style={{ flexShrink: 1 }}>{`· có ${rieng.ten.replace(/ (của|·) .*$/, "")} riêng`}</Chu> : null}
             </View>

@@ -15,12 +15,15 @@ import { laTienTrinhNenWindows } from "./luat-app.ts";
 // canh_bao_no (15/11, #266): «<Tên> đã nợ quá 1.000 sao» — công tắc «Cảnh báo nợ» trong cài đặt thông báo (tắt ⇒ vẫn có dòng, không đẩy)
 // xin_app (#970): lời con xin thêm app / web vào danh sách tách khỏi `yeu_cau` (giờ chỉ còn xin vay sao / lời xin khác) — công tắc riêng.
 // Tài khoản cũ đã tắt `yeu_cau` trước khi tách: tắt luôn `xin_app` (công tắc cũ gộp cả hai) — xem `tachXinApp`.
-export const NHOM_TB = ["nhiem_vu", "yeu_cau", "xin_app", "qua", "thanh_tich", "ba_me_khac", "canh_bao", "canh_bao_no", "gia_dinh"] as const;
+// #1037: mo_tep = lời con xin mở tệp trên máy (#1018, trước nằm trong `yeu_cau`); mat_mang = máy của con mất mạng / im lâu (cảnh báo may_ngoai_vong,
+// offline_lau). Hai nhóm mới mặc định bật; tắt `mat_mang` ⇒ không đẩy cả khi cảnh báo mức nghiêm trọng (vẫn có dòng ở Thông báo).
+export const NHOM_TB = ["nhiem_vu", "yeu_cau", "xin_app", "mo_tep", "qua", "thanh_tich", "ba_me_khac", "canh_bao", "canh_bao_no", "mat_mang", "gia_dinh"] as const;
 type NhomTb = (typeof NHOM_TB)[number];
 export const TEN_NHOM_TB: Record<NhomTb, string> = {
-  nhiem_vu: "Con nộp nhiệm vụ", yeu_cau: "Con xin vay sao", xin_app: "Con xin thêm app / web", qua: "Đổi quà, phiếu quà", thanh_tich: "Huy hiệu, AiiRob",
-  ba_me_khac: "Việc Ba Mẹ khác làm", canh_bao: "Cảnh báo", canh_bao_no: "Cảnh báo nợ", gia_dinh: "Thành viên gia đình",
+  nhiem_vu: "Con nộp nhiệm vụ", yeu_cau: "Con xin vay sao", xin_app: "Con xin thêm app / web", mo_tep: "Con xin mở tệp trên máy", qua: "Đổi quà, phiếu quà", thanh_tich: "Huy hiệu, AiiRob",
+  ba_me_khac: "Việc Ba Mẹ khác làm", canh_bao: "Cảnh báo", canh_bao_no: "Cảnh báo nợ", mat_mang: "Máy mất mạng", gia_dinh: "Thành viên gia đình",
 };
+const LOAI_MAT_MANG = ["may_ngoai_vong", "offline_lau"];   // #1037: cảnh báo máy mất mạng / im lâu ⇒ nhóm `mat_mang`
 const GOP_PHUT = 60;          // nộp nhiệm vụ cách nhau ≤ 60 phút ⇒ gộp một dòng
 const NGAY_GIU = 14;          // dòng thời gian lấy 14 ngày gần nhất
 
@@ -88,10 +91,13 @@ export async function danhDauDoc(parent: string, den = new Date()) {
     [parent, den.toISOString()]);
 }
 
-/** Có đẩy (push) dòng này không: nhóm bị tắt hoặc đang giờ yên lặng ⇒ không, TRỪ cảnh báo nghiêm trọng. Thuần, test được. */
+/** Có đẩy (push) dòng này không: nhóm bị tắt hoặc đang giờ yên lặng ⇒ không, TRỪ cảnh báo nghiêm trọng (#1037: riêng nhóm `mat_mang` tắt thì
+ *  không đẩy cả khi nghiêm trọng — Ba Mẹ đã chọn không nhận báo máy mất mạng). Thuần, test được. */
 export function quyetDinhDay(muc: MucTb, nhom: NhomTb, luc: Date, cd: CaiDatTb, tz: string) {
+  const tat = (cd.tatHieuLuc ?? cd.tat).includes(nhom);
+  if (tat && nhom === "mat_mang") return { day: false, imLang: false };
   if (muc === "nghiem_trong") return { day: true, imLang: false };
-  if ((cd.tatHieuLuc ?? cd.tat).includes(nhom)) return { day: false, imLang: false };
+  if (tat) return { day: false, imLang: false };
   const imLang = cd.yenLang.bat && trongKhung(gioDiaPhuong(luc, tz).phut, cd.yenLang);
   return { day: !imLang, imLang };
 }
@@ -121,7 +127,7 @@ function tuSuKien(e: SuKien): Omit<ThongBao, "moi" | "day" | "imLang" | "so" | "
     case "bat_dau_nhiem_vu": return g("nhiem_vu", `${con} đã nhận «${c.ten ?? "nhiệm vụ"}»`, "Đang làm, nộp xong sẽ báo Ba Mẹ", veCon);
     case "phan_hoi_con": return g("nhiem_vu", `${con} nhắn lại Ba Mẹ`, `«${String(c.noi_dung ?? "").slice(0, 80)}»`, veCon);
     case "gui_yeu_cau": if (c.loai === "cai_app" && laTienTrinhNenWindows(c.gia_tri)) return null;   // #727: lời xin của tiến trình nền không báo
-      return g(c.loai === "mo_web" || c.loai === "cai_app" ? "xin_app" : "yeu_cau", `${con} ${(YC[c.loai] ?? YC.khac)(c)}`,
+      return g(c.loai === "mo_web" || c.loai === "cai_app" ? "xin_app" : c.loai === "mo_tep" ? "mo_tep" : "yeu_cau", `${con} ${(YC[c.loai] ?? YC.khac)(c)}`,
       c.loai === "mo_web" || c.loai === "cai_app" ? "Chưa có trong danh sách · Tính phút, Không tính phút hoặc Bỏ qua"
         : c.loai === "mo_tep" ? "Tệp trên máy · Cho mở tệp này hoặc Không cho" : "Đồng ý hoặc từ chối trong Chờ duyệt", "/cho-duyet");
     case "doi_qua": return g("qua", `${con} đổi «${c.ten ?? "phần thưởng"}»`, `${c.diem ?? 0} sao${c.cho_xac_nhan ? " · chờ Ba Mẹ trao quà" : ""}`, "/diem-qua");
@@ -180,7 +186,7 @@ export async function dsThongBao(bm: BaMe, now = new Date()) {
     const k = `${a.loai}|${a.noi_dung}|${a.child_id ?? ""}`;     // #657: cùng nội dung chỉ một thông báo
     if (daCo.has(k)) continue;
     daCo.add(k);
-    tho.push({ id: `a:${a.id}`, nhom: a.loai === "no_qua_1000" ? "canh_bao_no" : "canh_bao", muc: a.muc, tieu: a.noi_dung, phu: a.ten_con ? `Cảnh báo · ${a.ten_con}` : "Cảnh báo",   // phụ luôn khác tiêu (tiêu = nội dung cảnh báo)
+    tho.push({ id: `a:${a.id}`, nhom: a.loai === "no_qua_1000" ? "canh_bao_no" : LOAI_MAT_MANG.includes(a.loai) ? "mat_mang" : "canh_bao", muc: a.muc, tieu: a.noi_dung, phu: a.ten_con ? `Cảnh báo · ${a.ten_con}` : "Cảnh báo",   // phụ luôn khác tiêu (tiêu = nội dung cảnh báo)
       luc: new Date(a.created_at).toISOString(), t: new Date(a.created_at).getTime(), con: a.child_id, den: `/canh-bao/${a.id}`, so: 1, loai: "canh_bao" });
   }
   // #876: lời mời vào nhà khác đang chờ gửi tới đúng SĐT / email của mình ⇒ một dòng «gia_dinh» (bấm ⇒ màn nhận lời mời)
