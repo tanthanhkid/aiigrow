@@ -415,7 +415,7 @@ struct AppConView: View {
   private var doiBeSheet: some View {
     VStack(spacing: 14) {
       AvatarBe(chu: chuAnh, co: 64)
-      Text(tenCon).font(.clay(size: 20, weight: .bold))
+      Text(laMayRieng ? tenBeRieng : tenCon).font(.clay(size: 20, weight: .bold))
       Text("● Đang dùng" + (soSao(tt).map { " · còn \(ChuSao.vien($0.sao))" } ?? " máy này")).font(.clay(size: 13, weight: .bold)).foregroundColor(ClayMau.ngocInk)
       if laMayRieng {
         Text(DoiBeView.tieuMayRieng(tenBeRieng)).font(.clay(size: 15, weight: .bold))
