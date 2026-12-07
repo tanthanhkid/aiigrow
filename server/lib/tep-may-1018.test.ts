@@ -128,6 +128,8 @@ test("xin mở tệp: lời xin mo_tep · chờ trùng theo URL + băm · kieu w
   assert.equal((await m(tok, `con/${con}/tep/go`, { yeuCau: c.id })).body.go, 1);
   assert.equal(await tepDongBo(may.token), undefined);
   assert.equal((await q<any>(`select trang_thai from requests where id = $1`, [c.id]))[0].trang_thai, "bo_qua");
+  assert.equal((await q<any>(`select count(*)::int as n from events where loai = 'dong_y_yeu_cau' and chi_tiet->>'yeu_cau' = $1`, [c.id]))[0].n, 0, "Hoàn tác thu hồi sự kiện cho mở");
+  assert.equal((await q<any>(`select count(*)::int as n from events where loai = 'dong_y_yeu_cau' and chi_tiet->>'yeu_cau' = $1`, [a3.id]))[0].n, 1);
   assert.deepEqual((await dv(may.token, `yeu-cau/${a3.id}`)).body.ketQua, "da_them", "lời xin cũ đã cho vẫn giữ kết quả");
   await q(`insert into tep_cho_phep(child_id, url, sha256, ten) values ($1, $2, $3, 'gemini-code-1.html')`, [con, URL1, H2]);
   await q(`update children set co_tep = true where id = $1`, [con]);
@@ -156,4 +158,24 @@ test("«Không cho» lời xin tệp = Bỏ qua (Hoàn tác 60 giây) — không
   assert.equal(await tepDongBo(may.token), undefined);
   const b = (await dv(may.token, "xin-duyet", { kieu: "tep", muc: URL1, ten: "gemini-code-1.html", sha256: H1 })).body;
   assert.notEqual(b.id, a.id, "đã bỏ qua ⇒ xin lại thành lời xin mới");
+  // bản mới hơn đang chờ ⇒ không Hoàn tác (mở lại) bản cũ đã «Không cho»
+  await m(tok, `yeu-cau/${b.id}/bo-qua`, {});
+  const c = (await dv(may.token, "xin-duyet", { kieu: "tep", muc: URL1, ten: "gemini-code-1.html", sha256: H2 })).body;
+  r = await m(tok, `yeu-cau/${b.id}/hoan-tac`, {});
+  assert.deepEqual([r.status, JSON.stringify(r.body).includes("khong_mo_lai")], [409, true]);
+  // gỡ theo đường dẫn ⇒ lời xin đã cho về «chưa cho» (khay không còn báo đã cho)
+  await m(tok, `yeu-cau/${c.id}/dong-y`, {});
+  assert.equal((await dv(may.token, `yeu-cau/${c.id}`)).body.ketQua, "da_them");
+  await m(tok, `con/${con}/tep/go`, { url: URL1 });
+  assert.notEqual((await dv(may.token, `yeu-cau/${c.id}`)).body.ketQua, "da_them");
+});
+
+test("trần 100 tệp mỗi Con: đầy ⇒ 409 tep_day (không lặng lẽ rớt tệp cũ); duyệt lại tệp đã có vẫn được", async () => {
+  const { con, tok, may } = await nha();
+  for (let i = 0; i < 100; i++) await q(`insert into tep_cho_phep(child_id, url, sha256, ten) values ($1, $2, $3, 'x.html')`, [con, `file:///C:/a/${i}.html`, H1]);
+  const a = (await dv(may.token, "xin-duyet", { kieu: "tep", muc: URL1, sha256: H1 })).body;
+  const r = await m(tok, `yeu-cau/${a.id}/dong-y`, {});
+  assert.deepEqual([r.status, JSON.stringify(r.body).includes("tep_day")], [409, true]);
+  const b = (await dv(may.token, "xin-duyet", { kieu: "tep", muc: "file:///C:/a/5.html", sha256: H2 })).body;
+  assert.equal((await m(tok, `yeu-cau/${b.id}/dong-y`, {})).status, 200);
 });

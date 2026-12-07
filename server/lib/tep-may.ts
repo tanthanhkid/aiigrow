@@ -52,6 +52,9 @@ export function duongDoc(url: string) {
 /** Ba Mẹ đồng ý lời xin `mo_tep` ⇒ ghi tệp được mở (cùng Con + URL đã có ⇒ thay băm / tên bằng lời xin mới). */
 export async function ghiTepChoPhep(t: Q, r: { id: string; child_id: string; gia_tri: string | null; sha256?: string | null; ten_app?: string | null }, now: Date) {
   if (!r.gia_tri || !r.sha256) throw new LoiNghiepVu("tep_sai", "Lời xin không có đường dẫn / mã kiểm tra của tệp", 409);
+  // trần 100 tệp mỗi Con (máy Con chỉ nhận 100) — đầy thì Ba Mẹ gỡ bớt trước, không lặng lẽ rớt tệp cũ
+  const n = (await t<{ n: number }>(`select count(*)::int as n, bool_or(url = $2) as co from tep_cho_phep where child_id = $1`, [r.child_id, r.gia_tri]))[0] as { n: number; co?: boolean };
+  if (n && n.n >= TEP_TOI_DA && !n.co) throw new LoiNghiepVu("tep_day", `Đã cho mở ${TEP_TOI_DA} tệp — gỡ bớt tệp cũ trong «Web của Con» rồi cho tiếp`, 409);
   await t(`insert into tep_cho_phep(child_id, url, sha256, ten, request_id, tao_luc) values ($1, $2, $3, $4, $5, $6)
            on conflict (child_id, url) do update set sha256 = excluded.sha256, ten = excluded.ten, request_id = excluded.request_id, tao_luc = excluded.tao_luc`,
     [r.child_id, r.gia_tri, r.sha256, r.ten_app || duongDoc(r.gia_tri).split("/").pop() || "tệp", r.id, now]);
@@ -82,10 +85,14 @@ export async function goTep(con: string, b: { url?: unknown; yeuCau?: unknown },
   if (!url && !yc) throw new LoiNghiepVu("thieu_muc", "Chọn tệp để gỡ");
   return tx(async (t) => {
     await khoaCon(t, con);      // chạy lần lượt với dongY (cùng khoá Con) ⇒ co_tep không lệch với bảng
-    const go = (await t(`delete from tep_cho_phep where child_id = $1 and ${url ? "url" : "request_id"} = $2 returning url`, [con, url ?? yc])).length;
-    if (go) await datCoTep(t, con);
-    // «Hoàn tác» ngay sau khi cho ⇒ lời xin về «chưa cho» (khay Con không còn báo «Ba Mẹ đã cho mở»; Con xin lại được)
-    if (go && yc) await t(`update requests set trang_thai = 'bo_qua', xu_ly_luc = $3 where id = $1 and child_id = $2 and loai = 'mo_tep' and trang_thai = 'dong_y'`, [yc, con, now]);
-    return { go };
+    const xoa = await t<{ request_id: string | null }>(`delete from tep_cho_phep where child_id = $1 and ${url ? "url" : "request_id"} = $2 returning request_id`, [con, url ?? yc]);
+    if (!xoa.length) return { go: 0 };
+    await datCoTep(t, con);
+    // lời xin đã ghi tệp ⇒ về «chưa cho» (khay Con không còn báo «Ba Mẹ đã cho mở»; Con xin lại được)
+    const ids = xoa.map((x) => x.request_id).filter((x): x is string => !!x);
+    if (ids.length) await t(`update requests set trang_thai = 'bo_qua', xu_ly_luc = $3 where id = any($1::text[]) and child_id = $2 and loai = 'mo_tep' and trang_thai = 'dong_y'`, [ids, con, now]);
+    // «Hoàn tác» ngay sau khi cho ⇒ thu hồi sự kiện «cho mở tệp» (thông báo của Con, nhật ký, thông báo Ba Mẹ khác) — như Hoàn tác «Bỏ qua»
+    if (yc) await t(`delete from events where child_id = $1 and loai = 'dong_y_yeu_cau' and chi_tiet->>'yeu_cau' = $2`, [con, yc]);
+    return { go: xoa.length };
   });
 }

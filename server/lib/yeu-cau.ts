@@ -88,10 +88,11 @@ export async function guiYeuCau(con: string, mayId: string | null,
     // chỉ khi cùng nội dung (loại, số sao, mục đích, quà) và chưa huỷ / hết hạn; khác ⇒ lời xin mới, không giữ khoá (chỉ lời xin đầu giữ khoá nên không đụng chỉ mục duy nhất)
     let khoaMoi = khoa;
     if (khoa) {
-      const cu = (await t<{ id: string; trang_thai: string; loai: string; phut: number | null; muc_dich: string | null; gia_tri: string | null }>(
-        `select id, trang_thai, loai, phut, muc_dich, gia_tri from requests where child_id = $1 and khoa_gui = $2 limit 1`, [con, khoa]))[0];
+      const cu = (await t<{ id: string; trang_thai: string; loai: string; phut: number | null; muc_dich: string | null; gia_tri: string | null; sha256: string | null }>(
+        `select id, trang_thai, loai, phut, muc_dich, gia_tri, sha256 from requests where child_id = $1 and khoa_gui = $2 limit 1`, [con, khoa]))[0];
       if (cu) {
         if (cu.loai === loai && (cu.phut ?? null) === (soSao ?? null) && (cu.muc_dich ?? null) === (mucDich ?? null) && (cu.gia_tri ?? null) === (giaTri ?? null)
+          && (cu.sha256 ?? null) === (tep?.sha256 ?? null)
           && cu.trang_thai !== "huy" && cu.trang_thai !== "het_han") return { id: cu.id, trang_thai: cu.trang_thai, daCo: true, ...(laVay ? { soSao, mucDich } : {}) };
         khoaMoi = null;
       }
@@ -212,7 +213,7 @@ export async function dongY(fam: string, id: string, nguoi: string | null, o: Do
     await ghiSuKien(fam, "dong_y_yeu_cau", { loai: r.loai, ...(vay ? { vay: true, so_sao: vay.soSao } : {}),
       ...(nhomThem ? { gia_tri: r.gia_tri, nhom: nhomThem, ten_nguoi: await tenNguoi(t, nguoi), ...(loiNhan ? { loi_nhan: loiNhan } : {}) } : {}),
       ...(moTam ? { gia_tri: r.gia_tri, mo_tam: true, phut: moTam.phut, den: moTam.den.toISOString(), ten_nguoi: await tenNguoi(t, nguoi) } : {}),
-      ...(tepCho ? { gia_tri: tepCho.ten ?? tepCho.url, url: tepCho.url, tep: true, ten_nguoi: await tenNguoi(t, nguoi) } : {}) }, { con: r.child_id, nguoi }, t);
+      ...(tepCho ? { gia_tri: tepCho.ten ?? tepCho.url, url: tepCho.url, tep: true, yeu_cau: r.id, ten_nguoi: await tenNguoi(t, nguoi) } : {}) }, { con: r.child_id, nguoi }, t);
     return { ngoaiLe: false, ...(grantId ? { grantId } : {}), ...(vay ? { vay } : {}), ...(nhomThem ? { nhom: nhomThem, muc: r.gia_tri } : {}),
       ...(moTam ? { moTam: { den: moTam.den.toISOString(), phut: moTam.phut }, muc: r.gia_tri } : {}), ...(tepCho ? { tep: tepCho, muc: tepCho.url } : {}) };
   });
@@ -335,6 +336,10 @@ export async function moLaiYc(fam: string, id: string, nguoi: string, now = new 
     if ((r.trang_thai !== "tu_choi" && r.trang_thai !== "bo_qua") || !r.xu_ly_luc || now.getTime() - new Date(r.xu_ly_luc).getTime() > han)
       throw new LoiNghiepVu("khong_mo_lai", "Lời xin này không hoàn tác được nữa", 409);
     if (new Date(r.het_han) <= now) throw new LoiNghiepVu("het_han", "Yêu cầu đã hết hạn", 409);
+    // #1018: Con đã xin bản mới hơn của cùng tệp ⇒ không mở lại bản cũ (duyệt bản cũ sẽ đè băm mới)
+    if (r.loai === "mo_tep" && (await t(`select 1 from requests where child_id = $1 and loai = 'mo_tep' and gia_tri = $2 and id <> $3 and created_at > $4
+                                         and trang_thai in ('cho', 'dong_y') limit 1`, [r.child_id, r.gia_tri, r.id, r.created_at])).length)
+      throw new LoiNghiepVu("khong_mo_lai", "Con đã xin lại bản mới hơn của tệp này", 409);
     await t(`update requests set trang_thai = 'cho', nguoi_duyet = null, xu_ly_luc = null, ly_do_tu_choi = null, loi_nhan = null where id = $1`, [r.id]);
     // #962: lời xin trùng app đã đóng cùng lượt (cùng Con, trạng thái, lúc xử lý, người) ⇒ mở lại cùng
     await t(`update requests set trang_thai = 'cho', nguoi_duyet = null, xu_ly_luc = null, ly_do_tu_choi = null, loi_nhan = null
