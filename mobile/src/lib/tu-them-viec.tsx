@@ -1,5 +1,5 @@
 // «Ba Mẹ tự thêm» (bàn 17/11 them-6pjz1stu@v4 — bảng trượt trên «Giao việc», cùng nhóm dùng chung với them-bwlkjyw5 của Lần đầu): Con sẽ làm gì?
-// (ô lõm + gợi ý), Hình (6 ô), Nằm trong mục (Học · Vận động · Giúp Ba Mẹ), Con nhận ⭐5/10/15/20, Con nộp bằng (Chụp ảnh · Ghi âm · Bấm «Xong»),
+// (ô lõm + gợi ý), Hình (6 ô), Nằm trong mục (Học · Vận động · Giúp Ba Mẹ), Con nhận ⭐5/10/20/30 (MUC_SAO_VIEC, chung với Sửa việc — #1036), Con nộp bằng (Chụp ảnh · Ghi âm · Bấm «Xong»),
 // #302: «Nằm trong mục» có chip «+ Khác» (Ba Mẹ gõ tên mục mới — lưu tasks.bo = «khac:<tên>»), «Con nhận» có ô tự nhập số sao (1–1000);
 // ghi chú «Con nộp xong, Ba Mẹ nhận thông báo…» ⇒ «Thêm vào mục đã chọn» = POST nhiem-vu {…, bo: mục, giao_cho: id[]}. Nhà > 1 con ⇒ «Áp cho» (N9).
 // Dùng ở bảng trượt của app/giao-nv/index.tsx, app/thiet-lap/mau.tsx (Lần đầu) và màn dự phòng app/giao-nv/tu-dat.tsx.
@@ -13,7 +13,7 @@ import { hinhNv } from "./hang-ngay";
 import { tenHopLe } from "./form-viec";
 import { ChonO } from "./ui-viec";
 import { MucTieu } from "./ui-bm3";
-import { ChonSao } from "./chon-sao";
+import { ChonSao, MUC_SAO_VIEC } from "./chon-sao";
 import { TheDs } from "./lan-dau-ds";
 
 const GOI_Y = ["Tưới cây", "Tập đàn 15 phút", "Cho cún ăn", "Vẽ 1 bức tranh", "Tự tắm"];
@@ -109,7 +109,7 @@ export function FormTuThem({ dsCon, con, mucSan, xong, nhanNut = "Thêm vào m�
       {mucKhac ? <ONhap nhan="Tên mục mới" value={tenMuc} onChangeText={(t) => setTenMuc(t.slice(0, TEN_MUC_TOI_DA))} placeholder="Ví dụ: Âm nhạc" maxLength={TEN_MUC_TOI_DA} autoFocus /> : null}
 
       <Nhan chu="Con nhận (sao)" />
-      <ChonSao muc={[5, 10, 15, 20]} gia={sao} doi={setSao} st={st} />
+      <ChonSao muc={[...MUC_SAO_VIEC]} gia={sao} doi={setSao} st={st} />
 
       <Nhan chu="Lặp lại" />
       <ChonO ds={LAP} chon={lap} doi={setLap} />

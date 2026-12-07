@@ -135,30 +135,37 @@ function TieuMuc({ chu, so }: { chu: string; so?: number }) {
   );
 }
 
-/** Một hàng «App» / «Web» (.hang): nhãn, tối đa 4 icon (chấm vàng Tính phút / xanh Không tính phút ở góc), «Sửa ›». */
+/** Một khối «App» / «Web» (.hang): dòng đầu nhãn (+N nếu quá 4) và «Sửa ›»; dưới là tối đa 4 icon (chấm vàng Tính phút / xanh Không tính phút ở góc).
+ *  #1036: nhãn và «Sửa ›» lên dòng riêng ⇒ 4 ô icon chia hết bề ngang, tên app chữ 12 đủ chỗ hai dòng («Google Classroom» không còn bị cắt). */
 function HangIcon({ nhan, ds, web, trong, sua, bam }: { nhan: string; ds: DongDs[]; web?: boolean; trong: string; sua: boolean; bam: () => void }) {
   const ic = (h: DongDs): TenIcon => icMuc(`${h.ten} ${h.muc.join(" ")}`, web ? "web" : "app");
   const dem = (n: Nhom) => ds.filter((h) => h.nhom === n).length;
   return (
     <Pressable onPress={bam} accessibilityRole="button"
       accessibilityLabel={`${nhan}: ${ds.length ? `${dem("tinh_phut")} tính phút, ${dem("khong_tinh_phut")} không tính phút` : trong}${sua ? ", sửa" : ""}`}
-      style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 60, paddingVertical: ds.length ? 4 : 0 }}>
-      <Chu kieu="rat" co={14} mau={M.chu2} style={{ width: 44 }}>{nhan}</Chu>
-      <View style={{ flex: 1, minWidth: 0, flexDirection: "row", gap: 4, alignItems: ds.length ? "flex-start" : "center" }}>
-        {ds.length ? ds.slice(0, 4).map((h, i) => (
-          <View key={i} style={{ width: 52, flexShrink: 1, minWidth: 40, alignItems: "center", gap: 3 }}>
-            <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: M.the, alignItems: "center", justifyContent: "center",
-              boxShadow: "0px 8px 12px -8px rgba(28,32,30,0.3), inset 0px -4px 8px -4px rgba(40,44,42,0.12)" }}>
-              <IconNet ten={ic(h)} co={22} />
-              <View style={{ position: "absolute", right: -3, bottom: -3, width: 12, height: 12, borderRadius: 6, backgroundColor: MAU_NHOM[h.nhom], borderWidth: 2, borderColor: "#FFFBF5" }} />
-            </View>
-            {/* tên app / web dưới icon (#509, #526): tối đa hai dòng, tên ngắn hiện đủ */}
-            <Chu kieu="dam" co={11} mau={M.chu2} dong={2} style={{ alignSelf: "stretch", textAlign: "center", lineHeight: 13, minHeight: 26 }}>{h.ten}</Chu>
-          </View>
-        )) : <Chu kieu="dam" co={13} mau={M.chu3}>{trong}</Chu>}
+      style={{ gap: 6, paddingVertical: 8 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Chu kieu="rat" co={14} mau={M.chu2}>{nhan}</Chu>
         {ds.length > 4 ? <Chu kieu="rat" co={13} mau={M.chu3}>{`+${ds.length - 4}`}</Chu> : null}
+        {ds.length ? null : <Chu kieu="dam" co={13} mau={M.chu3} style={{ flex: 1 }}>{trong}</Chu>}
+        <View style={{ flex: 1 }} />
+        {sua ? <Chu kieu="rat" co={14} mau={M.chinhInk}>Sửa ›</Chu> : null}
       </View>
-      {sua ? <Chu kieu="rat" co={14} mau={M.chinhInk}>Sửa ›</Chu> : null}
+      {ds.length ? (
+        <View style={{ flexDirection: "row", gap: 4, alignItems: "flex-start" }}>
+          {ds.slice(0, 4).map((h, i) => (
+            <View key={i} style={{ flex: 1, minWidth: 0, maxWidth: 96, alignItems: "center", gap: 4 }}>
+              <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: M.the, alignItems: "center", justifyContent: "center",
+                boxShadow: "0px 8px 12px -8px rgba(28,32,30,0.3), inset 0px -4px 8px -4px rgba(40,44,42,0.12)" }}>
+                <IconNet ten={ic(h)} co={22} />
+                <View style={{ position: "absolute", right: -3, bottom: -3, width: 12, height: 12, borderRadius: 6, backgroundColor: MAU_NHOM[h.nhom], borderWidth: 2, borderColor: "#FFFBF5" }} />
+              </View>
+              {/* tên app / web dưới icon (#509, #526, #1036): chữ 12, tối đa hai dòng */}
+              <Chu kieu="dam" co={12} mau={M.chu2} dong={2} style={{ alignSelf: "stretch", textAlign: "center", lineHeight: 15, minHeight: 30 }}>{h.ten}</Chu>
+            </View>
+          ))}
+        </View>
+      ) : null}
     </Pressable>
   );
 }

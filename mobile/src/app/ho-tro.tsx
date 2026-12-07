@@ -1,9 +1,9 @@
 // «AiiGrow hỗ trợ» (thiết kế chốt bm-cai-dat/16 bm2-ho-tro): chat đơn giản với người thật của AiiGrow — lời chào của AiiGrow đầu cuộc chat,
 // tin hai bên, 3 gợi ý nhanh trên ô soạn (bấm là gửi), nút «Hay gặp ›» ở đầu màn mở các câu hay hỏi (đọc ngay, có nút tới đúng màn).
-// Tin tự tải lại mỗi 10 giây khi màn đang mở. GET/POST ho-tro.
+// Tin tự tải lại mỗi 10 giây khi màn đang mở. GET/POST ho-tro. ?soan=<chữ> ⇒ ô soạn điền sẵn (Ba Mẹ đọc lại rồi bấm gửi — vd «Đổi năm sinh» ở Sửa hồ sơ, #1036).
 import { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { bm } from "@/lib/api";
 import { KHOI, MEN } from "@/lib/clay";
 import { NutVien } from "@/lib/ui-bm3";
@@ -34,7 +34,8 @@ function TinAiiGrow({ noiDung, luc }: { noiDung: string; luc: string }) {
 export default function HoTro() {
   const { d, loi, matMang, tai } = useTai(() => bm.goi<{ tin: Tin[] }>("ho-tro"));
   const tenToi = useTai(() => bm.goi<{ baMe: { ten: string } }>("toi")).d?.baMe.ten ?? "Ba Mẹ";   // một lần, không theo vòng tải 10 giây
-  const [nd, setNd] = useState("");
+  const { soan } = useLocalSearchParams<{ soan?: string }>();
+  const [nd, setNd] = useState(() => (typeof soan === "string" ? soan : ""));
   const [faq, setFaq] = useState(false);
   const [mo, setMo] = useState<number | null>(null);
   const { lam, loi: loiLam, dangChay } = useLam();
