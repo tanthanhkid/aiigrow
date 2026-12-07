@@ -1918,6 +1918,31 @@ await kichBan("Lời xin tệp trên máy (#1018): «Cho mở tệp này» ⇒ d
   xet(await choGoi((x) => x.d === "yeu-cau/y9/bo-qua" && x.m === "POST"), "Không cho ⇒ POST yeu-cau/:id/bo-qua (Hoàn tác 60 giây)");
 });
 
+// #1028: Ba Mẹ bấm thông báo ⇒ /yeu-cau/:id. Tệp tên có dấu cách («… - Copy.html», URL %20) ⇒ chuyển sang màn tệp, đủ «Cho mở tệp này» | «Không cho».
+// Loại lời xin bản app chưa biết (app cũ hơn máy chủ) ⇒ không chỉ một nút «Không cho»: báo cập nhật app, trả lời trên web.
+await kichBan("Lời xin tệp mở từ thông báo (#1028): tên «… - Copy.html» ⇒ «Cho mở tệp này» · loại app chưa biết ⇒ báo cập nhật + Không cho", async () => {
+  const url = "file:///C:/Users/maydell/Downloads/gemini-code-1796439851251%20-%20Copy.html", ten = "gemini-code-1796439851251 - Copy.html";
+  const yTep = { ...yc("y10", "mo_tep", { child_id: "c1", ten_con: KEN, phut: null, gia_tri: url, ten_app: ten, sha256: "b".repeat(64), ly_do: "", created_at: luc(2) }), device_id: "m1" };
+  kb["GET cho-duyet"] = { ...coBan["GET cho-duyet"], yeuCau: [...coBan["GET cho-duyet"].yeuCau, yTep] };
+  kb["GET yeu-cau/y10"] = { ...yTep, soDu: 155 };
+  kb["POST yeu-cau/y10/dong-y"] = () => ({ ngoaiLe: false, tep: { url, ten }, muc: url });
+  await di("/yeu-cau/y10");
+  xet(await doi("Cho mở tệp này"), "thông báo ⇒ màn tệp có «Cho mở tệp này»");
+  const c = await chu();
+  xet(c.includes(ten) && c.includes("C:/Users/maydell/Downloads/gemini-code-1796439851251 - Copy.html"), "tên tệp + đường dẫn đã giải mã %20");
+  xet(c.includes("Không cho"), "đủ hai nút: «Cho mở tệp này» | «Không cho»");
+  nhatKy.length = 0;
+  await bam("Cho mở tệp này");
+  xet(await choGoi((x) => x.d === "yeu-cau/y10/dong-y" && x.m === "POST"), "Cho mở tệp này ⇒ POST yeu-cau/:id/dong-y");
+  kb["GET yeu-cau/y11"] = { ...yc("y11", "xin_loai_moi", { child_id: "c1", ten_con: KEN, phut: null, gia_tri: "Một lời xin mới", ly_do: "" }), soDu: 155 };
+  kb["POST yeu-cau/y11/tu-choi"] = () => ({ ok: true });
+  await di("/yeu-cau/y11");
+  xet(await doi("Bản app này chưa trả lời được lời xin này"), "loại chưa biết ⇒ báo cập nhật app, không chỉ một nút đỏ");
+  nhatKy.length = 0;
+  await bam("Không cho");
+  xet(await choGoi((x) => x.d === "yeu-cau/y11/tu-choi" && x.m === "POST"), "Không cho ⇒ POST yeu-cau/:id/tu-choi");
+});
+
 await kichBan("Lời xin đã bỏ qua: tab ⇒ «Đã bỏ qua 2 lời xin · Xem ›» ⇒ danh sách ⇒ «Thêm luôn» Minecraft ⇒ chọn Không tính phút ⇒ them-luon {nhom}", async () => {
   await di("/chan?con=c1");
   await doi("Đã bỏ qua 2 lời xin");
