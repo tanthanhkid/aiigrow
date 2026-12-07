@@ -1,5 +1,5 @@
 // Yêu cầu Con gửi Ba Mẹ (FR-05.01–05.03, BRD 6.4, Phụ lục A.2): xin thêm giờ, mở website, cài/mở ứng dụng, ngoại lệ không đủ điểm,
-// xin ngoài khung giờ, khác. Giới hạn chống spam: ≤ 3 đang chờ, ≤ 10 mỗi ngày. Hết hạn: 24 giờ (thêm giờ…) / 7 ngày (web, app).
+// xin ngoài khung giờ, khác. Giới hạn chống spam: ≤ 3 đang chờ, ≤ 10 mỗi ngày. Hết hạn: 24 giờ (thêm giờ…) / 3 ngày (web, app, tệp — #1035).
 // TỪ 15/11 (#263/#265, lib/so-sao.ts): mọi lời «cho thêm» là LỜI XIN VAY SAO — loai `vay_sao` (`soSao`, `mucDich` choi | qua, `quaId`).
 // Lời xin cũ của agent / app chưa cập nhật (them_gio, ngoai_le, ngoai_gio kèm `phut`) được nhận như xin vay `phut` sao để chơi (1 sao = 1 phút),
 // giữ nguyên `loai` cũ để máy cũ còn đọc được trạng thái. Ba Mẹ đồng ý ⇒ cho vay N sao (choVay) — không còn «ngoại lệ», «trừ điểm», quỹ, cửa sổ mở.
@@ -299,7 +299,7 @@ export async function dsBoQua(fam: string, con: string | null, now = new Date())
       where c.family_id = $1 and ($2::text is null or r.child_id = $2) and r.loai in ('mo_web', 'cai_app') and r.gia_tri is not null
         and r.trang_thai in ('bo_qua', 'tu_choi') and coalesce(r.xu_ly_luc, r.created_at) > $3::timestamptz - interval '30 days'
         and not exists (select 1 from requests x where x.child_id = r.child_id and x.gia_tri = r.gia_tri and x.loai = r.loai
-                         and x.created_at > r.created_at and (x.trang_thai in ('dong_y', 'da_thuc_thi') or (x.trang_thai = 'cho' and x.het_han > $3)))
+                         and x.created_at > r.created_at and (x.trang_thai in ('dong_y', 'da_thuc_thi') or (x.trang_thai = 'cho' and x.het_han > $3 and ${SQL_YC_MAY_CON("x")})))
       order by r.child_id, r.gia_tri, r.created_at desc`, [fam, con, now]);
   const luat = r.length ? await dsLuat(fam) : [];          // phân loại trong bộ nhớ — một lần đọc luật cho cả danh sách
   const allow = allowlistHieuLuc();

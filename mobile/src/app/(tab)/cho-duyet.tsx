@@ -55,7 +55,8 @@ export default function ChoDuyet() {
   // chip: Cả nhà + mọi Con có việc (tên lấy từ chính việc / sổ con)
   const tenCon = new Map<string, string>();
   [...d.yeuCau, ...d.nhiemVu, ...(d.phieu ?? [])].forEach((x) => tenCon.set(x.child_id, x.ten_con));
-  deYCon.forEach((x) => { const c = d.con.find((y) => y.id === x.child_id); if (c && !tenCon.has(c.id)) tenCon.set(c.id, c.ten); });
+  // tên bé của dòng «Cần để ý»: sổ con (gia-dinh); lời gọi đó lỗi ⇒ tên từ đầu dòng máy chủ không có ⇒ «Bé»
+  deYCon.forEach((x) => { if (!tenCon.has(x.child_id)) tenCon.set(x.child_id, d.con.find((y) => y.id === x.child_id)?.ten ?? "Bé"); });
   const dem = (id: string) => d.yeuCau.filter((x) => x.child_id === id).length + d.nhiemVu.filter((x) => x.child_id === id).length + (d.phieu ?? []).filter((x) => x.child_id === id).length
     + deYCon.filter((x) => x.child_id === id).length;
   // #1035: «Cả nhà N» = «N việc cần Ba Mẹ» của Cả nhà = chuông (cùng các mục máy chủ đếm); máy chủ cũ ⇒ không tính máy (như trước)
@@ -79,7 +80,8 @@ export default function ChoDuyet() {
   }, { hangDoi: true });
   const saoCa = nv.reduce((n, x) => n + (x.sao ?? x.diem), 0);
 
-  const chip = tenCon.size ? (
+  // «Cả nhà N» hiện cả khi chỉ có mục cả nhà (cảnh báo / máy dùng chung không gắn bé) — cùng số với chuông
+  const chip = tenCon.size || tatCa ? (
     <ChonMot ds={[{ gia: "ca", chu: `Cả nhà ${tatCa}` }, ...[...tenCon].map(([id, ten]) => ({ gia: id, chu: `${ten} ${dem(id)}` }))]} gia={chon} doi={setChon} />
   ) : null;
 

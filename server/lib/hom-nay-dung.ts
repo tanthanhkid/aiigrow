@@ -8,7 +8,7 @@
 import { boSoTuQuy } from "./bo-so.ts";
 import { one, q } from "./db.ts";
 import { dauNgayUtc, gioDiaPhuong } from "./gio.ts";
-import { chuanMuc } from "./luat-app.ts";
+import { chuanMuc, SQL_YC_MAY_CON } from "./luat-app.ts";
 import { chonLuat, docDongDung, docSaoHomNay } from "./phut-dung.ts";
 import { tenDoc } from "./man-hinh.ts";
 import { quyHomNay, soHomNay } from "./quy-gio.ts";
@@ -49,7 +49,7 @@ export async function homNayDung(fam: string, con: string, now = new Date(), o: 
     mayMatMang(fam, now),
     q<{ id: string; loai: string; gia_tri: string | null; ten_app: string | null; phut: number | null; trang_thai: string; device_id: string | null; created_at: Date }>(
       `select id, loai, gia_tri, ten_app, phut, trang_thai, device_id, created_at from requests where child_id = $1 and created_at >= $2
-        and loai in ('mo_web', 'cai_app') and (trang_thai in ('tu_choi', 'bo_qua') or (trang_thai = 'cho' and het_han > $3))
+        and loai in ('mo_web', 'cai_app') and (trang_thai in ('tu_choi', 'bo_qua') or (trang_thai = 'cho' and het_han > $3 and ${SQL_YC_MAY_CON("requests")}))
         order by created_at desc limit 20`, [con, tu, now]),   // lời xin «cho» đã quá hạn (con thôi chờ) không còn là «đang xin»
     quyHomNay(con, now),
     docSaoHomNay(con, ngay, tu),

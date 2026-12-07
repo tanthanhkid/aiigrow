@@ -64,12 +64,13 @@ function ThanhTab({ state, navigateToTab }: BottomTabBarProps) {
   useEffect(() => {
     // #1035: MỘT lời gọi, MỘT bộ số máy chủ đếm — chấm Hôm nay = so.tong (= chuông = «Cần trả lời» = Chờ duyệt «Cả nhà»), chấm Việc & quà = so.viecQua
     // (bài nộp + quà chờ trao). Máy chủ cũ (không có `so`) ⇒ như trước: cho-duyet (nhiệm vụ + quà) và soTab / số lời xin.
-    const cu = () => {
-      bm.goi<{ nhiemVu: unknown[]; yeuCau: unknown[]; phieu?: unknown[] }>("cho-duyet").then((r) => { setSo(r.nhiemVu.length + (r.phieu?.length ?? 0)); }).catch(() => {});
-      bm.goi<{ soTab?: number }>("can-de-y").then((r) => (typeof r.soTab === "number" ? setSoXin(r.soTab) : Promise.reject(new Error("cu"))))
-        .catch(() => bm.goi<{ yeuCau: unknown[] }>("cho-duyet").then((r) => setSoXin(r.yeuCau.length)).catch(() => {}));
-    };
-    bm.goi<{ so?: SoCanBaMe }>("can-de-y").then((r) => { if (!r.so) return cu(); setSo(r.so.viecQua); setSoXin(r.so.tong); }).catch(cu);
+    const cu = () => bm.goi<{ nhiemVu: unknown[]; yeuCau: unknown[]; phieu?: unknown[] }>("cho-duyet")
+      .then((c) => { setSo(c.nhiemVu.length + (c.phieu?.length ?? 0)); setSoXin(c.yeuCau.length); }).catch(() => {});
+    bm.goi<{ so?: SoCanBaMe; soTab?: number }>("can-de-y").then((r) => {
+      if (r.so) { setSo(r.so.viecQua); setSoXin(r.so.tong); return; }
+      bm.goi<{ nhiemVu: unknown[]; yeuCau: unknown[]; phieu?: unknown[] }>("cho-duyet").then((c) => {
+        setSo(c.nhiemVu.length + (c.phieu?.length ?? 0)); setSoXin(typeof r.soTab === "number" ? r.soTab : c.yeuCau.length); }).catch(() => {});
+    }).catch(cu);
   }, [state.index]);       // đổi tab là cập nhật số chờ duyệt
   return (
     <View accessibilityRole="tablist" style={{ flexDirection: "row", backgroundColor: M.the, paddingHorizontal: 4, paddingTop: 6,

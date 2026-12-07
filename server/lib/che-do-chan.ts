@@ -158,6 +158,7 @@ export async function xinDuyet(con: string, mayId: string | null, b: { muc?: unk
   // (màn chặn, agent cũ) ⇒ tự đoán như cũ.
   if (b.kieu !== undefined && b.kieu !== null && b.kieu !== "app" && b.kieu !== "web" && b.kieu !== "tep")
     throw new LoiNghiepVu("kieu_sai", "Chọn App trên máy, Trang web hoặc Tệp trên máy");
+  await huyYcMayDaGo(q as never, new Date(), { con });   // #1035: lời xin của máy đã gỡ không gộp lời xin mới (cả tệp lẫn app / web)
   // #1018 (#1017) thẻ «Tệp trên máy»: URL file:/// + băm sha256 ⇒ lời xin mo_tep (lib/tep-may.ts). Cùng tệp + cùng băm đang chờ ⇒ lời xin cũ.
   if (b.kieu === "tep") {
     const tep = kiemTep(b);
@@ -198,7 +199,6 @@ export async function xinDuyet(con: string, mayId: string | null, b: { muc?: unk
       else { const tho = ten || String(b.muc).trim(); if (!/[/:]/.test(tho)) { muc = tho.slice(0, 60); theoTen = true; } }
     } else if (loai === "cai_app") theoTen = false;
   }
-  await huyYcMayDaGo(q as never, new Date(), { con });   // #1035: lời xin của máy đã gỡ không gộp lời xin mới
   const co = await one<{ id: string; loai: string }>(`select id, loai from requests where child_id = $1 and gia_tri = $2 and loai = $3 and trang_thai = 'cho' and het_han > now()
                                         order by created_at desc limit 1`, [con, muc, loai]);
   if (co) return { id: co.id, trang_thai: "cho", daCo: true, loai: co.loai, muc };
