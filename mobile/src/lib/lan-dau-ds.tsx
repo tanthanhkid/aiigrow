@@ -61,7 +61,7 @@ export function DongChon({ e, ic, mau = "ngoc", ten, phu, sao, lon, chon, bam, d
   e: string; /** icon nét thay emoji (bàn E 19/11) */ ic?: TenIcon; mau?: MauMuc; ten: string; phu?: string; sao?: number; lon?: boolean; chon: boolean; bam: () => void; dau?: boolean; nhom?: Nhom;
 }) {
   return (
-    <Pressable onPress={bam} accessibilityRole="checkbox" accessibilityState={{ checked: chon }} accessibilityLabel={`${ten}${sao ? `, ${sao} sao` : ""}`}
+    <Pressable onPress={bam} accessibilityRole="checkbox" accessibilityState={{ checked: chon }} aria-checked={chon} accessibilityLabel={`${ten}${sao ? `, ${sao} sao` : ""}`}
       style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56, paddingVertical: 6, borderTopWidth: dau ? 0 : 1, borderTopColor: M.ranh }}>
       <View style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: MAU_MUC[mau].nen, alignItems: "center", justifyContent: "center" }}>
         {ic ? <IconNet ten={ic} co={20} mau={M.chinh} /> : <Text style={{ fontSize: 20, lineHeight: 26 }} accessibilityElementsHidden importantForAccessibility="no">{e}</Text>}

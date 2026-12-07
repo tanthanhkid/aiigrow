@@ -85,14 +85,14 @@ export function ChipMuc({ muc, gia, doi, donVi = "sao", toiDa = 999, nhanTuChon 
         {muc.map((x) => {
           const on = x === gia;
           return (
-            <Pressable key={x} onPress={() => { setNhap(false); doi(x); }} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${x} ${donVi}`}
+            <Pressable key={x} onPress={() => { setNhap(false); doi(x); }} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={`${x} ${donVi}`}
               style={[{ flex: 1, minHeight: 64, borderRadius: 22, alignItems: "center", justifyContent: "center" }, on ? { backgroundColor: M.chinh, boxShadow: BONG.ngoc } : { backgroundColor: M.xamSoft, boxShadow: BONG.lom }]}>
               <Chu kieu="tieu7" co={24} so mau={on ? M.diem : M.chu} style={{ lineHeight: 26 }}>{String(x)}</Chu>
               <Chu kieu="dam7" co={12} mau={on ? M.chinhSoft : M.chu3}>{donVi}</Chu>
             </Pressable>
           );
         })}
-        <Pressable onPress={() => setNhap((v) => !v)} accessibilityRole="radio" accessibilityState={{ checked: ngoai || nhap }} accessibilityLabel={nhanTuChon}
+        <Pressable onPress={() => setNhap((v) => !v)} accessibilityRole="radio" accessibilityState={{ checked: ngoai || nhap }} aria-checked={ngoai || nhap} accessibilityLabel={nhanTuChon}
           style={[{ flex: 1.2, minHeight: 64, borderRadius: 22, alignItems: "center", justifyContent: "center", gap: 2, paddingHorizontal: 6 },
             ngoai || nhap ? { backgroundColor: M.chinh, boxShadow: BONG.ngoc } : { backgroundColor: M.xamSoft, boxShadow: BONG.lom }]}>
           {ngoai ? <Chu kieu="tieu7" co={24} so mau={M.diem} style={{ lineHeight: 26 }}>{String(gia)}</Chu> : <Icon ten="but" mau={nhap ? "#FFFBF5" : M.chu} co={16} />}

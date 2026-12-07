@@ -78,16 +78,18 @@ export const OHinhQuaTo = ({ ic }: { ic: string }) => (
 );
 
 /** Nhãn sao vàng «⭐ 100 sao». */
+/** chữ số sao như GiaSao hiện («1.500 sao») — dùng làm tên đọc của hàng (#1038) */
+export const chuSao = (n: number) => `${n.toLocaleString("vi-VN").replace(/,/g, ".")} sao`;
 export const GiaSao = ({ n, chu }: { n: number; chu?: string }) => (
   <View style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: 6, paddingRight: 10, paddingVertical: 4, borderRadius: 14, backgroundColor: M.diemSoft }}>
-    <Icon3D ten="sao" co={16} /><Chu kieu="rat" co={13.5} mau={M.diemInk} so>{chu ?? `${n.toLocaleString("vi-VN").replace(/,/g, ".")} sao`}</Chu>
+    <Icon3D ten="sao" co={16} /><Chu kieu="rat" co={13.5} mau={M.diemInk} so>{chu ?? chuSao(n)}</Chu>
   </View>
 );
 
 /** Nút tròn «+» / «✓» chọn mẫu ở thư viện. */
 export function NutCong({ chon, bam, nhan }: { chon: boolean; bam: () => void; nhan: string }) {
   return (
-    <NhanMen onPress={bam} accessibilityRole="checkbox" accessibilityState={{ checked: chon }} accessibilityLabel={nhan} muc="chip" sang={!chon}
+    <NhanMen onPress={bam} accessibilityRole="checkbox" accessibilityState={{ checked: chon }} aria-checked={chon} accessibilityLabel={nhan} muc="chip" sang={!chon}
       style={[{ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
         chon ? { backgroundColor: M.chinh, boxShadow: BONG.ngoc } : { backgroundColor: M.the, ...KHOI.nho }]}>
       <Icon ten={chon ? "tick" : "cong"} co={18} mau={chon ? "#FFFBF5" : M.chinhInk} />

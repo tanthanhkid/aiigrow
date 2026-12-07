@@ -95,7 +95,7 @@ export function FormTuThem({ dsCon, con, mucSan, xong, nhanNut = "Thêm vào m�
         {HINH.map((h) => {
           const on = h === hinh;
           return (
-            <Pressable key={h} onPress={() => setHinh(h)} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`Hình ${h}`}
+            <Pressable key={h} onPress={() => setHinh(h)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={`Hình ${h}`}
               style={[{ flex: 1, height: 50, borderRadius: 17, alignItems: "center", justifyContent: "center" },
                 on ? { backgroundColor: M.chonSoft, borderWidth: 2, borderColor: M.chinh } : { backgroundColor: M.xamSoft, boxShadow: BONG.lom }]}>
               <IconNet ten={hinhNv({ hinh: h })[0]} co={26} />
@@ -120,7 +120,7 @@ export function FormTuThem({ dsCon, con, mucSan, xong, nhanNut = "Thêm vào m�
         {NOP.map((x, i) => {
           const on = x.gia === nop;
           return (
-            <Pressable key={x.gia} onPress={() => setNop(x.gia)} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={x.tieu}
+            <Pressable key={x.gia} onPress={() => setNop(x.gia)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={x.tieu}
               style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56, paddingLeft: 4, borderTopWidth: i ? 1 : 0, borderTopColor: M.ranh }}>
               <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: M.xamSoft, alignItems: "center", justifyContent: "center" }}><IconNet ten={x.ic} co={22} /></View>
               <View style={{ flex: 1 }}><Chu kieu="rat" co={15}>{x.tieu}</Chu><Chu kieu="dam" co={12.5} mau={M.chu3}>{x.phu}</Chu></View>

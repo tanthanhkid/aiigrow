@@ -99,7 +99,7 @@ export default function MaMoMay() {
         {(ma?.chonPhut ?? [...PHUT_MO]).map((p) => {
           const on = p === phut;
           return (
-            <Pressable key={p} onPress={() => { if (p !== phut) { setMa(null); setPhut(p); } }} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${p} phút`}
+            <Pressable key={p} onPress={() => { if (p !== phut) { setMa(null); setPhut(p); } }} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={`${p} phút`}
               // thiết kế 07: ô lõm cao 64 — «30 phút» 16/800 + «tới 20:10»; ô chọn ngọc
               style={[{ flex: 1, minHeight: 64, borderRadius: 22, alignItems: "center", justifyContent: "center" },
                 on ? { backgroundColor: M.chinh, boxShadow: BONG.ngoc } : { backgroundColor: M.xamSoft, boxShadow: BONG.lom }]}>

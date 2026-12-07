@@ -46,7 +46,7 @@ export default function MayNayAiDung() {
     const on = dang.has(c.id);
     return (
       <Pressable key={c.id} onPress={khoa ? undefined : () => doi(c)} disabled={khoa || xem} accessibilityRole={cm.may.motCon ? "radio" : "checkbox"}
-        accessibilityState={{ checked: on, disabled: khoa || xem }} accessibilityLabel={`${tenGoi(c.ten)}${khoa ? ", không thêm được" : ""}`}
+        accessibilityState={{ checked: on, disabled: khoa || xem }} aria-checked={on} accessibilityLabel={`${tenGoi(c.ten)}${khoa ? ", không thêm được" : ""}`}
         style={[{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 60 }, keDau(k)]}>
         <View style={khoa ? { opacity: 0.45, filter: "grayscale(1)" } : undefined}><AvtCon c={c} co={36} /></View>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>

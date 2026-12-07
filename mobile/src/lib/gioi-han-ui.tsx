@@ -120,7 +120,7 @@ export function ChonGioiHan({ gt, doi }: { gt: GioiHan; doi: (g: GioiHan, loi: s
           <Chu kieu="rat" co={18} mau={M.chinh} style={{ marginTop: 7 }}>→</Chu>
           <BuocMinh ic="game" chu="Chơi tiếp" />
         </View>
-        <Pressable onPress={tick} accessibilityRole="checkbox" accessibilityState={{ checked: khongNghi }} accessibilityLabel="Không cần nghỉ"
+        <Pressable onPress={tick} accessibilityRole="checkbox" accessibilityState={{ checked: khongNghi }} aria-checked={khongNghi} accessibilityLabel="Không cần nghỉ"
           style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, paddingLeft: 2, alignSelf: "flex-start" }}>
           <View style={{ width: 20, height: 20, borderRadius: 6, alignItems: "center", justifyContent: "center", backgroundColor: khongNghi ? M.chinh : M.ranh,
             boxShadow: khongNghi ? BONG.ngoc : `0px 0px 0px 2px ${M.vien}, ${BONG.lom}` }}>

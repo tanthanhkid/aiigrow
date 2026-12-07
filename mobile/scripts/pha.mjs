@@ -1724,6 +1724,21 @@ await kichBan("Giờ yên lặng: bật ⇒ lưu ⇒ báo đã bật", async () 
   xet(await doi("Đã bật giờ yên lặng"), "báo đã bật");
 });
 
+await kichBan("#1038 Trợ năng: hàng trong Cả nhà có tên đọc; công tắc thông báo role=switch + aria-checked đổi theo trạng thái", async () => {
+  await di("/cai-dat");
+  await doi("Người lớn trông con");
+  xet(await coChon('[role="button"][aria-label*="Chủ nhà · tài khoản của bạn"]'), "hàng người lớn đọc tên + vai");
+  xet(await coChon('[role="button"][aria-label^="Thông báo, "]'), "hàng «Thông báo» đọc tiêu đề + phụ đề");
+  xet(await coChon('[role="button"][aria-label="Hỏi AiiGrow, Nhắn tin, câu hỏi hay gặp"]'), "hàng «Hỏi AiiGrow» đọc đúng chữ hiện");
+  xet(await coChon('[role="button"][aria-label="Mời người nhà"]') && await coChon('[role="button"][aria-label="Đăng xuất"]'), "nút «Mời người nhà», «Đăng xuất» có tên đọc");
+  await di("/thong-bao/cai-dat");
+  await doi("Giờ yên lặng");
+  xet(await coChon('[role="switch"][aria-label="Giờ yên lặng"][aria-checked="false"]'), "công tắc giờ yên lặng đang tắt: aria-checked=false");
+  xet(await coChon('[role="switch"][aria-label="Con xin vay sao"][aria-checked="true"]'), "công tắc nhóm đang nhận: aria-checked=true");
+  await bamChon('[role="switch"][aria-label="Giờ yên lặng"]');
+  xet(await coChon('[role="switch"][aria-label="Giờ yên lặng"][aria-checked="true"]'), "bật xong: aria-checked=true");
+});
+
 await kichBan("#970 Cài đặt thông báo: công tắc riêng «Con xin vay sao» / «Con xin thêm app / web»; giờ yên lặng chọn giờ bắt đầu, kết thúc", async () => {
   kb["GET thong-bao/cai-dat"] = { yenLang: { bat: true, tu: "22:00", den: "06:30" }, tat: ["thanh_tich"] };   // #1037: giờ yên lặng tắt thì «Bắt đầu» không chạm được
   await di("/thong-bao/cai-dat");

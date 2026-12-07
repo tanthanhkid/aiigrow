@@ -306,7 +306,7 @@ export function ChonD<T extends string | number>({ ds, gia, doi, nhan }: { ds: {
       {ds.map((x) => {
         const c = x.gia === gia;
         return (
-          <Pressable key={String(x.gia)} onPress={() => doi(x.gia)} disabled={x.tat} accessibilityRole="radio" accessibilityState={{ checked: c, disabled: !!x.tat }}
+          <Pressable key={String(x.gia)} onPress={() => doi(x.gia)} disabled={x.tat} accessibilityRole="radio" accessibilityState={{ checked: c, disabled: !!x.tat }} aria-checked={c}
             style={{ flexGrow: 1, flexBasis: 0, minWidth: 84, height: 52, borderRadius: 18, alignItems: "center", justifyContent: "center",
               backgroundColor: x.tat ? D.tat : c ? D.sao : D.lom, backgroundImage: c && !x.tat ? MEN_D.kim : undefined, boxShadow: c && !x.tat ? BONG_D.nut : BONG_D.lom }}>
             <ChuD kieu="den" co={16} mau={x.tat ? D.chu3 : D.chu}>{x.chu}</ChuD>

@@ -129,7 +129,7 @@ function TheChon({ gia, doi }: { gia: The; doi: (v: The) => void }) {
 
 function OApp({ ten, chon, bam }: { ten: string; chon: boolean; bam: () => void }) {
   return (
-    <Pressable onPress={bam} accessibilityRole="radio" accessibilityState={{ checked: chon }} accessibilityLabel={ten}
+    <Pressable onPress={bam} accessibilityRole="radio" accessibilityState={{ checked: chon }} aria-checked={chon} accessibilityLabel={ten}
       style={{ flexGrow: 1, flexBasis: "40%", minHeight: 52, borderRadius: 18, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12,
         backgroundColor: D.the, borderWidth: 1.5, borderColor: chon ? D.vangVien : "transparent", boxShadow: BONG_D.phim }}>
       <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: D.dem, alignItems: "center", justifyContent: "center" }}>

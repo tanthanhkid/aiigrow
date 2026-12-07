@@ -36,9 +36,10 @@ export function OIcon({ ic, anh, co = 42, nen = M.xamSoft }: { ic: TenIcon; anh?
   );
 }
 
-/** Một dòng trong một nhóm (.lg): icon, tên, phụ; bên phải «›» (khi bấm được) hoặc phần tuỳ ý (`phai`). */
-export function DongDen({ dau, trai, tieu, phu, bam, phai }: {
-  dau?: boolean; trai: ReactNode; tieu: string; phu?: string; bam?: () => void; phai?: ReactNode;
+/** Một dòng trong một nhóm (.lg): icon, tên, phụ; bên phải «›» (khi bấm được) hoặc phần tuỳ ý (`phai`).
+ * `chon` (có ⇒ hàng là ô chọn): role=checkbox + aria-checked trên chính hàng — con của role=button không được đọc (#1038). */
+export function DongDen({ dau, trai, tieu, phu, bam, phai, chon }: {
+  dau?: boolean; trai: ReactNode; tieu: string; phu?: string; bam?: () => void; phai?: ReactNode; chon?: boolean;
 }) {
   const noi = (
     <>
@@ -51,7 +52,7 @@ export function DongDen({ dau, trai, tieu, phu, bam, phai }: {
     </>
   );
   const st = [{ flexDirection: "row" as const, alignItems: "center" as const, gap: 10, minHeight: 62 }, !dau && { borderTopWidth: 1, borderTopColor: "rgba(120,98,70,0.18)" }];
-  return bam ? <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={`${tieu}${phu ? `, ${phu}` : ""}`} style={st}>{noi}</Pressable> : <View style={st}>{noi}</View>;
+  return bam ? <Pressable onPress={bam} accessibilityRole={chon === undefined ? "button" : "checkbox"} accessibilityState={chon === undefined ? undefined : { checked: chon }} aria-checked={chon} accessibilityLabel={`${tieu}${phu ? `, ${phu}` : ""}`} style={st}>{noi}</Pressable> : <View style={st}>{noi}</View>;
 }
 
 /** Ô tìm lõm (.tim) — gõ trước, kết quả hiện bên dưới; nút ✕ xoá chữ. */

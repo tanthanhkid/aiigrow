@@ -68,7 +68,7 @@ export default function GiongCon() {
           {nguon.map((x) => {
             const on = x.id === tu.id;
             return (
-              <Pressable key={x.id} onPress={() => setChon(x.id)} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${tenGoi(x.ten)}, ${tomTatNguon(x)}`}
+              <Pressable key={x.id} onPress={() => setChon(x.id)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={`${tenGoi(x.ten)}, ${tomTatNguon(x)}`}
                 style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 72, paddingHorizontal: 14, borderRadius: 20, backgroundColor: M.the,
                   boxShadow: on ? `${BONG.nho}, inset 0px 0px 0px 1.5px ${M.dauSach}` : BONG.lom }}>
                 <Avt ten={x.ten} con={x} co={44} chon={on} />

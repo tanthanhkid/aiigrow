@@ -286,8 +286,9 @@ export function NhomTieu({ chu, phai }: { chu: string; phai?: { chu: string; bam
   );
 }
 
-/** `nguyHiem`: việc không đảo được (Xoá tài khoản) — tiêu đề màu M.loi. */
-export function Dong({ tieu, phu, trai, phai, bam, dau, nguyHiem }: { tieu: string; phu?: string; trai?: ReactNode; phai?: ReactNode; bam?: () => void; dau?: boolean; nguyHiem?: boolean }) {
+/** `nguyHiem`: việc không đảo được (Xoá tài khoản) — tiêu đề màu M.loi.
+ * Hàng bấm được có tên đọc = tiêu đề, phụ đề và `docThem` (chữ ở `phai`, vd «22:00», «20 sao») — #1038, trình đọc màn hình không chỉ đọc «button». */
+export function Dong({ tieu, phu, trai, phai, bam, dau, nguyHiem, docThem }: { tieu: string; phu?: string; trai?: ReactNode; phai?: ReactNode; bam?: () => void; dau?: boolean; nguyHiem?: boolean; docThem?: string }) {
   const noi = (
     <View style={[s.dong, !dau && s.dongVien]}>
       {trai}
@@ -298,12 +299,12 @@ export function Dong({ tieu, phu, trai, phai, bam, dau, nguyHiem }: { tieu: stri
       {phai ?? (bam ? <Icon ten="phai" mau={M.oNhap} co={18} /> : null)}
     </View>
   );
-  return bam ? <Pressable onPress={bam} accessibilityRole="button" style={({ pressed }) => pressed && { backgroundColor: M.xamSoft }}>{noi}</Pressable> : noi;
+  return bam ? <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={[tieu, phu, docThem].filter(Boolean).join(", ")} style={({ pressed }) => pressed && { backgroundColor: M.xamSoft }}>{noi}</Pressable> : noi;
 }
 
 export function OChon({ chon, bam, trai, tieu, phu }: { chon: boolean; bam: () => void; trai?: ReactNode; tieu: string; phu?: string }) {
   return (
-    <NhanMen onPress={bam} accessibilityRole="radio" accessibilityState={{ checked: chon }} muc="khoi" sang men={chon ? undefined : MEN.sang}
+    <NhanMen onPress={bam} accessibilityRole="radio" accessibilityState={{ checked: chon }} aria-checked={chon} muc="khoi" sang men={chon ? undefined : MEN.sang}
       style={[s.oChon, chon && { borderColor: M.chinh, backgroundColor: M.chonSoft }]}>
       {trai}
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -320,7 +321,7 @@ export function ChonMot<T extends string | number>({ ds, gia, doi }: { ds: { gia
   return (
     <View style={s.chonMot} accessibilityRole="radiogroup">
       {ds.map((x) => (
-        <NhanMen key={String(x.gia)} onPress={() => doi(x.gia)} accessibilityRole="radio" accessibilityState={{ checked: x.gia === gia }} muc="chip" sang men={x.gia === gia ? MEN.sang : undefined}
+        <NhanMen key={String(x.gia)} onPress={() => doi(x.gia)} accessibilityRole="radio" accessibilityState={{ checked: x.gia === gia }} aria-checked={x.gia === gia} muc="chip" sang men={x.gia === gia ? MEN.sang : undefined}
           style={[s.chonO, x.gia === gia && s.chonOChon, x.ic && { flexDirection: "row", gap: 6 }]}>
           {x.ic ? <Icon3D ten={x.ic} co={20} /> : null}
           <Text numberOfLines={1} ellipsizeMode="tail" style={{ maxWidth: "100%", fontFamily: F.rat, fontSize: 14, color: x.gia === gia ? M.chinhInk : M.chu2, lineHeight: 20 }}>{x.chu}</Text>
@@ -337,7 +338,7 @@ export function Chips<T extends string | number>({ ds, chon, doi }: { ds: { gia:
         const c = chon.includes(x.gia);
         return (
           // chip đã chọn = viên ngọc đặc chữ trắng (thiết kế 14/11: «T2…T6» Giờ học, «Mỗi ngày» Tự đặt việc, «Còn bừa một chỗ» Nhờ làm lại)
-          <NhanMen key={String(x.gia)} onPress={() => doi(x.gia)} accessibilityRole="checkbox" accessibilityState={{ checked: c }} muc="chip" sang={!c} men={c ? MEN.ngoc : MEN.sang}
+          <NhanMen key={String(x.gia)} onPress={() => doi(x.gia)} accessibilityRole="checkbox" accessibilityState={{ checked: c }} aria-checked={c} muc="chip" sang={!c} men={c ? MEN.ngoc : MEN.sang}
             style={[s.chip, c && { backgroundColor: M.chinh, boxShadow: BONG.ngoc }]}>
             <Text numberOfLines={1} ellipsizeMode="tail" style={{ maxWidth: "100%", fontFamily: F.rat, fontSize: 14.5, color: c ? "#FFFBF5" : M.chu2, lineHeight: 20 }}>{x.chu}</Text>
           </NhanMen>
@@ -350,7 +351,7 @@ export function Chips<T extends string | number>({ ds, chon, doi }: { ds: { gia:
 /** `tat` (#1041): đang lưu ⇒ khoá công tắc (mờ, bấm không ăn) tới khi máy chủ trả lời — bấm đúp không lật hai lần. */
 export function CongTac({ bat, doi, nhan, tat }: { bat: boolean; doi: (v: boolean) => void; nhan: string; tat?: boolean }) {
   return (
-    <Pressable onPress={tat ? undefined : () => doi(!bat)} disabled={tat} accessibilityRole="switch" accessibilityLabel={nhan} accessibilityState={{ checked: bat, disabled: !!tat, busy: !!tat }} hitSlop={8}
+    <Pressable onPress={tat ? undefined : () => doi(!bat)} disabled={tat} accessibilityRole="switch" accessibilityLabel={nhan} accessibilityState={{ checked: bat, disabled: !!tat, busy: !!tat }} aria-checked={bat} aria-disabled={!!tat} hitSlop={8}
       style={[s.congTac, bat && { backgroundColor: M.chinh, backgroundImage: MEN.nua }, tat && { opacity: 0.55 }]}>
       <View style={[s.congTacNut, { left: bat ? 23 : 3 }]} />
     </Pressable>
