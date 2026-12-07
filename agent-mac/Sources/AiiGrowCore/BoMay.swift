@@ -562,11 +562,12 @@ public actor BoMay {
   @discardableResult
   private func apChinhSachTrinhDuyet(taiKhoan tk: String, web: ChinhSachWeb?) -> (dung: Set<String>, vuaVao: Set<String>) {
     let host = URL(string: cauHinh.mayChu)?.host
+    let tepDuoc = tepDuocMo(web)
     var dung = Set<String>(), vuaVao = Set<String>()
     for td in ChinhSachTrinhDuyet.tatCa {
       let duong = ChinhSachTrinhDuyet.duongDan(td, taiKhoan: tk, thuMucGoc: tuyChon.thuMucChinhSach)
       let cu = ChinhSachTrinhDuyet.giaiMa(heThong.docTep(duong))
-      guard let moi = ChinhSachTrinhDuyet.gop(cu: cu, trinhDuyet: td, p: web, mayChuHost: host) else {
+      guard let moi = ChinhSachTrinhDuyet.gop(cu: cu, trinhDuyet: td, p: web, mayChuHost: host, tepDuoc: tepDuoc) else {
         if cu != nil { heThong.xoaTep(duong) }
         continue
       }
@@ -580,6 +581,30 @@ public actor BoMay {
       catch { heThong.ghiLog("Ghi chính sách \(td.ten) lỗi: \(error)") }
     }
     return (dung, vuaVao)
+  }
+
+  /// #1020: tệp trên máy Ba Mẹ đã cho — kiểm lại băm + kẽ tiền tố MỖI vòng áp (TepTrenMay.urlDuocMo); chỉ ở «chỉ cho phép».
+  /// Lý do không thêm chỉ ghi log khi đổi (không ghi mỗi 5 giây).
+  private var lyDoTepDaGhi: [String: String] = [:]
+  /// Có tệp đã cho mà macOS chặn daemon đọc (TCC) — TrangThai.tepThieuQuyen.
+  private var tepThieuQuyen: [String] = []
+  /// URL (như máy chủ gửi) đã được mở lượt trước — lượt chưa băm kịp (trần đọc) giữ nguyên.
+  private var tepTruoc = Set<String>()
+  private func tepDuocMo(_ web: ChinhSachWeb?) -> [String] {
+    guard let web, web.cheDo == ChinhSachWeb.chiChoPhep, !web.tep.isEmpty else { lyDoTepDaGhi = [:]; tepThieuQuyen = []; return [] }
+    let ht = heThong
+    var lyDo: [String: String] = [:]
+    let ds = TepTrenMay.urlDuocMo(web.tep, bamTep: { ht.bamTep($0, toiDaByte: TepTrenMay.toiDaByte) }, lietKe: { ht.lietKeThuMuc($0) },
+                                  duongThat: { TepTrenMay.duongThat($0, docLienKet: ht.docLienKet) }, truoc: tepTruoc,
+                                  lyDo: { lyDo[$0] = $1 })
+    tepTruoc = Set(web.tep.map(\.url).filter { u in ds.contains(u) })
+    var thieu: [String] = []
+    for (u, l) in lyDo where l == TepTrenMay.lyDoKhongDoc {
+      if let p = TepTrenMay.duongDan(muc: u), ht.thieuQuyenDoc(p) { lyDo[u] = "macOS chặn đọc — Ba Mẹ cần bật «Truy cập toàn bộ ổ đĩa» cho AiiGrow"; thieu.append(u) }
+    }
+    for (u, l) in lyDo where lyDoTepDaGhi[u] != l { heThong.ghiLog("Tệp trên máy chưa mở được \(u): \(l)") }
+    lyDoTepDaGhi = lyDo; tepThieuQuyen = thieu.sorted()
+    return ds
   }
 
   // MARK: khoá + đóng app
@@ -663,7 +688,30 @@ public actor BoMay {
       return await xinVay(soSao: phut, mucDich: nil, quaId: nil, loiNhan: loiNhan)
     case let .xinVay(soSao, mucDich, quaId, loiNhan):
       return await xinVay(soSao: soSao, mucDich: mucDich, quaId: quaId, loiNhan: loiNhan)
-    case let .xinMo(muc, loai, loiNhan, ten):
+    case let .xinMo(muc, loai, loiNhan, _, sha256) where XinThem.kieuHopLe(loai) == "tep":
+      // #1020 «Tệp trên máy»: kiểm hợp đồng ở daemon (tray chạy dưới tài khoản Con — không tin), gửi kieu «tep» + sha256 tray băm.
+      // Tên tệp luôn lấy từ chính đường dẫn (Ba Mẹ thấy đúng tệp thật), không tin `ten` tray gửi.
+      guard let p = TepTrenMay.duongDan(muc: muc), let bamKhay = TepTrenMay.bamChuan(sha256),
+            let tenTep = XinThem.tenGon((p as NSString).lastPathComponent) else {
+        return .loi(ma: "tep_sai", chu: XinThem.cauTepSai)
+      }
+      guard TepTrenMay.laOMayNay(p), TepTrenMay.duongThat(p, docLienKet: heThong.docLienKet) != nil else {
+        return .loi(ma: "tep_sai", chu: XinThem.cauTepONgoai)
+      }
+      // Băm do daemon tự tính khi đọc được (không tin khay); CHỈ khi macOS (TCC) chặn đọc mới dùng băm khay — lúc áp daemon vẫn băm lại.
+      let bam: String
+      switch heThong.bamTep(p, toiDaByte: TepTrenMay.toiDaByte) {
+      case let b? where b != TepTrenMay.deVongSau: bam = b
+      case nil where heThong.thieuQuyenDoc(p): bam = bamKhay
+      case .some: bam = bamKhay                                  // trần đọc lượt này — lúc áp vẫn băm lại
+      case nil: return .loi(ma: "tep_sai", chu: XinThem.cauTepKhongDoc)
+      }
+      let mucChuan = TepTrenMay.muc(duongDan: p)                 // gửi dạng chuẩn (quy tắc Chrome) — khớp được với web.tep máy chủ trả
+      let ln = loiNhan.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : String($0.prefix(300)) }
+      let tra = await guiYeuCau { try await self.api.xinTep(muc: mucChuan, ten: tenTep, sha256: bam, lyDo: ln) }
+      if case let .ok(id?) = tra { theoDoiYeuCau(YeuCauDangCho(id: id, loai: "mo_tep", phut: nil, trangThai: "cho", muc: mucChuan, ten: tenTep, luc: dongHo())) }
+      return tra
+    case let .xinMo(muc, loai, loiNhan, ten, _):
       // #258: «Xin Ba Mẹ mở» = xin thêm vào danh sách — lời xin trùng trả lại lời xin cũ; lý do không bắt buộc.
       // #422: gửi `kieu` (app / web) + tên hiển thị; web sai ⇒ 400 web_sai, message máy chủ về tray nguyên văn.
       let kieu = XinThem.kieuHopLe(loai), ten = XinThem.tenGon(ten)        // ten từ tray (tiến trình của Con) ⇒ cắt gọn, bỏ ký tự điều khiển
@@ -1165,6 +1213,7 @@ public actor BoMay {
       theoDoi[i].trangThai = tt; theoDoi[i].ketQua = kq.ketQua; theoDoi[i].nhom = kq.nhom
       theoDoi[i].tenNguoiDuyet = kq.tenNguoiDuyet; theoDoi[i].loiNhan = kq.loiNhan; theoDoi[i].moTamPhut = kq.moTamPhut
       theoDoi[i].luc = now                                     // giữ 30 phút kể từ lúc biết kết quả
+      if tt == "duyet" { dongBoSom() }                          // Policy lượt này có thể chưa mang mục vừa duyệt (web.tep / web.cho) ⇒ lấy ngay
       if let m = kq.muc, !m.isEmpty, theoDoi[i].muc == nil { theoDoi[i].muc = m }
     }
   }
@@ -1645,6 +1694,7 @@ public actor BoMay {
         tt.dangTinhPhut = appDangTinh
       }
       tt.yeuCauCho = theoDoi
+      if !tepThieuQuyen.isEmpty { tt.tepThieuQuyen = tepThieuQuyen }
       if moTamDangMo() { tt.moOfflineDen = cauHinh.moTamOffline?.moDen }
       tt.nhapMaOffline = p.flatMap { pp in hl.map { choNhapMaOffline(pp, $0) } } ?? false
       let homNay = DemPhut.ngay(dongHo()), be = beDangDung()

@@ -118,6 +118,45 @@ public final class HeThongMac: HeThong {
 
   public func lietKeThuMuc(_ duongDan: String) -> [String] { (try? FileManager.default.contentsOfDirectory(atPath: duongDan)) ?? [] }
 
+  /// #1020: mở bằng O_NOFOLLOW | O_NONBLOCK (symlink / FIFO không treo, không đọc nhầm đích khác), fstat phải là tệp thường ≤ trần.
+  /// Nhớ băm theo (thiết bị, inode, cỡ, mtime, ctime): ctime do nhân đặt, người dùng không lùi được ⇒ nội dung đổi là băm lại.
+  private var nhoBam: [String: (khoa: [Int64], bam: String)] = [:]
+  private let khoaBam = NSLock()
+  private var cuaSoDoc: (batDau: TimeInterval, byte: Int) = (0, 0)
+  public func bamTep(_ duongDan: String, toiDaByte: Int) -> String? {
+    let fd = open(duongDan, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+    guard fd >= 0 else { return nil }
+    defer { close(fd) }
+    var st = stat()
+    guard fstat(fd, &st) == 0, (st.st_mode & S_IFMT) == S_IFREG, st.st_size >= 0, st.st_size <= Int64(toiDaByte) else { return nil }
+    let khoa: [Int64] = [Int64(st.st_dev), Int64(bitPattern: UInt64(st.st_ino)), st.st_size, Int64(st.st_mtimespec.tv_sec), Int64(st.st_mtimespec.tv_nsec),
+                         Int64(st.st_ctimespec.tv_sec), Int64(st.st_ctimespec.tv_nsec)]
+    khoaBam.lock()
+    if let n = nhoBam[duongDan], n.khoa == khoa { khoaBam.unlock(); return n.bam }
+    // Trần đọc mới 64 MB mỗi 5 giây: lần áp đầu (đệm trống) với nhiều tệp lớn không giữ actor hàng chục giây — tệp còn lại băm ở các vòng sau.
+    let bayGio = ProcessInfo.processInfo.systemUptime
+    if bayGio - cuaSoDoc.batDau > 5 { cuaSoDoc = (bayGio, 0) }
+    guard cuaSoDoc.byte + Int(st.st_size) <= 64 * 1024 * 1024 || cuaSoDoc.byte == 0 else { khoaBam.unlock(); return TepTrenMay.deVongSau }
+    cuaSoDoc.byte += Int(st.st_size)
+    khoaBam.unlock()
+    let h = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
+    guard let d = try? h.readToEnd() ?? Data(), d.count == Int(st.st_size) else { return nil }
+    let b = TepTrenMay.bam(d)
+    khoaBam.lock()
+    if nhoBam.count > 300 { nhoBam.removeAll() }
+    nhoBam[duongDan] = (khoa, b)
+    khoaBam.unlock()
+    return b
+  }
+
+  public func docLienKet(_ duongDan: String) -> String? { try? FileManager.default.destinationOfSymbolicLink(atPath: duongDan) }
+
+  public func thieuQuyenDoc(_ duongDan: String) -> Bool {
+    let fd = open(duongDan, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+    if fd >= 0 { close(fd); return false }
+    return errno == EPERM
+  }
+
   public func thuocTinhTep(_ duongDan: String) -> ThuocTinhTep? {
     var st = stat()
     guard lstat(duongDan, &st) == 0 else { return nil }

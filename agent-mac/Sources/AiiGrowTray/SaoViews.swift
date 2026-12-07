@@ -216,12 +216,32 @@ struct AppKetQuaView: View {
   var mo: () -> Void = {}
   var nhanBaMe: () -> Void = {}
   var veHomNay: () -> Void = {}
+  /// #1020: trạng thái daemon SỐNG (tệp nào macOS chặn daemon đọc) — cửa sổ mở trước khi daemon kịp thử đọc vẫn tự hiện nhắc khi có.
+  @ObservedObject var tray: TrayModel = TrayModel()
+  private var tepThieuQuyen: Bool {
+    guard let m = y.muc, let p = TepTrenMay.duongDan(muc: m) else { return false }
+    return (tray.tt?.tepThieuQuyen ?? []).contains { u in TepTrenMay.duongDan(muc: u).map { TepTrenMay.cungTep($0, p) } ?? false }   // so theo đường dẫn
+  }
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       let nguoi = y.tenNguoiDuyet ?? "Ba Mẹ"
       let ten = y.ten ?? HocVienView.tenMucChoi(y.muc)
       let conSao = phutSao.map { " · " + (bo?.cau.con ?? ChuSao.phut($0)) } ?? ""
-      if y.trangThai == "duyet" && y.ketQua == "mo_tam" {
+      if y.loai == "mo_tep" && y.trangThai == "duyet" {             // #1020: tệp không trừ sao, chỉ mở đúng tệp đã xin
+        DauTraLoi(icon: "party_popper", tieu: "\(nguoi) đã cho mở tệp \(ten)!",
+                  phu: "Chỉ mở đúng tệp này · tệp bị sửa hoặc thay thì phải xin lại", nguoi: nguoi, loiNhan: y.loiNhan)
+        if tepThieuQuyen {
+          Chu("Máy chưa cho AiiGrow đọc thư mục chứa tệp. Nhờ Ba Mẹ mở Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Truy cập toàn bộ ổ đĩa, bật AiiGrow.",
+              co: 13, dam: .medium, mau: ClayMau.loi, dong: 4)
+        }
+        Button("Mở tệp \(ten)", action: mo).buttonStyle(NutClayStyle(kieu: .ngoc))
+      } else if y.loai == "mo_tep" {
+        DauTraLoi(icon: "speech_balloon", tieu: "Ba Mẹ chưa cho mở tệp \(ten)", phu: "Con xin lại sau được nhé", nguoi: nguoi, loiNhan: y.loiNhan, tot: false)
+        HStack(spacing: 12) {
+          Button("Nhắn Ba Mẹ", action: nhanBaMe).buttonStyle(NutClayStyle(kieu: .sang))
+          Button("Về Hôm nay", action: veHomNay).buttonStyle(NutClayStyle(kieu: .ngoc))
+        }
+      } else if y.trangThai == "duyet" && y.ketQua == "mo_tam" {
         DauTraLoi(icon: "party_popper", tieu: "\(nguoi) cho mở \(ten)" + (y.moTamPhut.map { " \($0) phút" } ?? "") + "!",
                   phu: "Mở tạm lần này · chưa thêm vào danh sách", nguoi: nguoi, loiNhan: y.loiNhan)
         Button("Mở \(ten)", action: mo).buttonStyle(NutClayStyle(kieu: .ngoc))

@@ -32,7 +32,8 @@ public enum YeuCauTray: Codable, Equatable {
   case xinVay(soSao: Int, mucDich: String?, quaId: String?, loiNhan: String?)
   /// Con xin mở một trang web / app đang bị chặn («Xin Ba Mẹ duyệt» — daemon gọi api/device/xin-duyet).
   /// `loai` «app» | «web» = `kieu` gửi máy chủ (#422); `ten` = tên hiển thị khi `muc` là bundle id (chọn từ lưới app đã cài). Tray cũ không gửi `ten`.
-  case xinMo(muc: String, loai: String, loiNhan: String?, ten: String? = nil)
+  /// #1020 `loai` «tep»: `muc` = URL file:/// của tệp HTML, `ten` = tên tệp, `sha256` = băm nội dung tray tính lúc Con chọn (bắt buộc).
+  case xinMo(muc: String, loai: String, loiNhan: String?, ten: String? = nil, sha256: String? = nil)
   /// Ba Mẹ (admin) ghép máy lần đầu: mã 6 số trong app + tên tài khoản macOS của Con (short name)
   case ghep(ma: String, taiKhoanCon: String)
   /// Ba Mẹ (admin) bấm «Kiểm tra cập nhật»: daemon hỏi manifest ngay; có bản mới thì tải + cài nền. Trả `.thongBao`.
@@ -137,6 +138,9 @@ public struct TrangThai: Codable, Equatable {
   public var tuDangXuatPhut: Int?
   /// #1007: hiện «Con còn dùng không?» chừng này giây trước hạn.
   public var tuDangXuatHoiGiay: Int?
+  /// #1020: có tệp Ba Mẹ đã cho mà dịch vụ AiiGrow không đọc được vì macOS chặn (thư mục Tải về / Màn hình nền / Tài liệu cần quyền
+  /// «Truy cập toàn bộ ổ đĩa» cho AiiGrow) ⇒ khay nói rõ cần Ba Mẹ bật quyền. Giá trị = URL các tệp đó (như máy chủ gửi). nil = không / daemon cũ.
+  public var tepThieuQuyen: [String]?
   /// #339: tăng mỗi lần daemon thấy danh sách bé của máy đổi (Ba Mẹ thêm / bỏ gán) — màn chọn tên đang mở thì tải lại. nil = daemon cũ.
   public var hoSoSeq: Int?
   /// Máy chưa ghép nhưng có token gói cài một chạm ⇒ cửa sổ Ghép chỉ hỏi tài khoản của Con, không hỏi mã 6 số. Chỉ cho phiên Ba Mẹ.
@@ -152,7 +156,7 @@ public struct TrangThai: Codable, Equatable {
 
 public struct YeuCauDangCho: Codable, Equatable {
   public var id: String
-  public var loai: String                  // vay_sao | mo_web | cai_app (them_gio cũ)
+  public var loai: String                  // vay_sao | mo_web | cai_app | mo_tep (#1020) (them_gio cũ)
   public var phut: Int?                    // vay_sao: số sao xin vay
   public var trangThai: String             // cho | duyet | tu_choi | het_han
   /// App / trang xin mở (tên hiện), mục đích vay («choi» | «qua»), quà (tên) — để tray soạn câu.

@@ -155,6 +155,14 @@ public enum TrayLogic {
     guard let y = ds.last else { return nil }
     let ten = y.ten ?? y.muc.map { HocVienView.tenMucChoi($0) } ?? (y.loai == "mo_web" ? "trang" : "app")
     let vay = y.loai == "vay_sao" || y.loai == "them_gio"
+    if y.loai == "mo_tep" {                                       // #1020 tệp trên máy: Ba Mẹ chỉ «Cho mở tệp này» / «Không cho»
+      switch y.trangThai {
+      case "cho": return "Đã xin mở tệp \(ten) — đang chờ Ba Mẹ trả lời…"
+      case "duyet": return "\(y.tenNguoiDuyet ?? "Ba Mẹ") đã cho mở tệp \(ten)!"
+      case "tu_choi": return "Ba Mẹ chưa cho mở tệp \(ten)."
+      default: return nil
+      }
+    }
     switch y.trangThai {
     case "cho":
       if y.choMang == true { return "Đã lưu lời xin vay \(ChuSao.so(y.phut ?? 0)) sao · có mạng là AiiGrow tự gửi Ba Mẹ." }

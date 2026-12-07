@@ -36,6 +36,9 @@ final class HeThongGia: HeThong, @unchecked Sendable {
   func tienTrinh(cuaUid uid: UInt32) -> [TienTrinh] { tienTrinhTheoUid[uid] ?? [] }
   func conSong(pid: Int32) -> Bool { conSongPid.contains(pid) }
   func docTep(_ duongDan: String) -> Data? { tep[duongDan] }
+  /// #1020: đường dẫn macOS (TCC) chặn đọc.
+  @Khoa var chanQuyen: Set<String> = []
+  func thieuQuyenDoc(_ duongDan: String) -> Bool { chanQuyen.contains(duongDan) }
   func uid(cuaTaiKhoan ten: String) -> UInt32? { uidTheoTen[ten] }
   func taiKhoan(cuaUid uid: UInt32) -> String? { uidTheoTen.first(where: { $0.value == uid })?.key }
   func laAdmin(uid: UInt32) -> Bool { uid == 0 || (taiKhoan(cuaUid: uid).map { admin.contains($0) } ?? false) }
@@ -153,6 +156,11 @@ final class MayChuGia: MayChuApi, @unchecked Sendable {
   func xinVay(soSao: Int, mucDich: String?, quaId: String?, lyDo: String?) async throws -> KetQuaYeuCau {
     if let e = xinVayLoi { throw e }
     lanXinVay.append((soSao, mucDich, quaId)); return yeuCauTraVe
+  }
+  /// #1020 xin mở tệp trên máy.
+  @Khoa var lanXinTep: [(muc: String, ten: String, sha256: String, lyDo: String?)] = []
+  func xinTep(muc: String, ten: String, sha256: String, lyDo: String?) async throws -> KetQuaYeuCau {
+    lanXinTep.append((muc, ten, sha256, lyDo)); return yeuCauTraVe
   }
   @Khoa var ketQuaXin: [String: KetQuaLoiXin] = [:]
   func chiTietYeuCau(id: String) async throws -> KetQuaLoiXin { ketQuaXin[id] ?? KetQuaLoiXin(status: "cho") }

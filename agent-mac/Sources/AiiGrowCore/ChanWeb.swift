@@ -5,6 +5,7 @@
 //   • Safari (không có chính sách URL ngoài MDM): khối /etc/hosts mở bằng «# AiiGrow BEGIN», đóng bằng «# AiiGrow END», mỗi dòng trong khối
 //     còn đuôi « # AiiGrow» — gỡ được cả khi khối mất dòng đóng. hosts áp cho CẢ máy nên daemon chỉ đặt khi Con đang ở màn hình.
 //     hosts không làm được «chỉ cho phép» (không chặn được «mọi thứ trừ…») — chế độ đó Safari dựa vào chặn app (mode «hoc»).
+//     hosts cũng không chặn / mở được `file://` — tệp trên máy (#1020) chỉ mở qua URLAllowlist của Chrome / Edge / Brave / Cốc Cốc.
 // Máy chủ quyết định danh sách (dong-bo.windows.web, server/lib/web.ts); daemon chỉ áp, như agent-win WebGuard.cs.
 import Foundation
 
@@ -90,7 +91,9 @@ public enum ChinhSachTrinhDuyet {
   }
 
   /// Danh sách chặn / cho phép theo cú pháp chính sách Chromium (như WebPolicyKeys.Lap).
-  public static func lap(_ p: ChinhSachWeb, mayChuHost: String?) -> (chan: [String], cho: [String]) {
+  /// `tepDuoc` (#1020): URL file:/// đã qua TepTrenMay.urlDuocMo lượt này (băm khớp, không kẽ tiền tố) — chỉ thêm ở «chỉ cho phép»;
+  /// không bao giờ thêm `file://*` hay cả thư mục.
+  public static func lap(_ p: ChinhSachWeb, mayChuHost: String?, tepDuoc: [String] = []) -> (chan: [String], cho: [String]) {
     var chan: [String] = [], cho: [String] = []
     if p.cheDo == ChinhSachWeb.chiChoPhep {
       chan.append("*")
@@ -99,6 +102,18 @@ public enum ChinhSachTrinhDuyet {
     }
     chan += p.chan
     cho += p.cho
+    // Tệp SAU danh sách của Ba Mẹ: chạm trần 900 mục thì cắt tệp, không cắt tên miền Ba Mẹ đã cho.
+    if p.cheDo == ChinhSachWeb.chiChoPhep {
+      // Mỗi tệp thêm TRỌN các dạng URL của nó hoặc không thêm (không để còn NFC mất NFD); hết chỗ ⇒ bỏ cả tệp.
+      var nhom: [(khoa: String, ds: [String])] = []
+      for u in tepDuoc {
+        guard let p = TepTrenMay.duongDan(muc: u, toiDa: TepTrenMay.toiDaKyTuBienThe) else { continue }
+        let k = TepTrenMay.khoaSo(p)
+        if let i = nhom.firstIndex(where: { $0.khoa == k }) { nhom[i].ds.append(u) } else { nhom.append((k, [u])) }
+      }
+      var conCho = tranMuc - Set(cho).count
+      for g in nhom where g.ds.count <= conCho { cho += g.ds; conCho -= g.ds.count }
+    }
     func duyNhat(_ a: [String]) -> [String] { var s = Set<String>(); return Array(a.filter { s.insert($0).inserted }.prefix(tranMuc)) }
     return (duyNhat(chan), duyNhat(cho))
   }
@@ -110,7 +125,7 @@ public enum ChinhSachTrinhDuyet {
   /// • Plist KHÔNG có dấu `AiiGrowManaged` là của người khác: `p` nil ⇒ không động vào; `p` có ⇒ gộp vào, danh sách URL hợp nhất,
   ///   giá trị gốc của các khoá ta ghi đè được cất ở `AiiGrowGoc` để trả lại khi gỡ.
   /// • `p` nil trên plist của ta ⇒ gỡ khoá của ta (trả lại giá trị gốc); rỗng ⇒ nil (xoá tệp).
-  public static func gop(cu: [String: Any]?, trinhDuyet t: TrinhDuyet, p: ChinhSachWeb?, mayChuHost: String?) -> [String: Any]? {
+  public static func gop(cu: [String: Any]?, trinhDuyet t: TrinhDuyet, p: ChinhSachWeb?, mayChuHost: String?, tepDuoc: [String] = []) -> [String: Any]? {
     let coDau = cu?[khoaDanhDau] != nil
     guard coDau || p != nil else { return cu }                       // giám sát/gỡ mà tệp không phải của ta: để nguyên
     let nho = khoaCuaTa(t).filter { $0 != khoaDanhDau }
@@ -120,7 +135,7 @@ public enum ChinhSachTrinhDuyet {
     for k in nho + [khoaDanhDau, khoaGoc] { d.removeValue(forKey: k) }
     for (k, v) in goc { d[k] = v }                                    // trả giá trị gốc trước
     if let p {
-      let (chan, cho) = lap(p, mayChuHost: mayChuHost)
+      let (chan, cho) = lap(p, mayChuHost: mayChuHost, tepDuoc: tepDuoc)
       func hop(_ k: String, _ ta: [String]) -> [String] {
         var s = Set<String>(); let g = goc[k] as? [String] ?? []
         return Array((ta + g).filter { s.insert($0).inserted }.prefix(tranMuc))      // mục của AiiGrow (kể cả «*») đứng trước, luôn được giữ khi cắt trần

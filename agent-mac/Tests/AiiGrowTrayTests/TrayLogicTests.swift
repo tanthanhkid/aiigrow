@@ -138,6 +138,17 @@ final class TrayLogicTests: XCTestCase {
     XCTAssertNil(TrayLogic.dongYeuCau([yc("mo_web", "het_han")]))
   }
 
+  /// #1020: lời xin mở tệp trên máy — câu riêng (không «thêm vào danh sách»), tên tệp.
+  func testDongYeuCauTep() {
+    func yc(_ st: String) -> YeuCauDangCho {
+      YeuCauDangCho(id: "1", loai: "mo_tep", phut: nil, trangThai: st, muc: "file:///Users/be/Downloads/gemini-code-1.html", ten: "gemini-code-1.html")
+    }
+    XCTAssertEqual(TrayLogic.dongYeuCau([yc("cho")]), "Đã xin mở tệp gemini-code-1.html — đang chờ Ba Mẹ trả lời…")
+    var d = yc("duyet"); d.tenNguoiDuyet = "Mẹ Lan"
+    XCTAssertEqual(TrayLogic.dongYeuCau([d]), "Mẹ Lan đã cho mở tệp gemini-code-1.html!")
+    XCTAssertEqual(TrayLogic.dongYeuCau([yc("tu_choi")]), "Ba Mẹ chưa cho mở tệp gemini-code-1.html.")
+  }
+
   func testTaiKhoanThuong() {
     let ra = """
     _amavisd                -6

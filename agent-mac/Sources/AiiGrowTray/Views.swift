@@ -2,6 +2,7 @@
 // Chất liệu Clay gương + icon Fluent 3D + motion «vui»/«ánh men» (Clay.swift, docs/THIET-KE-CLAY.md).
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 import UserNotifications
 import AiiGrowCore
 
@@ -28,10 +29,21 @@ struct XinMoView: View {
   @State private var web = ""
   @State private var loiNhan = ""
   @State private var daMo = false
+  /// #1020 thẻ «Tệp trên máy»: tệp đã chọn (đã băm), câu nhắc (dán file: / tệp sai), đang đọc + băm.
+  @State private var tep: XinThem.TepChon?
+  @State private var tepNhac = ""
+  @State private var dangDocTep = false
+  /// Lần đọc tệp mới nhất — kết quả lần cũ về sau không ghi đè tệp vừa chọn / vừa dán.
+  @State private var luotDocTep = 0
+  /// Bơm sẵn tệp đã chọn (chụp duyệt).
+  var tepSan: XinThem.TepChon? = nil
   private var phut: Int? { tray.tt?.moHet == true ? nil : (tray.tt?.phutSao ?? tray.tt?.soSao?.phutCon) }
   private var appChon: AppMay? { chon.flatMap { c in dsApp.first { $0.muc == c } } }
   /// Chưa quét xong lưới thì chưa gửi (tránh gửi tên trần khi lưới sắp chọn sẵn bundle id).
-  private var loi: XinThem.LoiXin? { daQuet ? XinThem.loiXin(the: the, app: appChon, tenTran: tenGo, web: web) : nil }
+  private var loi: XinThem.LoiXin? {
+    if the == .tep { return XinThem.loiXin(the: .tep, app: nil, web: "", tep: tep) }          // thẻ tệp không cần lưới app
+    return daQuet ? XinThem.loiXin(the: the, app: appChon, tenTran: tenGo, web: web) : nil
+  }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -41,7 +53,7 @@ struct XinMoView: View {
     .padding(22).padding(.bottom, 12).frame(width: 440).nenClay()   // đáy dư cho bóng thẻ (lệch 16 + mờ 15)
     .foregroundColor(ClayMau.chu)
     .animation(ClayMotion.bat, value: xin.daGui)
-    .onAppear { guard !daMo else { return }; daMo = true; the = theBanDau }
+    .onAppear { guard !daMo else { return }; daMo = true; the = theBanDau; if let tepSan { tep = tepSan } }
     .task { await napApp() }
   }
 
@@ -50,7 +62,7 @@ struct XinMoView: View {
       VienClay(ten: "speech_balloon", duPhong: "paperplane.fill", nen: ClayMau.ngocSoft, co: 48)
       VStack(alignment: .leading, spacing: 2) {
         Text("Đã gửi Ba Mẹ!").font(.clay(size: 20, weight: .bold))
-        Chu("Con xin thêm \(HocVienView.tenMucChoi(m)) vào danh sách", co: 14, mau: ClayMau.chu3, dong: 2)
+        Chu(the == .tep ? "Con xin mở tệp \(m)" : "Con xin thêm \(HocVienView.tenMucChoi(m)) vào danh sách", co: 14, mau: ClayMau.chu3, dong: 2)
       }
     }
     VStack(alignment: .leading, spacing: 2) {
@@ -64,26 +76,36 @@ struct XinMoView: View {
   @ViewBuilder private var form: some View {
     if let quayLai { LinkNho(chu: "‹ Quay lại", lam: quayLai) }
     HStack(spacing: 12) {
-      VienClay(ten: the == .web ? "globe_with_meridians" : "puzzle_piece", duPhong: the == .web ? "globe" : "app.fill",
-               nen: the == .web ? ClayMau.lamSoft : ClayMau.timSoft, co: 44)
+      VienClay(ten: the == .web ? "globe_with_meridians" : the == .tep ? "memo" : "puzzle_piece",
+               duPhong: the == .web ? "globe" : the == .tep ? "doc.fill" : "app.fill",
+               nen: the == .web ? ClayMau.lamSoft : the == .tep ? ClayMau.diemSoft : ClayMau.timSoft, co: 44)
         .id(the).transition(.scale(scale: 0.85).combined(with: .opacity))
       VStack(alignment: .leading, spacing: 2) {
         Chu("Xin thêm app / web", co: 18, dam: .bold, dong: 1)
-        Chu("Chọn app trên Mac hoặc gõ địa chỉ trang web", co: 13, mau: ClayMau.chu3, dong: 1)
+        Chu("Chọn app, trang web hoặc tệp trên máy", co: 13, mau: ClayMau.chu3, dong: 1)
       }
     }
-    ChipClay(ds: [(XinThem.The.app, "App trên Mac"), (XinThem.The.web, "Trang web")], chon: $the)
-    if the == .app { theApp } else { theWeb }
-    if the == .web { Text("Lời nhắn cho Ba Mẹ").font(.clay(size: 13, weight: .bold)).foregroundColor(ClayMau.chu3) }
-    TextField(the == .web ? "Con học làm game trên Scratch ạ" : "Nhắn Ba Mẹ: con xem video vẽ tranh ạ", text: $loiNhan)
+    ChipClay(ds: [(XinThem.The.app, "App trên Mac"), (XinThem.The.web, "Trang web"), (XinThem.The.tep, "Tệp trên máy")], chon: $the, cach: 8)
+    switch the {
+    case .app: theApp
+    case .web: theWeb
+    case .tep: theTep
+    }
+    if the != .app { Text("Lời nhắn cho Ba Mẹ").font(.clay(size: 13, weight: .bold)).foregroundColor(ClayMau.chu3) }
+    TextField(the == .web ? "Con học làm game trên Scratch ạ" : the == .tep ? "Bài học cô giao về nhà ạ" : "Nhắn Ba Mẹ: con xem video vẽ tranh ạ", text: $loiNhan)
       .textFieldStyle(.plain).font(.clay(size: 14)).padding(.horizontal, 14).frame(minHeight: 44).clayLom()
     VStack(alignment: .leading, spacing: 6) {
-      Text("Ba Mẹ sẽ chọn nhóm").font(.clay(size: 13, weight: .bold)).foregroundColor(ClayMau.chu3)
-      Chu("Tính phút · 1 sao = 1 phút, hoặc Không tính phút", co: 13, mau: ClayMau.chu3, dong: 3)   // chỉ thông tin (chữ, không chip): Ba Mẹ chọn nhóm khi duyệt
+      if the == .tep {
+        Text("Ba Mẹ sẽ chọn").font(.clay(size: 13, weight: .bold)).foregroundColor(ClayMau.chu3)
+        Chu("Cho mở tệp này, hoặc Không cho · mở tệp không trừ sao", co: 13, mau: ClayMau.chu3, dong: 3)
+      } else {
+        Text("Ba Mẹ sẽ chọn nhóm").font(.clay(size: 13, weight: .bold)).foregroundColor(ClayMau.chu3)
+        Chu("Tính phút · 1 sao = 1 phút, hoặc Không tính phút", co: 13, mau: ClayMau.chu3, dong: 3)   // chỉ thông tin (chữ, không chip): Ba Mẹ chọn nhóm khi duyệt
+      }
     }
     Button(XinThem.nut(the: the, tenApp: loi?.ten)) {
       guard let l = loi else { return }
-      xin.xinMo(muc: l.muc, loai: l.kieu, loiNhan: loiNhan, ten: l.ten)
+      xin.xinMo(muc: l.muc, loai: l.kieu, loiNhan: loiNhan, ten: l.ten, sha256: l.sha256)
     }
     .buttonStyle(NutClayStyle(kieu: .ngoc)).disabled(xin.dangGui || loi == nil)
     if !xin.thongBao.isEmpty, !xin.dangGui { Chu(xin.thongBao, co: 14, dam: .medium, mau: ClayMau.loi, dong: 3) }
@@ -112,7 +134,75 @@ struct XinMoView: View {
     Text("Địa chỉ trang web").font(.clay(size: 13, weight: .bold)).foregroundColor(ClayMau.chu3)
     TextField("scratch.mit.edu", text: $web)
       .textFieldStyle(.plain).font(.clay(size: 14)).padding(.horizontal, 14).frame(minHeight: 44).clayLom()
+      .onChange(of: web) { w in danTep(w) }
     Text("Gõ địa chỉ trang con muốn vào, ví dụ scratch.mit.edu").font(.clay(size: 12)).foregroundColor(ClayMau.chu3)
+  }
+
+  /// #1020 thẻ «Tệp trên máy» (Bàn them-5e3fbz2n — biến thể thẻ tệp): hướng dẫn riêng, «Chọn tệp…», tên tệp + đường dẫn rút gọn.
+  @ViewBuilder private var theTep: some View {
+    Text("Tệp trên máy").font(.clay(size: 13, weight: .bold)).foregroundColor(ClayMau.chu3)
+    Chu("Chọn tệp bài học .html con đã tải về (thường ở Tải về). Ba Mẹ chỉ cho mở đúng tệp này; tệp bị sửa hoặc thay thì phải xin lại.",
+        co: 13, mau: ClayMau.chu3, dong: 4)
+    if let tep {
+      HStack(spacing: 10) {
+        Image(systemName: "doc.text.fill").foregroundColor(ClayMau.ngocInk).font(.system(size: 22))
+        VStack(alignment: .leading, spacing: 2) {
+          Chu(tep.ten, co: 15, dam: .bold, dong: 2)
+          Text(XinThem.duongDanGon(tep.duongDan)).font(.clay(size: 12)).foregroundColor(ClayMau.chu3).lineLimit(2).textSelection(.enabled)
+        }
+        Spacer(minLength: 0)
+      }
+      .padding(12).frame(maxWidth: .infinity, alignment: .leading).clayLom(bo: 18)
+    }
+    Button(dangDocTep ? "Đang đọc tệp…" : (tep == nil ? "Chọn tệp…" : "Chọn tệp khác…")) { moChonTep() }
+      .buttonStyle(NutClayStyle(kieu: .sang)).disabled(dangDocTep)
+    if !tepNhac.isEmpty { Chu(tepNhac, co: 13, dam: .medium, mau: ClayMau.chu2, dong: 3) }
+  }
+
+  /// Dán «file:…» vào thẻ «Trang web» ⇒ chuyển sang thẻ tệp + câu giải thích (không báo «không hợp lệ»); chọn sẵn tệp nếu có thật.
+  private func danTep(_ w: String) {
+    guard TepTrenMay.laTep(w) else { return }
+    let p = XinThem.duongDanDan(w)
+    web = ""
+    tep = nil; luotDocTep += 1; dangDocTep = false          // bỏ tệp chọn trước + lần đọc dở: không gửi nhầm tệp cũ
+    withAnimation(ClayMotion.bat) { the = .tep }
+    tepNhac = XinThem.cauDanTep
+    if let p { docTep(p, nhac: XinThem.cauDanTep) }
+  }
+
+  private func moChonTep() {
+    let pn = NSOpenPanel()
+    pn.canChooseFiles = true; pn.canChooseDirectories = false; pn.allowsMultipleSelection = false
+    pn.allowedContentTypes = [.html]
+    pn.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+    pn.prompt = "Chọn tệp"; pn.message = "Chọn tệp .html con muốn xin Ba Mẹ mở"
+    NSApp.activate(ignoringOtherApps: true)
+    pn.begin { kq in
+      guard kq == .OK, let u = pn.url else { return }
+      docTep(u.path, nhac: "")
+    }
+  }
+
+  /// Đọc + băm ngoài luồng chính (tệp lớn không đơ cửa sổ); không phải .html/.htm / quá lớn / không đọc được ⇒ câu nhắc, bỏ tệp cũ.
+  private func docTep(_ p: String, nhac: String) {
+    dangDocTep = true
+    luotDocTep += 1
+    let luot = luotDocTep
+    Task {
+      let (kq, loi): (XinThem.TepChon?, String?) = await Task.detached(priority: .userInitiated) {
+        let fm = FileManager.default
+        let a = try? fm.attributesOfItem(atPath: p)
+        if let l = XinThem.lyDoTepSai(duongDan: p, laTepThuong: a.map { ($0[.type] as? FileAttributeType) == .typeRegular },
+                                      coByte: (a?[.size] as? NSNumber)?.intValue) { return (nil, l) }
+        guard let d = fm.contents(atPath: p) else { return (nil, XinThem.cauTepKhongDoc) }
+        guard let t = XinThem.tepChon(duongDan: p, noiDung: d) else { return (nil, XinThem.cauTepSai) }
+        return (t, nil)
+      }.value
+      guard luot == luotDocTep else { return }            // đã có lần chọn / dán mới hơn
+      dangDocTep = false
+      tep = kq
+      tepNhac = loi ?? nhac
+    }
   }
 
   private func oApp(_ a: AppMay) -> some View {
@@ -836,8 +926,10 @@ struct ChonPopUp: NSViewRepresentable {
 struct ChipClay<K: Hashable>: View {
   let ds: [(K, String)]
   @Binding var chon: K
+  /// Khoảng giữa các chip (ba chip trong hộp 440 ⇒ 8).
+  var cach: CGFloat = 14
   var body: some View {
-    HStack(spacing: 14) {
+    HStack(spacing: cach) {
       ForEach(ds, id: \.0) { k, nhan in
         Button(nhan) { withAnimation(ClayMotion.bat) { chon = k } }
           .buttonStyle(NutClayStyle(kieu: chon == k ? .chon : .sang))

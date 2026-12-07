@@ -66,6 +66,8 @@ public protocol MayChuApi: AnyObject {
   /// #422: `kieu` «app» | «web» (thẻ «App trên Mac» / «Trang web»); nil ⇒ máy chủ tự xếp. Máy chủ cũ bỏ qua trường lạ.
   /// kieu «web» mà không phải tên miền ⇒ 400 `web_sai` (message máy chủ hiện cho Con).
   func xinDuyet(muc: String, ten: String?, lyDo: String?, kieu: String?) async throws -> KetQuaYeuCau
+  /// #1020: POST api/device/xin-duyet {kieu: "tep", muc: URL file:///, ten, sha256, lyDo?} — sai dạng ⇒ 400 `tep_sai` (message máy chủ hiện cho Con).
+  func xinTep(muc: String, ten: String, sha256: String, lyDo: String?) async throws -> KetQuaYeuCau
   /// Máy dùng chung — PIN theo bé (L13, docs/API.md «S3»): `GET ho-so` · `POST dang-nhap-be {con, pin}` · `POST quen-pin {con}` ·
   /// `POST ba-me-mo {ma}` · `POST dang-xuat` · `POST khoa-lai`. Chỉ các đường trong `DuongMayChung`.
   func mayChung(_ method: String, _ path: String, _ than: [String: Any]?) async throws -> Data
@@ -115,6 +117,9 @@ public extension MayChuApi {
   }
   func dongBo(trangThai: TrangThaiAgent, dung: [MucDung], luc: Date, phutBoiMa: Int) async throws -> KetQuaDongBo {
     try await dongBo(trangThai: trangThai, dung: dung, luc: luc)
+  }
+  func xinTep(muc: String, ten: String, sha256: String, lyDo: String?) async throws -> KetQuaYeuCau {
+    throw LoiApi(maHttp: 404, ma: "khong_co_duong", chu: "Máy chủ chưa hỗ trợ xin mở tệp trên máy")
   }
   func xinVay(soSao: Int, mucDich: String?, quaId: String?, lyDo: String?) async throws -> KetQuaYeuCau {
     try await taoYeuCau(loai: "vay_sao", phut: soSao, giaTri: quaId, lyDo: lyDo ?? "")
@@ -273,6 +278,12 @@ public final class ApiClient: MayChuApi {
     var body: [String: Any] = ["muc": muc]
     if let ten, !ten.isEmpty { body["ten"] = ten }
     if let kieu = XinThem.kieuHopLe(kieu) { body["kieu"] = kieu }
+    if let lyDo, !lyDo.isEmpty { body["lyDo"] = lyDo }
+    return try ApiClient.tachYeuCau(try await gui("POST", "api/device/xin-duyet", body))
+  }
+
+  public func xinTep(muc: String, ten: String, sha256: String, lyDo: String?) async throws -> KetQuaYeuCau {
+    var body: [String: Any] = ["kieu": "tep", "muc": muc, "ten": ten, "sha256": sha256]
     if let lyDo, !lyDo.isEmpty { body["lyDo"] = lyDo }
     return try ApiClient.tachYeuCau(try await gui("POST", "api/device/xin-duyet", body))
   }
