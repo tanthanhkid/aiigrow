@@ -184,3 +184,22 @@ public static class GiuPhimHop
     /// trong lúc dựng thì không kéo hộp lên đè.</param>
     public static bool CanTraLai(bool coHopTruoc, bool hopConMo, bool cuaSoDungGianh) => coHopTruoc && hopConMo && cuaSoDungGianh;
 }
+
+/// <summary>
+/// #1016 (máy test 05/12, BUG-03: bé gõ trên Chrome, tiền cảnh nhảy giữa «AiiGrow», «AiiGrow · Nộp bài viết», «WindowsFormsParkingWindow» mỗi 2–5 giây).
+/// Gốc: app Con dựng lại nội dung (số phút, kết nối dịch vụ đổi…) gỡ đúng control đang là ActiveControl của cửa sổ ⇒ WinForms
+/// (ContainerControl.AfterControlRemoved) gọi SetFocus control kế tiếp DÙ cửa sổ không giữ bàn phím ⇒ Windows kích hoạt cửa sổ app (đang bị hộp «Nộp bài» chặn
+/// nên kích hoạt chuyền sang hộp), control đang giữ phím bị gửi tạm vào cửa sổ đỗ của WinForms. Cửa sổ tự bật (nhiệm vụ mới, khay chạy lại) cũng
+/// ép TopMost + Activate. Luật: cửa sổ không giữ phím thì bỏ ActiveControl trước khi gỡ (đặt ActiveControl lúc không có phím thì WinForms không SetFocus);
+/// cửa sổ tự bật chỉ được kích hoạt khi tiền cảnh đang là cửa sổ của chính khay.
+/// </summary>
+public static class KhongGianhPhim
+{
+    /// <param name="cuaSoGiuPhim">Cửa sổ đang giữ bàn phím (Control.ContainsFocus).</param>
+    /// <param name="activeTrongVung">ActiveControl của cửa sổ nằm trong vùng sắp gỡ.</param>
+    public static bool CanBoActive(bool cuaSoGiuPhim, bool activeTrongVung) => !cuaSoGiuPhim && activeTrongVung;
+
+    /// <param name="tuDong">Khay tự bật cửa sổ (không do bé bấm: nhiệm vụ mới, mở khoá, khay vừa chạy lại, kết quả Ba Mẹ trả lời).</param>
+    /// <param name="foregroundLaCuaMinh">Cửa sổ tiền cảnh thuộc chính tiến trình khay.</param>
+    public static bool DuocKichHoat(bool tuDong, bool foregroundLaCuaMinh) => !tuDong || foregroundLaCuaMinh;
+}

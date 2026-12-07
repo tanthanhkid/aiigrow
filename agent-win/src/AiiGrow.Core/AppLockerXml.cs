@@ -231,6 +231,40 @@ public static class AppLockerXml
         return doc.ToString();
     }
 
+    /// <summary>#1016 (máy test 05/12: Event Log «áp lại AppLocker» mỗi lần dịch vụ khởi động, Widgets.exe sập lặp lại): hai chính sách GIỐNG NHAU về nghĩa —
+    /// cùng các nhóm luật, cùng chế độ, cùng tập luật (thứ tự luật / thuộc tính, khoảng trắng, thuộc tính rỗng không tính; nhóm rỗng «NotConfigured» coi như
+    /// không có). Giống ⇒ dịch vụ không ghi lại (Set-AppLockerPolicy làm AppID nạp lại chính sách, app dạng gói đang chạy như Widgets có thể sập).
+    /// Không đọc được XML ⇒ false (vẫn ghi như cũ).</summary>
+    public static bool CungChinhSach(string? a, string? b)
+    {
+        var ca = ChuanHoa(a);
+        var cb = ChuanHoa(b);
+        return ca != null && cb != null && ca == cb;
+    }
+
+    private static string? ChuanHoa(string? xml)
+    {
+        if (string.IsNullOrWhiteSpace(xml)) return null;
+        XDocument d;
+        try { d = XDocument.Parse(xml.Trim().TrimStart('\uFEFF')); } catch { return null; }
+        if (d.Root is not { } root || root.Name.LocalName != "AppLockerPolicy") return null;
+        var nhom = root.Elements()
+            .Where(e => !(e.Name.LocalName == "RuleCollection" && !e.HasElements && ((string?)e.Attribute("EnforcementMode") ?? "NotConfigured") == "NotConfigured"))
+            .Select(ChuanHoaPhanTu).OrderBy(x => x, StringComparer.Ordinal);
+        return ChuanHoaDau(root) + "[" + string.Join("|", nhom) + "]";
+    }
+
+    private static string ChuanHoaDau(XElement e) =>
+        e.Name.LocalName + "(" + string.Join(",", e.Attributes().Where(x => !x.IsNamespaceDeclaration && x.Value.Length > 0)
+            .Select(x => x.Name.LocalName + "=" + x.Value).OrderBy(x => x, StringComparer.Ordinal)) + ")";
+
+    private static string ChuanHoaPhanTu(XElement e)
+    {
+        var con = e.Elements().Select(ChuanHoaPhanTu).OrderBy(x => x, StringComparer.Ordinal).ToList();
+        var chu = e.HasElements ? "" : e.Value.Trim();
+        return ChuanHoaDau(e) + (chu.Length > 0 ? "'" + chu + "'" : "") + (con.Count > 0 ? "[" + string.Join("|", con) + "]" : "");
+    }
+
     public static string RemoveOurs(string? existingXml)
     {
         var doc = Parse(existingXml);

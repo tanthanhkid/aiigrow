@@ -172,6 +172,35 @@ internal static class UI
         catch { return false; }
     }
 
+    /// <summary>#1016: gọi TRƯỚC khi gỡ control trong <paramref name="vung"/> của cửa sổ <paramref name="f"/>. Cửa sổ không giữ bàn phím (bé đang gõ ở Chrome / ở hộp
+    /// khác của khay) mà ActiveControl nằm trong vùng ⇒ bỏ ActiveControl: WinForms không SetFocus khi đặt ActiveControl lúc cửa sổ không có phím, còn gỡ
+    /// đúng ActiveControl thì nó SetFocus control kế tiếp bất kể ⇒ cửa sổ app tự lên trước, phím bé gõ rơi vào khay. Cửa sổ đang giữ phím ⇒
+    /// <paramref name="giu"/> (vd nút mục đang chọn, nằm ngoài vùng) nhận phím, không để control bị gỡ kéo phím vào cửa sổ đỗ của WinForms.</summary>
+    public static void NhaPhimTruocKhiGo(ContainerControl f, Control vung, Control? giu = null)
+    {
+        if (f.IsDisposed || !f.IsHandleCreated) return;
+        var a = f.ActiveControl;
+        var trongVung = a != null && (ReferenceEquals(a, vung) || vung.Contains(a));
+        if (!trongVung) return;
+        try
+        {
+            var coPhim = f.ContainsFocus;
+            if (AiiGrow.Core.KhongGianhPhim.CanBoActive(coPhim, trongVung)) f.ActiveControl = null;
+            else if (coPhim && giu is { IsDisposed: false, CanSelect: true } && !ReferenceEquals(giu, vung) && !vung.Contains(giu)) f.ActiveControl = giu;
+        }
+        catch { }
+    }
+
+    /// <summary>#1016: cửa sổ tự bật (không do bé bấm) mà tiền cảnh đang là app khác ⇒ chỉ đưa lên trên cùng nhóm thường, KHÔNG kích hoạt (phím bé đang gõ ở lại app đó).</summary>
+    public static void DuaLenKhongKichHoat(IntPtr hWnd)
+    {
+        if (hWnd == IntPtr.Zero) return;
+        try { SetWindowPos(hWnd, IntPtr.Zero /* HWND_TOP */, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate); } catch { }
+    }
+
+    /// <summary>#1016: được kích hoạt cửa sổ khay không — do bé bấm thì được; khay tự bật thì chỉ khi tiền cảnh đang là cửa sổ của khay.</summary>
+    public static bool DuocKichHoat(bool tuDong) => AiiGrow.Core.KhongGianhPhim.DuocKichHoat(tuDong, !tuDong || ForegroundLaCuaMinh());
+
     /// <summary>#996: dựng lại control của <paramref name="f"/> mà không giành bàn phím của hộp khác đang mở — using (UI.GiuPhimHop(this)) { …gỡ / thêm control… }.
     /// Xem <see cref="AiiGrow.Core.GiuPhimHop"/>.</summary>
     public static IDisposable GiuPhimHop(Form f) => new GiuPhim(f);

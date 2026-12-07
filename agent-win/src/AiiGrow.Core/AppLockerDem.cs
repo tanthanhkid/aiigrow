@@ -54,6 +54,13 @@ public static class AppLockerDem
     /// <summary>Cần dọn: chính sách hiệu lực đọc được và rỗng, mà đệm chính sách còn tệp. <paramref name="docLoi"/> ⇒ không đụng.</summary>
     public static bool CanDon(bool docLoi, string? xml, string? thuMuc = null) => !docLoi && ChinhSachRong(xml) && SoTepDem(thuMuc) > 0;
 
+    /// <summary>#1016: dọn đệm cách nhau ít nhất ngần này. Windows có thể dựng lại tệp đệm cho chính sách rỗng ⇒ trước đây MỖI lần dịch vụ khởi động / gỡ luật
+    /// lại dừng AppIDSvc, xoá đệm, kết thúc Start / Search / ShellExperienceHost của bé (Event Log máy test 05/12: «dọn bộ đệm» lặp lại, Widgets.exe sập).</summary>
+    public static readonly TimeSpan DonLaiSau = TimeSpan.FromHours(24);
+
+    /// <summary>#1016: được dọn lần này không — chưa dọn bao giờ, hoặc lần trước cách đủ <see cref="DonLaiSau"/> (đồng hồ bị chỉnh lùi / tiến xa cũng tính là đủ).</summary>
+    public static bool NenDon(DateTimeOffset? lanTruoc, DateTimeOffset bay) => lanTruoc is not { } t || (bay - t).Duration() >= DonLaiSau;
+
     /// <summary>Xoá các tệp đệm chính sách. Trả số tệp đã xoá; tệp bị khoá thì bỏ qua (lần khởi động sau dọn nốt).</summary>
     public static int Xoa(string? thuMuc = null)
     {

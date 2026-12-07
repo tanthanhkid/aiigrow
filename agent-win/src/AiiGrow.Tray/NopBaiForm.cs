@@ -56,6 +56,7 @@ internal sealed class NopBaiForm : HopKhayCoBan
 
     private void Xoa()
     {
+        NhaPhim();   // #1016
         _note.Parent?.Controls.Remove(_note);
         foreach (var pb in Flow.Controls.OfType<FlowLayoutPanel>().SelectMany(h => h.Controls.OfType<PictureBox>())) { pb.Image?.Dispose(); pb.Image = null; }
         XoaHet();
