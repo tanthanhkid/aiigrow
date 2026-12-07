@@ -41,7 +41,11 @@ export default function HoTro() {
   const { lam, loi: loiLam, dangChay } = useLam();
   useEffect(() => { const t = setInterval(tai, 10_000); return () => clearInterval(t); }, [tai]);
   // gợi ý nhanh gửi riêng câu của nó — không xoá bản nháp Ba Mẹ đang gõ
-  const gui = (chu?: string) => lam(async () => { await bm.goi("ho-tro", { noiDung: chu ?? nd }); if (chu === undefined) { setNd(""); if (soan) router.setParams({ soan: undefined }); } await tai(); });
+  // ?soan bỏ TRƯỚC khi chờ máy chủ (setParams đánh vào màn đang mở — lùi ra giữa chừng thì sẽ trúng màn khác); gửi lỗi thì bản nháp vẫn còn trong ô
+  const gui = (chu?: string) => lam(async () => {
+    if (chu === undefined && soan) router.setParams({ soan: undefined });
+    await bm.goi("ho-tro", { noiDung: chu ?? nd }); if (chu === undefined) setNd(""); await tai();
+  });
   const dauTien = d?.tin[0]?.created_at;
   return (
     <Man lui={{ chu: "" }} tieu="AiiGrow hỗ trợ" phai={<NutVien chu="Hay gặp ›" bam={() => setFaq(true)} />} cuonCuoi day={
