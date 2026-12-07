@@ -47,11 +47,17 @@ final class TepTrenMayTests: XCTestCase {
     var l: [String: String] = [:]
     XCTAssertEqual(TepTrenMay.urlDuocMo([TepChoPhep(url: "file:///Volumes/NAS/a.html", sha256: bamDung)], bamTep: { _ in XCTFail("không được đụng ổ mạng"); return nil },
                                         lietKe: { _ in [] }, lyDo: { l[$0] = $1 }), [])
-    let p = "/Users/be/Downloads/Bài học;1.html"
+    let p = "/Users/be/Downloads/bài;1.html"
     let ds = TepTrenMay.bienThe(TepTrenMay.muc(duongDan: p))
-    XCTAssertTrue(ds.contains(TepTrenMay.muc(duongDan: p.precomposedStringWithCanonicalMapping)))
-    XCTAssertTrue(ds.contains(TepTrenMay.muc(duongDan: p.decomposedStringWithCanonicalMapping)), "Finder đưa NFD")
-    XCTAssertTrue(ds.contains { $0.contains("%3B1.html") }, "Chromium mã hoá ; thành %3B")
+    XCTAssertTrue(ds.contains("file:///Users/be/Downloads/b%C3%A0i;1.html"), "dạng NFC (gõ tay bằng bàn phím tiếng Việt)")
+    XCTAssertTrue(ds.contains("file:///Users/be/Downloads/ba%CC%80i;1.html"), "dạng NFD (Finder)")
+    XCTAssertTrue(ds.contains("file:///Users/be/Downloads/b%C3%A0i%3B1.html"), "Chromium mã hoá ; thành %3B")
+    XCTAssertTrue(ds.contains("file:///Users/be/Downloads/ba%CC%80i%3B1.html"))
+    let ngoac = TepTrenMay.bienThe(TepTrenMay.muc(duongDan: "/Users/be/Bai [Toan].html"))
+    XCTAssertTrue(ngoac.contains("file:///Users/be/Bai%20%5BToan%5D.html")); XCTAssertTrue(ngoac.contains("file:///Users/be/Bai%20[Toan].html"))
+    let dai = "/Users/be/" + String(repeating: "thư mục bài học/", count: 14) + "bài.html"
+    let mDai = TepTrenMay.muc(duongDan: dai.precomposedStringWithCanonicalMapping)
+    XCTAssertTrue(TepTrenMay.bienThe(mDai).count >= 2, "dạng NFD dài hơn 500 ký tự vẫn được thêm")
     XCTAssertTrue(ds.allSatisfy { TepTrenMay.duongDan(muc: $0).map { $0.precomposedStringWithCanonicalMapping } == p.precomposedStringWithCanonicalMapping },
                   "mọi dạng đều là CÙNG một tệp")
     XCTAssertEqual(TepTrenMay.bienThe(url("a.html")), [url("a.html")])
@@ -128,6 +134,14 @@ final class TepTrenMayTests: XCTestCase {
                    "a.html.html bị thay nội dung ⇒ thành kẽ ⇒ a.html cũng không thêm")
     // Mục kia mất đi ⇒ lượt sau thêm lại.
     XCTAssertEqual(duoc(ds, tep: [thuMuc + "/a.html": noiDung], lyDo: &l), [url("a.html")])
+  }
+
+  /// Chromium so tiền tố theo BYTE: «a.html» + U+FE0F / dấu kết hợp / ZWJ là ký tự Swift khác nhưng vẫn là tiền tố byte ⇒ phải là kẽ.
+  func testKeTienToTheoByteKhongTheoKyTu() {
+    for duoi in ["\u{FE0F}.html", "\u{301}.html", "\u{200D}x.html"] {
+      XCTAssertTrue(TepTrenMay.coKeTienTo(ten: "a.html", dsTen: ["a.html", "a.html" + duoi]), "a.html\(duoi.unicodeScalars.map { String($0.value, radix: 16) })")
+    }
+    XCTAssertTrue(TepTrenMay.coKeTienTo(ten: "bài.html", dsTen: ["bài.html".decomposedStringWithCanonicalMapping + "\u{FE0F}"]))
   }
 
   func testKeTienToSoChuanHoaUnicode() {
@@ -220,7 +234,7 @@ final class TepTrenMayTests: XCTestCase {
     dongHo.tien(5); _ = await b.apChinhSach()
     XCTAssertFalse(cho().contains(u))
     guard case let .trangThai(s) = await b.xuLyIPC(.trangThai, uidGoi: 501) else { return XCTFail() }
-    XCTAssertEqual(s.tepThieuQuyen, true)
+    XCTAssertEqual(s.tepThieuQuyen, [u], "báo đúng tệp bị chặn")
     XCTAssertTrue(fake.log.contains { $0.contains("Truy cập toàn bộ ổ đĩa") })
   }
 

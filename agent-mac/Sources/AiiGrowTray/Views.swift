@@ -164,6 +164,7 @@ struct XinMoView: View {
     guard TepTrenMay.laTep(w) else { return }
     let p = XinThem.duongDanDan(w)
     web = ""
+    tep = nil; luotDocTep += 1; dangDocTep = false          // bỏ tệp chọn trước + lần đọc dở: không gửi nhầm tệp cũ
     withAnimation(ClayMotion.bat) { the = .tep }
     tepNhac = XinThem.cauDanTep
     if let p { docTep(p, nhac: XinThem.cauDanTep) }

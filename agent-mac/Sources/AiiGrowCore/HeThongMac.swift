@@ -122,6 +122,7 @@ public final class HeThongMac: HeThong {
   /// Nhớ băm theo (thiết bị, inode, cỡ, mtime, ctime): ctime do nhân đặt, người dùng không lùi được ⇒ nội dung đổi là băm lại.
   private var nhoBam: [String: (khoa: [Int64], bam: String)] = [:]
   private let khoaBam = NSLock()
+  private var cuaSoDoc: (batDau: TimeInterval, byte: Int) = (0, 0)
   public func bamTep(_ duongDan: String, toiDaByte: Int) -> String? {
     let fd = open(duongDan, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
     guard fd >= 0 else { return nil }
@@ -132,6 +133,11 @@ public final class HeThongMac: HeThong {
                          Int64(st.st_ctimespec.tv_sec), Int64(st.st_ctimespec.tv_nsec)]
     khoaBam.lock()
     if let n = nhoBam[duongDan], n.khoa == khoa { khoaBam.unlock(); return n.bam }
+    // Trần đọc mới 64 MB mỗi 5 giây: lần áp đầu (đệm trống) với nhiều tệp lớn không giữ actor hàng chục giây — tệp còn lại băm ở các vòng sau.
+    let bayGio = ProcessInfo.processInfo.systemUptime
+    if bayGio - cuaSoDoc.batDau > 5 { cuaSoDoc = (bayGio, 0) }
+    guard cuaSoDoc.byte + Int(st.st_size) <= 64 * 1024 * 1024 || cuaSoDoc.byte == 0 else { khoaBam.unlock(); return nil }
+    cuaSoDoc.byte += Int(st.st_size)
     khoaBam.unlock()
     let h = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
     guard let d = try? h.readToEnd() ?? Data(), d.count == Int(st.st_size) else { return nil }

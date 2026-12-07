@@ -337,7 +337,7 @@ final class TrayApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
           if y.loai == "mo_tep" { TrayApp.moTep(m) } else { TrayApp.moMuc(m, laWeb: y.loai == "mo_web") }
         },
         nhanBaMe: { [weak self] in self?.cuaSoTraLoi?.close(); self?.moApp(.tinNhan) },
-        veHomNay: { [weak self] in self?.cuaSoTraLoi?.close(); self?.moApp(.homNay) }, tepThieuQuyen: t?.tepThieuQuyen == true))
+        veHomNay: { [weak self] in self?.cuaSoTraLoi?.close(); self?.moApp(.homNay) }, tray: model))
     }
   }
 

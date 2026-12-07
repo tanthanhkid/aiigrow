@@ -216,8 +216,9 @@ struct AppKetQuaView: View {
   var mo: () -> Void = {}
   var nhanBaMe: () -> Void = {}
   var veHomNay: () -> Void = {}
-  /// #1020: dịch vụ AiiGrow chưa đọc được tệp (macOS chặn) ⇒ nhắc Ba Mẹ bật quyền.
-  var tepThieuQuyen = false
+  /// #1020: trạng thái daemon SỐNG (tệp nào macOS chặn daemon đọc) — cửa sổ mở trước khi daemon kịp thử đọc vẫn tự hiện nhắc khi có.
+  @ObservedObject var tray: TrayModel = TrayModel()
+  private var tepThieuQuyen: Bool { y.muc.map { m in tray.tt?.tepThieuQuyen?.contains(m) ?? false } ?? false }
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       let nguoi = y.tenNguoiDuyet ?? "Ba Mẹ"

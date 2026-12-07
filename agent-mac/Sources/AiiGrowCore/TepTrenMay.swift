@@ -20,6 +20,8 @@ public struct TepChoPhep: Codable, Equatable, Sendable {
 public enum TepTrenMay {
   public static let duoiHopLe: Set<String> = ["html", "htm"]
   public static let toiDaKyTu = 500
+  /// Trần độ dài cho các DẠNG URL suy ra từ một mục đã hợp lệ (NFD / mã hoá khác dài hơn chuỗi máy chủ gửi).
+  public static let toiDaKyTuBienThe = 4000
   /// Tệp lớn hơn ⇒ không băm (không cho). Bài HTML tải về thường vài trăm KB.
   public static let toiDaByte = 20 * 1024 * 1024
   /// Máy chủ gửi tối đa 100 mục.
@@ -36,8 +38,8 @@ public enum TepTrenMay {
   /// Kiểm `muc` theo hợp đồng ⇒ đường dẫn tuyệt đối (đã giải mã phần trăm); sai ⇒ nil.
   /// file:/// · ≤ 500 ký tự · không `..` · không `?` / `#` · không `*` (ký tự đại diện của bộ lọc) · không ký tự điều khiển / khoảng trắng thô ·
   /// không `%2F` / `%5C` / `%00` (một tên tệp chứa «/» làm lệch thư mục khi kiểm kẽ tiền tố) · đuôi .html / .htm (không phân biệt hoa thường).
-  public static func duongDan(muc: String) -> String? {
-    guard !muc.isEmpty, muc.count <= toiDaKyTu, muc.hasPrefix("file:///") else { return nil }
+  public static func duongDan(muc: String, toiDa: Int = toiDaKyTu) -> String? {
+    guard !muc.isEmpty, muc.count <= toiDa, muc.hasPrefix("file:///") else { return nil }
     guard !muc.contains("?"), !muc.contains("#"), !muc.contains("*") else { return nil }
     guard !muc.unicodeScalars.contains(where: { CharacterSet.whitespacesAndNewlines.contains($0) || CharacterSet.controlCharacters.contains($0) }) else { return nil }
     let thuong = muc.lowercased()
@@ -60,14 +62,29 @@ public enum TepTrenMay {
     !["/Volumes/", "/Network/", "/net/", "/System/Volumes/Data/Volumes/"].contains { p.hasPrefix($0) }
   }
 
+  /// Ký tự mà Foundation và Chromium có thể mã hoá khác nhau trong đường dẫn tệp (Foundation: `[ ] ^ | { } \``  ⇒ %XX, `;` để nguyên;
+  /// Chromium FilePathToFileURL mã hoá `;`, GURL có thể để nguyên một số ký tự kia) ⇒ thêm cả dạng để nguyên lẫn dạng %XX.
+  static let kyTuHaiDang: [Character] = [";", "[", "]", "^", "|", "{", "}", "`"]
+  /// Mã hoá phần trăm một đường dẫn tuyệt đối (giữ NGUYÊN dạng Unicode của chuỗi — `URL(fileURLWithPath:)` đổi NFC sang NFD).
+  static func maHoa(_ p: String, deNguyen: Set<Character>) -> String? {
+    var cho = CharacterSet.urlPathAllowed
+    cho.remove(charactersIn: "%?#;[]^|{}`")
+    for c in deNguyen { cho.insert(charactersIn: String(c)) }
+    return p.addingPercentEncoding(withAllowedCharacters: cho).map { "file://" + $0 }
+  }
+
   /// Các dạng URL của CÙNG một tệp mà Chromium có thể dựng: chuỗi máy chủ gửi + đường dẫn dạng NFC / NFD (Finder / Launch Services đưa NFD,
-  /// gõ tay thường NFC — APFS coi là một tệp) × `;` để nguyên / `%3B` (Chromium FilePathToFileURL mã hoá `;`). Bộ lọc so theo byte nên thêm đủ.
+  /// gõ tay thường NFC — APFS coi là một tệp) × ký tự hai dạng (để nguyên / %XX). Bộ lọc so theo byte nên thêm đủ; tối đa 32 dạng.
   public static func bienThe(_ url: String) -> [String] {
-    guard let p = duongDan(muc: url) else { return [] }
+    guard let p = duongDan(muc: url, toiDa: toiDaKyTuBienThe) else { return [] }
     var kq: [String] = [url], thay: Set<String> = [url]
+    let co = Array(Set(p.filter { kyTuHaiDang.contains($0) })).sorted().prefix(3)        // 2^3 tổ hợp × 2 dạng Unicode
     for d in [p.precomposedStringWithCanonicalMapping, p.decomposedStringWithCanonicalMapping] {
-      let m = muc(duongDan: d)
-      for v in [m, m.replacingOccurrences(of: ";", with: "%3B")] where duongDan(muc: v) != nil && thay.insert(v).inserted { kq.append(v) }
+      for mask in 0..<(1 << co.count) {
+        let nguyen = Set(co.enumerated().filter { mask & (1 << $0.offset) != 0 }.map(\.element))
+        guard let v = maHoa(d, deNguyen: nguyen), duongDan(muc: v, toiDa: toiDaKyTuBienThe) != nil, thay.insert(v).inserted else { continue }
+        kq.append(v)
+      }
     }
     return kq
   }
@@ -82,13 +99,20 @@ public enum TepTrenMay {
     return t
   }
 
-  /// Tên đem so kẽ tiền tố: chuẩn hoá Unicode (NFC) + chữ thường — ổ APFS mặc định không phân biệt hoa/thường và chuẩn hoá Unicode.
-  static func khoaSo(_ s: String) -> String { s.precomposedStringWithCanonicalMapping.lowercased() }
+  /// Khoá «cùng một tên» trên APFS (không phân biệt hoa/thường, không phân biệt dạng Unicode): NFD + chữ thường.
+  static func khoaSo(_ s: String) -> String { s.decomposedStringWithCanonicalMapping.lowercased() }
 
   /// Trong `dsTen` (các mục cùng thư mục) có mục nào KHÁC tệp `ten` mà tên bắt đầu bằng `ten` không — có ⇒ Chromium cho `ten` là lọt sang mục đó.
+  /// So theo BYTE UTF-8 như Chromium (không theo ký tự Swift: «a.html» + dấu kết hợp / U+FE0F / ZWJ là một ký tự khác nhưng vẫn là tiền tố byte),
+  /// ở cả dạng NFD lẫn NFC (URLAllowlist mang cả hai), chữ thường.
   public static func coKeTienTo(ten: String, dsTen: [String]) -> Bool {
     let k = khoaSo(ten)
-    return dsTen.contains { let m = khoaSo($0); return m != k && m.hasPrefix(k) }
+    let tienTo = [ten.decomposedStringWithCanonicalMapping.lowercased(), ten.precomposedStringWithCanonicalMapping.lowercased()].map { Array($0.utf8) }
+    return dsTen.contains { m in
+      guard khoaSo(m) != k else { return false }
+      let dang = [m.decomposedStringWithCanonicalMapping.lowercased(), m.precomposedStringWithCanonicalMapping.lowercased()].map { Array($0.utf8) }
+      return dang.contains { d in tienTo.contains { d.starts(with: $0) } }
+    }
   }
 
   public static let lyDoKhongDoc = "không đọc được tệp"

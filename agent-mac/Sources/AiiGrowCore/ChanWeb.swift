@@ -99,10 +99,11 @@ public enum ChinhSachTrinhDuyet {
       chan.append("*")
       cho += tatCa.map(\.scheme)
       if let h = ChinhSachWeb.sach(mayChuHost) { cho.append(h) }
-      cho += tepDuoc.filter { TepTrenMay.duongDan(muc: $0) != nil }
     }
     chan += p.chan
     cho += p.cho
+    // Tệp SAU danh sách của Ba Mẹ: chạm trần 900 mục thì cắt tệp, không cắt tên miền Ba Mẹ đã cho.
+    if p.cheDo == ChinhSachWeb.chiChoPhep { cho += tepDuoc.filter { TepTrenMay.duongDan(muc: $0, toiDa: TepTrenMay.toiDaKyTuBienThe) != nil } }
     func duyNhat(_ a: [String]) -> [String] { var s = Set<String>(); return Array(a.filter { s.insert($0).inserted }.prefix(tranMuc)) }
     return (duyNhat(chan), duyNhat(cho))
   }

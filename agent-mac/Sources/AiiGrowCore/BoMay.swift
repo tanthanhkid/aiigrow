@@ -587,19 +587,19 @@ public actor BoMay {
   /// Lý do không thêm chỉ ghi log khi đổi (không ghi mỗi 5 giây).
   private var lyDoTepDaGhi: [String: String] = [:]
   /// Có tệp đã cho mà macOS chặn daemon đọc (TCC) — TrangThai.tepThieuQuyen.
-  private var tepThieuQuyen = false
+  private var tepThieuQuyen: [String] = []
   private func tepDuocMo(_ web: ChinhSachWeb?) -> [String] {
-    guard let web, web.cheDo == ChinhSachWeb.chiChoPhep, !web.tep.isEmpty else { lyDoTepDaGhi = [:]; tepThieuQuyen = false; return [] }
+    guard let web, web.cheDo == ChinhSachWeb.chiChoPhep, !web.tep.isEmpty else { lyDoTepDaGhi = [:]; tepThieuQuyen = []; return [] }
     let ht = heThong
     var lyDo: [String: String] = [:]
     let ds = TepTrenMay.urlDuocMo(web.tep, bamTep: { ht.bamTep($0, toiDaByte: TepTrenMay.toiDaByte) }, lietKe: { ht.lietKeThuMuc($0) },
                                   lyDo: { lyDo[$0] = $1 })
-    var thieu = false
+    var thieu: [String] = []
     for (u, l) in lyDo where l == TepTrenMay.lyDoKhongDoc {
-      if let p = TepTrenMay.duongDan(muc: u), ht.thieuQuyenDoc(p) { lyDo[u] = "macOS chặn đọc — Ba Mẹ cần bật «Truy cập toàn bộ ổ đĩa» cho AiiGrow"; thieu = true }
+      if let p = TepTrenMay.duongDan(muc: u), ht.thieuQuyenDoc(p) { lyDo[u] = "macOS chặn đọc — Ba Mẹ cần bật «Truy cập toàn bộ ổ đĩa» cho AiiGrow"; thieu.append(u) }
     }
     for (u, l) in lyDo where lyDoTepDaGhi[u] != l { heThong.ghiLog("Tệp trên máy chưa mở được \(u): \(l)") }
-    lyDoTepDaGhi = lyDo; tepThieuQuyen = thieu
+    lyDoTepDaGhi = lyDo; tepThieuQuyen = thieu.sorted()
     return ds
   }
 
@@ -684,12 +684,14 @@ public actor BoMay {
       return await xinVay(soSao: phut, mucDich: nil, quaId: nil, loiNhan: loiNhan)
     case let .xinVay(soSao, mucDich, quaId, loiNhan):
       return await xinVay(soSao: soSao, mucDich: mucDich, quaId: quaId, loiNhan: loiNhan)
-    case let .xinMo(muc, loai, loiNhan, ten, sha256) where XinThem.kieuHopLe(loai) == "tep":
+    case let .xinMo(muc, loai, loiNhan, _, sha256) where XinThem.kieuHopLe(loai) == "tep":
       // #1020 «Tệp trên máy»: kiểm hợp đồng ở daemon (tray chạy dưới tài khoản Con — không tin), gửi kieu «tep» + sha256 tray băm.
-      guard TepTrenMay.duongDan(muc: muc) != nil, let bam = TepTrenMay.bamChuan(sha256),
-            let tenTep = XinThem.tenGon(ten ?? TepTrenMay.duongDan(muc: muc).map { ($0 as NSString).lastPathComponent }) else {
+      // Tên tệp luôn lấy từ chính đường dẫn (Ba Mẹ thấy đúng tệp thật), không tin `ten` tray gửi.
+      guard let p = TepTrenMay.duongDan(muc: muc), let bam = TepTrenMay.bamChuan(sha256),
+            let tenTep = XinThem.tenGon((p as NSString).lastPathComponent) else {
         return .loi(ma: "tep_sai", chu: XinThem.cauTepSai)
       }
+      guard TepTrenMay.laOMayNay(p) else { return .loi(ma: "tep_sai", chu: XinThem.cauTepONgoai) }
       let ln = loiNhan.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : String($0.prefix(300)) }
       let tra = await guiYeuCau { try await self.api.xinTep(muc: muc, ten: tenTep, sha256: bam, lyDo: ln) }
       if case let .ok(id?) = tra { theoDoiYeuCau(YeuCauDangCho(id: id, loai: "mo_tep", phut: nil, trangThai: "cho", muc: muc, ten: tenTep, luc: dongHo())) }
@@ -1677,7 +1679,7 @@ public actor BoMay {
         tt.dangTinhPhut = appDangTinh
       }
       tt.yeuCauCho = theoDoi
-      if tepThieuQuyen { tt.tepThieuQuyen = true }
+      if !tepThieuQuyen.isEmpty { tt.tepThieuQuyen = tepThieuQuyen }
       if moTamDangMo() { tt.moOfflineDen = cauHinh.moTamOffline?.moDen }
       tt.nhapMaOffline = p.flatMap { pp in hl.map { choNhapMaOffline(pp, $0) } } ?? false
       let homNay = DemPhut.ngay(dongHo()), be = beDangDung()

@@ -139,8 +139,8 @@ public struct TrangThai: Codable, Equatable {
   /// #1007: hiện «Con còn dùng không?» chừng này giây trước hạn.
   public var tuDangXuatHoiGiay: Int?
   /// #1020: có tệp Ba Mẹ đã cho mà dịch vụ AiiGrow không đọc được vì macOS chặn (thư mục Tải về / Màn hình nền / Tài liệu cần quyền
-  /// «Truy cập toàn bộ ổ đĩa» cho AiiGrow) ⇒ khay nói rõ cần Ba Mẹ bật quyền. nil = không / daemon cũ.
-  public var tepThieuQuyen: Bool?
+  /// «Truy cập toàn bộ ổ đĩa» cho AiiGrow) ⇒ khay nói rõ cần Ba Mẹ bật quyền. Giá trị = URL các tệp đó (như máy chủ gửi). nil = không / daemon cũ.
+  public var tepThieuQuyen: [String]?
   /// #339: tăng mỗi lần daemon thấy danh sách bé của máy đổi (Ba Mẹ thêm / bỏ gán) — màn chọn tên đang mở thì tải lại. nil = daemon cũ.
   public var hoSoSeq: Int?
   /// Máy chưa ghép nhưng có token gói cài một chạm ⇒ cửa sổ Ghép chỉ hỏi tài khoản của Con, không hỏi mã 6 số. Chỉ cho phiên Ba Mẹ.
