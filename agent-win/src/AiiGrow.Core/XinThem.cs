@@ -86,6 +86,8 @@ public static class XinThemChonView
 {
     public const string KieuApp = "app";
     public const string KieuWeb = "web";
+    /// <summary>#1019: thẻ «Tệp trên máy» — xin mở một tệp .html (<see cref="XinTepView"/>).</summary>
+    public const string KieuTep = "tep";
 
     /// <summary>Nút trên thẻ Sao ở Hôm nay (ngay dưới «Xin Ba Mẹ cho vay sao») — cả «Mở hết» lẫn «Theo danh sách».</summary>
     public const string NutHomNay = "Xin thêm app / web";
@@ -93,7 +95,7 @@ public static class XinThemChonView
     public const string MenuKhay = "Xin thêm app / web…";
     public const string TieuDeCuaSo = "AiiGrow · Xin thêm app / web";
     public const string Tieu = "Xin thêm app / web";
-    public const string Phu = "Chọn app trên máy hoặc gõ địa chỉ trang web";
+    public const string Phu = "Chọn app, trang web hoặc tệp bài học trên máy";
     public const string TheApp = "App trên máy";
     public const string TheWeb = "Trang web";
     public const string AppDaCai = "App đã cài trên máy";
@@ -109,8 +111,8 @@ public static class XinThemChonView
     /// <summary>Nút gửi ở thẻ app: «Xin Ba Mẹ thêm Minecraft»; chưa chọn ⇒ «Chọn một app để xin» (nút tắt).</summary>
     public static string NutApp(string? ten) => string.IsNullOrWhiteSpace(ten) ? "Chọn một app để xin" : XinThemView.Nut(ten.Trim());
 
-    /// <summary>Chỉ «app» / «web» được gửi máy chủ; giá trị khác ⇒ null (không gửi trường kieu).</summary>
-    public static string? ChuanKieu(string? kieu) => kieu is KieuApp or KieuWeb ? kieu : null;
+    /// <summary>Chỉ «app» / «web» / «tep» được gửi máy chủ; giá trị khác ⇒ null (không gửi trường kieu).</summary>
+    public static string? ChuanKieu(string? kieu) => kieu is KieuApp or KieuWeb or KieuTep ? kieu : null;
 
     /// <summary>Kiểm cơ bản địa chỉ trang tại máy: bỏ «https://», đường dẫn / cổng (giữ «www.» — máy chủ tự chuẩn hoá, không tự nới thành «edu.vn»); phải là tên miền có dấu chấm, đuôi ≥ 2 chữ cái.
     /// Trả tên miền chữ thường (gửi máy chủ — máy chủ vẫn chuẩn hoá lại) hoặc null ⇒ hiện <see cref="WebSai"/>.</summary>

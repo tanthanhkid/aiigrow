@@ -560,7 +560,7 @@ internal sealed class TrayContext : ApplicationContext
                 XinAppWebCho.Xoa(XinThemForm.TepXinCho, x.Id, now);
                 _xinAwLoi.Remove(x.Id);
                 if (kq == TrayView.KetQuaXin.Duoc) _ = PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.SyncNow });
-                Toast(10000, "Ba Mẹ trả lời", XinMoView.ThongBao(kq, string.IsNullOrWhiteSpace(x.Ten) ? x.Muc : x.Ten), ToolTipIcon.Info, MucApp.HomNay);
+                Toast(10000, "Ba Mẹ trả lời", XinMoView.ThongBao(kq, string.IsNullOrWhiteSpace(x.Ten) ? x.Muc : x.Ten, tep: XinTepView.LaChuoiFile(x.Muc)), ToolTipIcon.Info, MucApp.HomNay);
                 break;   // một bóng mỗi lượt
             }
         }
@@ -757,6 +757,12 @@ internal sealed class TrayContext : ApplicationContext
     private KetQuaHop HopDaThem(KetQuaTin kq, HvTongQuan? tq)
     {
         _ = PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.SyncNow });   // luật mới ⇒ app / trang mở được ngay
+        // #1019: tệp trên máy — không nhóm phút, không tự đóng theo danh sách app / web; bé mở lại tệp từ chỗ đã lưu
+        if (LaTepKetQua(kq.Ten))
+            return new KetQuaHop("Ba Mẹ trả lời").GanApp(kq.Ten, false, LoaiHopApp.Khac)
+                .Dau("phao_hoa", KhoiCon.Mau.Ngoc, XinTepView.DaChoMo(kq.Nguoi), kq.Ten)
+                .Loi(XinVayView.TenBaMe(kq.Nguoi), XinMoView.ThongBao(TrayView.KetQuaXin.Duoc, kq.Ten, tep: true) + (string.IsNullOrWhiteSpace(kq.LoiNhan) ? "" : " " + kq.LoiNhan!.Trim()))
+                .Nut("Đóng", true, "tick", null);
         var khong = kq.Nhom == "khong_tinh_phut";
         var web = XinThemForm.AppDaQuet(kq.Ten) == null && BlockedForm.LaTrangWeb(kq.Ten);   // #741: «mspaint.exe» / mã gói Store có dấu chấm nhưng là app
         var ten = TenKetQua(kq.Ten);
@@ -770,9 +776,21 @@ internal sealed class TrayContext : ApplicationContext
     /// <summary>#258: «Ba Mẹ chưa thêm YouTube · Con còn 18 sao = 18 phút chơi · Xin lại / Về trang chính» (them-vkdikuo0).</summary>
     /// <remarks>#741: «Xin lại» gửi lại ngay lời xin cho đúng mục (<see cref="XinLai"/>), không bắt Con chọn lại app.</remarks>
     private KetQuaHop HopChuaThem(KetQuaTin kq)
-        => new KetQuaHop("Ba Mẹ trả lời").GanApp(kq.Ten, XinThemForm.AppDaQuet(kq.Ten) == null && BlockedForm.LaTrangWeb(kq.Ten), LoaiHopApp.ChuaThem)
+        => LaTepKetQua(kq.Ten) ? HopChuaChoTep(kq) : new KetQuaHop("Ba Mẹ trả lời").GanApp(kq.Ten, XinThemForm.AppDaQuet(kq.Ten) == null && BlockedForm.LaTrangWeb(kq.Ten), LoaiHopApp.ChuaThem)
             .Dau("khoa", KhoiCon.Mau.Cam, KetQuaXinView.ChuaThemTieu(TenKetQua(kq.Ten)), _state.SoHienThi is { } so ? "Con " + so.Cau.Con : null)
             .Loi(XinVayView.TenBaMe(kq.Nguoi), KetQuaXinView.ChuaThemCau(TenKetQua(kq.Ten)) + " " + KetQuaXinView.XinLaiSau)
+            .Nut(KetQuaXinView.XinLai, true, "gui", () => XinLai(kq.Ten))
+            .LienKet(KetQuaXinView.VeTrangChinh, "nha", () => OpenApp(MucApp.HomNay));
+
+    /// <summary>#1019: tin kết quả của lời xin tệp trên máy (máy chủ ghi tên tệp «bai.html») — không phải app / trang web.</summary>
+    private static bool LaTepKetQua(string ten) => XinTepView.LaTenTep(ten) && XinThemForm.AppDaQuet(ten) == null;
+
+    /// <summary>#1019: «Ba Mẹ chưa đồng ý mở «bai.html» lần này.» — không có dòng số sao (tệp không trừ sao); «Xin lại» mở thẻ «Tệp trên máy» để bé chọn lại tệp
+    /// (khay không giữ đường dẫn — dịch vụ băm lại đúng tệp lúc gửi).</summary>
+    private KetQuaHop HopChuaChoTep(KetQuaTin kq)
+        => new KetQuaHop("Ba Mẹ trả lời").GanApp(kq.Ten, false, LoaiHopApp.ChuaThem)
+            .Dau("khoa", KhoiCon.Mau.Cam, XinMoView.ThongBao(TrayView.KetQuaXin.TuChoi, kq.Ten, tep: true), XinTepView.ChiMoDung)
+            .Loi(XinVayView.TenBaMe(kq.Nguoi), kq.LoiNhan)
             .Nut(KetQuaXinView.XinLai, true, "gui", () => XinLai(kq.Ten))
             .LienKet(KetQuaXinView.VeTrangChinh, "nha", () => OpenApp(MucApp.HomNay));
 
@@ -789,6 +807,8 @@ internal sealed class TrayContext : ApplicationContext
         {
             if (string.IsNullOrWhiteSpace(muc)) { OpenXinMo(); return; }
             var app = await XinThemForm.TimAppAsync(muc);
+            // #1019: tệp trên máy ⇒ thẻ «Tệp trên máy» của hộp chọn (lời xin tệp cần đường dẫn thật + băm, không gửi lại theo tên như app / web)
+            if (app == null && XinTepView.LaTenTep(muc)) { OpenXinMo(); _xinThem?.MoTheTep(); return; }
             if (_xinThem is { IsDisposed: false } cu)
             {
                 // hộp chọn đang mở (Con có thể đang gõ dở) ⇒ giữ, chỉ điền sẵn mục như trước; hộp một mục (bất kỳ màn nào) ⇒ đóng rồi mở hộp mới gửi ngay

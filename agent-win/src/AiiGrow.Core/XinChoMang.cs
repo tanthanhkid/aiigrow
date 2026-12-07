@@ -14,6 +14,8 @@ public sealed class LoiXinCho
     public string? LyDo { get; set; }
     /// <summary>#422: lời xin duyệt từ hộp «Xin thêm app / web» — «app» | «web» (null = lời xin cũ / màn chặn tự gửi ⇒ máy chủ tự đoán).</summary>
     public string? Kieu { get; set; }
+    /// <summary>#1019: lời xin tệp (<see cref="XinThemChonView.KieuTep"/>) — băm nội dung lúc bé chọn.</summary>
+    public string? Sha256 { get; set; }
     public DateTimeOffset Luc { get; set; }
     /// <summary>Số lần gửi lỗi đường truyền khi đã có mạng (hết giờ chờ — máy chủ có thể đã nhận) ⇒ quá <see cref="HangXinCho.ThuToiDa"/> thì bỏ, không tạo lời xin trùng mãi.</summary>
     public int LanLoi { get; set; }
@@ -120,7 +122,7 @@ public sealed class XinBoDs
     {
         foreach (var x in ds)
             if (Items.All(i => i.Ma != x.Ma))
-                Items.Add(new LoiXinCho { Ma = x.Ma, Loai = x.Loai, Muc = x.Muc, Ten = x.Ten, Phut = x.Phut, Kieu = x.Kieu, BeId = x.BeId, Luc = now });
+                Items.Add(new LoiXinCho { Ma = x.Ma, Loai = x.Loai, Muc = x.Muc, Ten = x.Ten, Phut = x.Phut, Kieu = x.Kieu, Sha256 = x.Sha256, BeId = x.BeId, Luc = now });
         Items.RemoveAll(i => now - i.Luc > Han || i.Luc > now + Han);
         while (Items.Count > ToiDa) Items.RemoveAt(0);
     }

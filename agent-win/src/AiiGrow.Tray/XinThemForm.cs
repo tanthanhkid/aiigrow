@@ -27,6 +27,14 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
     /// <summary>true = hộp «Xin thêm app / web» (Con tự chọn app / gõ web); false = hộp «Xin thêm YouTube» cho một mục có sẵn.</summary>
     private readonly bool _chon;
     private bool _theWeb;
+    /// <summary>#1019: thẻ «Tệp trên máy» (khi true thì <see cref="_theWeb"/> = false).</summary>
+    private bool _theTep;
+    /// <summary>#1019: đường dẫn tệp .html bé đã chọn ở thẻ tệp.</summary>
+    private string? _tepChon;
+    /// <summary>#1019: lời xin đang hiện là tệp (màn kết quả nói «cho mở tệp», nút mở mở đúng tệp).</summary>
+    private bool _tep;
+    /// <summary>#1019: câu báo khi vừa chuyển từ thẻ web sang thẻ tệp (dán «file:…»).</summary>
+    private string? _baoTep;
     private AppTrenMay? _appChon;
     /// <summary>Mục điền sẵn ở thẻ app («Xin lại» từ màn «Ba Mẹ chưa thêm …») — chọn khi danh sách app về.</summary>
     private string? _appDienSan;
@@ -96,7 +104,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         _so = so;
         _theWeb = web;
         if (!string.IsNullOrWhiteSpace(muc)) { if (web) _diaChi.Text = muc.Trim(); else _appDienSan = muc.Trim(); }
-        _diaChi.TextChanged += (_, _) => CapNhatNut();
+        _diaChi.TextChanged += (_, _) => { if (!DoiSangTep()) CapNhatNut(); };
         _diaChi.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter && _gui is { Enabled: true } g) { e.SuppressKeyPress = true; await GuiAsync(g); } };
         _poll.Tick += async (_, _) => await PollAsync();
         FormClosed += (_, _) => DonDep();
@@ -190,22 +198,29 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
     {
         if (_busy) return;
         string? kieu = null;
-        var (mucCu, tenCu, webCu) = (_muc, _ten, _web);
-        if (_chon && mucVuaXin) kieu = _web ? XinThemChonView.KieuWeb : XinThemChonView.KieuApp;
+        var (mucCu, tenCu, webCu, tepCu) = (_muc, _ten, _web, _tep);
+        if (_chon && mucVuaXin) kieu = _tep ? XinThemChonView.KieuTep : _web ? XinThemChonView.KieuWeb : XinThemChonView.KieuApp;
         else if (_chon)
         {
             // #422: lấy mục theo thẻ đang chọn; web kiểm cơ bản tại máy (có dấu chấm, không khoảng trắng) trước khi gửi
-            if (_theWeb)
+            if (_theTep)
+            {
+                // #1019: URL file:/// chuẩn của tệp đã chọn — dịch vụ tự băm + dựng lại URL từ đường dẫn
+                if (_tepChon is not { } tp || XinTepView.Url(tp) is not { } url) { if (_msg != null) { _msg.ForeColor = UI.Error; _msg.Text = XinTepView.SaiDuoi; } return; }
+                (_muc, _ten, _web, _tep, kieu) = (url, XinTepView.Ten(tp), false, true, XinThemChonView.KieuTep);
+                if (!string.Equals(_muc, mucCu, StringComparison.Ordinal)) _lucGanMuc = DateTimeOffset.Now;
+            }
+            else if (_theWeb)
             {
                 var web = XinThemChonView.ChuanWeb(_diaChi.Text);
                 if (web == null) { if (_msg != null) { _msg.ForeColor = UI.Error; _msg.Text = XinThemChonView.WebSai; } return; }
-                (_muc, _ten, _web, kieu) = (web, web, true, XinThemChonView.KieuWeb);
+                (_muc, _ten, _web, _tep, kieu) = (web, web, true, false, XinThemChonView.KieuWeb);
                 if (!string.Equals(_muc, mucCu, StringComparison.OrdinalIgnoreCase)) _lucGanMuc = DateTimeOffset.Now;
             }
             else
             {
                 if (_appChon is not { } a) return;
-                (_muc, _ten, _web, kieu) = (a.Muc, a.Ten, false, XinThemChonView.KieuApp);
+                (_muc, _ten, _web, _tep, kieu) = (a.Muc, a.Ten, false, false, XinThemChonView.KieuApp);
                 if (!string.Equals(_muc, mucCu, StringComparison.OrdinalIgnoreCase)) _lucGanMuc = DateTimeOffset.Now;
             }
         }
@@ -232,7 +247,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
                 return;
             }
             // hộp chọn: «Xin lại» trên màn «Chưa thêm» (_gui đã null sau Xoa, b là nút «Xin lại») ⇒ bấm lại được
-            if (_chon) { (_muc, _ten, _web) = (mucCu, tenCu, webCu); CapNhatNut(); if (b != _gui) b.Enabled = true; } else b.Enabled = true;   // chưa gửi được ⇒ hộp không «đang xin» mục này
+            if (_chon) { (_muc, _ten, _web, _tep) = (mucCu, tenCu, webCu, tepCu); CapNhatNut(); if (b != _gui) b.Enabled = true; } else b.Enabled = true;   // chưa gửi được ⇒ hộp không «đang xin» mục này
             return;
         }
         if (r.Status == "cho_mang")
@@ -303,27 +318,39 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         dau.Controls.Add(cot);
         Flow.Controls.Add(dau);
 
-        // hai thẻ — vùng bấm ≥ 44, cùng kiểu ô chọn của hộp xin vay (kem sẫm khi chọn)
+        // ba thẻ — vùng bấm ≥ 44, cùng kiểu ô chọn của hộp xin vay (kem sẫm khi chọn). #1019: thêm «Tệp trên máy»
         var the = KhoiCon.Hang();
         the.Margin = new Padding(0, 0, 0, UI.Px(10));
-        foreach (var (web, chu, icon) in new[] { (false, XinThemChonView.TheApp, "laptop"), (true, XinThemChonView.TheWeb, "web") })
+        var dangThe = _theTep ? 2 : _theWeb ? 1 : 0;
+        foreach (var (so, chu, icon) in new[] { (0, XinThemChonView.TheApp, "laptop"), (1, XinThemChonView.TheWeb, "web"), (2, XinTepView.TheTep, "sach") })
         {
             var o = new ClayRadio
             {
-                Text = chu, TextAlign = ContentAlignment.MiddleCenter, Checked = web == _theWeb, UseMnemonic = false, Image = Anh3D.Icon(icon),
-                Width = (W - UI.Px(8)) / 2, Height = Clay.Si(44) + VeNut.LeBong.Vertical, Font = UI.F(11.5f, FontStyle.Bold),
-                Margin = new Padding(0, 0, web ? 0 : UI.Px(8), 0),
+                Text = chu, TextAlign = ContentAlignment.MiddleCenter, Checked = so == dangThe, UseMnemonic = false, Image = Anh3D.Icon(icon), AutoEllipsis = true,
+                Width = (W - UI.Px(8) * 2) / 3, Height = Clay.Si(44) + VeNut.LeBong.Vertical, Font = UI.F(10f, FontStyle.Bold),
+                Margin = new Padding(0, 0, so == 2 ? 0 : UI.Px(8), 0),
             };
             o.BackColor = o.Checked ? Clay.NgocSoft : UI.Card;
             o.ForeColor = o.Checked ? Clay.NgocInk : UI.Ink;
-            var w = web;
+            var s0 = so;
             // #996: đổi thẻ bằng bàn phím (mũi tên) ⇒ vẽ lại xong focus về đúng thẻ vừa chọn (thẻ web: ô địa chỉ nhận focus như cũ)
-            o.CheckedChanged += (_, _) => { if (o.Checked && _theWeb != w) { _theWeb = w; var coFocus = o.Focused && VienPhim.TuBanPhim(); BeginInvoke(() => { VeChon(); if (coFocus && !w) _theDangChon?.Focus(); }); } };
+            o.CheckedChanged += (_, _) =>
+            {
+                if (!o.Checked || dangThe == s0) return;
+                (_theWeb, _theTep, _baoTep) = (s0 == 1, s0 == 2, null);
+                var coFocus = o.Focused && VienPhim.TuBanPhim();
+                BeginInvoke(() => { VeChon(); if (coFocus && s0 != 1) _theDangChon?.Focus(); });
+            };
             if (o.Checked) _theDangChon = o;
             the.Controls.Add(o);
         }
         Flow.Controls.Add(the);
 
+        if (_theTep)
+        {
+            VeTheTep();
+            return;
+        }
         if (_theWeb)
         {
             Flow.Controls.Add(Nhan(XinThemChonView.DiaChiWeb));
@@ -351,6 +378,81 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         CapNhatNut();
         Xong();
         if (_theWeb && IsHandleCreated) BeginInvoke(() => { if (!_diaChi.IsDisposed && _diaChi.Parent != null) _diaChi.Focus(); });
+    }
+
+    /// <summary>#1019 thẻ «Tệp trên máy»: hướng dẫn, «Chọn tệp…» (chỉ .html / .htm, mở sẵn Downloads), tên tệp + đường dẫn rút gọn, «Xin Ba Mẹ mở tệp này».
+    /// Tệp không tính phút ⇒ không có dòng «Ba Mẹ sẽ chọn nhóm»; thay bằng «Chỉ mở đúng tệp này…».</summary>
+    private void VeTheTep()
+    {
+        Flow.Controls.Add(Nhan(XinTepView.HuongDan));
+        if (_tepChon is { } tp)
+        {
+            var ten = UI.Text(XinTepView.Ten(tp), 13f, true, UI.Ink, W); ten.Margin = new Padding(0, 0, 0, UI.Px(2));
+            Flow.Controls.Add(ten);
+            var duong = UI.Text(XinTepView.RutGon(tp), 9.75f, false, UI.Muted, W); duong.Margin = new Padding(0, 0, 0, UI.Px(8));
+            Flow.Controls.Add(duong);
+        }
+        var chon = KhoiCon.Nut(_tepChon == null ? XinTepView.NutChon : XinTepView.NutChonLai, _tepChon == null, W, "sach");
+        chon.Click += (_, _) => ChonTep();
+        Flow.Controls.Add(chon);
+        Flow.Controls.Add(Nhan(XinThemChonView.LoiNhanChoBaMe));
+        Flow.Controls.Add(ONhapClay.Boc(_note, W));
+        var luuY = UI.Text(XinTepView.ChiMoDung, 9.75f, false, UI.Muted, W); luuY.Margin = new Padding(0, UI.Px(4), 0, UI.Px(8));
+        Flow.Controls.Add(luuY);
+        var gui = KhoiCon.Nut(XinTepView.NutGui, true, W, "tin");
+        gui.Click += async (_, _) => await GuiAsync(gui);
+        _gui = gui;
+        Flow.Controls.Add(gui);
+        _msg = UI.Text(_baoTep ?? "", 10f, true, _baoTep != null ? UI.Warn : UI.Error, W);
+        Flow.Controls.Add(_msg);
+        CapNhatNut();
+        Xong();
+    }
+
+    /// <summary>#1019: hộp chọn tệp của Windows — lọc *.html;*.htm, mở sẵn thư mục Downloads (hoặc thư mục tệp đang chọn).</summary>
+    private void ChonTep()
+    {
+        var tai = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+        var dau = _tepChon != null ? XinTepView.ThuMuc(_tepChon) : tai;
+        using var dlg = new OpenFileDialog
+        {
+            Title = XinTepView.TieuDeHopChon, Filter = XinTepView.BoLoc, Multiselect = false, CheckFileExists = true,
+            InitialDirectory = Directory.Exists(dau) ? dau : Directory.Exists(tai) ? tai : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        };
+        if (dlg.ShowDialog(this) != DialogResult.OK || IsDisposed) return;
+        _baoTep = null;
+        if (!XinTepView.DuoiHopLe(dlg.FileName) || XinTepView.Url(dlg.FileName) == null)
+        {
+            _tepChon = null; VeChon();
+            if (_msg != null) _msg.Text = !XinTepView.DuoiHopLe(dlg.FileName) ? XinTepView.SaiDuoi : XinTepView.LaDuongDanO(dlg.FileName) ? XinTepView.DuongDai : XinTepView.KhongPhaiOMay;
+            return;
+        }
+        _tepChon = XinTepView.HoaThuongThat(dlg.FileName, TepMayThat.Mot) ?? dlg.FileName;   // đúng hoa thường trên đĩa như URL Ba Mẹ duyệt
+        VeChon();
+    }
+
+    /// <summary>#1019: mở thẳng thẻ «Tệp trên máy» («Xin lại» một tệp Ba Mẹ chưa cho — khay không giữ đường dẫn, bé chọn lại tệp).</summary>
+    public void MoTheTep()
+    {
+        if (!_chon || _busy) return;
+        (_theWeb, _theTep, _baoTep) = (false, true, null);
+        VeChon();
+        if (_id != null) _poll.Start();
+    }
+
+    /// <summary>#1019: bé dán / gõ «file:…» (hoặc «C:\…») ở thẻ «Trang web» ⇒ không báo «không hợp lệ» mà chuyển sang thẻ «Tệp trên máy», điền sẵn tệp nếu có
+    /// và đúng đuôi; sai đuôi ⇒ «Chỉ xin được tệp trang web (.html)». → true nếu đã chuyển thẻ.</summary>
+    private bool DoiSangTep()
+    {
+        if (!_theWeb || !_dangChon) return false;
+        var (kieu, duong) = XinTepView.TuTheWeb(_diaChi.Text);
+        if (kieu == XinTepView.DoiThe.KhongPhai) return false;
+        _tepChon = kieu == XinTepView.DoiThe.ChuyenTep && duong != null && File.Exists(duong) ? XinTepView.HoaThuongThat(duong, TepMayThat.Mot) ?? duong : null;   // đúng hoa thường trên đĩa như URL Ba Mẹ duyệt   // không còn giữ tệp chọn trước — tránh xin nhầm tệp cũ
+        _baoTep = kieu == XinTepView.DoiThe.SaiDuoi ? XinTepView.SaiDuoi : XinTepView.LaTep;
+        (_theWeb, _theTep) = (false, true);
+        _diaChi.Text = "";   // chuỗi file: không phải địa chỉ trang — về thẻ web là ô trống
+        BeginInvoke(() => { if (!IsDisposed) VeChon(); });
+        return true;
     }
 
     /// <summary>#996: thẻ «App trên máy» / «Trang web» đang chọn của lần vẽ gần nhất.</summary>
@@ -442,7 +544,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         if (!_chon || _busy) return;
         if (!string.IsNullOrWhiteSpace(muc))
         {
-            _theWeb = web;
+            _theWeb = web; _theTep = false;
             if (web) _diaChi.Text = muc.Trim();
             else
             {
@@ -462,7 +564,13 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
     {
         if (_gui is not { IsDisposed: false } g || !_dangChon) return;
         string? muc;
-        if (_theWeb)
+        if (_theTep)
+        {
+            g.Text = XinTepView.NutGui;
+            muc = _tepChon == null ? null : XinTepView.Url(_tepChon);
+            g.Enabled = !_busy && muc != null;
+        }
+        else if (_theWeb)
         {
             g.Text = XinThemChonView.NutWeb;
             muc = XinThemChonView.ChuanWeb(_diaChi.Text);
@@ -597,7 +705,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
             case KetQuaXinView.Loai.ChuaThem: VeChuaThem(s); break;
             default:
                 VeXin();
-                if (_msg != null) { _msg.ForeColor = UI.Warn; _msg.Text = XinMoView.ThongBao(TrayView.KetQuaXin.HetHan, _ten); }
+                if (_msg != null) { _msg.ForeColor = UI.Warn; _msg.Text = XinMoView.ThongBao(TrayView.KetQuaXin.HetHan, _ten, _tep); }
                 break;
         }
     }
@@ -606,11 +714,26 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
     /// <param name="moTam">Kết quả đã tính (<see cref="KetQuaXinView.Loai.MoTam"/>) — không đọc lại s.KetQua.</param>
     private void VeDaThem(RequestStatus? s, bool moTam)
     {
-        _loaiHop = moTam ? LoaiHopApp.MoTam : LoaiHopApp.DaThem;
+        // #1019: tệp không nằm trong danh sách app / web ⇒ hộp «đã cho mở tệp» không theo luật tự đóng của «đã thêm» (chờ thấy trong danh sách 60 giây)
+        _loaiHop = _tep ? LoaiHopApp.Khac : moTam ? LoaiHopApp.MoTam : LoaiHopApp.DaThem;
         Xoa();
         Text = "AiiGrow · Ba Mẹ trả lời";
         var khong = s?.Nhom == "khong_tinh_phut";
         var biet = s?.Nhom is "khong_tinh_phut" or "tinh_phut";   // máy chủ không gửi nhóm ⇒ không đoán, không hiện chip nhóm
+        if (_tep)
+        {
+            // #1019: tệp không tính phút / không mở tạm — «Mẹ Lan đã cho mở tệp!» · tên tệp · «Ba Mẹ đã cho mở «bai.html». Con mở lại tệp nhé!»
+            Flow.Controls.Add(KhoiXin.DauRob("qua", W, null,
+                KhoiXin.Chip(XinTepView.DaChoMo(s?.TenNguoiDuyet), Clay.NgocSoft, Clay.NgocInk, "tick"),
+                KhoiXin.Chu(_ten, 18f, true, UI.GreenDark),
+                KhoiXin.Chu(XinMoView.ThongBao(TrayView.KetQuaXin.Duoc, _ten, tep: true), 10f, true, Clay.Chu2)));
+            if (!string.IsNullOrWhiteSpace(s?.LoiNhan)) Flow.Controls.Add(KhoiXin.BongLoi(XinVayView.TenBaMe(s?.TenNguoiDuyet), s!.LoiNhan!, W));
+            var moTep = KhoiCon.Nut(XinTepView.MoTep(_ten), true, W, "sach");
+            moTep.Click += (_, _) => { MoMuc(); Close(); };
+            Flow.Controls.Add(moTep);
+            Xong();
+            return;
+        }
         var cot = new List<Control>
         {
             KhoiXin.Chip(moTam ? XinThemView.MoTam(s?.TenNguoiDuyet, s?.MoTam?.Phut ?? 0) : XinThemView.DaThem(s?.TenNguoiDuyet), Clay.NgocSoft, Clay.NgocInk, "tick"),
@@ -632,8 +755,17 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         _loaiHop = LoaiHopApp.ChuaThem;
         Xoa();
         Text = "AiiGrow · Ba Mẹ trả lời";
-        Flow.Controls.Add(KhoiCon.Dau("tin", KhoiCon.Mau.Trang, XinThemView.ChuaThem(_ten), XinThemView.ConPhut(_so), W));
-        Flow.Controls.Add(KhoiXin.BongLoi(XinVayView.TenBaMe(s?.TenNguoiDuyet), XinThemView.LoiChuaThem(_ten, s?.LoiNhan), W, ngoac: false));
+        if (_tep)
+        {
+            // #1019: «Ba Mẹ chưa đồng ý mở «bai.html» lần này.» (tệp không trừ sao ⇒ không có dòng số sao)
+            Flow.Controls.Add(KhoiCon.Dau("tin", KhoiCon.Mau.Trang, XinMoView.ThongBao(TrayView.KetQuaXin.TuChoi, _ten, tep: true), XinTepView.ChiMoDung, W));
+            if (!string.IsNullOrWhiteSpace(s?.LoiNhan)) Flow.Controls.Add(KhoiXin.BongLoi(XinVayView.TenBaMe(s?.TenNguoiDuyet), s!.LoiNhan!, W));
+        }
+        else
+        {
+            Flow.Controls.Add(KhoiCon.Dau("tin", KhoiCon.Mau.Trang, XinThemView.ChuaThem(_ten), XinThemView.ConPhut(_so), W));
+            Flow.Controls.Add(KhoiXin.BongLoi(XinVayView.TenBaMe(s?.TenNguoiDuyet), XinThemView.LoiChuaThem(_ten, s?.LoiNhan), W, ngoac: false));
+        }
         // #741 (Nghi 04/12): «Xin lại» GỬI LẠI lời xin cho đúng mục này (máy chủ tạo lời xin mới vì lời cũ đã được trả lời) ⇒ «Đã gửi Ba Mẹ!» / chờ như lần đầu;
         // trước đây chỉ mở Tin nhắn. «Về trang chính» → Hôm nay
         var lai = KhoiCon.Nut(XinThemView.XinLai, true, W, "gui");
@@ -647,5 +779,9 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         Xong();
     }
 
-    private void MoMuc() => BlockedForm.MoMuc(_muc, _web);
+    private void MoMuc()
+    {
+        if (_tep) { if (XinTepView.DuongDan(_muc) is { } p) BlockedForm.MoMuc(p, false); return; }   // #1019: mở tệp bằng trình duyệt mặc định
+        BlockedForm.MoMuc(_muc, _web);
+    }
 }

@@ -50,8 +50,10 @@ public static class XinMoView
     }
 
     /// <summary>Câu báo theo trạng thái lời xin (cùng bộ trạng thái với xin thêm giờ — <see cref="TrayView.XinGio"/>).</summary>
-    public static string ThongBao(TrayView.KetQuaXin kq, string ten) => kq switch
+    /// <param name="tep">#1019: lời xin tệp trên máy ⇒ «Ba Mẹ đã cho mở «bai.html». Con mở lại tệp nhé!».</param>
+    public static string ThongBao(TrayView.KetQuaXin kq, string ten, bool tep = false) => kq switch
     {
+        TrayView.KetQuaXin.Duoc when tep => $"Ba Mẹ đã cho mở «{ten}». Con mở lại tệp nhé!",
         TrayView.KetQuaXin.Duoc => $"Ba Mẹ đã cho mở «{ten}». Con thử mở lại nhé!",
         TrayView.KetQuaXin.TuChoi => $"Ba Mẹ chưa đồng ý mở «{ten}» lần này.",
         TrayView.KetQuaXin.HetHan => "Lời xin đã hết hạn hoặc bị huỷ. Con gửi lại nhé.",
