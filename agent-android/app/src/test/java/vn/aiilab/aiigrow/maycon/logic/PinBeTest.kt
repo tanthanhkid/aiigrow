@@ -184,6 +184,6 @@ class PinBeTest {
         assertEquals("Máy riêng của con", DoiBeView.tieuMayRieng(null))
         assertTrue(DoiBeView.ghiMayRieng("Bảo Anh").contains("chỉ gán cho Bảo Anh"))
         assertTrue(DoiBeView.CACH_THEM_BE.contains("«Máy này ai dùng?»"))
-        assertEquals("Đăng xuất là dừng tính phút của Bảo Anh. Vào lại ở màn khoá.", DoiBeView.ghiDangXuatMayRieng("Bảo Anh"))
+        assertEquals("Đăng xuất là dừng tính phút của Bảo Anh. Vào lại bằng PIN ở màn khoá.", DoiBeView.ghiDangXuatMayRieng("Bảo Anh"))
     }
 }

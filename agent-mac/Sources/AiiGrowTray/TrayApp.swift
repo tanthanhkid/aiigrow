@@ -240,7 +240,7 @@ final class TrayApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
   }
   /// #1029: máy riêng — «Đổi người / Đăng xuất» mở hộp giải thích (không đăng xuất: máy riêng không có màn chọn tên).
   @objc func moMayRieng() {
-    let ten = model.tt?.beTen ?? model.tt?.tenCon
+    let ten = model.tt?.beTen ?? appCon.tenBe   // cùng nguồn với hộp ở app Con (AppConViews › tenBeRieng)
     let a = NSAlert(); a.messageText = DoiBeView.tieuMayRieng(ten)
     a.informativeText = DoiBeView.ghiMayRieng(ten) + "\n\n" + DoiBeView.cachThemBe
     a.addButton(withTitle: DoiBeView.nutHieu); NSApp.activate(ignoringOtherApps: true); a.runModal()

@@ -159,14 +159,18 @@ class ManChinh : Activity() {
         if (PinMay.hoSo(k)?.mayRieng == true) {
             t.addView(Diu.chu(this, DoiBeView.tieuMayRieng(ten), 17f, Diu.CHU, true).apply { gravity = Gravity.CENTER; setPadding(0, G.dp(this@ManChinh, 10), 0, 0) })
             t.addView(Diu.chu(this, DoiBeView.ghiMayRieng(ten) + "\n" + DoiBeView.CACH_THEM_BE, 14f, Diu.CHU3).apply { gravity = Gravity.CENTER; setPadding(0, G.dp(this@ManChinh, 6), 0, G.dp(this@ManChinh, 6)) })
-            t.addView(Diu.nut(this, "Đăng xuất") { d.dismiss(); PinMay.roiMay(this, baMe = false) })
-            t.addView(Diu.chu(this, DoiBeView.ghiDangXuatMayRieng(ten), 14f, Diu.CHU3).apply { gravity = Gravity.CENTER; setPadding(0, G.dp(this@ManChinh, 10), 0, 0) })
+            // đăng xuất chỉ có tác dụng khi bé có PIN (máy riêng không PIN ⇒ nhịp sau tự vào lại đúng bé — xetCong) ⇒ không PIN thì chỉ «Đã hiểu»
+            if (PinMay.hoSo(k)?.con?.any { it.coPin } == true) {
+                t.addView(Diu.nut(this, "Đăng xuất") { d.dismiss(); PinMay.roiMay(this, baMe = false) })
+                t.addView(Diu.chu(this, DoiBeView.ghiDangXuatMayRieng(ten), 14f, Diu.CHU3).apply { gravity = Gravity.CENTER; setPadding(0, G.dp(this@ManChinh, 10), 0, 0) })
+            }
+            t.addView(Diu.nut(this, DoiBeView.NUT_HIEU, Diu.KieuNut.CHU) { d.dismiss() })
         } else {
             t.addView(Diu.nut(this, "Đổi người", Diu.KieuNut.PHU) { d.dismiss(); PinMay.roiMay(this, baMe = false) })
             t.addView(Diu.nut(this, "Đăng xuất") { d.dismiss(); PinMay.roiMay(this, baMe = false) })
             t.addView(Diu.chu(this, "Đổi người hay đăng xuất đều dừng tính phút của $ten. Vào lại bằng tên + PIN.", 14f, Diu.CHU3).apply { gravity = Gravity.CENTER; setPadding(0, G.dp(this@ManChinh, 10), 0, 0) })
+            t.addView(Diu.nut(this, "Ở lại", Diu.KieuNut.CHU) { d.dismiss() })
         }
-        t.addView(Diu.nut(this, "Ở lại", Diu.KieuNut.CHU) { d.dismiss() })
         d.setContentView(t)
         d.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0))
         d.window?.setGravity(Gravity.BOTTOM)

@@ -282,5 +282,6 @@ object DoiBeView {
     fun ghiMayRieng(tenBe: String?): String = "Máy này Ba Mẹ chỉ gán cho ${tenGoi(tenBe)} nên chưa đổi sang bé khác được."
     const val CACH_THEM_BE = "Bé khác muốn dùng chung máy: Ba Mẹ mở app AiiGrow, vào máy này › «Máy này ai dùng?» rồi đánh dấu thêm bé. " +
         "Máy sẽ hỏi «Ai đang dùng máy?»: mỗi bé chọn tên + PIN, giờ chơi, sao, app và web tính riêng từng bé."
-    fun ghiDangXuatMayRieng(tenBe: String?): String = "Đăng xuất là dừng tính phút của ${tenGoi(tenBe)}. Vào lại ở màn khoá."
+    const val NUT_HIEU = "Đã hiểu"
+    fun ghiDangXuatMayRieng(tenBe: String?): String = "Đăng xuất là dừng tính phút của ${tenGoi(tenBe)}. Vào lại bằng PIN ở màn khoá."
 }

@@ -101,6 +101,7 @@ struct AppConView: View {
   /// Máy dùng chung có màn chọn tên (daemon mới + máy chủ S3).
   private var coDoiBe: Bool { tt?.nguoiDung != nil && tt?.mayRieng != true }
   /// #1029: máy riêng (một bé) — mục vẫn hiện, hộp nói rõ máy riêng + cách Ba Mẹ gán thêm bé.
+  private var tenBeRieng: String { tt?.beTen ?? tenCon }
   private var laMayRieng: Bool { tt?.mayRieng == true && DoiBeView.coMuc(nguoiDung: tt?.nguoiDung) }
 
   private var tt: TrangThai? { tray.tt }
@@ -417,8 +418,8 @@ struct AppConView: View {
       Text(tenCon).font(.clay(size: 20, weight: .bold))
       Text("● Đang dùng" + (soSao(tt).map { " · còn \(ChuSao.vien($0.sao))" } ?? " máy này")).font(.clay(size: 13, weight: .bold)).foregroundColor(ClayMau.ngocInk)
       if laMayRieng {
-        Text(DoiBeView.tieuMayRieng(tenCon)).font(.clay(size: 15, weight: .bold))
-        Text(DoiBeView.ghiMayRieng(tenCon) + "\n\n" + DoiBeView.cachThemBe).font(.clay(size: 12)).foregroundColor(ClayMau.chu3)
+        Text(DoiBeView.tieuMayRieng(tenBeRieng)).font(.clay(size: 15, weight: .bold))
+        Text(DoiBeView.ghiMayRieng(tenBeRieng) + "\n\n" + DoiBeView.cachThemBe).font(.clay(size: 12)).foregroundColor(ClayMau.chu3)
           .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
       } else {
         HStack(spacing: 12) {
