@@ -1016,7 +1016,7 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-yeu-cau-tep", "/yeu-cau-web/y9", "Cho mở tệp này", { kb: { "GET cho-duyet": CHO_DUYET_TEP() } }),
     M("bm-yeu-cau-tep (đường dẫn)", "/yeu-cau-web/y9", "C:/Users/Bao Anh/Downloads/gemini-code-1.html", { kb: { "GET cho-duyet": CHO_DUYET_TEP() } }),
     M("bm-cho-duyet (xin mở tệp)", "/cho-duyet", "Xin mở tệp gemini-code-1.html", { kb: { "GET cho-duyet": CHO_DUYET_TEP() } }),
-    M("bm-yeu-cau-xong (tệp)", `/yeu-cau/xong?kieu=tep&ten=${encodeURIComponent(KEN)}&con=c1&muc=gemini-code-1.html&ma=${encodeURIComponent(TEP_URL)}&may=Laptop`, "Đã cho mở tệp"),
+    M("bm-yeu-cau-xong (tệp)", `/yeu-cau/xong?kieu=tep&ten=${encodeURIComponent(KEN)}&con=c1&muc=gemini-code-1.html&ma=y9&may=Laptop`, "Đã cho mở tệp"),
     M("bm-web (tệp trên máy)", "/web/c1", "Tệp trên máy", { kb: { "GET con/c1/danh-sach": dsCon("c1", KEN, { dangXin: [{ ...XIN_YT, id: "y9", loai: "mo_tep", kieu: "tep", muc: TEP_URL, ten: "gemini-code-1.html" }],
       tep: [{ url: "file:///C:/Users/Bao%20Anh/Downloads/phan-so.html", ten: "phan-so.html", duong: "C:/Users/Bao Anh/Downloads/phan-so.html", sha256: "a".repeat(64), luc: luc(60) }] }) } }),
     M("bm-yeu-cau-web-bo-qua", `/yeu-cau-web/bo-qua?id=y5&ten=YouTube&con=${encodeURIComponent(KEN)}&may=Laptop&den=${encodeURIComponent(new Date(Date.now() + 3_600_000).toISOString())}`, "Đã bỏ qua YouTube"),
@@ -1910,7 +1910,7 @@ await kichBan("Lời xin tệp trên máy (#1018): «Cho mở tệp này» ⇒ d
   xet(await doi("Đã cho mở tệp"), "màn «Đã cho mở tệp»");
   nhatKy.length = 0;
   await bam("Hoàn tác");
-  xet(await choGoi((x) => x.d === "con/c1/tep/go" && x.body?.url === TEP_URL), "Hoàn tác ⇒ gỡ tệp vừa cho");
+  xet(await choGoi((x) => x.d === "con/c1/tep/go" && x.body?.yeuCau === "y9"), "Hoàn tác ⇒ gỡ tệp lời xin vừa cho");
   await di("/yeu-cau-web/y9");
   await doi("Cho mở tệp này");
   nhatKy.length = 0;

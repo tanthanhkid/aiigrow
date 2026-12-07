@@ -74,7 +74,7 @@ function DsMucConTrong({ con, kieu }: { con: string; kieu: Kieu }) {
                 <Chu kieu="rat" co={15} dong={1}>{x.ten}</Chu>
                 <Chu kieu="dam" co={12.5} mau={M.chu3} dong={2}>{x.duong}</Chu>
               </View>
-              {d.xem ? null : <Nut chu="Gỡ" loai="vien" nho dangChay={dangChay} nhanDoc={`Gỡ tệp ${x.ten}`} bam={() => lam(async () => { await goTep(con, x.url); await tai(); })} />}
+              {d.xem ? null : <Nut chu="Gỡ" loai="vien" nho dangChay={dangChay} nhanDoc={`Gỡ tệp ${x.ten}`} bam={() => lam(async () => { await goTep(con, { url: x.url }); await tai(); })} />}
             </View>
           ))}
         </The>

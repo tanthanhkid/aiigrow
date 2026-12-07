@@ -72,7 +72,7 @@ export async function choAppWeb(y: YeuCauMoi, may: string | null, tinhPhut: bool
 /** #1018 «Cho mở tệp này»: máy chủ ghi đúng tệp (đường dẫn + băm) ⇒ màn kết quả «Đã cho mở tệp …». */
 export async function choTep(y: YeuCauMoi, may: string | null): Promise<KetQua> {
   await bm.goi(`yeu-cau/${y.id}/dong-y`, {});
-  return { kieu: "tep", ten: y.ten_con, con: y.child_id, muc: tenTepXin(y), ma: y.gia_tri ?? undefined, may };
+  return { kieu: "tep", ten: y.ten_con, con: y.child_id, muc: tenTepXin(y), ma: y.id, may };
 }
 /** «Bỏ qua» lời xin app / web: không ghi gì, Con xin lại được. Không có `sau` ⇒ màn «Đã bỏ qua» có Hoàn tác (60 giây, đếm theo đồng hồ máy);
  *  có `sau` (Chờ duyệt) ⇒ trả kết quả kèm `hoan` để màn đó báo toast + tải lại tại chỗ. */

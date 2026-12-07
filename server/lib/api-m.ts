@@ -211,7 +211,7 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
       if (sau === "danh-sach/bo" && post) return json(await boKhoiDanhSach(fam, id, b, bm.id));
       // #1018: tệp HTML trên máy đã cho mở — xem · gỡ {url} (lib/tep-may.ts)
       if (sau === "tep" && get) return json({ ds: await dsTepCon(id) });
-      if (sau === "tep/go" && post) return json(await goTep(id, b.url));
+      if (sau === "tep/go" && post) return json(await goTep(id, b));
       if (sau === "app-cho-phep" && post) return json(await tx((t) => datAppChoPhep(fam, id, b.apps, bm.id, t)));
       if (sau === "thiet-lap" && get) return json(await tomTatThietLap(fam, id));
       // #420 «Giống <con trước>»: nguồn chép (các Con khác + tóm tắt) · chép luật App & web + việc mỗi ngày + chơi bằng sao từ Con {tu} (lib/chep-thiet-lap.ts)

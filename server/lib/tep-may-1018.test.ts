@@ -117,6 +117,13 @@ test("xin mở tệp: lời xin mo_tep · chờ trùng theo URL + băm · kieu w
   // nhật ký / thông báo đọc tên tệp
   const nk = (await m(tok, "nhat-ky")).body;
   assert.ok(JSON.stringify(nk).includes("gemini-code-1.html"), "nhật ký nhắc tên tệp");
+  // «Hoàn tác» ngay sau khi cho: gỡ theo lời xin (yeuCau) — lời xin a đã bị b thay ⇒ không gỡ gì; theo b ⇒ gỡ, cho lại
+  assert.equal((await m(tok, `con/${con}/tep/go`, { yeuCau: a.id })).body.go, 0);
+  assert.equal((await m(tok, `con/${con}/tep/go`, { yeuCau: b.id })).body.go, 1);
+  assert.equal(await tepDongBo(may.token), undefined);
+  await q(`insert into tep_cho_phep(child_id, url, sha256, ten) values ($1, $2, $3, 'gemini-code-1.html')`, [con, URL1, H2]);
+  await q(`update children set co_tep = true where id = $1`, [con]);
+  assert.deepEqual(await tepDongBo(may.token), [{ url: URL1, sha256: H2 }]);
   // gỡ tệp ⇒ mất khỏi dong-bo
   r = await m(tok, `con/${con}/tep/go`, { url: URL1 });
   assert.deepEqual([r.status, r.body.go], [200, 1]);

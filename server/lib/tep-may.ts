@@ -74,10 +74,12 @@ export async function tepChoMay(con: string) {
 const datCoTep = (t: Q, con: string) =>
   t(`update children set co_tep = exists(select 1 from tep_cho_phep where child_id = $1) where id = $1`, [con]);
 
-/** Ba Mẹ gỡ một tệp đã cho (POST /api/m/con/:id/tep/go {url}). → { go: số dòng đã gỡ }. */
-export async function goTep(con: string, url: unknown, t: Q = q) {
-  if (typeof url !== "string" || !url) throw new LoiNghiepVu("thieu_muc", "Chọn tệp để gỡ");
-  const go = (await t(`delete from tep_cho_phep where child_id = $1 and url = $2 returning url`, [con, url])).length;
+/** Ba Mẹ gỡ một tệp đã cho (POST /api/m/con/:id/tep/go {url} — hoặc {yeuCau}: «Hoàn tác» ngay sau khi cho, gỡ đúng tệp do lời xin đó ghi;
+ *  tham số đường dẫn của app có thể bị giải mã phần trăm nên Hoàn tác không dựa vào URL). → { go: số dòng đã gỡ }. */
+export async function goTep(con: string, b: { url?: unknown; yeuCau?: unknown }, t: Q = q) {
+  const url = typeof b.url === "string" && b.url ? b.url : null, yc = typeof b.yeuCau === "string" && b.yeuCau ? b.yeuCau : null;
+  if (!url && !yc) throw new LoiNghiepVu("thieu_muc", "Chọn tệp để gỡ");
+  const go = (await t(`delete from tep_cho_phep where child_id = $1 and ${url ? "url" : "request_id"} = $2 returning url`, [con, url ?? yc])).length;
   if (go) await datCoTep(t, con);
   return { go };
 }
