@@ -104,6 +104,8 @@ export async function guiYeuCau(con: string, mayId: string | null,
       const cho = (await t<{ id: string }>(`select id from requests where child_id = $1 and loai = 'mo_tep' and trang_thai = 'cho' and het_han > $4 and gia_tri = $2 and sha256 = $3 limit 1`,
         [con, tep.url, tep.sha256, now]))[0];
       if (cho) return { id: cho.id, trang_thai: "cho", daCo: true };
+      // bản cũ của cùng tệp (băm khác) còn chờ ⇒ huỷ: Ba Mẹ chỉ thấy / duyệt bản mới nhất (duyệt bản cũ sau sẽ đè băm mới)
+      await t(`update requests set trang_thai = 'huy', xu_ly_luc = $3 where child_id = $1 and loai = 'mo_tep' and gia_tri = $2 and trang_thai = 'cho'`, [con, tep.url, now]);
     }
     if (gan.length >= BAM_DON_TOI_DA) throw new LoiNghiepVu("bam_don", "Con bấm nhanh quá, đợi vài giây rồi gửi lại nhé", 429);
     const gio = loai === "mo_web" || loai === "cai_app" || loai === "mo_tep" ? ts.yc_het_ngay_cai * 24 : ts.yc_het_gio_them;

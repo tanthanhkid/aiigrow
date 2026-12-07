@@ -93,34 +93,42 @@ test("xin mở tệp: lời xin mo_tep · chờ trùng theo URL + băm · kieu w
   assert.deepEqual([a2.id, a2.daCo], [a.id, true]);
   const b = (await dv(may.token, "xin-duyet", { kieu: "tep", muc: URL1, ten: "gemini-code-1.html", sha256: H2 })).body;
   assert.notEqual(b.id, a.id);
+  // bản mới (b) thay bản cũ đang chờ (a ⇒ huỷ) — Ba Mẹ chỉ duyệt bản mới nhất
+  assert.equal((await q<any>(`select trang_thai from requests where id = $1`, [a.id]))[0].trang_thai, "huy");
+  const a3 = (await dv(may.token, "xin-duyet", { kieu: "tep", muc: URL1, ten: "gemini-code-1.html", sha256: H1 })).body;
+  assert.notEqual(a3.id, a.id);
+  assert.equal((await q<any>(`select trang_thai from requests where id = $1`, [b.id]))[0].trang_thai, "huy");
   // Ba Mẹ thấy ở Chờ duyệt + danh sách của Con (kieu tep)
   const cd = (await m(tok, "cho-duyet")).body;
-  assert.ok(cd.yeuCau.some((y: any) => y.id === a.id && y.loai === "mo_tep" && y.ten_app === "gemini-code-1.html" && y.gia_tri === URL1));
+  assert.ok(cd.yeuCau.some((y: any) => y.id === a3.id && y.loai === "mo_tep" && y.ten_app === "gemini-code-1.html" && y.gia_tri === URL1));
   let ds = (await m(tok, `con/${con}/danh-sach`)).body;
   assert.deepEqual(ds.dangXin.filter((x: any) => x.kieu === "tep").map((x: any) => [x.loai, x.muc, x.ten]).slice(0, 1), [["mo_tep", URL1, "gemini-code-1.html"]]);
   assert.deepEqual(ds.tep, []);
   // chưa cho ⇒ dong-bo chưa có tệp
   assert.equal(await tepDongBo(may.token), undefined);
   // «Cho mở tệp này»
-  r = await m(tok, `yeu-cau/${a.id}/dong-y`, {});
+  r = await m(tok, `yeu-cau/${a3.id}/dong-y`, {});
   assert.deepEqual([r.status, r.body.muc, r.body.tep?.ten], [200, URL1, "gemini-code-1.html"], JSON.stringify(r.body));
   assert.deepEqual(await tepDongBo(may.token), [{ url: URL1, sha256: H1 }]);
   // khay hỏi trạng thái lời xin
-  const kq = (await dv(may.token, `yeu-cau/${a.id}`)).body;
+  const kq = (await dv(may.token, `yeu-cau/${a3.id}`)).body;
   assert.deepEqual([kq.status, kq.ketQua, kq.nhom, kq.loai, kq.tenTep, kq.muc, kq.tenNguoiDuyet], ["duoc", "da_them", null, "mo_tep", "gemini-code-1.html", URL1, "Lan"]);
   // danh sách «Tệp trên máy»
   ds = (await m(tok, `con/${con}/danh-sach`)).body;
   assert.deepEqual(ds.tep.map((x: any) => [x.url, x.ten, x.duong, x.sha256]), [[URL1, "gemini-code-1.html", "C:/Users/Bao Anh/Downloads/gemini-code-1.html", H1]]);
   // duyệt băm mới cùng tệp ⇒ thay băm cũ (một dòng)
-  await m(tok, `yeu-cau/${b.id}/dong-y`, {});
+  const c = (await dv(may.token, "xin-duyet", { kieu: "tep", muc: URL1, ten: "gemini-code-1.html", sha256: H2 })).body;
+  await m(tok, `yeu-cau/${c.id}/dong-y`, {});
   assert.deepEqual(await tepDongBo(may.token), [{ url: URL1, sha256: H2 }]);
   // nhật ký / thông báo đọc tên tệp
   const nk = (await m(tok, "nhat-ky")).body;
   assert.ok(JSON.stringify(nk).includes("gemini-code-1.html"), "nhật ký nhắc tên tệp");
-  // «Hoàn tác» ngay sau khi cho: gỡ theo lời xin (yeuCau) — lời xin a đã bị b thay ⇒ không gỡ gì; theo b ⇒ gỡ, cho lại
-  assert.equal((await m(tok, `con/${con}/tep/go`, { yeuCau: a.id })).body.go, 0);
-  assert.equal((await m(tok, `con/${con}/tep/go`, { yeuCau: b.id })).body.go, 1);
+  // «Hoàn tác» ngay sau khi cho: gỡ theo lời xin (yeuCau) — lời xin a3 đã bị c thay ⇒ không gỡ gì; theo c ⇒ gỡ + lời xin về «chưa cho»
+  assert.equal((await m(tok, `con/${con}/tep/go`, { yeuCau: a3.id })).body.go, 0);
+  assert.equal((await m(tok, `con/${con}/tep/go`, { yeuCau: c.id })).body.go, 1);
   assert.equal(await tepDongBo(may.token), undefined);
+  assert.equal((await q<any>(`select trang_thai from requests where id = $1`, [c.id]))[0].trang_thai, "bo_qua");
+  assert.deepEqual((await dv(may.token, `yeu-cau/${a3.id}`)).body.ketQua, "da_them", "lời xin cũ đã cho vẫn giữ kết quả");
   await q(`insert into tep_cho_phep(child_id, url, sha256, ten) values ($1, $2, $3, 'gemini-code-1.html')`, [con, URL1, H2]);
   await q(`update children set co_tep = true where id = $1`, [con]);
   assert.deepEqual(await tepDongBo(may.token), [{ url: URL1, sha256: H2 }]);

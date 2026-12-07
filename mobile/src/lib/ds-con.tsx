@@ -15,6 +15,7 @@ import { laAppWeb, TheXin } from "./hom-nay-xin";
 import { HangBoQua, icCuaApp, veHoac } from "./ui-bm3";
 import { BaoLoi, ChoTai, Chu, M, Man, Nut, The, useHoanTac, useLam, useTai, type TenIcon } from "./ui";
 import { chuPhut } from "@/lib/chu-phut";
+import { quyenToi } from "./hang-ngay";
 
 /** Icon một mục trong DANH SÁCH: trang / app xem video (YouTube, Netflix, TikTok) = máy quay, trang web khác không rõ loại = sách. */
 export const icMuc = (ten: string, kieu: Kieu): TenIcon => {
@@ -39,7 +40,9 @@ function DsMucConTrong({ con, kieu }: { con: string; kieu: Kieu }) {
     // #752: các trang hệ thống luôn mở (Teams, Zoom, Office…) — chỉ màn Web cần; lỗi thì ẩn mục này (không chặn màn)
     const [ds, xem, bq, heThong] = await Promise.all([napDanhSach(con), laChiXem(), napBoQua(con).catch(() => null),
       kieu === "web" ? bm.goi<ThongKeWeb>(`con/${con}/web?ngay=1`).then((w) => w.heThong ?? []).catch(() => [] as string[]) : Promise.resolve([] as string[])]);
-    return { ds, xem, heThong, soBoQua: bq ? bq.ds.filter((x) => x.kieu === kieu).length : 0 };
+    // #1018: «Gỡ» tệp đã cho là đổi cài đặt — chỉ Ba Mẹ (người trông giúp: máy chủ 403)
+    const baMe = kieu === "web" && (ds.tep ?? []).length ? (await quyenToi().catch(() => null)) === "ba_me" : false;
+    return { ds, xem, heThong, baMe, soBoQua: bq ? bq.ds.filter((x) => x.kieu === kieu).length : 0 };
   });
   const { lam, loi: loiLam, dangChay } = useLam();
   const { noi } = useHoanTac();   // #996: nhận câu «Đã thêm …» từ màn Thêm app (baoKhiVe)
@@ -74,7 +77,7 @@ function DsMucConTrong({ con, kieu }: { con: string; kieu: Kieu }) {
                 <Chu kieu="rat" co={15} dong={1}>{x.ten}</Chu>
                 <Chu kieu="dam" co={12.5} mau={M.chu3} dong={2}>{x.duong}</Chu>
               </View>
-              {d.xem ? null : <Nut chu="Gỡ" loai="vien" nho dangChay={dangChay} nhanDoc={`Gỡ tệp ${x.ten}`} bam={() => lam(async () => { await goTep(con, { url: x.url }); await tai(); })} />}
+              {!d.baMe ? null : <Nut chu="Gỡ" loai="vien" nho dangChay={dangChay} nhanDoc={`Gỡ tệp ${x.ten}`} bam={() => lam(async () => { await goTep(con, { url: x.url }); await tai(); })} />}
             </View>
           ))}
         </The>

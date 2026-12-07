@@ -471,7 +471,7 @@ const TEP_URL = "file:///C:/Users/Bao%20Anh/Downloads/gemini-code-1.html";
 const CHO_DUYET_TEP = () => ({ ...coBan["GET cho-duyet"], yeuCau: [...coBan["GET cho-duyet"].yeuCau,
   { ...yc("y9", "mo_tep", { child_id: "c1", ten_con: KEN, phut: null, gia_tri: TEP_URL, ten_app: "gemini-code-1.html", sha256: "a".repeat(64), ly_do: "Bài toán cô giao ạ", created_at: luc(10) }), device_id: "m1" }] });
 coBan["POST yeu-cau/y9/dong-y"] = () => ({ ngoaiLe: false, tep: { url: TEP_URL, ten: "gemini-code-1.html" }, muc: TEP_URL });
-coBan["POST yeu-cau/y9/bo-qua"] = () => ({ ok: true, trangThai: "bo_qua", hoanTacDen: new Date(Date.now() + 60_000).toISOString() });
+coBan["POST yeu-cau/y9/bo-qua"] = () => ({ ok: true, trangThai: "bo_qua", hoanTacDen: luc(-1) });
 coBan["POST con/c1/tep/go"] = () => ({ go: 1 });
 coBan["GET yeu-cau/y5"] = { ...yc("y5", "cai_app", { child_id: "c1", ten_con: KEN, phut: null, gia_tri: "YouTube", ly_do: "Con xem video hướng dẫn vẽ ạ" }), soDu: 155 };
 coBan["POST yeu-cau/y5/dong-y"] = (b) => ({ ngoaiLe: false, nhom: b?.nhom, muc: "youtube.exe" });

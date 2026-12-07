@@ -157,7 +157,8 @@ export async function tinCho(con: string, sau?: Date | null, may?: string | null
       case "huy_hieu": them("Huy hiệu mới", s(d.ten ?? d.ma)); break;
       // #258: kết quả lời xin app / web — «Mẹ Lan đã thêm Roblox · Tính phút» / «Ba Mẹ chưa thêm Roblox lúc này. Con xin lại sau được nhé»
       case "dong_y_yeu_cau":
-        if (d.gia_tri && d.mo_tam) them(`${s(d.ten_nguoi) || "Ba Mẹ"} cho mở ${s(d.gia_tri)} ${s(d.phut)} phút`, "Lần này thôi · chưa thêm vào danh sách");
+        if (d.gia_tri && d.tep) them(`${s(d.ten_nguoi) || "Ba Mẹ"} cho mở tệp ${s(d.gia_tri)}`, "Con mở lại tệp trên máy nhé · tệp bị sửa thì phải xin lại");   // #1018
+        else if (d.gia_tri && d.mo_tam) them(`${s(d.ten_nguoi) || "Ba Mẹ"} cho mở ${s(d.gia_tri)} ${s(d.phut)} phút`, "Lần này thôi · chưa thêm vào danh sách");
         else if (d.gia_tri && d.nhom) them(`${s(d.ten_nguoi) || "Ba Mẹ"} đã thêm ${s(d.gia_tri)}`,
           d.nhom === "khong_tinh_phut" ? `Nhóm «${TEN_NHOM_DS.khong_tinh_phut}» · không trừ sao${d.loi_nhan ? ` · «${s(d.loi_nhan)}»` : ""}`
             : `Nhóm «${TEN_NHOM_DS.tinh_phut}» · 1 sao = 1 phút${d.loi_nhan ? ` · «${s(d.loi_nhan)}»` : ""}`);

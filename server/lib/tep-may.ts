@@ -6,7 +6,8 @@
 //     Hoàn tác 60 giây như lời xin web) · gỡ tệp đã cho (POST /api/m/con/:id/tep/go {url}).
 //   • dong-bo › windows.web.tep = [{url, sha256}] (≤ 100, chỉ của bé đang dùng máy) — máy Con chỉ thêm đúng URL vào URLAllowlist khi tệp còn
 //     ở đúng chỗ VÀ băm hiện tại khớp (bé sửa / thay tệp khác cùng tên ⇒ chặn lại, phải xin lại).
-import { q, type Q } from "./db.ts";
+import { q, tx, type Q } from "./db.ts";
+import { khoaCon } from "./vi.ts";
 import { LoiNghiepVu } from "./loi.ts";
 
 export const TEP_TOI_DA = 100;
@@ -31,9 +32,9 @@ export function kiemTep(b: { muc?: unknown; sha256?: unknown }): Tep {
   if (!url || url.length > DAI_TOI_DA || !/^file:\/\/\/[^/]/i.test(url) || /[?#\s\\]/.test(url)) throw sai();
   let duong: string;
   try { duong = decodeURIComponent(url.slice("file://".length)); } catch { throw sai(); }
-  // ký tự điều khiển / NUL, khúc «..» (cả dạng mã hoá %2e%2e, cả dấu \ sau giải mã), hay «..» thô trong URL ⇒ từ chối
+  // ký tự điều khiển / NUL, khúc «..» / «.» (cả dạng mã hoá %2e%2e, cả dấu \ sau giải mã) ⇒ từ chối; tên «bai...html» vẫn nhận
   // eslint-disable-next-line no-control-regex
-  if (/[\u0000-\u001f\u007f]/.test(duong) || url.includes("..") || duong.split(/[\\/]/).some((k) => k === ".." || k === ".")) throw sai();
+  if (/[\u0000-\u001f\u007f]/.test(duong) || duong.split(/[\\/]/).some((k) => k === ".." || k === ".")) throw sai();
   const ten = duong.split(/[\\/]/).pop() ?? "";
   if (!DUOI.test(ten)) throw sai();
   const sha = typeof b.sha256 === "string" ? b.sha256.trim() : "";
@@ -76,10 +77,15 @@ const datCoTep = (t: Q, con: string) =>
 
 /** Ba Mẹ gỡ một tệp đã cho (POST /api/m/con/:id/tep/go {url} — hoặc {yeuCau}: «Hoàn tác» ngay sau khi cho, gỡ đúng tệp do lời xin đó ghi;
  *  tham số đường dẫn của app có thể bị giải mã phần trăm nên Hoàn tác không dựa vào URL). → { go: số dòng đã gỡ }. */
-export async function goTep(con: string, b: { url?: unknown; yeuCau?: unknown }, t: Q = q) {
+export async function goTep(con: string, b: { url?: unknown; yeuCau?: unknown }, now = new Date()) {
   const url = typeof b.url === "string" && b.url ? b.url : null, yc = typeof b.yeuCau === "string" && b.yeuCau ? b.yeuCau : null;
   if (!url && !yc) throw new LoiNghiepVu("thieu_muc", "Chọn tệp để gỡ");
-  const go = (await t(`delete from tep_cho_phep where child_id = $1 and ${url ? "url" : "request_id"} = $2 returning url`, [con, url ?? yc])).length;
-  if (go) await datCoTep(t, con);
-  return { go };
+  return tx(async (t) => {
+    await khoaCon(t, con);      // chạy lần lượt với dongY (cùng khoá Con) ⇒ co_tep không lệch với bảng
+    const go = (await t(`delete from tep_cho_phep where child_id = $1 and ${url ? "url" : "request_id"} = $2 returning url`, [con, url ?? yc])).length;
+    if (go) await datCoTep(t, con);
+    // «Hoàn tác» ngay sau khi cho ⇒ lời xin về «chưa cho» (khay Con không còn báo «Ba Mẹ đã cho mở»; Con xin lại được)
+    if (go && yc) await t(`update requests set trang_thai = 'bo_qua', xu_ly_luc = $3 where id = $1 and child_id = $2 and loai = 'mo_tep' and trang_thai = 'dong_y'`, [yc, con, now]);
+    return { go };
+  });
 }

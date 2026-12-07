@@ -135,6 +135,7 @@ function tuSuKien(e: SuKien): Omit<ThongBao, "moi" | "day" | "imLang" | "so" | "
     // đồng ý lời xin vay ⇒ dòng «cho_vay» (không hiện hai dòng)
     case "dong_y_yeu_cau": return c.vay ? null
       // #262: lời xin app / web ⇒ «Mẹ Lan đã thêm YouTube cho Bảo Anh · Tính phút»
+      : c.tep ? g("ba_me_khac", `${ai} đã cho ${con} mở tệp ${c.gia_tri ?? "trên máy"}`, "Tệp trên máy · chỉ đúng tệp này", veCon)   // #1018
       : c.nhom ? g("ba_me_khac", `${ai} đã thêm ${c.gia_tri ?? "một mục"} cho ${con}`, c.nhom === "khong_tinh_phut" ? "Không tính phút · vào thoải mái" : "Tính phút · 1 sao = 1 phút", veCon)
       : g("ba_me_khac", `${ai} đã đồng ý yêu cầu của ${con}`, "Theo quy tắc gia đình", veCon);
     case "bo_qua_yeu_cau": return g("ba_me_khac", `${ai} đã bỏ qua lời xin ${c.gia_tri ?? ""} của ${con}`.replace("  ", " "), "Không ghi gì vào danh sách · con xin lại được", veCon);
