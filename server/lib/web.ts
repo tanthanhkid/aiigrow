@@ -221,13 +221,15 @@ export type ChinhSachWeb = {
   cho: string[];
   /** Các mục trong `cho` chỉ mở nhờ cửa sổ «mở» có hạn (grantEndsAt) — agent chặn lại khi hết hạn lúc mất mạng. Agent cũ bỏ qua. */
   choKhiMo?: string[];
+  /** #1018: tệp HTML trên máy Ba Mẹ đã cho mở — máy Con chỉ thêm đúng `url` vào URLAllowlist khi tệp còn đó VÀ băm khớp `sha256`. Agent cũ bỏ qua. */
+  tep?: { url: string; sha256: string }[];
 };
 
 /** Hàm THUẦN: Policy ⇒ chính sách web cho agent. Giải trí (giai_tri) bị chặn trừ khi đang có phiên chơi bằng điểm đúng trang đó. */
 /** `appThat`: mục app thật máy gửi (lib/app-may.ts) — gói Store «microsoft.minecraftuwp», bundle «ru.keepcoder.telegram» không phải tên miền. */
 /** `moGiaiTri`: mở trang Giải trí (cửa sổ «mở» có hạn, hoặc Con ở chế độ «Mở hết» — L4); `choKhiMo` chỉ khi mở NHỜ cửa sổ có hạn (`moCoHan`, mặc định = moGiaiTri).
  *  `p.webLuonChan` (cũ, luôn []) nếu có thì vào `chan`. */
-export function chinhSachWebCho(p: Pick<Policy, "luat" | "allowlistHeThong" | "phien" | "webChiChoPhep"> & Partial<Pick<Policy, "webLuonChan">>, o: { moGiaiTri?: boolean; moCoHan?: boolean; appThat?: Set<string> } = {}): ChinhSachWeb {
+export function chinhSachWebCho(p: Pick<Policy, "luat" | "allowlistHeThong" | "phien" | "webChiChoPhep"> & Partial<Pick<Policy, "webLuonChan" | "tepChoPhep">>, o: { moGiaiTri?: boolean; moCoHan?: boolean; appThat?: Set<string> } = {}): ChinhSachWeb {
   const web = p.luat.filter((l) => kieuMuc(l.muc) === "web" && !o.appThat?.has(l.muc.toLowerCase()));
   const phien = p.phien?.muc?.toLowerCase() ?? "";
   // moGiaiTri: Ba Mẹ đang «mở» có hạn (mở khẩn cấp / thêm giờ — agent-windows.ts) ⇒ mọi trang Giải trí mở, trang «chan» vẫn chặn.
@@ -245,5 +247,6 @@ export function chinhSachWebCho(p: Pick<Policy, "luat" | "allowlistHeThong" | "p
   const kemKhiMo = kem(choKhiMo.filter((m) => cho.includes(m))).filter((m) => !kemLau.has(m));
   const choHet = [...cho, ...kemLau, ...kemKhiMo], khiMoHet = [...choKhiMo, ...kemKhiMo];
   return { cheDo: p.webChiChoPhep ? "chi_cho_phep" : "mo", chan: [...new Set(chanHet)].sort(), cho: [...new Set(choHet)].sort(),
-    ...(khiMoHet.length ? { choKhiMo: [...new Set(khiMoHet)].sort() } : {}) };
+    ...(khiMoHet.length ? { choKhiMo: [...new Set(khiMoHet)].sort() } : {}),
+    ...(p.tepChoPhep?.length ? { tep: p.tepChoPhep.slice(0, 100).map((x) => ({ url: x.url, sha256: x.sha256 })) } : {}) };
 }

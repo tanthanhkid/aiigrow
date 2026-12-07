@@ -27,5 +27,7 @@ export const themTuXin = (id: string, nhom: Nhom, loiNhan?: string) =>
 export const boQuaXin = (id: string) => bm.goi<{ ok: boolean; hoanTacDen: string }>(`yeu-cau/${id}/bo-qua`, {});
 export const hoanTacXin = (id: string) => bm.goi(`yeu-cau/${id}/hoan-tac`, {});
 export const napBoQua = (con?: string) => bm.goi<{ ds: BoQua[] }>(`yeu-cau/bo-qua${con ? `?con=${con}` : ""}`);
+/** #1018: gỡ một tệp HTML trên máy đã cho mở. */
+export const goTep = (con: string, url: string) => bm.goi<{ go: number }>(`con/${con}/tep/go`, { url });
 export const themLuon = (id: string, nhom: Nhom) => coXacNhanTuoi((them) => bm.goi<{ nhom: Nhom; muc: string }>(`yeu-cau/${id}/them-luon`, { nhom, ...them }));
 

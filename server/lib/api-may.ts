@@ -180,8 +180,8 @@ async function xuLyMay0(req: Request, p: string[]): Promise<Response> {
     // tenNguoiDuyet («Mẹ Lan»), loiNhan, luc (lúc Ba Mẹ trả lời) — màn «Ba Mẹ đã thêm Roblox · Tính phút» / «Ba Mẹ chưa thêm Roblox · Xin lại».
     if (p[0] === "yeu-cau" && p[1] && req.method === "GET") {
       const r = await one<{ trang_thai: string; loai: string; gia_tri: string | null; phan_loai: string | null; loi_nhan: string | null; xu_ly_luc: Date | null;
-        pham_vi: string | null; ten: string | null }>(
-        `select r.trang_thai, r.loai, r.gia_tri, r.phan_loai, r.loi_nhan, r.xu_ly_luc, r.pham_vi, p.ten from requests r left join parents p on p.id = r.nguoi_duyet
+        pham_vi: string | null; ten: string | null; ten_app: string | null }>(
+        `select r.trang_thai, r.loai, r.gia_tri, r.phan_loai, r.loi_nhan, r.xu_ly_luc, r.pham_vi, p.ten, r.ten_app from requests r left join parents p on p.id = r.nguoi_duyet
           where r.id = $1 and r.device_id = $2`, [p[1], may.id]);
       if (!r) throw new LoiNghiepVu("khong_thay", "Không thấy lời xin", 404);
       // `status` theo từ của khay 0.2.0/0.2.1 (RequestForm hiểu duoc | tu_choi | cho); `trangThai` nguyên văn cho bản mới (bo_qua ⇒ status tu_choi)
@@ -189,7 +189,9 @@ async function xuLyMay0(req: Request, p: string[]): Promise<Response> {
       const kq = ketQuaYc(r);
       const tt = kq.ketQua === "cho" ? "cho" : r.trang_thai;
       const st = tt === "dong_y" || tt === "da_thuc_thi" ? "duoc" : tt === "cho" ? "cho" : "tu_choi";
-      return json({ status: st, trangThai: tt, ...kq, muc: r.gia_tri, tenNguoiDuyet: kq.ketQua === "cho" ? null : r.ten,
+      // #1018: lời xin tệp (loai mo_tep) ⇒ `tenTep` — khay báo «Ba Mẹ đã cho mở «bai.html»»
+      return json({ status: st, trangThai: tt, ...kq, loai: r.loai, muc: r.gia_tri, ...(r.loai === "mo_tep" ? { tenTep: r.ten_app } : {}),
+        tenNguoiDuyet: kq.ketQua === "cho" ? null : r.ten,
         luc: r.xu_ly_luc ? new Date(r.xu_ly_luc).toISOString() : null });
     }
     // M4: phiên Con cho khung Kid (WebView2) · bù phút chơi khi mất mạng

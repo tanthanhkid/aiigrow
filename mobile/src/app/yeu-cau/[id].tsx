@@ -10,7 +10,7 @@ import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 import { bm } from "@/lib/api";
 import { type ConCt, type YeuCauMoi } from "@/lib/hang-ngay";
-import { choXin, denXong, khongChoXin, laAppWeb, laVay, tenMayXin, tieuXin } from "@/lib/hom-nay-xin";
+import { choXin, denXong, khongChoXin, laAppWeb, laTep, laVay, tenMayXin, tieuXin } from "@/lib/hom-nay-xin";
 import { cauNhacNo, cauNo, DaiNhacNo, MUC_VAY, saoTu, soVN, VienSao, type SaoCon } from "@/lib/so-sao";
 import { Bao, BaoLoi, Canh, Chips, ChoTai, ChonMot, Chu, gioPhut, M, Man, Nut, ONhap, useLam, useTai } from "@/lib/ui";
 
@@ -38,7 +38,7 @@ export default function XuLyYeuCau() {
   const n = chon ?? xin;
   const daXuLy = y.trang_thai !== "cho";
   // lời xin app / web trả lời ở màn «Con xin mở» (Tính phút / Không tính phút / Bỏ qua)
-  if (laAppWeb(y) && !daXuLy) return <Redirect href={{ pathname: "/yeu-cau-web/[id]", params: { id: y.id } }} />;
+  if ((laAppWeb(y) || laTep(y)) && !daXuLy) return <Redirect href={{ pathname: "/yeu-cau-web/[id]", params: { id: y.id } }} />;
   const nhac = y.xemTruoc?.nhacNo ?? cauNhacNo(ten, sao.no);
   const loiNhan = nhan === "tu_viet" ? tuViet.trim() : nhan;
   const guiNhan = async () => { if (loiNhan) await bm.goi(`con/${y.child_id}/loi-khen`, { noiDung: loiNhan }).catch(() => {}); };

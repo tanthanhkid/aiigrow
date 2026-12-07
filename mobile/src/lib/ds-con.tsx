@@ -2,11 +2,13 @@
 //  · DsMucCon (them-g7g1cel5@v11 · bm2-web@v19): thẻ con xin theo khuôn them-a4nqjrmp (Tính phút | Không tính phút, «Bỏ qua»), HAI NHÓM — «● Tính phút» ĐỨNG TRƯỚC
 //    rồi «● Không tính phút» (lib/ds-chung › HaiNhomMuc), dòng phụ «Hôm nay N phút», «Đã bỏ qua N lời xin · Xem ›», nút «+ Thêm app / trang web cho <con>» ghim đáy.
 //  · MotMuc (bm2-app-web@v20 · them-2nupeqju): chi tiết dùng chung với Lần đầu «Đổi app / web đã thêm» — lib/ds-chung › ChiTietMuc.
+//  · #1018 «Web của <con>»: lời xin tệp trên máy (kieu tep) cùng chỗ lời xin web + nhóm «Tệp trên máy» (tệp đã cho, «Gỡ» = con/:id/tep/go).
 //    Đọc: GET con/:id/danh-sach. Ghi: danh-sach/doi · danh-sach/bo · POST danh-sach (mục chưa có — thẻ «app mới»).
 import { useState } from "react";
 import { Redirect, router } from "expo-router";
+import { View } from "react-native";
 import { bm, laChiXem, type ThongKeWeb } from "./api";
-import { boKhoiDs, doiNhom, hangCua, napBoQua, napDanhSach, phuHomNay, themVaoDs, type DongDs, type Kieu, type Nhom, type XinDs } from "./app-web";
+import { boKhoiDs, doiNhom, goTep, hangCua, napBoQua, napDanhSach, phuHomNay, themVaoDs, type DongDs, type Kieu, type Nhom, type XinDs } from "./app-web";
 import { ChiTietMuc, HaiNhomMuc } from "./ds-chung";
 import type { YeuCauMoi } from "./hang-ngay";
 import { laAppWeb, TheXin } from "./hom-nay-xin";
@@ -46,7 +48,8 @@ function DsMucConTrong({ con, kieu }: { con: string; kieu: Kieu }) {
   if (!d) return <Man lui={{ chu: "", bam: ve }} tieu={web ? "Web của con" : "App của con"}><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const ten = d.ds.con.ten;
   const tat = hangCua(d.ds, kieu);
-  const xin = d.ds.dangXin.filter((y) => y.kieu === kieu);
+  const xin = d.ds.dangXin.filter((y) => y.kieu === kieu || (web && y.kieu === "tep"));
+  const tep = web ? d.ds.tep ?? [] : [];
   const mo = (h: DongDs) => router.push({ pathname: web ? "/web/trang" : "/ung-dung/app", params: { con, ten: h.ten } });
   return (
     <Man lui={{ chu: "", bam: ve }} tieu={`${web ? "Web" : "App"} của ${ten}`} tai={tai} vongTai noi={noi}
@@ -61,6 +64,21 @@ function DsMucConTrong({ con, kieu }: { con: string; kieu: Kieu }) {
             phu={`${y.ten ?? y.muc ?? (web ? "Trang" : "App")} chưa có trong danh sách được mở`} />
         </The>
       ))}
+      {tep.length ? (
+        <The>
+          <Chu kieu="rat" co={15} mau={M.chu}>Tệp trên máy</Chu>
+          <Chu kieu="dam" co={13} mau={M.chu3} style={{ marginTop: 4 }}>{`Tệp bài học ${ten} đã xin và Ba Mẹ cho mở. Tệp bị sửa hoặc thay thì máy chặn lại.`}</Chu>
+          {tep.map((x, i) => (
+            <View key={x.url} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: M.vien, marginTop: i ? 0 : 6 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Chu kieu="rat" co={15} dong={1}>{x.ten}</Chu>
+                <Chu kieu="dam" co={12.5} mau={M.chu3} dong={2}>{x.duong}</Chu>
+              </View>
+              {d.xem ? null : <Nut chu="Gỡ" loai="vien" nho dangChay={dangChay} nhanDoc={`Gỡ tệp ${x.ten}`} bam={() => lam(async () => { await goTep(con, x.url); await tai(); })} />}
+            </View>
+          ))}
+        </The>
+      ) : null}
       {!tat.length ? (
         <Chu kieu="dam" co={14} mau={M.chu3} style={{ marginHorizontal: 6 }}>
           {`Chưa có ${web ? "trang" : "app"} nào trong danh sách. ${web ? "Trang" : "App"} chưa thêm thì ${ten} chưa mở được — con muốn dùng sẽ xin Ba Mẹ.`}

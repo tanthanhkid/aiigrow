@@ -113,7 +113,7 @@ export type NhiemVu = { id: string; ten: string; mo_ta: string; nhom: string; di
 export type LuotCho = { id: string; child_id: string; ten_con: string; ten: string; nhom: string; diem: number; nop_luc: string; ghi_chu: string | null; nghi_trung: boolean; so_anh: number };
 /** Lời xin của Con. 15/11 (#263/#265): `vay_sao` = xin Ba Mẹ cho vay `phut` sao (`muc_dich` choi | qua — qua ⇒ `gia_tri` = id quà); them_gio / ngoai_le /
  *  ngoai_gio (máy cũ) nay cũng là lời xin vay `phut` sao để chơi. */
-export type YeuCau = { id: string; child_id: string; ten_con: string; loai: "vay_sao" | "them_gio" | "mo_web" | "cai_app" | "ngoai_le" | "ngoai_gio" | "khac";
+export type YeuCau = { id: string; child_id: string; ten_con: string; loai: "vay_sao" | "them_gio" | "mo_web" | "cai_app" | "mo_tep" | "ngoai_le" | "ngoai_gio" | "khac";
   phut: number | null; gia_tri: string | null; ly_do: string; created_at: string; het_han: string; muc_dich?: "choi" | "qua" | null;
   /** #425: tên app Con chọn trong lưới («Paint») khi gia_tri là định danh («microsoft.mspaint») — máy chủ cũ không gửi */ ten_app?: string | null };
 /** Tên hiển thị của mục Con xin (#691): tên app máy chủ gửi, thiếu thì tên đẹp từ định danh — lib/ten-muc.ts. */
