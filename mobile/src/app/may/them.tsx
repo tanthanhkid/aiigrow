@@ -37,7 +37,7 @@ export default function GhepThemMay() {
         {d.map((x) => {
           const on = dang.has(x.id);
           return (
-            <Pressable key={x.id} onPress={() => doi(x.id)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={x.ten}
+            <Pressable key={x.id} onPress={() => doi(x.id)} accessibilityRole="checkbox" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={x.ten}
               style={{ width: 62, alignItems: "center", gap: 7 }}>
               <View style={{ width: 62, height: 62, borderRadius: 31, alignItems: "center", justifyContent: "center", borderWidth: 2.5, borderColor: on ? M.dauSach : "transparent" }}>
                 <AvtCon c={x} co={52} />

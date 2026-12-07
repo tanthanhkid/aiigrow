@@ -137,7 +137,7 @@ export default function MayChiTiet() {
       {gan.length >= 2 ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginHorizontal: 4 }}>
           {gan.map((c) => (
-            <Pressable key={c.id} onPress={() => setBeKhoa(c.id)} accessibilityRole="radio" accessibilityState={{ checked: be?.id === c.id }} accessibilityLabel={`Khoá theo bé: ${tenGoi(c.ten)}`}
+            <Pressable key={c.id} onPress={() => setBeKhoa(c.id)} accessibilityRole="radio" accessibilityState={{ checked: be?.id === c.id }} aria-checked={be?.id === c.id} accessibilityLabel={`Khoá theo bé: ${tenGoi(c.ten)}`}
               style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, paddingHorizontal: 10, borderRadius: 18, backgroundColor: be?.id === c.id ? M.chonSoft : M.xamSoft }}>
               <AvtCon c={c} co={22} /><Chu kieu="rat" co={12.5} mau={be?.id === c.id ? M.chinhInk : M.chu2}>{tenGoi(c.ten)}</Chu>
             </Pressable>

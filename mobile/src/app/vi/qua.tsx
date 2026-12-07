@@ -15,7 +15,7 @@ import { CAU_TRONG_GIUP, quyenToi } from "@/lib/hang-ngay";
 import { icQua, khoaTenQua, tenVoucher, type NhomThuVien, type QuaS3 } from "@/lib/s3";
 import { veHoac } from "@/lib/ui-bm3";
 import { BaoLoi, baoKhiVe, ChoTai, Chips, ChonMot, Chu, Dong, F, Icon3D, IconNet, M, Man, NhanMen, Nhom, Nut, The, tien, useHoanTac, useLam, useTai, type TenIcon } from "@/lib/ui";
-import { GiaSao, OHinhQua } from "@/lib/ui-s3";
+import { GiaSao, OHinhQua, chuSao } from "@/lib/ui-s3";
 import { BONG, KHOI } from "@/lib/clay";
 import { ChonSao } from "@/lib/chon-sao";
 import { useSaoTu } from "@/lib/sao-tu-nhap";
@@ -127,7 +127,7 @@ function QuaCon({ c, coCon, dsCon, baMe, quyVoucher, doiCon, tabDau }: { c: Con 
               <Chu kieu="rat" co={15} mau={M.chu2} style={{ marginHorizontal: 6, marginTop: 4 }}>Quà nhà</Chu>
               <Nhom>
                 {nha.map((x, i) => (
-                  <Dong key={x.id} dau={i === 0} tieu={tenVoucher(x.ten)} trai={<IconNet ten={icQua(x) as TenIcon} co={26} />} phai={<GiaSao n={x.sao} />} docThem={`${x.sao} sao`}
+                  <Dong key={x.id} dau={i === 0} tieu={tenVoucher(x.ten)} trai={<IconNet ten={icQua(x) as TenIcon} co={26} />} phai={<GiaSao n={x.sao} />} docThem={chuSao(x.sao)}
                     bam={baMe ? () => router.push({ pathname: "/vi/qua-sua", params: { id: x.id, ...(conId ? { con: conId } : {}) } }) : undefined} />
                 ))}
               </Nhom>
@@ -161,7 +161,7 @@ function QuaCon({ c, coCon, dsCon, baMe, quyVoucher, doiCon, tabDau }: { c: Con 
           </View>
           <Nhom>
             {nha.length ? nha.map((x, i) => (
-              <Dong key={x.id} dau={i === 0} tieu={tenVoucher(x.ten)} trai={<Icon3D ten={icQua(x) as TenIcon} co={30} />} phai={<GiaSao n={x.sao} />} docThem={`${x.sao} sao`}
+              <Dong key={x.id} dau={i === 0} tieu={tenVoucher(x.ten)} trai={<Icon3D ten={icQua(x) as TenIcon} co={30} />} phai={<GiaSao n={x.sao} />} docThem={chuSao(x.sao)}
                 bam={baMe ? () => router.push({ pathname: "/vi/qua-sua", params: { id: x.id, ...(conId ? { con: conId } : {}) } }) : undefined} />
             )) : (
               <View style={{ padding: 16, gap: 2 }}>

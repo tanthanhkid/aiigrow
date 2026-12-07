@@ -191,10 +191,11 @@ export default function UngDungMay() {
             <>
               <NhomTieu chu={`${ds.length} ứng dụng`} />
               <Nhom>
-                {ds.map((a, i) => (
-                  <Dong key={a.khoa} dau={i === 0} tieu={a.ten} phu={phuCua(a)} trai={<IconApp a={a} may={may} />}
-                    phai={a.trinhDuyet && tt(a) === "chua_xep" ? <Nhan loai="xam" chu="Theo luật web" /> : <Nhan loai={TT[tt(a)].nhan} chu={TT[tt(a)].chu} />} docThem={a.trinhDuyet && tt(a) === "chua_xep" ? "Theo luật web" : TT[tt(a)].chu} bam={() => moChon(a)} />
-                ))}
+                {ds.map((a, i) => {
+                  const nh = a.trinhDuyet && tt(a) === "chua_xep" ? { loai: "xam" as const, chu: "Theo luật web" } : { loai: TT[tt(a)].nhan, chu: TT[tt(a)].chu };
+                  return <Dong key={a.khoa} dau={i === 0} tieu={a.ten} phu={phuCua(a)} trai={<IconApp a={a} may={may} />}
+                    phai={<Nhan loai={nh.loai} chu={nh.chu} />} docThem={nh.chu} bam={() => moChon(a)} />;
+                })}
               </Nhom>
             </>
           ) : <Chu co={14} mau={M.chu3}>{q ? "Không có app nào khớp — thử tên khác, hoặc bấm Làm mới nếu Con vừa cài app." : "Không có app nào ở mục này."}</Chu>}

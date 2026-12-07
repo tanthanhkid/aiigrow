@@ -283,7 +283,7 @@ export function BangKhoaMay({ mo, dong, con, ten, may, dang, xong, caNha }: {
             const on = caNha ? true : !boChon.has(m.id);
             return (
               <Pressable key={m.id} onPress={caNha ? undefined : () => doiChon(m.id)} disabled={!!caNha} accessibilityRole="checkbox"
-                accessibilityState={{ checked: on, disabled: !!caNha }} accessibilityLabel={`Khoá ${tenGocMay(m.ten)}`}
+                accessibilityState={{ checked: on, disabled: !!caNha }} aria-checked={on} accessibilityLabel={`Khoá ${tenGocMay(m.ten)}`}
                 style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, borderTopWidth: k ? 1.5 : 0, borderTopColor: M.vien }}>
                 <BieuTron ic={m.dungChung && (m.nen === "windows" || m.nen === "mac") ? "may_tinh" : IC_MAY[m.nen]} mau="xam" />
                 <View style={{ flex: 1 }}>
@@ -304,7 +304,7 @@ export function BangKhoaMay({ mo, dong, con, ten, may, dang, xong, caNha }: {
         {lua.map((x) => {
           const on = x.gia === han;
           return (
-            <Pressable key={x.gia} onPress={() => setHan(x.gia)} accessibilityRole="radio" accessibilityState={{ checked: on }}
+            <Pressable key={x.gia} onPress={() => setHan(x.gia)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on}
               style={[{ flexBasis: "47%", flexGrow: 1, minHeight: 56, borderRadius: 22, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 14, gap: 6 },
                 on ? { backgroundColor: M.chinh, boxShadow: BONG.ngoc } : { backgroundColor: M.xamSoft, boxShadow: BONG.lom }]}>
               <Chu kieu="rat" co={15} mau={on ? "#FFFBF5" : M.chu} dong={1}>{x.chu}</Chu>
@@ -326,7 +326,7 @@ export function BangKhoaMay({ mo, dong, con, ten, may, dang, xong, caNha }: {
         </View>
       ) : null}
       {/* thiết kế 05 chỉ vẽ 3 lựa chọn; giữ «Tới khi Ba Mẹ mở» (khoá không hạn — có từ trước, Trang chủ hiện «Khoá tới khi Ba Mẹ mở») dạng dòng nhỏ */}
-      <Pressable onPress={() => { if (han === "mo") setHan(hanTruoc); else { setHanTruoc(han); setHan("mo"); } }} accessibilityRole="radio" accessibilityState={{ checked: han === "mo" }} hitSlop={4}
+      <Pressable onPress={() => { if (han === "mo") setHan(hanTruoc); else { setHanTruoc(han); setHan("mo"); } }} accessibilityRole="radio" accessibilityState={{ checked: han === "mo" }} aria-checked={han === "mo"} hitSlop={4}
         style={{ minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }}>
         {han === "mo" ? <Icon ten="tick" co={14} mau={M.chinhInk} /> : null}
         <Chu kieu="rat" co={13.5} mau={M.chinhInk}>Khoá tới khi Ba Mẹ mở</Chu>

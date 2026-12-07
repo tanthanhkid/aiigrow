@@ -19,7 +19,7 @@ export function ChonSao({ muc, gia, doi, st, nhanTuChon = "Tự chọn…" }: {
         {muc.map((x) => {
           const on = !tuChon && x === gia;
           return (
-            <Pressable key={x} onPress={() => { st.xoa(); setMo(false); doi(x); }} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${x} sao`}
+            <Pressable key={x} onPress={() => { st.xoa(); setMo(false); doi(x); }} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={`${x} sao`}
               style={[{ flexGrow: 1, minWidth: 64, minHeight: 44, borderRadius: 22, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingHorizontal: 12 },
                 on ? { backgroundColor: M.chinh, boxShadow: BONG.ngoc } : { backgroundColor: M.xamSoft, boxShadow: BONG.lom }]}>
               <IconNet ten="sao" co={14} mau={on ? M.diem : M.chu} />
@@ -28,7 +28,7 @@ export function ChonSao({ muc, gia, doi, st, nhanTuChon = "Tự chọn…" }: {
           );
         })}
       </View>
-      <Pressable onPress={() => setMo((v) => !v)} accessibilityRole="radio" accessibilityState={{ checked: tuChon }} accessibilityLabel={nhanTuChon}
+      <Pressable onPress={() => setMo((v) => !v)} accessibilityRole="radio" accessibilityState={{ checked: tuChon }} aria-checked={tuChon} accessibilityLabel={nhanTuChon}
         style={[{ minHeight: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
           tuChon ? { backgroundColor: M.chinh, boxShadow: BONG.ngoc } : { backgroundColor: M.xamSoft, boxShadow: BONG.lom }]}>
         <Chu kieu="rat" co={14.5} mau={tuChon ? M.diem : M.chu}>{st.chu !== "" && !st.loi ? `Tự chọn · ${st.chu} sao` : nhanTuChon}</Chu>

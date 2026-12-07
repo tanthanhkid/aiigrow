@@ -57,7 +57,7 @@ export default function DuocDuyet() {
           {d.khen && !d.khen.phan_hoi ? (
             <View style={{ flexDirection: "row", gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel="Gửi biểu cảm cho Ba Mẹ">
               {BIEU_CAM.map((e) => (
-                <Pressable key={e} onPress={() => setChon(e === chon ? null : e)} accessibilityRole="radio" accessibilityState={{ checked: e === chon }}
+                <Pressable key={e} onPress={() => setChon(e === chon ? null : e)} accessibilityRole="radio" accessibilityState={{ checked: e === chon }} aria-checked={e === chon}
                   style={{ minHeight: 44, minWidth: 56, paddingHorizontal: 14, borderRadius: 22, borderWidth: e === chon ? 2 : 0, alignItems: "center", justifyContent: "center",
                     borderColor: e === chon ? D.vangVien : "transparent", backgroundColor: e === chon ? D.xanhN : D.the, boxShadow: e === chon ? BONG_D.lom : BONG_D.phim }}>
                   <Text style={{ fontSize: 22 }}>{e}</Text>

@@ -54,7 +54,7 @@ export default function CaiDat() {
   const dongNguoi = (x: (typeof d.tv.ds)[number], i: number) => (
     <Dong key={x.id} dau={i === 0} tieu={x.ten} phu={x.laToi ? (x.laChuNha ? "Chủ nhà · tài khoản của bạn" : `${TEN_QUYEN[x.quyen]} · tài khoản của bạn`) : `${TEN_QUYEN[x.quyen]}${x.vaoLuc ? ` · từ ${ngayThang(x.vaoLuc)}` : ""}`}
       trai={<Avt ten={x.ten} mau={MAU_NGUOI[i % MAU_NGUOI.length]} co={40} />}
-      phai={<View accessibilityLabel={TEN_QUYEN[x.quyen]}><Icon ten="phai" mau={M.oNhap} co={18} /></View>}
+      phai={<Icon ten="phai" mau={M.oNhap} co={18} />} docThem={x.laToi && x.laChuNha ? TEN_QUYEN[x.quyen] : undefined}
       bam={() => (x.laToi ? router.push("/tai-khoan") : router.push({ pathname: "/thanh-vien", params: { id: x.id } }))} />
   );
   const may = d.may ?? [];

@@ -14,7 +14,7 @@ export function HaiTheVai({ quyen, doi }: { quyen: Quyen; doi?: (q: Quyen) => vo
       {(["ba_me", "trong_giup"] as const).map((q) => {
         const chon = quyen === q;
         return (
-          <NhanMen key={q} onPress={doi ? () => doi(q) : undefined} disabled={!doi} accessibilityRole="radio" accessibilityState={{ selected: chon, disabled: !doi }}
+          <NhanMen key={q} onPress={doi ? () => doi(q) : undefined} disabled={!doi} accessibilityRole="radio" accessibilityState={{ selected: chon, disabled: !doi }} aria-checked={chon}
             accessibilityLabel={`${TEN_QUYEN[q]}. ${MO_TA_QUYEN[q]}`} muc="khoi" sang
             style={[{ flex: 1, minHeight: 124, padding: 14, borderRadius: 28, backgroundColor: M.the, gap: 4, borderWidth: 2, borderColor: chon ? M.chinh : "transparent" }, KHOI.the]}>
             <OIcon ic={IC_QUYEN[q]} co={40} />

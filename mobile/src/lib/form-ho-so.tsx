@@ -101,7 +101,7 @@ export function ChonMauCon({ mau, doi }: { mau: number; doi: (i: number) => void
       <Chu kieu="rat" co={14} style={{ paddingHorizontal: 4 }}>Màu của con</Chu>
       <View style={{ flexDirection: "row", gap: 12, paddingHorizontal: 4 }} accessibilityRole="radiogroup">
         {MAU_HO_SO.map(([m], i) => (
-          <Pressable key={m} onPress={() => doi(i)} accessibilityRole="radio" accessibilityState={{ checked: i === mau }} accessibilityLabel={`Màu ${i + 1}`}
+          <Pressable key={m} onPress={() => doi(i)} accessibilityRole="radio" accessibilityState={{ checked: i === mau }} aria-checked={i === mau} accessibilityLabel={`Màu ${i + 1}`}
             style={{ width: 50, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center", ...(i === mau ? { borderWidth: 3, borderColor: M.dauSach } : {}) }}>
             <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: m, boxShadow: BONG.nho }} />
           </Pressable>

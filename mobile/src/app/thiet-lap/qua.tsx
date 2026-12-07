@@ -177,7 +177,7 @@ function ThemQuaNha({ con, tai, daCo, lt, ban, xoaLoiMan }: { con?: string; tai:
         {/* Bàn them-u60j9p7w: 4 chip sao + ＋ vàng cùng hàng; «Tự chọn…» chip rộng ngay dưới (nhập số sao) */}
         <View style={{ flexDirection: "row", gap: 4, alignItems: "center" }} accessibilityRole="radiogroup">
           {SAO.map((s) => (
-            <Pressable key={s} onPress={() => { setNhap(false); setSao(s); }} accessibilityRole="radio" accessibilityState={{ checked: sao === s }} accessibilityLabel={`${s} sao`}
+            <Pressable key={s} onPress={() => { setNhap(false); setSao(s); }} accessibilityRole="radio" accessibilityState={{ checked: sao === s }} aria-checked={sao === s} accessibilityLabel={`${s} sao`}
               style={[chip(sao === s), { flex: 1, minWidth: 0, paddingHorizontal: 0, gap: 2 }]}>
               <IconNet ten="sao" co={11} mau={M.diem} /><Chu kieu="rat" co={12.5} mau={sao === s ? M.diem : M.chu} so>{s}</Chu>
             </Pressable>
@@ -187,7 +187,7 @@ function ThemQuaNha({ con, tai, daCo, lt, ban, xoaLoiMan }: { con?: string; tai:
             <LopMen men={MEN.vang} bo={20} /><IconNet ten="cong" co={20} mau={M.chinh} />
           </Pressable>
         </View>
-        <Pressable onPress={() => setNhap((v) => !v)} accessibilityRole="radio" accessibilityState={{ checked: ngoai || nhap }} accessibilityLabel="Tự chọn…"
+        <Pressable onPress={() => setNhap((v) => !v)} accessibilityRole="radio" accessibilityState={{ checked: ngoai || nhap }} aria-checked={ngoai || nhap} accessibilityLabel="Tự chọn…"
           style={{ minHeight: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6, backgroundColor: ngoai || nhap ? M.chinh : M.xamSoft, boxShadow: ngoai || nhap ? BONG.ngoc : BONG.lom }}>
           <Chu kieu="rat" co={14} mau={ngoai || nhap ? "#FFFBF5" : M.chu} so>{ngoai ? `Tự chọn · ${sao} sao` : "Tự chọn…"}</Chu>
         </Pressable>
