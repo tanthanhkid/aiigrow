@@ -127,9 +127,10 @@ public sealed class AppLockerController
             if (gioiHan && !AppLockerDem.NenDon(DocLanDonDem(), DateTimeOffset.UtcNow)) return false;
             var cu = AppLockerDem.DocHieuLuc(out var loi);    // hiệu lực (cục bộ + GPO), không riêng chính sách cục bộ
             if (!AppLockerDem.CanDon(loi, cu)) return false;
-            var n = AppLockerDem.DonTrenMay();
+            var n = AppLockerDem.DonTrenMay(out var conKet);
             if (n <= 0) return false;
-            if (AppLockerDem.SoTepDem() == 0) GhiLanDonDem();   // còn tệp bị khoá ⇒ không ghi mốc, lần khởi động sau dọn nốt
+            // đếm trước khi AppIDSvc chạy lại: còn tệp bị khoá ⇒ không ghi mốc (lần khởi động sau dọn nốt); tệp AppIDSvc tự dựng lại sau đó không chặn mốc
+            if (conKet == 0) GhiLanDonDem();
             Thread.Sleep(3000);
             var shell = KhoiDongLaiShell();
             _log.LogWarning("da-don-dem-applocker: chính sách rỗng mà tệp đệm AppLocker cũ còn (Start/Search bị khoá) — đã xoá {n} tệp ({luc}), khởi động lại {s} tiến trình Start/Search", n, luc, shell);

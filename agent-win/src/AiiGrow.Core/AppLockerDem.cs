@@ -77,11 +77,15 @@ public static class AppLockerDem
     }
 
     /// <summary>Dọn thật trên máy: AppIDSvc giữ tệp ⇒ dừng nếu đang chạy, xoá đệm, chạy lại đúng như trước (không đổi kiểu khởi động). Trả số tệp đã xoá.</summary>
-    public static int DonTrenMay()
+    public static int DonTrenMay() => DonTrenMay(out _);
+
+    /// <param name="conLai">#1016: số tệp đệm còn lại NGAY sau khi xoá, trước khi chạy lại AppIDSvc (tệp AppIDSvc dựng lại khi chạy không tính là còn kẹt).</param>
+    public static int DonTrenMay(out int conLai)
     {
+        conLai = 0;
         var r = Shell.PowerShell("$s = Get-Service -Name AppIDSvc -ErrorAction SilentlyContinue; if ($s -and $s.Status -eq 'Running') { Stop-Service -Name AppIDSvc -Force -ErrorAction SilentlyContinue; 'chay' }", 60000);
         var dangChay = r.Ok && r.Output.Contains("chay");
-        try { return Xoa(); }
+        try { var n = Xoa(); conLai = SoTepDem(); return n; }
         finally { if (dangChay) Shell.PowerShell("try { Start-Service -Name AppIDSvc } catch {}", 60000); }
     }
 
