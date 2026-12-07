@@ -409,7 +409,7 @@ export default function AnToanMay() {
           <Nut chu={`Khoá riêng ${tenNgan}`} ic="khoa" ic3d rong bam={() => setMo("khoa")} />
           <Chu kieu="dam" co={12.5} mau={M.chu3} style={{ textAlign: "center", lineHeight: 18, marginHorizontal: 8 }}>
             {/* #1037: không kể tên máy khác (dễ đọc nhầm là bé khác đang dùng máy này) */}
-            {chung ? `Khoá máy: cả ${d.conDs.length} bé không vào được máy này.${khac.length ? " Máy khác vẫn dùng bình thường." : ""}`
+            {chung ? `Khoá máy: ${d.conDs.length >= 2 ? `cả ${d.conDs.length} bé` : "mọi bé"} không vào được máy này.${khac.length ? " Máy khác vẫn dùng bình thường." : ""}`
               : `Khoá máy: ${tenAi ? `bé ${tenAi}` : "con"} không vào được máy này.${khac.length ? " Máy khác vẫn dùng bình thường." : ""}`}
           </Chu>
         </>

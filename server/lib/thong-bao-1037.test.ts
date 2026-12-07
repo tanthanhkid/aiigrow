@@ -33,22 +33,23 @@ const suKien = (fam: string, loai: string, chi: Record<string, unknown>, luc: Da
   q(`insert into events(id, family_id, loai, chi_tiet, created_at) values ($1, $2, $3, $4::text::jsonb, $5::timestamptz)`,
     [`sk1037-${++soSk}`, fam, loai, JSON.stringify(chi), luc.toISOString()]);
 
-const canhBao = (fam: string, id: string, loai: string, muc: string, luc: Date) =>
-  q(`insert into alerts(id, family_id, loai, muc, noi_dung, created_at) values ($1, $2, $3, $4, $5, $6::timestamptz)`,
-    [id, fam, loai, muc, `Máy ${id} đã 30 phút không gửi nhịp`, luc.toISOString()]);
+const canhBao = (fam: string, id: string, loai: string, muc: string, luc: Date, may: string | null = null) =>
+  q(`insert into alerts(id, family_id, device_id, loai, muc, noi_dung, created_at) values ($1, $2, $3, $4, $5, $6, $7::timestamptz)`,
+    [id, fam, may, loai, muc, `Máy ${id} đã 30 phút không gửi nhịp`, luc.toISOString()]);
 
 test("#1037: lời xin mở tệp thuộc nhóm mo_tep, cảnh báo máy mất mạng thuộc nhóm mat_mang — mặc định bật, tắt riêng từng công tắc", async () => {
   const me = await dangKy("Mẹ Tệp");
   const now = new Date("2026-12-07T05:00:00Z");      // 12:00 giờ VN
   await suKien(me.fam, "gui_yeu_cau", { loai: "mo_tep", gia_tri: "bai-tap.docx" }, new Date(now.getTime() - 60_000));
   await suKien(me.fam, "gui_yeu_cau", { loai: "vay_sao", so_sao: 10 }, new Date(now.getTime() - 120_000));
-  await canhBao(me.fam, `a1037-${me.id}`, "may_ngoai_vong", "nghiem_trong", new Date(now.getTime() - 180_000));
+  await canhBao(me.fam, `a1037-${me.id}`, "may_ngoai_vong", "nghiem_trong", new Date(now.getTime() - 180_000), `m1037-${me.id}`);
   await canhBao(me.fam, `b1037-${me.id}`, "may_thu_go", "nghiem_trong", new Date(now.getTime() - 240_000));
   const ds = async () => (await tb.dsThongBao({ id: me.id, family_id: me.fam } as never, now)).ds;
   const truoc = await ds();
   const tep = truoc.find((x) => /xin mở tệp bai-tap/.test(x.tieu))!, mm = truoc.find((x) => x.id === `a:a1037-${me.id}`)!;
   assert.equal(tep.nhom, "mo_tep");
   assert.equal(mm.nhom, "mat_mang");
+  assert.equal(mm.may, `m1037-${me.id}`, "dòng mất mạng mang id máy để app gom theo máy");
   assert.equal(truoc.find((x) => x.id === `a:b1037-${me.id}`)!.nhom, "canh_bao");
   assert.ok(tep.day && mm.day, "mặc định hai nhóm mới đều đẩy");
   // tắt hai công tắc mới ⇒ lưu được, đọc lại đúng; lời xin tệp và cảnh báo mất mạng (kể cả mức nghiêm trọng) không đẩy; nhóm khác vẫn đẩy

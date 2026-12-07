@@ -30,7 +30,7 @@ const NGAY_GIU = 14;          // dòng thời gian lấy 14 ngày gần nhất
 type MucTb = "thong_tin" | "chu_y" | "nghiem_trong";
 type ThongBao = {
   id: string; nhom: NhomTb; muc: MucTb; tieu: string; phu: string; luc: string; con: string | null; den: string; so: number;
-  moi: boolean; day: boolean; imLang: boolean;
+  moi: boolean; day: boolean; imLang: boolean; may?: string | null;   // #1037: máy của cảnh báo (app gom dòng mất mạng theo máy)
 };
 // `tat` = đúng như đã lưu (app cũ đọc / ghi lại nguyên); `tatHieuLuc` (#970) = nhóm thực sự tắt khi quyết định đẩy (có thể thêm `xin_app`, xem tachXinApp)
 type CaiDatTb = { yenLang: { bat: boolean; tu: string; den: string }; tat: NhomTb[]; tatHieuLuc?: NhomTb[] };
@@ -112,7 +112,7 @@ export function quyetDinhDay(muc: MucTb, nhom: NhomTb, luc: Date, cd: CaiDatTb, 
 
 type SuKien = { id: string; loai: string; child_id: string | null; chi_tiet: Record<string, any>; nguoi: string | null; created_at: Date;
   ten_con: string | null; ten_nguoi: string | null };
-type CanhBaoRow = { id: string; child_id: string | null; loai: string; muc: MucTb; noi_dung: string; created_at: Date; ten_con: string | null };
+type CanhBaoRow = { id: string; child_id: string | null; device_id: string | null; loai: string; muc: MucTb; noi_dung: string; created_at: Date; ten_con: string | null };
 
 // 15/11 (#265): lời xin thêm giờ / ngoại lệ (cả từ máy cũ) đều là xin VAY sao (chi_tiet.vay = true, so_sao)
 const xinVay = (c: Record<string, any>) => `xin vay ${c.so_sao ?? c.phut ?? ""} sao${c.muc_dich === "qua" ? " để đổi quà" : ""}`.replace("  ", " ");
@@ -181,7 +181,7 @@ export async function dsThongBao(bm: BaMe, now = new Date()) {
      where e.family_id = $1 and e.created_at >= $2::timestamptz and e.loai = any($3::text[]) and (e.nguoi is null or e.nguoi <> $4)
      order by e.created_at desc, e.seq desc limit 300`, [bm.family_id, tu, LOAI_SU_KIEN, bm.id]);
   const cb = await q<CanhBaoRow>(
-    `select a.id, a.child_id, a.loai, a.muc, a.noi_dung, a.created_at, c.ten as ten_con from alerts a left join children c on c.id = a.child_id
+    `select a.id, a.child_id, a.device_id, a.loai, a.muc, a.noi_dung, a.created_at, c.ten as ten_con from alerts a left join children c on c.id = a.child_id
      where a.family_id = $1 and a.created_at >= $2::timestamptz order by a.created_at desc limit 100`, [bm.family_id, tu]);
   type Tho = Omit<ThongBao, "moi" | "day" | "imLang"> & { t: number; loai: string };
   const tho: Tho[] = [];
@@ -195,7 +195,7 @@ export async function dsThongBao(bm: BaMe, now = new Date()) {
     if (daCo.has(k)) continue;
     daCo.add(k);
     tho.push({ id: `a:${a.id}`, nhom: a.loai === "no_qua_1000" ? "canh_bao_no" : LOAI_MAT_MANG.includes(a.loai) ? "mat_mang" : "canh_bao", muc: a.muc, tieu: a.noi_dung, phu: a.ten_con ? `Cảnh báo · ${a.ten_con}` : "Cảnh báo",   // phụ luôn khác tiêu (tiêu = nội dung cảnh báo)
-      luc: new Date(a.created_at).toISOString(), t: new Date(a.created_at).getTime(), con: a.child_id, den: `/canh-bao/${a.id}`, so: 1, loai: "canh_bao" });
+      luc: new Date(a.created_at).toISOString(), t: new Date(a.created_at).getTime(), con: a.child_id, may: a.device_id, den: `/canh-bao/${a.id}`, so: 1, loai: "canh_bao" });
   }
   // #876: lời mời vào nhà khác đang chờ gửi tới đúng SĐT / email của mình ⇒ một dòng «gia_dinh» (bấm ⇒ màn nhận lời mời)
   for (const m of await loiMoiChoToi(bm)) {
@@ -226,7 +226,7 @@ export async function dsThongBao(bm: BaMe, now = new Date()) {
       g.phu = g.ten.filter(Boolean).reverse().slice(0, 3).join(" · ") + (g.muc === "chu_y" ? " · có ảnh giống ảnh cũ" : "");
     }
     const { day, imLang } = quyetDinhDay(g.muc, g.nhom, new Date(g.t), cd, tz);
-    return { id: g.id, nhom: g.nhom, muc: g.muc, tieu: g.tieu, phu: g.phu, luc: g.luc, con: g.con, den: g.den, so: g.so, moi: g.t > docDen, day, imLang };
+    return { id: g.id, nhom: g.nhom, muc: g.muc, tieu: g.tieu, phu: g.phu, luc: g.luc, con: g.con, ...(g.may ? { may: g.may } : {}), den: g.den, so: g.so, moi: g.t > docDen, day, imLang };
   });
   return { ds, chuaDoc: ds.filter((x) => x.moi).length, caiDat: { yenLang: cd.yenLang, tat: cd.tat }, nhom: NHOM_TB.map((k) => ({ ma: k, ten: TEN_NHOM_TB[k] })) };
 }
