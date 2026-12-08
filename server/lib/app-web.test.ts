@@ -215,7 +215,7 @@ test("lời xin mở app / web: Tính phút · Không tính phút · Bỏ qua (+
   assert.ok(tin.some((x) => x.tieu === "Lan chưa thêm poki.com lúc này"));
   // thông báo + nhật ký Ba Mẹ
   const nk = await nhatKyCaNha(fam, { con });
-  assert.ok(nk.ds.some((x) => x.tieu === "Lan thêm youtube.com" && x.nhan === "Không tính phút"));
+  assert.ok(nk.ds.some((x) => x.tieu === "Lan thêm youtube.com" && x.nhan === "Không trừ sao"));
   assert.ok(nk.ds.some((x) => x.nhan === "Bỏ qua"));
 });
 

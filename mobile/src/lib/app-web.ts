@@ -1,6 +1,6 @@
-// «App & web» 15/11 (#262 / #258, máy chủ PR #270 — docs/API.md › «App & web 15/11»): mỗi Con một chế độ «Mở hết» (không chặn, không tính phút)
-// hoặc «Theo danh sách» (danh sách trắng). Mỗi mục trong danh sách đúng một nhóm: «Tính phút» (trả bằng sao · 1 sao = 1 phút) / «Không tính phút»
-// (vào thoải mái). Lời xin app / web = xin thêm vào danh sách: Tính phút / Không tính phút / Bỏ qua (Hoàn tác 60 giây). Không còn «chặn».
+// «App & web» 15/11 (#262 / #258, máy chủ PR #270 — docs/API.md › «App & web 15/11»): mỗi Con một chế độ «Mở hết» (không chặn, không trừ sao)
+// hoặc «Theo danh sách» (danh sách trắng). Mỗi mục trong danh sách đúng một nhóm: «Trừ sao» (trả bằng sao · 1 sao = 1 phút) / «Không trừ sao»
+// (vào thoải mái). Lời xin app / web = xin thêm vào danh sách: Trừ sao / Không trừ sao / Bỏ qua (Hoàn tác 60 giây). Không còn «chặn».
 import { bm } from "./api";
 import { coXacNhanTuoi } from "./xac-nhan-tuoi";
 import type { BoQua, CheDo, DanhSach, DongDs, Kieu, Nhom } from "./app-web-chu";

@@ -138,7 +138,7 @@ function tuSuKien(e: SuKien): Omit<ThongBao, "moi" | "day" | "imLang" | "so" | "
     case "phan_hoi_con": return g("nhiem_vu", `${con} nhắn lại Ba Mẹ`, `«${String(c.noi_dung ?? "").slice(0, 80)}»`, veCon);
     case "gui_yeu_cau": if (c.loai === "cai_app" && laTienTrinhNenWindows(c.gia_tri)) return null;   // #727: lời xin của tiến trình nền không báo
       return g(c.loai === "mo_web" || c.loai === "cai_app" ? "xin_app" : c.loai === "mo_tep" ? "mo_tep" : "yeu_cau", `${con} ${(YC[c.loai] ?? YC.khac)(c)}`,
-      c.loai === "mo_web" || c.loai === "cai_app" ? "Chưa có trong danh sách · Tính phút, Không tính phút hoặc Bỏ qua"
+      c.loai === "mo_web" || c.loai === "cai_app" ? "Chưa có trong danh sách · Trừ sao, Không trừ sao hoặc Bỏ qua"
         : c.loai === "mo_tep" ? "Tệp trên máy · Cho mở tệp này hoặc Không cho" : "Đồng ý hoặc từ chối trong Chờ duyệt", choDuyet("xin", c.yc));
     case "doi_qua": return g("qua", `${con} đổi «${c.ten ?? "phần thưởng"}»`, `${c.diem ?? 0} sao${c.cho_xac_nhan ? " · chờ Ba Mẹ trao quà" : ""}`, "/diem-qua");
     case "dung_voucher": return g("qua", `Phiếu quà ${tien(Number(c.menh_gia ?? 0))} đã dùng ở AiiCafe`, c.ma ? `Mã ${c.ma}` : "Quầy đã quét", "/quy");
@@ -152,7 +152,7 @@ function tuSuKien(e: SuKien): Omit<ThongBao, "moi" | "day" | "imLang" | "so" | "
     case "dong_y_yeu_cau": return c.vay ? null
       // #262: lời xin app / web ⇒ «Mẹ Lan đã thêm YouTube cho Bảo Anh · Tính phút»
       : c.tep ? g("ba_me_khac", `${ai} đã cho ${con} mở tệp ${c.gia_tri ?? "trên máy"}`, "Tệp trên máy · chỉ đúng tệp này", veCon)   // #1018
-      : c.nhom ? g("ba_me_khac", `${ai} đã thêm ${c.gia_tri ?? "một mục"} cho ${con}`, c.nhom === "khong_tinh_phut" ? "Không tính phút · vào thoải mái" : "Tính phút · 1 sao = 1 phút", veCon)
+      : c.nhom ? g("ba_me_khac", `${ai} đã thêm ${c.gia_tri ?? "một mục"} cho ${con}`, c.nhom === "khong_tinh_phut" ? "Không trừ sao · vào thoải mái" : "Trừ sao · 1 phút = 1 sao", veCon)
       : g("ba_me_khac", `${ai} đã đồng ý yêu cầu của ${con}`, "Theo quy tắc gia đình", veCon);
     case "bo_qua_yeu_cau": return g("ba_me_khac", `${ai} đã bỏ qua lời xin ${c.gia_tri ?? ""} của ${con}`.replace("  ", " "), "Không ghi gì vào danh sách · con xin lại được", veCon);
     case "cho_vay": return g("ba_me_khac", `${ai} đã cho ${con} vay ${so(c.so_sao)} sao`, `${con} đang nợ ${so(c.no_sau)} sao · sao nhiệm vụ trả nợ trước`, veCon);

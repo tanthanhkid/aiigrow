@@ -225,7 +225,7 @@ const TRANG_THAI_DAT = ["tinh_phut", "khong_tinh_phut", "cho_phep", "hoc", "giai
 export async function datTrangThaiApp(fam: string, mayId: string, b: Record<string, unknown>) {
   const may = await mayCua(fam, mayId);
   const tho = String(b.trangThai ?? b.nhom ?? "");
-  if (!(TRANG_THAI_DAT as readonly string[]).includes(tho)) throw new LoiNghiepVu("trang_thai_sai", "Chọn «Tính phút», «Không tính phút» hoặc «Bỏ khỏi danh sách»");
+  if (!(TRANG_THAI_DAT as readonly string[]).includes(tho)) throw new LoiNghiepVu("trang_thai_sai", "Chọn «Trừ sao», «Không trừ sao» hoặc «Bỏ khỏi danh sách»");
   const tt = tho === "chan" ? "bo" : tho === "tinh_phut" ? "giai_tri" : tho === "khong_tinh_phut" ? "hoc" : tho;
   const app = await one<DongApp>(`select * from app_may where device_id = $1 and khoa = $2`, [may.id, may.platform === "android" ? String(b.khoa ?? "") : String(b.khoa ?? "").toLowerCase()]);
   if (!app) throw new LoiNghiepVu("khong_thay_app", "Máy này không còn app đó — bấm Làm mới để lấy danh sách mới", 404);

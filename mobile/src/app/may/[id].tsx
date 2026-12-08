@@ -6,7 +6,8 @@
 // đầu mục ⇒ /may/<id>/con), «Cài đặt», Đổi tên / Gỡ, «Khoá riêng <máy>» + «Khoá mọi máy của <bé>».
 // Chưa bảo vệ: cảnh đào (bong bóng việc thiếu, chip «Hôm nay N phút · vẫn trừ sao»), «Nếu để vậy», «Sửa <máy> trong N bước», Đổi tên / Gỡ, «Để sau».
 // iPhone / iPad: «Máy riêng của <bé> · iPad không đổi người dùng được nên chỉ một bé dùng» (không có «Máy này ai dùng?»).
-// Mục «An toàn & sự cố» giữ các tính năng cũ: mở khẩn cấp, nhật ký. Người trông giúp: xem, khoá máy, mã mất mạng.
+// #1063: trang chia nhóm «Khoá / Mở» (khoá riêng, khoá mọi máy của bé, mở khẩn cấp) · «Máy này ai dùng?» · «Cài đặt máy» (chế độ — chỉ hiện, chỉnh ở tab App & web;
+// phần mềm, tự đăng xuất, mã mở máy, Đổi tên máy) · Nhật ký · «Vùng nguy hiểm» (Gỡ máy, cuối trang). Người trông giúp: xem, khoá máy, mã mất mạng.
 // #967: MỘT nút «Gỡ máy» ⇒ bảng «Gỡ <máy> bằng cách nào?» (gỡ từ xa — nhập lại mật khẩu · gỡ tại máy), mỗi cách một câu giải thích;
 // lệnh khoá / mở chưa tới máy đang mất mạng ⇒ «Đã gửi — máy sẽ nhận khi có mạng» tới khi máy báo về.
 // Dữ liệu: GET may/:id/tuan-thu (conDs, dangDung, khoaMay, tungCon) + GET may/:id/con (mọi bé, gán chưa, sao) + GET tuan-thu (máy khác) + gia-dinh.
@@ -27,7 +28,7 @@ import {
   appTrenMay, AvtCon, BangKhoaTheoMay, cauDangDung, conCuaMay, mayCuaCon, nganTen as ngan, ganBoCon, hinhMay, HangTuDangXuat, HopChu, keDau, laMayChung, laMotCon, MucPhai, SaoNho, TEN_NEN, TheDs, type ConMay, type ConNganMay,
 } from "@/lib/may-nhieu-con";
 import {
-  BangTruot, Bao, BaoLoi, baoKhiVe, BieuTron, Chips, ChoTai, Chu, CongTac, Dong, gioPhut, HaiNut, Icon3D, M, Man, Nhom, NhomTieu, Nut, ONhap, Rob, TickDong, truoc, useHoanTac, useLam, useTai,
+  BangTruot, Bao, BaoLoi, baoKhiVe, BieuTron, Chips, ChoTai, Chu, CongTac, Dong, gioPhut, Icon3D, M, Man, Nhom, NhomTieu, Nut, ONhap, Rob, TickDong, truoc, useHoanTac, useLam, useTai,
 } from "@/lib/ui";
 import { BONG, KHOI, HERO, KHOI_HERO } from "@/lib/clay";
 
@@ -203,22 +204,19 @@ export default function AnToanMay() {
   ) : null;
   // them-tw6apkag / them-4e4o5c72 «Đổi tên máy»: màn riêng /may/<id>/doi-ten
   const doiTen = () => router.push({ pathname: "/may/[id]/doi-ten", params: { id } });
-  const nutSuaGo = d.xem ? null : (
-    <HaiNut>
-      <Nut chu="Đổi tên máy" ic="but" ic3d loai="vien" bam={doiTen} />
-      {!m.dangGo ? <Nut chu="Gỡ máy" loai="huy" bam={() => setMo("chon_go")} /> : null}
-    </HaiNut>
-  );
+  // #1063: trang máy chia nhóm Khoá / Mở · Cài đặt máy · Vùng nguy hiểm — «Đổi tên máy» là một hàng trong Cài đặt máy, «Gỡ máy» nằm riêng cuối trang
+  // (vẫn qua bảng «Gỡ <máy> bằng cách nào?» + xác nhận), không còn đứng sát nhau
   const caiDat = (
     <>
-      <TieuMuc chu="Cài đặt" />
+      <TieuMuc chu="Cài đặt máy" />
       <TheDs>
+        {/* #1063: chế độ chặn chỉnh ở MỘT nơi (tab App & web) — trang máy chỉ hiện chế độ hiện tại và dẫn về đó */}
         {chung && ["windows", "mac", "android"].includes(m.nen) ? (
-          <HangViec dau ic="khien" mau="xanh" tieu="App & web theo từng bé" phu="Theo bé đang dùng máy"
+          <HangViec dau ic="khien" mau="xanh" tieu="App & web theo từng bé" phu="Mỗi bé một chế độ · chỉnh ở tab App & web"
             phai={<Chu kieu="rat" co={14} mau={M.chinhInk}>Xem ›</Chu>} bam={() => router.push({ pathname: "/ung-dung/[may]", params: { may: id } })} />
         ) : <>
-          <HangViec dau ic="khien" mau="xanh" tieu={cheDo} phu={cheDoTu(d.ct) === "mo_het" ? "Con mở mọi app, web · không tính phút" : "Chỉ mở app, web Ba Mẹ đã thêm"}
-            phai={<Chu kieu="rat" co={14} mau={M.chinhInk}>Đổi ›</Chu>} bam={() => router.push((ai ? `/app-web?con=${ai.id}` : "/app-web") as never)} />
+          <HangViec dau ic="khien" mau="xanh" tieu={`Chế độ: ${cheDo}`} phu={`${cheDoTu(d.ct) === "mo_het" ? "Con mở mọi app, web · không trừ sao" : "Chỉ mở app, web Ba Mẹ đã thêm"} · chỉnh ở tab App & web`}
+            phai={<Chu kieu="rat" co={14} mau={M.chinhInk}>App & web ›</Chu>} bam={() => router.push((ai ? `/app-web?con=${ai.id}` : "/app-web") as never)} />
           {["windows", "mac", "android"].includes(m.nen) ? <HangViec ic="laptop" mau="lam" tieu={`Phần mềm đã cài trên ${tenNgan}`} phu="Chọn từ app có thật trên máy để đưa vào App & web"
             bam={() => router.push({ pathname: "/ung-dung/[may]", params: { may: id } })} /> : null}
         </>}
@@ -228,7 +226,26 @@ export default function AnToanMay() {
           : !chung && !motCon && d.cm?.tuDangXuatPhut != null ? <View style={{ opacity: 0.6 }}><HangViec ic="dongho" mau="lam" tieu="Tự đăng xuất" phu="Chỉ dùng cho máy dùng chung (từ 2 bé)" /></View> : null}
         {coMaOff(m) ? <HangViec ic="mo_khoa" mau="xanh" tieu="Mã mở máy" phu={d.ct?.may.find((x) => x.id === id)?.matMang ? "Máy đang mất mạng · lấy mã cho con" : "Mã 6 số, máy không cần mạng"}
           bam={() => router.push({ pathname: "/may/[id]/ma-offline", params: { id } })} /> : null}
+        {/* «Đổi tên máy» luôn có cho Ba Mẹ (cả lúc máy đang gỡ) */}
+        {d.xem ? null : <HangViec ic="but" mau="lam" tieu="Đổi tên máy" phu={`Đang tên «${tenNgan}»`} bam={doiTen} />}
       </TheDs>
+    </>
+  );
+  // #1063 «Vùng nguy hiểm»: Gỡ máy tách riêng, cuối trang (Ba Mẹ); vai «Chỉ trông con» chỉ xem được cách gỡ tại máy
+  const vungGo = d.chu ? (!m.dangGo ? (
+    <>
+      <TieuMuc chu="Vùng nguy hiểm" />
+      <TheDs>
+        <HangViec dau trai={<BieuTron ic="thoat" mau="do" />} tieu="Gỡ máy" phu="Gỡ AiiGrow khỏi máy này — chọn cách gỡ rồi xác nhận lại tài khoản" bam={() => setMo("chon_go")} />
+      </TheDs>
+    </>
+  ) : null) : (
+    <>
+      <TieuMuc chu="Gỡ cài đặt" />
+      <Nhom>
+        <Dong dau tieu="Gỡ tại máy" phu="Cài đặt › Ứng dụng › AiiGrow trên máy của Con — cần mật khẩu quản trị của Ba Mẹ" trai={<BieuTron ic="may_tinh" mau="lam" />} bam={() => setMo("tai_may")} />
+      </Nhom>
+      <Chu co={13} mau={M.chu3}>Chỉ vai «Như Ba Mẹ» mới gỡ AiiGrow được — vai «Chỉ trông con» nhờ Ba Mẹ.</Chu>
     </>
   );
   return (
@@ -267,8 +284,9 @@ export default function AnToanMay() {
       ) : !sua ? (
         // #657: mất mạng / đang tắt / đang gỡ — một trạng thái, không còn «Đang bảo vệ» cạnh «Máy đang mất mạng»
         <Bao loai="canh" ic={hien === "mat_mang" ? "wifi" : "canh_bao"} tieu={`${tenNgan} · ${TEN_HIEN_THI[hien]}`}
-          loi={hien === "mat_mang" ? `${m.lanCuoi ? `Báo về lần cuối ${truoc(m.lanCuoi)}` : "Chưa nhận được tin từ máy"} — chưa trừ sao, chưa theo danh sách app. Có mạng lại là Grow tự bảo vệ lại.`
-            : hien === "dang_go" ? "AiiGrow đang được gỡ khỏi máy này, máy biến khỏi danh sách khi gỡ xong." : "Máy đang tắt hoặc chưa báo về — bật máy lên là Grow tự bảo vệ lại."} />
+          loi={hien === "mat_mang" ? `${m.lanCuoi ? `Báo về lần cuối ${truoc(m.lanCuoi)}` : "Chưa nhận được tin từ máy"} . Lúc này máy chưa gửi phút chơi về nên chưa trừ sao, và chưa nhận danh sách app mới. Ba Mẹ không cần làm gì: máy có mạng lại là tự gửi phút, trừ sao và theo danh sách như cũ.`
+            : hien === "dang_go" ? "AiiGrow đang được gỡ khỏi máy này, máy biến khỏi danh sách khi gỡ xong."
+            : "Máy đang tắt hoặc chưa báo về nên chưa trừ sao, chưa nhận lệnh mới. Ba Mẹ không cần làm gì: bật máy lên là máy tự trừ sao và theo danh sách như cũ."} />
       ) : (
         // bm2-may-m2 «lệch chuẩn»: cảnh đào cao 210 — bong bóng việc thiếu đầu tiên, máy 3D + dấu «!» cam, Grow «so-tay» góc phải, chip «… · vẫn trừ sao»;
         // dưới là tiêu đề «<máy> chưa được bảo vệ» 20/800 + một câu
@@ -334,12 +352,8 @@ export default function AnToanMay() {
           {!d.xem && m.baoVeThieu?.length ? <Nut chu={`Sửa ${tenNgan} trong ${m.baoVeThieu.length} bước`} rong bam={() => router.push({ pathname: "/may/[id]/sua", params: { id } })} /> : null}
         </>
       ) : null}
-      {/* «Đổi tên máy» luôn có cho Ba Mẹ (cả lúc máy đang gỡ — chỉ ẩn «Gỡ máy») */}
-      {!tot ? <>
-        {nutSuaGo}
-        {/* data-toi bm2-trang-chu: về màn trước (Trang chủ hoặc Máy của con); mở thẳng (không có màn trước) ⇒ Trang chủ */}
-        <Nut chu="Để sau" loai="vien" rong bam={() => (router.canGoBack() ? router.back() : router.replace("/hom-nay"))} />
-      </> : null}
+      {/* data-toi bm2-trang-chu: về màn trước (Trang chủ hoặc Máy của con); mở thẳng (không có màn trước) ⇒ Trang chủ */}
+      {!tot ? <Nut chu="Để sau" loai="vien" rong bam={() => (router.canGoBack() ? router.back() : router.replace("/hom-nay"))} /> : null}
 
       {/* m1: hai ô nổi — app đang mở (phút trên máy này) · sao còn của bé (= phút chơi) */}
       {tot && ai && (d.app || saoAi != null || phutAi != null) ? (
@@ -373,43 +387,36 @@ export default function AnToanMay() {
         </Pressable>
       ) : null}
 
-      {/* «Máy này ai dùng?» (Windows / Mac / Android): công tắc gán / bỏ gán từng bé; đầu mục ⇒ màn chọn đủ (them-okpa735o) */}
-      {!motCon && d.cm && d.cm.ds.length > 1 ? (
-        <>
-          <MucPhai chu="Máy này ai dùng?" phai={`${d.conDs.length}/${d.cm.ds.length} bé ›`} bam={() => router.push({ pathname: "/may/[id]/ai-dung", params: { id } })} />
-          <TheDs>
-            {[...d.cm.ds].sort((a, b) => Number(b.dangDung) - Number(a.dangDung)).map((c, k) => {
-              const rieng = c.mayKhac.find((x) => x.rieng);
-              const luu = luuGan?.id === c.id ? luuGan : null;
-              return (
-                <View key={c.id} style={[{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 60 }, keDau(k)]}>
-                  <AvtCon c={c} co={36} />
-                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                    <Chu kieu="rat" dong={1}>{tenGoi(c.ten)}</Chu>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
-                      {luu ? <Chu kieu="dam" co={12.5} mau={M.chinhInk}>Đang lưu…</Chu> : null}
-                      {c.dangDung ? <Chu kieu="dam" co={12.5} mau={M.chu3}>Đang dùng</Chu> : null}
-                      <SaoNho n={saoTu(c).sao} />
-                      {!c.dangDung && rieng ? <Chu kieu="dam" co={12.5} mau={M.chu3} dong={1} style={{ flexShrink: 1 }}>{`· có ${rieng.ten.replace(/ (của|·) .*$/, "")} riêng`}</Chu> : null}
-                    </View>
-                  </View>
-                  {d.xem ? null : <CongTac bat={luu ? luu.gan : c.gan} tat={!!luuGan} nhan={`${tenGoi(c.ten)} được dùng ${tenNgan}`} doi={(v) => bamCongTac(c, v)} />}
-                </View>
-              );
-            })}
-          </TheDs>
-          {canMot && d.conDs.length <= 1 ? <HopChu loai="dao">Máy cần ít nhất 1 bé. Muốn bỏ hẳn máy này thì gỡ máy («Gỡ máy» bên dưới).</HopChu> : null}
-          <BaoLoi loi={loiGan} />
-          <Chu kieu="dam" co={12.5} mau={M.chu3} style={{ marginHorizontal: 8, lineHeight: 18 }}>
-            {chung ? "Mỗi bé chọn tên + PIN để vào máy. Chơi trên máy này chỉ trừ sao của bé đang dùng; «Đổi người» dừng tính phút của bé trước."
-              : d.conDs.length === 1 ? "Một bé dùng máy này nên bé vào thẳng, không hỏi PIN. Bật thêm bé thì máy thành dùng chung: mỗi bé chọn tên + PIN để vào."
-              : "Bật bé nào thì bé đó dùng được máy này. Từ 2 bé trở lên, mỗi bé chọn tên + PIN để vào."}
-          </Chu>
-        </>
+      {/* #1063: lệnh gỡ / hẹn gỡ đang chờ — trạng thái, hiện trước các nhóm */}
+      {m.dangGo ? (
+        <Bao loai="lam" ic="dong_ho_cat" tieu={cauGo(m) ?? "Đang chờ máy nhận lệnh gỡ…"}
+          loi={m.banMoi
+            ? `Bản «${m.ten}» này không còn trên máy nên không nhận được lệnh gỡ. Xoá hẳn bản cũ khỏi danh sách; muốn gỡ AiiGrow khỏi máy thì gỡ «${m.banMoi.ten}».`
+            : `Gửi ${truoc(m.dangGo.tu)}.${m.choMayBat ? ` Máy chưa liên lạc từ lúc gửi${m.lienLacCuoi ? ` (lần cuối ${truoc(m.lienLacCuoi)})` : ""}.` : ""} Trong lúc chờ, máy chạy Giám sát (không theo danh sách App & web). Khi có mạng, máy tự gỡ AiiGrow rồi tự rời danh sách; gỡ tại máy cũng tự báo về. Máy không bật lại nữa? Lệnh chờ quá ${NGAY_XOA_HAN} ngày mà máy vẫn không liên lạc thì bạn xoá hẳn được.`}>
+          {d.chu ? (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {m.coTheXoaHan ? <Nut chu="Xoá hẳn khỏi danh sách" loai="vien" nho bam={() => setMo("xoa")} /> : null}
+              {m.banMoi ? <Nut chu={`Mở «${m.banMoi.ten}»`} loai="vien" nho bam={() => router.push({ pathname: "/may/[id]", params: { id: m.banMoi!.id } })} /> : null}
+              {m.banMoi ? null : <Nut chu="Huỷ gỡ" loai="vien" nho dangChay={dangChay} bam={() => lam(async () => { const r = await bm.goi<{ huy: boolean }>(`may/${id}/go/huy`, {}); bao(r.huy ? `Đã huỷ lệnh gỡ — ${m.ten} tiếp tục được bảo vệ` : "Không còn lệnh gỡ nào đang chờ"); await tai(); })} />}
+              {m.banMoi ? null : <Nut chu="Gỡ tại máy" loai="vien" nho bam={() => setMo("tai_may")} />}
+            </View>
+          ) : null}
+        </Bao>
       ) : null}
 
-      {tot ? caiDat : null}
-      {tot ? nutSuaGo : null}
+      {m.henGo && !m.dangGo ? (
+        <Bao loai="canh" ic="dong_ho_cat" tieu={`Hẹn gỡ AiiGrow lúc ${gioHen(m.henGo.luc)}`}
+          loi={`Đặt ${truoc(m.henGo.tu)}, không nhập mật khẩu. Tới giờ máy nhận lệnh gỡ như bình thường; tới lúc đó máy vẫn được bảo vệ. Không phải bạn đặt hoặc đổi ý: bấm «Huỷ hẹn gỡ».`}>
+          {d.chu ? (
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              <Nut chu="Huỷ hẹn gỡ" loai="vien" nho dangChay={dangChay} bam={() => lam(async () => { const r = await bm.goi<{ huy: boolean }>(`may/${id}/go/huy`, {}); bao(r.huy ? `Đã huỷ hẹn gỡ — ${m.ten} tiếp tục được bảo vệ` : "Không còn hẹn gỡ nào"); await tai(); })} />
+            </View>
+          ) : null}
+        </Bao>
+      ) : null}
+
+      {/* #1063 nhóm «Khoá / Mở»: khoá riêng máy, khoá mọi máy của bé, mở khẩn cấp */}
+      <TieuMuc chu="Khoá / Mở" />
       {/* #772: khoá THEO BÉ (con/:id/khoa) áp xuống mọi máy của bé — hiện ở trang máy + nút Mở khoá (trước chỉ khoá theo máy mới có) */}
       {choNhan ? (
         <Bao loai="canh" ic="wifi" tieu="Đã gửi — máy sẽ nhận khi có mạng"
@@ -446,9 +453,6 @@ export default function AnToanMay() {
           <Chu kieu="rat" co={14} mau={M.chinhInk}>{`Khoá mọi máy của ${tenAi}`}</Chu>
         </Pressable>
       ) : null}
-      {!tot ? caiDat : null}
-
-      <NhomTieu chu="An toàn & sự cố" />
       {moDen ? (
         <Bao loai="lam" ic="mo_khoa" tieu={khanCap && moDen === m.moKhanCapDen ? "Đang mở khẩn cấp" : "Đang mở thêm giờ"} loi={`Giải trí được mở tới ${gio(moDen)} — trừ khi đang Khoá ngay (lúc đó máy vẫn khoá).`}>
           {d.xem ? null : <Nut chu="Khoá lại ngay" loai="vien" nho bam={() => lam(async () => { await bm.goi(`may/${id}/mo-khan-cap/huy`, {}); bao(ai ? `Đã khoá lại ${ten} — thêm giờ của ${tenAi} trên mọi máy cũng đóng` : `Đã khoá lại ${ten}`); await tai(); })} />}
@@ -461,43 +465,42 @@ export default function AnToanMay() {
         </Nhom>
       ) : null}
 
-      {m.dangGo ? (
-        <Bao loai="lam" ic="dong_ho_cat" tieu={cauGo(m) ?? "Đang chờ máy nhận lệnh gỡ…"}
-          loi={m.banMoi
-            ? `Bản «${m.ten}» này không còn trên máy nên không nhận được lệnh gỡ. Xoá hẳn bản cũ khỏi danh sách; muốn gỡ AiiGrow khỏi máy thì gỡ «${m.banMoi.ten}».`
-            : `Gửi ${truoc(m.dangGo.tu)}.${m.choMayBat ? ` Máy chưa liên lạc từ lúc gửi${m.lienLacCuoi ? ` (lần cuối ${truoc(m.lienLacCuoi)})` : ""}.` : ""} Trong lúc chờ, máy chạy Giám sát (không theo danh sách App & web). Khi có mạng, máy tự gỡ AiiGrow rồi tự rời danh sách; gỡ tại máy cũng tự báo về. Máy không bật lại nữa? Lệnh chờ quá ${NGAY_XOA_HAN} ngày mà máy vẫn không liên lạc thì bạn xoá hẳn được.`}>
-          {d.chu ? (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              {m.coTheXoaHan ? <Nut chu="Xoá hẳn khỏi danh sách" loai="vien" nho bam={() => setMo("xoa")} /> : null}
-              {m.banMoi ? <Nut chu={`Mở «${m.banMoi.ten}»`} loai="vien" nho bam={() => router.push({ pathname: "/may/[id]", params: { id: m.banMoi!.id } })} /> : null}
-              {m.banMoi ? null : <Nut chu="Huỷ gỡ" loai="vien" nho dangChay={dangChay} bam={() => lam(async () => { const r = await bm.goi<{ huy: boolean }>(`may/${id}/go/huy`, {}); bao(r.huy ? `Đã huỷ lệnh gỡ — ${m.ten} tiếp tục được bảo vệ` : "Không còn lệnh gỡ nào đang chờ"); await tai(); })} />}
-              {m.banMoi ? null : <Nut chu="Gỡ tại máy" loai="vien" nho bam={() => setMo("tai_may")} />}
-            </View>
-          ) : null}
-        </Bao>
-      ) : null}
-
-      {m.henGo && !m.dangGo ? (
-        <Bao loai="canh" ic="dong_ho_cat" tieu={`Hẹn gỡ AiiGrow lúc ${gioHen(m.henGo.luc)}`}
-          loi={`Đặt ${truoc(m.henGo.tu)}, không nhập mật khẩu. Tới giờ máy nhận lệnh gỡ như bình thường; tới lúc đó máy vẫn được bảo vệ. Không phải bạn đặt hoặc đổi ý: bấm «Huỷ hẹn gỡ».`}>
-          {d.chu ? (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-              <Nut chu="Huỷ hẹn gỡ" loai="vien" nho dangChay={dangChay} bam={() => lam(async () => { const r = await bm.goi<{ huy: boolean }>(`may/${id}/go/huy`, {}); bao(r.huy ? `Đã huỷ hẹn gỡ — ${m.ten} tiếp tục được bảo vệ` : "Không còn hẹn gỡ nào"); await tai(); })} />
-            </View>
-          ) : null}
-        </Bao>
-      ) : null}
-
-      {/* #967: Ba Mẹ gỡ bằng nút «Gỡ máy» (bảng chọn cách gỡ); vai «Chỉ trông con» chỉ xem được cách gỡ tại máy */}
-      {!d.chu ? (
+      {/* «Máy này ai dùng?» (Windows / Mac / Android): công tắc gán / bỏ gán từng bé; đầu mục ⇒ màn chọn đủ (them-okpa735o) */}
+      {!motCon && d.cm && d.cm.ds.length > 1 ? (
         <>
-          <NhomTieu chu="Gỡ cài đặt" />
-          <Nhom>
-            <Dong dau tieu="Gỡ tại máy" phu="Cài đặt › Ứng dụng › AiiGrow trên máy của Con — cần mật khẩu quản trị của Ba Mẹ" trai={<BieuTron ic="may_tinh" mau="lam" />} bam={() => setMo("tai_may")} />
-          </Nhom>
-          <Chu co={13} mau={M.chu3}>Chỉ vai «Như Ba Mẹ» mới gỡ AiiGrow được — vai «Chỉ trông con» nhờ Ba Mẹ.</Chu>
+          <MucPhai chu="Máy này ai dùng?" phai={`${d.conDs.length}/${d.cm.ds.length} bé ›`} bam={() => router.push({ pathname: "/may/[id]/ai-dung", params: { id } })} />
+          <TheDs>
+            {[...d.cm.ds].sort((a, b) => Number(b.dangDung) - Number(a.dangDung)).map((c, k) => {
+              const rieng = c.mayKhac.find((x) => x.rieng);
+              const luu = luuGan?.id === c.id ? luuGan : null;
+              return (
+                <View key={c.id} style={[{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 60 }, keDau(k)]}>
+                  <AvtCon c={c} co={36} />
+                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                    <Chu kieu="rat" dong={1}>{tenGoi(c.ten)}</Chu>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
+                      {luu ? <Chu kieu="dam" co={12.5} mau={M.chinhInk}>Đang lưu…</Chu> : null}
+                      {c.dangDung ? <Chu kieu="dam" co={12.5} mau={M.chu3}>Đang dùng</Chu> : null}
+                      <SaoNho n={saoTu(c).sao} />
+                      {!c.dangDung && rieng ? <Chu kieu="dam" co={12.5} mau={M.chu3} dong={1} style={{ flexShrink: 1 }}>{`· có ${rieng.ten.replace(/ (của|·) .*$/, "")} riêng`}</Chu> : null}
+                    </View>
+                  </View>
+                  {d.xem ? null : <CongTac bat={luu ? luu.gan : c.gan} tat={!!luuGan} nhan={`${tenGoi(c.ten)} được dùng ${tenNgan}`} doi={(v) => bamCongTac(c, v)} />}
+                </View>
+              );
+            })}
+          </TheDs>
+          {canMot && d.conDs.length <= 1 ? <HopChu loai="dao">Máy cần ít nhất 1 bé. Muốn bỏ hẳn máy này thì gỡ máy («Gỡ máy» bên dưới).</HopChu> : null}
+          <BaoLoi loi={loiGan} />
+          <Chu kieu="dam" co={12.5} mau={M.chu3} style={{ marginHorizontal: 8, lineHeight: 18 }}>
+            {chung ? "Mỗi bé chọn tên + PIN để vào máy. Chơi trên máy này chỉ trừ sao của bé đang dùng; «Đổi người» dừng trừ sao của bé trước."
+              : d.conDs.length === 1 ? "Một bé dùng máy này nên bé vào thẳng, không hỏi PIN. Bật thêm bé thì máy thành dùng chung: mỗi bé chọn tên + PIN để vào."
+              : "Bật bé nào thì bé đó dùng được máy này. Từ 2 bé trở lên, mỗi bé chọn tên + PIN để vào."}
+          </Chu>
         </>
       ) : null}
+
+      {caiDat}
 
       {m.suKien.length ? (
         <>
@@ -507,6 +510,8 @@ export default function AnToanMay() {
           </Nhom>
         </>
       ) : null}
+
+      {vungGo}
 
       {/* #1041: bỏ bé đang dùng máy ⇒ hỏi lại (máy chủ đăng xuất bé ngay — devices.con_dang_dung = null) */}
       <BangTruot mo={!!hoiBo} dong={() => setHoiBo(null)} hinh={hinhMay(m.nen, chung)} hinhDao tieu={hoiBo ? `Bỏ ${tenGoi(hoiBo.ten)} khỏi ${tenNgan}?` : ""}>

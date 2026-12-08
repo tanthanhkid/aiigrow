@@ -1,6 +1,6 @@
 // «App của <con>» / «Web của <con>» và màn một app / một trang (bàn bm-ung-dung, cập nhật 20/11 — #490):
-//  · DsMucCon (them-g7g1cel5@v11 · bm2-web@v19): thẻ con xin theo khuôn them-a4nqjrmp (Tính phút | Không tính phút, «Bỏ qua»), HAI NHÓM — «● Tính phút» ĐỨNG TRƯỚC
-//    rồi «● Không tính phút» (lib/ds-chung › HaiNhomMuc), dòng phụ «Hôm nay N phút», «Đã bỏ qua N lời xin · Xem ›», nút «+ Thêm app / trang web cho <con>» ghim đáy.
+//  · DsMucCon (them-g7g1cel5@v11 · bm2-web@v19): thẻ con xin theo khuôn them-a4nqjrmp (Trừ sao | Không trừ sao, «Bỏ qua»), HAI NHÓM — «● Trừ sao» ĐỨNG TRƯỚC
+//    rồi «● Không trừ sao» (lib/ds-chung › HaiNhomMuc), dòng phụ «Hôm nay N phút», «Đã bỏ qua N lời xin · Xem ›», nút «+ Thêm app / trang web cho <con>» ghim đáy.
 //  · MotMuc (bm2-app-web@v20 · them-2nupeqju): chi tiết dùng chung với Lần đầu «Đổi app / web đã thêm» — lib/ds-chung › ChiTietMuc.
 //  · #1018 «Web của <con>»: lời xin tệp trên máy (kieu tep) cùng chỗ lời xin web + nhóm «Tệp trên máy» (tệp đã cho, «Gỡ» = con/:id/tep/go).
 //    Đọc: GET con/:id/danh-sach. Ghi: danh-sach/doi · danh-sach/bo · POST danh-sach (mục chưa có — thẻ «app mới»).

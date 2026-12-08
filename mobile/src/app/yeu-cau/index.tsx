@@ -1,11 +1,11 @@
 // «<Con> đang xin phép» (thiết kế chốt 15/11 — bm-con-xin/01 them-a4nqjrmp): mọi lời xin đang chờ của một Con, mỗi lời xin một thẻ (lib/hom-nay-xin).
-// App / web chưa có trong danh sách: «YouTube chưa có trong danh sách» · Thêm · Tính phút (trừ sao, 1 sao = 1 phút) / Thêm · Không tính phút / Bỏ qua.
+// App / web chưa có trong danh sách: «YouTube chưa có trong danh sách» · Thêm · Trừ sao (trừ sao, 1 sao = 1 phút) / Thêm · Không trừ sao / Bỏ qua.
 // Xin vay sao: «Xin Ba Mẹ cho vay 20 sao · Laptop · hết sao, muốn chơi tiếp», viên «−20 sao · Đang nợ Ba Mẹ 20 sao», Không cho / Cho vay 20 sao.
 // «Đã trả lời hôm nay»: lời xin app / web Ba Mẹ đã bỏ qua hôm nay (GET con/:id/hom-nay › biChan «chua_cho»).
 // Cuối màn: chế độ của con («Theo danh sách — Chỉ mở app, web Ba Mẹ đã thêm · Đổi ›» → App & web) + ô lõm «Được mở N app».
 // Mở từ Hôm nay / Báo cáo / Thông báo (?con=).
 // #325 (bàn them-a4nqjrmp@v13): thẻ lời xin kiểu «dangXin» (ô icon · tiêu đề · «Laptop · con đang chờ» · giờ bên phải, ô lõm lời con / «… chưa có trong
-// danh sách được mở», «Tính phút» nút lớn 2 dòng · «Không tính phút» ngọc nhạt · «Bỏ qua»); «Đã trả lời hôm nay» cột giờ; bỏ nút đáy «Xong, về Hôm nay»
+// danh sách được mở», «Trừ sao» nút lớn 2 dòng · «Không trừ sao» ngọc nhạt · «Bỏ qua»); «Đã trả lời hôm nay» cột giờ; bỏ nút đáy «Xong, về Hôm nay»
 // (bàn chỉ có nút lui). Chữ / logic theo issue: lời xin vay sao (#263/#265) và «Theo danh sách» (#262) — bàn còn «Thêm 20 phút chơi», «Chặn app & web».
 import { cheDoTu } from "@/lib/app-web";
 import { router, useLocalSearchParams } from "expo-router";
@@ -73,7 +73,7 @@ export default function DangXin() {
             <OLomIcon ic={moHet ? "mo_khoa" : "khien"} co={44} nen={M.chinhSoft} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Chu kieu="rat" co={15}>{moHet ? "Mở hết" : "Theo danh sách"}</Chu>
-              <Chu kieu="dam" co={12.5} mau={M.chu2}>{moHet ? "Con mở mọi app, web · không tính phút" : "Chỉ mở app, web Ba Mẹ đã thêm"}</Chu>
+              <Chu kieu="dam" co={12.5} mau={M.chu2}>{moHet ? "Con mở mọi app, web · không trừ sao" : "Chỉ mở app, web Ba Mẹ đã thêm"}</Chu>
             </View>
             <Chu kieu="rat" co={14} mau={M.chinhInk}>Đổi ›</Chu>
           </Pressable>

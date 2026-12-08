@@ -56,7 +56,7 @@ export const TheDs = ({ children, le }: { children: ReactNode; /** lề trái-ph
 );
 
 /** Một dòng: ô emoji, tên (+ dòng phụ / nhãn 12+), sao (tuỳ), nút tròn ＋ (chưa chọn) / ✓ ngọc (đã chọn). `dau` = không kẻ vạch trên.
- *  `nhom` (app / web — 15/11 #262): đã chọn thì hiện viên «● Tính phút» / «● Không tính phút» thay dấu ✓. */
+ *  `nhom` (app / web — 15/11 #262): đã chọn thì hiện viên «● Trừ sao» / «● Không trừ sao» thay dấu ✓. */
 export function DongChon({ e, ic, mau = "ngoc", ten, phu, sao, lon, chon, bam, dau, nhom, daCo }: {
   e: string; /** icon nét thay emoji (bàn E 19/11) */ ic?: TenIcon; mau?: MauMuc; ten: string; phu?: string; sao?: number; lon?: boolean; chon: boolean; bam: () => void; dau?: boolean; nhom?: Nhom;
   /** #1061: mục đã có sẵn (vd việc con đang có) ⇒ tick XÁM + chữ «Đã có», không bấm chọn được — khác việc vừa chọn (tick đen) */ daCo?: boolean;
@@ -92,7 +92,7 @@ export function DongChon({ e, ic, mau = "ngoc", ten, phu, sao, lon, chon, bam, d
   );
 }
 
-/** Viên «● Tính phút» (vàng nhạt) / «● Không tính phút» (ngọc nhạt) — mục đã thêm vào danh sách. */
+/** Viên «● Trừ sao» (vàng nhạt) / «● Không trừ sao» (ngọc nhạt) — mục đã thêm vào danh sách. */
 export function VienNhom({ nhom }: { nhom: Nhom }) {
   const tinh = nhom === "tinh_phut";
   return (
@@ -138,5 +138,5 @@ export const tenMien = (t: string) => {
   return s.length <= 100 && /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(s) && !/^\d+(\.\d+)+$/.test(s)
     && !/\.(local|lan|home|internal|intranet|localhost|localdomain|arpa)$/.test(s) ? s : null;
 };
-/** Nhóm «Giải trí» của danh mục = Tính phút; nhóm khác = Không tính phút. */
+/** Nhóm «Giải trí» của danh mục = Trừ sao; nhóm khác = Không trừ sao. */
 export const tinhGioDm = (m: { nhom: string }) => m.nhom.startsWith("Giải trí");

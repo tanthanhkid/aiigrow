@@ -169,7 +169,7 @@ export async function datTrangWeb(fam: string, con: string, b: { muc?: unknown; 
     return { muc, trangThai: "mac_dinh" as const, nhom: null };
   }
   const nhom = nhanNhom(b.nhom ?? tt);
-  if (!nhom) throw new LoiNghiepVu("nhom_sai", "Chọn «Tính phút» hoặc «Không tính phút»");
+  if (!nhom) throw new LoiNghiepVu("nhom_sai", "Chọn «Trừ sao» hoặc «Không trừ sao»");
   await datLuat(fam, { con, muc, ten: muc, loai: nhom === "tinh_phut" ? "giai_tri" : "hoc", nhom: nhom === "tinh_phut" ? "khac" : undefined });
   return { muc, trangThai: nhom === "tinh_phut" ? "giai_tri" as const : "cho_phep" as const, nhom };
 }

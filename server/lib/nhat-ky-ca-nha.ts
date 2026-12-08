@@ -4,7 +4,7 @@
 // Sự kiện kỹ thuật (phiên chơi, nhịp máy, lệch giờ…) không hiện — Cảnh báo đã lo.
 import { q } from "./db.ts";
 import { gioDiaPhuong } from "./gio.ts";
-import { TEN_NHOM_DS, tenCheDo } from "./chan-co-ban.ts";
+import { TEN_NHOM_BM, tenCheDo } from "./chan-co-ban.ts";
 import { soVN } from "./so-sao.ts";
 
 type DongNhatKy = { luc: string; ngay: string; con: string | null; tenCon: string | null; nguoi: string | null; tenNguoi: string | null;
@@ -52,18 +52,18 @@ export function cauSuKien(loai: string, ct: Record<string, unknown>, ai: string 
     case "dong_y_yeu_cau": return ct.vay === true ? null
       // #262: lời xin app / web ⇒ «Mẹ Lan thêm YouTube · Tính phút»
       : ct.tep === true ? { tieu: `${nguoi} cho mở tệp ${s(ct.gia_tri) || "trên máy"}`, nhan: null, kieu: "thuong" }
-      : ct.nhom ? { tieu: `${nguoi} thêm ${s(ct.gia_tri) || "một mục"}`, nhan: TEN_NHOM_DS[ct.nhom === "khong_tinh_phut" ? "khong_tinh_phut" : "tinh_phut"], kieu: "thuong" }
+      : ct.nhom ? { tieu: `${nguoi} thêm ${s(ct.gia_tri) || "một mục"}`, nhan: TEN_NHOM_BM[ct.nhom === "khong_tinh_phut" ? "khong_tinh_phut" : "tinh_phut"], kieu: "thuong" }
       : { tieu: `${nguoi} cho ${XIN[s(ct.loai)] ?? "lời xin"}`, nhan: ct.tru_diem === true ? "Trừ sao" : null, kieu: "thuong" };
     case "bo_qua_yeu_cau": return { tieu: `${nguoi} bỏ qua lời xin ${s(ct.gia_tri) || XIN[s(ct.loai)] || ""}`.trim(), nhan: "Bỏ qua", kieu: "thuong" };
     case "them_vao_danh_sach": {
       const ds = Array.isArray(ct.ds) ? (ct.ds as { ten?: unknown; nhom?: unknown }[]) : [];
       const ten = ds.length === 1 ? s(ds[0]?.ten) : `${ds.length} mục`;
-      const nh = ds.length === 1 && (ds[0]?.nhom === "tinh_phut" || ds[0]?.nhom === "khong_tinh_phut") ? TEN_NHOM_DS[ds[0].nhom] : null;
+      const nh = ds.length === 1 && (ds[0]?.nhom === "tinh_phut" || ds[0]?.nhom === "khong_tinh_phut") ? TEN_NHOM_BM[ds[0].nhom] : null;
       return { tieu: `${nguoi} thêm ${ten} vào danh sách`, nhan: nh, kieu: "thuong" };
     }
     case "doi_nhom_danh_sach": {
       const muc = Array.isArray(ct.muc) ? (ct.muc as unknown[]).map(s) : [];
-      return { tieu: `${nguoi} đổi ${s(ct.ten) || muc[0] || "một mục"}`, nhan: ct.nhom === "khong_tinh_phut" ? TEN_NHOM_DS.khong_tinh_phut : TEN_NHOM_DS.tinh_phut, kieu: "thuong" };
+      return { tieu: `${nguoi} đổi ${s(ct.ten) || muc[0] || "một mục"}`, nhan: ct.nhom === "khong_tinh_phut" ? TEN_NHOM_BM.khong_tinh_phut : TEN_NHOM_BM.tinh_phut, kieu: "thuong" };
     }
     case "bo_khoi_danh_sach": {
       const muc = Array.isArray(ct.muc) ? (ct.muc as unknown[]).map(s) : [];
@@ -93,7 +93,7 @@ export function cauSuKien(loai: string, ct: Record<string, unknown>, ai: string 
     case "doi_luat_web": return { tieu: `${nguoi} đổi trang ${s(ct.muc)}`, nhan: null, kieu: "thuong" };
     // «Chặn» không còn (#258): luật cũ «chan» = bỏ khỏi danh sách
     case "dat_luat_app": return { tieu: ct.loai === "chan" ? `${nguoi} bỏ ${s(ct.muc)} khỏi danh sách` : `${nguoi} đổi app ${s(ct.muc)}`,
-      nhan: ct.loai === "giai_tri" || ct.loai === "tinh_phut" ? TEN_NHOM_DS.tinh_phut : ct.loai === "hoc" || ct.loai === "cho_phep" || ct.loai === "khong_tinh_phut" ? TEN_NHOM_DS.khong_tinh_phut : null, kieu: "thuong" };
+      nhan: ct.loai === "giai_tri" || ct.loai === "tinh_phut" ? TEN_NHOM_BM.tinh_phut : ct.loai === "hoc" || ct.loai === "cho_phep" || ct.loai === "khong_tinh_phut" ? TEN_NHOM_BM.khong_tinh_phut : null, kieu: "thuong" };
     case "doi_gio_choi": return { tieu: `${nguoi} đổi giờ chơi`, nhan: null, kieu: "thuong" };
     // #961: «Mẹ Lan đổi giờ chơi · T2–T6 45 → 10 phút»
     // sự kiện trước #961 (không có `cu`) ghi cả lần Lưu không đổi gì ⇒ không hiện

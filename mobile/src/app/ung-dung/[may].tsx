@@ -1,5 +1,5 @@
 // «Mọi app trên máy» (mở từ màn Máy — may/[id]): danh sách APP ĐÃ CÀI THẬT do agent trên máy Con gửi lên (Thanh 25/10: chọn đúng app của máy,
-// không đoán tên) — GET may/:id/ung-dung; tìm, «Làm mới», thêm từng app vào danh sách «Tính phút» / «Không tính phút» hoặc bỏ khỏi danh sách
+// không đoán tên) — GET may/:id/ung-dung; tìm, «Làm mới», thêm từng app vào danh sách «Trừ sao» / «Không trừ sao» hoặc bỏ khỏi danh sách
 // (15/11 — #262: POST may/:id/ung-dung/dat {trangThai: tinh_phut | khong_tinh_phut | bo}; không còn «Chặn»). Màn tóm tắt theo con ở tab «App & web».
 // #338 (17/11): máy chung ⇒ chọn bé trước (máy chủ trả `conDs`; GET ?con=, POST kèm `con`) — luật đi theo từng bé, không đặt cho cả nhà.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -22,8 +22,8 @@ type DsMay = { may: { id: string; ten: string; nen: string; dungChung: boolean; 
 type LuatCu = { con: string; muc: string; ten: string; loai: string; nhom: string; het: string | null } | null;
 
 const TT: Record<TrangThai, { chu: string; nhan: "ok" | "lam" | "diem" | "loi" | "xam" | "canh" }> = {
-  he_thong: { chu: "Hệ thống", nhan: "xam" }, cho_phep: { chu: "Không tính phút", nhan: "ok" }, hoc: { chu: "Không tính phút", nhan: "ok" },
-  giai_tri: { chu: "Tính phút", nhan: "diem" }, chan: { chu: "Chưa thêm", nhan: "canh" }, chua_xep: { chu: "Chưa thêm", nhan: "canh" },
+  he_thong: { chu: "Hệ thống", nhan: "xam" }, cho_phep: { chu: "Không trừ sao", nhan: "ok" }, hoc: { chu: "Không trừ sao", nhan: "ok" },
+  giai_tri: { chu: "Trừ sao", nhan: "diem" }, chan: { chu: "Chưa thêm", nhan: "canh" }, chua_xep: { chu: "Chưa thêm", nhan: "canh" },
 };
 const NGUON: Record<string, string> = {
   registry: "Đã cài", start: "Menu Start", store: "Microsoft Store", applications: "Thư mục Ứng dụng", "user-applications": "Ứng dụng của Con", launcher: "Màn hình chính",
@@ -31,7 +31,7 @@ const NGUON: Record<string, string> = {
 type Loc = "tat_ca" | TrangThai;
 type Dat = "tinh_phut" | "khong_tinh_phut";
 const LOAI_DAT: Record<Dat, string> = { tinh_phut: "giai_tri", khong_tinh_phut: "hoc" };
-const TEN_DAT: Record<Dat, string> = { tinh_phut: "Tính phút", khong_tinh_phut: "Không tính phút" };
+const TEN_DAT: Record<Dat, string> = { tinh_phut: "Trừ sao", khong_tinh_phut: "Không trừ sao" };
 const CHO_MAY_MS = 5000, CHO_MAY_TOI_DA = 90_000;
 
 const NHO_ICON = new Map<string, string>(); // web: iconBam → blob URL (đã tải, dùng lại khi mở lại màn)
@@ -111,7 +111,7 @@ export default function UngDungMay() {
   if (!d) return <Man lui={{ chu: "" }} tieu="App trên máy"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
 
   const q = tim.trim().toLowerCase();
-  // «Chặn» cũ = chưa có trong danh sách; «cho_phep» cũ = Không tính phút
+  // «Chặn» cũ = chưa có trong danh sách; «cho_phep» cũ = Không trừ sao
   const tt = (a: AppMay): TrangThai => (a.trangThai === "chan" ? "chua_xep" : a.trangThai === "cho_phep" ? "hoc" : a.trangThai);
   const dem = (t: TrangThai) => d.ds.filter((a) => tt(a) === t).length;
   const ds = d.ds.filter((a) => (loc === "tat_ca" || tt(a) === loc)
@@ -219,7 +219,7 @@ export default function UngDungMay() {
             {/* cùng các bước, cùng chữ với luồng xếp loại cũ (màn Ứng dụng / thẻ «app mới chờ xếp loại») — chỉ khác nguồn danh sách là app thật của máy */}
             <View style={{ gap: 8 }}>
               {(["tinh_phut", "khong_tinh_phut"] as const).map((k) => (
-                <OChon key={k} chon={dat === k} bam={() => setDat(k)} tieu={TEN_DAT[k]} phu={k === "tinh_phut" ? "Trả bằng sao · 1 sao = 1 phút" : "Vào thoải mái"}
+                <OChon key={k} chon={dat === k} bam={() => setDat(k)} tieu={TEN_DAT[k]} phu={k === "tinh_phut" ? "1 phút chơi = 1 sao" : "Vào thoải mái"}
                   trai={<View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: MAU_NHOM[k] }} />} />
               ))}
             </View>

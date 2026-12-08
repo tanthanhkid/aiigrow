@@ -2,7 +2,7 @@
 //  • xin vay sao (vay_sao + them_gio / ngoai_le / ngoai_gio của máy cũ): sao hiện có của con («−20 sao · Đang nợ Ba Mẹ 20 sao»), chọn 10 / 15 / 30 sao
 //    (+ số con xin), «vay xong sẽ nợ N sao», dải nhắc khi đang nợ > 1.000 (vẫn cho vay được), lời nhắn ngắn (không bắt buộc — gửi qua `loi-khen`)
 //    ⇒ dong-y {soSao}. Không còn «tặng thêm giờ», «trừ sao lấy phút», «ngoại lệ».
-//  • app / web chưa có trong danh sách (#262 — PR #279): chưa trả lời ⇒ chuyển sang «Con xin mở» (/yeu-cau-web/:id — Tính phút / Không tính phút / Bỏ qua);
+//  • app / web chưa có trong danh sách (#262 — PR #279): chưa trả lời ⇒ chuyển sang «Con xin mở» (/yeu-cau-web/:id — Trừ sao / Không trừ sao / Bỏ qua);
 //    đã trả lời ⇒ chỉ báo «Lời xin này đã được trả lời»
 // Xử lý xong ⇒ /yeu-cau/xong (lib/hom-nay-xin › denXong).
 //  • #1028: loại lời xin bản app này chưa biết (máy chủ / máy Con mới hơn app — vd «mo_tep» trên APK cũ) ⇒ KHÔNG để mỗi «Không cho»: báo «Bản app này chưa trả
@@ -42,7 +42,7 @@ export default function XuLyYeuCau() {
   const xin = y.soSao ?? y.phut ?? 15;
   const n = chon ?? xin;
   const daXuLy = y.trang_thai !== "cho";
-  // lời xin app / web trả lời ở màn «Con xin mở» (Tính phút / Không tính phút / Bỏ qua)
+  // lời xin app / web trả lời ở màn «Con xin mở» (Trừ sao / Không trừ sao / Bỏ qua)
   if ((laAppWeb(y) || laTep(y)) && !daXuLy) return <Redirect href={{ pathname: "/yeu-cau-web/[id]", params: { id: y.id } }} />;
   const nhac = y.xemTruoc?.nhacNo ?? cauNhacNo(ten, sao.no);
   const loiNhan = nhan === "tu_viet" ? tuViet.trim() : nhan;

@@ -8,8 +8,8 @@
 //     máy đang khoá ⇒ «Xin mở khoá máy · chơi vẫn trừ sao» Không cho / Mở khoá)
 //     › máy chưa được bảo vệ › quên PIN › cảnh báo › app mới chờ xếp. N = tổng các mục của con này.
 //  3. «<Con> đã dùng gì hôm nay · Xem hết ›» (khớp bàn bm2-trang-chu@v35, #325): ≤ 4 app / web mới nhất (GET con/:id/hom-nay — cùng nguồn màn
-//     «<Con> đã dùng gì» them-c95l1cwc): giờ · ô icon · tên + máy · viên «−39 sao» (Tính phút, 1 sao = 1 phút) / «10 phút» (Không tính phút).
-//     Bỏ khối «App & web của <Con>» + ô «Tính phút» (bàn v29+ đã chuyển sang tab App & web) và chip «Roblox · Laptop ›» ở thẻ đầu (bàn không còn).
+//     «<Con> đã dùng gì» them-c95l1cwc): giờ · ô icon · tên + máy · viên «−39 sao» (Trừ sao, 1 sao = 1 phút) / «10 phút» (Không trừ sao).
+//     Bỏ khối «App & web của <Con>» + ô «Trừ sao» (bàn v29+ đã chuyển sang tab App & web) và chip «Roblox · Laptop ›» ở thẻ đầu (bàn không còn).
 //  4. «<Con> vừa làm xong N · Việc & quà ›» (bàn v35 17/11: tab Nhiệm vụ đổi tên «Việc & quà») (≤ 3 việc chờ duyệt / tự cộng hôm nay) → màn bằng chứng;
 //     «Xem và duyệt N việc».
 // Máy đang khoá (them-0kwhgpq6@v9): thẻ đầu nền xám, Grow «ngu», nhãn «Laptop, iPad đã khoá» (không bấm), «… còn N sao = N phút ›» → Máy của con.
@@ -174,7 +174,7 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
   for (const x of quenPin) sau0.push({ id: `pin:${x.id}`, ic: "mo_khoa", tieu: x.tieu, phu: "Đặt PIN mới cho con", nut: "Đặt PIN ›", den: x.den });
   for (const x of d.cb.filter((a) => cuaCon({ con: a.child_id }) && a.loai !== "quen_pin" && a.canSua !== false && a.chiBiet !== true).slice(0, 3))
     sau0.push({ id: `cb:${x.id}`, ic: "canh_bao", tieu: x.noi_dung, phu: gioPhut(x.created_at), nut: "Xem ›", den: `/canh-bao/${x.id}` });
-  // #508: Con CÀI app mới trên máy (máy chủ gửi qua «Cần Ba Mẹ để ý» — app_moi) ⇒ Ba Mẹ chọn Tính phút / Không tính phút
+  // #508: Con CÀI app mới trên máy (máy chủ gửi qua «Cần Ba Mẹ để ý» — app_moi) ⇒ Ba Mẹ chọn Trừ sao / Không trừ sao
   for (const x of d.appMoi.length ? [] : d.cdy.filter((y) => y.loai === "app_moi" && (y.con === conId || !y.con))) sau0.push({ id: x.id, ic: "luoi", tieu: x.tieu, phu: x.phu, nut: "Chọn ›", den: x.den });
   if (d.appMoi.length) sau0.push({ id: "app-moi", ic: "luoi", tieu: `${d.appMoi.length} app mới chờ Ba Mẹ xếp`, phu: d.appMoi.slice(0, 2).map((x) => x.ten ?? x.muc).join(", "),
     nut: "Xếp ›", den: "/app-web" });
@@ -240,7 +240,7 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
       <The hero style={{ overflow: "visible" }}>
         <View style={{ position: "absolute", left: 24, top: 0 }} pointerEvents="none"><DauSach mau={HERO.phu} rong={16} cao={22} /></View>
         <View style={{ position: "absolute", right: ROB_PHAI, top: ROB_TREN }} pointerEvents="none"><Rob ten={khoa ? "ngu" : "chi"} co={ROB_CO} /></View>
-        {/* chip trạng thái: máy khoá «Laptop, iPad · Đã khoá» (không bấm) — còn lại nút «Chặn: Theo danh sách / Đổi chế độ ›» (#966) → tab App & web (Mở hết / Theo danh sách) */}
+        {/* chip trạng thái: máy khoá «Laptop, iPad · Đã khoá» (không bấm) — còn lại nút «Chặn: Theo danh sách / Chỉnh ở App & web ›» (#966, #1063) → tab App & web (Mở hết / Theo danh sách) */}
         {khoa ? <ChipThe ic="khoa" nen="#1F2A44" dau={mayKhoa.length ? mayKhoa.join(", ") : "Máy"} cuoi="Đã khoá" />
           : matMangMay.length ? <ChipThe ic="wifi" icMau={HERO.phu} dau={matMangMay.join(", ")} cuoi="Mất mạng" cuoiMau={HERO.phu} />
           : <NutCheDo cheDo={cheDo} bam={() => router.push(`/chan?con=${conId}&k=${Date.now()}` as never)} />}
@@ -279,7 +279,7 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
 
       {/* 2. cần Ba Mẹ để ý — 1 mục + Tất cả */}
       <TieuMuc chu="Cần Ba Mẹ để ý" so={soDeY} phai={{ chu: "Tất cả ›", bam: () => router.push("/thong-bao" as never) }} />
-      {/* mục cần để ý: thẻ cảnh (Ánh kim: canhSoft #F0DCC8, thay đào #ffe6d6); lời xin — ô icon + tiêu đề một dòng + «Bỏ qua | Thêm · Tính phút» */}
+      {/* mục cần để ý: thẻ cảnh (Ánh kim: canhSoft #F0DCC8, thay đào #ffe6d6); lời xin — ô icon + tiêu đề một dòng + «Bỏ qua | Thêm · Trừ sao» */}
       {/* #727: HIỆN ĐỦ mọi mục — số trên tiêu đề (soDeY) = đúng số thẻ ở đây (máy mất mạng › lời xin › còn lại) */}
       <The style={dauTien ? { backgroundColor: NEN_XIN, paddingVertical: 4 } : undefined}>
         {!dauTien ? <HangViec dau ic="tick" mau="xanh" tieu="Không có gì cần Ba Mẹ trả lời" /> : (
@@ -308,7 +308,7 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
         )}
       </The>
 
-      {/* 3. đã dùng gì hôm nay (bàn bm2-trang-chu@v35 .ls; máy khoá — them-0kwhgpq6 — không có mục này) — dòng Tính phút có máy → máy đó; còn lại → «<Con> đã dùng gì» */}
+      {/* 3. đã dùng gì hôm nay (bàn bm2-trang-chu@v35 .ls; máy khoá — them-0kwhgpq6 — không có mục này) — dòng Trừ sao có máy → máy đó; còn lại → «<Con> đã dùng gì» */}
       {daDung.length && !khoa ? (
         <>
           <TieuMuc chu={`${c.ten} đã dùng gì hôm nay`} phai={{ chu: "Xem hết ›", bam: veDaDung }} />
@@ -380,18 +380,18 @@ function OSo({ vong, mau, ic, so, nhan, nhanDoc, mui, bam }: { vong: number; mau
   );
 }
 
-/** #966: nút chế độ chặn đầu thẻ navy — dòng 1 chế độ hiện tại «Chặn: Theo danh sách», dòng 2 hành động «Đổi chế độ ›» (vàng).
+/** #966: nút chế độ chặn đầu thẻ navy — dòng 1 chế độ hiện tại «Chặn: Theo danh sách», dòng 2 «Chỉnh ở App & web ›» (vàng) — #1063: chế độ chỉnh ở MỘT nơi (tab App & web), chỗ này chỉ hiện và dẫn về đó.
  *  Cao ≥ 44 (chạm được), vừa phần chữ chừa Grow ở 320px; chữ chế độ quá dài thì «…». */
 function NutCheDo({ cheDo, bam }: { cheDo: string; bam: () => void }) {
   return (
     <View style={{ alignSelf: "stretch", marginRight: CHUA_ROB, flexDirection: "row" }}>
-      <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={`Chặn: ${cheDo}. Đổi chế độ`}
+      <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={`Chặn: ${cheDo}. Chỉnh ở App & web`}
         style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingVertical: 5, paddingLeft: 10, paddingRight: 12, borderRadius: 14,
           backgroundColor: "rgba(255,255,255,0.12)", boxShadow: "inset 0px 0px 0px 1px rgba(244,199,106,0.35)", maxWidth: "100%" }}>
         <IconNet ten="khien" co={18} mau={HERO.chu} />
         <View style={{ flexShrink: 1, minWidth: 0 }}>
           <Chu kieu="dam" co={12} dong={1} mau={HERO.chu} style={{ opacity: 0.85 }}>{`Chặn: ${cheDo}`}</Chu>
-          <Chu kieu="rat" co={14} dong={1} mau={HERO.phu}>{"Đổi chế độ\u00A0›"}</Chu>
+          <Chu kieu="rat" co={14} dong={1} mau={HERO.phu}>{"Chỉnh ở App\u00A0&\u00A0web\u00A0›"}</Chu>
         </View>
       </Pressable>
     </View>

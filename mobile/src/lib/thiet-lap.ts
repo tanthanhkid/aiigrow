@@ -28,7 +28,7 @@ export const layTl = () => tl;
 /** Đổi phiên Ba Mẹ (đăng nhập/đăng xuất/hết phiên) ⇒ bỏ trạng thái cũ: không nhắm vào Con của gia đình khác. */
 export const xoaTl = () => { tl = {}; try { kho()?.removeItem(KHOA); } catch { /* bỏ qua */ } };
 
-/** `tinhGio` (lưu trong trạng thái Lần đầu) ⇒ nhóm danh sách: Tính phút / Không tính phút. */
+/** `tinhGio` (lưu trong trạng thái Lần đầu) ⇒ nhóm danh sách: Trừ sao / Không trừ sao. */
 export const nhomCua = (tinhGio: boolean): "tinh_phut" | "khong_tinh_phut" => (tinhGio ? "tinh_phut" : "khong_tinh_phut");
 /** App trong lưới (có `ma`) hay app thêm theo tên. */
 export const coMa = (a: AppChon): a is { ma: string; ten: string } => "ma" in a;

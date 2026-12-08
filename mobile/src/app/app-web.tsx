@@ -1,5 +1,5 @@
 // Đường cũ «App & web» (Trang chủ, Hồ sơ con, Máy, Lời xin, Thời gian màn hình… còn trỏ tới đây) ⇒ chuyển thẳng sang tab «App & web» (route /chan),
-// giữ con đang xem. `?xep=<muc>&ten=` (thẻ «app mới» ở Trang chủ) ⇒ mở thẳng màn một app (Tính phút / Không tính phút — thêm vào danh sách của Con; thẻ không kèm con ⇒ `caNha=1`, áp cả nhà).
+// giữ con đang xem. `?xep=<muc>&ten=` (thẻ «app mới» ở Trang chủ) ⇒ mở thẳng màn một app (Trừ sao / Không trừ sao — thêm vào danh sách của Con; thẻ không kèm con ⇒ `caNha=1`, áp cả nhà).
 import { useEffect } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { bm, type GiaDinh } from "@/lib/api";

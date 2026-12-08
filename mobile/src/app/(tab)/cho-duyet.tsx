@@ -1,7 +1,7 @@
 // «Chờ duyệt» (thiết kế chốt 05/11; bố cục bm-duyet 02/03/10/11, chữ «sao»): route trong nhóm tab nhưng KHÔNG có nút trên thanh (mở từ Thông báo,
 // Hôm nay, màn duyệt). Đầu: «N việc cần Ba Mẹ · cũ nhất từ HH:MM», chip Cả nhà / từng Con kèm số. Các mục theo mức gấp:
 //  • Con xin · n — xin vay sao (15/11): «Cho vay N sao» / «Không cho» một chạm (toast Hoàn tác 60 giây); app / web chưa có trong danh sách:
-//    «Thêm · Tính phút» · «Thêm · Không tính phút» · «Bỏ qua» (lib/hom-nay-xin)
+//    «Thêm · Trừ sao» · «Thêm · Không trừ sao» · «Bỏ qua» (lib/hom-nay-xin)
 //  • Cần để ý · n — dòng «Cần Ba Mẹ để ý» của máy chủ trừ lời xin / bài nộp / quà (máy mất mạng, quên PIN, cảnh báo, app mới, máy chưa bảo vệ — #1035);
 //    máy chủ cũ ⇒ máy chưa bảo vệ đủ (tuan-thu?nhe=1) → /may/<id>
 //  • Con đã nộp · n — «Duyệt cả n · +S sao» (duyet-hang-loat) + từng việc → màn bằng chứng /duyet/<id>
@@ -133,7 +133,7 @@ export default function ChoDuyet() {
   // Chờ duyệt: trả lời xong ở lại màn, toast (cho vay có Hoàn tác — vay/:id/hoan-tac, 60 giây)
   const sau = (k: KetQua) => {
     const chu = k.kieu === "vay" ? `Đã cho ${k.ten} vay ${soVN(k.phut ?? 0)} sao${k.canh ? ` · ${k.canh}` : ""}` : k.kieu === "mo_khoa" ? `Đã mở khoá máy cho ${k.ten}`
-      : k.kieu === "mo" ? `Đã thêm ${k.muc} cho ${k.ten}${k.phut ? " · Tính phút" : " · Không tính phút"}` : k.kieu === "bo_qua" ? `Đã bỏ qua ${k.muc} · ${k.ten} xin lại được`
+      : k.kieu === "mo" ? `Đã thêm ${k.muc} cho ${k.ten}${k.phut ? " · Trừ sao" : " · Không trừ sao"}` : k.kieu === "bo_qua" ? `Đã bỏ qua ${k.muc} · ${k.ten} xin lại được`
       : `Đã trả lời ${k.ten}: Ba Mẹ chưa cho lúc này`;
     const loiHoan = (e: unknown) => { bao(cauLoiHoanTac(e, k.ten, "Đã quá 60 giây — không hoàn tác được")); tai(); };
     bao(chu, k.hoan ? () => { k.hoan!().then(tai, loiHoan); } : k.kieu === "vay" && k.grant ? () => { hoanTacThemGio(k.grant!).then(tai, loiHoan); } : undefined);

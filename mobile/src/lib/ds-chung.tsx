@@ -1,8 +1,8 @@
 // Khối DÙNG CHUNG của «App & web» Hằng ngày (bm-ung-dung) và Lần đầu · bước 5 (bm-thiet-lap-con) — issue #490, bàn 20/11:
 // hai hành trình cùng một kiểu giao diện, khác nhau chỉ ở thanh bước 5 trên đầu và nguồn dữ liệu (Hằng ngày: máy chủ; Lần đầu: trạng thái lib/thiet-lap).
 //  · TheCheDo        — thẻ navy «Máy của <con> đang ở chế độ» + công tắc Mở hết | Theo danh sách (bm2-ung-dung-may@v21 · them-mdujxlg2@v19)
-//  · HaiNhomMuc      — «● Tính phút (trả bằng sao)» TRƯỚC, «● Không tính phút (vào thoải mái)» SAU, mỗi dòng icon tròn + tên (+ dòng phụ) + › (them-g7g1cel5@v11)
-//  · ChiTietMuc      — chi tiết một app / web: icon tròn to, «<mục> có tính phút không?», 2 thẻ nhóm, «Lưu: …», «Bỏ … khỏi danh sách»
+//  · HaiNhomMuc      — «● Trừ sao (1 phút = 1 sao)» TRƯỚC, «● Không trừ sao (vào thoải mái)» SAU, mỗi dòng icon tròn + tên (+ dòng phụ) + › (them-g7g1cel5@v11)
+//  · ChiTietMuc      — chi tiết một app / web: icon tròn to, «<mục> có trừ sao không?», 2 thẻ nhóm, «Lưu: …», «Bỏ … khỏi danh sách»
 //                      (bm2-app-web@v20 · them-2nupeqju · Lần đầu them-qjgsxgos@v1 · them-4glrqqlq@v2)
 //  · KetQuaThem      — «Kết quả cho «…»», dòng kết quả + ✓ navy, câu hỏi nhóm ngay dưới dòng vừa chọn (them-vw103x88@v13 · them-at57ypdc@v9 · them-ubomxl31@v8)
 import { useState } from "react";
@@ -57,7 +57,7 @@ const ROB_CO = 100, CHUA_ROB = ROB_CO - 16;
 export function TheCheDo({ ten, cheDo, doi, tat, lon }: { ten: string; cheDo: CheDo; doi: (v: CheDo) => void; tat?: boolean; lon?: boolean }) {
   const moHet = cheDo === "mo_het";
   const dong = moHet
-    ? [{ ic: "tick" as TenIcon, chu: "Con mở mọi app, mọi trang web" }, { ic: "tick" as TenIcon, chu: "Không tính phút" }]
+    ? [{ ic: "tick" as TenIcon, chu: "Con mở mọi app, mọi trang web" }, { ic: "tick" as TenIcon, chu: "Không trừ sao" }]
     : [{ ic: "tick" as TenIcon, chu: "Chỉ mở app, web Ba Mẹ đã thêm" }, { kyTu: "?", chu: "App, web mới: con xin Ba Mẹ" }];
   if (!lon) {
     return (
@@ -89,7 +89,7 @@ export function TheCheDo({ ten, cheDo, doi, tat, lon }: { ten: string; cheDo: Ch
 /** Một dòng trong danh sách hai nhóm. `phu` = dòng phụ (Hằng ngày: «Hôm nay N phút»; Lần đầu không có số liệu dùng). */
 export type MucDs = { k: string; ten: string; phu?: string; nhom: Nhom; ic: TenIcon; anh?: string | null; bam?: () => void };
 
-/** Hai nhóm danh sách: Tính phút ĐỨNG TRƯỚC, Không tính phút sau (mọi màn danh sách). Nhóm trống thì bỏ qua. */
+/** Hai nhóm danh sách: Trừ sao ĐỨNG TRƯỚC, Không trừ sao sau (mọi màn danh sách). Nhóm trống thì bỏ qua. */
 export function HaiNhomMuc({ ds }: { ds: MucDs[] }) {
   return (
     <>
@@ -108,7 +108,7 @@ export function HaiNhomMuc({ ds }: { ds: MucDs[] }) {
   );
 }
 
-/** Nhóm «Gợi ý cho <con>» (Lần đầu): dòng icon + tên + nút ＋ tròn. #508: chạm ＋ mở NGAY tại dòng «<app> có tính phút không?» (2 ô nhóm) — chọn nhóm là thêm luôn,
+/** Nhóm «Gợi ý cho <con>» (Lần đầu): dòng icon + tên + nút ＋ tròn. #508: chạm ＋ mở NGAY tại dòng «<app> có trừ sao không?» (2 ô nhóm) — chọn nhóm là thêm luôn,
  *  không qua màn tìm kiếm. */
 export function NhomGoiY({ tieu, ds, them }: { tieu: string; ds: { k: string; ten: string; ic: TenIcon; bam?: () => void }[]; them?: (ten: string, nhom: Nhom) => void }) {
   const [mo, setMo] = useState<string | null>(null);
@@ -123,7 +123,7 @@ export function NhomGoiY({ tieu, ds, them }: { tieu: string; ds: { k: string; te
               phai={<View accessibilityRole="button" accessibilityLabel={`Thêm ${h.ten}`} accessibilityState={{ expanded: mo === h.k }}><NutChon chon={mo === h.k} /></View>} />
             {them && mo === h.k ? (
               <View style={{ gap: 8, marginTop: 2 }}>
-                <Chu kieu="rat" co={13.5} mau={M.chu} style={{ marginHorizontal: 2 }}>{`${h.ten} có tính phút không?`}</Chu>
+                <Chu kieu="rat" co={13.5} mau={M.chu} style={{ marginHorizontal: 2 }}>{`${h.ten} có trừ sao không?`}</Chu>
                 <ChonNhomNgang gia={null} doi={(n) => { setMo(null); them(h.ten, n); }} />
               </View>
             ) : null}
@@ -152,14 +152,14 @@ export function ChiTietMuc({ ten, phu, ic, anh, nhom, doi, tat, luu, bo, ghiChu,
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 7, marginTop: 14, marginHorizontal: 6 }}>
         <DauSach mau="#D9AE57" />
-        <Chu kieu="rat" co={15} style={{ flex: 1 }}>{`${ten} có tính phút không?`}</Chu>
+        <Chu kieu="rat" co={15} style={{ flex: 1 }}>{`${ten} có trừ sao không?`}</Chu>
       </View>
       <ChonNhom gia={nhom} doi={doi} tat={tat} />
       {ghiChu ? <Chu kieu="dam" co={12.5} mau={M.chu3} style={{ marginHorizontal: 6 }}>{ghiChu}</Chu> : null}
       {tat ? null : (
         <View style={{ gap: 10, marginTop: 6 }}>
           <BaoLoi loi={loi ?? null} />
-          <Nut thu chu={nhom ? `Lưu: ${ten} ${nhom === "tinh_phut" ? "tính phút" : "không tính phút"}` : "Chọn Tính phút hoặc Không tính phút"} rong dangChay={dangChay} tat={!nhom} bam={luu} />
+          <Nut thu chu={nhom ? `Lưu: ${ten} ${nhom === "tinh_phut" ? "trừ sao" : "không trừ sao"}` : "Chọn Trừ sao hoặc Không trừ sao"} rong dangChay={dangChay} tat={!nhom} bam={luu} />
           {bo ? (
             <>
               <NutBo chu={`Bỏ ${ten} khỏi danh sách`} tat={dangChay} bam={bo} />
@@ -188,7 +188,7 @@ export type MucThem = { k: string; ten: string; phu: string; ic?: TenIcon; anh?:
 /** `nhom` null = Ba Mẹ chưa chọn (Thêm web: không chọn sẵn). */
 export type ChonThem = Map<string, { m: MucThem; nhom: Nhom | null }>;
 
-/** Chữ nút đáy màn Thêm: «Thêm Duolingo ABC · Không tính phút» / «Thêm 3 app» / chưa chọn (nút xám) «Thêm app» — cách chọn nằm ở dòng nhacThem sát nút (#1052).
+/** Chữ nút đáy màn Thêm: «Thêm Duolingo ABC · Không trừ sao» / «Thêm 3 app» / chưa chọn (nút xám) «Thêm app» — cách chọn nằm ở dòng nhacThem sát nút (#1052).
  *  `loai` = «app» | «trang». */
 export function chuNutThem(chon: ChonThem, loai: "app" | "trang") {
   const so = chon.size, mot = so === 1 ? [...chon.values()][0] : null;
@@ -203,7 +203,7 @@ export function nhacThem(chon: ChonThem, loai: "app" | "trang", { go, soKq, dsSa
   const ten = loai === "app" ? "app" : "trang";
   if (soKq) return `Chạm ＋ ở ${ten} muốn thêm trong kết quả`;
   if (go.trim()) return null;      // đã gõ mà không có kết quả: chữ «trong» của KetQuaThem nói rồi (địa chỉ mạng nhà, app chưa có…) — không nói hai lần
-  if (dsSan) return "Chọn «Tính phút» hoặc «Không tính» ở app phía trên là thêm ngay, hoặc gõ tên app để tìm";
+  if (dsSan) return "Chọn «Trừ sao» hoặc «Không trừ sao» ở app phía trên là thêm ngay, hoặc gõ tên app để tìm";
   return loai === "app" ? "Gõ tên app vào ô tìm để chọn" : "Gõ địa chỉ trang web vào ô trên để chọn";
 }
 
@@ -225,7 +225,7 @@ export function KetQuaThem({ go, kq, chon, doi, datNhom, trong, chuaGo }: {
           phai={<NutChon chon={!!c} />} chon={!!c} bam={() => doi(u)} />
         {c ? (
           <View style={{ gap: 8, marginTop: 2 }}>
-            <Chu kieu="rat" co={13.5} mau={M.chu} style={{ marginHorizontal: 2 }}>{`${u.ten} có tính phút không?`}</Chu>
+            <Chu kieu="rat" co={13.5} mau={M.chu} style={{ marginHorizontal: 2 }}>{`${u.ten} có trừ sao không?`}</Chu>
             <ChonNhomNgang gia={c.nhom} doi={(x) => datNhom(u, x)} />
             {u.luuY ? <View style={{ marginTop: 2, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 16, backgroundColor: M.canhSoft }}><Chu kieu="dam" co={12.5} mau={M.canh}>{u.luuY}</Chu></View> : null}
           </View>
@@ -273,7 +273,7 @@ export function DongCheDo({ cheDo, doi }: { cheDo: CheDo; doi: () => void }) {
   );
 }
 
-/** Danh sách Lần đầu (app / web), MỘT khối cho cả hai màn: thanh tìm lõm dẫn sang Thêm, hai nhóm (Tính phút trước, KHÔNG số liệu dùng, KHÔNG chip trong dòng),
+/** Danh sách Lần đầu (app / web), MỘT khối cho cả hai màn: thanh tìm lõm dẫn sang Thêm, hai nhóm (Trừ sao trước, KHÔNG số liệu dùng, KHÔNG chip trong dòng),
  *  «Gợi ý cho <con>» với nút ＋ tròn. Dòng đã thêm bấm ⇒ màn Đổi. */
 export function DsLanDau({ kieu, ten, da, goiY, timChu, tim, mo, them }: {
   kieu: "app" | "web"; ten: string; da: MucDs[]; goiY: { k: string; ten: string; ic: TenIcon }[]; timChu: string; tim: () => void; mo: (k: string) => void; them: (ten: string, nhom: Nhom) => void;

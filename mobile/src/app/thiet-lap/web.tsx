@@ -1,5 +1,5 @@
 // Lần đầu · bước 5 «<Con> vào web thế nào?» (bàn bm-thiet-lap-con: them-3xbscpzm@v19 — #490): KHÔNG có công tắc chế độ — một dòng navy «Chế độ: Theo danh sách · Đổi ›»
-// (⇒ về màn app, nơi chọn chế độ), cùng danh sách với màn app (lib/ds-chung › DsLanDau): thanh tìm lõm (⇒ Thêm web), Tính phút TRƯỚC / Không tính phút, «Gợi ý cho <con>».
+// (⇒ về màn app, nơi chọn chế độ), cùng danh sách với màn app (lib/ds-chung › DsLanDau): thanh tìm lõm (⇒ Thêm web), Trừ sao TRƯỚC / Không trừ sao, «Gợi ý cho <con>».
 // Dòng đã thêm bấm ⇒ «Đổi web» (doi-web.tsx). «Tiếp: ghép máy của con» ⇒ lưu MỘT lần cả Lần đầu
 // (POST thiet-lap: hồ sơ đã lưu + giờ chơi + giờ ngủ + chế độ + app + web — docs/API.md › «Thiết lập lần đầu») ⇒ Ghép máy.
 import { useCallback, useMemo, useState } from "react";

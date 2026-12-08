@@ -55,7 +55,7 @@ export default function ObXong() {
       </View>
       {d ? (
         <The>
-          {dong("khien", cheDoTu(d.t) === "mo_het" ? "Mở hết · không tính phút" : `Theo danh sách · ${d.t.soApp} app`)}
+          {dong("khien", cheDoTu(d.t) === "mo_het" ? "Mở hết · không trừ sao" : `Theo danh sách · ${d.t.soApp} app`)}
           {dong("dongho", "Chơi bằng sao · 1 sao = 1 phút")}
           {dong("sao", `${d.soViec} việc mỗi ngày`)}
         </The>
