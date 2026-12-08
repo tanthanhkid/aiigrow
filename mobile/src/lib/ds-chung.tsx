@@ -188,11 +188,28 @@ export type MucThem = { k: string; ten: string; phu: string; ic?: TenIcon; anh?:
 /** `nhom` null = Ba Mẹ chưa chọn (Thêm web: không chọn sẵn). */
 export type ChonThem = Map<string, { m: MucThem; nhom: Nhom | null }>;
 
-/** Chữ nút đáy màn Thêm: «Thêm Duolingo ABC · Không tính phút» / «Thêm 3 app» / chưa chọn (nút xám) ⇒ nói rõ phải làm gì: «Chạm chọn app ở danh sách trên» (#967).
+/** Chữ nút đáy màn Thêm: «Thêm Duolingo ABC · Không tính phút» / «Thêm 3 app» / chưa chọn (nút xám) «Thêm app» — cách chọn nằm ở dòng nhacThem sát nút (#1052).
  *  `loai` = «app» | «trang». */
 export function chuNutThem(chon: ChonThem, loai: "app" | "trang") {
   const so = chon.size, mot = so === 1 ? [...chon.values()][0] : null;
-  return mot ? `Thêm ${mot.m.ten}${mot.nhom ? ` · ${TEN_NHOM[mot.nhom]}` : ""}` : so ? `Thêm ${so} ${loai}` : `Chạm chọn ${loai === "app" ? "app" : "trang web"} ở danh sách trên`;
+  return mot ? `Thêm ${mot.m.ten}${mot.nhom ? ` · ${TEN_NHOM[mot.nhom]}` : ""}` : so ? `Thêm ${so} ${loai}` : loai === "app" ? "Thêm app" : "Thêm trang web";
+}
+
+/** #1052 (trước: «Chạm chọn app ở danh sách trên» cả khi màn chỉ có ô gõ, hoặc khi app ở danh sách được thêm ngay không qua nút): nút đáy chưa có gì
+ *  để thêm ⇒ dòng nói đúng việc phải làm theo trạng thái màn. `go` chữ đang gõ, `soKq` số dòng kết quả đang hiện (chạm ＋ để chọn),
+ *  `dsSan` màn có danh sách app thêm thẳng (app trên máy / gợi ý — chọn nhóm là thêm ngay, không qua nút). Đã chọn ⇒ null. */
+export function nhacThem(chon: ChonThem, loai: "app" | "trang", { go, soKq, dsSan }: { go: string; soKq: number; dsSan?: boolean }): string | null {
+  if (chon.size) return null;
+  const ten = loai === "app" ? "app" : "trang";
+  if (soKq) return `Chạm ＋ ở ${ten} muốn thêm trong kết quả`;
+  if (go.trim()) return loai === "app" ? "Chưa thấy app khớp — gõ tên khác" : "Gõ đủ địa chỉ trang, ví dụ vuihoc.vn";
+  if (dsSan) return "Chọn «Tính phút» hoặc «Không tính» ở app phía trên là thêm ngay, hoặc gõ tên app để tìm";
+  return loai === "app" ? "Gõ tên app vào ô tìm để chọn" : "Gõ địa chỉ trang web vào ô trên để chọn";
+}
+
+/** Dòng nhacThem sát nút đáy (như «Chạm ＋ để chọn việc» ở Giao việc, #1036). */
+export function DongNhacThem({ chu }: { chu: string | null }) {
+  return chu ? <Chu kieu="dam" co={13.5} mau={M.chu2} style={{ textAlign: "center" }}>{chu}</Chu> : null;
 }
 
 /** Danh sách kết quả màn Thêm: khối «Đã chọn» (đã chọn nhưng không khớp chữ đang gõ) + «Kết quả cho «…»» ; chạm dòng ⇒ chọn / bỏ, ngay dưới dòng hiện câu hỏi nhóm. */

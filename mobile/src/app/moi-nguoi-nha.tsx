@@ -61,7 +61,8 @@ export default function MoiNguoiNha() {
   const soChuSo = sach.replace(/\D/g, "").length;
   const saiDai = !!dd.trim() && !hop && (!dangGo || (cach === "sdt" && soChuSo >= 10));
   // đang gõ dở (chưa đủ số) ⇒ dòng nhắc màu trung tính; rời ô / đủ số mà vẫn sai ⇒ dòng đỏ nói rõ sai ở đâu
-  const nhacGo = !!dd.trim() && !hop && !saiDai && cach === "sdt";
+  // #1052: email cũng vậy — đang gõ mà chưa đúng dạng ⇒ dòng nhắc (trước chỉ báo khi rời ô ⇒ nút Gửi mờ không nói vì sao)
+  const nhacGo = !!dd.trim() && !hop && !saiDai;
   const chuSdt = !/^0/.test(sach) ? "Số điện thoại phải bắt đầu bằng 0 (hoặc +84), ví dụ 0909 876 543" : soChuSo > 10 ? "Số điện thoại có nhiều hơn 10 số — kiểm tra lại" : `Số điện thoại cần đúng 10 số, bắt đầu bằng 0 (đang có ${soChuSo} số)`;
   const goi = ten.trim() || (hop ? sach : "");
   const tenCon = d?.con.length ? d.con.join(", ") : "các con";
@@ -239,7 +240,8 @@ export default function MoiNguoiNha() {
       </View>
       {saiDai ? <Chu kieu="dam" co={13} mau={M.loi} style={{ marginHorizontal: 8, marginTop: -4 }}>
         {cach === "sdt" ? chuSdt : "Email chưa đúng — cần có @ và tên miền, ví dụ ten@email.com"}</Chu> : null}
-      {nhacGo ? <Chu co={13} mau={M.chu3} style={{ marginHorizontal: 8, marginTop: -4 }}>{`Cần đủ 10 số, bắt đầu bằng 0 (đang có ${soChuSo} số)`}</Chu> : null}
+      {nhacGo ? <Chu co={13} mau={M.chu3} style={{ marginHorizontal: 8, marginTop: -4 }}>
+        {cach === "sdt" ? `Cần đủ 10 số, bắt đầu bằng 0 (đang có ${soChuSo} số)` : "Email cần có @ và tên miền, ví dụ ten@email.com"}</Chu> : null}
       {/* «Gọi là gì trong nhà?» không có trên thiết kế (thiết kế lấy tên từ danh bạ — «Chọn từ danh bạ» chưa làm) ⇒ giữ ô lõm nhỏ để có tên trên lời mời */}
       <View style={{ height: 50, borderRadius: 25, backgroundColor: M.xamSoft, boxShadow: BONG.lom, paddingHorizontal: 20, justifyContent: "center" }}>
         <TextInput value={ten} onChangeText={setTen} placeholder="Gọi là gì trong nhà? (Ba Tuấn, Bà nội…)" placeholderTextColor={M.chu3} maxLength={30}
@@ -249,6 +251,8 @@ export default function MoiNguoiNha() {
       <MucTieu chu={`${ten.trim() || "Người được mời"} làm được gì?`} />
       <HaiTheVai quyen={quyen} doi={setQuyen} />
       <BaoLoi loi={loi} />
+      {/* #1052: ô còn trống ⇒ nói cần gì để gửi (nút mờ) */}
+      {dd.trim() ? null : <Chu kieu="dam" co={13.5} mau={M.chu2} style={{ textAlign: "center", marginTop: 6 }}>{cach === "sdt" ? "Nhập số điện thoại để gửi lời mời" : "Nhập email để gửi lời mời"}</Chu>}
       <View style={{ marginTop: 6 }}><Nut chu={goi ? `Gửi lời mời cho ${goi}` : "Gửi lời mời"} ic="gui" ic3d rong dangChay={dangChay} tat={!hop} bam={gui} /></View>
       <Pressable onPress={guiLink} disabled={!hop || dangChay} accessibilityRole="button" style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
         <Chu kieu="dam" co={14} mau={M.chu2}>{`${ten.trim() || "Người nhà"} chưa có app? `}<Chu kieu="rat" co={14} mau={hop ? M.chinhInk : M.chu3}>Xem cách gửi link</Chu></Chu>

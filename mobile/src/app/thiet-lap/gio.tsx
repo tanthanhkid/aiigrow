@@ -29,7 +29,8 @@ export default function ObGio() {
   const tiep = () => { datTl({ saoKhoiDau: sao, gioiHan: gh }); router.push("/thiet-lap/app"); };
   return (
     <Man dau={<DauMan ve="/thiet-lap/qua" phai={<ThanhBuoc5 dang={4} />} />}
-      day={<Nut chu="Tiếp: chọn app cho con" rong tat={!!ghLoi} bam={tiep} />}>
+      day={<>{ghLoi ? <Chu kieu="dam" co={13.5} mau={M.canh} style={{ textAlign: "center" }}>{`Sửa để đi tiếp · ${ghLoi}`}</Chu> : null}
+        <Nut chu="Tiếp: chọn app cho con" rong tat={!!ghLoi} bam={tiep} /></>}>
       <Text accessibilityRole="header" style={{ fontFamily: F.tieu, fontSize: 25, lineHeight: 30, letterSpacing: -0.5, color: M.chu }}>{`${ten} chơi máy thế nào?`}</Text>
       <View style={{ height: 138, borderRadius: 28, overflow: "hidden", backgroundColor: M.chinh, ...KHOI.the }}>
         <View style={{ position: "absolute", left: 16, top: 12 }}><IconNet ten="sao" co={15} mau={M.diem} /></View>

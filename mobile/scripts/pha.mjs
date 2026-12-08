@@ -2282,6 +2282,63 @@ await kichBan("#1036 Nút Lưu mờ nói thiếu gì: Sửa hồ sơ xoá tên �
   xet(await doi("Tên việc cần ít nhất 3 ký tự để lưu"), "tên quá ngắn ⇒ nói cần ít nhất 3 ký tự");
 });
 
+await kichBan("#1052 Nút mờ nói lý do: Giờ chơi (khoảng + lỗi tại ô + sát nút), mời bằng email, Sửa hồ sơ không đổi ⇒ báo + về hồ sơ, Thêm web, Cộng sao 0", async () => {
+  // 1. Giờ chơi: ghi khoảng cho phép; 0 / 999 / trống ⇒ dòng đỏ dưới ô + «Sửa để lưu · Thứ 2 – Thứ 6: …» sát nút
+  await di("/ho-so/c1/gio-choi");
+  xet(await doi("Mỗi ô từ 10 đến 720 phút"), "ghi khoảng cho phép ngay từ đầu");
+  for (const v of ["0", "999", ""]) {
+    await go("Số phút ngày thường", v);
+    xet(await doi("Sửa để lưu · Thứ 2 – Thứ 6: từ 10 đến 720 phút") && await doi("Từ 10 đến 720 phút"), `ngày thường «${v}» ⇒ nói ô nào sai + khoảng`);
+  }
+  await di("/ho-so/c1/gio-choi");
+  await doi("Lưu giờ chơi");
+  nhatKy.length = 0;
+  await bam("Lưu giờ chơi");
+  xet(await doi(`Giờ chơi của ${KEN} giữ nguyên, chưa đổi gì`), "chưa đổi gì ⇒ bấm Lưu vẫn báo (không mờ im lặng)");
+  xet(!nhatKy.some((x) => x.d === "con/c1/gio-choi" && x.m === "POST"), "chưa đổi gì ⇒ không gửi máy chủ");
+  // 2. Mời bằng email: đang gõ sai dạng ⇒ dòng nhắc như bên SĐT
+  await di("/moi-nguoi-nha");
+  await doi("làm được gì?");
+  xet(await doi("Nhập số điện thoại để gửi lời mời"), "ô trống ⇒ nói cần SĐT");
+  await bam("Email");
+  await go("Email người được mời", "ba.tuan@", false);
+  xet(await doi("Email cần có @ và tên miền, ví dụ ten@email.com"), "email sai dạng ⇒ có dòng báo ngay khi gõ");
+  // 3. Sửa hồ sơ mở thẳng (không có màn trước): không đổi gì ⇒ báo + về hồ sơ bé; đổi tên ⇒ về hồ sơ, không kẹt ở màn sửa
+  await di("/ho-so/sua?id=c1");
+  await doi(`Lưu hồ sơ ${KEN}`);
+  nhatKy.length = 0;
+  await bam(`Lưu hồ sơ ${KEN}`);
+  xet(await doi(`Hồ sơ ${KEN} giữ nguyên, chưa đổi gì`), "không đổi gì ⇒ toast «giữ nguyên»");
+  let duong = "";
+  for (let t = 0; t < 6000 && duong !== "/ho-so/c1"; t += 250) { duong = String(await js("location.pathname")); if (duong !== "/ho-so/c1") await sleep(250); }
+  xet(duong === "/ho-so/c1", "không đổi gì ⇒ thoát về hồ sơ bé");
+  xet(!nhatKy.some((x) => x.d === "con/c1/sua"), "không đổi gì ⇒ không gửi máy chủ");
+  await di("/ho-so/sua?id=c1");
+  await doi("Tên gọi ở nhà");
+  await go("Tên gọi ở nhà", "Kenny Mới");
+  await sleep(200);
+  await bam("Lưu hồ sơ Kenny Mới");
+  xet(await choGoi((x) => x.d === "con/c1/sua" && x.body?.ten === "Kenny Mới"), "đổi tên ⇒ gửi máy chủ");
+  duong = "";
+  for (let t = 0; t < 6000 && duong !== "/ho-so/c1"; t += 250) { duong = String(await js("location.pathname")); if (duong !== "/ho-so/c1") await sleep(250); }
+  xet(duong === "/ho-so/c1", "lưu xong (mở thẳng màn sửa) ⇒ về hồ sơ bé, không kẹt ở màn có tiêu đề tên cũ");
+  // 4. Thêm web chỉ có ô gõ ⇒ không nói «danh sách trên»
+  await di("/web/them?con=c1");
+  xet(await doi("Gõ địa chỉ trang web vào ô trên để chọn"), "Thêm web chưa gõ ⇒ nói gõ địa chỉ");
+  xet(!(await chu()).includes("danh sách trên"), "Thêm web không còn «danh sách trên»");
+  await go("Địa chỉ trang web", "tiktok.com");
+  xet(await doi("Chạm ＋ ở trang muốn thêm trong kết quả"), "có kết quả ⇒ nói chạm ＋");
+  // 5. Ví sao › Điều chỉnh: số 0 / âm ⇒ nói cần từ 1 đến 9.999
+  await di("/vi/c1");
+  await doi("± Điều chỉnh"); await bam("± Điều chỉnh");
+  await doi(`Điều chỉnh sao của ${KEN}`);
+  await go("Lý do", "Thưởng");
+  for (const v of ["0", "-3", ""]) {
+    await go("Số sao", v);
+    xet(await doi("Số sao cần từ 1 đến 9.999 để cộng"), `số sao «${v}» ⇒ nói vì sao nút Cộng mờ`);
+  }
+});
+
 await kichBan("Lần đầu · Hồ sơ con (#306): PIN 4 số bắt buộc ở cả 3 nút; «+ Thêm con khác» trên, nút nổi dưới (Lưu & ghép máy cho <Con> / Xong, giao việc cho <Con đầu> trước)", async () => {
   const viTri = (a, b) => js(`(() => { const t = document.body.innerText; return [t.indexOf(${JSON.stringify(a)}), t.indexOf(${JSON.stringify(b)})]; })()`);
   await di("/thiet-lap/ten-con");
@@ -2663,7 +2720,8 @@ await kichBan("#967 Tab App & web: «+ Thêm app» ngay trên tab (không qua «
   await doi("+ Thêm app");
   await bam("+ Thêm app");
   xet(await doi("Thêm app cho"), "mở thẳng màn Thêm app của bé");
-  xet(await doi("Chạm chọn app ở danh sách trên"), "nút đáy xám nói rõ cần chọn app");
+  xet(await doi("Chọn «Tính phút» hoặc «Không tính» ở app phía trên là thêm ngay"), "#1052: chưa chọn ⇒ dòng sát nút nói đúng cách thêm (danh sách thêm ngay)");
+  xet(!(await chu()).includes("danh sách trên"), "#1052: không còn «Chạm chọn app ở danh sách trên»");
 });
 
 await kichBan("#772 Khoá THEO BÉ hiện ở trang máy: «<bé> đang bị khoá · mọi máy» + «Mở khoá <bé>» ⇒ con/c1/khoa {khoa:false}", async () => {

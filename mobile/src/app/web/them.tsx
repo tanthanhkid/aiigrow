@@ -8,7 +8,7 @@ import { Redirect, useLocalSearchParams } from "expo-router";
 import { bm, type ConChiTiet, type ThongKeWeb } from "@/lib/api";
 import { themVaoDs } from "@/lib/app-web";
 import { tenMien as tenMienDung } from "@/lib/lan-dau-ds";
-import { bamChonThem, chuNutThem, datNhomThem, KetQuaThem, type ChonThem, type MucThem } from "@/lib/ds-chung";
+import { bamChonThem, chuNutThem, datNhomThem, DongNhacThem, KetQuaThem, nhacThem, type ChonThem, type MucThem } from "@/lib/ds-chung";
 import { OTim, icCuaApp, veHoac } from "@/lib/ui-bm3";
 import { BaoLoi, ChoTai, Man, Nut, useLam, useTai } from "@/lib/ui";
 
@@ -91,6 +91,7 @@ function ThemWebCon({ con }: { con: string }) {
       <OTim gia={go} doi={(v) => { setNhac(null); setGo(v); }} goiY="Gõ địa chỉ, ví dụ vuihoc.vn" nhan="Địa chỉ trang web" url khongKinh />
     </View>} day={<>
       <BaoLoi loi={nhac ?? loiLam} />
+      <DongNhacThem chu={nhacThem(chon, "trang", { go, soKq: kq.length })} />
       <Nut thu chu={chuNutThem(chon, "trang")} rong dangChay={dangChay} tat={!chon.size} bam={luu} />
     </>}>
       <KetQuaThem go={go} kq={kq.map(mt)} chon={chon} doi={(m) => { setNhac(null); setChon(bamChonThem(m)); }} datNhom={(m, n) => { setNhac(null); setChon(datNhomThem(m, n)); }}

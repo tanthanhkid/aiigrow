@@ -7,7 +7,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { DM_WEB } from "@/lib/danh-muc-lan-dau";
 import { DauMan } from "@/lib/lan-dau";
 import { boDau, tenMien, tinhGioDm, WEB_TOI_DA } from "@/lib/lan-dau-ds";
-import { bamChonThem, chuNutThem, datNhomThem, KetQuaThem, type ChonThem, type MucThem } from "@/lib/ds-chung";
+import { bamChonThem, chuNutThem, datNhomThem, DongNhacThem, KetQuaThem, nhacThem, type ChonThem, type MucThem } from "@/lib/ds-chung";
 import { OTim } from "@/lib/ui-bm3";
 import { bm } from "@/lib/api";
 import { ThanhBuoc5 } from "@/lib/ui-s3";
@@ -47,7 +47,7 @@ export default function ThemWeb() {
       <DauMan ve="/thiet-lap/web" phai={<ThanhBuoc5 dang={5} />} />
       <Chu kieu="rat" co={22} dong={1} style={{ letterSpacing: -0.4, marginHorizontal: 20, marginBottom: 8 }}>{`Thêm web cho ${ten}`}</Chu>
       <OTim gia={go} doi={setGo} khongKinh nhan="Tên hoặc link trang web" goiY="Gõ tên hoặc dán link" url />
-    </>} day={<><BaoLoi loi={loi} /><Nut thu chu={chuNutThem(chon, "trang")} rong dangChay={dangChay} tat={!chon.size} bam={luu} /></>}>
+    </>} day={<><BaoLoi loi={loi} /><DongNhacThem chu={nhacThem(chon, "trang", { go, soKq: kq.length })} /><Nut thu chu={chuNutThem(chon, "trang")} rong dangChay={dangChay} tat={!chon.size} bam={luu} /></>}>
       <KetQuaThem go={go} kq={kq} chon={chon} doi={(m) => setChon(bamChonThem(m))} datNhom={(m, n) => setChon(datNhomThem(m, n))}
         trong="Chưa thấy trang nào. Gõ đủ tên miền, ví dụ olm.vn."
         chuaGo={`Gõ tên hoặc dán link trang web ${ten} được vào. Mọi trang con theo cùng nhóm.`} />

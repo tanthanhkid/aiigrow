@@ -7,7 +7,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { DM_APP } from "@/lib/danh-muc-lan-dau";
 import { DauMan } from "@/lib/lan-dau";
 import { boDau, tinhGioDm } from "@/lib/lan-dau-ds";
-import { bamChonThem, chuNutThem, datNhomThem, KetQuaThem, type ChonThem, type MucThem } from "@/lib/ds-chung";
+import { bamChonThem, chuNutThem, datNhomThem, DongNhacThem, KetQuaThem, nhacThem, type ChonThem, type MucThem } from "@/lib/ds-chung";
 import { icCuaApp, OTim } from "@/lib/ui-bm3";
 import { ThanhBuoc5 } from "@/lib/ui-s3";
 import { datTl, layTl, nhomCua, type AppChon } from "@/lib/thiet-lap";
@@ -37,7 +37,7 @@ export default function ThemApp() {
       <DauMan ve="/thiet-lap/app" phai={<ThanhBuoc5 dang={5} />} />
       <Chu kieu="rat" co={22} dong={1} style={{ letterSpacing: -0.4, marginHorizontal: 20, marginBottom: 8 }}>{`Thêm app cho ${ten}`}</Chu>
       <OTim gia={go} doi={setGo} khongKinh nhan="Tên app" goiY="Duolingo, Zoom, Khan Academy…" />
-    </>} day={<Nut thu chu={chuNutThem(chon, "app")} rong tat={!chon.size} bam={luu} />}>
+    </>} day={<><DongNhacThem chu={nhacThem(chon, "app", { go, soKq: kq.length })} /><Nut thu chu={chuNutThem(chon, "app")} rong tat={!chon.size} bam={luu} /></>}>
       <KetQuaThem go={go} kq={kq} chon={chon} doi={(m) => setChon(bamChonThem(m))} datNhom={(m, n) => setChon(datNhomThem(m, n))}
         trong="Chưa thấy app nào. Gõ đúng tên app trên máy con."
         chuaGo={`Gõ tên app ${ten} sẽ dùng. App chưa thêm thì con chưa mở được — con xin Ba Mẹ.`} />
