@@ -1561,14 +1561,27 @@ await kichBan("#1061 Việc & quà: «Sửa» ở dòng quà, «Sửa ›» ở 
   xet(await doi("Đã phát gần đây · 2 · 1 còn huỷ được"), "đầu tab có lối tắt «Đã phát gần đây · 2 · 1 còn huỷ được»");
   const yTruoc = await js("(() => { const e = [...document.querySelectorAll('div,span')].filter((x) => x.innerText?.trim() === 'Bấm nhầm thì huỷ trong 24 giờ: sao về lại cho con, phần Ba Mẹ cho vay cũng gỡ.').pop(); return e ? e.getBoundingClientRect().y : null; })()");
   await bamChon(`[aria-label="Xem quà đã phát gần đây của Bảo Anh"]`);
-  let cuon = false;
-  for (let t = 0; t < 4000 && !cuon; t += 250) {
+  // cuộn mượt (scrollIntoView smooth) ⇒ chờ tới khi vị trí ĐỨNG YÊN rồi mới đo (đo giữa chừng là đo sai).
+  // Khối ở cuối trang ⇒ vùng cuộn chạm đáy trước khi đầu khối lên tới đỉnh: đạt khi đầu khối lên gần đỉnh (< 320)
+  // HOẶC vùng cuộn đã ở đáy và cả khối (tiêu đề → dòng «Bấm nhầm…») nằm trọn trong vùng cuộn thấy được.
+  const doKhoi = () => js(`(() => {
+    const la = (c) => [...document.querySelectorAll('div,span')].filter((x) => x.innerText?.trim() === c).pop();
+    const k = la('Đã phát gần đây'), t = la('Bấm nhầm thì huỷ trong 24 giờ: sao về lại cho con, phần Ba Mẹ cho vay cũng gỡ.');
+    if (!k || !t) return null;
+    let sc = k.parentElement; while (sc && !(sc.scrollHeight > sc.clientHeight + 5 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+    const r = sc ? sc.getBoundingClientRect() : { top: 0, bottom: innerHeight };
+    return { yK: Math.round(k.getBoundingClientRect().top), yT: Math.round(t.getBoundingClientRect().top), dayT: Math.round(t.getBoundingClientRect().bottom),
+      tren: Math.round(r.top), duoi: Math.round(r.bottom), day: sc ? sc.scrollTop >= sc.scrollHeight - sc.clientHeight - 2 : true };
+  })()`);
+  let v = null, vTruoc = null, yen = 0;
+  for (let t = 0; t < 5000 && yen < 2; t += 250) {
     await sleep(250);
-    const y = await js("(() => { const e = [...document.querySelectorAll('div,span')].filter((x) => x.innerText?.trim() === 'Bấm nhầm thì huỷ trong 24 giờ: sao về lại cho con, phần Ba Mẹ cho vay cũng gỡ.').pop(); return e ? e.getBoundingClientRect().y : null; })()");
-    cuon = typeof y === "number" && typeof yTruoc === "number" && y < yTruoc - 20;
+    v = await doKhoi();
+    yen = v && vTruoc && v.yT === vTruoc.yT && typeof yTruoc === "number" && v.yT < yTruoc - 20 ? yen + 1 : 0;
+    vTruoc = v;
   }
-  const yKhoi = await js("(() => { const e = [...document.querySelectorAll('div,span')].filter((x) => x.innerText?.trim() === 'Đã phát gần đây').pop(); return e ? e.getBoundingClientRect().y : null; })()");
-  xet(cuon && typeof yKhoi === "number" && yKhoi >= 0 && yKhoi < 320, `bấm lối tắt ⇒ cuộn tới khối «Đã phát gần đây» (đầu khối ở y=${yKhoi})`);
+  const toi = !!v && yen >= 2 && v.yK >= v.tren && (v.yK < 320 || (v.day && v.dayT <= v.duoi));
+  xet(toi, `bấm lối tắt ⇒ cuộn tới khối «Đã phát gần đây» (${v ? `đầu khối y=${v.yK}, đáy khối ${v.dayT}, vùng cuộn ${v.tren}–${v.duoi}${v.day ? ", đã chạm đáy" : ""}` : "không thấy khối"})`);
   xet(await doi("Sửa ›"), "dòng việc có chữ «Sửa ›»");
   await bamChon('[aria-label^="Sửa việc Dọn phòng,"]');
   xet(await doi("Lưu việc «Dọn phòng»"), "bấm dòng việc ⇒ màn Sửa việc");
