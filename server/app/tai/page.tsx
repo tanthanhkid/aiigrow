@@ -1,8 +1,8 @@
 // Trang tải công khai /tai — 8 màn Bàn thiết kế aiigrow-figma, hành trình web-tai (#307; bản đang dùng ghi ở PR): tự nhận hệ điều hành theo User-Agent,
 // MỘT nút tải đúng bộ cài (Windows .exe · Mac .pkg · Android .apk · iPhone/iPad cài qua TestFlight), «Đang tải», «Tải không được», «Máy quá cũ», hình mở file,
 // «Không phải X?» chọn hệ khác (?os=). Link «Ghép máy» trong app Ba Mẹ là /tai?g=<token gói cài>&ma=<mã 6 số> (lib/ghep-may.ts): Windows ⇒ bộ cài mang sẵn
-// gói (tự ghép, route tai/ghep/[g]); iPhone/iPad ⇒ MỘT app (#1068): cài app AiiGrow qua TestFlight công khai, mở chế độ máy Con rồi ghép bằng link/mã
-// của Ba Mẹ (link ghép có token thì thêm nút mở link ghép sau khi cài); mã 6 số hiện ở bước 3 (Android) / bước 2 (iPhone) làm dự phòng.
+// gói (tự ghép, route tai/ghep/[g]); iPhone/iPad ⇒ MỘT app (#1068): cài app AiiGrow qua TestFlight công khai, mở chế độ máy Con rồi ghép bằng mã
+// 6 số (hiện ở bước 2, lấy từ link ghép) hoặc quét QR của Ba Mẹ; Android mã ở bước 3.
 export const metadata = { title: "Tải AiiGrow — AiiGrow", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
@@ -112,13 +112,11 @@ export default async function TrangTai({ searchParams }: { searchParams: Promise
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14 }}><Bt ten="tablet" mau="lam" c={56} /><div><div className="tb-t1">Cài cho máy này</div><div className="tb-t2">Máy riêng của một bé · iPhone, iPad không dùng chung được</div></div></div>
           <NutTai href={LINK_TESTFLIGHT}>Cài AiiGrow qua TestFlight</NutTai>
           <p className="tb-nho" style={{ marginTop: 8 }}>Cần app TestFlight của Apple — bấm link rồi bấm «Cài đặt»</p>
-          {t.moApp ? <div style={{ marginTop: 12 }}><NutTai href={t.moApp} tiep>Cài xong? Mở link ghép máy</NutTai></div> : null}
         </div>
         <ol className="tb-cac">
           <Buoc so={1} lo={<div className="tb-lo hinh"><Bt ten="tai" mau="lam" c={120} /></div>} ten="Cài app AiiGrow" phu="Qua TestFlight, bấm nút vàng ở trên" />
-          <Buoc so={2} lo={t.ma
-            ? <div className="tb-lo"><span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5, fontWeight: 800, color: "#2E3A50" }}><Anh ten="dt" co={28} />Mã từ điện thoại Ba Mẹ</span><OMa ma={t.ma} /></div>
-            : <div className="tb-lo hinh"><Bt ten="khien" mau="vang" c={120} /></div>} ten="Mở chế độ máy Con" phu="Ghép bằng link hoặc mã 6 số của Ba Mẹ" />
+          {/* app AiiGrow chưa nhận link mở thẳng (scheme aiigrowcon:// của app Con cũ) ⇒ ghép bằng mã trên trang này hoặc quét QR trong app Ba Mẹ */}
+          <Buoc so={2} lo={<div className="tb-lo"><span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5, fontWeight: 800, color: "#2E3A50" }}><Anh ten="dt" co={28} />Trên điện thoại Ba Mẹ</span><OMa ma={t.ma} /></div>} ten="Mở chế độ máy Con" phu="Nhập mã 6 số hoặc quét QR của Ba Mẹ" />
           <Buoc so={3} lo={<div className="tb-lo hinh"><Bt ten="dongho" c={120} /></div>} ten="Cho phép Thời gian sử dụng" phu="Ba Mẹ xác nhận một lần" />
         </ol>
         <MayTinh />

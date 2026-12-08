@@ -10,11 +10,11 @@ export type NenTai = "windows" | "mac" | "android" | "ios";
 type ThamSoTai = {
   /** token gói cài (48 giờ) — bộ cài / app Con dùng để tự ghép (POST /api/device/ghep-goi); rỗng = mở trang không qua link ghép */
   g: string;
-  /** mã 6 số dự phòng (10 phút) — hiện to ở bước 3; rỗng ⇒ hướng dẫn lấy mã trong app Ba Mẹ */
+  /** mã 6 số dự phòng (10 phút) — hiện to ở bước 3 (Android) / bước 2 (iPhone); rỗng ⇒ hướng dẫn lấy mã trong app Ba Mẹ */
   ma: string;
   /** máy đang mở trang; «khac» ⇒ Windows (bộ cài phổ biến nhất) */
   nen: NenTai;
-  /** iPhone/iPad có token ⇒ mở thẳng app AiiGrow Con để tự ghép */
+  /** link mở app AiiGrow Con cũ (aiigrowcon://) — trang /tai iPhone không dùng nữa (#1068: một app, app AiiGrow chưa nhận link này) */
   moApp: string | null;
   /** màn đang xem: chinh = nút tải đúng máy · cu = «Máy quá cũ» · dang-tai = «Đang tải» · dung = «Tải bị dừng» */
   man: ManTai;
