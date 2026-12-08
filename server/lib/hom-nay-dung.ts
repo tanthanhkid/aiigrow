@@ -88,7 +88,7 @@ export async function homNayDung(fam: string, con: string, now = new Date(), o: 
   for (const x of gop.values()) { const s = saoMuc.get(x.muc); if (s !== undefined) { x.sao = s; saoMuc.delete(x.muc); } }
   const dongSo = (k: string, x: Partial<DongDung> & { ten: string; phut: number; sao: number }) => gop.set(k, { luc: null, muc: "", kieu: "app", may: null, nen: null,
     mayId: null, tinhGio: true, chuaXep: false, dangMo: false, matMang: false, _phutMay: 0, ...x });
-  // iPhone/iPad của bé (một bé — #267; Apple không cho biết tên app) ⇒ một dòng «Tính phút trên <máy>»
+  // iPhone/iPad của bé (một bé — #267; Apple không cho biết tên app) ⇒ một dòng «App trên <máy>»
   for (const m of may.filter((x) => x.platform === "ios" && x.child_id === con)) {
     const st = (m.ios ?? null) as { phutDaDung?: number; luc?: string } | null;
     const phut = st?.luc && gioDiaPhuong(new Date(st.luc), tz).ngay === ngay ? Math.max(0, Math.round(Number(st.phutDaDung) || 0)) : 0;
@@ -134,7 +134,7 @@ type AppHomNay = { ten: string; muc: string; kieu: "app" | "web"; phut: number; 
 /** Màn Con «Đang chơi» (`kid/sao` › appHomNay): phút từng app / trang hôm nay + số sao đã trừ cho app đó («Roblox 30 phút · −30 sao»).
  *  Phút = «đã dùng gì» của Ba Mẹ (homNayDung, ĐỦ mọi mục — không cắt 50 — gộp mọi máy của Con); `sao` = tổng dòng sổ `choi` hôm nay của mục
  *  (ref `choi:<ngày>:<mục>`) ⇒ «Không tính phút» / «Mở hết» / phút mở bằng mã = 0 sao. iPhone/iPad của bé (một bé — #267; Apple không cho biết tên
- *  app) ⇒ một dòng «Tính phút trên <máy>». Mục chỉ có trong sổ (phiên app Con…) hiện riêng; dòng sổ không mục / máy đã gỡ ⇒ gom một dòng «Khác».
+ *  app) ⇒ một dòng «App trên <máy>». Mục chỉ có trong sổ (phiên app Con…) hiện riêng; dòng sổ không mục / máy đã gỡ ⇒ gom một dòng «Khác».
  *  ⇒ tổng `sao` = `phutChoiHomNay`. `c` (family_id, tz) truyền vào để khỏi tra lại. */
 export async function appHomNayCon(con: string, now = new Date(), c0?: { family_id: string; tz: string } | null): Promise<AppHomNay[]> {
   const c = c0 ?? await one<{ family_id: string; tz: string }>(`select c.family_id, f.tz from children c join families f on f.id = c.family_id where c.id = $1`, [con]);

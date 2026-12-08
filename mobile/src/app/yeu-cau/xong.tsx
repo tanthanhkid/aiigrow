@@ -81,7 +81,7 @@ export default function XongYeuCau() {
     if (p.con && p.ma && q0.d === "ba_me") hoanMo = () => lam(async () => { await goTep(p.con, { yeuCau: p.ma! }); router.back(); });
   } else if (p.kieu === "mo_khoa") {
     tieu = "Đã mở khoá máy"; dong2 = `cho ${p.ten}`;
-    phu = "Chơi vẫn trừ sao · 1 phút = 1 sao";
+    phu = "App «Trừ sao» vẫn trừ sao · 1 phút = 1 sao";
     ds = <Dong dau ic="tin" tieu={`Đã báo ${p.ten}`} phu={baoLuc} />;
   } else {
     tieu = "Đã không cho"; dong2 = "lần này";

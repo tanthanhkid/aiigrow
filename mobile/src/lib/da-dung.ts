@@ -29,7 +29,7 @@ export function icDung(x: { ten: string; kieu: "app" | "web"; tinhGio: boolean }
 
 /** Nhãn thời lượng một dòng «đã dùng» — MỘT kiểu cho Trang chủ (bm2-trang-chu .tag) và màn «<Con> đã dùng gì» (them-c95l1cwc):
  * mục Trừ sao ⇒ «−39 sao» (sao trừ thật = phút); sao trừ khác phút đo (chơi song song / hết sao không trừ thêm) ⇒ «16′ · −9 sao» — cùng cặp số app Con
- * «16 phút · −9 sao» (#810); mục Không trừ sao ⇒ «Không trừ sao 10′». Máy chủ cũ không gửi `sao` ⇒ ước 1 phút = 1 sao. */
+ * «16 phút · −9 sao» (#810); mục Không trừ sao ⇒ «10′ · không trừ sao». Máy chủ cũ không gửi `sao` ⇒ ước 1 phút = 1 sao. */
 export function nhanDung(x: { phut: number; tinhGio: boolean; chuaXep?: boolean; sao?: number }) {
   const sao = typeof x.sao === "number" ? x.sao : x.tinhGio && !x.chuaXep ? x.phut : 0;
   if (sao > 0 || x.tinhGio && !x.chuaXep) {
@@ -37,5 +37,5 @@ export function nhanDung(x: { phut: number; tinhGio: boolean; chuaXep?: boolean;
     if (sao <= 0) return { chu: `${x.phut}′ · không trừ sao`, doc: `${x.phut} phút, không trừ sao` };
     return Math.abs(sao - x.phut) <= 1 ? { chu: `${soVN(-sao)} sao`, doc: `trừ ${sao} sao` } : { chu: `${x.phut}′ · ${soVN(-sao)} sao`, doc: `${x.phut} phút, trừ ${sao} sao` };
   }
-  return x.chuaXep ? { chu: `Chưa xếp ${x.phut}′`, doc: `${x.phut} phút, chưa xếp nhóm, chưa trừ sao` } : { chu: `Không trừ sao ${x.phut}′`, doc: `${x.phut} phút, không trừ sao` };
+  return x.chuaXep ? { chu: `Chưa xếp ${x.phut}′`, doc: `${x.phut} phút, chưa xếp nhóm, chưa trừ sao` } : { chu: `${x.phut}′ · không trừ sao`, doc: `${x.phut} phút, không trừ sao` };
 }

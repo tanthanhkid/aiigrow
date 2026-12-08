@@ -212,8 +212,8 @@ export default function AnToanMay() {
       <TheDs>
         {/* #1063: chế độ chặn chỉnh ở MỘT nơi (tab App & web) — trang máy chỉ hiện chế độ hiện tại và dẫn về đó */}
         {chung && ["windows", "mac", "android"].includes(m.nen)
-          ? <HangViec dau ic="khien" mau="xanh" tieu="Chế độ: theo từng bé" phu="Mỗi bé một chế độ · chỉnh ở tab App & web"
-            phai={<Chu kieu="rat" co={14} mau={M.chinhInk}>App & web ›</Chu>} bam={() => router.push((ai ? `/app-web?con=${ai.id}` : "/app-web") as never)} />
+          ? <HangViec dau ic="khien" mau="xanh" tieu="Chế độ: theo từng bé" phu="Mỗi bé một chế độ · chọn bé ở tab App & web"
+            phai={<Chu kieu="rat" co={14} mau={M.chinhInk}>App & web ›</Chu>} bam={() => router.push("/app-web" as never)} />
           : <HangViec dau ic="khien" mau="xanh" tieu={`Chế độ: ${cheDo}`} phu={`${cheDoTu(d.ct) === "mo_het" ? "Con mở mọi app, web · không trừ sao" : "Chỉ mở app, web Ba Mẹ đã thêm"} · chỉnh ở tab App & web`}
             phai={<Chu kieu="rat" co={14} mau={M.chinhInk}>App & web ›</Chu>} bam={() => router.push((ai ? `/app-web?con=${ai.id}` : "/app-web") as never)} />}
         {["windows", "mac", "android"].includes(m.nen) ? <HangViec ic="laptop" mau="lam" tieu={`Phần mềm đã cài trên ${tenNgan}`}

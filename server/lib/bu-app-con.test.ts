@@ -128,7 +128,7 @@ test("kid/sao + hoc-vien/sao: lichSu[] (vay / trả nợ / chơi / nhiệm vụ 
   assert.equal(s.appHomNay[0].ten, "Roblox");
   // giới hạn số dòng
   assert.equal((await dv(a.token, "hoc-vien/sao?gioiHan=2")).body.lichSu.length, 2);
-  // iPhone: một dòng «Tính phút trên <máy>» (Apple không cho biết tên app)
+  // iPhone: một dòng «App trên <máy>» (Apple không cho biết tên app)
   await q(`update choi_tru set luc = luc - interval '40 minutes' where child_id = $1`, [con]);   // phút Windows ở khoảng trước, không trùng iPad
   const ip = await g.ghepMay(await g.taoMaGhep(fam, con, "ios"), "ios", "iPad của Bảo Anh");
   const may = await g.mayTuToken(ip.token);

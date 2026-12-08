@@ -1,6 +1,6 @@
 // «<Con> đã dùng gì» hôm nay (bàn 17/11 them-c95l1cwc@v13; thiết kế chốt 15/11 — bm-bao-cao-ngay/03, #264 sao = phút): mở từ Báo cáo «Dùng nhiều nhất · Xem hết ›».
 //  · 2 ô: «Trừ sao 42′ = 42 sao · Còn −20 sao (nợ 20)» (→ Ví sao) · «Không trừ sao 50′» (→ App & web)
-//  · «Đã dùng N»: từng app / trang hôm nay — giờ bắt đầu, máy, «● Đang mở» / «● Mất mạng», mục Trừ sao «−39 sao» / Không tính «Không tính 10′»
+//  · «Đã dùng N»: từng app / trang hôm nay — giờ bắt đầu, máy, «● Đang mở» / «● Mất mạng», mục Trừ sao «−39 sao» / Không trừ sao «10′ · không trừ sao»
 //  · «Con xin hôm nay N»: con đang xin (Trả lời ›) · Chưa cho (ngoài danh sách)
 // Số liệu: GET con/:id/hom-nay (server/lib/hom-nay-dung.ts) + con/:id/vi-sao (số dư / nợ). Chỉ tên app / tên miền + thời lượng — không nội dung.
 import { router, useLocalSearchParams } from "expo-router";
@@ -70,7 +70,7 @@ export default function DaDung() {
                 {[x.matMang ? "● Mất mạng" : x.dangMo ? "● Đang mở" : null, tenNgan(x.may) || (x.nen ? x.nen : null)].filter(Boolean).join(" · ")}
               </Chu>
             </View>
-            {/* cùng kiểu với Trang chủ (lib/da-dung › nhanDung): Trừ sao «−39 sao» (1 phút = 1 sao) / «Không tính 10′» (xám) */}
+            {/* cùng kiểu với Trang chủ (lib/da-dung › nhanDung): Trừ sao «−39 sao» (1 phút = 1 sao) / «10′ · không trừ sao» (xám) */}
             <Nhan chu={nhanDung(x).chu} loai={x.tinhGio ? "canh" : "xam"} />
           </Pressable>
         ))}
