@@ -12,10 +12,7 @@ import { LoiNghiepVu } from "./loi.ts";
 import { dauNgayUtc, gioDiaPhuong, laCuoiTuan } from "./gio.ts";
 import type { Q } from "./db.ts";
 import { conGioiHanNgay } from "./quy-doi-sao.ts";
-
-/** Khoảng «Tự chọn» của ô số phút trên app Ba Mẹ (màn Lần đầu bm1-ob-gio v21 + Giờ chơi trong hồ sơ Con) — #1056: một nguồn với app. */
-import { GH_LUOT, GH_NGAY } from "./khoang-gio-choi.ts";
-export { GH_LUOT, GH_NGAY };
+import { GH_LUOT, GH_NGAY } from "./khoang-gio-choi.ts";   // #1056: khoảng ô số phút — một nguồn với app
 
 export type CauHinhGioiHan = { ngayThuong: number; cuoiTuan: number; moiLuot: number };
 

@@ -153,13 +153,17 @@ function ThemQuaNha({ con, tai, daCo, lt, ban, xoaLoiMan }: { con?: string; tai:
   const ngoai = !SAO.includes(sao);
   // #1056: «-5» / 0 / quá 999 ⇒ báo lỗi tại ô, «Chọn» mờ (trước: dấu trừ bị bỏ, quá 999 kẹp lặng lẽ)
   const loiSao = loiSoTrongKhoang(chuSao, 999);
+  // ô «Tự chọn» đang có số: ＋ dùng đúng số đó (chưa bấm «Chọn» cũng vậy); số sai ⇒ ＋ mờ, không gửi số chip cũ
+  const saoGui = nhap && chuSao.trim() ? (loiSao ? null : docSoNguyen(chuSao)) : sao;
+  const guiDuoc = saoGui !== null && Number.isInteger(saoGui) && saoGui > 0;
   const xongSao = () => { const n = docSoNguyen(chuSao) ?? 0; if (loiSao || Number.isNaN(n) || n < 1) return; setSao(n); setNhap(false); setChuSao(""); };
-  const them = () => { if (!ban) lam(async () => {
+  const them = () => { if (!ban && guiDuoc) lam(async () => {
     const t = ten.trim();
     if ([...t].length < 2) throw new Error("Điền tên quà con muốn.");
     xoaLoiMan();
-    await bm.goi("qua", { ten: t, sao, loai: t === "Đồ chơi nhỏ" ? "qua" : "dac_quyen", ...(con ? { apCho: [con] } : {}) });
+    await bm.goi("qua", { ten: t, sao: saoGui, loai: t === "Đồ chơi nhỏ" ? "qua" : "dac_quyen", ...(con ? { apCho: [con] } : {}) });
     setTen("");
+    if (saoGui !== sao) { setSao(saoGui!); setNhap(false); setChuSao(""); }
     await tai();
   }); };
   const chip = (on: boolean) => ({ minHeight: 44, borderRadius: 22, paddingHorizontal: 18, alignItems: "center" as const, justifyContent: "center" as const, flexDirection: "row" as const, gap: 4,
@@ -186,8 +190,8 @@ function ThemQuaNha({ con, tai, daCo, lt, ban, xoaLoiMan }: { con?: string; tai:
               <IconNet ten="sao" co={11} mau={M.diem} /><Chu kieu="rat" co={12.5} mau={sao === s ? M.diem : M.chu} so>{s}</Chu>
             </Pressable>
           ))}
-          <Pressable onPress={them} disabled={dangChay || ban || !ten.trim()} accessibilityRole="button" accessibilityLabel="Thêm quà nhà"
-            style={{ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: M.diem, overflow: "hidden", boxShadow: BONG.vang, opacity: ten.trim() ? 1 : 0.5 }}>
+          <Pressable onPress={them} disabled={dangChay || ban || !ten.trim() || !guiDuoc} accessibilityRole="button" accessibilityLabel="Thêm quà nhà"
+            style={{ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: M.diem, overflow: "hidden", boxShadow: BONG.vang, opacity: ten.trim() && guiDuoc ? 1 : 0.5 }}>
             <LopMen men={MEN.vang} bo={20} /><IconNet ten="cong" co={20} mau={M.chinh} />
           </Pressable>
         </View>
