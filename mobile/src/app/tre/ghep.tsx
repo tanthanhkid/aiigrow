@@ -13,8 +13,11 @@ import { may, nenMay } from "@/lib/api-tre";
 import { GHEP_THU_TOI_DA, loaiLoiGhep, maTuQr, type LoiGhep } from "@/lib/con-diu";
 import { BONG_D, D } from "@/lib/diu";
 import { Icon3D } from "@/lib/ui";
-import { BanPhim, BuocD, CamXuc, ChuD, IcO, LoiD, ManD, MatMangD, NutD, O6, PillD, TheD, TieuD, useDemNguoc } from "@/lib/ui-diu";
+import { BanPhim, BuocD, CamXuc, ChoD, ChonD, ChuD, IcO, LoiD, ManD, MatMangD, NutD, O6, PillD, TheD, TieuD, useDemNguoc } from "@/lib/ui-diu";
 import { RobChao } from "@/lib/man-con";
+import { useTre } from "@/lib/ui-tre";
+import { Khien, coKhien, nhipKhien, xinQuyenThongBao } from "@/lib/khien-app";
+import { cauXacNhan, xinQuyenGhep } from "@/lib/khien-tre";
 
 type Buoc = "chao" | "chua" | "nhap" | "qr" | LoiGhep | "chung" | "quyen" | "quyen_chua" | "chon_be";
 type BeChon = { id: string; ten: string; avatar?: string };
@@ -22,7 +25,14 @@ type GuiGhep = { ma?: string; goi?: string; con?: string };
 const MA_PHUT = 10;
 
 export default function Ghep() {
-  const p = useLocalSearchParams<{ buoc?: string }>();
+  const { san } = useTre();
+  // link sâu lúc mở app nguội: chờ nạp token máy rồi mới chọn bước (đã ghép ⇒ bước quyền, chưa ⇒ chào)
+  if (!san) return <ManD><ChoD tai={() => {}} /></ManD>;
+  return <GhepMan />;
+}
+
+function GhepMan() {
+  const p = useLocalSearchParams<{ buoc?: string; tu?: string }>();
   const [buoc, setBuoc] = useState<Buoc>(may.co() ? (p.buoc === "quyen_chua" ? "quyen_chua" : "quyen") : "chao");
   const [ma, setMa] = useState("");
   const [conLan, setConLan] = useState(GHEP_THU_TOI_DA);
@@ -164,7 +174,7 @@ export default function Ghep() {
 
     case "quyen":
     case "quyen_chua":
-      return <Quyen chua={buoc === "quyen_chua"} dungChung={dungChung} tenMay={tenMay} xong={() => router.replace("/tre/chon-ten")} chua_={() => setBuoc("quyen_chua")} lai={() => setBuoc("quyen")} />;
+      return <Quyen chua={buoc === "quyen_chua"} dungChung={dungChung} tenMay={tenMay} xong={() => (p.tu === "nha" && router.canGoBack() ? router.back() : router.replace("/tre/chon-ten"))} chua_={() => setBuoc("quyen_chua")} lai={() => setBuoc("quyen")} daVao={p.tu === "nha"} />;
   }
 }
 
@@ -175,40 +185,76 @@ const Dong = ({ ic, a, b }: { ic: Parameters<typeof IcO>[0]["ic"]; a: string; b:
   </View>
 );
 
-/** Cho AiiGrow giữ giờ chơi (cdt-quyen / them-b3prchz2) + «Chưa cho phép» (them-cz5mw9ha). iPhone = Thời gian sử dụng (Apple ID Ba Mẹ);
- *  Android = «Truy cập dữ liệu sử dụng» (app AiiGrow Con bật — mở Cài đặt đúng mục); web (khung Kid) không cần ⇒ đi tiếp. */
-function Quyen({ chua, dungChung, tenMay, xong, chua_, lai }: { chua: boolean; dungChung: boolean; tenMay: string | null; xong: () => void; chua_: () => void; lai: () => void }) {
+/** iPhone / iPad bản bật khiên (#1071, AIIGROW_KHIEN=1): bước quyền xin thật FamilyControls qua module native. */
+const khienIos = Platform.OS === "ios" && coKhien;
+type AppleId = "con" | "khac";
+
+/** Cho AiiGrow giữ giờ chơi (cdt-quyen / them-b3prchz2) + «Chưa cho phép» (them-cz5mw9ha). iPhone = Thời gian sử dụng;
+ *  Android = «Truy cập dữ liệu sử dụng» (app AiiGrow Con bật — mở Cài đặt đúng mục); web (khung Kid) không cần ⇒ đi tiếp.
+ *  #1071 iPhone bản bật khiên: hỏi «Máy đăng nhập Apple ID của ai?» (như agent-ios ManCai) — Apple ID của con trong Chia sẻ trong gia đình ⇒
+ *  `.child` (Ba Mẹ xác nhận bằng Apple ID của Ba Mẹ); khác / không rõ (mặc định) ⇒ `.individual` (xác nhận bằng Face ID / mật mã máy này).
+ *  Được ⇒ đồng bộ ngay rồi vào máy; từ chối ⇒ «Chưa cho phép» kèm lý do; máy ảo / không hỗ trợ ⇒ câu giải thích, vẫn đi tiếp được. */
+function Quyen({ chua, dungChung, tenMay, xong, chua_: chuaGoc, lai: laiGoc, daVao }: { chua: boolean; dungChung: boolean; tenMay: string | null; xong: () => void; chua_: () => void; lai: () => void; daVao?: boolean }) {
   const ios = Platform.OS === "ios";
   const tenQuyen = ios ? "Thời gian sử dụng" : "Truy cập dữ liệu sử dụng";
   const cuaAi = ios ? "Của Apple" : "Của Android";
-  const choPhep = () => {
-    if (Platform.OS === "android") Linking.sendIntent("android.settings.USAGE_ACCESS_SETTINGS").catch(() => {}).finally(xong);
-    else xong();
+  const [appleId, setAppleId] = useState<AppleId>("khac");
+  const [dang, setDang] = useState(false);
+  const [lyDo, setLyDo] = useState<string | null>(null);
+  const [khongHoTro, setKhongHoTro] = useState<string | null>(null);
+  const conTrongGiaDinh = appleId === "con";
+  const chua_ = () => { setLyDo(null); chuaGoc(); };       // Ba Mẹ tự bấm «không cho phép» ⇒ không giữ lý do lỗi lần trước
+  const lai = () => { setLyDo(null); laiGoc(); };
+  const choPhep = async () => {
+    if (Platform.OS === "android") { Linking.sendIntent("android.settings.USAGE_ACCESS_SETTINGS").catch(() => {}).finally(xong); return; }
+    if (!khienIos) { xong(); return; }
+    if (dang) return;
+    setDang(true); setLyDo(null); setKhongHoTro(null);
+    const r = await xinQuyenGhep(Khien, conTrongGiaDinh);
+    setDang(false);
+    if (r.kq === "duoc") {
+      void nhipKhien.dongBo("bat");
+      void xinQuyenThongBao();
+      xong();
+    } else if (r.kq === "khong_ho_tro") setKhongHoTro(r.cau ?? "");
+    else { chuaGoc(); setLyDo(r.cau ?? null); }
   };
   if (chua) {
     return (
-      <ManD day={<NutD chu="Nhờ Ba Mẹ cho phép lại" bam={lai} />}>
-        <CamXuc lv="trong-loi" co={120} tieu="Chưa giữ được giờ chơi" phu={`Ba Mẹ bấm «Không cho phép» nên AiiGrow chưa đếm giờ.`} />
+      <ManD day={khienIos ? <><NutD chu="Nhờ Ba Mẹ cho phép lại" bam={lai} /><NutD chu="Để sau" loai="chu" bam={xong} /></> : <NutD chu="Nhờ Ba Mẹ cho phép lại" bam={lai} />}>
+        <CamXuc lv="trong-loi" co={120} tieu="Chưa giữ được giờ chơi" phu={khienIos && lyDo ? lyDo : `Ba Mẹ bấm «Không cho phép» nên AiiGrow chưa đếm giờ.`} />
         <View style={{ alignSelf: "center" }}><PillD chu="Chưa cho phép" loai="loi" /></View>
         <TheD style={{ gap: 14 }}>
           <BuocD n={1} tieu="Bấm nút bên dưới" phu={`Máy hỏi lại ${tenQuyen}`} />
-          <BuocD n={2} tieu={ios ? "Ba Mẹ nhập Apple ID" : "Ba Mẹ bật cho AiiGrow Con"} phu="Ba Mẹ tự gõ, con không cần" />
+          <BuocD n={2} tieu={!ios ? "Ba Mẹ bật cho AiiGrow Con" : khienIos && !conTrongGiaDinh ? "Ba Mẹ xác nhận bằng Face ID / mật mã" : "Ba Mẹ nhập Apple ID"} phu={khienIos ? "Ba Mẹ tự làm, con không cần" : "Ba Mẹ tự gõ, con không cần"} />
           <BuocD n={3} tieu="Chọn «Cho phép»" phu="Xong là vào màn chính" cuoi />
         </TheD>
       </ManD>
     );
   }
   return (
-    <ManD day={<><NutD chu="Cho phép giữ giờ chơi" bam={choPhep} /><NutD chu="Ba Mẹ không cho phép" loai="chu" bam={chua_} /></>}>
+    <ManD day={<>
+      {khongHoTro !== null ? <NutD chu="Tiếp tục" bam={xong} /> : <NutD chu="Cho phép giữ giờ chơi" bam={choPhep} dangChay={dang} />}
+      {khongHoTro === null ? <NutD chu="Ba Mẹ không cho phép" loai="chu" bam={chua_} /> : null}
+    </>}>
       <View style={{ alignSelf: "flex-start" }}><PillD chu="Đã ghép" loai="xanh" ic="tick" /></View>
       <TieuD chu={dungChung ? "Máy dùng chung" : tenMay ? `Điện thoại của ${tenMay}` : "Máy đã ghép"} />
       <ChuD co={15} mau={D.chu2}>Còn 1 bước: cho AiiGrow giữ giờ chơi.</ChuD>
       <TheD style={{ gap: 14 }}>
         <Dong ic="dongho" a={tenQuyen} b={`${cuaAi} · ${dungChung ? "đếm giờ riêng từng bé" : "để đếm giờ chơi"}`} />
-        <Dong ic="khien" a="Ba Mẹ xác nhận" b={ios ? "Bằng Apple ID của Ba Mẹ" : "Ba Mẹ bật trong Cài đặt"} />
+        <Dong ic="khien" a="Ba Mẹ xác nhận" b={khienIos ? cauXacNhan(conTrongGiaDinh) : ios ? "Bằng Apple ID của Ba Mẹ" : "Ba Mẹ bật trong Cài đặt"} />
         <Dong ic="mat" a="Không đọc tin nhắn, ảnh" b="Chỉ đếm giờ và app" />
       </TheD>
-      <ChuD kieu="rat" co={14} mau={D.xanhD}>{tenMay && !dungChung ? `Xong thì ${tenMay} chạm tên + nhập PIN để vào máy.` : "Xong thì con chạm tên + nhập PIN để vào máy."}</ChuD>
+      {khienIos ? (
+        <View style={{ gap: 8 }}>
+          <ChuD kieu="den" co={15}>Máy này đăng nhập Apple ID của ai?</ChuD>
+          <ChonD nhan="Máy này đăng nhập Apple ID của ai?" gia={appleId} doi={setAppleId}
+            ds={[{ gia: "khac" as AppleId, chu: "Khác / không rõ" }, { gia: "con" as AppleId, chu: "Apple ID của con" }]} />
+          <ChuD co={13.5} mau={D.chu2}>«Apple ID của con»: con có Apple ID riêng trong Chia sẻ trong gia đình của Ba Mẹ. Không rõ thì để «Khác».</ChuD>
+        </View>
+      ) : null}
+      {khongHoTro ? <ChuD kieu="rat" co={14} mau={D.chu2}>{khongHoTro}</ChuD> : null}
+      {daVao ? null : <ChuD kieu="rat" co={14} mau={D.xanhD}>{tenMay && !dungChung ? `Xong thì ${tenMay} chạm tên + nhập PIN để vào máy.` : "Xong thì con chạm tên + nhập PIN để vào máy."}</ChuD>}
     </ManD>
   );
 }

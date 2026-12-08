@@ -14,8 +14,11 @@ import { may, type HoSoMay } from "@/lib/api-tre";
 import { useTre } from "@/lib/ui-tre";
 import { BONG_D, D, FD } from "@/lib/diu";
 import { Icon3D } from "@/lib/ui";
-import { BanPhim, ChonD, ChuD, LoiD, ManD, NutD, O6, PillD, TamTruot, TheD, TieuD, VongD, mmss, useDemNguoc } from "@/lib/ui-diu";
+import { BanPhim, ChonD, ChuD, DongD, LoiD, ManD, NutD, O6, PillD, TamTruot, TheD, TieuD, VongD, mmss, useDemNguoc } from "@/lib/ui-diu";
 import { PHUT_BA_ME_TOI_DA, phutBaMe } from "@/lib/ma-ba-me";
+import { Khien, coKhien, nhipKhien } from "@/lib/khien-app";
+import { CAU_KHONG_HO_TRO } from "@/lib/khien-tre";
+import type { NhanChon } from "../../../modules/aiigrow-khien";
 
 const APP_MO: [Parameters<typeof Icon3D>[0]["ten"], string][] = [
   ["dt", "Điện thoại"], ["tin", "Tin nhắn"], ["camera", "Máy ảnh"], ["web", "Trình duyệt"], ["lich", "Lịch"], ["game", "Trò chơi"], ["sach", "Sách"], ["banhrang", "Cài đặt"],
@@ -47,9 +50,10 @@ export default function BaMe() {
     try { await may.goi("khoa-lai", {}); }
     catch (e) { setDang(false); setLoi(e instanceof LoiApi ? `Chưa kết thúc được: ${e.message}` : "Chưa kết thúc được — thử lại nhé."); return; }   // máy chủ còn giữ «Ba Mẹ dùng» ⇒ đừng giả vờ đã khoá
     setDang(false);
+    void nhipKhien.dongBo("tay");          // #1071: khiên iOS khoá lại ngay, không đợi nhịp 3 phút
     router.replace("/tre/chon-ten");
   };
-  useEffect(() => { if (den && con === 0) router.replace("/tre/chon-ten"); }, [den, con]);   // «Đến khi kết thúc»: trần 24 giờ của máy chủ
+  useEffect(() => { if (den && con === 0) { void nhipKhien.dongBo("tay"); router.replace("/tre/chon-ten"); } }, [den, con]);   // «Đến khi kết thúc»: trần 24 giờ của máy chủ
 
   const dangGui = useRef(false);
   const gui = async (lam: () => Promise<void>, loiMacDinh: string, veLai = false) => {
@@ -65,12 +69,13 @@ export default function BaMe() {
     } finally { dangGui.current = false; setDang(false); }
   };
   // máy tính: mã đúng ⇒ đăng xuất phiên Con (máy chủ làm trong cùng lời gọi) ⇒ xoá phiên Con trên máy + về chọn tên
-  const dangXuat = () => gui(async () => { await may.goi("ba-me-dang-xuat", { ma }); setMa(""); await ra({ daRoiMay: true }); }, "Chưa đăng xuất được — thử lại nhé.");
+  const dangXuat = () => gui(async () => { await may.goi("ba-me-dang-xuat", { ma }); setMa(""); void nhipKhien.dongBo("tay"); await ra({ daRoiMay: true }); }, "Chưa đăng xuất được — thử lại nhé.");
   const xacThuc = () => gui(async () => { const r = await may.goi<{ ve: string }>("ba-me-xac-thuc", { ma }); setMa(""); setVe(r.ve); }, "Chưa kiểm được mã — thử lại nhé.", true);
   const soPhut = phutBaMe(phut);
   const moChoBaMe = () => gui(async () => {
     const r = await may.goi<{ baMeDung?: { den: string }; denKhiKetThuc?: boolean }>("ba-me-mo", { ve, phut: cach === "het" ? null : soPhut });
     setVe(null);
+    void nhipKhien.dongBo("tay");          // #1071: khiên iOS gỡ ngay cho Ba Mẹ dùng
     const d = r.baMeDung?.den ? Date.parse(r.baMeDung.den) : NaN;
     setVoHan(!!r.denKhiKetThuc);
     setDen(Number.isFinite(d) ? d : Date.now() + (soPhut ?? 60) * 60_000);
@@ -101,6 +106,7 @@ export default function BaMe() {
           ))}
         </TheD>
         <ChuD kieu="rat" co={15} mau={D.xanhD} giua>{voHan ? "Máy mở cho Ba Mẹ đến khi kết thúc phiên" : "Máy mở hết cho Ba Mẹ"}</ChuD>
+        {coKhien ? <ChonAppMay /> : null}
       </ManD>
     );
   }
@@ -165,5 +171,33 @@ export default function BaMe() {
         ? "Mã đúng: Ba Mẹ chọn mở máy cho Ba Mẹ hoặc đăng xuất và gỡ máy."
         : "Mã đúng: kết thúc phiên đang dùng ngay. Máy về màn chọn người dùng."}</ChuD>
     </ManD>
+  );
+}
+
+/** #1071 iPhone bản bật khiên: Ba Mẹ (đã nhập mã) chọn app trên máy này cho hai nhóm — bảng chọn của Apple (FamilyActivityPicker), máy chủ chỉ
+ *  biết số lượng. Chữ theo ios-khien/HeThong/LuaChon.swift (NhanApp.ten / moTa). Chọn xong ⇒ đồng bộ để khiên theo danh sách mới. */
+const NHOM_APP: { nhan: NhanChon; ten: string; moTa: string }[] = [
+  { nhan: "giaiTri", ten: "Tính phút", moTa: "YouTube, phim, game: 1 sao = 1 phút, hết sao thì dừng." },
+  { nhan: "hoc", ten: "Không tính phút", moTa: "App học: vào thoải mái, không trừ sao." },
+];
+function ChonAppMay() {
+  const [so, setSo] = useState(() => Khien.soApp());
+  const [dang, setDang] = useState<NhanChon | null>(null);
+  const quyen = Khien.trangThaiQuyen();
+  const coQuyen = quyen === "duoc";
+  const chon = async (n: NhanChon) => {
+    if (dang) return;
+    setDang(n);
+    try {
+      if (await Khien.moChonApp(n)) { setSo(Khien.soApp()); void nhipKhien.dongBo("tay"); }
+    } finally { setDang(null); }
+  };
+  return (
+    <TheD style={{ gap: 10 }}>
+      <ChuD kieu="den" co={16}>App trên máy này</ChuD>
+      {coQuyen ? NHOM_APP.map((x) => (
+        <DongD key={x.nhan} ic={x.nhan === "hoc" ? "sach" : "game"} tieu={`${x.ten} · ${so[x.nhan]} app`} phu={x.moTa} bam={() => chon(x.nhan)} />
+        )) : quyen === "khong_ho_tro" ? <ChuD co={14} mau={D.chu2}>{CAU_KHONG_HO_TRO}</ChuD> : <ChuD co={14} mau={D.chu2}>Cần cho phép Thời gian sử dụng trước (màn chính của con › «AiiGrow chưa giữ được giờ chơi»).</ChuD>}
+    </TheD>
   );
 }

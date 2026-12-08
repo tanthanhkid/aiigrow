@@ -22,10 +22,18 @@ const ghiKho = (k: string, v: string | null) =>
     : v === null ? SecureStore.deleteItemAsync(k) : SecureStore.setItemAsync(k, v);
 
 let tokenMay: string | null = null;
+// #1071: phần khoá máy iOS (khien-app.ts) nghe token máy — ghép / nạp lúc mở app (bản cũ chưa có token native) ⇒ datMay(token);
+// huỷ ghép (401 token_sai, máy bị gỡ) ⇒ datMay(null) gỡ khiên. Nạp ra trống (đọc SecureStore lỗi) KHÔNG báo — không gỡ khiên vì lỗi đọc.
+const ngheToken = new Set<(t: string | null) => void>();
+const baoToken = (t: string | null) => ngheToken.forEach((f) => { try { f(t); } catch { /* bên nghe lỗi không chặn ghép */ } });
 export const may = {
-  nap: async () => (tokenMay = await docKho(KHOA_MAY)),
-  dat: async (t: string | null) => { tokenMay = t; await ghiKho(KHOA_MAY, t); },
+  nap: async () => { tokenMay = await docKho(KHOA_MAY); if (tokenMay) baoToken(tokenMay); return tokenMay; },
+  /** `chiMay`: chỉ xoá token JS (máy chủ trả 401) — khiên native tự quên token sau 401 nhưng GIỮ kế hoạch + app Ba Mẹ chọn tới khi ghép lại. */
+  dat: async (t: string | null, o?: { chiMay?: boolean }) => { tokenMay = t; try { await ghiKho(KHOA_MAY, t); } finally { if (!o?.chiMay) baoToken(t); } },
   co: () => !!tokenMay,
+  lay: () => tokenMay,
+  /** Nghe token máy đổi (dat) / nạp được (nap). Trả hàm gỡ. */
+  nghe: (f: (t: string | null) => void) => { ngheToken.add(f); return () => { ngheToken.delete(f); }; },
   async goi<T = any>(duong: string, body: unknown = {}): Promise<T> {
     let r: Response;
     try {
@@ -37,7 +45,7 @@ export const may = {
       throw new LoiApi("mat_mang", "Mất kết nối mạng — kiểm tra Wi‑Fi rồi thử lại nhé.", 0);
     }
     const j = await r.json().catch(() => ({}));
-    if (r.status === 401 && j.error === "token_sai") await may.dat(null);
+    if (r.status === 401 && j.error === "token_sai") await may.dat(null, { chiMay: true });
     if (!r.ok) throw new LoiApi(j.error ?? "loi", j.message ?? cauLoiMa(r.status, true), r.status, j);
     return j as T;
   },

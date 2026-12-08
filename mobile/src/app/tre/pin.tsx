@@ -15,6 +15,8 @@ import { AvtD, BanPhim, BuocD, Cham4, ChoD, ChuD, LoiD, ManD, NutD, PillD, TheD,
 
 export default function Pin() {
   const p = useLocalSearchParams<{ con?: string; i?: string }>();
+  const { san } = useTre();
+  if (!san) return <ManD><ChoD tai={() => {}} /></ManD>;      // chờ nạp token máy (link sâu lúc mở app nguội)
   if (!p.con || !may.co()) return <Redirect href="/tre/chon-ten" />;
   return <NhapPin con={p.con} i={Number(p.i) || 0} />;
 }
