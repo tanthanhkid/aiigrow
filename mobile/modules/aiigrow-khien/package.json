@@ -1,0 +1,7 @@
+{
+  "name": "aiigrow-khien",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Module native Screen Time của app AiiGrow (iOS) — nguồn Swift ở mobile/ios-khien",
+  "main": "index.ts"
+}
