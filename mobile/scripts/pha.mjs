@@ -3175,7 +3175,7 @@ await kichBan("#996 Web Ba Mẹ: Thêm app báo rõ + app vừa thêm biến kh�
 });
 
 await kichBan("#1076 Máy Con: Ba Mẹ đăng nhập trên máy đã ghép chỉ là phiên tạm — có «Về chế độ Con»; mở lại app ⇒ về /tre, bỏ phiên Ba Mẹ (đăng xuất trên máy chủ)", async () => {
-  kb["POST device/ho-so"] = { con: [{ id: "c1", ten: KEN, avatar: "cam", coPin: true }], tenMay: "iPad của Bảo Anh" };
+  kb["POST /api/device/ho-so"] = { con: [{ id: "c1", ten: KEN, avatar: "cam", coPin: true }], tenMay: "iPad của Bảo Anh" };
   const duong = async (cho) => { let d = ""; for (let t = 0; t < 8000; t += 250) { d = String(await js("location.pathname")); if (cho(d)) break; await sleep(250); } return d; };
   // máy đã ghép (token máy) ⇒ Ba Mẹ đăng nhập app Ba Mẹ từ màn chọn tên
   const dangNhap = async () => {
