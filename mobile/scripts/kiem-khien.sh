@@ -3,6 +3,7 @@
 #   - ios/AiiGrow.xcodeproj có 3 target extension (AiiGrowMonitor, AiiGrowShieldConfig, AiiGrowShieldAction) đúng bundle id
 #   - 4 file .entitlements (app + 3 extension) có com.apple.developer.family-controls + app group group.vn.aiilab.aiigrow
 #   - Info.plist app có BGTask vn.aiilab.aiigrow.nhip, UIBackgroundModes fetch, AiiGrowAppGroup
+#   - module native aiigrow-khien (#1070): Podfile không loại module, Podfile.lock (sau pod install) có pod AiigrowKhien
 #   - (tuỳ chọn) kiem-khien.sh <đường/AiiGrow.app>: .app đã build có PlugIns/ chứa đủ 3 .appex
 # Dùng: bash mobile/scripts/kiem-khien.sh [AiiGrow.app]   (chạy ở đâu cũng được). Thoát ≠ 0 nếu thiếu.
 set -uo pipefail
@@ -37,6 +38,14 @@ IP="$IOS/AiiGrow/Info.plist"
 pb "$IP" BGTaskSchedulerPermittedIdentifiers | grep -qx " *vn.aiilab.aiigrow.nhip" && ok "BGTask vn.aiilab.aiigrow.nhip" || sai "thiếu BGTask"
 pb "$IP" UIBackgroundModes | grep -qx " *fetch" && ok "UIBackgroundModes fetch" || sai "thiếu UIBackgroundModes fetch"
 [ "$(pb "$IP" AiiGrowAppGroup)" = "$GROUP" ] && ok "AiiGrowAppGroup" || sai "thiếu AiiGrowAppGroup"
+
+echo "== module native aiigrow-khien"
+grep -q "exclude: \['aiigrow-khien'\]" "$IOS/Podfile" && sai "Podfile loại aiigrow-khien (prebuild thiếu AIIGROW_KHIEN=1?)" || ok "Podfile không loại module"
+if [ -f "$IOS/Podfile.lock" ]; then
+  grep -q "AiigrowKhien (from .*ios-khien" "$IOS/Podfile.lock" && ok "pod AiigrowKhien (ios-khien)" || sai "Podfile.lock chưa có pod AiigrowKhien"
+else
+  echo "  bỏ   Podfile.lock chưa có (chưa pod install)"
+fi
 
 if [ $# -gt 0 ]; then
   echo "== sản phẩm $1"

@@ -1,0 +1,8 @@
+{
+  "platforms": ["apple"],
+  "apple": {
+    "podspecPath": "../../ios-khien/AiigrowKhien.podspec",
+    "modules": ["AiigrowKhienModule"],
+    "appDelegateSubscribers": ["AiigrowKhienAppDelegate"]
+  }
+}

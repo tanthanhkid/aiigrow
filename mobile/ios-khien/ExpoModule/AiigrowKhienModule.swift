@@ -1,0 +1,145 @@
+// Module native Expo `aiigrow-khien` (#1070) — vỏ JS cho phần Screen Time dùng chung với 3 extension (ConCore + HeThong biên dịch
+// chung nguồn trong pod này, xem AiigrowKhien.podspec). Hợp đồng JS: mobile/modules/aiigrow-khien/index.ts.
+// Chỉ link khi prebuild với AIIGROW_KHIEN=1 (plugins/with-aiigrow-khien.js); tắt thì JS nhận giá trị trung tính.
+import ExpoModulesCore
+import FamilyControls
+import SwiftUI
+import UIKit
+#if canImport(ConCore)
+import ConCore
+#endif
+
+public final class AiigrowKhienModule: Module {
+  public func definition() -> ModuleDefinition {
+    Name("AiigrowKhien")
+
+    Function("trangThaiQuyen") { () -> String in
+      KhienApp.quyenLucNay()
+    }
+
+    // { quyen, loi? } — JS bọc thành Promise<Quyen>; lỗi (Con huỷ, máy không trong gia đình…) ⇒ "tu_choi" + mã lỗi, không crash
+    AsyncFunction("xinQuyen") { (conTrongGiaDinh: Bool) async -> [String: Any] in
+      if KhienApp.laGiaLap { return ["quyen": "khong_ho_tro"] }
+      do {
+        try await UyQuyenThat().xin(conTrongGiaDinh: conTrongGiaDinh)
+        return ["quyen": KhienApp.quyenLucNay()]
+      } catch {
+        return ["quyen": "tu_choi", "loi": String(describing: error)]
+      }
+    }
+
+    AsyncFunction("datMay") { (token: String?, mayChu: String) in
+      KhienApp.vo().datMay(token: token, mayChu: mayChu)
+      KhienNen.lenLich()
+    }
+
+    AsyncFunction("dongBo") { (nguon: String) async -> [String: Any] in
+      await KhienApp.vo().dongBo(nguon: nguon).tuDien
+    }
+
+    Function("apLai") {
+      ApLai.lucNay()
+    }
+
+    Function("soApp") { () -> [String: Int] in
+      KhienApp.vo().soApp()
+    }
+
+    AsyncFunction("moChonApp") { (nhan: String, promise: Promise) in
+      guard let n = NhanApp(rawValue: nhan), NhanApp.dangDung.contains(n) else {
+        promise.reject("ERR_NHAN", "Nhãn không hợp lệ: \(nhan)")
+        return
+      }
+      guard !KhienApp.laGiaLap, let tren = self.appContext?.utilities?.currentViewController() else {
+        promise.resolve(false)
+        return
+      }
+      let chon = LuaChonApp()
+      var daXong = false
+      weak var manRef: UIViewController?
+      let man = UIHostingController(rootView: ManChonApp(ban: chon.doc(n), tieuDe: n.ten, moTa: n.moTa) { kq in
+        guard !daXong else { return }
+        daXong = true
+        if let kq {
+          chon.luu(kq, n)
+          KhienApp.sauKhiChon()
+        }
+        manRef?.dismiss(animated: true)
+        promise.resolve(kq != nil)
+      })
+      manRef = man
+      man.isModalInPresentation = true     // chỉ đóng bằng Huỷ / Xong ⇒ promise luôn có kết quả
+      tren.present(man, animated: true)
+    }.runOnQueue(.main)
+
+    // { luc, loai? } | null — đọc rồi xoá
+    Function("layXinTuManChan") { () -> [String: Any]? in
+      guard let x = KhienApp.vo().layXinTuManChan() else { return nil }
+      var d: [String: Any] = ["luc": NgayISO.viet(x.luc)]
+      if let l = x.loai { d["loai"] = l }
+      return d
+    }
+  }
+}
+
+/// Bảng chọn app của Ba Mẹ (FamilyActivityPicker) cho một nhãn.
+struct ManChonApp: View {
+  @State var chon: FamilyActivitySelection
+  let tieuDe: String
+  let moTa: String
+  let xong: (FamilyActivitySelection?) -> Void
+
+  init(ban: FamilyActivitySelection, tieuDe: String, moTa: String, xong: @escaping (FamilyActivitySelection?) -> Void) {
+    _chon = State(initialValue: ban); self.tieuDe = tieuDe; self.moTa = moTa; self.xong = xong
+  }
+
+  var body: some View {
+    NavigationView {
+      VStack(spacing: 0) {
+        Text(moTa).font(.footnote).foregroundColor(.secondary).padding(.horizontal, 16).padding(.vertical, 8)
+        FamilyActivityPicker(selection: $chon)
+      }
+      .navigationTitle(tieuDe)
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) { Button("Huỷ") { xong(nil) } }
+        ToolbarItem(placement: .confirmationAction) { Button("Xong") { xong(chon) } }
+      }
+    }
+    .navigationViewStyle(.stack)
+  }
+}
+
+/// Dựng VoKhien bằng bản thật.
+enum KhienApp {
+  static var laGiaLap: Bool {
+    #if targetEnvironment(simulator)
+    return true
+    #else
+    return false
+    #endif
+  }
+
+  static func quyenLucNay() -> String { laGiaLap ? "khong_ho_tro" : VoKhien.quyenTu(UyQuyenThat().trangThai) }
+
+  static func vo() -> VoKhien {
+    let chon = LuaChonApp()
+    let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+    return VoKhien(kho: KhoUserDefaults(), khien: KhienThat(chon: chon), lich: LichThat(chon: chon), uyQuyen: UyQuyenThat(), chon: chon,
+                   token: TokenKeychain(), phienBan: VoKhien.phienBanApp(version),
+                   docBiMatOffline: { KhoBiMat.docBiMatOffline() }, luuBiMatOffline: { KhoBiMat.ghiBiMatOffline($0) },
+                   khoCho: KhoKeychain())
+  }
+
+  /// Chọn lại app ⇒ sự kiện ngưỡng phút của lịch theo app Giải trí mới, khiên tính lại ngay.
+  static func sauKhiChon() {
+    let kho = KhoUserDefaults()
+    if let kh = kho.doc(KeHoach.self, Khoa.keHoach) { try? LichThat().theoDoi(kh.lich) }
+    ApLai.lucNay(kho: kho)
+  }
+}
+
+final class TokenKeychain: KhoToken {
+  func doc() -> String? { KhoBiMat.doc() }
+  func ghi(_ token: String?) { KhoBiMat.ghi(token) }
+}

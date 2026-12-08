@@ -13,7 +13,7 @@
 // do Apple duyệt cho 4 bundle id — bật lúc này thì archive TestFlight hỏng. Build Development (Xcode, ký Automatic) thì bật được.
 const fs = require("fs");
 const path = require("path");
-const { withEntitlementsPlist, withInfoPlist, withXcodeProject } = require("expo/config-plugins");
+const { withEntitlementsPlist, withInfoPlist, withPodfile, withXcodeProject } = require("expo/config-plugins");
 
 const APP_GROUP = "group.vn.aiilab.aiigrow";
 const KEYCHAIN = "vn.aiilab.aiigrow.khien";
@@ -40,6 +40,16 @@ const EXTENSIONS = (NGUON) => [
 ];
 
 const batKhien = () => process.env.AIIGROW_KHIEN === "1";
+const MODULE = "aiigrow-khien"; // module native mobile/modules/aiigrow-khien (#1070), pod AiigrowKhien = ios-khien/AiigrowKhien.podspec
+
+/** Khiên TẮT ⇒ loại module native khỏi autolinking iOS (pod không link, bản TestFlight không có mã FamilyControls; JS nhận giá trị
+ *  trung tính). Gọi lại trên Podfile đã sửa ⇒ không đổi. */
+function loaiModuleKhoiPodfile(podfile) {
+  if (podfile.includes(`'${MODULE}'`)) return podfile;
+  const moi = podfile.replace(/^(\s*)use_expo_modules!\s*$/m, `$1use_expo_modules!(exclude: ['${MODULE}'])`);
+  if (moi === podfile) throw new Error("with-aiigrow-khien: không thấy dòng `use_expo_modules!` trong Podfile để loại module khiên");
+  return moi;
+}
 const them = (mang, ...gt) => [...new Set([...(Array.isArray(mang) ? mang : []), ...gt])];
 const q = (s) => `"${String(s).replace(/"/g, '\\"')}"`;
 const boNgoac = (s) => (typeof s === "string" ? s.replace(/^"(.*)"$/, "$1") : s);
@@ -188,7 +198,12 @@ function themExtensions(proj, { version, buildNumber, nguon: NGUON }) {
 }
 
 const withAiiGrowKhien = (config) => {
-  if (!batKhien()) return config;
+  if (!batKhien()) {
+    return withPodfile(config, (c) => {
+      c.modResults.contents = loaiModuleKhoiPodfile(c.modResults.contents);
+      return c;
+    });
+  }
 
   config = withEntitlementsPlist(config, (c) => {
     c.modResults["com.apple.developer.family-controls"] = true;
@@ -217,3 +232,4 @@ const withAiiGrowKhien = (config) => {
 module.exports = withAiiGrowKhien;
 module.exports.themExtensions = themExtensions;
 module.exports.EXTENSIONS = EXTENSIONS;
+module.exports.loaiModuleKhoiPodfile = loaiModuleKhoiPodfile;

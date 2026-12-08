@@ -45,12 +45,14 @@ public final class DongBo {
   let luuBiMatOffline: ((String) -> Void)?
   /// Kho hàng chờ có PIN (app: Keychain) — xem VaoMay.khoCho.
   public var khoCho: KhoGiaTri?
+  /// `phienBan` gửi trong nhip: agent-ios giữ `ios-0.2.0`; app AiiGrow (#1070) gửi `app-ios-<version>` để máy chủ phân biệt.
+  let phienBanGui: String
 
   public init(api: ApiClient, kho: KhoGiaTri, khien: HeThongKhien, lich: HeThongLich, uyQuyen: HeThongUyQuyen,
               chon: NguonLuaChon, xoaToken: @escaping () -> Void,
-              docBiMatOffline: (() -> String?)? = nil, luuBiMatOffline: ((String) -> Void)? = nil) {
+              docBiMatOffline: (() -> String?)? = nil, luuBiMatOffline: ((String) -> Void)? = nil, phienBan: String = DongBo.phienBan) {
     self.api = api; self.kho = kho; self.khien = khien; self.lich = lich; self.uyQuyen = uyQuyen; self.chon = chon; self.xoaToken = xoaToken
-    self.docBiMatOffline = docBiMatOffline; self.luuBiMatOffline = luuBiMatOffline
+    self.docBiMatOffline = docBiMatOffline; self.luuBiMatOffline = luuBiMatOffline; self.phienBanGui = phienBan
   }
 
   func nhipGui(now: Date, nguon: String) -> NhipGui {
@@ -62,7 +64,7 @@ public final class DongBo {
     let lan = kho.doc(Date.self, Khoa.lanDongBo)
     let sl = chon.dem()
     let uq = uyQuyen.trangThai
-    return NhipGui(phienBan: Self.phienBan, clientTime: NgayISO.viet(now), appQuanLyBat: uq == "approved",
+    return NhipGui(phienBan: phienBanGui, clientTime: NgayISO.viet(now), appQuanLyBat: uq == "approved",
                    thanhPhan: .init(quyenQuanLy: uq == "approved", monitor: kh != nil), nguon: nguon,
                    matKetNoiPhut: lan.map { max(0, Int(now.timeIntervalSince($0) / 60)) },
                    ios: .init(soAppHoc: sl.hoc, soAppGiaiTri: sl.giaiTri, soAppChan: sl.chan,
