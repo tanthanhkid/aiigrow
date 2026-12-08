@@ -53,7 +53,7 @@ const LOAI_CAN_NHOM: Partial<Record<Nhom, LoaiCan>> = { nhiem_vu: "viec", thanh_
 /** loại của một dòng cần trả lời. Lời xin: xin vay («Xin vay 20 sao», «Ken xin vay 15 sao») ⇒ «sao»; xin mở / dùng app, web, tệp ⇒ «app»; còn lại
  *  («Xin phép», «Xin thêm 15 phút», «Ken xin: đi chơi») ⇒ «xin». Dòng khác theo loại máy chủ / nhóm, không rõ ⇒ «máy & cảnh báo». */
 const loaiCan = (tieu: string, l: LoaiCan | undefined): LoaiCan =>
-  l !== "xin" ? l ?? "may" : /^(\S+ )?xin vay/i.test(tieu) ? "sao" : /^(\S+ )?xin (mở|dùng)\b/i.test(tieu) ? "app" : "xin";
+  l !== "xin" ? l ?? "may" : /(^|\s)xin vay/i.test(tieu) ? "sao" : /(^|\s)xin (mở|dùng)(\s|$)/i.test(tieu) ? "app" : "xin";   // không dùng \b: «ở» không phải chữ với \b
 
 const ngayCua = (s: string) => {
   const t = new Date(s), h = new Date();

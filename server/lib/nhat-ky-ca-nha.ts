@@ -41,9 +41,10 @@ export function moTaDoiGioChoi(ct: Record<string, unknown>): string {
 /** #1066: tên app trong nhật ký — tên tệp / mã gói («notepad.exe», «msedge.exe») ⇒ tên đẹp («Notepad», «Microsoft Edge»); tên Ba Mẹ gõ / tên miền giữ nguyên. */
 export const tenMucNk = (v: unknown): string => { const t = s(v).trim(); return t && (/\.exe$/i.test(t) || laMaGoi(t)) ? tenAppDep(t) : t; };
 const TEN_NEN: Record<string, string> = { windows: "Laptop", mac: "MacBook", ios: "iPad", android: "Điện thoại" };
-/** Tên máy hệ điều hành / hãng tự đặt — luôn CHỮ HOA: mẫu biết trước («DESKTOP-M01CK08», «LAPTOP-7Q2», «AIIGROW-CON», «WIN-…») hoặc mã máy dạng
- *  «SM-T225», «DELL-7490» (khúc HOA nối gạch, có số, ≥ 7 ký tự). Tên Ba Mẹ đặt («PC-2», «Laptop-Ken», «HP-PC») giữ nguyên. */
-const laTenMayKyThuat = (t: string) => /^(DESKTOP|LAPTOP|AIIGROW|WIN)-[A-Z0-9-]+$/.test(t) || (/^[A-Z0-9]+(-[A-Z0-9]+)+$/.test(t) && /\d/.test(t) && t.length >= 7);
+/** Tên máy hệ điều hành / hãng tự đặt: mẫu biết trước «DESKTOP-M01CK08», «LAPTOP-7Q2», «AIIGROW-CON», «WIN-…» (toàn HOA hoặc toàn thường — «desktop-abc12»
+ *  qua .local / DNS), mã máy Samsung «SM-T225». Tên Ba Mẹ đặt («PC-2», «PC-2024», «Laptop-Ken») giữ nguyên. */
+const laTenMayKyThuat = (t: string) => (/^(desktop|laptop|aiigrow|win)-[a-z0-9-]+$/i.test(t) && (t === t.toUpperCase() || t === t.toLowerCase()))
+  || /^SM-[A-Z]\d{3,}[A-Z0-9]*$/.test(t);
 /** #1066: tên máy trong nhật ký — tên Ba Mẹ đặt (tên hiện tại của máy, rồi tên lúc ghi); tên kỹ thuật ⇒ «Laptop của Bảo Anh». */
 export function tenMayNk(ten: unknown, nen?: string | null, tenCon?: string | null): string {
   const t = s(ten).trim().replace(/\.local$/i, "");
