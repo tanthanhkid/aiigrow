@@ -12,10 +12,7 @@ import { LoiNghiepVu } from "./loi.ts";
 import { dauNgayUtc, gioDiaPhuong, laCuoiTuan } from "./gio.ts";
 import type { Q } from "./db.ts";
 import { conGioiHanNgay } from "./quy-doi-sao.ts";
-
-/** Khoảng «Tự chọn» của ô số phút trên app Ba Mẹ (màn Lần đầu bm1-ob-gio v21 + Giờ chơi trong hồ sơ Con). */
-const GH_NGAY = { min: 10, max: 720 } as const;
-const GH_LUOT = { min: 5, max: 240 } as const;
+import { GH_LUOT, GH_NGAY } from "./khoang-gio-choi.ts";   // #1056: khoảng ô số phút — một nguồn với app
 
 export type CauHinhGioiHan = { ngayThuong: number; cuoiTuan: number; moiLuot: number };
 
@@ -53,8 +50,8 @@ export function cauHinhCua(cfg: Record<string, unknown> | null | undefined): Cau
 function kiemGioiHan(v: unknown, k: { min: number; max: number }, ten: string): number | undefined {
   if (v === undefined) return undefined;
   if (v === null || v === "" || v === 0 || v === "0") return 0;
-  const n = Math.round(Number(v));
-  if (!Number.isFinite(n) || n < k.min || n > k.max) throw new LoiNghiepVu("gioi_han_sai", `${ten}: từ ${k.min} đến ${k.max} phút (hoặc Không giới hạn)`);
+  const n = Number(v);   // #1056: 45.5 ⇒ lỗi rõ, không làm tròn lặng lẽ
+  if (!Number.isInteger(n) || n < k.min || n > k.max) throw new LoiNghiepVu("gioi_han_sai", `${ten}: từ ${k.min} đến ${k.max} phút (hoặc Không giới hạn)`);
   return n;
 }
 

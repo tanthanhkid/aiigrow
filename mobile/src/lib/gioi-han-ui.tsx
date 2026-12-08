@@ -6,7 +6,7 @@ import { Pressable, TextInput, View } from "react-native";
 import { BONG, KHOI } from "@/lib/clay";
 import { buocPhut, docPhut, GIOI_HAN_MD, KHOANG_LUOT, KHOANG_NGAY, LUOT_MD, quyRaTieng, type GioiHan } from "@/lib/gioi-han";
 import { Chu, F, IconNet, M } from "@/lib/ui";
-import { soNguyenGo } from "@/lib/so-nguyen";
+import { soCoDauGo } from "@/lib/so-nguyen";
 
 const XANH = M.chinhInk;
 
@@ -34,9 +34,9 @@ function DongPhut({ nhan, quy, chu, doi, nhanO, tru, cong, mo, loi }: { nhan: st
       <NutTron dau="−" nhan={`Bớt 15 phút · ${nhan}`} bam={tru} tat={mo} />
       <View style={{ width: 92, height: 48, borderRadius: 16, backgroundColor: M.the, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3,
         boxShadow: loi ? `0px 0px 0px 2.5px ${M.loi}, ${BONG.lom}` : dang ? `0px 0px 0px 2.5px ${M.chinh}, ${BONG.lom}` : `0px 0px 0px 2px ${M.vien}, ${BONG.lom}` }}>
-        <TextInput value={chu} onChangeText={doi} editable={!mo} keyboardType="number-pad" inputMode="numeric" maxLength={3} accessibilityLabel={nhanO} placeholder="…" placeholderTextColor={M.chu3}
+        <TextInput value={chu} onChangeText={doi} editable={!mo} keyboardType="number-pad" inputMode="numeric" maxLength={4} accessibilityLabel={nhanO} placeholder="…" placeholderTextColor={M.chu3}
           onFocus={() => setDang(true)} onBlur={() => setDang(false)} selectTextOnFocus
-          style={{ width: 40, textAlign: "center", fontFamily: F.rat, fontSize: 22, color: XANH, padding: 0, outlineStyle: "none" } as never} />
+          style={{ width: chu.length > 3 ? 54 : 40, textAlign: "center", fontFamily: F.rat, fontSize: chu.length > 3 ? 18 : 22, color: XANH, padding: 0, outlineStyle: "none" } as never} />
         <Chu kieu="dam7" co={12.5} mau={M.chu3}>phút</Chu>
       </View>
       <NutTron dau="+" nhan={`Thêm 15 phút · ${nhan}`} bam={cong} tat={mo} />
@@ -89,7 +89,7 @@ export function ChonGioiHan({ gt, doi }: { gt: GioiHan; doi: (g: GioiHan, loi: s
   // (bản cũ) hiện lỗi tại ô + sát nút ngay, không để «Lưu» báo «giữ nguyên»
   useEffect(() => { bao(cur.current.chu, cur.current.kn); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const dat = (c: typeof chu, kn: boolean) => { cur.current = { chu: c, kn }; setChu(c); setKhongNghi(kn); bao(c, kn); };
-  const go = (k: "nt" | "ct" | "l", s: string) => dat({ ...cur.current.chu, [k]: soNguyenGo(s) }, cur.current.kn);
+  const go = (k: "nt" | "ct" | "l", s: string) => dat({ ...cur.current.chu, [k]: soCoDauGo(s) }, cur.current.kn);
   const buoc = (k: "nt" | "ct" | "l", h: 1 | -1) => {
     const kh = k === "l" ? KHOANG_LUOT : KHOANG_NGAY;
     // ô đang dở «45.» (báo «Chỉ nhập số nguyên») vẫn bước từ phần nguyên 45, không nhảy về đầu khoảng

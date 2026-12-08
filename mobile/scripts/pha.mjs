@@ -2345,6 +2345,54 @@ await kichBan("#1052 Nút mờ nói lý do: Giờ chơi (khoảng + lỗi tại 
   xet(await doi("Số sao cần từ 1 đến 9.999 để cộng"), "ô số sao trống ⇒ nói cần số từ 1 đến 9.999");
 });
 
+await kichBan("#1056 Ô nhập số: số sao quà «-5» báo lỗi (không thành 5), giờ chơi mỗi ngày một khoảng 10–720 phút, «-60» / 999 báo rõ", async () => {
+  // 1. Quà Ba Mẹ tự điền › Tự chọn… › «-5»: ô giữ «-5», dòng đỏ dưới ô, «Thêm quà» mờ, không gửi máy chủ
+  await di("/vi/qua?con=c1&tab=nha");
+  await doi("Quà Ba Mẹ đã điền");
+  await go("Quà con muốn", "Quà thử số âm");
+  await sleep(200);
+  await bam("Tự chọn…");
+  await sleep(300);
+  await go("Số sao", "-5");
+  xet(await doi("Số sao phải lớn hơn 0"), "«-5» ⇒ báo lỗi ngay dưới ô");
+  xet(await js(`[...document.querySelectorAll("input")].find((e) => e.getAttribute("aria-label") === "Số sao")?.value`) === "-5", "ô giữ đúng «-5», không tự thành 5");
+  nhatKy.length = 0;
+  await bam("Thêm quà");
+  await sleep(500);
+  xet(!nhatKy.some((x) => x.d === "qua" && x.m === "POST"), "«-5» ⇒ nút Thêm quà mờ, không gửi máy chủ");
+  await go("Số sao", "0");
+  xet(await doi("Số sao phải lớn hơn 0"), "«0» ⇒ báo lỗi");
+  await go("Số sao", "25");
+  await sleep(300);
+  xet(!(await chu()).includes("Số sao phải lớn hơn 0"), "số hợp lệ ⇒ hết lỗi");
+  // 1b. Lần đầu › Thêm quà nhà › Tự chọn: «-5» / 1000 báo lỗi tại ô; ＋ không gửi số chip cũ
+  await di("/chao"); await js(`sessionStorage.setItem("aiigrow.thiet-lap", ${JSON.stringify(JSON.stringify({ conId: "c1", tenCon: "Bảo Anh", namSinh: 2017, mau: 0, daLuu: [{ id: "c1", ten: "Bảo Anh", mau: 0, namSinh: 2017 }] }))})`);
+  await goi("Page.navigate", { url: `${GOC}/thiet-lap/qua` });
+  await doi("Thêm quà nhà");
+  await go("Quà con muốn", "Quà thử số âm");
+  await sleep(200);
+  await bam("Tự chọn…");
+  await sleep(300);
+  await go("Số sao", "-5");
+  xet(await doi("Số sao phải lớn hơn 0"), "Lần đầu: «-5» ⇒ báo lỗi tại ô");
+  nhatKy.length = 0;
+  await js(`document.querySelector('[aria-label="Thêm quà nhà"]')?.click()`);
+  await sleep(500);
+  xet(!nhatKy.some((x) => x.d === "qua" && x.m === "POST"), "Lần đầu: «-5» ⇒ ＋ mờ, không gửi quà với số chip cũ");
+  await go("Số sao", "1000");
+  xet(await doi("Tối đa 999 sao"), "Lần đầu: 1000 ⇒ «Tối đa 999 sao», không kẹp lặng lẽ");
+  // 2. Giờ chơi mỗi ngày: khoảng ghi trên màn; 241 hợp lệ; «-60» / 999 báo khoảng sát nút
+  await di("/ho-so/c1/gio-choi");
+  xet(await doi("Mỗi ô từ 10 đến 720 phút"), "ghi khoảng «từ 10 đến 720 phút» trên màn");
+  for (const v of ["-60", "999"]) {
+    await go("Số phút ngày thường", v);
+    xet(await doi("Sửa để lưu · Thứ 2 – Thứ 6: từ 10 đến 720 phút"), `«${v}» ⇒ nói khoảng sát nút Lưu`);
+  }
+  await go("Số phút ngày thường", "241");
+  await sleep(300);
+  xet(!(await chu()).includes("Sửa để lưu"), "241 nằm trong khoảng ⇒ lưu được, không báo lỗi");
+});
+
 await kichBan("Lần đầu · Hồ sơ con (#306): PIN 4 số bắt buộc ở cả 3 nút; «+ Thêm con khác» trên, nút nổi dưới (Lưu & ghép máy cho <Con> / Xong, giao việc cho <Con đầu> trước)", async () => {
   const viTri = (a, b) => js(`(() => { const t = document.body.innerText; return [t.indexOf(${JSON.stringify(a)}), t.indexOf(${JSON.stringify(b)})]; })()`);
   await di("/thiet-lap/ten-con");

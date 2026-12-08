@@ -2,10 +2,11 @@
 // Giờ ô GIỮ dấu . , Ba Mẹ gõ (thấy đúng chữ mình gõ), còn docSoNguyen báo «Chỉ nhập số nguyên» và chặn nút Lưu / Chọn — không đổi giá trị ngầm.
 // «1.000» (dấu chấm, đúng 3 số sau — hàng nghìn kiểu Việt) vẫn hiểu là 1000; dấu phẩy là dấu thập phân ⇒ «2,500» báo lỗi.
 
-/** Chữ còn lại trong ô: chữ số và dấu . , (ký tự khác bỏ). */
+/** Chữ còn lại trong ô: chữ số và dấu . , (ký tự khác bỏ). Ô có thể bị gõ số âm (sao, phút) ⇒ dùng soCoDauGo, không dùng hàm này (#1056). */
 export const soNguyenGo = (t: string): string => t.replace(/[^\d.,]/g, "");
 /** #964: như soNguyenGo nhưng GIỮ dấu «-» đầu ô (Ba Mẹ gõ «-5» thấy đúng «-5» và được báo lỗi, không tự thành 5). */
-export const soCoDauGo = (t: string): string => t.replace(/[^\d.,-]/g, "").replace(/(?!^)-/g, "");
+// #1056: dấu trừ kiểu chữ («−» U+2212, «–» «—», «－» toàn khổ — bàn phím iOS / dán) cũng là dấu trừ, không bị bỏ thành số dương.
+export const soCoDauGo = (t: string): string => t.replace(/[\u2010-\u2015\u2212\uFE63\uFF0D]/g, "-").replace(/[^\d.,-]/g, "").replace(/(?!^)-/g, "");
 
 export const LOI_SO_NGUYEN = "Chỉ nhập số nguyên";
 const NGHIN = /^\d{1,3}(\.\d{3})+$/;

@@ -1,6 +1,7 @@
 // #302 mục 4 «Giờ chơi»: GIỚI HẠN TỐI ĐA mỗi ngày (ngày thường / T7–CN) + «Mỗi lượt tối đa» — chơi vẫn trả bằng sao (1 sao = 1 phút).
 // Hàm thuần (node --test) dùng chung cho màn Lần đầu (thiet-lap/gio) và «Giờ chơi» trong hồ sơ Con (ho-so/[id]/gio-choi).
 // Cùng luật với máy chủ (server/lib/gioi-han-choi.ts): 0 = không giới hạn; ngày 10–720 phút; lượt 5–240 phút; nghỉ = đúng số phút một lượt.
+// #1056: khoảng gốc ở server/lib/khoang-gio-choi.ts (máy chủ import); app giữ bản chép (bundle không với ra ngoài mobile/) — gioi-han.test.ts so hai bên, lệch là test đỏ.
 import { chuPhut } from "./chu-phut.ts";
 import { docSoNguyen, LOI_SO_NGUYEN } from "./so-nguyen.ts";
 
@@ -19,6 +20,7 @@ export const LUOT_MD = 30;
 /** Ô số phút: chuỗi Ba Mẹ gõ ⇒ số phút hoặc lỗi. `batBuoc` (ô ngày — bàn v21 không có «không giới hạn»): trống / 0 là lỗi; không thì trống / 0 = không giới hạn (ô lượt). */
 export function docPhut(chu: string, k: { min: number; max: number }, batBuoc = false): { phut: number; loi: string | null } {
   const loiKhoang = `Từ ${k.min} đến ${k.max} phút`;
+  if (chu.trim().startsWith("-")) return { phut: 0, loi: loiKhoang };   // #1056: «-60» báo khoảng, không lặng lẽ thành 60
   const n = docSoNguyen(chu);
   if (Number.isNaN(n)) return { phut: 0, loi: LOI_SO_NGUYEN };   // #743: «45.5» báo rõ, không thành 455 / 45 ngầm
   if (!n) return { phut: 0, loi: batBuoc ? loiKhoang : null };
