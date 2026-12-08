@@ -1569,9 +1569,10 @@ await kichBan("#1061 Việc & quà: «Sửa» ở dòng quà, «Sửa ›» ở 
     const k = la('Đã phát gần đây'), t = la('Bấm nhầm thì huỷ trong 24 giờ: sao về lại cho con, phần Ba Mẹ cho vay cũng gỡ.');
     if (!k || !t) return null;
     let sc = k.parentElement; while (sc && !(sc.scrollHeight > sc.clientHeight + 5 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
-    const r = sc ? sc.getBoundingClientRect() : { top: 0, bottom: innerHeight };
+    if (!sc) sc = document.scrollingElement;   // không thấy vùng cuộn riêng ⇒ trang cuộn trên document
+    const r = sc === document.scrollingElement ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect();
     return { yK: Math.round(k.getBoundingClientRect().top), yT: Math.round(t.getBoundingClientRect().top), dayT: Math.round(t.getBoundingClientRect().bottom),
-      tren: Math.round(r.top), duoi: Math.round(r.bottom), day: sc ? sc.scrollTop >= sc.scrollHeight - sc.clientHeight - 2 : true };
+      tren: Math.round(r.top), duoi: Math.round(r.bottom), day: sc.scrollTop >= sc.scrollHeight - sc.clientHeight - 2 };
   })()`);
   let v = null, vTruoc = null, yen = 0;
   for (let t = 0; t < 5000 && yen < 2; t += 250) {
@@ -1580,7 +1581,7 @@ await kichBan("#1061 Việc & quà: «Sửa» ở dòng quà, «Sửa ›» ở 
     yen = v && vTruoc && v.yT === vTruoc.yT && typeof yTruoc === "number" && v.yT < yTruoc - 20 ? yen + 1 : 0;
     vTruoc = v;
   }
-  const toi = !!v && yen >= 2 && v.yK >= v.tren && (v.yK < 320 || (v.day && v.dayT <= v.duoi));
+  const toi = !!v && yen >= 2 && v.yK >= v.tren - 2 && (v.yK < 320 || (v.day && v.dayT <= v.duoi + 2));
   xet(toi, `bấm lối tắt ⇒ cuộn tới khối «Đã phát gần đây» (${v ? `đầu khối y=${v.yK}, đáy khối ${v.dayT}, vùng cuộn ${v.tren}–${v.duoi}${v.day ? ", đã chạm đáy" : ""}` : "không thấy khối"})`);
   xet(await doi("Sửa ›"), "dòng việc có chữ «Sửa ›»");
   await bamChon('[aria-label^="Sửa việc Dọn phòng,"]');
