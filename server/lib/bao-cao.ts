@@ -75,20 +75,47 @@ export function vayTheoNgay(dau: { s: number; d: number }, ngay: { net: number; 
   });
 }
 
-async function tuan(con: string, tz: string, dau: string) {
+/** #1064: phút chơi theo ngày từ dòng sổ (ngày, máy, phút). Không lọc máy ⇒ cộng hết. Lọc máy ⇒ phút của máy + phần dòng không rõ máy ('')
+ *  theo tỷ lệ phút giải trí đo được của máy trong ngày (`doMay`; ngày không đo được gì ⇒ phần không rõ máy không chia cho ai). */
+export function choiTheoNgay(ds0: { ngay: string; may: string; phut: number }[], may: string | null, doMay0: { ngay: string; may: string; phut: number }[] = [],
+  /** máy còn của Con — id máy đã gỡ / ghép lại (dòng sổ giữ id cũ) coi như không rõ máy để vẫn chia cho máy còn lại */ mayBiet?: string[]) {
+  const biet = (m: string) => (!mayBiet || mayBiet.includes(m) ? m : "");
+  const ds = ds0.map((r) => ({ ...r, may: biet(r.may) })), doMay = doMay0.filter((x) => biet(x.may));
+  const kq: Record<string, number> = {};
+  for (const r of ds) {
+    if (!may || r.may === may) kq[r.ngay] = (kq[r.ngay] ?? 0) + r.phut;
+    else if (!r.may) {
+      const tong = doMay.filter((x) => x.ngay === r.ngay).reduce((a, x) => a + x.phut, 0);
+      const cua = doMay.filter((x) => x.ngay === r.ngay && x.may === may).reduce((a, x) => a + x.phut, 0);
+      kq[r.ngay] = (kq[r.ngay] ?? 0) + (tong ? Math.round((r.phut * cua) / tong) : 0);
+    } else kq[r.ngay] ??= 0;
+  }
+  return kq;
+}
+
+/** #1064: `may` = chỉ một máy — phút chơi (sổ `choi` ghi device_id / phiên chơi của máy) và phút app (usage) lọc theo máy; sao kiếm / vay / tiêu
+ *  là sổ của Con (không theo máy) nên giữ nguyên, phần «sao vay theo ngày» bỏ (không chia được theo máy).
+ *  Dòng sổ KHÔNG ghi máy (trước #810, đổi giờ, hoàn phút…) chia cho các máy theo tỷ lệ phút giải trí đo được (usage) trong ngày — như #810 «suy theo usage»
+ *  (làm tròn từng máy ⇒ tổng các máy có thể lệch tổng «Mọi máy» 1–2 phút). `mayBiet` = id máy còn của Con. */
+async function tuan(con: string, tz: string, dau: string, may: string | null = null, mayBiet?: string[]) {
   const tu = dauNgayUtc(dau, tz), den = dauNgayUtc(congNgay(dau, 7), tz), het = congNgay(dau, 7);
+  // $N cuối mỗi câu usage / sổ chơi: null = mọi máy
+  const uMay = (n: number, cot = "device_id") => `and ($${n}::text is null or ${cot} = $${n})`;
   const ngayDs = Array.from({ length: 7 }, (_, i) => congNgay(dau, i));
   // 11 câu độc lập (gồm 2 câu #492 cho phần sao vay theo ngày) ⇒ chạy song song (mỗi câu là một vòng mạng tới DB)
-  const [dung, choi, kiem, tieu, duyet0, sao, top, dungNhieu, xin0, soDau, soNgay] = await Promise.all([
+  const [dung, choi, kiem, tieu, duyet0, sao, top, dungNhieu, xin0, soDau, soNgay, giaiTriMay] = await Promise.all([
     q<{ ngay: string; loai: string; phut: number }>(
-      `select ngay, loai, sum(phut)::int as phut from usage where child_id = $1 and ngay >= $2 and ngay < $3 group by ngay, loai`, [con, dau, het]),
+      `select ngay, loai, sum(phut)::int as phut from usage where child_id = $1 and ngay >= $2 and ngay < $3 ${uMay(4)} group by ngay, loai`, [con, dau, het, may]),
     // #433 B10: MỘT nguồn phút chơi = sổ sao (1 sao = 1 phút, cách đếm cửa sổ chống trừ đôi của phần A) — không đọc play_sessions song song nữa
     // (cùng lượt chơi nằm cả ở phiên lẫn sổ ⇒ hai số lệch nhau). Cùng bộ lọc với thongKeSao ⇒ tổng giải trí = saoTieuChoi.
-    q<{ ngay: string; phut: number }>(
-      `select to_char(created_at at time zone $4, 'YYYY-MM-DD') as ngay, coalesce(-sum(delta), 0)::int as phut from points
-        where child_id = $1 and created_at >= $2 and created_at < $3 and (loai in ('choi', 'phien', 'doi_gio')
-          or (loai = 'hoan' and delta > 0 and coalesce(ref, '') not in (select id from redemptions where child_id = $1)
-              and coalesce(ref, '') not in (select id from submissions where child_id = $1))) group by 1`, [con, tu, den, tz]),
+    // #1064: thêm cột máy (device_id của dòng sổ, dòng `phien` cũ lấy máy của phiên chơi; '' = không rõ máy) để lọc theo máy
+    q<{ ngay: string; may: string; phut: number }>(
+      `select to_char(p.created_at at time zone $4, 'YYYY-MM-DD') as ngay,
+              coalesce(p.device_id, (select ps.device_id from play_sessions ps where p.loai = 'phien' and ps.id = p.ref and ps.child_id = $1), '') as may,
+              coalesce(-sum(p.delta), 0)::int as phut from points p
+        where p.child_id = $1 and p.created_at >= $2 and p.created_at < $3 and (p.loai in ('choi', 'phien', 'doi_gio')
+          or (p.loai = 'hoan' and p.delta > 0 and coalesce(p.ref, '') not in (select id from redemptions where child_id = $1)
+              and coalesce(p.ref, '') not in (select id from submissions where child_id = $1))) group by 1, 2`, [con, tu, den, tz]),
     q<{ nhom: string; diem: number; n: number }>(
       `select t.nhom, sum(s.diem)::int as diem, count(*)::int as n from submissions s join tasks t on t.id = s.task_id
        where s.child_id = $1 and s.trang_thai = 'duoc_duyet' and s.duyet_luc >= $2 and s.duyet_luc < $3 group by t.nhom order by diem desc`, [con, tu, den]),
@@ -103,14 +130,14 @@ async function tuan(con: string, tz: string, dau: string) {
        from submissions where child_id = $1 and duyet_luc >= $2 and duyet_luc < $3`, [con, tu, den]),
     thongKeSao(con, tu, den),
     q<{ muc: string; phut: number }>(
-      `select muc, sum(phut)::int as phut from usage where child_id = $1 and ngay >= $2 and ngay < $3 and loai = 'giai_tri' group by muc order by phut desc limit 5`,
-      [con, dau, het]),
+      `select muc, sum(phut)::int as phut from usage where child_id = $1 and ngay >= $2 and ngay < $3 and loai = 'giai_tri' ${uMay(4)} group by muc order by phut desc limit 5`,
+      [con, dau, het, may]),
     q<{ muc: string; loai: string; phut: number; may: string | null }>(
       // máy = máy có TỔNG phút (cả 7 ngày) lớn nhất cho app đó — cộng theo (app, máy) trước rồi mới lấy máy lớn nhất
       `with m as (select u.muc, u.device_id, max(u.loai) as loai, sum(u.phut)::int as phut from usage u
-                   where u.child_id = $1 and u.ngay >= $2 and u.ngay < $3 and u.loai in ('hoc', 'giai_tri') group by u.muc, u.device_id)
+                   where u.child_id = $1 and u.ngay >= $2 and u.ngay < $3 and u.loai in ('hoc', 'giai_tri') ${uMay(4, "u.device_id")} group by u.muc, u.device_id)
        select m.muc, max(m.loai) as loai, sum(m.phut)::int as phut, (array_agg(d.name order by m.phut desc))[1] as may
-         from m left join devices d on d.id = m.device_id group by m.muc order by phut desc limit 5`, [con, dau, het]),
+         from m left join devices d on d.id = m.device_id group by m.muc order by phut desc limit 5`, [con, dau, het, may]),
     // 14/11 «Sao và giờ thêm» ⇒ 15/11: số lần con xin vay sao (gồm lời xin thêm giờ cũ) / Ba Mẹ cho
     one<{ so: number; cho: number; sao: number }>(`select count(*)::int as so, count(*) filter (where trang_thai in ('dong_y', 'da_thuc_thi'))::int as cho,
          (select coalesce(sum(delta), 0)::int from points where child_id = $1 and delta > 0 and loai <> 'hoan' and created_at >= $2 and created_at < $3) as sao
@@ -120,13 +147,16 @@ async function tuan(con: string, tz: string, dau: string) {
     q<{ ngay: string; net: number; no: number }>(
       `select to_char(created_at at time zone $4, 'YYYY-MM-DD') as ngay, coalesce(sum(delta), 0)::int as net, coalesce(sum(delta) filter (where loai in ('vay', 'tra_no')), 0)::int as no
          from points where child_id = $1 and created_at >= $2 and created_at < $3 group by 1`, [con, tu, den, tz]),
+    // #1064: phút giải trí đo theo (ngày, máy) — chỉ khi lọc máy, để chia dòng sổ không rõ máy
+    may ? q<{ ngay: string; may: string; phut: number }>(`select ngay, device_id as may, sum(phut)::int as phut from usage
+        where child_id = $1 and ngay >= $2 and ngay < $3 and loai = 'giai_tri' group by 1, 2`, [con, dau, het]) : Promise.resolve([]),
   ]);
   const d0 = duyet0!, tong = d0.duoc + d0.tu_choi + d0.lam_lai + d0.het_han;
   const duyet = { ...d0, tong, tyLe: tong ? Math.round((d0.duoc / tong) * 100) : null };
   const giaiTriNgay = Object.fromEntries(ngayDs.map((d) => [d, 0]));
   const choiTho: Record<string, number> = {};   // chưa chặn âm: khớp với `net` của sổ sao khi tính phần vay
-  for (const p of choi) if (p.ngay in giaiTriNgay) { giaiTriNgay[p.ngay] = Math.max(0, p.phut); choiTho[p.ngay] = p.phut; }
-  const vayNgay = vayTheoNgay(soDau ?? { s: 0, d: 0 }, ngayDs.map((dd) => {
+  for (const [ngay, phut] of Object.entries(choiTheoNgay(choi, may, giaiTriMay, may ? mayBiet : undefined))) if (ngay in giaiTriNgay) { giaiTriNgay[ngay] = Math.max(0, phut); choiTho[ngay] = phut; }
+  const vayNgay = may ? ngayDs.map(() => 0) : vayTheoNgay(soDau ?? { s: 0, d: 0 }, ngayDs.map((dd) => {
     const r = soNgay.find((x) => x.ngay === dd);
     return { net: r?.net ?? 0, no: r?.no ?? 0, choi: choiTho[dd] ?? 0 };
   }));
@@ -143,14 +173,29 @@ async function tuan(con: string, tz: string, dau: string) {
     saoKiem: sao.saoKiem, saoVay: sao.saoVay, lanVay: sao.lanVay, saoTieu: sao.saoTieu, saoTieuChoi: sao.saoTieuChoi, saoTieuQua: sao.saoTieuQua, saoTraNo: sao.saoTraNo };
 }
 
-/** Báo cáo tuần (thứ Hai → nay) — hoặc `bay` = 7 ngày qua tính tới hôm nay (Tab Báo cáo thiết kế 14/11: «7 ngày qua», so với 7 ngày trước đó). */
-export async function baoCaoTuan(fam: string, con: string, now = new Date(), bay = false) {
-  const [f0, c0] = await Promise.all([one<{ tz: string }>(`select tz from families where id = $1`, [fam]),
-    one<{ ten: string }>(`select ten from children where id = $1 and family_id = $2`, [con, fam])]);
-  const f = f0!, c = c0!;
+/** #1064: lùi tối đa 52 tuần (một năm) — số lạ / âm ⇒ 0. */
+export const luiTuan = (v: unknown) => { const n = Number(v); return Number.isInteger(n) && n > 0 ? Math.min(n, 52) : 0; };
+
+/** Máy của Con để lọc báo cáo (#1064): máy riêng (devices.child_id) + máy chung có Con (device_children) + máy từng ghi phút cho Con. */
+export const mayCuaCon = (fam: string, con: string) => q<{ id: string; ten: string; platform: string }>(
+  `select d.id, d.name as ten, d.platform from devices d where d.family_id = $2 and (d.child_id = $1
+      or exists (select 1 from device_children x where x.device_id = d.id and x.child_id = $1)
+      or exists (select 1 from usage u where u.device_id = d.id and u.child_id = $1))
+    order by d.created_at, d.id`, [con, fam]);
+
+/** Báo cáo tuần (thứ Hai → CN, hôm nay ở tuần này) — hoặc `bay` = 7 ngày qua tính tới hôm nay (Tab Báo cáo thiết kế 14/11: «7 ngày qua», so với 7 ngày trước đó).
+ *  #1064: `o.lui` = lùi N tuần (0 = tuần này), `o.may` = chỉ một máy của Con (không thuộc Con ⇒ lỗi 404). Trả thêm `homNay` (ngày theo giờ gia đình),
+ *  `may` (máy để chọn), `mayChon`. */
+export async function baoCaoTuan(fam: string, con: string, now = new Date(), bay = false, o: { lui?: number; may?: string | null } = {}) {
+  const [f0, c0, mayDs] = await Promise.all([one<{ tz: string }>(`select tz from families where id = $1`, [fam]),
+    one<{ ten: string }>(`select ten from children where id = $1 and family_id = $2`, [con, fam]), mayCuaCon(fam, con)]);
+  if (!f0 || !c0) throw new LoiNghiepVu("khong_thay", "Không thấy hồ sơ Con", 404);
+  const f = f0, c = c0;
+  const may = o.may || null;
+  if (may && !mayDs.some((x) => x.id === may)) throw new LoiNghiepVu("khong_thay_may", "Không thấy máy này của Con", 404);
   const nay0 = gioDiaPhuong(now, f.tz).ngay;
-  const dau = bay ? congNgay(nay0, -6) : dauTuan(nay0);
-  const [nay, truoc] = await Promise.all([tuan(con, f.tz, dau), tuan(con, f.tz, congNgay(dau, -7))]);
+  const dau = congNgay(bay ? congNgay(nay0, -6) : dauTuan(nay0), -7 * luiTuan(o.lui));
+  const [nay, truoc] = await Promise.all([tuan(con, f.tz, dau, may, mayDs.map((x) => x.id)), tuan(con, f.tz, congNgay(dau, -7), may, mayDs.map((x) => x.id))]);
   const cau: string[] = [];
   for (const k of nay.diemKiemTheoNhom) {
     const cu = truoc.diemKiemTheoNhom.find((x) => x.nhom === k.nhom)?.n ?? 0;
@@ -162,5 +207,6 @@ export async function baoCaoTuan(fam: string, con: string, now = new Date(), bay
   // «Dùng nhiều nhất» kèm % so tuần trước (thiết kế bm-bao-cao); mục mới tuần này ⇒ lech null
   const dungNhieu = nay.dungNhieu.map((x) => { const cu = truoc.dungNhieu.find((y) => y.muc === x.muc)?.phut;
     return { ...x, ten: tenDoc(x.muc, "app"), nhom: nhomTuLoai(x.loai), lech: cu ? Math.round(((x.phut - cu) / cu) * 100) : null }; });
-  return { ten: c.ten, tuanNay: { ...nay, dungNhieu }, tuanTruoc: truoc, chuGiai: cau.slice(0, 4) };
+  return { ten: c.ten, homNay: nay0, may: mayDs.map(({ id, ten, platform }) => ({ id, ten, platform })), mayChon: may,
+    tuanNay: { ...nay, dungNhieu }, tuanTruoc: truoc, chuGiai: cau.slice(0, 4) };
 }

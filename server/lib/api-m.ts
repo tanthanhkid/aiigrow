@@ -20,7 +20,7 @@ import * as am from "./app-may.ts";
 import { dungPhien } from "./phien.ts";
 import { dieuChinhTayKq, lichSu, tomTatVi } from "./vi.ts";
 import { thanhTich } from "./thanh-tich.ts";
-import { baoCaoTuan, homNay } from "./bao-cao.ts";
+import { baoCaoTuan, homNay, luiTuan } from "./bao-cao.ts";
 import { thoiGianManHinh } from "./man-hinh.ts";
 import { homNayDung } from "./hom-nay-dung.ts";
 import { nhatKyCaNha } from "./nhat-ky-ca-nha.ts";
@@ -254,7 +254,9 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
         return json({ ok: true, ...(soMay === undefined ? {} : { soMay }), ...(choMang ? { choMang } : {}) }); }
       if (sau === "diem" && post) return json(await dieuChinhTayKq(fam, id, Number(b.delta), s(b.lyDo, 120), bm.id));
       if (sau === "vi" && get) return json({ ...(await tomTatVi(id)), so: await boSoCon(id), lichSu: await lichSu(id) });
-      if (sau === "bao-cao" && get) return json(await baoCaoTuan(fam, id, new Date(), new URL(req.url).searchParams.get("bay") === "1"));
+      // #1064: ?lui=N lùi N tuần (0 = tuần này, tối đa 52) · ?may=<id máy> chỉ phút trên máy đó (máy không thuộc Con ⇒ 404)
+      if (sau === "bao-cao" && get) { const sp = new URL(req.url).searchParams;
+        return json(await baoCaoTuan(fam, id, new Date(), sp.get("bay") === "1", { lui: luiTuan(sp.get("lui")), may: sp.get("may") })); }
       // 14/11: «<Con> đã dùng gì» hôm nay — app/trang + giờ bắt đầu + máy + Chơi/Học, bị chặn hôm nay (lib/hom-nay-dung.ts)
       if (sau === "hom-nay" && get) return json(await homNayDung(fam, id));
       if (sau === "man-hinh" && get) return json(await thoiGianManHinh(fam, id, Number(new URL(req.url).searchParams.get("lui")) || 0));
