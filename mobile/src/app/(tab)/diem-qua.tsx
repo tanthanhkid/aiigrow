@@ -97,7 +97,7 @@ export default function TabNhiemVu() {
         </View>
       ) : undefined}>
       {/* #492: hàng chọn bé dùng chung (ảnh tròn chữ cái + chip sao); bỏ thẻ navy ví sao — nợ chỉ còn một dòng nhỏ trên khối chờ duyệt */}
-      {d.g.con.length > 1 ? <HangChonBe ds={d.g.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={c.id} doi={(x) => { if (!x) return; datChon(x.id); if (conVao) router.setParams({ con: x.id }); }} so={soCho}
+      {d.g.con.length > 1 ? <HangChonBe ds={d.g.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={c.id} doi={(x) => { if (!x) return; datChon(x.id);   /* ?con= theo bé đang hiện: lib/be-dang-chon */ }} so={soCho}
         bamSao={(x) => router.push(`/vi/${x.id}` as never)} /> : null}
       {k === "am" && cua.cho.length ? (
         <Chu kieu="dam" co={13.5} mau={M.chu2} style={{ marginHorizontal: 4 }}>

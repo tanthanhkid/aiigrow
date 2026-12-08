@@ -1,9 +1,12 @@
 // #1054: hook bé đang chọn dùng chung cho tab Việc & quà · App & web · Báo cáo (kho + luật chọn: chon-be.ts).
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { useNavigation } from "expo-router";
 import { chonBe, datBeDangChon, docBeDangChon, ngheBeDangChon } from "./chon-be";
 
-/** `vao` = ?con= của route, `nonce` = tham số buộc áp lại cùng ?con= (chip «Chặn» Hôm nay). Trả [bé hiện, đổi bé]. */
+/** `vao` = ?con= của route, `nonce` = tham số buộc áp lại cùng ?con= (chip «Chặn» Hôm nay). Trả [bé hiện, đổi bé].
+ *  Chỉ ghi kho khi Ba Mẹ chạm chip hoặc khi áp ?con= hợp lệ — KHÔNG ghi bé đầu dự phòng (tab còn danh sách cũ chưa có bé mới sẽ đè lựa chọn đúng). */
 export function useBeDangChon(ds: readonly { id: string }[] | undefined, vao?: string, nonce?: string): [string | null, (id: string) => void] {
+  const nav = useNavigation();
   const luu = useSyncExternalStore(ngheBeDangChon, docBeDangChon, docBeDangChon);
   // ?con= mới (mở từ màn của một bé) thắng lựa chọn cũ; chip đổi sau đó thì chip thắng (bỏ ?con= đã áp)
   const khoa = vao ? `${vao}|${nonce ?? ""}` : null;
@@ -12,8 +15,11 @@ export function useBeDangChon(ds: readonly { id: string }[] | undefined, vao?: s
   // đã thành bé dùng chung (hoặc bé không còn trong nhà) ⇒ thôi giữ riêng: tab khác đổi bé thì tab này theo
   else if (ap.id && ds && (luu === ap.id || !ds.some((c) => c.id === ap.id))) setAp({ khoa, id: null });
   const hien = chonBe(ds, (ap.khoa === khoa ? ap.id : vao) ?? undefined, luu);
-  // bé đang hiện là bé dùng chung (tab khác, tải lại trang thấy cùng bé); bé đã lưu bị xoá ⇒ lưu luôn bé đầu
-  useEffect(() => { if (hien) datBeDangChon(hien); }, [hien]);
+  const apHopLe = !!ap.id && ap.khoa === khoa && !!ds?.some((c) => c.id === ap.id);
+  useEffect(() => { if (apHopLe && ap.id) datBeDangChon(ap.id); }, [apHopLe, ap.id]);
+  // ?con= trên đường dẫn của CHÍNH tab này theo bé đang hiện (đổi bé ở tab khác / chip) ⇒ F5 không đưa bé cũ trở lại
+  const lechDuong = !!vao && !ap.id && ap.khoa === khoa && !!hien && hien !== vao;
+  useEffect(() => { if (lechDuong && hien) nav.setParams({ con: hien } as never); }, [lechDuong, hien, nav]);
   const doi = (id: string) => { setAp((a) => ({ ...a, id: null })); datBeDangChon(id); };
   return [hien, doi];
 }

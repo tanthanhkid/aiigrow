@@ -55,7 +55,7 @@ export default function TabBaoCao() {
     <View style={{ flex: 1 }}>
       <Man tai={g.tai}>
         {dau}
-        {g.d.con.length > 1 ? <HangChonBe ds={g.d.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={con!} doi={(x) => { if (!x) return; datCon(x.id); if (conVao) router.setParams({ con: x.id }); }} /> : null}
+        {g.d.con.length > 1 ? <HangChonBe ds={g.d.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={con!} doi={(x) => x && datCon(x.id)} /> : null}
         {con ? <BaoCaoCon key={con} id={con} /> : null}
       </Man>
     </View>

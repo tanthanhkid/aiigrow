@@ -25,11 +25,10 @@ export default function TabChan() {
   // #1054: bé đang chọn dùng chung ba tab, nhớ qua tải lại; mở từ màn của một Con (?con=) thì Con đó thắng lựa chọn cũ
   // (nonce `k` từ chip «Chặn» Hôm nay: bấm lại cùng con vẫn về đúng con)
   const [con, datCon] = useBeDangChon(g.d?.con, conVao, nonce);
-  const doiCon = (id: string) => { datCon(id); if (conVao) router.setParams({ con: id }); };   // ?con= trên đường dẫn theo chip ⇒ F5 không quay về bé cũ
   const dau = <Chu kieu="rat" co={13} mau={M.chu3} style={{ marginTop: -12, marginLeft: 4 }}>Con mở được gì trên máy</Chu>;
   if (!g.d) return <View style={{ flex: 1 }}><Man tieuLon={TIEU}>{dau}<ChoTai loi={g.loi} matMang={g.matMang} tai={g.tai} /></Man></View>;
   if (!g.d.con.length) return <View style={{ flex: 1 }}><Man tieuLon={TIEU}>{dau}<CanhGiua lv="canh-trong" tieu="Chưa có con nào" loi="Thêm hồ sơ con ở tab Cả nhà." /></Man></View>;
-  return <ChanCon key={con!} id={con!} ds={g.d.con} dau={dau} doi={doiCon} />;
+  return <ChanCon key={con!} id={con!} ds={g.d.con} dau={dau} doi={datCon} />;
 }
 
 type DuLieu = { ds: DanhSach; xem: boolean };
