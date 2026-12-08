@@ -3167,6 +3167,51 @@ await kichBan("#996 Web Ba Mẹ: Thêm app báo rõ + app vừa thêm biến kh�
   xet(duong === "/hom-nay", `đã đăng nhập mở /dang-nhap ⇒ về /hom-nay (${duong})`);
 });
 
+await kichBan("#1076 Máy Con: Ba Mẹ đăng nhập trên máy đã ghép chỉ là phiên tạm — có «Về chế độ Con»; mở lại app ⇒ về /tre, bỏ phiên Ba Mẹ (đăng xuất trên máy chủ)", async () => {
+  kb["POST device/ho-so"] = { con: [{ id: "c1", ten: KEN, avatar: "cam", coPin: true }], tenMay: "iPad của Bảo Anh" };
+  const duong = async (cho) => { let d = ""; for (let t = 0; t < 8000; t += 250) { d = String(await js("location.pathname")); if (cho(d)) break; await sleep(250); } return d; };
+  // máy đã ghép (token máy) ⇒ Ba Mẹ đăng nhập app Ba Mẹ từ màn chọn tên
+  const dangNhap = async () => {
+    await goi("Page.navigate", { url: `${GOC}/chao` });
+    await sleep(300);
+    await js(`(() => { localStorage.clear(); localStorage.setItem("aiig_may", "tok-may"); })()`);
+    await goi("Page.navigate", { url: `${GOC}/dang-nhap` });
+    await doi("Chào Ba Mẹ!");
+    await go("Số điện thoại", "0912345678", true); await go("Mật khẩu", "aiigrow26", true);
+    await sleep(200);
+    await bam("Đăng nhập vào nhà mình");
+  };
+  try {
+  await dangNhap();
+  xet((await duong((d) => d === "/hom-nay")) === "/hom-nay", "đăng nhập xong ⇒ vào app Ba Mẹ (phiên tạm)");
+  xet(await doi("Ba Mẹ đang dùng tạm máy của con"), "dải báo phiên tạm trên máy của con");
+  xet(await doi("Về chế độ Con"), "có nút «Về chế độ Con»");
+  // tắt / mở lại app (web: tải lại trang) ⇒ phiên Ba Mẹ bị bỏ, về màn Con
+  nhatKy.length = 0;
+  await goi("Page.navigate", { url: `${GOC}/` });
+  const d1 = await duong((d) => d.startsWith("/tre"));
+  xet(d1.startsWith("/tre"), `mở lại app ⇒ về /tre (${d1})`);
+  xet(await doi("Ai đang dùng máy?"), "màn chọn tên của Con");
+  xet(await choGoi((x) => x.d === "dang-xuat" && x.m === "POST"), "đăng xuất phiên Ba Mẹ trên máy chủ");
+  xet((await js(`localStorage.getItem("aiig_bm")`)) === null, "không còn token Ba Mẹ trên máy");
+  xet(!(await chu()).includes("Về chế độ Con"), "không còn dải phiên tạm");
+  // đang trong phiên tạm bấm «Về chế độ Con» ⇒ thoát ngay
+  await dangNhap();
+  await doi("Về chế độ Con");
+  nhatKy.length = 0;
+  await bam("Về chế độ Con");
+  const d2 = await duong((d) => d.startsWith("/tre"));
+  xet(d2.startsWith("/tre"), `«Về chế độ Con» ⇒ về /tre (${d2})`);
+  xet(await choGoi((x) => x.d === "dang-xuat" && x.m === "POST"), "«Về chế độ Con» đăng xuất trên máy chủ");
+  xet((await js(`localStorage.getItem("aiig_bm")`)) === null, "«Về chế độ Con» xoá token Ba Mẹ");
+  } finally { await js(`localStorage.removeItem("aiig_may")`).catch(() => {}); }   // token máy không lọt sang kịch bản sau
+  // máy không có token máy (máy của Ba Mẹ): đăng nhập như cũ, không có dải
+  await di("/hom-nay");
+  xet((await duong((d) => d === "/hom-nay")) === "/hom-nay", "máy của Ba Mẹ ⇒ phiên giữ qua tải lại");
+  await sleep(800);
+  xet(!(await chu()).includes("Về chế độ Con"), "máy của Ba Mẹ ⇒ không có dải phiên tạm");
+});
+
 await kichBan("#1054 Web Ba Mẹ: bấm thông báo mở đúng lời xin ở Chờ duyệt (cuộn tới, làm nổi; không còn thì nói rõ); tải lại trang nhớ bé đang chọn ở Việc & quà / App & web / Báo cáo", async () => {
   const NOI = '[aria-label="Mục vừa mở từ thông báo"]';
   const duong = async (cho) => { let d = ""; for (let t = 0; t < 8000; t += 250) { d = String(await js("location.pathname + location.search")); if (cho(d)) break; await sleep(250); } return d; };

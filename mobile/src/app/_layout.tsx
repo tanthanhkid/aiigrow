@@ -6,6 +6,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { M } from "@/lib/mau";
 import { PhienProvider } from "@/lib/phien";
 import { BannerLoiMoi } from "@/lib/banner-loi-moi";
+import { KhungPhienTam } from "@/lib/phien-tam-ui";
 import { useNapPhongChu } from "@/lib/phong-chu";
 
 // Bản web: popup đăng nhập Google / Facebook quay về /oauthredirect (lib/dang-nhap-mxh.tsx) ⇒ báo kết quả cho cửa sổ app rồi tự đóng.
@@ -23,7 +24,10 @@ export default function Goc() {
   const app = (
     <SafeAreaProvider>
       <PhienProvider>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: M.nen } }} />
+        {/* #1076: Ba Mẹ dùng tạm máy của con ⇒ dải «Về chế độ Con» trên cùng */}
+        <KhungPhienTam>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: M.nen } }} />
+        </KhungPhienTam>
         <BannerLoiMoi />
       </PhienProvider>
     </SafeAreaProvider>

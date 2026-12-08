@@ -2,6 +2,7 @@
 // Chỉ native. Thiếu quyền / google-services.json ⇒ không lấy được token ⇒ bỏ qua im lặng (banner + dòng thông báo trong app vẫn chạy, không cần push).
 import { Platform } from "react-native";
 import { bm } from "./api";
+import { may } from "./api-tre";
 
 let tokenDaDangKy: string | null = null;
 let daMoPush: string | null = null;                           // getLastNotificationResponseAsync trả mãi một lần bấm ⇒ mỗi lần bấm chỉ mở một lần
@@ -14,6 +15,7 @@ export const denTuPush = (data: unknown): string | null => {
 
 export async function dangKyPush(): Promise<void> {
   if (Platform.OS === "web") return;
+  if (may.co()) return;                                        // #1076: máy của con (có token máy) ⇒ phiên Ba Mẹ chỉ tạm, push Ba Mẹ không về máy bé
   try {
     const N = await import("expo-notifications");
     if (Platform.OS === "android") await N.setNotificationChannelAsync("gia_dinh", { name: "Thành viên gia đình", importance: N.AndroidImportance.HIGH });
@@ -29,11 +31,20 @@ export async function dangKyPush(): Promise<void> {
   } catch { /* không có push cũng không sao */ }
 }
 
-/** Đăng xuất: máy này thôi nhận push của tài khoản (gọi TRƯỚC khi xoá phiên). */
-export async function huyDangKyPush(chiXoaMay = false): Promise<void> {
-  const t = tokenDaDangKy;
+/** Đăng xuất: máy này thôi nhận push của tài khoản (gọi TRƯỚC khi xoá phiên).
+ * timTrenMay (#1076, bỏ phiên tạm trên máy của con): chưa biết token đã đăng ký trong lần mở app này (bản cũ từng đăng ký) ⇒ đọc token gốc của máy
+ * khi đã có quyền (không hỏi quyền) rồi huỷ. */
+export async function huyDangKyPush(chiXoaMay = false, timTrenMay = false): Promise<void> {
+  let t = tokenDaDangKy;
   tokenDaDangKy = null;                                       // phiên mất / tài khoản bị xoá: chỉ quên token trên máy, tài khoản kế đăng ký lại
-  if (!t || chiXoaMay) return;
+  if (chiXoaMay) return;
+  if (!t && timTrenMay && Platform.OS !== "web") {
+    try {
+      const N = await import("expo-notifications");
+      if ((await N.getPermissionsAsync()).status === "granted") { const { data } = await N.getDevicePushTokenAsync(); if (typeof data === "string") t = data; }
+    } catch { /* không đọc được token ⇒ máy chủ tự xoá token chết */ }
+  }
+  if (!t) return;
   try { await bm.goi("thong-bao/push-token/huy", { token: t }); } catch { /* tối đa còn một push thừa, máy chủ tự xoá token chết */ }
 }
 
