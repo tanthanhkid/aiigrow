@@ -31,21 +31,20 @@ export async function dangKyPush(): Promise<void> {
   } catch { /* không có push cũng không sao */ }
 }
 
-/** Đăng xuất: máy này thôi nhận push của tài khoản (gọi TRƯỚC khi xoá phiên).
+/** Đăng xuất: token push máy này cần huỷ với máy chủ (null = không có / chỉ xoá trên máy). Người gọi gửi `thong-bao/push-token/huy` TRƯỚC khi xoá phiên.
  * timTrenMay (#1076, bỏ phiên tạm trên máy của con): chưa biết token đã đăng ký trong lần mở app này (bản cũ từng đăng ký) ⇒ đọc token gốc của máy
- * khi đã có quyền (không hỏi quyền) rồi huỷ. */
-export async function huyDangKyPush(chiXoaMay = false, timTrenMay = false): Promise<void> {
+ * khi đã có quyền (không hỏi quyền). */
+export async function tokenPushCanHuy(chiXoaMay = false, timTrenMay = false): Promise<string | null> {
   let t = tokenDaDangKy;
   tokenDaDangKy = null;                                       // phiên mất / tài khoản bị xoá: chỉ quên token trên máy, tài khoản kế đăng ký lại
-  if (chiXoaMay) return;
+  if (chiXoaMay) return null;
   if (!t && timTrenMay && Platform.OS !== "web") {
     try {
       const N = await import("expo-notifications");
       if ((await N.getPermissionsAsync()).status === "granted") { const { data } = await N.getDevicePushTokenAsync(); if (typeof data === "string") t = data; }
     } catch { /* không đọc được token ⇒ máy chủ tự xoá token chết */ }
   }
-  if (!t) return;
-  try { await bm.goi("thong-bao/push-token/huy", { token: t }); } catch { /* tối đa còn một push thừa, máy chủ tự xoá token chết */ }
+  return t;
 }
 
 /** Bấm push (kể cả mở app nguội từ push) ⇒ `mo(đường)`. Trả hàm gỡ. */

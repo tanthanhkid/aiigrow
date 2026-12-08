@@ -6,7 +6,7 @@ import { AppState } from "react-native";
 import { router } from "expo-router";
 import { bm } from "./api";
 import { may } from "./api-tre";
-import { huyDangKyPush } from "./push-tb";
+import { tokenPushCanHuy } from "./push-tb";
 import { boPhienKhiMo, HAN_PHIEN_TAM_MS, laPhienTam, phienTamHet } from "./phien-tam";
 
 /** ra({ daXoa: true }): tài khoản vừa bị xoá trên máy chủ (phiên đã mất) ⇒ không gọi dang-xuat, chỉ xoá token trên máy. */
@@ -17,27 +17,36 @@ type Phien = { san: boolean; co: boolean; tam: boolean; vao: (token: string, moi
 const Ctx = createContext<Phien>({ san: false, co: false, tam: false, vao: async () => {}, ra: async () => {}, veCon: async () => {} });
 
 const cho = (ms: number) => new Promise((r) => setTimeout(r, ms));
-/** Bỏ phiên Ba Mẹ đang có token: huỷ push (tìm token push của máy nếu chưa biết) + đăng xuất trên máy chủ (tối đa ~2,5 giây), rồi xoá token trên máy. */
+/** Bỏ phiên Ba Mẹ đang có token: huỷ push (tìm token push của máy nếu chưa biết) + đăng xuất trên máy chủ, rồi xoá token trên máy.
+ * Mỗi lời gọi PHÁT ĐI khi token còn (header lấy lúc gọi), có hạn chờ — mất mạng / máy chủ chậm không giữ nút Đăng xuất / màn mở app. */
 async function boPhien(o: { daXoa?: boolean; timPush?: boolean }) {
-  await Promise.race([(async () => {
-    await huyDangKyPush(!!o.daXoa, !!o.timPush);
-    if (!o.daXoa) try { await bm.goi("dang-xuat", {}); } catch { /* vẫn xoá phiên trên máy */ }
-  })(), cho(2500)]);                                           // mất mạng / máy chủ chậm không được giữ nút Đăng xuất / màn mở app
-  await bm.dat(null);
+  const tp = await Promise.race([tokenPushCanHuy(!!o.daXoa, !!o.timPush), cho(1500).then(() => null)]);
+  if (tp) await Promise.race([bm.goi("thong-bao/push-token/huy", { token: tp }).catch(() => {}), cho(1500)]);   // tối đa còn một push thừa, máy chủ tự xoá token chết
+  if (!o.daXoa) await Promise.race([bm.goi("dang-xuat", {}).catch(() => {}), cho(2500)]);                       // đã phát kèm token dù hết hạn chờ
+  await bm.dat(null).catch(() => {});
+}
+/** Về màn Con: bỏ các màn Ba Mẹ còn trong ngăn (vuốt / nút lùi không quay lại được), rồi /tre. */
+function veTre() {
+  try { if (router.canDismiss()) router.dismissAll(); } catch { /* ngăn rỗng */ }
+  router.replace("/tre");
 }
 
 export function PhienProvider({ children }: { children: ReactNode }) {
   const [san, setSan] = useState(false);
   const [co, setCo] = useState(false);
+  const veTreKhiDung = useRef(false);
   const batDau = useRef<number | null>(null);                 // lúc phiên tạm bắt đầu (đăng nhập trên máy của con)
   useEffect(() => {
     (async () => {
-      const [t, m] = await Promise.all([bm.nap(), may.nap().catch(() => null)]);   // nap không ném: đọc khoá máy lỗi ⇒ null (api.ts › kho.doc)
-      // #1076: phiên Ba Mẹ còn sót trên máy của con (lần trước đăng nhập rồi tắt app) ⇒ bỏ, không vào thẳng app Ba Mẹ
-      if (boPhienKhiMo(!!t, !!m)) { await boPhien({ timPush: true }); setCo(false); } else setCo(!!t);
-      setSan(true);
+      try {
+        const [t, m] = await Promise.all([bm.nap(), may.nap().catch(() => null)]);   // nap không ném: đọc khoá máy lỗi ⇒ null (api.ts › kho.doc)
+        // #1076: phiên Ba Mẹ còn sót trên máy của con (lần trước đăng nhập rồi tắt app / tải lại trang) ⇒ bỏ, không vào thẳng app Ba Mẹ;
+        // mở thẳng một màn Ba Mẹ (tải lại /hom-nay, link sâu) ⇒ đưa về /tre sau khi dựng màn
+        if (boPhienKhiMo(!!t, !!m)) { await boPhien({ timPush: true }); setCo(false); veTreKhiDung.current = true; } else setCo(!!t);
+      } catch { setCo(false); }
+      finally { setSan(true); }                                // lỗi đọc / xoá khoá máy không được để màn trắng mãi
     })();
-    bm.onHetPhien(() => { setCo(false); router.replace(may.co() ? "/tre" : "/chao"); });
+    bm.onHetPhien(() => { setCo(false); if (may.co()) veTre(); else router.replace("/chao"); });
   }, []);
   const vao = useCallback(async (t: string, moi?: boolean, den?: string) => {
     await bm.dat(t);
@@ -50,8 +59,15 @@ export function PhienProvider({ children }: { children: ReactNode }) {
     await boPhien({ daXoa: o?.daXoa, timPush: tam });
     batDau.current = null;
     setCo(false);
-    router.replace(tam ? "/tre" : "/chao");
+    if (tam) veTre(); else router.replace("/chao");
   }, []);
+  // effect của cha chạy sau khi Stack con đã dựng (cùng lượt san = true) ⇒ điều hướng được
+  useEffect(() => {
+    if (!san || !veTreKhiDung.current) return;
+    veTreKhiDung.current = false;
+    const hen = setTimeout(() => { if (!/^\/tre(\/|$)/.test(globalThis.location?.pathname ?? "")) veTre(); }, 0);
+    return () => clearTimeout(hen);
+  }, [san]);
   const veCon = useCallback(() => ra(), [ra]);
   const tam = laPhienTam(co, may.co());
   // Phiên tạm: hẹn mốc 15 phút; rời app ⇒ ghi lúc rời, quay lại xét (timer JS có thể dừng khi app ở nền nên xét lại lúc «active»)
