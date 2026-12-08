@@ -260,7 +260,7 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
             <OSo vong={daChoiPhut + s.phutChoiDuoc > 0 ? daChoiPhut / (daChoiPhut + s.phutChoiDuoc) : 0} mau={HERO.phu} ic="dongho" so={`${daChoiPhut} phút`} nhan="Đã chơi"
               bam={() => router.push("/bao-cao" as never)} />
             {/* #1048: ô việc bấm được ⇒ nói rõ «Xem ›», mở danh sách việc của ĐÚNG bé đang xem */}
-            <OSo vong={yViec ? xViec / yViec : 0} mau="#5cb98f" ic="tick" so={yViec ? `${xViec}/${yViec} việc` : `${xViec} việc`} nhan="Đã làm · Xem ›" bam={() => xemViecCuaCon(conId)} />
+            <OSo vong={yViec ? xViec / yViec : 0} mau="#5cb98f" ic="tick" so={yViec ? `${xViec}/${yViec} việc` : `${xViec} việc`} nhan="Đã làm · Xem ›" nhanDoc={`Đã làm, xem việc của ${c.ten}`} bam={() => xemViecCuaCon(conId)} />
           </View>
         ) : null}
         {/* hai nút: vàng (Khoá mọi máy / Mở khoá ngay) + sáng (Giao việc / Đổi giờ) — #1048: một tên «việc» như màn Giao việc, tab Việc & quà */}
@@ -357,10 +357,10 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
 });
 
 /** Ô số trên thẻ navy (Bàn bm2-trang-chu v44 `.o`: cao 52, vòng tiến độ 34 + icon, số 16 đậm + nhãn 11,5). `vong` 0..1. */
-function OSo({ vong, mau, ic, so, nhan, bam }: { vong: number; mau: string; ic: TenIcon; so: string; nhan: string; bam: () => void }) {
+function OSo({ vong, mau, ic, so, nhan, nhanDoc, bam }: { vong: number; mau: string; ic: TenIcon; so: string; nhan: string; /** nhãn đọc màn hình (không đọc «›») */ nhanDoc?: string; bam: () => void }) {
   const C = 2 * Math.PI * 15, t = Math.max(0, Math.min(1, vong));
   return (
-    <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={`${so}, ${nhan}`}
+    <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={`${so}, ${nhanDoc ?? nhan}`}
       style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 9, minHeight: 52, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 16,
         backgroundColor: "rgba(255,255,255,0.08)", boxShadow: "inset 0px 0px 0px 1px rgba(244,199,106,0.22)" }}>
       <View style={{ width: 34, height: 34, alignItems: "center", justifyContent: "center" }}>

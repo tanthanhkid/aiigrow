@@ -16,6 +16,9 @@ export const napNvTab = async (): Promise<NvTab> => {
 export const viecCuaCon = (ds: NhiemVuMoi[], con: string) => ds.filter((x) => x.bat && (x.giao_cho === con || x.giao_cho === null));
 
 /** #1048: mở danh sách việc của một Con (tab «Việc & quà» › «Việc mỗi ngày»). `moi` = id việc vừa thêm ⇒ tab đưa các việc đó lên đầu, ghi «Vừa thêm»
- *  và cuộn tới. `navigate` về route tab đã có trong ngăn xếp ⇒ đóng các màn Giao việc / Thêm việc riêng phía trên (‹ không quay lại form vừa điền). */
-export const xemViecCuaCon = (con: string, moi: string[] = []) =>
-  router.navigate({ pathname: "/diem-qua", params: moi.length ? { con, moi: moi.join(",") } : { con } } as never);
+ *  và cuộn tới. Gọi từ màn ngăn xếp gốc (Giao việc / Thêm việc riêng) ⇒ `dismissTo` lùi về nhóm tab đã có (đóng các màn phía trên, ‹ không quay lại
+ *  form vừa điền) — `navigate` ở đó đẩy THÊM một bản nhóm tab. Gọi từ trong tab (Hôm nay) ⇒ không có gì để đóng, `navigate` đổi tab. */
+export const xemViecCuaCon = (con: string, moi: string[] = []) => {
+  const toi = { pathname: "/diem-qua", params: moi.length ? { con, moi: moi.join(",") } : { con } } as never;
+  if (router.canDismiss()) router.dismissTo(toi); else router.navigate(toi);
+};

@@ -18,7 +18,7 @@ export default function BuocTiep() {
   if (!d) return <Man><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const ten = tenGoi(d.ten);
   const buoc: [TenIcon, string, string, string][] = [
-    ["lich", `Một ngày của ${ten}`, "Học · Vận động · Giúp Ba Mẹ", `/giao-nv?con=${id}`],
+    ["lich", `Một ngày của ${ten}`, "Học · Vận động · Giúp Ba Mẹ", `/giao-nv?con=${id}&ve=1`],   // #1048: thêm việc xong quay lại danh sách bước
     ["qua", `Quà của ${ten}`, "Voucher hoặc Ba Mẹ tự điền", `/vi/qua?con=${id}`],
     // 15/11 (#264): bước «Chơi bằng sao» — màn bm2-gio đã bỏ ⇒ mở Ví sao của con (1 sao = 1 phút, sao khởi đầu đã tặng lúc tạo hồ sơ)
     ["sao", "Chơi bằng sao", "1 sao = 1 phút chơi · sao khởi đầu", `/vi/${id}`],

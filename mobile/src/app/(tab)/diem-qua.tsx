@@ -4,8 +4,8 @@
 // Người trông giúp (dữ liệu cũ): duyệt + trao quà được; giao / sửa việc ẩn.
 // 15/11 (#263/#266, them-e91jg28j): viên sao dưới từng con (âm = viên cảnh báo); đang nợ ⇒ thẻ cảnh báo «<Con> đang nợ Ba Mẹ 20 sao · −20 sao ·
 // Duyệt 2 việc chờ là hết nợ ›», việc chờ duyệt ghi «trả nợ 10 sao». 1 sao = 1 phút chơi (bỏ «đổi ra phút»).
-import { useMemo, useRef, useState } from "react";
-import { router, useLocalSearchParams } from "expo-router";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Pressable, View } from "react-native";
 import { KHOI } from "@/lib/clay";
 import {
@@ -38,7 +38,11 @@ export default function TabNhiemVu() {
   const [chon, setChon] = useState<string | null>(null);
   // #970: tab Việc & quà là chỗ chính của quà — Ví sao / Cài đặt / Hồ sơ dẫn về đây kèm ?con= ⇒ bé đó thắng lựa chọn chip cũ (như tab Báo cáo)
   // #1048: ?moi=<id,…> = việc vừa thêm (Giao việc / Thêm việc riêng › xemViecCuaCon) ⇒ đứng đầu «Việc mỗi ngày», ghi «Vừa thêm», cuộn tới
-  const { con: conVao, moi: moiVao } = useLocalSearchParams<{ con?: string; moi?: string }>();
+  const { con: conVao, moi: moiThat } = useLocalSearchParams<{ con?: string; moi?: string }>();
+  // «Vừa thêm» chỉ cho lượt xem ngay sau khi thêm: rời tab rồi quay lại (route tab giữ ?moi=) thì thôi
+  const [moiDaXem, setMoiDaXem] = useState<string | undefined>(undefined);
+  useFocusEffect(useCallback(() => () => setMoiDaXem(moiThat), [moiThat]));
+  const moiVao = moiThat && moiThat !== moiDaXem ? moiThat : undefined;
   const moi = useMemo(() => new Set((moiVao ?? "").split(",").filter(Boolean)), [moiVao]);
   const [cuonToi, setCuonToi] = useState<{ y: number } | null>(null);
   const daCuon = useRef<string | undefined>(undefined);
@@ -90,7 +94,7 @@ export default function TabNhiemVu() {
         </View>
       ) : undefined}>
       {/* #492: hàng chọn bé dùng chung (ảnh tròn chữ cái + chip sao); bỏ thẻ navy ví sao — nợ chỉ còn một dòng nhỏ trên khối chờ duyệt */}
-      {d.g.con.length > 1 ? <HangChonBe ds={d.g.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={c.id} doi={(x) => { if (!x) return; setChon(x.id); if (conVao || moiVao) router.setParams({ con: x.id, moi: undefined }); }} so={soCho}
+      {d.g.con.length > 1 ? <HangChonBe ds={d.g.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={c.id} doi={(x) => { if (!x) return; setChon(x.id); if (conVao || moiThat) router.setParams({ con: x.id, moi: undefined }); }} so={soCho}
         bamSao={(x) => router.push(`/vi/${x.id}` as never)} /> : null}
       {k === "am" && cua.cho.length ? (
         <Chu kieu="dam" co={13.5} mau={M.chu2} style={{ marginHorizontal: 4 }}>

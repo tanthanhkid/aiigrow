@@ -6,7 +6,7 @@
 //  · giờ máy bị đổi (lech_gio — bm-duyet/05 cũ, giữ): «Chuyện gì đã xảy ra» + mở khoá sau khi nói chuyện hoặc để khoá.
 //  · 15/11 nợ quá 1.000 sao (no_qua_1000 — thiết kế them-5twxl6hf «Cảnh báo nợ sao», #266): thẻ đào «<Con> đã nợ quá 1.000 sao · 19:41 · đang nợ 1.020 · vượt
 //    mốc sau lần cho vay 30 sao», «Ví sao của <Con> −1.020 sao», «Ba Mẹ nên biết» (không chặn việc cho vay · sao nhiệm vụ trả nợ trước · 7 ngày qua vay / trả),
-//    «Giao thêm nhiệm vụ để trả nợ» · «Xem ví sao» · «Cho vay thêm» (bảng them-y1r1eidm) · «Đã biết».
+//    «Giao thêm việc để trả nợ» · «Xem ví sao» · «Cho vay thêm» (bảng them-y1r1eidm) · «Đã biết».
 // Máy của cảnh báo: chi_tiet.mayId nếu có, không thì dò tên máy trong câu cảnh báo (GET canh-bao chưa trả device_id). AiiGrow không đọc nội dung của con.
 import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";

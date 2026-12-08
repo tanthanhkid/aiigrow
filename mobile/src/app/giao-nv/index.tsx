@@ -22,7 +22,8 @@ type Kho = { chuDe: { ten: string; e: string }[]; ds: { ten: string; e: string }
 const MUC_TAB: Record<MucDm["ma"], { e: string; mau: MauMuc }> = { hoc: { e: "📚", mau: "ngoc" }, van_dong: { e: "🏃", mau: "lam" }, giup_ba_me: { e: "🏠", mau: "cam" } };
 
 export default function GiaoViec() {
-  const { con: conSan } = useLocalSearchParams<{ con?: string }>();
+  // ?ve=1: mở từ danh sách bước (Bước tiếp của bé mới) ⇒ thêm xong quay lại đó, không sang Việc & quà (#1048)
+  const { con: conSan, ve } = useLocalSearchParams<{ con?: string; ve?: string }>();
   const [conChon, setConChon] = useState<string | null>(conSan ?? null);
   // #1001: màn có thể được dùng lại với ?con= mới (web: «+ Việc» ở Việc & quà sau khi đã mở Giao việc từ Hôm nay) ⇒ bé trong đường dẫn luôn thắng lựa chọn cũ
   const [sanCu, setSanCu] = useState(conSan);
@@ -43,14 +44,14 @@ export default function GiaoViec() {
   // một khối theo Con (key) ⇒ đổi con là tải lại đúng danh mục (đánh dấu «Đã có» theo con) và xoá lựa chọn cũ
   // ?con= lạ rồi Ba Mẹ chọn bé ở dải trên ⇒ vẫn giữ dải để đổi bé
   const coSan = !!conSan && g.d.con.some((x) => x.id === conSan);
-  return <GiaoCho key={c.id} c={c} dsCon={g.d.con.length > 1 && !coSan ? g.d.con : null} tatCaCon={g.d.con} doiCon={setConChon} />;
+  return <GiaoCho key={c.id} c={c} dsCon={g.d.con.length > 1 && !coSan ? g.d.con : null} tatCaCon={g.d.con} doiCon={setConChon} veLai={ve === "1"} />;
 }
 
 const TIEU = "Giao việc";
 // Việc gợi ý đã chạm ＋ giữ theo Con khi mở «+ Ba Mẹ tự thêm việc» rồi quay lại (màn có thể dựng lại ⇒ không để state mất im lặng — #756)
 const chonGiu = new Map<string, string[]>();
 
-function GiaoCho({ c, dsCon, tatCaCon, doiCon }: { c: GiaDinh["con"][number]; dsCon: GiaDinh["con"] | null; tatCaCon: GiaDinh["con"]; doiCon: (id: string) => void; }) {
+function GiaoCho({ c, dsCon, tatCaCon, doiCon, veLai }: { c: GiaDinh["con"][number]; dsCon: GiaDinh["con"] | null; tatCaCon: GiaDinh["con"]; doiCon: (id: string) => void; veLai: boolean }) {
   // danh mục (mã + «Đã có» theo Con) và kho việc (emoji từng việc / chủ đề — cùng tên, server/lib/kho-viec.ts) tải song song
   const dm = useTai(async () => {
     // #1048: kèm danh sách việc hiện có ⇒ dòng «<Con> đang có N việc · Xem ›» (lỗi ⇒ bỏ dòng, không chặn màn)
@@ -80,7 +81,7 @@ function GiaoCho({ c, dsCon, tatCaCon, doiCon }: { c: GiaDinh["con"][number]; ds
     const r = await bm.goi<{ taoMoi: number; ids?: string[] }>("nhiem-vu/danh-muc", { con: c.id, viec: chon });
     chonGiu.delete(c.id);
     baoKhiVe(r.taoMoi ? `Đã thêm ${r.taoMoi} việc vào ngày của ${c.ten}` : `${c.ten} đã có sẵn các việc này`);
-    xemViecCuaCon(c.id, r.ids ?? []);   // #1048: về thẳng danh sách việc của bé, việc vừa thêm ở đầu (không quay về màn trước)
+    if (veLai) router.back(); else xemViecCuaCon(c.id, r.ids ?? []);   // #1048: về thẳng danh sách việc của bé, việc vừa thêm ở đầu (trừ khi mở từ danh sách bước)
   });
   const t = MUC_TAB[m.ma];
   const ds = (cd: ChuDe) => (
@@ -99,7 +100,7 @@ function GiaoCho({ c, dsCon, tatCaCon, doiCon }: { c: GiaDinh["con"][number]; ds
         {/* #1036: nút mờ khi chưa chọn việc ⇒ nói cách chọn ngay sát nút */}
         {chon.length ? null : <Chu kieu="dam" co={13.5} mau={M.chu2} style={{ textAlign: "center" }}>Chạm ＋ để chọn việc</Chu>}
         <Nut chu={chon.length ? `Thêm ${chon.length} việc vào ngày của ${c.ten}` : `Thêm vào ngày của ${c.ten}`} ic="sao" ic3d rong dangChay={dangChay} tat={!chon.length} bam={them} />
-        <LienKet chu="+ Ba Mẹ tự thêm việc" bam={() => router.push(`/giao-nv/tu-dat?con=${c.id}&muc=${muc}&sau=2` as never)} />
+        <LienKet chu="+ Ba Mẹ tự thêm việc" bam={() => router.push(`/giao-nv/tu-dat?con=${c.id}&muc=${muc}&sau=2${veLai ? "&ve=1" : ""}` as never)} />
       </>}>
       {dsCon ? <DaiCon ds={dsCon} chon={c.id} doi={(x) => doiCon(x.id)} /> : null}
       {/* #1048: màn Giao việc có lối xem việc bé đang có (trước chỉ có ở tab Việc & quà) */}
