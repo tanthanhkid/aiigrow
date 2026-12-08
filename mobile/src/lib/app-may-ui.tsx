@@ -8,32 +8,35 @@ import type { Nhom } from "./app-web";
 import { BONG, KHOI } from "./clay";
 import { icCuaApp, OIconTrang, OTim } from "./ui-bm3";
 import { Chu, IconNet, M, Nut } from "./ui";
+import { laAppHeThong, soThuTuThem } from "./xep-app-them";
 
-export type AppMay = { khoa: string; muc: string; ten: string; icon: string | null; trangThai: string; nhaPhatHanh: string | null; /** #780: trình duyệt — vào trang nào do luật web quyết */ trinhDuyet?: boolean };
+export type AppMay = { khoa: string; muc: string; ten: string; icon: string | null; trangThai: string; nhaPhatHanh: string | null; /** #780: trình duyệt — vào trang nào do luật web quyết */ trinhDuyet?: boolean;
+  /** #1065: phút bé dùng app này trên máy 30 ngày qua — «Thêm app» đưa app dùng nhiều lên đầu */ phutDung?: number };
 export type MayApp = { id: string; ten: string; nen: string; luc: string | null; ds: AppMay[] };
 
 /** Chuẩn hoá tên để so trùng (bỏ dấu, chữ thường, chỉ chữ + số). */
 export const chuanTen = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]/g, "");
 
-/** Máy ĐÃ GHÉP của bé `con` kèm danh sách app máy gửi về (máy lỗi tải ⇒ bỏ, không làm hỏng màn). */
+/** Máy ĐÃ GHÉP của bé `con` kèm danh sách app máy gửi về (máy lỗi tải ⇒ bỏ, không làm hỏng màn). #1065: kèm phút ĐÚNG bé này dùng từng app (`phutCon`). */
 export async function taiAppCuaCon(con: string, truoc?: ConChiTiet): Promise<MayApp[]> {
   const ct = truoc ?? await bm.goi<ConChiTiet>(`con/${con}`);
-  const r = await Promise.all(ct.may.map((m) => bm.goi<{ ds: AppMay[]; capNhatLuc: string | null }>(`may/${m.id}/ung-dung`)
+  const r = await Promise.all(ct.may.map((m) => bm.goi<{ ds: AppMay[]; capNhatLuc: string | null }>(`may/${m.id}/ung-dung?phutCon=${encodeURIComponent(con)}`)
     .then((x): MayApp | null => ({ id: m.id, ten: m.ten, nen: m.nen, luc: x.capNhatLuc, ds: x.ds }), () => null)));
   return r.filter((x): x is MayApp => !!x);
 }
 
-/** App chưa xếp, không trùng tên giữa các máy, bỏ app hệ thống và app `daXep` (đã có trong danh sách của bé). */
+/** App chưa xếp, không trùng tên giữa các máy, bỏ app hệ thống và app `daXep` (đã có trong danh sách của bé).
+ *  #1065: app bé dùng nhiều (cộng phút mọi máy) rồi app phổ biến với trẻ lên đầu — lib/xep-app-them › soThuTuThem. */
 export function appChuaXep(may: MayApp[], daXep: (a: AppMay) => boolean): (AppMay & { k: string; tenMay: string })[] {
-  const thay = new Set<string>();
-  const kq: (AppMay & { k: string; tenMay: string })[] = [];
+  const thay = new Map<string, AppMay & { k: string; tenMay: string }>();
   for (const m of may) for (const a of m.ds) {
     const k = chuanTen(a.ten);
-    if (!k || thay.has(k) || a.trangThai === "he_thong" || daXep(a)) continue;
-    thay.add(k);
-    kq.push({ ...a, k, tenMay: m.ten });
+    if (!k || laAppHeThong(a) || daXep(a)) continue;
+    const co = thay.get(k);
+    if (co) { co.phutDung = (co.phutDung ?? 0) + (a.phutDung ?? 0); continue; }
+    thay.set(k, { ...a, k, tenMay: m.ten });
   }
-  return kq.sort((a, b) => a.ten.localeCompare(b.ten, "vi"));
+  return [...thay.values()].sort(soThuTuThem);
 }
 
 const gioMay = (iso: string | null) => { if (!iso) return null; const d = new Date(iso); return Number.isNaN(+d) ? null : `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; };
@@ -73,7 +76,7 @@ export function KhoiAppMay({ ten, may, daXep, chon, ghep, chuaGhep, loc: locNgoa
       </View>
     );
   }
-  const tong = may.reduce((n, m) => n + m.ds.filter((a) => a.trangThai !== "he_thong").length, 0);
+  const tong = may.reduce((n, m) => n + m.ds.filter((a) => !laAppHeThong(a)).length, 0);
   const m0 = may[0];
   const chua = appChuaXep(may, daXep);
   const soChuaMo = chua.filter((a) => !a.trinhDuyet).length;
