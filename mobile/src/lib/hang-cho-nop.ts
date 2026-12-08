@@ -1,0 +1,77 @@
+// #1077: hàng chờ bài nộp lúc mất mạng — thuần (không React / Expo) để test được; nơi ghi bền do api-tre truyền vào (web: localStorage,
+// app: tệp trong thư mục Documents + token phiên trong SecureStore).
+// - Mỗi bài lưu kèm bé đã nộp (`con`) + token phiên lúc nộp: chỉ gửi bằng phiên của chính bé đó. «Đổi bé» rồi có mạng ⇒ bài của bé trước
+//   gửi bằng token cũ của bé đó; token cũ bị máy chủ từ chối (401/403, bé đã ra khỏi máy) ⇒ GIỮ bài, chờ bé vào lại rồi gửi bằng phiên mới.
+// - Ghi bền lỗi (đầy bộ nhớ…) ⇒ bài vẫn nằm trong RAM, gửi được khi app còn mở; màn báo «đừng tắt app» thay vì «không mất».
+export type TepNop = { mime: string; base64: string };
+export type BaiNop = { anh: TepNop[]; ghiChu?: string; ghiAm?: TepNop };
+export type ViecCho = { id: string; luot: string; con: string | null; token: string | null; /** mốc nộp (ms) */ luc: number; bai: BaiNop };
+
+/** Nơi ghi bền. `doc` bỏ qua mục hỏng; `ghi` ném lỗi khi không ghi được. */
+export type KhoHang = { doc: () => Promise<ViecCho[]>; ghi: (v: ViecCho) => Promise<void>; xoa: (id: string) => Promise<void> };
+/** Lỗi gửi: `ma` "mat_mang" = chưa tới máy chủ; `status` mã HTTP. */
+export type LoiGui = { ma?: string; status?: number };
+/** Phiên đang dùng trên máy: token + bé (bé chỉ biết khi đã nạp hồ sơ của đúng token đó). */
+export type PhienHienTai = { token: string | null; con: string | null };
+/** `token` null ⇒ gửi bằng phiên đang dùng (client kid, 401 ⇒ đăng xuất như mọi lời gọi); có token ⇒ gửi bằng đúng token đó. */
+export type GuiBai = (luot: string, bai: BaiNop, token: string | null) => Promise<unknown>;
+
+/** Bài chờ quá lâu (bé không vào lại máy) ⇒ bỏ, không giữ ảnh mãi trên máy. */
+export const HAN_GIU_MS = 7 * 86_400_000;
+
+/** Id tệp / khoá SecureStore an toàn (chữ, số, . - _). Một bài chờ cho mỗi lượt của mỗi bé. */
+export const idViec = (luot: string, con: string | null) => `${con ?? "x"}_${luot}`.replace(/[^\w.-]/g, "_").slice(0, 120);
+
+export function taoHang(kho: KhoHang) {
+  const ram = new Map<string, ViecCho>();
+  let daNap: Promise<void> | null = null;
+  let dangGui: Promise<number> | null = null;
+  const nap = () => (daNap ??= kho.doc().then((ds) => { for (const v of ds) if (!ram.has(v.id)) ram.set(v.id, v); }).catch(() => {}));
+  const bo = async (id: string) => { ram.delete(id); await kho.xoa(id).catch(() => {}); };
+
+  return {
+    nap,
+    /** Số bài còn chờ (theo RAM — gọi sau `nap`). */
+    so: () => ram.size,
+    /** Xếp bài vào hàng. → true khi đã ghi bền (tắt app vẫn còn). Bài cùng lượt cùng bé thay bài cũ. */
+    async them(v: Omit<ViecCho, "id">): Promise<boolean> {
+      await nap();
+      const viec = { ...v, id: idViec(v.luot, v.con) };
+      ram.set(viec.id, viec);
+      try { await kho.ghi(viec); return true; } catch { return false; }
+    },
+    /** Nộp lúc chưa biết bé (mở app mất mạng, chưa nạp được hồ sơ) ⇒ khi biết bé của token đó thì gắn vào bài (để bé vào lại vẫn gửi được). */
+    async ganCon(token: string, con: string) {
+      await nap();
+      for (const v of [...ram.values()]) {
+        if (v.con || v.token !== token) continue;
+        const moi = { ...v, con };
+        ram.set(v.id, moi);                                      // giữ id cũ (tệp / khoá token theo id lúc nộp)
+        await kho.ghi(moi).catch(() => {});
+      }
+    },
+    /** Gửi lại cả hàng. → số bài còn chờ. Lời gọi chồng nhau (màn + AppState + hẹn giờ) dùng chung một lượt gửi. */
+    gui(guiBai: GuiBai, phien: PhienHienTai, bay: number): Promise<number> {
+      return (dangGui ??= (async () => {
+        await nap();
+        for (const v of [...ram.values()]) {
+          if (bay - v.luc > HAN_GIU_MS) { await bo(v.id); continue; }
+          // phiên của chính bé: token lúc nộp còn đang dùng, hoặc bé đã vào lại (token mới, cùng bé); bài cũ chưa gắn bé ⇒ phiên đang dùng
+          const hien = !!phien.token && (v.token === phien.token || (!!v.con && v.con === phien.con) || (!v.token && !v.con));
+          if (!hien && !v.token) continue;                      // bài của bé khác mà không có token ⇒ chờ bé đó vào lại
+          try {
+            await guiBai(v.luot, v.bai, hien ? null : v.token);
+          } catch (e) {
+            const l = (e ?? {}) as LoiGui;
+            if (l.ma === "mat_mang") break;                     // chưa có mạng: giữ cả hàng
+            if (l.status === 401 || l.status === 403) { if (hien) break; continue; }   // hết phiên đang dùng ⇒ dừng; token cũ của bé khác ⇒ giữ chờ bé vào lại
+            if (l.status === undefined || l.status >= 500 || l.status === 429) continue; // máy chủ trục trặc: giữ bài này, thử bài sau
+            // lỗi nghiệp vụ (đã nộp, hết hạn…) ⇒ bỏ khỏi hàng, không gửi mãi
+          }
+          await bo(v.id);
+        }
+        return ram.size;
+      })().finally(() => { dangGui = null; }));
+    },
+  };
+}

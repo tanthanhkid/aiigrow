@@ -38,7 +38,7 @@ export default function DangLam() {
   const [chuNop, nhac] = NOP[d.bang_chung] ?? NOP.anh;
   const xong = () => lam(async () => {
     const r = await nopBai(luot, {});
-    router.replace(r.trang_thai === "duoc_duyet" ? `/tre/duoc-duyet/${luot}` : `/tre/cho-duyet?${new URLSearchParams({ diem: String(d.sao ?? d.diem), ten: d.ten, ...(r.daXepHang ? { xep: "1" } : {}) })}`);
+    router.replace(r.trang_thai === "duoc_duyet" ? `/tre/duoc-duyet/${luot}` : `/tre/cho-duyet?${new URLSearchParams({ diem: String(d.sao ?? d.diem), ten: d.ten, ...(r.daXepHang ? { xep: r.ben ? "1" : "ram" } : {}) })}`);
   });
   const nop = () => (conGiay > 0 ? docTo(`Làm thêm ${Math.ceil(conGiay / 60)} phút nữa nhé`) : d.bang_chung === "xong" ? xong() : router.push(`/tre/chup/${luot}?nv=${d.id}`));
   return (
