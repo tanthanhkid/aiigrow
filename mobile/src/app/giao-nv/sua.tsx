@@ -127,7 +127,7 @@ export default function SuaViec() {
               <Chu co={13} mau={M.chu3}>Tắt thì con báo xong là nhận sao</Chu>
             </View>
             {/* #1061: công tắc ghi chữ «Bật» / «Tắt» cạnh bên — không chỉ dựa vào màu */}
-            <Chu kieu="rat" co={14} mau={f.duyet ? M.chu : M.chu3}>{f.duyet ? "Bật" : "Tắt"}</Chu>
+            <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Chu kieu="rat" co={14} mau={f.duyet ? M.chu : M.chu3}>{f.duyet ? "Bật" : "Tắt"}</Chu></View>
             <CongTac nhan="Ba Mẹ xem rồi mới cộng sao" bat={f.duyet} doi={setDuyet} />
           </The>
           {d.con.length > 1 ? (

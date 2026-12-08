@@ -1575,7 +1575,7 @@ await kichBan("#1061 Việc & quà: «Sửa» ở dòng quà, «Sửa ›» ở 
   xet(await doi("Lưu quà Đi xem phim cuối tuần") && await doi("Xoá quà này"), "nút «Sửa» ở dòng quà ⇒ màn Sửa quà (có «Xoá quà này»)");
   await di("/diem-qua");
   await doi("Quà của Bảo Anh");
-  xet(await doi("Con tự đổi") && !(await js(`!!document.querySelector('[aria-label="Sửa AiiCafe 20k"]')`)), "voucher không có nút «Sửa» (Ba Mẹ mua bằng tiền)");
+  xet(await doi("Con tự đổi") && !(await js(`!!document.querySelector('[aria-label^="Sửa "][aria-label*="AiiCafe"]')`)), "voucher không có nút «Sửa» (Ba Mẹ mua bằng tiền)");
   await di("/giao-nv?con=c2");
   await doi("Đọc sách 20 phút");
   xet(await doi("Đã có") && await js(`document.querySelector('[aria-label="Làm xong bài tập về nhà trước giờ chơi, 10 sao, đã có"]')?.getAttribute("aria-disabled") === "true"`),
