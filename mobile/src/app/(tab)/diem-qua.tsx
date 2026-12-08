@@ -107,7 +107,7 @@ export default function TabNhiemVu() {
       ) : null}
 
       {daPhat ? (
-        <Pressable onPress={() => setCuonToi({ y: daPhat.y })} accessibilityRole="button" accessibilityLabel={`Xem quà đã phát gần đây của ${ten}`}
+        <Pressable onPress={() => (daPhat.cuonWeb ? daPhat.cuonWeb() : setCuonToi({ y: daPhat.y }))} accessibilityRole="button" accessibilityLabel={`Xem quà đã phát gần đây của ${ten}`}
           style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: M.the,
             alignSelf: "flex-start" }, KHOI.nho, pressed && { opacity: 0.7 }]}>
           <IconNet ten="qua" co={18} />
@@ -167,7 +167,7 @@ export default function TabNhiemVu() {
               return <HangViec key={x.id} dau={i === 0} ic={ic} mau={mau} tieu={x.ten} phu={moi.has(x.id) ? `Vừa thêm · ${phu}` : phu}
                 phai={baMe ? <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><SaoVien n={x.diem} nho /><Chu kieu="rat" co={14} mau={M.lienKet}>Sửa ›</Chu></View>
                   : <SaoVien n={x.diem} nho />}
-                nhanDoc={baMe ? `Sửa việc ${x.ten}` : undefined} bam={baMe ? () => router.push(`/giao-nv/sua?id=${x.id}` as never) : undefined} />;
+                nhanDoc={baMe ? `Sửa việc ${x.ten}, ${moi.has(x.id) ? "vừa thêm, " : ""}${phu}, ${x.diem} sao` : undefined} bam={baMe ? () => router.push(`/giao-nv/sua?id=${x.id}` as never) : undefined} />;
             })}
           </The>
         </View>
