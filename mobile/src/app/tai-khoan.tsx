@@ -5,7 +5,7 @@
 import { hienSo } from "@/lib/lan-dau";
 import { useState } from "react";
 import { router } from "expo-router";
-import { TextInput, View } from "react-native";
+import { Platform, TextInput, View } from "react-native";
 import { bm, LoiApi } from "@/lib/api";
 import { usePhien } from "@/lib/phien";
 import { chuDau, KHOA_CA_NHA, napCaNha } from "@/lib/ca-nha";
@@ -15,6 +15,9 @@ import { ChuCaiCon } from "@/lib/ui-viec";
 import { DsBang } from "@/lib/ca-nha-ui";
 import { MUA_QUA_BAT } from "@/lib/mua-qua";
 import { Avt, BangTruot, BaoLoi, baoKhiVe, cauLoi, ChoTai, Chu, Dong, F, M, Man, Nhom, Nut, ONhap, TickDong, tien, useLam, useTai } from "@/lib/ui";
+
+/** #1066: «Đăng xuất» nói đúng thiết bị đang dùng — web «Trên trình duyệt này», iPad «Trên iPad này». */
+const THIET_BI_NAY = Platform.OS === "web" ? "Trên trình duyệt này" : Platform.OS === "ios" && Platform.isPad ? "Trên iPad này" : "Trên điện thoại này";
 
 export default function TaiKhoan() {
   const { ra } = usePhien();
@@ -113,7 +116,7 @@ export default function TaiKhoan() {
 
       <MucTieu chu="Rời đi" />
       <Nhom>
-        <Dong dau tieu="Đăng xuất" phu="Trên điện thoại này" trai={<OIcon ic="thoat" />} bam={() => ra()} />
+        <Dong dau tieu="Đăng xuất" phu={THIET_BI_NAY} trai={<OIcon ic="thoat" />} bam={() => ra()} />
         {!laChu ? <Dong tieu="Rời nhà" phu={soCon ? `Không trông ${soCon} con nữa` : "Không ở trong nhà này nữa"} trai={<OIcon ic="nha" />} bam={() => setMo("roi")} /> : null}
         <Dong tieu="Xoá tài khoản" phu="Xoá hẳn, không lấy lại được" trai={<OIcon ic="x" nen={M.loiSoft} />} nguyHiem bam={moXoa} />
       </Nhom>

@@ -44,6 +44,17 @@ export function chuNoQua(tieu: string): { tieu: string; phu: string } | null {
   return m ? { tieu: `Nợ quá ${m[2]} sao`, phu: `${m[1]} · đang nợ ${m[3]}` } : null;
 }
 
+/** #1066: tab «Cần trả lời» chia nhóm theo loại — việc con nộp · app & web con xin · con xin vay sao · con xin khác · quà · máy & cảnh báo (thứ tự hiện). */
+type LoaiCan = "viec" | "app" | "sao" | "xin" | "qua" | "may";
+const NHOM_CAN: [LoaiCan, string][] = [["viec", "Việc con nộp"], ["app", "App & web con xin"], ["sao", "Con xin vay sao"], ["xin", "Con xin khác"], ["qua", "Quà"], ["may", "Máy & cảnh báo"]];
+// lời xin của máy chủ (con_xin) / nhóm yeu_cau (xin vay sao + lời xin khác — app / web tách sang xin_app, mo_tep) ⇒ «xin», loaiCan tách tiếp theo chữ
+const LOAI_CAN_MC: Record<string, LoaiCan> = { nop_bai: "viec", con_xin: "xin", app_moi: "app", qua: "qua" };
+const LOAI_CAN_NHOM: Partial<Record<Nhom, LoaiCan>> = { nhiem_vu: "viec", thanh_tich: "viec", yeu_cau: "xin", xin_app: "app", mo_tep: "app", qua: "qua" };
+/** loại của một dòng cần trả lời. Lời xin: xin vay («Xin vay 20 sao», «Ken xin vay 15 sao») ⇒ «sao»; xin mở / dùng app, web, tệp ⇒ «app»; còn lại
+ *  («Xin phép», «Xin thêm 15 phút», «Ken xin: đi chơi») ⇒ «xin». Dòng khác theo loại máy chủ / nhóm, không rõ ⇒ «máy & cảnh báo». */
+const loaiCan = (tieu: string, l: LoaiCan | undefined): LoaiCan =>
+  l !== "xin" ? l ?? "may" : /(^|\s)xin vay/i.test(tieu) ? "sao" : /(^|\s)xin (mở|dùng)(\s|$)/i.test(tieu) ? "app" : "xin";   // không dùng \b: «ở» không phải chữ với \b
+
 const ngayCua = (s: string) => {
   const t = new Date(s), h = new Date();
   const hq = new Date(h.getFullYear(), h.getMonth(), h.getDate() - 1);
@@ -75,17 +86,17 @@ export default function DsThongBaoMan() {
   // máy chủ mới gom «Cần Ba Mẹ để ý» (mất mạng, quên PIN, cảnh báo, con xin, nộp bài, máy chưa bảo vệ) ⇒ dùng nguyên; «Để biết» = các dòng còn lại
   const mayChu = d.canDeY;
   const can = mayChu ? [] : d.ds.filter(canDeY), biet = d.ds.filter((x) => !(mayChu ? daGom(x, mayChu) : canDeY(x)));
-  type Dong = { id: string; deY: boolean; iso: string; luc: string; ic: TenIcon; tieu: string; phu?: string; lam?: string; bam: () => void };
+  type Dong = { id: string; deY: boolean; loai: LoaiCan; iso: string; luc: string; ic: TenIcon; tieu: string; phu?: string; lam?: string; bam: () => void };
   const dsDong: Dong[] = [
     ...(mayChu ?? []).map((x): Dong => {
       const no = x.loai === "canh_bao" ? chuNoQua(x.tieu) : null;
-      return { id: x.id, deY: true, iso: x.luc, luc: ngayCua(x.luc), ic: no ? "canh_bao" : icXin(x.tieu, IC_CAN[x.loai] ?? "chuong"), tieu: no?.tieu ?? x.tieu, phu: no?.phu ?? x.phu,
+      return { id: x.id, deY: true, loai: loaiCan(x.tieu, LOAI_CAN_MC[x.loai]), iso: x.luc, luc: ngayCua(x.luc), ic: no ? "canh_bao" : icXin(x.tieu, IC_CAN[x.loai] ?? "chuong"), tieu: no?.tieu ?? x.tieu, phu: no?.phu ?? x.phu,
         lam: `${x.nut} ›`, bam: () => router.push(x.den as never) };
     }),
     ...[...can.map((x) => [x, true] as const), ...biet.map((x) => [x, false] as const)].map(([x, deY]): Dong => {
       const kk = KIEU[x.nhom] ?? KIEU.canh_bao;
       const no = x.nhom === "canh_bao_no" || x.nhom === "canh_bao" ? chuNoQua(x.tieu) : null;
-      return { id: x.id, deY, iso: x.luc, luc: ngayCua(x.luc), ic: no ? "canh_bao" : icXin(x.tieu, kk.ic), tieu: no?.tieu ?? x.tieu,
+      return { id: x.id, deY, loai: loaiCan(x.tieu, LOAI_CAN_NHOM[x.nhom]), iso: x.luc, luc: ngayCua(x.luc), ic: no ? "canh_bao" : icXin(x.tieu, kk.ic), tieu: no?.tieu ?? x.tieu,
         phu: [no?.phu ?? x.phu, x.imLang ? "trong giờ yên lặng" : null].filter(Boolean).join(" · "), lam: deY ? kk.lam ?? "Xem ›" : undefined, bam: () => router.push(x.den as never) };
     }),
   ].sort((p, q) => (Date.parse(q.iso) || 0) - (Date.parse(p.iso) || 0));
@@ -93,7 +104,8 @@ export default function DsThongBaoMan() {
   const hien = loc === "can" ? dsDong.filter((x) => x.deY) : dsDong;
   const homNay = hien.filter((x) => new Date(x.iso).toDateString() === new Date().toDateString());
   const truocDo = hien.filter((x) => !homNay.includes(x));
-  // Bàn them-0xf9hrgn: hộp thư — lọc «Tất cả · Cần trả lời (N)», nhóm «Hôm nay» / «Trước đó», chấm vàng = chưa đọc / cần trả lời
+  // Bàn them-0xf9hrgn: hộp thư — lọc «Tất cả · Cần trả lời (N)», nhóm «Hôm nay» / «Trước đó», chấm vàng = chưa đọc / cần trả lời.
+  // #1066: «Cần trả lời» chia nhóm theo loại (NHOM_CAN), mỗi nhóm mới nhất trước — không lẫn việc, app, quà
   const nhom = (chu: string, ds: Dong[]) => ds.length ? (
     <View key={chu} style={{ gap: 8 }}>
       <Chu kieu="rat" co={13.5} mau={M.chu3} style={{ marginHorizontal: 8, marginTop: 6 }}>{chu}</Chu>
@@ -116,8 +128,8 @@ export default function DsThongBaoMan() {
           );
         })}
       </View>
-      {nhom("Hôm nay", homNay)}
-      {nhom("Trước đó", truocDo)}
+      {loc === "can" ? NHOM_CAN.map(([l, chu]) => nhom(chu, hien.filter((x) => x.loai === l)))
+        : <>{nhom("Hôm nay", homNay)}{nhom("Trước đó", truocDo)}</>}
       {!hien.length ? <Chu kieu="dam" co={14} mau={M.chu3} style={{ marginHorizontal: 8 }}>{loc === "can" ? "Không có thông báo nào cần trả lời." : "Chưa có thông báo nào."}</Chu> : null}
     </Man>
   );

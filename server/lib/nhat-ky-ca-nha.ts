@@ -6,6 +6,7 @@ import { q } from "./db.ts";
 import { gioDiaPhuong } from "./gio.ts";
 import { TEN_NHOM_BM, tenCheDo } from "./chan-co-ban.ts";
 import { soVN } from "./so-sao.ts";
+import { laMaGoi, tenAppDep } from "./ten-app.ts";
 
 type DongNhatKy = { luc: string; ngay: string; con: string | null; tenCon: string | null; nguoi: string | null; tenNguoi: string | null;
   /** người lớn làm (kể cả khi sự kiện không ghi `nguoi`, vd gỡ máy tại máy) ⇒ app vẽ avatar Ba Mẹ, không phải avatar của Con */ baMe: boolean;
@@ -37,37 +38,58 @@ export function moTaDoiGioChoi(ct: Record<string, unknown>): string {
   }).join(" · ");
 }
 
+/** #1066: tên app trong nhật ký — tên tệp / mã gói («notepad.exe», «msedge.exe») ⇒ tên đẹp («Notepad», «Microsoft Edge»); tên Ba Mẹ gõ / tên miền giữ nguyên. */
+export const tenMucNk = (v: unknown): string => { const t = s(v).trim(); return t && (/\.exe$/i.test(t) || laMaGoi(t)) ? tenAppDep(t) : t; };
+const TEN_NEN: Record<string, string> = { windows: "Laptop", mac: "MacBook", ios: "iPad", android: "Điện thoại" };
+/** Tên máy hệ điều hành / hãng tự đặt: mẫu biết trước «DESKTOP-M01CK08», «LAPTOP-7Q2», «AIIGROW-CON», «WIN-…» (toàn HOA hoặc toàn thường — «desktop-abc12»
+ *  qua .local / DNS), mã máy Samsung «SM-T225». Tên Ba Mẹ đặt («PC-2», «PC-2024», «Laptop-Ken») giữ nguyên. */
+const laTenMayKyThuat = (t: string) => (/^(desktop|laptop|aiigrow|win)-[a-z0-9-]+$/i.test(t) && (t === t.toUpperCase() || t === t.toLowerCase()))
+  || /^SM-[A-Z]\d{3,}[A-Z0-9]*$/.test(t);
+/** #1066: tên máy trong nhật ký — tên Ba Mẹ đặt (tên hiện tại của máy, rồi tên lúc ghi); tên kỹ thuật ⇒ «Laptop của Bảo Anh». */
+export function tenMayNk(ten: unknown, nen?: string | null, tenCon?: string | null): string {
+  const t = s(ten).trim().replace(/\.local$/i, "");
+  if (t && !laTenMayKyThuat(t)) return t;
+  const loai = (nen && TEN_NEN[nen]) || "máy";
+  return tenCon ? `${loai} của ${tenCon}` : nen && TEN_NEN[nen] ? loai : "một máy";
+}
+const TEN_NHOM_CU = (v: unknown): string | null => (v === "tinh_phut" || v === "khong_tinh_phut" ? TEN_NHOM_BM[v] : null);
+
 /** Một sự kiện → câu hiển thị; null = không hiện trong nhật ký. `ai` = tên người lớn làm (null = con / Grow tự làm). */
-export function cauSuKien(loai: string, ct: Record<string, unknown>, ai: string | null):
+export function cauSuKien(loai: string, ct: Record<string, unknown>, ai: string | null, o: { tenMay?: string | null } = {}):
   Pick<DongNhatKy, "tieu" | "nhan" | "kieu"> & { phu?: string } | null {
   const nguoi = ai ?? "Ba Mẹ";
+  /** tên máy: tên hiện tại (nhatKyCaNha tra bảng devices) › tên lúc ghi (đã làm đẹp) */
+  const may = o.tenMay || tenMayNk(ct.ten);
   switch (loai) {
     case "gui_yeu_cau": {
       if (ct.vay === true) return { tieu: `Xin vay ${n(ct.so_sao)} sao`, nhan: "Con xin", kieu: "cho", phu: ct.muc_dich === "qua" ? "để đổi quà" : "để chơi" };
-      const g = s(ct.gia_tri);
+      const g = tenMucNk(ct.gia_tri);
       const tieu = ct.loai === "them_gio" ? `Xin thêm ${n(ct.phut)} phút` : g ? `Xin ${ct.loai === "cai_app" ? "dùng" : ct.loai === "mo_tep" ? "mở tệp" : "mở"} ${g}` : `Xin ${XIN[s(ct.loai)] ?? "Ba Mẹ"}`;
       return { tieu, nhan: "Con xin", kieu: "cho", phu: ct.loai !== "them_gio" && ct.phut ? `${n(ct.phut)} phút` : undefined };
     }
     // đồng ý lời xin vay ⇒ dòng «cho_vay» đã nói đủ (không hiện hai dòng)
     case "dong_y_yeu_cau": return ct.vay === true ? null
       // #262: lời xin app / web ⇒ «Mẹ Lan thêm YouTube · Tính phút»
-      : ct.tep === true ? { tieu: `${nguoi} cho mở tệp ${s(ct.gia_tri) || "trên máy"}`, nhan: null, kieu: "thuong" }
-      : ct.nhom ? { tieu: `${nguoi} thêm ${s(ct.gia_tri) || "một mục"}`, nhan: TEN_NHOM_BM[ct.nhom === "khong_tinh_phut" ? "khong_tinh_phut" : "tinh_phut"], kieu: "thuong" }
+      : ct.tep === true ? { tieu: `${nguoi} cho mở tệp ${tenMucNk(ct.gia_tri) || "trên máy"}`, nhan: null, kieu: "thuong" }
+      : ct.nhom ? { tieu: `${nguoi} thêm ${tenMucNk(ct.gia_tri) || "một mục"}`, nhan: TEN_NHOM_BM[ct.nhom === "khong_tinh_phut" ? "khong_tinh_phut" : "tinh_phut"], kieu: "thuong" }
       : { tieu: `${nguoi} cho ${XIN[s(ct.loai)] ?? "lời xin"}`, nhan: ct.tru_diem === true ? "Trừ sao" : null, kieu: "thuong" };
-    case "bo_qua_yeu_cau": return { tieu: `${nguoi} bỏ qua lời xin ${s(ct.gia_tri) || XIN[s(ct.loai)] || ""}`.trim(), nhan: "Bỏ qua", kieu: "thuong" };
+    case "bo_qua_yeu_cau": return { tieu: `${nguoi} bỏ qua lời xin ${tenMucNk(ct.gia_tri) || XIN[s(ct.loai)] || ""}`.trim(), nhan: "Bỏ qua", kieu: "thuong" };
     case "them_vao_danh_sach": {
       const ds = Array.isArray(ct.ds) ? (ct.ds as { ten?: unknown; nhom?: unknown }[]) : [];
-      const ten = ds.length === 1 ? s(ds[0]?.ten) : `${ds.length} mục`;
+      const ten = ds.length === 1 ? tenMucNk(ds[0]?.ten) : `${ds.length} mục`;
       const nh = ds.length === 1 && (ds[0]?.nhom === "tinh_phut" || ds[0]?.nhom === "khong_tinh_phut") ? TEN_NHOM_BM[ds[0].nhom] : null;
       return { tieu: `${nguoi} thêm ${ten} vào danh sách`, nhan: nh, kieu: "thuong" };
     }
     case "doi_nhom_danh_sach": {
       const muc = Array.isArray(ct.muc) ? (ct.muc as unknown[]).map(s) : [];
-      return { tieu: `${nguoi} đổi ${s(ct.ten) || muc[0] || "một mục"}`, nhan: ct.nhom === "khong_tinh_phut" ? TEN_NHOM_BM.khong_tinh_phut : TEN_NHOM_BM.tinh_phut, kieu: "thuong" };
+      // #1066: «Mẹ Lan đổi Microsoft Edge từ «Không trừ sao» thành «Trừ sao»» — `nhom_cu` ghi từ #1066; sự kiện cũ ⇒ «chuyển … sang «…»»
+      const ten = tenMucNk(s(ct.ten) || s(ct.ten_hien) || muc[0]) || "một mục";
+      const moi = ct.nhom === "khong_tinh_phut" ? TEN_NHOM_BM.khong_tinh_phut : TEN_NHOM_BM.tinh_phut, cu = TEN_NHOM_CU(ct.nhom_cu);
+      return { tieu: cu && cu !== moi ? `${nguoi} đổi ${ten} từ «${cu}» thành «${moi}»` : `${nguoi} chuyển ${ten} sang «${moi}»`, nhan: null, kieu: "thuong" };
     }
     case "bo_khoi_danh_sach": {
       const muc = Array.isArray(ct.muc) ? (ct.muc as unknown[]).map(s) : [];
-      return { tieu: `${nguoi} bỏ ${s(ct.ten) || muc[0] || "một mục"} khỏi danh sách`, nhan: null, kieu: "thuong" };
+      return { tieu: `${nguoi} bỏ ${tenMucNk(s(ct.ten) || muc[0]) || "một mục"} khỏi danh sách`, nhan: null, kieu: "thuong" };
     }
     case "cho_vay": return { tieu: `${nguoi} cho vay ${n(ct.so_sao)} sao`, nhan: "Cho vay", kieu: "ngoai",
       phu: n(ct.no_sau) ? `đang nợ ${soVN(ct.no_sau)} sao` : undefined };
@@ -92,8 +114,12 @@ export function cauSuKien(loai: string, ct: Record<string, unknown>, ai: string 
     case "cho_phep_app": { const a = Array.isArray(ct.app) ? ct.app.length : 0; return { tieu: `${nguoi} cho dùng ${a} app`, nhan: null, kieu: "thuong" }; }
     case "doi_luat_web": return { tieu: `${nguoi} đổi trang ${s(ct.muc)}`, nhan: null, kieu: "thuong" };
     // «Chặn» không còn (#258): luật cũ «chan» = bỏ khỏi danh sách
-    case "dat_luat_app": return { tieu: ct.loai === "chan" ? `${nguoi} bỏ ${s(ct.muc)} khỏi danh sách` : `${nguoi} đổi app ${s(ct.muc)}`,
-      nhan: ct.loai === "giai_tri" || ct.loai === "tinh_phut" ? TEN_NHOM_BM.tinh_phut : ct.loai === "hoc" || ct.loai === "cho_phep" || ct.loai === "khong_tinh_phut" ? TEN_NHOM_BM.khong_tinh_phut : null, kieu: "thuong" };
+    case "dat_luat_app": {
+      const ten = tenMucNk(ct.muc) || "một app";
+      const nhom = ct.loai === "giai_tri" || ct.loai === "tinh_phut" ? TEN_NHOM_BM.tinh_phut : ct.loai === "hoc" || ct.loai === "cho_phep" || ct.loai === "khong_tinh_phut" ? TEN_NHOM_BM.khong_tinh_phut : null;
+      // #1066: nói rõ đổi gì — «Mẹ Lan chuyển Microsoft Edge sang «Trừ sao»»
+      return { tieu: ct.loai === "chan" ? `${nguoi} bỏ ${ten} khỏi danh sách` : nhom ? `${nguoi} chuyển ${ten} sang «${nhom}»` : `${nguoi} đổi app ${ten}`, nhan: null, kieu: "thuong" };
+    }
     case "doi_gio_choi": return { tieu: `${nguoi} đổi giờ chơi`, nhan: null, kieu: "thuong" };
     // #961: «Mẹ Lan đổi giờ chơi · T2–T6 45 → 10 phút»
     // sự kiện trước #961 (không có `cu`) ghi cả lần Lưu không đổi gì ⇒ không hiện
@@ -115,11 +141,13 @@ export function cauSuKien(loai: string, ct: Record<string, unknown>, ai: string 
     case "khoa_ngay": return ct.hoanTac ? null : { tieu: `${nguoi} khoá máy`, nhan: null, kieu: "thuong" };
     case "mo_lai": return { tieu: `${nguoi} mở lại máy`, nhan: null, kieu: "thuong" };
     case "dat_pin": return { tieu: `${nguoi} đặt PIN mới`, nhan: null, kieu: "thuong" };
-    case "go_may": return { tieu: `${nguoi} gỡ ${s(ct.ten) || "một máy"}`, nhan: null, kieu: "thuong" };
-    case "doi_ten_may": return { tieu: `${nguoi} đổi tên máy`, nhan: null, kieu: "thuong" };
+    case "go_may": return { tieu: `${nguoi} gỡ ${may}`, nhan: null, kieu: "thuong" };
+    // tên cũ là tên kỹ thuật ⇒ «đặt tên máy «Máy học bài»» (không lộ «DESKTOP-…»)
+    case "doi_ten_may": { const tu = s(ct.tu).trim(), den = s(ct.den).trim();
+      return { tieu: !den || laTenMayKyThuat(den.replace(/\.local$/i, "")) ? `${nguoi} đổi tên máy` : tu && !laTenMayKyThuat(tu.replace(/\.local$/i, "")) ? `${nguoi} đổi tên máy «${tu}» thành «${den}»` : `${nguoi} đặt tên máy «${den}»`, nhan: null, kieu: "thuong" }; }
     // 14/11: khoá riêng một máy (lib/khoa-may.ts) · xoá hồ sơ Con (lib/xoa-con.ts)
-    case "khoa_may": return { tieu: `${nguoi} khoá ${s(ct.ten) || "một máy"}`, nhan: null, kieu: "thuong" };
-    case "mo_khoa_may": return { tieu: `${nguoi} mở khoá ${s(ct.ten) || "một máy"}`, nhan: null, kieu: "thuong" };
+    case "khoa_may": return { tieu: `${nguoi} khoá ${may}`, nhan: null, kieu: "thuong" };
+    case "mo_khoa_may": return { tieu: `${nguoi} mở khoá ${may}`, nhan: null, kieu: "thuong" };
     case "xoa_con": return { tieu: `${nguoi} xoá hồ sơ ${s(ct.ten) || "một bé"}`, nhan: null, kieu: "thuong" };
     default: return null;
   }
@@ -129,9 +157,11 @@ export async function nhatKyCaNha(fam: string, o: { con?: string | null; ngay?: 
   const soNgay = Math.max(1, Math.min(30, Math.round(o.ngay ?? 7)));
   const tu = new Date(now.getTime() - soNgay * 86_400_000);
   const [ev, f, dem] = await Promise.all([
-    q<{ loai: string; child_id: string | null; chi_tiet: Record<string, unknown>; nguoi: string | null; created_at: Date; ten_con: string | null; ten_nguoi: string | null }>(
-      `select e.loai, e.child_id, e.chi_tiet, e.nguoi, e.created_at, c.ten as ten_con, p.ten as ten_nguoi
+    q<{ loai: string; child_id: string | null; chi_tiet: Record<string, unknown>; nguoi: string | null; created_at: Date; ten_con: string | null; ten_nguoi: string | null;
+      ten_may: string | null; nen_may: string | null }>(
+      `select e.loai, e.child_id, e.chi_tiet, e.nguoi, e.created_at, c.ten as ten_con, p.ten as ten_nguoi, d.name as ten_may, d.platform as nen_may
          from events e left join children c on c.id = e.child_id left join parents p on p.id = e.nguoi
+         left join devices d on d.id = e.device_id and d.family_id = e.family_id
         where e.family_id = $1 and e.created_at >= $2 and ($3::text is null or e.child_id = $3) and e.loai = any($4::text[])
         order by e.created_at desc, e.seq desc limit 200`, [fam, tu, o.con ?? null, LOAI_NHAT_KY]),
     q<{ tz: string }>(`select tz from families where id = $1`, [fam]),
@@ -147,7 +177,9 @@ export async function nhatKyCaNha(fam: string, o: { con?: string | null; ngay?: 
   const tz = f[0]?.tz ?? "Asia/Ho_Chi_Minh";
   const ds: DongNhatKy[] = [];
   for (const e of ev) {
-    const c = cauSuKien(e.loai, e.chi_tiet ?? {}, e.ten_nguoi);
+    // #1066: máy còn trong nhà ⇒ tên hiện tại (Ba Mẹ đổi tên sau vẫn đúng); tên kỹ thuật ⇒ «Laptop của <bé>»
+    const ct = e.chi_tiet ?? {};
+    const c = cauSuKien(e.loai, ct, e.ten_nguoi, { tenMay: e.ten_may ? tenMayNk(e.ten_may, e.nen_may, e.ten_con) : tenMayNk(ct.ten, null, e.ten_con) });
     if (!c) continue;
     const g = gioDiaPhuong(new Date(e.created_at), tz);
     const hhmm = `${String(Math.floor(g.phut / 60)).padStart(2, "0")}:${String(g.phut % 60).padStart(2, "0")}`;

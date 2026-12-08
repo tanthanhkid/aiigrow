@@ -70,7 +70,9 @@ export default function ThanhVien() {
       </View>
       {/* #492 bàn bm2-thanh-vien@v12: «<tên> làm được gì?» — 2 thẻ chọn vai + hàng ✓/✕ việc; đổi vai = Ba Mẹ khác (máy chủ chặn thật) */}
       <MucTieu chu={`${x.ten} làm được gì?`} />
-      <HaiTheVai quyen={x.quyen} doi={doiDuoc ? chonVai : undefined} />
+      {/* #1066: người tạo nhà luôn làm được mọi việc — không hiện hai thẻ vai (thẻ «Như Ba Mẹ» thừa), chỉ một câu */}
+      {x.laChuNha ? <Chu kieu="dam" co={14} mau={M.chu2} style={{ marginHorizontal: 6 }}>{`${x.ten} tạo nhà nên làm được mọi việc.`}</Chu>
+        : <HaiTheVai quyen={x.quyen} doi={doiDuoc ? chonVai : undefined} />}
       <HangViecVai quyen={x.quyen} />
       <MucTieu chu={`${x.ten} trong nhà`} />
       <Nhom>
