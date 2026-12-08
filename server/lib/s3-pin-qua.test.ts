@@ -214,6 +214,40 @@ test("#1079 «Đăng xuất máy» bằng mã Ba Mẹ ⇒ hết phiên Con ngay,
   assert.deepEqual([(await dv(chung.tok, "ba-me-dang-xuat", { ma })).status, (await dv(chung.tok, "ba-me-mo", { ma })).body.error], [409, "ma_da_dung"]);
 });
 
+test("#1091 điện thoại: xác thực mã ⇒ vé (chưa đổi gì); «Mở máy cho Ba Mẹ» theo phút / đến khi kết thúc; «Gỡ máy» gỡ ghép; vé một lượt", async () => {
+  const { fam, tokBm, anh, chung } = await nha();
+  const dt = await g.ghepMay(await g.taoMaGhep(fam, anh, "android"), "android", "Điện thoại của Bảo Anh");
+  assert.equal((await dv(dt.token as string, "ho-so")).body.dienThoai, true, "điện thoại ⇒ dienThoai");
+  assert.equal((await dv(chung.tok, "ho-so")).body.dienThoai, false, "máy tính ⇒ không");
+  assert.ok((await dv(chung.tok, "dang-nhap-be", { con: anh, pin: "4821" })).body.phienCon);
+  const sai = await dv(chung.tok, "ba-me-xac-thuc", { ma: "000000" });
+  assert.deepEqual([sai.status, sai.body.error], [401, "ma_sai"]);
+  // mỗi mã một lượt ⇒ mỗi lần lấy vé dùng một biến thể mã khác (60 / 30 / 15 cùng bước 5 phút)
+  const bienThe = [60, 30, 15];
+  const layVe = async () => (await dv(chung.tok, "ba-me-xac-thuc", { ma: (await m(tokBm, `may/${chung.id}/ma-offline?phut=${bienThe.shift()}`)).body.ma })).body;
+  const x = await layVe();
+  assert.ok(typeof x.ve === "string" && x.hetGiay === 600);
+  assert.equal((await q(`select 1 from kid_sessions where device_id = $1`, [chung.id])).length, 1, "xác thực xong (Ba Mẹ chưa chọn / Hủy) ⇒ phiên Con giữ nguyên");
+  assert.equal((await dv(chung.tok, "ba-me-mo", { ve: x.ve, phut: 0 })).body.error, "phut_sai");
+  const mo = (await dv(chung.tok, "ba-me-mo", { ve: x.ve, phut: 20 })).body;
+  assert.equal(mo.phut, 20);
+  assert.equal(Date.parse(mo.baMeDung.den) - Date.parse(mo.baMeDung.tu), 20 * 60_000);
+  assert.equal((await q(`select 1 from kid_sessions where device_id = $1`, [chung.id])).length, 0, "phiên Con tạm dừng");
+  assert.equal((await dv(chung.tok, "ba-me-mo", { ve: x.ve, phut: 20 })).body.error, "ve_sai", "vé một lượt");
+  assert.equal((await dv(chung.tok, "khoa-lai", {})).status, 200, "«Kết thúc phiên»");
+  assert.ok(!(await dv(chung.tok, "ho-so")).body.baMeDung, "kết thúc ⇒ về chọn tên");
+  const vo = (await dv(chung.tok, "ba-me-mo", { ve: (await layVe()).ve, phut: null })).body;
+  assert.equal(vo.denKhiKetThuc, true);
+  assert.equal(Date.parse(vo.baMeDung.den) - Date.parse(vo.baMeDung.tu), 24 * 60 * 60_000, "đến khi kết thúc = trần 24 giờ");
+  await dv(chung.tok, "khoa-lai", {});
+  // ve lạ không gỡ được máy
+  assert.equal((await dv(chung.tok, "ba-me-go-may", { ve: "abc" })).body.error, "ve_sai");
+  const go = await dv(chung.tok, "ba-me-go-may", { ve: (await layVe()).ve });
+  assert.deepEqual([go.status, go.body.daGo], [200, true]);
+  assert.equal((await q(`select 1 from devices where id = $1`, [chung.id])).length, 0, "máy đã gỡ ghép");
+  assert.equal((await dv(chung.tok, "ho-so")).status, 401, "token máy hết hiệu lực");
+});
+
 // ================================================================ L19 — mã mở máy 15/30/60, mất mạng, chuông
 
 test("L19 mã mở máy mang số phút: 60 = mã cũ (agent cũ hiểu), 15 / 30 biến thể riêng; agent nhận bí mật qua đồng bộ / nhịp", async () => {

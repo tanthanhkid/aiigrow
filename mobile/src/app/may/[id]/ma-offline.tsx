@@ -1,8 +1,8 @@
 // them-rz77kk45 «Mã mở máy cho Bảo Anh» + them-s8nltlaa «Bảo Anh đã mở máy bằng mã» (thiết kế chốt 14/11, bm-hang-ngay/07–08). Chip «Laptop · mất mạng», 6 số to,
 // «Con nhập mã trên Laptop, không cần mạng», «Mã đổi sau N phút», 2 dòng giải thích, «Gửi mã» (chia sẻ Zalo / Tin nhắn…), «Sao chép mã».
 // GET may/:id/ma-offline?phut= (docs/API.md «S3»).
-// #1091: mã Ba Mẹ không còn mở tạm theo thời lượng — nhập đúng trên máy Con ⇒ máy mở ngay và đăng xuất phiên Con (ba-me-dang-xuat). Bỏ chọn
-// 15 / 30 / 60 phút, giờ tự khoá lại và số phút trong nút gửi; lấy mã gốc (phut=60 — agent cũ vẫn hiểu).
+// #1091: mã Ba Mẹ không còn mang thời lượng — bỏ chọn 15 / 30 / 60 phút, giờ tự khoá lại và số phút trong nút gửi; lấy mã gốc (phut=60 — agent
+// cũ vẫn hiểu). Máy tính: mã đúng ⇒ kết thúc phiên Con, về chọn người dùng. Điện thoại: Ba Mẹ chọn trên máy «Mở máy cho Ba Mẹ» / «Đăng xuất và gỡ máy».
 // Khi máy có mạng lại và báo đã mở bằng mã (sự kiện may_mo_ma_offline sau lúc mở màn) ⇒ bảng «đã mở máy bằng mã» (kiểm mỗi 30 giây khi màn đang mở,
 // qua đường nhẹ GET may/:id/mo-bang-ma?sau= — chỉ sự kiện mới, không dò cả tuan-thu).
 // Đây cũng là `den` của mục «máy mất mạng» trong «Cần Ba Mẹ để ý».
@@ -68,6 +68,7 @@ export default function MaMoMay() {
   const m = tt.m;
   const ngan = m.ten.replace(/ của .*$/, "");
   const so = ma ? chiaMa(ma.ma) : [];
+  const dienThoai = m.nen === "android" || m.nen === "ios";
   const gui = async () => {
     if (!ma) return;
     try { await Share.share({ message: loiGuiMa(ma.ma, tenCon, ngan) }); } catch { /* người dùng đóng bảng chia sẻ */ }
@@ -98,7 +99,9 @@ export default function MaMoMay() {
       <View style={[{ marginTop: 4, paddingVertical: 4, paddingHorizontal: 12, borderRadius: 28, backgroundColor: M.the }, KHOI.the]}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60 }}>
           <OLomIcon ic="mo_khoa" />
-          <View style={{ flex: 1 }}><Chu kieu="rat" co={14.5}>{`Mã đúng: ${ngan} mở ngay, đăng xuất phiên của con`}</Chu><Chu kieu="dam" co={12.5} mau={M.chu3}>Mở lại app thì chọn người dùng để vào</Chu></View>
+          <View style={{ flex: 1 }}>{dienThoai
+            ? <><Chu kieu="rat" co={14.5}>Mã đúng: Ba Mẹ chọn trên máy</Chu><Chu kieu="dam" co={12.5} mau={M.chu3}>Mở máy cho Ba Mẹ, hoặc đăng xuất và gỡ máy</Chu></>
+            : <><Chu kieu="rat" co={14.5}>{`Mã đúng: ${ngan} kết thúc phiên của con`}</Chu><Chu kieu="dam" co={12.5} mau={M.chu3}>Về màn chọn người dùng · máy vẫn được quản lý</Chu></>}</View>
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, borderTopWidth: 1.5, borderTopColor: M.vien }}>
           <OLomIcon ic="khoa" />

@@ -612,6 +612,67 @@ await kichBan("Ba Mẹ nhập mã: mã sai / hết hạn / mất mạng giữ ng
   await xet((await js("localStorage.getItem(\"aiig_con\")")) !== null, "mã sai / mất mạng ⇒ phiên Con trên máy còn nguyên");
 });
 
+await kichBan("Điện thoại: mã Ba Mẹ ⇒ Mở máy cho Ba Mẹ (đến khi kết thúc / đặt thời lượng) · Đăng xuất và gỡ máy có hộp xác nhận (#1091)", async () => {
+  kb["POST ho-so"] = { ...kb["POST ho-so"], dienThoai: true };
+  kb["POST ba-me-xac-thuc"] = { ve: "ve-1", hetGiay: 600 };
+  kb["POST ba-me-mo"] = { baMeDung: { den: luc(-20), tu: luc(0) }, phut: 20 };
+  await di("/tre/ba-me");
+  await xet(await doi("Nhập mã rồi bấm «Xác nhận mã»", 9000), "điện thoại ⇒ nút «Xác nhận mã»");
+  nhatKy.length = 0;
+  await goMa("123456");
+  await bam("Xác nhận mã");
+  await xet(await doi("Ba Mẹ muốn làm gì với máy này?", 9000), "mã đúng ⇒ hai lựa chọn");
+  await xet(coGoi("ba-me-xac-thuc", (b) => b.ma === "123456") && !coGoi("ba-me-mo") && !coGoi("ba-me-dang-xuat"), "chỉ xác thực, chưa đổi gì");
+  await xet((await doi("Mở máy cho Ba Mẹ")) && (await doi("Đăng xuất và gỡ máy")) && (await doi("Đến khi kết thúc")) && (await doi("Đặt thời lượng")), "đủ lựa chọn");
+  // Gỡ máy ⇒ hộp xác nhận; Hủy giữ nguyên
+  await bam("Đăng xuất và gỡ máy");
+  await xet(await doi("Gỡ máy này khỏi AiiGrow?", 9000), "hộp «Gỡ máy này khỏi AiiGrow?»");
+  await bam("Hủy");
+  await sleep(500);
+  await xet(!coGoi("ba-me-go-may") && (await doi("Ba Mẹ muốn làm gì với máy này?")), "Hủy ⇒ không gỡ, còn ở bước chọn");
+  // Đặt thời lượng 20 phút
+  await bam("Đặt thời lượng");
+  await sleep(300);
+  await go("Số phút Ba Mẹ dùng", "20");
+  await sleep(300);
+  await bam("Mở máy cho Ba Mẹ");
+  await xet(await doi("Ba Mẹ đang dùng", 9000), "mở ⇒ «Ba Mẹ đang dùng»");
+  await xet(coGoi("ba-me-mo", (b) => b.ve === "ve-1" && b.phut === 20), "ba-me-mo {ve, phut: 20}");
+  await xet(await doi("Kết thúc phiên"), "nút «Kết thúc phiên»");
+  kb["POST khoa-lai"] = { ok: true };
+  await bam("Kết thúc phiên");
+  await xet(await doi("Ai đang dùng máy?", 9000), "kết thúc ⇒ về «Ai đang dùng máy?»");
+});
+await kichBan("Điện thoại: Đến khi kết thúc ⇒ phut null; Gỡ máy ⇒ rời gia đình (#1091)", async () => {
+  kb["POST ho-so"] = { ...kb["POST ho-so"], dienThoai: true };
+  kb["POST ba-me-xac-thuc"] = { ve: "ve-2", hetGiay: 600 };
+  kb["POST ba-me-mo"] = { baMeDung: { den: luc(-1440), tu: luc(0) }, phut: 1440, denKhiKetThuc: true };
+  await di("/tre/ba-me");
+  await doi("Nhập mã rồi bấm «Xác nhận mã»", 9000);
+  await goMa("123456");
+  await bam("Xác nhận mã");
+  await doi("Ba Mẹ muốn làm gì với máy này?", 9000);
+  nhatKy.length = 0;
+  await bam("Mở máy cho Ba Mẹ");
+  await xet(await doi("đến khi kết thúc phiên", 9000), "đến khi kết thúc ⇒ không đồng hồ đếm");
+  await xet(coGoi("ba-me-mo", (b) => b.ve === "ve-2" && b.phut === null), "ba-me-mo {ve, phut: null}");
+  kb["POST ba-me-xac-thuc"] = { ve: "ve-3", hetGiay: 600 };
+  kb["POST ba-me-go-may"] = { ok: true, daGo: true };
+  await di("/tre/ba-me");
+  await doi("Nhập mã rồi bấm «Xác nhận mã»", 9000);
+  await goMa("654321");
+  await bam("Xác nhận mã");
+  await doi("Ba Mẹ muốn làm gì với máy này?", 9000);
+  await bam("Đăng xuất và gỡ máy");
+  await doi("Gỡ máy này khỏi AiiGrow?", 9000);
+  await bam("Gỡ máy");
+  let goi = false;
+  for (let t = 0; t < 20 && !goi; t++) { await sleep(300); goi = coGoi("ba-me-go-may", (b) => b.ve === "ve-3"); }
+  await xet(goi, "Gỡ máy ⇒ ba-me-go-may {ve}");
+  await sleep(1200);
+  await xet((await js("localStorage.getItem(\"aiig_may\")")) === null && (await js("localStorage.getItem(\"aiig_con\")")) === null, "token máy + phiên Con trên máy đã xoá");
+});
+
 ws.close();
 chrome.kill();
 may.close();

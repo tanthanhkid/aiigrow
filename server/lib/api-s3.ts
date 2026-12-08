@@ -73,8 +73,11 @@ export async function xuLyMayS3(may: May, req: Request, p: string[], b: Record<s
   }
   if (d === "dang-nhap-be" && post) return json(await pin.dangNhapBe(may, String(b.con ?? ""), b.pin));
   if (d === "quen-pin" && post) return json(await pin.quenPin(may, String(b.con ?? "")));
-  if (d === "ba-me-mo" && post) return json(await pin.baMeMoMay(may, b.ma));
+  if (d === "ba-me-mo" && post) return json(b.ve !== undefined ? await pin.baMeMoTheoVe(may, b.ve, b.phut) : await pin.baMeMoMay(may, b.ma));
   if (d === "ba-me-dang-xuat" && post) return json(await pin.baMeDangXuat(may, b.ma));   // #1079
+  // #1091 điện thoại: xác thực mã ⇒ vé; rồi «Mở máy cho Ba Mẹ» (ba-me-mo {ve, phut|null}) hoặc «Đăng xuất và gỡ máy» (ba-me-go-may {ve})
+  if (d === "ba-me-xac-thuc" && post) return json(await pin.baMeXacThuc(may, b.ma));
+  if (d === "ba-me-go-may" && post) return json(await pin.baMeGoMay(may, b.ve));
   // #1005: `lyDo` (khong_dung | khoa_man | ngu) = máy chung tự đăng xuất ⇒ sự kiện tu_dang_xuat; ngoài danh sách ⇒ như bé tự bấm
   if ((d === "dang-xuat" || d === "khoa-lai") && post) return json(await pin.roiMay(may, new Date(), d === "dang-xuat" && laLyDoAgent(b.lyDo) ? b.lyDo : undefined));
   // Agent cũ: chọn tên không PIN (L5 05/11) — vẫn chạy y như trước: KHÔNG ghi «bé đang dùng» (agent cũ gửi không header nghĩa là

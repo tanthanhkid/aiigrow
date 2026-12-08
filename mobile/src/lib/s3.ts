@@ -160,9 +160,9 @@ export function cauDoiSau(giay: number) {
   const g = Math.max(0, Math.round(giay));
   return g < 60 ? `Mã đổi mỗi 5 phút · còn ${g} giây` : `Mã đổi mỗi 5 phút · còn ${Math.ceil(g / 60)} phút`;
 }
-/** Lời gửi kèm mã cho con (Zalo / Tin nhắn …). #1091: mã không mang thời lượng — nhập đúng ⇒ máy mở ngay, đăng xuất phiên Con. */
+/** Lời gửi kèm mã (Zalo / Tin nhắn …). #1091: mã không mang thời lượng (máy tính: đăng xuất phiên Con; điện thoại: Ba Mẹ chọn trên máy). */
 export const loiGuiMa = (ma: string, ten: string | null, may: string | null) =>
-  `Mã mở ${may ?? "máy"}${ten ? ` cho ${ten}` : ""}: ${ma.replace(/^(\d{3})(\d{3})$/, "$1 $2")} — nhập trên máy để mở ngay và đăng xuất phiên đang dùng.`;
+  `Mã mở ${may ?? "máy"}${ten ? ` cho ${ten}` : ""}: ${ma.replace(/^(\d{3})(\d{3})$/, "$1 $2")} — nhập trên máy, mã đổi mỗi 5 phút.`;
 
 /** Sự kiện «máy mở bằng mã offline» mới hơn `tu` (lúc Ba Mẹ mở màn mã) — để hiện bảng «Bảo Anh đã mở máy bằng mã» (them-s8nltlaa). */
 /** Đồng hồ điện thoại có thể lệch máy chủ ⇒ nhận cả sự kiện tới trước lúc mở màn tối đa chừng này. */
