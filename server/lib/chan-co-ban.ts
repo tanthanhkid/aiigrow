@@ -31,6 +31,8 @@ export const tenCheDo = (v: unknown) => TEN_CHE_DO[cheDoCua(v)];
 const NHOM_DS = ["tinh_phut", "khong_tinh_phut"] as const;
 export type NhomDs = (typeof NHOM_DS)[number];
 export const TEN_NHOM_DS: Record<NhomDs, string> = { tinh_phut: "Tính phút", khong_tinh_phut: "Không tính phút" };
+/** #1063: tên nhóm Ba Mẹ thấy (web / app Ba Mẹ) — nói đúng hệ quả: nhóm «Tính phút» trừ 1 sao mỗi phút chơi. Máy Con vẫn dùng TEN_NHOM_DS. */
+export const TEN_NHOM_BM: Record<NhomDs, string> = { tinh_phut: "Trừ sao", khong_tinh_phut: "Không trừ sao" };
 export const nhomTuLoai = (loai: unknown): NhomDs => (loai === "giai_tri" ? "tinh_phut" : "khong_tinh_phut");
 export const loaiTuNhom = (n: NhomDs): "giai_tri" | "hoc" => (n === "tinh_phut" ? "giai_tri" : "hoc");
 /** Nhóm Ba Mẹ gửi (mới: tinh_phut | khong_tinh_phut; cũ: giai_tri | hoc | cho_phep) ⇒ nhóm, sai ⇒ null. */

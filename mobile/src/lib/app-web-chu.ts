@@ -6,11 +6,11 @@ export type Nhom = "tinh_phut" | "khong_tinh_phut";
 export type Kieu = "app" | "web";
 
 export const TEN_CHE_DO: Record<CheDo, string> = { mo_het: "Mở hết", theo_danh_sach: "Theo danh sách" };
-export const TEN_NHOM: Record<Nhom, string> = { tinh_phut: "Tính phút", khong_tinh_phut: "Không tính phút" };
-/** Câu phụ của một nhóm (thiết kế: «Trả bằng sao · 1 sao = 1 phút» / «Vào thoải mái»). */
-export const PHU_NHOM: Record<Nhom, string> = { tinh_phut: "Trả bằng sao · 1 sao = 1 phút", khong_tinh_phut: "Vào thoải mái" };
-/** Chấm màu của nhóm (MỘT bộ với nút «Tính phút» / «Không tính phút» ở yeu-cau-web): Tính phút = vàng #D9AE57 · Không tính phút = navy #0A1629 (bàn bm-ung-dung 20/11). */
-// màu nhóm: Tính phút vàng, Không tính phút navy (tệp chạy thẳng bằng node --test, không nạp mau.ts)
+export const TEN_NHOM: Record<Nhom, string> = { tinh_phut: "Trừ sao", khong_tinh_phut: "Không trừ sao" };
+/** Câu phụ của một nhóm (thiết kế: «1 phút chơi = 1 sao» / «Vào thoải mái»). */
+export const PHU_NHOM: Record<Nhom, string> = { tinh_phut: "1 phút chơi = 1 sao", khong_tinh_phut: "Vào thoải mái" };
+/** Chấm màu của nhóm (MỘT bộ với nút «Trừ sao» / «Không trừ sao» ở yeu-cau-web): Trừ sao = vàng #D9AE57 · Không trừ sao = navy #0A1629 (bàn bm-ung-dung 20/11). */
+// màu nhóm: Trừ sao vàng, Không trừ sao navy (tệp chạy thẳng bằng node --test, không nạp mau.ts)
 export const MAU_NHOM: Record<Nhom, string> = { tinh_phut: "#D9AE57", khong_tinh_phut: "#0A1629" };
 
 /** Giá trị cũ của máy chủ (`chi_app_duoc_phep`, null) ⇒ «Theo danh sách». */
@@ -40,7 +40,7 @@ export const tenTep = (url: string | null | undefined) => duongTep(url).split("/
 export type BoQua = { id: string; con: string; tenCon: string; loai: string; kieu: Kieu; muc: string | null; ten: string | null; lyDo: string | null; luc: string;
   nguoiBoQua: string | null; may: string | null };
 
-/** Mọi hàng của một kiểu (Tính phút trước). */
+/** Mọi hàng của một kiểu (Trừ sao trước). */
 export const hangCua = (d: DanhSach, kieu: Kieu) => [...d[kieu].tinhPhut, ...d[kieu].khongTinhPhut];
 
 /** «Hôm nay 39 phút» (cả hai nhóm — bàn them-g7g1cel5@v11 bỏ «−N sao») / «Hôm nay chưa dùng». */

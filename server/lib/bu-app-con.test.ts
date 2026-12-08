@@ -128,7 +128,7 @@ test("kid/sao + hoc-vien/sao: lichSu[] (vay / trả nợ / chơi / nhiệm vụ 
   assert.equal(s.appHomNay[0].ten, "Roblox");
   // giới hạn số dòng
   assert.equal((await dv(a.token, "hoc-vien/sao?gioiHan=2")).body.lichSu.length, 2);
-  // iPhone: một dòng «Tính phút trên <máy>» (Apple không cho biết tên app)
+  // iPhone: một dòng «App trên <máy>» (Apple không cho biết tên app)
   await q(`update choi_tru set luc = luc - interval '40 minutes' where child_id = $1`, [con]);   // phút Windows ở khoảng trước, không trùng iPad
   const ip = await g.ghepMay(await g.taoMaGhep(fam, con, "ios"), "ios", "iPad của Bảo Anh");
   const may = await g.mayTuToken(ip.token);
@@ -141,7 +141,7 @@ test("kid/sao + hoc-vien/sao: lichSu[] (vay / trả nợ / chơi / nhiệm vụ 
   await tx(async (t) => { await v.khoaCon(t, con); await v.ghiDiem(t, con, -3, "choi", "Chơi"); });
   const ds = await appHomNayCon(con, now);
   const dIos = ds.find((x) => x.muc === `ios:${ip.deviceId}`)!;
-  assert.deepEqual([dIos.ten, dIos.phut, dIos.nhom, dIos.sao], ["Tính phút trên iPad của Bảo Anh", 9, "tinh_phut", 5]);
+  assert.deepEqual([dIos.ten, dIos.phut, dIos.nhom, dIos.sao], ["App trên iPad của Bảo Anh", 9, "tinh_phut", 5]);
   assert.deepEqual(ds.at(-1), { ten: "Khác", muc: "", kieu: "app", phut: 3, nhom: "tinh_phut", sao: 3, dangMo: false, may: null });
   const tong = (await dv(a.token, "hoc-vien/sao")).body;
   assert.equal(tong.appHomNay.reduce((x: number, d: any) => x + d.sao, 0), tong.phutChoiHomNay);

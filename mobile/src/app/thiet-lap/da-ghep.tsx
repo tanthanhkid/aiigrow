@@ -1,9 +1,9 @@
 // them-pxgipoxg (Lần đầu) / bm1-may-moi (Ghép thêm máy) «Máy X đã ghép!» (thiết kế chốt 15/11, #267): tiêu đề «Ghép máy», máy + Grow + dấu tick,
 // «Tên máy Ba Mẹ sẽ thấy» (ô sửa tên + «Tên gốc: …» + «✓ Chưa trùng máy nào trong nhà» + gợi ý tên), rồi:
-//  · máy riêng: 3 ô «N app Tính phút» · «N app Không tính phút» · «1 sao = 1 phút chơi» + thẻ «Theo danh sách · máy riêng <bé>»;
+//  · máy riêng: 3 ô «N app Trừ sao» · «N app Không trừ sao» · «1 sao = 1 phút chơi» + thẻ «Theo danh sách · máy riêng <bé>»;
 //  · máy chung: thẻ từng bé (sao + chế độ) + «Luật đi theo bé đang dùng · Chơi trên máy này chỉ trừ sao của bé đó».
 // «Lưu tên & xong» (POST may/:id/doi-ten khi tên đổi), «+ Ghép thêm máy khác». Dữ liệu: GET may/:id/tuan-thu (tên, nền, conDs) + con/:id/thiet-lap
-// (chế độ từng bé) + GET luat (đếm app Tính phút / Không tính phút) + gia-dinh (sao từng bé) + tuan-thu (tên trùng).
+// (chế độ từng bé) + GET luat (đếm app Trừ sao / Không trừ sao) + gia-dinh (sao từng bé) + tuan-thu (tên trùng).
 import { cheDoTu } from "@/lib/app-web";
 import { useRef, useState, type ComponentRef } from "react";
 import { router, useLocalSearchParams } from "expo-router";
@@ -54,7 +54,7 @@ export default function DaGhep() {
   // so trùng sau khi bỏ hậu tố « · <hệ điều hành>» (agent cũ gắn vào tên máy)
   const trung = ten ? d?.khac.find((x) => chuanHoaTen(nganTen(x.ten)) === chuanHoaTen(nganTen(ten))) : undefined;
   const moHet = cheDoTu(d?.tl[0]) === "mo_het";
-  // đếm app theo nhóm của bé (máy riêng): luật riêng bé + luật cả nhà, bỏ trang web; «giai_tri» = Tính phút (trả bằng sao), «hoc» = Không tính phút
+  // đếm app theo nhóm của bé (máy riêng): luật riêng bé + luật cả nhà, bỏ trang web; «giai_tri» = Trừ sao (trả bằng sao), «hoc» = Không trừ sao
   const dem = (loai: string) => new Set((d?.luat ?? []).filter((l) => (!l.child_id || l.child_id === be?.id) && l.loai === loai && !laWeb(l.muc)).map((l) => (l.ten || l.muc).toLowerCase())).size;
   const xong = () => (nguon === "lan-dau" ? diTiepSauGhep(sau, con) : router.replace({ pathname: "/may", params: con ? { con } : {} }));
   const luuXong = () => lam(async () => {
@@ -131,15 +131,15 @@ export default function DaGhep() {
         </View>
       ) : (
         <View style={{ flexDirection: "row", gap: 8 }}>
-          {moHet ? oLuat("game", "Mọi app", "mở hết") : oLuat("game", `${dem("giai_tri")} app`, "Tính phút")}
-          {oLuat("sach", moHet ? "—" : `${dem("hoc")} app`, "Không tính phút")}
+          {moHet ? oLuat("game", "Mọi app", "mở hết") : oLuat("game", `${dem("giai_tri")} app`, "Trừ sao")}
+          {oLuat("sach", moHet ? "—" : `${dem("hoc")} app`, "Không trừ sao")}
           {oLuat("sao", "1 sao", "= 1 phút chơi")}
         </View>
       )}
       {sapXep ? (
         <>
           <TheTin ic="tai" tieu={d?.soApp ? `Đã nhận danh sách app từ máy — ${d.soApp} app` : "Đang nhận danh sách app từ máy"}
-            phu={d?.soApp ? `Ba Mẹ xếp Tính phút hoặc Không tính phút ở bước App` : `Máy gửi về trong ít phút. iPhone, iPad không cho AiiGrow xem app đã cài.`} />
+            phu={d?.soApp ? `Ba Mẹ xếp Trừ sao hoặc Không trừ sao ở bước App` : `Máy gửi về trong ít phút. iPhone, iPad không cho AiiGrow xem app đã cài.`} />
           <TheTin ic="khien" tieu={sau === "app" ? "Luật bật khi Ba Mẹ xong bước App và web" : "Luật bật khi Ba Mẹ xong 4 bước nữa"} phu={sau === "app" ? "Máy chưa bị chặn gì lúc này" : "Việc, quà, giờ chơi, app và web — máy chưa bị chặn gì lúc này"} />
         </>
       ) : <TheTin ic="khien" tieu={chung ? "Luật đi theo bé đang dùng" : `${moHet ? "Mở hết" : "Theo danh sách"} · máy riêng ${tenBe}`}

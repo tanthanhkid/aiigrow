@@ -1,12 +1,12 @@
 // Kết quả trả lời lời xin của Con / cho vay sao (thiết kế chốt 15/11 — bm-con-xin/03 them-3wp5ty1o «Đã cho Bảo Anh vay 20 sao», 02 them-1ypcydle «Đã thêm
-// YouTube · Tính phút», 04 «Đã không cho»): dấu tick · tiêu đề 2 dòng · câu phụ · thẻ dòng · «Về Hôm nay» / «Hoàn tác».
-// params: kieu (vay | mo | khong | mo_khoa), ten, con, phut (số sao vay; mo: 1 = Tính phút), muc, ma, may, grant (khoản vay), no / sao (sau vay),
+// YouTube · Trừ sao», 04 «Đã không cho»): dấu tick · tiêu đề 2 dòng · câu phụ · thẻ dòng · «Về Hôm nay» / «Hoàn tác».
+// params: kieu (vay | mo | khong | mo_khoa), ten, con, phut (số sao vay; mo: 1 = Trừ sao), muc, ma, may, grant (khoản vay), no / sao (sau vay),
 // noTruoc, canh (câu cảnh báo nợ > 1.000 của khoản vay).
 //  • vay (#263/#265): «= 20 phút chơi hoặc đổi quà · Sao nhiệm vụ sẽ trả nợ trước», dòng «<Con> đang nợ · Nợ cũ 20 + vay 20 sao · −40 sao», «Đã báo <Con>»;
 //    nợ > 1.000 ⇒ dải cảnh báo. «Hoàn tác» = vay/:id/hoan-tac (60 giây, đúng người cho; sao đã tiêu thì máy chủ báo 409).
 //  • mo_khoa: Ba Mẹ mở khoá máy theo lời xin (không cho vay, chơi vẫn trừ sao).
-// 15/11 (#262, them-1ypcydle): kieu «mo» = «Đã thêm YouTube · Tính phút» — viên «Tính phút · 1 sao = 1 phút xem», «Đổi sang Không tính phút» (danh-sach/doi),
-// «Hoàn tác» = bỏ mục khỏi danh sách (danh-sach/bo). phut = 1 ⇒ Tính phút.
+// 15/11 (#262, them-1ypcydle): kieu «mo» = «Đã thêm YouTube · Trừ sao» — viên «Trừ sao · 1 phút = 1 sao», «Đổi sang Không trừ sao» (danh-sach/doi),
+// «Hoàn tác» = bỏ mục khỏi danh sách (danh-sach/bo). phut = 1 ⇒ Trừ sao.
 // #1018 kieu «tep»: «Đã cho mở tệp <tên>» (muc = tên tệp, ma = id lời xin) — «Hoàn tác» = gỡ tệp lời xin đó ghi (con/:id/tep/go {yeuCau}).
 import { useState, type ReactNode } from "react";
 import { router, useLocalSearchParams } from "expo-router";
@@ -66,9 +66,9 @@ export default function XongYeuCau() {
       <Dong dau={no === null} ic="tin" tieu={`Đã báo ${p.ten}`} phu={baoLuc} />
     </>;
   } else if (p.kieu === "mo") {
-    tieu = `Đã thêm ${p.muc || "mục này"}`; dong2 = tinh ? "· Tính phút" : "· Không tính phút";
+    tieu = `Đã thêm ${p.muc || "mục này"}`; dong2 = tinh ? "· Trừ sao" : "· Không trừ sao";
     phu = tinh ? `${p.ten} dùng ${p.muc} sẽ trừ sao của con` : `${p.ten} dùng ${p.muc} thoải mái, không trừ sao`;
-    vien = tinh ? "Tính phút · 1 sao = 1 phút xem" : "Không tính phút · vào thoải mái";
+    vien = tinh ? "Trừ sao · 1 phút = 1 sao" : "Không trừ sao · vào thoải mái";
     ds = <Dong dau ic="tin" tieu={`Đã báo ${p.ten}`} phu={baoLuc} />;
     if (p.con && p.muc && q0.d === "ba_me") {
       doiMo = () => lam(async () => { const moi: Nhom = tinh ? "khong_tinh_phut" : "tinh_phut"; await doiNhom(p.con, await timHang(), moi); setNhom(moi); });
@@ -81,7 +81,7 @@ export default function XongYeuCau() {
     if (p.con && p.ma && q0.d === "ba_me") hoanMo = () => lam(async () => { await goTep(p.con, { yeuCau: p.ma! }); router.back(); });
   } else if (p.kieu === "mo_khoa") {
     tieu = "Đã mở khoá máy"; dong2 = `cho ${p.ten}`;
-    phu = "Chơi app «Tính phút» vẫn trừ sao · 1 sao = 1 phút";
+    phu = "App «Trừ sao» vẫn trừ sao · 1 phút = 1 sao";
     ds = <Dong dau ic="tin" tieu={`Đã báo ${p.ten}`} phu={baoLuc} />;
   } else {
     tieu = "Đã không cho"; dong2 = "lần này";
@@ -91,7 +91,7 @@ export default function XongYeuCau() {
   return (
     <Man day={<>
       <Nut chu="Về Hôm nay" rong bam={veHomNay} />
-      {doiMo ? <Nut chu={tinh ? "Đổi sang Không tính phút" : "Đổi sang Tính phút"} rong loai="xanh" tat={dangChay} bam={doiMo} /> : null}
+      {doiMo ? <Nut chu={tinh ? "Đổi sang Không trừ sao" : "Đổi sang Trừ sao"} rong loai="xanh" tat={dangChay} bam={doiMo} /> : null}
       {hoan ?? hoanMo ? <Nut chu={dangChay ? "Đang hoàn tác…" : "Hoàn tác"} rong loai="vien" tat={dangChay} bam={(hoan ?? hoanMo)!} /> : null}
     </>}>
       <View style={{ alignItems: "center", gap: 6, marginTop: 24 }}>

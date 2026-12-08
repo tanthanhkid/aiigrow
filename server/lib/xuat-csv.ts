@@ -23,7 +23,7 @@ export function csvBaoCao(bc: BaoCao) {
     dong("Báo cáo tuần AiiGrow", bc.ten),
     dong("Tuần bắt đầu", nay.dau),
     "",
-    dong("Ngày", "Phút giải trí", "Không tính phút"),
+    dong("Ngày", "Phút giải trí", "Phút không trừ sao"),
     ...nay.giaiTriTheoNgay.map((x) => dong(x.ngay, x.phut, hoc.get(x.ngay) ?? 0)),
     dong("Tổng tuần này", nay.tongGiaiTri, nay.phutHoc),
     dong("Tổng tuần trước", truoc.tongGiaiTri, truoc.phutHoc),

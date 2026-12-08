@@ -145,7 +145,7 @@ const MAU_NUT: Record<LoaiNut, { nen: string; chu: string; men?: string; bong?: 
   // `do` đỏ đặc — nút xoá không lấy lại được (thiết kế them-canktzlq «Xoá hồ sơ <Con>»)
   do: { nen: M.huy, chu: "#FFFBF5", bong: BONG.toi,
     men: "linear-gradient(180deg, rgba(255,255,255,0.30) 0%, rgba(255,255,255,0.08) 24%, rgba(255,255,255,0) 26%), linear-gradient(180deg, #cf4630 0%, #a3271a 100%)" },
-  /** ngọc nhạt (bàn `.nut.xanh` #F2EBE3 / chữ #0A1629): lựa chọn phụ nhưng tích cực — «Không tính phút», «Đổi sang Không tính phút» */
+  /** ngọc nhạt (bàn `.nut.xanh` #F2EBE3 / chữ #0A1629): lựa chọn phụ nhưng tích cực — «Không trừ sao», «Đổi sang Không trừ sao» */
   xanh: { nen: M.chinhSoft, chu: M.chinhInk, bong: BONG.nho, sang: true },
   /** nút phụ nổi kem (bàn `.nut.phu`: nền kem, bóng đôi ngoài — khác `vien` là ô lõm) */
   nho: { nen: M.the, chu: M.chu, bong: BONG.nho, sang: true },

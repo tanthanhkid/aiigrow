@@ -30,7 +30,7 @@ export const M = {
   canh: "#983e04", canhSoft: "#F0DCC8", loi: "#b81f1f", loiSoft: "#ffe1e1", huy: "#b81f1f",
   // huy hiệu số (chuông, tab, tiêu đề mục): «Ánh kim» vàng chữ navy (11,4:1) — trước là cam #FF751F
   badge: "#F4C76A",
-  // «xong / đã kết nối / Không tính phút»: ô liu, nền nhạt chữ navy
+  // «xong / đã kết nối / Không trừ sao»: ô liu, nền nhạt chữ navy
   ok: "#7ED957", okSoft: "#e4f5da",
   // «Ánh kim» (#386 G4): bỏ lam/tím lạnh — giữ TÊN token (nhiều màn dùng), đổi giá trị sang bảng E: «lam» = navy nhạt #1b2b47 trên kem lõm (10,2:1),
   // «tim» = đồng sẫm #7a5a1f trên kem ánh vàng #F1E2BF (5,0:1); chữ đậm trên timSoft dùng timInk #6b4e17 (6,0:1).

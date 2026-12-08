@@ -1,6 +1,6 @@
 // Lần đầu · bước 5 «<Con> dùng app thế nào?» (bàn bm-thiet-lap-con: them-mdujxlg2@v19 — #490): thẻ navy «App và web trên máy <con> sẽ ở chế độ» + công tắc
 // Mở hết | Theo danh sách + hai dòng ✓ / ? (cùng thẻ với tab App & web — lib/ds-chung › TheCheDo); Theo danh sách ⇒ thanh tìm lõm (⇒ Thêm app), hai nhóm
-// Tính phút TRƯỚC / Không tính phút (chấm màu, KHÔNG chip trong dòng, KHÔNG số liệu dùng), «Gợi ý cho <con>» nút ＋ tròn. Dòng đã thêm bấm ⇒ «Đổi app» (doi-app.tsx).
+// Trừ sao TRƯỚC / Không trừ sao (chấm màu, KHÔNG chip trong dòng, KHÔNG số liệu dùng), «Gợi ý cho <con>» nút ＋ tròn. Dòng đã thêm bấm ⇒ «Đổi app» (doi-app.tsx).
 // Chế độ chọn MỘT lần ở đây. «Tiếp: chọn web cho con» ⇒ Web; Mở hết ⇒ lưu một lần (POST thiet-lap) rồi sang Ghép máy. App gửi theo TÊN + nhom (docs/API.md › thiet-lap).
 import { useCallback, useMemo, useRef, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
@@ -60,7 +60,7 @@ export default function ChonApp() {
       <Chu kieu="rat" co={24} style={{ letterSpacing: -0.5 }}>{`${ten} dùng app thế nào?`}</Chu>
       <TheCheDo ten={ten} cheDo={moHet ? "mo_het" : "theo_danh_sach"} doi={doiCheDo} />
       {moHet ? (
-        <Chu co={13.5} mau={M.chu2} style={{ paddingHorizontal: 4 }}>{`${ten} mở được mọi app, mọi trang web, không tính phút. AiiGrow chỉ lo nhiệm vụ, sao và quà. Đổi sang «Theo danh sách» lúc nào cũng được ở tab App & web.`}</Chu>
+        <Chu co={13.5} mau={M.chu2} style={{ paddingHorizontal: 4 }}>{`${ten} mở được mọi app, mọi trang web, không trừ sao. AiiGrow chỉ lo nhiệm vụ, sao và quà. Đổi sang «Theo danh sách» lúc nào cũng được ở tab App & web.`}</Chu>
       ) : <>
         <KhoiAppMay ten={ten} may={may} chuaGhep={`Ghép máy để thấy app trên máy ${ten}`}
           daXep={(a) => apps.some((x) => k(x.ten) === k(a.ten))} chon={(a, n) => themApp(a.ten, n)}

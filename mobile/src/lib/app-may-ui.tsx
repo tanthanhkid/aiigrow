@@ -1,6 +1,6 @@
 // «App trên máy của con» — khối DÙNG CHUNG của Lần đầu · bước App (them-mdujxlg2) và Hằng ngày · Thêm app (them-vw103x88) — #508 mục 1 + 6.
 // App do AGENT trên máy con gửi về (Windows / Mac / Android: POST /api/device/ung-dung; iPhone/iPad không liệt kê được app cài) ⇒ Ba Mẹ thấy sẵn, chỉ việc xếp
-// «Tính phút» / «Không tính phút» (hai nút ngay trên dòng). Ô tìm chỉ để lọc. Chưa ghép máy ⇒ «Ghép máy để thấy app của con» + nút Ghép máy.
+// «Trừ sao» / «Không trừ sao» (hai nút ngay trên dòng). Ô tìm chỉ để lọc. Chưa ghép máy ⇒ «Ghép máy để thấy app của con» + nút Ghép máy.
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { bm, type ConChiTiet } from "./api";
@@ -71,7 +71,7 @@ export function KhoiAppMay({ ten, may, daXep, chon, ghep, chuaGhep, loc: locNgoa
           <IconNet ten="may_tinh" co={22} mau={M.chinh} />
           <Chu kieu="rat" co={15} style={{ flex: 1 }}>{chuaGhep ?? `Ghép máy để thấy app của ${ten}`}</Chu>
         </View>
-        <Chu co={13.5} mau={M.chu2}>{`Máy của ${ten} gửi danh sách app về đây, Ba Mẹ chỉ việc xếp Tính phút hoặc Không tính phút.`}</Chu>
+        <Chu co={13.5} mau={M.chu2}>{`Máy của ${ten} gửi danh sách app về đây, Ba Mẹ chỉ việc xếp Trừ sao hoặc Không trừ sao.`}</Chu>
         <Nut chu="Ghép máy" rong bam={ghep} />
       </View>
     );
@@ -113,18 +113,18 @@ export function KhoiAppMay({ ten, may, daXep, chon, ghep, chuaGhep, loc: locNgoa
                   <OIconTrang ic={icCuaApp(`${a.ten} ${a.muc}`)} anh={a.icon} />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Chu kieu="rat" co={15} dong={2}>{a.ten}</Chu>
-                    {a.trinhDuyet || a.nhaPhatHanh ? <Chu kieu="dam" co={12} mau={M.chu3} dong={1}>{a.trinhDuyet ? "Vào trang nào theo luật web" : a.nhaPhatHanh}</Chu> : null}
+                    {a.trinhDuyet || a.nhaPhatHanh ? <Chu kieu="dam" co={12} mau={M.chu3} dong={1}>{a.trinhDuyet ? "Trình duyệt: trang nào vào được do danh sách Web của bé quyết" : a.nhaPhatHanh}</Chu> : null}
                   </View>
                   {a.trinhDuyet ? null : <>
-                    <NutNhom nhom="tinh_phut" ten={a.ten} chu="Tính phút" bam={() => setCho({ k: a.k, nhom: "tinh_phut" })} />
-                    <NutNhom nhom="khong_tinh_phut" ten={a.ten} chu="Không tính" bam={() => setCho({ k: a.k, nhom: "khong_tinh_phut" })} />
+                    <NutNhom nhom="tinh_phut" ten={a.ten} chu="Trừ sao" bam={() => setCho({ k: a.k, nhom: "tinh_phut" })} />
+                    <NutNhom nhom="khong_tinh_phut" ten={a.ten} chu="Không trừ" bam={() => setCho({ k: a.k, nhom: "khong_tinh_phut" })} />
                   </>}
                 </View>
                   {cho?.k === a.k ? (
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingBottom: 10 }}>
-                      <Chu kieu="rat" co={13.5} style={{ flex: 1 }} dong={2}>{`Thêm ${a.ten} vào ${cho.nhom === "tinh_phut" ? "Tính phút" : "Không tính phút"}?`}</Chu>
+                      <Chu kieu="rat" co={13.5} style={{ flex: 1 }} dong={2}>{`Thêm ${a.ten} vào ${cho.nhom === "tinh_phut" ? "Trừ sao" : "Không trừ sao"}?`}</Chu>
                       <NutNhom nhom="khong_tinh_phut" ten={a.ten} chu="Huỷ" bam={() => setCho(null)} />
-                      <NutNhom nhom="tinh_phut" ten={`${a.ten} vào ${cho.nhom === "tinh_phut" ? "Tính phút" : "Không tính phút"}`} chu="Thêm" bam={() => { const n = cho.nhom; setCho(null); chon(a, n); }} />
+                      <NutNhom nhom="tinh_phut" ten={`${a.ten} vào ${cho.nhom === "tinh_phut" ? "Trừ sao" : "Không trừ sao"}`} chu="Thêm" bam={() => { const n = cho.nhom; setCho(null); chon(a, n); }} />
                     </View>
                   ) : null}
                 </View>

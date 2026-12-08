@@ -15,7 +15,7 @@ import { docDongDung } from "./phut-dung.ts";
 import { chuanHoaDuongDan, tenMienSach } from "./web.ts";
 import { CAU_LA_TEP, dsTepCon, kiemTep, laDuongTep } from "./tep-may.ts";
 import {
-  cheDoChanCua, cheDoCua, loaiTuNhom, nhanCheDo, nhanNhom, nhomTuLoai, TEN_CHE_DO, TEN_NHOM_DS, type NhomDs,
+  cheDoChanCua, cheDoCua, loaiTuNhom, nhanCheDo, nhanNhom, nhomTuLoai, TEN_CHE_DO, TEN_NHOM_BM, type NhomDs,
 } from "./chan-co-ban.ts";
 
 /** POST /api/m/con/:id/che-do {cheDo: mo_het | theo_danh_sach} (đường cũ con/:id/che-do-chan, giá trị cũ chi_app_duoc_phep vẫn nhận).
@@ -284,7 +284,7 @@ export async function danhSachCon(fam: string, con: string, now = new Date()) {
     boQua: { so: boQua.ds.length },
     /** #1018: tệp trên máy đã cho mở — {url, ten, duong (đường dẫn đọc được), sha256, luc} */
     tep,
-    nhom: Object.entries(TEN_NHOM_DS).map(([ma, ten]) => ({ ma, ten })),
+    nhom: Object.entries(TEN_NHOM_BM).map(([ma, ten]) => ({ ma, ten })),
   };
 }
 
@@ -315,7 +315,7 @@ export async function themVaoDanhSach(fam: string, con: string, b: MucThem & { d
     const daDat: { ten: string; muc: string[]; nhom: NhomDs }[] = [], choKhop: string[] = [], gopVe: { tu: string; ve: string }[] = [];
     for (const x of ds) {
       const nhom = nhanNhom(x?.nhom);
-      if (!nhom) throw new LoiNghiepVu("nhom_sai", "Chọn «Tính phút» hoặc «Không tính phút»");
+      if (!nhom) throw new LoiNghiepVu("nhom_sai", "Chọn «Trừ sao» hoặc «Không trừ sao»");
       if (x.muc !== undefined && x.muc !== null && String(x.muc).trim()) {
         const tho = String(x.muc);
         const laWeb = x.kieu === "web" || (x.kieu !== "app" && kieuMuc(chuanMuc(tho)) === "web");
@@ -353,7 +353,7 @@ const dsMuc = (v: unknown) => [...new Set((Array.isArray(v) ? v : v === undefine
 export async function doiNhomDanhSach(fam: string, con: string, b: { muc?: unknown; nhom?: unknown; ten?: unknown }, nguoi?: string) {
   await conCua(fam, con);
   const nhom = nhanNhom(b.nhom);
-  if (!nhom) throw new LoiNghiepVu("nhom_sai", "Chọn «Tính phút» hoặc «Không tính phút»");
+  if (!nhom) throw new LoiNghiepVu("nhom_sai", "Chọn «Trừ sao» hoặc «Không trừ sao»");
   const ds = dsMuc(b.muc);
   if (!ds.length && !b.ten) throw new LoiNghiepVu("thieu_muc", "Chọn app hoặc trang web");
   return tx(async (t) => {

@@ -179,7 +179,7 @@ test("B10: báo cáo — sao tiêu không gom trả nợ / hoàn; duyệt đếm
   assert.equal(r.tuanNay.duyet.tu_choi, 1);
   assert.equal(r.tuanNay.duyet.lam_lai, 1);
   const csv = csvBaoCao(r).noiDung;
-  assert.ok(csv.includes("Phút giải trí,Không tính phút"), "cột thứ ba là «Không tính phút»");
+  assert.ok(csv.includes("Phút giải trí,Phút không trừ sao"), "cột thứ ba là «Phút không trừ sao»");
   assert.ok(!csv.includes("Phút học"));
 });
 

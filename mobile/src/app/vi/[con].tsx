@@ -1,7 +1,7 @@
 // «Ví sao của <Con>» (bàn 17/11 them-1akngbxb@v6 — #263/#264/#266; máy chủ GET con/:id/vi-sao, docs/API.md «Sổ sao 15/11»):
 // thẻ lớn theo cách hiện sao chốt (lib/so-sao): chưa nợ ⇒ thẻ vàng «⭐ 30 sao = 30 phút chơi»; đang nợ ⇒ thẻ cảnh báo «−20 sao · Đang nợ Ba Mẹ 20 sao ·
 // Sao nhiệm vụ trả nợ trước · Tuần này: vay 45 · đã trả 25 sao» (còn sao vay chưa tiêu ⇒ «còn N sao = N phút chơi»). Dải «1 sao = 1 phút chơi app
-// «Tính phút». Hết sao thì con xin Ba Mẹ cho vay.» Quà: #970 chỉ một hàng dẫn về tab Việc & quà (chỗ chính phát quà / trao quà). «Sao vào, sao ra, vay và trả»: cho vay «vay 15»,
+// «Trừ sao». Hết sao thì con xin Ba Mẹ cho vay.» Quà: #970 chỉ một hàng dẫn về tab Việc & quà (chỗ chính phát quà / trao quà). «Sao vào, sao ra, vay và trả»: cho vay «vay 15»,
 // chơi «Chơi YouTube 20 phút −20 sao», sao kiếm đã trả nợ gộp một dòng «Tự xếp cặp · 10 sao dùng để trả nợ, còn nợ 10 +10 sao» (#1055). Giữ «± Điều chỉnh» tay (chỉ Ba Mẹ).
 // Máy chủ cũ (chưa có vi-sao) ⇒ dự phòng con/:id/vi.
 import { useState } from "react";
@@ -130,7 +130,7 @@ export default function ViSao() {
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 24, backgroundColor: M.chinhSoft }}>
         <Icon3D ten="sao" co={32} />
-        <Chu kieu="dam7" co={14} mau={M.chinhInk} style={{ flex: 1, lineHeight: 20 }}>1 sao = 1 phút chơi app «Tính phút». Hết sao thì con xin Ba Mẹ cho vay.</Chu>
+        <Chu kieu="dam7" co={14} mau={M.chinhInk} style={{ flex: 1, lineHeight: 20 }}>1 sao = 1 phút chơi app «Trừ sao». Hết sao thì con xin Ba Mẹ cho vay.</Chu>
       </View>
 
       {/* #502: Cho vay (cả «Chỉ trông con») · Tặng sao (chỉ «Như Ba Mẹ») */}

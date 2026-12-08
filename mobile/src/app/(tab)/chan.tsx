@@ -1,6 +1,6 @@
 // Tab «App & web» (bàn bm-ung-dung: bm2-ung-dung-may@v21 · them-a4nqjrmp@v17 — #490): chọn bé (dải tròn kiểu Hôm nay, viên sao), thẻ navy «Máy của <con> đang ở chế độ» +
-// công tắc «Mở hết | Theo danh sách» (lib/ds-chung › TheCheDo), «Con đang xin» (thẻ xin ngay trên tab: Tính phút | Không tính phút | Bỏ qua — ẩn khi Mở hết),
-// «Danh sách của <con>» hai hàng App / Web (icon + chấm nhóm vàng Tính phút / navy Không tính phút, «Sửa ›»), «+ Thêm app» / «+ Thêm trang web» (#967), «Đã bỏ qua N lời xin — Xem ›». Đang «Mở hết» ⇒ danh sách mờ,
+// công tắc «Mở hết | Theo danh sách» (lib/ds-chung › TheCheDo), «Con đang xin» (thẻ xin ngay trên tab: Trừ sao | Không trừ sao | Bỏ qua — ẩn khi Mở hết),
+// «Danh sách của <con>» hai hàng App / Web (icon + chấm nhóm vàng Trừ sao / navy Không trừ sao, «Sửa ›»), «+ Thêm app» / «+ Thêm trang web» (#967), «Đã bỏ qua N lời xin — Xem ›». Đang «Mở hết» ⇒ danh sách mờ,
 // «Đang tạm nghỉ, vẫn giữ nguyên». Đọc: gia-dinh, con/:id/danh-sach. Ghi: POST con/:id/che-do {cheDo}. (Tên tệp route giữ «chan» cho các liên kết cũ /chan?con=.)
 import { useEffect, useRef } from "react";
 import { useBeDangChon } from "@/lib/be-dang-chon";
@@ -134,14 +134,14 @@ function TieuMuc({ chu, so }: { chu: string; so?: number }) {
   );
 }
 
-/** Một khối «App» / «Web» (.hang): dòng đầu nhãn (+N nếu quá 4) và «Sửa ›»; dưới là tối đa 4 icon (chấm vàng Tính phút / xanh Không tính phút ở góc).
+/** Một khối «App» / «Web» (.hang): dòng đầu nhãn (+N nếu quá 4) và «Sửa ›»; dưới là tối đa 4 icon (chấm vàng Trừ sao / xanh Không trừ sao ở góc).
  *  #1036: nhãn và «Sửa ›» lên dòng riêng ⇒ 4 ô icon chia hết bề ngang, tên app chữ 12 đủ chỗ hai dòng («Google Classroom» không còn bị cắt). */
 function HangIcon({ nhan, ds, web, trong, sua, bam }: { nhan: string; ds: DongDs[]; web?: boolean; trong: string; sua: boolean; bam: () => void }) {
   const ic = (h: DongDs): TenIcon => icMuc(`${h.ten} ${h.muc.join(" ")}`, web ? "web" : "app");
   const dem = (n: Nhom) => ds.filter((h) => h.nhom === n).length;
   return (
     <Pressable onPress={bam} accessibilityRole="button"
-      accessibilityLabel={`${nhan}: ${ds.length ? `${dem("tinh_phut")} tính phút, ${dem("khong_tinh_phut")} không tính phút` : trong}${sua ? ", sửa" : ""}`}
+      accessibilityLabel={`${nhan}: ${ds.length ? `${dem("tinh_phut")} trừ sao, ${dem("khong_tinh_phut")} không trừ sao` : trong}${sua ? ", sửa" : ""}`}
       style={{ gap: 6, paddingVertical: 8, minHeight: 60, justifyContent: "center" }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <Chu kieu="rat" co={14} mau={M.chu2}>{nhan}</Chu>

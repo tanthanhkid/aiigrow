@@ -1,6 +1,6 @@
 // Thành phần riêng cho hành trình Ba Mẹ «Ứng dụng & web» + «Cài đặt & hỗ trợ» (docs/thiet-ke-chot/bm-ung-dung, bm-cai-dat — thiết kế chốt 05/11).
 // Chỉ THÊM (không đổi thành phần chung trong ui.tsx): tiêu đề mục chữ thường đậm (.muc), hàng vàng «Con đang xin» (.xin), ô icon lõm (.ic),
-// hai nhóm danh sách Tính phút / Không tính phút (15/11 — #262), ô tìm, màn kết quả (Grow + .tin + Hoàn tác), ba nút quyết (.ba). Token Clay (mau.ts, clay.ts).
+// hai nhóm danh sách Trừ sao / Không trừ sao (15/11 — #262), ô tìm, màn kết quả (Grow + .tin + Hoàn tác), ba nút quyết (.ba). Token Clay (mau.ts, clay.ts).
 import type { ReactNode } from "react";
 import { Image, Pressable, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
@@ -85,18 +85,18 @@ export function HangBoQua({ so, bam }: { so: number; bam: () => void }) {
   );
 }
 
-// ---------------------------------------------------------------- hai nhóm của danh sách (15/11 — #262): Tính phút (vàng) · Không tính phút (xanh)
+// ---------------------------------------------------------------- hai nhóm của danh sách (15/11 — #262): Trừ sao (vàng) · Không trừ sao (xanh)
 
 /** Viền vàng ô đang chọn / dấu ✓ trên nền navy (bàn: #D9AE57). */
 export const VANG_VIEN = "#D9AE57";
 
-/** Tiêu đề nhóm (.muc + chấm màu — bàn them-g7g1cel5@v11): «● Tính phút ……… trả bằng sao». Chấm vàng / navy 12. */
+/** Tiêu đề nhóm (.muc + chấm màu — bàn them-g7g1cel5@v11): «● Trừ sao ……… 1 phút = 1 sao». Chấm vàng / navy 12. */
 export function MucNhom({ nhom, phai }: { nhom: Nhom; phai?: string }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10, marginHorizontal: 6, marginBottom: -2 }}>
       <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: MAU_NHOM[nhom] }} />
       <Chu kieu="rat" co={15} style={{ flex: 1 }}>{TEN_NHOM[nhom]}</Chu>
-      <Chu kieu="dam" co={12.5} mau={M.chu2}>{phai ?? (nhom === "tinh_phut" ? "trả bằng sao" : "vào thoải mái")}</Chu>
+      <Chu kieu="dam" co={12.5} mau={M.chu2}>{phai ?? (nhom === "tinh_phut" ? "1 phút = 1 sao" : "vào thoải mái")}</Chu>
     </View>
   );
 }
@@ -171,7 +171,7 @@ export function ChonNhomNgang({ gia, doi }: { gia: Nhom | null; doi: (n: Nhom) =
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Chu kieu="rat" co={13.5} mau={on ? M.diem : M.chu} dong={1}>{TEN_NHOM[k]}</Chu>
-              <Chu kieu="dam" co={11.5} mau={on ? "#F2EBE3" : M.chu2} dong={1}>{k === "tinh_phut" ? "Trả bằng sao" : "Vào thoải mái"}</Chu>
+              <Chu kieu="dam" co={11.5} mau={on ? "#F2EBE3" : M.chu2} dong={1}>{k === "tinh_phut" ? "1 phút = 1 sao" : "Vào thoải mái"}</Chu>
             </View>
           </NhanMen>
         );

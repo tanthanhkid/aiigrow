@@ -1,7 +1,7 @@
 // «Thêm app cho <con>» (bàn bm-ung-dung them-vw103x88@v8 — #262): TÌM TRƯỚC, làm hết trong 1 màn. Ô tìm ở đầu; gõ tên mới hiện
 // «Kết quả cho «…»» — app THẬT trên các máy của con (GET may/:id/ung-dung) + app Grow gợi ý (GET app-goi-y) khớp tên / tương tự. Chạm ＋ ⇒ ngay dưới
-// app đó hiện «<app> có tính phút không?» (Tính phút · Trả bằng sao | Không tính phút · Vào thoải mái); chọn được nhiều app.
-// «Thêm Minecraft · Tính phút» ⇒ POST con/:id/danh-sach {ds: [{nhom, ma} | {nhom, ten}]} (máy chủ ghi mọi định danh cùng tên trên mọi máy) ⇒ về danh sách App.
+// app đó hiện «<app> có trừ sao không?» (Trừ sao · 1 phút = 1 sao | Không trừ sao · Vào thoải mái); chọn được nhiều app.
+// «Thêm Minecraft · Trừ sao» ⇒ POST con/:id/danh-sach {ds: [{nhom, ma} | {nhom, ten}]} (máy chủ ghi mọi định danh cùng tên trên mọi máy) ⇒ về danh sách App.
 import { useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
@@ -90,7 +90,7 @@ function ThemAppCon({ con }: { con: string }) {
   const themNgay = (ten: string, nhom: Nhom, ma?: string) => motLan(`app:${ma ?? chuan(ten)}:${nhom}`, () => lam(async () => {
     await themVaoDs(con, [ma ? { nhom, ma } : { nhom, ten }]);
     daThem([ten]);
-    bao(`Đã thêm ${ten} cho ${d?.ten ?? "con"} · ${nhom === "tinh_phut" ? "Tính phút" : "Không tính phút"}`);
+    bao(`Đã thêm ${ten} cho ${d?.ten ?? "con"} · ${nhom === "tinh_phut" ? "Trừ sao" : "Không trừ sao"}`);
     await tai();
   }));
   if (!d) return <Man lui={{ chu: "", bam: ve }} tieu="Thêm app"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;

@@ -1,5 +1,5 @@
 // #420 «Giống <con trước>» — bàn bm-thiet-lap-con (chốt 19/11, docs/thiet-ke-chot/bm-thiet-lap-con/03-them-s84hkh82 · 04-them-5t1kazz5):
-//  · một nguồn (Con thứ 2, them-s84hkh82): «A → B», «B dùng luật giống A?», thẻ «Sẽ chép từ A» (App & web · Tính phút · Việc mỗi ngày · Chơi bằng sao);
+//  · một nguồn (Con thứ 2, them-s84hkh82): «A → B», «B dùng luật giống A?», thẻ «Sẽ chép từ A» (App & web · Trừ sao · Việc mỗi ngày · Chơi bằng sao);
 //  · nhiều nguồn (nhà ≥3 con, them-5t1kazz5): «B dùng luật giống ai?», chọn một bé (ô lõm, bé chọn nổi + viền vàng + tick navy), «Sẽ chép: …».
 // «Giống A» ⇒ POST con/:con/chep-tu {tu} (máy chủ chép trong một giao dịch — server/lib/chep-thiet-lap.ts) ⇒ thẳng Ghép máy.
 // «Thiết lập riêng» ⇒ luồng cũ: Lần đầu (`nguon=lan-dau`, từ «Thiết lập tiếp cho …» ở màn Xong rồi) ⇒ «Một ngày của B»; «Thêm con» (`nguon=them`) ⇒
@@ -82,7 +82,7 @@ export default function GiongCon() {
               </Pressable>
             );
           })}
-          <Chu co={13} mau={M.chu2} style={{ lineHeight: 19, paddingHorizontal: 4 }}>Sẽ chép: <Chu kieu="rat" co={13}>App & web</Chu> · <Chu kieu="rat" co={13}>Tính phút</Chu> · <Chu kieu="rat" co={13}>Việc mỗi ngày</Chu> · <Chu kieu="rat" co={13}>Chơi bằng sao</Chu></Chu>
+          <Chu co={13} mau={M.chu2} style={{ lineHeight: 19, paddingHorizontal: 4 }}>Sẽ chép: <Chu kieu="rat" co={13}>App & web</Chu> · <Chu kieu="rat" co={13}>Trừ sao</Chu> · <Chu kieu="rat" co={13}>Việc mỗi ngày</Chu> · <Chu kieu="rat" co={13}>Chơi bằng sao</Chu></Chu>
         </View>
       ) : (
         <View style={{ paddingVertical: 6, paddingHorizontal: 14, borderRadius: 24, backgroundColor: M.the, ...KHOI.the }}>

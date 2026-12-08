@@ -1,7 +1,7 @@
 // Lần đầu · bước 5 «Thêm app cho <con>» (bàn bm-thiet-lap-con: them-at57ypdc@v9 — #490): CÙNG khối với Thêm app của Hằng ngày (lib/ds-chung › KetQuaThem), khác chỉ ở
-// thanh bước 5 trên đầu. Ô tìm trơn, «Kết quả cho «…»», chạm dòng ⇒ chọn (✓ navy) và ngay dưới hiện «<app> có tính phút không?» (2 ô nhóm lớn); nút đáy vàng
+// thanh bước 5 trên đầu. Ô tìm trơn, «Kết quả cho «…»», chạm dòng ⇒ chọn (✓ navy) và ngay dưới hiện «<app> có trừ sao không?» (2 ô nhóm lớn); nút đáy vàng
 // «Thêm <app> · <nhóm>» ghi vào lib/thiet-lap (layTl().apps) rồi về màn app. App đã thêm không hiện lại. ?q= điền sẵn ô tìm (từ «Gợi ý cho <con>»).
-// App ngoài danh mục (Ba Mẹ gõ tên) mặc định «Tính phút», gửi theo tên; máy chủ khớp với app thật máy Con báo.
+// App ngoài danh mục (Ba Mẹ gõ tên) mặc định «Trừ sao», gửi theo tên; máy chủ khớp với app thật máy Con báo.
 import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { DM_APP } from "@/lib/danh-muc-lan-dau";

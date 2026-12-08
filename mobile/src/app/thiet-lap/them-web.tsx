@@ -1,6 +1,6 @@
 // Lần đầu · bước 5 «Thêm web cho <con>» (bàn bm-thiet-lap-con: them-ubomxl31@v8 — #490): CÙNG khối với Thêm web của Hằng ngày (lib/ds-chung › KetQuaThem), khác chỉ ở
 // thanh bước 5 trên đầu. Gõ tên hoặc dán link ⇒ «Kết quả cho «…»»: trang trong danh mục (DM_WEB) + tên miền rút từ link Ba Mẹ dán; chạm dòng ⇒ chọn (✓ navy) và
-// hỏi «<trang> có tính phút không?»; nút đáy vàng «Thêm <trang> · <nhóm>» ghi vào layTl().webs rồi về màn web. Trang ngoài danh mục hỏi máy chủ trước
+// hỏi «<trang> có trừ sao không?»; nút đáy vàng «Thêm <trang> · <nhóm>» ghi vào layTl().webs rồi về màn web. Trang ngoài danh mục hỏi máy chủ trước
 // (thiet-lap/kiem-web) — địa chỉ sai báo ngay ở đây, không để cả lượt lưu Lần đầu hỏng. Tối đa 60 trang. ?q= điền sẵn ô tìm.
 import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";

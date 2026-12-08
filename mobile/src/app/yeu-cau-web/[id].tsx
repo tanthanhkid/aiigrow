@@ -1,6 +1,6 @@
 // «<Con> đang xin phép» — một lời xin app / web (bàn bm-ung-dung khuôn them-a4nqjrmp@v17, luồng #258 · #490): thẻ xin DÙNG CHUNG với tab App & web và danh sách
-// App / Web (lib/hom-nay-xin › TheXin dangXin truc): icon · tên · «máy · con đang chờ» · giờ; ô lõm lời con; «Tính phút» (vàng kim) | «Không tính phút» ngang nhau,
-// «Bỏ qua» chữ nhỏ ≥ 44. Tính phút / Không tính phút ⇒ POST yeu-cau/:id/dong-y ⇒ màn «Đã thêm …» (/yeu-cau/xong); Bỏ qua ⇒ POST yeu-cau/:id/bo-qua (hoàn tác 60 giây).
+// App / Web (lib/hom-nay-xin › TheXin dangXin truc): icon · tên · «máy · con đang chờ» · giờ; ô lõm lời con; «Trừ sao» (vàng kim) | «Không trừ sao» ngang nhau,
+// «Bỏ qua» chữ nhỏ ≥ 44. Trừ sao / Không trừ sao ⇒ POST yeu-cau/:id/dong-y ⇒ màn «Đã thêm …» (/yeu-cau/xong); Bỏ qua ⇒ POST yeu-cau/:id/bo-qua (hoàn tác 60 giây).
 // Người trông giúp cũng trả lời được (quyen.ts › trongGiupDuoc).
 // #1018 lời xin TỆP trên máy (mo_tep): «Bảo Anh xin mở tệp trên máy» · tên tệp to · đường dẫn đầy đủ (giải mã, chữ nhỏ, chọn chép được) · «Chỉ mở đúng
 // tệp này…» · «Cho mở tệp này» (dong-y ⇒ /yeu-cau/xong kieu tep) | «Không cho» (bo-qua ⇒ «Đã bỏ qua», Hoàn tác 60 giây).

@@ -1,5 +1,5 @@
 // Tab «Báo cáo» (thiết kế chốt 15/11 — bm-bao-cao-ngay/01 them-gftgyspn «Tab Báo cáo», 02 them-w04gcohs «Báo cáo · Bảo Minh»; #264 bỏ quỹ giờ chơi):
-// «7 ngày qua», chip đổi con (N9), «Phút chơi của <Con> · 28/10 – 3/11» — «6 giờ 25 = 385 sao đã tiêu» (1 sao = 1 phút «Tính phút»), so 7 ngày trước
+// «7 ngày qua», chip đổi con (N9), «Phút chơi của <Con> · 28/10 – 3/11» — «6 giờ 25 = 385 sao đã tiêu» (1 sao = 1 phút «Trừ sao»), so 7 ngày trước
 // (hoặc «Chơi toàn bằng sao tự kiếm»), biểu đồ 7 cột, chú giải «Chơi bằng sao tự kiếm / Chơi bằng sao vay» + «Nay: 42 phút = 42 sao», «Dùng nhiều nhất»
 // (app · máy · Chơi/Không tính — «Xem hết ›» → Hôm nay con dùng gì), «Sao kiếm, sao vay» (sao kiếm + việc + sao đã trả nợ → Ví sao; sao vay · Ba Mẹ cho vay
 // mấy trong mấy lần xin · đang nợ → Con đang xin), gợi ý của Grow (→ Ví sao), «Nhật ký cả nhà ›».
@@ -138,7 +138,7 @@ function BaoCaoCon({ id }: { id: string }) {
                 <HangViec key={x.muc} dau={k === 0} trai={<OLomIcon ic={hoc ? (/điển|sách/i.test(x.ten ?? x.muc) ? "sach" : "may_tinh") : "game"} />} tieu={x.ten ?? x.muc}
                   phu={x.may ? x.may.replace(/ của .*$/, "").replace(/ · .*$/, "") : hoc ? "Không trừ sao" : "Trừ sao · 1 phút = 1 sao"}
                   phai={<View style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 11, backgroundColor: hoc ? M.xamSoft : M.chinhSoft }}>
-                    <Chu kieu="rat" co={12.5} so mau={hoc ? M.chu2 : M.chinhInk}>{`${hoc ? "Không tính" : "Chơi"} ${gioNgan(x.phut)}`}</Chu>
+                    <Chu kieu="rat" co={12.5} so mau={hoc ? M.chu2 : M.chinhInk}>{`${hoc ? "" : "Chơi "}${gioNgan(x.phut)}`}</Chu>
                   </View>}
                   bam={xemDung} />
               );

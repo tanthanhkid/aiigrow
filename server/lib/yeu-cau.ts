@@ -267,7 +267,7 @@ export async function boQuaYc(fam: string, id: string, nguoi: string, b: { loiNh
  *  Lời xin còn chờ ⇒ như đồng ý. Không cần lời xin còn hạn. → { ok, nhom, muc }. */
 export async function themLuonYc(fam: string, id: string, nguoi: string, b: { nhom?: unknown; loiNhan?: unknown }, now = new Date()) {
   const nhom = nhanNhom(b.nhom ?? "tinh_phut");
-  if (!nhom) throw new LoiNghiepVu("nhom_sai", "Chọn «Tính phút» hoặc «Không tính phút»");
+  if (!nhom) throw new LoiNghiepVu("nhom_sai", "Chọn «Trừ sao» hoặc «Không trừ sao»");
   const cho = await one<{ trang_thai: string; het_han: Date }>(`select r.trang_thai, r.het_han from requests r join children c on c.id = r.child_id where r.id = $1 and c.family_id = $2`, [id, fam]);
   if (!cho) throw new LoiNghiepVu("khong_thay", "Không thấy yêu cầu", 404);
   // còn chờ và chưa hết hạn ⇒ như đồng ý; hết hạn (dù trang_thai còn «cho») ⇒ thêm luôn như lời xin đã bỏ qua

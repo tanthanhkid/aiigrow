@@ -9,7 +9,7 @@ test("chế độ: mo_het giữ; chi_app_duoc_phep / null / thiếu ⇒ Theo dan
   assert.equal(cheDoTu({ cheDoChan: "chi_app_duoc_phep" }), "theo_danh_sach");
   assert.equal(cheDoTu(null), "theo_danh_sach");
   assert.equal(TEN_CHE_DO.theo_danh_sach, "Theo danh sách");
-  assert.equal(TEN_NHOM.khong_tinh_phut, "Không tính phút");
+  assert.equal(TEN_NHOM.khong_tinh_phut, "Không trừ sao");
 });
 
 const h = (x: Partial<DongDs>): DongDs => ({ ten: "Roblox", kieu: "app", nhom: "tinh_phut", muc: ["roblox.exe"], phutHomNay: 0, theoCaNha: false, ...x });
@@ -22,7 +22,7 @@ test("câu phụ: cả hai nhóm chỉ ghi phút (không «−N sao»); chưa d�
   assert.equal(phuHomNay(h({ choKhop: true, phutHomNay: 5 })), "Chờ máy của con báo app này");
 });
 
-test("hangCua: Tính phút trước, rồi Không tính phút", () => {
+test("hangCua: Trừ sao trước, rồi Không trừ sao", () => {
   const ds = { app: { tinhPhut: [h({ ten: "A" })], khongTinhPhut: [h({ ten: "B", nhom: "khong_tinh_phut" })] }, web: { tinhPhut: [], khongTinhPhut: [] } } as unknown as DanhSach;
   assert.deepEqual(hangCua(ds, "app").map((x) => x.ten), ["A", "B"]);
   assert.deepEqual(hangCua(ds, "web"), []);

@@ -1,5 +1,5 @@
 // Lần đầu · bước 5 «Đổi app đã thêm» (bàn bm-thiet-lap-con: them-qjgsxgos@v1 — #490): CÙNG khối với chi tiết app của Hằng ngày (lib/ds-chung › ChiTietMuc;
-// bm2-app-web@v20) + thanh bước 5: icon tròn to, «<app> có tính phút không?», 2 thẻ nhóm lớn, «Lưu: <app> tính phút / không tính phút», «Bỏ <app> khỏi danh sách».
+// bm2-app-web@v20) + thanh bước 5: icon tròn to, «<app> có trừ sao không?», 2 thẻ nhóm lớn, «Lưu: <app> trừ sao / không trừ sao», «Bỏ <app> khỏi danh sách».
 // Chỉ đổi trạng thái trong lib/thiet-lap (layTl().apps) — chưa gọi máy chủ (POST thiet-lap một lần ở cuối Lần đầu). Lưu / Bỏ ⇒ về màn app. Không có số liệu dùng.
 import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";

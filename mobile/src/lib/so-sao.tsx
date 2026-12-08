@@ -1,4 +1,4 @@
-// Sổ sao 15/11 (#263–#266 — máy chủ PR #269, docs/API.md «Sổ sao 15/11»): 1 sao = 1 phút «Tính phút», vay sao, số dư âm, cảnh báo nợ > 1.000.
+// Sổ sao 15/11 (#263–#266 — máy chủ PR #269, docs/API.md «Sổ sao 15/11»): 1 sao = 1 phút «Trừ sao», vay sao, số dư âm, cảnh báo nợ > 1.000.
 // MỘT chỗ cho cách hiện sao của app Ba Mẹ (chốt 15/11):
 //  • chưa nợ ⇒ «⭐ N sao» (viên vàng);
 //  • đang nợ mà còn sao vay chưa tiêu ⇒ số chính «còn N sao = N phút chơi» (câu của bộ số máy chủ) + dòng «Đang nợ Ba Mẹ M sao»;
@@ -21,7 +21,7 @@ export type SaoCon = {
   /** sao khả dụng (≥ 0) */ sao: number;
   /** nợ Ba Mẹ còn lại */ no: number;
   /** phút chơi được lúc này = min(sao, phần còn của giới hạn giờ chơi) */ phutChoiDuoc: number;
-  /** phút «Tính phút» đã chơi hôm nay = sao đã trừ hôm nay */ daChoi: number;
+  /** phút «Trừ sao» đã chơi hôm nay = sao đã trừ hôm nay */ daChoi: number;
   saoVayChuaTieu: number; hetSao: boolean; /** nợ quá mốc */ canhBaoNo?: boolean; tongVay?: number; daTraNo?: number;
   so: BoSo;
 };

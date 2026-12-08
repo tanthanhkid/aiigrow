@@ -1,7 +1,7 @@
 // «Thêm web cho <con>» (bàn bm-ung-dung them-yzl99l3y@v9 — #262): TÌM TRƯỚC, làm hết trong 1 màn. Gõ địa chỉ (vd tiktok.com) ⇒ «Kết quả
 // cho «…»»: chính tên miền đó + tên miền con / tương tự đã biết (bảng dưới + trang con đã vào 30 ngày, GET con/:id/web?ngay=30). Chạm ＋ ⇒ ngay dưới hiện
-// «<trang> có tính phút không?» (Tính phút · Trả bằng sao | Không tính phút · Vào thoải mái) + lưu ý (trang 13+ khi con nhỏ hơn). Ba Mẹ phải tự chọn nhóm (không chọn sẵn; chưa chọn mà bấm Thêm ⇒ hiện nhắc, chưa gọi máy chủ). «Thêm tiktok.com ·
-// Tính phút» ⇒ POST con/:id/danh-sach {ds: [{nhom, muc, kieu: web}]} ⇒ về danh sách Web.
+// «<trang> có trừ sao không?» (Trừ sao · 1 phút = 1 sao | Không trừ sao · Vào thoải mái) + lưu ý (trang 13+ khi con nhỏ hơn). Ba Mẹ phải tự chọn nhóm (không chọn sẵn; chưa chọn mà bấm Thêm ⇒ hiện nhắc, chưa gọi máy chủ). «Thêm tiktok.com ·
+// Trừ sao» ⇒ POST con/:id/danh-sach {ds: [{nhom, muc, kieu: web}]} ⇒ về danh sách Web.
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { Redirect, useLocalSearchParams } from "expo-router";
@@ -74,14 +74,14 @@ function ThemWebCon({ con }: { con: string }) {
   const luuY = (m: string) => {
     const ho = HO[goc(m)], tt = luat.get(m);
     return [ho?.tuoi && d.tuoi !== null && d.tuoi < ho.tuoi ? `${ho.ten} dành cho từ ${ho.tuoi} tuổi.` : null,
-      tt === "cho_phep" || tt === "hoc" ? "Trang này đang ở nhóm «Không tính phút»." : tt === "giai_tri" ? "Trang này đang ở nhóm «Tính phút»." : null]
+      tt === "cho_phep" || tt === "hoc" ? "Trang này đang ở nhóm «Không trừ sao»." : tt === "giai_tri" ? "Trang này đang ở nhóm «Trừ sao»." : null]
       .filter(Boolean).join(" ");
   };
   const mt = (t: Trang): MucThem => ({ k: t.muc, ten: t.muc, phu: t.phu, ic: icCuaApp(t.muc), luuY: luuY(t.muc) || undefined,
     nhom: null });
   const luu = () => lam(async () => {
     const chua = [...chon.values()].filter((x) => !x.nhom);
-    if (chua.length) { setNhac(chua.length === 1 ? `Chọn «Tính phút» hoặc «Không tính phút» cho ${chua[0].m.ten}.` : "Chọn «Tính phút» hoặc «Không tính phút» cho từng trang."); return; }
+    if (chua.length) { setNhac(chua.length === 1 ? `Chọn «Trừ sao» hoặc «Không trừ sao» cho ${chua[0].m.ten}.` : "Chọn «Trừ sao» hoặc «Không trừ sao» cho từng trang."); return; }
     setNhac(null);
     await themVaoDs(con, [...chon.values()].map(({ m, nhom }) => ({ nhom: nhom!, muc: m.k, kieu: "web" as const })));
     ve();

@@ -1,5 +1,5 @@
-// «<Con> dùng máy» (thiết kế chốt 05/11, bm-hang-ngay/35): chọn «Hôm nay» / «Cả tuần». Hôm nay = phút «Tính phút» đã dùng = sao đã tiêu, còn N sao
-// (GET con/:id/quy — 15/11 1 sao = 1 phút, không còn quỹ ngày), theo app (cột hôm nay của GET con/:id/man-hinh — app Học «Không tính»), theo máy, nút «Xem ví sao» (→ /vi).
+// «<Con> dùng máy» (thiết kế chốt 05/11, bm-hang-ngay/35): chọn «Hôm nay» / «Cả tuần». Hôm nay = phút «Trừ sao» đã dùng = sao đã tiêu, còn N sao
+// (GET con/:id/quy — 15/11 1 sao = 1 phút, không còn quỹ ngày), theo app (cột hôm nay của GET con/:id/man-hinh — app Học «Không trừ sao»), theo máy, nút «Xem ví sao» (→ /vi).
 // Cả tuần = thời gian màn hình theo tuần (kiểu Screen Time) giữ như cũ: biểu đồ chồng theo mục, chạm ngày / mục để lọc; chỉ tên app/tên miền + thời lượng.
 import { canSuaMay, maMay, TEN_HIEN_THI } from "@/lib/trang-thai-may";
 import { useState } from "react";
@@ -52,7 +52,7 @@ export default function ManHinhCon() {
   );
 }
 
-/** Hôm nay: phút Tính phút đã dùng (= sao) + theo app + theo máy (bm-hang-ngay/35). */
+/** Hôm nay: phút Trừ sao đã dùng (= sao) + theo app + theo máy (bm-hang-ngay/35). */
 function HomNay({ con, ct }: { con: string; ct: ConCt | null }) {
   const { d, loi, matMang, tai } = useTai(async () => {
     const [q, mh] = await Promise.all([bm.goi<QuyCon>(`con/${con}/quy`).catch(() => null), bm.goi<ManHinhTuan>(`con/${con}/man-hinh?lui=0`)]);
@@ -85,7 +85,7 @@ function HomNay({ con, ct }: { con: string; ct: ConCt | null }) {
         <The dem style={{ paddingVertical: 4 }}>
           {app.map((x, k) => (
             <HangViec key={`${x.kieu}:${x.id}`} dau={k === 0} trai={<ODau muc={x.muc} />} tieu={x.ten}
-              phu={x.muc === "hoc" ? "Không tính phút" : x.kieu === "web" ? "Trang web" : MUC[x.muc].chu}
+              phu={x.muc === "hoc" ? "Không trừ sao" : x.kieu === "web" ? "Trang web" : MUC[x.muc].chu}
               phai={<Chu kieu="rat" co={14} so mau={x.muc === "hoc" ? M.chu3 : M.chu}>{gio(x.p)}</Chu>} />
           ))}
         </The>
@@ -189,7 +189,7 @@ function Tuan({ con, lui }: { con: string; lui: number }) {
       {!het && ds.length > hien.length ? <Nut chu={`Xem thêm ${ds.length - hien.length} mục`} loai="vien" nho bam={() => setHet(true)} /> : null}
 
       <Nhom>
-        <Dong dau tieu="Web của con" phu="Thêm trang vào danh sách: Tính phút hoặc Không tính phút" trai={<BieuTron ic="web" mau="lam" />} bam={() => router.push(`/web/${con}`)} />
+        <Dong dau tieu="Web của con" phu="Thêm trang vào danh sách: Trừ sao hoặc Không trừ sao" trai={<BieuTron ic="web" mau="lam" />} bam={() => router.push(`/web/${con}`)} />
         <Dong tieu="App & web" phu="Mở hết hoặc Theo danh sách" trai={<BieuTron ic="luoi" mau="vang" />} bam={() => router.push(`/app-web?con=${con}`)} />
         <Dong tieu="Báo cáo tuần" phu="Học và giải trí theo ngày, xuất CSV cho Excel" trai={<BieuTron ic="cot" />} bam={() => router.push({ pathname: "/bao-cao", params: { con } })} />
       </Nhom>
