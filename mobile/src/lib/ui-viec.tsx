@@ -92,7 +92,7 @@ export function OLomIcon({ ic, co = 40, nen = M.xamSoft }: { ic: TenIcon; co?: n
   );
 }
 
-/** Hàng ô chọn lõm (thiết kế «Con nhận ⭐5 ⭐10 …», «Con đổi bằng …»): ô đang chọn = teal nhạt viền ngọc. */
+/** Hàng ô chọn lõm (thiết kế «Con nhận ⭐5 ⭐10 …», «Con đổi bằng …»): ô đang chọn = viên đen đặc chữ sáng (#1061, cùng kiểu ChonSao / Chips). */
 export function ChonO<T extends string | number>({ ds, chon, doi, sao }: { ds: { gia: T; chu: string; ic?: TenIcon; nhan?: string }[]; chon: T | null; doi: (v: T) => void; sao?: boolean }) {
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }} accessibilityRole="radiogroup">
@@ -101,9 +101,10 @@ export function ChonO<T extends string | number>({ ds, chon, doi, sao }: { ds: {
         return (
           <Pressable key={String(x.gia)} onPress={() => doi(x.gia)} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={x.nhan ?? (sao ? `${x.chu} sao` : x.chu)}
             style={[{ flexGrow: 1, minWidth: 64, minHeight: 44, borderRadius: 16, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingHorizontal: 10 },
-              on ? { backgroundColor: M.chonSoft, borderWidth: 2, borderColor: M.chinh } : { backgroundColor: M.xamSoft, boxShadow: BONG.lom }]}>
+              // #1061: «được chọn» một kiểu cho mọi nhóm lựa chọn của form việc — viên đen đặc chữ sáng như ChonSao (số sao) / Chips (giờ nhắc, Áp cho)
+              on ? { backgroundColor: M.chinh, boxShadow: BONG.ngoc } : { backgroundColor: M.xamSoft, boxShadow: BONG.lom }]}>
             {sao ? <Icon3D ten="sao" co={18} /> : x.ic ? <Icon3D ten={x.ic} co={18} /> : null}
-            <Chu kieu="rat" co={14.5} mau={on ? M.chinhInk : M.chu}>{x.chu}</Chu>
+            <Chu kieu="rat" co={14.5} mau={on ? "#FFFBF5" : M.chu}>{x.chu}</Chu>
           </Pressable>
         );
       })}

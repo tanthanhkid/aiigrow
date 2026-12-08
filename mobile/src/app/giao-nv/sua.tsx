@@ -1,5 +1,5 @@
 // «Sửa việc» (bàn 17/11 them-ncq0jtzo@v4) + bảng «Xoá việc «X»?» (them-4axhvgpl@v3): hình + tên, Con nhận ⭐5/10/20/30,
-// Làm khi nào?, Con báo xong bằng (Chụp ảnh · Ghi âm · Bấm «Xong»), «Ba Mẹ xem rồi mới cộng sao», «Áp cho» các con (nhà > 1 con), «Xoá việc này»,
+// Làm khi nào?, Con báo xong bằng (Chụp ảnh · Ghi âm · Bấm «Xong»), «Ba Mẹ xem rồi mới cộng sao», «Áp cho» các con (nhà > 1 con), «Xoá việc này» (thanh đầu — #1061),
 // «Lưu việc «X»». Lưu = POST nhiem-vu/:id/luu {sua (chỉ trường đã đổi), apCho?} — MỘT giao dịch ở máy chủ (nhiem-vu.ts › luuNv): «Áp cho» thêm
 // bản sao chép đủ cột của việc (giữ bang_chung / tu_duyet gốc — việc AiiRob tự chấm vẫn tự chấm) cho con mới chọn + tắt việc này nếu con của nó bị bỏ.
 // Đã chọn (review PR #243): thiết kế chỉ có hình ở đầu màn và không có giờ nhắc ⇒ giữ hai thứ này ở dạng gọn — dải chọn hình dưới icon, chip «Nhắc con».
@@ -91,6 +91,13 @@ export default function SuaViec() {
     : !tenHopLe(f.ten) ? `Tên việc cần ít nhất ${TEN_NV_TOI_THIEU} ký tự để lưu` : saoLoi ? "Sửa số sao để lưu" : null;
   return (
     <Man lui={{ chu: "" }} tieu={tieu}
+      // #1061: «Xoá việc này» ở thanh đầu (luôn thấy, không phải cuộn qua 5 mục) — vẫn qua bảng hỏi lại them-4axhvgpl
+      phai={d.baMe ? (
+        <Pressable onPress={() => setXoa(true)} accessibilityRole="button" accessibilityLabel="Xoá việc này" hitSlop={6}
+          style={{ flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, paddingHorizontal: 10, borderRadius: 22, backgroundColor: M.loiSoft }}>
+          <IconNet ten="x" co={16} mau={M.loi} /><Chu kieu="rat" co={14} mau={M.loi}>Xoá việc này</Chu>
+        </Pressable>
+      ) : undefined}
       day={d.baMe ? <><BaoLoi loi={xoa ? null : loiLam} />
         {thieu ? <Chu kieu="dam" co={13.5} mau={M.canh} style={{ textAlign: "center" }}>{thieu}</Chu> : null}
         <Nut chu={tenGon ? `Lưu việc «${tenGon}»` : "Lưu việc"} ic="tick" ic3d rong dangChay={dangChay} tat={!!thieu} bam={luu} /></> : undefined}>
@@ -119,6 +126,8 @@ export default function SuaViec() {
               <Chu kieu="rat">Ba Mẹ xem rồi mới cộng sao</Chu>
               <Chu co={13} mau={M.chu3}>Tắt thì con báo xong là nhận sao</Chu>
             </View>
+            {/* #1061: công tắc ghi chữ «Bật» / «Tắt» cạnh bên — không chỉ dựa vào màu */}
+            <Chu kieu="rat" co={14} mau={f.duyet ? M.chu : M.chu3}>{f.duyet ? "Bật" : "Tắt"}</Chu>
             <CongTac nhan="Ba Mẹ xem rồi mới cộng sao" bat={f.duyet} doi={setDuyet} />
           </The>
           {d.con.length > 1 ? (
@@ -128,7 +137,6 @@ export default function SuaViec() {
                 doi={(c) => setApCho(f.apCho.includes(c) ? f.apCho.filter((x) => x !== c) : [...f.apCho, c])} />
             </>
           ) : null}
-          <Nut chu="Xoá việc này" ic="x" ic3d loai="huy" rong bam={() => setXoa(true)} />
         </>
       ) : <Bao loai="lam" ic="khoa" tieu={v.ten} loi={CAU_TRONG_GIUP} />}
       {/* them-4axhvgpl: HoiLai dùng chung — ba dòng hậu quả; nút đỏ nêu việc, «Giữ lại» */}

@@ -57,11 +57,13 @@ export const TheDs = ({ children, le }: { children: ReactNode; /** lề trái-ph
 
 /** Một dòng: ô emoji, tên (+ dòng phụ / nhãn 12+), sao (tuỳ), nút tròn ＋ (chưa chọn) / ✓ ngọc (đã chọn). `dau` = không kẻ vạch trên.
  *  `nhom` (app / web — 15/11 #262): đã chọn thì hiện viên «● Tính phút» / «● Không tính phút» thay dấu ✓. */
-export function DongChon({ e, ic, mau = "ngoc", ten, phu, sao, lon, chon, bam, dau, nhom }: {
+export function DongChon({ e, ic, mau = "ngoc", ten, phu, sao, lon, chon, bam, dau, nhom, daCo }: {
   e: string; /** icon nét thay emoji (bàn E 19/11) */ ic?: TenIcon; mau?: MauMuc; ten: string; phu?: string; sao?: number; lon?: boolean; chon: boolean; bam: () => void; dau?: boolean; nhom?: Nhom;
+  /** #1061: mục đã có sẵn (vd việc con đang có) ⇒ tick XÁM + chữ «Đã có», không bấm chọn được — khác việc vừa chọn (tick đen) */ daCo?: boolean;
 }) {
   return (
-    <Pressable onPress={bam} accessibilityRole="checkbox" accessibilityState={{ checked: chon }} aria-checked={chon} accessibilityLabel={`${ten}${sao ? `, ${sao} sao` : ""}`}
+    <Pressable onPress={daCo ? undefined : bam} disabled={daCo} accessibilityRole="checkbox" accessibilityState={{ checked: chon || !!daCo, disabled: !!daCo }} aria-checked={chon || !!daCo} aria-disabled={!!daCo}
+      accessibilityLabel={`${ten}${sao ? `, ${sao} sao` : ""}${daCo ? ", đã có" : ""}`}
       style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56, paddingVertical: 6, borderTopWidth: dau ? 0 : 1, borderTopColor: M.ranh }}>
       <View style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: MAU_MUC[mau].nen, alignItems: "center", justifyContent: "center" }}>
         {ic ? <IconNet ten={ic} co={20} mau={M.chinh} /> : <Text style={{ fontSize: 20, lineHeight: 26 }} accessibilityElementsHidden importantForAccessibility="no">{e}</Text>}
@@ -76,7 +78,11 @@ export function DongChon({ e, ic, mau = "ngoc", ten, phu, sao, lon, chon, bam, d
           <Chu kieu="rat" co={12.5} mau={M.diemInk} so>{sao}</Chu>
         </View>
       ) : null}
-      {chon && nhom ? <VienNhom nhom={nhom} /> : (
+      {daCo ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4, minHeight: 32, paddingLeft: 6, paddingRight: 10, borderRadius: 16, backgroundColor: M.xamSoft }}>
+          <Icon ten="tick" mau={M.chu3} co={16} /><Chu kieu="rat" co={12.5} mau={M.chu3}>Đã có</Chu>
+        </View>
+      ) : chon && nhom ? <VienNhom nhom={nhom} /> : (
         <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center",
           backgroundColor: chon ? M.chinh : M.xamSoft, boxShadow: chon ? BONG.ngoc : BONG.lom }}>
           {chon ? <Icon ten="tick" mau="#FFFBF5" co={18} /> : <Chu kieu="rat" co={20} mau={M.chinhInk}>＋</Chu>}

@@ -5,8 +5,9 @@
 // Gắn `key={con}` ở chỗ gọi: useTai giữ hàm tải của lần đầu.
 import { useEffect, useRef, useState } from "react";
 import { router } from "expo-router";
+import { Pressable, View } from "react-native";
 import { bm, LoiApi, type Qua } from "./api";
-import { BangTruot, BaoLoi, ChoTai, Chu, M, Nhan, Nut, The, gioPhut, useLam, useTai, type TenIcon } from "./ui";
+import { BangTruot, BaoLoi, ChoTai, Chu, IconNet, M, Nhan, Nut, The, gioPhut, useLam, useTai, type TenIcon } from "./ui";
 import { OLomIcon } from "./ui-viec";
 import { HangViec, TieuMuc, type PhieuCho } from "./hang-ngay";
 import { HoiLai } from "./ui-chung";
@@ -24,7 +25,10 @@ const khiPhat = (iso: string) => {
   return t.toDateString() === h.toDateString() ? `hôm qua ${gioPhut(t)}` : `${t.getDate()}/${t.getMonth() + 1}`;
 };
 
-export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong, tieu, phaiTieu, xong, bao, lanTai }: {
+/** #1061: vị trí khối «Đã phát gần đây» (y trong nội dung cuộn của Man) + số lần / số lần còn huỷ được — màn dựng lối tắt từ đầu trang. */
+export type ViTriDaPhat = { y: number; so: number; huyDuoc: number };
+
+export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong, tieu, phaiTieu, xong, bao, lanTai, viTriDaPhat }: {
   con: string; /** tên gọi của bé */ ten: string; /** sao con đang tiêu được (ứng = giá − sao) */ sao: number; baMe: boolean;
   /** phiếu con đã đổi đang chờ trao (của bé này) */ phieu: PhieuCho[];
   /** true (Ví sao): quà chờ trao có nút «Đã trao» + liệt kê cả phiếu không còn quà; false (tab): chỉ nhãn «Chờ trao» */ traoTaiCho?: boolean;
@@ -32,6 +36,8 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
   tieu: string; phaiTieu?: { chu: string; bam: () => void };
   /** sau khi phát / huỷ / trao: màn gọi tải lại số sao */ xong: () => void; bao: (chu: string, hoan?: () => void) => void;
   /** đổi mỗi lần màn tải lại (kéo để tải) ⇒ mục này tải lại theo */ lanTai?: unknown;
+  /** #1061: báo vị trí khối «Đã phát gần đây» (null = không có khối) — chỉ dùng khi MucPhatQua là con trực tiếp của Man (y theo nội dung cuộn); truyền hàm ổn định (setState) */
+  viTriDaPhat?: (v: ViTriDaPhat | null) => void;
 }) {
   const { d, loi, matMang, tai } = useTai(async () => {
     const [qua, dp] = await Promise.all([bm.goi<{ ds: Qua[] }>(`qua?con=${encodeURIComponent(con)}`),
@@ -48,6 +54,17 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
   // màn kéo để tải lại ⇒ tải lại quà + «Đã phát gần đây» (lần đầu useTai đã tự tải)
   const dau = useRef(true);
   useEffect(() => { if (dau.current) { dau.current = false; return; } void tai(); }, [lanTai, tai]);
+  // 5 lần gần nhất + mọi lần còn huỷ được (không giấu chỗ huỷ của lần cũ hơn)
+  const daPhat = d ? d.daPhat.filter((x, i) => i < 5 || x.huyDuoc) : [];
+  const soHuy = daPhat.filter((x) => x.trangThai !== "huy" && x.huyDuoc).length;
+  // không còn khối (chưa tải / trống / gỡ mục) ⇒ báo null để màn bỏ lối tắt; có khối thì onLayout báo vị trí
+  const coKhoi = daPhat.length > 0;
+  const yRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!coKhoi) { yRef.current = null; viTriDaPhat?.(null); }
+    else if (yRef.current !== null) viTriDaPhat?.({ y: yRef.current, so: daPhat.length, huyDuoc: soHuy });
+  }, [coKhoi, daPhat.length, soHuy, viTriDaPhat]);
+  useEffect(() => () => viTriDaPhat?.(null), [viTriDaPhat]);
   if (!d) return loi ? <><TieuMuc ic="qua" chu={tieu} phai={phaiTieu} /><ChoTai loi={loi} matMang={matMang} tai={tai} /></> : null;
   const phieuLe = traoTaiCho ? phieu.filter((p) => !d.qua.some((q) => tenVoucher(q.ten) === tenVoucher(p.ten))) : [];
   if (anKhiTrong && !d.qua.length && !d.daPhat.length && !phieuLe.length) return null;
@@ -84,8 +101,6 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
     bao(`Đã huỷ ${tenVoucher(huy.ten)}${veVi > 0 ? ` · hoàn ${soVN(veVi)} sao cho ${ten}` : ""}`);
     await taiHet();
   });
-  // 5 lần gần nhất + mọi lần còn huỷ được (không giấu chỗ huỷ của lần cũ hơn)
-  const daPhat = d.daPhat.filter((x, i) => i < 5 || x.huyDuoc);
   return (
     <>
       <TieuMuc ic="qua" chu={tieu} phai={phaiTieu} />
@@ -99,9 +114,13 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
           return (
             <HangViec key={q.id} dau={i === 0} trai={<OLomIcon ic={icQua(q) as TenIcon} />} tieu={tenVoucher(q.ten)} phu={phuQua}
               phai={!baMe ? (cho ? <Nhan loai="canh" chu="Chờ Ba Mẹ trao" /> : undefined)
-                : cho ? (traoTaiCho ? <Nut chu="Đã trao" ic="tick" loai="ngoc" nho dangChay={lamTrao.dangChay} bam={() => daTrao(cho.id)} /> : <Nhan loai="canh" chu="Chờ trao" />)
-                : q.loai === "voucher" ? <Nhan loai="xam" chu="Con tự đổi" />
-                : <Nut chu="Phát quà" ic="qua" loai="chinh" nho nhanDoc={`Phát ${tenVoucher(q.ten)} cho ${ten}`} bam={() => { setLoiPhat(null); setPhat(q); }} />} />
+                : <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  {/* #1061: lối sửa / xoá quà ngay ở dòng quà (trước chỉ vào được từ «+ Quà») */}
+                  <NutSua nhan={`Sửa ${tenVoucher(q.ten)}`} bam={() => router.push({ pathname: "/vi/qua-sua", params: { id: q.id, con } })} />
+                  {cho ? (traoTaiCho ? <Nut chu="Đã trao" ic="tick" loai="ngoc" nho dangChay={lamTrao.dangChay} bam={() => daTrao(cho.id)} /> : <Nhan loai="canh" chu="Chờ trao" />)
+                    : q.loai === "voucher" ? <Nhan loai="xam" chu="Con tự đổi" />
+                    : <Nut chu="Phát quà" ic="qua" loai="chinh" nho nhanDoc={`Phát ${tenVoucher(q.ten)} cho ${ten}`} bam={() => { setLoiPhat(null); setPhat(q); }} />}
+                </View>} />
           );
         })}
         {phieuLe.map((p, i) => (
@@ -117,7 +136,8 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
       </The>
 
       {daPhat.length ? (
-        <>
+        // gap 12 = khoảng cách con của Man ⇒ bọc View không đổi bố cục; onLayout cho lối tắt «Đã phát gần đây» ở đầu tab (#1061)
+        <View style={{ gap: 12 }} onLayout={(e) => { yRef.current = e.nativeEvent.layout.y; viTriDaPhat?.({ y: e.nativeEvent.layout.y, so: daPhat.length, huyDuoc: soHuy }); }}>
           <TieuMuc chu="Đã phát gần đây" so={daPhat.length} xam />
           <The>
             {daPhat.map((x, i) => (
@@ -129,7 +149,7 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
             ))}
           </The>
           {baMe ? <Chu co={12.5} mau={M.chu3} style={{ marginTop: -4, marginHorizontal: 4 }}>Bấm nhầm thì huỷ trong 24 giờ: sao về lại cho con, phần Ba Mẹ ứng cũng gỡ.</Chu> : null}
-        </>
+        </View>
       ) : null}
 
       <BangTruot mo={phat !== null} dong={() => setPhat(null)} tieu={phat ? `Phát ${tenVoucher(phat.ten)} cho ${ten}?` : ""}>
@@ -154,4 +174,14 @@ function cauHuy(h: Pick<DaPhat, "diem" | "ung">, ten: string) {
   const ve = h.diem - h.ung;
   return ve > 0 ? `${ten} nhận lại ${soVN(ve)} sao (${soVN(h.diem)} − ${soVN(h.ung)} Ba Mẹ đã ứng).`
     : `Gỡ ${soVN(h.ung)} sao Ba Mẹ đã ứng, ${ten} không nhận lại sao.`;
+}
+
+/** #1061: nút bút «Sửa» ở dòng quà (44×44, chữ nhỏ dưới icon) → màn Sửa quà (có «Xoá quà này»). */
+function NutSua({ nhan, bam }: { nhan: string; bam: () => void }) {
+  return (
+    <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={nhan} hitSlop={4}
+      style={{ minWidth: 44, minHeight: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: M.xamSoft }}>
+      <IconNet ten="but" co={16} /><Chu kieu="rat" co={11} mau={M.chu2}>Sửa</Chu>
+    </Pressable>
+  );
 }

@@ -1,6 +1,6 @@
 // «Giao việc» (bàn 17/11 them-1jii7k19@v10 — cùng khung «Một ngày của <Con>» bm1-ob-mau, emoji từng việc lấy từ GET nhiem-vu/kho): Grow nói «Một ngày của <Con> · Chạm ＋ để thêm vào ngày của con», thanh mục
 // Học · Vận động · Giúp Ba Mẹ (100 việc, 10 chủ đề), mỗi việc: icon lõm · tên (nhãn «12+» việc nặng) · sao · ＋ (chạm = chọn, tick ngọc); «Chọn tất cả»
-// từng nhóm; việc con đã có hiện «Đã có». Đáy: «Thêm vào ngày của <Con>» = POST nhiem-vu/danh-muc {con, viec} · «+ Ba Mẹ tự thêm việc» → bảng trượt them-6pjz1stu (lib/tu-them-viec).
+// từng nhóm; việc con đã có hiện viên xám «✓ Đã có» (#1061), không chọn lại được. Đáy: «Thêm vào ngày của <Con>» = POST nhiem-vu/danh-muc {con, viec} · «+ Ba Mẹ tự thêm việc» → bảng trượt them-6pjz1stu (lib/tu-them-viec).
 // Nhà > 1 con và chưa chỉ định con ⇒ dải các con để chọn (N9). Danh mục ở server/lib/danh-muc-viec.ts (docs/API.md «Danh mục việc»).
 import { useMemo, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
@@ -87,9 +87,9 @@ function GiaoCho({ c, dsCon, tatCaCon, doiCon, veLai }: { c: GiaDinh["con"][numb
   const ds = (cd: ChuDe) => (
     <TheDs>
       {cd.viec.map((v, i) => (
-        // việc con đã có: dấu ✓ sẵn + dòng phụ «Đã có», chạm không đổi
-        <DongChon key={v.ma} dau={!i} e={eViec.get(v.ten) ?? t.e} mau={t.mau} ten={v.ten} sao={v.sao} lon={v.tu12} phu={v.daCo ? "Con đã có việc này" : undefined}
-          chon={v.daCo || chon.includes(v.ma)} bam={() => { if (!v.daCo) doi(v.ma); }} />
+        // việc con đã có (#1061): viên xám «✓ Đã có» + dòng phụ, không bấm chọn được — việc vừa chọn giữ tick đen
+        <DongChon key={v.ma} dau={!i} e={eViec.get(v.ten) ?? t.e} mau={t.mau} ten={v.ten} sao={v.sao} lon={v.tu12} phu={v.daCo ? `${c.ten} đang làm việc này` : undefined}
+          daCo={v.daCo} chon={!v.daCo && chon.includes(v.ma)} bam={() => { if (!v.daCo) doi(v.ma); }} />
       ))}
     </TheDs>
   );
