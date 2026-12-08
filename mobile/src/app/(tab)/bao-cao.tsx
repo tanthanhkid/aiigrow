@@ -128,7 +128,7 @@ function BaoCaoCon({ id, lui, may, doiMay }: { id: string; lui: number; may: str
   const tenMay = may ? mayDs.find((x) => x.id === may)?.gon : undefined;
   // máy đang lọc không còn trong danh sách / bé chỉ còn một máy (chip ẩn) ⇒ bỏ lọc
   if (may && (mayDs.length < 2 || !tenMay)) setTimeout(() => doiMay(""), 0);
-  const max = Math.max(d.goc ?? 60, ...ngay.map((x) => x.phut));
+  const max = Math.max((may ? null : d.goc) ?? 60, ...ngay.map((x) => x.phut));   // một máy: không vẽ giới hạn của cả bé ⇒ không lấy nó làm thang
   const nhieuNhat = [...ngay].sort((a, b) => b.phut - a.phut)[0];
   // lọc theo máy ⇒ sao tiêu cho chơi = phút trên máy đó (sổ sao của bé không chia theo máy)
   const saoTieu = may ? nay.tongGiaiTri : nay.saoTieuChoi ?? nay.tongGiaiTri;
@@ -232,7 +232,7 @@ function BaoCaoCon({ id, lui, may, doiMay }: { id: string; lui: number; may: str
           <Rob ten="chi" co={58} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Chu kieu="dam7" co={14} mau={M.chinhInk} style={{ lineHeight: 20 }}>
-              {saoVay > 0 && nhieuNhat ? `${nhieuNhat.ngay === homNay ? "Hôm nay" : THU_DAI[thuCua(nhieuNhat.ngay)]} ${ten} chơi ${chuPhut(nhieuNhat.phut)}. ${lui ? "Tuần đó" : "Tuần này"} chơi bằng ${soVN(saoVay)} sao vay.`
+              {saoVay > 0 && nhieuNhat ? `${nhieuNhat.ngay === homNay ? "Hôm nay" : THU_DAI[thuCua(nhieuNhat.ngay)]} ${ten} chơi ${chuPhut(nhieuNhat.phut)}${tenMay ? ` trên ${tenMay}` : ""}. ${lui ? "Tuần đó" : "Tuần này"} chơi bằng ${soVN(saoVay)} sao vay.`
                 : `Ngày của ${ten} còn trống.`}
             </Chu>
             <View style={{ minHeight: 32, justifyContent: "center" }}>

@@ -141,22 +141,25 @@ test("API GET con/:id/bao-cao?lui=&may=: lùi tuần, lọc máy, máy lạ 404"
     return { status: r.status, body: (await r.json()) as any };
   };
   const dau0 = await goi(`con/${con}/bao-cao`);
-  const homNay: string = dau0.body.homNay, t2Nay = dauTuan(homNay), t2Truoc = congNgay(t2Nay, -7);
+  const t2Truoc = congNgay(dauTuan(dau0.body.homNay as string), -7);
   await choi(con, laptop, VN(`${t2Truoc}T12:00:00`), 25);
   await choi(con, pc, VN(`${t2Truoc}T13:00:00`), 10);
   const nay = await goi(`con/${con}/bao-cao`);
+  // mỗi lần gọi so với «hôm nay» của CHÍNH lần đó (qua nửa đêm CN → T2 giữa hai lần gọi không làm test đỏ)
+  const t2Cua = (r: { body: { homNay: string } }, lui = 0) => congNgay(dauTuan(r.body.homNay), -7 * lui);
   assert.equal(nay.status, 200);
-  assert.equal(nay.body.tuanNay.dau, t2Nay);
-  assert.equal(nay.body.homNay, homNay);
+  assert.equal(nay.body.tuanNay.dau, t2Cua(nay));
   assert.equal(nay.body.may.length, 2);
   const truoc = await goi(`con/${con}/bao-cao?lui=1`);
-  assert.equal(truoc.body.tuanNay.dau, t2Truoc);
-  assert.equal(truoc.body.tuanNay.tongGiaiTri, 35);
+  assert.equal(truoc.body.tuanNay.dau, t2Cua(truoc, 1));
   const theoMay = await goi(`con/${con}/bao-cao?lui=1&may=${encodeURIComponent(laptop)}`);
-  assert.equal(theoMay.body.tuanNay.tongGiaiTri, 25);
+  // số phút gắn với tuần dòng sổ đã đặt: chỉ so khi tuần chưa sang (lần chạy vắt qua nửa đêm CN thì bỏ qua phần này)
+  if (t2Cua(truoc, 1) === t2Truoc) assert.equal(truoc.body.tuanNay.tongGiaiTri, 35);
+  if (t2Cua(theoMay, 1) === t2Truoc) assert.equal(theoMay.body.tuanNay.tongGiaiTri, 25);
   assert.equal(theoMay.body.mayChon, laptop);
   const sai = await goi(`con/${con}/bao-cao?may=khong-co`);
   assert.equal(sai.status, 404);
   assert.equal(sai.body.error, "khong_thay_may");
-  assert.equal((await goi(`con/${con}/bao-cao?lui=-2`)).body.tuanNay.dau, t2Nay, "lui âm ⇒ tuần này");
+  const am = await goi(`con/${con}/bao-cao?lui=-2`);
+  assert.equal(am.body.tuanNay.dau, t2Cua(am), "lui âm ⇒ tuần này");
 });
