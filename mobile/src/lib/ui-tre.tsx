@@ -45,6 +45,8 @@ export function TreProvider({ children }: { children: ReactNode }) {
       if (kid.co()) await kid.goi("dang-xuat", {}).catch(() => {});      // phiên cũ của máy này: đăng xuất ở máy chủ trước khi thay
       await kid.dat(p);
       daNhan.current = p;
+      ganConTre(j.con.id);                                  // #1077: token mới cùng bé ⇒ bài chờ mạng của bé gửi bằng phiên mới
+      guiHangCho().catch(() => {});
       setCo(true);
       setToi(j.con);
       return j.con;
@@ -85,6 +87,8 @@ export function TreProvider({ children }: { children: ReactNode }) {
     await kid.dat(t);
     setCo(true);
     const r = await kid.goi<ToiTre>("toi");
+    ganConTre(r.con.id);
+    guiHangCho().catch(() => {});
     setToi(r.con);
     router.replace(r.con.daChao ? "/tre/nha" : "/tre/chao");
   }, []);

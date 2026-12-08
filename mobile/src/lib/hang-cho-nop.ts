@@ -22,12 +22,42 @@ export const HAN_GIU_MS = 7 * 86_400_000;
 /** Id tệp / khoá SecureStore an toàn (chữ, số, . - _). Một bài chờ cho mỗi lượt của mỗi bé. */
 export const idViec = (luot: string, con: string | null) => `${con ?? "x"}_${luot}`.replace(/[^\w.-]/g, "_").slice(0, 120);
 
+/** Hai bài cùng lượt của cùng một bé (cùng bé đã biết, hoặc cùng token lúc nộp) ⇒ bài sau thay bài trước. */
+const cungBai = (a: Omit<ViecCho, "id">, b: Omit<ViecCho, "id">) =>
+  a.luot === b.luot && ((!!a.con && a.con === b.con) || (!!a.token && a.token === b.token) || (!a.token && !b.token && !a.con && !b.con));
+const giongPhien = (a: PhienHienTai, b: PhienHienTai) => a.token === b.token && a.con === b.con;
+
 export function taoHang(kho: KhoHang) {
   const ram = new Map<string, ViecCho>();
   let daNap: Promise<void> | null = null;
-  let dangGui: Promise<number> | null = null;
+  let dangGui: { phien: PhienHienTai; p: Promise<number> } | null = null;
   const nap = () => (daNap ??= kho.doc().then((ds) => { for (const v of ds) if (!ram.has(v.id)) ram.set(v.id, v); }).catch(() => {}));
-  const bo = async (id: string) => { ram.delete(id); await kho.xoa(id).catch(() => {}); };
+  // chỉ bỏ đúng bài đã gửi: bài cùng id vừa được nộp lại trong lúc đang gửi thì giữ
+  const bo = async (v: ViecCho) => { if (ram.get(v.id) !== v) return; ram.delete(v.id); await kho.xoa(v.id).catch(() => {}); };
+
+  const chay = async (guiBai: GuiBai, phien: PhienHienTai, bay: number): Promise<number> => {
+    await nap();
+    for (const v of [...ram.values()]) {
+      if (ram.get(v.id) !== v) continue;
+      // phiên của chính bé: token lúc nộp còn đang dùng, hoặc bé đã vào lại (token mới, cùng bé); bài cũ chưa gắn bé ⇒ phiên đang dùng
+      const hien = !!phien.token && (v.token === phien.token || (!!v.con && v.con === phien.con) || (!v.token && !v.con));
+      // bài của bé khác giữ quá hạn (bé không vào lại) ⇒ bỏ; bài của bé đang dùng luôn gửi (đồng hồ máy bị chỉnh không làm mất bài)
+      if (!hien && v.luc <= bay && bay - v.luc > HAN_GIU_MS) { await bo(v); continue; }
+      if (!hien && !v.token) continue;                        // bài của bé khác mà không có token ⇒ chờ bé đó vào lại
+      try {
+        await guiBai(v.luot, v.bai, hien ? null : v.token);
+      } catch (e) {
+        const l = (e ?? {}) as LoiGui;
+        if (l.ma === "mat_mang") break;                       // chưa có mạng: giữ cả hàng
+        if (l.status === 401 && hien) break;                  // hết phiên đang dùng (client kid đăng xuất) ⇒ dừng, giữ bài
+        if (!hien && (l.status === 401 || l.status === 403)) continue;   // token cũ của bé khác bị từ chối ⇒ giữ chờ bé vào lại
+        if (l.status === undefined || l.status >= 500 || l.status === 429) continue; // máy chủ trục trặc: giữ bài này, thử bài sau
+        // lỗi nghiệp vụ (đã nộp, hết hạn, không có quyền…) ⇒ bỏ khỏi hàng, không gửi mãi
+      }
+      await bo(v);
+    }
+    return ram.size;
+  };
 
   return {
     nap,
@@ -36,6 +66,7 @@ export function taoHang(kho: KhoHang) {
     /** Xếp bài vào hàng. → true khi đã ghi bền (tắt app vẫn còn). Bài cùng lượt cùng bé thay bài cũ. */
     async them(v: Omit<ViecCho, "id">): Promise<boolean> {
       await nap();
+      for (const cu of [...ram.values()]) if (cungBai(cu, v)) { ram.delete(cu.id); await kho.xoa(cu.id).catch(() => {}); }
       const viec = { ...v, id: idViec(v.luot, v.con) };
       ram.set(viec.id, viec);
       try { await kho.ghi(viec); return true; } catch { return false; }
@@ -50,28 +81,14 @@ export function taoHang(kho: KhoHang) {
         await kho.ghi(moi).catch(() => {});
       }
     },
-    /** Gửi lại cả hàng. → số bài còn chờ. Lời gọi chồng nhau (màn + AppState + hẹn giờ) dùng chung một lượt gửi. */
+    /** Gửi lại cả hàng. → số bài còn chờ. Lời gọi chồng nhau cùng phiên (màn + AppState + hẹn giờ) dùng chung một lượt; phiên khác ⇒ chạy tiếp sau lượt đang chạy. */
     gui(guiBai: GuiBai, phien: PhienHienTai, bay: number): Promise<number> {
-      return (dangGui ??= (async () => {
-        await nap();
-        for (const v of [...ram.values()]) {
-          if (bay - v.luc > HAN_GIU_MS) { await bo(v.id); continue; }
-          // phiên của chính bé: token lúc nộp còn đang dùng, hoặc bé đã vào lại (token mới, cùng bé); bài cũ chưa gắn bé ⇒ phiên đang dùng
-          const hien = !!phien.token && (v.token === phien.token || (!!v.con && v.con === phien.con) || (!v.token && !v.con));
-          if (!hien && !v.token) continue;                      // bài của bé khác mà không có token ⇒ chờ bé đó vào lại
-          try {
-            await guiBai(v.luot, v.bai, hien ? null : v.token);
-          } catch (e) {
-            const l = (e ?? {}) as LoiGui;
-            if (l.ma === "mat_mang") break;                     // chưa có mạng: giữ cả hàng
-            if (l.status === 401 || l.status === 403) { if (hien) break; continue; }   // hết phiên đang dùng ⇒ dừng; token cũ của bé khác ⇒ giữ chờ bé vào lại
-            if (l.status === undefined || l.status >= 500 || l.status === 429) continue; // máy chủ trục trặc: giữ bài này, thử bài sau
-            // lỗi nghiệp vụ (đã nộp, hết hạn…) ⇒ bỏ khỏi hàng, không gửi mãi
-          }
-          await bo(v.id);
-        }
-        return ram.size;
-      })().finally(() => { dangGui = null; }));
+      if (dangGui && giongPhien(dangGui.phien, phien)) return dangGui.p;
+      const truoc = dangGui?.p.catch(() => 0) ?? Promise.resolve(0);
+      const muc = { phien, p: truoc.then(() => chay(guiBai, phien, bay)) };
+      dangGui = muc;
+      muc.p.finally(() => { if (dangGui === muc) dangGui = null; }).catch(() => {});
+      return muc.p;
     },
   };
 }

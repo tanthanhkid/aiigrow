@@ -198,7 +198,10 @@ const khoMay: KhoHang = {
       try {
         const v = JSON.parse(await t.text()) as Omit<ViecCho, "token">;
         ds.push({ ...v, token: await SecureStore.getItemAsync(khoaToken(v.id)).catch(() => null) });
-      } catch { try { t.delete(); } catch { /* bỏ qua */ } }
+      } catch {
+        try { t.delete(); } catch { /* bỏ qua */ }
+        await SecureStore.deleteItemAsync(khoaToken(t.name.replace(/\.json$/, ""))).catch(() => {});
+      }
     }
     return ds;
   },
@@ -207,7 +210,8 @@ const khoMay: KhoHang = {
     if (!tm.exists) tm.create({ intermediates: true, idempotent: true });
     const { token, ...tep } = v;
     if (token) await SecureStore.setItemAsync(khoaToken(v.id), token);   // token trước: có tệp là có token để gửi đúng phiên
-    await new File(tm, `${v.id}.json`).write(JSON.stringify(tep));
+    try { await new File(tm, `${v.id}.json`).write(JSON.stringify(tep)); }
+    catch (e) { if (token) await SecureStore.deleteItemAsync(khoaToken(v.id)).catch(() => {}); throw e; }   // không để token mồ côi trong Keychain
   },
   async xoa(id) {
     try { const t = new File(thuMucHang(), `${id}.json`); if (t.exists) t.delete(); } catch { /* bỏ qua */ }

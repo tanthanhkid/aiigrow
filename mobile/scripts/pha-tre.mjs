@@ -396,7 +396,7 @@ await kichBan("Mất mạng lúc nộp → tắt app → mở lại có mạng �
 });
 
 await kichBan("Bài chờ mạng của bé trước ⇒ «Đổi bé» rồi có mạng vẫn gửi bằng phiên bé đó, không bằng phiên bé đang dùng", async () => {
-  const viec = { id: "c1_l9", luot: "l9", con: "c1", token: "tok-be-truoc", luc: Date.now(), bai: { anh: [{ mime: "image/jpeg", base64: "AAAA" }] } };
+  const viec = { id: "c1_l9", luot: "l9", con: "c1", token: "tok-be-truoc", luc: Date.UTC(2099, 0, 1),   /* mốc cố định (không đồng hồ thật): sau giờ máy ⇒ không tính quá hạn */ bai: { anh: [{ mime: "image/jpeg", base64: "AAAA" }] } };
   await di("/tre/chon-ten", { con: "tok-be-sau" });
   await js(`localStorage.setItem("aiig_tre_hang", ${JSON.stringify(JSON.stringify([viec]))})`);
   kb["GET toi"] = toi({ ten: BILL, id: "c2" });

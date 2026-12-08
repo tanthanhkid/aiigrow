@@ -125,3 +125,60 @@ test("id an toàn cho tên tệp / khoá SecureStore", () => {
   assert.equal(idViec("a/b c", "c1"), "c1_a_b_c");
   assert.equal(idViec("l9", null), "x_l9");
 });
+
+test("nộp lúc chưa biết bé → gắn bé → nộp lại cùng lượt ⇒ chỉ còn bài mới", async () => {
+  const kho = khoGia();
+  const h = taoHang(kho);
+  await h.them({ luot: "l9", con: null, token: "tok-a", luc: T0, bai: BAI });
+  await h.ganCon("tok-a", "c1");
+  const moi: BaiNop = { anh: [{ mime: "image/jpeg", base64: "BBBB" }] };
+  await h.them({ luot: "l9", con: "c1", token: "tok-a", luc: T0 + 1000, bai: moi });
+  assert.equal(h.so(), 1);
+  assert.equal(kho.dia.size, 1);
+  const gui: BaiNop[] = [];
+  await h.gui(async (_l, bai) => { gui.push(bai); }, { token: "tok-a", con: "c1" }, T0 + 2000);
+  assert.deepEqual(gui, [moi]);
+});
+
+test("nộp lại cùng lượt trong lúc đang gửi bài cũ ⇒ bài mới không bị xoá khi bài cũ gửi xong / bị từ chối", async () => {
+  const kho = khoGia();
+  const h = taoHang(kho);
+  await h.them({ luot: "l9", con: "c1", token: "tok-a", luc: T0, bai: BAI });
+  let mo!: () => void;
+  const cho = new Promise<void>((r) => (mo = r));
+  let lan = 0;
+  const p = h.gui(async () => { lan++; if (lan === 1) { await cho; throw loi("da_nop", 409); } }, { token: "tok-a", con: "c1" }, T0);
+  await new Promise((r) => setTimeout(r, 0));
+  await h.them({ luot: "l9", con: "c1", token: "tok-a", luc: T0 + 1, bai: { anh: [] } });
+  mo();
+  await p;
+  assert.equal(h.so(), 1);
+  assert.equal(kho.dia.size, 1);
+});
+
+test("403 trên phiên đang dùng ⇒ lỗi nghiệp vụ, bỏ bài, không chặn cả hàng", async () => {
+  const h = taoHang(khoGia());
+  await h.them({ luot: "l1", con: "c1", token: "tok-a", luc: T0, bai: BAI });
+  await h.them({ luot: "l2", con: "c1", token: "tok-a", luc: T0, bai: BAI });
+  const gui: string[] = [];
+  assert.equal(await h.gui(async (luot) => { gui.push(luot); if (luot === "l1") throw loi("khong_quyen", 403); }, { token: "tok-a", con: "c1" }, T0), 0);
+  assert.deepEqual(gui, ["l1", "l2"]);
+});
+
+test("đồng hồ máy bị chỉnh tới trước > 7 ngày ⇒ bài của bé đang dùng vẫn gửi, không bị xoá", async () => {
+  const h = taoHang(khoGia());
+  await h.them({ luot: "l9", con: "c1", token: "tok-a", luc: T0, bai: BAI });
+  let lan = 0;
+  assert.equal(await h.gui(async () => { lan++; }, { token: "tok-a", con: "c1" }, T0 + HAN_GIU_MS * 2), 0);
+  assert.equal(lan, 1);
+});
+
+test("gọi gửi với phiên khác lúc đang gửi ⇒ chạy thêm một lượt bằng phiên mới", async () => {
+  const h = taoHang(khoGia());
+  await h.them({ luot: "l9", con: "c1", token: "tok-a", luc: T0, bai: BAI });
+  const token: (string | null)[] = [];
+  const g = async (_l: string, _b: BaiNop, t: string | null) => { token.push(t); await new Promise((r) => setTimeout(r, 5)); if (t === "tok-a") throw loi("token_sai", 401); };
+  const [a, b] = await Promise.all([h.gui(g, { token: "tok-b", con: null }, T0), h.gui(g, { token: "tok-b", con: "c1" }, T0)]);
+  assert.deepEqual([a, b], [1, 0]);
+  assert.deepEqual(token, ["tok-a", null]);
+});
