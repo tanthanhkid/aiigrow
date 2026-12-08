@@ -1,7 +1,7 @@
 // «Phát quà cho con» dùng chung (#887 bàn them-1akngbxb v9 · #947): Ba Mẹ phát ngay, không cần máy của con; thiếu sao thì Ba Mẹ cho vay trước (#1062: chữ «cho vay», không «ứng»; một giao dịch ở
 // máy chủ — POST qua/:id/phat). Mỗi quà của bé: «N sao» / «N sao · Ba Mẹ cho vay X» + nút «Phát quà»; voucher AiiCafe «Con tự đổi»; quà con đã đổi đang chờ ⇒
-// «Trao quà» (traoTaiCho) hoặc nhãn «Chờ trao» (tab Việc & quà — đã có khối «Quà chờ trao» riêng). Dưới là «Đã phát gần đây» (GET con/:id/da-phat):
-// xem lại các lần đã phát, huỷ lần bấm nhầm trong 24 giờ (POST phieu/:id/huy — hoàn sao, gỡ phần đã ứng). Dùng ở tab «Việc & quà» và màn Ví sao.
+// «Đã trao» (traoTaiCho) hoặc nhãn «Chờ trao» (tab Việc & quà — đã có khối «Quà chờ trao» riêng). Dưới là «Đã phát gần đây» (GET con/:id/da-phat):
+// xem lại các lần đã phát, huỷ lần bấm nhầm trong 24 giờ (POST phieu/:id/huy — hoàn sao, gỡ phần Ba Mẹ đã cho vay). Nút xác nhận giữ chữ ngắn «Phát quà · cho vay N». Dùng ở tab «Việc & quà» và màn Ví sao.
 // Gắn `key={con}` ở chỗ gọi: useTai giữ hàm tải của lần đầu.
 import { useEffect, useRef, useState } from "react";
 import { router } from "expo-router";
@@ -123,14 +123,14 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
               trai={baMe && q.loai !== "voucher" ? <NutSua ic={icQua(q) as TenIcon} nhan={`Sửa ${tenVoucher(q.ten)}`} bam={() => router.push({ pathname: "/vi/qua-sua", params: { id: q.id, con } })} />
                 : <OLomIcon ic={icQua(q) as TenIcon} />}
               phai={!baMe ? (cho ? <Nhan loai="canh" chu="Chờ Ba Mẹ trao" /> : undefined)
-                : cho ? (traoTaiCho ? <Nut chu="Trao quà" ic="tick" loai="ngoc" nho dangChay={lamTrao.dangChay} bam={() => daTrao(cho.id)} /> : <Nhan loai="canh" chu="Chờ trao" />)
+                : cho ? (traoTaiCho ? <Nut chu="Đã trao" ic="tick" loai="ngoc" nho dangChay={lamTrao.dangChay} bam={() => daTrao(cho.id)} /> : <Nhan loai="canh" chu="Chờ trao" />)
                 : q.loai === "voucher" ? <Nhan loai="xam" chu="Con tự đổi" />
                 : <Nut chu="Phát quà" ic="qua" loai="chinh" nho nhanDoc={`Phát ${tenVoucher(q.ten)} cho ${ten}`} bam={() => { setLoiPhat(null); setPhat(q); }} />} />
           );
         })}
         {phieuLe.map((p, i) => (
           <HangViec key={p.id} dau={!d.qua.length && i === 0} trai={<OLomIcon ic={icQua({ loai: p.loai, ten: p.ten }) as TenIcon} />} tieu={tenVoucher(p.ten)} phu="Con đã đổi · chờ trao"
-            phai={baMe ? <Nut chu="Trao quà" ic="tick" loai="ngoc" nho dangChay={lamTrao.dangChay} bam={() => daTrao(p.id)} /> : <Nhan loai="canh" chu="Chờ Ba Mẹ trao" />} />
+            phai={baMe ? <Nut chu="Đã trao" ic="tick" loai="ngoc" nho dangChay={lamTrao.dangChay} bam={() => daTrao(p.id)} /> : <Nhan loai="canh" chu="Chờ Ba Mẹ trao" />} />
         ))}
         {!d.qua.length && !phieuLe.length ? (
           <Chu co={14} mau={M.chu2}>{baMe ? "Chưa có quà nào. Thêm quà để con có mục tiêu." : "Chưa có quà nào."}</Chu>
@@ -147,7 +147,7 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
           <The>
             {daPhat.map((x, i) => (
               <HangViec key={x.id} dau={i === 0} trai={<OLomIcon ic={icQua({ hinh: x.hinh, loai: x.loai, ten: x.ten }) as TenIcon} />} tieu={tenVoucher(x.ten)}
-                phu={x.trangThai === "huy" ? (x.diem - x.ung > 0 ? `Đã huỷ · hoàn ${soVN(x.diem - x.ung)} sao` : "Đã huỷ") : `${khiPhat(x.luc)} · ${soVN(x.diem)} sao${x.ung > 0 ? ` · cho vay ${soVN(x.ung)}` : ""}`}
+                phu={x.trangThai === "huy" ? (x.diem - x.ung > 0 ? `Đã huỷ · hoàn ${soVN(x.diem - x.ung)} sao` : "Đã huỷ") : `${khiPhat(x.luc)} · ${soVN(x.diem)} sao${x.ung > 0 ? ` · Ba Mẹ cho vay ${soVN(x.ung)}` : ""}`}
                 phai={x.trangThai === "huy" ? <Nhan loai="xam" chu="Đã huỷ" />
                   : baMe && x.huyDuoc ? <Nut chu="Huỷ" loai="vien" nho nhanDoc={`Huỷ lần phát ${tenVoucher(x.ten)}`} bam={() => setHuy(x)} />
                   : <Nhan loai="ok" chu="Đã trao" />} />

@@ -16,6 +16,7 @@ import { docSoNguyen, loiSoTrongKhoang, soCoDauGo } from "@/lib/so-nguyen";
 import { BangChoVay, cauNo, kieuSao, MAU_NO, saoTu, soChinh, soVN, thamSoXongVay, type SaoCon } from "@/lib/so-sao";
 import { cauDieuChinh, cauTraNo, ghepTraNo } from "@/lib/tra-no";
 import type { TenIcon } from "@/lib/ui";
+import { tenVoucher } from "@/lib/s3";
 
 type Vi = { soDu: number; sao?: number; lichSu: Diem[] };
 /** GET con/:id/vi-sao */
@@ -56,7 +57,9 @@ function hangVi(ds: DongVi[], noNay: number, saoNay: number): Hang[] {
 /** #1062: dòng trừ sao vì quà dùng cùng chữ với nút — Ba Mẹ bấm «Phát quà» (dòng có người ghi) ⇒ «Ba Mẹ phát quà «Kem»»;
  *  bé tự đổi ở máy của bé ⇒ «Đổi sao lấy quà «Kem»». Máy chủ ghi ly_do «Đổi <tên>» cho cả hai ⇒ lấy tên từ đó. */
 function tieuQua(x: Pick<DongVi, "lyDo" | "nguoi">) {
-  const ten = x.lyDo.replace(/^Đổi\s+/, "").replace(/^«(.*)»$/, "$1").trim() || "quà";
+  if (!/^Đổi\s+/.test(x.lyDo)) return x.lyDo;   // dòng cũ không theo mẫu «Đổi <tên>» ⇒ giữ nguyên
+  // tên như danh sách quà (tenVoucher: «AiiCafe 20k» ⇒ «Voucher AiiCafe 20k»); ly_do bị cắt 120 ký tự có thể mất «»» ⇒ gỡ từng dấu
+  const ten = tenVoucher(x.lyDo.replace(/^Đổi\s+/, "").replace(/^«/, "").replace(/»$/, "").trim()) || "quà";
   return x.nguoi ? `Ba Mẹ phát quà «${ten}»` : `Đổi sao lấy quà «${ten}»`;
 }
 /** Ví cũ (con/:id/vi) → dòng dạng vi-sao. */
