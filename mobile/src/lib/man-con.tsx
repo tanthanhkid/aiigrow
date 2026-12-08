@@ -41,7 +41,7 @@ export function ChipBe() {
   const { ten, iAvt, ra } = useTre();
   if (!ten) return null;
   // #824: chỉ máy dùng chung đã ghép (có token thiết bị) mới có màn chọn tên để về; khung Kid do agent mở thì không hiện nút vô tác dụng
-  return coTheDoiBe(may.co(), Platform.OS === "web") ? <ChipTen ten={ten} i={iAvt} doiBe={ra} dangXuat={ra} /> : <ChipTen ten={ten} i={iAvt} />;
+  return coTheDoiBe(may.co(), Platform.OS === "web") ? <ChipTen ten={ten} i={iAvt} doiBe={() => ra()} dangXuat={() => ra({ veDangXuat: true })} /> : <ChipTen ten={ten} i={iAvt} />;
 }
 
 /** Đầu màn Hôm nay: «Chào Bảo Anh!» + «Thứ Năm · 19:30» + chip tên. */

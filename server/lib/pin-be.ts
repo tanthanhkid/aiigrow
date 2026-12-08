@@ -310,6 +310,28 @@ export async function quenPin(may: MayS3, conId: string) {
 /** «Ba Mẹ nhập mã» trên máy: mã mở máy (cùng mã khi mất mạng) ⇒ «Ba Mẹ đang dùng máy» trong số phút mã mang (15 / 30 / 60).
  *  Sai 5 lần ⇒ chờ 10 phút (theo máy). Không tính giờ con trong lúc đó (api-may.ts bỏ usage / nhịp phiên). */
 export async function baMeMoMay(may: MayS3, ma: unknown, now = new Date()) {
+  const phut = await dungMaBaMe(may, ma, now);
+  return moChoBaMe(may, phut, now);
+}
+
+/** #1079 «Đăng xuất máy» bằng mã Ba Mẹ: kiểm + dùng mã (như ba-me-mo: sai 5 lần chờ, mỗi mã một lượt) rồi đăng xuất NGAY trong cùng lời gọi —
+ *  không bật «Ba Mẹ dùng» (mất mạng giữa chừng không để máy mở hết). Bỏ bé đang dùng, xoá phiên Con, hết «Ba Mẹ dùng» nếu đang có ⇒ máy về chọn tên. */
+export async function baMeDangXuat(may: MayS3, ma: unknown, now = new Date()) {
+  await dungMaBaMe(may, ma, now);
+  // bé đang dùng đọc SAU khi khoá dòng máy (như moChoBaMe / dangNhapBe) — bé vừa đăng nhập song song cũng bị đăng xuất
+  const ai = await tx(async (tq) => {
+    const m = (await tq<{ con_dang_dung: string | null; child_id: string | null }>(`select con_dang_dung, child_id from devices where id = $1 for update`, [may.id]))[0];
+    await tq(`update devices set con_dang_dung = null, dang_nhap_luc = null, ba_me_den = null, ba_me_tu = null where id = $1`, [may.id]);
+    await tq(`delete from kid_sessions where device_id = $1`, [may.id]);
+    return m?.con_dang_dung ?? m?.child_id ?? null;
+  });
+  await ketThucPhienTrenMay(may.id, ai, now);
+  await ghiSuKien(may.family_id, "dang_xuat_may", { maBaMe: true }, { con: ai, may: may.id });
+  return { ok: true, khoa: true };
+}
+
+/** Kiểm mã Ba Mẹ (mã mở máy 15/30/60) và đánh dấu đã dùng ⇒ số phút của mã. Sai ⇒ 401 `ma_sai` {conLan}; sai đủ ⇒ 429 `ma_tam_khoa`; dùng rồi ⇒ 409. */
+async function dungMaBaMe(may: MayS3, ma: unknown, now: Date) {
   const khoa = `bmma:${may.id}`;
   const tamKhoa = (den: Date) => new LoiPin("ma_tam_khoa", "Nhập sai mã nhiều lần — đợi một lúc rồi thử lại", 429, { choGiay: choThu(den, now) });
   const g = await giuLuot(khoa, MA_BA_ME_SAI_TOI_DA, now);
@@ -329,6 +351,10 @@ export async function baMeMoMay(may: MayS3, ma: unknown, now = new Date()) {
       set so_lan = 1, khoa_den = excluded.khoa_den where pin_sai.khoa_den <= $3 returning khoa`, [`bmdung:${may.id}:${sach}`, new Date(now.getTime() + 20 * 60_000), now]);
   if (!daDung.length) throw new LoiNghiepVu("ma_da_dung", "Mã này đã dùng rồi — mở app Ba Mẹ lấy mã mới", 409);   // không xoá bộ đếm sai
   await q(`delete from pin_sai where khoa = $1`, [khoa]);
+  return phut;
+}
+
+async function moChoBaMe(may: MayS3, phut: number, now: Date) {
   const het = new Date(now.getTime() + phut * 60_000);
   // bé đang dùng (máy riêng: Con của máy) — đọc SAU khi khoá dòng máy (bé vừa đăng nhập song song không bị bỏ sót), như dangNhapBe
   const ai = await tx(async (tq) => {
