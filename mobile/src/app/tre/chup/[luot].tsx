@@ -9,7 +9,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { cauLoi, useLam } from "@/lib/ui";
+import { cauLoi, IconNet, useLam } from "@/lib/ui";
 import { useTaiTre, gioCua } from "@/lib/ui-tre";
 import { BONG_D, D, FD, MEN_D } from "@/lib/diu";
 import { ChuD, LoiD, ManD, NutD, SaoD, TheD } from "@/lib/ui-diu";
@@ -247,7 +247,7 @@ function Camera({ tieu, phu, ma, gui, dangChay, loi, xoaLoi, doi }: { tieu: stri
           <Text style={{ fontFamily: FD.rat, fontSize: 13, color: D.demChu }}>{`${gio} · ${ma.slice(0, 8).toUpperCase()}`}</Text>
         </View>
         <View style={{ position: "absolute", left: 12, right: 12, top: 16, backgroundColor: D.the, borderRadius: 22, paddingVertical: 12, paddingHorizontal: 14, gap: 2 }}>
-          <ChuD kieu="den" co={16}>{`📷 ${tieu}`}</ChuD>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><IconNet ten="camera" co={18} mau={D.chu} /><ChuD kieu="den" co={16} style={{ flexShrink: 1 }}>{tieu}</ChuD></View>
           <ChuD co={13.5} mau={D.chu2}>{!web && !quyen?.granted ? "Cho AiiGrow dùng camera để chụp nhé" : phu}</ChuD>
         </View>
         {loiHien ? <View style={{ position: "absolute", left: 12, right: 12, bottom: 56 }}><LoiD loi={loiHien} /></View> : null}

@@ -12,7 +12,7 @@ import { LoiApi } from "@/lib/api";
 import { guiXinMo, kid, taiSao, type YcTre } from "@/lib/api-tre";
 import { soSao } from "@/lib/con-diu";
 import { BONG_D, D, FD } from "@/lib/diu";
-import { Icon, useLam, useTai, type TenIcon } from "@/lib/ui";
+import { IconNet, useLam, useTai, type TenIcon } from "@/lib/ui";
 import { ChonD, ChuD, IcO, LoiD, ManD, NutD, PhuD, PillD, TheD } from "@/lib/ui-diu";
 
 type Loai = "mo_web" | "cai_app" | "khac";
@@ -101,7 +101,7 @@ function OGo({ ic, ...o }: { ic: TenIcon } & ComponentProps<typeof TextInput>) {
   return (
     <TheD mong lom>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <Icon ten={ic} co={20} mau={D.chu2} />
+        <IconNet ten={ic} co={20} mau={D.chu2} />
         <TextInput placeholderTextColor={D.chu3} {...o} style={{ fontFamily: FD.dam, fontSize: 16, color: D.chu, minHeight: 28, padding: 0, flex: 1 }} />
       </View>
     </TheD>
@@ -118,7 +118,7 @@ function TheChon({ gia, doi }: { gia: The; doi: (v: The) => void }) {
           <Pressable key={x.gia} onPress={() => doi(x.gia)} accessibilityRole="tab" accessibilityState={{ selected: c }} accessibilityLabel={x.chu}
             style={{ flex: 1, minWidth: 0, minHeight: 44, borderRadius: 18, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
               paddingHorizontal: 8, backgroundColor: c ? D.dem : "transparent" }}>
-            <Icon ten={x.ic} co={20} mau={c ? D.sao : D.chu2} />
+            <IconNet ten={x.ic} co={20} mau={c ? D.sao : D.chu2} />
             <ChuD kieu="rat" co={15} mau={c ? D.sao : D.chu2} dong={1}>{x.chu}</ChuD>
           </Pressable>
         );
@@ -137,7 +137,7 @@ function OApp({ ten, chon, bam }: { ten: string; chon: boolean; bam: () => void 
       </View>
       <ChuD kieu="rat" co={15} dong={1} style={{ flex: 1, minWidth: 0 }}>{ten}</ChuD>
       {chon ? <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: D.dem, alignItems: "center", justifyContent: "center" }}>
-        <Icon ten="tick" co={14} mau={D.sao} /></View> : null}
+        <IconNet ten="tick" co={14} mau={D.sao} /></View> : null}
     </Pressable>
   );
 }

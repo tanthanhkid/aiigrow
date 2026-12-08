@@ -11,7 +11,7 @@ import type { BoSo } from "@/lib/quy-doi-sao";
 import { D } from "@/lib/diu";
 import { MaQr } from "@/lib/qr";
 import { tenVoucher } from "@/lib/s3";
-import { Icon3D, tien } from "@/lib/ui";
+import { SaoV, tien } from "@/lib/ui";
 import { ChoD, ChuD, DongD, ManD, MatMangD, NutD, PillD, TamTruot, TheD, ThanhD } from "@/lib/ui-diu";
 import { ngayCua, useTaiTre } from "@/lib/ui-tre";
 import { NO } from "@/lib/man-con";
@@ -43,7 +43,7 @@ export default function ViQuaTre() {
       {matMang || cu ? <MatMangD chu="Mất mạng rồi — xem được quà nhưng chưa đổi được; sao không bị trừ." /> : null}
       <TheD vang={!am} style={am ? { backgroundColor: NO.nen, borderColor: NO.vien } : undefined}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <Icon3D ten="sao" co={64} />
+          <SaoV co={56} />
           <View style={{ flex: 1 }}>
             <ChuD kieu="rat" co={13.5} mau={mau}>Con đang có</ChuD>
             <ChuD kieu="den" co={36} mau={mau} so>{soSao(sao)}</ChuD>

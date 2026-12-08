@@ -66,10 +66,21 @@ export const Icon = memo(function Icon({ ten, mau = M.chu2, co = 20 }: { ten: Te
 });
 
 /** Icon NÉT (Phosphor Regular 2.1.1, MIT — icon-net.json, cùng tên với icon.json) — «Ánh kim» (#417): thanh tab, ô icon hàng danh sách,
- *  tiêu mục phía Ba Mẹ là icon nét navy (mẫu E `svg.i`), thay icon 3D Fluent nhiều màu. Phía Con giữ Icon3D. */
+ *  tiêu mục là icon nét navy (mẫu E `svg.i`), thay icon 3D Fluent nhiều màu — cả Ba Mẹ lẫn máy Con (#442: luồng Con cũng «Ánh kim», #1078). */
 export const IconNet = memo(function IconNet({ ten, mau = M.chu, co = 22 }: { ten: TenIcon; mau?: string; co?: number }) {
   // khung cố định, không co: trong hàng flex chật (nút chọn chế độ) icon không bị bóp về 0
   return <View style={{ width: co, height: co, flexShrink: 0 }}><SvgAst ast={cayIcon(`<svg viewBox="0 0 256 256" fill="${mau}">${ICON_NET[ten]}</svg>`)} override={{ width: co, height: co }} /></View>;
+});
+
+/** Sao vector «Ánh kim» (#442, mẫu `svg.i.st`): ngôi sao tô vàng #E2B354, viền vàng sẫm #C9973B — thay sao 3D Fluent ở mọi chỗ «sao». */
+export const SAO_TO = "#E2B354", SAO_VIEN = "#C9973B";
+export const SaoV = memo(function SaoV({ co = 20 }: { co?: number }) {
+  return (
+    <View style={{ width: co, height: co, flexShrink: 0 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <SvgAst ast={cayIcon(`<svg viewBox="0 0 256 256" fill="${SAO_TO}">${ICON.sao}</svg>`)} override={{ width: co, height: co }} />
+      <View style={{ position: "absolute", left: 0, top: 0 }}><SvgAst ast={cayIcon(`<svg viewBox="0 0 256 256" fill="${SAO_VIEN}">${ICON_NET.sao}</svg>`)} override={{ width: co, height: co }} /></View>
+    </View>
+  );
 });
 
 // Ảnh gói trong app (icon 3D, Grow): cachePolicy «memory-disk» ⇒ màn mới dựng (tab trượt vào, màn con) lấy ảnh đã giải mã trong bộ nhớ,

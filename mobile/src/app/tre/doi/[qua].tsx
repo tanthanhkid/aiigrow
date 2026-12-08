@@ -11,7 +11,7 @@ import { kid, xinVay, type QuaTre } from "@/lib/api-tre";
 import { soSao, soVN } from "@/lib/con-diu";
 import { NO } from "@/lib/man-con";
 import { D } from "@/lib/diu";
-import { Icon3D, laMatMang, useLam } from "@/lib/ui";
+import { Icon, SaoV, laMatMang, useLam } from "@/lib/ui";
 import { ChoD, ChuD, IcO, LoiD, ManD, NutD, PillD, TheD, TieuD } from "@/lib/ui-diu";
 import { useTaiTre, useTre } from "@/lib/ui-tre";
 
@@ -62,14 +62,14 @@ export default function DoiQua() {
           <IcO ic={q.loai === "voucher" ? "the_qua" : "qua"} co={96} />
           <TieuD chu={q.ten} nho giua />
           <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-            <Icon3D ten="sao" co={22} />
+            <SaoV co={20} />
             <ChuD kieu="den" co={18} mau={D.saoInk}>{`${q.diem} sao`}</ChuD>
           </View>
         </View>
         <TheD style={{ backgroundColor: NO.nen, borderColor: NO.vien }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12 }}>
             <ChuD kieu="den" co={28} mau={NO.chu} so>{soVN(d.sao)}</ChuD>
-            <ChuD kieu="den" co={22} mau={NO.chu}>→</ChuD>
+            <Icon ten="phai" co={20} mau={NO.chu} />
             <ChuD kieu="den" co={28} mau={NO.chu} so>{soSao(sau)}</ChuD>
           </View>
           <ChuD kieu="rat" co={13.5} mau={NO.chu} giua>{`Còn thiếu ${soVN(thieu)} sao · Ba Mẹ cho vay thì con nợ ${soVN(thieu)} sao`}</ChuD>
@@ -95,14 +95,14 @@ export default function DoiQua() {
         <IcO ic={q.loai === "voucher" ? "the_qua" : "qua"} co={96} />
         <TieuD chu={q.ten} nho giua />
         <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-          <Icon3D ten="sao" co={22} />
+          <SaoV co={20} />
           <ChuD kieu="den" co={18} mau={D.saoInk}>{`${q.diem} sao`}</ChuD>
         </View>
       </View>
       <TheD vang>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12 }}>
           <ChuD kieu="den" co={28} mau={D.saoInk} so>{String(d.sao)}</ChuD>
-          <ChuD kieu="den" co={22} mau={D.saoInk}>→</ChuD>
+          <Icon ten="phai" co={20} mau={D.saoInk} />
           <ChuD kieu="den" co={28} mau={D.saoInk} so>{`${Math.max(0, d.sao - q.diem)} sao`}</ChuD>
         </View>
         <ChuD kieu="rat" co={13.5} mau={D.saoInk} giua>Đổi là trừ sao ngay · Ba Mẹ từ chối thì hoàn</ChuD>

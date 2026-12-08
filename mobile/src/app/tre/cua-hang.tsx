@@ -8,14 +8,13 @@ import { kid, taiSao, type QuaTre } from "@/lib/api-tre";
 import { nhanQua, phuQua, soSao, soVN } from "@/lib/con-diu";
 import { docBoSo, type BoSo } from "@/lib/quy-doi-sao";
 import { D } from "@/lib/diu";
-import { Icon3D, type TenIcon } from "@/lib/ui";
+import { SaoV, type TenIcon } from "@/lib/ui";
+import { icQua } from "@/lib/s3";
 import { CamXuc, ChoD, ChuD, IcO, ManD, MatMangD, NutD, PillD, TheD, ThanhD } from "@/lib/ui-diu";
 import { NO, VienSao } from "@/lib/man-con";
 import { useTaiTre, useTre } from "@/lib/ui-tre";
 
 type QuaS3 = QuaTre & { hinh?: string | null; tonKho?: number | null; chiCuoiTuan?: boolean; choTraoTu?: string | null };
-const HINH: Record<string, TenIcon> = { aiicafe: "coc", bua_toi: "chen", an_kem: "coc", do_choi: "game", phim: "tia", lego: "qua", dong_ho: "dongho" };
-const icQua = (q: QuaS3): TenIcon => (q.hinh && HINH[q.hinh]) || (q.loai === "voucher" ? "the_qua" : q.loai === "dac_quyen" ? "ngoi_sao_nho" : q.loai === "tiet_kiem" ? "xu" : "qua");
 
 export default function CuaHang() {
   const { ten } = useTre();
@@ -47,7 +46,7 @@ export default function CuaHang() {
             return (
               <TheD key={x.id} bam={bam} mong xanh={x.du && !dangGiu} nhanDoc={`${x.ten}, ${x.diem} sao. ${phuQua(x)}`}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-                  <IcO ic={icQua(x)} co={52} nen={x.du && !dangGiu ? D.the : D.ic} />
+                  <IcO ic={icQua(x) as TenIcon} co={46} />
                   <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                       <ChuD kieu="rat" co={16.5} dong={1}>{x.ten}</ChuD>
@@ -59,7 +58,7 @@ export default function CuaHang() {
                     {dangGiu ? <PillD chu="⏳ Chờ Ba Mẹ trao" loai="cho" /> : null}
                   </View>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
-                    <Icon3D ten="sao" co={18} />
+                    <SaoV co={16} />
                     <ChuD kieu="den" co={15} mau={D.saoInk} so>{String(x.diem)}</ChuD>
                   </View>
                 </View>
