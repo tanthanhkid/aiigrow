@@ -220,10 +220,13 @@ test("#1091 điện thoại: xác thực mã ⇒ vé (chưa đổi gì); «Mở 
   assert.equal((await dv(dt.token as string, "ho-so")).body.dienThoai, true, "điện thoại ⇒ dienThoai");
   assert.equal((await dv(chung.tok, "ho-so")).body.dienThoai, false, "máy tính ⇒ không");
   assert.ok((await dv(chung.tok, "dang-nhap-be", { con: anh, pin: "4821" })).body.phienCon);
+  const tinh = await dv(chung.tok, "ba-me-xac-thuc", { ma: (await m(tokBm, `may/${chung.id}/ma-offline?phut=60`)).body.ma });
+  assert.deepEqual([tinh.status, tinh.body.error], [403, "chi_dien_thoai"], "máy tính không có hai lựa chọn — chỉ ba-me-dang-xuat");
+  await q(`update devices set platform = 'android' where id = $1`, [chung.id]);   // máy dùng chung là điện thoại cho phần còn lại
   const sai = await dv(chung.tok, "ba-me-xac-thuc", { ma: "000000" });
   assert.deepEqual([sai.status, sai.body.error], [401, "ma_sai"]);
   // mỗi mã một lượt ⇒ mỗi lần lấy vé dùng một biến thể mã khác (60 / 30 / 15 cùng bước 5 phút)
-  const bienThe = [60, 30, 15];
+  const bienThe = [30, 15, 60];
   const layVe = async () => (await dv(chung.tok, "ba-me-xac-thuc", { ma: (await m(tokBm, `may/${chung.id}/ma-offline?phut=${bienThe.shift()}`)).body.ma })).body;
   const x = await layVe();
   assert.ok(typeof x.ve === "string" && x.hetGiay === 600);
@@ -238,6 +241,7 @@ test("#1091 điện thoại: xác thực mã ⇒ vé (chưa đổi gì); «Mở 
   assert.ok(!(await dv(chung.tok, "ho-so")).body.baMeDung, "kết thúc ⇒ về chọn tên");
   const vo = (await dv(chung.tok, "ba-me-mo", { ve: (await layVe()).ve, phut: null })).body;
   assert.equal(vo.denKhiKetThuc, true);
+  assert.equal((await dv(chung.tok, "ho-so")).body.baMeDung.denKhiKetThuc, true, "ho-so báo phiên đến khi kết thúc");
   assert.equal(Date.parse(vo.baMeDung.den) - Date.parse(vo.baMeDung.tu), 24 * 60 * 60_000, "đến khi kết thúc = trần 24 giờ");
   await dv(chung.tok, "khoa-lai", {});
   // ve lạ không gỡ được máy
@@ -246,6 +250,8 @@ test("#1091 điện thoại: xác thực mã ⇒ vé (chưa đổi gì); «Mở 
   assert.deepEqual([go.status, go.body.daGo], [200, true]);
   assert.equal((await q(`select 1 from devices where id = $1`, [chung.id])).length, 0, "máy đã gỡ ghép");
   assert.equal((await dv(chung.tok, "ho-so")).status, 401, "token máy hết hiệu lực");
+  const sk = await q<{ chi_tiet: { cach?: string } }>(`select chi_tiet from events where family_id = $1 and loai = 'go_may'`, [fam]);
+  assert.ok(sk.some((x) => x.chi_tiet.cach === "ma_ba_me"), "nhật ký: gỡ bằng mã Ba Mẹ");
 });
 
 // ================================================================ L19 — mã mở máy 15/30/60, mất mạng, chuông

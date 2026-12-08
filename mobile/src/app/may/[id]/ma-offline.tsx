@@ -87,7 +87,7 @@ export default function MaMoMay() {
           <Chu kieu="dam" co={14}>{`${ngan}${tt.matMang ? " · mất mạng" : ""}`}</Chu>
         </View>
         {ma ? <OMa6 so={so} /> : <ChoTai loi={loiMa} tai={() => setLan((n) => n + 1)} />}
-        <Chu kieu="dam" co={14.5} mau={M.chinhInk}>{`Con nhập mã trên ${ngan}, không cần mạng`}</Chu>
+        <Chu kieu="dam" co={14.5} mau={M.chinhInk}>{dienThoai ? `Ba Mẹ nhập mã trên ${ngan}` : `Nhập mã trên ${ngan}, không cần mạng`}</Chu>
         {ma ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 14, backgroundColor: M.the }}>
             <Icon3D ten="dongho" co={18} /><Chu kieu="dam" co={13.5} mau={M.chu2}>{cauDoiSau(conGiay)}</Chu>
@@ -109,11 +109,11 @@ export default function MaMoMay() {
         </View>
       </View>
 
-      <BangTruot mo={!!daMo} dong={() => setDaMo(null)} tieu={`${tenCon ?? "Con"} đã mở máy bằng mã`}>
+      <BangTruot mo={!!daMo} dong={() => setDaMo(null)} tieu={`${ngan} đã dùng mã Ba Mẹ`}>
         {daMo ? <>
           <View style={{ alignItems: "center", gap: 6 }}>
             <View><Icon3D ten={IC_MAY[m.nen]} co={64} /><View style={{ position: "absolute", right: -6, bottom: -4 }}><Icon3D ten="tick" co={28} /></View></View>
-            <Chu kieu="dam" co={14} mau={M.chu2}>{`Lúc ${gioPhut(daMo.luc)}${daMo.phut ? ` · mở ${daMo.phut} phút` : ""}`}</Chu>
+            <Chu kieu="dam" co={14} mau={M.chu2}>{`Lúc ${gioPhut(daMo.luc)}`}</Chu>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 20, backgroundColor: M.the, ...KHOI.nho }}>
             <Icon3D ten={IC_MAY[m.nen]} co={30} />
@@ -121,10 +121,10 @@ export default function MaMoMay() {
               <Chu kieu="rat" co={15}>{`${ngan}${tenCon ? ` của ${tenCon}` : ""}`}</Chu>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                 <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: M.chinh }} />
-                <Chu co={13} mau={M.chinhInk}>{`Có mạng lại · ${gioPhut(daMo.coMangLuc)}${daMo.phut ? ` · tới ${gioPhut(new Date(Date.parse(daMo.luc) + daMo.phut * 60_000).toISOString())}` : ""}`}</Chu>
+                <Chu co={13} mau={M.chinhInk}>{`Có mạng lại · ${gioPhut(daMo.coMangLuc)}`}</Chu>
               </View>
             </View>
-            <Chu kieu="rat" co={13} mau={M.chinhInk}>Đang mở</Chu>
+            <Chu kieu="rat" co={13} mau={M.chinhInk}>{dienThoai ? "Đã dùng mã" : "Về chọn người dùng"}</Chu>
           </View>
           <Nut chu={`Xem ${ngan}`} ic="laptop" rong bam={() => { setDaMo(null); router.replace(`/may/${id}` as never); }} />
           <Nut chu="Về Hôm nay" loai="ma" rong bam={() => { setDaMo(null); router.replace("/hom-nay" as never); }} />

@@ -27,7 +27,7 @@ function DanhSach() {
   const [chon, setChon] = useState<string | null>(null);
   const { dangChay, loi: loiVao, lam } = useLam();
   if (!d) return <ManD><ChoD loi={loi} matMang={matMang} tai={tai} /></ManD>;
-  if (d.baMeCon && d.baMeDung) return <Redirect href={`/tre/ba-me?den=${encodeURIComponent(d.baMeDung.den)}`} />;
+  if (d.baMeCon && d.baMeDung) return <Redirect href={`/tre/ba-me?den=${encodeURIComponent(d.baMeDung.den)}${d.baMeDung.denKhiKetThuc ? "&vo=1" : ""}`} />;
   const ds = d.con;
   const cham = (c: HoSoBe, i: number) => {
     if (c.coPin !== false || c.khoaDen) { router.push(`/tre/pin?con=${c.id}&i=${i}`); return; }

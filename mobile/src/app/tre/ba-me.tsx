@@ -20,14 +20,12 @@ import { PHUT_BA_ME_TOI_DA, phutBaMe } from "@/lib/ma-ba-me";
 const APP_MO: [Parameters<typeof Icon3D>[0]["ten"], string][] = [
   ["dt", "Điện thoại"], ["tin", "Tin nhắn"], ["camera", "Máy ảnh"], ["web", "Trình duyệt"], ["lich", "Lịch"], ["game", "Trò chơi"], ["sach", "Sách"], ["banhrang", "Cài đặt"],
 ];
-/** Hạn còn xa hơn chừng này ⇒ phiên «Đến khi kết thúc» (máy chủ giữ trần 24 giờ) — không hiện đồng hồ đếm. */
-const VO_HAN_MS = 12 * 3600_000;
 
 export default function BaMe() {
-  const p = useLocalSearchParams<{ den?: string }>();
+  const p = useLocalSearchParams<{ den?: string; vo?: string }>();
   const { ra } = useTre();
   const [den, setDen] = useState<number | null>(() => (p.den && Date.parse(p.den) > Date.now() ? Date.parse(p.den) : null));
-  const [voHan, setVoHan] = useState(() => !!p.den && Date.parse(p.den) - Date.now() > VO_HAN_MS);
+  const [voHan, setVoHan] = useState(() => p.vo === "1");     // phiên «Đến khi kết thúc» (máy chủ báo) — không hiện đồng hồ đếm
   const [ma, setMa] = useState("");
   const [loi, setLoi] = useState<string | null>(null);
   const [dang, setDang] = useState(false);
@@ -51,7 +49,7 @@ export default function BaMe() {
     setDang(false);
     router.replace("/tre/chon-ten");
   };
-  useEffect(() => { if (den && !voHan && con === 0) router.replace("/tre/chon-ten"); }, [den, voHan, con]);
+  useEffect(() => { if (den && con === 0) router.replace("/tre/chon-ten"); }, [den, con]);   // «Đến khi kết thúc»: trần 24 giờ của máy chủ
 
   const dangGui = useRef(false);
   const gui = async (lam: () => Promise<void>, loiMacDinh: string, veLai = false) => {
@@ -111,9 +109,9 @@ export default function BaMe() {
     const thieuPhut = cach === "phut" && soPhut === null;
     return (
       <ManD lui="/tre/chon-ten" tieu="Mã đúng rồi" day={<>
-        <LoiD loi={loi} />
+        <LoiD loi={hoiGo ? null : loi} />
         <NutD chu="Mở máy cho Ba Mẹ" ic="mo_khoa" bam={moChoBaMe} dangChay={dang} tat={thieuPhut} />
-        <NutD chu="Đăng xuất và gỡ máy" ic="thoat" loai="phu" bam={() => setHoiGo(true)} tat={dang} />
+        <NutD chu="Đăng xuất và gỡ máy" ic="thoat" loai="phu" bam={() => { setLoi(null); setHoiGo(true); }} tat={dang} />
       </>}>
         <ChuD co={15} mau={D.chu2}>Ba Mẹ muốn làm gì với máy này?</ChuD>
         <TheD>
@@ -131,12 +129,12 @@ export default function BaMe() {
           {thieuPhut && phut ? <ChuD co={13} mau={D.chu2}>{`Nhập từ 1 đến ${PHUT_BA_ME_TOI_DA} phút`}</ChuD> : null}
         </TheD>
         <ChuD co={13} mau={D.chu2} giua>{"Kết thúc phiên hoặc hết giờ thì máy về «Ai đang dùng máy?». Máy vẫn được AiiGrow quản lý."}</ChuD>
-        <TamTruot mo={hoiGo} dong={() => setHoiGo(false)} nhan="Gỡ máy này khỏi AiiGrow?">
+        <TamTruot mo={hoiGo} dong={() => { setHoiGo(false); setLoi(null); }} nhan="Gỡ máy này khỏi AiiGrow?">
           <TieuD chu="Gỡ máy này khỏi AiiGrow?" nho />
           <ChuD co={14.5} mau={D.chu2}>AiiGrow sẽ kết thúc phiên Con và ngừng quản lý thiết bị này. Để quản lý lại, Ba Mẹ cần ghép máy lần nữa.</ChuD>
           <LoiD loi={loi} />
           <View style={{ flexDirection: "row", gap: 10 }}>
-            <View style={{ flex: 1 }}><NutD chu="Hủy" loai="phu" bam={() => setHoiGo(false)} tat={dang} /></View>
+            <View style={{ flex: 1 }}><NutD chu="Hủy" loai="phu" bam={() => { setHoiGo(false); setLoi(null); }} tat={dang} /></View>
             <View style={{ flex: 1 }}><NutD chu="Gỡ máy" bam={goMay} dangChay={dang} /></View>
           </View>
         </TamTruot>

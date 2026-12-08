@@ -335,12 +335,17 @@ export async function lenhCho(may: Pick<May, "id">, now = new Date()) {
  * bộ gỡ báo về TRƯỚC khi xoá token ⇒ cùng kết quả như agent báo xong lệnh gỡ: máy rời gia đình, lệnh gỡ đang chờ (nếu có) xong, hết cảnh báo mất nhịp.
  * Gọi lại sau đó ⇒ 401 token_sai (máy đã xoá) — bộ gỡ coi như đã báo.
  */
-export async function daGoTaiMay(may: Pick<May, "id" | "family_id" | "child_id" | "name">) {
+export async function daGoTaiMay(may: Pick<May, "id" | "family_id" | "child_id" | "name">, cach: "tai_may" | "ma_ba_me" = "tai_may") {
   await bangM4b();
   const cho = await q<{ id: string }>(`update lenh_may set trang_thai = 'xong', xong_luc = now() where device_id = $1 and loai = 'go' and trang_thai = 'cho' returning id`, [may.id]);
   await q(`update lenh_may set trang_thai = 'huy' where device_id = $1 and trang_thai = 'cho'`, [may.id]);
   await q(`delete from devices where id = $1`, [may.id]);
-  await ghiSuKien(may.family_id, "go_may", { ten: may.name, cach: "tai_may", coLenhCho: cho.length > 0 }, { con: may.child_id, may: may.id });
+  await ghiSuKien(may.family_id, "go_may", { ten: may.name, cach, coLenhCho: cho.length > 0 }, { con: may.child_id, may: may.id });
+  // #1091: Ba Mẹ gỡ bằng mã Ba Mẹ ngay trên máy (đã xác nhận «Gỡ máy») ⇒ chỉ là thông tin, không phải cảnh báo có người tự gỡ
+  if (cach === "ma_ba_me") {
+    await canhBao(may.family_id, "go_may", "thong_tin", `Ba Mẹ đã gỡ ${may.name} khỏi AiiGrow bằng mã Ba Mẹ`, { con: may.child_id, may: may.id, khoa: `go_ma_ba_me:${may.id}` });
+    return { ok: true };
+  }
   // chu_y: ai đó có quyền quản trị đã gỡ AiiGrow ngay tại máy — Ba Mẹ nên biết (không chỉ là thông tin lặng lẽ).
   await canhBao(may.family_id, "go_may", "chu_y", `Đã gỡ AiiGrow khỏi ${may.name} (gỡ tại máy)`, { con: may.child_id, may: may.id, khoa: `go_tai_may:${may.id}` });
   return { ok: true };

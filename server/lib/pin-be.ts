@@ -101,7 +101,9 @@ export async function hoSoMay(may: MayS3, now = new Date()) {
     dienThoai: laDiDong(String(may.platform ?? "")),
     dangDung: !den && tenDung && (!may.child_id || conPhien === may.child_id) ? { id: tenDung.id, ten: tenDung.ten, avatar: tenDung.avatar,
       tu: may.dang_nhap_luc ? new Date(may.dang_nhap_luc).toISOString() : null } : null,
-    baMeDung: den ? { den: den.toISOString(), tu: may.ba_me_tu ? new Date(may.ba_me_tu).toISOString() : null } : null,
+    baMeDung: den ? { den: den.toISOString(), tu: may.ba_me_tu ? new Date(may.ba_me_tu).toISOString() : null,
+      // #1091 «Đến khi kết thúc» (trần 24 giờ)
+      ...(may.ba_me_tu && den.getTime() - new Date(may.ba_me_tu).getTime() >= PHUT_DEN_KHI_KET_THUC * 60_000 ? { denKhiKetThuc: true } : {}) } : null,
     pinSaiToiDa: PIN_SAI_TOI_DA, pinChoGiay: PIN_CHO_GIAY,
     // #1005: máy chung tự đăng xuất sau N phút không dùng (null = máy riêng / iPhone / Ba Mẹ đặt Tắt) — lib/tu-dang-xuat.ts
     tuDangXuat: tuDangXuatPolicy(ds.length, may.platform, may.tu_dang_xuat_phut),
@@ -343,34 +345,46 @@ export const PHUT_BA_ME_TOI_DA = 12 * 60;
 
 /** `POST ba-me-xac-thuc {ma}`: kiểm + dùng mã (như ba-me-mo: sai 5 lần chờ, mỗi mã một lượt) — CHƯA đổi gì trên máy. Trả vé cho bước Ba Mẹ chọn. */
 export async function baMeXacThuc(may: MayS3, ma: unknown, now = new Date()) {
+  chiDienThoai(may);
   await dungMaBaMe(may, ma, now);
   const ve = taoToken();
+  await q(`delete from pin_sai where khoa like $1 and khoa_den <= $2`, [`bmve:${may.id}:%`, now]);   // vé cũ hết hạn (Ba Mẹ Hủy / bỏ dở)
   await q(`insert into pin_sai(khoa, so_lan, khoa_den, cap_nhat) values ($1, 0, $2, $3) on conflict (khoa) do update set khoa_den = excluded.khoa_den`,
     [`bmve:${may.id}:${sha(ve)}`, new Date(now.getTime() + VE_GIAY * 1000), now]);
   return { ve, hetGiay: VE_GIAY };
 }
 
-async function dungVe(may: MayS3, ve: unknown, now: Date) {
-  if (typeof ve !== "string" || !ve) throw new LoiNghiepVu("ve_sai", "Phiên xác thực đã hết — nhập lại mã Ba Mẹ", 401);
-  const r = await q(`delete from pin_sai where khoa = $1 and khoa_den > $2 returning khoa`, [`bmve:${may.id}:${sha(ve)}`, now]);
-  if (!r.length) throw new LoiNghiepVu("ve_sai", "Phiên xác thực đã hết — nhập lại mã Ba Mẹ", 401);
+/** Mã Ba Mẹ có hai lựa chọn chỉ trên điện thoại; máy tính chỉ «Đăng xuất» (ba-me-dang-xuat). */
+function chiDienThoai(may: MayS3) {
+  if (!laDiDong(String(may.platform ?? ""))) throw new LoiNghiepVu("chi_dien_thoai", "Máy tính chỉ đăng xuất bằng mã Ba Mẹ", 403);
 }
+
+/** Vé còn hạn? — kiểm TRƯỚC, xoá SAU khi việc xong (`xoaVe`): lỗi giữa chừng không làm mất mã Ba Mẹ đã xác thực. */
+async function kiemVe(may: MayS3, ve: unknown, now: Date) {
+  chiDienThoai(may);
+  const khoa = typeof ve === "string" && ve ? `bmve:${may.id}:${sha(ve)}` : null;
+  if (!khoa || !(await q(`select 1 from pin_sai where khoa = $1 and khoa_den > $2`, [khoa, now])).length) throw new LoiNghiepVu("ve_sai", "Phiên xác thực đã hết — nhập lại mã Ba Mẹ", 401);
+  return khoa;
+}
+const xoaVe = (khoa: string) => q(`delete from pin_sai where khoa = $1`, [khoa]);
 
 /** «Mở máy cho Ba Mẹ» sau khi xác thực: `phut` = số phút Ba Mẹ đặt (1–720) hoặc null = «Đến khi kết thúc». Tạm dừng phiên Con (không trừ giờ Con). */
 export async function baMeMoTheoVe(may: MayS3, ve: unknown, phut: unknown, now = new Date()) {
   const p = phut === null || phut === undefined || phut === "" ? null : Math.round(Number(phut));
   if (p !== null && !(Number.isFinite(p) && p >= 1 && p <= PHUT_BA_ME_TOI_DA)) throw new LoiNghiepVu("phut_sai", `Thời lượng từ 1 đến ${PHUT_BA_ME_TOI_DA} phút`, 400);
-  await dungVe(may, ve, now);
+  const khoa = await kiemVe(may, ve, now);
   const r = await moChoBaMe(may, p ?? PHUT_DEN_KHI_KET_THUC, now, p === null);
+  await xoaVe(khoa);
   return { ...r, denKhiKetThuc: p === null };
 }
 
 /** «Đăng xuất và gỡ máy» (Ba Mẹ đã xác nhận «Gỡ máy»): kết thúc phiên Con rồi gỡ ghép máy khỏi gia đình (như gỡ tại máy). */
 export async function baMeGoMay(may: MayS3, ve: unknown, now = new Date()) {
-  await dungVe(may, ve, now);
+  const khoa = await kiemVe(may, ve, now);
   const ai = may.con_dang_dung ?? may.child_id ?? null;
   await ketThucPhienTrenMay(may.id, ai, now);
-  await daGoTaiMay(may);
+  await daGoTaiMay(may, "ma_ba_me");
+  await xoaVe(khoa);
   return { ok: true, daGo: true };
 }
 
