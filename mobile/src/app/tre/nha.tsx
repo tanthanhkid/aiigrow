@@ -4,9 +4,9 @@
 // Chế độ «Mở hết» (#262, them-uero9k5x): thẻ «Hôm nay Mở hết · không tính phút», sao chỉ để đổi quà. Ba Mẹ khoá máy ⇒ dòng dẫn tới màn khoá.
 // #302: có giới hạn ngày / lượt ⇒ dòng «Còn X phút hôm nay» · «Đang nghỉ tới HH:MM» · «Hôm nay chơi đủ rồi» dưới thẻ phút.
 // Được duyệt ⇒ mở màn ăn mừng một lần; Ba Mẹ nhờ làm lại ⇒ thẻ báo ngay đầu màn. Mất mạng ⇒ băng nhẹ + số đã có. (Bỏ giờ ngủ, giờ học 14/11.)
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
-import { View } from "react-native";
+import { AppState, View } from "react-native";
 import { daXem, ghiDaXem, guiHangCho, kid, taiSao, type LuotTre, type NhaTreSao, type NvTreSao, type ToiTre } from "@/lib/api-tre";
 import { cauMatMangTre, saoTuMayChu, thuGio } from "@/lib/con-diu";
 import { BONG_D, D } from "@/lib/diu";
@@ -15,6 +15,7 @@ import { ChaoDau, ThePhut, TheSao, diGio } from "@/lib/man-con";
 import { ChuD, ChoD, DongD, ManD, MatMangD, NutD, PillD, TheD } from "@/lib/ui-diu";
 import { useTaiTre, useTre } from "@/lib/ui-tre";
 import { dongGioiHanTre } from "@/lib/gioi-han";
+import { Khien, coKhien } from "@/lib/khien-app";
 
 const MOT_NGAY = 86_400_000;
 
@@ -30,6 +31,15 @@ export default function Nha() {
     const s2 = s ?? saoTuMayChu(null, { so: nha.so, sao: nha.sao ?? nha.soDu, quy: nha.quy ?? null });
     return { nha, nv: nv.ds, s: { ...s2, khoa: s2.khoa || !!nha.quy?.khoa }, cheDo: toi?.cheDo ?? null };
   });
+  // #1071: iPhone bản bật khiên — quyền Thời gian sử dụng bị thu hồi / chưa cấp ⇒ thẻ nhắc mở lại bước quyền (xét mỗi lần vào màn)
+  const [thieuQuyen, setThieuQuyen] = useState(false);
+  useFocusEffect(useCallback(() => {
+    if (!coKhien) return;
+    const xet = () => { const q = Khien.trangThaiQuyen(); setThieuQuyen(q === "chua" || q === "tu_choi"); };
+    xet();
+    const sub = AppState.addEventListener("change", (s) => { if (s === "active") xet(); });   // vừa thu hồi trong Cài đặt rồi quay lại
+    return () => sub.remove();
+  }, []));
   // ăn mừng nhiệm vụ vừa được duyệt (một lần), gửi lại bài đang chờ mạng
   useFocusEffect(useCallback(() => {
     guiHangCho().catch(() => {});
@@ -50,6 +60,7 @@ export default function Nha() {
     <ManD tab="nha">
       <ChaoDau ten={ten} phu={thuGio()} />
       {matMang || cu ? <MatMangD chu={cauMatMangTre(ten, s)} /> : null}
+      {thieuQuyen ? <DongD ic="khien" tieu="AiiGrow chưa giữ được giờ chơi" phu="Nhờ Ba Mẹ cho phép lại Thời gian sử dụng" bam={() => router.push("/tre/ghep?buoc=quyen&tu=nha")} /> : null}
       {s.khoa ? (
         <DongD ic="khoa" tieu="Ba Mẹ đang khoá máy" phu="Cần gấp thì nhắn Ba Mẹ" bam={() => router.push("/tre/gio-ngu?ly=ba_me_khoa")} />
       ) : moHet ? (

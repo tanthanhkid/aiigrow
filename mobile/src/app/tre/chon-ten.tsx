@@ -16,6 +16,9 @@ import { VienSao } from "@/lib/man-con";
 import { AvtD, ChoD, ChuD, LoiD, ManD, NutD, PillD } from "@/lib/ui-diu";
 
 export default function ChonTen() {
+  const { san } = useTre();
+  // link sâu mở app nguội (vd thông báo từ màn chặn, #1071): chờ TreProvider nạp token máy rồi mới kết luận «chưa ghép»
+  if (!san) return <ManD><ChoD tai={() => {}} /></ManD>;
   if (!may.co()) return <Redirect href="/tre/ghep" />;
   return <DanhSach />;
 }

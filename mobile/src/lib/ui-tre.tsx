@@ -8,6 +8,7 @@ import { raKhoiMay } from "./doi-be";
 import { useTai } from "./ui";
 import { ganConTre, guiHangCho, kid, may, type NhomTre, type NvTre, type ToiTre } from "./api-tre";
 import { GOC } from "./api";
+import { ngheThongBaoManChan, nhipKhien } from "./khien-app";
 
 // ---------------------------------------------------------------- phiên Con (hồ sơ đang dùng)
 
@@ -107,6 +108,27 @@ export function TreProvider({ children }: { children: ReactNode }) {
     const sub = AppState.addEventListener("change", (s) => { if (s === "active" && kid.co()) guiHangCho().catch(() => {}); });
     return () => sub.remove();
   }, []);
+  // #1071 khiên iOS (chỉ bản bật AIIGROW_KHIEN; còn lại nhipKhien không làm gì): vào /tre, bé vào / ra / đổi bé ⇒ đồng bộ ngay (nhịp trả «ai đang
+  // dùng» ⇒ khiên theo đúng bé); app về tiền cảnh ⇒ áp lại + đồng bộ; đang mở ⇒ nhịp ~3 phút; xuống nền ⇒ dừng nhịp (BGTask native lo).
+  useEffect(() => {
+    if (!san) return;
+    nhipKhien.batDau(true);
+    // chỉ tính «về tiền cảnh» khi từ nền lên — hộp Face ID / bảng chọn app / Trung tâm điều khiển chỉ qua inactive, không đồng bộ lại
+    let daXuongNen = false;
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "background") { daXuongNen = true; nhipKhien.dung(); }
+      else if (s === "active" && daXuongNen) { daXuongNen = false; nhipKhien.batDau(true); }
+    });
+    let go: (() => void) | null = null, huy = false;
+    ngheThongBaoManChan().then((f) => { if (huy) f(); else go = f; });
+    return () => { huy = true; sub.remove(); go?.(); nhipKhien.dung(); };
+  }, [san]);
+  const daVao = useRef(false);
+  useEffect(() => {
+    if (!san) return;
+    if (!daVao.current) { daVao.current = true; return; }      // lần đầu đã đồng bộ ở trên
+    void nhipKhien.dongBo("bat");
+  }, [san, co, conId]);
   // «Đổi bé / Đăng xuất»: máy dùng chung ⇒ máy chủ bỏ «bé đang dùng» + xoá phiên Con của máy (máy khoá về màn chọn tên); máy không có
   // token thiết bị (khung Kid do agent mở) ⇒ chỉ đăng xuất phiên Con.
   const ra = useCallback((o?: { daRoiMay?: boolean }) => raKhoiMay({
