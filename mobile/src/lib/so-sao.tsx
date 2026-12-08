@@ -122,7 +122,7 @@ export function BangChoVay({ mo, dong, con, ten, soSao, yeuCau, mucDich, quaId, 
   xong: (kq: { id: string; soSao: number; sau: SaoCon; truoc: SaoCon | null; canhBao: string | null }) => void;
   /** #502: hiện tab «Tặng» (Ba Mẹ «Như Ba Mẹ»; vai «Chỉ trông con» chỉ cho vay — không truyền) */ choTang?: boolean;
   /** tab mở sẵn khi có `choTang` */ tabDau?: "vay" | "tang";
-  /** sau khi tặng xong (bảng đã đóng) — màn tải lại ví + báo «Đã tặng …» */ tangXong?: (kq: { soSao: number; lyDo: string; traNo: number }) => void;
+  /** sau khi tặng xong (bảng đã đóng) — màn tải lại ví + báo «Đã tặng …» */ tangXong?: (kq: { soSao: number; lyDo: string; traNo: number; no?: number; sao?: number }) => void;
 }) {
   const [tabTay, setTab] = useState<"vay" | "tang" | null>(null);    // tab Ba Mẹ bấm tay (null = tab mở sẵn)
   const tab = tabTay ?? tabDau ?? "vay";
@@ -224,7 +224,7 @@ export const TANG_TOI_DA_NGAY = 100;
 
 /** Tab «Tặng» (them-cblmebw3): 5 · 10 · 20 · Tự nhập…, «Không cần trả lại · Cộng thẳng vào sao của <Con>», lý do BẮT BUỘC (Nghi chốt #502), POST con/:id/tang-sao. */
 function BangTang({ mo, dong, con, ten, seg, xong }: { mo: boolean; dong: () => void; con: string; ten: string; seg: React.ReactNode;
-  xong?: (kq: { soSao: number; lyDo: string; traNo: number }) => void }) {
+  xong?: (kq: { soSao: number; lyDo: string; traNo: number; no?: number; sao?: number }) => void }) {
   const [chon, setChon] = useState<number>(TANG_MAC_DINH);
   const [lyDo, setLyDo] = useState("");
   const [xt, setXt] = useState<SaoCon | null>(null);
@@ -239,10 +239,10 @@ function BangTang({ mo, dong, con, ten, seg, xong }: { mo: boolean; dong: () => 
   const traNo = Math.min(no, chon);
   const dongBang = () => { setChon(TANG_MAC_DINH); setLyDo(""); dong(); };
   const tang = () => lam(async () => {
-    const r = await bm.goi<{ soSao: number; traNo: number }>(`con/${con}/tang-sao`, { soSao: chon, lyDo: lyDo.trim() });
+    const r = await bm.goi<{ soSao: number; traNo: number; no?: number; sao?: number }>(`con/${con}/tang-sao`, { soSao: chon, lyDo: lyDo.trim() });
     const ly = lyDo.trim();
     dongBang();
-    xong?.({ soSao: r.soSao, lyDo: ly, traNo: r.traNo });
+    xong?.({ soSao: r.soSao, lyDo: ly, traNo: r.traNo, no: r.no, sao: r.sao });
   });
   const ly = lyDo.trim();
   return (

@@ -14,7 +14,7 @@ import { OLomIcon } from "@/lib/ui-viec";
 import { HangViec, quyenToi, TieuMuc, type ChoDuyetMoi } from "@/lib/hang-ngay";
 import { docSoNguyen, loiSoTrongKhoang, soCoDauGo } from "@/lib/so-nguyen";
 import { BangChoVay, cauNo, kieuSao, MAU_NO, saoTu, soChinh, soVN, thamSoXongVay, type SaoCon } from "@/lib/so-sao";
-import { cauDieuChinh, ghepTraNo } from "@/lib/tra-no";
+import { cauDieuChinh, cauTraNo, ghepTraNo } from "@/lib/tra-no";
 import type { TenIcon } from "@/lib/ui";
 
 type Vi = { soDu: number; sao?: number; lichSu: Diem[] };
@@ -156,7 +156,8 @@ export default function ViSao() {
 
       <BangChoVay mo={vayTang !== null} dong={() => setVayTang(null)} con={con} ten={d.ten} choTang={d.baMe} tabDau={vayTang ?? "vay"}
         xong={(k) => { tai(); router.push({ pathname: "/yeu-cau/xong", params: thamSoXongVay({ ...k, ten: d.ten, con }) } as never); }}
-        tangXong={(k) => { bao(`Đã tặng ${d.ten} ${soVN(k.soSao)} sao${k.traNo > 0 ? ` · ${soVN(k.traNo)} sao trả nợ trước` : ""}`); tai(); }} />
+        tangXong={(k) => { const tra = k.no === undefined ? (k.traNo > 0 ? `${soVN(k.traNo)} sao trả nợ trước` : null) : cauTraNo(k);   // #1055: cùng câu với «± Điều chỉnh»
+          bao(`Đã tặng ${d.ten} ${soVN(k.soSao)} sao${tra ? ` · ${tra}` : ""}`); tai(); }} />
       {/* #964: dòng lỗi máy chủ («chỉ còn N sao — trừ tối đa N sao») mất ngay khi Ba Mẹ sửa số / đổi Cộng-Trừ / đóng bảng */}
       <BangTruot mo={mo} dong={() => { setLoi(null); setMo(false); }} tieu={`Điều chỉnh sao của ${d.ten}`}>
         <ChonMot ds={[{ gia: 1 as const, chu: "Cộng sao" }, { gia: -1 as const, chu: "Trừ sao" }]} gia={dau} doi={(v) => { setLoi(null); setDau(v); }} />
