@@ -61,10 +61,20 @@ const MUC_CONG_CU = new Set(["mstsc.exe", "iexplore.exe", "taskmgr.exe", "resmon
   "storedesktopextension.exe", "gamebar.exe", "gamebarftserver.exe", "rstmwservice.exe", "msconfig.exe", "dxdiag.exe", "control.exe", "winver.exe", "wscript.exe", "cscript.exe"]);
 const TEN_CONG_CU = [/^command prompt$/, /^(task manager|remote desktop( connection)?|internet explorer|resource monitor|performance monitor|registry editor)$/, /\bgit (bash|cmd|gui)\b/, /^character map$/, /\bcodec tweak/, /\blav (audio|video|filters)\b/, /\bintel\b.*\b(rapid storage|management engine|graphics command|driver)\b/,
   /\bgame bar\b/, /\bstoredesktopextension\b/, /\bpowershell\b/, /^windows (terminal|powershell|security|defender)/, /\b(registry editor|device manager|task scheduler|event viewer|resource monitor|disk cleanup|system configuration)\b/,
-  /\bredistributable\b/, /^(microsoft )?\.net (desktop )?runtime/, /^(intel|realtek|nvidia|amd)\b.*\b(driver|audio|control panel)\b/, /\bwindows (software development kit|sdk)\b/];
+  /\bredistributable\b/, /^(microsoft )?\.net (desktop )?runtime/, /^(intel|realtek|nvidia|amd)\b.*\b(driver|audio|control panel)\b/, /\bwindows (software development kit|sdk)\b/,
+  // #1065: chứng chỉ gốc, trợ lý / thành phần Windows, tiện ích driver của hãng máy — Ba Mẹ không cần xếp, không để lẫn vào «Thêm app»
+  /\bcertificat(e|es|ion)\b/, /\bcertification authority\b/, /^(microsoft )?cortana$/, /\boptane\b/, /^intel\s?graphics\s?(experience|command center)$/, /^intel\b.*\b(graphics|wireless|bluetooth|chipset|serial io|dynamic|thunderbolt|connectivity|unison|arc control|computing improvement)\b/,
+  /^(realtek|nvidia|amd|dolby|waves|synaptics|elan|conexant|dts)\b.*\b(console|audio|control|panel|center|settings|maxxaudio|touchpad|smart ?gesture|telemetry|experience)\b/,
+  /\b(webview2|windows app) runtime\b/, /\bjava\b.*\b(runtime|update|platform se)\b/, /^microsoft (edge update|update health tools|gameinput|visual c\+\+)/,
+  /^windows (feature|web) experience pack$/, /^(get help|tips|feedback hub|microsoft tips|cross device experience host|windows backup|start experiences app|widgets|quick assist)$/,
+  /\b(update (assistant|helper|service)|bonjour|google update|vulkan run ?time)\b/];
+/** #1065: gói Store / tên tệp của thành phần Windows và tiện ích hãng máy (agent báo «Muc» = tên gói chữ thường) — kể cả khi tên hiển thị chưa giải được. */
+const MUC_CONG_CU_MAU = [/^microsoft\.(windows\.cortana|549981c3f5f10|vclibs|ui\.xaml|net\.native|windowsappruntime|services\.store\.engagement|desktopappinstaller|getstarted|gethelp|windowsfeedbackhub|startexperiencesapp|webexperience|windows\.ai\.copilot\.provider|sechealthui|windows\.sechealthui)\b/,
+  /^appup\.intel/, /^intelcorp\./, /\bintel(graphicsexperience|optane)/, /^realtek(semiconductor)?corp\./, /^nvidiacorp\./, /^advancedmicrodevicesinc/, /^dolbylaboratories\./, /^wavesaudio\./, /^synapticsincorporated\./];
 export function laCongCuHeThong(mucTho: unknown, ten?: unknown): boolean {
   const m = String(mucTho ?? "").trim().toLowerCase();
   if (m && MUC_CONG_CU.has(m)) return true;
+  if (m && MUC_CONG_CU_MAU.some((r) => r.test(m))) return true;
   const t = String(ten ?? "").trim().toLowerCase();
   if (t && TEN_CONG_CU.some((r) => r.test(t))) return true;
   return !!m && MUC_CONG_CU.has(`${m}.exe`);      // định danh chỉ có tên tệp không đuôi («storedesktopextension»)

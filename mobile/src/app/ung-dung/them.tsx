@@ -8,12 +8,13 @@ import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { bm, type ConChiTiet } from "@/lib/api";
 import { napDanhSach, themVaoDs, type Nhom } from "@/lib/app-web";
 import { KhoiAppMay, taiAppCuaCon } from "@/lib/app-may-ui";
+import { laAppHeThong, soThuTuThem } from "@/lib/xep-app-them";
 import { bamChonThem, chuNutThem, datNhomThem, DongNhacThem, KetQuaThem, nhacThem, NhomGoiY, type ChonThem, type MucThem } from "@/lib/ds-chung";
 import { OTim, icCuaApp, laWeb, luatCuaCon, veHoac, type LuatApp } from "@/lib/ui-bm3";
 import { BaoLoi, baoKhiVe, ChoTai, Man, Nut, useHoanTac, useLam, useTai } from "@/lib/ui";
 
 type GoiY = { ma: string; ten: string; tinhGio: boolean; chon: boolean };
-type Ung = { k: string; ten: string; muc: string; anh: string | null; phu: string; tinhGio: boolean; ma?: string };
+type Ung = { k: string; ten: string; muc: string; anh: string | null; phu: string; tinhGio: boolean; ma?: string; trinhDuyet?: boolean; phutDung?: number };
 // đoán «không tính giờ» khi lưới gợi ý không có app này: so TỪ trọn vẹn (không so chuỗi con — «book» khớp nhầm Facebook)
 const KHONG_TINH = new Set(["scratch", "zoom", "teams", "meet", "word", "excel", "powerpoint", "onenote", "office", "sách", "sach", "ebook", "kindle", "dictionary", "từ", "điển", "khanacademy", "khan", "aiirob", "học", "hoc", "edu", "classroom", "duolingo", "geogebra"]);
 const khongTinh = (t: string) => t.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((w) => KHONG_TINH.has(w));
@@ -52,10 +53,12 @@ function ThemAppCon({ con }: { con: string }) {
     const m = new Map<string, Ung>();
     for (const x of d.may) for (const a of x.ds) {
       const k = chuan(a.ten);
-      if (!k || a.trangThai === "he_thong" || m.has(k)) continue;
+      if (!k || laAppHeThong(a)) continue;
+      const co = m.get(k);
+      if (co) { co.phutDung = (co.phutDung ?? 0) + (a.phutDung ?? 0); continue; }
       const g = gy.get(k);
       m.set(k, { k, ten: a.ten, muc: a.muc, anh: a.icon, phu: [a.nhaPhatHanh, `trên ${x.ten}`].filter(Boolean).join(" · "), tinhGio: g ? g.tinhGio : !khongTinh(`${a.ten} ${a.muc}`),
-        ma: g?.ma });
+        ma: g?.ma, trinhDuyet: a.trinhDuyet, phutDung: a.phutDung });
     }
     for (const g of d.gy) {
       const k = chuan(g.ten);
@@ -67,7 +70,7 @@ function ThemAppCon({ con }: { con: string }) {
 
   // Lần đầu · bước App và màn này CÙNG bố cục (#508 mục 6): «App trên <máy>» + «Chưa xếp» (hai nút nhóm ngay dòng), chưa ghép máy ⇒ thẻ «Ghép máy» + gợi ý ＋
   const daXep = useMemo(() => new Set([...(d?.luat ?? []).map((l) => chuan(l.ten || l.muc)), ...(d?.trongDs ?? []).map(chuan), ...vuaThem]), [d, vuaThem]);
-  const goiYHien = useMemo(() => (d?.may.some((m) => m.ds.some((x) => x.trangThai !== "he_thong")) ? [] : (d?.gy ?? []).filter((g) => !daXep.has(chuan(g.ten))).slice(0, 5)), [d, daXep]);
+  const goiYHien = useMemo(() => (d?.may.some((m) => m.ds.some((x) => !laAppHeThong(x))) ? [] : (d?.gy ?? []).filter((g) => !daXep.has(chuan(g.ten))).slice(0, 5)), [d, daXep]);
   // #948: bấm đúp «Thêm» — dangChay (state) chỉ khoá nút ở lần vẽ sau, lần bấm thứ hai trong cùng khung vẫn lọt ⇒ khoá bằng ref ngay khi bấm
   // khoá theo từng app + nhóm (bấm nhanh app khác / sửa sang nhóm kia vẫn gửi được); nút «Thêm» đáy có khoá riêng
   const dangGui = useRef(new Set<string>());
@@ -92,9 +95,9 @@ function ThemAppCon({ con }: { con: string }) {
   }));
   if (!d) return <Man lui={{ chu: "", bam: ve }} tieu="Thêm app"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const q = chuan(tim);
-  // gõ ≥ 2 ký tự mới hiện kết quả: khớp đúng tên trước, rồi tên bắt đầu bằng chữ gõ, rồi tên chứa chữ gõ (app tương tự)
+  // gõ ≥ 2 ký tự mới hiện kết quả: khớp đúng tên trước, rồi tên bắt đầu bằng chữ gõ, rồi tên chứa chữ gõ (app tương tự); cùng mức ⇒ app bé dùng nhiều / phổ biến trước (#1065)
   const kq = q.length < 2 ? [] : tatCa.filter((u) => chuan(u.ten).includes(q) || chuan(u.muc).includes(q))
-    .sort((a, b) => Number(chuan(b.ten) === q) - Number(chuan(a.ten) === q) || Number(chuan(b.ten).startsWith(q)) - Number(chuan(a.ten).startsWith(q)) || a.ten.localeCompare(b.ten, "vi"))
+    .sort((a, b) => Number(chuan(b.ten) === q) - Number(chuan(a.ten) === q) || Number(chuan(b.ten).startsWith(q)) - Number(chuan(a.ten).startsWith(q)) || soThuTuThem(a, b))
     .slice(0, 20);
   const mt = (u: Ung): MucThem => ({ k: u.k, ten: u.ten, phu: u.phu, anh: u.anh, ic: icCuaApp(`${u.ten} ${u.muc}`), nhom: u.tinhGio ? "tinh_phut" : "khong_tinh_phut" });
   const luu = () => motLan("luu", () => lam(async () => {
@@ -113,7 +116,7 @@ function ThemAppCon({ con }: { con: string }) {
       <BaoLoi loi={loiLam} />
       {/* #1052: chưa chọn gì ⇒ nói đúng cách thêm (danh sách phía trên thêm ngay; gõ tên ⇒ chạm ＋ ở kết quả) */}
       <DongNhacThem chu={nhacThem(chon, "app", { go: tim.trim().length >= 2 ? tim : "", soKq: tim.trim().length >= 2 ? kq.length : 0,
-        dsSan: !tim.trim() && (goiYHien.length > 0 || d.may.some((m) => m.ds.some((a) => a.trangThai !== "he_thong" && !a.trinhDuyet && !daXep.has(chuan(a.ten))))) })} />
+        dsSan: !tim.trim() && (goiYHien.length > 0 || d.may.some((m) => m.ds.some((a) => !laAppHeThong(a) && !a.trinhDuyet && !daXep.has(chuan(a.ten))))) })} />
       <Nut thu chu={chuNutThem(chon, "app")} rong dangChay={dangChay} tat={!chon.size} bam={luu} />
     </>}>
       {tim.trim().length < 2 ? <>
