@@ -18,7 +18,7 @@ import * as la from "./luat-app.ts";
 import { tenApp, tenHienThi } from "./ten-app.ts";
 import * as am from "./app-may.ts";
 import { dungPhien } from "./phien.ts";
-import { dieuChinhTay, lichSu, tomTatVi } from "./vi.ts";
+import { dieuChinhTayKq, lichSu, tomTatVi } from "./vi.ts";
 import { thanhTich } from "./thanh-tich.ts";
 import { baoCaoTuan, homNay } from "./bao-cao.ts";
 import { thoiGianManHinh } from "./man-hinh.ts";
@@ -251,7 +251,7 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
         // #967: máy của Con đang mất mạng ⇒ lệnh chưa tới — app báo «Đã gửi — <máy> sẽ nhận khi có mạng»; lỗi đếm không làm hỏng lệnh đã áp
         const choMang = await mayChoMang(fam, { con: id }).catch(() => undefined);
         return json({ ok: true, ...(soMay === undefined ? {} : { soMay }), ...(choMang ? { choMang } : {}) }); }
-      if (sau === "diem" && post) return json({ soDu: await dieuChinhTay(fam, id, Number(b.delta), s(b.lyDo, 120), bm.id) });
+      if (sau === "diem" && post) return json(await dieuChinhTayKq(fam, id, Number(b.delta), s(b.lyDo, 120), bm.id));
       if (sau === "vi" && get) return json({ ...(await tomTatVi(id)), so: await boSoCon(id), lichSu: await lichSu(id) });
       if (sau === "bao-cao" && get) return json(await baoCaoTuan(fam, id, new Date(), new URL(req.url).searchParams.get("bay") === "1"));
       // 14/11: «<Con> đã dùng gì» hôm nay — app/trang + giờ bắt đầu + máy + Chơi/Học, bị chặn hôm nay (lib/hom-nay-dung.ts)

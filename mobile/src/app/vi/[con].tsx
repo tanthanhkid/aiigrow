@@ -2,7 +2,7 @@
 // thẻ lớn theo cách hiện sao chốt (lib/so-sao): chưa nợ ⇒ thẻ vàng «⭐ 30 sao = 30 phút chơi»; đang nợ ⇒ thẻ cảnh báo «−20 sao · Đang nợ Ba Mẹ 20 sao ·
 // Sao nhiệm vụ trả nợ trước · Tuần này: vay 45 · đã trả 25 sao» (còn sao vay chưa tiêu ⇒ «còn N sao = N phút chơi»). Dải «1 sao = 1 phút chơi app
 // «Tính phút». Hết sao thì con xin Ba Mẹ cho vay.» Quà: #970 chỉ một hàng dẫn về tab Việc & quà (chỗ chính phát quà / trao quà). «Sao vào, sao ra, vay và trả»: cho vay «vay 15»,
-// chơi «Chơi YouTube 20 phút −20 sao», sao kiếm đã trả nợ gộp một dòng «Trả nợ 10 sao · Tự xếp cặp +10 sao». Giữ «± Điều chỉnh» tay (chỉ Ba Mẹ).
+// chơi «Chơi YouTube 20 phút −20 sao», sao kiếm đã trả nợ gộp một dòng «Tự xếp cặp · 10 sao dùng để trả nợ, còn nợ 10 +10 sao» (#1055). Giữ «± Điều chỉnh» tay (chỉ Ba Mẹ).
 // Máy chủ cũ (chưa có vi-sao) ⇒ dự phòng con/:id/vi.
 import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
@@ -14,6 +14,7 @@ import { OLomIcon } from "@/lib/ui-viec";
 import { HangViec, quyenToi, TieuMuc, type ChoDuyetMoi } from "@/lib/hang-ngay";
 import { docSoNguyen, loiSoTrongKhoang, soCoDauGo } from "@/lib/so-nguyen";
 import { BangChoVay, cauNo, kieuSao, MAU_NO, saoTu, soChinh, soVN, thamSoXongVay, type SaoCon } from "@/lib/so-sao";
+import { cauDieuChinh, cauTraNo, ghepTraNo } from "@/lib/tra-no";
 import type { TenIcon } from "@/lib/ui";
 
 type Vi = { soDu: number; sao?: number; lichSu: Diem[] };
@@ -24,27 +25,25 @@ type ViSaoT = SaoCon & { ten: string; bayNgay?: { saoKiem: number; saoVay: numbe
 /** Một dòng lịch sử đã gộp để vẽ. */
 type Hang = { key: string; ic: TenIcon; tieu: string; phu: string; nhan: string; loai: "diem" | "xam" | "canh" };
 const boNv = (t: string) => t.replace(/^Nhiệm vụ\s+/, "");
-/** Dòng ví → hàng: kiếm + trả nợ cùng lúc (cùng giây) ⇒ «Trả nợ 10 sao · <việc>» «+10 sao»; vay «vay 15»; chơi «−20 sao». */
-function hangVi(ds: DongVi[]): Hang[] {
-  const traNo = ds.filter((x) => x.kieu === "tra_no" && x.delta < 0);
-  const daGop = new Set<string>();
+/** Dòng ví → hàng: khoản cộng đã trả nợ (cùng giao dịch) gộp một dòng — #1055 nói rõ phần trả nợ theo nợ / sao ngay sau lần cộng:
+ *  «Thưởng ngoan» · «10 sao dùng để trả nợ, còn nợ 10 · Hôm nay · 09:12» «+10 sao» (cộng vượt nợ ⇒ «Trả hết nợ 20 sao, còn 5 sao»);
+ *  vay «vay 15»; chơi «−20 sao». `noNay` / `saoNay` = nợ / sao hiện tại (thẻ trên cùng). */
+function hangVi(ds: DongVi[], noNay: number, saoNay: number): Hang[] {
+  const { cong, traDaGhep } = ghepTraNo(ds, noNay, saoNay);
   const out: Hang[] = [];
   for (const x of ds) {
     const khi = `${ngay(x.luc)} · ${gioNgayTrong(x.luc)}`;   // #658: ngày chỉ hiện một lần
     if (x.kieu === "tra_no") {
-      if (daGop.has(x.id)) continue;
+      if (traDaGhep.has(x.id)) continue;
       // trả nợ không có dòng kiếm đi kèm (hoàn tác duyệt ⇒ +N) — giữ dòng riêng
       out.push({ key: x.id, ic: "sao", tieu: x.lyDo, phu: khi, nhan: `${x.delta > 0 ? "nợ +" : "trả "}${Math.abs(x.delta)}`, loai: "canh" });
       continue;
     }
-    if (x.kieu === "kiem") {
-      const t = traNo.find((r) => !daGop.has(r.id) && Math.abs(new Date(r.luc).getTime() - new Date(x.luc).getTime()) < 2000);
-      if (t) {
-        daGop.add(t.id);
-        out.push({ key: x.id, ic: x.nguoi ? "mu" : "may_tinh", tieu: `Trả nợ ${-t.delta} sao · ${boNv(x.lyDo)}`, phu: `${khi}${x.tenNguoi ? ` · ${x.tenNguoi} duyệt` : ""}`,
-          nhan: `+${x.delta} sao`, loai: "diem" });
-        continue;
-      }
+    const tra = cong.get(x.id);
+    if (tra) {
+      out.push({ key: x.id, ic: x.nguoi ? "mu" : "may_tinh", tieu: boNv(x.lyDo), phu: `${tra.cau} · ${khi}${x.tenNguoi ? ` · ${x.tenNguoi}${x.loai === "nhiem_vu" ? " duyệt" : ""}` : ""}`,
+        nhan: `+${soVN(x.delta)} sao`, loai: "diem" });
+      continue;
     }
     if (x.kieu === "vay") { out.push({ key: x.id, ic: "sao", tieu: `Ba Mẹ cho vay ${soVN(x.delta)} sao`, phu: `${khi}${x.tenNguoi ? ` · ${x.tenNguoi}` : ""}`, nhan: `vay ${soVN(x.delta)}`, loai: "canh" }); continue; }
     if (x.kieu === "hoan_vay") { out.push({ key: x.id, ic: "sao", tieu: "Hoàn tác cho vay", phu: `${khi}${x.tenNguoi ? ` · ${x.tenNguoi}` : ""}`, nhan: `${soVN(x.delta)} sao`, loai: "xam" }); continue; }
@@ -90,16 +89,18 @@ export default function ViSao() {
   const s = d.s, sao = s.sao, k = kieuSao(s), no = cauNo(s);
   const kiem = d.bayNgay?.saoKiem ?? d.lich.filter((x) => x.kieu === "kiem" && x.loai !== "tay" && x.loai !== "tang" && d.bay - new Date(x.luc).getTime() < 7 * 86_400_000).reduce((a, x) => a + x.delta, 0);
   const mauThe = k === "thuong" ? M.diemInk : MAU_NO.chu;
-  const hang = hangVi(d.lich).slice(0, 40);
+  const hang = hangVi(d.lich, s.no, sao).slice(0, 40);
   const soDc = docSoNguyen(so) ?? 0, soHop = soDc >= 1 && soDc <= 9999, viec = dau > 0 ? "cộng" : "trừ";
   // ô số sai (0, âm, lẻ, quá trần) đã có dòng đỏ tại ô ⇒ dòng này chỉ nói phần còn thiếu (ô trống / lý do), không nhắc hai lần
   const soTrong = !soHop && !loiSoTrongKhoang(so, 9999);
   const thieuDc = soTrong && !lyDo.trim() ? `Nhập số sao (từ 1 đến 9.999) và lý do để ${viec} sao`
     : soTrong ? `Số sao cần từ 1 đến 9.999 để ${viec}` : !lyDo.trim() ? `Nhập lý do để ${viec} sao` : !soHop ? `Sửa số sao để ${viec}` : null;
   const luu = () => lam(async () => {
-    await bm.goi(`con/${con}/diem`, { delta: dau * (docSoNguyen(so) ?? 0), lyDo });
+    const n = docSoNguyen(so) ?? 0;
+    // #1055: máy chủ trả phần trả nợ (traNo) + nợ còn lại (no) ⇒ toast nói rõ, không để Ba Mẹ tưởng cộng mà số dư đứng yên là lỗi
+    const kq = await bm.goi<{ soDu: number; sao?: number; traNo?: number; no?: number }>(`con/${con}/diem`, { delta: dau * n, lyDo });
     setMo(false);
-    bao(`Đã ${dau > 0 ? "cộng" : "trừ"} ${so} sao cho ${d.ten}`);
+    bao(cauDieuChinh(dau, n, d.ten, kq));
     setLyDo("");
     await tai();
   });
@@ -155,7 +156,8 @@ export default function ViSao() {
 
       <BangChoVay mo={vayTang !== null} dong={() => setVayTang(null)} con={con} ten={d.ten} choTang={d.baMe} tabDau={vayTang ?? "vay"}
         xong={(k) => { tai(); router.push({ pathname: "/yeu-cau/xong", params: thamSoXongVay({ ...k, ten: d.ten, con }) } as never); }}
-        tangXong={(k) => { bao(`Đã tặng ${d.ten} ${soVN(k.soSao)} sao${k.traNo > 0 ? ` · ${soVN(k.traNo)} sao trả nợ trước` : ""}`); tai(); }} />
+        tangXong={(k) => { const tra = k.no === undefined ? (k.traNo > 0 ? `${soVN(k.traNo)} sao trả nợ trước` : null) : cauTraNo(k);   // #1055: cùng câu với «± Điều chỉnh»
+          bao(`Đã tặng ${d.ten} ${soVN(k.soSao)} sao${tra ? ` · ${tra}` : ""}`); tai(); }} />
       {/* #964: dòng lỗi máy chủ («chỉ còn N sao — trừ tối đa N sao») mất ngay khi Ba Mẹ sửa số / đổi Cộng-Trừ / đóng bảng */}
       <BangTruot mo={mo} dong={() => { setLoi(null); setMo(false); }} tieu={`Điều chỉnh sao của ${d.ten}`}>
         <ChonMot ds={[{ gia: 1 as const, chu: "Cộng sao" }, { gia: -1 as const, chu: "Trừ sao" }]} gia={dau} doi={(v) => { setLoi(null); setDau(v); }} />
