@@ -13,6 +13,7 @@ import { MucTieu, OIcon, veHoac } from "@/lib/ui-bm3";
 import { BONG, KHOI } from "@/lib/clay";
 import { ChuCaiCon } from "@/lib/ui-viec";
 import { DsBang } from "@/lib/ca-nha-ui";
+import { MUA_QUA_BAT } from "@/lib/mua-qua";
 import { Avt, BangTruot, BaoLoi, baoKhiVe, cauLoi, ChoTai, Chu, Dong, F, M, Man, Nhom, Nut, ONhap, TickDong, tien, useLam, useTai } from "@/lib/ui";
 
 export default function TaiKhoan() {
@@ -146,7 +147,7 @@ export default function TaiKhoan() {
               {laChu ? (
                 <>
                   <TickDong trang="x" chu={`Hồ sơ ${soCon ? `${soCon} con` : "các con"}, nhiệm vụ, ảnh bằng chứng, sao, quà và luật`} />
-                  {d.g.quyVoucher > 0 ? <TickDong trang="x" chu={`Quỹ phiếu quà AiiCafe còn ${tien(d.g.quyVoucher)} và các phiếu chưa dùng`} phu="Muốn hoàn tiền thì chat với AiiLab TRƯỚC khi xoá" /> : null}
+                  {MUA_QUA_BAT && d.g.quyVoucher > 0 ? <TickDong trang="x" chu={`Quỹ phiếu quà AiiCafe còn ${tien(d.g.quyVoucher)} và các phiếu chưa dùng`} phu="Muốn hoàn tiền thì chat với AiiLab TRƯỚC khi xoá" /> : null}
                   <TickDong trang="x" chu="Mất tin nhắn và thông báo cũ" />
                   <Chu mau={M.chu2}>Nhật ký giao dịch cũ (nếu có) được AiiLab giữ tối đa 90 ngày để xử lý khiếu nại, sau đó xoá hẳn.</Chu>
                 </>

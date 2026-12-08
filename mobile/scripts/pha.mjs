@@ -774,10 +774,9 @@ if (process.argv.includes("--giao-dien")) {
       await go("Tên gọi ở nhà", "Bảo Anh"); await go("Đặt PIN 4 số", "25"); } }),
     M("bm-ob-con (bảng năm sinh · them-hjjdppuw)", "/thiet-lap/ten-con", "Chọn 20", { truoc: async () => { await diTl("/thiet-lap/ten-con")(); await doi("Tên gọi ở nhà");
       await nhanChuot(await viTriYen(`() => document.querySelector('[aria-label^="Chọn năm sinh của con"]')`)); } }),
-    M("bm-ob-qua (them-s416tfdj)", "/thiet-lap/qua", "Đang có: 0", { truoc: diTl("/thiet-lap/qua") }),
-    M("bm-ob-qua (Quà nhà · them-u60j9p7w)", "/thiet-lap/qua", "Thêm quà nhà", { truoc: async () => { await diTl("/thiet-lap/qua")(); await doi("Đang có: 0");
-      await nhanChuot(await viTriYen(`() => [...document.querySelectorAll('[role="tab"]')].find((e) => e.innerText.trim() === "Quà nhà")`)); } }),
-    M("bm-ob-qua-mua (them-hn2754ce)", "/thiet-lap/qua-mua?ma=cafe50", "Số lượng", { truoc: diTl("/thiet-lap/qua-mua?ma=cafe50") }),
+    // #1047: tắt mua quà ⇒ bước Quà không tab, chỉ Quà nhà; /thiet-lap/qua-mua mở thẳng ⇒ về bước Quà
+    M("bm-ob-qua (them-s416tfdj · #1047 chỉ quà nhà)", "/thiet-lap/qua", "Thêm quà nhà", { truoc: diTl("/thiet-lap/qua") }),
+    M("bm-ob-qua-mua (#1047 tắt ⇒ về bước Quà)", "/thiet-lap/qua-mua?ma=cafe50", "Thêm quà nhà", { truoc: diTl("/thiet-lap/qua-mua?ma=cafe50") }),
     M("bm-ob-gio", "/thiet-lap/gio", "Quà khởi đầu cho con", { truoc: diTl("/thiet-lap/gio") }),
     M("bm-ob-app (máy đã ghép · app từ máy · #508)", "/thiet-lap/app", "Chưa xếp ·", { truoc: diTl("/thiet-lap/app") }),
     M("bm-ob-app (chưa ghép máy · #508)", "/thiet-lap/app", "Ghép máy để thấy app trên máy Bảo Anh", { kb: { "GET con/c1": { ...conCt("c1", KEN), may: [] } }, truoc: diTl("/thiet-lap/app") }),
@@ -893,9 +892,7 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-ho-so-xoa (bảng hỏi lại · #965)", "/ho-so/c1/xoa", "Xoá hẳn hồ sơ", { truoc: async () => { await di("/ho-so/c1/xoa"); await doi("Giữ lại"); await bamXoaHs(); } }),
     M("bm-ho-so-xoa (bé cuối còn máy)", "/ho-so/c1/xoa", "Xem các máy", { kb: XOA_CON_MAY, truoc: async () => { await di("/ho-so/c1/xoa"); await doi("Giữ lại"); await bamXoaHs(); await doi("Xoá hẳn hồ sơ"); await bam("Xoá hẳn"); } }),
     M("bm-ho-so-xoa (đã xoá · máy dùng chung)", "/ho-so/c1/xoa", "thành máy dùng chung — gắn", { truoc: async () => { await di("/ho-so/c1/xoa"); await doi("Giữ lại"); await bamXoaHs(); await doi("Xoá hẳn hồ sơ"); await bam("Xoá hẳn"); } }),
-    M("bm-qua-mua (trao luôn)", "/vi/qua-mua?ma=lego&con=c1", "Trao luôn cho", { kb: QUA_KHO }),
-    M("bm-qua-mua (voucher bấm trao luôn ⇒ cần thanh toán)", "/vi/qua-mua?ma=aiicafe_20k&con=c1", "phần này sắp có", { kb: QUA_KHO,
-      truoc: async () => { await di("/vi/qua-mua?ma=aiicafe_20k&con=c1"); await doi("Trao luôn cho"); await nhanChuot(await viTriYen(`() => [...document.querySelectorAll("div,span")].filter((e) => !e.children.length && e.innerText?.trim().startsWith("Trao luôn cho ") && e.getBoundingClientRect().width > 0).pop()`)); } }),
+    M("bm-qua-mua (#1047 tắt ⇒ Quà của <Con>)", "/vi/qua-mua?ma=aiicafe_20k&con=c1", "Quà Ba Mẹ đã điền", { kb: QUA_KHO }),
     M("admin-ho-tro", "/admin-ho-tro", "Đang chờ"),
     M("admin-ho-tro (của tôi)", "/admin-ho-tro", "AiiGrow đã cộng giúp", { truoc: async () => { await di("/admin-ho-tro"); await doi("Của tôi"); await bam("Của tôi"); } }),
     M("bm-ho-so-con", "/ho-so/c1", "Cài đặt của"),
@@ -951,17 +948,15 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-duyet-loat (trống · oypre8gc)", "/duyet?con=c1", "Duyệt hết rồi!", { kb: { "GET cho-duyet": { ...coBan["GET cho-duyet"], nhiemVu: [] }, "GET con/c1": { ...coBan["GET con/c1"] } } }),
     M("bm-vi", "/vi/c1", "Tuần này: vay"),
     M("bm-vi (điều chỉnh)", "/vi/c1", "Điều chỉnh sao của", { truoc: async () => { await di("/vi/c1"); await doi("± Điều chỉnh"); await bam("± Điều chỉnh"); } }),
-    M("bm-qua", "/vi/qua", "AiiCafe 20k"),
+    M("bm-qua", "/vi/qua", "Quà Ba Mẹ đã điền"),
     M("bm-qua (chưa có quà)", "/vi/qua", "quà", { kb: { "GET qua": { ds: [] } } }),
     M("bm-qua-sua", "/vi/qua-sua?id=q2", "Đi xem phim cuối tuần"),
-    M("bm-quy", "/quy", "AiiCafe 20k"),
+    M("bm-quy", "/quy", "Quà Ba Mẹ đã điền"),
     // #325 bm-sao-qua (bàn 17/11): đúng CA của từng màn bàn
-    M("bm-qua (xin vay đổi quà · 473f52w6)", "/vi/qua?con=c1", "Quà nhà", { kb: { ...SO_SAO, "GET cho-duyet": { ...coBan["GET cho-duyet"], yeuCau: [{ ...YC_VAY, phut: 50, muc_dich: "qua", gia_tri: "q1" }] } } }),
+    M("bm-qua (xin vay đổi quà · 473f52w6)", "/vi/qua?con=c1", "Quà Ba Mẹ đã điền", { kb: { ...SO_SAO, "GET cho-duyet": { ...coBan["GET cho-duyet"], yeuCau: [{ ...YC_VAY, phut: 50, muc_dich: "qua", gia_tri: "q1" }] } } }),
     M("bm-qua (Ba Mẹ tự điền · f0fnp733)", "/vi/qua?con=c1&tab=nha", "Quà Ba Mẹ đã điền"),
-    M("bm-qua (Lego hết · #502)", "/vi/qua?con=c1", "Mua thêm", { kb: { ...QUA_KHO, "GET qua/thu-vien": { nhom: coBan["GET qua/thu-vien"].nhom.map((n) => ({ ...n, ds: n.ds.map((x) => (x.ma === "lego" ? { ...x, daCo: true, dem: true, dangCo: 0, het: true }
-      : x.ma === "aiicafe_20k" ? { ...x, daCo: true, dem: true, dangCo: 2, het: false } : x)) })) } } }),
+    M("bm-qua (Lego cũ ở Quà nhà · #1047)", "/vi/qua?con=c1", "Bộ Lego", { kb: QUA_KHO }),
     M("bm-qua-thu-vien (dlul0jlr)", "/vi/qua-thu-vien?con=c1", "Tự đặt quà nhà"),
-    M("bm-qua-mua (đã mua · sp8ijd1b)", "/vi/qua-mua?ma=aiicafe_20k&con=c1", "Cách dùng", { kb: { ...QUA_KHO, "GET con/c1/vi": { ...coBan["GET con/c1/vi"], sao: 30, soDu: 30 } } }),
     M("bm-qua-sua (bảng xoá · t49meex8)", "/vi/qua-sua?id=q2", "Giữ lại", { truoc: async () => { await di("/vi/qua-sua?id=q2"); await doi("Xoá quà này"); await bam("Xoá quà này"); } }),
     M("bm-trao-qua (5otw85h4)", "/diem-qua", "Từ chối & hoàn sao", { kb: { ...SO_SAO, "GET cho-duyet": { ...coBan["GET cho-duyet"],
       phieu: [{ id: "ph2", child_id: "c1", ten: "Chọn món bữa tối", loai: "dac_quyen", diem: 50, ten_con: KEN, created_at: luc(30) }] } },
@@ -2761,18 +2756,13 @@ await kichBan("Xoá hồ sơ Con: 409 con_may / con_thiet_bi_mang ⇒ câu dễ 
   xet(await doi("Nhắn AiiGrow"), "có lối «Nhắn AiiGrow»");
 });
 
-await kichBan("Quà Ba Mẹ mua: «Trao luôn cho <Con>» ⇒ qua/q4/trao-luon {con}; voucher AiiCafe ⇒ máy chủ 409, màn nói rõ cần thanh toán", async () => {
+await kichBan("#1047 tắt mua quà: /vi/qua-mua mở thẳng ⇒ về «Quà của <Con>» tab Ba Mẹ tự điền, không còn nút mua / trao luôn voucher", async () => {
   kb = { ...kb, ...QUA_KHO };
-  await di("/vi/qua-mua?ma=lego&con=c1");
-  const TEN_NGAN = KEN.trim().split(/\s+/).slice(-2).join(" ");     // màn dùng tên gọi ngắn (tenGoi) như bàn
-  xet(await doi(`Trao luôn cho ${TEN_NGAN}`), "nút «Trao luôn cho <Con>»");
-  nhatKy.length = 0;
-  await bam(`Trao luôn cho ${TEN_NGAN}`);
-  xet(await choGoi((x) => x.d === "qua/q4/trao-luon" && x.m === "POST" && x.body?.con === "c1"), "gửi trao luôn đúng quà + Con");
   await di("/vi/qua-mua?ma=aiicafe_20k&con=c1");
-  xet(await doi(`Trao luôn cho ${TEN_NGAN}`), "voucher cũng có nút «Trao luôn» (bàn sp8ijd1b)");
-  await bam(`Trao luôn cho ${TEN_NGAN}`);
-  xet(await doi("phần này sắp có"), "voucher ⇒ máy chủ chặn, câu cần thanh toán");
+  xet(await doi("Quà Ba Mẹ đã điền"), "về tab Ba Mẹ tự điền");
+  const c = await chu();
+  xet(!c.includes("Trao luôn cho") && !c.includes("Cách dùng") && !/AiiCafe/.test(c), "không còn màn chi tiết mua / voucher AiiCafe");
+  xet(c.includes("Bộ Lego"), "Lego cũ trong kho ở Quà nhà");
 });
 
 await kichBan("Hộp thư hỗ trợ (admin): ?loc=cho ⇒ «4 chờ», «Gấp 2» + «Chờ 42′», người gửi; tab «Của tôi» ⇒ ?loc=cua_toi", async () => {
@@ -3109,29 +3099,16 @@ await kichBan("#1048 Web Ba Mẹ: thêm việc xong về thẳng Việc & quà c
   xet(mui === "ok", `«›» của ô việc luôn hiện, không bị cắt (${mui})`);
 });
 
-await kichBan("#502 Thêm quà (Hằng ngày): Ba Mẹ mua có +/− «Đang có: N», Hết ⇒ Mua thêm; gửi soLuong", async () => {
-  const tv = coBan["GET qua/thu-vien"].nhom.map((n) => ({ ...n, ds: n.ds.map((x) => (x.ma === "aiicafe_20k" ? { ...x, daCo: true, dem: true, dangCo: 1, het: false }
-    : x.ma === "lego" ? { ...x, daCo: true, dem: true, dangCo: 0, het: true } : x)) }));
-  kb = { ...kb, "GET qua/thu-vien": { nhom: tv } };
+await kichBan("#1047 tắt mua quà: Thêm quà không còn nhóm / tab «Ba Mẹ mua»; Quà của con không tab, không voucher, không quỹ phiếu", async () => {
+  kb = { ...kb, ...QUA_KHO, "GET gia-dinh": { ...coBan["GET gia-dinh"], quyVoucher: 50000 } };
   await di("/vi/qua-thu-vien?con=c1");
-  xet(await doi("Đang có: 1"), "AiiCafe 20k «Đang có: 1»");
-  xet(await doi("Mua thêm"), "Lego hết ⇒ «Hết» + «Mua thêm»");
-  await bamChon('[aria-label="Thêm 1 AiiCafe 20k"]');
-  xet(await doi("Đang có: 2"), "＋ ⇒ Đang có: 2");
-  await bam("Mua thêm");
-  xet(await doi("Đang có: 1"), "Mua thêm ⇒ Lego còn 1");
-  await bam("Thêm 2 quà cho " + KEN);
-  xet(await choGoi((x) => x.d === "qua/thu-vien" && x.m === "POST" && x.body?.soLuong?.aiicafe_20k === 2 && x.body?.soLuong?.lego === 1), "gửi soLuong {aiicafe_20k: 2, lego: 1}");
-});
-
-await kichBan("#502 Quà của con (Ba Mẹ): món hết ghi «Hết» + «Mua thêm» ⇒ qua/q4/mua-them", async () => {
-  const tv = coBan["GET qua/thu-vien"].nhom.map((n) => ({ ...n, ds: n.ds.map((x) => (x.ma === "lego" ? { ...x, daCo: true, dem: true, dangCo: 0, het: true } : x)) }));
-  kb = { ...kb, ...QUA_KHO, "GET qua/thu-vien": { nhom: tv } };
+  xet(await doi("Chọn món bữa tối"), "còn quà nhà");
+  let c = await chu();
+  xet(!c.includes("Ba Mẹ mua") && !c.includes("AiiCafe") && !c.includes("Workshop AiiLab") && !c.includes("Sách AiiLab"), "không còn nhóm Ba Mẹ mua (voucher / sách / workshop)");
   await di("/vi/qua?con=c1");
-  xet(await doi("Bộ Lego"), "có Bộ Lego ở tab Ba Mẹ mua");
-  xet(await doi("Mua thêm"), "hết ⇒ «Mua thêm»");
-  await bamChon('[aria-label="Mua thêm Bộ Lego"]');
-  xet(await choGoi((x) => x.d === "qua/q4/mua-them" && x.m === "POST"), "Mua thêm ⇒ qua/q4/mua-them");
+  xet(await doi("Quà Ba Mẹ đã điền"), "chỉ phần Ba Mẹ tự điền");
+  c = await chu();
+  xet(!c.includes("Ba Mẹ mua") && !c.includes("Tất cả") && !c.includes("Quỹ phiếu quà") && !c.includes("AiiCafe"), "không tab, không voucher, không dòng quỹ phiếu");
 });
 
 await kichBan("Sổ sao · Cho vay khi đang nợ > 200: dải nhắc, vẫn cho vay được", async () => {

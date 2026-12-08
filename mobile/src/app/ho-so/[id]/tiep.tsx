@@ -7,6 +7,7 @@ import { Pressable, View } from "react-native";
 import { bm, type ConChiTiet } from "@/lib/api";
 import { tenGoi } from "@/lib/hang-ngay";
 import { OLomIcon } from "@/lib/ui-viec";
+import { MUA_QUA_BAT } from "@/lib/mua-qua";
 import { BONG, KHOI } from "@/lib/clay";
 import { ChoTai, Chu, Icon, M, Man, Nut, Rob, useHoanTac, useTai, type TenIcon } from "@/lib/ui";
 
@@ -19,7 +20,7 @@ export default function BuocTiep() {
   const ten = tenGoi(d.ten);
   const buoc: [TenIcon, string, string, string][] = [
     ["lich", `Một ngày của ${ten}`, "Học · Vận động · Giúp Ba Mẹ", `/giao-nv?con=${id}&ve=1`],   // #1048: thêm việc xong quay lại danh sách bước
-    ["qua", `Quà của ${ten}`, "Voucher hoặc Ba Mẹ tự điền", `/vi/qua?con=${id}`],
+    ["qua", `Quà của ${ten}`, MUA_QUA_BAT ? "Voucher hoặc Ba Mẹ tự điền" : "Ba Mẹ tự điền", `/vi/qua?con=${id}`],
     // 15/11 (#264): bước «Chơi bằng sao» — màn bm2-gio đã bỏ ⇒ mở Ví sao của con (1 sao = 1 phút, sao khởi đầu đã tặng lúc tạo hồ sơ)
     ["sao", "Chơi bằng sao", "1 sao = 1 phút chơi · sao khởi đầu", `/vi/${id}`],
     ["khien", `App & web cho ${ten}`, "Mở hết hoặc Theo danh sách", `/app-web?con=${id}`],

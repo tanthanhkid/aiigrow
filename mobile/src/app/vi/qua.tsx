@@ -20,6 +20,7 @@ import { BONG, KHOI } from "@/lib/clay";
 import { ChonSao } from "@/lib/chon-sao";
 import { useSaoTu } from "@/lib/sao-tu-nhap";
 import { quaNha } from "@/lib/qua-nhom";
+import { MUA_QUA_BAT } from "@/lib/mua-qua";
 
 const TIEU = "Quà con đổi bằng sao";
 const GOI_Y = ["Đi ăn kem", "Xem phim", "Chọn món tối", "Đi công viên", "Đồ chơi nhỏ"];
@@ -50,10 +51,11 @@ function QuaCon({ c, coCon, dsCon, baMe, quyVoucher, doiCon, tabDau }: { c: Con 
   const q = useTai(async () => {
     const [qua, tv] = await Promise.all([bm.goi<{ ds: QuaS3[] }>(`qua${thamCon}`), bm.goi<{ nhom: NhomThuVien[] }>(`qua/thu-vien${thamCon}`)]);
     // #502: «Ba Mẹ mua» = mọi mẫu nhóm ba_me_mua (voucher, sách, Lego…) — mỗi món có «Đang có: N» / «Hết» + «Mua thêm»
-    return { qua: qua.ds, voucher: tv.nhom.filter((x) => x.ma === "ba_me_mua").flatMap((x) => x.ds) };
+    // #1047: tắt mua quà ⇒ không nhóm «Ba Mẹ mua» (Lego cũ trong kho rơi về Quà nhà)
+    return { qua: qua.ds, voucher: MUA_QUA_BAT ? tv.nhom.filter((x) => x.ma === "ba_me_mua").flatMap((x) => x.ds) : [] };
   });
   const { noi, bao } = useHoanTac();
-  const [tab, setTab] = useState<"tat" | "voucher" | "nha">(tabDau === "nha" ? "nha" : "tat");
+  const [tab, setTab] = useState<"tat" | "voucher" | "nha">(tabDau === "nha" || !MUA_QUA_BAT ? "nha" : "tat");
   const [ten, setTen] = useState("");
   const [sao, setSao] = useState(100);
   const st = useSaoTu(1000);
@@ -86,7 +88,8 @@ function QuaCon({ c, coCon, dsCon, baMe, quyVoucher, doiCon, tabDau }: { c: Con 
   return (
     <Man lui={{ chu: "", bam: ve }} tieu={tieu} tai={q.tai} noi={noi} day={<Nut chu="Về Việc & quà" rong bam={() => router.replace("/diem-qua" as never)} />}>
       {/* #492 Bàn them-473f52w6: tab «Tất cả / Ba Mẹ mua / Quà nhà»; bỏ hàng chọn bé và thẻ xin vay (lời xin chỉ hiện ở Trang chủ + Thông báo) */}
-      <ChonMot ds={[{ gia: "tat" as const, chu: "Tất cả" }, { gia: "voucher" as const, chu: "Ba Mẹ mua" }, { gia: "nha" as const, chu: "Quà nhà" }]} gia={tab} doi={setTab} />
+      {/* #1047: tắt mua quà ⇒ không tab, chỉ phần Ba Mẹ tự điền */}
+      {MUA_QUA_BAT ? <ChonMot ds={[{ gia: "tat" as const, chu: "Tất cả" }, { gia: "voucher" as const, chu: "Ba Mẹ mua" }, { gia: "nha" as const, chu: "Quà nhà" }]} gia={tab} doi={setTab} /> : null}
       {/* lỗi «Mua thêm» (useLam chung của màn) — luôn thấy, không nằm trong khung Thêm quà */}
       <BaoLoi loi={loiLam} />
 
@@ -173,7 +176,7 @@ function QuaCon({ c, coCon, dsCon, baMe, quyVoucher, doiCon, tabDau }: { c: Con 
           {baMe ? <Nut chu="Xem quà gợi ý" loai="vien" rong bam={() => router.push({ pathname: "/vi/qua-thu-vien", params: conId ? { con: conId } : {} })} /> : null}
         </>
       )}
-      {quyVoucher > 0 ? (
+      {MUA_QUA_BAT && quyVoucher > 0 ? (
         // quỹ phiếu AiiCafe nạp trước 06/11 vẫn dùng ở quầy (KE-HOACH 0511 câu mở 3) — báo số dư + chỗ hỏi nạp / hoàn
         <Nhom><Dong dau tieu={`Quỹ phiếu quà AiiCafe còn ${tien(quyVoucher)}`} phu="Dùng ở quầy AiiCafe · cần nạp hay hoàn thì nhắn AiiGrow" trai={<Icon3D ten="coc" co={32} />}
           bam={() => router.push("/ho-tro")} /></Nhom>

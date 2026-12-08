@@ -15,6 +15,7 @@ import { Icon3D, tien } from "@/lib/ui";
 import { ChoD, ChuD, DongD, ManD, MatMangD, NutD, PillD, TamTruot, TheD, ThanhD } from "@/lib/ui-diu";
 import { ngayCua, useTaiTre } from "@/lib/ui-tre";
 import { NO } from "@/lib/man-con";
+import { MUA_QUA_BAT } from "@/lib/mua-qua";
 
 type VoucherCon = ViQua["voucher"][number] & { qr?: string | null; conNgay?: number; ten?: string | null };
 type ThanhTichNgan = { huyHieu: { dat: boolean }[] };
@@ -33,7 +34,8 @@ export default function ViQuaTre() {
   const mau = am ? NO.chu : D.saoInk;
   const giu = d.ch.saoGiu ?? 0;
   const gan = quaGanNhat(d.ch.qua.filter((x) => x.loai !== "phut"), Math.max(0, sao));
-  const vouchers = (d.vi.voucher as VoucherCon[]).filter((v) => v.trang_thai === "da_phat_hanh");
+  // #1047: tắt mua quà ⇒ «Quà của con» không còn voucher AiiCafe / sách / workshop
+  const vouchers = MUA_QUA_BAT ? (d.vi.voucher as VoucherCon[]).filter((v) => v.trang_thai === "da_phat_hanh") : [];
   const daTrao = d.vi.daTrao ?? [];
   const coHH = d.tt.huyHieu.filter((h) => h.dat).length;
   return (

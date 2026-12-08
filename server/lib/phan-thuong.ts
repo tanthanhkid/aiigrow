@@ -12,6 +12,7 @@ import { ghiDiem, khoaCon, noCua, saoKhaDung, soDu } from "./vi.ts";
 import { ghiSuKien } from "./nhat-ky.ts";
 import { choVay } from "./so-sao.ts";
 import { boSoCon } from "./bo-so.ts";
+import { anViTatMua } from "./mua-qua.ts";
 
 // TỪ 05/11 (thiết kế chốt L10): quà đổi bằng sao ⇒ «Đã gửi Ba Mẹ» (phiếu giu = chờ trao) ⇒ Ba Mẹ bấm «Đã trao» (da_trao). Quà «Thêm N phút
 // chơi» (loai phut) trao xong ⇒ N phút cộng vào QUỸ hôm nay (lib/quy-gio.ts). Phiếu AiiCafe + quỹ: NGỪNG PHÁT — API Ba Mẹ / Con không tạo,
@@ -91,7 +92,7 @@ export async function cuaHang(con: string, o: { anVoucher?: boolean } = {}, now 
   // 06/11: quà «Áp cho» Con khác thì không hiện (ap_cho null = mọi Con)
   const ds = (await q<Qua & { phut: number | null }>(`select * from rewards where family_id = $1 and bat and (ton_kho is null or ton_kho > 0)
       and (ap_cho is null or ap_cho ? $2) order by diem`, [c.family_id, con]))
-    .filter((x) => !(o.anVoucher && x.loai === "voucher"));
+    .filter((x) => !(o.anVoucher && x.loai === "voucher") && !anViTatMua(x));   // #1047: tắt mua quà ⇒ Con không thấy voucher
   // phiếu đang chờ Ba Mẹ trao của từng quà — «Đã đổi hôm qua · chờ Ba Mẹ trao»
   const cho = await q<{ reward_id: string; created_at: Date }>(`select reward_id, max(created_at) as created_at from redemptions
     where child_id = $1 and trang_thai = 'giu' and reward_id is not null group by reward_id`, [con]);
@@ -113,7 +114,7 @@ export async function doiQua(con: string, quaId: string, now = new Date(), o: { 
     const fam = await khoaCon(t, con);
     const x = (await t<Qua & { phut: number | null }>(`select * from rewards where id = $1 and family_id = $2 and bat for update`, [quaId, fam]))[0];
     if (!x || (x.ap_cho && !x.ap_cho.includes(con))) throw new LoiNghiepVu("khong_thay", "Không thấy phần thưởng", 404);
-    if (o.ngungVoucher && x.loai === "voucher") throw new LoiNghiepVu("voucher_ngung", "Phiếu quà AiiCafe đã ngừng — con chọn quà khác nhé", 409);
+    if ((o.ngungVoucher && x.loai === "voucher") || anViTatMua(x)) throw new LoiNghiepVu("voucher_ngung", "Phiếu quà AiiCafe đã ngừng — con chọn quà khác nhé", 409);
     const f = (await t<{ tz: string; cau_hinh: Record<string, unknown>; quy_voucher: number }>(
       `select tz, cau_hinh, quy_voucher from families where id = $1 for update`, [fam]))[0];
     if (x.ton_kho !== null && x.ton_kho <= 0) throw new LoiNghiepVu("het_hang", "Phần thưởng này đã hết", 409);
