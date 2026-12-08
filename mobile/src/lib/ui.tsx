@@ -423,11 +423,12 @@ export function Ma6({ gia, doi, nhan = "Mã xác thực 6 số", ban, quen, moi 
 const NEN = { bm: [M.dauBaMe, M.nen], nhi: [M.dauNhi, M.nen], teen: [M.dauTeen, "#fbfbfd"] } as const;
 
 /** Khung một màn (kit.man): nền gradient đầu màn, đầu (lùi / tiêu đề / bên phải) hoặc tiêu đề lớn, thân cuộn, nút dính đáy, nút chat nổi. */
-export function Man({ children, nen = "bm", lui, tieu, tieuLon, phai, phaiTieu, dau, day, tai, vongTai, chat, noi, khongCuon, cuonCuoi, dayStyle }: {
+export function Man({ children, nen = "bm", lui, tieu, tieuLon, phai, phaiTieu, dau, day, tai, vongTai, chat, noi, khongCuon, cuonCuoi, dayStyle, cuonToi }: {
   /** đè đệm / khoảng cách của khối nút dính đáy (bàn lần đầu: nút cách đáy 18 / 22) */ dayStyle?: ViewStyle;
   children: ReactNode; nen?: keyof typeof NEN; lui?: { chu: string; ve?: string; bam?: () => void }; tieu?: string; tieuLon?: string; phai?: ReactNode;
   /** nút nhỏ (≤ 2, vd chuông) đứng cùng hàng tiêu đề lớn, bên phải (không có tiêu đề lớn ⇒ góc phải thanh đầu) */ phaiTieu?: ReactNode;
   dau?: ReactNode; day?: ReactNode; tai?: () => unknown; /** kéo xuống để tải lại có vòng quay tới khi tải xong */ vongTai?: boolean; chat?: boolean; noi?: ReactNode; khongCuon?: boolean; /** màn chat: luôn cuộn tới cuối khi nội dung / bàn phím đổi */ cuonCuoi?: boolean;
+  /** cuộn tới toạ độ y (trong nội dung cuộn — onLayout của một con trực tiếp) mỗi lần truyền đối tượng mới; null / undefined ⇒ không cuộn (#1048) */ cuonToi?: { y: number } | null;
 }) {
   const cuon = useRef<React.ComponentRef<typeof ScrollView>>(null);
   // Vòng quay «kéo để tải lại» CHỈ hiện khi Ba Mẹ kéo (tới khi lần tải đó xong): trước đây `refreshing` bám trạng thái tải của màn nên
@@ -441,6 +442,7 @@ export function Man({ children, nen = "bm", lui, tieu, tieuLon, phai, phaiTieu, 
     setKeo(true);
     try { await tai?.(); } finally { if (conMo.current) setKeo(false); }
   }, [tai, vongTai]);
+  useEffect(() => { if (cuonToi) cuon.current?.scrollTo({ y: Math.max(0, cuonToi.y - 8), animated: true }); }, [cuonToi]);
   useEffect(() => {      // bàn phím mở ⇒ khung co lại: cuộn lại tới tin mới nhất
     if (!cuonCuoi) return;
     const sk = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", () => setTimeout(() => cuon.current?.scrollToEnd({ animated: true }), 60));

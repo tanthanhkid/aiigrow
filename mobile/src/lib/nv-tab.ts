@@ -1,5 +1,6 @@
 // Dữ liệu tab «Việc & quà» (trước 17/11: «Nhiệm vụ») (thiết kế chốt 05/11 bm-hang-ngay/36): MỘT hàm tải cho màn (tab)/diem-qua và nạp trước ở app/(tab)/_layout.tsx.
 // Không gọi GET quy (quỹ phiếu AiiCafe — 410 từ 05/11). Sao + «đổi được P phút» lấy từ gia-dinh › con[] (soDu, phutDoiDuoc).
+import { router } from "expo-router";
 import { bm, type GiaDinh } from "./api";
 import { quyenToi, type ChoDuyetMoi, type NhiemVuMoi, type Quyen } from "./hang-ngay";
 
@@ -13,3 +14,8 @@ export const napNvTab = async (): Promise<NvTab> => {
 
 /** Việc của một Con: đang bật và giao riêng cho Con đó hoặc cả nhà. */
 export const viecCuaCon = (ds: NhiemVuMoi[], con: string) => ds.filter((x) => x.bat && (x.giao_cho === con || x.giao_cho === null));
+
+/** #1048: mở danh sách việc của một Con (tab «Việc & quà» › «Việc mỗi ngày»). `moi` = id việc vừa thêm ⇒ tab đưa các việc đó lên đầu, ghi «Vừa thêm»
+ *  và cuộn tới. `navigate` về route tab đã có trong ngăn xếp ⇒ đóng các màn Giao việc / Thêm việc riêng phía trên (‹ không quay lại form vừa điền). */
+export const xemViecCuaCon = (con: string, moi: string[] = []) =>
+  router.navigate({ pathname: "/diem-qua", params: moi.length ? { con, moi: moi.join(",") } : { con } } as never);

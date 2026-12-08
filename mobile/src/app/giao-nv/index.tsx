@@ -7,7 +7,9 @@ import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 import { bm, type GiaDinh } from "@/lib/api";
 import { BaoLoi, baoKhiVe, ChoTai, Chu, M, Man, Nut, The, useLam, useTai } from "@/lib/ui";
-import { DaiCon } from "@/lib/ui-viec";
+import { DaiCon, OLomIcon } from "@/lib/ui-viec";
+import { HangViec, type NhiemVuMoi } from "@/lib/hang-ngay";
+import { viecCuaCon, xemViecCuaCon } from "@/lib/nv-tab";
 import { LienKet } from "@/lib/lan-dau";
 import { BongGrow, DauNhom, DongChon, TabMuc, TheDs, type MauMuc } from "@/lib/lan-dau-ds";
 
@@ -51,9 +53,11 @@ const chonGiu = new Map<string, string[]>();
 function GiaoCho({ c, dsCon, tatCaCon, doiCon }: { c: GiaDinh["con"][number]; dsCon: GiaDinh["con"] | null; tatCaCon: GiaDinh["con"]; doiCon: (id: string) => void; }) {
   // danh mục (mã + «Đã có» theo Con) và kho việc (emoji từng việc / chủ đề — cùng tên, server/lib/kho-viec.ts) tải song song
   const dm = useTai(async () => {
-    const [d, kho] = await Promise.all([bm.goi<{ muc: MucDm[] }>(`nhiem-vu/danh-muc?con=${encodeURIComponent(c.id)}`),
-      bm.goi<Kho>("nhiem-vu/kho").catch(() => null)]);
-    return { muc: d.muc, eViec: new Map(kho?.ds.map((v) => [v.ten, v.e]) ?? []), eChuDe: new Map(kho?.chuDe.map((x) => [x.ten, x.e]) ?? []) };
+    // #1048: kèm danh sách việc hiện có ⇒ dòng «<Con> đang có N việc · Xem ›» (lỗi ⇒ bỏ dòng, không chặn màn)
+    const [d, kho, nv] = await Promise.all([bm.goi<{ muc: MucDm[] }>(`nhiem-vu/danh-muc?con=${encodeURIComponent(c.id)}`),
+      bm.goi<Kho>("nhiem-vu/kho").catch(() => null), bm.goi<{ ds: NhiemVuMoi[] }>("nhiem-vu").catch(() => null)]);
+    return { muc: d.muc, eViec: new Map(kho?.ds.map((v) => [v.ten, v.e]) ?? []), eChuDe: new Map(kho?.chuDe.map((x) => [x.ten, x.e]) ?? []),
+      soViec: nv ? viecCuaCon(nv.ds, c.id).length : null };
   });
   const [muc, setMuc] = useState<MucDm["ma"]>("hoc");
   const [chon, setChon0] = useState<string[]>(() => chonGiu.get(c.id) ?? []);
@@ -62,7 +66,7 @@ function GiaoCho({ c, dsCon, tatCaCon, doiCon }: { c: GiaDinh["con"][number]; ds
   const tieu = TIEU;
   const m = useMemo(() => dm.d?.muc.find((x) => x.ma === muc) ?? dm.d?.muc[0], [dm.d, muc]);
   if (!dm.d || !m) return <Man lui={{ chu: "" }} tieu={tieu}><ChoTai loi={dm.loi} matMang={dm.matMang} tai={dm.tai} /></Man>;
-  const { eViec, eChuDe } = dm.d;
+  const { eViec, eChuDe, soViec } = dm.d;
 
   const doi = (ma: string) => setChon((x) => (x.includes(ma) ? x.filter((y) => y !== ma) : [...x, ma]));
   const conLai = (cd: ChuDe) => cd.viec.filter((v) => !v.daCo).map((v) => v.ma);
@@ -73,10 +77,10 @@ function GiaoCho({ c, dsCon, tatCaCon, doiCon }: { c: GiaDinh["con"][number]; ds
     return { het: du, bam: () => setChon((x) => (du ? x.filter((y) => !ds.includes(y)) : [...new Set([...x, ...ds])])) };
   };
   const them = () => lam(async () => {
-    const r = await bm.goi<{ taoMoi: number }>("nhiem-vu/danh-muc", { con: c.id, viec: chon });
+    const r = await bm.goi<{ taoMoi: number; ids?: string[] }>("nhiem-vu/danh-muc", { con: c.id, viec: chon });
     chonGiu.delete(c.id);
     baoKhiVe(r.taoMoi ? `Đã thêm ${r.taoMoi} việc vào ngày của ${c.ten}` : `${c.ten} đã có sẵn các việc này`);
-    router.back();
+    xemViecCuaCon(c.id, r.ids ?? []);   // #1048: về thẳng danh sách việc của bé, việc vừa thêm ở đầu (không quay về màn trước)
   });
   const t = MUC_TAB[m.ma];
   const ds = (cd: ChuDe) => (
@@ -98,6 +102,13 @@ function GiaoCho({ c, dsCon, tatCaCon, doiCon }: { c: GiaDinh["con"][number]; ds
         <LienKet chu="+ Ba Mẹ tự thêm việc" bam={() => router.push(`/giao-nv/tu-dat?con=${c.id}&muc=${muc}&sau=2` as never)} />
       </>}>
       {dsCon ? <DaiCon ds={dsCon} chon={c.id} doi={(x) => doiCon(x.id)} /> : null}
+      {/* #1048: màn Giao việc có lối xem việc bé đang có (trước chỉ có ở tab Việc & quà) */}
+      {soViec ? (
+        <The>
+          <HangViec dau trai={<OLomIcon ic="lich" />} tieu={`${c.ten} đang có ${soViec} việc`} phu="Việc mỗi ngày · ở Việc & quà"
+            phai={<Chu kieu="rat" co={14} mau={M.lienKet}>Xem ›</Chu>} nhanDoc={`Xem ${soViec} việc của ${c.ten}`} bam={() => xemViecCuaCon(c.id)} />
+        </The>
+      ) : null}
       {/* thiết kế them-1jii7k19@v10 (cùng khung bm1-ob-mau): bong bóng Grow · tab emoji · nhóm «📚 Học 7 Chọn tất cả» · dòng emoji ＋ */}
       <BongGrow tieu={`Một ngày của ${c.ten}`} phu="Chạm ＋ để thêm vào ngày của con" />
       <TabMuc ds={dm.d.muc.map((x) => ({ ma: x.ma, chu: `${MUC_TAB[x.ma].e} ${x.ten}` }))} dang={m.ma} doi={setMuc} />

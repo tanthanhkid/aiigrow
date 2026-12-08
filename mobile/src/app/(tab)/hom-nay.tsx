@@ -28,6 +28,7 @@ import {
 } from "@/lib/hang-ngay";
 import { tenMayXin, TheXin } from "@/lib/hom-nay-xin";
 import { mayCuaCon } from "@/lib/may-nhieu-con";
+import { xemViecCuaCon } from "@/lib/nv-tab";
 import { NhacRutLai } from "@/lib/rut-lai";
 import { mayCanDeY } from "@/lib/trang-thai-may";
 import { cauNo, saoTu, VienSao } from "@/lib/so-sao";
@@ -258,10 +259,11 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
           <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
             <OSo vong={daChoiPhut + s.phutChoiDuoc > 0 ? daChoiPhut / (daChoiPhut + s.phutChoiDuoc) : 0} mau={HERO.phu} ic="dongho" so={`${daChoiPhut} phút`} nhan="Đã chơi"
               bam={() => router.push("/bao-cao" as never)} />
-            <OSo vong={yViec ? xViec / yViec : 0} mau="#5cb98f" ic="tick" so={yViec ? `${xViec}/${yViec} việc` : `${xViec} việc`} nhan="Đã làm" bam={() => router.push("/diem-qua" as never)} />
+            {/* #1048: ô việc bấm được ⇒ nói rõ «Xem ›», mở danh sách việc của ĐÚNG bé đang xem */}
+            <OSo vong={yViec ? xViec / yViec : 0} mau="#5cb98f" ic="tick" so={yViec ? `${xViec}/${yViec} việc` : `${xViec} việc`} nhan="Đã làm · Xem ›" bam={() => xemViecCuaCon(conId)} />
           </View>
         ) : null}
-        {/* hai nút: vàng (Khoá mọi máy / Mở khoá ngay) + sáng (Thêm nhiệm vụ / Đổi giờ) */}
+        {/* hai nút: vàng (Khoá mọi máy / Mở khoá ngay) + sáng (Giao việc / Đổi giờ) — #1048: một tên «việc» như màn Giao việc, tab Việc & quà */}
         <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
           <View style={{ flex: 1 }}>
             {khoa ? <Nut chu="Mở khoá ngay" ic="mo_khoa" ic3d nho sat rong motDong loai="vang" toi dangChay={dangChay} bam={() => lam(async () => { await moLaiMay(conId, c.ten, bao, tai); tai(); })} />
@@ -269,7 +271,7 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
           </View>
           <View style={{ flex: 1 }}>
             {khoa ? <Nut chu="Đổi giờ" ic="dongho" ic3d nho sat rong motDong loai="nho" bam={() => setBang("khoa")} />
-              : <Nut chu="Thêm nhiệm vụ" ic="cong" nho sat rong motDong loai="nho" bam={() => router.push(`/giao-nv?con=${conId}` as never)} />}
+              : <Nut chu="Giao việc" ic="cong" nho sat rong motDong loai="nho" bam={() => router.push(`/giao-nv?con=${conId}` as never)} />}
           </View>
         </View>
         <BaoLoi loi={loi ?? ct.loi ?? qy.loi} />

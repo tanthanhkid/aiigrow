@@ -190,7 +190,7 @@ function CanhBaoNo({ id, x }: { id: string; x: CanhBao & { child_id: string; ten
   return (
     <Man lui={{ chu: "Thông báo" }} tieu="Cảnh báo nợ sao" tai={tai} day={<>
       <BaoLoi loi={loi} />
-      <Nut chu="Giao thêm nhiệm vụ để trả nợ" ic="sao" ic3d rong bam={() => router.push(`/giao-nv?con=${con}` as never)} />
+      <Nut chu="Giao thêm việc để trả nợ" ic="sao" ic3d rong bam={() => router.push(`/giao-nv?con=${con}` as never)} />
       <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
         <View style={{ flexGrow: 1, flexBasis: 140 }}><Nut chu="Xem ví sao" loai="vien" sat rong bam={() => router.push(`/vi/${con}` as never)} /></View>
         <View style={{ flexGrow: 1, flexBasis: 140 }}><Nut chu="Cho vay thêm" ic="sao" ic3d loai="vien" sat rong bam={() => setVay(true)} /></View>
