@@ -10,6 +10,9 @@ test("máy chủ cũ: cùng luật — mất mạng không phải cần sửa", 
   assert.equal(canSuaMay({ trangThai: "tuan_thu", baoVe: "mot_phan" }), true);
   assert.equal(maMay({ trangThai: "tat_may", baoVe: "day_du" }), "tat");
   assert.equal(maMay({ trangThai: "tuan_thu", baoVe: "day_du" }), "bao_ve");
+  // #1072: «Chưa bảo vệ» có mục thiếu (iPhone chưa cho phép Thời gian sử dụng) ⇒ cần sửa; không mục thiếu ⇒ như cũ
+  assert.equal(maMay({ trangThai: "tuan_thu", baoVe: "chua", baoVeThieu: [{ ma: "screenTime" }] }), "can_sua");
+  assert.equal(maMay({ trangThai: "tuan_thu", baoVe: "chua", baoVeThieu: [] }), "bao_ve");
 });
 test("#701: «Cần Ba Mẹ để ý» chỉ máy «Cần sửa» đã từng kết nối — máy tắt / mất mạng / chưa báo quyền không vào", () => {
   const ls = "2026-11-26T08:00:00Z";

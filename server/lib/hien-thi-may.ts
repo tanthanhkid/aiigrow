@@ -3,11 +3,13 @@
 // lệch chuẩn — việc Ba Mẹ làm được) · bảo vệ. Máy mất mạng / tắt KHÔNG phải «cần sửa» (không có gì để sửa trên màn Sửa).
 export type HienThiMay = "dang_go" | "tat" | "mat_mang" | "can_sua" | "bao_ve";
 
-export function hienThiMay(x: { trangThai: string; baoVe?: string | null; dangGo?: boolean; matMang?: boolean }): HienThiMay {
+export function hienThiMay(x: { trangThai: string; baoVe?: string | null; dangGo?: boolean; matMang?: boolean; coThieu?: boolean }): HienThiMay {
   if (x.dangGo) return "dang_go";
   if (x.trangThai === "tat_may" || x.trangThai === "chua_co_nhip") return "tat";
   if (x.trangThai === "ngoai_vong" || x.matMang) return "mat_mang";
-  if (x.baoVe === "mot_phan" || x.trangThai === "lech_chuan") return "can_sua";
+  // #1072: «Chưa bảo vệ» CÓ mục thiếu kèm cách sửa (iPhone/iPad chưa / bị thu hồi quyền Thời gian sử dụng) cũng là việc Ba Mẹ phải sửa;
+  // «Chưa bảo vệ» không có việc gì để làm (máy chưa báo quyền) giữ như cũ
+  if (x.baoVe === "mot_phan" || x.trangThai === "lech_chuan" || (x.baoVe === "chua" && x.coThieu === true)) return "can_sua";
   return "bao_ve";
 }
 
