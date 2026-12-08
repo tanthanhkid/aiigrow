@@ -963,7 +963,7 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-trao-qua (5otw85h4)", "/diem-qua", "Từ chối & hoàn sao", { kb: { ...SO_SAO, "GET cho-duyet": { ...coBan["GET cho-duyet"],
       phieu: [{ id: "ph2", child_id: "c1", ten: "Chọn món bữa tối", loai: "dac_quyen", diem: 50, ten_con: KEN, created_at: luc(30) }] } },
       truoc: async () => { await di("/diem-qua"); await doi("Trao quà"); await bam("Trao quà"); } }),
-    M("bm-bao-cao", "/bao-cao", "Phút từng app trong 7 ngày qua"),   // #727: chú thích dưới «Dùng nhiều nhất»
+    M("bm-bao-cao", "/bao-cao", "Phút từng app trong tuần này"),   // #727: chú thích dưới «Dùng nhiều nhất» (#1064: «7 ngày qua» ⇒ tuần đang chọn)
     // #325 bm-bao-cao-ngay (bàn 17/11): đúng CA của từng màn bàn
     M("bm-bao-cao (con thứ hai · w04gcohs)", "/bao-cao?con=c2", "Dùng nhiều nhất", { kb: { "GET con/c2/bao-cao": { ...coBan["GET con/c1/bao-cao"], ten: BILL,
       tuanNay: { ...coBan["GET con/c1/bao-cao"].tuanNay, saoKiem: 250, saoVay: 0, lanVay: 0, saoTieu: 230, saoTieuChoi: 230, saoTraNo: 0, xinVay: { so: 0, cho: 0 } } } } }),
@@ -1805,15 +1805,48 @@ await kichBan("#1037 Cài đặt thông báo: công tắc «Con xin mở tệp t
   xet(await choGoi((x) => x.d === "thong-bao/cai-dat" && x.m === "POST" && x.body?.tat?.includes("mat_mang")), "tắt nhóm mat_mang");
 });
 
-await kichBan("#970 Báo cáo: «Giờ chơi mỗi ngày ›» mở màn đặt giờ chơi của bé; trang đã dùng có nút «Đặt giờ chơi»", async () => {
+await kichBan("#970 Báo cáo: «Chỉnh giờ chơi ›» mở màn đặt giờ chơi của bé (#1064 chỉ chỉnh ở Hồ sơ bé); trang đã dùng có nút «Đặt giờ chơi»", async () => {
   await di("/bao-cao");
-  await doi("Giờ chơi mỗi ngày ›");
-  await bam("Giờ chơi mỗi ngày ›");
+  await doi("Chỉnh giờ chơi ›");
+  xet(!(await chu()).includes("Giờ chơi mỗi ngày ›"), "Báo cáo không còn chữ «Giờ chơi mỗi ngày ›» như một cài đặt");
+  await bam("Chỉnh giờ chơi ›");
   xet(await choGoi((x) => x.d === "con/c1/gio-choi" && x.m === "GET") && await doi("Mỗi ngày chơi bao lâu?") && !(await chu()).includes("đã dùng gì"), "link mở màn Giờ chơi của bé, không rơi vào trang đã dùng");
   await di("/da-dung/c1");
   await doi("Đặt giờ chơi");
   await bam("Đặt giờ chơi");
   xet(await doi("Mỗi ngày chơi bao lâu?"), "nút «Đặt giờ chơi» ⇒ màn đặt giờ của bé");
+});
+
+await kichBan("#1064 Báo cáo: chọn tuần «‹ Tuần này ›» lùi từng tuần (?lui=N), lọc theo máy khi bé có ≥ 2 máy (?may=)", async () => {
+  const BC = coBan["GET con/c1/bao-cao"];
+  // hôm nay thứ Tư 21/10: tuần này 25 + 30 + 45 = 100 phút, cùng kỳ tuần trước 3 × 40 = 120 ⇒ «Ít hơn cùng kỳ tuần trước 20 phút»
+  kb["GET con/c1/bao-cao"] = { ...BC, homNay: "2026-10-21", may: [{ id: "m1", ten: "Laptop của Bảo Anh" }, { id: "m2", ten: "Máy bàn" }], mayChon: null,
+    tuanNay: { ...BC.tuanNay, saoVay: 30 },
+    tuanTruoc: { ...BC.tuanTruoc, giaiTriTheoNgay: ["2026-10-12", "2026-10-13", "2026-10-14", "2026-10-15", "2026-10-16", "2026-10-17", "2026-10-18"].map((ngay) => ({ ngay, phut: 40 })) } };
+  await di("/bao-cao");
+  xet(await doi("Tuần này"), "viên chọn tuần mở ở «Tuần này»");
+  xet(!(await chu()).includes("7 ngày qua"), "không còn viên «7 ngày qua» trông như nút");
+  xet(await js(`!![...document.querySelectorAll('[aria-label="Tuần sau"]')].find((e) => e.getAttribute("aria-disabled") === "true")`), "«Tuần sau» tắt khi đang ở tuần này");
+  xet(await doi("Ít hơn cùng kỳ tuần trước 20 phút"), "tuần dở so cùng kỳ tuần trước (cùng số ngày từ thứ Hai)");
+  await bamChon('[aria-label="Tuần trước đó"]');
+  xet(await choGoi((x) => x.d === "con/c1/bao-cao" && x.q === "?lui=1"), "lùi một tuần ⇒ GET bao-cao?lui=1");
+  xet(await doi("Tuần trước"), "viên đổi thành «Tuần trước»");
+  await bamChon('[aria-label="Tuần trước đó"]');
+  xet(await choGoi((x) => x.d === "con/c1/bao-cao" && x.q === "?lui=2") && await doi("2 tuần trước"), "lùi tiếp ⇒ ?lui=2, «2 tuần trước»");
+  xet(await doi("trong tuần 19/10 – 25/10"), "tuần cũ ghi rõ khoảng ngày");
+  await bamChon('[aria-label="Tuần sau"]');
+  xet(await choGoi((x) => x.d === "con/c1/bao-cao" && x.q === "?lui=1" && nhatKy.filter((y) => y.q === "?lui=1").length >= 2), "tới một tuần ⇒ ?lui=1");
+  // lọc máy
+  xet(await doi("Mọi máy"), "bé có 2 máy ⇒ chip «Mọi máy» + từng máy");
+  await bam("Laptop");
+  xet(await choGoi((x) => x.d === "con/c1/bao-cao" && x.q === "?lui=1&may=m1"), "chọn máy ⇒ ?lui=1&may=m1");
+  xet(await doi("Giờ chơi của Bảo Anh trên Laptop"), "tiêu đề thẻ nêu máy (bỏ «của …»)");
+  xet(await doi("Sao tính chung mọi máy của bé"), "nói rõ sao không chia theo máy");
+  // một máy ⇒ không có chip máy
+  kb["GET con/c1/bao-cao"] = { ...BC, may: [{ id: "m1", ten: "Laptop" }] };
+  await di("/bao-cao?con=c1");
+  await doi("Sao kiếm, sao vay");
+  xet(!(await chu()).includes("Mọi máy"), "bé một máy ⇒ không có lọc máy");
 });
 
 await kichBan("Hồ sơ Con: mục «Liên kết AiiRob» hiện mã <family_id>.<child_id> + nút Sao chép mã; lỗi tải mã không làm hỏng màn", async () => {
