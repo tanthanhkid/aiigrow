@@ -85,8 +85,9 @@ export function ChonGioiHan({ gt, doi }: { gt: GioiHan; doi: (g: GioiHan, loi: s
     const e = nt.loi ? `Thứ 2 – Thứ 6: ${thuong(nt.loi)}` : ct.loi ? `Thứ 7, Chủ nhật: ${thuong(ct.loi)}` : loiLuot ? `Chơi liền: ${thuong(loiLuot)}` : null;
     doi({ ngayThuong: nt.phut, cuoiTuan: ct.phut, moiLuot: kn ? 0 : l.phut }, e);
   };
-  // Con cũ không giới hạn ngày: ô đã đổi sang 60 / 90 ⇒ báo màn có thay đổi chờ lưu
-  useEffect(() => { if (cu0) bao(cur.current.chu, cur.current.kn); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Con cũ không giới hạn ngày: ô đã đổi sang 60 / 90 ⇒ báo màn có thay đổi chờ lưu. #1052: kiểm luôn mọi ô lúc mở — giá trị đã lưu ngoài khoảng
+  // (bản cũ) hiện lỗi tại ô + sát nút ngay, không để «Lưu» báo «giữ nguyên»
+  useEffect(() => { bao(cur.current.chu, cur.current.kn); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const dat = (c: typeof chu, kn: boolean) => { cur.current = { chu: c, kn }; setChu(c); setKhongNghi(kn); bao(c, kn); };
   const go = (k: "nt" | "ct" | "l", s: string) => dat({ ...cur.current.chu, [k]: soNguyenGo(s) }, cur.current.kn);
   const buoc = (k: "nt" | "ct" | "l", h: 1 | -1) => {

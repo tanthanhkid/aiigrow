@@ -92,8 +92,10 @@ export default function ViSao() {
   const mauThe = k === "thuong" ? M.diemInk : MAU_NO.chu;
   const hang = hangVi(d.lich).slice(0, 40);
   const soDc = docSoNguyen(so) ?? 0, soHop = soDc >= 1 && soDc <= 9999, viec = dau > 0 ? "cộng" : "trừ";
-  const thieuDc = !soHop && !lyDo.trim() ? `Nhập số sao (từ 1 đến 9.999) và lý do để ${viec} sao`
-    : !soHop ? `Số sao cần từ 1 đến 9.999 để ${viec}` : !lyDo.trim() ? `Nhập lý do để ${viec} sao` : null;
+  // ô số sai (0, âm, lẻ, quá trần) đã có dòng đỏ tại ô ⇒ dòng này chỉ nói phần còn thiếu (ô trống / lý do), không nhắc hai lần
+  const soTrong = !soHop && !loiSoTrongKhoang(so, 9999);
+  const thieuDc = soTrong && !lyDo.trim() ? `Nhập số sao (từ 1 đến 9.999) và lý do để ${viec} sao`
+    : soTrong ? `Số sao cần từ 1 đến 9.999 để ${viec}` : !lyDo.trim() ? `Nhập lý do để ${viec} sao` : !soHop ? `Sửa số sao để ${viec}` : null;
   const luu = () => lam(async () => {
     await bm.goi(`con/${con}/diem`, { delta: dau * (docSoNguyen(so) ?? 0), lyDo });
     setMo(false);

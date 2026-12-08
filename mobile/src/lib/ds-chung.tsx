@@ -197,12 +197,12 @@ export function chuNutThem(chon: ChonThem, loai: "app" | "trang") {
 
 /** #1052 (trước: «Chạm chọn app ở danh sách trên» cả khi màn chỉ có ô gõ, hoặc khi app ở danh sách được thêm ngay không qua nút): nút đáy chưa có gì
  *  để thêm ⇒ dòng nói đúng việc phải làm theo trạng thái màn. `go` chữ đang gõ, `soKq` số dòng kết quả đang hiện (chạm ＋ để chọn),
- *  `dsSan` màn có danh sách app thêm thẳng (app trên máy / gợi ý — chọn nhóm là thêm ngay, không qua nút). Đã chọn ⇒ null. */
+ *  `dsSan` màn đang hiện danh sách app thêm thẳng (app trên máy / gợi ý — chọn nhóm là thêm ngay, không qua nút). Đã chọn ⇒ null. */
 export function nhacThem(chon: ChonThem, loai: "app" | "trang", { go, soKq, dsSan }: { go: string; soKq: number; dsSan?: boolean }): string | null {
   if (chon.size) return null;
   const ten = loai === "app" ? "app" : "trang";
   if (soKq) return `Chạm ＋ ở ${ten} muốn thêm trong kết quả`;
-  if (go.trim()) return loai === "app" ? "Chưa thấy app khớp — gõ tên khác" : "Gõ đủ địa chỉ trang, ví dụ vuihoc.vn";
+  if (go.trim()) return null;      // đã gõ mà không có kết quả: chữ «trong» của KetQuaThem nói rồi (địa chỉ mạng nhà, app chưa có…) — không nói hai lần
   if (dsSan) return "Chọn «Tính phút» hoặc «Không tính» ở app phía trên là thêm ngay, hoặc gõ tên app để tìm";
   return loai === "app" ? "Gõ tên app vào ô tìm để chọn" : "Gõ địa chỉ trang web vào ô trên để chọn";
 }

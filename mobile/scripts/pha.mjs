@@ -2301,7 +2301,9 @@ await kichBan("#1052 Nút mờ nói lý do: Giờ chơi (khoảng + lỗi tại 
   await doi("làm được gì?");
   xet(await doi("Nhập số điện thoại để gửi lời mời"), "ô trống ⇒ nói cần SĐT");
   await bam("Email");
-  await go("Email người được mời", "ba.tuan@", false);
+  await js(`document.querySelector('[aria-label="Email người được mời"]')?.focus()`);   // đang gõ (chưa rời ô) — trước #1052 lúc này không có dòng nào
+  await sleep(150);
+  await go("Email người được mời", "ba.tuan@");
   xet(await doi("Email cần có @ và tên miền, ví dụ ten@email.com"), "email sai dạng ⇒ có dòng báo ngay khi gõ");
   // 3. Sửa hồ sơ mở thẳng (không có màn trước): không đổi gì ⇒ báo + về hồ sơ bé; đổi tên ⇒ về hồ sơ, không kẹt ở màn sửa
   await di("/ho-so/sua?id=c1");
@@ -2333,10 +2335,12 @@ await kichBan("#1052 Nút mờ nói lý do: Giờ chơi (khoảng + lỗi tại 
   await doi("± Điều chỉnh"); await bam("± Điều chỉnh");
   await doi(`Điều chỉnh sao của ${KEN}`);
   await go("Lý do", "Thưởng");
-  for (const v of ["0", "-3", ""]) {
+  for (const v of ["0", "-3"]) {
     await go("Số sao", v);
-    xet(await doi("Số sao cần từ 1 đến 9.999 để cộng"), `số sao «${v}» ⇒ nói vì sao nút Cộng mờ`);
+    xet(await doi("Số sao phải lớn hơn 0") && await doi("Sửa số sao để cộng"), `số sao «${v}» ⇒ nói vì sao nút Cộng mờ`);
   }
+  await go("Số sao", "");
+  xet(await doi("Số sao cần từ 1 đến 9.999 để cộng"), "ô số sao trống ⇒ nói cần số từ 1 đến 9.999");
 });
 
 await kichBan("Lần đầu · Hồ sơ con (#306): PIN 4 số bắt buộc ở cả 3 nút; «+ Thêm con khác» trên, nút nổi dưới (Lưu & ghép máy cho <Con> / Xong, giao việc cho <Con đầu> trước)", async () => {

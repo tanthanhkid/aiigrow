@@ -113,7 +113,7 @@ function ThemAppCon({ con }: { con: string }) {
       <BaoLoi loi={loiLam} />
       {/* #1052: chưa chọn gì ⇒ nói đúng cách thêm (danh sách phía trên thêm ngay; gõ tên ⇒ chạm ＋ ở kết quả) */}
       <DongNhacThem chu={nhacThem(chon, "app", { go: tim.trim().length >= 2 ? tim : "", soKq: tim.trim().length >= 2 ? kq.length : 0,
-        dsSan: goiYHien.length > 0 || d.may.some((m) => m.ds.some((a) => a.trangThai !== "he_thong" && !a.trinhDuyet && !daXep.has(chuan(a.ten)))) })} />
+        dsSan: !tim.trim() && (goiYHien.length > 0 || d.may.some((m) => m.ds.some((a) => a.trangThai !== "he_thong" && !a.trinhDuyet && !daXep.has(chuan(a.ten))))) })} />
       <Nut thu chu={chuNutThem(chon, "app")} rong dangChay={dangChay} tat={!chon.size} bam={luu} />
     </>}>
       {tim.trim().length < 2 ? <>
