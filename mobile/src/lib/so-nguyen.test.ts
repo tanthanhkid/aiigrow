@@ -41,6 +41,7 @@ test("#964: Tặng sao «-5» / «101» báo lỗi tại ô, không tự đổi 
 test("#1056: ô tự nhập số sao của quà / việc — «-5» báo lỗi, không thành 5", async () => {
   const { loiSaoTu } = await import("./sao-tu-nhap.ts");
   assert.equal(soCoDauGo("-5"), "-5", "giữ dấu trừ trong ô");
+  assert.deepEqual([soCoDauGo("\u22125"), soCoDauGo("\u201360"), soCoDauGo("\u20145")], ["-5", "-60", "-5"], "dấu trừ kiểu chữ / gạch ngang dán vào");
   assert.equal(loiSaoTu("-5", 1000, true), "Số sao phải lớn hơn 0");
   assert.equal(loiSaoTu("0", 1000, true), "Số sao phải lớn hơn 0");
   assert.equal(loiSaoTu("-", 1000, true), "Số sao phải lớn hơn 0");

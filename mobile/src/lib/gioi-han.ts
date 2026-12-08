@@ -1,7 +1,7 @@
 // #302 mục 4 «Giờ chơi»: GIỚI HẠN TỐI ĐA mỗi ngày (ngày thường / T7–CN) + «Mỗi lượt tối đa» — chơi vẫn trả bằng sao (1 sao = 1 phút).
 // Hàm thuần (node --test) dùng chung cho màn Lần đầu (thiet-lap/gio) và «Giờ chơi» trong hồ sơ Con (ho-so/[id]/gio-choi).
 // Cùng luật với máy chủ (server/lib/gioi-han-choi.ts): 0 = không giới hạn; ngày 10–720 phút; lượt 5–240 phút; nghỉ = đúng số phút một lượt.
-// #1056: khoảng là MỘT nguồn — server/lib/khoang-gio-choi.ts; gioi-han.test.ts so hai bên, lệch là test đỏ.
+// #1056: khoảng gốc ở server/lib/khoang-gio-choi.ts (máy chủ import); app giữ bản chép (bundle không với ra ngoài mobile/) — gioi-han.test.ts so hai bên, lệch là test đỏ.
 import { chuPhut } from "./chu-phut.ts";
 import { docSoNguyen, LOI_SO_NGUYEN } from "./so-nguyen.ts";
 

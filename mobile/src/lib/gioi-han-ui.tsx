@@ -36,7 +36,7 @@ function DongPhut({ nhan, quy, chu, doi, nhanO, tru, cong, mo, loi }: { nhan: st
         boxShadow: loi ? `0px 0px 0px 2.5px ${M.loi}, ${BONG.lom}` : dang ? `0px 0px 0px 2.5px ${M.chinh}, ${BONG.lom}` : `0px 0px 0px 2px ${M.vien}, ${BONG.lom}` }}>
         <TextInput value={chu} onChangeText={doi} editable={!mo} keyboardType="number-pad" inputMode="numeric" maxLength={4} accessibilityLabel={nhanO} placeholder="…" placeholderTextColor={M.chu3}
           onFocus={() => setDang(true)} onBlur={() => setDang(false)} selectTextOnFocus
-          style={{ width: 40, textAlign: "center", fontFamily: F.rat, fontSize: 22, color: XANH, padding: 0, outlineStyle: "none" } as never} />
+          style={{ width: chu.length > 3 ? 54 : 40, textAlign: "center", fontFamily: F.rat, fontSize: chu.length > 3 ? 18 : 22, color: XANH, padding: 0, outlineStyle: "none" } as never} />
         <Chu kieu="dam7" co={12.5} mau={M.chu3}>phút</Chu>
       </View>
       <NutTron dau="+" nhan={`Thêm 15 phút · ${nhan}`} bam={cong} tat={mo} />

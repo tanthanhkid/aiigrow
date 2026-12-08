@@ -27,7 +27,7 @@ async function nha() {
 
 test("#1056 quà Ba Mẹ tự điền: số sao âm / 0 ⇒ 400 diem_sai, không tạo quà; số dương thì tạo đúng số", async () => {
   const { con, tokBm } = await nha();
-  for (const sao of [-5, 0, "-5"]) {
+  for (const sao of [-5, 0, "-5", 2.5]) {
     const r = await m(tokBm, "qua", { ten: `Quà thử âm ${sao}`, loai: "qua", sao, apCho: [con] });
     assert.equal(r.status, 400, `sao ${sao}: ${JSON.stringify(r.body)}`);
     assert.equal(r.body.error, "diem_sai");
@@ -49,7 +49,7 @@ test("#1056 giờ chơi mỗi ngày: đúng khoảng dùng chung với app — b
     assert.equal(r.status, 200, `${n}: ${JSON.stringify(r.body)}`);
     assert.equal((await m(tokBm, `con/${con}/gio-choi`)).body.gioiHanNgayThuong, n);
   }
-  for (const n of [GH_NGAY.min - 1, GH_NGAY.max + 1, 999, -60]) {
+  for (const n of [GH_NGAY.min - 1, GH_NGAY.max + 1, 999, -60, 45.5]) {
     const r = await m(tokBm, `con/${con}/gio-choi`, { gioiHanNgayThuong: n });
     assert.equal(r.status, 400, `${n}`);
     assert.equal(r.body.error, "gioi_han_sai");

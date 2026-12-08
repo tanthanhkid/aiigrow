@@ -14,7 +14,7 @@ export function useSaoTu(toiDa: number) {
   const [mo, setMo] = useState(false);   // «Tự chọn…» đang mở
   const so = docSoNguyen(chu);               // NaN khi gõ phần lẻ (#743) hoặc số âm ⇒ loi
   const thongBao = loiSaoTu(chu, toiDa, mo);
-  const thieu = thongBao === "Nhập số sao";   // mở ô tự chọn mà chưa nhập số ⇒ chặn Lưu, không lặng lẽ giữ giá trị cũ
+  const thieu = mo && !chu.trim();   // mở ô tự chọn mà chưa nhập số ⇒ chặn Lưu, không lặng lẽ giữ giá trị cũ
   const loi = !!thongBao;
   const dai = String(toiDa).length + 2;    // +2 chỗ cho dấu «-» và . , để báo lỗi rõ thay vì cắt
   return {

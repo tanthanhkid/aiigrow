@@ -53,8 +53,8 @@ export function cauHinhCua(cfg: Record<string, unknown> | null | undefined): Cau
 function kiemGioiHan(v: unknown, k: { min: number; max: number }, ten: string): number | undefined {
   if (v === undefined) return undefined;
   if (v === null || v === "" || v === 0 || v === "0") return 0;
-  const n = Math.round(Number(v));
-  if (!Number.isFinite(n) || n < k.min || n > k.max) throw new LoiNghiepVu("gioi_han_sai", `${ten}: từ ${k.min} đến ${k.max} phút (hoặc Không giới hạn)`);
+  const n = Number(v);   // #1056: 45.5 ⇒ lỗi rõ, không làm tròn lặng lẽ
+  if (!Number.isInteger(n) || n < k.min || n > k.max) throw new LoiNghiepVu("gioi_han_sai", `${ten}: từ ${k.min} đến ${k.max} phút (hoặc Không giới hạn)`);
   return n;
 }
 

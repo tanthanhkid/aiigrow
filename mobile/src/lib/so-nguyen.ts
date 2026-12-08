@@ -5,7 +5,8 @@
 /** Chữ còn lại trong ô: chữ số và dấu . , (ký tự khác bỏ). */
 export const soNguyenGo = (t: string): string => t.replace(/[^\d.,]/g, "");
 /** #964: như soNguyenGo nhưng GIỮ dấu «-» đầu ô (Ba Mẹ gõ «-5» thấy đúng «-5» và được báo lỗi, không tự thành 5). */
-export const soCoDauGo = (t: string): string => t.replace(/[^\d.,-]/g, "").replace(/(?!^)-/g, "");
+// #1056: dấu trừ kiểu chữ («−» U+2212, «–» «—» — bàn phím iOS / dán) cũng là dấu trừ, không bị bỏ thành số dương.
+export const soCoDauGo = (t: string): string => t.replace(/[\u2212\u2013\u2014]/g, "-").replace(/[^\d.,-]/g, "").replace(/(?!^)-/g, "");
 
 export const LOI_SO_NGUYEN = "Chỉ nhập số nguyên";
 const NGHIN = /^\d{1,3}(\.\d{3})+$/;

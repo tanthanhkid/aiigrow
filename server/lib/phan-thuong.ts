@@ -41,8 +41,8 @@ function kiemQua(b: Record<string, unknown>) {
   const ten = String(b.ten ?? "").trim().slice(0, 60);
   if (!ten) throw new LoiNghiepVu("thieu_ten", "Đặt tên phần thưởng");
   const loai = (LOAI_QUA as readonly string[]).includes(String(b.loai)) ? String(b.loai) : "qua";
-  const diem = Math.round(Number(b.diem));
-  if (!Number.isInteger(diem) || diem < 1 || diem > 100_000) throw new LoiNghiepVu("diem_sai", "Số sao của quà từ 1 đến 100.000 (không nhận số âm, số 0)");   // #1056
+  const diem = Number(b.diem);   // #1056: 2.5 / -5 ⇒ lỗi rõ, không làm tròn / đổi dấu lặng lẽ
+  if (!Number.isInteger(diem) || diem < 1 || diem > 100_000) throw new LoiNghiepVu("diem_sai", "Số sao của quà là số nguyên từ 1 đến 100.000");   // #1056
   const menh = loai === "voucher" ? Math.round(Number(b.menh_gia)) : null;
   if (loai === "voucher" && !(menh! >= 1000)) throw new LoiNghiepVu("menh_gia_sai", "Phiếu quà cần mệnh giá");
   const phut = loai === "phut" ? Math.round(Number(b.phut)) : null;
