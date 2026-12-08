@@ -1492,9 +1492,12 @@ await kichBan("Thông báo: chuông có số ⇒ danh sách gộp ⇒ đánh d�
 
 await kichBan("Ví sao: số sao = phút chơi, quà đủ / thiếu sao, Ba Mẹ trừ sao kèm lý do", async () => {
   // kịch bản ví cũ: con KHÔNG nợ, 155 sao (mặc định coBan là Bảo Anh đang nợ 20 — kịch bản sổ sao)
-  kb["GET con/c1/vi-sao"] = { ...coBan["GET con/c1/vi-sao"], ...saoGia(155, 0), tongVay: 0, daTraNo: 0, cau: { soDu: "155 sao", phut: "còn 155 sao = 155 phút chơi", no: null } };
+  // #1062: thêm một dòng Ba Mẹ phát quà (máy chủ ghi «Đổi <tên>», có người ghi) bên cạnh dòng bé tự đổi (p5, không người ghi)
+  kb["GET con/c1/vi-sao"] = { ...coBan["GET con/c1/vi-sao"], ...saoGia(155, 0), tongVay: 0, daTraNo: 0, cau: { soDu: "155 sao", phut: "còn 155 sao = 155 phút chơi", no: null },
+    lichSu: [...coBan["GET con/c1/vi-sao"].lichSu, { id: "p6", delta: -100, loai: "doi_qua", kieu: "qua", lyDo: "Đổi Đi ăn kem", nguoi: "p1", tenNguoi: "Ba Huy", luc: luc(2000) }] };
   await di("/vi/c1");
   xet(await doi("155 sao"), "ví hiện số sao");
+  xet(await doi("Đổi sao lấy quà «Chọn món bữa tối»") && await doi("Ba Mẹ phát quà «Đi ăn kem»"), "#1062: lịch sử ví dùng cùng chữ với nút — bé «Đổi sao lấy quà», Ba Mẹ «Phát quà»");
   xet(await doi("= 155 phút chơi"), "đổi ra phút theo tỷ lệ 10 sao = 10 phút");
   // #970: quà chỉ còn một chỗ chính (tab Việc & quà) — Ví sao không còn mục phát quà, chỉ một hàng dẫn về đó
   xet(await doi(`Quà của ${KEN}`) && !(await chu()).includes("Phát quà cho con"), "Ví sao: hàng «Quà của <bé>» thay mục «Phát quà cho con» (#970)");
@@ -1510,7 +1513,7 @@ await kichBan("Ví sao: số sao = phút chơi, quà đủ / thiếu sao, Ba M�
   xet(await doi("Việc chờ Ba Mẹ duyệt") && await doi("Quà của Bảo Anh") && await doi("+ Quà"), "#970: «Quà của <bé> · Việc & quà ›» ở Ví sao ⇒ tab Việc & quà đúng bé");
 });
 
-await kichBan("#947 Việc & quà: phần «Quà của <bé>» có «Phát quà» (ứng N, Con tự đổi), «Đã phát gần đây» huỷ được, «Ví sao ›» + viên sao dưới avatar mở Ví sao", async () => {
+await kichBan("#947 Việc & quà: phần «Quà của <bé>» có «Phát quà» (Ba Mẹ cho vay N, Con tự đổi), «Đã phát gần đây» huỷ được, «Ví sao ›» + viên sao dưới avatar mở Ví sao", async () => {
   const BA = "Bảo Anh";
   kb["GET con/c1/da-phat"] = { ds: [
     { id: "ph1", ten: "Chọn thực đơn bữa tối", loai: "dac_quyen", diem: 50, ung: 5, hinh: null, luc: luc(30), trangThai: "da_trao", huyDuoc: true },
@@ -1522,21 +1525,26 @@ await kichBan("#947 Việc & quà: phần «Quà của <bé>» có «Phát quà�
     { id: "qv", ten: "AiiCafe 20k", loai: "voucher", diem: 200, menh_gia: 20000, ton_kho: null, toi_da_thang: null, chi_cuoi_tuan: false, bat: true }] };
   await di("/diem-qua");
   xet(await doi(`Quà của ${BA}`), "tab Việc & quà có phần «Quà của <bé>»");
-  xet(await doi("300 sao · ứng 155"), "quà thiếu sao ghi «300 sao · ứng 155»");
+  xet(await doi("300 sao · Ba Mẹ cho vay 155"), "quà thiếu sao ghi «300 sao · Ba Mẹ cho vay 155» (#1062: không còn chữ «ứng»)");
+  xet(await doi("Thiếu thì Ba Mẹ cho vay trước") && !/· ứng|Ba Mẹ ứng|ứng trước/.test(await chu()), "#1062: giải thích «Thiếu thì Ba Mẹ cho vay trước», không còn chữ «ứng»");
   xet(await doi("Con tự đổi"), "voucher AiiCafe ghi «Con tự đổi»");
   xet(await doi("Đã phát gần đây"), "có mục «Đã phát gần đây»");
   xet(await doi("Đã huỷ · hoàn 300 sao"), "lần đã huỷ ghi «Đã huỷ · hoàn 300 sao»");
   await bamChon(`[aria-label="Phát Đi xem phim cuối tuần cho ${BA}"]`);
-  xet(await doi(`Phát Đi xem phim cuối tuần cho ${BA}?`) && await doi("Phát quà · ứng 155"), "bấm «Phát quà» ⇒ bảng xác nhận «Phát quà · ứng 155»");
-  await bam("Phát quà · ứng 155");
+  xet(await doi(`Phát Đi xem phim cuối tuần cho ${BA}?`) && await doi("Phát quà · cho vay 155"), "bấm «Phát quà» ⇒ bảng xác nhận «Phát quà · cho vay 155»");
+  await bam("Phát quà · cho vay 155");
   xet(await choGoi((x) => x.d === "qua/q2/phat" && x.m === "POST" && x.body?.con === "c1"), "xác nhận ⇒ POST qua/q2/phat {con: c1}");
-  xet(await doi(`Đã phát Đi xem phim cuối tuần cho ${BA} · ứng 155 sao`), "báo đã phát kèm phần ứng");
+  xet(await doi(`Đã phát Đi xem phim cuối tuần cho ${BA} · Ba Mẹ cho vay 155 sao`), "báo đã phát kèm phần Ba Mẹ cho vay");
   await bamChon('[aria-label="Huỷ lần phát Chọn thực đơn bữa tối"]');
-  xet(await doi("Huỷ lần phát Chọn thực đơn bữa tối?") && await doi("nhận lại 45 sao (50 − 5 Ba Mẹ đã ứng)"), "hỏi lại trước khi huỷ: số sao về ví khớp lịch sử (#1036)");
+  xet(await doi("Huỷ lần phát Chọn thực đơn bữa tối?") && await doi("nhận lại 45 sao (50 − 5 Ba Mẹ đã cho vay)"), "hỏi lại trước khi huỷ: số sao về ví khớp lịch sử (#1036)");
   await bam("Huỷ quà Chọn thực đơn bữa tối");
   xet(await choGoi((x) => x.d === "phieu/ph1/huy" && x.m === "POST"), "huỷ ⇒ POST phieu/ph1/huy");
   xet(await doi("Đã huỷ Chọn thực đơn bữa tối · hoàn 45 sao"), "báo huỷ ghi số sao thật về ví (50 − 5 ứng đã gỡ)");
-  await bam("Ví sao ›");
+  // #1062: lối vào Ví sao là viên nút nổi (nền + viền), không chữ liên kết nhỏ
+  const nutVi = await js(`(() => { const e = document.querySelector('[aria-label="Mở Ví sao của ${BA}"]'); if (!e) return null; const c = getComputedStyle(e), r = e.getBoundingClientRect();
+    return { vien: parseFloat(c.borderTopWidth), bong: c.boxShadow !== "none", cao: r.height }; })()`);
+  xet(nutVi && nutVi.vien >= 1 && nutVi.bong && nutVi.cao >= 40, `«Ví sao ›» ở phần Quà trông như nút: viền + bóng, cao ≥ 40 (${JSON.stringify(nutVi)})`);
+  await bamChon(`[aria-label="Mở Ví sao của ${BA}"]`);
   xet(await doi(`Ví sao của ${KEN}`), "«Ví sao ›» ở phần Quà ⇒ màn Ví sao");
   await di("/hom-nay");
   await bamChon(`[aria-label="Ví sao của ${KEN}"]`);
@@ -1551,12 +1559,12 @@ await kichBan("#1061 Việc & quà: «Sửa» ở dòng quà, «Sửa ›» ở 
     { id: "qv", ten: "AiiCafe 20k", loai: "voucher", diem: 200, menh_gia: 20000, ton_kho: null, toi_da_thang: null, chi_cuoi_tuan: false, bat: true }] };
   await di("/diem-qua");
   xet(await doi("Đã phát gần đây · 2 · 1 còn huỷ được"), "đầu tab có lối tắt «Đã phát gần đây · 2 · 1 còn huỷ được»");
-  const yTruoc = await js("(() => { const e = [...document.querySelectorAll('div,span')].filter((x) => x.innerText?.trim() === 'Bấm nhầm thì huỷ trong 24 giờ: sao về lại cho con, phần Ba Mẹ ứng cũng gỡ.').pop(); return e ? e.getBoundingClientRect().y : null; })()");
+  const yTruoc = await js("(() => { const e = [...document.querySelectorAll('div,span')].filter((x) => x.innerText?.trim() === 'Bấm nhầm thì huỷ trong 24 giờ: sao về lại cho con, phần Ba Mẹ cho vay cũng gỡ.').pop(); return e ? e.getBoundingClientRect().y : null; })()");
   await bamChon(`[aria-label="Xem quà đã phát gần đây của Bảo Anh"]`);
   let cuon = false;
   for (let t = 0; t < 4000 && !cuon; t += 250) {
     await sleep(250);
-    const y = await js("(() => { const e = [...document.querySelectorAll('div,span')].filter((x) => x.innerText?.trim() === 'Bấm nhầm thì huỷ trong 24 giờ: sao về lại cho con, phần Ba Mẹ ứng cũng gỡ.').pop(); return e ? e.getBoundingClientRect().y : null; })()");
+    const y = await js("(() => { const e = [...document.querySelectorAll('div,span')].filter((x) => x.innerText?.trim() === 'Bấm nhầm thì huỷ trong 24 giờ: sao về lại cho con, phần Ba Mẹ cho vay cũng gỡ.').pop(); return e ? e.getBoundingClientRect().y : null; })()");
     cuon = typeof y === "number" && typeof yTruoc === "number" && y < yTruoc - 20;
   }
   const yKhoi = await js("(() => { const e = [...document.querySelectorAll('div,span')].filter((x) => x.innerText?.trim() === 'Đã phát gần đây').pop(); return e ? e.getBoundingClientRect().y : null; })()");

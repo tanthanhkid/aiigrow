@@ -1,7 +1,7 @@
-// «Phát quà cho con» dùng chung (#887 bàn them-1akngbxb v9 · #947): Ba Mẹ phát ngay, không cần máy của con; thiếu sao thì ứng trước (một giao dịch ở
-// máy chủ — POST qua/:id/phat). Mỗi quà của bé: «N sao» / «N sao · ứng X» + nút «Phát quà»; voucher AiiCafe «Con tự đổi»; quà con đã đổi đang chờ ⇒
-// «Đã trao» (Ví sao) hoặc nhãn «Chờ trao» (tab Việc & quà — đã có khối «Quà chờ trao» riêng). Dưới là «Đã phát gần đây» (GET con/:id/da-phat):
-// xem lại các lần đã phát, huỷ lần bấm nhầm trong 24 giờ (POST phieu/:id/huy — hoàn sao, gỡ phần đã ứng). Dùng ở tab «Việc & quà» và màn Ví sao.
+// «Phát quà cho con» dùng chung (#887 bàn them-1akngbxb v9 · #947): Ba Mẹ phát ngay, không cần máy của con; thiếu sao thì Ba Mẹ cho vay trước (#1062: chữ «cho vay», không «ứng»; một giao dịch ở
+// máy chủ — POST qua/:id/phat). Mỗi quà của bé: «N sao» / «N sao · Ba Mẹ cho vay X» + nút «Phát quà»; voucher AiiCafe «Con tự đổi»; quà con đã đổi đang chờ ⇒
+// «Đã trao» (traoTaiCho) hoặc nhãn «Chờ trao» (tab Việc & quà — đã có khối «Quà chờ trao» riêng). Dưới là «Đã phát gần đây» (GET con/:id/da-phat):
+// xem lại các lần đã phát, huỷ lần bấm nhầm trong 24 giờ (POST phieu/:id/huy — hoàn sao, gỡ phần Ba Mẹ đã cho vay). Nút xác nhận giữ chữ ngắn «Phát quà · cho vay N». Dùng ở tab «Việc & quà» và màn Ví sao.
 // Gắn `key={con}` ở chỗ gọi: useTai giữ hàm tải của lần đầu.
 import { useEffect, useRef, useState } from "react";
 import { router } from "expo-router";
@@ -34,7 +34,7 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
   /** phiếu con đã đổi đang chờ trao (của bé này) */ phieu: PhieuCho[];
   /** true (Ví sao): quà chờ trao có nút «Đã trao» + liệt kê cả phiếu không còn quà; false (tab): chỉ nhãn «Chờ trao» */ traoTaiCho?: boolean;
   /** nhà chưa có quà nào và chưa phát lần nào ⇒ không vẽ gì (tab) */ anKhiTrong?: boolean;
-  tieu: string; phaiTieu?: { chu: string; bam: () => void };
+  tieu: string; phaiTieu?: Parameters<typeof TieuMuc>[0]["phai"];
   /** sau khi phát / huỷ / trao: màn gọi tải lại số sao */ xong: () => void; bao: (chu: string, hoan?: () => void) => void;
   /** đổi mỗi lần màn tải lại (kéo để tải) ⇒ mục này tải lại theo */ lanTai?: unknown;
   /** #1061: báo vị trí khối «Đã phát gần đây» (null = không có khối) — chỉ dùng khi MucPhatQua là con trực tiếp của Man (y theo nội dung cuộn); truyền hàm ổn định (setState) */
@@ -83,7 +83,7 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
       const r = await bm.goi<{ phieu: string; ung: number }>(`qua/${phat.id}/phat`, { con });
       const tq = tenVoucher(phat.ten);
       setPhat(null);
-      bao(`Đã phát ${tq} cho ${ten}${r.ung > 0 ? ` · ứng ${soVN(r.ung)} sao` : ""}`, () => {
+      bao(`Đã phát ${tq} cho ${ten}${r.ung > 0 ? ` · Ba Mẹ cho vay ${soVN(r.ung)} sao` : ""}`, () => {
         // toast thuộc màn — mục này có thể đã đổi bé (gỡ) ⇒ báo lỗi bằng toast, không dựa vào state của mục
         void huyPhieu(r.phieu).then(() => { void taiHet(); }, (e: unknown) => bao(`Chưa huỷ được: ${e instanceof Error ? e.message : "lỗi mạng"}`));
       });
@@ -110,12 +110,12 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
     <>
       <TieuMuc ic="qua" chu={tieu} phai={phaiTieu} />
       {baMe && d.qua.length ? <Chu co={13.5} mau={M.chu2} style={{ marginTop: -4, marginHorizontal: 4 }}>
-        {"Đủ sao thì trừ sao. "}<Chu kieu="dam" co={13.5} mau={M.chu}>Thiếu thì Ba Mẹ ứng trước</Chu>{", con trả bằng sao nhiệm vụ."}</Chu> : null}
+        {"Đủ sao thì trừ sao. "}<Chu kieu="dam" co={13.5} mau={M.chu}>Thiếu thì Ba Mẹ cho vay trước</Chu>{", con trả bằng sao nhiệm vụ."}</Chu> : null}
       <The>
         {d.qua.map((q, i) => {
           const cho = phieu.find((p) => tenVoucher(p.ten) === tenVoucher(q.ten));
           const ung = Math.max(0, q.diem - sao);
-          const phuQua = cho ? "Con đã đổi · chờ trao" : ung > 0 ? `${soVN(q.diem)} sao · ứng ${soVN(ung)}` : `${soVN(q.diem)} sao`;
+          const phuQua = cho ? "Con đã đổi · chờ trao" : ung > 0 ? `${soVN(q.diem)} sao · Ba Mẹ cho vay ${soVN(ung)}` : `${soVN(q.diem)} sao`;
           return (
             // #1061: lối sửa / xoá quà ngay ở dòng quà (trước chỉ vào được từ «+ Quà») — ô hình có viên bút «Sửa», không lấy thêm bề ngang của tên quà;
             // voucher (Ba Mẹ mua bằng tiền) không sửa ở màn Sửa quà — như danh sách quà (vi/qua › qua-mua)
@@ -147,23 +147,23 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
           <The>
             {daPhat.map((x, i) => (
               <HangViec key={x.id} dau={i === 0} trai={<OLomIcon ic={icQua({ hinh: x.hinh, loai: x.loai, ten: x.ten }) as TenIcon} />} tieu={tenVoucher(x.ten)}
-                phu={x.trangThai === "huy" ? (x.diem - x.ung > 0 ? `Đã huỷ · hoàn ${soVN(x.diem - x.ung)} sao` : "Đã huỷ") : `${khiPhat(x.luc)} · ${soVN(x.diem)} sao${x.ung > 0 ? ` · ứng ${soVN(x.ung)}` : ""}`}
+                phu={x.trangThai === "huy" ? (x.diem - x.ung > 0 ? `Đã huỷ · hoàn ${soVN(x.diem - x.ung)} sao` : "Đã huỷ") : `${khiPhat(x.luc)} · ${soVN(x.diem)} sao${x.ung > 0 ? ` · Ba Mẹ cho vay ${soVN(x.ung)}` : ""}`}
                 phai={x.trangThai === "huy" ? <Nhan loai="xam" chu="Đã huỷ" />
                   : baMe && x.huyDuoc ? <Nut chu="Huỷ" loai="vien" nho nhanDoc={`Huỷ lần phát ${tenVoucher(x.ten)}`} bam={() => setHuy(x)} />
                   : <Nhan loai="ok" chu="Đã trao" />} />
             ))}
           </The>
-          {baMe ? <Chu co={12.5} mau={M.chu3} style={{ marginTop: -4, marginHorizontal: 4 }}>Bấm nhầm thì huỷ trong 24 giờ: sao về lại cho con, phần Ba Mẹ ứng cũng gỡ.</Chu> : null}
+          {baMe ? <Chu co={12.5} mau={M.chu3} style={{ marginTop: -4, marginHorizontal: 4 }}>Bấm nhầm thì huỷ trong 24 giờ: sao về lại cho con, phần Ba Mẹ cho vay cũng gỡ.</Chu> : null}
         </View>
       ) : null}
 
       <BangTruot mo={phat !== null} dong={() => setPhat(null)} tieu={phat ? `Phát ${tenVoucher(phat.ten)} cho ${ten}?` : ""}>
         <Chu co={14.5} mau={M.chu2}>
-          {ungPhat > 0 ? `${ten} còn ${soVN(sao)} sao, quà ${soVN(phat?.diem ?? 0)} sao. Ba Mẹ ứng trước ${soVN(ungPhat)} sao, con trả bằng sao nhiệm vụ.`
+          {ungPhat > 0 ? `${ten} còn ${soVN(sao)} sao, quà ${soVN(phat?.diem ?? 0)} sao. Ba Mẹ cho vay trước ${soVN(ungPhat)} sao, con trả bằng sao nhiệm vụ.`
             : `Trừ ${soVN(phat?.diem ?? 0)} sao của ${ten}. Quà ghi là đã trao.`}
         </Chu>
         <BaoLoi loi={loiPhat ?? lamPhat.loi} />
-        <Nut chu={ungPhat > 0 ? `Phát quà · ứng ${soVN(ungPhat)}` : "Phát quà"} rong dangChay={lamPhat.dangChay} bam={xacNhanPhat} />
+        <Nut chu={ungPhat > 0 ? `Phát quà · cho vay ${soVN(ungPhat)}` : "Phát quà"} rong dangChay={lamPhat.dangChay} bam={xacNhanPhat} />
         <Nut chu="Thôi" loai="ma" rong bam={() => setPhat(null)} />
       </BangTruot>
       <HoiLai mo={huy !== null} dong={() => setHuy(null)} tieu={huy ? `Huỷ lần phát ${tenVoucher(huy.ten)}?` : ""}
@@ -177,8 +177,8 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
 function cauHuy(h: Pick<DaPhat, "diem" | "ung">, ten: string) {
   if (h.ung <= 0) return `${ten} nhận lại ${soVN(h.diem)} sao.`;
   const ve = h.diem - h.ung;
-  return ve > 0 ? `${ten} nhận lại ${soVN(ve)} sao (${soVN(h.diem)} − ${soVN(h.ung)} Ba Mẹ đã ứng).`
-    : `Gỡ ${soVN(h.ung)} sao Ba Mẹ đã ứng, ${ten} không nhận lại sao.`;
+  return ve > 0 ? `${ten} nhận lại ${soVN(ve)} sao (${soVN(h.diem)} − ${soVN(h.ung)} Ba Mẹ đã cho vay).`
+    : `Gỡ ${soVN(h.ung)} sao Ba Mẹ đã cho vay, ${ten} không nhận lại sao.`;
 }
 
 /** #1061: ô hình quà bấm được để sửa (44×44) — viên bút nhỏ góc dưới phải cho biết «Sửa» → màn Sửa quà (có «Xoá quà này»). */

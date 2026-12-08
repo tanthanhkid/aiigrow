@@ -16,6 +16,7 @@ import { docSoNguyen, loiSoTrongKhoang, soCoDauGo } from "@/lib/so-nguyen";
 import { BangChoVay, cauNo, kieuSao, MAU_NO, saoTu, soChinh, soVN, thamSoXongVay, type SaoCon } from "@/lib/so-sao";
 import { cauDieuChinh, cauTraNo, ghepTraNo } from "@/lib/tra-no";
 import type { TenIcon } from "@/lib/ui";
+import { tenVoucher } from "@/lib/s3";
 
 type Vi = { soDu: number; sao?: number; lichSu: Diem[] };
 /** GET con/:id/vi-sao */
@@ -47,10 +48,19 @@ function hangVi(ds: DongVi[], noNay: number, saoNay: number): Hang[] {
     }
     if (x.kieu === "vay") { out.push({ key: x.id, ic: "sao", tieu: `Ba Mẹ cho vay ${soVN(x.delta)} sao`, phu: `${khi}${x.tenNguoi ? ` · ${x.tenNguoi}` : ""}`, nhan: `vay ${soVN(x.delta)}`, loai: "canh" }); continue; }
     if (x.kieu === "hoan_vay") { out.push({ key: x.id, ic: "sao", tieu: "Hoàn tác cho vay", phu: `${khi}${x.tenNguoi ? ` · ${x.tenNguoi}` : ""}`, nhan: `${soVN(x.delta)} sao`, loai: "xam" }); continue; }
-    out.push({ key: x.id, ic: x.delta > 0 ? (x.nguoi ? "mu" : "may_tinh") : x.kieu === "doi_qua" ? "coc" : x.kieu === "choi" ? "game" : "dongho",
-      tieu: x.lyDo, phu: `${khi}${x.tenNguoi ? ` · ${x.tenNguoi}` : ""}`, nhan: `${x.delta > 0 ? "+" : ""}${soVN(x.delta)} sao`, loai: x.delta > 0 ? "diem" : "xam" });
+    const qua = x.delta < 0 && (x.loai === "doi_qua" || x.loai === "voucher");
+    out.push({ key: x.id, ic: x.delta > 0 ? (x.nguoi ? "mu" : "may_tinh") : qua || x.kieu === "doi_qua" ? "coc" : x.kieu === "choi" ? "game" : "dongho",
+      tieu: qua ? tieuQua(x) : x.lyDo, phu: `${khi}${x.tenNguoi ? ` · ${x.tenNguoi}` : ""}`, nhan: `${x.delta > 0 ? "+" : ""}${soVN(x.delta)} sao`, loai: x.delta > 0 ? "diem" : "xam" });
   }
   return out;
+}
+/** #1062: dòng trừ sao vì quà dùng cùng chữ với nút — Ba Mẹ bấm «Phát quà» (dòng có người ghi) ⇒ «Ba Mẹ phát quà «Kem»»;
+ *  bé tự đổi ở máy của bé ⇒ «Đổi sao lấy quà «Kem»». Máy chủ ghi ly_do «Đổi <tên>» cho cả hai ⇒ lấy tên từ đó. */
+function tieuQua(x: Pick<DongVi, "lyDo" | "nguoi">) {
+  if (!/^Đổi\s+/.test(x.lyDo)) return x.lyDo;   // dòng cũ không theo mẫu «Đổi <tên>» ⇒ giữ nguyên
+  // tên như danh sách quà (tenVoucher: «AiiCafe 20k» ⇒ «Voucher AiiCafe 20k»); ly_do bị cắt 120 ký tự có thể mất «»» ⇒ gỡ từng dấu
+  const ten = tenVoucher(x.lyDo.replace(/^Đổi\s+/, "").replace(/^«/, "").replace(/»$/, "").trim()) || "quà";
+  return x.nguoi ? `Ba Mẹ phát quà «${ten}»` : `Đổi sao lấy quà «${ten}»`;
 }
 /** Ví cũ (con/:id/vi) → dòng dạng vi-sao. */
 const tuViCu = (l: Diem[]): DongVi[] => l.map((x, i) => ({ id: `cu${i}`, delta: x.delta, loai: x.loai, lyDo: x.ly_do, nguoi: x.nguoi, tenNguoi: x.ten_nguoi ?? null, luc: x.created_at,
