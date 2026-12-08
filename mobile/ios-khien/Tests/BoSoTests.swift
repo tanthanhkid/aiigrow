@@ -4,9 +4,9 @@ import XCTest
 
 final class BoSoTests: XCTestCase {
   static func bangCa() throws -> [[String: Any]] {
-    // …/agent-ios/Tests/BoSoTests.swift → gốc repo = lên 3 cấp
+    // …/mobile/ios-khien/Tests/BoSoTests.swift → gốc repo = lên 4 cấp
     var u = URL(fileURLWithPath: #filePath)
-    for _ in 0..<3 { u.deleteLastPathComponent() }
+    for _ in 0..<4 { u.deleteLastPathComponent() }
     let f = u.appendingPathComponent("server/lib/test-fixtures/bo-so-ca.json")
     let d = try Data(contentsOf: f)
     return try XCTUnwrap(try JSONSerialization.jsonObject(with: d) as? [[String: Any]])
