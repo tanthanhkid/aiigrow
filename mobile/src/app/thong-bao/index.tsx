@@ -45,12 +45,14 @@ export function chuNoQua(tieu: string): { tieu: string; phu: string } | null {
 }
 
 /** #1066: tab «Cần trả lời» chia nhóm theo loại — việc con nộp · app & web con xin · xin vay sao · quà · máy & cảnh báo (thứ tự hiện). */
-type LoaiCan = "viec" | "app" | "sao" | "qua" | "may";
-const NHOM_CAN: [LoaiCan, string][] = [["viec", "Việc con nộp"], ["app", "App & web con xin"], ["sao", "Xin vay sao"], ["qua", "Quà"], ["may", "Máy & cảnh báo"]];
+type LoaiCan = "viec" | "app" | "sao" | "xin" | "qua" | "may";
+const NHOM_CAN: [LoaiCan, string][] = [["viec", "Việc con nộp"], ["app", "App & web con xin"], ["sao", "Con xin vay sao"], ["xin", "Con xin khác"], ["qua", "Quà"], ["may", "Máy & cảnh báo"]];
 const LOAI_CAN_MC: Record<string, LoaiCan> = { nop_bai: "viec", con_xin: "app", app_moi: "app", qua: "qua" };
 const LOAI_CAN_NHOM: Partial<Record<Nhom, LoaiCan>> = { nhiem_vu: "viec", thanh_tich: "viec", yeu_cau: "app", xin_app: "app", mo_tep: "app", qua: "qua" };
-/** loại của một dòng cần trả lời: lời xin vay («Xin vay 20 sao») ⇒ «sao»; còn lại theo loại máy chủ / nhóm, không rõ ⇒ «máy & cảnh báo» */
-const loaiCan = (tieu: string, l: LoaiCan | undefined): LoaiCan => (/^Xin vay /.test(tieu) ? "sao" : l ?? "may");
+/** loại của một dòng cần trả lời: lời xin vay («Xin vay 20 sao», «Ken xin vay 15 sao») ⇒ «sao»; lời xin không phải app / web («Xin phép», «Xin thêm 15 phút»)
+ *  ⇒ «xin»; còn lại theo loại máy chủ / nhóm, không rõ ⇒ «máy & cảnh báo» */
+const loaiCan = (tieu: string, l: LoaiCan | undefined): LoaiCan =>
+  /xin vay/i.test(tieu) ? "sao" : l === "app" && /xin (phép|thêm \d+ phút)/i.test(tieu) ? "xin" : l ?? "may";
 
 const ngayCua = (s: string) => {
   const t = new Date(s), h = new Date();

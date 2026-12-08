@@ -1716,7 +1716,7 @@ await kichBan("#1035: một bộ số «việc cần Ba Mẹ» — chấm Hôm n
   xet(await doi("Việc con nộp"), "#1066: «Cần trả lời» có nhóm «Việc con nộp»");
   {
     const t = (await chu()) ?? "", vt = (x) => t.indexOf(x);
-    xet(["Việc con nộp", "Xin vay sao", "Quà", "Máy & cảnh báo"].every((x) => vt(x) >= 0) && vt("Việc con nộp") < vt("Ken nộp «Rửa chén") && vt("Xin vay sao") < vt("Xin vay 15 sao")
+    xet(["Việc con nộp", "Con xin vay sao", "Quà", "Máy & cảnh báo"].every((x) => vt(x) >= 0) && vt("Việc con nộp") < vt("Ken nộp «Rửa chén") && vt("Con xin vay sao") < vt("Xin vay 15 sao")
       && vt("Quà") < vt("Ken đổi «Chọn món") && vt("Máy & cảnh báo") < vt("Cảnh báo thử một") && vt("Máy & cảnh báo") < vt("Máy thử hai") && !t.includes("Trước đó"),
       "#1066: mỗi dòng nằm dưới đúng nhóm (việc · xin vay sao · quà · máy & cảnh báo), không chia «Hôm nay / Trước đó»");
   }

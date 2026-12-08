@@ -30,7 +30,10 @@ test("#1066 tên máy: tên Ba Mẹ đặt giữ nguyên; tên hệ điều hàn
   assert.equal(tenMayNk("AIIGROW-CON", "mac", null), "MacBook");
   assert.equal(tenMayNk("AIIGROW-CON", null, "Bảo Anh"), "máy của Bảo Anh");
   assert.equal(tenMayNk("maytinh6", null, null), "maytinh6");
-  assert.equal(cauSuKien("doi_ten_may", { tu: "DESKTOP-M01CK08", den: "Máy học bài" }, "Ba Hùng")?.tieu, "Ba Hùng đổi tên máy «DESKTOP-M01CK08» thành «Máy học bài»");
+  assert.equal(tenMayNk("PC-2", "windows", "Bảo Anh"), "PC-2", "tên Ba Mẹ đặt có gạch / số vẫn giữ");
+  assert.equal(tenMayNk("DESKTOP-ABC12", null, null), "một máy", "không biết bé / loại máy ⇒ không lộ tên kỹ thuật");
+  assert.equal(cauSuKien("doi_ten_may", { tu: "DESKTOP-M01CK08", den: "Máy học bài" }, "Ba Hùng")?.tieu, "Ba Hùng đặt tên máy «Máy học bài»");
+  assert.equal(cauSuKien("doi_ten_may", { tu: "Máy cũ", den: "Máy học bài" }, "Ba Hùng")?.tieu, "Ba Hùng đổi tên máy «Máy cũ» thành «Máy học bài»");
 });
 
 test("#1066 API: đổi nhóm ghi «từ … thành …»; khoá máy hiện tên máy Ba Mẹ đặt, không phải tên hệ điều hành", async () => {
@@ -47,4 +50,5 @@ test("#1066 API: đổi nhóm ghi «từ … thành …»; khoá máy hiện tê
   await g.doiTenMay(fam, may, "Máy học bài", bm);
   ds = (await nhatKyCaNha(fam)).ds.map((x: { tieu: string }) => x.tieu);
   assert.ok(ds.includes("Mẹ Lan khoá Máy học bài"), "đổi tên sau ⇒ dòng cũ dùng tên mới: " + ds.join(" | "));
+  assert.ok(!ds.some((t: string) => /DESKTOP-/.test(t)), "sau khi đổi tên cũng không lộ tên kỹ thuật: " + ds.join(" | "));
 });
