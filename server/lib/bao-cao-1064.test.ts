@@ -9,7 +9,8 @@ const g = await import("./gia-dinh.ts");
 const { xuLyM } = await import("./api-m.ts");
 const { taoPhien } = await import("./auth.ts");
 const { q, newId } = await import("./db.ts");
-const { gioDiaPhuong, dauTuan, congNgay } = await import("./gio.ts");
+const { xuatCsvBaoCao } = await import("./xuat-csv.ts");
+const { dauTuan, congNgay } = await import("./gio.ts");
 const { taoNha } = await import("./test-fixtures/nha.ts");
 
 const VN = (s: string) => new Date(`${s}+07:00`);
@@ -18,10 +19,10 @@ const loi = async (p: Promise<unknown>, ma: string) => assert.rejects(p, (e: { m
 async function dung(con: string, may: string, ngay: string, muc: string, loai: string, phut: number) {
   await q(`insert into usage(device_id, child_id, ngay, muc, loai, phut) values ($1, $2, $3, $4, $5, $6)`, [may, con, ngay, muc, loai, phut]);
 }
-/** dòng sổ `choi` (1 sao = 1 phút) ghi máy phát sinh — như so-sao › truChoi */
-async function choi(con: string, may: string | null, luc: Date, phut: number) {
-  await q(`insert into points(id, child_id, delta, loai, ly_do, ref, created_at, device_id) values ($1, $2, $3, 'choi', 'Chơi', null, $4, $5)`,
-    [newId(), con, -phut, luc, may]);
+/** dòng sổ `choi` (1 sao = 1 phút) ghi máy phát sinh — như so-sao › truChoi; `loai` khác để thử dòng không rõ máy (doi_gio, hoan) */
+async function choi(con: string, may: string | null, luc: Date, phut: number, loai = "choi") {
+  await q(`insert into points(id, child_id, delta, loai, ly_do, ref, created_at, device_id) values ($1, $2, $3, $4, 'Chơi', null, $5, $6)`,
+    [newId(), con, -phut, loai, luc, may]);
 }
 
 async function nha() {
@@ -88,6 +89,39 @@ test("may: phút chơi + «Dùng nhiều nhất» chỉ của máy đó; sao ki�
   assert.deepEqual(l.tuanNay.dungNhieu.map((x) => x.muc), ["roblox.exe"]);
 });
 
+test("choiTheoNgay: dòng không rõ máy chia theo tỷ lệ phút giải trí đo được của máy trong ngày", () => {
+  const ds = [{ ngay: "d1", may: "a", phut: 10 }, { ngay: "d1", may: "", phut: 30 }, { ngay: "d2", may: "", phut: 20 }, { ngay: "d3", may: "b", phut: 5 }];
+  const doMay = [{ ngay: "d1", may: "a", phut: 20 }, { ngay: "d1", may: "b", phut: 40 }];
+  assert.deepEqual(bc.choiTheoNgay(ds, null), { d1: 40, d2: 20, d3: 5 });
+  assert.deepEqual(bc.choiTheoNgay(ds, "a", doMay), { d1: 10 + 10, d2: 0, d3: 0 }, "d1: 30 × 20/60; d2 không đo được ⇒ không chia");
+  assert.deepEqual(bc.choiTheoNgay(ds, "b", doMay), { d1: 20, d2: 0, d3: 5 });
+});
+
+test("may: dòng sổ cũ không ghi máy (trước #810) và hoàn phút vẫn vào máy theo usage — tổng các máy = mọi máy", async () => {
+  const { fam, con, laptop, pc } = await nha();
+  const now = VN("2026-12-09T10:00:00");
+  await choi(con, null, VN("2026-12-08T09:00:00"), 60);              // dòng cũ không rõ máy
+  await choi(con, null, VN("2026-12-08T11:00:00"), -12, "hoan");     // hoàn 12 phút (delta +12), không rõ máy
+  await dung(con, laptop, "2026-12-08", "roblox.exe", "giai_tri", 30);
+  await dung(con, pc, "2026-12-08", "minecraft.exe", "giai_tri", 10);
+  const tatCa = (await bc.baoCaoTuan(fam, con, now)).tuanNay.tongGiaiTri;
+  const l = (await bc.baoCaoTuan(fam, con, now, false, { may: laptop })).tuanNay.tongGiaiTri;
+  const p = (await bc.baoCaoTuan(fam, con, now, false, { may: pc })).tuanNay.tongGiaiTri;
+  assert.equal(tatCa, 48);
+  assert.equal(l, 36, "48 × 30/40");
+  assert.equal(p, 12, "48 × 10/40");
+});
+
+test("CSV theo tuần + máy đang xem", async () => {
+  const { fam, con, laptop, pc } = await nha();
+  const now = VN("2026-12-09T10:00:00");
+  await choi(con, laptop, VN("2026-12-01T09:00:00"), 50);
+  await choi(con, pc, VN("2026-12-01T10:00:00"), 7);
+  const r = await xuatCsvBaoCao(fam, con, now, { lui: 1, may: laptop });
+  assert.match(r.tenTep, /-2026-11-30\.csv$/);
+  assert.ok(r.noiDung.includes("50"), "phút của Laptop tuần trước");
+});
+
 test("may không thuộc Con / Con nhà khác ⇒ 404", async () => {
   const { fam, con } = await nha();
   const khac = await nha();
@@ -96,19 +130,21 @@ test("may không thuộc Con / Con nhà khác ⇒ 404", async () => {
 });
 
 test("API GET con/:id/bao-cao?lui=&may=: lùi tuần, lọc máy, máy lạ 404", async () => {
-  const { fam, bm, con, laptop, pc } = await nha();
+  // đường API dùng new Date() bên trong (t.mock.timers với Date làm tiến trình test không thoát ở tệp này) ⇒ test không tự đọc đồng hồ:
+  // lấy «hôm nay» do máy chủ trả rồi đặt dòng sổ theo tuần đó
+  const { bm, con, laptop, pc } = await nha();
   const tok = await taoPhien(bm);
   const goi = async (duong: string) => {
     const r = await xuLyM(new Request(`http://x/api/m/${duong}`, { headers: { authorization: `Bearer ${tok}` } }), duong.split("?")[0].split("/"));
     return { status: r.status, body: (await r.json()) as any };
   };
-  // mốc theo tuần của hôm nay (máy chủ dùng đồng hồ thật ở đường API): dòng sổ đặt vào trưa thứ Hai tuần trước
-  const homNay = gioDiaPhuong(new Date(), "Asia/Ho_Chi_Minh").ngay, t2Truoc = congNgay(dauTuan(homNay), -7);
+  const dau0 = await goi(`con/${con}/bao-cao`);
+  const homNay: string = dau0.body.homNay, t2Nay = dauTuan(homNay), t2Truoc = congNgay(t2Nay, -7);
   await choi(con, laptop, VN(`${t2Truoc}T12:00:00`), 25);
   await choi(con, pc, VN(`${t2Truoc}T13:00:00`), 10);
   const nay = await goi(`con/${con}/bao-cao`);
   assert.equal(nay.status, 200);
-  assert.equal(nay.body.tuanNay.dau, dauTuan(homNay));
+  assert.equal(nay.body.tuanNay.dau, t2Nay);
   assert.equal(nay.body.homNay, homNay);
   assert.equal(nay.body.may.length, 2);
   const truoc = await goi(`con/${con}/bao-cao?lui=1`);
@@ -120,6 +156,5 @@ test("API GET con/:id/bao-cao?lui=&may=: lùi tuần, lọc máy, máy lạ 404"
   const sai = await goi(`con/${con}/bao-cao?may=khong-co`);
   assert.equal(sai.status, 404);
   assert.equal(sai.body.error, "khong_thay_may");
-  assert.equal((await goi(`con/${con}/bao-cao?lui=-2`)).body.tuanNay.dau, dauTuan(homNay), "lui âm ⇒ tuần này");
-  void fam;
+  assert.equal((await goi(`con/${con}/bao-cao?lui=-2`)).body.tuanNay.dau, t2Nay, "lui âm ⇒ tuần này");
 });

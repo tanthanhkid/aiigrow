@@ -1840,7 +1840,9 @@ await kichBan("#1064 Báo cáo: chọn tuần «‹ Tuần này ›» lùi từn
   xet(await doi("Mọi máy"), "bé có 2 máy ⇒ chip «Mọi máy» + từng máy");
   await bam("Laptop");
   xet(await choGoi((x) => x.d === "con/c1/bao-cao" && x.q === "?lui=1&may=m1"), "chọn máy ⇒ ?lui=1&may=m1");
-  xet(await doi("Giờ chơi của Bảo Anh trên Laptop"), "tiêu đề thẻ nêu máy (bỏ «của …»)");
+  xet(await doi("Giờ chơi của Bảo Anh trên Laptop"), "tiêu đề thẻ nêu máy (bỏ «của <bé>»)");
+  await bam("Xuất báo cáo tuần (CSV cho Excel)");
+  xet(await choGoi((x) => x.d === "con/c1/bao-cao/csv" && x.q === "?lui=1&may=m1"), "CSV theo tuần + máy đang xem");
   xet(await doi("Sao tính chung mọi máy của bé"), "nói rõ sao không chia theo máy");
   // một máy ⇒ không có chip máy
   kb["GET con/c1/bao-cao"] = { ...BC, may: [{ id: "m1", ten: "Laptop" }] };

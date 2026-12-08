@@ -50,6 +50,7 @@ export function csvBaoCao(bc: BaoCao) {
   return { tenTep: `aiigrow-bao-cao-${ten}-${nay.dau}.csv`, noiDung: "﻿" + r.join("\r\n") + "\r\n" };
 }
 
-export async function xuatCsvBaoCao(fam: string, con: string, now = new Date()) {
-  return csvBaoCao(await baoCaoTuan(fam, con, now));
+/** #1064: `o` = tuần / máy đang xem ở Báo cáo (lui, may) — tệp khớp màn. */
+export async function xuatCsvBaoCao(fam: string, con: string, now = new Date(), o: { lui?: number; may?: string | null } = {}) {
+  return csvBaoCao(await baoCaoTuan(fam, con, now, false, o));
 }

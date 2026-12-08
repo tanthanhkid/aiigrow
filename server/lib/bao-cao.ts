@@ -76,25 +76,42 @@ export function vayTheoNgay(dau: { s: number; d: number }, ngay: { net: number; 
 }
 
 /** #1064: `may` = chỉ một máy — phút chơi (sổ `choi` ghi device_id / phiên chơi của máy) và phút app (usage) lọc theo máy; sao kiếm / vay / tiêu
- *  là sổ của Con (không theo máy) nên giữ nguyên, phần «sao vay theo ngày» bỏ (không chia được theo máy). */
+ *  là sổ của Con (không theo máy) nên giữ nguyên, phần «sao vay theo ngày» bỏ (không chia được theo máy).
+ *  Dòng sổ KHÔNG ghi máy (trước #810, đổi giờ, hoàn phút…) chia cho các máy theo tỷ lệ phút giải trí đo được (usage) trong ngày — như #810 «suy theo usage». */
+/** #1064: phút chơi theo ngày từ dòng sổ (ngày, máy, phút). Không lọc máy ⇒ cộng hết. Lọc máy ⇒ phút của máy + phần dòng không rõ máy ('')
+ *  theo tỷ lệ phút giải trí đo được của máy trong ngày (`doMay`; ngày không đo được gì ⇒ phần không rõ máy không chia cho ai). */
+export function choiTheoNgay(ds: { ngay: string; may: string; phut: number }[], may: string | null, doMay: { ngay: string; may: string; phut: number }[] = []) {
+  const kq: Record<string, number> = {};
+  for (const r of ds) {
+    if (!may || r.may === may) kq[r.ngay] = (kq[r.ngay] ?? 0) + r.phut;
+    else if (!r.may) {
+      const tong = doMay.filter((x) => x.ngay === r.ngay).reduce((a, x) => a + x.phut, 0);
+      const cua = doMay.filter((x) => x.ngay === r.ngay && x.may === may).reduce((a, x) => a + x.phut, 0);
+      kq[r.ngay] = (kq[r.ngay] ?? 0) + (tong ? Math.round((r.phut * cua) / tong) : 0);
+    } else kq[r.ngay] ??= 0;
+  }
+  return kq;
+}
+
 async function tuan(con: string, tz: string, dau: string, may: string | null = null) {
   const tu = dauNgayUtc(dau, tz), den = dauNgayUtc(congNgay(dau, 7), tz), het = congNgay(dau, 7);
   // $N cuối mỗi câu usage / sổ chơi: null = mọi máy
   const uMay = (n: number, cot = "device_id") => `and ($${n}::text is null or ${cot} = $${n})`;
   const ngayDs = Array.from({ length: 7 }, (_, i) => congNgay(dau, i));
   // 11 câu độc lập (gồm 2 câu #492 cho phần sao vay theo ngày) ⇒ chạy song song (mỗi câu là một vòng mạng tới DB)
-  const [dung, choi, kiem, tieu, duyet0, sao, top, dungNhieu, xin0, soDau, soNgay] = await Promise.all([
+  const [dung, choi, kiem, tieu, duyet0, sao, top, dungNhieu, xin0, soDau, soNgay, giaiTriMay] = await Promise.all([
     q<{ ngay: string; loai: string; phut: number }>(
       `select ngay, loai, sum(phut)::int as phut from usage where child_id = $1 and ngay >= $2 and ngay < $3 ${uMay(4)} group by ngay, loai`, [con, dau, het, may]),
     // #433 B10: MỘT nguồn phút chơi = sổ sao (1 sao = 1 phút, cách đếm cửa sổ chống trừ đôi của phần A) — không đọc play_sessions song song nữa
     // (cùng lượt chơi nằm cả ở phiên lẫn sổ ⇒ hai số lệch nhau). Cùng bộ lọc với thongKeSao ⇒ tổng giải trí = saoTieuChoi.
-    q<{ ngay: string; phut: number }>(
-      `select to_char(created_at at time zone $4, 'YYYY-MM-DD') as ngay, coalesce(-sum(delta), 0)::int as phut from points
-        where child_id = $1 and created_at >= $2 and created_at < $3 and (loai in ('choi', 'phien', 'doi_gio')
-          or (loai = 'hoan' and delta > 0 and coalesce(ref, '') not in (select id from redemptions where child_id = $1)
-              and coalesce(ref, '') not in (select id from submissions where child_id = $1)))
-          and ($5::text is null or device_id = $5 or (device_id is null and loai = 'phien' and ref in (select id from play_sessions where child_id = $1 and device_id = $5)))
-        group by 1`, [con, tu, den, tz, may]),
+    // #1064: thêm cột máy (device_id của dòng sổ, dòng `phien` cũ lấy máy của phiên chơi; '' = không rõ máy) để lọc theo máy
+    q<{ ngay: string; may: string; phut: number }>(
+      `select to_char(p.created_at at time zone $4, 'YYYY-MM-DD') as ngay,
+              coalesce(p.device_id, (select ps.device_id from play_sessions ps where p.loai = 'phien' and ps.id = p.ref and ps.child_id = $1), '') as may,
+              coalesce(-sum(p.delta), 0)::int as phut from points p
+        where p.child_id = $1 and p.created_at >= $2 and p.created_at < $3 and (p.loai in ('choi', 'phien', 'doi_gio')
+          or (p.loai = 'hoan' and p.delta > 0 and coalesce(p.ref, '') not in (select id from redemptions where child_id = $1)
+              and coalesce(p.ref, '') not in (select id from submissions where child_id = $1))) group by 1, 2`, [con, tu, den, tz]),
     q<{ nhom: string; diem: number; n: number }>(
       `select t.nhom, sum(s.diem)::int as diem, count(*)::int as n from submissions s join tasks t on t.id = s.task_id
        where s.child_id = $1 and s.trang_thai = 'duoc_duyet' and s.duyet_luc >= $2 and s.duyet_luc < $3 group by t.nhom order by diem desc`, [con, tu, den]),
@@ -126,12 +143,15 @@ async function tuan(con: string, tz: string, dau: string, may: string | null = n
     q<{ ngay: string; net: number; no: number }>(
       `select to_char(created_at at time zone $4, 'YYYY-MM-DD') as ngay, coalesce(sum(delta), 0)::int as net, coalesce(sum(delta) filter (where loai in ('vay', 'tra_no')), 0)::int as no
          from points where child_id = $1 and created_at >= $2 and created_at < $3 group by 1`, [con, tu, den, tz]),
+    // #1064: phút giải trí đo theo (ngày, máy) — chỉ khi lọc máy, để chia dòng sổ không rõ máy
+    may ? q<{ ngay: string; may: string; phut: number }>(`select ngay, device_id as may, sum(phut)::int as phut from usage
+        where child_id = $1 and ngay >= $2 and ngay < $3 and loai = 'giai_tri' group by 1, 2`, [con, dau, het]) : Promise.resolve([]),
   ]);
   const d0 = duyet0!, tong = d0.duoc + d0.tu_choi + d0.lam_lai + d0.het_han;
   const duyet = { ...d0, tong, tyLe: tong ? Math.round((d0.duoc / tong) * 100) : null };
   const giaiTriNgay = Object.fromEntries(ngayDs.map((d) => [d, 0]));
   const choiTho: Record<string, number> = {};   // chưa chặn âm: khớp với `net` của sổ sao khi tính phần vay
-  for (const p of choi) if (p.ngay in giaiTriNgay) { giaiTriNgay[p.ngay] = Math.max(0, p.phut); choiTho[p.ngay] = p.phut; }
+  for (const [ngay, phut] of Object.entries(choiTheoNgay(choi, may, giaiTriMay))) if (ngay in giaiTriNgay) { giaiTriNgay[ngay] = Math.max(0, phut); choiTho[ngay] = phut; }
   const vayNgay = may ? ngayDs.map(() => 0) : vayTheoNgay(soDau ?? { s: 0, d: 0 }, ngayDs.map((dd) => {
     const r = soNgay.find((x) => x.ngay === dd);
     return { net: r?.net ?? 0, no: r?.no ?? 0, choi: choiTho[dd] ?? 0 };

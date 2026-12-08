@@ -87,9 +87,10 @@ export default function TabBaoCao() {
 }
 
 function BaoCaoCon({ id, lui, may, doiMay }: { id: string; lui: number; may: string; doiMay: (may: string) => void }) {
+  // #1064: tuần + máy đang xem — dùng cho GET bao-cao và tệp CSV (tệp khớp màn)
+  const thamSo = [lui ? `lui=${lui}` : "", may ? `may=${encodeURIComponent(may)}` : ""].filter(Boolean).join("&");
   const { d, loi, matMang, tai } = useTai(async () => {
-    const tham = [lui ? `lui=${lui}` : "", may ? `may=${encodeURIComponent(may)}` : ""].filter(Boolean).join("&");
-    const [bc, vs, gc] = await Promise.all([bm.goi<BaoCao>(`con/${id}/bao-cao${tham ? `?${tham}` : ""}`), bm.goi<Partial<SaoCon>>(`con/${id}/vi-sao?gioiHan=1`).catch(() => null),
+    const [bc, vs, gc] = await Promise.all([bm.goi<BaoCao>(`con/${id}/bao-cao${thamSo ? `?${thamSo}` : ""}`), bm.goi<Partial<SaoCon>>(`con/${id}/vi-sao?gioiHan=1`).catch(() => null),
       bm.goi<{ so?: BoSo; soHomNay?: SoHomNayMayChu }>(`con/${id}/gio-choi`).catch(() => null)]);
     // #903: bộ số máy chủ (gio-choi › so): đã chơi, giới hạn hôm nay (đã cộng sao cho vay, thứ theo giờ gia đình), phút còn; `goc` = giới hạn Ba Mẹ đặt (vạch biểu đồ)
     const b = gc?.so ? saoTu(gc) : null, so = soHomNay(gc?.soHomNay);
@@ -107,12 +108,15 @@ function BaoCaoCon({ id, lui, may, doiMay }: { id: string; lui: number; may: str
   // tuần này còn dở ⇒ so CÙNG KỲ tuần trước (cùng số ngày từ thứ Hai), không so cả tuần
   const soNgay = coHomNay ? ngay.findIndex((x) => x.ngay === homNay) + 1 : ngay.length;
   const cungKy = coHomNay && soNgay < ngay.length && bc.tuanTruoc.giaiTriTheoNgay.length === ngay.length;
-  const truocTong = cungKy ? bc.tuanTruoc.giaiTriTheoNgay.slice(0, soNgay).reduce((a, x) => a + x.phut, 0) : bc.tuanTruoc.tongGiaiTri;
-  const lech = nay.tongGiaiTri - truocTong;
+  const tongToi = (ds: { phut: number }[]) => ds.slice(0, soNgay).reduce((a, x) => a + x.phut, 0);
+  const truocTong = cungKy ? tongToi(bc.tuanTruoc.giaiTriTheoNgay) : bc.tuanTruoc.tongGiaiTri;
+  const lech = (cungKy ? tongToi(ngay) : nay.tongGiaiTri) - truocTong;
   const soVoi = cungKy ? "cùng kỳ tuần trước" : lui ? "tuần trước đó" : "tuần trước";
   const khoang = lui ? (ngay.length ? `tuần ${ngayNgan(ngay[0].ngay)} – ${ngayNgan(ngay[ngay.length - 1].ngay)}` : "tuần đó") : "tuần này";
-  const mayDs = bc.may ?? [];
-  const tenMay = may ? mayDs.find((x) => x.id === may)?.ten.replace(/ của .*$/, "") : undefined;
+  // tên máy gọn: bỏ « của <tên bé>» ở cuối; gọn rồi trùng máy khác ⇒ giữ tên đủ
+  const gon = (t: string) => { const duoi = [` của ${bc.ten}`, ` của ${tenGoi(bc.ten)}`].find((x) => t.endsWith(x)); return duoi ? t.slice(0, -duoi.length) : t; };
+  const mayDs = (bc.may ?? []).map((x, _i, ds) => ({ ...x, gon: ds.filter((y) => y.id !== x.id && (gon(y.ten) === gon(x.ten) || y.ten === gon(x.ten))).length ? x.ten : gon(x.ten) }));
+  const tenMay = may ? mayDs.find((x) => x.id === may)?.gon : undefined;
   const max = Math.max(d.goc ?? 60, ...ngay.map((x) => x.phut));
   const nhieuNhat = [...ngay].sort((a, b) => b.phut - a.phut)[0];
   // lọc theo máy ⇒ sao tiêu cho chơi = phút trên máy đó (sổ sao của bé không chia theo máy)
@@ -129,7 +133,7 @@ function BaoCaoCon({ id, lui, may, doiMay }: { id: string; lui: number; may: str
     <>
       {mayDs.length > 1 ? (
         // #1064: bé có ≥ 2 máy ⇒ lọc theo máy (chỉ phút chơi + app trên máy đó)
-        <ChonMot ds={[{ gia: "", chu: "Mọi máy" }, ...mayDs.map((x) => ({ gia: x.id, chu: x.ten.replace(/ của .*$/, "") }))]} gia={may} doi={doiMay} />
+        <ChonMot ds={[{ gia: "", chu: "Mọi máy" }, ...mayDs.map((x) => ({ gia: x.id, chu: x.gon }))]} gia={may} doi={doiMay} />
       ) : null}
       {/* #970: «Chỉnh giờ chơi ›» (trước: «Giờ chơi mỗi ngày ›») ngay DƯỚI thẻ, ngoài vùng bấm mở «đã dùng gì» (trước lồng trong ⇒ trên web bấm link lại rơi vào trang đã dùng)
           và luôn hiện (chưa đặt giới hạn cũng đi tới đúng màn đặt giờ: Cả nhà › <bé> › Giờ chơi) */}
@@ -237,9 +241,10 @@ function BaoCaoCon({ id, lui, may, doiMay }: { id: string; lui: number; may: str
         <Chu kieu="rat" co={18} mau={M.chinhInk}>›</Chu>
       </NhanMen>
 
-      {!nay.tongGiaiTri && !nay.duyet.duoc ? <CanhGiua lv="canh-trong" tieu="Chưa đủ dữ liệu" loi="Báo cáo đầy đủ có sau vài ngày con dùng máy." /> : null}
+      {/* #1064: chỉ khi bé thật sự mới (tuần này lẫn tuần trước trống, xem mọi máy) — không hiện cho tuần cũ / một máy / sáng thứ Hai */}
+      {!lui && !may && !nay.tongGiaiTri && !nay.duyet.duoc && !bc.tuanTruoc.tongGiaiTri && !bc.tuanTruoc.duyet.duoc ? <CanhGiua lv="canh-trong" tieu="Chưa đủ dữ liệu" loi="Báo cáo đầy đủ có sau vài ngày con dùng máy." /> : null}
       <BaoLoi loi={xuat.loi} />
-      <Pressable onPress={() => xuat.lam(async () => { const r = await bm.goi<{ tenTep: string; noiDung: string }>(`con/${id}/bao-cao/csv`); await luuTepChu(r.tenTep, r.noiDung); })}
+      <Pressable onPress={() => xuat.lam(async () => { const r = await bm.goi<{ tenTep: string; noiDung: string }>(`con/${id}/bao-cao/csv${thamSo ? `?${thamSo}` : ""}`); await luuTepChu(r.tenTep, r.noiDung); })}
         accessibilityRole="button" disabled={xuat.dangChay} style={{ minHeight: 44, justifyContent: "center", alignSelf: "center" }}>
         <Chu kieu="rat" co={14} mau={M.chinhInk}>{xuat.dangChay ? "Đang xuất…" : "Xuất báo cáo tuần (CSV cho Excel)"}</Chu>
       </Pressable>

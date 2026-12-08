@@ -16,6 +16,7 @@ import { dangKyPushToken, huyPushToken } from "./push.ts";
 import { conCua } from "./gia-dinh.ts";
 import { canDeY } from "./can-de-y.ts";
 import { xuatCsvBaoCao } from "./xuat-csv.ts";
+import { luiTuan } from "./bao-cao.ts";
 
 const goc = (req: Request) => process.env.AIIGROW_APP_URL || new URL(req.url).origin;
 
@@ -62,7 +63,8 @@ export async function xuLyThanhVien(req: Request, bm: BaMe, p: string[], b: Reco
   // FR-03.06 đóng băng chuỗi ngày · FR-06.02 xuất CSV báo cáo tuần
   if (p[0] === "con" && p[1] && p.length >= 3) {
     const sau = p.slice(2).join("/");
-    if (sau === "bao-cao/csv" && get) { await conCua(bm.family_id, p[1]); return json(await xuatCsvBaoCao(bm.family_id, p[1])); }
+    if (sau === "bao-cao/csv" && get) { await conCua(bm.family_id, p[1]); const sp = new URL(req.url).searchParams;   // #1064: ?lui=&may= như GET bao-cao
+      return json(await xuatCsvBaoCao(bm.family_id, p[1], new Date(), { lui: luiTuan(sp.get("lui")), may: sp.get("may") })); }
   }
   if (p[0] !== "thanh-vien") return null;
   if (p.length === 1 && get) {
