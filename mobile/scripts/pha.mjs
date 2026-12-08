@@ -1541,6 +1541,47 @@ await kichBan("#947 Việc & quà: phần «Quà của <bé>» có «Phát quà�
   xet(await doi(`Ví sao của ${KEN}`) && await doi("Việc & quà ›"), "Hôm nay: chạm viên sao dưới avatar ⇒ Ví sao (quà dẫn về Việc & quà — #970)");
 });
 
+await kichBan("#1061 Việc & quà: «Sửa» ở dòng quà, «Sửa ›» ở dòng việc, lối tắt «Đã phát gần đây»; Sửa việc: «Xoá việc này» ở thanh đầu, công tắc ghi Bật/Tắt; Giao việc: việc đã có = «Đã có» xám", async () => {
+  kb["GET con/c1/da-phat"] = { ds: [
+    { id: "ph1", ten: "Chọn thực đơn bữa tối", loai: "dac_quyen", diem: 50, ung: 0, hinh: null, luc: luc(30), trangThai: "da_trao", huyDuoc: true },
+    { id: "ph0", ten: "Kem", loai: "dac_quyen", diem: 100, ung: 0, hinh: null, luc: luc(3000), trangThai: "huy", huyDuoc: false }] };
+  kb["GET qua"] = { ds: [...kb["GET qua"].ds.filter((x) => x.loai !== "voucher"),
+    { id: "qv", ten: "AiiCafe 20k", loai: "voucher", diem: 200, menh_gia: 20000, ton_kho: null, toi_da_thang: null, chi_cuoi_tuan: false, bat: true }] };
+  await di("/diem-qua");
+  xet(await doi("Đã phát gần đây · 2 · 1 còn huỷ được"), "đầu tab có lối tắt «Đã phát gần đây · 2 · 1 còn huỷ được»");
+  const yTruoc = await js("(() => { const e = [...document.querySelectorAll('div,span')].filter((x) => x.innerText?.trim() === 'Bấm nhầm thì huỷ trong 24 giờ: sao về lại cho con, phần Ba Mẹ ứng cũng gỡ.').pop(); return e ? e.getBoundingClientRect().y : null; })()");
+  await bamChon(`[aria-label="Xem quà đã phát gần đây của Bảo Anh"]`);
+  let cuon = false;
+  for (let t = 0; t < 4000 && !cuon; t += 250) {
+    await sleep(250);
+    const y = await js("(() => { const e = [...document.querySelectorAll('div,span')].filter((x) => x.innerText?.trim() === 'Bấm nhầm thì huỷ trong 24 giờ: sao về lại cho con, phần Ba Mẹ ứng cũng gỡ.').pop(); return e ? e.getBoundingClientRect().y : null; })()");
+    cuon = typeof y === "number" && typeof yTruoc === "number" && y < yTruoc - 20;
+  }
+  const yKhoi = await js("(() => { const e = [...document.querySelectorAll('div,span')].filter((x) => x.innerText?.trim() === 'Đã phát gần đây').pop(); return e ? e.getBoundingClientRect().y : null; })()");
+  xet(cuon && typeof yKhoi === "number" && yKhoi >= 0 && yKhoi < 320, `bấm lối tắt ⇒ cuộn tới khối «Đã phát gần đây» (đầu khối ở y=${yKhoi})`);
+  xet(await doi("Sửa ›"), "dòng việc có chữ «Sửa ›»");
+  await bamChon('[aria-label^="Sửa việc Dọn phòng,"]');
+  xet(await doi("Lưu việc «Dọn phòng»"), "bấm dòng việc ⇒ màn Sửa việc");
+  xet(await coChon('[aria-label="Xoá việc này"]'), "«Xoá việc này» ở thanh đầu Sửa việc");
+  const chuCongTac = () => js(`(() => { const c = document.querySelector('[aria-label="Ba Mẹ xem rồi mới cộng sao"][role="switch"]'); return c ? c.previousElementSibling?.innerText?.trim() : null; })()`);
+  const truoc = await chuCongTac();
+  await bamChon('[aria-label="Ba Mẹ xem rồi mới cộng sao"][role="switch"]');
+  await sleep(300);
+  const sau = await chuCongTac();
+  xet(["Bật", "Tắt"].includes(truoc) && ["Bật", "Tắt"].includes(sau) && truoc !== sau, `công tắc «Ba Mẹ xem rồi mới cộng sao» ghi chữ Bật/Tắt và đổi khi bấm (${truoc} → ${sau})`);
+  await di("/diem-qua");
+  await doi("Quà của Bảo Anh");
+  await bamChon('[aria-label="Sửa Đi xem phim cuối tuần"]');
+  xet(await doi("Lưu quà Đi xem phim cuối tuần") && await doi("Xoá quà này"), "nút «Sửa» ở dòng quà ⇒ màn Sửa quà (có «Xoá quà này»)");
+  await di("/diem-qua");
+  await doi("Quà của Bảo Anh");
+  xet(await doi("Con tự đổi") && !(await js(`!!document.querySelector('[aria-label^="Sửa "][aria-label*="AiiCafe"]')`)), "voucher không có nút «Sửa» (Ba Mẹ mua bằng tiền)");
+  await di("/giao-nv?con=c2");
+  await doi("Đọc sách 20 phút");
+  xet(await doi("Đã có") && await js(`document.querySelector('[aria-label="Làm xong bài tập về nhà trước giờ chơi, 10 sao, đã có"]')?.getAttribute("aria-disabled") === "true"`),
+    "Giao việc: việc con đã có ghi «Đã có», không chọn lại được");
+});
+
 // ---------------------------------------------------------------- nhóm B: Hôm nay · App & web · máy · hồ sơ (thiết kế chốt 05/11)
 /** Chữ cũ không được sót trên màn Ba Mẹ (L1 sao thay điểm, L4 bỏ Giám sát / Chặn thật, L5 bỏ PIN, L10 bỏ phiếu AiiCafe). */
 // «điểm»: \b của regex không cờ u chỉ hiểu chữ ASCII (đ không phải «chữ») ⇒ /\bđiểm\b/ không bao giờ khớp — dùng ranh giới Unicode

@@ -17,7 +17,7 @@ import { OLomIcon } from "@/lib/ui-viec";
 import { HangChonBe } from "@/lib/ui-chung";
 import { useBeDangChon } from "@/lib/be-dang-chon";
 import { BangTraoQua } from "@/lib/trao-qua";
-import { MucPhatQua } from "@/lib/phat-qua";
+import { MucPhatQua, type ViTriDaPhat } from "@/lib/phat-qua";
 import { icQua, tenVoucher } from "@/lib/s3";
 import { kieuSao, saoTu, soVN, traNoLanLuot } from "@/lib/so-sao";
 
@@ -52,6 +52,8 @@ export default function TabNhiemVu() {
   // #1054: bé đang chọn dùng chung ba tab, nhớ qua tải lại (?con= vừa đổi thắng lựa chọn cũ)
   const [chon, datChon] = useBeDangChon(d?.g.con, conVao);
   const [trao, setTrao] = useState<PhieuCho | null>(null);
+  // #1061: «Đã phát gần đây» (Huỷ trong 24 giờ) ở cuối trang ⇒ lối tắt ngay đầu trang cuộn tới đó
+  const [daPhat, setDaPhat] = useState<ViTriDaPhat | null>(null);
   const { bao, noi } = useHoanTac();
   // #947: kéo để tải lại ⇒ phần Quà (tự tải riêng) tải lại theo
   const [lanTai, setLanTai] = useState(0);
@@ -104,6 +106,16 @@ export default function TabNhiemVu() {
           {tongCho >= ss.no ? `Duyệt xong ${cua.cho.length} việc là ${ten} hết nợ` : `Duyệt ${cua.cho.length} việc chờ để ${ten} trả nợ`}</Chu>
       ) : null}
 
+      {daPhat ? (
+        <Pressable onPress={() => (daPhat.cuonWeb ? daPhat.cuonWeb() : setCuonToi({ y: daPhat.y }))} accessibilityRole="button" accessibilityLabel={`Xem quà đã phát gần đây của ${ten}`}
+          style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: M.the,
+            alignSelf: "flex-start" }, KHOI.nho, pressed && { opacity: 0.7 }]}>
+          <IconNet ten="qua" co={18} />
+          <Chu kieu="rat" co={14} mau={M.chinhInk}>{`Đã phát gần đây · ${daPhat.so}${daPhat.huyDuoc ? ` · ${daPhat.huyDuoc} còn huỷ được` : ""}`}</Chu>
+          <Icon ten="phai" mau={M.chu3} co={16} />
+        </Pressable>
+      ) : null}
+
       {cua.cho.length ? (
         <>
           <TieuMuc ic="tick" chu="Việc chờ Ba Mẹ duyệt" so={cua.cho.length} />
@@ -151,8 +163,11 @@ export default function TabNhiemVu() {
               const [ic, mau] = hinhNv(x);
               const tu = x.bang_chung === "tu_dong";
               const phu = tu ? "Tự chấm · không cần duyệt" : `${cauLapLai(x.lap_lai)} · ${cachBao(x.bang_chung)}${x.tu_duyet ? " · tự cộng sao" : ""}`;
+              // #1061: chữ «Sửa ›» cạnh số sao ⇒ nhìn là biết dòng bấm được (mở Sửa việc — có «Xoá việc này»)
               return <HangViec key={x.id} dau={i === 0} ic={ic} mau={mau} tieu={x.ten} phu={moi.has(x.id) ? `Vừa thêm · ${phu}` : phu}
-                phai={<SaoVien n={x.diem} nho />} bam={baMe ? () => router.push(`/giao-nv/sua?id=${x.id}` as never) : undefined} />;
+                phai={baMe ? <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><SaoVien n={x.diem} nho /><Chu kieu="rat" co={14} mau={M.lienKet}>Sửa ›</Chu></View>
+                  : <SaoVien n={x.diem} nho />}
+                nhanDoc={baMe ? `Sửa việc ${x.ten}, ${moi.has(x.id) ? "vừa thêm, " : ""}${phu}, ${x.diem} sao` : undefined} bam={baMe ? () => router.push(`/giao-nv/sua?id=${x.id}` as never) : undefined} />;
             })}
           </The>
         </View>
@@ -162,7 +177,7 @@ export default function TabNhiemVu() {
 
       {/* #947: phần «Quà» của bé đang chọn — mỗi món nút «Phát quà» (giá sao, «ứng N» khi thiếu, voucher «Con tự đổi») + «Đã phát gần đây» (huỷ trong 24 giờ);
           «Ví sao ›» là đường vào Ví sao rõ ràng (trước chỉ có dòng chữ nhỏ «≈ N phút chơi» ở Hôm nay) */}
-      <MucPhatQua key={c.id} con={c.id} ten={ten} sao={ss.sao} baMe={baMe} phieu={cua.phieu} anKhiTrong={trong} tieu={`Quà của ${ten}`} xong={tai} bao={bao} lanTai={lanTai}
+      <MucPhatQua key={c.id} con={c.id} ten={ten} sao={ss.sao} baMe={baMe} phieu={cua.phieu} anKhiTrong={trong} tieu={`Quà của ${ten}`} xong={tai} bao={bao} lanTai={lanTai} viTriDaPhat={setDaPhat}
         phaiTieu={{ chu: "Ví sao ›", bam: () => router.push(`/vi/${c.id}` as never) }} />
 
       <BangTraoQua p={trao} dong={() => setTrao(null)} xong={(chu) => { bao(chu); tai(); }} />

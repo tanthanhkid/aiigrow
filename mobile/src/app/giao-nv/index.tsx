@@ -1,6 +1,6 @@
 // «Giao việc» (bàn 17/11 them-1jii7k19@v10 — cùng khung «Một ngày của <Con>» bm1-ob-mau, emoji từng việc lấy từ GET nhiem-vu/kho): Grow nói «Một ngày của <Con> · Chạm ＋ để thêm vào ngày của con», thanh mục
 // Học · Vận động · Giúp Ba Mẹ (100 việc, 10 chủ đề), mỗi việc: icon lõm · tên (nhãn «12+» việc nặng) · sao · ＋ (chạm = chọn, tick ngọc); «Chọn tất cả»
-// từng nhóm; việc con đã có hiện «Đã có». Đáy: «Thêm vào ngày của <Con>» = POST nhiem-vu/danh-muc {con, viec} · «+ Ba Mẹ tự thêm việc» → bảng trượt them-6pjz1stu (lib/tu-them-viec).
+// từng nhóm; việc con đã có hiện viên xám «✓ Đã có» (#1061), không chọn lại được. Đáy: «Thêm vào ngày của <Con>» = POST nhiem-vu/danh-muc {con, viec} · «+ Ba Mẹ tự thêm việc» → bảng trượt them-6pjz1stu (lib/tu-them-viec).
 // Nhà > 1 con và chưa chỉ định con ⇒ dải các con để chọn (N9). Danh mục ở server/lib/danh-muc-viec.ts (docs/API.md «Danh mục việc»).
 import { useMemo, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
@@ -68,6 +68,9 @@ function GiaoCho({ c, dsCon, tatCaCon, doiCon, veLai }: { c: GiaDinh["con"][numb
   const m = useMemo(() => dm.d?.muc.find((x) => x.ma === muc) ?? dm.d?.muc[0], [dm.d, muc]);
   if (!dm.d || !m) return <Man lui={{ chu: "" }} tieu={tieu}><ChoTai loi={dm.loi} matMang={dm.matMang} tai={dm.tai} /></Man>;
   const { eViec, eChuDe, soViec } = dm.d;
+  // #1061: việc đã thành «Đã có» (máy khác vừa thêm) không còn tick ⇒ cũng không đếm / không gửi, dù còn trong lựa chọn giữ (chonGiu)
+  const daCo = new Set(dm.d.muc.flatMap((x) => x.chuDe.flatMap((cd) => cd.viec.filter((v) => v.daCo).map((v) => v.ma))));
+  const chonThat = chon.filter((x) => !daCo.has(x));
 
   const doi = (ma: string) => setChon((x) => (x.includes(ma) ? x.filter((y) => y !== ma) : [...x, ma]));
   const conLai = (cd: ChuDe) => cd.viec.filter((v) => !v.daCo).map((v) => v.ma);
@@ -78,7 +81,7 @@ function GiaoCho({ c, dsCon, tatCaCon, doiCon, veLai }: { c: GiaDinh["con"][numb
     return { het: du, bam: () => setChon((x) => (du ? x.filter((y) => !ds.includes(y)) : [...new Set([...x, ...ds])])) };
   };
   const them = () => lam(async () => {
-    const r = await bm.goi<{ taoMoi: number; ids?: string[] }>("nhiem-vu/danh-muc", { con: c.id, viec: chon });
+    const r = await bm.goi<{ taoMoi: number; ids?: string[] }>("nhiem-vu/danh-muc", { con: c.id, viec: chonThat });
     chonGiu.delete(c.id);
     baoKhiVe(r.taoMoi ? `Đã thêm ${r.taoMoi} việc vào ngày của ${c.ten}` : `${c.ten} đã có sẵn các việc này`);
     if (veLai) router.back(); else xemViecCuaCon(c.id, r.ids ?? []);   // #1048: về thẳng danh sách việc của bé, việc vừa thêm ở đầu (trừ khi mở từ danh sách bước)
@@ -87,9 +90,9 @@ function GiaoCho({ c, dsCon, tatCaCon, doiCon, veLai }: { c: GiaDinh["con"][numb
   const ds = (cd: ChuDe) => (
     <TheDs>
       {cd.viec.map((v, i) => (
-        // việc con đã có: dấu ✓ sẵn + dòng phụ «Đã có», chạm không đổi
-        <DongChon key={v.ma} dau={!i} e={eViec.get(v.ten) ?? t.e} mau={t.mau} ten={v.ten} sao={v.sao} lon={v.tu12} phu={v.daCo ? "Con đã có việc này" : undefined}
-          chon={v.daCo || chon.includes(v.ma)} bam={() => { if (!v.daCo) doi(v.ma); }} />
+        // việc con đã có (#1061): viên xám «✓ Đã có» + dòng phụ, không bấm chọn được — việc vừa chọn giữ tick đen
+        <DongChon key={v.ma} dau={!i} e={eViec.get(v.ten) ?? t.e} mau={t.mau} ten={v.ten} sao={v.sao} lon={v.tu12} phu={v.daCo ? `${c.ten} đang làm việc này` : undefined}
+          daCo={v.daCo} chon={!v.daCo && chon.includes(v.ma)} bam={() => { if (!v.daCo) doi(v.ma); }} />
       ))}
     </TheDs>
   );
@@ -98,8 +101,8 @@ function GiaoCho({ c, dsCon, tatCaCon, doiCon, veLai }: { c: GiaDinh["con"][numb
       day={<>
         <BaoLoi loi={loiLam} />
         {/* #1036: nút mờ khi chưa chọn việc ⇒ nói cách chọn ngay sát nút */}
-        {chon.length ? null : <Chu kieu="dam" co={13.5} mau={M.chu2} style={{ textAlign: "center" }}>Chạm ＋ để chọn việc</Chu>}
-        <Nut chu={chon.length ? `Thêm ${chon.length} việc vào ngày của ${c.ten}` : `Thêm vào ngày của ${c.ten}`} ic="sao" ic3d rong dangChay={dangChay} tat={!chon.length} bam={them} />
+        {chonThat.length ? null : <Chu kieu="dam" co={13.5} mau={M.chu2} style={{ textAlign: "center" }}>Chạm ＋ để chọn việc</Chu>}
+        <Nut chu={chonThat.length ? `Thêm ${chonThat.length} việc vào ngày của ${c.ten}` : `Thêm vào ngày của ${c.ten}`} ic="sao" ic3d rong dangChay={dangChay} tat={!chonThat.length} bam={them} />
         <LienKet chu="+ Ba Mẹ tự thêm việc" bam={() => router.push(`/giao-nv/tu-dat?con=${c.id}&muc=${muc}&sau=2${veLai ? "&ve=1" : ""}` as never)} />
       </>}>
       {dsCon ? <DaiCon ds={dsCon} chon={c.id} doi={(x) => doiCon(x.id)} /> : null}
