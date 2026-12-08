@@ -231,7 +231,8 @@ async function mayCua(fam: string, mayId: string) {
 /** #657: trạng thái hiển thị (hien-thi-may.ts) của MỘT máy từ dữ liệu thật — cho nơi không đi qua dsTuanThu (Hồ sơ Con, Cần Ba Mẹ để ý). `matMang` = tập máy mất mạng hôm nay. */
 export async function hienThiCuaMay(m: May, matMang: Set<string>, now = new Date(), o: { moHet?: boolean } = {}): Promise<HienThiMay> {
   const [t, go] = await Promise.all([tuanThuMay(m, now), trangThaiGo(m, now)]);
-  return hienThiMay({ trangThai: t.trangThai, baoVe: chiTietBaoVe(m, o).muc, dangGo: !!go.dangGo, matMang: matMang.has(m.id), nen: m.platform });
+  const bv = chiTietBaoVe(m, o);
+  return hienThiMay({ trangThai: t.trangThai, baoVe: bv.muc, dangGo: !!go.dangGo, matMang: matMang.has(m.id), coThieu: bv.thieu.length > 0 });
 }
 
 /** Danh sách tuân thủ mọi máy của gia đình (quét mất nhịp trước). */
@@ -250,7 +251,7 @@ export async function dsTuanThu(fam: string, now = new Date(), o: { nhe?: boolea
     const bv = chiTietBaoVe(m, moHetCuaMay(m, moHet));
     const go = await trangThaiGo(m, now);
     // #657: MỘT trạng thái hiển thị + cờ «cần sửa» — mọi màn đọc từ đây
-    const hienThi = hienThiMay({ trangThai: tt.trangThai, baoVe: bv.muc, dangGo: !!go.dangGo, matMang: matMang.has(m.id), nen: m.platform });
+    const hienThi = hienThiMay({ trangThai: tt.trangThai, baoVe: bv.muc, dangGo: !!go.dangGo, matMang: matMang.has(m.id), coThieu: bv.thieu.length > 0 });
     return { id: m.id, hienThi, canSua: hienThi === "can_sua", matMang: matMang.has(m.id), ten: m.name, nen: m.platform, con: m.child_id, dungChung: m.dung_chung, baoVe: bv.muc, baoVeCau: bv.cau, baoVeThieu: bv.thieu,
       lanCuoi: m.last_seen ? new Date(m.last_seen).toISOString() : null, phienBan: r?.phien_ban ?? banMayBao(m),
       adminTinCay: r?.admin_tin_cay ?? [], ...tt,

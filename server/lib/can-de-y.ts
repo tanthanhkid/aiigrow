@@ -132,7 +132,7 @@ export async function canDeY(fam: string, now = new Date(), san: { yc?: Awaited<
   // máy chưa bảo vệ đủ: máy riêng của Con / máy dùng chung đã kết nối (máy chưa từng kết nối ⇒ màn «Đang chờ máy», không phải việc phải để ý)
   // #657: chỉ máy mà màn Máy xếp «Cần sửa» (cùng hienThiMay) — máy mất mạng / đang tắt / đang gỡ đã có dòng riêng hoặc không có gì để sửa
   const moHet = await conMoHet(fam);   // #1072
-  const hien = await Promise.all(may.map(async (m) => (!m.last_seen || mucBaoVe(m, moHetCuaMay(m, moHet)) === "day_du" ? null : await hienThiCuaMay(m, matMang, now, moHetCuaMay(m, moHet)))));
+  const hien = await Promise.all(may.map(async (m) => { const o = moHetCuaMay(m, moHet); return !m.last_seen || mucBaoVe(m, o) === "day_du" ? null : await hienThiCuaMay(m, matMang, now, o); }));
   for (const [i, m] of may.entries()) {
     if (hien[i] !== "can_sua") continue;
     const ct = chiTietBaoVe(m, moHetCuaMay(m, moHet));

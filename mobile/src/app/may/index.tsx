@@ -28,14 +28,15 @@ function cauTrangThai(m: TuanThuMay) {
   if (ma(m) === "mat_mang") return m.lanCuoi ? `Mất mạng · báo về lần cuối ${truoc(m.lanCuoi)}` : "Chưa nhận được tin từ máy";
   if (ma(m) === "tat") return m.lanCuoi ? `Đang tắt · báo về lần cuối ${truoc(m.lanCuoi)}` : "Chưa nhận được tin từ máy";
   if (m.trangThai === "lech_chuan") return m.vanDe[0]?.cauBaMe ?? "Máy đang lệch chuẩn";
-  if (m.baoVe === "mot_phan") return m.baoVeThieu?.[0]?.ten ?? m.baoVeCau ?? "Còn thiếu quyền bảo vệ";
+  if (m.baoVe === "mot_phan" || (m.baoVe === "chua" && m.baoVeThieu?.length)) return m.baoVeThieu?.[0]?.ten ?? m.baoVeCau ?? "Còn thiếu quyền bảo vệ";
   if (m.khoaGiaiTri) return "Giải trí đang khoá";
   return `Đồng bộ ${truoc(m.lanCuoi) || "vừa xong"}`;
 }
 
 /** Việc cần sửa của máy «Cần sửa»: lệch chuẩn ⇒ vấn đề tuân thủ, thiếu quyền ⇒ quyền thiếu đầu tiên. */
 function cauSua(m: TuanThuMay) {
-  if (m.baoVe === "mot_phan") return m.baoVeThieu?.[0]?.ten ?? m.baoVeCau ?? "Còn thiếu quyền bảo vệ";
+  // #1072: iPhone «Chưa bảo vệ» có mục thiếu (Thời gian sử dụng chưa được cho phép) — nói đúng việc đó, không «lệch chuẩn»
+  if (m.baoVe === "mot_phan" || (m.baoVe === "chua" && m.baoVeThieu?.length)) return m.baoVeThieu?.[0]?.ten ?? m.baoVeCau ?? "Còn thiếu quyền bảo vệ";
   return m.vanDe[0]?.cauBaMe ?? "Máy đang lệch chuẩn";
 }
 

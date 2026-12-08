@@ -484,9 +484,13 @@ const CACH_CHAN_THAT = {
  *  Đọc `status.ios` do nhịp gửi (lib/ios-may.ts › luuIosNhip). Chưa có ⇒ máy chưa hề gửi nhịp (app bản hiện tại chưa có Screen Time) — KHÔNG
  *  khuyên «cập nhật lên bản mới nhất». `moHet` = Con của máy để «Mở hết» (không cần chọn app). */
 const soIos = (o: Record<string, unknown>, k: string) => (Number.isFinite(Number(o[k])) ? Number(o[k]) : 0);
-function baoVeIos(may: Pick<May, "status">, moHet: boolean): { muc: MucBaoVe; thieu: ThieuQuyen[]; cau: string } {
+/** `status.ios` chỉ ghi lại khi nhịp có phần ios ⇒ máy liên lạc tiếp mà quá 24 giờ không báo phần này (app không còn giữ Screen Time) = coi như chưa báo. */
+const IOS_CU_MS = 24 * 3_600_000;
+function baoVeIos(may: Pick<May, "status" | "last_seen">, moHet: boolean): { muc: MucBaoVe; thieu: ThieuQuyen[]; cau: string } {
   const ios = may.status?.ios;
-  if (!ios || typeof ios !== "object" || Array.isArray(ios))
+  const luc = ios && typeof ios === "object" ? Date.parse(String((ios as Record<string, unknown>).luc ?? "")) : NaN;
+  const cu = Number.isFinite(luc) && !!may.last_seen && new Date(may.last_seen).getTime() - luc > IOS_CU_MS;
+  if (!ios || typeof ios !== "object" || Array.isArray(ios) || cu)
     return { muc: "chua", thieu: [], cau: "Chưa bảo vệ — mở AiiGrow trên máy của con và cho phép Thời gian sử dụng." };
   const o = ios as Record<string, unknown>;
   // agent-ios gửi approved | denied | notDetermined (UyQuyenThat); bản thử sớm gửi kiểu uỷ quyền «child» = đã cho phép (Ba Mẹ duyệt)
