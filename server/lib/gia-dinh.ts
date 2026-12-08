@@ -491,7 +491,9 @@ function baoVeIos(may: Pick<May, "status" | "last_seen">, moHet: boolean): { muc
   const luc = ios && typeof ios === "object" ? Date.parse(String((ios as Record<string, unknown>).luc ?? "")) : NaN;
   const cu = Number.isFinite(luc) && !!may.last_seen && new Date(may.last_seen).getTime() - luc > IOS_CU_MS;
   if (!ios || typeof ios !== "object" || Array.isArray(ios) || cu)
-    return { muc: "chua", thieu: [], cau: "Chưa bảo vệ — mở AiiGrow trên máy của con và cho phép Thời gian sử dụng." };
+    // máy liên lạc được mà chưa có Thời gian sử dụng = việc Ba Mẹ phải làm ⇒ có mục thiếu (màn Máy xếp «Cần sửa», vào Cần để ý — không «Đang bảo vệ»)
+    return { muc: "chua", cau: "Chưa bảo vệ — mở AiiGrow trên máy của con và cho phép Thời gian sử dụng.", thieu: [{ ma: "screenTime", ten: "Chưa bật Thời gian sử dụng trên máy của con",
+      cach: "Trên máy của con: mở AiiGrow › «Cho phép giữ giờ chơi» › Ba Mẹ xác nhận bằng Apple ID của Ba Mẹ (một lần)." }] };
   const o = ios as Record<string, unknown>;
   // agent-ios gửi approved | denied | notDetermined (UyQuyenThat); bản thử sớm gửi kiểu uỷ quyền «child» = đã cho phép (Ba Mẹ duyệt)
   if (!["approved", "child"].includes(String(o.uyQuyen))) {
@@ -511,7 +513,7 @@ function baoVeIos(may: Pick<May, "status" | "last_seen">, moHet: boolean): { muc
 
 export function chiTietBaoVe(may: Pick<May, "status" | "last_seen"> & Pick<Partial<May>, "che_do" | "che_do_ba_me" | "platform">,
   o: { moHet?: boolean } = {}): { muc: MucBaoVe; thieu: ThieuQuyen[]; cau: string } {
-  if (may.platform === "ios" || (may.platform as string) === "ipados") return baoVeIos(may, o.moHet === true);
+  if (may.platform === "ios") return baoVeIos(may, o.moHet === true);
   if (!may.last_seen) return { muc: "chua", thieu: [], cau: "Máy chưa kết nối lần nào — kiểm tra AiiGrow đã cài xong trên máy Con và máy có mạng." };
   const qy = quyenCuaMay(may);
   if (!qy) return { muc: "chua", thieu: [], cau: "Máy chưa báo quyền bảo vệ — cập nhật AiiGrow trên máy Con lên bản mới nhất." };

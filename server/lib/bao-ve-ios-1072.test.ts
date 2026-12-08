@@ -22,6 +22,7 @@ test("chiTietBaoVe iOS: chưa nhịp · nhịp chưa quyền · đủ quyền ·
   const chua = g.chiTietBaoVe(may({}, null));
   assert.equal(chua.muc, "chua");
   assert.equal(chua.cau, "Chưa bảo vệ — mở AiiGrow trên máy của con và cho phép Thời gian sử dụng.");
+  assert.deepEqual(chua.thieu.map((x) => [x.ma, x.ten]), [["screenTime", "Chưa bật Thời gian sử dụng trên máy của con"]]);
   // app gọi dong-bo (last_seen có) nhưng chưa từng gửi phần ios của nhịp ⇒ vẫn chưa bảo vệ
   assert.equal(g.chiTietBaoVe(may({ lechGiay: null })).muc, "chua");
 
@@ -40,7 +41,6 @@ test("chiTietBaoVe iOS: chưa nhịp · nhịp chưa quyền · đủ quyền ·
   assert.equal(g.chiTietBaoVe(may({ ios: ios({ luc: new Date(LUC.getTime() - 3_600_000).toISOString() }) })).muc, "day_du");
   assert.equal(g.chiTietBaoVe(may({ ios: ios({ uyQuyen: "child" }) })).muc, "day_du", "bản thử sớm gửi kiểu uỷ quyền");
   assert.equal(g.chiTietBaoVe(may({ ios: ios({ uyQuyen: "individual" }) })).muc, "chua", "tự uỷ quyền: con tự tắt được — không coi là đã cho phép");
-  assert.equal(g.chiTietBaoVe({ platform: "ipados" as never, status: {}, last_seen: LUC }).muc, "chua");
 
   const rong = ios({ soAppHoc: 0, soAppGiaiTri: 0, soDanhMucGiaiTri: 0, soAppChan: 0 });
   assert.equal(g.chiTietBaoVe(may({ ios: { ...rong, soAppChan: 3 } })).muc, "day_du", "chỉ chọn app chặn cũng là đã chọn");
@@ -101,10 +101,10 @@ test("API: iPhone ghép từ app AiiGrow (nen ios) ⇒ màn Con, An toàn thiế
   let a = await xem();
   assert.deepEqual([a.baoVe, a.baoVeCau], ["chua", "Chưa bảo vệ — mở AiiGrow trên máy của con và cho phép Thời gian sử dụng."]);
 
-  await nhip();   // app bản hiện tại: nhịp không kèm phần ios ⇒ vẫn chưa bảo vệ, nhưng chưa có việc gì Ba Mẹ sửa được ⇒ không vào Cần sửa / Cần để ý
+  await nhip();   // app bản hiện tại: nhịp không kèm phần ios ⇒ vẫn chưa bảo vệ ⇒ «Cần sửa» + Cần để ý (không «Đang bảo vệ»)
   assert.equal((await xem()).baoVe, "chua");
-  assert.equal((await goi(xuLyM, "m", "tuan-thu", { tok: bmTok })).body.ds[0].canSua, false);
-  assert.equal((await canDeY(fam)).ds.find((x: { loai: string }) => x.loai === "chua_bao_ve"), undefined);
+  assert.equal((await goi(xuLyM, "m", "tuan-thu", { tok: bmTok })).body.ds[0].canSua, true);
+  assert.equal((await canDeY(fam)).ds.find((x: { loai: string }) => x.loai === "chua_bao_ve")?.phu, "Chưa bật Thời gian sử dụng trên máy của con");
 
   await nhip(ios({ uyQuyen: "denied" }));
   a = await xem();

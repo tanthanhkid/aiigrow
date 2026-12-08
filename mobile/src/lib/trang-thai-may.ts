@@ -2,14 +2,15 @@
 // và gửi `hienThi`; máy chủ cũ không gửi ⇒ tính lại cùng luật từ các trường có sẵn. «Cần sửa» chỉ là máy có việc để sửa (thiếu quyền / lệch chuẩn) —
 // máy mất mạng / đang tắt KHÔNG phải «cần sửa».
 export type HienThiMay = "dang_go" | "tat" | "mat_mang" | "can_sua" | "bao_ve";
-type Nguon = { hienThi?: HienThiMay; trangThai?: string; baoVe?: string | null; dangGo?: unknown; matMang?: boolean; truc?: boolean };
+type Nguon = { hienThi?: HienThiMay; trangThai?: string; baoVe?: string | null; dangGo?: unknown; matMang?: boolean; truc?: boolean; baoVeThieu?: unknown[] };
 
 export function maMay(m: Nguon): HienThiMay {
   if (m.hienThi) return m.hienThi;
   if (m.dangGo) return "dang_go";
   if (m.trangThai === "tat_may" || m.trangThai === "chua_co_nhip") return "tat";
   if (m.trangThai === "ngoai_vong" || m.matMang) return "mat_mang";
-  if (m.baoVe === "mot_phan" || m.trangThai === "lech_chuan") return "can_sua";
+  // #1072: «Chưa bảo vệ» có mục thiếu (iPhone chưa cho phép Thời gian sử dụng) cũng là «Cần sửa» — như server/lib/hien-thi-may.ts
+  if (m.baoVe === "mot_phan" || m.trangThai === "lech_chuan" || (m.baoVe === "chua" && !!m.baoVeThieu?.length)) return "can_sua";
   return "bao_ve";
 }
 export const canSuaMay = (m: Nguon) => maMay(m) === "can_sua";
