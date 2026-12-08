@@ -114,7 +114,8 @@ export async function doiQua(con: string, quaId: string, now = new Date(), o: { 
     const fam = await khoaCon(t, con);
     const x = (await t<Qua & { phut: number | null }>(`select * from rewards where id = $1 and family_id = $2 and bat for update`, [quaId, fam]))[0];
     if (!x || (x.ap_cho && !x.ap_cho.includes(con))) throw new LoiNghiepVu("khong_thay", "Không thấy phần thưởng", 404);
-    if ((o.ngungVoucher && x.loai === "voucher") || anViTatMua(x)) throw new LoiNghiepVu("voucher_ngung", "Phiếu quà AiiCafe đã ngừng — con chọn quà khác nhé", 409);
+    if (o.ngungVoucher && x.loai === "voucher") throw new LoiNghiepVu("voucher_ngung", "Phiếu quà AiiCafe đã ngừng — con chọn quà khác nhé", 409);
+    if (anViTatMua(x)) throw new LoiNghiepVu("mua_qua_tat", "Quà này chưa đổi được — con chọn quà khác nhé", 409);   // #1047
     const f = (await t<{ tz: string; cau_hinh: Record<string, unknown>; quy_voucher: number }>(
       `select tz, cau_hinh, quy_voucher from families where id = $1 for update`, [fam]))[0];
     if (x.ton_kho !== null && x.ton_kho <= 0) throw new LoiNghiepVu("het_hang", "Phần thưởng này đã hết", 409);

@@ -182,6 +182,7 @@ export async function datSoLuong(fam: string, id: string, n: number) {
   const x = await one<{ id: string; ton_kho: number | null; mau: string | null }>(`select id, ton_kho, mau from rewards where id = $1 and family_id = $2`, [id, fam]);
   if (!x) throw new LoiNghiepVu("khong_thay", "Không thấy phần thưởng", 404);
   if (x.ton_kho === null && !(x.mau && LA_BA_ME_MUA.has(x.mau))) throw new LoiNghiepVu("khong_dem", "Quà nhà không đếm số lượng", 409);
+  if (!muaQuaBat() && x.mau && LA_BA_ME_MUA.has(x.mau) && THU_VIEN.find((m) => m.ma === x.mau)?.loai === "voucher") throw new LoiNghiepVu("mua_qua_tat", "Quà Ba Mẹ mua chưa mở", 409);   // #1047
   const so = Math.max(0, Math.min(99, Math.round(Number(n)) || 0));
   const giu = (await one<{ n: number }>(`select count(*)::int as n from redemptions where reward_id = $1 and trang_thai = 'giu'`, [id]))!.n;
   await q(`update rewards set ton_kho = $2 where id = $1`, [id, Math.max(0, so - giu)]);
@@ -194,6 +195,7 @@ export async function muaThem(fam: string, id: string, them: unknown, nguoi: str
   const x = await one<{ ton_kho: number | null; mau: string | null; ten: string }>(`select ton_kho, mau, ten from rewards where id = $1 and family_id = $2`, [id, fam]);
   if (!x) throw new LoiNghiepVu("khong_thay", "Không thấy phần thưởng", 404);
   if (x.ton_kho === null && !(x.mau && LA_BA_ME_MUA.has(x.mau))) throw new LoiNghiepVu("khong_dem", "Quà nhà không đếm số lượng", 409);
+  if (!muaQuaBat() && x.mau && LA_BA_ME_MUA.has(x.mau)) throw new LoiNghiepVu("mua_qua_tat", "Quà Ba Mẹ mua chưa mở", 409);   // #1047: «Mua thêm» (app bản cũ) chặn khi tắt
   const r = await one<{ ton_kho: number }>(`update rewards set ton_kho = least(coalesce(ton_kho, 1) + $2, 99) where id = $1 returning ton_kho`, [id, t]);
   await ghiSuKien(fam, "mua_them_qua", { ten: x.ten, them: t }, { nguoi });
   return { id, tonKho: r!.ton_kho };

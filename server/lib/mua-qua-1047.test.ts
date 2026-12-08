@@ -68,7 +68,13 @@ test("#1047 tắt mua quà: voucher đã có bị gỡ khỏi kho (Ba Mẹ + Con
   // Con (khay máy): cửa hàng không có voucher, đổi voucher cũ bị chặn
   const ch = (await dv(tokMay, "hoc-vien/cua-hang")).body.qua as any[];
   assert.ok(ch.length > 0 && ch.every((x) => x.loai !== "voucher"), JSON.stringify(ch.map((x) => x.ten)));
-  assert.equal((await dv(tokMay, `hoc-vien/doi/${vc.id}`, {})).status, 409);
+  const doi = await dv(tokMay, `hoc-vien/doi/${vc.id}`, {});
+  assert.deepEqual([doi.status, doi.body.error], [409, "mua_qua_tat"]);
+  // «Mua thêm» / đặt số voucher (app bản cũ) bị chặn; Lego cũng không «mua thêm» được
+  assert.equal((await m(tokBm, `qua/${vc.id}/mua-them`, { them: 1 })).status, 409);
+  assert.equal((await m(tokBm, `qua/${vc.id}/so-luong`, { soLuong: 3 })).status, 409);
+  const lego = ((await m(tokBm, `qua?con=${anh}`)).body.ds as any[]).find((x) => x.mau === "lego");
+  assert.equal((await m(tokBm, `qua/${lego.id}/mua-them`, { them: 1 })).status, 409);
 
   // bật lại ⇒ voucher cũ hiện lại (không xoá dữ liệu)
   datMuaQua(true);
