@@ -189,7 +189,7 @@ if (GIAO_DIEN) {
   const dsMan = [
     P("tai-windows", "/tai", "Tải bộ cài cho Windows"),
     P("tai-mac", "/tai", "Tải bộ cài cho Mac", "mac"),
-    P("tai-iphone", "/tai", "Đây là iPhone / iPad.", "iphone"),
+    P("tai-iphone", "/tai", "Cài AiiGrow qua TestFlight", "iphone"),
     P("tai-android", "/tai", "Tải AiiGrow Con cho Android", "android"),
     P("cai", "/cai/Ab3dEf9hJk2mNp4qRs6t", "Mở AiiGrow Con, nhập mã"),
     P("chinh-sach-rieng-tu", "/chinh-sach-rieng-tu", "AiiGrow Privacy Policy"),
