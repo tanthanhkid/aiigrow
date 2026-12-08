@@ -3277,7 +3277,7 @@ await kichBan("Sổ sao · Lời xin vay: «Xin Ba Mẹ cho vay 20 sao» ⇒ Cho
   xet(!bo.length, `chi tiết không còn chữ đã bỏ ${bo.join(" ")}`);
 });
 
-await kichBan("Sổ sao · Ví sao âm: thẻ «0 sao», vay / trả / chơi, «1 sao = 1 phút»", async () => {
+await kichBan("Sổ sao · Ví sao âm: thẻ «0 sao», vay / trả / chơi, «1 sao = 1 phút», cộng tay khi nợ nói rõ phần trả nợ (#1055)", async () => {
   kb = { ...kb, ...SO_SAO };
   await di("/vi/c1");
   xet(await doi("0 sao"), "số dư kẹp 0");
@@ -3286,8 +3286,16 @@ await kichBan("Sổ sao · Ví sao âm: thẻ «0 sao», vay / trả / chơi, «
   xet(await doi("vay 45"), "«Tuần này: vay 45 · đã trả 25 sao»");
   xet(await doi("1 sao = 1 phút"), "tỷ lệ 1 sao = 1 phút");
   xet(await doi("Ba Mẹ cho vay 15 sao"), "dòng lịch sử cho vay");
-  xet(await doi("Trả nợ 10 sao"), "dòng lịch sử trả nợ");
+  xet(await doi("10 sao dùng để trả nợ, còn nợ 20"), "#1055: dòng lịch sử sao kiếm trả nợ nói rõ phần trả + nợ còn lại");
   xet(await doi("Chơi YouTube 20 phút"), "dòng lịch sử chơi");
+  // #1055: đang nợ 20, Ba Mẹ cộng tay 10 ⇒ máy chủ trả traNo / no ⇒ toast nói rõ (số dư vẫn 0 không còn giống lỗi)
+  kb["POST con/c1/diem"] = { soDu: 0, sao: 0, traNo: 10, no: 10 };
+  await doi("± Điều chỉnh"); await bam("± Điều chỉnh");
+  await doi(`Điều chỉnh sao của ${KEN}`);
+  await go("Số sao", "10"); await go("Lý do", "Thưởng ngoan");
+  await bam("Cộng 10 sao");
+  xet(await choGoi((x) => x.d === "con/c1/diem" && x.body?.delta === 10 && x.body?.lyDo === "Thưởng ngoan"), "#1055: gửi cộng 10 sao kèm lý do");
+  xet(await doi(`Đã cộng 10 sao cho ${KEN} · 10 sao dùng để trả nợ, còn nợ 10`), "#1055: toast cộng khi nợ nói rõ 10 sao trả nợ, còn nợ 10");
   const bo = await chuBoSao();
   xet(!bo.length, `ví không còn chữ đã bỏ ${bo.join(" ")}`);
 });

@@ -73,6 +73,12 @@ export async function ghiDiem(t: Q, con: string, delta: number, loai: LoaiDiem, 
  *  #433 A6 (quyết định 19/11): trừ quá số sao Con đang có ⇒ CHẶN với câu rõ «<Con> chỉ còn N sao — trừ tối đa N sao» (thay câu chung
  *  «Con còn N sao, cần M sao»). Không đẩy phần thiếu thành nợ: nợ chỉ đến từ khoản vay Ba Mẹ chủ động cho (sổ trả nợ, báo cáo đều dựa vào đó). */
 export async function dieuChinhTay(fam: string, con: string, delta: number, lyDo: string, nguoi: string) {
+  return (await dieuChinhTayKq(fam, con, delta, lyDo, nguoi)).soDu;
+}
+
+/** Như `dieuChinhTay` nhưng trả đủ số cho app báo rõ (#1055): `soDu`/`sao` = sao tiêu được sau điều chỉnh, `traNo` = phần cộng đã dùng trả nợ,
+ *  `no` = nợ Ba Mẹ còn lại. Bé đang nợ 20, cộng 10 ⇒ { traNo: 10, no: 10, sao: 0 }; cộng 25 ⇒ { traNo: 20, no: 0, sao: 5 }. */
+export async function dieuChinhTayKq(fam: string, con: string, delta: number, lyDo: string, nguoi: string) {
   const d = Math.trunc(Number(delta));
   if (!d || Math.abs(d) > 10_000) throw new LoiNghiepVu("diem_sai", "Số điểm cộng/trừ chưa hợp lệ");
   const ly = String(lyDo ?? "").trim();
@@ -86,10 +92,13 @@ export async function dieuChinhTay(fam: string, con: string, delta: number, lyDo
         throw new LoiNghiepVu("khong_du_diem", co > 0 ? `${ten} chỉ còn ${co} sao — trừ tối đa ${co} sao` : `${ten} đang hết sao — chưa trừ thêm được`, 409);
       }
     }
+    const noTruoc = await noCua(con, t);
     const du = await ghiDiem(t, con, d, "tay", ly, { nguoi });
+    const no = await noCua(con, t);
     await t(`insert into events(id, family_id, child_id, loai, chi_tiet, nguoi) values ($1,$2,$3,'dieu_chinh_diem',$4::text::jsonb,$5)`,
       [newId(), fam, con, JSON.stringify({ delta: d, ly_do: ly }), nguoi]);
-    return du;
+    const sao = saoKhaDung(du, con);
+    return { soDu: du, sao, traNo: Math.max(0, noTruoc - no), no };
   });
 }
 
