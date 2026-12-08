@@ -1824,13 +1824,16 @@ await kichBan("#1064 Báo cáo: chọn tuần «‹ Tuần này ›» lùi từn
     tuanNay: { ...BC.tuanNay, saoVay: 30 },
     tuanTruoc: { ...BC.tuanTruoc, giaiTriTheoNgay: ["2026-10-12", "2026-10-13", "2026-10-14", "2026-10-15", "2026-10-16", "2026-10-17", "2026-10-18"].map((ngay) => ({ ngay, phut: 40 })) } };
   await di("/bao-cao");
-  xet(await doi("Tuần này"), "viên chọn tuần mở ở «Tuần này»");
+  const vien = () => js(`[...document.querySelectorAll('[aria-label="Tuần trước đó"]')].filter((e) => e.getBoundingClientRect().width > 0).pop()?.nextElementSibling?.innerText?.trim()`);
+  await doi("Sao kiếm, sao vay");
+  xet(await vien() === "Tuần này", "viên chọn tuần mở ở «Tuần này»");
   xet(!(await chu()).includes("7 ngày qua"), "không còn viên «7 ngày qua» trông như nút");
   xet(await js(`!![...document.querySelectorAll('[aria-label="Tuần sau"]')].find((e) => e.getAttribute("aria-disabled") === "true")`), "«Tuần sau» tắt khi đang ở tuần này");
   xet(await doi("Ít hơn cùng kỳ tuần trước 20 phút"), "tuần dở so cùng kỳ tuần trước (cùng số ngày từ thứ Hai)");
   await bamChon('[aria-label="Tuần trước đó"]');
   xet(await choGoi((x) => x.d === "con/c1/bao-cao" && x.q === "?lui=1"), "lùi một tuần ⇒ GET bao-cao?lui=1");
-  xet(await doi("Tuần trước"), "viên đổi thành «Tuần trước»");
+  for (let t = 0; t < 30 && await vien() !== "Tuần trước"; t++) await sleep(200);
+  xet(await vien() === "Tuần trước", "viên đổi thành «Tuần trước»");
   await bamChon('[aria-label="Tuần trước đó"]');
   xet(await choGoi((x) => x.d === "con/c1/bao-cao" && x.q === "?lui=2") && await doi("2 tuần trước"), "lùi tiếp ⇒ ?lui=2, «2 tuần trước»");
   xet(await doi("trong tuần 19/10 – 25/10"), "tuần cũ ghi rõ khoảng ngày");

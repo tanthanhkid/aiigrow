@@ -22,6 +22,8 @@ export function csvBaoCao(bc: BaoCao) {
   const r: string[] = [
     dong("Báo cáo tuần AiiGrow", bc.ten),
     dong("Tuần bắt đầu", nay.dau),
+    // #1064: tệp của một máy — ghi tên máy; sao (kiếm / vay / tiêu) vẫn tính chung mọi máy
+    ...(bc.mayChon ? [dong("Máy", bc.may.find((x) => x.id === bc.mayChon)?.ten ?? bc.mayChon, "Sao tính chung mọi máy của bé")] : []),
     "",
     dong("Ngày", "Phút giải trí", "Phút không trừ sao"),
     ...nay.giaiTriTheoNgay.map((x) => dong(x.ngay, x.phut, hoc.get(x.ngay) ?? 0)),
@@ -46,8 +48,10 @@ export function csvBaoCao(bc: BaoCao) {
     dong("Sao trả nợ", nay.saoTraNo),
     ...(bc.chuGiai.length ? ["", dong("Ghi chú"), ...bc.chuGiai.map((x) => dong(x))] : []),
   ];
-  const ten = bc.ten.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "") || "con";
-  return { tenTep: `aiigrow-bao-cao-${ten}-${nay.dau}.csv`, noiDung: "﻿" + r.join("\r\n") + "\r\n" };
+  const sach = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const ten = sach(bc.ten) || "con";
+  const tenMay = bc.mayChon ? sach(bc.may.find((x) => x.id === bc.mayChon)?.ten ?? "may") : "";
+  return { tenTep: `aiigrow-bao-cao-${ten}${tenMay ? `-${tenMay}` : ""}-${nay.dau}.csv`, noiDung: "﻿" + r.join("\r\n") + "\r\n" };
 }
 
 /** #1064: `o` = tuần / máy đang xem ở Báo cáo (lui, may) — tệp khớp màn. */

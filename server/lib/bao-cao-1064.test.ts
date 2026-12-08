@@ -95,6 +95,8 @@ test("choiTheoNgay: dòng không rõ máy chia theo tỷ lệ phút giải trí 
   assert.deepEqual(bc.choiTheoNgay(ds, null), { d1: 40, d2: 20, d3: 5 });
   assert.deepEqual(bc.choiTheoNgay(ds, "a", doMay), { d1: 10 + 10, d2: 0, d3: 0 }, "d1: 30 × 20/60; d2 không đo được ⇒ không chia");
   assert.deepEqual(bc.choiTheoNgay(ds, "b", doMay), { d1: 20, d2: 0, d3: 5 });
+  // máy «a» đã gỡ / ghép lại (id cũ không còn) ⇒ phút của «a» coi như không rõ máy, chia cho máy còn lại theo phút đo
+  assert.deepEqual(bc.choiTheoNgay(ds, "b", doMay, ["b"]), { d1: 40, d2: 0, d3: 5 });
 });
 
 test("may: dòng sổ cũ không ghi máy (trước #810) và hoàn phút vẫn vào máy theo usage — tổng các máy = mọi máy", async () => {

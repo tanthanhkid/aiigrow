@@ -75,12 +75,12 @@ export function vayTheoNgay(dau: { s: number; d: number }, ngay: { net: number; 
   });
 }
 
-/** #1064: `may` = chỉ một máy — phút chơi (sổ `choi` ghi device_id / phiên chơi của máy) và phút app (usage) lọc theo máy; sao kiếm / vay / tiêu
- *  là sổ của Con (không theo máy) nên giữ nguyên, phần «sao vay theo ngày» bỏ (không chia được theo máy).
- *  Dòng sổ KHÔNG ghi máy (trước #810, đổi giờ, hoàn phút…) chia cho các máy theo tỷ lệ phút giải trí đo được (usage) trong ngày — như #810 «suy theo usage». */
 /** #1064: phút chơi theo ngày từ dòng sổ (ngày, máy, phút). Không lọc máy ⇒ cộng hết. Lọc máy ⇒ phút của máy + phần dòng không rõ máy ('')
  *  theo tỷ lệ phút giải trí đo được của máy trong ngày (`doMay`; ngày không đo được gì ⇒ phần không rõ máy không chia cho ai). */
-export function choiTheoNgay(ds: { ngay: string; may: string; phut: number }[], may: string | null, doMay: { ngay: string; may: string; phut: number }[] = []) {
+export function choiTheoNgay(ds0: { ngay: string; may: string; phut: number }[], may: string | null, doMay0: { ngay: string; may: string; phut: number }[] = [],
+  /** máy còn của Con — id máy đã gỡ / ghép lại (dòng sổ giữ id cũ) coi như không rõ máy để vẫn chia cho máy còn lại */ mayBiet?: string[]) {
+  const biet = (m: string) => (!mayBiet || mayBiet.includes(m) ? m : "");
+  const ds = ds0.map((r) => ({ ...r, may: biet(r.may) })), doMay = doMay0.filter((x) => biet(x.may));
   const kq: Record<string, number> = {};
   for (const r of ds) {
     if (!may || r.may === may) kq[r.ngay] = (kq[r.ngay] ?? 0) + r.phut;
@@ -93,7 +93,11 @@ export function choiTheoNgay(ds: { ngay: string; may: string; phut: number }[], 
   return kq;
 }
 
-async function tuan(con: string, tz: string, dau: string, may: string | null = null) {
+/** #1064: `may` = chỉ một máy — phút chơi (sổ `choi` ghi device_id / phiên chơi của máy) và phút app (usage) lọc theo máy; sao kiếm / vay / tiêu
+ *  là sổ của Con (không theo máy) nên giữ nguyên, phần «sao vay theo ngày» bỏ (không chia được theo máy).
+ *  Dòng sổ KHÔNG ghi máy (trước #810, đổi giờ, hoàn phút…) chia cho các máy theo tỷ lệ phút giải trí đo được (usage) trong ngày — như #810 «suy theo usage»
+ *  (làm tròn từng máy ⇒ tổng các máy có thể lệch tổng «Mọi máy» 1–2 phút). `mayBiet` = id máy còn của Con. */
+async function tuan(con: string, tz: string, dau: string, may: string | null = null, mayBiet?: string[]) {
   const tu = dauNgayUtc(dau, tz), den = dauNgayUtc(congNgay(dau, 7), tz), het = congNgay(dau, 7);
   // $N cuối mỗi câu usage / sổ chơi: null = mọi máy
   const uMay = (n: number, cot = "device_id") => `and ($${n}::text is null or ${cot} = $${n})`;
@@ -151,7 +155,7 @@ async function tuan(con: string, tz: string, dau: string, may: string | null = n
   const duyet = { ...d0, tong, tyLe: tong ? Math.round((d0.duoc / tong) * 100) : null };
   const giaiTriNgay = Object.fromEntries(ngayDs.map((d) => [d, 0]));
   const choiTho: Record<string, number> = {};   // chưa chặn âm: khớp với `net` của sổ sao khi tính phần vay
-  for (const [ngay, phut] of Object.entries(choiTheoNgay(choi, may, giaiTriMay))) if (ngay in giaiTriNgay) { giaiTriNgay[ngay] = Math.max(0, phut); choiTho[ngay] = phut; }
+  for (const [ngay, phut] of Object.entries(choiTheoNgay(choi, may, giaiTriMay, may ? mayBiet : undefined))) if (ngay in giaiTriNgay) { giaiTriNgay[ngay] = Math.max(0, phut); choiTho[ngay] = phut; }
   const vayNgay = may ? ngayDs.map(() => 0) : vayTheoNgay(soDau ?? { s: 0, d: 0 }, ngayDs.map((dd) => {
     const r = soNgay.find((x) => x.ngay === dd);
     return { net: r?.net ?? 0, no: r?.no ?? 0, choi: choiTho[dd] ?? 0 };
@@ -191,7 +195,7 @@ export async function baoCaoTuan(fam: string, con: string, now = new Date(), bay
   if (may && !mayDs.some((x) => x.id === may)) throw new LoiNghiepVu("khong_thay_may", "Không thấy máy này của Con", 404);
   const nay0 = gioDiaPhuong(now, f.tz).ngay;
   const dau = congNgay(bay ? congNgay(nay0, -6) : dauTuan(nay0), -7 * luiTuan(o.lui));
-  const [nay, truoc] = await Promise.all([tuan(con, f.tz, dau, may), tuan(con, f.tz, congNgay(dau, -7), may)]);
+  const [nay, truoc] = await Promise.all([tuan(con, f.tz, dau, may, mayDs.map((x) => x.id)), tuan(con, f.tz, congNgay(dau, -7), may, mayDs.map((x) => x.id))]);
   const cau: string[] = [];
   for (const k of nay.diemKiemTheoNhom) {
     const cu = truoc.diemKiemTheoNhom.find((x) => x.nhom === k.nhom)?.n ?? 0;

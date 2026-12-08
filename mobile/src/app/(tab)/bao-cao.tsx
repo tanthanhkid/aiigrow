@@ -3,14 +3,14 @@
 // (hoặc «Chơi toàn bằng sao tự kiếm»), biểu đồ 7 cột, chú giải «Chơi bằng sao tự kiếm / Chơi bằng sao vay» + «Nay: 42 phút = 42 sao», «Dùng nhiều nhất»
 // (app · máy · Chơi/Không tính — «Xem hết ›» → Hôm nay con dùng gì), «Sao kiếm, sao vay» (sao kiếm + việc + sao đã trả nợ → Ví sao; sao vay · Ba Mẹ cho vay
 // mấy trong mấy lần xin · đang nợ → Con đang xin), gợi ý của Grow (→ Ví sao), «Nhật ký cả nhà ›».
-// Số liệu: GET con/:id/bao-cao?bay=1 (tuanNay: saoKiem, saoVay, lanVay, saoTieuChoi, saoTraNo, xinVay {so, cho}), con/:id/vi-sao (nợ, phút còn).
+// Số liệu: GET con/:id/bao-cao[?lui=&may=] (#1064; trước: ?bay=1 — tuanNay: saoKiem, saoVay, lanVay, saoTieuChoi, saoTraNo, xinVay {so, cho}), con/:id/vi-sao (nợ, phút còn).
 // Cột hai màu: giaiTriTheoNgay[].vay = phút trong ngày trả bằng sao vay (máy chủ lib/bao-cao.ts › vayTheoNgay, API đọc, không migration). «Xuất CSV» giữ.
 // #1064: «7 ngày qua» (viên không bấm được) ⇒ chọn tuần «‹ Tuần này ›» (T2 → CN, lùi từng tuần: GET bao-cao?lui=N) + lọc theo máy khi bé có ≥ 2 máy
 // (?may=<id>, chỉ phút chơi / app của máy; sao là sổ của bé). Giờ chơi chỉ CHỈNH ở Hồ sơ bé › Giờ chơi mỗi ngày — ở đây chỉ hiện số + lối «Chỉnh giờ chơi ›».
 import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, View } from "react-native";
-import { bm, type GiaDinh } from "@/lib/api";
+import { bm, LoiApi, type GiaDinh } from "@/lib/api";
 import { HangViec, tenGoi, TieuMuc } from "@/lib/hang-ngay";
 import { saoTu, soVN, type BoSo, type SaoCon } from "@/lib/so-sao";
 import { OLomIcon } from "@/lib/ui-viec";
@@ -50,6 +50,7 @@ export default function TabBaoCao() {
   // #1064: tuần đang xem (0 = tuần này) + máy đang lọc ("" = mọi máy) — máy gắn với bé đã chọn nó: đổi bé (ở đây hay tab khác) ⇒ về mọi máy
   const [lui, datLui] = useState(0);
   const [mayChon, datMayChon] = useState<{ con: string | null; id: string }>({ con: null, id: "" });
+  if (mayChon.con && mayChon.con !== con) datMayChon({ con: null, id: "" });   // đổi bé ⇒ quên máy (quay lại bé cũ không tự lọc lại)
   const may = mayChon.con === con ? mayChon.id : "";
   const datMay = (id: string) => datMayChon({ con, id });
   const nutTuan = (huong: -1 | 1) => {
@@ -90,7 +91,11 @@ function BaoCaoCon({ id, lui, may, doiMay }: { id: string; lui: number; may: str
   // #1064: tuần + máy đang xem — dùng cho GET bao-cao và tệp CSV (tệp khớp màn)
   const thamSo = [lui ? `lui=${lui}` : "", may ? `may=${encodeURIComponent(may)}` : ""].filter(Boolean).join("&");
   const { d, loi, matMang, tai } = useTai(async () => {
-    const [bc, vs, gc] = await Promise.all([bm.goi<BaoCao>(`con/${id}/bao-cao${thamSo ? `?${thamSo}` : ""}`), bm.goi<Partial<SaoCon>>(`con/${id}/vi-sao?gioiHan=1`).catch(() => null),
+    const [bc, vs, gc] = await Promise.all([bm.goi<BaoCao>(`con/${id}/bao-cao${thamSo ? `?${thamSo}` : ""}`).catch((e) => {
+      // máy đang lọc đã gỡ / ghép lại ⇒ về «Mọi máy» (không kẹt ở màn lỗi không có chip để bỏ lọc)
+      if (may && e instanceof LoiApi && e.ma === "khong_thay_may") setTimeout(() => doiMay(""), 0);
+      throw e;
+    }), bm.goi<Partial<SaoCon>>(`con/${id}/vi-sao?gioiHan=1`).catch(() => null),
       bm.goi<{ so?: BoSo; soHomNay?: SoHomNayMayChu }>(`con/${id}/gio-choi`).catch(() => null)]);
     // #903: bộ số máy chủ (gio-choi › so): đã chơi, giới hạn hôm nay (đã cộng sao cho vay, thứ theo giờ gia đình), phút còn; `goc` = giới hạn Ba Mẹ đặt (vạch biểu đồ)
     const b = gc?.so ? saoTu(gc) : null, so = soHomNay(gc?.soHomNay);
@@ -115,8 +120,14 @@ function BaoCaoCon({ id, lui, may, doiMay }: { id: string; lui: number; may: str
   const khoang = lui ? (ngay.length ? `tuần ${ngayNgan(ngay[0].ngay)} – ${ngayNgan(ngay[ngay.length - 1].ngay)}` : "tuần đó") : "tuần này";
   // tên máy gọn: bỏ « của <tên bé>» ở cuối; gọn rồi trùng máy khác ⇒ giữ tên đủ
   const gon = (t: string) => { const duoi = [` của ${bc.ten}`, ` của ${tenGoi(bc.ten)}`].find((x) => t.endsWith(x)); return duoi ? t.slice(0, -duoi.length) : t; };
-  const mayDs = (bc.may ?? []).map((x, _i, ds) => ({ ...x, gon: ds.filter((y) => y.id !== x.id && (gon(y.ten) === gon(x.ten) || y.ten === gon(x.ten))).length ? x.ten : gon(x.ten) }));
+  const mayDs = (bc.may ?? []).map((x, i, ds) => {
+    const trung = (t: string) => ds.some((y) => y.id !== x.id && (gon(y.ten) === t || y.ten === t));
+    // gọn trùng ⇒ tên đủ; tên đủ cũng trùng ⇒ thêm số thứ tự
+    return { ...x, gon: !trung(gon(x.ten)) ? gon(x.ten) : ds.some((y) => y.id !== x.id && y.ten === x.ten) ? `${x.ten} (${i + 1})` : x.ten };
+  });
   const tenMay = may ? mayDs.find((x) => x.id === may)?.gon : undefined;
+  // máy đang lọc không còn trong danh sách / bé chỉ còn một máy (chip ẩn) ⇒ bỏ lọc
+  if (may && (mayDs.length < 2 || !tenMay)) setTimeout(() => doiMay(""), 0);
   const max = Math.max(d.goc ?? 60, ...ngay.map((x) => x.phut));
   const nhieuNhat = [...ngay].sort((a, b) => b.phut - a.phut)[0];
   // lọc theo máy ⇒ sao tiêu cho chơi = phút trên máy đó (sổ sao của bé không chia theo máy)
@@ -149,21 +160,21 @@ function BaoCaoCon({ id, lui, may, doiMay }: { id: string; lui: number; may: str
           {(() => {
             const cau = nay.tongGiaiTri && !saoVay && !may ? "Chơi toàn bằng sao tự kiếm"
               : truocTong ? (lech === 0 ? `Bằng ${soVoi}` : `${lech > 0 ? "Nhiều" : "Ít"} hơn ${soVoi} ${chuPhut(Math.abs(lech))}`) : null;
-            const xau = lech > 0 && saoVay > 0;
+            const xau = lech > 0 && saoVay > 0 && !may;   // một máy: sao vay là của cả bé, không tô cảnh báo
             return cau ? (
               <View style={{ alignSelf: "flex-start", marginTop: 6, paddingHorizontal: 11, paddingVertical: 5, borderRadius: 13, backgroundColor: xau ? M.chonSoft : M.chinhSoft }}>
                 <Chu kieu="rat" co={13} mau={xau ? M.canh : M.chinhInk}>{cau}</Chu>
               </View>
             ) : null;
           })()}
-          <CotGioChoi max={max} quyVach={d.goc} nhanDoc="Phút chơi theo ngày (1 phút = 1 sao)"
+          <CotGioChoi max={max} quyVach={may ? null : d.goc} nhanDoc="Phút chơi theo ngày (1 phút = 1 sao)"
             ds={ngay.map((x) => {
               const laNay = x.ngay === homNay, nhan = laNay ? "Nay" : THU[thuCua(x.ngay)];
               return { khoa: x.ngay, nhan, nay: laNay, phut: x.phut, quy: null, vay: x.vay ?? 0, doc: `${nhan}: ${chuPhut(x.phut)} = ${x.phut} sao${x.vay ? `, trong đó ${x.vay} sao vay` : ""}` };
             })} />
           {/* lọc theo máy ⇒ bỏ phần «sao vay» (không chia theo máy) và dòng «Nay» (số của bé trên mọi máy); tuần cũ ⇒ không có «Nay» */}
           <ChuGiaiVuong ds={[...(may ? [{ chu: "Phút chơi trên máy này", mau: M.chinh }] : [{ chu: "Chơi bằng sao tự kiếm", mau: M.chinh }, { chu: "Chơi bằng sao vay", mau: M.badge }]),
-            ...(d.goc ? [{ chu: `Giới hạn ngày ${chuPhut(d.goc)}`, dut: true }] : []),
+            ...(d.goc && !may ? [{ chu: `Giới hạn ngày ${chuPhut(d.goc)}`, dut: true }] : []),
             ...(may || !coHomNay ? [] : [{ chu: d.tran ? `Nay: ${chuPhut(phutNay)} / ${chuPhut(d.tran)} = ${soVN(phutNay)} sao · còn ${chuPhut(d.conNgay ?? 0)}` : `Nay: ${chuPhut(phutNay)} = ${soVN(phutNay)} sao` }])]} />
         </The>
       </Pressable>
