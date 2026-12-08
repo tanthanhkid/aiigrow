@@ -591,7 +591,8 @@ await kichBan("Đăng xuất → Ba Mẹ nhập mã → «Đăng xuất máy» �
 await kichBan("Ba Mẹ nhập mã: mã sai giữ nguyên, «Mở tạm cho Ba Mẹ» chỉ khi chọn (#1079)", async () => {
   kb["POST ba-me-dang-xuat"] = { status: 401, body: { error: "ma_sai", message: "Mã chưa đúng · còn 4 lần thử", conLan: 4 } };
   await di("/tre/ba-me?muc=dang-xuat");
-  await goMa("111111");
+  await xet(await doi("Nhập mã rồi bấm «Đăng xuất máy»", 9000), "màn mã (luồng Đăng xuất)");
+  await goMa("135790");
   await bam("Đăng xuất máy");
   await xet(await doi("Mã chưa đúng · còn 4 lần thử", 9000), "mã sai ⇒ báo, ở lại màn mã");
   await xet(!coGoi("dang-xuat") && (await doi("Đăng xuất máy")), "mã sai ⇒ không đăng xuất, còn ở màn mã");

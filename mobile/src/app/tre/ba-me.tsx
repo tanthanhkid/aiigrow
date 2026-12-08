@@ -100,7 +100,7 @@ export default function BaMe() {
         <ChuD kieu="rat" co={13.5} mau={D.chu2} giua>{cho > 0 ? `Sai nhiều lần — chờ ${mmss(cho)} rồi thử lại` : "Mã 6 số · đổi mỗi 5 phút"}</ChuD>
       </View>
       <LoiD loi={loi} />
-      <BanPhim go={(k) => { if (ma.length < 6) setMa(ma + k); }}
+      <BanPhim go={(k) => setMa((m) => (m.length < 6 ? m + k : m))}
         xoa={() => setMa((m) => m.slice(0, -1))} tat={dang || cho > 0} nho />
       <ChuD co={13} mau={D.chu2} giua>{"Đăng xuất máy: kết thúc phiên đang dùng, máy khoá lại.\nMở tạm: máy mở cho Ba Mẹ, không trừ giờ của con."}</ChuD>
     </ManD>
