@@ -12,6 +12,7 @@ import { BONG } from "@/lib/clay";
 import { HangViec, type ConCt } from "@/lib/hang-ngay";
 import { coAnh, luuAnhCon, xoaAnhCon } from "@/lib/anh-con";
 import { MAU_HO_SO } from "@/lib/lan-dau";
+import { veHoac } from "@/lib/ui-bm3";
 import { ChonMauCon, conGiap, namCua, TheHoSoCon, useAnhForm } from "@/lib/form-ho-so";
 import { BaoLoi, baoKhiVe, ChoTai, Chu, M, Man, Nut, ONhap, The, useLam, useTai } from "@/lib/ui";
 
@@ -35,12 +36,16 @@ function SuaHoSoCon({ id }: { id: string }) {
   const mauCu = Number(/^mau-(\d)(?:\||$)/.exec(d.avatar ?? "")?.[1]);
   // màu ngoài bảng (mau-5..9 từ bản cũ) ⇒ coi như chưa chọn, như mauCon (không để MAU_HO_SO[mau] ra undefined)
   const mauG = mau ?? (Number.isInteger(mauCu) && mauCu >= 0 && mauCu < MAU_HO_SO.length ? mauCu : null);
+  // #1052: mở thẳng / tải lại màn này thì không có màn trước ⇒ router.back() không làm gì (không toast, không thoát, tiêu đề còn tên cũ) ⇒ về hồ sơ của bé
+  const ve = () => veHoac(`/ho-so/${id}`);
+  const doiGi = chuanHoaTen(tenG) !== chuanHoaTen(d.ten) || (mau !== null && mau !== mauCu) || !!af.anh || (boAnh && coAnh(d.avatar));
   const luu = () => lam(async () => {
+    if (!doiGi) { baoKhiVe(`Hồ sơ ${d.ten} giữ nguyên, chưa đổi gì`); ve(); return; }
     await bm.goi(`con/${id}/sua`, { ten: chuanHoaTen(tenG), ...(mauG !== null ? { avatar: `mau-${mauG}` } : {}) });
     if (af.anh) await luuAnhCon(id, af.anh);
     else if (boAnh && coAnh(d.avatar)) await xoaAnhCon(id);
     baoKhiVe(`Đã lưu hồ sơ ${chuanHoaTen(tenG)}`);
-    router.back();
+    ve();
   });
   return (
     <Man lui={{ chu: "Hồ sơ con" }} tieu={`Sửa hồ sơ ${d.ten}`} day={<>

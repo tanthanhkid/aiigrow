@@ -8,7 +8,7 @@ import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { bm, type ConChiTiet } from "@/lib/api";
 import { napDanhSach, themVaoDs, type Nhom } from "@/lib/app-web";
 import { KhoiAppMay, taiAppCuaCon } from "@/lib/app-may-ui";
-import { bamChonThem, chuNutThem, datNhomThem, KetQuaThem, NhomGoiY, type ChonThem, type MucThem } from "@/lib/ds-chung";
+import { bamChonThem, chuNutThem, datNhomThem, DongNhacThem, KetQuaThem, nhacThem, NhomGoiY, type ChonThem, type MucThem } from "@/lib/ds-chung";
 import { OTim, icCuaApp, laWeb, luatCuaCon, veHoac, type LuatApp } from "@/lib/ui-bm3";
 import { BaoLoi, baoKhiVe, ChoTai, Man, Nut, useHoanTac, useLam, useTai } from "@/lib/ui";
 
@@ -111,6 +111,9 @@ function ThemAppCon({ con }: { con: string }) {
       <OTim gia={tim} doi={setTim} goiY="Gõ tên app: Minecraft, Zalo…" nhan="Tìm app" khongKinh />
     </View>} day={<>
       <BaoLoi loi={loiLam} />
+      {/* #1052: chưa chọn gì ⇒ nói đúng cách thêm (danh sách phía trên thêm ngay; gõ tên ⇒ chạm ＋ ở kết quả) */}
+      <DongNhacThem chu={nhacThem(chon, "app", { go: tim.trim().length >= 2 ? tim : "", soKq: tim.trim().length >= 2 ? kq.length : 0,
+        dsSan: !tim.trim() && (goiYHien.length > 0 || d.may.some((m) => m.ds.some((a) => a.trangThai !== "he_thong" && !a.trinhDuyet && !daXep.has(chuan(a.ten))))) })} />
       <Nut thu chu={chuNutThem(chon, "app")} rong dangChay={dangChay} tat={!chon.size} bam={luu} />
     </>}>
       {tim.trim().length < 2 ? <>

@@ -91,6 +91,11 @@ export default function ViSao() {
   const kiem = d.bayNgay?.saoKiem ?? d.lich.filter((x) => x.kieu === "kiem" && x.loai !== "tay" && x.loai !== "tang" && d.bay - new Date(x.luc).getTime() < 7 * 86_400_000).reduce((a, x) => a + x.delta, 0);
   const mauThe = k === "thuong" ? M.diemInk : MAU_NO.chu;
   const hang = hangVi(d.lich).slice(0, 40);
+  const soDc = docSoNguyen(so) ?? 0, soHop = soDc >= 1 && soDc <= 9999, viec = dau > 0 ? "cộng" : "trừ";
+  // ô số sai (0, âm, lẻ, quá trần) đã có dòng đỏ tại ô ⇒ dòng này chỉ nói phần còn thiếu (ô trống / lý do), không nhắc hai lần
+  const soTrong = !soHop && !loiSoTrongKhoang(so, 9999);
+  const thieuDc = soTrong && !lyDo.trim() ? `Nhập số sao (từ 1 đến 9.999) và lý do để ${viec} sao`
+    : soTrong ? `Số sao cần từ 1 đến 9.999 để ${viec}` : !lyDo.trim() ? `Nhập lý do để ${viec} sao` : !soHop ? `Sửa số sao để ${viec}` : null;
   const luu = () => lam(async () => {
     await bm.goi(`con/${con}/diem`, { delta: dau * (docSoNguyen(so) ?? 0), lyDo });
     setMo(false);
@@ -158,11 +163,11 @@ export default function ViSao() {
           <View style={{ width: 120 }}><ONhap nhan="Số sao" value={so} onChangeText={(t) => { setLoi(null); setSo(soCoDauGo(t).slice(0, 6)); }} keyboardType="number-pad" loi={loiSoTrongKhoang(so, 9999)} /></View>
           <View style={{ flex: 1 }}><ONhap nhan="Lý do" value={lyDo} onChangeText={setLyDo} placeholder={dau > 0 ? "Thưởng sinh nhật" : "Nói dối"} maxLength={120} /></View>
         </View>
-        {/* #996: nút mờ vì thiếu Lý do (bắt buộc) ⇒ nói rõ, không để Ba Mẹ đoán */}
-        {!lyDo.trim() ? <Chu kieu="dam" co={13.5} mau={M.canh}>{`Nhập lý do để ${dau > 0 ? "cộng" : "trừ"} sao`}</Chu> : null}
+        {/* #996 / #1052: nút mờ vì thiếu Lý do hoặc số sao chưa hợp lệ (trống, 0, âm, lẻ, quá 9.999) ⇒ nói rõ, không để Ba Mẹ đoán */}
+        {thieuDc ? <Chu kieu="dam" co={13.5} mau={M.canh}>{thieuDc}</Chu> : null}
         <Chu co={13} mau={M.chu3}>Mọi điều chỉnh tay được ghi lại trong ví và báo cáo.</Chu>
         <BaoLoi loi={loiLam} />
-        <Nut chu={`${dau > 0 ? "Cộng" : "Trừ"} ${so || 0} sao`} rong dangChay={dangChay} tat={!lyDo.trim() || !((docSoNguyen(so) ?? 0) >= 1 && (docSoNguyen(so) ?? 0) <= 9999)} bam={luu} />
+        <Nut chu={`${dau > 0 ? "Cộng" : "Trừ"} ${so || 0} sao`} rong dangChay={dangChay} tat={!!thieuDc} bam={luu} />
       </BangTruot>
     </Man>
   );

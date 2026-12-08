@@ -69,7 +69,7 @@ export default function ThemCon() {
   });
   // #1001: nói hết các ô còn thiếu (không chỉ ô đầu), và cả khi nút mờ vì PIN / giờ chơi sai
   const dsThieu = [!tenGon && "tên gọi", !namSinh && "năm sinh", pin.length < 4 && "PIN 4 số"].filter(Boolean) as string[];
-  const thieu = dsThieu.length ? `Cần ${dsThieu.join(", ")} để lưu` : loiPin ? "Sửa PIN để lưu" : ghLoi ? "Sửa giờ chơi để lưu" : null;
+  const thieu = dsThieu.length ? `Cần ${dsThieu.join(", ")} để lưu` : loiPin ? "Sửa PIN để lưu" : ghLoi ? `Sửa giờ chơi để lưu · ${ghLoi}` : null;
   const chuaGo = !ten && !nam && !pin;   // form vừa mở: nhắc màu trung tính, chưa phải lỗi
   return (
     <Man lui={{ chu: "", ve: "/cai-dat" }} tieu="Thêm con"

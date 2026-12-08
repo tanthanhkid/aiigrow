@@ -21,10 +21,11 @@ export function NutTron({ dau, nhan, bam, tat, nen = M.nen, co = 20 }: { dau: "�
 }
 
 /** Một dòng: nhãn + «= quy ra tiếng» ở trái; − [ô số phút] + ở phải. */
-function DongPhut({ nhan, quy, chu, doi, nhanO, tru, cong, mo }: { nhan: string; quy: string; chu: string; doi: (s: string) => void; nhanO: string;
-  tru: () => void; cong: () => void; mo?: boolean }) {
+function DongPhut({ nhan, quy, chu, doi, nhanO, tru, cong, mo, loi }: { nhan: string; quy: string; chu: string; doi: (s: string) => void; nhanO: string;
+  tru: () => void; cong: () => void; mo?: boolean; /** #1052: ô đang sai ⇒ dòng đỏ ngay dưới ô (không chỉ một dòng chung cuối màn) */ loi?: string | null }) {
   const [dang, setDang] = useState(false);
   return (
+    <View>
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, opacity: mo ? 0.4 : 1 }}>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Chu kieu="rat" co={14.5} dong={1}>{nhan}</Chu>
@@ -32,7 +33,7 @@ function DongPhut({ nhan, quy, chu, doi, nhanO, tru, cong, mo }: { nhan: string;
       </View>
       <NutTron dau="−" nhan={`Bớt 15 phút · ${nhan}`} bam={tru} tat={mo} />
       <View style={{ width: 92, height: 48, borderRadius: 16, backgroundColor: M.the, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 3,
-        boxShadow: dang ? `0px 0px 0px 2.5px ${M.chinh}, ${BONG.lom}` : `0px 0px 0px 2px ${M.vien}, ${BONG.lom}` }}>
+        boxShadow: loi ? `0px 0px 0px 2.5px ${M.loi}, ${BONG.lom}` : dang ? `0px 0px 0px 2.5px ${M.chinh}, ${BONG.lom}` : `0px 0px 0px 2px ${M.vien}, ${BONG.lom}` }}>
         <TextInput value={chu} onChangeText={doi} editable={!mo} keyboardType="number-pad" inputMode="numeric" maxLength={3} accessibilityLabel={nhanO} placeholder="…" placeholderTextColor={M.chu3}
           onFocus={() => setDang(true)} onBlur={() => setDang(false)} selectTextOnFocus
           style={{ width: 40, textAlign: "center", fontFamily: F.rat, fontSize: 22, color: XANH, padding: 0, outlineStyle: "none" } as never} />
@@ -40,8 +41,13 @@ function DongPhut({ nhan, quy, chu, doi, nhanO, tru, cong, mo }: { nhan: string;
       </View>
       <NutTron dau="+" nhan={`Thêm 15 phút · ${nhan}`} bam={cong} tat={mo} />
     </View>
+    {loi && !mo ? <Chu kieu="dam" co={13} mau={M.loi} style={{ textAlign: "right" }}>{loi}</Chu> : null}
+    </View>
   );
 }
+
+/** «Từ 10 đến 720 phút» ⇒ «từ 10 đến 720 phút» (ghép sau tên ô). */
+const thuong = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 const theKem = { borderRadius: 28, backgroundColor: M.the, paddingHorizontal: 16, paddingVertical: 14, gap: 10, ...KHOI.the };
 
@@ -62,25 +68,26 @@ function BuocMinh({ ic, chu }: { ic: "game" | "khoa"; chu: string }) {
   );
 }
 
-/** `doi(gt, loi)`: loi ≠ null khi một ô đang sai (màn tắt nút Lưu / Tiếp). Ô ngày bắt buộc 10–720 (bàn v21 không có «không giới hạn»): Con cũ đang 0 ⇒ hiện 60 / 90 và ghi chú. */
+/** `doi(gt, loi)`: loi ≠ null khi một ô đang sai (màn tắt nút Lưu / Tiếp và hiện loi sát nút — câu đã ghi tên ô, vd «Thứ 2 – Thứ 6: từ 10 đến 720 phút»). Ô ngày bắt buộc 10–720 (bàn v21 không có «không giới hạn»): Con cũ đang 0 ⇒ hiện 60 / 90 và ghi chú. */
 export function ChonGioiHan({ gt, doi }: { gt: GioiHan; doi: (g: GioiHan, loi: string | null) => void }) {
   const cu0 = !gt.ngayThuong || !gt.cuoiTuan;
   const dau = { nt: String(gt.ngayThuong || GIOI_HAN_MD.ngayThuong), ct: String(gt.cuoiTuan || GIOI_HAN_MD.cuoiTuan), l: String(gt.moiLuot || LUOT_MD) };
   const [chu, setChu] = useState(dau);
   const [khongNghi, setKhongNghi] = useState(!gt.moiLuot);
-  const [loi, setLoi] = useState<string | null>(null);
+  const [loi, setLoi] = useState<{ nt: string | null; ct: string | null; l: string | null }>({ nt: null, ct: null, l: null });
   // giá trị MỚI NHẤT (bấm − / + liên tiếp rất nhanh không mất bước: đọc từ ref, không từ state của lần vẽ trước)
   const cur = useRef({ chu: dau, kn: !gt.moiLuot });
   /** tính lại giới hạn từ các ô + ô tick, báo lên màn */
   const bao = (c: typeof chu, kn: boolean) => {
     const nt = docPhut(c.nt, KHOANG_NGAY, true), ct = docPhut(c.ct, KHOANG_NGAY, true), l = docPhut(c.l, KHOANG_LUOT);
     const loiLuot = kn ? null : l.loi ?? (!l.phut ? `Từ ${KHOANG_LUOT.min} đến ${KHOANG_LUOT.max} phút` : null);
-    const e = nt.loi ?? ct.loi ?? loiLuot;
-    setLoi(e);
+    setLoi({ nt: nt.loi, ct: ct.loi, l: loiLuot });
+    const e = nt.loi ? `Thứ 2 – Thứ 6: ${thuong(nt.loi)}` : ct.loi ? `Thứ 7, Chủ nhật: ${thuong(ct.loi)}` : loiLuot ? `Chơi liền: ${thuong(loiLuot)}` : null;
     doi({ ngayThuong: nt.phut, cuoiTuan: ct.phut, moiLuot: kn ? 0 : l.phut }, e);
   };
-  // Con cũ không giới hạn ngày: ô đã đổi sang 60 / 90 ⇒ báo màn có thay đổi chờ lưu
-  useEffect(() => { if (cu0) bao(cur.current.chu, cur.current.kn); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Con cũ không giới hạn ngày: ô đã đổi sang 60 / 90 ⇒ báo màn có thay đổi chờ lưu. #1052: kiểm luôn mọi ô lúc mở — giá trị đã lưu ngoài khoảng
+  // (bản cũ) hiện lỗi tại ô + sát nút ngay, không để «Lưu» báo «giữ nguyên»
+  useEffect(() => { bao(cur.current.chu, cur.current.kn); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const dat = (c: typeof chu, kn: boolean) => { cur.current = { chu: c, kn }; setChu(c); setKhongNghi(kn); bao(c, kn); };
   const go = (k: "nt" | "ct" | "l", s: string) => dat({ ...cur.current.chu, [k]: soNguyenGo(s) }, cur.current.kn);
   const buoc = (k: "nt" | "ct" | "l", h: 1 | -1) => {
@@ -102,16 +109,19 @@ export function ChonGioiHan({ gt, doi }: { gt: GioiHan; doi: (g: GioiHan, loi: s
     <>
       <View style={theKem}>
         <Hoi ic="dongho" chu="Mỗi ngày chơi bao lâu?" />
+        {/* #1052: ghi khoảng cho phép ngay từ đầu, không đợi gõ sai */}
+        <Chu kieu="dam" co={12.5} mau={M.chu3} style={{ marginTop: -6, paddingLeft: 2 }}>{`Mỗi ô từ ${KHOANG_NGAY.min} đến ${KHOANG_NGAY.max} phút (${quyRaTieng(KHOANG_NGAY.max)})`}</Chu>
         <DongPhut nhan="Thứ 2 – Thứ 6" quy={quyNgay(chu.nt)} chu={chu.nt} doi={(s) => go("nt", s)} nhanO="Số phút ngày thường"
-          tru={() => buoc("nt", -1)} cong={() => buoc("nt", 1)} />
+          tru={() => buoc("nt", -1)} cong={() => buoc("nt", 1)} loi={loi.nt} />
         <DongPhut nhan="Thứ 7, Chủ nhật" quy={quyNgay(chu.ct)} chu={chu.ct} doi={(s) => go("ct", s)} nhanO="Số phút cuối tuần"
-          tru={() => buoc("ct", -1)} cong={() => buoc("ct", 1)} />
+          tru={() => buoc("ct", -1)} cong={() => buoc("ct", 1)} loi={loi.ct} />
         {cu0 ? <Chu co={12.5} mau={M.chu2}>Trước đây chưa giới hạn giờ mỗi ngày — đang gợi ý 60 và 90 phút; bấm Lưu để áp dụng, chưa lưu thì hồ sơ con vẫn ghi «Không giới hạn».</Chu> : null}
       </View>
       <View style={theKem}>
         <Hoi ic="dong_ho_cat" chu="Chơi liền bao lâu thì nghỉ?" />
+        <Chu kieu="dam" co={12.5} mau={M.chu3} style={{ marginTop: -6, paddingLeft: 2 }}>{`Từ ${KHOANG_LUOT.min} đến ${KHOANG_LUOT.max} phút, hoặc tick «Không cần nghỉ»`}</Chu>
         <DongPhut nhan="Chơi liền" quy={khongNghi ? "không nghỉ" : phutL ? quyRaTieng(phutL) : "chưa nhập"} chu={chu.l} doi={(s) => go("l", s)} nhanO="Số phút mỗi lần chơi"
-          tru={() => buoc("l", -1)} cong={() => buoc("l", 1)} mo={khongNghi} />
+          tru={() => buoc("l", -1)} cong={() => buoc("l", 1)} mo={khongNghi} loi={loi.l} />
         <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", paddingVertical: 8, paddingHorizontal: 8, borderRadius: 18, backgroundColor: M.xamSoft,
           boxShadow: BONG.lom, opacity: khongNghi ? 0.4 : 1 }}>
           <BuocMinh ic="game" chu={`Chơi ${choi}`} />
@@ -129,7 +139,6 @@ export function ChonGioiHan({ gt, doi }: { gt: GioiHan; doi: (g: GioiHan, loi: s
           <Chu kieu="rat" co={12.5} mau={M.chu3}>Không cần nghỉ</Chu>
         </Pressable>
       </View>
-      {loi ? <Chu kieu="dam" co={13} mau={M.loi} style={{ marginHorizontal: 4 }}>{loi}</Chu> : null}
     </>
   );
 }
