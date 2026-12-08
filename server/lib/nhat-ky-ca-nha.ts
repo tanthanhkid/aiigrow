@@ -41,8 +41,9 @@ export function moTaDoiGioChoi(ct: Record<string, unknown>): string {
 /** #1066: tên app trong nhật ký — tên tệp / mã gói («notepad.exe», «msedge.exe») ⇒ tên đẹp («Notepad», «Microsoft Edge»); tên Ba Mẹ gõ / tên miền giữ nguyên. */
 export const tenMucNk = (v: unknown): string => { const t = s(v).trim(); return t && (/\.exe$/i.test(t) || laMaGoi(t)) ? tenAppDep(t) : t; };
 const TEN_NEN: Record<string, string> = { windows: "Laptop", mac: "MacBook", ios: "iPad", android: "Điện thoại" };
-/** Tên máy hệ điều hành / bộ cài tự đặt («DESKTOP-M01CK08», «LAPTOP-7Q2», «AIIGROW-CON», «WIN-…»). Chỉ khớp mẫu biết trước — tên Ba Mẹ tự đặt («PC-2») giữ nguyên. */
-const laTenMayKyThuat = (t: string) => /^(DESKTOP|LAPTOP|AIIGROW|WIN)-[A-Z0-9-]+$/i.test(t);
+/** Tên máy hệ điều hành / hãng tự đặt — luôn CHỮ HOA: mẫu biết trước («DESKTOP-M01CK08», «LAPTOP-7Q2», «AIIGROW-CON», «WIN-…») hoặc mã máy dạng
+ *  «SM-T225», «DELL-7490» (khúc HOA nối gạch, có số, ≥ 7 ký tự). Tên Ba Mẹ đặt («PC-2», «Laptop-Ken», «HP-PC») giữ nguyên. */
+const laTenMayKyThuat = (t: string) => /^(DESKTOP|LAPTOP|AIIGROW|WIN)-[A-Z0-9-]+$/.test(t) || (/^[A-Z0-9]+(-[A-Z0-9]+)+$/.test(t) && /\d/.test(t) && t.length >= 7);
 /** #1066: tên máy trong nhật ký — tên Ba Mẹ đặt (tên hiện tại của máy, rồi tên lúc ghi); tên kỹ thuật ⇒ «Laptop của Bảo Anh». */
 export function tenMayNk(ten: unknown, nen?: string | null, tenCon?: string | null): string {
   const t = s(ten).trim().replace(/\.local$/i, "");
@@ -142,7 +143,7 @@ export function cauSuKien(loai: string, ct: Record<string, unknown>, ai: string 
     case "go_may": return { tieu: `${nguoi} gỡ ${may}`, nhan: null, kieu: "thuong" };
     // tên cũ là tên kỹ thuật ⇒ «đặt tên máy «Máy học bài»» (không lộ «DESKTOP-…»)
     case "doi_ten_may": { const tu = s(ct.tu).trim(), den = s(ct.den).trim();
-      return { tieu: !den ? `${nguoi} đổi tên máy` : tu && !laTenMayKyThuat(tu.replace(/\.local$/i, "")) ? `${nguoi} đổi tên máy «${tu}» thành «${den}»` : `${nguoi} đặt tên máy «${den}»`, nhan: null, kieu: "thuong" }; }
+      return { tieu: !den || laTenMayKyThuat(den.replace(/\.local$/i, "")) ? `${nguoi} đổi tên máy` : tu && !laTenMayKyThuat(tu.replace(/\.local$/i, "")) ? `${nguoi} đổi tên máy «${tu}» thành «${den}»` : `${nguoi} đặt tên máy «${den}»`, nhan: null, kieu: "thuong" }; }
     // 14/11: khoá riêng một máy (lib/khoa-may.ts) · xoá hồ sơ Con (lib/xoa-con.ts)
     case "khoa_may": return { tieu: `${nguoi} khoá ${may}`, nhan: null, kieu: "thuong" };
     case "mo_khoa_may": return { tieu: `${nguoi} mở khoá ${may}`, nhan: null, kieu: "thuong" };

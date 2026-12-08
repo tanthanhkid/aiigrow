@@ -44,15 +44,16 @@ export function chuNoQua(tieu: string): { tieu: string; phu: string } | null {
   return m ? { tieu: `Nợ quá ${m[2]} sao`, phu: `${m[1]} · đang nợ ${m[3]}` } : null;
 }
 
-/** #1066: tab «Cần trả lời» chia nhóm theo loại — việc con nộp · app & web con xin · xin vay sao · quà · máy & cảnh báo (thứ tự hiện). */
+/** #1066: tab «Cần trả lời» chia nhóm theo loại — việc con nộp · app & web con xin · con xin vay sao · con xin khác · quà · máy & cảnh báo (thứ tự hiện). */
 type LoaiCan = "viec" | "app" | "sao" | "xin" | "qua" | "may";
 const NHOM_CAN: [LoaiCan, string][] = [["viec", "Việc con nộp"], ["app", "App & web con xin"], ["sao", "Con xin vay sao"], ["xin", "Con xin khác"], ["qua", "Quà"], ["may", "Máy & cảnh báo"]];
-const LOAI_CAN_MC: Record<string, LoaiCan> = { nop_bai: "viec", con_xin: "app", app_moi: "app", qua: "qua" };
-const LOAI_CAN_NHOM: Partial<Record<Nhom, LoaiCan>> = { nhiem_vu: "viec", thanh_tich: "viec", yeu_cau: "app", xin_app: "app", mo_tep: "app", qua: "qua" };
-/** loại của một dòng cần trả lời: lời xin vay («Xin vay 20 sao», «Ken xin vay 15 sao») ⇒ «sao»; lời xin không phải app / web («Xin phép», «Xin thêm 15 phút»)
- *  ⇒ «xin»; còn lại theo loại máy chủ / nhóm, không rõ ⇒ «máy & cảnh báo» */
+// lời xin của máy chủ (con_xin) / nhóm yeu_cau (xin vay sao + lời xin khác — app / web tách sang xin_app, mo_tep) ⇒ «xin», loaiCan tách tiếp theo chữ
+const LOAI_CAN_MC: Record<string, LoaiCan> = { nop_bai: "viec", con_xin: "xin", app_moi: "app", qua: "qua" };
+const LOAI_CAN_NHOM: Partial<Record<Nhom, LoaiCan>> = { nhiem_vu: "viec", thanh_tich: "viec", yeu_cau: "xin", xin_app: "app", mo_tep: "app", qua: "qua" };
+/** loại của một dòng cần trả lời. Lời xin: xin vay («Xin vay 20 sao», «Ken xin vay 15 sao») ⇒ «sao»; xin mở / dùng app, web, tệp ⇒ «app»; còn lại
+ *  («Xin phép», «Xin thêm 15 phút», «Ken xin: đi chơi») ⇒ «xin». Dòng khác theo loại máy chủ / nhóm, không rõ ⇒ «máy & cảnh báo». */
 const loaiCan = (tieu: string, l: LoaiCan | undefined): LoaiCan =>
-  /xin vay/i.test(tieu) ? "sao" : l === "app" && /xin (phép|thêm \d+ phút)/i.test(tieu) ? "xin" : l ?? "may";
+  l !== "xin" ? l ?? "may" : /^(\S+ )?xin vay/i.test(tieu) ? "sao" : /^(\S+ )?xin (mở|dùng)\b/i.test(tieu) ? "app" : "xin";
 
 const ngayCua = (s: string) => {
   const t = new Date(s), h = new Date();

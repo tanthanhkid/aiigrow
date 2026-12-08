@@ -1720,6 +1720,18 @@ await kichBan("#1035: một bộ số «việc cần Ba Mẹ» — chấm Hôm n
       && vt("Quà") < vt("Ken đổi «Chọn món") && vt("Máy & cảnh báo") < vt("Cảnh báo thử một") && vt("Máy & cảnh báo") < vt("Máy thử hai") && !t.includes("Trước đó"),
       "#1066: mỗi dòng nằm dưới đúng nhóm (việc · xin vay sao · quà · máy & cảnh báo), không chia «Hôm nay / Trước đó»");
   }
+  // lời xin không phải app / web / vay ⇒ «Con xin khác»; xin mở web ⇒ «App & web con xin»
+  const ds2 = [...ds, dong("con_xin:x9", "con_xin", "Xin phép đi chơi", "Trả lời", "/cho-duyet"), dong("con_xin:x8", "con_xin", "Xin mở youtube.com", "Trả lời", "/cho-duyet")];
+  kb["GET thong-bao"] = { ...coBan["GET thong-bao"], canDeY: ds2, soChuong: 7 };
+  await di("/thong-bao");
+  await doi("Cần trả lời");
+  await bam("Cần trả lời");
+  xet(await doi("Con xin khác"), "#1066: có nhóm «Con xin khác»");
+  {
+    const t = (await chu()) ?? "", vt = (x) => t.indexOf(x);
+    xet(vt("App & web con xin") >= 0 && vt("App & web con xin") < vt("Xin mở youtube.com") && vt("Xin mở youtube.com") < vt("Con xin vay sao")
+      && vt("Con xin khác") < vt("Xin phép đi chơi") && vt("Con xin khác") > vt("Xin vay 15 sao"), "#1066: xin mở web ⇒ «App & web con xin», xin phép ⇒ «Con xin khác»");
+  }
 });
 
 await kichBan("Đổi tab qua lại ×3 rồi về Hôm nay ⇒ vẫn bấm được + cuộn được (TestFlight build 10: Trang chủ đứng)", async () => {

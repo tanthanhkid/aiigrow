@@ -332,7 +332,7 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
       if (sau === "ung-dung/lam-moi" && post) return json(await am.yeuCauLamMoi(fam, p[1]));
       if (sau === "ung-dung/dat" && post) {
         const kq = await am.datTrangThaiApp(fam, p[1], b);
-        if (b.trangThai !== "bo") await ghiSuKien(fam, "dat_luat_app", { muc: kq.muc, loai: b.trangThai ?? b.nhom, con: kq.con || null, may: p[1] }, { nguoi: bm.id });
+        if (b.trangThai !== "bo") await ghiSuKien(fam, "dat_luat_app", { muc: kq.muc, loai: b.trangThai, con: kq.con || null, may: p[1] }, { nguoi: bm.id });
         else if (kq.truoc) await ghiSuKien(fam, "xoa_luat_app", { muc: kq.muc }, { nguoi: bm.id });
         return json(kq);
       }

@@ -31,6 +31,9 @@ test("#1066 tên máy: tên Ba Mẹ đặt giữ nguyên; tên hệ điều hàn
   assert.equal(tenMayNk("AIIGROW-CON", null, "Bảo Anh"), "máy của Bảo Anh");
   assert.equal(tenMayNk("maytinh6", null, null), "maytinh6");
   assert.equal(tenMayNk("PC-2", "windows", "Bảo Anh"), "PC-2", "tên Ba Mẹ đặt có gạch / số vẫn giữ");
+  assert.equal(tenMayNk("Laptop-Ken", "windows", "Ken"), "Laptop-Ken", "tên Ba Mẹ đặt chữ thường giữ nguyên");
+  assert.equal(tenMayNk("SM-T225", "android", "Bảo Anh"), "Điện thoại của Bảo Anh", "mã máy của hãng ⇒ tên đẹp");
+  assert.equal(cauSuKien("doi_ten_may", { tu: "Máy học bài", den: "DESKTOP-AB12" }, "Ba Hùng")?.tieu, "Ba Hùng đổi tên máy");
   assert.equal(tenMayNk("DESKTOP-ABC12", null, null), "một máy", "không biết bé / loại máy ⇒ không lộ tên kỹ thuật");
   assert.equal(cauSuKien("doi_ten_may", { tu: "DESKTOP-M01CK08", den: "Máy học bài" }, "Ba Hùng")?.tieu, "Ba Hùng đặt tên máy «Máy học bài»");
   assert.equal(cauSuKien("doi_ten_may", { tu: "Máy cũ", den: "Máy học bài" }, "Ba Hùng")?.tieu, "Ba Hùng đổi tên máy «Máy cũ» thành «Máy học bài»");
