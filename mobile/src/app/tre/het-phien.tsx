@@ -1,5 +1,5 @@
 // «Hết sao rồi» bản «Dịu» (con-dt-gio 05 cdt-het-phien, sổ sao 15/11 #264 #263): «Còn 0 sao = 0 phút chơi», «App học, AiiRob vẫn mở»,
-// đang nợ ⇒ «Đang nợ Ba Mẹ 20 sao»; «Làm nhiệm vụ» · «Xin Ba Mẹ cho vay sao» · «Ba Mẹ mở máy» (mã Ba Mẹ — không trừ sao). Chân màn «AiiGrow ·
+// đang nợ ⇒ «Đang nợ Ba Mẹ 20 sao»; «Làm nhiệm vụ» · «Xin Ba Mẹ cho vay sao» · «Ba Mẹ nhập mã» (#1091: mã Ba Mẹ đăng xuất phiên). Chân màn «AiiGrow ·
 // Bảo Anh · Ba Mẹ quản lý». Còn sao ⇒ về «Đang chơi»; Ba Mẹ khoá ⇒ màn khoá. (Đường cũ /tre/het-phien của agent vẫn dùng.)
 import { Redirect, router } from "expo-router";
 import { may, taiCheDo, taiSao } from "@/lib/api-tre";
@@ -23,7 +23,7 @@ export default function HetSao() {
     <ManD day={<>
       <NutD chu="Làm nhiệm vụ" ic="sao" bam={() => router.push("/tre/nhiem-vu")} />
       <NutD chu="Xin Ba Mẹ cho vay sao" loai="phu" ic="tin" bam={() => router.push("/tre/them-gio")} />
-      {may.co() ? <NutD chu="Ba Mẹ mở máy" loai="chu" bam={() => router.push("/tre/ba-me")} /> : null}
+      {may.co() ? <NutD chu="Ba Mẹ nhập mã" loai="chu" bam={() => router.push("/tre/ba-me")} /> : null}
       <ChanMan chu={`AiiGrow · ${ten} · Ba Mẹ quản lý`} />
     </>}>
       <CamXuc lv="nghi" co={150} tieu={tieu} phu={d.hetSao ? "Còn 0 sao = 0 phút chơi" : hoaDau(d.so.cau.con)} />

@@ -1,6 +1,5 @@
 // them-rz77kk45 «Mã mở máy cho Bảo Anh» + them-s8nltlaa «Bảo Anh đã mở máy bằng mã» (thiết kế chốt 14/11, bm-hang-ngay/07–08). Chip «Laptop · mất mạng», 6 số to,
-// «Con nhập mã trên Laptop, không cần mạng», «Mã đổi sau N phút», «Mở máy trong 15 / 30 / 60 phút · tới HH:MM» (số phút nằm trong mã — máy tự kiểm khi offline),
-// 2 dòng giải thích (bàn rz77kk45@v4: «Hết 30 phút, Laptop tự khoá lại» · «Có mạng lại, sổ sao tự cập nhật» — #264 sao = phút), «Gửi mã, mở N phút» (chia sẻ Zalo / Tin nhắn…), «Sao chép mã».
+// «Con nhập mã trên Laptop, không cần mạng», «Mã đổi sau N phút», 2 dòng giải thích, «Gửi mã» (chia sẻ Zalo / Tin nhắn…), «Sao chép mã».
 // GET may/:id/ma-offline?phut= (docs/API.md «S3»).
 // #1091: mã Ba Mẹ không còn mở tạm theo thời lượng — nhập đúng trên máy Con ⇒ máy mở ngay và đăng xuất phiên Con (ba-me-dang-xuat). Bỏ chọn
 // 15 / 30 / 60 phút, giờ tự khoá lại và số phút trong nút gửi; lấy mã gốc (phut=60 — agent cũ vẫn hiểu).

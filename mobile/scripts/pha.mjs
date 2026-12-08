@@ -839,7 +839,7 @@ if (process.argv.includes("--giao-dien")) {
       // bé thứ 2 trong dải avatar (lượt chữ dài đổi tên ⇒ chọn theo vị trí)
       await nhanChuot(await viTriYen(`() => document.querySelectorAll('[role="tab"]')[1]`));
       await doi("Khoá mọi máy"); await sleep(600); await bam("Khoá mọi máy"); } }),
-    M("bm-ma-offline", "/may/m1/ma-offline", "không cần mạng", { kb: MAT_MANG_C1 }),
+    M("bm-ma-offline", "/may/m1/ma-offline", "mở ngay, đăng xuất phiên của con", { kb: MAT_MANG_C1 }),
     M("bm-canh-bao (Grow bị tắt)", "/canh-bao/a5", "Ba Mẹ tắt đấy, bỏ qua", { kb: CANH_MAY }),
     M("bm-canh-bao (mất liên lạc > 1 ngày)", "/canh-bao/a6", "Thường do", { kb: CANH_MAY }),
     M("bm-canh-bao (con xin mở trang)", "/canh-bao/a7", "Ba Mẹ nên biết", { kb: CANH_MAY }),

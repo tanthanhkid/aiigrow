@@ -1,11 +1,8 @@
-// «Ba Mẹ nhập mã» + «Ba Mẹ đang dùng» (con-dt-khac 11–12, PIN 06/11 — L13/L19): Ba Mẹ mở app AiiGrow → «Mã mở máy» 6 số (đổi mỗi 5 phút,
-// mang sẵn 15 / 30 / 60 phút) → gõ trên máy con ⇒ `POST /api/device/ba-me-mo {ma}` → máy mở hết cho Ba Mẹ, KHÔNG trừ giờ của con, tới `den`.
-// «Khoá lại» (`khoa-lai`) hoặc hết giờ ⇒ máy về màn chọn tên. Mỗi mã một lượt (409 `ma_da_dung`); sai 5 lần ⇒ chờ 10 phút.
-// #1079: hai thao tác rõ, không tự gửi khi gõ đủ 6 số — «Đăng xuất máy» (`POST /api/device/ba-me-dang-xuat {ma}`: máy chủ kiểm + dùng mã rồi
-// đăng xuất trong CÙNG lời gọi — bỏ bé đang dùng, xoá phiên Con, không bật «Ba Mẹ dùng»; về chọn tên, mở lại app vẫn khoá) và «Mở tạm cho Ba Mẹ»
-// (như cũ). Vào từ «Đăng xuất» (`?muc=dang-xuat`) ⇒ nút chính là Đăng xuất. Mã sai / huỷ (nút lùi) ⇒ không đổi gì.
-// #1091: chỉ còn nút «Đăng xuất» — bỏ «Mở tạm cho Ba Mẹ» (mã không mở tạm theo 15 / 30 / 60 phút nữa). Màn «Ba Mẹ đang dùng» chỉ còn cho
-// trạng thái máy chủ còn giữ từ trước (máy cũ mở bằng ba-me-mo), để Ba Mẹ «Khoá lại».
+// «Ba Mẹ nhập mã» (con-dt-khac 11 — L13; #1079, #1091): Ba Mẹ mở app AiiGrow → Máy của con → «Mã mở máy» 6 số (đổi mỗi 5 phút) → gõ trên máy Con
+// rồi bấm «Đăng xuất» ⇒ `POST /api/device/ba-me-dang-xuat {ma}`: máy chủ kiểm + dùng mã rồi đăng xuất trong CÙNG lời gọi (bỏ bé đang dùng, xoá phiên
+// Con, không bật «Ba Mẹ dùng») ⇒ về chọn tên, mở lại app phải chọn người dùng. Không tự gửi khi gõ đủ 6 số. Không còn mở tạm 15 / 30 / 60 phút.
+// Mỗi mã một lượt (409 `ma_da_dung`); sai 5 lần ⇒ chờ 10 phút; mã sai / mất mạng / huỷ ⇒ không đổi gì.
+// «Ba Mẹ đang dùng» (`?den=`) chỉ còn cho trạng thái máy chủ giữ từ trước (máy cũ mở bằng ba-me-mo), để Ba Mẹ «Khoá lại».
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
