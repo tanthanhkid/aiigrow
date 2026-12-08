@@ -1,6 +1,6 @@
 # Ngôn ngữ thiết kế AiiGrow — Clay gương (Thanh chốt 24/10/2026)
 
-Áp cho **MỌI nền tảng có giao diện**: app mobile (phụ huynh + Con), web máy chủ (`server/app`: trang chủ, /tai, /cai, /chinh-sach-rieng-tu, /admin), agent Windows (tray, màn khoá), agent Mac (tray), app Con iOS (`agent-ios`, shield), app Con Android (`agent-android`).
+Áp cho **MỌI nền tảng có giao diện**: app mobile (phụ huynh + Con), web máy chủ (`server/app`: trang chủ, /tai, /cai, /chinh-sach-rieng-tu, /admin), agent Windows (tray, màn khoá), agent Mac (tray), chế độ máy Con iOS trong app AiiGrow (màn chặn `mobile/ios-khien/ShieldConfig`; app rời `agent-ios` đang bỏ từ 08/12), app Con Android (`agent-android`).
 Thanh 24/10: *"chọn 6 … vui và ánh men"* · *"rồi ghi lại đi áp dụng cho giao diện tất cả nền tảng"*.
 
 ## 1. Chất liệu — Clay A · màu gốc · bóng gương

@@ -1,10 +1,17 @@
 // Token thiết bị + bí mật mã mở offline trong Keychain (chỉ app đọc; extension không gọi mạng, không kiểm mã nên không cần).
 import Foundation
 import Security
-import ConCore
+#if canImport(ConCore)
+import ConCore  // agent-ios: framework riêng; app AiiGrow: biên dịch chung nguồn trong từng target
+#endif
 
 public enum KhoBiMat {
-  static let dichVu = "vn.aiilab.aiigrow.con", tai = "token-may"
+  /// Dịch vụ Keychain: Info.plist `AiiGrowKeychainService` (app AiiGrow: `vn.aiilab.aiigrow.khien`); thiếu thì mặc định đó.
+  static let dichVu: String = {
+    let v = (Bundle.main.object(forInfoDictionaryKey: "AiiGrowKeychainService") as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
+    return v.isEmpty || v.hasPrefix("$(") ? "vn.aiilab.aiigrow.khien" : v
+  }()
+  static let tai = "token-may"
 
   static let taiOffline = "bi-mat-offline"
 

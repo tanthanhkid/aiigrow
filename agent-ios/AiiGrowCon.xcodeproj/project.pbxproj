@@ -7,60 +7,64 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		001DB3C95F4721939D2F47F6 /* ThongBao.swift in Sources */ = {isa = PBXBuildFile; fileRef = B32AB58F4225D4C2973AB38D /* ThongBao.swift */; };
-		01BBAFCF41708D5B39E359D9 /* TinhKhien.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF4E25D5AFE0EC15DC0F36DA /* TinhKhien.swift */; };
+		026F8B2E4880FAEBD6B24D65 /* PinBe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5161A86ADDBD1F0A93058B80 /* PinBe.swift */; };
+		07CA5FBB3B49B906A8581DDF /* ManChan.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A2F65226B254D44689B37AC9 /* ManChan.xcassets */; };
 		08CEA418DDDDD0464B51F072 /* Fraunces-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A3777A619DAEB95BD94DE60E /* Fraunces-SemiBold.ttf */; };
 		0C0A9010EF742F74ED7F183C /* FLUENT-EMOJI-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 23B243DB36CDD12BF7188712 /* FLUENT-EMOJI-LICENSE.txt */; };
 		0D941015F9AE53EC2EF771A8 /* AiiGrowConMonitor.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 8F5D3BD62AD835AAC1EB82DA /* AiiGrowConMonitor.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		0F7A8A4D6016DF4CCC15CCFA /* LuaChon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFD40AF087F473E45244388 /* LuaChon.swift */; };
-		1CE74F8680D01ED0C50DA616 /* ConCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86C0BB868A7690A1A6199015 /* ConCoreTests.swift */; };
-		21F2E73438190A453F08A3BF /* MonitorExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = B33E75DFC364549394209585 /* MonitorExtension.swift */; };
-		22178AEB14B78839900CED21 /* KhoBiMat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90B6AFD95F95538BDC1D56AC /* KhoBiMat.swift */; };
+		13825474A15AFFFE0519A1BF /* BoSo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7646A7CA412AE990FDA632A4 /* BoSo.swift */; };
 		2346F2F852024B6279A6CF07 /* AiiGrowConShieldConfig.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7900E3A57BAB26B230A60E43 /* AiiGrowConShieldConfig.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		23F08E89C2023892A927C587 /* MaOffline.swift in Sources */ = {isa = PBXBuildFile; fileRef = E93FD6CD05FB158109B9673E /* MaOffline.swift */; };
 		2534A01F9F595E10F7066E79 /* BeVietnamPro-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C03EC4546E32ECF87ABA5081 /* BeVietnamPro-Bold.ttf */; };
 		2710D9CE40F7DB897EB31538 /* ManCai.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13108F5ED62BAA7EC7E20B27 /* ManCai.swift */; };
+		30E42B62EA02251AE99612E3 /* ShieldActionExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8624BB13E88AE94A6355C19D /* ShieldActionExtension.swift */; };
 		343624AB6A8AA29201B5D184 /* ManGio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B30E10A0A852DC972AA2F96 /* ManGio.swift */; };
-		352E2F4BA47955B0E860D7E3 /* MoHinh.swift in Sources */ = {isa = PBXBuildFile; fileRef = 186FA46CA2DBC124F41E70B7 /* MoHinh.swift */; };
 		3BE0FA3E6E078E15673A1E80 /* ConCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D1971798E0318EECB517180E /* ConCore.framework */; };
 		3CCB4724C1CDC3006F7BC626 /* OFL-BeVietnamPro.txt in Resources */ = {isa = PBXBuildFile; fileRef = 582A18ADF129082C3B705D94 /* OFL-BeVietnamPro.txt */; };
 		3E228456488DEFC7D8638772 /* ConCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D1971798E0318EECB517180E /* ConCore.framework */; };
 		3FFC414646CF7565447798BC /* ManPin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F577865D8885DE6017105C9 /* ManPin.swift */; };
-		400733D3F58185B7D23E5EDE /* ChoThayDoi.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDE22D8F1C424142ADD2C41F /* ChoThayDoi.swift */; };
 		42FDB3B3BBEAE314AFA10D4F /* BeVietnamPro-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 1FE54D01A7C351C4DD4A47EA /* BeVietnamPro-SemiBold.ttf */; };
 		433DB63728ECDC25F05BCBD1 /* ConCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D1971798E0318EECB517180E /* ConCore.framework */; };
 		4856764C0F76CA0AB1DC293C /* ManNgay.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7EE9AD685CC98CF518FD6EC /* ManNgay.swift */; };
-		4C2AA5B5FA3E431A90E7676B /* LienKet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E65912DFAF91EA72A33274A /* LienKet.swift */; };
-		4EBCD7E1D9FE7B4A96A544E4 /* ManHinhThoiGian.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01CDA7A363166F1E9A3FE8A6 /* ManHinhThoiGian.swift */; };
-		6301FC39E493FE0CBC964BD5 /* LuaChon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FFD40AF087F473E45244388 /* LuaChon.swift */; };
-		6762EA84EDFFA951214099D7 /* ManChan.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C69CFB8D8236538848F53826 /* ManChan.xcassets */; };
+		521381B4401C34B1828A4929 /* ApiClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2932045A829D7524168C1073 /* ApiClient.swift */; };
 		6D2C390112B3FEB141735242 /* Diu.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 435F039D1CB2850C8C4BDBED /* Diu.xcassets */; };
-		6FB26C633F922B41C602F5B6 /* KeHoach.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1BD5472CA0F11099C79606C /* KeHoach.swift */; };
+		6FBD15600D6D47E061334F64 /* ThongBao.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FE6F783ED237B39CD89AE1C /* ThongBao.swift */; };
 		78DED865739B8597881DBE90 /* Diu.swift in Sources */ = {isa = PBXBuildFile; fileRef = B547176C46042D8B63F6E32F /* Diu.swift */; };
+		7A633635CE4C589D80D31CAF /* KhoChung.swift in Sources */ = {isa = PBXBuildFile; fileRef = F48C96558A2C35DD010AF759 /* KhoChung.swift */; };
 		8080729B5BBE2BE30D372A53 /* BeVietnamPro-ExtraBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 41C3E11E94082E286B7C967A /* BeVietnamPro-ExtraBold.ttf */; };
-		809B935FBAFC24A8237D9200 /* HocVien.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E960A58199D950378153D24 /* HocVien.swift */; };
+		89CE0A568D7C7511DE4AA309 /* ChoThayDoi.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E87E2FCCE4A9BF969BEFBE6 /* ChoThayDoi.swift */; };
 		8D096D74448B2F0B3C48552C /* ManGoc.swift in Sources */ = {isa = PBXBuildFile; fileRef = 949E1BF7AB0C21158B74B59B /* ManGoc.swift */; };
 		8F08909C53CFFE9C36791B21 /* AiiGrowConShieldAction.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0F5B157A8303D4BFAF56737F /* AiiGrowConShieldAction.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		9704E1739ABF09F84077DBB5 /* DongBo.swift in Sources */ = {isa = PBXBuildFile; fileRef = C50779F36DEB2CEE60A100CA /* DongBo.swift */; };
-		988DE4DFECB0AB318CC35550 /* ApiClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAF89B0B57449BB5298F33DB /* ApiClient.swift */; };
 		989866882305199090589111 /* OFL-Fraunces.txt in Resources */ = {isa = PBXBuildFile; fileRef = EE361939170EF21AEA9B1977 /* OFL-Fraunces.txt */; };
+		9C6719DE190122F098FD73E8 /* LienKet.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE579E3E7F77B29069838673 /* LienKet.swift */; };
 		9CA570F73B57D23F393AE7E6 /* ConCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D1971798E0318EECB517180E /* ConCore.framework */; };
-		9DCDB2A1D3C6D28CE53E9AED /* ShieldConfigurationExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = E65F7FA55C48519DB255B735 /* ShieldConfigurationExtension.swift */; };
+		A191CF99A15065279C8D7F24 /* BoSoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E22ECA288F131CB3078B4695 /* BoSoTests.swift */; };
 		A1C3B955DD2441829440E129 /* AiiGrowConApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61FCF14C6B32CB1815B0A7A1 /* AiiGrowConApp.swift */; };
 		A2274A1314E03846DC87960A /* ManNop.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B444117AAA00788020E808 /* ManNop.swift */; };
-		A44184C0CC37CCF080FE7812 /* PinBe.swift in Sources */ = {isa = PBXBuildFile; fileRef = F817D6DBCCFCB74245E09F95 /* PinBe.swift */; };
-		B5EA1A0FB7A15E6A14829181 /* ThongBao.swift in Sources */ = {isa = PBXBuildFile; fileRef = B32AB58F4225D4C2973AB38D /* ThongBao.swift */; };
-		B78741E74B6DE8D908D64E12 /* MaOffline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52EAFF5CFB9AFF463F6DDE4E /* MaOffline.swift */; };
+		A4F88EBD2F7F1EEDCF3F3028 /* KeHoach.swift in Sources */ = {isa = PBXBuildFile; fileRef = 240CE97ABA982FDDA4978391 /* KeHoach.swift */; };
+		AE27510CB86285D6B82BE714 /* KhoBiMat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 006CADA56EA56FD8309E4F2B /* KhoBiMat.swift */; };
+		AE481B5C83E33F818BA6FBE5 /* LuaChon.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC38A0F45CEEE83094AB05FA /* LuaChon.swift */; };
+		B05E276ADABBF313D93EEBD5 /* GioHienThi.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F4E77A425D961B4580D2B59 /* GioHienThi.swift */; };
+		B29B2F831014E102B8105FE1 /* MonitorExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 782159337F4A605CDD7288A1 /* MonitorExtension.swift */; };
+		BDFF1FFE9C3DF61425269B28 /* LuaChon.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC38A0F45CEEE83094AB05FA /* LuaChon.swift */; };
 		BF0F2FDB426C46AACE63150D /* BeVietnamPro-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 4FB7D4E622A05C0CEB68DE3A /* BeVietnamPro-Regular.ttf */; };
+		C1D5EB4CC7BFCD2CAAE2739D /* KhoBiMat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 006CADA56EA56FD8309E4F2B /* KhoBiMat.swift */; };
 		C30177CE7D5304AFAC2B5DEA /* Fluent.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 215DFF84E68F40D4D195F82C /* Fluent.xcassets */; };
 		C6A0D9BC6A2F5B7AD7FBDD35 /* ConCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = D1971798E0318EECB517180E /* ConCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		D8815C1C93DDC8C569D38770 /* KhoChung.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E3BECEEB34774A71E77E1CD /* KhoChung.swift */; };
-		DAA11FB36097A94B62945BAE /* KhoBiMat.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90B6AFD95F95538BDC1D56AC /* KhoBiMat.swift */; };
+		CE21E2506A0296E6610EE6B5 /* HocVien.swift in Sources */ = {isa = PBXBuildFile; fileRef = E73F62098F20D6E1C07E4790 /* HocVien.swift */; };
+		D02BB2817407D10CA25523DE /* MoHinh.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CD2E7CF572EFA0B54E358AA /* MoHinh.swift */; };
+		D6413DC06B8673891F56042F /* ManHinhThoiGian.swift in Sources */ = {isa = PBXBuildFile; fileRef = 241856D8E63298C1499B1484 /* ManHinhThoiGian.swift */; };
+		DBA88F542B1EFED5177A41A9 /* HienThi981Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 826254C4D0051C4AE631E84A /* HienThi981Tests.swift */; };
+		E24A7EB3FA74C3D93E782AF4 /* ManHinhThoiGian.swift in Sources */ = {isa = PBXBuildFile; fileRef = 241856D8E63298C1499B1484 /* ManHinhThoiGian.swift */; };
+		E5BB47C65AE45BBC78B6ED24 /* DongBo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21B29FA061292A67EFF35464 /* DongBo.swift */; };
 		E5CE7CC8C17004840AF97C76 /* MoHinhApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6FF5989EB66F1D733E4B180 /* MoHinhApp.swift */; };
+		E6078C26EB75ECFDD5543AE3 /* ThongBao.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FE6F783ED237B39CD89AE1C /* ThongBao.swift */; };
 		E851265FB882C684B3D1C15D /* ConCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = D1971798E0318EECB517180E /* ConCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		E9F762731DF94D30C9BA1CB4 /* ShieldActionExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDF2C276C422EBE1C458A291 /* ShieldActionExtension.swift */; };
 		ECBFB751A43D0A4FE3FD022C /* MayChuHoSo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 637B26E31A58EA96636B1160 /* MayChuHoSo.swift */; };
-		F4621B384F01C11AE628D75F /* ManHinhThoiGian.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01CDA7A363166F1E9A3FE8A6 /* ManHinhThoiGian.swift */; };
+		F501752647EA0F7710689177 /* TinhKhien.swift in Sources */ = {isa = PBXBuildFile; fileRef = B870B9F0EA7FE202D8B84D72 /* TinhKhien.swift */; };
 		FBE7E331E752ADD6905C91D5 /* ConCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D1971798E0318EECB517180E /* ConCore.framework */; };
+		FCC38A5E27B4415FFDF41274 /* ShieldConfigurationExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC07D0F28CAFA091F5B7CC60 /* ShieldConfigurationExtension.swift */; };
+		FE062156C759637E398BE9C7 /* ConCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2C2FD7D7AB59197F883F018 /* ConCoreTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -162,58 +166,56 @@
 
 /* Begin PBXFileReference section */
 		0049E69A390F9D3EC18CD797 /* AiiGrowCon.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = AiiGrowCon.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		01CDA7A363166F1E9A3FE8A6 /* ManHinhThoiGian.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManHinhThoiGian.swift; sourceTree = "<group>"; };
+		006CADA56EA56FD8309E4F2B /* KhoBiMat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KhoBiMat.swift; sourceTree = "<group>"; };
+		0E87E2FCCE4A9BF969BEFBE6 /* ChoThayDoi.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoThayDoi.swift; sourceTree = "<group>"; };
+		0F4E77A425D961B4580D2B59 /* GioHienThi.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GioHienThi.swift; sourceTree = "<group>"; };
 		0F5B157A8303D4BFAF56737F /* AiiGrowConShieldAction.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = AiiGrowConShieldAction.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		13108F5ED62BAA7EC7E20B27 /* ManCai.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManCai.swift; sourceTree = "<group>"; };
-		186FA46CA2DBC124F41E70B7 /* MoHinh.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoHinh.swift; sourceTree = "<group>"; };
 		1FE54D01A7C351C4DD4A47EA /* BeVietnamPro-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "BeVietnamPro-SemiBold.ttf"; sourceTree = "<group>"; };
+		1FE6F783ED237B39CD89AE1C /* ThongBao.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThongBao.swift; sourceTree = "<group>"; };
 		215DFF84E68F40D4D195F82C /* Fluent.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Fluent.xcassets; sourceTree = "<group>"; };
+		21B29FA061292A67EFF35464 /* DongBo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DongBo.swift; sourceTree = "<group>"; };
 		21BB7B368505942043957F3A /* AiiGrowCon.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = AiiGrowCon.entitlements; sourceTree = "<group>"; };
 		23B243DB36CDD12BF7188712 /* FLUENT-EMOJI-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "FLUENT-EMOJI-LICENSE.txt"; sourceTree = "<group>"; };
-		2FFD40AF087F473E45244388 /* LuaChon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LuaChon.swift; sourceTree = "<group>"; };
+		240CE97ABA982FDDA4978391 /* KeHoach.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeHoach.swift; sourceTree = "<group>"; };
+		241856D8E63298C1499B1484 /* ManHinhThoiGian.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManHinhThoiGian.swift; sourceTree = "<group>"; };
+		2932045A829D7524168C1073 /* ApiClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApiClient.swift; sourceTree = "<group>"; };
+		3CD2E7CF572EFA0B54E358AA /* MoHinh.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoHinh.swift; sourceTree = "<group>"; };
 		41C3E11E94082E286B7C967A /* BeVietnamPro-ExtraBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "BeVietnamPro-ExtraBold.ttf"; sourceTree = "<group>"; };
 		435F039D1CB2850C8C4BDBED /* Diu.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Diu.xcassets; sourceTree = "<group>"; };
 		4FB7D4E622A05C0CEB68DE3A /* BeVietnamPro-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "BeVietnamPro-Regular.ttf"; sourceTree = "<group>"; };
-		52EAFF5CFB9AFF463F6DDE4E /* MaOffline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaOffline.swift; sourceTree = "<group>"; };
+		5161A86ADDBD1F0A93058B80 /* PinBe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinBe.swift; sourceTree = "<group>"; };
 		582A18ADF129082C3B705D94 /* OFL-BeVietnamPro.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "OFL-BeVietnamPro.txt"; sourceTree = "<group>"; };
 		61FCF14C6B32CB1815B0A7A1 /* AiiGrowConApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AiiGrowConApp.swift; sourceTree = "<group>"; };
 		637B26E31A58EA96636B1160 /* MayChuHoSo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MayChuHoSo.swift; sourceTree = "<group>"; };
-		63D7C26305175FD647C95DFE /* ShieldAction.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ShieldAction.entitlements; sourceTree = "<group>"; };
-		645A7CEABAD59808D54E9A15 /* ShieldConfig.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ShieldConfig.entitlements; sourceTree = "<group>"; };
-		64F1255D5C7F99A88F33BEC5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
-		68C1B06D751EDFBC70C49658 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		7646A7CA412AE990FDA632A4 /* BoSo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoSo.swift; sourceTree = "<group>"; };
+		782159337F4A605CDD7288A1 /* MonitorExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonitorExtension.swift; sourceTree = "<group>"; };
 		7900E3A57BAB26B230A60E43 /* AiiGrowConShieldConfig.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = AiiGrowConShieldConfig.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		7E3BECEEB34774A71E77E1CD /* KhoChung.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KhoChung.swift; sourceTree = "<group>"; };
-		82A54B5514AE8E4D95FBAF05 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
-		86C0BB868A7690A1A6199015 /* ConCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConCoreTests.swift; sourceTree = "<group>"; };
-		8E65912DFAF91EA72A33274A /* LienKet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LienKet.swift; sourceTree = "<group>"; };
+		826254C4D0051C4AE631E84A /* HienThi981Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HienThi981Tests.swift; sourceTree = "<group>"; };
+		8624BB13E88AE94A6355C19D /* ShieldActionExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShieldActionExtension.swift; sourceTree = "<group>"; };
 		8F577865D8885DE6017105C9 /* ManPin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManPin.swift; sourceTree = "<group>"; };
 		8F5D3BD62AD835AAC1EB82DA /* AiiGrowConMonitor.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = AiiGrowConMonitor.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		90B6AFD95F95538BDC1D56AC /* KhoBiMat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KhoBiMat.swift; sourceTree = "<group>"; };
 		949E1BF7AB0C21158B74B59B /* ManGoc.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManGoc.swift; sourceTree = "<group>"; };
 		9B30E10A0A852DC972AA2F96 /* ManGio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManGio.swift; sourceTree = "<group>"; };
-		9E960A58199D950378153D24 /* HocVien.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HocVien.swift; sourceTree = "<group>"; };
 		A1B444117AAA00788020E808 /* ManNop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManNop.swift; sourceTree = "<group>"; };
+		A2F65226B254D44689B37AC9 /* ManChan.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = ManChan.xcassets; sourceTree = "<group>"; };
 		A3777A619DAEB95BD94DE60E /* Fraunces-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Fraunces-SemiBold.ttf"; sourceTree = "<group>"; };
 		A6FF5989EB66F1D733E4B180 /* MoHinhApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MoHinhApp.swift; sourceTree = "<group>"; };
-		B32AB58F4225D4C2973AB38D /* ThongBao.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThongBao.swift; sourceTree = "<group>"; };
-		B33E75DFC364549394209585 /* MonitorExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonitorExtension.swift; sourceTree = "<group>"; };
+		AC38A0F45CEEE83094AB05FA /* LuaChon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LuaChon.swift; sourceTree = "<group>"; };
 		B547176C46042D8B63F6E32F /* Diu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Diu.swift; sourceTree = "<group>"; };
-		BF4E25D5AFE0EC15DC0F36DA /* TinhKhien.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TinhKhien.swift; sourceTree = "<group>"; };
+		B870B9F0EA7FE202D8B84D72 /* TinhKhien.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TinhKhien.swift; sourceTree = "<group>"; };
 		C03EC4546E32ECF87ABA5081 /* BeVietnamPro-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "BeVietnamPro-Bold.ttf"; sourceTree = "<group>"; };
-		C1BD5472CA0F11099C79606C /* KeHoach.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeHoach.swift; sourceTree = "<group>"; };
-		C50779F36DEB2CEE60A100CA /* DongBo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DongBo.swift; sourceTree = "<group>"; };
-		C69CFB8D8236538848F53826 /* ManChan.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = ManChan.xcassets; sourceTree = "<group>"; };
-		CAF89B0B57449BB5298F33DB /* ApiClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApiClient.swift; sourceTree = "<group>"; };
+		CC07D0F28CAFA091F5B7CC60 /* ShieldConfigurationExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShieldConfigurationExtension.swift; sourceTree = "<group>"; };
 		CCA88494FC68D6427FFE6491 /* ConCoreTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = ConCoreTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		D1971798E0318EECB517180E /* ConCore.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = ConCore.framework; sourceTree = BUILT_PRODUCTS_DIR; };
-		DDE22D8F1C424142ADD2C41F /* ChoThayDoi.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChoThayDoi.swift; sourceTree = "<group>"; };
-		DEC2405D2D9B36CD398214ED /* Monitor.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Monitor.entitlements; sourceTree = "<group>"; };
-		E65F7FA55C48519DB255B735 /* ShieldConfigurationExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShieldConfigurationExtension.swift; sourceTree = "<group>"; };
-		EDF2C276C422EBE1C458A291 /* ShieldActionExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShieldActionExtension.swift; sourceTree = "<group>"; };
+		D2C2FD7D7AB59197F883F018 /* ConCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConCoreTests.swift; sourceTree = "<group>"; };
+		E22ECA288F131CB3078B4695 /* BoSoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoSoTests.swift; sourceTree = "<group>"; };
+		E73F62098F20D6E1C07E4790 /* HocVien.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HocVien.swift; sourceTree = "<group>"; };
+		E93FD6CD05FB158109B9673E /* MaOffline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaOffline.swift; sourceTree = "<group>"; };
 		EE361939170EF21AEA9B1977 /* OFL-Fraunces.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "OFL-Fraunces.txt"; sourceTree = "<group>"; };
+		F48C96558A2C35DD010AF759 /* KhoChung.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KhoChung.swift; sourceTree = "<group>"; };
 		F7EE9AD685CC98CF518FD6EC /* ManNgay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManNgay.swift; sourceTree = "<group>"; };
-		F817D6DBCCFCB74245E09F95 /* PinBe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinBe.swift; sourceTree = "<group>"; };
+		FE579E3E7F77B29069838673 /* LienKet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LienKet.swift; sourceTree = "<group>"; };
 		FF9B76B70C98269C095CD359 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -261,35 +263,6 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		00A8FA689DDDA716006A8B58 /* HeThong */ = {
-			isa = PBXGroup;
-			children = (
-				90B6AFD95F95538BDC1D56AC /* KhoBiMat.swift */,
-				2FFD40AF087F473E45244388 /* LuaChon.swift */,
-				01CDA7A363166F1E9A3FE8A6 /* ManHinhThoiGian.swift */,
-				B32AB58F4225D4C2973AB38D /* ThongBao.swift */,
-			);
-			path = HeThong;
-			sourceTree = "<group>";
-		};
-		1D053537F726CFC1CB944135 /* ConCore */ = {
-			isa = PBXGroup;
-			children = (
-				CAF89B0B57449BB5298F33DB /* ApiClient.swift */,
-				DDE22D8F1C424142ADD2C41F /* ChoThayDoi.swift */,
-				C50779F36DEB2CEE60A100CA /* DongBo.swift */,
-				9E960A58199D950378153D24 /* HocVien.swift */,
-				C1BD5472CA0F11099C79606C /* KeHoach.swift */,
-				7E3BECEEB34774A71E77E1CD /* KhoChung.swift */,
-				8E65912DFAF91EA72A33274A /* LienKet.swift */,
-				52EAFF5CFB9AFF463F6DDE4E /* MaOffline.swift */,
-				186FA46CA2DBC124F41E70B7 /* MoHinh.swift */,
-				F817D6DBCCFCB74245E09F95 /* PinBe.swift */,
-				BF4E25D5AFE0EC15DC0F36DA /* TinhKhien.swift */,
-			);
-			path = ConCore;
-			sourceTree = "<group>";
-		};
 		45039037C4869BAD7CD1E343 /* TaiNguyen */ = {
 			isa = PBXGroup;
 			children = (
@@ -299,6 +272,52 @@
 				84C7E96391AC0963F9D8EDE0 /* Fonts */,
 			);
 			path = TaiNguyen;
+			sourceTree = "<group>";
+		};
+		4CDD41377856099D84FD196E /* ShieldConfig */ = {
+			isa = PBXGroup;
+			children = (
+				A2F65226B254D44689B37AC9 /* ManChan.xcassets */,
+				CC07D0F28CAFA091F5B7CC60 /* ShieldConfigurationExtension.swift */,
+			);
+			path = ShieldConfig;
+			sourceTree = "<group>";
+		};
+		59192CBB2A02448E7C0F4742 /* ConCore */ = {
+			isa = PBXGroup;
+			children = (
+				2932045A829D7524168C1073 /* ApiClient.swift */,
+				7646A7CA412AE990FDA632A4 /* BoSo.swift */,
+				0E87E2FCCE4A9BF969BEFBE6 /* ChoThayDoi.swift */,
+				21B29FA061292A67EFF35464 /* DongBo.swift */,
+				0F4E77A425D961B4580D2B59 /* GioHienThi.swift */,
+				E73F62098F20D6E1C07E4790 /* HocVien.swift */,
+				240CE97ABA982FDDA4978391 /* KeHoach.swift */,
+				F48C96558A2C35DD010AF759 /* KhoChung.swift */,
+				FE579E3E7F77B29069838673 /* LienKet.swift */,
+				E93FD6CD05FB158109B9673E /* MaOffline.swift */,
+				3CD2E7CF572EFA0B54E358AA /* MoHinh.swift */,
+				5161A86ADDBD1F0A93058B80 /* PinBe.swift */,
+				B870B9F0EA7FE202D8B84D72 /* TinhKhien.swift */,
+			);
+			path = ConCore;
+			sourceTree = "<group>";
+		};
+		5DFF2C9F6204B7F7E4671168 /* aiigrow-wt-1069 */ = {
+			isa = PBXGroup;
+			children = (
+				8B6D40B04E6DFBEF95F287CA /* mobile */,
+			);
+			name = "aiigrow-wt-1069";
+			path = ..;
+			sourceTree = "<group>";
+		};
+		628A4C0FF8745EF27ED6D34C /* ShieldAction */ = {
+			isa = PBXGroup;
+			children = (
+				8624BB13E88AE94A6355C19D /* ShieldActionExtension.swift */,
+			);
+			path = ShieldAction;
 			sourceTree = "<group>";
 		};
 		6694307EA357078CEC6FCC26 /* Products */ = {
@@ -317,14 +336,9 @@
 		6BAE8D516BC4BEC89BDAAC8D = {
 			isa = PBXGroup;
 			children = (
+				5DFF2C9F6204B7F7E4671168 /* aiigrow-wt-1069 */,
 				DD6B6FD3048AB4E731BC642B /* App */,
-				1D053537F726CFC1CB944135 /* ConCore */,
-				00A8FA689DDDA716006A8B58 /* HeThong */,
-				EACCE2E092C6E3C3DA0CC419 /* Monitor */,
-				F86BACE98F5A497E97CFF47E /* ShieldAction */,
-				B11F81333065C64BE8716CF5 /* ShieldConfig */,
 				45039037C4869BAD7CD1E343 /* TaiNguyen */,
-				B0EEB025E96F23581BBA0F96 /* Tests */,
 				6694307EA357078CEC6FCC26 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -343,23 +357,41 @@
 			path = Fonts;
 			sourceTree = "<group>";
 		};
-		B0EEB025E96F23581BBA0F96 /* Tests */ = {
+		8B6D40B04E6DFBEF95F287CA /* mobile */ = {
 			isa = PBXGroup;
 			children = (
-				86C0BB868A7690A1A6199015 /* ConCoreTests.swift */,
+				DE83027F85DA614AFDF891D9 /* ios-khien */,
 			);
-			path = Tests;
+			path = mobile;
 			sourceTree = "<group>";
 		};
-		B11F81333065C64BE8716CF5 /* ShieldConfig */ = {
+		A6AFD527803C9BC0F18A3B90 /* HeThong */ = {
 			isa = PBXGroup;
 			children = (
-				64F1255D5C7F99A88F33BEC5 /* Info.plist */,
-				C69CFB8D8236538848F53826 /* ManChan.xcassets */,
-				645A7CEABAD59808D54E9A15 /* ShieldConfig.entitlements */,
-				E65F7FA55C48519DB255B735 /* ShieldConfigurationExtension.swift */,
+				006CADA56EA56FD8309E4F2B /* KhoBiMat.swift */,
+				AC38A0F45CEEE83094AB05FA /* LuaChon.swift */,
+				241856D8E63298C1499B1484 /* ManHinhThoiGian.swift */,
+				1FE6F783ED237B39CD89AE1C /* ThongBao.swift */,
 			);
-			path = ShieldConfig;
+			path = HeThong;
+			sourceTree = "<group>";
+		};
+		C9FDD3503BBBC0B0C1DB54F6 /* Monitor */ = {
+			isa = PBXGroup;
+			children = (
+				782159337F4A605CDD7288A1 /* MonitorExtension.swift */,
+			);
+			path = Monitor;
+			sourceTree = "<group>";
+		};
+		CAF47A48FA056051A7CBD6C6 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				E22ECA288F131CB3078B4695 /* BoSoTests.swift */,
+				D2C2FD7D7AB59197F883F018 /* ConCoreTests.swift */,
+				826254C4D0051C4AE631E84A /* HienThi981Tests.swift */,
+			);
+			path = Tests;
 			sourceTree = "<group>";
 		};
 		DD6B6FD3048AB4E731BC642B /* App */ = {
@@ -381,24 +413,17 @@
 			path = App;
 			sourceTree = "<group>";
 		};
-		EACCE2E092C6E3C3DA0CC419 /* Monitor */ = {
+		DE83027F85DA614AFDF891D9 /* ios-khien */ = {
 			isa = PBXGroup;
 			children = (
-				82A54B5514AE8E4D95FBAF05 /* Info.plist */,
-				DEC2405D2D9B36CD398214ED /* Monitor.entitlements */,
-				B33E75DFC364549394209585 /* MonitorExtension.swift */,
+				59192CBB2A02448E7C0F4742 /* ConCore */,
+				A6AFD527803C9BC0F18A3B90 /* HeThong */,
+				C9FDD3503BBBC0B0C1DB54F6 /* Monitor */,
+				628A4C0FF8745EF27ED6D34C /* ShieldAction */,
+				4CDD41377856099D84FD196E /* ShieldConfig */,
+				CAF47A48FA056051A7CBD6C6 /* Tests */,
 			);
-			path = Monitor;
-			sourceTree = "<group>";
-		};
-		F86BACE98F5A497E97CFF47E /* ShieldAction */ = {
-			isa = PBXGroup;
-			children = (
-				68C1B06D751EDFBC70C49658 /* Info.plist */,
-				63D7C26305175FD647C95DFE /* ShieldAction.entitlements */,
-				EDF2C276C422EBE1C458A291 /* ShieldActionExtension.swift */,
-			);
-			path = ShieldAction;
+			path = "ios-khien";
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -588,7 +613,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				6762EA84EDFFA951214099D7 /* ManChan.xcassets in Resources */,
+				07CA5FBB3B49B906A8581DDF /* ManChan.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -616,17 +641,19 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				988DE4DFECB0AB318CC35550 /* ApiClient.swift in Sources */,
-				400733D3F58185B7D23E5EDE /* ChoThayDoi.swift in Sources */,
-				9704E1739ABF09F84077DBB5 /* DongBo.swift in Sources */,
-				809B935FBAFC24A8237D9200 /* HocVien.swift in Sources */,
-				6FB26C633F922B41C602F5B6 /* KeHoach.swift in Sources */,
-				D8815C1C93DDC8C569D38770 /* KhoChung.swift in Sources */,
-				4C2AA5B5FA3E431A90E7676B /* LienKet.swift in Sources */,
-				B78741E74B6DE8D908D64E12 /* MaOffline.swift in Sources */,
-				352E2F4BA47955B0E860D7E3 /* MoHinh.swift in Sources */,
-				A44184C0CC37CCF080FE7812 /* PinBe.swift in Sources */,
-				01BBAFCF41708D5B39E359D9 /* TinhKhien.swift in Sources */,
+				521381B4401C34B1828A4929 /* ApiClient.swift in Sources */,
+				13825474A15AFFFE0519A1BF /* BoSo.swift in Sources */,
+				89CE0A568D7C7511DE4AA309 /* ChoThayDoi.swift in Sources */,
+				E5BB47C65AE45BBC78B6ED24 /* DongBo.swift in Sources */,
+				B05E276ADABBF313D93EEBD5 /* GioHienThi.swift in Sources */,
+				CE21E2506A0296E6610EE6B5 /* HocVien.swift in Sources */,
+				A4F88EBD2F7F1EEDCF3F3028 /* KeHoach.swift in Sources */,
+				7A633635CE4C589D80D31CAF /* KhoChung.swift in Sources */,
+				9C6719DE190122F098FD73E8 /* LienKet.swift in Sources */,
+				23F08E89C2023892A927C587 /* MaOffline.swift in Sources */,
+				D02BB2817407D10CA25523DE /* MoHinh.swift in Sources */,
+				026F8B2E4880FAEBD6B24D65 /* PinBe.swift in Sources */,
+				F501752647EA0F7710689177 /* TinhKhien.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -634,7 +661,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				1CE74F8680D01ED0C50DA616 /* ConCoreTests.swift in Sources */,
+				A191CF99A15065279C8D7F24 /* BoSoTests.swift in Sources */,
+				FE062156C759637E398BE9C7 /* ConCoreTests.swift in Sources */,
+				DBA88F542B1EFED5177A41A9 /* HienThi981Tests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -642,7 +671,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				E9F762731DF94D30C9BA1CB4 /* ShieldActionExtension.swift in Sources */,
+				30E42B62EA02251AE99612E3 /* ShieldActionExtension.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -652,18 +681,18 @@
 			files = (
 				A1C3B955DD2441829440E129 /* AiiGrowConApp.swift in Sources */,
 				78DED865739B8597881DBE90 /* Diu.swift in Sources */,
-				22178AEB14B78839900CED21 /* KhoBiMat.swift in Sources */,
-				0F7A8A4D6016DF4CCC15CCFA /* LuaChon.swift in Sources */,
+				AE27510CB86285D6B82BE714 /* KhoBiMat.swift in Sources */,
+				BDFF1FFE9C3DF61425269B28 /* LuaChon.swift in Sources */,
 				2710D9CE40F7DB897EB31538 /* ManCai.swift in Sources */,
 				343624AB6A8AA29201B5D184 /* ManGio.swift in Sources */,
 				8D096D74448B2F0B3C48552C /* ManGoc.swift in Sources */,
-				F4621B384F01C11AE628D75F /* ManHinhThoiGian.swift in Sources */,
+				E24A7EB3FA74C3D93E782AF4 /* ManHinhThoiGian.swift in Sources */,
 				4856764C0F76CA0AB1DC293C /* ManNgay.swift in Sources */,
 				A2274A1314E03846DC87960A /* ManNop.swift in Sources */,
 				3FFC414646CF7565447798BC /* ManPin.swift in Sources */,
 				ECBFB751A43D0A4FE3FD022C /* MayChuHoSo.swift in Sources */,
 				E5CE7CC8C17004840AF97C76 /* MoHinhApp.swift in Sources */,
-				001DB3C95F4721939D2F47F6 /* ThongBao.swift in Sources */,
+				E6078C26EB75ECFDD5543AE3 /* ThongBao.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -671,7 +700,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				9DCDB2A1D3C6D28CE53E9AED /* ShieldConfigurationExtension.swift in Sources */,
+				FCC38A5E27B4415FFDF41274 /* ShieldConfigurationExtension.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -679,11 +708,11 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				DAA11FB36097A94B62945BAE /* KhoBiMat.swift in Sources */,
-				6301FC39E493FE0CBC964BD5 /* LuaChon.swift in Sources */,
-				4EBCD7E1D9FE7B4A96A544E4 /* ManHinhThoiGian.swift in Sources */,
-				21F2E73438190A453F08A3BF /* MonitorExtension.swift in Sources */,
-				B5EA1A0FB7A15E6A14829181 /* ThongBao.swift in Sources */,
+				C1D5EB4CC7BFCD2CAAE2739D /* KhoBiMat.swift in Sources */,
+				AE481B5C83E33F818BA6FBE5 /* LuaChon.swift in Sources */,
+				D6413DC06B8673891F56042F /* ManHinhThoiGian.swift in Sources */,
+				B29B2F831014E102B8105FE1 /* MonitorExtension.swift in Sources */,
+				6FBD15600D6D47E061334F64 /* ThongBao.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

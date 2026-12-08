@@ -1,4 +1,5 @@
-// Kho chung giữa app và các extension: UserDefaults của app group `group.vn.aiilab.aiigrow.con`.
+// Kho chung giữa app và các extension: UserDefaults của app group đọc từ Info.plist (khoá `AiiGrowAppGroup`) —
+// app AiiGrow và 3 extension đặt `group.vn.aiilab.aiigrow`; thiếu khoá (vd test) thì dùng chính giá trị đó.
 // Token máy KHÔNG để ở đây (Keychain — xem HeThong/KhoBiMat.swift). Token mờ FamilyActivitySelection lưu ở đây dạng Data (chỉ trên máy).
 import Foundation
 
@@ -8,7 +9,13 @@ public protocol KhoGiaTri: AnyObject {
 }
 
 public final class KhoUserDefaults: KhoGiaTri {
-  public static let appGroup = "group.vn.aiilab.aiigrow.con"
+  public static let appGroupMacDinh = "group.vn.aiilab.aiigrow"
+  public static let appGroup = docAppGroup(Bundle.main.object(forInfoDictionaryKey: "AiiGrowAppGroup"))
+  /// Giá trị Info.plist rỗng / không phải chuỗi ⇒ mặc định.
+  static func docAppGroup(_ v: Any?) -> String {
+    guard let s = (v as? String)?.trimmingCharacters(in: .whitespaces), !s.isEmpty, !s.hasPrefix("$(") else { return appGroupMacDinh }
+    return s
+  }
   let ud: UserDefaults
   public init(suite: String = KhoUserDefaults.appGroup) { ud = UserDefaults(suiteName: suite) ?? .standard }
   public func data(_ khoa: String) -> Data? { ud.data(forKey: khoa) }

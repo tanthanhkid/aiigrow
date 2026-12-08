@@ -4,7 +4,9 @@ import ManagedSettings
 import FamilyControls
 import UserNotifications
 import Foundation
-import ConCore
+#if canImport(ConCore)
+import ConCore  // agent-ios: framework riêng; app AiiGrow: biên dịch chung nguồn trong từng target
+#endif
 
 final class ShieldActionExtension: ShieldActionDelegate {
   /// `trongDs`: app / trang thuộc nhóm «Tính phút» (nil = không biết, vd danh mục).

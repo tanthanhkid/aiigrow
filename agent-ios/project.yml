@@ -1,4 +1,6 @@
 # AiiGrow Con — iPhone + iPad (iOS/iPadOS 16+). Sinh dự án: `xcodegen generate` (trong agent-ios/).
+# 08/12 (#1068): ĐANG BỎ — khoá Screen Time chuyển vào app AiiGrow. Nguồn Swift dùng chung đã về mobile/ios-khien/ (nguồn duy nhất);
+# dự án này chỉ còn tham chiếu sang đó tới khi gỡ hẳn agent-ios/.
 # Đội ký: đặt DEVELOPMENT_TEAM khi build cho máy thật (README.md). Entitlement Family Controls bản phân phối cần Apple duyệt.
 name: AiiGrowCon
 options:
@@ -20,7 +22,7 @@ targets:
   ConCore:
     type: framework
     platform: iOS
-    sources: [ConCore]
+    sources: [../mobile/ios-khien/ConCore]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: vn.aiilab.aiigrow.con.core
@@ -31,7 +33,7 @@ targets:
   AiiGrowCon:
     type: application
     platform: iOS
-    sources: [App, HeThong, TaiNguyen]
+    sources: [App, ../mobile/ios-khien/HeThong, TaiNguyen]
     dependencies:
       - target: ConCore
       - target: AiiGrowConMonitor
@@ -54,6 +56,8 @@ targets:
           - CFBundleURLName: vn.aiilab.aiigrow.con
             CFBundleURLSchemes: [aiigrowcon]
         ITSAppUsesNonExemptEncryption: false
+        AiiGrowAppGroup: group.vn.aiilab.aiigrow.con
+        AiiGrowKeychainService: vn.aiilab.aiigrow.con
         # phong cách E «Ánh kim» (#383): Fraunces SemiBold (tiêu đề, số) + Be Vietnam Pro (OFL — TaiNguyen/Fonts/OFL-*.txt)
         UIAppFonts: [Fraunces-SemiBold.ttf, BeVietnamPro-Regular.ttf, BeVietnamPro-SemiBold.ttf, BeVietnamPro-Bold.ttf, BeVietnamPro-ExtraBold.ttf]
         NSCameraUsageDescription: Chụp ảnh nộp nhiệm vụ cho Ba Mẹ và quét mã QR ghép máy.
@@ -74,7 +78,7 @@ targets:
   AiiGrowConMonitor:
     type: app-extension
     platform: iOS
-    sources: [Monitor, HeThong]
+    sources: [../mobile/ios-khien/Monitor/MonitorExtension.swift, ../mobile/ios-khien/HeThong]
     dependencies: [{ target: ConCore }]
     info:
       path: Monitor/Info.plist
@@ -82,6 +86,8 @@ targets:
         CFBundleDisplayName: AiiGrow Con Monitor
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AiiGrowAppGroup: group.vn.aiilab.aiigrow.con
+        AiiGrowKeychainService: vn.aiilab.aiigrow.con
         NSExtension:
           NSExtensionPointIdentifier: com.apple.deviceactivity.monitor-extension
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).MonitorExtension
@@ -98,7 +104,7 @@ targets:
   AiiGrowConShieldConfig:
     type: app-extension
     platform: iOS
-    sources: [ShieldConfig]
+    sources: [../mobile/ios-khien/ShieldConfig/ShieldConfigurationExtension.swift, ../mobile/ios-khien/ShieldConfig/ManChan.xcassets]
     dependencies: [{ target: ConCore }]
     info:
       path: ShieldConfig/Info.plist
@@ -106,6 +112,8 @@ targets:
         CFBundleDisplayName: AiiGrow Con Shield
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AiiGrowAppGroup: group.vn.aiilab.aiigrow.con
+        AiiGrowKeychainService: vn.aiilab.aiigrow.con
         NSExtension:
           NSExtensionPointIdentifier: com.apple.ManagedSettingsUI.shield-configuration-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShieldConfigurationExtension
@@ -122,7 +130,7 @@ targets:
   AiiGrowConShieldAction:
     type: app-extension
     platform: iOS
-    sources: [ShieldAction]
+    sources: [../mobile/ios-khien/ShieldAction/ShieldActionExtension.swift]
     dependencies: [{ target: ConCore }]
     info:
       path: ShieldAction/Info.plist
@@ -130,6 +138,8 @@ targets:
         CFBundleDisplayName: AiiGrow Con Shield Action
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AiiGrowAppGroup: group.vn.aiilab.aiigrow.con
+        AiiGrowKeychainService: vn.aiilab.aiigrow.con
         NSExtension:
           NSExtensionPointIdentifier: com.apple.ManagedSettings.shield-action-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShieldActionExtension
@@ -146,7 +156,7 @@ targets:
   ConCoreTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [Tests]
+    sources: [../mobile/ios-khien/Tests]
     dependencies: [{ target: ConCore }]
     settings:
       base:

@@ -2,7 +2,9 @@
 // «nhac5» (trần phút − 5) hoặc khi lịch thêm giờ / phiên điểm / mở bằng mã sắp hết (warningTime). App xin quyền thông báo sau khi ghép.
 import Foundation
 import UserNotifications
-import ConCore
+#if canImport(ConCore)
+import ConCore  // agent-ios: framework riêng; app AiiGrow: biên dịch chung nguồn trong từng target
+#endif
 
 public enum ThongBao {
   public static func xinQuyen() {
