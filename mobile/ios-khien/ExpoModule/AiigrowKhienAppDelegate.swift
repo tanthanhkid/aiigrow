@@ -46,12 +46,11 @@ enum KhienNen {
     guard KhoBiMat.doc() != nil else { t.setTaskCompleted(success: true); return }
     lenLich()
     let xong = BaoXongMotLan(t)
-    var viec: Task<Void, Never>?
-    t.expirationHandler = { viec?.cancel(); xong.bao(false) }   // hết giờ iOS cho ⇒ báo ngay, không để iOS dừng app
-    viec = Task {
+    let viec = Task {
       let kq = await KhienApp.noiTiep { await KhienApp.vo().dongBo(nguon: "nen") }
       xong.bao(kq.ok || kq.loi == "mang")      // mất mạng vẫn là một lượt chạy trọn (đã áp khiên theo kế hoạch nhớ)
     }
+    t.expirationHandler = { viec.cancel(); xong.bao(false) }   // hết giờ iOS cho ⇒ báo ngay; huỷ lan vào lượt đang chạy (noiTiep)
   }
 }
 

@@ -67,8 +67,9 @@ public final class VoKhien {
   /// Trạng thái tại máy thuộc về một lần ghép — rời gia đình / đổi token thì quên hết (khiên + lịch gỡ ở `datMay(nil)`).
   static let khoaTheoGhep = [Khoa.keHoach, Khoa.nhatKyDung, Khoa.khienDangAp, Khoa.lanDongBo, Khoa.thongTinMay, Khoa.yeuCauDangCho,
                              Khoa.moTamOffline, Khoa.suKienCho, Khoa.phienMay, Khoa.hoSoMay, Khoa.demSai, Khoa.viecChoMang,
-                             Khoa.xinChoMang, Khoa.mocNghiTaiMay, Khoa.conCuoi, Khoa.xinTuManChan, Khoa.xinTuManChanLoai,
-                             Khoa.mayChu, Khoa.chonHoc, Khoa.chonGiaiTri, Khoa.chonChan]   // app Ba Mẹ chọn thuộc về gia đình đó
+                             Khoa.xinChoMang, Khoa.mocNghiTaiMay, Khoa.conCuoi, Khoa.xinTuManChan, Khoa.xinTuManChanLoai]
+  /// Thuộc về gia đình (rời gia đình mới quên): máy chủ, app Ba Mẹ chọn trên máy.
+  static let khoaGiaDinh = [Khoa.mayChu, Khoa.chonHoc, Khoa.chonGiaiTri, Khoa.chonChan]
 
   /// JS `datMay({ token, mayChu })`: token ⇒ Keychain (+ địa chỉ máy chủ vào app group); null ⇒ gỡ khiên, dừng lịch, xoá kế hoạch.
   /// Token khác token đang giữ — kể cả lúc chưa giữ token nào (sau 401 / lệnh gỡ, trạng thái cũ còn nằm lại) — ⇒ quên trạng thái của
@@ -76,11 +77,11 @@ public final class VoKhien {
   public func datMay(token moi: String?, mayChu: String) {
     let tk = moi?.trimmingCharacters(in: .whitespacesAndNewlines)
     if let tk, !tk.isEmpty {
-      if token.doc() != tk { quenLanGhep() }
+      if token.doc() != tk { quenLanGhep(roiGiaDinh: false) }
       if let u = Self.mayChuHopLe(mayChu) { kho.luu(u.absoluteString, Khoa.mayChu) }
       token.ghi(tk)
     } else {
-      quenLanGhep()
+      quenLanGhep(roiGiaDinh: true)
     }
   }
 
@@ -95,10 +96,12 @@ public final class VoKhien {
   }
 
   /// Gỡ khiên + lịch, xoá trạng thái theo lần ghép; `token.ghi(nil)` (app: KhoBiMat) xoá luôn bí mật mã offline và hàng chờ có PIN.
-  func quenLanGhep() {
+  /// `roiGiaDinh` (datMay(null)) ⇒ quên cả máy chủ và app Ba Mẹ đã chọn; ghép token mới (cùng gia đình ghép lại sau 401…) thì giữ.
+  func quenLanGhep(roiGiaDinh: Bool) {
     khien.goHet()
     lich.dungHet()
     for k in Self.khoaTheoGhep { kho.ghi(nil, k) }
+    if roiGiaDinh { for k in Self.khoaGiaDinh { kho.ghi(nil, k) } }
     khoCho?.ghi(nil, Khoa.viecChoMang)
     token.ghi(nil)
   }
@@ -107,8 +110,9 @@ public final class VoKhien {
     let goc = kho.doc(String.self, Khoa.mayChu).flatMap(URL.init(string:)) ?? ApiClient.mayChuMacDinh
     let t = token
     let db = DongBo(api: ApiClient(goc: goc, token: tk, vanChuyen: vanChuyen), kho: kho, khien: khien, lich: lich, uyQuyen: uyQuyen,
-                    chon: chon, xoaToken: { if t.doc() == tk { t.ghi(nil) } },   // lệnh gỡ của token CŨ không xoá token mới docBiMatOffline: docBiMatOffline, luuBiMatOffline: luuBiMatOffline,
-                    phienBan: phienBan)
+                    chon: chon,
+                    xoaToken: { if t.doc() == tk { t.ghi(nil) } },   // lệnh gỡ của token CŨ không xoá token mới
+                    docBiMatOffline: docBiMatOffline, luuBiMatOffline: luuBiMatOffline, phienBan: phienBan)
     db.khoCho = khoCho
     return db
   }
@@ -122,7 +126,8 @@ public final class VoKhien {
       let kq = try await db.chay(now: now, nguon: nguon)
       // Module gọi datMay / dongBo nối tiếp (KhienApp.noiTiep) nên token không đổi giữa chừng; phòng hờ: token đã đổi ⇒ không báo
       // kết quả của lần ghép cũ (lượt dongBo kế tiếp với token mới ghi đè kế hoạch / khiên).
-      if case .xong = kq, token.doc() != tk { return KetQuaVo(ok: false, loi: "da_doi_may", chuaGhep: token.doc() == nil) }
+      if let moi = token.doc(), moi != tk { return KetQuaVo(ok: false, loi: "da_doi_may") }   // (.daGo: token cũ đã tự xoá ⇒ nil)
+      if case .xong = kq, token.doc() == nil { return KetQuaVo(ok: false, loi: "da_doi_may", chuaGhep: true) }
       switch kq {
       case .daGo:
         return KetQuaVo(ok: true, chuaGhep: true, daGo: true)

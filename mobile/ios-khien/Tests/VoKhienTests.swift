@@ -103,6 +103,54 @@ final class VoKhienTests: XCTestCase {
     XCTAssertEqual(token.t, "moi")
   }
 
+  func testDatMayNullGoKhienDungLichXoaKeHoach() async {
+    token.t = "tk"
+    vc.tra["POST /api/device/nhip"] = (nhipMau(), 200)
+    _ = await vo().dongBo(nguon: "bat", now: vn(26, 10))
+    XCTAssertNotNil(kho.data(Khoa.keHoach))
+    kho.ghi(Data("x".utf8), Khoa.chonGiaiTri)
+    vo().datMay(token: nil, mayChu: "https://aiigrow.aiilab.vn")
+    XCTAssertNil(token.t); XCTAssertNil(kho.data(Khoa.chonGiaiTri)); XCTAssertNil(kho.data(Khoa.mayChu))
+    XCTAssertEqual(khien.go, 1); XCTAssertEqual(lich.dung, 1)
+    XCTAssertNil(kho.data(Khoa.keHoach)); XCTAssertNil(kho.data(Khoa.khienDangAp)); XCTAssertNil(kho.data(Khoa.lanDongBo))
+  }
+
+  func testDoiTokenQuenLanGhepCu() async {
+    token.t = "cu"
+    vc.tra["POST /api/device/nhip"] = (nhipMau(), 200)
+    _ = await vo().dongBo(nguon: "bat", now: vn(26, 10))
+    vo().datMay(token: "cu", mayChu: "")            // cùng token ⇒ giữ nguyên
+    XCTAssertNotNil(kho.data(Khoa.keHoach)); XCTAssertEqual(khien.go, 0)
+    vo().datMay(token: "moi", mayChu: "")
+    XCTAssertEqual(token.t, "moi"); XCTAssertNil(kho.data(Khoa.keHoach)); XCTAssertEqual(khien.go, 1)
+  }
+
+  func testMayBiGo401QuenToken() async {
+    token.t = "tk"
+    vc.tra["POST /api/device/nhip"] = (#"{"error":"token_sai","message":"Máy chưa ghép"}"#.data(using: .utf8)!, 401)
+    let kq = await vo().dongBo(nguon: "nen", now: vn(26, 10))
+    XCTAssertEqual(kq, KetQuaVo(ok: false, loi: "chua_ghep", chuaGhep: true))
+    XCTAssertNil(token.t)
+  }
+
+
+  func testGhepLaiGiuAppDaChon() {
+    kho.ghi(Data("x".utf8), Khoa.chonGiaiTri)
+    vo().datMay(token: "moi", mayChu: "https://aiigrow.aiilab.vn")
+    XCTAssertNotNil(kho.data(Khoa.chonGiaiTri))
+  }
+
+  func testDongBoDungBiMatOffline() async {
+    token.t = "tk"
+    vc.tra["POST /api/device/nhip"] = (nhipMau(), 200)
+    var daDoc = false
+    let v = VoKhien(kho: kho, khien: khien, lich: lich, uyQuyen: uq, chon: ChonGia(), token: token, phienBan: "p", vanChuyen: vc,
+                    docBiMatOffline: { daDoc = true; return "bi-mat-thu" }, luuBiMatOffline: { _ in })
+    _ = await v.dongBo(nguon: "bat", now: vn(26, 10))
+    XCTAssertTrue(daDoc)
+    XCTAssertNotNil(vc.da.first { $0.url!.path == "/api/device/nhip" }.flatMap { try? JSONSerialization.jsonObject(with: $0.httpBody ?? Data()) as? [String: Any] }?["maOfflineVan"])
+  }
+
   func testLenhGoTuXaBaoDaGo() async {
     token.t = "tk"
     vc.tra["POST /api/device/nhip"] = (nhipMau(lenh: #"[{"id":"L1","loai":"go"}]"#), 200)

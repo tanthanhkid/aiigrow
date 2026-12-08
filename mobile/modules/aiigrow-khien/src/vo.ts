@@ -1,4 +1,6 @@
 // Lớp bọc JS của module native `aiigrow-khien` (#1070) — logic thuần, không import gói native (test bằng node --test).
+// Native chạy datMay / dongBo / apLai nối tiếp theo thứ tự tới lượt, KHÔNG theo thứ tự JS gọi ⇒ cần thứ tự thì `await datMay(...)`
+// rồi mới `dongBo(...)`.
 // Không có module native (Android, web, bản iOS prebuild không bật AIIGROW_KHIEN) ⇒ mọi hàm trả giá trị trung tính, không ném lỗi.
 
 export type Quyen = "chua" | "duoc" | "tu_choi" | "khong_ho_tro";
@@ -15,7 +17,7 @@ export interface BanNative {
   xinQuyen(conTrongGiaDinh: boolean): Promise<{ quyen: string; loi?: string }>;
   datMay(token: string | null, mayChu: string): Promise<void>;
   dongBo(nguon: NguonDongBo): Promise<KetQuaDongBo>;
-  apLai(): void;
+  apLai(): Promise<void> | void;
   soApp(): SoApp;
   moChonApp(nhan: NhanChon): Promise<boolean>;
   layXinTuManChan(): XinTuManChan | null;
@@ -67,7 +69,7 @@ export function taoKhien(ban: BanNative | null) {
     /** Gọi khi app về tiền cảnh: suy lại khiên từ kế hoạch đã lưu (không gọi mạng). */
     apLai(): void {
       if (!ban) return;
-      try { ban.apLai(); } catch { /* không có kế hoạch / hệ thống từ chối: bỏ qua */ }
+      try { void Promise.resolve(ban.apLai()).catch(() => {}); } catch { /* không có kế hoạch / hệ thống từ chối: bỏ qua */ }
     },
 
     soApp(): SoApp {

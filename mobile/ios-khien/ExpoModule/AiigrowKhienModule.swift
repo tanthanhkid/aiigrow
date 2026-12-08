@@ -37,8 +37,9 @@ public final class AiigrowKhienModule: Module {
       await KhienApp.noiTiep { await KhienApp.vo().dongBo(nguon: nguon) }.tuDien
     }
 
-    Function("apLai") {
-      ApLai.lucNay()
+    // nối tiếp với datMay / dongBo: áp khiên không chen giữa lúc datMay(null) đang gỡ; chưa có token ⇒ không áp
+    AsyncFunction("apLai") { () async in
+      await KhienApp.noiTiep { if KhoBiMat.doc() != nil { ApLai.lucNay() } }
     }
 
     Function("soApp") { () -> [String: Int] in
@@ -66,7 +67,7 @@ public final class AiigrowKhienModule: Module {
         KhienApp.dangChonApp = false
         if let kq {
           chon.luu(kq, n)
-          KhienApp.sauKhiChon()
+          Task { await KhienApp.noiTiep { KhienApp.sauKhiChon() } }
         }
         manRef?.dismiss(animated: true)
         promise.resolve(kq != nil)
@@ -149,7 +150,7 @@ enum KhienApp {
     }
     viecCuoi = Task { _ = await t.value }
     khoaNoi.unlock()
-    return await t.value
+    return await withTaskCancellationHandler { await t.value } onCancel: { t.cancel() }
   }
 
   /// Bảng chọn app đang mở (gọi moChonApp lần hai khi bảng còn đó ⇒ trả false ngay, không treo promise).
@@ -173,6 +174,7 @@ enum KhienApp {
 
   /// Chọn lại app ⇒ sự kiện ngưỡng phút của lịch theo app Giải trí mới, khiên tính lại ngay.
   static func sauKhiChon() {
+    guard KhoBiMat.doc() != nil else { return }
     let kho = KhoUserDefaults()
     if let kh = kho.doc(KeHoach.self, Khoa.keHoach) { try? LichThat().theoDoi(kh.lich) }
     ApLai.lucNay(kho: kho)
