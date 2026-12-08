@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HAN_GIU_MS, idViec, taoHang, type BaiNop, type KhoHang, type ViecCho } from "./hang-cho-nop.ts";
+import { HAN_GIU_HIEN_MS, HAN_GIU_MS, idViec, taoHang, type BaiNop, type KhoHang, type ViecCho } from "./hang-cho-nop.ts";
 
 const T0 = Date.UTC(2026, 11, 8, 8, 0);          // mốc cố định — không dùng đồng hồ thật
 const BAI: BaiNop = { anh: [{ mime: "image/jpeg", base64: "AAAA" }], ghiChu: "rửa chén" };
@@ -28,7 +28,7 @@ test("ghi bền: tắt app (hàng mới cùng bộ nhớ) vẫn còn bài, mở 
   const gui: [string, string | null][] = [];
   const con = await h2.gui(async (luot, bai, token) => { gui.push([luot, token]); assert.deepEqual(bai, BAI); }, { token: "tok-a", con: "c1" }, T0 + 60_000);
   assert.equal(con, 0);
-  assert.deepEqual(gui, [["l9", null]]);           // token lúc nộp = phiên đang dùng ⇒ gửi qua client kid
+  assert.deepEqual(gui, [["l9", "tok-a"]]);        // token lúc nộp = phiên đang dùng
   assert.equal(kho.dia.size, 0);
 });
 
@@ -66,7 +66,7 @@ test("đổi bé, token cũ bị từ chối (bé đã ra) ⇒ giữ bài; bé v
   assert.equal(kho.dia.size, 1);                   // không bỏ bài, không gửi bằng phiên bé c2
   const gui: (string | null)[] = [];
   assert.equal(await h.gui(async (_l, _b, token) => { gui.push(token); }, { token: "tok-a2", con: "c1" }, T0 + 3_600_000), 0);
-  assert.deepEqual(gui, [null]);
+  assert.deepEqual(gui, ["tok-a2"]);
 });
 
 test("nộp lúc chưa biết bé ⇒ biết bé của token thì gắn; đổi bé rồi bé vào lại vẫn gửi bằng phiên của bé", async () => {
@@ -78,7 +78,7 @@ test("nộp lúc chưa biết bé ⇒ biết bé của token thì gắn; đổi 
   assert.equal(await h.gui(async () => { throw loi("token_sai", 401); }, { token: "tok-b", con: "c2" }, T0), 1);
   const gui: (string | null)[] = [];
   assert.equal(await h.gui(async (_l, _b, token) => { gui.push(token); }, { token: "tok-a2", con: "c1" }, T0), 0);
-  assert.deepEqual(gui, [null]);
+  assert.deepEqual(gui, ["tok-a2"]);
 });
 
 test("bé khác đang dùng, bài không có token ⇒ không gửi bằng phiên bé khác", async () => {
@@ -156,13 +156,29 @@ test("nộp lại cùng lượt trong lúc đang gửi bài cũ ⇒ bài mới k
   assert.equal(kho.dia.size, 1);
 });
 
-test("403 trên phiên đang dùng ⇒ lỗi nghiệp vụ, bỏ bài, không chặn cả hàng", async () => {
-  const h = taoHang(khoGia());
+test("403 trên phiên đang dùng (proxy / cổng Wi‑Fi chặn) ⇒ dừng, giữ bài", async () => {
+  const kho = khoGia();
+  const h = taoHang(kho);
   await h.them({ luot: "l1", con: "c1", token: "tok-a", luc: T0, bai: BAI });
-  await h.them({ luot: "l2", con: "c1", token: "tok-a", luc: T0, bai: BAI });
-  const gui: string[] = [];
-  assert.equal(await h.gui(async (luot) => { gui.push(luot); if (luot === "l1") throw loi("khong_quyen", 403); }, { token: "tok-a", con: "c1" }, T0), 0);
-  assert.deepEqual(gui, ["l1", "l2"]);
+  assert.equal(await h.gui(async () => { throw loi("loi", 403); }, { token: "tok-a", con: "c1" }, T0), 1);
+  assert.equal(kho.dia.size, 1);
+});
+
+test("bài của bé đang dùng máy chủ mãi không nhận ⇒ quá 30 ngày thì bỏ", async () => {
+  const h = taoHang(khoGia());
+  await h.them({ luot: "l9", con: "c1", token: "tok-a", luc: T0, bai: BAI });
+  let lan = 0;
+  assert.equal(await h.gui(async () => { lan++; throw loi("loi", 500); }, { token: "tok-a", con: "c1" }, T0 + HAN_GIU_HIEN_MS + 1), 0);
+  assert.equal(lan, 0);
+});
+
+test("nộp lại cùng lượt mà ghi máy lỗi ⇒ bài cũ trên máy vẫn còn", async () => {
+  const dia = new Map<string, ViecCho>();
+  await taoHang(khoGia(dia)).them({ luot: "l9", con: null, token: "tok-a", luc: T0, bai: BAI });
+  const h = taoHang(khoGia(dia, { ghiLoi: true }));
+  assert.equal(await h.them({ luot: "l9", con: "c1", token: "tok-a", luc: T0 + 1, bai: { anh: [] } }), false);
+  assert.equal(dia.size, 1);
+  assert.equal(h.so(), 1);
 });
 
 test("đồng hồ máy bị chỉnh tới trước > 7 ngày ⇒ bài của bé đang dùng vẫn gửi, không bị xoá", async () => {
@@ -180,5 +196,5 @@ test("gọi gửi với phiên khác lúc đang gửi ⇒ chạy thêm một lư
   const g = async (_l: string, _b: BaiNop, t: string | null) => { token.push(t); await new Promise((r) => setTimeout(r, 5)); if (t === "tok-a") throw loi("token_sai", 401); };
   const [a, b] = await Promise.all([h.gui(g, { token: "tok-b", con: null }, T0), h.gui(g, { token: "tok-b", con: "c1" }, T0)]);
   assert.deepEqual([a, b], [1, 0]);
-  assert.deepEqual(token, ["tok-a", null]);
+  assert.deepEqual(token, ["tok-a", "tok-b"]);
 });
