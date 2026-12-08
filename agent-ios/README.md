@@ -1,5 +1,11 @@
 # AiiGrow Con — iPhone / iPad (iOS · iPadOS 16+)
 
+> **08/12/2026 (#1068) — ĐANG BỎ app rời này.** iPhone/iPad chỉ còn MỘT app: **AiiGrow** (`vn.aiilab.aiigrow`, Expo, `mobile/`), chế độ
+> máy Con khoá máy bằng Screen Time. Nguồn Swift dùng chung (`ConCore/`, `HeThong/`, `Monitor/`, `ShieldConfig/`, `ShieldAction/`, `Tests/`)
+> đã chuyển về **`mobile/ios-khien/`** — nguồn duy nhất; app AiiGrow biên dịch 3 extension từ đó (`mobile/plugins/with-aiigrow-khien.js`,
+> xem `mobile/ios-khien/README.md`). Thư mục này chỉ còn `App/` + `project.yml` tham chiếu sang `../mobile/ios-khien/`, sẽ gỡ hẳn trong
+> PR riêng khi app AiiGrow khoá được máy thật. Bảng dưới giữ để tra lịch sử; đường dẫn `ConCore/…` nay là `mobile/ios-khien/ConCore/…`.
+
 App máy Con, Swift native, dùng **Screen Time API** của Apple (FamilyControls, ManagedSettings, DeviceActivity). Máy chủ coi máy này là
 `platform = "ios"`; bảng ánh xạ chính sách: `server/lib/chuyen-doi.ts` (`case "ios"`). Cùng tinh thần bản Windows / macOS: chỉ cơ chế
 chính hãng, không ẩn mình — app luôn hiện dòng «Ba Mẹ quản lý máy này bằng AiiGrow», màn chặn nói rõ lý do.

@@ -1,13 +1,15 @@
 name: agent-ios
 
-# Agent iOS/iPadOS (AiiGrow Con) trên runner macOS (repo public ⇒ miễn phí). Không ký (CODE_SIGNING_ALLOWED=NO).
+# Khoá Screen Time iOS trên runner macOS (repo public ⇒ miễn phí). Không ký (CODE_SIGNING_ALLOWED=NO).
+# 08/12 (#1068): một app — nguồn Swift chung ở mobile/ios-khien/ (app AiiGrow biên dịch 3 extension từ đó); agent-ios/ đang bỏ.
 # Giả lập KHÔNG chạy FamilyControls/Screen Time ⇒ chỉ kiểm logic (ConCoreTests) + giao diện (chụp màn demo).
-#   test     — xcodegen + xcodebuild test ConCoreTests, ma trận iPhone + iPad
+#   test     — xcodegen (mobile/ios-khien/project.yml) + xcodebuild test ConCoreTests, ma trận iPhone + iPad
 #   chup-man — build app cho giả lập + chụp màn (-demo) iPhone + iPad ⇒ artifact; không chặn (continue-on-error)
 on:
   pull_request:
     paths: &duong
       - 'agent-ios/**'
+      - 'mobile/ios-khien/**'
       - 'scripts/ci/chon-gia-lap.sh'
       - 'scripts/ci/chup-ios.sh'
       - '.github/workflows/agent-ios.yml'
@@ -40,24 +42,24 @@ jobs:
       - name: Cache DerivedData
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6
         with:
-          path: agent-ios/DerivedData
-          key: ios-dd-${{ matrix.loai }}-${{ hashFiles('agent-ios/project.yml', 'agent-ios/ConCore/**', 'agent-ios/Tests/**') }}
+          path: mobile/ios-khien/DerivedData
+          key: ios-dd-${{ matrix.loai }}-${{ hashFiles('mobile/ios-khien/project.yml', 'mobile/ios-khien/ConCore/**', 'mobile/ios-khien/Tests/**') }}
           restore-keys: ios-dd-${{ matrix.loai }}-
       - name: Chọn giả lập
         id: gl
         run: |
           echo "udid=$(scripts/ci/chon-gia-lap.sh '${{ matrix.loai }}')" >> "$GITHUB_OUTPUT"
       - name: xcodegen
-        working-directory: agent-ios
+        working-directory: mobile/ios-khien
         run: xcodegen generate
       - name: xcodebuild test
-        working-directory: agent-ios
+        working-directory: mobile/ios-khien
         run: |
           set -o pipefail
-          xcodebuild test -project AiiGrowCon.xcodeproj -scheme AiiGrowCon \
+          xcodebuild test -project KhienTest.xcodeproj -scheme ConCoreTests \
             -destination "id=${{ steps.gl.outputs.udid }}" \
-            -derivedDataPath DerivedData -resultBundlePath ../test-results/${{ matrix.loai }}.xcresult \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO 2>&1 | tee ../test-results.log | tail -n 80
+            -derivedDataPath DerivedData -resultBundlePath ../../test-results/${{ matrix.loai }}.xcresult \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO 2>&1 | tee ../../test-results.log | tail -n 80
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:

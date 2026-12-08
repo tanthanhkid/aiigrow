@@ -6,7 +6,9 @@ import ManagedSettings
 import ManagedSettingsUI
 import FamilyControls
 import UIKit
-import ConCore
+#if canImport(ConCore)
+import ConCore  // agent-ios: framework riêng; app AiiGrow: biên dịch chung nguồn trong từng target
+#endif
 
 final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
   // phong cách E «Ánh kim» (ngang App/Diu.swift): nền kem, chữ navy, nút vàng kim

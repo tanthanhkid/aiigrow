@@ -4,7 +4,9 @@ import Foundation
 import FamilyControls
 import ManagedSettings
 import DeviceActivity
-import ConCore
+#if canImport(ConCore)
+import ConCore  // agent-ios: framework riêng; app AiiGrow: biên dịch chung nguồn trong từng target
+#endif
 
 public final class KhienThat: HeThongKhien {
   public static let tenKho = ManagedSettingsStore.Name("aiigrow")

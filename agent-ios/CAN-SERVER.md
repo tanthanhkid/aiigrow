@@ -1,5 +1,7 @@
 # Máy chủ ↔ app iPhone/iPad (agent-ios) — hiện trạng (cập nhật 05/11/2026, K1)
 
+> 08/12/2026 (#1068): app rời agent-ios đang bỏ — máy Con iPhone/iPad dùng app AiiGrow (`mobile/`), nguồn Swift chung ở `mobile/ios-khien/`. Hợp đồng `nhip` dưới đây giữ nguyên; app AiiGrow gửi `phienBan: "app-ios-<version>"`.
+
 Đã có ở máy chủ (mục cũ 24/10): trang `/cai/<token>` + `/.well-known/apple-app-site-association`, nhịp iOS trả `grantEndsAt`/`moDen`,
 lưu phần `ios` của nhịp (`luuIosNhip`).
 

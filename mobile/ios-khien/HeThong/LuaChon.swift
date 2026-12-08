@@ -1,7 +1,9 @@
 // Lựa chọn app của Ba Mẹ (FamilyActivityPicker) — token mờ, chỉ lưu trong app group trên máy; máy chủ chỉ biết SỐ LƯỢNG.
 import Foundation
 import FamilyControls
-import ConCore
+#if canImport(ConCore)
+import ConCore  // agent-ios: framework riêng; app AiiGrow: biên dịch chung nguồn trong từng target
+#endif
 
 public enum NhanApp: String, CaseIterable, Identifiable {
   case hoc, giaiTri, chan

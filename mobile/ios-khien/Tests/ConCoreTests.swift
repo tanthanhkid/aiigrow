@@ -1047,3 +1047,15 @@ final class SaoAppWebTests: XCTestCase {
     XCTAssertNil(lan3["phutBoiMa"], "đã gửi thì không gửi lại")
   }
 }
+
+// #1069: app group đọc từ Info.plist (AiiGrowAppGroup) — app AiiGrow + 3 extension dùng group.vn.aiilab.aiigrow.
+final class AppGroupTests: XCTestCase {
+  func testDocAppGroup() {
+    XCTAssertEqual(KhoUserDefaults.docAppGroup("group.vn.aiilab.aiigrow.con"), "group.vn.aiilab.aiigrow.con")
+    XCTAssertEqual(KhoUserDefaults.docAppGroup(" group.x "), "group.x")
+    XCTAssertEqual(KhoUserDefaults.docAppGroup(nil), "group.vn.aiilab.aiigrow")
+    XCTAssertEqual(KhoUserDefaults.docAppGroup(""), "group.vn.aiilab.aiigrow")
+    XCTAssertEqual(KhoUserDefaults.docAppGroup(42), "group.vn.aiilab.aiigrow")
+    XCTAssertEqual(KhoUserDefaults.docAppGroup("$(AIIGROW_APP_GROUP)"), "group.vn.aiilab.aiigrow")
+  }
+}

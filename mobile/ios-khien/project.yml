@@ -1,0 +1,40 @@
+# Nguồn Swift khoá Screen Time của app AiiGrow (#1068/#1069) — nguồn DUY NHẤT, app Expo biên dịch thẳng từ đây
+# (plugins/with-aiigrow-khien.js thêm 3 extension Monitor / ShieldConfig / ShieldAction lúc prebuild).
+# Dự án này chỉ để chạy test logic ConCore trên giả lập (CI workflow agent-ios, job test):
+#   cd mobile/ios-khien && xcodegen generate && xcodebuild test -project KhienTest.xcodeproj -scheme ConCoreTests -destination 'platform=iOS Simulator,name=…'
+name: KhienTest
+options:
+  bundleIdPrefix: vn.aiilab.aiigrow
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  ConCore:
+    type: framework
+    platform: iOS
+    sources: [ConCore]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: vn.aiilab.aiigrow.khien.core
+        APPLICATION_EXTENSION_API_ONLY: YES
+        GENERATE_INFOPLIST_FILE: YES
+        SKIP_INSTALL: YES
+  ConCoreTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies: [{ target: ConCore }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: vn.aiilab.aiigrow.khien.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  ConCoreTests:
+    build:
+      targets:
+        ConCoreTests: all
+    test:
+      targets: [ConCoreTests]

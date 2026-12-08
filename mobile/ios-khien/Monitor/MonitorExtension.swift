@@ -2,7 +2,9 @@
 // Mỗi lần: ghi phút đã dùng (nếu là sự kiện) rồi SUY LẠI khiên từ kế hoạch đã lưu (ApLai.lucNay). Không gọi mạng.
 import DeviceActivity
 import Foundation
-import ConCore
+#if canImport(ConCore)
+import ConCore  // agent-ios: framework riêng; app AiiGrow: biên dịch chung nguồn trong từng target
+#endif
 
 final class MonitorExtension: DeviceActivityMonitor {
   override func intervalDidStart(for activity: DeviceActivityName) {
