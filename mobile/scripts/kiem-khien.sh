@@ -19,8 +19,9 @@ PBX="$IOS/AiiGrow.xcodeproj/project.pbxproj"
 echo "== target extension"
 for t in Monitor:monitor ShieldConfig:shieldconfig ShieldAction:shieldaction; do
   ten="AiiGrow${t%%:*}"; bid="vn.aiilab.aiigrow.${t##*:}"
-  grep -q "productType = \"com.apple.product-type.app-extension\"" "$PBX" && grep -q "name = \"$ten\";" "$PBX" \
-    && grep -q "PRODUCT_BUNDLE_IDENTIFIER = $bid;" "$PBX" && ok "$ten ($bid)" || sai "$ten ($bid) chưa có trong dự án"
+  # dự án có thể ghi tên có/không ngoặc kép
+  grep -q 'productType = "com.apple.product-type.app-extension"' "$PBX" && grep -qE "name = \"?$ten\"?;" "$PBX" \
+    && grep -qE "PRODUCT_BUNDLE_IDENTIFIER = \"?$bid\"?;" "$PBX" && ok "$ten ($bid)" || sai "$ten ($bid) chưa có trong dự án"
 done
 grep -q "Embed Foundation Extensions" "$PBX" && ok "phase nhúng extension" || sai "thiếu phase Embed Foundation Extensions"
 

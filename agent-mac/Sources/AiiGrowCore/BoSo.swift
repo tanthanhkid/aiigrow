@@ -1,5 +1,5 @@
 // #903: MỘT bộ số «sao / phút chơi» cho mọi màn — BẢN CHÉP Swift của server/lib/quy-doi-sao.ts › tinhBoSo / docBoSo (cùng tên trường, cùng câu chữ).
-// Bản chép thứ hai: agent-ios/ConCore/BoSo.swift (giống y nguyên). Cả hai chạy HẾT bảng ca server/lib/test-fixtures/bo-so-ca.json (BoSoTests).
+// Bản chép thứ hai: mobile/ios-khien/ConCore/BoSo.swift (giống y nguyên). Cả hai chạy HẾT bảng ca server/lib/test-fixtures/bo-so-ca.json (BoSoTests).
 // Máy chủ gắn bộ số vào khối `sao` của dong-bo dưới khoá `so`; màn chỉ đọc `so` (hoặc dựng từ trường cũ khi máy chủ cũ), KHÔNG tự ghép «N sao = N phút».
 //   • 1 sao = 1 phút «Tính phút». «N sao» luôn là sao KHẢ DỤNG; phút chơi được lúc này (`phutChoiDuoc`) = min(sao, phần còn giới hạn ngày / lượt) — hai số khác nhau khi giới hạn kẹp.
 import Foundation

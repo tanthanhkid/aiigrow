@@ -303,12 +303,12 @@
 			path = ConCore;
 			sourceTree = "<group>";
 		};
-		5DFF2C9F6204B7F7E4671168 /* aiigrow-wt-1069 */ = {
+		5DFF2C9F6204B7F7E4671168 /* aiigrow */ = {
 			isa = PBXGroup;
 			children = (
 				8B6D40B04E6DFBEF95F287CA /* mobile */,
 			);
-			name = "aiigrow-wt-1069";
+			name = "aiigrow";
 			path = ..;
 			sourceTree = "<group>";
 		};
@@ -336,7 +336,7 @@
 		6BAE8D516BC4BEC89BDAAC8D = {
 			isa = PBXGroup;
 			children = (
-				5DFF2C9F6204B7F7E4671168 /* aiigrow-wt-1069 */,
+				5DFF2C9F6204B7F7E4671168 /* aiigrow */,
 				DD6B6FD3048AB4E731BC642B /* App */,
 				45039037C4869BAD7CD1E343 /* TaiNguyen */,
 				6694307EA357078CEC6FCC26 /* Products */,
