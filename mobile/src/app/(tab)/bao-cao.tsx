@@ -5,7 +5,6 @@
 // mấy trong mấy lần xin · đang nợ → Con đang xin), gợi ý của Grow (→ Ví sao), «Nhật ký cả nhà ›».
 // Số liệu: GET con/:id/bao-cao?bay=1 (tuanNay: saoKiem, saoVay, lanVay, saoTieuChoi, saoTraNo, xinVay {so, cho}), con/:id/vi-sao (nợ, phút còn).
 // Cột hai màu: giaiTriTheoNgay[].vay = phút trong ngày trả bằng sao vay (máy chủ lib/bao-cao.ts › vayTheoNgay, API đọc, không migration). «Xuất CSV» giữ.
-import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, View } from "react-native";
 import { bm, type GiaDinh } from "@/lib/api";
@@ -13,6 +12,7 @@ import { HangViec, tenGoi, TieuMuc } from "@/lib/hang-ngay";
 import { saoTu, soVN, type BoSo, type SaoCon } from "@/lib/so-sao";
 import { OLomIcon } from "@/lib/ui-viec";
 import { HangChonBe } from "@/lib/ui-chung";
+import { useBeDangChon } from "@/lib/be-dang-chon";
 import { BaoLoi, CanhGiua, ChoTai, Chu, Icon3D, M, Man, NhanMen, Rob, The, useLam, useTai } from "@/lib/ui";
 import { ChuGiaiVuong, CotGioChoi } from "@/lib/bieu-do";
 import { KHOI } from "@/lib/clay";
@@ -38,11 +38,8 @@ const thuCua = (ngay: string) => new Date(Date.UTC(Number(ngay.slice(0, 4)), Num
 export default function TabBaoCao() {
   const g = useTai(() => bm.goi<GiaDinh>("gia-dinh"), "tab:bao-cao");
   const { con: conVao } = useLocalSearchParams<{ con?: string }>();
-  const [chon, setChon] = useState<string | null>(null);
-  // tab giữ trạng thái giữa các lần mở ⇒ mở từ màn của một Con (?con=) thì Con đó thắng lựa chọn chip cũ (review PR #183)
-  const [vaoCu, setVaoCu] = useState(conVao);
-  if (conVao !== vaoCu) { setVaoCu(conVao); setChon(null); }
-  const con = chon ?? (conVao && g.d?.con.some((c) => c.id === conVao) ? conVao : g.d?.con[0]?.id) ?? null;
+  // #1054: bé đang chọn dùng chung ba tab, nhớ qua tải lại; mở từ màn của một Con (?con=) thì Con đó thắng lựa chọn cũ (review PR #183)
+  const [con, datCon] = useBeDangChon(g.d?.con, conVao);
   const dau = (
     // thiết kế .top: «Báo cáo» 28/800 + viên «7 ngày qua» nổi bên phải
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 4, marginTop: 4 }}>
@@ -58,7 +55,7 @@ export default function TabBaoCao() {
     <View style={{ flex: 1 }}>
       <Man tai={g.tai}>
         {dau}
-        {g.d.con.length > 1 ? <HangChonBe ds={g.d.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={con!} doi={(x) => x && setChon(x.id)} /> : null}
+        {g.d.con.length > 1 ? <HangChonBe ds={g.d.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={con!} doi={(x) => x && datCon(x.id)} /> : null}
         {con ? <BaoCaoCon key={con} id={con} /> : null}
       </Man>
     </View>

@@ -7,9 +7,11 @@
 //  • Con đã nộp · n — «Duyệt cả n · +S sao» (duyet-hang-loat) + từng việc → màn bằng chứng /duyet/<id>
 //  • Quà chờ trao — «Trao quà» ⇒ bảng them-5otw85h4 (lib/trao-qua: Đã trao trừ sao / Từ chối & hoàn sao / voucher QR + hạn)
 //  • Đã xử lý hôm nay — việc tự cộng sao (AiiRob tự chấm / tự cộng sao)
+// #1054: mở từ thông báo / «Cần Ba Mẹ để ý» kèm ?xin= / ?nop= / ?qua= ⇒ cuộn tới và làm nổi đúng mục (lib/dich-cho-duyet); mục không còn chờ ⇒
+//   dòng «Lời xin này đã được trả lời…» ở đầu, không mở lặng lẽ mục khác. ?con= (thông báo cũ chưa có id / nhiều bài gộp) ⇒ chọn sẵn chip bé đó.
 // Trống ⇒ «Duyệt hết rồi!» + «Thêm việc cho <Con>» · «Về Trang chủ» (thiết kế 14/11 bm-viec-duyet/16). Mất mạng ⇒ khung ChoTai (Grow chờ, tự tải lại).
-import { useState } from "react";
-import { router } from "expo-router";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { router, useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router";
 import { View } from "react-native";
 import { bm, type GiaDinh, type TuanThuMay } from "@/lib/api";
 import { saoTu, soVN } from "@/lib/so-sao";
@@ -20,6 +22,7 @@ import { mayCanDeY } from "@/lib/trang-thai-may";
 import { tenMayXin, TheXin, type KetQua } from "@/lib/hom-nay-xin";
 import { cauLoiHoanTac } from "@/lib/hoan-tac";
 import { laMucDeY, type MucCanDeY, type SoCanBaMe } from "@/lib/s3";
+import { CAU_KHONG_CON, dichTuThamSo, timDich, type DichCho } from "@/lib/dich-cho-duyet";
 import {
   BaoLoi, BieuTron, CanhGiua, ChoTai, ChonMot, Chu, gioPhut, M, Man, Nut, The, truoc, useHoanTac, useLam, useTai,
 } from "@/lib/ui";
@@ -33,9 +36,71 @@ const napCho = async () => {
   return { ...cd, may: tt?.ds ?? [], con: g?.con ?? [], deY: cdy?.so ? cdy.ds.filter(laMucDeY) : null };
 };
 
+const khoaCua = (x: DichCho) => `${x.loai}:${x.id}`;
+
 export default function ChoDuyet() {
-  const { d, loi, matMang, tai } = useTai(napCho, "tab:cho-duyet:05-11");
+  const thamSo = useLocalSearchParams<{ xin?: string; nop?: string; qua?: string; con?: string }>();
+  const nav = useNavigation();
+  // #1054: đích đến từ ?xin= / ?nop= / ?qua=. Nhận xong thì GIỮ trong state và xoá khỏi đường dẫn ⇒ mỗi lần bấm thông báo (kể cả bấm lại cùng
+  // thông báo) là một lượt mới (`lan`) được xét lại + cuộn lại; tham số cũ không dính sang lượt sau. Tải lại trang sau đó thì thôi làm nổi.
+  // ?con= (thông báo cũ chưa có id / nhiều bài gộp) cũng một lần mỗi lần bấm: chọn sẵn chip bé đó. Rời màn ⇒ hết lượt (không còn làm nổi / dòng
+  // «không còn» khi mở lại Chờ duyệt từ chỗ khác).
+  const vao = dichTuThamSo(thamSo), conVao = typeof thamSo.con === "string" && thamSo.con ? thamSo.con : null;
+  const khoaVao = vao || conVao ? `${vao ? khoaCua(vao) : ""}|${conVao ?? ""}` : null;
+  const [thay, setThay] = useState<string | null>(null);
+  const [dich, setDich] = useState<(DichCho & { lan: number }) | null>(null);
   const [chon, setChon] = useState("ca");
+  if (khoaVao !== thay) {
+    setThay(khoaVao);
+    if (vao) setDich((x) => ({ ...vao, lan: (x?.lan ?? 0) + 1 }));
+    if (conVao) setChon(conVao);
+  }
+  useEffect(() => { if (khoaVao) nav.setParams({ xin: undefined, nop: undefined, qua: undefined, con: undefined } as never); }, [khoaVao, nav]);
+  const khoaDich = dich ? `${khoaCua(dich)}#${dich.lan}` : null;
+  // xét đích trên dữ liệu VỪA tải (không trên bản nhớ đệm cũ — lời xin mới chưa có ở đó sẽ bị báo nhầm «không còn»), một lần mỗi lượt
+  // (trả lời xong mục đó biến mất thì không đổi sang «đã được trả lời»)
+  const dichRef = useRef<{ khoa: string; d: DichCho } | null>(null);
+  const [xet, setXet] = useState<{ khoa: string; muc: { id: string; child_id: string } | null } | null>(null);
+  useFocusEffect(useCallback(() => () => { setDich(null); setXet(null); }, []));
+  const lanNap = useRef(0);
+  const { d, loi, matMang, tai } = useTai(async () => {
+    const lan = ++lanNap.current;
+    const v = await napCho(), dc = dichRef.current;
+    if (dc && lan === lanNap.current) {   // chỉ lần tải mới nhất (useTai bỏ kết quả về trễ — không để bản cũ chốt «không còn»)
+      const muc = timDich(v, dc.d);
+      setXet((x) => (x?.khoa === dc.khoa ? x : { khoa: dc.khoa, muc }));
+      if (muc) setChon((c) => (c === "ca" || c === muc.child_id ? c : "ca"));   // chip bé khác đang chọn ⇒ về «Cả nhà» để thấy mục
+    }
+    return v;
+  }, "tab:cho-duyet:05-11");
+  useEffect(() => {
+    dichRef.current = dich && khoaDich ? { khoa: khoaDich, d: dich } : null;
+    if (khoaDich) tai();   // lượt mới ⇒ tải lại để xét
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [khoaDich]);
+  const xetNay = xet && xet.khoa === khoaDich ? xet : null;
+  const noiBat = xetNay?.muc?.id ?? null;
+  const khongCon = dich && xetNay && !xetNay.muc ? <The><Chu kieu="dam" co={14.5} mau={M.chu2}>{CAU_KHONG_CON[dich.loai]}</Chu></The> : null;
+  // cuộn tới mục nổi bật: y = vị trí thẻ (con trực tiếp của nội dung cuộn) + vị trí hàng trong thẻ; mỗi lượt cuộn một lần
+  const [cuonToi, setCuonToi] = useState<{ y: number } | null>(null);
+  const viTri = useRef<{ khoa: string | null; the: Record<string, number>; hang?: { muc: string; y: number }; daCuon?: boolean }>({ khoa: null, the: {} });
+  // lượt mới ⇒ bỏ hàng / cờ đã cuộn, GIỮ vị trí thẻ (thẻ không đổi chỗ thì onLayout không bắn lại)
+  const vt = () => { if (viTri.current.khoa !== khoaDich) viTri.current = { khoa: khoaDich, the: viTri.current.the }; return viTri.current; };   // chỉ gọi trong onLayout
+  const thuCuon = () => {
+    const v = vt(), y = v.hang ? v.the[v.hang.muc] : undefined;
+    if (v.daCuon || !v.hang || y === undefined) return;
+    v.daCuon = true;
+    setCuonToi({ y: y + v.hang.y });
+  };
+  const khungThe = (muc: string, con: ReactNode) => (
+    <View onLayout={(e) => { vt().the[muc] = e.nativeEvent.layout.y; thuCuon(); }}>{con}</View>
+  );
+  const boNoi = (muc: string, id: string, con: ReactNode) => (id !== noiBat ? con : (
+    <View key={id} accessibilityLabel="Mục vừa mở từ thông báo" onLayout={(e) => { vt().hang = { muc, y: e.nativeEvent.layout.y }; thuCuon(); }}
+      style={{ marginHorizontal: -10, paddingHorizontal: 10, borderRadius: 18, backgroundColor: M.chonSoft, borderWidth: 2, borderColor: M.diem }}>
+      {con}
+    </View>
+  ));
   const [trao, setTrao] = useState<PhieuCho | null>(null);
   const { lam, loi: loiLam, dangChay } = useLam();
   const { bao, noi } = useHoanTac();
@@ -94,6 +159,7 @@ export default function ChoDuyet() {
     return (
       <Man tieuLon="Chờ duyệt" lui={{ chu: "Hôm nay", ve: "/hom-nay" }} tai={tai} vongTai noi={noi}>
         {chip}
+        {khongCon}
         {/* thiết kế bm-viec-duyet/16: «Duyệt hết rồi!» + câu, nút than chì «＋ Thêm việc cho …», liên kết «Về Trang chủ» */}
         <CanhGiua lv="xong" tieu="Duyệt hết rồi!" loi="Không còn việc nào chờ Ba Mẹ. Con nộp việc mới, Grow sẽ báo ngay.">
           <Nut chu={chon !== "ca" && tenCon.get(chon) ? `Thêm việc cho ${tenCon.get(chon)}` : "Thêm việc cho con"} ic="cong" rong
@@ -105,19 +171,20 @@ export default function ChoDuyet() {
     );
   }
   return (
-    <Man tieuLon="Chờ duyệt" lui={{ chu: "Hôm nay", ve: "/hom-nay" }} tai={tai} vongTai noi={noi}>
+    <Man tieuLon="Chờ duyệt" lui={{ chu: "Hôm nay", ve: "/hom-nay" }} tai={tai} vongTai noi={noi} cuonToi={cuonToi}>
       <Chu kieu="dam" co={14} mau={M.chu3} style={{ marginHorizontal: 4, marginTop: -6 }}>
         {`${tong} việc cần Ba Mẹ${cuNhat ? ` · cũ nhất từ ${gioPhut(cuNhat)}` : ""}`}
       </Chu>
       {chip}
+      {khongCon}
       <BaoLoi loi={loiLam} />
 
       {yc.length ? (
         <>
           <TieuMuc chu={`Con xin · ${yc.length}`} />
-          <The>{yc.map((y, k) => <TheXin key={y.id} y={y} may={tenMay(y)} lam={(fn) => lam(fn)} dang={dangChay} bo={k > 0} sau={sau} truc
+          {khungThe("xin", <The>{yc.map((y, k) => boNoi("xin", y.id, <TheXin key={y.id} y={y} may={tenMay(y)} lam={(fn) => lam(fn)} dang={dangChay} bo={k > 0} sau={sau} truc
             sao={d!.con.some((c) => c.id === y.child_id) ? saoTu(d!.con.find((c) => c.id === y.child_id)) : null}
-            phu={chon === "ca" ? y.ten_con : undefined} />)}</The>
+            phu={chon === "ca" ? y.ten_con : undefined} />))}</The>)}
         </>
       ) : null}
 
@@ -133,25 +200,25 @@ export default function ChoDuyet() {
       {nv.length ? (
         <>
           <TieuMuc chu={`Con đã nộp · ${nv.length}`} />
-          <The>
+          {khungThe("nop", <The>
             {nv.map((x, k) => {
               const [ic, mau] = hinhNv(x);
               const loai = x.so_ghi_am ? "ghi âm" : x.so_anh ? `${x.so_anh} ảnh` : "bấm «Xong»";
-              return <HangViec key={x.id} dau={k === 0} ic={ic} mau={mau} tieu={x.ten} phu={`${x.ten_con} · ${loai} · ${gioPhut(x.nop_luc)}`}
-                phai={<SaoVien n={x.sao ?? x.diem} dau nho />} bam={() => router.push(`/duyet/${x.id}` as never)} nhanDoc={`Xem bằng chứng ${x.ten}`} />;
+              return boNoi("nop", x.id, <HangViec key={x.id} dau={k === 0} ic={ic} mau={mau} tieu={x.ten} phu={`${x.ten_con} · ${loai} · ${gioPhut(x.nop_luc)}`}
+                phai={<SaoVien n={x.sao ?? x.diem} dau nho />} bam={() => router.push(`/duyet/${x.id}` as never)} nhanDoc={`Xem bằng chứng ${x.ten}`} />);
             })}
             {nv.length > 1 ? <View style={{ marginTop: 8 }}><Nut chu={`Duyệt cả ${nv.length} · +${saoCa} sao`} ic="tick" rong dangChay={dangChay} bam={duyetCa} /></View> : null}
-          </The>
+          </The>)}
         </>
       ) : null}
 
       {qua.length ? (
         <>
           <TieuMuc chu={`Quà chờ trao · ${qua.length}`} />
-          <The>{qua.map((x, k) => (
+          {khungThe("qua", <The>{qua.map((x, k) => boNoi("qua", x.id,
             <HangViec key={x.id} dau={k === 0} ic="qua" mau="cam" tieu={x.ten} phu={`${x.ten_con} · đang giữ ${x.diem} sao · ${truoc(x.created_at)}`}
               phai={<Nut chu="Trao quà" nho bam={() => setTrao(x)} nhanDoc={`Trao ${x.ten} cho ${x.ten_con}`} />} />
-          ))}</The>
+          ))}</The>)}
         </>
       ) : null}
 

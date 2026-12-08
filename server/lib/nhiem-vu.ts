@@ -353,7 +353,7 @@ export async function nop(con: string, subId: string, b: { anh?: AnhNop[]; ghiCh
     await t(`update submissions set trang_thai = 'cho_duyet', nop_luc = $3, ghi_chu = coalesce(nullif($2, ''), ghi_chu), nghi_trung = nghi_trung or $4,
              loi_nhan = null, diem_nop = $5 where id = $1`,
       [s.id, ghiChu, now, trung, nv.diem]);
-    await ghiSuKien(fam, "nop_nhiem_vu", { ten: nv.ten, nghi_trung: trung }, { con }, t);
+    await ghiSuKien(fam, "nop_nhiem_vu", { luot: s.id, ten: nv.ten, nghi_trung: trung }, { con }, t);   // #1054: `luot` ⇒ thông báo mở đúng bài nộp
     if (trung) await canhBao(fam, "bang_chung_trung", "chu_y", `Ảnh nộp cho «${nv.ten}» giống ảnh con đã nộp trước đây`, { con, chiTiet: { submission: s.id } }, t);
     return { dong: null, fam, tuDuyet: nv.tu_duyet, trung };
   });

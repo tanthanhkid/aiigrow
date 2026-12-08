@@ -15,6 +15,7 @@ import { cachBao, cauLapLai, HangViec, hinhNv, SaoVien, tenGoi, TieuMuc, type Lu
 import { KHOA_NV_TAB, napNvTab, viecCuaCon } from "@/lib/nv-tab";
 import { OLomIcon } from "@/lib/ui-viec";
 import { HangChonBe } from "@/lib/ui-chung";
+import { useBeDangChon } from "@/lib/be-dang-chon";
 import { BangTraoQua } from "@/lib/trao-qua";
 import { MucPhatQua } from "@/lib/phat-qua";
 import { icQua, tenVoucher } from "@/lib/s3";
@@ -35,7 +36,6 @@ const phuLuot = (x: LuotChoMoi, traNo = 0) => {
 
 export default function TabNhiemVu() {
   const { d, loi, matMang, tai } = useTai(napNvTab, KHOA_NV_TAB);
-  const [chon, setChon] = useState<string | null>(null);
   // #970: tab Việc & quà là chỗ chính của quà — Ví sao / Cài đặt / Hồ sơ dẫn về đây kèm ?con= ⇒ bé đó thắng lựa chọn chip cũ (như tab Báo cáo)
   // #1048: ?moi=<id,…> = việc vừa thêm (Giao việc / Thêm việc riêng › xemViecCuaCon) ⇒ đứng đầu «Việc mỗi ngày», ghi «Vừa thêm», cuộn tới
   const { con: conVao, moi: moiThat } = useLocalSearchParams<{ con?: string; moi?: string }>();
@@ -49,14 +49,14 @@ export default function TabNhiemVu() {
   const moi = useMemo(() => new Set((moiVao ?? "").split(",").filter(Boolean)), [moiVao]);
   const [cuonToi, setCuonToi] = useState<{ y: number } | null>(null);
   const daCuon = useRef<string | undefined>(undefined);
-  const [vaoCu, setVaoCu] = useState(conVao);
-  if (conVao !== vaoCu) { setVaoCu(conVao); setChon(conVao ?? null); }
+  // #1054: bé đang chọn dùng chung ba tab, nhớ qua tải lại (?con= vừa đổi thắng lựa chọn cũ)
+  const [chon, datChon] = useBeDangChon(d?.g.con, conVao);
   const [trao, setTrao] = useState<PhieuCho | null>(null);
   const { bao, noi } = useHoanTac();
   // #947: kéo để tải lại ⇒ phần Quà (tự tải riêng) tải lại theo
   const [lanTai, setLanTai] = useState(0);
   const taiMan = async () => { setLanTai((x) => x + 1); await tai(); };
-  const c = d ? d.g.con.find((x) => x.id === (chon ?? conVao)) ?? d.g.con[0] : undefined;
+  const c = d ? d.g.con.find((x) => x.id === chon) ?? d.g.con[0] : undefined;
   const cua = useMemo(() => {
     if (!d || !c) return null;
     const ds = viecCuaCon(d.nv, c.id);
@@ -97,7 +97,7 @@ export default function TabNhiemVu() {
         </View>
       ) : undefined}>
       {/* #492: hàng chọn bé dùng chung (ảnh tròn chữ cái + chip sao); bỏ thẻ navy ví sao — nợ chỉ còn một dòng nhỏ trên khối chờ duyệt */}
-      {d.g.con.length > 1 ? <HangChonBe ds={d.g.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={c.id} doi={(x) => { if (!x) return; setChon(x.id); if (conVao) router.setParams({ con: x.id }); }} so={soCho}
+      {d.g.con.length > 1 ? <HangChonBe ds={d.g.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={c.id} doi={(x) => { if (!x) return; datChon(x.id);   /* ?con= theo bé đang hiện: lib/be-dang-chon */ }} so={soCho}
         bamSao={(x) => router.push(`/vi/${x.id}` as never)} /> : null}
       {k === "am" && cua.cho.length ? (
         <Chu kieu="dam" co={13.5} mau={M.chu2} style={{ marginHorizontal: 4 }}>
