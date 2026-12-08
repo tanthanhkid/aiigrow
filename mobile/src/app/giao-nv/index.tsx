@@ -104,7 +104,8 @@ function GiaoCho({ c, dsCon, tatCaCon, doiCon, veLai }: { c: GiaDinh["con"][numb
       </>}>
       {dsCon ? <DaiCon ds={dsCon} chon={c.id} doi={(x) => doiCon(x.id)} /> : null}
       {/* #1048: màn Giao việc có lối xem việc bé đang có (trước chỉ có ở tab Việc & quà) */}
-      {soViec ? (
+      {/* mở từ danh sách bước (?ve=1) ⇒ không có dòng này: «Xem ›» sẽ đóng danh sách bước */}
+      {soViec && !veLai ? (
         <The>
           <HangViec dau trai={<OLomIcon ic="lich" />} tieu={`${c.ten} đang có ${soViec} việc`} phu="Việc mỗi ngày · ở Việc & quà"
             phai={<Chu kieu="rat" co={14} mau={M.lienKet}>Xem ›</Chu>} nhanDoc={`Xem ${soViec} việc của ${c.ten}`} bam={() => xemViecCuaCon(c.id)} />

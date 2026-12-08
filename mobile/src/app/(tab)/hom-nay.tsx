@@ -260,7 +260,7 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
             <OSo vong={daChoiPhut + s.phutChoiDuoc > 0 ? daChoiPhut / (daChoiPhut + s.phutChoiDuoc) : 0} mau={HERO.phu} ic="dongho" so={`${daChoiPhut} phút`} nhan="Đã chơi"
               bam={() => router.push("/bao-cao" as never)} />
             {/* #1048: ô việc bấm được ⇒ nói rõ «Xem ›», mở danh sách việc của ĐÚNG bé đang xem */}
-            <OSo vong={yViec ? xViec / yViec : 0} mau="#5cb98f" ic="tick" so={yViec ? `${xViec}/${yViec} việc` : `${xViec} việc`} nhan="Đã làm · Xem ›" nhanDoc={`Đã làm, xem việc của ${c.ten}`} bam={() => xemViecCuaCon(conId)} />
+            <OSo vong={yViec ? xViec / yViec : 0} mau="#5cb98f" ic="tick" so={yViec ? `${xViec}/${yViec} việc` : `${xViec} việc`} nhan="Đã làm · Xem ›" nhanDoc={`Đã làm, xem việc của ${c.ten}`} bam={() => xemViecCuaCon(conId, [], true)} />
           </View>
         ) : null}
         {/* hai nút: vàng (Khoá mọi máy / Mở khoá ngay) + sáng (Giao việc / Đổi giờ) — #1048: một tên «việc» như màn Giao việc, tab Việc & quà */}
@@ -335,7 +335,7 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
       {/* 4. vừa làm xong */}
       {xong.length ? (
         <>
-          <TieuMuc chu={`${c.ten} vừa làm xong`} so={xong.length} phai={{ chu: "Việc & quà ›", bam: () => router.push("/diem-qua" as never) }} />
+          <TieuMuc chu={`${c.ten} vừa làm xong`} so={xong.length} phai={{ chu: "Việc & quà ›", bam: () => xemViecCuaCon(conId, [], true) }} />
           <The>
             {xong.slice(0, 3).map((x, k) => (
               <HangViec key={x.id} dau={k === 0} ic={x.ic} mau="xanh" tieu={x.ten} phu={x.phu} phai={<SaoVien n={x.sao} nho />} bam={() => router.push(x.den as never)}

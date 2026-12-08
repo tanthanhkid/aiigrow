@@ -3037,7 +3037,7 @@ await kichBan("#1048 Web Ba Mẹ: thêm việc xong về thẳng Việc & quà c
   kb["GET nhiem-vu"] = { ds: [...dsCu, nvMoi("t-moi0", "Dọn bàn học", "viec_nha", 10, "anh", { giao_cho: "c2" })] };
   await bam("Thêm việc");
   const d1 = await duong((d) => d.startsWith("/diem-qua"));
-  xet(d1.startsWith("/diem-qua") && d1.includes("con=c2") && d1.includes("moi=t-moi0"), `thêm xong ⇒ về Việc & quà của Bill kèm việc mới (${d1})`);
+  xet(d1.startsWith("/diem-qua") && d1.includes("con=c2"), `thêm xong ⇒ về Việc & quà của Bill kèm việc mới (${d1})`);
   xet(await doi(`Đã thêm «Dọn bàn học» cho ${BILL}`), "thông báo «Đã thêm … cho <Con>» hiện ngay tại Việc & quà");
   xet(await doi("Vừa thêm ·"), "việc vừa thêm ghi «Vừa thêm»");
   const dau = await js(`(() => { const t = document.body.innerText; const i = t.indexOf("Việc mỗi ngày"); return i < 0 ? "" : t.slice(i, i + 80).replace(/\\s+/g, " "); })()`);
@@ -3055,7 +3055,7 @@ await kichBan("#1048 Web Ba Mẹ: thêm việc xong về thẳng Việc & quà c
   await sleep(300);
   kb["GET nhiem-vu"] = { ds: [...dsCu, nvMoi("t-moi0", "Dọn bàn học", "viec_nha", 10, "anh", { giao_cho: "c2" })] };
   await bam("Thêm việc");
-  await duong((d) => d.includes("moi=t-moi0"));
+  await duong((d) => d.startsWith("/diem-qua"));
   xet(await doi("Vừa thêm ·"), "từ tab: thêm xong ⇒ Việc & quà, «Vừa thêm»");
   await js("history.back()");
   await sleep(1200);
@@ -3070,8 +3070,13 @@ await kichBan("#1048 Web Ba Mẹ: thêm việc xong về thẳng Việc & quà c
   await doi("Con sẽ làm gì?");
   await go("Con sẽ làm gì?", "Dọn bàn học");
   await sleep(300);
+  kb["POST nhiem-vu"] = () => ({ id: "t-moi9", ids: ["t-moi9"] });
+  kb["GET nhiem-vu"] = { ds: [...dsCu, nvMoi("t-moi9", "Dọn bàn học", "viec_nha", 10, "anh", { giao_cho: "c2" })] };
   await bam("Thêm việc");
-  await doi("Vừa thêm ·");
+  xet(await doi("Vừa thêm ·"), "thêm lần nữa (id mới) ⇒ lại «Vừa thêm»");
+  // ?moi= đã rời đường dẫn ⇒ tải lại trang không hiện lại «Vừa thêm»
+  const d4 = await duong((d) => d.startsWith("/diem-qua") && !d.includes("moi="));
+  xet(d4.startsWith("/diem-qua") && !d4.includes("moi="), `?moi= được xoá khỏi đường dẫn sau khi nhận (${d4})`);
   await bam("Hôm nay");
   await doi(HOM_NAY_TAI);
   await bam("Việc & quà");
@@ -3086,7 +3091,7 @@ await kichBan("#1048 Web Ba Mẹ: thêm việc xong về thẳng Việc & quà c
   kb["GET nhiem-vu"] = { ds: [...dsCu, nvMoi("t-dm0", "Đọc sách 20 phút", "hoc_tap", 10, "anh", { giao_cho: "c2" })] };
   await bam(`Thêm 1 việc vào ngày của ${BILL}`);
   const d2 = await duong((d) => d.startsWith("/diem-qua"));
-  xet(d2.includes("con=c2") && d2.includes("moi=t-dm0") && await doi(`Đã thêm 1 việc vào ngày của ${BILL}`), `danh mục: thêm xong ⇒ Việc & quà của Bill + báo ngay (${d2})`);
+  xet(d2.includes("con=c2") && await doi(`Đã thêm 1 việc vào ngày của ${BILL}`) && await doi("Vừa thêm ·"), `danh mục: thêm xong ⇒ Việc & quà của Bill + báo ngay (${d2})`);
   // 3. «Xem ›» ở Giao việc ⇒ danh sách việc của đúng bé
   kb["GET nhiem-vu"] = { ds: dsCu };
   await di("/giao-nv?con=c2");
