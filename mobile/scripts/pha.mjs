@@ -3121,32 +3121,33 @@ await kichBan("#1054 Web Ba Mẹ: bấm thông báo mở đúng lời xin ở Ch
   xet(noi.includes("YouTube"), `id lần xin cũ (đã gộp) vẫn làm nổi dòng YouTube (${noi.slice(0, 60)})`);
   // 3. Báo cáo: chọn Bill › tải lại ⇒ vẫn Bill; sang Việc & quà / App & web (không ?con=) ⇒ cũng Bill
   kb["GET cho-duyet"] = coBan["GET cho-duyet"];
-  const dangChon = () => js(`[...document.querySelectorAll('[role="tab"][aria-selected="true"]')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.getAttribute("aria-label") ?? "").join("|")`);
-  const choChon = async (ten) => { let v = ""; for (let t = 0; t < 8000; t += 250) { v = String(await dangChon() ?? ""); if (v.split("|").some((x) => x.includes(ten))) return v; await sleep(250); } return v; };
+  kb["GET con/c2/bao-cao"] = { ...coBan["GET con/c1/bao-cao"], ten: BILL };
+  const BC_KEN = "Giờ chơi của Bảo Anh", BC_BILL = `Giờ chơi của ${BILL}`;
+  const chiCo = async (co, khong) => (await doi(co)) && !(await chu()).includes(khong);
   await di("/bao-cao");
-  xet((await choChon("Bảo Anh")).includes("Bảo Anh"), "Báo cáo mở lần đầu ⇒ bé đầu");
+  xet(await chiCo(BC_KEN, BC_BILL), "Báo cáo mở lần đầu ⇒ bé đầu");
   await bamChon(`[role="tab"][aria-label^="${BILL}"]`);
-  xet((await choChon(BILL)).includes(BILL), "chọn Bill");
+  xet(await chiCo(BC_BILL, BC_KEN), "Báo cáo chọn Bill");
   await js("location.reload()");
   await sleep(1500);
-  xet((await choChon(BILL)).includes(BILL), "tải lại Báo cáo ⇒ vẫn Bill");
+  xet(await chiCo(BC_BILL, BC_KEN), "tải lại Báo cáo ⇒ vẫn Bill");
   await goi("Page.navigate", { url: `${GOC}/diem-qua` });
-  xet((await choChon(BILL)).includes(BILL), "Việc & quà (mở lại tab) ⇒ Bill");
+  xet(await chiCo(`Quà của ${BILL}`, "Quà của Bảo Anh"), "Việc & quà (mở lại tab) ⇒ Bill");
   await goi("Page.navigate", { url: `${GOC}/chan` });
-  xet((await choChon(BILL)).includes(BILL), "App & web (mở lại tab) ⇒ Bill");
-  // 4. Việc & quà mở từ màn của Ken (?con=c1) ⇒ Ken thắng; chọn Bill › tải lại ⇒ Bill (đường dẫn theo chip)
+  xet(await chiCo(`Danh sách của ${BILL}`, "Danh sách của Nguyễn"), "App & web (mở lại tab) ⇒ Bill");
+  // 4. Việc & quà mở từ màn của Ken (?con=c1) ⇒ Ken thắng; chọn Bill › tải lại ⇒ Bill (đường dẫn theo bé đang hiện)
   await goi("Page.navigate", { url: `${GOC}/diem-qua?con=c1` });
-  xet((await choChon("Bảo Anh")).includes("Bảo Anh"), "?con=c1 ⇒ Ken");
+  xet(await chiCo("Quà của Bảo Anh", `Quà của ${BILL}`), "?con=c1 ⇒ Ken");
   await bamChon(`[role="tab"][aria-label^="${BILL}"]`);
-  xet((await choChon(BILL)).includes(BILL), "Việc & quà chọn Bill");
+  xet(await chiCo(`Quà của ${BILL}`, "Quà của Bảo Anh"), "Việc & quà chọn Bill");
   await sleep(500);
   await js("location.reload()");
   await sleep(1500);
-  xet((await choChon(BILL)).includes(BILL), `tải lại Việc & quà (${await js("location.search")}) ⇒ vẫn Bill`);
+  xet(await chiCo(`Quà của ${BILL}`, "Quà của Bảo Anh"), `tải lại Việc & quà (${await js("location.search")}) ⇒ vẫn Bill`);
   // 5. bé đã lưu không còn trong nhà (đã xoá) ⇒ về bé đầu
   await js(`localStorage.setItem("aiigrow.be-dang-chon", "c-da-xoa")`);
   await goi("Page.navigate", { url: `${GOC}/bao-cao` });
-  xet((await choChon("Bảo Anh")).includes("Bảo Anh"), "bé đã lưu bị xoá ⇒ bé đầu");
+  xet(await chiCo(BC_KEN, BC_BILL), "bé đã lưu bị xoá ⇒ bé đầu");
   await js(`localStorage.removeItem("aiigrow.be-dang-chon")`);
 });
 
