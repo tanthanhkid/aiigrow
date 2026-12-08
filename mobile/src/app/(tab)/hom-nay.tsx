@@ -28,6 +28,7 @@ import {
 } from "@/lib/hang-ngay";
 import { tenMayXin, TheXin } from "@/lib/hom-nay-xin";
 import { mayCuaCon } from "@/lib/may-nhieu-con";
+import { xemViecCuaCon } from "@/lib/nv-tab";
 import { NhacRutLai } from "@/lib/rut-lai";
 import { mayCanDeY } from "@/lib/trang-thai-may";
 import { cauNo, saoTu, VienSao } from "@/lib/so-sao";
@@ -258,10 +259,11 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
           <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
             <OSo vong={daChoiPhut + s.phutChoiDuoc > 0 ? daChoiPhut / (daChoiPhut + s.phutChoiDuoc) : 0} mau={HERO.phu} ic="dongho" so={`${daChoiPhut} phút`} nhan="Đã chơi"
               bam={() => router.push("/bao-cao" as never)} />
-            <OSo vong={yViec ? xViec / yViec : 0} mau="#5cb98f" ic="tick" so={yViec ? `${xViec}/${yViec} việc` : `${xViec} việc`} nhan="Đã làm" bam={() => router.push("/diem-qua" as never)} />
+            {/* #1048: ô việc bấm được ⇒ nói rõ «Xem ›», mở danh sách việc của ĐÚNG bé đang xem */}
+            <OSo vong={yViec ? xViec / yViec : 0} mau="#5cb98f" ic="tick" so={yViec ? `${xViec}/${yViec} việc` : `${xViec} việc`} nhan="Đã làm · Xem" mui nhanDoc={`Đã làm, xem việc của ${c.ten}`} bam={() => xemViecCuaCon(conId, [], true)} />
           </View>
         ) : null}
-        {/* hai nút: vàng (Khoá mọi máy / Mở khoá ngay) + sáng (Thêm nhiệm vụ / Đổi giờ) */}
+        {/* hai nút: vàng (Khoá mọi máy / Mở khoá ngay) + sáng (Giao việc / Đổi giờ) — #1048: một tên «việc» như màn Giao việc, tab Việc & quà */}
         <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
           <View style={{ flex: 1 }}>
             {khoa ? <Nut chu="Mở khoá ngay" ic="mo_khoa" ic3d nho sat rong motDong loai="vang" toi dangChay={dangChay} bam={() => lam(async () => { await moLaiMay(conId, c.ten, bao, tai); tai(); })} />
@@ -269,7 +271,7 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
           </View>
           <View style={{ flex: 1 }}>
             {khoa ? <Nut chu="Đổi giờ" ic="dongho" ic3d nho sat rong motDong loai="nho" bam={() => setBang("khoa")} />
-              : <Nut chu="Thêm nhiệm vụ" ic="cong" nho sat rong motDong loai="nho" bam={() => router.push(`/giao-nv?con=${conId}` as never)} />}
+              : <Nut chu="Giao việc" ic="cong" nho sat rong motDong loai="nho" bam={() => router.push(`/giao-nv?con=${conId}` as never)} />}
           </View>
         </View>
         <BaoLoi loi={loi ?? ct.loi ?? qy.loi} />
@@ -333,7 +335,7 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
       {/* 4. vừa làm xong */}
       {xong.length ? (
         <>
-          <TieuMuc chu={`${c.ten} vừa làm xong`} so={xong.length} phai={{ chu: "Việc & quà ›", bam: () => router.push("/diem-qua" as never) }} />
+          <TieuMuc chu={`${c.ten} vừa làm xong`} so={xong.length} phai={{ chu: "Việc & quà ›", bam: () => xemViecCuaCon(conId, [], true) }} />
           <The>
             {xong.slice(0, 3).map((x, k) => (
               <HangViec key={x.id} dau={k === 0} ic={x.ic} mau="xanh" tieu={x.ten} phu={x.phu} phai={<SaoVien n={x.sao} nho />} bam={() => router.push(x.den as never)}
@@ -355,10 +357,11 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
 });
 
 /** Ô số trên thẻ navy (Bàn bm2-trang-chu v44 `.o`: cao 52, vòng tiến độ 34 + icon, số 16 đậm + nhãn 11,5). `vong` 0..1. */
-function OSo({ vong, mau, ic, so, nhan, bam }: { vong: number; mau: string; ic: TenIcon; so: string; nhan: string; bam: () => void }) {
+function OSo({ vong, mau, ic, so, nhan, nhanDoc, mui, bam }: { vong: number; mau: string; ic: TenIcon; so: string; nhan: string; /** nhãn đọc màn hình */ nhanDoc?: string;
+  /** «›» cuối ô, không co (nhãn dài ở 320px có cắt «…» thì mũi tên vẫn còn) */ mui?: boolean; bam: () => void }) {
   const C = 2 * Math.PI * 15, t = Math.max(0, Math.min(1, vong));
   return (
-    <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={`${so}, ${nhan}`}
+    <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={`${so}, ${nhanDoc ?? nhan}`}
       style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 9, minHeight: 52, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 16,
         backgroundColor: "rgba(255,255,255,0.08)", boxShadow: "inset 0px 0px 0px 1px rgba(244,199,106,0.22)" }}>
       <View style={{ width: 34, height: 34, alignItems: "center", justifyContent: "center" }}>
@@ -372,6 +375,7 @@ function OSo({ vong, mau, ic, so, nhan, bam }: { vong: number; mau: string; ic: 
         <Chu kieu="tieu7" co={16} so dong={1} mau={HERO.chu}>{so}</Chu>
         <Chu kieu="dam" co={11.5} dong={1} mau={HERO.chu} style={{ opacity: 0.8 }}>{nhan}</Chu>
       </View>
+      {mui ? <Chu kieu="rat" co={16} mau={HERO.chu} style={{ flexShrink: 0 }}>›</Chu> : null}
     </Pressable>
   );
 }

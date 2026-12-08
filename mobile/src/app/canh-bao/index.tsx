@@ -70,9 +70,9 @@ export default function DsCanhBao() {
           <Chu co={13.5} mau={M.chu2} style={{ marginHorizontal: 4 }}>{`${ten(conNl)} xin Ba Mẹ nhiều lần tuần này.`}</Chu>
           {boQua.includes("giao") ? null : (
             <The dem style={{ gap: 8 }}>
-              <Chu kieu="rat">{`Giao thêm nhiệm vụ cho ${ten(conNl)}`}</Chu>
+              <Chu kieu="rat">{`Giao thêm việc cho ${ten(conNl)}`}</Chu>
               <Chu co={13.5} mau={M.chu3}>Con tự kiếm sao để chơi và trả nợ — bớt phải xin Ba Mẹ cho vay. 1 sao = 1 phút chơi.</Chu>
-              {d.xem ? null : <HaiNut><Nut chu="Giao nhiệm vụ" nho bam={() => router.push(`/giao-nv?con=${conNl}` as never)} />
+              {d.xem ? null : <HaiNut><Nut chu="Giao việc" nho bam={() => router.push(`/giao-nv?con=${conNl}` as never)} />
                 <Nut chu="Bỏ qua" nho loai="vien" bam={() => setBoQua((x) => [...x, "giao"])} /></HaiNut>}
             </The>
           )}

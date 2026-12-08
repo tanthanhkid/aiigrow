@@ -4,8 +4,8 @@
 // Người trông giúp (dữ liệu cũ): duyệt + trao quà được; giao / sửa việc ẩn.
 // 15/11 (#263/#266, them-e91jg28j): viên sao dưới từng con (âm = viên cảnh báo); đang nợ ⇒ thẻ cảnh báo «<Con> đang nợ Ba Mẹ 20 sao · −20 sao ·
 // Duyệt 2 việc chờ là hết nợ ›», việc chờ duyệt ghi «trả nợ 10 sao». 1 sao = 1 phút chơi (bỏ «đổi ra phút»).
-import { useMemo, useState } from "react";
-import { router, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Pressable, View } from "react-native";
 import { KHOI } from "@/lib/clay";
 import {
@@ -37,7 +37,18 @@ export default function TabNhiemVu() {
   const { d, loi, matMang, tai } = useTai(napNvTab, KHOA_NV_TAB);
   const [chon, setChon] = useState<string | null>(null);
   // #970: tab Việc & quà là chỗ chính của quà — Ví sao / Cài đặt / Hồ sơ dẫn về đây kèm ?con= ⇒ bé đó thắng lựa chọn chip cũ (như tab Báo cáo)
-  const { con: conVao } = useLocalSearchParams<{ con?: string }>();
+  // #1048: ?moi=<id,…> = việc vừa thêm (Giao việc / Thêm việc riêng › xemViecCuaCon) ⇒ đứng đầu «Việc mỗi ngày», ghi «Vừa thêm», cuộn tới
+  const { con: conVao, moi: moiThat } = useLocalSearchParams<{ con?: string; moi?: string }>();
+  // «Vừa thêm» chỉ cho lượt xem ngay sau khi thêm: nhận ?moi= vào state rồi xoá khỏi đường dẫn (tải lại trang / mở lại từ lịch sử không hiện lại),
+  // rời tab thì thôi; đổi bé vẫn giữ (một việc áp cho nhiều bé ⇒ mỗi bé thấy việc của mình đứng đầu)
+  const [moiVao, setMoiVao] = useState<string | undefined>(undefined);
+  const [moiDaNhan, setMoiDaNhan] = useState<string | undefined>(undefined);   // ?moi= còn sót trên route (setParams trượt) không dựng lại «Vừa thêm»
+  if (moiThat && moiThat !== moiDaNhan) { setMoiDaNhan(moiThat); setMoiVao(moiThat); }
+  useEffect(() => { if (moiThat) router.setParams({ moi: undefined }); }, [moiThat]);
+  useFocusEffect(useCallback(() => () => setMoiVao(undefined), []));
+  const moi = useMemo(() => new Set((moiVao ?? "").split(",").filter(Boolean)), [moiVao]);
+  const [cuonToi, setCuonToi] = useState<{ y: number } | null>(null);
+  const daCuon = useRef<string | undefined>(undefined);
   const [vaoCu, setVaoCu] = useState(conVao);
   if (conVao !== vaoCu) { setVaoCu(conVao); setChon(conVao ?? null); }
   const [trao, setTrao] = useState<PhieuCho | null>(null);
@@ -48,13 +59,14 @@ export default function TabNhiemVu() {
   const c = d ? d.g.con.find((x) => x.id === (chon ?? conVao)) ?? d.g.con[0] : undefined;
   const cua = useMemo(() => {
     if (!d || !c) return null;
-    const viec = viecCuaCon(d.nv, c.id);
+    const ds = viecCuaCon(d.nv, c.id);
+    const viec = moi.size ? [...ds.filter((x) => moi.has(x.id)), ...ds.filter((x) => !moi.has(x.id))] : ds;
     return {
       viec,
       cho: d.cd.nhiemVu.filter((x) => x.child_id === c.id),
       phieu: (d.cd.phieu ?? []).filter((x) => x.child_id === c.id),
     };
-  }, [d, c]);
+  }, [d, c, moi]);
   if (!d) return <Man tieuLon="Việc & quà"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   if (!c || !cua) {
     return (
@@ -76,7 +88,7 @@ export default function TabNhiemVu() {
   const anVi = trong && ss.no <= 0;
   const ten = tenGoi(c.ten);
   return (
-    <Man tieuLon="Việc & quà" tai={taiMan} vongTai noi={noi}
+    <Man tieuLon="Việc & quà" tai={taiMan} vongTai noi={noi} cuonToi={cuonToi}
       phaiTieu={baMe && !anVi ? (
         // thiết kế .them (them-e91jg28j@v13): hai viên sáng 44 — «✅ + Việc» (→ Giao việc) · «🎁 + Quà» (→ Thêm quà), icon 3D 22, chữ 14/800 ngọc
         <View style={{ flexDirection: "row", gap: 8 }}>
@@ -127,18 +139,23 @@ export default function TabNhiemVu() {
       ) : null}
 
       {cua.viec.length ? (
-        <>
+        // #1048: vừa thêm việc ⇒ cuộn tới khối này một lần cho mỗi lượt thêm (y tính trong nội dung cuộn — View là con trực tiếp của Man)
+        <View style={{ gap: 12 }} onLayout={moiVao && cua.viec.some((x) => moi.has(x.id)) ? (e) => {
+          if (daCuon.current === `${moiVao}|${c.id}`) return;
+          daCuon.current = `${moiVao}|${c.id}`;
+          setCuonToi({ y: e.nativeEvent.layout.y });
+        } : undefined}>
           <TieuMuc ic="lich" chu={`Việc mỗi ngày · ${cua.viec.length} việc`} />
           <The>
             {cua.viec.map((x, i) => {
               const [ic, mau] = hinhNv(x);
               const tu = x.bang_chung === "tu_dong";
-              return <HangViec key={x.id} dau={i === 0} ic={ic} mau={mau} tieu={x.ten}
-                phu={tu ? "Tự chấm · không cần duyệt" : `${cauLapLai(x.lap_lai)} · ${cachBao(x.bang_chung)}${x.tu_duyet ? " · tự cộng sao" : ""}`}
+              const phu = tu ? "Tự chấm · không cần duyệt" : `${cauLapLai(x.lap_lai)} · ${cachBao(x.bang_chung)}${x.tu_duyet ? " · tự cộng sao" : ""}`;
+              return <HangViec key={x.id} dau={i === 0} ic={ic} mau={mau} tieu={x.ten} phu={moi.has(x.id) ? `Vừa thêm · ${phu}` : phu}
                 phai={<SaoVien n={x.diem} nho />} bam={baMe ? () => router.push(`/giao-nv/sua?id=${x.id}` as never) : undefined} />;
             })}
           </The>
-        </>
+        </View>
       ) : (
         <ViecTrong con={c.id} ten={ten} baMe={baMe} />
       )}

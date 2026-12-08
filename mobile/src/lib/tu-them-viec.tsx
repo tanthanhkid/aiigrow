@@ -37,7 +37,7 @@ const LAP: { gia: string; chu: string }[] = [{ gia: "hang_ngay", chu: "Mỗi ng�
 const Nhan = ({ chu }: { chu: string }) => <MucTieu chu={chu} />;
 
 export function FormTuThem({ dsCon, con, mucSan, xong, nhanNut = "Thêm vào mục đã chọn", veDay }: { dsCon: GiaDinh["con"]; con?: string; mucSan?: string;
-  /** đã tạo việc: tên việc + tên các con được giao */ xong: (ten: string, tenCon: string) => void; nhanNut?: string;
+  /** đã tạo việc: tên việc + tên các con được giao + id việc mới (cùng thứ tự `giao`) + id các con */ xong: (ten: string, tenCon: string, ids: string[], giao: string[]) => void; nhanNut?: string;
   /** #996: màn riêng (giao-nv/tu-dat) ⇒ khối lỗi + nút đưa ra `day` của Man (dính đáy như các màn khác); không có ⇒ nút nằm cuối form (bảng trượt) */
   veDay?: (day: ReactNode, than: ReactNode) => ReactElement }) {
   const [ten, setTen] = useState("");
@@ -63,16 +63,17 @@ export function FormTuThem({ dsCon, con, mucSan, xong, nhanNut = "Thêm vào m�
     if (dangGui.current || daLuu) return;
     dangGui.current = true;
     return lam(async () => {
+      let ids: string[] = [];
       try {
-        await bm.goi("nhiem-vu", { ten: ten.trim(), hinh, diem: saoDung, nhom: NHOM[muc], bo: mucKhac ? `khac:${tenMucGon}` : muc, bang_chung: nop, lap_lai: lap, toi_da_ngay: 1, tu_duyet: false, giao_cho: giao,
-          ...(chapNhanTrung ? { chap_nhan_trung: true } : {}) });
+        ids = (await bm.goi<{ ids?: string[] }>("nhiem-vu", { ten: ten.trim(), hinh, diem: saoDung, nhom: NHOM[muc], bo: mucKhac ? `khac:${tenMucGon}` : muc, bang_chung: nop, lap_lai: lap, toi_da_ngay: 1, tu_duyet: false, giao_cho: giao,
+          ...(chapNhanTrung ? { chap_nhan_trung: true } : {}) })).ids ?? [];
       } catch (e) {
         if (e instanceof LoiApi && e.ma === "trung_ten") { setTrung(e.message); return; }
         throw e;
       }
       setTrung(null);
       setDaLuu(true);
-      xong(ten.trim(), dsCon.filter((c) => giao.includes(c.id)).map((c) => c.ten).join(", "));
+      xong(ten.trim(), dsCon.filter((c) => giao.includes(c.id)).map((c) => c.ten).join(", "), ids, giao);
     }).finally(() => { dangGui.current = false; });
   };
   const day = (
