@@ -42,7 +42,7 @@ function kiemQua(b: Record<string, unknown>) {
   if (!ten) throw new LoiNghiepVu("thieu_ten", "Đặt tên phần thưởng");
   const loai = (LOAI_QUA as readonly string[]).includes(String(b.loai)) ? String(b.loai) : "qua";
   const diem = Math.round(Number(b.diem));
-  if (!Number.isInteger(diem) || diem < 1 || diem > 100_000) throw new LoiNghiepVu("diem_sai", "Giá điểm là số nguyên từ 1");
+  if (!Number.isInteger(diem) || diem < 1 || diem > 100_000) throw new LoiNghiepVu("diem_sai", "Số sao của quà từ 1 đến 100.000 (không nhận số âm, số 0)");   // #1056
   const menh = loai === "voucher" ? Math.round(Number(b.menh_gia)) : null;
   if (loai === "voucher" && !(menh! >= 1000)) throw new LoiNghiepVu("menh_gia_sai", "Phiếu quà cần mệnh giá");
   const phut = loai === "phut" ? Math.round(Number(b.phut)) : null;

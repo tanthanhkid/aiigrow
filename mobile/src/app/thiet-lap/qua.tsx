@@ -15,7 +15,7 @@ import { TheDs } from "@/lib/lan-dau-ds";
 import { khoaTenQua, tenVoucher, type NhomThuVien, type MauQua } from "@/lib/s3";
 import { layTl } from "@/lib/thiet-lap";
 import { MUA_QUA_BAT } from "@/lib/mua-qua";
-import { docSoNguyen, loiSoNguyen, soNguyenGo } from "@/lib/so-nguyen";
+import { docSoNguyen, loiSoTrongKhoang, soCoDauGo } from "@/lib/so-nguyen";
 import { BangTruot, BaoLoi, ChoTai, Chu, F, IconNet, LopMen, M, Man, Nut, ONhap, useHoanTac, useLam, useTai } from "@/lib/ui";
 import { ThanhBuoc5 } from "@/lib/ui-s3";
 import { dong, soCham } from "@/lib/voucher-lan-dau";
@@ -151,7 +151,9 @@ function ThemQuaNha({ con, tai, daCo, lt, ban, xoaLoiMan }: { con?: string; tai:
   const [nhap, setNhap] = useState(false);
   const [chuSao, setChuSao] = useState("");
   const ngoai = !SAO.includes(sao);
-  const xongSao = () => { const n = docSoNguyen(chuSao) ?? 0; if (Number.isNaN(n)) return; if (n > 0) setSao(Math.min(n, 999)); setNhap(false); setChuSao(""); };
+  // #1056: «-5» / 0 / quá 999 ⇒ báo lỗi tại ô, «Chọn» mờ (trước: dấu trừ bị bỏ, quá 999 kẹp lặng lẽ)
+  const loiSao = loiSoTrongKhoang(chuSao, 999);
+  const xongSao = () => { const n = docSoNguyen(chuSao) ?? 0; if (loiSao || Number.isNaN(n) || n < 1) return; setSao(n); setNhap(false); setChuSao(""); };
   const them = () => { if (!ban) lam(async () => {
     const t = ten.trim();
     if ([...t].length < 2) throw new Error("Điền tên quà con muốn.");
@@ -196,9 +198,9 @@ function ThemQuaNha({ con, tai, daCo, lt, ban, xoaLoiMan }: { con?: string; tai:
         {nhap ? (
           <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-end" }}>
             <View style={{ flex: 1 }}>
-              <ONhap nhan="Số sao" value={chuSao} onChangeText={(t) => setChuSao(soNguyenGo(t).slice(0, 5))} keyboardType="number-pad" placeholder="Số sao" onSubmitEditing={xongSao} autoFocus loi={loiSoNguyen(chuSao)} />
+              <ONhap nhan="Số sao" value={chuSao} onChangeText={(t) => setChuSao(soCoDauGo(t).slice(0, 5))} keyboardType="number-pad" placeholder="Số sao" onSubmitEditing={xongSao} autoFocus loi={loiSao} />
             </View>
-            <Nut chu="Chọn" nho bam={xongSao} tat={!((docSoNguyen(chuSao) ?? 0) > 0)} />
+            <Nut chu="Chọn" nho bam={xongSao} tat={!!loiSao || !((docSoNguyen(chuSao) ?? 0) > 0)} />
           </View>
         ) : null}
         <BaoLoi loi={loi} />

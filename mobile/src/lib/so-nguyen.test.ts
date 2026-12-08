@@ -37,3 +37,16 @@ test("#964: Tặng sao «-5» / «101» báo lỗi tại ô, không tự đổi 
   assert.equal(loiSoTrongKhoang("100", 100), null);
   assert.equal(loiSoTrongKhoang("", 100), null);
 });
+
+test("#1056: ô tự nhập số sao của quà / việc — «-5» báo lỗi, không thành 5", async () => {
+  const { loiSaoTu } = await import("./sao-tu-nhap.ts");
+  assert.equal(soCoDauGo("-5"), "-5", "giữ dấu trừ trong ô");
+  assert.equal(loiSaoTu("-5", 1000, true), "Số sao phải lớn hơn 0");
+  assert.equal(loiSaoTu("0", 1000, true), "Số sao phải lớn hơn 0");
+  assert.equal(loiSaoTu("-", 1000, true), "Số sao phải lớn hơn 0");
+  assert.equal(loiSaoTu("1001", 1000, true), "Tối đa 1.000 sao");
+  assert.equal(loiSaoTu("2.5", 1000, true), "Chỉ nhập số nguyên");
+  assert.equal(loiSaoTu("", 1000, true), "Nhập số sao", "mở «Tự chọn…» mà chưa nhập");
+  assert.equal(loiSaoTu("", 1000, false), null, "chưa mở ⇒ dùng chip");
+  assert.equal(loiSaoTu("25", 1000, true), null);
+});

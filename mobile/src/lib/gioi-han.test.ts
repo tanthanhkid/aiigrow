@@ -51,3 +51,13 @@ test("màn Con /tre: còn X phút hôm nay · đang nghỉ tới HH:MM · hết 
 test("hồ sơ Con tóm tắt: cuối tuần không giới hạn ghi rõ", () => {
   assert.deepEqual(tomTatGioiHan({ ngayThuong: 60, cuoiTuan: 0, moiLuot: 0 }), { tren: "T2–T6 1 giờ · T7–CN không giới hạn" });
 });
+
+test("#1056: một khoảng giờ chơi dùng chung app và máy chủ; «-60» / 241 / 721 nói rõ", async () => {
+  const { GH_NGAY, GH_LUOT } = await import("../../../server/lib/khoang-gio-choi.ts");
+  assert.deepEqual(KHOANG_NGAY, GH_NGAY, "giới hạn ngày app = máy chủ");
+  assert.deepEqual(KHOANG_LUOT, GH_LUOT, "mỗi lượt app = máy chủ");
+  assert.deepEqual(docPhut("241", KHOANG_NGAY, true), { phut: 241, loi: null }, "241 phút/ngày nằm trong 10–720");
+  assert.equal(docPhut("-60", KHOANG_NGAY, true).loi, "Từ 10 đến 720 phút", "số âm báo khoảng, không thành 60");
+  assert.equal(docPhut("-5", KHOANG_LUOT).loi, "Từ 5 đến 240 phút");
+  assert.equal(docPhut("999", KHOANG_NGAY, true).loi, "Từ 10 đến 720 phút");
+});

@@ -13,9 +13,9 @@ import { dauNgayUtc, gioDiaPhuong, laCuoiTuan } from "./gio.ts";
 import type { Q } from "./db.ts";
 import { conGioiHanNgay } from "./quy-doi-sao.ts";
 
-/** Khoảng «Tự chọn» của ô số phút trên app Ba Mẹ (màn Lần đầu bm1-ob-gio v21 + Giờ chơi trong hồ sơ Con). */
-const GH_NGAY = { min: 10, max: 720 } as const;
-const GH_LUOT = { min: 5, max: 240 } as const;
+/** Khoảng «Tự chọn» của ô số phút trên app Ba Mẹ (màn Lần đầu bm1-ob-gio v21 + Giờ chơi trong hồ sơ Con) — #1056: một nguồn với app. */
+import { GH_LUOT, GH_NGAY } from "./khoang-gio-choi.ts";
+export { GH_LUOT, GH_NGAY };
 
 export type CauHinhGioiHan = { ngayThuong: number; cuoiTuan: number; moiLuot: number };
 
