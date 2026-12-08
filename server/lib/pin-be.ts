@@ -359,32 +359,33 @@ function chiDienThoai(may: MayS3) {
   if (!laDiDong(String(may.platform ?? ""))) throw new LoiNghiepVu("chi_dien_thoai", "Máy tính chỉ đăng xuất bằng mã Ba Mẹ", 403);
 }
 
-/** Vé còn hạn? — kiểm TRƯỚC, xoá SAU khi việc xong (`xoaVe`): lỗi giữa chừng không làm mất mã Ba Mẹ đã xác thực. */
-async function kiemVe(may: MayS3, ve: unknown, now: Date) {
+/** Dùng vé một lượt: xoá NGUYÊN TỬ lúc lấy (hai lời gọi song song chỉ một lời qua); việc sau đó lỗi ⇒ trả vé lại — không mất mã Ba Mẹ đã xác thực. */
+async function dungVe<T>(may: MayS3, ve: unknown, now: Date, lam: () => Promise<T>): Promise<T> {
   chiDienThoai(may);
   const khoa = typeof ve === "string" && ve ? `bmve:${may.id}:${sha(ve)}` : null;
-  if (!khoa || !(await q(`select 1 from pin_sai where khoa = $1 and khoa_den > $2`, [khoa, now])).length) throw new LoiNghiepVu("ve_sai", "Phiên xác thực đã hết — nhập lại mã Ba Mẹ", 401);
-  return khoa;
+  const r = khoa ? await q<{ khoa_den: Date }>(`delete from pin_sai where khoa = $1 and khoa_den > $2 returning khoa_den`, [khoa, now]) : [];
+  if (!khoa || !r.length) throw new LoiNghiepVu("ve_sai", "Phiên xác thực đã hết — nhập lại mã Ba Mẹ", 401);
+  try { return await lam(); }
+  catch (e) {
+    await q(`insert into pin_sai(khoa, so_lan, khoa_den, cap_nhat) values ($1, 0, $2, $3) on conflict (khoa) do nothing`, [khoa, r[0].khoa_den, now]).catch(() => {});
+    throw e;
+  }
 }
-const xoaVe = (khoa: string) => q(`delete from pin_sai where khoa = $1`, [khoa]);
 
 /** «Mở máy cho Ba Mẹ» sau khi xác thực: `phut` = số phút Ba Mẹ đặt (1–720) hoặc null = «Đến khi kết thúc». Tạm dừng phiên Con (không trừ giờ Con). */
 export async function baMeMoTheoVe(may: MayS3, ve: unknown, phut: unknown, now = new Date()) {
   const p = phut === null || phut === undefined || phut === "" ? null : Math.round(Number(phut));
   if (p !== null && !(Number.isFinite(p) && p >= 1 && p <= PHUT_BA_ME_TOI_DA)) throw new LoiNghiepVu("phut_sai", `Thời lượng từ 1 đến ${PHUT_BA_ME_TOI_DA} phút`, 400);
-  const khoa = await kiemVe(may, ve, now);
-  const r = await moChoBaMe(may, p ?? PHUT_DEN_KHI_KET_THUC, now, p === null);
-  await xoaVe(khoa);
+  const r = await dungVe(may, ve, now, () => moChoBaMe(may, p ?? PHUT_DEN_KHI_KET_THUC, now, p === null));
   return { ...r, denKhiKetThuc: p === null };
 }
 
 /** «Đăng xuất và gỡ máy» (Ba Mẹ đã xác nhận «Gỡ máy»): kết thúc phiên Con rồi gỡ ghép máy khỏi gia đình (như gỡ tại máy). */
 export async function baMeGoMay(may: MayS3, ve: unknown, now = new Date()) {
-  const khoa = await kiemVe(may, ve, now);
-  const ai = may.con_dang_dung ?? may.child_id ?? null;
-  await ketThucPhienTrenMay(may.id, ai, now);
-  await daGoTaiMay(may, "ma_ba_me");
-  await xoaVe(khoa);
+  await dungVe(may, ve, now, async () => {
+    await ketThucPhienTrenMay(may.id, may.con_dang_dung ?? may.child_id ?? null, now);
+    await daGoTaiMay(may, "ma_ba_me");
+  });
   return { ok: true, daGo: true };
 }
 
