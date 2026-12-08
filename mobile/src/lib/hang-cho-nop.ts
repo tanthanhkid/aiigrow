@@ -35,7 +35,8 @@ export function taoHang(kho: KhoHang) {
   let dangGui: { phien: PhienHienTai; p: Promise<number> } | null = null;
   const nap = () => (daNap ??= kho.doc().then((ds) => { for (const v of ds) if (!ram.has(v.id)) ram.set(v.id, v); }).catch(() => {}));
   // chỉ bỏ đúng bài đã gửi: bài cùng id vừa được nộp lại trong lúc đang gửi thì giữ
-  const bo = async (v: ViecCho) => { if (ram.get(v.id) !== v) return; ram.delete(v.id); await kho.xoa(v.id).catch(() => {}); };
+  const bo = async (v: ViecCho) => { const r = ram.get(v.id); if (!r || r.luc !== v.luc || r.token !== v.token) return;   // ganCon chỉ thêm bé: vẫn là bài này
+    ram.delete(v.id); await kho.xoa(v.id).catch(() => {}); };
 
   const chay = async (guiBai: GuiBai, phien: PhienHienTai, bay: number): Promise<number> => {
     await nap();
@@ -44,7 +45,8 @@ export function taoHang(kho: KhoHang) {
       // phiên của chính bé: token lúc nộp còn đang dùng, hoặc bé đã vào lại (token mới, cùng bé); bài cũ chưa gắn bé ⇒ phiên đang dùng
       const hien = !!phien.token && (v.token === phien.token || (!!v.con && v.con === phien.con) || (!v.token && !v.con));
       // bài của bé khác giữ quá hạn (bé không vào lại) ⇒ bỏ; bài của bé đang dùng luôn gửi (đồng hồ máy bị chỉnh không làm mất bài)
-      if (v.luc <= bay && bay - v.luc > (hien ? HAN_GIU_HIEN_MS : HAN_GIU_MS)) { await bo(v); continue; }
+      const chuaRoBe = !hien && !!v.con && !phien.con;        // chưa nạp được hồ sơ bé đang dùng: có thể chính bé đã nộp ⇒ chưa tính hạn 7 ngày
+      if (v.luc <= bay && bay - v.luc > (hien || chuaRoBe ? HAN_GIU_HIEN_MS : HAN_GIU_MS)) { await bo(v); continue; }
       if (!hien && !v.token) continue;                        // bài của bé khác mà không có token ⇒ chờ bé đó vào lại
       try {
         await guiBai(v.luot, v.bai, hien ? phien.token : v.token);   // luôn đúng token của lượt này (phiên có thể đổi giữa chừng)

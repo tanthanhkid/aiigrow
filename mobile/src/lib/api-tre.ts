@@ -196,7 +196,7 @@ const khoMay: KhoHang = {
     for (const t of tm.list()) {
       if (!(t instanceof File) || !t.name.endsWith(".json")) continue;
       let chu: string;
-      try { chu = await t.text(); } catch { continue; }       // đọc lỗi tạm (máy khoá, I/O) ⇒ bỏ qua lượt này, không xoá
+      try { chu = await t.text(); } catch { continue; }       // đọc lỗi tạm (máy khoá, I/O) ⇒ không xoá; tệp còn đó, mở lại app sẽ đọc
       try {
         const v = JSON.parse(chu) as Omit<ViecCho, "token">;
         ds.push({ ...v, token: await SecureStore.getItemAsync(khoaToken(v.id)).catch(() => null) });
@@ -215,7 +215,7 @@ const khoMay: KhoHang = {
     if (token) await SecureStore.setItemAsync(khoaToken(v.id), token);   // token trước: có tệp là có token để gửi đúng phiên
     try { await new File(tm, `${v.id}.json`).write(JSON.stringify(tep)); }
     catch (e) {                                                 // không để token mồ côi; ghi đè bài đã có thì giữ token cũ cho tệp cũ
-      if (token && !daCo) await SecureStore.deleteItemAsync(khoaToken(v.id)).catch(() => {});
+      if (token) await (daCo ? SecureStore.setItemAsync(khoaToken(v.id), daCo) : SecureStore.deleteItemAsync(khoaToken(v.id))).catch(() => {});
       throw e;
     }
   },
