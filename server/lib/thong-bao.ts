@@ -129,15 +129,17 @@ const tien = (n: number) => `${Math.round(n).toLocaleString("en-US").replace(/,/
 function tuSuKien(e: SuKien): Omit<ThongBao, "moi" | "day" | "imLang" | "so" | "luc" | "id"> | null {
   const c = e.chi_tiet ?? {}, con = e.ten_con ?? "Con", ai = e.ten_nguoi ?? "Ba Mẹ";
   const veCon = e.child_id ? `/vi/${e.child_id}` : "/hom-nay";
+  // #1054: lời xin / bài nộp ⇒ Chờ duyệt cuộn tới đúng mục (?xin= / ?nop=); sự kiện cũ chưa ghi id ⇒ ít nhất lọc đúng bé (?con=)
+  const choDuyet = (k: "xin" | "nop", id: unknown) => (typeof id === "string" && id ? `/cho-duyet?${k}=${encodeURIComponent(id)}` : e.child_id ? `/cho-duyet?con=${e.child_id}` : "/cho-duyet");
   const g = (nhom: NhomTb, tieu: string, phu: string, den: string, muc: MucTb = "thong_tin") => ({ nhom, muc, tieu, phu, den, con: e.child_id });
   switch (e.loai) {
-    case "nop_nhiem_vu": return g("nhiem_vu", `${con} vừa nộp «${c.ten ?? "nhiệm vụ"}»`, c.nghi_trung ? "Ảnh giống ảnh cũ — Ba Mẹ xem kỹ nhé" : "Chờ Ba Mẹ duyệt", "/cho-duyet", c.nghi_trung ? "chu_y" : "thong_tin");
+    case "nop_nhiem_vu": return g("nhiem_vu", `${con} vừa nộp «${c.ten ?? "nhiệm vụ"}»`, c.nghi_trung ? "Ảnh giống ảnh cũ — Ba Mẹ xem kỹ nhé" : "Chờ Ba Mẹ duyệt", choDuyet("nop", c.luot), c.nghi_trung ? "chu_y" : "thong_tin");
     case "bat_dau_nhiem_vu": return g("nhiem_vu", `${con} đã nhận «${c.ten ?? "nhiệm vụ"}»`, "Đang làm, nộp xong sẽ báo Ba Mẹ", veCon);
     case "phan_hoi_con": return g("nhiem_vu", `${con} nhắn lại Ba Mẹ`, `«${String(c.noi_dung ?? "").slice(0, 80)}»`, veCon);
     case "gui_yeu_cau": if (c.loai === "cai_app" && laTienTrinhNenWindows(c.gia_tri)) return null;   // #727: lời xin của tiến trình nền không báo
       return g(c.loai === "mo_web" || c.loai === "cai_app" ? "xin_app" : c.loai === "mo_tep" ? "mo_tep" : "yeu_cau", `${con} ${(YC[c.loai] ?? YC.khac)(c)}`,
       c.loai === "mo_web" || c.loai === "cai_app" ? "Chưa có trong danh sách · Tính phút, Không tính phút hoặc Bỏ qua"
-        : c.loai === "mo_tep" ? "Tệp trên máy · Cho mở tệp này hoặc Không cho" : "Đồng ý hoặc từ chối trong Chờ duyệt", "/cho-duyet");
+        : c.loai === "mo_tep" ? "Tệp trên máy · Cho mở tệp này hoặc Không cho" : "Đồng ý hoặc từ chối trong Chờ duyệt", choDuyet("xin", c.yc));
     case "doi_qua": return g("qua", `${con} đổi «${c.ten ?? "phần thưởng"}»`, `${c.diem ?? 0} sao${c.cho_xac_nhan ? " · chờ Ba Mẹ trao quà" : ""}`, "/diem-qua");
     case "dung_voucher": return g("qua", `Phiếu quà ${tien(Number(c.menh_gia ?? 0))} đã dùng ở AiiCafe`, c.ma ? `Mã ${c.ma}` : "Quầy đã quét", "/quy");
     case "nap_quy": return g("qua", `Quỹ phiếu quà +${tien(Number(c.so_tien ?? 0))}`, e.nguoi ? `${ai} ghi nạp` : "AiiLab đã ghi nhận khoản nạp", "/quy");
@@ -224,6 +226,7 @@ export async function dsThongBao(bm: BaMe, now = new Date()) {
       const ten = /^(.*) vừa nộp/.exec(g.tieu)?.[1] ?? "Con";
       g.tieu = `${ten} vừa nộp ${g.so} nhiệm vụ`;
       g.phu = g.ten.filter(Boolean).reverse().slice(0, 3).join(" · ") + (g.muc === "chu_y" ? " · có ảnh giống ảnh cũ" : "");
+      if (g.con) g.den = `/cho-duyet?con=${g.con}`;   // #1054: nhiều bài nộp gộp một dòng ⇒ Chờ duyệt lọc đúng bé (không cuộn tới riêng một bài)
     }
     const { day, imLang } = quyetDinhDay(g.muc, g.nhom, new Date(g.t), cd, tz);
     return { id: g.id, nhom: g.nhom, muc: g.muc, tieu: g.tieu, phu: g.phu, luc: g.luc, con: g.con, ...(g.may ? { may: g.may } : {}), den: g.den, so: g.so, moi: g.t > docDen, day, imLang };

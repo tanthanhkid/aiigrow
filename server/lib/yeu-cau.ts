@@ -118,7 +118,7 @@ export async function guiYeuCau(con: string, mayId: string | null,
       [id, con, mayId, loai, soSao, giaTri, lyDo, new Date(now.getTime() + gio * 3600_000), now, mucDich, loai === "cai_app" ? theoTen : null,
         tep ? tep.ten : loai === "cai_app" && typeof b.tenApp === "string" && b.tenApp.trim() ? b.tenApp.trim().slice(0, 60) : null, khoaMoi, tep?.sha256 ?? null]);
     // lời xin tệp: nhật ký / thông báo đọc TÊN tệp (gia_tri), URL đầy đủ ở `url`
-    await ghiSuKien(fam, "gui_yeu_cau", { loai, phut: soSao, gia_tri: tep ? tep.ten : giaTri, ...(tep ? { url: tep.url } : {}),
+    await ghiSuKien(fam, "gui_yeu_cau", { yc: id, loai, phut: soSao, gia_tri: tep ? tep.ten : giaTri, ...(tep ? { url: tep.url } : {}),
       ...(laVay ? { vay: true, so_sao: soSao, muc_dich: mucDich } : {}) }, { con, may: mayId }, t);
     return { id, trang_thai: "cho", ...(laVay ? { soSao, mucDich } : {}) };
   });

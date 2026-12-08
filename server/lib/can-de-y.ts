@@ -102,16 +102,16 @@ export async function canDeY(fam: string, now = new Date(), san: { yc?: Awaited<
         : r.loai === "mo_tep" ? `Xin mở tệp ${ten}`
         : vay ? (r.phut ? `Xin vay ${r.phut} sao` : "Xin vay sao") : "Xin phép",
       phu: `${r.ten_con} · ${hhmm(new Date(r.created_at), tz)}${r.so_lan > 1 ? ` · xin ${r.so_lan} lần` : ""}`, luc: new Date(r.created_at).toISOString(), con: r.child_id,
-      so: 1, nut: "Trả lời", den: "/cho-duyet" });
+      so: 1, nut: "Trả lời", den: `/cho-duyet?xin=${r.id}` });   // #1054: mở đúng lời xin
   }
   for (const r of nv) {
     ds.push({ id: `nop_bai:${r.id}`, loai: "nop_bai", tieu: `${r.ten_con} nộp «${r.ten}»`, phu: hhmm(new Date(r.nop_luc), tz),
-      luc: new Date(r.nop_luc).toISOString(), con: r.child_id, so: 1, nut: "Duyệt", den: "/cho-duyet" });
+      luc: new Date(r.nop_luc).toISOString(), con: r.child_id, so: 1, nut: "Duyệt", den: `/cho-duyet?nop=${r.id}` });
   }
   // #1035: quà Con đã đổi, đang giữ chờ Ba Mẹ trao — cũng là việc cần Ba Mẹ (Chờ duyệt «Quà chờ trao», chấm Việc & quà) ⇒ chuông đếm cùng
   for (const r of phieu) {
     ds.push({ id: `qua:${r.id}`, loai: "qua", tieu: `${r.ten_con} đổi «${r.ten}»`, phu: `${hhmm(new Date(r.created_at), tz)} · chờ Ba Mẹ trao`,
-      luc: new Date(r.created_at).toISOString(), con: r.child_id, so: 1, nut: "Trao quà", den: "/cho-duyet" });
+      luc: new Date(r.created_at).toISOString(), con: r.child_id, so: 1, nut: "Trao quà", den: `/cho-duyet?qua=${r.id}` });
   }
   for (const m of appMoi) {
     const ten = m.tenCon ?? m.tenMay;

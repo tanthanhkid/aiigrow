@@ -676,6 +676,7 @@ const di = async (duong, token = "tok-thu") => {
   await goi("Page.navigate", { url: `${GOC}/chao` });
   await sleep(300);
   await js(token ? `localStorage.setItem("aiig_bm", ${JSON.stringify(token)})` : `localStorage.clear()`);
+  await js(`localStorage.removeItem("aiigrow.be-dang-chon")`);   // #1054: bé đang chọn nhớ qua tải lại ⇒ mỗi lượt vào bắt đầu như máy mới (bé đầu)
   await goi("Page.navigate", { url: `${GOC}${duong}` });
 };
 const doi = async (txt, ms = 8000) => { for (let t = 0; t < ms; t += 250) { if ((await chu())?.includes(txt)) return true; await sleep(250); } return false; };
@@ -3074,6 +3075,71 @@ await kichBan("#996 Web Ba Mẹ: Thêm app báo rõ + app vừa thêm biến kh�
   let duong = "";
   for (let t = 0; t < 8000 && duong !== "/hom-nay"; t += 250) { duong = await js("location.pathname"); if (duong !== "/hom-nay") await sleep(250); }
   xet(duong === "/hom-nay", `đã đăng nhập mở /dang-nhap ⇒ về /hom-nay (${duong})`);
+});
+
+await kichBan("#1054 Web Ba Mẹ: bấm thông báo mở đúng lời xin ở Chờ duyệt (cuộn tới, làm nổi; không còn thì nói rõ); tải lại trang nhớ bé đang chọn ở Việc & quà / App & web / Báo cáo", async () => {
+  const NOI = '[aria-label="Mục vừa mở từ thông báo"]';
+  const duong = async (cho) => { let d = ""; for (let t = 0; t < 8000; t += 250) { d = String(await js("location.pathname + location.search")); if (cho(d)) break; await sleep(250); } return d; };
+  const chuNoi = () => js(`[...document.querySelectorAll('${NOI}')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.innerText.replace(/\\s+/g, " ")).join("|")`);
+  const trongKhung = () => js(`(() => { const e = [...document.querySelectorAll('${NOI}')].filter((x) => x.getBoundingClientRect().width > 0).pop(); if (!e) return false;
+    const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; })()`);
+  // nhiều lời xin để lời xin YouTube (y5) nằm dưới màn 390: chen 6 lời xin web của Bill lên trước
+  const cd = CHO_DUYET_Y5();
+  const them = Array.from({ length: 6 }, (_, i) => ({ ...yc(`yw${i}`, "mo_web", { child_id: "c2", ten_con: BILL, phut: null, gia_tri: `trang-thu-${i}.vn`, ly_do: "", created_at: luc(60 + i) }), device_id: "m3" }));
+  kb["GET cho-duyet"] = { ...cd, yeuCau: [...them, ...cd.yeuCau] };
+  kb["GET thong-bao"] = { ...coBan["GET thong-bao"], ds: [tbDong("e:x5", "xin_app", `${KEN} xin mở YouTube`, "Chưa có trong danh sách · Tính phút, Không tính phút hoặc Bỏ qua", 20, { moi: true, den: "/cho-duyet?xin=y5" }),
+    ...coBan["GET thong-bao"].ds] };
+  // 1. Thông báo › «Ken xin mở YouTube» ⇒ Chờ duyệt kèm ?xin=y5, mục YouTube được làm nổi và cuộn vào khung nhìn
+  await di("/thong-bao");
+  xet(await doi(`${KEN} xin mở YouTube`), "Thông báo có dòng lời xin YouTube");
+  await bam(`${KEN} xin mở YouTube`);
+  const d1 = await duong((d) => d.startsWith("/cho-duyet"));
+  xet(d1 === "/cho-duyet?xin=y5", `bấm thông báo ⇒ Chờ duyệt kèm id lời xin (${d1})`);
+  let noi = "";
+  for (let t = 0; t < 8000 && !noi; t += 250) { noi = String(await chuNoi() ?? ""); if (!noi) await sleep(250); }
+  xet(noi.includes("YouTube") && !noi.includes("trang-thu-"), `làm nổi đúng lời xin YouTube (${noi.slice(0, 80)})`);
+  await sleep(900);
+  xet(await trongKhung(), "mục được làm nổi đã cuộn vào khung nhìn");
+  xet(!(await chu()).includes("không còn chờ Ba Mẹ"), "lời xin còn chờ ⇒ không báo «không còn»");
+  // 2. lời xin đã được trả lời (không còn trong Chờ duyệt) ⇒ nói rõ, không làm nổi mục khác
+  await di("/cho-duyet?xin=y-da-xong");
+  xet(await doi("Lời xin này đã được trả lời hoặc đã hết hạn — không còn chờ Ba Mẹ."), "lời xin không còn ⇒ «Lời xin này đã được trả lời hoặc đã hết hạn…»");
+  xet(!(await chuNoi()), "không làm nổi lặng lẽ mục khác");
+  // 2b. lời xin gộp (#962): id lần xin cũ vẫn tìm ra dòng
+  kb["GET cho-duyet"] = { ...cd, yeuCau: [...them, ...cd.yeuCau.map((y) => (y.id === "y5" ? { ...y, so_lan: 2, gop_ids: ["y4", "y5"] } : y))] };
+  await di("/cho-duyet?xin=y4");
+  noi = "";
+  for (let t = 0; t < 8000 && !noi; t += 250) { noi = String(await chuNoi() ?? ""); if (!noi) await sleep(250); }
+  xet(noi.includes("YouTube"), `id lần xin cũ (đã gộp) vẫn làm nổi dòng YouTube (${noi.slice(0, 60)})`);
+  // 3. Báo cáo: chọn Bill › tải lại ⇒ vẫn Bill; sang Việc & quà / App & web (không ?con=) ⇒ cũng Bill
+  kb["GET cho-duyet"] = coBan["GET cho-duyet"];
+  const dangChon = () => js(`[...document.querySelectorAll('[role="tab"][aria-selected="true"]')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.getAttribute("aria-label") ?? "").join("|")`);
+  const choChon = async (ten) => { let v = ""; for (let t = 0; t < 8000; t += 250) { v = String(await dangChon() ?? ""); if (v.split("|").some((x) => x.includes(ten))) return v; await sleep(250); } return v; };
+  await di("/bao-cao");
+  xet((await choChon("Bảo Anh")).includes("Bảo Anh"), "Báo cáo mở lần đầu ⇒ bé đầu");
+  await bamChon(`[role="tab"][aria-label^="${BILL}"]`);
+  xet((await choChon(BILL)).includes(BILL), "chọn Bill");
+  await js("location.reload()");
+  await sleep(1500);
+  xet((await choChon(BILL)).includes(BILL), "tải lại Báo cáo ⇒ vẫn Bill");
+  await goi("Page.navigate", { url: `${GOC}/diem-qua` });
+  xet((await choChon(BILL)).includes(BILL), "Việc & quà (mở lại tab) ⇒ Bill");
+  await goi("Page.navigate", { url: `${GOC}/chan` });
+  xet((await choChon(BILL)).includes(BILL), "App & web (mở lại tab) ⇒ Bill");
+  // 4. Việc & quà mở từ màn của Ken (?con=c1) ⇒ Ken thắng; chọn Bill › tải lại ⇒ Bill (đường dẫn theo chip)
+  await goi("Page.navigate", { url: `${GOC}/diem-qua?con=c1` });
+  xet((await choChon("Bảo Anh")).includes("Bảo Anh"), "?con=c1 ⇒ Ken");
+  await bamChon(`[role="tab"][aria-label^="${BILL}"]`);
+  xet((await choChon(BILL)).includes(BILL), "Việc & quà chọn Bill");
+  await sleep(500);
+  await js("location.reload()");
+  await sleep(1500);
+  xet((await choChon(BILL)).includes(BILL), `tải lại Việc & quà (${await js("location.search")}) ⇒ vẫn Bill`);
+  // 5. bé đã lưu không còn trong nhà (đã xoá) ⇒ về bé đầu
+  await js(`localStorage.setItem("aiigrow.be-dang-chon", "c-da-xoa")`);
+  await goi("Page.navigate", { url: `${GOC}/bao-cao` });
+  xet((await choChon("Bảo Anh")).includes("Bảo Anh"), "bé đã lưu bị xoá ⇒ bé đầu");
+  await js(`localStorage.removeItem("aiigrow.be-dang-chon")`);
 });
 
 await kichBan("#1048 Web Ba Mẹ: thêm việc xong về thẳng Việc & quà của bé (việc vừa thêm ở đầu, báo ngay); Giao việc có «đang có N việc · Xem ›»; Hôm nay «Đã làm · Xem ›»", async () => {

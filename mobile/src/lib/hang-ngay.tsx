@@ -30,7 +30,7 @@ export type NhiemVuMoi = { id: string; ten: string; mo_ta: string; nhom: string;
 /** Lượt chờ duyệt (GET cho-duyet › nhiemVu[]) + trường 05/11. */
 export type LuotChoMoi = LuotCho & { sao?: number; bang_chung?: string; hinh?: string | null; so_ghi_am?: number };
 /** Yêu cầu chờ (GET cho-duyet › yeuCau[]) + phạm vi ngoại lệ. */
-export type YeuCauMoi = YeuCau & { pham_vi?: string | null };
+export type YeuCauMoi = YeuCau & { pham_vi?: string | null; /** #1054: id mọi lần xin đã gộp vào dòng này (máy chủ #962) */ gop_ids?: string[] };
 /** Quà Con đã đổi, chờ Ba Mẹ trao (GET cho-duyet › phieu[], GET phieu). */
 export type PhieuCho = { id: string; child_id: string; ten_con: string; ten: string; loai: string; diem: number; created_at: string; hinh?: string | null };
 export type ChoDuyetMoi = { nhiemVu: LuotChoMoi[]; yeuCau: YeuCauMoi[]; phieu?: PhieuCho[];

@@ -236,18 +236,19 @@ export const khoaAppXin = (v: unknown) => mucGop(chuanMuc(v)).replace(/\.exe$/, 
 export const khoaGopXin = (r: { child_id?: string | null; loai: string; gia_tri?: string | null }) =>
   (r.loai === "cai_app" || r.loai === "mo_web") && r.gia_tri ? `${r.child_id ?? ""}|${r.loai === "mo_web" ? "web" : "app"}|${khoaAppXin(r.gia_tri)}` : null;
 /** #962: Con xin cùng một app / web nhiều lần lúc đang chờ ⇒ MỘT lời xin (mới nhất) kèm `so_lan`. Giữ thứ tự của lần xin mới nhất trong nhóm. */
-export function gopLoiXinTrung<T extends { child_id?: string | null; loai: string; gia_tri?: string | null; created_at?: Date | string }>(ds: T[]): (T & { so_lan: number })[] {
-  const nhom = new Map<string, T & { so_lan: number }>();
-  const ra: (T & { so_lan: number })[] = [];
+export function gopLoiXinTrung<T extends { id?: string; child_id?: string | null; loai: string; gia_tri?: string | null; created_at?: Date | string }>(ds: T[]): (T & { so_lan: number; gop_ids: string[] })[] {
+  // #1054: `gop_ids` = id MỌI lời xin trong nhóm — thông báo mang id của một lần xin cũ hơn vẫn tìm ra đúng dòng ở Chờ duyệt
+  const nhom = new Map<string, T & { so_lan: number; gop_ids: string[] }>();
+  const ra: (T & { so_lan: number; gop_ids: string[] })[] = [];
   for (const r of ds) {
     const k = khoaGopXin(r);
     const cu = k ? nhom.get(k) : undefined;
-    if (!cu) { const x = { ...r, so_lan: 1 }; if (k) nhom.set(k, x); ra.push(x); continue; }
-    const n = cu.so_lan + 1;
+    if (!cu) { const x = { ...r, so_lan: 1, gop_ids: r.id ? [r.id] : [] }; if (k) nhom.set(k, x); ra.push(x); continue; }
+    const n = cu.so_lan + 1, ids = r.id ? [...cu.gop_ids, r.id] : cu.gop_ids;
     if (r.created_at !== undefined && cu.created_at !== undefined && new Date(r.created_at) > new Date(cu.created_at)) {
-      const x = { ...r, so_lan: n };
+      const x = { ...r, so_lan: n, gop_ids: ids };
       ra[ra.indexOf(cu)] = x; nhom.set(k!, x);
-    } else cu.so_lan = n;
+    } else { cu.so_lan = n; cu.gop_ids = ids; }
   }
   return ra;
 }
