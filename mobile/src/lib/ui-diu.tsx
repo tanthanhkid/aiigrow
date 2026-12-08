@@ -282,7 +282,7 @@ export function BanPhim({ go, xoa, tat, nho }: { go: (k: string) => void; xoa: (
         <Pressable key={i} disabled={tat} onPress={() => (k === "x" ? xoa() : go(k))} accessibilityRole="keyboardkey" accessibilityLabel={k === "x" ? "Xoá một số" : k}
           style={({ pressed }) => [{ width: co, height: co, borderRadius: co / 2, alignItems: "center", justifyContent: "center" },
             k !== "x" && { backgroundColor: pressed ? D.xanhN : D.the, boxShadow: pressed ? BONG_D.lom : BONG_D.phim }]}>
-          {k === "x" ? <IconNet ten="x" co={28} mau={D.chu2} />
+          {k === "x" ? <IconNet ten="xoa_lui" co={30} mau={D.chu2} />
             : <Text style={{ fontFamily: FD.rat, fontSize: nho ? 26 : 30, color: D.chu }}>{k}</Text>}
         </Pressable>
       ))}

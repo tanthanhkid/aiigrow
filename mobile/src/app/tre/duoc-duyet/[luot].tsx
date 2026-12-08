@@ -45,7 +45,7 @@ export default function DuocDuyet() {
         <TieuD chu={`Giỏi quá! Ba Mẹ duyệt ${d.l?.ten ?? "nhiệm vụ"} rồi!`} nho giua />
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 4 }}>
           <ChuD kieu="den" co={20} mau={coNo ? NO.chu : D.chu3} so>{soVN(tn.truoc)}</ChuD>
-          <Icon ten="phai" co={18} mau={D.chu3} />
+          <Icon ten="mui_ten" co={18} mau={D.chu3} />
           <ChuD kieu="den" co={22} mau={sao < 0 ? NO.chu : D.saoInk} so>{soSao(sao)}</ChuD>
         </View>
         {tn.traNo > 0 ? <ChuD kieu="rat" co={14} mau={NO.chu} giua>{`Trả nợ ${soVN(tn.traNo)} sao · ${tn.conNo > 0 ? `còn nợ Ba Mẹ ${soVN(tn.conNo)} sao` : "hết nợ rồi!"}`}</ChuD> : null}

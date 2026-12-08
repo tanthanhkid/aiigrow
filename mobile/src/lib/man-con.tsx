@@ -56,8 +56,8 @@ export function ChaoDau({ ten, phu }: { ten: string; phu: string }) {
 }
 
 /** Màu đang nợ — theo Ba Mẹ «Ánh kim» (#386 bỏ nền đào; ví Ba Mẹ: thẻ kem ánh vàng #F1E2BF chữ đất nung #983e04 5,4:1; viên nhỏ #492: chữ #A2412C
- *  trên chip kem lõm, không sao). #1078: máy Con cũng vậy. */
-export const NO = { nen: D.vang, chu: "#983e04", vien: D.vangVien, vienChu: "#A2412C" };
+ *  trên chip kem lõm, không sao). #1078: máy Con cũng vậy — thẻ nợ dùng `TheD vang`, chỉ chữ đổi màu. */
+export const NO = { chu: "#983e04", vienChu: "#A2412C" };
 
 /** Viên sao nhỏ: dương ⇒ vàng «⭐ 30 sao», âm ⇒ chip kem lõm chữ đỏ gạch «−20 sao» (như Ba Mẹ #492, không sao). */
 export function VienSao({ sao, chu }: { sao: number; chu?: string }) {

@@ -69,7 +69,7 @@ export default function ChoiBangSao() {
         <View style={{ flexDirection: "row", alignItems: "baseline", gap: 10 }}>
           <ChuD kieu="rat" co={15} style={{ flex: 1 }}>Chơi app Tính phút</ChuD>
           <ChuD kieu="den" co={18} mau={D.saoInk} so>{soSao(s.sao)}</ChuD>
-          <Icon ten="phai" co={16} mau={D.chu3} />
+          <Icon ten="mui_ten" co={16} mau={D.chu3} />
           <ChuD kieu="den" co={18} mau={D.xanhD} so>{`${soVN(s.phutChoiDuoc)} phút`}</ChuD>
         </View>
         <ChuD kieu="rat" co={13.5} mau={D.xanhD}>Hết sao thì dừng · không cần đổi</ChuD>

@@ -66,10 +66,10 @@ export default function DoiQua() {
             <ChuD kieu="den" co={18} mau={D.saoInk}>{`${q.diem} sao`}</ChuD>
           </View>
         </View>
-        <TheD style={{ backgroundColor: NO.nen, borderColor: NO.vien }}>
+        <TheD vang>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12 }}>
             <ChuD kieu="den" co={28} mau={NO.chu} so>{soVN(d.sao)}</ChuD>
-            <Icon ten="phai" co={20} mau={NO.chu} />
+            <Icon ten="mui_ten" co={20} mau={NO.chu} />
             <ChuD kieu="den" co={28} mau={NO.chu} so>{soSao(sau)}</ChuD>
           </View>
           <ChuD kieu="rat" co={13.5} mau={NO.chu} giua>{`Còn thiếu ${soVN(thieu)} sao · Ba Mẹ cho vay thì con nợ ${soVN(thieu)} sao`}</ChuD>
@@ -102,7 +102,7 @@ export default function DoiQua() {
       <TheD vang>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12 }}>
           <ChuD kieu="den" co={28} mau={D.saoInk} so>{String(d.sao)}</ChuD>
-          <Icon ten="phai" co={20} mau={D.saoInk} />
+          <Icon ten="mui_ten" co={20} mau={D.saoInk} />
           <ChuD kieu="den" co={28} mau={D.saoInk} so>{`${Math.max(0, d.sao - q.diem)} sao`}</ChuD>
         </View>
         <ChuD kieu="rat" co={13.5} mau={D.saoInk} giua>Đổi là trừ sao ngay · Ba Mẹ từ chối thì hoàn</ChuD>

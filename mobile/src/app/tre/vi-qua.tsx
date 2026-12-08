@@ -41,7 +41,7 @@ export default function ViQuaTre() {
   return (
     <ManD tab="vi-qua" tieu="Sao & quà">
       {matMang || cu ? <MatMangD chu="Mất mạng rồi — xem được quà nhưng chưa đổi được; sao không bị trừ." /> : null}
-      <TheD vang={!am} style={am ? { backgroundColor: NO.nen, borderColor: NO.vien } : undefined}>
+      <TheD vang>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <SaoV co={56} />
           <View style={{ flex: 1 }}>
