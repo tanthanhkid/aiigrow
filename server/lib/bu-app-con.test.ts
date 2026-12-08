@@ -141,7 +141,7 @@ test("kid/sao + hoc-vien/sao: lichSu[] (vay / trả nợ / chơi / nhiệm vụ 
   await tx(async (t) => { await v.khoaCon(t, con); await v.ghiDiem(t, con, -3, "choi", "Chơi"); });
   const ds = await appHomNayCon(con, now);
   const dIos = ds.find((x) => x.muc === `ios:${ip.deviceId}`)!;
-  assert.deepEqual([dIos.ten, dIos.phut, dIos.nhom, dIos.sao], ["Tính phút trên iPad của Bảo Anh", 9, "tinh_phut", 5]);
+  assert.deepEqual([dIos.ten, dIos.phut, dIos.nhom, dIos.sao], ["App trên iPad của Bảo Anh", 9, "tinh_phut", 5]);
   assert.deepEqual(ds.at(-1), { ten: "Khác", muc: "", kieu: "app", phut: 3, nhom: "tinh_phut", sao: 3, dangMo: false, may: null });
   const tong = (await dv(a.token, "hoc-vien/sao")).body;
   assert.equal(tong.appHomNay.reduce((x: number, d: any) => x + d.sao, 0), tong.phutChoiHomNay);

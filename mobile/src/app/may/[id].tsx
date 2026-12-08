@@ -211,15 +211,14 @@ export default function AnToanMay() {
       <TieuMuc chu="Cài đặt máy" />
       <TheDs>
         {/* #1063: chế độ chặn chỉnh ở MỘT nơi (tab App & web) — trang máy chỉ hiện chế độ hiện tại và dẫn về đó */}
-        {chung && ["windows", "mac", "android"].includes(m.nen) ? (
-          <HangViec dau ic="khien" mau="xanh" tieu="App & web theo từng bé" phu="Mỗi bé một chế độ · chỉnh ở tab App & web"
-            phai={<Chu kieu="rat" co={14} mau={M.chinhInk}>Xem ›</Chu>} bam={() => router.push({ pathname: "/ung-dung/[may]", params: { may: id } })} />
-        ) : <>
-          <HangViec dau ic="khien" mau="xanh" tieu={`Chế độ: ${cheDo}`} phu={`${cheDoTu(d.ct) === "mo_het" ? "Con mở mọi app, web · không trừ sao" : "Chỉ mở app, web Ba Mẹ đã thêm"} · chỉnh ở tab App & web`}
+        {chung && ["windows", "mac", "android"].includes(m.nen)
+          ? <HangViec dau ic="khien" mau="xanh" tieu="Chế độ: theo từng bé" phu="Mỗi bé một chế độ · chỉnh ở tab App & web"
             phai={<Chu kieu="rat" co={14} mau={M.chinhInk}>App & web ›</Chu>} bam={() => router.push((ai ? `/app-web?con=${ai.id}` : "/app-web") as never)} />
-          {["windows", "mac", "android"].includes(m.nen) ? <HangViec ic="laptop" mau="lam" tieu={`Phần mềm đã cài trên ${tenNgan}`} phu="Chọn từ app có thật trên máy để đưa vào App & web"
-            bam={() => router.push({ pathname: "/ung-dung/[may]", params: { may: id } })} /> : null}
-        </>}
+          : <HangViec dau ic="khien" mau="xanh" tieu={`Chế độ: ${cheDo}`} phu={`${cheDoTu(d.ct) === "mo_het" ? "Con mở mọi app, web · không trừ sao" : "Chỉ mở app, web Ba Mẹ đã thêm"} · chỉnh ở tab App & web`}
+            phai={<Chu kieu="rat" co={14} mau={M.chinhInk}>App & web ›</Chu>} bam={() => router.push((ai ? `/app-web?con=${ai.id}` : "/app-web") as never)} />}
+        {["windows", "mac", "android"].includes(m.nen) ? <HangViec ic="laptop" mau="lam" tieu={`Phần mềm đã cài trên ${tenNgan}`}
+          phu={chung ? "Từng app trên máy theo bé đang dùng" : "Chọn từ app có thật trên máy để đưa vào App & web"}
+          bam={() => router.push({ pathname: "/ung-dung/[may]", params: { may: id } })} /> : null}
         {/* #1005: máy chung (không iPhone/iPad) — tự đăng xuất bé sau N phút không dùng */}
         {chung && !motCon && d.cm?.tuDangXuatPhut != null ? <HangTuDangXuat may={id} phut={d.cm.tuDangXuatPhut} xem={d.xem} xong={(chu) => { bao(chu); tai(); }} />
           // #1041: máy 1 bé vẫn nói vì sao không có (đọc #1005 khỏi tưởng chưa phát bản)
@@ -284,7 +283,7 @@ export default function AnToanMay() {
       ) : !sua ? (
         // #657: mất mạng / đang tắt / đang gỡ — một trạng thái, không còn «Đang bảo vệ» cạnh «Máy đang mất mạng»
         <Bao loai="canh" ic={hien === "mat_mang" ? "wifi" : "canh_bao"} tieu={`${tenNgan} · ${TEN_HIEN_THI[hien]}`}
-          loi={hien === "mat_mang" ? `${m.lanCuoi ? `Báo về lần cuối ${truoc(m.lanCuoi)}` : "Chưa nhận được tin từ máy"} . Lúc này máy chưa gửi phút chơi về nên chưa trừ sao, và chưa nhận danh sách app mới. Ba Mẹ không cần làm gì: máy có mạng lại là tự gửi phút, trừ sao và theo danh sách như cũ.`
+          loi={hien === "mat_mang" ? `${m.lanCuoi ? `Báo về lần cuối ${truoc(m.lanCuoi)}` : "Chưa nhận được tin từ máy"}. Lúc này máy chưa gửi phút chơi về nên chưa trừ sao, và chưa nhận danh sách app mới. Ba Mẹ không cần làm gì: máy có mạng lại là tự gửi phút, trừ sao và theo danh sách như cũ.`
             : hien === "dang_go" ? "AiiGrow đang được gỡ khỏi máy này, máy biến khỏi danh sách khi gỡ xong."
             : "Máy đang tắt hoặc chưa báo về nên chưa trừ sao, chưa nhận lệnh mới. Ba Mẹ không cần làm gì: bật máy lên là máy tự trừ sao và theo danh sách như cũ."} />
       ) : (

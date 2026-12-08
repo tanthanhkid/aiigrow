@@ -1463,12 +1463,12 @@ await kichBan("#928 Cả nhà: «Về lại nhà cũ» trong 7 ngày ⇒ hỏi l
   xet(await choGoi((x) => x.d === "moi/rut-lai" && x.m === "POST"), "POST moi/rut-lai");
 });
 
-await kichBan("#966 Hôm nay: nút «Chặn: … · Chỉnh ở App & web» ⇒ App & web; nhắc «Về lại nhà cũ» trong 7 ngày ⇒ Cả nhà", async () => {
+await kichBan("#966 Hôm nay: nút «Chặn: … · Mở App & web» ⇒ App & web; nhắc «Về lại nhà cũ» trong 7 ngày ⇒ Cả nhà", async () => {
   await di("/hom-nay");
-  xet(await doi("Chỉnh ở App"), "#1063: nút dẫn về nơi chỉnh chính «Chỉnh ở App & web»");
+  xet(await doi("Mở App"), "#1063: nút dẫn về nơi chỉnh chính «Mở App & web»");
   xet((await chu()).includes("Chặn: Theo danh sách"), "nút ghi chế độ hiện tại");
   xet(!(await chu()).includes("để về lại"), "không có hạn rút lại ⇒ không nhắc");
-  await bamChon('[aria-label="Chặn: Theo danh sách. Chỉnh ở App & web"]');
+  await bamChon('[aria-label="Chặn: Theo danh sách. Mở App & web để chỉnh"]');
   xet(await coChon('[role="radio"][aria-label="Theo danh sách"]'), "mở App & web có chọn Mở hết / Theo danh sách");
   kb["GET moi/rut-lai"] = { rutLai: { kieu: "mang_theo", tenNhaCu: "Nhà Mẹ Hoa", soBe: 1, soMay: 1, hetLuc: luc(-6000), conNgay: 5 } };
   await di("/hom-nay");
@@ -1962,7 +1962,7 @@ await kichBan("Lời xin app: thẻ xin ngay trên tab App & web ⇒ 3 cách ⇒
   await bamDau("Trừ sao");
   xet(await choGoi((x) => x.d === "yeu-cau/y5/dong-y" && x.body?.nhom === "tinh_phut"), "Trừ sao ⇒ dong-y {nhom: tinh_phut}");
   xet(await doi("Đã thêm YouTube · Trừ sao"), "màn «Đã thêm YouTube · Trừ sao»");
-  xet(await doi("Trừ sao · 1 sao = 1 phút xem"), "viên «Trừ sao · 1 sao = 1 phút xem»");
+  xet(await doi("Trừ sao · 1 phút = 1 sao"), "viên «Trừ sao · 1 phút = 1 sao»");
   nhatKy.length = 0;
   kb["GET con/c1/danh-sach"] = dsCon("c1", KEN, { app: { ...dsCon("c1", KEN).app, tinhPhut: [...dsCon("c1", KEN).app.tinhPhut, hangDs("YouTube", "app", "tinh_phut", ["youtube.exe"])] } });
   await bam("Đổi sang Không trừ sao");
@@ -2221,7 +2221,7 @@ await kichBan("#508 Hằng ngày · Thêm app: cùng bố cục bước App (app
   await di("/ung-dung/them?con=c1");
   xet(await doi("Chưa xếp ·"), "mở Thêm app ⇒ khối «Chưa xếp · N app» từ máy (giống Lần đầu)");
   nhatKy.length = 0;
-  await bamChon('[aria-label^="Không tính "]');
+  await bamChon('[aria-label^="Không trừ "]');
   xet(await doi("vào Không trừ sao?"), "#780 chạm nhóm ⇒ hỏi xác nhận, chưa POST");
   await bamChon('[aria-label^="Thêm "][aria-label*=" vào "]');
   xet(await choGoi((x) => x.d === "con/c1/danh-sach" && x.m === "POST" && x.body?.ds?.length === 1 && x.body.ds[0].nhom === "khong_tinh_phut" && !!x.body.ds[0].ten), "một chạm ⇒ POST danh-sach {nhom: khong_tinh_phut, ten}");
@@ -2822,7 +2822,7 @@ await kichBan("#967 Tab App & web: «+ Thêm app» ngay trên tab (không qua «
   await doi("+ Thêm app");
   await bam("+ Thêm app");
   xet(await doi("Thêm app cho"), "mở thẳng màn Thêm app của bé");
-  xet(await doi("Chọn «Trừ sao» hoặc «Không trừ sao» ở app phía trên là thêm ngay"), "#1052: chưa chọn ⇒ dòng sát nút nói đúng cách thêm (danh sách thêm ngay)");
+  xet(await doi("Chọn «Trừ sao» hoặc «Không trừ» ở app phía trên là thêm ngay"), "#1052: chưa chọn ⇒ dòng sát nút nói đúng cách thêm (danh sách thêm ngay)");
   xet(!(await chu()).includes("danh sách trên"), "#1052: không còn «Chạm chọn app ở danh sách trên»");
 });
 
@@ -3151,9 +3151,9 @@ await kichBan("#996 Web Ba Mẹ: Thêm app báo rõ + app vừa thêm biến kh�
   kb["POST con/c1/danh-sach"] = { daDat: [], choKhop: [] };
   await di("/ung-dung/them?con=c1");
   await doi("Chưa xếp ·");
-  const demNut = () => js(`[...document.querySelectorAll('[aria-label^="Không tính "]')].filter((e) => e.getBoundingClientRect().width > 0).length`);
+  const demNut = () => js(`[...document.querySelectorAll('[aria-label^="Không trừ "]')].filter((e) => e.getBoundingClientRect().width > 0).length`);
   const truoc = await demNut();
-  await bamChon('[aria-label^="Không tính "]');
+  await bamChon('[aria-label^="Không trừ "]');
   await doi("vào Không trừ sao?");
   await bamChon('[aria-label^="Thêm "][aria-label*=" vào "]');
   xet(await doi(`cho ${KEN} · Không trừ sao`), "thêm xong ⇒ thông báo «Đã thêm <app> cho <bé> · Không trừ sao»");

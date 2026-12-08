@@ -203,7 +203,7 @@ export function nhacThem(chon: ChonThem, loai: "app" | "trang", { go, soKq, dsSa
   const ten = loai === "app" ? "app" : "trang";
   if (soKq) return `Chạm ＋ ở ${ten} muốn thêm trong kết quả`;
   if (go.trim()) return null;      // đã gõ mà không có kết quả: chữ «trong» của KetQuaThem nói rồi (địa chỉ mạng nhà, app chưa có…) — không nói hai lần
-  if (dsSan) return "Chọn «Trừ sao» hoặc «Không trừ sao» ở app phía trên là thêm ngay, hoặc gõ tên app để tìm";
+  if (dsSan) return "Chọn «Trừ sao» hoặc «Không trừ» ở app phía trên là thêm ngay, hoặc gõ tên app để tìm";
   return loai === "app" ? "Gõ tên app vào ô tìm để chọn" : "Gõ địa chỉ trang web vào ô trên để chọn";
 }
 

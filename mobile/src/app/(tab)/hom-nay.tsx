@@ -240,7 +240,7 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
       <The hero style={{ overflow: "visible" }}>
         <View style={{ position: "absolute", left: 24, top: 0 }} pointerEvents="none"><DauSach mau={HERO.phu} rong={16} cao={22} /></View>
         <View style={{ position: "absolute", right: ROB_PHAI, top: ROB_TREN }} pointerEvents="none"><Rob ten={khoa ? "ngu" : "chi"} co={ROB_CO} /></View>
-        {/* chip trạng thái: máy khoá «Laptop, iPad · Đã khoá» (không bấm) — còn lại nút «Chặn: Theo danh sách / Chỉnh ở App & web ›» (#966, #1063) → tab App & web (Mở hết / Theo danh sách) */}
+        {/* chip trạng thái: máy khoá «Laptop, iPad · Đã khoá» (không bấm) — còn lại nút «Chặn: Theo danh sách / Mở App & web ›» (#966, #1063) → tab App & web (Mở hết / Theo danh sách) */}
         {khoa ? <ChipThe ic="khoa" nen="#1F2A44" dau={mayKhoa.length ? mayKhoa.join(", ") : "Máy"} cuoi="Đã khoá" />
           : matMangMay.length ? <ChipThe ic="wifi" icMau={HERO.phu} dau={matMangMay.join(", ")} cuoi="Mất mạng" cuoiMau={HERO.phu} />
           : <NutCheDo cheDo={cheDo} bam={() => router.push(`/chan?con=${conId}&k=${Date.now()}` as never)} />}
@@ -380,18 +380,18 @@ function OSo({ vong, mau, ic, so, nhan, nhanDoc, mui, bam }: { vong: number; mau
   );
 }
 
-/** #966: nút chế độ chặn đầu thẻ navy — dòng 1 chế độ hiện tại «Chặn: Theo danh sách», dòng 2 «Chỉnh ở App & web ›» (vàng) — #1063: chế độ chỉnh ở MỘT nơi (tab App & web), chỗ này chỉ hiện và dẫn về đó.
+/** #966: nút chế độ chặn đầu thẻ navy — dòng 1 chế độ hiện tại «Chặn: Theo danh sách», dòng 2 «Mở App & web ›» (vàng) — #1063: chế độ chỉnh ở MỘT nơi (tab App & web), chỗ này chỉ hiện và dẫn về đó.
  *  Cao ≥ 44 (chạm được), vừa phần chữ chừa Grow ở 320px; chữ chế độ quá dài thì «…». */
 function NutCheDo({ cheDo, bam }: { cheDo: string; bam: () => void }) {
   return (
     <View style={{ alignSelf: "stretch", marginRight: CHUA_ROB, flexDirection: "row" }}>
-      <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={`Chặn: ${cheDo}. Chỉnh ở App & web`}
+      <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={`Chặn: ${cheDo}. Mở App & web để chỉnh`}
         style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingVertical: 5, paddingLeft: 10, paddingRight: 12, borderRadius: 14,
           backgroundColor: "rgba(255,255,255,0.12)", boxShadow: "inset 0px 0px 0px 1px rgba(244,199,106,0.35)", maxWidth: "100%" }}>
         <IconNet ten="khien" co={18} mau={HERO.chu} />
         <View style={{ flexShrink: 1, minWidth: 0 }}>
           <Chu kieu="dam" co={12} dong={1} mau={HERO.chu} style={{ opacity: 0.85 }}>{`Chặn: ${cheDo}`}</Chu>
-          <Chu kieu="rat" co={14} dong={1} mau={HERO.phu}>{"Chỉnh ở App\u00A0&\u00A0web\u00A0›"}</Chu>
+          <Chu kieu="rat" co={14} dong={1} mau={HERO.phu}>{"Mở App\u00A0&\u00A0web\u00A0›"}</Chu>
         </View>
       </Pressable>
     </View>

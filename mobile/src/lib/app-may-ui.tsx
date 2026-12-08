@@ -117,7 +117,7 @@ export function KhoiAppMay({ ten, may, daXep, chon, ghep, chuaGhep, loc: locNgoa
                   </View>
                   {a.trinhDuyet ? null : <>
                     <NutNhom nhom="tinh_phut" ten={a.ten} chu="Trừ sao" bam={() => setCho({ k: a.k, nhom: "tinh_phut" })} />
-                    <NutNhom nhom="khong_tinh_phut" ten={a.ten} chu="Không tính" bam={() => setCho({ k: a.k, nhom: "khong_tinh_phut" })} />
+                    <NutNhom nhom="khong_tinh_phut" ten={a.ten} chu="Không trừ" bam={() => setCho({ k: a.k, nhom: "khong_tinh_phut" })} />
                   </>}
                 </View>
                   {cho?.k === a.k ? (

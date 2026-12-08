@@ -94,7 +94,7 @@ export async function homNayDung(fam: string, con: string, now = new Date(), o: 
     const phut = st?.luc && gioDiaPhuong(new Date(st.luc), tz).ngay === ngay ? Math.max(0, Math.round(Number(st.phutDaDung) || 0)) : 0;
     const k = `ios:${m.id}`, sao = saoMuc.get(k) ?? 0;
     saoMuc.delete(k);
-    if (phut > 0 || sao > 0) dongSo(`app:${k}`, { ten: `Tính phút trên ${m.name}`, muc: k, may: m.name, nen: m.platform, mayId: m.id, phut: Math.max(phut, sao), sao });
+    if (phut > 0 || sao > 0) dongSo(`app:${k}`, { ten: `App trên ${m.name}`, muc: k, may: m.name, nen: m.platform, mayId: m.id, phut: Math.max(phut, sao), sao });
   }
   let khac = 0;
   for (const [muc, sao] of saoMuc) {

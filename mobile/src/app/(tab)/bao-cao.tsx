@@ -138,7 +138,7 @@ function BaoCaoCon({ id }: { id: string }) {
                 <HangViec key={x.muc} dau={k === 0} trai={<OLomIcon ic={hoc ? (/điển|sách/i.test(x.ten ?? x.muc) ? "sach" : "may_tinh") : "game"} />} tieu={x.ten ?? x.muc}
                   phu={x.may ? x.may.replace(/ của .*$/, "").replace(/ · .*$/, "") : hoc ? "Không trừ sao" : "Trừ sao · 1 phút = 1 sao"}
                   phai={<View style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 11, backgroundColor: hoc ? M.xamSoft : M.chinhSoft }}>
-                    <Chu kieu="rat" co={12.5} so mau={hoc ? M.chu2 : M.chinhInk}>{`${hoc ? "Không tính" : "Chơi"} ${gioNgan(x.phut)}`}</Chu>
+                    <Chu kieu="rat" co={12.5} so mau={hoc ? M.chu2 : M.chinhInk}>{`${hoc ? "Không trừ sao" : "Chơi"} ${gioNgan(x.phut)}`}</Chu>
                   </View>}
                   bam={xemDung} />
               );
