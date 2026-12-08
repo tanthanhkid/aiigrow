@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { oMa, thamSoTai } from "./trang-tai.ts";
+import { LINK_TESTFLIGHT, oMa, thamSoTai } from "./trang-tai.ts";
 
 test("trang /tai đọc ?g=&ma= của link Ghép máy", () => {
   const t = thamSoTai({ g: "Ab3d_Ef9-hJk<script>", ma: "482017" }, "windows");
@@ -47,4 +47,8 @@ test("?cu=1 chỉ áp cho máy tính; điện thoại không bị coi là máy c
   assert.equal(thamSoTai({ cu: "1" }, "android").man, "chinh");
   assert.equal(thamSoTai({ cu: "1" }, "ios").man, "chinh");
   assert.equal(thamSoTai({ cu: "1" }, "mac").man, "cu");
+});
+
+test("iPhone/iPad cài app AiiGrow qua link TestFlight công khai (#1068)", () => {
+  assert.match(LINK_TESTFLIGHT, /^https:\/\/testflight\.apple\.com\/join\/[A-Za-z0-9]{8}$/);
 });

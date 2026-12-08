@@ -1,14 +1,15 @@
 // Trang tải công khai /tai — 8 màn Bàn thiết kế aiigrow-figma, hành trình web-tai (#307; bản đang dùng ghi ở PR): tự nhận hệ điều hành theo User-Agent,
-// MỘT nút tải đúng bộ cài (Windows .exe · Mac .pkg · Android .apk · iPhone/iPad mở trang /cai), «Đang tải», «Tải không được», «Máy quá cũ», hình mở file,
+// MỘT nút tải đúng bộ cài (Windows .exe · Mac .pkg · Android .apk · iPhone/iPad cài qua TestFlight), «Đang tải», «Tải không được», «Máy quá cũ», hình mở file,
 // «Không phải X?» chọn hệ khác (?os=). Link «Ghép máy» trong app Ba Mẹ là /tai?g=<token gói cài>&ma=<mã 6 số> (lib/ghep-may.ts): Windows ⇒ bộ cài mang sẵn
-// gói (tự ghép, route tai/ghep/[g]); iPhone/iPad ⇒ nút mở thẳng app AiiGrow Con kèm token; mã 6 số hiện ở bước 3 làm dự phòng.
+// gói (tự ghép, route tai/ghep/[g]); iPhone/iPad ⇒ MỘT app (#1068): cài app AiiGrow qua TestFlight công khai, mở chế độ máy Con rồi ghép bằng link/mã
+// của Ba Mẹ (link ghép có token thì thêm nút mở link ghép sau khi cài); mã 6 số hiện ở bước 3 (Android) / bước 2 (iPhone) làm dự phòng.
 export const metadata = { title: "Tải AiiGrow — AiiGrow", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
 import { headers } from "next/headers";
 import { BAN_AGENT_MAC, BAN_AGENT_WINDOWS, BAN_CON_ANDROID } from "@/lib/ban-agent.ts";
 import { heDieuHanh } from "@/lib/he-dieu-hanh.ts";
-import { linkTaiWindowsGhep, thamSoTai, type NenTai } from "@/lib/trang-tai.ts";
+import { LINK_TESTFLIGHT, linkTaiWindowsGhep, thamSoTai, type NenTai } from "@/lib/trang-tai.ts";
 import { Anh, Bt, Buoc, Canh, Chips, Dau, Khac, MuiTiep, NutTai, OMa, Tay } from "./Ban";
 import Chep from "./Chep";
 import TaiMay from "./TaiMay";
@@ -109,13 +110,15 @@ export default async function TrangTai({ searchParams }: { searchParams: Promise
         <div className="tb-the" style={{ padding: "18px 16px 16px" }}>
           {/* #267: iPhone / iPad không đổi người dùng ⇒ chỉ một bé (máy dùng chung: Windows, Mac, Android) */}
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14 }}><Bt ten="tablet" mau="lam" c={56} /><div><div className="tb-t1">Cài cho máy này</div><div className="tb-t2">Máy riêng của một bé · iPhone, iPad không dùng chung được</div></div></div>
-          {t.moApp
-            ? <NutTai href={t.moApp}>Mở trang cài cho iPhone</NutTai>
-            : <p className="tb-t2">Nhờ Ba Mẹ gửi link «Ghép máy» trong app Ba Mẹ, mở link đó trên máy này để cài. Đang thử qua TestFlight, nhắn AiiLab để nhận lời mời.</p>}
+          <NutTai href={LINK_TESTFLIGHT}>Cài AiiGrow qua TestFlight</NutTai>
+          <p className="tb-nho" style={{ marginTop: 8 }}>Cần app TestFlight của Apple — bấm link rồi bấm «Cài đặt»</p>
+          {t.moApp ? <div style={{ marginTop: 12 }}><NutTai href={t.moApp} tiep>Cài xong? Mở link ghép máy</NutTai></div> : null}
         </div>
         <ol className="tb-cac">
-          <Buoc so={1} lo={<div className="tb-lo hinh"><Bt ten="tai" mau="lam" c={120} /></div>} ten="Cài app AiiGrow Con" phu="Từ App Store" />
-          <Buoc so={2} lo={<div className="tb-lo hinh"><Bt ten="khien" mau="vang" c={120} /></div>} ten="Cài hồ sơ" phu="Bấm «Cho phép» rồi «Cài đặt»" />
+          <Buoc so={1} lo={<div className="tb-lo hinh"><Bt ten="tai" mau="lam" c={120} /></div>} ten="Cài app AiiGrow" phu="Qua TestFlight, bấm nút vàng ở trên" />
+          <Buoc so={2} lo={t.ma
+            ? <div className="tb-lo"><span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5, fontWeight: 800, color: "#2E3A50" }}><Anh ten="dt" co={28} />Mã từ điện thoại Ba Mẹ</span><OMa ma={t.ma} /></div>
+            : <div className="tb-lo hinh"><Bt ten="khien" mau="vang" c={120} /></div>} ten="Mở chế độ máy Con" phu="Ghép bằng link hoặc mã 6 số của Ba Mẹ" />
           <Buoc so={3} lo={<div className="tb-lo hinh"><Bt ten="dongho" c={120} /></div>} ten="Cho phép Thời gian sử dụng" phu="Ba Mẹ xác nhận một lần" />
         </ol>
         <MayTinh />

@@ -3,6 +3,9 @@
 import { mayQuaCu, tenMayCu, type HeDieuHanh } from "./he-dieu-hanh.ts";
 import { chuanToken, lienKetApp } from "./ios-link.ts";
 
+/** TestFlight công khai, nhóm «Phụ huynh dùng thử» — iPhone/iPad cài app AiiGrow (một app cho cả Ba Mẹ và máy Con, #1068). */
+export const LINK_TESTFLIGHT = "https://testflight.apple.com/join/e5Qkpq1E";
+
 export type NenTai = "windows" | "mac" | "android" | "ios";
 type ThamSoTai = {
   /** token gói cài (48 giờ) — bộ cài / app Con dùng để tự ghép (POST /api/device/ghep-goi); rỗng = mở trang không qua link ghép */
