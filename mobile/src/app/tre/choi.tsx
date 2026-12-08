@@ -8,7 +8,7 @@ import { kid, taiCheDo, taiSao, type TroChoi } from "@/lib/api-tre";
 import { dsTenApp } from "@/lib/ten-muc";
 import { soSao, soVN } from "@/lib/con-diu";
 import { D } from "@/lib/diu";
-import { Icon3D } from "@/lib/ui";
+import { Icon, SaoV } from "@/lib/ui";
 import { ChoD, ChuD, ManD, MatMangD, NutD, TheD } from "@/lib/ui-diu";
 import { useTaiTre } from "@/lib/ui-tre";
 
@@ -55,7 +55,7 @@ export default function ChoiBangSao() {
       {matMang || cu ? <MatMangD chu="Mất mạng rồi — phút chơi vẫn tính, sao trừ khi có mạng lại." /> : null}
       <TheD vang>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <Icon3D ten="sao" co={56} />
+          <SaoV co={48} />
           <View style={{ flex: 1 }}>
             <ChuD kieu="rat" co={13.5} mau={D.saoInk}>Con đang có</ChuD>
             <ChuD kieu="den" co={32} mau={D.saoInk} so>{soSao(s.sao)}</ChuD>
@@ -69,7 +69,7 @@ export default function ChoiBangSao() {
         <View style={{ flexDirection: "row", alignItems: "baseline", gap: 10 }}>
           <ChuD kieu="rat" co={15} style={{ flex: 1 }}>Chơi app Tính phút</ChuD>
           <ChuD kieu="den" co={18} mau={D.saoInk} so>{soSao(s.sao)}</ChuD>
-          <ChuD kieu="den" co={16} mau={D.chu3}>→</ChuD>
+          <Icon ten="mui_ten" co={16} mau={D.chu3} />
           <ChuD kieu="den" co={18} mau={D.xanhD} so>{`${soVN(s.phutChoiDuoc)} phút`}</ChuD>
         </View>
         <ChuD kieu="rat" co={13.5} mau={D.xanhD}>Hết sao thì dừng · không cần đổi</ChuD>

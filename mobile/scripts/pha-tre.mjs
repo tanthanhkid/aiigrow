@@ -338,7 +338,7 @@ await kichBan("Nhận nhiệm vụ → chụp bằng chứng (web: camera trình
   await xet(await doi("Làm xong thì chụp ảnh cho Ba Mẹ nhé!"), "đồng hồ nhiệm vụ + lời nhắc nộp");
   const tu = cham;
   await bam("Xong · chụp ảnh nộp");
-  await xet(await doi("📷 Ảnh · Rửa chén sau bữa ăn"), "camera mở ngay trong app");
+  await xet(await doi("Ảnh · Rửa chén sau bữa ăn"), "camera mở ngay trong app");
   await xet(await chupAnh(), "bấm chụp ⇒ mở camera / chọn ảnh của trình duyệt");
   await xet(await doi("Ba Mẹ đang xem nha!", 9000) && await doi("⏳ Chờ duyệt"), "gửi xong ⇒ chờ Ba Mẹ duyệt");
   await xet(coGoi("luot/l9/nop", (b) => b.anh?.[0]?.mime === "image/jpeg" && b.anh[0].base64.length > 10), "ảnh JPEG đã nén gửi kèm lượt");
@@ -358,7 +358,7 @@ await kichBan("Việc «bấm Xong» ⇒ nộp không cần bằng chứng", asy
 
 await kichBan("Mất mạng lúc nộp ⇒ bài vào hàng chờ trên máy, có mạng lại tự gửi", async () => {
   await di("/tre/chup/l9?nv=t0");
-  await doi("📷 Ảnh · Rửa chén sau bữa ăn");
+  await doi("Ảnh · Rửa chén sau bữa ăn");
   await sleep(800);
   matMang = true;
   await chupAnh();
@@ -375,7 +375,7 @@ await kichBan("Mất mạng lúc nộp ⇒ bài vào hàng chờ trên máy, có
 // #1077: hàng chờ ghi bền — tắt app lúc còn mất mạng, mở lại có mạng vẫn còn bài và tự gửi; bài gắn bé đã nộp (đổi bé ⇒ gửi bằng phiên bé đó)
 await kichBan("Mất mạng lúc nộp → tắt app → mở lại có mạng ⇒ bài còn, tự gửi", async () => {
   await di("/tre/chup/l9?nv=t0");
-  await doi("📷 Ảnh · Rửa chén sau bữa ăn");
+  await doi("Ảnh · Rửa chén sau bữa ăn");
   await sleep(800);
   matMang = true;
   await chupAnh();

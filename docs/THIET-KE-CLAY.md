@@ -1,5 +1,7 @@
 # Ngôn ngữ thiết kế AiiGrow — Clay gương (Thanh chốt 24/10/2026)
 
+> **Đã lỗi thời (từ 18–19/11/2026):** phong cách hiện hành là E «Ánh kim» (#386 #396 #397; đồng bộ cả luồng Con ở #442 — `docs/thiet-ke-chot/DOI-1911-442.md`): nền kem neumorphism, chữ navy `#0A1629`, nút vàng kim, icon **nét navy** Phosphor Regular (`IconNet`, `mobile/src/lib/icon-net.json`) thay icon 3D Fluent nhiều màu, sao = vector tô `#E2B354` viền `#C9973B` (`SaoV`). Token Ba Mẹ ở `mobile/src/lib/mau.ts`, phía Con ở `mobile/src/lib/diu.ts`. Phần dưới giữ làm lịch sử; chỗ nào khác Ánh kim thì theo thiết kế chốt.
+
 Áp cho **MỌI nền tảng có giao diện**: app mobile (phụ huynh + Con), web máy chủ (`server/app`: trang chủ, /tai, /cai, /chinh-sach-rieng-tu, /admin), agent Windows (tray, màn khoá), agent Mac (tray), chế độ máy Con iOS trong app AiiGrow (màn chặn `mobile/ios-khien/ShieldConfig`; app rời `agent-ios` đang bỏ từ 08/12), app Con Android (`agent-android`).
 Thanh 24/10: *"chọn 6 … vui và ánh men"* · *"rồi ghi lại đi áp dụng cho giao diện tất cả nền tảng"*.
 

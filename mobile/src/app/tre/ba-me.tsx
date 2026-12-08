@@ -12,15 +12,15 @@ import { router, useLocalSearchParams } from "expo-router";
 import { LoiApi } from "@/lib/api";
 import { may, type HoSoMay } from "@/lib/api-tre";
 import { useTre } from "@/lib/ui-tre";
-import { BONG_D, D, FD } from "@/lib/diu";
-import { Icon3D } from "@/lib/ui";
-import { BanPhim, ChonD, ChuD, DongD, LoiD, ManD, NutD, O6, PillD, TamTruot, TheD, TieuD, VongD, mmss, useDemNguoc } from "@/lib/ui-diu";
+import { D, FD } from "@/lib/diu";
+import { IconNet, type TenIcon } from "@/lib/ui";
+import { BanPhim, ChonD, ChuD, DongD, IcO, LoiD, ManD, NutD, O6, PillD, TamTruot, TheD, TieuD, VongD, mmss, useDemNguoc } from "@/lib/ui-diu";
 import { PHUT_BA_ME_TOI_DA, phutBaMe } from "@/lib/ma-ba-me";
 import { Khien, coKhien, nhipKhien } from "@/lib/khien-app";
 import { CAU_KHONG_HO_TRO } from "@/lib/khien-tre";
 import type { NhanChon } from "../../../modules/aiigrow-khien";
 
-const APP_MO: [Parameters<typeof Icon3D>[0]["ten"], string][] = [
+const APP_MO: [TenIcon, string][] = [
   ["dt", "Điện thoại"], ["tin", "Tin nhắn"], ["camera", "Máy ảnh"], ["web", "Trình duyệt"], ["lich", "Lịch"], ["game", "Trò chơi"], ["sach", "Sách"], ["banhrang", "Cài đặt"],
 ];
 
@@ -91,7 +91,7 @@ export default function BaMe() {
     return (
       <ManD day={<><LoiD loi={loi} /><NutD chu="Kết thúc phiên" ic="khoa" bam={ketThuc} dangChay={dang} /><ChuD co={13.5} mau={D.chu2} giua>Xong việc thì bấm «Kết thúc phiên»</ChuD></>}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          {voHan ? <Icon3D ten="mo_khoa" co={64} /> : <VongD ti={1} so={mmss(con)} co={84} day={8} />}
+          {voHan ? <IcO ic="mo_khoa" co={72} /> : <VongD ti={1} so={mmss(con)} co={84} day={8} />}
           <View style={{ flex: 1 }}>
             <TieuD chu="Ba Mẹ đang dùng" nho />
             <PillD chu="Không trừ giờ của con" loai="xanh" />
@@ -100,7 +100,7 @@ export default function BaMe() {
         <TheD style={{ flexDirection: "row", flexWrap: "wrap", rowGap: 14 }}>
           {APP_MO.map(([ic, t]) => (
             <View key={t} style={{ width: "25%", alignItems: "center", gap: 4 }}>
-              <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: D.ic, alignItems: "center", justifyContent: "center", boxShadow: BONG_D.lom }}><Icon3D ten={ic} co={34} /></View>
+              <IcO ic={ic} co={46} />
               <ChuD kieu="rat" co={12} mau={D.chu2} dong={1}>{t}</ChuD>
             </View>
           ))}
@@ -156,7 +156,7 @@ export default function BaMe() {
       <ChuD co={15} mau={D.chu2}>{dienThoai ? "Nhập mã rồi bấm «Xác nhận mã»" : "Nhập mã rồi bấm «Đăng xuất»"}</ChuD>
       <TheD mong>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <Icon3D ten="dt" co={28} />
+          <IconNet ten="dt" co={24} mau={D.chu} />
           <ChuD kieu="rat" co={14.5} style={{ flex: 1 }}>{"Mở app AiiGrow của Ba Mẹ → Máy của con → «Mã mở máy»"}</ChuD>
         </View>
       </TheD>

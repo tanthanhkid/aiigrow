@@ -9,7 +9,7 @@ import { TextInput, View } from "react-native";
 import { taiSao, xinVay } from "@/lib/api-tre";
 import { cauVay, hoaDau, soSao, soVN } from "@/lib/con-diu";
 import { D, FD } from "@/lib/diu";
-import { Icon3D, useLam } from "@/lib/ui";
+import { SaoV, useLam } from "@/lib/ui";
 import { ChoD, ChonD, ChuD, LoiD, ManD, NutD, TheD } from "@/lib/ui-diu";
 import { NO } from "@/lib/man-con";
 import { useTaiTre } from "@/lib/ui-tre";
@@ -43,9 +43,9 @@ export default function XinVay() {
     <ManD lui={true} tieu="Xin Ba Mẹ cho vay sao" day={<><LoiD loi={loiLam} />
       <NutD chu={`Xin Ba Mẹ cho vay ${soVN(soVay)} sao`} ic="gui" bam={xin} dangChay={dangChay} />
       <NutD chu="Xin mở app ›" loai="chu" bam={() => router.push("/tre/xin-phep?loai=cai_app")} /></>}>
-      <TheD vang={!am} style={am ? { backgroundColor: NO.nen, borderColor: NO.vien } : undefined}>
+      <TheD vang>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <Icon3D ten="sao" co={56} />
+          <SaoV co={48} />
           <View style={{ flex: 1 }}>
             <ChuD kieu="den" co={30} mau={am ? NO.chu : D.saoInk} so>{soSao(d.sao)}</ChuD>
             <ChuD kieu="rat" co={14} mau={am ? NO.chu : D.saoInk}>{d.hetSao ? "Hết sao rồi · 0 sao = 0 phút" : d.so.saoBiGiu > 0 ? hoaDau(d.so.cau.phut) : `${soVN(d.sao)} sao = ${soVN(d.sao)} phút`}</ChuD>
@@ -63,7 +63,7 @@ export default function XinVay() {
         <TextInput value={nhan} onChangeText={(x) => { if (!dangChay) khoa.current = null; setNhan(x); }} maxLength={100} accessibilityLabel="Nhắn Ba Mẹ" placeholder="vd Con làm nốt bài với bạn ạ"
           placeholderTextColor={D.chu3} style={{ fontFamily: FD.dam, fontSize: 16, color: D.chu, minHeight: 28, padding: 0 }} />
       </TheD>
-      <TheD mong style={{ backgroundColor: NO.nen, borderColor: NO.vien }}>
+      <TheD mong vang>
         <ChuD kieu="den" co={15} mau={NO.chu}>Sao vay là nợ</ChuD>
         <ChuD kieu="rat" co={13.5} mau={NO.chu}>Sao nhiệm vụ trả nợ trước</ChuD>
       </TheD>

@@ -130,7 +130,7 @@ export default function YeuCau() {
             </View>
           </TheD>
           {s && s.no > 0 ? (
-            <TheD mong style={{ backgroundColor: NO.nen, borderColor: NO.vien }}>
+            <TheD mong vang>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <View style={{ flex: 1 }}>
                   <ChuD kieu="den" co={15} mau={NO.chu}>{`Đang nợ Ba Mẹ ${soVN(s.no)} sao`}</ChuD>

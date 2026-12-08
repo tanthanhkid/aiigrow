@@ -5,7 +5,7 @@ import { View } from "react-native";
 import { NHOM_NV } from "@/lib/api";
 import { kid, type NhaTre, type NvTre, type NvTreSao } from "@/lib/api-tre";
 import { D } from "@/lib/diu";
-import { Icon3D } from "@/lib/ui";
+import { SaoV } from "@/lib/ui";
 import { CamXuc, ChoD, ChuD, DongD, ManD, MatMangD, NutD, PillD, SaoD, TheD } from "@/lib/ui-diu";
 import { cauTuChoi, phuNv, useTaiTre, useTre } from "@/lib/ui-tre";
 
@@ -64,7 +64,7 @@ export default function NhiemVu() {
       {xongDs.length ? <><NhomTieu chu="Xong hôm nay" so={xongDs.length} />{xongDs.map((x) => dong(x, "xong"))}</> : null}
       <TheD vang>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <Icon3D ten="sao" co={44} />
+          <SaoV co={40} />
           <View style={{ flex: 1 }}>
             <ChuD kieu="den" co={16} mau={D.saoInk}>Ba Mẹ duyệt là sao vào ví</ChuD>
             <ChuD kieu="rat" co={13.5} mau={D.saoInk}>{`Đang có ${sao} sao`}</ChuD>

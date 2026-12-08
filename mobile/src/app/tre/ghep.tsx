@@ -12,7 +12,7 @@ import { LoiApi } from "@/lib/api";
 import { may, nenMay } from "@/lib/api-tre";
 import { GHEP_THU_TOI_DA, loaiLoiGhep, maTuQr, type LoiGhep } from "@/lib/con-diu";
 import { BONG_D, D } from "@/lib/diu";
-import { Icon3D } from "@/lib/ui";
+import { IconNet } from "@/lib/ui";
 import { BanPhim, BuocD, CamXuc, ChoD, ChonD, ChuD, IcO, LoiD, ManD, MatMangD, NutD, O6, PillD, TheD, TieuD, useDemNguoc } from "@/lib/ui-diu";
 import { RobChao } from "@/lib/man-con";
 import { useTre } from "@/lib/ui-tre";
@@ -279,7 +279,7 @@ function QuetQr({ lui, go, ghep, dangChay, loi }: { lui: () => void; go: () => v
               ghep(b);
               setTimeout(() => { daQuet.current = false; }, 3000);
             }} />
-        ) : <Icon3D ten="tim_kiem" co={72} />}
+        ) : <IconNet ten="tim_kiem" co={64} mau={D.chu2} />}
         <View pointerEvents="none" style={{ width: 200, height: 200, borderRadius: 22, borderWidth: 3, borderColor: D.sao }} />
       </View>
       <ChuD kieu="rat" co={14} mau={D.chu2} giua>{web ? "Máy này không quét được — gõ mã 6 số thay nhé." : la ? "Mã này không phải của AiiGrow — quét mã trong «Ghép thêm máy» nhé." : `Mã đổi sau ${MA_PHUT} phút`}</ChuD>

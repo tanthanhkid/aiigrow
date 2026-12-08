@@ -4,8 +4,8 @@ import { router } from "expo-router";
 import { View } from "react-native";
 import { kid, type ThanhTich } from "@/lib/api-tre";
 import { BONG_D, D } from "@/lib/diu";
-import { Icon3D, type TenIcon } from "@/lib/ui";
-import { ChoD, ChuD, ManD, NutD, PillD, TheD, ThanhD } from "@/lib/ui-diu";
+import { Icon, type TenIcon } from "@/lib/ui";
+import { ChoD, ChuD, IcO, ManD, NutD, PillD, TheD, ThanhD } from "@/lib/ui-diu";
 import { ngayCua, useTaiTre } from "@/lib/ui-tre";
 
 const TEN_CAP = ["Hạt giống", "Nảy mầm", "Lá non", "Mầm xanh", "Cây non", "Cây lớn", "Ra hoa", "Kết trái", "Cổ thụ", "Rừng xanh"];
@@ -33,9 +33,9 @@ export default function HuyHieu() {
             style={{ flexBasis: "46%", flexGrow: 1, alignItems: "center", gap: 6, padding: 15, borderRadius: 22, backgroundColor: h.dat ? D.the : D.xamNhat,
               boxShadow: h.dat ? BONG_D.the : BONG_D.lom }}>
             <View style={{ opacity: h.dat ? 1 : 0.6 }}>
-              <Icon3D ten={HINH[h.ma] ?? "sao"} co={54} />
+              <IcO ic={HINH[h.ma] ?? "sao"} co={56} />
               {h.dat ? <View style={{ position: "absolute", right: -20, bottom: -4, width: 22, height: 22, borderRadius: 11, backgroundColor: D.dem, alignItems: "center",
-                justifyContent: "center", borderWidth: 2, borderColor: D.sao }}><ChuD kieu="rat" co={12} mau={D.sao}>✓</ChuD></View> : null}
+                justifyContent: "center", borderWidth: 2, borderColor: D.sao }}><Icon ten="tick" co={12} mau={D.sao} /></View> : null}
             </View>
             <ChuD kieu="den" co={15} giua dong={1}>{h.ten}</ChuD>
             <ChuD kieu="rat" co={12.5} mau={D.chu2} giua dong={2}>{h.dat && h.datLuc ? `Đạt ${ngayCua(h.datLuc).slice(0, 5)}` : h.mo_ta}</ChuD>

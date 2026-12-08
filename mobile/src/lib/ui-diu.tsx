@@ -1,12 +1,12 @@
 // Bộ thành phần phía Con trên điện thoại (bố cục bản «Dịu» L16, 06/11 `docs/thiet-ke-chot/con-dt-*`, kit-diu.css; chất liệu phong cách E «Ánh kim»
 // 18/11 #396 #397 — kem neumorphism, thẻ nổi bóng đôi, ô lõm, nút vàng kim chữ navy, tiêu đề Be Vietnam Pro ExtraBold). Token ở diu.ts — không dùng token Clay của Ba Mẹ. Mỗi thành phần chép đúng một lớp của kit: .tl/.phu (chữ), .b (nút 52), .the (thẻ),
-// .ic3 (ô icon 56), .vong (vòng giờ), .phim/.cham4 (bàn phím PIN), .pill/.hh2 (nhãn), thanh tab 4 mục, tấm trượt «Đổi bé / Đăng xuất».
+// .ic3 (ô icon tròn 46, icon nét navy — #442/#1078), .vong (vòng giờ), .phim/.cham4 (bàn phím PIN), .pill/.hh2 (nhãn), thanh tab 4 mục, tấm trượt «Đổi bé / Đăng xuất».
 import React, { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
-import { Icon, Icon3D, Rob, type LinhVat, type TenIcon } from "./ui";
+import { Icon, IconNet, Rob, SaoV, type LinhVat, type TenIcon } from "./ui";
 import { BONG_D, D, FD, KT, MEN_D } from "./diu";
 import { useTre } from "./ui-tre";
 import { chuAvt } from "./con-diu";
@@ -56,7 +56,7 @@ export function NutD({ chu, bam, loai = "chinh", ic, dangChay, tat, nho, nhanDoc
         alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 16, alignSelf: "stretch",
         backgroundImage: kim ? MEN_D.kim : undefined, boxShadow: kim && !pressed ? BONG_D.nut : BONG_D.lom,
         opacity: pressed ? 0.92 : 1, transform: [{ scale: pressed && !khoa ? 0.98 : 1 }] }, style]}>
-      {dangChay ? <ActivityIndicator color={mauChu} /> : ic ? <Icon3D ten={ic} co={26} /> : null}
+      {dangChay ? <ActivityIndicator color={mauChu} /> : ic ? <IconNet ten={ic} co={22} mau={mauChu} /> : null}
       <ChuD kieu="rat" co={nho ? 15.5 : 17} mau={mauChu} dong={1}>{chu}</ChuD>
     </Pressable>
   );
@@ -90,20 +90,24 @@ export function TheD({ children, vang, xanh, lom, mong, bam, style, nhanDoc }: {
   );
 }
 
-/** Ô icon (.ic3): vuông bo 18 kem lõm, icon 3D 40 (`nen` khác kem ⇒ không lõm — vd navy giờ ngủ). */
-export const IcO = ({ ic, co = 56, nen = D.ic }: { ic: TenIcon; co?: number; nen?: string }) => (
-  <View style={{ width: co, height: co, borderRadius: co * 0.32, backgroundColor: nen, alignItems: "center", justifyContent: "center",
-    boxShadow: nen === D.ic || nen === D.the ? BONG_D.lom : undefined }}>
-    <Icon3D ten={ic} co={co * 0.7} />
-  </View>
-);
+/** Ô icon (.ic3 «Ánh kim» #442): tròn kem phẳng, icon nét navy ≈ ½ cạnh ô (46 → 23); ô to (.vua/.to ≥ 72) nổi bóng đôi.
+ *  `nen` khác kem (vd navy giờ ngủ) ⇒ không bóng, icon kem sáng. */
+export const IcO = ({ ic, co = 46, nen = D.ic }: { ic: TenIcon; co?: number; nen?: string }) => {
+  const kem = nen === D.ic || nen === D.the || nen === D.nen;
+  return (
+    <View style={{ width: co, height: co, borderRadius: co / 2, backgroundColor: kem ? D.the : nen, alignItems: "center", justifyContent: "center",
+      boxShadow: kem && co >= 72 ? BONG_D.phim : undefined }}>
+      <IconNet ten={ic} co={Math.round(co * 0.5)} mau={kem ? D.chu : D.demChu} />
+    </View>
+  );
+};
 
 /** Dòng thẻ: ô icon + tiêu đề 17/800 + dòng phụ 14 + phần phải. */
 export function DongD({ ic, tieu, phu, phai, bam, nhan, mo }: { ic?: TenIcon; tieu: string; phu?: string; phai?: ReactNode; bam?: () => void; nhan?: ReactNode; mo?: boolean }) {
   return (
     <TheD bam={bam} mong nhanDoc={phu ? `${tieu}. ${phu}` : tieu}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12, opacity: mo ? 0.6 : 1 }}>
-        {ic ? <IcO ic={ic} co={52} /> : null}
+        {ic ? <IcO ic={ic} co={46} /> : null}
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <ChuD kieu="rat" co={17} dong={1}>{tieu}</ChuD>
           {phu ? <ChuD co={14} mau={D.chu2} dong={2}>{phu}</ChuD> : null}
@@ -123,7 +127,7 @@ export function PillD({ chu, loai = "xam", ic }: { chu: string; loai?: LoaiPill;
     : loai === "loi" ? [D.loiN, D.loi] : [D.xamNhat, D.chu2];
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 4, height: 28, paddingHorizontal: 10, borderRadius: 14, backgroundColor: nen, alignSelf: "flex-start" }}>
-      {ic ? <Icon3D ten={ic} co={16} /> : null}
+      {ic ? <IconNet ten={ic} co={15} mau={mau} /> : null}
       <ChuD kieu="den" co={13} mau={mau} dong={1}>{chu}</ChuD>
     </View>
   );
@@ -133,7 +137,7 @@ export function PillD({ chu, loai = "xam", ic }: { chu: string; loai?: LoaiPill;
 export const SaoD = ({ chu, mo }: { chu: string; mo?: boolean }) => (
   <View accessibilityLabel={`${chu} sao`} style={{ flexDirection: "row", alignItems: "center", gap: 4, height: 32, paddingLeft: 6, paddingRight: 10, borderRadius: 16,
     backgroundColor: mo ? D.xamNhat : D.sao, backgroundImage: mo ? undefined : MEN_D.kim, boxShadow: mo ? BONG_D.lom : BONG_D.nut }}>
-    <Icon3D ten="sao" co={20} />
+    <SaoV co={18} />
     <ChuD kieu="den" co={14} mau={mo ? D.chu2 : D.saoInk} so>{chu}</ChuD>
   </View>
 );
@@ -142,7 +146,7 @@ export const SaoD = ({ chu, mo }: { chu: string; mo?: boolean }) => (
 export const ChipD = ({ chu, ic, bam }: { chu: string; ic?: TenIcon; bam?: () => void }) => {
   const nd = (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6, height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: D.xamNhat, boxShadow: BONG_D.lom }}>
-      {ic ? <Icon3D ten={ic} co={20} /> : null}
+      {ic ? <IconNet ten={ic} co={18} mau={D.chu2} /> : null}
       <ChuD kieu="rat" co={13.5} mau={D.chu2} dong={1}>{chu}</ChuD>
     </View>
   );
@@ -184,7 +188,7 @@ export function ChipTen({ ten, i = 0, doiBe, dangXuat }: { ten: string; i?: numb
           backgroundColor: D.the, boxShadow: BONG_D.phim }}>
         <AvtD ten={ten} i={i} co={32} chon />
         <ChuD kieu="rat" co={15}>{ten}</ChuD>
-        <Text style={{ fontFamily: FD.rat, fontSize: 13, color: D.chu2 }}>▾</Text>
+        <IconNet ten="xuong" co={16} mau={D.chu2} />
       </Pressable>
       <TamTruot mo={mo} dong={() => setMo(false)} nhan="Đổi người hoặc đăng xuất">
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -278,7 +282,7 @@ export function BanPhim({ go, xoa, tat, nho }: { go: (k: string) => void; xoa: (
         <Pressable key={i} disabled={tat} onPress={() => (k === "x" ? xoa() : go(k))} accessibilityRole="keyboardkey" accessibilityLabel={k === "x" ? "Xoá một số" : k}
           style={({ pressed }) => [{ width: co, height: co, borderRadius: co / 2, alignItems: "center", justifyContent: "center" },
             k !== "x" && { backgroundColor: pressed ? D.xanhN : D.the, boxShadow: pressed ? BONG_D.lom : BONG_D.phim }]}>
-          {k === "x" ? <Text style={{ fontFamily: FD.den, fontSize: 26, color: D.chu2 }}>⌫</Text>
+          {k === "x" ? <IconNet ten="xoa_lui" co={30} mau={D.chu2} />
             : <Text style={{ fontFamily: FD.rat, fontSize: nho ? 26 : 30, color: D.chu }}>{k}</Text>}
         </Pressable>
       ))}
@@ -339,7 +343,7 @@ export function ThanhTabD({ dang, soTin: so }: { dang: TabD; soTin?: number }) {
             <Pressable key={m.ma} onPress={() => (d ? null : router.replace(`/tre/${m.ma}` as never))} accessibilityRole="tab" accessibilityState={{ selected: d }}
               accessibilityLabel={m.ma === "tin" && soTin ? `${m.chu}, ${soTin} tin mới` : m.chu}
               style={{ flex: 1, minWidth: 0, minHeight: 56, borderRadius: 20, alignItems: "center", justifyContent: "center", gap: 2, backgroundColor: d ? D.xanhN : "transparent", boxShadow: d ? BONG_D.lom : undefined }}>
-              <View><Icon3D ten={m.ic} co={26} />
+              <View><IconNet ten={m.ic} co={26} mau={d ? D.chu : D.chu3} />
                 {m.ma === "tin" && soTin ? (
                   <View style={{ position: "absolute", right: -10, top: -6, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: D.sao, alignItems: "center",
                     justifyContent: "center", paddingHorizontal: 4, borderWidth: 2, borderColor: D.the }}>
@@ -400,7 +404,7 @@ export function CamXuc({ lv, ic, tieu, phu, children, co = 150, toi }: { lv?: Li
 /** Băng mất mạng (kem lõm + wifi): «Mất mạng rồi. Ảnh vẫn còn nhé!». */
 export const MatMangD = ({ chu }: { chu: string }) => (
   <View accessibilityRole="alert" style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 18, backgroundColor: D.xamNhat, boxShadow: BONG_D.lom }}>
-    <Icon3D ten="wifi" co={26} />
+    <IconNet ten="wifi" co={24} mau={D.chu2} />
     <ChuD kieu="rat" co={14} mau={D.chu2} style={{ flex: 1 }}>{chu}</ChuD>
   </View>
 );
