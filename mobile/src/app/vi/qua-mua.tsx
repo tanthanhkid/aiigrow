@@ -5,7 +5,7 @@
 // «Mua» = cho quà vào kho của con như voucher 06/11 (trao tay, không thu tiền trong app); màn ghi rõ chưa thu tiền.
 // «Trao luôn cho <Con>» (quà đã ở kho của con) ⇒ POST qua/:id/trao-luon {con} (PR #253: trao ngay, không trừ sao). Voucher AiiCafe máy chủ chặn
 // 409 `voucher_can_thanh_toan` (cần thanh toán — chưa có) ⇒ ẩn nút, ghi một câu; lỗi khác ⇒ câu dễ hiểu (lib/noi-1411 › loiTraoLuon).
-import { router, useLocalSearchParams } from "expo-router";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 import { bm, LoiApi, type GiaDinh } from "@/lib/api";
 import { loiTraoLuon, quaTrongKho, type DongQua } from "@/lib/noi-1411";
@@ -16,8 +16,15 @@ import { icQua, tenVoucher, type NhomThuVien } from "@/lib/s3";
 import { OIcon } from "@/lib/ui-bm3";
 import { BaoLoi, baoKhiVe, ChoTai, Chu, Dong, Icon3D, M, Man, Nhom, Nut, tien, useLam, useTai, type TenIcon } from "@/lib/ui";
 import { soVN } from "@/lib/so-sao";
+import { MUA_QUA_BAT } from "@/lib/mua-qua";
 
-export default function QuaBaMeMua() {
+/** #1047: chưa có phần mua ⇒ mở thẳng đường này (bản app cũ, thông báo) thì về «Quà của <Con>» tab Ba Mẹ tự điền. */
+export default function QuaBaMeMuaCo() {
+  const { con } = useLocalSearchParams<{ con?: string }>();
+  return MUA_QUA_BAT ? <QuaBaMeMua /> : <Redirect href={{ pathname: "/vi/qua", params: { tab: "nha", ...(con ? { con } : {}) } }} />;
+}
+
+function QuaBaMeMua() {
   const { ma, con } = useLocalSearchParams<{ ma: string; con?: string }>();
   const { d, loi, matMang, tai } = useTai(async () => {
     const tham = con ? `?con=${encodeURIComponent(con)}` : "";

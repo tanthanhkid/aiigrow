@@ -12,6 +12,7 @@ import { cauThemQua, doiChonMau, type MauQua, type NhomThuVien } from "@/lib/s3"
 import { BaoLoi, baoKhiVe, ChoTai, ChonMot, Chu, M, Man, NhanMen, Nut, The, tien, useLam, useTai } from "@/lib/ui";
 import { GiaSao, NutCong } from "@/lib/ui-s3";
 import type { Ten3D } from "@/lib/icon-3d";
+import { MUA_QUA_BAT } from "@/lib/mua-qua";
 
 const IC_NHOM: Record<string, Ten3D> = { ba_me_mua: "the_qua", qua_nha: "qua" };
 const NGAN: Record<string, string> = { ba_me_mua: "Ba Mẹ mua", qua_nha: "Quà nhà" };
@@ -22,7 +23,8 @@ export default function ThuVienQua() {
   const { con } = useLocalSearchParams<{ con?: string }>();
   const { d, loi, matMang, tai } = useTai(async () => {
     const [tv, g] = await Promise.all([bm.goi<{ nhom: NhomThuVien[] }>(con ? `qua/thu-vien?con=${encodeURIComponent(con)}` : "qua/thu-vien"), bm.goi<GiaDinh>("gia-dinh")]);
-    return { nhom: tv.nhom, ten: con ? g.con.find((c) => c.id === con)?.ten ?? null : null };
+    // #1047: tắt mua quà ⇒ bỏ nhóm «Ba Mẹ mua» (máy chủ cũng đã bỏ — lọc thêm cho chắc)
+    return { nhom: tv.nhom.filter((g) => MUA_QUA_BAT || g.ma !== "ba_me_mua"), ten: con ? g.con.find((c) => c.id === con)?.ten ?? null : null };
   });
   const [loc, setLoc] = useState<string | null>(null);
   const [chon, setChon] = useState<string[]>([]);
@@ -52,7 +54,7 @@ export default function ThuVienQua() {
         <Anh3D ten="but" co={22} /><Chu kieu="rat" co={15.5} mau={M.chinhInk}>Tự đặt quà nhà</Chu>
       </NhanMen>
       {/* #492 Bàn: ba tab chia đều «Tất cả / Ba Mẹ mua / Quà nhà» */}
-      <ChonMot ds={[{ gia: "", chu: "Tất cả" }, ...d.nhom.map((g) => ({ gia: g.ma as string, chu: NGAN[g.ma] ?? g.ten }))]} gia={loc ?? ""} doi={(v) => setLoc(v || null)} />
+      {d.nhom.length > 1 ? <ChonMot ds={[{ gia: "", chu: "Tất cả" }, ...d.nhom.map((g) => ({ gia: g.ma as string, chu: NGAN[g.ma] ?? g.ten }))]} gia={loc ?? ""} doi={(v) => setLoc(v || null)} /> : null}
       {nhom.map((g) => (
         <View key={g.ma} style={{ gap: 8 }}>
           <The sat>

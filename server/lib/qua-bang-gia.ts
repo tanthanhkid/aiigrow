@@ -10,6 +10,7 @@ import { LoiNghiepVu } from "./loi.ts";
 import { ghiSuKien } from "./nhat-ky.ts";
 import { ghiDiem, khoaCon } from "./vi.ts";
 import * as pt from "./phan-thuong.ts";
+import { anViTatMua, muaQuaBat } from "./mua-qua.ts";
 
 type MauQua = { ma: string; ten: string; loai: "qua" | "dac_quyen" | "voucher" | "tiet_kiem"; diem: number; mo_ta?: string; hinh?: string;
   menh_gia?: number; chi_cuoi_tuan?: boolean; ton_kho?: number; toi_da_thang?: number; can_xac_nhan?: boolean };
@@ -85,8 +86,10 @@ export async function gieoQuaMacDinh(fam: string) {
     if (!f || f.qua_seed_luc) return 0;
     await t(`update families set qua_seed_luc = now() where id = $1`, [fam]);
     if ((await t(`select 1 from rewards where family_id = $1 limit 1`, [fam])).length) return 0;
-    for (const m of QUA_MAC_DINH) await pt.taoQua(fam, { ...m, mau: m.ma }, { t });
-    return QUA_MAC_DINH.length;
+    // #1047: tắt mua quà ⇒ không gieo voucher AiiCafe
+    const ds = QUA_MAC_DINH.filter((m) => !anViTatMua(m));
+    for (const m of ds) await pt.taoQua(fam, { ...m, mau: m.ma }, { t });
+    return ds.length;
   });
 }
 
@@ -97,7 +100,8 @@ export async function dsQua(fam: string, con?: string | null) {
   const giu = await q<{ reward_id: string; n: number }>(`select r.reward_id, count(*)::int as n from redemptions r join children c on c.id = r.child_id
       where c.family_id = $1 and r.trang_thai = 'giu' and r.reward_id is not null group by r.reward_id`, [fam]);
   const n = new Map(giu.map((x) => [x.reward_id, x.n]));
-  return { ds: ds.map((x) => quaRa(x, n.get(x.id) ?? 0)) };
+  // #1047: tắt mua quà ⇒ voucher đã lỡ có trong kho không hiện (gỡ khỏi kho; dữ liệu giữ, bật lại là hiện)
+  return { ds: ds.filter((x) => !anViTatMua(x)).map((x) => quaRa(x, n.get(x.id) ?? 0)) };
 }
 
 /** Thư viện mẫu theo nhóm (14/11: Ba Mẹ mua · Quà nhà), đánh dấu «Đã có» (cùng mã mẫu, hoặc cùng tên) trong nhà / với Con. */
@@ -111,7 +115,8 @@ export async function thuVien(fam: string, con?: string | null) {
   const giuTheo = new Map(giu.map((x) => [x.reward_id, x.n]));
   const dangCoMau = (ma: string) => { const ds = co.filter((x) => x.mau === ma && x.ton_kho !== null); return ds.length ? ds.reduce((t, x) => t + x.ton_kho! + (giuTheo.get(x.id) ?? 0), 0) : null; };
   const tonMau = (ma: string) => { const ds = co.filter((x) => x.mau === ma && x.ton_kho !== null); return ds.length ? ds.reduce((t, x) => t + x.ton_kho!, 0) : null; };
-  return { nhom: NHOM_THU_VIEN.map((g) => ({ ...g, ds: THU_VIEN.filter((m) => m.nhom === g.ma).map((m) => ({ ma: m.ma, ten: m.ten, moTa: m.mo_ta ?? null,
+  // #1047: tắt mua quà ⇒ không có nhóm «Ba Mẹ mua»
+  return { nhom: NHOM_THU_VIEN.filter((g) => muaQuaBat() || g.ma !== "ba_me_mua").map((g) => ({ ...g, ds: THU_VIEN.filter((m) => m.nhom === g.ma).map((m) => ({ ma: m.ma, ten: m.ten, moTa: m.mo_ta ?? null,
     hinh: m.hinh ?? null, sao: m.diem, loai: m.loai, menhGia: m.menh_gia ?? null, chiCuoiTuan: !!m.chi_cuoi_tuan, tonKho: m.ton_kho ?? null,
     canXacNhan: !!m.can_xac_nhan, daCo: coMau.has(m.ma) || coTen.has(m.ten.toLowerCase()),
     // #502: chỉ nhóm «Ba Mẹ mua» có số lượng — `dangCo` null = quà nhà (không đếm) hoặc chưa thêm
@@ -134,6 +139,8 @@ const apChoVao = async (fam: string, v: unknown): Promise<string[] | null> => {
 export async function themTuThuVien(fam: string, b: { mau?: unknown; con?: unknown; soLuong?: unknown }, nguoi: string) {
   const ma = [...new Set((Array.isArray(b.mau) ? b.mau : [b.mau]).map(String))].filter(Boolean);
   if (!ma.length || ma.some((x) => !theoMa.has(x))) throw new LoiNghiepVu("mau_sai", "Chọn quà trong thư viện");
+  // #1047: tắt mua quà ⇒ không thêm quà nhóm «Ba Mẹ mua» (app bản cũ còn gửi lên)
+  if (!muaQuaBat() && ma.some((x) => LA_BA_ME_MUA.has(x))) throw new LoiNghiepVu("mua_qua_tat", "Quà Ba Mẹ mua chưa mở — chọn quà nhà nhé", 409);
   const con = (await apChoVao(fam, b.con))?.[0] ?? null;     // màn thư viện mở theo MỘT Con (hoặc cả nhà)
   const co = await q<CungMau>(`select id, mau, ap_cho, bat from rewards where family_id = $1 and mau = any($2::text[]) order by created_at`, [fam, ma]);
   const ids: string[] = [], tenThem: string[] = [];
@@ -175,6 +182,7 @@ export async function datSoLuong(fam: string, id: string, n: number) {
   const x = await one<{ id: string; ton_kho: number | null; mau: string | null }>(`select id, ton_kho, mau from rewards where id = $1 and family_id = $2`, [id, fam]);
   if (!x) throw new LoiNghiepVu("khong_thay", "Không thấy phần thưởng", 404);
   if (x.ton_kho === null && !(x.mau && LA_BA_ME_MUA.has(x.mau))) throw new LoiNghiepVu("khong_dem", "Quà nhà không đếm số lượng", 409);
+  if (!muaQuaBat() && x.mau && LA_BA_ME_MUA.has(x.mau) && THU_VIEN.find((m) => m.ma === x.mau)?.loai === "voucher") throw new LoiNghiepVu("mua_qua_tat", "Quà Ba Mẹ mua chưa mở", 409);   // #1047
   const so = Math.max(0, Math.min(99, Math.round(Number(n)) || 0));
   const giu = (await one<{ n: number }>(`select count(*)::int as n from redemptions where reward_id = $1 and trang_thai = 'giu'`, [id]))!.n;
   await q(`update rewards set ton_kho = $2 where id = $1`, [id, Math.max(0, so - giu)]);
@@ -187,6 +195,7 @@ export async function muaThem(fam: string, id: string, them: unknown, nguoi: str
   const x = await one<{ ton_kho: number | null; mau: string | null; ten: string }>(`select ton_kho, mau, ten from rewards where id = $1 and family_id = $2`, [id, fam]);
   if (!x) throw new LoiNghiepVu("khong_thay", "Không thấy phần thưởng", 404);
   if (x.ton_kho === null && !(x.mau && LA_BA_ME_MUA.has(x.mau))) throw new LoiNghiepVu("khong_dem", "Quà nhà không đếm số lượng", 409);
+  if (!muaQuaBat() && x.mau && LA_BA_ME_MUA.has(x.mau)) throw new LoiNghiepVu("mua_qua_tat", "Quà Ba Mẹ mua chưa mở", 409);   // #1047: «Mua thêm» (app bản cũ) chặn khi tắt
   const r = await one<{ ton_kho: number }>(`update rewards set ton_kho = least(coalesce(ton_kho, 1) + $2, 99) where id = $1 returning ton_kho`, [id, t]);
   await ghiSuKien(fam, "mua_them_qua", { ten: x.ten, them: t }, { nguoi });
   return { id, tonKho: r!.ton_kho };
@@ -233,6 +242,7 @@ export async function luuQuaMacDinh(fam: string, b: { chon?: unknown; con?: unkn
   const con = (await apChoVao(fam, b.con))?.[0] ?? null;
   const co = await q<CungMau>(`select id, mau, ap_cho, bat from rewards where family_id = $1 and mau = any($2::text[]) order by created_at`, [fam, QUA_MAC_DINH.map((m) => m.ma)]);
   for (const m of QUA_MAC_DINH) {
+    if (anViTatMua(m)) continue;                              // #1047: tắt mua quà ⇒ không tạo / không đụng voucher
     const cung = co.filter((x) => x.mau === m.ma);
     // có `con`: chỉ dòng áp cho Con đó / mọi Con (bỏ tick không xoá quà riêng của anh chị em)
     const r = cung.find((x) => !x.ap_cho || (con !== null && x.ap_cho.includes(con))) ?? (con ? undefined : cung[0]);
@@ -262,6 +272,7 @@ async function chanTrungTen(fam: string, ten: unknown, apCho: string[] | null, b
 /** Ba Mẹ tạo quà riêng («Tự đặt quà riêng») — voucher AiiCafe được tạo lại (06/11). */
 export async function taoQuaRieng(fam: string, b: Record<string, unknown>, nguoi?: string | null) {
   const v = thanQua(b);
+  if (anViTatMua({ loai: String(v.loai ?? "") })) throw new LoiNghiepVu("mua_qua_tat", "Voucher chưa mở — tạo quà Ba Mẹ trao tay nhé", 409);   // #1047
   const apCho = await apChoVao(fam, v.ap_cho);
   await chanTrungTen(fam, v.ten, apCho);
   return tx(async (t) => {
@@ -276,6 +287,7 @@ export async function taoQuaRieng(fam: string, b: Record<string, unknown>, nguoi
 /** Ba Mẹ sửa quà (tên, hình, giá, điều kiện, áp cho). */
 export async function suaQuaS3(fam: string, id: string, b: Record<string, unknown>) {
   const v = thanQua(b);
+  if (anViTatMua({ loai: String(v.loai ?? "") })) throw new LoiNghiepVu("mua_qua_tat", "Voucher chưa mở — tạo quà Ba Mẹ trao tay nhé", 409);   // #1047
   if (v.ap_cho !== undefined) v.ap_cho = await apChoVao(fam, v.ap_cho);
   // #964: đổi tên / áp cho ⇒ không trùng tên quà khác (quà đang cất không tính)
   const cu = await one<{ ten: string; ap_cho: string[] | null; bat: boolean }>(`select ten, ap_cho, bat from rewards where id = $1 and family_id = $2`, [id, fam]);

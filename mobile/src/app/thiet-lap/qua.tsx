@@ -14,6 +14,7 @@ import { DauMan, LienKet } from "@/lib/lan-dau";
 import { TheDs } from "@/lib/lan-dau-ds";
 import { khoaTenQua, tenVoucher, type NhomThuVien, type MauQua } from "@/lib/s3";
 import { layTl } from "@/lib/thiet-lap";
+import { MUA_QUA_BAT } from "@/lib/mua-qua";
 import { docSoNguyen, loiSoNguyen, soNguyenGo } from "@/lib/so-nguyen";
 import { BangTruot, BaoLoi, ChoTai, Chu, F, IconNet, LopMen, M, Man, Nut, ONhap, useHoanTac, useLam, useTai } from "@/lib/ui";
 import { ThanhBuoc5 } from "@/lib/ui-s3";
@@ -33,7 +34,8 @@ export default function ObQua() {
   const tl = layTl();
   const ten = tl.tenCon ?? "con";
   const con = tl.conId;
-  const [tab, setTab] = useState<Tab>("tat_ca");
+  // #1047: tắt mua quà ⇒ không tab, chỉ «Quà nhà» (khung «Thêm quà nhà» + danh sách)
+  const [tab, setTab] = useState<Tab>(MUA_QUA_BAT ? "tat_ca" : "qua_nha");
   const [sl, setSl] = useState<Record<string, number>>({});
   const [hoi, setHoi] = useState(false);
   const { guiCham, noi } = useHoanTac();            // xoá quà đã điền: hoàn tác 8 giây trước khi gửi máy chủ
@@ -46,7 +48,7 @@ export default function ObQua() {
   });
   const [daXoa, setDaXoa] = useState<string[]>([]);
   const sang = () => router.push("/thiet-lap/gio");
-  const dsMua = d?.nhom.find((g) => g.ma === "ba_me_mua")?.ds ?? [];
+  const dsMua = (MUA_QUA_BAT ? d?.nhom.find((g) => g.ma === "ba_me_mua")?.ds : null) ?? [];
   const dsNha = d?.nhom.find((g) => g.ma === "qua_nha")?.ds ?? [];
   const dat = (ma: string, n: number) => setSl((x) => ({ ...x, [ma]: Math.max(0, Math.min(99, n)) }));
   // #502: «Ba Mẹ mua» có số lượng — số ban đầu = «Đang có» máy chủ (quà đã thêm từ trước), +/− đặt lại số; quà nhà không đếm
@@ -72,7 +74,7 @@ export default function ObQua() {
     <Man dau={<DauMan ve="/thiet-lap/mau" phai={<ThanhBuoc5 dang={3} />} />} noi={noi}
       day={<><BaoLoi loi={loi} /><Nut chu={cauNut} rong dangChay={dangChay || lt.dangChay} bam={tongQua ? xong : sang} /><LienKet chu="Để sau, chọn quà sau" bam={() => { if (!dangChay && !lt.dangChay) sang(); }} /></>}>
       <Text accessibilityRole="header" style={{ fontFamily: F.tieu, fontSize: 24, lineHeight: 30, letterSpacing: -0.5, color: M.chu, marginLeft: 4 }}>Quà của {ten}</Text>
-      <TabQua dang={tab} doi={setTab} />
+      {MUA_QUA_BAT ? <TabQua dang={tab} doi={setTab} /> : null}
       {!d ? <ChoTai loi={loiTai} matMang={matMang} tai={tai} /> : (
         <>
           {tab !== "qua_nha" ? (

@@ -1,15 +1,21 @@
 // them-hn2754ce «Quà Ba Mẹ mua · chi tiết» (thiết kế chốt 14/11): hình to, tên, mô tả, Ba Mẹ trả / Con đổi bằng, 3 dòng điều kiện, Số lượng −/＋,
 // «Mua · 50.000đ». Thanh toán (them-bbxb64oc) + «Đã mua quà» (them-j1zshjyw) CHƯA có cổng thanh toán ⇒ nút mua mở bảng «Nhắn AiiGrow để mua» (Hỗ trợ).
 import { useState } from "react";
-import { router, useLocalSearchParams } from "expo-router";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { BONG, KHOI } from "@/lib/clay";
 import { DauMan } from "@/lib/lan-dau";
 import { BangTruot, Chu, F, Icon3D, M, Man, Nut } from "@/lib/ui";
 import { ThanhBuoc5 } from "@/lib/ui-s3";
 import { dong, soCham, VOUCHER } from "@/lib/voucher-lan-dau";
+import { MUA_QUA_BAT } from "@/lib/mua-qua";
 
-export default function QuaMua() {
+/** #1047: chưa có phần mua ⇒ mở thẳng đường này thì về bước Quà. */
+export default function QuaMuaCo() {
+  return MUA_QUA_BAT ? <QuaMua /> : <Redirect href="/thiet-lap/qua" />;
+}
+
+function QuaMua() {
   const { ma } = useLocalSearchParams<{ ma?: string }>();
   const v = VOUCHER.find((x) => x.ma === ma) ?? VOUCHER[1];
   const [sl, setSl] = useState(1);
