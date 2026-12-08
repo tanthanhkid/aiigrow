@@ -1,6 +1,6 @@
 // #1054: hook bé đang chọn dùng chung cho tab Việc & quà · App & web · Báo cáo (kho + luật chọn: chon-be.ts).
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { useNavigation } from "expo-router";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useFocusEffect, useNavigation } from "expo-router";
 import { chonBe, datBeDangChon, docBeDangChon, ngheBeDangChon } from "./chon-be";
 
 /** `vao` = ?con= của route, `nonce` = tham số buộc áp lại cùng ?con= (chip «Chặn» Hôm nay). Trả [bé hiện, đổi bé].
@@ -12,14 +12,16 @@ export function useBeDangChon(ds: readonly { id: string }[] | undefined, vao?: s
   const khoa = vao ? `${vao}|${nonce ?? ""}` : null;
   const [ap, setAp] = useState<{ khoa: string | null; id: string | null }>({ khoa: null, id: null });
   if (khoa !== ap.khoa) setAp({ khoa, id: vao ?? null });
-  // đã thành bé dùng chung (hoặc bé không còn trong nhà) ⇒ thôi giữ riêng: tab khác đổi bé thì tab này theo
-  else if (ap.id && ds && (luu === ap.id || !ds.some((c) => c.id === ap.id))) setAp({ khoa, id: null });
+  // đã thành bé dùng chung ⇒ thôi giữ riêng: tab khác đổi bé thì tab này theo. ?con= chưa có trong danh sách (tab còn danh sách cũ, bé vừa
+  // thêm) thì vẫn giữ chờ danh sách mới; bé đã xoá thì chonBe tự bỏ qua.
+  else if (ap.id && luu === ap.id) setAp({ khoa, id: null });
   const hien = chonBe(ds, (ap.khoa === khoa ? ap.id : vao) ?? undefined, luu);
   const apHopLe = !!ap.id && ap.khoa === khoa && !!ds?.some((c) => c.id === ap.id);
   useEffect(() => { if (apHopLe && ap.id) datBeDangChon(ap.id); }, [apHopLe, ap.id]);
-  // ?con= trên đường dẫn của CHÍNH tab này theo bé đang hiện (đổi bé ở tab khác / chip) ⇒ F5 không đưa bé cũ trở lại
-  const lechDuong = !!vao && !ap.id && ap.khoa === khoa && !!hien && hien !== vao;
-  useEffect(() => { if (lechDuong && hien) nav.setParams({ con: hien } as never); }, [lechDuong, hien, nav]);
+  // ?con= trên đường dẫn của CHÍNH tab này theo bé đang hiện (đổi bé ở tab khác / chip) ⇒ F5 không đưa bé cũ trở lại.
+  // Chỉ khi tab đang mở (useFocusEffect) và ?con= là bé có thật trong danh sách (không đè theo danh sách cũ).
+  const lechDuong = !!vao && !ap.id && ap.khoa === khoa && !!hien && hien !== vao && !!ds?.some((c) => c.id === vao);
+  useFocusEffect(useCallback(() => { if (lechDuong && hien) nav.setParams({ con: hien } as never); }, [lechDuong, hien, nav]));
   const doi = (id: string) => { setAp((a) => ({ ...a, id: null })); datBeDangChon(id); };
   return [hien, doi];
 }

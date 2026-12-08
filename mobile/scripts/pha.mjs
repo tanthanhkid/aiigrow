@@ -3094,13 +3094,21 @@ await kichBan("#1054 Web Ba Mẹ: bấm thông báo mở đúng lời xin ở Ch
   xet(await doi(`${KEN} xin mở YouTube`), "Thông báo có dòng lời xin YouTube");
   await bam(`${KEN} xin mở YouTube`);
   const d1 = await duong((d) => d.startsWith("/cho-duyet"));
-  xet(d1 === "/cho-duyet?xin=y5", `bấm thông báo ⇒ Chờ duyệt kèm id lời xin (${d1})`);
+  xet(d1.startsWith("/cho-duyet"), `bấm thông báo ⇒ Chờ duyệt (${d1}; ?xin= được nhận rồi xoá khỏi đường dẫn)`);
   let noi = "";
   for (let t = 0; t < 8000 && !noi; t += 250) { noi = String(await chuNoi() ?? ""); if (!noi) await sleep(250); }
   xet(noi.includes("YouTube") && !noi.includes("trang-thu-"), `làm nổi đúng lời xin YouTube (${noi.slice(0, 80)})`);
   await sleep(900);
   xet(await trongKhung(), "mục được làm nổi đã cuộn vào khung nhìn");
   xet(!(await chu()).includes("không còn chờ Ba Mẹ"), "lời xin còn chờ ⇒ không báo «không còn»");
+  // 1b. quay lại Thông báo, bấm lại đúng thông báo đó ⇒ lại làm nổi (mỗi lần bấm là một lượt mới)
+  await js("history.back()");
+  xet(await doi(`${KEN} xin mở YouTube`), "quay lại Thông báo");
+  await bam(`${KEN} xin mở YouTube`);
+  await duong((d) => d.startsWith("/cho-duyet"));
+  noi = "";
+  for (let t = 0; t < 8000 && !noi; t += 250) { noi = String(await chuNoi() ?? ""); if (!noi) await sleep(250); }
+  xet(noi.includes("YouTube"), "bấm lại cùng thông báo ⇒ vẫn làm nổi đúng lời xin");
   // 2. lời xin đã được trả lời (không còn trong Chờ duyệt) ⇒ nói rõ, không làm nổi mục khác
   await di("/cho-duyet?xin=y-da-xong");
   xet(await doi("Lời xin này đã được trả lời hoặc đã hết hạn — không còn chờ Ba Mẹ."), "lời xin không còn ⇒ «Lời xin này đã được trả lời hoặc đã hết hạn…»");
