@@ -1276,9 +1276,11 @@ await kichBan("Hết phiên (401) ⇒ về màn Chào", async () => {
 
 await kichBan("Tài khoản của bạn ⇒ Xoá tài khoản (thiết kế 14/11 bm-ca-nha/08, 11): máy chủ chặn khi còn người lớn / còn máy; người cuối ⇒ nói rõ hậu quả + mật khẩu ⇒ xoá ⇒ về màn Chào", async () => {
   await di("/cai-dat");
-  xet(await doi("Chủ nhà · tài khoản của bạn"), "tab Cả nhà có dòng «tài khoản của bạn»");
-  await bam("Chủ nhà · tài khoản của bạn");
-  xet(await doi("Xoá hẳn, không lấy lại được"), "mở màn Tài khoản của bạn, dòng Xoá tài khoản nói rõ không lấy lại được");
+  xet(await doi("Người tạo nhà · tài khoản của bạn"), "tab Cả nhà có dòng «tài khoản của bạn» (#1066: «Người tạo nhà», không «Chủ nhà»)");
+  xet(await doi("Tên, mật khẩu, đăng xuất, xoá tài khoản"), "#1066: «Cài đặt chung» có hàng «Tài khoản» rõ ràng");
+  await bam("Tên, mật khẩu, đăng xuất, xoá tài khoản");
+  xet(await doi("Xoá hẳn, không lấy lại được"), "hàng «Tài khoản» mở màn Tài khoản của bạn, dòng Xoá tài khoản nói rõ không lấy lại được");
+  xet(await doi("Trên trình duyệt này") && !((await chu()) ?? "").includes("Trên điện thoại này"), "#1066: web ⇒ «Đăng xuất · Trên trình duyệt này»");
   await bam("Xoá tài khoản");
   xet(await choGoi((x) => x.d === "xoa-tai-khoan" && x.body?.kiemTra === true), "hỏi máy chủ trước (kiemTra)");
   xet(await doi("Chưa xoá được tài khoản người tạo nhà"), "còn người lớn khác ⇒ bảng hướng dẫn mời ra trước");
@@ -1709,6 +1711,15 @@ await kichBan("#1035: một bộ số «việc cần Ba Mẹ» — chấm Hôm n
   await di("/thong-bao");
   xet(await doi("Cần trả lời"), "Thông báo đã tải");
   xet(/Cần trả lời 5(?!\d)/.test(await chu()), "«Cần trả lời 5»");
+  // #1066: tab «Cần trả lời» chia nhóm theo loại — không lẫn việc, app, quà
+  await bam("Cần trả lời");
+  xet(await doi("Việc con nộp"), "#1066: «Cần trả lời» có nhóm «Việc con nộp»");
+  {
+    const t = (await chu()) ?? "", vt = (x) => t.indexOf(x);
+    xet(["Việc con nộp", "Xin vay sao", "Quà", "Máy & cảnh báo"].every((x) => vt(x) >= 0) && vt("Việc con nộp") < vt("Ken nộp «Rửa chén") && vt("Xin vay sao") < vt("Xin vay 15 sao")
+      && vt("Quà") < vt("Ken đổi «Chọn món") && vt("Máy & cảnh báo") < vt("Cảnh báo thử một") && vt("Máy & cảnh báo") < vt("Máy thử hai") && !t.includes("Trước đó"),
+      "#1066: mỗi dòng nằm dưới đúng nhóm (việc · xin vay sao · quà · máy & cảnh báo), không chia «Hôm nay / Trước đó»");
+  }
 });
 
 await kichBan("Đổi tab qua lại ×3 rồi về Hôm nay ⇒ vẫn bấm được + cuộn được (TestFlight build 10: Trang chủ đứng)", async () => {
@@ -1765,7 +1776,8 @@ await kichBan("Giờ yên lặng: bật ⇒ lưu ⇒ báo đã bật", async () 
 await kichBan("#1038 Trợ năng: hàng trong Cả nhà có tên đọc; công tắc thông báo role=switch + aria-checked đổi theo trạng thái", async () => {
   await di("/cai-dat");
   await doi("Người lớn trông con");
-  xet(await coChon('[role="button"][aria-label*="Chủ nhà · tài khoản của bạn"]'), "hàng người lớn đọc tên + vai");
+  xet(await coChon('[role="button"][aria-label*="Người tạo nhà · tài khoản của bạn"]'), "hàng người lớn đọc tên + vai");
+  xet(await coChon('[role="button"][aria-label^="Tài khoản, Tên, mật khẩu"]'), "#1066: hàng «Tài khoản» đọc tiêu đề + phụ đề");
   xet(await coChon('[role="button"][aria-label^="Thông báo, "]'), "hàng «Thông báo» đọc tiêu đề + phụ đề");
   xet(await coChon('[role="button"][aria-label="Hỏi AiiGrow, Nhắn tin, câu hỏi hay gặp"]'), "hàng «Hỏi AiiGrow» đọc đúng chữ hiện");
   xet(await coChon('[role="button"][aria-label="Mời người nhà"]') && await coChon('[role="button"][aria-label="Đăng xuất"]'), "nút «Mời người nhà», «Đăng xuất» có tên đọc");
@@ -1858,7 +1870,7 @@ await kichBan("Hồ sơ Con: mục «Liên kết AiiRob» hiện mã <family_id>
   await goi("Browser.grantPermissions", { origin: GOC, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
   await di("/ho-so/c1");
   xet(await doi("Liên kết AiiRob"), "có mục Liên kết AiiRob");
-  xet(await doi("Bấm «Sao chép mã» rồi dán vào AiiRob"), "có 1 câu giải thích");
+  xet(await doi("AiiRob là app học AI và lập trình của AiiLab") && await doi("bấm «Sao chép mã», dán vào AiiRob"), "#1066: giải thích AiiRob là gì + cách dùng mã");
   xet(!((await chu()) ?? "").includes(MA_AIIROB), "chuỗi mã dài không hiện làm nội dung chính");
   xet(nhatKy.some((x) => x.m === "GET" && x.d === "con/c1/lien-ket-aiirob"), "gọi GET con/c1/lien-ket-aiirob");
   await bam("Sao chép mã");

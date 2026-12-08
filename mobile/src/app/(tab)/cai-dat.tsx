@@ -1,6 +1,7 @@
 // Tab «Cả nhà» (thiết kế 14/11 bm-ca-nha/01 them-h60stad7 = bm-cai-dat/01 bm2-gia-dinh, 02): các con (+ Thêm con) · người lớn trông con (dòng của mình
 // «Bạn · tài khoản của bạn» ⇒ /tai-khoan; lời mời đang chờ hàng vàng «Chưa nhận lời mời · Gửi lại»; người khác «Vào nhà từ dd/mm» ⇒ /thanh-vien;
-// «Mời người nhà») · máy của con · cài đặt chung (Thông báo, Quà con đổi bằng sao, Hỏi AiiGrow) · Đăng xuất.
+// «Mời người nhà») · máy của con · cài đặt chung (Tài khoản, Thông báo, Quà con đổi bằng sao, Hỏi AiiGrow) · Đăng xuất.
+// #1066: hàng «Tài khoản» rõ ràng ở «Cài đặt chung» (trước chỉ vào được bằng hàng tên mình); người tạo nhà ghi «Người tạo nhà», không kèm vai «Như Ba Mẹ».
 // 14/11: «Xoá tài khoản» chuyển vào «Tài khoản của bạn» (bm-ca-nha/08, 11); bỏ dòng «Cảnh báo & quy tắc tự động» (không còn trên thiết kế — các màn
 // bm3-duyet-canh-bao* đã xoá; cảnh báo từng cái vẫn mở từ Hôm nay).
 // #325 (bàn them-h60stad7@v10 = bm2-gia-dinh@v9 = them-99ji705p@v10): hàng lời mời và «Gửi lại» mở «Đã mời <tên>!» (data-toi them-hfd2drjy — «Huỷ lời mời» ở
@@ -52,9 +53,9 @@ export default function CaiDat() {
     await tai();
   });
   const dongNguoi = (x: (typeof d.tv.ds)[number], i: number) => (
-    <Dong key={x.id} dau={i === 0} tieu={x.ten} phu={x.laToi ? (x.laChuNha ? "Chủ nhà · tài khoản của bạn" : `${TEN_QUYEN[x.quyen]} · tài khoản của bạn`) : `${TEN_QUYEN[x.quyen]}${x.vaoLuc ? ` · từ ${ngayThang(x.vaoLuc)}` : ""}`}
+    <Dong key={x.id} dau={i === 0} tieu={x.ten} phu={x.laToi ? (x.laChuNha ? "Người tạo nhà · tài khoản của bạn" : `${TEN_QUYEN[x.quyen]} · tài khoản của bạn`) : x.laChuNha ? "Người tạo nhà" : `${TEN_QUYEN[x.quyen]}${x.vaoLuc ? ` · từ ${ngayThang(x.vaoLuc)}` : ""}`}
       trai={<Avt ten={x.ten} mau={MAU_NGUOI[i % MAU_NGUOI.length]} co={40} />}
-      phai={<Icon ten="phai" mau={M.oNhap} co={18} />} docThem={x.laToi && x.laChuNha ? TEN_QUYEN[x.quyen] : undefined}
+      phai={<Icon ten="phai" mau={M.oNhap} co={18} />}
       bam={() => (x.laToi ? router.push("/tai-khoan") : router.push({ pathname: "/thanh-vien", params: { id: x.id } }))} />
   );
   const may = d.may ?? [];
@@ -142,7 +143,8 @@ export default function CaiDat() {
 
       <MucTieu chu="Cài đặt chung" />
       <Nhom>
-        <Dong dau tieu="Thông báo" phu={d.tatTb === null ? "Báo ngay việc cần Ba Mẹ" : tatTb ? `Đã tắt ${tatTb} loại` : "Đang nhận hết"} trai={<OIcon ic="chuong" />} bam={() => router.push("/thong-bao/cai-dat")} />
+        <Dong dau tieu="Tài khoản" phu="Tên, mật khẩu, đăng xuất, xoá tài khoản" trai={<OIcon ic="nguoi" />} bam={() => router.push("/tai-khoan")} />
+        <Dong tieu="Thông báo" phu={d.tatTb === null ? "Báo ngay việc cần Ba Mẹ" : tatTb ? `Đã tắt ${tatTb} loại` : "Đang nhận hết"} trai={<OIcon ic="chuong" />} bam={() => router.push("/thong-bao/cai-dat")} />
         {/* #970: quà chỉ còn một chỗ chính — tab Việc & quà; hàng này dẫn về đó */}
         <Dong tieu="Quà con đổi bằng sao" phu={`${d.soQua === null ? "Con đủ sao thì tự đổi" : `${d.soQua} món quà`} · ở Việc & quà`} trai={<OIcon ic="qua" />} bam={() => router.navigate("/diem-qua" as never)} />
         <Dong tieu="Hỏi AiiGrow" phu="Nhắn tin, câu hỏi hay gặp" trai={<OIcon ic="tin" />} bam={() => router.push("/hoi-aiigrow")} />

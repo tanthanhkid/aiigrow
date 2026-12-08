@@ -92,7 +92,7 @@ export default function HoSoCon() {
 
       {lk.d ? (
         <The dem style={{ gap: 10 }}>
-          <HangViec dau ic="sach" mau="xanh" tieu="Liên kết AiiRob" phu={`Bấm «Sao chép mã» rồi dán vào AiiRob, bài học đạt sẽ tự cộng sao cho ${c.ten}.`} />
+          <HangViec dau ic="sach" mau="xanh" tieu="Liên kết AiiRob" phu={`AiiRob là app học AI và lập trình của AiiLab (không bắt buộc). Nếu ${c.ten} học trên AiiRob: bấm «Sao chép mã», dán vào AiiRob — bài đạt sẽ tự cộng sao cho ${c.ten}.`} />
           <Nut chu="Sao chép mã" nho loai="vien" rong bam={() => saoChep(lk.d!.ma).then((ok) => ok && bao("Đã sao chép mã — dán vào AiiRob"))} />
         </The>
       ) : null}

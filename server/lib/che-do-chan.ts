@@ -359,16 +359,19 @@ export async function doiNhomDanhSach(fam: string, con: string, b: { muc?: unkno
   return tx(async (t) => {
     await khoaDs(t, fam, con);
     const doi: string[] = [];
+    let nhomCu: NhomDs | null = null, tenHien: string | null = null;   // #1066: nhật ký ghi «từ … thành …» + tên app
     for (const muc of ds) {
-      const cu = (await t<{ child_id: string; ten: string }>(`select child_id, ten from app_rules where family_id = $1 and child_id in ('', $2) and muc = $3
+      const cu = (await t<{ child_id: string; ten: string; loai: string }>(`select child_id, ten, loai from app_rules where family_id = $1 and child_id in ('', $2) and muc = $3
         and (het is null or het > now()) order by child_id desc limit 1`, [fam, con, muc]))[0];
       if (!cu) continue;
+      nhomCu ??= nhanNhom(cu.loai);
+      tenHien ??= cu.ten || null;
       await datLuat(fam, { con, muc, ten: cu.ten, loai: loaiTuNhom(nhom), nhom: nhom === "tinh_phut" ? "khac" : undefined }, t);
       doi.push(muc);
     }
     if (b.ten) await t(`update app_theo_ten set tinh_gio = $3 where child_id = $1 and ten_khoa = $2`, [con, khoaTen(b.ten), nhom === "tinh_phut"]);
     if (!doi.length && !b.ten) throw new LoiNghiepVu("khong_thay", "Mục này không còn trong danh sách", 404);
-    await ghiSuKien(fam, "doi_nhom_danh_sach", { muc: doi, ten: b.ten ? String(b.ten).slice(0, 60) : null, nhom }, { con, nguoi }, t);
+    await ghiSuKien(fam, "doi_nhom_danh_sach", { muc: doi, ten: b.ten ? String(b.ten).slice(0, 60) : null, nhom, nhom_cu: nhomCu, ten_hien: tenHien }, { con, nguoi }, t);
     return { muc: doi, nhom };
   });
 }
