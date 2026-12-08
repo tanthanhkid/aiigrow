@@ -21,12 +21,10 @@ export function cauDieuChinh(dau: 1 | -1, soSao: number, ten: string, kq?: { tra
 /** Dòng sổ sao tối thiểu để ghép phần trả nợ (GET con/:id/vi-sao › lichSu, mới nhất trước). */
 export type DongSo = { id: string; delta: number; loai: string; kieu: string; lyDo: string; luc: string };
 
-/** Khoản cộng KHÔNG trả nợ (khớp máy chủ vi.ts › KHONG_TRA_NO). */
-const KHONG_TRA_NO = new Set(["vay", "tra_no", "hoan", "qua_phut", "khoi_dau"]);
-
-/** Ghép mỗi dòng `tra_no` âm với khoản cộng sinh ra nó (cùng giao dịch: cách nhau < 2 giây, ưu tiên lý do «Trả nợ N sao · <lý do>»)
- *  — máy chủ ghi khoản cộng rồi mới ghi trả nợ nên trong danh sách mới-nhất-trước dòng trả nợ đứng TRƯỚC. Kèm câu trả nợ theo
- *  nợ / sao NGAY SAU lần cộng đó, suy ngược từ nợ / sao hiện tại (`noNay`, `saoNay`) trừ dần các dòng mới hơn.
+/** Ghép mỗi dòng `tra_no` âm với khoản cộng sinh ra nó. Máy chủ (vi.ts › ghiDiem) ghi khoản cộng rồi ghi NGAY dòng «Trả nợ N sao · <lý do>»
+ *  trong cùng giao dịch; lịch sử xếp mới-nhất-trước theo (created_at, seq) ⇒ dòng trả nợ ở vị trí j thì khoản cộng ở đúng j+1.
+ *  Chỉ ghép khi đúng kề nhau + lý do khớp + cách nhau < 2 giây (không đoán theo giờ — tránh gán nhầm sang khoản cộng khác).
+ *  Câu trả nợ theo nợ / sao NGAY SAU giao dịch đó, suy ngược từ nợ / sao hiện tại (`noNay`, `saoNay`) trừ dần các dòng mới hơn.
  *  → `cong`: id khoản cộng ⇒ { tra, cau }; `traDaGhep`: id các dòng trả nợ đã gộp (không vẽ riêng). */
 export function ghepTraNo(ds: DongSo[], noNay: number, saoNay: number) {
   const noSau: number[] = [], saoSau: number[] = [];
@@ -39,14 +37,12 @@ export function ghepTraNo(ds: DongSo[], noNay: number, saoNay: number) {
   const cong = new Map<string, { tra: number; cau: string }>();
   const traDaGhep = new Set<string>();
   const ms = (x: DongSo) => new Date(x.luc).getTime();
-  ds.forEach((x, i) => {
-    if (!(x.delta > 0) || KHONG_TRA_NO.has(x.loai) || x.kieu === "tra_no" || x.kieu === "vay") return;
-    const gan = ds.map((r, j) => ({ r, j })).filter(({ r }) => r.loai === "tra_no" && r.delta < 0 && !traDaGhep.has(r.id) && Math.abs(ms(r) - ms(x)) < 2000);
-    const t = gan.find(({ r }) => r.lyDo === `Trả nợ ${-r.delta} sao · ${x.lyDo}`.slice(0, 120)) ?? gan[0];
-    if (!t) return;
-    traDaGhep.add(t.r.id);
-    const k = Math.min(i, t.j);   // cặp cùng giao dịch ⇒ trạng thái sau = trước dòng mới hơn trong cặp
-    cong.set(x.id, { tra: -t.r.delta, cau: cauTraNo({ traNo: -t.r.delta, no: noSau[k], sao: saoSau[k] })! });
+  ds.forEach((t, j) => {
+    const x = ds[j + 1];
+    if (t.loai !== "tra_no" || !(t.delta < 0) || !x || !(x.delta > 0) || x.loai === "tra_no" || x.loai === "vay" || cong.has(x.id)) return;
+    if (t.lyDo !== `Trả nợ ${-t.delta} sao · ${x.lyDo}`.slice(0, 120) || Math.abs(ms(t) - ms(x)) >= 2000) return;
+    traDaGhep.add(t.id);
+    cong.set(x.id, { tra: -t.delta, cau: cauTraNo({ traNo: -t.delta, no: noSau[j], sao: saoSau[j] })! });
   });
   return { cong, traDaGhep };
 }
