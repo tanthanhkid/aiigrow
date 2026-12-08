@@ -3,7 +3,7 @@
 // Mục (mỗi mục một dòng, xếp mới trước): máy mất mạng (Con cần mã để mở máy) · Con quên PIN · cảnh báo chưa đọc (chú ý / nghiêm trọng) ·
 // mỗi lời xin của Con một dòng · mỗi bài Con nộp chờ duyệt một dòng (#727) · mỗi quà chờ trao một dòng (#1035) · #508 Con CÀI app mới trên máy (app thấy sau danh sách đầu, chưa xếp — Con chưa mở được) · máy chưa được bảo vệ đủ.
 import { one, q } from "./db.ts";
-import { chiTietBaoVe, mucBaoVe, type May } from "./gia-dinh.ts";
+import { chiTietBaoVe, conMoHet, moHetCuaMay, mucBaoVe, type May } from "./gia-dinh.ts";
 import { gioDiaPhuong } from "./gio.ts";
 import { dsChoYc } from "./yeu-cau.ts";
 import { choDuyet } from "./nhiem-vu.ts";
@@ -131,10 +131,11 @@ export async function canDeY(fam: string, now = new Date(), san: { yc?: Awaited<
   }
   // máy chưa bảo vệ đủ: máy riêng của Con / máy dùng chung đã kết nối (máy chưa từng kết nối ⇒ màn «Đang chờ máy», không phải việc phải để ý)
   // #657: chỉ máy mà màn Máy xếp «Cần sửa» (cùng hienThiMay) — máy mất mạng / đang tắt / đang gỡ đã có dòng riêng hoặc không có gì để sửa
-  const hien = await Promise.all(may.map(async (m) => (!m.last_seen || mucBaoVe(m) === "day_du" ? null : await hienThiCuaMay(m, matMang, now))));
+  const moHet = await conMoHet(fam);   // #1072
+  const hien = await Promise.all(may.map(async (m) => (!m.last_seen || mucBaoVe(m, moHetCuaMay(m, moHet)) === "day_du" ? null : await hienThiCuaMay(m, matMang, now, moHetCuaMay(m, moHet)))));
   for (const [i, m] of may.entries()) {
     if (hien[i] !== "can_sua") continue;
-    const ct = chiTietBaoVe(m);
+    const ct = chiTietBaoVe(m, moHetCuaMay(m, moHet));
     ds.push({ id: `chua_bao_ve:${m.id}`, loai: "chua_bao_ve", tieu: `${m.name} chưa được bảo vệ`, phu: ct.thieu[0]?.ten ?? ct.cau,
       luc: new Date(m.last_seen!).toISOString(), con: m.child_id, may: m.id, so: 1, nut: "Sửa", den: `/may/${m.id}` });
   }

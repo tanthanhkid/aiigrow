@@ -81,14 +81,15 @@ async function chiTietCon(bm: BaMe, id: string) {
   const conPhien = new Set((await q<{ d: string }>(`select distinct k.device_id || ':' || k.child_id as d from kid_sessions k
       where k.device_id = any($1::text[]) and k.expires_at > now()`, [may.map((m) => m.id)])).map((x) => x.d));
   const noi = await mnc.tomTatNoi(bm.family_id, may);
-  const hienThi = new Map(await Promise.all(may.map(async (m) => [m.id, await tt.hienThiCuaMay(m, matMang)] as const)));   // #657: cùng trạng thái với màn Máy
+  const moHet = await gd.conMoHet(bm.family_id);   // #1072: iPhone của Con «Mở hết» không cần chọn app
+  const hienThi = new Map(await Promise.all(may.map(async (m) => [m.id, await tt.hienThiCuaMay(m, matMang, undefined, gd.moHetCuaMay(m, moHet))] as const)));   // #657: cùng trạng thái với màn Máy
   return {
     // coPin + pinDatLuc: 06/11 L13 (PIN theo bé — đảo L5); xem PIN ở GET con/:id/pin. cheDo (#262): mo_het | theo_danh_sach · cheDoChan: giá trị cũ.
     id: c.id, ten: c.ten, namSinh: c.nam_sinh, avatar: c.avatar, nhom: c.nhom, coPin: !!c.pin_ma,
     pinDatLuc: c.pin_dat_luc ? new Date(c.pin_dat_luc).toISOString() : null,
     cheDo: cheDoCua((c as { che_do_chan?: unknown }).che_do_chan), cheDoChan: cheDoChanCua((c as { che_do_chan?: unknown }).che_do_chan), khoaNgay: khoaGoc(c.cau_hinh), khoaDen: khoaDen(c.cau_hinh), moTamDen: moTamDen(c.cau_hinh),
     lich: lichCua(c.lich as never), thamSo: thamSo(f.cau_hinh, c.cau_hinh), ...(await tomTatVi(c.id)), so: await boSoCon(c.id),   // #903: bộ số duy nhất
-    may: may.map((m) => ({ id: m.id, ten: m.name, nen: m.platform, dungChung: m.dung_chung, baoVe: gd.mucBaoVe(m), baoVeThieu: gd.chiTietBaoVe(m).thieu, baoVeCau: gd.chiTietBaoVe(m).cau,
+    may: may.map((m) => ({ id: m.id, ten: m.name, nen: m.platform, dungChung: m.dung_chung, baoVe: gd.mucBaoVe(m, gd.moHetCuaMay(m, moHet)), baoVeThieu: gd.chiTietBaoVe(m, gd.moHetCuaMay(m, moHet)).thieu, baoVeCau: gd.chiTietBaoVe(m, gd.moHetCuaMay(m, moHet)).cau,
       lanCuoi: m.last_seen ? new Date(m.last_seen).toISOString() : null,
       truc: !!m.last_seen && Date.now() - new Date(m.last_seen).getTime() < 3 * 60_000, lechGiay: m.status?.lechGiay ?? null,
       // 06/11 (L13, L19): ai đang dùng máy dùng chung · Ba Mẹ đang dùng tới · máy mất mạng hôm nay

@@ -12,7 +12,7 @@ import { dangKhoa, khoaDen, khoaMayHieuLuc, thamSo, type ThamSo } from "./cau-hi
 import { conMay, tomTatNoi } from "./may-nhieu-con.ts";
 import { gioDiaPhuong } from "./gio.ts";
 import { canhBao, ghiSuKien } from "./nhat-ky.ts";
-import { chiTietBaoVe, type May } from "./gia-dinh.ts";
+import { chiTietBaoVe, conMoHet, moHetCuaMay, type May } from "./gia-dinh.ts";
 import type { TrangThaiTuanThu, TuanThu, VanDeTuanThu } from "./chinh-sach.ts";
 import { coCuaSoThemGio, coTacTu, laDiDong, nhomCuaSo, SQL_NHOM_CUA_SO } from "./chuyen-doi.ts";
 
@@ -229,9 +229,9 @@ async function mayCua(fam: string, mayId: string) {
 }
 
 /** #657: trạng thái hiển thị (hien-thi-may.ts) của MỘT máy từ dữ liệu thật — cho nơi không đi qua dsTuanThu (Hồ sơ Con, Cần Ba Mẹ để ý). `matMang` = tập máy mất mạng hôm nay. */
-export async function hienThiCuaMay(m: May, matMang: Set<string>, now = new Date()): Promise<HienThiMay> {
+export async function hienThiCuaMay(m: May, matMang: Set<string>, now = new Date(), o: { moHet?: boolean } = {}): Promise<HienThiMay> {
   const [t, go] = await Promise.all([tuanThuMay(m, now), trangThaiGo(m, now)]);
-  return hienThiMay({ trangThai: t.trangThai, baoVe: chiTietBaoVe(m).muc, dangGo: !!go.dangGo, matMang: matMang.has(m.id) });
+  return hienThiMay({ trangThai: t.trangThai, baoVe: chiTietBaoVe(m, o).muc, dangGo: !!go.dangGo, matMang: matMang.has(m.id) });
 }
 
 /** Danh sách tuân thủ mọi máy của gia đình (quét mất nhịp trước). */
@@ -242,11 +242,12 @@ export async function dsTuanThu(fam: string, now = new Date(), o: { nhe?: boolea
   const cfgCon = new Map((await q<{ id: string; c: Record<string, unknown> }>(`select id, cau_hinh as c from children where family_id = $1`, [fam])).map((x) => [x.id, x.c]));
   const noi = await tomTatNoi(fam, ds, now);
   const matMang = new Set((await mayMatMang(fam, now)).map((x) => x.mayId));
+  const moHet = await conMoHet(fam);   // #1072: iPhone của Con «Mở hết» không cần chọn app
   return Promise.all(ds.map(async (m) => {
     const r = await dongTT(m.id);
     const tt = await tuanThuMay(m, now);
     // MỘT nguồn tính mức bảo vệ (gia-dinh.ts › chiTietBaoVe) cho cả Hồ sơ Con lẫn An toàn thiết bị — hai trang không còn báo ngược nhau (BUG-010)
-    const bv = chiTietBaoVe(m);
+    const bv = chiTietBaoVe(m, moHetCuaMay(m, moHet));
     const go = await trangThaiGo(m, now);
     // #657: MỘT trạng thái hiển thị + cờ «cần sửa» — mọi màn đọc từ đây
     const hienThi = hienThiMay({ trangThai: tt.trangThai, baoVe: bv.muc, dangGo: !!go.dangGo, matMang: matMang.has(m.id) });
