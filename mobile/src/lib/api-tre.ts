@@ -65,7 +65,7 @@ export function laMayTinhWeb(): boolean {
 
 /** Máy dùng chung (S3 06/11, `GET|POST /api/device/ho-so`): bé trên máy, ai đang dùng, Ba Mẹ đang dùng tới lúc nào. */
 export type HoSoBe = { id: string; ten: string; avatar: string; coPin?: boolean; khoaDen?: string; choGiay?: number; /** #267: số dư (âm khi nợ) */ sao?: number };
-export type HoSoMay = { con: HoSoBe[]; mayRieng?: boolean; /** #267 */ mayChung?: boolean; tenMay?: string; soCon?: number; motCon?: boolean; dangDung?: { id: string; ten: string } | null; baMeDung?: { den: string; tu?: string | null } | null;
+export type HoSoMay = { con: HoSoBe[]; mayRieng?: boolean; /** #267 */ mayChung?: boolean; tenMay?: string; soCon?: number; motCon?: boolean; /** #1091 điện thoại (Android / iOS) */ dienThoai?: boolean; dangDung?: { id: string; ten: string } | null; baMeDung?: { den: string; tu?: string | null; /** #1091 */ denKhiKetThuc?: boolean } | null;
   pinSaiToiDa?: number; pinChoGiay?: number };
 
 // ------------------------------------------------------------------ kiểu dữ liệu (khớp server/lib/api-con.ts + choi-tre.ts)

@@ -18,6 +18,8 @@ import { kiemMaOfflinePhut } from "./ma-offline.ts";
 import { coNoi, conNoiMay, idConMay, ketThucPhienTrenMay, laMotCon } from "./may-nhieu-con.ts";
 import { giaiPin, LOI_PIN_DE_DOAN, maHoaPin, pinDeDoan } from "./pin-ma.ts";
 import { hetDoMatKetNoi, tuDangXuatPolicy, type LyDoTuDangXuat } from "./tu-dang-xuat.ts";
+import { laDiDong } from "./chuyen-doi.ts";
+import { daGoTaiMay } from "./lenh-may.ts";
 
 const PIN_SAI_TOI_DA = 5;
 const PIN_CHO_GIAY = 15;
@@ -95,9 +97,13 @@ export async function hoSoMay(may: MayS3, now = new Date()) {
   return {
     // #267: tenMay · soCon · mayChung (≥ 2 Con) · motCon (iPhone/iPad — không đổi người)
     con, mayRieng: !!may.child_id || ds.length === 1, mayChung: ds.length >= 2, soCon: ds.length, tenMay: may.name, motCon: laMotCon(may.platform),
+    // #1091: điện thoại (Android / iOS) ⇒ mã Ba Mẹ mở hai lựa chọn (Mở máy cho Ba Mẹ · Đăng xuất và gỡ máy); máy tính ⇒ chỉ «Đăng xuất»
+    dienThoai: laDiDong(String(may.platform ?? "")),
     dangDung: !den && tenDung && (!may.child_id || conPhien === may.child_id) ? { id: tenDung.id, ten: tenDung.ten, avatar: tenDung.avatar,
       tu: may.dang_nhap_luc ? new Date(may.dang_nhap_luc).toISOString() : null } : null,
-    baMeDung: den ? { den: den.toISOString(), tu: may.ba_me_tu ? new Date(may.ba_me_tu).toISOString() : null } : null,
+    baMeDung: den ? { den: den.toISOString(), tu: may.ba_me_tu ? new Date(may.ba_me_tu).toISOString() : null,
+      // #1091 «Đến khi kết thúc» (trần 24 giờ)
+      ...(may.ba_me_tu && den.getTime() - new Date(may.ba_me_tu).getTime() >= PHUT_DEN_KHI_KET_THUC * 60_000 ? { denKhiKetThuc: true } : {}) } : null,
     pinSaiToiDa: PIN_SAI_TOI_DA, pinChoGiay: PIN_CHO_GIAY,
     // #1005: máy chung tự đăng xuất sau N phút không dùng (null = máy riêng / iPhone / Ba Mẹ đặt Tắt) — lib/tu-dang-xuat.ts
     tuDangXuat: tuDangXuatPolicy(ds.length, may.platform, may.tu_dang_xuat_phut),
@@ -330,6 +336,59 @@ export async function baMeDangXuat(may: MayS3, ma: unknown, now = new Date()) {
   return { ok: true, khoa: true };
 }
 
+// ---------------------------------------------------------------- #1091 điện thoại: xác thực mã trước, Ba Mẹ chọn sau
+/** Vé sau khi xác thực mã — 10 phút, một lượt; lưu băm trong pin_sai (khoá `bmve:<máy>:<băm>`, khoa_den = hạn). */
+const VE_GIAY = 600;
+/** Phiên Ba Mẹ «Đến khi kết thúc»: không có hạn thật — giữ trong ba_me_den bằng trần 24 giờ (Ba Mẹ bấm «Kết thúc phiên» là về chọn tên). */
+export const PHUT_DEN_KHI_KET_THUC = 24 * 60;
+export const PHUT_BA_ME_TOI_DA = 12 * 60;
+
+/** `POST ba-me-xac-thuc {ma}`: kiểm + dùng mã (như ba-me-mo: sai 5 lần chờ, mỗi mã một lượt) — CHƯA đổi gì trên máy. Trả vé cho bước Ba Mẹ chọn. */
+export async function baMeXacThuc(may: MayS3, ma: unknown, now = new Date()) {
+  chiDienThoai(may);
+  await dungMaBaMe(may, ma, now);
+  const ve = taoToken();
+  await q(`delete from pin_sai where khoa like $1 and khoa_den <= $2`, [`bmve:${may.id}:%`, now]);   // vé cũ hết hạn (Ba Mẹ Hủy / bỏ dở)
+  await q(`insert into pin_sai(khoa, so_lan, khoa_den, cap_nhat) values ($1, 0, $2, $3) on conflict (khoa) do update set khoa_den = excluded.khoa_den`,
+    [`bmve:${may.id}:${sha(ve)}`, new Date(now.getTime() + VE_GIAY * 1000), now]);
+  return { ve, hetGiay: VE_GIAY };
+}
+
+/** Mã Ba Mẹ có hai lựa chọn chỉ trên điện thoại; máy tính chỉ «Đăng xuất» (ba-me-dang-xuat). */
+function chiDienThoai(may: MayS3) {
+  if (!laDiDong(String(may.platform ?? ""))) throw new LoiNghiepVu("chi_dien_thoai", "Máy tính chỉ đăng xuất bằng mã Ba Mẹ", 403);
+}
+
+/** Dùng vé một lượt: xoá NGUYÊN TỬ lúc lấy (hai lời gọi song song chỉ một lời qua); việc sau đó lỗi ⇒ trả vé lại — không mất mã Ba Mẹ đã xác thực. */
+async function dungVe<T>(may: MayS3, ve: unknown, now: Date, lam: () => Promise<T>): Promise<T> {
+  chiDienThoai(may);
+  const khoa = typeof ve === "string" && ve ? `bmve:${may.id}:${sha(ve)}` : null;
+  const r = khoa ? await q<{ khoa_den: Date }>(`delete from pin_sai where khoa = $1 and khoa_den > $2 returning khoa_den`, [khoa, now]) : [];
+  if (!khoa || !r.length) throw new LoiNghiepVu("ve_sai", "Phiên xác thực đã hết — nhập lại mã Ba Mẹ", 401);
+  try { return await lam(); }
+  catch (e) {
+    await q(`insert into pin_sai(khoa, so_lan, khoa_den, cap_nhat) values ($1, 0, $2, $3) on conflict (khoa) do nothing`, [khoa, r[0].khoa_den, now]).catch(() => {});
+    throw e;
+  }
+}
+
+/** «Mở máy cho Ba Mẹ» sau khi xác thực: `phut` = số phút Ba Mẹ đặt (1–720) hoặc null = «Đến khi kết thúc». Tạm dừng phiên Con (không trừ giờ Con). */
+export async function baMeMoTheoVe(may: MayS3, ve: unknown, phut: unknown, now = new Date()) {
+  const p = phut === null || phut === undefined || phut === "" ? null : Math.round(Number(phut));
+  if (p !== null && !(Number.isFinite(p) && p >= 1 && p <= PHUT_BA_ME_TOI_DA)) throw new LoiNghiepVu("phut_sai", `Thời lượng từ 1 đến ${PHUT_BA_ME_TOI_DA} phút`, 400);
+  const r = await dungVe(may, ve, now, () => moChoBaMe(may, p ?? PHUT_DEN_KHI_KET_THUC, now, p === null));
+  return { ...r, denKhiKetThuc: p === null };
+}
+
+/** «Đăng xuất và gỡ máy» (Ba Mẹ đã xác nhận «Gỡ máy»): kết thúc phiên Con rồi gỡ ghép máy khỏi gia đình (như gỡ tại máy). */
+export async function baMeGoMay(may: MayS3, ve: unknown, now = new Date()) {
+  await dungVe(may, ve, now, async () => {
+    await ketThucPhienTrenMay(may.id, may.con_dang_dung ?? may.child_id ?? null, now);
+    await daGoTaiMay(may, "ma_ba_me");
+  });
+  return { ok: true, daGo: true };
+}
+
 /** Kiểm mã Ba Mẹ (mã mở máy 15/30/60) và đánh dấu đã dùng ⇒ số phút của mã. Sai ⇒ 401 `ma_sai` {conLan}; sai đủ ⇒ 429 `ma_tam_khoa`; dùng rồi ⇒ 409. */
 async function dungMaBaMe(may: MayS3, ma: unknown, now: Date) {
   const khoa = `bmma:${may.id}`;
@@ -354,7 +413,7 @@ async function dungMaBaMe(may: MayS3, ma: unknown, now: Date) {
   return phut;
 }
 
-async function moChoBaMe(may: MayS3, phut: number, now: Date) {
+async function moChoBaMe(may: MayS3, phut: number, now: Date, denKhiKetThuc = false) {
   const het = new Date(now.getTime() + phut * 60_000);
   // bé đang dùng (máy riêng: Con của máy) — đọc SAU khi khoá dòng máy (bé vừa đăng nhập song song không bị bỏ sót), như dangNhapBe
   const ai = await tx(async (tq) => {
@@ -365,7 +424,7 @@ async function moChoBaMe(may: MayS3, phut: number, now: Date) {
   });
   // #340: Ba Mẹ mở máy bằng mã ⇒ phiên chơi của bé đang dùng dừng (như «Đăng xuất») — không treo «máy đang chơi» khiến bé không mở được ở máy khác
   await ketThucPhienTrenMay(may.id, ai, now);
-  await ghiSuKien(may.family_id, "ba_me_mo_may", { phut }, { con: may.child_id, may: may.id });
+  await ghiSuKien(may.family_id, "ba_me_mo_may", denKhiKetThuc ? { denKhiKetThuc: true } : { phut }, { con: may.child_id, may: may.id });
   return { baMeDung: { den: het.toISOString(), tu: now.toISOString() }, phut };
 }
 

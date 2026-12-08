@@ -110,7 +110,7 @@ test("mã mở máy: tách số, câu đổi sau, lời gửi", () => {
   assert.equal(cauDoiSau(212), "Mã đổi mỗi 5 phút · còn 4 phút");
   assert.equal(cauDoiSau(40), "Mã đổi mỗi 5 phút · còn 40 giây");
   assert.equal(cauDoiSau(-3), "Mã đổi mỗi 5 phút · còn 0 giây");
-  assert.equal(loiGuiMa("731594", 30, "Bảo Anh", "Laptop"), "Mã mở Laptop cho Bảo Anh: 731 594 — mở được 30 phút. Máy không cần mạng vẫn nhập được.");
+  assert.equal(loiGuiMa("731594", "Bảo Anh", "Laptop"), "Mã mở Laptop cho Bảo Anh: 731 594 — nhập trên máy, mã đổi mỗi 5 phút.");
 });
 
 test("mã mở máy: chỉ báo sự kiện mở bằng mã MỚI hơn lúc mở màn", () => {
