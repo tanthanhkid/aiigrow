@@ -45,10 +45,26 @@ enum KhienNen {
   static func chay(_ t: BGTask) {
     guard KhoBiMat.doc() != nil else { t.setTaskCompleted(success: true); return }
     lenLich()
-    let viec = Task {
-      let kq = await KhienApp.vo().dongBo(nguon: "nen")
-      t.setTaskCompleted(success: kq.ok)
+    let xong = BaoXongMotLan(t)
+    var viec: Task<Void, Never>?
+    t.expirationHandler = { viec?.cancel(); xong.bao(false) }   // hết giờ iOS cho ⇒ báo ngay, không để iOS dừng app
+    viec = Task {
+      let kq = await KhienApp.noiTiep { await KhienApp.vo().dongBo(nguon: "nen") }
+      xong.bao(kq.ok || kq.loi == "mang")      // mất mạng vẫn là một lượt chạy trọn (đã áp khiên theo kế hoạch nhớ)
     }
-    t.expirationHandler = { viec.cancel() }
+  }
+}
+
+/// setTaskCompleted chỉ được gọi một lần (hết giờ và xong việc có thể tới cùng lúc).
+final class BaoXongMotLan {
+  private let t: BGTask
+  private let khoa = NSLock()
+  private var da = false
+  init(_ t: BGTask) { self.t = t }
+  func bao(_ ok: Bool) {
+    khoa.lock(); defer { khoa.unlock() }
+    guard !da else { return }
+    da = true
+    t.setTaskCompleted(success: ok)
   }
 }

@@ -40,7 +40,8 @@ pb "$IP" UIBackgroundModes | grep -qx " *fetch" && ok "UIBackgroundModes fetch" 
 [ "$(pb "$IP" AiiGrowAppGroup)" = "$GROUP" ] && ok "AiiGrowAppGroup" || sai "thiếu AiiGrowAppGroup"
 
 echo "== module native aiigrow-khien"
-grep -q "exclude: \['aiigrow-khien'\]" "$IOS/Podfile" && sai "Podfile loại aiigrow-khien (prebuild thiếu AIIGROW_KHIEN=1?)" || ok "Podfile không loại module"
+if [ ! -f "$IOS/Podfile" ]; then sai "thiếu ios/Podfile"
+elif grep -q "exclude: \['aiigrow-khien'\]" "$IOS/Podfile"; then sai "Podfile loại aiigrow-khien (prebuild thiếu AIIGROW_KHIEN=1?)"; else ok "Podfile không loại module"; fi
 if [ -f "$IOS/Podfile.lock" ]; then
   grep -q "AiigrowKhien (from .*ios-khien" "$IOS/Podfile.lock" && ok "pod AiigrowKhien (ios-khien)" || sai "Podfile.lock chưa có pod AiigrowKhien"
 else

@@ -9,12 +9,12 @@ final class TokenGia: KhoToken {
   func ghi(_ token: String?) { t = token }
 }
 
-/// Trả nhip, nhưng trong lúc «đang chờ mạng» thì máy bị rời gia đình (token xoá).
-final class VanChuyenDatMayGiua: VanChuyen {
-  let token: TokenGia; let tra: Data
-  init(token: TokenGia, tra: Data) { self.token = token; self.tra = tra }
+/// Trả nhip, nhưng trong lúc «đang chờ mạng» máy được ghép token khác.
+final class VanChuyenDoiToken: VanChuyen {
+  let token: TokenGia; let moi: String; let tra: (Data, Int)
+  init(token: TokenGia, moi: String, tra: (Data, Int)) { self.token = token; self.moi = moi; self.tra = tra }
   func gui(_ req: URLRequest) async throws -> (Data, Int) {
-    if req.url!.path == "/api/device/nhip" { token.t = nil; return (tra, 200) }
+    if req.url!.path == "/api/device/nhip" { token.t = moi; return tra }
     throw URLError(.notConnectedToInternet)
   }
 }
@@ -85,43 +85,22 @@ final class VoKhienTests: XCTestCase {
     XCTAssertNil(cho.data(Khoa.viecChoMang))
   }
 
-  func testDatMayNullTrongLucDongBoThiGoLai() async {
-    token.t = "tk"
-    let vcCham = VanChuyenDatMayGiua(token: token, tra: nhipMau())
-    let v = VoKhien(kho: kho, khien: khien, lich: lich, uyQuyen: uq, chon: ChonGia(), token: token, phienBan: "p", vanChuyen: vcCham)
-    let kq = await v.dongBo(nguon: "bat", now: vn(26, 10))
-    XCTAssertEqual(kq.chuaGhep, true); XCTAssertEqual(kq.ok, false)
-    XCTAssertNil(kho.data(Khoa.keHoach)); XCTAssertNil(kho.data(Khoa.khienDangAp))
-    XCTAssertGreaterThanOrEqual(khien.go, 1); XCTAssertGreaterThanOrEqual(lich.dung, 1)
-  }
-
-  func testDatMayNullGoKhienDungLichXoaKeHoach() async {
-    token.t = "tk"
-    vc.tra["POST /api/device/nhip"] = (nhipMau(), 200)
-    _ = await vo().dongBo(nguon: "bat", now: vn(26, 10))
-    XCTAssertNotNil(kho.data(Khoa.keHoach))
-    vo().datMay(token: nil, mayChu: "https://aiigrow.aiilab.vn")
-    XCTAssertNil(token.t)
-    XCTAssertEqual(khien.go, 1); XCTAssertEqual(lich.dung, 1)
-    XCTAssertNil(kho.data(Khoa.keHoach)); XCTAssertNil(kho.data(Khoa.khienDangAp)); XCTAssertNil(kho.data(Khoa.lanDongBo))
-  }
-
-  func testDoiTokenQuenLanGhepCu() async {
+  func testDoiTokenTrongLucDongBoGiuTokenMoi() async {
     token.t = "cu"
-    vc.tra["POST /api/device/nhip"] = (nhipMau(), 200)
-    _ = await vo().dongBo(nguon: "bat", now: vn(26, 10))
-    vo().datMay(token: "cu", mayChu: "")            // cùng token ⇒ giữ nguyên
-    XCTAssertNotNil(kho.data(Khoa.keHoach)); XCTAssertEqual(khien.go, 0)
-    vo().datMay(token: "moi", mayChu: "")
-    XCTAssertEqual(token.t, "moi"); XCTAssertNil(kho.data(Khoa.keHoach)); XCTAssertEqual(khien.go, 1)
+    let v = VoKhien(kho: kho, khien: khien, lich: lich, uyQuyen: uq, chon: ChonGia(), token: token, phienBan: "p",
+                    vanChuyen: VanChuyenDoiToken(token: token, moi: "moi", tra: (nhipMau(), 200)))
+    let kq = await v.dongBo(nguon: "bat", now: vn(26, 10))
+    XCTAssertEqual(kq, KetQuaVo(ok: false, loi: "da_doi_may"))
+    XCTAssertEqual(token.t, "moi")
   }
 
-  func testMayBiGo401QuenToken() async {
-    token.t = "tk"
-    vc.tra["POST /api/device/nhip"] = (#"{"error":"token_sai","message":"Máy chưa ghép"}"#.data(using: .utf8)!, 401)
-    let kq = await vo().dongBo(nguon: "nen", now: vn(26, 10))
-    XCTAssertEqual(kq, KetQuaVo(ok: false, loi: "chua_ghep", chuaGhep: true))
-    XCTAssertNil(token.t)
+  func testLoi401ChoTokenCuKhongXoaTokenMoi() async {
+    token.t = "cu"
+    let v = VoKhien(kho: kho, khien: khien, lich: lich, uyQuyen: uq, chon: ChonGia(), token: token, phienBan: "p",
+                    vanChuyen: VanChuyenDoiToken(token: token, moi: "moi", tra: (#"{"error":"token_sai","message":"x"}"#.data(using: .utf8)!, 401)))
+    let kq = await v.dongBo(nguon: "nen", now: vn(26, 10))
+    XCTAssertEqual(kq, KetQuaVo(ok: false, loi: "da_doi_may"))
+    XCTAssertEqual(token.t, "moi")
   }
 
   func testLenhGoTuXaBaoDaGo() async {

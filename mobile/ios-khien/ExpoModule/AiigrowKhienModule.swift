@@ -28,13 +28,13 @@ public final class AiigrowKhienModule: Module {
       }
     }
 
-    AsyncFunction("datMay") { (token: String?, mayChu: String) in
-      KhienApp.vo().datMay(token: token, mayChu: mayChu)
+    AsyncFunction("datMay") { (token: String?, mayChu: String) async in
+      await KhienApp.noiTiep { KhienApp.vo().datMay(token: token, mayChu: mayChu) }
       KhienNen.lenLich()
     }
 
     AsyncFunction("dongBo") { (nguon: String) async -> [String: Any] in
-      await KhienApp.vo().dongBo(nguon: nguon).tuDien
+      await KhienApp.noiTiep { await KhienApp.vo().dongBo(nguon: nguon) }.tuDien
     }
 
     Function("apLai") {
@@ -60,7 +60,7 @@ public final class AiigrowKhienModule: Module {
       let chon = LuaChonApp()
       var daXong = false
       weak var manRef: UIViewController?
-      let man = UIHostingController(rootView: ManChonApp(ban: chon.doc(n), tieuDe: n.ten, moTa: n.moTa) { kq in
+      let man = ManChonAppHost(rootView: ManChonApp(ban: chon.doc(n), tieuDe: n.ten, moTa: n.moTa) { kq in
         guard !daXong else { return }
         daXong = true
         KhienApp.dangChonApp = false
@@ -72,8 +72,10 @@ public final class AiigrowKhienModule: Module {
         promise.resolve(kq != nil)
       })
       manRef = man
-      man.isModalInPresentation = true     // chỉ đóng bằng Huỷ / Xong ⇒ promise luôn có kết quả
+      man.khiDong = { [weak man] in man?.rootView.xong(nil) }   // bị đóng cách khác ⇒ Huỷ (đã Huỷ / Xong thì bỏ qua: daXong)
+      man.isModalInPresentation = true     // không vuốt đóng
       tren.present(man, animated: true)
+      if man.presentingViewController == nil, !daXong { daXong = true; KhienApp.dangChonApp = false; promise.resolve(false) }
     }.runOnQueue(.main)
 
     // { luc, loai? } | null — đọc rồi xoá
@@ -114,6 +116,15 @@ struct ManChonApp: View {
   }
 }
 
+/// Bảng chọn bị đóng không qua Huỷ / Xong (màn React Native bên dưới đóng theo…) ⇒ vẫn trả kết quả cho promise.
+final class ManChonAppHost: UIHostingController<ManChonApp> {
+  var khiDong: (() -> Void)?
+  override func viewDidDisappear(_ animated: Bool) {
+    super.viewDidDisappear(animated)
+    if isBeingDismissed || presentingViewController == nil { khiDong?() }
+  }
+}
+
 /// Dựng VoKhien bằng bản thật.
 enum KhienApp {
   static var laGiaLap: Bool {
@@ -122,6 +133,23 @@ enum KhienApp {
     #else
     return false
     #endif
+  }
+
+  /// Mọi datMay / dongBo (JS lẫn BGAppRefreshTask) chạy nối tiếp từng việc một: không hai lượt nhip cùng lúc (gửi trùng hàng chờ),
+  /// không datMay chen giữa một lượt đồng bộ.
+  private static let khoaNoi = NSLock()
+  private static var viecCuoi: Task<Void, Never>?
+
+  static func noiTiep<T>(_ viec: @escaping () async -> T) async -> T {
+    khoaNoi.lock()
+    let truoc = viecCuoi
+    let t = Task { () -> T in
+      await truoc?.value
+      return await viec()
+    }
+    viecCuoi = Task { _ = await t.value }
+    khoaNoi.unlock()
+    return await t.value
   }
 
   /// Bảng chọn app đang mở (gọi moChonApp lần hai khi bảng còn đó ⇒ trả false ngay, không treo promise).
