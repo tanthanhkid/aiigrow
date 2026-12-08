@@ -3103,7 +3103,10 @@ await kichBan("#1048 Web Ba Mẹ: thêm việc xong về thẳng Việc & quà c
   await di("/hom-nay");
   await doi(HOM_NAY_TAI);
   const c = await chu();
-  xet(c.includes("Đã làm · Xem ›") && c.includes("Giao việc") && !c.includes("Thêm nhiệm vụ"), "Hôm nay: «x/y việc · Đã làm · Xem ›» + nút «Giao việc»");
+  xet(/Đã làm · Xem\s*›/.test(c) && c.includes("Giao việc") && !c.includes("Thêm nhiệm vụ"), "Hôm nay: «x/y việc · Đã làm · Xem ›» + nút «Giao việc»");
+  const mui = await js(`(() => { const e = [...document.querySelectorAll("div")].filter((x) => x.innerText?.trim() === "›" && x.getBoundingClientRect().width > 0).pop();
+    if (!e) return "không thấy"; const b = e.getBoundingClientRect(); return b.right <= innerWidth && b.width > 0 ? "ok" : String(b.right); })()`);
+  xet(mui === "ok", `«›» của ô việc luôn hiện, không bị cắt (${mui})`);
 });
 
 await kichBan("#502 Thêm quà (Hằng ngày): Ba Mẹ mua có +/− «Đang có: N», Hết ⇒ Mua thêm; gửi soLuong", async () => {

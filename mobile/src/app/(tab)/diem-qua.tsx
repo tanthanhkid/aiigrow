@@ -42,7 +42,8 @@ export default function TabNhiemVu() {
   // «Vừa thêm» chỉ cho lượt xem ngay sau khi thêm: nhận ?moi= vào state rồi xoá khỏi đường dẫn (tải lại trang / mở lại từ lịch sử không hiện lại),
   // rời tab thì thôi; đổi bé vẫn giữ (một việc áp cho nhiều bé ⇒ mỗi bé thấy việc của mình đứng đầu)
   const [moiVao, setMoiVao] = useState<string | undefined>(undefined);
-  if (moiThat && moiThat !== moiVao) setMoiVao(moiThat);
+  const [moiDaNhan, setMoiDaNhan] = useState<string | undefined>(undefined);   // ?moi= còn sót trên route (setParams trượt) không dựng lại «Vừa thêm»
+  if (moiThat && moiThat !== moiDaNhan) { setMoiDaNhan(moiThat); setMoiVao(moiThat); }
   useEffect(() => { if (moiThat) router.setParams({ moi: undefined }); }, [moiThat]);
   useFocusEffect(useCallback(() => () => setMoiVao(undefined), []));
   const moi = useMemo(() => new Set((moiVao ?? "").split(",").filter(Boolean)), [moiVao]);

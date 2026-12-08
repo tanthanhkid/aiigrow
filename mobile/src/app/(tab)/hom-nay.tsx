@@ -260,7 +260,7 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
             <OSo vong={daChoiPhut + s.phutChoiDuoc > 0 ? daChoiPhut / (daChoiPhut + s.phutChoiDuoc) : 0} mau={HERO.phu} ic="dongho" so={`${daChoiPhut} phút`} nhan="Đã chơi"
               bam={() => router.push("/bao-cao" as never)} />
             {/* #1048: ô việc bấm được ⇒ nói rõ «Xem ›», mở danh sách việc của ĐÚNG bé đang xem */}
-            <OSo vong={yViec ? xViec / yViec : 0} mau="#5cb98f" ic="tick" so={yViec ? `${xViec}/${yViec} việc` : `${xViec} việc`} nhan="Đã làm · Xem ›" nhanDoc={`Đã làm, xem việc của ${c.ten}`} bam={() => xemViecCuaCon(conId, [], true)} />
+            <OSo vong={yViec ? xViec / yViec : 0} mau="#5cb98f" ic="tick" so={yViec ? `${xViec}/${yViec} việc` : `${xViec} việc`} nhan="Đã làm · Xem" mui nhanDoc={`Đã làm, xem việc của ${c.ten}`} bam={() => xemViecCuaCon(conId, [], true)} />
           </View>
         ) : null}
         {/* hai nút: vàng (Khoá mọi máy / Mở khoá ngay) + sáng (Giao việc / Đổi giờ) — #1048: một tên «việc» như màn Giao việc, tab Việc & quà */}
@@ -357,7 +357,8 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
 });
 
 /** Ô số trên thẻ navy (Bàn bm2-trang-chu v44 `.o`: cao 52, vòng tiến độ 34 + icon, số 16 đậm + nhãn 11,5). `vong` 0..1. */
-function OSo({ vong, mau, ic, so, nhan, nhanDoc, bam }: { vong: number; mau: string; ic: TenIcon; so: string; nhan: string; /** nhãn đọc màn hình (không đọc «›») */ nhanDoc?: string; bam: () => void }) {
+function OSo({ vong, mau, ic, so, nhan, nhanDoc, mui, bam }: { vong: number; mau: string; ic: TenIcon; so: string; nhan: string; /** nhãn đọc màn hình */ nhanDoc?: string;
+  /** «›» cuối ô, không co (nhãn dài ở 320px có cắt «…» thì mũi tên vẫn còn) */ mui?: boolean; bam: () => void }) {
   const C = 2 * Math.PI * 15, t = Math.max(0, Math.min(1, vong));
   return (
     <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={`${so}, ${nhanDoc ?? nhan}`}
@@ -374,6 +375,7 @@ function OSo({ vong, mau, ic, so, nhan, nhanDoc, bam }: { vong: number; mau: str
         <Chu kieu="tieu7" co={16} so dong={1} mau={HERO.chu}>{so}</Chu>
         <Chu kieu="dam" co={11.5} dong={1} mau={HERO.chu} style={{ opacity: 0.8 }}>{nhan}</Chu>
       </View>
+      {mui ? <Chu kieu="rat" co={16} mau={HERO.chu} style={{ flexShrink: 0 }}>›</Chu> : null}
     </Pressable>
   );
 }
