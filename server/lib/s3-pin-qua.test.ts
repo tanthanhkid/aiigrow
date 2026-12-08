@@ -191,6 +191,29 @@ test("L13 Ba Mẹ nhập mã mở máy ⇒ «Ba Mẹ đang dùng máy» theo s�
   assert.equal((await dv(chung.tok, "ba-me-mo", { ma: "111111" })).body.error, "ma_tam_khoa");
 });
 
+test("#1079 «Đăng xuất máy» bằng mã Ba Mẹ ⇒ hết phiên Con ngay, KHÔNG bật «Ba Mẹ dùng»; mã sai giữ phiên; mã đã dùng không dùng lại", async () => {
+  const { tokBm, anh, chung } = await nha();
+  const vao = (await dv(chung.tok, "dang-nhap-be", { con: anh, pin: "4821" })).body.phienCon;
+  assert.ok(vao);
+  const sai = await dv(chung.tok, "ba-me-dang-xuat", { ma: "000000" });
+  assert.deepEqual([sai.status, sai.body.error, sai.body.conLan], [401, "ma_sai", 4]);
+  assert.equal((await one<{ c: string | null }>(`select con_dang_dung c from devices where id = $1`, [chung.id]))?.c, anh, "mã sai ⇒ bé vẫn đang dùng");
+  assert.equal((await q(`select 1 from kid_sessions where device_id = $1`, [chung.id])).length, 1, "mã sai ⇒ phiên Con còn");
+  const ma = (await m(tokBm, `may/${chung.id}/ma-offline?phut=30`)).body.ma;
+  const r = await dv(chung.tok, "ba-me-dang-xuat", { ma });
+  assert.deepEqual([r.status, r.body.ok, r.body.khoa], [200, true, true]);
+  assert.equal((await q(`select 1 from kid_sessions where device_id = $1`, [chung.id])).length, 0, "phiên Con đã xoá");
+  const d = await one<{ con_dang_dung: string | null; ba_me_den: Date | null }>(`select con_dang_dung, ba_me_den from devices where id = $1`, [chung.id]);
+  assert.deepEqual([d?.con_dang_dung, d?.ba_me_den], [null, null], "không bé nào, không «Ba Mẹ dùng»");
+  const db = (await dv(chung.tok, "dong-bo", {})).body;
+  assert.equal(db.nguoiDung.loai, "chua");
+  assert.ok(!db.baMeDung && !(await dv(chung.tok, "ho-so")).body.baMeDung, "không mở tạm");
+  const sk = await q<{ chi_tiet: { maBaMe?: boolean } }>(`select chi_tiet from events where device_id = $1 and loai = 'dang_xuat_may'`, [chung.id]);
+  assert.ok(sk.some((x) => x.chi_tiet.maBaMe), "nhật ký ghi đăng xuất (không ghi «Ba Mẹ mở máy»)");
+  assert.equal((await q(`select 1 from events where device_id = $1 and loai = 'ba_me_mo_may'`, [chung.id])).length, 0);
+  assert.deepEqual([(await dv(chung.tok, "ba-me-dang-xuat", { ma })).status, (await dv(chung.tok, "ba-me-mo", { ma })).body.error], [409, "ma_da_dung"]);
+});
+
 // ================================================================ L19 — mã mở máy 15/30/60, mất mạng, chuông
 
 test("L19 mã mở máy mang số phút: 60 = mã cũ (agent cũ hiểu), 15 / 30 biến thể riêng; agent nhận bí mật qua đồng bộ / nhịp", async () => {
