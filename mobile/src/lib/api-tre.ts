@@ -195,10 +195,15 @@ const khoMay: KhoHang = {
     const ds: ViecCho[] = [];
     for (const t of tm.list()) {
       if (!(t instanceof File) || !t.name.endsWith(".json")) continue;
+      let chu: string;
+      try { chu = await t.text(); } catch { continue; }       // đọc lỗi tạm (máy khoá, I/O) ⇒ không xoá; tệp còn đó, mở lại app sẽ đọc
       try {
-        const v = JSON.parse(await t.text()) as Omit<ViecCho, "token">;
+        const v = JSON.parse(chu) as Omit<ViecCho, "token">;
         ds.push({ ...v, token: await SecureStore.getItemAsync(khoaToken(v.id)).catch(() => null) });
-      } catch { try { t.delete(); } catch { /* bỏ qua */ } }
+      } catch {                                                 // tệp hỏng thật ⇒ xoá cả tệp lẫn token
+        try { t.delete(); } catch { /* bỏ qua */ }
+        await SecureStore.deleteItemAsync(khoaToken(t.name.replace(/\.json$/, ""))).catch(() => {});
+      }
     }
     return ds;
   },
@@ -206,8 +211,13 @@ const khoMay: KhoHang = {
     const tm = thuMucHang();
     if (!tm.exists) tm.create({ intermediates: true, idempotent: true });
     const { token, ...tep } = v;
+    const daCo = await SecureStore.getItemAsync(khoaToken(v.id)).catch(() => null);
     if (token) await SecureStore.setItemAsync(khoaToken(v.id), token);   // token trước: có tệp là có token để gửi đúng phiên
-    await new File(tm, `${v.id}.json`).write(JSON.stringify(tep));
+    try { await new File(tm, `${v.id}.json`).write(JSON.stringify(tep)); }
+    catch (e) {                                                 // không để token mồ côi; ghi đè bài đã có thì giữ token cũ cho tệp cũ
+      if (token) await (daCo ? SecureStore.setItemAsync(khoaToken(v.id), daCo) : SecureStore.deleteItemAsync(khoaToken(v.id))).catch(() => {});
+      throw e;
+    }
   },
   async xoa(id) {
     try { const t = new File(thuMucHang(), `${id}.json`); if (t.exists) t.delete(); } catch { /* bỏ qua */ }
@@ -218,17 +228,17 @@ const hang = taoHang(Platform.OS === "web" ? khoWeb : khoMay);
 
 /** Bé của phiên đang dùng (ui-tre gọi khi nạp xong kid/toi) — bài nộp gắn bé này; chỉ tin khi token chưa đổi. */
 let conCuaPhien: { token: string | null; con: string } | null = null;
-export const ganConTre = (con: string | null) => {
+export const ganConTre = async (con: string | null) => {
   const token = kid.token();
   conCuaPhien = con ? { token, con } : null;
-  if (con && token) hang.ganCon(token, con).catch(() => {});
+  if (con && token) await hang.ganCon(token, con).catch(() => {});
 };
 const phienHienTai = () => { const token = kid.token(); return { token, con: conCuaPhien && conCuaPhien.token === token ? conCuaPhien.con : null }; };
 
-/** Gửi bằng đúng token của bé đã nộp (không qua client kid: 401 của token cũ không được đăng xuất bé đang dùng). */
+/** Gửi bằng đúng token của bé đã nộp: còn là phiên đang dùng ⇒ client kid; không thì gọi thẳng (401 của token cũ không đăng xuất bé đang dùng). */
 const guiBai: GuiBai = async (luot, bai, token) => {
   const body = { anh: bai.anh, ghiChu: bai.ghiChu, ...(bai.ghiAm ? { ghiAm: bai.ghiAm } : {}) };
-  if (!token) return kid.goi(`luot/${luot}/nop`, body);
+  if (!token || token === kid.token()) return kid.goi(`luot/${luot}/nop`, body);
   let r: Response;
   try {
     r = await fetch(`${GOC}/api/kid/luot/${luot}/nop`, { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json", authorization: `Bearer ${token}` } });

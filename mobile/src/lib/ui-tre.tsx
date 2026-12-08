@@ -45,6 +45,7 @@ export function TreProvider({ children }: { children: ReactNode }) {
       if (kid.co()) await kid.goi("dang-xuat", {}).catch(() => {});      // phiên cũ của máy này: đăng xuất ở máy chủ trước khi thay
       await kid.dat(p);
       daNhan.current = p;
+      ganConTre(j.con.id).then(() => guiHangCho()).catch(() => {});   // #1077: token mới cùng bé ⇒ bài chờ mạng của bé gửi bằng phiên mới
       setCo(true);
       setToi(j.con);
       return j.con;
@@ -85,6 +86,7 @@ export function TreProvider({ children }: { children: ReactNode }) {
     await kid.dat(t);
     setCo(true);
     const r = await kid.goi<ToiTre>("toi");
+    ganConTre(r.con.id).then(() => guiHangCho()).catch(() => {});
     setToi(r.con);
     router.replace(r.con.daChao ? "/tre/nha" : "/tre/chao");
   }, []);
@@ -97,8 +99,7 @@ export function TreProvider({ children }: { children: ReactNode }) {
   // #1077: bài nộp lúc mất mạng gắn bé của phiên này; vào /tre (và mỗi lần đổi bé / bé vào lại) + app quay lại ⇒ gửi lại hàng chờ
   const conId = toi?.id ?? null;
   useEffect(() => {
-    ganConTre(conId);
-    if (san && co) guiHangCho().catch(() => {});
+    ganConTre(conId).then(() => (san && co ? guiHangCho() : 0)).catch(() => {});
   }, [san, co, conId]);
   useEffect(() => {
     const sub = AppState.addEventListener("change", (s) => { if (s === "active" && kid.co()) guiHangCho().catch(() => {}); });
