@@ -50,6 +50,9 @@ function loaiModuleKhoiPodfile(podfile) {
   if (moi === podfile) throw new Error("with-aiigrow-khien: không thấy dòng `use_expo_modules!` trong Podfile để loại module khiên");
   return moi;
 }
+
+/** Khiên BẬT ⇒ bỏ lời loại module (prebuild không --clean sau một lần tắt vẫn giữ Podfile cũ). */
+const boLoaiModule = (podfile) => podfile.replace(`use_expo_modules!(exclude: ['${MODULE}'])`, "use_expo_modules!");
 const them = (mang, ...gt) => [...new Set([...(Array.isArray(mang) ? mang : []), ...gt])];
 const q = (s) => `"${String(s).replace(/"/g, '\\"')}"`;
 const boNgoac = (s) => (typeof s === "string" ? s.replace(/^"(.*)"$/, "$1") : s);
@@ -205,6 +208,11 @@ const withAiiGrowKhien = (config) => {
     });
   }
 
+  config = withPodfile(config, (c) => {
+    c.modResults.contents = boLoaiModule(c.modResults.contents);
+    return c;
+  });
+
   config = withEntitlementsPlist(config, (c) => {
     c.modResults["com.apple.developer.family-controls"] = true;
     c.modResults["com.apple.security.application-groups"] = them(c.modResults["com.apple.security.application-groups"], APP_GROUP);
@@ -233,3 +241,4 @@ module.exports = withAiiGrowKhien;
 module.exports.themExtensions = themExtensions;
 module.exports.EXTENSIONS = EXTENSIONS;
 module.exports.loaiModuleKhoiPodfile = loaiModuleKhoiPodfile;
+module.exports.boLoaiModule = boLoaiModule;

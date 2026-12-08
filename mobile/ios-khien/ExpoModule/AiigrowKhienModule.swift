@@ -21,7 +21,7 @@ public final class AiigrowKhienModule: Module {
     AsyncFunction("xinQuyen") { (conTrongGiaDinh: Bool) async -> [String: Any] in
       if KhienApp.laGiaLap { return ["quyen": "khong_ho_tro"] }
       do {
-        try await UyQuyenThat().xin(conTrongGiaDinh: conTrongGiaDinh)
+        try await KhienApp.xinQuyenTrenMain(conTrongGiaDinh)
         return ["quyen": KhienApp.quyenLucNay()]
       } catch {
         return ["quyen": "tu_choi", "loi": String(describing: error)]
@@ -50,16 +50,20 @@ public final class AiigrowKhienModule: Module {
         promise.reject("ERR_NHAN", "Nhãn không hợp lệ: \(nhan)")
         return
       }
-      guard !KhienApp.laGiaLap, let tren = self.appContext?.utilities?.currentViewController() else {
+      guard !KhienApp.laGiaLap, !KhienApp.dangChonApp, var tren = self.appContext?.utilities?.currentViewController() else {
         promise.resolve(false)
         return
       }
+      while let p = tren.presentedViewController, !p.isBeingDismissed { tren = p }
+      guard !tren.isBeingDismissed, !tren.isBeingPresented else { promise.resolve(false); return }
+      KhienApp.dangChonApp = true
       let chon = LuaChonApp()
       var daXong = false
       weak var manRef: UIViewController?
       let man = UIHostingController(rootView: ManChonApp(ban: chon.doc(n), tieuDe: n.ten, moTa: n.moTa) { kq in
         guard !daXong else { return }
         daXong = true
+        KhienApp.dangChonApp = false
         if let kq {
           chon.luu(kq, n)
           KhienApp.sauKhiChon()
@@ -118,6 +122,14 @@ enum KhienApp {
     #else
     return false
     #endif
+  }
+
+  /// Bảng chọn app đang mở (gọi moChonApp lần hai khi bảng còn đó ⇒ trả false ngay, không treo promise).
+  static var dangChonApp = false
+
+  /// Hộp xác nhận Thời gian sử dụng là giao diện hệ thống ⇒ gọi từ main thread như agent-ios (SwiftUI).
+  @MainActor static func xinQuyenTrenMain(_ conTrongGiaDinh: Bool) async throws {
+    try await UyQuyenThat().xin(conTrongGiaDinh: conTrongGiaDinh)
   }
 
   static func quyenLucNay() -> String { laGiaLap ? "khong_ho_tro" : VoKhien.quyenTu(UyQuyenThat().trangThai) }

@@ -56,7 +56,7 @@ export function taoKhien(ban: BanNative | null) {
     /** token ⇒ Keychain; null ⇒ gỡ khiên, dừng lịch, xoá kế hoạch (rời gia đình / đăng xuất máy Con). */
     async datMay(o: { token: string | null; mayChu: string }): Promise<void> {
       if (!ban) return;
-      await ban.datMay(o.token, o.mayChu);
+      try { await ban.datMay(o.token, o.mayChu); } catch { /* Keychain / cầu nối lỗi: lượt dongBo sau báo chuaGhep nếu chưa lưu được */ }
     },
 
     async dongBo(nguon: NguonDongBo): Promise<KetQuaDongBo> {
@@ -78,7 +78,7 @@ export function taoKhien(ban: BanNative | null) {
     /** Mở FamilyActivityPicker cho một nhãn; true = Ba Mẹ bấm Xong (đã lưu), false = Huỷ / không hỗ trợ. */
     async moChonApp(nhan: NhanChon): Promise<boolean> {
       if (!ban) return false;
-      return ban.moChonApp(nhan);
+      try { return await ban.moChonApp(nhan); } catch { return false; }
     },
 
     /** Lời xin Con bấm trên màn chặn (ShieldAction) — đọc một lần rồi xoá. */

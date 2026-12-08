@@ -67,29 +67,39 @@ public final class VoKhien {
   /// Trạng thái tại máy thuộc về một lần ghép — rời gia đình / đổi token thì quên hết (khiên + lịch gỡ ở `datMay(nil)`).
   static let khoaTheoGhep = [Khoa.keHoach, Khoa.nhatKyDung, Khoa.khienDangAp, Khoa.lanDongBo, Khoa.thongTinMay, Khoa.yeuCauDangCho,
                              Khoa.moTamOffline, Khoa.suKienCho, Khoa.phienMay, Khoa.hoSoMay, Khoa.demSai, Khoa.viecChoMang,
-                             Khoa.xinChoMang, Khoa.mocNghiTaiMay, Khoa.conCuoi]
+                             Khoa.xinChoMang, Khoa.mocNghiTaiMay, Khoa.conCuoi, Khoa.xinTuManChan, Khoa.xinTuManChanLoai]
 
   /// JS `datMay({ token, mayChu })`: token ⇒ Keychain (+ địa chỉ máy chủ vào app group); null ⇒ gỡ khiên, dừng lịch, xoá kế hoạch.
-  /// Token khác token đang giữ (ghép lại gia đình khác) ⇒ quên trạng thái của lần ghép cũ trước khi nhận token mới.
+  /// Token khác token đang giữ — kể cả lúc chưa giữ token nào (sau 401 / lệnh gỡ, trạng thái cũ còn nằm lại) — ⇒ quên trạng thái của
+  /// lần ghép cũ (kế hoạch, phút đã dùng, bí mật mã offline, hàng chờ đăng nhập có PIN) trước khi nhận token mới. Cùng token ⇒ không đổi.
   public func datMay(token moi: String?, mayChu: String) {
-    let cu = token.doc()
     let tk = moi?.trimmingCharacters(in: .whitespacesAndNewlines)
     if let tk, !tk.isEmpty {
-      if let cu, cu != tk { quenLanGhep() }
-      if let u = URL(string: mayChu.trimmingCharacters(in: .whitespaces)), u.scheme?.hasPrefix("http") == true, u.host != nil {
-        kho.luu(u.absoluteString, Khoa.mayChu)
-      }
+      if token.doc() != tk { quenLanGhep() }
+      if let u = Self.mayChuHopLe(mayChu) { kho.luu(u.absoluteString, Khoa.mayChu) }
       token.ghi(tk)
     } else {
       quenLanGhep()
-      token.ghi(nil)
     }
   }
 
+  /// Chỉ nhận https (bản DEBUG nhận thêm http để thử máy chủ cục bộ) — token máy không đi qua kết nối không mã hoá.
+  static func mayChuHopLe(_ s: String) -> URL? {
+    guard let u = URL(string: s.trimmingCharacters(in: .whitespaces)), let host = u.host, !host.isEmpty else { return nil }
+    #if DEBUG
+    return u.scheme == "https" || u.scheme == "http" ? u : nil
+    #else
+    return u.scheme == "https" ? u : nil
+    #endif
+  }
+
+  /// Gỡ khiên + lịch, xoá trạng thái theo lần ghép; `token.ghi(nil)` (app: KhoBiMat) xoá luôn bí mật mã offline và hàng chờ có PIN.
   func quenLanGhep() {
     khien.goHet()
     lich.dungHet()
     for k in Self.khoaTheoGhep { kho.ghi(nil, k) }
+    khoCho?.ghi(nil, Khoa.viecChoMang)
+    token.ghi(nil)
   }
 
   func dongBoCua(_ tk: String) -> DongBo {
@@ -108,7 +118,15 @@ public final class VoKhien {
     guard let tk = token.doc(), !tk.isEmpty else { return KetQuaVo(ok: false, chuaGhep: true) }
     let db = dongBoCua(tk)
     do {
-      switch try await db.chay(now: now, nguon: nguon) {
+      let kq = try await db.chay(now: now, nguon: nguon)
+      // datMay(null) / đổi token chạy trong lúc chờ nhip ⇒ lượt này đã ghi lại kế hoạch + khiên của lần ghép cũ ⇒ gỡ lại
+      if case .xong = kq, token.doc() != tk {
+        let hienTai = token.doc()          // đã ghép token mới trong lúc chờ ⇒ giữ token mới, chỉ quên phần lượt cũ vừa ghi
+        quenLanGhep()
+        if let hienTai { token.ghi(hienTai) }
+        return KetQuaVo(ok: false, loi: "da_doi_may", chuaGhep: hienTai == nil)
+      }
+      switch kq {
       case .daGo:
         return KetQuaVo(ok: true, chuaGhep: true, daGo: true)
       case .xong:

@@ -9,6 +9,16 @@ final class TokenGia: KhoToken {
   func ghi(_ token: String?) { t = token }
 }
 
+/// Trả nhip, nhưng trong lúc «đang chờ mạng» thì máy bị rời gia đình (token xoá).
+final class VanChuyenDatMayGiua: VanChuyen {
+  let token: TokenGia; let tra: Data
+  init(token: TokenGia, tra: Data) { self.token = token; self.tra = tra }
+  func gui(_ req: URLRequest) async throws -> (Data, Int) {
+    if req.url!.path == "/api/device/nhip" { token.t = nil; return (tra, 200) }
+    throw URLError(.notConnectedToInternet)
+  }
+}
+
 final class VoKhienTests: XCTestCase {
   var vc = VanChuyenGia(), kho = KhoBoNho(), khien = KhienGia(), lich = LichGia(), uq = UyQuyenGia(), token = TokenGia()
 
@@ -50,6 +60,39 @@ final class VoKhienTests: XCTestCase {
   func testMayChuSaiThiGiuMacDinh() {
     vo().datMay(token: "tk", mayChu: "khong phai url")
     XCTAssertNil(kho.data(Khoa.mayChu))
+    vo().datMay(token: "tk", mayChu: "httpx://aiigrow.aiilab.vn")
+    XCTAssertNil(kho.data(Khoa.mayChu))
+  }
+
+  func testSau401GhepGiaDinhKhacQuenTrangThaiCu() async {
+    token.t = "a"
+    vc.tra["POST /api/device/nhip"] = (nhipMau(), 200)
+    _ = await vo().dongBo(nguon: "bat", now: vn(26, 10))
+    kho.luu(vn(26, 9), Khoa.xinTuManChan)
+    vc.tra["POST /api/device/nhip"] = (#"{"error":"token_sai","message":"x"}"#.data(using: .utf8)!, 401)
+    _ = await vo().dongBo(nguon: "nen", now: vn(26, 11))
+    XCTAssertNil(token.t); XCTAssertNotNil(kho.data(Khoa.keHoach))   // 401: giữ kế hoạch (khiên theo luật cũ)
+    vo().datMay(token: "b", mayChu: "")
+    XCTAssertEqual(token.t, "b")
+    XCTAssertNil(kho.data(Khoa.keHoach)); XCTAssertNil(kho.data(Khoa.xinTuManChan))
+  }
+
+  func testDoiTokenXoaHangChoCoPin() {
+    let cho = KhoBoNho(); cho.ghi(Data("x".utf8), Khoa.viecChoMang)
+    token.t = "a"
+    VoKhien(kho: kho, khien: khien, lich: lich, uyQuyen: uq, chon: ChonGia(), token: token, phienBan: "p", vanChuyen: vc, khoCho: cho)
+      .datMay(token: "b", mayChu: "")
+    XCTAssertNil(cho.data(Khoa.viecChoMang))
+  }
+
+  func testDatMayNullTrongLucDongBoThiGoLai() async {
+    token.t = "tk"
+    let vcCham = VanChuyenDatMayGiua(token: token, tra: nhipMau())
+    let v = VoKhien(kho: kho, khien: khien, lich: lich, uyQuyen: uq, chon: ChonGia(), token: token, phienBan: "p", vanChuyen: vcCham)
+    let kq = await v.dongBo(nguon: "bat", now: vn(26, 10))
+    XCTAssertEqual(kq.chuaGhep, true); XCTAssertEqual(kq.ok, false)
+    XCTAssertNil(kho.data(Khoa.keHoach)); XCTAssertNil(kho.data(Khoa.khienDangAp))
+    XCTAssertGreaterThanOrEqual(khien.go, 1); XCTAssertGreaterThanOrEqual(lich.dung, 1)
   }
 
   func testDatMayNullGoKhienDungLichXoaKeHoach() async {

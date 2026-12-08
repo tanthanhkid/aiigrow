@@ -56,7 +56,11 @@ test("native lỗi / trả lạ ⇒ không ném ra JS", async () => {
     dongBo: async () => { throw new Error("hỏng"); },
     soApp: () => { throw new Error("x"); },
     layXinTuManChan: () => { throw new Error("x"); },
+    datMay: async () => { throw new Error("keychain"); },
+    moChonApp: async () => { throw new Error("ERR_NHAN"); },
   }));
+  await k.datMay({ token: "tk", mayChu: "https://aiigrow.aiilab.vn" });
+  assert.equal(await k.moChonApp("giaiTri"), false);
   assert.equal(k.trangThaiQuyen(), "khong_ho_tro");
   assert.deepEqual(await k.xinQuyenChiTiet(false), { quyen: "tu_choi", loi: "FamilyControlsError.authorizationCanceled" });
   assert.deepEqual(await k.dongBo("bat"), { ok: false, loi: "hỏng" });
