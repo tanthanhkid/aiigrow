@@ -1,5 +1,6 @@
 // «Đã gửi Ba Mẹ · Ba Mẹ đang xem nha!» (con-dt-ngay 11 cdt-cho-duyet) và «Chưa gửi được — mất mạng, ảnh vẫn còn nhé!» (08 them-6t2vvx7d):
 // bài nộp lúc mất mạng nằm trong hàng chờ trên máy, tự gửi khi có mạng (thử lại mỗi 5 giây; «Thử gửi lại» gửi ngay). Con không cần làm lại.
+// #1077: `xep=1` = đã ghi bền (tắt app vẫn còn) ⇒ «… không mất»; `xep=ram` = ghi máy lỗi (đầy bộ nhớ) ⇒ bài chỉ còn khi app đang mở ⇒ dặn đừng tắt app.
 import { useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
@@ -11,6 +12,7 @@ import { gioCua } from "@/lib/ui-tre";
 export default function ChoDuyet() {
   const { diem, xep, ten, anh } = useLocalSearchParams<{ diem?: string; xep?: string; ten?: string; anh?: string }>();
   const vat = anh ? "Ảnh" : "Bài";                       // bàn them-6t2vvx7d: nộp ảnh ⇒ «Ảnh vẫn còn nhé!» · «Ảnh không mất»; ghi âm / viết ⇒ «Bài …»
+  const ben = xep !== "ram";
   const [cho, setCho] = useState(xep ? Math.max(1, soViecCho()) : 0);
   const [luc] = useState(() => gioCua(new Date().toISOString()));
   const [dangGui, setDangGui] = useState(false);
@@ -23,12 +25,12 @@ export default function ChoDuyet() {
   if (cho) {
     return (
       <ManD lui="/tre/nhiem-vu" day={<><NutD chu="Thử gửi lại" bam={thu} dangChay={dangGui} /><NutD chu="Làm nhiệm vụ khác" loai="chu" bam={() => router.replace("/tre/nhiem-vu")} /></>}>
-        <CamXuc lv="trong-loi" co={130} tieu="Chưa gửi được" phu={`Mất mạng rồi. ${vat} vẫn còn nhé!`} />
+        <CamXuc lv="trong-loi" co={130} tieu="Chưa gửi được" phu={ben ? `Mất mạng rồi. ${vat} vẫn còn nhé!` : "Mất mạng rồi. Con đừng tắt app nhé!"} />
         <MatMangD chu="Mất mạng" />
         <TheD>
           <ChuD kieu="den" co={16}>{ten || "Bài nộp của con"}</ChuD>
-          <ChuD co={14} mau={D.chu2}>Lưu ở máy, gửi khi có mạng</ChuD>
-          <PillD chu={`${vat} không mất`} loai="xanh" ic="tick" />
+          <ChuD co={14} mau={D.chu2}>{ben ? "Lưu ở máy, gửi khi có mạng" : "Máy chưa lưu được, gửi khi có mạng"}</ChuD>
+          {ben ? <PillD chu={`${vat} không mất`} loai="xanh" ic="tick" /> : <PillD chu="Đừng tắt app" loai="vang" />}
         </TheD>
       </ManD>
     );

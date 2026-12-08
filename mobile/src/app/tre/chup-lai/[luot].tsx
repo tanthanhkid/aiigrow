@@ -23,7 +23,7 @@ export default function ChupLai() {
   const diem = d.v?.sao ?? d.v?.diem;
   const nop = () => (bc === "xong" ? lam(async () => {
     const r = await nopBai(luot, {});
-    router.replace(r.trang_thai === "duoc_duyet" ? `/tre/duoc-duyet/${luot}` : `/tre/cho-duyet?ten=${encodeURIComponent(tenViec)}${r.daXepHang ? "&xep=1" : ""}`);
+    router.replace(r.trang_thai === "duoc_duyet" ? `/tre/duoc-duyet/${luot}` : `/tre/cho-duyet?ten=${encodeURIComponent(tenViec)}${r.daXepHang ? `&xep=${r.ben ? "1" : "ram"}` : ""}`);
   }) : router.push(`/tre/chup/${luot}?nv=${nv ?? ""}`));
   return (
     <ManD lui="/tre/nhiem-vu" day={<><LoiD loi={loiNop} /><NutD chu={chu} bam={nop} dangChay={dangChay} />

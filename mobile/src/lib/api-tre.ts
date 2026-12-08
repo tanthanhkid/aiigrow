@@ -1,13 +1,15 @@
 // Client màn Con: /api/kid/* (phiên Con, dùng `kid` của api.ts) + vài lệnh thiết bị /api/device/* (ghép máy, chọn tên trên máy dùng chung).
 // 05/11 (thiết kế chốt): «sao» thay «điểm» (số vẫn là cột diem), không PIN. 15/11 (#262–#267): 1 sao = 1 phút «Tính phút», vay sao (số dư âm),
 // bỏ quỹ ngày / đổi sao lấy giờ / ngoại lệ / giờ ngủ; «Mở hết» / «Theo danh sách» (GET kid/sao, POST kid/xin-vay, kid/toi › cheDo).
-// Hàng chờ nộp bằng chứng khi mất mạng: ảnh nằm trên máy, tự gửi lại khi có mạng (con-cho-duyet «mất mạng»).
+// Hàng chờ nộp bằng chứng khi mất mạng: ghi bền trên máy (#1077), gắn bé đã nộp, tự gửi lại khi có mạng (con-cho-duyet «mất mạng»).
 import { cauLoiMa } from "./cau-loi-ma";
 import * as SecureStore from "expo-secure-store";
+import { Directory, File, Paths } from "expo-file-system";
 import { Platform } from "react-native";
 import { GOC, LoiApi, kid } from "./api";
 import { saoTuMayChu, type SaoCon, type SaoMayChu } from "./con-diu";
 import type { GioiHanTre } from "./gioi-han";
+import { idViec, taoHang, type GuiBai, type KhoHang, type TepNop, type ViecCho } from "./hang-cho-nop";
 
 export { kid };
 
@@ -162,55 +164,103 @@ export type ThanhTich = { chuoiNgay: number; soDu: number; tongKiem: number; cap
 /** Tên trò chơi đẹp từ định danh (#691: lib/ten-muc.ts — com.mojang.minecraftpe → Minecraft, msedge.exe → Microsoft Edge). */
 export { tenMuc } from "./ten-muc";
 
-// ------------------------------------------------------------------ hàng chờ nộp bằng chứng khi mất mạng
-export type AnhNop = { mime: string; base64: string };
-type ViecCho = { luot: string; anh: AnhNop[]; ghiChu?: string; ghiAm?: AnhNop };
+// ------------------------------------------------------------------ hàng chờ nộp bằng chứng khi mất mạng (#1077: ghi bền, gắn bé)
+export type AnhNop = TepNop;
 const KHOA_HANG = "aiig_tre_hang";
-let hang: ViecCho[] | null = null;
-const napHang = () => {
-  if (hang) return hang;
-  try { hang = Platform.OS === "web" ? JSON.parse(globalThis.localStorage?.getItem(KHOA_HANG) ?? "[]") : []; } catch { hang = []; }
-  return hang!;
+const khoaToken = (id: string) => `aiig_hang_${id}`;
+/** Web: cả hàng trong localStorage (đầy ⇒ ghi lỗi ⇒ màn không hứa «không mất»). Bài cũ (trước #1077) chưa có id / bé ⇒ gắn id theo lượt. */
+const khoWeb: KhoHang = {
+  doc: async () => {
+    try {
+      const ds = JSON.parse(globalThis.localStorage?.getItem(KHOA_HANG) ?? "[]") as any[];
+      return ds.filter((v) => v && typeof v.luot === "string").map((v) => (v.bai ? v : { id: idViec(v.luot, null), luot: v.luot, con: null, token: null, luc: Date.now(),
+        bai: { anh: v.anh ?? [], ghiChu: v.ghiChu, ...(v.ghiAm ? { ghiAm: v.ghiAm } : {}) } })) as ViecCho[];
+    } catch { return []; }
+  },
+  async ghi(v) {
+    const ds = (await khoWeb.doc()).filter((x) => x.id !== v.id);
+    globalThis.localStorage.setItem(KHOA_HANG, JSON.stringify([...ds, v]));
+  },
+  async xoa(id) {
+    const ds = (await khoWeb.doc()).filter((x) => x.id !== id);
+    if (ds.length) globalThis.localStorage?.setItem(KHOA_HANG, JSON.stringify(ds)); else globalThis.localStorage?.removeItem(KHOA_HANG);
+  },
 };
-const luuHang = () => { if (Platform.OS === "web") try { globalThis.localStorage?.setItem(KHOA_HANG, JSON.stringify(hang ?? [])); } catch { /* đầy bộ nhớ: giữ trong RAM */ } };
+/** App: mỗi bài một tệp JSON trong Documents/hang-nop (ảnh base64 lớn — SecureStore không chứa nổi), token phiên của bé trong SecureStore. */
+const thuMucHang = () => new Directory(Paths.document, "hang-nop");
+const khoMay: KhoHang = {
+  async doc() {
+    const tm = thuMucHang();
+    if (!tm.exists) return [];
+    const ds: ViecCho[] = [];
+    for (const t of tm.list()) {
+      if (!(t instanceof File) || !t.name.endsWith(".json")) continue;
+      try {
+        const v = JSON.parse(await t.text()) as Omit<ViecCho, "token">;
+        ds.push({ ...v, token: await SecureStore.getItemAsync(khoaToken(v.id)).catch(() => null) });
+      } catch { try { t.delete(); } catch { /* bỏ qua */ } }
+    }
+    return ds;
+  },
+  async ghi(v) {
+    const tm = thuMucHang();
+    if (!tm.exists) tm.create({ intermediates: true, idempotent: true });
+    const { token, ...tep } = v;
+    if (token) await SecureStore.setItemAsync(khoaToken(v.id), token);   // token trước: có tệp là có token để gửi đúng phiên
+    await new File(tm, `${v.id}.json`).write(JSON.stringify(tep));
+  },
+  async xoa(id) {
+    try { const t = new File(thuMucHang(), `${id}.json`); if (t.exists) t.delete(); } catch { /* bỏ qua */ }
+    await SecureStore.deleteItemAsync(khoaToken(id)).catch(() => {});
+  },
+};
+const hang = taoHang(Platform.OS === "web" ? khoWeb : khoMay);
+
+/** Bé của phiên đang dùng (ui-tre gọi khi nạp xong kid/toi) — bài nộp gắn bé này; chỉ tin khi token chưa đổi. */
+let conCuaPhien: { token: string | null; con: string } | null = null;
+export const ganConTre = (con: string | null) => {
+  const token = kid.token();
+  conCuaPhien = con ? { token, con } : null;
+  if (con && token) hang.ganCon(token, con).catch(() => {});
+};
+const phienHienTai = () => { const token = kid.token(); return { token, con: conCuaPhien && conCuaPhien.token === token ? conCuaPhien.con : null }; };
+
+/** Gửi bằng đúng token của bé đã nộp (không qua client kid: 401 của token cũ không được đăng xuất bé đang dùng). */
+const guiBai: GuiBai = async (luot, bai, token) => {
+  const body = { anh: bai.anh, ghiChu: bai.ghiChu, ...(bai.ghiAm ? { ghiAm: bai.ghiAm } : {}) };
+  if (!token) return kid.goi(`luot/${luot}/nop`, body);
+  let r: Response;
+  try {
+    r = await fetch(`${GOC}/api/kid/luot/${luot}/nop`, { method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json", authorization: `Bearer ${token}` } });
+  } catch { throw new LoiApi("mat_mang", "Mất kết nối mạng", 0); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new LoiApi(j.error ?? "loi", j.message ?? cauLoiMa(r.status), r.status, j);
+  return j;
+};
 
 /** Định danh trông như app thật (tệp .exe/.app, gói / bundle a.b.c) ⇒ xin-duyet hiểu là app; tên trần («Minecraft») máy chủ hiểu là tên miền. */
 // khớp server/lib/chinh-sach.ts › kieuMuc (BUNDLE + .exe/.app) — lệch thì máy chủ xếp nhầm lời xin thành web
 export const laMaApp = (muc: string) => /\.(exe|app)$/i.test(muc) || /^(com|vn|org|net|io|me|tv|uk|de|jp|us|co|app|dev)\.[a-z0-9_-]+(\.[a-z0-9_-]+)+$/i.test(muc);
 
-/** Nộp bài (05/11): ảnh / ghi âm (audio/*, ≤ 2 MB) / viết kể lại / bấm «Xong» (không kèm gì). Mất mạng ⇒ xếp hàng như ảnh. */
-export async function nopBai(luot: string, b: { anh?: AnhNop[]; ghiChu?: string; ghiAm?: AnhNop }): Promise<{ trang_thai: string; daXepHang?: boolean }> {
+/** Nộp bài (05/11): ảnh / ghi âm (audio/*, ≤ 2 MB) / viết kể lại / bấm «Xong» (không kèm gì). Mất mạng ⇒ xếp hàng (#1077: ghi bền, gắn bé đã nộp);
+ *  `ben` = đã ghi bền (tắt app vẫn còn) — chỉ khi đó màn mới nói «không mất». `bay`: mốc giờ (ms) — test truyền vào. */
+export async function nopBai(luot: string, b: { anh?: AnhNop[]; ghiChu?: string; ghiAm?: AnhNop }, bay = Date.now()): Promise<{ trang_thai: string; daXepHang?: boolean; ben?: boolean }> {
   const anh = b.anh ?? [];
   try {
     return await kid.goi<{ trang_thai: string }>(`luot/${luot}/nop`, { anh, ghiChu: b.ghiChu, ...(b.ghiAm ? { ghiAm: b.ghiAm } : {}) });
   } catch (e) {
     if (!(e instanceof LoiApi) || e.ma !== "mat_mang") throw e;
-    const h = napHang().filter((x) => x.luot !== luot);
-    h.push({ luot, anh, ghiChu: b.ghiChu, ...(b.ghiAm ? { ghiAm: b.ghiAm } : {}) });
-    hang = h;
-    luuHang();
-    return { trang_thai: "cho_gui", daXepHang: true };
+    const { token, con } = phienHienTai();
+    const ben = await hang.them({ luot, con, token, luc: bay, bai: { anh, ghiChu: b.ghiChu, ...(b.ghiAm ? { ghiAm: b.ghiAm } : {}) } });
+    return { trang_thai: "cho_gui", daXepHang: true, ben };
   }
 }
 
-export const soViecCho = () => napHang().length;
+/** Số bài còn chờ (đã nạp từ máy khi gửi lại / nộp lần đầu). */
+export const soViecCho = () => hang.so();
 
-/** Gửi lại hàng chờ. → số việc còn chờ. Việc máy chủ từ chối (đã nộp, hết hạn…) thì bỏ khỏi hàng — không gửi mãi. */
-export async function guiHangCho(): Promise<number> {
-  const h = napHang();
-  for (const v of [...h]) {
-    try {
-      await kid.goi(`luot/${v.luot}/nop`, { anh: v.anh, ghiChu: v.ghiChu, ...(v.ghiAm ? { ghiAm: v.ghiAm } : {}) });
-    } catch (e) {
-      // mất mạng / hết phiên Con / máy chủ trục trặc ⇒ giữ bài, lần sau gửi tiếp; lỗi nghiệp vụ (đã nộp, hết hạn…) mới bỏ khỏi hàng
-      if (e instanceof LoiApi && (e.ma === "mat_mang" || e.status === 401)) break;
-      if (e instanceof LoiApi && e.status >= 500) continue;     // máy chủ trục trặc: giữ bài này, thử bài sau (không chặn cả hàng)
-    }
-    hang = napHang().filter((x) => x !== v);
-    luuHang();
-  }
-  return napHang().length;
-}
+/** Gửi lại hàng chờ (vào /tre, về Nhà, app quay lại, hẹn giờ màn chờ). → số bài còn chờ. Máy chủ từ chối (đã nộp, hết hạn…) ⇒ bỏ khỏi hàng. */
+export const guiHangCho = (bay = Date.now()): Promise<number> => hang.gui(guiBai, phienHienTai(), bay);
 
 // ------------------------------------------------------------------ lời khen đã xem (màn ăn mừng chỉ hiện một lần)
 const KHOA_DA_XEM = "aiig_tre_da_xem";

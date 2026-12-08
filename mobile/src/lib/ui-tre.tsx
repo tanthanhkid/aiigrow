@@ -2,11 +2,11 @@
 // 06/11 (L13): PIN theo bé quay lại — máy dùng chung: chọn tên → PIN 4 số (`/api/device/dang-nhap-be`), «Đổi bé / Đăng xuất» = máy khoá
 // về màn chọn tên (`/api/device/dang-xuat`). Phiên Con mở từ agent (link `?phien=`) vẫn nhận như trước.
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Platform } from "react-native";
+import { AppState, Platform } from "react-native";
 import { router, useGlobalSearchParams } from "expo-router";
 import { raKhoiMay } from "./doi-be";
 import { useTai } from "./ui";
-import { kid, may, type NhomTre, type NvTre, type ToiTre } from "./api-tre";
+import { ganConTre, guiHangCho, kid, may, type NhomTre, type NvTre, type ToiTre } from "./api-tre";
 import { GOC } from "./api";
 
 // ---------------------------------------------------------------- phiên Con (hồ sơ đang dùng)
@@ -94,6 +94,16 @@ export function TreProvider({ children }: { children: ReactNode }) {
     const t = setInterval(nap, 5000);
     return () => clearInterval(t);
   }, [co, toi, nap]);
+  // #1077: bài nộp lúc mất mạng gắn bé của phiên này; vào /tre (và mỗi lần đổi bé / bé vào lại) + app quay lại ⇒ gửi lại hàng chờ
+  const conId = toi?.id ?? null;
+  useEffect(() => {
+    ganConTre(conId);
+    if (san && co) guiHangCho().catch(() => {});
+  }, [san, co, conId]);
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (s) => { if (s === "active" && kid.co()) guiHangCho().catch(() => {}); });
+    return () => sub.remove();
+  }, []);
   // «Đổi bé / Đăng xuất»: máy dùng chung ⇒ máy chủ bỏ «bé đang dùng» + xoá phiên Con của máy (máy khoá về màn chọn tên); máy không có
   // token thiết bị (khung Kid do agent mở) ⇒ chỉ đăng xuất phiên Con.
   const ra = useCallback(() => raKhoiMay({

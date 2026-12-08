@@ -118,7 +118,7 @@ ws.onmessage = async (e) => {
   const khoa = `${request.method} ${d}`;
   let body = null; try { body = request.postData ? JSON.parse(request.postData) : null; } catch { /* không JSON */ }
   if (request.method === "OPTIONS") return goi("Fetch.fulfillRequest", { requestId, responseCode: 204, responseHeaders: [] });
-  nhatKy.push({ m: request.method, d, body, matMang });
+  nhatKy.push({ m: request.method, d, body, matMang, auth: request.headers?.Authorization ?? request.headers?.authorization ?? null });
   const tl = matMang ? "mat_mang" : kb[khoa];
   if (tl === "mat_mang") return goi("Fetch.failRequest", { requestId, errorReason: "InternetDisconnected" });
   const { status, data } = tl === undefined ? { status: 404, data: { error: "khong_co_duong", message: `pha-tre.mjs chưa giả ${khoa}` } }
@@ -363,12 +363,49 @@ await kichBan("Mất mạng lúc nộp ⇒ bài vào hàng chờ trên máy, có
   matMang = true;
   await chupAnh();
   await xet(await doi("Lưu ở máy, gửi khi có mạng", 9000), "báo bài nằm trong hàng chờ, không cần làm lại");
+  await xet(await doi("Ảnh không mất"), "đã ghi bền ⇒ «Ảnh không mất»");
   matMang = false;
   let gui = false;
   for (let t = 0; t < 30 && !gui; t++) { await sleep(500); gui = coGoi("luot/l9/nop"); }
   await xet(gui, "có mạng lại ⇒ tự gửi bài cho Ba Mẹ");
   await sleep(1200);
   await xet(!(await chu()).includes("Lưu ở máy, gửi khi có mạng"), "gửi xong ⇒ hết băng mất mạng");
+});
+
+// #1077: hàng chờ ghi bền — tắt app lúc còn mất mạng, mở lại có mạng vẫn còn bài và tự gửi; bài gắn bé đã nộp (đổi bé ⇒ gửi bằng phiên bé đó)
+await kichBan("Mất mạng lúc nộp → tắt app → mở lại có mạng ⇒ bài còn, tự gửi", async () => {
+  await di("/tre/chup/l9?nv=t0");
+  await doi("📷 Ảnh · Rửa chén sau bữa ăn");
+  await sleep(800);
+  matMang = true;
+  await chupAnh();
+  await xet(await doi("Ảnh không mất", 9000), "bài vào hàng chờ, báo «Ảnh không mất»");
+  const luu = await js(`(() => { try { return JSON.parse(localStorage.getItem("aiig_tre_hang") ?? "[]"); } catch { return []; } })()`);
+  await xet(luu?.length === 1 && luu[0].luot === "l9" && luu[0].token === "tok-con" && luu[0].bai?.anh?.length === 1, "đã ghi bền trên máy kèm phiên của bé đã nộp");
+  await goi("Page.navigate", { url: "about:blank" });            // tắt app khi vẫn mất mạng
+  await sleep(500);
+  matMang = false;
+  nhatKy.length = 0;
+  await goi("Page.navigate", { url: `${GOC}/tre/nha` });          // mở lại (giữ bộ nhớ máy)
+  let gui = false;
+  for (let t = 0; t < 30 && !gui; t++) { await sleep(500); gui = coGoi("luot/l9/nop", (b) => b.anh?.length === 1); }
+  await xet(gui, "mở lại có mạng ⇒ tự gửi bài đã nộp lúc mất mạng");
+  await xet(nhatKy.some((x) => x.d === "luot/l9/nop" && x.auth === "Bearer tok-con"), "gửi bằng phiên của bé đã nộp");
+  await sleep(800);
+  await xet(!(await js(`localStorage.getItem("aiig_tre_hang")`)), "gửi xong ⇒ xoá khỏi máy");
+});
+
+await kichBan("Bài chờ mạng của bé trước ⇒ «Đổi bé» rồi có mạng vẫn gửi bằng phiên bé đó, không bằng phiên bé đang dùng", async () => {
+  const viec = { id: "c1_l9", luot: "l9", con: "c1", token: "tok-be-truoc", luc: Date.now(), bai: { anh: [{ mime: "image/jpeg", base64: "AAAA" }] } };
+  await di("/tre/chon-ten", { con: "tok-be-sau" });
+  await js(`localStorage.setItem("aiig_tre_hang", ${JSON.stringify(JSON.stringify([viec]))})`);
+  kb["GET toi"] = toi({ ten: BILL, id: "c2" });
+  nhatKy.length = 0;
+  await goi("Page.navigate", { url: `${GOC}/tre/nha` });
+  let gui = null;
+  for (let t = 0; t < 30 && !gui; t++) { await sleep(500); gui = nhatKy.find((x) => x.d === "luot/l9/nop" && !x.matMang); }
+  await xet(gui?.auth === "Bearer tok-be-truoc", `gửi bằng phiên bé đã nộp (thấy ${gui?.auth ?? "không gửi"})`);
+  await xet(!nhatKy.some((x) => x.d === "luot/l9/nop" && x.auth === "Bearer tok-be-sau"), "không gửi bằng phiên bé đang dùng");
 });
 
 await kichBan("App lạ ⇒ Xin Ba Mẹ duyệt (một chạm, lời nhắn không bắt buộc)", async () => {
