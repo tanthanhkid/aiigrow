@@ -1,5 +1,5 @@
 // #1065: thứ tự app ở «Thêm app» (Lần đầu · bước App và Hằng ngày · Thêm app — cùng khối lib/app-may-ui › KhoiAppMay):
-// app bé đã dùng nhiều (phút 30 ngày qua máy chủ gửi kèm) lên đầu, rồi app phổ biến với trẻ (trình duyệt, game, học, chat, video), cuối cùng theo tên.
+// app bé đã dùng nhiều (phút 30 ngày qua máy chủ gửi kèm) lên đầu, rồi app phổ biến với trẻ (game, học, chat, video), rồi theo tên; trình duyệt cuối cùng.
 // App hệ thống (chứng chỉ, driver, thành phần Windows) máy chủ đã gắn trangThai «he_thong» — luật lọc ở server/lib/luat-app.ts › laCongCuHeThong.
 // Thuần (không react-native) để test bằng node --test.
 
@@ -30,7 +30,8 @@ export function diemPhoBien(a: Pick<AppXep, "ten" | "muc" | "trinhDuyet">): numb
   return PHO_BIEN.some((r) => r.test(ten) || r.test(muc)) ? 1 : 0;
 }
 
-/** So sánh cho Array.sort: phút đã dùng (nhiều trước) → phổ biến với trẻ → tên (tiếng Việt). */
+/** So sánh cho Array.sort: trình duyệt xuống cuối (dòng của nó không có nút xếp — vào trang nào theo luật web) → phút đã dùng (nhiều trước)
+ *  → phổ biến với trẻ → tên (tiếng Việt). */
 export function soThuTuThem(a: AppXep, b: AppXep): number {
-  return (b.phutDung ?? 0) - (a.phutDung ?? 0) || diemPhoBien(b) - diemPhoBien(a) || a.ten.localeCompare(b.ten, "vi");
+  return Number(!!a.trinhDuyet) - Number(!!b.trinhDuyet) || (b.phutDung ?? 0) - (a.phutDung ?? 0) || diemPhoBien(b) - diemPhoBien(a) || a.ten.localeCompare(b.ten, "vi");
 }

@@ -30,7 +30,9 @@ const HE_THONG: [string, string][] = [
 ];
 // tên rộng dễ lọc nhầm — lời xin của bé với các app này vẫn phải tới Ba Mẹ
 const KHONG_LOC: [string, string][] = [["certmaker.exe", "Certificate Maker"], ["nvidia share.exe", "NVIDIA GeForce Experience"], ["tips.exe", "Tips"],
-  ["amdrsserv.exe", "AMD Software: Adrenalin Edition Center"], ["widgets.exe", "Widgets"]];
+  ["amdrsserv.exe", "AMD Software: Adrenalin Edition Center"], ["widgets.exe", "Widgets"],
+  ["microsoft.getstarted", "Tips"], ["advancedmicrodevicesinc-2.amdradeonsoftware", "AMD Radeon Software"], ["javaw.exe", "Java(TM) Platform SE binary"], ["", "Java 8 Update 381"],
+  ["dolbylaboratories.dolbyaccess", "Dolby Access"]];
 const APP_THAT: [string, string][] = [
   ["robloxplayerbeta.exe", "Roblox Player"], ["microsoft.minecraftuwp", "Minecraft"], ["scratch 3.exe", "Scratch 3"], ["zalo.exe", "Zalo"],
   ["msedge.exe", "Microsoft Edge"], ["chrome.exe", "Google Chrome"], ["notepad.exe", "Notepad"], ["mspaint.exe", "Paint"], ["discord.exe", "Discord"],

@@ -65,12 +65,12 @@ const TEN_CONG_CU = [/^command prompt$/, /^(task manager|remote desktop( connect
   // #1065: chứng chỉ gốc, trợ lý / thành phần Windows, tiện ích driver của hãng máy — Ba Mẹ không cần xếp, không để lẫn vào «Thêm app»
   /\bcertification authority\b/, /\broot certificates?\b/, /^(microsoft )?cortana$/, /\boptane\b/, /^intel\s?graphics\s?(experience|command center)$/, /^intel\b.*\b(graphics|wireless|bluetooth|chipset|serial io|dynamic tuning|thunderbolt|connectivity|arc control|computing improvement)\b/,
   /^(realtek|nvidia|amd|dolby|waves|synaptics|elan|conexant|dts)\b.*\b(audio console|audio driver|control panel|maxxaudio|touchpad|smart ?gesture|telemetry)\b/,
-  /\b(webview2|windows app) runtime\b/, /\bjava\b.*\b(runtime|update|platform se)\b/, /^microsoft (edge update|update health tools|gameinput|visual c\+\+)/,
+  /\b(webview2|windows app) runtime\b/, /^microsoft (edge update|update health tools|gameinput|visual c\+\+)/,
   /^windows (feature|web) experience pack$/, /^(get help|feedback hub|microsoft tips|cross device experience host|windows backup|start experiences app|quick assist)$/,
   /\b(windows 1[01] update assistant|google update|vulkan run ?time)\b/];
 /** #1065: gói Store / tên tệp của thành phần Windows và tiện ích hãng máy (agent báo «Muc» = tên gói chữ thường) — kể cả khi tên hiển thị chưa giải được. */
-const MUC_CONG_CU_MAU = [/^microsoft\.(windows\.cortana|549981c3f5f10|vclibs|ui\.xaml|net\.native|windowsappruntime|services\.store\.engagement|desktopappinstaller|getstarted|gethelp|windowsfeedbackhub|startexperiencesapp|webexperience|windows\.ai\.copilot\.provider|sechealthui|windows\.sechealthui)\b/,
-  /^appup\.intel/, /^intelcorp\./, /\bintel(graphicsexperience|optane)/, /^realtek(semiconductor)?corp\./, /^nvidiacorp\./, /^advancedmicrodevicesinc/, /^dolbylaboratories\./, /^wavesaudio\./, /^synapticsincorporated\./];
+const MUC_CONG_CU_MAU = [/^microsoft\.(windows\.cortana|549981c3f5f10|vclibs|ui\.xaml|net\.native|windowsappruntime|services\.store\.engagement|desktopappinstaller|gethelp|windowsfeedbackhub|startexperiencesapp|webexperience|windows\.ai\.copilot\.provider|sechealthui|windows\.sechealthui)\b/,
+  /^appup\.intel/, /^intelcorp\./, /\bintel(graphicsexperience|optane)/, /^realtek(semiconductor)?corp\./, /^nvidiacorp\./, /^wavesaudio\./, /^synapticsincorporated\./];
 export function laCongCuHeThong(mucTho: unknown, ten?: unknown): boolean {
   const m = String(mucTho ?? "").trim().toLowerCase();
   if (m && MUC_CONG_CU.has(m)) return true;
