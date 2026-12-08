@@ -106,7 +106,7 @@ export default async function TrangTai({ searchParams }: { searchParams: Promise
     return (
       <div className="tb"><div className="tb-pg hep">
         <Dau may="ios" />
-        <Canh rob="chi" co={104} nho="Không cần tải file. Máy này chỉ dùng cho một bé.">Đây là iPhone / iPad.</Canh>
+        <Canh rob="chi" co={104} nho="Cài app AiiGrow qua TestFlight. Máy này chỉ dùng cho một bé.">Đây là iPhone / iPad.</Canh>
         <div className="tb-the" style={{ padding: "18px 16px 16px" }}>
           {/* #267: iPhone / iPad không đổi người dùng ⇒ chỉ một bé (máy dùng chung: Windows, Mac, Android) */}
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14 }}><Bt ten="tablet" mau="lam" c={56} /><div><div className="tb-t1">Cài cho máy này</div><div className="tb-t2">Máy riêng của một bé · iPhone, iPad không dùng chung được</div></div></div>
@@ -116,7 +116,7 @@ export default async function TrangTai({ searchParams }: { searchParams: Promise
         <ol className="tb-cac">
           <Buoc so={1} lo={<div className="tb-lo hinh"><Bt ten="tai" mau="lam" c={120} /></div>} ten="Cài app AiiGrow" phu="Qua TestFlight, bấm nút vàng ở trên" />
           {/* app AiiGrow chưa nhận link mở thẳng (scheme aiigrowcon:// của app Con cũ) ⇒ ghép bằng mã trên trang này hoặc quét QR trong app Ba Mẹ */}
-          <Buoc so={2} lo={<div className="tb-lo"><span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5, fontWeight: 800, color: "#2E3A50" }}><Anh ten="dt" co={28} />Trên điện thoại Ba Mẹ</span><OMa ma={t.ma} /></div>} ten="Mở chế độ máy Con" phu="Nhập mã 6 số hoặc quét QR của Ba Mẹ" />
+          <Buoc so={2} lo={<div className="tb-lo"><span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5, fontWeight: 800, color: "#2E3A50" }}><Anh ten="dt" co={28} />{t.ma ? "Nhập mã này trong app" : "Trên điện thoại Ba Mẹ"}</span><OMa ma={t.ma} /></div>} ten="Mở chế độ máy Con" phu="Mở app, bấm «Máy của con?», nhập mã (dùng 10 phút) hoặc quét QR của Ba Mẹ" />
           <Buoc so={3} lo={<div className="tb-lo hinh"><Bt ten="dongho" c={120} /></div>} ten="Cho phép Thời gian sử dụng" phu="Ba Mẹ xác nhận một lần" />
         </ol>
         <MayTinh />
