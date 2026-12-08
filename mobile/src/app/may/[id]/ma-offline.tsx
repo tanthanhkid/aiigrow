@@ -101,7 +101,7 @@ export default function MaMoMay() {
           <OLomIcon ic="mo_khoa" />
           <View style={{ flex: 1 }}>{dienThoai
             ? <><Chu kieu="rat" co={14.5}>Mã đúng: Ba Mẹ chọn trên máy</Chu><Chu kieu="dam" co={12.5} mau={M.chu3}>Mở máy cho Ba Mẹ, hoặc đăng xuất và gỡ máy</Chu></>
-            : <><Chu kieu="rat" co={14.5}>{`Mã đúng: ${ngan} kết thúc phiên của con`}</Chu><Chu kieu="dam" co={12.5} mau={M.chu3}>Về màn chọn người dùng · máy vẫn được quản lý</Chu></>}</View>
+            : <><Chu kieu="rat" co={14.5}>{`Mã đúng: ${ngan} kết thúc phiên của con`}</Chu><Chu kieu="dam" co={12.5} mau={M.chu3}>Về chọn người dùng · vẫn được quản lý</Chu></>}</View>
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, borderTopWidth: 1.5, borderTopColor: M.vien }}>
           <OLomIcon ic="khoa" />
