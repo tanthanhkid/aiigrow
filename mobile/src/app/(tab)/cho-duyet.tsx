@@ -10,8 +10,8 @@
 // #1054: mở từ thông báo / «Cần Ba Mẹ để ý» kèm ?xin= / ?nop= / ?qua= ⇒ cuộn tới và làm nổi đúng mục (lib/dich-cho-duyet); mục không còn chờ ⇒
 //   dòng «Lời xin này đã được trả lời…» ở đầu, không mở lặng lẽ mục khác. ?con= (thông báo cũ chưa có id / nhiều bài gộp) ⇒ chọn sẵn chip bé đó.
 // Trống ⇒ «Duyệt hết rồi!» + «Thêm việc cho <Con>» · «Về Trang chủ» (thiết kế 14/11 bm-viec-duyet/16). Mất mạng ⇒ khung ChoTai (Grow chờ, tự tải lại).
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { router, useLocalSearchParams, useNavigation } from "expo-router";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { router, useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router";
 import { View } from "react-native";
 import { bm, type GiaDinh, type TuanThuMay } from "@/lib/api";
 import { saoTu, soVN } from "@/lib/so-sao";
@@ -43,17 +43,25 @@ export default function ChoDuyet() {
   const nav = useNavigation();
   // #1054: đích đến từ ?xin= / ?nop= / ?qua=. Nhận xong thì GIỮ trong state và xoá khỏi đường dẫn ⇒ mỗi lần bấm thông báo (kể cả bấm lại cùng
   // thông báo) là một lượt mới (`lan`) được xét lại + cuộn lại; tham số cũ không dính sang lượt sau. Tải lại trang sau đó thì thôi làm nổi.
-  const vao = dichTuThamSo(thamSo), khoaVao = vao ? khoaCua(vao) : null;
+  // ?con= (thông báo cũ chưa có id / nhiều bài gộp) cũng một lần mỗi lần bấm: chọn sẵn chip bé đó. Rời màn ⇒ hết lượt (không còn làm nổi / dòng
+  // «không còn» khi mở lại Chờ duyệt từ chỗ khác).
+  const vao = dichTuThamSo(thamSo), conVao = typeof thamSo.con === "string" && thamSo.con ? thamSo.con : null;
+  const khoaVao = vao || conVao ? `${vao ? khoaCua(vao) : ""}|${conVao ?? ""}` : null;
   const [thay, setThay] = useState<string | null>(null);
   const [dich, setDich] = useState<(DichCho & { lan: number }) | null>(null);
-  if (khoaVao !== thay) { setThay(khoaVao); if (vao) setDich((x) => ({ ...vao, lan: (x?.lan ?? 0) + 1 })); }
-  useEffect(() => { if (khoaVao) nav.setParams({ xin: undefined, nop: undefined, qua: undefined } as never); }, [khoaVao, nav]);
-  const khoaDich = dich ? `${khoaCua(dich)}#${dich.lan}` : null;
   const [chon, setChon] = useState("ca");
+  if (khoaVao !== thay) {
+    setThay(khoaVao);
+    if (vao) setDich((x) => ({ ...vao, lan: (x?.lan ?? 0) + 1 }));
+    if (conVao) setChon(conVao);
+  }
+  useEffect(() => { if (khoaVao) nav.setParams({ xin: undefined, nop: undefined, qua: undefined, con: undefined } as never); }, [khoaVao, nav]);
+  const khoaDich = dich ? `${khoaCua(dich)}#${dich.lan}` : null;
   // xét đích trên dữ liệu VỪA tải (không trên bản nhớ đệm cũ — lời xin mới chưa có ở đó sẽ bị báo nhầm «không còn»), một lần mỗi lượt
   // (trả lời xong mục đó biến mất thì không đổi sang «đã được trả lời»)
   const dichRef = useRef<{ khoa: string; d: DichCho } | null>(null);
   const [xet, setXet] = useState<{ khoa: string; muc: { id: string; child_id: string } | null } | null>(null);
+  useFocusEffect(useCallback(() => () => { setDich(null); setXet(null); }, []));
   const lanNap = useRef(0);
   const { d, loi, matMang, tai } = useTai(async () => {
     const lan = ++lanNap.current;
@@ -70,8 +78,6 @@ export default function ChoDuyet() {
     if (khoaDich) tai();   // lượt mới ⇒ tải lại để xét
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [khoaDich]);
-  const [conCu, setConCu] = useState<string | undefined>(undefined);
-  if (thamSo.con !== conCu) { setConCu(thamSo.con); if (thamSo.con) setChon(thamSo.con); }
   const xetNay = xet && xet.khoa === khoaDich ? xet : null;
   const noiBat = xetNay?.muc?.id ?? null;
   const khongCon = dich && xetNay && !xetNay.muc ? <The><Chu kieu="dam" co={14.5} mau={M.chu2}>{CAU_KHONG_CON[dich.loai]}</Chu></The> : null;

@@ -10,11 +10,12 @@ export function useBeDangChon(ds: readonly { id: string }[] | undefined, vao?: s
   const luu = useSyncExternalStore(ngheBeDangChon, docBeDangChon, docBeDangChon);
   // ?con= mới (mở từ màn của một bé) thắng lựa chọn cũ; chip đổi sau đó thì chip thắng (bỏ ?con= đã áp)
   const khoa = vao ? `${vao}|${nonce ?? ""}` : null;
-  const [ap, setAp] = useState<{ khoa: string | null; id: string | null }>({ khoa: null, id: null });
-  if (khoa !== ap.khoa) setAp({ khoa, id: vao ?? null });
+  const [ap, setAp] = useState<{ khoa: string | null; id: string | null; luu0?: string | null }>({ khoa: null, id: null });
+  if (khoa !== ap.khoa) setAp({ khoa, id: vao ?? null, luu0: luu });
   // đã thành bé dùng chung ⇒ thôi giữ riêng: tab khác đổi bé thì tab này theo. ?con= chưa có trong danh sách (tab còn danh sách cũ, bé vừa
   // thêm) thì vẫn giữ chờ danh sách mới; bé đã xoá thì chonBe tự bỏ qua.
-  else if (ap.id && luu === ap.id) setAp({ khoa, id: null });
+  // Ba Mẹ chọn bé khác (kho đổi) trong lúc ?con= còn chờ ⇒ lựa chọn mới thắng, bỏ ?con= đang chờ.
+  else if (ap.id && (luu === ap.id || luu !== ap.luu0)) setAp({ khoa, id: null });
   const hien = chonBe(ds, (ap.khoa === khoa ? ap.id : vao) ?? undefined, luu);
   const apHopLe = !!ap.id && ap.khoa === khoa && !!ds?.some((c) => c.id === ap.id);
   useEffect(() => { if (apHopLe && ap.id) datBeDangChon(ap.id); }, [apHopLe, ap.id]);
