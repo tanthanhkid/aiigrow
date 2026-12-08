@@ -489,15 +489,15 @@ function baoVeIos(may: Pick<May, "status">, moHet: boolean): { muc: MucBaoVe; th
   if (!ios || typeof ios !== "object" || Array.isArray(ios))
     return { muc: "chua", thieu: [], cau: "Chưa bảo vệ — mở AiiGrow trên máy của con và cho phép Thời gian sử dụng." };
   const o = ios as Record<string, unknown>;
-  // agent-ios gửi approved | denied | notDetermined (UyQuyenThat); bản thử sớm gửi kiểu uỷ quyền child | individual = đã cho phép
-  if (!["approved", "child", "individual"].includes(String(o.uyQuyen))) {
+  // agent-ios gửi approved | denied | notDetermined (UyQuyenThat); bản thử sớm gửi kiểu uỷ quyền «child» = đã cho phép (Ba Mẹ duyệt)
+  if (!["approved", "child"].includes(String(o.uyQuyen))) {
     const tuChoi = o.uyQuyen === "denied";
     return { muc: "chua", cau: "Chưa bảo vệ — Thời gian sử dụng chưa được cho phép trên máy của con.", thieu: [{ ma: "screenTime", ten: "Thời gian sử dụng chưa được cho phép",
       cach: tuChoi
         ? "Quyền đã bị từ chối hoặc thu hồi. Trên máy của con: mở AiiGrow › «Cho phép giữ giờ chơi» › Ba Mẹ xác nhận bằng Apple ID của Ba Mẹ. Không thấy hỏi: Cài đặt › Thời gian sử dụng › bật lại cho AiiGrow."
         : "Trên máy của con: mở AiiGrow › «Cho phép giữ giờ chơi» › Ba Mẹ xác nhận bằng Apple ID của Ba Mẹ (một lần)." }] };
   }
-  if (!moHet && soIos(o, "soAppHoc") + soIos(o, "soAppGiaiTri") + soIos(o, "soDanhMucGiaiTri") === 0) {
+  if (!moHet && soIos(o, "soAppHoc") + soIos(o, "soAppGiaiTri") + soIos(o, "soDanhMucGiaiTri") + soIos(o, "soAppChan") === 0) {
     const thieu = [{ ma: "chonApp", ten: "Ba Mẹ chưa chọn app trên máy của con",
       cach: "iPhone/iPad chỉ cho chọn app ngay trên máy của con: mở AiiGrow trên máy đó › chọn app «Tính phút» và «Không tính phút»." }];
     return { muc: "mot_phan", thieu, cau: "1 việc cần sửa (xem bên dưới)." };
@@ -507,7 +507,7 @@ function baoVeIos(may: Pick<May, "status">, moHet: boolean): { muc: MucBaoVe; th
 
 export function chiTietBaoVe(may: Pick<May, "status" | "last_seen"> & Pick<Partial<May>, "che_do" | "che_do_ba_me" | "platform">,
   o: { moHet?: boolean } = {}): { muc: MucBaoVe; thieu: ThieuQuyen[]; cau: string } {
-  if (may.platform === "ios") return baoVeIos(may, o.moHet === true);
+  if (may.platform === "ios" || (may.platform as string) === "ipados") return baoVeIos(may, o.moHet === true);
   if (!may.last_seen) return { muc: "chua", thieu: [], cau: "Máy chưa kết nối lần nào — kiểm tra AiiGrow đã cài xong trên máy Con và máy có mạng." };
   const qy = quyenCuaMay(may);
   if (!qy) return { muc: "chua", thieu: [], cau: "Máy chưa báo quyền bảo vệ — cập nhật AiiGrow trên máy Con lên bản mới nhất." };

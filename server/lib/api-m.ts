@@ -89,7 +89,7 @@ async function chiTietCon(bm: BaMe, id: string) {
     pinDatLuc: c.pin_dat_luc ? new Date(c.pin_dat_luc).toISOString() : null,
     cheDo: cheDoCua((c as { che_do_chan?: unknown }).che_do_chan), cheDoChan: cheDoChanCua((c as { che_do_chan?: unknown }).che_do_chan), khoaNgay: khoaGoc(c.cau_hinh), khoaDen: khoaDen(c.cau_hinh), moTamDen: moTamDen(c.cau_hinh),
     lich: lichCua(c.lich as never), thamSo: thamSo(f.cau_hinh, c.cau_hinh), ...(await tomTatVi(c.id)), so: await boSoCon(c.id),   // #903: bộ số duy nhất
-    may: may.map((m) => ({ id: m.id, ten: m.name, nen: m.platform, dungChung: m.dung_chung, baoVe: gd.mucBaoVe(m, gd.moHetCuaMay(m, moHet)), baoVeThieu: gd.chiTietBaoVe(m, gd.moHetCuaMay(m, moHet)).thieu, baoVeCau: gd.chiTietBaoVe(m, gd.moHetCuaMay(m, moHet)).cau,
+    may: may.map((m) => ({ id: m.id, ten: m.name, nen: m.platform, dungChung: m.dung_chung, ...((bv) => ({ baoVe: bv.muc, baoVeThieu: bv.thieu, baoVeCau: bv.cau }))(gd.chiTietBaoVe(m, gd.moHetCuaMay(m, moHet))),
       lanCuoi: m.last_seen ? new Date(m.last_seen).toISOString() : null,
       truc: !!m.last_seen && Date.now() - new Date(m.last_seen).getTime() < 3 * 60_000, lechGiay: m.status?.lechGiay ?? null,
       // 06/11 (L13, L19): ai đang dùng máy dùng chung · Ba Mẹ đang dùng tới · máy mất mạng hôm nay

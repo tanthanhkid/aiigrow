@@ -12,6 +12,7 @@ const { canDeY } = await import("./can-de-y.ts");
 const { taoPhien } = await import("./auth.ts");
 const { q } = await import("./db.ts");
 const { taoNha } = await import("./test-fixtures/nha.ts");
+const { hienThiMay } = await import("./hien-thi-may.ts");
 
 const LUC = new Date("2026-12-08T03:00:00Z");
 const ios = (o: Record<string, unknown> = {}) => ({ soAppHoc: 2, soAppGiaiTri: 5, soAppChan: 0, soDanhMucGiaiTri: 1, phutDaDung: 0, uyQuyen: "approved", ...o });
@@ -35,8 +36,11 @@ test("chiTietBaoVe iOS: chưa nhịp · nhịp chưa quyền · đủ quyền ·
 
   assert.deepEqual(g.chiTietBaoVe(may({ ios: ios() })), { muc: "day_du", thieu: [], cau: "Bảo vệ đầy đủ." });
   assert.equal(g.chiTietBaoVe(may({ ios: ios({ uyQuyen: "child" }) })).muc, "day_du", "bản thử sớm gửi kiểu uỷ quyền");
+  assert.equal(g.chiTietBaoVe(may({ ios: ios({ uyQuyen: "individual" }) })).muc, "chua", "tự uỷ quyền: con tự tắt được — không coi là đã cho phép");
+  assert.equal(g.chiTietBaoVe({ platform: "ipados" as never, status: {}, last_seen: LUC }).muc, "chua");
 
-  const rong = ios({ soAppHoc: 0, soAppGiaiTri: 0, soDanhMucGiaiTri: 0, soAppChan: 3 });
+  const rong = ios({ soAppHoc: 0, soAppGiaiTri: 0, soDanhMucGiaiTri: 0, soAppChan: 0 });
+  assert.equal(g.chiTietBaoVe(may({ ios: { ...rong, soAppChan: 3 } })).muc, "day_du", "chỉ chọn app chặn cũng là đã chọn");
   const chuaChon = g.chiTietBaoVe(may({ ios: rong }));
   assert.equal(chuaChon.muc, "mot_phan");
   assert.deepEqual(chuaChon.thieu.map((x) => [x.ma, x.ten]), [["chonApp", "Ba Mẹ chưa chọn app trên máy của con"]]);
@@ -49,6 +53,9 @@ test("chiTietBaoVe iOS: chưa nhịp · nhịp chưa quyền · đủ quyền ·
 });
 
 test("chiTietBaoVe Windows / Mac giữ nguyên", () => {
+  assert.equal(hienThiMay({ trangThai: "tuan_thu", baoVe: "chua", nen: "ios" }), "can_sua");
+  assert.equal(hienThiMay({ trangThai: "tuan_thu", baoVe: "chua", nen: "android" }), "bao_ve", "Android giữ như cũ");
+  assert.equal(hienThiMay({ trangThai: "chua_co_nhip", baoVe: "chua", nen: "ios" }), "tat");
   assert.equal(g.chiTietBaoVe({ platform: "windows", status: {}, last_seen: null }).cau, "Máy chưa kết nối lần nào — kiểm tra AiiGrow đã cài xong trên máy Con và máy có mạng.");
   assert.equal(g.chiTietBaoVe({ platform: "mac", status: {}, last_seen: LUC }).cau, "Máy chưa báo quyền bảo vệ — cập nhật AiiGrow trên máy Con lên bản mới nhất.");
   assert.equal(g.chiTietBaoVe({ platform: "windows", status: { quyen: { dichVu: true, khay: true } }, last_seen: LUC }).muc, "day_du");
@@ -94,8 +101,11 @@ test("API: iPhone ghép từ app AiiGrow (nen ios) ⇒ màn Con, An toàn thiế
   await nhip();   // app bản hiện tại: nhịp không kèm phần ios ⇒ vẫn chưa bảo vệ
   assert.equal((await xem()).baoVe, "chua");
 
-  await nhip(ios({ uyQuyen: "notDetermined" }));
+  await nhip(ios({ uyQuyen: "denied" }));
   a = await xem();
+  const tt0 = (await goi(xuLyM, "m", "tuan-thu", { tok: bmTok })).body.ds[0];
+  assert.deepEqual([tt0.hienThi, tt0.canSua], ["can_sua", true], "bị thu hồi quyền: Cần sửa, không phải Đang bảo vệ");
+  assert.equal((await canDeY(fam)).ds.find((x: { loai: string }) => x.loai === "chua_bao_ve")?.phu, "Thời gian sử dụng chưa được cho phép");
   assert.deepEqual([a.baoVe, a.baoVeCau, a.baoVeThieu.map((x) => x.ma)], ["chua", "Chưa bảo vệ — Thời gian sử dụng chưa được cho phép trên máy của con.", ["screenTime"]]);
 
   await nhip(ios({ soAppHoc: 0, soAppGiaiTri: 0, soDanhMucGiaiTri: 0 }));
