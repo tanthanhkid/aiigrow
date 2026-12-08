@@ -3175,7 +3175,7 @@ await kichBan("#996 Web Ba Mẹ: Thêm app báo rõ + app vừa thêm biến kh�
 });
 
 await kichBan("#1076 Máy Con: Ba Mẹ đăng nhập trên máy đã ghép chỉ là phiên tạm — có «Về chế độ Con»; mở lại app ⇒ về /tre, bỏ phiên Ba Mẹ (đăng xuất trên máy chủ)", async () => {
-  kb["POST device/ho-so"] = { con: [{ id: "c1", ten: KEN, avatar: "cam", coPin: true }], tenMay: "iPad của Bảo Anh" };
+  kb["POST /api/device/ho-so"] = { con: [{ id: "c1", ten: KEN, avatar: "cam", coPin: true }], tenMay: "iPad của Bảo Anh" };
   const duong = async (cho) => { let d = ""; for (let t = 0; t < 8000; t += 250) { d = String(await js("location.pathname")); if (cho(d)) break; await sleep(250); } return d; };
   // máy đã ghép (token máy) ⇒ Ba Mẹ đăng nhập app Ba Mẹ từ màn chọn tên
   const dangNhap = async () => {
@@ -3193,9 +3193,9 @@ await kichBan("#1076 Máy Con: Ba Mẹ đăng nhập trên máy đã ghép chỉ
   xet((await duong((d) => d === "/hom-nay")) === "/hom-nay", "đăng nhập xong ⇒ vào app Ba Mẹ (phiên tạm)");
   xet(await doi("Ba Mẹ đang dùng tạm máy của con"), "dải báo phiên tạm trên máy của con");
   xet(await doi("Về chế độ Con"), "có nút «Về chế độ Con»");
-  // tắt / mở lại app (web: tải lại trang) ⇒ phiên Ba Mẹ bị bỏ, về màn Con
+  // tắt / mở lại app (web: tải lại trang, kể cả đang ở màn Ba Mẹ /hom-nay) ⇒ phiên Ba Mẹ bị bỏ, về màn Con
   nhatKy.length = 0;
-  await goi("Page.navigate", { url: `${GOC}/` });
+  await goi("Page.navigate", { url: `${GOC}/hom-nay` });
   const d1 = await duong((d) => d.startsWith("/tre"));
   xet(d1.startsWith("/tre"), `mở lại app ⇒ về /tre (${d1})`);
   xet(await doi("Ai đang dùng máy?"), "màn chọn tên của Con");

@@ -20,7 +20,8 @@ export const cauMoi = (m: Pick<LoiMoi, "tenGiaDinh" | "nguoiMoi">) => `${m.nguoi
 
 /** Gắn `key` theo phiên: đăng xuất / đổi tài khoản ⇒ dựng lại, danh sách + «Để sau» của người trước không lọt sang người sau. */
 export function BannerLoiMoi() {
-  const { co } = usePhien();
+  const { co, tam } = usePhien();
+  if (tam) return null;                                          // #1076: phiên tạm trên máy của con — không che dải «Về chế độ Con», không nhận lời mời ở đây
   return <BannerTrong key={co ? "co" : "khong"} co={co} />;
 }
 
