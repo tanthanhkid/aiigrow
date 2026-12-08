@@ -148,7 +148,9 @@ export function HangViec({ ic, mau, trai, tieu, phu, phai, bam, dau, nhanDoc }: 
 }
 
 /** Tiêu đề mục trong thân màn (thiết kế 14/11 .muc: 15/800 #3a3a3a, lề trái 22 — 66 màn thống nhất) + nút chữ «Tất cả ›» bên phải. */
-export function TieuMuc({ chu, so, xam, phai, ic }: { chu: string; so?: number; /** viên số xám (bàn «Để biết 8») thay viên cam */ xam?: boolean; phai?: { chu: string; bam: () => void };
+export function TieuMuc({ chu, so, xam, phai, ic }: { chu: string; so?: number; /** viên số xám (bàn «Để biết 8») thay viên cam */ xam?: boolean;
+  /** chữ bấm được bên phải; `nut` (#1062) ⇒ vẽ thành viên nút nổi (nền + bóng Clay, icon 3D, cao 40 + vùng bấm 44) thay chữ liên kết nhỏ */
+  phai?: { chu: string; bam: () => void; nut?: { ic: TenIcon; nhan: string } };
   /** icon 3D 22 trước chữ (.muc .t img) */ ic?: TenIcon }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 6, marginHorizontal: 6, minHeight: ic ? 44 : undefined }}>
@@ -158,7 +160,13 @@ export function TieuMuc({ chu, so, xam, phai, ic }: { chu: string; so?: number; 
       {so ? <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: xam ? M.xamSoft : M.badge, alignItems: "center", justifyContent: "center" }}>{/* huy hiệu số vàng M.badge, chữ navy */}
         <Chu kieu="rat" co={12} mau={xam ? M.chu2 : M.chu} so>{String(so)}</Chu></View> : null}
       <View style={{ flex: 1 }} />
-      {phai ? <Pressable onPress={phai.bam} hitSlop={10} accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center" }}>
+      {phai?.nut ? (
+        <Pressable onPress={phai.bam} hitSlop={4} accessibilityRole="button" accessibilityLabel={phai.nut.nhan}
+          style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 5, height: 40, paddingLeft: 9, paddingRight: 13, borderRadius: 20,
+            backgroundColor: M.the, borderWidth: 1, borderColor: M.vien, ...KHOI.nho }, pressed && { opacity: 0.7 }]}>
+          <Icon3D ten={phai.nut.ic} co={20} /><Chu kieu="rat" co={14} mau={M.chinhInk}>{phai.chu}</Chu>
+        </Pressable>
+      ) : phai ? <Pressable onPress={phai.bam} hitSlop={10} accessibilityRole="button" style={{ minHeight: 44, justifyContent: "center" }}>
         <Chu kieu="rat" co={14} mau={M.lienKet}>{phai.chu}</Chu></Pressable> : null}
     </View>
   );

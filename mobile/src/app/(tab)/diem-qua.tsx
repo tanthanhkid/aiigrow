@@ -175,10 +175,10 @@ export default function TabNhiemVu() {
         <ViecTrong con={c.id} ten={ten} baMe={baMe} />
       )}
 
-      {/* #947: phần «Quà» của bé đang chọn — mỗi món nút «Phát quà» (giá sao, «ứng N» khi thiếu, voucher «Con tự đổi») + «Đã phát gần đây» (huỷ trong 24 giờ);
-          «Ví sao ›» là đường vào Ví sao rõ ràng (trước chỉ có dòng chữ nhỏ «≈ N phút chơi» ở Hôm nay) */}
+      {/* #947: phần «Quà» của bé đang chọn — mỗi món nút «Phát quà» (giá sao, «Ba Mẹ cho vay N» khi thiếu, voucher «Con tự đổi») + «Đã phát gần đây» (huỷ trong 24 giờ);
+          «Ví sao ›» là đường vào Ví sao rõ ràng (trước chỉ có dòng chữ nhỏ «≈ N phút chơi» ở Hôm nay) — #1062: vẽ thành viên nút nổi, không chữ liên kết nhỏ */}
       <MucPhatQua key={c.id} con={c.id} ten={ten} sao={ss.sao} baMe={baMe} phieu={cua.phieu} anKhiTrong={trong} tieu={`Quà của ${ten}`} xong={tai} bao={bao} lanTai={lanTai} viTriDaPhat={setDaPhat}
-        phaiTieu={{ chu: "Ví sao ›", bam: () => router.push(`/vi/${c.id}` as never) }} />
+        phaiTieu={{ chu: "Ví sao ›", nut: { ic: "sao", nhan: `Mở Ví sao của ${ten}` }, bam: () => router.push(`/vi/${c.id}` as never) }} />
 
       <BangTraoQua p={trao} dong={() => setTrao(null)} xong={(chu) => { bao(chu); tai(); }} />
     </Man>

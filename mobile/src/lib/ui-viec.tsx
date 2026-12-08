@@ -29,8 +29,11 @@ export function DaiCon<T extends { id: string; ten: string; avatar?: string | nu
         const on = x.id === chon;
         const n = so?.[x.id] ?? 0;
         const khoiDuoi = duoi?.[x.id] ? (bamDuoi
+          // #1062: khối bấm được trông như nút — viền + nền thẻ + bóng Clay nhỏ + mũi «›», không chỉ là viên sao trơn dưới tên
           ? <Pressable onPress={() => bamDuoi(x)} accessibilityRole="button" accessibilityLabel={nhanDuoi ? nhanDuoi(x) : `Ví sao của ${x.ten}`} hitSlop={6}
-              style={{ marginTop: -3, minHeight: 28, justifyContent: "center" }}>{duoi[x.id]}</Pressable>
+              style={({ pressed }) => [{ marginTop: -3, minHeight: 32, flexDirection: "row", alignItems: "center", gap: 2, paddingLeft: 3, paddingRight: 6, borderRadius: 16,
+                backgroundColor: M.the, borderWidth: 1, borderColor: M.vien, ...KHOI.nho }, pressed && { opacity: 0.7 }]}>
+              {duoi[x.id]}<Chu kieu="rat" co={14} mau={M.chu2}>›</Chu></Pressable>
           : <View style={{ marginTop: -3 }}>{duoi[x.id]}</View>) : null;
         const nut = (
           <Pressable key={x.id} onPress={doi ? () => doi(x) : undefined} disabled={!doi} accessibilityRole="tab" accessibilityState={{ selected: on }}
