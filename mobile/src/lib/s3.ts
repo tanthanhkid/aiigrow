@@ -153,7 +153,6 @@ export function cauHanVoucher(hetHan: string, now = new Date()) {
 
 // ---------------------------------------------------------------- mã mở máy khi mất mạng (L19)
 
-export const PHUT_MO = [15, 30, 60] as const;
 /** «731594» ⇒ ["7","3","1","5","9","4"] (ô số to, cách ở giữa). */
 export const chiaMa = (ma: string) => ma.replace(/\D/g, "").split("");
 /** #813: một thời hạn cho mọi nơi — «Mã đổi mỗi 5 phút» (server/lib/ma-offline.ts › BUOC_GIAY) kèm còn bao lâu: «· còn 4 phút» / «· còn 40 giây». */
@@ -161,9 +160,9 @@ export function cauDoiSau(giay: number) {
   const g = Math.max(0, Math.round(giay));
   return g < 60 ? `Mã đổi mỗi 5 phút · còn ${g} giây` : `Mã đổi mỗi 5 phút · còn ${Math.ceil(g / 60)} phút`;
 }
-/** Lời gửi kèm mã cho con (Zalo / Tin nhắn …). */
-export const loiGuiMa = (ma: string, phut: number, ten: string | null, may: string | null) =>
-  `Mã mở ${may ?? "máy"}${ten ? ` cho ${ten}` : ""}: ${ma.replace(/^(\d{3})(\d{3})$/, "$1 $2")} — mở được ${phut} phút. Máy không cần mạng vẫn nhập được.`;
+/** Lời gửi kèm mã cho con (Zalo / Tin nhắn …). #1091: mã không mang thời lượng — nhập đúng ⇒ máy mở ngay, đăng xuất phiên Con. */
+export const loiGuiMa = (ma: string, ten: string | null, may: string | null) =>
+  `Mã mở ${may ?? "máy"}${ten ? ` cho ${ten}` : ""}: ${ma.replace(/^(\d{3})(\d{3})$/, "$1 $2")} — nhập trên máy để mở ngay và đăng xuất phiên đang dùng.`;
 
 /** Sự kiện «máy mở bằng mã offline» mới hơn `tu` (lúc Ba Mẹ mở màn mã) — để hiện bảng «Bảo Anh đã mở máy bằng mã» (them-s8nltlaa). */
 /** Đồng hồ điện thoại có thể lệch máy chủ ⇒ nhận cả sự kiện tới trước lúc mở màn tối đa chừng này. */

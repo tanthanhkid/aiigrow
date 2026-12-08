@@ -1,11 +1,11 @@
 // «Máy đang khoá · Ai đang dùng máy?» (con-dt-khac 05 them-28ir0qe4, PIN theo bé 06/11 — L13): chạm tên ⇒ nhập PIN 4 số (/tre/pin);
-// bé chưa có PIN ⇒ vào thẳng (máy chủ trả `canDatPin`, Ba Mẹ được nhắc đặt). «Ba Mẹ dùng máy» ⇒ Ba Mẹ nhập mã mở máy (/tre/ba-me).
+// bé chưa có PIN ⇒ vào thẳng (máy chủ trả `canDatPin`, Ba Mẹ được nhắc đặt). «Ba Mẹ nhập mã» ⇒ mã Ba Mẹ đăng xuất phiên (/tre/ba-me, #1091).
 // Máy chưa ghép ⇒ /tre/ghep. Ba Mẹ đang dùng máy (ho-so › baMeDung) ⇒ /tre/ba-me (màn «Ba Mẹ đang dùng»).
 // #267 (máy dùng chung nhiều bé): «Máy cả nhà · Android · đang khoá», mỗi bé hiện số sao (ho-so › con[].sao — âm khi nợ), «Sao, danh sách đi
 // theo bé đang dùng.»
 import { useState } from "react";
 import { Platform, Pressable, View } from "react-native";
-import { Redirect, router, useLocalSearchParams } from "expo-router";
+import { Redirect, router } from "expo-router";
 import { usePhien } from "@/lib/phien";
 import { Rob, useLam, useTai } from "@/lib/ui";
 import { useTre } from "@/lib/ui-tre";
@@ -22,7 +22,6 @@ export default function ChonTen() {
 
 function DanhSach() {
   const { vao } = useTre();
-  const { vua } = useLocalSearchParams<{ vua?: string }>();    // #1079: vừa «Đăng xuất» ⇒ lối Ba Mẹ nhập mã mặc định «Đăng xuất máy»
   // Ba Mẹ còn đang dùng máy (ho-so › baMeDung) — xét lúc tải, không gọi Date.now() khi vẽ
   const { d, loi, matMang, tai } = useTai(async () => { const r = await may.goi<HoSoMay>("ho-so"); return { ...r, baMeCon: !!r.baMeDung && Date.parse(r.baMeDung.den) > Date.now() }; });
   const [chon, setChon] = useState<string | null>(null);
@@ -40,7 +39,7 @@ function DanhSach() {
     });
   };
   return (
-    <ManD day={<NutD chu="Ba Mẹ dùng máy" loai="phu" ic="khoa" bam={() => router.push(vua === "dang-xuat" ? "/tre/ba-me?muc=dang-xuat" : "/tre/ba-me")} />}>
+    <ManD day={<NutD chu="Ba Mẹ nhập mã" loai="phu" ic="khoa" bam={() => router.push("/tre/ba-me")} />}>
       <View style={{ alignSelf: "flex-start" }}><PillD chu={d.tenMay ? `${d.tenMay} · đang khoá` : "Máy đang khoá"} ic="khoa" /></View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <Rob ten="rob-goc" co={110} />

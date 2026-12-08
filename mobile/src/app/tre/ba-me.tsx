@@ -4,6 +4,8 @@
 // #1079: hai thao tác rõ, không tự gửi khi gõ đủ 6 số — «Đăng xuất máy» (`POST /api/device/ba-me-dang-xuat {ma}`: máy chủ kiểm + dùng mã rồi
 // đăng xuất trong CÙNG lời gọi — bỏ bé đang dùng, xoá phiên Con, không bật «Ba Mẹ dùng»; về chọn tên, mở lại app vẫn khoá) và «Mở tạm cho Ba Mẹ»
 // (như cũ). Vào từ «Đăng xuất» (`?muc=dang-xuat`) ⇒ nút chính là Đăng xuất. Mã sai / huỷ (nút lùi) ⇒ không đổi gì.
+// #1091: chỉ còn nút «Đăng xuất» — bỏ «Mở tạm cho Ba Mẹ» (mã không mở tạm theo 15 / 30 / 60 phút nữa). Màn «Ba Mẹ đang dùng» chỉ còn cho
+// trạng thái máy chủ còn giữ từ trước (máy cũ mở bằng ba-me-mo), để Ba Mẹ «Khoá lại».
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -19,10 +21,9 @@ const APP_MO: [Parameters<typeof Icon3D>[0]["ten"], string][] = [
 ];
 
 export default function BaMe() {
-  const p = useLocalSearchParams<{ den?: string; muc?: string }>();
-  const raTruoc = p.muc === "dang-xuat";
+  const p = useLocalSearchParams<{ den?: string }>();
   const { ra } = useTre();
-  const [den, setDen] = useState<number | null>(() => (p.den && Date.parse(p.den) > Date.now() ? Date.parse(p.den) : null));
+  const [den] = useState<number | null>(() => (p.den && Date.parse(p.den) > Date.now() ? Date.parse(p.den) : null));
   const [ma, setMa] = useState("");
   const [loi, setLoi] = useState<string | null>(null);
   const [dang, setDang] = useState(false);
@@ -39,25 +40,18 @@ export default function BaMe() {
   useEffect(() => { if (den && con === 0) router.replace("/tre/chon-ten"); }, [den, con]);
 
   const dangGui = useRef(false);
-  const xacNhan = async (kieu: "mo" | "ra") => {
+  const dangXuat = async () => {
     if (dangGui.current) return;
     dangGui.current = true;
     setDang(true); setLoi(null);
     try {
-      if (kieu === "ra") {
-        await may.goi("ba-me-dang-xuat", { ma });
-        setMa("");
-        await ra({ daRoiMay: true });      // máy chủ đã đăng xuất máy ⇒ chỉ xoá phiên Con trên máy + về chọn tên
-        return;
-      }
-      const r = await may.goi<{ baMeDung?: { den: string }; phut?: number }>("ba-me-mo", { ma });
+      await may.goi("ba-me-dang-xuat", { ma });
       setMa("");
-      const d = r.baMeDung?.den ? Date.parse(r.baMeDung.den) : NaN;
-      setDen(Number.isFinite(d) ? d : Date.now() + (r.phut ?? 15) * 60_000);
+      await ra({ daRoiMay: true });      // máy chủ đã đăng xuất máy ⇒ chỉ xoá phiên Con trên máy + về chọn tên
     } catch (e) {
       setMa("");
       if (e instanceof LoiApi && e.ma === "ma_tam_khoa") setChoDen(Date.now() + Number(e.them?.choGiay ?? 600) * 1000);
-      setLoi(e instanceof LoiApi ? e.message : kieu === "ra" ? "Chưa đăng xuất được — thử lại nhé." : "Chưa mở được — thử lại nhé.");
+      setLoi(e instanceof LoiApi ? e.message : "Chưa đăng xuất được — thử lại nhé.");
     } finally { dangGui.current = false; setDang(false); }
   };
 
@@ -83,12 +77,9 @@ export default function BaMe() {
       </ManD>
     );
   }
-  const thieuMa = ma.length < 6 || cho > 0;
-  const nutRa = <NutD key="ra" chu="Đăng xuất máy" ic="thoat" loai={raTruoc ? "chinh" : "phu"} bam={() => xacNhan("ra")} dangChay={dang} tat={thieuMa} />;
-  const nutMo = <NutD key="mo" chu="Mở tạm cho Ba Mẹ" ic="khoa" loai={raTruoc ? "phu" : "chinh"} bam={() => xacNhan("mo")} dangChay={dang} tat={thieuMa} />;
   return (
-    <ManD lui="/tre/chon-ten" tieu="Ba Mẹ nhập mã" day={<>{raTruoc ? [nutRa, nutMo] : [nutMo, nutRa]}</>}>
-      <ChuD co={15} mau={D.chu2}>{raTruoc ? "Nhập mã rồi bấm «Đăng xuất máy»" : "Dùng khi cần mở máy gấp"}</ChuD>
+    <ManD lui="/tre/chon-ten" tieu="Ba Mẹ nhập mã" day={<NutD chu="Đăng xuất" ic="thoat" bam={dangXuat} dangChay={dang} tat={ma.length < 6 || cho > 0} />}>
+      <ChuD co={15} mau={D.chu2}>Nhập mã rồi bấm «Đăng xuất»</ChuD>
       <TheD mong>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <Icon3D ten="dt" co={28} />
@@ -102,7 +93,7 @@ export default function BaMe() {
       <LoiD loi={loi} />
       <BanPhim go={(k) => setMa((m) => (m.length < 6 ? m + k : m))}
         xoa={() => setMa((m) => m.slice(0, -1))} tat={dang || cho > 0} nho />
-      <ChuD co={13} mau={D.chu2} giua>{"Đăng xuất máy: kết thúc phiên đang dùng, máy khoá lại.\nMở tạm: máy mở cho Ba Mẹ, không trừ giờ của con."}</ChuD>
+      <ChuD co={13} mau={D.chu2} giua>{"Mã đúng: kết thúc phiên đang dùng ngay. Mở lại app thì chọn người dùng để vào."}</ChuD>
     </ManD>
   );
 }
