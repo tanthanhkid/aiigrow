@@ -14,6 +14,7 @@ import { allowlistHieuLuc, boMucChoCon, laCongCuHeThong, laTrinhDuyet, datLuat, 
 import type { NhomDs } from "./chan-co-ban.ts";
 import { kieuMuc } from "./chinh-sach.ts";
 import { idConMay } from "./may-nhieu-con.ts";
+import { congNgay, gioDiaPhuong } from "./gio.ts";
 
 const TOI_DA_APP = 1500;
 export const TOI_DA_ICON = 65_536;       // ký tự base64 (~48 KB PNG) — icon THẬT 96 px (nét ở 40–48 pt @2x/@3x) thường 5–25 KB
@@ -172,20 +173,27 @@ async function beDatLuat(may: May, chon: unknown) {
   throw new LoiNghiepVu("khong_thay", "Bé này không dùng máy này", 404);
 }
 
-/** Màn «Ứng dụng trên máy <tên>» của Ba Mẹ. #338: máy chung ⇒ trạng thái theo bé `chon` (không chọn ⇒ cả nhà như cũ) + `conDs` để chọn bé. */
-export async function dsAppMay(fam: string, mayId: string, chon?: string | null, gon = false, now = new Date()) {
+/** #1065: phút bé `con` dùng từng app (theo `lower(muc)`) trên máy `mayId` trong 30 ngày (theo lịch gia đình, kể cả hôm nay) — «Thêm app» đưa app bé dùng nhiều lên đầu. */
+async function phutDung30Ngay(fam: string, mayId: string, con: string, now: Date) {
+  const f = await one<{ tz: string }>(`select tz from families where id = $1`, [fam]);
+  const tu = congNgay(gioDiaPhuong(now, f?.tz ?? "Asia/Ho_Chi_Minh").ngay, -29);
+  return new Map((await q<{ muc: string; phut: number }>(`select lower(muc) as muc, sum(phut)::int as phut from usage where device_id = $1 and child_id = $2 and ngay >= $3
+    group by lower(muc)`, [mayId, con, tu])).map((r) => [r.muc, r.phut]));
+}
+
+/** Màn «Ứng dụng trên máy <tên>» của Ba Mẹ. #338: máy chung ⇒ trạng thái theo bé `chon` (không chọn ⇒ cả nhà như cũ) + `conDs` để chọn bé.
+ *  #1065: `phutCon` (màn «Thêm app» của một bé) ⇒ mỗi app kèm `phutDung` của ĐÚNG bé đó trên máy (không cộng phút anh chị em dùng chung máy);
+ *  KHÔNG đổi cách tính trạng thái. Không gửi ⇒ không đọc `usage`, không có `phutDung`. */
+export async function dsAppMay(fam: string, mayId: string, chon?: string | null, gon = false, phutCon?: string | null, now = new Date()) {
   const may = await mayCua(fam, mayId);
-  const [rows, luat, be] = await Promise.all([
+  const [rows, luat, be, phut] = await Promise.all([
     // #560: chọn cột cụ thể; `gon` ⇒ KHÔNG kéo cột icon (base64 5–25 KB/app) — app tải lười từng icon qua GET may/:id/icon/:bam
     q<DongApp>(`select khoa, muc, ten, nguon, nha_phat_hanh, team_id, duong_dan, phien_ban, icon_bam${gon ? "" : ", icon"} from app_may where device_id = $1 order by lower(ten), khoa`, [may.id]),
     dsLuat(fam),
     beDatLuat(may, chon),
+    phutCon ? phutDung30Ngay(fam, may.id, phutCon, now) : null,
   ]);
   const con = be.con;
-  // #1065: phút dùng 30 ngày qua trên máy này (của bé đang đặt luật nếu máy chung đã chọn bé) ⇒ «Thêm app» đưa app bé dùng nhiều lên đầu
-  const tu = new Date(now.getTime() - 30 * 86_400_000).toISOString().slice(0, 10);
-  const phut = new Map((await q<{ muc: string; phut: number }>(`select lower(muc) as muc, sum(phut)::int as phut from usage where device_id = $1 and ngay >= $2
-    and ($3::text = '' or child_id = $3::text) group by lower(muc)`, [may.id, tu, con])).map((r) => [r.muc, r.phut]));
   const allow = allowlistHieuLuc();
   return {
     may: { id: may.id, ten: may.name, nen: may.platform, dungChung: may.dung_chung, con: con || null },
@@ -195,7 +203,7 @@ export async function dsAppMay(fam: string, mayId: string, chon?: string | null,
     ds: rows.map((a) => ({
       khoa: a.khoa, muc: a.muc, ten: a.ten, nguon: a.nguon, nhaPhatHanh: a.nha_phat_hanh, teamId: a.team_id, duongDan: a.duong_dan,
       phienBan: a.phien_ban, iconBam: a.icon_bam, ...(gon ? {} : { icon: a.icon ?? null }), ...trangThaiApp(a.muc, con, luat, allow, a.ten), trinhDuyet: laTrinhDuyet(a.muc),
-      phutDung: phut.get(a.muc.toLowerCase()) ?? 0,
+      ...(phut ? { phutDung: phut.get(a.muc.toLowerCase()) ?? 0 } : {}),
     })),
   };
 }

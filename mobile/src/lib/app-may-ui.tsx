@@ -17,10 +17,10 @@ export type MayApp = { id: string; ten: string; nen: string; luc: string | null;
 /** Chuẩn hoá tên để so trùng (bỏ dấu, chữ thường, chỉ chữ + số). */
 export const chuanTen = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]/g, "");
 
-/** Máy ĐÃ GHÉP của bé `con` kèm danh sách app máy gửi về (máy lỗi tải ⇒ bỏ, không làm hỏng màn). */
+/** Máy ĐÃ GHÉP của bé `con` kèm danh sách app máy gửi về (máy lỗi tải ⇒ bỏ, không làm hỏng màn). #1065: kèm phút ĐÚNG bé này dùng từng app (`phutCon`). */
 export async function taiAppCuaCon(con: string, truoc?: ConChiTiet): Promise<MayApp[]> {
   const ct = truoc ?? await bm.goi<ConChiTiet>(`con/${con}`);
-  const r = await Promise.all(ct.may.map((m) => bm.goi<{ ds: AppMay[]; capNhatLuc: string | null }>(`may/${m.id}/ung-dung`)
+  const r = await Promise.all(ct.may.map((m) => bm.goi<{ ds: AppMay[]; capNhatLuc: string | null }>(`may/${m.id}/ung-dung?phutCon=${encodeURIComponent(con)}`)
     .then((x): MayApp | null => ({ id: m.id, ten: m.ten, nen: m.nen, luc: x.capNhatLuc, ds: x.ds }), () => null)));
   return r.filter((x): x is MayApp => !!x);
 }

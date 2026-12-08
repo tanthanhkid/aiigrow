@@ -10,23 +10,24 @@ export const laAppHeThong = (a: Pick<AppXep, "trangThai">) => a.trangThai === "h
 
 // app trẻ hay dùng — so TỪ / cụm trong tên + định danh (không so chuỗi con tuỳ ý: «edge» không khớp «knowledge»)
 const PHO_BIEN = [
-  // trình duyệt
-  /\b(google chrome|chrome|microsoft edge|msedge|firefox|c[oố]c c[oố]c|coccoc|brave|opera|safari)\b/,
+  // trình duyệt (máy chủ gắn trinhDuyet theo định danh; đây cho bản tên khác) — neo cả tên, không khớp «Chrome Remote Desktop»
+  /^(google chrome|microsoft edge|mozilla firefox|firefox|c[oố]c c[oố]c|brave|opera( gx)?)$/,
   // game
-  /\b(roblox|robloxplayerbeta|minecraft|minecraftuwp|steam|epic games|fortnite|garena|li[eê]n qu[aâ]n|free ?fire|pubg|among us|genshin|valorant|league of legends|riot client|plants vs zombies|asphalt|subway surfers|xbox)\b/,
+  /\b(roblox|robloxplayerbeta|minecraft|minecraftuwp|minecraft launcher|epic games launcher|fortnite|garena|li[eê]n qu[aâ]n|free ?fire|pubg|among us|genshin impact|valorant|league of legends|plants vs\.? zombies|asphalt|subway surfers)\b/, /^steam$/,
   // học tập
-  /\b(scratch|duolingo|khan academy|khan|vioedu|olm|hoc ?mai|geogebra|typing|tux ?paint|tux ?math|kahoot|quizlet|google classroom|classroom|aiirob|monkey|elsa|word|excel|powerpoint|onenote)\b/,
+  /\b(scratch|duolingo|khan academy|vioedu|olm|hocmai|geogebra|tux ?paint|tux ?math|kahoot|quizlet|google classroom|aiirob|elsa speak|microsoft (word|excel|powerpoint|onenote))\b/,
   // chat · gọi
-  /\b(zalo|messenger|facebook|discord|telegram|whatsapp|skype|zoom|teams|google meet)\b/,
+  /\b(zalo|messenger|facebook|discord|telegram|whatsapp|skype|zoom( workplace)?|microsoft teams|google meet)\b/,
   // video · nhạc
-  /\b(youtube|tiktok|netflix|spotify|capcut|vlc|fpt play|galaxy play|disney)\b/,
+  /\b(youtube|tiktok|netflix|spotify|capcut|vlc media player|fpt play|galaxy play|disney\+?)\b/,
 ];
 
 /** Điểm phổ biến với trẻ: 1 = khớp danh sách app trẻ hay dùng hoặc là trình duyệt; 0 = còn lại. */
 export function diemPhoBien(a: Pick<AppXep, "ten" | "muc" | "trinhDuyet">): number {
   if (a.trinhDuyet) return 1;
-  const t = `${a.ten} ${a.muc.replace(/\.(exe|app)$/i, "").replace(/[._-]+/g, " ")}`.toLowerCase();
-  return PHO_BIEN.some((r) => r.test(t)) ? 1 : 0;
+  const ten = a.ten.trim().toLowerCase();
+  const muc = a.muc.trim().toLowerCase().replace(/\.(exe|app)$/, "").replace(/[._-]+/g, " ");
+  return PHO_BIEN.some((r) => r.test(ten) || r.test(muc)) ? 1 : 0;
 }
 
 /** So sánh cho Array.sort: phút đã dùng (nhiều trước) → phổ biến với trẻ → tên (tiếng Việt). */

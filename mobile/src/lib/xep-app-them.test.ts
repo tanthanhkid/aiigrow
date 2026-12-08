@@ -24,6 +24,10 @@ test("#1065: điểm phổ biến so theo từ, không so chuỗi con", () => {
   assert.equal(diemPhoBien({ ten: "Bookworm", muc: "bookworm.exe" }), 0);
   assert.equal(diemPhoBien({ ten: "Minecraft", muc: "microsoft.minecraftuwp" }), 1);
   assert.equal(diemPhoBien({ ten: "Cốc Cốc", muc: "browser.exe", trinhDuyet: true }), 1);
+  assert.equal(diemPhoBien({ ten: "Chrome Remote Desktop", muc: "remoting_host.exe" }), 0, "không phải trình duyệt");
+  assert.equal(diemPhoBien({ ten: "Xbox Identity Provider", muc: "microsoft.xboxidentityprovider" }), 0);
+  assert.equal(diemPhoBien({ ten: "WordPad", muc: "wordpad.exe" }), 0);
+  assert.equal(diemPhoBien({ ten: "Microsoft Word", muc: "winword.exe" }), 1);
 });
 
 test("#1065: app hệ thống (máy chủ gắn he_thong) không hiện ở Thêm app", () => {
