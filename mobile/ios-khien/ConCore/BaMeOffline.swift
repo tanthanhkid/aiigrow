@@ -56,6 +56,7 @@ extension VoKhien {
     var mt = kho.doc(MoTamOffline.self, Khoa.moTamOffline) ?? MoTamOffline()
     mt.moChoBaMe(den: den, now: now)
     kho.luu(mt, Khoa.moTamOffline)
+    boViecPhien()                      // khoa_lai của phiên offline trước (đã kết thúc) không được phát lại đè phiên mới
     var ph = PhienMay(loai: .baMe, baMeDen: den, luc: now); ph.offline = true
     VaoMay.luuPhien(ph, kho: kho)
     kho.xepSuKien(SuKienMay(loai: "mo_ma_offline", luc: now, chiTiet: ["den": NgayISO.viet(den), "phut": String(p ?? Self.phutDenKhiKetThuc), "ba_me": "1"]))

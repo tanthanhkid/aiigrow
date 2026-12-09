@@ -39,7 +39,7 @@ export const ketThucBao = (ds: readonly BaoBaMe[], token: string, luc: string): 
 /** Bỏ đúng việc vừa báo xong (theo id — ketThucBao thay bản ghi) — giữ việc thêm vào trong lúc đang báo. */
 export const boViec = (ds: readonly BaoBaMe[], x: BaoBaMe): BaoBaMe[] => ds.filter((y) => y.id !== x.id);
 
-/** HTTP ⇒ xử lý việc chờ: 2xx xong; mất mạng (0) / 408 / 429 / 5xx giữ lại; 409 `ma_da_dung` = đã báo rồi (lần trước mất trả lời) ⇒ xong;
- *  4xx khác (401 máy đã gỡ / mã sai, quá hạn báo) bỏ — máy chủ từ chối. */
+/** HTTP ⇒ xử lý việc chờ: 2xx xong (báo lặp cùng mã + mốc ⇒ máy chủ trả 200 `daBao`); mất mạng (0) / 408 / 429 / 5xx giữ lại;
+ *  4xx khác (401 máy đã gỡ / mã sai, 409 mã đã dùng, quá hạn báo) bỏ — máy chủ từ chối. */
 export const ketQuaBao = (status: number): KetQuaBao =>
-  (status >= 200 && status < 300) || status === 409 ? "xong" : status === 0 || status === 408 || status === 429 || status >= 500 ? "giu" : "bo";
+  status >= 200 && status < 300 ? "xong" : status === 0 || status === 408 || status === 429 || status >= 500 ? "giu" : "bo";

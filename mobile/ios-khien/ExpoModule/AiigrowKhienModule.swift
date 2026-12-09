@@ -96,7 +96,7 @@ public final class AiigrowKhienModule: Module {
 
     // việc phiên chờ mạng đã cũ (vừa làm qua máy chủ) ⇒ bỏ
     AsyncFunction("boViecPhienCho") { () async in
-      await KhienApp.noiTiep { KhienApp.vo().boViecPhien() }
+      await KhienApp.noiTiep { _ = KhienApp.vo().boViecPhien() }
     }
 
     // { den, denKhiKetThuc } | null — phiên Ba Mẹ mở lúc mất mạng còn hạn

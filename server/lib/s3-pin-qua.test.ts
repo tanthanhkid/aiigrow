@@ -270,7 +270,9 @@ test("#1096 iPhone mất mạng: báo lại «Mở máy cho Ba Mẹ» (kiểm m�
   assert.ok(r.baMeDung, "còn 35 phút ⇒ bật «Ba Mẹ dùng»");
   const conPhut = (Date.parse(r.baMeDung.den) - Date.now()) / 60_000;
   assert.ok(conPhut > 33 && conPhut <= 36, `hạn theo lúc mở + 60 phút (còn ${conPhut})`);
-  assert.equal((await dv(tok, "ba-me-mo-offline", { ma, luc: luc.toISOString(), phut: 60 })).body.error, "ma_da_dung", "báo lặp không mở lại");
+  const lap = await dv(tok, "ba-me-mo-offline", { ma, luc: luc.toISOString(), phut: 60 });
+  assert.deepEqual([lap.status, lap.body.daBao], [200, true], "báo lặp đúng lượt (mất trả lời) ⇒ đã báo, không mở lại");
+  assert.equal((await dv(tok, "ba-me-mo-offline", { ma, luc: new Date(luc.getTime() + 60_000).toISOString(), phut: 60 })).body.error, "ma_da_dung", "cùng mã mốc khác ⇒ mã đã dùng");
   await dv(tok, "khoa-lai", {});
   // đã «Kết thúc phiên» lúc mất mạng ⇒ chỉ ghi nhận, không bật lại
   const luc2 = new Date(now.getTime() - 10 * 60_000);

@@ -31,5 +31,5 @@ test("#1096 việc chờ báo: Kết thúc phiên gắn mốc vào lượt mở 
   ds = themBao(ds, go);                       // thêm trong lúc đang báo ds[0]
   assert.deepEqual(boViec(ketThucBao(ds, "t1", "y"), { ...dangBao, ketThuc: undefined } as BaoBaMe).map((x) => x.id), ["b", "c"], "bỏ theo id dù bản ghi đã thay");
   assert.equal(themBao(Array.from({ length: 25 }, () => mo), mo).length, 20, "giữ tối đa 20 việc");
-  assert.deepEqual([200, 0, 503, 429, 401, 409, 400].map(ketQuaBao), ["xong", "giu", "giu", "giu", "bo", "xong", "bo"]);
+  assert.deepEqual([200, 0, 503, 429, 401, 409, 400].map(ketQuaBao), ["xong", "giu", "giu", "giu", "bo", "bo", "bo"]);
 });

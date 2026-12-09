@@ -215,7 +215,9 @@ final class VoKhienTests: XCTestCase {
     // đến khi kết thúc = 24 giờ
     let t2 = t.addingTimeInterval(3600)
     XCTAssertEqual(v.kiemMaBaMeOffline(MaOffline.ma("bimat-thu", now: t2), now: t2).kq, .dung)
+    v.ketThucBaMeOffline(now: t2.addingTimeInterval(-60))      // phiên trước kết thúc offline ⇒ khoa_lai chờ
     XCTAssertEqual(v.moChoBaMeOffline(phut: nil, now: t2), t2.addingTimeInterval(24 * 3600))
+    XCTAssertNil(kho.doc([ViecChoMang].self, Khoa.viecChoMang), "mở phiên mới ⇒ bỏ khoa_lai cũ")
     XCTAssertEqual(v.phienBaMeOffline(now: t2.addingTimeInterval(60))?.denKhiKetThuc, true, "app mở lại vẫn thấy phiên offline")
     // máy chủ từ chối: chỉ kết thúc khi máy còn đúng phiên offline, không xếp khoa_lai
     v.ketThucBaMeOffline(xepKhoaLai: false, chiPhienOffline: true, now: t2.addingTimeInterval(120))

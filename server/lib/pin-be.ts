@@ -403,12 +403,15 @@ export async function baMeMoOffline(may: MayS3, b: { ma?: unknown; luc?: unknown
   const luc = lucBaoOffline(b.luc, now);
   const p = b.phut === null || b.phut === undefined || b.phut === "" ? null : Math.round(Number(b.phut));
   if (p !== null && !(Number.isFinite(p) && p >= 1 && p <= PHUT_BA_ME_TOI_DA)) throw new LoiNghiepVu("phut_sai", `Thời lượng từ 1 đến ${PHUT_BA_ME_TOI_DA} phút`, 400);
+  // báo lặp đúng lượt đã nhận (lần trước máy mất trả lời) ⇒ 200 daBao, không mở lại; mã đã dùng cho việc khác vẫn 409
+  const maBam = sha(`${String(b.ma ?? "").replace(/\D/g, "")}|${luc}`);
+  if (await one(`select 1 from events where device_id = $1 and loai = 'ba_me_mo_offline' and chi_tiet->>'maBam' = $2`, [may.id, maBam])) return { ok: true, daBao: true };
   await dungMaBaMe(may, b.ma, now, new Date(luc));
   const kt = b.ketThuc === undefined || b.ketThuc === null ? NaN : Date.parse(String(b.ketThuc));
   const mo = Date.parse(String(b.moLuc ?? ""));
   const tu = Number.isFinite(mo) && mo >= luc && mo <= luc + (VE_GIAY + 60) * 1000 ? mo : luc;
   const den = Math.min(tu + (p ?? PHUT_DEN_KHI_KET_THUC) * 60_000, Number.isFinite(kt) ? Math.max(kt, tu) : Infinity);
-  await ghiSuKien(may.family_id, "ba_me_mo_offline", { luc: new Date(luc).toISOString(), den: new Date(den).toISOString(), phut: p }, { may: may.id });
+  await ghiSuKien(may.family_id, "ba_me_mo_offline", { luc: new Date(luc).toISOString(), den: new Date(den).toISOString(), phut: p, maBam }, { may: may.id });
   if (den <= now.getTime()) return { ok: true, daHet: true };
   const r = await moChoBaMe(may, Math.ceil((den - now.getTime()) / 60_000), now, p === null && !Number.isFinite(kt));
   return { ...r, denKhiKetThuc: p === null && !Number.isFinite(kt) };

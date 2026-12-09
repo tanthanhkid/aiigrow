@@ -98,6 +98,15 @@ export async function ketThucPhienBaMe(o: { matMang: boolean }): Promise<void> {
   void guiBaoBaMe();
 }
 
+/** «Kết thúc phiên» có mạng: TRƯỚC khi gửi khoa-lai, gắn mốc kết thúc vào lượt mở offline chưa báo và chờ lượt báo đang chạy xong — báo mở
+ *  không tới máy chủ SAU khoa-lai (bật lại «Ba Mẹ dùng»). */
+export async function choBaoTruocKetThuc(): Promise<void> {
+  if (!coKhien) return;
+  const tk = may.lay();
+  if (tk) await lamHang((ds) => ketThucBao(ds, tk, new Date().toISOString()), () => undefined);
+  await dangGuiBao?.catch(() => {});
+}
+
 async function guiMot(x: BaoBaMe): Promise<KetQuaBao> {
   const [duong, than] = thanBao(x);
   let st = 0;

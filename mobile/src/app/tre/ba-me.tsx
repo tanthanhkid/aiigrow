@@ -19,7 +19,7 @@ import { D, FD } from "@/lib/diu";
 import { IconNet, type TenIcon } from "@/lib/ui";
 import { BanPhim, ChonD, ChuD, DongD, IcO, LoiD, ManD, NutD, O6, PillD, TamTruot, TheD, TieuD, VongD, mmss, useDemNguoc } from "@/lib/ui-diu";
 import { PHUT_BA_ME_TOI_DA, loiMaOffline, phutBaMe } from "@/lib/ma-ba-me";
-import { Khien, coKhien, guiBaoBaMe, ketThucPhienBaMe, nhipKhien, themBaoBaMe } from "@/lib/khien-app";
+import { Khien, choBaoTruocKetThuc, coKhien, guiBaoBaMe, ketThucPhienBaMe, nhipKhien, themBaoBaMe } from "@/lib/khien-app";
 import { CAU_KHONG_HO_TRO } from "@/lib/khien-tre";
 import type { NhanChon } from "../../../modules/aiigrow-khien";
 
@@ -54,6 +54,7 @@ export default function BaMe() {
   }, []);
   const ketThuc = async () => {
     setDang(true);
+    await choBaoTruocKetThuc();            // #1096 lượt mở offline đang báo phải tới máy chủ trước khoa-lai
     try { await may.goi("khoa-lai", {}); }
     catch (e) {
       // #1096 iPhone mất mạng: kết thúc tại máy (khiên áp lại ngay), có mạng lại báo khoa-lai
