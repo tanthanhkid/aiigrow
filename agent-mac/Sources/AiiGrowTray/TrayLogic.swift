@@ -79,8 +79,9 @@ public enum TrayLogic {
   public static let dongKhoiDongLai = "AiiGrow đang khởi động lại"
   /// #1107: cùng chữ với agent-win (KetNoiView.CauHinhHongDong).
   public static let dongCauHinhHong = "Máy cần ghép lại — cấu hình AiiGrow bị hỏng"
-  public static let dongGoiYGhepLai = "Nhờ Ba Mẹ cài lại AiiGrow để ghép lại máy này"
-  public static let huongDanCauHinhHong = "Cấu hình AiiGrow trên máy bị hỏng (thường do máy tắt đột ngột). Nhờ Ba Mẹ cài lại AiiGrow trên máy này (hoặc đăng nhập tài khoản Ba Mẹ, bấm biểu tượng AiiGrow › «Ghép máy với Con…») để ghép lại."
+  /// Cài lại bằng gói chung KHÔNG sửa được (preinstall giữ config.json) ⇒ hướng dẫn ghép lại từ khay ở tài khoản Ba Mẹ (ghi đè được tệp hỏng), hoặc gói cài một chạm.
+  public static let dongGoiYGhepLai = "Nhờ Ba Mẹ ghép lại: tài khoản Ba Mẹ › AiiGrow › «Ghép máy với Con…»"
+  public static let huongDanCauHinhHong = "Cấu hình AiiGrow trên máy bị hỏng (thường do máy tắt đột ngột). Nhờ Ba Mẹ đăng nhập tài khoản Ba Mẹ trên máy này, bấm biểu tượng AiiGrow › «Ghép máy với Con…» (hoặc cài lại bằng gói cài lấy từ app Ba Mẹ) để ghép lại."
   public static let dongDangBat = "Máy này do Ba Mẹ quản lý bằng AiiGrow"
 
   /// Dòng trạng thái đầu menu.
