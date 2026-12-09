@@ -18,6 +18,9 @@ public sealed class ExePhuMuc
     public string? Publisher { get; set; }
     public string? Product { get; set; }
     public string? Binary { get; set; }
+    /// <summary>#1015 (08/12): O= chữ ký số HỢP LỆ của exe app cha lúc bị chặn. Exe phụ Ba Mẹ duyệt mà ký cùng người ký với app cha (OpenCode → opencode-cli.exe,
+    /// tên gốc «BUN.EXE» khác tên tệp, sản phẩm có thể khác) ⇒ ngoại lệ theo chữ ký, mọi phiên bản: app tự cập nhật sang thư mục CLI\&lt;bản mới&gt; vẫn chạy.</summary>
+    public string? OCha { get; set; }
     /// <summary>Cùng chữ ký số + cùng sản phẩm với app cha đang chạy ⇒ tự cho theo app cha (Ba Mẹ không phải duyệt thêm).</summary>
     public bool TuDong { get; set; }
     /// <summary>Mục được báo bé xin Ba Mẹ (lúc bị chặn, tên exe CHƯA được cho). Chỉ mục này mới hiệu lực theo tên Ba Mẹ duyệt — exe khác (game đổi tên)
@@ -182,6 +185,7 @@ public static class ExePhuAppLocker
         Binary = e.Binary,
         TuDong = CungChuKy(e, cha),
         XinDuyet = !CungChuKy(e, cha),
+        OCha = string.IsNullOrWhiteSpace(cha.O) ? null : cha.O.Trim(),
         Bam = e.Bam,
         Luc = luc,
     };
@@ -214,10 +218,16 @@ public static class ExePhuAppLocker
 
     /// <summary>Ngoại lệ theo chữ ký số (nhà phát hành + sản phẩm + ĐÚNG tên gốc của tệp, mọi phiên bản): sản phẩm không quá rộng (không cả Windows), và tự cho
     /// theo app cha HOẶC tên gốc trong chữ ký trùng tên tệp Ba Mẹ duyệt (game ký số đổi tên thành «opencode-cli2.exe» không thành «Roblox ở mọi nơi»).
-    /// Không bao giờ «mọi tệp của sản phẩm» (một bộ app cùng tên sản phẩm không mở cả họ). Còn lại ⇒ theo băm đúng tệp đã chặn.</summary>
+    /// Không bao giờ «mọi tệp của sản phẩm» (một bộ app cùng tên sản phẩm không mở cả họ). Còn lại ⇒ theo băm đúng tệp đã chặn.
+    /// #1015 (08/12): thêm trường hợp Ba Mẹ duyệt exe phụ ký CÙNG người ký (O=) với app cha (<see cref="ExePhuMuc.OCha"/>) — tên gốc khác tên tệp vẫn theo chữ ký
+    /// (opencode-cli.exe là «BUN.EXE» trong chữ ký): băm đổi mỗi lần app cập nhật, chữ ký thì không. Game ký số đổi tên thành exe phụ không cùng người ký với app cha.</summary>
     public static bool TheoChuKy(ExePhuMuc m) =>
         m.Publisher != null && m.Product != null && !SanPhamQuaRong(m.Product) && !string.IsNullOrWhiteSpace(m.Binary) && !m.Binary!.Contains('*')
-        && (m.TuDong || string.Equals(m.Binary, m.Ten, StringComparison.OrdinalIgnoreCase));
+        && (m.TuDong || string.Equals(m.Binary, m.Ten, StringComparison.OrdinalIgnoreCase) || CungNguoiKyCha(m));
+
+    /// <summary>Exe phụ Ba Mẹ duyệt (<see cref="ExePhuMuc.XinDuyet"/>) có chữ ký cùng O= với chữ ký hợp lệ của app cha lúc bị chặn.</summary>
+    public static bool CungNguoiKyCha(ExePhuMuc m) =>
+        m.XinDuyet && !string.IsNullOrWhiteSpace(m.OCha) && GiaTriO(m.Publisher) is { } o && string.Equals(o, m.OCha!.Trim(), StringComparison.OrdinalIgnoreCase);
 
     private static readonly Regex BamRegex = new("^0x[0-9A-Fa-f]{64}$", RegexOptions.Compiled);
 
@@ -269,7 +279,8 @@ public static class ExePhuAppLocker
         if (hl.Count == 0) return false;
         if (hl.Any(m => string.Equals(m.DuongDan, path, StringComparison.OrdinalIgnoreCase) && NgoaiLe(new[] { m }, allowed).Any())) return true;
         var ten = TenTep(path);
-        var ho = hl.Where(m => TheoChuKy(m) && string.Equals(m.Binary, ten, StringComparison.OrdinalIgnoreCase)).ToList();
+        // tên gốc trong chữ ký (Binary) có thể khác tên tệp (opencode-cli.exe ↔ BUN.EXE) ⇒ nhận cả tên tệp của mục; chữ ký hợp lệ cùng O= + sản phẩm vẫn bắt buộc
+        var ho = hl.Where(m => TheoChuKy(m) && (string.Equals(m.Binary, ten, StringComparison.OrdinalIgnoreCase) || string.Equals(m.Ten, ten, StringComparison.OrdinalIgnoreCase))).ToList();
         if (ho.Count == 0) return false;
         var k = kyHopLe(path);
         return k is { } x && ho.Any(m => string.Equals(GiaTriO(m.Publisher), x.O, StringComparison.OrdinalIgnoreCase)

@@ -81,14 +81,15 @@ public sealed class GiamSatExePhu
             }
             var m = ExePhuAppLocker.TaoMuc(e, cha, DateTimeOffset.UtcNow);
             var cu = _rt.Config?.ExePhu?.FirstOrDefault(x => string.Equals(x.DuongDan, m.DuongDan, StringComparison.OrdinalIgnoreCase));
-            if (m.XinDuyet && allowed.Contains(m.Ten) && !(cu is { XinDuyet: true } && cu.Bam != null && cu.Bam == m.Bam))
+            if (m.XinDuyet && allowed.Contains(m.Ten) && !ExePhuAppLocker.TheoChuKy(m) && !(cu is { XinDuyet: true } && cu.Bam != null && cu.Bam == m.Bam))
             {
-                // tên này đã được cho nhưng ĐÚNG tệp này chưa từng được Ba Mẹ duyệt (game đổi tên thành exe phụ đã cho, hoặc exe phụ không ký vừa cập nhật):
-                // không tự thêm ngoại lệ — Ba Mẹ duyệt lại tên đã cho cũng không đổi gì nên chỉ ghi nhật ký
-                if (NenBao("khac:" + m.DuongDan)) _log.LogWarning("AppLocker chặn {p} của {cha}: tên «{ten}» đã được cho nhưng tệp này khác tệp Ba Mẹ đã duyệt — giữ chặn", m.DuongDan, m.TenCha, m.Ten);
+                // tên này đã được cho nhưng ĐÚNG tệp này chưa từng được Ba Mẹ duyệt (game đổi tên thành exe phụ đã cho, hoặc exe phụ KHÔNG ký vừa cập nhật):
+                // không tự thêm ngoại lệ — Ba Mẹ duyệt lại tên đã cho cũng không đổi gì nên chỉ ghi nhật ký.
+                // #1015 08/12: exe phụ ký cùng người ký với app cha (OpenCode cập nhật sang CLI\<bản mới>\opencode-cli.exe) thì theo chữ ký ở trên, không vào đây.
+                if (NenBao("khac:" + m.DuongDan)) _log.LogWarning("AppLocker chặn {p} của {cha}: tên «{ten}» đã được cho nhưng tệp này khác tệp Ba Mẹ đã duyệt (SHA-256 {bam}) — giữ chặn", m.DuongDan, m.TenCha, m.Ten, m.Bam ?? "?");
                 return;
             }
-            if (cu != null && cu.Bam == (m.Bam ?? cu.Bam) && cu.Publisher == m.Publisher && cu.Cha == m.Cha && cu.TuDong == m.TuDong && cu.XinDuyet == m.XinDuyet
+            if (cu != null && cu.Bam == (m.Bam ?? cu.Bam) && cu.Publisher == m.Publisher && cu.Cha == m.Cha && cu.TuDong == m.TuDong && cu.XinDuyet == m.XinDuyet && cu.OCha == m.OCha
                 && DateTimeOffset.UtcNow - cu.Luc < TimeSpan.FromHours(1))
                 m = cu;   // không đổi gì: không ghi lại cấu hình mỗi sự kiện (app thử mở lại liên tục)
             else if (m.Bam != null) { try { m.Dai = Math.Max(1, new FileInfo(m.DuongDan).Length); } catch { m.Dai = 1; } }
@@ -99,13 +100,19 @@ public sealed class GiamSatExePhu
                 try { if (_rt.Store.Update(c => c.ExePhu = ExePhuAppLocker.Gop(c.ExePhu, luu, allowed)) is { } moiCfg) _rt.NapLaiConfig(moiCfg); }
                 catch (Exception ex) { _log.LogDebug("Lưu exe phụ lỗi: {e}", ex.Message); }
             }
-            var ky = m.Publisher != null ? "chữ ký «" + m.Publisher + "», sản phẩm «" + m.Product + "», tên gốc «" + m.Binary + "»" : "không ký";
+            var ky = (m.Publisher != null ? "chữ ký «" + m.Publisher + "», sản phẩm «" + m.Product + "», tên gốc «" + m.Binary + "»" : "không ký")
+                + (m.Bam != null ? ", SHA-256 " + m.Bam : "");
             if (m.TuDong)
             {
                 if (NenBao("tu:" + m.DuongDan)) _log.LogWarning("AppLocker chặn exe phụ {p} của {cha} — cùng chữ ký số và sản phẩm với app cha nên tự cho chạy theo {cha} ({ky}). Mở lại {cha} là dùng được", m.DuongDan, m.TenCha, ky);
                 return;
             }
-            if (ExePhuAppLocker.HieuLuc(m, allowed)) return;   // đã cho tên này: ngoại lệ có ở lần áp tới
+            if (ExePhuAppLocker.HieuLuc(m, allowed))
+            {
+                // đã cho tên này: ngoại lệ có ở lần áp tới (exe phụ ký cùng người ký với app cha vừa cập nhật sang thư mục mới ⇒ theo chữ ký, không hỏi lại)
+                if (NenBao("cu:" + m.DuongDan)) _log.LogWarning("AppLocker chặn {p} của {cha} — «{ten}» đã được Ba Mẹ cho ({ky}); thêm ngoại lệ, mở lại {cha} là dùng được", m.DuongDan, m.TenCha, m.Ten, ky);
+                return;
+            }
             if (!NenBao("xin:" + m.DuongDan)) return;
             _log.LogWarning("AppLocker chặn exe phụ {p} của {cha} ({ky}) — báo bé xin Ba Mẹ thêm «{ten}»", m.DuongDan, m.TenCha, ky, ExePhuAppLocker.TenHienThi(m));
             if (_choBao.Count < 20 && !_choBao.Any(x => string.Equals(x.DuongDan, m.DuongDan, StringComparison.OrdinalIgnoreCase))) _choBao.Enqueue(m);
