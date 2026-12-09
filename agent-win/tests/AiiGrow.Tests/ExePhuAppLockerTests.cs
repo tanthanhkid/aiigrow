@@ -279,6 +279,10 @@ public class ExePhuAppLockerTests
         // tệp cùng chữ ký nhưng ở thư mục khác hẳn (không cùng thư mục / thư mục ông) ⇒ không nối
         var e3 = ExePhuAppLocker.Doc(SuKien(@"C:\USERS\BE\APPDATA\ROAMING\AI.OPENCODE.DESKTOP\GAME\X\Y\OPENCODE-CLI.EXE", FqbnBun, hash: H64.Replace('C', 'F')))!;
         Assert.Null(ExePhuAppLocker.BanMoiCuaMucDaDuyet(ExePhuAppLocker.TaoMuc(e3, cha, Moc.AddDays(4)), new[] { m }, allowed));
+        // thư mục cha cũ không phải thư mục phiên bản (không có chữ số) ⇒ không xét thư mục ông
+        var mNong = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(@"C:\USERS\BE\APPDATA\LOCAL\PROGRAMS\OPENCODE\OPENCODE-CLI.EXE", FqbnBun, hash: H64))!, cha, Moc);
+        var eKhac = ExePhuAppLocker.Doc(SuKien(@"C:\USERS\BE\APPDATA\LOCAL\PROGRAMS\KHAC\OPENCODE-CLI.EXE", FqbnBun, hash: H64.Replace('C', 'F')))!;
+        Assert.Null(ExePhuAppLocker.BanMoiCuaMucDaDuyet(ExePhuAppLocker.TaoMuc(eKhac, cha, Moc.AddDays(4)), new[] { mNong }, allowed));
         // Ba Mẹ chưa cho tên ⇒ không có mục đã duyệt để nối
         Assert.Null(ExePhuAppLocker.BanMoiCuaMucDaDuyet(m2, new[] { m }, Tap("opencode.exe")));
     }

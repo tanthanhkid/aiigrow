@@ -231,8 +231,10 @@ public static class ExePhuAppLocker
             || GiaTriO(moi.Publisher) is not { } o) return null;
         bool B(string? a, string? b) => a != null && b != null && string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
         var thuMoi = Thu(moi.DuongDan);
+        // thư mục ông chỉ khi thư mục cha cũ là thư mục phiên bản (có chữ số: 2.4.5-x64, app-1.2.3) và tệp mới không ở chỗ bé thả tệp
         bool CungCho(string cu) => Thu(cu) is { } t && thuMoi != null
-            && (B(t, thuMoi) || Thu(t) is { } ong && Thu(thuMoi) is { } ongMoi && B(ong, ongMoi));
+            && (B(t, thuMoi) || Regex.IsMatch(TenTep(t), "[0-9]") && !ProcessGuard.LaChoConThaTep(moi.DuongDan)
+                && Thu(t) is { } ong && Thu(thuMoi) is { } ongMoi && B(ong, ongMoi));
         return ds.FirstOrDefault(m => m.XinDuyet && HieuLuc(m, allowed) && B(m.Ten, moi.Ten) && B(m.Cha, moi.Cha)
             && B(GiaTriO(m.Publisher), o) && B(m.Product, moi.Product) && B(m.Binary, moi.Binary) && CungCho(m.DuongDan));
     }

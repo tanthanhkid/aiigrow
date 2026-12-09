@@ -82,9 +82,6 @@ public sealed class GiamSatExePhu
             var m = ExePhuAppLocker.TaoMuc(e, cha, DateTimeOffset.UtcNow);
             var cu = _rt.Config?.ExePhu?.FirstOrDefault(x => string.Equals(x.DuongDan, m.DuongDan, StringComparison.OrdinalIgnoreCase));
             var banMoi = m.XinDuyet && allowed.Contains(m.Ten) ? ExePhuAppLocker.BanMoiCuaMucDaDuyet(m, _rt.Config?.ExePhu, allowed) : null;
-            if (banMoi != null && !string.Equals(banMoi.DuongDan, m.DuongDan, StringComparison.OrdinalIgnoreCase) && NenBao("moi:" + m.DuongDan))
-                _log.LogWarning("AppLocker chặn {p} của {cha}: bản mới của «{ten}» Ba Mẹ đã cho ({cu}) — cùng chữ ký «{pub}», sản phẩm «{prod}», tên gốc «{bin}» ⇒ cho theo băm tệp mới",
-                    m.DuongDan, m.TenCha, m.Ten, banMoi.DuongDan, m.Publisher, m.Product, m.Binary);
             if (m.XinDuyet && allowed.Contains(m.Ten) && banMoi == null && !(cu is { XinDuyet: true } && cu.Bam != null && cu.Bam == m.Bam))
             {
                 // tên này đã được cho nhưng ĐÚNG tệp này chưa từng được Ba Mẹ duyệt (game đổi tên thành exe phụ đã cho, hoặc exe phụ KHÔNG ký vừa cập nhật):
@@ -104,11 +101,15 @@ public sealed class GiamSatExePhu
                 if (NenBao("chuabam:" + m.DuongDan)) _log.LogWarning("AppLocker chặn {p} của {cha}: bản mới của «{ten}» chưa lấy được băm — thử lại ở lần chặn sau", m.DuongDan, m.TenCha, m.Ten);
                 return;
             }
+            if (banMoi != null && !string.Equals(banMoi.DuongDan, m.DuongDan, StringComparison.OrdinalIgnoreCase) && NenBao("moi:" + m.DuongDan))
+                _log.LogWarning("AppLocker chặn {p} của {cha}: bản mới của «{ten}» Ba Mẹ đã cho ({cu}) — cùng chữ ký «{pub}», sản phẩm «{prod}», tên gốc «{bin}» ⇒ cho theo băm tệp mới",
+                    m.DuongDan, m.TenCha, m.Ten, banMoi.DuongDan, m.Publisher, m.Product, m.Binary);
             if (!ReferenceEquals(m, cu))
             {
                 var luu = m;
                 // bản mới của exe đã duyệt ở thư mục khác ⇒ thay mục cũ (không dồn mỗi bản một mục, đẩy mục của app khác ra khỏi giới hạn ToiDa)
-                var thay = banMoi != null && !string.Equals(banMoi.DuongDan, m.DuongDan, StringComparison.OrdinalIgnoreCase) ? banMoi.DuongDan : null;
+                // (tệp cũ còn trên máy thì giữ — có thể cả hai bản cùng được dùng)
+                var thay = banMoi != null && !string.Equals(banMoi.DuongDan, m.DuongDan, StringComparison.OrdinalIgnoreCase) && !File.Exists(banMoi.DuongDan) ? banMoi.DuongDan : null;
                 try
                 {
                     if (_rt.Store.Update(c => c.ExePhu = ExePhuAppLocker.Gop(thay == null ? c.ExePhu : c.ExePhu?.Where(x => !string.Equals(x.DuongDan, thay, StringComparison.OrdinalIgnoreCase)), luu, allowed)) is { } moiCfg)
