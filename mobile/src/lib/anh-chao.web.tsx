@@ -13,7 +13,7 @@ export function NenChao() {
     <View style={{ marginHorizontal: -LE_CHAO, aspectRatio: KHUNG_TI_LE, overflow: "hidden" }}>
       {unstable_createElement("img", { src: nguon(ANH), alt: "Grow tưới cây, giọt vàng AiiGrow mọc lên",
         style: { position: "absolute", left: 0, top: ANH_TOP, width: "100%", aspectRatio: String(ANH_TI_LE), objectFit: "cover", objectPosition: "top", pointerEvents: "none" } })}
-      <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 90, backgroundImage: DAI_MO } as never} />
+      <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: "30%", backgroundImage: DAI_MO } as never} />
     </View>
   );
 }
