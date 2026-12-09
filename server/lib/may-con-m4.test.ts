@@ -100,6 +100,15 @@ test("sự kiện mã offline: mở ⇒ báo thông tin; có mạng lại kết 
   assert.equal(ev?.chi_tiet.ket_thuc, "co_mang");
 });
 
+test("#1094/#1095 sự kiện dang_xuat_ma_offline (máy tính mất mạng, mã Ba Mẹ ⇒ đăng xuất) ⇒ báo thông tin, gửi lại không trùng", async () => {
+  const { fam, token } = await nha(0);
+  const ds = [{ ma: "dx1", loai: "dang_xuat_ma_offline", luc: "2026-12-09T03:00:00.000Z", chiTiet: { may: "PC" } }];
+  assert.equal((await dv("su-kien", { tok: token, body: { ds } })).body.nhan, 1);
+  assert.equal((await dv("su-kien", { tok: token, body: { ds } })).body.nhan, 0);
+  const cb = await q<{ loai: string; muc: string }>(`select loai, muc from alerts where family_id = $1 and loai = 'may_dang_xuat_ma_offline'`, [fam]);
+  assert.deepEqual(cb.map((x) => x.muc), ["thong_tin"]);
+});
+
 test("bù phút offline: tính đúng phút đã chơi, trừ 1 sao/phút (15/11), không vượt thời gian thật đã trôi, gửi lại không tính đôi", async () => {
   const { con, may } = await nha(50);
   const t0 = VN("2026-10-21T17:00:00");

@@ -827,7 +827,7 @@ internal sealed class TrayContext : ApplicationContext
 
     private ThoatForm? _thoat;
 
-    /// <summary>«Thoát AiiGrow…» (14/11, con-ngay-thuong 24): hộp «Cần mã của Ba Mẹ» — một hộp một lúc. Đúng mã ⇒ «Ba Mẹ đang dùng máy».</summary>
+    /// <summary>«Thoát AiiGrow…» (14/11, con-ngay-thuong 24): hộp «Cần mã của Ba Mẹ» — một hộp một lúc. Đúng mã ⇒ #1095 đăng xuất (về chọn tên).</summary>
     internal void OpenThoat()
     {
         if (_thoat is { IsDisposed: false }) { _thoat.Activate(); return; }
@@ -835,7 +835,7 @@ internal sealed class TrayContext : ApplicationContext
         _thoat.DaMo += r =>
         {
             if (r.State != null) ApDungTrangThai(r.State);
-            Toast(6000, ThoatView.DaMo, ThoatView.DaMoPhu, ToolTipIcon.Info, MucApp.HomNay);
+            Toast(6000, ThoatView.DaDangXuat, ThoatView.DaDangXuatPhu, ToolTipIcon.Info, MucApp.HomNay);
         };
         _thoat.QuayLai += () => OpenApp(MucApp.HomNay);
         _thoat.FormClosed += (_, _) => { _thoat?.Dispose(); _thoat = null; };
@@ -1199,7 +1199,7 @@ internal sealed class TrayContext : ApplicationContext
         catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
     }
 
-    /// <summary>«Ba Mẹ dùng máy» từ app của Con ⇒ Ba Mẹ nhập mã (con-ngay-thuong 06).</summary>
+    /// <summary>«Ba Mẹ nhập mã» từ app của Con (con-ngay-thuong 06) ⇒ #1095: mã đúng thì đăng xuất.</summary>
     private void MoBaMeMa()
     {
         using var h = new BaMeMaHop();

@@ -124,7 +124,9 @@ class ManChinh : Activity() {
         if (!k.daGhep && !dangGhep) k.loiGhepGoi.let { l -> if (l != loiGhepDaVe) { loiGhepDaVe = l; baoGhep?.text = l?.let(::cauLoiGhepGoi) ?: "" } }
         tBaMe?.let { t ->
             val den = anhCong.baMeDen
-            t.text = if (den > 0) "Tới ${G.gio(den)} · còn ${G.mmssDai(((den - System.currentTimeMillis()) / 1000).toInt())}" else "Hết giờ Ba Mẹ dùng — máy khoá lại."
+            val now = System.currentTimeMillis()
+            t.text = if (den > 0 && vn.aiilab.aiigrow.maycon.logic.laDenKhiKetThuc(den, now)) "Đến khi Ba Mẹ kết thúc phiên"   // #1093 «Đến khi kết thúc»
+                else if (den > 0) "Tới ${G.gio(den)} · còn ${G.mmssDai(((den - now) / 1000).toInt())}" else "Hết giờ Ba Mẹ dùng — máy về «Ai đang dùng máy?»."
         }
         if (k.daGhep && cong != Cong.BA_ME) capNhatSo(k)
         if (k.daGhep && !k.cheDoThu && System.currentTimeMillis() - lanNapTQ > 60_000) {
@@ -178,7 +180,7 @@ class ManChinh : Activity() {
         d.show()
     }
 
-    /** «Ba Mẹ đang dùng máy» (con-dt-khac/12): không tính giờ con, đếm tới hạn, «Khoá lại» ⇒ máy về màn chọn tên. */
+    /** «Ba Mẹ đang dùng máy» (con-dt-khac/12): không tính giờ con, đếm tới hạn, «Kết thúc phiên» (#1093) ⇒ máy về «Ai đang dùng máy?». */
     private var tBaMe: TextView? = null
     private fun dungManBaMe() {
         val t = G.the(this, G.XANH_NHAT)
@@ -186,9 +188,9 @@ class ManChinh : Activity() {
         t.addView(Diu.chu(this, "Không trừ sao của con", 16f, Diu.XANH_DAM))
         tBaMe = Diu.chu(this, "", 15f, Diu.CHU2).apply { setPadding(0, G.dp(this@ManChinh, 6), 0, 0) }
         t.addView(tBaMe)
-        t.addView(Diu.nut(this, "Khoá lại") { PinMay.roiMay(this, baMe = true); daVe = null })
+        t.addView(Diu.nut(this, "Kết thúc phiên") { PinMay.roiMay(this, baMe = true); daVe = null })
         goc.addView(t)
-        goc.addView(Diu.chu(this, "Máy mở hết cho Ba Mẹ. Xong việc thì bấm «Khoá lại».", 15f, Diu.CHU2).apply { setPadding(G.dp(this@ManChinh, 4), G.dp(this@ManChinh, 12), 0, 0) })
+        goc.addView(Diu.chu(this, "Máy mở hết cho Ba Mẹ. Xong việc thì bấm «Kết thúc phiên».", 15f, Diu.CHU2).apply { setPadding(G.dp(this@ManChinh, 4), G.dp(this@ManChinh, 12), 0, 0) })
     }
 
     // ------------------------------------------------------------ chưa ghép

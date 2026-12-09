@@ -179,9 +179,12 @@ public sealed class ApiClient : IDisposable
     public Task<QuenPinKq> QuenPinAsync(string con, CancellationToken ct = default)
         => PostAsync<QuenPinKq>("api/device/quen-pin", new { con }, ct);
 
-    /// <summary>POST ba-me-mo {ma} → {baMeDung: {den, tu}, phut}. Sai ⇒ ma_sai (conLan) / ma_tam_khoa (choGiay) / ma_da_dung.</summary>
-    public Task<BaMeMoKq> BaMeMoAsync(string ma, CancellationToken ct = default)
-        => PostAsync<BaMeMoKq>("api/device/ba-me-mo", new { ma }, ct);
+    /// <summary>#1095 (máy chủ #1079): POST ba-me-dang-xuat {ma} → {ok, khoa} — máy chủ kiểm + dùng mã + đăng xuất phiên Con trong một lời gọi.
+    /// Sai ⇒ ma_sai (conLan) / ma_tam_khoa (choGiay) / ma_da_dung.</summary>
+    public Task<string> BaMeDangXuatAsync(string ma, CancellationToken ct = default)
+        => SendAsync(HttpMethod.Post, DuongBaMeDangXuat, new { ma }, ct);
+
+    public const string DuongBaMeDangXuat = "api/device/ba-me-dang-xuat";
 
     /// <summary>POST dang-xuat (bé «Đổi người / Đăng xuất») | khoa-lai (Ba Mẹ «Khoá lại») → {ok, khoa}.</summary>
     /// <param name="lyDo">#1006: máy chung tự đăng xuất ⇒ {lyDo}; máy chủ cũ bỏ qua thân.</param>

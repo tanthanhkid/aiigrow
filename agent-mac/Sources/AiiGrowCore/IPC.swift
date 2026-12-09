@@ -45,7 +45,7 @@ public enum YeuCauTray: Codable, Equatable {
   case choi(muc: String)
   /// Hỏi «đổi được khoảng bao nhiêu phút» cho `muc` (phien/xet, nhớ 60/15 giây) — chỉ trả SỐ PHÚT, không trả số sao. Trả `.choi`.
   case choiThu(muc: String)
-  /// Con gõ mã mở offline Ba Mẹ đọc (MaOffline.swift) — daemon tự kiểm, không cần máy chủ. Trả `.thongBao` (mở được) hoặc `.loi`.
+  /// Tray cũ: ô mã offline trên màn khoá. #1094: xử lý y như `baMeMo` (mã Ba Mẹ chỉ đăng xuất phiên Con, không mở tạm).
   case maOffline(ma: String)
   /// Ba Mẹ (admin) lấy hồ sơ DNS gia đình (GET api/device/ho-so-dns) ⇒ `.duLieu(json)` có `apple.mobileconfig` + `apple.tep`.
   case hoSoDns
@@ -59,7 +59,8 @@ public enum YeuCauTray: Codable, Equatable {
   case dangNhapBe(con: String, pin: String?)
   /// «Báo Ba Mẹ giúp con» ⇒ `.thongBao` | `.loi`.
   case quenPin(con: String)
-  /// «Ba Mẹ nhập mã» (mã mở máy 6 số) ⇒ `.thongBao` (Ba Mẹ đang dùng máy) | `.pin("ma_sai", conLan)` | `.pin("ma_tam_khoa", choGiay)` | `.loi`.
+  /// «Ba Mẹ nhập mã» (mã mở máy 6 số) ⇒ #1094: ĐĂNG XUẤT phiên Con (máy về chọn tên; có mạng `ba-me-dang-xuat`, mất mạng tự kiểm mã) ⇒
+  /// `.thongBao` | `.pin("ma_sai", conLan)` | `.pin("ma_tam_khoa", choGiay)` | `.pin("ma_da_dung")` | `.loi`. Tên giữ `baMeMo` để tray / daemon lệch bản vẫn hiểu.
   case baMeMo(ma: String)
   /// «Đổi người / Đăng xuất» của bé ⇒ máy về màn chọn tên.
   case dangXuat

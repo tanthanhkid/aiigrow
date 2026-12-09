@@ -6,8 +6,8 @@ namespace AiiGrow.Tray;
 /// <summary>
 /// 14/11 «Con định tắt/gỡ AiiGrow (Windows)» (docs/thiet-ke-chot/con-ngay-thuong 24 them-8ae0e45r — FR-01.05), mở từ menu khay «Thoát AiiGrow…»:
 /// nền phủ tối + thẻ giữa màn hình: khiên 110 · «Cần mã của Ba Mẹ» · «Tắt hoặc gỡ AiiGrow phải có Ba Mẹ đồng ý» · 6 ô mã · «Mã 6 số trong app AiiGrow của Ba Mẹ»
-/// · viên «Ba Mẹ đã nhận thông báo» · «Thôi, quay lại». Mở hộp là báo Ba Mẹ (pipe bao-thoat). Gõ đủ 6 số ⇒ ba-me-mo: đúng ⇒ «Ba Mẹ đang dùng máy»
-/// (AiiGrow thôi giới hạn tới hạn của mã) — khay KHÔNG tự thoát / tự gỡ; gỡ hẳn vẫn cần mật khẩu quản trị của Ba Mẹ (Cài đặt › Ứng dụng).
+/// · viên «Ba Mẹ đã nhận thông báo» · «Thôi, quay lại». Mở hộp là báo Ba Mẹ (pipe bao-thoat). Gõ đủ 6 số ⇒ ba-me-dang-xuat: đúng ⇒ #1095 phiên Con
+/// kết thúc, máy về màn chọn tên — khay KHÔNG tự thoát / tự gỡ; Ba Mẹ dùng máy / gỡ hẳn bằng tài khoản quản trị (Cài đặt › Ứng dụng).
 /// Chữ lấy từ lớp thuần <see cref="ThoatView"/>.
 /// </summary>
 internal sealed class ThoatForm : HopKhayCoBan
@@ -73,7 +73,7 @@ internal sealed class ThoatForm : HopKhayCoBan
         if (_dangGui || _so.Length != ManChonTenView.SoChuSoMa) return;
         _dangGui = true;
         Ve();
-        var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.BaMeMo, Code = _so });
+        var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.BaMeDangXuat, Code = _so });
         if (IsDisposed) return;
         _dangGui = false;
         if (r.Ok) { DaMo?.Invoke(r); Close(); return; }

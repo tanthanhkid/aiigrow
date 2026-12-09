@@ -4,8 +4,8 @@ using AiiGrow.Core;
 namespace AiiGrow.Tray;
 
 /// <summary>
-/// Ô «Mất mạng? Nhập mã của Ba Mẹ» trên màn chặn / màn khoá: Con gõ 6 số Ba Mẹ đọc (Ba Mẹ xem trong app),
-/// khay gửi qua named pipe (<see cref="PipeCmd.MaOffline"/>), dịch vụ tự kiểm và trả câu trả lời để hiện ra.
+/// Ô «Ba Mẹ ở cạnh con?» trên màn khoá lúc mất mạng: Ba Mẹ gõ mã 6 số (xem trong app) ⇒ #1095 chỉ «Đăng xuất» — khay gửi
+/// <see cref="PipeCmd.BaMeDangXuat"/>, dịch vụ (máy chủ, mất mạng thì tự kiểm) kết thúc phiên Con, máy về màn chọn tên. Không mở tạm.
 /// </summary>
 internal sealed class OfflineCodePanel : FlowLayoutPanel
 {
@@ -20,7 +20,7 @@ internal sealed class OfflineCodePanel : FlowLayoutPanel
     /// <summary>Mã Con đang gõ dở — màn khoá dựng lại thẻ thì giữ nguyên.</summary>
     public string MaDangGo { get => _box.Text; set { _box.Text = value; _box.Focus(); _box.SelectionStart = _box.TextLength; } }
 
-    /// <summary>Gọi khi mã đúng (máy đã mở) — màn chặn tự đóng.</summary>
+    /// <summary>Gọi khi mã đúng (đã đăng xuất).</summary>
     public event Action? Unlocked;
 
     /// <param name="nhan">Câu mời (thiết kế 05/11: «Ba Mẹ ở cạnh con?» / «Ba Mẹ ở cạnh? Nhờ đọc mã 6 số»).</param>
@@ -79,9 +79,11 @@ internal sealed class OfflineCodePanel : FlowLayoutPanel
         if (code.Length != MaOffline.SoChuSo) { _msg.Text = "Mã có 6 số con nhé."; return; }
         _busy = true; _go.Enabled = _box.Enabled = false;
         _msg.Text = "Đang kiểm mã…";
-        var res = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.MaOffline, Code = code });
+        var res = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.BaMeDangXuat, Code = code });
         _busy = false; _go.Enabled = _box.Enabled = true;
-        _msg.Text = res.Ok ? res.Message ?? "Đã mở." : CauLoi.AnToan(CauLoi.HienDuoc(res.Message) ? res.Message : res.Error, "Chưa mở được. Thử lại nhé.");
+        _msg.Text = res.Ok ? res.Message ?? DangXuatBangMa.DaDangXuat
+            : res.Status is "ma_sai" or "ma_tam_khoa" or "ma_da_dung" ? ManChonTenView.CauLoiMa(res.Status, res.ConLan, res.ChoGiay, res.Error ?? res.Message)
+            : CauLoi.AnToan(CauLoi.HienDuoc(res.Message) ? res.Message : res.Error, "Chưa đăng xuất được. Thử lại nhé.");
         if (res.Ok)
         {
             _box.Text = "";
@@ -89,7 +91,7 @@ internal sealed class OfflineCodePanel : FlowLayoutPanel
             t.Tick += (_, _) => { t.Stop(); t.Dispose(); Unlocked?.Invoke(); };
             t.Start();
         }
-        else if (res.Status == "sai") DatSai();
+        else if (res.Status is "sai" or "ma_sai") DatSai();
         else { _msg.ForeColor = UI.Error; _box.SelectAll(); _box.Focus(); }   // chờ thử lại / mã đã dùng / chưa có bí mật / lỗi dịch vụ: giữ câu thật
     }
 

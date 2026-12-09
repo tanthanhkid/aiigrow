@@ -357,6 +357,8 @@ const SU_KIEN_MAY: Record<string, { muc: "thong_tin" | "chu_y" | "nghiem_trong" 
   offline: { muc: null, cau: (t) => `${t} chạy không có mạng` },
   // Mã mở offline (agent-win MoTamOffline): Con gõ mã Ba Mẹ đọc lúc máy mất mạng — gửi bù khi có mạng lại.
   mo_ma_offline: { muc: "thong_tin", cau: (t) => `${t} đã được mở bằng mã offline của Ba Mẹ` },
+  // #1094/#1095: máy tính mất mạng, Ba Mẹ nhập mã ⇒ agent đăng xuất phiên Con tại máy (không mở tạm) — gửi bù khi có mạng lại.
+  dang_xuat_ma_offline: { muc: "thong_tin", cau: (t) => `Ba Mẹ đã đăng xuất phiên Con trên ${t} bằng mã Ba Mẹ (lúc máy mất mạng)` },
   sai_ma_offline: { muc: "chu_y", cau: (t) => `Có người gõ sai mã mở offline nhiều lần trên ${t}` },
   // 28/10: agent 0.2.11+ tự chữa máy bản cũ để lại AppLocker Exe bật mà thiếu luật Appx (Start/Search của Windows bị chặn) — chỉ ghi nhật ký.
   da_sua_appx: { muc: null, cau: (t) => `AiiGrow đã tự sửa lỗi Start menu trên ${t}` },

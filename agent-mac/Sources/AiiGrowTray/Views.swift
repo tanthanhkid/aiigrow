@@ -616,7 +616,7 @@ struct ManKhoaView: View {
   @ObservedObject var app: AppConModel = AppConModel(goi: { _ in .loi(ma: "", chu: "") })
   var doiBe: () -> Void = {}
   var baMeMoMay: () -> Void = {}
-  enum Khoi: Equatable { case khong, xin, ma, nhiemVu }
+  enum Khoi: Equatable { case khong, xin, nhiemVu }
   @State private var khoi: Khoi = .khong
 
   private var ten: String { tray.tt?.beTen ?? tray.tt?.tenCon ?? "Con" }
@@ -735,26 +735,18 @@ struct ManKhoaView: View {
       XinVayView(tray: tray, xin: xin, tuManKhoa: true, soViecChuaLam: app.tq.map(HocVienView.soViecMo) ?? 0,
                  dong: { withAnimation(ClayMotion.bat) { khoi = .khong } })
         .padding(20).clayThe(bo: 28).vaoLanLuot(0)
-    case .ma:
-      MaOfflineView().padding(20).clayThe(bo: 28).vaoLanLuot(0)
     case .nhiemVu:
       nhiemVuNgay.padding(20).clayThe(bo: 28).vaoLanLuot(0)
     case .khong:
       EmptyView()
     }
     VStack(alignment: .leading, spacing: 14) {
-      if t?.nhapMaOffline == true || t?.matMang == true {
-        Button { withAnimation(ClayMotion.bat) { khoi = khoi == .ma ? .khong : .ma } } label: {
-          HStack(spacing: 8) { HinhFluent(ten: "key", duPhong: "key.fill", co: 20); Text("Mất mạng? Mở bằng mã của Ba Mẹ ›") }
-        }
-        .buttonStyle(.plain).font(.clay(size: 15, weight: .bold)).foregroundColor(ClayMau.ngocInk)
-      }
       HStack(spacing: 40) {
         if t?.mayRieng != true, t?.nguoiDung != nil {
           Button(action: doiBe) { HStack(spacing: 6) { HinhFluent(ten: "nguoi", duPhong: "person.2.fill", co: 18); Text("Đổi người ›") } }
             .buttonStyle(.plain)
         }
-        Button(action: baMeMoMay) { HStack(spacing: 6) { HinhFluent(ten: "key", duPhong: "key.fill", co: 18); Text("Ba Mẹ mở máy ›") } }
+        Button(action: baMeMoMay) { HStack(spacing: 6) { HinhFluent(ten: "key", duPhong: "key.fill", co: 18); Text("Ba Mẹ nhập mã ›") } }
           .buttonStyle(.plain)
       }
       .font(.clay(size: 14, weight: .bold)).foregroundColor(ClayMau.chu2)
@@ -787,51 +779,6 @@ struct OMa6View: View {
         .accessibilityLabel("Mã 6 số")
     }
     .onAppear { if !loi { focus = true } }
-  }
-}
-
-/// Ô «Ba Mẹ ở cạnh con?» (them-2ndg9bu6) trên màn khoá (agent-win OfflineCodePanel): Ba Mẹ xem mã 6 số trong app, đọc cho Con gõ; daemon tự kiểm.
-struct MaOfflineView: View {
-  var gui: (String) async -> TraLoi = { ma in (try? await IPCClient.guiAsync(.maOffline(ma: ma))) ?? .loi(ma: "ipc", chu: "AiiGrow đang khởi động lại, con thử lại sau vài giây nhé.") }
-  @State private var ma = ""
-  @State private var cau = ""
-  @State private var loi = false
-  @State private var dangGui = false
-  var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      HStack(spacing: 12) {
-        VienClay(ten: "key", duPhong: "key.fill", nen: ClayMau.diemSoft, co: 44)
-        VStack(alignment: .leading, spacing: 2) {
-          Text("Ba Mẹ ở cạnh con?").font(.clay(size: 17, weight: .bold)).lineLimit(1).truncationMode(.tail)
-          Text("Nhờ Ba Mẹ đọc mã 6 số trong app AiiGrow.").font(.clay(size: 12)).foregroundColor(ClayMau.chu3).lineLimit(2)
-        }
-      }
-      TextField("Mã 6 số", text: Binding(get: { ma }, set: { ma = TrayLogic.locMa($0) }))
-        .textFieldStyle(.plain).font(.clay(size: 22, weight: .medium, design: .monospaced))
-        .padding(.horizontal, 14).frame(minHeight: 48).clayLom(bo: 18)
-        .onSubmit { mo() }
-      Button(dangGui ? "Đang kiểm…" : "Mở máy bằng mã của Ba Mẹ") { mo() }
-        .buttonStyle(NutClayStyle(kieu: .ngoc)).disabled(dangGui || !TrayLogic.maHopLe(ma))
-      Text("Có mạng lại, sổ sao tự cập nhật.").font(.clay(size: 12)).foregroundColor(ClayMau.chu3)
-      if !cau.isEmpty {
-        Text(cau).font(.clay(size: 14, weight: .semibold)).foregroundColor(loi ? ClayMau.loi : ClayMau.ngocInk).fixedSize(horizontal: false, vertical: true)
-      }
-    }
-    .foregroundColor(ClayMau.chu)
-  }
-  private func mo() {
-    guard !dangGui, TrayLogic.maHopLe(ma) else { return }
-    dangGui = true
-    let m = ma
-    Task {
-      let r = await gui(m)
-      dangGui = false
-      switch r {
-      case .thongBao(let c): cau = c; loi = false
-      case .loi(let mx, let c): cau = mx == "yeu_cau_sai" ? "Dịch vụ AiiGrow trên máy là bản cũ, chưa nhận mã này." : c; loi = true; ma = ""
-      default: cau = "Chưa mở được."; loi = true
-      }
-    }
   }
 }
 

@@ -204,7 +204,7 @@ internal sealed class AppForm : Form
         var doi = KhoiCon.LienKet("Đổi người / Đăng xuất", "nguoi", () => DoiBeClicked?.Invoke(), 12f, Clay.NgocInk);
         doi.Margin = Padding.Empty;
         chan.Controls.Add(doi);
-        var bm = KhoiCon.LienKet("Ba Mẹ dùng máy", "khoa", () => BaMeDungClicked?.Invoke(), 10.5f, Clay.Chu2);
+        var bm = KhoiCon.LienKet(ManKhoaView.NutBaMeNhapMa, "khoa", () => BaMeDungClicked?.Invoke(), 10.5f, Clay.Chu2);
         bm.Margin = Padding.Empty;
         chan.Controls.Add(bm);
 

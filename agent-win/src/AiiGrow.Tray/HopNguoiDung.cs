@@ -63,7 +63,7 @@ internal sealed class DoiBeHop : HopKhayCoBan
     }
 }
 
-/// <summary>«Ba Mẹ dùng máy» từ app của Con (con-ngay-thuong 06): Ba Mẹ gõ mã mở máy 6 số ⇒ «Ba Mẹ đang dùng máy» (không trừ sao của con).</summary>
+/// <summary>«Ba Mẹ nhập mã» từ app của Con (con-ngay-thuong 06): #1095 Ba Mẹ gõ mã 6 số ⇒ chỉ «Đăng xuất» (phiên Con kết thúc, máy về màn chọn tên).</summary>
 internal sealed class BaMeMaHop : HopKhayCoBan
 {
     private readonly TextBox _o = new() { Font = UI.F(20f, FontStyle.Bold), MaxLength = 6, TextAlign = HorizontalAlignment.Center, ShortcutsEnabled = true };
@@ -71,17 +71,17 @@ internal sealed class BaMeMaHop : HopKhayCoBan
     private readonly Button _mo;
     private bool _busy;
 
-    /// <summary>Đã mở (dịch vụ trả trạng thái mới — khay áp ngay).</summary>
+    /// <summary>Đã đăng xuất (dịch vụ trả trạng thái mới — khay áp ngay).</summary>
     public PipeResponse? KetQua { get; private set; }
 
-    public BaMeMaHop() : base("AiiGrow · Ba Mẹ dùng máy", UI.Px(425))
+    public BaMeMaHop() : base("AiiGrow · Ba Mẹ nhập mã", UI.Px(425))
     {
         Flow.Controls.Add(KhoiCon.Dau("khien", KhoiCon.Mau.Ngoc, ManChonTenView.TieuBaMe, ManChonTenView.PhuBaMe, W));
         Flow.Controls.Add(ONhapClay.Boc(_o, W, new Padding(0, 0, 0, UI.Px(8))));
         _loi = UI.Text(ManChonTenView.GhiMa, 10.5f, false, UI.Muted, W);
         Flow.Controls.Add(_loi);
-        Flow.Controls.Add(KhoiCon.DongIcon("dong_ho_cat", ManChonTenView.KhongTru, W, true, Clay.NgocInk));
-        _mo = KhoiCon.Nut(ManChonTenView.NutMo, true, W, "mo_khoa");
+        Flow.Controls.Add(KhoiCon.DongIcon("nguoi", ManChonTenView.GhiDangXuat, W, true, Clay.NgocInk));
+        _mo = KhoiCon.Nut(ManChonTenView.NutDangXuat, true, W, "nguoi");
         _mo.Enabled = false;
         _mo.Click += async (_, _) => await GuiAsync();
         Flow.Controls.Add(_mo);
@@ -98,8 +98,8 @@ internal sealed class BaMeMaHop : HopKhayCoBan
     private async Task GuiAsync()
     {
         if (_busy) return;
-        _busy = true; _mo.Enabled = false; _mo.Text = "Đang mở…";
-        var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.BaMeMo, Code = _o.Text });
+        _busy = true; _mo.Enabled = false; _mo.Text = ManChonTenView.DangDangXuat;
+        var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.BaMeDangXuat, Code = _o.Text });
         _busy = false;
         if (IsDisposed) return;
         if (r.Ok) { KetQua = r; Close(); return; }
@@ -109,7 +109,7 @@ internal sealed class BaMeMaHop : HopKhayCoBan
         _loi.ForeColor = Clay.Canh;
         _loi.Font = UI.F(10.5f, FontStyle.Bold);
         _o.Text = "";
-        _mo.Text = ManChonTenView.NutMo;
+        _mo.Text = ManChonTenView.NutDangXuat;
         _o.Focus();
     }
 }

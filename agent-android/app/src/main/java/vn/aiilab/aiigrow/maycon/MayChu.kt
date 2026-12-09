@@ -63,7 +63,14 @@ class MayChu(private val goc: String, private val token: String?, private val do
     fun hoSo() = goi("ho-so?offline=1")
     fun dangNhapBe(con: String, pin: String?) = goi("dang-nhap-be", JSONObject().put("con", con).apply { pin?.let { put("pin", it) } })
     fun quenPin(con: String) = goi("quen-pin", JSONObject().put("con", con))
-    fun baMeMo(ma: String) = goi("ba-me-mo", JSONObject().put("ma", ma))
+    /** #1091: xác thực mã Ba Mẹ ⇒ {ve, hetGiay} (vé 10 phút, một lượt, máy chưa đổi gì). */
+    fun baMeXacThuc(ma: String) = goi("ba-me-xac-thuc", JSONObject().put("ma", ma))
+    /** #1091 «Mở máy cho Ba Mẹ» theo vé: `phut` 1–720, null = «Đến khi kết thúc». */
+    fun baMeMoTheoVe(ve: String, phut: Int?) = goi("ba-me-mo", JSONObject().put("ve", ve).put("phut", phut ?: JSONObject.NULL))
+    /** #1091 «Đăng xuất và gỡ máy» (Ba Mẹ đã xác nhận «Gỡ máy»): máy chủ kết thúc phiên Con rồi gỡ ghép. */
+    fun baMeGoMay(ve: String) = goi("ba-me-go-may", JSONObject().put("ve", ve))
+    /** Báo máy chủ máy đã gỡ tại chỗ — #1093: gỡ bằng mã Ba Mẹ lúc mất mạng gửi bù `{cach:"ma_ba_me"}`. */
+    fun daGo(cach: String? = null) = goi("da-go", JSONObject().apply { cach?.let { put("cach", it) } })
     /** #1008: `lyDo` (khong_dung / khoa_man) khi máy tự đăng xuất bé; máy chủ cũ bỏ qua thân. */
     fun dangXuat(lyDo: String? = null) = goi("dang-xuat", JSONObject().apply { lyDo?.let { put("lyDo", it) } })
 }

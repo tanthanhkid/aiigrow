@@ -73,6 +73,8 @@ class Kho(ctx: Context) {
     /** Mã mở offline: bí mật máy chủ gửi trong nhịp (nhớ để kiểm mã khi mất mạng) + trạng thái mở tạm (logic/MaOffline.kt, JSON). */
     var maOfflineBiMat: String? get() = p.getString("maOfflineBiMat", null); set(v) = p.edit().putString("maOfflineBiMat", v).apply()
     var moTamOffline: String? get() = p.getString("moTamOffline", null); set(v) = p.edit().putString("moTamOffline", v).apply()
+    /** #1093: gỡ máy bằng mã Ba Mẹ lúc mất mạng — token cũ chờ báo `da-go` (logic/MaBaMe.kt › GoMayCho, JSON). */
+    var goMayCho: String? get() = p.getString("goMayCho", null); set(v) = p.edit().putString("goMayCho", v).apply()
     /** App Con (HocVien.kt): tổng quan hoc-vien/tong-quan gần nhất (JSON), mốc + id tin đã thấy, lời xin đang theo dõi, phiên điểm máy này mở. */
     var hvTongQuan: String? get() = p.getString("hvTongQuan", null); set(v) = p.edit().putString("hvTongQuan", v).apply()
     var tinBay: String? get() = p.getString("tinBay", null); set(v) = p.edit().putString("tinBay", v).apply()

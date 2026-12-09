@@ -5,7 +5,7 @@ namespace AiiGrow.Service;
 
 /// <summary>
 /// 06/11 (L13 — docs/API.md mục «S3»): máy dùng chung — chọn tên + PIN, quên PIN, Ba Mẹ nhập mã, đổi bé / khoá lại.
-/// Khay (phiên Con) gọi qua named pipe; dịch vụ gọi /api/device/* bằng token máy. Mất mạng ⇒ tự kiểm PIN (vân PIN) / mã Ba Mẹ (TOTP 60/30/15 phút)
+/// Khay (phiên Con) gọi qua named pipe; dịch vụ gọi /api/device/* bằng token máy. Mất mạng ⇒ tự kiểm PIN (vân PIN) / mã Ba Mẹ (TOTP — #1095: chỉ đăng xuất)
 /// tại máy; có mạng lại thì báo máy chủ trước lượt dong-bo (<see cref="TruocDongBoAsync"/>) và sửa lệch sau lượt đó (<see cref="SauDongBoAsync"/>).
 /// Trạng thái + quyết định thuần ở <see cref="DangNhapView"/> (Core, có test).
 /// </summary>
@@ -139,8 +139,10 @@ public sealed class NguoiDungMay
         }
     }
 
-    /// <summary>«Ba Mẹ nhập mã» — mã mở máy 6 số của máy này. Có mạng ⇒ máy chủ (sai 5 lần ⇒ chờ 10 phút, mỗi mã một lượt); mất mạng ⇒ máy tự kiểm.</summary>
-    public async Task<PipeResponse> BaMeMoAsync(string? ma, CancellationToken ct)
+    /// <summary>#1095 «Ba Mẹ nhập mã» ⇒ chỉ «Đăng xuất»: kết thúc phiên Con, máy về màn chọn tên (không mở tạm, không «Ba Mẹ đang dùng máy»).
+    /// Có mạng ⇒ máy chủ kiểm + dùng mã + đăng xuất trong một lời gọi (ba-me-dang-xuat; sai 5 lần ⇒ chờ, mỗi mã một lượt); mất mạng ⇒ máy tự kiểm
+    /// (<see cref="AgentRuntime.TryMaDangXuatOffline"/>), báo máy chủ khi có mạng lại. Mã sai / đã dùng / đang chờ ⇒ giữ nguyên phiên Con.</summary>
+    public async Task<PipeResponse> BaMeDangXuatAsync(string? ma, CancellationToken ct)
     {
         var now = DateTimeOffset.Now;
         var sach = new string((ma ?? "").Where(char.IsDigit).ToArray());
@@ -150,13 +152,13 @@ public sealed class NguoiDungMay
         if (!await _rt.KhoaDoiNguoi.WaitAsync(TimeSpan.FromSeconds(6), ct)) return Loi("ban", "Máy đang bận một chút — thử lại nhé.");
         try
         {
-            var kq = await api.BaMeMoAsync(sach, ct);
-            var vao = DateTimeOffset.Now;   // #1029: mốc đổi người sau khi máy chủ ghi (như DangNhapBeAsync)
-            var den = kq.BaMeDung?.Den ?? vao.AddMinutes(Math.Clamp(kq.Phut, 5, 120));
-            _rt.CapNhatDangNhap(d => { DangNhapView.VaoBaMe(d, den, false, vao); return true; });
-            _log.LogInformation("Ba Mẹ mở máy bằng mã: {phut} phút (tới {den:HH:mm})", kq.Phut, den.ToLocalTime());
+            await api.BaMeDangXuatAsync(sach, ct);
+            var ra = DateTimeOffset.Now;   // #1029: mốc đổi người sau khi máy chủ ghi (như DangNhapBeAsync)
+            // máy chủ đã đăng xuất ⇒ tại máy chỉ về màn chọn tên, không cần báo bù dang-xuat
+            _rt.CapNhatDangNhap(d => { DangNhapView.Roi(d, ra, baoMayChu: false); return true; });
+            _log.LogInformation("Ba Mẹ nhập mã: đăng xuất phiên Con — máy về màn chọn tên");
             _rt.RequestSyncSoon();
-            return new PipeResponse { Ok = true, Status = "ok", Message = $"Ba Mẹ dùng máy tới {den.ToLocalTime():HH:mm}." };
+            return new PipeResponse { Ok = true, Status = "ok", Message = DangXuatBangMa.DaDangXuat };
         }
         catch (ApiException e) when (!e.LaLoiDuongTruyen && e.StatusCode is >= 400 and < 500)
         {
@@ -164,10 +166,12 @@ public sealed class NguoiDungMay
         }
         catch (Exception e) when (e is not OperationCanceledException && LaMatMang(e))
         {
-            var (ok, cau) = _rt.TryMaOffline(sach, now, choBaMe: true);
-            _log.LogInformation("Mất mạng: Ba Mẹ nhập mã tại máy — {kq}", ok ? "mở" : cau);
-            // câu của máy (sai / mã đã dùng / đang chờ vì sai nhiều / máy chưa có bí mật) hiện nguyên văn
-            return ok ? new PipeResponse { Ok = true, Status = "ok", Message = cau } : Loi("ma_offline", cau);
+            var (ok, cau) = _rt.TryMaDangXuatOffline(sach, now);
+            _log.LogInformation("Mất mạng: Ba Mẹ nhập mã tại máy — {kq}", ok ? "đăng xuất" : cau);
+            if (ok) _rt.RequestSyncSoon();
+            // câu của máy (sai / mã đã dùng / đang chờ vì sai nhiều / máy chưa có bí mật) hiện nguyên văn; «sai» để khay vẽ trạng thái mã sai
+            return ok ? new PipeResponse { Ok = true, Status = "ok", Message = cau }
+                      : Loi(_rt.KetQuaMaCuoi == KetQuaMoOffline.Sai ? "sai" : "ma_offline", cau);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

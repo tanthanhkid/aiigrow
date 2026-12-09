@@ -100,9 +100,8 @@ internal sealed partial class LockForm : Form, IVeNenRieng   // nền gradient: 
         if (_khoi == null) return;
         var h = _khoi.Height;
         var y = Math.Max(UI.Px(60), (_center.Height - h) / 2 - UI.Px(10));
-        // #324 (1366×768 ở 150%): thẻ cao không được đè dòng chân trang, và ở lưới tên không đè nút «Ba Mẹ dùng máy» — đẩy thẻ lên (tối đa sát đỉnh màn)
+        // #324 (1366×768 ở 150%): thẻ cao không được đè dòng chân trang, — đẩy thẻ lên (tối đa sát đỉnh màn)
         var day = ClientSize.Height - _chan.Height - UI.Px(24);
-        if (_chonTen && _ct.Buoc == BuocChonTen.ChonTen && _nutBaMe != null) day = Math.Min(day, ClientSize.Height - _nutBaMe.Height - UI.Px(96) - UI.Px(8));
         y = Math.Max(UI.Px(16), Math.Min(y, day - h));
         _khoi.Location = new Point(Math.Max(0, (_center.Width - _khoi.Width) / 2), y);
     }
@@ -352,7 +351,7 @@ internal sealed partial class LockForm : Form, IVeNenRieng   // nền gradient: 
         }
         if (m.Phu2 != null) the.Controls.Add(UI.Text(m.Phu2, 12.75f, false, UI.Muted, w));
         the.Controls.Add(new Panel { Height = 1, Width = w, BackColor = UI.Border, Margin = new Padding(0, UI.Px(10), 0, UI.Px(16)) });
-        _code = new OfflineCodePanel(w, UI.Ink, UI.Muted, ManKhoaView.BaMeOCanh, ManKhoaView.DocMa, ManKhoaView.MoBangMa, 15f);
+        _code = new OfflineCodePanel(w, UI.Ink, UI.Muted, ManKhoaView.BaMeOCanh, ManKhoaView.DocMa, ManKhoaView.NutDangXuat, 15f);   // #1095: mã ⇒ đăng xuất
         the.Controls.Add(_code);
         var winL = UI.Text(ManKhoaView.WinL, 12f, false, UI.Muted, w); winL.Margin = new Padding(0, UI.Px(12), 0, 0);
         the.Controls.Add(winL);

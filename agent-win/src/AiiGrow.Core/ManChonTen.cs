@@ -11,7 +11,7 @@ public enum BuocChonTen
     TamKhoa,
     /// <summary>05 «Quên PIN rồi à?».</summary>
     QuenPin,
-    /// <summary>06 «Ba Mẹ nhập mã».</summary>
+    /// <summary>06 «Ba Mẹ nhập mã» — #1095: chỉ «Đăng xuất».</summary>
     BaMeMa,
 }
 
@@ -44,7 +44,6 @@ public static class ManChonTenView
     }
     /// <summary>them-x8kmmyl5: «&lt;tên máy&gt; · máy đang khoá».</summary>
     public static string ChipKhoaMay(string tenMay) => (string.IsNullOrWhiteSpace(tenMay) ? "Máy tính này" : tenMay.Trim()) + " · máy đang khoá";
-    public const string NutBaMe = "Ba Mẹ dùng máy";
     public const string TieuChon = "Ai đang dùng máy?";
     public const string PhuChon = "Bấm vào tên của con nhé.";
     public const string GhiChon = "Chưa ai vào thì máy chỉ mở màn này.";
@@ -67,7 +66,10 @@ public static class ManChonTenView
     public const string PhuBaMe = "Mở app AiiGrow của Ba Mẹ → Mã mở máy";
     public const string GhiMa = "Mã 6 số · đổi mỗi 5 phút · gõ bằng bàn phím";
     public const string KhongTru = "Ba Mẹ dùng thì không trừ sao của con";
-    public const string NutMo = "Mở máy cho Ba Mẹ";
+    /// <summary>#1095: mã Ba Mẹ trên máy tính chỉ còn một nút — kết thúc phiên Con, máy về màn chọn tên (không mở tạm, không «Ba Mẹ đang dùng máy»).</summary>
+    public const string NutDangXuat = "Đăng xuất";
+    public const string DangDangXuat = "Đang đăng xuất…";
+    public const string GhiDangXuat = "Mã đúng thì phiên của con kết thúc, máy về màn chọn tên";
     public const string ChuaDatPin = "Ba Mẹ chưa đặt PIN cho con — nhờ Ba Mẹ đặt trong app nhé.";
     public const int SoChuSoMa = 6;
 
@@ -128,7 +130,7 @@ public static class ManChonTenView
         if (toiDa == 0 || st.So.Length >= toiDa) return false;
         if (st.So.Length == 0) st.Loi = null;
         st.So += c;
-        return st.So.Length == toiDa && st.Buoc == BuocChonTen.NhapPin;   // mã Ba Mẹ: bấm «Mở máy cho Ba Mẹ» (hoặc Enter)
+        return st.So.Length == toiDa && st.Buoc == BuocChonTen.NhapPin;   // mã Ba Mẹ: bấm «Đăng xuất» (hoặc Enter)
     }
 
     /// <summary>#308: sau một phím số / xoá, thẻ chỉ khác ở số chấm PIN (bước nhập PIN, dòng lỗi không đổi) ⇒ khay chỉ vẽ lại chấm.</summary>
@@ -171,7 +173,7 @@ public static class ManChonTenView
         }
     }
 
-    /// <summary>Kết quả gửi mã Ba Mẹ (lệnh pipe ba-me-mo).</summary>
+    /// <summary>Kết quả gửi mã Ba Mẹ (lệnh pipe ba-me-dang-xuat). ok ⇒ phiên Con đã kết thúc — màn về lưới tên.</summary>
     public static void KetQuaMa(ManChonTenState st, bool ok, string? status, int? conLan, int? choGiay, string? loi)
     {
         st.DangGui = false;
@@ -180,20 +182,20 @@ public static class ManChonTenView
         st.Loi = CauLoiMa(status, conLan, choGiay, loi);
     }
 
-    /// <summary>Câu lỗi khi mã 6 số của Ba Mẹ chưa mở được (dùng chung «Ba Mẹ nhập mã» và «Thoát AiiGrow…»).</summary>
+    /// <summary>Câu lỗi khi mã 6 số của Ba Mẹ chưa đăng xuất được (dùng chung «Ba Mẹ nhập mã» và «Thoát AiiGrow…»).</summary>
     public static string CauLoiMa(string? status, int? conLan, int? choGiay, string? loi) => status switch
     {
         "ma_sai" => conLan is int n ? $"Mã chưa đúng · còn {n} lần thử" : "Mã chưa đúng — xem lại trong app Ba Mẹ nhé.",
         "ma_tam_khoa" => $"Nhập sai nhiều lần — đợi {Math.Max(1, ((choGiay ?? 600) + 59) / 60)} phút rồi thử lại.",
         "ma_da_dung" => "Mã này đã dùng rồi — mở app Ba Mẹ lấy mã mới.",
-        _ => CauLoi.AnToan(loi, "Chưa mở được. Thử lại nhé."),   // #688: câu .NET / mã thô không lọt ra
+        _ => CauLoi.AnToan(loi, "Chưa đăng xuất được. Thử lại nhé."),   // #688: câu .NET / mã thô không lọt ra
     };
 }
 
 /// <summary>
 /// 14/11 «Con định tắt/gỡ AiiGrow» (docs/thiet-ke-chot/con-ngay-thuong 24 them-8ae0e45r — FR-01.05): menu khay «Thoát AiiGrow…» ⇒ hộp «Cần mã của Ba Mẹ».
-/// Mở hộp là báo Ba Mẹ ngay (pipe bao-thoat ⇒ sự kiện con_muon_thoat ⇒ cảnh báo trên app Ba Mẹ). Tắt / gỡ chỉ khi Ba Mẹ gõ đúng mã 6 số
-/// (cùng mã «Ba Mẹ nhập mã» — pipe ba-me-mo ⇒ «Ba Mẹ đang dùng máy»: AiiGrow thôi giới hạn tới hạn của mã; gỡ hẳn thì Ba Mẹ vào Cài đặt › Ứng dụng bằng mật khẩu quản trị).
+/// Mở hộp là báo Ba Mẹ ngay (pipe bao-thoat ⇒ sự kiện con_muon_thoat ⇒ cảnh báo trên app Ba Mẹ). Ba Mẹ gõ đúng mã 6 số ⇒ #1095: phiên Con kết thúc,
+/// máy về màn chọn tên (pipe ba-me-dang-xuat) — Ba Mẹ dùng máy / gỡ AiiGrow bằng tài khoản quản trị (Cài đặt › Ứng dụng).
 /// </summary>
 public static class ThoatView
 {
@@ -202,8 +204,8 @@ public static class ThoatView
     public const string Phu = "Tắt hoặc gỡ AiiGrow phải có Ba Mẹ đồng ý";
     public const string GhiMa = "Mã 6 số trong app AiiGrow của Ba Mẹ";
     public const string Quay = "Thôi, quay lại";
-    public const string DaMo = "Ba Mẹ đang dùng máy";
-    public const string DaMoPhu = "AiiGrow tạm thôi giới hạn. Xong việc Ba Mẹ bấm «Khoá lại».";
+    public const string DaDangXuat = "Đã đăng xuất";
+    public const string DaDangXuatPhu = "Phiên của con đã kết thúc. Ba Mẹ dùng máy bằng tài khoản quản trị.";
 
     /// <summary>Menu «Thoát AiiGrow…» chỉ hiện khi dịch vụ trả trạng thái tươi, máy đã ghép, đây là phiên của Con và đang có bé dùng máy
     /// (không hiện lúc Ba Mẹ đang dùng / chưa ai vào — ngang Mac ThoatMac.hienMenu).</summary>

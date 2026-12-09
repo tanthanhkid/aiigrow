@@ -14,7 +14,7 @@ final class ThoatModel: ObservableObject {
   /// nil = đang báo Ba Mẹ.
   @Published var baoOk: Bool?
   @Published var baoStatus: String?
-  /// Ba Mẹ gõ đúng mã ⇒ tray đóng cửa sổ, hỏi lại trạng thái (bảng «Ba Mẹ đang dùng máy»).
+  /// Ba Mẹ gõ đúng mã ⇒ phiên Con đăng xuất (#1094); tray đóng cửa sổ, hỏi lại trạng thái (màn chọn tên).
   var daMo: () -> Void = {}
   let goi: (YeuCauTray) async -> TraLoi
   init(goi: @escaping (YeuCauTray) async -> TraLoi = AppConModel.goiThat) { self.goi = goi }
@@ -38,7 +38,7 @@ final class ThoatModel: ObservableObject {
     switch await goi(.baMeMo(ma: ma)) {
     case .thongBao: cau = nil; ma = ""; daMo()
     case let .pin(_, _, _, chu), let .loi(_, chu): cau = chu; ma = ""
-    default: cau = "Chưa mở được. Thử lại nhé."; ma = ""
+    default: cau = "Chưa đăng xuất được. Thử lại nhé."; ma = ""
     }
   }
 }

@@ -69,7 +69,7 @@ public protocol MayChuApi: AnyObject {
   /// #1020: POST api/device/xin-duyet {kieu: "tep", muc: URL file:///, ten, sha256, lyDo?} — sai dạng ⇒ 400 `tep_sai` (message máy chủ hiện cho Con).
   func xinTep(muc: String, ten: String, sha256: String, lyDo: String?) async throws -> KetQuaYeuCau
   /// Máy dùng chung — PIN theo bé (L13, docs/API.md «S3»): `GET ho-so` · `POST dang-nhap-be {con, pin}` · `POST quen-pin {con}` ·
-  /// `POST ba-me-mo {ma}` · `POST dang-xuat` · `POST khoa-lai`. Chỉ các đường trong `DuongMayChung`.
+  /// `POST ba-me-dang-xuat {ma}` (#1094) · `POST dang-xuat` · `POST khoa-lai`. Chỉ các đường trong `DuongMayChung`.
   func mayChung(_ method: String, _ path: String, _ than: [String: Any]?) async throws -> Data
   /// P1 (07/11): long-poll `GET cho-thay-doi?ver=N` — máy chủ giữ ≤ ~25 giây, trả ngay khi Ba Mẹ đổi gì. `ver` nil ⇒ lấy mốc ngay.
   func choThayDoi(ver: Int?) async throws -> KetQuaCho
@@ -77,7 +77,7 @@ public protocol MayChuApi: AnyObject {
 
 /// Đường máy dùng chung daemon được gọi (không cho đi đường tuỳ ý).
 public enum DuongMayChung {
-  public static let ds: Set<String> = ["GET ho-so", "POST dang-nhap-be", "POST quen-pin", "POST ba-me-mo", "POST dang-xuat", "POST khoa-lai"]
+  public static let ds: Set<String> = ["GET ho-so", "POST dang-nhap-be", "POST quen-pin", "POST ba-me-dang-xuat", "POST dang-xuat", "POST khoa-lai"]
   public static func duoc(_ method: String, _ path: String) -> Bool { ds.contains(method.uppercased() + " " + path) }
 }
 

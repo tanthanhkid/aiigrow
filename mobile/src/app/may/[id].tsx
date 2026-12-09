@@ -38,7 +38,7 @@ const gioHen = (iso: string) => { const d = new Date(iso), h = (n: number) => St
 const SU_KIEN: Record<string, string> = {
   tuan_thu_lech: "Lệch chuẩn tuân thủ", tuan_thu_on: "Tuân thủ trở lại", may_ngoai_vong: "Máy ngoài vòng kiểm soát", may_tro_lai: "Máy đồng bộ trở lại",
   mo_khan_cap: "Ba Mẹ mở khẩn cấp", huy_mo_khan_cap: "Huỷ mở khẩn cấp", het_mo_khan_cap: "Hết giờ mở khẩn cấp", tin_cay_admin: "Xác nhận tài khoản quản trị",
-  lenh_go: "Ra lệnh gỡ từ xa", hen_go: "Hẹn gỡ (không mật khẩu)", huy_hen_go: "Huỷ hẹn gỡ", huy_lenh_go: "Huỷ lệnh gỡ", go_may: "Máy đã gỡ AiiGrow", xem_ma_offline: "Xem mã mở offline", may_mo_ma_offline: "Máy mở bằng mã offline", may_sai_ma_offline: "Gõ sai mã offline nhiều lần", may_het_ma_offline: "Có mạng lại, hết mở bằng mã", doi_che_do: "Đổi chế độ", doi_ten_may: "Đổi tên máy",
+  lenh_go: "Ra lệnh gỡ từ xa", hen_go: "Hẹn gỡ (không mật khẩu)", huy_hen_go: "Huỷ hẹn gỡ", huy_lenh_go: "Huỷ lệnh gỡ", go_may: "Máy đã gỡ AiiGrow", xem_ma_offline: "Xem mã mở offline", may_mo_ma_offline: "Máy mở bằng mã offline", may_sai_ma_offline: "Gõ sai mã offline nhiều lần", may_het_ma_offline: "Có mạng lại, hết mở bằng mã", may_dang_xuat_ma_offline: "Ba Mẹ đăng xuất bằng mã (mất mạng)", doi_che_do: "Đổi chế độ", doi_ten_may: "Đổi tên máy",
   doi_con_may: "Đổi bé dùng máy", quan_tri_trong_mat_khau: "Có tài khoản quản trị chưa có mật khẩu", quan_tri_co_mat_khau: "Tài khoản quản trị đã có mật khẩu", khoa_may: "Ba Mẹ khoá máy", mo_khoa_may: "Ba Mẹ mở khoá máy", khoa_ngay: "Ba Mẹ khoá bé trên mọi máy", mo_lai: "Ba Mẹ mở khoá bé",
 };
 const NGAY_XOA_HAN = 7;

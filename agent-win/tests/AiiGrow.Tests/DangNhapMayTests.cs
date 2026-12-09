@@ -451,7 +451,7 @@ public class ManChonTenTests
         var st = new ManChonTenState();
         ManChonTenView.MoBaMe(st, tuManKhoa: true);
         foreach (var c in "73159") Assert.False(ManChonTenView.GoSo(st, c));
-        Assert.False(ManChonTenView.GoSo(st, '4'));          // mã: bấm «Mở máy cho Ba Mẹ», không tự gửi
+        Assert.False(ManChonTenView.GoSo(st, '4'));          // mã: bấm «Đăng xuất» (#1095), không tự gửi
         Assert.Equal("731594", st.So);
         Assert.False(ManChonTenView.GoSo(st, '0'));
         Assert.Equal("731594", st.So);
@@ -470,10 +470,10 @@ public class ManChonTenTests
     {
         var m = HetSaoView.For(null, null, null, doiBe: true);
         Assert.Contains(m.Nut, n => n.Ma == ManKhoaView.DoiBe && n.Chu == "Đổi người");
-        Assert.Contains(m.Nut, n => n.Ma == ManKhoaView.BaMeDungMay && n.Chu == "Ba Mẹ mở máy");
+        Assert.Contains(m.Nut, n => n.Ma == ManKhoaView.BaMeDungMay && n.Chu == "Ba Mẹ nhập mã");   // #1095
         var rieng = HetSaoView.For(null, null, null, doiBe: false);
         Assert.DoesNotContain(rieng.Nut, n => n.Ma == ManKhoaView.DoiBe);
-        Assert.Contains(rieng.Nut, n => n.Chu == "Ba Mẹ dùng máy");
+        Assert.Contains(rieng.Nut, n => n.Chu == "Ba Mẹ nhập mã");
     }
 
     [Fact]

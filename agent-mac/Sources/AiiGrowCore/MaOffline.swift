@@ -58,7 +58,7 @@ extension MaOffline {
 
 public enum KetQuaMoOffline: Equatable { case daMo, dangMo, sai, daDung, choThuLai, chuaCoBiMat }
 
-/// Trạng thái «mở tạm bằng mã offline» — lưu trong cấu hình (daemon khởi động lại vẫn giữ). Đồng hồ bị lùi về trước lúc mở ⇒ coi như không mở.
+/// Trạng thái mã offline (mã đã dùng, lượt sai; `moTu`/`moDen` = lượt «mở tạm» của bản cũ, nay không tạo mới — để tự hết hạn) — lưu trong cấu hình (daemon khởi động lại vẫn giữ). Đồng hồ bị lùi về trước lúc mở ⇒ coi như không mở.
 public struct MoTamOffline: Codable, Equatable {
   public static let saiToiDa = 5
   public static let cuaSoSaiGiay: TimeInterval = 10 * 60
@@ -85,17 +85,16 @@ public struct MoTamOffline: Codable, Equatable {
     return max(1, Int(ceil(cuNhat.addingTimeInterval(MoTamOffline.cuaSoSaiGiay).timeIntervalSince(now))))
   }
 
-  /// `phut` nil ⇒ số phút theo biến thể mã (60 / 30 / 15).
-  public mutating func thuMo(biMat: String?, ma: String?, now: Date, phut: Int? = nil) -> KetQuaMoOffline {
+  /// #1094 (thuộc #1091): kiểm + DÙNG mã Ba Mẹ lúc mất mạng — mã đúng chỉ để đăng xuất phiên Con, KHÔNG mở máy theo số phút trong mã
+  /// (mọi biến thể 60 / 30 / 15 vẫn nhận). Mỗi mã một lượt, sai 5 lần / 10 phút ⇒ chờ. `.daMo` = mã đúng, đã ghi là đã dùng (không đổi `moDen`).
+  public mutating func dungMa(biMat: String?, ma: String?, now: Date) -> KetQuaMoOffline {
     guard let biMat, !biMat.isEmpty else { return .chuaCoBiMat }
     if choGiay(now) > 0 { return .choThuLai }
     let sach = (ma ?? "").filter { $0.isASCII && $0.isNumber }
     if let c = maCuoi, let l = maCuoiLuc, sach == c, now.timeIntervalSince(l) < MoTamOffline.nhoMaDaDung, now >= l.addingTimeInterval(-60) {
-      return dangMo(now) ? .dangMo : .daDung
+      return .daDung
     }
-    guard let khop = MaOffline.kiemPhut(biMat, sach, luc: now) else { saiLuc.append(now); return .sai }
-    let p = min(max(phut ?? khop, 5), 120)
-    moTu = now; moDen = now.addingTimeInterval(TimeInterval(p * 60))
+    guard MaOffline.kiemPhut(biMat, sach, luc: now) != nil else { saiLuc.append(now); return .sai }
     maCuoi = sach; maCuoiLuc = now; saiLuc = []
     return .daMo
   }
@@ -111,7 +110,7 @@ public struct MoTamOffline: Codable, Equatable {
   public mutating func cau(_ kq: KetQuaMoOffline, now: Date) -> String {
     let gio = DateFormatter(); gio.dateFormat = "HH:mm"
     switch kq {
-    case .daMo: return "Đã mở \(max(1, Int(((moDen ?? now).timeIntervalSince(now) / 60).rounded()))) phút (tới \(gio.string(from: moDen ?? now))). Chơi vui nhé!"
+    case .daMo: return "Đã đăng xuất. Máy về màn chọn tên."
     case .dangMo: return "Máy đang mở tới \(gio.string(from: moDen ?? now)) rồi nhé."
     case .sai: return "Mã chưa đúng. Con nhờ Ba Mẹ đọc lại nhé."
     case .daDung: return "Mã này dùng rồi. Con nhờ Ba Mẹ đọc mã mới nhé."

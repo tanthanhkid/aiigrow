@@ -166,12 +166,6 @@ public sealed class QuenPinKq
     public bool LapLai { get; set; }
 }
 
-public sealed class BaMeMoKq
-{
-    public HoSoBaMe? BaMeDung { get; set; }
-    public int Phut { get; set; }
-}
-
 /// <summary>Việc dịch vụ cần làm sau khi áp «ai đang dùng» của máy chủ.</summary>
 public enum ViecSauDongBo { KhongCo, BaoRoi }
 

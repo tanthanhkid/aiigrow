@@ -465,7 +465,7 @@ public actor BoMay {
     var demNguoc: Int? = nil
     if hl.khoa, let uidCon = cauHinh.uidCon, laCon, !manKhoa {
       // mất mạng + mã gỡ được: đếm ngược DÀI (5 phút) để Ba Mẹ kịp đọc mã — hết vẫn đăng xuất (màn khoá của tray tắt được, không phải hàng rào)
-      demNguoc = tienKhoa(uidCon: uidCon, chan: chan, giay: tuyChon.demNguocKhoaGiay, choMa: choNhapMaOffline(p, hl))
+      demNguoc = tienKhoa(uidCon: uidCon, chan: chan, giay: tuyChon.demNguocKhoaGiay)
     } else {
       khoaLuc = nil
     }
@@ -620,17 +620,10 @@ public actor BoMay {
   // MARK: khoá + đóng app
 
   /// Đếm ngược theo HẠN CHÓT: bắt đầu khoá ⇒ khoaLuc = bây giờ + demNguocKhoaGiay; còn lại tính từ đồng hồ đơn điệu, không phải bộ đếm theo vòng.
-  static let choMaGiay = 300
-  /// Lần gần nhất đã nới đếm ngược để chờ mã offline — mỗi 30 phút chỉ nới MỘT lần (Con tắt Wi‑Fi rồi đăng nhập lại không được thêm 5 phút mãi).
-  private var noiChoMaLuc: Double?
-  private func tienKhoa(uidCon: UInt32, chan: Bool, giay: Int, choMa: Bool = false) -> Int {
+  private func tienKhoa(uidCon: UInt32, chan: Bool, giay: Int) -> Int {
     let gio = donDieu()
-    if khoaLuc == nil { khoaLuc = gio + Double(giay) }
-    if choMa, noiChoMaLuc.map({ gio - $0 > 1800 }) ?? true {
-      khoaLuc = max(khoaLuc!, gio + Double(BoMay.choMaGiay)); noiChoMaLuc = gio                 // mất mạng giữa lúc đếm cũng được nới
-    } else if !choMa, khoaLuc! - gio > Double(giay) {
-      khoaLuc = gio + Double(giay)                                                             // có mạng lại (mã không dùng được nữa) ⇒ về đếm thường
-    }
+    // #1094: mã Ba Mẹ không còn mở tạm ⇒ không nới đếm ngược để chờ mã lúc mất mạng
+    if khoaLuc == nil || khoaLuc! - gio > Double(giay) { khoaLuc = gio + Double(giay) }
     let conLai = (khoaLuc! - gio).clamped0
     if conLai > 0 { return Int(conLai.rounded(.up)) }
     if chan {
@@ -736,8 +729,8 @@ public actor BoMay {
       return await choi(muc: muc)
     case let .choiThu(muc):
       return await choiThu(muc: muc)
-    case let .maOffline(ma):
-      return thuMaOffline(ma)
+    case let .maOffline(ma):                           // #1094: tray cũ — mã Ba Mẹ chỉ còn đăng xuất (không mở tạm)
+      return await baMeDangXuat(ma: ma)
     case .hoSo, .hoSoGhep:
       return await hoSoMay()
     case let .dangNhapBe(con, pin):
@@ -745,7 +738,7 @@ public actor BoMay {
     case let .quenPin(con):
       return await quenPin(con: con)
     case let .baMeMo(ma):
-      return await baMeMo(ma: ma)
+      return await baMeDangXuat(ma: ma)
     case .dangXuat:
       return await roiMay(path: "dang-xuat")
     case let .tuDangXuat(lyDo, con):
@@ -1003,18 +996,25 @@ public actor BoMay {
   private var baoThoatLuc: [String: (luc: Double, status: String)] = [:]
   static let giayChanBaoThoat: Double = 600
 
-  /// «Ba Mẹ nhập mã»: có mạng ⇒ máy chủ; mất mạng ⇒ tự kiểm mã mở máy (biến thể 60 / 30 / 15 phút), một mã một lượt.
-  private func baMeMo(ma: String) async -> TraLoi {
+  /// #1094 (thuộc #1091) «Ba Mẹ nhập mã» trên máy tính chỉ để ĐĂNG XUẤT phiên Con (không mở tạm 15/30/60, không «Ba Mẹ đang dùng máy»):
+  /// có mạng ⇒ `POST ba-me-dang-xuat {ma}` (máy chủ kiểm + dùng mã + đăng xuất trong một lời gọi); mất mạng ⇒ tự kiểm mã bằng bí mật offline
+  /// (mọi biến thể 60 / 30 / 15, mỗi mã một lượt, sai 5 lần chờ), đăng xuất tại máy, ghi sự kiện `dang_xuat_ma_offline` và báo `dang-xuat` khi có
+  /// mạng lại. Mã sai / đã dùng / đang chờ ⇒ giữ nguyên máy và phiên Con.
+  private func baMeDangXuat(ma: String) async -> TraLoi {
     guard cauHinh.daGhep, !dangGo else { return .loi(ma: "chua_ghep", chu: "Máy chưa ghép với Ba Mẹ.") }
     let sach = String(ma.filter { $0.isASCII && $0.isNumber })
     guard sach.count == MaOffline.soChuSo else { return .pin(ketQua: "ma_sai", conLan: nil, choGiay: nil, chu: "Mã có 6 số.") }
+    if !matMang, !dangDongBo {   // như roiMay: gửi giờ đã dùng của bé đang ra TRƯỚC (không thì phút cuối mất / tính cho bé sau)
+      dangDongBo = true; await dongBo(); dangDongBo = false
+    }
     do {
-      let d = try await api.mayChung("POST", "ba-me-mo", ["ma": sach])
-      let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any]
-      let den = ((o?["baMeDung"] as? [String: Any]).flatMap { NgayGio.doc($0["den"] as? String) })
-      datMayChu(.baMe(den: den))
+      _ = try await api.mayChung("POST", "ba-me-dang-xuat", ["ma": sach])
+      ketThucMoTam()
+      lenhCho = nil                                     // máy chủ đã đăng xuất ⇒ lệnh đổi người còn chờ (nếu có) không còn nghĩa
+      datMayChu(.chua)
       dongBoSom()
-      return .thongBao(chu: "Ba Mẹ đang dùng máy" + ((o?["phut"] as? NSNumber).map { " · \($0.intValue) phút" } ?? ""))
+      heThong.ghiLog("Ba Mẹ nhập mã — đã đăng xuất phiên Con.")
+      return .thongBao(chu: BoMay.cauDaDangXuat)
     } catch let e as LoiApi where !e.laMang {
       switch e.ma {
       case "ma_sai": return .pin(ketQua: "ma_sai", conLan: e.conLan, choGiay: nil, chu: "Mã chưa đúng" + (e.conLan.map { " · còn \($0) lần thử" } ?? ""))
@@ -1023,33 +1023,49 @@ public actor BoMay {
       default: return .loi(ma: e.ma ?? "ma_loi", chu: e.chu)
       }
     } catch {
-      let now = dongHo()
-      var st = cauHinh.moTamOffline ?? MoTamOffline()
-      let kq = st.thuMo(biMat: policy?.maOfflineBiMat, ma: sach, now: now)
-      let cau = st.cau(kq, now: now)
-      cauHinh.moTamOffline = st; _ = try? kho.sua { $0.moTamOffline = st }
-      if kq == .chuaCoBiMat { return .loi(ma: "chua_co_bi_mat", chu: cau) }
-      guard kq == .daMo || kq == .dangMo else {
-        let ketQua = kq == .choThuLai ? "ma_tam_khoa" : kq == .daDung ? "ma_da_dung" : "ma_sai"
-        return .pin(ketQua: ketQua, conLan: kq == .sai ? max(0, MoTamOffline.saiToiDa - st.saiLuc.count) : nil,
-                    choGiay: kq == .choThuLai ? st.choGiay(now) : nil, chu: cau)
-      }
-      datCucBo(.baMe(den: st.moDen), baMeOffline: true)
-      // máy chủ còn ghi bé cũ đang dùng: có mạng lại thì thả bé đó ra (hết lượt Ba Mẹ ⇒ màn chọn tên, không vào lại phiên bé không PIN)
-      datLenhCho("khoa-lai", [:])
-      themSuKien("mo_ma_offline", ["den": NgayGio.viet(st.moDen ?? now), "baMe": "1"])
-      heThong.ghiLog("Mất mạng — Ba Mẹ mở máy bằng mã tới \(NgayGio.viet(st.moDen ?? now)).")
-      return .thongBao(chu: "Ba Mẹ đang dùng máy")
+      return dangXuatMaOffline(sach)
     }
+  }
+
+  static let cauDaDangXuat = "Đã đăng xuất. Máy về màn chọn tên."
+
+  /// Mất mạng: đọc – kiểm – ghi lượt dùng mã (bộ nhớ trước, rồi đĩa — ghi đĩa lỗi thì mã đúng KHÔNG đăng xuất để Ba Mẹ gõ lại; lượt sai vẫn tính).
+  private func dangXuatMaOffline(_ sach: String) -> TraLoi {
+    let now = dongHo()
+    var st = cauHinh.moTamOffline ?? MoTamOffline()
+    let kq = st.dungMa(biMat: policy?.maOfflineBiMat, ma: sach, now: now)
+    let cau = st.cau(kq, now: now)
+    cauHinh.moTamOffline = st
+    do { try kho.sua { $0.moTamOffline = st } } catch {
+      if kq == .daMo { return .loi(ma: "luu_loi", chu: "Chưa lưu được, Ba Mẹ thử lại nhé.") }
+    }
+    if kq == .sai, st.saiLuc.count == MoTamOffline.saiToiDa { themSuKien("sai_ma_offline", ["soLan": String(st.saiLuc.count)]) }
+    if kq == .chuaCoBiMat { return .loi(ma: "chua_co_bi_mat", chu: cau) }
+    guard kq == .daMo else {
+      let ketQua = kq == .choThuLai ? "ma_tam_khoa" : kq == .sai ? "ma_sai" : "ma_da_dung"
+      return .pin(ketQua: ketQua, conLan: kq == .sai ? max(0, MoTamOffline.saiToiDa - st.saiLuc.count) : nil,
+                  choGiay: kq == .choThuLai ? st.choGiay(now) : nil, chu: cau)
+    }
+    let ai = beDangDung()
+    ketThucMoTam()
+    datCucBo(.chua)
+    datLenhCho("dang-xuat", [:])                        // có mạng lại: máy chủ bỏ bé đang dùng (gửi TRƯỚC lượt đồng bộ kế)
+    themSuKien("dang_xuat_ma_offline", ai.map { ["con": $0] } ?? [:])
+    heThong.ghiLog("Mất mạng — Ba Mẹ nhập mã, đã đăng xuất phiên Con tại máy.")
+    return .thongBao(chu: BoMay.cauDaDangXuat)
+  }
+
+  /// Lượt «mở tạm» bằng mã của bản cũ (nếu còn) kết thúc ngay.
+  private func ketThucMoTam() {
+    guard moTamDangMo() else { return }
+    cauHinh.moTamOffline?.moDen = dongHo()
+    let m = cauHinh.moTamOffline; _ = try? kho.sua { $0.moTamOffline = m }
   }
 
   /// «Đổi người / Đăng xuất» (bé) và «Khoá lại» (Ba Mẹ): về màn chọn tên NGAY tại máy; máy chủ nhận ngay hoặc khi có mạng lại.
   private func roiMay(path: String, than: [String: Any] = [:]) async -> TraLoi {
     guard cauHinh.daGhep, !dangGo else { return .loi(ma: "chua_ghep", chu: "Máy chưa ghép với Ba Mẹ.") }
-    if moTamDangMo() {                                 // lượt mở bằng mã (Ba Mẹ / con) kết thúc theo
-      cauHinh.moTamOffline?.moDen = dongHo()
-      let m = cauHinh.moTamOffline; _ = try? kho.sua { $0.moTamOffline = m }
-    }
+    ketThucMoTam()                                     // lượt mở bằng mã của bản cũ (nếu còn) kết thúc theo
     // #1007 tự đăng xuất (than có lyDo): gửi dang-xuat {lyDo} TRƯỚC mọi lời gọi khác — sau giấc ngủ dài, lượt dong-bo đến trước sẽ bị máy chủ
     // đăng xuất bé với lý do mat_ket_noi (lưới an toàn N + 2 phút). Phút đã dùng gắn sẵn id bé (usage[].con) nên lượt đồng bộ ngay sau vẫn đúng bé.
     if than["lyDo"] == nil, !matMang, !dangDongBo {   // gửi giờ đã dùng của bé đang ra TRƯỚC (không thì phút cuối tính cho bé sau / mất)
@@ -1407,33 +1423,6 @@ public actor BoMay {
 
   private func moTamDangMo() -> Bool { cauHinh.moTamOffline?.dangMo(dongHo()) ?? false }
 
-  /// Mất mạng + khoá mà mã gỡ được + máy đã có bí mật ⇒ màn khoá chờ mã (không đếm ngược đăng xuất).
-  private func choNhapMaOffline(_ p: Policy, _ hl: PolicyHieuLuc) -> Bool {
-    matMang && !(p.maOfflineBiMat ?? "").isEmpty && (hl.khoa ? MoTamOffline.moDuocKhoa(hl.lyDoKhoa) : hl.chiAppHoc)
-  }
-
-  /// Con gõ mã Ba Mẹ đọc: đọc – kiểm – ghi trên bản ở đĩa (lượt sai không mất khi daemon khởi động lại). Không cần mạng.
-  private func thuMaOffline(_ ma: String) -> TraLoi {
-    guard cauHinh.daGhep, !dangGo else { return .loi(ma: "chua_ghep", chu: "Máy chưa ghép với Ba Mẹ.") }
-    // Mã chỉ dành cho lúc MẤT MẠNG (có mạng thì Ba Mẹ quyết trong app) — không cho dùng mã để bỏ «chỉ app học» khi đang online.
-    guard matMang else { return .loi(ma: "dang_co_mang", chu: "Máy đang có mạng — con xin Ba Mẹ trong app nhé.") }
-    let now = dongHo()
-    var st = cauHinh.moTamOffline ?? MoTamOffline()
-    let kq = st.thuMo(biMat: policy?.maOfflineBiMat, ma: ma, now: now)
-    let cau = st.cau(kq, now: now)
-    cauHinh.moTamOffline = st                           // bộ nhớ TRƯỚC: ghi đĩa lỗi cũng không xoá được lượt sai (giới hạn dò vẫn tính)
-    do { try kho.sua { $0.moTamOffline = st } } catch {
-      if kq == .daMo { cauHinh.moTamOffline?.moDen = nil }                  // chưa lưu được thì không mở (khởi động lại sẽ mất)
-      return .loi(ma: "luu_loi", chu: "Chưa lưu được, con thử lại nhé.")
-    }
-    heThong.ghiLog("Mã mở offline: \(kq)")
-    if kq == .daMo { themSuKien("mo_ma_offline", ["den": NgayGio.viet(st.moDen ?? now)]) }
-    if kq == .sai, st.saiLuc.count == MoTamOffline.saiToiDa { themSuKien("sai_ma_offline", ["soLan": String(st.saiLuc.count)]) }
-    switch kq {
-    case .daMo, .dangMo: return .thongBao(chu: cau)
-    default: return .loi(ma: "ma_offline", chu: cau)
-    }
-  }
 
   /// Mốc (đơn điệu) gửi nhịp phiên chơi kế tiếp.
   private var nhipLuc: Double = 0
@@ -1706,7 +1695,6 @@ public actor BoMay {
       tt.yeuCauCho = theoDoi
       if !tepThieuQuyen.isEmpty { tt.tepThieuQuyen = tepThieuQuyen }
       if moTamDangMo() { tt.moOfflineDen = cauHinh.moTamOffline?.moDen }
-      tt.nhapMaOffline = p.flatMap { pp in hl.map { choNhapMaOffline(pp, $0) } } ?? false
       let homNay = DemPhut.ngay(dongHo()), be = beDangDung()
       var theoApp: [String: Double] = [:]          // của bé đang dùng (máy dùng chung: không lẫn phút bé khác)
       for (k, giay) in cauHinh.demPhut {

@@ -303,6 +303,16 @@ test("gỡ tại máy: POST device/da-go (Bearer) ⇒ máy rời gia đình như
   assert.equal((await q(`select 1 from devices where id = $1`, [may2.deviceId])).length, 0);
 });
 
+test("#1093 gỡ bằng mã Ba Mẹ lúc mất mạng: POST device/da-go {cach: ma_ba_me} ⇒ máy rời gia đình, sự kiện cach=ma_ba_me, báo mức thông tin", async () => {
+  const { fam, con } = await nha();
+  const may = await ghep(fam, con, "Điện thoại Ken");
+  assert.deepEqual((await dv("da-go", { tok: may.token, body: { cach: "ma_ba_me" } })).body, { ok: true });
+  assert.equal((await q(`select 1 from devices where id = $1`, [may.deviceId])).length, 0);
+  assert.deepEqual((await q<{ chi_tiet: any }>(`select chi_tiet from events where family_id = $1 and loai = 'go_may'`, [fam])).map((e) => e.chi_tiet.cach), ["ma_ba_me"]);
+  assert.deepEqual((await q<{ muc: string }>(`select muc from alerts where family_id = $1 and loai = 'go_may'`, [fam])).map((a) => a.muc), ["thong_tin"]);
+  assert.equal((await dv("da-go", { tok: may.token, body: { cach: "ma_ba_me" } })).status, 401, "báo lại sau khi đã gỡ ⇒ 401 (agent coi như đã báo)");
+});
+
 test("gỡ từ xa gặp lỗi: agent báo sự kiện go_loi_applocker / quyen_admin_loi ⇒ Ba Mẹ thấy cảnh báo mức chu_y, máy CHƯA bị xoá", async () => {
   const { fam, con } = await nha();
   const may = await ghep(fam, con);

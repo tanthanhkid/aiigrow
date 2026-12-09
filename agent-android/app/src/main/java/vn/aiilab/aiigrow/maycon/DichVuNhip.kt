@@ -31,6 +31,8 @@ import vn.aiilab.aiigrow.maycon.logic.MocPhut
 import vn.aiilab.aiigrow.maycon.logic.capNhatMoc
 import vn.aiilab.aiigrow.maycon.logic.truMoc
 import vn.aiilab.aiigrow.maycon.logic.MoTamOffline
+import vn.aiilab.aiigrow.maycon.logic.GoMayCho
+import vn.aiilab.aiigrow.maycon.logic.boGoMayCho
 import vn.aiilab.aiigrow.maycon.logic.NhacGio
 import vn.aiilab.aiigrow.maycon.logic.PhanHoiNhip
 import vn.aiilab.aiigrow.maycon.logic.giayConTruocKhoa
@@ -316,8 +318,19 @@ class DichVuNhip : Service() {
             mang.execute { var daXep = false; try { daXep = xuLyGo(Kho(this), l.id) } finally { if (!daXep) dangGo.set(false) } } }   // đã xếp gỡ ⇒ giữ cờ: không gỡ lần hai
     }
 
+    private var lanBaoGo = 0L
+
+    /** Báo máy chủ lần gỡ máy bằng mã Ba Mẹ lúc mất mạng (token cũ trong k.goMayCho). Xong / máy chủ đã không còn máy ⇒ bỏ token cũ. */
+    private fun baoGoBu(k: Kho) {
+        val g = GoMayCho.doc(k.goMayCho) ?: run { k.goMayCho = null; return }
+        val http: Int? = try { MayChu(g.mayChu, g.token).daGo("ma_ba_me"); null } catch (e: MayChu.Loi) { e.http } catch (_: Exception) { return }
+        if (boGoMayCho(http)) { k.goMayCho = null; NhatKy.tin(TAG, "đã báo máy chủ lần gỡ máy bằng mã Ba Mẹ (${http ?: "ok"})") }
+    }
+
     /** #708: mở một lượt gọi máy chủ trên luồng mạng nếu tới hạn; lượt trước còn chạy (mạng treo) ⇒ bỏ qua, vòng áp luật đi tiếp ngay. */
     private fun goiMayChuNen(k: Kho, epGoi: Boolean, nowMay: Long) {
+        // #1093: gỡ bằng mã Ba Mẹ lúc mất mạng ⇒ báo bù `da-go {cach: ma_ba_me}` bằng token cũ (mỗi phút một lần tới khi xong)
+        if (!k.cheDoThu && k.goMayCho != null && nowMay - lanBaoGo >= 60_000) { lanBaoGo = nowMay; mang.execute { baoGoBu(Kho(this)) } }
         val ghep = k.token == null && k.tokenGoiCai != null && thuGhepGoi.nenThu(SystemClock.elapsedRealtime())
         val nhip = k.token != null && (epGoi || nowMay - lanGoiMayChu >= 60_000)
         if (!ghep && !nhip) return
@@ -562,7 +575,7 @@ class DichVuNhip : Service() {
             val mo = PendingIntent.getActivity(ctx, 0, Intent(ctx, ManChinh::class.java), PendingIntent.FLAG_IMMUTABLE)
             val noi = when {
                 ht == null -> "Chưa ghép với gia đình"
-                ht.cong == Cong.BA_ME.name -> "Ba Mẹ đang dùng máy tới ${GiaoDien.gio(ht.baMeDen)} · không trừ giờ của con"
+                ht.cong == Cong.BA_ME.name -> vn.aiilab.aiigrow.maycon.logic.cauBaMeDung(ht.baMeDen, System.currentTimeMillis()) { GiaoDien.gio(it) }
                 ht.cong == Cong.CHON_TEN.name -> "Máy đang khoá — chạm tên của con để vào"
                 ht.moHet -> "Hôm nay Mở hết · không tính phút"
                 ht.coSao && ht.trangThai == TrangThai.HET_GIO.name && ht.lyDoKhoa != null -> ht.cauCon
@@ -720,6 +733,17 @@ class DichVuNhip : Service() {
                     synchronized(KHOA_SO) { k.soPhutBe = SoPhutBe.doc(k.soPhutBe).daGui(so.ngay, conHienTai, than.optInt("phutBoiMa", 0), so.ngayCu).json() }
                 } catch (e: Exception) { Log.i(TAG, "dong-bo (phút theo bé) chưa gửi được: ${e.message}") }
             }
+        }
+
+        /** #1093 «Gỡ máy» bằng mã Ba Mẹ (Ba Mẹ đã xác nhận): bỏ mọi hạn chế + quyền quản trị, quên token / luật ⇒ máy về màn ghép, AiiGrow
+         *  ngừng quản lý (không tự gỡ app). `baoBu` = máy chủ chưa biết (mất mạng) ⇒ giữ token cũ để báo `da-go {cach: ma_ba_me}` khi có mạng. */
+        fun goMayBangMaBaMe(ctx: Context, baoBu: Boolean) {
+            val k = Kho(ctx)
+            val cho = if (baoBu) k.token?.let { GoMayCho(it, k.mayChu, System.currentTimeMillis()) } else null
+            NhatKy.tin(TAG, "Ba Mẹ gỡ máy bằng mã Ba Mẹ — ngừng quản lý${if (cho != null) ", báo máy chủ khi có mạng" else ""}")
+            try { ThucThi.goHet(ctx) } catch (e: Exception) { NhatKy.canh(TAG, "gỡ máy bằng mã lỗi", e); Kho(ctx).xoaHet() }   // goHet xoá cả Kho (token, luật)
+            cho?.let { Kho(ctx).goMayCho = it.json() }
+            lamMoi(ctx)
         }
 
         /**

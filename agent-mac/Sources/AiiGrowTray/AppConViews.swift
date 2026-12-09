@@ -316,9 +316,6 @@ struct AppConView: View {
         }
         .vaoLanLuot(3)
       }
-      if tt?.nhapMaOffline == true, tt?.cheDo != .khoa {
-        MaOfflineView().padding(18).clayThe(bo: 26)
-      }
     } else {
       TheCon(nen: ClayMau.canhSoft) {
         Chu(ketNoi.0, co: 16, dam: .bold, mau: ClayMau.loi)

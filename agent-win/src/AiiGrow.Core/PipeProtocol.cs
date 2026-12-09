@@ -17,7 +17,7 @@ public static class PipeCmd
     public const string Status = "status";
     /// <summary>«Dùng sao để chơi»: dịch vụ gọi phien/xet → phien/mo rồi trả kết quả cho màn chặn.</summary>
     public const string Play = "play";
-    /// <summary>Con gõ mã mở offline Ba Mẹ đọc (<see cref="PipeRequest.Code"/>); dịch vụ tự kiểm, không cần máy chủ.</summary>
+    /// <summary>Khay cũ: Con gõ mã Ba Mẹ đọc lúc mất mạng (<see cref="PipeRequest.Code"/>). #1095: dịch vụ xử lý như <see cref="BaMeDangXuat"/> (không mở tạm nữa).</summary>
     public const string MaOffline = "ma-offline";
     /// <summary>Khay học viên (nhiệm vụ / phần quà / thông báo): dịch vụ chuyển <see cref="PipeRequest.Method"/> + <see cref="PipeRequest.Path"/>
     /// tới <c>api/device/hoc-vien/…</c> (chỉ đường trong <see cref="HocVienPaths"/>) bằng token máy, trả JSON nguyên văn ở <see cref="PipeResponse.Data"/>.</summary>
@@ -46,14 +46,17 @@ public static class PipeCmd
     public const string DangNhapBe = "dang-nhap-be";
     /// <summary>Id = id bé ⇒ «Báo Ba Mẹ giúp con».</summary>
     public const string QuenPin = "quen-pin";
-    /// <summary>Code = mã mở máy 6 số Ba Mẹ gõ ⇒ «Ba Mẹ đang dùng máy».</summary>
+    /// <summary>#1095: Code = mã Ba Mẹ 6 số ⇒ «Đăng xuất»: kết thúc phiên Con, máy về màn chọn tên (có mạng: máy chủ ba-me-dang-xuat; mất mạng: máy tự kiểm mã).
+    /// Không còn mở tạm / «Ba Mẹ đang dùng máy» sinh từ mã.</summary>
+    public const string BaMeDangXuat = "ba-me-dang-xuat";
+    /// <summary>Khay cũ (trước #1095) gửi lệnh này — dịch vụ xử lý y như <see cref="BaMeDangXuat"/>.</summary>
     public const string BaMeMo = "ba-me-mo";
     /// <summary>«Đổi người / Đăng xuất» của bé. #1006: khay tự đăng xuất (máy chung) điền <see cref="PipeRequest.LyDo"/> (<see cref="LyDoTuDangXuat"/>).</summary>
     public const string DangXuat = "dang-xuat";
     /// <summary>«Khoá lại» của Ba Mẹ.</summary>
     public const string KhoaLai = "khoa-lai";
     /// <summary>14/11 (con-ngay-thuong 24 — FR-01.05): Con bấm «Thoát AiiGrow…» ⇒ dịch vụ báo Ba Mẹ ngay (sự kiện con_muon_thoat, mất mạng thì vào hàng đợi).
-    /// Trả Status = da_bao | cho_mang. Tắt / gỡ chỉ được khi Ba Mẹ gõ mã 6 số (<see cref="BaMeMo"/>).</summary>
+    /// Trả Status = da_bao | cho_mang. Tắt / gỡ chỉ được khi Ba Mẹ gõ mã 6 số (<see cref="BaMeDangXuat"/> ⇒ đăng xuất, Ba Mẹ dùng tài khoản quản trị).</summary>
     public const string BaoThoat = "bao-thoat";
     /// <summary>#860: tài khoản quản trị chưa có mật khẩu (thẻ nhắc Ba Mẹ ở khay). CHỈ trả cho khay ở phiên một tài khoản quản trị — phiên bé đọc được là lộ
     /// đường vượt chặn. <see cref="PipeResponse.Data"/> = JSON mảng tên (rỗng = ổn); <see cref="PipeResponse.Status"/> = <see cref="QuanTriTrongStatus"/>.</summary>

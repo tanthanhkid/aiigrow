@@ -676,15 +676,15 @@ public sealed class AgentRuntime
 
     private bool MoTamDangMo(DateTimeOffset now) => Config?.MoTamOffline?.IsUnlocked(now) == true;
 
-    /// <summary>
-    /// Con gõ mã mở offline Ba Mẹ đọc. Kiểm ngay trên máy bằng bí mật đã lưu (Config.MaOfflineBiMat), không cần máy chủ.
-    /// Mở được ⇒ lưu hạn mở + ghi sự kiện «mo_ma_offline» vào hàng đợi offline; sai đủ ngưỡng ⇒ sự kiện «sai_ma_offline».
-    /// </summary>
-    /// <param name="choBaMe">06/11 (L13): «Ba Mẹ nhập mã» lúc mất mạng ⇒ mã đúng thì «Ba Mẹ đang dùng máy» (đúng số phút trong mã), không phải mở tạm cho Con.</param>
     /// <summary>#307: kết quả lượt kiểm mã gần nhất (null = chưa kiểm được) — khay chỉ ghi «Mã chưa đúng» khi đúng là <see cref="KetQuaMoOffline.Sai"/>.</summary>
     public KetQuaMoOffline? KetQuaMaCuoi { get; private set; }
 
-    public (bool Ok, string Message) TryMaOffline(string? code, DateTimeOffset now, bool choBaMe = false)
+    /// <summary>
+    /// #1095: mã Ba Mẹ lúc MẤT MẠNG ⇒ «Đăng xuất» (<see cref="DangXuatBangMa"/>): máy tự kiểm bằng bí mật đã lưu (Config.MaOfflineBiMat), không mở tạm,
+    /// không «Ba Mẹ đang dùng máy». Đúng ⇒ xoá phiên Con trên máy (về chọn tên; dang-xuat báo bù khi có mạng) + sự kiện «dang_xuat_ma_offline»;
+    /// sai đủ ngưỡng ⇒ «sai_ma_offline». → (Ok = đã đăng xuất, câu cho màn hình).
+    /// </summary>
+    public (bool Ok, string Message) TryMaDangXuatOffline(string? code, DateTimeOffset now)
     {
         lock (_gate)
         {
@@ -694,45 +694,19 @@ public sealed class AgentRuntime
             var kq = KetQuaMoOffline.Sai;
             var cau = "";
             bool daKiem = false;
+            var truoc = Config.DangNhap is { } d0 ? (d0.Loai, d0.ConId) : (LoaiNguoiDung.Chua, null);
             AgentConfig? moi = null;
             try
             {
-                // Đọc – kiểm – ghi trên bản ở đĩa, trong khoá của ConfigStore ⇒ HeartbeatWorker không ghi đè được lượt mở / lượt sai.
+                // Đọc – kiểm – ghi trên bản ở đĩa, trong khoá của ConfigStore ⇒ HeartbeatWorker không ghi đè được lượt dùng mã / lượt sai.
                 moi = Store.UpdateIf(c =>
                 {
                     c.MoTamOffline ??= new MoTamOffline();
-                    var st = c.MoTamOffline;
                     // lượt sai chỉ còn trong bộ nhớ (lần lưu trước lỗi) vẫn tính
-                    foreach (var t in nho) if (!st.WrongAt.Contains(t)) st.WrongAt.Add(t);
-                    st.WrongAt.Sort();
-                    kq = st.TryUnlock(c.MaOfflineBiMat, code, now);
-                    cau = st.Cau(kq, now);
+                    foreach (var t in nho) if (!c.MoTamOffline.WrongAt.Contains(t)) c.MoTamOffline.WrongAt.Add(t);
+                    c.MoTamOffline.WrongAt.Sort();
+                    (kq, cau) = DangXuatBangMa.Thu(c, code, now, Environment.MachineName);
                     daKiem = true;
-                    var may = Environment.MachineName;
-                    if (kq == KetQuaMoOffline.DaMo)
-                    {
-                        c.Queue.Add(new SuKien
-                        {
-                            Loai = "mo_ma_offline", Luc = now.ToUniversalTime(),
-                            ChiTiet = new() { ["may"] = may, ["phut"] = ((int)Math.Round((st.UnlockUntil!.Value - now).TotalMinutes)).ToString(), ["den"] = st.UnlockUntil!.Value.ToUniversalTime().ToString("o"),
-                                ["baMe"] = choBaMe ? "1" : "0" },
-                        });
-                        if (choBaMe)
-                        {
-                            // Ba Mẹ dùng máy: không phải lượt «mở tạm» của Con (có mạng không cắt ngang) — giữ mã đã dùng để không dùng lại
-                            var den = st.UnlockUntil!.Value;
-                            st.UnlockUntil = now;
-                            c.DangNhap ??= new DangNhapMay();
-                            DangNhapView.VaoBaMe(c.DangNhap, den, true, now);
-                            cau = $"Ba Mẹ dùng máy tới {den.ToLocalTime():HH:mm}.";
-                        }
-                    }
-                    else if (kq == KetQuaMoOffline.Sai && st.WaitSeconds(now) > 0)
-                        c.Queue.Add(new SuKien
-                        {
-                            Loai = "sai_ma_offline", Luc = now.ToUniversalTime(),
-                            ChiTiet = new() { ["may"] = may, ["soLan"] = MoTamOffline.SaiToiDa.ToString(), ["phut"] = MoTamOffline.CuaSoSaiPhut.ToString() },
-                        });
                     return kq is KetQuaMoOffline.DaMo or KetQuaMoOffline.Sai;
                 });
             }
@@ -743,15 +717,20 @@ public sealed class AgentRuntime
             if (!daKiem) return (false, chuaLuu);
             if (moi == null)
             {
-                // Kiểm rồi nhưng lưu lỗi: mã đúng thì KHÔNG mở (để Con gõ lại, mã vẫn dùng được); mã sai thì vẫn nhớ lượt sai trong bộ nhớ.
+                // Kiểm rồi nhưng lưu lỗi: mã đúng thì KHÔNG đăng xuất (mã vẫn dùng được, gõ lại); mã sai thì vẫn nhớ lượt sai trong bộ nhớ.
                 if (kq == KetQuaMoOffline.DaMo) return (false, chuaLuu);
                 if (kq == KetQuaMoOffline.Sai) (Config.MoTamOffline ??= new MoTamOffline()).WrongAt.Add(now);
                 return (false, cau);
             }
             Config = moi;
             _cfgStamp = Store.LastWriteUtc;
-            if (choBaMe && kq == KetQuaMoOffline.DaMo) _lockStartedAt = null;
-            return (kq == KetQuaMoOffline.DaMo || (kq == KetQuaMoOffline.DangMo && !choBaMe), cau);
+            if (kq == KetQuaMoOffline.DaMo)
+            {
+                // như CapNhatDangNhap: bé rời máy ⇒ cất luật + phần đã đếm của bé vào gói của bé (#337)
+                if (truoc.Loai == LoaiNguoiDung.Con && truoc.ConId is { Length: > 0 } roi) CatBeRoi(roi);
+                _lockStartedAt = null;
+            }
+            return (kq == KetQuaMoOffline.DaMo, cau);
         }
     }
 
