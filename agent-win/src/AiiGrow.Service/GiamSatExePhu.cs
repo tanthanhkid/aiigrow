@@ -102,9 +102,16 @@ public sealed class GiamSatExePhu
                 && !ProcessGuard.LaChoConThaTep(m.DuongDan, winDir)
                 && !(_rt.Config?.ExePhu ?? new()).Any(x => x.XinDuyet && string.Equals(x.Ten, m.Ten, StringComparison.OrdinalIgnoreCase));
             // mục ghi lúc AppLocker còn gác (chỉ có băm AppLocker): AppLocker không gác (chưa áp / lỗi) ⇒ đối chiếu băm AppLocker của tệp, khớp thì bổ sung SHA-256
-            var khopBamAl = khongAppLocker && cu is { XinDuyet: true, Sha256: null, Bam: { } bamCu } && m.Sha256 != null
-                && _locker.BamTep(m.DuongDan) is { } hAl && string.Equals(hAl.Data, bamCu, StringComparison.OrdinalIgnoreCase);
-            if (khopBamAl) { m.Bam = cu!.Bam; m.Dai = cu.Dai; }
+            var khopBamAl = false;
+            if (khongAppLocker && cu is { XinDuyet: true, Sha256: null, Bam: { } bamCu } && m.Sha256 != null)
+            {
+                // BamTep chạy nền: lần đầu null ⇒ chờ lần đóng sau (không ghi «khác tệp» oan)
+                if (_locker.BamTep(m.DuongDan) is not { } hAl || string.IsNullOrEmpty(hAl.Data)) return true;
+                khopBamAl = string.Equals(hAl.Data, bamCu, StringComparison.OrdinalIgnoreCase);
+            }
+            // giữ băm AppLocker đã đối chiếu (đúng tệp đó) khi thay mục — không để BoSungBam lấy băm của tệp khác sau này
+            if (khopBamAl || (khongAppLocker && cu is { Bam: not null, Sha256: { } shaCu } && string.Equals(shaCu, m.Sha256, StringComparison.OrdinalIgnoreCase)))
+            { m.Bam = cu!.Bam; m.Dai = cu.Dai; }
             if (m.XinDuyet && allowed.Contains(m.Ten) && banMoi == null && !nhanLanDau && !khopBamAl && !(cu is { XinDuyet: true } && Id(cu) != null && Id(cu) == Id(m)))
             {
                 // tên này đã được cho nhưng ĐÚNG tệp này chưa từng được Ba Mẹ duyệt (game đổi tên thành exe phụ đã cho, hoặc exe phụ KHÔNG ký vừa cập nhật):
@@ -119,7 +126,7 @@ public sealed class GiamSatExePhu
             if (cu != null && (banMoi == null ? Id(cu) == (Id(m) ?? Id(cu)) : Id(m) != null && Id(cu) == Id(m)) && cu.Publisher == m.Publisher && cu.Cha == m.Cha && cu.TuDong == m.TuDong && cu.XinDuyet == m.XinDuyet
                 && DateTimeOffset.UtcNow - cu.Luc < TimeSpan.FromHours(1))
                 m = cu;   // không đổi gì: không ghi lại cấu hình mỗi sự kiện (app thử mở lại liên tục)
-            else if (khongAppLocker) { try { m.Dai = Math.Max(1, new FileInfo(m.DuongDan).Length); } catch { m.Dai = 1; } }
+            else if (khongAppLocker) { if (m.Bam == null) { try { m.Dai = Math.Max(1, new FileInfo(m.DuongDan).Length); } catch { m.Dai = 1; } } }
             else if (m.Bam != null) { try { m.Dai = Math.Max(1, new FileInfo(m.DuongDan).Length); } catch { m.Dai = 1; } }
             else if (ExePhuAppLocker.CanBam(m) && _locker.BamTep(m.DuongDan) is { } h && !string.IsNullOrEmpty(h.Data)) { m.Bam = h.Data; m.Dai = h.Length; }   // sự kiện thiếu FileHash
             if (banMoi != null && Id(m) == null && !ExePhuAppLocker.TheoChuKy(m))
@@ -216,12 +223,15 @@ public sealed class GiamSatExePhu
         if (ds == null || !ds.Any(ExePhuAppLocker.CanBam)) return;
         foreach (var m in ds.Where(m => ExePhuAppLocker.CanBam(m) && File.Exists(m.DuongDan)).ToList())
         {
+            // #1114: mục ghim SHA-256 (ghi khi không có AppLocker) ⇒ chỉ lấy băm AppLocker khi tệp hiện tại vẫn đúng SHA-256 đó (tệp bị thay ⇒ không thành ngoại lệ)
+            if (m.Sha256 != null && !string.Equals(BamTepCache.Chung.Bam(m.DuongDan), m.Sha256, StringComparison.OrdinalIgnoreCase)) continue;
             if (_locker.BamTep(m.DuongDan) is not { } h || string.IsNullOrEmpty(h.Data)) continue;
             try
             {
                 var moiCfg = _rt.Store.Update(c =>
                 {
-                    var x = c.ExePhu?.FirstOrDefault(y => string.Equals(y.DuongDan, m.DuongDan, StringComparison.OrdinalIgnoreCase) && y.Bam == null);
+                    var x = c.ExePhu?.FirstOrDefault(y => string.Equals(y.DuongDan, m.DuongDan, StringComparison.OrdinalIgnoreCase) && y.Bam == null
+                        && string.Equals(y.Sha256, m.Sha256, StringComparison.OrdinalIgnoreCase));
                     if (x != null) { x.Bam = h.Data; x.Dai = h.Length; }
                 });
                 if (moiCfg != null) _rt.NapLaiConfig(moiCfg);
