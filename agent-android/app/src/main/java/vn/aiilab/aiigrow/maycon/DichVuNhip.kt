@@ -31,7 +31,7 @@ import vn.aiilab.aiigrow.maycon.logic.MocPhut
 import vn.aiilab.aiigrow.maycon.logic.capNhatMoc
 import vn.aiilab.aiigrow.maycon.logic.truMoc
 import vn.aiilab.aiigrow.maycon.logic.MoTamOffline
-import vn.aiilab.aiigrow.maycon.logic.GoMayCho
+import vn.aiilab.aiigrow.maycon.logic.LenhGo
 import vn.aiilab.aiigrow.maycon.logic.NhacGio
 import vn.aiilab.aiigrow.maycon.logic.PhanHoiNhip
 import vn.aiilab.aiigrow.maycon.logic.giayConTruocKhoa
@@ -113,6 +113,7 @@ class DichVuNhip : Service() {
         NhatKy.tin(TAG, "dịch vụ bật — bản ${BuildConfig.VERSION_NAME}, Device Owner=${QuanTri.laDeviceOwner(this)}")
         taoKenh(this)
         batTienCanh()
+        dangChayDV = this
         luong = HandlerThread("aiigrow-nhip").apply { start() }
         h = Handler(luong.looper)
         ContextCompat.registerReceiver(this, nhanCaiApp, IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply {
@@ -131,7 +132,7 @@ class DichVuNhip : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == HANH_DONG_LAM_MOI && ::h.isInitialized) h.post { vong(true) }
         if (intent?.action == HANH_DONG_AP && ::h.isInitialized) h.post { vong(false) }   // áp ngay, không ép gọi máy chủ (mã offline)
-        if (intent?.action == HANH_DONG_GO && ::h.isInitialized) { val baoBu = intent.getBooleanExtra("baoBu", false); h.post { goTaiMay(baoBu) } }   // #1093
+        if (intent?.action == HANH_DONG_GO && ::h.isInitialized) h.post { goTaiMay() }   // #1093 (lệnh đọc từ k.lenhGo)
         if (intent?.action == TuDangXuatMay.HANH_DONG_GIU && ::h.isInitialized) h.post { TuDangXuatMay.giuLai(this) }   // #1008 «Con vẫn đang dùng»
         return START_STICKY
     }
@@ -152,6 +153,7 @@ class DichVuNhip : Service() {
     }
 
     override fun onDestroy() {
+        if (dangChayDV === this) dangChayDV = null
         dangChay = false
         threadCho?.interrupt()
         try { unregisterReceiver(nhanCaiApp) } catch (_: Exception) {}
@@ -163,6 +165,7 @@ class DichVuNhip : Service() {
 
     private fun lap() {
         if (daGo) return
+        if (Kho(this).lenhGo != null) { goTaiMay(); return }   // #1093: lệnh gỡ bằng mã còn dở (tiến trình chết trước khi gỡ xong)
         try { vong(false) } catch (e: Exception) { NhatKy.canh(TAG, "vòng nhịp lỗi", e) }
         val k = Kho(this)
         h.postDelayed(::lap, if (k.cheDoThu) 3_000 else 5_000)
@@ -323,17 +326,13 @@ class DichVuNhip : Service() {
     /** #1093: máy vừa gỡ bằng mã Ba Mẹ — mọi vòng áp luật / lần ghi kết quả máy chủ đang bay sau đó bị bỏ (không ghi lại luật cũ lên Kho đã xoá). */
     @Volatile private var daGo = false
 
-    /** #1093 «Gỡ máy» bằng mã Ba Mẹ — chạy trên luồng nhịp như xuLyGo: dừng mọi vòng đã xếp, gỡ hết hạn chế + quyền quản trị, xoá Kho (token, luật)
-     *  ⇒ máy về màn ghép, rồi tắt dịch vụ. `baoBu` (máy chủ chưa biết — mất mạng) ⇒ giữ token cũ trong k.goMayCho và hẹn ViecBaoGo (WorkManager,
-     *  cần mạng, sống qua khởi động lại) báo `da-go {cach: ma_ba_me}`. Không tự gỡ app. */
-    private fun goTaiMay(baoBu: Boolean) {
+    /** #1093 «Gỡ máy» bằng mã Ba Mẹ — chạy trên luồng nhịp như xuLyGo: dừng mọi vòng đã xếp, làm lệnh bền k.lenhGo (thucHienGo), rồi tắt dịch vụ.
+     *  Gọi từ intent HANH_DONG_GO, và từ lap() khi lần bật trước chết giữa chừng (k.lenhGo còn). Không tự gỡ app. */
+    private fun goTaiMay() {
+        if (daGo) return
         daGo = true
         h.removeCallbacksAndMessages(null)
-        val k = Kho(this)
-        val cho = if (baoBu) k.token?.let { GoMayCho(it, k.mayChu, System.currentTimeMillis()) } else null
-        NhatKy.tin(TAG, "Ba Mẹ gỡ máy bằng mã Ba Mẹ — ngừng quản lý${if (cho != null) ", báo máy chủ khi có mạng" else ""}")
-        try { ThucThi.goHet(this) } catch (e: Exception) { NhatKy.canh(TAG, "gỡ máy bằng mã lỗi", e); Kho(this).xoaHet() }   // goHet xoá cả Kho
-        cho?.let { Kho(this).goMayCho = it.json(); ViecBaoGo.hen(this) }
+        thucHienGo(this)
         try { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } catch (e: Exception) { NhatKy.canh(TAG, "tắt dịch vụ sau khi gỡ lỗi", e) }
     }
 
@@ -366,9 +365,10 @@ class DichVuNhip : Service() {
         val tt = java.util.concurrent.atomic.AtomicInteger(0)   // 0 chờ · 1 đang/đã chạy · 2 huỷ
         // lỗi trong `f` không được làm sập luồng nhịp (Looper) — ghi nhật ký như lỗi lượt gọi máy chủ
         if (daGo) return false
-        if (!h.post { if (tt.compareAndSet(0, 1)) try { if (!daGo) f() } catch (e: Exception) { NhatKy.canh(TAG, "ghi kết quả máy chủ lỗi", e) } finally { xong.countDown() } }) return false
+        val daChay = java.util.concurrent.atomic.AtomicBoolean(false)   // #1093: f đã chạy thật (máy vừa gỡ ⇒ không chạy f, trả false)
+        if (!h.post { if (tt.compareAndSet(0, 1)) try { if (!daGo) { daChay.set(true); f() } } catch (e: Exception) { NhatKy.canh(TAG, "ghi kết quả máy chủ lỗi", e) } finally { xong.countDown() } }) return false
         val kip = try { xong.await(30, java.util.concurrent.TimeUnit.SECONDS) } catch (_: InterruptedException) { false }
-        if (kip) return !daGo
+        if (kip) return daChay.get()
         if (tt.compareAndSet(0, 2)) return false   // chưa bắt đầu ⇒ huỷ hẳn
         var cho = true   // đã bắt đầu ⇒ chờ nốt (ngắn: chỉ ghi Kho)
         while (cho) try { xong.await(); cho = false } catch (_: InterruptedException) {}
@@ -447,6 +447,7 @@ class DichVuNhip : Service() {
         } catch (e: Exception) { Log.i(TAG, "mất mạng — chạy theo chính sách nhớ: ${e.message}"); return false }
         // người dùng máy + hồ sơ TRƯỚC luật mới (có thể gọi mạng ⇒ luồng mạng): trong lúc tải hồ sơ vòng áp luật vẫn dùng luật cũ; người đổi
         //     trước luật thì luatTheoBe chọn gói của đúng bé (#337). PinMay vốn được ghi từ nhiều luồng (màn chọn tên, «Đăng xuất») dưới PinMay.khoa
+        if (daGo) return false   // #1093: máy vừa gỡ bằng mã trong lúc nhịp bay — không ghi gì lên Kho đã xoá
         try { PinMay.sauNhip(k, r, batDau) } catch (e: Exception) { NhatKy.canh(TAG, "đọc người dùng máy lỗi", e) }
         try { PinMay.sauDsCon(this, k, r) } catch (e: Exception) { NhatKy.canh(TAG, "đọc danh sách bé của máy lỗi", e) }   // #339
         // #708: luật mới + mốc phút + giờ máy chủ + hết lượt mở bằng mã (có mạng lại ⇒ Ba Mẹ lại quyết bằng luật online) ghi trên luồng nhịp,
@@ -745,15 +746,30 @@ class DichVuNhip : Service() {
             }
         }
 
-        /** #1093 «Gỡ máy» bằng mã Ba Mẹ (Ba Mẹ đã xác nhận): giao dịch vụ gỡ trên luồng nhịp (goTaiMay). `baoBu` = máy chủ chưa biết (mất mạng). */
-        fun goMayBangMaBaMe(ctx: Context, baoBu: Boolean) {
-            try { ContextCompat.startForegroundService(ctx, Intent(ctx, DichVuNhip::class.java).setAction(HANH_DONG_GO).putExtra("baoBu", baoBu)); return }
-            catch (e: Exception) { NhatKy.canh(TAG, "chưa bật được dịch vụ để gỡ — gỡ tại chỗ", e) }
-            // dịch vụ không bật được (nền bị hạn chế) ⇒ không có vòng nào đang chạy để ghi đè: gỡ thẳng
-            val k = Kho(ctx)
-            val cho = if (baoBu) k.token?.let { GoMayCho(it, k.mayChu, System.currentTimeMillis()) } else null
+        /** Dịch vụ đang chạy (null = chưa bật / đã tắt) — «Gỡ máy» khi không bật lại được dịch vụ vẫn giao đúng luồng nhịp. */
+        @Volatile private var dangChayDV: DichVuNhip? = null
+
+        /** #1093 «Gỡ máy» bằng mã Ba Mẹ (Ba Mẹ đã xác nhận): ghi lệnh BỀN k.lenhGo TRƯỚC, rồi giao dịch vụ gỡ trên luồng nhịp (goTaiMay; tiến trình chết
+         *  giữa chừng ⇒ lần bật sau lap() gỡ tiếp). `baoBu` = máy chủ chưa biết (mất mạng). Không bật được dịch vụ: đang chạy ⇒ post vào nó;
+         *  không chạy ⇒ không vòng nào ghi đè, gỡ tại chỗ. */
+        fun goMayBangMaBaMe(ctx: Context, baoBu: Boolean, k: Kho = Kho(ctx)) {
+            k.lenhGo = LenhGo(baoBu, k.token, k.mayChu).json()
+            try { ContextCompat.startForegroundService(ctx, Intent(ctx, DichVuNhip::class.java).setAction(HANH_DONG_GO)); return }
+            catch (e: Exception) { NhatKy.canh(TAG, "chưa bật được dịch vụ để gỡ", e) }
+            dangChayDV?.let { dv -> if (dv.h.post { dv.goTaiMay() }) return }
+            thucHienGo(ctx)
+        }
+
+        /** Làm lệnh k.lenhGo: gỡ mọi hạn chế + quyền quản trị, xoá Kho (goHet ⇒ xoaHet — xoá luôn lenhGo, nên chỉ xoá SAU khi gỡ xong),
+         *  rồi (mất mạng) giữ token cũ trong k.goMayCho + hẹn ViecBaoGo báo `da-go`. */
+        private fun thucHienGo(ctx: Context) {
+            val lenh = LenhGo.doc(Kho(ctx).lenhGo)
+            val cho = lenh?.goMayCho(System.currentTimeMillis())
+            NhatKy.tin(TAG, "Ba Mẹ gỡ máy bằng mã Ba Mẹ — ngừng quản lý${if (cho != null) ", báo máy chủ khi có mạng" else ""}")
             try { ThucThi.goHet(ctx) } catch (e: Exception) { NhatKy.canh(TAG, "gỡ máy bằng mã lỗi", e); Kho(ctx).xoaHet() }
-            cho?.let { Kho(ctx).goMayCho = it.json(); ViecBaoGo.hen(ctx) }
+            val k = Kho(ctx)
+            cho?.let { k.goMayCho = it.json(); ViecBaoGo.hen(ctx) }
+            k.lenhGo = null
         }
 
         /**

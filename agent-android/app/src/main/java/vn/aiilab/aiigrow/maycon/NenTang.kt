@@ -41,7 +41,7 @@ class UngDung : Application() {
 class ViecNhip(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
     override fun doWork(): Result {
         val k = Kho(applicationContext)
-        if (k.daGhep || k.tokenGoiCai != null) DichVuNhip.batDau(applicationContext)
+        if (k.daGhep || k.tokenGoiCai != null || k.lenhGo != null) DichVuNhip.batDau(applicationContext)
         if (k.goMayCho != null) ViecBaoGo.hen(applicationContext, thay = false)   // #1093 dự phòng
         return Result.success()
     }
@@ -51,7 +51,7 @@ class ViecNhip(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
 class KhoiDong : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val k = Kho(c)
-        if (k.daGhep || k.tokenGoiCai != null || QuanTri.laDeviceOwner(c)) DichVuNhip.batDau(c)
+        if (k.daGhep || k.tokenGoiCai != null || k.lenhGo != null || QuanTri.laDeviceOwner(c)) DichVuNhip.batDau(c)
         if (k.goMayCho != null) ViecBaoGo.hen(c, thay = false)   // #1093: gỡ bằng mã lúc mất mạng chưa báo máy chủ (WorkManager vốn sống qua khởi động lại)
     }
 
@@ -101,15 +101,21 @@ class ViecBaoGo(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
     override fun doWork(): Result {
         val k = Kho(applicationContext)
         val g = GoMayCho.doc(k.goMayCho) ?: return Result.success()
-        val http: Int? = try { MayChu(g.mayChu, g.token).daGo("ma_ba_me"); null } catch (e: MayChu.Loi) { e.http } catch (_: Exception) { return Result.retry() }
-        if (!boGoMayCho(http)) return Result.retry()
+        // 2xx ⇒ xong; máy chủ đã không còn máy (401 / 4xx) ⇒ xong. Đọc phản hồi lỗi SAU khi máy chủ đã xử lý (IOException) ⇒ lượt sau 401 ⇒ xong.
+        val xong = try { MayChu(g.mayChu, g.token).daGo("ma_ba_me"); true } catch (e: MayChu.Loi) { boGoMayCho(e.http) } catch (_: Exception) { false }
+        if (!xong) {
+            if (runAttemptCount < SO_LAN_TOI_DA) return Result.retry()
+            NhatKy.canh("AiiGrowGo", "báo gỡ máy bằng mã Ba Mẹ thất bại $SO_LAN_TOI_DA lần — bỏ")
+        }
         if (GoMayCho.doc(k.goMayCho) == g) k.goMayCho = null
-        NhatKy.tin("AiiGrowGo", "đã báo máy chủ lần gỡ máy bằng mã Ba Mẹ (${http ?: "ok"})")
+        if (xong) NhatKy.tin("AiiGrowGo", "đã báo máy chủ lần gỡ máy bằng mã Ba Mẹ")
         return Result.success()
     }
 
     companion object {
         private const val TEN = "aiigrow-bao-go"
+        /** Lùi dần từ 1 phút (trần 5 giờ của WorkManager) — 20 lần ≈ vài ngày có mạng mà vẫn hỏng ⇒ bỏ token cũ. */
+        const val SO_LAN_TOI_DA = 20
         fun hen(ctx: Context, thay: Boolean = true) {
             val r = OneTimeWorkRequestBuilder<ViecBaoGo>()
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())

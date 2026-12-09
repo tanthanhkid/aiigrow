@@ -116,8 +116,6 @@ object PinMay {
 
     /** Sau nhịp thành công: nhận `nguoiDung` (trừ khi tại máy vừa đổi người sau lúc nhịp bắt đầu, hoặc còn việc chưa gửi), lấy lại hồ sơ khi cần.
      *  Hạn Ba Mẹ của máy chủ đổi sang giờ máy. «Ba Mẹ dùng» mở tại máy lúc mất mạng (k.baMeDen): xem giuBaMeCucBo (#1093). */
-    private fun khoaNgay(r: JSONObject) = try { vn.aiilab.aiigrow.maycon.logic.docPhanHoiNhip(r.toString()).chinhSach.khoaNgay } catch (_: Exception) { false }
-
     fun sauNhip(k: Kho, r: JSONObject, batDau: Long) {
         val nd = docNguoiDung(r)?.let { if (it.loai == LoaiNguoiDung.BA_ME) it.copy(baMeDen = denTheoGioMay(it.baMeDen, k.lechGioMs)) else it }
         synchronized(khoa) {
@@ -126,9 +124,11 @@ object PinMay {
                 k.nguoiDung = nd?.json()
                 // #1093: phiên Ba Mẹ mở tại máy lúc mất mạng: máy chủ chỉ biết máy trống («chua» — đã nhận «roi» báo bù, không có vé để mở phiên
                 //     Ba Mẹ) ⇒ giữ tới «Kết thúc phiên» / hết thời lượng Ba Mẹ chọn; máy chủ báo trạng thái khác (bé đang dùng, phiên Ba Mẹ của máy
-                //     chủ) hoặc Ba Mẹ «Khoá ngay» ⇒ máy chủ là nguồn đúng, bỏ phiên tại máy (logic/MaBaMe.kt › giuBaMeCucBo)
-                if (k.baMeDen != 0L && !giuBaMeCucBo(k.baMeDen, nd, khoaNgay(r), System.currentTimeMillis())) {
-                    k.baMeDen = 0; NhatKy.tin(TAG, "có mạng lại — máy chủ báo trạng thái khác, hết «Ba Mẹ dùng» mở tại máy")
+                //     chủ) ⇒ máy chủ là nguồn đúng, bỏ phiên tại máy (logic/MaBaMe.kt › giuBaMeCucBo)
+                val nowSau = System.currentTimeMillis()
+                if (k.baMeDen != 0L && !giuBaMeCucBo(k.baMeDen, nd, nowSau)) {
+                    NhatKy.tin(TAG, if (k.baMeDen <= nowSau) "hết thời lượng «Ba Mẹ dùng» mở tại máy" else "có mạng lại — máy chủ báo trạng thái khác, hết «Ba Mẹ dùng» mở tại máy")
+                    k.baMeDen = 0
                 }
                 if (nd?.loai != LoaiNguoiDung.BA_ME && k.baMeDen == 0L) k.baMeVoHan = false
                 if (nd?.loai != cu?.loai || nd?.conId != cu?.conId) k.lanHoSo = 0   // đổi người ⇒ lấy hồ sơ mới
@@ -336,7 +336,7 @@ object PinMay {
             if (e.http < 500) return cauLoiMaBaMe(e.ma, e.than.optInt("conLan"), e.than.optInt("choGiay", 600)) ?: e.cau
         } catch (_: IOException) { /* mã đã được máy chủ xác thực ⇒ gỡ tại máy, báo bù */ }
         try { DichVuNhip.chotPhut(ctx) } catch (e: Exception) { NhatKy.canh(TAG, "chốt phút trước khi gỡ lỗi", e) }
-        DichVuNhip.goMayBangMaBaMe(ctx, baoBu)
+        DichVuNhip.goMayBangMaBaMe(ctx, baoBu, k)
         return null
     }
 

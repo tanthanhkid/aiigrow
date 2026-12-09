@@ -84,14 +84,25 @@ class GiuBaMeCucBoTest {
     private val den = t + 60 * 60_000L
 
     @Test fun mayChuChiBietMayTrong_giuPhienTaiMay() {
-        assertTrue(giuBaMeCucBo(den, NguoiDung(LoaiNguoiDung.CHUA), false, t))
-        assertTrue(giuBaMeCucBo(den, null, false, t))
+        assertTrue(giuBaMeCucBo(den, NguoiDung(LoaiNguoiDung.CHUA), t))
+        assertTrue(giuBaMeCucBo(den, null, t))
     }
 
-    @Test fun mayChuBaoKhac_hoacKhoaNgay_hoacHetHan_boPhienTaiMay() {
-        assertFalse(giuBaMeCucBo(den, NguoiDung(LoaiNguoiDung.CON, "be1", "An", true), false, t))
-        assertFalse(giuBaMeCucBo(den, NguoiDung(LoaiNguoiDung.BA_ME, baMeDen = den), false, t))
-        assertFalse(giuBaMeCucBo(den, NguoiDung(LoaiNguoiDung.CHUA), true, t))
-        assertFalse(giuBaMeCucBo(den, NguoiDung(LoaiNguoiDung.CHUA), false, den))
+    @Test fun mayChuBaoKhac_hoacHetHan_boPhienTaiMay() {
+        assertFalse(giuBaMeCucBo(den, NguoiDung(LoaiNguoiDung.CON, "be1", "An", true), t))
+        assertFalse(giuBaMeCucBo(den, NguoiDung(LoaiNguoiDung.BA_ME, baMeDen = den), t))
+        assertFalse(giuBaMeCucBo(den, NguoiDung(LoaiNguoiDung.CHUA), den))
+    }
+}
+
+class LenhGoTest {
+    @Test fun luuDoc_vaViecBaoBu() {
+        val a = LenhGo(true, "tok", "https://x")
+        assertEquals(a, LenhGo.doc(a.json()))
+        assertEquals(GoMayCho("tok", "https://x", 5), a.goMayCho(5))
+        assertNull(LenhGo(false, "tok", "https://x").goMayCho(5))   // máy chủ đã biết ⇒ không báo bù
+        assertNull(LenhGo(true, null, "https://x").goMayCho(5))
+        assertEquals(LenhGo(false, null, "m"), LenhGo.doc(LenhGo(false, null, "m").json()))
+        assertNull(LenhGo.doc(null)); assertNull(LenhGo.doc("hỏng"))
     }
 }

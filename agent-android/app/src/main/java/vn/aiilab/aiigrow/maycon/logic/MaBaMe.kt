@@ -35,9 +35,10 @@ fun cauBaMeDung(den: Long, voHan: Boolean, gio: (Long) -> String) =
 
 /** Có mạng lại: phiên Ba Mẹ mở TẠI MÁY lúc mất mạng (`baMeDen`, giờ máy) còn giữ không. Máy chủ chỉ biết máy trống («chua» — đã nhận «roi»
  *  báo bù; nó không có vé để mở phiên Ba Mẹ) hoặc chưa có khối người dùng ⇒ giữ tới hạn / «Kết thúc phiên». Máy chủ báo trạng thái khác
- *  (bé đang dùng, phiên Ba Mẹ của máy chủ) hoặc Ba Mẹ «Khoá ngay» ⇒ máy chủ là nguồn đúng: bỏ phiên tại máy. */
-fun giuBaMeCucBo(baMeDen: Long, nd: NguoiDung?, khoaNgay: Boolean, now: Long): Boolean =
-    baMeDen > now && !khoaNgay && (nd == null || nd.loai == LoaiNguoiDung.CHUA)
+ *  (bé đang dùng, phiên Ba Mẹ của máy chủ) ⇒ máy chủ là nguồn đúng: bỏ phiên tại máy. Không xét «Khoá ngay» của luật: đó là trạng thái kéo dài
+ *  (máy có thể đã khoá từ trước khi mất mạng — chính lúc Ba Mẹ dùng mã), không phải lần bấm mới. */
+fun giuBaMeCucBo(baMeDen: Long, nd: NguoiDung?, now: Long): Boolean =
+    baMeDen > now && (nd == null || nd.loai == LoaiNguoiDung.CHUA)
 
 /** Câu cho lỗi nghiệp vụ máy chủ của luồng mã Ba Mẹ (ba-me-xac-thuc / ba-me-mo / ba-me-go-may); null = không phải lỗi của luồng này. */
 fun cauLoiMaBaMe(ma: String, conLan: Int, choGiay: Int): String? = when (ma) {
@@ -85,4 +86,17 @@ fun cauMaBaMeOffline(kq: KetQuaMoOffline, st: MoTamOffline, now: Long): String =
     KetQuaMoOffline.DA_DUNG, KetQuaMoOffline.DANG_MO -> "Mã này đã dùng rồi — mở app Ba Mẹ lấy mã mới."
     KetQuaMoOffline.CHO_THU_LAI -> "Nhập sai nhiều lần — thử lại sau ${maxOf(1, (st.choGiay(now) + 59) / 60)} phút."
     KetQuaMoOffline.CHUA_CO_BI_MAT -> "Máy chưa nhận được mã của Ba Mẹ. Cần nối mạng một lần đã nhé."
+}
+
+/** Lệnh «Gỡ máy» bằng mã Ba Mẹ lưu BỀN trong Kho trước khi giao dịch vụ (tiến trình chết giữa chừng ⇒ lần bật sau gỡ tiếp). `baoBu` = máy chủ
+ *  chưa biết (mất mạng) ⇒ sau khi gỡ giữ token cũ (GoMayCho) để báo `da-go`. */
+data class LenhGo(val baoBu: Boolean, val token: String?, val mayChu: String) {
+    fun json(): String = JSONObject().put("baoBu", baoBu).put("mayChu", mayChu).apply { token?.let { put("token", it) } }.toString()
+    /** Việc báo bù sau khi gỡ (null = máy chủ đã biết / không có token). */
+    fun goMayCho(now: Long): GoMayCho? = if (baoBu && !token.isNullOrBlank()) GoMayCho(token, mayChu, now) else null
+    companion object {
+        fun doc(s: String?): LenhGo? = try {
+            if (s.isNullOrBlank()) null else JSONObject(s).let { o -> LenhGo(o.optBoolean("baoBu"), o.optString("token").ifBlank { null }, o.optString("mayChu")) }
+        } catch (_: Exception) { null }
+    }
 }
