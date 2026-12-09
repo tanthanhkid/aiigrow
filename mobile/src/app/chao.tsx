@@ -1,71 +1,78 @@
-// bm1-welcome v14 «Đêm navy · intro lặp»: nền navy #112852, ảnh động intro phủ phần trên, chữ «AiiGrow» + «Ươm mầm thói quen số», một nút vàng kim
-// «Bắt đầu cho con nhà mình» (⇒ Tạo tài khoản Ba Mẹ), hai liên kết «Tôi đã có tài khoản» · «Tôi được mời vào nhà» (nhánh người được mời, không tạo Con).
-// Bản web: đây cũng là trang chủ aiigrow.aiilab.vn (/ — index.tsx). App gốc chạy trên máy của Con vào /tre qua index.tsx (máy đã ghép).
+// bm1-welcome v18 «Welcome video — logo giọt vàng, bỏ «được mời»» (#1117, chốt 09/12): nền kem #ECE4D9; đầu màn logo giọt vàng trong ô navy + «AiiGrow»;
+// thẻ navy bo 30 — nửa trên ảnh động intro (NenChao), nửa dưới tiêu đề «Mỗi việc nhỏ. Một bước lớn.», câu phụ, nút vàng kim «Tạo tài khoản →» (⇒ Tạo tài khoản Ba Mẹ);
+// ngay dưới thẻ «Đã có tài khoản? Đăng nhập». Không còn lối «Tôi được mời vào nhà» (màn moi/index.tsx vẫn mở bằng link mời /moi?ma=).
+// Bản web: đây cũng là trang chủ aiigrow.aiilab.vn (/ — index.tsx). App gốc chạy trên máy của Con vào /tre qua index.tsx (máy đã ghép), máy chưa ghép bấm «Máy của con?».
 import { router, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
-import { Platform, Pressable, StatusBar, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Image, Platform, Pressable, ScrollView, StatusBar, Text, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { NenChao } from "@/lib/anh-chao";
-import { NAVY_CHAO, TOP_TIEU_DE } from "@/lib/chao-hang";
+import { KEM_NEN, LE_CHAO, NAVY_THE, RONG_COT_CHAO } from "@/lib/chao-hang";
 import { F, useHoanTac } from "@/lib/ui";
 
 const KEM = "#FFFBF5";
 const NAVY_CHU = "#0A1629";
 const VANG = "#F4C76A";
+// vàng đồng: Bàn #8a6a2b chỉ đạt 3,99:1 trên nền kem ⇒ sẫm hơn một chút cho đạt 4,5:1 (cổng tương phản)
+const DONG = "#7d5f25";
 const KIM = "linear-gradient(135deg, #FBE7B0 0%, #F4C76A 38%, #C9973B 72%, #F2D48C 100%)";
-// chữ «Grow»: vàng kim đặc #F4C76A (cổng tương phản đo pixel không đọc được chữ tô gradient bằng background-clip)
+const GIOT = require("../../assets/logo/giot-vang.webp");
+const web = Platform.OS === "web";
 
 export default function Chao() {
   const { noi } = useHoanTac();
-  // Chao vẫn mount dưới stack: chỉ đặt chữ thanh trạng thái sáng khi màn đang focus, trả tối khi rời (các màn sau nền kem)
-  useFocusEffect(useCallback(() => { StatusBar.setBarStyle("light-content"); return () => StatusBar.setBarStyle("dark-content"); }, []));
+  const le = useSafeAreaInsets();
+  // nền kem ⇒ chữ thanh trạng thái tối (màn trước có thể để sáng)
+  useFocusEffect(useCallback(() => { StatusBar.setBarStyle("dark-content"); }, []));
   return (
-    <View style={{ flex: 1, backgroundColor: NAVY_CHAO, overflow: "hidden" }}>
-      <NenChao tieuDe={
-      <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: TOP_TIEU_DE, alignItems: "center", zIndex: 2 }}>
-              <Text accessibilityRole="header" style={{ fontFamily: F.rat, fontSize: 52, lineHeight: 58, letterSpacing: -1.5, color: KEM }}>
-                Aii<Text style={{ color: VANG }}>Grow</Text>
-              </Text>
-              <Text style={{ marginTop: 6, fontFamily: F.dam, fontSize: 16, color: "rgba(255,251,245,0.72)" }}>Ươm mầm thói quen số</Text>
+    <View style={{ flex: 1, backgroundColor: KEM_NEN }}>
+      <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom", "left", "right"]}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
+          <View style={{ paddingHorizontal: LE_CHAO, width: "100%", maxWidth: RONG_COT_CHAO, alignSelf: "center", ...(web ? { paddingTop: 12 } : null) }}>
+            <View style={{ height: 52, flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: NAVY_THE, alignItems: "center", justifyContent: "center",
+                boxShadow: "4px 4px 8px rgba(120,98,70,0.28), -4px -4px 8px #FFFBF5" } as never}>
+                <Image source={GIOT} style={{ width: 19, height: 22 }} resizeMode="contain" accessibilityIgnoresInvertColors />
+              </View>
+              <Text style={{ fontFamily: F.rat, fontSize: 20, letterSpacing: -0.4, color: NAVY_CHU }}>AiiGrow</Text>
+              {!web ? (
+                // App gốc cũng là app của Con trên điện thoại / máy tính bảng chưa ghép ⇒ lối nhỏ góc trên phải, chữ navy gạch chân vàng đồng cho đọc được trên nền kem
+                <Pressable onPress={() => router.push("/tre")} accessibilityRole="link" accessibilityLabel="Đây là máy của con? Mở màn của con" hitSlop={6}
+                  style={{ marginLeft: "auto", minHeight: 44, paddingHorizontal: 4, justifyContent: "center" }}>
+                  <Text style={{ fontFamily: F.dam7, fontSize: 13, color: NAVY_CHU, textDecorationLine: "underline", textDecorationColor: DONG }}>Máy của con?</Text>
+                </Pressable>
+              ) : null}
             </View>
-      }>
-        <SafeAreaView style={{ flex: 1, justifyContent: "flex-end" }} edges={["top", "bottom", "left", "right"]}>
-          <View style={{ paddingHorizontal: 16, paddingBottom: 24, gap: 6, ...(Platform.OS === "web" ? { width: "100%", maxWidth: 480, alignSelf: "center" as const } : null) }}>
-            {Platform.OS === "web" ? (
-              <Text style={{ fontFamily: F.dam, fontSize: 16, lineHeight: 23, color: KEM, textAlign: "center", marginBottom: 12 }}>
+            <View style={{ marginTop: 22, borderRadius: 30, backgroundColor: NAVY_THE, overflow: "hidden", boxShadow: "8px 8px 16px rgba(120,98,70,0.28), -8px -8px 16px #FFFBF5" } as never}>
+              <NenChao />
+              <View style={{ paddingHorizontal: 22, paddingBottom: 26, alignItems: "center" }}>
+                <Text accessibilityRole="header" style={{ fontFamily: F.rat, fontSize: 34, lineHeight: 41, letterSpacing: -0.8, color: KEM, textAlign: "center" }}>{"Mỗi việc nhỏ.\nMột bước lớn."}</Text>
+                <Text style={{ marginTop: 12, fontFamily: F.thuong, fontSize: 14, lineHeight: 21, color: "rgba(255,251,245,0.72)", textAlign: "center" }}>
+                  {"Cùng con tạo thói quen tốt,\nđể thời gian bên nhau ý nghĩa hơn."}
+                </Text>
+                <Pressable onPress={() => router.push("/tao-tai-khoan")} accessibilityRole="button" accessibilityLabel="Tạo tài khoản"
+                  style={{ marginTop: 22, minWidth: 200, height: 54, paddingHorizontal: 30, borderRadius: 28, overflow: "hidden", backgroundColor: VANG, backgroundImage: KIM,
+                    flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 14,
+                    boxShadow: "0px 8px 22px rgba(244,199,106,0.3), inset 0px -2px 0px rgba(138,106,43,0.35)" } as never}>
+                  <Text numberOfLines={1} style={{ fontFamily: F.dam7, fontSize: 17, color: NAVY_CHU }}>Tạo tài khoản</Text>
+                  <Text style={{ fontFamily: F.dam7, fontSize: 20, lineHeight: 22, color: NAVY_CHU }}>→</Text>
+                </Pressable>
+              </View>
+            </View>
+            <Pressable onPress={() => router.push("/dang-nhap")} accessibilityRole="link" accessibilityLabel="Đã có tài khoản? Đăng nhập"
+              style={{ marginTop: 30, minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }}>
+              <Text style={{ fontFamily: F.dam, fontSize: 16, color: "#3a332c" }}>Đã có tài khoản?</Text>
+              <Text style={{ fontFamily: F.rat, fontSize: 17, color: DONG, textDecorationLine: "underline", textDecorationColor: DONG }}>Đăng nhập</Text>
+            </Pressable>
+            {web ? (
+              <Text style={{ marginTop: 14, fontFamily: F.thuong, fontSize: 14, lineHeight: 21, color: "#4a4238", textAlign: "center" }}>
                 AiiGrow giúp Ba Mẹ đặt giờ dùng máy và xem con dùng điện thoại, máy tính ra sao, để con tập thói quen số lành mạnh.
               </Text>
             ) : null}
-            <Pressable onPress={() => router.push("/tao-tai-khoan")} accessibilityRole="button"
-              style={{ minHeight: 56, borderRadius: 28, overflow: "hidden", backgroundColor: VANG, backgroundImage: KIM, alignItems: "center", justifyContent: "center", paddingHorizontal: 16,
-                boxShadow: "0px 8px 24px rgba(244,199,106,0.28), inset 0px -2px 0px rgba(138,106,43,0.35)" } as never}>
-              <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, height: "26%", backgroundColor: "rgba(255,255,255,0.3)" }} />
-              <Text numberOfLines={1} style={{ fontFamily: F.rat, fontSize: 17, color: NAVY_CHU }}>Bắt đầu cho con nhà mình</Text>
-            </Pressable>
-            <View style={{ flexDirection: "row", alignItems: "center" }}>
-              <LkChao chu="Tôi đã có tài khoản" bam={() => router.push("/dang-nhap")} canh="flex-end" />
-              <View style={{ width: 18, alignItems: "center" }}><View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: "rgba(244,199,106,0.6)" }} /></View>
-              <LkChao chu="Tôi được mời vào nhà" bam={() => router.push("/moi")} canh="flex-start" />
-            </View>
           </View>
-        </SafeAreaView>
-        {Platform.OS !== "web" ? (
-          // App gốc cũng là app của Con trên điện thoại / máy tính bảng chưa ghép. Thiết kế không vẽ lối này ⇒ đặt chữ nhỏ ở GÓC TRÊN PHẢI, chữ kem cho đọc được trên nền navy
-          <SafeAreaView pointerEvents="box-none" style={{ position: "absolute", top: 24, right: 8 }} edges={["top"]}>
-            <Pressable onPress={() => router.push("/tre")} accessibilityRole="link" accessibilityLabel="Đây là máy của con? Mở màn của con" hitSlop={6}
-              style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: "center" }}>
-              <Text style={{ fontFamily: F.rat, fontSize: 13, color: KEM, textDecorationLine: "underline", textDecorationColor: "rgba(244,199,106,0.7)" }}>Máy của con?</Text>
-            </Pressable>
-          </SafeAreaView>
-        ) : null}
-      </NenChao>
-      {noi ? <View pointerEvents="box-none" style={{ position: "absolute", left: 16, right: 16, bottom: 140 }}>{noi}</View> : null}
+        </ScrollView>
+      </SafeAreaView>
+      {noi ? <View pointerEvents="box-none" style={{ position: "absolute", left: 16, right: 16, top: le.top + 64 }}>{noi}</View> : null}
     </View>
   );
 }
-
-const LkChao = ({ chu, bam, canh }: { chu: string; bam: () => void; canh: "flex-end" | "flex-start" | "center" }) => (
-  <Pressable onPress={bam} accessibilityRole="link" style={{ flex: 1, minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: canh }}>
-    <Text numberOfLines={1} style={{ fontFamily: F.dam7, fontSize: 14, color: KEM, textDecorationLine: "underline", textDecorationColor: "rgba(244,199,106,0.7)" }}>{chu}</Text>
-  </Pressable>
-);

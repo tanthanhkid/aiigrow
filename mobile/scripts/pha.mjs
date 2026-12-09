@@ -745,8 +745,8 @@ if (process.argv.includes("--giao-dien")) {
     && e.innerText?.trim().startsWith("Xoá hồ sơ ") && !e.innerText.trim().endsWith("?") && e.getBoundingClientRect().width > 0).pop()`));
   const dsMan = [
     // Lần đầu (bm-lan-dau, bm-ghep-may — L7, L8)
-    // v14 «Đêm navy»: ảnh động là webp (thẻ <img>), không còn thẻ <video> ⇒ chỉ chờ nút
-    M("bm-chao", "/chao", "Bắt đầu cho con nhà mình", { token: null, truoc: async () => { await di("/chao", null); await doi("Bắt đầu cho con nhà mình");
+    // v18 #1117: nền kem, thẻ navy có ảnh động webp (thẻ <img>) ⇒ chờ tiêu đề trong thẻ
+    M("bm-chao", "/chao", "Mỗi việc nhỏ. Một bước lớn.", { token: null, truoc: async () => { await di("/chao", null); await doi("Mỗi việc nhỏ. Một bước lớn.");
       // webp động ⇒ đo tương phản phụ thuộc khung hình: thay ảnh bằng KHUNG ĐẦU tĩnh (createImageBitmap giải mã khung đầu của tệp)
       await js(`(async () => { try { const im = [...document.images].find((i) => i.src.includes("welcome-v14")); if (!im) return;
         const bm = await createImageBitmap(await (await fetch(im.src)).blob()); const c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height;
@@ -1271,7 +1271,7 @@ await kichBan("Mất mạng lúc mở Hôm nay ⇒ Rob chờ + nói rõ, có m�
 await kichBan("Hết phiên (401) ⇒ về màn Chào", async () => {
   kb["GET gia-dinh"] = { status: 401, body: { error: "chua_dang_nhap", message: "Phiên đăng nhập đã hết" } };
   await di("/hom-nay");
-  xet(await doi("Bắt đầu cho con nhà mình"), "về màn Chào");
+  xet(await doi("Mỗi việc nhỏ. Một bước lớn."), "về màn Chào");
 });
 
 await kichBan("Tài khoản của bạn ⇒ Xoá tài khoản (thiết kế 14/11 bm-ca-nha/08, 11): máy chủ chặn khi còn người lớn / còn máy; người cuối ⇒ nói rõ hậu quả + mật khẩu ⇒ xoá ⇒ về màn Chào", async () => {
@@ -1315,7 +1315,7 @@ await kichBan("Tài khoản của bạn ⇒ Xoá tài khoản (thiết kế 14/1
   await go("Nhập lại mật khẩu để xác nhận", "matkhau123");
   await sleep(200);
   await bamBatDau("Xoá tài khoản ");
-  xet(await doi("Bắt đầu cho con nhà mình"), "xoá xong ⇒ về màn Chào");
+  xet(await doi("Mỗi việc nhỏ. Một bước lớn."), "xoá xong ⇒ về màn Chào");
   xet(await doi("Đã xoá tài khoản và toàn bộ dữ liệu gia đình"), "báo đã xoá");
   xet(nhatKy.some((x) => x.d === "xoa-tai-khoan" && x.m === "POST" && x.body?.matKhau === "matkhau123"), "gửi đúng mật khẩu");
   xet(!nhatKy.some((x) => x.d === "dang-xuat"), "không gọi đăng xuất (phiên đã mất trên máy chủ)");
