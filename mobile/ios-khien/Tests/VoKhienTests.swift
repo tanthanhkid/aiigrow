@@ -208,6 +208,7 @@ final class VoKhienTests: XCTestCase {
     XCTAssertTrue((kho.doc([SuKienMay].self, Khoa.suKienCho) ?? []).contains { $0.loai == "mo_ma_offline" && $0.chiTiet["ba_me"] == "1" })
     v.ketThucBaMeOffline(now: t.addingTimeInterval(600))
     XCTAssertEqual(kho.doc(PhienMay.self, Khoa.phienMay)?.loai, .chua, "Kết thúc phiên ⇒ Ai đang dùng máy?")
+    XCTAssertEqual(kho.doc([ViecChoMang].self, Khoa.viecChoMang)?.map(\.loai), ["khoa_lai"], "có mạng lại phát khoa-lai trước nhip")
     XCTAssertNil(kho.doc(MoTamOffline.self, Khoa.moTamOffline)?.hanMo(t.addingTimeInterval(601)))
     // đến khi kết thúc = 24 giờ
     let t2 = t.addingTimeInterval(3600)
@@ -226,6 +227,10 @@ final class VoKhienTests: XCTestCase {
     XCTAssertEqual(r.kq, .sai); XCTAssertEqual(r.conLan, 0); XCTAssertEqual(r.choGiay, 600)
     XCTAssertEqual(v.kiemMaBaMeOffline(MaOffline.ma("bimat-thu", now: t), now: t.addingTimeInterval(5)).kq, .choThuLai, "đang chờ ⇒ mã đúng cũng chưa nhận")
     XCTAssertEqual(voBiMat(nil).kiemMaBaMeOffline("123456", now: t).kq, .chuaCoBiMat)
+    // mã đã dùng qua máy chủ ⇒ mất mạng không nhận lại
+    let t4 = t.addingTimeInterval(3 * 3600), ma = MaOffline.ma("bimat-thu", now: t4)
+    v.ghiMaBaMeDaDung(ma, now: t4)
+    XCTAssertEqual(v.kiemMaBaMeOffline(ma, now: t4.addingTimeInterval(60)).kq, .daDung)
     XCTAssertEqual(KetQuaKiemBaMe(kq: .sai, conLan: 2).tuDien["kq"] as? String, "sai")
   }
 }

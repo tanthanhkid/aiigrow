@@ -77,7 +77,7 @@ export async function xuLyMayS3(may: May, req: Request, p: string[], b: Record<s
   if (d === "ba-me-dang-xuat" && post) return json(await pin.baMeDangXuat(may, b.ma));   // #1079
   // #1091 điện thoại: xác thực mã ⇒ vé; rồi «Mở máy cho Ba Mẹ» (ba-me-mo {ve, phut|null}) hoặc «Đăng xuất và gỡ máy» (ba-me-go-may {ve})
   if (d === "ba-me-xac-thuc" && post) return json(await pin.baMeXacThuc(may, b.ma));
-  if (d === "ba-me-go-may" && post) return json(b.offline === true ? await pin.baMeGoMayOffline(may) : await pin.baMeGoMay(may, b.ve));
+  if (d === "ba-me-go-may" && post) return json(b.offline === true ? await pin.baMeGoMayOffline(may, b) : await pin.baMeGoMay(may, b.ve));
   // #1096 iPhone: lượt «Mở máy cho Ba Mẹ» máy tự kiểm mã lúc mất mạng ⇒ có mạng lại báo (kiểm lại mã đúng mốc `luc`)
   if (d === "ba-me-mo-offline" && post) return json(await pin.baMeMoOffline(may, b));
   // #1005: `lyDo` (khong_dung | khoa_man | ngu) = máy chung tự đăng xuất ⇒ sự kiện tu_dang_xuat; ngoài danh sách ⇒ như bé tự bấm

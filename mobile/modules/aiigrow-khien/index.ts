@@ -22,3 +22,4 @@ export const layXinTuManChan = khien.layXinTuManChan;
 export const kiemMaBaMeOffline = khien.kiemMaBaMeOffline;
 export const moChoBaMeOffline = khien.moChoBaMeOffline;
 export const ketThucBaMeOffline = khien.ketThucBaMeOffline;
+export const ghiMaBaMeDaDung = khien.ghiMaBaMeDaDung;

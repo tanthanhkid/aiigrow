@@ -27,6 +27,7 @@ export interface BanNative {
   kiemMaBaMeOffline?(ma: string): Promise<{ kq: string; conLan?: number; choGiay?: number }>;
   moChoBaMeOffline?(phut: number | null): Promise<string | null>;
   ketThucBaMeOffline?(): Promise<void>;
+  ghiMaBaMeDaDung?(ma: string): Promise<void>;
 }
 
 const KQ_BA_ME: readonly KiemBaMe["kq"][] = ["dung", "sai", "daDung", "choThuLai", "chuaCoBiMat"];
@@ -111,6 +112,12 @@ export function taoKhien(ban: BanNative | null) {
     async ketThucBaMeOffline(): Promise<void> {
       if (!ban?.ketThucBaMeOffline) return;
       try { await ban.ketThucBaMeOffline(); } catch { /* lượt đồng bộ sau áp lại theo máy chủ */ }
+    },
+
+    /** Mã Ba Mẹ vừa dùng qua máy chủ ⇒ nhớ tại máy để lúc mất mạng không nhận lại. */
+    async ghiMaBaMeDaDung(ma: string): Promise<void> {
+      if (!ban?.ghiMaBaMeDaDung) return;
+      try { await ban.ghiMaBaMeDaDung(ma); } catch { /* bỏ qua */ }
     },
 
     /** Lời xin Con bấm trên màn chặn (ShieldAction) — đọc một lần rồi xoá. */

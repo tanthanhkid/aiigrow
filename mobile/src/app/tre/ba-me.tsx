@@ -19,7 +19,7 @@ import { D, FD } from "@/lib/diu";
 import { IconNet, type TenIcon } from "@/lib/ui";
 import { BanPhim, ChonD, ChuD, DongD, IcO, LoiD, ManD, NutD, O6, PillD, TamTruot, TheD, TieuD, VongD, mmss, useDemNguoc } from "@/lib/ui-diu";
 import { PHUT_BA_ME_TOI_DA, loiMaOffline, phutBaMe } from "@/lib/ma-ba-me";
-import { Khien, coKhien, guiBaoBaMe, ketThucBaMeOffline, nhipKhien, themBaoBaMe } from "@/lib/khien-app";
+import { Khien, coKhien, guiBaoBaMe, ketThucPhienBaMe, nhipKhien, themBaoBaMe } from "@/lib/khien-app";
 import { CAU_KHONG_HO_TRO } from "@/lib/khien-tre";
 import type { NhanChon } from "../../../modules/aiigrow-khien";
 
@@ -57,10 +57,12 @@ export default function BaMe() {
     try { await may.goi("khoa-lai", {}); }
     catch (e) {
       // #1096 iPhone mất mạng: kết thúc tại máy (khiên áp lại ngay), có mạng lại báo khoa-lai
-      if (coKhien && e instanceof LoiApi && e.ma === "mat_mang") { await ketThucBaMeOffline(); setDang(false); router.replace("/tre/chon-ten"); return; }
+      if (coKhien && e instanceof LoiApi && e.ma === "mat_mang") { await ketThucPhienBaMe({ matMang: true }); setDang(false); router.replace("/tre/chon-ten"); return; }
       setDang(false); setLoi(e instanceof LoiApi ? `Chưa kết thúc được: ${e.message}` : "Chưa kết thúc được — thử lại nhé."); return;   // máy chủ còn giữ «Ba Mẹ dùng» ⇒ đừng giả vờ đã khoá
     }
     setDang(false);
+    // phiên mở lúc mất mạng mà máy chủ chưa biết ⇒ kết thúc tại máy + lượt mở chờ báo mang mốc kết thúc (không bật lại)
+    if (coKhien) { await Khien.ketThucBaMeOffline(); await ketThucPhienBaMe({ matMang: false }); }
     void nhipKhien.dongBo("tay");          // #1071: khiên iOS khoá lại ngay, không đợi nhịp 3 phút
     router.replace("/tre/chon-ten");
   };
@@ -82,7 +84,11 @@ export default function BaMe() {
   // máy tính: mã đúng ⇒ đăng xuất phiên Con (máy chủ làm trong cùng lời gọi) ⇒ xoá phiên Con trên máy + về chọn tên
   const dangXuat = () => gui(async () => { await may.goi("ba-me-dang-xuat", { ma }); setMa(""); void nhipKhien.dongBo("tay"); await ra({ daRoiMay: true }); }, "Chưa đăng xuất được — thử lại nhé.");
   const xacThuc = () => gui(async () => {
-    try { const r = await may.goi<{ ve: string }>("ba-me-xac-thuc", { ma }); setMa(""); setMaOff(null); setVe(r.ve); return; }
+    try {
+      const r = await may.goi<{ ve: string }>("ba-me-xac-thuc", { ma });
+      void Khien.ghiMaBaMeDaDung(ma);      // mất mạng sau đó không nhận lại mã này tại máy
+      setMa(""); setMaOff(null); setVe(r.ve); return;
+    }
     catch (e) { if (!(coKhien && e instanceof LoiApi && e.ma === "mat_mang")) throw e; }
     const luc = new Date().toISOString();
     const l = loiMaOffline(await Khien.kiemMaBaMeOffline(ma));      // #1096 mất mạng: máy tự kiểm mã
@@ -113,7 +119,7 @@ export default function BaMe() {
     if (ve === VE_OFF) {
       // #1096 mất mạng: nhớ token để có mạng lại báo máy chủ gỡ ghép; bỏ token ⇒ khiên gỡ ngay (datMay(null))
       const tk = may.lay();
-      if (tk) await themBaoBaMe({ loai: "go", token: tk, luc: new Date().toISOString() });
+      if (tk && maOff) await themBaoBaMe({ loai: "go", token: tk, ma: maOff.ma, luc: maOff.luc });
     } else await may.goi("ba-me-go-may", { ve });
     setHoiGo(false); setVe(null);
     await may.dat(null);                // máy đã rời gia đình ⇒ bỏ token máy; màn chọn tên tự chuyển sang màn ghép

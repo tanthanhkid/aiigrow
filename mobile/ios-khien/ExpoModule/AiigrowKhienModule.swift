@@ -94,6 +94,11 @@ public final class AiigrowKhienModule: Module {
       await KhienApp.noiTiep { KhienApp.vo().ketThucBaMeOffline() }
     }
 
+    // mã Ba Mẹ vừa dùng qua máy chủ ⇒ nhớ tại máy (mất mạng không nhận lại)
+    AsyncFunction("ghiMaBaMeDaDung") { (ma: String) async in
+      await KhienApp.noiTiep { KhienApp.vo().ghiMaBaMeDaDung(ma) }
+    }
+
     // { luc, loai? } | null — đọc rồi xoá
     Function("layXinTuManChan") { () -> [String: Any]? in
       guard let x = KhienApp.vo().layXinTuManChan() else { return nil }

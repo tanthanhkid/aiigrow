@@ -282,11 +282,19 @@ test("#1096 iPhone mất mạng: báo lại «Mở máy cho Ba Mẹ» (kiểm m�
   // máy tính không dùng đường này
   const { chung } = await nha();
   assert.equal((await dv(chung.tok, "ba-me-go-may", { offline: true })).body.error, "chi_dien_thoai");
-  // gỡ máy lúc mất mạng: có mạng lại máy báo bằng token cũ
-  const go = await dv(tok, "ba-me-go-may", { offline: true });
+  // mã đã dùng qua máy chủ không báo lại offline được (dấu giữ 1 ngày)
+  const maOn = mo.maOffline(bm, now);
+  assert.ok((await dv(tok, "ba-me-xac-thuc", { ma: maOn })).body.ve);
+  assert.equal((await dv(tok, "ba-me-mo-offline", { ma: maOn, luc: now.toISOString(), phut: null })).body.error, "ma_da_dung");
+  // gỡ máy lúc mất mạng: có mạng lại máy báo bằng token cũ + mã đã kiểm tại máy (không mã / mã sai ⇒ không gỡ)
+  assert.equal((await dv(tok, "ba-me-go-may", { offline: true })).body.error, "luc_sai");
+  const luc3 = new Date(now.getTime() - 3 * 60_000);
+  assert.equal((await dv(tok, "ba-me-go-may", { offline: true, ma: "000000", luc: luc3.toISOString() })).body.error, "ma_sai");
+  const maGo = mo.maOffline(`${bm}|30`, luc3);
+  const go = await dv(tok, "ba-me-go-may", { offline: true, ma: maGo, luc: luc3.toISOString() });
   assert.deepEqual([go.status, go.body.daGo], [200, true]);
   assert.equal((await q(`select 1 from devices where id = $1`, [id])).length, 0);
-  assert.equal((await dv(tok, "ba-me-go-may", { offline: true })).status, 401, "báo lại ⇒ 401 (máy đã gỡ) — app bỏ việc chờ");
+  assert.equal((await dv(tok, "ba-me-go-may", { offline: true, ma: maGo, luc: luc3.toISOString() })).status, 401, "báo lại ⇒ 401 (máy đã gỡ) — app bỏ việc chờ");
   const goSk = await q<{ chi_tiet: { cach?: string } }>(`select chi_tiet from events where family_id = $1 and loai = 'go_may'`, [fam]);
   assert.ok(goSk.some((x) => x.chi_tiet.cach === "ma_ba_me"));
 });

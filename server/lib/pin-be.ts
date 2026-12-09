@@ -400,8 +400,7 @@ const BAO_OFFLINE_TOI_DA_MS = PHUT_DEN_KHI_KET_THUC * 60_000;
  *  hết hạn rồi ⇒ chỉ ghi nhận (`daHet`). */
 export async function baMeMoOffline(may: MayS3, b: { ma?: unknown; luc?: unknown; moLuc?: unknown; phut?: unknown; ketThuc?: unknown }, now = new Date()) {
   chiDienThoai(may);
-  const luc = Date.parse(String(b.luc ?? ""));
-  if (!Number.isFinite(luc) || luc > now.getTime() + 120_000 || luc < now.getTime() - BAO_OFFLINE_TOI_DA_MS) throw new LoiNghiepVu("luc_sai", "Mốc giờ không hợp lệ", 400);
+  const luc = lucBaoOffline(b.luc, now);
   const p = b.phut === null || b.phut === undefined || b.phut === "" ? null : Math.round(Number(b.phut));
   if (p !== null && !(Number.isFinite(p) && p >= 1 && p <= PHUT_BA_ME_TOI_DA)) throw new LoiNghiepVu("phut_sai", `Thời lượng từ 1 đến ${PHUT_BA_ME_TOI_DA} phút`, 400);
   await dungMaBaMe(may, b.ma, now, new Date(luc));
@@ -415,10 +414,19 @@ export async function baMeMoOffline(may: MayS3, b: { ma?: unknown; luc?: unknown
   return { ...r, denKhiKetThuc: p === null && !Number.isFinite(kt) };
 }
 
-/** `POST ba-me-go-may {offline: true}`: Ba Mẹ đã gỡ máy bằng mã lúc mất mạng (máy tự kiểm mã, đã gỡ khiên + quên token tại máy) — có mạng lại máy báo
- *  bằng token cũ ⇒ kết thúc phiên Con rồi gỡ ghép như `ba-me-go-may {ve}`. Cùng quyền với `da-go` (gỡ tại máy), nhật ký ghi «bằng mã Ba Mẹ». */
-export async function baMeGoMayOffline(may: MayS3, now = new Date()) {
+/** Mốc máy tự kiểm mã lúc mất mạng: không ở tương lai, không quá một ngày. */
+function lucBaoOffline(v: unknown, now: Date) {
+  const luc = Date.parse(String(v ?? ""));
+  if (!Number.isFinite(luc) || luc > now.getTime() + 120_000 || luc < now.getTime() - BAO_OFFLINE_TOI_DA_MS) throw new LoiNghiepVu("luc_sai", "Mốc giờ không hợp lệ", 400);
+  return luc;
+}
+
+/** `POST ba-me-go-may {offline: true, ma, luc}`: Ba Mẹ đã gỡ máy bằng mã lúc mất mạng (máy tự kiểm mã, đã gỡ khiên + quên token tại máy) — có mạng
+ *  lại máy báo bằng token cũ. Máy chủ kiểm lại mã đúng mốc `luc` (như ba-me-mo-offline) ⇒ kết thúc phiên Con rồi gỡ ghép như `ba-me-go-may {ve}`,
+ *  nhật ký «bằng mã Ba Mẹ». Không có mã đúng ⇒ không gỡ (gỡ không mã vẫn là `da-go`, kèm cảnh báo). */
+export async function baMeGoMayOffline(may: MayS3, b: { ma?: unknown; luc?: unknown }, now = new Date()) {
   chiDienThoai(may);
+  await dungMaBaMe(may, b.ma, now, new Date(lucBaoOffline(b.luc, now)));
   await ketThucPhienTrenMay(may.id, may.con_dang_dung ?? may.child_id ?? null, now);
   await daGoTaiMay(may, "ma_ba_me");
   return { ok: true, daGo: true };
@@ -440,11 +448,11 @@ async function dungMaBaMe(may: MayS3, ma: unknown, now: Date, kiemLuc = now) {
     if (!conLan) throw tamKhoa(new Date(now.getTime() + MA_BA_ME_CHO_PHUT * 60_000));
     throw new LoiPin("ma_sai", `Mã chưa đúng · còn ${conLan} lần thử`, 401, { conLan });
   }
-  // mỗi mã MỘT lượt (như agent-win MoTamOffline): Con thấy mã Ba Mẹ gõ thì không dùng lại được sau «Khoá lại». Giữ dấu 20 phút > hiệu lực mã (≤ 15 phút);
-  // mã báo lại sau mất mạng (#1096) giữ dấu hết cửa sổ báo (`kiemLuc` + 1 ngày) — báo lặp không mở lại phiên Ba Mẹ.
+  // mỗi mã MỘT lượt (như agent-win MoTamOffline): Con thấy mã Ba Mẹ gõ thì không dùng lại được sau «Khoá lại». Giữ dấu 1 ngày + 20 phút (#1096):
+  // máy báo lại mã đã tự kiểm lúc mất mạng với mốc tới 1 ngày trước ⇒ mã đã dùng (online hay báo lặp) không mở lại được trong cả cửa sổ đó.
   await q(`delete from pin_sai where khoa like $1 and khoa_den < $2`, [`bmdung:${may.id}:%`, now]);    // dọn dấu mã đã hết hạn của máy
   const daDung = await q(`insert into pin_sai(khoa, so_lan, khoa_den) values ($1, 1, $2) on conflict (khoa) do update
-      set so_lan = 1, khoa_den = excluded.khoa_den where pin_sai.khoa_den <= $3 returning khoa`, [`bmdung:${may.id}:${sach}`, new Date(Math.max(now.getTime(), kiemLuc === now ? 0 : kiemLuc.getTime() + BAO_OFFLINE_TOI_DA_MS) + 20 * 60_000), now]);
+      set so_lan = 1, khoa_den = excluded.khoa_den where pin_sai.khoa_den <= $3 returning khoa`, [`bmdung:${may.id}:${sach}`, new Date(Math.max(now.getTime(), kiemLuc.getTime()) + BAO_OFFLINE_TOI_DA_MS + 20 * 60_000), now]);
   if (!daDung.length) throw new LoiNghiepVu("ma_da_dung", "Mã này đã dùng rồi — mở app Ba Mẹ lấy mã mới", 409);   // không xoá bộ đếm sai
   await q(`delete from pin_sai where khoa = $1`, [khoa]);
   return phut;

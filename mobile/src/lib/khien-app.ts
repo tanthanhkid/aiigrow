@@ -7,7 +7,7 @@ import * as Khien from "../../modules/aiigrow-khien";
 import { GOC } from "./api";
 import { kid, may } from "./api-tre";
 import { taoNhipKhien } from "./khien-tre";
-import { guiLanLuot, ketQuaBao, ketThucBao, themBao, type BaoBaMe } from "./ma-ba-me";
+import { boViec, ketQuaBao, ketThucBao, themBao, type BaoBaMe, type KetQuaBao } from "./ma-ba-me";
 
 export { Khien };
 export const coKhien = Khien.coKhien;
@@ -55,59 +55,73 @@ export async function ngheThongBaoManChan(): Promise<() => void> {
 
 // ---------------------------------------------------------------- #1096 việc Ba Mẹ làm lúc mất mạng (iPhone), có mạng lại báo máy chủ
 // Lưu SecureStore (có mã Ba Mẹ + token máy). Báo theo thứ tự làm; mất mạng / máy chủ lỗi tạm ⇒ giữ; 4xx (máy đã gỡ, mã đã dùng…) ⇒ bỏ.
+// Mọi lần đọc / ghi hàng đợi đi qua MỘT chuỗi nối tiếp (`lamHang`) — việc thêm trong lúc đang báo không bị ghi đè.
 const KHOA_BAO = "aiig_bao_ba_me";
 let dsBao: BaoBaMe[] | null = null;
+let hang: Promise<unknown> = Promise.resolve();
 let dangGuiBao: Promise<void> | null = null;
-const docBao = async (): Promise<BaoBaMe[]> => {
-  if (dsBao) return dsBao;
-  try { const v = await SecureStore.getItemAsync(KHOA_BAO); dsBao = v ? (JSON.parse(v) as BaoBaMe[]) : []; } catch { dsBao = []; }
-  return dsBao;
-};
-const ghiBao = async (ds: BaoBaMe[]) => {
-  dsBao = ds;
-  try { if (ds.length) await SecureStore.setItemAsync(KHOA_BAO, JSON.stringify(ds)); else await SecureStore.deleteItemAsync(KHOA_BAO); } catch { /* giữ trong bộ nhớ */ }
-};
+function lamHang<T>(f: (ds: BaoBaMe[]) => BaoBaMe[] | null, tra: (ds: BaoBaMe[]) => T): Promise<T> {
+  const p = hang.then(async () => {
+    if (!dsBao) { try { const v = await SecureStore.getItemAsync(KHOA_BAO); dsBao = v ? (JSON.parse(v) as BaoBaMe[]) : []; } catch { dsBao = []; } }
+    const moi = f(dsBao);
+    if (moi) {
+      dsBao = moi;
+      try { if (moi.length) await SecureStore.setItemAsync(KHOA_BAO, JSON.stringify(moi)); else await SecureStore.deleteItemAsync(KHOA_BAO); } catch { /* giữ trong bộ nhớ */ }
+    }
+    return tra(dsBao);
+  });
+  hang = p.catch(() => {});
+  return p;
+}
 const thanBao = (x: BaoBaMe): [string, Record<string, unknown>] =>
   x.loai === "mo" ? ["ba-me-mo-offline", { ma: x.ma, luc: x.luc, moLuc: x.moLuc, phut: x.phut, ...(x.ketThuc ? { ketThuc: x.ketThuc } : {}) }]
-    : x.loai === "go" ? ["ba-me-go-may", { offline: true }] : ["khoa-lai", {}];
+    : ["ba-me-go-may", { offline: true, ma: x.ma, luc: x.luc }];
 
 /** Ghi một việc chờ báo (chỉ bản có khiên — iPhone). */
 export async function themBaoBaMe(x: BaoBaMe): Promise<void> {
   if (!coKhien) return;
-  await ghiBao(themBao(await docBao(), x));
+  await lamHang((ds) => themBao(ds, x), () => undefined);
 }
 
-/** «Kết thúc phiên» lúc mất mạng: khiên áp lại ngay tại máy + chờ báo máy chủ. */
-export async function ketThucBaMeOffline(): Promise<void> {
+/** «Kết thúc phiên»: khiên áp lại ngay tại máy (native xếp khoa-lai chờ mạng khi `matMang`); lượt mở offline chưa báo mang mốc kết thúc. */
+export async function ketThucPhienBaMe(o: { matMang: boolean }): Promise<void> {
   if (!coKhien) return;
-  await Khien.ketThucBaMeOffline();
+  if (o.matMang) await Khien.ketThucBaMeOffline();
   const tk = may.lay();
-  if (tk) await ghiBao(ketThucBao(await docBao(), tk, new Date().toISOString()));
+  if (tk) await lamHang((ds) => ketThucBao(ds, tk, new Date().toISOString()), () => undefined);
   void guiBaoBaMe();
 }
 
-/** Báo các việc chờ (vào /tre, về tiền cảnh, mỗi nhịp). Đang báo ⇒ dùng chung lượt đang chạy. */
+async function guiMot(x: BaoBaMe): Promise<KetQuaBao> {
+  const [duong, than] = thanBao(x);
+  let st = 0;
+  try {
+    const r = await fetch(`${GOC}/api/device/${duong}`, { method: "POST", body: JSON.stringify(than),
+      headers: { "content-type": "application/json", authorization: `Bearer ${x.token}` } });
+    st = r.status;
+  } catch { st = 0; }
+  return ketQuaBao(st);
+}
+
+/** Báo các việc chờ (vào /tre, về tiền cảnh, mỗi phút). Đang báo ⇒ dùng chung lượt đang chạy, lượt đó báo cả việc thêm sau. */
 export function guiBaoBaMe(): Promise<void> {
   if (!coKhien) return Promise.resolve();
   dangGuiBao ??= (async () => {
     try {
-      const ds = await docBao();
-      if (!ds.length) return;
-      let moXong = false;
-      const con = await guiLanLuot(ds, async (x) => {
-        const [duong, than] = thanBao(x);
-        let st = 0;
-        try {
-          const r = await fetch(`${GOC}/api/device/${duong}`, { method: "POST", body: JSON.stringify(than),
-            headers: { "content-type": "application/json", authorization: `Bearer ${x.token}` } });
-          st = r.status;
-        } catch { st = 0; }
-        const kq = ketQuaBao(st);
-        if (kq === "xong" && x.loai !== "go" && x.token === may.lay()) moXong = true;
-        return kq;
-      });
-      await ghiBao(con);
-      if (moXong) void nhipKhien.dongBo("tay");     // máy chủ đã biết phiên Ba Mẹ / kết thúc ⇒ khiên theo máy chủ
+      let dongBoLai = false;
+      for (;;) {
+        const x = await lamHang(() => null, (ds) => ds[0]);
+        if (!x) break;
+        const kq = await guiMot(x);
+        if (kq === "giu") break;
+        await lamHang((ds) => boViec(ds, x), () => undefined);
+        if (x.loai === "mo" && x.token === may.lay()) {
+          // máy chủ từ chối lượt mở (mã đã dùng / sai / quá hạn) ⇒ máy cũng kết thúc phiên Ba Mẹ, không mở tới hạn
+          if (kq === "bo") await Khien.ketThucBaMeOffline();
+          dongBoLai = true;
+        }
+      }
+      if (dongBoLai) void nhipKhien.dongBo("tay");     // khiên theo máy chủ
     } finally { dangGuiBao = null; }
   })();
   return dangGuiBao;

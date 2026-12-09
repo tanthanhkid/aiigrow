@@ -25,29 +25,19 @@ export function loiMaOffline(r: { kq: string; conLan?: number; choGiay?: number 
 /** Việc làm lúc mất mạng chờ báo máy chủ — mỗi việc mang token máy lúc làm (gỡ máy xong token đã xoá trên máy). */
 export type BaoBaMe =
   | { loai: "mo"; token: string; ma: string; luc: string; moLuc: string; phut: number | null; ketThuc?: string }
-  | { loai: "khoa_lai"; token: string; luc: string }
-  | { loai: "go"; token: string; luc: string };
+  | { loai: "go"; token: string; ma: string; luc: string };
 export type KetQuaBao = "xong" | "bo" | "giu";
 const BAO_TOI_DA = 20;
 
 export const themBao = (ds: readonly BaoBaMe[], x: BaoBaMe): BaoBaMe[] => [...ds, x].slice(-BAO_TOI_DA);
 
-/** «Kết thúc phiên» lúc mất mạng: lượt mở chưa báo (của token này) mang mốc kết thúc — máy chủ không bật lại phiên đã xong; rồi báo `khoa-lai`. */
-export function ketThucBao(ds: readonly BaoBaMe[], token: string, luc: string): BaoBaMe[] {
-  const i = ds.findLastIndex((x) => x.loai === "mo" && x.token === token && !x.ketThuc);
-  const moi = ds.map((x, j) => (j === i && x.loai === "mo" ? { ...x, ketThuc: luc } : x));
-  return themBao(moi, { loai: "khoa_lai", token, luc });
-}
+/** «Kết thúc phiên» (mất mạng hoặc có mạng lại): mọi lượt mở chưa báo của token này mang mốc kết thúc — máy chủ không bật lại phiên đã xong.
+ *  (`khoa-lai` lúc mất mạng do hàng chờ native phát lại — ConCore BaMeOffline.ketThucBaMeOffline.) */
+export const ketThucBao = (ds: readonly BaoBaMe[], token: string, luc: string): BaoBaMe[] =>
+  ds.map((x) => (x.loai === "mo" && x.token === token && !x.ketThuc ? { ...x, ketThuc: luc } : x));
 
-/** Báo lần lượt theo thứ tự làm; `giu` (mất mạng / máy chủ lỗi tạm) ⇒ dừng, giữ phần còn lại cho lượt sau. → phần còn lại. */
-export async function guiLanLuot(ds: readonly BaoBaMe[], gui: (x: BaoBaMe) => Promise<KetQuaBao>): Promise<BaoBaMe[]> {
-  const con = [...ds];
-  while (con.length) {
-    if ((await gui(con[0])) === "giu") break;
-    con.shift();
-  }
-  return con;
-}
+/** Bỏ đúng việc vừa báo xong — giữ việc thêm vào trong lúc đang báo. */
+export const boViec = (ds: readonly BaoBaMe[], x: BaoBaMe): BaoBaMe[] => ds.filter((y) => y !== x);
 
 /** HTTP ⇒ xử lý việc chờ: 2xx xong; mất mạng (0) / 408 / 429 / 5xx giữ lại; 4xx khác (401 máy đã gỡ, mã đã dùng, quá hạn báo) bỏ. */
 export const ketQuaBao = (status: number): KetQuaBao =>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ketQuaBao, ketThucBao, guiLanLuot, loiMaOffline, phutBaMe, themBao, type BaoBaMe } from "./ma-ba-me.ts";
+import { boViec, ketQuaBao, ketThucBao, loiMaOffline, phutBaMe, themBao, type BaoBaMe } from "./ma-ba-me.ts";
 
 test("#1091 ô Đặt thời lượng: 1–720 phút, còn lại null", () => {
   assert.equal(phutBaMe("30"), 30);
@@ -19,18 +19,17 @@ test("#1096 máy tự kiểm mã lúc mất mạng ⇒ lỗi như máy chủ; m�
   assert.equal(loiMaOffline({ kq: "khong_ho_tro" })?.ma, "mat_mang");
 });
 
-test("#1096 việc chờ báo: Kết thúc phiên gắn mốc vào lượt mở chưa báo + khoa_lai; báo theo thứ tự, mất mạng thì giữ phần còn lại", async () => {
+test("#1096 việc chờ báo: Kết thúc phiên gắn mốc vào lượt mở chưa báo; bỏ đúng việc đã báo, giữ việc mới thêm", () => {
   const mo: BaoBaMe = { loai: "mo", token: "t1", ma: "123456", luc: "2026-12-09T03:00:00.000Z", moLuc: "2026-12-09T03:00:30.000Z", phut: null };
-  let ds = themBao([], mo);
+  const khac: BaoBaMe = { ...mo, token: "t2" };
+  let ds = themBao(themBao([], mo), khac);
   ds = ketThucBao(ds, "t1", "2026-12-09T03:20:00.000Z");
-  assert.deepEqual(ds, [{ ...mo, ketThuc: "2026-12-09T03:20:00.000Z" }, { loai: "khoa_lai", token: "t1", luc: "2026-12-09T03:20:00.000Z" }]);
-  assert.equal(ketThucBao(ds, "t1", "x").filter((x) => x.loai === "mo" && x.ketThuc === "x").length, 0, "lượt đã có mốc không đổi");
-  ds = themBao(ds, { loai: "go", token: "t1", luc: "2026-12-09T03:30:00.000Z" });
-  const da: string[] = [];
-  const con = await guiLanLuot(ds, async (x) => { da.push(x.loai); return x.loai === "khoa_lai" ? "giu" : "xong"; });
-  assert.deepEqual(da, ["mo", "khoa_lai"], "dừng ở việc chưa báo được");
-  assert.deepEqual(con.map((x) => x.loai), ["khoa_lai", "go"]);
-  assert.deepEqual(await guiLanLuot(con, async () => "bo"), [], "máy chủ từ chối (401 máy đã gỡ…) ⇒ bỏ");
+  assert.deepEqual(ds, [{ ...mo, ketThuc: "2026-12-09T03:20:00.000Z" }, khac], "chỉ lượt của token này");
+  assert.equal((ketThucBao(ds, "t1", "x")[0] as { ketThuc?: string }).ketThuc, "2026-12-09T03:20:00.000Z", "lượt đã có mốc không đổi");
+  const go: BaoBaMe = { loai: "go", token: "t1", ma: "654321", luc: "2026-12-09T03:30:00.000Z" };
+  const dangBao = ds[0];
+  ds = themBao(ds, go);                       // thêm trong lúc đang báo ds[0]
+  assert.deepEqual(boViec(ds, dangBao), [khac, go]);
   assert.equal(themBao(Array.from({ length: 25 }, () => mo), mo).length, 20, "giữ tối đa 20 việc");
   assert.deepEqual([200, 0, 503, 429, 401, 409, 400].map(ketQuaBao), ["xong", "giu", "giu", "giu", "bo", "bo", "bo"]);
 });

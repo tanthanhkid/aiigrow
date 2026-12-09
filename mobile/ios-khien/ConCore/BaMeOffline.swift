@@ -66,11 +66,24 @@ extension VoKhien {
     return den
   }
 
-  /// JS `ketThucBaMeOffline()` — «Kết thúc phiên» lúc mất mạng: hết phiên Ba Mẹ tại máy, máy về «Ai đang dùng máy?», khiên áp lại ngay.
+  /// JS `ketThucBaMeOffline()` — «Kết thúc phiên» lúc mất mạng (hoặc máy chủ từ chối lượt mở offline): hết phiên Ba Mẹ tại máy, máy về
+  /// «Ai đang dùng máy?», khiên áp lại ngay. Xếp `khoa_lai` vào hàng chờ native: DongBo phát lại TRƯỚC nhip và ghiPhien không lấy «ba_me»
+  /// cũ của máy chủ đè lên khi còn việc chờ — có mạng lại máy không tự mở lại.
   public func ketThucBaMeOffline(now: Date = Date()) {
     VaoMay.luuPhien(PhienMay(loai: .chua, luc: now), kho: kho)
     if var mt = kho.doc(MoTamOffline.self, Khoa.moTamOffline), mt.dangMo(now) { mt.moDen = now; kho.luu(mt, Khoa.moTamOffline) }
+    let cho = khoCho ?? kho
+    var ds = (cho.doc([ViecChoMang].self, Khoa.viecChoMang) ?? []).filter { !["dang_nhap", "dang_xuat", "khoa_lai"].contains($0.loai) }
+    ds.append(ViecChoMang(loai: "khoa_lai", luc: now))
+    cho.luu(ds, Khoa.viecChoMang)
     apKhienTaiMay(now)
+  }
+
+  /// JS `ghiMaBaMeDaDung(ma)` — mã Ba Mẹ vừa dùng QUA MÁY CHỦ (có mạng): nhớ tại máy để lúc mất mạng không nhận lại mã đó.
+  public func ghiMaBaMeDaDung(_ ma: String, now: Date = Date()) {
+    var mt = kho.doc(MoTamOffline.self, Khoa.moTamOffline) ?? MoTamOffline()
+    mt.maCuoi = ma.filter(\.isNumber); mt.maCuoiLuc = now
+    kho.luu(mt, Khoa.moTamOffline)
   }
 
   /// Áp khiên từ kế hoạch đã nhớ (không gọi mạng).
