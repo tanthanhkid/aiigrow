@@ -182,7 +182,8 @@ public class MoTamOfflineTests
             var b = Task.Run(() => { for (int i = 0; i < 100; i++) new ConfigStore(store.FilePath, x => x, x => x).Update(c => c.Queue.Add(new SuKien { Loai = "b" + i })); });
             await Task.WhenAll(a, b);
             Assert.Equal(200, store.Load()!.Queue.Items.Count);
-            Assert.Single(Directory.GetFiles(dir)); // không sót tệp tạm
+            Assert.Empty(Directory.GetFiles(dir, "*.tmp")); // không sót tệp tạm (#1105: còn config.json + config.json.bak)
+            Assert.Equal(2, Directory.GetFiles(dir).Length);
         }
         finally { Directory.Delete(dir, true); }
     }

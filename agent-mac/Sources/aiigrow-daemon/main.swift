@@ -24,6 +24,7 @@ let motVong = coCo("--mot-vong")
 
 let heThat = HeThongMac()
 let heThong: HeThong = laThu ? HeThongThu(heThat) : heThat
+ConfigStore.baoLoi = { heThong.ghiLog($0) }   // #1105: cấu hình hỏng ⇒ ghi lỗi vào log daemon (gửi máy chủ khi còn token), không im lặng coi như chưa ghép
 let kho = ConfigStore(duongDan: duongCauHinh)
 let token = kho.doc()?.token
 let api = ApiClient(mayChu: kho.doc()?.mayChu ?? mayChu, token: token)

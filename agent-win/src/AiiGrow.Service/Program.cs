@@ -69,4 +69,8 @@ builder.Services.AddHostedService<HeartbeatWorker>();
 // Tự cập nhật: kiểm /api/agent/ban-moi lúc khởi động + theo chuKyKiemPhut của máy chủ, mặc định 6 giờ (UpdateWorker.cs).
 builder.Services.AddHostedService<UpdateWorker>();
 
-builder.Build().Run();
+var host = builder.Build();
+// #1105: cấu hình hỏng (tắt máy ngang lúc ghi…) ⇒ ghi mức lỗi vào nhật ký + Sentry, không im lặng coi như «chưa ghép»
+var cfgLog = host.Services.GetRequiredService<ILoggerFactory>().CreateLogger("ConfigStore");
+ConfigStore.BaoLoi = cau => cfgLog.LogError("{Cau}", cau);
+host.Run();

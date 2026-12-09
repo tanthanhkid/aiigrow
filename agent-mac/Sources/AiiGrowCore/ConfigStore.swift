@@ -132,28 +132,92 @@ public struct XinVayCho: Codable, Equatable {
 
 public final class ConfigStore {
   public let duongDan: String
-  private let khoa = NSLock()
+  private let khoa = NSRecursiveLock()   // sua() giữ khoá suốt đọc – sửa – ghi, gọi lại doc()/ghi()
+
+  /// #1105 (đồng bộ agent-win): nơi ghi lỗi đọc cấu hình (daemon gắn vào heThong.ghiLog ⇒ log gửi máy chủ). nil = không ghi.
+  public static var baoLoi: ((String) -> Void)?
+  /// Lỗi đã báo theo đường dẫn — chỉ báo khi đổi (doc() chạy mỗi vài giây).
+  private static var loiDaBao: [String: String] = [:]
+  private static let khoaLoi = NSLock()
 
   /// `duongDan` đổi được để test / chạy thử (--cau-hinh).
   public init(duongDan: String = DuongDan.cauHinh) { self.duongDan = duongDan }
 
-  /// nil nếu chưa có hoặc hỏng (daemon coi như chưa ghép).
+  /// Bản dự phòng: luôn là bản ghi tốt gần nhất (ghi sau tệp chính, cùng nội dung).
+  public var duongDanDuPhong: String { duongDan + ".bak" }
+
+  /// Tệp cấu hình CÓ mà cả tệp chính lẫn bản dự phòng đều không đọc được ⇒ máy cần ghép lại.
+  public var hong: Bool {
+    guard FileManager.default.fileExists(atPath: duongDan) else { return false }
+    let (c, _, hongNd) = docTep(duongDan)
+    guard c == nil && hongNd else { return false }
+    guard FileManager.default.fileExists(atPath: duongDanDuPhong) else { return true }
+    let (b, _, bHongNd) = docTep(duongDanDuPhong)
+    return b == nil && bHongNd
+  }
+
+  /// nil nếu chưa có, hoặc tệp chính hỏng mà bản dự phòng cũng hỏng (daemon coi như chưa ghép, có ghi lỗi).
+  /// Tệp chính hỏng (tắt máy ngang, JSON cụt, toàn byte 0) mà bản dự phòng tốt ⇒ khôi phục tệp chính từ bản dự phòng.
   public func doc() -> CauHinhMay? {
     khoa.lock(); defer { khoa.unlock() }
-    guard let d = FileManager.default.contents(atPath: duongDan) else { return nil }
-    return try? NgayGio.decoder.decode(CauHinhMay.self, from: d)
+    guard FileManager.default.fileExists(atPath: duongDan) else { baoTrangThai(nil); return nil }
+    let (c, loi, hongNoiDung) = docTep(duongDan)
+    if let c { baoTrangThai(nil); return c }
+    if !hongNoiDung {
+      // chỉ chưa đọc được lúc này (quyền, bận) — không chép bản dự phòng (có thể cũ hơn) đè tệp chính
+      baoTrangThai("Lỗi: chưa đọc được cấu hình \(duongDan) (\(loi ?? "?")).")
+      return nil
+    }
+    let (bak, loiBak, bakHongNd) = FileManager.default.fileExists(atPath: duongDanDuPhong) ? docTep(duongDanDuPhong) : (nil, "không có bản dự phòng", true)
+    if let bak, let d = try? Data(contentsOf: URL(fileURLWithPath: duongDanDuPhong)) {
+      let khoiPhuc = (try? GhiTep.nguyenKhoi(d, vao: duongDan, quyen: 0o600)) != nil
+        ? "đã khôi phục tệp chính từ bản dự phòng" : "dùng bản dự phòng, chưa ghi lại được tệp chính"
+      baoTrangThai("Lỗi cấu hình \(duongDan) hỏng (\(loi ?? "?")) — \(khoiPhuc).")
+      return bak
+    }
+    if !bakHongNd {   // bản dự phòng chỉ chưa đọc được lúc này ⇒ chưa kết luận, lần sau thử lại
+      baoTrangThai("Lỗi cấu hình \(duongDan) hỏng (\(loi ?? "?")), chưa đọc được bản dự phòng (\(loiBak ?? "?")) — sẽ thử lại.")
+      return nil
+    }
+    baoTrangThai("Lỗi cấu hình \(duongDan) hỏng (\(loi ?? "?")), bản dự phòng cũng không dùng được (\(loiBak ?? "?")) — máy cần ghép lại.")
+    return nil
+  }
+
+  /// → (cấu hình, lý do lỗi, true = nội dung hỏng / false = chưa đọc được tệp: quyền, bận…).
+  private func docTep(_ tep: String) -> (CauHinhMay?, String?, Bool) {
+    let d: Data
+    do { d = try Data(contentsOf: URL(fileURLWithPath: tep)) } catch { return (nil, "không đọc được tệp: \((error as NSError).code)", false) }
+    if d.isEmpty { return (nil, "tệp rỗng", true) }
+    if d.allSatisfy({ $0 == 0 }) { return (nil, "tệp \(d.count) byte toàn số 0, thường do tắt máy ngang lúc đang ghi", true) }
+    do { return (try NgayGio.decoder.decode(CauHinhMay.self, from: d), nil, false) } catch { return (nil, "JSON lỗi", true) }
+  }
+
+  fileprivate func baoTrangThai(_ loi: String?) {
+    ConfigStore.khoaLoi.lock()
+    let cu = ConfigStore.loiDaBao[duongDan]
+    ConfigStore.loiDaBao[duongDan] = loi
+    ConfigStore.khoaLoi.unlock()
+    if let loi, loi != cu { ConfigStore.baoLoi?(loi) }
   }
 
   public func ghi(_ c: CauHinhMay) throws {
     khoa.lock(); defer { khoa.unlock() }
     let d = try NgayGio.encoder.encode(c)
     try GhiTep.nguyenKhoi(d, vao: duongDan, quyen: 0o600)
+    let bak = ConfigStore(duongDan: duongDanDuPhong)   // chỉ dùng khoá báo lỗi theo đường dẫn (ghi mỗi 5 giây — chỉ báo khi đổi)
+    do { try GhiTep.nguyenKhoi(d, vao: duongDanDuPhong, quyen: 0o600); bak.baoTrangThai(nil) }
+    catch { bak.baoTrangThai("Lỗi: không ghi được bản dự phòng \(duongDanDuPhong) (\(error))") }
   }
 
-  /// Đọc – sửa – ghi trong một khoá.
+  /// Đọc – sửa – ghi. Tệp CÓ mà không đọc được (cả bản dự phòng) ⇒ ném lỗi, KHÔNG ghi cấu hình rỗng đè lên (mất dấu «cần ghép lại»);
+  /// riêng lúc ghép máy truyền `ghiDeKhiHong: true`.
   @discardableResult
-  public func sua(_ f: (inout CauHinhMay) -> Void) throws -> CauHinhMay {
-    var c = doc() ?? CauHinhMay()
+  public func sua(ghiDeKhiHong: Bool = false, _ f: (inout CauHinhMay) -> Void) throws -> CauHinhMay {
+    khoa.lock(); defer { khoa.unlock() }
+    var c: CauHinhMay
+    if let d = doc() { c = d }
+    else if !ghiDeKhiHong && FileManager.default.fileExists(atPath: duongDan) { throw LoiApi(chu: "Chưa đọc được cấu hình \(duongDan) — không ghi đè") }
+    else { c = CauHinhMay() }
     f(&c)
     try ghi(c)
     return c
@@ -178,7 +242,7 @@ public enum GhiTep {
       }
     }
     fchmod(fd, quyen)               // umask không được nới quyền
-    fsync(fd)
+    if fcntl(fd, F_FULLFSYNC) != 0 { fsync(fd) }   // #1105: fsync trên macOS không xả bộ đệm ổ — mất điện vẫn mất dữ liệu
     close(fd)
     guard ok, rename(tam, duongDan) == 0 else {
       unlink(tam)

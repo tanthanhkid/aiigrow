@@ -195,9 +195,17 @@ public sealed class AgentRuntime
         }
     }
 
+    private long _thuDocLaiTick;
+
     public void ReloadIfChanged()
     {
         if (Store.LastWriteUtc != _cfgStamp) LoadConfig();
+        // #1105: có tệp mà chưa đọc được (đang bị khoá / bản dự phòng bận) ⇒ giờ ghi không đổi vẫn thử đọc lại, 30 giây một lần
+        else if (Config == null && _cfgStamp != DateTime.MinValue && Environment.TickCount64 - _thuDocLaiTick > 30_000)
+        {
+            _thuDocLaiTick = Environment.TickCount64;
+            LoadConfig();
+        }
     }
 
     public bool TokenInvalid { get; set; }
@@ -916,7 +924,7 @@ public sealed class AgentRuntime
             var s = new TrayState
             {
                 Paired = Config?.Paired == true, Offline = _offline, CheDo = _cheDo, MoCoi = MoCoi.La(Config, now),
-                OfflineSince = _offlineSince, LastSyncAt = _lastSyncAt, TokenRejected = TokenInvalid, WebRev = WebRev, BaMeDoiRev = BaMeDoiRev,
+                OfflineSince = _offlineSince, LastSyncAt = _lastSyncAt, TokenRejected = TokenInvalid, CauHinhHong = Config == null && Store.Hong, WebRev = WebRev, BaMeDoiRev = BaMeDoiRev,
                 WebChan = WebChanDangAp?.ToList(), WebCho = WebChoDangAp?.ToList(),
                 XinChoMang = Config?.XinCho.Items.Count ?? 0,
                 XinBo = Config?.XinBo.ConHan(now) ?? new(),

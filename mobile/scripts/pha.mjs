@@ -2893,6 +2893,14 @@ await kichBan("Màn máy: «Khoá riêng Laptop» ⇒ bảng them-tmezw761 (máy
   xet(await doi("Đã mở khoá Laptop"), "báo đã mở khoá");
 });
 
+await kichBan("#1105 Máy Windows mất mạng hơn 1 ngày ⇒ gợi ý khởi động lại máy, vẫn không báo về thì mở AiiGrow-Setup ghép lại", async () => {
+  const tt = coBan["GET may/m1/tuan-thu"];
+  kb = { ...kb, "GET may/m1/tuan-thu": { ...tt, hienThi: "mat_mang", matMang: true, trangThai: "ngoai_vong", lanCuoi: luc(60 * 26) } };
+  await di("/may/m1");
+  xet(await doi("Ba Mẹ thử khởi động lại máy"), "im hơn 1 ngày ⇒ gợi ý khởi động lại");
+  xet(await doi("mở AiiGrow-Setup trên máy để ghép lại"), "vẫn không báo về ⇒ ghép lại bằng AiiGrow-Setup");
+});
+
 await kichBan("#967 Máy mất mạng: «Mở khoá Laptop» ⇒ «Đã gửi — Laptop sẽ nhận khi có mạng» (không báo «Đã mở khoá») + thẻ chờ tới khi máy báo về", async () => {
   const tt = coBan["GET may/m1/tuan-thu"];
   kb = { ...kb, ...CON_KHOA_M1, "POST may/m1/khoa": (b) => ({ ...khoaMayGia(b), choMang: true }),

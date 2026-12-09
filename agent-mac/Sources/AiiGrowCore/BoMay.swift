@@ -115,7 +115,7 @@ public actor BoMay {
     // Lưu token NGAY (mã ghép đã bị dùng): hạ quyền lỗi sau đó vẫn là máy đã ghép, chỉ cảnh báo.
     let cu = cauHinh.daHaQuyen
     let ghepLai = cauHinh.daGhep                       // máy mồ côi (token bị từ chối) được ghép lại
-    try kho.sua {
+    try kho.sua(ghiDeKhiHong: true) {   // #1105: ghép lại được cả khi cấu hình cũ hỏng
       $0.mayChu = kq.server ?? api_mayChu
       $0.deviceId = kq.deviceId
       $0.token = kq.token

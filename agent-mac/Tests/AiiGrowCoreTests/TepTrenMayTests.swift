@@ -362,3 +362,61 @@ final class TepTrenMayTests: XCTestCase {
     XCTAssertEqual(dai.count, 40); XCTAssertTrue(dai.hasSuffix("a.html")); XCTAssertTrue(dai.contains("…"))
   }
 }
+
+/// #1105 (đồng bộ agent-win): tắt máy ngang làm config.json hỏng ⇒ đọc bản dự phòng, khôi phục, ghi lỗi; cả hai hỏng ⇒ cần ghép lại.
+final class CauHinhHongTests: XCTestCase {
+  private var tm = ""
+  private var log: [String] = []
+
+  override func setUp() {
+    tm = NSTemporaryDirectory() + "aiig-hong-" + UUID().uuidString
+    try? FileManager.default.createDirectory(atPath: tm, withIntermediateDirectories: true)
+    log = []
+    ConfigStore.baoLoi = { [weak self, tm] s in if s.contains(tm) { self?.log.append(s) } }
+  }
+
+  override func tearDown() { ConfigStore.baoLoi = nil; try? FileManager.default.removeItem(atPath: tm) }
+
+  private func kho() -> ConfigStore { ConfigStore(duongDan: tm + "/config.json") }
+  private func cfg(_ token: String) -> CauHinhMay { var c = CauHinhMay(); c.token = token; c.mayChu = "https://x.test"; return c }
+
+  func testGhi_CoBanDuPhong() throws {
+    let k = kho()
+    try k.ghi(cfg("T-1"))
+    XCTAssertEqual(FileManager.default.contents(atPath: k.duongDan), FileManager.default.contents(atPath: k.duongDanDuPhong))
+  }
+
+  func testToanByte0_CoBak_KhoiPhuc() throws {
+    let k = kho()
+    try k.ghi(cfg("T-1"))
+    try Data(count: 10342).write(to: URL(fileURLWithPath: k.duongDan))
+    XCTAssertEqual(kho().doc()?.token, "T-1")
+    XCTAssertFalse(k.hong)
+    XCTAssertEqual(kho().doc()?.token, "T-1")
+    XCTAssertEqual(log.count, 1)
+    XCTAssertTrue(log[0].contains("toàn số 0") && log[0].contains("khôi phục"))
+    XCTAssertEqual(NhatKyMay.muc(log[0]), "loi")
+    XCTAssertFalse(log[0].contains("T-1"))
+  }
+
+  func testJsonCut_KhongBak_CanGhepLai() throws {
+    let k = kho()
+    try Data("{\"token\":\"ab".utf8).write(to: URL(fileURLWithPath: k.duongDan))
+    XCTAssertNil(k.doc())
+    XCTAssertNil(k.doc())
+    XCTAssertTrue(k.hong)
+    XCTAssertEqual(log.count, 1)
+    XCTAssertTrue(log[0].contains("cần ghép lại"))
+    XCTAssertThrowsError(try k.sua { $0.token = "X" })              // không ghi cấu hình rỗng đè tệp hỏng
+    XCTAssertTrue(k.hong)
+    try k.sua(ghiDeKhiHong: true) { $0.token = "T-moi" }            // ghép lại thì được ghi
+    XCTAssertEqual(kho().doc()?.token, "T-moi")
+    XCTAssertFalse(k.hong)
+  }
+
+  func testChuaCoTep_KhongHong() {
+    XCTAssertNil(kho().doc())
+    XCTAssertFalse(kho().hong)
+    XCTAssertTrue(log.isEmpty)
+  }
+}

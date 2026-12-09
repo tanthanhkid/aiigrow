@@ -11,7 +11,7 @@
 // #967: MỘT nút «Gỡ máy» ⇒ bảng «Gỡ <máy> bằng cách nào?» (gỡ từ xa — nhập lại mật khẩu · gỡ tại máy), mỗi cách một câu giải thích;
 // lệnh khoá / mở chưa tới máy đang mất mạng ⇒ «Đã gửi — máy sẽ nhận khi có mạng» tới khi máy báo về.
 // Dữ liệu: GET may/:id/tuan-thu (conDs, dangDung, khoaMay, tungCon) + GET may/:id/con (mọi bé, gán chưa, sao) + GET tuan-thu (máy khác) + gia-dinh.
-import { cauGo, maMay, TEN_HIEN_THI } from "@/lib/trang-thai-may";
+import { cauGo, goiYMayImLau, maMay, TEN_HIEN_THI } from "@/lib/trang-thai-may";
 import { cheDoTu } from "@/lib/app-web";
 import { chuPhut } from "@/lib/chu-phut";
 import { saoTu } from "@/lib/so-sao";
@@ -283,7 +283,7 @@ export default function AnToanMay() {
       ) : !sua ? (
         // #657: mất mạng / đang tắt / đang gỡ — một trạng thái, không còn «Đang bảo vệ» cạnh «Máy đang mất mạng»
         <Bao loai="canh" ic={hien === "mat_mang" ? "wifi" : "canh_bao"} tieu={`${tenNgan} · ${TEN_HIEN_THI[hien]}`}
-          loi={hien === "mat_mang" ? `${m.lanCuoi ? `Báo về lần cuối ${truoc(m.lanCuoi)}` : "Chưa nhận được tin từ máy"}. Lúc này máy chưa gửi phút chơi về nên chưa trừ sao, và chưa nhận danh sách app mới. Ba Mẹ không cần làm gì: máy có mạng lại là tự gửi phút, trừ sao và theo danh sách như cũ.`
+          loi={hien === "mat_mang" ? `${m.lanCuoi ? `Báo về lần cuối ${truoc(m.lanCuoi)}` : "Chưa nhận được tin từ máy"}. Lúc này máy chưa gửi phút chơi về nên chưa trừ sao, và chưa nhận danh sách app mới. ${goiYMayImLau(m.lanCuoi, m.nen) ?? "Ba Mẹ không cần làm gì: máy có mạng lại là tự gửi phút, trừ sao và theo danh sách như cũ."}`
             : hien === "dang_go" ? "AiiGrow đang được gỡ khỏi máy này, máy biến khỏi danh sách khi gỡ xong."
             : "Máy đang tắt hoặc chưa báo về nên chưa trừ sao, chưa nhận lệnh mới. Ba Mẹ không cần làm gì: bật máy lên là máy tự trừ sao và theo danh sách như cũ."} />
       ) : (
