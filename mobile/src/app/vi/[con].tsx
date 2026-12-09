@@ -102,7 +102,10 @@ export default function ViSao() {
   const hang = hangVi(d.lich, s.no, sao).slice(0, 40);
   const soDc = docSoNguyen(so) ?? 0, soHop = soDc >= 1 && soDc <= 9999, viec = dau > 0 ? "cộng" : "trừ";
   // ô số sai (0, âm, lẻ, quá trần) đã có dòng đỏ tại ô ⇒ dòng này chỉ nói phần còn thiếu (ô trống / lý do), không nhắc hai lần
-  const soTrong = !soHop && !loiSoTrongKhoang(so, 9999);
+  // #1103: gõ số âm khi đang «Cộng sao» ⇒ chỉ đường sang «Trừ sao» ngay tại ô (máy chủ chỉ nhận số dương, chiều do nút Cộng/Trừ)
+  const loiSo0 = loiSoTrongKhoang(so, 9999);
+  const loiSoO = loiSo0 && dau > 0 && so.trim().startsWith("-") ? `${loiSo0} · muốn trừ thì chọn «Trừ sao»` : loiSo0;
+  const soTrong = !soHop && !loiSo0;
   const thieuDc = soTrong && !lyDo.trim() ? `Nhập số sao (từ 1 đến 9.999) và lý do để ${viec} sao`
     : soTrong ? `Số sao cần từ 1 đến 9.999 để ${viec}` : !lyDo.trim() ? `Nhập lý do để ${viec} sao` : !soHop ? `Sửa số sao để ${viec}` : null;
   const luu = () => lam(async () => {
@@ -170,16 +173,18 @@ export default function ViSao() {
           bao(`Đã tặng ${d.ten} ${soVN(k.soSao)} sao${tra ? ` · ${tra}` : ""}`); tai(); }} />
       {/* #964: dòng lỗi máy chủ («chỉ còn N sao — trừ tối đa N sao») mất ngay khi Ba Mẹ sửa số / đổi Cộng-Trừ / đóng bảng */}
       <BangTruot mo={mo} dong={() => { setLoi(null); setMo(false); }} tieu={`Điều chỉnh sao của ${d.ten}`}>
-        <ChonMot ds={[{ gia: 1 as const, chu: "Cộng sao" }, { gia: -1 as const, chu: "Trừ sao" }]} gia={dau} doi={(v) => { setLoi(null); setDau(v); }} />
+        {/* #1103: gõ «-5» rồi theo lời chỉ chọn «Trừ sao» ⇒ bỏ dấu trừ, còn «5» */}
+        <ChonMot ds={[{ gia: 1 as const, chu: "Cộng sao" }, { gia: -1 as const, chu: "Trừ sao" }]} gia={dau} doi={(v) => { setLoi(null); setDau(v); if (v < 0 && so.trim().startsWith("-")) setSo(so.trim().slice(1)); }} />
         <View style={{ flexDirection: "row", gap: 10 }}>
-          <View style={{ width: 120 }}><ONhap nhan="Số sao" value={so} onChangeText={(t) => { setLoi(null); setSo(soCoDauGo(t).slice(0, 6)); }} keyboardType="number-pad" loi={loiSoTrongKhoang(so, 9999)} /></View>
+          <View style={{ width: 120 }}><ONhap nhan="Số sao" value={so} onChangeText={(t) => { setLoi(null); setSo(soCoDauGo(t).slice(0, 6)); }} keyboardType="number-pad" loi={loiSoO} /></View>
           <View style={{ flex: 1 }}><ONhap nhan="Lý do" value={lyDo} onChangeText={setLyDo} placeholder={dau > 0 ? "Thưởng sinh nhật" : "Nói dối"} maxLength={120} /></View>
         </View>
         {/* #996 / #1052: nút mờ vì thiếu Lý do hoặc số sao chưa hợp lệ (trống, 0, âm, lẻ, quá 9.999) ⇒ nói rõ, không để Ba Mẹ đoán */}
         {thieuDc ? <Chu kieu="dam" co={13.5} mau={M.canh}>{thieuDc}</Chu> : null}
         <Chu co={13} mau={M.chu3}>Mọi điều chỉnh tay được ghi lại trong ví và báo cáo.</Chu>
         <BaoLoi loi={loiLam} />
-        <Nut chu={`${dau > 0 ? "Cộng" : "Trừ"} ${so || 0} sao`} rong dangChay={dangChay} tat={!!thieuDc} bam={luu} />
+        {/* #1103: số chưa hợp lệ (trống, 0, âm, lẻ, quá trần) ⇒ nút không nhắc lại số sai («Cộng -5 sao») — chỉ «Cộng sao» / «Trừ sao», lỗi đã ở ô */}
+        <Nut chu={soHop ? `${dau > 0 ? "Cộng" : "Trừ"} ${soVN(soDc)} sao` : dau > 0 ? "Cộng sao" : "Trừ sao"} rong dangChay={dangChay} tat={!!thieuDc} bam={luu} />
       </BangTruot>
     </Man>
   );

@@ -107,13 +107,15 @@ export default function ChoDuyet() {
   if (!d) return <Man tieuLon="Chờ duyệt" lui={{ chu: "Hôm nay", ve: "/hom-nay" }}><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
 
   // Con đang chọn đã hết việc (chip biến mất) ⇒ về «Cả nhà», không kẹt ở màn trống (review PR #183)
-  const deYCon = (d.deY ?? []).filter((x) => x.con).map((x) => ({ child_id: x.con! }));
+  // #1103: dòng của máy dùng chung (không gắn Con, có cacCon) thuộc chip của từng Con dùng máy đó
+  const conCuaDong = (x: MucCanDeY) => x.con ? [x.con] : x.cacCon ?? [];
+  const deYCon = (d.deY ?? []).flatMap((x) => conCuaDong(x).map((c) => ({ child_id: c })));
   if (chon !== "ca" && ![...d.yeuCau, ...d.nhiemVu, ...(d.phieu ?? []), ...deYCon].some((x) => x.child_id === chon)) setChon("ca");
   const theo = <T extends { child_id: string | null }>(a: T[]) => (chon === "ca" ? a : a.filter((x) => x.child_id === chon));
   const yc = theo(d.yeuCau), nv = theo(d.nhiemVu), qua = theo(d.phieu ?? []), tuDong = theo(d.tuDong ?? []);
-  // «Cần để ý»: dòng máy chủ (mục cả nhà — không gắn Con — chỉ ở «Cả nhà») · máy chủ cũ ⇒ máy chưa bảo vệ đủ
+  // «Cần để ý»: dòng máy chủ (mục cả nhà — không gắn Con, không cacCon — chỉ ở «Cả nhà») · máy chủ cũ ⇒ máy chưa bảo vệ đủ
   const canDeY: { id: string; tieu: string; phu: string; den: string; luc?: string }[] = d.deY
-    ? d.deY.filter((x) => chon === "ca" || x.con === chon).map((x) => ({ id: x.id, tieu: x.tieu, phu: x.phu, den: x.den, luc: x.luc }))
+    ? d.deY.filter((x) => chon === "ca" || conCuaDong(x).includes(chon)).map((x) => ({ id: x.id, tieu: x.tieu, phu: x.phu, den: x.den, luc: x.luc }))
     : d.may.filter((m) => mayCanDeY(m) && (chon === "ca" || mayCuaCon(m, chon))).map((m) => ({ id: m.id, tieu: `${m.ten} chưa được bảo vệ đủ`,
       phu: `${m.baoVeCau ?? "Con có thể tự tắt AiiGrow"}${m.lanCuoi ? ` · báo về ${truoc(m.lanCuoi)}` : ""}`, den: `/may/${m.id}` }));
   const tong = yc.length + nv.length + qua.length + canDeY.length;

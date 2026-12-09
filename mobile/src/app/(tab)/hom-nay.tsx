@@ -34,7 +34,7 @@ import { mayCanDeY } from "@/lib/trang-thai-may";
 import { cauNo, saoTu, VienSao } from "@/lib/so-sao";
 import { DaiCon, OLomIcon } from "@/lib/ui-viec";
 import { icDung, nhanDung, type HomNayDung } from "@/lib/da-dung";
-import { type MucCanDeY } from "@/lib/s3";
+import { mucCuaCon, type MucCanDeY } from "@/lib/s3";
 import { tieuTheChinh } from "@/lib/tieu-the-chinh";
 import { BaoLoi, CanhGiua, ChoTai, Chu, DauSach, gioPhut, IconNet, M, Man, Nhan, Nut, Rob, The, useHoanTac, useLam, useTai, type TenIcon } from "@/lib/ui";
 import Svg, { Circle } from "react-native-svg";
@@ -175,13 +175,14 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
   for (const x of d.cb.filter((a) => cuaCon({ con: a.child_id }) && a.loai !== "quen_pin" && a.canSua !== false && a.chiBiet !== true).slice(0, 3))
     sau0.push({ id: `cb:${x.id}`, ic: "canh_bao", tieu: x.noi_dung, phu: gioPhut(x.created_at), nut: "Xem ›", den: `/canh-bao/${x.id}` });
   // #508: Con CÀI app mới trên máy (máy chủ gửi qua «Cần Ba Mẹ để ý» — app_moi) ⇒ Ba Mẹ chọn Trừ sao / Không trừ sao
-  for (const x of d.appMoi.length ? [] : d.cdy.filter((y) => y.loai === "app_moi" && (y.con === conId || !y.con))) sau0.push({ id: x.id, ic: "luoi", tieu: x.tieu, phu: x.phu, nut: "Chọn ›", den: x.den });
+  for (const x of d.appMoi.length ? [] : d.cdy.filter((y) => y.loai === "app_moi" && mucCuaCon(y, conId))) sau0.push({ id: x.id, ic: "luoi", tieu: x.tieu, phu: x.phu, nut: "Chọn ›", den: x.den });
   if (d.appMoi.length) sau0.push({ id: "app-moi", ic: "luoi", tieu: `${d.appMoi.length} app mới chờ Ba Mẹ xếp`, phu: d.appMoi.slice(0, 2).map((x) => x.ten ?? x.muc).join(", "),
     nut: "Xếp ›", den: "/app-web" });
   // #727: MỘT nguồn đếm — máy chủ (can-de-y › demCanDeY): thẻ vẽ từ CHÍNH các dòng đó, số tiêu đề = soTheoCon của máy chủ = số thẻ hiện ra (cũng là số trên chuông, chấm tab).
   // Máy chủ cũ không có can-de-y ⇒ dựng như trước từ các nguồn lẻ.
   // bài nộp không lên thẻ này (mục «vừa làm xong» bên dưới); quà chờ trao thì có (#1035 — máy chủ đếm cùng vào soTheoCon)
-  const hang = d.cdyOk ? d.cdy.filter((x) => x.loai !== "nop_bai" && cuaCon(x)) : null;
+  // #1103: mục của máy dùng chung chỉ lên Trang chủ các Con nối với máy đó (cacCon), không lên mọi Con
+  const hang = d.cdyOk ? d.cdy.filter((x) => x.loai !== "nop_bai" && mucCuaCon(x, conId)) : null;
   const IC_DONG: Record<string, TenIcon> = { quen_pin: "mo_khoa", canh_bao: "canh_bao", app_moi: "luoi", chua_bao_ve: "khoa", qua: "qua" };
   const muc: MucDeY[] = hang ? hang.filter((x) => x.loai === "mat_mang").map((x) => ({ id: x.id, ic: "wifi" as TenIcon, tieu: `${x.tieu.replace(/ của .*? mất mạng$/, " mất mạng")}`, phu: "Hết sao vẫn tự khoá · con cần mã",
     nut: "Lấy mã mở máy", den: x.den, maMay: x.may })) : muc0;
