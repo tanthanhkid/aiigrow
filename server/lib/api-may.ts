@@ -113,7 +113,8 @@ async function xuLyMay0(req: Request, p: string[]): Promise<Response> {
       return json(r);
     }
     // Ba Mẹ gỡ ngay tại máy (Cài đặt › Ứng dụng / Setup --uninstall): bộ gỡ báo về trước khi xoá token ⇒ máy rời gia đình như gỡ từ xa
-    if (d === "da-go" && req.method === "POST") return json(await daGoTaiMay(may));
+    // #1093: agent Android gỡ bằng mã Ba Mẹ lúc MẤT MẠNG (Ba Mẹ đã xác nhận «Gỡ máy» trên máy) ⇒ có mạng lại báo `{cach: "ma_ba_me"}` — chỉ là thông tin
+    if (d === "da-go" && req.method === "POST") return json(await daGoTaiMay(may, b.cach === "ma_ba_me" ? "ma_ba_me" : "tai_may"));
     // M4b mạng: trình cài một chạm lấy hồ sơ DNS gia đình của chính máy (mobileconfig / Private DNS / DoH Windows) để tự cài
     if (d === "ho-so-dns") return json(await hoSoDns(await thietBiChoMay(may)));
     // ho-so, chon-con / pin (agent cũ, không PIN), dang-nhap-be (PIN): lib/api-s3.ts › xuLyMayS3 ở trên

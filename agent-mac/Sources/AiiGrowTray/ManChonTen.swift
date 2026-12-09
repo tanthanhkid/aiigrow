@@ -1,5 +1,6 @@
 // Màn chọn tên + PIN theo bé (thiết kế con-cai-mac màn 10–16, L13): máy khoá → «Ai đang dùng máy?» → chạm tên → PIN 4 số (sai 5 lần chờ
-// 15 giây, «Quên PIN?») · «Ba Mẹ dùng máy» → «Ba Mẹ nhập mã» → «Ba Mẹ đang dùng máy · Khoá lại». Mọi lời gọi qua daemon (IPC), tray
+// 15 giây, «Quên PIN?») · «Ba Mẹ dùng máy» (khoá màn hình — Ba Mẹ vào tài khoản của mình) · «Ba Mẹ nhập mã» (từ màn khoá / app Con)
+// → «Đăng xuất» phiên Con (#1094 — không còn mở tạm / «Ba Mẹ đang dùng máy»). Mọi lời gọi qua daemon (IPC), tray
 // không giữ token, không thấy vân PIN.
 import AppKit
 import SwiftUI
@@ -40,6 +41,9 @@ final class ChonTenModel: ObservableObject {
     else if hoSo == nil { cau = ChonTenModel.chuaLayDuoc; cauLoi = true }
   }
 
+  /// #1094: màn «Ba Mẹ nhập mã» chỉ một nút.
+  static let nutDangXuat = "Đăng xuất"
+  static let cauDangXuat = "Mã đúng: kết thúc phiên của con, máy về màn chọn tên"
   static let chuaLayDuoc = "Chưa lấy được danh sách các bé. Con thử lại sau vài giây nhé."
   static let khongThayBe = "Không thấy tên này trên máy — chọn lại nhé."
   /// Dòng cuối màn chọn tên như agent-win (ManChonTenView.KhongThayTen / NhoBaMeThem); chạm ⇒ tải lại danh sách.
@@ -102,13 +106,14 @@ final class ChonTenModel: ObservableObject {
     }
   }
 
-  func baMeMo() async {
+  /// #1094 «Ba Mẹ nhập mã» ⇒ chỉ «Đăng xuất» phiên Con (daemon: có mạng `ba-me-dang-xuat`, mất mạng tự kiểm mã). Mã sai ⇒ giữ nguyên.
+  func baMeDangXuat() async {
     guard TrayLogic.maHopLe(ma), !dangGui else { return }
     dangGui = true; defer { dangGui = false }
     switch await goi(.baMeMo(ma: ma)) {
-    case .thongBao: cau = nil; ma = ""; xong()
+    case .thongBao: cau = nil; ma = ""; buoc = .chonTen; xong()
     case let .pin(_, _, _, chu), let .loi(_, chu): cau = chu; cauLoi = true; ma = ""
-    default: cau = "Chưa mở được."; cauLoi = true
+    default: cau = "Chưa đăng xuất được."; cauLoi = true
     }
   }
 }
@@ -180,7 +185,7 @@ struct ManChonTenView: View {
       case .pin: if c == "\u{8}" { m.pin.xoa() } else { m.bam(c) }
       case .baMeMa:
         if c == "\u{8}" { if !m.ma.isEmpty { m.ma.removeLast() } }
-        else if c == "\r" { Task { await m.baMeMo() } }
+        else if c == "\r" { Task { await m.baMeDangXuat() } }
         else if m.ma.count < 6, c.isASCII, c.isNumber { m.ma.append(c) }
       default: break
       }
@@ -228,7 +233,8 @@ struct ManChonTenView: View {
       .frame(width: 576)
       .clayThe(bo: 32)
       Spacer().frame(height: 90)
-      Button { m.cau = nil; m.buoc = .baMeMa } label: { VienNho(chu: "Ba Mẹ dùng máy", icon: "key") }.buttonStyle(.plain)
+      // #1094: Ba Mẹ dùng máy bằng tài khoản của mình (khoá màn hình ⇒ màn đăng nhập macOS) — mã Ba Mẹ không còn mở máy
+      Button { NhuongMay.khoaManHinh() } label: { VienNho(chu: "Ba Mẹ dùng máy", icon: "key") }.buttonStyle(.plain)
     }
   }
 
@@ -349,10 +355,10 @@ struct ManChonTenView: View {
       .modifier(Rung(lan: m.cauLoi ? 1 : 0))
       Text("Mã 6 số · đổi mỗi 5 phút · gõ bằng bàn phím").font(.clay(size: 12)).foregroundColor(ClayMau.chu3)
       if let c = m.cau { Text(c).font(.clay(size: 14, weight: .bold)).foregroundColor(m.cauLoi ? ClayMau.loi : ClayMau.ngocInk) }
-      Text("Ba Mẹ dùng thì không trừ sao của con").font(.clay(size: 13, weight: .semibold)).foregroundColor(ClayMau.ngocInk)
-        .padding(.horizontal, 18).padding(.vertical, 8).background(Capsule().fill(ClayMau.ngocSoft))
-      Button { Task { await m.baMeMo() } } label: {
-        HStack(spacing: 8) { HinhFluent(ten: "key", duPhong: "key.fill", co: 20); Text(m.dangGui ? "Đang kiểm…" : "Mở máy cho Ba Mẹ") }
+      Text(ChonTenModel.cauDangXuat).font(.clay(size: 13, weight: .semibold)).foregroundColor(ClayMau.ngocInk)
+        .multilineTextAlignment(.center).padding(.horizontal, 18).padding(.vertical, 8).background(Capsule().fill(ClayMau.ngocSoft))
+      Button { Task { await m.baMeDangXuat() } } label: {
+        HStack(spacing: 8) { HinhFluent(ten: "locked", duPhong: "lock.fill", co: 20); Text(m.dangGui ? "Đang kiểm…" : ChonTenModel.nutDangXuat) }
       }
       .buttonStyle(NutClayStyle(kieu: .ngoc)).disabled(m.dangGui || !TrayLogic.maHopLe(m.ma))
     }

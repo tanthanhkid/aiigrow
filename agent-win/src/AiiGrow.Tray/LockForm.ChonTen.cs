@@ -8,7 +8,7 @@ namespace AiiGrow.Tray;
 /// <summary>
 /// Màn khoá «Ai đang dùng máy?» theo thiết kế chốt 06/11 (docs/thiet-ke-chot/con-ngay-thuong 01–06; L13): một tài khoản Windows dùng chung,
 /// AiiGrow nhận từng bé bằng chọn tên + PIN 4 số. Cùng nền ngọc sâu, đồng hồ, chân trang như màn khoá thường; MỘT thẻ đất sét ở giữa:
-///   01 lưới tên các bé (chip «Máy đang khoá» trên, viên «Ba Mẹ dùng máy» dưới) · 02/03 PIN (4 chấm + bàn phím số, «Chưa đúng · còn N lần thử»)
+///   01 lưới tên các bé (chip «Máy đang khoá» trên; #1095 bỏ viên «Ba Mẹ dùng máy») · 02/03 PIN (4 chấm + bàn phím số, «Chưa đúng · còn N lần thử»)
 ///   · 04 «Sai 5 lần rồi» đếm 15 giây · 05 «Quên PIN rồi à?» (3 bước Ba Mẹ đặt lại + «Báo Ba Mẹ giúp con») · 06 «Ba Mẹ nhập mã» (6 ô, gõ bằng bàn phím).
 /// Mọi quyết định do dịch vụ / máy chủ (lệnh pipe ho-so, dang-nhap-be, quen-pin, ba-me-mo); chuyển bước theo lớp thuần <see cref="ManChonTenView"/>.
 /// </summary>
@@ -24,7 +24,7 @@ internal sealed partial class LockForm
     private Label? _demTamKhoa;
     private VongDem? _vong;
     private ChamPin? _cham;   // 4 chấm PIN của thẻ đang hiện — gõ / xoá một số chỉ vẽ lại chấm (#308)
-    private Control? _chipKhoa, _nutBaMe;
+    private Control? _chipKhoa;
 
     /// <summary>Bé đã vào / Ba Mẹ đã mở (dịch vụ trả trạng thái mới) — khay áp ngay, không chờ lượt hỏi 3 giây.</summary>
     public event Action<PipeResponse>? DaVao;
@@ -45,27 +45,18 @@ internal sealed partial class LockForm
             var thePin = (_chonTen || DangNhapMaTuManKhoa) && _ct.Buoc != BuocChonTen.ChonTen;
             if (luoi || thePin) VeChonTen();
         };
-        // chip «Máy đang khoá» (trên) + viên «Ba Mẹ dùng máy» (dưới) — chỉ ở bước lưới tên
+        // chip «Máy đang khoá» (trên) — chỉ ở bước lưới tên. #1095: bỏ viên «Ba Mẹ dùng máy» ở lưới tên — chưa ai vào thì mã Ba Mẹ (chỉ còn
+        // «Đăng xuất») không có gì để làm; Ba Mẹ dùng máy bằng tài khoản quản trị.
         var chip = new ChipClay(ManChonTenView.ChipKhoaMay(ManChonTenView.TenMayThat()), Clay.A(240, Clay.NenSang), Clay.NgocInk, Anh3D.Icon("laptop")) { Font = UI.F(14f, FontStyle.Bold), Visible = false };
         chip.Size = new Size(TextRenderer.MeasureText(chip.Text, chip.Font).Width + UI.Px(70), UI.Px(48));
         _chipKhoa = chip;
         Controls.Add(chip);
-        var bm = UI.Btn(ManChonTenView.NutBaMe, false, UI.Px(260), null);
-        bm.Image = Anh3D.Icon("nguoi");
-        bm.Font = UI.F(14f, FontStyle.Bold);
-        bm.Height = UI.Px(52) + VeNut.LeBong.Vertical;
-        bm.Width = TextRenderer.MeasureText(bm.Text, bm.Font).Width + UI.Px(90);
-        bm.Visible = false;
-        bm.Click += (_, _) => MoBaMeNhapMa(tuManKhoa: false);
-        _nutBaMe = bm;
-        Controls.Add(bm);
-        chip.BringToFront(); bm.BringToFront();
+        chip.BringToFront();
     }
 
     private void DatGocChonTen()
     {
         if (_chipKhoa != null) _chipKhoa.Location = new Point((ClientSize.Width - _chipKhoa.Width) / 2, UI.Px(70));
-        if (_nutBaMe != null) _nutBaMe.Location = new Point((ClientSize.Width - _nutBaMe.Width) / 2, ClientSize.Height - _nutBaMe.Height - UI.Px(96));
     }
 
     /// <summary>Áp trạng thái dịch vụ cho phần chọn tên. → true = màn đang vẽ phần chọn tên (Apply dừng ở đây).</summary>
@@ -88,10 +79,9 @@ internal sealed partial class LockForm
     private void HienGocChonTen(bool hien)
     {
         if (_chipKhoa != null) _chipKhoa.Visible = hien;
-        if (_nutBaMe != null) _nutBaMe.Visible = hien;
     }
 
-    /// <summary>«Ba Mẹ dùng máy» — từ lưới tên hoặc từ màn khoá thường (hết giờ, giờ ngủ, Ba Mẹ khoá).</summary>
+    /// <summary>«Ba Mẹ nhập mã» — từ màn khoá thường (Ba Mẹ khoá…) ⇒ #1095: mã đúng thì «Đăng xuất».</summary>
     private void MoBaMeNhapMa(bool tuManKhoa)
     {
         ManChonTenView.MoBaMe(_ct, tuManKhoa && !_chonTen);
@@ -216,7 +206,7 @@ internal sealed partial class LockForm
         if (_ct.DangGui || _ct.So.Length != ManChonTenView.SoChuSoMa) return;
         _ct.DangGui = true;
         VeChonTen();
-        var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.BaMeMo, Code = _ct.So });
+        var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.BaMeDangXuat, Code = _ct.So });
         if (IsDisposed) return;
         ManChonTenView.KetQuaMa(_ct, r.Ok, r.Status, r.ConLan, r.ChoGiay, r.Error ?? r.Message);
         if (r.Ok) _khoa = "";
@@ -288,7 +278,7 @@ internal sealed partial class LockForm
         if (_ct.Buoc == BuocChonTen.ChonTen && ClientSize.Height > 0)
         {
             // không vừa giữa đầu màn và nút «Ba Mẹ dùng máy» ⇒ dựng lại bản gọn (như màn khoá thường: cuộn sẽ lộ nền đen / đè nút)
-            var nutCao = _nutBaMe?.Height ?? UI.Px(64);
+            var nutCao = UI.Px(64);   // #1095: không còn nút «Ba Mẹ dùng máy» — giữ khoảng chừa đáy như cũ (bố cục lưới tên không đổi)
             var choToiDa = ClientSize.Height - nutCao - UI.Px(96) - UI.Px(8) - UI.Px(60);
             while (_khoi.Height > choToiDa && _mucChonTen < CacMucChonTen.Length - 1)
             {
@@ -577,8 +567,8 @@ internal sealed partial class LockForm
         var o = new OMa { Ma = _ct.So, Size = new Size(Q(6 * 64 + 5 * 12), Q(78)) };
         the.Controls.Add(Giua(o, w, 22));
         the.Controls.Add(ChuGiua(_ct.Loi ?? ManChonTenView.GhiMa, 11.25f, _ct.Loi != null, _ct.Loi != null ? Clay.Canh : UI.Muted, w, 12));
-        the.Controls.Add(Giua(VienGhi(ManChonTenView.KhongTru, "dong_ho_cat", false, _kPin), w, 12));
-        var mo = KhoiCon.Nut(_ct.DangGui ? "Đang mở…" : ManChonTenView.NutMo, true, w, "mo_khoa", Qd(64), Qf(16.5f));
+        the.Controls.Add(Giua(VienGhi(ManChonTenView.GhiDangXuat, "nguoi", false, _kPin), w, 12));
+        var mo = KhoiCon.Nut(_ct.DangGui ? ManChonTenView.DangDangXuat : ManChonTenView.NutDangXuat, true, w, "nguoi", Qd(64), Qf(16.5f));
         mo.Margin = new Padding(0, Q(16), 0, 0);
         mo.Enabled = _ct.So.Length == ManChonTenView.SoChuSoMa && !_ct.DangGui;
         mo.Click += (_, _) => _ = GuiMaAsync();

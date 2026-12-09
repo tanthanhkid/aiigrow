@@ -14,7 +14,7 @@ import vn.aiilab.aiigrow.maycon.logic.demGiay
 /**
  * Cổng PIN theo bé trên màn khoá (L13) — khớp `docs/thiet-ke-chot/con-dt-khac/05..11`:
  * 05 «Máy đang khoá · Ai đang dùng máy? Chạm vào tên của con nhé.» → 06/07 «Nhập PIN 4 số» (bàn phím to, 4 chấm) → 08 «Chưa đúng · còn N lần thử»
- * → 09 «Sai 5 lần rồi · 0:15 giây» → 10 «Quên PIN rồi à?» (Báo Ba Mẹ giúp con) · 11 «Ba Mẹ nhập mã» (Mở máy cho Ba Mẹ).
+ * → 09 «Sai 5 lần rồi · 0:15 giây» → 10 «Quên PIN rồi à?» (Báo Ba Mẹ giúp con) · 11 «Ba Mẹ nhập mã» (#1093: Xác nhận mã ⇒ Mở máy cho Ba Mẹ / Đăng xuất và gỡ máy).
  * Bé chưa có PIN ⇒ chạm tên vào thẳng. Máy riêng một bé ⇒ vào thẳng màn PIN. Dùng được trong activity và lớp phủ trợ năng (bàn phím tự vẽ).
  */
 class ManPin(val c: Context) {
@@ -32,7 +32,7 @@ class ManPin(val c: Context) {
     private var lanNap = 0L
 
     /** Rời cổng (máy đã mở) ⇒ về đầu cho lần khoá sau. */
-    fun dung() { if (buoc != Buoc.CHON_TEN || be != null) { buoc = Buoc.CHON_TEN; be = null; go = ""; loi = null; veLanCuoi = null } }
+    fun dung() { if (buoc != Buoc.CHON_TEN || be != null) { buoc = Buoc.CHON_TEN; be = null; go = ""; loi = null; veLanCuoi = null; luong.datLai() } }
 
     private fun dp(v: Int) = Diu.dp(c, v)
     private fun chu(s: String, co: Float = 16f, mau: Int = Diu.CHU, dac: Boolean = false, giua: Boolean = true) =
@@ -107,7 +107,7 @@ class ManPin(val c: Context) {
         }
         goc.addView(chu(if (mayRieng) "Nhập PIN để vào máy." else "Chưa ai vào thì máy chỉ mở màn này.", 14f, Diu.CHU3).apply { setPadding(0, dp(14), 0, 0) })
         if (!mayRieng && ds?.any { it.sao != null } == true) goc.addView(chu("Sao, danh sách đi theo bé đang dùng.", 14f, Diu.CHU3))
-        goc.addView(Diu.nut(c, "Ba Mẹ dùng máy", Diu.KieuNut.PHU) { buoc = Buoc.BA_ME; go = ""; loi = null; ve() })
+        goc.addView(Diu.nut(c, "Ba Mẹ dùng máy", Diu.KieuNut.PHU) { buoc = Buoc.BA_ME; go = ""; loi = null; luong.datLai(); ve() })
     }
 
     private fun chonBe(b: BeHoSo) {
@@ -139,7 +139,7 @@ class ManPin(val c: Context) {
         }, { if (go.isNotEmpty() && !dangGui) { go = go.dropLast(1); ve() } }))
         goc.addView(Diu.nut(c, "Quên PIN?", Diu.KieuNut.CHU) { buoc = Buoc.QUEN; loi = null; ve() }.apply { setTextColor(Diu.XANH_DAM) })
         // mọi máy (kể cả máy riêng một bé — màn chọn tên bị bỏ qua) đều có lối Ba Mẹ mở máy bằng mã
-        goc.addView(Diu.nut(c, "Ba Mẹ dùng máy", Diu.KieuNut.CHU) { buoc = Buoc.BA_ME; go = ""; loi = null; ve() })
+        goc.addView(Diu.nut(c, "Ba Mẹ dùng máy", Diu.KieuNut.CHU) { buoc = Buoc.BA_ME; go = ""; loi = null; luong.datLai(); ve() })
     }
 
     private fun vao(b: BeHoSo, pin: String?) {
@@ -203,24 +203,11 @@ class ManPin(val c: Context) {
         goc.addView(Diu.nut(c, "Chọn bé khác", Diu.KieuNut.CHU) { buoc = Buoc.CHON_TEN; be = null; baoQuen = null; ve() })
     }
 
-    // ---- 11 Ba Mẹ nhập mã
-    private fun veBaMe() {
+    // ---- 11 Ba Mẹ nhập mã (#1093: xác thực ⇒ «Mở máy cho Ba Mẹ» / «Đăng xuất và gỡ máy» — LuongBaMe.kt)
+    private val luong = LuongBaMe(c,
         // vào từ màn PIN (có bé đang chọn — gồm máy riêng) ⇒ về PIN; vào từ màn chọn tên ⇒ về chọn tên
-        goc.addView(nutLui { buoc = if (be != null) Buoc.PIN else Buoc.CHON_TEN; go = ""; loi = null; ve() })
-        goc.addView(chu("Ba Mẹ nhập mã", 26f, dac = true))
-        goc.addView(chu("Dùng khi cần mở máy gấp", 16f, Diu.CHU2))
-        goc.addView(chu("Mở app AiiGrow của Ba Mẹ → Mã mở máy", 15f, Diu.XANH_DAM, dac = true).apply {
-            background = Diu.khoi(c, Diu.XANH_NHAT, 16, null); setPadding(dp(12), dp(8), dp(12), dp(8)) })
-        val o = Diu.OMa(c); o.ve(go, loi != null && go.isEmpty()); goc.addView(o.goc)
-        goc.addView(chu(loi ?: "Mã 6 số · đổi mỗi 5 phút", 14f, if (loi != null) Diu.LOI_DAM else Diu.CHU3, dac = loi != null))
-        goc.addView(Diu.banPhim(c, { s -> if (!dangGui && go.length < 6) { go += s; loi = null; ve() } }, { if (go.isNotEmpty() && !dangGui) { go = go.dropLast(1); ve() } }))
-        goc.addView(Diu.nut(c, if (dangGui) "Đang kiểm mã…" else "Mở máy cho Ba Mẹ") {
-            if (go.length != 6 || dangGui) { loi = "Mã gồm đúng 6 chữ số."; ve(); return@nut }
-            val ma = go; dangGui = true; ve()
-            Thread {
-                val l = PinMay.baMeMo(c, ma)
-                h.post { dangGui = false; go = ""; loi = l; if (l == null) { buoc = Buoc.CHON_TEN; be = null }; veLanCuoi = null; ve() }
-            }.start()
-        }.apply { (layoutParams as LinearLayout.LayoutParams).bottomMargin = dp(8) })
-    }
+        onLui = { buoc = if (be != null) Buoc.PIN else Buoc.CHON_TEN; go = ""; loi = null; veLanCuoi = null; ve() },
+        onXong = { buoc = Buoc.CHON_TEN; be = null; veLanCuoi = null; ve() })
+
+    private fun veBaMe() { goc.addView(luong.goc); luong.ve() }
 }

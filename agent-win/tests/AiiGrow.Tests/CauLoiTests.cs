@@ -51,7 +51,7 @@ public class CauLoiTests
     [InlineData("Kamera nicht verfügbar")]
     [InlineData(null)]
     public void CauLoiMa_KhongHienCauKyThuat(string? loi)
-        => Assert.Equal("Chưa mở được. Thử lại nhé.", ManChonTenView.CauLoiMa(null, null, null, loi));
+        => Assert.Equal("Chưa đăng xuất được. Thử lại nhé.", ManChonTenView.CauLoiMa(null, null, null, loi));   // #1095: mã Ba Mẹ chỉ đăng xuất
 
     [Theory]
     [InlineData("Mã chưa đúng — xem lại trong app Ba Mẹ nhé.")]

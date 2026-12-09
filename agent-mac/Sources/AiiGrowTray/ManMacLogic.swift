@@ -281,7 +281,7 @@ public enum ManMac {
 
 /// 14/11 «Con định tắt/gỡ AiiGrow (Mac)» (docs/thiet-ke-chot/con-cai-mac 60 them-xe0zv9p7 — FR-01.05; bản Windows: agent-win ThoatView):
 /// menu «Thoát AiiGrow…» ⇒ cửa sổ «Cần mã của Ba Mẹ». Mở là báo Ba Mẹ (IPC `baoThoat` ⇒ sự kiện `con_muon_thoat`). Gõ đúng mã 6 số của Ba Mẹ
-/// (cùng mã «Ba Mẹ nhập mã», IPC `baMeMo`) ⇒ «Ba Mẹ đang dùng máy»: AiiGrow thôi giới hạn tới hạn của mã. Tray KHÔNG tự thoát / tự gỡ —
+/// (cùng mã «Ba Mẹ nhập mã», IPC `baMeMo`) ⇒ #1094: đăng xuất phiên Con, máy về màn chọn tên (không mở tạm). Tray KHÔNG tự thoát / tự gỡ —
 /// gỡ hẳn vẫn cần tài khoản quản trị của Ba Mẹ (go-cai.sh).
 public enum ThoatMac {
   public static let menu = "Thoát AiiGrow…"

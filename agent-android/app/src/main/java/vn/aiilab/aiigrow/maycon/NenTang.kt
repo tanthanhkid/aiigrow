@@ -9,11 +9,18 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.PersistableBundle
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import vn.aiilab.aiigrow.maycon.logic.GoMayCho
+import vn.aiilab.aiigrow.maycon.logic.boGoMayCho
 import java.util.concurrent.TimeUnit
 
 /** Khởi động: hẹn WorkManager 15 phút (dự phòng khi hệ điều hành dừng dịch vụ) + kiểm bản mới (CapNhatApp.kt). */
@@ -34,7 +41,8 @@ class UngDung : Application() {
 class ViecNhip(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
     override fun doWork(): Result {
         val k = Kho(applicationContext)
-        if (k.daGhep || k.tokenGoiCai != null) DichVuNhip.batDau(applicationContext)
+        if (k.daGhep || k.tokenGoiCai != null || k.lenhGo != null) DichVuNhip.batDau(applicationContext)
+        if (k.goMayCho != null) ViecBaoGo.hen(applicationContext, thay = false)   // #1093 dự phòng
         return Result.success()
     }
 }
@@ -43,7 +51,8 @@ class ViecNhip(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
 class KhoiDong : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val k = Kho(c)
-        if (k.daGhep || k.tokenGoiCai != null || QuanTri.laDeviceOwner(c)) DichVuNhip.batDau(c)
+        if (k.daGhep || k.tokenGoiCai != null || k.lenhGo != null || QuanTri.laDeviceOwner(c)) DichVuNhip.batDau(c)
+        if (k.goMayCho != null) ViecBaoGo.hen(c, thay = false)   // #1093: gỡ bằng mã lúc mất mạng chưa báo máy chủ (WorkManager vốn sống qua khởi động lại)
     }
 
     companion object {
@@ -80,5 +89,44 @@ class ManCaiDat : Activity() {
             else -> setResult(RESULT_CANCELED)
         }
         finish()
+    }
+}
+
+/**
+ * #1093: gỡ máy bằng mã Ba Mẹ lúc MẤT MẠNG ⇒ báo máy chủ `POST da-go {cach: ma_ba_me}` bằng token cũ (k.goMayCho) khi có mạng.
+ * WorkManager (ràng buộc có mạng, lưu qua khởi động lại) — dịch vụ đã tắt sau khi gỡ. Xong / máy chủ đã không còn máy (4xx) ⇒ bỏ token cũ;
+ * mạng / 5xx ⇒ thử lại (lùi dần).
+ */
+class ViecBaoGo(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
+    override fun doWork(): Result {
+        val k = Kho(applicationContext)
+        val g = GoMayCho.doc(k.goMayCho) ?: return Result.success()
+        // 2xx ⇒ xong; máy chủ đã không còn máy (401 / 4xx) ⇒ xong. Không tới được máy chủ (mất mạng / hết giờ — IOException) ⇒ thử lại mãi,
+        //     không tính lượt. Máy chủ lỗi (5xx / 408 / 429) ⇒ tính lượt; quá SO_LAN_TOI_DA ⇒ bỏ token cũ.
+        val xong = try { MayChu(g.mayChu, g.token).daGo("ma_ba_me"); true }
+            catch (e: MayChu.Loi) {
+                if (!boGoMayCho(e.http)) {
+                    val g2 = g.copy(loi = g.loi + 1)
+                    if (g2.loi < SO_LAN_TOI_DA) { if (GoMayCho.doc(k.goMayCho) == g) k.goMayCho = g2.json(); return Result.retry() }
+                    NhatKy.canh("AiiGrowGo", "báo gỡ máy bằng mã Ba Mẹ: máy chủ lỗi $SO_LAN_TOI_DA lần — bỏ")
+                    false
+                } else true
+            }
+            catch (_: Exception) { return Result.retry() }
+        if (GoMayCho.doc(k.goMayCho) == g) k.goMayCho = null
+        if (xong) NhatKy.tin("AiiGrowGo", "đã báo máy chủ lần gỡ máy bằng mã Ba Mẹ")
+        return Result.success()
+    }
+
+    companion object {
+        private const val TEN = "aiigrow-bao-go"
+        /** Số lần MÁY CHỦ trả lỗi (không tính mất mạng) trước khi bỏ token cũ. Lùi dần từ 1 phút (trần 5 giờ của WorkManager). */
+        const val SO_LAN_TOI_DA = 20
+        fun hen(ctx: Context, thay: Boolean = true) {
+            val r = OneTimeWorkRequestBuilder<ViecBaoGo>()
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES).build()
+            WorkManager.getInstance(ctx).enqueueUniqueWork(TEN, if (thay) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, r)
+        }
     }
 }

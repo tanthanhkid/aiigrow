@@ -15,20 +15,26 @@ final class MaOfflineTests: XCTestCase {
     XCTAssertFalse(MaOffline.kiem(nil, "957503", luc: t0)); XCTAssertFalse(MaOffline.kiem(biMat, "95750", luc: t0))
   }
 
-  func testMoMotLuotKhoaDoVaHan() {
+  func testDungMaMotLuotKhoaDoKhongMoMay() {
+    // #1094: mã Ba Mẹ lúc mất mạng chỉ để đăng xuất — đúng thì ghi đã dùng, KHÔNG mở máy theo số phút trong mã
     var st = MoTamOffline()
-    XCTAssertEqual(st.thuMo(biMat: nil, ma: "1", now: t0), .chuaCoBiMat)
-    XCTAssertEqual(st.thuMo(biMat: biMat, ma: "957503", now: t0), .daMo)
-    XCTAssertTrue(st.dangMo(t0.addingTimeInterval(59 * 60))); XCTAssertFalse(st.dangMo(t0.addingTimeInterval(61 * 60)))
-    XCTAssertFalse(st.dangMo(t0.addingTimeInterval(-3600)), "lùi đồng hồ không kéo dài được")
-    XCTAssertEqual(st.thuMo(biMat: biMat, ma: "957503", now: t0.addingTimeInterval(10)), .dangMo)
-    var ngan = MoTamOffline()
-    XCTAssertEqual(ngan.thuMo(biMat: biMat, ma: "957503", now: t0, phut: 5), .daMo)
-    XCTAssertEqual(ngan.thuMo(biMat: biMat, ma: "957503", now: t0.addingTimeInterval(400)), .daDung, "hết lượt mở thì mã cũ không mở lại được")
+    XCTAssertEqual(st.dungMa(biMat: nil, ma: "1", now: t0), .chuaCoBiMat)
+    XCTAssertEqual(st.dungMa(biMat: biMat, ma: "957503", now: t0), .daMo)
+    XCTAssertNil(st.moDen, "không mở tạm"); XCTAssertFalse(st.dangMo(t0.addingTimeInterval(60)))
+    XCTAssertEqual(st.dungMa(biMat: biMat, ma: "957503", now: t0.addingTimeInterval(10)), .daDung, "mỗi mã một lượt")
+    for p in [30, 15] {                                   // mọi biến thể 60 / 30 / 15 vẫn nhận
+      var v = MoTamOffline()
+      XCTAssertEqual(v.dungMa(biMat: biMat, ma: MaOffline.ma(biMat, phut: p, luc: t0), now: t0), .daMo)
+      XCTAssertNil(v.moDen)
+    }
     var dò = MoTamOffline()
-    for i in 0..<5 { XCTAssertEqual(dò.thuMo(biMat: biMat, ma: String(format: "%06d", i), now: t0), .sai) }
-    XCTAssertEqual(dò.thuMo(biMat: biMat, ma: "957503", now: t0.addingTimeInterval(1)), .choThuLai, "sai 5 lần ⇒ chờ, kể cả mã đúng")
-    XCTAssertEqual(dò.thuMo(biMat: biMat, ma: MaOffline.ma(biMat, luc: t0.addingTimeInterval(601)), now: t0.addingTimeInterval(601)), .daMo)
+    for i in 0..<5 { XCTAssertEqual(dò.dungMa(biMat: biMat, ma: String(format: "%06d", i), now: t0), .sai) }
+    XCTAssertEqual(dò.dungMa(biMat: biMat, ma: "957503", now: t0.addingTimeInterval(1)), .choThuLai, "sai 5 lần ⇒ chờ, kể cả mã đúng")
+    XCTAssertEqual(dò.dungMa(biMat: biMat, ma: MaOffline.ma(biMat, luc: t0.addingTimeInterval(601)), now: t0.addingTimeInterval(601)), .daMo)
+    // lượt mở tạm của bản cũ còn lưu: tự hết hạn, lùi đồng hồ không kéo dài được
+    var cu = MoTamOffline(); cu.moTu = t0; cu.moDen = t0.addingTimeInterval(3600)
+    XCTAssertTrue(cu.dangMo(t0.addingTimeInterval(59 * 60))); XCTAssertFalse(cu.dangMo(t0.addingTimeInterval(61 * 60)))
+    XCTAssertFalse(cu.dangMo(t0.addingTimeInterval(-3600)))
     XCTAssertTrue(MoTamOffline.moDuocKhoa("het_gio")); XCTAssertFalse(MoTamOffline.moDuocKhoa(nil))
     let hl = PolicyHieuLuc(khoa: true, lyDoKhoa: "khoa", conPhut: nil, moDen: nil, chiAppHoc: true)
     let mo = MoTamOffline.apDung(hl, dangMo: true)
@@ -60,7 +66,8 @@ final class MaOfflineTests: XCTestCase {
     return (b, kho)
   }
 
-  func testMaOfflineGoKhoaRoiHetKhiCoMang() async throws {
+  func testMaOfflineKhongConMoTam() async throws {
+    // #1094: màn khoá mất mạng không còn ô «Mở bằng mã» — mã (kể cả qua lệnh cũ maOffline) chỉ đăng xuất phiên Con, máy vẫn khoá
     let thuMuc = NSTemporaryDirectory() + "aiigrow-mo-\(UUID().uuidString)"
     try FileManager.default.createDirectory(atPath: thuMuc, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(atPath: thuMuc) }
@@ -68,27 +75,24 @@ final class MaOfflineTests: XCTestCase {
     dh.thuc = t0
     let pj = #"{"mode":"khoa","locked":true,"lockReason":"khoa","maOfflineBiMat":"bi-mat-thu_ABC"}"#
     let (b, kho) = try dung(fake, dh, thuMuc, policy: pj)
-    guard case .loi(let maOn, _) = await b.xuLyIPC(.maOffline(ma: "957503"), uidGoi: 501) else { return XCTFail() }
-    XCTAssertEqual(maOn, "dang_co_mang", "có mạng ⇒ không nhận mã")
     HttpMock.dat { _, _ in nil }                     // mất mạng
     await b.vongDongBo()
     guard case .trangThai(let t1) = await b.xuLyIPC(.trangThai, uidGoi: 501) else { return XCTFail() }
-    XCTAssertEqual(t1.cheDo, .khoa); XCTAssertEqual(t1.nhapMaOffline, true); XCTAssertNotNil(t1.demNguocGiay)
-    let ap = await b.vongAp(); XCTAssertEqual(ap.demNguocGiay, 300, "chờ mã: nới đếm ngược 5 phút"); XCTAssertTrue(fake.daDongPhien.isEmpty)
-    let sai = await b.xuLyIPC(.maOffline(ma: "000000"), uidGoi: 501)
-    guard case .loi = sai else { return XCTFail() }
+    XCTAssertEqual(t1.cheDo, .khoa); XCTAssertNotEqual(t1.nhapMaOffline, true); XCTAssertNotNil(t1.demNguocGiay)
+    let ap = await b.vongAp(); XCTAssertNotEqual(ap.demNguocGiay, 300, "không nới đếm ngược để chờ mã")
     if case .duoc = QuyenIPC.kiem(.maOffline(ma: "1"), uidGoi: 502, uidCon: 501, daGhep: true, laAdmin: { _ in true }) { XCTFail("chỉ uid Con") }
+    // ghi đĩa lỗi (thư mục chỉ đọc): mã đúng KHÔNG đăng xuất và chưa tính là đã dùng — gõ lại được khi lưu được
+    chmod(thuMuc, 0o500)
+    let loiLuu = await b.xuLyIPC(.maOffline(ma: "957503"), uidGoi: 501)
+    chmod(thuMuc, 0o700)
+    guard case .loi(let maLoi, _) = loiLuu else { return XCTFail("\(loiLuu)") }
+    XCTAssertEqual(maLoi, "luu_loi")
     let dung = await b.xuLyIPC(.maOffline(ma: "957503"), uidGoi: 501)
-    guard case .thongBao = dung else { return XCTFail("\(dung)") }
-    XCTAssertEqual(kho.doc()?.moTamOffline?.saiLuc.count, 0, "lưu đĩa")
+    XCTAssertEqual(dung, .thongBao(chu: BoMay.cauDaDangXuat), "gõ lại đúng mã sau lần lưu lỗi vẫn nhận")
+    XCTAssertNil(kho.doc()?.moTamOffline?.moDen, "không mở tạm")
+    XCTAssertEqual(kho.doc()?.moTamOffline?.maCuoi, "957503", "mã đã dùng lưu đĩa")
     guard case .trangThai(let t2) = await b.xuLyIPC(.trangThai, uidGoi: 501) else { return XCTFail() }
-    XCTAssertNotEqual(t2.cheDo, .khoa); XCTAssertNotNil(t2.moOfflineDen); XCTAssertNotEqual(t2.nhapMaOffline, true)
-    // có mạng lại ⇒ đồng bộ được ⇒ hết lượt mở
-    HttpMock.dat { path, _ in path == "api/device/dong-bo" ? HttpMock.TraLoi(ma: 200, than: Data(#"{"windows":\#(pj),"nextCheckSec":30}"#.utf8)) : HttpMock.json(404, [:]) }
-    dh.tien(120)
-    await b.vongDongBo()
-    guard case .trangThai(let t3) = await b.xuLyIPC(.trangThai, uidGoi: 501) else { return XCTFail() }
-    XCTAssertEqual(t3.cheDo, .khoa); XCTAssertNil(t3.moOfflineDen)
+    XCTAssertEqual(t2.cheDo, .khoa); XCTAssertNil(t2.moOfflineDen)
   }
 
   func testHomNayTheoAppChiHomNayVaNhieuTruoc() async throws {

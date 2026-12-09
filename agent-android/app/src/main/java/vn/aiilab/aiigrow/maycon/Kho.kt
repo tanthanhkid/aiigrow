@@ -73,6 +73,10 @@ class Kho(ctx: Context) {
     /** Mã mở offline: bí mật máy chủ gửi trong nhịp (nhớ để kiểm mã khi mất mạng) + trạng thái mở tạm (logic/MaOffline.kt, JSON). */
     var maOfflineBiMat: String? get() = p.getString("maOfflineBiMat", null); set(v) = p.edit().putString("maOfflineBiMat", v).apply()
     var moTamOffline: String? get() = p.getString("moTamOffline", null); set(v) = p.edit().putString("moTamOffline", v).apply()
+    /** #1093: gỡ máy bằng mã Ba Mẹ lúc mất mạng — token cũ chờ báo `da-go` (logic/MaBaMe.kt › GoMayCho, JSON). */
+    var goMayCho: String? get() = p.getString("goMayCho", null); set(v) { p.edit().putString("goMayCho", v).commit() }
+    /** #1093: lệnh «Gỡ máy» bằng mã Ba Mẹ chưa làm xong (logic/MaBaMe.kt › LenhGo) — ghi đồng bộ (commit) trước khi giao dịch vụ. */
+    var lenhGo: String? get() = p.getString("lenhGo", null); set(v) { p.edit().putString("lenhGo", v).commit() }
     /** App Con (HocVien.kt): tổng quan hoc-vien/tong-quan gần nhất (JSON), mốc + id tin đã thấy, lời xin đang theo dõi, phiên điểm máy này mở. */
     var hvTongQuan: String? get() = p.getString("hvTongQuan", null); set(v) = p.edit().putString("hvTongQuan", v).apply()
     var tinBay: String? get() = p.getString("tinBay", null); set(v) = p.edit().putString("tinBay", v).apply()
@@ -97,6 +101,10 @@ class Kho(ctx: Context) {
     var lanHoSo: Long get() = p.getLong("lanHoSo", 0); set(v) = p.edit().putLong("lanHoSo", v).apply()
     var nguoiDung: String? get() = p.getString("nguoiDung", null); set(v) = p.edit().putString("nguoiDung", v).apply()
     var baMeDen: Long get() = p.getLong("baMeDen", 0); set(v) = p.edit().putLong("baMeDen", v).apply()
+    /** #1093: phiên Ba Mẹ hiện tại là «Đến khi kết thúc» (Ba Mẹ chọn lúc mở — có mạng hay mất mạng) ⇒ không hiện «tới HH:mm». */
+    var baMeVoHan: Boolean get() = p.getBoolean("baMeVoHan", false); set(v) = p.edit().putBoolean("baMeVoHan", v).apply()
+    /** #1093: lúc mở phiên Ba Mẹ TẠI MÁY (mất mạng) máy đang «Khoá ngay» — có mạng lại không coi khoá cũ là lần bấm mới (logic/MaBaMe.kt › giuBaMeCucBo). */
+    var baMeKhoaLucMo: Boolean get() = p.getBoolean("baMeKhoaLucMo", false); set(v) = p.edit().putBoolean("baMeKhoaLucMo", v).apply()
     var demPin: String? get() = p.getString("demPin", null); set(v) = p.edit().putString("demPin", v).apply()
     var viecCho: String? get() = p.getString("viecCho", null); set(v) = p.edit().putString("viecCho", v).apply()
     /** 15/11: sổ phút theo bé (logic/SoPhutBe.kt) — gửi `dong-bo {usage[].con, phutBoiMa}` để máy chủ trừ sao. */
@@ -136,7 +144,12 @@ class Kho(ctx: Context) {
     val cheDoThu: Boolean get() = BuildConfig.CHO_PHEP_THU && tepThu.exists()
     val tepYeuCauThu: File get() = File(filesDir, "thu-yeu-cau.jsonl")
 
-    fun xoaHet() { p.edit().clear().apply() }
+    /** Xoá hết — TRỪ lệnh gỡ bằng mã Ba Mẹ còn dở và việc báo bù gỡ máy (#1093: gỡ xong mới xoá lệnh; token cũ phải sống tới khi báo được).
+     *  clear + put lại trong CÙNG một lần ghi đồng bộ. */
+    fun xoaHet() {
+        val lg = lenhGo; val gm = goMayCho
+        p.edit().clear().apply { lg?.let { putString("lenhGo", it) }; gm?.let { putString("goMayCho", it) } }.commit()
+    }
 }
 
 /** Trạng thái hiển thị (dịch vụ → giao diện). */

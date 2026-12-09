@@ -9,7 +9,7 @@ namespace AiiGrow.Tray;
 /// Luồng (#258): app mới cài ⇒ tự gửi lời xin Ba Mẹ thêm vào danh sách (L4) → «Đã gửi Ba Mẹ duyệt» → chờ → «Ba Mẹ đã thêm · Nhóm «Tính phút» / «Không tính phút»»,
 /// «Ba Mẹ cho mở N phút» (mở tạm) hoặc «Ba Mẹ chưa thêm · Xin lại». App «Tính phút» bị đóng vì hết sao ⇒ «Hết sao rồi» (<see cref="HetSao"/>).
 /// App Ba Mẹ đã chặn ⇒ «… chưa được mở» + chỉ nút «Xin Ba Mẹ mở …» và «Về Hôm nay». KHÔNG dùng sao / điểm để mở app.
-/// Mất mạng ⇒ vẫn chặn; lời xin lưu lại, có mạng tự gửi; Ba Mẹ ở cạnh đọc mã 6 số.
+/// Mất mạng ⇒ vẫn chặn; lời xin lưu lại, có mạng tự gửi (#1095: không còn mở tạm bằng mã của Ba Mẹ).
 /// Nút chỉ GỬI lên máy chủ (qua dịch vụ); mọi quyết định do máy chủ. Chữ lấy từ lớp thuần <see cref="ManChanView"/>.
 /// </summary>
 internal sealed class BlockedForm : Form, IHopApp
@@ -336,11 +336,7 @@ internal sealed class BlockedForm : Form, IHopApp
                     _flow.Controls.Add(xin);
                     _flow.Controls.Add(UI.Text(ManChanView.CoMangLaGui, 9.75f, false, UI.Muted, _w));
                 }
-                // Ba Mẹ ở cạnh: đọc mã 6 số (mã mở offline — dịch vụ tự kiểm, mở cả máy có hạn)
-                // #307 them-wt782i6x: ô mã + «Mở app» cạnh nhau; «‹ Về Hôm nay» là nút phụ rộng hết hộp
-                var code = new OfflineCodePanel(_w, nhan: ManChanView.BaMeOCanh, nut: ManChanView.MoApp, ngang: true);
-                code.Unlocked += DongHan;
-                _flow.Controls.Add(code);
+                // #1095: bỏ ô mã «Mở app» (mở tạm bằng mã của Ba Mẹ) — mã Ba Mẹ chỉ còn «Đăng xuất» (màn khoá / «Ba Mẹ nhập mã»)
                 var ve = KhoiCon.Nut("‹ " + ManChanView.VeHomNay, false, _w);
                 ve.Margin = new Padding(0, UI.Px(12), 0, 0);
                 ve.Click += (_, _) => { VeHomNay?.Invoke(); DongHan(); };

@@ -177,12 +177,10 @@ public static class ManChanView
 
     public const string NhanBaMe = "Nhắn Ba Mẹ";
 
-    // Mất mạng (con-mat-mang 12, 14): vẫn chặn; lời xin lưu lại, có mạng tự gửi; Ba Mẹ ở cạnh thì đọc mã 6 số.
+    // Mất mạng (con-mat-mang 12, 14): vẫn chặn; lời xin lưu lại, có mạng tự gửi (#1095: bỏ ô mã «Mở app»).
     public static string MatMangTieu(string ten) => ten + " chưa có trong danh sách";
     public const string MatMangPhu = "Mất mạng vẫn dùng danh sách cũ nhé.";
     public const string CoMangLaGui = "Có mạng là gửi Ba Mẹ ngay.";
-    public const string BaMeOCanh = "Ba Mẹ ở cạnh? Nhờ đọc mã 6 số";
-    public const string MoApp = "Mở app";
     public const string DaLuuTieu = "Đã lưu lời xin của con";
     public const string DaLuuPhu = "Có mạng là AiiGrow gửi Ba Mẹ ngay.";
     public static string ChoCoMang(int n) => $"Chờ có mạng ({Math.Max(1, n)})";
@@ -243,7 +241,7 @@ public static class ManKhoaView
         }
         // #307 cmt-khoa-ba-me-khoa: Ba Mẹ «Khoá ngay» ⇒ «Nhắn Ba Mẹ» là nút chính; lý do cũ (ngu / het_gio) giữ liên kết chữ
         nut.Add(new NutKhoa(NhanBaMe, "Nhắn Ba Mẹ", "tin", lyDo == LockReasons.Khoa));
-        nut.Add(new NutKhoa(BaMeDungMay, "Ba Mẹ dùng máy", "khoa"));
+        nut.Add(new NutKhoa(BaMeDungMay, NutBaMeNhapMa, "khoa"));   // #1095: mã Ba Mẹ ⇒ «Đăng xuất»
         // #978: biết hạn ⇒ «Khoá tới …» là dòng phụ đầu, dưới là «Ba Mẹ khoá lúc …» (không có thì «Mở lại là máy báo con ngay»)
         if (khoaToi != null)
             return new ManKhoa("cho", "Ba Mẹ đang khoá máy", khoaToi, khoaLuc ?? "Mở lại là máy báo con ngay", false, null, nut, false);
@@ -258,8 +256,11 @@ public static class ManKhoaView
     public const string MatMangDau = "Mất mạng, luật vẫn vậy nhé!";
     public static string MatMangChip(DateTimeOffset luc) => $"● Mất mạng · {luc:HH:mm}";
     public const string BaMeOCanh = "Ba Mẹ ở cạnh con?";
-    public const string DocMa = "Nhờ Ba Mẹ đọc mã 6 số trong app AiiGrow.";
-    public const string MoBangMa = "Mở máy bằng mã của Ba Mẹ";
+    public const string DocMa = "Ba Mẹ nhập mã 6 số trong app AiiGrow để đăng xuất.";
+    /// <summary>#1095: nút của ô mã lúc mất mạng — mã đúng ⇒ phiên Con kết thúc, máy về màn chọn tên (không mở tạm).</summary>
+    public const string NutDangXuat = "Đăng xuất";
+    /// <summary>#1095: nút mở «Ba Mẹ nhập mã» (màn khoá, app của Con) — trước là «Ba Mẹ dùng máy» / «Ba Mẹ mở máy».</summary>
+    public const string NutBaMeNhapMa = "Ba Mẹ nhập mã";
     public const string WinL = "Ba Mẹ cần dùng máy? Bấm Win + L";
     public const string MaSai = "Mã chưa đúng. Nhờ Ba Mẹ đọc lại nhé.";
     public const string VeManKhoa = "Về màn khoá";

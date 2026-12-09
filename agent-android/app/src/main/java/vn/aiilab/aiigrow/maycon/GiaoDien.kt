@@ -13,7 +13,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import vn.aiilab.aiigrow.maycon.logic.Cong
-import vn.aiilab.aiigrow.maycon.logic.KetQuaMoOffline
 import vn.aiilab.aiigrow.maycon.logic.KetQuaXinApp
 import vn.aiilab.aiigrow.maycon.logic.LoaiKetQuaXin
 import vn.aiilab.aiigrow.maycon.logic.tenTuGoi
@@ -126,12 +125,11 @@ object GiaoDien {
 
     /**
      * Màn khoá / màn chặn dùng chung cho ManKhoa (activity) và TroNang (lớp phủ trợ năng) — khớp `con-dt-gio/09-cdt-android-khoa`
-     * («Ba Mẹ đang khoá máy · 30:00 · Mở lại lúc 20:10 · Xin Ba Mẹ mở máy · Mất mạng? Nhập mã của Ba Mẹ · Ba Mẹ mở máy»), ô mã offline
-     * theo `con-dt-chan/04..07` (6 ô + bàn phím to, «Mã chưa đúng», «Mã hết hạn rồi», «Máy mở rồi!»). Máy ở cổng PIN (chọn tên) ⇒ hiện ManPin.
+     * («Ba Mẹ đang khoá máy · 30:00 · Mở lại lúc 20:10 · Xin Ba Mẹ mở máy · Ba Mẹ nhập mã»); #1093 «Ba Mẹ nhập mã» ⇒ LuongBaMe
+     * (Xác nhận mã ⇒ Mở máy cho Ba Mẹ / Đăng xuất và gỡ máy — bỏ «mở tạm bằng mã» của Con). Máy ở cổng PIN (chọn tên) ⇒ hiện ManPin.
      * Giờ ngủ ⇒ nền tối dịu. Bàn phím tự vẽ ⇒ lớp phủ trợ năng không cần bàn phím hệ thống.
      */
-    class ManKhoaView(val c: Context, val onXin: () -> Unit, val onVe: (() -> Unit)?, val onMa: ((String) -> Triple<KetQuaMoOffline, Long?, String>)? = null,
-                      /** true = Activity (có bàn phím) ⇒ ô gõ lời nhắn; false = lớp phủ trợ năng (không có IME) ⇒ chọn lý do có sẵn. */
+    class ManKhoaView(val c: Context, val onXin: () -> Unit, val onVe: (() -> Unit)?,                       /** true = Activity (có bàn phím) ⇒ ô gõ lời nhắn; false = lớp phủ trợ năng (không có IME) ⇒ chọn lý do có sẵn. */
                       val choGoLyDo: Boolean = false) {
         private val h = Handler(Looper.getMainLooper())
         private var goiDuyet: String? = null
@@ -255,30 +253,14 @@ object GiaoDien {
         private var htCuoi: HienThi? = null
         /** 15/11 «Hết sao rồi» (them-n4iivj6d, cdt-het-phien): lối «Làm nhiệm vụ kiếm sao» cạnh «Xin Ba Mẹ cho vay sao». */
         private val nutNhiemVu = Diu.nut(c, "Làm nhiệm vụ kiếm sao") { ManTre.mo(c, "nhiem-vu") }.apply { visibility = View.GONE }
-        private val linkMa = Diu.nut(c, "Mất mạng? Nhập mã của Ba Mẹ", Diu.KieuNut.CHU) { moNhapMa(false) }
-        private val linkBaMe = Diu.nut(c, "Ba Mẹ mở máy", Diu.KieuNut.CHU) { moNhapMa(true) }
+        // #1093: bỏ «Mất mạng? Nhập mã của Ba Mẹ» / «Mở tạm bằng mã» (mở tạm 15/30/60 cho Con) — mã Ba Mẹ chỉ còn luồng LuongBaMe
+        private val linkBaMe = Diu.nut(c, "Ba Mẹ nhập mã", Diu.KieuNut.CHU) { moNhapMa() }
         val nutVe = onVe?.let { f -> Diu.nut(c, "Về màn hình chính", Diu.KieuNut.PHU) { f() } }
         val ghi = Diu.chu(c, "Vẫn gọi được Ba Mẹ · Máy do Ba Mẹ quản lý bằng AiiGrow", 13f, Diu.CHU3).apply { gravity = Gravity.CENTER; setPadding(0, dp(c, 16), 0, 0) }
 
-        // ---- nhập mã (mất mạng: mã mở máy của Con; «Ba Mẹ mở máy»: chế độ Ba Mẹ dùng máy)
-        private var maBaMe = false
-        private var maGo = ""
-        private var dangGui = false
-        /** Vừa mở bằng mã offline ⇒ giữ thẻ «Máy mở rồi!» thay vì ẩn khi ô mã hết cần. */
-        private var daMoBangMa = false
-        private val oMa = Diu.OMa(c)
-        private val tieuMa = Diu.chu(c, "", 20f, CHU, true).apply { gravity = Gravity.CENTER }
-        private val phuMa = Diu.chu(c, "", 15f, Diu.CHU2).apply { gravity = Gravity.CENTER; setPadding(0, dp(c, 4), 0, 0) }
-        private val baoMa = Diu.chu(c, "", 15f, Diu.LOI_DAM, true).apply { gravity = Gravity.CENTER; setPadding(0, dp(c, 8), 0, 0); visibility = View.GONE }
-        private val nutMo = Diu.nut(c, "Mở tạm bằng mã") { guiMa() }
-        private val theMa = Diu.the(c).apply {
-            gravity = Gravity.CENTER_HORIZONTAL; visibility = View.GONE
-            addView(tieuMa); addView(phuMa); addView(oMa.goc)
-            addView(baoMa)
-            addView(Diu.banPhim(c, { s -> if (maGo.length < 6 && !dangGui) { maGo += s; veMa(false) } }, { if (maGo.isNotEmpty()) { maGo = maGo.dropLast(1); veMa(false) } }))
-            addView(nutMo)
-            addView(Diu.nut(c, "Đóng", Diu.KieuNut.CHU) { visibility = View.GONE; maGo = "" })
-        }
+        // ---- «Ba Mẹ nhập mã» (#1093): xác thực ⇒ «Mở máy cho Ba Mẹ» / «Đăng xuất và gỡ máy» — có mạng hay mất mạng (LuongBaMe tự chọn)
+        private val luongBaMe: LuongBaMe = LuongBaMe(c, onLui = { theMa.visibility = View.GONE }, onXong = { theMa.visibility = View.GONE })
+        private val theMa: LinearLayout = Diu.the(c).apply { gravity = Gravity.CENTER_HORIZONTAL; visibility = View.GONE; addView(luongBaMe.goc) }
 
         /** Cổng PIN (chọn tên → PIN …) — ManPin.kt. */
         val pin = ManPin(c)
@@ -287,53 +269,15 @@ object GiaoDien {
             phanKhoa.addView(vien); phanKhoa.addView(tieuDe); phanKhoa.addView(khoaToi); phanKhoa.addView(cau)
             theDem.addView(dem); theDem.addView(moLai); theDem.addView(goiY)
             phanKhoa.addView(theDem); phanKhoa.addView(nutNhiemVu); phanKhoa.addView(oLyDo); phanKhoa.addView(hangLyDo); phanKhoa.addView(nutXin); nutVe?.let(phanKhoa::addView)
-            phanKhoa.addView(linkMa); phanKhoa.addView(linkBaMe); phanKhoa.addView(theMa); phanKhoa.addView(ghi)
+            phanKhoa.addView(linkBaMe); phanKhoa.addView(theMa); phanKhoa.addView(ghi)
             cot.addView(phanKhoa); cot.addView(pin.goc)
             pin.goc.visibility = View.GONE
-            oMa.ve("")
         }
 
-        private fun moNhapMa(baMe: Boolean) {
-            maBaMe = baMe; maGo = ""; daMoBangMa = false; baoMa.visibility = View.GONE
-            tieuMa.text = if (baMe) "Ba Mẹ nhập mã" else "Mất mạng"
-            phuMa.text = if (baMe) "Mở app AiiGrow của Ba Mẹ → Mã mở máy" else "Ba Mẹ ở cạnh con? Nhờ Ba Mẹ đọc mã 6 số trong AiiGrow."
-            nutMo.text = if (baMe) "Mở máy cho Ba Mẹ" else "Mở tạm bằng mã"
-            theMa.visibility = View.VISIBLE; veMa(false)
+        private fun moNhapMa() {
+            luongBaMe.datLai(); luongBaMe.ve()
+            theMa.visibility = View.VISIBLE
             goc.post { goc.smoothScrollTo(0, theMa.top + phanKhoa.top) }
-        }
-
-        private fun veMa(sai: Boolean) = oMa.ve(maGo, sai)
-
-        private fun guiMa() {
-            if (maGo.length != 6 || dangGui) { baoMa.text = "Mã gồm đúng 6 chữ số."; baoMa.visibility = View.VISIBLE; return }
-            val ma = maGo
-            if (!maBaMe) {
-                val f = onMa ?: return
-                val (kq, _, s) = f(ma)
-                val dung = kq == KetQuaMoOffline.DA_MO || kq == KetQuaMoOffline.DANG_MO
-                daMoBangMa = dung
-                baoMa.text = if (dung) "Máy mở rồi! $s" else s
-                baoMa.setTextColor(if (dung) Diu.OK else Diu.LOI_DAM); baoMa.visibility = View.VISIBLE
-                maGo = ""; veMa(!dung)
-                return
-            }
-            dangGui = true; baoMa.text = "Đang kiểm mã…"; baoMa.setTextColor(Diu.CHU2); baoMa.visibility = View.VISIBLE
-            Thread {
-                val loi = PinMay.baMeMo(c, ma)
-                h.post {
-                    dangGui = false; maGo = ""
-                    baoMa.text = loi ?: "Đã mở máy cho Ba Mẹ."
-                    baoMa.setTextColor(if (loi == null) Diu.OK else Diu.LOI_DAM); veMa(loi != null)
-                    if (loi == null) theMa.visibility = View.GONE
-                }
-            }.start()
-        }
-
-        /** Hiện / ẩn đường nhập mã mất mạng (gọi mỗi lần vẽ lại). */
-        fun hienMa(hien: Boolean) {
-            val v = if (hien && onMa != null) View.VISIBLE else View.GONE
-            if (linkMa.visibility != v) linkMa.visibility = v
-            if (!hien && !maBaMe && theMa.visibility == View.VISIBLE && !daMoBangMa) theMa.visibility = View.GONE
         }
 
         private var demToi = false
@@ -347,7 +291,7 @@ object GiaoDien {
             vien.background = Diu.tron(if (toi) Diu.DEM_THE else XANH_NHAT)
             ghi.setTextColor(if (toi) Diu.DEM_CHU2 else Diu.CHU3)
             goiY.setTextColor(if (toi) Diu.DEM_CHU else Diu.XANH_DAM)
-            linkMa.setTextColor(if (toi) Diu.DEM_CHU else Diu.CHU2); linkBaMe.setTextColor(if (toi) Diu.DEM_CHU else Diu.CHU2)
+            linkBaMe.setTextColor(if (toi) Diu.DEM_CHU else Diu.CHU2)
         }
 
         fun ve(ht: HienThi, goiChan: String? = null) {
@@ -376,8 +320,9 @@ object GiaoDien {
             // máy chủ cũ (chưa có sổ sao) và không phải app ngoài danh sách: không còn gì để xin (đã gỡ xin thêm giờ / ngoại lệ) ⇒ ẩn nút; còn «Ba Mẹ mở máy» / mã offline
             nutXin.visibility = if (duyet || ht.coSao) View.VISIBLE else View.GONE
             nutNhiemVu.visibility = if (hetSao) View.VISIBLE else View.GONE
-            // «Ba Mẹ mở máy» chỉ khi máy chủ có PIN theo bé (cổng ≠ MO) và đang khoá thật
-            linkBaMe.visibility = if (!chanApp && ht.cong != Cong.MO.name) View.VISIBLE else View.GONE
+            // «Ba Mẹ nhập mã» khi máy đang khoá thật (có mạng hay mất mạng — #1093 thay luôn lối mã offline cũ của Con)
+            linkBaMe.visibility = if (!chanApp) View.VISIBLE else View.GONE
+            if (chanApp && theMa.visibility == View.VISIBLE) theMa.visibility = View.GONE
             datToi(!chanApp && ht.trangThai == TrangThai.GIO_NGU.name)
             oLyDo.visibility = if (duyet && xinKq == null && choGoLyDo) View.VISIBLE else View.GONE
             hangLyDo.visibility = if (duyet && xinKq == null && !choGoLyDo) View.VISIBLE else View.GONE

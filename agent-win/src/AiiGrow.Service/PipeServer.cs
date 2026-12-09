@@ -81,7 +81,8 @@ public sealed class PipeServer : BackgroundService
                     var h = pipe.SafePipeHandle.DangerousGetHandle();
                     var clientSession = SessionHelper.PipeClientSession(h);
                     bool khay = (req?.Cmd is PipeCmd.Foreground or PipeCmd.Play or PipeCmd.PlayInfo or PipeCmd.XinDuyet
-                                     or PipeCmd.HoSo or PipeCmd.DangNhapBe or PipeCmd.QuenPin or PipeCmd.BaMeMo or PipeCmd.DangXuat or PipeCmd.KhoaLai or PipeCmd.BaoThoat
+                                     or PipeCmd.HoSo or PipeCmd.DangNhapBe or PipeCmd.QuenPin or PipeCmd.BaMeDangXuat or PipeCmd.BaMeMo or PipeCmd.MaOffline
+                                     or PipeCmd.DangXuat or PipeCmd.KhoaLai or PipeCmd.BaoThoat
                                  || (req?.Cmd == PipeCmd.Request && (LoaiXin.LaXinMo(req.Kind) || req.Kind == LoaiXin.VaySao))) && _laKhayThat(h);
                     resp = req == null ? new PipeResponse { Ok = false, Error = "Lệnh rỗng" } : await DispatchAsync(req, clientSession, khay, cts.Token);
                 }
@@ -423,17 +424,9 @@ public sealed class PipeServer : BackgroundService
                 }
             }
 
-            case PipeCmd.MaOffline:
-            {
-                // Mã mở offline: máy tự kiểm (TOTP), có giới hạn lượt sai, mỗi mã một lượt, có hạn giờ, ghi sự kiện. Không cần mạng.
-                var (ok, cau) = _rt.TryMaOffline(req.Code ?? req.Note, now);
-                _log.LogInformation("Mã mở offline: {kq}", ok ? "mở" : cau);
-                // Status «sai» chỉ khi mã sai thật (chờ thử lại / mã đã dùng / chưa có bí mật giữ câu riêng)
-                return new PipeResponse { Ok = ok, Message = cau, Error = ok ? null : cau, Status = _rt.KetQuaMaCuoi == KetQuaMoOffline.Sai ? "sai" : null, State = _rt.BuildState(now) };
-            }
-
             // 06/11 (L13): máy dùng chung — chỉ khay đã cài, ở phiên Con / phiên trước màn hình (màn khoá chọn tên nằm trong phiên Con)
-            case PipeCmd.HoSo or PipeCmd.DangNhapBe or PipeCmd.QuenPin or PipeCmd.BaMeMo or PipeCmd.DangXuat or PipeCmd.KhoaLai:
+            // #1095: mã Ba Mẹ chỉ «Đăng xuất» — khay cũ gửi ba-me-mo / ma-offline cũng đi đường này (không mở tạm nữa)
+            case PipeCmd.HoSo or PipeCmd.DangNhapBe or PipeCmd.QuenPin or PipeCmd.BaMeDangXuat or PipeCmd.BaMeMo or PipeCmd.MaOffline or PipeCmd.DangXuat or PipeCmd.KhoaLai:
             {
                 if (!khayThat) return new PipeResponse { Ok = false, Error = "Chỉ ứng dụng AiiGrow đã cài trên máy làm được" };
                 if (!duocXin) return new PipeResponse { Ok = false, Error = "Chỉ tài khoản của con làm được" };
@@ -442,7 +435,8 @@ public sealed class PipeServer : BackgroundService
                     PipeCmd.HoSo => await _nd.HoSoAsync(ct),
                     PipeCmd.DangNhapBe => await _nd.DangNhapBeAsync(req.Id, req.Code, ct),
                     PipeCmd.QuenPin => await _nd.QuenPinAsync(req.Id, ct),
-                    PipeCmd.BaMeMo => await _nd.BaMeMoAsync(req.Code, ct),
+                    PipeCmd.BaMeDangXuat or PipeCmd.BaMeMo => await _nd.BaMeDangXuatAsync(req.Code, ct),
+                    PipeCmd.MaOffline => await _nd.BaMeDangXuatAsync(req.Code ?? req.Note, ct),
                     _ => _nd.Roi(khoaLai: req.Cmd == PipeCmd.KhoaLai, lyDo: req.Cmd == PipeCmd.DangXuat ? req.LyDo : null, conId: req.Cmd == PipeCmd.DangXuat && req.LyDo != null ? req.Id : null),
                 };
                 r.State = TrangThaiChoPhien(DateTimeOffset.Now, clientSession);
@@ -452,7 +446,7 @@ public sealed class PipeServer : BackgroundService
             case PipeCmd.BaoThoat:
             {
                 // 14/11 (con-ngay-thuong 24): Con định tắt / gỡ AiiGrow ⇒ báo Ba Mẹ (cảnh báo «chú ý» trên app Ba Mẹ). Không tắt gì ở đây —
-                // muốn tắt / gỡ thì Ba Mẹ gõ mã 6 số (ba-me-mo ⇒ «Ba Mẹ đang dùng máy»).
+                // muốn tắt / gỡ thì Ba Mẹ gõ mã 6 số (ba-me-dang-xuat ⇒ phiên Con kết thúc; Ba Mẹ dùng tài khoản quản trị).
                 if (!khayThat) return new PipeResponse { Ok = false, Error = "Chỉ ứng dụng AiiGrow đã cài trên máy làm được" };
                 if (!duocXin) return new PipeResponse { Ok = false, Error = "Chỉ tài khoản của con làm được" };
                 var cfg = _rt.Config;

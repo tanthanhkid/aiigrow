@@ -29,16 +29,30 @@ import vn.aiilab.aiigrow.maycon.logic.docGoiOffline
 import vn.aiilab.aiigrow.maycon.logic.goiOfflineJson
 import vn.aiilab.aiigrow.maycon.logic.tachGoiOffline
 import vn.aiilab.aiigrow.maycon.logic.xetDsCon
+import vn.aiilab.aiigrow.maycon.logic.CAU_VE_HET
+import vn.aiilab.aiigrow.maycon.logic.PHUT_BA_ME_TOI_DA
+import vn.aiilab.aiigrow.maycon.logic.VeBaMe
+import vn.aiilab.aiigrow.maycon.logic.cauLoiMaBaMe
+import vn.aiilab.aiigrow.maycon.logic.chiTietBaMeMoOffline
+import vn.aiilab.aiigrow.maycon.logic.hanBaMe
+import vn.aiilab.aiigrow.maycon.logic.giuBaMeCucBo
+import vn.aiilab.aiigrow.maycon.logic.khoaLucMoSau
 import java.io.IOException
 
 /**
- * PIN theo bé trên máy Android (L13): chọn tên → PIN 4 số → `dang-nhap-be`; «Quên PIN», «Ba Mẹ nhập mã» (`ba-me-mo` hoặc tự kiểm mã offline),
+ * PIN theo bé trên máy Android (L13): chọn tên → PIN 4 số → `dang-nhap-be`; «Quên PIN», «Ba Mẹ nhập mã» (#1093: `ba-me-xac-thuc` ⇒ `ba-me-mo {ve}` / `ba-me-go-may`, hoặc tự kiểm mã offline),
  * «Đổi người / Đăng xuất» (`dang-xuat`), «Khoá lại» (`khoa-lai`). MẤT MẠNG: kiểm PIN bằng `vanPin` nhớ từ `ho-so`, tự đếm 5 lần / 15 giây,
  * việc tại máy gửi bù khi có mạng (ViecCho). Mọi hàm gọi mạng chạy trên luồng nền. Logic thuần: logic/PinBe.kt.
  */
 object PinMay {
     private const val TAG = "AiiGrowPin"
     private val khoa = Any()
+    /** #1093: máy vừa gỡ bằng mã Ba Mẹ (đặt dưới `khoa` cùng lúc xoá Kho — DichVuNhip.thucHienGo) ⇒ các lần ghi của nhịp / hồ sơ đang bay bỏ qua.
+     *  Ghép lại (quen) ⇒ bỏ cờ. */
+    @Volatile private var daGo = false
+
+    /** Chạy `f` (xoá Kho khi gỡ máy) dưới khoá PinMay và đánh dấu đã gỡ — lần ghi nào của PinMay vào sau cũng thấy cờ. */
+    fun goDuoiKhoa(f: () -> Unit) = synchronized(khoa) { daGo = true; f() }
 
     fun nguoiDung(k: Kho) = NguoiDung.doc(k.nguoiDung)
     /** Hồ sơ nhớ; hạn chờ suy từ `choGiay` tính theo LÚC NHẬN (k.lanHoSo), không theo lúc đọc lại. */
@@ -97,6 +111,7 @@ object PinMay {
             },
             ghi = { v, kq ->
                 synchronized(khoa) {
+                    if (daGo) return@synchronized
                     val conLai = viecConLai(ViecCho.doc(k.viecCho), v)
                     k.viecCho = conLai?.json()
                     // PIN đã đổi / bé bị gỡ khỏi máy ⇒ về màn chọn tên (chỉ khi chưa có việc mới chen vào)
@@ -108,15 +123,31 @@ object PinMay {
     }
 
     /** Sau nhịp thành công: nhận `nguoiDung` (trừ khi tại máy vừa đổi người sau lúc nhịp bắt đầu, hoặc còn việc chưa gửi), lấy lại hồ sơ khi cần.
-     *  Hạn Ba Mẹ của máy chủ đổi sang giờ máy. Có mạng lại ⇒ «Ba Mẹ dùng» mở bằng mã offline kết thúc (như MoTamOffline.ketThucKhiCoMang) —
-     *  máy chủ là nguồn đúng. */
+     *  Hạn Ba Mẹ của máy chủ đổi sang giờ máy. «Ba Mẹ dùng» mở tại máy lúc mất mạng (k.baMeDen): xem giuBaMeCucBo (#1093). */
+    private fun khoaNgay(r: JSONObject) = try { vn.aiilab.aiigrow.maycon.logic.docPhanHoiNhip(r.toString()).chinhSach.khoaNgay } catch (_: Exception) { false }
+
     fun sauNhip(k: Kho, r: JSONObject, batDau: Long) {
         val nd = docNguoiDung(r)?.let { if (it.loai == LoaiNguoiDung.BA_ME) it.copy(baMeDen = denTheoGioMay(it.baMeDen, k.lechGioMs)) else it }
         synchronized(khoa) {
+            if (daGo) return
             if (k.lanDoiNguoi < batDau && k.viecCho == null) {
                 val cu = nguoiDung(k)
                 k.nguoiDung = nd?.json()
-                if (k.baMeDen != 0L) { k.baMeDen = 0; NhatKy.tin(TAG, "có mạng lại — hết «Ba Mẹ dùng» mở bằng mã offline") }
+                // #1093: phiên Ba Mẹ mở tại máy lúc mất mạng: máy chủ chỉ biết máy trống («chua» — đã nhận «roi» báo bù, không có vé để mở phiên
+                //     Ba Mẹ) ⇒ giữ tới «Kết thúc phiên» / hết thời lượng Ba Mẹ chọn; máy chủ báo trạng thái khác (bé đang dùng, phiên Ba Mẹ của máy
+                //     chủ) ⇒ máy chủ là nguồn đúng, bỏ phiên tại máy (logic/MaBaMe.kt › giuBaMeCucBo)
+                val nowSau = System.currentTimeMillis()
+                val kn = khoaNgay(r)
+                if (k.baMeDen != 0L && !giuBaMeCucBo(k.baMeDen, nd, kn, k.baMeKhoaLucMo, nowSau)) {
+                    NhatKy.tin(TAG, when {
+                        k.baMeDen <= nowSau -> "hết thời lượng «Ba Mẹ dùng» mở tại máy"
+                        kn && !k.baMeKhoaLucMo -> "Ba Mẹ vừa «Khoá ngay» — hết «Ba Mẹ dùng» mở tại máy"
+                        else -> "có mạng lại — máy chủ báo trạng thái khác, hết «Ba Mẹ dùng» mở tại máy"
+                    })
+                    k.baMeDen = 0
+                }
+                k.baMeKhoaLucMo = k.baMeDen != 0L && khoaLucMoSau(k.baMeKhoaLucMo, kn)
+                if (nd?.loai != LoaiNguoiDung.BA_ME && k.baMeDen == 0L) k.baMeVoHan = false
                 if (nd?.loai != cu?.loai || nd?.conId != cu?.conId) k.lanHoSo = 0   // đổi người ⇒ lấy hồ sơ mới
             }
         }
@@ -134,6 +165,7 @@ object PinMay {
         val r = MayChu(k.mayChu, k.token).hoSo()
         val now = System.currentTimeMillis()
         synchronized(khoa) {
+            if (daGo) return false
             // #337: gói luật theo bé (máy chung) lưu riêng, bỏ khỏi hồ sơ nhớ (hồ sơ đọc mỗi vòng — giữ gọn)
             k.goiOffline = goiOfflineJson(tachGoiOffline(r, docGoiOffline(k.goiOffline)))
             // trong lúc tải, tại máy vừa đổi người (vào / rời / Ba Mẹ) hoặc còn việc chưa gửi ⇒ giữ «ai đang dùng» cục bộ, không lấy bản máy chủ cũ hơn
@@ -156,6 +188,7 @@ object PinMay {
      * Gọi sau sauNhip, trên luồng mạng của DichVuNhip (napHoSo gọi máy chủ).
      */
     fun sauDsCon(ctx: Context, k: Kho, r: JSONObject) {
+        if (daGo) return
         val ds = docDsCon(r) ?: return
         val nd = nguoiDung(k)
         val conDung = nd?.takeIf { it.loai == LoaiNguoiDung.CON }?.conId
@@ -181,7 +214,7 @@ object PinMay {
                 guiViecCho(k)
                 MayChu(k.mayChu, k.token).dangNhapBe(be.id, if (be.coPin) pin else null)
                 synchronized(khoa) {
-                    k.viecCho = null; k.baMeDen = 0
+                    k.viecCho = null; k.baMeDen = 0; k.baMeVoHan = false
                     k.demPin = DemPin.doc(k.demPin).xoa(be.id).json()   // máy chủ nhận PIN ⇒ xoá hẳn khoá cục bộ của bé
                     datNguoi(k, NguoiDung(LoaiNguoiDung.CON, be.id, be.ten, be.coPin), be.id)
                 }
@@ -206,7 +239,7 @@ object PinMay {
         }
         if (kq != KetQuaPin.Dung) return KetQuaVao.Loi(kq, cauPin(kq))
         synchronized(khoa) {
-            k.baMeDen = 0
+            k.baMeDen = 0; k.baMeVoHan = false
             k.viecCho = ViecCho("vao", be.id, if (be.coPin) pin else null, now).json()   // có mạng lại ⇒ báo máy chủ bé đang dùng
             datNguoi(k, NguoiDung(LoaiNguoiDung.CON, be.id, be.ten, be.coPin), be.id)
         }
@@ -230,7 +263,8 @@ object PinMay {
             // 15/11 (#267): chốt phút bé đang dùng TRƯỚC khi máy về chọn tên ⇒ phút bé trước dừng tính, gửi dong-bo có `con` của bé đó
             try { DichVuNhip.chotPhut(ctx) } catch (e: Exception) { NhatKy.canh(TAG, "chốt phút bé trước lỗi", e) }
             synchronized(khoa) {
-                k.baMeDen = 0; datNguoi(k, NguoiDung(LoaiNguoiDung.CHUA), null)
+                if (daGo) return@Thread
+                k.baMeDen = 0; k.baMeVoHan = false; datNguoi(k, NguoiDung(LoaiNguoiDung.CHUA), null)
                 if (!k.cheDoThu) k.viecCho = viecSauRoi(ViecCho.doc(k.viecCho), System.currentTimeMillis(), lyDo).json()
             }
             // cửa sổ mở bằng mã offline (của bé trước) kết thúc — bé sau không hưởng (vượt giờ ngủ)
@@ -250,42 +284,87 @@ object PinMay {
         } catch (e: MayChu.Loi) { e.cau } catch (_: IOException) { "Máy đang mất mạng — chưa báo được. Nhờ Ba Mẹ đọc mã mở máy nhé." }
     }
 
-    /** «Mở máy cho Ba Mẹ»: có mạng ⇒ `ba-me-mo`; mất mạng ⇒ tự kiểm mã (60 / 30 / 15 phút, mỗi mã một lượt, sai 5 lần chờ). null = đã mở. */
-    fun baMeMo(ctx: Context, ma: String): String? {
+    // ------------------------------------------------------------------ #1091 / #1093 mã Ba Mẹ: xác thực ⇒ Ba Mẹ chọn
+
+    /** Kết quả bước «Xác nhận mã»: `ve` ≠ null = mã đúng (sang bước chọn); ngược lại `loi` là câu báo, máy giữ nguyên. */
+    data class KetQuaXacThuc(val ve: VeBaMe?, val loi: String?)
+
+    /** «Xác nhận mã»: có mạng ⇒ `ba-me-xac-thuc` (vé máy chủ, máy chưa đổi gì); mất mạng / 5xx ⇒ tự kiểm mã offline (mọi biến thể 60/30/15,
+     *  mỗi mã một lượt, sai 5 lần chờ) ⇒ vé tại máy. Mã sai / hết hạn / đã dùng ⇒ giữ nguyên phiên Con. */
+    fun baMeXacThuc(ctx: Context, ma: String): KetQuaXacThuc {
         val k = Kho(ctx)
         val sach = ma.filter { it.isDigit() }
-        if (sach.length != 6) return "Mã gồm đúng 6 chữ số."
-        if (!k.cheDoThu) try {
-            val r = synchronized(khoaGui) { guiViecCho(k); MayChu(k.mayChu, k.token).baMeMo(sach) }   // việc chờ tới trước
-            // hạn máy chủ (giờ máy chủ); thiếu thì suy từ số phút theo giờ máy chủ ước tính
+        if (sach.length != 6) return KetQuaXacThuc(null, "Mã gồm đúng 6 chữ số.")
+        if (k.cheDoThu) return KetQuaXacThuc(VeBaMe.taiMay(System.currentTimeMillis()), null)
+        try {
+            val r = synchronized(khoaGui) { guiViecCho(k); MayChu(k.mayChu, k.token).baMeXacThuc(sach) }   // việc chờ tới trước
+            val ve = r.optString("ve")
+            if (ve.isNotBlank()) { NhatKy.tin(TAG, "mã Ba Mẹ đúng (máy chủ) — chờ Ba Mẹ chọn"); return KetQuaXacThuc(VeBaMe.mayChu(ve, r.optInt("hetGiay"), System.currentTimeMillis()), null) }
+        } catch (e: MayChu.Loi) {
+            if (e.http < 500) return KetQuaXacThuc(null, cauLoiMaBaMe(e.ma, e.than.optInt("conLan"), e.than.optInt("choGiay", 600)) ?: e.cau)
+        } catch (_: IOException) { /* mất mạng ⇒ tự kiểm */ }
+        val (kq, cau) = MoMaOffline.xacThucBaMe(ctx, sach)
+        return if (kq == KetQuaMoOffline.DA_MO) KetQuaXacThuc(VeBaMe.taiMay(System.currentTimeMillis()), null) else KetQuaXacThuc(null, cau)
+    }
+
+    /** «Mở máy cho Ba Mẹ» (`phut` 1–720, null = «Đến khi kết thúc»): tạm dừng phiên Con, phiên Ba Mẹ không trừ giờ Con. null = đã mở.
+     *  Vé máy chủ ⇒ `ba-me-mo {ve, phut}`; vé tại máy (hoặc mạng rớt sau khi máy chủ đã xác thực mã) ⇒ mở tại máy theo lựa chọn của Ba Mẹ,
+     *  sự kiện `mo_ma_offline {baMe:1, phut | denKhiKetThuc}` + «roi» gửi bù khi có mạng. */
+    fun baMeMoTheoVe(ctx: Context, ve: VeBaMe, phut: Int?): String? {
+        val k = Kho(ctx)
+        if (phut != null && phut !in 1..PHUT_BA_ME_TOI_DA) return "Thời lượng từ 1 đến $PHUT_BA_ME_TOI_DA phút."
+        if (!ve.conHan(System.currentTimeMillis())) return CAU_VE_HET
+        val v = ve.ve
+        if (v != null && !k.cheDoThu) try {
+            val r = synchronized(khoaGui) { guiViecCho(k); MayChu(k.mayChu, k.token).baMeMoTheoVe(v, phut) }
             val den = r.optJSONObject("baMeDung")?.optString("den")?.let { try { java.time.Instant.parse(it).toEpochMilli() } catch (_: Exception) { null } }
-                ?: (System.currentTimeMillis() + k.lechGioMs + r.optInt("phut", 15) * 60_000L)
-            synchronized(khoa) { k.viecCho = null; datNguoi(k, NguoiDung(LoaiNguoiDung.BA_ME, baMeDen = denTheoGioMay(den, k.lechGioMs)), null) }
-            NhatKy.tin(TAG, "Ba Mẹ mở máy bằng mã (máy chủ), ${r.optInt("phut")} phút")
+                ?: hanBaMe(System.currentTimeMillis() + k.lechGioMs, phut)
+            synchronized(khoa) { k.viecCho = null; k.baMeDen = 0; k.baMeVoHan = phut == null; datNguoi(k, NguoiDung(LoaiNguoiDung.BA_ME, baMeDen = denTheoGioMay(den, k.lechGioMs)), null) }
+            MoMaOffline.dongCuaSo(ctx)
+            NhatKy.tin(TAG, "Ba Mẹ mở máy (máy chủ), ${phut ?: "đến khi kết thúc"}")
             DichVuNhip.apNgay(ctx); DichVuNhip.lamMoi(ctx)
             return null
         } catch (e: MayChu.Loi) {
-            if (e.http < 500) return when (e.ma) {   // 5xx / 502 ⇒ như mất mạng: tự kiểm
-                "ma_sai" -> "Mã chưa đúng · còn ${e.than.optInt("conLan")} lần thử"
-                "ma_tam_khoa" -> "Nhập sai nhiều lần — thử lại sau ${maxOf(1, (e.than.optInt("choGiay", 600) + 59) / 60)} phút."
-                "ma_da_dung" -> "Mã này đã dùng rồi — mở app Ba Mẹ lấy mã mới."
-                else -> e.cau
-            }
-        } catch (_: IOException) { /* mất mạng ⇒ tự kiểm */ }
-        // choBaMe: chỉ ghi dấu mã đã dùng + bộ đếm sai, KHÔNG mở cửa sổ mã offline của Con (Khoá lại xong bé vào không hưởng cửa sổ đó)
-        val (kq, den, cau) = MoMaOffline.thuMa(ctx, sach, choBaMe = true)
-        if (kq != KetQuaMoOffline.DA_MO || den == null) return cau
+            if (e.http < 500) return cauLoiMaBaMe(e.ma, e.than.optInt("conLan"), e.than.optInt("choGiay", 600)) ?: e.cau
+        } catch (_: IOException) { /* mã đã được máy chủ xác thực ⇒ mở tại máy */ }
+        val now = System.currentTimeMillis()
+        val den = hanBaMe(now, phut)
         synchronized(khoa) {
-            k.baMeDen = den
-            datNguoi(k, NguoiDung(LoaiNguoiDung.CHUA), null)   // bé đang dùng bị đăng xuất (máy chủ làm vậy khi Ba Mẹ mở)
-            if (!k.cheDoThu) k.viecCho = ViecCho("roi", luc = System.currentTimeMillis()).json()
+            k.baMeDen = den; k.baMeVoHan = phut == null
+            k.baMeKhoaLucMo = try { k.phanHoi?.let { vn.aiilab.aiigrow.maycon.logic.docPhanHoiNhip(it).chinhSach.khoaNgay } ?: false } catch (_: Exception) { false }
+            datNguoi(k, NguoiDung(LoaiNguoiDung.CHUA), null)   // phiên Con dừng (máy chủ làm vậy khi Ba Mẹ mở)
+            if (!k.cheDoThu) k.viecCho = ViecCho("roi", luc = now).json()
         }
+        MoMaOffline.dongCuaSo(ctx)
+        if (!k.cheDoThu) NhatKy.suKien(ctx, "mo_ma_offline", chiTietBaMeMoOffline(android.os.Build.MODEL ?: "Android", phut, den))
+        NhatKy.tin(TAG, "Ba Mẹ mở máy tại máy (mất mạng), ${phut ?: "đến khi kết thúc"}")
         DichVuNhip.apNgay(ctx)
+        return null
+    }
+
+    /** «Gỡ máy» (Ba Mẹ đã xác nhận trong hộp «Gỡ máy này khỏi AiiGrow?»). null = đã gỡ. Vé máy chủ ⇒ `ba-me-go-may {ve}` (máy chủ kết thúc
+     *  phiên Con + gỡ ghép) rồi máy ngừng quản lý; vé tại máy / mạng rớt ⇒ ngừng quản lý ngay, giữ token cũ tới khi báo được `da-go`. */
+    fun baMeGoMay(ctx: Context, ve: VeBaMe): String? {
+        val k = Kho(ctx)
+        if (!ve.conHan(System.currentTimeMillis())) return CAU_VE_HET
+        if (k.cheDoThu) return "Chế độ thử: không gỡ máy."
+        var baoBu = true
+        val v = ve.ve
+        if (v != null) try {
+            synchronized(khoaGui) { guiViecCho(k); MayChu(k.mayChu, k.token).baMeGoMay(v) }
+            baoBu = false
+        } catch (e: MayChu.Loi) {
+            if (e.http < 500) return cauLoiMaBaMe(e.ma, e.than.optInt("conLan"), e.than.optInt("choGiay", 600)) ?: e.cau
+        } catch (_: IOException) { /* mã đã được máy chủ xác thực ⇒ gỡ tại máy, báo bù */ }
+        try { DichVuNhip.chotPhut(ctx) } catch (e: Exception) { NhatKy.canh(TAG, "chốt phút trước khi gỡ lỗi", e) }
+        DichVuNhip.goMayBangMaBaMe(ctx, baoBu, k)
         return null
     }
 
     /** Máy rời gia đình / ghép lại ⇒ quên hồ sơ, người dùng, bộ đếm. */
     fun quen(k: Kho) = synchronized(khoa) {
-        k.hoSo = null; k.lanHoSo = 0; k.goiOffline = null; k.nguoiDung = null; k.baMeDen = 0; k.demPin = null; k.viecCho = null; k.lanDoiNguoi = 0; k.mocBe = null
+        daGo = false
+        k.baMeKhoaLucMo = false
+        k.hoSo = null; k.lanHoSo = 0; k.goiOffline = null; k.nguoiDung = null; k.baMeDen = 0; k.baMeVoHan = false; k.demPin = null; k.viecCho = null; k.lanDoiNguoi = 0; k.mocBe = null
     }
 }

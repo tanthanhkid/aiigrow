@@ -269,8 +269,8 @@ final class TrayApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     p.orderFrontRegardless()
     cuaSoBaMe = p
   }
-  /// «Thoát AiiGrow…» (14/11, con-cai-mac 60): một cửa sổ một lúc; mở là báo Ba Mẹ. Đúng mã ⇒ đóng + hỏi lại trạng thái
-  /// (bảng «Ba Mẹ đang dùng máy»); «Thôi, quay lại» ⇒ Hôm nay (thiết kế nối them-z86gsj81 = app Con · Hôm nay).
+  /// «Thoát AiiGrow…» (14/11, con-cai-mac 60): một cửa sổ một lúc; mở là báo Ba Mẹ. Đúng mã ⇒ phiên Con đăng xuất (#1094), đóng + hỏi lại
+  /// trạng thái (màn chọn tên); «Thôi, quay lại» ⇒ Hôm nay (thiết kế nối them-z86gsj81 = app Con · Hôm nay).
   @objc func moThoat() {
     if let w = cuaSoThoat { w.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); return }
     let m = ThoatModel()

@@ -211,12 +211,12 @@ public class AppConTests
         var dem = HetSaoView.For(45, "Roblox", null, doiBe: false);
         Assert.Equal("Sắp hết sao rồi", dem.Tieu);
         Assert.True(dem.DemNguoc);
-        Assert.Equal(new[] { "Làm nhiệm vụ kiếm sao", "Xin Ba Mẹ cho vay sao", "Ba Mẹ dùng máy" }, dem.Nut.Select(n => n.Chu));
+        Assert.Equal(new[] { "Làm nhiệm vụ kiếm sao", "Xin Ba Mẹ cho vay sao", "Ba Mẹ nhập mã" }, dem.Nut.Select(n => n.Chu));
         var het = HetSaoView.For(null, null, new[] { "Từ điển" }, doiBe: true);
         Assert.Equal("Hết sao rồi", het.Tieu);
         Assert.Equal("App «Tính phút» tạm khoá nhé.", het.Phu);
         Assert.Equal("Con còn 0 sao · 1 sao = 1 phút chơi", het.SaoDong);
-        Assert.Equal(new[] { "Làm nhiệm vụ", "Xin Ba Mẹ cho vay sao", "Nhắn Ba Mẹ", "Đổi người", "Ba Mẹ mở máy" }, het.Nut.Select(n => n.Chu));
+        Assert.Equal(new[] { "Làm nhiệm vụ", "Xin Ba Mẹ cho vay sao", "Nhắn Ba Mẹ", "Đổi người", "Ba Mẹ nhập mã" }, het.Nut.Select(n => n.Chu));
     }
 
     [Theory]

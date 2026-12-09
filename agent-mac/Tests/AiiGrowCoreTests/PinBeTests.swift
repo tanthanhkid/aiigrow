@@ -40,10 +40,10 @@ final class PinBeTests: XCTestCase {
     for p in [60, 30, 15] { XCTAssertEqual(MaOffline.kiemPhut(goc, MaOffline.ma(goc, phut: p, luc: t), luc: t), p) }
     XCTAssertEqual(MaOffline.ma(goc, phut: 60, luc: t), MaOffline.ma(goc, luc: t), "60 phút = mã cũ")
     XCTAssertNil(MaOffline.kiemPhut(goc, "000000", luc: t.addingTimeInterval(7200)).flatMap { $0 == 60 && MaOffline.ma(goc, luc: t.addingTimeInterval(7200)) != "000000" ? $0 : nil })
-    // màn khoá của con: mã 15 phút ⇒ mở đúng 15 phút
+    // #1094: mã 15 phút vẫn nhận nhưng không mở theo số phút
     var st = MoTamOffline()
-    XCTAssertEqual(st.thuMo(biMat: goc, ma: MaOffline.ma(goc, phut: 15, luc: t), now: t), .daMo)
-    XCTAssertEqual(st.moDen, t.addingTimeInterval(15 * 60))
+    XCTAssertEqual(st.dungMa(biMat: goc, ma: MaOffline.ma(goc, phut: 15, luc: t), now: t), .daMo)
+    XCTAssertNil(st.moDen)
   }
 
   func testDocHoSoVaNguoiDung() throws {
@@ -169,48 +169,54 @@ final class PinBeTests: XCTestCase {
     XCTAssertTrue(api.lanMayChung.dropFirst(truoc).contains { $0.0 == "POST dang-nhap-be" && ($0.1?["con"] as? String) == "c2" })
   }
 
-  func testDaemonBaMeNhapMaMatMangVaKhoaLai() async throws {
+  func testDaemonBaMeNhapMaChiDangXuat() async throws {
+    // #1094: mã Ba Mẹ trên Mac chỉ «Đăng xuất» phiên Con — có mạng ba-me-dang-xuat, mất mạng tự kiểm mã; không «Ba Mẹ đang dùng máy»
     let api = MayChuGia()
     let dh0 = Date(timeIntervalSince1970: 1_760_000_000)
-    var p = policyMau(mode: "khoa", now: dh0); p.lockReason = LyDoKhoa.ngu
+    var p = policyMau(mode: "tu_do", now: dh0)
     p.maOfflineBiMat = "bimat-may"
-    var kq = KetQuaDongBo.tu(p, next: 600); kq.nguoiDung = .chua
-    let (b, _, _, dh, tm) = try dung(api, p)
+    var kq = KetQuaDongBo.tu(p, next: 600); kq.nguoiDung = .con(id: "c1", ten: "Bảo Anh")
+    let (b, kho, _, dh, tm) = try dung(api, p)
     defer { try? FileManager.default.removeItem(atPath: tm) }
     api.dongBoTraVe = kq
     _ = await b.motVong()
-    api.matMang = true; api.dongBoTraVe = nil; api.dongBoLoi = LoiApi(chu: "mất mạng")
-    // sai mã
-    if case let .pin(k, conLan, _, _) = await b.xuLyIPC(.baMeMo(ma: "000001"), uidGoi: 501) { XCTAssertEqual(k, "ma_sai"); XCTAssertEqual(conLan, 4) } else { XCTFail() }
-    // mã 30 phút ⇒ Ba Mẹ dùng 30 phút, máy mở hết (giờ ngủ không khoá)
-    let ma = MaOffline.ma("bimat-may", phut: 30, luc: dh.thuc)
-    do { let r = await b.xuLyIPC(.baMeMo(ma: ma), uidGoi: 501); XCTAssertEqual(r, .thongBao(chu: "Ba Mẹ đang dùng máy")) }
-    let t1 = await b.apChinhSach()
-    let t1b = await trangThai(b)
-    XCTAssertEqual(t1b?.nguoiDung, "ba_me"); XCTAssertEqual(t1b?.baMeDungDen, dh.thuc.addingTimeInterval(1800))
-    XCTAssertNotEqual(t1.cheDo, .khoa)
-    // có mạng lại: lệnh thả bé cũ (khoa-lai) gửi TRƯỚC dong-bo
-    api.matMang = false; api.mayChungTra["POST khoa-lai"] = .success(Data("{}".utf8))
-    api.dongBoLoi = nil; api.dongBoTraVe = kq
-    dh.tien(700); _ = await b.motVong()
-    XCTAssertTrue(api.lanMayChung.contains { $0.0 == "POST khoa-lai" })
-    let t1c = await trangThai(b)
-    XCTAssertEqual(t1c?.nguoiDung, "ba_me", "Ba Mẹ mở offline giữ tới hạn")
-    api.matMang = true; api.dongBoTraVe = nil; api.dongBoLoi = LoiApi(chu: "mất mạng")
-    // mã đã dùng không mở lại
-    _ = await b.xuLyIPC(.khoaLai, uidGoi: 501)
-    let t2 = await trangThai(b)
-    XCTAssertEqual(t2?.nguoiDung, "chua")
-    if case let .pin(k, _, _, _) = await b.xuLyIPC(.baMeMo(ma: ma), uidGoi: 501) { XCTAssertEqual(k, "ma_da_dung") } else { XCTFail() }
-    // có mạng: máy chủ trả Ba Mẹ dùng
-    api.matMang = false
-    api.mayChungTra["POST ba-me-mo"] = .success(Data(#"{"baMeDung":{"den":"2030-01-01T00:00:00.000Z","tu":"2026-11-06T12:00:00.000Z"},"phut":15}"#.utf8))
-    do { let r = await b.xuLyIPC(.baMeMo(ma: "123456"), uidGoi: 501); XCTAssertEqual(r, .thongBao(chu: "Ba Mẹ đang dùng máy · 15 phút")) }
-    api.mayChungTra["POST ba-me-mo"] = .failure(LoiApi(maHttp: 429, ma: "ma_tam_khoa", chu: "x", choGiay: 600))
+    do { let nd = await trangThai(b)?.nguoiDung; XCTAssertEqual(nd, "con") }
+    // có mạng: máy chủ báo sai / tạm khoá / đã dùng ⇒ giữ nguyên phiên Con
+    api.mayChungTra["POST ba-me-dang-xuat"] = .failure(LoiApi(maHttp: 401, ma: "ma_sai", chu: "x", conLan: 3))
+    if case let .pin(k, conLan, _, _) = await b.xuLyIPC(.baMeMo(ma: "123456"), uidGoi: 501) { XCTAssertEqual(k, "ma_sai"); XCTAssertEqual(conLan, 3) } else { XCTFail() }
+    api.mayChungTra["POST ba-me-dang-xuat"] = .failure(LoiApi(maHttp: 429, ma: "ma_tam_khoa", chu: "x", choGiay: 600))
     if case let .pin(k, _, cho, _) = await b.xuLyIPC(.baMeMo(ma: "123456"), uidGoi: 501) { XCTAssertEqual(k, "ma_tam_khoa"); XCTAssertEqual(cho, 600) } else { XCTFail() }
+    api.mayChungTra["POST ba-me-dang-xuat"] = .failure(LoiApi(maHttp: 409, ma: "ma_da_dung", chu: "x"))
+    if case let .pin(k, _, _, _) = await b.xuLyIPC(.baMeMo(ma: "123456"), uidGoi: 501) { XCTAssertEqual(k, "ma_da_dung") } else { XCTFail() }
+    do { let nd = await trangThai(b)?.nguoiDung; XCTAssertEqual(nd, "con", "mã sai giữ nguyên phiên Con") }
+    XCTAssertFalse(api.lanMayChung.contains { $0.0 == "POST ba-me-mo" }, "không còn gọi ba-me-mo")
+    // có mạng: mã đúng ⇒ đăng xuất, máy về chọn tên
+    api.mayChungTra["POST ba-me-dang-xuat"] = .success(Data(#"{"ok":true,"khoa":true}"#.utf8))
+    do { let r = await b.xuLyIPC(.baMeMo(ma: "123456"), uidGoi: 501); XCTAssertEqual(r, .thongBao(chu: BoMay.cauDaDangXuat)) }
+    XCTAssertTrue(api.lanMayChung.contains { $0.0 == "POST ba-me-dang-xuat" && ($0.1?["ma"] as? String) == "123456" })
+    let t1 = await trangThai(b)
+    XCTAssertEqual(t1?.nguoiDung, "chua"); XCTAssertNil(t1?.baMeDungDen)
+    // mất mạng, bé vào lại (vân PIN không cần — bé chưa PIN vào thẳng không có trong ho-so ở đây ⇒ đặt thẳng bản máy chủ)
+    api.dongBoTraVe = kq; dh.tien(700); _ = await b.motVong()
+    do { let nd = await trangThai(b)?.nguoiDung; XCTAssertEqual(nd, "con") }
+    api.matMang = true; api.dongBoTraVe = nil; api.dongBoLoi = LoiApi(chu: "mất mạng")
+    if case let .pin(k, conLan, _, _) = await b.xuLyIPC(.baMeMo(ma: "000001"), uidGoi: 501) { XCTAssertEqual(k, "ma_sai"); XCTAssertEqual(conLan, 4) } else { XCTFail() }
+    do { let nd = await trangThai(b)?.nguoiDung; XCTAssertEqual(nd, "con", "mất mạng, mã sai giữ nguyên") }
+    let ma = MaOffline.ma("bimat-may", phut: 30, luc: dh.thuc)       // biến thể 30 phút vẫn nhận, nhưng không mở 30 phút
+    do { let r = await b.xuLyIPC(.baMeMo(ma: ma), uidGoi: 501); XCTAssertEqual(r, .thongBao(chu: BoMay.cauDaDangXuat)) }
+    let t2 = await trangThai(b)
+    XCTAssertEqual(t2?.nguoiDung, "chua"); XCTAssertNil(t2?.baMeDungDen); XCTAssertNil(t2?.moOfflineDen)
+    XCTAssertNil(kho.doc()?.moTamOffline?.moDen)
+    XCTAssertTrue(kho.doc()?.hangDoiSuKien.contains { $0.loai == "dang_xuat_ma_offline" } ?? false, "sự kiện cho nhật ký Ba Mẹ")
+    if case let .pin(k, _, _, _) = await b.xuLyIPC(.baMeMo(ma: ma), uidGoi: 501) { XCTAssertEqual(k, "ma_da_dung", "mỗi mã một lượt") } else { XCTFail() }
+    // có mạng lại: báo dang-xuat TRƯỚC lượt đồng bộ
+    api.matMang = false; api.dongBoLoi = nil; api.mayChungTra["POST dang-xuat"] = .success(Data("{}".utf8))
+    api.dongBoTraVe = { var k = KetQuaDongBo.tu(p, next: 600); k.nguoiDung = .chua; return k }()
+    let truoc = api.lanMayChung.count
+    dh.tien(700); _ = await b.motVong()
+    XCTAssertTrue(api.lanMayChung.dropFirst(truoc).contains { $0.0 == "POST dang-xuat" })
   }
 
-  /// 14/11 (con-cai-mac 60): «Thoát AiiGrow…» ⇒ báo Ba Mẹ ngay (sự kiện con_muon_thoat); mất mạng ⇒ vào hàng đợi; chỉ uid Con.
   func testDaemonBaoThoatBaoBaMe() async throws {
     let api = MayChuGia()
     let p = policyMau(mode: "tu_do", now: Date(timeIntervalSince1970: 1_760_000_000))
