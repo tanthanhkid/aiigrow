@@ -193,7 +193,7 @@ public class ExePhuAppLockerTests
     [Fact]
     public void ChoChay_DongAppDuPhong_KhongDongExePhuDaCho()
     {
-        (string O, string Product, string? Goc)? KyOpenCode(string p) => p.Contains("2.4.6", StringComparison.Ordinal) || p.EndsWith("updater.exe", StringComparison.OrdinalIgnoreCase) ? ("ANOMALY, INC.", "OpenCode", Path.GetFileName(p).ToUpperInvariant()) : null;
+        (string O, string Product, string? Goc)? KyOpenCode(string p) => p.Contains("2.4.6", StringComparison.Ordinal) || p.EndsWith("updater.exe", StringComparison.OrdinalIgnoreCase) ? ("ANOMALY, INC.", "OpenCode", p[(p.LastIndexOf('\\') + 1)..].ToUpperInvariant()) : null;
         var ds = new[] { MucKhongKy() };
         Assert.True(ExePhuAppLocker.ChoChay(CliPath.ToLowerInvariant(), ds, Tap("opencode-cli.exe"), KyOpenCode));
         Assert.False(ExePhuAppLocker.ChoChay(CliPath, ds, Tap("opencode.exe"), KyOpenCode));   // chưa duyệt
@@ -276,6 +276,9 @@ public class ExePhuAppLockerTests
         var ds = ExePhuAppLocker.Gop(new List<ExePhuMuc> { m }, m2, allowed);
         Assert.Equal(2, ExePhuAppLocker.NgoaiLe(ds, allowed).Count(x => x.Name.LocalName == "FileHashCondition"));   // đúng hai tệp, không theo chữ ký / thư mục
 
+        // tệp cùng chữ ký nhưng ở thư mục khác hẳn (không cùng thư mục / thư mục ông) ⇒ không nối
+        var e3 = ExePhuAppLocker.Doc(SuKien(@"C:\USERS\BE\APPDATA\ROAMING\AI.OPENCODE.DESKTOP\GAME\X\Y\OPENCODE-CLI.EXE", FqbnBun, hash: H64.Replace('C', 'F')))!;
+        Assert.Null(ExePhuAppLocker.BanMoiCuaMucDaDuyet(ExePhuAppLocker.TaoMuc(e3, cha, Moc.AddDays(4)), new[] { m }, allowed));
         // Ba Mẹ chưa cho tên ⇒ không có mục đã duyệt để nối
         Assert.Null(ExePhuAppLocker.BanMoiCuaMucDaDuyet(m2, new[] { m }, Tap("opencode.exe")));
     }

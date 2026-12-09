@@ -93,15 +93,27 @@ public sealed class GiamSatExePhu
                 if (NenBao("khac:" + m.DuongDan)) _log.LogWarning("AppLocker chặn {p} của {cha}: tên «{ten}» đã được cho nhưng tệp này khác tệp Ba Mẹ đã duyệt (SHA-256 {bam}) — giữ chặn", m.DuongDan, m.TenCha, m.Ten, m.Bam ?? "?");
                 return;
             }
-            if (cu != null && cu.Bam == (m.Bam ?? cu.Bam) && cu.Publisher == m.Publisher && cu.Cha == m.Cha && cu.TuDong == m.TuDong && cu.XinDuyet == m.XinDuyet
+            if (cu != null && (banMoi == null ? cu.Bam == (m.Bam ?? cu.Bam) : m.Bam != null && cu.Bam == m.Bam) && cu.Publisher == m.Publisher && cu.Cha == m.Cha && cu.TuDong == m.TuDong && cu.XinDuyet == m.XinDuyet
                 && DateTimeOffset.UtcNow - cu.Luc < TimeSpan.FromHours(1))
                 m = cu;   // không đổi gì: không ghi lại cấu hình mỗi sự kiện (app thử mở lại liên tục)
             else if (m.Bam != null) { try { m.Dai = Math.Max(1, new FileInfo(m.DuongDan).Length); } catch { m.Dai = 1; } }
             else if (ExePhuAppLocker.CanBam(m) && _locker.BamTep(m.DuongDan) is { } h && !string.IsNullOrEmpty(h.Data)) { m.Bam = h.Data; m.Dai = h.Length; }   // sự kiện thiếu FileHash
+            if (banMoi != null && m.Bam == null && !ExePhuAppLocker.TheoChuKy(m))
+            {
+                // bản mới mà chưa lấy được băm (tệp đang bị ghi khi cập nhật): không ghi mục rỗng (cập nhật tại chỗ sẽ mất băm cũ) — lần chặn sau thử lại
+                if (NenBao("chuabam:" + m.DuongDan)) _log.LogWarning("AppLocker chặn {p} của {cha}: bản mới của «{ten}» chưa lấy được băm — thử lại ở lần chặn sau", m.DuongDan, m.TenCha, m.Ten);
+                return;
+            }
             if (!ReferenceEquals(m, cu))
             {
                 var luu = m;
-                try { if (_rt.Store.Update(c => c.ExePhu = ExePhuAppLocker.Gop(c.ExePhu, luu, allowed)) is { } moiCfg) _rt.NapLaiConfig(moiCfg); }
+                // bản mới của exe đã duyệt ở thư mục khác ⇒ thay mục cũ (không dồn mỗi bản một mục, đẩy mục của app khác ra khỏi giới hạn ToiDa)
+                var thay = banMoi != null && !string.Equals(banMoi.DuongDan, m.DuongDan, StringComparison.OrdinalIgnoreCase) ? banMoi.DuongDan : null;
+                try
+                {
+                    if (_rt.Store.Update(c => c.ExePhu = ExePhuAppLocker.Gop(thay == null ? c.ExePhu : c.ExePhu?.Where(x => !string.Equals(x.DuongDan, thay, StringComparison.OrdinalIgnoreCase)), luu, allowed)) is { } moiCfg)
+                        _rt.NapLaiConfig(moiCfg);
+                }
                 catch (Exception ex) { _log.LogDebug("Lưu exe phụ lỗi: {e}", ex.Message); }
             }
             var ky = (m.Publisher != null ? "chữ ký «" + m.Publisher + "», sản phẩm «" + m.Product + "», tên gốc «" + m.Binary + "»" : "không ký")
@@ -113,7 +125,7 @@ public sealed class GiamSatExePhu
             }
             if (ExePhuAppLocker.HieuLuc(m, allowed))
             {
-                // đã cho tên này: ngoại lệ có ở lần áp tới (exe phụ ký cùng người ký với app cha vừa cập nhật sang thư mục mới ⇒ theo chữ ký, không hỏi lại)
+                // đã cho tên này: ngoại lệ (băm đúng tệp này) có ở lần áp tới — gồm bản mới của exe đã duyệt (BanMoiCuaMucDaDuyet), không hỏi lại Ba Mẹ
                 if (NenBao("cu:" + m.DuongDan)) _log.LogWarning("AppLocker chặn {p} của {cha} — «{ten}» đã được Ba Mẹ cho ({ky}); thêm ngoại lệ đúng tệp này, mở lại {cha} là dùng được", m.DuongDan, m.TenCha, m.Ten, ky);
                 return;
             }
