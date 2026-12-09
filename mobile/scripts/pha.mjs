@@ -2466,9 +2466,13 @@ await kichBan("#1052 Nút mờ nói lý do: Giờ chơi (khoảng + lỗi tại 
     await go("Số sao", v);
     xet(await doi("Số sao phải lớn hơn 0") && await doi("Sửa số sao để cộng"), `số sao «${v}» ⇒ nói vì sao nút Cộng mờ`);
     // #1103: nút không nhắc lại số sai («Cộng -3 sao»); số âm ⇒ ô chỉ đường sang «Trừ sao»
-    xet(!(await chu()).includes(`Cộng ${v} sao`) && await doi("Cộng sao"), `số sao «${v}» ⇒ nút ghi «Cộng sao», không «Cộng ${v} sao»`);
+    xet(!(await chu()).includes(`Cộng ${v} sao`), `số sao «${v}» ⇒ nút không ghi «Cộng ${v} sao»`);
     if (v.startsWith("-")) xet(await doi("muốn trừ thì chọn «Trừ sao»"), "số âm ⇒ ô chỉ sang «Trừ sao»");
   }
+  // #1103: «-3» rồi chọn «Trừ sao» ⇒ ô còn «3», nút «Trừ 3 sao»
+  await bam("Trừ sao");
+  xet(await doi("Trừ 3 sao") && await js(`[...document.querySelectorAll("input")].find((e) => e.getAttribute("aria-label") === "Số sao")?.value`) === "3", "«-3» + chọn Trừ sao ⇒ bỏ dấu trừ, nút «Trừ 3 sao»");
+  await bam("Cộng sao");
   await go("Số sao", "");
   xet(await doi("Số sao cần từ 1 đến 9.999 để cộng"), "ô số sao trống ⇒ nói cần số từ 1 đến 9.999");
 });

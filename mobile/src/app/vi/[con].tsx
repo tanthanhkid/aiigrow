@@ -173,7 +173,8 @@ export default function ViSao() {
           bao(`Đã tặng ${d.ten} ${soVN(k.soSao)} sao${tra ? ` · ${tra}` : ""}`); tai(); }} />
       {/* #964: dòng lỗi máy chủ («chỉ còn N sao — trừ tối đa N sao») mất ngay khi Ba Mẹ sửa số / đổi Cộng-Trừ / đóng bảng */}
       <BangTruot mo={mo} dong={() => { setLoi(null); setMo(false); }} tieu={`Điều chỉnh sao của ${d.ten}`}>
-        <ChonMot ds={[{ gia: 1 as const, chu: "Cộng sao" }, { gia: -1 as const, chu: "Trừ sao" }]} gia={dau} doi={(v) => { setLoi(null); setDau(v); }} />
+        {/* #1103: gõ «-5» rồi theo lời chỉ chọn «Trừ sao» ⇒ bỏ dấu trừ, còn «5» */}
+        <ChonMot ds={[{ gia: 1 as const, chu: "Cộng sao" }, { gia: -1 as const, chu: "Trừ sao" }]} gia={dau} doi={(v) => { setLoi(null); setDau(v); if (v < 0 && so.trim().startsWith("-")) setSo(so.trim().slice(1)); }} />
         <View style={{ flexDirection: "row", gap: 10 }}>
           <View style={{ width: 120 }}><ONhap nhan="Số sao" value={so} onChangeText={(t) => { setLoi(null); setSo(soCoDauGo(t).slice(0, 6)); }} keyboardType="number-pad" loi={loiSoO} /></View>
           <View style={{ flex: 1 }}><ONhap nhan="Lý do" value={lyDo} onChangeText={setLyDo} placeholder={dau > 0 ? "Thưởng sinh nhật" : "Nói dối"} maxLength={120} /></View>
