@@ -19,7 +19,7 @@ public sealed class GiamSatExePhu
     private long _lanSau;
     private bool _daBaoLoi;
     private readonly Dictionary<string, long> _daBao = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, (long Len, DateTime Mtime, (string O, string Product)? Kq)> _ky = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (long Len, DateTime Mtime, (string O, string Product, string? Goc)? Kq)> _ky = new(StringComparer.OrdinalIgnoreCase);
 
     public GiamSatExePhu(ILogger log, AgentRuntime rt, AppLockerController locker) { _log = log; _rt = rt; _locker = locker; }
 
@@ -81,31 +81,55 @@ public sealed class GiamSatExePhu
             }
             var m = ExePhuAppLocker.TaoMuc(e, cha, DateTimeOffset.UtcNow);
             var cu = _rt.Config?.ExePhu?.FirstOrDefault(x => string.Equals(x.DuongDan, m.DuongDan, StringComparison.OrdinalIgnoreCase));
-            if (m.XinDuyet && allowed.Contains(m.Ten) && !(cu is { XinDuyet: true } && cu.Bam != null && cu.Bam == m.Bam))
+            var banMoi = m.XinDuyet && allowed.Contains(m.Ten) ? ExePhuAppLocker.BanMoiCuaMucDaDuyet(m, _rt.Config?.ExePhu, allowed) : null;
+            if (m.XinDuyet && allowed.Contains(m.Ten) && banMoi == null && !(cu is { XinDuyet: true } && cu.Bam != null && cu.Bam == m.Bam))
             {
-                // tên này đã được cho nhưng ĐÚNG tệp này chưa từng được Ba Mẹ duyệt (game đổi tên thành exe phụ đã cho, hoặc exe phụ không ký vừa cập nhật):
-                // không tự thêm ngoại lệ — Ba Mẹ duyệt lại tên đã cho cũng không đổi gì nên chỉ ghi nhật ký
-                if (NenBao("khac:" + m.DuongDan)) _log.LogWarning("AppLocker chặn {p} của {cha}: tên «{ten}» đã được cho nhưng tệp này khác tệp Ba Mẹ đã duyệt — giữ chặn", m.DuongDan, m.TenCha, m.Ten);
+                // tên này đã được cho nhưng ĐÚNG tệp này chưa từng được Ba Mẹ duyệt (game đổi tên thành exe phụ đã cho, hoặc exe phụ KHÔNG ký vừa cập nhật):
+                // không tự thêm ngoại lệ — Ba Mẹ duyệt lại tên đã cho cũng không đổi gì nên chỉ ghi nhật ký.
+                // #1015 08/12: bản mới của đúng exe Ba Mẹ đã duyệt (cùng chữ ký + sản phẩm + tên gốc — OpenCode cập nhật sang CLI\<bản mới>) thì nhận ở trên.
+                if (NenBao("khac:" + m.DuongDan)) _log.LogWarning("AppLocker chặn {p} của {cha}: tên «{ten}» đã được cho nhưng tệp này khác tệp Ba Mẹ đã duyệt (SHA-256 {bam}) — giữ chặn", m.DuongDan, m.TenCha, m.Ten, m.Bam ?? "?");
                 return;
             }
-            if (cu != null && cu.Bam == (m.Bam ?? cu.Bam) && cu.Publisher == m.Publisher && cu.Cha == m.Cha && cu.TuDong == m.TuDong && cu.XinDuyet == m.XinDuyet
+            if (cu != null && (banMoi == null ? cu.Bam == (m.Bam ?? cu.Bam) : m.Bam != null && cu.Bam == m.Bam) && cu.Publisher == m.Publisher && cu.Cha == m.Cha && cu.TuDong == m.TuDong && cu.XinDuyet == m.XinDuyet
                 && DateTimeOffset.UtcNow - cu.Luc < TimeSpan.FromHours(1))
                 m = cu;   // không đổi gì: không ghi lại cấu hình mỗi sự kiện (app thử mở lại liên tục)
             else if (m.Bam != null) { try { m.Dai = Math.Max(1, new FileInfo(m.DuongDan).Length); } catch { m.Dai = 1; } }
             else if (ExePhuAppLocker.CanBam(m) && _locker.BamTep(m.DuongDan) is { } h && !string.IsNullOrEmpty(h.Data)) { m.Bam = h.Data; m.Dai = h.Length; }   // sự kiện thiếu FileHash
+            if (banMoi != null && m.Bam == null && !ExePhuAppLocker.TheoChuKy(m))
+            {
+                // bản mới mà chưa lấy được băm (tệp đang bị ghi khi cập nhật): không ghi mục rỗng (cập nhật tại chỗ sẽ mất băm cũ) — lần chặn sau thử lại
+                if (NenBao("chuabam:" + m.DuongDan)) _log.LogWarning("AppLocker chặn {p} của {cha}: bản mới của «{ten}» chưa lấy được băm — thử lại ở lần chặn sau", m.DuongDan, m.TenCha, m.Ten);
+                return;
+            }
+            if (banMoi != null && !string.Equals(banMoi.DuongDan, m.DuongDan, StringComparison.OrdinalIgnoreCase) && NenBao("moi:" + m.DuongDan))
+                _log.LogWarning("AppLocker chặn {p} của {cha}: bản mới của «{ten}» Ba Mẹ đã cho ({cu}) — cùng chữ ký «{pub}», sản phẩm «{prod}», tên gốc «{bin}» ⇒ cho theo băm tệp mới",
+                    m.DuongDan, m.TenCha, m.Ten, banMoi.DuongDan, m.Publisher, m.Product, m.Binary);
             if (!ReferenceEquals(m, cu))
             {
                 var luu = m;
-                try { if (_rt.Store.Update(c => c.ExePhu = ExePhuAppLocker.Gop(c.ExePhu, luu, allowed)) is { } moiCfg) _rt.NapLaiConfig(moiCfg); }
+                // bản mới của exe đã duyệt ở thư mục khác ⇒ thay mục cũ (không dồn mỗi bản một mục, đẩy mục của app khác ra khỏi giới hạn ToiDa)
+                // (tệp cũ còn trên máy thì giữ — có thể cả hai bản cùng được dùng)
+                var thay = banMoi != null && !string.Equals(banMoi.DuongDan, m.DuongDan, StringComparison.OrdinalIgnoreCase) && !File.Exists(banMoi.DuongDan) ? banMoi.DuongDan : null;
+                try
+                {
+                    if (_rt.Store.Update(c => c.ExePhu = ExePhuAppLocker.Gop(thay == null ? c.ExePhu : c.ExePhu?.Where(x => !string.Equals(x.DuongDan, thay, StringComparison.OrdinalIgnoreCase)), luu, allowed)) is { } moiCfg)
+                        _rt.NapLaiConfig(moiCfg);
+                }
                 catch (Exception ex) { _log.LogDebug("Lưu exe phụ lỗi: {e}", ex.Message); }
             }
-            var ky = m.Publisher != null ? "chữ ký «" + m.Publisher + "», sản phẩm «" + m.Product + "», tên gốc «" + m.Binary + "»" : "không ký";
+            var ky = (m.Publisher != null ? "chữ ký «" + m.Publisher + "», sản phẩm «" + m.Product + "», tên gốc «" + m.Binary + "»" : "không ký")
+                + (m.Bam != null ? ", SHA-256 " + m.Bam : "");
             if (m.TuDong)
             {
                 if (NenBao("tu:" + m.DuongDan)) _log.LogWarning("AppLocker chặn exe phụ {p} của {cha} — cùng chữ ký số và sản phẩm với app cha nên tự cho chạy theo {cha} ({ky}). Mở lại {cha} là dùng được", m.DuongDan, m.TenCha, ky);
                 return;
             }
-            if (ExePhuAppLocker.HieuLuc(m, allowed)) return;   // đã cho tên này: ngoại lệ có ở lần áp tới
+            if (ExePhuAppLocker.HieuLuc(m, allowed))
+            {
+                // đã cho tên này: ngoại lệ (băm đúng tệp này) có ở lần áp tới — gồm bản mới của exe đã duyệt (BanMoiCuaMucDaDuyet), không hỏi lại Ba Mẹ
+                if (NenBao("cu:" + m.DuongDan)) _log.LogWarning("AppLocker chặn {p} của {cha} — «{ten}» đã được Ba Mẹ cho ({ky}); thêm ngoại lệ đúng tệp này, mở lại {cha} là dùng được", m.DuongDan, m.TenCha, m.Ten, ky);
+                return;
+            }
             if (!NenBao("xin:" + m.DuongDan)) return;
             _log.LogWarning("AppLocker chặn exe phụ {p} của {cha} ({ky}) — báo bé xin Ba Mẹ thêm «{ten}»", m.DuongDan, m.TenCha, ky, ExePhuAppLocker.TenHienThi(m));
             if (_choBao.Count < 20 && !_choBao.Any(x => string.Equals(x.DuongDan, m.DuongDan, StringComparison.OrdinalIgnoreCase))) _choBao.Enqueue(m);
@@ -203,21 +227,22 @@ public sealed class GiamSatExePhu
     }
 
     /// <summary>O= của người ký + ProductName khi chữ ký Authenticode HỢP LỆ (WinVerifyTrust không mạng); không ký / hỏng ⇒ null. Nhớ theo độ dài + giờ sửa.</summary>
-    public (string O, string Product)? KyHopLe(string path)
+    public (string O, string Product, string? Goc)? KyHopLe(string path)
     {
         FileInfo fi;
         try { fi = new FileInfo(path); if (!fi.Exists) return null; } catch { return null; }
         lock (_ky)
             if (_ky.TryGetValue(path, out var c) && c.Len == fi.Length && c.Mtime == fi.LastWriteTimeUtc) return c.Kq;
-        (string O, string Product)? kq = null;
+        (string O, string Product, string? Goc)? kq = null;
         try
         {
             if (Authenticode.MaWinTrust(path, coMang: false) == 0)
             {
                 using var cert = Authenticode.ChungChiNguoiKy(path);
                 var o = ExePhuAppLocker.GiaTriO(cert?.Subject);
-                var prod = FileVersionInfo.GetVersionInfo(path).ProductName?.Trim();
-                if (o != null && !string.IsNullOrEmpty(prod)) kq = (o, prod);
+                var vi = FileVersionInfo.GetVersionInfo(path);
+                var prod = vi.ProductName?.Trim();
+                if (o != null && !string.IsNullOrEmpty(prod)) kq = (o, prod, string.IsNullOrWhiteSpace(vi.OriginalFilename) ? null : vi.OriginalFilename.Trim());
             }
         }
         catch { kq = null; }
