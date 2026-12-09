@@ -151,6 +151,7 @@ public final class ConfigStore {
     guard FileManager.default.fileExists(atPath: duongDan) else { return false }
     let (c, _, hongNd) = docTep(duongDan)
     guard c == nil && hongNd else { return false }
+    guard FileManager.default.fileExists(atPath: duongDanDuPhong) else { return true }
     let (b, _, bHongNd) = docTep(duongDanDuPhong)
     return b == nil && bHongNd
   }
