@@ -1,4 +1,4 @@
-// «Ba Mẹ nhờ làm lại» bản «Dịu» (con-dt-ngay 13 cdt-chup-lai, L9): «Sửa chút xíu là xong. Cố lên!», thẻ việc + «↺ Làm lại», lời Ba Mẹ,
+// «Ba Mẹ nhờ làm lại» bản «Dịu» (con-dt-ngay 13 cdt-chup-lai, L9): «Sửa chút xíu là xong. Cố lên!», thẻ việc + «(icon lặp) Làm lại», lời Ba Mẹ,
 // «Làm lại xong vẫn được +10 sao», nút nộp lại bằng chứng MỚI (ảnh / ghi âm / viết theo cách nộp của việc) + «Nhắn Ba Mẹ».
 import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";

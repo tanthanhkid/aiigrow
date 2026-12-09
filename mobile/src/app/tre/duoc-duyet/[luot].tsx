@@ -64,7 +64,7 @@ export default function DuocDuyet() {
               {BIEU_CAM.map(({ ic, chu, gui }) => {
                 const c = gui === chon;
                 return (
-                  <Pressable key={gui} onPress={() => setChon(c ? null : gui)} accessibilityRole="radio" accessibilityLabel={gui} accessibilityState={{ checked: c }} aria-checked={c}
+                  <Pressable key={gui} onPress={() => setChon(c ? null : gui)} accessibilityRole="radio" accessibilityLabel={`${chu}, gửi «${gui}»`} accessibilityState={{ checked: c }} aria-checked={c}
                     style={{ flex: 1, minHeight: 60, paddingVertical: 8, paddingHorizontal: 6, gap: 4, borderRadius: 18, borderWidth: 2, alignItems: "center", justifyContent: "center",
                       borderColor: c ? D.vangVien : "transparent", backgroundColor: c ? D.xanhN : D.the, boxShadow: c ? BONG_D.lom : BONG_D.phim }}>
                     <IconNet ten={ic} co={24} mau={c ? D.xanhD : D.chu} />

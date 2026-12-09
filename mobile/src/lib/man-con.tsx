@@ -102,7 +102,7 @@ export function TheSao({ sao, no = 0, het = sao <= 0, choThem, nut, nhan = "Sao 
         <View style={{ flex: 1 }}>
           <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 4 }}>
             <ChuD kieu="rat" co={13.5} mau={mau}>{`${nhan}${choThem ? " ·" : ""}`}</ChuD>
-            {choThem ? <><IconNet ten="dong_ho_cat" co={14} mau={mau} /><ChuD kieu="rat" co={13.5} mau={mau}>{`chờ duyệt +${choThem}`}</ChuD></> : null}
+            {choThem ? <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}><IconNet ten="dong_ho_cat" co={14} mau={mau} /><ChuD kieu="rat" co={13.5} mau={mau}>{`chờ duyệt +${choThem}`}</ChuD></View> : null}
           </View>
           <ChuD kieu="den" co={36} mau={mau} so>{soSao(sao)}</ChuD>
         </View>

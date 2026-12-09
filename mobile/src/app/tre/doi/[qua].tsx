@@ -1,5 +1,5 @@
 // «Đổi quà» xác nhận + «Đã gửi Ba Mẹ» bản «Dịu» (con-dt-ngay 17–18, Nghi chốt 06/11 — L14): quà + giá, «50 → 0 sao», «Đổi là trừ sao ngay ·
-// Ba Mẹ từ chối thì hoàn» (#757: máy chủ trừ ngay, web cũng vậy), mô tả quà; «Gửi Ba Mẹ đổi quà» / «Để dành sao». Gửi xong: «Đã trừ 50 sao · còn 0 sao · ⏳ Chờ Ba Mẹ trao»,
+// Ba Mẹ từ chối thì hoàn» (#757: máy chủ trừ ngay, web cũng vậy), mô tả quà; «Gửi Ba Mẹ đổi quà» / «Để dành sao». Gửi xong: «Đã trừ 50 sao · còn 0 sao · (đồng hồ cát) Chờ Ba Mẹ trao»,
 // «Đã trừ 50 sao, chờ Ba Mẹ trao quà. Ba Mẹ từ chối thì 50 sao về lại cho con.» Mất mạng ⇒ chưa đổi, không giữ sao.
 // 15/11 (#263, cdt-doi-qua): chưa đủ sao ⇒ «50 → −50 sao · Còn thiếu 50 sao · Ba Mẹ cho vay thì con nợ 50 sao», «Xin Ba Mẹ cho vay 50 sao»
 // (POST kid/xin-vay {soSao, mucDich: qua, quaId}) / «Thôi, con làm nhiệm vụ để dành».

@@ -1,11 +1,11 @@
 // «Con đang xin» bản «Dịu» (con-dt-xin 02 cdt-yeu-cau, FR-05.02; 15/11 #258 #263 #265): lời xin mới nhất đã có trả lời ⇒ màn kết quả:
-//  · vay sao được ⇒ «Mẹ Lan cho vay 20 sao!» (them-0p8dmjan): «Vay 20 sao · = 20 phút chơi hoặc đổi quà · ✓ Đã nhận», «Đang nợ Ba Mẹ 20 sao ·
+//  · vay sao được ⇒ «Mẹ Lan cho vay 20 sao!» (them-0p8dmjan): «Vay 20 sao · = 20 phút chơi hoặc đổi quà · (tick) Đã nhận», «Đang nợ Ba Mẹ 20 sao ·
 //    −20 sao», lời nhắn, «Chơi 20 phút» / «Cảm ơn Mẹ Lan ›»;
 //  · vay sao chưa được ⇒ «Mẹ Lan chưa cho vay sao lúc này…» (them-5nxwuaxz): «Xin lại» / «Về trang chính» / «Làm nhiệm vụ kiếm sao»;
 //  · app / web đã thêm ⇒ «Mẹ Lan đã thêm Roblox!» (them-j4g2mtm8): «Đã vào danh sách · lần sau không cần xin», nhóm «Tính phút» (1 sao = 1 phút ·
 //    còn 18 sao = 18 phút chơi) / «Không tính phút»; mở tạm (`ketQua: mo_tam`) ⇒ «Mẹ Lan cho mở Roblox 30 phút»;
 //  · app / web chưa thêm ⇒ «Ba Mẹ chưa thêm Roblox» (them-w8po32o6): lý do (không bắt buộc) + «Xin lại» / «Về trang chính».
-// Còn chờ ⇒ «Đã gửi Ba Mẹ! Ba Mẹ trả lời là máy báo con ngay.», mỗi lời xin một thẻ («Mở YouTube», «Vay 20 sao» · ⏳ Đang chờ / ✓ Được /
+// Còn chờ ⇒ «Đã gửi Ba Mẹ! Ba Mẹ trả lời là máy báo con ngay.», mỗi lời xin một thẻ («Mở YouTube», «Vay 20 sao» · (đồng hồ cát) Đang chờ / (tick) Được /
 // Chưa cho / Hết hạn); chạm lời đang chờ ⇒ huỷ. Tự hỏi lại mỗi 15 giây khi còn chờ. Máy chủ cũ (chưa có `ketQua`) ⇒ suy từ `trang_thai`.
 import { useEffect, useState } from "react";
 import { router } from "expo-router";
