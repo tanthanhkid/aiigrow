@@ -40,15 +40,21 @@ async function appMoiCaiMay(fam: string, now = new Date()) {
 }
 
 type MucCanDeY = { id: string; loai: "mat_mang" | "quen_pin" | "canh_bao" | "con_xin" | "nop_bai" | "qua" | "app_moi" | "chua_bao_ve";
-  tieu: string; phu: string; luc: string; con: string | null; may?: string; so: number; nut: string; den: string };
+  tieu: string; phu: string; luc: string; con: string | null; may?: string; so: number; nut: string; den: string;
+  /** #1103: mục không gắn một Con nhưng gắn máy (máy dùng chung nhiều Con) ⇒ chỉ các Con nối với máy đó (device_children); không có ⇒ mục cả nhà */
+  cacCon?: string[] };
 
 const hhmm = (d: Date, tz: string) => { const g = gioDiaPhuong(d, tz).phut; return `${String(Math.floor(g / 60)).padStart(2, "0")}:${String(g % 60).padStart(2, "0")}`; };
 
 /** #727/#1035: MỘT hàm đếm cho mọi chỗ hiện số «việc cần Ba Mẹ» — số = đúng số dòng/thẻ hiện ra.
  *  `con`: chỉ mục của Con đó + mục cả nhà (không gắn Con) · `boNopBai`: bỏ bài nộp (Trang chủ có mục «vừa làm xong» riêng). Quà chờ trao VẪN là thẻ
  *  ở Trang chủ (app đã phát chỉ lọc nop_bai ⇒ số luôn = số thẻ ở cả bản cũ lẫn mới). */
-export function demCanDeY(ds: readonly { loai: string; con: string | null }[], o: { con?: string; boNopBai?: boolean } = {}): number {
-  return ds.filter((x) => !(o.boNopBai && x.loai === "nop_bai") && (!o.con || !x.con || x.con === o.con)).length;
+export function demCanDeY(ds: readonly { loai: string; con: string | null; cacCon?: readonly string[] }[], o: { con?: string; boNopBai?: boolean } = {}): number {
+  return ds.filter((x) => !(o.boNopBai && x.loai === "nop_bai") && (!o.con || mucCuaCon(x, o.con))).length;
+}
+/** #1103: mục thuộc Trang chủ của Con `con`: gắn đúng Con đó, hoặc không gắn Con mà (không có `cacCon` = cả nhà / Con có trong `cacCon` của máy). */
+export function mucCuaCon(x: { con: string | null; cacCon?: readonly string[] }, con: string): boolean {
+  return x.con ? x.con === con : !x.cacCon || x.cacCon.includes(con);
 }
 /** #1035: bộ số chung, máy chủ đếm từ CÙNG danh sách `ds` — client không tự cộng:
  *  • `tong` — mọi việc cần Ba Mẹ của cả nhà: chấm tab Hôm nay = chuông = «Cần trả lời» = Chờ duyệt «N việc cần Ba Mẹ» / chip «Cả nhà N»
@@ -139,13 +145,20 @@ export async function canDeY(fam: string, now = new Date(), san: { yc?: Awaited<
     ds.push({ id: `chua_bao_ve:${m.id}`, loai: "chua_bao_ve", tieu: `${m.name} chưa được bảo vệ`, phu: ct.thieu[0]?.ten ?? ct.cau,
       luc: new Date(m.last_seen!).toISOString(), con: m.child_id, may: m.id, so: 1, nut: "Sửa", den: `/may/${m.id}` });
   }
+  // #1103: mục không gắn Con nhưng gắn máy (app mới / cảnh báo / chưa bảo vệ của máy dùng chung) ⇒ chỉ Con nối với máy đó, không lên Trang chủ mọi Con
+  if (ds.some((x) => !x.con && x.may)) {
+    const noi = new Map<string, string[]>();
+    for (const r of await q<{ device_id: string; child_id: string }>(`select device_id, child_id from device_children where family_id = $1 order by child_id`, [fam]))
+      noi.set(r.device_id, [...(noi.get(r.device_id) ?? []), r.child_id]);
+    for (const x of ds) { const c = !x.con && x.may ? noi.get(x.may) : undefined; if (c?.length) x.cacCon = c; }
+  }
   const thu: Record<MucCanDeY["loai"], number> = { mat_mang: 0, quen_pin: 1, canh_bao: 2, con_xin: 3, app_moi: 4, nop_bai: 5, qua: 6, chua_bao_ve: 7 };
   ds.sort((a, b) => thu[a.loai] - thu[b.loai] || Date.parse(b.luc) - Date.parse(a.luc));
   // #727: số ở tiêu đề «Cần Ba Mẹ để ý» của Trang chủ từng Con (không tính bài nộp — Trang chủ có mục «vừa làm xong») — client KHÔNG tự đếm;
   // Con không có dòng riêng ⇒ soCaNha (mục không gắn Con)
   const soTheoCon: Record<string, number> = {};
-  for (const c of new Set(ds.map((x) => x.con).filter((x): x is string => !!x))) soTheoCon[c] = demCanDeY(ds, { con: c, boNopBai: true });
+  for (const c of new Set(ds.flatMap((x) => x.con ? [x.con] : x.cacCon ?? []))) soTheoCon[c] = demCanDeY(ds, { con: c, boNopBai: true });
   const so = boSoCanBaMe(ds);
   // #1035: chấm tab Hôm nay (soTab) = chuông (soChuong) = so.tong — trước đây chấm tab bỏ bài nộp nên lệch chuông
-  return { ds, so, soChuong: so.tong, soTab: so.tong, soTheoCon, soCaNha: ds.filter((x) => !x.con && x.loai !== "nop_bai").length };
+  return { ds, so, soChuong: so.tong, soTab: so.tong, soTheoCon, soCaNha: ds.filter((x) => !x.con && !x.cacCon && x.loai !== "nop_bai").length };
 }
