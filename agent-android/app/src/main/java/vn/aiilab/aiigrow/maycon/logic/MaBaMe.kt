@@ -35,10 +35,14 @@ fun cauBaMeDung(den: Long, voHan: Boolean, gio: (Long) -> String) =
 
 /** Có mạng lại: phiên Ba Mẹ mở TẠI MÁY lúc mất mạng (`baMeDen`, giờ máy) còn giữ không. Máy chủ chỉ biết máy trống («chua» — đã nhận «roi»
  *  báo bù; nó không có vé để mở phiên Ba Mẹ) hoặc chưa có khối người dùng ⇒ giữ tới hạn / «Kết thúc phiên». Máy chủ báo trạng thái khác
- *  (bé đang dùng, phiên Ba Mẹ của máy chủ) ⇒ máy chủ là nguồn đúng: bỏ phiên tại máy. Không xét «Khoá ngay» của luật: đó là trạng thái kéo dài
- *  (máy có thể đã khoá từ trước khi mất mạng — chính lúc Ba Mẹ dùng mã), không phải lần bấm mới. */
-fun giuBaMeCucBo(baMeDen: Long, nd: NguoiDung?, now: Long): Boolean =
-    baMeDen > now && (nd == null || nd.loai == LoaiNguoiDung.CHUA)
+ *  (bé đang dùng, phiên Ba Mẹ của máy chủ) ⇒ máy chủ là nguồn đúng: bỏ phiên tại máy.
+ *  «Khoá ngay» là trạng thái kéo dài: `khoaLucMo` = máy đang «Khoá ngay» từ lúc mở phiên (Ba Mẹ dùng mã chính vì máy đang khoá) ⇒ không bỏ;
+ *  chỉ bỏ khi Ba Mẹ bấm «Khoá ngay» MỚI (khoaNgay chuyển false → true sau lúc mở — xem khoaLucMoSau). */
+fun giuBaMeCucBo(baMeDen: Long, nd: NguoiDung?, khoaNgay: Boolean, khoaLucMo: Boolean, now: Long): Boolean =
+    baMeDen > now && (nd == null || nd.loai == LoaiNguoiDung.CHUA) && !(khoaNgay && !khoaLucMo)
+
+/** Cờ «đang khoá từ lúc mở phiên» sau một nhịp: luật hết «Khoá ngay» một lần là bỏ cờ — lần «Khoá ngay» sau đó là lần bấm mới. */
+fun khoaLucMoSau(khoaLucMo: Boolean, khoaNgay: Boolean): Boolean = khoaLucMo && khoaNgay
 
 /** Câu cho lỗi nghiệp vụ máy chủ của luồng mã Ba Mẹ (ba-me-xac-thuc / ba-me-mo / ba-me-go-may); null = không phải lỗi của luồng này. */
 fun cauLoiMaBaMe(ma: String, conLan: Int, choGiay: Int): String? = when (ma) {
@@ -63,13 +67,13 @@ fun chiTietBaMeMoOffline(tenMay: String, phut: Int?, den: Long): Map<String, Any
  * Gỡ máy lúc mất mạng (Ba Mẹ đã xác nhận «Gỡ máy»): máy ngừng quản lý ngay tại chỗ, token CŨ giữ ở đây tới khi báo được máy chủ
  * `POST da-go {cach:"ma_ba_me"}` (máy chủ xoá máy khỏi gia đình) — rồi mới bỏ.
  */
-data class GoMayCho(val token: String, val mayChu: String, val luc: Long) {
-    fun json(): String = JSONObject().put("token", token).put("mayChu", mayChu).put("luc", luc).toString()
+data class GoMayCho(val token: String, val mayChu: String, val luc: Long, /** số lần máy chủ trả lỗi (5xx / 408 / 429) — mất mạng không tính */ val loi: Int = 0) {
+    fun json(): String = JSONObject().put("token", token).put("mayChu", mayChu).put("luc", luc).put("loi", loi).toString()
     companion object {
         fun doc(s: String?): GoMayCho? = try {
             if (s.isNullOrBlank()) null else JSONObject(s).let { o ->
                 val t = o.optString("token"); val m = o.optString("mayChu")
-                if (t.isBlank() || m.isBlank()) null else GoMayCho(t, m, o.optLong("luc"))
+                if (t.isBlank() || m.isBlank()) null else GoMayCho(t, m, o.optLong("luc"), o.optInt("loi"))
             }
         } catch (_: Exception) { null }
     }

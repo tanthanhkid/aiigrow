@@ -62,6 +62,7 @@ class MaBaMeTest {
     @Test fun goMayCho_luuDoc_vaKhiNaoBo() {
         val g = GoMayCho("tok", "https://x", t)
         assertEquals(g, GoMayCho.doc(g.json()))
+        assertEquals(3, GoMayCho.doc(g.copy(loi = 3).json())!!.loi)
         assertNull(GoMayCho.doc(null)); assertNull(GoMayCho.doc("{}")); assertNull(GoMayCho.doc("hỏng"))
         assertTrue(boGoMayCho(null))          // 2xx
         assertTrue(boGoMayCho(401))           // máy chủ đã xoá máy
@@ -84,14 +85,28 @@ class GiuBaMeCucBoTest {
     private val den = t + 60 * 60_000L
 
     @Test fun mayChuChiBietMayTrong_giuPhienTaiMay() {
-        assertTrue(giuBaMeCucBo(den, NguoiDung(LoaiNguoiDung.CHUA), t))
-        assertTrue(giuBaMeCucBo(den, null, t))
+        assertTrue(giuBaMeCucBo(den, NguoiDung(LoaiNguoiDung.CHUA), false, false, t))
+        assertTrue(giuBaMeCucBo(den, null, false, false, t))
     }
 
     @Test fun mayChuBaoKhac_hoacHetHan_boPhienTaiMay() {
-        assertFalse(giuBaMeCucBo(den, NguoiDung(LoaiNguoiDung.CON, "be1", "An", true), t))
-        assertFalse(giuBaMeCucBo(den, NguoiDung(LoaiNguoiDung.BA_ME, baMeDen = den), t))
-        assertFalse(giuBaMeCucBo(den, NguoiDung(LoaiNguoiDung.CHUA), den))
+        assertFalse(giuBaMeCucBo(den, NguoiDung(LoaiNguoiDung.CON, "be1", "An", true), false, false, t))
+        assertFalse(giuBaMeCucBo(den, NguoiDung(LoaiNguoiDung.BA_ME, baMeDen = den), false, false, t))
+        assertFalse(giuBaMeCucBo(den, NguoiDung(LoaiNguoiDung.CHUA), false, false, den))
+    }
+
+    @Test fun khoaNgay_chiBoKhiLaLanBamMoiSauLucMo() {
+        val chua = NguoiDung(LoaiNguoiDung.CHUA)
+        // lúc mở máy đang «Khoá ngay» (Ba Mẹ dùng mã chính vì khoá) ⇒ có mạng lại, khoá cũ còn ⇒ giữ
+        var lucMo = true
+        assertTrue(giuBaMeCucBo(den, chua, true, lucMo, t))
+        lucMo = khoaLucMoSau(lucMo, true); assertTrue(lucMo)
+        // Ba Mẹ mở khoá từ xa ⇒ cờ bỏ; sau đó «Khoá ngay» lần nữa = lần bấm mới ⇒ bỏ phiên
+        lucMo = khoaLucMoSau(lucMo, false); assertFalse(lucMo)
+        assertTrue(giuBaMeCucBo(den, chua, false, lucMo, t))
+        assertFalse(giuBaMeCucBo(den, chua, true, lucMo, t))
+        // lúc mở KHÔNG khoá ⇒ «Khoá ngay» sau đó ⇒ bỏ ngay
+        assertFalse(giuBaMeCucBo(den, chua, true, false, t))
     }
 }
 

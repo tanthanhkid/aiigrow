@@ -36,6 +36,7 @@ import vn.aiilab.aiigrow.maycon.logic.cauLoiMaBaMe
 import vn.aiilab.aiigrow.maycon.logic.chiTietBaMeMoOffline
 import vn.aiilab.aiigrow.maycon.logic.hanBaMe
 import vn.aiilab.aiigrow.maycon.logic.giuBaMeCucBo
+import vn.aiilab.aiigrow.maycon.logic.khoaLucMoSau
 import java.io.IOException
 
 /**
@@ -46,6 +47,12 @@ import java.io.IOException
 object PinMay {
     private const val TAG = "AiiGrowPin"
     private val khoa = Any()
+    /** #1093: máy vừa gỡ bằng mã Ba Mẹ (đặt dưới `khoa` cùng lúc xoá Kho — DichVuNhip.thucHienGo) ⇒ các lần ghi của nhịp / hồ sơ đang bay bỏ qua.
+     *  Ghép lại (quen) ⇒ bỏ cờ. */
+    @Volatile private var daGo = false
+
+    /** Chạy `f` (xoá Kho khi gỡ máy) dưới khoá PinMay và đánh dấu đã gỡ — lần ghi nào của PinMay vào sau cũng thấy cờ. */
+    fun goDuoiKhoa(f: () -> Unit) = synchronized(khoa) { daGo = true; f() }
 
     fun nguoiDung(k: Kho) = NguoiDung.doc(k.nguoiDung)
     /** Hồ sơ nhớ; hạn chờ suy từ `choGiay` tính theo LÚC NHẬN (k.lanHoSo), không theo lúc đọc lại. */
@@ -104,6 +111,7 @@ object PinMay {
             },
             ghi = { v, kq ->
                 synchronized(khoa) {
+                    if (daGo) return@synchronized
                     val conLai = viecConLai(ViecCho.doc(k.viecCho), v)
                     k.viecCho = conLai?.json()
                     // PIN đã đổi / bé bị gỡ khỏi máy ⇒ về màn chọn tên (chỉ khi chưa có việc mới chen vào)
@@ -116,9 +124,12 @@ object PinMay {
 
     /** Sau nhịp thành công: nhận `nguoiDung` (trừ khi tại máy vừa đổi người sau lúc nhịp bắt đầu, hoặc còn việc chưa gửi), lấy lại hồ sơ khi cần.
      *  Hạn Ba Mẹ của máy chủ đổi sang giờ máy. «Ba Mẹ dùng» mở tại máy lúc mất mạng (k.baMeDen): xem giuBaMeCucBo (#1093). */
+    private fun khoaNgay(r: JSONObject) = try { vn.aiilab.aiigrow.maycon.logic.docPhanHoiNhip(r.toString()).chinhSach.khoaNgay } catch (_: Exception) { false }
+
     fun sauNhip(k: Kho, r: JSONObject, batDau: Long) {
         val nd = docNguoiDung(r)?.let { if (it.loai == LoaiNguoiDung.BA_ME) it.copy(baMeDen = denTheoGioMay(it.baMeDen, k.lechGioMs)) else it }
         synchronized(khoa) {
+            if (daGo) return
             if (k.lanDoiNguoi < batDau && k.viecCho == null) {
                 val cu = nguoiDung(k)
                 k.nguoiDung = nd?.json()
@@ -126,10 +137,16 @@ object PinMay {
                 //     Ba Mẹ) ⇒ giữ tới «Kết thúc phiên» / hết thời lượng Ba Mẹ chọn; máy chủ báo trạng thái khác (bé đang dùng, phiên Ba Mẹ của máy
                 //     chủ) ⇒ máy chủ là nguồn đúng, bỏ phiên tại máy (logic/MaBaMe.kt › giuBaMeCucBo)
                 val nowSau = System.currentTimeMillis()
-                if (k.baMeDen != 0L && !giuBaMeCucBo(k.baMeDen, nd, nowSau)) {
-                    NhatKy.tin(TAG, if (k.baMeDen <= nowSau) "hết thời lượng «Ba Mẹ dùng» mở tại máy" else "có mạng lại — máy chủ báo trạng thái khác, hết «Ba Mẹ dùng» mở tại máy")
+                val kn = khoaNgay(r)
+                if (k.baMeDen != 0L && !giuBaMeCucBo(k.baMeDen, nd, kn, k.baMeKhoaLucMo, nowSau)) {
+                    NhatKy.tin(TAG, when {
+                        k.baMeDen <= nowSau -> "hết thời lượng «Ba Mẹ dùng» mở tại máy"
+                        kn && !k.baMeKhoaLucMo -> "Ba Mẹ vừa «Khoá ngay» — hết «Ba Mẹ dùng» mở tại máy"
+                        else -> "có mạng lại — máy chủ báo trạng thái khác, hết «Ba Mẹ dùng» mở tại máy"
+                    })
                     k.baMeDen = 0
                 }
+                k.baMeKhoaLucMo = k.baMeDen != 0L && khoaLucMoSau(k.baMeKhoaLucMo, kn)
                 if (nd?.loai != LoaiNguoiDung.BA_ME && k.baMeDen == 0L) k.baMeVoHan = false
                 if (nd?.loai != cu?.loai || nd?.conId != cu?.conId) k.lanHoSo = 0   // đổi người ⇒ lấy hồ sơ mới
             }
@@ -148,6 +165,7 @@ object PinMay {
         val r = MayChu(k.mayChu, k.token).hoSo()
         val now = System.currentTimeMillis()
         synchronized(khoa) {
+            if (daGo) return false
             // #337: gói luật theo bé (máy chung) lưu riêng, bỏ khỏi hồ sơ nhớ (hồ sơ đọc mỗi vòng — giữ gọn)
             k.goiOffline = goiOfflineJson(tachGoiOffline(r, docGoiOffline(k.goiOffline)))
             // trong lúc tải, tại máy vừa đổi người (vào / rời / Ba Mẹ) hoặc còn việc chưa gửi ⇒ giữ «ai đang dùng» cục bộ, không lấy bản máy chủ cũ hơn
@@ -170,6 +188,7 @@ object PinMay {
      * Gọi sau sauNhip, trên luồng mạng của DichVuNhip (napHoSo gọi máy chủ).
      */
     fun sauDsCon(ctx: Context, k: Kho, r: JSONObject) {
+        if (daGo) return
         val ds = docDsCon(r) ?: return
         val nd = nguoiDung(k)
         val conDung = nd?.takeIf { it.loai == LoaiNguoiDung.CON }?.conId
@@ -244,6 +263,7 @@ object PinMay {
             // 15/11 (#267): chốt phút bé đang dùng TRƯỚC khi máy về chọn tên ⇒ phút bé trước dừng tính, gửi dong-bo có `con` của bé đó
             try { DichVuNhip.chotPhut(ctx) } catch (e: Exception) { NhatKy.canh(TAG, "chốt phút bé trước lỗi", e) }
             synchronized(khoa) {
+                if (daGo) return@Thread
                 k.baMeDen = 0; k.baMeVoHan = false; datNguoi(k, NguoiDung(LoaiNguoiDung.CHUA), null)
                 if (!k.cheDoThu) k.viecCho = viecSauRoi(ViecCho.doc(k.viecCho), System.currentTimeMillis(), lyDo).json()
             }
@@ -311,6 +331,7 @@ object PinMay {
         val den = hanBaMe(now, phut)
         synchronized(khoa) {
             k.baMeDen = den; k.baMeVoHan = phut == null
+            k.baMeKhoaLucMo = try { k.phanHoi?.let { vn.aiilab.aiigrow.maycon.logic.docPhanHoiNhip(it).chinhSach.khoaNgay } ?: false } catch (_: Exception) { false }
             datNguoi(k, NguoiDung(LoaiNguoiDung.CHUA), null)   // phiên Con dừng (máy chủ làm vậy khi Ba Mẹ mở)
             if (!k.cheDoThu) k.viecCho = ViecCho("roi", luc = now).json()
         }
@@ -342,6 +363,8 @@ object PinMay {
 
     /** Máy rời gia đình / ghép lại ⇒ quên hồ sơ, người dùng, bộ đếm. */
     fun quen(k: Kho) = synchronized(khoa) {
+        daGo = false
+        k.baMeKhoaLucMo = false
         k.hoSo = null; k.lanHoSo = 0; k.goiOffline = null; k.nguoiDung = null; k.baMeDen = 0; k.baMeVoHan = false; k.demPin = null; k.viecCho = null; k.lanDoiNguoi = 0; k.mocBe = null
     }
 }

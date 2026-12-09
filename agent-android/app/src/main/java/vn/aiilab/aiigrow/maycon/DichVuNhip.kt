@@ -113,9 +113,9 @@ class DichVuNhip : Service() {
         NhatKy.tin(TAG, "dịch vụ bật — bản ${BuildConfig.VERSION_NAME}, Device Owner=${QuanTri.laDeviceOwner(this)}")
         taoKenh(this)
         batTienCanh()
-        dangChayDV = this
         luong = HandlerThread("aiigrow-nhip").apply { start() }
         h = Handler(luong.looper)
+        dangChayDV = this   // sau khi có h (goMayBangMaBaMe post vào h)
         ContextCompat.registerReceiver(this, nhanCaiApp, IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply {
             addAction(Intent.ACTION_PACKAGE_REMOVED); addAction(Intent.ACTION_PACKAGE_REPLACED)
             addAction(Intent.ACTION_PACKAGE_CHANGED)   // bật / tắt activity launcher
@@ -130,6 +130,18 @@ class DichVuNhip : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (daGo && ::h.isInitialized) {
+            // #1093: bản dịch vụ này đã gỡ (đang tắt). Được bật lại trước khi kịp huỷ: đã ghép lại + không còn lệnh gỡ ⇒ chạy lại bình thường;
+            //     còn lại ⇒ tắt tiếp (startForegroundService vẫn cần startForeground trước)
+            batTienCanh()
+            val k = Kho(this)
+            if (k.token != null && k.lenhGo == null) { daGo = false; h.post(::lap) }
+            else {
+                if (k.lenhGo != null) h.post { thucHienGo(this) }   // lệnh gỡ mới đến trong lúc bản này đang tắt ⇒ làm luôn
+                try { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() } catch (_: Exception) {}
+                return START_NOT_STICKY
+            }
+        }
         if (intent?.action == HANH_DONG_LAM_MOI && ::h.isInitialized) h.post { vong(true) }
         if (intent?.action == HANH_DONG_AP && ::h.isInitialized) h.post { vong(false) }   // áp ngay, không ép gọi máy chủ (mã offline)
         if (intent?.action == HANH_DONG_GO && ::h.isInitialized) h.post { goTaiMay() }   // #1093 (lệnh đọc từ k.lenhGo)
@@ -372,7 +384,7 @@ class DichVuNhip : Service() {
         if (tt.compareAndSet(0, 2)) return false   // chưa bắt đầu ⇒ huỷ hẳn
         var cho = true   // đã bắt đầu ⇒ chờ nốt (ngắn: chỉ ghi Kho)
         while (cho) try { xong.await(); cho = false } catch (_: InterruptedException) {}
-        return true
+        return daChay.get()
     }
 
     /** Ghép bằng token gói cài (QR Device Owner). true = Kho đổi (vừa ghép xong, hoặc gói bị từ chối hẳn). #707: lỗi vĩnh viễn (gói đã dùng /
@@ -766,9 +778,14 @@ class DichVuNhip : Service() {
             val lenh = LenhGo.doc(Kho(ctx).lenhGo)
             val cho = lenh?.goMayCho(System.currentTimeMillis())
             NhatKy.tin(TAG, "Ba Mẹ gỡ máy bằng mã Ba Mẹ — ngừng quản lý${if (cho != null) ", báo máy chủ khi có mạng" else ""}")
-            try { ThucThi.goHet(ctx) } catch (e: Exception) { NhatKy.canh(TAG, "gỡ máy bằng mã lỗi", e); Kho(ctx).xoaHet() }
+            // thứ tự chịu được chết giữa chừng: (1) ghi việc báo bù (giữ lần trước nếu đã có) → (2) gỡ + xoá Kho (xoaHet GIỮ lenhGo + goMayCho;
+            //     dưới khoá PinMay ⇒ lần ghi đang bay không chen vào) → (3) hẹn báo bù → (4) xoá lệnh. Chết trước (4) ⇒ lần bật sau làm lại từ (1).
+            if (cho != null && Kho(ctx).goMayCho == null) Kho(ctx).goMayCho = cho.json()
+            PinMay.goDuoiKhoa {
+                try { ThucThi.goHet(ctx) } catch (e: Exception) { NhatKy.canh(TAG, "gỡ máy bằng mã lỗi", e); Kho(ctx).xoaHet() }
+            }
             val k = Kho(ctx)
-            cho?.let { k.goMayCho = it.json(); ViecBaoGo.hen(ctx) }
+            if (k.goMayCho != null) ViecBaoGo.hen(ctx)
             k.lenhGo = null
         }
 

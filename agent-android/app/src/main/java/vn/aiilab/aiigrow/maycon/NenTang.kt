@@ -101,12 +101,18 @@ class ViecBaoGo(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
     override fun doWork(): Result {
         val k = Kho(applicationContext)
         val g = GoMayCho.doc(k.goMayCho) ?: return Result.success()
-        // 2xx ⇒ xong; máy chủ đã không còn máy (401 / 4xx) ⇒ xong. Đọc phản hồi lỗi SAU khi máy chủ đã xử lý (IOException) ⇒ lượt sau 401 ⇒ xong.
-        val xong = try { MayChu(g.mayChu, g.token).daGo("ma_ba_me"); true } catch (e: MayChu.Loi) { boGoMayCho(e.http) } catch (_: Exception) { false }
-        if (!xong) {
-            if (runAttemptCount < SO_LAN_TOI_DA) return Result.retry()
-            NhatKy.canh("AiiGrowGo", "báo gỡ máy bằng mã Ba Mẹ thất bại $SO_LAN_TOI_DA lần — bỏ")
-        }
+        // 2xx ⇒ xong; máy chủ đã không còn máy (401 / 4xx) ⇒ xong. Không tới được máy chủ (mất mạng / hết giờ — IOException) ⇒ thử lại mãi,
+        //     không tính lượt. Máy chủ lỗi (5xx / 408 / 429) ⇒ tính lượt; quá SO_LAN_TOI_DA ⇒ bỏ token cũ.
+        val xong = try { MayChu(g.mayChu, g.token).daGo("ma_ba_me"); true }
+            catch (e: MayChu.Loi) {
+                if (!boGoMayCho(e.http)) {
+                    val g2 = g.copy(loi = g.loi + 1)
+                    if (g2.loi < SO_LAN_TOI_DA) { if (GoMayCho.doc(k.goMayCho) == g) k.goMayCho = g2.json(); return Result.retry() }
+                    NhatKy.canh("AiiGrowGo", "báo gỡ máy bằng mã Ba Mẹ: máy chủ lỗi $SO_LAN_TOI_DA lần — bỏ")
+                    false
+                } else true
+            }
+            catch (_: Exception) { return Result.retry() }
         if (GoMayCho.doc(k.goMayCho) == g) k.goMayCho = null
         if (xong) NhatKy.tin("AiiGrowGo", "đã báo máy chủ lần gỡ máy bằng mã Ba Mẹ")
         return Result.success()
@@ -114,7 +120,7 @@ class ViecBaoGo(ctx: Context, p: WorkerParameters) : Worker(ctx, p) {
 
     companion object {
         private const val TEN = "aiigrow-bao-go"
-        /** Lùi dần từ 1 phút (trần 5 giờ của WorkManager) — 20 lần ≈ vài ngày có mạng mà vẫn hỏng ⇒ bỏ token cũ. */
+        /** Số lần MÁY CHỦ trả lỗi (không tính mất mạng) trước khi bỏ token cũ. Lùi dần từ 1 phút (trần 5 giờ của WorkManager). */
         const val SO_LAN_TOI_DA = 20
         fun hen(ctx: Context, thay: Boolean = true) {
             val r = OneTimeWorkRequestBuilder<ViecBaoGo>()
