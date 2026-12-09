@@ -224,7 +224,7 @@ struct AppConView: View {
   /// (chữ, tốt?) cho viên trạng thái.
   private var ketNoi: (String, Bool) {
     if tray.matKetNoi || tt == nil { return (TrayLogic.dongKhoiDongLai, false) }
-    if tt?.daGhep != true { return ("Máy chưa ghép với Ba Mẹ", false) }
+    if tt?.daGhep != true { return (tt?.cauHinhHong == true ? TrayLogic.dongCauHinhHong : "Máy chưa ghép với Ba Mẹ", false) }
     if tt?.matMang == true { return ("Mất mạng · sao vẫn trừ", false) }
     return ("Đã kết nối", true)
   }
@@ -322,7 +322,8 @@ struct AppConView: View {
     } else {
       TheCon(nen: ClayMau.canhSoft) {
         Chu(ketNoi.0, co: 16, dam: .bold, mau: ClayMau.loi)
-        Chu(tt?.daGhep == false ? "Ba Mẹ cần ghép máy này trong app AiiGrow của Ba Mẹ." : "Con chờ vài giây nhé.", co: 14, mau: ClayMau.loi)
+        Chu(tt?.cauHinhHong == true ? TrayLogic.huongDanCauHinhHong
+            : tt?.daGhep == false ? "Ba Mẹ cần ghép máy này trong app AiiGrow của Ba Mẹ." : "Con chờ vài giây nhé.", co: 14, mau: ClayMau.loi)
       }
     }
   }

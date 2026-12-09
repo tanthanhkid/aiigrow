@@ -33,6 +33,17 @@ final class TrayLogicTests: XCTestCase {
     XCTAssertTrue(TrayLogic.dongBanDangChay(t, banTray: "0.1.1").hasPrefix("AiiGrow bản 0.1.2 (menu này bản 0.1.1"), "tray chưa nạp lại ⇒ vẫn báo bản daemon thật")
   }
 
+  func testCauHinhHongBaoGhepLai() {   // #1107: cùng chữ với agent-win
+    var t = tt(daGhep: false, con: false)
+    XCTAssertEqual(TrayLogic.tieuDeThanh(t, matKetNoi: false, nhanLuc: t0, bayGio: t0), "Chưa ghép")
+    XCTAssertEqual(TrayLogic.dongTrangThai(t, matKetNoi: false, nhanLuc: t0, bayGio: t0), "Máy chưa ghép — Ba Mẹ cần ghép máy này")
+    t.cauHinhHong = true
+    XCTAssertEqual(TrayLogic.tieuDeThanh(t, matKetNoi: false, nhanLuc: t0, bayGio: t0), "Cần ghép lại")
+    XCTAssertEqual(TrayLogic.dongTrangThai(t, matKetNoi: false, nhanLuc: t0, bayGio: t0), "Máy cần ghép lại — cấu hình AiiGrow bị hỏng")
+    XCTAssertEqual(TrayLogic.dongDauMenu(t, matKetNoi: false, nhanLuc: t0, bayGio: t0), "Máy cần ghép lại — cấu hình AiiGrow bị hỏng")
+    XCTAssertTrue(TrayLogic.canGhep(t, laAdmin: true), "Ba Mẹ vẫn ghép lại được từ khay")
+  }
+
   // MARK: chonMan
   func testChonMan() {
     XCTAssertEqual(TrayLogic.chonMan(nil), .khong)

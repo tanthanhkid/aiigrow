@@ -414,6 +414,25 @@ final class CauHinhHongTests: XCTestCase {
     XCTAssertFalse(k.hong)
   }
 
+  /// #1107: cả tệp chính lẫn .bak hỏng ⇒ trạng thái daemon gửi khay có cauHinhHong; chưa có tệp (máy mới) thì không.
+  func testTrangThaiDaemon_CauHinhHong() async throws {
+    let k = kho()
+    try k.ghi(cfg("T-1"))
+    try Data(count: 10342).write(to: URL(fileURLWithPath: k.duongDan))
+    try Data(count: 512).write(to: URL(fileURLWithPath: k.duongDanDuPhong))
+    let dh = DongHoGia()
+    let b = BoMay(api: ApiClient(mayChu: "https://x.test", token: nil, session: HttpMock.session()), heThong: HeThongGia(), kho: k,
+                  tuyChon: TuyChonBoMay(duongDanHosts: tm + "/hosts", thuMucChinhSach: tm + "/Managed"), dongHo: { dh.thuc }, donDieu: { dh.donDieu })
+    let t = await b.apChinhSach()
+    XCTAssertFalse(t.daGhep)
+    XCTAssertEqual(t.cauHinhHong, true)
+    let bMoi = BoMay(api: ApiClient(mayChu: "https://x.test", token: nil, session: HttpMock.session()), heThong: HeThongGia(),
+                     kho: ConfigStore(duongDan: tm + "/khac.json"), tuyChon: TuyChonBoMay(duongDanHosts: tm + "/hosts", thuMucChinhSach: tm + "/Managed"),
+                     dongHo: { dh.thuc }, donDieu: { dh.donDieu })
+    let tMoi = await bMoi.apChinhSach()
+    XCTAssertNil(tMoi.cauHinhHong, "máy mới chưa ghép không phải «cần ghép lại»")
+  }
+
   func testChuaCoTep_KhongHong() {
     XCTAssertNil(kho().doc())
     XCTAssertFalse(kho().hong)

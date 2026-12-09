@@ -169,6 +169,7 @@ final class TrayApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func muc(_ ten: String, _ sel: Selector) { let i = NSMenuItem(title: ten, action: sel, keyEquivalent: ""); i.target = self; m.addItem(i) }
     func dong(_ s: String) { let i = NSMenuItem(title: s, action: nil, keyEquivalent: ""); i.isEnabled = false; m.addItem(i) }
     dong(TrayLogic.dongDauMenu(t, matKetNoi: model.matKetNoi, nhanLuc: model.nhanLuc, bayGio: bay))
+    if t?.daGhep == false, t?.cauHinhHong == true, !model.matKetNoi { dong(TrayLogic.dongGoiYGhepLai) }   // #1107
     if let c = TrayLogic.dongCanhBaoAdmin(t) { dong(c) }
     if let y = TrayLogic.dongYeuCau(t?.yeuCauCho ?? []) { dong(y) }
     if let t, t.matMang, !model.matKetNoi { dong("Đang chạy theo giờ đã lưu (mất mạng)") }
