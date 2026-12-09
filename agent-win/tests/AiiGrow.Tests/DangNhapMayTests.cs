@@ -183,6 +183,34 @@ public class DangNhapMayTests
         Assert.Equal("c1", d.ConId);
     }
 
+    /// <summary>#1029 máy dùng chung: bé A đăng xuất, bé B chọn tên + PIN. Lượt dong-bo định kỳ gửi TRONG LÚC đăng nhập B (máy chủ chưa ghi B ⇒ «chưa ai»)
+    /// trả về sau khi B đã vào: không được đẩy B về màn chọn tên. Dịch vụ ghi mốc đổi người = lúc máy chủ trả lời đăng nhập (NguoiDungMay.DangNhapBeAsync).</summary>
+    [Fact]
+    public void Doi_be_may_chung_luot_dong_bo_gui_trong_luc_dang_nhap_khong_day_be_moi_ra()
+    {
+        var d = new DangNhapMay();
+        DangNhapView.VaoCon(d, "cA", "Con A", null, Moc);
+        DangNhapView.Roi(d, Moc.AddMinutes(10), baoMayChu: false);              // A đăng xuất (đã báo máy chủ)
+        Assert.Equal(LockReasons.ChonTen, DangNhapView.ApDung(Mo(), d, Moc.AddMinutes(10)).LockReason);
+        var batDau = Moc.AddMinutes(11);                                         // B bấm vào: chờ khoá đổi người + máy chủ
+        var guiDongBo = batDau.AddSeconds(2);                                    // lượt dong-bo gửi lúc máy chủ chưa ghi B
+        var mayChuTraLoi = batDau.AddSeconds(4);
+        DangNhapView.VaoCon(d, "cB", "Con B", null, mayChuTraLoi);
+        var (doi, viec) = DangNhapView.NhanTuMayChu(d, new NguoiDungMayChu { Loai = LoaiNguoiDung.Chua }, guiDongBo, mayRieng: false, batDau.AddSeconds(6));
+        Assert.False(doi);
+        Assert.Equal(ViecSauDongBo.KhongCo, viec);
+        Assert.Equal("cB", d.ConId);
+        Assert.Null(DangNhapView.ApDung(Mo(), d, batDau.AddSeconds(6)).LockReason);
+        // mốc cũ (lúc bắt đầu) thì phản hồi đó đẩy B ra — đúng lỗi đã sửa
+        var cu = new DangNhapMay();
+        DangNhapView.VaoCon(cu, "cB", "Con B", null, batDau);
+        Assert.True(DangNhapView.NhanTuMayChu(cu, new NguoiDungMayChu { Loai = LoaiNguoiDung.Chua }, guiDongBo, false, batDau.AddSeconds(6)).DaDoi);
+        // lượt dong-bo gửi SAU khi máy chủ đã ghi B thì trả đúng B ⇒ giữ nguyên
+        var ndB = new NguoiDungMayChu { Loai = LoaiNguoiDung.Con, Con = new() { Id = "cB", Ten = "Con B" } };
+        Assert.False(DangNhapView.NhanTuMayChu(d, ndB, mayChuTraLoi.AddSeconds(30), false, mayChuTraLoi.AddSeconds(31)).DaDoi);
+        Assert.Equal("cB", d.ConId);
+    }
+
     [Fact]
     public void Dang_xuat_bao_may_chu_o_luot_dong_bo_ke()
     {

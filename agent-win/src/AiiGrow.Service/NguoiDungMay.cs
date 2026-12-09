@@ -24,7 +24,9 @@ public sealed class NguoiDungMay
     private ApiClient? Api()
     {
         var cfg = _rt.Config;
-        return cfg is { Paired: true } ? new ApiClient(cfg.Server, cfg.Token) : null;
+        // #1029: 15 giây (không phải 20 mặc định) — đăng nhập bé chờ khoá đổi người tới 6 giây + một lượt HTTP, phải xong trước hạn 25 giây của pipe
+        // (lố hạn thì khay báo lỗi chung trong khi máy chủ có thể đã ghi bé ⇒ lượt dong-bo sau lại báo đăng xuất bé đó)
+        return cfg is { Paired: true } ? new ApiClient(cfg.Server, cfg.Token, timeoutGiay: 15) : null;
     }
 
     private string HoSoChoKhay(HoSoMay hs) => JsonSerializer.Serialize(hs.ChoKhay(), Json.Options);
@@ -81,7 +83,10 @@ public sealed class NguoiDungMay
         try
         {
             var kq = await api.DangNhapBeAsync(conId, pin, ct);
-            _rt.CapNhatDangNhap(d => { DangNhapView.VaoCon(d, conId, kq.Con?.Ten ?? be?.Ten, kq.Con?.Avatar ?? be?.Avatar, now); return true; });
+            // #1029: mốc đổi người = lúc máy chủ ĐÃ ghi bé (sau await), không phải lúc bắt đầu: lượt dong-bo gửi trong lúc chờ khoá / chờ máy chủ còn mang
+            // «chưa ai» (bé trước vừa đăng xuất) — mốc cũ hơn lúc gửi lượt đó thì NhanTuMayChu áp «chưa ai» và đẩy bé vừa vào về màn chọn tên
+            var vao = DateTimeOffset.Now;
+            _rt.CapNhatDangNhap(d => { DangNhapView.VaoCon(d, conId, kq.Con?.Ten ?? be?.Ten, kq.Con?.Avatar ?? be?.Avatar, vao); return true; });
             _log.LogInformation("Bé {ten} vào máy (PIN {pin})", kq.Con?.Ten ?? be?.Ten, kq.CoPin ? "có" : "chưa đặt");
             _rt.RequestSyncSoon();   // Policy / quỹ / sao của bé này
             return new PipeResponse { Ok = true, Status = kq.CanDatPin ? "can_dat_pin" : "ok", Message = kq.CanDatPin ? ManChonTenView.ChuaDatPin : null };
@@ -149,7 +154,8 @@ public sealed class NguoiDungMay
         {
             var kq = await api.BaMeMoAsync(sach, ct);
             var den = kq.BaMeDung?.Den ?? now.AddMinutes(Math.Clamp(kq.Phut, 5, 120));
-            _rt.CapNhatDangNhap(d => { DangNhapView.VaoBaMe(d, den, false, now); return true; });
+            var vao = DateTimeOffset.Now;   // #1029: mốc đổi người sau khi máy chủ ghi (như DangNhapBeAsync)
+            _rt.CapNhatDangNhap(d => { DangNhapView.VaoBaMe(d, den, false, vao); return true; });
             _log.LogInformation("Ba Mẹ mở máy bằng mã: {phut} phút (tới {den:HH:mm})", kq.Phut, den.ToLocalTime());
             _rt.RequestSyncSoon();
             return new PipeResponse { Ok = true, Status = "ok", Message = $"Ba Mẹ dùng máy tới {den.ToLocalTime():HH:mm}." };
