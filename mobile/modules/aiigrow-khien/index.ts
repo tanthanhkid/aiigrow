@@ -5,7 +5,7 @@ import { requireOptionalNativeModule } from "expo";
 
 import { taoKhien, type BanNative } from "./src/vo.ts";
 
-export type { KetQuaDongBo, Khien, NguonDongBo, NhanChon, Quyen, SoApp, XinTuManChan } from "./src/vo.ts";
+export type { KetQuaDongBo, Khien, KiemBaMe, NguonDongBo, NhanChon, Quyen, SoApp, XinTuManChan } from "./src/vo.ts";
 
 const khien = taoKhien(requireOptionalNativeModule<BanNative>("AiigrowKhien"));
 
@@ -19,3 +19,6 @@ export const apLai = khien.apLai;
 export const soApp = khien.soApp;
 export const moChonApp = khien.moChonApp;
 export const layXinTuManChan = khien.layXinTuManChan;
+export const kiemMaBaMeOffline = khien.kiemMaBaMeOffline;
+export const moChoBaMeOffline = khien.moChoBaMeOffline;
+export const ketThucBaMeOffline = khien.ketThucBaMeOffline;

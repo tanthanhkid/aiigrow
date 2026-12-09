@@ -14,7 +14,7 @@ type ThamSoTai = {
   ma: string;
   /** máy đang mở trang; «khac» ⇒ Windows (bộ cài phổ biến nhất) */
   nen: NenTai;
-  /** link mở app AiiGrow Con cũ (aiigrowcon://) — trang /tai iPhone không dùng nữa (#1068: một app, app AiiGrow chưa nhận link này) */
+  /** link mở app AiiGrow tự ghép (aiigrow://cai/<token>, #1086) — trang /cai dùng; trang /tai iPhone hướng dẫn cài TestFlight + mã */
   moApp: string | null;
   /** màn đang xem: chinh = nút tải đúng máy · cu = «Máy quá cũ» · dang-tai = «Đang tải» · dung = «Tải bị dừng» */
   man: ManTai;

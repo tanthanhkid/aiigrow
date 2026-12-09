@@ -56,6 +56,8 @@ public enum Khoa {
   public static let xinChoMang = "xinChoMang"
   /// 15/11: nút màn chặn dẫn tới đâu — "cai" (ngoài danh sách ⇒ Xin Ba Mẹ mở) | "vay" (hết sao ⇒ Xin Ba Mẹ cho vay sao).
   public static let xinTuManChanLoai = "xinTuManChanLoai"
+  /// #1096: hạn «vé» sau khi máy tự kiểm mã Ba Mẹ lúc mất mạng (10 phút, một lượt) — chỉ khi còn vé mới mở được cho Ba Mẹ.
+  public static let veBaMeOffline = "veBaMeOffline"
 }
 
 /// Sự kiện agent (POST api/device/su-kien, server/lib/may-con.ts › SU_KIEN_MAY): `ma` một lần ⇒ gửi lại khi có mạng không ghi trùng.

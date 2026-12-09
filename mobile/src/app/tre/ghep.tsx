@@ -32,8 +32,9 @@ export default function Ghep() {
 }
 
 function GhepMan() {
-  const p = useLocalSearchParams<{ buoc?: string; tu?: string }>();
-  const [buoc, setBuoc] = useState<Buoc>(may.co() ? (p.buoc === "quyen_chua" ? "quyen_chua" : "quyen") : "chao");
+  const p = useLocalSearchParams<{ buoc?: string; tu?: string; goi?: string }>();
+  // #1086 mở từ link ghép /cai/<token> (src/app/cai/[token].tsx) ⇒ bỏ màn chào, tự ghép bằng token gói cài
+  const [buoc, setBuoc] = useState<Buoc>(may.co() ? (p.buoc === "quyen_chua" ? "quyen_chua" : "quyen") : p.goi ? "chua" : "chao");
   const [ma, setMa] = useState("");
   const [conLan, setConLan] = useState(GHEP_THU_TOI_DA);
   const [dungChung, setDungChung] = useState(false);
@@ -67,6 +68,13 @@ function GhepMan() {
       else setBuoc(k);
     } finally { dangGui.current = false; setDangChay(false); }
   };
+  // máy đã ghép thì bỏ qua token (không ghép đè); lỗi (gói hết hạn / mất mạng…) ⇒ màn lỗi như ghép bằng QR
+  const daTuGhep = useRef(false);
+  useEffect(() => {
+    if (daTuGhep.current || may.co() || !p.goi) return;
+    daTuGhep.current = true;
+    void ghep({ goi: p.goi });
+  }, [p.goi]); // eslint-disable-line react-hooks/exhaustive-deps
   const moNhap = () => { setMa(""); setMocMa((m) => m ?? Date.now() + MA_PHUT * 60_000); setBuoc("nhap"); };
   const go = (k: string) => {
     if (ma.length >= 6) return;
@@ -84,6 +92,7 @@ function GhepMan() {
         <ManD lui={() => setBuoc("chao")} day={<><NutD chu="Gõ mã 6 số của Ba Mẹ" bam={moNhap} /><NutD chu="Quét QR trên máy Ba Mẹ" loai="phu" ic="tim_kiem" bam={() => setBuoc("qr")} /></>}>
           <TieuD chu="Máy này chưa ghép" />
           <ChuD co={15} mau={D.chu2}>Nhờ Ba Mẹ mở AiiGrow nhé.</ChuD>
+          <LoiD loi={loi} />
           <TheD style={{ gap: 14 }}>
             <BuocD n={1} tieu="Ba Mẹ mở AiiGrow" phu="Cả nhà › Ghép thêm máy" />
             <BuocD n={2} tieu="Máy Ba Mẹ hiện mã 6 số" phu={`Mã đổi sau ${MA_PHUT} phút`} />

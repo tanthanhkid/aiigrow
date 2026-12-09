@@ -11,11 +11,18 @@ export function maTuQr(s: string | null | undefined): { ma?: string; goi?: strin
   try {
     const u = new URL(t);
     const ma = (u.searchParams.get("ma") ?? "").replace(/\D/g, "");
-    const goi = u.searchParams.get("g") ?? "";
+    // #1086: QR / link ghép iPhone `https://<máy chủ>/cai/<token>` (lib/chuyen-doi.ts huongDanCai("ios")) — token trong đường dẫn
+    const goi = u.searchParams.get("g") ?? tokenTuDuongCai(u.pathname) ?? "";
     if (ma.length === 6) return { ma, ...(goi ? { goi } : {}) };
     if (goi) return { goi };
   } catch { /* không phải URL */ }
   return null;
+}
+
+/** Token gói cài trong đường `/cai/<token>` (16–128 ký tự base64url) — như ios-khien/ConCore/LienKet.swift. Sai dạng ⇒ null. */
+export function tokenTuDuongCai(duong: string | null | undefined): string | null {
+  const m = /^\/?cai\/([A-Za-z0-9_-]{16,128})\/?$/.exec(String(duong ?? ""));
+  return m ? m[1] : null;
 }
 
 export type LoiGhep = "sai" | "het_han" | "mat_mang" | "khoa" | "khac";

@@ -79,6 +79,21 @@ public final class AiigrowKhienModule: Module {
       if man.presentingViewController == nil, !daXong { daXong = true; KhienApp.dangChonApp = false; promise.resolve(false) }
     }.runOnQueue(.main)
 
+    // #1096 mã Ba Mẹ khi mất mạng: { kq: dung|sai|daDung|choThuLai|chuaCoBiMat, conLan?, choGiay? } — chỉ kiểm, ghi vé 10 phút
+    AsyncFunction("kiemMaBaMeOffline") { (ma: String) async -> [String: Any] in
+      await KhienApp.noiTiep { KhienApp.vo().kiemMaBaMeOffline(ma).tuDien }
+    }
+
+    // «Mở máy cho Ba Mẹ» lúc mất mạng (cần vé): phút 1–720 | null = đến khi kết thúc ⇒ hạn ISO; null = chưa kiểm mã / vé hết hạn
+    AsyncFunction("moChoBaMeOffline") { (phut: Int?) async -> String? in
+      await KhienApp.noiTiep { KhienApp.vo().moChoBaMeOffline(phut: phut).map(NgayISO.viet) }
+    }
+
+    // «Kết thúc phiên» lúc mất mạng: máy về «Ai đang dùng máy?», khiên áp lại
+    AsyncFunction("ketThucBaMeOffline") { () async in
+      await KhienApp.noiTiep { KhienApp.vo().ketThucBaMeOffline() }
+    }
+
     // { luc, loai? } | null — đọc rồi xoá
     Function("layXinTuManChan") { () -> [String: Any]? in
       guard let x = KhienApp.vo().layXinTuManChan() else { return nil }

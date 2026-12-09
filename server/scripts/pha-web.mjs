@@ -191,7 +191,7 @@ if (GIAO_DIEN) {
     P("tai-mac", "/tai", "Tải bộ cài cho Mac", "mac"),
     P("tai-iphone", "/tai", "Cài AiiGrow qua TestFlight", "iphone"),
     P("tai-android", "/tai", "Tải AiiGrow Con cho Android", "android"),
-    P("cai", "/cai/Ab3dEf9hJk2mNp4qRs6t", "Mở AiiGrow Con, nhập mã"),
+    P("cai", "/cai/Ab3dEf9hJk2mNp4qRs6t", "Đã cài? Mở AiiGrow để ghép"),
     P("chinh-sach-rieng-tu", "/chinh-sach-rieng-tu", "AiiGrow Privacy Policy"),
     P("loi-404", "/api/khong-co-duong-nay", "Không tìm thấy trang này"),
     Q("quay-dang-nhap", "Vào quầy", { token: null }),

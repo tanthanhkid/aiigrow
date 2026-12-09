@@ -10,6 +10,8 @@ export type KetQuaDongBo = { ok: boolean; khienLyDo?: string; loi?: string; chua
 export type SoApp = { hoc: number; giaiTri: number; chan: number };
 /** `loai`: "vay" (hết sao ⇒ xin vay sao) | "cai" (app ngoài danh sách ⇒ xin thêm app). iOS không cho biết tên app bị chặn ⇒ `app` để trống. */
 export type XinTuManChan = { app?: string; loai?: string; luc: string };
+/** #1096 máy tự kiểm mã Ba Mẹ lúc mất mạng. `khong_ho_tro` = không có module native (Android, web, bản không bật khiên). */
+export type KiemBaMe = { kq: "dung" | "sai" | "daDung" | "choThuLai" | "chuaCoBiMat" | "khong_ho_tro"; conLan?: number; choGiay?: number };
 
 /** Mặt native (Swift: mobile/ios-khien/ExpoModule/AiigrowKhienModule.swift). */
 export interface BanNative {
@@ -21,7 +23,13 @@ export interface BanNative {
   soApp(): SoApp;
   moChonApp(nhan: NhanChon): Promise<boolean>;
   layXinTuManChan(): XinTuManChan | null;
+  /** #1096 (bản native trước #1096 không có ⇒ coi như không hỗ trợ). */
+  kiemMaBaMeOffline?(ma: string): Promise<{ kq: string; conLan?: number; choGiay?: number }>;
+  moChoBaMeOffline?(phut: number | null): Promise<string | null>;
+  ketThucBaMeOffline?(): Promise<void>;
 }
+
+const KQ_BA_ME: readonly KiemBaMe["kq"][] = ["dung", "sai", "daDung", "choThuLai", "chuaCoBiMat"];
 
 const QUYEN: readonly Quyen[] = ["chua", "duoc", "tu_choi", "khong_ho_tro"];
 const quyenTu = (s: unknown): Quyen => (QUYEN.includes(s as Quyen) ? (s as Quyen) : "chua");
@@ -81,6 +89,28 @@ export function taoKhien(ban: BanNative | null) {
     async moChonApp(nhan: NhanChon): Promise<boolean> {
       if (!ban) return false;
       try { return await ban.moChonApp(nhan); } catch { return false; }
+    },
+
+    /** #1096 mã Ba Mẹ khi mất mạng: máy tự kiểm bằng bí mật offline (mọi biến thể 60/30/15) — chưa đổi gì, chỉ ghi vé 10 phút. */
+    async kiemMaBaMeOffline(ma: string): Promise<KiemBaMe> {
+      if (!ban?.kiemMaBaMeOffline) return { kq: "khong_ho_tro" };
+      try {
+        const r = await ban.kiemMaBaMeOffline(ma);
+        const kq = KQ_BA_ME.includes(r.kq as KiemBaMe["kq"]) ? (r.kq as KiemBaMe["kq"]) : "khong_ho_tro";
+        return { kq, ...(typeof r.conLan === "number" ? { conLan: r.conLan } : {}), ...(typeof r.choGiay === "number" ? { choGiay: r.choGiay } : {}) };
+      } catch { return { kq: "khong_ho_tro" }; }
+    },
+
+    /** «Mở máy cho Ba Mẹ» lúc mất mạng (cần vé của `kiemMaBaMeOffline`): phút 1–720 | null = đến khi kết thúc ⇒ hạn ISO; null = vé hết / lỗi. */
+    async moChoBaMeOffline(phut: number | null): Promise<string | null> {
+      if (!ban?.moChoBaMeOffline) return null;
+      try { return (await ban.moChoBaMeOffline(phut)) ?? null; } catch { return null; }
+    },
+
+    /** «Kết thúc phiên» lúc mất mạng: máy về «Ai đang dùng máy?», khiên áp lại. */
+    async ketThucBaMeOffline(): Promise<void> {
+      if (!ban?.ketThucBaMeOffline) return;
+      try { await ban.ketThucBaMeOffline(); } catch { /* lượt đồng bộ sau áp lại theo máy chủ */ }
     },
 
     /** Lời xin Con bấm trên màn chặn (ShieldAction) — đọc một lần rồi xoá. */

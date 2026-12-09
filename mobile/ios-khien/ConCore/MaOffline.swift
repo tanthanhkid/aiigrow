@@ -153,3 +153,29 @@ public struct MoTamOffline: Codable, Equatable {
     }
   }
 }
+
+/// #1096 — kết quả máy tự kiểm mã Ba Mẹ (app AiiGrow trên iPhone, mất mạng): chỉ KIỂM, chưa đổi gì trên máy.
+public enum KetQuaXacThucOffline: String, Codable { case dung, sai, daDung, choThuLai, chuaCoBiMat }
+
+extension MoTamOffline {
+  /// Mã Ba Mẹ lúc mất mạng (#1096): nhận mọi biến thể 60 / 30 / 15 nhưng KHÔNG mở theo số phút trong mã — Ba Mẹ chọn sau
+  /// («Mở máy cho Ba Mẹ» / «Đăng xuất và gỡ máy»). Cùng luật với `thuMo`: sai 5 lần / 10 phút ⇒ chờ, mỗi mã một lượt, đồng hồ lùi ⇒ không nhận.
+  public mutating func xacThuc(biMat: String?, ma: String?, now: Date) -> KetQuaXacThucOffline {
+    guard let biMat, !biMat.isEmpty else { return .chuaCoBiMat }
+    if giayCho(now) > 0 { return .choThuLai }
+    let sach = (ma ?? "").filter(\.isNumber)
+    if let t = [maCuoiLuc, thayMuonNhat].compactMap({ $0 }).max(), now < t.addingTimeInterval(-120) { return .daDung }
+    if let cu = maCuoi, let luc = maCuoiLuc, sach == cu, now.timeIntervalSince(luc) < Self.nhoMaDaDung, now >= luc.addingTimeInterval(-60) {
+      return .daDung
+    }
+    guard MaOffline.kiemPhut(biMat, sach, now: now) != nil else { saiLuc.append(now); return .sai }
+    maCuoi = sach; maCuoiLuc = now; saiLuc = []
+    return .dung
+  }
+
+  /// «Mở máy cho Ba Mẹ» lúc mất mạng: gỡ mọi khoá tới `den` (số phút Ba Mẹ đặt, hoặc trần 24 giờ khi «Đến khi kết thúc»).
+  public mutating func moChoBaMe(den: Date, now: Date) {
+    moTu = now; moDen = den; thayMuonNhat = max(thayMuonNhat ?? now, now)
+    phutMo = max(1, Int((den.timeIntervalSince(now) / 60).rounded()))
+  }
+}

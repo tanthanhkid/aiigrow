@@ -74,3 +74,28 @@ test("quyền: chuỗi lạ ⇒ chua; từ chối kèm mã lỗi giữ mã", asy
   assert.deepEqual(await k.xinQuyenChiTiet(true), { quyen: "tu_choi", loi: "restricted" });
   assert.equal(await k.xinQuyen(true), "tu_choi");
 });
+
+test("#1096 mã Ba Mẹ khi mất mạng: không native / native cũ ⇒ khong_ho_tro; native ⇒ chuyển kết quả, lỗi ⇒ trung tính", async () => {
+  const rong = taoKhien(null);
+  assert.deepEqual(await rong.kiemMaBaMeOffline("123456"), { kq: "khong_ho_tro" });
+  assert.equal(await rong.moChoBaMeOffline(30), null);
+  await rong.ketThucBaMeOffline();
+  assert.deepEqual(await taoKhien(banGia()).kiemMaBaMeOffline("123456"), { kq: "khong_ho_tro" }, "native trước #1096");
+  const goi: string[] = [];
+  const k = taoKhien(banGia({
+    kiemMaBaMeOffline: async (ma) => { goi.push(`kiem:${ma}`); return ma === "111111" ? { kq: "dung" } : { kq: "sai", conLan: 3 }; },
+    moChoBaMeOffline: async (p) => { goi.push(`mo:${p}`); return "2026-12-09T10:00:00.000Z"; },
+    ketThucBaMeOffline: async () => { goi.push("ketThuc"); },
+  }));
+  assert.deepEqual(await k.kiemMaBaMeOffline("111111"), { kq: "dung" });
+  assert.deepEqual(await k.kiemMaBaMeOffline("222222"), { kq: "sai", conLan: 3 });
+  assert.equal(await k.moChoBaMeOffline(null), "2026-12-09T10:00:00.000Z");
+  await k.ketThucBaMeOffline();
+  assert.deepEqual(goi, ["kiem:111111", "kiem:222222", "mo:null", "ketThuc"]);
+  const hong = taoKhien(banGia({ kiemMaBaMeOffline: async () => { throw new Error("x"); }, moChoBaMeOffline: async () => { throw new Error("x"); },
+    ketThucBaMeOffline: async () => { throw new Error("x"); } }));
+  assert.deepEqual(await hong.kiemMaBaMeOffline("1"), { kq: "khong_ho_tro" });
+  assert.equal(await hong.moChoBaMeOffline(5), null);
+  await hong.ketThucBaMeOffline();
+  assert.deepEqual(await taoKhien(banGia({ kiemMaBaMeOffline: async () => ({ kq: "la" }) })).kiemMaBaMeOffline("1"), { kq: "khong_ho_tro" });
+});

@@ -184,4 +184,48 @@ final class VoKhienTests: XCTestCase {
   func testSoApp() {
     XCTAssertEqual(vo().soApp(), ["hoc": 3, "giaiTri": 5, "chan": 1])
   }
+
+  // #1096 mã Ba Mẹ khi mất mạng: chỉ kiểm (mọi biến thể, không theo số phút trong mã) ⇒ vé một lượt ⇒ Ba Mẹ chọn số phút / đến khi kết thúc
+  func voBiMat(_ bm: String? = "bimat-thu") -> VoKhien {
+    VoKhien(kho: kho, khien: khien, lich: lich, uyQuyen: uq, chon: ChonGia(), token: token, phienBan: "p", vanChuyen: vc, docBiMatOffline: { bm })
+  }
+
+  func testMaBaMeOfflineKiemRoiMoChoBaMe() {
+    let t = vn(26, 10), v = voBiMat()
+    token.t = "tk1"
+    XCTAssertNil(v.moChoBaMeOffline(phut: 30, now: t), "chưa kiểm mã ⇒ không mở")
+    XCTAssertEqual(v.kiemMaBaMeOffline("000000", now: t), KetQuaKiemBaMe(kq: .sai, conLan: 4))
+    let ma = MaOffline.ma(MaOffline.biMatPhut("bimat-thu", 15), now: t)
+    XCTAssertEqual(v.kiemMaBaMeOffline(ma, now: t).kq, .dung)
+    XCTAssertEqual(v.kiemMaBaMeOffline(ma, now: t.addingTimeInterval(30)).kq, .daDung, "mỗi mã một lượt")
+    XCTAssertNil(kho.doc(PhienMay.self, Khoa.phienMay), "kiểm xong chưa đổi gì trên máy")
+    let den = v.moChoBaMeOffline(phut: 45, now: t.addingTimeInterval(60))
+    XCTAssertEqual(den, t.addingTimeInterval(60 + 45 * 60), "theo số phút Ba Mẹ đặt, không theo 15 phút trong mã")
+    XCTAssertNil(v.moChoBaMeOffline(phut: 45, now: t.addingTimeInterval(70)), "vé một lượt")
+    let ph = kho.doc(PhienMay.self, Khoa.phienMay)
+    XCTAssertEqual(ph?.loai, .baMe); XCTAssertEqual(ph?.offline, true); XCTAssertEqual(ph?.baMeDen, den)
+    XCTAssertEqual(kho.doc(MoTamOffline.self, Khoa.moTamOffline)?.hanMo(t.addingTimeInterval(120)), den)
+    XCTAssertTrue((kho.doc([SuKienMay].self, Khoa.suKienCho) ?? []).contains { $0.loai == "mo_ma_offline" && $0.chiTiet["ba_me"] == "1" })
+    v.ketThucBaMeOffline(now: t.addingTimeInterval(600))
+    XCTAssertEqual(kho.doc(PhienMay.self, Khoa.phienMay)?.loai, .chua, "Kết thúc phiên ⇒ Ai đang dùng máy?")
+    XCTAssertNil(kho.doc(MoTamOffline.self, Khoa.moTamOffline)?.hanMo(t.addingTimeInterval(601)))
+    // đến khi kết thúc = 24 giờ
+    let t2 = t.addingTimeInterval(3600)
+    XCTAssertEqual(v.kiemMaBaMeOffline(MaOffline.ma("bimat-thu", now: t2), now: t2).kq, .dung)
+    XCTAssertEqual(v.moChoBaMeOffline(phut: nil, now: t2), t2.addingTimeInterval(24 * 3600))
+    // vé quá 10 phút không dùng được
+    let t3 = t.addingTimeInterval(7200)
+    XCTAssertEqual(v.kiemMaBaMeOffline(MaOffline.ma(MaOffline.biMatPhut("bimat-thu", 30), now: t3), now: t3).kq, .dung)
+    XCTAssertNil(v.moChoBaMeOffline(phut: 10, now: t3.addingTimeInterval(601)))
+  }
+
+  func testMaBaMeOfflineSaiNamLanChoVaChuaCoBiMat() {
+    let t = vn(26, 10), v = voBiMat()
+    for i in 1...4 { XCTAssertEqual(v.kiemMaBaMeOffline("00000\(i)", now: t).conLan, 5 - i) }
+    let r = v.kiemMaBaMeOffline("000009", now: t)
+    XCTAssertEqual(r.kq, .sai); XCTAssertEqual(r.conLan, 0); XCTAssertEqual(r.choGiay, 600)
+    XCTAssertEqual(v.kiemMaBaMeOffline(MaOffline.ma("bimat-thu", now: t), now: t.addingTimeInterval(5)).kq, .choThuLai, "đang chờ ⇒ mã đúng cũng chưa nhận")
+    XCTAssertEqual(voBiMat(nil).kiemMaBaMeOffline("123456", now: t).kq, .chuaCoBiMat)
+    XCTAssertEqual(KetQuaKiemBaMe(kq: .sai, conLan: 2).tuDien["kq"] as? String, "sai")
+  }
 }

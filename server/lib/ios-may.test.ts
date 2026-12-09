@@ -22,11 +22,11 @@ const nhip = async (tok: string, ios?: Record<string, unknown>) => {
 const ios = (o: Record<string, unknown> = {}) => ({ soAppHoc: 4, soAppGiaiTri: 6, soAppChan: 9, soDanhMucGiaiTri: 2, phutDaDung: 55, uyQuyen: "child", ...o });
 
 test("AASA: appID theo APPLE_TEAM_ID (mặc định ADUL7HT969), chỉ /cai/*; token trang cài được lọc", () => {
-  assert.deepEqual(lk.aasa({}), { applinks: { details: [{ appIDs: ["ADUL7HT969.vn.aiilab.aiigrow.con"], components: [{ "/": "/cai/*" }] }] } });
-  assert.equal(lk.aasa({ APPLE_TEAM_ID: "ABCDE12345" }).applinks.details[0].appIDs[0], "ABCDE12345.vn.aiilab.aiigrow.con");
+  assert.deepEqual(lk.aasa({}), { applinks: { details: [{ appIDs: ["ADUL7HT969.vn.aiilab.aiigrow", "ADUL7HT969.vn.aiilab.aiigrow.con"], components: [{ "/": "/cai/*" }] }] } });
+  assert.equal(lk.aasa({ APPLE_TEAM_ID: "ABCDE12345" }).applinks.details[0].appIDs[0], "ABCDE12345.vn.aiilab.aiigrow");
   assert.equal(lk.teamId({ APPLE_TEAM_ID: "  " }), "ADUL7HT969");
   assert.equal(lk.chuanToken('ab-C_9"><script>'), "ab-C_9script");
-  assert.equal(lk.lienKetApp("tok1"), "aiigrowcon://cai/tok1");
+  assert.equal(lk.lienKetApp("tok1"), "aiigrow://cai/tok1");
 });
 
 test("next.config: /.well-known/... và /cai/... không bị rewrite fallback nuốt (fallback chỉ chạy khi không có trang), không bị redirect", async () => {
