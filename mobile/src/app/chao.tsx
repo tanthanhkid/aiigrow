@@ -34,7 +34,7 @@ export default function Chao() {
                 boxShadow: "4px 4px 8px rgba(120,98,70,0.28), -4px -4px 8px #FFFBF5" } as never}>
                 <Image source={GIOT} style={{ width: 19, height: 22 }} resizeMode="contain" accessibilityIgnoresInvertColors />
               </View>
-              <Text accessibilityRole="header" style={{ fontFamily: F.rat, fontSize: 20, letterSpacing: -0.4, color: NAVY_CHU }}>AiiGrow</Text>
+              <Text style={{ fontFamily: F.rat, fontSize: 20, letterSpacing: -0.4, color: NAVY_CHU }}>AiiGrow</Text>
               {!web ? (
                 // App gốc cũng là app của Con trên điện thoại / máy tính bảng chưa ghép ⇒ lối nhỏ góc trên phải, chữ navy gạch chân vàng đồng cho đọc được trên nền kem
                 <Pressable onPress={() => router.push("/tre")} accessibilityRole="link" accessibilityLabel="Đây là máy của con? Mở màn của con" hitSlop={6}
@@ -46,7 +46,7 @@ export default function Chao() {
             <View style={{ marginTop: 22, borderRadius: 30, backgroundColor: NAVY_THE, overflow: "hidden", boxShadow: "8px 8px 16px rgba(120,98,70,0.28), -8px -8px 16px #FFFBF5" } as never}>
               <NenChao />
               <View style={{ paddingHorizontal: 22, paddingBottom: 26, alignItems: "center" }}>
-                <Text style={{ fontFamily: F.rat, fontSize: 34, lineHeight: 41, letterSpacing: -0.8, color: KEM, textAlign: "center" }}>{"Mỗi việc nhỏ.\nMột bước lớn."}</Text>
+                <Text accessibilityRole="header" style={{ fontFamily: F.rat, fontSize: 34, lineHeight: 41, letterSpacing: -0.8, color: KEM, textAlign: "center" }}>{"Mỗi việc nhỏ.\nMột bước lớn."}</Text>
                 <Text style={{ marginTop: 12, fontFamily: F.thuong, fontSize: 14, lineHeight: 21, color: "rgba(255,251,245,0.72)", textAlign: "center" }}>
                   {"Cùng con tạo thói quen tốt,\nđể thời gian bên nhau ý nghĩa hơn."}
                 </Text>
@@ -72,7 +72,7 @@ export default function Chao() {
           </View>
         </ScrollView>
       </SafeAreaView>
-      {noi ? <View pointerEvents="box-none" style={{ position: "absolute", left: 16, right: 16, bottom: le.bottom + 24 }}>{noi}</View> : null}
+      {noi ? <View pointerEvents="box-none" style={{ position: "absolute", left: 16, right: 16, top: le.top + 64 }}>{noi}</View> : null}
     </View>
   );
 }
