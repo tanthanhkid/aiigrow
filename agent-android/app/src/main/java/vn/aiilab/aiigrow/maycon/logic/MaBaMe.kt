@@ -27,13 +27,17 @@ fun docPhutBaMe(s: String?): Int? = s?.trim()?.takeIf { it.isNotEmpty() && it.al
 /** Hạn phiên Ba Mẹ mở tại máy (mất mạng). `phut` null = «Đến khi kết thúc». KHÔNG theo số phút trong mã. */
 fun hanBaMe(now: Long, phut: Int?): Long = now + (phut ?: PHUT_DEN_KHI_KET_THUC) * 60_000L
 
-/** Hạn này là phiên «Đến khi kết thúc» (dài hơn thời lượng tối đa Ba Mẹ đặt được) ⇒ không hiện «tới HH:mm». */
-fun laDenKhiKetThuc(den: Long, now: Long) = den - now > PHUT_BA_ME_TOI_DA * 60_000L + 60_000L
-
-/** Dòng trạng thái phiên Ba Mẹ (thông báo thường trực / màn chính). */
-fun cauBaMeDung(den: Long, now: Long, gio: (Long) -> String) =
-    if (laDenKhiKetThuc(den, now)) "Ba Mẹ đang dùng máy đến khi kết thúc phiên · không trừ giờ của con"
+/** Dòng trạng thái phiên Ba Mẹ (thông báo thường trực / màn chính). `voHan` = Ba Mẹ chọn «Đến khi kết thúc» (Kho.baMeVoHan — cờ lưu cùng phiên,
+ *  không suy từ thời gian còn lại). */
+fun cauBaMeDung(den: Long, voHan: Boolean, gio: (Long) -> String) =
+    if (voHan) "Ba Mẹ đang dùng máy đến khi kết thúc phiên · không trừ giờ của con"
     else "Ba Mẹ đang dùng máy tới ${gio(den)} · không trừ giờ của con"
+
+/** Có mạng lại: phiên Ba Mẹ mở TẠI MÁY lúc mất mạng (`baMeDen`, giờ máy) còn giữ không. Máy chủ chỉ biết máy trống («chua» — đã nhận «roi»
+ *  báo bù; nó không có vé để mở phiên Ba Mẹ) hoặc chưa có khối người dùng ⇒ giữ tới hạn / «Kết thúc phiên». Máy chủ báo trạng thái khác
+ *  (bé đang dùng, phiên Ba Mẹ của máy chủ) hoặc Ba Mẹ «Khoá ngay» ⇒ máy chủ là nguồn đúng: bỏ phiên tại máy. */
+fun giuBaMeCucBo(baMeDen: Long, nd: NguoiDung?, khoaNgay: Boolean, now: Long): Boolean =
+    baMeDen > now && !khoaNgay && (nd == null || nd.loai == LoaiNguoiDung.CHUA)
 
 /** Câu cho lỗi nghiệp vụ máy chủ của luồng mã Ba Mẹ (ba-me-xac-thuc / ba-me-mo / ba-me-go-may); null = không phải lỗi của luồng này. */
 fun cauLoiMaBaMe(ma: String, conLan: Int, choGiay: Int): String? = when (ma) {

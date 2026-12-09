@@ -99,6 +99,8 @@ class Kho(ctx: Context) {
     var lanHoSo: Long get() = p.getLong("lanHoSo", 0); set(v) = p.edit().putLong("lanHoSo", v).apply()
     var nguoiDung: String? get() = p.getString("nguoiDung", null); set(v) = p.edit().putString("nguoiDung", v).apply()
     var baMeDen: Long get() = p.getLong("baMeDen", 0); set(v) = p.edit().putLong("baMeDen", v).apply()
+    /** #1093: phiên Ba Mẹ hiện tại là «Đến khi kết thúc» (Ba Mẹ chọn lúc mở — có mạng hay mất mạng) ⇒ không hiện «tới HH:mm». */
+    var baMeVoHan: Boolean get() = p.getBoolean("baMeVoHan", false); set(v) = p.edit().putBoolean("baMeVoHan", v).apply()
     var demPin: String? get() = p.getString("demPin", null); set(v) = p.edit().putString("demPin", v).apply()
     var viecCho: String? get() = p.getString("viecCho", null); set(v) = p.edit().putString("viecCho", v).apply()
     /** 15/11: sổ phút theo bé (logic/SoPhutBe.kt) — gửi `dong-bo {usage[].con, phutBoiMa}` để máy chủ trừ sao. */

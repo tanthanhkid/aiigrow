@@ -125,7 +125,7 @@ class ManChinh : Activity() {
         tBaMe?.let { t ->
             val den = anhCong.baMeDen
             val now = System.currentTimeMillis()
-            t.text = if (den > 0 && vn.aiilab.aiigrow.maycon.logic.laDenKhiKetThuc(den, now)) "Đến khi Ba Mẹ kết thúc phiên"   // #1093 «Đến khi kết thúc»
+            t.text = if (den > 0 && k.baMeVoHan) "Đến khi Ba Mẹ kết thúc phiên"   // #1093 «Đến khi kết thúc»
                 else if (den > 0) "Tới ${G.gio(den)} · còn ${G.mmssDai(((den - now) / 1000).toInt())}" else "Hết giờ Ba Mẹ dùng — máy về «Ai đang dùng máy?»."
         }
         if (k.daGhep && cong != Cong.BA_ME) capNhatSo(k)

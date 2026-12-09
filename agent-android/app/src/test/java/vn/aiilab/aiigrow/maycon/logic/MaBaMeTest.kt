@@ -19,10 +19,9 @@ class MaBaMeTest {
     @Test fun hanBaMe_theoLuaChon_khongTheoMa() {
         assertEquals(t + 45 * 60_000L, hanBaMe(t, 45))
         assertEquals(t + 24 * 3600_000L, hanBaMe(t, null))
-        assertTrue(laDenKhiKetThuc(hanBaMe(t, null), t))
-        assertFalse(laDenKhiKetThuc(hanBaMe(t, PHUT_BA_ME_TOI_DA), t))
-        assertEquals("Ba Mẹ đang dùng máy đến khi kết thúc phiên · không trừ giờ của con", cauBaMeDung(hanBaMe(t, null), t) { "x" })
-        assertEquals("Ba Mẹ đang dùng máy tới 10:30 · không trừ giờ của con", cauBaMeDung(hanBaMe(t, 30), t) { "10:30" })
+        // «Đến khi kết thúc» theo CỜ lưu cùng phiên — sau 12 giờ vẫn không hiện «tới HH:mm»
+        assertEquals("Ba Mẹ đang dùng máy đến khi kết thúc phiên · không trừ giờ của con", cauBaMeDung(hanBaMe(t, null), true) { "x" })
+        assertEquals("Ba Mẹ đang dùng máy tới 10:30 · không trừ giờ của con", cauBaMeDung(hanBaMe(t, 30), false) { "10:30" })
     }
 
     @Test fun ve_hetSau10Phut() {
@@ -77,5 +76,22 @@ class MaBaMeCauTest {
         assertEquals("Mã chưa đúng. Còn 4 lần thử.", cauMaBaMeOffline(KetQuaMoOffline.SAI, MoTamOffline(saiLuc = listOf(t)), t))
         val cho = MoTamOffline(saiLuc = List(5) { t - it })
         assertEquals("Nhập sai nhiều lần — thử lại sau 10 phút.", cauMaBaMeOffline(KetQuaMoOffline.CHO_THU_LAI, cho, t))
+    }
+}
+
+class GiuBaMeCucBoTest {
+    private val t = 1_761_400_000_000L
+    private val den = t + 60 * 60_000L
+
+    @Test fun mayChuChiBietMayTrong_giuPhienTaiMay() {
+        assertTrue(giuBaMeCucBo(den, NguoiDung(LoaiNguoiDung.CHUA), false, t))
+        assertTrue(giuBaMeCucBo(den, null, false, t))
+    }
+
+    @Test fun mayChuBaoKhac_hoacKhoaNgay_hoacHetHan_boPhienTaiMay() {
+        assertFalse(giuBaMeCucBo(den, NguoiDung(LoaiNguoiDung.CON, "be1", "An", true), false, t))
+        assertFalse(giuBaMeCucBo(den, NguoiDung(LoaiNguoiDung.BA_ME, baMeDen = den), false, t))
+        assertFalse(giuBaMeCucBo(den, NguoiDung(LoaiNguoiDung.CHUA), true, t))
+        assertFalse(giuBaMeCucBo(den, NguoiDung(LoaiNguoiDung.CHUA), false, den))
     }
 }

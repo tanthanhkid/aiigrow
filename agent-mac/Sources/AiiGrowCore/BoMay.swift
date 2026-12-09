@@ -464,7 +464,7 @@ public actor BoMay {
     // Khoá: đếm ngược rồi đóng phiên Con.
     var demNguoc: Int? = nil
     if hl.khoa, let uidCon = cauHinh.uidCon, laCon, !manKhoa {
-      // mất mạng + mã gỡ được: đếm ngược DÀI (5 phút) để Ba Mẹ kịp đọc mã — hết vẫn đăng xuất (màn khoá của tray tắt được, không phải hàng rào)
+      // đếm ngược thường rồi đăng xuất (màn khoá của tray tắt được, không phải hàng rào); #1094: mã Ba Mẹ không còn mở tạm ⇒ không nới chờ mã
       demNguoc = tienKhoa(uidCon: uidCon, chan: chan, giay: tuyChon.demNguocKhoaGiay)
     } else {
       khoaLuc = nil
@@ -1032,12 +1032,15 @@ public actor BoMay {
   /// Mất mạng: đọc – kiểm – ghi lượt dùng mã (bộ nhớ trước, rồi đĩa — ghi đĩa lỗi thì mã đúng KHÔNG đăng xuất để Ba Mẹ gõ lại; lượt sai vẫn tính).
   private func dangXuatMaOffline(_ sach: String) -> TraLoi {
     let now = dongHo()
-    var st = cauHinh.moTamOffline ?? MoTamOffline()
+    let truoc = cauHinh.moTamOffline
+    var st = truoc ?? MoTamOffline()
     let kq = st.dungMa(biMat: policy?.maOfflineBiMat, ma: sach, now: now)
     let cau = st.cau(kq, now: now)
     cauHinh.moTamOffline = st
     do { try kho.sua { $0.moTamOffline = st } } catch {
-      if kq == .daMo { return .loi(ma: "luu_loi", chu: "Chưa lưu được, Ba Mẹ thử lại nhé.") }
+      // mã đúng mà chưa lưu được ⇒ KHÔNG đăng xuất và trả lại trạng thái trước lượt này (mã chưa tính là đã dùng — Ba Mẹ gõ lại được;
+      // lượt đúng không thêm lượt sai nào nên không mất gì). Mã sai ⇒ giữ lượt sai trong bộ nhớ (giới hạn dò vẫn tính).
+      if kq == .daMo { cauHinh.moTamOffline = truoc; return .loi(ma: "luu_loi", chu: "Chưa lưu được, Ba Mẹ thử lại nhé.") }
     }
     if kq == .sai, st.saiLuc.count == MoTamOffline.saiToiDa { themSuKien("sai_ma_offline", ["soLan": String(st.saiLuc.count)]) }
     if kq == .chuaCoBiMat { return .loi(ma: "chua_co_bi_mat", chu: cau) }

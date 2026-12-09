@@ -81,8 +81,14 @@ final class MaOfflineTests: XCTestCase {
     XCTAssertEqual(t1.cheDo, .khoa); XCTAssertNotEqual(t1.nhapMaOffline, true); XCTAssertNotNil(t1.demNguocGiay)
     let ap = await b.vongAp(); XCTAssertNotEqual(ap.demNguocGiay, 300, "không nới đếm ngược để chờ mã")
     if case .duoc = QuyenIPC.kiem(.maOffline(ma: "1"), uidGoi: 502, uidCon: 501, daGhep: true, laAdmin: { _ in true }) { XCTFail("chỉ uid Con") }
+    // ghi đĩa lỗi (thư mục chỉ đọc): mã đúng KHÔNG đăng xuất và chưa tính là đã dùng — gõ lại được khi lưu được
+    chmod(thuMuc, 0o500)
+    let loiLuu = await b.xuLyIPC(.maOffline(ma: "957503"), uidGoi: 501)
+    chmod(thuMuc, 0o700)
+    guard case .loi(let maLoi, _) = loiLuu else { return XCTFail("\(loiLuu)") }
+    XCTAssertEqual(maLoi, "luu_loi")
     let dung = await b.xuLyIPC(.maOffline(ma: "957503"), uidGoi: 501)
-    XCTAssertEqual(dung, .thongBao(chu: BoMay.cauDaDangXuat))
+    XCTAssertEqual(dung, .thongBao(chu: BoMay.cauDaDangXuat), "gõ lại đúng mã sau lần lưu lỗi vẫn nhận")
     XCTAssertNil(kho.doc()?.moTamOffline?.moDen, "không mở tạm")
     XCTAssertEqual(kho.doc()?.moTamOffline?.maCuoi, "957503", "mã đã dùng lưu đĩa")
     guard case .trangThai(let t2) = await b.xuLyIPC(.trangThai, uidGoi: 501) else { return XCTFail() }
