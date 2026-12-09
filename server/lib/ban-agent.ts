@@ -12,6 +12,7 @@ import type { May } from "./gia-dinh.ts";
  *  Đồng hồ là giờ thật (máy ngủ vẫn tính). */
 const CHU_KY_KIEM_PHUT = 15;
 
+// 0.2.57 (09/12, #1114 máy không có AppLocker (Windows Home): exe phụ Ba Mẹ đã duyệt (opencode-cli của OpenCode) không bị đóng mãi, ghi theo SHA-256 đúng tệp — PR #1120, bản #1121): exe từ CI agent-win run 48256949577 (job build goc, main a6b1d1d8); sha256 đo trên tệp tải về từ Release v0.2.57.
 // 0.2.56 (09/12, #1105 cấu hình ghi an toàn + bản dự phòng, #1093–#1095 mã Ba Mẹ chỉ «Đăng xuất», #1015 exe phụ cùng người ký chạy tiếp sau cập nhật, #1029 bé vừa vào máy dùng chung không bị đẩy về màn chọn tên — PR #1106 #1108 #1110 #1112, bản #1115): exe từ CI agent-win run 48242011974 (job build goc, main 04c8b039); sha256 đo trên tệp tải về từ Release v0.2.56.
 // 0.2.55 (07/12, #1029 «Đổi người / Đăng xuất» trên máy riêng hiện hộp «Máy riêng của <bé>» — PR #1032, bản #1033): exe từ CI agent-win run 47768619222 (job build goc, main b4589326); sha256 đo trên tệp tải về từ Release v0.2.55.
 // 0.2.54 (07/12, #1015 exe phụ của app bị AppLocker chặn — cùng chữ ký số app cha tự chạy, khác thì báo Ba Mẹ, #1016 khay không giành phím / dịch vụ không áp lại AppLocker, #1019 thẻ «Tệp trên máy» — PR #1021 #1022 #1024, bản #1026): exe từ CI agent-win run 47737980368 (job build goc, main f1205cdc); sha256 đo trên tệp tải về từ Release v0.2.54.
@@ -60,9 +61,9 @@ const CHU_KY_KIEM_PHUT = 15;
 // (0.2.12: run 40648893556, commit ae9f0c1, PR #171.)
 export const BAN_AGENT_WINDOWS = {
   chuKyKiemPhut: CHU_KY_KIEM_PHUT,
-  version: "0.2.56",
-  url: "https://aiigrow.aiilab.vn/tai/AiiGrow-Setup-0.2.56.exe",
-  sha256: "c0d521e958d35303fa7aa7147856d10c9671ea6d328d1fdac6dbfc9438517d34",
+  version: "0.2.57",
+  url: "https://aiigrow.aiilab.vn/tai/AiiGrow-Setup-0.2.57.exe",
+  sha256: "1f377632cf0ee1035dd7c77b9fc33a13ef65783471d24638a29c3d02ed2f3cfb",
 } as const;
 
 /** Bản agent macOS (agent-mac, tệp .pkg ký Developer ID + notarize). Phát bản: `KY_APP=… KY_PKG=… NOTARY=1 agent-mac/goi/build-pkg.sh` →
