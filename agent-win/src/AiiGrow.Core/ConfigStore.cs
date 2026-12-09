@@ -70,7 +70,7 @@ public sealed class ConfigStore
         if (!hongNoiDung)
         {
             // tệp đang bị khoá / không có quyền đọc lúc này (không phải nội dung hỏng) ⇒ không ghi đè tệp chính, không báo «cần ghép lại»
-            DatTrangThai($"Chưa đọc được cấu hình {FilePath} ({loi})" + (bak != null && dungBakKhiKhoa ? " — tạm dùng bản dự phòng." : "."));
+            DatTrangThai($"Chưa đọc được cấu hình {FilePath} ({loi}), bản dự phòng " + (bak != null ? "đọc được." : "cũng chưa đọc được."));   // cùng câu cho Load / Update ⇒ không báo lặp
             return dungBakKhiKhoa ? bak : null;
         }
         if (bak != null)

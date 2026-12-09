@@ -195,9 +195,17 @@ public sealed class AgentRuntime
         }
     }
 
+    private long _thuDocLaiTick;
+
     public void ReloadIfChanged()
     {
         if (Store.LastWriteUtc != _cfgStamp) LoadConfig();
+        // #1105: có tệp mà chưa đọc được (đang bị khoá / bản dự phòng bận) ⇒ giờ ghi không đổi vẫn thử đọc lại, 30 giây một lần
+        else if (Config == null && _cfgStamp != DateTime.MinValue && Environment.TickCount64 - _thuDocLaiTick > 30_000)
+        {
+            _thuDocLaiTick = Environment.TickCount64;
+            LoadConfig();
+        }
     }
 
     public bool TokenInvalid { get; set; }

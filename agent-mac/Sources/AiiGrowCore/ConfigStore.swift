@@ -150,7 +150,9 @@ public final class ConfigStore {
   public var hong: Bool {
     guard FileManager.default.fileExists(atPath: duongDan) else { return false }
     let (c, _, hongNd) = docTep(duongDan)
-    return c == nil && hongNd && docTep(duongDanDuPhong).0 == nil
+    guard c == nil && hongNd else { return false }
+    let (b, _, bHongNd) = docTep(duongDanDuPhong)
+    return b == nil && bHongNd
   }
 
   /// nil nếu chưa có, hoặc tệp chính hỏng mà bản dự phòng cũng hỏng (daemon coi như chưa ghép, có ghi lỗi).
@@ -165,12 +167,16 @@ public final class ConfigStore {
       baoTrangThai("Lỗi: chưa đọc được cấu hình \(duongDan) (\(loi ?? "?")).")
       return nil
     }
-    let (bak, loiBak, _) = FileManager.default.fileExists(atPath: duongDanDuPhong) ? docTep(duongDanDuPhong) : (nil, "không có bản dự phòng", true)
+    let (bak, loiBak, bakHongNd) = FileManager.default.fileExists(atPath: duongDanDuPhong) ? docTep(duongDanDuPhong) : (nil, "không có bản dự phòng", true)
     if let bak, let d = try? Data(contentsOf: URL(fileURLWithPath: duongDanDuPhong)) {
       let khoiPhuc = (try? GhiTep.nguyenKhoi(d, vao: duongDan, quyen: 0o600)) != nil
         ? "đã khôi phục tệp chính từ bản dự phòng" : "dùng bản dự phòng, chưa ghi lại được tệp chính"
       baoTrangThai("Lỗi cấu hình \(duongDan) hỏng (\(loi ?? "?")) — \(khoiPhuc).")
       return bak
+    }
+    if !bakHongNd {   // bản dự phòng chỉ chưa đọc được lúc này ⇒ chưa kết luận, lần sau thử lại
+      baoTrangThai("Lỗi cấu hình \(duongDan) hỏng (\(loi ?? "?")), chưa đọc được bản dự phòng (\(loiBak ?? "?")) — sẽ thử lại.")
+      return nil
     }
     baoTrangThai("Lỗi cấu hình \(duongDan) hỏng (\(loi ?? "?")), bản dự phòng cũng không dùng được (\(loiBak ?? "?")) — máy cần ghép lại.")
     return nil
@@ -235,7 +241,7 @@ public enum GhiTep {
       }
     }
     fchmod(fd, quyen)               // umask không được nới quyền
-    fsync(fd)
+    if fcntl(fd, F_FULLFSYNC) != 0 { fsync(fd) }   // #1105: fsync trên macOS không xả bộ đệm ổ — mất điện vẫn mất dữ liệu
     close(fd)
     guard ok, rename(tam, duongDan) == 0 else {
       unlink(tam)
