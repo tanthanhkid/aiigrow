@@ -1,6 +1,6 @@
 // Universal link ghép iPhone/iPad vào app AiiGrow (MỘT app cho Ba Mẹ và máy Con, #1068): `huongDanCai("ios")` in QR `<máy chủ>/cai/<token>`
 // (lib/chuyen-doi.ts). iOS chỉ mở thẳng app khi máy chủ phục vụ apple-app-site-association (AASA) khớp appID và app khai
-// `applinks:<miền>` (mobile/app.config.ts); chưa cài app thì rơi vào trang /cai/<token>. App nhận /cai/<token> ⇒ màn ghép tự ghép (#1086).
+// `applinks:<miền>` (mobile/app.config.ts); chưa cài app thì rơi vào trang /cai/<token>. App nhận /cai/<token> ⇒ màn ghép, bấm «Ghép máy với Ba Mẹ» là ghép bằng token (#1086).
 const BUNDLE_APP = "vn.aiilab.aiigrow";
 /** App rời «AiiGrow Con» cũ (agent-ios) — bỏ hẳn từ 08/12; giữ trong AASA tới khi gỡ agent-ios khỏi repo (máy còn cài bản cũ vẫn mở được). */
 const BUNDLE_APP_CON_CU = "vn.aiilab.aiigrow.con";

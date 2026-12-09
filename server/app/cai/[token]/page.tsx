@@ -26,7 +26,7 @@ export default async function TrangCai({ params }: { params: Promise<{ token: st
         {token ? (
           <>
             <a className="tb-tai" href={lienKetApp(token)} style={{ minHeight: 70 }}><span>Đã cài? Mở AiiGrow để ghép</span><MuiTiep /></a>
-            <p className="tb-nho">Mở AiiGrow từ nút trên thì máy tự ghép, không cần gõ mã.<br />Hoặc gõ mã 6 số trên điện thoại Ba Mẹ (dùng được 10 phút) hay quét QR. Mã gói cài: <code>{token}</code></p>
+            <p className="tb-nho">Mở AiiGrow từ nút trên rồi bấm «Ghép máy với Ba Mẹ», không cần gõ mã.<br />Hoặc gõ mã 6 số trên điện thoại Ba Mẹ (dùng được 10 phút) hay quét QR. Mã gói cài: <code>{token}</code></p>
           </>
         ) : <p className="tb-nho">Mở AiiGrow, bấm «Máy của con?» rồi gõ mã 6 số trên điện thoại Ba Mẹ (dùng được 10 phút) hoặc quét QR</p>}
       </div>

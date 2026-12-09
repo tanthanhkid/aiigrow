@@ -10,6 +10,7 @@ import { usePhien } from "@/lib/phien";
 import { Rob, useLam, useTai } from "@/lib/ui";
 import { useTre } from "@/lib/ui-tre";
 import { may, type HoSoBe, type HoSoMay } from "@/lib/api-tre";
+import { Khien } from "@/lib/khien-app";
 import { BONG_D, D } from "@/lib/diu";
 import { chuAvt } from "@/lib/con-diu";
 import { VienSao } from "@/lib/man-con";
@@ -20,6 +21,9 @@ export default function ChonTen() {
   // link sâu mở app nguội (vd thông báo từ màn chặn, #1071): chờ TreProvider nạp token máy rồi mới kết luận «chưa ghép»
   if (!san) return <ManD><ChoD tai={() => {}} /></ManD>;
   if (!may.co()) return <Redirect href="/tre/ghep" />;
+  // #1096 phiên Ba Mẹ mở lúc mất mạng còn hạn (app bị tắt giữa chừng) ⇒ về màn «Ba Mẹ đang dùng» để còn «Kết thúc phiên»
+  const off = Khien.phienBaMeOffline();
+  if (off) return <Redirect href={`/tre/ba-me?den=${encodeURIComponent(off.den)}${off.denKhiKetThuc ? "&vo=1" : ""}`} />;
   return <DanhSach />;
 }
 

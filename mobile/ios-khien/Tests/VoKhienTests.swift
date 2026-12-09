@@ -209,11 +209,21 @@ final class VoKhienTests: XCTestCase {
     v.ketThucBaMeOffline(now: t.addingTimeInterval(600))
     XCTAssertEqual(kho.doc(PhienMay.self, Khoa.phienMay)?.loai, .chua, "Kết thúc phiên ⇒ Ai đang dùng máy?")
     XCTAssertEqual(kho.doc([ViecChoMang].self, Khoa.viecChoMang)?.map(\.loai), ["khoa_lai"], "có mạng lại phát khoa-lai trước nhip")
+    v.boViecPhien()
+    XCTAssertNil(kho.doc([ViecChoMang].self, Khoa.viecChoMang), "bé vào qua máy chủ ⇒ bỏ khoa_lai cũ")
     XCTAssertNil(kho.doc(MoTamOffline.self, Khoa.moTamOffline)?.hanMo(t.addingTimeInterval(601)))
     // đến khi kết thúc = 24 giờ
     let t2 = t.addingTimeInterval(3600)
     XCTAssertEqual(v.kiemMaBaMeOffline(MaOffline.ma("bimat-thu", now: t2), now: t2).kq, .dung)
     XCTAssertEqual(v.moChoBaMeOffline(phut: nil, now: t2), t2.addingTimeInterval(24 * 3600))
+    XCTAssertEqual(v.phienBaMeOffline(now: t2.addingTimeInterval(60))?.denKhiKetThuc, true, "app mở lại vẫn thấy phiên offline")
+    // máy chủ từ chối: chỉ kết thúc khi máy còn đúng phiên offline, không xếp khoa_lai
+    v.ketThucBaMeOffline(xepKhoaLai: false, chiPhienOffline: true, now: t2.addingTimeInterval(120))
+    XCTAssertNil(v.phienBaMeOffline(now: t2.addingTimeInterval(121)))
+    XCTAssertNil(kho.doc([ViecChoMang].self, Khoa.viecChoMang))
+    VaoMay.luuPhien(PhienMay(loai: .con, conId: "c1", luc: t2.addingTimeInterval(130)), kho: kho)
+    v.ketThucBaMeOffline(xepKhoaLai: false, chiPhienOffline: true, now: t2.addingTimeInterval(140))
+    XCTAssertEqual(kho.doc(PhienMay.self, Khoa.phienMay)?.loai, .con, "bé đang dùng không bị đá")
     // vé quá 10 phút không dùng được
     let t3 = t.addingTimeInterval(7200)
     XCTAssertEqual(v.kiemMaBaMeOffline(MaOffline.ma(MaOffline.biMatPhut("bimat-thu", 30), now: t3), now: t3).kq, .dung)

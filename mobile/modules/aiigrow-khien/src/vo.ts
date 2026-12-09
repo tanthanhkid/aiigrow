@@ -26,8 +26,10 @@ export interface BanNative {
   /** #1096 (bản native trước #1096 không có ⇒ coi như không hỗ trợ). */
   kiemMaBaMeOffline?(ma: string): Promise<{ kq: string; conLan?: number; choGiay?: number }>;
   moChoBaMeOffline?(phut: number | null): Promise<string | null>;
-  ketThucBaMeOffline?(): Promise<void>;
+  ketThucBaMeOffline?(xepKhoaLai: boolean, chiPhienOffline: boolean): Promise<void>;
   ghiMaBaMeDaDung?(ma: string): Promise<void>;
+  boViecPhienCho?(): Promise<void>;
+  phienBaMeOffline?(): { den: string; denKhiKetThuc: boolean } | null;
 }
 
 const KQ_BA_ME: readonly KiemBaMe["kq"][] = ["dung", "sai", "daDung", "choThuLai", "chuaCoBiMat"];
@@ -108,10 +110,23 @@ export function taoKhien(ban: BanNative | null) {
       try { return (await ban.moChoBaMeOffline(phut)) ?? null; } catch { return null; }
     },
 
-    /** «Kết thúc phiên» lúc mất mạng: máy về «Ai đang dùng máy?», khiên áp lại. */
-    async ketThucBaMeOffline(): Promise<void> {
+    /** Hết phiên Ba Mẹ tại máy (về «Ai đang dùng máy?», khiên áp lại). `xepKhoaLai`: «Kết thúc phiên» lúc mất mạng (native phát lại khoa-lai);
+     *  `chiPhienOffline`: chỉ khi máy còn đúng phiên Ba Mẹ mở offline (máy chủ từ chối lượt mở). */
+    async ketThucBaMeOffline(o: { xepKhoaLai?: boolean; chiPhienOffline?: boolean } = {}): Promise<void> {
       if (!ban?.ketThucBaMeOffline) return;
-      try { await ban.ketThucBaMeOffline(); } catch { /* lượt đồng bộ sau áp lại theo máy chủ */ }
+      try { await ban.ketThucBaMeOffline(o.xepKhoaLai ?? true, o.chiPhienOffline ?? false); } catch { /* lượt đồng bộ sau áp lại theo máy chủ */ }
+    },
+
+    /** Vừa đăng nhập bé / khoá lại / đăng xuất qua máy chủ ⇒ bỏ việc phiên chờ mạng cũ trong native. */
+    async boViecPhienCho(): Promise<void> {
+      if (!ban?.boViecPhienCho) return;
+      try { await ban.boViecPhienCho(); } catch { /* bỏ qua */ }
+    },
+
+    /** Phiên Ba Mẹ mở lúc mất mạng còn hạn (app mở lại) ⇒ { den, denKhiKetThuc } | null. */
+    phienBaMeOffline(): { den: string; denKhiKetThuc: boolean } | null {
+      if (!ban?.phienBaMeOffline) return null;
+      try { return ban.phienBaMeOffline() ?? null; } catch { return null; }
     },
 
     /** Mã Ba Mẹ vừa dùng qua máy chủ ⇒ nhớ tại máy để lúc mất mạng không nhận lại. */

@@ -46,8 +46,10 @@ function GhepMan() {
   const conGiay = useDemNguoc(mocMa);
 
   const dangGui = useRef(false);      // chặn gửi trùng (gõ số thứ 6 + bấm nút cùng lúc)
+  const cuoi = useRef<GuiGhep | null>(null);   // lần gửi gần nhất (mã hoặc token link /cai) ⇒ «Thử ghép lại»
   const ghep = async (b: GuiGhep) => {
     if (dangGui.current) return;
+    cuoi.current = b;
     dangGui.current = true;
     setDangChay(true); setLoi(null);
     try {
@@ -130,7 +132,7 @@ function GhepMan() {
 
     case "mat_mang":
       return (
-        <ManD lui={moNhap} giua day={<><NutD chu="Thử ghép lại" bam={() => (ma.length === 6 ? ghep({ ma }) : moNhap())} dangChay={dangChay} />
+        <ManD lui={moNhap} giua day={<><NutD chu="Thử ghép lại" bam={() => (cuoi.current?.goi ? ghep(cuoi.current) : ma.length === 6 ? ghep({ ma }) : moNhap())} dangChay={dangChay} />
           <NutD chu="Mã hết hạn? Nhờ Ba Mẹ lấy mã mới" loai="chu" bam={() => setBuoc("het_han")} /></>}>
           <CamXuc lv="trong-loi" co={130} tieu="Chưa ghép được" phu={"Máy chưa có mạng.\nBật Wi‑Fi rồi thử lại nhé."} />
           <MatMangD chu={mocMa && conGiay > 0 ? `Mất mạng · mã còn ${Math.ceil(conGiay / 60)} phút` : "Mất mạng"} />

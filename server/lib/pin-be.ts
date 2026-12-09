@@ -414,19 +414,21 @@ export async function baMeMoOffline(may: MayS3, b: { ma?: unknown; luc?: unknown
   return { ...r, denKhiKetThuc: p === null && !Number.isFinite(kt) };
 }
 
-/** Mốc máy tự kiểm mã lúc mất mạng: không ở tương lai, không quá một ngày. */
-function lucBaoOffline(v: unknown, now: Date) {
+/** Mốc máy tự kiểm mã lúc mất mạng: không quá 7 phút tới (đồng hồ máy nhanh — mã nhận ±1 bước 5 phút), không cũ hơn `toiDaMs`. */
+function lucBaoOffline(v: unknown, now: Date, toiDaMs = BAO_OFFLINE_TOI_DA_MS) {
   const luc = Date.parse(String(v ?? ""));
-  if (!Number.isFinite(luc) || luc > now.getTime() + 120_000 || luc < now.getTime() - BAO_OFFLINE_TOI_DA_MS) throw new LoiNghiepVu("luc_sai", "Mốc giờ không hợp lệ", 400);
+  if (!Number.isFinite(luc) || luc > now.getTime() + 420_000 || luc < now.getTime() - toiDaMs) throw new LoiNghiepVu("luc_sai", "Mốc giờ không hợp lệ", 400);
   return luc;
 }
+/** Gỡ máy lúc mất mạng báo được trong 30 ngày (máy đã quên token, không còn gì để lạm dụng — chỉ cần máy chủ biết để xoá máy). */
+const BAO_GO_TOI_DA_MS = 30 * 24 * 3600_000;
 
 /** `POST ba-me-go-may {offline: true, ma, luc}`: Ba Mẹ đã gỡ máy bằng mã lúc mất mạng (máy tự kiểm mã, đã gỡ khiên + quên token tại máy) — có mạng
  *  lại máy báo bằng token cũ. Máy chủ kiểm lại mã đúng mốc `luc` (như ba-me-mo-offline) ⇒ kết thúc phiên Con rồi gỡ ghép như `ba-me-go-may {ve}`,
  *  nhật ký «bằng mã Ba Mẹ». Không có mã đúng ⇒ không gỡ (gỡ không mã vẫn là `da-go`, kèm cảnh báo). */
 export async function baMeGoMayOffline(may: MayS3, b: { ma?: unknown; luc?: unknown }, now = new Date()) {
   chiDienThoai(may);
-  await dungMaBaMe(may, b.ma, now, new Date(lucBaoOffline(b.luc, now)));
+  await dungMaBaMe(may, b.ma, now, new Date(lucBaoOffline(b.luc, now, BAO_GO_TOI_DA_MS)));
   await ketThucPhienTrenMay(may.id, may.con_dang_dung ?? may.child_id ?? null, now);
   await daGoTaiMay(may, "ma_ba_me");
   return { ok: true, daGo: true };

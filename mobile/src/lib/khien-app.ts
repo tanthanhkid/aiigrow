@@ -28,6 +28,9 @@ export const nhipKhien = taoNhipKhien({
 
 // token máy ⇒ Keychain native (ghép, mở app có token cũ); null ⇒ gỡ khiên, dừng lịch
 if (coKhien) may.nghe((t) => { void nhipKhien.datMay(t); });
+// #1096: đăng nhập bé / khoá lại / đăng xuất đã qua máy chủ ⇒ việc phiên làm lúc mất mạng (khoa_lai…) đã cũ, không phát lại đá bé vừa vào
+const DUONG_PHIEN = new Set(["dang-nhap-be", "khoa-lai", "dang-xuat", "ba-me-mo", "ba-me-dang-xuat"]);
+if (coKhien) may.ngheXong((d) => { if (DUONG_PHIEN.has(d)) void Khien.boViecPhienCho(); });
 
 /** Xin quyền thông báo sau khi có quyền Thời gian sử dụng: nút trên màn chặn gửi thông báo cục bộ để mở màn xin. Không hỏi được ⇒ bỏ qua. */
 export async function xinQuyenThongBao(): Promise<void> {
@@ -77,16 +80,19 @@ const thanBao = (x: BaoBaMe): [string, Record<string, unknown>] =>
   x.loai === "mo" ? ["ba-me-mo-offline", { ma: x.ma, luc: x.luc, moLuc: x.moLuc, phut: x.phut, ...(x.ketThuc ? { ketThuc: x.ketThuc } : {}) }]
     : ["ba-me-go-may", { offline: true, ma: x.ma, luc: x.luc }];
 
+type ViecMoi = BaoBaMe extends infer X ? (X extends BaoBaMe ? Omit<X, "id"> : never) : never;
 /** Ghi một việc chờ báo (chỉ bản có khiên — iPhone). */
-export async function themBaoBaMe(x: BaoBaMe): Promise<void> {
+export async function themBaoBaMe(x: ViecMoi): Promise<void> {
   if (!coKhien) return;
-  await lamHang((ds) => themBao(ds, x), () => undefined);
+  const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  await lamHang((ds) => themBao(ds, { ...x, id } as BaoBaMe), () => undefined);
 }
 
-/** «Kết thúc phiên»: khiên áp lại ngay tại máy (native xếp khoa-lai chờ mạng khi `matMang`); lượt mở offline chưa báo mang mốc kết thúc. */
+/** «Kết thúc phiên»: khiên áp lại ngay tại máy (mất mạng: native xếp khoa-lai chờ mạng; có mạng: khoa-lai đã gửi, chỉ hết phiên offline
+ *  tại máy nếu có); lượt mở offline chưa báo mang mốc kết thúc. */
 export async function ketThucPhienBaMe(o: { matMang: boolean }): Promise<void> {
   if (!coKhien) return;
-  if (o.matMang) await Khien.ketThucBaMeOffline();
+  await Khien.ketThucBaMeOffline(o.matMang ? {} : { xepKhoaLai: false, chiPhienOffline: true });
   const tk = may.lay();
   if (tk) await lamHang((ds) => ketThucBao(ds, tk, new Date().toISOString()), () => undefined);
   void guiBaoBaMe();
@@ -116,8 +122,8 @@ export function guiBaoBaMe(): Promise<void> {
         if (kq === "giu") break;
         await lamHang((ds) => boViec(ds, x), () => undefined);
         if (x.loai === "mo" && x.token === may.lay()) {
-          // máy chủ từ chối lượt mở (mã đã dùng / sai / quá hạn) ⇒ máy cũng kết thúc phiên Ba Mẹ, không mở tới hạn
-          if (kq === "bo") await Khien.ketThucBaMeOffline();
+          // máy chủ từ chối lượt mở (mã sai / quá hạn) ⇒ máy cũng kết thúc phiên Ba Mẹ offline (nếu còn), không mở tới hạn
+          if (kq === "bo") await Khien.ketThucBaMeOffline({ xepKhoaLai: false, chiPhienOffline: true });
           dongBoLai = true;
         }
       }

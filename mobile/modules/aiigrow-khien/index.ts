@@ -23,3 +23,5 @@ export const kiemMaBaMeOffline = khien.kiemMaBaMeOffline;
 export const moChoBaMeOffline = khien.moChoBaMeOffline;
 export const ketThucBaMeOffline = khien.ketThucBaMeOffline;
 export const ghiMaBaMeDaDung = khien.ghiMaBaMeDaDung;
+export const boViecPhienCho = khien.boViecPhienCho;
+export const phienBaMeOffline = khien.phienBaMeOffline;

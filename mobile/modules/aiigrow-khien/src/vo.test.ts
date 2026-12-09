@@ -85,13 +85,15 @@ test("#1096 mã Ba Mẹ khi mất mạng: không native / native cũ ⇒ khong_h
   const k = taoKhien(banGia({
     kiemMaBaMeOffline: async (ma) => { goi.push(`kiem:${ma}`); return ma === "111111" ? { kq: "dung" } : { kq: "sai", conLan: 3 }; },
     moChoBaMeOffline: async (p) => { goi.push(`mo:${p}`); return "2026-12-09T10:00:00.000Z"; },
-    ketThucBaMeOffline: async () => { goi.push("ketThuc"); },
+    ketThucBaMeOffline: async (x, c) => { goi.push(`ketThuc:${x}:${c}`); },
   }));
   assert.deepEqual(await k.kiemMaBaMeOffline("111111"), { kq: "dung" });
   assert.deepEqual(await k.kiemMaBaMeOffline("222222"), { kq: "sai", conLan: 3 });
   assert.equal(await k.moChoBaMeOffline(null), "2026-12-09T10:00:00.000Z");
   await k.ketThucBaMeOffline();
-  assert.deepEqual(goi, ["kiem:111111", "kiem:222222", "mo:null", "ketThuc"]);
+  await k.ketThucBaMeOffline({ xepKhoaLai: false, chiPhienOffline: true });
+  assert.deepEqual(goi, ["kiem:111111", "kiem:222222", "mo:null", "ketThuc:true:false", "ketThuc:false:true"]);
+  assert.equal(k.phienBaMeOffline(), null, "native trước #1096");
   const hong = taoKhien(banGia({ kiemMaBaMeOffline: async () => { throw new Error("x"); }, moChoBaMeOffline: async () => { throw new Error("x"); },
     ketThucBaMeOffline: async () => { throw new Error("x"); } }));
   assert.deepEqual(await hong.kiemMaBaMeOffline("1"), { kq: "khong_ho_tro" });

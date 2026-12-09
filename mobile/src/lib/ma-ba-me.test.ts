@@ -20,16 +20,16 @@ test("#1096 máy tự kiểm mã lúc mất mạng ⇒ lỗi như máy chủ; m�
 });
 
 test("#1096 việc chờ báo: Kết thúc phiên gắn mốc vào lượt mở chưa báo; bỏ đúng việc đã báo, giữ việc mới thêm", () => {
-  const mo: BaoBaMe = { loai: "mo", token: "t1", ma: "123456", luc: "2026-12-09T03:00:00.000Z", moLuc: "2026-12-09T03:00:30.000Z", phut: null };
-  const khac: BaoBaMe = { ...mo, token: "t2" };
+  const mo: BaoBaMe = { id: "a", loai: "mo", token: "t1", ma: "123456", luc: "2026-12-09T03:00:00.000Z", moLuc: "2026-12-09T03:00:30.000Z", phut: null };
+  const khac: BaoBaMe = { ...mo, id: "b", token: "t2" };
   let ds = themBao(themBao([], mo), khac);
   ds = ketThucBao(ds, "t1", "2026-12-09T03:20:00.000Z");
   assert.deepEqual(ds, [{ ...mo, ketThuc: "2026-12-09T03:20:00.000Z" }, khac], "chỉ lượt của token này");
   assert.equal((ketThucBao(ds, "t1", "x")[0] as { ketThuc?: string }).ketThuc, "2026-12-09T03:20:00.000Z", "lượt đã có mốc không đổi");
-  const go: BaoBaMe = { loai: "go", token: "t1", ma: "654321", luc: "2026-12-09T03:30:00.000Z" };
+  const go: BaoBaMe = { id: "c", loai: "go", token: "t1", ma: "654321", luc: "2026-12-09T03:30:00.000Z" };
   const dangBao = ds[0];
   ds = themBao(ds, go);                       // thêm trong lúc đang báo ds[0]
-  assert.deepEqual(boViec(ds, dangBao), [khac, go]);
+  assert.deepEqual(boViec(ketThucBao(ds, "t1", "y"), { ...dangBao, ketThuc: undefined } as BaoBaMe).map((x) => x.id), ["b", "c"], "bỏ theo id dù bản ghi đã thay");
   assert.equal(themBao(Array.from({ length: 25 }, () => mo), mo).length, 20, "giữ tối đa 20 việc");
-  assert.deepEqual([200, 0, 503, 429, 401, 409, 400].map(ketQuaBao), ["xong", "giu", "giu", "giu", "bo", "bo", "bo"]);
+  assert.deepEqual([200, 0, 503, 429, 401, 409, 400].map(ketQuaBao), ["xong", "giu", "giu", "giu", "bo", "xong", "bo"]);
 });

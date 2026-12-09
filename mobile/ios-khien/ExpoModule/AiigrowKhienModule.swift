@@ -90,8 +90,19 @@ public final class AiigrowKhienModule: Module {
     }
 
     // «Kết thúc phiên» lúc mất mạng: máy về «Ai đang dùng máy?», khiên áp lại
-    AsyncFunction("ketThucBaMeOffline") { () async in
-      await KhienApp.noiTiep { KhienApp.vo().ketThucBaMeOffline() }
+    AsyncFunction("ketThucBaMeOffline") { (xepKhoaLai: Bool, chiPhienOffline: Bool) async in
+      await KhienApp.noiTiep { KhienApp.vo().ketThucBaMeOffline(xepKhoaLai: xepKhoaLai, chiPhienOffline: chiPhienOffline) }
+    }
+
+    // việc phiên chờ mạng đã cũ (vừa làm qua máy chủ) ⇒ bỏ
+    AsyncFunction("boViecPhienCho") { () async in
+      await KhienApp.noiTiep { KhienApp.vo().boViecPhien() }
+    }
+
+    // { den, denKhiKetThuc } | null — phiên Ba Mẹ mở lúc mất mạng còn hạn
+    Function("phienBaMeOffline") { () -> [String: Any]? in
+      guard let p = KhienApp.vo().phienBaMeOffline() else { return nil }
+      return ["den": NgayISO.viet(p.den), "denKhiKetThuc": p.denKhiKetThuc]
     }
 
     // mã Ba Mẹ vừa dùng qua máy chủ ⇒ nhớ tại máy (mất mạng không nhận lại)

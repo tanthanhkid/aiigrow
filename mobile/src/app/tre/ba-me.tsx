@@ -62,7 +62,7 @@ export default function BaMe() {
     }
     setDang(false);
     // phiên mở lúc mất mạng mà máy chủ chưa biết ⇒ kết thúc tại máy + lượt mở chờ báo mang mốc kết thúc (không bật lại)
-    if (coKhien) { await Khien.ketThucBaMeOffline(); await ketThucPhienBaMe({ matMang: false }); }
+    await ketThucPhienBaMe({ matMang: false });
     void nhipKhien.dongBo("tay");          // #1071: khiên iOS khoá lại ngay, không đợi nhịp 3 phút
     router.replace("/tre/chon-ten");
   };

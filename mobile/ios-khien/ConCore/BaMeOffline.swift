@@ -66,17 +66,38 @@ extension VoKhien {
     return den
   }
 
-  /// JS `ketThucBaMeOffline()` — «Kết thúc phiên» lúc mất mạng (hoặc máy chủ từ chối lượt mở offline): hết phiên Ba Mẹ tại máy, máy về
-  /// «Ai đang dùng máy?», khiên áp lại ngay. Xếp `khoa_lai` vào hàng chờ native: DongBo phát lại TRƯỚC nhip và ghiPhien không lấy «ba_me»
-  /// cũ của máy chủ đè lên khi còn việc chờ — có mạng lại máy không tự mở lại.
-  public func ketThucBaMeOffline(now: Date = Date()) {
+  /// JS `ketThucBaMeOffline({ xepKhoaLai, chiPhienOffline })` — hết phiên Ba Mẹ tại máy, máy về «Ai đang dùng máy?», khiên áp lại ngay.
+  /// `xepKhoaLai` («Kết thúc phiên» lúc mất mạng): xếp `khoa_lai` vào hàng chờ native — DongBo phát lại TRƯỚC nhip và ghiPhien không lấy
+  /// «ba_me» cũ của máy chủ đè lên khi còn việc chờ. `chiPhienOffline` (máy chủ từ chối lượt mở offline): chỉ làm khi máy còn đúng phiên
+  /// Ba Mẹ mở offline — không đá bé / phiên Ba Mẹ máy chủ đã nhận.
+  public func ketThucBaMeOffline(xepKhoaLai: Bool = true, chiPhienOffline: Bool = false, now: Date = Date()) {
+    if chiPhienOffline {
+      guard let p = kho.doc(PhienMay.self, Khoa.phienMay), p.loai == .baMe, p.offline == true else { return }
+    }
     VaoMay.luuPhien(PhienMay(loai: .chua, luc: now), kho: kho)
     if var mt = kho.doc(MoTamOffline.self, Khoa.moTamOffline), mt.dangMo(now) { mt.moDen = now; kho.luu(mt, Khoa.moTamOffline) }
-    let cho = khoCho ?? kho
-    var ds = (cho.doc([ViecChoMang].self, Khoa.viecChoMang) ?? []).filter { !["dang_nhap", "dang_xuat", "khoa_lai"].contains($0.loai) }
-    ds.append(ViecChoMang(loai: "khoa_lai", luc: now))
-    cho.luu(ds, Khoa.viecChoMang)
+    if xepKhoaLai {
+      var ds = boViecPhien()
+      ds.append(ViecChoMang(loai: "khoa_lai", luc: now))
+      (khoCho ?? kho).luu(ds, Khoa.viecChoMang)
+    }
     apKhienTaiMay(now)
+  }
+
+  /// JS `boViecPhienCho()` — vừa đăng nhập bé / khoá lại / đăng xuất QUA MÁY CHỦ (có mạng): việc phiên làm lúc mất mạng đã cũ, bỏ
+  /// (không phát lại `khoa_lai` cũ đá bé vừa vào). → hàng chờ còn lại.
+  @discardableResult
+  public func boViecPhien() -> [ViecChoMang] {
+    let cho = khoCho ?? kho
+    let ds = (cho.doc([ViecChoMang].self, Khoa.viecChoMang) ?? []).filter { !["dang_nhap", "dang_xuat", "khoa_lai"].contains($0.loai) }
+    cho.luu(ds.isEmpty ? nil : ds, Khoa.viecChoMang)
+    return ds
+  }
+
+  /// JS `phienBaMeOffline()` — phiên Ba Mẹ mở lúc mất mạng còn hạn (app bị tắt giữa chừng vẫn quay lại được màn «Ba Mẹ đang dùng»).
+  public func phienBaMeOffline(now: Date = Date()) -> (den: Date, denKhiKetThuc: Bool)? {
+    guard let p = kho.doc(PhienMay.self, Khoa.phienMay), p.loai == .baMe, p.offline == true, let den = p.baMeDen, den > now else { return nil }
+    return (den, den.timeIntervalSince(p.luc) >= TimeInterval(Self.phutDenKhiKetThuc * 60 - 60))
   }
 
   /// JS `ghiMaBaMeDaDung(ma)` — mã Ba Mẹ vừa dùng QUA MÁY CHỦ (có mạng): nhớ tại máy để lúc mất mạng không nhận lại mã đó.
