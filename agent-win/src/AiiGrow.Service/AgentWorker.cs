@@ -521,8 +521,10 @@ public sealed class AgentWorker : BackgroundService
         if (ghiDong != null)
         {
             var winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            var khongNhan = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var path in ghiDong.DaDong.Distinct(StringComparer.OrdinalIgnoreCase))
-                if (_exePhu.DaDong(path, () => ghiDong.DaLiet, tapPhu, winDir)) laExePhu.Add(Path.GetFileName(path));
+                (_exePhu.DaDong(path, () => ghiDong.DaLiet, tapPhu, winDir) ? laExePhu : khongNhan).Add(Path.GetFileName(path));
+            laExePhu.ExceptWith(khongNhan);   // cùng tên mà có bản không phải exe phụ (node.exe lạ ở chỗ khác) ⇒ vẫn báo khay
             _exePhu.BaoCho(tapPhu);
         }
         // Giám sát: cùng một tập app chạy mãi ⇒ chỉ ghi log khi tập đổi (trước đây ~5 giây một lượt, hàng nghìn dòng may_log mỗi giờ).
@@ -537,13 +539,6 @@ public sealed class AgentWorker : BackgroundService
             // giám sát: app không bị đóng ⇒ không hiện màn «app bị chặn». App Ba Mẹ đã xếp (Giải trí — playChoices) bị đóng vì ngoài phiên / giờ học:
             // KHÔNG phải app lạ ⇒ khay không tự gửi lời xin duyệt (05/11 L4 chỉ áp cho app lạ), chỉ có nút xin.
             if (!apThat || laExePhu.Contains(exe)) continue;
-            // #1114: tên đã có trong danh sách (Ba Mẹ đã cho) mà vẫn bị đóng vì CHỖ chạy (#693 / #727: %APPDATA%, Desktop…) ⇒ xin lại tên không đổi được gì:
-            // không bật «… chưa được thêm» (trước đây bé xin lại, Ba Mẹ duyệt lại mãi)
-            if (choPhepDu.Contains(exe, StringComparer.OrdinalIgnoreCase))
-            {
-                if (NenBao("chodong:" + exe)) _log.LogWarning("Đóng {exe}: tên đã có trong danh sách nhưng chạy từ chỗ không nhận theo tên (không phải thư mục cài) — không hỏi lại Ba Mẹ", exe);
-                continue;
-            }
             _rt.RecordBlocked(exe, bare, boiBaMe: p.PlayChoices.Contains(exe, StringComparer.OrdinalIgnoreCase));
         }
     }

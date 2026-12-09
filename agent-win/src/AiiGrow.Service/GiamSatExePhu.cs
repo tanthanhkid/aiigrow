@@ -82,17 +82,30 @@ public sealed class GiamSatExePhu
                 return false;
             }
             var m = ExePhuAppLocker.TaoMuc(e, cha, DateTimeOffset.UtcNow);
-            if (khongAppLocker) m.Sha256 = sha256;
+            if (khongAppLocker)
+            {
+                m.Sha256 = sha256;
+                // chưa băm được (tệp > 512 MB, đang bị khoá khi cập nhật…) mà ngoại lệ phải theo băm: không ghi mục rỗng (duyệt xong cũng không chạy được) —
+                // để khay báo như app lạ, lần đóng sau thử lại
+                if (sha256 == null && !ExePhuAppLocker.TheoChuKy(m)) return false;
+            }
             // định danh ĐÚNG tệp: băm AppLocker (luật AppLocker so) hoặc — máy không có AppLocker — SHA-256 phẳng (đóng-app dự phòng so)
             string? Id(ExePhuMuc x) => khongAppLocker ? x.Sha256 : x.Bam;
             var cu = _rt.Config?.ExePhu?.FirstOrDefault(x => string.Equals(x.DuongDan, m.DuongDan, StringComparison.OrdinalIgnoreCase));
             var banMoi = m.XinDuyet && allowed.Contains(m.Ten) ? ExePhuAppLocker.BanMoiCuaMucDaDuyet(m, _rt.Config?.ExePhu, allowed) : null;
             // #1114: máy không có AppLocker, bản ≤ 0.2.56 không ghi mục khi đóng exe phụ ⇒ Ba Mẹ đã duyệt TÊN (lời xin sinh ra từ chính lần đóng tệp này) mà chưa có
             // mục nào của tên đó: nhận tệp đang bị đóng làm tệp đã duyệt (ghim theo SHA-256 từ đây) — app cha có bằng chứng (TimCha), không ở chỗ bé thả tệp
+            // CHỈ khi tệp ký số HỢP LỆ cùng người ký (O=) với exe app cha đang chạy (opencode-cli.exe và OpenCode.exe cùng Anomaly) — game đổi tên đặt vào thư mục
+            // mang chữ «opencode» không có chữ ký đó. Không đủ ⇒ giữ chặn (Ba Mẹ bỏ tên đó khỏi danh sách rồi duyệt lại lời xin mới).
             var nhanLanDau = khongAppLocker && m.XinDuyet && allowed.Contains(m.Ten) && banMoi == null && cu == null && m.Sha256 != null
+                && cha.O != null && string.Equals(ExePhuAppLocker.GiaTriO(m.Publisher), cha.O.Trim(), StringComparison.OrdinalIgnoreCase)
                 && !ProcessGuard.LaChoConThaTep(m.DuongDan, winDir)
                 && !(_rt.Config?.ExePhu ?? new()).Any(x => x.XinDuyet && string.Equals(x.Ten, m.Ten, StringComparison.OrdinalIgnoreCase));
-            if (m.XinDuyet && allowed.Contains(m.Ten) && banMoi == null && !nhanLanDau && !(cu is { XinDuyet: true } && Id(cu) != null && Id(cu) == Id(m)))
+            // mục ghi lúc AppLocker còn gác (chỉ có băm AppLocker): AppLocker không gác (chưa áp / lỗi) ⇒ đối chiếu băm AppLocker của tệp, khớp thì bổ sung SHA-256
+            var khopBamAl = khongAppLocker && cu is { XinDuyet: true, Sha256: null, Bam: { } bamCu } && m.Sha256 != null
+                && _locker.BamTep(m.DuongDan) is { } hAl && string.Equals(hAl.Data, bamCu, StringComparison.OrdinalIgnoreCase);
+            if (khopBamAl) { m.Bam = cu!.Bam; m.Dai = cu.Dai; }
+            if (m.XinDuyet && allowed.Contains(m.Ten) && banMoi == null && !nhanLanDau && !khopBamAl && !(cu is { XinDuyet: true } && Id(cu) != null && Id(cu) == Id(m)))
             {
                 // tên này đã được cho nhưng ĐÚNG tệp này chưa từng được Ba Mẹ duyệt (game đổi tên thành exe phụ đã cho, hoặc exe phụ KHÔNG ký vừa cập nhật):
                 // không tự thêm ngoại lệ — Ba Mẹ duyệt lại tên đã cho cũng không đổi gì nên chỉ ghi nhật ký.
@@ -112,12 +125,12 @@ public sealed class GiamSatExePhu
             if (banMoi != null && Id(m) == null && !ExePhuAppLocker.TheoChuKy(m))
             {
                 // bản mới mà chưa lấy được băm (tệp đang bị ghi khi cập nhật): không ghi mục rỗng (cập nhật tại chỗ sẽ mất băm cũ) — lần chặn sau thử lại
-                if (NenBao("chuabam:" + m.DuongDan)) _log.LogWarning("AppLocker chặn {p} của {cha}: bản mới của «{ten}» chưa lấy được băm — thử lại ở lần chặn sau", m.DuongDan, m.TenCha, m.Ten);
+                if (NenBao("chuabam:" + m.DuongDan)) _log.LogWarning("{nguon} {p} của {cha}: bản mới của «{ten}» chưa lấy được băm — thử lại ở lần chặn sau", khongAppLocker ? "Đóng exe phụ" : "AppLocker chặn", m.DuongDan, m.TenCha, m.Ten);
                 return true;
             }
             if (banMoi != null && !string.Equals(banMoi.DuongDan, m.DuongDan, StringComparison.OrdinalIgnoreCase) && NenBao("moi:" + m.DuongDan))
-                _log.LogWarning("AppLocker chặn {p} của {cha}: bản mới của «{ten}» Ba Mẹ đã cho ({cu}) — cùng chữ ký «{pub}», sản phẩm «{prod}», tên gốc «{bin}» ⇒ cho theo băm tệp mới",
-                    m.DuongDan, m.TenCha, m.Ten, banMoi.DuongDan, m.Publisher, m.Product, m.Binary);
+                _log.LogWarning("{nguon} {p} của {cha}: bản mới của «{ten}» Ba Mẹ đã cho ({cu}) — cùng chữ ký «{pub}», sản phẩm «{prod}», tên gốc «{bin}» ⇒ cho theo băm tệp mới",
+                    khongAppLocker ? "Đóng exe phụ" : "AppLocker chặn", m.DuongDan, m.TenCha, m.Ten, banMoi.DuongDan, m.Publisher, m.Product, m.Binary);
             if (!ReferenceEquals(m, cu))
             {
                 var luu = m;
