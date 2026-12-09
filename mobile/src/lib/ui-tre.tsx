@@ -8,7 +8,7 @@ import { raKhoiMay } from "./doi-be";
 import { useTai } from "./ui";
 import { ganConTre, guiHangCho, kid, may, type NhomTre, type NvTre, type ToiTre } from "./api-tre";
 import { GOC } from "./api";
-import { ngheThongBaoManChan, nhipKhien } from "./khien-app";
+import { guiBaoBaMe, ngheThongBaoManChan, nhipKhien } from "./khien-app";
 
 // ---------------------------------------------------------------- phiên Con (hồ sơ đang dùng)
 
@@ -113,15 +113,17 @@ export function TreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!san) return;
     nhipKhien.batDau(true);
+    void guiBaoBaMe();                    // #1096 việc Ba Mẹ làm lúc mất mạng (mở máy / kết thúc / gỡ máy) ⇒ báo máy chủ khi có mạng
+    const nhipBao = setInterval(() => { void guiBaoBaMe(); }, 60_000);
     // chỉ tính «về tiền cảnh» khi từ nền lên — hộp Face ID / bảng chọn app / Trung tâm điều khiển chỉ qua inactive, không đồng bộ lại
     let daXuongNen = false;
     const sub = AppState.addEventListener("change", (s) => {
       if (s === "background") { daXuongNen = true; nhipKhien.dung(); }
-      else if (s === "active" && daXuongNen) { daXuongNen = false; nhipKhien.batDau(true); }
+      else if (s === "active" && daXuongNen) { daXuongNen = false; nhipKhien.batDau(true); void guiBaoBaMe(); }
     });
     let go: (() => void) | null = null, huy = false;
     ngheThongBaoManChan().then((f) => { if (huy) f(); else go = f; });
-    return () => { huy = true; sub.remove(); go?.(); nhipKhien.dung(); };
+    return () => { huy = true; clearInterval(nhipBao); sub.remove(); go?.(); nhipKhien.dung(); };
   }, [san]);
   const daVao = useRef(false);
   useEffect(() => {

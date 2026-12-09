@@ -67,7 +67,8 @@ public final class VoKhien {
   /// Trạng thái tại máy thuộc về một lần ghép — rời gia đình / đổi token thì quên hết (khiên + lịch gỡ ở `datMay(nil)`).
   static let khoaTheoGhep = [Khoa.keHoach, Khoa.nhatKyDung, Khoa.khienDangAp, Khoa.lanDongBo, Khoa.thongTinMay, Khoa.yeuCauDangCho,
                              Khoa.moTamOffline, Khoa.suKienCho, Khoa.phienMay, Khoa.hoSoMay, Khoa.demSai, Khoa.viecChoMang,
-                             Khoa.xinChoMang, Khoa.mocNghiTaiMay, Khoa.conCuoi, Khoa.xinTuManChan, Khoa.xinTuManChanLoai]
+                             Khoa.xinChoMang, Khoa.mocNghiTaiMay, Khoa.conCuoi, Khoa.xinTuManChan, Khoa.xinTuManChanLoai,
+                             Khoa.veBaMeOffline]
   /// Thuộc về gia đình (rời gia đình mới quên): máy chủ, app Ba Mẹ chọn trên máy.
   static let khoaGiaDinh = [Khoa.mayChu, Khoa.chonHoc, Khoa.chonGiaiTri, Khoa.chonChan]
 

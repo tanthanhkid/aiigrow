@@ -254,6 +254,53 @@ test("#1091 điện thoại: xác thực mã ⇒ vé (chưa đổi gì); «Mở 
   assert.ok(sk.some((x) => x.chi_tiet.cach === "ma_ba_me"), "nhật ký: gỡ bằng mã Ba Mẹ");
 });
 
+test("#1096 iPhone mất mạng: báo lại «Mở máy cho Ba Mẹ» (kiểm mã đúng mốc luc, còn hạn mới bật, báo lặp không mở lại) + gỡ máy bằng token cũ", async () => {
+  const { fam, anh } = await nha();
+  const dt = await g.ghepMay(await g.taoMaGhep(fam, anh, "ios"), "ios", "iPhone của Bảo Anh");
+  const tok = dt.token as string, id = dt.deviceId as string;
+  const now = new Date();
+  await dv(tok, "nhip", {});                                        // máy nhận bí mật offline
+  const bm = (await tt.biMatOfflineMay(id))!;
+  assert.ok(bm);
+  const luc = new Date(now.getTime() - 30 * 60_000);                // Ba Mẹ mở lúc mất mạng, 30 phút trước
+  const ma = mo.maOffline(`${bm}|15`, luc);                         // biến thể nào cũng nhận — không mở theo số phút trong mã
+  assert.equal((await dv(tok, "ba-me-mo-offline", { ma, luc: new Date(now.getTime() - 25 * 3600_000).toISOString(), phut: 60 })).body.error, "luc_sai", "quá một ngày");
+  assert.equal((await dv(tok, "ba-me-mo-offline", { ma: "000000", luc: luc.toISOString(), phut: 60 })).body.error, "ma_sai");
+  const r = (await dv(tok, "ba-me-mo-offline", { ma, luc: luc.toISOString(), moLuc: new Date(luc.getTime() + 5 * 60_000).toISOString(), phut: 60 })).body;
+  assert.ok(r.baMeDung, "còn 35 phút ⇒ bật «Ba Mẹ dùng»");
+  const conPhut = (Date.parse(r.baMeDung.den) - Date.now()) / 60_000;
+  assert.ok(conPhut > 33 && conPhut <= 36, `hạn theo lúc mở + 60 phút (còn ${conPhut})`);
+  const lap = await dv(tok, "ba-me-mo-offline", { ma, luc: luc.toISOString(), phut: 60 });
+  assert.deepEqual([lap.status, lap.body.daBao], [200, true], "báo lặp đúng lượt (mất trả lời) ⇒ đã báo, không mở lại");
+  assert.equal((await dv(tok, "ba-me-mo-offline", { ma, luc: new Date(luc.getTime() + 60_000).toISOString(), phut: 60 })).body.error, "ma_da_dung", "cùng mã mốc khác ⇒ mã đã dùng");
+  await dv(tok, "khoa-lai", {});
+  // đã «Kết thúc phiên» lúc mất mạng ⇒ chỉ ghi nhận, không bật lại
+  const luc2 = new Date(now.getTime() - 10 * 60_000);
+  const het = (await dv(tok, "ba-me-mo-offline", { ma: mo.maOffline(bm, luc2), luc: luc2.toISOString(), phut: null, ketThuc: new Date(now.getTime() - 5 * 60_000).toISOString() })).body;
+  assert.equal(het.daHet, true);
+  assert.ok(!(await dv(tok, "ho-so")).body.baMeDung);
+  const sk = await q(`select 1 from events where family_id = $1 and loai = 'ba_me_mo_offline'`, [fam]);
+  assert.equal(sk.length, 2, "nhật ký từng lượt báo");
+  // máy tính không dùng đường này
+  const { chung } = await nha();
+  assert.equal((await dv(chung.tok, "ba-me-go-may", { offline: true })).body.error, "chi_dien_thoai");
+  // mã đã dùng qua máy chủ không báo lại offline được (dấu giữ 1 ngày)
+  const maOn = mo.maOffline(bm, now);
+  assert.ok((await dv(tok, "ba-me-xac-thuc", { ma: maOn })).body.ve);
+  assert.equal((await dv(tok, "ba-me-mo-offline", { ma: maOn, luc: now.toISOString(), phut: null })).body.error, "ma_da_dung");
+  // gỡ máy lúc mất mạng: có mạng lại máy báo bằng token cũ + mã đã kiểm tại máy (không mã / mã sai ⇒ không gỡ)
+  assert.equal((await dv(tok, "ba-me-go-may", { offline: true })).body.error, "luc_sai");
+  const luc3 = new Date(now.getTime() - 3 * 60_000);
+  assert.equal((await dv(tok, "ba-me-go-may", { offline: true, ma: "000000", luc: luc3.toISOString() })).body.error, "ma_sai");
+  const maGo = mo.maOffline(`${bm}|30`, luc3);
+  const go = await dv(tok, "ba-me-go-may", { offline: true, ma: maGo, luc: luc3.toISOString() });
+  assert.deepEqual([go.status, go.body.daGo], [200, true]);
+  assert.equal((await q(`select 1 from devices where id = $1`, [id])).length, 0);
+  assert.equal((await dv(tok, "ba-me-go-may", { offline: true, ma: maGo, luc: luc3.toISOString() })).status, 401, "báo lại ⇒ 401 (máy đã gỡ) — app bỏ việc chờ");
+  const goSk = await q<{ chi_tiet: { cach?: string } }>(`select chi_tiet from events where family_id = $1 and loai = 'go_may'`, [fam]);
+  assert.ok(goSk.some((x) => x.chi_tiet.cach === "ma_ba_me"));
+});
+
 // ================================================================ L19 — mã mở máy 15/30/60, mất mạng, chuông
 
 test("L19 mã mở máy mang số phút: 60 = mã cũ (agent cũ hiểu), 15 / 30 biến thể riêng; agent nhận bí mật qua đồng bộ / nhịp", async () => {

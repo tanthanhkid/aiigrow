@@ -14,7 +14,7 @@ test("trang /tai đọc ?g=&ma= của link Ghép máy", () => {
 test("mã không đủ 6 số ⇒ bỏ; máy lạ ⇒ Windows; iPhone có token ⇒ mở app Con", () => {
   assert.equal(thamSoTai({ ma: "48 2" }, "khac").ma, "");
   assert.equal(thamSoTai({}, "khac").nen, "windows");
-  assert.equal(thamSoTai({ g: "tok123" }, "ios").moApp, "aiigrowcon://cai/tok123");
+  assert.equal(thamSoTai({ g: "tok123" }, "ios").moApp, "aiigrow://cai/tok123");
   assert.equal(thamSoTai({}, "ios").moApp, null);
   assert.equal(thamSoTai({ ma: ["123456", "999999"] }, "mac").ma, "123456");
 });

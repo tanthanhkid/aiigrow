@@ -2,12 +2,18 @@
 import { test } from "node:test";
 import { docBoSo } from "./quy-doi-sao.ts";
 import assert from "node:assert/strict";
-import { cauNo, cauVay, chuAvt, choTuHoSo, ketQuaPin, loaiLoiGhep, maTuQr, nhanQua, phuQua, quaGanNhat, saoTuMayChu, soSao, soVN, thuGio, tiVong, traNoKhiDuyet, dongLichSu, traNoTuSo } from "./con-diu.ts";
+import { cauNo, cauVay, chuAvt, choTuHoSo, ketQuaPin, loaiLoiGhep, maTuQr, tokenTuDuongCai, nhanQua, phuQua, quaGanNhat, saoTuMayChu, soSao, soVN, thuGio, tiVong, traNoKhiDuyet, dongLichSu, traNoTuSo } from "./con-diu.ts";
 
 test("QR ghép máy: link cài có mã 6 số / chỉ token gói / 6 số trần / QR lạ", () => {
   assert.deepEqual(maTuQr("https://aiigrow.aiilab.vn/tai?g=abc_123&ma=482913"), { ma: "482913", goi: "abc_123" });
   assert.deepEqual(maTuQr("https://aiigrow.aiilab.vn/tai?g=tok"), { goi: "tok" });
   assert.deepEqual(maTuQr(" 482 913 "), { ma: "482913" });
+  assert.deepEqual(maTuQr("https://aiigrow.aiilab.vn/cai/Ab3dEf9hJk2mNp4qRs6t"), { goi: "Ab3dEf9hJk2mNp4qRs6t" }, "#1086 QR iPhone /cai/<token>");
+  assert.equal(maTuQr("https://aiigrow.aiilab.vn/cai/ngan"), null);
+  assert.equal(tokenTuDuongCai("/cai/Ab3dEf9hJk2mNp4qRs6t"), "Ab3dEf9hJk2mNp4qRs6t");
+  assert.equal(tokenTuDuongCai("cai/Ab3dEf9hJk2mNp4qRs6t/"), "Ab3dEf9hJk2mNp4qRs6t");
+  assert.equal(tokenTuDuongCai("/cai/Ab3d<script>Ef9hJk2mNp4qRs6t"), null);
+  assert.equal(tokenTuDuongCai("/khac/Ab3dEf9hJk2mNp4qRs6t"), null);
   assert.equal(maTuQr("https://evil.vn/x"), null);
   assert.equal(maTuQr("xin chào"), null);
   assert.equal(maTuQr(null), null);

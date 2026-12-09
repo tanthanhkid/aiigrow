@@ -32,7 +32,7 @@ export default function Ghep() {
 }
 
 function GhepMan() {
-  const p = useLocalSearchParams<{ buoc?: string; tu?: string }>();
+  const p = useLocalSearchParams<{ buoc?: string; tu?: string; goi?: string }>();
   const [buoc, setBuoc] = useState<Buoc>(may.co() ? (p.buoc === "quyen_chua" ? "quyen_chua" : "quyen") : "chao");
   const [ma, setMa] = useState("");
   const [conLan, setConLan] = useState(GHEP_THU_TOI_DA);
@@ -46,8 +46,10 @@ function GhepMan() {
   const conGiay = useDemNguoc(mocMa);
 
   const dangGui = useRef(false);      // chặn gửi trùng (gõ số thứ 6 + bấm nút cùng lúc)
+  const cuoi = useRef<GuiGhep | null>(null);   // lần gửi gần nhất (mã hoặc token link /cai) ⇒ «Thử ghép lại»
   const ghep = async (b: GuiGhep) => {
     if (dangGui.current) return;
+    cuoi.current = b;
     dangGui.current = true;
     setDangChay(true); setLoi(null);
     try {
@@ -77,13 +79,16 @@ function GhepMan() {
 
   switch (buoc) {
     case "chao":
-      return <ManD giua day={<NutD chu="Ghép máy với Ba Mẹ" bam={() => setBuoc("chua")} />}><RobChao /></ManD>;
+      // #1086 mở từ link ghép /cai/<token> (src/app/cai/[token].tsx): KHÔNG tự ghép (app chung Ba Mẹ / Con — máy Ba Mẹ bấm thử link không thành
+      // máy Con); bấm «Ghép máy với Ba Mẹ» mới ghép bằng token gói cài. Lỗi (gói hết hạn / mất mạng…) ⇒ màn lỗi như ghép bằng QR.
+      return <ManD giua day={<><LoiD loi={loi} /><NutD chu="Ghép máy với Ba Mẹ" dangChay={dangChay} bam={() => (p.goi ? ghep({ goi: p.goi }) : setBuoc("chua"))} /></>}><RobChao /></ManD>;
 
     case "chua":
       return (
         <ManD lui={() => setBuoc("chao")} day={<><NutD chu="Gõ mã 6 số của Ba Mẹ" bam={moNhap} /><NutD chu="Quét QR trên máy Ba Mẹ" loai="phu" ic="tim_kiem" bam={() => setBuoc("qr")} /></>}>
           <TieuD chu="Máy này chưa ghép" />
           <ChuD co={15} mau={D.chu2}>Nhờ Ba Mẹ mở AiiGrow nhé.</ChuD>
+          <LoiD loi={loi} />
           <TheD style={{ gap: 14 }}>
             <BuocD n={1} tieu="Ba Mẹ mở AiiGrow" phu="Cả nhà › Ghép thêm máy" />
             <BuocD n={2} tieu="Máy Ba Mẹ hiện mã 6 số" phu={`Mã đổi sau ${MA_PHUT} phút`} />
@@ -127,7 +132,7 @@ function GhepMan() {
 
     case "mat_mang":
       return (
-        <ManD lui={moNhap} giua day={<><NutD chu="Thử ghép lại" bam={() => (ma.length === 6 ? ghep({ ma }) : moNhap())} dangChay={dangChay} />
+        <ManD lui={moNhap} giua day={<><NutD chu="Thử ghép lại" bam={() => (cuoi.current?.goi ? ghep(cuoi.current) : ma.length === 6 ? ghep({ ma }) : moNhap())} dangChay={dangChay} />
           <NutD chu="Mã hết hạn? Nhờ Ba Mẹ lấy mã mới" loai="chu" bam={() => setBuoc("het_han")} /></>}>
           <CamXuc lv="trong-loi" co={130} tieu="Chưa ghép được" phu={"Máy chưa có mạng.\nBật Wi‑Fi rồi thử lại nhé."} />
           <MatMangD chu={mocMa && conGiay > 0 ? `Mất mạng · mã còn ${Math.ceil(conGiay / 60)} phút` : "Mất mạng"} />

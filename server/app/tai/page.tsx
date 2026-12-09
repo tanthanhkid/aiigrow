@@ -115,7 +115,7 @@ export default async function TrangTai({ searchParams }: { searchParams: Promise
         </div>
         <ol className="tb-cac">
           <Buoc so={1} lo={<div className="tb-lo hinh"><Bt ten="tai" mau="lam" c={120} /></div>} ten="Cài app AiiGrow" phu="Qua TestFlight, bấm nút vàng ở trên" />
-          {/* app AiiGrow chưa nhận link mở thẳng (scheme aiigrowcon:// của app Con cũ) ⇒ ghép bằng mã trên trang này hoặc quét QR trong app Ba Mẹ */}
+          {/* trang tải: máy chưa có app ⇒ ghép bằng mã trên trang này hoặc quét QR trong app Ba Mẹ (link /cai/<token> mở thẳng app khi đã cài, #1086) */}
           <Buoc so={2} lo={<div className="tb-lo"><span style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13.5, fontWeight: 800, color: "#2E3A50" }}><Anh ten="dt" co={28} />{t.ma ? "Nhập mã này trong app" : "Trên điện thoại Ba Mẹ"}</span><OMa ma={t.ma} /></div>} ten="Mở chế độ máy Con" phu="Mở app, bấm «Máy của con?», nhập mã (dùng 10 phút) hoặc quét QR của Ba Mẹ" />
           <Buoc so={3} lo={<div className="tb-lo hinh"><Bt ten="dongho" c={120} /></div>} ten="Cho phép Thời gian sử dụng" phu="Ba Mẹ xác nhận một lần" />
         </ol>

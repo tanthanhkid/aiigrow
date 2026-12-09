@@ -79,6 +79,37 @@ public final class AiigrowKhienModule: Module {
       if man.presentingViewController == nil, !daXong { daXong = true; KhienApp.dangChonApp = false; promise.resolve(false) }
     }.runOnQueue(.main)
 
+    // #1096 mã Ba Mẹ khi mất mạng: { kq: dung|sai|daDung|choThuLai|chuaCoBiMat, conLan?, choGiay? } — chỉ kiểm, ghi vé 10 phút
+    AsyncFunction("kiemMaBaMeOffline") { (ma: String) async -> [String: Any] in
+      await KhienApp.noiTiep { KhienApp.vo().kiemMaBaMeOffline(ma).tuDien }
+    }
+
+    // «Mở máy cho Ba Mẹ» lúc mất mạng (cần vé): phút 1–720 | null = đến khi kết thúc ⇒ hạn ISO; null = chưa kiểm mã / vé hết hạn
+    AsyncFunction("moChoBaMeOffline") { (phut: Int?) async -> String? in
+      await KhienApp.noiTiep { KhienApp.vo().moChoBaMeOffline(phut: phut).map(NgayISO.viet) }
+    }
+
+    // «Kết thúc phiên» lúc mất mạng: máy về «Ai đang dùng máy?», khiên áp lại
+    AsyncFunction("ketThucBaMeOffline") { (xepKhoaLai: Bool, chiPhienOffline: Bool) async in
+      await KhienApp.noiTiep { KhienApp.vo().ketThucBaMeOffline(xepKhoaLai: xepKhoaLai, chiPhienOffline: chiPhienOffline) }
+    }
+
+    // việc phiên chờ mạng đã cũ (vừa làm qua máy chủ) ⇒ bỏ
+    AsyncFunction("boViecPhienCho") { () async in
+      await KhienApp.noiTiep { _ = KhienApp.vo().boViecPhien() }
+    }
+
+    // { den, denKhiKetThuc } | null — phiên Ba Mẹ mở lúc mất mạng còn hạn
+    Function("phienBaMeOffline") { () -> [String: Any]? in
+      guard let p = KhienApp.vo().phienBaMeOffline() else { return nil }
+      return ["den": NgayISO.viet(p.den), "denKhiKetThuc": p.denKhiKetThuc]
+    }
+
+    // mã Ba Mẹ vừa dùng qua máy chủ ⇒ nhớ tại máy (mất mạng không nhận lại)
+    AsyncFunction("ghiMaBaMeDaDung") { (ma: String) async in
+      await KhienApp.noiTiep { KhienApp.vo().ghiMaBaMeDaDung(ma) }
+    }
+
     // { luc, loai? } | null — đọc rồi xoá
     Function("layXinTuManChan") { () -> [String: Any]? in
       guard let x = KhienApp.vo().layXinTuManChan() else { return nil }
