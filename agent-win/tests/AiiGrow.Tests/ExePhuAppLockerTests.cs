@@ -321,6 +321,38 @@ public class ExePhuAppLockerTests
         Assert.False(ExePhuAppLocker.ChoChay(CliMoi, new[] { m }, allowed, _ => null));   // không ký hợp lệ
     }
 
+    private const string Sha = "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e";
+
+    [Fact]
+    public void ChoChay_KhongAppLocker_MucTheoBamPhaiDungSha256CuaTepDangChay()
+    {
+        // #1114: Windows Home (không AppLocker) — mục ghi lúc đóng opencode-cli.exe theo SHA-256 phẳng; Ba Mẹ duyệt tên ⇒ chỉ đúng tệp đó chạy
+        var m = new ExePhuMuc { Ten = "opencode-cli.exe", DuongDan = CliPath, Cha = "opencode.exe", TenCha = "OpenCode", XinDuyet = true, Sha256 = Sha, Dai = 1, Luc = Moc,
+            Publisher = @"O=""Anomaly Innovations, Inc.""", Product = "BUN", Binary = "bun.exe" };
+        var ds = new[] { m };
+        var duyet = Tap("opencode.exe", "opencode-cli.exe");
+        Assert.True(ExePhuAppLocker.ChoChay(CliPath.ToLowerInvariant(), ds, duyet, _ => null, _ => Sha.ToUpperInvariant()));
+        Assert.False(ExePhuAppLocker.ChoChay(CliPath, ds, duyet, _ => null, _ => "ff" + Sha[2..]));   // tệp bị thay ở cùng đường dẫn
+        Assert.False(ExePhuAppLocker.ChoChay(CliPath, ds, duyet, _ => null, _ => null));              // chưa băm được
+        Assert.False(ExePhuAppLocker.ChoChay(CliPath, ds, Tap("opencode.exe"), _ => null, _ => Sha)); // Ba Mẹ chưa duyệt
+        Assert.False(ExePhuAppLocker.ChoChay(CliMoi, ds, duyet, _ => null, _ => Sha));                // đường dẫn khác (bản mới đi luồng BanMoiCuaMucDaDuyet)
+        // mục chỉ có băm AppLocker (ghi trên máy có AppLocker): AppLocker không gác ⇒ không xác minh được ⇒ đóng
+        Assert.False(ExePhuAppLocker.ChoChay(CliPath, new[] { MucKhongKy() }, duyet, _ => null, _ => Sha));
+        // mục chỉ có SHA-256 phẳng: AppLocker gác (bamPhang null) ⇒ không có ngoại lệ AppLocker nào cho nó ⇒ không nhận theo đường dẫn
+        Assert.False(ExePhuAppLocker.ChoChay(CliPath, ds, duyet, _ => null));
+        Assert.Empty(ExePhuAppLocker.NgoaiLe(ds, duyet));
+    }
+
+    [Fact]
+    public void ChoChay_KhongAppLocker_MucTheoChuKyVanKiemChuKyTepDangChay()
+    {
+        var tu = new[] { MucKyTuDong() };
+        (string O, string Product, string? Goc)? Ky(string p) => ("ANOMALY, INC.", "OpenCode", "OPENCODE-CLI.EXE");
+        Assert.True(ExePhuAppLocker.ChoChay(CliPath, tu, Tap("opencode.exe"), Ky, _ => null));
+        // cùng đường dẫn nhưng tệp không còn chữ ký hợp lệ (bị thay) ⇒ đóng — không nhận chỉ vì trùng đường dẫn
+        Assert.False(ExePhuAppLocker.ChoChay(CliPath, tu, Tap("opencode.exe"), _ => null, _ => null));
+    }
+
     [Fact]
     public void Gop_GiuMucDangHieuLucTruoc()
     {
