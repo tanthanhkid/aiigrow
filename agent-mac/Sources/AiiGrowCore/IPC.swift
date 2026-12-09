@@ -145,6 +145,9 @@ public struct TrangThai: Codable, Equatable {
   public var hoSoSeq: Int?
   /// Máy chưa ghép nhưng có token gói cài một chạm ⇒ cửa sổ Ghép chỉ hỏi tài khoản của Con, không hỏi mã 6 số. Chỉ cho phiên Ba Mẹ.
   public var coGoiCai: Bool?
+  /// #1107 (đồng bộ agent-win `CauHinhHong`): máy chưa ghép VÌ tệp cấu hình lẫn bản dự phòng đều hỏng (ConfigStore.hong) ⇒ khay báo
+  /// «Máy cần ghép lại — cấu hình AiiGrow bị hỏng» thay vì «Máy chưa ghép». nil/false = không / daemon cũ.
+  public var cauHinhHong: Bool?
   public init(daGhep: Bool, laPhienCon: Bool, tenCon: String?, cheDo: CheDo, lyDoKhoa: String?, conPhut: Int?, moDen: Date?, khoaDen: Date?,
               demNguocGiay: Int?, yeuCauCho: [YeuCauDangCho], duocDoiDiem: Bool, matMang: Bool, trangChan: [String], canhBaoAdmin: String? = nil, capNhat: String? = nil, capNhatLuc: Date? = nil) {
     self.daGhep = daGhep; self.laPhienCon = laPhienCon; self.tenCon = tenCon; self.cheDo = cheDo; self.lyDoKhoa = lyDoKhoa; self.conPhut = conPhut

@@ -131,7 +131,7 @@ public actor BoMay {
       $0.hoSoMay = nil; $0.phienMay = nil; $0.saiPin = nil      // bé, vân PIN, ai đang dùng: luôn của lần ghép này
     }
     lenhCho = nil                                     // lệnh máy dùng chung (có PIN) của lần ghép cũ không gửi bằng token mới
-    heThong.xoaTep(DuongDan.tokenGoi); tokenGoiNho = nil   // chỉ xoá token gói SAU khi đã lưu được token máy (ghi lỗi thì còn token để biết)
+    heThong.xoaTep(DuongDan.tokenGoi); tokenGoiNho = nil; hongNho = nil   // chỉ xoá token gói SAU khi đã lưu được token máy (ghi lỗi thì còn token để biết)
     cauHinh = kho.doc() ?? cauHinh
     api.datPhien(mayChu: cauHinh.mayChu, token: cauHinh.token)       // TRƯỚC await kế: lượt đồng bộ chen vào mang token mới
     theHeGhep += 1
@@ -241,7 +241,17 @@ public actor BoMay {
                      moDen: nil, khoaDen: nil, demNguocGiay: nil, yeuCauCho: [], duocDoiDiem: false,
                      matMang: false, trangChan: phien == nil ? [] : [])
     if tokenGoi() != nil { tt.coGoiCai = true }
+    if !dangGo, cauHinhHong() { tt.cauHinhHong = true }
     return tt
+  }
+
+  /// #1107: tệp cấu hình có mà cả bản dự phòng cũng hỏng — nhớ 10 giây (tray hỏi trạng thái 5 giây/lần, không đọc đĩa mỗi lần).
+  private var hongNho: (luc: Double, gt: Bool)?
+  private func cauHinhHong() -> Bool {
+    if let n = hongNho, donDieu() - n.luc < 10 { return n.gt }
+    let gt = kho.hong
+    hongNho = (donDieu(), gt)
+    return gt
   }
 
   private func dongBo() async {
