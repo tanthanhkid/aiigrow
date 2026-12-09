@@ -38,18 +38,84 @@ public sealed class ConfigStore
 
     public DateTime LastWriteUtc => File.Exists(FilePath) ? File.GetLastWriteTimeUtc(FilePath) : DateTime.MinValue;
 
+    /// <summary>Bản dự phòng: luôn là bản ghi tốt gần nhất (ghi sau tệp chính, cùng nội dung).</summary>
+    public string BackupPath => FilePath + ".bak";
+
+    /// <summary>#1105: nơi ghi lỗi đọc cấu hình (dịch vụ gắn vào ILogger ⇒ tệp nhật ký + Sentry). null = không ghi.</summary>
+    public static Action<string>? BaoLoi { get; set; }
+
+    /// <summary>Lý do lỗi đọc gần nhất theo đường dẫn — chỉ báo khi đổi (Load chạy mỗi vài giây, không làm ngập nhật ký).</summary>
+    private static readonly ConcurrentDictionary<string, string> LoiDaBao = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Đường dẫn các tệp đang ở trạng thái «hỏng không khôi phục được» (theo lần <see cref="Load"/> gần nhất).</summary>
+    private static readonly ConcurrentDictionary<string, bool> TepHong = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>#1105: tệp cấu hình CÓ mà không đọc được, cả bản dự phòng cũng hỏng / không có ⇒ máy cần ghép lại
+    /// (theo lần <see cref="Load"/> gần nhất của tệp này, ở bất kỳ ConfigStore nào trong tiến trình; dịch vụ gửi cho khay).</summary>
+    public bool Hong => TepHong.ContainsKey(FilePath);
+
+    /// <summary>→ cấu hình, hoặc null nếu chưa có tệp (chưa ghép) / không đọc được cả tệp chính lẫn bản dự phòng.
+    /// Tệp chính hỏng (tắt máy ngang lúc ghi, toàn byte 0, JSON cụt) mà bản dự phòng tốt ⇒ khôi phục tệp chính từ bản dự phòng.</summary>
     public AgentConfig? Load()
     {
+        if (!File.Exists(FilePath)) { DatTrangThai(null); return null; }
+        var (cfg, loi, hongNoiDung) = DocTep(FilePath);
+        if (cfg != null) { DatTrangThai(null); return cfg; }
+
+        var (bak, loiBak, _) = File.Exists(BackupPath) ? DocTep(BackupPath) : (null, "không có bản dự phòng", true);
+        if (!hongNoiDung)
+        {
+            // tệp đang bị khoá / không có quyền đọc lúc này (không phải nội dung hỏng) ⇒ không ghi đè tệp chính, không báo «cần ghép lại»
+            DatTrangThai($"Chưa đọc được cấu hình {FilePath} ({loi})" + (bak != null ? " — tạm dùng bản dự phòng." : "."));
+            return bak;
+        }
+        if (bak != null)
+        {
+            string khoiPhuc;
+            try
+            {
+                lock (WriteLock) GhiTep(FilePath, File.ReadAllBytes(BackupPath));
+                khoiPhuc = "đã khôi phục tệp chính từ bản dự phòng";
+            }
+            catch (Exception ex) { khoiPhuc = "dùng bản dự phòng, chưa ghi lại được tệp chính (" + ex.GetType().Name + ")"; }
+            DatTrangThai($"Cấu hình {FilePath} hỏng ({loi}) — {khoiPhuc}.");
+            return bak;
+        }
+
+        DatTrangThai($"Cấu hình {FilePath} hỏng ({loi}), bản dự phòng cũng không dùng được ({loiBak}) — máy cần ghép lại.", hong: true);
+        return null;
+    }
+
+    /// <summary>Đọc + giải mã + đọc JSON một tệp. → (cấu hình, null, _) hoặc (null, lý do ngắn — không chứa nội dung tệp,
+    /// true = nội dung hỏng / false = chưa đọc được tệp: bị khoá, không có quyền).</summary>
+    private (AgentConfig? Cfg, string? Loi, bool HongNoiDung) DocTep(string tep)
+    {
+        byte[] enc;
+        try { enc = File.ReadAllBytes(tep); }
+        catch (Exception ex) { return (null, ex.GetType().Name, false); }
+        if (enc.Length == 0) return (null, "tệp rỗng", true);
+        if (Array.TrueForAll(enc, b => b == 0)) return (null, $"tệp {enc.Length} byte toàn số 0, thường do tắt máy ngang lúc đang ghi", true);
         try
         {
-            if (!File.Exists(FilePath)) return null;
-            var enc = File.ReadAllBytes(FilePath);
-            return JsonSerializer.Deserialize<AgentConfig>(_unprotect(enc), Json.Options);
+            var cfg = JsonSerializer.Deserialize<AgentConfig>(_unprotect(enc), Json.Options);
+            return cfg == null ? (null, "nội dung rỗng", true) : (cfg, null, false);
         }
-        catch
-        {
-            return null;
-        }
+        catch (Exception ex) { return (null, ex.GetType().Name, true); }
+    }
+
+    /// <param name="loi">null = đọc tốt; khác null = câu báo lỗi (chỉ báo khi khác lần trước của tệp này).</param>
+    private void DatTrangThai(string? loi, bool hong = false)
+    {
+        if (hong) TepHong[FilePath] = true; else TepHong.TryRemove(FilePath, out _);
+        if (loi == null) { LoiDaBao.TryRemove(FilePath, out _); return; }
+        if (LoiDaBao.TryGetValue(FilePath, out var cu) && cu == loi) return;
+        LoiDaBao[FilePath] = loi;
+        Bao(loi);
+    }
+
+    private static void Bao(string cau)
+    {
+        try { BaoLoi?.Invoke(cau); } catch { }
     }
 
     /// <summary>Ghi đè toàn bộ cấu hình (bộ cài, ghép máy). Worker đang chạy thì dùng <see cref="Update"/>.</summary>
@@ -80,7 +146,9 @@ public sealed class ConfigStore
     {
         lock (WriteLock)
         {
+            try { if (File.Exists(BackupPath)) File.Delete(BackupPath); } catch { }
             try { if (File.Exists(FilePath)) File.Delete(FilePath); } catch { }
+            TepHong.TryRemove(FilePath, out _);
         }
     }
 
@@ -95,14 +163,29 @@ public sealed class ConfigStore
         else Directory.CreateDirectory(dir);
     }
 
+    /// <summary>#1105: ghi tệp chính rồi bản dự phòng, mỗi tệp qua tệp tạm đã xả xuống đĩa (Flush(true)) rồi đổi tên đè.
+    /// Tắt máy ngang ở bất kỳ bước nào vẫn còn ít nhất một tệp đọc được (tệp chính cũ/mới, hoặc bản dự phòng).</summary>
     private void Write(AgentConfig cfg)
     {
         var enc = _protect(JsonSerializer.SerializeToUtf8Bytes(cfg, Json.Options));
-        var tmp = $"{FilePath}.{Guid.NewGuid():N}.tmp";
+        GhiTep(FilePath, enc);
+        TepHong.TryRemove(FilePath, out _);   // ghép lại / bộ cài ghi bản mới ⇒ hết «cần ghép lại»
+        LoiDaBao.TryRemove(FilePath, out _);
+        try { GhiTep(BackupPath, enc); }
+        catch (Exception ex) { Bao($"Không ghi được bản dự phòng {BackupPath} ({ex.GetType().Name})."); }
+    }
+
+    private static void GhiTep(string dich, byte[] enc)
+    {
+        var tmp = $"{dich}.{Guid.NewGuid():N}.tmp";
         try
         {
-            File.WriteAllBytes(tmp, enc);
-            File.Move(tmp, FilePath, true);
+            using (var fs = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
+            {
+                fs.Write(enc, 0, enc.Length);
+                fs.Flush(true);
+            }
+            File.Move(tmp, dich, true);
         }
         catch
         {

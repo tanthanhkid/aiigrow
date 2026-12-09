@@ -110,6 +110,8 @@ public sealed class TrayState
     public DateTimeOffset? OfflineSince { get; set; }
     /// <summary>Máy chủ từ chối token (401 token_sai): máy đã bị gỡ khỏi gia đình hoặc cần ghép lại.</summary>
     public bool TokenRejected { get; set; }
+    /// <summary>#1105: tệp cấu hình hỏng (vd tắt máy ngang lúc ghi) và bản dự phòng cũng không dùng được ⇒ khay báo «Máy cần ghép lại».</summary>
+    public bool CauHinhHong { get; set; }
     /// <summary>0.2.6: tăng mỗi lần dịch vụ đổi / gỡ luật web trong hive của Con. Khay (chạy trong phiên Con) thấy đổi ⇒ gọi RefreshPolicyEx(user) để trình duyệt
     /// đọc lại ngay và nhắc «mở lại trình duyệt nếu luật mới chưa áp» (dịch vụ SYSTEM không làm mới được chính sách của người dùng khác).</summary>
     public int WebRev { get; set; }

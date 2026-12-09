@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { canSuaMay, cauGo, lucGui, maMay, mayCanDeY } from "./trang-thai-may.ts";
+import { canSuaMay, cauGo, goiYMayImLau, lucGui, maMay, mayCanDeY } from "./trang-thai-may.ts";
 
 test("máy chủ gửi hienThi thì dùng đúng", () => assert.equal(maMay({ hienThi: "mat_mang", baoVe: "mot_phan" }), "mat_mang"));
 test("máy chủ cũ: cùng luật — mất mạng không phải cần sửa", () => {
@@ -35,4 +35,13 @@ test("#858: câu gỡ — chờ máy bật kèm giờ gửi (ngày khác kèm ng
   assert.equal(cauGo({ dangGo: { tu: homNay }, choMayBat: false }, now), null);
   assert.equal(cauGo({ dangGo: { tu: homNay }, choMayBat: true, banMoi: { ten: "maytinh4" } }, now), "Máy đã được cài lại thành «maytinh4»");
   assert.equal(cauGo({ dangGo: null, choMayBat: true }, now), null);
+});
+test("#1105: máy mất mạng im hơn 1 ngày ⇒ gợi ý khởi động lại / ghép lại; chưa tới ngưỡng ⇒ không", () => {
+  const now = new Date("2026-12-09T08:00:00Z");
+  assert.equal(goiYMayImLau(null, now), null);
+  assert.equal(goiYMayImLau("khong-phai-ngay", now), null);
+  assert.equal(goiYMayImLau("2026-12-08T09:00:00Z", now), null);           // 23 giờ
+  const g = goiYMayImLau("2026-12-06T08:00:00Z", now);                       // 3 ngày
+  assert.ok(g && g.includes("khởi động lại máy") && g.includes("ghép lại"));
+  assert.ok(goiYMayImLau("2026-12-08T07:59:00Z", now));                     // vừa quá 24 giờ
 });

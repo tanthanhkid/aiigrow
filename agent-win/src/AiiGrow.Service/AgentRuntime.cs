@@ -916,7 +916,7 @@ public sealed class AgentRuntime
             var s = new TrayState
             {
                 Paired = Config?.Paired == true, Offline = _offline, CheDo = _cheDo, MoCoi = MoCoi.La(Config, now),
-                OfflineSince = _offlineSince, LastSyncAt = _lastSyncAt, TokenRejected = TokenInvalid, WebRev = WebRev, BaMeDoiRev = BaMeDoiRev,
+                OfflineSince = _offlineSince, LastSyncAt = _lastSyncAt, TokenRejected = TokenInvalid, CauHinhHong = Config == null && Store.Hong, WebRev = WebRev, BaMeDoiRev = BaMeDoiRev,
                 WebChan = WebChanDangAp?.ToList(), WebCho = WebChoDangAp?.ToList(),
                 XinChoMang = Config?.XinCho.Items.Count ?? 0,
                 XinBo = Config?.XinBo.ConHan(now) ?? new(),

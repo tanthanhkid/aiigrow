@@ -43,6 +43,8 @@ public static class KetNoiView
     // Chữ theo thiết kế chốt 05/11 (con-mat-mang 01, 08, 21): câu ngắn trấn an — mất mạng / AiiGrow lỗi vẫn tính giờ, vẫn chặn.
     public const string DichVuKhongChayDong = "AiiGrow đang lỗi";
     public const string ChuaGhepDong = "Máy chưa ghép — mở AiiGrow-Setup để ghép lại";
+    /// <summary>#1105: cấu hình trên máy hỏng, không khôi phục được.</summary>
+    public const string CauHinhHongDong = "Máy cần ghép lại — cấu hình AiiGrow bị hỏng";
 
     /// <param name="dichVuTraLoi">Lần gọi named pipe gần nhất tới dịch vụ có trả lời không.</param>
     /// <param name="s">Trạng thái dịch vụ trả về (null nếu chưa có).</param>
@@ -51,6 +53,10 @@ public static class KetNoiView
         if (!dichVuTraLoi || s == null)
             return new KetNoiInfo(KetNoi.DichVuKhongChay, "AiiGrow · " + DichVuKhongChayDong, DichVuKhongChayDong,
                 "AiiGrow bị trục trặc. Không sao, máy vẫn giữ luật cũ.");
+
+        if (s.CauHinhHong)
+            return new KetNoiInfo(KetNoi.ChuaGhep, "AiiGrow · " + CauHinhHongDong, CauHinhHongDong,
+                "Cấu hình AiiGrow trên máy bị hỏng (thường do máy tắt đột ngột). Nhờ Ba Mẹ mở AiiGrow-Setup trên máy này để ghép lại.");
 
         if (!s.Paired || s.MoCoi || s.TokenRejected)
             return new KetNoiInfo(KetNoi.ChuaGhep, "AiiGrow · " + ChuaGhepDong, ChuaGhepDong,

@@ -167,4 +167,17 @@ public class KetNoiTests
         Assert.Equal(MucApp.TinNhan, HocVienView.MucChoTin(new[] { Tin("duyet_nhiem_vu"), Tin("xac_nhan_qua") }));
         Assert.Equal(MucApp.NhiemVu, HocVienView.MucChoTin(new[] { Tin("giao_nhiem_vu"), Tin("nhiem_vu_moi") }));
     }
+
+    [Fact]
+    public void CauHinhHong_BaoCanGhepLai_ThangMatMang()
+    {
+        // #1105: tệp cấu hình hỏng không khôi phục được ⇒ dịch vụ coi như chưa ghép, khay nói rõ «cần ghép lại» thay vì im lặng
+        var s = new TrayState { Paired = false, CauHinhHong = true, Offline = true };
+        var k = KetNoiView.Chon(true, s);
+        Assert.Equal(KetNoi.ChuaGhep, k.Loai);
+        Assert.Equal(KetNoiView.CauHinhHongDong, k.Dong);
+        Assert.StartsWith("Máy cần ghép lại", k.Dong);
+        Assert.Contains("AiiGrow-Setup", k.Huong);
+        Assert.Equal(KetNoi.DichVuKhongChay, KetNoiView.Chon(false, s).Loai);
+    }
 }
