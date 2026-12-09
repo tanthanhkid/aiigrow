@@ -24,9 +24,7 @@ public sealed class NguoiDungMay
     private ApiClient? Api()
     {
         var cfg = _rt.Config;
-        // #1029: 15 giây (không phải 20 mặc định) — đăng nhập bé chờ khoá đổi người tới 6 giây + một lượt HTTP, phải xong trước hạn 25 giây của pipe
-        // (lố hạn thì khay báo lỗi chung trong khi máy chủ có thể đã ghi bé ⇒ lượt dong-bo sau lại báo đăng xuất bé đó)
-        return cfg is { Paired: true } ? new ApiClient(cfg.Server, cfg.Token, timeoutGiay: 15) : null;
+        return cfg is { Paired: true } ? new ApiClient(cfg.Server, cfg.Token) : null;
     }
 
     private string HoSoChoKhay(HoSoMay hs) => JsonSerializer.Serialize(hs.ChoKhay(), Json.Options);
@@ -153,8 +151,8 @@ public sealed class NguoiDungMay
         try
         {
             var kq = await api.BaMeMoAsync(sach, ct);
-            var den = kq.BaMeDung?.Den ?? now.AddMinutes(Math.Clamp(kq.Phut, 5, 120));
             var vao = DateTimeOffset.Now;   // #1029: mốc đổi người sau khi máy chủ ghi (như DangNhapBeAsync)
+            var den = kq.BaMeDung?.Den ?? vao.AddMinutes(Math.Clamp(kq.Phut, 5, 120));
             _rt.CapNhatDangNhap(d => { DangNhapView.VaoBaMe(d, den, false, vao); return true; });
             _log.LogInformation("Ba Mẹ mở máy bằng mã: {phut} phút (tới {den:HH:mm})", kq.Phut, den.ToLocalTime());
             _rt.RequestSyncSoon();
