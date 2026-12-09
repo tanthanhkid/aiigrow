@@ -27,6 +27,9 @@ public sealed class ExePhuMuc
     /// Dùng cho exe không ký, hoặc exe ký mà tên gốc trong chữ ký khác tên tệp. Tệp bị thay sau đó thì băm khác, không lọt.</summary>
     public string? Bam { get; set; }
     public long Dai { get; set; }
+    /// <summary>#1114: SHA-256 phẳng (64 hex chữ thường) của ĐÚNG tệp — máy KHÔNG có AppLocker (Windows Home): đóng-app dự phòng là lớp chặn duy nhất, mục
+    /// ghi lúc đóng exe phụ, chỉ cho chạy khi tệp đang chạy có đúng băm này (<see cref="ChoChay"/> với <c>bamPhang</c>). Không dùng cho luật AppLocker.</summary>
+    public string? Sha256 { get; set; }
     public DateTimeOffset Luc { get; set; }
 }
 
@@ -283,12 +286,24 @@ public static class ExePhuAppLocker
     /// <summary>Đóng-app dự phòng (ProcessEnforcer) không đóng exe phụ AppLocker đã cho chạy theo ngoại lệ ở trên: đúng đường dẫn của mục đang hiệu lực, hoặc
     /// (mục theo chữ ký) cùng chữ ký số hợp lệ + sản phẩm + tên gốc (OriginalFilename, như luật AppLocker) — exe phụ cập nhật sang thư mục phiên bản mới vẫn
     /// không bị đóng. <paramref name="kyHopLe"/>: O= + ProductName + OriginalFilename của chữ ký HỢP LỆ của tệp (null = không ký / hỏng).</summary>
-    public static bool ChoChay(string path, IEnumerable<ExePhuMuc>? ds, ISet<string> allowed, Func<string, (string O, string Product, string? Goc)?> kyHopLe)
+    /// <param name="bamPhang">#1114: AppLocker KHÔNG gác (Windows Home / luật chưa áp) — không có gì bảo đảm tệp ở đường dẫn đó đúng tệp đã duyệt, nên mục theo
+    /// băm chỉ được khi SHA-256 phẳng của tệp đang chạy trùng <see cref="ExePhuMuc.Sha256"/>; mục theo chữ ký đi nhánh kiểm chữ ký bên dưới. null = AppLocker
+    /// đang gác (đường dẫn của mục có ngoại lệ là đủ).</param>
+    public static bool ChoChay(string path, IEnumerable<ExePhuMuc>? ds, ISet<string> allowed, Func<string, (string O, string Product, string? Goc)?> kyHopLe,
+        Func<string, string?>? bamPhang = null)
     {
         if (ds == null || string.IsNullOrWhiteSpace(path)) return false;
         var hl = ds.Where(m => HieuLuc(m, allowed)).ToList();
         if (hl.Count == 0) return false;
-        if (hl.Any(m => string.Equals(m.DuongDan, path, StringComparison.OrdinalIgnoreCase) && NgoaiLe(new[] { m }, allowed).Any())) return true;
+        if (bamPhang == null)
+        {
+            if (hl.Any(m => string.Equals(m.DuongDan, path, StringComparison.OrdinalIgnoreCase) && NgoaiLe(new[] { m }, allowed).Any())) return true;
+        }
+        else
+        {
+            var cungDuong = hl.Where(m => string.Equals(m.DuongDan, path, StringComparison.OrdinalIgnoreCase) && !TheoChuKy(m) && m.Sha256 != null).ToList();
+            if (cungDuong.Count > 0 && bamPhang(path) is { Length: > 0 } h && cungDuong.Any(m => string.Equals(m.Sha256, h, StringComparison.OrdinalIgnoreCase))) return true;
+        }
         // #1015 08/12: so tên gốc (OriginalFilename) với Binary như luật AppLocker — tên tệp có thể khác (opencode-cli.exe ↔ BUN.EXE); tệp không có tên gốc
         // trong thông tin phiên bản thì so theo tên tệp
         var ho = hl.Where(TheoChuKy).ToList();

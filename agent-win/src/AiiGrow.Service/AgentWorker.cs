@@ -502,14 +502,29 @@ public sealed class AgentWorker : BackgroundService
         // #777: bộ cài AiiGrow (đúng tên + đúng băm / chữ ký ghim) luôn được chạy ở tài khoản của bé — không mở sang tệp khác
         BoCaiAiiGrow.GhiNhanBam(BamTepCache.Chung.BamNen(Path.Combine(Paths.InstallDir, Paths.SetupExeName)));
         var choThemTruoc = choThem;
-        // #1015: exe phụ AppLocker đã cho chạy theo ngoại lệ chữ ký số / băm (đúng tệp đó) — đóng-app dự phòng không đóng nó
-        var exePhu = apThat && _rt.AppLockerApplied ? _rt.Config?.ExePhu : null;
-        var tapPhu = exePhu is { Count: > 0 } ? AppLockerXml.TapChoPhep(choPhepDu) : null;
+        // #1015: exe phụ AppLocker đã cho chạy theo ngoại lệ chữ ký số / băm (đúng tệp đó) — đóng-app dự phòng không đóng nó.
+        // #1114: máy không có AppLocker (Windows Home) / luật chưa áp ⇒ đóng-app là lớp chặn duy nhất: exe phụ Ba Mẹ duyệt chạy khi tệp đúng SHA-256 đã ghi
+        // (hoặc chữ ký số hợp lệ), mục ghi lúc đóng (GiamSatExePhu.DaDong) — trước đây ở đây bỏ hẳn exe phụ nên opencode-cli.exe (%APPDATA%, không nhận theo
+        // tên — #727) bị đóng mãi dù Ba Mẹ đã duyệt, bé xin lại không dứt
+        var alGac = _rt.AppLockerApplied;
+        var exePhu = apThat ? _rt.Config?.ExePhu : null;
+        var tapPhu = AppLockerXml.TapChoPhep(choPhepDu);
+        Func<string, string?>? bamPhang = alGac ? null : BamTepCache.Chung.Bam;
         choThem = path => choThemTruoc?.Invoke(path) == true
             || BoCaiAiiGrow.ChoChay(path, BamTepCache.Chung.Bam, tep => KyBoCai.Kiem(tep) == KetQuaKyBoCai.HopLe)
-            || (tapPhu != null && ExePhuAppLocker.ChoChay(path, exePhu, tapPhu, _exePhu.KyHopLe));
-        var closed = ProcessEnforcer.Enforce(_procs, sessionId, choPhep, dryRun: !apThat, choThem: choThem,
+            || (exePhu is { Count: > 0 } && ExePhuAppLocker.ChoChay(path, exePhu, tapPhu, _exePhu.KyHopLe, bamPhang));
+        var ghiDong = apThat && !alGac ? new GhiTienTrinhDong(_procs) : null;
+        var closed = ProcessEnforcer.Enforce(ghiDong ?? _procs, sessionId, choPhep, dryRun: !apThat, choThem: choThem,
             khongDong: exe => BaoKhongDong(exe, "ngoài danh sách"), tenDaCai: _rt.TenDaCai ?? ChuaQuet, thuMucDaCai: _rt.ThuMucDaCai);
+        // #1114: exe vừa bị đóng là exe phụ của app được phép (opencode-cli của OpenCode) ⇒ luồng exe phụ (ghi mục theo băm, báo bé một lần) thay cho «… chưa được thêm»
+        var laExePhu = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (ghiDong != null)
+        {
+            var winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            foreach (var path in ghiDong.DaDong.Distinct(StringComparer.OrdinalIgnoreCase))
+                if (_exePhu.DaDong(path, () => ghiDong.DaLiet, tapPhu, winDir)) laExePhu.Add(Path.GetFileName(path));
+            _exePhu.BaoCho(tapPhu);
+        }
         // Giám sát: cùng một tập app chạy mãi ⇒ chỉ ghi log khi tập đổi (trước đây ~5 giây một lượt, hàng nghìn dòng may_log mỗi giờ).
         var tap = string.Join(",", closed.OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
         var ghiGiamSat = tap != _giamSatDaBao;
@@ -521,7 +536,38 @@ public sealed class AgentWorker : BackgroundService
             var bare = exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? exe[..^4] : exe;
             // giám sát: app không bị đóng ⇒ không hiện màn «app bị chặn». App Ba Mẹ đã xếp (Giải trí — playChoices) bị đóng vì ngoài phiên / giờ học:
             // KHÔNG phải app lạ ⇒ khay không tự gửi lời xin duyệt (05/11 L4 chỉ áp cho app lạ), chỉ có nút xin.
-            if (apThat) _rt.RecordBlocked(exe, bare, boiBaMe: p.PlayChoices.Contains(exe, StringComparer.OrdinalIgnoreCase));
+            if (!apThat || laExePhu.Contains(exe)) continue;
+            // #1114: tên đã có trong danh sách (Ba Mẹ đã cho) mà vẫn bị đóng vì CHỖ chạy (#693 / #727: %APPDATA%, Desktop…) ⇒ xin lại tên không đổi được gì:
+            // không bật «… chưa được thêm» (trước đây bé xin lại, Ba Mẹ duyệt lại mãi)
+            if (choPhepDu.Contains(exe, StringComparer.OrdinalIgnoreCase))
+            {
+                if (NenBao("chodong:" + exe)) _log.LogWarning("Đóng {exe}: tên đã có trong danh sách nhưng chạy từ chỗ không nhận theo tên (không phải thư mục cài) — không hỏi lại Ba Mẹ", exe);
+                continue;
+            }
+            _rt.RecordBlocked(exe, bare, boiBaMe: p.PlayChoices.Contains(exe, StringComparer.OrdinalIgnoreCase));
+        }
+    }
+
+    /// <summary>#1114: bọc cổng tiến trình để biết ĐƯỜNG DẪN các tiến trình đóng-app vừa đóng (ProcessEnforcer chỉ trả tên exe).</summary>
+    private sealed class GhiTienTrinhDong : IProcessControl
+    {
+        private readonly IProcessControl _goc;
+        private readonly Dictionary<int, string> _duong = new();
+        public List<RunningProc> DaLiet { get; private set; } = new();
+        public List<string> DaDong { get; } = new();
+        public GhiTienTrinhDong(IProcessControl goc) => _goc = goc;
+        public IEnumerable<RunningProc> ListChildProcesses(int sessionId)
+        {
+            DaLiet = _goc.ListChildProcesses(sessionId).ToList();
+            _duong.Clear();
+            foreach (var p in DaLiet) _duong[p.Id] = p.Path;
+            return DaLiet;
+        }
+        public bool Close(int processId)
+        {
+            var ok = _goc.Close(processId);
+            if (ok && _duong.TryGetValue(processId, out var path) && !string.IsNullOrWhiteSpace(path)) DaDong.Add(path);
+            return ok;
         }
     }
 
