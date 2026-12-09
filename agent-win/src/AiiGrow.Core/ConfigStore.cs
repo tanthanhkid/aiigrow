@@ -66,7 +66,7 @@ public sealed class ConfigStore
         var (cfg, loi, hongNoiDung) = DocTep(FilePath);
         if (cfg != null) { DatTrangThai(null); return cfg; }
 
-        var (bak, loiBak, _) = File.Exists(BackupPath) ? DocTep(BackupPath) : (null, "không có bản dự phòng", true);
+        var (bak, loiBak, bakHongNoiDung) = File.Exists(BackupPath) ? DocTep(BackupPath) : (null, "không có bản dự phòng", true);
         if (!hongNoiDung)
         {
             // tệp đang bị khoá / không có quyền đọc lúc này (không phải nội dung hỏng) ⇒ không ghi đè tệp chính, không báo «cần ghép lại»
@@ -92,6 +92,11 @@ public sealed class ConfigStore
             return bak;
         }
 
+        if (!bakHongNoiDung)   // bản dự phòng chỉ đang bị khoá (diệt virus quét…) ⇒ chưa kết luận, lần Load sau thử lại
+        {
+            DatTrangThai($"Cấu hình {FilePath} hỏng ({loi}), chưa đọc được bản dự phòng ({loiBak}) — sẽ thử lại.");
+            return null;
+        }
         DatTrangThai($"Cấu hình {FilePath} hỏng ({loi}), bản dự phòng cũng không dùng được ({loiBak}) — máy cần ghép lại.", hong: true);
         return null;
     }

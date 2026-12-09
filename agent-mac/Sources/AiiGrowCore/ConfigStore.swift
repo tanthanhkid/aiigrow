@@ -132,7 +132,7 @@ public struct XinVayCho: Codable, Equatable {
 
 public final class ConfigStore {
   public let duongDan: String
-  private let khoa = NSLock()
+  private let khoa = NSRecursiveLock()   // sua() giữ khoá suốt đọc – sửa – ghi, gọi lại doc()/ghi()
 
   /// #1105 (đồng bộ agent-win): nơi ghi lỗi đọc cấu hình (daemon gắn vào heThong.ghiLog ⇒ log gửi máy chủ). nil = không ghi.
   public static var baoLoi: ((String) -> Void)?
@@ -149,7 +149,8 @@ public final class ConfigStore {
   /// Tệp cấu hình CÓ mà cả tệp chính lẫn bản dự phòng đều không đọc được ⇒ máy cần ghép lại.
   public var hong: Bool {
     guard FileManager.default.fileExists(atPath: duongDan) else { return false }
-    return docTep(duongDan).0 == nil && docTep(duongDanDuPhong).0 == nil
+    let (c, _, hongNd) = docTep(duongDan)
+    return c == nil && hongNd && docTep(duongDanDuPhong).0 == nil
   }
 
   /// nil nếu chưa có, hoặc tệp chính hỏng mà bản dự phòng cũng hỏng (daemon coi như chưa ghép, có ghi lỗi).
@@ -157,10 +158,15 @@ public final class ConfigStore {
   public func doc() -> CauHinhMay? {
     khoa.lock(); defer { khoa.unlock() }
     guard FileManager.default.fileExists(atPath: duongDan) else { baoTrangThai(nil); return nil }
-    let (c, loi) = docTep(duongDan)
+    let (c, loi, hongNoiDung) = docTep(duongDan)
     if let c { baoTrangThai(nil); return c }
-    let (bak, loiBak) = FileManager.default.fileExists(atPath: duongDanDuPhong) ? docTep(duongDanDuPhong) : (nil, "không có bản dự phòng")
-    if let bak, let d = FileManager.default.contents(atPath: duongDanDuPhong) {
+    if !hongNoiDung {
+      // chỉ chưa đọc được lúc này (quyền, bận) — không chép bản dự phòng (có thể cũ hơn) đè tệp chính
+      baoTrangThai("Lỗi: chưa đọc được cấu hình \(duongDan) (\(loi ?? "?")).")
+      return nil
+    }
+    let (bak, loiBak, _) = FileManager.default.fileExists(atPath: duongDanDuPhong) ? docTep(duongDanDuPhong) : (nil, "không có bản dự phòng", true)
+    if let bak, let d = try? Data(contentsOf: URL(fileURLWithPath: duongDanDuPhong)) {
       let khoiPhuc = (try? GhiTep.nguyenKhoi(d, vao: duongDan, quyen: 0o600)) != nil
         ? "đã khôi phục tệp chính từ bản dự phòng" : "dùng bản dự phòng, chưa ghi lại được tệp chính"
       baoTrangThai("Lỗi cấu hình \(duongDan) hỏng (\(loi ?? "?")) — \(khoiPhuc).")
@@ -170,11 +176,13 @@ public final class ConfigStore {
     return nil
   }
 
-  private func docTep(_ tep: String) -> (CauHinhMay?, String?) {
-    guard let d = FileManager.default.contents(atPath: tep) else { return (nil, "không đọc được tệp") }
-    if d.isEmpty { return (nil, "tệp rỗng") }
-    if d.allSatisfy({ $0 == 0 }) { return (nil, "tệp \(d.count) byte toàn số 0, thường do tắt máy ngang lúc đang ghi") }
-    do { return (try NgayGio.decoder.decode(CauHinhMay.self, from: d), nil) } catch { return (nil, "JSON lỗi") }
+  /// → (cấu hình, lý do lỗi, true = nội dung hỏng / false = chưa đọc được tệp: quyền, bận…).
+  private func docTep(_ tep: String) -> (CauHinhMay?, String?, Bool) {
+    let d: Data
+    do { d = try Data(contentsOf: URL(fileURLWithPath: tep)) } catch { return (nil, "không đọc được tệp: \((error as NSError).code)", false) }
+    if d.isEmpty { return (nil, "tệp rỗng", true) }
+    if d.allSatisfy({ $0 == 0 }) { return (nil, "tệp \(d.count) byte toàn số 0, thường do tắt máy ngang lúc đang ghi", true) }
+    do { return (try NgayGio.decoder.decode(CauHinhMay.self, from: d), nil, false) } catch { return (nil, "JSON lỗi", true) }
   }
 
   fileprivate func baoTrangThai(_ loi: String?) {
@@ -198,9 +206,10 @@ public final class ConfigStore {
   /// riêng lúc ghép máy truyền `ghiDeKhiHong: true`.
   @discardableResult
   public func sua(ghiDeKhiHong: Bool = false, _ f: (inout CauHinhMay) -> Void) throws -> CauHinhMay {
+    khoa.lock(); defer { khoa.unlock() }
     var c: CauHinhMay
     if let d = doc() { c = d }
-    else if !ghiDeKhiHong && FileManager.default.fileExists(atPath: duongDan) { throw LoiApi(chu: "Cấu hình \(duongDan) hỏng — không ghi đè, máy cần ghép lại") }
+    else if !ghiDeKhiHong && FileManager.default.fileExists(atPath: duongDan) { throw LoiApi(chu: "Chưa đọc được cấu hình \(duongDan) — không ghi đè") }
     else { c = CauHinhMay() }
     f(&c)
     try ghi(c)

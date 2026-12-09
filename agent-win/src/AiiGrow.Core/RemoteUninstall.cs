@@ -151,8 +151,10 @@ public sealed class WindowsCleanupOps : ICleanupOps, IWebCleanup, IDnsCleanup
 
     public void XoaCauHinh()
     {
-        new ConfigStore().Delete();
+        var store = new ConfigStore();
+        store.Delete();
         if (File.Exists(Paths.ConfigFile)) throw new IOException("còn " + Paths.ConfigFile);
+        if (File.Exists(store.BackupPath)) throw new IOException("còn " + store.BackupPath);   // #1105: bản dự phòng cũng chứa token
     }
 
     public bool XoaThuMuc()

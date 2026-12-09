@@ -43,8 +43,8 @@ test("#1105: máy mất mạng im hơn 1 ngày ⇒ gợi ý khởi động lại
   assert.equal(goiYMayImLau("2026-12-08T09:00:00Z", "windows", now), null);           // 23 giờ
   const g = goiYMayImLau("2026-12-06T08:00:00Z", "windows", now);                       // 3 ngày
   assert.ok(g && g.includes("khởi động lại máy") && g.includes("ghép lại"));
-  assert.ok(goiYMayImLau("2026-12-08T07:59:00Z", "windows", now));
+  assert.ok(goiYMayImLau("2026-12-08T07:59:00Z", "windows", now));                     // vừa quá 24 giờ
   assert.ok(g.includes("AiiGrow-Setup"));
   const ip = goiYMayImLau("2026-12-06T08:00:00Z", "ios", now);
-  assert.ok(ip && !ip.includes("AiiGrow-Setup") && ip.includes("mở app AiiGrow"));   // iPad / Android không có AiiGrow-Setup                     // vừa quá 24 giờ
+  assert.ok(ip && !ip.includes("AiiGrow-Setup") && ip.includes("mở app AiiGrow"));   // iPad / Android không có AiiGrow-Setup
 });
