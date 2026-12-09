@@ -19,7 +19,7 @@ public sealed class GiamSatExePhu
     private long _lanSau;
     private bool _daBaoLoi;
     private readonly Dictionary<string, long> _daBao = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, (long Len, DateTime Mtime, (string O, string Product)? Kq)> _ky = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (long Len, DateTime Mtime, (string O, string Product, string? Goc)? Kq)> _ky = new(StringComparer.OrdinalIgnoreCase);
 
     public GiamSatExePhu(ILogger log, AgentRuntime rt, AppLockerController locker) { _log = log; _rt = rt; _locker = locker; }
 
@@ -81,15 +81,19 @@ public sealed class GiamSatExePhu
             }
             var m = ExePhuAppLocker.TaoMuc(e, cha, DateTimeOffset.UtcNow);
             var cu = _rt.Config?.ExePhu?.FirstOrDefault(x => string.Equals(x.DuongDan, m.DuongDan, StringComparison.OrdinalIgnoreCase));
-            if (m.XinDuyet && allowed.Contains(m.Ten) && !ExePhuAppLocker.TheoChuKy(m) && !(cu is { XinDuyet: true } && cu.Bam != null && cu.Bam == m.Bam))
+            var banMoi = m.XinDuyet && allowed.Contains(m.Ten) ? ExePhuAppLocker.BanMoiCuaMucDaDuyet(m, _rt.Config?.ExePhu, allowed) : null;
+            if (banMoi != null && !string.Equals(banMoi.DuongDan, m.DuongDan, StringComparison.OrdinalIgnoreCase) && NenBao("moi:" + m.DuongDan))
+                _log.LogWarning("AppLocker chặn {p} của {cha}: bản mới của «{ten}» Ba Mẹ đã cho ({cu}) — cùng chữ ký «{pub}», sản phẩm «{prod}», tên gốc «{bin}» ⇒ cho theo băm tệp mới",
+                    m.DuongDan, m.TenCha, m.Ten, banMoi.DuongDan, m.Publisher, m.Product, m.Binary);
+            if (m.XinDuyet && allowed.Contains(m.Ten) && banMoi == null && !(cu is { XinDuyet: true } && cu.Bam != null && cu.Bam == m.Bam))
             {
                 // tên này đã được cho nhưng ĐÚNG tệp này chưa từng được Ba Mẹ duyệt (game đổi tên thành exe phụ đã cho, hoặc exe phụ KHÔNG ký vừa cập nhật):
                 // không tự thêm ngoại lệ — Ba Mẹ duyệt lại tên đã cho cũng không đổi gì nên chỉ ghi nhật ký.
-                // #1015 08/12: exe phụ ký cùng người ký với app cha (OpenCode cập nhật sang CLI\<bản mới>\opencode-cli.exe) thì theo chữ ký ở trên, không vào đây.
+                // #1015 08/12: bản mới của đúng exe Ba Mẹ đã duyệt (cùng chữ ký + sản phẩm + tên gốc — OpenCode cập nhật sang CLI\<bản mới>) thì nhận ở trên.
                 if (NenBao("khac:" + m.DuongDan)) _log.LogWarning("AppLocker chặn {p} của {cha}: tên «{ten}» đã được cho nhưng tệp này khác tệp Ba Mẹ đã duyệt (SHA-256 {bam}) — giữ chặn", m.DuongDan, m.TenCha, m.Ten, m.Bam ?? "?");
                 return;
             }
-            if (cu != null && cu.Bam == (m.Bam ?? cu.Bam) && cu.Publisher == m.Publisher && cu.Cha == m.Cha && cu.TuDong == m.TuDong && cu.XinDuyet == m.XinDuyet && cu.OCha == m.OCha
+            if (cu != null && cu.Bam == (m.Bam ?? cu.Bam) && cu.Publisher == m.Publisher && cu.Cha == m.Cha && cu.TuDong == m.TuDong && cu.XinDuyet == m.XinDuyet
                 && DateTimeOffset.UtcNow - cu.Luc < TimeSpan.FromHours(1))
                 m = cu;   // không đổi gì: không ghi lại cấu hình mỗi sự kiện (app thử mở lại liên tục)
             else if (m.Bam != null) { try { m.Dai = Math.Max(1, new FileInfo(m.DuongDan).Length); } catch { m.Dai = 1; } }
@@ -110,7 +114,7 @@ public sealed class GiamSatExePhu
             if (ExePhuAppLocker.HieuLuc(m, allowed))
             {
                 // đã cho tên này: ngoại lệ có ở lần áp tới (exe phụ ký cùng người ký với app cha vừa cập nhật sang thư mục mới ⇒ theo chữ ký, không hỏi lại)
-                if (NenBao("cu:" + m.DuongDan)) _log.LogWarning("AppLocker chặn {p} của {cha} — «{ten}» đã được Ba Mẹ cho ({ky}); thêm ngoại lệ, mở lại {cha} là dùng được", m.DuongDan, m.TenCha, m.Ten, ky);
+                if (NenBao("cu:" + m.DuongDan)) _log.LogWarning("AppLocker chặn {p} của {cha} — «{ten}» đã được Ba Mẹ cho ({ky}); thêm ngoại lệ đúng tệp này, mở lại {cha} là dùng được", m.DuongDan, m.TenCha, m.Ten, ky);
                 return;
             }
             if (!NenBao("xin:" + m.DuongDan)) return;
@@ -210,21 +214,22 @@ public sealed class GiamSatExePhu
     }
 
     /// <summary>O= của người ký + ProductName khi chữ ký Authenticode HỢP LỆ (WinVerifyTrust không mạng); không ký / hỏng ⇒ null. Nhớ theo độ dài + giờ sửa.</summary>
-    public (string O, string Product)? KyHopLe(string path)
+    public (string O, string Product, string? Goc)? KyHopLe(string path)
     {
         FileInfo fi;
         try { fi = new FileInfo(path); if (!fi.Exists) return null; } catch { return null; }
         lock (_ky)
             if (_ky.TryGetValue(path, out var c) && c.Len == fi.Length && c.Mtime == fi.LastWriteTimeUtc) return c.Kq;
-        (string O, string Product)? kq = null;
+        (string O, string Product, string? Goc)? kq = null;
         try
         {
             if (Authenticode.MaWinTrust(path, coMang: false) == 0)
             {
                 using var cert = Authenticode.ChungChiNguoiKy(path);
                 var o = ExePhuAppLocker.GiaTriO(cert?.Subject);
-                var prod = FileVersionInfo.GetVersionInfo(path).ProductName?.Trim();
-                if (o != null && !string.IsNullOrEmpty(prod)) kq = (o, prod);
+                var vi = FileVersionInfo.GetVersionInfo(path);
+                var prod = vi.ProductName?.Trim();
+                if (o != null && !string.IsNullOrEmpty(prod)) kq = (o, prod, string.IsNullOrWhiteSpace(vi.OriginalFilename) ? null : vi.OriginalFilename.Trim());
             }
         }
         catch { kq = null; }

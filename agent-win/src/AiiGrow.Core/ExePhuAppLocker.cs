@@ -18,9 +18,6 @@ public sealed class ExePhuMuc
     public string? Publisher { get; set; }
     public string? Product { get; set; }
     public string? Binary { get; set; }
-    /// <summary>#1015 (08/12): O= chữ ký số HỢP LỆ của exe app cha lúc bị chặn. Exe phụ Ba Mẹ duyệt mà ký cùng người ký với app cha (OpenCode → opencode-cli.exe,
-    /// tên gốc «BUN.EXE» khác tên tệp, sản phẩm có thể khác) ⇒ ngoại lệ theo chữ ký, mọi phiên bản: app tự cập nhật sang thư mục CLI\&lt;bản mới&gt; vẫn chạy.</summary>
-    public string? OCha { get; set; }
     /// <summary>Cùng chữ ký số + cùng sản phẩm với app cha đang chạy ⇒ tự cho theo app cha (Ba Mẹ không phải duyệt thêm).</summary>
     public bool TuDong { get; set; }
     /// <summary>Mục được báo bé xin Ba Mẹ (lúc bị chặn, tên exe CHƯA được cho). Chỉ mục này mới hiệu lực theo tên Ba Mẹ duyệt — exe khác (game đổi tên)
@@ -185,7 +182,6 @@ public static class ExePhuAppLocker
         Binary = e.Binary,
         TuDong = CungChuKy(e, cha),
         XinDuyet = !CungChuKy(e, cha),
-        OCha = string.IsNullOrWhiteSpace(cha.O) ? null : cha.O.Trim(),
         Bam = e.Bam,
         Luc = luc,
     };
@@ -219,15 +215,22 @@ public static class ExePhuAppLocker
     /// <summary>Ngoại lệ theo chữ ký số (nhà phát hành + sản phẩm + ĐÚNG tên gốc của tệp, mọi phiên bản): sản phẩm không quá rộng (không cả Windows), và tự cho
     /// theo app cha HOẶC tên gốc trong chữ ký trùng tên tệp Ba Mẹ duyệt (game ký số đổi tên thành «opencode-cli2.exe» không thành «Roblox ở mọi nơi»).
     /// Không bao giờ «mọi tệp của sản phẩm» (một bộ app cùng tên sản phẩm không mở cả họ). Còn lại ⇒ theo băm đúng tệp đã chặn.
-    /// #1015 (08/12): thêm trường hợp Ba Mẹ duyệt exe phụ ký CÙNG người ký (O=) với app cha (<see cref="ExePhuMuc.OCha"/>) — tên gốc khác tên tệp vẫn theo chữ ký
-    /// (opencode-cli.exe là «BUN.EXE» trong chữ ký): băm đổi mỗi lần app cập nhật, chữ ký thì không. Game ký số đổi tên thành exe phụ không cùng người ký với app cha.</summary>
     public static bool TheoChuKy(ExePhuMuc m) =>
         m.Publisher != null && m.Product != null && !SanPhamQuaRong(m.Product) && !string.IsNullOrWhiteSpace(m.Binary) && !m.Binary!.Contains('*')
-        && (m.TuDong || string.Equals(m.Binary, m.Ten, StringComparison.OrdinalIgnoreCase) || CungNguoiKyCha(m));
+        && (m.TuDong || string.Equals(m.Binary, m.Ten, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Exe phụ Ba Mẹ duyệt (<see cref="ExePhuMuc.XinDuyet"/>) có chữ ký cùng O= với chữ ký hợp lệ của app cha lúc bị chặn.</summary>
-    public static bool CungNguoiKyCha(ExePhuMuc m) =>
-        m.XinDuyet && !string.IsNullOrWhiteSpace(m.OCha) && GiaTriO(m.Publisher) is { } o && string.Equals(o, m.OCha!.Trim(), StringComparison.OrdinalIgnoreCase);
+    /// <summary>#1015 (08/12, OpenCode cập nhật): exe phụ <paramref name="moi"/> vừa bị chặn là BẢN MỚI của đúng chương trình Ba Mẹ đã duyệt — có mục
+    /// <see cref="ExePhuMuc.XinDuyet"/> đang hiệu lực cùng tên tệp, cùng app cha, và chữ ký AppLocker (FQBN) cùng người ký O= + sản phẩm + tên gốc
+    /// (opencode-cli.exe ký Anomaly, tên gốc «BUN.EXE»). Khi đó ghi mục mới theo băm của tệp mới mà không hỏi lại Ba Mẹ (tên đã cho, máy chủ không nhận
+    /// lời xin lại). Exe không ký, sản phẩm quá rộng (Windows), hay khác bất kỳ phần nào của chữ ký ⇒ không (game ký số đổi tên vẫn bị giữ chặn).</summary>
+    public static ExePhuMuc? BanMoiCuaMucDaDuyet(ExePhuMuc moi, IEnumerable<ExePhuMuc>? ds, ISet<string> allowed)
+    {
+        if (ds == null || !moi.XinDuyet || moi.Publisher == null || moi.Product == null || SanPhamQuaRong(moi.Product) || string.IsNullOrWhiteSpace(moi.Binary)
+            || GiaTriO(moi.Publisher) is not { } o) return null;
+        bool B(string? a, string? b) => a != null && b != null && string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
+        return ds.FirstOrDefault(m => m.XinDuyet && HieuLuc(m, allowed) && B(m.Ten, moi.Ten) && B(m.Cha, moi.Cha)
+            && B(GiaTriO(m.Publisher), o) && B(m.Product, moi.Product) && B(m.Binary, moi.Binary));
+    }
 
     private static readonly Regex BamRegex = new("^0x[0-9A-Fa-f]{64}$", RegexOptions.Compiled);
 
@@ -272,18 +275,20 @@ public static class ExePhuAppLocker
 
     /// <summary>Đóng-app dự phòng (ProcessEnforcer) không đóng exe phụ AppLocker đã cho chạy theo ngoại lệ ở trên: đúng đường dẫn của mục đang hiệu lực, hoặc
     /// (mục theo chữ ký) cùng chữ ký số hợp lệ + sản phẩm + tên tệp — exe phụ cập nhật sang thư mục phiên bản mới vẫn không bị đóng. <paramref name="kyHopLe"/>: O= + ProductName của chữ ký HỢP LỆ của tệp (null = không ký / hỏng).</summary>
-    public static bool ChoChay(string path, IEnumerable<ExePhuMuc>? ds, ISet<string> allowed, Func<string, (string O, string Product)?> kyHopLe)
+    public static bool ChoChay(string path, IEnumerable<ExePhuMuc>? ds, ISet<string> allowed, Func<string, (string O, string Product, string? Goc)?> kyHopLe)
     {
         if (ds == null || string.IsNullOrWhiteSpace(path)) return false;
         var hl = ds.Where(m => HieuLuc(m, allowed)).ToList();
         if (hl.Count == 0) return false;
         if (hl.Any(m => string.Equals(m.DuongDan, path, StringComparison.OrdinalIgnoreCase) && NgoaiLe(new[] { m }, allowed).Any())) return true;
         var ten = TenTep(path);
-        // tên gốc trong chữ ký (Binary) có thể khác tên tệp (opencode-cli.exe ↔ BUN.EXE) ⇒ nhận cả tên tệp của mục; chữ ký hợp lệ cùng O= + sản phẩm vẫn bắt buộc
+        // #1015 08/12: tên gốc trong chữ ký (Binary, luật AppLocker so theo nó) có thể khác tên tệp (opencode-cli.exe ↔ BUN.EXE) ⇒ nhận theo tên tệp của mục
+        // nhưng khi đó tên gốc (OriginalFilename) của tệp phải trùng Binary — cùng điều kiện với luật AppLocker
         var ho = hl.Where(m => TheoChuKy(m) && (string.Equals(m.Binary, ten, StringComparison.OrdinalIgnoreCase) || string.Equals(m.Ten, ten, StringComparison.OrdinalIgnoreCase))).ToList();
         if (ho.Count == 0) return false;
         var k = kyHopLe(path);
         return k is { } x && ho.Any(m => string.Equals(GiaTriO(m.Publisher), x.O, StringComparison.OrdinalIgnoreCase)
-            && string.Equals(m.Product!.Trim(), x.Product.Trim(), StringComparison.OrdinalIgnoreCase));
+            && string.Equals(m.Product!.Trim(), x.Product.Trim(), StringComparison.OrdinalIgnoreCase)
+            && (string.Equals(m.Binary, ten, StringComparison.OrdinalIgnoreCase) || string.Equals(m.Binary!.Trim(), x.Goc?.Trim(), StringComparison.OrdinalIgnoreCase)));
     }
 }

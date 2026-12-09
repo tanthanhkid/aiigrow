@@ -193,7 +193,7 @@ public class ExePhuAppLockerTests
     [Fact]
     public void ChoChay_DongAppDuPhong_KhongDongExePhuDaCho()
     {
-        (string O, string Product)? KyOpenCode(string p) => p.Contains("2.4.6", StringComparison.Ordinal) || p.EndsWith("updater.exe", StringComparison.OrdinalIgnoreCase) ? ("ANOMALY, INC.", "OpenCode") : null;
+        (string O, string Product, string? Goc)? KyOpenCode(string p) => p.Contains("2.4.6", StringComparison.Ordinal) || p.EndsWith("updater.exe", StringComparison.OrdinalIgnoreCase) ? ("ANOMALY, INC.", "OpenCode", Path.GetFileName(p).ToUpperInvariant()) : null;
         var ds = new[] { MucKhongKy() };
         Assert.True(ExePhuAppLocker.ChoChay(CliPath.ToLowerInvariant(), ds, Tap("opencode-cli.exe"), KyOpenCode));
         Assert.False(ExePhuAppLocker.ChoChay(CliPath, ds, Tap("opencode.exe"), KyOpenCode));   // chưa duyệt
@@ -250,52 +250,68 @@ public class ExePhuAppLockerTests
     }
 
     /// <summary>#1015 08/12 (báo cáo Phúc): opencode-cli.exe ký «Anomaly Innovations, Inc.» nhưng tên gốc trong chữ ký là BUN.EXE, sản phẩm khác app cha
-    /// ⇒ không tự cho, Ba Mẹ duyệt. Sau khi duyệt, ngoại lệ phải theo chữ ký (mọi phiên bản) để OpenCode cập nhật sang CLI\2.4.6-x64 vẫn chạy.</summary>
+    /// ⇒ Ba Mẹ duyệt, ngoại lệ theo băm. OpenCode cập nhật sang CLI\2.4.6-x64 (băm mới): nhận là bản mới của đúng exe đã duyệt, không hỏi lại.</summary>
     private const string FqbnBun = @"O=""ANOMALY INNOVATIONS, INC."", L=SAN FRANCISCO, S=CALIFORNIA, C=US\BUN\BUN.EXE\1.3.0.0";
+    private const string CliMoi = @"C:\Users\Be\AppData\Roaming\ai.opencode.desktop\cli\2.4.6-x64\opencode-cli.exe";
 
     [Fact]
-    public void ExePhuKyCungNguoiKyAppCha_TenGocKhac_BaMeDuyet_TheoChuKyMoiPhienBan()
+    public void ExePhuTenGocKhac_AppCapNhat_NhanBanMoiCuaMucDaDuyet()
     {
-        var e = ExePhuAppLocker.Doc(SuKien(CliPath, FqbnBun, hash: H64))!;
         var cha = OpenCode("Anomaly Innovations, Inc.", "OpenCode");
-        Assert.Same(cha, ExePhuAppLocker.TimCha(e, new[] { cha }, @"C:\Windows"));   // theo tên «opencode» trong thư mục
+        var e = ExePhuAppLocker.Doc(SuKien(CliPath, FqbnBun, hash: H64))!;
+        Assert.Same(cha, ExePhuAppLocker.TimCha(e, new[] { cha }, @"C:\Windows"));
         var m = ExePhuAppLocker.TaoMuc(e, cha, Moc);
-        Assert.False(m.TuDong);                        // sản phẩm BUN ≠ OpenCode ⇒ vẫn cần Ba Mẹ
+        Assert.False(m.TuDong);
         Assert.True(m.XinDuyet);
-        Assert.Equal("Anomaly Innovations, Inc.", m.OCha);
-        Assert.True(ExePhuAppLocker.TheoChuKy(m));
-        Assert.False(ExePhuAppLocker.CanBam(m));
-        Assert.Empty(ExePhuAppLocker.NgoaiLe(new[] { m }, Tap("opencode.exe")));   // chưa duyệt
-        var x = Assert.Single(ExePhuAppLocker.NgoaiLe(new[] { m }, Tap("opencode.exe", "opencode-cli.exe")));
-        Assert.Equal("FilePublisherCondition", x.Name.LocalName);
-        Assert.Equal("BUN.EXE", (string?)x.Attribute("BinaryName"));
-        Assert.Equal("BUN", (string?)x.Attribute("ProductName"));
-        Assert.Equal("*", (string?)x.Element("BinaryVersionRange")!.Attribute("LowSection"));
+        Assert.False(ExePhuAppLocker.TheoChuKy(m));                  // tên gốc BUN.EXE ≠ tên tệp ⇒ theo băm
+        m.Dai = 1234;
+        var allowed = Tap("opencode.exe", "opencode-cli.exe");          // Ba Mẹ đã cho «opencode-cli của OpenCode»
+        Assert.Equal("FileHashCondition", Assert.Single(ExePhuAppLocker.NgoaiLe(new[] { m }, allowed)).Name.LocalName);
 
-        // OpenCode tự cập nhật: CLI mới ở thư mục bản mới, cùng chữ ký ⇒ đóng-app dự phòng không đóng (tên tệp opencode-cli.exe ≠ tên gốc BUN.EXE)
-        const string moi = @"C:\Users\Be\AppData\Roaming\ai.opencode.desktop\cli\2.4.6-x64\opencode-cli.exe";
-        (string O, string Product)? Ky(string p) => p.Contains("2.4.6", StringComparison.Ordinal) ? ("ANOMALY INNOVATIONS, INC.", "BUN") : null;
-        Assert.True(ExePhuAppLocker.ChoChay(moi, new[] { m }, Tap("opencode-cli.exe"), Ky));
-        Assert.False(ExePhuAppLocker.ChoChay(moi.Replace("2.4.6", "2.4.7"), new[] { m }, Tap("opencode-cli.exe"), Ky));   // không ký hợp lệ ⇒ đóng
-
-        // sự kiện 8004 của bản mới (băm khác) sau khi tên đã được cho: vẫn theo chữ ký ⇒ hiệu lực ngay, không cần hỏi lại
-        var e2 = ExePhuAppLocker.Doc(SuKien(moi.ToUpperInvariant(), FqbnBun.Replace("1.3.0.0", "1.3.1.0"), hash: H64.Replace('C', 'E')))!;
+        // bản mới: đường dẫn + băm khác, cùng người ký + sản phẩm + tên gốc ⇒ bản mới của mục đã duyệt
+        var e2 = ExePhuAppLocker.Doc(SuKien(CliMoi.ToUpperInvariant(), FqbnBun.Replace("1.3.0.0", "1.3.1.0"), hash: H64.Replace('C', 'E')))!;
         var m2 = ExePhuAppLocker.TaoMuc(e2, cha, Moc.AddDays(3));
-        Assert.True(ExePhuAppLocker.TheoChuKy(m2) && ExePhuAppLocker.HieuLuc(m2, Tap("opencode-cli.exe")));
+        Assert.Same(m, ExePhuAppLocker.BanMoiCuaMucDaDuyet(m2, new[] { m }, allowed));
+        m2.Dai = 1300;
+        var ds = ExePhuAppLocker.Gop(new List<ExePhuMuc> { m }, m2, allowed);
+        Assert.Equal(2, ExePhuAppLocker.NgoaiLe(ds, allowed).Count(x => x.Name.LocalName == "FileHashCondition"));   // đúng hai tệp, không theo chữ ký / thư mục
+
+        // Ba Mẹ chưa cho tên ⇒ không có mục đã duyệt để nối
+        Assert.Null(ExePhuAppLocker.BanMoiCuaMucDaDuyet(m2, new[] { m }, Tap("opencode.exe")));
     }
 
     [Fact]
-    public void ExePhuKhacNguoiKyAppCha_DoiTen_VanChiTheoBam()
+    public void BanMoi_KhacChuKySanPhamTenGoc_HayKhongKy_KhongNhan()
     {
-        // game ký số (Roblox) bé đặt vào thư mục OpenCode tên opencode-cli.exe: khác người ký với app cha ⇒ Ba Mẹ duyệt cũng chỉ đúng tệp đó (băm)
-        var e = ExePhuAppLocker.Doc(SuKien(CliPath, @"O=ROBLOX CORPORATION, C=US\ROBLOX\ROBLOXPLAYERBETA.EXE\1.0.0.0", hash: H64))!;
-        var m = ExePhuAppLocker.TaoMuc(e, OpenCode("Anomaly Innovations, Inc.", "OpenCode"), Moc);
-        Assert.False(ExePhuAppLocker.CungNguoiKyCha(m));
-        Assert.False(ExePhuAppLocker.TheoChuKy(m));
-        m.Dai = 10;
-        Assert.Equal("FileHashCondition", Assert.Single(ExePhuAppLocker.NgoaiLe(new[] { m }, Tap("opencode-cli.exe"))).Name.LocalName);
-        // app cha không ký ⇒ không có người ký để so
-        Assert.Null(ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(CliPath, FqbnBun, hash: H64))!, OpenCode(), Moc).OCha);
+        var cha = OpenCode("Anomaly Innovations, Inc.", "OpenCode");
+        var allowed = Tap("opencode.exe", "opencode-cli.exe");
+        var m = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(CliPath, FqbnBun, hash: H64))!, cha, Moc);
+        ExePhuMuc Moi(string fqbn) => ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(CliMoi, fqbn, hash: H64.Replace('C', 'E')))!, cha, Moc.AddDays(1));
+        // game ký số bé đổi tên thành opencode-cli.exe đặt vào thư mục OpenCode
+        Assert.Null(ExePhuAppLocker.BanMoiCuaMucDaDuyet(Moi(@"O=ROBLOX CORPORATION, C=US\ROBLOX\ROBLOXPLAYERBETA.EXE\1.0.0.0"), new[] { m }, allowed));
+        // cùng người ký, chương trình khác (tên gốc khác / sản phẩm khác)
+        Assert.Null(ExePhuAppLocker.BanMoiCuaMucDaDuyet(Moi(FqbnBun.Replace("BUN.EXE", "OTHER.EXE")), new[] { m }, allowed));
+        Assert.Null(ExePhuAppLocker.BanMoiCuaMucDaDuyet(Moi(FqbnBun.Replace(@"\BUN\", @"\GAMEX\")), new[] { m }, allowed));
+        // không ký
+        Assert.Null(ExePhuAppLocker.BanMoiCuaMucDaDuyet(Moi("-"), new[] { m }, allowed));
+        // mục đã duyệt không ký ⇒ không có chữ ký để so
+        Assert.Null(ExePhuAppLocker.BanMoiCuaMucDaDuyet(Moi(FqbnBun), new[] { MucKhongKy() }, allowed));
+        // sản phẩm Windows quá rộng
+        var w = @"O=MICROSOFT CORPORATION, L=REDMOND, S=WASHINGTON, C=US\MICROSOFT® WINDOWS® OPERATING SYSTEM\POWERSHELL.EXE\10.0.0.0";
+        var mw = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(CliPath, w, hash: H64))!, cha, Moc);
+        Assert.Null(ExePhuAppLocker.BanMoiCuaMucDaDuyet(Moi(w), new[] { mw }, allowed));
+    }
+
+    [Fact]
+    public void ChoChay_TenGocKhacTenTep_CanTenGocTrungBinary()
+    {
+        var m = new ExePhuMuc { Ten = "opencode-cli.exe", DuongDan = CliPath, Cha = "opencode.exe", TenCha = "OpenCode", TuDong = true,
+            Publisher = @"O=""ANOMALY INNOVATIONS, INC."", C=US", Product = "BUN", Binary = "BUN.EXE", Luc = Moc };
+        var allowed = Tap("opencode.exe");
+        Assert.True(ExePhuAppLocker.ChoChay(CliMoi, new[] { m }, allowed, _ => ("ANOMALY INNOVATIONS, INC.", "BUN", "bun.exe")));
+        Assert.False(ExePhuAppLocker.ChoChay(CliMoi, new[] { m }, allowed, _ => ("ANOMALY INNOVATIONS, INC.", "BUN", "other.exe")));   // khác tên gốc (AppLocker cũng chặn)
+        Assert.False(ExePhuAppLocker.ChoChay(CliMoi, new[] { m }, allowed, _ => ("ANOMALY INNOVATIONS, INC.", "BUN", null)));
+        Assert.False(ExePhuAppLocker.ChoChay(CliMoi, new[] { m }, allowed, _ => null));   // không ký hợp lệ
     }
 
     [Fact]
