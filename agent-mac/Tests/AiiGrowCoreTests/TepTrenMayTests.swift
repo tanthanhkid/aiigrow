@@ -407,6 +407,11 @@ final class CauHinhHongTests: XCTestCase {
     XCTAssertTrue(k.hong)
     XCTAssertEqual(log.count, 1)
     XCTAssertTrue(log[0].contains("cần ghép lại"))
+    XCTAssertThrowsError(try k.sua { $0.token = "X" })              // không ghi cấu hình rỗng đè tệp hỏng
+    XCTAssertTrue(k.hong)
+    try k.sua(ghiDeKhiHong: true) { $0.token = "T-moi" }            // ghép lại thì được ghi
+    XCTAssertEqual(kho().doc()?.token, "T-moi")
+    XCTAssertFalse(k.hong)
   }
 
   func testChuaCoTep_KhongHong() {

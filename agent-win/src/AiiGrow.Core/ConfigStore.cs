@@ -56,7 +56,11 @@ public sealed class ConfigStore
 
     /// <summary>→ cấu hình, hoặc null nếu chưa có tệp (chưa ghép) / không đọc được cả tệp chính lẫn bản dự phòng.
     /// Tệp chính hỏng (tắt máy ngang lúc ghi, toàn byte 0, JSON cụt) mà bản dự phòng tốt ⇒ khôi phục tệp chính từ bản dự phòng.</summary>
-    public AgentConfig? Load()
+    public AgentConfig? Load() => Load(true);
+
+    /// <param name="dungBakKhiKhoa">Tệp chính chỉ đang bị khoá / không có quyền đọc (nội dung chưa chắc hỏng) thì có tạm dùng bản dự phòng không.
+    /// Đọc – sửa – ghi (<see cref="UpdateIf"/>) truyền false: bản dự phòng có thể cũ hơn, ghi lại từ nó sẽ làm mất phần mới.</param>
+    private AgentConfig? Load(bool dungBakKhiKhoa)
     {
         if (!File.Exists(FilePath)) { DatTrangThai(null); return null; }
         var (cfg, loi, hongNoiDung) = DocTep(FilePath);
@@ -66,15 +70,21 @@ public sealed class ConfigStore
         if (!hongNoiDung)
         {
             // tệp đang bị khoá / không có quyền đọc lúc này (không phải nội dung hỏng) ⇒ không ghi đè tệp chính, không báo «cần ghép lại»
-            DatTrangThai($"Chưa đọc được cấu hình {FilePath} ({loi})" + (bak != null ? " — tạm dùng bản dự phòng." : "."));
-            return bak;
+            DatTrangThai($"Chưa đọc được cấu hình {FilePath} ({loi})" + (bak != null && dungBakKhiKhoa ? " — tạm dùng bản dự phòng." : "."));
+            return dungBakKhiKhoa ? bak : null;
         }
         if (bak != null)
         {
             string khoiPhuc;
             try
             {
-                lock (WriteLock) GhiTep(FilePath, File.ReadAllBytes(BackupPath));
+                lock (WriteLock)
+                {
+                    // đọc lại trong khoá: luồng khác / bộ cài vừa ghi bản mới thì dùng bản đó, không chép bản dự phòng cũ đè lên
+                    var (moi, _, _) = DocTep(FilePath);
+                    if (moi != null) { DatTrangThai(null); return moi; }
+                    GhiTep(FilePath, File.ReadAllBytes(BackupPath));
+                }
                 khoiPhuc = "đã khôi phục tệp chính từ bản dự phòng";
             }
             catch (Exception ex) { khoiPhuc = "dùng bản dự phòng, chưa ghi lại được tệp chính (" + ex.GetType().Name + ")"; }
@@ -135,7 +145,7 @@ public sealed class ConfigStore
         EnsureDir();
         lock (WriteLock)
         {
-            var cfg = Load();
+            var cfg = Load(false);
             if (cfg == null) return null;
             if (change(cfg)) Write(cfg);
             return cfg;
@@ -171,8 +181,12 @@ public sealed class ConfigStore
         GhiTep(FilePath, enc);
         TepHong.TryRemove(FilePath, out _);   // ghép lại / bộ cài ghi bản mới ⇒ hết «cần ghép lại»
         LoiDaBao.TryRemove(FilePath, out _);
-        try { GhiTep(BackupPath, enc); }
-        catch (Exception ex) { Bao($"Không ghi được bản dự phòng {BackupPath} ({ex.GetType().Name})."); }
+        try { GhiTep(BackupPath, enc); LoiDaBao.TryRemove(BackupPath, out _); }
+        catch (Exception ex)
+        {
+            var cau = $"Không ghi được bản dự phòng {BackupPath} ({ex.GetType().Name}).";
+            if (!LoiDaBao.TryGetValue(BackupPath, out var cu) || cu != cau) { LoiDaBao[BackupPath] = cau; Bao(cau); }   // ghi mỗi vài giây — chỉ báo khi đổi
+        }
     }
 
     private static void GhiTep(string dich, byte[] enc)

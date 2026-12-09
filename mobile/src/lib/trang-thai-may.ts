@@ -36,9 +36,10 @@ export function cauGo(m: NguonGo, now = new Date()): string | null {
 /** #1105: máy «Mất mạng» im quá lâu (thường vẫn bật, có mạng nhưng AiiGrow trên máy trục trặc — vd cấu hình hỏng sau khi tắt máy ngang)
  *  ⇒ gợi ý Ba Mẹ khởi động lại máy rồi ghép lại, thay cho câu «Ba Mẹ không cần làm gì». Chưa tới ngưỡng / chưa từng báo về ⇒ null. */
 export const IM_LAU_GIO = 24;
-export function goiYMayImLau(lanCuoi: string | null | undefined, now = new Date()): string | null {
+export function goiYMayImLau(lanCuoi: string | null | undefined, nen?: string | null, now = new Date()): string | null {
   if (!lanCuoi) return null;
   const t = Date.parse(lanCuoi);
   if (!Number.isFinite(t) || now.getTime() - t < IM_LAU_GIO * 3600_000) return null;
-  return "Máy im đã hơn 1 ngày. Nếu máy vẫn đang bật và có mạng, Ba Mẹ thử khởi động lại máy. Khởi động lại mà máy vẫn không báo về thì mở AiiGrow-Setup trên máy để ghép lại.";
+  const ghep = nen === "windows" ? "mở AiiGrow-Setup trên máy để ghép lại" : nen === "macos" || nen === "mac" ? "cài lại AiiGrow trên máy để ghép lại" : "mở app AiiGrow trên máy để ghép lại";
+  return `Máy im đã hơn 1 ngày. Nếu máy vẫn đang bật và có mạng, Ba Mẹ thử khởi động lại máy. Khởi động lại mà máy vẫn không báo về thì ${ghep}.`;
 }

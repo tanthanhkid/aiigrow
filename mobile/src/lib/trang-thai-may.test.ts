@@ -38,10 +38,13 @@ test("#858: câu gỡ — chờ máy bật kèm giờ gửi (ngày khác kèm ng
 });
 test("#1105: máy mất mạng im hơn 1 ngày ⇒ gợi ý khởi động lại / ghép lại; chưa tới ngưỡng ⇒ không", () => {
   const now = new Date("2026-12-09T08:00:00Z");
-  assert.equal(goiYMayImLau(null, now), null);
-  assert.equal(goiYMayImLau("khong-phai-ngay", now), null);
-  assert.equal(goiYMayImLau("2026-12-08T09:00:00Z", now), null);           // 23 giờ
-  const g = goiYMayImLau("2026-12-06T08:00:00Z", now);                       // 3 ngày
+  assert.equal(goiYMayImLau(null, "windows", now), null);
+  assert.equal(goiYMayImLau("khong-phai-ngay", "windows", now), null);
+  assert.equal(goiYMayImLau("2026-12-08T09:00:00Z", "windows", now), null);           // 23 giờ
+  const g = goiYMayImLau("2026-12-06T08:00:00Z", "windows", now);                       // 3 ngày
   assert.ok(g && g.includes("khởi động lại máy") && g.includes("ghép lại"));
-  assert.ok(goiYMayImLau("2026-12-08T07:59:00Z", now));                     // vừa quá 24 giờ
+  assert.ok(goiYMayImLau("2026-12-08T07:59:00Z", "windows", now));
+  assert.ok(g.includes("AiiGrow-Setup"));
+  const ip = goiYMayImLau("2026-12-06T08:00:00Z", "ios", now);
+  assert.ok(ip && !ip.includes("AiiGrow-Setup") && ip.includes("mở app AiiGrow"));   // iPad / Android không có AiiGrow-Setup                     // vừa quá 24 giờ
 });

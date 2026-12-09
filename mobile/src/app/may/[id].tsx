@@ -283,7 +283,7 @@ export default function AnToanMay() {
       ) : !sua ? (
         // #657: mất mạng / đang tắt / đang gỡ — một trạng thái, không còn «Đang bảo vệ» cạnh «Máy đang mất mạng»
         <Bao loai="canh" ic={hien === "mat_mang" ? "wifi" : "canh_bao"} tieu={`${tenNgan} · ${TEN_HIEN_THI[hien]}`}
-          loi={hien === "mat_mang" ? `${m.lanCuoi ? `Báo về lần cuối ${truoc(m.lanCuoi)}` : "Chưa nhận được tin từ máy"}. Lúc này máy chưa gửi phút chơi về nên chưa trừ sao, và chưa nhận danh sách app mới. ${goiYMayImLau(m.lanCuoi) ?? "Ba Mẹ không cần làm gì: máy có mạng lại là tự gửi phút, trừ sao và theo danh sách như cũ."}`
+          loi={hien === "mat_mang" ? `${m.lanCuoi ? `Báo về lần cuối ${truoc(m.lanCuoi)}` : "Chưa nhận được tin từ máy"}. Lúc này máy chưa gửi phút chơi về nên chưa trừ sao, và chưa nhận danh sách app mới. ${goiYMayImLau(m.lanCuoi, m.nen) ?? "Ba Mẹ không cần làm gì: máy có mạng lại là tự gửi phút, trừ sao và theo danh sách như cũ."}`
             : hien === "dang_go" ? "AiiGrow đang được gỡ khỏi máy này, máy biến khỏi danh sách khi gỡ xong."
             : "Máy đang tắt hoặc chưa báo về nên chưa trừ sao, chưa nhận lệnh mới. Ba Mẹ không cần làm gì: bật máy lên là máy tự trừ sao và theo danh sách như cũ."} />
       ) : (

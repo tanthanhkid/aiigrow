@@ -157,7 +157,9 @@ internal static class Program
         if (cfg == null && File.Exists(Paths.ConfigFile))
         {
             WriteLog("Gỡ bị chặn: có tệp cấu hình nhưng không đọc được.");
-            if (!silent) HopThoai.Hien("Chưa đọc được cấu hình AiiGrow nên chưa xác nhận được Ba Mẹ. Khởi động lại máy rồi thử lại.", "AiiGrow", loi: true);
+            if (!silent) HopThoai.Hien(store.Hong
+                ? "Cấu hình AiiGrow trên máy bị hỏng nên chưa xác nhận được Ba Mẹ. Mở AiiGrow-Setup để ghép lại máy trước, rồi gỡ."   // #1105: khởi động lại không sửa được
+                : "Chưa đọc được cấu hình AiiGrow nên chưa xác nhận được Ba Mẹ. Khởi động lại máy rồi thử lại.", "AiiGrow", loi: true);
             return false;
         }
         if (!CongGo.CanHoi(cfg)) return true;

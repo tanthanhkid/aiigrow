@@ -177,7 +177,7 @@ public final class ConfigStore {
     do { return (try NgayGio.decoder.decode(CauHinhMay.self, from: d), nil) } catch { return (nil, "JSON lỗi") }
   }
 
-  private func baoTrangThai(_ loi: String?) {
+  fileprivate func baoTrangThai(_ loi: String?) {
     ConfigStore.khoaLoi.lock()
     let cu = ConfigStore.loiDaBao[duongDan]
     ConfigStore.loiDaBao[duongDan] = loi
@@ -189,14 +189,19 @@ public final class ConfigStore {
     khoa.lock(); defer { khoa.unlock() }
     let d = try NgayGio.encoder.encode(c)
     try GhiTep.nguyenKhoi(d, vao: duongDan, quyen: 0o600)
-    do { try GhiTep.nguyenKhoi(d, vao: duongDanDuPhong, quyen: 0o600) }
-    catch { ConfigStore.baoLoi?("Lỗi: không ghi được bản dự phòng \(duongDanDuPhong) (\(error))") }
+    let bak = ConfigStore(duongDan: duongDanDuPhong)   // chỉ dùng khoá báo lỗi theo đường dẫn (ghi mỗi 5 giây — chỉ báo khi đổi)
+    do { try GhiTep.nguyenKhoi(d, vao: duongDanDuPhong, quyen: 0o600); bak.baoTrangThai(nil) }
+    catch { bak.baoTrangThai("Lỗi: không ghi được bản dự phòng \(duongDanDuPhong) (\(error))") }
   }
 
-  /// Đọc – sửa – ghi trong một khoá.
+  /// Đọc – sửa – ghi. Tệp CÓ mà không đọc được (cả bản dự phòng) ⇒ ném lỗi, KHÔNG ghi cấu hình rỗng đè lên (mất dấu «cần ghép lại»);
+  /// riêng lúc ghép máy truyền `ghiDeKhiHong: true`.
   @discardableResult
-  public func sua(_ f: (inout CauHinhMay) -> Void) throws -> CauHinhMay {
-    var c = doc() ?? CauHinhMay()
+  public func sua(ghiDeKhiHong: Bool = false, _ f: (inout CauHinhMay) -> Void) throws -> CauHinhMay {
+    var c: CauHinhMay
+    if let d = doc() { c = d }
+    else if !ghiDeKhiHong && FileManager.default.fileExists(atPath: duongDan) { throw LoiApi(chu: "Cấu hình \(duongDan) hỏng — không ghi đè, máy cần ghép lại") }
+    else { c = CauHinhMay() }
     f(&c)
     try ghi(c)
     return c

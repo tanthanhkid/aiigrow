@@ -106,6 +106,23 @@ public class ConfigStoreHongTests : IDisposable
     }
 
     [Fact]
+    public void TepChinhDangBiKhoa_UpdateKhongGhiTuBanDuPhong()
+    {
+        var s = Moi();
+        s.Save(Cfg("T-cu"));
+        File.WriteAllBytes(s.BackupPath, File.ReadAllBytes(s.FilePath));
+        s.Save(Cfg("T-moi"));
+        File.WriteAllBytes(s.BackupPath, Encoding.UTF8.GetBytes("{\"server\":\"https://x.test\",\"token\":\"T-cu\"}"));   // bản dự phòng cũ hơn
+        using (new FileStream(s.FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            try { File.ReadAllBytes(s.FilePath); return; } catch (IOException) { }   // hệ điều hành không khoá được ⇒ không kiểm được ca này
+            Assert.Null(s.Update(c => c.Token = "X"));   // không đọc – sửa – ghi trên bản dự phòng cũ
+            Assert.False(s.Hong);
+        }
+        Assert.Equal("T-moi", Moi().Load()!.Token);
+    }
+
+    [Fact]
     public void ChuaCoTep_ChuaGhep_KhongPhaiHong()
     {
         var s = Moi();
