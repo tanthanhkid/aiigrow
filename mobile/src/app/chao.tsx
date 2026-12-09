@@ -5,7 +5,7 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
 import { Image, Platform, Pressable, ScrollView, StatusBar, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { NenChao } from "@/lib/anh-chao";
 import { KEM_NEN, LE_CHAO, NAVY_THE, RONG_COT_CHAO } from "@/lib/chao-hang";
 import { F, useHoanTac } from "@/lib/ui";
@@ -21,13 +21,14 @@ const web = Platform.OS === "web";
 
 export default function Chao() {
   const { noi } = useHoanTac();
+  const le = useSafeAreaInsets();
   // nền kem ⇒ chữ thanh trạng thái tối (màn trước có thể để sáng)
   useFocusEffect(useCallback(() => { StatusBar.setBarStyle("dark-content"); }, []));
   return (
     <View style={{ flex: 1, backgroundColor: KEM_NEN }}>
-      <SafeAreaView style={{ flex: 1 }} edges={["top", "left", "right"]}>
+      <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom", "left", "right"]}>
         <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
-          <View style={{ paddingHorizontal: LE_CHAO, width: "100%", ...(web ? { maxWidth: RONG_COT_CHAO, alignSelf: "center" as const, paddingTop: 12 } : null) }}>
+          <View style={{ paddingHorizontal: LE_CHAO, width: "100%", maxWidth: RONG_COT_CHAO, alignSelf: "center", ...(web ? { paddingTop: 12 } : null) }}>
             <View style={{ height: 52, flexDirection: "row", alignItems: "center", gap: 10 }}>
               <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: NAVY_THE, alignItems: "center", justifyContent: "center",
                 boxShadow: "4px 4px 8px rgba(120,98,70,0.28), -4px -4px 8px #FFFBF5" } as never}>
@@ -71,7 +72,7 @@ export default function Chao() {
           </View>
         </ScrollView>
       </SafeAreaView>
-      {noi ? <View pointerEvents="box-none" style={{ position: "absolute", left: 16, right: 16, bottom: 40 }}>{noi}</View> : null}
+      {noi ? <View pointerEvents="box-none" style={{ position: "absolute", left: 16, right: 16, bottom: le.bottom + 24 }}>{noi}</View> : null}
     </View>
   );
 }
