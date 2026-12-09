@@ -105,9 +105,13 @@ public sealed class GiamSatExePhu
             var khopBamAl = false;
             if (khongAppLocker && cu is { XinDuyet: true, Sha256: null, Bam: { } bamCu } && m.Sha256 != null)
             {
-                // BamTep chạy nền: lần đầu null ⇒ chờ lần đóng sau (không ghi «khác tệp» oan)
-                if (_locker.BamTep(m.DuongDan) is not { } hAl || string.IsNullOrEmpty(hAl.Data)) return true;
-                khopBamAl = string.Equals(hAl.Data, bamCu, StringComparison.OrdinalIgnoreCase);
+                if (_locker.BamTep(m.DuongDan) is { } hAl && !string.IsNullOrEmpty(hAl.Data)) khopBamAl = string.Equals(hAl.Data, bamCu, StringComparison.OrdinalIgnoreCase);
+                else if (m.XinDuyet && allowed.Contains(m.Ten) && banMoi == null)
+                {
+                    // BamTep chạy nền: chưa có ⇒ chờ lần đóng sau (chỉ khi băm quyết nhánh «khác tệp» — không ghi «khác tệp» oan)
+                    if (NenBao("choBamAl:" + m.DuongDan)) _log.LogInformation("Đóng exe phụ {p}: đang đối chiếu băm AppLocker với mục đã duyệt — thử lại ở lần đóng sau", m.DuongDan);
+                    return true;
+                }
             }
             // giữ băm AppLocker đã đối chiếu (đúng tệp đó) khi thay mục — không để BoSungBam lấy băm của tệp khác sau này
             if (khopBamAl || (khongAppLocker && cu is { Bam: not null, Sha256: { } shaCu } && string.Equals(shaCu, m.Sha256, StringComparison.OrdinalIgnoreCase)))
@@ -224,7 +228,7 @@ public sealed class GiamSatExePhu
         foreach (var m in ds.Where(m => ExePhuAppLocker.CanBam(m) && File.Exists(m.DuongDan)).ToList())
         {
             // #1114: mục ghim SHA-256 (ghi khi không có AppLocker) ⇒ chỉ lấy băm AppLocker khi tệp hiện tại vẫn đúng SHA-256 đó (tệp bị thay ⇒ không thành ngoại lệ)
-            if (m.Sha256 != null && !string.Equals(BamTepCache.Chung.Bam(m.DuongDan), m.Sha256, StringComparison.OrdinalIgnoreCase)) continue;
+            if (m.Sha256 != null && !string.Equals(BamTepCache.Chung.BamNen(m.DuongDan), m.Sha256, StringComparison.OrdinalIgnoreCase)) continue;   // băm nền: chưa có ⇒ nhịp sau
             if (_locker.BamTep(m.DuongDan) is not { } h || string.IsNullOrEmpty(h.Data)) continue;
             try
             {
