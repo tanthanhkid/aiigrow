@@ -79,7 +79,7 @@ export default function ViQuaTre() {
       {!d.vi.phieu.length && !vouchers.length && !daTrao.length && !(d.vi.daTuChoi ?? []).length ? <ChuD co={14} mau={D.chu2}>Chưa có quà nào — đổi quà trong «Xem quà đổi được» nhé.</ChuD> : null}
       {d.vi.phieu.map((p) => (
         <DongD key={p.id} ic={p.loai === "voucher" ? "the_qua" : "qua"} tieu={tenVoucher(p.ten)} phu={`Đổi ${ngayCua(p.created_at).slice(0, 5)} · đang giữ ${p.diem} sao`}
-          nhan={<PillD chu="⏳ Chờ Ba Mẹ trao" loai="cho" />} />
+          nhan={<PillD chu="Chờ Ba Mẹ trao" ic="dong_ho_cat" loai="cho" />} />
       ))}
       {vouchers.map((v) => (
         <DongD key={v.ma} ic="qr" tieu={tenVoucher(v.ten || `Voucher AiiCafe ${tien(v.menh_gia).replace(".000đ", "k")}`)}

@@ -1,5 +1,5 @@
 // «Được duyệt» bản «Dịu» (con-dt-ngay 12 cdt-duoc-duyet): «+10 sao» to, «Giỏi quá! Ba Mẹ duyệt <việc> rồi!», sao cũ → sao mới, lời Ba Mẹ
-// trong thẻ, «Về Hôm nay»; Con gửi lại một biểu cảm (phản hồi lời khen). Hiện một lần mỗi lượt. 15/11 (#263): đang nợ ⇒ «−20 → −10 sao»,
+// trong thẻ, «Về Hôm nay»; Con gửi lại một biểu cảm (phản hồi lời khen — #1078: icon nét IconNet + chữ, gửi Ba Mẹ câu chữ thay emoji). Hiện một lần mỗi lượt. 15/11 (#263): đang nợ ⇒ «−20 → −10 sao»,
 // «Trả nợ 10 sao · còn nợ Ba Mẹ 10 sao», «Làm thêm việc trả nợ» (sao nhiệm vụ trả nợ trước); bỏ «Đổi 10 sao lấy 10 phút».
 import { useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
@@ -8,11 +8,16 @@ import { ghiDaXem, kid, taiSao, type LuotTre, type NhaTreSao, type ToiTre } from
 import { soSao, soVN, traNoKhiDuyet, traNoTuSo } from "@/lib/con-diu";
 import { NO } from "@/lib/man-con";
 import { BONG_D, D, FD } from "@/lib/diu";
-import { Icon, Rob } from "@/lib/ui";
+import { Icon, IconNet, Rob, type TenIcon } from "@/lib/ui";
 import { ChoD, ChuD, ManD, NutD, TheD, TieuD } from "@/lib/ui-diu";
 import { gioCua, useTaiTre } from "@/lib/ui-tre";
 
-const BIEU_CAM = ["😍", "🤗", "💪"];
+/** Biểu cảm gửi Ba Mẹ: icon nét + nhãn ngắn; `gui` là câu Ba Mẹ nhận (thông báo «Con nhắn lại», màn Tin nhắn). */
+const BIEU_CAM: { ic: TenIcon; chu: string; gui: string }[] = [
+  { ic: "tim", chu: "Thương", gui: "Con thương Ba Mẹ" },
+  { ic: "cuoi", chu: "Vui quá", gui: "Con vui quá" },
+  { ic: "tia", chu: "Cố lên", gui: "Con sẽ cố gắng tiếp" },
+];
 
 export default function DuocDuyet() {
   const { luot } = useLocalSearchParams<{ luot: string }>();
@@ -56,13 +61,17 @@ export default function DuocDuyet() {
           <ChuD kieu="rat" co={17}>{`«${d.l.loi_khen}»`}</ChuD>
           {d.khen && !d.khen.phan_hoi ? (
             <View style={{ flexDirection: "row", gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel="Gửi biểu cảm cho Ba Mẹ">
-              {BIEU_CAM.map((e) => (
-                <Pressable key={e} onPress={() => setChon(e === chon ? null : e)} accessibilityRole="radio" accessibilityState={{ checked: e === chon }} aria-checked={e === chon}
-                  style={{ minHeight: 44, minWidth: 56, paddingHorizontal: 14, borderRadius: 22, borderWidth: e === chon ? 2 : 0, alignItems: "center", justifyContent: "center",
-                    borderColor: e === chon ? D.vangVien : "transparent", backgroundColor: e === chon ? D.xanhN : D.the, boxShadow: e === chon ? BONG_D.lom : BONG_D.phim }}>
-                  <Text style={{ fontSize: 22 }}>{e}</Text>
-                </Pressable>
-              ))}
+              {BIEU_CAM.map(({ ic, chu, gui }) => {
+                const c = gui === chon;
+                return (
+                  <Pressable key={gui} onPress={() => setChon(c ? null : gui)} accessibilityRole="radio" accessibilityLabel={gui} accessibilityState={{ checked: c }} aria-checked={c}
+                    style={{ flex: 1, minHeight: 60, paddingVertical: 8, paddingHorizontal: 6, gap: 4, borderRadius: 18, borderWidth: 2, alignItems: "center", justifyContent: "center",
+                      borderColor: c ? D.vangVien : "transparent", backgroundColor: c ? D.xanhN : D.the, boxShadow: c ? BONG_D.lom : BONG_D.phim }}>
+                    <IconNet ten={ic} co={24} mau={c ? D.xanhD : D.chu} />
+                    <ChuD kieu="den" co={13} mau={c ? D.xanhD : D.chu} dong={1}>{chu}</ChuD>
+                  </Pressable>
+                );
+              })}
             </View>
           ) : null}
         </TheD>

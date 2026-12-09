@@ -28,7 +28,7 @@ export default function DangChoi() {
       ...(d.appHomNay.some((x) => x.ten === "AiiRob") ? [] : [["AiiRob", "không tính phút", true] as const])]
     : [...app.map((a) => [a, moHet ? "không tính phút" : "tính phút · trừ sao", moHet] as const), ["App học · AiiRob", "không tính phút", true] as const];
   return (
-    <ManD lui="/tre/nha" tieu="Đang chơi" phai={ten ? <PillD chu={`● ${ten}`} loai="xanh" /> : undefined}
+    <ManD lui="/tre/nha" tieu="Đang chơi" phai={ten ? <PillD chu={ten} ic="nguoi" loai="xanh" /> : undefined}
       day={moHet ? undefined : <NutD chu="Xin Ba Mẹ cho vay sao" ic="tin" bam={() => router.push("/tre/them-gio")} />}>
       {matMang || cu ? <MatMangD chu="Mất mạng rồi — phút chơi vẫn tính như thường." /> : null}
       {moHet ? (

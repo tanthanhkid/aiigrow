@@ -40,7 +40,7 @@ export default function ChoDuyet() {
       <CamXuc lv="cho" co={150} tieu="Đã gửi Ba Mẹ" phu="Ba Mẹ đang xem nha!" />
       <TheD>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <PillD chu="⏳ Chờ duyệt" loai="cho" />
+          <PillD chu="Chờ duyệt" ic="dong_ho_cat" loai="cho" />
           <ChuD kieu="den" co={16}>{ten || "Bài nộp của con"}</ChuD>
         </View>
         <ChuD co={14} mau={D.chu2}>{`Nộp ${luc} · Ba Mẹ đã nhận`}</ChuD>

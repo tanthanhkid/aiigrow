@@ -39,7 +39,7 @@ export default function DoiQua() {
           <TieuD chu="Đã gửi Ba Mẹ" giua />
           <ChuD kieu="den" co={18} giua>{q.ten}</ChuD>
           <ChuD kieu="rat" co={14.5} mau={D.saoInk} giua>{`Đã trừ ${q.diem} sao · còn ${daGui.con} sao`}</ChuD>
-          <PillD chu="⏳ Chờ Ba Mẹ trao" loai="cho" />
+          <PillD chu="Chờ Ba Mẹ trao" ic="dong_ho_cat" loai="cho" />
         </View>
         <TheD>
           <ChuD kieu="rat" co={15}>{`Đã trừ ${q.diem} sao, chờ Ba Mẹ trao quà.`}</ChuD>

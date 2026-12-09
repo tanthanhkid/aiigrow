@@ -55,7 +55,7 @@ export default function CuaHang() {
                     </View>
                     <ChuD kieu="rat" co={13} mau={x.du && !dangGiu ? D.xanhD : D.saoInk}>{phuQua(x)}</ChuD>
                     {!x.du && !dangGiu ? <ThanhD ti={x.diem ? Math.max(0, sao) / x.diem : 0} mau={D.sao} /> : null}
-                    {dangGiu ? <PillD chu="⏳ Chờ Ba Mẹ trao" loai="cho" /> : null}
+                    {dangGiu ? <PillD chu="Chờ Ba Mẹ trao" ic="dong_ho_cat" loai="cho" /> : null}
                   </View>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
                     <SaoV co={16} />

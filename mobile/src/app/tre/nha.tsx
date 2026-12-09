@@ -87,7 +87,7 @@ export default function Nha() {
       ))}
       <DongD ic="sach" tieu={d.nv.length ? `${d.nv.length} nhiệm vụ hôm nay` : "Chưa có nhiệm vụ mới"} bam={() => router.push("/tre/nhiem-vu")}
         nhan={d.nv.length ? <>
-          {choDuyet ? <PillD chu={`⏳ ${choDuyet} chờ duyệt`} loai="cho" /> : null}
+          {choDuyet ? <PillD chu={`${choDuyet} chờ duyệt`} ic="dong_ho_cat" loai="cho" /> : null}
           {chuaLam ? <View style={{ justifyContent: "center", height: 28 }}><ChuD kieu="rat" co={13} mau={D.xanhD}>{`${chuaLam} chưa làm`}</ChuD></View> : null}
         </> : undefined} />
     </ManD>

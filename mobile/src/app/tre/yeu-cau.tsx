@@ -14,7 +14,7 @@ import { LoiApi } from "@/lib/api";
 import { guiXinMo, kid, taiSao, type YcTre } from "@/lib/api-tre";
 import { soSao, soVN } from "@/lib/con-diu";
 import { D } from "@/lib/diu";
-import { gioPhut, useLam } from "@/lib/ui";
+import { gioPhut, useLam, type TenIcon } from "@/lib/ui";
 import { CamXuc, ChoD, ChuD, IcO, LoiD, ManD, NutD, PillD, TamTruot, TheD, TieuD } from "@/lib/ui-diu";
 import { NO } from "@/lib/man-con";
 import { useTaiTre } from "@/lib/ui-tre";
@@ -44,14 +44,14 @@ function kqCua(y: YcTre, now: number): Kq {
     default: return "cho";
   }
 }
-function nhanYc(k: Kq): [string, "cho" | "xanh" | "loi" | "xam"] {
+function nhanYc(k: Kq): [string, "cho" | "xanh" | "loi" | "xam", TenIcon?] {
   switch (k) {
-    case "duoc": return ["✓ Được", "xanh"];
-    case "mo_tam": return ["✓ Mở tạm", "xanh"];
+    case "duoc": return ["Được", "xanh", "tick"];
+    case "mo_tam": return ["Mở tạm", "xanh", "tick"];
     case "chua": return ["Chưa cho", "loi"];
     case "het_han": return ["Hết hạn", "xam"];
     case "huy": return ["Đã huỷ", "xam"];
-    default: return ["⏳ Đang chờ", "cho"];
+    default: return ["Đang chờ", "cho", "dong_ho_cat"];
   }
 }
 const LY_DO_XIN_LAI = ["Chơi cùng bạn", "Con làm xong bài rồi"];
@@ -126,7 +126,7 @@ export default function YeuCau() {
                 <ChuD kieu="den" co={17}>{`Vay ${soVN(so)} sao`}</ChuD>
                 <ChuD co={14} mau={D.chu2}>{quaId ? "Để đổi quà" : `= ${soVN(so)} phút chơi hoặc đổi quà`}</ChuD>
               </View>
-              <PillD chu="✓ Đã nhận" loai="xanh" />
+              <PillD chu="Đã nhận" ic="tick" loai="xanh" />
             </View>
           </TheD>
           {s && s.no > 0 ? (
@@ -198,7 +198,7 @@ export default function YeuCau() {
               <ChuD kieu="den" co={17} dong={1}>{tenXin}</ChuD>
               <ChuD co={13.5} mau={D.chu2}>{kq === "mo_tam" ? "Mở tạm lần này · chưa vào danh sách" : "Đã vào danh sách · lần sau không cần xin"}</ChuD>
             </View>
-            <PillD chu={kq === "mo_tam" ? "✓ Mở tạm" : "✓ Đã thêm"} loai="xanh" />
+            <PillD chu={kq === "mo_tam" ? "Mở tạm" : "Đã thêm"} ic="tick" loai="xanh" />
           </View>
         </TheD>
         {kq === "duoc" ? (
@@ -230,7 +230,7 @@ export default function YeuCau() {
           <TheD>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               <ChuD kieu="den" co={17} style={{ flex: 1 }}>{tieuYc(dau)}</ChuD>
-              <PillD chu={kq === "duoc" ? "✓ Được" : "Chưa cho"} loai={kq === "duoc" ? "xanh" : "loi"} />
+              <PillD chu={kq === "duoc" ? "Được" : "Chưa cho"} ic={kq === "duoc" ? "tick" : undefined} loai={kq === "duoc" ? "xanh" : "loi"} />
             </View>
             <ChuD co={14} mau={D.chu2}>{`Trả lời lúc ${gioPhut(dau.xu_ly_luc ?? dau.created_at)}`}</ChuD>
           </TheD>
@@ -245,7 +245,7 @@ export default function YeuCau() {
       )}
       {d.ds.slice(vuaTraLoi ? 1 : 0, 8).map((y) => {
         const k = kqCua(y, d.luc);
-        const [chu, loai] = nhanYc(k);
+        const [chu, loai, ic] = nhanYc(k);
         return (
           <TheD key={y.id} mong bam={k === "cho" ? () => setHuy(y) : undefined} nhanDoc={`${tieuYc(y)}. ${chu}`}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -253,7 +253,7 @@ export default function YeuCau() {
                 <ChuD kieu="rat" co={16} dong={1}>{tieuYc(y)}</ChuD>
                 <ChuD co={13.5} mau={D.chu2}>{`Gửi lúc ${gioPhut(y.created_at)}`}</ChuD>
               </View>
-              <PillD chu={chu} loai={loai} />
+              <PillD chu={chu} loai={loai} ic={ic} />
             </View>
           </TheD>
         );

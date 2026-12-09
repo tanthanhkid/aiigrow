@@ -32,7 +32,7 @@ export default function ChupLai() {
       <TheD>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <ChuD kieu="den" co={16} style={{ flex: 1 }}>{tenViec}</ChuD>
-          <PillD chu="↺ Làm lại" loai="loi" />
+          <PillD chu="Làm lại" ic="lap" loai="loi" />
         </View>
         {loiNhan ? <ChuD kieu="rat" co={16}>{`Ba Mẹ: «${loiNhan}»`}</ChuD> : null}
       </TheD>
