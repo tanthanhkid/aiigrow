@@ -340,7 +340,7 @@ await kichBan("Nhận nhiệm vụ → chụp bằng chứng (web: camera trình
   await bam("Xong · chụp ảnh nộp");
   await xet(await doi("Ảnh · Rửa chén sau bữa ăn"), "camera mở ngay trong app");
   await xet(await chupAnh(), "bấm chụp ⇒ mở camera / chọn ảnh của trình duyệt");
-  await xet(await doi("Ba Mẹ đang xem nha!", 9000) && await doi("⏳ Chờ duyệt"), "gửi xong ⇒ chờ Ba Mẹ duyệt");
+  await xet(await doi("Ba Mẹ đang xem nha!", 9000) && await doi("Chờ duyệt") && !(await chu())?.includes("⏳"), "gửi xong ⇒ chờ Ba Mẹ duyệt (icon, không emoji ⏳)");
   await xet(coGoi("luot/l9/nop", (b) => b.anh?.[0]?.mime === "image/jpeg" && b.anh[0].base64.length > 10), "ảnh JPEG đã nén gửi kèm lượt");
   await xet(cham <= 3, `nộp từ lúc bắt đầu: ${cham} chạm (≤ 3)`);
   await xet(cham - tu <= 2, `sau khi làm xong: ${cham - tu} chạm`);
@@ -497,10 +497,10 @@ await kichBan("Đổi quà bằng sao → Đã gửi Ba Mẹ → quà chờ trao
 await kichBan("Được duyệt ⇒ Nhà mở màn ăn mừng một lần, Con gửi lại biểu cảm", async () => {
   await di("/tre/nha", { daXem: [] });
   await xet(await doi("Giỏi quá! Ba Mẹ duyệt Rửa chén sau bữa ăn rồi!", 9000) && await doi("+10 sao"), "màn ăn mừng");
-  await xet(await doi("«Giỏi lắm!»"), "kèm lời khen");
-  await bam("💪");
+  await xet(await doi("«Giỏi lắm!»") && !/[😍🤗💪]/u.test((await chu()) ?? ""), "kèm lời khen, biểu cảm bằng icon");
+  await bam("Cố lên");
   await bam("Về Hôm nay");
-  await xet(coGoi("loi-khen/k1/phan-hoi", (b) => b.phanHoi === "💪"), "gửi biểu cảm cho Ba Mẹ");
+  await xet(coGoi("loi-khen/k1/phan-hoi", (b) => b.phanHoi === "Con sẽ cố gắng tiếp"), "gửi biểu cảm cho Ba Mẹ");
   await xet(await doi("Còn 45 sao = 45 phút chơi"), "về Nhà");
   await sleep(1500);
   await xet(!(await chu()).includes("Giỏi quá! Ba Mẹ duyệt"), "không mở lại màn ăn mừng lần hai");

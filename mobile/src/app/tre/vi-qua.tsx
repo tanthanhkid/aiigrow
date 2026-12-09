@@ -1,6 +1,6 @@
 // «Sao & quà» (ví) bản «Dịu» (con-dt-ngay 14 cdt-vi-qua, Nghi chốt 06/11 — L14, sổ sao 15/11 #263): thẻ vàng «Con đang có 40 sao · Đã trừ 50
 // sao cho quà chờ trao» + thanh tới quà gần nhất; đang nợ ⇒ thẻ cảnh báo «−20 sao · Đang nợ Ba Mẹ 20 sao · Sao nhiệm vụ trả nợ trước · hết nợ mới
-// cộng» + «Làm nhiệm vụ trả nợ» (bỏ «Đổi sao lấy phút» — sao chính là phút); «Quà của con»: quà đang giữ sao chờ Ba Mẹ trao (⏳), voucher AiiCafe đã nhận
+// cộng» + «Làm nhiệm vụ trả nợ» (bỏ «Đổi sao lấy phút» — sao chính là phút); «Quà của con»: quà đang giữ sao chờ Ba Mẹ trao (icon đồng hồ cát), voucher AiiCafe đã nhận
 // (mã QR — chạm để hiện cho quầy quét, «Còn 49 ngày»), quà đã trao; «Huy hiệu»; «Xem quà đổi được».
 import { useState } from "react";
 import { router } from "expo-router";
@@ -79,7 +79,7 @@ export default function ViQuaTre() {
       {!d.vi.phieu.length && !vouchers.length && !daTrao.length && !(d.vi.daTuChoi ?? []).length ? <ChuD co={14} mau={D.chu2}>Chưa có quà nào — đổi quà trong «Xem quà đổi được» nhé.</ChuD> : null}
       {d.vi.phieu.map((p) => (
         <DongD key={p.id} ic={p.loai === "voucher" ? "the_qua" : "qua"} tieu={tenVoucher(p.ten)} phu={`Đổi ${ngayCua(p.created_at).slice(0, 5)} · đang giữ ${p.diem} sao`}
-          nhan={<PillD chu="⏳ Chờ Ba Mẹ trao" loai="cho" />} />
+          nhan={<PillD chu="Chờ Ba Mẹ trao" ic="dong_ho_cat" loai="cho" />} />
       ))}
       {vouchers.map((v) => (
         <DongD key={v.ma} ic="qr" tieu={tenVoucher(v.ten || `Voucher AiiCafe ${tien(v.menh_gia).replace(".000đ", "k")}`)}

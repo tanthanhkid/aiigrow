@@ -91,7 +91,7 @@ export function ThePhut({ s, bam, nut, nut2 }: { s: SaoCon; bam?: () => void; nu
   );
 }
 
-/** Thẻ sao (cdt-nha-chinh / Ví quà): «Sao của con · ⏳ chờ duyệt +10» + «18 sao» to; hết sao mà còn nợ ⇒ màu cảnh báo + «Đang nợ Ba Mẹ 20 sao». Thẻ màu DUY NHẤT của màn. */
+/** Thẻ sao (cdt-nha-chinh / Ví quà): «Sao của con · (đồng hồ cát) chờ duyệt +10» + «18 sao» to; hết sao mà còn nợ ⇒ màu cảnh báo + «Đang nợ Ba Mẹ 20 sao». Thẻ màu DUY NHẤT của màn. */
 export function TheSao({ sao, no = 0, het = sao <= 0, choThem, nut, nhan = "Sao của con" }: { sao: number; no?: number; het?: boolean; choThem?: number; nut?: { chu: string; bam: () => void; ic?: TenIcon }; nhan?: string }) {
   const am = no > 0 && het;
   const mau = am ? NO.chu : D.saoInk;
@@ -100,7 +100,10 @@ export function TheSao({ sao, no = 0, het = sao <= 0, choThem, nut, nhan = "Sao 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <SaoV co={56} />
         <View style={{ flex: 1 }}>
-          <ChuD kieu="rat" co={13.5} mau={mau}>{`${nhan}${choThem ? ` · ⏳ chờ duyệt +${choThem}` : ""}`}</ChuD>
+          <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 4 }}>
+            <ChuD kieu="rat" co={13.5} mau={mau}>{`${nhan}${choThem ? " ·" : ""}`}</ChuD>
+            {choThem ? <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}><IconNet ten="dong_ho_cat" co={14} mau={mau} /><ChuD kieu="rat" co={13.5} mau={mau}>{`chờ duyệt +${choThem}`}</ChuD></View> : null}
+          </View>
           <ChuD kieu="den" co={36} mau={mau} so>{soSao(sao)}</ChuD>
         </View>
       </View>

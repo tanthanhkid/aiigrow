@@ -1,6 +1,6 @@
 // «Hôm nay» bản «Dịu» (con-dt-ngay 02 cdt-nha-chinh, PIN 06/11, sổ sao 15/11 #263–#265): «Chào Bảo Anh!» + chip «Bảo Anh ▾» (Đổi bé / Đăng xuất);
 // thẻ sao = phút (vòng «18 sao», «Còn 18 sao = 18 phút chơi», «Hôm nay chơi 42 phút», «Xin Ba Mẹ cho vay sao»); thẻ sao (vàng, âm ⇒ màu cảnh
-// báo + «Đang nợ Ba Mẹ 20 sao», «⏳ chờ duyệt +10», «Chơi bằng sao · 1 sao = 1 phút»); «5 nhiệm vụ hôm nay · ⏳ 1 chờ duyệt · 4 chưa làm».
+// báo + «Đang nợ Ba Mẹ 20 sao», «(đồng hồ cát) chờ duyệt +10», «Chơi bằng sao · 1 sao = 1 phút»); «5 nhiệm vụ hôm nay · (đồng hồ cát) 1 chờ duyệt · 4 chưa làm».
 // Chế độ «Mở hết» (#262, them-uero9k5x): thẻ «Hôm nay Mở hết · không tính phút», sao chỉ để đổi quà. Ba Mẹ khoá máy ⇒ dòng dẫn tới màn khoá.
 // #302: có giới hạn ngày / lượt ⇒ dòng «Còn X phút hôm nay» · «Đang nghỉ tới HH:MM» · «Hôm nay chơi đủ rồi» dưới thẻ phút.
 // Được duyệt ⇒ mở màn ăn mừng một lần; Ba Mẹ nhờ làm lại ⇒ thẻ báo ngay đầu màn. Mất mạng ⇒ băng nhẹ + số đã có. (Bỏ giờ ngủ, giờ học 14/11.)
@@ -87,7 +87,7 @@ export default function Nha() {
       ))}
       <DongD ic="sach" tieu={d.nv.length ? `${d.nv.length} nhiệm vụ hôm nay` : "Chưa có nhiệm vụ mới"} bam={() => router.push("/tre/nhiem-vu")}
         nhan={d.nv.length ? <>
-          {choDuyet ? <PillD chu={`⏳ ${choDuyet} chờ duyệt`} loai="cho" /> : null}
+          {choDuyet ? <PillD chu={`${choDuyet} chờ duyệt`} ic="dong_ho_cat" loai="cho" /> : null}
           {chuaLam ? <View style={{ justifyContent: "center", height: 28 }}><ChuD kieu="rat" co={13} mau={D.xanhD}>{`${chuaLam} chưa làm`}</ChuD></View> : null}
         </> : undefined} />
     </ManD>

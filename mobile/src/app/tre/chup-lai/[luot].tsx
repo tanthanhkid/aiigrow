@@ -1,4 +1,4 @@
-// «Ba Mẹ nhờ làm lại» bản «Dịu» (con-dt-ngay 13 cdt-chup-lai, L9): «Sửa chút xíu là xong. Cố lên!», thẻ việc + «↺ Làm lại», lời Ba Mẹ,
+// «Ba Mẹ nhờ làm lại» bản «Dịu» (con-dt-ngay 13 cdt-chup-lai, L9): «Sửa chút xíu là xong. Cố lên!», thẻ việc + «(icon lặp) Làm lại», lời Ba Mẹ,
 // «Làm lại xong vẫn được +10 sao», nút nộp lại bằng chứng MỚI (ảnh / ghi âm / viết theo cách nộp của việc) + «Nhắn Ba Mẹ».
 import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
@@ -32,7 +32,7 @@ export default function ChupLai() {
       <TheD>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <ChuD kieu="den" co={16} style={{ flex: 1 }}>{tenViec}</ChuD>
-          <PillD chu="↺ Làm lại" loai="loi" />
+          <PillD chu="Làm lại" ic="lap" loai="loi" />
         </View>
         {loiNhan ? <ChuD kieu="rat" co={16}>{`Ba Mẹ: «${loiNhan}»`}</ChuD> : null}
       </TheD>

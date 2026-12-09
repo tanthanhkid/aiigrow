@@ -51,7 +51,7 @@ export default function NhiemVu() {
       : x.trang_thai_con === "dang_lam" ? "Đang làm — chạm để làm tiếp" : CACH[tuCham ? "tu_dong" : x.bang_chung] ?? "Chụp ảnh";
     return (
       <DongD key={x.id} ic={ic} tieu={x.ten} phu={phu} mo={kieu === "xong"} bam={kieu === "xong" || kieu === "cho" ? undefined : () => mo(x)}
-        nhan={kieu === "lai" || (tuChoi && kieu === "lam") ? <PillD chu="↺ Làm lại" loai="loi" /> : kieu === "cho" ? <PillD chu="⏳ Chờ duyệt" loai="cho" /> : undefined}
+        nhan={kieu === "lai" || (tuChoi && kieu === "lam") ? <PillD chu="Làm lại" ic="lap" loai="loi" /> : kieu === "cho" ? <PillD chu="Chờ duyệt" ic="dong_ho_cat" loai="cho" /> : undefined}
         phai={<SaoD chu={`+${x.sao ?? x.diem}`} mo={kieu === "xong"} />} />
     );
   };
