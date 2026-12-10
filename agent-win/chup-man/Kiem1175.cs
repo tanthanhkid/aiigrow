@@ -11,6 +11,17 @@ namespace AiiGrow.ChupMan;
 internal static class DemVe
 {
     public static int The;
+    /// <summary>Vết các lần dựng (control, cỡ, chỗ, chuỗi gọi) — ghi ra chup.log khi dựng quá số thẻ để biết vì sao dựng lại.</summary>
+    public static readonly List<string> Vet = new();
+
+    public static void Ghi(Control c)
+    {
+        The++;
+        if (Vet.Count >= 8) return;
+        var goi = new StackTrace(2, false).GetFrames().Take(7)
+            .Select(f => f.GetMethod() is { } m ? $"{m.DeclaringType?.Name}.{m.Name}" : "?");
+        Vet.Add($"{c.GetType().Name} {c.Size} @{c.Location} ← {string.Join(" ← ", goi)}");
+    }
 }
 
 /// <summary>
@@ -101,12 +112,14 @@ internal static partial class ChupMain
             {
                 for (int i = 0; i < 40; i++) SendMessage(c.Handle, WmMouseWheel, (IntPtr)(chieu << 16), IntPtr.Zero);
                 Bom();
+                ChoCuonXong(c);
                 SoBuoc(c, ten, $"b bánh xe {(chieu < 0 ? "xuống" : "lên")} → y={-c.AutoScrollPosition.Y}", ref hong);
                 // giữa chừng: dồn 5 lượt rồi vẽ, lặp — mô phỏng cuộn đều tay
                 for (int lap = 0; lap < 6; lap++)
                 {
                     for (int i = 0; i < 5; i++) SendMessage(c.Handle, WmMouseWheel, (IntPtr)(-chieu << 16), IntPtr.Zero);
                     Bom(2);
+                    ChoCuonXong(c);
                     SoBuoc(c, ten, $"b 5 lượt {(chieu < 0 ? "lên" : "xuống")} → y={-c.AutoScrollPosition.Y}", ref hong);
                 }
             }
@@ -115,6 +128,20 @@ internal static partial class ChupMain
             else Log($"ok {ten}: cuộn sạch");
         }
         finally { f.TopMost = false; f.Dispose(); }
+    }
+
+    /// <summary>KhungCuon gộp các bước bánh xe và áp vị trí theo nhịp ~16 ms: chờ vị trí đứng yên rồi mới chụp. Trước lúc áp, màn vẫn là khung cũ
+    /// (sạch, chỉ chưa dời) — chụp sớm thì «lệch so với dựng lại» chỉ vì ảnh dựng lại chụp sau khi vị trí đã áp, không phải nhiễu.</summary>
+    private static void ChoCuonXong(ScrollableControl c)
+    {
+        int truoc = int.MinValue, yen = 0;
+        for (int i = 0; i < 40 && yen < 3; i++)
+        {
+            Bom(1);
+            int y = c.AutoScrollPosition.Y;
+            yen = y == truoc ? yen + 1 : 0;
+            truoc = y;
+        }
     }
 
     private static int _anhHong;
@@ -326,6 +353,7 @@ internal static partial class ChupMain
             {
                 var st = (ManChonTenState)Lay(f, "_ct")!;
                 DemVe.The = 0;
+                DemVe.Vet.Clear();
                 var sw = Stopwatch.StartNew();
                 ManChonTenView.ChonBe(st, HoSoMau(2).Con[0], DateTimeOffset.Now);
                 Goi(f, "VeChonTen");
@@ -337,7 +365,7 @@ internal static partial class ChupMain
                 int soCon = khoi == null ? 0 : TatCa(khoi).Count();
                 Log($"do-ve-pin-1175 lượt {lan}: VeThe.Ve {DemVe.The} lần · thẻ Clay trong khối {soThe} · control con {soCon} · VeChonTen (gồm vẽ lại đồng bộ) {dungVe:0} ms · tới khi hết thông điệp {sw.Elapsed.TotalMilliseconds:0} ms");
                 // B4: mỗi thẻ Clay chỉ dựng thân MỘT lần cho lượt vẽ đầu (trước #1175: mỗi nút / chấm / chữ con dựng lại cả thân thẻ ⇒ ~25 lần)
-                if (DemVe.The > Math.Max(1, soThe)) { _loi++; Log($"LỖI do-ve-pin-1175 lượt {lan}: thân thẻ dựng {DemVe.The} lần > {Math.Max(1, soThe)} thẻ Clay"); }
+                if (DemVe.The > Math.Max(1, soThe)) { _loi++; Log($"LỖI do-ve-pin-1175 lượt {lan}: thân thẻ dựng {DemVe.The} lần > {Math.Max(1, soThe)} thẻ Clay"); foreach (var v in DemVe.Vet) Log($"    dựng: {v}"); }
                 // về lưới tên để lượt sau dựng thẻ PIN từ đầu
                 ManChonTenView.VeDau(st);
                 Goi(f, "VeChonTen");

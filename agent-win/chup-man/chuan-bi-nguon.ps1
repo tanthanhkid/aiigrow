@@ -22,11 +22,11 @@ foreach ($p in 'AiiGrow.Tray', 'AiiGrow.Setup') {
       $dem.uiF++
       $t = $t.Replace('=> new("Segoe UI", pt, st);', '=> global::AiiGrow.ChupMan.ChupDpi.Tao("Segoe UI", pt, st);')
     }
-    # #1175: đếm số lần dựng thân thẻ (do-ve-pin-1175) — chèn bộ đếm vào đầu VeThe.Ve
+    # #1175: đếm số lần dựng thân thẻ (do-ve-pin-1175) — chèn bộ đếm (+ vết control / chuỗi gọi) vào đầu VeThe.Ve
     $mauVe = '(public static void Ve\(Control c, Graphics g, float bo, bool lom\)\s*\{)'
     if ($f.Name -eq 'Clay.cs' -and $p -eq 'AiiGrow.Tray') {
       $dem.veThe += ([regex]::Matches($t, $mauVe)).Count
-      $t = [regex]::Replace($t, $mauVe, '$1 global::AiiGrow.ChupMan.DemVe.The++;')
+      $t = [regex]::Replace($t, $mauVe, '$1 global::AiiGrow.ChupMan.DemVe.Ghi(c);')
     }
     if ($t.Contains('_scale = g.DpiX / 96f;')) {
       $dem.scale++
