@@ -1,0 +1,129 @@
+name: ci-do-tao-issue
+
+# CI trên main đỏ ⇒ tự tạo issue nhãn `bug` + `ci-do`, mỗi issue một cặp workflow/job đỏ.
+# - Đã có issue MỞ nhãn ci-do cùng workflow+job ⇒ chỉ comment thêm lượt đỏ mới (link run, sha), không tạo trùng.
+# - Run sau có job đó xanh (success) ⇒ comment «Đã xanh lại ở <run>» rồi đóng issue.
+#   Job bị bỏ qua (skipped, do lọc paths) không tính là xanh lại.
+# - Khoá chống trùng là dòng ẩn `<!-- ci-do:<workflow>:<job> -->` ở thân issue.
+# Chỉ dùng GITHUB_TOKEN. Chạy tay để thử: gh workflow run ci-do-tao-issue -f run_id=<id run>
+on:
+  workflow_run:
+    workflows: [mobile, agent-win, agent-mac, agent-android, agent-ios, quet]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Id một run trên main để xử lý'
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: ci-do-tao-issue-${{ github.event.workflow_run.name || inputs.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  xu-ly:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event != 'pull_request' &&
+       contains(fromJSON('["success","failure","timed_out","startup_failure"]'), github.event.workflow_run.conclusion))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write         # tạo nhãn, tạo/comment/đóng issue
+      actions: read         # đọc run và job
+      contents: read        # commits/<sha>/pulls
+      pull-requests: read   # tìm PR đã merge ra commit
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}
+    steps:
+      - name: Tạo nhãn ci-do (nếu chưa có)
+        run: |
+          gh label create ci-do --color B60205 \
+            --description 'CI trên main đỏ — workflow ci-do-tao-issue tự tạo' --force
+
+      - name: Tạo / cập nhật / đóng issue theo job
+        run: |
+          set -euo pipefail
+          INFO=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID")
+          WF=$(jq -r .name <<<"$INFO"); SHA=$(jq -r .head_sha <<<"$INFO"); URL=$(jq -r .html_url <<<"$INFO")
+          KL=$(jq -r '.conclusion // "chưa-xong"' <<<"$INFO"); NHANH=$(jq -r .head_branch <<<"$INFO")
+          SO_LAN=$(jq -r .run_number <<<"$INFO"); SHA7=${SHA:0:7}
+          echo "run $RUN_ID: $WF #$SO_LAN $KL nhánh $NHANH commit $SHA"
+          if [ "$NHANH" != "main" ]; then echo "Không phải main — bỏ qua"; exit 0; fi
+
+          JOBS=$(gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[]' | jq -s .)
+          MO=$(gh issue list --label ci-do --state open --limit 200 --json number,body)
+
+          # 1) Job xanh lại ⇒ đóng issue mở của đúng workflow+job đó.
+          jq -r --arg wf "$WF" '.[] | .number as $n | (.body // "")
+              | capture("<!-- ci-do:(?<w>[^:]*):(?<j>.*) -->") | select(.w == $wf) | "\($n)\t\(.j)"' <<<"$MO" \
+          | while IFS=$'\t' read -r SO JOB; do
+              if jq -e --arg j "$JOB" 'any(.[]; .name == $j and .conclusion == "success")' <<<"$JOBS" >/dev/null; then
+                gh issue comment "$SO" --body "Đã xanh lại ở [$WF #$SO_LAN]($URL) (commit \`$SHA7\`). Đóng issue."
+                gh issue close "$SO" --reason completed
+                echo "Đóng #$SO ($WF / $JOB)"
+              fi
+            done
+
+          [ "$KL" = "success" ] && exit 0
+
+          # 2) Run đỏ ⇒ mỗi job đỏ một issue (hoặc comment vào issue đang mở).
+          DO=$(jq -c '[.[] | select(.conclusion != null and
+                 ((.conclusion | IN("success","skipped","neutral")) | not))]' <<<"$JOBS")
+          if [ "$(jq length <<<"$DO")" = "0" ]; then
+            # startup_failure / lỗi trước khi có job: gom vào một issue cấp workflow.
+            DO=$(jq -nc --arg u "$URL" --arg k "$KL" '[{name: "(toàn workflow)", html_url: $u, conclusion: $k, steps: []}]')
+          fi
+
+          PR=$(gh api "repos/$GH_REPO/commits/$SHA/pulls" --jq '[.[] | select(.merged_at != null)][0].number // empty' || true)
+          if [ -z "$PR" ]; then
+            PR=$(gh pr list --search "$SHA" --state merged --limit 1 --json number --jq '.[0].number // empty' || true)
+          fi
+          if [ -n "$PR" ]; then
+            PR_INFO=$(gh pr view "$PR" --json title,author,url)
+            SAU="#$PR"
+            DONG_PR="- PR: #$PR — $(jq -r .title <<<"$PR_INFO") (tác giả @$(jq -r .author.login <<<"$PR_INFO"))"
+          else
+            SAU="$SHA7"
+            DONG_PR="- PR: không tìm thấy PR đã merge cho commit này"
+          fi
+          COMMIT_MSG=$(gh api "repos/$GH_REPO/commits/$SHA" --jq '.commit.message | split("\n")[0]' || echo "")
+
+          jq -c '.[]' <<<"$DO" | while read -r J; do
+            JOB=$(jq -r .name <<<"$J"); JOB_URL=$(jq -r .html_url <<<"$J"); JOB_KL=$(jq -r .conclusion <<<"$J")
+            STEPS=$(jq -r '.steps[]? | select(.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "cancelled")
+                           | "  - bước \(.number): \(.name) (\(.conclusion))"' <<<"$J")
+            KHOA="<!-- ci-do:$WF:$JOB -->"
+            SO=$(jq -r --arg k "$KHOA" '[.[] | select((.body // "") | contains($k))][0].number // empty' <<<"$MO")
+
+            {
+              [ -z "$SO" ] && echo "$KHOA"
+              if [ -z "$SO" ]; then
+                echo "Workflow \`$WF\` trên nhánh \`main\` kết luận **$KL**."
+              else
+                echo "Lượt đỏ mới: workflow \`$WF\` kết luận **$KL**."
+              fi
+              echo
+              echo "- Run: [$WF #$SO_LAN]($URL)"
+              echo "- Job đỏ: [$JOB]($JOB_URL) ($JOB_KL)"
+              [ -n "$STEPS" ] && echo "$STEPS"
+              echo "- Commit: \`$SHA7\` — $COMMIT_MSG"
+              echo "$DONG_PR"
+              if [ -z "$SO" ]; then
+                echo
+                echo "Issue này tự đóng khi job trên xanh lại ở một run sau trên main."
+              fi
+            } > than.md
+
+            if [ -n "$SO" ]; then
+              gh issue comment "$SO" --body-file than.md
+              echo "Comment #$SO ($WF / $JOB)"
+            else
+              gh issue create --title "CI đỏ: $WF / $JOB (sau $SAU)" --label bug --label ci-do --body-file than.md
+            fi
+          done
