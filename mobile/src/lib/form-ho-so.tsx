@@ -67,7 +67,8 @@ export function TheHoSoCon({ ten, nam, mau, anh, f, coAnh, boDaLuu, con }: { ten
             ))}
           </View>
         ) : null}
-        {f?.loi ? <Chu kieu="dam" co={12.5} mau={M.loi}>{f.loi}</Chu> : null}
+        {/* nền thẻ nay loang màu ⇒ lỗi ảnh nằm trong viên đỏ nhạt cho đủ tương phản (#1126) */}
+        {f?.loi ? <View style={{ backgroundColor: M.loiSoft, borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3 }}><Chu kieu="dam" co={12.5} mau={M.loi}>{f.loi}</Chu></View> : null}
         <Chu kieu="tieu" co={24} mau={M.chu}>{tenGon || "Con nhà mình"}</Chu>
         {tuoi && namSo ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: M.the, borderRadius: 99, paddingHorizontal: 10, paddingVertical: 3, boxShadow: BONG.nho }}
