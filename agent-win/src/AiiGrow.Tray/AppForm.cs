@@ -376,6 +376,10 @@ internal sealed class AppForm : Form
         if (!Visible && !duocKichHoat && WindowState != FormWindowState.Normal) WindowState = FormWindowState.Normal;
         if (!Visible)
         {
+            // #1175: mở lại từ khay ⇒ về đầu lúc cửa sổ còn ẩn (đặt sau Show() là ScrollWindowEx chép điểm ảnh trên màn); Render lúc hiện cũng về đầu
+            _manDaVe = null;
+            if (_content is KhungCuon kc) kc.BoCuonCho();
+            _content.AutoScrollPosition = Point.Empty;
             _hienKhongKichHoat = !duocKichHoat;
             try { Show(); } finally { _hienKhongKichHoat = false; }
         }
@@ -383,7 +387,6 @@ internal sealed class AppForm : Form
         if (moMoi)
         {
             if (_nav.TryGetValue(_muc, out var nut)) ActiveControl = nut;
-            _content.AutoScrollPosition = Point.Empty;
         }
         if (!duocKichHoat)
         {

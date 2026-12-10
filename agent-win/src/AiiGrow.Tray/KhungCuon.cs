@@ -145,6 +145,14 @@ internal class KhungCuonPanel : Panel
         if (!_gop.BanhXe(e)) base.OnMouseWheel(e);
     }
 
+    /// <summary>Nội dung được dựng lại (gỡ khối cũ — màn khoá đổi chọn tên ⇒ thẻ PIN, lưới «Xin thêm app» dựng lại) ⇒ bỏ bước bánh xe đang chờ gộp,
+    /// nhịp ~16 ms sau không kéo khối mới tới vị trí của khối cũ.</summary>
+    protected override void OnControlRemoved(ControlEventArgs e)
+    {
+        _gop.BoCho();
+        base.OnControlRemoved(e);
+    }
+
     protected override void WndProc(ref Message m)
     {
         if (m.Msg == CuonGopMsg.WmVScroll && AutoScroll)
