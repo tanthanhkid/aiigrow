@@ -13,6 +13,7 @@ import { BONG, KHOI, MEN } from "@/lib/clay";
 import { BangKhoaMay, tenGoi, type ConCt } from "@/lib/hang-ngay";
 import { LienKet } from "@/lib/lan-dau";
 import { HangChonBe } from "@/lib/ui-chung";
+import { GiaiThichMay } from "@/lib/ui-bm3";
 import { cauGo, maMay, type HienThiMay } from "@/lib/trang-thai-may";
 import { appTrenMay, AvtCon, CapAvt, cauDangDung, conCuaMay, gioVao, nganTen as ngan, DauHaiDong, hinhMay, laMayChung, laMotCon, mayCuaCon, type ConNganMay } from "@/lib/may-nhieu-con";
 import { ChoTai, Chu, gioPhut, Icon3D, LopMen, M, Man, Nut, truoc, useHoanTac, useTai } from "@/lib/ui";
@@ -90,11 +91,9 @@ export default function MayTrongNha() {
       {nhom("Đang bảo vệ", baoVe)}
       {nhom("Mất mạng", matMangDs)}
       {nhom("Đang tắt", tat)}
-      {ds.length ? (
-        <Chu kieu="dam" co={12.5} mau={M.chu3} style={{ textAlign: "center", lineHeight: 18, marginHorizontal: 8 }}>
-          {"Sao và danh sách app đi theo từng bé: máy chung áp luật của bé đang dùng.\nMột bé mở 2 máy cùng lúc chỉ trừ sao một lần.\niPhone, iPad chỉ dùng được cho một bé."}
-        </Chu>
-      ) : <LienKet chu="Máy của con cài AiiGrow ở đâu?" bam={() => router.push("/ho-tro")} />}
+      {/* #1129 (bàn bm2-may-ds, Nghi 10/12): khối giải thích Máy riêng / Máy dùng chung — cùng khối với Cả nhà */}
+      <GiaiThichMay />
+      {ds.length ? null : <LienKet chu="Máy của con cài AiiGrow ở đâu?" bam={() => router.push("/ho-tro")} />}
       <BangKhoaMay mo={khoa} dong={() => setKhoa(false)} con={c?.id ?? null} ten={c ? tenGoi(c.ten) : ""} caNha={c ? undefined : d.con.map((x) => ({ id: x.id, ten: x.ten, khoa: x.khoa }))} may={mayKhoa} dang={dang}
         xong={(chu, hoan) => { bao(chu, () => { hoan().then(tai, tai); }); tai(); }} />
     </Man>

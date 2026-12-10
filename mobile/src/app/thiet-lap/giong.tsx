@@ -1,9 +1,9 @@
 // #420 «Giống <con trước>» — bàn bm-thiet-lap-con (chốt 19/11, docs/thiet-ke-chot/bm-thiet-lap-con/03-them-s84hkh82 · 04-them-5t1kazz5):
 //  · một nguồn (Con thứ 2, them-s84hkh82): «A → B», «B dùng luật giống A?», thẻ «Sẽ chép từ A» (App & web · Trừ sao · Việc mỗi ngày · Chơi bằng sao);
 //  · nhiều nguồn (nhà ≥3 con, them-5t1kazz5): «B dùng luật giống ai?», chọn một bé (ô lõm, bé chọn nổi + viền vàng + tick navy), «Sẽ chép: …».
-// «Giống A» ⇒ POST con/:con/chep-tu {tu} (máy chủ chép trong một giao dịch — server/lib/chep-thiet-lap.ts) ⇒ thẳng Ghép máy.
+// «Giống A» ⇒ POST con/:con/chep-tu {tu} (máy chủ chép TẤT CẢ trong một giao dịch, cả giờ chơi + quà — #1129; server/lib/chep-thiet-lap.ts) ⇒ thẳng Ghép máy.
 // «Thiết lập riêng» ⇒ luồng cũ: Lần đầu (`nguon=lan-dau`, từ «Thiết lập tiếp cho …» ở màn Xong rồi) ⇒ «Một ngày của B»; «Thêm con» (`nguon=them`) ⇒
-// «Đã tạo hồ sơ B · bước tiếp». Nhà chưa có con nào khác ⇒ đi thẳng nhánh riêng. Tham số: con (Con đích), nguon, tu (bé chọn sẵn).
+// «Đã tạo hồ sơ B · bước tiếp» (6 bước như đăng ký — #1129). Nhà chưa có con nào khác ⇒ đi thẳng nhánh riêng. Tham số: con (Con đích), nguon, tu (bé chọn sẵn).
 import { useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, Text, View } from "react-native";
@@ -36,8 +36,8 @@ export default function GiongCon() {
   const ten = tenGoi(d.ten), tenTu = tenGoi(tu.ten);
   const nhieu = nguon.length > 1;
   const giong = () => lam(async () => {
-    // #965: từ «Thêm con» ⇒ giữ sao ban đầu + giờ chơi Ba Mẹ vừa chọn ở form (máy chủ không chép giới hạn chơi, không tặng sao theo bé nguồn)
-    await bm.goi(`con/${con}/chep-tu`, { tu: tu.id, ...(them ? { giuSaoGio: true } : {}) });
+    // #1129 (Nghi 10/12): chép TẤT CẢ của bé nguồn — kể cả giờ chơi (mỗi ngày, chơi liền), việc, quà, app, web; form Thêm con không còn hỏi sao / giờ
+    await bm.goi(`con/${con}/chep-tu`, { tu: tu.id });
     if (them) xoaTl();
     router.replace({ pathname: "/thiet-lap/ghep", params: { con, nguon: them ? "them" : "lan-dau", ...(them ? {} : { sau: "xong" }) } });
   });
@@ -82,12 +82,12 @@ export default function GiongCon() {
               </Pressable>
             );
           })}
-          <Chu co={13} mau={M.chu2} style={{ lineHeight: 19, paddingHorizontal: 4 }}>Sẽ chép: <Chu kieu="rat" co={13}>App & web</Chu> · <Chu kieu="rat" co={13}>Trừ sao</Chu> · <Chu kieu="rat" co={13}>Việc mỗi ngày</Chu> · <Chu kieu="rat" co={13}>Chơi bằng sao</Chu></Chu>
+          <Chu co={13} mau={M.chu2} style={{ lineHeight: 19, paddingHorizontal: 4 }}>Sẽ chép: <Chu kieu="rat" co={13}>App & web</Chu> · <Chu kieu="rat" co={13}>Trừ sao</Chu> · <Chu kieu="rat" co={13}>Việc mỗi ngày</Chu> · <Chu kieu="rat" co={13}>Giờ chơi, sao và quà</Chu></Chu>
         </View>
       ) : (
         <View style={{ paddingVertical: 6, paddingHorizontal: 14, borderRadius: 24, backgroundColor: M.the, ...KHOI.the }}>
           <Chu kieu="rat" co={12.5} mau={M.chu2} style={{ paddingTop: 10, paddingBottom: 2, letterSpacing: 0.3, textTransform: "uppercase" }}>{`Sẽ chép từ ${tenTu}`}</Chu>
-          {dongChep(tu).map(([tieu, phu], k) => [tieu, them && k === 3 ? "Giữ sao ban đầu và giờ chơi vừa chọn" : phu] as const).map(([tieu, phu], k) => (
+          {dongChep(tu).map(([tieu, phu], k) => (
             <View key={tieu} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 58, paddingVertical: 6, borderTopWidth: k ? 1 : 0, borderTopColor: "rgba(120,98,70,0.14)" }}>
               <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: M.the, boxShadow: BONG.lom }}><Icon3D ten={IC[k]} co={24} /></View>
               <View style={{ flex: 1, minWidth: 0 }}>

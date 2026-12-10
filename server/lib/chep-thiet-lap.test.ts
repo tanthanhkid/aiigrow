@@ -100,6 +100,23 @@ test("POST chep-tu: việc cũ đã có bài nộp ⇒ tắt (giữ lịch sử)
   assert.deepEqual((await viec(b)).find((x) => x.ten === "Việc có bài nộp"), { ten: "Việc có bài nộp", bat: false });
 });
 
+test("#1129 POST chep-tu: quà áp riêng cho Con nguồn ⇒ áp thêm cho Con đích (không nhân bản); quà của Con khác không đụng", async () => {
+  const { fam, bm, tok, a, b } = await nha();
+  const c = await g.taoCon(fam, { ten: "Bảo Ngọc", saoKhoiDau: 0 }, bm);
+  await q(`insert into rewards(id, family_id, ten, loai, diem, ap_cho) values ('q-a', $1, 'Lego', 'qua', 100, $2::text::jsonb), ('q-c', $1, 'Kem', 'qua', 50, $3::text::jsonb),
+    ('q-chung', $1, 'Đi chơi', 'qua', 80, null)`, [fam, JSON.stringify([a]), JSON.stringify([c])]);
+  const dem = async () => (await q(`select 1 from rewards where family_id = $1`, [fam])).length;
+  const truoc = await dem();
+  assert.equal((await m(tok, `con/${b}/chep-tu`, { tu: a })).status, 200);
+  const ap = async (id: string) => (await one<{ ap_cho: string[] | null }>(`select ap_cho from rewards where id = $1`, [id]))!.ap_cho;
+  assert.deepEqual(await ap("q-a"), [a, b]);
+  assert.deepEqual(await ap("q-c"), [c]);
+  assert.equal(await ap("q-chung"), null);
+  assert.equal(await dem(), truoc, "không nhân bản món quà");
+  assert.equal((await m(tok, `con/${b}/chep-tu`, { tu: a })).status, 200);
+  assert.deepEqual(await ap("q-a"), [a, b], "chép lại không thêm trùng");
+});
+
 test("POST chep-tu: kiểm quyền cùng nhà, cùng Con, thiếu nguồn, người trông giúp; lỗi không đổi gì", async () => {
   const { fam, tok, a, b } = await nha();
   const khac = await nha();

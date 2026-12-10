@@ -13,7 +13,9 @@ type TL = { conId?: string; tenCon?: string; nhom?: "nhi" | "teen"; nen?: "windo
   /** #508: việc Ba Mẹ đã chọn ở bước «Một ngày của <con>» (mã kho việc) + việc riêng tự thêm — giữ khi quay lại sửa hồ sơ / tải lại trang. */
   viec?: string[]; viecRieng?: string[];
   /** Thiết kế 14/11 «Web cho <Con>» (them-3xbscpzm): tên miền Ba Mẹ chọn; `tinhGio` = trang giải trí (vàng «Tính giờ»). */
-  webs?: WebChon[] };
+  webs?: WebChon[];
+  /** #1129: chuỗi này mở từ «Thêm con › Thiết lập riêng» (ho-so/[id]/tiep) ⇒ «Xong rồi» về Cả nhà thay vì Hôm nay. */
+  veCaNha?: boolean };
 export type WebChon = { muc: string; tinhGio: boolean };
 /** Một app Ba Mẹ cho Con dùng: app trong lưới (`ma`) hoặc «Thêm app khác» theo tên. */
 export type AppChon = { ma: string; ten: string } | { ten: string; tinhGio: boolean };
