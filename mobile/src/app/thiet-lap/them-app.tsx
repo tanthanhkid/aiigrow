@@ -20,9 +20,9 @@ import { datTl, layTl, nhomCua, type AppChon } from "@/lib/thiet-lap";
 import { Chu, Man, Nut } from "@/lib/ui";
 
 export default function ThemApp() {
-  const { q } = useLocalSearchParams<{ q?: string }>();
+  const { q: qSan } = useLocalSearchParams<{ q?: string }>();   // ?q= điền sẵn ô tìm
   const ten = layTl().tenCon ?? "con";
-  const [go, setGo] = useState(q ?? "");
+  const [go, setGo] = useState(qSan ?? "");
   const [chon, setChon] = useState<ChonThem>(new Map());
   const da = layTl().apps ?? [];
   const k = boDau(go);
