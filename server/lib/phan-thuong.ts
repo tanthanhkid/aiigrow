@@ -95,9 +95,17 @@ export async function cuaHang(con: string, o: { anVoucher?: boolean; kemHet?: bo
   if (!c) throw new LoiNghiepVu("khong_thay", "Không thấy hồ sơ Con", 404);
   const du = saoKhaDung(await soDu(con), con);
   // 06/11: quà «Áp cho» Con khác thì không hiện (ap_cho null = mọi Con)
-  const ds = (await q<Qua & { phut: number | null }>(`select * from rewards where family_id = $1 and bat and ($3 or ton_kho is null or ton_kho > 0)
+  const tat = (await q<Qua & { phut: number | null }>(`select * from rewards where family_id = $1 and bat and ($3 or ton_kho is null or ton_kho > 0)
       and (ap_cho is null or ap_cho ? $2) order by diem`, [c.family_id, con, !!o.kemHet]))
     .filter((x) => !(o.anVoucher && x.loai === "voucher") && !anViTatMua(x));   // #1047: tắt mua quà ⇒ Con không thấy voucher
+  // kemHet: dòng hết hàng cùng mã mẫu với dòng khác Con cũng thấy (themTuThuVien dồn số về một dòng, dòng kia ton_kho 0) ⇒ chỉ hiện một dòng mỗi mẫu
+  const het = (x: Qua) => x.ton_kho !== null && x.ton_kho <= 0;
+  const conHang = new Set(tat.filter((x) => x.mau && !het(x)).map((x) => x.mau)), daCo = new Set<string>();
+  const ds = tat.filter((x) => {
+    if (!het(x) || !x.mau) return true;
+    if (conHang.has(x.mau) || daCo.has(x.mau)) return false;
+    daCo.add(x.mau); return true;
+  });
   // phiếu đang chờ Ba Mẹ trao của từng quà — «Đã đổi hôm qua · chờ Ba Mẹ trao»
   const cho = await q<{ reward_id: string; created_at: Date }>(`select reward_id, max(created_at) as created_at from redemptions
     where child_id = $1 and trang_thai = 'giu' and reward_id is not null group by reward_id`, [con]);

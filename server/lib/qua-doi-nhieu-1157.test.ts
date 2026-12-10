@@ -88,7 +88,7 @@ test("tối đa N lần / tháng: lần N+1 báo hết lượt; sang tháng (gi�
 });
 
 test("lý do quà mờ: thiếu N sao · chỉ Thứ 7, CN · hết hàng (chỉ khi ?kemHet=1) · quà Ba Mẹ cất thì Con không thấy", async () => {
-  const { anh, tok, tokBm, id } = await nha(250);
+  const { fam, anh, tok, tokBm, id } = await nha(250);
   const THU4 = VN("2026-12-09T10:00:00"), THU7 = VN("2026-12-12T10:00:00");
   const ch = await pt.cuaHang(anh, {}, THU4);
   const theo = (ma: string, c = ch) => c.qua.find((r) => r.id === id(ma))!;
@@ -106,6 +106,11 @@ test("lý do quà mờ: thiếu N sao · chỉ Thứ 7, CN · hết hàng (chỉ
   // khay máy con: cùng trường
   const khay = (await dv(tok, "hoc-vien/cua-hang?kemHet=1")).body;
   assert.equal(khay.qua.find((x: any) => x.id === id("aiicafe_20k")).lyDo, "het_hang");
+  // hai dòng cùng mẫu (một còn, một 0 do dồn số) ⇒ Con chỉ thấy dòng còn hàng, không thêm bản mờ «Hết hàng»
+  const lego2 = await pt.taoQua(fam, { ten: "Bộ Lego 2", loai: "qua", diem: 800, ton_kho: 0, mau: "lego" });
+  const legoCon = (await k(tok, "cua-hang?kemHet=1")).body.qua.filter((x: any) => x.mau === "lego");
+  assert.deepEqual(legoCon.map((x: any) => [x.id, x.hetHang]), [[id("lego"), false]]);
+  await q(`delete from rewards where id = $1`, [lego2]);
   assert.ok("lyDoChu" in khay.qua[0] && "doiDuoc" in khay.qua[0]);
   // Ba Mẹ cất quà ⇒ Con không thấy (kể cả kemHet); Ba Mẹ thấy lý do «Ba Mẹ cất»
   await m(tokBm, `qua/${id("bua_toi")}`, { bat: false });
