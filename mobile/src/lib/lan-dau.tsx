@@ -295,6 +295,7 @@ async function chiaSeHeThong(c: ChiaSe) {
  *  gửi qua mọi app), bốn ô đứng yên không cuộn. «Sao chép» nằm cạnh ô link phía trên. Zalo không có đường chia sẻ chữ ra ngoài ⇒ bảng chia sẻ của máy
  *  (chọn Zalo) — web: chép sẵn nội dung để dán. `bao` hiện toast; `daGui` gọi sau khi đã mở app gửi (màn Ghép chuyển sang «Đang chờ máy của con»). */
 export function HangChiaSe({ chiaSe, bao, daGui }: { chiaSe: ChiaSe; bao: (chu: string) => void; daGui?: () => void }) {
+  const hep = useWindowDimensions().width < 360;               // máy 320: nhãn «Gửi link:» lên dòng riêng để bốn ô đủ chỗ
   const chep = (chu: string, cau: string) => saoChep(chu).then((ok) => { if (ok) bao(cau); });
   const mo = (url: string, duPhong: string) => Linking.openURL(url).then(() => daGui?.(), () => chep(chiaSe.noiDung, duPhong));
   const muc: { ten: string; nen: string; ve: ReactNode; bam: () => void }[] = [
@@ -312,8 +313,9 @@ export function HangChiaSe({ chiaSe, bao, daGui }: { chiaSe: ChiaSe; bao: (chu: 
   ];
   return (
     // bàn bm1-ob-ghep 10/12: nhãn «Gửi link:» rồi bốn ô tròn ngọc nhạt glyph đơn sắc; «Thêm…» tròn than chì glyph trắng
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }} accessibilityLabel="Gửi link tải app">
+    <View style={{ flexDirection: hep ? "column" : "row", alignItems: hep ? "stretch" : "center", gap: hep ? 8 : 4 }} accessibilityLabel="Gửi link tải app">
       <Chu kieu="dam7" co={13} mau={M.chu2}>Gửi link:</Chu>
+      <View style={{ flex: hep ? undefined : 1, flexDirection: "row" }}>
       {muc.map((m) => (
         <Pressable key={m.ten} onPress={m.bam} accessibilityRole="button" accessibilityLabel={m.ten === "Thêm…" ? "Thêm cách chia sẻ" : `Gửi qua ${m.ten}`}
           style={{ flex: 1, alignItems: "center", gap: 5, minHeight: 44 }}>
@@ -323,6 +325,7 @@ export function HangChiaSe({ chiaSe, bao, daGui }: { chiaSe: ChiaSe; bao: (chu: 
           <Text numberOfLines={1} style={{ fontFamily: F.rat, fontSize: 11.5, lineHeight: 14, color: M.chu, textAlign: "center" }}>{m.ten}</Text>
         </Pressable>
       ))}
+      </View>
     </View>
   );
 }

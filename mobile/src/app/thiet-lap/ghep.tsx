@@ -11,7 +11,7 @@
 // Một bé: dòng «Máy riêng của <bé>. Windows, Mac, Android thêm bé khác dùng chung sau được.» (thiết kế chốt 15/11 bm1-ob-ghep / bm1-may-ghep).
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { Linking, Pressable, View } from "react-native";
+import { Linking, Platform, Pressable, View, useWindowDimensions } from "react-native";
 import { BONG, KHOI, MEN } from "@/lib/clay";
 import { diTiepSauGhep, docSau, layMaGhep, xemGhep, type KqGhep } from "@/lib/ghep-may";
 import { DauMan, DongTrangThai, HangChiaSe, KhoiTrangThaiGhep, LienKet, linkNgan, NutHoi } from "@/lib/lan-dau";
@@ -45,7 +45,7 @@ function TheCach({ ic, tieu, cach, children }: { ic: TenIcon; tieu: string; cach
         <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: M.the, alignItems: "center", justifyContent: "center", boxShadow: BONG.nho }}>
           <IconNet ten={ic} co={18} mau={M.chinhInk} />
         </View>
-        <Chu kieu="rat" co={15} mau={M.chinhInk} style={{ flex: 1 }} dong={1}>{tieu}</Chu>
+        <Chu kieu="rat" co={15} mau={M.chinhInk} style={{ flex: 1 }}>{tieu}</Chu>
         <Chu kieu="dam7" co={12.5} mau={M.chu2}>{`Cách ${cach}`}</Chu>
       </View>
       {children}
@@ -55,7 +55,9 @@ function TheCach({ ic, tieu, cach, children }: { ic: TenIcon; tieu: string; cach
 
 export default function GhepMay() {
   const p = useLocalSearchParams<{ con?: string; giong?: string; nguon?: string; moi?: string; conDs?: string; sau?: string }>();
-  const may = useMemo(() => laMayTinhWeb(), []);          // #792: trang mở trên máy tính ⇒ hướng dẫn không «quét», không «vuốt ngang»
+  const may = useMemo(() => laMayTinhWeb(), []);
+  const hep = useWindowDimensions().width < 360;               // máy 320: QR + mã nhỏ lại để mã 6 số không gãy dòng
+  const [heChon, setHeChon] = useState<(typeof TAI_HE)[number] | null>(null);          // #792: trang mở trên máy tính ⇒ hướng dẫn không «quét», không «vuốt ngang»
   const sau = docSau(p.sau);
   const con = p.con ? String(p.con) : null;
   const conDsChu = p.conDs ? String(p.conDs) : "";
@@ -90,7 +92,7 @@ export default function GhepMay() {
     const t = setTimeout(() => setBay(Date.now()), Math.min(...ke) - Date.now() + 50);
     return () => clearTimeout(t);
   }, [hetLuc, moc, bay]);
-  const qr = useMemo(() => (may ? null : kq ? <MaQr noiDung={kq.qr} co={104} /> : <View style={{ width: 104, height: 104 }} />), [kq, may]);
+  const qr = useMemo(() => (may ? null : kq ? <MaQr noiDung={kq.qr} co={hep ? 84 : 104} /> : <View style={{ width: hep ? 84 : 104, height: hep ? 84 : 104 }} />), [kq, may, hep]);
   const sangCho = useCallback(() => kq && router.push({ pathname: "/thiet-lap/cho", params: { ma: kq.ma, con: con ?? "", nguon, sau, ...(chung ? { conDs: conDsChu } : {}) } }), [kq, con, nguon, sau, chung, conDsChu]);
   // Máy mở link là tự ghép — đang ở màn này cũng chuyển thẳng sang «Đã ghép». CHỈ khi màn đang hiện: đã sang «Đang chờ» thì màn đó lo.
   useFocusEffect(useCallback(() => {
@@ -170,10 +172,10 @@ export default function GhepMay() {
               {qr}
             </Pressable>
           )}
-          <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
             {may ? <Chu kieu="dam7" co={13.5} mau={M.chu2}>Mở app AiiGrow trên máy con, nhập mã này</Chu>
               : <Chu kieu="dam7" co={13.5} mau={M.chu2}>Mở app AiiGrow trên máy con, rồi <Chu kieu="rat" co={13.5}>quét QR</Chu> hoặc <Chu kieu="rat" co={13.5}>nhập mã</Chu>:</Chu>}
-            <Chu kieu="rat" co={34} so style={{ letterSpacing: 1.5 }}>{kq?.maHien ?? "··· ···"}</Chu>
+            <Chu kieu="rat" co={hep ? 28 : 34} so dong={1} style={{ letterSpacing: hep ? 0.5 : 1.5 }}>{kq?.maHien ?? "··· ···"}</Chu>
             <Chu kieu="dam" co={12.5} mau={M.chu2}>{kq && hetLuc ? `Dùng được ${kq.hanPhut} phút · hết hạn ${gioPhut(hetLuc)}` : "Đang lấy mã…"}</Chu>
           </View>
         </View>
@@ -182,11 +184,12 @@ export default function GhepMay() {
         {/* link mang sẵn mã gia đình (…/tai?g=…&ma=…) ⇒ máy con tải xong tự ghép; ?os= chọn đúng bộ cài trên trang tải */}
         <View style={{ flexDirection: "row", gap: 8 }}>
           {TAI_HE.map((h) => (
-            <Pressable key={h.ten} onPress={() => kq && Linking.openURL(linkHe(kq.lienKet, h.os ?? (may ? null : "windows")))} disabled={!kq}
-              accessibilityRole="link" accessibilityLabel={`Tải cho ${h.ten} · ${h.phu}`}
+            // chạm ⇒ bảng hướng dẫn tải cho đúng hệ, gửi link sang máy con — KHÔNG mở link cài (mang token ghép) trên chính máy Ba Mẹ
+            <Pressable key={h.ten} onPress={() => setHeChon(h)} disabled={!kq}
+              accessibilityRole="button" accessibilityLabel={`Tải cho ${h.ten} · ${h.phu}`}
               style={{ flex: 1, minHeight: 76, borderRadius: 20, backgroundColor: M.the, alignItems: "center", justifyContent: "center", gap: 3, paddingHorizontal: 4, paddingVertical: 8, ...KHOI.nho }}>
               <IconNet ten={h.ic} co={22} mau={M.chu} />
-              <Chu kieu="rat" co={12.5} dong={1} style={{ textAlign: "center" }}>{h.ten}</Chu>
+              <Chu kieu="rat" co={12.5} dong={2} style={{ textAlign: "center" }}>{h.ten}</Chu>
               <Chu co={11} dong={1} mau={M.chu3} style={{ textAlign: "center" }}>{h.phu}</Chu>
             </Pressable>
           ))}
@@ -201,6 +204,21 @@ export default function GhepMay() {
         </View>
         {kq ? <HangChiaSe chiaSe={kq.chiaSe} bao={bao} daGui={sangCho} /> : <View style={{ height: 63 }} />}
       </TheCach>
+      <BangTruot mo={!!heChon && !!kq} dong={() => setHeChon(null)} tieu={heChon ? `Tải cho ${heChon.ten}` : ""}>
+        {heChon && kq ? (() => {
+          const link = linkHe(kq.lienKet, heChon.os ?? (may ? null : "windows"));
+          const gui = () => saoChep(link).then((ok) => { if (ok) bao("Đã chép link tải — dán gửi sang máy của con"); else { setHeChon(null); sangCho(); } });
+          return (<>
+            <View style={{ gap: 10 }}>
+              <DongTrangThai ic="web" chu={`Trên máy của ${ten}, mở link`} phu={linkNgan(kq.lienKet)} />
+              <DongTrangThai ic="tai" chu={`Bấm tải · ${heChon.phu}`} phu="Cài xong thì mở app AiiGrow" />
+              <DongTrangThai ic="tick" chu="App tự ghép vào nhà" phu={`Link mang sẵn mã ${kq.maHien} — không cần nhập lại`} />
+            </View>
+            <Nut chu={Platform.OS === "web" ? "Sao chép link tải" : "Gửi link sang máy của con"} rong bam={gui} />
+            {may ? <LienKet chu="Đang ở máy của con? Mở trang tải tại đây" bam={() => { setHeChon(null); Linking.openURL(link); }} /> : null}
+          </>);
+        })() : null}
+      </BangTruot>
       <BangTruot mo={qrTo && !may} dong={() => setQrTo(false)} tieu="Quét bằng camera máy của con">
         <View style={{ alignItems: "center", gap: 10 }}>
           {kq ? <MaQr noiDung={kq.qr} co={260} /> : null}
