@@ -73,15 +73,15 @@ test("kho việc: giao việc chạm ＋ (mọi mục, cả Xem thêm) — đún
   const ma = (ten: string) => kho.ds.find((v: any) => v.ten === ten).ma;
   const dai = kho.ds.find((v: any) => [...v.ten].length > 60);
   const chon = [ma("Đọc sách 20 phút"), ma("Tập đàn piano 20 phút"), ma("Hát một bài"), ma("Nhảy dây 100 cái"), ma("Học 1 bài với AiiRob"),
-    ma("Phơi quần áo"), ma("Đánh răng sáng tối"), dai.ma];
+    ma("Phơi quần áo"), ma("Đánh răng sáng tối"), ma("Cho đồ cũ làm từ thiện"), ma("Viết thiệp cảm ơn"), dai.ma];
   let r = await m(tok, "nhiem-vu/kho", { con, chon });
   assert.equal(r.status, 200);
   assert.equal(r.body.taoMoi, chon.length);
   r = await m(tok, "nhiem-vu/kho", { con, chon: [ma("Đọc sách 20 phút"), ma("Phơi quần áo")] });
   assert.equal(r.body.taoMoi, 0, "đã có thì không tạo lại");
   assert.equal((await m(tok, "nhiem-vu/kho", { con, chon: ["khong-co"] })).status, 400);
-  const nv = await q<{ ten: string; bang_chung: string; giao_cho: string | null; mo_ta: string; diem: number; hinh: string; nhom: string }>(
-    `select ten, bang_chung, giao_cho, mo_ta, diem, hinh, nhom from tasks where family_id = $1`, [fam]);
+  const nv = await q<{ ten: string; bang_chung: string; giao_cho: string | null; mo_ta: string; diem: number; hinh: string; nhom: string; lap_lai: string; toi_da_ngay: number }>(
+    `select ten, bang_chung, giao_cho, mo_ta, diem, hinh, nhom, lap_lai, toi_da_ngay from tasks where family_id = $1`, [fam]);
   const tim = (t: string) => nv.find((x) => x.ten === t)!;
   assert.deepEqual([tim("Đọc sách 20 phút").bang_chung, tim("Đọc sách 20 phút").hinh, tim("Đọc sách 20 phút").nhom], ["ghi_am", "sach", "doc_sach"]);
   assert.deepEqual([tim("Tập đàn piano 20 phút").bang_chung, tim("Tập đàn piano 20 phút").hinh, tim("Tập đàn piano 20 phút").diem], ["anh", "dan_piano", 15]);
@@ -89,7 +89,12 @@ test("kho việc: giao việc chạm ＋ (mọi mục, cả Xem thêm) — đún
   assert.deepEqual([tim("Nhảy dây 100 cái").bang_chung, tim("Nhảy dây 100 cái").hinh], ["xong", "nhay_day"]);
   assert.deepEqual([tim("Học 1 bài với AiiRob").bang_chung, tim("Học 1 bài với AiiRob").giao_cho], ["tu_dong", null]);
   assert.deepEqual([tim("Phơi quần áo").bang_chung, tim("Phơi quần áo").hinh, tim("Phơi quần áo").nhom, tim("Phơi quần áo").giao_cho], ["anh", "phoi_do", "viec_nha", con]);
-  assert.deepEqual([tim("Đánh răng sáng tối").bang_chung, tim("Đánh răng sáng tối").hinh, tim("Đánh răng sáng tối").nhom], ["xong", "danh_rang", "ky_nang"]);
+  assert.deepEqual([tim("Đánh răng sáng tối").bang_chung, tim("Đánh răng sáng tối").hinh, tim("Đánh răng sáng tối").nhom, tim("Đánh răng sáng tối").toi_da_ngay],
+    ["xong", "danh_rang", "ky_nang", 2], "đánh răng sáng tối: 2 lượt/ngày");
+  // việc Khác không hợp «mỗi ngày bấm Xong»: nộp ảnh, lặp riêng
+  assert.deepEqual([tim("Cho đồ cũ làm từ thiện").bang_chung, tim("Cho đồ cũ làm từ thiện").lap_lai], ["anh", "mot_lan"]);
+  assert.deepEqual([tim("Viết thiệp cảm ơn").bang_chung, tim("Viết thiệp cảm ơn").lap_lai], ["anh", "cuoi_tuan"]);
+  assert.equal(tim("Phơi quần áo").lap_lai, "hang_ngay");
   const d = nv.find((x) => x.mo_ta === dai.ten)!;
   assert.ok(d && [...d.ten].length <= 60 && d.giao_cho === con && d.bang_chung === "anh" && d.hinh === dai.hinh);
   // hình hiện ở danh sách việc của Ba Mẹ (GET nhiem-vu)

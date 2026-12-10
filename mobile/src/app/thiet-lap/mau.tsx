@@ -39,11 +39,14 @@ export default function ObMau() {
   const { bao, noi } = useHoanTac();
   useEffect(() => { datTl({ viecRieng: rieng }); }, [rieng]);
   const ds = useMemo(() => d?.ds ?? [], [d]);
+  // lựa chọn đã nhớ (#508) mà kho máy chủ không còn mã đó ⇒ bỏ, khỏi bị 400 «viec_sai» không gỡ được
+  useEffect(() => { if (d) setChon((c) => { const co = new Set(d.ds.map((v) => v.ma)); return [...c].every((m) => co.has(m)) ? c : new Set([...c].filter((m) => co.has(m))); }); }, [d]);
   const doi = (mas: string[], bat: boolean) => setChon((c) => { const n = new Set(c); for (const m of mas) { if (bat) n.add(m); else n.delete(m); } return n; });
   const nhom = (vs: ViecKho[]) => ({ het: vs.length > 0 && vs.every((v) => chon.has(v.ma)), bam: () => doi(vs.map((v) => v.ma), !vs.every((v) => chon.has(v.ma))) });
   const t = TAB.find((x) => x.ma === tab)!;
   const cuaTab = ds.filter((v) => v.muc === tab && !v.xemThem);
   const khoThem = ds.filter((v) => v.muc === "giup" && v.xemThem);
+  const chonThem = khoThem.filter((v) => chon.has(v.ma)).length;          // việc đã chọn trong kho «Xem thêm» (kể cả khi đang thu gọn)
   // chủ đề của 20 việc Giúp Ba Mẹ theo thứ tự máy chủ trả (Giặt giũ → Chăm Ba Mẹ như Bàn)
   const cdChinh = [...new Set(cuaTab.map((v) => v.chuDe ?? ""))];
   const xong = () => lam(async () => {
@@ -93,10 +96,10 @@ export default function ObMau() {
             );
           })}
           <Pressable onPress={() => setMoThem((x) => !x)} accessibilityRole="button" accessibilityState={{ expanded: moThem }}
-            accessibilityLabel={`Xem thêm ${khoThem.length} việc, ${d.chuDe.length} chủ đề`}
+            accessibilityLabel={`Xem thêm ${khoThem.length} việc, ${d.chuDe.length} chủ đề${chonThem ? `, đã chọn ${chonThem}` : ""}`}
             style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, borderRadius: 22, backgroundColor: M.the, boxShadow: BONG.nho }}>
             <Chu kieu="rat" co={14.5} style={{ flex: 1 }}>{`Xem thêm ${khoThem.length} việc`}</Chu>
-            <Chu kieu="dam" co={12} mau={M.chu3}>{`${d.chuDe.length} chủ đề`}</Chu>
+            <Chu kieu="dam" co={12} mau={chonThem ? M.chu : M.chu3}>{chonThem ? `Đã chọn ${chonThem}` : `${d.chuDe.length} chủ đề`}</Chu>
             <IconNet ten={moThem ? "xuong" : "phai"} co={18} mau={M.chu} />
           </Pressable>
           {moThem ? d.chuDe.map((cd) => {

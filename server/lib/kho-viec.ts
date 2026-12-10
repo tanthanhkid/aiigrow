@@ -4,7 +4,9 @@
 // `hinh` = mã hình dùng chung với kho hình «Chọn hình cho việc» (them-468cr8si): tên không dấu theo nhãn trên màn đó (Sách → sach, Đàn piano → dan_piano…).
 // Thứ tự trong mảng = thứ tự hiện trên màn (Giúp Ba Mẹ 20: Giặt giũ → Chăm Ba Mẹ như Bàn).
 export type MucKho = "hoc" | "van_dong" | "giup" | "khac";
-export type ViecKho = { ma: string; muc: MucKho; chuDe: string | null; e: string; ten: string; sao: number; hinh: string; lon?: boolean; xemThem?: boolean };
+/** `nop` / `lap` / `toiDa` = cách nộp, lặp lại, số lượt/ngày riêng của việc (không ghi ⇒ theo mục — xem viecTuKho ở bo-nhiem-vu.ts). */
+export type ViecKho = { ma: string; muc: MucKho; chuDe: string | null; e: string; ten: string; sao: number; hinh: string; lon?: boolean; xemThem?: boolean;
+  nop?: "anh" | "xong" | "ghi_am"; lap?: "hang_ngay" | "cuoi_tuan" | "mot_lan"; toiDa?: number };
 /** 10 chủ đề của kho «Xem thêm» Giúp Ba Mẹ. */
 export const CHU_DE_GIUP: { ten: string; e: string }[] = [{"ten": "Bếp núc", "e": "🍳"}, {"ten": "Dọn bếp", "e": "🍽️"}, {"ten": "Phòng khách", "e": "🛋️"}, {"ten": "Giặt giũ", "e": "👕"}, {"ten": "Phòng ngủ", "e": "🛏️"}, {"ten": "Nhà tắm", "e": "🛁"}, {"ten": "Cây & thú cưng", "e": "🪴"}, {"ten": "Mua sắm", "e": "🛒"}, {"ten": "Chăm Ba Mẹ", "e": "💛"}, {"ten": "Lặt vặt", "e": "🔧"}];
 export const KHO_VIEC: ViecKho[] = [
@@ -66,21 +68,21 @@ export const KHO_VIEC: ViecKho[] = [
   {"ma": "giup_18", "muc": "giup", "chuDe": "Cây & thú cưng", "e": "🪴", "ten": "Cho mèo / chó ăn", "sao": 5, "hinh": "cho_thu_cung_an"},
   {"ma": "giup_19", "muc": "giup", "chuDe": "Mua sắm", "e": "🛒", "ten": "Cất đồ đi chợ về", "sao": 5, "hinh": "di_cho"},
   {"ma": "giup_20", "muc": "giup", "chuDe": "Chăm Ba Mẹ", "e": "💛", "ten": "Rót nước, bóp vai cho Ba Mẹ", "sao": 5, "hinh": "cham_ba_me"},
-  {"ma": "khac_1", "muc": "khac", "chuDe": null, "e": "🪥", "ten": "Đánh răng sáng tối", "sao": 5, "hinh": "danh_rang"},
+  {"ma": "khac_1", "muc": "khac", "chuDe": null, "e": "🪥", "ten": "Đánh răng sáng tối", "sao": 5, "hinh": "danh_rang", "toiDa": 2},
   {"ma": "khac_2", "muc": "khac", "chuDe": null, "e": "⏰", "ten": "Tự dậy đúng giờ", "sao": 5, "hinh": "day_dung_gio"},
   {"ma": "khac_3", "muc": "khac", "chuDe": null, "e": "🌙", "ten": "Đi ngủ đúng giờ", "sao": 5, "hinh": "di_ngu"},
   {"ma": "khac_4", "muc": "khac", "chuDe": null, "e": "💧", "ten": "Uống đủ nước", "sao": 5, "hinh": "uong_nuoc"},
-  {"ma": "khac_5", "muc": "khac", "chuDe": null, "e": "🗂️", "ten": "Dọn góc học tập", "sao": 10, "hinh": "lau_ban"},
-  {"ma": "khac_6", "muc": "khac", "chuDe": null, "e": "🎒", "ten": "Soạn cặp cho mai", "sao": 5, "hinh": "soan_cap"},
-  {"ma": "khac_7", "muc": "khac", "chuDe": null, "e": "🧸", "ten": "Cất đồ chơi gọn", "sao": 5, "hinh": "lego"},
+  {"ma": "khac_5", "muc": "khac", "chuDe": null, "e": "🗂️", "ten": "Dọn góc học tập", "sao": 10, "hinh": "lau_ban", "nop": "anh"},
+  {"ma": "khac_6", "muc": "khac", "chuDe": null, "e": "🎒", "ten": "Soạn cặp cho mai", "sao": 5, "hinh": "soan_cap", "nop": "anh"},
+  {"ma": "khac_7", "muc": "khac", "chuDe": null, "e": "🧸", "ten": "Cất đồ chơi gọn", "sao": 5, "hinh": "lego", "nop": "anh"},
   {"ma": "khac_8", "muc": "khac", "chuDe": null, "e": "📵", "ten": "Không màn hình 1 giờ", "sao": 10, "hinh": "day_dung_gio"},
-  {"ma": "khac_9", "muc": "khac", "chuDe": null, "e": "♟️", "ten": "Chơi cờ vua 1 ván", "sao": 10, "hinh": "tu_duy"},
+  {"ma": "khac_9", "muc": "khac", "chuDe": null, "e": "♟️", "ten": "Chơi cờ vua 1 ván", "sao": 10, "hinh": "tu_duy", "lap": "cuoi_tuan"},
   {"ma": "khac_10", "muc": "khac", "chuDe": null, "e": "👶", "ten": "Chơi với em 15 phút", "sao": 10, "hinh": "yeu_thuong"},
   {"ma": "khac_11", "muc": "khac", "chuDe": null, "e": "📞", "ten": "Gọi điện hỏi thăm Ông Bà", "sao": 10, "hinh": "goi_ong_ba"},
-  {"ma": "khac_12", "muc": "khac", "chuDe": null, "e": "💌", "ten": "Viết thiệp cảm ơn", "sao": 10, "hinh": "viet_thiep"},
+  {"ma": "khac_12", "muc": "khac", "chuDe": null, "e": "💌", "ten": "Viết thiệp cảm ơn", "sao": 10, "hinh": "viet_thiep", "nop": "anh", "lap": "cuoi_tuan"},
   {"ma": "khac_13", "muc": "khac", "chuDe": null, "e": "🥗", "ten": "Ăn hết cơm, ăn rau", "sao": 5, "hinh": "nhat_rau"},
   {"ma": "khac_14", "muc": "khac", "chuDe": null, "e": "🚿", "ten": "Tự tắm gội", "sao": 5, "hinh": "tam_goi"},
-  {"ma": "khac_15", "muc": "khac", "chuDe": null, "e": "🎁", "ten": "Cho đồ cũ làm từ thiện", "sao": 15, "hinh": "yeu_thuong"},
+  {"ma": "khac_15", "muc": "khac", "chuDe": null, "e": "🎁", "ten": "Cho đồ cũ làm từ thiện", "sao": 15, "hinh": "yeu_thuong", "nop": "anh", "lap": "mot_lan"},
   {"ma": "giup_1_1", "muc": "giup", "chuDe": "Bếp núc", "e": "🍳", "ten": "Nhặt rau, lặt rau phụ ba mẹ", "sao": 5, "hinh": "nhat_rau", "xemThem": true},
   {"ma": "giup_1_2", "muc": "giup", "chuDe": "Bếp núc", "e": "🍳", "ten": "Rửa sạch các loại rau củ và trái cây", "sao": 5, "hinh": "nhat_rau", "xemThem": true},
   {"ma": "giup_1_3", "muc": "giup", "chuDe": "Bếp núc", "e": "🍳", "ten": "Nấu cơm bằng nồi cơm điện (đong gạo, vo gạo, bấm nút)", "sao": 15, "hinh": "nau_com", "xemThem": true},

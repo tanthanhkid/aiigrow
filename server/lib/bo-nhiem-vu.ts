@@ -82,17 +82,17 @@ export const tenNgan = (t: string) => {
   return t.slice(0, 60).replace(/\s+\S*$/, "");
 };
 const NHOM_KHO: Record<ViecKho["muc"], string> = { hoc: "hoc_tap", van_dong: "van_dong", giup: "viec_nha", khac: "ky_nang" };
-/** Việc con nộp bằng giọng nói (đọc, kể, hát). */
-const GHI_AM = /^(Đọc sách|Đọc truyện|Kể lại|Hát)/;
+/** Việc con nộp bằng giọng nói (đọc, kể, hát, đọc thuộc, nói tiếng Anh). */
+const GHI_AM = /^(Đọc sách|Đọc truyện|Kể lại|Hát|Học thuộc|Nghe nói)/;
 
-/** Một việc trong kho ⇒ thân taoNv: AiiRob tự chấm, đọc/kể/hát nộp ghi âm, vận động và mục Khác bấm «Xong», việc nhà / học nộp ảnh;
- *  hình = mã hình của việc (kho hình dùng chung); hằng ngày, 1 lượt/ngày. */
+/** Một việc trong kho ⇒ thân taoNv: AiiRob tự chấm, đọc/kể/hát/đọc thuộc nộp ghi âm, vận động và mục Khác bấm «Xong», việc nhà / học nộp ảnh;
+ *  hình = mã hình của việc (kho hình dùng chung); hằng ngày, 1 lượt/ngày — trừ việc ghi riêng `nop` / `lap` / `toiDa` trong kho. */
 function viecTuKho(v: ViecKho) {
   const aiirob = /AiiRob/.test(v.ten), doc = /^Đọc sách/.test(v.ten);
   return {
     ten: tenNgan(v.ten), mo_ta: tenNgan(v.ten) !== v.ten ? v.ten : "", nhom: doc ? "doc_sach" : NHOM_KHO[v.muc], diem: v.sao,
-    bang_chung: aiirob ? "tu_dong" : GHI_AM.test(v.ten) ? "ghi_am" : v.muc === "van_dong" || v.muc === "khac" ? "xong" : "anh", tu_duyet: aiirob,
-    lap_lai: "hang_ngay", toi_da_ngay: 1, hinh: v.hinh, bo: `kho_${v.muc}`,
+    bang_chung: aiirob ? "tu_dong" : v.nop ?? (GHI_AM.test(v.ten) ? "ghi_am" : v.muc === "van_dong" || v.muc === "khac" ? "xong" : "anh"), tu_duyet: aiirob,
+    lap_lai: v.lap ?? "hang_ngay", toi_da_ngay: v.toiDa ?? 1, hinh: v.hinh, bo: `kho_${v.muc}`,
   };
 }
 
