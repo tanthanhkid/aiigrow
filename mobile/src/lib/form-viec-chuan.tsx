@@ -23,7 +23,7 @@ export const SAO_VIEC_TOI_DA = 1000;
 /** Mã hình (tasks.hinh) — mỗi mã một icon khác nhau; 8 mã đầu hiện sẵn, «Xem tất cả» mở hết. */
 export const HINH_VIEC = ["sach", "day", "choi", "bat", "but", "cap", "ban_hoc", "ngu", "rau", "cay", "tim", "camera"];
 const HINH_SAN = 8;
-export const NOP_VIEC: { gia: string; chu: string }[] = [{ gia: "anh", chu: "Ảnh" }, { gia: "ghi_am", chu: "Ghi âm" }, { gia: "van_ban", chu: "Chữ" }, { gia: "xong", chu: "Ba Mẹ xác nhận" }];
+export const NOP_VIEC: { gia: string; chu: string }[] = [{ gia: "anh", chu: "Ảnh" }, { gia: "ghi_am", chu: "Ghi âm" }, { gia: "van_ban", chu: "Chữ" }, { gia: "xong", chu: "Bấm «Xong»" }];
 export const GOI_Y_TEN = ["Đọc sách 20 phút", "Tập đàn 15 phút", "Tưới cây", "Cho cún ăn", "Vẽ 1 bức tranh", "Tự tắm"];
 
 export function FormViecChuan(p: {
