@@ -83,7 +83,7 @@ export default function DoiTenMay() {
             <Chu kieu="rat" co={11} mau={M.chinhInk}>Xem trước</Chu>
           </View>
           <View style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: M.xamSoft, boxShadow: BONG.lom, alignItems: "center", justifyContent: "center" }}>
-            <Icon3D ten={hinhMay(m.nen, chung, m.ten)} co={44} />
+            <Icon3D ten={hinhMay(m.nen, chung, moi || m.ten)} co={44} />
           </View>
           <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
             <Chu kieu="rat" co={17} dong={1}>{moi || "Tên máy"}</Chu>

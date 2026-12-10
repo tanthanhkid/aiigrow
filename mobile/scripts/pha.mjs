@@ -854,7 +854,8 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-may (theo Con)", "/may?con=c1", "Ghép thêm máy"),
     M("bm-may-chi-tiet (bảo vệ chưa đủ)", "/may/m2", "Tài khoản của Con vẫn là quản trị"),
     // #1138: máy ghép từ iPhone ⇒ nhãn «iPhone» (không «iPhone / iPad»), icon điện thoại
-    M("bm-may-chi-tiet (iPhone · #1138)", "/may/m2", "iPhone · ", { kb: { "GET tuan-thu": { ds: coBan["GET tuan-thu"].ds.map((x) => (x.id === "m2" ? { ...x, ten: "iPhone của Bảo Anh" } : x)) } } }),
+    M("bm-may-chi-tiet (iPhone · #1138)", "/may/m2", "iPhone · ", { kb: { "GET tuan-thu": { ds: coBan["GET tuan-thu"].ds.map((x) => (x.id === "m2" ? { ...x, ten: "iPhone của Bảo Anh" } : x)) },
+      "GET may/m2/tuan-thu": { ...coBan["GET may/m2/tuan-thu"], ten: "iPhone của Bảo Anh" } } }),
     M("bm-an-toan-may", "/may/m1", "Đổi tên máy"),
     M("bm-an-toan-may (#861 quản trị trống mật khẩu)", "/may/m1", "Sign-in options", { kb: { "GET may/m1/tuan-thu": { ...coBan["GET may/m1/tuan-thu"], quanTriTrong: ["Administrator", "Bố Minh"] } } }),
     // #858: lệnh gỡ chờ máy đang tắt ⇒ «Chờ máy bật để gỡ (gửi lúc hh:mm)» + Huỷ gỡ + Xoá hẳn; máy đã cài lại thành dòng mới ⇒ chỉ đường sang dòng mới

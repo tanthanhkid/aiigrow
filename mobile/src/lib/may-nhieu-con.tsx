@@ -9,7 +9,7 @@ import { BONG, KHOI, MEN } from "@/lib/clay";
 import { mauHoSo } from "@/lib/lan-dau";
 import { Avt, BangTruot, BaoLoi, ChonMot, Chu, DauSach, F, gioPhut, Icon, Icon3D, M, Nut, useLam, type TenIcon } from "@/lib/ui";
 import { datKhoaMay } from "@/lib/khoa-may";
-import { HangViec, tenGoi } from "@/lib/hang-ngay";
+import { HangViec, laIphone, tenGoi } from "@/lib/hang-ngay";
 
 export type ConNganMay = { id: string; ten: string; avatar: string };
 /** Một Con trong `GET may/:id/con › ds` (mọi Con trong nhà, kèm đã gán vào máy chưa). */
@@ -85,13 +85,14 @@ export function appTrenMay(phien: PhienDang[], may: { ten: string; dangDung?: { 
 
 /** #1138: máy iOS là iPad? Nền «ipados» hoặc tên máy có «iPad» (app Con ghép từ iPad gửi tên «iPad», từ iPhone gửi «iPhone»). */
 export const laIpad = (nen: string, ten?: string | null) => nen === "ipados" || (nen === "ios" && /ipad/i.test(ten ?? ""));
-/** Hình máy: máy tính bàn cho máy chung Windows / Mac (thiết kế «Máy cả nhà»), còn lại theo nền; iOS: iPad ⇒ máy tính bảng, còn lại điện thoại (#1138). */
+/** Hình máy: máy tính bàn cho máy chung Windows / Mac (thiết kế «Máy cả nhà»), còn lại theo nền; iOS: tên có «iPhone» ⇒ điện thoại (#1138),
+ *  iOS khác (iPad, máy ghép trước #1138 tên «AiiGrow Con») giữ máy tính bảng như cũ. */
 export const hinhMay = (nen: string, chung = false, ten?: string | null): TenIcon =>
-  laIpad(nen, ten) ? "tablet" : nen === "ios" || nen === "android" ? "dt" : chung ? "may_tinh" : "laptop";
+  laIphone(nen, ten) || nen === "android" ? "dt" : nen === "ios" || nen === "ipados" ? "tablet" : chung ? "may_tinh" : "laptop";
 export const TEN_NEN: Record<string, string> = { windows: "Windows", mac: "Mac", ios: "iPhone / iPad", ipados: "iPad", android: "Android" };
 /** Nhãn hệ điều hành của một máy: iOS tách iPhone / iPad theo tên máy (#1138); chưa rõ thì «iPhone / iPad». */
 export const tenNen = (nen: string, ten?: string | null) =>
-  laIpad(nen, ten) ? "iPad" : nen === "ios" && /iphone/i.test(ten ?? "") ? "iPhone" : TEN_NEN[nen] ?? nen;
+  laIpad(nen, ten) ? "iPad" : laIphone(nen, ten) ? "iPhone" : TEN_NEN[nen] ?? nen;
 
 /** «25 sao» / «−20 sao» (dấu trừ thật U+2212). */
 export const soSao = (n: number) => { const x = Math.round(n) || 0; return `${x < 0 ? "−" : ""}${Math.abs(x)} sao`; };   // làm tròn trước dấu: −0,4 không ra «−0 sao»

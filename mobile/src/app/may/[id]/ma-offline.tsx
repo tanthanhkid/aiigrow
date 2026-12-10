@@ -12,7 +12,7 @@ import { Share, View } from "react-native";
 import { OLomIcon } from "@/lib/ui-viec";
 import { bm, type ChiTietTuanThu, type GiaDinh } from "@/lib/api";
 import { BONG, KHOI } from "@/lib/clay";
-import { IC_MAY } from "@/lib/hang-ngay";
+import { icMay } from "@/lib/hang-ngay";
 import { saoChep } from "@/lib/luu-tep";
 import { cauDoiSau, chiaMa, LECH_DONG_HO_MS, loiGuiMa, suKienMoMa, type MaOfflineS3 } from "@/lib/s3";
 import { BangTruot, BaoLoi, cauLoi, ChoTai, Chu, gioPhut, Icon3D, M, Man, Nut, useHoanTac, useTai } from "@/lib/ui";
@@ -82,7 +82,7 @@ export default function MaMoMay() {
       </>}>
       <View style={{ alignItems: "center", gap: 14, paddingVertical: 20, paddingHorizontal: 12, borderRadius: 28, backgroundColor: M.chinhSoft, ...KHOI.the }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 36, paddingLeft: 8, paddingRight: 14, borderRadius: 18, backgroundColor: M.the, boxShadow: BONG.nho }}>
-          <Icon3D ten={IC_MAY[m.nen]} co={22} />
+          <Icon3D ten={icMay(m.nen, m.ten)} co={22} />
           {tt.matMang ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: M.huy }} /> : null}
           <Chu kieu="dam" co={14}>{`${ngan}${tt.matMang ? " · mất mạng" : ""}`}</Chu>
         </View>
@@ -112,11 +112,11 @@ export default function MaMoMay() {
       <BangTruot mo={!!daMo} dong={() => setDaMo(null)} tieu={`${ngan} đã dùng mã Ba Mẹ`}>
         {daMo ? <>
           <View style={{ alignItems: "center", gap: 6 }}>
-            <View><Icon3D ten={IC_MAY[m.nen]} co={64} /><View style={{ position: "absolute", right: -6, bottom: -4 }}><Icon3D ten="tick" co={28} /></View></View>
+            <View><Icon3D ten={icMay(m.nen, m.ten)} co={64} /><View style={{ position: "absolute", right: -6, bottom: -4 }}><Icon3D ten="tick" co={28} /></View></View>
             <Chu kieu="dam" co={14} mau={M.chu2}>{`Lúc ${gioPhut(daMo.luc)}`}</Chu>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderRadius: 20, backgroundColor: M.the, ...KHOI.nho }}>
-            <Icon3D ten={IC_MAY[m.nen]} co={30} />
+            <Icon3D ten={icMay(m.nen, m.ten)} co={30} />
             <View style={{ flex: 1 }}>
               <Chu kieu="rat" co={15}>{`${ngan}${tenCon ? ` của ${tenCon}` : ""}`}</Chu>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
