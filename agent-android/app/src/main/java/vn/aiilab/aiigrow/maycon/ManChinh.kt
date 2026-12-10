@@ -197,7 +197,7 @@ class ManChinh : Activity() {
     private fun dungManGhep() {
         val t = G.the(this)
         t.addView(G.dauKhoi(this, R.drawable.fl_dien_thoai, "Ghép với gia đình", Clay.LAM_SOFT))
-        t.addView(G.chu(this, "Ba Mẹ mở app AiiGrow › Thêm máy › Android để lấy mã 6 số, rồi nhập vào đây.", 15f, G.CHU_PHU))
+        t.addView(G.chu(this, "Ba Mẹ mở app AiiGrow › Cả nhà › Ghép thêm máy › chọn bé › «Lấy mã ghép máy» để lấy mã 6 số, rồi nhập vào đây.", 15f, G.CHU_PHU))
         val o = EditText(this).apply {
             hint = "000000"; contentDescription = "Mã 6 số"; inputType = InputType.TYPE_CLASS_NUMBER; filters = arrayOf(InputFilter.LengthFilter(6))
             textSize = 28f; gravity = Gravity.CENTER; letterSpacing = 0.3f; minHeight = G.dp(this@ManChinh, 64)

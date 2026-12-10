@@ -1050,6 +1050,7 @@ if (process.argv.includes("--giao-dien")) {
     M("cd admin-ho-tro", "/admin-ho-tro", "Đang chờ"),
     M("bm-cai-dat", "/cai-dat", "Người lớn trông con"),
     M("bm-cai-dat (ghép thêm máy · #791)", "/cai-dat", "Lấy mã 6 số hoặc link cho máy mới"),
+    M("bm-cai-dat (ghép thêm máy khi chưa có máy · #1139)", "/cai-dat", "Lấy mã 6 số hoặc link cho máy mới", { kb: { "GET tuan-thu": { ds: [] } } }),
     M("bm-cai-dat (xoá tài khoản)", "/tai-khoan", "Xoá hẳn, không lấy lại được", { kb: { "GET thanh-vien": TV_MOT_MINH, "GET tuan-thu": { ds: [] } }, truoc: moXoaTk }),
     M("bm-cai-dat (xoá: còn máy)", "/tai-khoan", "Xem các máy", { kb: { "GET thanh-vien": TV_MOT_MINH }, truoc: moXoaTk }),
     M("bm-cai-dat (xoá: còn thành viên)", "/tai-khoan", "Xem người lớn trong nhà", { truoc: moXoaTk }),

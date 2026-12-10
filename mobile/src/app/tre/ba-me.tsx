@@ -1,4 +1,4 @@
-// «Ba Mẹ nhập mã» (con-dt-khac 11 — L13; #1079, #1091): Ba Mẹ mở app AiiGrow → Máy của con → «Mã mở máy» 6 số (đổi mỗi 5 phút) → gõ trên máy Con.
+// «Ba Mẹ nhập mã» (con-dt-khac 11 — L13; #1079, #1091): Ba Mẹ mở app AiiGrow → Cả nhà → «N máy đã ghép» → chọn máy → «Mã mở máy» 6 số (#1139: chữ khớp đường bấm thật) (đổi mỗi 5 phút) → gõ trên máy Con.
 // Không tự gửi khi gõ đủ 6 số. Mỗi mã một lượt (409 `ma_da_dung`); sai 5 lần ⇒ chờ 10 phút; mã sai / hết hạn / mất mạng ⇒ không đổi gì.
 // #1091 — theo loại máy (ho-so › dienThoai; chưa tải được ⇒ theo nền app):
 //  · Máy tính: chỉ nút «Đăng xuất» ⇒ `POST ba-me-dang-xuat {ma}` (máy chủ kiểm + dùng mã + đăng xuất cùng lời gọi) ⇒ về chọn tên, máy vẫn ghép.
@@ -205,7 +205,7 @@ export default function BaMe() {
       <TheD mong>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <IconNet ten="dt" co={24} mau={D.chu} />
-          <ChuD kieu="rat" co={14.5} style={{ flex: 1 }}>{"Mở app AiiGrow của Ba Mẹ → Máy của con → «Mã mở máy»"}</ChuD>
+          <ChuD kieu="rat" co={14.5} style={{ flex: 1 }}>{"Mở AiiGrow của Ba Mẹ → Cả nhà → hàng «… máy đã ghép» → chọn máy này → «Mã mở máy» (mục Cài đặt máy)"}</ChuD>
         </View>
       </TheD>
       <View style={{ gap: 8 }}>

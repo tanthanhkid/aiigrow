@@ -137,8 +137,8 @@ export default function CaiDat() {
             <Icon ten="phai" mau={M.oNhap} co={18} /></View>}
           docThem={canSua ? `${canSua} cần sửa` : undefined}
           bam={() => router.push(laBaMe && !may.length && d.g.con.length ? "/may/them" : "/may")} />
-        {/* #791: đường đi thẳng tới ghép máy, khớp lời trong bộ cài «AiiGrow › Cả nhà › Ghép thêm máy» */}
-        {may.length && laBaMe ? <Dong tieu="Ghép thêm máy" phu="Lấy mã 6 số hoặc link cho máy mới" trai={<OIcon ic="laptop" />} phai={<Icon ten="phai" mau={M.oNhap} co={18} />} bam={() => router.push("/may/them")} /> : null}
+        {/* #791: đường đi thẳng tới ghép máy, khớp lời trong bộ cài «AiiGrow › Cả nhà › Ghép thêm máy»; #1139: hiện cả khi nhà chưa có máy */}
+        {laBaMe ? <Dong tieu="Ghép thêm máy" phu="Lấy mã 6 số hoặc link cho máy mới" trai={<OIcon ic="laptop" />} phai={<Icon ten="phai" mau={M.oNhap} co={18} />} bam={() => router.push("/may/them")} /> : null}
       </Nhom>
 
       <MucTieu chu="Cài đặt chung" />

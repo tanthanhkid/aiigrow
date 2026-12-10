@@ -67,7 +67,7 @@ class LuongBaMe(val c: Context, private val onLui: () -> Unit, private val onXon
         goc.addView(nutLui { datLai(); onLui() })
         goc.addView(chu("Ba Mẹ nhập mã", 26f, dac = true))
         goc.addView(chu("Nhập mã rồi bấm «Xác nhận mã»", 16f, Diu.CHU2))
-        goc.addView(chu("Mở app AiiGrow của Ba Mẹ → Máy của con → «Mã mở máy»", 15f, Diu.XANH_DAM, dac = true).apply {
+        goc.addView(chu("Mở AiiGrow của Ba Mẹ → Cả nhà → hàng «… máy đã ghép» → chọn máy này → «Mã mở máy» (mục Cài đặt máy)", 15f, Diu.XANH_DAM, dac = true).apply {
             background = Diu.khoi(c, Diu.XANH_NHAT, 16, null); setPadding(dp(12), dp(8), dp(12), dp(8)) })
         val o = Diu.OMa(c); o.ve(go, loi != null && go.isEmpty()); goc.addView(o.goc)
         goc.addView(chu(loi ?: "Mã 6 số · đổi mỗi 5 phút", 14f, if (loi != null) Diu.LOI_DAM else Diu.CHU3, dac = loi != null))

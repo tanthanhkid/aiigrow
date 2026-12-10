@@ -90,8 +90,9 @@ function GhepMan() {
           <ChuD co={15} mau={D.chu2}>Nhờ Ba Mẹ mở AiiGrow nhé.</ChuD>
           <LoiD loi={loi} />
           <TheD style={{ gap: 14 }}>
+            {/* #1139: đúng từng bước bấm thật trên app Ba Mẹ — Cả nhà › Ghép thêm máy › chọn bé › «Lấy mã ghép máy…» */}
             <BuocD n={1} tieu="Ba Mẹ mở AiiGrow" phu="Cả nhà › Ghép thêm máy" />
-            <BuocD n={2} tieu="Máy Ba Mẹ hiện mã 6 số" phu={`Mã đổi sau ${MA_PHUT} phút`} />
+            <BuocD n={2} tieu="Chọn bé, bấm «Lấy mã ghép máy»" phu={`Máy Ba Mẹ hiện mã 6 số · đổi sau ${MA_PHUT} phút`} />
             <BuocD n={3} tieu="Con gõ mã vào đây" phu="Xong là ghép" cuoi />
           </TheD>
         </ManD>
@@ -124,7 +125,7 @@ function GhepMan() {
           <NutD chu="Quét QR mới" loai="phu" bam={() => setBuoc("qr")} /></>}>
           <CamXuc lv="cho" co={120} tieu="Mã hết hạn rồi" phu={`Mã chỉ dùng được ${MA_PHUT} phút.`} />
           <TheD style={{ gap: 14 }}>
-            <BuocD n={1} tieu="Ba Mẹ bấm «Lấy mã mới»" phu="Trong AiiGrow · Cả nhà › Ghép thêm máy" />
+            <BuocD n={1} tieu="Ba Mẹ lấy mã mới" phu="Bấm «Lấy mã mới» trên màn mã · hoặc Cả nhà › Ghép thêm máy › chọn bé › «Lấy mã ghép máy»" />
             <BuocD n={2} tieu="Con gõ mã mới" phu="Xong là ghép" cuoi />
           </TheD>
         </ManD>
