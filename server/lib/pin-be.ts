@@ -1,18 +1,19 @@
 // PIN theo bé trên máy dùng chung — thiết kế chốt 06/11 (docs/KE-HOACH-KHOP-THIET-KE-0611.md L13, ĐẢO L5 «bỏ PIN» của 05/11).
 //   • Ba Mẹ đặt PIN 4 số ở «Thêm con» và đặt lại ở Hồ sơ con («PIN vào máy · Đặt lại»); xem lại được («Hiện»).
-//   • Máy khoá ⇒ «Ai đang dùng máy?» chọn tên ⇒ nhập PIN. Sai 5 lần ⇒ chờ 15 giây (đếm ở máy chủ, theo máy + bé). Bé chưa có PIN ⇒ vào thẳng.
+//   • Máy khoá ⇒ «Ai đang dùng máy?» chọn tên ⇒ nhập PIN. Sai 5 lần ⇒ chờ 15 giây (đếm ở máy chủ, theo máy + bé). Bé chưa có PIN ⇒ vào thẳng
+//     và nhắc Ba Mẹ đặt PIN (#1127). PIN không trùng bé khác cùng nhà; bé nối máy chung không bỏ PIN được (#1127).
 //   • «Quên PIN» ⇒ báo Ba Mẹ (mục «Cần Ba Mẹ để ý»); Ba Mẹ đặt PIN mới thì báo đó tự xong.
 //   • Ba Mẹ mở máy bằng MÃ MỞ MÁY của chính máy đó (lib/ma-offline.ts — cùng mã khi mất mạng) ⇒ «Ba Mẹ đang dùng máy»: không tính giờ con,
 //     máy mở hết tới hạn (15 / 30 / 60 phút theo mã) hoặc tới khi bấm «Khoá lại».
 //   • «Đổi bé / Đăng xuất» ⇒ máy về màn chọn tên. Giờ, sao, nhiệm vụ, phiên tính theo bé đang đăng nhập (devices.con_dang_dung — api-may.ts).
-// Agent cũ (chọn tên không PIN — POST chon-con) vẫn chạy như trước.
+// Agent cũ (chọn tên không PIN — POST chon-con): #1127 bé có PIN trên máy chung bị từ chối (gia-dinh.ts › chonCon).
 import { boSoCon } from "./bo-so.ts";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { one, q, tx } from "./db.ts";
+import { one, q, tx, type Q } from "./db.ts";
 import { sha, taoToken } from "./auth.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { canhBao, ghiSuKien } from "./nhat-ky.ts";
-import { conCua, type May } from "./gia-dinh.ts";
+import { conCua, khoaPinNha, pinTrungNha, type May } from "./gia-dinh.ts";
 import { biMatOfflineMay } from "./tuan-thu.ts";
 import { kiemMaOfflinePhut } from "./ma-offline.ts";
 import { coNoi, conNoiMay, idConMay, ketThucPhienTrenMay, laMotCon } from "./may-nhieu-con.ts";
@@ -43,13 +44,23 @@ function pinHopLe(v: unknown): string {
 
 // ---------------------------------------------------------------- phía Ba Mẹ
 
-/** Ba Mẹ đặt / đặt lại PIN của Con (Thêm con, Hồ sơ › PIN vào máy). `pin` null ⇒ bỏ PIN (bé chọn tên vào thẳng). Báo «quên PIN» đang chờ ⇒ xong. */
+/** Bé `con` đang nối với máy DÙNG CHUNG nào đó (máy có ≥ 2 bé nối — cùng định nghĩa `mayChung` ở hoSoMay)? */
+const conTrenMayChung = async (con: string, t: Q = q) => (await t(`select 1 from device_children x
+    where x.child_id = $1 and (select count(*) from device_children y where y.device_id = x.device_id) >= 2 limit 1`, [con])).length > 0;
+
+/** Ba Mẹ đặt / đặt lại PIN của Con (Thêm con, Hồ sơ › PIN vào máy). `pin` null ⇒ bỏ PIN (bé chọn tên vào thẳng). Báo «quên PIN» đang chờ ⇒ xong.
+ *  #1127: PIN trùng bé khác CÙNG nhà ⇒ `pin_trung`, không lưu. Bé đang nối máy dùng chung ⇒ không bỏ PIN được (`pin_bat_buoc`). */
 export async function datPin(fam: string, con: string, pin: unknown, nguoi?: string | null, now = new Date()) {
   const c = await conCua(fam, con);
   const ma = pin === null ? null : pinHopLe(pin);
-  await q(`update children set pin_ma = $2, pin_dat_luc = $3 where id = $1`, [con, ma ? maHoaPin(con, ma) : null, ma ? now : null]);     // #555: lưu bản mã
+  await tx(async (t) => {
+    await khoaPinNha(t, fam);
+    if (ma) await pinTrungNha(t, fam, con, ma);
+    else if (await conTrenMayChung(con, t)) throw new LoiNghiepVu("pin_bat_buoc", `${c.ten} dùng máy dùng chung nên cần có PIN — đặt PIN khác thay vì bỏ PIN`);
+    await t(`update children set pin_ma = $2, pin_dat_luc = $3 where id = $1`, [con, ma ? maHoaPin(con, ma) : null, ma ? now : null]);     // #555: lưu bản mã
+  });
   await q(`delete from pin_sai where khoa like $1 or khoa = $2`, [`pin:%:${con}`, `pinbe:${con}`]);          // PIN mới ⇒ bộ đếm sai cũ hết ý nghĩa
-  await q(`update alerts set da_doc = true where family_id = $1 and child_id = $2 and loai in ('quen_pin', 'pin_bi_do') and not da_doc`, [fam, con]);
+  await q(`update alerts set da_doc = true where family_id = $1 and child_id = $2 and loai in ('quen_pin', 'pin_bi_do', 'chua_pin') and not da_doc`, [fam, con]);
   await ghiSuKien(fam, ma ? "dat_pin" : "bo_pin", {}, { con, nguoi });
   return { coPin: !!ma, pinDatLuc: ma ? now.toISOString() : null, ten: c.ten };
 }
@@ -193,7 +204,9 @@ const choThu = (den: Date, now: Date) => Math.max(1, Math.ceil((den.getTime() - 
 const bang = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 /** Bé chạm tên (+ PIN nếu có) ⇒ phiên Con 12 giờ + máy ghi «bé đang dùng». Sai ⇒ 401 `pin_sai` {conLan}; sai đủ 5 ⇒ 429 `pin_tam_khoa` {choGiay}. */
-export async function dangNhapBe(may: MayS3, conId: string, pin: unknown, now = new Date()) {
+/** `o.agentCu` (#1127, đường cũ `pin {con, pin}`): kiểm PIN y hệt nhưng cấp phiên như chonCon — KHÔNG ghi «bé đang dùng», không đụng phiên bé khác
+ *  (agent cũ không có đăng xuất, gửi không header nghĩa là «không bé nào»). */
+export async function dangNhapBe(may: MayS3, conId: string, pin: unknown, now = new Date(), o: { agentCu?: boolean } = {}) {
   const c = await one<{ id: string; family_id: string; ten: string; avatar: string; pin_ma: string | null }>(
     `select id, family_id, ten, avatar, pin_ma from children where id = $1`, [conId]);
   if (!c || c.family_id !== may.family_id || !(await coNoi(may.id, c.id)))
@@ -237,6 +250,12 @@ export async function dangNhapBe(may: MayS3, conId: string, pin: unknown, now = 
     await q(`delete from pin_sai where khoa = $1`, [khoa]);
     await traLuotBeDung(c.id);
   }
+  if (o.agentCu) {
+    const t = taoToken();
+    await q(`insert into kid_sessions(id, child_id, device_id, expires_at) values ($1,$2,$3, $4::timestamptz + interval '12 hours')`, [sha(t), c.id, may.id, now.toISOString()]);
+    await ghiSuKien(may.family_id, "doi_nguoi_may", { pin: !!c.pin_ma && !mayRieng }, { con: c.id, may: may.id });
+    return { phienCon: t, con: { id: c.id, ten: c.ten, avatar: c.avatar }, coPin: !!c.pin_ma };
+  }
   // #267 «Đổi người»: máy chỉ một bé một lúc — bé trước (khác bé này) hết phiên Con trên máy + phiên chơi trên máy dừng (phút bé trước dừng tính)
   // #340: một giao dịch, khoá dòng máy (for update) ⇒ hai bé đăng nhập cùng lúc trên một máy nối đuôi nhau: lượt sau thấy phiên Con của lượt
   // trước và xoá nó ⇒ máy chỉ còn MỘT phiên Con, con_dang_dung khớp phiên đó. Đọc con_dang_dung SAU khi khoá (không dùng bản `may` đã cũ).
@@ -252,6 +271,10 @@ export async function dangNhapBe(may: MayS3, conId: string, pin: unknown, now = 
     return ds;
   });
   for (const x of truoc) await ketThucPhienTrenMay(may.id, x, now);
+  // #1127: bé CHƯA có PIN vào máy dùng chung ⇒ nhắc Ba Mẹ đặt PIN (mục «Cần Ba Mẹ để ý», mỗi bé tối đa một lần một ngày; đặt PIN thì xong)
+  if (!c.pin_ma && !mayRieng)
+    await canhBao(may.family_id, "chua_pin", "chu_y", `${c.ten} chưa có PIN vào máy dùng chung — đặt PIN để chỉ ${c.ten} vào được`,
+      { con: c.id, may: may.id, khoa: `chua_pin:${c.id}:${now.toISOString().slice(0, 10)}`, chiTiet: { may: may.name } });
   await ghiSuKien(may.family_id, "doi_nguoi_may", { pin: !!c.pin_ma && !mayRieng }, { con: c.id, may: may.id });
   return { phienCon: t, con: { id: c.id, ten: c.ten, avatar: c.avatar }, coPin: !!c.pin_ma, ...(c.pin_ma ? {} : { canDatPin: true }) };
 }

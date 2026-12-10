@@ -96,6 +96,10 @@ export async function canDeY(fam: string, now = new Date(), san: { yc?: Awaited<
     else if (a.loai === "quen_pin") ds.push({ id: `a:${a.id}`, loai: "quen_pin", tieu: `${a.ten_con ?? "Con"} quên PIN vào máy`,
       phu: `${hhmm(new Date(a.created_at), tz)}${a.ten_may ? ` · ${a.ten_may}` : ""} · đặt PIN mới`, luc: new Date(a.created_at).toISOString(), con: a.child_id,
       ...(a.device_id ? { may: a.device_id } : {}), so: 1, nut: "Đặt PIN", den: a.child_id ? `/ho-so/${a.child_id}/pin` : "/thong-bao" });
+    // #1127: bé chưa có PIN vào máy dùng chung ⇒ cùng lối «Đặt PIN»
+    else if (a.loai === "chua_pin") ds.push({ id: `a:${a.id}`, loai: "quen_pin", tieu: `${a.ten_con ?? "Con"} chưa có PIN vào máy dùng chung`,
+      phu: `${hhmm(new Date(a.created_at), tz)}${a.ten_may ? ` · ${a.ten_may}` : ""} · đặt PIN`, luc: new Date(a.created_at).toISOString(), con: a.child_id,
+      ...(a.device_id ? { may: a.device_id } : {}), so: 1, nut: "Đặt PIN", den: a.child_id ? `/ho-so/${a.child_id}/pin` : "/thong-bao" });
     else ds.push({ id: `a:${a.id}`, loai: "canh_bao", tieu: `Cảnh báo: ${a.noi_dung}`, phu: `${hhmm(new Date(a.created_at), tz)}${a.ten_may ? ` · ${a.ten_may}` : ""}`,
       luc: new Date(a.created_at).toISOString(), con: a.child_id, ...(a.device_id ? { may: a.device_id } : {}), so: 1, nut: "Xem", den: `/canh-bao/${a.id}` });
   }

@@ -73,8 +73,8 @@ test("L13 Ba Mẹ: đặt PIN lúc Thêm con, xem / đặt lại ở Hồ sơ; s
   const tg = await taoPhien(await taoBaMe(fam, "Bà", "trong_giup"));
   assert.equal((await m(tg, `con/${minh}/pin`, { pin: "1357" })).status, 403);
   assert.equal((await m(tg, `con/${minh}/pin`)).body.pin, "0707", "Người trông giúp vẫn xem được");
-  // bỏ PIN ⇒ bé chọn tên vào thẳng
-  assert.equal((await m(tokBm, `con/${minh}/pin`, { pin: null })).body.coPin, false);
+  // #1127: bé nối máy dùng chung (PC phòng khách) ⇒ không bỏ PIN được (bé chưa nối máy chung: test #1127 bên dưới)
+  assert.equal((await m(tokBm, `con/${minh}/pin`, { pin: null })).body.error, "pin_bat_buoc");
 });
 
 test("L13 máy dùng chung: danh sách bé + vân PIN; sai 5 lần ⇒ chờ 15 giây (đếm ở máy chủ); đúng ⇒ bé đang dùng, nhịp / đồng bộ tính theo bé", async () => {
@@ -116,7 +116,7 @@ test("L13 máy dùng chung: danh sách bé + vân PIN; sai 5 lần ⇒ chờ 15 
   assert.equal((await dv(chung.tok, "hoc-vien/tong-quan")).body.error, "chua_chon_con");
 });
 
-test("L13 máy riêng vào thẳng không PIN (#267); agent cũ chọn tên (chon-con) vẫn chạy; Quên PIN ⇒ báo Ba Mẹ, đặt PIN mới thì báo xong", async () => {
+test("L13 máy riêng vào thẳng không PIN (#267); agent cũ chọn tên (chon-con) bị chặn với bé có PIN trên máy chung (#1127); Quên PIN ⇒ báo Ba Mẹ, đặt PIN mới thì báo xong", async () => {
   const { fam, tokBm, anh, minh, chung, rieng } = await nha();
   assert.deepEqual((await dv(rieng.tok, "ho-so")).body.con.map((c: any) => c.ten), ["Bảo Anh"]);
   assert.equal((await dv(rieng.tok, "dang-nhap-be", { con: minh })).status, 404);
@@ -131,10 +131,22 @@ test("L13 máy riêng vào thẳng không PIN (#267); agent cũ chọn tên (cho
   // máy chung: bé có PIN không mã ⇒ can_pin
   const cp = await dv(chung.tok, "dang-nhap-be", { con: anh });
   assert.deepEqual([cp.status, cp.body.error], [400, "can_pin"]);
-  // agent cũ: chon-con / pin không PIN ⇒ vẫn ra phiên như trước; không header ⇒ không bé nào (nghĩa cũ)
-  const pc = (await dv(chung.tok, "pin", { con: anh, pin: "bỏ qua" })).body.phienCon;
+  // #1127: đường cũ chon-con (không PIN) ⇒ bé CÓ PIN trên máy chung bị từ chối; `pin {con, pin}` ⇒ kiểm PIN như dang-nhap-be
+  const r0 = await dv(chung.tok, "chon-con", { con: anh });
+  assert.deepEqual([r0.status, r0.body.error, r0.body.phienCon], [400, "can_pin", undefined]);
+  const r1 = await dv(chung.tok, "pin", { con: anh, pin: "bỏ qua" });
+  assert.deepEqual([r1.status, r1.body.error, r1.body.phienCon], [401, "pin_sai", undefined], "PIN sai ⇒ pin_sai, có đếm");
+  // agent cũ gửi đúng PIN ⇒ vào, phiên như chonCon: không ghi «bé đang dùng» (không header vẫn là không bé nào)
+  const pa = (await dv(chung.tok, "pin", { con: anh, pin: "4821" })).body.phienCon;
+  assert.ok(pa, "agent cũ gửi đúng PIN vẫn vào");
+  assert.equal((await dv(chung.tok, "dong-bo", {}, { "x-phien-con": pa })).body.con.id, anh);
+  assert.equal((await dv(chung.tok, "dong-bo", {})).body.con, null, "không ghi bé đang dùng");
+  // máy riêng (một bé) vẫn vào bằng đường cũ như dang-nhap-be
+  assert.ok((await dv(rieng.tok, "chon-con", { con: anh })).body.phienCon, "máy riêng: chon-con vẫn chạy");
+  // bé chưa PIN trên máy chung: đường cũ vẫn ra phiên; không header ⇒ không bé nào (nghĩa cũ)
+  const pc = (await dv(chung.tok, "pin", { con: minh, pin: "bỏ qua" })).body.phienCon;
   assert.ok(pc);
-  assert.equal((await dv(chung.tok, "dong-bo", {}, { "x-phien-con": pc })).body.con.id, anh);
+  assert.equal((await dv(chung.tok, "dong-bo", {}, { "x-phien-con": pc })).body.con.id, minh);
   assert.equal((await dv(chung.tok, "dong-bo", {})).body.con, null);
   await dv(chung.tok, "dang-nhap-be", { con: anh, pin: "4821" });
   assert.equal((await m(tokBm, `con/${anh}`)).body.may.find((x: any) => x.id === chung.id).dangDung, anh);
@@ -151,6 +163,46 @@ test("L13 máy riêng vào thẳng không PIN (#267); agent cũ chọn tên (cho
   assert.equal((await dv(chung.tok, "dang-nhap-be", { con: anh, pin: "4821" })).body.error, "pin_sai");
   assert.ok((await dv(chung.tok, "dang-nhap-be", { con: anh, pin: "5926" })).body.phienCon);
   void fam;
+});
+
+test("#1127 PIN không trùng bé khác cùng nhà (nhà khác thì được); bé nối máy chung không bỏ PIN được; bé chưa PIN vào máy chung ⇒ nhắc Ba Mẹ", async () => {
+  const { fam, tokBm, anh, minh, chung } = await nha();
+  // trùng PIN của Bảo Anh ⇒ báo tên, không lưu
+  const t1 = await m(tokBm, `con/${minh}/pin`, { pin: "4821" });
+  assert.deepEqual([t1.status, t1.body.error, t1.body.message], [400, "pin_trung", "PIN này đang dùng cho Bảo Anh, chọn số khác"]);
+  assert.equal((await m(tokBm, `con/${minh}/pin`)).body.coPin, false, "không lưu");
+  // Thêm con với PIN trùng ⇒ cũng chặn, không tạo bé
+  const t2 = await m(tokBm, "con", { ten: "Bảo Châu", pin: "4821", saoKhoiDau: 0 });
+  assert.equal(t2.body.error, "pin_trung");
+  assert.equal((await q(`select 1 from children where family_id = $1 and ten = 'Bảo Châu'`, [fam])).length, 0);
+  // đặt lại đúng PIN đang có của chính bé ⇒ không tính trùng
+  assert.equal((await m(tokBm, `con/${anh}/pin`, { pin: "4821" })).body.coPin, true);
+  // nhà khác đặt cùng PIN ⇒ được
+  const n2 = await nha();
+  assert.equal((await m(n2.tokBm, `con/${n2.minh}/pin`, { pin: "5926" })).body.coPin, true);
+  assert.equal((await m(tokBm, `con/${minh}/pin`, { pin: "5926" })).body.coPin, true, "nhà khác dùng 5926 không chặn nhà này");
+  // bé nối máy chung ⇒ không bỏ PIN
+  const bo = await m(tokBm, `con/${anh}/pin`, { pin: null });
+  assert.equal(bo.body.error, "pin_bat_buoc");
+  assert.equal((await m(tokBm, `con/${anh}/pin`)).body.coPin, true);
+  // bé chưa nối máy chung nào ⇒ bỏ PIN vẫn được (bé Bảo Châu chỉ có máy riêng)
+  const chau = (await m(tokBm, "con", { ten: "Bảo Châu", pin: "7395", saoKhoiDau: 0 })).body.id as string;
+  await q(`delete from device_children where child_id = $1`, [chau]);
+  assert.equal((await m(tokBm, `con/${chau}/pin`, { pin: null })).body.coPin, false);
+  // bé chưa PIN (Bảo Châu) vào máy chung ⇒ vào thẳng + nhắc Ba Mẹ «Đặt PIN» một lần; đặt PIN thì nhắc xong
+  await q(`insert into device_children(device_id, child_id, family_id) values ($1, $2, $3) on conflict do nothing`, [chung.id, chau, fam]);
+  const vao = await dv(chung.tok, "dang-nhap-be", { con: chau });
+  assert.deepEqual([vao.status, vao.body.canDatPin], [200, true]);
+  await dv(chung.tok, "dang-nhap-be", { con: chau });
+  let c = (await m(tokBm, "can-de-y")).body;
+  const nhac = c.ds.filter((x: any) => x.con === chau && x.loai === "quen_pin");
+  assert.equal(nhac.length, 1, "một nhắc");
+  assert.ok(/Bảo Châu chưa có PIN vào máy dùng chung/.test(nhac[0].tieu) && nhac[0].den === `/ho-so/${chau}/pin` && nhac[0].nut === "Đặt PIN");
+  await m(tokBm, `con/${chau}/pin`, { pin: "7395" });
+  c = (await m(tokBm, "can-de-y")).body;
+  assert.ok(!c.ds.some((x: any) => x.con === chau && x.loai === "quen_pin"), "đặt PIN ⇒ nhắc xong");
+  // bé có PIN không bị nhắc
+  assert.ok(!c.ds.some((x: any) => x.con === anh && /chưa có PIN/.test(x.tieu)));
 });
 
 test("L13 Ba Mẹ nhập mã mở máy ⇒ «Ba Mẹ đang dùng máy» theo số phút của mã: máy mở hết, không tính giờ con; Khoá lại ⇒ về chọn tên", async () => {
