@@ -3,14 +3,15 @@
 import { Platform } from "react-native";
 import { bm } from "./api";
 import { may } from "./api-tre";
+import { denThongBao } from "./chon-be";
 
 let tokenDaDangKy: string | null = null;
 let daMoPush: string | null = null;                           // getLastNotificationResponseAsync trả mãi một lần bấm ⇒ mỗi lần bấm chỉ mở một lần
 
-/** Đường mở khi bấm push: chỉ nhận đường nội bộ của app. */
+/** Đường mở khi bấm push: chỉ nhận đường nội bộ của app (tin quà ⇒ phần «Quà» — chon-be › denThongBao). */
 export const denTuPush = (data: unknown): string | null => {
   const den = (data as { den?: unknown } | null)?.den;
-  return typeof den === "string" && /^\/[A-Za-z0-9/_-]*$/.test(den) ? den : null;
+  return typeof den === "string" && /^\/[A-Za-z0-9/_-]*$/.test(den) ? denThongBao(den) : null;
 };
 
 export async function dangKyPush(): Promise<void> {

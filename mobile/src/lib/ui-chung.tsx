@@ -89,16 +89,21 @@ export function ChipChonBe<T extends Be>({ ds, chon, doi, caNha, so, soCaNha }: 
 }
 
 /** #1134: thanh hai phần lõm (Bàn .phan: cao 48, đệm 4, bo 24; phần đang mở navy chữ vàng #F4C76A, icon 18). */
-export function ThanhPhan<T extends string>({ ds, gia, doi }: { ds: { gia: T; chu: string; ic: TenIcon }[]; gia: T; doi: (v: T) => void }) {
+export function ThanhPhan<T extends string>({ ds, gia, doi }: { ds: { gia: T; chu: string; ic: TenIcon; /** số việc đang chờ trong phần đó (huy hiệu vàng) */ so?: number }[]; gia: T; doi: (v: T) => void }) {
   return (
     <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: 4, height: 48, padding: 4, borderRadius: 24, backgroundColor: M.nen, ...KHOI.lom }}>
       {ds.map((x) => {
         const on = x.gia === gia;
         return (
-          <Pressable key={x.gia} onPress={() => doi(x.gia)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={x.chu}
+          <Pressable key={x.gia} onPress={() => doi(x.gia)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={x.so ? `${x.chu}, ${x.so} đang chờ` : x.chu}
             style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 20, backgroundColor: on ? M.chinhInk : "transparent" }}>
             <IconNet ten={x.ic} co={18} mau={on ? M.badge : "#7c7166"} />
             <Chu kieu="rat" co={15} mau={on ? M.badge : "#7c7166"}>{x.chu}</Chu>
+            {x.so ? (
+              <View style={{ minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, backgroundColor: M.badge, alignItems: "center", justifyContent: "center" }}>
+                <Chu kieu="rat" co={12} mau={M.chinhInk} so>{x.so}</Chu>
+              </View>
+            ) : null}
           </Pressable>
         );
       })}

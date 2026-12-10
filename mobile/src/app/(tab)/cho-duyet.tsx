@@ -57,13 +57,12 @@ export default function ChoDuyet() {
   const [caNha, datCaNha] = useCaNha();
   const be = useSyncExternalStore(ngheBeDangChon, docBeDangChon, docBeDangChon);
   const [daCham, setDaCham] = useState(false);
+  const [conCho, setConCho] = useState<string | null>(null);   // ?con= đang chờ dữ liệu để kiểm bé còn trong nhà
   if (khoaVao !== thay) {
     setThay(khoaVao);
     if (vao) setDich((x) => ({ ...vao, lan: (x?.lan ?? 0) + 1 }));
-    if (conVao) setDaCham(true);
+    if (conVao) { setDaCham(true); setConCho(conVao); }
   }
-  // ?con= (thông báo cũ / gộp) ⇒ bé đó thành bé chung (mọi tab sau đó hiện bé đó)
-  useEffect(() => { if (conVao) datBeDangChon(conVao); }, [khoaVao, conVao]);
   useEffect(() => { if (khoaVao) nav.setParams({ xin: undefined, nop: undefined, qua: undefined, con: undefined } as never); }, [khoaVao, nav]);
   const khoaDich = dich ? `${khoaCua(dich)}#${dich.lan}` : null;
   // xét đích trên dữ liệu VỪA tải (không trên bản nhớ đệm cũ — lời xin mới chưa có ở đó sẽ bị báo nhầm «không còn»), một lần mỗi lượt
@@ -114,6 +113,11 @@ export default function ChoDuyet() {
   const [trao, setTrao] = useState<PhieuCho | null>(null);
   const { lam, loi: loiLam, dangChay } = useLam();
   const { bao, noi } = useHoanTac();
+  // ?con= (thông báo cũ / gộp) ⇒ bé đó thành bé chung (mọi tab sau đó hiện bé đó) — chỉ khi bé còn trong nhà (đợi dữ liệu; tin cũ của bé đã xoá không ghi bé lạ)
+  const conHopLe = !!conCho && !!d && (d.con.some((x) => x.id === conCho)
+    || [...d.yeuCau, ...d.nhiemVu, ...(d.phieu ?? [])].some((x) => x.child_id === conCho));
+  useEffect(() => { if (conHopLe && conCho) datBeDangChon(conCho); }, [conHopLe, conCho]);
+  if (d && conCho && !conHopLe) setConCho(null);   // bé đã xoá / không có ⇒ bỏ, giữ bé chung cũ
   if (!d) return <Man tieuLon="Chờ duyệt" lui={{ chu: "Hôm nay", ve: "/hom-nay" }}><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
 
   // #1103: dòng của máy dùng chung (không gắn Con, có cacCon) thuộc chip của từng Con dùng máy đó
@@ -177,7 +181,10 @@ export default function ChoDuyet() {
         {chip}
         {khongCon}
         {/* thiết kế bm-viec-duyet/16: «Duyệt hết rồi!» + câu, nút than chì «＋ Thêm việc cho …», liên kết «Về Trang chủ» */}
-        <CanhGiua lv="xong" tieu="Duyệt hết rồi!" loi="Không còn việc nào chờ Ba Mẹ. Con nộp việc mới, Grow sẽ báo ngay.">
+        {/* bé đang chọn đã xong mà cả nhà còn việc ⇒ nói rõ chỉ bé này xong + lối «Xem cả nhà» (không báo «không còn việc nào» sai) */}
+        <CanhGiua lv="xong" tieu={chon !== "ca" && tatCa ? `Duyệt hết việc của ${tenGoi(tenCon.get(chon) ?? "bé")} rồi!` : "Duyệt hết rồi!"}
+          loi={chon !== "ca" && tatCa ? `Cả nhà còn ${tatCa} việc chờ Ba Mẹ.` : "Không còn việc nào chờ Ba Mẹ. Con nộp việc mới, Grow sẽ báo ngay."}>
+          {chon !== "ca" && tatCa ? <Nut chu={`Xem cả nhà · ${tatCa} việc`} ic="nha" rong bam={() => { setDaCham(true); datCaNha(true); }} /> : null}
           <Nut chu={chon !== "ca" && tenCon.get(chon) ? `Thêm việc cho ${tenCon.get(chon)}` : "Thêm việc cho con"} ic="cong" rong
             bam={() => router.push((chon !== "ca" ? `/giao-nv?con=${chon}` : "/giao-nv") as never)} />
           <Nut chu="Về Trang chủ" loai="ma" rong bam={() => router.replace("/hom-nay" as never)} />

@@ -100,7 +100,8 @@ export default function TabNhiemVu() {
     <Man tieuLon="Việc & quà" tai={taiMan} vongTai noi={noi} cuonToi={cuonToi}>
       {/* #1134 (them-e91jg28j@v19, Nghi 10/12): chip chọn bé chuẩn (bé dùng chung mọi tab — lib/be-dang-chon) + thanh «Việc | Quà»; nút Thêm ở cuối danh sách */}
       {d.g.con.length > 1 ? <ChipChonBe ds={d.g.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={c.id} doi={(x) => { if (!x) return; datChon(x.id);   /* ?con= theo bé đang hiện: lib/be-dang-chon */ }} /> : null}
-      <ThanhPhan ds={[{ gia: "viec", chu: "Việc", ic: "tick" }, { gia: "qua", chu: "Quà", ic: "qua" }]} gia={phan} doi={doiPhan} />
+      {/* số chờ trên từng phần (bài nộp | quà chờ trao) — cùng số với chấm tab Việc & quà, biết ngay phần nào có việc */}
+      <ThanhPhan ds={[{ gia: "viec", chu: "Việc", ic: "tick", so: cua.cho.length }, { gia: "qua", chu: "Quà", ic: "qua", so: cua.phieu.length }]} gia={phan} doi={doiPhan} />
       {/* Bàn .no: chip sao của bé (nợ ⇒ «−20 sao» đỏ) + «Ví sao ›» — đường vào Ví sao (#947); ngày trống không nợ thì ẩn (them-e44cwmvu) */}
       {anVi ? null : (
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginHorizontal: 4 }}>
@@ -196,7 +197,9 @@ export default function TabNhiemVu() {
       {/* #947: phần «Quà» của bé đang chọn — mỗi món nút «Phát quà» (giá sao, «Ba Mẹ cho vay N» khi thiếu, voucher «Con tự đổi») + «Đã phát gần đây» (huỷ trong 24 giờ);
           «Ví sao ›» là đường vào Ví sao rõ ràng (trước chỉ có dòng chữ nhỏ «≈ N phút chơi» ở Hôm nay) — #1062: vẽ thành viên nút nổi, không chữ liên kết nhỏ */}
       <MucPhatQua key={c.id} con={c.id} ten={ten} sao={ss.sao} baMe={baMe} phieu={cua.phieu} tieu={`Quà của ${ten}`} xong={tai} bao={bao} lanTai={lanTai} viTriDaPhat={setDaPhat}
-        themCuoi={baMe ? () => router.push({ pathname: "/vi/qua-thu-vien", params: { con: c.id } }) : undefined} />
+        themCuoi={baMe ? () => router.push({ pathname: "/vi/qua-thu-vien", params: { con: c.id } }) : undefined}
+        /* dòng sao + «Ví sao ›» đầu tab ẩn khi ngày trống không nợ ⇒ giữ lối vào Ví sao ở tiêu đề phần Quà */
+        phaiTieu={anVi ? { chu: "Ví sao ›", nut: { ic: "sao", nhan: `Mở Ví sao của ${ten}` }, bam: () => router.push(`/vi/${c.id}` as never) } : undefined} />
       </>}
 
       <BangTraoQua p={trao} dong={() => setTrao(null)} xong={(chu) => { bao(chu); tai(); }} />

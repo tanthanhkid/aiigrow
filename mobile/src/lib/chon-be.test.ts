@@ -1,7 +1,7 @@
 // #1134: bé đang chọn + «Cả nhà» dùng chung mọi tab; app nhớ qua lần mở lại bằng kho bền (SecureStore) — chon-be.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { _datLai, camKhoBen, datBeDangChon, datCaNha, docBeDangChon, docCaNha, ngheBeDangChon, type KhoBen } from "./chon-be.ts";
+import { _datLai, camKhoBen, datBeDangChon, datCaNha, denThongBao, docBeDangChon, docCaNha, ngheBeDangChon, type KhoBen } from "./chon-be.ts";
 
 const khoGia = (dau: Record<string, string> = {}) => {
   const m = new Map(Object.entries(dau));
@@ -53,4 +53,10 @@ test("app: kho bền trống / lỗi ⇒ không đổi gì", async () => {
   await camKhoBen({ doc: async () => { throw new Error("hỏng"); }, ghi: async () => {} });
   assert.equal(docBeDangChon(), null);
   assert.equal(docCaNha(), true);
+});
+
+test("tin quà «/diem-qua» mở thẳng phần Quà; đường khác giữ nguyên", () => {
+  assert.equal(denThongBao("/diem-qua"), "/diem-qua?phan=qua");
+  assert.equal(denThongBao("/cho-duyet?xin=y1"), "/cho-duyet?xin=y1");
+  assert.equal(denThongBao("/quy"), "/quy");
 });
