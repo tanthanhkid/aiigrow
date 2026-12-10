@@ -72,9 +72,9 @@ function ChipBe({ chu, cham, on, so, bam, nhan }: { chu: string; cham?: string; 
  * `chon` = id bé đang chọn; `caNha` = có chip «Cả nhà» đầu hàng (Chờ duyệt) — `chon` null/"" = đang xem Cả nhà, bấm ⇒ doi(null).
  * Nhà nhiều bé thì cuộn ngang. Màu chấm = màu hồ sơ của bé (mauCon).
  */
-export function ChipChonBe<T extends Be>({ ds, chon, doi, caNha, so, soCaNha }: {
+export function ChipChonBe<T extends Be>({ ds, chon, doi, caNha, so, soCaNha, nhanSo = "việc" }: {
   ds: T[]; chon: string | null | undefined; doi: (c: T | null) => void; caNha?: boolean;
-  /** số cạnh tên (Chờ duyệt: việc chờ của bé) */ so?: Record<string, number>; soCaNha?: number;
+  /** số cạnh tên (Chờ duyệt: việc chờ của bé) */ so?: Record<string, number>; soCaNha?: number; /** chữ đọc màn hình sau số («việc», «lời xin») */ nhanSo?: string;
 }) {
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" accessibilityLabel="Chọn bé"
@@ -82,7 +82,7 @@ export function ChipChonBe<T extends Be>({ ds, chon, doi, caNha, so, soCaNha }: 
       {caNha ? <ChipBe chu="Cả nhà" on={!chon} so={soCaNha} bam={() => doi(null)} nhan={soCaNha ? `Xem cả nhà, ${soCaNha} việc` : "Xem cả nhà"} /> : null}
       {ds.map((x, k) => {
         const n = so?.[x.id] ?? 0;
-        return <ChipBe key={x.id} chu={x.ten} cham={mauCon(x.avatar, k)} on={x.id === chon} so={n} bam={() => doi(x)} nhan={n ? `${x.ten}, ${n} việc` : x.ten} />;
+        return <ChipBe key={x.id} chu={x.ten} cham={mauCon(x.avatar, k)} on={x.id === chon} so={n} bam={() => doi(x)} nhan={n ? `${x.ten}, ${n} ${nhanSo}` : x.ten} />;
       })}
     </ScrollView>
   );

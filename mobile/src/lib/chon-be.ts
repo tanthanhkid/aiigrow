@@ -63,8 +63,9 @@ export function chonBe(ds: readonly { id: string }[] | undefined, vao: string | 
   return co(vao) ? vao! : co(luu) ? luu! : ds[0].id;
 }
 
-/** #1134: tin quà của máy chủ (đổi quà, đã trao, huỷ quà) mở «/diem-qua» ⇒ mở thẳng phần «Quà» của tab Việc & quà (phần mặc định là «Việc»). */
-export const denThongBao = (den: string) => (den === "/diem-qua" ? "/diem-qua?phan=qua" : den);
+/** #1134: tin quà của máy chủ (đổi quà, đã trao, huỷ quà) mở «/diem-qua» ⇒ mở thẳng phần «Quà» (phần mặc định là «Việc») của ĐÚNG bé trong tin (`con`). */
+export const denThongBao = (den: string, con?: string | null) =>
+  (den === "/diem-qua" ? `/diem-qua?${con ? `con=${encodeURIComponent(con)}&` : ""}phan=qua` : den);
 
 /** Chỉ cho test: về trạng thái máy mới. */
 export function _datLai() { dang = undefined; kho = null; daChamTay = false; }

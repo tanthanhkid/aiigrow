@@ -68,6 +68,7 @@ export default function ChoDuyet() {
   // xét đích trên dữ liệu VỪA tải (không trên bản nhớ đệm cũ — lời xin mới chưa có ở đó sẽ bị báo nhầm «không còn»), một lần mỗi lượt
   // (trả lời xong mục đó biến mất thì không đổi sang «đã được trả lời»)
   const dichRef = useRef<{ khoa: string; d: DichCho } | null>(null);
+  const daApRef = useRef<string | null>(null);   // lượt tin (khoaDich) đã áp bé chung
   const [xet, setXet] = useState<{ khoa: string; muc: { id: string; child_id: string } | null } | null>(null);
   useFocusEffect(useCallback(() => () => { setDich(null); setXet(null); setDaCham(false); }, []));
   const lanNap = useRef(0);
@@ -77,8 +78,12 @@ export default function ChoDuyet() {
     if (dc && lan === lanNap.current) {   // chỉ lần tải mới nhất (useTai bỏ kết quả về trễ — không để bản cũ chốt «không còn»)
       const muc = timDich(v, dc.d);
       setXet((x) => (x?.khoa === dc.khoa ? x : { khoa: dc.khoa, muc }));
-      // mục của bé khác ⇒ bé đó thành bé chung (đang xem Cả nhà thì giữ); mục cả nhà (không gắn bé) ⇒ xem Cả nhà
-      if (muc && !docCaNha()) { if (muc.child_id) { if (muc.child_id !== docBeDangChon()) datBeDangChon(muc.child_id); } else datCaNhaChung(true); setDaCham(true); }
+      // mục của bé khác ⇒ bé đó thành bé chung (đang xem Cả nhà thì giữ); mục cả nhà (không gắn bé) ⇒ xem Cả nhà. MỘT lần mỗi lượt bấm tin:
+      // các lần tải lại sau (kéo tải, sau mỗi lần duyệt) không đè bé Ba Mẹ vừa chọn
+      if (muc && daApRef.current !== dc.khoa) {
+        daApRef.current = dc.khoa;
+        if (!docCaNha()) { if (muc.child_id) { if (muc.child_id !== docBeDangChon()) datBeDangChon(muc.child_id); } else datCaNhaChung(true); setDaCham(true); }
+      }
     }
     return v;
   }, "tab:cho-duyet:05-11");
@@ -117,7 +122,8 @@ export default function ChoDuyet() {
   const conHopLe = !!conCho && !!d && (d.con.some((x) => x.id === conCho)
     || [...d.yeuCau, ...d.nhiemVu, ...(d.phieu ?? [])].some((x) => x.child_id === conCho));
   useEffect(() => { if (conHopLe && conCho) datBeDangChon(conCho); }, [conHopLe, conCho]);
-  if (d && conCho && !conHopLe) setConCho(null);   // bé đã xoá / không có ⇒ bỏ, giữ bé chung cũ
+  // bé đã xoá / không có ⇒ bỏ, giữ bé chung cũ; đã áp xong ⇒ xoá để lần bấm lại cùng tin (cùng ?con=) áp lại được
+  if (d && conCho && (!conHopLe || be === conCho)) setConCho(null);
   if (!d) return <Man tieuLon="Chờ duyệt" lui={{ chu: "Hôm nay", ve: "/hom-nay" }}><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
 
   // #1103: dòng của máy dùng chung (không gắn Con, có cacCon) thuộc chip của từng Con dùng máy đó

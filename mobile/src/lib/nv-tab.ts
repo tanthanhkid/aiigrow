@@ -20,6 +20,7 @@ export const viecCuaCon = (ds: NhiemVuMoi[], con: string) => ds.filter((x) => x.
  *  có trong ngăn xếp (web tải lại trang / mở thẳng đường dẫn) — ‹ không quay lại form vừa điền; `navigate` ở đó đẩy THÊM một bản nhóm tab.
  *  `tuTab`: gọi từ trong tab (Hôm nay) ⇒ không có gì để đóng, `navigate` đổi tab. */
 export const xemViecCuaCon = (con: string, moi: string[] = [], tuTab = false) => {
-  const toi = { pathname: "/diem-qua", params: moi.length ? { con, moi: moi.join(",") } : { con } } as never;
+  // #1134: phan: undefined ⇒ luôn về phần «Việc» (tab có thể đang giữ ?phan=qua từ lần trước)
+  const toi = { pathname: "/diem-qua", params: moi.length ? { con, moi: moi.join(","), phan: undefined } : { con, phan: undefined } } as never;
   if (tuTab) router.navigate(toi); else router.dismissTo(toi);
 };

@@ -99,7 +99,8 @@ export default function TabNhiemVu() {
   return (
     <Man tieuLon="Việc & quà" tai={taiMan} vongTai noi={noi} cuonToi={cuonToi}>
       {/* #1134 (them-e91jg28j@v19, Nghi 10/12): chip chọn bé chuẩn (bé dùng chung mọi tab — lib/be-dang-chon) + thanh «Việc | Quà»; nút Thêm ở cuối danh sách */}
-      {d.g.con.length > 1 ? <ChipChonBe ds={d.g.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={c.id} doi={(x) => { if (!x) return; datChon(x.id);   /* ?con= theo bé đang hiện: lib/be-dang-chon */ }} /> : null}
+      {/* số trên chip = bài nộp chờ duyệt của từng bé (biết bé khác đang chờ mà không phải đổi bé) */}
+      {d.g.con.length > 1 ? <ChipChonBe ds={d.g.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={c.id} so={soCho} doi={(x) => { if (!x) return; datChon(x.id);   /* ?con= theo bé đang hiện: lib/be-dang-chon */ }} /> : null}
       {/* số chờ trên từng phần (bài nộp | quà chờ trao) — cùng số với chấm tab Việc & quà, biết ngay phần nào có việc */}
       <ThanhPhan ds={[{ gia: "viec", chu: "Việc", ic: "tick", so: cua.cho.length }, { gia: "qua", chu: "Quà", ic: "qua", so: cua.phieu.length }]} gia={phan} doi={doiPhan} />
       {/* Bàn .no: chip sao của bé (nợ ⇒ «−20 sao» đỏ) + «Ví sao ›» — đường vào Ví sao (#947); ngày trống không nợ thì ẩn (them-e44cwmvu) */}

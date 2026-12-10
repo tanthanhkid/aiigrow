@@ -92,13 +92,13 @@ export default function DsThongBaoMan() {
     ...(mayChu ?? []).map((x): Dong => {
       const no = x.loai === "canh_bao" ? chuNoQua(x.tieu) : null;
       return { id: x.id, deY: true, loai: loaiCan(x.tieu, LOAI_CAN_MC[x.loai]), iso: x.luc, luc: ngayCua(x.luc), ic: no ? "canh_bao" : icXin(x.tieu, IC_CAN[x.loai] ?? "chuong"), tieu: no?.tieu ?? x.tieu, phu: no?.phu ?? x.phu,
-        lam: `${x.nut} ›`, bam: () => router.push(denThongBao(x.den) as never) };
+        lam: `${x.nut} ›`, bam: () => router.push(denThongBao(x.den, x.con) as never) };
     }),
     ...[...can.map((x) => [x, true] as const), ...biet.map((x) => [x, false] as const)].map(([x, deY]): Dong => {
       const kk = KIEU[x.nhom] ?? KIEU.canh_bao;
       const no = x.nhom === "canh_bao_no" || x.nhom === "canh_bao" ? chuNoQua(x.tieu) : null;
       return { id: x.id, deY, loai: loaiCan(x.tieu, LOAI_CAN_NHOM[x.nhom]), iso: x.luc, luc: ngayCua(x.luc), ic: no ? "canh_bao" : icXin(x.tieu, kk.ic), tieu: no?.tieu ?? x.tieu,
-        phu: [no?.phu ?? x.phu, x.imLang ? "trong giờ yên lặng" : null].filter(Boolean).join(" · "), lam: deY ? kk.lam ?? "Xem ›" : undefined, bam: () => router.push(denThongBao(x.den) as never) };
+        phu: [no?.phu ?? x.phu, x.imLang ? "trong giờ yên lặng" : null].filter(Boolean).join(" · "), lam: deY ? kk.lam ?? "Xem ›" : undefined, bam: () => router.push(denThongBao(x.den, x.con) as never) };
     }),
   ].sort((p, q) => (Date.parse(q.iso) || 0) - (Date.parse(p.iso) || 0));
   const soCan = dsDong.filter((x) => x.deY).length;

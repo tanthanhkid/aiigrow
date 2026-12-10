@@ -57,6 +57,7 @@ test("app: kho bền trống / lỗi ⇒ không đổi gì", async () => {
 
 test("tin quà «/diem-qua» mở thẳng phần Quà; đường khác giữ nguyên", () => {
   assert.equal(denThongBao("/diem-qua"), "/diem-qua?phan=qua");
+  assert.equal(denThongBao("/diem-qua", "c2"), "/diem-qua?con=c2&phan=qua", "tin của bé nào mở quà của bé đó");
   assert.equal(denThongBao("/cho-duyet?xin=y1"), "/cho-duyet?xin=y1");
   assert.equal(denThongBao("/quy"), "/quy");
 });

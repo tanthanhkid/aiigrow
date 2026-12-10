@@ -100,7 +100,9 @@ export default function HomNay() {
       <Man tai={tai} vongTai noi={noi}>
         {dau}
         {/* #1134 (bm2-trang-chu@10/12): bỏ dải avatar — chip chọn bé chuẩn dưới tiêu đề, bé dùng chung mọi tab (lib/be-dang-chon) */}
-        {d.g.con.length > 1 ? <ChipChonBe ds={d.g.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={c.id} doi={(x) => x && datChon(x.id)} /> : null}
+        {/* số trên chip = lời xin đang chờ của từng bé (như dải avatar cũ) */}
+        {d.g.con.length > 1 ? <ChipChonBe ds={d.g.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={c.id} doi={(x) => x && datChon(x.id)}
+          so={Object.fromEntries(d.g.con.map((x) => [x.id, x.yeuCauCho ?? 0]))} nhanSo="lời xin" /> : null}
         {/* #966: vừa «Mang các bé theo» / «Bỏ nhà cũ» — còn hạn 7 ngày ⇒ một dòng nhắc dẫn tới «Về lại nhà cũ» (tab Cả nhà) */}
         <NhacRutLai lan={d} />
         <BangCon key={c.id} conId={c.id} d={d} taiLai={tai} bao={bao} />
