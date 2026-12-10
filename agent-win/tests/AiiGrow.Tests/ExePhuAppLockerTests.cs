@@ -524,6 +524,9 @@ public class ExePhuAppLockerTests
         // mục đã duyệt cùng người ký nhưng KHÁC sản phẩm / tên gốc (chương trình khác của Anomaly) ⇒ không tự nhận
         var khacSp = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(CliPath, @"O=ANOMALY INNOVATIONS, INC HTTPS://ANOMA.LY/, L=DOVER, S=DELAWARE, C=US\KHAC\KHAC.EXE\1.0.0.0", hash: H64))!, cha, Moc);
         Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(m, cha, new[] { khacSp }, allowed, OChungChi1184, @"C:\Windows"));
+        // mục Ba Mẹ đã duyệt CÙNG chỗ mà người ký khác ⇒ không thay bằng tệp của người ký app cha
+        var cungChoKyKhac = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(CliPath, @"O=ROBLOX CORPORATION, C=US\ROBLOX\OPENCODE-CLI.EXE\1.0.0.0", hash: H64))!, cha, Moc);
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(m, cha, new[] { cungChoKyKhac }, allowed, OChungChi1184, @"C:\Windows"));
         // exe cùng người ký đổi tên thành chính app cha / sản phẩm «Windows» ⇒ không
         var tenCha = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(@"C:\USERS\BE\APPDATA\ROAMING\AI.OPENCODE.DESKTOP\CLI\OPENCODE.EXE", FqbnThat1184, hash: H1184))!, cha, Moc);
         Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(tenCha, cha, null, allowed, OChungChi1184, @"C:\Windows"));

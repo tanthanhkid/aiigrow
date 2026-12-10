@@ -285,11 +285,12 @@ public static class ExePhuAppLocker
         // (exe cùng người ký đổi tên thành chính app cha); chữ ký phải có sản phẩm + tên gốc
         if (SanPhamQuaRong(m.Product) || string.IsNullOrWhiteSpace(m.Binary) || B(m.Ten, TenTep(cha.DuongDan)) || B(m.Ten, cha.Muc)) return false;
         if (string.IsNullOrWhiteSpace(m.DuongDan) || ProcessGuard.LaChoConThaTep(m.DuongDan, winDir)) return false;
-        // mục Ba Mẹ đã duyệt cùng tên: ở chỗ khác mà người ký khác / không ký ⇒ Ba Mẹ duyệt chương trình khác; có chữ ký (bất kỳ chỗ nào) mà khác sản phẩm /
-        // tên gốc ⇒ tệp này là chương trình khác của cùng người ký — đều không tự nhận
+        // mục Ba Mẹ đã duyệt cùng tên (kể cả CÙNG chỗ): có chữ ký mà khác người ký / sản phẩm / tên gốc ⇒ Ba Mẹ duyệt chương trình khác; không ký mà ở chỗ
+        // khác ⇒ cũng vậy — đều không tự nhận (không thay mục Ba Mẹ đã duyệt bằng tệp khác). Mục không ký CÙNG chỗ (bản cũ không ghi chữ ký) thì không cản.
         return !(ds ?? Enumerable.Empty<ExePhuMuc>()).Any(x => x.XinDuyet && B(x.Ten, m.Ten)
-            && ((!B(x.DuongDan, m.DuongDan) && !B(GiaTriO(x.Publisher), o))
-                || (B(GiaTriO(x.Publisher), o) && (!B(x.Product, m.Product) || !B(x.Binary, m.Binary)))));
+            && (GiaTriO(x.Publisher) is { } ox
+                ? !B(ox, o) || !B(x.Product, m.Product) || !B(x.Binary, m.Binary)
+                : !B(x.DuongDan, m.DuongDan)));
     }
 
     private static readonly Regex BamRegex = new("^0x[0-9A-Fa-f]{64}$", RegexOptions.Compiled);
