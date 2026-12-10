@@ -31,17 +31,25 @@ export default function ThemApp() {
   useEffect(() => { const con = layTl().conId; if (con) taiAppCuaCon(con).then(setMay, () => setMay([])); }, []);
   const goiY = goiYAppConLai(da.map((a) => a.ten));
   // app gợi ý (chế độ mặc định theo nhóm) trước, rồi app thật trên máy của bé, rồi danh mục Lần đầu; trùng tên ⇒ giữ bản đứng trước
-  const nguon = useMemo(() => {
-    const m = new Map<string, MucThem>();
+  // app máy: chế độ mặc định lấy theo danh mục Lần đầu khi có (Scratch, Từ điển… = Không trừ sao), không có ⇒ Trừ sao; dòng phụ «trên <máy>» KHÔNG dùng để tìm
+  const { nguon, tuMay } = useMemo(() => {
+    const m = new Map<string, MucThem>(), tuMay = new Set<string>();
+    const dm = new Map(DM_APP.map((a) => [khoaApp(a.ten), a]));
     for (const a of tatCaGoiYApp()) m.set(khoaApp(a.ten), mucGoiYApp(a, a.nhom));
     for (const x of may) for (const a of x.ds) {
-      const kk = khoaApp(a.ten);
-      if (kk && !m.has(kk) && !laAppHeThong(a) && !a.trinhDuyet) m.set(kk, { k: kk, ten: a.ten, phu: `trên ${x.ten}`, anh: a.icon, ic: icCuaApp(`${a.ten} ${a.muc}`), nhom: nhomCua(true) });
+      const kk = khoaApp(a.ten), y = dm.get(kk);
+      if (kk && !m.has(kk) && !laAppHeThong(a) && !a.trinhDuyet) {
+        m.set(kk, { k: kk, ten: a.ten, phu: `trên ${x.ten}`, anh: a.icon, ic: icCuaApp(`${a.ten} ${a.muc}`), nhom: nhomCua(y ? tinhGioDm(y) : true) });
+        tuMay.add(kk);
+      }
     }
     for (const a of DM_APP) if (!m.has(khoaApp(a.ten))) m.set(khoaApp(a.ten), { k: khoaApp(a.ten), ten: a.ten, phu: a.phu, ic: icCuaApp(`${a.ten} ${a.phu}`), nhom: nhomCua(tinhGioDm(a)) });
-    return [...m.values()];
+    return { nguon: [...m.values()], tuMay };
   }, [may]);
-  const khop = k ? nguon.filter((a) => boDau(a.ten).includes(k) || boDau(a.phu).includes(k)) : [];
+  // khớp đúng tên trước, rồi tên bắt đầu bằng chữ gõ, rồi chứa chữ gõ; tối đa 20 dòng (máy có hàng trăm app)
+  const khop = k ? nguon.filter((a) => boDau(a.ten).includes(k) || (!tuMay.has(a.k) && boDau(a.phu).includes(k)))
+    .sort((a, b) => Number(boDau(b.ten) === k) - Number(boDau(a.ten) === k) || Number(boDau(b.ten).startsWith(k)) - Number(boDau(a.ten).startsWith(k)))
+    .slice(0, 20) : [];
   const goTen = go.trim().slice(0, 60);
   const kq: MucThem[] = [
     ...khop,

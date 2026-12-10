@@ -134,10 +134,10 @@ function ThemAppCon({ con }: { con: string }) {
       <BaoLoi loi={loiLam} />
       {/* #1052: chưa chọn gì ⇒ nói đúng cách thêm (danh sách phía trên thêm ngay; gõ tên ⇒ chạm ＋ ở kết quả) */}
       <DongNhacThem chu={!tim.trim() && !chon.size && goiYHien.length ? "Chạm ＋ ở app muốn thêm, hoặc gõ tên app để tìm"
-        : nhacThem(chon, "app", { go: tim.trim().length >= 2 ? tim : "", soKq: tim.trim().length >= 2 ? kq.length : 0 })} />
+        : nhacThem(chon, "app", { go: q.length >= 2 ? tim : "", soKq: q.length >= 2 ? kq.length : 0 })} />
       <Nut thu chu={chuNutThem(chon, "app")} rong dangChay={dangChay} tat={!chon.size} bam={luu} />
     </>}>
-      {tim.trim().length < 2 ? <>
+      {q.length < 2 ? <>
         <KhoiAppMay chiDau ten={d.ten} may={d.may} loc={tim.trim()} daXep={(a) => daXep.has(chuan(a.ten))} chon={(a, n) => themNgay(a.ten, n)}
           ghep={() => router.push({ pathname: "/may/them", params: { con } })} />
         <GoiYAppTheoNhom tieu={`Gợi ý cho ${d.ten}`} nhom={goiYHien} chon={chon} doi={(m) => setChon(bamChonThem(m))} datNhom={(m, n) => setChon(datNhomThem(m, n))} />
@@ -146,7 +146,7 @@ function ThemAppCon({ con }: { con: string }) {
           <KetQuaThem go="" kq={[]} chon={new Map([...chon].filter(([x]) => !trongGoiY.has(x)))} doi={(m) => setChon(bamChonThem(m))} datNhom={(m, n) => setChon(datNhomThem(m, n))} trong="" chuaGo="" />
         ) : null}
       </> : null}
-      {tim.trim().length >= 2 ? (
+      {q.length >= 2 ? (
         <KetQuaThem go={tim} kq={kq.map(mt)} chon={chon} doi={(m) => setChon(bamChonThem(m))} datNhom={(m, n) => setChon(datNhomThem(m, n))}
           trong={`App này đã có trong danh sách của ${d.ten}.`}
           chuaGo={`Gõ tên app ${d.ten} muốn dùng. App chưa thêm thì con chưa mở được — con muốn dùng sẽ xin Ba Mẹ.`} />
