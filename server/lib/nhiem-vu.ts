@@ -489,14 +489,18 @@ export async function xoaAnhLuot(fam: string, subId: string, nguoi: string, now 
  *  kể từ `duyet_luc`. Lượt chờ duyệt / đang làm không đụng tới. Con nộp lại vào lượt làm lại đã bị dọn ⇒ `nop` xoá anh_xoa_luc. Mỗi lượt quét tối đa 500 lượt nộp (lượt sau làm tiếp). → số lượt đã xoá ảnh. */
 export async function xoaAnhQuaHan(now = new Date()) {
   const moc = new Date(now.getTime() - HAN_GIU_ANH_NGAY * 86400_000);
+  // Câu ngoài lặp lại điều kiện (READ COMMITTED: dòng bị `nop` khoá rồi đổi trạng thái thì được xét lại và loại); xoá tệp chỉ khi lượt vẫn ở trạng thái
+  // đã xử lý — cùng giao dịch, `nop` (for update) phải chờ giao dịch này xong mới thêm tệp mới.
+  const XONG = `('duoc_duyet', 'tu_choi', 'het_han', 'lam_lai', 'can_bo_sung')`;
   return tx(async (t) => {
     const ds = await t<{ id: string }>(
-      `update submissions set anh_xoa_luc = $2 where id in (
-         select s.id from submissions s where s.anh_xoa_luc is null and s.duyet_luc < $1 and s.trang_thai in ('duoc_duyet', 'tu_choi', 'het_han', 'lam_lai', 'can_bo_sung')
+      `update submissions set anh_xoa_luc = $2 where anh_xoa_luc is null and duyet_luc < $1 and trang_thai in ${XONG} and id in (
+         select s.id from submissions s where s.anh_xoa_luc is null and s.duyet_luc < $1 and s.trang_thai in ${XONG}
            and exists (select 1 from evidence e where e.submission_id = s.id and octet_length(e.du_lieu) > 0)
          order by s.duyet_luc limit 500)
        returning id`, [moc, now]);
-    if (ds.length) await t(`update evidence set du_lieu = ''::bytea where submission_id = any($1::text[]) and octet_length(du_lieu) > 0`, [ds.map((x) => x.id)]);
+    if (ds.length) await t(`update evidence e set du_lieu = ''::bytea from submissions s where s.id = e.submission_id and s.id = any($1::text[])
+                            and s.anh_xoa_luc = $2 and octet_length(e.du_lieu) > 0`, [ds.map((x) => x.id), now]);
     return ds.length;
   });
 }
