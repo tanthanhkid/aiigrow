@@ -17,10 +17,19 @@ internal static class DemVe
     public static void Ghi(Control c)
     {
         The++;
-        if (Vet.Count >= 8) return;
+        if (Vet.Count >= 16) return;
         var goi = new StackTrace(2, false).GetFrames().Take(7)
             .Select(f => f.GetMethod() is { } m ? $"{m.DeclaringType?.Name}.{m.Name}" : "?");
         Vet.Add($"{c.GetType().Name} {c.Size} @{c.Location} ← {string.Join(" ← ", goi)}");
+    }
+
+    /// <summary>Thẻ Clay bỏ nền nhớ (NenCache.Bo) — ghi vết để biết vì sao thân thẻ dựng lại.</summary>
+    public static void GhiBo(Control c)
+    {
+        if (c is not IVeNenRieng || Vet.Count >= 16) return;
+        var goi = new StackTrace(2, false).GetFrames().Take(9)
+            .Select(f => f.GetMethod() is { } m ? $"{m.DeclaringType?.Name}.{m.Name}" : "?");
+        Vet.Add($"BỎ {c.GetType().Name} {c.Size} @{c.Location} ← {string.Join(" ← ", goi)}");
     }
 }
 

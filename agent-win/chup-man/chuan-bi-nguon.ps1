@@ -27,6 +27,7 @@ foreach ($p in 'AiiGrow.Tray', 'AiiGrow.Setup') {
     if ($f.Name -eq 'Clay.cs' -and $p -eq 'AiiGrow.Tray') {
       $dem.veThe += ([regex]::Matches($t, $mauVe)).Count
       $t = [regex]::Replace($t, $mauVe, '$1 global::AiiGrow.ChupMan.DemVe.Ghi(c);')
+      $t = [regex]::Replace($t, '(public void Bo\(object\? s, EventArgs e\)\s*\{)', '$1 global::AiiGrow.ChupMan.DemVe.GhiBo(_c);')
     }
     if ($t.Contains('_scale = g.DpiX / 96f;')) {
       $dem.scale++
