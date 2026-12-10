@@ -191,12 +191,12 @@ const NHOM_CHINH = new Set(["hoc_tap", "doc_sach", "van_dong", "viec_nha"]);
 export const laMucKhac = (v: { bo: string | null; nhom: string }) =>
   !!v.bo?.startsWith("khac:") || (!MUC_CHINH.has(v.bo ?? "") && !NHOM_CHINH.has(v.nhom));
 const chuanTen = (t: string) => t.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
-type ViecNha = CoSan & { id: string; diem: number; hinh: string | null; nhom: string; bo: string | null };
+type ViecNha = CoSan & { id: string; diem: number; hinh: string | null; nhom: string; bo: string | null; /** hạn chưa qua (việc quá hạn không vào «Khác») */ con_han: boolean };
 const MA_NV = "nv:";
 /** Mục «Khác»: mỗi tên một dòng (bản mới nhất), mã `nv:<id việc>`; `daCo` = Con đã có việc cùng tên (riêng hoặc cả nhà). */
 function mucKhac(ds: ViecNha[], con: string | null) {
   const theoTen = new Map<string, ViecNha>();
-  for (const v of ds) if (v.bang_chung !== "tu_dong" && laMucKhac(v) && !theoTen.has(chuanTen(v.ten))) theoTen.set(chuanTen(v.ten), v);
+  for (const v of ds) if (v.con_han && v.bang_chung !== "tu_dong" && laMucKhac(v) && !theoTen.has(chuanTen(v.ten))) theoTen.set(chuanTen(v.ten), v);
   const viec = [...theoTen.values()].map((v) => ({ ma: MA_NV + v.id, ten: v.ten, sao: v.diem, tu12: false, bangChung: v.bang_chung, hinh: v.hinh ?? "sao",
     daCo: ds.some((x) => chuanTen(x.ten) === chuanTen(v.ten) && (con === null || x.giao_cho === con || x.giao_cho === null)) }));
   return { ma: "khac" as const, ten: "Khác", soViec: viec.length, chuDe: [{ ma: "khac", ten: "Khác", viec }] };
@@ -205,7 +205,7 @@ function mucKhac(ds: ViecNha[], con: string | null) {
 /** GET nhiem-vu/danh-muc?con=[&khac=1] — ba mục, mỗi việc kèm `daCo` (Con đã có việc cùng tên ⇒ màn hiện «Đã có», không ＋).
  *  `khac` (#1151): thêm mục thứ tư «Khác» = việc Ba Mẹ tự thêm không thuộc ba mục kia (app bản cũ không gửi ⇒ vẫn ba mục). */
 export async function xemDanhMuc(fam: string, con: string | null, khac = false) {
-  const co = await q<ViecNha>(`select id, ten, giao_cho, bang_chung, diem, hinh, nhom, bo from tasks where family_id = $1 and bat order by created_at desc, id`, [fam]);
+  const co = await q<ViecNha>(`select id, ten, giao_cho, bang_chung, diem, hinh, nhom, bo, (han is null or han > now()) as con_han from tasks where family_id = $1 and bat order by created_at desc, id`, [fam]);
   return {
     muc: [...DANH_MUC_VIEC.map((m) => ({
       ma: m.ma, ten: m.ten, soViec: m.chuDe.reduce((n, c) => n + c.viec.length, 0),
@@ -227,8 +227,8 @@ export async function themTuDanhMuc(fam: string, b: { con?: unknown; viec?: unkn
   const idNha = ma.filter((x) => x.startsWith(MA_NV)).map((x) => x.slice(MA_NV.length));
   // một giao dịch: lỗi giữa chừng không để lại nửa số việc (review PR #243)
   return tx(async (t) => {
-    const co = await t<ViecNha>(`select id, ten, giao_cho, bang_chung, diem, hinh, nhom, bo from tasks where family_id = $1 and bat`, [fam]);
-    const nha = co.filter((v) => idNha.includes(v.id) && v.bang_chung !== "tu_dong" && laMucKhac(v));
+    const co = await t<ViecNha>(`select id, ten, giao_cho, bang_chung, diem, hinh, nhom, bo, (han is null or han > now()) as con_han from tasks where family_id = $1 and bat`, [fam]);
+    const nha = co.filter((v) => idNha.includes(v.id) && v.con_han && v.bang_chung !== "tu_dong" && laMucKhac(v));
     if (!ds.length && !nha.length) throw new LoiNghiepVu("viec_sai", "Việc đã chọn không còn trong danh sách");
     const ids: string[] = [];
     let boQua = 0;
@@ -237,7 +237,7 @@ export async function themTuDanhMuc(fam: string, b: { con?: unknown; viec?: unkn
       const tu = v.bangChung === "tu_dong";
       ids.push(await taoNv(fam, { ten: v.ten, diem: v.sao, nhom: v.nhom, hinh: v.hinh, bang_chung: v.bangChung, lap_lai: "hang_ngay", toi_da_ngay: 1,
         tu_duyet: tu, giao_cho: tu ? null : con, bo: v.muc }, nguoi, t, true));
-      co.push({ ten: v.ten, giao_cho: tu ? null : con, bang_chung: v.bangChung, id: "", diem: v.sao, hinh: v.hinh, nhom: v.nhom, bo: v.muc });
+      co.push({ ten: v.ten, giao_cho: tu ? null : con, bang_chung: v.bangChung, id: "", diem: v.sao, hinh: v.hinh, nhom: v.nhom, bo: v.muc, con_han: true });
     }
     for (const v of nha) {
       if (co.some((x) => chuanTen(x.ten) === chuanTen(v.ten) && (x.giao_cho === con || x.giao_cho === null))) { boQua++; continue; }

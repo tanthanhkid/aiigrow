@@ -77,6 +77,7 @@ test("#1151 GET nhiem-vu/danh-muc?khac=1 ⇒ mục thứ tư «Khác» = việc 
   await tao({ ten: "Tập đàn 15 phút", nhom: "khac", bo: "khac:Năng khiếu" });            // chọn «Khác»
   await tao({ ten: "Đọc truyện tranh", nhom: "hoc_tap", bo: "hoc" });                     // mục Học ⇒ không vào «Khác»
   await tao({ ten: "Lau bàn học", nhom: "viec_nha", bo: null });                          // nhóm suy ra Giúp Ba Mẹ
+  await tao({ ten: "Đi dã ngoại", nhom: "khac", bo: null, han: new Date(Date.UTC(2020, 0, 1)).toISOString() });   // đã quá hạn ⇒ không vào «Khác»
   const r = await m(tok, `nhiem-vu/danh-muc?con=${b}&khac=1`);
   assert.equal(r.status, 200);
   assert.deepEqual(r.body.muc.map((x: any) => x.ma), ["hoc", "van_dong", "giup_ba_me", "khac"]);
@@ -115,7 +116,8 @@ test("#1151 POST nhiem-vu/danh-muc nv:<id>: việc nhà khác / việc mục H�
   const khac = await nha();
   const idKhac = (await m(khac.tok, "nhiem-vu", { ten: "Tưới cây", diem: 5, nhom: "khac", giao_cho: [khac.a] })).body.ids[0];
   const idHoc = (await m(tok, "nhiem-vu", { ten: "Đọc truyện tranh", diem: 5, nhom: "hoc_tap", bo: "hoc", giao_cho: [a] })).body.ids[0];
-  for (const ma of [`nv:${idKhac}`, `nv:${idHoc}`, "nv:khong-co"]) {
+  const idQuaHan = (await m(tok, "nhiem-vu", { ten: "Đi dã ngoại", diem: 5, nhom: "khac", han: new Date(Date.UTC(2020, 0, 1)).toISOString(), giao_cho: [a] })).body.ids[0];
+  for (const ma of [`nv:${idKhac}`, `nv:${idHoc}`, "nv:khong-co", `nv:${idQuaHan}`]) {
     const r = await m(tok, "nhiem-vu/danh-muc", { con: a, viec: [ma] });
     assert.equal(r.status, 400, ma);
   }
