@@ -227,13 +227,14 @@ export async function phanHoiLoiKhen(con: string, id: string, noi: unknown) {
 const s2 = (v: unknown) => String(v ?? "").trim().slice(0, 60);
 
 /** Cửa hàng cho khay: chỉ các trường khay cần (camelCase), kèm «đủ điểm» / «còn thiếu». */
-export async function cuaHangKhay(con: string, now = new Date()) {
+export async function cuaHangKhay(con: string, now = new Date(), o: { kemHet?: boolean } = {}) {
   // 06/11 (L14): voucher AiiCafe hiện lại (giữ sao chờ Ba Mẹ trao ⇒ mã QR + hạn); thêm dòng phụ, hình, điều kiện, sao đang giữ
-  const r = await cuaHang(con, {}, now);
+  const r = await cuaHang(con, { kemHet: o.kemHet }, now);
   return {
-    soDu: r.soDu, sao: r.soDu, saoGiu: r.saoGiu, so: r.so,
+    soDu: r.soDu, sao: r.soDu, saoGiu: r.saoGiu, so: r.so, tranSao: r.tranSao,
     qua: r.qua.map((x) => ({ id: x.id, ten: x.ten, loai: x.loai, diem: x.diem, sao: x.diem, phut: x.phut ?? null, menhGia: x.menh_gia, chiCuoiTuan: x.chi_cuoi_tuan,
-      du: x.du, conThieu: x.conThieu, choTraoTu: x.choTraoTu, moTa: x.moTa, hinh: x.hinh, toiDaThang: x.toi_da_thang, tonKho: x.ton_kho })),
+      du: x.du, conThieu: x.conThieu, choTraoTu: x.choTraoTu, moTa: x.moTa, hinh: x.hinh, toiDaThang: x.toi_da_thang, tonKho: x.ton_kho, hetHang: x.hetHang,
+      daDoiThang: x.daDoiThang, conLuotThang: x.conLuotThang, doiDuoc: x.doiDuoc, lyDo: x.lyDo, lyDoChu: x.lyDoChu })),   // #1157
   };
 }
 

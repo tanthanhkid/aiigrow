@@ -11,17 +11,19 @@ import { ghiSuKien } from "./nhat-ky.ts";
 import { ghiDiem, khoaCon } from "./vi.ts";
 import * as pt from "./phan-thuong.ts";
 import { anViTatMua, muaQuaBat } from "./mua-qua.ts";
+import { goiY, TRAN_SAO_QUA } from "./goi-y-qua.ts";
 
 type MauQua = { ma: string; ten: string; loai: "qua" | "dac_quyen" | "voucher" | "tiet_kiem"; diem: number; mo_ta?: string; hinh?: string;
   menh_gia?: number; chi_cuoi_tuan?: boolean; ton_kho?: number; toi_da_thang?: number; can_xac_nhan?: boolean };
 
 /** 7 quà Grow chọn sẵn (them-s416tfdj + them-473f52w6). Thứ tự = thứ tự trên màn. */
 export const QUA_MAC_DINH: MauQua[] = [
-  { ma: "bua_toi", ten: "Chọn món bữa tối", loai: "dac_quyen", diem: 50, mo_ta: "Con chọn, Ba Mẹ nấu", hinh: "bua_toi" },
-  { ma: "an_kem", ten: "Đi ăn kem", loai: "dac_quyen", diem: 100, mo_ta: "Ba Mẹ trao", hinh: "kem" },
+  // #1157: quà nhà lấy từ MỘT nguồn (goi-y-qua.ts) — cùng tên / sao ở quà mặc định, thư viện, mẫu Admin, gợi ý của app
+  goiY("bua_toi"),
+  goiY("an_kem"),
   { ma: "aiicafe_20k", ten: "AiiCafe 20k", loai: "voucher", diem: 200, menh_gia: 20_000, ton_kho: 1, mo_ta: "Voucher QR · 60 ngày", hinh: "aiicafe" },
-  { ma: "do_choi_nho", ten: "Đồ chơi nhỏ", loai: "qua", diem: 200, mo_ta: "Ba Mẹ chọn mua", hinh: "do_choi" },
-  { ma: "xem_phim", ten: "Đi xem phim", loai: "dac_quyen", diem: 300, chi_cuoi_tuan: true, mo_ta: "Chỉ cuối tuần", hinh: "phim" },
+  goiY("do_choi_nho"),
+  goiY("xem_phim"),
   { ma: "aiicafe_50k", ten: "AiiCafe 50k", loai: "voucher", diem: 500, menh_gia: 50_000, ton_kho: 1, mo_ta: "Voucher QR · 60 ngày", hinh: "aiicafe" },
   { ma: "lego", ten: "Bộ Lego", loai: "qua", diem: 800, ton_kho: 1, mo_ta: "Còn 1 bộ", hinh: "lego" },
 ];
@@ -44,10 +46,10 @@ const THU_VIEN: (MauQua & { nhom: (typeof NHOM_THU_VIEN)[number]["ma"] })[] = [
   { nhom: "qua_nha", ...QUA_MAC_DINH[0] },
   { nhom: "qua_nha", ...QUA_MAC_DINH[1] },
   { nhom: "qua_nha", ...QUA_MAC_DINH[3], mo_ta: "Ba Mẹ tự mua" },
-  { nhom: "qua_nha", ...QUA_MAC_DINH[4], ten: "Đi xem phim cuối tuần", mo_ta: "Chỉ Thứ 7, Chủ nhật" },
-  { nhom: "qua_nha", ma: "game_cung_ba", ten: "Chơi game cùng Ba", loai: "dac_quyen", diem: 150, mo_ta: "1 giờ · cuối tuần", chi_cuoi_tuan: true, hinh: "game" },
-  { nhom: "qua_nha", ma: "thuc_them_30", ten: "Thức thêm 30 phút", loai: "dac_quyen", diem: 100, mo_ta: "Tối thứ 7", hinh: "dong_ho" },
-  { nhom: "qua_nha", ma: "ngu_nuong", ten: "Ngủ nướng Chủ nhật", loai: "dac_quyen", diem: 80, hinh: "ngu" },
+  { nhom: "qua_nha", ...QUA_MAC_DINH[4], mo_ta: "Chỉ Thứ 7, Chủ nhật" },   // #1157: cùng tên «Đi xem phim» (trước: «Đi xem phim cuối tuần»)
+  { nhom: "qua_nha", ...goiY("game_cung_ba") },
+  { nhom: "qua_nha", ...goiY("thuc_them_30") },
+  { nhom: "qua_nha", ...goiY("ngu_nuong") },
 ];
 /** Mẫu của thư viện 06/11 không còn trên màn 14/11 — vẫn nhận mã (app bản cũ gửi lên), không hiện. */
 const MAU_CU: MauQua[] = [
@@ -74,7 +76,9 @@ function quaRa(x: pt.Qua & { phut?: number | null }, dangGiu = 0) {
   // #502: quà «Ba Mẹ mua» có số lượng (ton_kho ≠ null). `tonKho` = còn cho Con chọn (đã trừ phần đang giữ chỗ); `dangCo` = tồn thật ở nhà = còn + đang giữ
   // (trừ hẳn khi Ba Mẹ trao); `het` = không còn món nào cho Con chọn (Con ẩn, Ba Mẹ thấy «Hết» + «Mua thêm»). Quà nhà: ton_kho null ⇒ không đếm.
   const dem = x.ton_kho !== null && x.ton_kho !== undefined;
-  return { ...x, dem, dangCo: dem ? x.ton_kho! + dangGiu : null, het: dem && x.ton_kho! <= 0, sao: x.diem, moTa: x.mo_ta ?? null, hinh: x.hinh ?? null, menhGia: x.menh_gia, tonKho: x.ton_kho, toiDaThang: x.toi_da_thang,
+  // #1157: lý do Ba Mẹ thấy quà đang mờ với Con — cất (bat=false) / hết hàng
+  const lyDo = x.bat === false ? "ba_me_cat" as const : dem && x.ton_kho! <= 0 ? "het_hang" as const : null;
+  return { ...x, dem, dangCo: dem ? x.ton_kho! + dangGiu : null, het: dem && x.ton_kho! <= 0, lyDo, lyDoChu: lyDo ? pt.chuLyDo(lyDo) : null, sao: x.diem, moTa: x.mo_ta ?? null, hinh: x.hinh ?? null, menhGia: x.menh_gia, tonKho: x.ton_kho, toiDaThang: x.toi_da_thang,
     chiCuoiTuan: x.chi_cuoi_tuan, canXacNhan: x.can_xac_nhan, apCho: x.ap_cho ?? null, mau: x.mau ?? null, dangGiu,
     laVoucher: x.loai === "voucher" };
 }
@@ -101,7 +105,7 @@ export async function dsQua(fam: string, con?: string | null) {
       where c.family_id = $1 and r.trang_thai = 'giu' and r.reward_id is not null group by r.reward_id`, [fam]);
   const n = new Map(giu.map((x) => [x.reward_id, x.n]));
   // #1047: tắt mua quà ⇒ voucher đã lỡ có trong kho không hiện (gỡ khỏi kho; dữ liệu giữ, bật lại là hiện)
-  return { ds: ds.filter((x) => !anViTatMua(x)).map((x) => quaRa(x, n.get(x.id) ?? 0)) };
+  return { tranSao: TRAN_SAO_QUA, ds: ds.filter((x) => !anViTatMua(x)).map((x) => quaRa(x, n.get(x.id) ?? 0)) };
 }
 
 /** Thư viện mẫu theo nhóm (14/11: Ba Mẹ mua · Quà nhà), đánh dấu «Đã có» (cùng mã mẫu, hoặc cùng tên) trong nhà / với Con. */
@@ -116,7 +120,7 @@ export async function thuVien(fam: string, con?: string | null) {
   const dangCoMau = (ma: string) => { const ds = co.filter((x) => x.mau === ma && x.ton_kho !== null); return ds.length ? ds.reduce((t, x) => t + x.ton_kho! + (giuTheo.get(x.id) ?? 0), 0) : null; };
   const tonMau = (ma: string) => { const ds = co.filter((x) => x.mau === ma && x.ton_kho !== null); return ds.length ? ds.reduce((t, x) => t + x.ton_kho!, 0) : null; };
   // #1047: tắt mua quà ⇒ không có nhóm «Ba Mẹ mua»
-  return { nhom: NHOM_THU_VIEN.filter((g) => muaQuaBat() || g.ma !== "ba_me_mua").map((g) => ({ ...g, ds: THU_VIEN.filter((m) => m.nhom === g.ma).map((m) => ({ ma: m.ma, ten: m.ten, moTa: m.mo_ta ?? null,
+  return { tranSao: TRAN_SAO_QUA, nhom: NHOM_THU_VIEN.filter((g) => muaQuaBat() || g.ma !== "ba_me_mua").map((g) => ({ ...g, ds: THU_VIEN.filter((m) => m.nhom === g.ma).map((m) => ({ ma: m.ma, ten: m.ten, moTa: m.mo_ta ?? null,
     hinh: m.hinh ?? null, sao: m.diem, loai: m.loai, menhGia: m.menh_gia ?? null, chiCuoiTuan: !!m.chi_cuoi_tuan, tonKho: m.ton_kho ?? null,
     canXacNhan: !!m.can_xac_nhan, daCo: coMau.has(m.ma) || coTen.has(m.ten.toLowerCase()),
     // #502: chỉ nhóm «Ba Mẹ mua» có số lượng — `dangCo` null = quà nhà (không đếm) hoặc chưa thêm
