@@ -11,10 +11,10 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import { bm, chuanHoaTen, type ChiTietTuanThu, type GiaDinh, type TuanThuMay } from "@/lib/api";
 import { BONG, KHOI } from "@/lib/clay";
 import { diTiepSauGhep, docSau, tomTat } from "@/lib/ghep-may";
-import { tenGoi } from "@/lib/hang-ngay";
+import { laIphone, tenGoi } from "@/lib/hang-ngay";
 import { DauMan, LienKet } from "@/lib/lan-dau";
 import { ThanhBuoc5 } from "@/lib/ui-s3";
-import { AvtCon, conCuaMay, hinhMay, nganTen, SaoNho, tenNen } from "@/lib/may-nhieu-con";
+import { AvtCon, conCuaMay, hinhMay, nganTen, SaoNho } from "@/lib/may-nhieu-con";
 import { laWeb } from "@/lib/ui-bm3";
 import { BaoLoi, Chu, F, Icon3D, IconNet, M, Man, Nut, Rob, useLam, useTai, type TenIcon } from "@/lib/ui";
 
@@ -46,7 +46,7 @@ export default function DaGhep() {
   const chung = (d?.conDs.length ?? 0) >= 2;
   const be = d?.conDs[0] ?? null;
   const tenBe = be ? tenGoi(be.ten) : d?.tl[0]?.ten ? tenGoi(d.tl[0].ten) : "con";
-  const loaiMay = d?.m ? (chung ? "Máy tính" : (d.m.nen === "ios" ? tenNen(d.m.nen, d.m.ten) : LOAI[d.m.nen]) ?? "Máy") : "Máy";
+  const loaiMay = d?.m ? (chung ? "Máy tính" : (laIphone(d.m.nen, d.m.ten) ? "iPhone" : LOAI[d.m.nen]) ?? "Máy") : "Máy";
   // Lần đầu, máy riêng: gợi ý sẵn «Laptop của <bé>» thay tên máy gốc (MAYTINH2…); «Tên gốc» vẫn hiện bên dưới
   const macDinh = sapXep && !chung && d?.m && be ? `${loaiMay} của ${tenBe}` : null;
   const tenMay = tenMoi ?? macDinh ?? d?.m?.ten ?? "";
