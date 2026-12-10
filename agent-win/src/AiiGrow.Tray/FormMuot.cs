@@ -4,8 +4,8 @@ namespace AiiGrow.Tray;
 
 /// <summary>
 /// #1210: cửa sổ cấp cao của khay (app Con, màn khoá, màn chặn, các hộp) hiện và đổi màn KHÔNG chớp.
-///   • WS_EX_COMPOSITED: cả cây control vẽ xong vào bộ đệm ngoài màn rồi Windows mới đưa ra MỘT lượt — đổi mục / dựng lại nội dung không còn cảnh từng thẻ
-///     hiện dần, màn cũ lẫn màn mới, mảng trắng / đen giữa chừng (#1175 đã bật cho màn khoá; vùng cuộn đã không chép điểm ảnh — KhungCuon — nên hợp với cờ này).
+///   • WS_EX_COMPOSITED trong lúc dựng lại / cuộn (<see cref="VeGopTam"/>, KhongNhay, KhungCuon): cả cây control vẽ xong vào bộ đệm ngoài màn rồi Windows mới
+///     đưa ra MỘT lượt — đổi mục / dựng lại nội dung không còn cảnh từng thẻ hiện dần, màn cũ lẫn màn mới, mảng trắng / đen giữa chừng.
 ///   • Lần hiện (Show / hiện lại sau khi ẩn): cửa sổ được che với DWM (DWMWA_CLOAK) trong lúc hiện + vẽ hết mọi control, rồi mới mở che ⇒ khung đầu tiên Con
 ///     thấy là màn đã vẽ đủ, không phải nền trống / ô đen của cửa sổ mới rồi từng mảng.
 /// </summary>
@@ -22,16 +22,42 @@ internal class FormMuot : Form
     /// cùng một lúc: không còn khung lớp mờ đã hiện mà hộp chưa có.</summary>
     private static List<FormMuot>? _choMoChe;
 
-    /// <summary>Cờ WS_EX_COMPOSITED (mặc định bật). Cửa sổ lớp (Opacity) một màu như ManPhu không cần.</summary>
-    protected virtual bool VeGop => true;
+    /// <summary>Luôn bật WS_EX_COMPOSITED (màn khoá — #1175). Cửa sổ khác chỉ bật cờ trong lúc dựng lại / cuộn (<see cref="VeGopTam"/>): để thường trực thì
+    /// ô nhập chữ (Tin nhắn: «Con tự nhắn Ba Mẹ…») làm cả cửa sổ vẽ lại liên tục (CI: ~1900 lần vẽ control trong 2 giây, máy yếu treo hàng phút).</summary>
+    protected virtual bool VeGopLuonLuon => false;
 
     protected override CreateParams CreateParams
     {
         get
         {
             var cp = base.CreateParams;
-            if (VeGop) cp.ExStyle |= WsExComposited;
+            if (VeGopLuonLuon) cp.ExStyle |= WsExComposited;
             return cp;
+        }
+    }
+
+    private const int GwlExStyle = -20;
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern IntPtr GetWindowLongPtr(IntPtr h, int i);
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern IntPtr SetWindowLongPtr(IntPtr h, int i, IntPtr v);
+
+    /// <summary>Bật WS_EX_COMPOSITED cho cửa sổ chứa <paramref name="c"/> trong lúc vẽ lại một lượt (dựng lại nội dung, cuộn) — cả cây control vẽ vào bộ đệm
+    /// ngoài màn rồi đưa ra MỘT lần, Con không thấy từng thẻ hiện dần / màn cũ lẫn màn mới. Dispose ⇒ tắt cờ (cửa sổ không có cờ thường trực).</summary>
+    public static IDisposable? VeGopTam(Control c)
+    {
+        if (c.FindForm() is not FormMuot f || f.VeGopLuonLuon || !f.IsHandleCreated || f.IsDisposed) return null;
+        var cu = (long)GetWindowLongPtr(f.Handle, GwlExStyle);
+        if ((cu & WsExComposited) != 0) return null;
+        SetWindowLongPtr(f.Handle, GwlExStyle, (IntPtr)(cu | WsExComposited));
+        return new TatVeGop(f);
+    }
+
+    private sealed class TatVeGop(FormMuot f) : IDisposable
+    {
+        public void Dispose()
+        {
+            if (!f.IsHandleCreated || f.IsDisposed) return;
+            var cu = (long)GetWindowLongPtr(f.Handle, GwlExStyle);
+            SetWindowLongPtr(f.Handle, GwlExStyle, (IntPtr)(cu & ~(long)WsExComposited));
         }
     }
 

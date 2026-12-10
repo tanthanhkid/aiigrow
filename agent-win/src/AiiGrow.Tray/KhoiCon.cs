@@ -255,7 +255,4 @@ internal sealed class ManPhu : FormMuot   // #1210: hiện cùng lúc với hộ
     }
 
     protected override bool ShowWithoutActivation => true;
-
-    /// <summary>Cửa sổ lớp một màu, không có control con — không cần vẽ gộp.</summary>
-    protected override bool VeGop => false;
 }

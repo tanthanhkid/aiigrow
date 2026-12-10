@@ -118,6 +118,8 @@ internal static partial class ChupMain
             // 5) màn khoá hiện (Ba Mẹ khoá máy) — cả màn
             app.Hide();
             Bom(6);
+            byte[] nenSauApp;   // phần nền sau cửa sổ app (app đã ẩn) — khung «lộ nền» giữa lúc màn khoá đóng và app hiện là trạng thái sạch, không vẽ dở
+            using (var q = new MayQuay(vungApp)) nenSauApp = q.Chup();
             var sKhoa = TrangThai(s => { s.Locked = true; s.LockReason = LockReasons.Khoa; s.KhoaLuc = DateTimeOffset.Now.AddMinutes(-3); });
             kq.Add(DoChuyen("hien-man-khoa", yeu, man, () => khoa = LockForm.Hien(sKhoa), choMs: 2500));   // gồm hiệu ứng ổ khoá «đóng sập» 380 ms
             if (yeu == false) Log($"  màn khoá đang hiện: UI.DangBanToanManHinh() = {UI.DangBanToanManHinh()} (tiền cảnh là màn khoá)");
@@ -125,7 +127,7 @@ internal static partial class ChupMain
 
             // 6) mở khoá ⇒ màn khoá đóng, app mở mục Nhiệm vụ (khay: HandleLock)
             var k = khoa!;
-            kq.Add(DoChuyen("mo-khoa", yeu, vungApp, () => ChuyenMan.KhoaSangApp(k, () => true, () => app.ShowFront(MucApp.NhiemVu, noiLen: true))));
+            kq.Add(DoChuyen("mo-khoa", yeu, vungApp, () => ChuyenMan.KhoaSangApp(k, () => true, () => app.ShowFront(MucApp.NhiemVu, noiLen: true)), sachThem: nenSauApp));
             khoa = null;
             Log($"  sau mở khoá: UI.DangBanToanManHinh() = {UI.DangBanToanManHinh()}");
 
@@ -156,7 +158,8 @@ internal static partial class ChupMain
 
     /// <summary>Đo một lần chuyển: chụp ảnh trước, bật máy quay, chạy <paramref name="lam"/> trên luồng UI, bơm thông điệp <paramref name="choMs"/> ms, tắt máy quay,
     /// chụp ảnh sau; khung khác cả trước lẫn sau = dở dang.</summary>
-    private static KqChuyen DoChuyen(string ten, bool yeu, Rectangle vung, Action lam, int choMs = 1500)
+    /// <param name="sachThem">Ảnh sạch thứ ba (vd nền lộ ra giữa lúc màn khoá đóng và app hiện) — khung giống ảnh này không tính là dở, ghi riêng số khung.</param>
+    private static KqChuyen DoChuyen(string ten, bool yeu, Rectangle vung, Action lam, int choMs = 1500, byte[]? sachThem = null)
     {
         Bom(4);
         using var quay = new MayQuay(vung);
@@ -173,7 +176,7 @@ internal static partial class ChupMain
         Bom(4);
         var sau = quay.Chup();
         var lechTS = MayQuay.Lech(truoc, sau);
-        int doDang = 0, cuoiKhongPhaiSau = -1;
+        int doDang = 0, cuoiKhongPhaiSau = -1, khungNen = 0;
         var khung = quay.Khung;
         for (int i = 0; i < khung.Count; i++)
         {
@@ -182,6 +185,7 @@ internal static partial class ChupMain
             var laTruoc = MayQuay.Lech(px, truoc) <= NguongKhung;
             if (!laSau) cuoiKhongPhaiSau = i;
             if (laSau || laTruoc) continue;
+            if (sachThem != null && MayQuay.Lech(px, sachThem) <= NguongKhung) { khungNen++; continue; }
             doDang++;
             if (_anhDo < 16)
             {
@@ -198,6 +202,7 @@ internal static partial class ChupMain
         if (lechTS <= NguongKhung) Log($"  CẢNH BÁO {ten}: ảnh trước và sau gần như nhau ({lechTS:P2}) — lần chuyển không đổi gì trên màn?");
         if (khung.Count < 5) Log($"  CẢNH BÁO {ten}: chỉ chụp được {khung.Count} khung");
         var k = new KqChuyen(ten, yeu, khung.Count, doDang, msLenh, msXong, veNen, dungNen, lechTS);
+        if (sachThem != null) Log($"  {(yeu ? "yếu" : "thường")} {ten}: {khungNen} khung lộ nền (sạch) giữa màn cũ và màn mới");
         Log($"  {(yeu ? "yếu" : "thường")} {ten}: {khung.Count} khung · {doDang} dở · lệnh {msLenh:0} ms · hoàn chỉnh {msXong:0} ms · vẽ Clay {veNen} · nền dựng {dungNen}");
         return k;
     }
@@ -251,7 +256,7 @@ internal static partial class ChupMain
                     catch { }
                     Thread.Sleep(1);
                 }
-            }) { IsBackground = true, Priority = ThreadPriority.Highest };
+            }) { IsBackground = true, Priority = ThreadPriority.AboveNormal };
             _t.Start();
         }
 
@@ -278,7 +283,7 @@ internal static partial class ChupMain
         public void Dispose() { Dung(); _bmp.Dispose(); }
     }
 
-    /// <summary>Giả lập máy yếu: cả tiến trình chỉ chạy trên 1 lõi, 2 luồng quay vòng tranh CPU với luồng UI (UI còn ~1/3 lõi).</summary>
+    /// <summary>Giả lập máy yếu: cả tiến trình chỉ chạy trên 1 lõi, 2 luồng quay vòng tranh CPU với luồng UI.</summary>
     private sealed class MayYeu : IDisposable
     {
         private static MayYeu? _dang;
@@ -293,7 +298,15 @@ internal static partial class ChupMain
             p.ProcessorAffinity = (IntPtr)1;
             _t = Enumerable.Range(0, 2).Select(_ => new Thread(() =>
             {
-                while (!_dung) { if (_nghi) Thread.Sleep(5); else Thread.SpinWait(200); }
+                // quay 8 ms rồi nhường 4 ms: UI còn ~1/3 lõi nhưng không bị bỏ đói (quay liền ⇒ đảo ưu tiên, một lần chuyển kéo hàng chục phút trên CI)
+                var sw = new Stopwatch();
+                while (!_dung)
+                {
+                    if (_nghi) { Thread.Sleep(5); continue; }
+                    sw.Restart();
+                    while (sw.ElapsedMilliseconds < 8) Thread.SpinWait(100);
+                    Thread.Sleep(4);
+                }
             }) { IsBackground = true, Priority = ThreadPriority.Normal }).ToArray();
             foreach (var t in _t) t.Start();
             _dang = this;

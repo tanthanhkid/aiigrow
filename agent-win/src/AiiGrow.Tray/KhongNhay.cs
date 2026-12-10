@@ -50,7 +50,8 @@ internal static class KhongNhay
             // #1210: chỉ khi có anh em đè lên thật (màn khoá: đồng hồ, chip) — vùng nội dung app Con thì chỉ vẽ lại chính vùng đó, không vẽ lại cả thanh bên
             // (cửa sổ WS_EX_COMPOSITED — FormMuot — đưa ra màn một lượt).
             var ve = CoAnhEmDe(c) && c.Parent is { IsHandleCreated: true, IsDisposed: false } cha ? cha : c;
-            RedrawWindow(ve.Handle, IntPtr.Zero, IntPtr.Zero, RdwErase | RdwFrame | RdwInvalidate | RdwAllChildren | RdwUpdateNow);
+            using (FormMuot.VeGopTam(c))   // #1210: lượt vẽ lại đưa ra màn một lần
+                RedrawWindow(ve.Handle, IntPtr.Zero, IntPtr.Zero, RdwErase | RdwFrame | RdwInvalidate | RdwAllChildren | RdwUpdateNow);
         }
     }
 }
@@ -58,14 +59,13 @@ internal static class KhongNhay
 /// <summary>#1210: chuyển giữa các màn cấp cao (màn khoá → app) — một chỗ cho khay và bộ đo chớp (chup-man kiem-chop-1210).</summary>
 internal static class ChuyenMan
 {
-    /// <summary>Mở khoá: <paramref name="nenMo"/> đúng ⇒ <paramref name="moApp"/>, rồi mới đóng màn khoá.</summary>
-    /// <remarks>#1210: trước đây đóng màn khoá RỒI mới mở app ⇒ Con thấy màn khoá biến mất, nền / app cũ lộ ra, rồi app vẽ dần từng mảng (CI máy yếu:
-    /// 6–40 khung dở). Giờ app hiện (đã vẽ đủ — FormMuot) ngay dưới màn khoá trước, đóng màn khoá là lộ thẳng app. Xét <paramref name="nenMo"/> lúc màn khoá
-    /// còn hiện vẫn đúng: màn khoá của khay không bị Windows coi là app toàn màn hình (SHQueryUserNotificationState — chup-man kiem-chop-1210 ghi lại).</remarks>
+    /// <summary>Mở khoá: đóng màn khoá; <paramref name="nenMo"/> (xét SAU khi màn khoá đã đóng — tiền cảnh khi đó mới là app bé đang dùng) đúng ⇒ <paramref name="moApp"/>.</summary>
+    /// <remarks>#1210: KHÔNG mở app trước rồi mới đóng màn khoá — CI (chup-man kiem-chop-1210) ở 150 %: lúc màn khoá còn hiện UI.DangBanToanManHinh() = true
+    /// ⇒ xét trước sẽ sai #1016. App mở lên đã vẽ đủ trong lúc che (FormMuot) nên Con thấy màn khoá → nền → app đủ, không có khung vẽ dở.</remarks>
     public static void KhoaSangApp(LockForm khoa, Func<bool> nenMo, Action moApp)
     {
-        if (nenMo()) moApp();
         khoa.CloseForReal();
         khoa.Dispose();
+        if (nenMo()) moApp();
     }
 }

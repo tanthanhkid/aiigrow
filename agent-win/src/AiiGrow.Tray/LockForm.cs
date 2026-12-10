@@ -107,7 +107,8 @@ internal sealed partial class LockForm : FormMuot, IVeNenRieng   // nền gradie
         _khoi.Location = new Point(Math.Max(0, (_center.Width - _khoi.Width) / 2), y);
     }
 
-    // #1175: WS_EX_COMPOSITED — cả cây control (thẻ PIN ~25 nút / chấm / chữ) vẽ xong ngoài màn rồi mới hiện MỘT lượt; #1210: cờ chuyển lên FormMuot (mọi cửa sổ của khay).
+    /// <summary>#1175: WS_EX_COMPOSITED thường trực — cả cây control (thẻ PIN ~25 nút / chấm / chữ) vẽ xong ngoài màn rồi mới hiện MỘT lượt (FormMuot).</summary>
+    protected override bool VeGopLuonLuon => true;
 
     /// <summary>Nền tối ngọc sâu: gradient dọc + quầng sáng mềm sau thẻ (thiết kế: radial rgba(95,201,178,.275) ở 960,459).</summary>
     protected override void OnPaintBackground(PaintEventArgs e) => VeNenRieng(e.Graphics, true);
