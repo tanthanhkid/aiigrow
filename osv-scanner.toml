@@ -28,3 +28,26 @@ reason = "extract-zip (tools/brainstorm-ui): công cụ chạy local, chưa có 
 [[IgnoredVulns]]
 id = "GHSA-jmr9-qjv8-65gv"
 reason = "extract-zip (tools/brainstorm-ui): công cụ chạy local, chưa có bản vá"
+
+# 10/12/2026 (#1195) — chỉ có bản vá ở bản major, chưa nâng được mà không đổi gói cha.
+# Mục bỏ qua áp cho MỌI lockfile, nên có hạn 3 tháng: tới hạn osv đỏ lại để rà xem gói cha đã cho nâng chưa
+# và css-what/minimatch major có lọt vào server/tools chưa
+[[IgnoredVulns]]
+ignoreUntil = 2027-03-10
+id = "GHSA-c859-jr93-m5j4"
+reason = "minimatch 10.2.6 (mobile): minimatch.escape(), chỉ qua công cụ build (expo fingerprint, typescript-eslint); bản vá 11.0.8 là major, @expo/fingerprint khoá ^10"
+
+[[IgnoredVulns]]
+ignoreUntil = 2027-03-10
+id = "GHSA-2xp8-p559-r942"
+reason = "css-what 6.2.2 (mobile, qua react-native-svg → css-select 5): css-select chỉ chạy trong SvgCss/SvgCssUri mà app không dùng (SvgXml chỉ nhận SVG tự sinh/đóng gói); bản vá 8.1.0 là major, css-select 5 khoá ^6"
+
+[[IgnoredVulns]]
+ignoreUntil = 2027-03-10
+id = "GHSA-4x64-245j-54h4"
+reason = "css-what 6.2.2 (mobile, qua react-native-svg → css-select 5): như trên"
+
+[[IgnoredVulns]]
+ignoreUntil = 2027-03-10
+id = "GHSA-9j36-46c5-8qff"
+reason = "css-what 6.2.2 (mobile, qua react-native-svg → css-select 5): như trên"
