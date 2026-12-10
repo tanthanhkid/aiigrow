@@ -3,7 +3,7 @@
 // thanh tìm giả (bấm sang màn tìm), dòng đếm «Đã chọn N …», bong bóng Grow đầu màn. Token Clay (mau.ts, clay.ts), không chép CSS thô.
 import type { ReactNode } from "react";
 import { Image } from "expo-image";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { BONG, KHOI } from "./clay";
 import { ICON_3D } from "./icon-3d";
 import { MAU_NHOM, TEN_NHOM, type Nhom } from "./app-web";
@@ -13,16 +13,18 @@ import { Chu, F, Icon, IconNet, M, Rob, type LinhVat, type TenIcon } from "./ui"
 export const MAU_MUC = { ngoc: { nen: M.chinhSoft, chu: M.chinhInk }, lam: { nen: M.lamSoft, chu: M.lam }, cam: { nen: M.canhSoft, chu: M.canh } } as const;
 export type MauMuc = keyof typeof MAU_MUC;
 
-/** Tab mục (Học · Vận động · Giúp Ba Mẹ): viên trắng, viên đang chọn ngọc đậm. */
-export function TabMuc<T extends string>({ ds, dang, doi }: { ds: { ma: T; chu: string; ic?: TenIcon }[]; dang: T; doi: (m: T) => void }) {
+/** Tab mục (Học · Vận động · Giúp Ba Mẹ): viên trắng, viên đang chọn ngọc đậm.
+ *  `cuon` (#1151 Giao việc 4 mục Học · Vận động · Giúp Ba Mẹ · Khác, bàn them-1jii7k19 bản 10/12): viên rộng theo chữ, hàng cuộn ngang —
+ *  màn hẹp (320) không cắt «Giúp Ba Mẹ» thành «Giúp B…». */
+export function TabMuc<T extends string>({ ds, dang, doi, cuon }: { ds: { ma: T; chu: string; ic?: TenIcon }[]; dang: T; doi: (m: T) => void; cuon?: boolean }) {
   // bàn bm1-ob-mau (19/11): 4 tab icon nét + chữ; tab đang chọn là viên trắng nổi, chữ đậm navy
-  return (
-    <View style={{ flexDirection: "row", gap: 6 }} accessibilityRole="tablist">
+  const hang = (
+    <View style={{ flexDirection: "row", gap: 6, paddingVertical: cuon ? 4 : 0 }} accessibilityRole="tablist">
       {ds.map((x) => {
         const on = x.ma === dang;
         return (
           <Pressable key={x.ma} onPress={() => doi(x.ma)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={x.chu}
-            style={{ flex: 1, minHeight: 44, borderRadius: 22, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingHorizontal: 4,
+            style={{ ...(cuon ? { paddingHorizontal: 14 } : { flex: 1, paddingHorizontal: 4 }), minHeight: 44, borderRadius: 22, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4,
               backgroundColor: on ? M.chinh : M.ranh, boxShadow: on ? BONG.ngoc : BONG.nho }}>
             {x.ic ? <IconNet ten={x.ic} co={14} mau={on ? M.diem : M.chu2} /> : null}
             <Text numberOfLines={1} style={{ fontFamily: F.rat, fontSize: 12.5, color: on ? M.diem : M.chu2 }}>{x.chu}</Text>
@@ -31,6 +33,8 @@ export function TabMuc<T extends string>({ ds, dang, doi }: { ds: { ma: T; chu: 
       })}
     </View>
   );
+  // đệm dọc 4 + lề âm: bóng viên không bị ScrollView cắt
+  return cuon ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: -4, flexGrow: 0 }}>{hang}</ScrollView> : hang;
 }
 
 export function DauNhom({ chu, dem, het, bam, mau = "ngoc", con, ic }: { chu: string; /** icon nét đứng trước tên nhóm */ ic?: TenIcon; dem?: string; het?: boolean; bam?: () => void; mau?: MauMuc; con?: boolean }) {

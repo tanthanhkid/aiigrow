@@ -48,8 +48,8 @@ export async function xuLyMSao(bm: { id: string; family_id: string; vai: string 
   // Kho việc «Một ngày của <Con>» (thiết kế chốt 14/11): Học · Vận động · Giúp Ba Mẹ 100 việc
   if (d === "nhiem-vu/kho" && get) return json(dsKho());
   if (d === "nhiem-vu/kho" && post) return json(await giaoKho(fam, { con: b.con, chon: b.chon }, bm.id));
-  // «Giao việc» 14/11: danh mục Học · Vận động · Giúp Ba Mẹ (danh-muc-viec.ts)
-  if (d === "nhiem-vu/danh-muc" && get) return json(await xemDanhMuc(fam, new URL(req.url).searchParams.get("con")));
+  // «Giao việc» 14/11: danh mục Học · Vận động · Giúp Ba Mẹ (+ «Khác» khi ?khac=1, #1151 — danh-muc-viec.ts)
+  if (d === "nhiem-vu/danh-muc" && get) { const sp = new URL(req.url).searchParams; return json(await xemDanhMuc(fam, sp.get("con"), sp.get("khac") === "1")); }
   // «Lưu việc» ở Sửa việc: sửa + «Áp cho» trong một giao dịch (nhiem-vu.ts › luuNv)
   if (p[0] === "nhiem-vu" && p[1] && p[2] === "luu" && p.length === 3 && post) return json(await nv.luuNv(fam, p[1], { sua: b.sua, apCho: b.apCho }, bm.id));
   if (d === "nhiem-vu/danh-muc" && post) return json(await themTuDanhMuc(fam, { con: b.con, viec: b.viec }, bm.id));

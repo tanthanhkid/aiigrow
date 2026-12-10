@@ -384,7 +384,10 @@ coBan["GET nhiem-vu/danh-muc"] = { muc: [
     viecDm("hoc_5", "Học 1 bài với AiiRob", 20, "tu_dong", "rob"), viecDm("hoc_2", "Làm xong bài tập về nhà trước giờ chơi", 10, "anh", "sach", true)] }] },
   { ma: "van_dong", ten: "Vận động", soViec: 2, chuDe: [{ ma: "the_duc", ten: "Thể dục", viec: [viecDm("vd_1", "Nhảy dây 100 cái", 10, "xong", "chay"), viecDm("vd_2", "Tập thể dục 30 phút", 10, "anh", "chay")] }] },
   { ma: "giup_ba_me", ten: "Giúp Ba Mẹ", soViec: 3, chuDe: [{ ma: "bep", ten: "Bếp núc", viec: [viecDm("giup_1_3", "Nấu cơm bằng nồi cơm điện (đong gạo, vo gạo, bấm nút)", 15, "anh", "bat"),
-    viecDm("giup_1_4", "Rửa bát", 10, "anh", "bat")] }, { ma: "nha", ten: "Nhà cửa", viec: [viecDm("giup_2_1", "Dọn phòng", 10, "anh", "choi")] }] }] };
+    viecDm("giup_1_4", "Rửa bát", 10, "anh", "bat")] }, { ma: "nha", ten: "Nhà cửa", viec: [viecDm("giup_2_1", "Dọn phòng", 10, "anh", "choi")] }] },
+  // #1151: mục thứ tư «Khác» (?khac=1) = việc Ba Mẹ tự thêm ngoài 3 mục, mã nv:<id việc>
+  { ma: "khac", ten: "Khác", soViec: 2, chuDe: [{ ma: "khac", ten: "Khác", viec: [viecDm("nv:t-k1", "Tưới cây ngoài ban công", 12, "anh", "cay"),
+    viecDm("nv:t-k2", "Tập đàn 15 phút", 15, "ghi_am", "sach", true)] }] }] };
 coBan["POST nhiem-vu/danh-muc"] = (b) => ({ taoMoi: b?.viec?.length ?? 0, ids: (b?.viec ?? []).map((_, i) => `t-dm${i}`), boQua: 0 });
 const mauQua = (ma, ten, sao, loai, menhGia = null, o = {}) => ({ ma, ten, moTa: null, hinh: null, sao, loai, menhGia, chiCuoiTuan: false, tonKho: null, canXacNhan: true, daCo: false, ...o });
 coBan["GET qua/thu-vien"] = { nhom: [
@@ -1988,6 +1991,27 @@ await kichBan("Hôm nay: thẻ số sao (145 sao, không nợ) + một nút «Kh
   xet(await doi("đang ở chế độ"), "app mới ⇒ mở tab Chặn để xếp (Trang chủ 14/11 không chặn một chạm nữa — N8)");
 });
 
+await kichBan("#1151 Giao việc chia 4 mục Học / Vận động / Giúp Ba Mẹ / Khác: mục Khác hiện việc Ba Mẹ tự thêm, chọn ＋ gửi đúng mã; Khác trống nói rõ", async () => {
+  nhatKy.length = 0;
+  await di("/giao-nv?con=c2");
+  xet(await choGoi((x) => x.d === "nhiem-vu/danh-muc" && x.m === "GET" && x.q === "?con=c2&khac=1"), "Giao việc xin cả mục «Khác» (?khac=1)");
+  for (const tab of ["📚 Học", "🏃 Vận động", "🏠 Giúp Ba Mẹ", "🧩 Khác"]) xet(await doi(tab), `có tab «${tab}»`);
+  await bam("🧩 Khác");
+  xet(await doi("Tưới cây ngoài ban công"), "mục Khác: việc Ba Mẹ tự thêm");
+  xet(await doi(`${BILL} đang làm việc này`), "mục Khác: việc con đã có ⇒ «Đã có»");
+  await bamChon(nhanNut("Tưới cây ngoài ban công, 12 sao"));
+  nhatKy.length = 0;
+  await bam(`Thêm 1 việc vào ngày của ${BILL}`);
+  xet(await choGoi((x) => x.d === "nhiem-vu/danh-muc" && x.m === "POST" && x.body?.con === "c2" && x.body?.viec?.[0] === "nv:t-k1" && x.body.viec.length === 1),
+    "chọn việc mục Khác ⇒ gửi mã nv:<id> cho đúng Con");
+  // Khác trống ⇒ dòng giải thích, không danh sách rỗng
+  kb["GET nhiem-vu/danh-muc"] = { muc: [...coBan["GET nhiem-vu/danh-muc"].muc.slice(0, 3), { ma: "khac", ten: "Khác", soViec: 0, chuDe: [{ ma: "khac", ten: "Khác", viec: [] }] }] };
+  await di("/giao-nv?con=c1");
+  await doi("🧩 Khác");
+  await bam("🧩 Khác");
+  xet(await doi("Chưa có việc nào ở mục Khác"), "mục Khác trống: nói mục này chứa gì");
+});
+
 await kichBan("Giao việc từ danh mục (thiết kế 14/11): đúng Con đang chọn ⇒ chọn việc ⇒ «Thêm N việc vào ngày của <Con>»; Ba Mẹ tự thêm: tên ngắn bị chặn", async () => {
   await di("/giao-nv?con=c2");
   xet(await doi("Đọc sách 20 phút"), "mở danh mục việc (mục Học)");
@@ -3328,7 +3352,7 @@ await kichBan("#964 Kiểm ô nhập: web IP không gợi ý, quà trùng tên, 
 
 await kichBan("#1001 Web Ba Mẹ: «＋ Thêm việc» mở Giao việc đúng bé chọn ở Việc & quà; Thêm con nói rõ vì sao chưa Lưu được; «Tự đặt quà nhà» ở đầu Thêm quà", async () => {
   // 1. Hôm nay chọn Bill rồi mở Giao việc cho Bill; sang tab Việc & quà chọn bé khác ⇒ «+ Việc» mở Giao việc cho ĐÚNG bé đó (không lấy bé của Hôm nay)
-  const choDanhMuc = (con) => choGoi((x) => x.d === "nhiem-vu/danh-muc" && x.m === "GET" && x.q === `?con=${con}`);
+  const choDanhMuc = (con) => choGoi((x) => x.d === "nhiem-vu/danh-muc" && x.m === "GET" && x.q === `?con=${con}&khac=1`);
   await di("/hom-nay");
   await doi(HOM_NAY_TAI);
   await bamChon(`[role="tab"][aria-label^="${BILL}"]`);
@@ -3345,7 +3369,7 @@ await kichBan("#1001 Web Ba Mẹ: «＋ Thêm việc» mở Giao việc đúng b
     await sleep(400);
     nhatKy.length = 0;
     await bamChon('[aria-label="Thêm việc"]');
-    xet(await choDanhMuc(con) && !nhatKy.some((x) => x.d === "nhiem-vu/danh-muc" && x.m === "GET" && x.q !== `?con=${con}`), `Việc & quà chọn ${ten} › «＋ Thêm việc» ⇒ Giao việc cho ${ten}`);
+    xet(await choDanhMuc(con) && !nhatKy.some((x) => x.d === "nhiem-vu/danh-muc" && x.m === "GET" && x.q !== `?con=${con}&khac=1`), `Việc & quà chọn ${ten} › «＋ Thêm việc» ⇒ Giao việc cho ${ten}`);
     xet(await doi(`Một ngày của ${ten}`), `màn Giao việc ghi «Một ngày của ${ten}»`);
     await bamChon('[aria-label="Quay lại"]');
     await doi("Việc mỗi ngày");
