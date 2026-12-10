@@ -58,22 +58,25 @@ test("Ba Mẹ xoá ảnh lượt đã duyệt: hết bằng chứng, lượt cò
   assert.ok((await one(`select 1 from events where loai = 'xoa_anh_bang_chung' and chi_tiet->>'sub' = $1`, [s])), "ghi nhật ký");
   r = await m(tokBm, `luot/${s}/xoa-anh`, {});
   assert.deepEqual([r.status, r.body.soTep], [200, 0], "gọi lại vô hại");
+  r = await m(tokBm, `luot/${s}/hoan-tac`, {});
+  assert.deepEqual([r.status, r.body.error], [409, "anh_da_xoa"], "đã xoá ảnh thì không hoàn tác duyệt (còn trong 30 giây)");
 });
 
-test("cron qua-han xoá ảnh lượt đã xử lý quá 60 ngày kể từ lúc duyệt; lượt chờ duyệt và lượt chưa tới hạn giữ nguyên", async () => {
+test("cron qua-han xoá ảnh lượt đã kết thúc quá 60 ngày kể từ lúc duyệt; lượt chờ duyệt / nhờ làm lại / chưa tới hạn giữ nguyên", async () => {
   const { fam, bm, nop, tokBm } = await nha();
   assert.equal(nv.HAN_GIU_ANH_NGAY, 60);
-  const cu = await nop(), moi = await nop(), tuChoi = await nop(), cho = await nop();
+  const cu = await nop(), moi = await nop(), tuChoi = await nop(), cho = await nop(), lamLai = await nop();
   await nv.duyet(fam, cu, bm); await nv.duyet(fam, moi, bm);
   await nv.tuChoi(fam, tuChoi, bm, "Ảnh mờ");
-  await q(`update submissions set duyet_luc = '2026-01-01T03:00:00Z' where id = any($1::text[])`, [[cu, tuChoi]]);
+  await nv.nhoLamLai(fam, lamLai, bm);
+  await q(`update submissions set duyet_luc = '2026-01-01T03:00:00Z' where id = any($1::text[])`, [[cu, tuChoi, lamLai]]);
   await q(`update submissions set duyet_luc = '2026-02-01T03:00:00Z' where id = $1`, [moi]);
   await q(`update submissions set nop_luc = '2026-01-01T03:00:00Z' where id = $1`, [cho]);
 
   assert.equal(await nv.xoaAnhQuaHan(new Date("2026-03-01T03:00:00Z")), 0, "59 ngày: chưa xoá");
   const r = await nv.quetQuaHan(new Date("2026-03-02T03:00:01Z"));
   assert.equal(r.anhXoa, 2, "lượt duyệt + lượt từ chối quá 60 ngày");
-  for (const [id, con] of [[cu, 0], [tuChoi, 0], [moi, 2], [cho, 2]] as const)
+  for (const [id, con] of [[cu, 0], [tuChoi, 0], [moi, 2], [cho, 2], [lamLai, 2]] as const)
     assert.equal((await m(tokBm, `luot/${id}/bang-chung`)).body.ds.length, con, id);
   const ct = (await m(tokBm, `luot/${cu}`)).body;
   assert.deepEqual([ct.ten, ct.diem, new Date(ct.anh_xoa_luc).toISOString()], ["Dọn phòng", 10, "2026-03-02T03:00:01.000Z"]);

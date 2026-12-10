@@ -484,14 +484,14 @@ export async function xoaAnhLuot(fam: string, subId: string, nguoi: string, now 
   });
 }
 
-/** #1164: cron qua-han — xoá ảnh / ghi âm của lượt đã xử lý (duyệt, từ chối, hết hạn…) quá HAN_GIU_ANH_NGAY ngày kể từ `duyet_luc`.
- *  Lượt chờ duyệt / đang làm không đụng tới. Mỗi lượt quét tối đa 500 lượt nộp (lượt sau làm tiếp). → số lượt đã xoá ảnh. */
+/** #1164: cron qua-han — xoá ảnh / ghi âm của lượt đã KẾT THÚC (duyệt, từ chối, hết hạn) quá HAN_GIU_ANH_NGAY ngày kể từ `duyet_luc`.
+ *  Lượt còn mở (chờ duyệt, đang làm, nhờ làm lại / bổ sung — Con còn nộp tiếp vào chính lượt đó) không đụng tới. Mỗi lượt quét tối đa 500 lượt nộp (lượt sau làm tiếp). → số lượt đã xoá ảnh. */
 export async function xoaAnhQuaHan(now = new Date()) {
   const moc = new Date(now.getTime() - HAN_GIU_ANH_NGAY * 86400_000);
   return tx(async (t) => {
     const ds = await t<{ id: string }>(
       `update submissions set anh_xoa_luc = $2 where id in (
-         select s.id from submissions s where s.anh_xoa_luc is null and s.duyet_luc < $1 and s.trang_thai not in ('cho_duyet', 'dang_lam')
+         select s.id from submissions s where s.anh_xoa_luc is null and s.duyet_luc < $1 and s.trang_thai in ('duoc_duyet', 'tu_choi', 'het_han')
            and exists (select 1 from evidence e where e.submission_id = s.id and octet_length(e.du_lieu) > 0)
          order by s.duyet_luc limit 500)
        returning id`, [moc, now]);
@@ -591,12 +591,15 @@ const HOAN_TAC_GIAY = 30;
 export async function hoanTacDuyet(fam: string, subId: string, nguoi: string) {
   const r = await tx(async (t) => {
     await khoaConCuaLuot(t, fam, subId);
-    const s = (await t<{ id: string; child_id: string; trang_thai: string; diem: number; duyet_luc: Date; nguoi_duyet: string | null; loi_khen: string | null; ten: string }>(
-      `select s.id, s.child_id, s.trang_thai, s.diem, s.duyet_luc, s.nguoi_duyet, s.loi_khen, t.ten from submissions s join tasks t on t.id = s.task_id
+    const s = (await t<{ id: string; child_id: string; trang_thai: string; diem: number; duyet_luc: Date; nguoi_duyet: string | null; loi_khen: string | null; ten: string;
+      anh_xoa_luc: Date | null }>(
+      `select s.id, s.child_id, s.trang_thai, s.diem, s.duyet_luc, s.nguoi_duyet, s.loi_khen, t.ten, s.anh_xoa_luc from submissions s join tasks t on t.id = s.task_id
        where s.id = $1 and t.family_id = $2 for update of s`, [subId, fam]))[0];
     if (!s) throw new LoiNghiepVu("khong_thay", "Không thấy nhiệm vụ này", 404);
     if (s.trang_thai !== "duoc_duyet" || s.nguoi_duyet !== nguoi || Date.now() - new Date(s.duyet_luc).getTime() > HOAN_TAC_GIAY * 1000)
       throw new LoiNghiepVu("het_hoan_tac", "Đã quá thời gian hoàn tác", 409);
+    // #1164: ảnh đã xoá ⇒ không đưa lượt về «chờ duyệt» (Ba Mẹ sẽ phải duyệt lại mà không còn bằng chứng)
+    if (s.anh_xoa_luc) throw new LoiNghiepVu("anh_da_xoa", "Ảnh bằng chứng đã xoá nên không hoàn tác được", 409);
     await ghiDiem(t, s.child_id, -s.diem, "hoan", `Hoàn tác duyệt ${s.ten}`, { ref: s.id, nguoi });
     await t(`update submissions set trang_thai = 'cho_duyet', diem = null, nguoi_duyet = null, duyet_luc = null, loi_khen = null where id = $1`, [s.id]);
     if (s.loi_khen) await t(`delete from messages where id = (select id from messages where child_id = $1 and noi_dung = $2 order by created_at desc limit 1)`, [s.child_id, s.loi_khen]);
