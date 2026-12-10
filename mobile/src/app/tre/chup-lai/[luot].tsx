@@ -1,9 +1,12 @@
 // «Ba Mẹ nhờ làm lại» bản «Dịu» (con-dt-ngay 13 cdt-chup-lai, L9): «Sửa chút xíu là xong. Cố lên!», thẻ việc + «(icon lặp) Làm lại», lời Ba Mẹ,
 // «Làm lại xong vẫn được +10 sao», nút nộp lại bằng chứng MỚI (ảnh / ghi âm / viết theo cách nộp của việc) + «Nhắn Ba Mẹ».
+// #1158: việc nộp ảnh ⇒ dòng nhắc an toàn trên nút «Chụp lại ảnh»; ảnh mới chụp xem lại / bỏ bằng ✕ ở màn chụp trước khi gửi.
 import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 import { kid, nopBai, type LuotTre, type NvTreSao } from "@/lib/api-tre";
-import { useLam } from "@/lib/ui";
+import { IconNet, useLam } from "@/lib/ui";
+import { D } from "@/lib/diu";
+import { NHAC_AN_TOAN } from "@/lib/anh-bang-chung";
 import { CamXuc, ChoD, ChuD, LoiD, ManD, NutD, PillD, SaoD, TheD } from "@/lib/ui-diu";
 import { useTaiTre } from "@/lib/ui-tre";
 
@@ -26,7 +29,14 @@ export default function ChupLai() {
     router.replace(r.trang_thai === "duoc_duyet" ? `/tre/duoc-duyet/${luot}` : `/tre/cho-duyet?ten=${encodeURIComponent(tenViec)}${r.daXepHang ? `&xep=${r.ben ? "1" : "ram"}` : ""}`);
   }) : router.push(`/tre/chup/${luot}?nv=${nv ?? ""}`));
   return (
-    <ManD lui="/tre/nhiem-vu" day={<><LoiD loi={loiNop} /><NutD chu={chu} bam={nop} dangChay={dangChay} />
+    <ManD lui="/tre/nhiem-vu" day={<><LoiD loi={loiNop} />
+      {chu === "Chụp lại ảnh" ? (
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }}>
+          <IconNet ten="khien" co={15} mau={D.chu2} />
+          <ChuD kieu="rat" co={13} mau={D.chu2} style={{ flexShrink: 1 }}>{NHAC_AN_TOAN}</ChuD>
+        </View>
+      ) : null}
+      <NutD chu={chu} bam={nop} dangChay={dangChay} />
       <NutD chu="Nhắn Ba Mẹ" loai="chu" bam={() => router.push("/tre/tin")} /></>}>
       <CamXuc lv="chi" co={130} tieu="Ba Mẹ nhờ làm lại" phu="Sửa chút xíu là xong. Cố lên!" />
       <TheD>

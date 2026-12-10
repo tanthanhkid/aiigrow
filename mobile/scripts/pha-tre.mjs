@@ -187,17 +187,19 @@ const bamNhan = async (nhan) => {
 const go = (nhan, gt) => js(`(() => { const i = [...document.querySelectorAll("input,textarea")].find((e) => e.getAttribute("aria-label") === ${JSON.stringify(nhan)});
   if (!i) return false; const s = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(i), "value").set; s.call(i, ${JSON.stringify(gt)});
   i.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
-/** Chụp bằng chứng trên web: bấm nút chụp ⇒ trình duyệt mở hộp chọn ảnh/camera ⇒ đưa tệp ảnh vào (như Con chụp xong). */
+/** Chụp bằng chứng trên web: bấm nút chụp ⇒ trình duyệt mở hộp chọn ảnh/camera ⇒ đưa tệp ảnh vào (như Con chụp xong). #1158: chụp xong chưa gửi —
+ *  đủ ảnh thì sang «Xem lại ảnh», chỉ «Gửi Ba Mẹ» mới gửi (`chupVaGui`). */
 const chupAnh = async () => {
   await goi("Page.setInterceptFileChooserDialog", { enabled: true });
   const mo = new Promise((ok) => { khiChonTep = ok; setTimeout(() => ok(null), 5000); });
-  await bamNhan("Chụp và gửi cho Ba Mẹ");
+  await bamNhan("Chụp ảnh");
   const p = await mo;
   khiChonTep = null;
   if (!p) return false;
   await goi("DOM.setFileInputFiles", { files: [ANH_TEP], backendNodeId: p.backendNodeId });
   return true;
 };
+const chupVaGui = async () => (await chupAnh()) && (await doi("Ảnh rõ chưa con?")) && (await bam("Gửi Ba Mẹ"));
 
 // ---------------------------------------------------------------- cổng chuẩn giao diện
 if (process.argv.includes("--giao-dien")) {
@@ -351,12 +353,49 @@ await kichBan("Nhận nhiệm vụ → chụp bằng chứng (web: camera trình
   await xet(await doi("Làm xong thì chụp ảnh cho Ba Mẹ nhé!"), "đồng hồ nhiệm vụ + lời nhắc nộp");
   const tu = cham;
   await bam("Xong · chụp ảnh nộp");
-  await xet(await doi("Ảnh · Rửa chén sau bữa ăn"), "camera mở ngay trong app");
+  await xet(await doi("Ảnh 1/1 · Rửa chén sau bữa ăn"), "camera mở ngay trong app");
+  await xet(await doi("Chụp việc đã làm, đừng chụp mặt hay giấy tờ"), "dòng nhắc an toàn trên khung chụp");
   await xet(await chupAnh(), "bấm chụp ⇒ mở camera / chọn ảnh của trình duyệt");
+  await xet(await doi("Ảnh rõ chưa con?") && await doi("Chụp lại"), "chụp xong ⇒ «Xem lại ảnh», chưa gửi");
+  await xet(!coGoi("luot/l9/nop"), "chưa bấm «Gửi Ba Mẹ» ⇒ chưa gửi gì");
+  await bam("Gửi Ba Mẹ");
   await xet(await doi("Ba Mẹ đang xem nha!", 9000) && await doi("Chờ duyệt") && !(await chu())?.includes("⏳"), "gửi xong ⇒ chờ Ba Mẹ duyệt (icon, không emoji ⏳)");
   await xet(coGoi("luot/l9/nop", (b) => b.anh?.[0]?.mime === "image/jpeg" && b.anh[0].base64.length > 10), "ảnh JPEG đã nén gửi kèm lượt");
-  await xet(cham <= 3, `nộp từ lúc bắt đầu: ${cham} chạm (≤ 3)`);
-  await xet(cham - tu <= 2, `sau khi làm xong: ${cham - tu} chạm`);
+  await xet(cham <= 4, `nộp từ lúc bắt đầu: ${cham} chạm (≤ 4: + «Gửi Ba Mẹ» ở «Xem lại ảnh», #1158)`);
+  await xet(cham - tu <= 3, `sau khi làm xong: ${cham - tu} chạm`);
+});
+
+// #1158: «Chụp lại» bỏ ảnh vừa chụp, không gửi gì; việc trước/sau chụp 2 ảnh (Ảnh 1/2 → Ảnh 2/2 → Xem lại ảnh), ✕ bỏ từng ảnh, gửi đủ các ảnh
+await kichBan("Xem lại ảnh: «Chụp lại» không gửi gì, chỉ «Gửi Ba Mẹ» mới gửi", async () => {
+  await di("/tre/chup/l9?nv=t0");
+  await doi("Ảnh 1/1 · Rửa chén sau bữa ăn");
+  await sleep(800);
+  await xet(await chupAnh() && await doi("Ảnh rõ chưa con?"), "chụp ⇒ Xem lại ảnh");
+  await bam("Chụp lại");
+  await xet(await doi("Ảnh 1/1 · Rửa chén sau bữa ăn"), "«Chụp lại» ⇒ về khung chụp, ảnh cũ bị bỏ");
+  await xet(!coGoi("luot/l9/nop"), "«Chụp lại» không gửi gì");
+  await xet(await chupVaGui(), "chụp lại rồi «Gửi Ba Mẹ»");
+  await xet(await doi("Ba Mẹ đang xem nha!", 9000), "gửi xong ⇒ chờ duyệt");
+  await xet(nhatKy.filter((x) => x.d === "luot/l9/nop" && !x.matMang).length === 1 && coGoi("luot/l9/nop", (b) => b.anh?.length === 1), "gửi đúng một lần, một ảnh");
+});
+
+await kichBan("Việc trước/sau: chụp 2 ảnh, ✕ bỏ ảnh, gửi đủ 2 ảnh", async () => {
+  kb["GET nhiem-vu"] = { ds: [...DS_NV, nv("t7", "Lau sàn nhà", "viec_nha", 10, { mo_ta: "Lau sàn, chụp trước và sau" })] };
+  kb["POST luot/l7/nop"] = { trang_thai: "cho_duyet", nghi_trung: false };
+  await di("/tre/chup/l7?nv=t7");
+  await xet(await doi("Ảnh 1/2 · Lau sàn nhà"), "việc trước/sau ⇒ «Ảnh 1/2»");
+  await sleep(800);
+  await chupAnh();
+  await xet(await doi("Ảnh 2/2 · Lau sàn nhà"), "chụp ảnh 1 ⇒ «Ảnh 2/2», chưa sang xem lại");
+  await xet(!(await chu()).includes("Ảnh rõ chưa con?"), "mới 1/2 ảnh ⇒ chưa xem lại");
+  await chupAnh();
+  await xet(await doi("Ảnh rõ chưa con?"), "chụp đủ 2 ⇒ Xem lại ảnh");
+  await xet(await bamNhan("Bỏ ảnh 1") && await doi("Ảnh 1/2 · Lau sàn nhà"), "✕ bỏ ảnh 1 (ảnh trước) ⇒ về khung chụp lại đúng «Ảnh 1/2»");
+  await chupAnh();
+  await xet(await doi("Ảnh rõ chưa con?"), "chụp lại đủ 2 ⇒ Xem lại ảnh");
+  await bam("Gửi Ba Mẹ");
+  await xet(await doi("Ba Mẹ đang xem nha!", 9000), "gửi xong ⇒ chờ duyệt");
+  await xet(coGoi("luot/l7/nop", (b) => b.anh?.length === 2 && b.anh.every((a) => a.mime === "image/jpeg")), "gửi đủ 2 ảnh");
 });
 
 await kichBan("Việc «bấm Xong» ⇒ nộp không cần bằng chứng", async () => {
@@ -371,10 +410,10 @@ await kichBan("Việc «bấm Xong» ⇒ nộp không cần bằng chứng", asy
 
 await kichBan("Mất mạng lúc nộp ⇒ bài vào hàng chờ trên máy, có mạng lại tự gửi", async () => {
   await di("/tre/chup/l9?nv=t0");
-  await doi("Ảnh · Rửa chén sau bữa ăn");
+  await doi("Ảnh 1/1 · Rửa chén sau bữa ăn");
   await sleep(800);
   matMang = true;
-  await chupAnh();
+  await chupVaGui();
   await xet(await doi("Lưu ở máy, gửi khi có mạng", 9000), "báo bài nằm trong hàng chờ, không cần làm lại");
   await xet(await doi("Ảnh không mất"), "đã ghi bền ⇒ «Ảnh không mất»");
   matMang = false;
@@ -388,10 +427,10 @@ await kichBan("Mất mạng lúc nộp ⇒ bài vào hàng chờ trên máy, có
 // #1077: hàng chờ ghi bền — tắt app lúc còn mất mạng, mở lại có mạng vẫn còn bài và tự gửi; bài gắn bé đã nộp (đổi bé ⇒ gửi bằng phiên bé đó)
 await kichBan("Mất mạng lúc nộp → tắt app → mở lại có mạng ⇒ bài còn, tự gửi", async () => {
   await di("/tre/chup/l9?nv=t0");
-  await doi("Ảnh · Rửa chén sau bữa ăn");
+  await doi("Ảnh 1/1 · Rửa chén sau bữa ăn");
   await sleep(800);
   matMang = true;
-  await chupAnh();
+  await chupVaGui();
   await xet(await doi("Ảnh không mất", 9000), "bài vào hàng chờ, báo «Ảnh không mất»");
   const luu = await js(`(() => { try { return JSON.parse(localStorage.getItem("aiig_tre_hang") ?? "[]"); } catch { return []; } })()`);
   await xet(luu?.length === 1 && luu[0].luot === "l9" && luu[0].token === "tok-con" && luu[0].bai?.anh?.length === 1, "đã ghi bền trên máy kèm phiên của bé đã nộp");

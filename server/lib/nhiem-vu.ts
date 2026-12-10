@@ -345,9 +345,11 @@ export async function nop(con: string, subId: string, b: { anh?: AnhNop[]; ghiCh
       if ((await t(`select 1 from evidence where submission_id = $1 and bam = $2 limit 1`, [s.id, a.bam])).length)
         throw new LoiNghiepVu("bang_chung_cu", "Đây là bằng chứng con đã nộp rồi — làm lại rồi chụp / ghi âm mới nhé", 409);
     let trung = false;
-    for (const a of anh) {
+    // #1158: chup_luc theo thứ tự gửi (clock_timestamp + i ms; now() trong một giao dịch trùng nhau ⇒ ảnh trước/sau ra lẫn thứ tự)
+    for (const [i, a] of anh.entries()) {
       if ((await t(`select 1 from evidence where child_id = $1 and bam = $2 and submission_id <> $3 limit 1`, [con, a.bam, s.id])).length) trung = true;
-      await t(`insert into evidence(id, submission_id, child_id, mime, du_lieu, bam) values ($1,$2,$3,$4,$5,$6)`, [newId(), s.id, con, a.mime, a.buf, a.bam]);
+      await t(`insert into evidence(id, submission_id, child_id, mime, du_lieu, bam, chup_luc) values ($1,$2,$3,$4,$5,$6, clock_timestamp() + $7::int * interval '1 millisecond')`,
+        [newId(), s.id, con, a.mime, a.buf, a.bam, i]);
     }
     // #433 B9: giữ số sao của việc LÚC NỘP (diem_nop) — Ba Mẹ sửa điểm việc sau đó không đổi số sao lượt đang chờ
     // #1162: «Làm lại» kèm tệp mới ⇒ cờ nghi trùng tính lại theo lần nộp này (không dính cờ lần trước — «Duyệt cả» bỏ qua lượt
