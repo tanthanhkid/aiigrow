@@ -106,6 +106,9 @@ internal class KhungCuon : FlowLayoutPanel
         if (!_gop.BanhXe(e)) base.OnMouseWheel(e);
     }
 
+    /// <summary>Bỏ bước bánh xe đang chờ gộp — đổi màn rồi về đầu thì nhịp ~16 ms sau không kéo màn mới tới vị trí của màn cũ.</summary>
+    public void BoCuonCho() => _gop.BoCho();
+
     protected override void WndProc(ref Message m)
     {
         if (m.Msg == CuonGopMsg.WmVScroll && AutoScroll)

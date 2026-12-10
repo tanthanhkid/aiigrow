@@ -489,6 +489,7 @@ internal sealed class AppForm : Form
         // #1175: dữ liệu tải lại (15 giây / 1 phút) dựng lại CÙNG mục ⇒ giữ chỗ Con đang cuộn tới; đổi mục thì Select / ShowFront đưa về đầu
         var man = $"{_muc}/{_xemQuaCuaCon}";
         var giuCuon = _manDaVe == man ? -_content.AutoScrollPosition.Y : 0;
+        if (_manDaVe != man && _content is KhungCuon kc) kc.BoCuonCho();   // bước bánh xe chờ gộp của màn cũ không áp lên màn mới
         _manDaVe = man;
         _content.SuspendLayout();
         _nhan.Parent?.Controls.Remove(_nhan);
