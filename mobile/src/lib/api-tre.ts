@@ -102,7 +102,7 @@ export type NhaTre = { soDu: number; diemChoDuyet: number; tongKiem: number; cap
   mucTieu: { id: string; ten: string; diem: number; conThieu: number } | null; nhiemVuMo: number; canBoSung: { id: string; ten: string; luot: string | null }[];
   phutChoi: number; tranNgay: number; conPhut: number; khung: { dang: boolean; den: string | null; moLai: string | null; moMai: boolean };
   nghiDen: string | null; phien: { id: string; muc: string; conPhut: number } | null; phienToiDa: number; nghiGiua: number };
-export type NvTre = { id: string; ten: string; mo_ta: string; nhom: string; diem: number; bang_chung: string; kieu: string; toi_da_ngay: number | null;
+export type NvTre = { id: string; ten: string; mo_ta: string; nhom: string; /** #1166: mã hình Ba Mẹ chọn (lib/kho-hinh); máy chủ cũ / việc cũ có thể null */ hinh?: string | null; diem: number; bang_chung: string; kieu: string; toi_da_ngay: number | null;
   toi_da_tuan: number | null; phut_toi_thieu: number; trang_thai_con: "san_sang" | "dang_lam" | "can_bo_sung" | "du_hom_nay" | "du_tuan" | "da_xong";
   luot_dang: string | null; hom_nay: number; dang_cho: number;
   /** #433 B12: lượt hôm nay Ba Mẹ từ chối (lý do) — null khi không có / con đã nộp lượt mới. Máy chủ cũ không gửi. */

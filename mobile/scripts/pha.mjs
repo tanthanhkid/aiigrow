@@ -2083,6 +2083,35 @@ await kichBan("#1150 Form việc chuẩn (Thêm việc · Sửa việc): Mục k
     "Sửa việc: gửi 25 sao + mục «Khác: Âm nhạc»");
 });
 
+await kichBan("#1166 Chọn hình cho việc: «Xem tất cả» mở kho 55 hình (tìm + chip lọc) ⇒ «Dùng hình này» về form ⇒ lưu gửi đúng mã hình", async () => {
+  await di("/giao-nv/tu-dat?con=c2");
+  await doi("Tên việc");
+  xet(await coChon('[aria-label="Xem tất cả hình"]'), "form có ô «Xem tất cả» cạnh hàng hình");
+  await bamChon('[aria-label="Xem tất cả hình"]');
+  xet(await doi("Chọn hình cho việc"), "mở màn «Chọn hình cho việc»");
+  const c = await chu();
+  xet(["Học", "Năng khiếu", "Vận động", "Giúp Ba Mẹ", "Khác"].every((x) => c.includes(x)) && c.includes("Tất cả"), "chip lọc Tất cả + 5 nhóm");
+  xet(["Đàn piano", "Đàn guitar", "Vẽ tranh", "Tưới cây", "Cho thú cưng ăn", "Nấu cơm", "Máy giặt", "Sách", "Bóng đá"].every((x) => c.includes(x)), "có hình tập đàn, vẽ, tưới cây, thú cưng, nấu ăn, giặt đồ, đọc sách, thể thao");
+  xet(await js(`document.querySelectorAll('[role="radio"]').length`) >= 55, "đủ 55 ô hình");
+  await go("Tìm hình", "đàn");
+  await sleep(300);
+  const t = await chu();
+  xet(t.includes("Đàn piano") && t.includes("Đàn guitar") && !t.includes("Bóng đá") && !t.includes("Đánh răng"), "tìm «đàn» ⇒ chỉ đàn piano / guitar");
+  await go("Tìm hình", "");
+  await bamChon('[role="tab"][aria-label="Giúp Ba Mẹ"]');
+  await sleep(300);
+  xet(await coChon('[role="radio"][aria-label="Tưới cây"]') && !(await js(`!!document.querySelector('[role="radio"][aria-label="Đàn piano"]')`)), "chip «Giúp Ba Mẹ» ⇒ chỉ nhóm Giúp Ba Mẹ");
+  await bamChon('[role="radio"][aria-label="Tưới cây"]');
+  xet(await coChon('[aria-label="Đang chọn: Tưới cây"]'), "đáy: ô hình đang chọn");
+  await bam("Dùng hình này");
+  xet(await coChon('[role="radio"][aria-checked="true"][aria-label="Hình Tưới cây"]'), "về form, hình «Tưới cây» đang chọn");
+  await go("Tên việc", "Tưới cây ban công");
+  await sleep(300);
+  nhatKy.length = 0;
+  await bam("Thêm việc");
+  xet(await choGoi((x) => x.d === "nhiem-vu" && x.m === "POST" && x.body?.hinh === "tuoi_cay"), "lưu việc gửi hinh = tuoi_cay");
+});
+
 // ---------------------------------------------------------------- «App & web» 15/11 (#262 / #258): Mở hết / Theo danh sách, danh sách trắng 2 nhóm, lời xin 3 cách
 /** Chữ của luồng Chặn cũ không được sót trên màn App & web của Ba Mẹ. */
 const CHU_CHAN = [/Chặn/, /chặn/, /Luôn chặn/, /người lớn/, /Giờ ngủ/, /Giờ học/, /Tính giờ/, /đèn/];
