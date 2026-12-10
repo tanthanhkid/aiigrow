@@ -51,6 +51,8 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
     /// <summary>#1124: đang hỏi máy chủ kết quả lời xin (poll) — tách khỏi <see cref="_busy"/> (đang gửi): trước đây poll đặt _busy ⇒ gõ địa chỉ đúng lúc poll
     /// thì nút «Xin Ba Mẹ mở trang này» tắt và không bật lại tới khi đổi thẻ.</summary>
     private bool _dangHoi;
+    /// <summary>Tăng mỗi lần màn đổi (<see cref="Xoa"/>) hoặc bắt đầu gửi — poll đang bay mà thế hệ đổi thì bỏ kết quả (lượt tick sau hỏi lại theo màn mới).</summary>
+    private int _theHe;
     /// <summary>Danh sách app lần đọc gần nhất (dùng lại khi mở hộp lần sau, trong lúc hỏi dịch vụ). null = chưa đọc được lần nào.</summary>
     private static List<AppTrenMay>? _dsApp;
     private bool _daTaiApp;
@@ -159,6 +161,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
     private void Xoa()
     {
         NhaPhim();   // #1016
+        _theHe++;
         _note.Parent?.Controls.Remove(_note);
         _diaChi.Parent?.Controls.Remove(_diaChi);
         _timApp.Parent?.Controls.Remove(_timApp);
@@ -242,7 +245,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         }
         else kieu = _kieuBiet;
         if (_muc.Length == 0) return;
-        _busy = true; b.Enabled = false;
+        _busy = true; _theHe++; b.Enabled = false;
         if (_msg != null) _msg.Text = "";
         var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.XinDuyet, AppId = _muc, AppName = _ten, Note = XinVayView.LyDo(_note.Text), Kieu = kieu });
         _busy = false;
@@ -736,10 +739,11 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
     {
         if (_id is not { } id || _busy || _dangHoi) return;
         _dangHoi = true;
+        var theHe = _theHe;
         var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.Status, Id = id });
         _dangHoi = false;
         if (IsDisposed) return;
-        if (_busy || _id != id) return;   // #1124: Con gửi lời xin khác trong lúc hỏi ⇒ kết quả này đã cũ
+        if (_busy || _id != id || _theHe != theHe) return;   // #1124: Con gửi lời xin khác trong lúc hỏi ⇒ kết quả này đã cũ
         if (_pollLoi.Ghi(r))
         {
             // #686: máy chủ báo lời xin không còn vài lần liền (mất mạng không tính) ⇒ thôi chờ, mở lại nút gửi (máy chủ gộp lời xin trùng đang chờ);
