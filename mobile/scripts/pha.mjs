@@ -2996,7 +2996,7 @@ await kichBan("#861 Tài khoản quản trị chưa có mật khẩu: trang máy
   xet(!(await chu()).includes("tài khoản quản trị chưa có mật khẩu"), "«Cần Ba Mẹ để ý» hết cảnh báo");
 });
 
-await kichBan("Thêm con (#1129): chỉ hỏi hồ sơ — bé mới 0 sao, giờ chơi 60 / 90 / 30; không áp việc / app ở form", async () => {
+await kichBan("Thêm con (#1129): chỉ hỏi hồ sơ — bé mới 0 sao, giờ chơi 60 / 90 / 30; áp sẵn bộ việc theo tuổi + app gợi ý", async () => {
   await di("/ho-so/them");
   await doi("Tên gọi ở nhà");
   const c0 = await chu();
@@ -3013,11 +3013,10 @@ await kichBan("Thêm con (#1129): chỉ hỏi hồ sơ — bé mới 0 sao, gi�
   await bam("Lưu hồ sơ Khang");
   xet(await choGoi((x) => x.d === "con" && x.m === "POST" && x.body?.saoKhoiDau === 0 && x.body?.gioiHanNgayThuong === 60 && x.body?.gioiHanCuoiTuan === 90 && x.body?.phutMoiLuot === 30),
     "POST con gửi saoKhoiDau 0 + giờ chơi 60 / 90 / 30");
-  await sleep(800);
-  xet(!nhatKy.some((x) => x.m === "POST" && (x.d === "nhiem-vu/bo" || x.d === "thiet-lap")), "form không áp việc / app (để «Giống …» hoặc 6 bước làm)");
+  xet(await choGoi((x) => x.d === "nhiem-vu/bo" && x.m === "POST") && await choGoi((x) => x.d === "thiet-lap" && x.m === "POST"), "tạo xong áp sẵn bộ việc theo tuổi + app gợi ý (bỏ dở vẫn có việc, có app)");
 });
 
-await kichBan("#1129 «Đã tạo hồ sơ · bước tiếp»: 6 bước như đăng ký, Bắt đầu ⇒ Ghép máy; «Để sau» áp sẵn việc + app rồi về Cả nhà", async () => {
+await kichBan("#1129 «Đã tạo hồ sơ · bước tiếp»: 6 bước như đăng ký, Bắt đầu ⇒ Ghép máy; «Để sau» về Cả nhà", async () => {
   kb = { ...kb, ...BAN_CA_NHA, "GET con/c4": { ...conCt("c4", "Khang"), avatar: "mau-3", coPin: true } };
   await di("/ho-so/c4/tiep");
   await doi("Còn 6 bước nữa nhé");
@@ -3026,8 +3025,6 @@ await kichBan("#1129 «Đã tạo hồ sơ · bước tiếp»: 6 bước như �
     && c.indexOf("Ghép máy cho Khang") < c.indexOf("Việc mỗi ngày của Khang") && c.indexOf("App cho Khang") < c.indexOf("Web cho Khang"), "đủ 6 bước, đúng thứ tự đăng ký");
   nhatKy.length = 0;
   await bam("Để sau");
-  xet(await choGoi((x) => x.d === "nhiem-vu/bo" && x.m === "POST" && x.body?.con === "c4") && await choGoi((x) => x.d === "thiet-lap" && x.m === "POST" && x.body?.con?.id === "c4"),
-    "«Để sau» (chưa đi bước nào) ⇒ áp bộ việc theo tuổi + app gợi ý");
   xet(await doi("Người lớn trông con"), "«Để sau» ⇒ về Cả nhà");
   await di("/ho-so/c4/tiep");
   await doi("Còn 6 bước nữa nhé");

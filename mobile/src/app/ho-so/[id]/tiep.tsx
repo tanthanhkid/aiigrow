@@ -1,26 +1,23 @@
 // «Đã tạo hồ sơ <Con> · bước tiếp» (bàn bm-ca-nha them-fi17hb99@v12 — #1129, Nghi 10/12): sau «Thêm con» › «Thiết lập riêng» — Grow «Chào Khang! Còn 6 bước nữa nhé»,
 // avatar con, «Đã tạo hồ sơ <Con>» · «PIN vào máy đã đặt», 6 bước ĐÚNG thứ tự như lúc đăng ký (Ghép máy · Việc · Quà · Sao + giờ chơi · App · Web).
 // «Bắt đầu: Ghép máy cho <Con>» (hay chạm một bước) ⇒ đi tiếp chuỗi màn Lần đầu (thiet-lap/*, trạng thái lib/thiet-lap) cho đúng bé này, tới «Xong rồi» ⇒ về Cả nhà.
-// «Để sau» ⇒ về Cả nhà; bé chưa đi bước nào thì áp sẵn bộ việc theo tuổi + app Grow gợi ý (như trước đây form Thêm con làm) — đã vào chuỗi thì không áp lại.
+// «Để sau» ⇒ về Cả nhà (bộ việc theo tuổi + app gợi ý đã áp lúc tạo hồ sơ), bỏ trạng thái chuỗi của bé này.
 import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, View } from "react-native";
 import { bm, type ConChiTiet } from "@/lib/api";
 import { tenGoi } from "@/lib/hang-ngay";
-import { type AppGoiY } from "@/lib/ghep-may";
-import { boTheoTuoi } from "@/lib/s3";
-import { appsRobChonSan, datTl, layTl, thanThietLap, xoaTl } from "@/lib/thiet-lap";
+import { datTl, layTl, xoaTl } from "@/lib/thiet-lap";
 import { OLomIcon } from "@/lib/ui-viec";
 import { MUA_QUA_BAT } from "@/lib/mua-qua";
 import { BONG, KHOI } from "@/lib/clay";
-import { BaoLoi, ChoTai, Chu, Icon, M, Man, Nut, Rob, useHoanTac, useLam, useTai, type TenIcon } from "@/lib/ui";
+import { ChoTai, Chu, Icon, M, Man, Nut, Rob, useHoanTac, useTai, type TenIcon } from "@/lib/ui";
 
 export default function BuocTiep() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { d, loi, matMang, tai } = useTai(() => bm.goi<ConChiTiet & { coPin?: boolean }>(`con/${id}`));
   const { noi } = useHoanTac();                      // nhận câu «báo khi quay về» (vd. «Chưa lưu được ảnh, thử lại sau»)
   const [rong, setRong] = useState(358);             // bề ngang khối đầu màn: Grow co lại ở màn hẹp để không đè bong bóng / ảnh chữ con
-  const de = useLam();
   if (!d) return <Man><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const ten = tenGoi(d.ten);
   const buoc: [TenIcon, string, string, string][] = [
@@ -36,24 +33,11 @@ export default function BuocTiep() {
     if (layTl().conId !== id) { xoaTl(); datTl({ conId: id, tenCon: d.ten, namSinh: d.namSinh, daLuu: [], saoKhoiDau: 0, veCaNha: true }); }
     router.push(den as never);
   };
-  const deSau = () => de.lam(async () => {
-    if (layTl().conId !== id) {
-      // chưa đi bước nào ⇒ áp sẵn như form Thêm con cũ (lỗi không chặn — Ba Mẹ chỉnh ở Hồ sơ / App & web)
-      const tuoi = d.namSinh ? new Date().getFullYear() - d.namSinh : null;
-      const chip = tuoi === null ? null : tuoi <= 5 ? 0 : tuoi <= 7 ? 1 : tuoi <= 9 ? 2 : tuoi <= 12 ? 3 : 4;
-      const apps = await bm.goi<{ ds: AppGoiY[] }>(`app-goi-y?con=${encodeURIComponent(id)}`).then((r) => appsRobChonSan(r.ds), () => undefined);
-      await Promise.allSettled([
-        bm.goi("thiet-lap", thanThietLap({ conId: id, ...(apps ? { apps } : {}) })),
-        bm.goi("nhiem-vu/bo", { bo: boTheoTuoi(chip), con: id }),
-      ]);
-    }
-    router.replace("/cai-dat");
-  });
+  const deSau = () => { if (layTl().conId === id) xoaTl(); router.replace("/cai-dat"); };
   return (
     <Man noi={noi} day={<View style={{ gap: 2 }}>
-      <BaoLoi loi={de.loi} />
       <Nut chu={`Bắt đầu: Ghép máy cho ${ten}`} rong bam={() => vao(buoc[0][3])} />
-      <Pressable onPress={deSau} disabled={de.dangChay} accessibilityRole="button" style={{ minHeight: 46, alignItems: "center", justifyContent: "center" }}>
+      <Pressable onPress={deSau} accessibilityRole="button" style={{ minHeight: 46, alignItems: "center", justifyContent: "center" }}>
         <Chu kieu="rat" co={15} mau={M.chu2}>Để sau</Chu>
       </Pressable>
     </View>}>

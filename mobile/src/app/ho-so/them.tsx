@@ -4,9 +4,18 @@ import { bm } from "@/lib/api";
 import { ChonMauCon, namCua, ONamSinh, TheHoSoCon, ThePinCon, useAnhForm } from "@/lib/form-ho-so";
 import { CHUA_LUU_ANH, dongBoAnhCon } from "@/lib/anh-con";
 import { OLom } from "@/lib/lan-dau";
-import { kiemPin } from "@/lib/s3";
+import { type AppGoiY } from "@/lib/ghep-may";
+import { appsRobChonSan, thanThietLap } from "@/lib/thiet-lap";
+import { boTheoTuoi, kiemPin } from "@/lib/s3";
 import { GIOI_HAN_MD, thanGioiHan } from "@/lib/gioi-han";
 import { BaoLoi, baoKhiVe, Chu, M, Man, Nut, useLam } from "@/lib/ui";
+
+/** Tuổi ⇒ chỉ số chip tuổi của bộ việc (4–5 · 6–7 · 8–9 · 10–12 · 13+); chưa có năm sinh ⇒ null. */
+const chipTuNam = (nam: number | null) => {
+  if (!nam) return null;
+  const t = new Date().getFullYear() - nam;
+  return t <= 5 ? 0 : t <= 7 ? 1 : t <= 9 ? 2 : t <= 12 ? 3 : 4;
+};
 
 export default function ThemCon() {
   const [ten, setTen] = useState("");
@@ -28,6 +37,14 @@ export default function ThemCon() {
     // ảnh lỗi KHÔNG chặn: hồ sơ đã tạo, báo «Chưa lưu được ảnh» ở màn kế rồi đi tiếp (Ba Mẹ thêm ảnh ở Sửa hồ sơ)
     const anhKq = await dongBoAnhCon(id, af.anh);
     if (!anhKq.ok) baoKhiVe(CHUA_LUU_ANH);
+    // «Grow cài sẵn nhiệm vụ theo tuổi» + app Grow gợi ý hợp tuổi (máy ghép xong không phải xin duyệt từng app); Ba Mẹ đổi ở 6 bước / App & web.
+    const layApps = () => bm.goi<{ ds: AppGoiY[] }>(`app-goi-y?con=${encodeURIComponent(id)}`).then((r) => appsRobChonSan(r.ds));
+    // Lỗi lấy app gợi ý KHÔNG nuốt: Con đã tạo (conId) nên báo lỗi, Ba Mẹ bấm lại chỉ làm tiếp bước này — không để Con nằm không có app nào mà im lặng.
+    const apps = await layApps().catch(() => new Promise((r) => setTimeout(r, 600)).then(layApps));
+    await Promise.allSettled([
+      bm.goi("thiet-lap", thanThietLap({ conId: id, ...(apps ? { apps } : {}) })),
+      bm.goi("nhiem-vu/bo", { bo: boTheoTuoi(chipTuNam(namSinh)), con: id }),
+    ]);
     // #420: nhà đã có con khác ⇒ «Giống <con trước>» / «Thiết lập riêng» (màn giong tự đi thẳng «bước tiếp» khi nhà chưa có con nào khác)
     router.replace({ pathname: "/thiet-lap/giong", params: { con: id, nguon: "them" } });
   });
