@@ -74,8 +74,9 @@ export default function ObCon() {
     const { r, ds } = await luu();
     // #508: sửa hồ sơ Con ĐANG thiết lập (cùng id) ⇒ giữ mọi lựa chọn các bước sau (việc, quà, giờ, app, web); chỉ Con khác mới bắt đầu sạch
     const cungCon = !!conId && conId === layTl().conId;
-    datTl({ conId: r.conId, tenCon: r.ten, namSinh: namSo, mau, daLuu: ds, nhom: namSo && new Date().getFullYear() - namSo >= 11 ? "teen" : "nhi", veCaNha: undefined,   // #1129: Lần đầu ⇒ «Xong rồi» về Hôm nay
-      ...(cungCon ? {} : { apps: undefined, webs: undefined, cheDoChan: undefined, saoKhoiDau: undefined, gioiHan: undefined, viec: undefined, viecRieng: undefined }) });
+    datTl({ conId: r.conId, tenCon: r.ten, namSinh: namSo, mau, daLuu: ds, nhom: namSo && new Date().getFullYear() - namSo >= 11 ? "teen" : "nhi",
+      // #1129: Con khác ⇒ Lần đầu thường, «Xong rồi» về Hôm nay (bỏ cờ về Cả nhà của chuỗi «Thêm con › Thiết lập riêng»)
+      ...(cungCon ? {} : { veCaNha: undefined, apps: undefined, webs: undefined, cheDoChan: undefined, saoKhoiDau: undefined, gioiHan: undefined, viec: undefined, viecRieng: undefined }) });
     await sangGhepHoacViec(r.conId, !conId);        // Con vừa tạo chắc chắn chưa có máy — khỏi hỏi máy chủ
   });
   const themCon = () => lam(async () => {
