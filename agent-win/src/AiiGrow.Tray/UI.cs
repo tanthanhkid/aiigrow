@@ -24,7 +24,21 @@ internal static class UI
     public static readonly Color ErrorSoft = Clay.LoiSoft;
 
     /// <summary>Phông giao diện: Be Vietnam Pro / Be Vietnam Pro ExtraBold (tiêu đề) nhúng trong exe, thiếu thì Segoe UI — <see cref="PhongChu"/>.</summary>
-    public static Font F(float pt, FontStyle st = FontStyle.Regular) => PhongChu.Tao(pt, st);
+    /// <remarks>#1210: phông DÙNG CHUNG theo (cỡ, kiểu) — trước đây mỗi lần dựng màn tạo vài chục Font mới (mỗi Font một HFONT khi gán cho control), không
+    /// ai huỷ ⇒ GDI / bộ nhớ tăng theo số lần chuyển mục tới khi GC dọn. Phông trả về KHÔNG được Dispose.</remarks>
+    public static Font F(float pt, FontStyle st = FontStyle.Regular)
+    {
+        var khoa = (MathF.Round(pt * 4f) / 4f, st);
+        lock (PhongNho)
+        {
+            if (!PhongNho.TryGetValue(khoa, out var f)) PhongNho[khoa] = f = TaoPhong(khoa.Item1, st);
+            return f;
+        }
+    }
+
+    private static readonly Dictionary<(float, FontStyle), Font> PhongNho = new();
+
+    private static Font TaoPhong(float pt, FontStyle st) => PhongChu.Tao(pt, st);
 
     /// <summary>Nút Clay (kẹo bọc đường khi <paramref name="primary"/>, đất sét sứ khi không). Cao = thân 44 (theo DPI) + lề bóng.</summary>
     public static Button Btn(string text, bool primary = true, int width = 260, string? icon = null)

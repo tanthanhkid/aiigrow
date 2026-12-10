@@ -16,7 +16,7 @@ namespace AiiGrow.Tray;
 /// 06/11 (L13): thanh bên có viên chữ của bé đang đăng nhập + «Đổi người / Đăng xuất» + «Ba Mẹ dùng máy» (→ Ba Mẹ nhập mã); Sao &amp; quà theo bảng giá (L14).
 /// Mọi quyết định do máy chủ; form chỉ hiện và gửi qua dịch vụ (named pipe → api/device/hoc-vien/…). Đóng cửa sổ = ẩn (khay vẫn chạy).
 /// </summary>
-internal sealed class AppForm : Form
+internal sealed class AppForm : FormMuot   // #1210: hiện / đổi mục không chớp
 {
     private static int Px(int v) => UI.Px(v);
 
@@ -408,7 +408,6 @@ internal sealed class AppForm : Form
         _manDaVe = null;   // #1175: chọn mục (kể cả mục đang mở) ⇒ Render về đầu trong khối tắt vẽ, dòng đặt Point.Empty dưới thành không đổi
         Render();
         if (muc == MucApp.PhanQua) _ = RefreshAsync();   // quà / quà đã trao tải khi mở mục
-        _content.AutoScrollPosition = Point.Empty;
     }
 
     private void Say(string s, bool error)

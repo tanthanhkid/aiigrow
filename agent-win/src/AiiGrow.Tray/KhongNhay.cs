@@ -15,6 +15,15 @@ internal static class KhongNhay
     [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] private static extern bool RedrawWindow(IntPtr hWnd, IntPtr rcUpdate, IntPtr hrgnUpdate, uint flags);
 
+    /// <summary>Control anh em đang hiện nằm đè lên <paramref name="c"/>.</summary>
+    internal static bool CoAnhEmDe(Control c)
+    {
+        if (c.Parent == null) return false;
+        foreach (Control a in c.Parent.Controls)
+            if (!ReferenceEquals(a, c) && a.Visible && a.Bounds.IntersectsWith(c.Bounds)) return true;
+        return false;
+    }
+
     /// <summary>using (KhongNhay.DungVe(panel)) { …gỡ / thêm control… } — control chưa có handle / đang ẩn thì không làm gì.</summary>
     public static IDisposable DungVe(Control c) => new Khoa(c);
 
@@ -38,7 +47,9 @@ internal static class KhongNhay
             // #324 (video Đăng xuất, ảnh 5–6): lúc tắt vẽ Windows coi control là ẩn (bỏ WS_VISIBLE) — control ANH EM nằm đè lên nó (đồng hồ, chip
             // «Máy đang khoá», nút «Ba Mẹ dùng máy» của màn khoá) và phần cha phía sau không được vẽ lại khi chỉ RedrawWindow chính control ⇒ còn
             // mảng điểm ảnh cũ (thẻ «Ai đang dùng máy?» một nửa, ô trắng trên đầu). Vẽ lại cả CHA (gồm mọi con) một lượt.
-            var ve = c.Parent is { IsHandleCreated: true, IsDisposed: false } cha ? cha : c;
+            // #1210: chỉ khi có anh em đè lên thật (màn khoá: đồng hồ, chip) — vùng nội dung app Con thì chỉ vẽ lại chính vùng đó, không vẽ lại cả thanh bên
+            // (cửa sổ WS_EX_COMPOSITED — FormMuot — đưa ra màn một lượt).
+            var ve = CoAnhEmDe(c) && c.Parent is { IsHandleCreated: true, IsDisposed: false } cha ? cha : c;
             RedrawWindow(ve.Handle, IntPtr.Zero, IntPtr.Zero, RdwErase | RdwFrame | RdwInvalidate | RdwAllChildren | RdwUpdateNow);
         }
     }

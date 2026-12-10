@@ -1516,7 +1516,9 @@ internal sealed class TrayContext : ApplicationContext
             f.Bam += XuLyNutKhoa;
             f.FormClosed += (_, _) => { if (_hetSao == f) _hetSao = null; };   // Esc / «Làm nhiệm vụ» ⇒ không bật lại tới lần hết sao sau
             _hetSao = f;
-            f.Show();
+            // #1210: dựng thẻ trong lúc màn còn che (FormMuot.HienSan) — không còn khung nền trống trước khi thẻ hiện
+            f.HienSan(() => f.ApHetSao(m, _state.ChildName, giay, _state.OfflineSince, dangDung: TrayView.DangDungMayChung(_state)));
+            return;
         }
         _hetSao.ApHetSao(m, _state.ChildName, giay, _state.OfflineSince, dangDung: TrayView.DangDungMayChung(_state));
     }
