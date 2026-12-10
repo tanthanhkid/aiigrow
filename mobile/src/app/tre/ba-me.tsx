@@ -5,8 +5,12 @@
 //  · Điện thoại: «Xác nhận mã» ⇒ `POST ba-me-xac-thuc {ma}` (chưa đổi gì, trả vé 10 phút) ⇒ hai lựa chọn:
 //    1. «Mở máy cho Ba Mẹ» — «Đến khi kết thúc» hoặc «Đặt thời lượng» (số phút) ⇒ `POST ba-me-mo {ve, phut|null}`: tạm dừng phiên Con, phiên Ba Mẹ
 //       không trừ giờ Con; «Kết thúc phiên» (`khoa-lai`) hoặc hết giờ ⇒ «Ai đang dùng máy?», máy vẫn ghép.
-//    2. «Đăng xuất và gỡ máy» ⇒ hộp «Gỡ máy này khỏi AiiGrow?» · Hủy (giữ nguyên) · Gỡ máy ⇒ `POST ba-me-go-may {ve}` ⇒ máy rời gia đình, về màn đăng nhập Ba Mẹ (#1140)
+//    2. «Gỡ máy này» ⇒ hộp «Gỡ máy này khỏi AiiGrow?» · Hủy (giữ nguyên) · Gỡ máy ⇒ `POST ba-me-go-may {ve}` ⇒ máy rời gia đình ⇒ «Đã gỡ máy» (#1140, #1183)
 //       (bỏ token máy ⇒ module khiên datMay(null) gỡ khiên + dừng giám sát Screen Time).
+// #1183 điện thoại, vào từ «Ai đang dùng máy?» theo đúng việc (`viec`):
+//  · `viec=go` «Mã gỡ máy»: nhập mã + bấm «Gỡ máy» (đỏ) ⇒ xác thực rồi gỡ luôn (không qua bước chọn, không hộp hỏi lại) ⇒ màn «Đã gỡ máy» (/tre/da-go).
+//  · `viec=mo` «Mở máy cho Ba Mẹ»: mã đúng ⇒ chỉ phần chọn thời lượng, không có nút gỡ.
+//  · không `viec` (từ «Hết sao» / «Ba Mẹ đang khoá máy»): hai lựa chọn như cũ, nút gỡ là «Gỡ máy này» (hộp hỏi lại), gỡ xong cũng về «Đã gỡ máy».
 // #1096 iPhone (bản có khiên) MẤT MẠNG: máy tự kiểm mã bằng bí mật offline (mọi biến thể, không theo số phút trong mã) ⇒ hai lựa chọn chạy tại máy
 // (phiên Ba Mẹ / gỡ khiên + bỏ token); có mạng lại báo máy chủ (khien-app › guiBaoBaMe: ba-me-mo-offline / khoa-lai / ba-me-go-may {offline}).
 import { useEffect, useRef, useState } from "react";
@@ -32,7 +36,7 @@ const APP_MO: [TenIcon, string][] = [
 const VE_OFF = "offline";
 
 export default function BaMe() {
-  const p = useLocalSearchParams<{ den?: string; vo?: string }>();
+  const p = useLocalSearchParams<{ den?: string; vo?: string; viec?: string }>();
   const { ra } = useTre();
   const [den, setDen] = useState<number | null>(() => (p.den && Date.parse(p.den) > Date.now() ? Date.parse(p.den) : null));
   const [voHan, setVoHan] = useState(() => p.vo === "1");     // phiên «Đến khi kết thúc» (máy chủ báo) — không hiện đồng hồ đếm
@@ -46,6 +50,7 @@ export default function BaMe() {
   const [cach, setCach] = useState<"het" | "phut">("het");
   const [phut, setPhut] = useState("");
   const [hoiGo, setHoiGo] = useState(false);
+  const [veGo, setVeGo] = useState<VeDung | null>(null);          // #1183 «Mã gỡ máy»: mã đã xác thực mà gỡ lỗi ⇒ bấm lại dùng vé này, không bắt nhập mã mới
   const con = useDemNguoc(den);
   const cho = useDemNguoc(choDen);
   useEffect(() => {
@@ -85,17 +90,22 @@ export default function BaMe() {
   };
   // máy tính: mã đúng ⇒ đăng xuất phiên Con (máy chủ làm trong cùng lời gọi) ⇒ xoá phiên Con trên máy + về chọn tên
   const dangXuat = () => gui(async () => { await may.goi("ba-me-dang-xuat", { ma }); setMa(""); void nhipKhien.dongBo("tay"); await ra({ daRoiMay: true }); }, "Chưa đăng xuất được — thử lại nhé.");
-  const xacThuc = () => gui(async () => {
+  // mã ⇒ vé: máy chủ (có mạng) hoặc máy tự kiểm lúc mất mạng (#1096, vé VE_OFF + mã để có mạng lại báo máy chủ)
+  const layVe = async (): Promise<VeDung> => {
     try {
       const r = await may.goi<{ ve: string }>("ba-me-xac-thuc", { ma });
       void Khien.ghiMaBaMeDaDung(ma);      // mất mạng sau đó không nhận lại mã này tại máy
-      setMa(""); setMaOff(null); setVe(r.ve); return;
+      return { ve: r.ve, off: null };
     }
     catch (e) { if (!(coKhien && e instanceof LoiApi && e.ma === "mat_mang")) throw e; }
     const luc = new Date().toISOString();
     const l = loiMaOffline(await Khien.kiemMaBaMeOffline(ma));      // #1096 mất mạng: máy tự kiểm mã
     if (l) throw new LoiApi(l.ma, l.cau, 0, l.choGiay ? { choGiay: l.choGiay } : undefined);
-    setMaOff({ ma, luc }); setMa(""); setVe(VE_OFF);
+    return { ve: VE_OFF, off: { ma, luc } };
+  };
+  const xacThuc = () => gui(async () => {
+    const r = await layVe();
+    setMa(""); setMaOff(r.off); setVe(r.ve);
   }, "Chưa kiểm được mã — thử lại nhé.", true);
   const soPhut = phutBaMe(phut);
   const moChoBaMe = () => gui(async () => {
@@ -119,20 +129,30 @@ export default function BaMe() {
   }, "Chưa mở được — thử lại nhé.");
   // máy chủ đã gỡ mà bước sau (bỏ token) lỗi ⇒ bấm lại không gửi lại ba-me-go-may (vé cũ ⇒ 401, token bị bỏ mà khiên còn)
   const daGo = useRef(false);
-  const goMay = () => gui(async () => {
+  const lamGo = async (v: VeDung | null) => {
     if (daGo.current) { /* đã gỡ trên máy chủ, chỉ làm nốt phần trên máy */ }
-    else if (ve === VE_OFF) {
+    else if (!v) throw new LoiApi("ve_sai", "Phiên xác thực đã hết — nhập lại mã Ba Mẹ", 401);
+    else if (v.ve === VE_OFF) {
       // #1096 mất mạng: nhớ token để có mạng lại báo máy chủ gỡ ghép; bỏ token ⇒ khiên gỡ ngay (datMay(null))
       const tk = may.lay();
-      if (tk && maOff) await themBaoBaMe({ loai: "go", token: tk, ma: maOff.ma, luc: maOff.luc });
-    } else await may.goi("ba-me-go-may", { ve });
+      if (tk && v.off) await themBaoBaMe({ loai: "go", token: tk, ma: v.off.ma, luc: v.off.luc });
+    } else await may.goi("ba-me-go-may", { ve: v.ve });
     daGo.current = true;
+    const coBang = hoiGo;
     setHoiGo(false);                    // đóng bảng xác nhận; giữ màn này (nút còn «đang chạy») tới khi chuyển màn
     await may.dat(null);                // máy đã rời gia đình ⇒ bỏ token máy (khiên gỡ ngay)
     // #1140: chuyển màn ngay khi bảng đang đóng ⇒ iOS bỏ lệnh điều hướng, màn đứng yên tới khi tắt app ⇒ đợi bảng đóng hẳn (như ChipTen #824)
-    await new Promise((x) => setTimeout(x, TRE_DONG_TAM_MS));
-    await ra({ daRoiMay: true, den: "/dang-nhap" });   // máy không còn của con ⇒ về đăng nhập Ba Mẹ, không về màn ghép
+    if (coBang) await new Promise((x) => setTimeout(x, TRE_DONG_TAM_MS));
+    await ra({ daRoiMay: true, den: "/tre/da-go" });   // #1183 máy không còn của con ⇒ màn «Đã gỡ máy» (đăng nhập app Ba Mẹ / ghép lại)
     void guiBaoBaMe();
+  };
+  const goMay = () => gui(() => lamGo(ve ? { ve, off: maOff } : null), "Chưa gỡ được máy — thử lại nhé.");
+  // #1183 «Mã gỡ máy»: nhập đúng mã + bấm «Gỡ máy» là gỡ luôn
+  const goNgay = () => gui(async () => {
+    let v = veGo;
+    if (!v && !daGo.current) { v = await layVe(); setMa(""); setVeGo(v); }
+    try { await lamGo(v); }
+    catch (e) { if (e instanceof LoiApi && e.ma === "ve_sai") setVeGo(null); throw e; }
   }, "Chưa gỡ được máy — thử lại nhé.");
 
   if (den) {
@@ -159,15 +179,17 @@ export default function BaMe() {
     );
   }
 
-  if (ve) {
+  const viec = dienThoai && (p.viec === "mo" || p.viec === "go") ? p.viec : null;
+  if (ve && viec !== "go") {
     const thieuPhut = cach === "phut" && soPhut === null;
+    const chiMo = viec === "mo";
     return (
-      <ManD lui="/tre/chon-ten" tieu="Mã đúng rồi" day={<>
+      <ManD lui="/tre/chon-ten" tieu={chiMo ? "Mở máy cho Ba Mẹ" : "Mã đúng rồi"} day={<>
         <LoiD loi={hoiGo ? null : loi} />
         <NutD chu="Mở máy cho Ba Mẹ" ic="mo_khoa" bam={moChoBaMe} dangChay={dang} tat={thieuPhut} />
-        <NutD chu="Đăng xuất và gỡ máy" ic="thoat" loai="phu" bam={() => { setLoi(null); setHoiGo(true); }} tat={dang} />
+        {chiMo ? null : <NutD chu="Gỡ máy này" ic="x" loai="phu" bam={() => { setLoi(null); setHoiGo(true); }} tat={dang} />}
       </>}>
-        <ChuD co={15} mau={D.chu2}>Ba Mẹ muốn làm gì với máy này?</ChuD>
+        <ChuD co={15} mau={D.chu2}>{chiMo ? "Mã đúng rồi — chọn thời gian Ba Mẹ dùng máy" : "Ba Mẹ muốn làm gì với máy này?"}</ChuD>
         <TheD>
           <ChuD kieu="rat" co={16}>Mở máy cho Ba Mẹ</ChuD>
           <ChuD co={13.5} mau={D.chu2}>Tạm dừng phiên của con. Thời gian Ba Mẹ dùng không trừ vào giờ của con.</ChuD>
@@ -183,7 +205,7 @@ export default function BaMe() {
           {thieuPhut && phut ? <ChuD co={13} mau={D.chu2}>{`Nhập từ 1 đến ${PHUT_BA_ME_TOI_DA} phút`}</ChuD> : null}
         </TheD>
         <ChuD co={13} mau={D.chu2} giua>{"Kết thúc phiên hoặc hết giờ thì máy về «Ai đang dùng máy?». Máy vẫn được AiiGrow quản lý."}</ChuD>
-        <TamTruot mo={hoiGo} dong={() => { setHoiGo(false); setLoi(null); }} nhan="Gỡ máy này khỏi AiiGrow?">
+        {chiMo ? null : <TamTruot mo={hoiGo} dong={() => { setHoiGo(false); setLoi(null); }} nhan="Gỡ máy này khỏi AiiGrow?">
           <TieuD chu="Gỡ máy này khỏi AiiGrow?" nho />
           <ChuD co={14.5} mau={D.chu2}>AiiGrow sẽ kết thúc phiên Con và ngừng quản lý thiết bị này. Để quản lý lại, Ba Mẹ cần ghép máy lần nữa.</ChuD>
           <LoiD loi={loi} />
@@ -191,23 +213,34 @@ export default function BaMe() {
             <View style={{ flex: 1 }}><NutD chu="Hủy" loai="phu" bam={() => { setHoiGo(false); setLoi(null); }} tat={dang} /></View>
             <View style={{ flex: 1 }}><NutD chu="Gỡ máy" bam={goMay} dangChay={dang} /></View>
           </View>
-        </TamTruot>
+        </TamTruot>}
       </ManD>
     );
   }
 
   const tat = ma.length < 6 || cho > 0 || dienThoai === null;
+  if (viec === "go") {
+    return (
+      <ManD lui="/tre/chon-ten" tieu="Mã gỡ máy" day={<NutD chu="Gỡ máy" loai="do" ic="x" bam={goNgay} dangChay={dang} tat={!veGo && tat} />}>
+        <ChuD co={15} mau={D.chu2}>{"Ba Mẹ nhập mã 6 số để gỡ máy này khỏi AiiGrow. Đúng mã, bấm «Gỡ máy» là xong."}</ChuD>
+        <ChiMa />
+        <View style={{ gap: 8 }}>
+          <O6 gia={ma} loi={!!loi && !ma} />
+          <ChuD kieu="rat" co={13.5} mau={D.chu2} giua>{cho > 0 ? `Sai nhiều lần — chờ ${mmss(cho)} rồi thử lại` : "Mã 6 số · đổi mỗi 5 phút"}</ChuD>
+        </View>
+        <LoiD loi={loi} />
+        <BanPhim go={(k) => setMa((m) => (m.length < 6 ? m + k : m))}
+          xoa={() => setMa((m) => m.slice(0, -1))} tat={dang || cho > 0} nho />
+        <ChuD co={13} mau={D.chu2} giua>{"Gỡ xong, AiiGrow ngừng quản lý máy này. Muốn quản lý lại, Ba Mẹ ghép máy lần nữa."}</ChuD>
+      </ManD>
+    );
+  }
   return (
-    <ManD lui="/tre/chon-ten" tieu="Ba Mẹ nhập mã" day={dienThoai
+    <ManD lui="/tre/chon-ten" tieu={viec === "mo" ? "Mở máy cho Ba Mẹ" : "Ba Mẹ nhập mã"} day={dienThoai
       ? <NutD chu="Xác nhận mã" ic="mo_khoa" bam={xacThuc} dangChay={dang} tat={tat} />
       : <NutD chu="Đăng xuất" ic="thoat" bam={dangXuat} dangChay={dang} tat={tat} />}>
       <ChuD co={15} mau={D.chu2}>{dienThoai ? "Nhập mã rồi bấm «Xác nhận mã»" : "Nhập mã rồi bấm «Đăng xuất»"}</ChuD>
-      <TheD mong>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <IconNet ten="dt" co={24} mau={D.chu} />
-          <ChuD kieu="rat" co={14.5} style={{ flex: 1 }}>{"Mở AiiGrow của Ba Mẹ → Cả nhà → hàng «… máy đã ghép» → chọn máy này → «Mã mở máy» (mục Cài đặt máy)"}</ChuD>
-        </View>
-      </TheD>
+      <ChiMa />
       <View style={{ gap: 8 }}>
         <O6 gia={ma} loi={!!loi && !ma} />
         <ChuD kieu="rat" co={13.5} mau={D.chu2} giua>{cho > 0 ? `Sai nhiều lần — chờ ${mmss(cho)} rồi thử lại` : "Mã 6 số · đổi mỗi 5 phút"}</ChuD>
@@ -215,10 +248,27 @@ export default function BaMe() {
       <LoiD loi={loi} />
       <BanPhim go={(k) => setMa((m) => (m.length < 6 ? m + k : m))}
         xoa={() => setMa((m) => m.slice(0, -1))} tat={dang || cho > 0} nho />
-      <ChuD co={13} mau={D.chu2} giua>{dienThoai
-        ? "Mã đúng: Ba Mẹ chọn mở máy cho Ba Mẹ hoặc đăng xuất và gỡ máy."
-        : "Mã đúng: kết thúc phiên đang dùng ngay. Máy về màn chọn người dùng."}</ChuD>
+      <ChuD co={13} mau={D.chu2} giua>{viec === "mo"
+        ? "Mã đúng: Ba Mẹ chọn dùng đến khi kết thúc hoặc đặt thời lượng."
+        : dienThoai
+          ? "Mã đúng: Ba Mẹ chọn mở máy cho Ba Mẹ hoặc gỡ máy này."
+          : "Mã đúng: kết thúc phiên đang dùng ngay. Máy về màn chọn người dùng."}</ChuD>
     </ManD>
+  );
+}
+
+/** Mã đã xác thực (vé máy chủ, hoặc VE_OFF + mã máy tự kiểm lúc mất mạng). */
+type VeDung = { ve: string; off: { ma: string; luc: string } | null };
+
+/** Dòng chỉ chỗ lấy mã (#1139: chữ khớp đường bấm thật trong app Ba Mẹ). */
+function ChiMa() {
+  return (
+    <TheD mong>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <IconNet ten="dt" co={24} mau={D.chu} />
+        <ChuD kieu="rat" co={14.5} style={{ flex: 1 }}>{"Mở AiiGrow của Ba Mẹ → Cả nhà → hàng «… máy đã ghép» → chọn máy này → «Mã mở máy» (mục Cài đặt máy)"}</ChuD>
+      </View>
+    </TheD>
   );
 }
 

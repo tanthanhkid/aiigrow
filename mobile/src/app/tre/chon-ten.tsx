@@ -1,5 +1,6 @@
 // «Máy đang khoá · Ai đang dùng máy?» (con-dt-khac 05 them-28ir0qe4, PIN theo bé 06/11 — L13): chạm tên ⇒ nhập PIN 4 số (/tre/pin);
 // bé chưa có PIN ⇒ vào thẳng (máy chủ trả `canDatPin`, Ba Mẹ được nhắc đặt). «Ba Mẹ nhập mã» ⇒ mã Ba Mẹ đăng xuất phiên (/tre/ba-me, #1091).
+// #1183 điện thoại: hai nút đúng việc — «Mở máy cho Ba Mẹ» (/tre/ba-me?viec=mo) và «Gỡ máy này» (/tre/ba-me?viec=go, nhập mã là gỡ luôn).
 // Máy chưa ghép ⇒ /tre/ghep. Ba Mẹ đang dùng máy (ho-so › baMeDung) ⇒ /tre/ba-me (màn «Ba Mẹ đang dùng»).
 // #267 (máy dùng chung nhiều bé): «Máy cả nhà · Android · đang khoá», mỗi bé hiện số sao (ho-so › con[].sao — âm khi nợ), «Sao, danh sách đi
 // theo bé đang dùng.»
@@ -45,8 +46,16 @@ function DanhSach() {
       await vao(r.phienCon, i);
     });
   };
+  const dienThoai = d.dienThoai ?? Platform.OS !== "web";
+  const day = dienThoai ? (
+    <>
+      <NutD chu="Mở máy cho Ba Mẹ" ic="mo_khoa" bam={() => router.push("/tre/ba-me?viec=mo")} />
+      <NutD chu="Gỡ máy này" loai="phu" ic="x" bam={() => router.push("/tre/ba-me?viec=go")} />
+      <ChuD co={13} mau={D.chu2} giua>Cả hai cần «Mã mở máy» trong app Ba Mẹ.</ChuD>
+    </>
+  ) : <NutD chu="Ba Mẹ nhập mã" loai="phu" ic="khoa" bam={() => router.push("/tre/ba-me")} />;
   return (
-    <ManD day={<NutD chu="Ba Mẹ nhập mã" loai="phu" ic="khoa" bam={() => router.push("/tre/ba-me")} />}>
+    <ManD day={day}>
       <View style={{ alignSelf: "flex-start" }}><PillD chu={d.tenMay ? `${d.tenMay} · đang khoá` : "Máy đang khoá"} ic="khoa" /></View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <Rob ten="rob-goc" co={110} />

@@ -1,5 +1,5 @@
 // #1096 — mã Ba Mẹ trên app AiiGrow phía Con (iPhone/iPad) khi MẤT MẠNG: máy tự kiểm mã bằng bí mật offline (MaOffline), rồi Ba Mẹ chọn
-// «Mở máy cho Ba Mẹ» (phiên Ba Mẹ tại máy, khiên gỡ tới hạn) hoặc «Đăng xuất và gỡ máy» (JS: datMay(null) ⇒ quenLanGhep gỡ khiên + lịch).
+// «Mở máy cho Ba Mẹ» (phiên Ba Mẹ tại máy, khiên gỡ tới hạn) hoặc «Gỡ máy này» (JS: datMay(null) ⇒ quenLanGhep gỡ khiên + lịch).
 // Có mạng lại: JS báo máy chủ (POST ba-me-mo-offline / ba-me-go-may {offline}); DongBo.ghiPhien giữ phiên Ba Mẹ offline tới hạn
 // cho tới khi máy chủ biết. Hợp đồng JS: mobile/modules/aiigrow-khien/src/vo.ts.
 import Foundation
