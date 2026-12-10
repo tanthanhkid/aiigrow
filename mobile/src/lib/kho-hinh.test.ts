@@ -38,6 +38,8 @@ test("tìm: có dấu so có dấu, không dấu so bỏ dấu, theo đầu từ
   assert.deepEqual(ma("  "), KHO_HINH.map((x) => x.ma), "ô tìm trống ⇒ cả kho");
   assert.equal(ma("", "giup_ba_me").length, 15);
   assert.deepEqual(ma("đàn", "van_dong"), []);
+  assert.deepEqual(ma("đàn", "khac"), [], "chip Khác + «đàn» không rơi sang so bỏ dấu ra «Đánh răng»");
+  assert.deepEqual(ma("đàn", "hoc"), [], "chip Học + «đàn» không ra «Chữ ABC» (đánh vần)");
   assert.deepEqual(ma("xyz"), []);
   assert.ok(ma("đan").includes("dan_piano") && ma("đan").includes("dan_guitar"), "thiếu dấu ⇒ so bỏ dấu");
   assert.deepEqual(ma("tươi"), ["tuoi_cay"]);

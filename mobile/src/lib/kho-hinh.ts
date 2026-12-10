@@ -117,10 +117,12 @@ const TU_KHONG_DAU = new Map(KHO_HINH.map((x) => [x.ma, tuCua(x).map(boDauHinh)]
  *  gõ có dấu thì so có dấu («đàn» không ra «Đánh răng»), gõ không dấu thì so bỏ dấu. */
 export function locKhoHinh(tim: string, nhom: NhomHinh | null): HinhViec[] {
   const cac = thuong(tim).split(/[\s,/]+/).filter(Boolean);
-  const loc = (chat: boolean) => KHO_HINH.filter((x) => (!nhom || x.nhom === nhom) && cac.every((c) => {
+  const loc = (chat: boolean) => KHO_HINH.filter((x) => cac.every((c) => {
     const coDau = chat && boDauHinh(c) !== c;
     return (coDau ? TU_CO_DAU : TU_KHONG_DAU).get(x.ma)!.some((t) => t.startsWith(coDau ? c : boDauHinh(c)));
   }));
-  const ra = loc(true);
-  return ra.length ? ra : loc(false);   // gõ dở / thiếu dấu («đan», «tươi») ⇒ so bỏ dấu
+  // Chọn cách so trên CẢ kho rồi mới lọc chip: «đàn» + chip Khác ⇒ trống, không rơi sang so bỏ dấu ra «Đánh răng».
+  const chat = loc(true);
+  const ra = chat.length ? chat : loc(false);   // gõ dở / thiếu dấu («đan», «tươi») ⇒ so bỏ dấu
+  return nhom ? ra.filter((x) => x.nhom === nhom) : ra;
 }
