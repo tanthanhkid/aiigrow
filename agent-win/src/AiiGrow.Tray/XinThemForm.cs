@@ -681,7 +681,8 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         var cu = _dsApp;
         var dangQuet = r.Ok && r.Status == "chua_quet";
         if (r.Ok && (moi.Count > 0 || !dangQuet)) _dsApp = moi;
-        else _dsApp ??= moi;
+        // #1154: không có trả lời mới ⇒ giữ danh sách cũ nhưng BỎ dấu đã duyệt (danh sách tĩnh có thể từ bé khác / luật cũ — ẩn nhầm thì Con mất đường xin)
+        else _dsApp = _dsApp == null ? moi : _dsApp.Select(a => a.DaDuyet ? new AppTrenMay { Muc = a.Muc, Ten = a.Ten } : a).ToList();
         // dịch vụ đang quét ⇒ «Đang đọc app…» và hỏi lại (tối đa ~5 phút); dịch vụ cũ / lỗi ⇒ thôi hỏi, hiện «Chưa đọc được…»
         var daTaiCu = _daTaiApp;
         var hoiTiep = dangQuet && _dsApp.Count == 0 && ++_lanHoi < 30;
