@@ -47,6 +47,6 @@ trước golive sửa thành **360** rồi chạy `scripts/deploy-prod.sh` — c
 Cổng ~2,5 phút khi đã cài (25/10: trước ~10 phút): bỏ cài khi lockfile không đổi, nhánh máy chủ ∥ nhánh app, cache Metro riêng của cổng,
 `pha.mjs` luồng ∥ cổng giao diện chia ba lượt (`PHA_MAN`) — chi tiết đầu `scripts/deploy-prod.sh`.
 
-**Quy trình PR (app Ba Mẹ).** Trước PR chạy `bash mobile/scripts/cong-pr.sh` (lint + tsc mobile, tsc + test liên quan server, `pha-theo-diff`). Lượt `pha.mjs --giao-dien` đủ chạy trên CI
+**Quy trình PR (app Ba Mẹ).** Quy trình 10/12: Mac **không chạy nặng** (không pha đủ, không build/test lớn; `cong-pr.sh` không còn bắt buộc, chỉ chạy khi cần kiểm nhẹ). PR → Fable lên plan review → Opus review song song (có lỗi ⇒ sửa ⇒ review lại, ≤3 lượt) → merge squash tuần tự, **không chờ CI**. CI trên main đỏ ⇒ workflow `ci-do-tao-issue` tự tạo issue nhãn `ci-do` (mỗi workflow/job một issue, tự đóng khi xanh lại) — sửa sau bằng PR mới, **không revert**. `bash mobile/scripts/cong-pr.sh` (lint + tsc mobile, tsc + test liên quan server, `pha-theo-diff`) chỉ dùng khi cần kiểm nhẹ. Lượt `pha.mjs --giao-dien` đủ chạy trên CI
 (workflow `mobile`, 6 shard `PHA_SHARD=i/6`, chạy trên `pull_request` + `workflow_dispatch`), không chạy trên Mac. Đổi chữ giao diện thì sửa kịch bản pha trong cùng PR; test không dùng đồng hồ thật.
 Chi tiết: `docs/CI-RA-LOI.md`, `mobile/AGENTS.md`.

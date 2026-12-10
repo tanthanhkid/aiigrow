@@ -1,0 +1,248 @@
+name: ci-do-tao-issue
+
+# CI trên main đỏ ⇒ tự tạo issue nhãn `bug` + `ci-do`, mỗi issue một cặp workflow/job đỏ. Sửa sau, KHÔNG revert.
+# - Đỏ = failure / timed_out / startup_failure / cancelled. Run cancelled bỏ qua nếu đã có run mới hơn cùng workflow
+#   trên main (bị concurrency huỷ, không phải lỗi).
+# - Đã có issue MỞ nhãn ci-do cùng workflow+job ⇒ chỉ comment thêm lượt đỏ mới (link run, sha), không tạo trùng.
+# - Run sau có job đó xanh (success) ⇒ comment «Đã xanh lại ở <run>» rồi đóng. Job skipped (lọc paths/if) không tính là xanh.
+# - Lưới an toàn: cron 6 giờ/lần quét run main 24 giờ qua, run đỏ nào chưa có dấu `ci-do-run:` thì xử lý bù.
+# - Khoá chống trùng: `<!-- ci-do:<workflow>:<job> -->` ở thân issue; `<!-- ci-do-run:<id>.<attempt>:<job> -->` mỗi lượt đã ghi.
+# Chỉ dùng GITHUB_TOKEN. Chạy tay: gh workflow run ci-do-tao-issue -f run_id=<id run>   (bỏ run_id = quét 24 giờ)
+on:
+  workflow_run:
+    workflows: [mobile, agent-win, agent-mac, agent-android, agent-ios, quet]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Id một run trên main để xử lý (để trống = quét 24 giờ qua)'
+        required: false
+
+permissions: {}
+
+concurrency:
+  # Mỗi run nguồn một nhóm (không để GitHub huỷ lượt đang chờ khi nhiều run xong cùng lúc); lượt quét/chạy tay một nhóm riêng.
+  # Chống trùng giữa các lượt song song: đọc lại issue mở + dấu run ngay trước khi tạo/comment.
+  group: ci-do-tao-issue-${{ github.event.workflow_run.id || 'quet-bu' }}
+  cancel-in-progress: false
+
+jobs:
+  xu-ly:
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event != 'pull_request' &&
+       contains(fromJSON('["success","failure","timed_out","startup_failure","cancelled"]'), github.event.workflow_run.conclusion))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write         # tạo nhãn, tạo/comment/đóng issue
+      actions: read         # đọc run và job
+      contents: read        # commits/<sha>/pulls
+      pull-requests: read   # tìm PR đã merge ra commit
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}
+      WORKFLOWS: 'mobile agent-win agent-mac agent-android agent-ios quet'
+    steps:
+      - name: Tạo nhãn ci-do (nếu chưa có)
+        run: |
+          gh label create ci-do --color B60205 \
+            --description 'CI trên main đỏ — workflow ci-do-tao-issue tự tạo' --force
+
+      - name: Tạo / cập nhật / đóng issue theo job
+        run: |
+          set -euo pipefail
+          TOM="$GITHUB_STEP_SUMMARY"
+          ghi() { echo "$*"; echo "- $*" >> "$TOM"; }
+          echo "## ci-do-tao-issue (${{ github.event_name }})" >> "$TOM"
+
+          # Dấu đã ghi trong 2 ngày: thân issue ci-do + mọi comment issue (để không ghi lặp một lượt run).
+          TU=$(date -u -d '2 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          DA_GHI=$( { gh issue list --label ci-do --state all --limit 200 --search "updated:>=$TU" --json body --jq '.[].body';
+                      gh api --paginate "repos/$GH_REPO/issues/comments?since=$TU&per_page=100" --jq '.[].body'; } \
+                    | grep -o 'ci-do-run:[^ ]*' || true)
+
+          # Mọi dấu ci-do-run trên một issue (thân + comment), dạng ci-do-run:<id>.<lần>:<job>.
+          dau_issue() {
+            { gh api "repos/$GH_REPO/issues/$1" --jq '.body // ""';
+              gh api --paginate "repos/$GH_REPO/issues/$1/comments?per_page=100" --jq '.[].body'; } \
+              | grep -o 'ci-do-run:[^ ]*' || true
+          }
+
+          xu_ly_run() {
+            local RUN_ID=$1
+            local INFO WF WF_ID SHA SHA7 URL KL NHANH SO_LAN LAN JOBS MO DO PR SAU DONG_PR COMMIT_MSG
+            INFO=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID")
+            WF=$(jq -r .name <<<"$INFO"); WF_ID=$(jq -r .workflow_id <<<"$INFO"); SHA=$(jq -r .head_sha <<<"$INFO")
+            URL=$(jq -r .html_url <<<"$INFO"); KL=$(jq -r '.conclusion // "chưa-xong"' <<<"$INFO")
+            NHANH=$(jq -r .head_branch <<<"$INFO"); SO_LAN=$(jq -r .run_number <<<"$INFO"); LAN=$(jq -r .run_attempt <<<"$INFO")
+            SHA7=${SHA:0:7}
+            echo "::group::run $RUN_ID: $WF #$SO_LAN $KL nhánh $NHANH commit $SHA"
+            if [ "$NHANH" != "main" ] || [ "$(jq -r .event <<<"$INFO")" = "pull_request" ]; then
+              ghi "$WF #$SO_LAN: không phải main — bỏ qua"; echo "::endgroup::"; return 0
+            fi
+            case "$KL" in
+              success|failure|timed_out|startup_failure|cancelled) ;;
+              *) ghi "$WF #$SO_LAN: kết luận $KL — bỏ qua"; echo "::endgroup::"; return 0 ;;
+            esac
+            if [ "$KL" = "cancelled" ]; then
+              local MOI
+              MOI=$(gh api "repos/$GH_REPO/actions/workflows/$WF_ID/runs?branch=main&per_page=20" \
+                --jq "[.workflow_runs[] | select(.id > $RUN_ID and .event != \"pull_request\")] | length")
+              if [ "$MOI" != "0" ]; then
+                ghi "$WF #$SO_LAN: cancelled do có run mới hơn — bỏ qua"; echo "::endgroup::"; return 0
+              fi
+            fi
+
+            JOBS=$(gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[]' | jq -s .)
+            MO=$(gh issue list --label ci-do --state open --limit 200 --json number,body)
+
+            # 1) Job xanh lại ⇒ đóng issue mở của đúng workflow+job đó.
+            while IFS=$'\t' read -r SO JOB; do
+              [ -z "$SO" ] && continue
+              local XANH_LAI=0 MOI_NHAT
+              if [ "$JOB" = "(toàn workflow)" ]; then
+                if [ "$KL" = "success" ]; then XANH_LAI=1; fi   # chỉ run thành công mới chứng tỏ workflow chạy lại được
+              elif jq -e --arg j "$JOB" 'any(.[]; .name == $j and .conclusion == "success")' <<<"$JOBS" >/dev/null; then
+                XANH_LAI=1
+              fi
+              if [ "$XANH_LAI" = "1" ]; then
+                # Không đóng bằng một run CŨ hơn lượt đỏ đã ghi trên issue (sự kiện đến trễ / quét bù).
+                MOI_NHAT=$(dau_issue "$SO" | sed -E 's/^ci-do-run:([0-9]+).*/\1/' | sort -n | tail -1)
+                if [ -n "$MOI_NHAT" ] && [ "$RUN_ID" -lt "$MOI_NHAT" ]; then
+                  ghi "#$SO: run #$SO_LAN cũ hơn lượt đỏ đã ghi — không đóng"; continue
+                fi
+                gh issue comment "$SO" --body "Đã xanh lại ở [$WF #$SO_LAN]($URL) (commit \`$SHA7\`). Đóng issue."
+                gh issue close "$SO" --reason completed
+                ghi "Đóng #$SO ($WF / $JOB) — xanh lại ở #$SO_LAN"
+              fi
+            done < <(jq -r --arg wf "$WF" '.[] | .number as $n | (.body // "")
+                       | capture("<!-- ci-do:(?<w>[^:]*):(?<j>.*) -->") | select(.w == $wf) | "\($n)\t\(.j)"' <<<"$MO")
+
+            if [ "$KL" = "success" ]; then echo "::endgroup::"; return 0; fi
+
+            # 2) Run đỏ ⇒ mỗi job đỏ một issue (hoặc comment vào issue đang mở).
+            DO=$(jq -c '[.[] | select(.conclusion != null and
+                   ((.conclusion | IN("success","skipped","neutral")) | not))]' <<<"$JOBS")
+            if [ "$(jq length <<<"$DO")" = "0" ]; then
+              # startup_failure / lỗi trước khi có job: gom vào một issue cấp workflow.
+              DO=$(jq -nc --arg u "$URL" --arg k "$KL" '[{name: "(toàn workflow)", html_url: $u, conclusion: $k, steps: []}]')
+            fi
+
+            # Job đã xanh ở một run MỚI hơn trên main (run đỏ này đến trễ) ⇒ không ghi.
+            local XANH_SAU="[]" R2 KL2
+            while read -r R2 KL2; do
+              [ -z "$R2" ] && continue
+              XANH_SAU=$(jq -s 'add | unique' <(echo "$XANH_SAU") \
+                <(gh api --paginate "repos/$GH_REPO/actions/runs/$R2/jobs?per_page=100" \
+                    --jq '.jobs[] | select(.conclusion == "success") | .name' | jq -R . | jq -s .))
+              if [ "$KL2" = "success" ]; then XANH_SAU=$(jq -c '. + ["(toàn workflow)"]' <<<"$XANH_SAU"); fi
+            done < <(gh api "repos/$GH_REPO/actions/workflows/$WF_ID/runs?branch=main&status=completed&per_page=20" \
+                       --jq ".workflow_runs[] | select(.id > $RUN_ID and .event != \"pull_request\") | \"\\(.id) \\(.conclusion)\"")
+
+            PR=$(gh api "repos/$GH_REPO/commits/$SHA/pulls" --jq '[.[] | select(.merged_at != null)][0].number // empty' || true)
+            if [ -z "$PR" ]; then
+              PR=$(gh pr list --search "$SHA" --state merged --limit 1 --json number --jq '.[0].number // empty' || true)
+            fi
+            if [ -n "$PR" ]; then
+              local PR_INFO
+              PR_INFO=$(gh pr view "$PR" --json title,author)
+              SAU="#$PR"
+              DONG_PR="- PR: #$PR — $(jq -r .title <<<"$PR_INFO") (tác giả @$(jq -r .author.login <<<"$PR_INFO"))"
+            else
+              SAU="$SHA7"
+              DONG_PR="- PR: không tìm thấy PR đã merge cho commit này"
+            fi
+            COMMIT_MSG=$(gh api "repos/$GH_REPO/commits/$SHA" --jq '.commit.message | split("\n")[0]' || echo "")
+
+            while read -r J; do
+              local JOB JOB_URL JOB_KL STEPS KHOA DAU SO
+              JOB=$(jq -r .name <<<"$J"); JOB_URL=$(jq -r .html_url <<<"$J"); JOB_KL=$(jq -r .conclusion <<<"$J")
+              DAU="ci-do-run:$RUN_ID.$LAN:${JOB// /_}"
+              if grep -qxF -- "$DAU" <<<"$DA_GHI"; then
+                ghi "$WF / $JOB @ #$SO_LAN: đã ghi trước đó — bỏ qua"; continue
+              fi
+              if jq -e --arg j "$JOB" 'index($j) != null' <<<"$XANH_SAU" >/dev/null; then
+                ghi "$WF / $JOB @ #$SO_LAN: đã xanh ở run mới hơn — không ghi"; continue
+              fi
+              STEPS=$(jq -r '.steps[]? | select(.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "cancelled")
+                             | "  - bước \(.number): \(.name) (\(.conclusion))"' <<<"$J")
+              KHOA="<!-- ci-do:$WF:$JOB -->"
+              MO=$(gh issue list --label ci-do --state open --limit 200 --json number,body)   # đọc lại: lượt song song có thể vừa tạo
+              SO=$(jq -r --arg k "$KHOA" '[.[] | select((.body // "") | contains($k))][0].number // empty' <<<"$MO")
+              if [ -n "$SO" ] && dau_issue "$SO" | grep -qxF -- "$DAU"; then
+                ghi "$WF / $JOB @ #$SO_LAN: #$SO đã có lượt này — bỏ qua"; continue
+              fi
+              {
+                if [ -z "$SO" ]; then
+                  echo "$KHOA"
+                  echo "Workflow \`$WF\` trên nhánh \`main\` kết luận **$KL**."
+                else
+                  echo "Lượt đỏ mới: workflow \`$WF\` kết luận **$KL**."
+                fi
+                echo "<!-- $DAU -->"
+                echo
+                echo "- Run: [$WF #$SO_LAN]($URL)"
+                echo "- Job đỏ: [$JOB]($JOB_URL) ($JOB_KL)"
+                if [ -n "$STEPS" ]; then echo "$STEPS"; fi
+                echo "- Commit: \`$SHA7\` — $COMMIT_MSG"
+                echo "$DONG_PR"
+                if [ -z "$SO" ]; then
+                  echo
+                  echo "Issue này tự đóng khi job trên xanh lại ở một run sau trên main."
+                fi
+              } > than.md
+              if [ -n "$SO" ]; then
+                gh issue comment "$SO" --body-file than.md >/dev/null
+                ghi "Comment #$SO ($WF / $JOB) — lượt đỏ #$SO_LAN"
+              else
+                local LINK
+                LINK=$(gh issue create --title "CI đỏ: $WF / $JOB (sau $SAU)" --label bug --label ci-do --body-file than.md)
+                ghi "Tạo $LINK ($WF / $JOB) — lượt đỏ #$SO_LAN"
+                # Hai lượt song song có thể cùng tạo: giữ issue số nhỏ nhất, đóng bản trùng.
+                local TRUNG GIU
+                TRUNG=$(gh issue list --label ci-do --state open --limit 200 --json number,body \
+                          --jq "[.[] | select((.body // \"\") | contains(\"$KHOA\")) | .number] | sort")
+                GIU=$(jq -r '.[0] // empty' <<<"$TRUNG")
+                for T in $(jq -r '.[1:][]' <<<"$TRUNG"); do
+                  gh issue comment "$T" --body "Trùng với #$GIU (cùng workflow/job) — đóng." >/dev/null
+                  gh issue close "$T" --reason "not planned"
+                  ghi "Đóng #$T — trùng #$GIU"
+                done
+              fi
+            done < <(jq -c '.[]' <<<"$DO")
+            echo "::endgroup::"
+          }
+
+          if [ -n "$RUN_ID" ]; then
+            xu_ly_run "$RUN_ID"
+            exit 0
+          fi
+
+          # Quét bù: mỗi workflow, các run main 24 giờ qua. Run xanh mới nhất xử lý TRƯỚC (đóng issue đã xanh lại),
+          # rồi các run đỏ mới hơn nó (cũ → mới). Run đỏ cũ hơn run xanh mới nhất thì bỏ.
+          TU24=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          for W in $WORKFLOWS; do
+            RUNS=$(gh api "repos/$GH_REPO/actions/workflows/$W.yml/runs?branch=main&status=completed&created=>=$TU24&per_page=100" \
+                     --jq '[.workflow_runs[] | select(.event != "pull_request")] | sort_by(.id)') || { ghi "$W: không đọc được run"; continue; }
+            XANH=$(jq -r '[.[] | select(.conclusion == "success")] | last | .id // 0' <<<"$RUNS")
+            if [ "$XANH" != "0" ]; then xu_ly_run "$XANH"; fi   # đóng trước, rồi mới ghi các run đỏ mới hơn
+            for R in $(jq -r --argjson x "$XANH" '.[] | select(.id > $x and
+                         (.conclusion | IN("failure","timed_out","startup_failure","cancelled"))) | .id' <<<"$RUNS"); do
+              xu_ly_run "$R"
+            done
+          done
+
+      - name: Để lại dấu khi chính workflow này lỗi
+        if: failure()
+        run: |
+          echo "::error::ci-do-tao-issue lỗi khi xử lý run ${RUN_ID:-quét-bù} — lượt quét 6 giờ sẽ xử lý bù; xem log bước trước."
+          {
+            echo "## ci-do-tao-issue LỖI"
+            echo "Không xử lý trọn run \`${RUN_ID:-quét bù}\` (sự kiện \`${{ github.event_name }}\`)."
+            echo "Lượt quét cron 6 giờ sẽ thử lại các run đỏ chưa có dấu \`ci-do-run:\`. Chạy tay: \`gh workflow run ci-do-tao-issue -f run_id=<id>\`."
+          } >> "$GITHUB_STEP_SUMMARY"

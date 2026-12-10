@@ -61,7 +61,7 @@ nhánh riêng nhỏ, merge trước.
 - **Máy 16 GB — việc nặng phải xếp hàng:** mọi `npm test`, `next build`, `tsc`, `gradlew`, `xcodebuild`, `dotnet` chạy qua
   `tools/thiet-ke-chot/nang.sh <lệnh>` (khoá chung, chờ tối đa 15 phút). Không chạy Docker, không deploy.
 - Mọi vòng chờ có hạn ≤15 phút; không chờ CI. Xong: PR → skill `code-review` (≤3 lượt) → merge squash → báo và DỪNG.
-  CI main đỏ ⇒ `git revert` commit merge của mình.
+  CI main đỏ ⇒ (từ 10/12) workflow `ci-do-tao-issue` tự tạo issue nhãn `ci-do`, sửa sau, không revert.
 - Nghiệm thu: test cục bộ xanh + (UI) chụp màn hình bản dựng, đặt cạnh HTML thiết kế, ghi lệch còn lại vào PR.
 - Không deploy hosting/Worker/store. Deploy theo lô sau khi phiên chính kiểm localhost.
 
