@@ -100,7 +100,8 @@ export function FormQuaNha({ con, goiY, daCo, lt, ban, xoaLoiMan, xong }: {
 /** Lưới hình 4 cột: 7 ô + «Xem tất cả»; mở ra đủ hình + «Thu gọn». Bấm lại ô đang chọn ⇒ bỏ chọn (máy chủ đoán hình theo tên). */
 function LuoiHinhQua({ chon, doi }: { chon: string | null; doi: (h: string | null) => void }) {
   const [het, setHet] = useState(false);
-  const xep = chon && HINH_QUA_NHA.indexOf(chon) >= HINH_SAN ? [chon, ...HINH_QUA_NHA.filter((h) => h !== chon)] : HINH_QUA_NHA;
+  // hình đang chọn ngoài 7 ô đầu — kể cả mã gợi ý máy chủ không có trong lưới (vd «do_choi» của «Đồ chơi nhỏ») — đưa lên đầu để luôn thấy ô đang chọn
+  const xep = chon && !HINH_QUA_NHA.slice(0, HINH_SAN).includes(chon) ? [chon, ...HINH_QUA_NHA.filter((h) => h !== chon)] : HINH_QUA_NHA;
   const o: (string | null)[] = [...(het ? xep : xep.slice(0, HINH_SAN)), null];
   const hang: (string | null)[][] = [];
   for (let i = 0; i < o.length; i += 4) hang.push(o.slice(i, i + 4));
