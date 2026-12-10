@@ -117,12 +117,16 @@ export default function BaMe() {
     setVoHan(!!r.denKhiKetThuc);
     setDen(Number.isFinite(d) ? d : Date.now() + (soPhut ?? 60) * 60_000);
   }, "Chưa mở được — thử lại nhé.");
+  // máy chủ đã gỡ mà bước sau (bỏ token) lỗi ⇒ bấm lại không gửi lại ba-me-go-may (vé cũ ⇒ 401, token bị bỏ mà khiên còn)
+  const daGo = useRef(false);
   const goMay = () => gui(async () => {
-    if (ve === VE_OFF) {
+    if (daGo.current) { /* đã gỡ trên máy chủ, chỉ làm nốt phần trên máy */ }
+    else if (ve === VE_OFF) {
       // #1096 mất mạng: nhớ token để có mạng lại báo máy chủ gỡ ghép; bỏ token ⇒ khiên gỡ ngay (datMay(null))
       const tk = may.lay();
       if (tk && maOff) await themBaoBaMe({ loai: "go", token: tk, ma: maOff.ma, luc: maOff.luc });
     } else await may.goi("ba-me-go-may", { ve });
+    daGo.current = true;
     setHoiGo(false);                    // đóng bảng xác nhận; giữ màn này (nút còn «đang chạy») tới khi chuyển màn
     await may.dat(null);                // máy đã rời gia đình ⇒ bỏ token máy (khiên gỡ ngay)
     // #1140: chuyển màn ngay khi bảng đang đóng ⇒ iOS bỏ lệnh điều hướng, màn đứng yên tới khi tắt app ⇒ đợi bảng đóng hẳn (như ChipTen #824)
