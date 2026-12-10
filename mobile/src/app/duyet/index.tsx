@@ -39,7 +39,7 @@ export default function DuyetDs() {
   });
   const { lam, loi: loiLam, dangChay } = useLam();
   const [guiLoat, setGuiLoat] = useState(false);
-  const [boQua, setBoQua] = useState(0);   // #1162: số lượt máy chủ không duyệt vì nghi trùng (lần «Duyệt cả» vừa rồi)
+  const [boQua, setBoQua] = useState<{ da: number; bo: number } | null>(null);   // #1162: lần «Duyệt cả» vừa rồi: đã duyệt / máy chủ bỏ qua vì nghi trùng
   if (!d) return <Man lui={{ chu: "Việc & quà" }} tieu="Chờ duyệt"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const nhieuCon = new Set(d.ds.map((x) => x.child_id)).size > 1;
   const ten = nhieuCon ? "Các con" : d.ten;
@@ -70,12 +70,12 @@ export default function DuyetDs() {
     return lam(async () => {
       const r = await bm.goi<{ daDuyet: number; sao: number; boQua?: string[] }>("duyet-hang-loat", { ids: dsDuyet.map((x) => x.id), loiKhen: KHEN_LOAT });
       // #1162: máy chủ bỏ qua lượt vừa bị gắn nghi trùng (vd Con nộp lại ảnh cũ sau lúc tải danh sách) ⇒ màn xong chỉ kể lượt đã duyệt thật
-      const bo = new Set(r.boQua ?? []), da = dsDuyet.filter((x) => !bo.has(x.id));
-      if (!da.length) { setBoQua(bo.size); await tai(); return; }
-      setBoQua(0);
+      //   có lượt bị bỏ qua ⇒ ở lại danh sách (tải lại) kèm lời báo, không sang màn xong như thể đã duyệt hết
+      if (r.boQua?.length) { setBoQua({ da: r.daDuyet, bo: r.boQua.length }); await tai(); return; }
+      setBoQua(null);
       router.replace({ pathname: "/duyet-xong", params: {
-        loat: "1", con: d.conId ?? "", ten, sao: String(r.boQua ? r.sao : r.sao || tong), khen: KHEN_LOAT, ids: da.map((x) => x.id).join(","),
-        ds: JSON.stringify(da.map((x) => ({ t: x.ten, s: x.sao ?? x.diem }))),
+        loat: "1", con: d.conId ?? "", ten, sao: String(r.sao || tong), khen: KHEN_LOAT, ids: dsDuyet.map((x) => x.id).join(","),
+        ds: JSON.stringify(dsDuyet.map((x) => ({ t: x.ten, s: x.sao ?? x.diem }))),
         ...(d.sao !== null && d.conId ? { saoTruoc: String(d.sao), noTruoc: String(d.no) } : {}),
       } } as never);
     }, { hangDoi: true }).finally(() => setGuiLoat(false));
@@ -123,7 +123,7 @@ export default function DuyetDs() {
         </View>
       )}
       {!choMang ? <BaoLoi loi={loiLam} /> : null}
-      {!choMang && boQua ? <BaoLoi loi={`${boQua} việc giống ảnh đã nộp trước — xem trước khi duyệt`} /> : null}
+      {!choMang && boQua ? <BaoLoi loi={`${boQua.da ? `Đã duyệt ${boQua.da} việc · ` : ""}${boQua.bo} việc giống ảnh đã nộp trước — xem trước khi duyệt`} /> : null}
       {dsDuyet.map((x) => <TheLuot key={x.id} x={x} nhieuCon={nhieuCon} />)}
       {dsTrung.length ? <TieuMuc chu={`Cần xem kỹ · ${dsTrung.length}`} /> : null}
       {dsTrung.map((x) => <TheLuot key={x.id} x={x} nhieuCon={nhieuCon} />)}

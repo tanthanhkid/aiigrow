@@ -350,11 +350,11 @@ export async function nop(con: string, subId: string, b: { anh?: AnhNop[]; ghiCh
       await t(`insert into evidence(id, submission_id, child_id, mime, du_lieu, bam) values ($1,$2,$3,$4,$5,$6)`, [newId(), s.id, con, a.mime, a.buf, a.bam]);
     }
     // #433 B9: giữ số sao của việc LÚC NỘP (diem_nop) — Ba Mẹ sửa điểm việc sau đó không đổi số sao lượt đang chờ
-    // #1162: «Làm lại» = bằng chứng mới hoàn toàn ⇒ cờ nghi trùng tính lại theo lần nộp này (không dính cờ lần trước — «Duyệt cả» bỏ qua lượt
+    // #1162: «Làm lại» kèm tệp mới ⇒ cờ nghi trùng tính lại theo lần nộp này (không dính cờ lần trước — «Duyệt cả» bỏ qua lượt
     // nghi trùng); «Cần bổ sung» chỉ thêm tệp ⇒ giữ cờ cũ
     await t(`update submissions set trang_thai = 'cho_duyet', nop_luc = $3, ghi_chu = coalesce(nullif($2, ''), ghi_chu),
              nghi_trung = case when $6 then $4 else nghi_trung or $4 end, loi_nhan = null, diem_nop = $5 where id = $1`,
-      [s.id, ghiChu, now, trung, nv.diem, s.trang_thai === "lam_lai"]);
+      [s.id, ghiChu, now, trung, nv.diem, s.trang_thai === "lam_lai" && anh.length > 0]);
     await ghiSuKien(fam, "nop_nhiem_vu", { luot: s.id, ten: nv.ten, nghi_trung: trung }, { con }, t);   // #1054: `luot` ⇒ thông báo mở đúng bài nộp
     if (trung) await canhBao(fam, "bang_chung_trung", "chu_y", `Ảnh nộp cho «${nv.ten}» giống ảnh con đã nộp trước đây`, { con, chiTiet: { submission: s.id } }, t);
     return { dong: null, fam, tuDuyet: nv.tu_duyet, trung };
