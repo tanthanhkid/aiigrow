@@ -32,8 +32,8 @@ export default function ThemWeb() {
 }
 function ThemWebCon({ con }: { con: string }) {
   const { d, loi, matMang, tai } = useTai(async () => {
-    const [ct, w, ds] = await Promise.all([bm.goi<ConChiTiet>(`con/${con}`), bm.goi<ThongKeWeb>(`con/${con}/web?ngay=30`).catch(() => null), napDanhSach(con).catch(() => null)]);
-    const daCo = new Set([...(ds?.web.tinhPhut ?? []), ...(ds?.web.khongTinhPhut ?? [])].flatMap((r) => [r.ten, ...r.muc]).map((m) => m.toLowerCase()));
+    const [ct, w, ds] = await Promise.all([bm.goi<ConChiTiet>(`con/${con}`), bm.goi<ThongKeWeb>(`con/${con}/web?ngay=30`).catch(() => null), napDanhSach(con)]);   // danh sách lỗi ⇒ báo lỗi + Thử lại (không coi như trống: gợi ý sẽ chọn sẵn đè nhóm trang đã có)
+    const daCo = new Set([...ds.web.tinhPhut, ...ds.web.khongTinhPhut].flatMap((r) => [r.ten, ...r.muc]).map((m) => m.toLowerCase()));
     return { ten: ct.ten, tuoi: ct.namSinh ? new Date().getFullYear() - ct.namSinh : null, w, daCo };
   });
   const [go, setGo] = useState("");
