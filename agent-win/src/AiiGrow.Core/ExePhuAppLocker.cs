@@ -106,15 +106,40 @@ public static class ExePhuAppLocker
         return (pub, prod, bin);
     }
 
-    private static readonly Regex ORegex = new(@"(?:^|,\s*)O=(?:""(?<q>[^""]*)""|(?<v>[^,]*))", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    // #1184: AppLocker ghi O= KHÔNG có ngoặc kép dù giá trị có dấu phẩy («O=ANOMALY INNOVATIONS, INC HTTPS://ANOMA.LY/, L=DOVER, …») ⇒ giá trị kéo tới dấu phẩy
+    // đứng trước khoá kế tiếp («, L=»), không cắt ở dấu phẩy đầu (trước đây ra «ANOMALY INNOVATIONS», lệch O= của chứng chỉ «Anomaly Innovations, Inc https://anoma.ly/»).
+    // Tách theo dấu phẩy NGOÀI ngoặc kép: «O=» nằm trong giá trị có ngoặc của khoá khác (CN="Ai đó, O=Anomaly…, X=") không được coi là O=.
+    private static readonly Regex KhoaRegex = new(@"^\s*(?<k>[A-Za-z][A-Za-z0-9.]*)\s*=(?<v>.*)$", RegexOptions.Compiled | RegexOptions.Singleline);
 
-    /// <summary>Giá trị O= (tổ chức) trong tên nhà phát hành AppLocker hoặc Subject chứng chỉ («CN=…, O=…, L=…»).</summary>
+    /// <summary>Giá trị O= (tổ chức) trong tên nhà phát hành AppLocker hoặc Subject chứng chỉ («CN=…, O=…, L=…»). Giá trị có dấu phẩy: chứng chỉ để trong ngoặc
+    /// kép, AppLocker để trần — cả hai ra cùng một chuỗi. Chỉ lấy O= đứng ở vị trí khoá (không lấy «O=» nằm trong giá trị có ngoặc kép của khoá khác).</summary>
     public static string? GiaTriO(string? ten)
     {
         if (string.IsNullOrWhiteSpace(ten)) return null;
-        var m = ORegex.Match(ten);
-        if (!m.Success) return null;
-        var v = (m.Groups["q"].Success ? m.Groups["q"].Value : m.Groups["v"].Value).Trim();
+        var phan = new List<string>();
+        var cur = new System.Text.StringBuilder();
+        var ngoac = false;
+        foreach (var ch in ten)
+        {
+            if (ch == '"') ngoac = !ngoac;
+            if (ch == ',' && !ngoac) { phan.Add(cur.ToString()); cur.Clear(); }
+            else cur.Append(ch);
+        }
+        phan.Add(cur.ToString());
+        string? o = null;
+        foreach (var p in phan)
+        {
+            var k = KhoaRegex.Match(p);
+            if (k.Success)
+            {
+                if (o != null) break;   // khoá kế tiếp ⇒ hết giá trị O= đầu tiên
+                if (k.Groups["k"].Value.Equals("O", StringComparison.OrdinalIgnoreCase)) o = k.Groups["v"].Value;
+            }
+            else if (o != null) o += "," + p;   // AppLocker để trần giá trị có dấu phẩy: phần không mở đầu bằng «KHOÁ=» thuộc giá trị trước
+        }
+        if (o == null) return null;
+        var v = o.Trim();
+        if (v.Length >= 2 && v[0] == '"' && v[^1] == '"') v = v[1..^1].Replace("\"\"", "\"").Trim();
         return v.Length == 0 ? null : v;
     }
 
@@ -240,6 +265,68 @@ public static class ExePhuAppLocker
                 && Thu(t) is { } ong && Thu(thuMoi) is { } ongMoi && B(ong, ongMoi));
         return ds.FirstOrDefault(m => m.XinDuyet && HieuLuc(m, allowed) && B(m.Ten, moi.Ten) && B(m.Cha, moi.Cha)
             && B(GiaTriO(m.Publisher), o) && B(m.Product, moi.Product) && B(m.Binary, moi.Binary) && CungCho(m.DuongDan));
+    }
+
+    /// <summary>Hai định danh tệp (băm AppLocker «0x…» / SHA-256 phẳng) cùng một tệp — không phân biệt hoa thường; thiếu một bên ⇒ không.</summary>
+    public static bool CungId(string? a, string? b) => !string.IsNullOrEmpty(a) && !string.IsNullOrEmpty(b) && string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>#1114 / #1184: Ba Mẹ đã cho TÊN exe phụ <paramref name="m"/> mà máy không có mục đúng tệp đang bị chặn — lời duyệt sinh từ luồng app lạ, bản agent cũ
+    /// không ghi mục, hay tệp cùng chỗ đã được thay (OpenCode cài lại) — nên trước đây bị giữ chặn mãi với «tệp này khác tệp Ba Mẹ đã duyệt», bé xin lại tên
+    /// cũng không đổi gì. Nhận ĐÚNG tệp này (ghim theo băm) khi: tệp ký số HỢP LỆ (<paramref name="oTepHopLe"/>: O= của chữ ký kiểm bằng WinVerifyTrust, cùng O= trong
+    /// chữ ký của mục) cùng người ký với exe app cha đang chạy (opencode-cli.exe và OpenCode.exe cùng Anomaly — sản phẩm / tên gốc khác: BUN, BUN.EXE), không ở chỗ
+    /// bé thả tệp, và không có mục Ba Mẹ đã duyệt cho tên này ở CHỖ KHÁC mà của người ký khác / không ký (Ba Mẹ đã duyệt chương trình khác mang tên đó).
+    /// Game đổi tên thành exe phụ không mang chữ ký của người ký app cha ⇒ vẫn chặn. Review #1213: thêm điều kiện tệp nằm DƯỚI thư mục cài thật của app cha
+    /// (<see cref="TrongThuMucCaiCha"/>) — thư mục đó người dùng ghi được thì còn phải cùng sản phẩm; ngoài thư mục cài chỉ khi cùng sản phẩm và không ở chỗ
+    /// người dùng ghi được (<see cref="NguoiDungGhiDuoc"/>). Tên app cha trong đường dẫn (bé tự tạo được) không bao giờ đủ.</summary>
+    public static bool NhanTheoNguoiKyCha(ExePhuMuc m, AppChaChay cha, IEnumerable<ExePhuMuc>? ds, ISet<string> allowed, string? oTepHopLe, string? winDir = null)
+    {
+        bool B(string? a, string? b) => a != null && b != null && string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
+        if (!m.XinDuyet || !allowed.Contains(m.Ten) || GiaTriO(m.Publisher) is not { } o) return false;
+        if (!B(o, cha.O) || !B(oTepHopLe, cha.O)) return false;
+        // người ký lớn ký cả hệ điều hành (Microsoft): exe «Windows» (cmd, powershell…) đổi tên thành exe phụ đã cho không được nhận; tên app cha cũng không
+        // (exe cùng người ký đổi tên thành chính app cha); chữ ký phải có sản phẩm + tên gốc
+        if (SanPhamQuaRong(m.Product) || string.IsNullOrWhiteSpace(m.Binary) || B(m.Ten, TenTep(cha.DuongDan)) || B(m.Ten, cha.Muc)) return false;
+        if (string.IsNullOrWhiteSpace(m.DuongDan) || ProcessGuard.LaChoConThaTep(m.DuongDan, winDir)) return false;
+        // tệp phải nằm DƯỚI thư mục cài thật của app cha (thư mục exe của tiến trình cha đang chạy) — tên riêng của app cha trong đường dẫn KHÔNG đủ: bé tự tạo
+        // AppData\Local\teams rồi chép exe lạ cùng người ký (Microsoft) dưới tên exe phụ đã cho. Thư mục cài người dùng ghi được (AppData\Local\Programs\…)
+        // thì còn phải cùng sản phẩm với app cha (bé chép pwsh.exe vào thư mục VS Code). Ngoài thư mục cài của app cha: chỉ khi cùng sản phẩm (chữ ký hợp lệ đã
+        // kiểm cả chuỗi — oTepHopLe) và tệp KHÔNG ở chỗ người dùng ghi được.
+        var cungSanPham = B(m.Product, cha.Product);
+        if (TrongThuMucCaiCha(m.DuongDan, cha, winDir))
+        {
+            if (NguoiDungGhiDuoc(cha.DuongDan, winDir) && !cungSanPham) return false;
+        }
+        else if (!cungSanPham || NguoiDungGhiDuoc(m.DuongDan, winDir)) return false;
+        // mục Ba Mẹ đã duyệt cùng tên (kể cả CÙNG chỗ): có chữ ký mà khác người ký / sản phẩm / tên gốc ⇒ Ba Mẹ duyệt chương trình khác; không ký mà ở chỗ
+        // khác ⇒ cũng vậy — đều không tự nhận (không thay mục Ba Mẹ đã duyệt bằng tệp khác). Mục không ký CÙNG chỗ (bản cũ không ghi chữ ký) thì không cản.
+        return !(ds ?? Enumerable.Empty<ExePhuMuc>()).Any(x => x.XinDuyet && B(x.Ten, m.Ten)
+            && (GiaTriO(x.Publisher) is { } ox
+                ? !B(ox, o) || !B(x.Product, m.Product) || !B(x.Binary, m.Binary)
+                : !B(x.DuongDan, m.DuongDan)));
+    }
+
+    /// <summary>#1184: <paramref name="duong"/> nằm DƯỚI thư mục exe của tiến trình app cha đang chạy (thư mục cài thật), app cha không ở chỗ bé thả tệp.</summary>
+    public static bool TrongThuMucCaiCha(string duong, AppChaChay cha, string? winDir = null)
+    {
+        if (string.IsNullOrWhiteSpace(duong) || string.IsNullOrWhiteSpace(cha.DuongDan) || ProcessGuard.LaChoConThaTep(cha.DuongDan, winDir)) return false;
+        var t = Thu(cha.DuongDan.Replace('/', '\\'));
+        var d = duong.Replace('/', '\\');
+        return t != null && !d.Contains(@"\..\") && d.StartsWith(t.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>#1184: chỗ tài khoản thường tự tạo thư mục / chép tệp vào được. Danh sách CHO PHÉP (không phải danh sách chặn): chỉ coi là KHÔNG ghi được khi
+    /// nằm ở chỗ chỉ quản trị ghi trên ổ hệ thống — Program Files / Program Files (x86) / WindowsApps, thư mục Windows chỉ-quản-trị
+    /// (<see cref="ProcessGuard.LaChoTinCay"/>). Còn lại đều ghi được: hồ sơ người dùng, ProgramData, thư mục ở gốc ổ (C:\Riot Games — gốc C: cho Authenticated
+    /// Users tạo thư mục con), ổ khác (D:\SteamLibrary), ổ subst; thư mục Steam trong Program Files (Steam cấp Users ghi); tên 8.3 («PROGRA~1») / «..» không
+    /// so được ⇒ coi như ghi được.</summary>
+    public static bool NguoiDungGhiDuoc(string duong, string? winDir = null)
+    {
+        if (string.IsNullOrWhiteSpace(duong) || ProcessGuard.LaChoConThaTep(duong, winDir)) return true;
+        var p = duong.Replace('/', '\\');
+        if (p.Length < 4 || p[1] != ':' || p[2] != '\\' || char.ToUpperInvariant(p[0]) != ProcessGuard.OSDrive) return true;
+        if (p.Contains('~') || p.Contains(@"\..\") || p.Contains(@"\.\")) return true;
+        if (p.Split('\\').Any(x => x.Equals("Steam", StringComparison.OrdinalIgnoreCase) || x.Equals("steamapps", StringComparison.OrdinalIgnoreCase))) return true;
+        return !ProcessGuard.LaChoTinCay(p, winDir, null);
     }
 
     private static readonly Regex BamRegex = new("^0x[0-9A-Fa-f]{64}$", RegexOptions.Compiled);

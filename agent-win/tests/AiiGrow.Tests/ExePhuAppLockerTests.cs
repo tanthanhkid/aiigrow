@@ -440,4 +440,162 @@ public class ExePhuAppLockerTests
         Assert.Empty(ExePhuAppLocker.TenChiLaExePhu(new[] { m }, Tap("python.exe")));
         Assert.Single(ExePhuAppLocker.TenChiLaExePhu(new[] { m }, Tap("chrome.exe")));
     }
+
+    /// <summary>#1184: Fqbn thật của opencode-cli.exe (Event 8004, OpenCode 2.4.5) — AppLocker để O= trần dù có dấu phẩy; chứng chỉ để trong ngoặc kép.</summary>
+    private const string FqbnThat1184 = @"O=ANOMALY INNOVATIONS, INC HTTPS://ANOMA.LY/, L=DOVER, S=DELAWARE, C=US\BUN\BUN.EXE\1.4.4.00";
+    private const string OChungChi1184 = "Anomaly Innovations, Inc https://anoma.ly/";
+    private const string H1184 = "C82429E45C3C2A839F4C843BF217385F5B8638E33D7A755464AC9DCB23875993";
+
+    [Fact]
+    public void GiaTriO_AppLockerKhongNgoacKep_CoDauPhay_KhopChungChi()
+    {
+        var e = ExePhuAppLocker.Doc(SuKien(CliPath, FqbnThat1184, hash: H1184))!;
+        Assert.Equal("BUN", e.Product);
+        Assert.Equal("BUN.EXE", e.Binary);
+        Assert.Equal("0x" + H1184, e.Bam);
+        Assert.Equal("ANOMALY INNOVATIONS, INC HTTPS://ANOMA.LY/", ExePhuAppLocker.GiaTriO(e.Publisher));
+        var oCert = ExePhuAppLocker.GiaTriO(@"CN=""Anomaly Innovations, Inc https://anoma.ly/"", O=""Anomaly Innovations, Inc https://anoma.ly/"", L=Dover, S=Delaware, C=US");
+        Assert.Equal(OChungChi1184, oCert);
+        Assert.Equal(oCert, ExePhuAppLocker.GiaTriO(e.Publisher), StringComparer.OrdinalIgnoreCase);
+        // không đổi các dạng cũ
+        Assert.Equal("ANOMALY, INC.", ExePhuAppLocker.GiaTriO(@"O=""ANOMALY, INC."", L=SAN FRANCISCO, C=US"));
+        Assert.Equal("ROBLOX CORPORATION", ExePhuAppLocker.GiaTriO("O=ROBLOX CORPORATION, C=US"));
+        Assert.Equal("Z", ExePhuAppLocker.GiaTriO("CN=X, OU=Y, O=Z"));
+        // «O=» nằm trong giá trị có ngoặc kép của CN không phải O= của người ký (CN do người xin chứng chỉ đặt)
+        Assert.Equal("Evil", ExePhuAppLocker.GiaTriO(@"CN=""Evil, O=Anomaly Innovations, Inc https://anoma.ly/, X="", O=Evil, C=US"));
+        Assert.Null(ExePhuAppLocker.GiaTriO(@"CN=""Evil, O=Anomaly Innovations, Inc https://anoma.ly/, X="", C=US"));
+    }
+
+    [Fact]
+    public void CungId_KhongPhanBietHoaThuong_ThieuMotBenLaKhong()
+    {
+        Assert.True(ExePhuAppLocker.CungId("0x" + H1184, "0x" + H1184.ToLowerInvariant()));
+        Assert.False(ExePhuAppLocker.CungId(null, null));
+        Assert.False(ExePhuAppLocker.CungId("0x" + H1184, null));
+        Assert.False(ExePhuAppLocker.CungId("0x" + H1184, "0x" + H64));
+    }
+
+    /// <summary>#1184 (máy có AppLocker) / #1114: Ba Mẹ đã cho tên opencode-cli.exe mà máy không có mục đúng tệp đang bị chặn ⇒ nhận tệp ký số hợp lệ cùng
+    /// người ký với OpenCode.exe đang chạy; game đổi tên / không ký / chỗ bé thả tệp / Ba Mẹ đã duyệt chương trình khác cùng tên ⇒ không.</summary>
+    [Fact]
+    public void NhanTheoNguoiKyCha_TenDaChoMaChuaCoMucDungTep()
+    {
+        var cha = OpenCode(OChungChi1184, "OpenCode");
+        var allowed = Tap("opencode.exe", "opencode-cli.exe");
+        var e = ExePhuAppLocker.Doc(SuKien(CliPath, FqbnThat1184, hash: H1184))!;
+        Assert.Same(cha, ExePhuAppLocker.TimCha(e, new[] { cha }, @"C:\Windows"));
+        var m = ExePhuAppLocker.TaoMuc(e, cha, Moc);
+        Assert.True(m.XinDuyet);                                       // sản phẩm BUN ≠ OpenCode ⇒ không tự cho, phải Ba Mẹ duyệt
+        Assert.False(ExePhuAppLocker.TheoChuKy(m));                    // tên gốc BUN.EXE ≠ tên tệp ⇒ ngoại lệ theo băm đúng tệp
+
+        // #1184 review: CLI ở %APPDATA% KHÔNG nằm dưới thư mục cài của OpenCode.exe ⇒ không tự nhận theo người ký (tên «opencode» trong đường dẫn bé tạo được)
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(m, cha, null, allowed, OChungChi1184, @"C:\Windows"));
+
+        // app cha cài ở chỗ chỉ quản trị ghi được (Program Files), exe phụ nằm dưới thư mục cài của nó
+        var chaPf = new AppChaChay(100, @"C:\Program Files\OpenCode\OpenCode.exe", "opencode.exe", "OpenCode", OChungChi1184, "OpenCode");
+        const string cliPf = @"C:\PROGRAM FILES\OPENCODE\RESOURCES\BIN\OPENCODE-CLI.EXE";
+        var mPf = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(cliPf, FqbnThat1184, hash: H1184))!, chaPf, Moc);
+        Assert.True(mPf.XinDuyet);
+        // chưa có mục nào (lời duyệt từ luồng app lạ / bản cũ không ghi mục)
+        Assert.True(ExePhuAppLocker.NhanTheoNguoiKyCha(mPf, chaPf, null, allowed, OChungChi1184, @"C:\Windows"));
+        // mục cùng chỗ là tệp cũ (cài lại, băm khác) ⇒ vẫn nhận tệp mới cùng người ký
+        var cuCungCho = MucKhongKy("0x" + H64); cuCungCho.DuongDan = cliPf;
+        Assert.True(ExePhuAppLocker.NhanTheoNguoiKyCha(mPf, chaPf, new[] { cuCungCho }, allowed, OChungChi1184, @"C:\Windows"));
+        // nhận xong: ngoại lệ theo băm của đúng tệp bị chặn
+        mPf.Dai = 1234;
+        var ds = ExePhuAppLocker.Gop(new List<ExePhuMuc> { cuCungCho }, mPf, allowed);
+        var fh = Assert.Single(ExePhuAppLocker.NgoaiLe(ds, allowed)).Descendants("FileHash").Single();
+        Assert.Equal("0x" + H1184, (string?)fh.Attribute("Data"));
+        // thư mục cài người dùng ghi được (AppData\Local\Programs\OpenCode): exe phụ khác sản phẩm dưới đó ⇒ không (bé chép exe cùng người ký vào được)
+        var mProg = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(@"C:\USERS\BE\APPDATA\LOCAL\PROGRAMS\OPENCODE\RESOURCES\OPENCODE-CLI.EXE", FqbnThat1184, hash: H1184))!, cha, Moc);
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(mProg, cha, null, allowed, OChungChi1184, @"C:\Windows"));
+        m = mPf; cha = chaPf;
+
+        // Ba Mẹ chưa cho tên ⇒ không (đi luồng xin)
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(m, cha, null, Tap("opencode.exe"), OChungChi1184, @"C:\Windows"));
+        // chữ ký tệp không hợp lệ (WinVerifyTrust không qua) ⇒ không
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(m, cha, null, allowed, null, @"C:\Windows"));
+        // app cha không ký / người ký khác ⇒ không
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(m, OpenCode(null, null), null, allowed, OChungChi1184, @"C:\Windows"));
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(m, OpenCode("Roblox Corporation", "Roblox"), null, allowed, "Roblox Corporation", @"C:\Windows"));
+        // game ký số khác đổi tên thành opencode-cli.exe đặt vào thư mục OpenCode
+        var game = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(CliPath, @"O=ROBLOX CORPORATION, C=US\ROBLOX\ROBLOXPLAYERBETA.EXE\1.0.0.0", hash: H64))!, cha, Moc);
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(game, cha, null, allowed, "Roblox Corporation", @"C:\Windows"));
+        // exe không ký
+        var khongKy = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(CliPath, "-", hash: H64))!, cha, Moc);
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(khongKy, cha, null, allowed, null, @"C:\Windows"));
+        // tệp ký đúng nhưng ở chỗ bé thả tệp (Downloads)
+        var tha = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(@"C:\USERS\BE\DOWNLOADS\OPENCODE-CLI.EXE", FqbnThat1184, hash: H1184))!, cha, Moc);
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(tha, cha, null, allowed, OChungChi1184, @"C:\Windows"));
+        // Ba Mẹ đã duyệt một opencode-cli.exe KHÁC chỗ mà không ký / người ký khác ⇒ không tự nhận
+        var khacCho = MucKhongKy("0x" + H64); khacCho.DuongDan = @"C:\Tools\opencode-cli.exe";
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(m, cha, new[] { khacCho }, allowed, OChungChi1184, @"C:\Windows"));
+        // … còn mục khác chỗ cùng người ký thì không cản
+        var khacChoCungKy = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(CliMoi, FqbnThat1184, hash: H64))!, cha, Moc);
+        Assert.True(ExePhuAppLocker.NhanTheoNguoiKyCha(m, cha, new[] { khacChoCungKy }, allowed, OChungChi1184, @"C:\Windows"));
+        // mục đã duyệt cùng người ký nhưng KHÁC sản phẩm / tên gốc (chương trình khác của Anomaly) ⇒ không tự nhận
+        var khacSp = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(CliPath, @"O=ANOMALY INNOVATIONS, INC HTTPS://ANOMA.LY/, L=DOVER, S=DELAWARE, C=US\KHAC\KHAC.EXE\1.0.0.0", hash: H64))!, cha, Moc);
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(m, cha, new[] { khacSp }, allowed, OChungChi1184, @"C:\Windows"));
+        // mục Ba Mẹ đã duyệt CÙNG chỗ mà người ký khác ⇒ không thay bằng tệp của người ký app cha
+        var cungChoKyKhac = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(cliPf, @"O=ROBLOX CORPORATION, C=US\ROBLOX\OPENCODE-CLI.EXE\1.0.0.0", hash: H64))!, cha, Moc);
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(m, cha, new[] { cungChoKyKhac }, allowed, OChungChi1184, @"C:\Windows"));
+        // exe cùng người ký đổi tên thành chính app cha / sản phẩm «Windows» ⇒ không
+        var tenCha = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(@"C:\USERS\BE\APPDATA\ROAMING\AI.OPENCODE.DESKTOP\CLI\OPENCODE.EXE", FqbnThat1184, hash: H1184))!, cha, Moc);
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(tenCha, cha, null, allowed, OChungChi1184, @"C:\Windows"));
+        var msCha = OpenCode("Microsoft Corporation", "Visual Studio Code");
+        var cmd = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(CliPath, @"O=MICROSOFT CORPORATION, L=REDMOND, S=WASHINGTON, C=US\MICROSOFT® WINDOWS® OPERATING SYSTEM\CMD.EXE\10.0.0.0", hash: H64))!, msCha, Moc);
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(cmd, msCha, null, allowed, "Microsoft Corporation", @"C:\Windows"));
+        // người ký lớn: pwsh.exe (Microsoft, sản phẩm PowerShell) chép vào thư mục VS Code đổi tên thành exe phụ đã cho — không gắn tên / sản phẩm app cha ⇒ không
+        var vsCode = new AppChaChay(1, @"C:\Users\Be\AppData\Local\Programs\Microsoft VS Code\Code.exe", "code.exe", "Visual Studio Code", "Microsoft Corporation", "Visual Studio Code");
+        var pwsh = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(@"C:\USERS\BE\APPDATA\LOCAL\PROGRAMS\MICROSOFT VS CODE\CODE-TUNNEL.EXE", @"O=MICROSOFT CORPORATION, L=REDMOND, S=WASHINGTON, C=US\POWERSHELL\PWSH.DLL\7.4.0.0", hash: H64))!, vsCode, Moc);
+        Assert.True(pwsh.XinDuyet);
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(pwsh, vsCode, null, Tap("code.exe", "code-tunnel.exe"), "Microsoft Corporation", @"C:\Windows"));
+    }
+
+    /// <summary>#1184 review — ca tấn công: bé tự tạo AppData\Local\teams (tên riêng của app cha Teams) rồi chép một exe lạ cùng người ký Microsoft dưới tên exe phụ
+    /// Ba Mẹ đã cho ⇒ TimCha vẫn nhận Teams là app cha (tên trong đường dẫn), nhưng tệp không nằm dưới thư mục cài thật của Teams ⇒ KHÔNG nhận.</summary>
+    [Fact]
+    public void NhanTheoNguoiKyCha_BeTaoThuMucTenAppCha_ChepExeCungNguoiKy_KhongNhan()
+    {
+        var teams = new AppChaChay(7, @"C:\Users\Be\AppData\Local\Microsoft\Teams\current\Teams.exe", "teams.exe", "Microsoft Teams", "Microsoft Corporation", "Microsoft Teams");
+        var allowed = Tap("teams.exe", "teams-helper.exe");
+        const string fqbnEdge = @"O=MICROSOFT CORPORATION, L=REDMOND, S=WASHINGTON, C=US\MICROSOFT EDGE\MSEDGE.EXE\120.0.0.0";
+        var e = ExePhuAppLocker.Doc(SuKien(@"C:\USERS\BE\APPDATA\LOCAL\TEAMS\TEAMS-HELPER.EXE", fqbnEdge, hash: H64))!;
+        Assert.Same(teams, ExePhuAppLocker.TimCha(e, new[] { teams }, @"C:\Windows"));   // bằng chứng tên — chỉ đủ để báo xin, không đủ để tự nhận
+        var m = ExePhuAppLocker.TaoMuc(e, teams, Moc);
+        Assert.True(m.XinDuyet);
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(m, teams, null, allowed, "Microsoft Corporation", @"C:\Windows"));
+        // cùng thủ đoạn với thư mục %APPDATA%\ai.opencode.desktop bé tự tạo
+        var oc = OpenCode(OChungChi1184, "OpenCode");
+        var gia = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(@"C:\USERS\BE\APPDATA\ROAMING\AI.OPENCODE.DESKTOP\X\OPENCODE-CLI.EXE", FqbnThat1184, hash: H64))!, oc, Moc);
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(gia, oc, null, Tap("opencode.exe", "opencode-cli.exe"), OChungChi1184, @"C:\Windows"));
+        // dưới thư mục cài thật của Teams nhưng thư mục đó người dùng ghi được, khác sản phẩm ⇒ vẫn không
+        var trong = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(@"C:\USERS\BE\APPDATA\LOCAL\MICROSOFT\TEAMS\CURRENT\TEAMS-HELPER.EXE", fqbnEdge, hash: H64))!, teams, Moc);
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(trong, teams, null, allowed, "Microsoft Corporation", @"C:\Windows"));
+    }
+
+    [Fact]
+    public void TrongThuMucCaiCha_VaNguoiDungGhiDuoc()
+    {
+        var cha = new AppChaChay(1, @"C:\Program Files\OpenCode\OpenCode.exe", "opencode.exe", "OpenCode", null, null);
+        Assert.True(ExePhuAppLocker.TrongThuMucCaiCha(@"C:\PROGRAM FILES\OPENCODE\BIN\X.EXE", cha));
+        Assert.False(ExePhuAppLocker.TrongThuMucCaiCha(@"C:\Program Files\OpenCode2\x.exe", cha));           // tiền tố tên thư mục không tính
+        Assert.False(ExePhuAppLocker.TrongThuMucCaiCha(@"C:\Program Files\OpenCode\..\Game\x.exe", cha));   // «..» không tính
+        Assert.False(ExePhuAppLocker.TrongThuMucCaiCha(@"C:\Program Files\x.exe", cha));
+        Assert.False(ExePhuAppLocker.TrongThuMucCaiCha(@"C:\Users\Be\Downloads\Tool\x.exe", new AppChaChay(1, @"C:\Users\Be\Downloads\app.exe", "app.exe", "App", null, null)));
+        Assert.True(ExePhuAppLocker.NguoiDungGhiDuoc(@"C:\Users\Be\AppData\Local\teams\x.exe"));
+        Assert.True(ExePhuAppLocker.NguoiDungGhiDuoc(@"C:\ProgramData\x\y.exe"));
+        Assert.True(ExePhuAppLocker.NguoiDungGhiDuoc(@"C:\x.exe"));
+        Assert.False(ExePhuAppLocker.NguoiDungGhiDuoc(@"C:\Program Files\OpenCode\x.exe"));
+        // danh sách cho phép: gốc ổ hệ thống (C:\Riot Games), ổ khác, thư mục Steam trong Program Files, tên 8.3 ⇒ ghi được
+        Assert.True(ExePhuAppLocker.NguoiDungGhiDuoc(@"C:\Riot Games\x.exe"));
+        Assert.True(ExePhuAppLocker.NguoiDungGhiDuoc(@"Z:\SteamLibrary\steamapps\common\Game\x.exe"));
+        Assert.True(ExePhuAppLocker.NguoiDungGhiDuoc(@"C:\Program Files (x86)\Steam\steamapps\common\Game\x.exe"));
+        Assert.True(ExePhuAppLocker.NguoiDungGhiDuoc(@"C:\PROGRA~1\OpenCode\x.exe"));
+        Assert.False(ExePhuAppLocker.NguoiDungGhiDuoc(@"C:\Program Files (x86)\Microsoft Office\root\x.exe"));
+        // app cha (người ký lớn) cài ở thư mục người dùng ghi được ngoài hồ sơ (ổ khác) ⇒ exe cùng người ký khác sản phẩm dưới đó KHÔNG nhận
+        var chaD = new AppChaChay(1, @"Z:\SteamLibrary\steamapps\common\Game\Game.exe", "game.exe", "Game", "Microsoft Corporation", "Game");
+        var pw = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(@"Z:\STEAMLIBRARY\STEAMAPPS\COMMON\GAME\HELPER.EXE", @"O=MICROSOFT CORPORATION, L=REDMOND, S=WASHINGTON, C=US\POWERSHELL\PWSH.DLL\7.4.0.0", hash: H64))!, chaD, Moc);
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(pw, chaD, null, Tap("game.exe", "helper.exe"), "Microsoft Corporation", @"C:\Windows"));
+    }
 }
