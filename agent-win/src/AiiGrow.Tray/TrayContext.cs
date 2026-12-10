@@ -1275,6 +1275,7 @@ internal sealed class TrayContext : ApplicationContext
             {
                 _lock = LockForm.Hien(_state, l =>
                 {
+                    _lock = l;   // gán TRƯỚC khi hiện (như cũ): Apply / hiện lỗi thì lượt mở khoá sau vẫn đóng được màn khoá này
                     l.Bam += XuLyNutKhoa;
                     l.DaVao += r =>
                     {
@@ -1290,9 +1291,12 @@ internal sealed class TrayContext : ApplicationContext
             var khoa = _lock;
             _lock = null;
             _warned5 = false;
-            if (_app is { IsDisposed: false } && GiuTrenCung.CanDatTopMost(_app.TopMost, false)) _app.TopMost = false;   // #1016: chỉ khi đổi (gán là kích hoạt)
-            // #1016: bé vừa ở màn khoá của khay (không gõ ở app nào) ⇒ mở như cũ
-            ChuyenMan.KhoaSangApp(khoa, () => _bat.MoKhoa(AppDangHien, UI.DangBanToanManHinh(), DateTimeOffset.Now), () => OpenApp(MucApp.NhiemVu, tuBat: true));
+            // #1016: bé vừa ở màn khoá của khay (không gõ ở app nào) ⇒ mở như cũ. Thứ tự giữ nguyên: đóng màn khoá → bỏ TopMost app → xét MoKhoa → mở app.
+            ChuyenMan.KhoaSangApp(khoa, () =>
+            {
+                if (_app is { IsDisposed: false } && GiuTrenCung.CanDatTopMost(_app.TopMost, false)) _app.TopMost = false;   // #1016: chỉ khi đổi (gán là kích hoạt)
+                return _bat.MoKhoa(AppDangHien, UI.DangBanToanManHinh(), DateTimeOffset.Now);
+            }, () => OpenApp(MucApp.NhiemVu, tuBat: true));
         }
     }
 
