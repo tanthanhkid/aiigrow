@@ -95,7 +95,7 @@ export function ThanhPhan<T extends string>({ ds, gia, doi }: { ds: { gia: T; ch
       {ds.map((x) => {
         const on = x.gia === gia;
         return (
-          <Pressable key={x.gia} onPress={() => doi(x.gia)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={x.so ? `${x.chu}, ${x.so} đang chờ` : x.chu}
+          <Pressable key={x.gia} onPress={() => doi(x.gia)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={x.chu} accessibilityHint={x.so ? `${x.so} đang chờ` : undefined}
             style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 20, backgroundColor: on ? M.chinhInk : "transparent" }}>
             <IconNet ten={x.ic} co={18} mau={on ? M.badge : "#7c7166"} />
             <Chu kieu="rat" co={15} mau={on ? M.badge : "#7c7166"}>{x.chu}</Chu>

@@ -70,7 +70,7 @@ export default function ChoDuyet() {
   const dichRef = useRef<{ khoa: string; d: DichCho } | null>(null);
   const daApRef = useRef<string | null>(null);   // lượt tin (khoaDich) đã áp bé chung
   const [xet, setXet] = useState<{ khoa: string; muc: { id: string; child_id: string } | null } | null>(null);
-  useFocusEffect(useCallback(() => () => { setDich(null); setXet(null); setDaCham(false); }, []));
+  useFocusEffect(useCallback(() => () => { setDich(null); setXet(null); setDaCham(false); daApRef.current = null; }, []));
   const lanNap = useRef(0);
   const { d, loi, matMang, tai } = useTai(async () => {
     const lan = ++lanNap.current;
@@ -123,7 +123,7 @@ export default function ChoDuyet() {
     || [...d.yeuCau, ...d.nhiemVu, ...(d.phieu ?? [])].some((x) => x.child_id === conCho));
   useEffect(() => { if (conHopLe && conCho) datBeDangChon(conCho); }, [conHopLe, conCho]);
   // bé đã xoá / không có ⇒ bỏ, giữ bé chung cũ; đã áp xong ⇒ xoá để lần bấm lại cùng tin (cùng ?con=) áp lại được
-  if (d && conCho && (!conHopLe || be === conCho)) setConCho(null);
+  if (d && conCho && (!conHopLe || (be === conCho && !caNha))) setConCho(null);
   if (!d) return <Man tieuLon="Chờ duyệt" lui={{ chu: "Hôm nay", ve: "/hom-nay" }}><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
 
   // #1103: dòng của máy dùng chung (không gắn Con, có cacCon) thuộc chip của từng Con dùng máy đó
