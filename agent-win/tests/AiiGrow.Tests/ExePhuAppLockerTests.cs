@@ -587,5 +587,15 @@ public class ExePhuAppLockerTests
         Assert.True(ExePhuAppLocker.NguoiDungGhiDuoc(@"C:\ProgramData\x\y.exe"));
         Assert.True(ExePhuAppLocker.NguoiDungGhiDuoc(@"C:\x.exe"));
         Assert.False(ExePhuAppLocker.NguoiDungGhiDuoc(@"C:\Program Files\OpenCode\x.exe"));
+        // danh sách cho phép: gốc ổ hệ thống (C:\Riot Games), ổ khác, thư mục Steam trong Program Files, tên 8.3 ⇒ ghi được
+        Assert.True(ExePhuAppLocker.NguoiDungGhiDuoc(@"C:\Riot Games\x.exe"));
+        Assert.True(ExePhuAppLocker.NguoiDungGhiDuoc(@"Z:\SteamLibrary\steamapps\common\Game\x.exe"));
+        Assert.True(ExePhuAppLocker.NguoiDungGhiDuoc(@"C:\Program Files (x86)\Steam\steamapps\common\Game\x.exe"));
+        Assert.True(ExePhuAppLocker.NguoiDungGhiDuoc(@"C:\PROGRA~1\OpenCode\x.exe"));
+        Assert.False(ExePhuAppLocker.NguoiDungGhiDuoc(@"C:\Program Files (x86)\Microsoft Office\root\x.exe"));
+        // app cha (người ký lớn) cài ở thư mục người dùng ghi được ngoài hồ sơ (ổ khác) ⇒ exe cùng người ký khác sản phẩm dưới đó KHÔNG nhận
+        var chaD = new AppChaChay(1, @"Z:\SteamLibrary\steamapps\common\Game\Game.exe", "game.exe", "Game", "Microsoft Corporation", "Game");
+        var pw = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(@"Z:\STEAMLIBRARY\STEAMAPPS\COMMON\GAME\HELPER.EXE", @"O=MICROSOFT CORPORATION, L=REDMOND, S=WASHINGTON, C=US\POWERSHELL\PWSH.DLL\7.4.0.0", hash: H64))!, chaD, Moc);
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(pw, chaD, null, Tap("game.exe", "helper.exe"), "Microsoft Corporation", @"C:\Windows"));
     }
 }

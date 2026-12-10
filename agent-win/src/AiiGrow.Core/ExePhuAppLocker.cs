@@ -314,15 +314,19 @@ public static class ExePhuAppLocker
         return t != null && !d.Contains(@"\..\") && d.StartsWith(t.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>#1184: chỗ tài khoản thường tự tạo thư mục / chép tệp vào được: hồ sơ người dùng (X:\Users\… — AppData, Desktop, Downloads, Temp…),
-    /// X:\ProgramData, chỗ bé thả tệp khác (<see cref="ProcessGuard.LaChoConThaTep"/>: gốc ổ, Windows\Temp, thư mục mạng…).</summary>
+    /// <summary>#1184: chỗ tài khoản thường tự tạo thư mục / chép tệp vào được. Danh sách CHO PHÉP (không phải danh sách chặn): chỉ coi là KHÔNG ghi được khi
+    /// nằm ở chỗ chỉ quản trị ghi trên ổ hệ thống — Program Files / Program Files (x86) / WindowsApps, thư mục Windows chỉ-quản-trị
+    /// (<see cref="ProcessGuard.LaChoTinCay"/>). Còn lại đều ghi được: hồ sơ người dùng, ProgramData, thư mục ở gốc ổ (C:\Riot Games — gốc C: cho Authenticated
+    /// Users tạo thư mục con), ổ khác (D:\SteamLibrary), ổ subst; thư mục Steam trong Program Files (Steam cấp Users ghi); tên 8.3 («PROGRA~1») / «..» không
+    /// so được ⇒ coi như ghi được.</summary>
     public static bool NguoiDungGhiDuoc(string duong, string? winDir = null)
     {
         if (string.IsNullOrWhiteSpace(duong) || ProcessGuard.LaChoConThaTep(duong, winDir)) return true;
         var p = duong.Replace('/', '\\');
-        if (p.Length < 4 || p[1] != ':' || p[2] != '\\') return true;   // không phải đường dẫn ổ đĩa rõ ràng ⇒ coi như ghi được
-        var seg0 = p[3..].Split('\\', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
-        return seg0.Equals("Users", StringComparison.OrdinalIgnoreCase) || seg0.Equals("ProgramData", StringComparison.OrdinalIgnoreCase);
+        if (p.Length < 4 || p[1] != ':' || p[2] != '\\' || char.ToUpperInvariant(p[0]) != ProcessGuard.OSDrive) return true;
+        if (p.Contains('~') || p.Contains(@"\..\") || p.Contains(@"\.\")) return true;
+        if (p.Split('\\').Any(x => x.Equals("Steam", StringComparison.OrdinalIgnoreCase) || x.Equals("steamapps", StringComparison.OrdinalIgnoreCase))) return true;
+        return !ProcessGuard.LaChoTinCay(p, winDir, null);
     }
 
     private static readonly Regex BamRegex = new("^0x[0-9A-Fa-f]{64}$", RegexOptions.Compiled);
