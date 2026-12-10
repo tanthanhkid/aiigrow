@@ -285,6 +285,9 @@ public static class ExePhuAppLocker
         // (exe cùng người ký đổi tên thành chính app cha); chữ ký phải có sản phẩm + tên gốc
         if (SanPhamQuaRong(m.Product) || string.IsNullOrWhiteSpace(m.Binary) || B(m.Ten, TenTep(cha.DuongDan)) || B(m.Ten, cha.Muc)) return false;
         if (string.IsNullOrWhiteSpace(m.DuongDan) || ProcessGuard.LaChoConThaTep(m.DuongDan, winDir)) return false;
+        // tệp phải gắn với app cha bằng TÊN riêng của app cha trong thư mục (ai.opencode.desktop ↔ OpenCode) hoặc cùng sản phẩm — chỉ «nằm trong thư mục app cha»
+        // không đủ: người ký lớn (Microsoft) ký nhiều chương trình, bé chép pwsh.exe vào thư mục VS Code đổi tên thành exe phụ đã cho thì vẫn chặn
+        if (!CungTen(m.DuongDan, cha) && !B(m.Product, cha.Product)) return false;
         // mục Ba Mẹ đã duyệt cùng tên (kể cả CÙNG chỗ): có chữ ký mà khác người ký / sản phẩm / tên gốc ⇒ Ba Mẹ duyệt chương trình khác; không ký mà ở chỗ
         // khác ⇒ cũng vậy — đều không tự nhận (không thay mục Ba Mẹ đã duyệt bằng tệp khác). Mục không ký CÙNG chỗ (bản cũ không ghi chữ ký) thì không cản.
         return !(ds ?? Enumerable.Empty<ExePhuMuc>()).Any(x => x.XinDuyet && B(x.Ten, m.Ten)

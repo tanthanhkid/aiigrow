@@ -136,6 +136,12 @@ public sealed class GiamSatExePhu
             // giữ băm AppLocker đã đối chiếu (đúng tệp đó) khi thay mục — không để BoSungBam lấy băm của tệp khác sau này
             if (khopBamAl || (khongAppLocker && cu is { Bam: not null, Sha256: { } shaCu } && ExePhuAppLocker.CungId(shaCu, m.Sha256)))
             { m.Bam = cu!.Bam; m.Dai = cu.Dai; }
+            if (!khongAppLocker && m.Bam == null && ExePhuAppLocker.CanBam(m) && m.XinDuyet && allowed.Contains(m.Ten) && banMoi == null)
+            {
+                // sự kiện thiếu FileHash, băm AppLocker còn đang lấy nền: chưa biết có phải tệp đã duyệt không — không báo «khác tệp» oan, thử lại lần chặn sau
+                if (NenBao("choBam:" + m.DuongDan)) _log.LogInformation("AppLocker chặn {p}: đang lấy băm AppLocker để đối chiếu với mục đã duyệt — thử lại ở lần chặn sau", m.DuongDan);
+                return true;
+            }
             if (m.XinDuyet && allowed.Contains(m.Ten) && banMoi == null && !nhanLanDau && !khopBamAl && !khopSha && !cungTepCu)
             {
                 // tên này đã được cho nhưng ĐÚNG tệp này chưa từng được Ba Mẹ duyệt và không ký cùng người ký với app cha (game đổi tên thành exe phụ đã cho, hoặc

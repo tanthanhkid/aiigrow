@@ -533,5 +533,10 @@ public class ExePhuAppLockerTests
         var msCha = OpenCode("Microsoft Corporation", "Visual Studio Code");
         var cmd = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(CliPath, @"O=MICROSOFT CORPORATION, L=REDMOND, S=WASHINGTON, C=US\MICROSOFT® WINDOWS® OPERATING SYSTEM\CMD.EXE\10.0.0.0", hash: H64))!, msCha, Moc);
         Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(cmd, msCha, null, allowed, "Microsoft Corporation", @"C:\Windows"));
+        // người ký lớn: pwsh.exe (Microsoft, sản phẩm PowerShell) chép vào thư mục VS Code đổi tên thành exe phụ đã cho — không gắn tên / sản phẩm app cha ⇒ không
+        var vsCode = new AppChaChay(1, @"C:\Users\Be\AppData\Local\Programs\Microsoft VS Code\Code.exe", "code.exe", "Visual Studio Code", "Microsoft Corporation", "Visual Studio Code");
+        var pwsh = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(@"C:\USERS\BE\APPDATA\LOCAL\PROGRAMS\MICROSOFT VS CODE\CODE-TUNNEL.EXE", @"O=MICROSOFT CORPORATION, L=REDMOND, S=WASHINGTON, C=US\POWERSHELL\PWSH.DLL\7.4.0.0", hash: H64))!, vsCode, Moc);
+        Assert.True(pwsh.XinDuyet);
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(pwsh, vsCode, null, Tap("code.exe", "code-tunnel.exe"), "Microsoft Corporation", @"C:\Windows"));
     }
 }
