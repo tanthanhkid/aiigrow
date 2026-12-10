@@ -794,10 +794,13 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-ob-qua (them-s416tfdj · #1047 chỉ quà nhà)", "/thiet-lap/qua", "Thêm quà nhà", { truoc: diTl("/thiet-lap/qua") }),
     M("bm-ob-qua-mua (#1047 tắt ⇒ về bước Quà)", "/thiet-lap/qua-mua?ma=cafe50", "Thêm quà nhà", { truoc: diTl("/thiet-lap/qua-mua?ma=cafe50") }),
     M("bm-ob-gio", "/thiet-lap/gio", "Quà khởi đầu cho con", { truoc: diTl("/thiet-lap/gio") }),
-    M("bm-ob-app (máy đã ghép · app từ máy · #508)", "/thiet-lap/app", "Chưa xếp ·", { truoc: diTl("/thiet-lap/app") }),
+    // #1155: «Gợi ý cho <con>» theo 4 nhóm thay «Chưa xếp · N app»; khối máy chỉ còn dòng «App trên <máy> · Đã ghép»
+    M("bm-ob-app (máy đã ghép · gợi ý 4 nhóm · #1155)", "/thiet-lap/app", "Liên lạc học tập", { truoc: diTl("/thiet-lap/app") }),
     M("bm-ob-app (chưa ghép máy · #508)", "/thiet-lap/app", "Ghép máy để thấy app trên máy Bảo Anh", { kb: { "GET con/c1": { ...conCt("c1", KEN), may: [] } }, truoc: diTl("/thiet-lap/app") }),
     M("bm-ob-app (mở hết)", "/thiet-lap/app", "Xong rồi", { truoc: async () => { await diTl("/thiet-lap/app")(); await doi("Theo danh sách"); await nhanChuot(await viTriYen(`() => document.querySelector('[role="radio"][aria-label^="Mở hết"]')`)); } }),
-    M("bm-ob-them-app", "/thiet-lap/them-app", "Thêm app cho", { truoc: diTl("/thiet-lap/them-app") }),
+    M("bm-ob-them-app (gợi ý 4 nhóm · #1155)", "/thiet-lap/them-app", "Liên lạc học tập", { truoc: diTl("/thiet-lap/them-app") }),
+    M("bm-ob-them-app (chọn gợi ý · mặc định theo nhóm · #1155)", "/thiet-lap/them-app", "Photomath có trừ sao không?", { truoc: async () => { await diTl("/thiet-lap/them-app")();
+      await doi("Liên lạc học tập"); await bamChon('[aria-label="Chọn Photomath"]'); } }),
     // them-at57ypdc v5: gõ «Duolingo» ⇒ chạm dòng ⇒ hỏi nhóm ngay dưới dòng, nút đáy «Thêm Duolingo · Không trừ sao»
     M("bm-ob-them-app (đã chọn · them-at57ypdc)", "/thiet-lap/them-app", "Duolingo có trừ sao không?", { truoc: async () => { await diTl("/thiet-lap/them-app")();
       await doi("Thêm app cho"); await go("Tên app", "Duolingo"); await doi("Kết quả cho"); await bam("Duolingo"); } }),
@@ -1024,7 +1027,7 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-ung-dung (như bàn)", "/ung-dung?con=c1", "Thêm app cho", { kb: { "GET con/c1/danh-sach": dsCon("c1", KEN, { dangXin: [] }),
       "GET yeu-cau/bo-qua?con=c1": { ds: coBan["GET yeu-cau/bo-qua"].ds.filter((x) => x.kieu === "web") } } }),
     M("bm-ung-dung-app", "/ung-dung/app?con=c1&ten=Roblox", "Roblox có trừ sao không?"),
-    M("bm-ung-dung-them", "/ung-dung/them?con=c1", "Chưa xếp ·"),
+    M("bm-ung-dung-them (gợi ý 4 nhóm · #1155)", "/ung-dung/them?con=c1", "Liên lạc học tập"),
     M("bm-ung-dung-them (chưa ghép máy · #508)", "/ung-dung/them?con=c1", "Ghép máy để thấy app của", { kb: { "GET con/c1": { ...conCt("c1", KEN), may: [] } } }),
     // đúng ca bàn them-vw103x88: đã gõ «Minecraft», chạm ＋ dòng Minecraft ⇒ hiện «Minecraft có trừ sao không?»
     M("bm-ung-dung-them (đã chọn)", "/ung-dung/them?con=c1", "Minecraft có trừ sao không?", { truoc: async () => { await di("/ung-dung/them?con=c1"); await doi("Thêm app cho");
@@ -2451,21 +2454,25 @@ await kichBan("#508 Lần đầu thứ tự mới: Ghép máy ngay sau «Con» �
   xet(await doi("Xong rồi!"), "chép luật (sau=xong): «Để sau» vẫn về trang Xong rồi");
 });
 
-await kichBan("#508 Lần đầu · bước App: máy đã ghép ⇒ app từ máy, chọn nhóm một chạm ghi vào thiết lập; chưa ghép ⇒ «Ghép máy» ⇒ Ghép (sau=app) ⇒ «Để sau» quay lại bước App", async () => {
+await kichBan("#1155 Lần đầu · bước App: máy đã ghép ⇒ dòng «App trên <máy>» + «Gợi ý cho <con>» 4 nhóm (mặc định theo nhóm), chọn chế độ là thêm, app đã thêm biến khỏi gợi ý; chưa ghép ⇒ «Ghép máy» ⇒ Ghép (sau=app) ⇒ «Để sau» quay lại bước App", async () => {
   const TL = { conId: "c1", tenCon: "Bảo Anh", namSinh: 2017, mau: 0, daLuu: [{ id: "c1", ten: "Bảo Anh", mau: 0, namSinh: 2017 }], cheDoChan: "chi_app_duoc_phep", apps: [] };
   const tlNay = async () => JSON.parse((await js(`sessionStorage.getItem("aiigrow.thiet-lap")`)) ?? "{}");
   await di("/chao"); await js(`sessionStorage.setItem("aiigrow.thiet-lap", ${JSON.stringify(JSON.stringify(TL))})`);
   await goi("Page.navigate", { url: `${GOC}/thiet-lap/app` });
-  xet(await doi("Chưa xếp ·"), "máy đã ghép ⇒ khối «Chưa xếp · N app» từ máy");
+  xet(await doi("Liên lạc học tập"), "máy đã ghép ⇒ vẫn có gợi ý theo nhóm");
   const c = await chu();
-  xet(c.includes("App trên Laptop") && c.includes("Blender") && !c.includes("Google Chrome"), "«App trên <máy>», có app thật của máy, bỏ app hệ thống");
-  await bamChon('[aria-label^="Trừ sao "]');
-  xet(await doi("vào Trừ sao?"), "#780 chạm nhóm ⇒ hỏi xác nhận «Thêm <app> vào Trừ sao?», chưa ghi");
-  xet((await tlNay()).apps?.length !== 1, "#780 chưa xác nhận thì thiết lập chưa có app");
-  await bamChon('[aria-label^="Thêm "][aria-label*=" vào "]');
+  xet(c.includes("App trên Laptop") && c.includes("Gợi ý cho Bảo Anh") && !c.includes("Chưa xếp ·"), "dòng «App trên <máy>» + «Gợi ý cho <con>», không còn «Chưa xếp · N app»");
+  const iNhom = ["Học tập", "Liên lạc học tập", "Sáng tạo", "Giải trí"].map((x) => c.indexOf(`${x}mặc định`) >= 0 ? c.indexOf(`${x}mặc định`) : c.indexOf(`${x}\nmặc định`));
+  xet(iNhom.every((x, i) => x >= 0 && (i === 0 || x > iNhom[i - 1])), `đủ 4 nhóm đúng thứ tự (${iNhom.join(", ")})`);
+  xet((c.match(/mặc định Không trừ sao/g) ?? []).length === 3 && (c.match(/mặc định Trừ sao/g) ?? []).length === 1, "Học tập / Liên lạc / Sáng tạo mặc định Không trừ sao, Giải trí mặc định Trừ sao");
+  await bamChon('[aria-label="Thêm Roblox"]');
+  xet(await doi("Roblox có trừ sao không?"), "＋ ở gợi ý ⇒ hỏi nhóm ngay tại dòng");
+  xet(await coChon('[role="radio"][aria-checked="true"][aria-label^="Trừ sao"]'), "Giải trí ⇒ chọn sẵn Trừ sao");
+  await bamTrong('[role="radio"]', "Trừ sao");
   await sleep(300);
   const t = await tlNay();
-  xet(t.apps?.length === 1 && t.apps[0].tinhGio === true, "một chạm «Trừ sao» ⇒ app vào thiết lập, tinhGio true");
+  xet(t.apps?.length === 1 && t.apps[0].ten === "Roblox" && t.apps[0].tinhGio === true, "chọn «Trừ sao» ⇒ Roblox vào thiết lập, tinhGio true");
+  xet(!(await js(`!!document.querySelector('[aria-label="Thêm Roblox"]')`)), "app đã thêm không còn trong gợi ý");
   kb["GET con/c1"] = { ...conCt("c1", "Bảo Anh"), may: [] };
   await goi("Page.navigate", { url: `${GOC}/thiet-lap/app` });
   xet(await doi("Ghép máy để thấy app trên máy Bảo Anh"), "chưa ghép ⇒ «Ghép máy để thấy app trên máy <bé>»");
@@ -2476,15 +2483,23 @@ await kichBan("#508 Lần đầu · bước App: máy đã ghép ⇒ app từ m�
   xet(await doi("dùng app thế nào?"), "«Để sau» (sau=app) ⇒ quay lại bước App");
 });
 
-await kichBan("#508 Hằng ngày · Thêm app: cùng bố cục bước App (app từ máy, hai nút nhóm) — chạm «Không trừ sao» ⇒ POST con/c1/danh-sach {nhom, ten}", async () => {
-  kb["POST con/c1/danh-sach"] = { ok: true };
+await kichBan("#1155 Hằng ngày · Thêm app: ô tìm trống, «Gợi ý cho <con>» 4 nhóm như Lần đầu, bỏ app đã có — chạm ＋ OLM ⇒ chọn sẵn Không trừ sao ⇒ «Thêm OLM · Không trừ sao» ⇒ POST con/c1/danh-sach {nhom, ten}; gõ tên ngoài danh sách vẫn thêm được", async () => {
   await di("/ung-dung/them?con=c1");
-  xet(await doi("Chưa xếp ·"), "mở Thêm app ⇒ khối «Chưa xếp · N app» từ máy (giống Lần đầu)");
+  xet(await doi("Liên lạc học tập"), "mở Thêm app ⇒ gợi ý 4 nhóm (giống Lần đầu)");
+  const c = await chu();
+  xet(c.includes(`Gợi ý cho ${KEN}`) && !c.includes("Chưa xếp ·"), "«Gợi ý cho <con>», không còn «Chưa xếp · N app»");
+  xet(!(await js(`!!document.querySelector('[aria-label="Chọn Học với AiiRob"]')`)) && !(await js(`!!document.querySelector('[aria-label="Chọn Roblox"]')`)), "app đã có (Học với AiiRob, Roblox) không nằm trong gợi ý");
+  xet(await js(`(() => { const i = document.querySelector('input'); return !!i && i.value === ""; })()`), "ô tìm trống khi mở");
+  await bamChon('[aria-label="Chọn OLM"]');
+  xet(await doi("OLM có trừ sao không?"), "chạm ＋ ⇒ hỏi nhóm ngay dưới dòng");
+  xet(await coChon('[role="radio"][aria-checked="true"][aria-label^="Không trừ sao"]'), "Học tập ⇒ chọn sẵn Không trừ sao");
   nhatKy.length = 0;
-  await bamChon('[aria-label^="Không trừ "]');
-  xet(await doi("vào Không trừ sao?"), "#780 chạm nhóm ⇒ hỏi xác nhận, chưa POST");
-  await bamChon('[aria-label^="Thêm "][aria-label*=" vào "]');
-  xet(await choGoi((x) => x.d === "con/c1/danh-sach" && x.m === "POST" && x.body?.ds?.length === 1 && x.body.ds[0].nhom === "khong_tinh_phut" && !!x.body.ds[0].ten), "một chạm ⇒ POST danh-sach {nhom: khong_tinh_phut, ten}");
+  await bam("Thêm OLM · Không trừ sao");
+  xet(await choGoi((x) => x.d === "con/c1/danh-sach" && x.m === "POST" && x.body?.ds?.length === 1 && x.body.ds[0].nhom === "khong_tinh_phut" && x.body.ds[0].ten === "OLM"), "POST danh-sach {nhom: khong_tinh_phut, ten: OLM}");
+  await di("/ung-dung/them?con=c1");
+  await doi("Liên lạc học tập");
+  await go("Tìm app", "App Lop Em");
+  xet(await doi("Đúng tên Ba Mẹ gõ"), "gõ tên ngoài danh sách ⇒ dòng «Đúng tên Ba Mẹ gõ»");
 });
 
 await kichBan("#420 Con thứ 2+: «Giống <con trước>» ⇒ POST con/:id/chep-tu {tu} ⇒ Ghép máy; nhà ≥3 con chọn bé khác; «Thiết lập riêng» ⇒ luồng cũ", async () => {
@@ -3455,19 +3470,14 @@ await kichBan("#1001 Web Ba Mẹ: «＋ Thêm việc» mở Giao việc đúng b
 });
 
 await kichBan("#996 Web Ba Mẹ: Thêm app báo rõ + app vừa thêm biến khỏi danh sách; nút Thêm việc dính đáy; /dang-nhap khi đã đăng nhập về Hôm nay", async () => {
-  // Thêm app cho bé: chạm nhóm ⇒ xác nhận ⇒ toast «Đã thêm …», dòng app đó biến khỏi «Chưa xếp» (kể cả khi máy chủ chưa ghi luật — app chờ khớp tên)
+  // Thêm app cho bé (#1155: chọn ở «Gợi ý cho <con>»): nút đáy ⇒ báo «Đã thêm <app> cho <bé>» và về danh sách App (kể cả khi máy chủ chưa ghi luật — app chờ khớp tên)
   kb["POST con/c1/danh-sach"] = { daDat: [], choKhop: [] };
   await di("/ung-dung/them?con=c1");
-  await doi("Chưa xếp ·");
-  const demNut = () => js(`[...document.querySelectorAll('[aria-label^="Không trừ "]')].filter((e) => e.getBoundingClientRect().width > 0).length`);
-  const truoc = await demNut();
-  await bamChon('[aria-label^="Không trừ "]');
-  await doi("vào Không trừ sao?");
-  await bamChon('[aria-label^="Thêm "][aria-label*=" vào "]');
-  xet(await doi(`cho ${KEN} · Không trừ sao`), "thêm xong ⇒ thông báo «Đã thêm <app> cho <bé> · Không trừ sao»");
-  let sau = truoc;
-  for (let t = 0; t < 4000 && sau >= truoc; t += 250) { sau = await demNut(); if (sau >= truoc) await sleep(250); }
-  xet(sau === truoc - 1, `app vừa thêm biến khỏi «Chưa xếp» (${truoc} ⇒ ${sau})`);
+  await doi("Liên lạc học tập");
+  await bamChon('[aria-label="Chọn Zoom"]');
+  await doi("Zoom có trừ sao không?");
+  await bam("Thêm Zoom · Không trừ sao");
+  xet(await doi(`Đã thêm Zoom cho ${KEN}`), "thêm xong ⇒ thông báo «Đã thêm <app> cho <bé>»");
   // Thêm việc riêng: nút «Thêm việc» nằm trong khung nhìn ngay khi mở (dính đáy), không phải cuộn xuống cuối trang
   await di("/giao-nv/tu-dat?con=c1");
   await doi("Tên việc");

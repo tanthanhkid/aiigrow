@@ -1,6 +1,8 @@
 // Lần đầu · bước 5 «<Con> dùng app thế nào?» (bàn bm-thiet-lap-con: them-mdujxlg2@v19 — #490): thẻ navy «App và web trên máy <con> sẽ ở chế độ» + công tắc
 // Mở hết | Theo danh sách + hai dòng ✓ / ? (cùng thẻ với tab App & web — lib/ds-chung › TheCheDo); Theo danh sách ⇒ thanh tìm lõm (⇒ Thêm app), hai nhóm
 // Trừ sao TRƯỚC / Không trừ sao (chấm màu, KHÔNG chip trong dòng, KHÔNG số liệu dùng), «Gợi ý cho <con>» nút ＋ tròn. Dòng đã thêm bấm ⇒ «Đổi app» (doi-app.tsx).
+// #1155: «Gợi ý cho <con>» theo 4 nhóm học sinh hay dùng (lib/goi-y-app — mặc định theo nhóm, chọn chế độ là thêm), thay danh sách «N app chưa xếp»;
+// khối máy chỉ còn dòng «App trên <máy> · Đã ghép» (hoặc thẻ Ghép máy). Hiện cả khi đã ghép máy; app đã thêm không còn trong gợi ý.
 // Chế độ chọn MỘT lần ở đây. «Tiếp: chọn web cho con» ⇒ Web; Mở hết ⇒ lưu một lần (POST thiet-lap) rồi sang Ghép máy. App gửi theo TÊN + nhom (docs/API.md › thiet-lap).
 import { useCallback, useMemo, useRef, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
@@ -8,7 +10,8 @@ import { DM_APP } from "@/lib/danh-muc-lan-dau";
 import { luuThietLap, napCaiDatCon } from "@/lib/ghep-may";
 import { DauMan } from "@/lib/lan-dau";
 import { KhoiAppMay, taiAppCuaCon, type MayApp } from "@/lib/app-may-ui";
-import { laAppHeThong } from "@/lib/xep-app-them";
+import { goiYAppConLai } from "@/lib/goi-y-app";
+import { GoiYAppTheoNhom } from "@/lib/goi-y-app-ui";
 import { icCuaApp } from "@/lib/ui-bm3";
 import { boDau } from "@/lib/lan-dau-ds";
 import { DsLanDau, TheCheDo } from "@/lib/ds-chung";
@@ -18,7 +21,6 @@ import type { CheDo as CheDoUi } from "@/lib/app-web";
 import { BaoLoi, Chu, M, Man, Nut, useLam } from "@/lib/ui";
 
 type CheDo = "chi_app_duoc_phep" | "mo_het";
-const GOI_Y_TOI_DA = 5;
 
 export default function ChonApp() {
   const tl = layTl();
@@ -43,9 +45,8 @@ export default function ChonApp() {
     const x = DM_APP.find((y) => k(y.ten) === k(a.ten));
     return { k: a.ten, ten: a.ten, nhom: nhomCua(tinh(a)), ic: icCuaApp(`${a.ten} ${x?.phu ?? ""}`) };
   }), [apps]); // eslint-disable-line react-hooks/exhaustive-deps
-  const coMay = !!may?.some((m) => m.ds.some((x) => !laAppHeThong(x)));
   const themApp = (t: string, n: "tinh_phut" | "khong_tinh_phut") => { const moi: AppChon[] = [...(layTl().apps ?? []).filter((a) => k(a.ten) !== k(t)), { ten: t, tinhGio: n === "tinh_phut" }]; setApps(moi); datTl({ apps: moi }); };
-  const goiY = coMay ? [] : DM_APP.filter((x) => !apps.some((a) => k(a.ten) === k(x.ten))).slice(0, GOI_Y_TOI_DA).map((x) => ({ k: x.ten, ten: x.ten, ic: icCuaApp(`${x.ten} ${x.phu}`) }));
+  const goiY = useMemo(() => goiYAppConLai(apps.map((a) => a.ten)), [apps]);
   const tiep = () => {
     datTl({ cheDoChan: cheDo, apps });
     if (!moHet) { router.push("/thiet-lap/web"); return; }
@@ -62,12 +63,13 @@ export default function ChonApp() {
       {moHet ? (
         <Chu co={13.5} mau={M.chu2} style={{ paddingHorizontal: 4 }}>{`${ten} mở được mọi app, mọi trang web, không trừ sao. AiiGrow chỉ lo nhiệm vụ, sao và quà. Đổi sang «Theo danh sách» lúc nào cũng được ở tab App & web.`}</Chu>
       ) : <>
-        <KhoiAppMay ten={ten} may={may} chuaGhep={`Ghép máy để thấy app trên máy ${ten}`}
+        <KhoiAppMay chiDau ten={ten} may={may} chuaGhep={`Ghép máy để thấy app trên máy ${ten}`}
           daXep={(a) => apps.some((x) => k(x.ten) === k(a.ten))} chon={(a, n) => themApp(a.ten, n)}
           ghep={() => { const con = layTl().conId; if (con) router.push({ pathname: "/thiet-lap/ghep", params: { con, nguon: "lan-dau", sau: "app" } }); }} />
-        <DsLanDau kieu="app" ten={ten} da={da} goiY={goiY} timChu="Tìm app trên máy con" tim={() => router.push("/thiet-lap/them-app")}
+        <DsLanDau kieu="app" ten={ten} da={da} goiY={[]} timChu="Tìm app trên máy con" tim={() => router.push("/thiet-lap/them-app")}
           mo={(t) => router.push({ pathname: "/thiet-lap/doi-app", params: { ten: t } })}
           them={themApp} />
+        <GoiYAppTheoNhom tieu={`Gợi ý cho ${ten}`} nhom={goiY} them={themApp} />
         <Chu co={12.5} mau={M.chu3} style={{ paddingHorizontal: 4 }}>AiiGrow không đề xuất: TikTok, Facebook, Instagram, YouTube bản thường — chỉ dành cho từ 13 tuổi.</Chu>
       </>}
     </Man>
