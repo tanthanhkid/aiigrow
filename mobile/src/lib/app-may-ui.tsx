@@ -53,7 +53,8 @@ function NutNhom({ nhom, bam, chu, ten }: { nhom: Nhom; bam: () => void; chu: st
 }
 
 /** Khối «App trên <máy>» + «Chưa xếp · N app» (mỗi dòng hai nút nhóm). `chon(app, nhom)` ghi app vào danh sách của bé. `ghep` = đi Ghép máy. */
-export function KhoiAppMay({ ten, may, daXep, chon, ghep, chuaGhep, loc: locNgoai }: {
+export function KhoiAppMay({ ten, may, daXep, chon, ghep, chuaGhep, loc: locNgoai, chiDau }: {
+  /** #1155: chỉ vẽ dòng «App trên <máy> · Đã ghép» (hoặc thẻ Ghép máy) — màn dùng «Gợi ý cho <con>» theo nhóm thay danh sách «Chưa xếp» */ chiDau?: boolean;
   /** dòng đầu khi chưa ghép máy (mặc định «Ghép máy để thấy app của <bé>») */ chuaGhep?: string;
   ten: string; may: MayApp[] | null; daXep: (a: AppMay) => boolean; chon: (a: AppMay, nhom: Nhom) => void; ghep: () => void;
   /** #525: màn đã có ô tìm riêng (Thêm app) ⇒ lọc theo chữ đó, KHÔNG vẽ ô lọc thứ hai */ loc?: string;
@@ -97,7 +98,7 @@ export function KhoiAppMay({ ten, may, daXep, chon, ghep, chuaGhep, loc: locNgoa
         <Chu kieu="dam" co={13.5} mau={M.chu3} style={{ marginHorizontal: 6 }}>
           {may.every((m) => m.nen === "ios") ? `iPhone, iPad không cho AiiGrow xem app đã cài — Ba Mẹ chọn app ở gợi ý hoặc gõ tên.` : `Mở AiiGrow trên máy ${ten} một lúc, danh sách app sẽ về đây.`}
         </Chu>
-      ) : (
+      ) : chiDau ? null : (
         <>
           {locNgoai === undefined ? <OTim gia={loc} doi={setLoc} goiY={`Lọc trong ${tong} app trên máy`} nhan="Lọc app trên máy" /> : null}
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 6 }}>
