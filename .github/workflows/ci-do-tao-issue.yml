@@ -24,8 +24,9 @@ on:
 permissions: {}
 
 concurrency:
-  # Cùng workflow nguồn xử lý tuần tự để không tạo issue trùng; lượt quét đi một nhóm riêng.
-  group: ci-do-tao-issue-${{ github.event.workflow_run.name || 'quet-bu' }}
+  # Mỗi run nguồn một nhóm (không để GitHub huỷ lượt đang chờ khi nhiều run xong cùng lúc); lượt quét/chạy tay một nhóm riêng.
+  # Chống trùng giữa các lượt song song: đọc lại issue mở + dấu run ngay trước khi tạo/comment.
+  group: ci-do-tao-issue-${{ github.event.workflow_run.id || 'quet-bu' }}
   cancel-in-progress: false
 
 jobs:
@@ -65,6 +66,13 @@ jobs:
                       gh api --paginate "repos/$GH_REPO/issues/comments?since=$TU&per_page=100" --jq '.[].body'; } \
                     | grep -o 'ci-do-run:[^ ]*' || true)
 
+          # Mọi dấu ci-do-run trên một issue (thân + comment), dạng ci-do-run:<id>.<lần>:<job>.
+          dau_issue() {
+            { gh api "repos/$GH_REPO/issues/$1" --jq '.body // ""';
+              gh api --paginate "repos/$GH_REPO/issues/$1/comments?per_page=100" --jq '.[].body'; } \
+              | grep -o 'ci-do-run:[^ ]*' || true
+          }
+
           xu_ly_run() {
             local RUN_ID=$1
             local INFO WF WF_ID SHA SHA7 URL KL NHANH SO_LAN LAN JOBS MO DO PR SAU DONG_PR COMMIT_MSG
@@ -96,7 +104,18 @@ jobs:
             # 1) Job xanh lại ⇒ đóng issue mở của đúng workflow+job đó.
             while IFS=$'\t' read -r SO JOB; do
               [ -z "$SO" ] && continue
-              if jq -e --arg j "$JOB" 'any(.[]; .name == $j and .conclusion == "success")' <<<"$JOBS" >/dev/null; then
+              local XANH_LAI=0 MOI_NHAT
+              if [ "$JOB" = "(toàn workflow)" ]; then
+                XANH_LAI=1   # run thành công nghĩa là workflow đã khởi động + chạy được
+              elif jq -e --arg j "$JOB" 'any(.[]; .name == $j and .conclusion == "success")' <<<"$JOBS" >/dev/null; then
+                XANH_LAI=1
+              fi
+              if [ "$XANH_LAI" = "1" ]; then
+                # Không đóng bằng một run CŨ hơn lượt đỏ đã ghi trên issue (sự kiện đến trễ / quét bù).
+                MOI_NHAT=$(dau_issue "$SO" | sed -E 's/^ci-do-run:([0-9]+).*/\1/' | sort -n | tail -1)
+                if [ -n "$MOI_NHAT" ] && [ "$RUN_ID" -lt "$MOI_NHAT" ]; then
+                  ghi "#$SO: run #$SO_LAN cũ hơn lượt đỏ đã ghi — không đóng"; continue
+                fi
                 gh issue comment "$SO" --body "Đã xanh lại ở [$WF #$SO_LAN]($URL) (commit \`$SHA7\`). Đóng issue."
                 gh issue close "$SO" --reason completed
                 ghi "Đóng #$SO ($WF / $JOB) — xanh lại ở #$SO_LAN"
@@ -139,7 +158,11 @@ jobs:
               STEPS=$(jq -r '.steps[]? | select(.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "cancelled")
                              | "  - bước \(.number): \(.name) (\(.conclusion))"' <<<"$J")
               KHOA="<!-- ci-do:$WF:$JOB -->"
+              MO=$(gh issue list --label ci-do --state open --limit 200 --json number,body)   # đọc lại: lượt song song có thể vừa tạo
               SO=$(jq -r --arg k "$KHOA" '[.[] | select((.body // "") | contains($k))][0].number // empty' <<<"$MO")
+              if [ -n "$SO" ] && dau_issue "$SO" | grep -qxF -- "$DAU"; then
+                ghi "$WF / $JOB @ #$SO_LAN: #$SO đã có lượt này — bỏ qua"; continue
+              fi
               {
                 if [ -z "$SO" ]; then
                   echo "$KHOA"
@@ -166,7 +189,6 @@ jobs:
                 local LINK
                 LINK=$(gh issue create --title "CI đỏ: $WF / $JOB (sau $SAU)" --label bug --label ci-do --body-file than.md)
                 ghi "Tạo $LINK ($WF / $JOB) — lượt đỏ #$SO_LAN"
-                MO=$(gh issue list --label ci-do --state open --limit 200 --json number,body)
               fi
             done < <(jq -c '.[]' <<<"$DO")
             echo "::endgroup::"
@@ -177,18 +199,18 @@ jobs:
             exit 0
           fi
 
-          # Quét bù: mỗi workflow, các run main 24 giờ qua (cũ → mới). Run đỏ cũ hơn run xanh mới nhất thì bỏ (đã xanh lại);
-          # run xanh mới nhất được xử lý để đóng issue còn mở.
+          # Quét bù: mỗi workflow, các run main 24 giờ qua. Run xanh mới nhất xử lý TRƯỚC (đóng issue đã xanh lại),
+          # rồi các run đỏ mới hơn nó (cũ → mới). Run đỏ cũ hơn run xanh mới nhất thì bỏ.
           TU24=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
           for W in $WORKFLOWS; do
             RUNS=$(gh api "repos/$GH_REPO/actions/workflows/$W.yml/runs?branch=main&status=completed&created=>=$TU24&per_page=100" \
                      --jq '[.workflow_runs[] | select(.event != "pull_request")] | sort_by(.id)') || { ghi "$W: không đọc được run"; continue; }
             XANH=$(jq -r '[.[] | select(.conclusion == "success")] | last | .id // 0' <<<"$RUNS")
+            if [ "$XANH" != "0" ]; then xu_ly_run "$XANH"; fi   # đóng trước, rồi mới ghi các run đỏ mới hơn
             for R in $(jq -r --argjson x "$XANH" '.[] | select(.id > $x and
                          (.conclusion | IN("failure","timed_out","startup_failure","cancelled"))) | .id' <<<"$RUNS"); do
               xu_ly_run "$R"
             done
-            if [ "$XANH" != "0" ]; then xu_ly_run "$XANH"; fi
           done
 
       - name: Để lại dấu khi chính workflow này lỗi
