@@ -694,6 +694,13 @@ Màn «Giao việc» (bm-viec-duyet/03): ba mục **Học** (7 việc) · **Vậ
 | GET | `/api/m/nhiem-vu/danh-muc?con=<id>` | — | `{muc:[{ma:"hoc"\|"van_dong"\|"giup_ba_me", ten, soViec, chuDe:[{ma, ten, viec:[{ma, ten, sao, tu12, bangChung, hinh, daCo}]}]}]}` |
 | POST | `/api/m/nhiem-vu/danh-muc` | `{con, viec: ma[]}` | `{taoMoi, ids, boQua}` |
 
+**#1151 — mục thứ tư «Khác».** `GET …/danh-muc?con=<id>&khac=1` trả thêm `{ma:"khac", ten:"Khác", soViec, chuDe:[{ma:"khac", ten:"Khác", viec}]}` sau ba mục
+(không gửi `khac=1` ⇒ vẫn ba mục — app bản cũ không vỡ). `viec` = việc đang bật Ba Mẹ tự thêm thuộc «Khác»: `bo = "khac:<tên>"`, hoặc không thuộc Học / Vận động /
+Giúp Ba Mẹ (`bo` trống / mã bộ việc và `nhom` ngoài `hoc_tap`, `doc_sach`, `van_dong`, `viec_nha` — cùng luật `mobile/src/lib/muc-viec.ts`); bỏ việc tự chấm `tu_dong`.
+Mỗi tên một dòng (bản mới nhất), mã `nv:<id việc>`, `sao = diem`, `hinh` của việc (trống ⇒ `sao`), `daCo` như trên (so tên không phân biệt hoa thường).
+POST nhận lẫn mã `nv:<id>`: chép NGUYÊN dòng việc gốc (mọi cột) sang Con, chỉ đổi `id`, `giao_cho`, `created_at`; Con đã có việc cùng tên ⇒ `boQua`.
+Mã `nv:` của nhà khác / việc thuộc ba mục kia / id lạ không được nhận (chỉ toàn mã như thế ⇒ `viec_sai` 400).
+
 - `daCo`: Con đã có việc đang bật cùng tên (của riêng con hoặc cả nhà) ⇒ màn hiện «Con đã có việc này», POST bỏ qua (đếm vào `boQua`).
 - Việc tạo ra: `giao_cho = con`, `bo = mã mục`, `lap_lai = hang_ngay`, `toi_da_ngay = 1`, Ba Mẹ duyệt (`tu_duyet = false`).
   Cách nộp mặc định: đọc / từ vựng / ôn bài = `ghi_am`; vận động và việc 5 sao = `xong`; còn lại `anh`.

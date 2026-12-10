@@ -4,7 +4,8 @@
 // chung cả nhà (như bo-nhiem-vu.ts). Tên + số sao lấy đúng màn; «12+» = việc nặng, nên giao cho bé từ 12 tuổi (chỉ là nhãn).
 // Cách con nộp mặc định theo màn «Ba Mẹ tự thêm» (them-6pjz1stu): Ghi âm cho đọc / tiếng Anh / học thuộc, Bấm «Xong» cho vận động và việc nhỏ 5 sao,
 // còn lại Chụp ảnh. Hợp đồng: docs/API.md «Danh mục việc».
-import { q, tx } from "./db.ts";
+import { newId, q, tx } from "./db.ts";
+import { ghiSuKien } from "./nhat-ky.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { taoNv } from "./nhiem-vu.ts";
 
@@ -183,29 +184,52 @@ const daCo = (co: CoSan[], v: ViecDm, con: string | null) =>
   v.bangChung === "tu_dong" ? co.some((x) => x.bang_chung === "tu_dong")
     : co.some((x) => x.ten === v.ten && (con === null || x.giao_cho === con || x.giao_cho === null));
 
-/** GET nhiem-vu/danh-muc?con= — ba mục, mỗi việc kèm `daCo` (Con đã có việc cùng tên ⇒ màn hiện «Đã có», không ＋). */
-export async function xemDanhMuc(fam: string, con: string | null) {
-  const co = await q<CoSan>(`select ten, giao_cho, bang_chung from tasks where family_id = $1 and bat`, [fam]);
+/** #1151: việc Ba Mẹ tự thêm thuộc mục «Khác» — `bo` = «khac:<tên>», hoặc không thuộc Học / Vận động / Giúp Ba Mẹ (bo trống / mã bộ việc
+ *  và nhóm không suy ra mục — cùng luật mobile/src/lib/muc-viec.ts › mucCuaViec). */
+const MUC_CHINH = new Set(["hoc", "van_dong", "giup_ba_me", "giup"]);
+const NHOM_CHINH = new Set(["hoc_tap", "doc_sach", "van_dong", "viec_nha"]);
+export const laMucKhac = (v: { bo: string | null; nhom: string }) =>
+  !!v.bo?.startsWith("khac:") || (!MUC_CHINH.has(v.bo ?? "") && !NHOM_CHINH.has(v.nhom));
+const chuanTen = (t: string) => t.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+type ViecNha = CoSan & { id: string; diem: number; hinh: string | null; nhom: string; bo: string | null; /** hạn chưa qua (việc quá hạn không vào «Khác») */ con_han: boolean };
+const MA_NV = "nv:";
+/** Mục «Khác»: mỗi tên một dòng (bản mới nhất), mã `nv:<id việc>`; `daCo` = Con đã có việc cùng tên (riêng hoặc cả nhà). */
+function mucKhac(ds: ViecNha[], con: string | null) {
+  const theoTen = new Map<string, ViecNha>();
+  for (const v of ds) if (v.con_han && v.bang_chung !== "tu_dong" && laMucKhac(v) && !theoTen.has(chuanTen(v.ten))) theoTen.set(chuanTen(v.ten), v);
+  const viec = [...theoTen.values()].map((v) => ({ ma: MA_NV + v.id, ten: v.ten, sao: v.diem, tu12: false, bangChung: v.bang_chung, hinh: v.hinh ?? "sao",
+    daCo: ds.some((x) => chuanTen(x.ten) === chuanTen(v.ten) && (con === null || x.giao_cho === con || x.giao_cho === null)) }));
+  return { ma: "khac" as const, ten: "Khác", soViec: viec.length, chuDe: [{ ma: "khac", ten: "Khác", viec }] };
+}
+
+/** GET nhiem-vu/danh-muc?con=[&khac=1] — ba mục, mỗi việc kèm `daCo` (Con đã có việc cùng tên ⇒ màn hiện «Đã có», không ＋).
+ *  `khac` (#1151): thêm mục thứ tư «Khác» = việc Ba Mẹ tự thêm không thuộc ba mục kia (app bản cũ không gửi ⇒ vẫn ba mục). */
+export async function xemDanhMuc(fam: string, con: string | null, khac = false) {
+  const co = await q<ViecNha>(`select id, ten, giao_cho, bang_chung, diem, hinh, nhom, bo, (han is null or han > now()) as con_han from tasks where family_id = $1 and bat order by created_at desc, id`, [fam]);
   return {
-    muc: DANH_MUC_VIEC.map((m) => ({
+    muc: [...DANH_MUC_VIEC.map((m) => ({
       ma: m.ma, ten: m.ten, soViec: m.chuDe.reduce((n, c) => n + c.viec.length, 0),
       chuDe: m.chuDe.map((c) => ({ ma: c.ma, ten: c.ten, viec: VIEC_DM.filter((v) => v.ma.startsWith(`${c.ma}:`))
         .map((v) => ({ ma: v.ma, ten: v.ten, sao: v.sao, tu12: v.tu12, bangChung: v.bangChung, hinh: v.hinh, daCo: daCo(co, v, con) })) })),
-    })),
+    })), ...(khac ? [mucKhac(co, con)] : [])],
   };
 }
 
-/** POST nhiem-vu/danh-muc {con, viec: mã[]} — thêm các việc đã chạm ＋ vào ngày của Con. → {taoMoi, ids, boQua}. */
+/** POST nhiem-vu/danh-muc {con, viec: mã[]} — thêm các việc đã chạm ＋ vào ngày của Con. → {taoMoi, ids, boQua}.
+ *  Mã `nv:<id>` (mục «Khác», #1151) = chép việc Ba Mẹ đã tự thêm sang Con này — đủ mọi cột của việc gốc, chỉ đổi id / giao_cho / created_at. */
 export async function themTuDanhMuc(fam: string, b: { con?: unknown; viec?: unknown }, nguoi?: string) {
   const con = b.con ? String(b.con) : null;
   if (!con) throw new LoiNghiepVu("thieu_con", "Chọn con để giao việc");
   if (!(await q(`select 1 from children where id = $1 and family_id = $2`, [con, fam])).length) throw new LoiNghiepVu("khong_thay", "Không thấy hồ sơ Con", 404);
   if (!Array.isArray(b.viec) || !b.viec.length) throw new LoiNghiepVu("chua_chon", "Chạm ＋ ở ít nhất một việc");
-  const ds = [...new Set(b.viec.map(String))].map((ma) => theoMa.get(ma)).filter((v): v is ViecDm => !!v);
-  if (!ds.length) throw new LoiNghiepVu("viec_sai", "Việc đã chọn không còn trong danh sách");
+  const ma = [...new Set(b.viec.map(String))];
+  const ds = ma.map((x) => theoMa.get(x)).filter((v): v is ViecDm => !!v);
+  const idNha = ma.filter((x) => x.startsWith(MA_NV)).map((x) => x.slice(MA_NV.length));
   // một giao dịch: lỗi giữa chừng không để lại nửa số việc (review PR #243)
   return tx(async (t) => {
-    const co = await t<CoSan>(`select ten, giao_cho, bang_chung from tasks where family_id = $1 and bat`, [fam]);
+    const co = await t<ViecNha>(`select id, ten, giao_cho, bang_chung, diem, hinh, nhom, bo, (han is null or han > now()) as con_han from tasks where family_id = $1 and bat`, [fam]);
+    const nha = co.filter((v) => idNha.includes(v.id) && v.con_han && v.bang_chung !== "tu_dong" && laMucKhac(v));
+    if (!ds.length && !nha.length) throw new LoiNghiepVu("viec_sai", "Việc đã chọn không còn trong danh sách");
     const ids: string[] = [];
     let boQua = 0;
     for (const v of ds) {
@@ -213,7 +237,18 @@ export async function themTuDanhMuc(fam: string, b: { con?: unknown; viec?: unkn
       const tu = v.bangChung === "tu_dong";
       ids.push(await taoNv(fam, { ten: v.ten, diem: v.sao, nhom: v.nhom, hinh: v.hinh, bang_chung: v.bangChung, lap_lai: "hang_ngay", toi_da_ngay: 1,
         tu_duyet: tu, giao_cho: tu ? null : con, bo: v.muc }, nguoi, t, true));
-      co.push({ ten: v.ten, giao_cho: tu ? null : con, bang_chung: v.bangChung });
+      co.push({ ten: v.ten, giao_cho: tu ? null : con, bang_chung: v.bangChung, id: "", diem: v.sao, hinh: v.hinh, nhom: v.nhom, bo: v.muc, con_han: true });
+    }
+    for (const v of nha) {
+      if (co.some((x) => chuanTen(x.ten) === chuanTen(v.ten) && (x.giao_cho === con || x.giao_cho === null))) { boQua++; continue; }
+      const id = newId();
+      // chép nguyên dòng (mọi cột, kể cả cột thêm sau) — chỉ đổi id, con nhận, giờ tạo; việc gốc vừa bị tắt (máy khác) ⇒ không chép, không đếm
+      const chep = await t(`insert into tasks select (jsonb_populate_record(null::tasks, to_jsonb(x) || jsonb_build_object('id', $2::text, 'giao_cho', $3::text, 'created_at', now()))).*
+               from tasks x where x.id = $1 and x.family_id = $4 and x.bat returning id`, [v.id, id, con, fam]);
+      if (!chep.length) continue;
+      await ghiSuKien(fam, "giao_nhiem_vu", { ten: v.ten, diem: v.diem }, { con, nguoi }, t);
+      ids.push(id);
+      co.push({ ...v, id, giao_cho: con });
     }
     return { taoMoi: ids.length, ids, boQua };
   });

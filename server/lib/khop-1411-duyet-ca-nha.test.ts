@@ -68,6 +68,61 @@ test("GET nhiem-vu/danh-muc ⇒ daCo theo con; POST thêm việc, bỏ qua việ
   assert.deepEqual([r3.body.taoMoi, r3.body.boQua], [0, 1]);
 });
 
+test("#1151 GET nhiem-vu/danh-muc?khac=1 ⇒ mục thứ tư «Khác» = việc Ba Mẹ tự thêm ngoài 3 mục; POST nv:<id> chép sang con", async () => {
+  const { a, b, tok } = await nha();
+  // không gửi khac ⇒ vẫn 3 mục (app bản cũ)
+  assert.equal((await m(tok, `nhiem-vu/danh-muc?con=${a}`)).body.muc.length, 3);
+  const tao = async (x: Record<string, unknown>) => (await m(tok, "nhiem-vu", { diem: 12, bang_chung: "anh", giao_cho: [a], ...x })).body;
+  await tao({ ten: "Tưới cây ngoài ban công", nhom: "khac", bo: null, hinh: "cay" });   // không chọn mục
+  await tao({ ten: "Tập đàn 15 phút", nhom: "khac", bo: "khac:Năng khiếu" });            // chọn «Khác»
+  await tao({ ten: "Đọc truyện tranh", nhom: "hoc_tap", bo: "hoc" });                     // mục Học ⇒ không vào «Khác»
+  await tao({ ten: "Lau bàn học", nhom: "viec_nha", bo: null });                          // nhóm suy ra Giúp Ba Mẹ
+  await tao({ ten: "Đi dã ngoại", nhom: "khac", bo: null, han: new Date(Date.UTC(2020, 0, 1)).toISOString() });   // đã quá hạn ⇒ không vào «Khác»
+  const r = await m(tok, `nhiem-vu/danh-muc?con=${b}&khac=1`);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.muc.map((x: any) => x.ma), ["hoc", "van_dong", "giup_ba_me", "khac"]);
+  const khac = r.body.muc[3];
+  assert.equal(khac.ten, "Khác");
+  const viec = khac.chuDe.flatMap((c: any) => c.viec);
+  assert.deepEqual(viec.map((v: any) => v.ten).sort(), ["Tưới cây ngoài ban công", "Tập đàn 15 phút"].sort());
+  assert.equal(khac.soViec, 2);
+  const tuoi = viec.find((v: any) => v.ten === "Tưới cây ngoài ban công");
+  assert.deepEqual([tuoi.sao, tuoi.hinh, tuoi.daCo], [12, "cay", false]);   // Bảo Minh chưa có
+  assert.ok(tuoi.ma.startsWith("nv:"));
+  // với Bảo Anh (con của việc gốc) ⇒ «Đã có»
+  const ra = await m(tok, `nhiem-vu/danh-muc?con=${a}&khac=1`);
+  assert.ok(ra.body.muc[3].chuDe[0].viec.every((v: any) => v.daCo));
+
+  // giao cho Bảo Minh: chép đủ cột, giao_cho = Bảo Minh; gửi lại ⇒ bỏ qua; mã việc của Bảo Anh chọn cho chính Bảo Anh ⇒ bỏ qua
+  const p1 = await m(tok, "nhiem-vu/danh-muc", { con: b, viec: [tuoi.ma, VIEC_DM[0].ma] });
+  assert.equal(p1.status, 200);
+  assert.deepEqual([p1.body.taoMoi, p1.body.boQua], [2, 0]);
+  const ds = (await m(tok, "nhiem-vu")).body.ds as any[];
+  const banSao = ds.find((x) => x.ten === "Tưới cây ngoài ban công" && x.giao_cho === b);
+  assert.ok(banSao);
+  assert.deepEqual([banSao.diem, banSao.hinh, banSao.bang_chung, banSao.nhom, banSao.bo], [12, "cay", "anh", "khac", null]);
+  assert.equal(ds.filter((x) => x.ten === "Tưới cây ngoài ban công").length, 2);
+  const p2 = await m(tok, "nhiem-vu/danh-muc", { con: b, viec: [tuoi.ma] });
+  assert.deepEqual([p2.body.taoMoi, p2.body.boQua], [0, 1]);
+  const p3 = await m(tok, "nhiem-vu/danh-muc", { con: a, viec: [tuoi.ma] });
+  assert.deepEqual([p3.body.taoMoi, p3.body.boQua], [0, 1]);
+  const rb2 = await m(tok, `nhiem-vu/danh-muc?con=${b}&khac=1`);
+  assert.equal(rb2.body.muc[3].chuDe[0].viec.find((v: any) => v.ten === "Tưới cây ngoài ban công").daCo, true);
+  assert.equal(rb2.body.muc[3].soViec, 2, "hai bản cùng tên vẫn một dòng");
+});
+
+test("#1151 POST nhiem-vu/danh-muc nv:<id>: việc nhà khác / việc mục Học / id lạ ⇒ viec_sai", async () => {
+  const { a, tok } = await nha();
+  const khac = await nha();
+  const idKhac = (await m(khac.tok, "nhiem-vu", { ten: "Tưới cây", diem: 5, nhom: "khac", giao_cho: [khac.a] })).body.ids[0];
+  const idHoc = (await m(tok, "nhiem-vu", { ten: "Đọc truyện tranh", diem: 5, nhom: "hoc_tap", bo: "hoc", giao_cho: [a] })).body.ids[0];
+  const idQuaHan = (await m(tok, "nhiem-vu", { ten: "Đi dã ngoại", diem: 5, nhom: "khac", han: new Date(Date.UTC(2020, 0, 1)).toISOString(), giao_cho: [a] })).body.ids[0];
+  for (const ma of [`nv:${idKhac}`, `nv:${idHoc}`, "nv:khong-co", `nv:${idQuaHan}`]) {
+    const r = await m(tok, "nhiem-vu/danh-muc", { con: a, viec: [ma] });
+    assert.equal(r.status, 400, ma);
+  }
+});
+
 test("POST nhiem-vu/danh-muc: thiếu con / chưa chọn / mã sai / con nhà khác ⇒ lỗi", async () => {
   const { a, tok } = await nha();
   const khac = await nha();
