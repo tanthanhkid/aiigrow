@@ -110,7 +110,7 @@ internal sealed class KetQuaHop : HopKhayCoBan, IHopApp
         {
             var mau = vang ? Clay.DiemInk : Clay.NgocInk;
             var conLai = W - c.Width - c.Margin.Horizontal - UI.Px(8);
-            using var f = UI.F(13f, FontStyle.Bold);
+            var f = UI.F(13f, FontStyle.Bold);   // phông dùng chung (#1210) — không Dispose
             if (TextRenderer.MeasureText(canh, f).Width <= conLai)
             {
                 var l = UI.Text(canh, 13f, true, mau, conLai);

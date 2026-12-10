@@ -642,7 +642,7 @@ internal sealed class VienTen : Control
             g.FillEllipse(pg, tron);
         }
         // cỡ chữ theo cỡ viên ở 96 dpi (thiết kế: viên 120 ⇒ chữ 54px ≈ 40pt), để UI.F tự theo DPI như mọi chữ khác
-        using var f = UI.F(Math.Max(6f, Height / Math.Max(0.5f, Clay.Scale) * (Mau < 0 ? 0.27f : 0.33f)), FontStyle.Bold);
+        var f = UI.F(Math.Max(6f, Height / Math.Max(0.5f, Clay.Scale) * (Mau < 0 ? 0.27f : 0.33f)), FontStyle.Bold);
         TextRenderer.DrawText(g, Chu, f, Rectangle.Round(tron), Mau < 0 ? Clay.NenSang : Clay.KimSang, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
     }
 }
@@ -698,7 +698,7 @@ internal sealed class OMa : Control
         // #324: ô 64×78 · khe 12 (px thiết kế) theo bề rộng thật — thẻ «Ba Mẹ nhập mã» bản gọn thu nhỏ control thì 6 ô thu theo, không tràn
         var k = Width / (float)UI.Px(6 * 64 + 5 * 12);
         float w = UI.Px(64) * k, gap = UI.Px(12) * k, h = Math.Min(Height - 1, UI.Px(78) * k), bo = UI.Px(20) * k;
-        using var f = UI.F(Math.Max(8f, 27f * k), FontStyle.Bold);
+        var f = UI.F(Math.Max(8f, 27f * k), FontStyle.Bold);   // phông dùng chung (#1210) — không Dispose
         for (int i = 0; i < ManChonTenView.SoChuSoMa; i++)
         {
             var r = new RectangleF(i * (w + gap), 0, w, h);

@@ -13,7 +13,7 @@ namespace AiiGrow.Tray;
 ///   • Mất mạng (cmt-khoa-mat-mang): Grow ngủ bên trái «Mất mạng, luật vẫn vậy nhé!», thẻ trái-căn: lời xin lưu lại (có mạng tự gửi) + mã 6 số Ba Mẹ đọc + Win+L.
 /// Không còn giờ ngủ, hết giờ chơi, «đổi sao lấy giờ», ngoại lệ. Nút chỉ báo ra ngoài (sự kiện) — khay mở hộp tương ứng; chữ / nút lấy từ <see cref="ManKhoaView"/> / <see cref="HetSaoView"/>.
 /// </summary>
-internal sealed partial class LockForm : Form, IVeNenRieng   // nền gradient: nền đã nhớ của con phụ thuộc vị trí
+internal sealed partial class LockForm : FormMuot, IVeNenRieng   // nền gradient: nền đã nhớ của con phụ thuộc vị trí
 {
     private readonly Label _gio = new() { AutoSize = true, ForeColor = Clay.NenSang, BackColor = Color.Transparent, Font = UI.F(21f, FontStyle.Bold) };
     private readonly Label _chan = new() { AutoSize = true, ForeColor = Clay.Tron(Clay.NenSang, Clay.Ngoc, 0.15f), BackColor = Color.Transparent, Font = UI.F(12f) };
@@ -107,17 +107,8 @@ internal sealed partial class LockForm : Form, IVeNenRieng   // nền gradient: 
         _khoi.Location = new Point(Math.Max(0, (_center.Width - _khoi.Width) / 2), y);
     }
 
-    /// <summary>#1175: WS_EX_COMPOSITED — cả cây control (thẻ PIN ~25 nút / chấm / chữ) vẽ xong ngoài màn rồi mới hiện MỘT lượt, Con không thấy khung lưới
-    /// phím rồi thẻ trắng ô đen trên máy chậm. Khung giữa không cuộn bằng chép điểm ảnh (KhungCuonPanel) nên hợp với cờ này.</summary>
-    protected override CreateParams CreateParams
-    {
-        get
-        {
-            var cp = base.CreateParams;
-            cp.ExStyle |= 0x02000000;   // WS_EX_COMPOSITED
-            return cp;
-        }
-    }
+    /// <summary>#1175: WS_EX_COMPOSITED thường trực — cả cây control (thẻ PIN ~25 nút / chấm / chữ) vẽ xong ngoài màn rồi mới hiện MỘT lượt (FormMuot).</summary>
+    protected override bool VeGopLuonLuon => true;
 
     /// <summary>Nền tối ngọc sâu: gradient dọc + quầng sáng mềm sau thẻ (thiết kế: radial rgba(95,201,178,.275) ở 960,459).</summary>
     protected override void OnPaintBackground(PaintEventArgs e) => VeNenRieng(e.Graphics, true);
@@ -372,6 +363,16 @@ internal sealed partial class LockForm : Form, IVeNenRieng   // nền gradient: 
         _chan.Text = ManKhoaView.ChanMatMang;   // Bàn cmt-khoa-mat-mang: «AiiGrow · máy này do Ba Mẹ quản lý»
         hang.Controls.Add(the);
         return hang;
+    }
+
+    /// <summary>Dựng màn khoá, nối sự kiện (<paramref name="noi"/>), hiện và áp trạng thái — một chỗ cho khay và bộ đo chớp (chup-man kiem-chop-1210).</summary>
+    public static LockForm Hien(TrayState s, Action<LockForm>? noi = null)
+    {
+        var f = new LockForm();
+        noi?.Invoke(f);
+        // #1210: hiện rồi mới áp trạng thái ⇒ Con thấy nền trống một lúc rồi thẻ mới hiện; giờ hiện + dựng thẻ + vẽ xong trong lúc che rồi mới mở che một lần
+        f.HienSan(() => f.Apply(s));
+        return f;
     }
 
     public void CloseForReal()

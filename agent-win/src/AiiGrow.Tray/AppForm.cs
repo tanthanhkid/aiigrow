@@ -16,7 +16,7 @@ namespace AiiGrow.Tray;
 /// 06/11 (L13): thanh bên có viên chữ của bé đang đăng nhập + «Đổi người / Đăng xuất» + «Ba Mẹ dùng máy» (→ Ba Mẹ nhập mã); Sao &amp; quà theo bảng giá (L14).
 /// Mọi quyết định do máy chủ; form chỉ hiện và gửi qua dịch vụ (named pipe → api/device/hoc-vien/…). Đóng cửa sổ = ẩn (khay vẫn chạy).
 /// </summary>
-internal sealed class AppForm : Form
+internal sealed class AppForm : FormMuot   // #1210: hiện / đổi mục không chớp
 {
     private static int Px(int v) => UI.Px(v);
 
@@ -406,9 +406,8 @@ internal sealed class AppForm : Form
         _muc = muc;
         if (muc == MucApp.TinNhan && TinMoi > 0) { TinMoi = 0; TinDaXem?.Invoke(); }
         _manDaVe = null;   // #1175: chọn mục (kể cả mục đang mở) ⇒ Render về đầu trong khối tắt vẽ, dòng đặt Point.Empty dưới thành không đổi
-        Render();
+        using (GiuAnhCu(this)) Render();   // #1210: màn cũ đứng yên tới khi màn mới vẽ xong (cả thanh bên) rồi đổi một lần
         if (muc == MucApp.PhanQua) _ = RefreshAsync();   // quà / quà đã trao tải khi mở mục
-        _content.AutoScrollPosition = Point.Empty;
     }
 
     private void Say(string s, bool error)
@@ -436,7 +435,7 @@ internal sealed class AppForm : Form
             }
             _tq = tq;
             _loiTai = null;
-            if (DauDuLieu() != _dauDaVe) Render();   // «tổng quan» về trước ⇒ hiện sớm; y nguyên thì giữ màn đang có
+            if (DauDuLieu() != _dauDaVe) RenderMuot();   // «tổng quan» về trước ⇒ hiện sớm; y nguyên thì giữ màn đang có
             ApplyKetNoiUi();
             // bốn lượt sau chạy song song (dịch vụ nhận nhiều kết nối pipe); quà chỉ tải khi Con ở / đã mở «Sao & quà»
             var tcT = HvApi.GetAsync<HvNvDs>("hoc-vien/nhiem-vu?tuCham=1");
@@ -450,7 +449,7 @@ internal sealed class AppForm : Form
             if (tin != null) _tin = tin;
             if (chT != null && (await chT).Data is { } ch) _ch = ch;
             if (vqT != null && (await vqT).Data is { } vq) _viQua = vq;
-            if (!IsDisposed && DauDuLieu() != _dauDaVe) Render();
+            if (!IsDisposed && DauDuLieu() != _dauDaVe) RenderMuot();
         }
         finally
         {
@@ -477,6 +476,13 @@ internal sealed class AppForm : Form
 
     /// <summary>Màn của lượt Render trước — mục + đang xem «Quà của con» (#1175: giữ vị trí cuộn khi dựng lại cùng màn; null ⇒ lượt sau về đầu).</summary>
     private string? _manDaVe;
+
+    /// <summary>#1210: dữ liệu về khi bé đang dùng app (app là tiền cảnh) ⇒ dựng lại sau lớp ảnh màn cũ, đổi một lần. App ở sau cửa sổ khác thì dựng như thường
+    /// (không phủ ảnh lên cửa sổ bé đang dùng).</summary>
+    private void RenderMuot()
+    {
+        using (LaTienCanh(this) ? GiuAnhCu(this) : null) Render();
+    }
 
     private void Render()
     {

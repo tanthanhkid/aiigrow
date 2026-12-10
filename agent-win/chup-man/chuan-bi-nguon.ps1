@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 $goc = Join-Path $PSScriptRoot '../src'
 if (Test-Path $Ra) { Remove-Item -Recurse -Force $Ra }
 $utf8 = New-Object System.Text.UTF8Encoding $true
-$dem = @{ font = 0; uiF = 0; scale = 0; phong = 0; fontClay = 0; veThe = 0 }
+$dem = @{ font = 0; uiF = 0; scale = 0; phong = 0; fontClay = 0; veThe = 0; nen = 0 }
 foreach ($p in 'AiiGrow.Tray', 'AiiGrow.Setup') {
   $dich = Join-Path $Ra $p
   New-Item -ItemType Directory -Force $dich | Out-Null
@@ -28,6 +28,12 @@ foreach ($p in 'AiiGrow.Tray', 'AiiGrow.Setup') {
       $dem.veThe += ([regex]::Matches($t, $mauVe)).Count
       $t = [regex]::Replace($t, $mauVe, '$1 global::AiiGrow.ChupMan.DemVe.Ghi(c);')
       $t = [regex]::Replace($t, '(public void Bo\(object\? s, EventArgs e\)\s*\{)', '$1 global::AiiGrow.ChupMan.DemVe.GhiBo(_c);')
+      # #1210: đếm lần vẽ control Clay (NenCache.Ve) và ảnh nền dựng (NenCache.Anh)
+      $mauNenVe = '(public void Ve\(PaintEventArgs e\)\s*\{)'
+      $mauNenDung = '(var bmp = new Bitmap\(w, h, System\.Drawing\.Imaging\.PixelFormat\.Format32bppPArgb\);)'
+      $dem.nen += ([regex]::Matches($t, $mauNenVe)).Count + ([regex]::Matches($t, $mauNenDung)).Count
+      $t = [regex]::Replace($t, $mauNenVe, '$1 global::AiiGrow.ChupMan.DemVe.VeNen++;')
+      $t = [regex]::Replace($t, $mauNenDung, '$1 global::AiiGrow.ChupMan.DemVe.DungNen++;')
     }
     if ($t.Contains('_scale = g.DpiX / 96f;')) {
       $dem.scale++
@@ -37,4 +43,4 @@ foreach ($p in 'AiiGrow.Tray', 'AiiGrow.Setup') {
   }
 }
 Write-Host ("chuan-bi-nguon: new Font {0} chỗ, UI.F {1}, Clay.Scale {2} → {3}" -f $dem.font, $dem.uiF, $dem.scale, $Ra)
-if ($dem.uiF -gt 1 -or $dem.phong -ne 1 -or $dem.fontClay -ne 4 -or $dem.scale -ne 1 -or $dem.font -lt 4 -or $dem.veThe -ne 1) { throw "chuan-bi-nguon: mẫu giả lập DPI không khớp mã nguồn (UI.F cũ=$($dem.uiF), UI.F→PhongChu=$($dem.phong), new Font trong Clay.cs=$($dem.fontClay), Clay.Scale=$($dem.scale), new Font=$($dem.font), VeThe.Ve=$($dem.veThe)) — sửa chup-man/chuan-bi-nguon.ps1" }
+if ($dem.uiF -gt 1 -or $dem.phong -ne 1 -or $dem.fontClay -ne 4 -or $dem.scale -ne 1 -or $dem.font -lt 4 -or $dem.veThe -ne 1 -or $dem.nen -ne 2) { throw "chuan-bi-nguon: mẫu giả lập DPI không khớp mã nguồn (UI.F cũ=$($dem.uiF), UI.F→PhongChu=$($dem.phong), new Font trong Clay.cs=$($dem.fontClay), Clay.Scale=$($dem.scale), new Font=$($dem.font), VeThe.Ve=$($dem.veThe), NenCache.Ve/Anh=$($dem.nen)) — sửa chup-man/chuan-bi-nguon.ps1" }

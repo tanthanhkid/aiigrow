@@ -1273,25 +1273,30 @@ internal sealed class TrayContext : ApplicationContext
             DongHetSao();
             if (_lock == null || _lock.IsDisposed)
             {
-                _lock = new LockForm();
-                _lock.Bam += XuLyNutKhoa;
-                _lock.DaVao += r =>
+                _lock = LockForm.Hien(_state, l =>
                 {
-                    if (r.State != null) ApDungTrangThai(r.State);
-                    if (r.Status == "can_dat_pin") Toast(8000, "Ba Mẹ chưa đặt PIN cho con", ManChonTenView.ChuaDatPin, ToolTipIcon.Info, MucApp.HomNay);
-                };
-                _lock.Show();
+                    _lock = l;   // gán TRƯỚC khi hiện (như cũ): Apply / hiện lỗi thì lượt mở khoá sau vẫn đóng được màn khoá này
+                    l.Bam += XuLyNutKhoa;
+                    l.DaVao += r =>
+                    {
+                        if (r.State != null) ApDungTrangThai(r.State);
+                        if (r.Status == "can_dat_pin") Toast(8000, "Ba Mẹ chưa đặt PIN cho con", ManChonTenView.ChuaDatPin, ToolTipIcon.Info, MucApp.HomNay);
+                    };
+                });
             }
-            _lock.Apply(_state);
+            else _lock.Apply(_state);
         }
         else if (_lock != null)
         {
-            _lock.CloseForReal();
-            _lock.Dispose();
+            var khoa = _lock;
             _lock = null;
             _warned5 = false;
-            if (_app is { IsDisposed: false } && GiuTrenCung.CanDatTopMost(_app.TopMost, false)) _app.TopMost = false;   // #1016: chỉ khi đổi (gán là kích hoạt)
-            if (_bat.MoKhoa(AppDangHien, UI.DangBanToanManHinh(), DateTimeOffset.Now)) OpenApp(MucApp.NhiemVu, tuBat: true);   // #1016: bé vừa ở màn khoá của khay (không gõ ở app nào) ⇒ mở như cũ
+            // #1016: bé vừa ở màn khoá của khay (không gõ ở app nào) ⇒ mở như cũ. Thứ tự giữ nguyên: đóng màn khoá → bỏ TopMost app → xét MoKhoa → mở app.
+            ChuyenMan.KhoaSangApp(khoa, () =>
+            {
+                if (_app is { IsDisposed: false } && GiuTrenCung.CanDatTopMost(_app.TopMost, false)) _app.TopMost = false;   // #1016: chỉ khi đổi (gán là kích hoạt)
+                return _bat.MoKhoa(AppDangHien, UI.DangBanToanManHinh(), DateTimeOffset.Now);
+            }, () => OpenApp(MucApp.NhiemVu, tuBat: true));
         }
     }
 
@@ -1515,7 +1520,9 @@ internal sealed class TrayContext : ApplicationContext
             f.Bam += XuLyNutKhoa;
             f.FormClosed += (_, _) => { if (_hetSao == f) _hetSao = null; };   // Esc / «Làm nhiệm vụ» ⇒ không bật lại tới lần hết sao sau
             _hetSao = f;
-            f.Show();
+            // #1210: dựng thẻ trong lúc màn còn che (FormMuot.HienSan) — không còn khung nền trống trước khi thẻ hiện
+            f.HienSan(() => f.ApHetSao(m, _state.ChildName, giay, _state.OfflineSince, dangDung: TrayView.DangDungMayChung(_state)));
+            return;
         }
         _hetSao.ApHetSao(m, _state.ChildName, giay, _state.OfflineSince, dangDung: TrayView.DangDungMayChung(_state));
     }

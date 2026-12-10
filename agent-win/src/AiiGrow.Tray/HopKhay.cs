@@ -4,7 +4,7 @@ using AiiGrow.Core;
 namespace AiiGrow.Tray;
 
 /// <summary>Khung hộp nhỏ chung của khay (thiết kế chốt 05/11): nền giấy, một cột nội dung, cỡ theo nội dung.</summary>
-internal abstract class HopKhayCoBan : Form
+internal abstract class HopKhayCoBan : FormMuot
 {
     protected readonly FlowLayoutPanel Flow;
     protected readonly int W;

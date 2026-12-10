@@ -222,7 +222,7 @@ internal sealed class ChipClay : Control
 }
 
 /// <summary>Lớp phủ tối (thiết kế «#phu» rgba(8,14,12,.55)) sau hộp chặn — đóng cùng hộp. Không chặn bàn phím của hộp, không hiện trên taskbar.</summary>
-internal sealed class ManPhu : Form
+internal sealed class ManPhu : FormMuot   // #1210: hiện cùng lúc với hộp phía trước (che tới khi hộp vẽ xong)
 {
     public ManPhu()
     {

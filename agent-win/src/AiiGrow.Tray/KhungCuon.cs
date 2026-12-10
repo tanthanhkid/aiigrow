@@ -71,7 +71,8 @@ internal sealed class CuonGop : IDisposable
         // Lúc tắt vẽ Windows coi khung là ẩn: control anh em nằm đè lên khung (đồng hồ, chip của màn khoá — xem KhongNhay) không được vẽ lại nếu chỉ vẽ khung
         // ⇒ có anh em đè lên thì vẽ lại cả cha; không thì chỉ khung (cuộn danh sách app Con không vẽ lại thanh bên).
         var ve = CoAnhEmDe() && _c.Parent is { IsHandleCreated: true, IsDisposed: false } cha ? (Control)cha : _c;
-        RedrawWindow(ve.Handle, IntPtr.Zero, IntPtr.Zero, RdwErase | RdwFrame | RdwInvalidate | RdwAllChildren | RdwUpdateNow);
+        using (FormMuot.VeGopTam(_c))   // #1210: khung sau khi cuộn đưa ra màn một lần
+            RedrawWindow(ve.Handle, IntPtr.Zero, IntPtr.Zero, RdwErase | RdwFrame | RdwInvalidate | RdwAllChildren | RdwUpdateNow);
     }
 
     private bool CoAnhEmDe()

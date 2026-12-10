@@ -12,7 +12,7 @@ namespace AiiGrow.Tray;
 /// Mất mạng ⇒ vẫn chặn; lời xin lưu lại, có mạng tự gửi (#1095: không còn mở tạm bằng mã của Ba Mẹ).
 /// Nút chỉ GỬI lên máy chủ (qua dịch vụ); mọi quyết định do máy chủ. Chữ lấy từ lớp thuần <see cref="ManChanView"/>.
 /// </summary>
-internal sealed class BlockedForm : Form, IHopApp
+internal sealed class BlockedForm : FormMuot, IHopApp
 {
     private enum Buoc { ChuaMo, DaGui, Duoc, MoTam, ChuaCho, MatMang, DaLuu, HetSao }
 

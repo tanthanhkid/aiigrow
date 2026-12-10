@@ -40,7 +40,7 @@ env:
 jobs:
   chup:
     runs-on: windows-latest
-    timeout-minutes: 40   # #1175: kiem-cuon-1175 (2 danh sách × 2 tỉ lệ) thêm ~15 phút; 20 phút cắt giữa lượt 150%
+    timeout-minutes: 60   # #1175: kiem-cuon-1175 (2 danh sách × 2 tỉ lệ) thêm ~15 phút; #1210: kiem-chop + do-nhe thêm ~8 phút
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73  # v6
