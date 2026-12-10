@@ -47,8 +47,10 @@ export default function ThemApp() {
     return { nguon: [...m.values()], tuMay };
   }, [may]);
   // khớp đúng tên trước, rồi tên bắt đầu bằng chữ gõ, rồi chứa chữ gõ; tối đa 20 dòng (máy có hàng trăm app)
-  const khop = k ? nguon.filter((a) => boDau(a.ten).includes(k) || (!tuMay.has(a.k) && boDau(a.phu).includes(k)))
-    .sort((a, b) => Number(boDau(b.ten) === k) - Number(boDau(a.ten) === k) || Number(boDau(b.ten).startsWith(k)) - Number(boDau(a.ten).startsWith(k)))
+  // so theo khoaApp (bỏ dấu, khoảng trắng, ký hiệu) — «Photo math» khớp Photomath, cùng khoá với dòng «Đúng tên Ba Mẹ gõ» bên dưới
+  const q = khoaApp(go.trim());
+  const khop = q ? nguon.filter((a) => khoaApp(a.ten).includes(q) || (!tuMay.has(a.k) && khoaApp(a.phu).includes(q)))
+    .sort((a, b) => Number(khoaApp(b.ten) === q) - Number(khoaApp(a.ten) === q) || Number(khoaApp(b.ten).startsWith(q)) - Number(khoaApp(a.ten).startsWith(q)))
     .slice(0, 20) : [];
   const goTen = go.trim().slice(0, 60);
   const kq: MucThem[] = [
