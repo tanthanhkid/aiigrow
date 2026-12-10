@@ -396,6 +396,12 @@ coBan["GET qua/thu-vien"] = { nhom: [
   { ma: "qua_nha", ten: "Quà nhà", phu: "không tốn tiền", ds: [mauQua("chon_mon", "Chọn món bữa tối", 50, "dac_quyen", null, { daCo: true }), mauQua("an_kem", "Đi ăn kem", 100, "dac_quyen"),
     mauQua("xem_phim", "Đi xem phim cuối tuần", 300, "dac_quyen", null, { chiCuoiTuan: true })] }] };
 coBan["POST qua/thu-vien"] = (b) => ({ taoMoi: b?.mau?.length ?? 0, ids: [] });
+// #1157: gợi ý quà nhà + trần sao — một nguồn máy chủ (server/lib/goi-y-qua.ts › goiYRa)
+coBan["GET qua/goi-y"] = { tranSao: 9999, saoGoiY: [50, 100, 200, 300], ds: [
+  { ma: "bua_toi", ten: "Chọn món bữa tối", sao: 50, loai: "dac_quyen", moTa: "Con chọn, Ba Mẹ nấu", hinh: "bua_toi", chiCuoiTuan: false },
+  { ma: "an_kem", ten: "Đi ăn kem", sao: 100, loai: "dac_quyen", moTa: "Ba Mẹ trao", hinh: "kem", chiCuoiTuan: false },
+  { ma: "do_choi_nho", ten: "Đồ chơi nhỏ", sao: 200, loai: "qua", moTa: "Ba Mẹ chọn mua", hinh: "do_choi", chiCuoiTuan: false },
+  { ma: "xem_phim", ten: "Đi xem phim", sao: 300, loai: "dac_quyen", moTa: "Chỉ cuối tuần", hinh: "phim", chiCuoiTuan: true }] };
 coBan["POST con/c1/tang-sao"] = (b) => ({ soSao: b?.soSao ?? 10, lyDo: b?.lyDo ?? "", traNo: 0, conTangDuoc: 100 - (b?.soSao ?? 10), ...saoGia(30 + (b?.soSao ?? 10), 0) });
 coBan["POST qua/q4/mua-them"] = () => ({ id: "q4", tonKho: 1 });
 coBan["GET may/m2/ung-dung"] = { ...coBan["GET may/m1/ung-dung"], capNhatLuc: null, ds: [] };
@@ -791,8 +797,8 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-ob-con (bảng năm sinh · them-hjjdppuw)", "/thiet-lap/ten-con", "Chọn 20", { truoc: async () => { await diTl("/thiet-lap/ten-con")(); await doi("Tên gọi ở nhà");
       await nhanChuot(await viTriYen(`() => document.querySelector('[aria-label^="Chọn năm sinh của con"]')`)); } }),
     // #1047: tắt mua quà ⇒ bước Quà không tab, chỉ Quà nhà; /thiet-lap/qua-mua mở thẳng ⇒ về bước Quà
-    M("bm-ob-qua (them-s416tfdj · #1047 chỉ quà nhà)", "/thiet-lap/qua", "Thêm quà nhà", { truoc: diTl("/thiet-lap/qua") }),
-    M("bm-ob-qua-mua (#1047 tắt ⇒ về bước Quà)", "/thiet-lap/qua-mua?ma=cafe50", "Thêm quà nhà", { truoc: diTl("/thiet-lap/qua-mua?ma=cafe50") }),
+    M("bm-ob-qua (them-s416tfdj · #1047 chỉ quà nhà · #1161 form chuẩn)", "/thiet-lap/qua", "Thêm quà này", { truoc: diTl("/thiet-lap/qua") }),
+    M("bm-ob-qua-mua (#1047 tắt ⇒ về bước Quà)", "/thiet-lap/qua-mua?ma=cafe50", "Thêm quà này", { truoc: diTl("/thiet-lap/qua-mua?ma=cafe50") }),
     M("bm-ob-gio", "/thiet-lap/gio", "Quà khởi đầu cho con", { truoc: diTl("/thiet-lap/gio") }),
     M("bm-ob-app (máy đã ghép · app từ máy · #508)", "/thiet-lap/app", "Chưa xếp ·", { truoc: diTl("/thiet-lap/app") }),
     M("bm-ob-app (chưa ghép máy · #508)", "/thiet-lap/app", "Ghép máy để thấy app trên máy Bảo Anh", { kb: { "GET con/c1": { ...conCt("c1", KEN), may: [] } }, truoc: diTl("/thiet-lap/app") }),
@@ -2035,6 +2041,45 @@ await kichBan("Giao việc từ danh mục (thiết kế 14/11): đúng Con đan
     "gửi việc riêng cho đúng Con, có số sao");
 });
 
+await kichBan("#1161 Lần đầu · Chọn quà: quà nhà không còn «Đang có», «＋» / «✓ Đã thêm»; form Tạo quà nhà chuẩn (Tên · Hình · Giá sao chip + «＋» · «Con đổi bao nhiêu lần cũng được»), gợi ý từ máy chủ, trần 9.999", async () => {
+  const quaCu = kb["GET qua"];
+  kb["GET qua"] = { ds: [...(quaCu?.ds ?? []), { id: "q-bt", ten: "Chọn món bữa tối", loai: "dac_quyen", diem: 50, sao: 50, mau: "bua_toi", menh_gia: null, ton_kho: null, toi_da_thang: null, chi_cuoi_tuan: false, bat: true }] };
+  await di("/chao"); await js(`sessionStorage.setItem("aiigrow.thiet-lap", ${JSON.stringify(JSON.stringify({ conId: "c1", tenCon: "Bảo Anh", namSinh: 2017, mau: 0, daLuu: [{ id: "c1", ten: "Bảo Anh", mau: 0, namSinh: 2017 }] }))})`);
+  await goi("Page.navigate", { url: `${GOC}/thiet-lap/qua` });
+  await doi("Thêm quà này");
+  const c = await chu();
+  xet(!c.includes("Đang có"), "quà nhà không còn «Đang có: N»");
+  xet(c.includes("Con đổi bao nhiêu lần cũng được") && !c.includes("Tự chọn…"), "form chuẩn: dòng «Con đổi bao nhiêu lần cũng được», không còn chip «Tự chọn…»");
+  xet(await coChon('[aria-label="Chọn món bữa tối đã thêm"]') && await coChon('[aria-label="Thêm Đi ăn kem"]'), "quà đã có ⇒ «✓ Đã thêm»; quà chưa có ⇒ «＋»");
+  xet(c.includes("Gợi ý, chạm để điền") && c.includes("Đi xem phim") && !(await coChon('[aria-label="Điền Chọn món bữa tối"]', 600)), "gợi ý lấy từ máy chủ (GET qua/goi-y), quà đã có thì ẩn");
+  // chạm «＋» quà nhà ⇒ «✓ Đã thêm», nút cuối đếm 1 quà
+  await bamChon('[aria-label="Thêm Đi ăn kem"]');
+  xet(await coChon('[aria-label="Bỏ chọn Đi ăn kem"]') && await doi("Xong, thêm 1 quà"), "chạm «＋» ⇒ «✓ Đã thêm», «Xong, thêm 1 quà»");
+  // gợi ý ⇒ điền tên + giá + hình; «Thêm quà này» gửi đúng sao, hình, loại
+  nhatKy.length = 0;
+  await bamChon('[aria-label="Điền Đồ chơi nhỏ"]');
+  await sleep(300);
+  xet(await js(`[...document.querySelectorAll("input")].find((e) => e.getAttribute("aria-label") === "Tên quà")?.value`) === "Đồ chơi nhỏ", "chạm gợi ý ⇒ điền tên quà");
+  xet(await coChon('[role="radio"][aria-label="200 sao"][aria-checked="true"]'), "chạm gợi ý ⇒ chọn đúng giá sao máy chủ");
+  await bam("Thêm quà này");
+  xet(await choGoi((x) => x.d === "qua" && x.m === "POST" && x.body?.ten === "Đồ chơi nhỏ" && x.body?.sao === 200 && x.body?.loai === "qua" && x.body?.hinh === "do_choi" && x.body?.apCho?.[0] === "c1" && !("soLuong" in x.body) && !("tonKho" in x.body)),
+    "gửi quà nhà: tên, 200 sao, hình, loại theo gợi ý, áp cho con — không số lượng");
+  // «＋» nhập số sao 1500 (trên 999 cũ) + tối đa 4 lần/tháng
+  nhatKy.length = 0;
+  await go("Tên quà", "Đi bơi cuối tuần");
+  await bamChon('[aria-label="Tự nhập số sao"]');
+  await sleep(300);
+  await go("Số sao", "1500");
+  await sleep(200);
+  xet(!(await chu()).includes("Tối đa"), "1500 sao hợp lệ (trần máy chủ 9.999, không còn chặn 999)");
+  await bamChon('[aria-label="Giới hạn số lần mỗi tháng"]');
+  await sleep(200);
+  await go("Số lần mỗi tháng", "4");
+  await bam("Thêm quà này");
+  xet(await choGoi((x) => x.d === "qua" && x.m === "POST" && x.body?.ten === "Đi bơi cuối tuần" && x.body?.sao === 1500 && x.body?.toiDaThang === 4), "gửi 1500 sao + tối đa 4 lần/tháng");
+  kb["GET qua"] = quaCu;
+});
+
 await kichBan("#1150 Form việc chuẩn (Thêm việc · Sửa việc): Mục không bắt buộc, chip «Khác» hiện ô tên mục; Sao «＋» nhập 1–1000, số sai báo tại ô và không lưu", async () => {
   const MUC4 = ["Học", "Vận động", "Giúp Ba Mẹ", "Khác"];
   const mucChon = () => js(`[...document.querySelectorAll('[role="radio"]')].filter((e) => e.getBoundingClientRect().width > 0 && ${JSON.stringify(MUC4)}.includes(e.getAttribute("aria-label")) && e.getAttribute("aria-checked") === "true").map((e) => e.getAttribute("aria-label")).join(",")`);
@@ -2645,22 +2690,22 @@ await kichBan("#1056 Ô nhập số: số sao quà «-5» báo lỗi (không th�
   await go("Số sao", "25");
   await sleep(300);
   xet(!(await chu()).includes("Số sao phải lớn hơn 0"), "số hợp lệ ⇒ hết lỗi");
-  // 1b. Lần đầu › Thêm quà nhà › Tự chọn: «-5» / 1000 báo lỗi tại ô; ＋ không gửi số chip cũ
+  // 1b. Lần đầu › Tạo quà nhà (form chuẩn #1161) › «＋» số sao: «-5» / quá trần báo lỗi tại ô; «Thêm quà này» không gửi số chip cũ
   await di("/chao"); await js(`sessionStorage.setItem("aiigrow.thiet-lap", ${JSON.stringify(JSON.stringify({ conId: "c1", tenCon: "Bảo Anh", namSinh: 2017, mau: 0, daLuu: [{ id: "c1", ten: "Bảo Anh", mau: 0, namSinh: 2017 }] }))})`);
   await goi("Page.navigate", { url: `${GOC}/thiet-lap/qua` });
-  await doi("Thêm quà nhà");
-  await go("Quà con muốn", "Quà thử số âm");
+  await doi("Thêm quà này");
+  await go("Tên quà", "Quà thử số âm");
   await sleep(200);
-  await bam("Tự chọn…");
+  await bamChon('[aria-label="Tự nhập số sao"]');
   await sleep(300);
   await go("Số sao", "-5");
   xet(await doi("Số sao phải lớn hơn 0"), "Lần đầu: «-5» ⇒ báo lỗi tại ô");
   nhatKy.length = 0;
-  await js(`document.querySelector('[aria-label="Thêm quà nhà"]')?.click()`);
+  await bam("Thêm quà này");
   await sleep(500);
-  xet(!nhatKy.some((x) => x.d === "qua" && x.m === "POST"), "Lần đầu: «-5» ⇒ ＋ mờ, không gửi quà với số chip cũ");
-  await go("Số sao", "1000");
-  xet(await doi("Tối đa 999 sao"), "Lần đầu: 1000 ⇒ «Tối đa 999 sao», không kẹp lặng lẽ");
+  xet(!nhatKy.some((x) => x.d === "qua" && x.m === "POST"), "Lần đầu: «-5» ⇒ «Thêm quà này» mờ, không gửi quà với số chip cũ");
+  await go("Số sao", "10000");
+  xet(await doi("Tối đa 9.999 sao"), "Lần đầu: 10000 ⇒ «Tối đa 9.999 sao» (trần máy chủ), không kẹp lặng lẽ");
   // 2. Giờ chơi mỗi ngày: khoảng ghi trên màn; 241 hợp lệ; «-60» / 999 báo khoảng sát nút
   await di("/ho-so/c1/gio-choi");
   xet(await doi("Mỗi ô từ 10 đến 720 phút"), "ghi khoảng «từ 10 đến 720 phút» trên màn");
