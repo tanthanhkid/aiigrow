@@ -168,6 +168,7 @@ internal static partial class ChupMain
         var msLenh = sw.Elapsed.TotalMilliseconds;
         while (sw.ElapsedMilliseconds < msLenh + choMs) { Application.DoEvents(); Thread.Sleep(5); }
         quay.Dung();
+        using var _tamDung = MayYeu.TamDung();   // so khung / lưu ảnh chạy hết tốc độ (không tính vào lượt đo)
         int veNen = DemVe.VeNen, dungNen = DemVe.DungNen;
         Bom(4);
         var sau = quay.Chup();
@@ -280,21 +281,46 @@ internal static partial class ChupMain
     /// <summary>Giả lập máy yếu: cả tiến trình chỉ chạy trên 1 lõi, 2 luồng quay vòng tranh CPU với luồng UI (UI còn ~1/3 lõi).</summary>
     private sealed class MayYeu : IDisposable
     {
+        private static MayYeu? _dang;
         private readonly IntPtr _cu;
         private readonly Thread[] _t;
-        private volatile bool _dung;
+        private volatile bool _dung, _nghi;
 
         public MayYeu()
         {
             var p = Process.GetCurrentProcess();
             _cu = p.ProcessorAffinity;
             p.ProcessorAffinity = (IntPtr)1;
-            _t = Enumerable.Range(0, 2).Select(_ => new Thread(() => { while (!_dung) Thread.SpinWait(200); }) { IsBackground = true, Priority = ThreadPriority.Normal }).ToArray();
+            _t = Enumerable.Range(0, 2).Select(_ => new Thread(() =>
+            {
+                while (!_dung) { if (_nghi) Thread.Sleep(5); else Thread.SpinWait(200); }
+            }) { IsBackground = true, Priority = ThreadPriority.Normal }).ToArray();
             foreach (var t in _t) t.Start();
+            _dang = this;
+        }
+
+        /// <summary>Tạm bỏ giả lập máy yếu (phân tích khung sau mỗi lần đo) — Dispose để bật lại.</summary>
+        public static IDisposable? TamDung()
+        {
+            var m = _dang;
+            if (m == null) return null;
+            m._nghi = true;
+            try { Process.GetCurrentProcess().ProcessorAffinity = m._cu; } catch { }
+            return new Lai(m);
+        }
+
+        private sealed class Lai(MayYeu m) : IDisposable
+        {
+            public void Dispose()
+            {
+                try { Process.GetCurrentProcess().ProcessorAffinity = (IntPtr)1; } catch { }
+                m._nghi = false;
+            }
         }
 
         public void Dispose()
         {
+            _dang = null;
             _dung = true;
             foreach (var t in _t) t.Join(2000);
             try { Process.GetCurrentProcess().ProcessorAffinity = _cu; } catch { }
