@@ -48,10 +48,10 @@ internal static class KhongNhay
             // «Máy đang khoá», nút «Ba Mẹ dùng máy» của màn khoá) và phần cha phía sau không được vẽ lại khi chỉ RedrawWindow chính control ⇒ còn
             // mảng điểm ảnh cũ (thẻ «Ai đang dùng máy?» một nửa, ô trắng trên đầu). Vẽ lại cả CHA (gồm mọi con) một lượt.
             // #1210: chỉ khi có anh em đè lên thật (màn khoá: đồng hồ, chip) — vùng nội dung app Con thì chỉ vẽ lại chính vùng đó, không vẽ lại cả thanh bên
-            // (cửa sổ WS_EX_COMPOSITED — FormMuot — đưa ra màn một lượt).
             var ve = CoAnhEmDe(c) && c.Parent is { IsHandleCreated: true, IsDisposed: false } cha ? cha : c;
-            using (FormMuot.VeGopTam(c))   // #1210: lượt vẽ lại đưa ra màn một lần
-                RedrawWindow(ve.Handle, IntPtr.Zero, IntPtr.Zero, RdwErase | RdwFrame | RdwInvalidate | RdwAllChildren | RdwUpdateNow);
+            // #1210: đổi mục / dữ liệu về lúc bé đang dùng app ⇒ AppForm dựng sau lớp ảnh màn cũ (FormMuot.GiuAnhCu) — Con thấy màn đổi một lần.
+            // (Bật WS_EX_COMPOSITED tạm ở đây — kể cả kèm SWP_FRAMECHANGED — CI vẫn 18 / 52 khung dở mà chậm thêm, nên bỏ.)
+            RedrawWindow(ve.Handle, IntPtr.Zero, IntPtr.Zero, RdwErase | RdwFrame | RdwInvalidate | RdwAllChildren | RdwUpdateNow);
         }
     }
 }
