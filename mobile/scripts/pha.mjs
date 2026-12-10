@@ -677,7 +677,8 @@ const di = async (duong, token = "tok-thu") => {
   await goi("Page.navigate", { url: `${GOC}/chao` });
   await sleep(300);
   await js(token ? `localStorage.setItem("aiig_bm", ${JSON.stringify(token)})` : `localStorage.clear()`);
-  await js(`localStorage.removeItem("aiigrow.be-dang-chon")`);   // #1054: bé đang chọn nhớ qua tải lại ⇒ mỗi lượt vào bắt đầu như máy mới (bé đầu)
+  // #1054/#1134: bé đang chọn + «Cả nhà» nhớ qua tải lại ⇒ mỗi lượt vào bắt đầu như máy mới (bé đầu, Chờ duyệt xem Cả nhà)
+  await js(`localStorage.removeItem("aiigrow.be-dang-chon"); localStorage.removeItem("aiigrow.be-dang-chon.ca-nha")`);
   await goi("Page.navigate", { url: `${GOC}${duong}` });
 };
 const doi = async (txt, ms = 8000) => { for (let t = 0; t < ms; t += 250) { if ((await chu())?.includes(txt)) return true; await sleep(250); } return false; };
@@ -935,9 +936,9 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-giao-nv-tu-dat", "/giao-nv/tu-dat?con=c1", "Thêm việc"),
     M("bm-giao-nv-sua", "/giao-nv/sua?id=t0", "Dọn phòng"),
     // #325 bm-viec-duyet (bàn 17/11): đúng CA của từng màn bàn
-    M("bm-nhiem-vu (nợ · quà chờ trao · e91jg28j)", "/diem-qua", "Quà chờ trao", { kb: { ...SO_SAO, "GET cho-duyet": { ...coBan["GET cho-duyet"],
+    M("bm-nhiem-vu (nợ · quà chờ trao · e91jg28j)", "/diem-qua?phan=qua", "Quà chờ trao", { kb: { ...SO_SAO, "GET cho-duyet": { ...coBan["GET cho-duyet"],
       phieu: [{ id: "ph2", child_id: "c1", ten: "Chọn món bữa tối", loai: "dac_quyen", diem: 50, ten_con: KEN, created_at: luc(60 * 26) }] } } }),
-    M("bm-nhiem-vu (trống · đang nợ vẫn hiện ví)", "/diem-qua", "+ Quà", { kb: { ...SO_SAO, "GET nhiem-vu": { ds: [] }, "GET cho-duyet": { ...coBan["GET cho-duyet"], nhiemVu: [] } } }),
+    M("bm-nhiem-vu (trống · đang nợ vẫn hiện ví)", "/diem-qua", "Ví sao ›", { kb: { ...SO_SAO, "GET nhiem-vu": { ds: [] }, "GET cho-duyet": { ...coBan["GET cho-duyet"], nhiemVu: [] } } }),
     M("bm-nhiem-vu (trống · e44cwmvu)", "/diem-qua", "còn trống", { kb: { "GET nhiem-vu": { ds: [] }, "GET cho-duyet": { ...coBan["GET cho-duyet"], nhiemVu: [] } } }),
     // #495: «Ba Mẹ tự thêm» không còn là bảng trượt của /giao-nv (bỏ ?tuThem) — thành màn /giao-nv/tu-dat, nút «Thêm việc»
     M("bm-giao-nv (bảng tự thêm · 6pjz1stu)", "/giao-nv/tu-dat?con=c1", "Thêm việc"),
@@ -969,9 +970,9 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-qua (Lego cũ ở Quà nhà · #1047)", "/vi/qua?con=c1", "Bộ Lego", { kb: QUA_KHO }),
     M("bm-qua-thu-vien (dlul0jlr)", "/vi/qua-thu-vien?con=c1", "Tự đặt quà nhà"),
     M("bm-qua-sua (bảng xoá · t49meex8)", "/vi/qua-sua?id=q2", "Giữ lại", { truoc: async () => { await di("/vi/qua-sua?id=q2"); await doi("Xoá quà này"); await bam("Xoá quà này"); } }),
-    M("bm-trao-qua (5otw85h4)", "/diem-qua", "Từ chối & hoàn sao", { kb: { ...SO_SAO, "GET cho-duyet": { ...coBan["GET cho-duyet"],
+    M("bm-trao-qua (5otw85h4)", "/diem-qua?phan=qua", "Từ chối & hoàn sao", { kb: { ...SO_SAO, "GET cho-duyet": { ...coBan["GET cho-duyet"],
       phieu: [{ id: "ph2", child_id: "c1", ten: "Chọn món bữa tối", loai: "dac_quyen", diem: 50, ten_con: KEN, created_at: luc(30) }] } },
-      truoc: async () => { await di("/diem-qua"); await doi("Trao quà"); await bam("Trao quà"); } }),
+      truoc: async () => { await di("/diem-qua?phan=qua"); await doi("Trao quà"); await bam("Trao quà"); } }),
     M("bm-bao-cao", "/bao-cao", "Phút từng app trong tuần này"),   // #727: chú thích dưới «Dùng nhiều nhất» (#1064: «7 ngày qua» ⇒ tuần đang chọn)
     // #325 bm-bao-cao-ngay (bàn 17/11): đúng CA của từng màn bàn
     M("bm-bao-cao (con thứ hai · w04gcohs)", "/bao-cao?con=c2", "Dùng nhiều nhất", { kb: { "GET con/c2/bao-cao": { ...coBan["GET con/c1/bao-cao"], ten: BILL,
@@ -1546,10 +1547,11 @@ await kichBan("Ví sao: số sao = phút chơi, quà đủ / thiếu sao, Ba M�
   xet(await choGoi((x) => x.d === "con/c1/diem" && x.body?.delta === -15 && x.body?.lyDo === "Nói dối"), "gửi trừ 15 sao kèm lý do");
   xet(await doi(`Đã trừ 15 sao cho ${KEN}`), "báo đã trừ");
   await bamChon(`[aria-label="Quà của ${KEN} ở Việc & quà"]`);
-  xet(await doi("Việc chờ Ba Mẹ duyệt") && await doi("Quà của Bảo Anh") && await doi("+ Quà"), "#970: «Quà của <bé> · Việc & quà ›» ở Ví sao ⇒ tab Việc & quà đúng bé");
+  xet(await doi("Quà của Bảo Anh") && await coChon('[role="tab"][aria-label="Quà"][aria-selected="true"]') && await coChon('[aria-label="Thêm quà"]'),
+    "#970/#1134: «Quà của <bé> · Việc & quà ›» ở Ví sao ⇒ tab Việc & quà đúng bé, mở sẵn phần «Quà» (＋ Thêm quà cuối danh sách)");
 });
 
-await kichBan("#947 Việc & quà: phần «Quà của <bé>» có «Phát quà» (Ba Mẹ cho vay N, Con tự đổi), «Đã phát gần đây» huỷ được, «Ví sao ›» + viên sao dưới avatar mở Ví sao", async () => {
+await kichBan("#947 Việc & quà: phần «Quà của <bé>» có «Phát quà» (Ba Mẹ cho vay N, Con tự đổi), «Đã phát gần đây» huỷ được, «Ví sao ›» đầu tab mở Ví sao", async () => {
   const BA = "Bảo Anh";
   kb["GET con/c1/da-phat"] = { ds: [
     { id: "ph1", ten: "Chọn thực đơn bữa tối", loai: "dac_quyen", diem: 50, ung: 5, hinh: null, luc: luc(30), trangThai: "da_trao", huyDuoc: true },
@@ -1559,8 +1561,8 @@ await kichBan("#947 Việc & quà: phần «Quà của <bé>» có «Phát quà�
   // bộ quà gốc của pha đã bỏ voucher (L10) ⇒ thêm một voucher AiiCafe để soát nhãn «Con tự đổi»
   kb["GET qua"] = { ds: [...kb["GET qua"].ds.filter((x) => x.loai !== "voucher"),
     { id: "qv", ten: "AiiCafe 20k", loai: "voucher", diem: 200, menh_gia: 20000, ton_kho: null, toi_da_thang: null, chi_cuoi_tuan: false, bat: true }] };
-  await di("/diem-qua");
-  xet(await doi(`Quà của ${BA}`), "tab Việc & quà có phần «Quà của <bé>»");
+  await di("/diem-qua?phan=qua");
+  xet(await doi(`Quà của ${BA}`), "tab Việc & quà › Quà có phần «Quà của <bé>»");
   xet(await doi("300 sao · Ba Mẹ cho vay 155"), "quà thiếu sao ghi «300 sao · Ba Mẹ cho vay 155» (#1062: không còn chữ «ứng»)");
   xet(await doi("Thiếu thì Ba Mẹ cho vay trước") && !/· ứng|Ba Mẹ ứng|ứng trước/.test(await chu()), "#1062: giải thích «Thiếu thì Ba Mẹ cho vay trước», không còn chữ «ứng»");
   xet(await doi("Con tự đổi"), "voucher AiiCafe ghi «Con tự đổi»");
@@ -1579,12 +1581,9 @@ await kichBan("#947 Việc & quà: phần «Quà của <bé>» có «Phát quà�
   // #1062: lối vào Ví sao là viên nút nổi (nền + viền), không chữ liên kết nhỏ
   const nutVi = await js(`(() => { const e = document.querySelector('[aria-label="Mở Ví sao của ${BA}"]'); if (!e) return null; const c = getComputedStyle(e), r = e.getBoundingClientRect();
     return { vien: parseFloat(c.borderTopWidth), bong: c.boxShadow !== "none", cao: r.height }; })()`);
-  xet(nutVi && nutVi.vien >= 1 && nutVi.bong && nutVi.cao >= 40, `«Ví sao ›» ở phần Quà trông như nút: viền + bóng, cao ≥ 40 (${JSON.stringify(nutVi)})`);
+  xet(nutVi && nutVi.vien >= 1 && nutVi.bong && nutVi.cao >= 40, `«Ví sao ›» đầu tab trông như nút: viền + bóng, cao ≥ 40 (${JSON.stringify(nutVi)})`);
   await bamChon(`[aria-label="Mở Ví sao của ${BA}"]`);
-  xet(await doi(`Ví sao của ${KEN}`), "«Ví sao ›» ở phần Quà ⇒ màn Ví sao");
-  await di("/hom-nay");
-  await bamChon(`[aria-label="Ví sao của ${KEN}"]`);
-  xet(await doi(`Ví sao của ${KEN}`) && await doi("Việc & quà ›"), "Hôm nay: chạm viên sao dưới avatar ⇒ Ví sao (quà dẫn về Việc & quà — #970)");
+  xet(await doi(`Ví sao của ${KEN}`) && await doi("Việc & quà ›"), "«Ví sao ›» đầu tab ⇒ màn Ví sao (quà dẫn về Việc & quà — #970)");
 });
 
 await kichBan("#1061 Việc & quà: «Sửa» ở dòng quà, «Sửa ›» ở dòng việc, lối tắt «Đã phát gần đây»; Sửa việc: «Xoá việc này» ở thanh đầu, công tắc ghi Bật/Tắt; Giao việc: việc đã có = «Đã có» xám", async () => {
@@ -1593,8 +1592,8 @@ await kichBan("#1061 Việc & quà: «Sửa» ở dòng quà, «Sửa ›» ở 
     { id: "ph0", ten: "Kem", loai: "dac_quyen", diem: 100, ung: 0, hinh: null, luc: luc(3000), trangThai: "huy", huyDuoc: false }] };
   kb["GET qua"] = { ds: [...kb["GET qua"].ds.filter((x) => x.loai !== "voucher"),
     { id: "qv", ten: "AiiCafe 20k", loai: "voucher", diem: 200, menh_gia: 20000, ton_kho: null, toi_da_thang: null, chi_cuoi_tuan: false, bat: true }] };
-  await di("/diem-qua");
-  xet(await doi("Đã phát gần đây · 2 · 1 còn huỷ được"), "đầu tab có lối tắt «Đã phát gần đây · 2 · 1 còn huỷ được»");
+  await di("/diem-qua?phan=qua");
+  xet(await doi("Đã phát gần đây · 2 · 1 còn huỷ được"), "đầu phần Quà có lối tắt «Đã phát gần đây · 2 · 1 còn huỷ được»");
   const yTruoc = await js("(() => { const e = [...document.querySelectorAll('div,span')].filter((x) => x.innerText?.trim() === 'Bấm nhầm thì huỷ trong 24 giờ: sao về lại cho con, phần Ba Mẹ cho vay cũng gỡ.').pop(); return e ? e.getBoundingClientRect().y : null; })()");
   await bamChon(`[aria-label="Xem quà đã phát gần đây của Bảo Anh"]`);
   // cuộn mượt (scrollIntoView smooth) ⇒ chờ tới khi vị trí ĐỨNG YÊN rồi mới đo (đo giữa chừng là đo sai).
@@ -1619,6 +1618,7 @@ await kichBan("#1061 Việc & quà: «Sửa» ở dòng quà, «Sửa ›» ở 
   }
   const toi = !!v && yen >= 2 && v.yK >= v.tren - 2 && (v.yK < 320 || (v.day && v.dayT <= v.duoi + 2));
   xet(toi, `bấm lối tắt ⇒ cuộn tới khối «Đã phát gần đây» (${v ? `đầu khối y=${v.yK}, đáy khối ${v.dayT}, vùng cuộn ${v.tren}–${v.duoi}${v.day ? ", đã chạm đáy" : ""}` : "không thấy khối"})`);
+  await bamChon('[role="tab"][aria-label="Việc"]');
   xet(await doi("Sửa ›"), "dòng việc có chữ «Sửa ›»");
   await bamChon('[aria-label^="Sửa việc Dọn phòng,"]');
   xet(await doi("Lưu việc «Dọn phòng»"), "bấm dòng việc ⇒ màn Sửa việc");
@@ -1629,11 +1629,11 @@ await kichBan("#1061 Việc & quà: «Sửa» ở dòng quà, «Sửa ›» ở 
   await sleep(300);
   const sau = await chuCongTac();
   xet(["Bật", "Tắt"].includes(truoc) && ["Bật", "Tắt"].includes(sau) && truoc !== sau, `công tắc «Ba Mẹ xem rồi mới cộng sao» ghi chữ Bật/Tắt và đổi khi bấm (${truoc} → ${sau})`);
-  await di("/diem-qua");
+  await di("/diem-qua?phan=qua");
   await doi("Quà của Bảo Anh");
   await bamChon('[aria-label="Sửa Đi xem phim cuối tuần"]');
   xet(await doi("Lưu quà Đi xem phim cuối tuần") && await doi("Xoá quà này"), "nút «Sửa» ở dòng quà ⇒ màn Sửa quà (có «Xoá quà này»)");
-  await di("/diem-qua");
+  await di("/diem-qua?phan=qua");
   await doi("Quà của Bảo Anh");
   xet(await doi("Con tự đổi") && !(await js(`!!document.querySelector('[aria-label^="Sửa "][aria-label*="AiiCafe"]')`)), "voucher không có nút «Sửa» (Ba Mẹ mua bằng tiền)");
   await di("/giao-nv?con=c2");
@@ -1808,13 +1808,13 @@ await kichBan("Đổi tab qua lại ×3 rồi về Hôm nay ⇒ vẫn bấm đư
   xet(du, `mỗi lần bấm tab đều mở đúng tab (12 lần)${saiTab.length ? ` — sai ${saiTab.join(" ")}` : ""}`);
   await js(`document.querySelectorAll("div").forEach((e) => { if (e.scrollTop) e.scrollTop = 0; })`); await sleep(200);
   // bấm: điểm giữa chip «Bill» phải là chính nó (không bị màn tab khác trong suốt đè lên) và bấm thì đổi Con
-  const chip = `() => [...document.querySelectorAll('[role="tab"]')].find((e) => e.innerText?.split("\\n").map((x) => x.trim()).includes(${JSON.stringify(BILL)}) && e.getBoundingClientRect().width > 0)`;     // dải avatar (14/11): «B · 1 · Bill · còn 18′»
+  const chip = `() => [...document.querySelectorAll('[role="tab"]')].find((e) => e.innerText?.split("\\n").map((x) => x.trim()).includes(${JSON.stringify(BILL)}) && e.getBoundingClientRect().width > 0)`;     // #1134: chip chọn bé dưới tiêu đề (trước: dải avatar)
   const r = await viTriYen(chip);
   xet(!!r?.trung, "chip Con không bị lớp nào che (elementFromPoint trúng chip)");
   if (r) await nhanChuot(r);
   xet(await doi("Xin Ba Mẹ cho vay 15 sao"), "bấm chip Bill ⇒ hiện lời xin của Bill");
   // cuộn: về lại Bảo Anh (nhiều mục — Trang chủ của Bill vừa một màn, không có gì để cuộn) rồi lăn chuột giữa màn ⇒ khung cuộn của Hôm nay phải đổi vị trí
-  const chipKen = await viTriYen(chip.replace(JSON.stringify(BILL), JSON.stringify(KEN)));
+  const chipKen = await viTriYen(chip.replace(JSON.stringify(BILL), JSON.stringify("Bảo Anh")));   // #1134: chip ghi tên gọi (2 chữ cuối)
   if (chipKen) await nhanChuot(chipKen);
   await doi("Xin Ba Mẹ cho vay 20 sao");
   const khung = `(() => [...document.querySelectorAll("div")].filter((e) => e.scrollHeight > e.clientHeight + 40 && /(auto|scroll)/.test(getComputedStyle(e).overflowY)
@@ -3239,7 +3239,7 @@ await kichBan("#964 Kiểm ô nhập: web IP không gợi ý, quà trùng tên, 
   xet(!(await chu()).includes("trừ tối đa 48 sao"), "sửa về số hợp lệ ⇒ dòng lỗi mất ngay");
 });
 
-await kichBan("#1001 Web Ba Mẹ: «+ Việc» mở Giao việc đúng bé chọn ở Việc & quà; Thêm con nói rõ vì sao chưa Lưu được; «Tự đặt quà nhà» ở đầu Thêm quà", async () => {
+await kichBan("#1001 Web Ba Mẹ: «＋ Thêm việc» mở Giao việc đúng bé chọn ở Việc & quà; Thêm con nói rõ vì sao chưa Lưu được; «Tự đặt quà nhà» ở đầu Thêm quà", async () => {
   // 1. Hôm nay chọn Bill rồi mở Giao việc cho Bill; sang tab Việc & quà chọn bé khác ⇒ «+ Việc» mở Giao việc cho ĐÚNG bé đó (không lấy bé của Hôm nay)
   const choDanhMuc = (con) => choGoi((x) => x.d === "nhiem-vu/danh-muc" && x.m === "GET" && x.q === `?con=${con}`);
   await di("/hom-nay");
@@ -3252,34 +3252,34 @@ await kichBan("#1001 Web Ba Mẹ: «+ Việc» mở Giao việc đúng bé chọ
   await js("history.back()");
   await doi(HOM_NAY_TAI);
   await bam("Việc & quà");
-  await doi("+ Việc");
+  await doi("Việc mỗi ngày");
   for (const [con, ten] of [["c1", KEN], ["c2", BILL], ["c1", KEN]]) {
     await bamChon(`[role="tab"][aria-label^="${con === "c1" ? "Bảo Anh" : BILL}"]`);
     await sleep(400);
     nhatKy.length = 0;
     await bamChon('[aria-label="Thêm việc"]');
-    xet(await choDanhMuc(con) && !nhatKy.some((x) => x.d === "nhiem-vu/danh-muc" && x.m === "GET" && x.q !== `?con=${con}`), `Việc & quà chọn ${ten} › «+ Việc» ⇒ Giao việc cho ${ten}`);
+    xet(await choDanhMuc(con) && !nhatKy.some((x) => x.d === "nhiem-vu/danh-muc" && x.m === "GET" && x.q !== `?con=${con}`), `Việc & quà chọn ${ten} › «＋ Thêm việc» ⇒ Giao việc cho ${ten}`);
     xet(await doi(`Một ngày của ${ten}`), `màn Giao việc ghi «Một ngày của ${ten}»`);
     await bamChon('[aria-label="Quay lại"]');
-    await doi("+ Việc");
+    await doi("Việc mỗi ngày");
   }
-  // vào Việc & quà kèm ?con= (Hôm nay › viên sao › Ví sao › «Việc & quà ›»), đổi sang bé khác ⇒ «+ Việc» vẫn theo bé đang chọn
-  await di("/hom-nay");
-  await doi(HOM_NAY_TAI);
+  // vào Việc & quà kèm ?con= (Việc & quà › «Ví sao ›» › Ví sao › «Việc & quà ›» — mở phần Quà), đổi sang bé khác ⇒ «＋ Thêm việc» vẫn theo bé đang chọn
+  await di("/diem-qua");
   await bamChon(`[role="tab"][aria-label^="${BILL}"]`);
   await sleep(400);
-  await bamChon(`[aria-label="Ví sao của ${BILL}"]`);
+  await bamChon(`[aria-label="Mở Ví sao của ${BILL}"]`);
   await doi(`Ví sao của ${BILL}`);
   await bam("Việc & quà ›");
-  await doi("+ Việc");
+  await bamChon('[role="tab"][aria-label="Việc"]');
+  await doi("Việc mỗi ngày");
   for (const [con, ten] of [["c1", KEN], ["c2", BILL]]) {
     await bamChon(`[role="tab"][aria-label^="${con === "c1" ? "Bảo Anh" : BILL}"]`);
     await sleep(400);
     nhatKy.length = 0;
     await bamChon('[aria-label="Thêm việc"]');
-    xet(await choDanhMuc(con) && await doi(`Một ngày của ${ten}`), `Ví sao › Việc & quà, chọn ${ten} › «+ Việc» ⇒ Giao việc cho ${ten}`);
+    xet(await choDanhMuc(con) && await doi(`Một ngày của ${ten}`), `Ví sao › Việc & quà, chọn ${ten} › «＋ Thêm việc» ⇒ Giao việc cho ${ten}`);
     await bamChon('[aria-label="Quay lại"]');
-    await doi("+ Việc");
+    await doi("Việc mỗi ngày");
   }
   // ?con= không khớp bé nào ⇒ không lặng lẽ giao cho bé đầu danh sách: hiện dải các con để chọn
   await di("/giao-nv?con=khong-co");
@@ -3441,12 +3441,12 @@ await kichBan("#1054 Web Ba Mẹ: bấm thông báo mở đúng lời xin ở Ch
   await js("location.reload()");
   await sleep(1500);
   xet(await chiCo(BC_BILL, BC_KEN), "tải lại Báo cáo ⇒ vẫn Bill");
-  await goi("Page.navigate", { url: `${GOC}/diem-qua` });
+  await goi("Page.navigate", { url: `${GOC}/diem-qua?phan=qua` });
   xet(await chiCo(`Quà của ${BILL}`, "Quà của Bảo Anh"), "Việc & quà (mở lại tab) ⇒ Bill");
   await goi("Page.navigate", { url: `${GOC}/chan` });
   xet(await chiCo(`Danh sách của ${BILL}`, "Danh sách của Nguyễn"), "App & web (mở lại tab) ⇒ Bill");
   // 4. Việc & quà mở từ màn của Ken (?con=c1) ⇒ Ken thắng; chọn Bill › tải lại ⇒ Bill (đường dẫn theo bé đang hiện)
-  await goi("Page.navigate", { url: `${GOC}/diem-qua?con=c1` });
+  await goi("Page.navigate", { url: `${GOC}/diem-qua?con=c1&phan=qua` });
   xet(await chiCo("Quà của Bảo Anh", `Quà của ${BILL}`), "?con=c1 ⇒ Ken");
   await bamChon(`[role="tab"][aria-label^="${BILL}"]`);
   xet(await chiCo(`Quà của ${BILL}`, "Quà của Bảo Anh"), "Việc & quà chọn Bill");
@@ -3459,6 +3459,54 @@ await kichBan("#1054 Web Ba Mẹ: bấm thông báo mở đúng lời xin ở Ch
   await goi("Page.navigate", { url: `${GOC}/bao-cao` });
   xet(await chiCo(BC_KEN, BC_BILL), "bé đã lưu bị xoá ⇒ bé đầu");
   await js(`localStorage.removeItem("aiigrow.be-dang-chon")`);
+});
+
+await kichBan("#1134 Web Ba Mẹ: một bé chung cho Hôm nay · Việc & quà · App & web · Báo cáo · Chờ duyệt (nhớ qua tải lại); «Cả nhà» không làm mất bé; Việc & quà chia «Việc | Quà», nút Thêm cuối danh sách", async () => {
+  kb["GET con/c2/bao-cao"] = { ...coBan["GET con/c1/bao-cao"], ten: BILL };
+  const BC_KEN = "Giờ chơi của Bảo Anh", BC_BILL = `Giờ chơi của ${BILL}`;
+  const chiCo = async (co, khong) => (await doi(co)) && !(await chu()).includes(khong);
+  const dangChon = (ten) => coChon(`[role="tab"][aria-label^="${ten}"][aria-selected="true"]`);
+  const toi = async (duong) => { await goi("Page.navigate", { url: `${GOC}${duong}` }); await sleep(600); };
+  // 1. Hôm nay: chip chọn bé dưới tiêu đề, không còn dải avatar (viên sao «Ví sao của <bé>»); chọn Bill ⇒ mọi tab là Bill
+  await di("/hom-nay");
+  await doi(HOM_NAY_TAI);
+  xet(await dangChon("Bảo Anh") && !(await js(`!!document.querySelector('[aria-label^="Ví sao của"]')`)), "Hôm nay: chip chọn bé (bé đầu đang chọn), không còn dải avatar");
+  await bamChon(`[role="tab"][aria-label^="${BILL}"]`);
+  xet(await dangChon(BILL), "Hôm nay chọn Bill");
+  await toi("/diem-qua?phan=qua");
+  xet(await chiCo(`Quà của ${BILL}`, "Quà của Bảo Anh") && await dangChon(BILL), "Việc & quà ⇒ Bill");
+  await toi("/chan");
+  xet(await chiCo(`Danh sách của ${BILL}`, "Danh sách của Nguyễn"), "App & web ⇒ Bill");
+  await toi("/bao-cao");
+  xet(await chiCo(BC_BILL, BC_KEN), "Báo cáo ⇒ Bill");
+  // 2. đổi ở Báo cáo ⇒ quay lại Hôm nay là bé đó (tải lại trang vẫn nhớ)
+  await bamChon('[role="tab"][aria-label^="Bảo Anh"]');
+  xet(await chiCo(BC_KEN, BC_BILL), "Báo cáo chọn Bảo Anh");
+  await toi("/hom-nay");
+  xet(await doi(HOM_NAY_TAI) && await dangChon("Bảo Anh"), "Hôm nay (tải lại) ⇒ Bảo Anh");
+  // 3. Chờ duyệt cùng hàng chip; «Cả nhà» ở Chờ duyệt không làm mất bé ở tab khác, quay lại Chờ duyệt vẫn Cả nhà
+  await toi("/cho-duyet");
+  xet(await dangChon("Bảo Anh") && await coChon('[role="tab"][aria-label^="Xem cả nhà"]'), "Chờ duyệt: chip Cả nhà + từng bé, đang là bé chung (Bảo Anh)");
+  await bamChon('[role="tab"][aria-label^="Xem cả nhà"]');
+  xet(await dangChon("Xem cả nhà"), "Chờ duyệt chọn Cả nhà");
+  await toi("/bao-cao");
+  xet(await chiCo(BC_KEN, BC_BILL), "sau «Cả nhà» ⇒ Báo cáo vẫn Bảo Anh");
+  await toi("/cho-duyet");
+  xet(await dangChon("Xem cả nhà"), "quay lại Chờ duyệt ⇒ vẫn Cả nhà");
+  // 4. mở từ màn của một bé (?con=) ⇒ bé đó thắng rồi thành bé chung
+  await toi("/diem-qua?con=c2&phan=qua");
+  xet(await chiCo(`Quà của ${BILL}`, "Quà của Bảo Anh"), "?con=c2 ⇒ Bill");
+  await toi("/hom-nay");
+  xet(await doi(HOM_NAY_TAI) && await dangChon(BILL), "sau ?con=c2 ⇒ Hôm nay cũng Bill");
+  // 5. Việc & quà: hai phần «Việc | Quà», bỏ nút «+ Việc / + Quà» đầu trang, «＋ Thêm việc» / «＋ Thêm quà» cuối danh sách
+  await toi("/diem-qua");
+  xet(await doi("Việc mỗi ngày") && await coChon('[role="tab"][aria-label="Việc"][aria-selected="true"]') && await coChon('[aria-label="Thêm việc"]')
+    && !(await chu()).includes("+ Việc") && !(await chu()).includes(`Quà của ${BILL}`), "phần Việc: việc mỗi ngày + «＋ Thêm việc», không còn «+ Việc», không lẫn quà");
+  const cuoi = await js(`(() => { const t = document.querySelector('[aria-label="Thêm việc"]'); const v = [...document.querySelectorAll('[aria-label^="Sửa việc "]')].pop();
+    return !!t && !!v && t.getBoundingClientRect().top >= v.getBoundingClientRect().bottom - 1; })()`);
+  xet(cuoi, "«＋ Thêm việc» nằm dưới việc cuối cùng");
+  await bamChon('[role="tab"][aria-label="Quà"]');
+  xet(await doi(`Quà của ${BILL}`) && await coChon('[aria-label="Thêm quà"]') && !(await chu()).includes("Việc mỗi ngày"), "phần Quà: quà của bé + «＋ Thêm quà», không lẫn việc");
 });
 
 await kichBan("#1048 Web Ba Mẹ: thêm việc xong về thẳng Việc & quà của bé (việc vừa thêm ở đầu, báo ngay); Giao việc có «đang có N việc · Xem ›»; Hôm nay «Đã làm · Xem ›»", async () => {
@@ -3483,7 +3531,7 @@ await kichBan("#1048 Web Ba Mẹ: thêm việc xong về thẳng Việc & quà c
   // 1b. đi từ tab (Việc & quà › + Việc › Giao việc › tự thêm) ⇒ thêm xong lùi về ĐÚNG tab đã có: ‹ của trình duyệt không mở lại form vừa điền
   kb["GET nhiem-vu"] = { ds: dsCu };
   await di("/diem-qua?con=c2");
-  await doi("+ Việc");
+  await doi("Việc mỗi ngày");
   await bamChon('[aria-label="Thêm việc"]');
   await doi(`Một ngày của ${BILL}`);
   await bam("+ Ba Mẹ tự thêm việc");
@@ -3500,7 +3548,7 @@ await kichBan("#1048 Web Ba Mẹ: thêm việc xong về thẳng Việc & quà c
   xet(!d1b.startsWith("/giao-nv") && !(await chu()).includes("Con sẽ làm gì?"), `‹ sau khi thêm không quay lại form / Giao việc (${d1b})`);
   // «Vừa thêm» chỉ cho lượt ngay sau khi thêm: rời tab rồi quay lại thì thôi
   await di("/diem-qua?con=c2");
-  await doi("+ Việc");
+  await doi("Việc mỗi ngày");
   await bamChon('[aria-label="Thêm việc"]');
   await doi(`Một ngày của ${BILL}`);
   await bam("+ Ba Mẹ tự thêm việc");

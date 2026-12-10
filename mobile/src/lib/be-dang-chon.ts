@@ -1,7 +1,19 @@
-// #1054: hook bé đang chọn dùng chung cho tab Việc & quà · App & web · Báo cáo (kho + luật chọn: chon-be.ts).
+// #1054 / #1134: hook bé đang chọn dùng chung cho Hôm nay · Việc & quà · App & web · Báo cáo · Chờ duyệt (kho + luật chọn: chon-be.ts).
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { Platform } from "react-native";
 import { useFocusEffect, useNavigation } from "expo-router";
-import { chonBe, datBeDangChon, docBeDangChon, ngheBeDangChon } from "./chon-be";
+import * as SecureStore from "expo-secure-store";
+import { camKhoBen, chonBe, datBeDangChon, datCaNha, docBeDangChon, docCaNha, ngheBeDangChon } from "./chon-be";
+
+// app (không localStorage): nhớ bé qua lần mở lại app bằng SecureStore — cắm một lần khi module nạp
+if (Platform.OS !== "web") {
+  void camKhoBen({ doc: (k) => SecureStore.getItemAsync(k), ghi: (k, v) => SecureStore.setItemAsync(k, v) });
+}
+
+/** «Cả nhà» dùng chung (Chờ duyệt): [đang xem cả nhà, bật/tắt]. Bật không xoá bé đang chọn. */
+export function useCaNha(): [boolean, (bat: boolean) => void] {
+  return [useSyncExternalStore(ngheBeDangChon, docCaNha, docCaNha), datCaNha];
+}
 
 /** `vao` = ?con= của route, `nonce` = tham số buộc áp lại cùng ?con= (chip «Chặn» Hôm nay). Trả [bé hiện, đổi bé].
  *  Chỉ ghi kho khi Ba Mẹ chạm chip hoặc khi áp ?con= hợp lệ — KHÔNG ghi bé đầu dự phòng (tab còn danh sách cũ chưa có bé mới sẽ đè lựa chọn đúng). */

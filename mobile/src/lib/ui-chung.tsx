@@ -1,15 +1,19 @@
 // Thành phần DÙNG CHUNG theo «Quy tắc chung» của issue #492 (Bàn 20/11) — chỉ viết ở đây, các màn khác import:
 //  · HangChonBe  — hàng chọn bé: ảnh tròn chữ cái + chip sao dưới tên (bé nợ ⇒ «−20 sao» chữ đỏ #A2412C trên chip lõm kem); tuỳ chọn «Tất cả».
+//  · ChipChonBe  — #1134 hàng chip chọn bé chuẩn dưới tiêu đề tab (cao 40, chấm màu hồ sơ, đang chọn navy chữ kem; tuỳ chọn «Cả nhà» đầu hàng).
+//  · ThanhPhan   — #1134 thanh hai phần lõm «Việc | Quà» (phần đang mở navy chữ vàng).
+//  · HangThemCuoi — #1134 dòng «＋ Thêm việc · chọn sẵn hoặc tự đặt» ở cuối danh sách (ô vàng 40 + chữ).
 //  · ChipNo — chip sao khi nợ (= so-sao › VienSao).
 //  · HoiLai      — hộp hỏi lại (xoá / gỡ / rời): nút phụ luôn «Giữ lại», nút đỏ nêu rõ đối tượng.
 //  · ChipMuc     — hàng chip chọn mức (sao, giờ khoá) luôn có «Tự chọn…» (nhập số).
 import { useState, type ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { BONG, KHOI } from "./clay";
 import { saoTu, VienSao } from "./so-sao";
 import { DaiCon } from "./ui-viec";
+import { mauCon } from "./hang-ngay";
 import { docSoNguyen, loiSoTrongKhoang, soCoDauGo } from "./so-nguyen";
-import { BangTruot, BaoLoi, Chu, Icon, Icon3D, M, Nut, ONhap, Rob, type LinhVat, type TenIcon } from "./ui";
+import { BangTruot, BaoLoi, Chu, Icon, Icon3D, IconNet, M, Nut, ONhap, Rob, type LinhVat, type TenIcon } from "./ui";
 
 /** Chip sao dưới tên bé: «⭐ 35 sao» vàng; nợ ⇒ «−20 sao» chữ đỏ #A2412C trên chip lõm kem (vẽ ở so-sao › VienSao). `n` = số sao (âm = nợ) hoặc `s` = trạng thái đầy đủ. */
 export function ChipNo(p: Parameters<typeof VienSao>[0]) { return <VienSao {...p} />; }
@@ -43,6 +47,77 @@ export function HangChonBe<T extends Be>({ ds, chon, doi, tatCa, them, so, ic, n
           bamDuoi={bamSao ? (x) => { const c = ds.find((d) => d.id === x.id); if (c) bamSao(c); } : undefined} />
       </View>
     </View>
+  );
+}
+
+/** Một chip của ChipChonBe (Bàn .chonbe span: cao 40, đệm 0 16 0 14, bo 20, chấm 10, chữ 14.5/800; đang chọn nền navy chữ kem, không bóng). */
+function ChipBe({ chu, cham, on, so, bam, nhan }: { chu: string; cham?: string; on: boolean; so?: number; bam: () => void; nhan: string }) {
+  return (
+    <Pressable onPress={bam} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={nhan} hitSlop={{ top: 2, bottom: 2 }}
+      style={({ pressed }) => [{ height: 40, paddingLeft: 14, paddingRight: 16, borderRadius: 20, flexDirection: "row", alignItems: "center", gap: 8,
+        backgroundColor: on ? M.chinhInk : M.nen }, on ? null : KHOI.nho, pressed && { opacity: 0.8 }]}>
+      {cham ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: cham }} /> : <IconNet ten="nha" co={16} mau={on ? "#FFFBF5" : M.chinhInk} />}
+      <Chu kieu="rat" co={14.5} mau={on ? "#FFFBF5" : M.chinhInk} dong={1}>{chu}</Chu>
+      {so ? (
+        <View style={{ minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, backgroundColor: on ? M.badge : M.chinhInk, alignItems: "center", justifyContent: "center" }}>
+          <Chu kieu="rat" co={12} mau={on ? M.chinhInk : M.badge} so>{so}</Chu>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+/**
+ * #1134: hàng chip chọn bé chuẩn ngay dưới tiêu đề — Hôm nay · Việc & quà · App & web · Báo cáo · Chờ duyệt (Bàn them-e91jg28j@v19 .chonbe).
+ * `chon` = id bé đang chọn; `caNha` = có chip «Cả nhà» đầu hàng (Chờ duyệt) — `chon` null/"" = đang xem Cả nhà, bấm ⇒ doi(null).
+ * Nhà nhiều bé thì cuộn ngang. Màu chấm = màu hồ sơ của bé (mauCon).
+ */
+export function ChipChonBe<T extends Be>({ ds, chon, doi, caNha, so, soCaNha }: {
+  ds: T[]; chon: string | null | undefined; doi: (c: T | null) => void; caNha?: boolean;
+  /** số cạnh tên (Chờ duyệt: việc chờ của bé) */ so?: Record<string, number>; soCaNha?: number;
+}) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" accessibilityLabel="Chọn bé"
+      style={{ marginHorizontal: -16, flexGrow: 0 }} contentContainerStyle={{ gap: 10, paddingHorizontal: 16, paddingVertical: 6 }}>
+      {caNha ? <ChipBe chu="Cả nhà" on={!chon} so={soCaNha} bam={() => doi(null)} nhan={soCaNha ? `Xem cả nhà, ${soCaNha} việc` : "Xem cả nhà"} /> : null}
+      {ds.map((x, k) => {
+        const n = so?.[x.id] ?? 0;
+        return <ChipBe key={x.id} chu={x.ten} cham={mauCon(x.avatar, k)} on={x.id === chon} so={n} bam={() => doi(x)} nhan={n ? `${x.ten}, ${n} việc` : x.ten} />;
+      })}
+    </ScrollView>
+  );
+}
+
+/** #1134: thanh hai phần lõm (Bàn .phan: cao 48, đệm 4, bo 24; phần đang mở navy chữ vàng #F4C76A, icon 18). */
+export function ThanhPhan<T extends string>({ ds, gia, doi }: { ds: { gia: T; chu: string; ic: TenIcon }[]; gia: T; doi: (v: T) => void }) {
+  return (
+    <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: 4, height: 48, padding: 4, borderRadius: 24, backgroundColor: M.nen, ...KHOI.lom }}>
+      {ds.map((x) => {
+        const on = x.gia === gia;
+        return (
+          <Pressable key={x.gia} onPress={() => doi(x.gia)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={x.chu}
+            style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 20, backgroundColor: on ? M.chinhInk : "transparent" }}>
+            <IconNet ten={x.ic} co={18} mau={on ? M.badge : "#7c7166"} />
+            <Chu kieu="rat" co={15} mau={on ? M.badge : "#7c7166"}>{x.chu}</Chu>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** #1134: dòng thêm ở cuối danh sách (Bàn .themd: cao 58, ô vàng 40 bo 14 «＋», chữ 15.5/800, phụ 13/600 bên phải). Đặt trong thẻ sau các HangViec. */
+export function HangThemCuoi({ chu, phu, bam, dau }: { chu: string; phu?: string; bam: () => void; /** dòng đầu thẻ (không vạch trên) */ dau?: boolean }) {
+  return (
+    <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={chu}
+      style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 58, paddingHorizontal: 4 },
+        dau ? null : { borderTopWidth: 1.5, borderTopColor: "rgba(120,98,70,0.18)" }, pressed && { opacity: 0.7 }]}>
+      <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: M.badge, alignItems: "center", justifyContent: "center", ...KHOI.nho }}>
+        <Icon ten="cong" co={22} mau={M.chinhInk} />
+      </View>
+      <Chu kieu="rat" co={15.5} mau={M.chinhInk} style={{ flex: 1 }} dong={1}>{chu}</Chu>
+      {phu ? <Chu kieu="dam" co={13} mau={M.chu2} dong={1}>{phu}</Chu> : null}
+    </Pressable>
   );
 }
 

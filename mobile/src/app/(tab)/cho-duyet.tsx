@@ -10,12 +10,15 @@
 // #1054: mở từ thông báo / «Cần Ba Mẹ để ý» kèm ?xin= / ?nop= / ?qua= ⇒ cuộn tới và làm nổi đúng mục (lib/dich-cho-duyet); mục không còn chờ ⇒
 //   dòng «Lời xin này đã được trả lời…» ở đầu, không mở lặng lẽ mục khác. ?con= (thông báo cũ chưa có id / nhiều bài gộp) ⇒ chọn sẵn chip bé đó.
 // Trống ⇒ «Duyệt hết rồi!» + «Thêm việc cho <Con>» · «Về Trang chủ» (thiết kế 14/11 bm-viec-duyet/16). Mất mạng ⇒ khung ChoTai (Grow chờ, tự tải lại).
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router";
 import { View } from "react-native";
 import { bm, type GiaDinh, type TuanThuMay } from "@/lib/api";
 import { saoTu, soVN } from "@/lib/so-sao";
-import { hinhNv, hoanTacThemGio, SaoVien, TieuMuc, HangViec, type ChoDuyetMoi, type PhieuCho } from "@/lib/hang-ngay";
+import { hinhNv, hoanTacThemGio, SaoVien, tenGoi, TieuMuc, HangViec, type ChoDuyetMoi, type PhieuCho } from "@/lib/hang-ngay";
+import { ChipChonBe } from "@/lib/ui-chung";
+import { useCaNha } from "@/lib/be-dang-chon";
+import { datBeDangChon, datCaNha as datCaNhaChung, docBeDangChon, docCaNha, ngheBeDangChon } from "@/lib/chon-be";
 import { BangTraoQua } from "@/lib/trao-qua";
 import { mayCuaCon } from "@/lib/may-nhieu-con";
 import { mayCanDeY } from "@/lib/trang-thai-may";
@@ -24,7 +27,7 @@ import { cauLoiHoanTac } from "@/lib/hoan-tac";
 import { laMucDeY, type MucCanDeY, type SoCanBaMe } from "@/lib/s3";
 import { CAU_KHONG_CON, dichTuThamSo, timDich, type DichCho } from "@/lib/dich-cho-duyet";
 import {
-  BaoLoi, BieuTron, CanhGiua, ChoTai, ChonMot, Chu, gioPhut, M, Man, Nut, The, truoc, useHoanTac, useLam, useTai,
+  BaoLoi, BieuTron, CanhGiua, ChoTai, Chu, gioPhut, M, Man, Nut, The, truoc, useHoanTac, useLam, useTai,
 } from "@/lib/ui";
 
 const napCho = async () => {
@@ -49,19 +52,25 @@ export default function ChoDuyet() {
   const khoaVao = vao || conVao ? `${vao ? khoaCua(vao) : ""}|${conVao ?? ""}` : null;
   const [thay, setThay] = useState<string | null>(null);
   const [dich, setDich] = useState<(DichCho & { lan: number }) | null>(null);
-  const [chon, setChon] = useState("ca");
+  // #1134: bé đang chọn + «Cả nhà» dùng chung mọi tab (lib/chon-be). `daCham` = Ba Mẹ đã chạm chip trong lượt mở này: chưa chạm mà bé chung không có
+  // việc nào chờ (còn bé khác có) ⇒ tạm xem Cả nhà, KHÔNG ghi đè bé chung; đã chạm bé nào thì hiện đúng bé đó (kể cả «Duyệt hết rồi!»).
+  const [caNha, datCaNha] = useCaNha();
+  const be = useSyncExternalStore(ngheBeDangChon, docBeDangChon, docBeDangChon);
+  const [daCham, setDaCham] = useState(false);
   if (khoaVao !== thay) {
     setThay(khoaVao);
     if (vao) setDich((x) => ({ ...vao, lan: (x?.lan ?? 0) + 1 }));
-    if (conVao) setChon(conVao);
+    if (conVao) setDaCham(true);
   }
+  // ?con= (thông báo cũ / gộp) ⇒ bé đó thành bé chung (mọi tab sau đó hiện bé đó)
+  useEffect(() => { if (conVao) datBeDangChon(conVao); }, [khoaVao, conVao]);
   useEffect(() => { if (khoaVao) nav.setParams({ xin: undefined, nop: undefined, qua: undefined, con: undefined } as never); }, [khoaVao, nav]);
   const khoaDich = dich ? `${khoaCua(dich)}#${dich.lan}` : null;
   // xét đích trên dữ liệu VỪA tải (không trên bản nhớ đệm cũ — lời xin mới chưa có ở đó sẽ bị báo nhầm «không còn»), một lần mỗi lượt
   // (trả lời xong mục đó biến mất thì không đổi sang «đã được trả lời»)
   const dichRef = useRef<{ khoa: string; d: DichCho } | null>(null);
   const [xet, setXet] = useState<{ khoa: string; muc: { id: string; child_id: string } | null } | null>(null);
-  useFocusEffect(useCallback(() => () => { setDich(null); setXet(null); }, []));
+  useFocusEffect(useCallback(() => () => { setDich(null); setXet(null); setDaCham(false); }, []));
   const lanNap = useRef(0);
   const { d, loi, matMang, tai } = useTai(async () => {
     const lan = ++lanNap.current;
@@ -69,7 +78,8 @@ export default function ChoDuyet() {
     if (dc && lan === lanNap.current) {   // chỉ lần tải mới nhất (useTai bỏ kết quả về trễ — không để bản cũ chốt «không còn»)
       const muc = timDich(v, dc.d);
       setXet((x) => (x?.khoa === dc.khoa ? x : { khoa: dc.khoa, muc }));
-      if (muc) setChon((c) => (c === "ca" || c === muc.child_id ? c : "ca"));   // chip bé khác đang chọn ⇒ về «Cả nhà» để thấy mục
+      // mục của bé khác ⇒ bé đó thành bé chung (đang xem Cả nhà thì giữ); mục cả nhà (không gắn bé) ⇒ xem Cả nhà
+      if (muc && !docCaNha()) { if (muc.child_id) { if (muc.child_id !== docBeDangChon()) datBeDangChon(muc.child_id); } else datCaNhaChung(true); setDaCham(true); }
     }
     return v;
   }, "tab:cho-duyet:05-11");
@@ -106,11 +116,21 @@ export default function ChoDuyet() {
   const { bao, noi } = useHoanTac();
   if (!d) return <Man tieuLon="Chờ duyệt" lui={{ chu: "Hôm nay", ve: "/hom-nay" }}><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
 
-  // Con đang chọn đã hết việc (chip biến mất) ⇒ về «Cả nhà», không kẹt ở màn trống (review PR #183)
   // #1103: dòng của máy dùng chung (không gắn Con, có cacCon) thuộc chip của từng Con dùng máy đó
   const conCuaDong = (x: MucCanDeY) => x.con ? [x.con] : x.cacCon ?? [];
   const deYCon = (d.deY ?? []).flatMap((x) => conCuaDong(x).map((c) => ({ child_id: c })));
-  if (chon !== "ca" && ![...d.yeuCau, ...d.nhiemVu, ...(d.phieu ?? []), ...deYCon].some((x) => x.child_id === chon)) setChon("ca");
+  // chip: Cả nhà + mọi bé trong nhà (sổ con gia-dinh; lời gọi đó lỗi ⇒ bé có việc, tên lấy từ chính việc)
+  const tenCon = new Map<string, string>();
+  d.con.forEach((x) => tenCon.set(x.id, x.ten));
+  [...d.yeuCau, ...d.nhiemVu, ...(d.phieu ?? [])].forEach((x) => { if (!tenCon.has(x.child_id)) tenCon.set(x.child_id, x.ten_con); });
+  deYCon.forEach((x) => { if (!tenCon.has(x.child_id)) tenCon.set(x.child_id, "Bé"); });
+  const dem = (id: string) => d.yeuCau.filter((x) => x.child_id === id).length + d.nhiemVu.filter((x) => x.child_id === id).length + (d.phieu ?? []).filter((x) => x.child_id === id).length
+    + deYCon.filter((x) => x.child_id === id).length;
+  // #1035: «Cả nhà N» = «N việc cần Ba Mẹ» của Cả nhà = chuông (cùng các mục máy chủ đếm); máy chủ cũ ⇒ không tính máy (như trước)
+  const tatCa = d.yeuCau.length + d.nhiemVu.length + (d.phieu?.length ?? 0) + (d.deY?.length ?? 0);
+  const beHien = be && tenCon.has(be) ? be : [...tenCon.keys()][0] ?? null;
+  // Cả nhà khi: chọn «Cả nhà» · chưa có bé · mới mở (chưa chạm chip) mà bé chung không có việc nào trong khi cả nhà còn việc
+  const chon = caNha || !beHien || (!daCham && !dem(beHien) && tatCa > 0) ? "ca" : beHien;
   const theo = <T extends { child_id: string | null }>(a: T[]) => (chon === "ca" ? a : a.filter((x) => x.child_id === chon));
   const yc = theo(d.yeuCau), nv = theo(d.nhiemVu), qua = theo(d.phieu ?? []), tuDong = theo(d.tuDong ?? []);
   // «Cần để ý»: dòng máy chủ (mục cả nhà — không gắn Con, không cacCon — chỉ ở «Cả nhà») · máy chủ cũ ⇒ máy chưa bảo vệ đủ
@@ -119,15 +139,6 @@ export default function ChoDuyet() {
     : d.may.filter((m) => mayCanDeY(m) && (chon === "ca" || mayCuaCon(m, chon))).map((m) => ({ id: m.id, tieu: `${m.ten} chưa được bảo vệ đủ`,
       phu: `${m.baoVeCau ?? "Con có thể tự tắt AiiGrow"}${m.lanCuoi ? ` · báo về ${truoc(m.lanCuoi)}` : ""}`, den: `/may/${m.id}` }));
   const tong = yc.length + nv.length + qua.length + canDeY.length;
-  // chip: Cả nhà + mọi Con có việc (tên lấy từ chính việc / sổ con)
-  const tenCon = new Map<string, string>();
-  [...d.yeuCau, ...d.nhiemVu, ...(d.phieu ?? [])].forEach((x) => tenCon.set(x.child_id, x.ten_con));
-  // tên bé của dòng «Cần để ý»: sổ con (gia-dinh); lời gọi đó lỗi ⇒ tên từ đầu dòng máy chủ không có ⇒ «Bé»
-  deYCon.forEach((x) => { if (!tenCon.has(x.child_id)) tenCon.set(x.child_id, d.con.find((y) => y.id === x.child_id)?.ten ?? "Bé"); });
-  const dem = (id: string) => d.yeuCau.filter((x) => x.child_id === id).length + d.nhiemVu.filter((x) => x.child_id === id).length + (d.phieu ?? []).filter((x) => x.child_id === id).length
-    + deYCon.filter((x) => x.child_id === id).length;
-  // #1035: «Cả nhà N» = «N việc cần Ba Mẹ» của Cả nhà = chuông (cùng các mục máy chủ đếm); máy chủ cũ ⇒ không tính máy (như trước)
-  const tatCa = d.yeuCau.length + d.nhiemVu.length + (d.phieu?.length ?? 0) + (d.deY?.length ?? 0);
   const cuNhat = [...yc.map((x) => x.created_at), ...nv.map((x) => x.nop_luc), ...qua.map((x) => x.created_at),
     ...canDeY.flatMap((x) => (x.luc ? [x.luc] : []))].filter((x) => Number.isFinite(new Date(x).getTime())).map((x) => new Date(x).toISOString()).sort()[0];
   const tenMay = (y: (typeof yc)[number]) => tenMayXin(y, d.may.map((m) => ({ id: m.id, ten: m.ten })));
@@ -148,9 +159,12 @@ export default function ChoDuyet() {
   }, { hangDoi: true });
   const saoCa = nv.reduce((n, x) => n + (x.sao ?? x.diem), 0);
 
-  // «Cả nhà N» hiện cả khi chỉ có mục cả nhà (cảnh báo / máy dùng chung không gắn bé) — cùng số với chuông
-  const chip = tenCon.size || tatCa ? (
-    <ChonMot ds={[{ gia: "ca", chu: `Cả nhà ${tatCa}` }, ...[...tenCon].map(([id, ten]) => ({ gia: id, chu: `${ten} ${dem(id)}` }))]} gia={chon} doi={setChon} />
+  // #1134 (them-nl1nwszs@10/12): hàng chip chọn bé chuẩn dưới tiêu đề, cùng vị trí các tab; «Cả nhà N» đầu hàng (= chuông) — chọn ở đây thì tab khác
+  // cũng theo. Nhà một bé chỉ hiện khi có mục cả nhà (cảnh báo / máy dùng chung không gắn bé).
+  const dsChip = [...tenCon].map(([id, ten]) => ({ id, ten: tenGoi(ten), avatar: d.con.find((x) => x.id === id)?.avatar }));
+  const chip = dsChip.length > 1 || (tatCa && tatCa !== (beHien ? dem(beHien) : 0)) ? (
+    <ChipChonBe ds={dsChip} chon={chon === "ca" ? null : chon} caNha soCaNha={tatCa} so={Object.fromEntries(dsChip.map((x) => [x.id, dem(x.id)]))}
+      doi={(x) => { setDaCham(true); if (x) datBeDangChon(x.id); else datCaNha(true); }} />
   ) : null;
 
   // Bảng trao quà (Modal) đứng NGOÀI hai nhánh, cùng vị trí ⇒ trao quà cuối là voucher thì danh sách rỗng nhưng bảng QR + mã không bị dựng lại / mất

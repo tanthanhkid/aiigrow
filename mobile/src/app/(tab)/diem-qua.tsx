@@ -1,4 +1,6 @@
-// Tab «Việc & quà» (bàn 17/11 them-e91jg28j@v13, trống them-e44cwmvu@v8): «+ Việc» (→ Giao việc) · «+ Quà» (→ Thêm quà) cạnh tiêu đề, dải các con
+// #1134 (Nghi 10/12, them-e91jg28j@v19): chip chọn bé chuẩn (bé dùng chung mọi tab) + thanh «Việc | Quà» (?phan=qua); «＋ Thêm việc» cuối «Việc mỗi ngày»,
+// «＋ Thêm quà» cuối danh sách quà — bỏ hai nút «+ Việc / + Quà» đầu trang. Phần Việc: chờ duyệt + việc mỗi ngày; phần Quà: quà chờ trao + quà của bé + đã phát.
+// Trước đó — tab «Việc & quà» (bàn 17/11 them-e91jg28j@v13, trống them-e44cwmvu@v8): «+ Việc» (→ Giao việc) · «+ Quà» (→ Thêm quà) cạnh tiêu đề, dải các con
 // (nhà > 1 con, số việc chờ góc trên) → ví sao (đổi được bao nhiêu phút) → việc chờ Ba Mẹ duyệt (mỗi việc mở THẲNG màn bằng chứng) → quà con đã đổi
 // chờ trao (bảng trượt «Đã trao … chưa?», them-5otw85h4 — sao trừ lúc con đổi, từ chối thì hoàn — #757; lib/trao-qua) → «Việc mỗi ngày · N việc».
 // Người trông giúp (dữ liệu cũ): duyệt + trao quà được; giao / sửa việc ẩn.
@@ -9,17 +11,19 @@ import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Pressable, View } from "react-native";
 import { KHOI } from "@/lib/clay";
 import {
-  ChoTai, Chu, gioPhut, Icon, IconNet, M, Man, NhanMen, Nut, The, useHoanTac, useTai, type TenIcon,
+  ChoTai, Chu, gioPhut, Icon, IconNet, M, Man, Nut, The, useHoanTac, useTai, type TenIcon,
 } from "@/lib/ui";
 import { cachBao, cauLapLai, HangViec, hinhNv, SaoVien, tenGoi, TieuMuc, type LuotChoMoi, type PhieuCho } from "@/lib/hang-ngay";
 import { KHOA_NV_TAB, napNvTab, viecCuaCon } from "@/lib/nv-tab";
 import { OLomIcon } from "@/lib/ui-viec";
-import { HangChonBe } from "@/lib/ui-chung";
+import { ChipChonBe, HangThemCuoi, ThanhPhan } from "@/lib/ui-chung";
 import { useBeDangChon } from "@/lib/be-dang-chon";
 import { BangTraoQua } from "@/lib/trao-qua";
 import { MucPhatQua, type ViTriDaPhat } from "@/lib/phat-qua";
 import { icQua, tenVoucher } from "@/lib/s3";
-import { kieuSao, saoTu, soVN, traNoLanLuot } from "@/lib/so-sao";
+import { kieuSao, saoTu, soVN, traNoLanLuot, VienSao } from "@/lib/so-sao";
+
+type Phan = "viec" | "qua";
 
 /** «hôm nay 18:40» / «hôm qua» / «3/11». */
 const khiNao = (iso: string) => {
@@ -38,7 +42,10 @@ export default function TabNhiemVu() {
   const { d, loi, matMang, tai } = useTai(napNvTab, KHOA_NV_TAB);
   // #970: tab Việc & quà là chỗ chính của quà — Ví sao / Cài đặt / Hồ sơ dẫn về đây kèm ?con= ⇒ bé đó thắng lựa chọn chip cũ (như tab Báo cáo)
   // #1048: ?moi=<id,…> = việc vừa thêm (Giao việc / Thêm việc riêng › xemViecCuaCon) ⇒ đứng đầu «Việc mỗi ngày», ghi «Vừa thêm», cuộn tới
-  const { con: conVao, moi: moiThat } = useLocalSearchParams<{ con?: string; moi?: string }>();
+  // #1134: ?phan=qua = đang mở phần «Quà» (Ví sao / Cả nhà dẫn thẳng tới quà); không có = phần «Việc»
+  const { con: conVao, moi: moiThat, phan: phanVao } = useLocalSearchParams<{ con?: string; moi?: string; phan?: string }>();
+  const phan: Phan = phanVao === "qua" ? "qua" : "viec";
+  const doiPhan = (v: Phan) => { if (v !== phan) router.setParams({ phan: v === "qua" ? "qua" : undefined }); };
   // «Vừa thêm» chỉ cho lượt xem ngay sau khi thêm: nhận ?moi= vào state rồi xoá khỏi đường dẫn (tải lại trang / mở lại từ lịch sử không hiện lại),
   // rời tab thì thôi; đổi bé vẫn giữ (một việc áp cho nhiều bé ⇒ mỗi bé thấy việc của mình đứng đầu)
   const [moiVao, setMoiVao] = useState<string | undefined>(undefined);
@@ -84,41 +91,38 @@ export default function TabNhiemVu() {
   // sao việc chờ trả nợ lần lượt (theo thứ tự hiện)
   const traNo = traNoLanLuot(ss.no, cua.cho.map((x) => x.sao ?? x.diem)).map((x) => x.tra);
   const tongCho = cua.cho.reduce((n, x) => n + (x.sao ?? x.diem), 0);
-  // them-e44cwmvu: Con chưa có việc nào (và không có gì chờ) ⇒ chỉ dải con + «Ngày của <Con> còn trống», không thẻ ví, không nút «+ Việc / + Quà».
-  // Đang nợ (#263) thì vẫn hiện thẻ ví (cảnh báo nợ) và «+ Quà» — không giấu nợ chỉ để giống hình.
+  // them-e44cwmvu: Con chưa có việc nào (và không có gì chờ) ⇒ chip + «Việc | Quà» + «Ngày của <Con> còn trống», không dòng sao / Ví sao.
+  // Đang nợ (#263) thì vẫn hiện dòng sao (cảnh báo nợ) — không giấu nợ chỉ để giống hình.
   const trong = !cua.viec.length && !cua.cho.length && !cua.phieu.length;
   const anVi = trong && ss.no <= 0;
   const ten = tenGoi(c.ten);
   return (
-    <Man tieuLon="Việc & quà" tai={taiMan} vongTai noi={noi} cuonToi={cuonToi}
-      phaiTieu={baMe && !anVi ? (
-        // thiết kế .them (them-e91jg28j@v13): hai viên sáng 44 — «✅ + Việc» (→ Giao việc) · «🎁 + Quà» (→ Thêm quà), icon 3D 22, chữ 14/800 ngọc
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          {trong ? null : <NutThem ic="tick" chu="+ Việc" nhan="Thêm việc" bam={() => router.push(`/giao-nv?con=${c.id}` as never)} />}
-          <NutThem ic="qua" chu="+ Quà" nhan="Thêm quà" bam={() => router.push({ pathname: "/vi/qua-thu-vien", params: { con: c.id } })} />
+    <Man tieuLon="Việc & quà" tai={taiMan} vongTai noi={noi} cuonToi={cuonToi}>
+      {/* #1134 (them-e91jg28j@v19, Nghi 10/12): chip chọn bé chuẩn (bé dùng chung mọi tab — lib/be-dang-chon) + thanh «Việc | Quà»; nút Thêm ở cuối danh sách */}
+      {d.g.con.length > 1 ? <ChipChonBe ds={d.g.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={c.id} doi={(x) => { if (!x) return; datChon(x.id);   /* ?con= theo bé đang hiện: lib/be-dang-chon */ }} /> : null}
+      <ThanhPhan ds={[{ gia: "viec", chu: "Việc", ic: "tick" }, { gia: "qua", chu: "Quà", ic: "qua" }]} gia={phan} doi={doiPhan} />
+      {/* Bàn .no: chip sao của bé (nợ ⇒ «−20 sao» đỏ) + «Ví sao ›» — đường vào Ví sao (#947); ngày trống không nợ thì ẩn (them-e44cwmvu) */}
+      {anVi ? null : (
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginHorizontal: 4 }}>
+          <VienSao s={ss} />
+          {/* #1062: lối vào Ví sao là viên nút nổi (nền + viền + bóng), không chữ liên kết nhỏ */}
+          <Pressable onPress={() => router.push(`/vi/${c.id}` as never)} accessibilityRole="button" accessibilityLabel={`Mở Ví sao của ${ten}`} hitSlop={4}
+            style={({ pressed }) => [{ minHeight: 40, flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: 10, paddingRight: 12, borderRadius: 20,
+              backgroundColor: M.the, borderWidth: 1, borderColor: M.vien, ...KHOI.nho }, pressed && { opacity: 0.7 }]}>
+            <IconNet ten="sao" co={16} />
+            <Chu kieu="rat" co={14} mau={M.chinhInk}>Ví sao ›</Chu>
+          </Pressable>
         </View>
-      ) : undefined}>
-      {/* #492: hàng chọn bé dùng chung (ảnh tròn chữ cái + chip sao); bỏ thẻ navy ví sao — nợ chỉ còn một dòng nhỏ trên khối chờ duyệt */}
-      {d.g.con.length > 1 ? <HangChonBe ds={d.g.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={c.id} doi={(x) => { if (!x) return; datChon(x.id);   /* ?con= theo bé đang hiện: lib/be-dang-chon */ }} so={soCho}
-        bamSao={(x) => router.push(`/vi/${x.id}` as never)} /> : null}
+      )}
+      {phan === "viec" ? <>
       {k === "am" && cua.cho.length ? (
         <Chu kieu="dam" co={13.5} mau={M.chu2} style={{ marginHorizontal: 4 }}>
           {tongCho >= ss.no ? `Duyệt xong ${cua.cho.length} việc là ${ten} hết nợ` : `Duyệt ${cua.cho.length} việc chờ để ${ten} trả nợ`}</Chu>
       ) : null}
 
-      {daPhat ? (
-        <Pressable onPress={() => (daPhat.cuonWeb ? daPhat.cuonWeb() : setCuonToi({ y: daPhat.y }))} accessibilityRole="button" accessibilityLabel={`Xem quà đã phát gần đây của ${ten}`}
-          style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: M.the,
-            alignSelf: "flex-start" }, KHOI.nho, pressed && { opacity: 0.7 }]}>
-          <IconNet ten="qua" co={18} />
-          <Chu kieu="rat" co={14} mau={M.chinhInk}>{`Đã phát gần đây · ${daPhat.so}${daPhat.huyDuoc ? ` · ${daPhat.huyDuoc} còn huỷ được` : ""}`}</Chu>
-          <Icon ten="phai" mau={M.chu3} co={16} />
-        </Pressable>
-      ) : null}
-
       {cua.cho.length ? (
         <>
-          <TieuMuc ic="tick" chu="Việc chờ Ba Mẹ duyệt" so={cua.cho.length} />
+          <TieuMuc chu="Chờ Ba Mẹ duyệt" so={cua.cho.length} />
           <The>
             {cua.cho.map((x, i) => {
               const [ic, mau] = hinhNv(x);
@@ -130,6 +134,45 @@ export default function TabNhiemVu() {
             </View>
           </The>
         </>
+      ) : null}
+
+      {cua.viec.length ? (
+        // #1048: vừa thêm việc ⇒ cuộn tới khối này một lần cho mỗi lượt thêm (y tính trong nội dung cuộn — View là con trực tiếp của Man)
+        <View style={{ gap: 12 }} onLayout={moiVao && cua.viec.some((x) => moi.has(x.id)) ? (e) => {
+          if (daCuon.current === `${moiVao}|${c.id}`) return;
+          daCuon.current = `${moiVao}|${c.id}`;
+          setCuonToi({ y: e.nativeEvent.layout.y });
+        } : undefined}>
+          <TieuMuc chu={`Việc mỗi ngày · ${cua.viec.length} việc`} />
+          <The>
+            {cua.viec.map((x, i) => {
+              const [ic, mau] = hinhNv(x);
+              const tu = x.bang_chung === "tu_dong";
+              const phu = tu ? "Tự chấm · không cần duyệt" : `${cauLapLai(x.lap_lai)} · ${cachBao(x.bang_chung)}${x.tu_duyet ? " · tự cộng sao" : ""}`;
+              // #1061: chữ «Sửa ›» cạnh số sao ⇒ nhìn là biết dòng bấm được (mở Sửa việc — có «Xoá việc này»)
+              return <HangViec key={x.id} dau={i === 0} ic={ic} mau={mau} tieu={x.ten} phu={moi.has(x.id) ? `Vừa thêm · ${phu}` : phu}
+                phai={baMe ? <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><SaoVien n={x.diem} nho /><Chu kieu="rat" co={14} mau={M.lienKet}>Sửa ›</Chu></View>
+                  : <SaoVien n={x.diem} nho />}
+                nhanDoc={baMe ? `Sửa việc ${x.ten}, ${moi.has(x.id) ? "vừa thêm, " : ""}${phu}, ${x.diem} sao` : undefined} bam={baMe ? () => router.push(`/giao-nv/sua?id=${x.id}` as never) : undefined} />;
+            })}
+            {/* Bàn .themd: «＋ Thêm việc · chọn sẵn hoặc tự đặt» cuối danh sách (thay nút «+ Việc» đầu trang) */}
+            {baMe ? <HangThemCuoi chu="Thêm việc" phu="chọn sẵn hoặc tự đặt" bam={() => router.push(`/giao-nv?con=${c.id}` as never)} /> : null}
+          </The>
+        </View>
+      ) : (
+        <ViecTrong con={c.id} ten={ten} baMe={baMe} />
+      )}
+
+      </> : <>
+      {/* #1134: phần «Quà» — lối tắt «Đã phát gần đây» (#1061), quà chờ trao, quà của bé + «＋ Thêm quà» cuối danh sách */}
+      {daPhat ? (
+        <Pressable onPress={() => (daPhat.cuonWeb ? daPhat.cuonWeb() : setCuonToi({ y: daPhat.y }))} accessibilityRole="button" accessibilityLabel={`Xem quà đã phát gần đây của ${ten}`}
+          style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: M.the,
+            alignSelf: "flex-start" }, KHOI.nho, pressed && { opacity: 0.7 }]}>
+          <IconNet ten="qua" co={18} />
+          <Chu kieu="rat" co={14} mau={M.chinhInk}>{`Đã phát gần đây · ${daPhat.so}${daPhat.huyDuoc ? ` · ${daPhat.huyDuoc} còn huỷ được` : ""}`}</Chu>
+          <Icon ten="phai" mau={M.chu3} co={16} />
+        </Pressable>
       ) : null}
 
       {cua.phieu.length ? (
@@ -150,48 +193,14 @@ export default function TabNhiemVu() {
         </>
       ) : null}
 
-      {cua.viec.length ? (
-        // #1048: vừa thêm việc ⇒ cuộn tới khối này một lần cho mỗi lượt thêm (y tính trong nội dung cuộn — View là con trực tiếp của Man)
-        <View style={{ gap: 12 }} onLayout={moiVao && cua.viec.some((x) => moi.has(x.id)) ? (e) => {
-          if (daCuon.current === `${moiVao}|${c.id}`) return;
-          daCuon.current = `${moiVao}|${c.id}`;
-          setCuonToi({ y: e.nativeEvent.layout.y });
-        } : undefined}>
-          <TieuMuc ic="lich" chu={`Việc mỗi ngày · ${cua.viec.length} việc`} />
-          <The>
-            {cua.viec.map((x, i) => {
-              const [ic, mau] = hinhNv(x);
-              const tu = x.bang_chung === "tu_dong";
-              const phu = tu ? "Tự chấm · không cần duyệt" : `${cauLapLai(x.lap_lai)} · ${cachBao(x.bang_chung)}${x.tu_duyet ? " · tự cộng sao" : ""}`;
-              // #1061: chữ «Sửa ›» cạnh số sao ⇒ nhìn là biết dòng bấm được (mở Sửa việc — có «Xoá việc này»)
-              return <HangViec key={x.id} dau={i === 0} ic={ic} mau={mau} tieu={x.ten} phu={moi.has(x.id) ? `Vừa thêm · ${phu}` : phu}
-                phai={baMe ? <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><SaoVien n={x.diem} nho /><Chu kieu="rat" co={14} mau={M.lienKet}>Sửa ›</Chu></View>
-                  : <SaoVien n={x.diem} nho />}
-                nhanDoc={baMe ? `Sửa việc ${x.ten}, ${moi.has(x.id) ? "vừa thêm, " : ""}${phu}, ${x.diem} sao` : undefined} bam={baMe ? () => router.push(`/giao-nv/sua?id=${x.id}` as never) : undefined} />;
-            })}
-          </The>
-        </View>
-      ) : (
-        <ViecTrong con={c.id} ten={ten} baMe={baMe} />
-      )}
-
       {/* #947: phần «Quà» của bé đang chọn — mỗi món nút «Phát quà» (giá sao, «Ba Mẹ cho vay N» khi thiếu, voucher «Con tự đổi») + «Đã phát gần đây» (huỷ trong 24 giờ);
           «Ví sao ›» là đường vào Ví sao rõ ràng (trước chỉ có dòng chữ nhỏ «≈ N phút chơi» ở Hôm nay) — #1062: vẽ thành viên nút nổi, không chữ liên kết nhỏ */}
-      <MucPhatQua key={c.id} con={c.id} ten={ten} sao={ss.sao} baMe={baMe} phieu={cua.phieu} anKhiTrong={trong} tieu={`Quà của ${ten}`} xong={tai} bao={bao} lanTai={lanTai} viTriDaPhat={setDaPhat}
-        phaiTieu={{ chu: "Ví sao ›", nut: { ic: "sao", nhan: `Mở Ví sao của ${ten}` }, bam: () => router.push(`/vi/${c.id}` as never) }} />
+      <MucPhatQua key={c.id} con={c.id} ten={ten} sao={ss.sao} baMe={baMe} phieu={cua.phieu} tieu={`Quà của ${ten}`} xong={tai} bao={bao} lanTai={lanTai} viTriDaPhat={setDaPhat}
+        themCuoi={baMe ? () => router.push({ pathname: "/vi/qua-thu-vien", params: { con: c.id } }) : undefined} />
+      </>}
 
       <BangTraoQua p={trao} dong={() => setTrao(null)} xong={(chu) => { bao(chu); tai(); }} />
     </Man>
-  );
-}
-
-/** Viên «+ Việc» / «+ Quà» cạnh tiêu đề (.them: cao 44, đệm 10 · 14, icon nét 20 — #417, chữ 14/800 #0A1629). */
-function NutThem({ ic, chu, nhan, bam }: { ic: "tick" | "qua"; chu: string; nhan: string; bam: () => void }) {
-  return (
-    <NhanMen onPress={bam} accessibilityRole="button" accessibilityLabel={nhan} muc="chip" sang
-      style={{ flexDirection: "row", alignItems: "center", gap: 4, height: 44, paddingLeft: 10, paddingRight: 14, borderRadius: 22, backgroundColor: M.the, ...KHOI.nho }}>
-      <IconNet ten={ic} co={20} /><Chu kieu="rat" co={14} mau={M.chinhInk}>{chu}</Chu>
-    </NhanMen>
   );
 }
 

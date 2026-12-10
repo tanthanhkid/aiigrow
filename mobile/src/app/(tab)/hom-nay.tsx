@@ -3,7 +3,7 @@
 //  1. Thẻ con: đang làm gì (chip → máy) · SỐ SAO (15/11 #263–#266, lib/so-sao: «⭐ 30 sao» · «còn 10 sao = 10 phút chơi» + «Đang nợ Ba Mẹ 20 sao» ·
 //     «⭐ −20 sao» + «Đang nợ Ba Mẹ 20 sao · sao nhiệm vụ trả nợ trước ›» → Ví sao) · «Khoá mọi máy» rộng hết thẻ (#421 — cho vay chỉ ở thẻ «Con xin vay … sao»).
 //     Máy đang khoá (them-0kwhgpq6): «Laptop, iPad đã khoá» · «Mở lại lúc HH:MM» · «Đang khoá · còn N sao = N phút ›» · «Mở khoá ngay» rộng hết thẻ (#421).
-//     Dải avatar: viên sao dưới tên mỗi con (âm = viên cảnh báo) — #947: chạm viên sao ⇒ Ví sao của bé đó (đường vào Ví sao rõ, không chỉ dòng «≈ N phút chơi»). Bỏ vạch quỹ phút, «Giờ dùng máy» (bm2-gio đã bỏ).
+//     #1134 (Nghi 10/12): bỏ dải avatar — chip chọn bé chuẩn dưới tiêu đề (cả khi máy khoá / mất mạng), bé dùng chung mọi tab. Bỏ vạch quỹ phút, «Giờ dùng máy» (bm2-gio đã bỏ).
 //  2. «Cần Ba Mẹ để ý N» — CHỈ 1 mục gấp nhất + «Tất cả ›» (→ Thông báo): máy mất mạng (+ «Lấy mã mở máy») › lời xin của con (Không cho / Cho vay N sao;
 //     máy đang khoá ⇒ «Xin mở khoá máy · chơi vẫn trừ sao» Không cho / Mở khoá)
 //     › máy chưa được bảo vệ › quên PIN › cảnh báo › app mới chờ xếp. N = tổng các mục của con này.
@@ -16,14 +16,14 @@
 // Bỏ so với 05/11 (N8): danh sách nhiệm vụ hôm nay (tab Việc & quà), «Cài cho con», «Con khác»
 // (chip đổi con ở đầu màn đã đủ; hồ sơ con mở từ tab Cả nhà / Báo cáo).
 // Người trông giúp vẫn khoá máy / cho vay sao / trả lời lời xin (máy chủ cho phép — quyen.ts › trongGiupDuoc).
-import { memo, useEffect, useRef, useState } from "react";
-import { router } from "expo-router";
+import { memo, useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, View } from "react-native";
 import { bm, type AppChuaXep, type CanhBao, type GiaDinh, type PhienDang, type TuanThuMay } from "@/lib/api";
 import { ChuongTb } from "@/lib/chuong-tb";
 import { moLaiMay } from "@/lib/khoa-may";
 import {
-  BangKhoaMay, quyenToi, HangViec, hinhNv, icMay, SaoVien, TieuMuc,
+  BangKhoaMay, HangViec, hinhNv, icMay, SaoVien, tenGoi, TieuMuc,
   type ChoDuyetMoi, type ConCt, type LuatDem, type NhiemVuMoi, type QuyCon,
 } from "@/lib/hang-ngay";
 import { tenMayXin, TheXin } from "@/lib/hom-nay-xin";
@@ -31,8 +31,10 @@ import { mayCuaCon } from "@/lib/may-nhieu-con";
 import { xemViecCuaCon } from "@/lib/nv-tab";
 import { NhacRutLai } from "@/lib/rut-lai";
 import { mayCanDeY } from "@/lib/trang-thai-may";
-import { cauNo, saoTu, VienSao } from "@/lib/so-sao";
-import { DaiCon, OLomIcon } from "@/lib/ui-viec";
+import { cauNo, saoTu } from "@/lib/so-sao";
+import { OLomIcon } from "@/lib/ui-viec";
+import { ChipChonBe } from "@/lib/ui-chung";
+import { useBeDangChon } from "@/lib/be-dang-chon";
 import { icDung, nhanDung, type HomNayDung } from "@/lib/da-dung";
 import { mucCuaCon, type MucCanDeY } from "@/lib/s3";
 import { tieuTheChinh } from "@/lib/tieu-the-chinh";
@@ -59,18 +61,19 @@ const ngayHomNay = () => { const t = new Date(); return `${THU[t.getDay()]}, ${t
 
 export default function HomNay() {
   const { d, loi, matMang, tai } = useTai(async () => {
-    const [g, cd, cb, choi, tt, luat, cdy, quyen] = await Promise.all([
+    const [g, cd, cb, choi, tt, luat, cdy] = await Promise.all([
       bm.goi<GiaDinh>("gia-dinh"), bm.goi<ChoDuyetMoi>("cho-duyet").catch(() => null), bm.goi<{ ds: CanhBao[] }>("canh-bao").catch(() => null),
       bm.goi<{ ds: PhienDang[] }>("phien-dang").catch(() => null), bm.goi<{ ds: TuanThuMay[] }>("tuan-thu?nhe=1").catch(() => null),
       // app mới chưa xếp loại vẫn là việc chờ Ba Mẹ (issue #70 §2.3) ⇒ một mục «Cần Ba Mẹ để ý»; ds = luật để đếm «N app được mở»
       bm.goi<{ ds: LuatDem[]; chuaXep: AppChuaXep[] }>("luat").catch(() => null),
       // «Cần Ba Mẹ để ý» của máy chủ (mất mạng, quên PIN…) — máy chủ cũ không có ⇒ bỏ qua
       bm.goi<{ ds: MucCanDeY[]; soTheoCon?: Record<string, number>; soCaNha?: number }>("can-de-y").catch(() => null),
-      quyenToi(),         // «＋ Thêm con» ở dải avatar chỉ cho Ba Mẹ (như tab Cả nhà)
     ]);
-    return { quyen, g, cd, cb: (cb?.ds ?? []).filter((x) => !x.da_doc), choi: choi?.ds ?? [], tt: tt?.ds ?? [], luat: luat?.ds ?? [], appMoi: luat?.chuaXep ?? [], cdy: cdy?.ds ?? [], cdyOk: !!cdy?.soTheoCon, soTheoCon: cdy?.soTheoCon ?? {}, soCaNha: cdy?.soCaNha ?? 0 };
+    return { g, cd, cb: (cb?.ds ?? []).filter((x) => !x.da_doc), choi: choi?.ds ?? [], tt: tt?.ds ?? [], luat: luat?.ds ?? [], appMoi: luat?.chuaXep ?? [], cdy: cdy?.ds ?? [], cdyOk: !!cdy?.soTheoCon, soTheoCon: cdy?.soTheoCon ?? {}, soCaNha: cdy?.soCaNha ?? 0 };
   });
-  const [chon, setChon] = useState<string | null>(null);
+  // #1134: bé đang chọn dùng chung Hôm nay · Việc & quà · App & web · Báo cáo · Chờ duyệt, nhớ qua tải lại / mở lại app; ?con= (thông báo) thắng một lần
+  const { con: conVao } = useLocalSearchParams<{ con?: string }>();
+  const [chon, datChon] = useBeDangChon(d?.g.con, conVao);
   const { bao, noi } = useHoanTac();
   const dau = (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 4, marginTop: 4 }}>
@@ -96,42 +99,13 @@ export default function HomNay() {
     <View style={{ flex: 1 }}>
       <Man tai={tai} vongTai noi={noi}>
         {dau}
-        {/* N9: nhà nhiều con — dải avatar tròn (thiết kế bm2-trang-chu 14/11: tên + «còn 18′» dưới, số lời xin góc trên, ＋ Thêm con cuối dải) */}
-        {/* key theo danh sách con: thêm / bớt con ⇒ dựng lại (useTai giữ hàm tải của lần đầu) */}
-        <DaiConTrangChu key={d.g.con.map((x) => x.id).join(",")} d={d} chon={c.id} doi={setChon} />
+        {/* #1134 (bm2-trang-chu@10/12): bỏ dải avatar — chip chọn bé chuẩn dưới tiêu đề, bé dùng chung mọi tab (lib/be-dang-chon) */}
+        {d.g.con.length > 1 ? <ChipChonBe ds={d.g.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={c.id} doi={(x) => x && datChon(x.id)} /> : null}
         {/* #966: vừa «Mang các bé theo» / «Bỏ nhà cũ» — còn hạn 7 ngày ⇒ một dòng nhắc dẫn tới «Về lại nhà cũ» (tab Cả nhà) */}
         <NhacRutLai lan={d} />
         <BangCon key={c.id} conId={c.id} d={d} taiLai={tai} bao={bao} />
       </Man>
     </View>
-  );
-}
-
-/**
- * Dải avatar Trang chủ (thiết kế bm2-trang-chu 14/11 .cac-con): số lời xin góc trên, ICON TRẠNG THÁI nhỏ góc dưới (🎮 đang chơi «còn 18′» ·
- * 📖 «đang học» · 🔒 «đã khoá» · 🌙 «chưa dùng» / «đang ngủ»), ＋ Thêm con cuối dải. Trạng thái lấy từ con/:id/quy từng con (+ phiên đang chơi).
- */
-function DaiConTrangChu({ d, chon, doi }: { d: DuLieu & { quyen?: string }; chon: string; doi: (id: string) => void }) {
-  const qs = useTai(() => Promise.all(d.g.con.map((x) => bm.goi<QuyCon>(`con/${x.id}/quy`).then((r) => [x.id, r.quy] as const, () => [x.id, null] as const))),
-    `tab:hom-nay:quy:${d.g.con.map((x) => x.id).join(",")}`);
-  // Trang chủ tải lại (kéo để tải, sau Khoá máy / Cho thêm giờ) ⇒ `d` đổi ⇒ tải lại trạng thái từng con (bỏ lần đầu: useTai đã tải)
-  const dau = useRef(true);
-  const taiQs = qs.tai;
-  useEffect(() => { if (dau.current) { dau.current = false; return; } taiQs(); }, [d, taiQs]);
-  const quy = Object.fromEntries(qs.d ?? []);
-  // thiết kế bm2-trang-chu 15/11: dưới tên là VIÊN SAO (⭐ 35 sao · ⭐ −20 sao cảnh báo), icon trạng thái nhỏ góc dưới avatar
-  const ic = Object.fromEntries(d.g.con.map((x) => {
-    const q = quy[x.id];
-    const dangChoi = d.choi.some((p) => p.con === x.id);
-    const i: TenIcon | null = q?.khoa ? "khoa" : dangChoi ? "game" : null;
-    return [x.id, i];
-  }));
-  return (
-    <DaiCon ds={d.g.con} chon={chon} doi={(x) => doi(x.id)}
-      so={Object.fromEntries(d.g.con.map((x) => [x.id, x.yeuCauCho]))} ic={ic}
-      duoi={Object.fromEntries(d.g.con.map((x) => [x.id, <VienSao key={x.id} s={saoTu(x)} nho />]))}
-      nhanSo="lời xin" them={d.quyen === "ba_me" ? () => router.push("/ho-so/them" as never) : undefined}
-      bamDuoi={(x) => router.push(`/vi/${x.id}` as never)} />
   );
 }
 
