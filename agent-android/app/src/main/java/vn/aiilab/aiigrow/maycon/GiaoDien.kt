@@ -126,7 +126,7 @@ object GiaoDien {
     /**
      * Màn khoá / màn chặn dùng chung cho ManKhoa (activity) và TroNang (lớp phủ trợ năng) — khớp `con-dt-gio/09-cdt-android-khoa`
      * («Ba Mẹ đang khoá máy · 30:00 · Mở lại lúc 20:10 · Xin Ba Mẹ mở máy · Ba Mẹ nhập mã»); #1093 «Ba Mẹ nhập mã» ⇒ LuongBaMe
-     * (Xác nhận mã ⇒ Mở máy cho Ba Mẹ / Đăng xuất và gỡ máy — bỏ «mở tạm bằng mã» của Con). Máy ở cổng PIN (chọn tên) ⇒ hiện ManPin.
+     * (Xác nhận mã ⇒ Mở máy cho Ba Mẹ / Gỡ máy này — bỏ «mở tạm bằng mã» của Con). Máy ở cổng PIN (chọn tên) ⇒ hiện ManPin.
      * Giờ ngủ ⇒ nền tối dịu. Bàn phím tự vẽ ⇒ lớp phủ trợ năng không cần bàn phím hệ thống.
      */
     class ManKhoaView(val c: Context, val onXin: () -> Unit, val onVe: (() -> Unit)?,                       /** true = Activity (có bàn phím) ⇒ ô gõ lời nhắn; false = lớp phủ trợ năng (không có IME) ⇒ chọn lý do có sẵn. */
@@ -258,7 +258,7 @@ object GiaoDien {
         val nutVe = onVe?.let { f -> Diu.nut(c, "Về màn hình chính", Diu.KieuNut.PHU) { f() } }
         val ghi = Diu.chu(c, "Vẫn gọi được Ba Mẹ · Máy do Ba Mẹ quản lý bằng AiiGrow", 13f, Diu.CHU3).apply { gravity = Gravity.CENTER; setPadding(0, dp(c, 16), 0, 0) }
 
-        // ---- «Ba Mẹ nhập mã» (#1093): xác thực ⇒ «Mở máy cho Ba Mẹ» / «Đăng xuất và gỡ máy» — có mạng hay mất mạng (LuongBaMe tự chọn)
+        // ---- «Ba Mẹ nhập mã» (#1093): xác thực ⇒ «Mở máy cho Ba Mẹ» / «Gỡ máy này» — có mạng hay mất mạng (LuongBaMe tự chọn)
         private val luongBaMe: LuongBaMe = LuongBaMe(c, onLui = { theMa.visibility = View.GONE }, onXong = { theMa.visibility = View.GONE })
         private val theMa: LinearLayout = Diu.the(c).apply { gravity = Gravity.CENTER_HORIZONTAL; visibility = View.GONE; addView(luongBaMe.goc) }
 
@@ -275,7 +275,7 @@ object GiaoDien {
         }
 
         private fun moNhapMa() {
-            luongBaMe.datLai(); luongBaMe.ve()
+            luongBaMe.batDau(LuongBaMe.Viec.CHUNG); luongBaMe.ve()
             theMa.visibility = View.VISIBLE
             goc.post { goc.smoothScrollTo(0, theMa.top + phanKhoa.top) }
         }
