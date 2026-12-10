@@ -34,9 +34,11 @@ export function GoiYAppTheoNhom({ tieu, nhom, ...p }: { tieu: string; nhom: Nhom
               const c = p.chon?.get(m.k);
               return (
                 <View key={m.k} style={{ paddingBottom: c ? 12 : 0 }}>
-                  <DongDen dau={i === 0} tieu={a.ten} phu={a.phu} trai={<OIconTrang ic={m.ic} />} chon={!!c}
+                  {/* cả dòng là MỘT vùng chạm (Pressable của DongDen mang nhãn + vai): màn Thêm app ⇒ checkbox «Chọn …»; Lần đầu ⇒ nút «Thêm …» (pha.mjs bấm đúng nhãn này) */}
+                  <DongDen dau={i === 0} tieu={a.ten} phu={a.phu} trai={<OIconTrang ic={m.ic} />} chon={p.chon ? !!c : undefined}
+                    nhan={`${p.chon ? "Chọn" : "Thêm"} ${a.ten}`}
                     bam={() => (p.chon ? p.doi(m) : p.them(a.ten, g.nhom))}
-                    phai={<View accessibilityRole="button" accessibilityLabel={`${p.chon ? "Chọn" : "Thêm"} ${a.ten}`} accessibilityState={{ selected: !!c }}><NutChon chon={!!c} /></View>} />
+                    phai={<NutChon chon={!!c} />} />
                   {c ? (
                     <View style={{ gap: 8, marginTop: 2 }}>
                       <Chu kieu="rat" co={13.5} mau={M.chu} style={{ marginHorizontal: 2 }}>{`${a.ten} có trừ sao không?`}</Chu>
