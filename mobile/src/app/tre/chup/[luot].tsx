@@ -5,13 +5,15 @@
 // chụp 2 ảnh (tối đa 3, ✕ bỏ từng ảnh); dòng nhắc «Chụp việc đã làm, đừng chụp mặt hay giấy tờ» trên khung chụp. Web: nút chụp mở camera của trình duyệt (capture) — máy tính không có camera thì chọn tệp. Mất mạng ⇒ ảnh xếp hàng chờ trên máy.
 // Nhiệm vụ «kể lại» (văn bản): ô viết vài câu thay cho camera. 05/11 «ghi âm»: web ghi bằng micro của trình duyệt (MediaRecorder, ≤ 90 giây,
 // gửi `ghiAm {mime: audio/*, base64}`); app native chưa có thư viện ghi âm ⇒ viết vài câu kể lại (máy chủ nhận, Ba Mẹ vẫn duyệt).
+// #1152: nút chọn cách chỉ hiện các cách Ba Mẹ đã tick (`bang_chung_ds`), thêm «Xong» nếu Ba Mẹ cho; chỉ một cách ⇒ không hiện nút chọn.
+// Gửi kèm `cach` để máy chủ kiểm cách nộp nằm trong các cách đã tick. #1159: việc cũ loại video ⇒ màn chụp ảnh.
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { ActivityIndicator, Image, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { cauLoi, IconNet, useLam } from "@/lib/ui";
-import { useTaiTre, gioCua } from "@/lib/ui-tre";
+import { cachNop, useTaiTre, gioCua } from "@/lib/ui-tre";
 import { BONG_D, D, FD, MEN_D } from "@/lib/diu";
 import { ChuD, LoiD, ManD, NutD, SaoD, TheD } from "@/lib/ui-diu";
 import { kid, nopBai, type AnhNop, type NvTreSao } from "@/lib/api-tre";
@@ -46,15 +48,18 @@ export default function Chup() {
   const { d } = useTaiTre(`nv-${nv}`, async () => (await kid.goi<{ ds: NvTreSao[] }>("nhiem-vu?tuCham=1")).ds.find((x) => x.id === nv) ?? null);
   const { dangChay, loi, lam, setLoi } = useLam();
   const [chon, setChon] = useState<Cach | null>(null);
+  const ds = d ? cachNop(d) : ["anh"];
+  const duoc = THU_TU.filter((c) => ds.includes(CACH_MAY[c]));
+  const macDinh: Cach = duoc.find((c) => CACH_MAY[c] === ds[0]) ?? "anh";
+  const cach = chon && duoc.includes(chon) ? chon : macDinh;
   const gui = (anh: AnhNop[], ghiChu?: string, ghiAm?: AnhNop) => lam(async () => {
-    const r = await nopBai(luot, { anh, ghiChu, ghiAm });
+    const r = await nopBai(luot, { anh, ghiChu, ghiAm, cach: CACH_MAY[cach] });
     const q = new URLSearchParams({ diem: String(d?.sao ?? d?.diem ?? ""), ten: d?.ten ?? "", ...(r.daXepHang ? { xep: r.ben ? "1" : "ram" } : {}), ...(anh.length ? { anh: "1" } : {}) }).toString();
     router.replace(r.trang_thai === "duoc_duyet" ? `/tre/duoc-duyet/${luot}` : `/tre/cho-duyet?${q}`);
   });
-  const macDinh: Cach = d?.bang_chung === "van_ban" ? "viet" : d?.bang_chung === "ghi_am" ? "ghi" : "anh";
-  const cach = chon ?? macDinh;
   const diem = d?.sao ?? d?.diem;
-  const doi = <ChonCach cach={cach} doi={(c) => { setLoi(null); setChon(c); }} toi={cach === "anh"} />;
+  const doi = duoc.length > 1 ? <ChonCach ds={duoc} cach={cach} doi={(c) => { setLoi(null); setChon(c); }} toi={cach === "anh"} /> : null;
+  if (cach === "xong") return <BamXong ten={d?.ten ?? "Nhiệm vụ"} diem={diem} gui={() => gui([])} dangChay={dangChay} loi={loi} doi={doi} />;
   if (cach === "viet") return <KeLai ten={d?.ten ?? "Nhiệm vụ"} diem={diem} gui={(t) => gui([], t)} dangChay={dangChay} loi={loi} doi={doi} />;
   if (cach === "ghi") {
     return coGhiAm()
@@ -65,10 +70,14 @@ export default function Chup() {
     xoaLoi={() => setLoi(null)} doi={doi} />;
 }
 
-type Cach = "ghi" | "anh" | "viet";
-/** Ba nút cách nộp ở đáy (Ghi âm · Ảnh · Viết): rãnh kem lõm, đang chọn = vàng kim chữ navy. `toi` = đặt trên nền camera navy. */
-function ChonCach({ cach, doi, toi }: { cach: Cach; doi: (c: Cach) => void; toi?: boolean }) {
-  const ds: [Cach, string][] = [["ghi", "Ghi âm"], ["anh", "Ảnh"], ["viet", "Viết"]];
+type Cach = "ghi" | "anh" | "viet" | "xong";
+/** Thứ tự nút + tên cách ở máy chủ (tasks.bang_chung_ds). */
+const THU_TU: Cach[] = ["ghi", "anh", "viet", "xong"];
+const CACH_MAY: Record<Cach, string> = { ghi: "ghi_am", anh: "anh", viet: "van_ban", xong: "xong" };
+const TEN_CACH: Record<Cach, string> = { ghi: "Ghi âm", anh: "Ảnh", viet: "Viết", xong: "Xong" };
+/** Nút cách nộp ở đáy (Ghi âm · Ảnh · Viết · Xong — chỉ các cách Ba Mẹ cho): rãnh kem lõm, đang chọn = vàng kim chữ navy. `toi` = đặt trên nền camera navy. */
+function ChonCach({ ds: dsCach, cach, doi, toi }: { ds: Cach[]; cach: Cach; doi: (c: Cach) => void; toi?: boolean }) {
+  const ds = dsCach.map((c): [Cach, string] => [c, TEN_CACH[c]]);
   return (
     <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: 6, padding: 5, borderRadius: 26, backgroundColor: toi ? D.demThe : D.lom,
       boxShadow: toi ? undefined : BONG_D.lom }}>
@@ -175,6 +184,17 @@ function OChu({ nhan, gia, doi, dong = 4 }: { nhan: string; gia: string; doi: (t
       <TextInput value={gia} onChangeText={doi} multiline maxLength={400} accessibilityLabel={nhan} placeholder="Con gõ ở đây…" placeholderTextColor={D.chu3}
         style={{ minHeight: dong * 24, fontFamily: FD.dam, fontSize: 16, color: D.chu, textAlignVertical: "top", padding: 0 }} />
     </TheD>
+  );
+}
+
+/** #1152: Ba Mẹ cho «Bấm Xong» cùng các cách khác ⇒ con chọn «Xong» là nộp, không cần bằng chứng. */
+function BamXong({ ten, gui, dangChay, loi, diem, doi }: { ten: string; gui: () => void; dangChay: boolean; loi: string | null; diem?: number; doi: ReactNode }) {
+  return (
+    <ManD lui={true} tieu={ten} day={<><LoiD loi={loi} /><NutD chu="Xong · gửi Ba Mẹ" ic="tick" bam={gui} dangChay={dangChay} />{doi}</>}>
+      <ChuD kieu="den" co={17}>{ten}</ChuD>
+      <ChuD co={15} mau={D.chu2}>Làm xong rồi thì bấm «Xong» là được, không cần ảnh!</ChuD>
+      {diem ? <View style={{ alignSelf: "center" }}><SaoD chu={`+${diem} sao khi Ba Mẹ duyệt`} /></View> : null}
+    </ManD>
   );
 }
 
@@ -380,7 +400,7 @@ function Camera({ ten, can, phu, ma, gui, dangChay, loi, xoaLoi, doi }: { ten: s
           </Pressable>
         ) : <View style={{ width: 48 }} />}
       </View>
-      <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>{doi}</View>
+      {doi ? <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>{doi}</View> : null}
     </SafeAreaView>
   );
 }

@@ -111,7 +111,7 @@ export async function xuLyConSao(con: string, mayId: string | null, req: Request
   if (d === "vi-qua" && get && o.khay) return json(await pt.viQua(con));
   if (d === "nhiem-vu" && get && new URL(req.url).searchParams.get("tuCham") === "1") return json({ ds: await nv.nvCuaCon(con, new Date(), { kemTuCham: true }) });
   if (p[0] === "luot" && p[2] === "nop" && post && !o.khay)
-    return json(await nv.nop(con, p[1], { anh: b.anh as nv.AnhNop[], ghiChu: b.ghiChu, ghiAm: b.ghiAm as nv.AnhNop | undefined, batBuocGhiAm: b.ghiAmDuoc === true }));
+    return json(await nv.nop(con, p[1], { anh: b.anh as nv.AnhNop[], ghiChu: b.ghiChu, ghiAm: b.ghiAm as nv.AnhNop | undefined, batBuocGhiAm: b.ghiAmDuoc === true, cach: b.cach }));
   if (d === "cua-hang" && get && !o.khay) return json(await pt.cuaHang(con, { anVoucher: pt.NGUNG_VOUCHER }));
   if (p[0] === "doi" && p[1] && post && !o.khay) return json(await pt.doiQua(con, p[1], new Date(), { ngungVoucher: pt.NGUNG_VOUCHER }));
   return null;

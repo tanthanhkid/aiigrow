@@ -363,7 +363,9 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
       return json(await luatMangCon(fam, p[1], { mac: sp.get("mac"), ten: sp.get("ten"), nen: sp.get("nen") }));
     }
 
-    if (d === "nhiem-vu" && get) return json({ ds: await q(`select * from tasks where family_id = $1 order by created_at`, [fam]) });
+    // #1152: bang_chung_ds luôn là mảng đã chuẩn hoá (việc cũ = [bang_chung]; video ⇒ anh — #1159) để app Ba Mẹ không phải đoán
+    if (d === "nhiem-vu" && get) return json({ ds: (await q<{ bang_chung: string; bang_chung_ds: string[] | null }>(`select * from tasks where family_id = $1 order by created_at`, [fam]))
+      .map((x) => ({ ...x, bang_chung_ds: nv.dsBc(x) })) });
     if (d === "nhiem-vu" && post) return json({ id: await nv.taoNv(fam, b, bm.id) });
     if (d === "nhiem-vu/mau" && post) return json({ taoMoi: await nv.apDungMau(fam, b.nhom === "teen" ? "teen" : "nhi") });
     if (p[0] === "nhiem-vu" && p[1] && p.length === 2 && post) { await nv.suaNv(fam, p[1], b, undefined, bm.id); return json({ ok: true }); }

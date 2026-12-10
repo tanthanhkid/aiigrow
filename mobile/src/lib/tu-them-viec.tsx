@@ -1,6 +1,6 @@
 // «Thêm việc riêng» (#1150 — form chuẩn lib/form-viec-chuan, bàn 10/12 them-6pjz1stu / them-bwlkjyw5): Tên việc + gợi ý (#1167: theo mục đang chọn, từ kho
 // «Một ngày của con» GET nhiem-vu/kho; chọn gợi ý ⇒ điền tên, sao, hình như kho — lib/goi-y-viec) · Hình · Mục (không bắt buộc,
-// có «Khác» — tasks.bo = «khac:<tên>»; không chọn ⇒ bo null, nhóm «khac» = «Việc khác») · Sao thưởng (chip + «＋» 1–1000) · Con nộp bằng; thêm Lặp lại, Áp cho (nhà > 1 con).
+// có «Khác» — tasks.bo = «khac:<tên>»; không chọn ⇒ bo null, nhóm «khac» = «Việc khác») · Sao thưởng (chip + «＋» 1–1000) · Con nộp bằng (tick nhiều — #1152); thêm Lặp lại, Áp cho (nhà > 1 con).
 // «Lưu» = POST nhiem-vu {…, bo, nhom, giao_cho: id[]}. Dùng ở app/thiet-lap/mau.tsx (Lần đầu, bảng trượt) và app/giao-nv/tu-dat.tsx.
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { View } from "react-native";
@@ -11,7 +11,7 @@ import { tenHopLe } from "./form-viec";
 import { ChonO } from "./ui-viec";
 import { MucTieu } from "./ui-bm3";
 import { MUC_SAO_VIEC } from "./chon-sao";
-import { boCuaMuc, FormViecChuan, gonTenMuc, HINH_VIEC, SAO_VIEC_TOI_DA, type MucViec } from "./form-viec-chuan";
+import { boCuaMuc, doiTickNop, FormViecChuan, gonTenMuc, HINH_VIEC, SAO_VIEC_TOI_DA, type MucViec } from "./form-viec-chuan";
 import { goiYTheoMuc, mucForm, type ViecGoiY } from "./goi-y-viec.ts";
 
 const LAP: { gia: string; chu: string }[] = [{ gia: "hang_ngay", chu: "Mỗi ngày" }, { gia: "ngay_thuong", chu: "Thứ 2 – Thứ 6" }, { gia: "cuoi_tuan", chu: "Cuối tuần" }];
@@ -41,7 +41,7 @@ export function FormTuThem({ dsCon, con, xong, nhanNut = "Lưu việc", veDay }:
   const [sao, setSao] = useState(10);
   const st = useSaoTu(SAO_VIEC_TOI_DA);                  // «＋» tự nhập số sao (rỗng = dùng chip)
   const [tenMuc, setTenMuc] = useState("");
-  const [nop, setNop] = useState("anh");
+  const [nop, setNop] = useState<string[]>(["anh"]);         // #1152: các cách con được nộp (ít nhất một)
   const [lap, setLap] = useState("hang_ngay");
   const [apCho, setApCho] = useState<string[] | null>(null);
   const { lam, loi: loiLam, dangChay } = useLam();
@@ -69,7 +69,7 @@ export function FormTuThem({ dsCon, con, xong, nhanNut = "Lưu việc", veDay }:
     return lam(async () => {
       let ids: string[] = [];
       try {
-        ids = (await bm.goi<{ ids?: string[] }>("nhiem-vu", { ten: ten.trim(), hinh, diem: saoDung, ...boCuaMuc(muc, tenMuc), bang_chung: nop, lap_lai: lap, toi_da_ngay: 1, tu_duyet: false, giao_cho: giao,
+        ids = (await bm.goi<{ ids?: string[] }>("nhiem-vu", { ten: ten.trim(), hinh, diem: saoDung, ...boCuaMuc(muc, tenMuc), bang_chung: nop[0], bang_chung_ds: nop, lap_lai: lap, toi_da_ngay: 1, tu_duyet: false, giao_cho: giao,
           ...(chapNhanTrung ? { chap_nhan_trung: true } : {}) })).ids ?? [];
       } catch (e) {
         if (e instanceof LoiApi && e.ma === "trung_ten") { setTrung(e.message); return; }
@@ -91,7 +91,7 @@ export function FormTuThem({ dsCon, con, xong, nhanNut = "Lưu việc", veDay }:
     <View style={{ gap: 10 }}>
       <FormViecChuan ten={ten} doiTen={(t) => { setTen(t); setTrung(null); }} goiY={goiY.map((x) => ({ gia: x.ma, chu: x.ten }))} chonGoiY={chonGoiY} loiTen={ngan ? "Tên cần ít nhất 3 ký tự để con hiểu việc cần làm" : null}
         hinh={hinh} doiHinh={setHinh} muc={muc} doiMuc={setMuc} tenMuc={tenMuc} doiTenMuc={setTenMuc}
-        sao={sao} doiSao={setSao} dsSao={[...MUC_SAO_VIEC]} st={st} nop={[nop]} doiNop={setNop} />
+        sao={sao} doiSao={setSao} dsSao={[...MUC_SAO_VIEC]} st={st} nop={nop} doiNop={(x) => setNop((ds) => doiTickNop(ds, x))} />
 
       <Nhan chu="Lặp lại" />
       <ChonO ds={LAP} chon={lap} doi={setLap} />

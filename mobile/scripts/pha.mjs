@@ -2084,6 +2084,34 @@ await kichBan("#1161 Lần đầu · Chọn quà: quà nhà không còn «Đang 
   } finally { kb["GET qua"] = quaCu; }
 });
 
+await kichBan("#1152 «Con nộp bằng» tick nhiều cách (ít nhất một), không có «Video» (#1159) — Thêm việc gửi bang_chung_ds, Sửa việc đổi danh sách", async () => {
+  const nopChon = () => js(`[...document.querySelectorAll('[role="checkbox"]')].filter((e) => e.getBoundingClientRect().width > 0 && e.getAttribute("aria-checked") === "true").map((e) => e.getAttribute("aria-label")).join(",")`);
+  await di("/giao-nv/tu-dat?con=c2");
+  await doi("Con nộp bằng");
+  xet(await nopChon() === "Ảnh", "mặc định tick «Ảnh»");
+  xet(!(await coChon('[aria-label="Video"]', 300)), "không có ô «Video»");
+  await bamChon('[aria-label="Ghi âm"][role="checkbox"]');
+  xet(await nopChon() === "Ảnh,Ghi âm", "tick thêm «Ghi âm» ⇒ hai ô cùng tick");
+  await bamChon('[aria-label="Ảnh"][role="checkbox"]');
+  await bamChon('[aria-label="Ghi âm"][role="checkbox"]');
+  xet(await nopChon() === "Ghi âm", "bỏ tick tới ô cuối ⇒ vẫn giữ ít nhất một cách");
+  await bamChon('[aria-label="Ảnh"][role="checkbox"]');
+  await go("Tên việc", "Tập đàn 15 phút");
+  await sleep(300);
+  nhatKy.length = 0;
+  await bam("Thêm việc");
+  xet(await choGoi((x) => x.d === "nhiem-vu" && x.m === "POST" && x.body?.ten === "Tập đàn 15 phút" && x.body?.bang_chung === "anh"
+    && JSON.stringify(x.body?.bang_chung_ds) === JSON.stringify(["anh", "ghi_am"])), "gửi bang_chung_ds [anh, ghi_am] + bang_chung = cách đầu");
+  await di("/giao-nv/sua?id=t0");
+  await doi("Lưu việc «Dọn phòng»");
+  xet(await nopChon() === "Ảnh", "Sửa việc: điền sẵn cách nộp của việc");
+  await bamChon('[aria-label="Chữ"][role="checkbox"]');
+  nhatKy.length = 0;
+  await bam("Lưu việc «Dọn phòng»");
+  xet(await choGoi((x) => x.d === "nhiem-vu/t0/luu" && x.m === "POST" && JSON.stringify(x.body?.sua?.bang_chung_ds) === JSON.stringify(["anh", "van_ban"]) && x.body?.sua?.bang_chung === "anh"),
+    "Sửa việc: gửi danh sách cách nộp mới");
+});
+
 await kichBan("#1150 Form việc chuẩn (Thêm việc · Sửa việc): Mục không bắt buộc, chip «Khác» hiện ô tên mục; Sao «＋» nhập 1–1000, số sai báo tại ô và không lưu", async () => {
   const MUC4 = ["Học", "Vận động", "Giúp Ba Mẹ", "Khác"];
   const mucChon = () => js(`[...document.querySelectorAll('[role="radio"]')].filter((e) => e.getBoundingClientRect().width > 0 && ${JSON.stringify(MUC4)}.includes(e.getAttribute("aria-label")) && e.getAttribute("aria-checked") === "true").map((e) => e.getAttribute("aria-label")).join(",")`);

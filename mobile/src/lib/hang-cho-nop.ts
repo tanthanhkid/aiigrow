@@ -4,7 +4,7 @@
 //   gửi bằng token cũ của bé đó; token cũ bị máy chủ từ chối (401/403, bé đã ra khỏi máy) ⇒ GIỮ bài, chờ bé vào lại rồi gửi bằng phiên mới.
 // - Ghi bền lỗi (đầy bộ nhớ…) ⇒ bài vẫn nằm trong RAM, gửi được khi app còn mở; màn báo «đừng tắt app» thay vì «không mất».
 export type TepNop = { mime: string; base64: string };
-export type BaiNop = { anh: TepNop[]; ghiChu?: string; ghiAm?: TepNop };
+export type BaiNop = { anh: TepNop[]; ghiChu?: string; ghiAm?: TepNop; /** #1152: cách con chọn (anh | ghi_am | van_ban | xong) — máy chủ kiểm nằm trong các cách Ba Mẹ tick */ cach?: string };
 export type ViecCho = { id: string; luot: string; con: string | null; token: string | null; /** mốc nộp (ms) */ luc: number; bai: BaiNop };
 
 /** Nơi ghi bền. `doc` bỏ qua mục hỏng; `ghi` ném lỗi khi không ghi được. */

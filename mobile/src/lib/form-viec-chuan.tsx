@@ -3,7 +3,8 @@
 // · Sao thưởng (5/10/20/30 + nút «＋» tự nhập 1–1000, báo lỗi tại ô) · Con nộp bằng (lưới chip 2 cột).
 // Chỉ vẽ; trạng thái do màn giữ (Thêm: state thường — lib/tu-them-viec; Sửa: «null = chưa đổi» — app/giao-nv/sua). Các mục riêng từng màn
 // (Lặp lại, Nhắc con, Ba Mẹ xem rồi mới cộng sao, Áp cho) màn tự vẽ bên dưới.
-// «Con nộp bằng» nhận `chon: string[]` để sau này đổi sang chọn nhiều chỉ cần đổi `doi` ở màn (issue con của #1130).
+// #1152: «Con nộp bằng» tick NHIỀU cách (ô tick, ít nhất một — `doiTickNop`), gửi `bang_chung_ds` + `bang_chung` (= cách đầu, khay / máy chủ cũ đọc).
+// #1159: không có «Video» (máy chủ chưa nhận video) — việc cũ loại video hiện là «Ảnh» (`nopCuaViec`).
 import { useState, type ReactNode } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { BONG } from "./clay";
@@ -26,6 +27,19 @@ export const SAO_VIEC_TOI_DA = 1000;
 export const HINH_VIEC = HINH_NHANH;
 const HINH_SAN = 8;
 export const NOP_VIEC: { gia: string; chu: string }[] = [{ gia: "anh", chu: "Ảnh" }, { gia: "ghi_am", chu: "Ghi âm" }, { gia: "van_ban", chu: "Chữ" }, { gia: "xong", chu: "Bấm «Xong»" }];
+/** #1152: tick / bỏ tick một cách nộp — luôn giữ ít nhất một cách; thứ tự theo NOP_VIEC (không theo thứ tự bấm). */
+export function doiTickNop(ds: string[], gia: string): string[] {
+  if (ds.includes(gia)) return ds.length > 1 ? ds.filter((x) => x !== gia) : ds;
+  const thu = (x: string) => { const i = NOP_VIEC.findIndex((y) => y.gia === x); return i < 0 ? NOP_VIEC.length : i; };
+  return [...ds, gia].sort((a, b) => thu(a) - thu(b));
+}
+/** #1152 / #1159: các cách nộp của một việc để điền form — `bang_chung_ds` (máy chủ mới) hoặc `[bang_chung]` (việc cũ); bí danh viet ⇒ van_ban,
+ *  video ⇒ anh (chưa nhận video), AiiRob tự chấm hiện «Bấm «Xong»» như trước (không gửi lại nếu Ba Mẹ không đổi). */
+export function nopCuaViec(v: { bang_chung: string; bang_chung_ds?: string[] | null }): string[] {
+  const goc = v.bang_chung_ds?.length ? v.bang_chung_ds : [v.bang_chung];
+  const ds = [...new Set(goc.map((x) => (x === "viet" ? "van_ban" : x === "video" ? "anh" : x === "tu_dong" || x === "tu_cham" ? "xong" : x)))];
+  return ds.length ? ds : ["anh"];
+}
 
 export function FormViecChuan(p: {
   ten: string; doiTen: (t: string) => void; loiTen?: string | null;
@@ -61,11 +75,11 @@ export function FormViecChuan(p: {
       <SaoCong muc={p.dsSao} gia={p.sao} doi={p.doiSao} st={p.st} />
 
       <MucTieu chu="Con nộp bằng" />
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }} accessibilityRole="radiogroup">
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {(p.dsNop ?? NOP_VIEC).map((x) => {
           const on = p.nop.includes(x.gia);
           return (
-            <O key={x.gia} on={on} nhan={x.chu} bam={() => p.doiNop(x.gia)} style={{ flexBasis: "45%", flexGrow: 1, minHeight: 46, justifyContent: "flex-start", paddingHorizontal: 12, gap: 8 }}>
+            <O key={x.gia} on={on} nhan={x.chu} vai="checkbox" bam={() => p.doiNop(x.gia)} style={{ flexBasis: "45%", flexGrow: 1, minHeight: 46, justifyContent: "flex-start", paddingHorizontal: 12, gap: 8 }}>
               <View style={{ width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center", backgroundColor: on ? M.diem : M.xamSoft, boxShadow: on ? undefined : BONG.lom }}>
                 {on ? <IconNet ten="tick" co={13} mau={M.chinh} /> : null}
               </View>
@@ -78,10 +92,10 @@ export function FormViecChuan(p: {
   );
 }
 
-/** Ô chọn một (viên 44): đang chọn = navy chữ vàng, viền vàng mảnh (bàn 10/12); chưa chọn = viên nổi nhẹ. */
-function O({ on, nhan, bam, style, children }: { on: boolean; nhan: string; bam: () => void; style?: object; children: ReactNode }) {
+/** Ô chọn (viên 44): đang chọn = navy chữ vàng, viền vàng mảnh (bàn 10/12); chưa chọn = viên nổi nhẹ. `vai` checkbox = ô tick nhiều (#1152). */
+function O({ on, nhan, bam, style, children, vai = "radio" }: { on: boolean; nhan: string; bam: () => void; style?: object; children: ReactNode; vai?: "radio" | "checkbox" }) {
   return (
-    <Pressable onPress={bam} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={nhan}
+    <Pressable onPress={bam} accessibilityRole={vai} accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={nhan}
       style={[{ minHeight: 44, borderRadius: 22, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },
         on ? { backgroundColor: M.chinh, boxShadow: BONG.ngoc, borderWidth: 2, borderColor: M.dauSach } : { backgroundColor: M.xamSoft, boxShadow: BONG.nho }, style]}>
       {children}
