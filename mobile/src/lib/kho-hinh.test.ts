@@ -54,7 +54,8 @@ test("mã cũ vẫn ra như trước; mã kho ra icon + màu nhóm; lạ ⇒ kh�
   assert.equal(icHinhViec({ hinh: "ve_tranh" }), "ve_tranh");
   assert.equal(icHinhViec({ hinh: "" }), null);
   assert.equal(icHinhViec({ hinh: "ban_chai" }), null, "bên Con: mã cũ giữ icon theo nhóm như trước");
-  assert.equal(icHinhViec({ hinh: "sach" }), null, "«sach» là mã danh mục Học cũ ⇒ bên Con giữ icon nhóm");
+  assert.equal(icHinhViec({ hinh: "sach" }), "sach", "«sach» (ô nhanh đầu / mặc định form) ⇒ Con thấy quyển sách Ba Mẹ chọn");
+  assert.equal(icHinhViec({ hinh: "nau_an" }), "noi", "bí danh bên Con");
   assert.equal(icHinhViec({ hinh: "dan_piano", bang_chung: "tu_dong" }), null, "việc tự chấm giữ icon theo nhóm");
 });
 

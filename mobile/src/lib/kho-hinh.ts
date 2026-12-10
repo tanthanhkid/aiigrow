@@ -100,11 +100,12 @@ export const hinhMa = (ma: string | null | undefined): [TenIcon, MauBt] | undefi
 };
 /** 8 ô hình nhanh ở form «Ba Mẹ tự thêm» và Sửa việc (Bàn them-bwlkjyw5 v21); đủ kho ở «Xem tất cả». */
 export const HINH_NHANH = ["sach", "tuoi_cay", "dan_piano", "chay_bo", "rua_chen", "ve_tranh", "danh_rang", "bong_da"];
-/** Icon hình việc bên Con: CHỈ mã của kho 55 hình (mã cũ của bộ nhiệm vụ giữ icon theo nhóm như trước — kể cả «sach», mã danh mục Học của máy chủ);
- *  việc tự chấm (tu_dong) giữ icon theo nhóm.
+/** Icon hình việc bên Con: CHỈ mã của kho 55 hình (mã cũ của bộ nhiệm vụ giữ icon theo nhóm như trước); việc tự chấm (tu_dong) giữ icon theo nhóm.
+ *  «sach» vừa là mã cũ vừa là mã kho (ô nhanh đầu + mặc định của form, kho việc #1165) ⇒ tính là mã kho: Con thấy quyển sách như Ba Mẹ chọn
+ *  (việc danh mục Học cũ đổi «mũ» → «sách», khớp hình Ba Mẹ thấy ở hinhNv).
  *  null ⇒ dùng icon theo nhóm (NHOM_NV). */
 export const icHinhViec = (x: { hinh?: string | null; bang_chung?: string }): TenIcon | null =>
-  (x.bang_chung === "tu_dong" || HINH_CU[x.hinh ?? ""] ? null : hinhTrongKho(x.hinh)?.ic ?? null);
+  (x.bang_chung === "tu_dong" || (HINH_CU[x.hinh ?? ""] && !THEO_MA.has(x.hinh ?? "")) ? null : hinhTrongKho(x.hinh)?.ic ?? null);
 
 
 export const boDauHinh = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/\s+/g, " ").trim();
