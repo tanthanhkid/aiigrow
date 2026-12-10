@@ -317,7 +317,9 @@ public sealed class PipeServer : BackgroundService
                 // #422: chỉ đọc (mục + tên app đã cài, không đường dẫn / icon) — lưới «App trên máy»; chưa quét xong ⇒ mảng rỗng
                 if (!duocXin) return new PipeResponse { Ok = false, Error = "Chỉ tài khoản của con được xem danh sách này" };
                 var ds = _rt.AppMay;   // đọc một lần: Data và Status cùng một lần quét
-                return new PipeResponse { Ok = true, Data = JsonSerializer.Serialize(ds ?? Array.Empty<AppTrenMay>(), Json.Options), Status = ds == null ? "chua_quet" : "ok" };
+                // #1154: đánh dấu app Ba Mẹ đã cho phép (theo luật hiện tại — thu hồi thì lần hỏi sau hết dấu) ⇒ lưới ẩn; vẫn trả để khay tra tên app
+                var danhDau = XinThemChonView.DanhDauDaDuyet(ds, _rt.MucDaDuyetChoBe(), _rt.MucChinh);
+                return new PipeResponse { Ok = true, Data = JsonSerializer.Serialize(danhDau, Json.Options), Status = ds == null ? "chua_quet" : "ok" };
             }
 
             case PipeCmd.KiemCapNhat:

@@ -41,6 +41,16 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
     private bool _dangChon;
     private Button? _gui;
     private readonly TextBox _diaChi = new() { Font = UI.F(12f), MaxLength = XinMoView.MucToiDa, ForeColor = UI.Ink, PlaceholderText = "scratch.mit.edu" };
+    /// <summary>#1124: ô «Tìm app trên máy» phía trên lưới — lọc lưới theo tên khi gõ (chờ một nhịp ngắn, máy có hàng trăm app).</summary>
+    private readonly TextBox _timApp = new() { Font = UI.F(12f), MaxLength = 60, ForeColor = UI.Ink, PlaceholderText = XinThemChonView.GoiYTimApp };
+    private readonly System.Windows.Forms.Timer _timTre = new() { Interval = 200 };
+    /// <summary>Chuỗi tìm của lưới đang giữ trong <see cref="_khungLuoi"/>.</summary>
+    private string _timDaVe = "";
+    /// <summary>Control đang đứng chỗ lưới trong Flow (lưới thật hoặc nhãn «Đang đọc / Không thấy …») — ô tìm đổi thì thay đúng chỗ này.</summary>
+    private Control? _choLuoi;
+    /// <summary>#1124: đang hỏi máy chủ kết quả lời xin (poll) — tách khỏi <see cref="_busy"/> (đang gửi): trước đây poll đặt _busy ⇒ gõ địa chỉ đúng lúc poll
+    /// thì nút «Xin Ba Mẹ mở trang này» tắt và không bật lại tới khi đổi thẻ.</summary>
+    private bool _dangHoi;
     /// <summary>Danh sách app lần đọc gần nhất (dùng lại khi mở hộp lần sau, trong lúc hỏi dịch vụ). null = chưa đọc được lần nào.</summary>
     private static List<AppTrenMay>? _dsApp;
     private bool _daTaiApp;
@@ -106,6 +116,8 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         if (!string.IsNullOrWhiteSpace(muc)) { if (web) _diaChi.Text = muc.Trim(); else _appDienSan = muc.Trim(); }
         _diaChi.TextChanged += (_, _) => { if (!DoiSangTep()) CapNhatNut(); };
         _diaChi.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter && _gui is { Enabled: true } g) { e.SuppressKeyPress = true; await GuiAsync(g); } };
+        _timApp.TextChanged += (_, _) => { _timTre.Stop(); _timTre.Start(); };
+        _timTre.Tick += (_, _) => { _timTre.Stop(); LocLuoi(); };
         _poll.Tick += async (_, _) => await PollAsync();
         FormClosed += (_, _) => DonDep();
         Shown += async (_, _) => await TaiAppAsync();
@@ -137,9 +149,11 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         if (_idLuu != null) DangTheoDoi.Remove(_idLuu);   // đóng hộp khi còn chờ: tệp giữ, khay tự hỏi tiếp (#727)
         _poll.Dispose();
         _taiLai.Dispose();
+        _timTre.Dispose();
         BoLuoi();
         if (_note.Parent == null) _note.Dispose();
         if (_diaChi.Parent == null) _diaChi.Dispose();
+        if (_timApp.Parent == null) _timApp.Dispose();
     }
 
     private void Xoa()
@@ -147,7 +161,9 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         NhaPhim();   // #1016
         _note.Parent?.Controls.Remove(_note);
         _diaChi.Parent?.Controls.Remove(_diaChi);
+        _timApp.Parent?.Controls.Remove(_timApp);
         _khungLuoi?.Parent?.Controls.Remove(_khungLuoi);
+        _choLuoi = null;
         _gui = null;
         _dangChon = false;
         _manNhap = false;
@@ -357,13 +373,19 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
             Flow.Controls.Add(ONhapClay.Boc(_diaChi, W));
             var goiY = UI.Text(XinThemChonView.GoiYWeb, 9.75f, false, UI.Muted, W); goiY.Margin = new Padding(0, UI.Px(2), 0, UI.Px(8));
             Flow.Controls.Add(goiY);
-            Flow.Controls.Add(Nhan(XinThemChonView.LoiNhanChoBaMe));
         }
         else
         {
+            // #1124: ô «Tìm app trên máy» trên lưới; lời nhắn có nhãn riêng bên dưới như thẻ «Trang web»
+            Flow.Controls.Add(Nhan(XinThemChonView.TimApp));
+            var tim = ONhapClay.Boc(_timApp, W);
+            tim.Margin = new Padding(0, 0, 0, UI.Px(8));
+            Flow.Controls.Add(tim);
             Flow.Controls.Add(Nhan(XinThemChonView.AppDaCai));
-            Flow.Controls.Add(VeLuoi());
+            _choLuoi = VeLuoi();
+            Flow.Controls.Add(_choLuoi);
         }
+        Flow.Controls.Add(Nhan(XinThemChonView.LoiNhanChoBaMe));
         Flow.Controls.Add(ONhapClay.Boc(_note, W));
         var nhan = UI.Text(XinThemView.BaMeChonNhom, 10.5f, true, Clay.Chu2, W); nhan.Margin = new Padding(0, UI.Px(4), 0, UI.Px(6));
         Flow.Controls.Add(nhan);
@@ -468,22 +490,41 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
     /// <summary>Lưới app đã cài (3 cột, cuộn khi quá 3 hàng); chọn một app ⇒ nút «Xin Ba Mẹ thêm &lt;Tên&gt;». Dựng một lần, giữ lại qua các lần vẽ lại.</summary>
     private Control VeLuoi()
     {
-        if (_khungLuoi is { IsDisposed: false } cu) return cu;
-        var ds = _dsApp;   // «Xin lại» chỉ chọn sẵn khi khớp một app trong lần quét (tên hiển thị không phải định danh — không tự tạo ô)
-        if (ds == null || ds.Count == 0)
+        var tim = _timApp.Text.Trim();
+        if (_khungLuoi is { IsDisposed: false } cu)
         {
-            var l = UI.Text(ds == null || !_daTaiApp ? XinThemChonView.DangDocApp : XinThemChonView.ChuaCoApp, 10.5f, false, UI.Muted, W);
+            if (string.Equals(tim, _timDaVe, StringComparison.Ordinal)) return cu;
+            cu.Parent?.Controls.Remove(cu);   // chuỗi tìm đã đổi ⇒ dựng lại (không qua BoLuoi: không đụng phím của ô tìm đang gõ)
+            cu.Dispose();
+            _khungLuoi = null;
+        }
+        var ds0 = _dsApp;   // «Xin lại» chỉ chọn sẵn khi khớp một app trong lần quét (tên hiển thị không phải định danh — không tự tạo ô)
+        if (ds0 == null || ds0.Count == 0)
+        {
+            var l = UI.Text(ds0 == null || !_daTaiApp ? XinThemChonView.DangDocApp : XinThemChonView.ChuaCoApp, 10.5f, false, UI.Muted, W);
             l.Margin = new Padding(0, 0, 0, UI.Px(10));
             return l;   // không giữ: lần tải sau vẽ lưới thật
         }
-        if (_appChon != null && !ds.Any(a => string.Equals(a.Muc, _appChon.Muc, StringComparison.OrdinalIgnoreCase))) _appChon = null;
+        // #1154: app Ba Mẹ đã cho phép (dịch vụ đánh dấu theo luật hiện tại) không còn trong lưới xin thêm
+        var choXin = XinThemChonView.ChoXin(ds0);
+        if (choXin.Count == 0)
+        {
+            _appChon = null;
+            var l = UI.Text(XinThemChonView.DaDuyetHet, 10.5f, false, UI.Muted, W);
+            l.Margin = new Padding(0, 0, 0, UI.Px(10));
+            return l;
+        }
+        if (_appChon != null && !choXin.Any(a => string.Equals(a.Muc, _appChon.Muc, StringComparison.OrdinalIgnoreCase))) _appChon = null;
         if (_appChon == null && _appDienSan is { } dien2)
-            _appChon = ds.FirstOrDefault(a => string.Equals(a.Muc, dien2, StringComparison.OrdinalIgnoreCase) || string.Equals(a.Ten, dien2, StringComparison.OrdinalIgnoreCase));
+            _appChon = choXin.FirstOrDefault(a => string.Equals(a.Muc, dien2, StringComparison.OrdinalIgnoreCase) || string.Equals(a.Ten, dien2, StringComparison.OrdinalIgnoreCase));
+        // #1124: lọc theo ô tìm — app đang chọn bị lọc khỏi lưới vẫn giữ (nút gửi vẫn ghi tên app đó)
+        var ds = tim.Length == 0 ? choXin : XinThemChonView.ChoXin(ds0, tim);
         const int soCot = 3;
         var gap = UI.Px(8);
         var cao = Clay.Si(44) + VeNut.LeBong.Vertical;
         var soHang = (ds.Count + soCot - 1) / soCot;
-        var cuonDoc = soHang > 3;
+        // khung cao theo danh sách ĐỦ (không theo kết quả lọc) ⇒ hộp không co giãn theo từng chữ gõ
+        var cuonDoc = (choXin.Count + soCot - 1) / soCot > 3;
         var rongLuoi = cuonDoc ? W - SystemInformation.VerticalScrollBarWidth : W;
         var rongO = (rongLuoi - gap * (soCot - 1)) / soCot;
         var luoi = new FlowLayoutPanel
@@ -519,12 +560,20 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         // cao tối đa ~3,5 hàng (hàng thứ tư lộ một nửa ⇒ Con biết còn cuộn được); chỉ cuộn dọc
         var khung = new Panel
         {
-            Width = W, Height = cuonDoc ? 3 * (cao + gap) + cao / 2 : luoi.Height, BackColor = UI.Paper,
+            Width = W, Height = cuonDoc ? 3 * (cao + gap) + cao / 2 : ((choXin.Count + soCot - 1) / soCot) * (cao + gap), BackColor = UI.Paper,
             Margin = new Padding(0, 0, 0, UI.Px(4)),
         };
         khung.AutoScroll = cuonDoc;   // lưới rộng đúng phần trong (trừ thanh cuộn dọc) ⇒ không có thanh cuộn ngang
-        khung.Controls.Add(luoi);
+        if (ds.Count == 0)
+        {
+            var kt = UI.Text(XinThemChonView.KhongThayApp(tim), 10.5f, false, UI.Muted, W);
+            kt.Margin = Padding.Empty;
+            khung.Controls.Add(kt);
+        }
+        else khung.Controls.Add(luoi);
+        if (ds.Count == 0) luoi.Dispose();
         _khungLuoi = khung;
+        _timDaVe = tim;
         return khung;
     }
 
@@ -536,6 +585,23 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         _khungLuoi.Parent?.Controls.Remove(_khungLuoi);
         _khungLuoi.Dispose();
         _khungLuoi = null;
+    }
+
+    /// <summary>#1124: ô tìm đổi ⇒ thay lưới tại chỗ (không vẽ lại cả hộp — ô tìm giữ phím, con trỏ gõ không nhảy).</summary>
+    private void LocLuoi()
+    {
+        if (IsDisposed || !_dangChon || _theWeb || _theTep) return;
+        if (_choLuoi is not { IsDisposed: false } dang || !ReferenceEquals(dang.Parent, Flow)) return;
+        if (ReferenceEquals(dang, _khungLuoi) && string.Equals(_timApp.Text.Trim(), _timDaVe, StringComparison.Ordinal)) return;
+        var i = Flow.Controls.GetChildIndex(dang);
+        Flow.SuspendLayout();
+        var moi = VeLuoi();   // lưới cũ (nếu là dang) được gỡ + huỷ trong VeLuoi
+        if (!dang.IsDisposed && !ReferenceEquals(dang, moi)) { Flow.Controls.Remove(dang); dang.Dispose(); }
+        Flow.Controls.Add(moi);
+        Flow.Controls.SetChildIndex(moi, i);
+        _choLuoi = moi;
+        Flow.ResumeLayout(true);
+        CapNhatNut();
     }
 
     /// <summary>Hộp đang mở mà Con bấm «Xin thêm app / web» / «Xin lại» lần nữa: về hộp chọn, chuyển thẻ + điền sẵn (đang gửi thì thôi).</summary>
@@ -622,7 +688,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         _daTaiApp = !hoiTiep;
         if (hoiTiep) _taiLai.Start();
         if (_busy) { if (!_taiLai.Enabled) _taiLai.Start(); return; }   // đang gửi ⇒ không bỏ lưới đang hiện, hỏi lại sau
-        var doi = cu == null || cu.Count != _dsApp.Count || !cu.Select(a => a.Muc + "\u001f" + a.Ten).SequenceEqual(_dsApp.Select(a => a.Muc + "\u001f" + a.Ten));
+        var doi = cu == null || cu.Count != _dsApp.Count || !cu.Select(a => a.Muc + "\u001f" + a.Ten + (a.DaDuyet ? "\u001f1" : "")).SequenceEqual(_dsApp.Select(a => a.Muc + "\u001f" + a.Ten + (a.DaDuyet ? "\u001f1" : "")));   // #1154: dấu đã duyệt đổi ⇒ dựng lại
         if (!doi && (daTaiCu == _daTaiApp || _dsApp.Count > 0)) return;   // nhãn «Đang đọc / Chưa đọc được» chỉ hiện khi danh sách rỗng
         BoLuoi();
         if (!_dangChon || _theWeb) return;
@@ -667,11 +733,12 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
 
     private async Task PollAsync()
     {
-        if (_id == null || _busy) return;
-        _busy = true;
-        var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.Status, Id = _id });
-        _busy = false;
+        if (_id is not { } id || _busy || _dangHoi) return;
+        _dangHoi = true;
+        var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.Status, Id = id });
+        _dangHoi = false;
         if (IsDisposed) return;
+        if (_busy || _id != id) return;   // #1124: Con gửi lời xin khác trong lúc hỏi ⇒ kết quả này đã cũ
         if (_pollLoi.Ghi(r))
         {
             // #686: máy chủ báo lời xin không còn vài lần liền (mất mạng không tính) ⇒ thôi chờ, mở lại nút gửi (máy chủ gộp lời xin trùng đang chờ);
