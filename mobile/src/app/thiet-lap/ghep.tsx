@@ -18,6 +18,7 @@ import { DauMan, DongTrangThai, HangChiaSe, KhoiTrangThaiGhep, LienKet, linkNgan
 import { saoChep } from "@/lib/luu-tep";
 import { MaQr } from "@/lib/qr";
 import { ThanhBuoc5 } from "@/lib/ui-s3";
+import { veLuiChuoi } from "@/lib/thiet-lap";
 import { BangTruot, BaoLoi, Chu, F, IconNet, LopMen, M, Man, Nut, useHoanTac, useLam, useTai, type TenIcon } from "@/lib/ui";
 import { bm, type GiaDinh } from "@/lib/api";
 import { laMayTinhWeb } from "@/lib/api-tre";
@@ -108,7 +109,7 @@ export default function GhepMay() {
     return () => clearInterval(t);
   }, [kq, con, nguon, sau]));
   const deSau = () => (nguon === "lan-dau" ? diTiepSauGhep(sau, con ?? "") : router.canGoBack() ? router.back() : router.replace("/may"));
-  const lui = () => (router.canGoBack() ? router.back() : router.replace(nguon === "them" ? "/may" : sau === "app" ? "/thiet-lap/app" : "/thiet-lap/ten-con"));
+  const lui = () => (router.canGoBack() ? router.back() : router.replace((nguon === "them" ? "/may" : sau === "app" ? "/thiet-lap/app" : veLuiChuoi()) as never));
   const hetHan = !!kq && hetLuc != null && hetLuc <= bay;
   const linkConHan = !!kq && Date.parse(kq.hetGoi) - Date.parse(kq.het) > 0;        // link cài 48 giờ còn sau khi mã 6 số hết (so hai mốc của máy chủ)
   const chuaThay = !!kq && !hetHan && bay - moc >= CHO_PHUT * 60_000;

@@ -30,12 +30,8 @@ export default function BuocTiep() {
   ];
   // vào chuỗi Lần đầu cho bé này: bắt đầu sạch (không mang lựa chọn của bé khác), sao khởi đầu 0 như form Thêm con; «Xong rồi» đưa về Cả nhà
   const vao = (den: string) => {
-    if (layTl().conId !== id) {
-      // bé nằm trong daLuu ⇒ «Quay lại» rơi về màn hồ sơ (thiet-lap/ten-con) thì mở đúng bé này ở chế độ sửa, không ra form trống tạo bé thứ hai
-      const mau = Number(/^mau-(\d+)/.exec(d.avatar ?? "")?.[1] ?? 0);
-      xoaTl();
-      datTl({ conId: id, tenCon: d.ten, namSinh: d.namSinh, mau, daLuu: [{ id, ten: d.ten, mau, namSinh: d.namSinh, avatar: d.avatar }], saoKhoiDau: 0, veCaNha: true });
-    }
+    // «Quay lại» ở Đã ghép / Việc (vốn về màn hồ sơ Lần đầu) ⇒ về đây khi veCaNha (lib/thiet-lap › veLuiChuoi), không ra form trống tạo bé thứ hai
+    if (layTl().conId !== id) { xoaTl(); datTl({ conId: id, tenCon: d.ten, namSinh: d.namSinh, daLuu: [], saoKhoiDau: 0, veCaNha: true }); }
     router.push(den as never);
   };
   const deSau = () => { if (layTl().conId === id) xoaTl(); router.replace("/cai-dat"); };

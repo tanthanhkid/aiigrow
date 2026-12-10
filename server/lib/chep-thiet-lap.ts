@@ -6,7 +6,7 @@
 //     nếu Con đích chưa được tặng — như tangSaoKhoiDau);
 //   · việc mỗi ngày: việc giao riêng cho Con nguồn (đang bật, chưa hết hạn) chép thành việc mới giao cho Con đích. Việc riêng cũ của Con đích:
 //     chưa có bài nộp ⇒ xoá; đã có bài nộp ⇒ tắt (giữ lịch sử). Việc chung cả nhà (giao_cho null) không đụng.
-//   · quà (#1129): quà nhà áp riêng cho Con nguồn (rewards.ap_cho) áp thêm cho Con đích — trừ voucher / quà có mệnh giá, tồn kho.
+//   · quà (#1129): quà nhà đang bật áp riêng cho Con nguồn (rewards.ap_cho) chép thành món riêng của Con đích — trừ voucher / quà có mệnh giá, tồn kho.
 // #965: `giuSaoGio: true` (app cũ, từ «Thêm con» — Ba Mẹ vừa chọn sao ban đầu + giờ chơi ở form; #1129 app mới không gửi nữa — chép hết) ⇒ GIỮ giới hạn chơi (gh_*) của Con đích, không tặng sao khởi đầu theo Con nguồn.
 // Sau đó Ba Mẹ vẫn sửa riêng từng Con như bình thường (không còn nối gì giữa hai Con).
 import { newId, one, q, tx } from "./db.ts";
@@ -87,12 +87,17 @@ export async function chepThietLap(fam: string, den: string, b: { tu?: unknown; 
                $3, k.han, true, k.hinh, k.lap_lai, k.gio_nhac, k.bo, clock_timestamp() + x.n * interval '1 millisecond'
              from unnest($1::text[], $2::text[]) with ordinality as x(cu, moi, n) join tasks k on k.id = x.cu`,
       [viec.map((v) => v.cu), viec.map((v) => v.moi), den]);
-    // #1129 quà (Nghi 10/12 «chép TẤT CẢ»): quà chỉ áp cho một số Con (ap_cho) có Con nguồn ⇒ áp thêm cho Con đích (cùng món, không nhân bản).
-    // Quà mọi Con (ap_cho null) đã có sẵn; quà riêng cũ của Con đích giữ nguyên. Chỉ quà nhà (không voucher, không mệnh giá, không giới hạn số lượng):
-    // voucher / quà có tồn kho Ba Mẹ mua cho riêng Con nguồn — áp thêm thì Con đích đổi mất phần của Con nguồn.
-    await t(`update rewards set ap_cho = ap_cho || to_jsonb($3::text)
-             where family_id = $1 and ap_cho is not null and ap_cho ? $2 and not (ap_cho ? $3)
-               and loai <> 'voucher' and menh_gia is null and ton_kho is null`, [fam, tu, den]);
+    // #1129 quà (Nghi 10/12 «chép TẤT CẢ»): quà nhà ĐANG BẬT chỉ áp cho Con nguồn (ap_cho chứa nguồn) ⇒ CHÉP thành món mới ap_cho = [Con đích]
+    // (món riêng: sửa / xoá quà ở bé này không đụng quà bé kia). Quà mọi Con (ap_cho null) đã có sẵn; Con đích đã có món cùng tên thì bỏ qua (chép lại không nhân bản).
+    // Không chép voucher / quà có mệnh giá / giới hạn số lượng — Ba Mẹ mua cho riêng Con nguồn.
+    const quaNguon = await t<{ id: string }>(`select id from rewards r where family_id = $1 and bat and ap_cho is not null and ap_cho ? $2
+        and loai <> 'voucher' and menh_gia is null and ton_kho is null
+        and not exists (select 1 from rewards d where d.family_id = $1 and d.bat and d.ten = r.ten and (d.ap_cho is null or d.ap_cho ? $3))
+        order by created_at, id`, [fam, tu, den]);
+    for (const x of quaNguon)
+      await t(`insert into rewards(id, family_id, ten, loai, diem, phut, toi_da_thang, chi_cuoi_tuan, can_xac_nhan, bat, mo_ta, hinh, ap_cho, mau)
+               select $2, family_id, ten, loai, diem, phut, toi_da_thang, chi_cuoi_tuan, can_xac_nhan, true, mo_ta, hinh, to_jsonb(array[$3::text]), mau
+               from rewards where id = $1`, [x.id, newId(), den]);
     // sao khởi đầu: Con đích chưa được tặng ⇒ tặng bằng số Con nguồn đã được tặng (một lần, như tangSaoKhoiDau)
     const sao = (await t<{ s: number }>(`select coalesce(sum(delta), 0)::int as s from points where child_id = $1 and loai = 'khoi_dau'`, [tu]))[0].s;
     let daTang = 0;

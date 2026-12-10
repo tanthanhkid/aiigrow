@@ -9,7 +9,7 @@ import { bm, type GiaDinh } from "@/lib/api";
 import { DauMan, LienKet } from "@/lib/lan-dau";
 import { BongGrow, DauNhom, DongChon, TabMuc, TheDs, type MauMuc } from "@/lib/lan-dau-ds";
 import { ThanhBuoc5 } from "@/lib/ui-s3";
-import { datTl, layTl } from "@/lib/thiet-lap";
+import { datTl, layTl, veLuiChuoi } from "@/lib/thiet-lap";
 import { BONG } from "@/lib/clay";
 import { BangTruot, BaoLoi, ChoTai, Chu, IconNet, M, Man, Nut, useHoanTac, useLam, useTai, type TenIcon } from "@/lib/ui";
 import { FormTuThem } from "@/lib/tu-them-viec";
@@ -53,7 +53,7 @@ export default function ObMau() {
     <TheDs>{vs.map((v, i) => <DongChon key={v.ma} dau={!i} e={v.e} mau={mau} ten={v.ten} sao={v.sao} lon={v.lon} chon={chon.has(v.ma)} bam={() => doi([v.ma], !chon.has(v.ma))} />)}</TheDs>
   );
   return (
-    <Man noi={noi} dau={<DauMan ve="/thiet-lap/ten-con" phai={<ThanhBuoc5 dang={2} />} />}
+    <Man noi={noi} dau={<DauMan ve={veLuiChuoi()} phai={<ThanhBuoc5 dang={2} />} />}
       day={<><BaoLoi loi={loi} />
         <Nut chu={chon.size ? `Xong ${chon.size} việc, sang phần quà` : "Xong, sang phần quà"} rong dangChay={dangChay} bam={xong} />
         <LienKet chu="+ Ba Mẹ tự thêm" bam={() => setThem(true)} /></>}>

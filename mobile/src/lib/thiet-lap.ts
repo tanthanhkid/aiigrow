@@ -27,6 +27,8 @@ export const datTl = (x: TL) => {
   try { kho()?.setItem(KHOA, JSON.stringify(tl)); } catch { /* chế độ riêng tư: chỉ giữ trong bộ nhớ */ }
 };
 export const layTl = () => tl;
+/** #1129: đích «Quay lại» về đầu chuỗi — Lần đầu ⇒ màn hồ sơ (ten-con); chuỗi «Thêm con › Thiết lập riêng» ⇒ danh sách 6 bước của bé. */
+export const veLuiChuoi = () => (tl.veCaNha && tl.conId ? `/ho-so/${tl.conId}/tiep` : "/thiet-lap/ten-con");
 /** Đổi phiên Ba Mẹ (đăng nhập/đăng xuất/hết phiên) ⇒ bỏ trạng thái cũ: không nhắm vào Con của gia đình khác. */
 export const xoaTl = () => { tl = {}; try { kho()?.removeItem(KHOA); } catch { /* bỏ qua */ } };
 

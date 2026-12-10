@@ -3028,9 +3028,8 @@ await kichBan("#1129 «Đã tạo hồ sơ · bước tiếp»: 6 bước như �
   xet(await doi("Người lớn trông con"), "«Để sau» ⇒ về Cả nhà");
   await di("/ho-so/c4/tiep");
   await doi("Còn 6 bước nữa nhé");
-  nhatKy.length = 0;
   await bam("Bắt đầu: Ghép máy cho Khang");
-  xet(await choGoi((x) => x.d === "ma-ghep" && x.m === "POST"), "Bắt đầu ⇒ màn Ghép máy lấy mã cho bé");
+  xet(await doi("Máy này cho Khang"), "Bắt đầu ⇒ màn Ghép máy lấy mã cho bé");
   xet((await js("location.pathname")) === "/thiet-lap/ghep", "đường /thiet-lap/ghep");
 });
 

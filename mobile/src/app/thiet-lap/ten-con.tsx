@@ -22,7 +22,8 @@ type KqThietLap = { conId: string; ten: string };
 export default function ObCon() {
   const tl0 = layTl();
   // Mở lại màn (Quay lại từ bước sau) ⇒ điền lại Con đang thiết lập; vào từ «Thêm Con» ở Trang chủ ⇒ form trống (daLuu rỗng, không có conId)
-  const sua = !!tl0.conId && !!tl0.daLuu?.some((c) => c.id === tl0.conId);
+  // #1129: trạng thái còn sót của chuỗi «Thêm con › Thiết lập riêng» (veCaNha) không mở form ở chế độ sửa bé đó
+  const sua = !tl0.veCaNha && !!tl0.conId && !!tl0.daLuu?.some((c) => c.id === tl0.conId);
   const [ten, setTen] = useState(sua ? tl0.tenCon ?? "" : "");
   const [nam, setNam] = useState(sua && tl0.namSinh ? String(tl0.namSinh) : "");
   const [mau, setMau] = useState(sua ? tl0.mau ?? 0 : (tl0.daLuu?.length ?? 0) % MAU_HO_SO.length);
