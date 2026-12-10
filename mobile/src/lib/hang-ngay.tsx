@@ -100,6 +100,10 @@ export const hinhNv = (x: { hinh?: string | null; nhom?: string; bang_chung?: st
   (x.bang_chung === "tu_dong" ? ["game", "tim"] : HINH[x.hinh ?? ""] ?? NHOM_HINH[x.nhom ?? ""] ?? ["sao", "vang"]);
 /** Biểu tượng loại máy. */
 export const IC_MAY: Record<MayCon["nen"], TenIcon> = { windows: "laptop", mac: "laptop", ios: "tablet", android: "dt" };
+/** #1138: máy iOS tên có «iPhone» (app Con ghép từ iPhone đặt «iPhone của <bé>») ⇒ điện thoại; iOS khác giữ máy tính bảng như cũ. */
+export const laIphone = (nen: string, ten?: string | null) => nen === "ios" && /iphone/i.test(ten ?? "");
+/** Biểu tượng loại máy theo nền + tên (tách iPhone khỏi iPad). */
+export const icMay = (nen: MayCon["nen"], ten?: string | null): TenIcon => (laIphone(nen, ten) ? "dt" : IC_MAY[nen]);
 
 /** Luật app tối thiểu (GET luat › ds) để đếm «N app được mở». */
 export type LuatDem = { child_id: string | null; muc: string; ten?: string | null; loai: string };
@@ -293,7 +297,7 @@ export function BangKhoaMay({ mo, dong, con, ten, may, dang, xong, caNha }: {
               <Pressable key={m.id} onPress={caNha ? undefined : () => doiChon(m.id)} disabled={!!caNha} accessibilityRole="checkbox"
                 accessibilityState={{ checked: on, disabled: !!caNha }} aria-checked={on} accessibilityLabel={`Khoá ${tenGocMay(m.ten)}`}
                 style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, borderTopWidth: k ? 1.5 : 0, borderTopColor: M.vien }}>
-                <BieuTron ic={m.dungChung && (m.nen === "windows" || m.nen === "mac") ? "may_tinh" : IC_MAY[m.nen]} mau="xam" />
+                <BieuTron ic={m.dungChung && (m.nen === "windows" || m.nen === "mac") ? "may_tinh" : icMay(m.nen, m.ten)} mau="xam" />
                 <View style={{ flex: 1 }}>
                   <Chu kieu="rat">{nganTen(m.ten)}</Chu>
                   <Chu kieu="dam" co={12.5} mau={x?.mo && !m.dungChung ? M.chinhInk : M.chu3}>{phuMay(m)}</Chu>

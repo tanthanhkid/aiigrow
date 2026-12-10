@@ -13,7 +13,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, View } from "react-native";
 import { bm, type CanhBao, type GiaDinh, type TuanThuMay } from "@/lib/api";
 import { BONG, KHOI } from "@/lib/clay";
-import { HangViec, IC_MAY, quyenToi } from "@/lib/hang-ngay";
+import { HangViec, icMay as icLoaiMay, quyenToi } from "@/lib/hang-ngay";
 import { BangKhoa } from "@/lib/khoa-may";
 import { BangChoVay, MAU_NO, NGUONG_NO, saoDoan, saoTu, soVN, thamSoXongVay, type SaoCon } from "@/lib/so-sao";
 import { BaoLoi, ChoTai, Chu, gioPhut, Icon3D, M, Man, Nut, The, TickDong, useHoanTac, useLam, useTai, type TenIcon } from "@/lib/ui";
@@ -67,7 +67,7 @@ export default function ChiTietCanhBao() {
   const may = d.may;
   const kieu = kieuCua(x);
   const tenMay = may ? may.ten.replace(/ của .*$/, "") : typeof x.chi_tiet.may === "string" ? x.chi_tiet.may.replace(/ của .*$/, "") : "máy";
-  const icMay: TenIcon = may ? IC_MAY[may.nen] : "laptop";
+  const icMay: TenIcon = may ? icLoaiMay(may.nen, may.ten) : "laptop";
   const daBiet = () => lam(async () => { await bm.goi(`canh-bao/${id}/doc`, {}); router.back(); });
   const xemMay = may ? () => router.push(`/may/${may.id}` as never) : undefined;
   const lech = x.loai === "lech_gio" ? Math.round(Math.abs(Number(x.chi_tiet.lechGiay ?? 0)) / 60) : 0;

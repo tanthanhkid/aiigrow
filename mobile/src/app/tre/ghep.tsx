@@ -9,7 +9,7 @@ import { Linking, Platform, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { LoiApi } from "@/lib/api";
-import { may, nenMay } from "@/lib/api-tre";
+import { may, nenMay, tenMayNay } from "@/lib/api-tre";
 import { GHEP_THU_TOI_DA, loaiLoiGhep, maTuQr, type LoiGhep } from "@/lib/con-diu";
 import { BONG_D, D } from "@/lib/diu";
 import { IconNet } from "@/lib/ui";
@@ -54,8 +54,8 @@ function GhepMan() {
     setDangChay(true); setLoi(null);
     try {
       const r = b.ma
-        ? await may.goi<{ token: string; dungChung?: boolean; childName?: string }>("ghep", { ma: b.ma, nen: nenMay(), tenMay: "AiiGrow Con", ...(b.con ? { con: b.con } : {}) })
-        : await may.goi<{ token: string; dungChung?: boolean; childName?: string }>("ghep-goi", { token: b.goi, nen: nenMay(), tenMay: "AiiGrow Con", ...(b.con ? { con: b.con } : {}) });
+        ? await may.goi<{ token: string; dungChung?: boolean; childName?: string }>("ghep", { ma: b.ma, nen: nenMay(), tenMay: tenMayNay(), ...(b.con ? { con: b.con } : {}) })
+        : await may.goi<{ token: string; dungChung?: boolean; childName?: string }>("ghep-goi", { token: b.goi, nen: nenMay(), tenMay: tenMayNay(), ...(b.con ? { con: b.con } : {}) });
       await may.dat(r.token);
       setDungChung(!!r.dungChung);
       setTenMay(r.childName ?? null);

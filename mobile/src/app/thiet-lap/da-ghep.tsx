@@ -11,7 +11,7 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import { bm, chuanHoaTen, type ChiTietTuanThu, type GiaDinh, type TuanThuMay } from "@/lib/api";
 import { BONG, KHOI } from "@/lib/clay";
 import { diTiepSauGhep, docSau, tomTat } from "@/lib/ghep-may";
-import { tenGoi } from "@/lib/hang-ngay";
+import { laIphone, tenGoi } from "@/lib/hang-ngay";
 import { DauMan, LienKet } from "@/lib/lan-dau";
 import { ThanhBuoc5 } from "@/lib/ui-s3";
 import { AvtCon, conCuaMay, hinhMay, nganTen, SaoNho } from "@/lib/may-nhieu-con";
@@ -46,7 +46,7 @@ export default function DaGhep() {
   const chung = (d?.conDs.length ?? 0) >= 2;
   const be = d?.conDs[0] ?? null;
   const tenBe = be ? tenGoi(be.ten) : d?.tl[0]?.ten ? tenGoi(d.tl[0].ten) : "con";
-  const loaiMay = d?.m ? (chung ? "Máy tính" : LOAI[d.m.nen] ?? "Máy") : "Máy";
+  const loaiMay = d?.m ? (chung ? "Máy tính" : (laIphone(d.m.nen, d.m.ten) ? "iPhone" : LOAI[d.m.nen]) ?? "Máy") : "Máy";
   // Lần đầu, máy riêng: gợi ý sẵn «Laptop của <bé>» thay tên máy gốc (MAYTINH2…); «Tên gốc» vẫn hiện bên dưới
   const macDinh = sapXep && !chung && d?.m && be ? `${loaiMay} của ${tenBe}` : null;
   const tenMay = tenMoi ?? macDinh ?? d?.m?.ten ?? "";
@@ -96,7 +96,7 @@ export default function DaGhep() {
         <View style={[{ padding: 16, borderRadius: 28, backgroundColor: M.the, gap: 8 }, KHOI.the]}>
           <Chu kieu="rat" co={14} mau={M.chu2} style={{ marginHorizontal: 6 }}>Tên máy Ba Mẹ sẽ thấy</Chu>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingLeft: 10, paddingRight: 4, borderRadius: 26, backgroundColor: M.xamSoft, boxShadow: BONG.lom }}>
-            <Icon3D ten={hinhMay(d.m.nen, chung)} co={30} />
+            <Icon3D ten={hinhMay(d.m.nen, chung, d.m.ten)} co={30} />
             <TextInput ref={o} value={tenMay} onChangeText={(t) => setTenMoi(t.slice(0, 80))} accessibilityLabel="Tên máy" placeholder="VD: Laptop của Bảo Anh" autoCapitalize="sentences"
               style={{ flex: 1, minWidth: 0, fontFamily: F.rat, fontSize: 17, color: M.chu, paddingVertical: 8 }} />
             <Pressable onPress={() => o.current?.focus()} accessibilityRole="button" accessibilityLabel="Sửa tên" style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>

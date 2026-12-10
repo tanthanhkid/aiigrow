@@ -25,7 +25,7 @@ import { cauKhoaMay, mayDangKhoa } from "@/lib/noi-1411";
 import { tieuXin } from "@/lib/hom-nay-xin";
 import { cauXacNhanNgan, useXacNhanGo, xacNhanTu, XacNhanGo, type BangChung } from "@/lib/xac-nhan-go";
 import {
-  appTrenMay, AvtCon, BangKhoaTheoMay, cauDangDung, conCuaMay, mayCuaCon, nganTen as ngan, ganBoCon, hinhMay, HangTuDangXuat, HopChu, keDau, laMayChung, laMotCon, MucPhai, SaoNho, TEN_NEN, TheDs, type ConMay, type ConNganMay,
+  appTrenMay, AvtCon, BangKhoaTheoMay, cauDangDung, conCuaMay, mayCuaCon, nganTen as ngan, ganBoCon, hinhMay, HangTuDangXuat, HopChu, keDau, laMayChung, laMotCon, MucPhai, SaoNho, tenNen, TheDs, type ConMay, type ConNganMay,
 } from "@/lib/may-nhieu-con";
 import {
   BangTruot, Bao, BaoLoi, baoKhiVe, BieuTron, Chips, ChoTai, Chu, CongTac, Dong, gioPhut, Icon3D, M, Man, Nhom, NhomTieu, Nut, ONhap, Rob, TickDong, truoc, useHoanTac, useLam, useTai,
@@ -260,7 +260,7 @@ export default function AnToanMay() {
           accessibilityLabel={chung ? `${ten}, xem chi tiết từng bé` : undefined}
           style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 14, borderRadius: 28, overflow: "hidden", ...KHOI_HERO }}>
           <View style={{ width: 88, height: 88, borderRadius: 24, backgroundColor: M.the, alignItems: "center", justifyContent: "center", ...KHOI.heroThe }}>
-            <Icon3D ten={hinhMay(m.nen, chung)} co={64} />
+            <Icon3D ten={hinhMay(m.nen, chung, m.ten)} co={64} />
             <View style={{ position: "absolute", right: -6, bottom: -6 }}><Icon3D ten="khien" co={36} /></View>
           </View>
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -277,7 +277,7 @@ export default function AnToanMay() {
               </View>
               {m.phienBan ? <Chu kieu="dam7" co={12} mau="#E3D9CB">{`Bản ${m.phienBan}`}</Chu> : null}
             </View>
-            <Chu kieu="dam7" co={12} mau="#E3D9CB" dong={1}>{`${TEN_NEN[m.nen] ?? m.nen}${!chung && d.ct ? ` · ${cheDo}` : ""}${chung ? " · xem từng bé ›" : ""}`}</Chu>
+            <Chu kieu="dam7" co={12} mau="#E3D9CB" dong={1}>{`${tenNen(m.nen, m.ten)}${!chung && d.ct ? ` · ${cheDo}` : ""}${chung ? " · xem từng bé ›" : ""}`}</Chu>
           </View>
         </Pressable>
       ) : !sua ? (
@@ -292,7 +292,7 @@ export default function AnToanMay() {
         <>
           <View style={{ height: 210, borderRadius: 28, backgroundColor: M.the, overflow: "hidden", ...KHOI.the }}
             accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <View style={{ position: "absolute", left: 22, top: 60 }}><Icon3D ten={hinhMay(m.nen, chung)} co={80} /></View>
+            <View style={{ position: "absolute", left: 22, top: 60 }}><Icon3D ten={hinhMay(m.nen, chung, m.ten)} co={80} /></View>
             {/* máy 80 (HTML 104): chip «… · vẫn trừ sao» xuống 2–3 dòng khi giãn chữ (WCAG 1.4.12) không chạm máy — cổng DE-ANH */}
             <View style={{ position: "absolute", left: 88, top: 54, width: 40, height: 40, borderRadius: 20, backgroundColor: "#0A1629", alignItems: "center", justifyContent: "center",
               boxShadow: `${BONG.nho}, inset 0px 0px 0px 2px rgba(217,174,87,0.85)` }}>
@@ -513,7 +513,7 @@ export default function AnToanMay() {
       {vungGo}
 
       {/* #1041: bỏ bé đang dùng máy ⇒ hỏi lại (máy chủ đăng xuất bé ngay — devices.con_dang_dung = null) */}
-      <BangTruot mo={!!hoiBo} dong={() => setHoiBo(null)} hinh={hinhMay(m.nen, chung)} hinhDao tieu={hoiBo ? `Bỏ ${tenGoi(hoiBo.ten)} khỏi ${tenNgan}?` : ""}>
+      <BangTruot mo={!!hoiBo} dong={() => setHoiBo(null)} hinh={hinhMay(m.nen, chung, m.ten)} hinhDao tieu={hoiBo ? `Bỏ ${tenGoi(hoiBo.ten)} khỏi ${tenNgan}?` : ""}>
         <Chu kieu="dam" mau={M.chu2} style={{ textAlign: "center", marginTop: -4, lineHeight: 20 }}>
           {hoiBo ? `${tenGoi(hoiBo.ten)} đang dùng máy này — bỏ ra sẽ đăng xuất bé ngay.` : ""}
         </Chu>
@@ -535,7 +535,7 @@ export default function AnToanMay() {
       </BangTruot>
 
       {/* #967 «Gỡ <máy> bằng cách nào?»: một nút «Gỡ máy» rồi mới chọn gỡ từ xa (hoặc xoá khỏi danh sách khi máy chưa đồng bộ lần nào) hay gỡ tại máy */}
-      <BangTruot mo={mo === "chon_go"} dong={dong} hinh={hinhMay(m.nen, chung)} hinhDao tieu={`Gỡ ${ten} bằng cách nào?`}>
+      <BangTruot mo={mo === "chon_go"} dong={dong} hinh={hinhMay(m.nen, chung, m.ten)} hinhDao tieu={`Gỡ ${ten} bằng cách nào?`}>
         <Nhom>
           {/* đã có hẹn gỡ mà tài khoản không có mật khẩu ⇒ gỡ từ xa chỉ hẹn lại đúng hẹn cũ (#945) ⇒ ẩn, hẹn gỡ hiện ở thẻ trên */}
           {m.daDongBo ? (!m.henGo || d.xn.matKhau ? (
@@ -553,7 +553,7 @@ export default function AnToanMay() {
       </BangTruot>
 
       {/* them-v4ovqk42 «Gỡ Máy cả nhà?» · them-18q14mik «Gỡ iPad của Bảo Minh?» */}
-      <BangTruot mo={mo === "go"} dong={dong} hinh={hinhMay(m.nen, chung)} hinhDao tieu={`Gỡ ${ten}?`}>
+      <BangTruot mo={mo === "go"} dong={dong} hinh={hinhMay(m.nen, chung, m.ten)} hinhDao tieu={`Gỡ ${ten}?`}>
         <Chu kieu="dam" co={14} mau={M.chu2} style={{ textAlign: "center", marginTop: -4, lineHeight: 20 }}>{`Grow thôi trông máy này. ${chung ? `Các bé dùng ${ten}` : `Con dùng ${tenNgan}`} sẽ không bị trừ sao, không theo danh sách App & web.`}</Chu>
         <TheDs>
           {([["lich", "Báo cáo cũ vẫn giữ", "Lịch sử dùng máy không mất"], ["lap", "Ghép lại lúc nào cũng được", "Bằng mã 6 số như lần đầu"]] as const).map(([ic, tieu, phu], k) => (

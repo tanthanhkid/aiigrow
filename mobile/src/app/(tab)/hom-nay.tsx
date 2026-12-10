@@ -23,7 +23,7 @@ import { bm, type AppChuaXep, type CanhBao, type GiaDinh, type PhienDang, type T
 import { ChuongTb } from "@/lib/chuong-tb";
 import { moLaiMay } from "@/lib/khoa-may";
 import {
-  BangKhoaMay, quyenToi, HangViec, hinhNv, IC_MAY, SaoVien, TieuMuc,
+  BangKhoaMay, quyenToi, HangViec, hinhNv, icMay, SaoVien, TieuMuc,
   type ChoDuyetMoi, type ConCt, type LuatDem, type NhiemVuMoi, type QuyCon,
 } from "@/lib/hang-ngay";
 import { tenMayXin, TheXin } from "@/lib/hom-nay-xin";
@@ -167,7 +167,7 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
     nut: "Lấy mã mở máy", den: `/may/${m.mayId}/ma-offline`, maMay: m.mayId });
   const sau0: MucDeY[] = [];
   for (const m of d.tt.filter((x) => mayCuaCon(x, conId) && mayCanDeY(x)))
-    sau0.push({ id: `bv:${m.id}`, ic: IC_MAY[m.nen], tieu: `${m.ten} chưa được bảo vệ`, phu: m.baoVeCau ?? "Con tự tắt Grow được", nut: "Sửa ›", den: `/may/${m.id}` });
+    sau0.push({ id: `bv:${m.id}`, ic: icMay(m.nen, m.ten), tieu: `${m.ten} chưa được bảo vệ`, phu: m.baoVeCau ?? "Con tự tắt Grow được", nut: "Sửa ›", den: `/may/${m.id}` });
   // quên PIN: từ can-de-y; lời gọi đó lỗi ⇒ dựng lại từ cảnh báo loai quen_pin
   const quenPin = d.cdy.some((x) => x.loai === "quen_pin") ? d.cdy.filter((x) => x.loai === "quen_pin" && x.con === conId)
     : d.cb.filter((x) => x.loai === "quen_pin" && x.child_id === conId).slice(0, 1).map((x) => ({ id: x.id, tieu: x.noi_dung, den: `/ho-so/${conId}/pin` }));

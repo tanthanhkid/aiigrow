@@ -114,7 +114,7 @@ function TheMay({ m, con, app, sao }: { m: TuanThuMay; con: ConNganMay[]; app: s
       <View style={{ flexDirection: "row", gap: 12, padding: 12, borderRadius: 28, backgroundColor: M.the, ...KHOI.the }}>
         <LopMen men={MEN.the} bo={28} />
         <View style={{ width: 76, height: 88, borderRadius: 22, backgroundColor: loi ? M.chonSoft : M.xamSoft, alignItems: "center", justifyContent: "center", boxShadow: BONG.lom }}>
-          <Icon3D ten={hinhMay(m.nen, chung)} co={56} />
+          <Icon3D ten={hinhMay(m.nen, chung, m.ten)} co={56} />
           {ok ? <View style={{ position: "absolute", right: -4, bottom: -4 }}><Icon3D ten="khien" co={30} /></View> : null}
         </View>
         <View style={{ flex: 1, minWidth: 0, paddingTop: 2 }}>

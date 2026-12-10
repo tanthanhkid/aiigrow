@@ -9,7 +9,7 @@ import { bm, type ManHinhTuan, type MucMH } from "@/lib/api";
 import { BieuTron, CanhGiua, ChoTai, ChonMot, Chu, Dong, Icon, M, Man, Nhom, NhomTieu, Nut, The, type TenIcon, useTai } from "@/lib/ui";
 import { BONG } from "@/lib/clay";
 import { CotClay, ThanhClay } from "@/lib/bieu-do";
-import { HangViec, IC_MAY, type ConCt, type QuyCon } from "@/lib/hang-ngay";
+import { HangViec, icMay, type ConCt, type QuyCon } from "@/lib/hang-ngay";
 import { chuPhut } from "@/lib/chu-phut";
 import { saoTu } from "@/lib/so-sao";
 import { hoaDau } from "@/lib/con-diu";
@@ -96,7 +96,7 @@ function HomNay({ con, ct }: { con: string; ct: ConCt | null }) {
           <Chu kieu="rat" co={17} style={{ marginTop: 6, marginHorizontal: 4 }}>Theo máy</Chu>
           <The dem style={{ paddingVertical: 4 }}>
             {may.map((m, k) => (
-              <HangViec key={m.id} dau={k === 0} ic={IC_MAY[m.nen]} mau={canSuaMay(m) ? "cam" : "xam"} tieu={m.ten}
+              <HangViec key={m.id} dau={k === 0} ic={icMay(m.nen, m.ten)} mau={canSuaMay(m) ? "cam" : "xam"} tieu={m.ten}
                 phu={canSuaMay(m) ? "Cần sửa · chưa được bảo vệ đủ" : maMay(m) === "bao_ve" ? (m.truc ? "Đang bảo vệ · đang mở" : "Đang bảo vệ") : TEN_HIEN_THI[maMay(m)]} bam={() => router.push(`/may/${m.id}` as never)} />
             ))}
           </The>

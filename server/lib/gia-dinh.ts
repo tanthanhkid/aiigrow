@@ -42,6 +42,8 @@ export function nhomTheoTuoi(namSinh: number | null, nam = new Date().getFullYea
 }
 
 const TEN_CON_TOI_DA = 30, TEN_MAY_TOI_DA = 80;   // 80 = đúng giới hạn tên máy lúc ghép (ghepMayGd)
+/** Tên máy trơn app Con iOS gửi lúc ghép (#1138) — máy chủ thêm « của <bé>». */
+const TEN_IOS_TRON = new Set(["iPhone", "iPad"]);
 
 /** Chuẩn hoá tên người nhập: NFC, bỏ khoảng trắng đầu/cuối, gộp khoảng trắng liên tiếp. Độ dài tính SAU bước này. */
 export const chuanHoaTen = (v: unknown) => String(v ?? "").normalize("NFC").trim().replace(/\s+/g, " ");
@@ -393,7 +395,10 @@ export function ghepMayGd(code: string, platform: string, tenMay: string, maMayV
     const dsCon = await conChoMayMoi(t, m.family_id, platform, m, chon);
     const conMot = dsCon.length === 1 ? dsCon[0] : null;
     const id = newId(), token = taoToken();
-    const tenLuu = [...chuanHoaTen(tenMay)].slice(0, TEN_MAY_TOI_DA).join("") || TEN_NEN_TANG[platform as NenTang];
+    // #1138: app Con trên iPhone / iPad gửi tên trơn «iPhone» / «iPad» ⇒ lưu «iPhone của <bé>» (máy iOS luôn đúng một bé)
+    const tenCon = conMot && platform === "ios" && TEN_IOS_TRON.has(chuanHoaTen(tenMay))
+      ? (await t<{ ten: string }>(`select ten from children where id = $1`, [conMot]))[0]?.ten : undefined;
+    const tenLuu = [...(tenCon ? `${chuanHoaTen(tenMay)} của ${tenCon}` : chuanHoaTen(tenMay))].slice(0, TEN_MAY_TOI_DA).join("") || TEN_NEN_TANG[platform as NenTang];
     // Máy MỚI có tác tử (Windows/Mac) vào thẳng «Chặn thật» (Thanh 25/10: «cài xong là vô chặn được luôn»; thiết kế 05/11: máy luôn chặn thật,
     // kể cả máy dùng chung): ghi sẵn che_do = chan + che_do_ba_me ⇒ lần đồng bộ đầu agent (Win/Mac) đổi ngay. Máy cũ: lenh-may.ts › cheDoGuiMay luôn gửi «chan».
     const cheDo = cheDoMayMoi(platform, conMot);

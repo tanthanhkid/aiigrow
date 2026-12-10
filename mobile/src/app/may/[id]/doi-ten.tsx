@@ -83,7 +83,7 @@ export default function DoiTenMay() {
             <Chu kieu="rat" co={11} mau={M.chinhInk}>Xem trước</Chu>
           </View>
           <View style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: M.xamSoft, boxShadow: BONG.lom, alignItems: "center", justifyContent: "center" }}>
-            <Icon3D ten={hinhMay(m.nen, chung)} co={44} />
+            <Icon3D ten={hinhMay(m.nen, chung, moi || m.ten)} co={44} />
           </View>
           <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
             <Chu kieu="rat" co={17} dong={1}>{moi || "Tên máy"}</Chu>
@@ -117,7 +117,7 @@ export default function DoiTenMay() {
         {nhacGrow(false, "Tên này hiện trên app của Ba Mẹ và trên màn khoá của con. Trùng tên máy khác thì AiiGrow nhắc ngay.")}
       </> : <>
         <View style={{ alignSelf: "center", width: 112, height: 112, borderRadius: 32, backgroundColor: M.the, alignItems: "center", justifyContent: "center", marginVertical: 6, ...KHOI.the }}>
-          <Icon3D ten={hinhMay(m.nen, chung)} co={76} />
+          <Icon3D ten={hinhMay(m.nen, chung, m.ten)} co={76} />
         </View>
         {oTen}
         {nhacGrow(true, "Tên này hiện trên app của Ba Mẹ và trên màn khoá của con.")}
