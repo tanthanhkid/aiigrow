@@ -17,6 +17,12 @@ test("chưa chọn mục ⇒ xen Học · Vận động · Giúp Ba Mẹ, không
   assert.deepEqual(goiYTheoMuc([], null), []);
 });
 
+test("bỏ việc tự chấm «Học 1 bài với AiiRob»", () => {
+  const rob: ViecGoiY = { ma: "hoc_5", muc: "hoc", ten: "Học 1 bài với AiiRob", sao: 20, hinh: "robot" };
+  assert.deepEqual(goiYTheoMuc([rob, ...KHO], "hoc").map((x) => x.ma), ["h1", "h2", "h3", "h4"]);
+  assert.ok(!goiYTheoMuc([rob, ...KHO], null).some((x) => x.ma === "hoc_5"));
+});
+
 test("mục kho → chip mục của form", () => {
   assert.equal(mucForm("giup"), "giup_ba_me");
   assert.equal(mucForm("hoc"), "hoc");

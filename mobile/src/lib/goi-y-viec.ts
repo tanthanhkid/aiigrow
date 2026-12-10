@@ -10,9 +10,10 @@ const MUC_KHO: Record<MucViec, MucKho> = { hoc: "hoc", van_dong: "van_dong", giu
 /** Mục của việc trong kho → chip mục trên form. */
 export const mucForm = (m: MucKho): MucViec => (m === "giup" ? "giup_ba_me" : m);
 
-/** Gợi ý theo mục: đã chọn mục ⇒ các việc đầu của mục đó (bỏ kho «Xem thêm»); chưa chọn ⇒ xen lần lượt Học · Vận động · Giúp Ba Mẹ. */
+/** Gợi ý theo mục: đã chọn mục ⇒ các việc đầu của mục đó (bỏ kho «Xem thêm»); chưa chọn ⇒ xen lần lượt Học · Vận động · Giúp Ba Mẹ.
+ *  Bỏ «Học 1 bài với AiiRob»: việc tự chấm (tu_dong, máy chủ tạo qua kho / danh mục) — tạo qua form tự thêm sẽ thành việc nộp ảnh thường. */
 export function goiYTheoMuc(ds: ViecGoiY[], muc: MucViec | null, so = SO_GOI_Y): ViecGoiY[] {
-  const chinh = ds.filter((v) => !v.xemThem);
+  const chinh = ds.filter((v) => !v.xemThem && !/AiiRob/.test(v.ten));
   if (muc) return chinh.filter((v) => v.muc === MUC_KHO[muc]).slice(0, so);
   const nhom = (["hoc", "van_dong", "giup"] as const).map((m) => chinh.filter((v) => v.muc === m));
   const ra: ViecGoiY[] = [];
