@@ -806,7 +806,8 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-ob-app (mở hết)", "/thiet-lap/app", "Xong rồi", { truoc: async () => { await diTl("/thiet-lap/app")(); await doi("Theo danh sách"); await nhanChuot(await viTriYen(`() => document.querySelector('[role="radio"][aria-label^="Mở hết"]')`)); } }),
     M("bm-ob-them-app (gợi ý 4 nhóm · #1155)", "/thiet-lap/them-app", "Liên lạc học tập", { truoc: diTl("/thiet-lap/them-app") }),
     M("bm-ob-them-app (chọn gợi ý · mặc định theo nhóm · #1155)", "/thiet-lap/them-app", "Photomath có trừ sao không?", { truoc: async () => { await diTl("/thiet-lap/them-app")();
-      await doi("Liên lạc học tập"); await bamChon('[aria-label="Chọn Photomath"]'); } }),
+      await doi("Liên lạc học tập"); // bamChon định nghĩa sau khối cổng ⇒ bấm bằng viTriYen + nhanChuot
+      await nhanChuot(await viTriYen(`() => [...document.querySelectorAll('[aria-label="Chọn Photomath"]')].filter((e) => e.getBoundingClientRect().width > 0).pop()`)); } }),
     // them-at57ypdc v5: gõ «Duolingo» ⇒ chạm dòng ⇒ hỏi nhóm ngay dưới dòng, nút đáy «Thêm Duolingo · Không trừ sao»
     M("bm-ob-them-app (đã chọn · them-at57ypdc)", "/thiet-lap/them-app", "Duolingo có trừ sao không?", { truoc: async () => { await diTl("/thiet-lap/them-app")();
       await doi("Thêm app cho"); await go("Tên app", "Duolingo"); await doi("Kết quả cho"); await bam("Duolingo"); } }),
@@ -1985,7 +1986,9 @@ await kichBan("Hồ sơ Con: mục «Liên kết AiiRob» hiện mã <family_id>
 
 await kichBan("Hôm nay: thẻ số sao (145 sao, không nợ) + một nút «Khoá máy» (#421 — không còn «Cho vay sao»); đang chơi; app mới chờ xếp; không chữ cũ", async () => {
   await di("/hom-nay");
-  xet(await doi("145 sao"), "thẻ đầu: «⭐ 145 sao» (chưa nợ)");
+  // #1134 (Nghi 10/12, bm2-trang-chu): bỏ dải avatar (viên «⭐ 145 sao» dưới tên) — số sao xem ở Ví sao; thẻ đầu còn giờ tự khoá theo số sao
+  xet(await doi("Tự khoá lúc"), "thẻ đầu: «Tự khoá lúc …» (chưa nợ, đang chơi)");
+  xet(!(await chu()).includes("145 sao"), "#1134: không còn dải avatar có viên sao");
   xet(/\d+\/\d+ việc\s*Đã làm/.test(await chu()) && (await chu()).includes("Đã chơi"), "#509: hai ô số «Đã chơi» + «x/y việc · Đã làm» (Bàn bm2-trang-chu v44)");
   xet((await chu()).includes("đã dùng gì hôm nay"), "mục «<Con> đã dùng gì hôm nay» (bàn bm2-trang-chu@v35 — thay chip «Roblox · Laptop»)");
   { const cu = await chuCu(); xet(!cu.length, `không còn chữ cũ (${cu.join(", ")})`); }
@@ -2562,7 +2565,7 @@ await kichBan("#1155 Lần đầu · bước App: máy đã ghép ⇒ dòng «Ap
   xet(await doi("Liên lạc học tập"), "máy đã ghép ⇒ vẫn có gợi ý theo nhóm");
   const c = await chu();
   xet(c.includes("App trên Laptop") && c.includes("Gợi ý cho Bảo Anh") && !c.includes("Chưa xếp ·"), "dòng «App trên <máy>» + «Gợi ý cho <con>», không còn «Chưa xếp · N app»");
-  const iNhom = ["Học tập", "Liên lạc học tập", "Sáng tạo", "Giải trí"].map((x) => c.indexOf(`${x}mặc định`) >= 0 ? c.indexOf(`${x}mặc định`) : c.indexOf(`${x}\nmặc định`));
+  const iNhom = ["Học tập", "Liên lạc học tập", "Sáng tạo", "Giải trí"].map((x) => c.search(new RegExp(`${x} ?mặc định`)));   // chu() gộp mọi khoảng trắng thành một dấu cách
   xet(iNhom.every((x, i) => x >= 0 && (i === 0 || x > iNhom[i - 1])), `đủ 4 nhóm đúng thứ tự (${iNhom.join(", ")})`);
   xet((c.match(/mặc định Không trừ sao/g) ?? []).length === 3 && (c.match(/mặc định Trừ sao/g) ?? []).length === 1, "Học tập / Liên lạc / Sáng tạo mặc định Không trừ sao, Giải trí mặc định Trừ sao");
   await bamChon('[aria-label="Thêm Roblox"]');
@@ -3368,7 +3371,7 @@ await kichBan("Sổ sao · Trang chủ ví âm: viên «0 sao» + dòng nợ, vi
   xet(await doi("0 sao"), "kẹp 0 sao");
   xet(!((await chu()) ?? "").includes("−20 sao"), "không còn số âm −20 sao");
   xet(await doi("Đang nợ Ba Mẹ 20 sao · sao nhiệm vụ trả nợ trước"), "dòng nợ dưới số");
-  xet(await doi("35 sao"), "dải avatar có viên sao của Bill");
+  xet(!(await chu()).includes("35 sao"), "#1134: bỏ dải avatar ⇒ không còn viên sao của Bill ở Hôm nay");
   xet(!(await chu()).includes("Cho vay sao"), "#421: không còn nút «Cho vay sao» ở thẻ hero (cho vay qua lời xin của con)");
   const bo = await chuBoSao();
   xet(!bo.length, `không còn chữ đã bỏ ${bo.join(" ")}`);
@@ -3995,9 +3998,10 @@ await kichBan("#903 Một bộ số: Hôm nay, Ví, Đã dùng, Màn hình, Báo
     const c = await chu();
     xet(!/(^|[^0-9.])38 sao/.test(c) && !c.includes("99 phút") && !c.includes("99 sao"), `${man}: không in số từ trường cũ («38 sao», «99»)`);
   };
-  await kiem("Hôm nay (đang chơi)", "/hom-nay", ["Đang chơi Roblox", "49 sao", "Tự khoá lúc", "7 phút"]);
+  // #1134: Hôm nay bỏ dải avatar (viên «49 sao») ⇒ số sao ở Hôm nay chỉ còn trong dòng «Đang khoá · còn N sao» (cuối kịch bản)
+  await kiem("Hôm nay (đang chơi)", "/hom-nay", ["Đang chơi Roblox", "Tự khoá lúc", "7 phút"]);
   kb["GET phien-dang"] = { ds: [] };
-  await kiem("Hôm nay", "/hom-nay", ["Đã dùng 7 phút", "49 sao", "hôm nay chơi được 38 phút (theo giới hạn giờ chơi)", "7 phút"]);
+  await kiem("Hôm nay", "/hom-nay", ["Đã dùng 7 phút", "hôm nay chơi được 38 phút (theo giới hạn giờ chơi)", "7 phút"]);
   await kiem("Ví sao", "/vi/c1", ["49", "hôm nay chơi được 38 phút (theo giới hạn giờ chơi)"]);
   await kiem("Đã dùng", "/da-dung/c1", ["/ 45 phút", "Còn 38 phút hôm nay"]);
   await kiem("Màn hình", "/man-hinh/c1", ["7 phút", "= 7 sao", "Còn 49 sao · hôm nay chơi được 38 phút (theo giới hạn giờ chơi)"]);

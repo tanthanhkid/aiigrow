@@ -97,8 +97,9 @@ export function ThanhPhan<T extends string>({ ds, gia, doi }: { ds: { gia: T; ch
         return (
           <Pressable key={x.gia} onPress={() => doi(x.gia)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={x.chu} accessibilityHint={x.so ? `${x.so} đang chờ` : undefined}
             style={{ flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, borderRadius: 20, backgroundColor: on ? M.chinhInk : "transparent" }}>
-            <IconNet ten={x.ic} co={18} mau={on ? M.badge : "#7c7166"} />
-            <Chu kieu="rat" co={15} mau={on ? M.badge : "#7c7166"}>{x.chu}</Chu>
+            {/* phần chưa mở: chu3 (5,8:1 trên nền kem) — #7c7166 của Bàn chỉ 3,8:1, cổng tương phản chặn */}
+            <IconNet ten={x.ic} co={18} mau={on ? M.badge : M.chu3} />
+            <Chu kieu="rat" co={15} mau={on ? M.badge : M.chu3}>{x.chu}</Chu>
             {x.so ? (
               <View style={{ minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, backgroundColor: M.badge, alignItems: "center", justifyContent: "center" }}>
                 <Chu kieu="rat" co={12} mau={M.chinhInk} so>{x.so}</Chu>
