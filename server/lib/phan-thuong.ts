@@ -116,7 +116,7 @@ export async function cuaHang(con: string, o: { anVoucher?: boolean; kemHet?: bo
   const daDoi = new Map((await q<{ reward_id: string; n: number }>(`select reward_id, count(*)::int as n from redemptions where child_id = $1 and reward_id is not null
       and trang_thai <> 'huy' and diem > 0 and created_at >= $2 group by reward_id`, [con, tuThang])).map((x) => [x.reward_id, x.n]));
   const cuoiTuan = laCuoiTuan(gioDiaPhuong(now, c.tz).thu);
-  return { soDu: du, sao: du, saoGiu, tranSao: TRAN_SAO_QUA, so: await boSoCon(con, now), qua: ds.map((x) => {
+  return { soDu: du, sao: du, saoGiu, tranSao: TRAN_SAO_QUA, cuoiTuan, so: await boSoCon(con, now), qua: ds.map((x) => {
     const n = daDoi.get(x.id) ?? 0, conThieu = Math.max(0, x.diem - du);
     const hetHang = x.ton_kho !== null && x.ton_kho <= 0;
     // thứ tự ưu tiên: điều Con không tự gỡ được (hết hàng, hết lượt, sai ngày) trước «thiếu sao»

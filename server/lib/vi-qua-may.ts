@@ -16,11 +16,12 @@ export async function viQuaMay(con: string, now = new Date(), o: { kemHet?: bool
   // #1157: lần đổi tháng + lý do lấy từ cuaHang (cùng luật với doiQua — không đếm phiếu 0 sao Ba Mẹ «Trao luôn»)
   const qua = ch.qua.map((x) => {
     const n = x.daDoiThang;
-    const lyDo = x.lyDo === "chi_cuoi_tuan" || x.lyDo === "du_thang" ? x.lyDo : null;   // `lyDoKhong` cũ: chỉ hai điều kiện
+    // `lyDoKhong` cũ: giữ đúng thứ tự cũ (chi_cuoi_tuan rồi du_thang); hết hàng (chỉ khi kemHet) ⇒ conHopLe false
+    const lyDo = x.chi_cuoi_tuan && !ch.cuoiTuan ? "chi_cuoi_tuan" : x.toi_da_thang && n >= x.toi_da_thang ? "du_thang" : null;
     return { id: x.id, ten: x.ten, loai: x.loai, sao: x.diem, hinh: x.hinh, moTa: x.mo_ta, menhGia: x.menh_gia ?? null, laVoucher: x.loai === "voucher",
       du: x.du, conThieu: x.conThieu, choTraoTu: x.choTraoTu,
       dieuKien: { chiCuoiTuan: !!x.chi_cuoi_tuan, toiDaThang: x.toi_da_thang ?? null, daDoiThang: n, tonKho: x.ton_kho ?? null },
-      conHopLe: lyDo === null, lyDoKhong: lyDo,   // `chi_cuoi_tuan` | `du_thang` (hết hàng thì quà không có trong danh sách)
+      conHopLe: lyDo === null && !x.hetHang, lyDoKhong: lyDo,   // `chi_cuoi_tuan` | `du_thang` (hết hàng thì quà không có trong danh sách)
       doiDuoc: x.doiDuoc, lyDo: x.lyDo, lyDoChu: x.lyDoChu, daDoiThang: n, conLuotThang: x.conLuotThang, hetHang: x.hetHang };   // #1157: lyDo đủ loại (thiếu sao…) + chữ hiện cho bé
   });
   const vPhieu = new Map((await q<{ redemption_id: string; ma: string; menh_gia: number; trang_thai: string; het_han: Date }>(
