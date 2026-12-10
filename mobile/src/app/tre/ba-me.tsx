@@ -136,7 +136,11 @@ export default function BaMe() {
       // #1096 mất mạng: nhớ token để có mạng lại báo máy chủ gỡ ghép; bỏ token ⇒ khiên gỡ ngay (datMay(null))
       const tk = may.lay();
       if (tk && v.off) await themBaoBaMe({ loai: "go", token: tk, ma: v.off.ma, luc: v.off.luc });
-    } else await may.goi("ba-me-go-may", { ve: v.ve });
+    } else {
+      // máy chủ đã gỡ mà câu trả lời bị mất (mất mạng) ⇒ lần bấm lại nhận 401 token_sai = máy không còn trong gia đình ⇒ làm nốt trên máy, không kẹt
+      try { await may.goi("ba-me-go-may", { ve: v.ve }); }
+      catch (e) { if (!(e instanceof LoiApi && e.ma === "token_sai")) throw e; }
+    }
     daGo.current = true;
     const coBang = hoiGo;
     setHoiGo(false);                    // đóng bảng xác nhận; giữ màn này (nút còn «đang chạy») tới khi chuyển màn
