@@ -5,7 +5,7 @@ import { Platform, View } from "react-native";
 import { IconNet, Rob, SaoV, type TenIcon } from "./ui";
 import { ChipTen, ChuD, IcO, NutD, SaoD, TheD, TieuD, VongD } from "./ui-diu";
 import { BONG_D, D } from "./diu";
-import { coTheDoiBe } from "./doi-be";
+import { coNutDoiNguoi, coTheDoiBe } from "./doi-be";
 import { may } from "./api-tre";
 import { useTre } from "./ui-tre";
 import { hoaDau, soSao, soVN, tiVong, type SaoCon } from "./con-diu";
@@ -36,12 +36,14 @@ export function RobChao({ ten }: { ten?: string }) {
   );
 }
 
-/** Chip «Bảo Anh ▾» của bé đang đăng nhập: «Đổi bé» / «Đăng xuất» đều đưa máy về màn chọn tên (máy khoá). */
+/** Chip «Bảo Anh ▾» của bé đang đăng nhập: «Đổi bé» / «Đăng xuất» đều đưa máy về màn chọn tên (máy khoá); iPhone / iPad chỉ «Đăng xuất» (#1173). */
 export function ChipBe() {
   const { ten, iAvt, ra } = useTre();
   if (!ten) return null;
   // #824: chỉ máy dùng chung đã ghép (có token thiết bị) mới có màn chọn tên để về; khung Kid do agent mở thì không hiện nút vô tác dụng
-  return coTheDoiBe(may.co(), Platform.OS === "web") ? <ChipTen ten={ten} i={iAvt} doiBe={() => ra()} dangXuat={() => ra()} /> : <ChipTen ten={ten} i={iAvt} />;
+  // #1173: iPhone / iPad chỉ một bé ⇒ không truyền `doiBe`, tấm chỉ còn «Đăng xuất»
+  if (!coTheDoiBe(may.co(), Platform.OS === "web")) return <ChipTen ten={ten} i={iAvt} />;
+  return <ChipTen ten={ten} i={iAvt} doiBe={coNutDoiNguoi(Platform.OS) ? () => ra() : undefined} dangXuat={() => ra()} />;
 }
 
 /** Đầu màn Hôm nay: «Chào Bảo Anh!» + «Thứ Năm · 19:30» + chip tên. */

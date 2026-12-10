@@ -7,6 +7,9 @@ export const TRE_DONG_TAM_MS = 350;
 // Chỉ khung web không token (agent mở bằng ?phien=) mới ẩn nút; app native có phiên từ link sâu vẫn đăng xuất được.
 export const coTheDoiBe = (coTokenMay: boolean, laWeb = false) => coTokenMay || !laWeb;
 
+// #1173: iPhone / iPad chỉ một bé dùng (không có «Máy này ai dùng?») ⇒ tấm chỉ còn «Đăng xuất»; Windows / Mac / Android / web giữ «Đổi người».
+export const coNutDoiNguoi = (os: string) => os !== "ios";
+
 export type PhuThuocRa = {
   coTokenMay: boolean;
   roiMay: () => Promise<unknown>;     // POST device/dang-xuat

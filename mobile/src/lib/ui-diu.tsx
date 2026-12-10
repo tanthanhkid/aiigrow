@@ -164,7 +164,8 @@ export const AvtD = ({ ten, co = 96, chu, chon }: { ten: string; i?: number; co?
   </View>
 );
 
-/** Chip «Bảo Anh ▾» dưới lời chào: chạm mở tấm «Đổi người / Đăng xuất» (PIN 06/11 — them-j424uyis; #267 «Đổi người»). */
+/** Chip «Bảo Anh ▾» dưới lời chào: chạm mở tấm «Đổi người / Đăng xuất» (PIN 06/11 — them-j424uyis; #267 «Đổi người»).
+ *  Không có `doiBe` (iPhone / iPad một bé, #1173) ⇒ tấm chỉ «Đăng xuất». */
 export function ChipTen({ ten, i = 0, doiBe, dangXuat }: { ten: string; i?: number; doiBe?: () => void | Promise<void>; dangXuat?: () => void | Promise<void> }) {
   const [mo, setMo] = useState(false);
   // #824: đóng tấm trượt xong mới chuyển màn (chuyển ngay khi Modal đang đóng ⇒ iOS bỏ lệnh điều hướng, bấm như không có gì)
@@ -172,7 +173,7 @@ export function ChipTen({ ten, i = 0, doiBe, dangXuat }: { ten: string; i?: numb
   useEffect(() => () => { if (hen.current) clearTimeout(hen.current); }, []);
   const sauKhiDong = (fn: () => void | Promise<void>) => { setMo(false); if (hen.current) clearTimeout(hen.current); hen.current = setTimeout(() => { hen.current = null; void fn(); }, TRE_DONG_TAM_MS); };
   // không có đường về màn chọn tên (khung Kid do agent mở) ⇒ chỉ hiện tên, không có nút vô tác dụng
-  if (!doiBe || !dangXuat) {
+  if (!dangXuat) {
     return (
       <View accessibilityLabel={ten} style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, height: 40, paddingLeft: 4, paddingRight: 12, borderRadius: 20,
         backgroundColor: D.the, boxShadow: BONG_D.phim }}>
@@ -183,14 +184,14 @@ export function ChipTen({ ten, i = 0, doiBe, dangXuat }: { ten: string; i?: numb
   }
   return (
     <>
-      <Pressable onPress={() => setMo(true)} accessibilityRole="button" accessibilityLabel={`${ten} — đổi người hoặc đăng xuất`}
+      <Pressable onPress={() => setMo(true)} accessibilityRole="button" accessibilityLabel={doiBe ? `${ten} — đổi người hoặc đăng xuất` : `${ten} — đăng xuất`}
         style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8, height: 40, paddingLeft: 4, paddingRight: 12, borderRadius: 20,
           backgroundColor: D.the, boxShadow: BONG_D.phim }}>
         <AvtD ten={ten} i={i} co={32} chon />
         <ChuD kieu="rat" co={15}>{ten}</ChuD>
         <IconNet ten="xuong" co={16} mau={D.chu2} />
       </Pressable>
-      <TamTruot mo={mo} dong={() => setMo(false)} nhan="Đổi người hoặc đăng xuất">
+      <TamTruot mo={mo} dong={() => setMo(false)} nhan={doiBe ? "Đổi người hoặc đăng xuất" : "Đăng xuất"}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
           <AvtD ten={ten} i={i} co={52} chon />
           <View style={{ flex: 1 }}>
@@ -198,9 +199,9 @@ export function ChipTen({ ten, i = 0, doiBe, dangXuat }: { ten: string; i?: numb
             <ChuD co={14} mau={D.chu2}>Đang dùng máy này</ChuD>
           </View>
         </View>
-        <NutD chu="Đổi người" loai="phu" ic="nguoi" bam={() => sauKhiDong(doiBe)} />
+        {doiBe ? <NutD chu="Đổi người" loai="phu" ic="nguoi" bam={() => sauKhiDong(doiBe)} /> : null}
         <NutD chu="Đăng xuất" ic="thoat" bam={() => sauKhiDong(dangXuat)} />
-        <ChuD co={13.5} mau={D.chu2} giua>{`Đổi người hay đăng xuất đều dừng tính phút của ${ten}.\nVào lại bằng tên + PIN.`}</ChuD>
+        <ChuD co={13.5} mau={D.chu2} giua>{doiBe ? `Đổi người hay đăng xuất đều dừng tính phút của ${ten}.\nVào lại bằng tên + PIN.` : `Đăng xuất sẽ dừng tính phút của ${ten}.\nVào lại bằng tên + PIN.`}</ChuD>
         <NutD chu="Ở lại" loai="chu" bam={() => setMo(false)} />
       </TamTruot>
     </>
