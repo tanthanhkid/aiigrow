@@ -440,4 +440,83 @@ public class ExePhuAppLockerTests
         Assert.Empty(ExePhuAppLocker.TenChiLaExePhu(new[] { m }, Tap("python.exe")));
         Assert.Single(ExePhuAppLocker.TenChiLaExePhu(new[] { m }, Tap("chrome.exe")));
     }
+
+    /// <summary>#1184: Fqbn thật của opencode-cli.exe (Event 8004, OpenCode 2.4.5) — AppLocker để O= trần dù có dấu phẩy; chứng chỉ để trong ngoặc kép.</summary>
+    private const string FqbnThat1184 = @"O=ANOMALY INNOVATIONS, INC HTTPS://ANOMA.LY/, L=DOVER, S=DELAWARE, C=US\BUN\BUN.EXE\1.4.4.00";
+    private const string OChungChi1184 = "Anomaly Innovations, Inc https://anoma.ly/";
+    private const string H1184 = "C82429E45C3C2A839F4C843BF217385F5B8638E33D7A755464AC9DCB23875993";
+
+    [Fact]
+    public void GiaTriO_AppLockerKhongNgoacKep_CoDauPhay_KhopChungChi()
+    {
+        var e = ExePhuAppLocker.Doc(SuKien(CliPath, FqbnThat1184, hash: H1184))!;
+        Assert.Equal("BUN", e.Product);
+        Assert.Equal("BUN.EXE", e.Binary);
+        Assert.Equal("0x" + H1184, e.Bam);
+        Assert.Equal("ANOMALY INNOVATIONS, INC HTTPS://ANOMA.LY/", ExePhuAppLocker.GiaTriO(e.Publisher));
+        var oCert = ExePhuAppLocker.GiaTriO(@"CN=""Anomaly Innovations, Inc https://anoma.ly/"", O=""Anomaly Innovations, Inc https://anoma.ly/"", L=Dover, S=Delaware, C=US");
+        Assert.Equal(OChungChi1184, oCert);
+        Assert.Equal(oCert, ExePhuAppLocker.GiaTriO(e.Publisher), StringComparer.OrdinalIgnoreCase);
+        // không đổi các dạng cũ
+        Assert.Equal("ANOMALY, INC.", ExePhuAppLocker.GiaTriO(@"O=""ANOMALY, INC."", L=SAN FRANCISCO, C=US"));
+        Assert.Equal("ROBLOX CORPORATION", ExePhuAppLocker.GiaTriO("O=ROBLOX CORPORATION, C=US"));
+        Assert.Equal("Z", ExePhuAppLocker.GiaTriO("CN=X, OU=Y, O=Z"));
+    }
+
+    [Fact]
+    public void CungId_KhongPhanBietHoaThuong_ThieuMotBenLaKhong()
+    {
+        Assert.True(ExePhuAppLocker.CungId("0x" + H1184, "0x" + H1184.ToLowerInvariant()));
+        Assert.False(ExePhuAppLocker.CungId(null, null));
+        Assert.False(ExePhuAppLocker.CungId("0x" + H1184, null));
+        Assert.False(ExePhuAppLocker.CungId("0x" + H1184, "0x" + H64));
+    }
+
+    /// <summary>#1184 (máy có AppLocker) / #1114: Ba Mẹ đã cho tên opencode-cli.exe mà máy không có mục đúng tệp đang bị chặn ⇒ nhận tệp ký số hợp lệ cùng
+    /// người ký với OpenCode.exe đang chạy; game đổi tên / không ký / chỗ bé thả tệp / Ba Mẹ đã duyệt chương trình khác cùng tên ⇒ không.</summary>
+    [Fact]
+    public void NhanTheoNguoiKyCha_TenDaChoMaChuaCoMucDungTep()
+    {
+        var cha = OpenCode(OChungChi1184, "OpenCode");
+        var allowed = Tap("opencode.exe", "opencode-cli.exe");
+        var e = ExePhuAppLocker.Doc(SuKien(CliPath, FqbnThat1184, hash: H1184))!;
+        Assert.Same(cha, ExePhuAppLocker.TimCha(e, new[] { cha }, @"C:\Windows"));
+        var m = ExePhuAppLocker.TaoMuc(e, cha, Moc);
+        Assert.True(m.XinDuyet);                                       // sản phẩm BUN ≠ OpenCode ⇒ không tự cho, phải Ba Mẹ duyệt
+        Assert.False(ExePhuAppLocker.TheoChuKy(m));                    // tên gốc BUN.EXE ≠ tên tệp ⇒ ngoại lệ theo băm đúng tệp
+
+        // chưa có mục nào (lời duyệt từ luồng app lạ / bản cũ không ghi mục)
+        Assert.True(ExePhuAppLocker.NhanTheoNguoiKyCha(m, cha, null, allowed, OChungChi1184, @"C:\Windows"));
+        // mục cùng chỗ là tệp cũ (OpenCode cài lại, băm khác) ⇒ vẫn nhận tệp mới cùng người ký
+        var cuCungCho = MucKhongKy("0x" + H64);
+        Assert.True(ExePhuAppLocker.NhanTheoNguoiKyCha(m, cha, new[] { cuCungCho }, allowed, OChungChi1184, @"C:\Windows"));
+        // nhận xong: ngoại lệ theo băm của đúng tệp bị chặn
+        m.Dai = 1234;
+        var ds = ExePhuAppLocker.Gop(new List<ExePhuMuc> { cuCungCho }, m, allowed);
+        var fh = Assert.Single(ExePhuAppLocker.NgoaiLe(ds, allowed)).Descendants("FileHash").Single();
+        Assert.Equal("0x" + H1184, (string?)fh.Attribute("Data"));
+
+        // Ba Mẹ chưa cho tên ⇒ không (đi luồng xin)
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(m, cha, null, Tap("opencode.exe"), OChungChi1184, @"C:\Windows"));
+        // chữ ký tệp không hợp lệ (WinVerifyTrust không qua) ⇒ không
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(m, cha, null, allowed, null, @"C:\Windows"));
+        // app cha không ký / người ký khác ⇒ không
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(m, OpenCode(null, null), null, allowed, OChungChi1184, @"C:\Windows"));
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(m, OpenCode("Roblox Corporation", "Roblox"), null, allowed, "Roblox Corporation", @"C:\Windows"));
+        // game ký số khác đổi tên thành opencode-cli.exe đặt vào thư mục OpenCode
+        var game = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(CliPath, @"O=ROBLOX CORPORATION, C=US\ROBLOX\ROBLOXPLAYERBETA.EXE\1.0.0.0", hash: H64))!, cha, Moc);
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(game, cha, null, allowed, "Roblox Corporation", @"C:\Windows"));
+        // exe không ký
+        var khongKy = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(CliPath, "-", hash: H64))!, cha, Moc);
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(khongKy, cha, null, allowed, null, @"C:\Windows"));
+        // tệp ký đúng nhưng ở chỗ bé thả tệp (Downloads)
+        var tha = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(@"C:\USERS\BE\DOWNLOADS\OPENCODE-CLI.EXE", FqbnThat1184, hash: H1184))!, cha, Moc);
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(tha, cha, null, allowed, OChungChi1184, @"C:\Windows"));
+        // Ba Mẹ đã duyệt một opencode-cli.exe KHÁC chỗ mà không ký / người ký khác ⇒ không tự nhận
+        var khacCho = MucKhongKy("0x" + H64); khacCho.DuongDan = @"C:\Tools\opencode-cli.exe";
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(m, cha, new[] { khacCho }, allowed, OChungChi1184, @"C:\Windows"));
+        // … còn mục khác chỗ cùng người ký thì không cản
+        var khacChoCungKy = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(CliMoi, FqbnThat1184, hash: H64))!, cha, Moc);
+        Assert.True(ExePhuAppLocker.NhanTheoNguoiKyCha(m, cha, new[] { khacChoCungKy }, allowed, OChungChi1184, @"C:\Windows"));
+    }
 }

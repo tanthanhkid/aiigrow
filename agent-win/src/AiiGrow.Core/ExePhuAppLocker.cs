@@ -106,9 +106,12 @@ public static class ExePhuAppLocker
         return (pub, prod, bin);
     }
 
-    private static readonly Regex ORegex = new(@"(?:^|,\s*)O=(?:""(?<q>[^""]*)""|(?<v>[^,]*))", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    // #1184: AppLocker ghi O= KHÔNG có ngoặc kép dù giá trị có dấu phẩy («O=ANOMALY INNOVATIONS, INC HTTPS://ANOMA.LY/, L=DOVER, …») ⇒ giá trị kéo tới dấu phẩy
+    // đứng trước khoá kế tiếp («, L=»), không cắt ở dấu phẩy đầu (trước đây ra «ANOMALY INNOVATIONS», lệch O= của chứng chỉ «Anomaly Innovations, Inc https://anoma.ly/»)
+    private static readonly Regex ORegex = new(@"(?:^|,\s*)O=(?:""(?<q>[^""]*)""|(?<v>.*?))\s*(?=,\s*[A-Za-z][A-Za-z0-9.]*\s*=|$)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-    /// <summary>Giá trị O= (tổ chức) trong tên nhà phát hành AppLocker hoặc Subject chứng chỉ («CN=…, O=…, L=…»).</summary>
+    /// <summary>Giá trị O= (tổ chức) trong tên nhà phát hành AppLocker hoặc Subject chứng chỉ («CN=…, O=…, L=…»). Giá trị có dấu phẩy: chứng chỉ để trong ngoặc
+    /// kép, AppLocker để trần — cả hai ra cùng một chuỗi.</summary>
     public static string? GiaTriO(string? ten)
     {
         if (string.IsNullOrWhiteSpace(ten)) return null;
@@ -240,6 +243,24 @@ public static class ExePhuAppLocker
                 && Thu(t) is { } ong && Thu(thuMoi) is { } ongMoi && B(ong, ongMoi));
         return ds.FirstOrDefault(m => m.XinDuyet && HieuLuc(m, allowed) && B(m.Ten, moi.Ten) && B(m.Cha, moi.Cha)
             && B(GiaTriO(m.Publisher), o) && B(m.Product, moi.Product) && B(m.Binary, moi.Binary) && CungCho(m.DuongDan));
+    }
+
+    /// <summary>Hai định danh tệp (băm AppLocker «0x…» / SHA-256 phẳng) cùng một tệp — không phân biệt hoa thường; thiếu một bên ⇒ không.</summary>
+    public static bool CungId(string? a, string? b) => !string.IsNullOrEmpty(a) && !string.IsNullOrEmpty(b) && string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>#1114 / #1184: Ba Mẹ đã cho TÊN exe phụ <paramref name="m"/> mà máy không có mục đúng tệp đang bị chặn — lời duyệt sinh từ luồng app lạ, bản agent cũ
+    /// không ghi mục, hay tệp cùng chỗ đã được thay (OpenCode cài lại) — nên trước đây bị giữ chặn mãi với «tệp này khác tệp Ba Mẹ đã duyệt», bé xin lại tên
+    /// cũng không đổi gì. Nhận ĐÚNG tệp này (ghim theo băm) khi: tệp ký số HỢP LỆ (<paramref name="oTepHopLe"/>: O= của chữ ký kiểm bằng WinVerifyTrust, cùng O= trong
+    /// chữ ký của mục) cùng người ký với exe app cha đang chạy (opencode-cli.exe và OpenCode.exe cùng Anomaly — sản phẩm / tên gốc khác: BUN, BUN.EXE), không ở chỗ
+    /// bé thả tệp, và không có mục Ba Mẹ đã duyệt cho tên này ở CHỖ KHÁC mà của người ký khác / không ký (Ba Mẹ đã duyệt chương trình khác mang tên đó).
+    /// Game đổi tên thành exe phụ không mang chữ ký của người ký app cha ⇒ vẫn chặn.</summary>
+    public static bool NhanTheoNguoiKyCha(ExePhuMuc m, AppChaChay cha, IEnumerable<ExePhuMuc>? ds, ISet<string> allowed, string? oTepHopLe, string? winDir = null)
+    {
+        bool B(string? a, string? b) => a != null && b != null && string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
+        if (!m.XinDuyet || !allowed.Contains(m.Ten) || GiaTriO(m.Publisher) is not { } o) return false;
+        if (!B(o, cha.O) || !B(oTepHopLe, cha.O)) return false;
+        if (string.IsNullOrWhiteSpace(m.DuongDan) || ProcessGuard.LaChoConThaTep(m.DuongDan, winDir)) return false;
+        return !(ds ?? Enumerable.Empty<ExePhuMuc>()).Any(x => x.XinDuyet && B(x.Ten, m.Ten) && !B(x.DuongDan, m.DuongDan) && !B(GiaTriO(x.Publisher), o));
     }
 
     private static readonly Regex BamRegex = new("^0x[0-9A-Fa-f]{64}$", RegexOptions.Compiled);
