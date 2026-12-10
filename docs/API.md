@@ -506,7 +506,7 @@ Bé **chưa có PIN** ⇒ chạm tên vào thẳng (`canDatPin: true` — máy n
 |---|---|
 | `POST con {ten, …, pin?: "4821"}` | «Thêm con» đặt PIN luôn (bỏ trống = chưa có PIN). Cũng nhận ở `con/:id/sua {pin}` |
 | `GET con/:id/pin` | màn «PIN của Bảo Anh» → `{coPin: true, pin: "4821", pinDatLuc: "2026-11-06T12:30:00.000Z", ten: "Bảo Anh"}` (mọi quyền xem được) |
-| `POST con/:id/pin {pin: "4821" \| null}` | «Lưu PIN mới» (chỉ Ba Mẹ; Người trông giúp 403) → `{coPin, pinDatLuc, ten}`. `null` = bỏ PIN. Xoá bộ đếm sai + mục «quên PIN» đang chờ |
+| `POST con/:id/pin {pin: "4821" \| null}` | «Lưu PIN mới» (chỉ Ba Mẹ; Người trông giúp 403) → `{coPin, pinDatLuc, ten}`. `null` = bỏ PIN. Xoá bộ đếm sai + mục «quên PIN» / «chưa có PIN» đang chờ. **#1127:** PIN trùng bé khác cùng nhà ⇒ 400 `pin_trung` «PIN này đang dùng cho <tên>, chọn số khác» (cả `POST con`); bé nối máy dùng chung ⇒ `null` bị từ chối 400 `pin_bat_buoc`. Bé chưa PIN vào máy chung (`dang-nhap-be`) ⇒ cảnh báo `chua_pin` (mục «Cần Ba Mẹ để ý» «Đặt PIN», mỗi bé một lần một ngày) |
 | `GET con/:id` | `coPin` thật (trước luôn false) + `pinDatLuc`; `may[]` thêm `dangDung` (id bé đang đăng nhập máy dùng chung), `baMeDungDen` (ISO \| null), `matMang` (bool) |
 
 **Agent `/api/device/*`** (Bearer = token máy; máy dùng chung Windows / Mac / điện thoại)
@@ -518,7 +518,7 @@ Bé **chưa có PIN** ⇒ chạm tên vào thẳng (`canDatPin: true` — máy n
 | `POST quen-pin {con}` | «Báo Ba Mẹ giúp con» → `{daGui: true, lapLai}` (`lapLai: true` = đã báo, chưa xử lý — không báo trùng). Ba Mẹ thấy mục `quen_pin` trong «Cần Ba Mẹ để ý»; đặt PIN mới ⇒ mục tự xong |
 | `POST ba-me-mo {ma}` | «Ba Mẹ nhập mã»: mã mở máy 6 số của CHÍNH máy này (cùng mã `GET /api/m/may/:id/ma-offline`) → `{baMeDung: {den, tu}, phut}` — «Ba Mẹ đang dùng máy» trong số phút mã mang (15 / 30 / 60). Bé đang dùng bị đăng xuất. **Mỗi mã một lượt** (Con thấy mã Ba Mẹ gõ cũng không dùng lại được sau «Khoá lại»). Lỗi `ma_sai` 401 `{conLan}` · `ma_tam_khoa` 429 `{choGiay}` (sai 5 lần ⇒ chờ 10 phút) · `ma_da_dung` 409 |
 | `POST dang-xuat` · `POST khoa-lai` | «Đổi bé / Đăng xuất» của bé, «Khoá lại» của Ba Mẹ → `{ok: true, khoa: true}`: bỏ bé đang dùng + xoá phiên Con của máy + hết «Ba Mẹ dùng» ⇒ máy về màn chọn tên |
-| `POST chon-con {con}` · `POST pin {con, pin}` | agent CŨ — vẫn chạy y như trước, KHÔNG kiểm PIN (tương thích, theo yêu cầu giữ agent đang chạy); KHÔNG ghi «bé đang dùng» (agent cũ không header = không bé nào). Khi mọi agent đã lên bản có PIN thì khoá đường này cho bé có PIN |
+| `POST chon-con {con}` · `POST pin {con, pin}` | agent CŨ — KHÔNG kiểm PIN; KHÔNG ghi «bé đang dùng». **#1127: máy dùng chung (≥ 2 bé nối) + bé có PIN ⇒ 400 `can_pin`** (phải qua `dang-nhap-be`); máy riêng / bé chưa PIN vẫn ra `{phienCon}` |
 
 ```json
 // GET /api/device/ho-so

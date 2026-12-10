@@ -94,7 +94,7 @@ test("cách ly: Ba Mẹ nhà khác không xem/duyệt được Con nhà này; to
   assert.equal((await m(`con/${conA}`, { tok: a })).status, 200, "Chỉ xem vẫn xem được");
 });
 
-test("máy dùng chung (L5 không PIN): Con chọn tên rồi mới mở phiên / gửi yêu cầu; Con nhà khác không vào được", async () => {
+test("máy dùng chung: Con chọn tên + PIN rồi mới mở phiên / gửi yêu cầu; Con nhà khác không vào được", async () => {
   const bm = await dangKy("0911000004", "Ba Tú");
   const an = (await m("con", { tok: bm, body: { ten: "An", pin: "1357" } })).body.id;
   await m("con", { tok: bm, body: { ten: "Bin", pin: "2468" } });
@@ -102,9 +102,10 @@ test("máy dùng chung (L5 không PIN): Con chọn tên rồi mới mở phiên 
   assert.equal((await dv("ho-so", { tok: may, body: {} })).body.con.length, 2);
   assert.equal((await dv("dong-bo", { tok: may, body: {} })).body.canChonCon, true);
   assert.equal((await dv("yeu-cau", { tok: may, body: { loai: "them_gio", phut: 15, lyDo: "x" } })).body.error, "chua_chon_con");
-  // PIN cũ (agent bản trước) bỏ qua — chọn tên là vào; đường mới chon-con
-  assert.equal((await dv("pin", { tok: may, body: { con: an, pin: "0000" } })).status, 200);
-  const pc = (await dv("chon-con", { tok: may, body: { con: an } })).body.phienCon;
+  // #1127: đường cũ (pin / chon-con) không kiểm PIN ⇒ bé có PIN bị từ chối; vào bằng dang-nhap-be + PIN
+  assert.equal((await dv("pin", { tok: may, body: { con: an, pin: "0000" } })).body.error, "can_pin");
+  assert.equal((await dv("chon-con", { tok: may, body: { con: an } })).body.error, "can_pin");
+  const pc = (await dv("dang-nhap-be", { tok: may, body: { con: an, pin: "1357" } })).body.phienCon;
   const pol = await dv("dong-bo", { tok: may, body: {}, hdr: { "x-phien-con": pc } });
   assert.equal(pol.body.con.ten, "An");
   assert.equal((await dv("yeu-cau", { tok: may, body: { loai: "mo_web", giaTri: "scratch.mit.edu", lyDo: "Để làm bài tập" }, hdr: { "x-phien-con": pc } })).status, 200);

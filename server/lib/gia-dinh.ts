@@ -6,7 +6,7 @@ import { coTacTu } from "./chuyen-doi.ts";
 import { newId, one, q, tx, type Q } from "./db.ts";
 import { sha, taoToken } from "./auth.ts";
 import { LoiNghiepVu } from "./loi.ts";
-import { LOI_PIN_DE_DOAN, maHoaPin, pinDeDoan } from "./pin-ma.ts";
+import { giaiPin, LOI_PIN_DE_DOAN, maHoaPin, pinDeDoan } from "./pin-ma.ts";
 import { canhBao, ghiSuKien } from "./nhat-ky.ts";
 import { saoChepCaiDat } from "./ghep-may.ts";
 import { coNoi, conChoMayMoi, datConMay, ghiNoi, idConMay, kiemConNha, laMotCon, loiMotCon, noiConMoiVaoMayChoCon } from "./may-nhieu-con.ts";
@@ -91,6 +91,7 @@ export async function taoCon(fam: string, b: { ten?: unknown; namSinh?: unknown;
       if (lai) return { id: lai.id, lai: true };
     }
     await trungTenCon(t, fam, ten, null);
+    if (pin) { await khoaPinNha(t, fam); await pinTrungNha(t, fam, null, pin); }       // #1127: hai bé trong nhà không trùng PIN
     const id = newId();
     await t(`insert into children(id, family_id, ten, nam_sinh, avatar, nhom, che_do_chan, pin_ma, pin_dat_luc)
               values ($1,$2,$3,$4,$5,$6,'theo_danh_sach',$7,$8)`, [id, fam, ten, nam, String(b.avatar ?? "rob").split("|")[0].slice(0, 12), nhom, pin ? maHoaPin(id, pin) : null, pin ? new Date() : null]);
@@ -172,6 +173,16 @@ export async function anhDaiDien(fam: string, id: string) {
   if (!r?.anh_dai_dien) throw new LoiNghiepVu("khong_thay", "Con chưa có ảnh đại diện", 404);
   return { mime: r.anh_mime ?? "image/jpeg", base64: Buffer.from(r.anh_dai_dien).toString("base64") };
 }
+
+/** #1127: PIN `pin` đã là PIN của bé khác CÙNG nhà (bỏ qua `boQua`) ⇒ lỗi `pin_trung` «PIN này đang dùng cho <tên>, chọn số khác».
+ *  Chỉ so trong nhà — hai nhà khác nhau đặt cùng PIN vẫn được. PIN lưu bản mã theo từng bé ⇒ giải từng bé rồi so. Gọi trong giao dịch có khoá `khoaPinNha`. */
+export async function pinTrungNha(t: Q, fam: string, boQua: string | null, pin: string) {
+  const ds = await t<{ id: string; ten: string; pin_ma: string | null }>(`select id, ten, pin_ma from children where family_id = $1 and pin_ma is not null order by created_at`, [fam]);
+  const trung = ds.find((c) => c.id !== boQua && giaiPin(c.id, c.pin_ma) === pin);
+  if (trung) throw new LoiNghiepVu("pin_trung", `PIN này đang dùng cho ${trung.ten}, chọn số khác`);
+}
+/** Khoá theo nhà cho lượt đặt PIN (hai lượt đặt cùng PIN cho hai bé song song không cùng lọt). */
+export const khoaPinNha = (t: Q, fam: string) => t(`select pg_advisory_xact_lock(hashtext($1))`, ["pin-con:" + fam]);
 
 /** PIN lúc tạo Con: bỏ trống ⇒ null; có thì đúng 4 chữ số. */
 function pinVao(v: unknown): string | null {
@@ -538,20 +549,22 @@ export const moHetCuaMay = (m: Pick<May, "child_id">, ds: Set<string>) => ({ moH
 
 // ---------------------------------------------------------------- đổi người trên máy dùng chung (L5: không PIN)
 
-/** Con chọn TÊN mình trên máy `may` (dùng chung, hoặc máy riêng của chính Con) ⇒ token phiên Con (12 giờ). Không còn PIN (thiết kế 05/11):
- *  máy đã ghép (token máy) là đủ tin — máy dùng chung đổi người bằng chọn tên. Tham số `_pin` (agent / app bản cũ còn gửi) bỏ qua. */
+/** Đường cũ (agent 05/11 «chọn tên không PIN» — POST chon-con / pin): Con chọn TÊN ⇒ token phiên Con (12 giờ), không ghi «bé đang dùng».
+ *  #1127: trên máy DÙNG CHUNG (≥ 2 bé nối), bé có PIN ⇒ từ chối `can_pin` (phải qua dang-nhap-be, có đếm sai) — đường này không kiểm PIN.
+ *  Máy riêng (một bé nối) vẫn vào như trước (dang-nhap-be cũng không hỏi PIN ở máy riêng). Không bản cài hiện hành nào còn gọi đường này. */
 export async function chonCon(may: May, con: string) {
-  const c = await one<{ id: string; family_id: string }>(`select id, family_id from children where id = $1`, [con]);
+  const c = await one<{ id: string; family_id: string; pin_ma: string | null }>(`select id, family_id, pin_ma from children where id = $1`, [con]);
   // #267: chỉ Con trong danh sách nối của máy
   if (!c || c.family_id !== may.family_id || !(await coNoi(may.id, c.id)))
     throw new LoiNghiepVu("khong_thay", "Không thấy hồ sơ này trên máy", 404);
+  if (c.pin_ma && (await idConMay(may.id)).length !== 1) throw new LoiNghiepVu("can_pin", "Nhập PIN 4 số nhé", 400);
   const t = taoToken();
   await q(`insert into kid_sessions(id, child_id, device_id, expires_at) values ($1,$2,$3, now() + interval '12 hours')`, [sha(t), c.id, may.id]);
   await ghiSuKien(may.family_id, "doi_nguoi_may", {}, { con: c.id, may: may.id });
   return t;
 }
 
-/** Tên cũ: «đăng nhập PIN» — giờ là chọn tên (PIN bỏ qua). Giữ cho agent / đường /api/device/pin bản cũ. */
+/** Tên cũ: «đăng nhập PIN» — đường /api/device/pin bản cũ, cùng luật chonCon (PIN gửi kèm không được kiểm ⇒ bé có PIN trên máy chung bị từ chối). */
 export const dangNhapPin = (may: May, con: string, _pin?: string) => chonCon(may, con);
 
 export const conTuPhien = (token: string) =>
