@@ -390,13 +390,6 @@ coBan["GET nhiem-vu/danh-muc"] = { muc: [
     viecDm("nv:t-k2", "Tập đàn 15 phút", 15, "ghi_am", "sach", true)] }] }] };
 coBan["POST nhiem-vu/danh-muc"] = (b) => ({ taoMoi: b?.viec?.length ?? 0, ids: (b?.viec ?? []).map((_, i) => `t-dm${i}`), boQua: 0 });
 const mauQua = (ma, ten, sao, loai, menhGia = null, o = {}) => ({ ma, ten, moTa: null, hinh: null, sao, loai, menhGia, chiCuoiTuan: false, tonKho: null, canXacNhan: true, daCo: false, ...o });
-// #1157/#1163: gợi ý quà nhà + trần sao — một nguồn máy chủ (server/lib/goi-y-qua.ts › goiYRa); chip dưới ô tên của «Tự đặt quà nhà».
-// Cùng dữ liệu với bản giả của #1161 (thiet-lap/qua) — hai nhánh cùng khai thì giữ MỘT dòng.
-coBan["GET qua/goi-y"] = { tranSao: 9999, saoGoiY: [50, 100, 200, 300], ds: [
-  { ma: "bua_toi", ten: "Chọn món bữa tối", sao: 50, loai: "dac_quyen", moTa: "Con chọn, Ba Mẹ nấu", hinh: "bua_toi", chiCuoiTuan: false },
-  { ma: "an_kem", ten: "Đi ăn kem", sao: 100, loai: "dac_quyen", moTa: "Ba Mẹ trao", hinh: "kem", chiCuoiTuan: false },
-  { ma: "do_choi_nho", ten: "Đồ chơi nhỏ", sao: 200, loai: "qua", moTa: "Ba Mẹ chọn mua", hinh: "do_choi", chiCuoiTuan: false },
-  { ma: "xem_phim", ten: "Đi xem phim", sao: 300, loai: "dac_quyen", moTa: "Chỉ cuối tuần", hinh: "phim", chiCuoiTuan: true }] };
 coBan["GET qua/thu-vien"] = { nhom: [
   { ma: "ba_me_mua", ten: "Quà Ba Mẹ mua", phu: "trả tiền", ds: [mauQua("aiicafe_20k", "AiiCafe 20k", 200, "voucher", 20000), mauQua("aiicafe_50k", "AiiCafe 50k", 500, "voucher", 50000),
     mauQua("sach_aiilab", "Sách AiiLab con chọn", 150, "voucher", 60000), mauQua("lego", "Bộ Lego", 800, "qua_vat_ly")] },
