@@ -94,11 +94,11 @@ export function KhoiAppMay({ ten, may, daXep, chon, ghep, chuaGhep, loc: locNgoa
         </View>
         <View style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, backgroundColor: M.chu }}><Chu kieu="rat" co={12} mau={M.diem}>Đã ghép</Chu></View>
       </View>
-      {chiDau ? null : rong ? (
+      {rong ? (
         <Chu kieu="dam" co={13.5} mau={M.chu3} style={{ marginHorizontal: 6 }}>
           {may.every((m) => m.nen === "ios") ? `iPhone, iPad không cho AiiGrow xem app đã cài — Ba Mẹ chọn app ở gợi ý hoặc gõ tên.` : `Mở AiiGrow trên máy ${ten} một lúc, danh sách app sẽ về đây.`}
         </Chu>
-      ) : (
+      ) : chiDau ? null : (
         <>
           {locNgoai === undefined ? <OTim gia={loc} doi={setLoc} goiY={`Lọc trong ${tong} app trên máy`} nhan="Lọc app trên máy" /> : null}
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 6 }}>

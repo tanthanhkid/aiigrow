@@ -1,9 +1,8 @@
 // #1155: «Gợi ý cho <con>» theo 4 nhóm (lib/goi-y-app) — bàn bm-thiet-lap-con them-mdujxlg2 · them-at57ypdc, bm-ung-dung them-vw103x88 (bản 10/12).
-// Mỗi nhóm: chấm + tên nhóm, bên phải «mặc định <chế độ>»; mỗi dòng icon + tên + dòng phụ + nút ＋ tròn. Chạm dòng ⇒ ngay dưới hiện «<app> có trừ sao không?»
-// với chế độ mặc định của nhóm chọn sẵn.
-//  · Có `chon` (màn Thêm app): chọn nhiều app, nút đáy của màn ghi (giống KetQuaThem, dùng chung ChonThem / bamChonThem / datNhomThem).
-//  · Có `them` (Lần đầu › App): chọn chế độ là thêm luôn vào danh sách của bé.
-import { useState } from "react";
+// Mỗi nhóm: chấm + tên nhóm, bên phải «mặc định <chế độ>»; mỗi dòng icon + tên + dòng phụ + nút ＋ tròn.
+//  · Có `chon` (màn Thêm app): chạm dòng ⇒ chọn, ngay dưới hiện «<app> có trừ sao không?» với chế độ mặc định của nhóm chọn sẵn; nút đáy của màn ghi
+//    (giống KetQuaThem, dùng chung ChonThem / bamChonThem / datNhomThem).
+//  · Có `them` (Lần đầu › App): chạm ＋ là thêm ngay theo chế độ mặc định của nhóm (đổi bằng cách chạm app đã thêm ⇒ «Đổi app»).
 import { View } from "react-native";
 import type { Nhom } from "./app-web";
 import type { ChonThem, MucThem } from "./ds-chung";
@@ -18,7 +17,6 @@ type Chon = { chon: ChonThem; doi: (m: MucThem) => void; datNhom: (m: MucThem, n
 type Them = { them: (ten: string, nhom: Nhom) => void; chon?: undefined; doi?: undefined; datNhom?: undefined };
 
 export function GoiYAppTheoNhom({ tieu, nhom, ...p }: { tieu: string; nhom: NhomGoiYApp[] } & (Chon | Them)) {
-  const [mo, setMo] = useState<string | null>(null);        // chế độ `them`: dòng đang mở câu hỏi
   if (!nhom.length) return null;
   return (
     <View style={{ gap: 8 }}>
@@ -33,16 +31,16 @@ export function GoiYAppTheoNhom({ tieu, nhom, ...p }: { tieu: string; nhom: Nhom
           <KhoiNhom>
             {g.ds.map((a, i) => {
               const m = mucGoiYApp(a, g.nhom);
-              const c = p.chon ? p.chon.get(m.k) : mo === m.k ? { m, nhom: g.nhom } : undefined;
+              const c = p.chon?.get(m.k);
               return (
                 <View key={m.k} style={{ paddingBottom: c ? 12 : 0 }}>
                   <DongDen dau={i === 0} tieu={a.ten} phu={a.phu} trai={<OIconTrang ic={m.ic} />} chon={!!c}
-                    bam={() => (p.chon ? p.doi(m) : setMo(mo === m.k ? null : m.k))}
+                    bam={() => (p.chon ? p.doi(m) : p.them(a.ten, g.nhom))}
                     phai={<View accessibilityRole="button" accessibilityLabel={`${p.chon ? "Chọn" : "Thêm"} ${a.ten}`} accessibilityState={{ selected: !!c }}><NutChon chon={!!c} /></View>} />
                   {c ? (
                     <View style={{ gap: 8, marginTop: 2 }}>
                       <Chu kieu="rat" co={13.5} mau={M.chu} style={{ marginHorizontal: 2 }}>{`${a.ten} có trừ sao không?`}</Chu>
-                      <ChonNhomNgang gia={c.nhom} doi={(n) => { if (p.chon) p.datNhom(m, n); else { setMo(null); p.them(a.ten, n); } }} />
+                      <ChonNhomNgang gia={c.nhom} doi={(n) => p.datNhom?.(m, n)} />
                     </View>
                   ) : null}
                 </View>

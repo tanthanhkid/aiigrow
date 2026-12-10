@@ -106,13 +106,15 @@ function ThemAppCon({ con }: { con: string }) {
     await tai();
   }));
   if (!d) return <Man lui={{ chu: "", bam: ve }} tieu="Thêm app"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
-  const q = chuan(tim);
+  // tên không có chữ Latin / số (抖音, emoji) ⇒ giữ nguyên ký tự, chỉ bỏ khoảng trắng (cùng cách máy chủ khoaTen) — không để thành "" rồi không thêm được
+  const q = chuan(tim) || tim.trim().replace(/\s+/g, "");
   // gõ ≥ 2 ký tự mới hiện kết quả: khớp đúng tên trước, rồi tên bắt đầu bằng chữ gõ, rồi tên chứa chữ gõ (app tương tự); cùng mức ⇒ app bé dùng nhiều / phổ biến trước (#1065)
   const kq = q.length < 2 ? [] : tatCa.filter((u) => chuan(u.ten).includes(q) || chuan(u.muc).includes(q))
     .sort((a, b) => Number(chuan(b.ten) === q) - Number(chuan(a.ten) === q) || Number(chuan(b.ten).startsWith(q)) - Number(chuan(a.ten).startsWith(q)) || soThuTuThem(a, b))
     .slice(0, 20);
   // #1155: app ngoài danh sách vẫn thêm được — không khớp đúng tên ⇒ dòng «Đúng tên Ba Mẹ gõ» (gửi theo tên, máy chủ chờ máy báo app thật)
   const goTen = tim.trim().slice(0, 60);
+  const trongGoiY = new Set(goiYHien.flatMap((g) => g.ds.map((a) => chuan(a.ten))));
   if (q.length >= 2 && !kq.some((u) => chuan(u.ten) === q) && !daXep.has(q)) kq.push({ k: q, ten: goTen, muc: goTen, anh: null, phu: "Đúng tên Ba Mẹ gõ", tinhGio: !khongTinh(goTen) });
   const mt = (u: Ung): MucThem => ({ k: u.k, ten: u.ten, phu: u.phu, anh: u.anh, ic: icCuaApp(`${u.ten} ${u.muc}`), nhom: u.tinhGio ? "tinh_phut" : "khong_tinh_phut" });
   const luu = () => motLan("luu", () => lam(async () => {
@@ -138,6 +140,10 @@ function ThemAppCon({ con }: { con: string }) {
         <KhoiAppMay chiDau ten={d.ten} may={d.may} loc={tim.trim()} daXep={(a) => daXep.has(chuan(a.ten))} chon={(a, n) => themNgay(a.ten, n)}
           ghep={() => router.push({ pathname: "/may/them", params: { con } })} />
         <GoiYAppTheoNhom tieu={`Gợi ý cho ${d.ten}`} nhom={goiYHien} chon={chon} doi={(m) => setChon(bamChonThem(m))} datNhom={(m, n) => setChon(datNhomThem(m, n))} />
+        {/* app đã chọn từ ô tìm (không nằm trong gợi ý) ⇒ khối «Đã chọn» để còn thấy / bỏ chọn */}
+        {[...chon.keys()].some((x) => !trongGoiY.has(x)) ? (
+          <KetQuaThem go="" kq={[]} chon={new Map([...chon].filter(([x]) => !trongGoiY.has(x)))} doi={(m) => setChon(bamChonThem(m))} datNhom={(m, n) => setChon(datNhomThem(m, n))} trong="" chuaGo="" />
+        ) : null}
       </> : null}
       {tim.trim().length >= 2 ? (
         <KetQuaThem go={tim} kq={kq.map(mt)} chon={chon} doi={(m) => setChon(bamChonThem(m))} datNhom={(m, n) => setChon(datNhomThem(m, n))}

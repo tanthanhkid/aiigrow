@@ -19,7 +19,7 @@ export const GOI_Y_APP: NhomGoiYApp[] = [
     { ten: "Khan Academy", phu: "Toán, khoa học" },
     { ten: "Hocmai", phu: "Học online các môn" },
     { ten: "ELSA Speak", phu: "Luyện phát âm tiếng Anh" },
-    { ten: "Từ điển Laban", phu: "Tra từ Anh – Việt" },
+    { ten: "Từ điển", phu: "Tra từ Anh – Việt (Laban, Cambridge…)" },
   ] },
   { k: "lien_lac", ten: "Liên lạc học tập", nhom: "khong_tinh_phut", ds: [
     { ten: "Google Classroom", phu: "Xem và nộp bài thầy cô giao" },
@@ -31,7 +31,7 @@ export const GOI_Y_APP: NhomGoiYApp[] = [
   ] },
   { k: "sang_tao", ten: "Sáng tạo", nhom: "khong_tinh_phut", ds: [
     { ten: "Canva", phu: "Làm poster, bài thuyết trình" },
-    { ten: "Scratch", phu: "Tự làm game, hoạt hình" },
+    { ten: "Lập trình Scratch", phu: "Tự làm game, hoạt hình" },
     { ten: "ibis Paint X", phu: "Vẽ tranh" },
     { ten: "GarageBand", phu: "Tự làm nhạc" },
     { ten: "Minecraft Education", phu: "Học qua thế giới khối" },

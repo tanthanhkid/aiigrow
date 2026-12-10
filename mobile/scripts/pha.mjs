@@ -2386,12 +2386,10 @@ await kichBan("Lần đầu · bước 5 trọn luồng (#490): Theo danh sách 
   await di("/chao"); await js(`sessionStorage.setItem("aiigrow.thiet-lap", ${JSON.stringify(JSON.stringify(TL))})`);
   await goi("Page.navigate", { url: `${GOC}/thiet-lap/app` });
   xet(await doi("Bảo Anh dùng app thế nào?"), "mở bước 5 · app");
-  // #508: ＋ ở «Gợi ý cho» mở NGAY câu hỏi nhóm tại dòng (không qua màn tìm kiếm); chọn nhóm là thêm luôn
+  // #1155: ＋ ở «Gợi ý cho» thêm NGAY theo chế độ mặc định của nhóm (Học tập ⇒ Không trừ sao); đổi bằng cách chạm app đã thêm
   await bamChon('[aria-label="Thêm VioEdu"]');
-  xet(await doi("VioEdu có trừ sao không?") && (await chu()).includes("Bảo Anh dùng app thế nào?"), "＋ ở gợi ý ⇒ hỏi nhóm ngay tại chỗ, không sang màn Thêm app");
-  await bamTrong('[role="radio"]', "Trừ sao");
-  await doi("Bảo Anh dùng app thế nào?");
-  xet((await tlNay()).apps?.some((a) => a.ten === "VioEdu" && a.tinhGio === true), "chọn nhóm ⇒ VioEdu vào thiết lập ngay, tinhGio true (hai chạm)");
+  await sleep(300);
+  xet((await tlNay()).apps?.some((a) => a.ten === "VioEdu" && a.tinhGio === false) && (await chu()).includes("Bảo Anh dùng app thế nào?"), "＋ ở gợi ý ⇒ VioEdu vào thiết lập ngay, mặc định Không trừ sao (một chạm, không sang màn khác)");
   // chạm app đã thêm ⇒ Đổi app (chỉ một cách đổi — không chip trong dòng)
   await bam("Roblox");
   xet(await doi("Roblox có trừ sao không?"), "chạm app đã thêm ⇒ «Đổi app»");
@@ -2466,12 +2464,9 @@ await kichBan("#1155 Lần đầu · bước App: máy đã ghép ⇒ dòng «Ap
   xet(iNhom.every((x, i) => x >= 0 && (i === 0 || x > iNhom[i - 1])), `đủ 4 nhóm đúng thứ tự (${iNhom.join(", ")})`);
   xet((c.match(/mặc định Không trừ sao/g) ?? []).length === 3 && (c.match(/mặc định Trừ sao/g) ?? []).length === 1, "Học tập / Liên lạc / Sáng tạo mặc định Không trừ sao, Giải trí mặc định Trừ sao");
   await bamChon('[aria-label="Thêm Roblox"]');
-  xet(await doi("Roblox có trừ sao không?"), "＋ ở gợi ý ⇒ hỏi nhóm ngay tại dòng");
-  xet(await coChon('[role="radio"][aria-checked="true"][aria-label^="Trừ sao"]'), "Giải trí ⇒ chọn sẵn Trừ sao");
-  await bamTrong('[role="radio"]', "Trừ sao");
   await sleep(300);
   const t = await tlNay();
-  xet(t.apps?.length === 1 && t.apps[0].ten === "Roblox" && t.apps[0].tinhGio === true, "chọn «Trừ sao» ⇒ Roblox vào thiết lập, tinhGio true");
+  xet(t.apps?.length === 1 && t.apps[0].ten === "Roblox" && t.apps[0].tinhGio === true, "＋ Roblox (Giải trí) ⇒ vào thiết lập ngay, mặc định Trừ sao");
   xet(!(await js(`!!document.querySelector('[aria-label="Thêm Roblox"]')`)), "app đã thêm không còn trong gợi ý");
   kb["GET con/c1"] = { ...conCt("c1", "Bảo Anh"), may: [] };
   await goi("Page.navigate", { url: `${GOC}/thiet-lap/app` });
@@ -3117,7 +3112,7 @@ await kichBan("#967 Tab App & web: «+ Thêm app» ngay trên tab (không qua «
   await doi("+ Thêm app");
   await bam("+ Thêm app");
   xet(await doi("Thêm app cho"), "mở thẳng màn Thêm app của bé");
-  xet(await doi("Chọn «Trừ sao» hoặc «Không trừ» ở app phía trên là thêm ngay"), "#1052: chưa chọn ⇒ dòng sát nút nói đúng cách thêm (danh sách thêm ngay)");
+  xet(await doi("Chạm ＋ ở app muốn thêm, hoặc gõ tên app để tìm"), "#1052/#1155: chưa chọn ⇒ dòng sát nút nói đúng cách thêm (chạm ＋ ở gợi ý)");
   xet(!(await chu()).includes("danh sách trên"), "#1052: không còn «Chạm chọn app ở danh sách trên»");
 });
 
