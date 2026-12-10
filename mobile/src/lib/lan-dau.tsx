@@ -166,14 +166,22 @@ export function NutSdt({ bam, bien }: { bam: () => void; bien?: "moi" }) {
 /** Vàng nâu của liên kết trong bàn «Ánh kim» (#8a6a2b) — sậm hơn một nấc để chữ 14 đạt tương phản 4,5:1 trên nền kem. */
 export const VANG_NAU = "#7a5c22";
 
-/** «Tiếp tục là đồng ý Điều khoản và Quyền riêng tư» (bàn `.ghi`: cao 32, chữ 12,5 thường + hai cụm đậm 800 navy). */
-export const DieuKhoan = ({ vang }: { /** bàn them-ux0c23p4: hai cụm đậm 600 màu vàng nâu */ vang?: boolean }) => (
-  <View style={{ minHeight: 32, alignItems: "center", justifyContent: "center" }}>
-    <Chu co={12.5} mau={M.chu3} style={{ textAlign: "center" }}>
-      Tiếp tục là đồng ý <Chu kieu={vang ? "dam" : "rat"} co={12.5} mau={vang ? VANG_NAU : M.chinhInk}>Điều khoản</Chu> và <Chu kieu={vang ? "dam" : "rat"} co={12.5} mau={vang ? VANG_NAU : M.chinhInk}>Quyền riêng tư</Chu>
+/** «Tiếp tục là đồng ý Điều khoản và Quyền riêng tư» (bàn `.ghi`: cao 32, chữ 12,5 thường + hai cụm đậm 800 navy). #1125: hai cụm là liên kết
+ * ⇒ màn «Điều khoản & Quyền riêng tư» (them-yf8dduiy, dieu-khoan.tsx) mở đúng tab. */
+export const DieuKhoan = ({ vang }: { /** bàn them-ux0c23p4: hai cụm đậm 600 màu vàng nâu */ vang?: boolean }) => {
+  const cum = (chu: string, tab: "dieu-khoan" | "rieng-tu") => (
+    <Chu kieu={vang ? "dam" : "rat"} co={12.5} mau={vang ? VANG_NAU : M.chinhInk}>
+      <Text accessibilityRole="link" onPress={() => router.push({ pathname: "/dieu-khoan", params: { tab } })}>{chu}</Text>
     </Chu>
-  </View>
-);
+  );
+  return (
+    <View style={{ minHeight: 32, alignItems: "center", justifyContent: "center" }}>
+      <Chu co={12.5} mau={M.chu3} style={{ textAlign: "center" }}>
+        Tiếp tục là đồng ý {cum("Điều khoản", "dieu-khoan")} và {cum("Quyền riêng tư", "rieng-tu")}
+      </Chu>
+    </View>
+  );
+};
 
 /** Ô nhập kiểu lòng chảo (thiết kế: nền xám lõm, không viền) + nhãn trái / ghi chú phải + nút mắt cho mật khẩu. */
 const TICK_BAN = `<svg viewBox="0 0 256 256" fill="#0A1629"><path d="M104,208a12,12,0,0,1-8.49-3.51l-56-56a12,12,0,0,1,17-17L104,179l89.51-89.52a12,12,0,0,1,17,17l-98,98A12,12,0,0,1,104,208Z"/></svg>`;
