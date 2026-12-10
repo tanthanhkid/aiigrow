@@ -384,8 +384,15 @@ public sealed class AgentRuntime
     {
         lock (_gate)
         {
-            if (_policy == null) return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            return XinThemChonView.MucDaDuyet(PolicyChoBe().P);
+            var rong = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (_policy == null) return rong;
+            var p = PolicyChoBe().P;
+            // máy chung: bé khác bé của Policy mà chưa có gói luật riêng ⇒ PolicyChoBe mượn luật bé kia (có mạng: _policy; mất mạng: bản «Cần có mạng»
+            // chép nông) ⇒ không ẩn gì theo luật mượn, lưới như trước
+            var be = BeHienTai();
+            if (p.LockReason == LockReasons.CanMang) return rong;
+            if (be != null && be != _policyBe && ReferenceEquals(p, _policy)) return rong;
+            return XinThemChonView.MucDaDuyet(p);
         }
     }
 

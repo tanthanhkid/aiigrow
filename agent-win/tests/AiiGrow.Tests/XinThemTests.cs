@@ -162,20 +162,25 @@ public class CongCuHeThong780Tests
         var ds = new[]
         {
             new AppTrenMay { Muc = "OpenCode.exe", Ten = "OpenCode 2.5.0" }, new AppTrenMay { Muc = "mspaint.exe", Ten = "Paint" },
-            new AppTrenMay { Muc = "Microsoft.MinecraftUWP", Ten = "Minecraft" },
+            new AppTrenMay { Muc = "Microsoft.MinecraftUWP", Ten = "Minecraft" }, new AppTrenMay { Muc = "minecraft.windows.exe", Ten = "Minecraft Launcher" },
         };
         var p = new Policy { AllowedApps = new() { "opencode.exe" } };
-        // bí danh exe của gói Store được duyệt ⇒ app (mục chính là gói) cũng đã duyệt
+        // mục chính (gói Store) được duyệt ⇒ bí danh exe của gói cũng đã duyệt — đúng chiều thực thi (ChanAppThat.MoRongTen)
         var mucChinh = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["minecraft.windows.exe"] = "Microsoft.MinecraftUWP" };
-        p.AppTinhGio.Add("minecraft.windows.exe");
+        p.AppTinhGio.Add("Microsoft.MinecraftUWP");
         var dd = XinThemChonView.DanhDauDaDuyet(ds, XinThemChonView.MucDaDuyet(p), mucChinh);
-        Assert.Equal(new[] { true, false, true }, dd.Select(a => a.DaDuyet).ToArray());
+        Assert.Equal(new[] { true, false, true, true }, dd.Select(a => a.DaDuyet).ToArray());
         Assert.Equal(new[] { "Paint" }, XinThemChonView.ChoXin(dd).Select(a => a.Ten).ToArray());
+
+        // chiều ngược: chỉ bí danh được duyệt ⇒ mục chính (gói) KHÔNG coi là đã duyệt — thực thi không thả gói, Con vẫn phải xin được
+        var chiBiDanh = new Policy { AppTinhGio = new() { "minecraft.windows.exe" } };
+        var dd2 = XinThemChonView.DanhDauDaDuyet(ds, XinThemChonView.MucDaDuyet(chiBiDanh), mucChinh);
+        Assert.Equal(new[] { false, false, false, true }, dd2.Select(a => a.DaDuyet).ToArray());
         Assert.All(ds, a => Assert.False(a.DaDuyet));   // danh sách gốc không bị sửa
 
         // Ba Mẹ thu hồi (luật mới không còn) ⇒ lần hỏi sau app hiện lại
         var thuHoi = XinThemChonView.DanhDauDaDuyet(ds, XinThemChonView.MucDaDuyet(new Policy()), mucChinh);
-        Assert.Equal(3, XinThemChonView.ChoXin(thuHoi).Count);
+        Assert.Equal(4, XinThemChonView.ChoXin(thuHoi).Count);
         Assert.Empty(XinThemChonView.DanhDauDaDuyet(null, new HashSet<string>()));
     }
 
@@ -215,6 +220,7 @@ public class CongCuHeThong780Tests
     [Theory]
     [InlineData("Đường Lên Đỉnh Olympia", "duong len dinh olympia")]
     [InlineData("  Từ   điển ", "tu dien")]
+    [InlineData("La\u0323c Vie\u0302\u0323t", "lac viet")]   // dấu rời (NFD)
     [InlineData(null, "")]
     public void BoDau_ChuThuongKhongDau(string? vao, string ra) => Assert.Equal(ra, XinThemChonView.BoDau(vao));
 }

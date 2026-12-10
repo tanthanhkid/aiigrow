@@ -178,14 +178,12 @@ public static class XinThemChonView
         return tap;
     }
 
-    /// <summary>#1154: bản sao danh sách có dấu <see cref="AppTrenMay.DaDuyet"/> — app có mục (hoặc bí danh trỏ về mục đó, <paramref name="mucChinh"/>:
-    /// bí danh → mục chính) nằm trong <paramref name="daDuyet"/>. Không sửa danh sách gốc (dịch vụ giữ lần quét).</summary>
+    /// <summary>#1154: bản sao danh sách có dấu <see cref="AppTrenMay.DaDuyet"/> — app có mục nằm trong <paramref name="daDuyet"/>, mở rộng MỘT chiều
+    /// mục chính → bí danh đúng như lúc thực thi (<see cref="ChanAppThat.MoRongTen"/>; <paramref name="mucChinh"/>: bí danh → mục chính). Bí danh được
+    /// duyệt KHÔNG kéo mục chính thành đã duyệt (thực thi không thả mục chính ⇒ ẩn đi thì Con mất đường xin). Không sửa danh sách gốc.</summary>
     public static List<AppTrenMay> DanhDauDaDuyet(IEnumerable<AppTrenMay>? ds, ISet<string> daDuyet, IReadOnlyDictionary<string, string>? mucChinh = null)
     {
-        var tap = new HashSet<string>(daDuyet, StringComparer.OrdinalIgnoreCase);
-        if (mucChinh != null)
-            foreach (var m in daDuyet)
-                if (mucChinh.TryGetValue(m, out var chinh) && !string.IsNullOrWhiteSpace(chinh)) tap.Add(chinh);
+        var tap = new HashSet<string>(ChanAppThat.MoRongTen(daDuyet, mucChinh), StringComparer.OrdinalIgnoreCase);
         return (ds ?? Enumerable.Empty<AppTrenMay>())
             .Select(a => new AppTrenMay { Muc = a.Muc, Ten = a.Ten, DaDuyet = tap.Contains((a.Muc ?? "").Trim()) })
             .ToList();
@@ -213,6 +211,8 @@ public static class XinThemChonView
         {
             if (char.IsWhiteSpace(c)) { if (!trang && sb.Length > 0) sb.Append(' '); trang = true; continue; }
             trang = false;
+            // dấu rời (base + U+0300/0301/0303/0309/0323…: bàn phím / tên app dạng NFD) — CharUnicodeInfo không phụ thuộc ICU
+            if (char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.NonSpacingMark) continue;
             var i = CoDau.IndexOf(c);
             sb.Append(i >= 0 ? KhongDau[i] : c);
         }
