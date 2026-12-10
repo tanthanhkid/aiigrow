@@ -3,6 +3,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 import { LoiApi, NHOM_NV } from "@/lib/api";
+import { icHinhViec } from "@/lib/kho-hinh";
 import { kid, type NvTreSao } from "@/lib/api-tre";
 import { D } from "@/lib/diu";
 import { useLam } from "@/lib/ui";
@@ -26,7 +27,7 @@ export default function ChiTietNv() {
   const { dangChay, loi: loiLam, lam } = useLam();
   if (!d) return <ManD lui="/tre/nhiem-vu"><ChoD loi={loi} matMang={matMang} tai={tai} /></ManD>;
   const tuCham = d.tu_cham || d.bang_chung === "tu_dong";
-  const ic = NHOM_NV[d.nhom]?.ic ?? NHOM_NV.khac.ic;
+  const ic = icHinhViec(d) ?? NHOM_NV[d.nhom]?.ic ?? NHOM_NV.khac.ic;   // #1166
   const batDau = () => lam(async () => {
     const r = await kid.goi<{ luot: string }>(`nhiem-vu/${d.id}/bat-dau`, {});
     batDauLuc(r.luot);

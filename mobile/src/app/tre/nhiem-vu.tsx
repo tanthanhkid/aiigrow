@@ -3,6 +3,7 @@
 import { router } from "expo-router";
 import { View } from "react-native";
 import { NHOM_NV } from "@/lib/api";
+import { icHinhViec } from "@/lib/kho-hinh";
 import { kid, type NhaTre, type NvTre, type NvTreSao } from "@/lib/api-tre";
 import { D } from "@/lib/diu";
 import { SaoV } from "@/lib/ui";
@@ -43,7 +44,7 @@ export default function NhiemVu() {
   const mo = (x: NvTreSao) => x.trang_thai_con === "can_bo_sung" ? router.push(`/tre/chup-lai/${x.luot_dang}?nv=${x.id}`)
     : x.trang_thai_con === "dang_lam" ? router.push(`/tre/dang/${x.luot_dang}?nv=${x.id}`) : router.push(`/tre/nv/${x.id}`);
   const dong = (x: NvTreSao, kieu: "lai" | "cho" | "lam" | "xong") => {
-    const ic = NHOM_NV[x.nhom]?.ic ?? NHOM_NV.khac.ic;
+    const ic = icHinhViec(x) ?? NHOM_NV[x.nhom]?.ic ?? NHOM_NV.khac.ic;   // #1166: hình Ba Mẹ chọn cho việc
     const tuCham = x.tu_cham || x.bang_chung === "tu_dong";
     const tuChoi = kieu === "cho" ? null : cauTuChoi(x);          // #433 B12: Con thấy vì sao Ba Mẹ chưa nhận lượt trước
     const phu = kieu === "cho" ? `Chờ duyệt · ${CACH[x.bang_chung] ?? "Ảnh"}` : kieu === "lai" ? phuNv(x as NvTre)

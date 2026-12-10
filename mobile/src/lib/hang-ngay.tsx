@@ -11,6 +11,7 @@ import { cachKhoa, cauKhoaMay, mayDangKhoa } from "./noi-1411";
 import { nganTen, tenGocMay } from "./may-nhieu-con";
 import { khoaTen, laWeb } from "./ui-bm3";
 import { MAU_HO_SO } from "./lan-dau";
+import { hinhMa } from "./kho-hinh";
 import { BangTruot, BaoLoi, BieuTron, CanhGiua, Chu, DauSach, gioPhut, Icon, Icon3D, IconNet, M, Man, Nut, TickDong, useLam, type LinhVat, type MauBt, type TenIcon } from "./ui";
 
 // ---------------------------------------------------------------- kiểu dữ liệu (docs/API.md «Thiết kế chốt 05/11»)
@@ -87,29 +88,10 @@ export function cauLapLai(l: string | null | undefined) {
 /** Cách con báo xong (`bang_chung`). */
 export const CACH_BAO: Record<string, string> = { anh: "chụp ảnh", ghi_am: "ghi âm", xong: "bấm «Xong»", van_ban: "viết", viet: "viết", tu_dong: "tự chấm", tu_cham: "tự chấm" };
 export const cachBao = (b: string | null | undefined) => CACH_BAO[b ?? ""] ?? "chụp ảnh";
-/** Hình nhiệm vụ (`tasks.hinh`, mã của bộ nhiệm vụ) → icon 3D sẵn có + màu viên. */
-const HINH: Record<string, [TenIcon, MauBt]> = {
-  choi: ["lau", "lam"], ban_chai: ["tia", "xanh"], sach: ["sach", "xanh"], cap: ["mu", "tim"], rob: ["game", "tim"], cay: ["tia", "xanh"], bat: ["chen", "lam"],
-  ao: ["lau", "lam"], rac: ["lau", "xam"], ban_an: ["chen", "cam"], ban_hoc: ["ban", "lam"], vo: ["but", "tim"], but: ["but", "tim"], the_tu: ["sach", "tim"],
-  day: ["chay", "cam"], the_duc: ["chay", "cam"], rau: ["coc", "xanh"], ngu: ["trang_ngu", "tim"],
-  // hình chọn ở «Ba Mẹ tự thêm» (thiết kế 6pjz1stu / bwlkjyw5 lưu thẳng tên icon)
-  lau: ["lau", "lam"], chay: ["chay", "cam"], tim: ["tim", "do"], camera: ["camera", "lam"],
-  // #1165: mã hình của kho việc «Một ngày của <Con>» (55 hình màn «Chọn hình cho việc» them-468cr8si) — tạm trỏ icon gần nhất, kho hình thật thay sau
-  cay_but: ["but", "tim"], vo_ghi: ["but", "tim"], may_tinh: ["may_tinh", "tim"], chu_abc: ["sach", "tim"], ngoai_ngu: ["sach", "tim"], tu_duy: ["tia", "tim"],
-  thi_nghiem: ["coc", "xanh"], robot: ["game", "tim"], lap_trinh: ["laptop", "tim"],
-  dan_piano: ["sao", "tim"], dan_guitar: ["sao", "tim"], trong: ["sao", "tim"], hat: ["sao", "tim"], nhac: ["sao", "tim"], ve_tranh: ["but", "cam"], co_ve: ["but", "cam"],
-  thu_cong: ["sao", "cam"], lego: ["game", "cam"], may_anh: ["camera", "lam"],
-  chay_bo: ["chay", "cam"], boi: ["chay", "lam"], bong_da: ["chay", "cam"], bong_ro: ["chay", "cam"], da_cau_cau_long: ["chay", "cam"], bong_ban: ["chay", "cam"],
-  nhay_day: ["chay", "cam"], dap_xe: ["chay", "cam"], yoga: ["chay", "xanh"], hit_dat_tap_ta: ["chay", "cam"],
-  quet_nha: ["lau", "lam"], lau_nha: ["lau", "lam"], lau_ban: ["lau", "lam"], do_rac: ["lau", "xam"], may_giat: ["lau", "lam"], phoi_do: ["lau", "lam"],
-  gap_quan_ao: ["lau", "lam"], rua_chen: ["chen", "lam"], nau_com: ["chen", "cam"], nhat_rau: ["coc", "xanh"], tuoi_cay: ["tia", "xanh"], chau_cay: ["tia", "xanh"],
-  cho_thu_cung_an: ["tim", "cam"], di_cho: ["nha", "cam"], cham_ba_me: ["tim", "do"],
-  danh_rang: ["tia", "xanh"], tam_goi: ["tia", "lam"], day_dung_gio: ["dongho", "vang"], di_ngu: ["trang_ngu", "tim"], uong_nuoc: ["coc", "lam"],
-  soan_cap: ["mu", "tim"], don_giuong: ["trang_ngu", "lam"], goi_ong_ba: ["dt", "do"], viet_thiep: ["but", "do"], yeu_thuong: ["tim", "do"],
-};
 const NHOM_HINH: Record<string, [TenIcon, MauBt]> = { doc_sach: ["sach", "xanh"], viec_nha: ["chen", "lam"], hoc_tap: ["mu", "tim"], van_dong: ["chay", "cam"], ky_nang: ["sao", "vang"] };
+/** Hình nhiệm vụ: mã cũ ra như trước, mã kho 55 hình (#1166) ⇒ icon + màu nhóm của kho (lib/kho-hinh › hinhMa); không có ⇒ theo nhóm việc. */
 export const hinhNv = (x: { hinh?: string | null; nhom?: string; bang_chung?: string }): [TenIcon, MauBt] =>
-  (x.bang_chung === "tu_dong" ? ["game", "tim"] : HINH[x.hinh ?? ""] ?? NHOM_HINH[x.nhom ?? ""] ?? ["sao", "vang"]);
+  (x.bang_chung === "tu_dong" ? ["game", "tim"] : hinhMa(x.hinh) ?? NHOM_HINH[x.nhom ?? ""] ?? ["sao", "vang"]);
 /** Biểu tượng loại máy. */
 export const IC_MAY: Record<MayCon["nen"], TenIcon> = { windows: "laptop", mac: "laptop", ios: "tablet", android: "dt" };
 /** #1138: máy iOS tên có «iPhone» (app Con ghép từ iPhone đặt «iPhone của <bé>») ⇒ điện thoại; iOS khác giữ máy tính bảng như cũ. */
