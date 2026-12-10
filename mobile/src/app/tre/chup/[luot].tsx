@@ -49,7 +49,8 @@ export default function Chup() {
   const { dangChay, loi, lam, setLoi } = useLam();
   const [chon, setChon] = useState<Cach | null>(null);
   const ds = d ? cachNop(d) : ["anh"];
-  const duoc0 = THU_TU.filter((c) => ds.includes(CACH_MAY[c]));
+  // chưa tải được việc (mất mạng, chưa có bản lưu) ⇒ cho đủ Ghi âm · Ảnh · Viết như trước #1152 (không gửi `cach`, máy chủ kiểm theo bằng chứng)
+  const duoc0 = d ? THU_TU.filter((c) => ds.includes(CACH_MAY[c])) : THU_TU.filter((c) => c !== "xong");
   // máy chưa ghi âm được (app native) mà Ba Mẹ còn cho cách khác ⇒ không hiện «Ghi âm» (máy chủ đòi bản ghi thật khi việc có nhiều cách)
   const duoc = duoc0.length > 1 && !coGhiAm() ? duoc0.filter((c) => c !== "ghi") : duoc0;
   const macDinh: Cach = duoc.find((c) => CACH_MAY[c] === ds[0]) ?? duoc[0] ?? "anh";
@@ -67,7 +68,7 @@ export default function Chup() {
   if (cach === "viet") return <KeLai ten={d?.ten ?? "Nhiệm vụ"} diem={diem} gui={(t) => gui([], t)} dangChay={dangChay} loi={loi} doi={doi} />;
   if (cach === "ghi") {
     return coGhiAm()
-      ? <GhiAm ten={d?.ten ?? "Nhiệm vụ"} gui={(a, t) => gui([], t, a)} dangChay={dangChay} loi={loi} viet={(t) => gui([], t, undefined, duoc0.length === 1 ? undefined : duoc0.includes("viet") ? "van_ban" : null)} doi={doi} />
+      ? <GhiAm ten={d?.ten ?? "Nhiệm vụ"} gui={(a, t) => gui([], t, a)} dangChay={dangChay} loi={loi} viet={duoc0.length === 1 ? (t) => gui([], t) : duoc0.includes("viet") ? (t) => gui([], t, undefined, "van_ban") : undefined} doi={doi} />
       : <KeLai ten={d?.ten ?? "Nhiệm vụ"} diem={diem} goiY="Máy này chưa ghi âm được — viết vài câu kể lại cho Ba Mẹ nhé!" gui={(t) => gui([], t)} dangChay={dangChay} loi={loi} doi={doi} />;
   }
   return <Camera ten={d?.ten ?? null} can={soAnhCan(d)} phu={d?.mo_ta || "Chụp rõ việc đã làm nhé!"} ma={luot} gui={(ds) => gui(ds)} dangChay={dangChay} loi={loi}
@@ -105,7 +106,7 @@ const coGhiAm = () => Platform.OS === "web" && typeof (globalThis as { MediaReco
 const GHI_TOI_DA_GIAY = 90;
 
 /** Ghi âm bằng micro của trình duyệt: Ghi → Dừng → nghe lại → Gửi (kèm vài chữ nếu muốn). Base64 ≤ 2 MB (máy chủ: ghi_am_qua_lon). */
-function GhiAm({ ten, gui, dangChay, loi, viet, doi }: { ten: string; gui: (a: AnhNop, ghiChu?: string) => void; dangChay: boolean; loi: string | null; viet: (t: string) => void; doi: ReactNode }) {
+function GhiAm({ ten, gui, dangChay, loi, viet, doi }: { ten: string; gui: (a: AnhNop, ghiChu?: string) => void; dangChay: boolean; loi: string | null; viet?: (t: string) => void; doi: ReactNode }) {
   const [thayViet, setThayViet] = useState(false);
   const [trang, setTrang] = useState<"cho" | "ghi" | "xong">("cho");
   const [giay, setGiay] = useState(0);
@@ -152,15 +153,16 @@ function GhiAm({ ten, gui, dangChay, loi, viet, doi }: { ten: string; gui: (a: A
       setNhac("Chưa mở được micro — cho phép trình duyệt dùng micro rồi thử lại nhé");
     }
   };
-  // không có / bị chặn micro ⇒ viết kể lại thay (máy chủ nhận vì không gửi ghiAmDuoc)
-  if (thayViet) return <KeLai ten={ten} goiY="Viết vài câu kể lại cho Ba Mẹ nhé!" gui={viet} dangChay={dangChay} loi={loi} doi={doi} />;
+  // không có / bị chặn micro ⇒ viết kể lại thay: việc CHỈ ghi âm (máy chủ nhận vì không gửi ghiAmDuoc) hoặc Ba Mẹ cho cả «Viết» (#1152);
+  // việc nhiều cách không có «Viết» ⇒ không hiện (chữ không đủ cho cách nào) — con chọn cách khác ở nút đáy
+  if (thayViet && viet) return <KeLai ten={ten} goiY="Viết vài câu kể lại cho Ba Mẹ nhé!" gui={viet} dangChay={dangChay} loi={loi} doi={doi} />;
   const mmss = (g: number) => `${String(Math.floor(g / 60)).padStart(2, "0")}:${String(g % 60).padStart(2, "0")}`;
   const day = trang === "ghi" ? <NutD chu={`Dừng · ${mmss(giay)}`} loai="phu" bam={() => rec.current?.stop()} />
     : trang === "xong" && bai ? <><NutD chu={`Gửi Ba Mẹ bản ghi ${mmss(giay)}`} ic="gui" bam={() => gui(bai.a, t.trim() || undefined)} dangChay={dangChay} />
       <View style={{ flexDirection: "row", gap: 8 }}>
         <NutD chu="Thu lại" loai="phu" nho style={{ flex: 1 }} bam={() => { setBai(null); setTrang("cho"); }} />
       </View></>
-      : <><NutD chu="Bắt đầu ghi âm" ic="tin" bam={batDau} />{nhac ? <NutD chu="Viết kể lại thay" loai="chu" bam={() => setThayViet(true)} /> : null}</>;
+      : <><NutD chu="Bắt đầu ghi âm" ic="tin" bam={batDau} />{nhac && viet ? <NutD chu="Viết kể lại thay" loai="chu" bam={() => setThayViet(true)} /> : null}</>;
   return (
     <ManD lui={true} tieu={ten} day={<><LoiD loi={nhac ?? loi} />{day}{doi}</>}>
       <View style={{ alignItems: "center", gap: 10, paddingTop: 16 }}>
