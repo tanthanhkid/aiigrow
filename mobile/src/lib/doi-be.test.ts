@@ -1,11 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { coTheDoiBe, raKhoiMay } from "./doi-be.ts";
+import { coNutDoiNguoi, coTheDoiBe, raKhoiMay } from "./doi-be.ts";
 
 test("chỉ máy có token thiết bị mới có nút Đổi người / Đăng xuất", () => {
   assert.equal(coTheDoiBe(true), true);
   assert.equal(coTheDoiBe(false, true), false);   // khung Kid web do agent mở
   assert.equal(coTheDoiBe(false, false), true);   // native: phiên từ link sâu vẫn đăng xuất được
+});
+
+test("#1173: iPhone / iPad một bé không có «Đổi người», nền khác giữ nguyên", () => {
+  assert.equal(coNutDoiNguoi("ios"), false);
+  for (const os of ["android", "web", "windows", "macos"]) assert.equal(coNutDoiNguoi(os), true);
 });
 
 test("ra khỏi máy: gọi máy chủ rồi về màn chọn tên", async () => {
