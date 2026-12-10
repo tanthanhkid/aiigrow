@@ -3,7 +3,7 @@
 // Mở từ ô «Xem tất cả» của form «Ba Mẹ tự thêm» (lib/tu-them-viec) và Sửa việc. Là Modal toàn màn (form có thể nằm trong bảng trượt).
 // Ô hình: icon 3D nếu có (icon-3d.ts), không thì icon đặc Phosphor — như Bàn.
 import { useState } from "react";
-import { Modal, Pressable, ScrollView, TextInput, View, useWindowDimensions } from "react-native";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, TextInput, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BONG } from "./clay";
 import { Chu, F, Icon, Icon3D, M, Nut } from "./ui";
@@ -32,6 +32,8 @@ function Than({ hinhDau, dong, chon }: { hinhDau: string | null; dong: () => voi
   const loc: { gia: NhomHinh | null; chu: string }[] = [{ gia: null, chu: "Tất cả" }, ...NHOM_HINH_VIEC.map((x) => ({ gia: x.gia, chu: x.chu }))];
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: M.nen }}>
+      {/* bàn phím iOS không che đáy «Dùng hình này» khi đang tìm (như Man › ui.tsx) */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <View style={{ flex: 1, width: "100%", maxWidth: 520, alignSelf: "center" }}>
         <View style={{ paddingHorizontal: LE, paddingTop: 6, gap: 12 }}>
           <Pressable onPress={dong} accessibilityRole="button" accessibilityLabel="Quay lại" hitSlop={8} style={{ width: 44, height: 44, justifyContent: "center" }}>
@@ -98,6 +100,7 @@ function Than({ hinhDau, dong, chon }: { hinhDau: string | null; dong: () => voi
           </View>
         </View>
       </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
