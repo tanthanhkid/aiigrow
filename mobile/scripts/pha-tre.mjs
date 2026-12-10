@@ -377,7 +377,7 @@ await kichBan("Việc trước/sau: chụp 2 ảnh, ✕ bỏ ảnh, gửi đủ 
   await xet(!(await chu()).includes("Ảnh rõ chưa con?"), "mới 1/2 ảnh ⇒ chưa xem lại");
   await chupAnh();
   await xet(await doi("Ảnh rõ chưa con?"), "chụp đủ 2 ⇒ Xem lại ảnh");
-  await xet(await bamNhan("Bỏ ảnh 1") && await doi("Ảnh 2/2 · Lau sàn nhà"), "✕ bỏ ảnh 1 ⇒ còn 1/2 ⇒ về khung chụp");
+  await xet(await bamNhan("Bỏ ảnh 1") && await doi("Ảnh 1/2 · Lau sàn nhà"), "✕ bỏ ảnh 1 (ảnh trước) ⇒ về khung chụp lại đúng «Ảnh 1/2»");
   await chupAnh();
   await xet(await doi("Ảnh rõ chưa con?"), "chụp lại đủ 2 ⇒ Xem lại ảnh");
   await bam("Gửi Ba Mẹ");

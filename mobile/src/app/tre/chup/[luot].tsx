@@ -220,11 +220,16 @@ function Camera({ ten, can, phu, ma, gui, dangChay, loi, xoaLoi, doi }: { ten: s
   const [anh, setAnh] = useState<AnhNop[]>([]);
   const [xem, setXem] = useState(false);
   const [dangXem, setDangXem] = useState(0);
+  // ô vừa bỏ (✕ / «Chụp lại» ảnh 1 của việc trước/sau): ảnh chụp kế lấp lại đúng ô đó để giữ thứ tự trước → sau
+  const [oTrong, setOTrong] = useState<number | null>(null);
+  const dangChupRef = useRef(false);
   // ảnh mới chụp: thêm vào hàng (≤ 3); đủ số ảnh cần ⇒ sang «Xem lại ảnh» với ảnh vừa chụp
   const nhan = (a: AnhNop) => {
-    const moi = themAnh(anh, a);
+    const o = oTrong != null && oTrong < anh.length ? oTrong : null;
+    const moi = o != null ? [...anh.slice(0, o), a, ...anh.slice(o)] : themAnh(anh, a);
     setAnh(moi);
-    if (duAnh(moi.length, can)) { setXem(true); setDangXem(moi.length - 1); }
+    setOTrong(null);
+    if (duAnh(moi.length, can)) { setXem(true); setDangXem(o ?? moi.length - 1); }
   };
   const nhanRef = useRef(nhan);
   useEffect(() => { nhanRef.current = nhan; });
@@ -255,12 +260,16 @@ function Camera({ ten, can, phu, ma, gui, dangChay, loi, xoaLoi, doi }: { ten: s
     if (anh.length >= ANH_TOI_DA_LUOT) { setXem(true); return; }
     if (web) { oTep.current?.click(); return; }
     if (!quyen?.granted) { await xinQuyen(); return; }
+    if (dangChupRef.current) return;   // bấm nút chụp hai lần liền: chỉ một lượt chụp, không mất ảnh
+    dangChupRef.current = true;
     try {
       const a = await cam.current?.takePictureAsync({ quality: 0.3, base64: true, shutterSound: false });
       if (!a?.base64) throw new Error("anh");
-      nhan({ mime: "image/jpeg", base64: a.base64 });
+      nhanRef.current({ mime: "image/jpeg", base64: a.base64 });   // bản `nhan` mới nhất (hàng ảnh có thể đã đổi trong lúc chụp)
     } catch (e) {
       setLoiAnh(cauLoi(e));
+    } finally {
+      dangChupRef.current = false;
     }
   };
   // bỏ ảnh i (✕ / «Chụp lại»): không gửi gì; còn thiếu ảnh ⇒ về khung chụp
@@ -269,7 +278,7 @@ function Camera({ ten, can, phu, ma, gui, dangChay, loi, xoaLoi, doi }: { ten: s
     const con = boAnh(anh, i);
     setAnh(con);
     setDangXem(Math.max(0, con.length - 1));
-    if (!con.length || !duAnh(con.length, can)) setXem(false);
+    if (!con.length || !duAnh(con.length, can)) { setXem(false); setOTrong(i < con.length ? i : null); }
   };
   const huy = () => (router.canGoBack() ? router.back() : router.replace("/tre/nhiem-vu"));
   const loiHien = loiAnh ?? loi;
@@ -329,7 +338,8 @@ function Camera({ ten, can, phu, ma, gui, dangChay, loi, xoaLoi, doi }: { ten: s
           <LoiD loi={loi} />
           <View style={{ flexDirection: "row", gap: 10 }}>
             <NutD chu="Chụp lại" ic="camera" loai="phu" style={{ flex: 1 }} tat={dangChay} bam={() => bo(Math.min(dangXem, anh.length - 1))} />
-            <NutD chu="Gửi Ba Mẹ" ic="gui" style={{ flex: 1 }} dangChay={dangChay} bam={() => { xoaLoi(); gui(anh); }} />
+            {/* chưa đủ ảnh (xem lại từ «Ảnh 2/2», hoặc dữ liệu việc trước/sau tải xong sau khi đã chụp 1 ảnh) ⇒ chưa gửi được, chụp thêm bằng «+» */}
+            <NutD chu="Gửi Ba Mẹ" ic="gui" style={{ flex: 1 }} dangChay={dangChay} tat={!duAnh(anh.length, can)} bam={() => { xoaLoi(); gui(anh); }} />
           </View>
         </View>
       </SafeAreaView>
@@ -346,7 +356,7 @@ function Camera({ ten, can, phu, ma, gui, dangChay, loi, xoaLoi, doi }: { ten: s
         </View>
         <View style={{ position: "absolute", left: 12, right: 12, top: 16, backgroundColor: D.the, borderRadius: 22, paddingVertical: 12, paddingHorizontal: 14, gap: 2 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><IconNet ten="camera" co={18} mau={D.chu} />
-            <ChuD kieu="den" co={16} style={{ flexShrink: 1 }}>{ten ? tieuKhungChup(anh.length, can, ten) : `${tieuKhungChup(anh.length, can)} · việc đã làm`}</ChuD></View>
+            <ChuD kieu="den" co={16} style={{ flexShrink: 1 }}>{ten ? tieuKhungChup(oTrong ?? anh.length, can, ten) : `${tieuKhungChup(oTrong ?? anh.length, can)} · việc đã làm`}</ChuD></View>
           <ChuD co={13.5} mau={D.chu2}>{!web && !quyen?.granted ? "Cho AiiGrow dùng camera để chụp nhé" : phu}</ChuD>
           <View style={{ paddingTop: 4 }}><NhacAnToan /></View>
         </View>
