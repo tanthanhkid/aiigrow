@@ -517,7 +517,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         }
         luoi.ResumeLayout(false);
         // cao tối đa ~3,5 hàng (hàng thứ tư lộ một nửa ⇒ Con biết còn cuộn được); chỉ cuộn dọc
-        var khung = new Panel
+        var khung = new KhungCuonPanel   // #1175: cuộn không chép điểm ảnh
         {
             Width = W, Height = cuonDoc ? 3 * (cao + gap) + cao / 2 : luoi.Height, BackColor = UI.Paper,
             Margin = new Padding(0, 0, 0, UI.Px(4)),

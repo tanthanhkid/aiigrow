@@ -32,7 +32,7 @@ internal sealed class AppForm : Form
     private readonly Label _title = new() { Dock = DockStyle.Top, ForeColor = UI.Ink, TextAlign = ContentAlignment.BottomLeft, UseMnemonic = false };
     private readonly Label _sub = new() { Dock = DockStyle.Top, ForeColor = UI.Muted, TextAlign = ContentAlignment.TopLeft, UseMnemonic = false };
     private readonly Label _msg = new() { Dock = DockStyle.Bottom, TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false, Visible = false };
-    private readonly FlowLayoutPanel _content = new()
+    private readonly FlowLayoutPanel _content = new KhungCuon   // #1175: cuộn không chép điểm ảnh
     {
         Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = UI.Paper,
     };
@@ -208,7 +208,7 @@ internal sealed class AppForm : Form
         bm.Margin = Padding.Empty;
         chan.Controls.Add(bm);
 
-        var flow = new FlowLayoutPanel
+        var flow = new KhungCuon   // #1175: thanh bên cuộn (cửa sổ thấp) không chép điểm ảnh
         {
             Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Color.Transparent,
             Padding = new Padding(Px(12), Px(8), Px(12), 0), AutoScroll = false,
@@ -471,6 +471,9 @@ internal sealed class AppForm : Form
 
     // =========================================================== vẽ nội dung
 
+    /// <summary>Mục của lượt Render trước (#1175: giữ vị trí cuộn khi dựng lại cùng mục).</summary>
+    private MucApp? _mucDaVe;
+
     private void Render()
     {
         // #308: dựng lại TRONG lúc tắt vẽ — trước đây vùng nội dung trắng xoá rồi hiện lại từng thẻ (video máy Con: chớp mỗi lần số phút / dữ liệu đổi)
@@ -482,6 +485,9 @@ internal sealed class AppForm : Form
         // #1016: gỡ control đang giữ phím của app lúc bé ở cửa sổ khác ⇒ WinForms SetFocus vào app (app / hộp «Nộp bài» tự lên trước mỗi lần dựng lại)
         var giuNhan = _nhan.Focused && ContainsFocus;   // bé đang gõ trả lời Ba Mẹ ⇒ dựng xong trả phím về ô nhập
         UI.NhaPhimTruocKhiGo(this, _content, _nav.TryGetValue(_muc, out var nutMuc) ? nutMuc : null);
+        // #1175: dữ liệu tải lại (15 giây / 1 phút) dựng lại CÙNG mục ⇒ giữ chỗ Con đang cuộn tới; đổi mục thì Select / ShowFront đưa về đầu
+        var giuCuon = _mucDaVe == _muc ? -_content.AutoScrollPosition.Y : 0;
+        _mucDaVe = _muc;
         _content.SuspendLayout();
         _nhan.Parent?.Controls.Remove(_nhan);
         foreach (var c in _content.Controls.Cast<Control>().ToList()) { _content.Controls.Remove(c); c.Dispose(); }
@@ -496,6 +502,7 @@ internal sealed class AppForm : Form
             default: RenderTinNhan(); break;
         }
         _content.ResumeLayout(true);
+        if (giuCuon > 0) _content.AutoScrollPosition = new Point(0, giuCuon);   // trong khối tắt vẽ ⇒ không chép điểm ảnh
         UpdateNav();
         SetMascot();
         if (giuNhan && _nhan.Parent != null && ContainsFocus) _nhan.Focus();

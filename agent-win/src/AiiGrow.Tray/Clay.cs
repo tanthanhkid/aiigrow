@@ -369,6 +369,9 @@ internal static class Clay
     /// nền trong suốt qua HDC của bộ đệm đôi DÙNG CHUNG, không vào bitmap của mình ⇒ bitmap giữ ảnh cũ (100%: chữ ma của nút khác chồng lên) hoặc
     /// đen (150%). Ở đây: tổ tiên đặc ngoài cùng (Form / panel màu đặc) tô màu (hoặc tự vẽ nếu <see cref="IVeNenRieng"/>), rồi từng thẻ Clay bên trong
     /// vẽ thân của nó lên trên, tổ tiên trong suốt không vẽ gì.</summary>
+    /// <remarks>#1175: (1) tổ tiên đặc ngoài cùng tô KÍN cả bitmap (trước đây chỉ tô theo ClientRectangle = khung nhìn của panel cuộn ⇒ thẻ dựng nền lúc
+    /// đang vắt mép khung cuộn có phần ngoài khung trong suốt, cuộn tới thì lộ đen / chữ ma). (2) Gặp thẻ Clay (tổ tiên tự vẽ có nền nhớ) thì CHÉP đúng ô
+    /// từ ảnh nền đã nhớ của thẻ đó, không dựng lại cả chuỗi (gradient + thân thẻ nhiều lớp bóng) cho từng nút / chữ / icon con.</remarks>
     public static void VeNenCha(Control c, PaintEventArgs e, Action<Control, PaintEventArgs>? paintBg = null, Action<Control, PaintEventArgs>? paint = null)
     {
         var g = e.Graphics;
@@ -377,6 +380,16 @@ internal static class Clay
         for (Control? con = c, p = c.Parent; p != null; con = p, p = p.Parent)
         {
             x += con.Left; y += con.Top;
+            // thẻ Clay gần nhất đã có (hoặc dựng được) nền nhớ ⇒ nền phía sau c = đúng ô đó của ảnh thẻ (ảnh thẻ đã gồm mọi lớp phía sau thẻ)
+            if (p is IVeNenRieng && NenCache.Cua(p) is { LaThe: true } nenThe && nenThe.Anh() is { } anh)
+            {
+                g.Clear(p.BackColor.A == 255 ? p.BackColor : Nen);   // phần con nằm lòi ngoài thẻ (bị thẻ cắt, không thấy) vẫn kín
+                var cm = g.CompositingMode;
+                g.CompositingMode = CompositingMode.SourceCopy;
+                g.DrawImage(anh, new Rectangle(-x, -y, anh.Width, anh.Height));
+                g.CompositingMode = cm;
+                return;
+            }
             chuoi.Add((p, x, y));
             if (p is Form || (p.BackColor.A == 255 && p is not IVeNenRieng)) break;   // nền đặc: không cần nhìn xa hơn
         }
@@ -388,7 +401,7 @@ internal static class Clay
             var st = g.Save();
             g.TranslateTransform(-ox, -oy);
             if (p is IVeNenRieng r) r.VeNenRieng(g, i == chuoi.Count - 1);
-            else if (p.BackColor.A == 255) { using var b = new SolidBrush(p.BackColor); g.FillRectangle(b, p.ClientRectangle); }
+            else if (p.BackColor.A == 255) g.Clear(p.BackColor);   // #1175: tổ tiên đặc luôn là ngoài cùng ⇒ tô kín, không theo khung nhìn
             g.Restore(st);
         }
     }
@@ -418,9 +431,15 @@ internal sealed class NenCache : IDisposable
     /// <summary>Bỏ ảnh nền đã nhớ của <paramref name="goc"/> và MỌI con cháu (thẻ đổi cỡ ⇒ thân thẻ vẽ lại ⇒ nền dưới nút/chữ đổi theo).</summary>
     public static void BoCaCay(Control goc)
     {
-        if (DangKy.TryGetValue(goc, out var n)) n.Bo(null, EventArgs.Empty);
+        if (DangKy.TryGetValue(goc, out var n)) n.BoAnh();
         foreach (Control con in goc.Controls) BoCaCay(con);
     }
+
+    /// <summary>Nền nhớ đã đăng ký của <paramref name="c"/> (null nếu không có).</summary>
+    public static NenCache? Cua(Control c) => DangKy.TryGetValue(c, out var n) ? n : null;
+
+    /// <summary>Nền của thẻ Clay (có thân tự vẽ): con cháu chép nền từ ảnh này (#1175).</summary>
+    public bool LaThe => _rieng != null;
 
     /// <summary>Nền cha phụ thuộc vị trí (tổ tiên đặc gần nhất tự vẽ: thẻ Clay, gradient)? Không ⇒ dời chỗ (cuộn) không phải vẽ lại.</summary>
     private bool NenTheoViTri()
@@ -456,23 +475,47 @@ internal sealed class NenCache : IDisposable
         if (e.InvalidRect.IntersectsWith(_c.Bounds)) Bo(null, EventArgs.Empty);
     }
 
-    /// <summary>Bỏ ảnh đã nhớ (vd control đổi trạng thái làm đổi nền riêng).</summary>
-    public void Bo(object? s, EventArgs e) { _bmp?.Dispose(); _bmp = null; }
+    /// <summary>Bỏ ảnh đã nhớ (vd control đổi trạng thái làm đổi nền riêng). Thẻ Clay: con cháu chép nền từ ảnh thẻ ⇒ bỏ theo (#1175 — kể cả khi thẻ
+    /// dời chỗ trên nền gradient, trước đây con cháu giữ mảng gradient ở chỗ cũ).</summary>
+    public void Bo(object? s, EventArgs e)
+    {
+        BoAnh();
+        if (_rieng != null) foreach (Control con in _c.Controls) BoCaCay(con);
+    }
 
-    public void Ve(PaintEventArgs e)
+    private void BoAnh() { _bmp?.Dispose(); _bmp = null; }
+
+    /// <summary>Ảnh nền đã nhớ (dựng nếu chưa có / sai cỡ) — luôn kín, không còn điểm trong suốt (chup-man kiem-nen-cat-1175 kiểm).</summary>
+    public Bitmap? Anh()
     {
         int w = _c.Width, h = _c.Height;
-        if (w <= 0 || h <= 0) return;
+        if (w <= 0 || h <= 0) return null;
         if (_bmp == null || _bmp.Width != w || _bmp.Height != h)
         {
             _bmp?.Dispose();
-            _bmp = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
-            using var g = Graphics.FromImage(_bmp);
-            var pe = new PaintEventArgs(g, new Rectangle(0, 0, w, h));
-            Clay.VeNenCha(_c, pe, _bg, _fg);
-            _rieng?.Invoke(g);
+            _bmp = null;
+            var bmp = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                var pe = new PaintEventArgs(g, new Rectangle(0, 0, w, h));
+                Clay.VeNenCha(_c, pe, _bg, _fg);
+                _rieng?.Invoke(g);
+            }
+            _bmp = bmp;
         }
-        e.Graphics.DrawImage(_bmp, new Rectangle(0, 0, w, h));
+        return _bmp;
+    }
+
+    public void Ve(PaintEventArgs e)
+    {
+        var anh = Anh();
+        if (anh == null) return;
+        // #1175: chép đè (không trộn alpha) — một điểm trong suốt lọt lưới cũng không để lộ bộ đệm đôi cũ (đen / chữ ma) phía dưới
+        var g = e.Graphics;
+        var cm = g.CompositingMode;
+        g.CompositingMode = CompositingMode.SourceCopy;
+        g.DrawImage(anh, new Rectangle(0, 0, anh.Width, anh.Height));
+        g.CompositingMode = cm;
     }
 
     public void Dispose()

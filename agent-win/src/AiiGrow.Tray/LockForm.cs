@@ -21,8 +21,9 @@ internal sealed partial class LockForm : Form, IVeNenRieng   // nền gradient: 
     private readonly Panel _center = new KhungGiua { Dock = DockStyle.Fill, BackColor = Color.Transparent, AutoScroll = true };
 
     /// <summary>#324: khung giữa cuộn được (màn quá thấp) nhưng KHÔNG tự cuộn tới control vừa có tiêu điểm: thẻ dựng lại trong khối tắt vẽ (KhongNhay)
-    /// mà khung tự cuộn ⇒ Windows chép khối điểm ảnh cũ sang chỗ mới (ảnh 5: mảng trắng / đen, phím 7·8 nằm cạnh phím 4).</summary>
-    private sealed class KhungGiua : Panel
+    /// mà khung tự cuộn ⇒ Windows chép khối điểm ảnh cũ sang chỗ mới (ảnh 5: mảng trắng / đen, phím 7·8 nằm cạnh phím 4).
+    /// #1175: cuộn (bánh xe / thanh cuộn) không chép điểm ảnh — KhungCuonPanel.</summary>
+    private sealed class KhungGiua : KhungCuonPanel
     {
         protected override Point ScrollToControl(Control activeControl) => DisplayRectangle.Location;
     }
@@ -106,6 +107,18 @@ internal sealed partial class LockForm : Form, IVeNenRieng   // nền gradient: 
         _khoi.Location = new Point(Math.Max(0, (_center.Width - _khoi.Width) / 2), y);
     }
 
+    /// <summary>#1175: WS_EX_COMPOSITED — cả cây control (thẻ PIN ~25 nút / chấm / chữ) vẽ xong ngoài màn rồi mới hiện MỘT lượt, Con không thấy khung lưới
+    /// phím rồi thẻ trắng ô đen trên máy chậm. Khung giữa không cuộn bằng chép điểm ảnh (KhungCuonPanel) nên hợp với cờ này.</summary>
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var cp = base.CreateParams;
+            cp.ExStyle |= 0x02000000;   // WS_EX_COMPOSITED
+            return cp;
+        }
+    }
+
     /// <summary>Nền tối ngọc sâu: gradient dọc + quầng sáng mềm sau thẻ (thiết kế: radial rgba(95,201,178,.275) ở 960,459).</summary>
     protected override void OnPaintBackground(PaintEventArgs e) => VeNenRieng(e.Graphics, true);
 
@@ -129,6 +142,7 @@ internal sealed partial class LockForm : Form, IVeNenRieng   // nền gradient: 
             using var pg = new PathGradientBrush(qp) { CenterColor = Clay.A(34, Clay.Kim), SurroundColors = new[] { Clay.A(0, Clay.ThanChi) } };
             bg.FillEllipse(pg, q);
         }
+        if (ngoaiCung) g.Clear(Clay.ThanChi);   // #1175: nền nhớ của control nằm (một phần) ngoài vùng client vẫn kín — màu đỉnh gradient
         g.DrawImage(_nenBmp, new Rectangle(0, 0, r.Width, r.Height));   // theo ô pixel, không theo dpi của bitmap (màn 125–200%)
     }
 

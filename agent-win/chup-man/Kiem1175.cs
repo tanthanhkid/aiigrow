@@ -17,7 +17,7 @@ internal static class DemVe
 /// #1175 — bộ kiểm nhiễu khi cuộn (Nhiệm vụ / Tin nhắn) và lượt vẽ đầu màn PIN của app Con Windows.
 ///   kiem-cuon-1175-*: cuộn _content từng bước rồi dồn 40 lượt bánh xe; mỗi bước chụp vùng cuộn trên màn, dò điểm đen thuần và so với ảnh dựng lại sạch.
 ///   kiem-nen-cat-1175: thẻ Clay vắt mép trên / mép dưới khung cuộn — nền nhớ sẵn (NenCache) phải kín (alpha 255, đúng màu nền ở 4 góc lề bóng).
-///   do-ve-pin-1175: số lần dựng thân thẻ + thời gian lượt vẽ đầu của thẻ PIN (chỉ đo, ghi chup.log).
+///   do-ve-pin-1175: số lần dựng thân thẻ (≤ số thẻ Clay) + thời gian lượt vẽ đầu của thẻ PIN (ghi chup.log).
 /// </summary>
 internal static partial class ChupMain
 {
@@ -51,7 +51,8 @@ internal static partial class ChupMain
                 Id = "k" + i, Ten = $"Nhiệm vụ mẫu số {i}", MoTa = i % 3 == 0 ? "Chụp ảnh gửi Ba Mẹ xem nhé" : "", Diem = 10, Sao = 10,
                 BangChung = i % 2 == 0 ? "anh" : "xong", TrangThai = "san_sang", Hinh = "sach", Bo = "tu_lap",
             }).ToList();
-            tq.LoiKhen = Enumerable.Range(1, 32).Select(i => new HvLoiKhen
+            tq.LoiKhen = Enumerable.Range(1, 12)   // 12 tin + 15 thông báo đã đủ cuộn ~2 màn; 32 tin ⇒ một thẻ cao 5000 px dựng lại mỗi bước, quá 20 phút CI
+                .Select(i => new HvLoiKhen
             {
                 Id = "lk" + i, NoiDung = $"Tin nhắn số {i}: Ba Mẹ thương con, nhớ uống nước và nghỉ mắt nhé.", PhanHoi = i % 4 == 0 ? "Dạ con nhớ rồi ạ" : null,
                 Luc = DateTimeOffset.Now.AddMinutes(-10 * (40 - i)),
@@ -335,6 +336,8 @@ internal static partial class ChupMain
                 int soThe = khoi == null ? 0 : TatCa(khoi).Prepend(khoi).Count(x => x is IVeNenRieng);
                 int soCon = khoi == null ? 0 : TatCa(khoi).Count();
                 Log($"do-ve-pin-1175 lượt {lan}: VeThe.Ve {DemVe.The} lần · thẻ Clay trong khối {soThe} · control con {soCon} · VeChonTen (gồm vẽ lại đồng bộ) {dungVe:0} ms · tới khi hết thông điệp {sw.Elapsed.TotalMilliseconds:0} ms");
+                // B4: mỗi thẻ Clay chỉ dựng thân MỘT lần cho lượt vẽ đầu (trước #1175: mỗi nút / chấm / chữ con dựng lại cả thân thẻ ⇒ ~25 lần)
+                if (DemVe.The > Math.Max(1, soThe)) { _loi++; Log($"LỖI do-ve-pin-1175 lượt {lan}: thân thẻ dựng {DemVe.The} lần > {Math.Max(1, soThe)} thẻ Clay"); }
                 // về lưới tên để lượt sau dựng thẻ PIN từ đầu
                 ManChonTenView.VeDau(st);
                 Goi(f, "VeChonTen");
