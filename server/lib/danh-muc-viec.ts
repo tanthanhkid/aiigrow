@@ -242,9 +242,10 @@ export async function themTuDanhMuc(fam: string, b: { con?: unknown; viec?: unkn
     for (const v of nha) {
       if (co.some((x) => chuanTen(x.ten) === chuanTen(v.ten) && (x.giao_cho === con || x.giao_cho === null))) { boQua++; continue; }
       const id = newId();
-      // chép nguyên dòng (mọi cột, kể cả cột thêm sau) — chỉ đổi id, con nhận, giờ tạo
-      await t(`insert into tasks select (jsonb_populate_record(null::tasks, to_jsonb(x) || jsonb_build_object('id', $2::text, 'giao_cho', $3::text, 'created_at', now()))).*
-               from tasks x where x.id = $1 and x.family_id = $4`, [v.id, id, con, fam]);
+      // chép nguyên dòng (mọi cột, kể cả cột thêm sau) — chỉ đổi id, con nhận, giờ tạo; việc gốc vừa bị tắt (máy khác) ⇒ không chép, không đếm
+      const chep = await t(`insert into tasks select (jsonb_populate_record(null::tasks, to_jsonb(x) || jsonb_build_object('id', $2::text, 'giao_cho', $3::text, 'created_at', now()))).*
+               from tasks x where x.id = $1 and x.family_id = $4 and x.bat returning id`, [v.id, id, con, fam]);
+      if (!chep.length) continue;
       await ghiSuKien(fam, "giao_nhiem_vu", { ten: v.ten, diem: v.diem }, { con, nguoi }, t);
       ids.push(id);
       co.push({ ...v, id, giao_cho: con });
