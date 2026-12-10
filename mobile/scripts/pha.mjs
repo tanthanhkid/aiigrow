@@ -2845,18 +2845,20 @@ await kichBan("#267 Máy này ai dùng?: bỏ Bảo Anh ⇒ «Lưu · máy riên
   xet(await doi("iPhone, iPad chỉ một bé:"), "iPad: giải thích chỉ một bé");
 });
 
-await kichBan("#792 Mã ghép: máy tính không nhắc «quét» / «vuốt ngang»; điện thoại giữ lời cũ", async () => {
+await kichBan("#792 Mã ghép: máy tính không nhắc «quét» / «vuốt ngang»; điện thoại «quét QR» · #1128 hai thẻ đã có app / chưa có app", async () => {
   const TL = { conId: "c1", tenCon: "Bảo Anh", namSinh: 2017, mau: 0, daLuu: [{ id: "c1", ten: "Bảo Anh", mau: 0, namSinh: 2017 }] };
   const vao = async () => { await di("/chao"); await js(`sessionStorage.setItem("aiigrow.thiet-lap", ${JSON.stringify(JSON.stringify(TL))})`); await goi("Page.navigate", { url: `${GOC}/thiet-lap/ghep` }); };
   await vao();
   xet(await doi("Mở app AiiGrow trên máy con, nhập mã này"), "máy tính: «nhập mã này»");
   const t = await chu();
   xet(!/quét|vuốt ngang/i.test(t) && !(await js(`!!document.querySelector('[aria-label^="Mã QR ghép máy"]')`)), "máy tính: không chữ «quét» / «vuốt ngang», không QR");
+  xet(t.includes("Máy con chưa có app") && t.includes("Windows · Mac") && !!(await js(`!!document.querySelector('[aria-label="Sao chép link tải"]')`)), "máy tính: vẫn có thẻ «Máy con chưa có app» + «Sao chép» (#1128)");
   try {
     await goi("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148" });
     await vao();
-    xet(await doi("quét mã này"), "điện thoại: «quét mã này»");
-    xet((await chu()).includes("Vuốt ngang để xem thêm"), "điện thoại: «Vuốt ngang để xem thêm»");
+    xet(await doi("Máy con đã có app AiiGrow") && (await chu()).includes("quét QR"), "điện thoại: thẻ Cách 1 «quét QR hoặc nhập mã»");
+    const t2 = await chu();
+    xet(t2.includes("Máy con chưa có app") && t2.includes("File APK") && t2.includes("App Store") && t2.includes("Gửi link:"), "điện thoại: thẻ Cách 2 tải đúng hệ + «Gửi link:» (#1128)");
   } finally { await goi("Emulation.setUserAgentOverride", { userAgent: "" }); }
 });
 
