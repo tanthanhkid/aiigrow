@@ -520,6 +520,7 @@ await kichBan("#1160 quà mờ luôn có lý do · quà Ba Mẹ cất không hi�
     await xet(await doi("Đi ăn kem"), `lần ${i}: vẫn thấy quà nhà`);
     await bam("Đi ăn kem");
     await xet(await doi("Gửi Ba Mẹ đổi quà"), `lần ${i}: mở màn đổi`);
+    await xet(await doi("Con đã đổi món này, đang chờ Ba Mẹ trao"), `lần ${i}: màn đổi nói rõ quà đang chờ trao`);
     await bam("Gửi Ba Mẹ đổi quà");
     await xet(await doi("Đã gửi Ba Mẹ"), `lần ${i}: đã gửi Ba Mẹ`);
   }

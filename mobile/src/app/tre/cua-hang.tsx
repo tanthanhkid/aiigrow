@@ -45,13 +45,13 @@ export default function CuaHang() {
           {qua.map((x) => {
             const dangGiu = !!x.choTraoTu;
             const ly = lyDoQuaCon(x, d.ch.cuoiTuan);
-            const mo = !!ly;   // quà mờ (nền lõm, không giảm opacity để chữ giữ tương phản): luôn kèm dòng lý do
+            const mo = !!ly;   // quà mờ: thẻ nổi thường như trước (chỉ quà đổi được mới lõm `xanh`), không giảm opacity để chữ giữ tương phản; luôn kèm dòng lý do
             const nhan = nhanQua(x) ?? (x.loai === "qua" || x.loai === "dac_quyen" ? "Ba Mẹ trao" : null);
             // đổi được / chỉ thiếu sao ⇒ chạm (thiếu ⇒ màn đổi hiện «Xin Ba Mẹ cho vay N sao»); đang chờ trao vẫn đổi thêm được (#1157)
             const bam = !ly || ly.ma === "thieu_sao" ? () => router.push(`/tre/doi/${x.id}`) : undefined;
             const dong = ly ? ly.chu : "Đủ sao rồi! Bấm để đổi";
             return (
-              <TheD key={x.id} bam={bam} mong xanh={!mo} lom={mo}
+              <TheD key={x.id} bam={bam} mong xanh={!mo}
                 nhanDoc={`${x.ten}, ${x.diem} sao. ${dong}${dangGiu ? ". Chờ Ba Mẹ trao" : ""}`}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                   <IcO ic={icQua(x) as TenIcon} co={46} />

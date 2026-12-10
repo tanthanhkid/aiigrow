@@ -16,7 +16,7 @@ import { Icon, SaoV, laMatMang, useLam } from "@/lib/ui";
 import { ChoD, ChuD, IcO, LoiD, ManD, NutD, PillD, TheD, TieuD } from "@/lib/ui-diu";
 import { useTaiTre, useTre } from "@/lib/ui-tre";
 
-type QuaS3 = QuaTre & { moTa?: string | null; tonKho?: number | null; chiCuoiTuan?: boolean; doiDuoc?: boolean; lyDo?: string | null; lyDoChu?: string | null; hetHang?: boolean; daDoiThang?: number };
+type QuaS3 = QuaTre & { moTa?: string | null; choTraoTu?: string | null; tonKho?: number | null; chiCuoiTuan?: boolean; doiDuoc?: boolean; lyDo?: string | null; lyDoChu?: string | null; hetHang?: boolean; daDoiThang?: number };
 
 export default function DoiQua() {
   const { qua } = useLocalSearchParams<{ qua: string }>();
@@ -111,7 +111,10 @@ export default function DoiQua() {
           <SaoV co={20} />
           <ChuD kieu="den" co={18} mau={D.saoInk}>{`${q.diem} sao`}</ChuD>
         </View>
+        {q.choTraoTu ? <PillD chu="Chờ Ba Mẹ trao" ic="dong_ho_cat" loai="cho" /> : null}
       </View>
+      {/* #1160: quà nhà đang chờ trao vẫn đổi thêm được — nói rõ để Con không lỡ đổi lần nữa khi chỉ muốn xem */}
+      {q.choTraoTu ? <ChuD co={14.5} mau={D.chu2} giua>{`Con đã đổi món này, đang chờ Ba Mẹ trao. Đổi thêm là trừ thêm ${q.diem} sao.`}</ChuD> : null}
       <TheD vang>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12 }}>
           <ChuD kieu="den" co={28} mau={D.saoInk} so>{String(d.sao)}</ChuD>
