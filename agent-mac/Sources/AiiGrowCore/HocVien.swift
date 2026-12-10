@@ -46,14 +46,18 @@ public struct HvNhiemVu: Equatable, Identifiable {
   public var giaoRieng = false
   /// Lý do Ba Mẹ nhờ bổ sung (chỉ khi can_bo_sung).
   public var lyDo: String?
+  /// Mã hình Ba Mẹ chọn (`tasks.hinh`, vd «dan_piano» — kho 55 hình #1166); thẻ việc hiện hình qua `HinhViecKho` (#1180).
+  public var hinh: String?
   public init() {}
   init(_ o: [String: Any]) {
     id = JsonMem.chuoi(o["id"]) ?? ""; ten = o["ten"] as? String ?? ""; moTa = o["moTa"] as? String ?? ""; nhom = o["nhom"] as? String ?? "khac"
     diem = JsonMem.so(o["diem"]) ?? 0; bangChung = o["bangChung"] as? String ?? "anh"; kieu = o["kieu"] as? String ?? "thuong"
     han = JsonMem.ngay(o["han"]); phutToiThieu = JsonMem.so(o["phutToiThieu"]) ?? 0; trangThai = o["trangThai"] as? String ?? "san_sang"
     luot = JsonMem.chuoi(o["luot"]).flatMap { $0.isEmpty ? nil : $0 }; dangCho = JsonMem.so(o["dangCho"]) ?? 0
-    giaoRieng = JsonMem.dung(o["giaoRieng"]); lyDo = o["lyDo"] as? String
+    giaoRieng = JsonMem.dung(o["giaoRieng"]); lyDo = o["lyDo"] as? String; hinh = o["hinh"] as? String
   }
+  /// Icon kho hình của việc (#1180) — nil: việc tự chấm, mã cũ, không có mã ⇒ thẻ giữ như trước (không hình).
+  public var icHinh: String? { HinhViecKho.ic(hinh: hinh, bangChung: bangChung) }
 }
 
 public struct HvLuot: Equatable, Identifiable {

@@ -267,7 +267,11 @@ struct ManNhiemVu: View {
 
 struct HangNv: View {
   let nv: NhiemVuCon
+  /// Icon kho hình (#1180) có sẵn bản 3D «ic_<ic>» trong Diu.xcassets ⇒ dùng 3D; còn lại icon nét «hv_<ic>» (scripts/xuat-hinh-viec.py).
+  static let kho3D: Set<String> = ["but", "camera", "chay", "chen", "lau", "sach", "tim", "trang_ngu"]
   static func icon(_ nv: NhiemVuCon) -> String {
+    // #1180: hình Ba Mẹ chọn trong kho 55 hình (#1166); việc tự chấm và mã cũ giữ icon theo cách nộp như trước
+    if nv.cachNop != "tu_cham", let ic = HinhViecKho.ic(hinh: nv.hinh, bangChung: nv.bangChung) { return (kho3D.contains(ic) ? "ic_" : "hv_") + ic }
     switch nv.cachNop { case "ghi_am": return "ic_sach"; case "viet": return "ic_but"; case "tu_cham": return "ic_may_tinh"; case "xong": return "ic_tick"; default: return "ic_camera" }
   }
   static func cach(_ nv: NhiemVuCon) -> String {
