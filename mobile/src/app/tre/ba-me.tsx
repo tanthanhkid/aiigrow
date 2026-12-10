@@ -271,7 +271,8 @@ function ChiMa() {
     <TheD mong>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
         <IconNet ten="dt" co={24} mau={D.chu} />
-        <ChuD kieu="rat" co={14.5} style={{ flex: 1 }}>{"Mở AiiGrow của Ba Mẹ → Cả nhà → hàng «… máy đã ghép» → chọn máy này → «Mã mở máy» (mục Cài đặt máy)"}</ChuD>
+        {/* paddingRight 4: thẻ mỏng lề 14 — dòng dài ở 390px sát mép phải còn 11,8 (cổng LE-THE cần ≥ 12) */}
+        <ChuD kieu="rat" co={14.5} style={{ flex: 1, paddingRight: 4 }}>{"Mở AiiGrow của Ba Mẹ → Cả nhà → hàng «… máy đã ghép» → chọn máy này → «Mã mở máy» (mục Cài đặt máy)"}</ChuD>
       </View>
     </TheD>
   );
