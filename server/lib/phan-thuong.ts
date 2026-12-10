@@ -13,6 +13,7 @@ import { ghiSuKien } from "./nhat-ky.ts";
 import { choVay } from "./so-sao.ts";
 import { boSoCon } from "./bo-so.ts";
 import { anViTatMua } from "./mua-qua.ts";
+import { goiY, LOI_TRAN_SAO, TRAN_SAO_QUA } from "./goi-y-qua.ts";
 
 // TỪ 05/11 (thiết kế chốt L10): quà đổi bằng sao ⇒ «Đã gửi Ba Mẹ» (phiếu giu = chờ trao) ⇒ Ba Mẹ bấm «Đã trao» (da_trao). Quà «Thêm N phút
 // chơi» (loai phut) trao xong ⇒ N phút cộng vào QUỸ hôm nay (lib/quy-gio.ts). Phiếu AiiCafe + quỹ: NGỪNG PHÁT — API Ba Mẹ / Con không tạo,
@@ -27,22 +28,18 @@ export type Qua = { id: string; family_id: string; ten: string; loai: string; di
   /** 06/11 (L14, SCHEMA_S3): dòng phụ, mã hình, áp cho Con nào (null = mọi Con), mã quà mẫu (lib/qua-bang-gia.ts) */
   mo_ta?: string | null; hinh?: string | null; ap_cho?: string[] | null; mau?: string | null };
 
-/** Mẫu quà cho thư viện Admin (POST qua/mau của Ba Mẹ dùng QUA_MAC_DINH). #433 B11: khớp bảng giá sao hiện tại — cùng tên / số sao với quà mặc định
- *  (qua-bang-gia.ts › QUA_MAC_DINH; chép tay vì qua-bang-gia.ts import file này). Bỏ «Thêm 30 phút chơi»: phút chơi không còn là quà
- *  (1 sao = 1 phút, đổi bằng nút đổi sao lấy phút). */
-export const MAU_QUA = [
-  { ten: "Chọn món bữa tối", loai: "dac_quyen", diem: 50, mo_ta: "Con chọn, Ba Mẹ nấu", hinh: "bua_toi" },
-  { ten: "Đi ăn kem", loai: "dac_quyen", diem: 100, mo_ta: "Ba Mẹ trao", hinh: "kem" },
-  { ten: "Đồ chơi nhỏ", loai: "qua", diem: 200, mo_ta: "Ba Mẹ chọn mua", hinh: "do_choi" },
-  { ten: "Đi xem phim", loai: "dac_quyen", diem: 300, chi_cuoi_tuan: true, mo_ta: "Chỉ cuối tuần", hinh: "phim" },
-];
+/** Mẫu quà cho thư viện Admin (POST qua/mau của Ba Mẹ dùng QUA_MAC_DINH). #433 B11: khớp bảng giá sao hiện tại — cùng tên / số sao với quà mặc định.
+ *  #1157: lấy từ goi-y-qua.ts (một nguồn), không chép tay nữa. Bỏ «Thêm 30 phút chơi»: phút chơi không còn là quà (1 sao = 1 phút). */
+export const MAU_QUA = ["bua_toi", "an_kem", "do_choi_nho", "xem_phim"].map((ma) => { const { ma: _, ...m } = goiY(ma); return { ...m, loai: m.loai as string }; });
 
-function kiemQua(b: Record<string, unknown>) {
+function kiemQua(b: Record<string, unknown>, o: { diemCu?: number } = {}) {
   const ten = String(b.ten ?? "").trim().slice(0, 60);
   if (!ten) throw new LoiNghiepVu("thieu_ten", "Đặt tên phần thưởng");
   const loai = (LOAI_QUA as readonly string[]).includes(String(b.loai)) ? String(b.loai) : "qua";
   const diem = Number(b.diem);   // #1056: 2.5 / -5 ⇒ lỗi rõ, không làm tròn / đổi dấu lặng lẽ
-  if (!Number.isInteger(diem) || diem < 1 || diem > 100_000) throw new LoiNghiepVu("diem_sai", "Số sao của quà là số nguyên từ 1 đến 100.000");   // #1056
+  // #1056 + #1157: trần chung với app (TRAN_SAO_QUA). `diemCu` (sửa quà): quà cũ đã lỡ vượt trần vẫn sửa tên / hình… được khi không đổi giá
+  const trongTran = diem <= TRAN_SAO_QUA || (o.diemCu !== undefined && diem === o.diemCu);
+  if (!Number.isInteger(diem) || diem < 1 || !trongTran) { const e = new LoiNghiepVu("diem_sai", LOI_TRAN_SAO); e.them = { tranSao: TRAN_SAO_QUA }; throw e; }
   const menh = loai === "voucher" ? Math.round(Number(b.menh_gia)) : null;
   if (loai === "voucher" && !(menh! >= 1000)) throw new LoiNghiepVu("menh_gia_sai", "Phiếu quà cần mệnh giá");
   const phut = loai === "phut" ? Math.round(Number(b.phut)) : null;
@@ -70,7 +67,7 @@ export async function taoQua(fam: string, b: Record<string, unknown>, o: { ngung
 export async function suaQua(fam: string, id: string, b: Record<string, unknown>) {
   const cu = await one<Qua>(`select * from rewards where id = $1 and family_id = $2`, [id, fam]);
   if (!cu) throw new LoiNghiepVu("khong_thay", "Không thấy phần thưởng", 404);
-  const v = kiemQua({ ...cu, ...b });
+  const v = kiemQua({ ...cu, ...b }, { diemCu: cu.diem });
   await q(`update rewards set ten=$2, diem=$3, menh_gia=$4, ton_kho=$5, toi_da_thang=$6, chi_cuoi_tuan=$7, can_xac_nhan=$8, bat=$9, phut=$10,
              mo_ta=$11, hinh=$12, ap_cho=$13::text::jsonb, loai=$14 where id = $1`,
     [id, v.ten, v.diem, v.menh_gia, v.ton_kho, v.toi_da_thang, v.chi_cuoi_tuan, v.can_xac_nhan, b.bat === undefined ? cu.bat : b.bat === true, v.phut,
@@ -84,22 +81,44 @@ async function soLanThang(t: Q, con: string, qua: string, tz: string, now: Date)
     [con, qua, dauNgayUtc(`${ngay.slice(0, 8)}01`, tz)]))[0].n;
 }
 
-/** Cửa hàng của Con: mọi phần thưởng đang bật (hết tồn kho thì ẩn), kèm «Đủ sao» / «Còn thiếu X sao». `o.anVoucher` (API từ 05/11): bỏ phiếu AiiCafe. */
-export async function cuaHang(con: string, o: { anVoucher?: boolean } = {}, now = new Date()) {
-  const c = await one<{ family_id: string }>(`select family_id from children where id = $1`, [con]);
+/** #1157: lý do quà mờ (không đổi được lúc này) — mã + chữ hiện cho Con. `ba_me_cat` chỉ ở danh sách của Ba Mẹ (quà cất thì Con không thấy). */
+export const LY_DO_QUA = { het_hang: "Hết hàng", du_thang: "Hết lượt tháng này", chi_cuoi_tuan: "Chỉ Thứ 7, CN", thieu_sao: "Thiếu {n} sao", ba_me_cat: "Ba Mẹ cất" } as const;
+export type LyDoQua = keyof typeof LY_DO_QUA;
+export const chuLyDo = (ma: LyDoQua, thieu = 0) => LY_DO_QUA[ma].replace("{n}", thieu.toLocaleString("vi-VN"));
+
+/** Cửa hàng của Con: mọi phần thưởng đang bật (hết tồn kho thì ẩn — trừ khi `o.kemHet`), kèm «Đủ sao» / «Còn thiếu X sao».
+ *  #1157: mỗi quà thêm `doiDuoc`, `lyDo` (het_hang · du_thang · chi_cuoi_tuan · thieu_sao · null) + `lyDoChu`, `daDoiThang`, `conLuotThang`; gốc thêm `tranSao`.
+ *  `o.kemHet` (`?kemHet=1`, app mới): trả cả quà Ba Mẹ mua đã hết hàng (mờ, «Hết hàng») — app cũ không gửi nên vẫn ẩn như trước.
+ *  `o.anVoucher` (API từ 05/11): bỏ phiếu AiiCafe. */
+export async function cuaHang(con: string, o: { anVoucher?: boolean; kemHet?: boolean } = {}, now = new Date()) {
+  const c = await one<{ family_id: string; tz: string }>(`select c.family_id, f.tz from children c join families f on f.id = c.family_id where c.id = $1`, [con]);
   if (!c) throw new LoiNghiepVu("khong_thay", "Không thấy hồ sơ Con", 404);
   const du = saoKhaDung(await soDu(con), con);
   // 06/11: quà «Áp cho» Con khác thì không hiện (ap_cho null = mọi Con)
-  const ds = (await q<Qua & { phut: number | null }>(`select * from rewards where family_id = $1 and bat and (ton_kho is null or ton_kho > 0)
-      and (ap_cho is null or ap_cho ? $2) order by diem`, [c.family_id, con]))
+  const ds = (await q<Qua & { phut: number | null }>(`select * from rewards where family_id = $1 and bat and ($3 or ton_kho is null or ton_kho > 0)
+      and (ap_cho is null or ap_cho ? $2) order by diem`, [c.family_id, con, !!o.kemHet]))
     .filter((x) => !(o.anVoucher && x.loai === "voucher") && !anViTatMua(x));   // #1047: tắt mua quà ⇒ Con không thấy voucher
   // phiếu đang chờ Ba Mẹ trao của từng quà — «Đã đổi hôm qua · chờ Ba Mẹ trao»
   const cho = await q<{ reward_id: string; created_at: Date }>(`select reward_id, max(created_at) as created_at from redemptions
     where child_id = $1 and trang_thai = 'giu' and reward_id is not null group by reward_id`, [con]);
   const choTheo = new Map(cho.map((x) => [x.reward_id, new Date(x.created_at).toISOString()]));
   const saoGiu = (await q<{ n: number }>(`select coalesce(sum(diem), 0)::int as n from redemptions where child_id = $1 and trang_thai = 'giu'`, [con]))[0].n;
-  return { soDu: du, sao: du, saoGiu, so: await boSoCon(con, now), qua: ds.map((x) => ({ ...x, sao: x.diem, du: du >= x.diem, conThieu: Math.max(0, x.diem - du), choTraoTu: choTheo.get(x.id) ?? null,
-    moTa: x.mo_ta ?? null, hinh: x.hinh ?? null, menhGia: x.menh_gia, chiCuoiTuan: x.chi_cuoi_tuan, toiDaThang: x.toi_da_thang, tonKho: x.ton_kho })) };
+  // #1157: lần đổi tháng này theo từng quà — cùng luật với doiQua (soLanThang: bỏ phiếu huỷ, bỏ phiếu 0 sao Ba Mẹ «Trao luôn»; mốc đầu tháng giờ nhà)
+  const tuThang = dauNgayUtc(`${gioDiaPhuong(now, c.tz).ngay.slice(0, 8)}01`, c.tz);
+  const daDoi = new Map((await q<{ reward_id: string; n: number }>(`select reward_id, count(*)::int as n from redemptions where child_id = $1 and reward_id is not null
+      and trang_thai <> 'huy' and diem > 0 and created_at >= $2 group by reward_id`, [con, tuThang])).map((x) => [x.reward_id, x.n]));
+  const cuoiTuan = laCuoiTuan(gioDiaPhuong(now, c.tz).thu);
+  return { soDu: du, sao: du, saoGiu, tranSao: TRAN_SAO_QUA, so: await boSoCon(con, now), qua: ds.map((x) => {
+    const n = daDoi.get(x.id) ?? 0, conThieu = Math.max(0, x.diem - du);
+    const hetHang = x.ton_kho !== null && x.ton_kho <= 0;
+    // thứ tự ưu tiên: điều Con không tự gỡ được (hết hàng, hết lượt, sai ngày) trước «thiếu sao»
+    const lyDo: LyDoQua | null = hetHang ? "het_hang" : x.toi_da_thang && n >= x.toi_da_thang ? "du_thang"
+      : x.chi_cuoi_tuan && !cuoiTuan ? "chi_cuoi_tuan" : conThieu > 0 ? "thieu_sao" : null;
+    return { ...x, sao: x.diem, du: du >= x.diem, conThieu, choTraoTu: choTheo.get(x.id) ?? null,
+      moTa: x.mo_ta ?? null, hinh: x.hinh ?? null, menhGia: x.menh_gia, chiCuoiTuan: x.chi_cuoi_tuan, toiDaThang: x.toi_da_thang, tonKho: x.ton_kho,
+      hetHang, daDoiThang: n, conLuotThang: x.toi_da_thang ? Math.max(0, x.toi_da_thang - n) : null,
+      doiDuoc: lyDo === null, lyDo, lyDoChu: lyDo ? chuLyDo(lyDo, conThieu) : null };
+  }) };
 }
 
 function maVoucher() {
@@ -121,7 +140,7 @@ export async function doiQua(con: string, quaId: string, now = new Date(), o: { 
     if (x.ton_kho !== null && x.ton_kho <= 0) throw new LoiNghiepVu("het_hang", "Phần thưởng này đã hết", 409);
     if (x.chi_cuoi_tuan && !laCuoiTuan(gioDiaPhuong(now, f.tz).thu)) throw new LoiNghiepVu("chi_cuoi_tuan", "Phần thưởng này chỉ đổi vào cuối tuần", 409);
     if (x.toi_da_thang && (await soLanThang(t, con, x.id, f.tz, now)) >= x.toi_da_thang)
-      throw new LoiNghiepVu("du_thang", `Tháng này con đã đổi đủ ${x.toi_da_thang} lần`, 409);
+      throw new LoiNghiepVu("du_thang", `Hết lượt tháng này — con đã đổi đủ ${x.toi_da_thang} lần`, 409);   // #1157
     const ts = thamSo(f.cau_hinh);
     const laVoucher = x.loai === "voucher";
     const canXacNhan = x.can_xac_nhan || (laVoucher && (o.voucherTraoTay || x.menh_gia! >= ts.voucher_xac_nhan_tu));

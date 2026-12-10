@@ -151,7 +151,7 @@ async function xuLyMay0(req: Request, p: string[]): Promise<Response> {
       if (r === "tin" && get) { const s = new URL(req.url).searchParams.get("sau"); return json(await hocVien.tinCho(con, s ? new Date(s) : null, may.id)); }
       if (p[1] === "nhiem-vu" && p[3] === "bat-dau" && post) return json({ luot: await nv.batDau(con, p[2]) });
       if (p[1] === "luot" && p[3] === "nop" && post) return json(await hocVien.nopKhay(con, p[2], { anh: b.anh, ghiChu: b.ghiChu, ghiAm: b.ghiAm }));
-      if (r === "cua-hang" && get) return json(await hocVien.cuaHangKhay(con));
+      if (r === "cua-hang" && get) return json(await hocVien.cuaHangKhay(con, new Date(), { kemHet: new URL(req.url).searchParams.get("kemHet") === "1" }));   // #1157
       if (p[1] === "doi" && p[2] && post) return json(await hocVien.doiQuaKhay(con, p[2]));
       if (p[1] === "loi-khen" && p[3] === "phan-hoi" && post) return json(await hocVien.phanHoiLoiKhen(con, p[2], b.phanHoi));
       return loi("khong_co_duong", "Không có đường này", 404);

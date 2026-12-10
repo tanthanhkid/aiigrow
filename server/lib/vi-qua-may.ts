@@ -3,7 +3,6 @@
 // Chỉ ĐỌC (trừ việc đánh dấu voucher quá hạn của pt.viQua), dựng trên các hàm có sẵn (phan-thuong.ts viQua / cuaHang, thanh-tich.ts HUY_HIEU) — không sửa luật đổi quà.
 import { one, q } from "./db.ts";
 import { LoiNghiepVu } from "./loi.ts";
-import { dauNgayUtc, gioDiaPhuong, laCuoiTuan } from "./gio.ts";
 import * as pt from "./phan-thuong.ts";
 import { HUY_HIEU } from "./thanh-tich.ts";
 
@@ -12,21 +11,17 @@ const iso = (d: Date | string | null) => (d ? new Date(d).toISOString() : null);
 export async function viQuaMay(con: string, now = new Date()) {
   const c = await one<{ id: string; ten: string; avatar: string; family_id: string }>(`select id, ten, avatar, family_id from children where id = $1`, [con]);
   if (!c) throw new LoiNghiepVu("khong_thay", "Không thấy hồ sơ Con", 404);
-  const tz = (await one<{ tz: string }>(`select tz from families where id = $1`, [c.family_id]))!.tz;
-  const ch = await pt.cuaHang(con);          // sao, saoGiu, quà đang bật + còn hàng + áp cho bé
+  const ch = await pt.cuaHang(con, {}, now);   // sao, saoGiu, quà đang bật + còn hàng + áp cho bé (+ lý do quà mờ #1157)
   const vi = await pt.viQua(con);            // voucher (đã tự đánh dấu hết hạn), phiếu giữ, đã trao
-  const tuThang = dauNgayUtc(`${gioDiaPhuong(now, tz).ngay.slice(0, 8)}01`, tz);
-  const daDoi = new Map((await q<{ reward_id: string; n: number }>(`select reward_id, count(*)::int as n from redemptions
-    where child_id = $1 and reward_id is not null and trang_thai <> 'huy' and created_at >= $2 group by reward_id`, [con, tuThang])).map((x) => [x.reward_id, x.n]));
-  const cuoiTuan = laCuoiTuan(gioDiaPhuong(now, tz).thu);
+  // #1157: lần đổi tháng + lý do lấy từ cuaHang (cùng luật với doiQua — không đếm phiếu 0 sao Ba Mẹ «Trao luôn»)
   const qua = ch.qua.map((x) => {
-    const n = daDoi.get(x.id) ?? 0;
-    const lyDo = x.chi_cuoi_tuan && !cuoiTuan ? "chi_cuoi_tuan" : x.toi_da_thang && n >= x.toi_da_thang ? "du_thang" : null;
+    const n = x.daDoiThang;
+    const lyDo = x.lyDo === "chi_cuoi_tuan" || x.lyDo === "du_thang" ? x.lyDo : null;   // `lyDoKhong` cũ: chỉ hai điều kiện
     return { id: x.id, ten: x.ten, loai: x.loai, sao: x.diem, hinh: x.hinh, moTa: x.mo_ta, menhGia: x.menh_gia ?? null, laVoucher: x.loai === "voucher",
       du: x.du, conThieu: x.conThieu, choTraoTu: x.choTraoTu,
       dieuKien: { chiCuoiTuan: !!x.chi_cuoi_tuan, toiDaThang: x.toi_da_thang ?? null, daDoiThang: n, tonKho: x.ton_kho ?? null },
       conHopLe: lyDo === null, lyDoKhong: lyDo,   // `chi_cuoi_tuan` | `du_thang` (hết hàng thì quà không có trong danh sách)
-      doiDuoc: lyDo === null && x.du };
+      doiDuoc: x.doiDuoc, lyDo: x.lyDo, lyDoChu: x.lyDoChu };   // #1157: lyDo đủ loại (thiếu sao…) + chữ hiện cho bé
   });
   const vPhieu = new Map((await q<{ redemption_id: string; ma: string; menh_gia: number; trang_thai: string; het_han: Date }>(
     `select redemption_id, ma, menh_gia, trang_thai, het_han from vouchers where child_id = $1 and redemption_id is not null`, [con])).map((v) => [v.redemption_id, v]));

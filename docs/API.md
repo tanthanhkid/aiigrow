@@ -604,6 +604,22 @@ tham số mục 10, 30–365). `GET /api/kid/vi-qua` › `voucher[]`: chỉ phi�
 (`tonKho`, hết ⇒ ẩn khỏi cửa hàng, 409 `het_hang`), «Ba Mẹ xác nhận khi trao» (`canXacNhan`), **«Áp cho»** từng Con (`apCho: [id Con] | null` = mọi Con — quà
 áp cho Con khác thì không hiện ở cửa hàng, đổi ⇒ 404).
 
+**#1157 — đổi nhiều lần, giới hạn tháng, lý do quà mờ, một trần sao, một nguồn gợi ý:**
+- Quà nhà (`tonKho: null`) đổi bao nhiêu lần cũng được, **kể cả khi phiếu trước còn «chờ trao»** — mỗi lần một phiếu, sao giữ cộng dồn. Quà Ba Mẹ mua
+  (voucher, Lego — `tonKho` số) giữ số lượng thật như cũ.
+- «Tối đa N lần / tháng»: `toiDaThang` (số ≥ 1; `null` / `0` = không giới hạn — mặc định). Đếm phiếu của Con với quà đó từ 00:00 ngày 1 **giờ nhà**
+  (`families.tz`, mặc định giờ VN), bỏ phiếu đã huỷ và phiếu 0 sao Ba Mẹ «Trao luôn». Lần N+1 ⇒ 409 `du_thang` «Hết lượt tháng này — con đã đổi đủ N lần».
+- **Trần giá sao một quà = 9.999** (`lib/goi-y-qua.ts › TRAN_SAO_QUA`, trước: máy chủ 100.000, app 999). Quá trần ⇒ 400 `diem_sai`
+  «Số sao của quà là số nguyên từ 1 đến 9.999» kèm `tranSao: 9999`. Quà cũ đã lỡ vượt trần vẫn sửa tên / hình… được khi không đổi giá.
+  App đọc trần ở `tranSao` của `GET qua/goi-y`, `GET qua`, `GET qua/thu-vien`, `kid/cua-hang`, `hoc-vien/cua-hang`.
+- `GET qua/goi-y` → `{tranSao, saoGoiY: [50, 100, 200, 300], ds: [{ma, ten, sao, loai, moTa, hinh, chiCuoiTuan}]}` — gợi ý quà nhà, **nguồn duy nhất**
+  (cùng nguồn với 7 quà mặc định, thư viện «Quà nhà», mẫu Admin): mỗi quà một tên (vd «Đi xem phim», không còn «Xem phim» / «Đi xem phim cuối tuần»).
+- `GET qua` (Ba Mẹ): mỗi quà thêm `lyDo` (`ba_me_cat` — đang cất, Con không thấy · `het_hang` · null) + `lyDoChu` («Ba Mẹ cất» / «Hết hàng»).
+- Cửa hàng của Con (`kid/cua-hang`, khay `device/hoc-vien/cua-hang`, `device/vi-qua`): mỗi quà thêm `doiDuoc`, `lyDo`, `lyDoChu`, `daDoiThang`,
+  `conLuotThang` (null = không giới hạn), `hetHang`. `lyDo` theo thứ tự ưu tiên: `het_hang` «Hết hàng» · `du_thang` «Hết lượt tháng này» ·
+  `chi_cuoi_tuan` «Chỉ Thứ 7, CN» · `thieu_sao` «Thiếu N sao» · null (đổi được). Quà Ba Mẹ cất không trả cho Con.
+  `?kemHet=1` (app mới) ⇒ kèm quà Ba Mẹ mua đã hết hàng (mờ, `lyDo: het_hang`); không gửi ⇒ ẩn như trước (app cũ).
+
 | Đường (`/api/m/*`) | Ý |
 |---|---|
 | `GET qua?con=` | danh sách quà (`con` ⇒ chỉ quà áp cho Con đó) → `{ds: [quà]}` (ví dụ dưới; giữ cả khoá snake_case cũ) |
@@ -646,7 +662,7 @@ chưa ai đăng nhập hoặc «Ba Mẹ đang dùng máy» ⇒ 409 `chua_chon_co
 |---|---|
 | `con` | `{id, ten, avatar}` |
 | `sao`, `saoGiu` | sao đang có (đã trừ phần giữ) · sao đang giữ chờ Ba Mẹ trao |
-| `qua[]` | quà bảng giá ÁP CHO bé, đang bật, còn hàng (xếp theo sao). `du` (đủ sao), `conThieu`, `choTraoTu` (ISO nếu bé đã đổi, đang chờ trao), `dieuKien {chiCuoiTuan, toiDaThang, daDoiThang, tonKho}`, `conHopLe` + `lyDoKhong` (`chi_cuoi_tuan` \| `du_thang` \| null), `doiDuoc` = đủ sao && hợp lệ |
+| `qua[]` | quà bảng giá ÁP CHO bé, đang bật, còn hàng (xếp theo sao). `du` (đủ sao), `conThieu`, `choTraoTu` (ISO nếu bé đã đổi, đang chờ trao), `dieuKien {chiCuoiTuan, toiDaThang, daDoiThang, tonKho}`, `conHopLe` + `lyDoKhong` (`chi_cuoi_tuan` \| `du_thang` \| null), `doiDuoc` = đủ sao && hợp lệ; #1157: `lyDo` + `lyDoChu` (đủ loại, gồm `thieu_sao`) |
 | `phieuCho[]` | phiếu đang chờ Ba Mẹ trao (sao giữ): `{id, ten, loai, sao, doiLuc}` |
 | `daTrao[]` | quà đã trao (30 gần nhất); quà voucher kèm `voucher` (mã QR = mã phiếu + hạn), quà khác `voucher: null` |
 | `voucher[]` | mọi voucher AiiCafe đã phát: `{ten, ma, qr (chỉ khi còn dùng được), menhGia, trangThai (da_phat_hanh \| da_dung \| het_han), hetHan, conNgay, dungLuc}` |

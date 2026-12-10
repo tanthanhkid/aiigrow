@@ -11,6 +11,7 @@ import { canDeY } from "./can-de-y.ts";
 import { chonCon, type May } from "./gia-dinh.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { goiOfflineMay } from "./goi-offline.ts";
+import { goiYRa } from "./goi-y-qua.ts";
 import { laLyDoAgent } from "./tu-dang-xuat.ts";
 
 const tham = (req: Request, k: string) => new URL(req.url).searchParams.get(k);
@@ -42,6 +43,7 @@ export async function xuLyMS3(bm: { id: string; family_id: string }, req: Reques
       return json({ taoMoi: (await q(`select 1 from rewards where family_id = $1`, [fam])).length - truoc, ds: ds.ds });
     }
     if (d === "qua/thu-vien" && get) return json(await qb.thuVien(fam, tham(req, "con")));
+    if (d === "qua/goi-y" && get) return json(goiYRa());   // #1157: gợi ý quà nhà + trần sao — một nguồn cho app
     if (d === "qua/thu-vien" && post) return json(await qb.themTuThuVien(fam, { mau: b.mau, con: b.con, soLuong: b.soLuong }, bm.id));
     if (p[1] && p[2] === "so-luong" && p.length === 3 && post) return json(await qb.datSoLuong(fam, p[1], Number(b.soLuong)));    // #502: +/− «Đang có: N»
     if (p[1] && p[2] === "mua-them" && p.length === 3 && post) return json(await qb.muaThem(fam, p[1], b.them, bm.id));          // #502: «Hết» ⇒ «Mua thêm»
@@ -55,7 +57,8 @@ export async function xuLyMS3(bm: { id: string; family_id: string }, req: Reques
 /** Màn Con /api/kid/* (app web). Quà: voucher AiiCafe đổi được lại (giữ sao chờ Ba Mẹ trao). */
 export async function xuLyConS3(con: string, req: Request, p: string[]): Promise<Response | null> {
   const get = req.method === "GET", post = req.method === "POST", d = p.join("/");
-  if (d === "cua-hang" && get) return json(await pt.cuaHang(con));
+  // #1157: `?kemHet=1` ⇒ kèm quà Ba Mẹ mua đã hết hàng (mờ, lyDo het_hang)
+  if (d === "cua-hang" && get) return json(await pt.cuaHang(con, { kemHet: tham(req, "kemHet") === "1" }));
   if (p[0] === "doi" && p[1] && p.length === 2 && post) return json(await pt.doiQua(con, p[1], new Date(), { voucherTraoTay: true }));
   return null;
 }
