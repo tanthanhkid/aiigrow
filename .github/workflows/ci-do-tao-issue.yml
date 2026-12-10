@@ -106,7 +106,7 @@ jobs:
               [ -z "$SO" ] && continue
               local XANH_LAI=0 MOI_NHAT
               if [ "$JOB" = "(toàn workflow)" ]; then
-                XANH_LAI=1   # run thành công nghĩa là workflow đã khởi động + chạy được
+                if [ "$KL" = "success" ]; then XANH_LAI=1; fi   # chỉ run thành công mới chứng tỏ workflow chạy lại được
               elif jq -e --arg j "$JOB" 'any(.[]; .name == $j and .conclusion == "success")' <<<"$JOBS" >/dev/null; then
                 XANH_LAI=1
               fi
@@ -133,6 +133,17 @@ jobs:
               DO=$(jq -nc --arg u "$URL" --arg k "$KL" '[{name: "(toàn workflow)", html_url: $u, conclusion: $k, steps: []}]')
             fi
 
+            # Job đã xanh ở một run MỚI hơn trên main (run đỏ này đến trễ) ⇒ không ghi.
+            local XANH_SAU="[]" R2 KL2
+            while read -r R2 KL2; do
+              [ -z "$R2" ] && continue
+              XANH_SAU=$(jq -s 'add | unique' <(echo "$XANH_SAU") \
+                <(gh api --paginate "repos/$GH_REPO/actions/runs/$R2/jobs?per_page=100" \
+                    --jq '.jobs[] | select(.conclusion == "success") | .name' | jq -R . | jq -s .))
+              if [ "$KL2" = "success" ]; then XANH_SAU=$(jq -c '. + ["(toàn workflow)"]' <<<"$XANH_SAU"); fi
+            done < <(gh api "repos/$GH_REPO/actions/workflows/$WF_ID/runs?branch=main&status=completed&per_page=20" \
+                       --jq ".workflow_runs[] | select(.id > $RUN_ID and .event != \"pull_request\") | \"\\(.id) \\(.conclusion)\"")
+
             PR=$(gh api "repos/$GH_REPO/commits/$SHA/pulls" --jq '[.[] | select(.merged_at != null)][0].number // empty' || true)
             if [ -z "$PR" ]; then
               PR=$(gh pr list --search "$SHA" --state merged --limit 1 --json number --jq '.[0].number // empty' || true)
@@ -154,6 +165,9 @@ jobs:
               DAU="ci-do-run:$RUN_ID.$LAN:${JOB// /_}"
               if grep -qxF -- "$DAU" <<<"$DA_GHI"; then
                 ghi "$WF / $JOB @ #$SO_LAN: đã ghi trước đó — bỏ qua"; continue
+              fi
+              if jq -e --arg j "$JOB" 'index($j) != null' <<<"$XANH_SAU" >/dev/null; then
+                ghi "$WF / $JOB @ #$SO_LAN: đã xanh ở run mới hơn — không ghi"; continue
               fi
               STEPS=$(jq -r '.steps[]? | select(.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "cancelled")
                              | "  - bước \(.number): \(.name) (\(.conclusion))"' <<<"$J")
@@ -189,6 +203,16 @@ jobs:
                 local LINK
                 LINK=$(gh issue create --title "CI đỏ: $WF / $JOB (sau $SAU)" --label bug --label ci-do --body-file than.md)
                 ghi "Tạo $LINK ($WF / $JOB) — lượt đỏ #$SO_LAN"
+                # Hai lượt song song có thể cùng tạo: giữ issue số nhỏ nhất, đóng bản trùng.
+                local TRUNG GIU
+                TRUNG=$(gh issue list --label ci-do --state open --limit 200 --json number,body \
+                          --jq "[.[] | select((.body // \"\") | contains(\"$KHOA\")) | .number] | sort")
+                GIU=$(jq -r '.[0] // empty' <<<"$TRUNG")
+                for T in $(jq -r '.[1:][]' <<<"$TRUNG"); do
+                  gh issue comment "$T" --body "Trùng với #$GIU (cùng workflow/job) — đóng." >/dev/null
+                  gh issue close "$T" --reason "not planned"
+                  ghi "Đóng #$T — trùng #$GIU"
+                done
               fi
             done < <(jq -c '.[]' <<<"$DO")
             echo "::endgroup::"
