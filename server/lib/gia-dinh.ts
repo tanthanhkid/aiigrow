@@ -9,7 +9,7 @@ import { LoiNghiepVu } from "./loi.ts";
 import { LOI_PIN_DE_DOAN, maHoaPin, pinDeDoan } from "./pin-ma.ts";
 import { canhBao, ghiSuKien } from "./nhat-ky.ts";
 import { saoChepCaiDat } from "./ghep-may.ts";
-import { coNoi, conChoMayMoi, datConMay, ghiNoi, idConMay, kiemConNha, laMotCon, loiMotCon, noiConMoiVaoMayChung } from "./may-nhieu-con.ts";
+import { coNoi, conChoMayMoi, datConMay, ghiNoi, idConMay, kiemConNha, laMotCon, loiMotCon, noiConMoiVaoMayChoCon } from "./may-nhieu-con.ts";
 
 export const NEN_TANG = ["windows", "mac", "ios", "android"] as const;
 export type NenTang = (typeof NEN_TANG)[number];
@@ -98,9 +98,9 @@ export async function taoCon(fam: string, b: { ten?: unknown; namSinh?: unknown;
     return { id, lai: false };
   });
   const id = kq.id;
-  if (kq.lai) { await noiConMoiVaoMayChung(fam, id); return id; }
+  if (kq.lai) { await noiConMoiVaoMayChoCon(fam, id); return id; }
   if (saoKhoiDau) await tangSaoKhoiDau(id, saoKhoiDau, nguoi ?? null);
-  await noiConMoiVaoMayChung(fam, id);           // #267: bé mới tự có ở máy chung sẵn có (Ba Mẹ bỏ gán được)
+  await noiConMoiVaoMayChoCon(fam, id);          // #1137: chỉ máy 0 Con đang chờ; máy chung không tự thêm bé mới (Ba Mẹ tự bật)
   // 06/11 L14: nhà chưa có quà ⇒ gieo 7 quà mặc định một lần (lib/qua-bang-gia.ts). Lỗi gieo không làm hỏng việc tạo Con.
   try { await (await import("./qua-bang-gia.ts")).gieoQuaMacDinh(fam); } catch (e) { console.error("gieo quà mặc định lỗi", e); }
   return id;

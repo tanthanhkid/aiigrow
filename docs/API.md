@@ -776,8 +776,8 @@ chưa ai vào ⇒ khoá). **iPhone / iPad** (`nen` `ios` / `ipados`) chỉ nối
 nghĩa cũ. Bỏ hai cột khi app Ba Mẹ đọc `conDs` thay `con`/`dungChung`, máy chủ đọc hết từ bảng nối, và mọi agent đang chạy là bản phát hành sau #267
 (sớm nhất 2 bản sau). **Chuyển dữ liệu** (MỘT lần — dấu `device_children_267` ở bảng `_chuyen_doi`; mở DB lại không quét): máy riêng cũ ⇒ nối `child_id`; máy dùng chung cũ ⇒ nối **mọi Con trong nhà**;
 iPhone/iPad dùng chung cũ ⇒ một Con (bé đang dùng › bé đăng nhập gần nhất › bé tạo trước). Máy cũ không phải ghép lại.
-**Đổi nghĩa:** mã ghép không gắn Con (cả nhà) ở nhà chỉ có **một** Con giờ là máy riêng của Con đó (`dungChung: false`). **Con mới tạo tự nối**
-vào máy chung sẵn có của nhà (máy nối ≥ 2 Con hoặc 0 Con, không phải iPhone/iPad; máy riêng không đổi) — như trước; Ba Mẹ bỏ gán được.
+**Đổi nghĩa:** mã ghép không gắn Con (cả nhà) ở nhà chỉ có **một** Con giờ là máy riêng của Con đó (`dungChung: false`). **Con mới tạo**
+chỉ tự nối vào máy 0 Con (ghép mã cả nhà khi nhà chưa có Con, không phải iPhone/iPad). #1137: máy chung (≥ 2 Con) và máy riêng KHÔNG tự thêm bé mới — Ba Mẹ tự bật ở «Máy này ai dùng?».
 Gán / bỏ gán khoá dòng máy (`select … for update`) ⇒ hai lần song song không mất lần nào. Xoá Con: mã / gói cài nhiều Con (`con_ds`) bỏ bé khỏi mảng
 (còn 1 ⇒ về `child_id`, rỗng ⇒ mã chưa dùng bị huỷ).
 

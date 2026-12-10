@@ -278,7 +278,7 @@ test("tương thích: gan-con {con} chuỗi = máy riêng; ghép mã không Con 
   assert.deepEqual((await dv("ho-so", { tok: ipad.token })).body.con, []);
 });
 
-test("máy 0 Con (ghép mã cũ khi nhà chưa có Con) khoá chờ; Con mới tự nối vào máy chung / máy 0 Con (không iPhone, không máy riêng); Ba Mẹ bỏ gán được", async () => {
+test("máy 0 Con (ghép mã cũ khi nhà chưa có Con) khoá chờ; Con mới chỉ tự nối máy 0 Con (không iPhone); #1137 máy chung / máy riêng không tự thêm bé mới; Ba Mẹ tự bật", async () => {
   const { fam, bm } = await taoNha("Ba Tùng");
   const tok = await taoPhien(bm);
   const pc = await ghep(fam, null, "PC");
@@ -292,9 +292,9 @@ test("máy 0 Con (ghép mã cũ khi nhà chưa có Con) khoá chờ; Con mới t
   assert.deepEqual([await noi(pc.deviceId), await noi(lap.deviceId), await noi(ipad.deviceId)], [[a], [a], [a]], "máy riêng không tự thêm bé");
   await m(`may/${pc.deviceId}/con`, { tok, body: { ds: [a, b] } });
   const c = await g.taoCon(fam, { ten: "Chi" });
-  assert.deepEqual(await noi(pc.deviceId), [a, b, c].sort(), "máy chung tự có bé mới");
-  assert.equal((await m(`may/${pc.deviceId}/con/${c}/bo`, { tok, body: {} })).status, 200);
-  assert.deepEqual(await noi(pc.deviceId), [a, b].sort());
+  assert.deepEqual(await noi(pc.deviceId), [a, b].sort(), "#1137: máy chung không tự thêm bé mới");
+  assert.equal((await m(`may/${pc.deviceId}/con/${c}/gan`, { tok, body: {} })).status, 200, "Ba Mẹ tự bật");
+  assert.deepEqual(await noi(pc.deviceId), [a, b, c].sort());
 });
 
 test("gán song song không mất lần nào; roiMay máy riêng dừng phiên chơi; ghep-may conDs rỗng ⇒ dùng con; xoá Con dọn mã / gói cài nhiều Con", async () => {
