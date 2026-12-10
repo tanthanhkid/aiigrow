@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { DM_WEB } from "@/lib/danh-muc-lan-dau";
+import { trongGoiYWeb } from "@/lib/goi-y-web";
 import { DauMan } from "@/lib/lan-dau";
 import { ChiTietMuc } from "@/lib/ds-chung";
 import { ThanhBuoc5 } from "@/lib/ui-s3";
@@ -13,14 +14,14 @@ export default function DoiWeb() {
   const { muc } = useLocalSearchParams<{ muc: string }>();
   const webs = layTl().webs ?? [];
   const w = webs.find((x) => x.muc === muc);
-  const x = DM_WEB.find((y) => y.ten === muc);
+  const phu = (muc ? trongGoiYWeb(muc)?.phu : undefined) ?? DM_WEB.find((y) => y.ten === muc)?.phu;
   const [nhom, setNhom] = useState<"tinh_phut" | "khong_tinh_phut">(nhomCua(w?.tinhGio ?? false));
   const ve = () => (router.canGoBack() ? router.back() : router.replace("/thiet-lap/web"));
   const luu = () => { datTl({ webs: webs.map((y) => (y.muc === muc ? { ...y, tinhGio: nhom === "tinh_phut" } : y)) }); ve(); };
   const bo = () => { datTl({ webs: webs.filter((y) => y.muc !== muc) }); ve(); };
   return (
     <Man dau={<DauMan ve="/thiet-lap/web" phai={<ThanhBuoc5 dang={5} />} />}>
-      <ChiTietMuc ten={muc ?? "Trang web"} phu={w ? (x?.phu ?? "Trang Ba Mẹ dán") : "Chưa có trong danh sách"} ic="web" nhom={nhom} doi={setNhom} luu={luu} bo={w ? bo : undefined} />
+      <ChiTietMuc ten={muc ?? "Trang web"} phu={w ? (phu ?? "Trang Ba Mẹ dán") : "Chưa có trong danh sách"} ic="web" nhom={nhom} doi={setNhom} luu={luu} bo={w ? bo : undefined} />
     </Man>
   );
 }

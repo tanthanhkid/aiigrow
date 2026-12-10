@@ -2059,7 +2059,7 @@ await kichBan("Thêm app / Thêm web: tìm ⇒ chạm ＋ ⇒ «<mục> có tr�
   await di("/web/them?con=c1");
   xet(await doi(`Thêm web cho ${KEN}`), "mở Thêm web");
   await go("Địa chỉ trang web", "tiktok.com");
-  xet(await doi("m.tiktok.com"), "gõ tên miền ⇒ cả tên miền đi kèm");
+  xet(await doi("Kết quả cho") && await doi("Gợi ý theo nhóm"), "gõ tên miền ⇒ chính tên miền đó + «Gợi ý theo nhóm» phía dưới (#1156: bỏ bảng 10 trang giải trí viết cứng)");
   await bamDau("tiktok.com");
   xet(await doi("tiktok.com có trừ sao không?"), "chạm ＋ ⇒ hỏi nhóm");
   nhatKy.length = 0;
@@ -2070,6 +2070,25 @@ await kichBan("Thêm app / Thêm web: tìm ⇒ chạm ＋ ⇒ «<mục> có tr�
   await bam("Thêm tiktok.com · Trừ sao");
   xet(await choGoi((x) => x.d === "con/c1/danh-sach" && x.body?.ds?.[0]?.muc === "tiktok.com" && x.body.ds[0].kieu === "web" && x.body.ds[0].nhom === "tinh_phut"),
     "POST danh-sach {ds: [{muc: tiktok.com, kieu: web, nhom: tinh_phut}]}");
+});
+
+await kichBan("#1156 Thêm trang web (tab App & web): mở ra thấy «Gợi ý cho <con>» 5 nhóm ghi mặc định, bỏ trang đã có, ＋ chọn sẵn mặc định ⇒ POST đúng nhom", async () => {
+  await di("/web/them?con=c1");
+  xet(await doi(`Gợi ý cho ${KEN}`), "mở ra thấy ngay «Gợi ý cho <con>», không trống trơn");
+  const c = await chu();
+  xet(["Học tập", "Tra cứu", "Liên lạc học tập", "Sáng tạo", "Giải trí"].every((n) => c.includes(n)), "đủ 5 nhóm");
+  xet(c.includes("Không trừ sao") && c.includes("Trừ sao"), "mỗi nhóm ghi rõ mặc định");
+  xet(!c.includes("khanacademy.org") && !c.includes("scratch.mit.edu") && c.includes("olm.vn"), "trang đã có trong danh sách không còn trong gợi ý");
+  await bamChon('[aria-label="olm.vn, Bài tập theo sách giáo khoa"]');
+  xet(await doi("olm.vn có trừ sao không?"), "＋ ⇒ hỏi nhóm ngay tại dòng");
+  nhatKy.length = 0;
+  await bam("Thêm olm.vn · Không trừ sao");
+  xet(await choGoi((x) => x.d === "con/c1/danh-sach" && x.m === "POST" && x.body?.ds?.[0]?.muc === "olm.vn" && x.body.ds[0].kieu === "web" && x.body.ds[0].nhom === "khong_tinh_phut"),
+    "Học tập chọn sẵn Không trừ sao ⇒ POST {muc: olm.vn, nhom: khong_tinh_phut}");
+  await di("/web/them?con=c1");
+  await doi(`Gợi ý cho ${KEN}`);
+  await bamChon('[aria-label="youtubekids.com, Video dành cho trẻ em"]');
+  xet(await doi("Thêm youtubekids.com · Trừ sao"), "Giải trí chọn sẵn Trừ sao");
 });
 
 await kichBan("Lời xin app: thẻ xin ngay trên tab App & web ⇒ 3 cách ⇒ «Trừ sao» (dong-y {nhom}) ⇒ «Đã thêm YouTube · Trừ sao» ⇒ «Đổi sang Không trừ sao» ⇒ Hoàn tác (bỏ khỏi danh sách)", async () => {
@@ -2270,6 +2289,8 @@ await kichBan("Lần đầu · bước 5 trọn luồng (#490): Theo danh sách 
   xet(await doi("Bảo Anh dùng app thế nào?"), "«Đổi ›» ⇒ về màn app");
   await bam("Tiếp: chọn web cho con");
   await doi("Bảo Anh vào web thế nào?");
+  const c0 = await chu();
+  xet(["Học tập", "Tra cứu", "Liên lạc học tập", "Sáng tạo", "Giải trí"].every((n) => c0.includes(n)), "#1156: «Gợi ý cho <con>» chia 5 nhóm, không theo tuổi");
   // thêm web từ gợi ý: ＋ ⇒ chọn nhóm ngay tại dòng ⇒ Đổi web
   await bamChon('[aria-label="Thêm vioedu.vn"]');
   xet(await doi("vioedu.vn có trừ sao không?") && (await chu()).includes("Bảo Anh vào web thế nào?"), "＋ ở gợi ý web ⇒ hỏi nhóm ngay tại chỗ");
@@ -2489,7 +2510,7 @@ await kichBan("#1052 Nút mờ nói lý do: Giờ chơi (khoảng + lỗi tại 
   xet(duong === "/ho-so/c1", "lưu xong (mở thẳng màn sửa) ⇒ về hồ sơ bé, không kẹt ở màn có tiêu đề tên cũ");
   // 4. Thêm web chỉ có ô gõ ⇒ không nói «danh sách trên»
   await di("/web/them?con=c1");
-  xet(await doi("Gõ địa chỉ trang web vào ô trên để chọn"), "Thêm web chưa gõ ⇒ nói gõ địa chỉ");
+  xet(await doi("Chạm ＋ ở trang gợi ý, hoặc gõ địa chỉ trang web vào ô trên"), "Thêm web chưa gõ ⇒ nói chạm ＋ ở gợi ý hoặc gõ địa chỉ");
   xet(!(await chu()).includes("danh sách trên"), "Thêm web không còn «danh sách trên»");
   await go("Địa chỉ trang web", "tiktok.com");
   xet(await doi("Chạm ＋ ở trang muốn thêm trong kết quả"), "có kết quả ⇒ nói chạm ＋");
@@ -3147,7 +3168,7 @@ await kichBan("#964 Kiểm ô nhập: web IP không gợi ý, quà trùng tên, 
   await doi(`Thêm web cho ${KEN}`);
   await go("Địa chỉ trang web", "192.168.1.1");
   xet(await doi("Đây là địa chỉ trong mạng nhà"), "gõ IP ⇒ báo địa chỉ mạng nhà, không phải trang web");
-  xet(!(await js(`!!document.querySelector('[role="checkbox"]')`)), "IP không thành dòng gợi ý để thêm");
+  xet(!(await js(`[...document.querySelectorAll('[role="checkbox"]')].some((e) => (e.getAttribute("aria-label") ?? "").includes("192.168"))`)), "IP không thành dòng gợi ý để thêm");
   // quà: trùng tên quà đã có (khác hoa thường, dấu cách) ⇒ lỗi tại ô, nút Lưu tắt
   await di("/vi/qua-sua");
   await doi("Tự đặt quà riêng");
