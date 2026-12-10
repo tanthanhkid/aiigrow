@@ -295,6 +295,11 @@ test("máy 0 Con (ghép mã cũ khi nhà chưa có Con) khoá chờ; Con mới c
   assert.deepEqual(await noi(pc.deviceId), [a, b].sort(), "#1137: máy chung không tự thêm bé mới");
   assert.equal((await m(`may/${pc.deviceId}/con/${c}/gan`, { tok, body: {} })).status, 200, "Ba Mẹ tự bật");
   assert.deepEqual(await noi(pc.deviceId), [a, b, c].sort());
+  // #1137: hai Con tạo cùng lúc ở nhà có máy 0 Con ⇒ chỉ một Con nối, máy không thành máy chung
+  const n2 = await taoNha("Ba Hai");
+  const pc2 = await ghep(n2.fam, null, "PC 2");
+  await Promise.all([g.taoCon(n2.fam, { ten: "Mot" }), g.taoCon(n2.fam, { ten: "Hai" })]);
+  assert.equal((await noi(pc2.deviceId)).length, 1, "máy 0 Con chỉ nhận một bé");
 });
 
 test("gán song song không mất lần nào; roiMay máy riêng dừng phiên chơi; ghep-may conDs rỗng ⇒ dùng con; xoá Con dọn mã / gói cài nhiều Con", async () => {

@@ -150,11 +150,16 @@ export async function noiConMoiVaoMayChoCon(fam: string, con: string) {
   return tx(async (t) => {
     const ds = await t<{ id: string }>(`select d.id from devices d where d.family_id = $1 and d.platform not in ('ios', 'ipados')
         and not exists (select 1 from device_children x where x.device_id = d.id) for update`, [fam]);
+    let n = 0;
     for (const m of ds) {
-      await t(`insert into device_children(device_id, child_id, family_id) values ($1,$2,$3) on conflict do nothing`, [m.id, con, fam]);
+      // đọc lại SAU khi khoá dòng máy (câu lệnh mới thấy bản đã commit): hai Con tạo cùng lúc ⇒ chỉ Con đầu nối, máy không thành máy chung
+      const r = await t(`insert into device_children(device_id, child_id, family_id) select $1,$2,$3
+          where not exists (select 1 from device_children x where x.device_id = $1) on conflict do nothing returning device_id`, [m.id, con, fam]);
+      if (!r.length) continue;
       await dongBoCotCu(t, m.id);
+      n++;
     }
-    return ds.length;
+    return n;
   });
 }
 
