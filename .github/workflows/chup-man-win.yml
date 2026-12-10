@@ -57,11 +57,13 @@ jobs:
           Write-Host ("Màn hình: {0}" -f [System.Windows.Forms.Screen]::PrimaryScreen.Bounds)
       - name: Chụp 100% và 150%
         shell: pwsh
+        env:
+          CHI: ${{ github.event.inputs.chi }}
         run: |
           $ra = Join-Path $env:GITHUB_WORKSPACE 'man-win'
           $loi = 0
           $chi = @()
-          if ('${{ github.event.inputs.chi }}' -ne '') { $chi = @('--chi', '${{ github.event.inputs.chi }}') }
+          if ($env:CHI) { $chi = @('--chi', ('"{0}"' -f ($env:CHI -replace '"', ''))) }   # qua env (không chèn thẳng vào mã); ngoặc kép giữ giá trị có dấu cách
           foreach ($tl in @(@{ ten = '100'; k = '1' }, @{ ten = '150'; k = '1.5' })) {
             $dir = Join-Path $ra $tl.ten
             $p = Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE 'chup-bin\AiiGrow.ChupMan.exe') `

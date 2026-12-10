@@ -402,6 +402,7 @@ internal sealed class AppForm : Form
         if (muc != MucApp.PhanQua || _muc != MucApp.PhanQua) _xemQuaCuaCon = false;
         _muc = muc;
         if (muc == MucApp.TinNhan && TinMoi > 0) { TinMoi = 0; TinDaXem?.Invoke(); }
+        _manDaVe = null;   // #1175: chọn mục (kể cả mục đang mở) ⇒ Render về đầu trong khối tắt vẽ, dòng đặt Point.Empty dưới thành không đổi
         Render();
         if (muc == MucApp.PhanQua) _ = RefreshAsync();   // quà / quà đã trao tải khi mở mục
         _content.AutoScrollPosition = Point.Empty;
@@ -471,8 +472,8 @@ internal sealed class AppForm : Form
 
     // =========================================================== vẽ nội dung
 
-    /// <summary>Mục của lượt Render trước (#1175: giữ vị trí cuộn khi dựng lại cùng mục).</summary>
-    private MucApp? _mucDaVe;
+    /// <summary>Màn của lượt Render trước — mục + đang xem «Quà của con» (#1175: giữ vị trí cuộn khi dựng lại cùng màn; null ⇒ lượt sau về đầu).</summary>
+    private string? _manDaVe;
 
     private void Render()
     {
@@ -486,8 +487,9 @@ internal sealed class AppForm : Form
         var giuNhan = _nhan.Focused && ContainsFocus;   // bé đang gõ trả lời Ba Mẹ ⇒ dựng xong trả phím về ô nhập
         UI.NhaPhimTruocKhiGo(this, _content, _nav.TryGetValue(_muc, out var nutMuc) ? nutMuc : null);
         // #1175: dữ liệu tải lại (15 giây / 1 phút) dựng lại CÙNG mục ⇒ giữ chỗ Con đang cuộn tới; đổi mục thì Select / ShowFront đưa về đầu
-        var giuCuon = _mucDaVe == _muc ? -_content.AutoScrollPosition.Y : 0;
-        _mucDaVe = _muc;
+        var man = $"{_muc}/{_xemQuaCuaCon}";
+        var giuCuon = _manDaVe == man ? -_content.AutoScrollPosition.Y : 0;
+        _manDaVe = man;
         _content.SuspendLayout();
         _nhan.Parent?.Controls.Remove(_nhan);
         foreach (var c in _content.Controls.Cast<Control>().ToList()) { _content.Controls.Remove(c); c.Dispose(); }
@@ -502,7 +504,8 @@ internal sealed class AppForm : Form
             default: RenderTinNhan(); break;
         }
         _content.ResumeLayout(true);
-        if (giuCuon > 0) _content.AutoScrollPosition = new Point(0, giuCuon);   // trong khối tắt vẽ ⇒ không chép điểm ảnh
+        // trong khối tắt vẽ ⇒ không chép điểm ảnh; đổi màn thì về đầu NGAY ở đây (đặt sau khi bật vẽ lại là ScrollWindowEx chép điểm ảnh)
+        _content.AutoScrollPosition = new Point(0, Math.Max(0, giuCuon));
         UpdateNav();
         SetMascot();
         if (giuNhan && _nhan.Parent != null && ContainsFocus) _nhan.Focus();
