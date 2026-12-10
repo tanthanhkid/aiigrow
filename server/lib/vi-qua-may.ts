@@ -8,10 +8,10 @@ import { HUY_HIEU } from "./thanh-tich.ts";
 
 const iso = (d: Date | string | null) => (d ? new Date(d).toISOString() : null);
 
-export async function viQuaMay(con: string, now = new Date()) {
+export async function viQuaMay(con: string, now = new Date(), o: { kemHet?: boolean } = {}) {
   const c = await one<{ id: string; ten: string; avatar: string; family_id: string }>(`select id, ten, avatar, family_id from children where id = $1`, [con]);
   if (!c) throw new LoiNghiepVu("khong_thay", "Không thấy hồ sơ Con", 404);
-  const ch = await pt.cuaHang(con, {}, now);   // sao, saoGiu, quà đang bật + còn hàng + áp cho bé (+ lý do quà mờ #1157)
+  const ch = await pt.cuaHang(con, { kemHet: o.kemHet }, now);   // sao, saoGiu, quà đang bật + còn hàng + áp cho bé (+ lý do quà mờ #1157)
   const vi = await pt.viQua(con);            // voucher (đã tự đánh dấu hết hạn), phiếu giữ, đã trao
   // #1157: lần đổi tháng + lý do lấy từ cuaHang (cùng luật với doiQua — không đếm phiếu 0 sao Ba Mẹ «Trao luôn»)
   const qua = ch.qua.map((x) => {
@@ -21,7 +21,7 @@ export async function viQuaMay(con: string, now = new Date()) {
       du: x.du, conThieu: x.conThieu, choTraoTu: x.choTraoTu,
       dieuKien: { chiCuoiTuan: !!x.chi_cuoi_tuan, toiDaThang: x.toi_da_thang ?? null, daDoiThang: n, tonKho: x.ton_kho ?? null },
       conHopLe: lyDo === null, lyDoKhong: lyDo,   // `chi_cuoi_tuan` | `du_thang` (hết hàng thì quà không có trong danh sách)
-      doiDuoc: x.doiDuoc, lyDo: x.lyDo, lyDoChu: x.lyDoChu };   // #1157: lyDo đủ loại (thiếu sao…) + chữ hiện cho bé
+      doiDuoc: x.doiDuoc, lyDo: x.lyDo, lyDoChu: x.lyDoChu, daDoiThang: n, conLuotThang: x.conLuotThang, hetHang: x.hetHang };   // #1157: lyDo đủ loại (thiếu sao…) + chữ hiện cho bé
   });
   const vPhieu = new Map((await q<{ redemption_id: string; ma: string; menh_gia: number; trang_thai: string; het_han: Date }>(
     `select redemption_id, ma, menh_gia, trang_thai, het_han from vouchers where child_id = $1 and redemption_id is not null`, [con])).map((v) => [v.redemption_id, v]));

@@ -140,7 +140,7 @@ async function xuLyMay0(req: Request, p: string[]): Promise<Response> {
     }
     if (!con) throw new LoiNghiepVu("chua_chon_con", "Chọn tên con trước", 409);
     // 07/11 (V1): ví quà của bé đang đăng nhập trên máy — lib/vi-qua-may.ts
-    if (d === "vi-qua" && req.method === "GET") return json(await viQuaMay(con));
+    if (d === "vi-qua" && req.method === "GET") return json(await viQuaMay(con, new Date(), { kemHet: new URL(req.url).searchParams.get("kemHet") === "1" }));   // #1157
     // L4: Con bấm «Xin Ba Mẹ mở …» trên màn chặn — app / web lạ ⇒ yêu cầu chờ Ba Mẹ duyệt (lý do không bắt buộc; bấm lại không gửi trùng)
     if (d === "xin-duyet" && req.method === "POST") return json(await xinDuyet(con, may.id, b));
     // Khay của học viên (agent-win Tray): nhận việc, làm + nộp, xem điểm/quà, thông báo — cổng mỏng trên các hàm của màn Con (lib/hoc-vien.ts).

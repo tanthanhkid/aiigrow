@@ -112,6 +112,9 @@ test("lý do quà mờ: thiếu N sao · chỉ Thứ 7, CN · hết hàng (chỉ
   assert.deepEqual(legoCon.map((x: any) => [x.id, x.hetHang]), [[id("lego"), false]]);
   await q(`delete from rewards where id = $1`, [lego2]);
   assert.ok("lyDoChu" in khay.qua[0] && "doiDuoc" in khay.qua[0]);
+  // ví quà máy con: cùng trường + kemHet
+  const vq = (await dv(tok, "vi-qua?kemHet=1")).body.qua.find((x: any) => x.id === id("aiicafe_20k"));
+  assert.deepEqual([vq.hetHang, vq.lyDo, vq.lyDoChu, vq.daDoiThang, vq.conLuotThang], [true, "het_hang", "Hết hàng", 1, null]);
   // Ba Mẹ cất quà ⇒ Con không thấy (kể cả kemHet); Ba Mẹ thấy lý do «Ba Mẹ cất»
   await m(tokBm, `qua/${id("bua_toi")}`, { bat: false });
   assert.ok(!(await k(tok, "cua-hang?kemHet=1")).body.qua.some((x: any) => x.id === id("bua_toi")));

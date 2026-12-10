@@ -615,7 +615,7 @@ tham số mục 10, 30–365). `GET /api/kid/vi-qua` › `voucher[]`: chỉ phi�
 - `GET qua/goi-y` → `{tranSao, saoGoiY: [50, 100, 200, 300], ds: [{ma, ten, sao, loai, moTa, hinh, chiCuoiTuan}]}` — gợi ý quà nhà, **nguồn duy nhất**
   (cùng nguồn với 7 quà mặc định, thư viện «Quà nhà», mẫu Admin): mỗi quà một tên (vd «Đi xem phim», không còn «Xem phim» / «Đi xem phim cuối tuần»).
 - `GET qua` (Ba Mẹ): mỗi quà thêm `lyDo` (`ba_me_cat` — đang cất, Con không thấy · `het_hang` · null) + `lyDoChu` («Ba Mẹ cất» / «Hết hàng»).
-- Cửa hàng của Con (`kid/cua-hang`, khay `device/hoc-vien/cua-hang`, `device/vi-qua`): mỗi quà thêm `doiDuoc`, `lyDo`, `lyDoChu`, `daDoiThang`,
+- Cửa hàng của Con (`kid/cua-hang`, khay `device/hoc-vien/cua-hang`, `device/vi-qua` — đều nhận `?kemHet=1`): mỗi quà thêm `doiDuoc`, `lyDo`, `lyDoChu`, `daDoiThang`,
   `conLuotThang` (null = không giới hạn), `hetHang`. `lyDo` theo thứ tự ưu tiên: `het_hang` «Hết hàng» · `du_thang` «Hết lượt tháng này» ·
   `chi_cuoi_tuan` «Chỉ Thứ 7, CN» · `thieu_sao` «Thiếu N sao» · null (đổi được). Quà Ba Mẹ cất không trả cho Con.
   `?kemHet=1` (app mới) ⇒ kèm quà Ba Mẹ mua đã hết hàng (mờ, `lyDo: het_hang`); không gửi ⇒ ẩn như trước (app cũ).
