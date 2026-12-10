@@ -115,12 +115,18 @@ const coBan = {
   "GET yeu-cau/y2": { ...yc("y2", "them_gio"), soDu: 32, giaPhut: 1, xemTruoc: { mucCanhBao: "mem", soTuan: 4, cau: "Tuần này Ba Mẹ đã cho ngoại lệ 4 lần — Bill có thể mất động lực tích điểm." },
     ngoaiLeTheoNguoi: [{ ten: "Mẹ Lan", n: 2 }, { ten: "Ba Huy", n: 1 }] },
   "POST yeu-cau/y2/dong-y": { ngoaiLe: true }, "POST yeu-cau/y1/dong-y": { ngoaiLe: false },
-  // kho việc «Một ngày của <Con>» (thiết kế 14/11) — vài việc mỗi mục, tên dài để lộ lỗi xuống dòng
+  // kho việc «Một ngày của <Con>» (Bàn 10/12 — #1165) — vài việc mỗi mục (cả kho «Xem thêm» Giúp Ba Mẹ), tên dài để lộ lỗi xuống dòng
   "GET nhiem-vu/kho": { chuDe: [{ ten: "Bếp núc", e: "🍳" }, { ten: "Chăm Ba Mẹ", e: "💛" }], ds: [
-    { ma: "hoc_1", muc: "hoc", chuDe: null, e: "📖", ten: "Đọc sách 20 phút", sao: 10, lon: false }, { ma: "hoc_5", muc: "hoc", chuDe: null, e: "🤖", ten: "Học 1 bài với AiiRob", sao: 20, lon: false },
-    { ma: "van_dong_1", muc: "van_dong", chuDe: null, e: "🪢", ten: "Nhảy dây 100 cái", sao: 10, lon: false },
-    { ma: "giup_1_3", muc: "giup", chuDe: "Bếp núc", e: "🍳", ten: "Nấu cơm bằng nồi cơm điện (đong gạo, vo gạo, bấm nút)", sao: 15, lon: false },
-    { ma: "giup_9_6", muc: "giup", chuDe: "Chăm Ba Mẹ", e: "💛", ten: "Trông nom, chơi đùa hoặc dạy em nhỏ học bài khi ba mẹ bận việc", sao: 15, lon: true }] },
+    { ma: "hoc_1", muc: "hoc", chuDe: null, e: "📖", ten: "Đọc sách 20 phút", sao: 10, hinh: "sach", lon: false, xemThem: false },
+    { ma: "hoc_10", muc: "hoc", chuDe: null, e: "🎹", ten: "Tập đàn piano 20 phút", sao: 15, hinh: "dan_piano", lon: false, xemThem: false },
+    { ma: "hoc_5", muc: "hoc", chuDe: null, e: "🤖", ten: "Học 1 bài với AiiRob", sao: 20, hinh: "robot", lon: false, xemThem: false },
+    { ma: "van_dong_1", muc: "van_dong", chuDe: null, e: "🪢", ten: "Nhảy dây 100 cái", sao: 10, hinh: "nhay_day", lon: false, xemThem: false },
+    { ma: "giup_1", muc: "giup", chuDe: "Giặt giũ", e: "👕", ten: "Phơi quần áo", sao: 15, hinh: "phoi_do", lon: false, xemThem: false },
+    { ma: "giup_5", muc: "giup", chuDe: "Bếp núc", e: "🍳", ten: "Bày bát đũa lên bàn", sao: 5, hinh: "rua_chen", lon: false, xemThem: false },
+    { ma: "khac_1", muc: "khac", chuDe: null, e: "🪥", ten: "Đánh răng sáng tối", sao: 5, hinh: "danh_rang", lon: false, xemThem: false },
+    { ma: "khac_11", muc: "khac", chuDe: null, e: "📞", ten: "Gọi điện hỏi thăm Ông Bà", sao: 10, hinh: "goi_ong_ba", lon: false, xemThem: false },
+    { ma: "giup_1_3", muc: "giup", chuDe: "Bếp núc", e: "🍳", ten: "Nấu cơm bằng nồi cơm điện (đong gạo, vo gạo, bấm nút)", sao: 15, hinh: "nau_com", lon: false, xemThem: true },
+    { ma: "giup_9_6", muc: "giup", chuDe: "Chăm Ba Mẹ", e: "💛", ten: "Trông nom, chơi đùa hoặc dạy em nhỏ học bài khi ba mẹ bận việc", sao: 15, hinh: "cham_ba_me", lon: true, xemThem: true }] },
   "GET nhiem-vu": { ds: [["Đọc sách 50 trang", "doc_sach", 10, "anh", 1], ["Rửa chén sau bữa ăn", "viec_nha", 10, "anh", 3], ["Lau sàn nhà", "viec_nha", 10, "anh", 1],
     ["Học 1 bài với AiiRob", "hoc_tap", 20, "tu_dong", null], ["Tập thể dục 30 phút", "van_dong", 10, "anh", 1]].map(([ten, nhom, diem, bang_chung, toi_da_ngay], i) =>
     ({ id: `t${i}`, ten, mo_ta: "", nhom, diem, bang_chung, kieu: "thuong", toi_da_ngay, toi_da_tuan: null, phut_toi_thieu: 0, tu_duyet: bang_chung === "tu_dong", giao_cho: null, han: null, bat: true })) },
@@ -814,6 +820,11 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-ob-da-ghep", "/thiet-lap/da-ghep?con=c1&may=m1", "Luật bật khi Ba Mẹ xong 4 bước nữa"),
     M("bm-ob-da-ghep (chép luật · sau=xong)", "/thiet-lap/da-ghep?con=c1&may=m1&sau=xong", "Lưu tên & xong"),
     M("bm-ob-mau", "/thiet-lap/mau", "Một ngày của", { truoc: diTl("/thiet-lap/mau") }),
+    // #1165 Bàn 10/12: tab Giúp Ba Mẹ = việc chia chủ đề + dòng «Xem thêm» mở kho 100 việc theo 10 chủ đề; tab Khác = việc có sẵn + việc riêng
+    M("bm-ob-mau (Giúp Ba Mẹ · them-4prj56nf)", "/thiet-lap/mau", "Xem thêm 2 việc", { truoc: async () => { await diTl("/thiet-lap/mau")(); await doi("Giúp Ba Mẹ"); await bam("Giúp Ba Mẹ"); } }),
+    M("bm-ob-mau (Giúp Ba Mẹ · Xem thêm 10 chủ đề)", "/thiet-lap/mau", "Trông nom, chơi đùa", { truoc: async () => { await diTl("/thiet-lap/mau")(); await doi("Giúp Ba Mẹ"); await bam("Giúp Ba Mẹ");
+      await doi("Xem thêm 2 việc"); await bam("Xem thêm 2 việc"); } }),
+    M("bm-ob-mau (Khác · them-zrcbr12r)", "/thiet-lap/mau", "Gọi điện hỏi thăm Ông Bà", { truoc: async () => { await diTl("/thiet-lap/mau")(); await doi("Khác"); await bam("Khác"); } }),
     M("bm-ob-mau (bảng Thêm việc riêng · them-bwlkjyw5)", "/thiet-lap/mau", "Mục (không bắt buộc)", { truoc: async () => { await diTl("/thiet-lap/mau")(); await doi("+ Ba Mẹ tự thêm"); await bam("+ Ba Mẹ tự thêm"); } }),
     M("bm-ob-xong", "/thiet-lap/xong", "Xong rồi!", { truoc: diTl("/thiet-lap/xong") }),
     // #420 con thứ 2+: «Giống <con trước>» (them-s84hkh82) · nhà ≥3 con chọn bé để chép (them-5t1kazz5)

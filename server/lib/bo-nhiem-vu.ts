@@ -81,21 +81,23 @@ export const tenNgan = (t: string) => {
   if (bo.length >= 3 && [...bo].length <= 60) return bo;
   return t.slice(0, 60).replace(/\s+\S*$/, "");
 };
-const NHOM_KHO: Record<ViecKho["muc"], string> = { hoc: "hoc_tap", van_dong: "van_dong", giup: "viec_nha" };
-const HINH_KHO: Record<ViecKho["muc"], string> = { hoc: "sach", van_dong: "the_duc", giup: "ban_an" };
+const NHOM_KHO: Record<ViecKho["muc"], string> = { hoc: "hoc_tap", van_dong: "van_dong", giup: "viec_nha", khac: "ky_nang" };
+/** Việc con nộp bằng giọng nói (đọc, kể, hát). */
+const GHI_AM = /^(Đọc sách|Đọc truyện|Kể lại|Hát)/;
 
-/** Một việc trong kho ⇒ thân taoNv: đọc sách nộp ghi âm, AiiRob tự chấm, vận động bấm «Xong», việc nhà / học nộp ảnh; hằng ngày, 1 lượt/ngày. */
+/** Một việc trong kho ⇒ thân taoNv: AiiRob tự chấm, đọc/kể/hát nộp ghi âm, vận động và mục Khác bấm «Xong», việc nhà / học nộp ảnh;
+ *  hình = mã hình của việc (kho hình dùng chung); hằng ngày, 1 lượt/ngày. */
 function viecTuKho(v: ViecKho) {
   const aiirob = /AiiRob/.test(v.ten), doc = /^Đọc sách/.test(v.ten);
   return {
     ten: tenNgan(v.ten), mo_ta: tenNgan(v.ten) !== v.ten ? v.ten : "", nhom: doc ? "doc_sach" : NHOM_KHO[v.muc], diem: v.sao,
-    bang_chung: aiirob ? "tu_dong" : doc ? "ghi_am" : v.muc === "van_dong" ? "xong" : "anh", tu_duyet: aiirob,
-    lap_lai: "hang_ngay", toi_da_ngay: 1, hinh: aiirob ? "rob" : HINH_KHO[v.muc], bo: `kho_${v.muc}`,
+    bang_chung: aiirob ? "tu_dong" : GHI_AM.test(v.ten) ? "ghi_am" : v.muc === "van_dong" || v.muc === "khac" ? "xong" : "anh", tu_duyet: aiirob,
+    lap_lai: "hang_ngay", toi_da_ngay: 1, hinh: v.hinh, bo: `kho_${v.muc}`,
   };
 }
 
-/** GET nhiem-vu/kho — 117 việc + 10 chủ đề Giúp Ba Mẹ. */
-export const dsKho = () => ({ chuDe: CHU_DE_GIUP, ds: KHO_VIEC.map((v) => ({ ...v, lon: !!v.lon })) });
+/** GET nhiem-vu/kho — Học 20 · Vận động 18 · Giúp Ba Mẹ 20 (+100 «Xem thêm», `xemThem`) · Khác 15 + 10 chủ đề của kho «Xem thêm». */
+export const dsKho = () => ({ chuDe: CHU_DE_GIUP, ds: KHO_VIEC.map((v) => ({ ...v, lon: !!v.lon, xemThem: !!v.xemThem })) });
 
 /** POST nhiem-vu/kho {con, chon: [ma]} — giao các việc Ba Mẹ chạm ＋ cho Con (trống ⇒ cả nhà). Việc Con đã có cùng tên bỏ qua. */
 export async function giaoKho(fam: string, b: { con?: unknown; chon?: unknown }, nguoi?: string) {
