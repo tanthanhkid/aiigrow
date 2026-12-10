@@ -9,6 +9,8 @@ test("việc trước/sau cần 2 ảnh, việc khác 1 ảnh", () => {
   assert.equal(soAnhCan({ ten: "Dọn bàn học", mo_ta: "Chụp trước sau khi dọn" }), 2);
   assert.equal(soAnhCan({ ten: "Rửa chén sau bữa ăn", mo_ta: "" }), 1);          // có «sau» nhưng không có «trước»
   assert.equal(soAnhCan({ ten: "Đánh răng trước khi ngủ", mo_ta: null }), 1);     // có «trước» nhưng không có «sau»
+  assert.equal(soAnhCan({ ten: "Làm bài tập", mo_ta: "Ôn bài trước, sau đó làm bài" }), 1);  // «trước, sau đó» là trình tự, không phải trước/sau
+  assert.equal(soAnhCan({ ten: "Lau bàn", mo_ta: "Chụp trước và sau".normalize("NFD") }), 2);  // chữ tổ hợp (NFD)
   assert.equal(soAnhCan(null), 1);
 });
 

@@ -34,6 +34,13 @@ async function nha() {
   return { fam, bm, con, nop, tokBm: await taoPhien(bm) };
 }
 
+test("#1158: bằng chứng trả đúng thứ tự Con gửi (ảnh trước → sau)", async () => {
+  const { nop, tokBm } = await nha();
+  const s = await nop();
+  const ds = (await m(tokBm, `luot/${s}/bang-chung`)).body.ds;
+  assert.deepEqual(ds.map((a: { base64: string }) => Buffer.from(a.base64, "base64").toString()), ["\x89PNG-gia-truoc-1", "\x89PNG-gia-sau-1"]);
+});
+
 test("Ba Mẹ xoá ảnh lượt đã duyệt: hết bằng chứng, lượt còn tên việc + sao + anh_xoa_luc; chờ duyệt / nhà khác / Chỉ trông con bị chặn", async () => {
   const { fam, bm, nop, tokBm } = await nha();
   const s = await nop();

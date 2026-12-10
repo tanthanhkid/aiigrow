@@ -272,13 +272,13 @@ function Camera({ ten, can, phu, ma, gui, dangChay, loi, xoaLoi, doi }: { ten: s
       dangChupRef.current = false;
     }
   };
-  // bỏ ảnh i (✕ / «Chụp lại»): không gửi gì; còn thiếu ảnh ⇒ về khung chụp
-  const bo = (i: number) => {
+  // bỏ ảnh i (✕ / «Chụp lại»): không gửi gì; còn thiếu ảnh hoặc «Chụp lại» ⇒ về khung chụp, ảnh mới lấp đúng ô vừa bỏ
+  const bo = (i: number, chupLai = false) => {
     xoaLoi();
     const con = boAnh(anh, i);
     setAnh(con);
     setDangXem(Math.max(0, con.length - 1));
-    if (!con.length || !duAnh(con.length, can)) { setXem(false); setOTrong(i < con.length ? i : null); }
+    if (chupLai || !con.length || !duAnh(con.length, can)) { setXem(false); setOTrong(i < con.length ? i : null); }
   };
   const huy = () => (router.canGoBack() ? router.back() : router.replace("/tre/nhiem-vu"));
   const loiHien = loiAnh ?? loi;
@@ -337,7 +337,7 @@ function Camera({ ten, can, phu, ma, gui, dangChay, loi, xoaLoi, doi }: { ten: s
           <View style={{ alignSelf: "center" }}><NhacAnToan toi /></View>
           <LoiD loi={loi} />
           <View style={{ flexDirection: "row", gap: 10 }}>
-            <NutD chu="Chụp lại" ic="camera" loai="phu" style={{ flex: 1 }} tat={dangChay} bam={() => bo(Math.min(dangXem, anh.length - 1))} />
+            <NutD chu="Chụp lại" ic="camera" loai="phu" style={{ flex: 1 }} tat={dangChay} bam={() => bo(Math.min(dangXem, anh.length - 1), true)} />
             {/* chưa đủ ảnh (xem lại từ «Ảnh 2/2», hoặc dữ liệu việc trước/sau tải xong sau khi đã chụp 1 ảnh) ⇒ chưa gửi được, chụp thêm bằng «+» */}
             <NutD chu="Gửi Ba Mẹ" ic="gui" style={{ flex: 1 }} dangChay={dangChay} tat={!duAnh(anh.length, can)} bam={() => { xoaLoi(); gui(anh); }} />
           </View>

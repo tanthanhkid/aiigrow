@@ -3,12 +3,12 @@
 export const ANH_TOI_DA_LUOT = 3;
 export const NHAC_AN_TOAN = "Chụp việc đã làm, đừng chụp mặt hay giấy tờ";
 
-const TRUOC_SAU = /trước\s*(?:và|&|,|\/|-|–|hoặc)?\s*(?:khi\s+)?sau/iu;
+const TRUOC_SAU = /trước\s*(?:và|&|\/|-|–|hoặc)?\s*(?:khi\s+)?sau/iu;
 
 /** Số ảnh cần chụp trước khi sang «Xem lại ảnh»: 2 cho việc trước/sau, 1 cho việc khác. */
 export function soAnhCan(nv: { ten?: string | null; mo_ta?: string | null } | null | undefined): number {
   if (!nv) return 1;
-  return TRUOC_SAU.test(`${nv.ten ?? ""} ${nv.mo_ta ?? ""}`) ? 2 : 1;
+  return TRUOC_SAU.test(`${nv.ten ?? ""} ${nv.mo_ta ?? ""}`.normalize("NFC")) ? 2 : 1;   // NFC: chữ gõ kiểu Unicode tổ hợp
 }
 
 /** Thêm ảnh vào hàng (đủ 3 thì bỏ qua ảnh mới — không đè ảnh cũ). */
