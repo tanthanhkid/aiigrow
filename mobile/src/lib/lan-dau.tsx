@@ -277,64 +277,57 @@ const GLYPH = {
   zalo: G(`${BONG_CHAT}<path d="M8 8.5h7.5v1.6l-4.9 5h4.9v1.6H7.8v-1.6l4.9-5H8z" fill="${M.chinhSoft}"/>`),
   mes: G(`${BONG_CHAT}<path d="M6.5 13.8l4-4.2 2.4 2.1 4.6-2.4-4 4.2-2.4-2.1z" fill="${M.chinhSoft}"/>`),
   tin: G(`<path d="M4 4h16a2 2 0 012 2v10a2 2 0 01-2 2H9l-5 4v-4a2 2 0 01-2-2V6a2 2 0 012-2z"/><path d="M7 9h10v2H7zM7 12.5h6v2H7z" fill="${M.chinhSoft}"/>`),
-  mail: G(`<path d="M3 5h18a1 1 0 011 1v12a1 1 0 01-1 1H3a1 1 0 01-1-1V6a1 1 0 011-1z"/><path d="M3.5 7.2L12 12.6l8.5-5.4v2.2L12 14.8 3.5 9.4z" fill="${M.chinhSoft}"/>`),
-  tele: G('<path d="M21.5 3.5L2.8 10.7c-1 .4-1 1.1-.2 1.4l4.8 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.1-14.7c.3-1.3-.5-1.9-1.4-1.3z"/>'),
-  chep: G('<path d="M3.9 12c0-1.7 1.4-3.1 3.1-3.1h4V7H7a5 5 0 000 10h4v-1.9H7c-1.7 0-3.1-1.4-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.7 0 3.1 1.4 3.1 3.1s-1.4 3.1-3.1 3.1h-4V17h4a5 5 0 000-10z"/>'),
   them: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 2l-4.5 4.5 1.4 1.4L11 5.8V15h2V5.8l2.1 2.1 1.4-1.4z"/><path d="M6 9h3v2H6v9h12v-9h-3V9h3a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2v-9a2 2 0 012-2z"/></svg>',
 };
 
-/** Mở bảng chia sẻ của hệ điều hành; web không có navigator.share ⇒ chép vào bộ nhớ tạm. → true nếu đã CHÉP (để báo). */
-async function chiaSeHeThong(c: ChiaSe) {
+/** Mở bảng chia sẻ của hệ điều hành; web không có navigator.share ⇒ chép vào bộ nhớ tạm.
+ *  → "chep" đã chép (để báo) · "gui" đã gửi · "huy" Ba Mẹ huỷ / lỗi (không chuyển «Đang chờ»). */
+async function chiaSeHeThong(c: ChiaSe): Promise<"chep" | "gui" | "huy"> {
   if (Platform.OS === "web") {
     const nav = globalThis.navigator as Navigator | undefined;
-    if (nav?.share) { try { await nav.share({ title: c.tieuDe, text: c.noiDung }); return false; } catch { /* huỷ / không hỗ trợ ⇒ chép */ } }
-    return saoChep(c.noiDung);
+    if (nav?.share) { try { await nav.share({ title: c.tieuDe, text: c.noiDung }); return "gui"; } catch { /* huỷ / không hỗ trợ ⇒ chép */ } }
+    return (await saoChep(c.noiDung)) ? "chep" : "huy";
   }
-  await Share.share({ title: c.tieuDe, message: c.noiDung }).catch(() => {});
-  return false;
+  const r = await Share.share({ title: c.tieuDe, message: c.noiDung }).catch(() => null);
+  return r && r.action !== Share.dismissedAction ? "gui" : "huy";
 }
 
-/** Hàng chia sẻ (thiết kế chốt 14/11 bm1-ob-ghep): cuộn ngang Zalo · Messenger · Tin nhắn · Email · Telegram · Sao chép, ô «Thêm…» đứng yên bên
- *  phải (bảng chia sẻ của máy — gửi qua mọi app). Zalo không có đường chia sẻ chữ ra ngoài ⇒ bảng chia sẻ của máy (chọn Zalo) — web: chép sẵn
- *  nội dung để dán. `bao` hiện toast; `daGui` gọi sau khi đã mở app gửi (màn Ghép chuyển sang «Đang chờ máy của con»). */
+/** Hàng «Gửi link:» trong thẻ «Máy con chưa có app» (bm1-ob-ghep bản 10/12, #1128): Zalo · Tin nhắn · Messenger + «Thêm…» (bảng chia sẻ của máy —
+ *  gửi qua mọi app), bốn ô đứng yên không cuộn. «Sao chép» nằm cạnh ô link phía trên. Zalo không có đường chia sẻ chữ ra ngoài ⇒ bảng chia sẻ của máy
+ *  (chọn Zalo) — web: chép sẵn nội dung để dán. `bao` hiện toast; `daGui` gọi sau khi đã mở app gửi (màn Ghép chuyển sang «Đang chờ máy của con»). */
 export function HangChiaSe({ chiaSe, bao, daGui }: { chiaSe: ChiaSe; bao: (chu: string) => void; daGui?: () => void }) {
+  const hep = useWindowDimensions().width < 360;               // máy 320: nhãn «Gửi link:» lên dòng riêng để bốn ô đủ chỗ
   const chep = (chu: string, cau: string) => saoChep(chu).then((ok) => { if (ok) bao(cau); });
   const mo = (url: string, duPhong: string) => Linking.openURL(url).then(() => daGui?.(), () => chep(chiaSe.noiDung, duPhong));
   const muc: { ten: string; nen: string; ve: ReactNode; bam: () => void }[] = [
-    { ten: "Zalo", nen: M.chinhSoft, ve: <SvgXml xml={GLYPH.zalo} width={24} height={24} />,
-      bam: () => (Platform.OS === "web" ? chep(chiaSe.noiDung, "Đã chép link — mở Zalo, dán gửi sang máy của con") : chiaSeHeThong(chiaSe).then(() => daGui?.())) },
-    { ten: "Messenger", nen: M.chinhSoft, ve: <SvgXml xml={GLYPH.mes} width={24} height={24} />,
+    { ten: "Zalo", nen: M.chinhSoft, ve: <SvgXml xml={GLYPH.zalo} width={22} height={22} />,
+      bam: () => (Platform.OS === "web" ? chep(chiaSe.noiDung, "Đã chép link — mở Zalo, dán gửi sang máy của con") : chiaSeHeThong(chiaSe).then((k) => { if (k === "gui") daGui?.(); })) },
+    { ten: "Tin nhắn", nen: M.chinhSoft, ve: <SvgXml xml={GLYPH.tin} width={22} height={22} />,
+      bam: () => { if (Platform.OS === "web") { chep(chiaSe.noiDung, "Đã chép link — dán vào tin nhắn gửi sang máy của con"); return; }
+        mo(`sms:${Platform.OS === "ios" ? "&" : "?"}body=${encodeURIComponent(chiaSe.noiDung)}`, "Đã chép link — dán vào tin nhắn"); } },
+    { ten: "Messenger", nen: M.chinhSoft, ve: <SvgXml xml={GLYPH.mes} width={22} height={22} />,
       bam: () => {
         if (Platform.OS === "web") { chep(chiaSe.noiDung, "Đã chép link — mở Messenger, dán gửi sang máy của con"); return; }
         Linking.openURL(`fb-messenger://share/?link=${encodeURIComponent(chiaSe.lienKet)}`).then(() => daGui?.(), () => chiaSeHeThong(chiaSe));
       } },
-    { ten: "Tin nhắn", nen: M.chinhSoft, ve: <SvgXml xml={GLYPH.tin} width={24} height={24} />,
-      bam: () => { mo(`sms:${Platform.OS === "ios" ? "&" : "?"}body=${encodeURIComponent(chiaSe.noiDung)}`, "Đã chép link — dán vào tin nhắn"); } },
-    { ten: "Email", nen: M.chinhSoft, ve: <SvgXml xml={GLYPH.mail} width={24} height={24} />,
-      bam: () => { mo(`mailto:?subject=${encodeURIComponent(chiaSe.tieuDe)}&body=${encodeURIComponent(chiaSe.noiDung)}`, "Đã chép link — dán vào email"); } },
-    { ten: "Telegram", nen: M.chinhSoft, ve: <SvgXml xml={GLYPH.tele} width={24} height={24} />,
-      bam: () => { mo(`https://t.me/share/url?url=${encodeURIComponent(chiaSe.lienKet)}&text=${encodeURIComponent(chiaSe.tieuDe)}`, "Đã chép link — dán vào Telegram"); } },
-    { ten: "Sao chép", nen: M.chinhSoft, ve: <SvgXml xml={GLYPH.chep} width={24} height={24} />, bam: () => chep(chiaSe.lienKet, "Đã chép link ghép máy") },
+    { ten: "Thêm…", nen: M.nut, ve: <SvgXml xml={GLYPH.them} width={22} height={22} />,
+      bam: () => { chiaSeHeThong(chiaSe).then((k) => { if (k === "chep") bao("Đã chép nội dung — dán vào ứng dụng Ba Mẹ muốn gửi"); else if (k === "gui") daGui?.(); }); } },
   ];
-  const o = (m: { ten: string; nen: string; ve: ReactNode; bam: () => void }) => (
-    <Pressable key={m.ten} onPress={m.bam} accessibilityRole="button" accessibilityLabel={m.ten === "Sao chép" ? "Sao chép link" : m.ten === "Thêm…" ? "Thêm cách chia sẻ" : `Gửi qua ${m.ten}`}
-      style={{ width: 64, alignItems: "center", gap: 6, minHeight: 44 }}>
-      <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: m.nen, alignItems: "center", justifyContent: "center", overflow: "hidden",
-        boxShadow: m.ten === "Thêm…" ? "0px 8px 14px -8px rgba(18,22,21,0.7), inset 0px 2px 2px rgba(255,255,255,0.25), inset 0px -3px 5px rgba(0,0,0,0.4)"
-          : "0px 8px 14px -8px rgba(10,82,70,0.5), inset 0px 2px 2px rgba(255,255,255,0.9), inset 0px -3px 5px rgba(10,82,70,0.18)" }}>{m.ve}</View>
-      <Text numberOfLines={1} style={{ fontFamily: F.rat, fontSize: 11.5, lineHeight: 14, color: M.chu, textAlign: "center" }}>{m.ten}</Text>
-    </Pressable>
-  );
   return (
-    // bàn bm1-ob-ghep v23 / bm1-may-ghep: ô tròn ngọc nhạt, glyph đơn sắc ngọc; «Thêm…» tròn than chì glyph trắng
-    // (thẻ nền của thiết kế bỏ: hàng cuộn ngang tràn mép thẻ — cổng LE-THE)
-    <View style={{ flexDirection: "row", alignItems: "flex-start" }} accessibilityLabel="Chia sẻ link ghép máy">
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ gap: 4, paddingRight: 16, paddingVertical: 4 }}>
-        {muc.map(o)}
-      </ScrollView>
-      <View style={{ width: 1, alignSelf: "stretch", marginVertical: 8, backgroundColor: M.vien }} />
-      {o({ ten: "Thêm…", nen: M.nut, ve: <SvgXml xml={GLYPH.them} width={24} height={24} />,
-        bam: () => chiaSeHeThong(chiaSe).then((chep) => { if (chep) bao("Đã chép nội dung — dán vào ứng dụng Ba Mẹ muốn gửi"); else daGui?.(); }) })}
+    // bàn bm1-ob-ghep 10/12: nhãn «Gửi link:» rồi bốn ô tròn ngọc nhạt glyph đơn sắc; «Thêm…» tròn than chì glyph trắng
+    <View style={{ flexDirection: hep ? "column" : "row", alignItems: hep ? "stretch" : "center", gap: hep ? 8 : 4 }} accessibilityLabel="Gửi link tải app">
+      <Chu kieu="dam7" co={13} mau={M.chu2}>Gửi link:</Chu>
+      <View style={{ flex: hep ? undefined : 1, flexDirection: "row" }}>
+      {muc.map((m) => (
+        <Pressable key={m.ten} onPress={m.bam} accessibilityRole="button" accessibilityLabel={m.ten === "Thêm…" ? "Thêm cách chia sẻ" : `Gửi qua ${m.ten}`}
+          style={{ flex: 1, alignItems: "center", gap: 5, minHeight: 44 }}>
+          <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: m.nen, alignItems: "center", justifyContent: "center", overflow: "hidden",
+            boxShadow: m.ten === "Thêm…" ? "0px 8px 14px -8px rgba(18,22,21,0.7), inset 0px 2px 2px rgba(255,255,255,0.25), inset 0px -3px 5px rgba(0,0,0,0.4)"
+              : "0px 8px 14px -8px rgba(10,82,70,0.5), inset 0px 2px 2px rgba(255,255,255,0.9), inset 0px -3px 5px rgba(10,82,70,0.18)" }}>{m.ve}</View>
+          <Text numberOfLines={1} style={{ fontFamily: F.rat, fontSize: 11.5, lineHeight: 14, color: M.chu, textAlign: "center" }}>{m.ten}</Text>
+        </Pressable>
+      ))}
+      </View>
     </View>
   );
 }
