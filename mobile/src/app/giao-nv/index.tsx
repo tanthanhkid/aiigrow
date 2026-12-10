@@ -71,7 +71,9 @@ function GiaoCho({ c, dsCon, tatCaCon, doiCon, veLai }: { c: GiaDinh["con"][numb
   const { eViec, eChuDe, soViec } = dm.d;
   // #1061: việc đã thành «Đã có» (máy khác vừa thêm) không còn tick ⇒ cũng không đếm / không gửi, dù còn trong lựa chọn giữ (chonGiu)
   const daCo = new Set(dm.d.muc.flatMap((x) => x.chuDe.flatMap((cd) => cd.viec.filter((v) => v.daCo).map((v) => v.ma))));
-  const chonThat = chon.filter((x) => !daCo.has(x));
+  // #1151: mã mục Khác (nv:<id>) đổi khi việc gốc bị tắt ⇒ chỉ đếm / gửi mã còn trên màn
+  const conTren = new Set(dm.d.muc.flatMap((x) => x.chuDe.flatMap((cd) => cd.viec.map((v) => v.ma))));
+  const chonThat = chon.filter((x) => conTren.has(x) && !daCo.has(x));
 
   const doi = (ma: string) => setChon((x) => (x.includes(ma) ? x.filter((y) => y !== ma) : [...x, ma]));
   const conLai = (cd: ChuDe) => cd.viec.filter((v) => !v.daCo).map((v) => v.ma);
