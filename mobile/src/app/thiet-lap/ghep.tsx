@@ -11,14 +11,14 @@
 // Một bé: dòng «Máy riêng của <bé>. Windows, Mac, Android thêm bé khác dùng chung sau được.» (thiết kế chốt 15/11 bm1-ob-ghep / bm1-may-ghep).
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { Linking, Platform, Pressable, View, useWindowDimensions } from "react-native";
+import { Linking, Platform, Pressable, Share, Text, View, useWindowDimensions } from "react-native";
 import { BONG, KHOI, MEN } from "@/lib/clay";
 import { diTiepSauGhep, docSau, layMaGhep, xemGhep, type KqGhep } from "@/lib/ghep-may";
 import { DauMan, DongTrangThai, HangChiaSe, KhoiTrangThaiGhep, LienKet, linkNgan, NutHoi } from "@/lib/lan-dau";
 import { saoChep } from "@/lib/luu-tep";
 import { MaQr } from "@/lib/qr";
 import { ThanhBuoc5 } from "@/lib/ui-s3";
-import { BangTruot, BaoLoi, Chu, IconNet, LopMen, M, Man, Nut, useHoanTac, useLam, useTai, type TenIcon } from "@/lib/ui";
+import { BangTruot, BaoLoi, Chu, F, IconNet, LopMen, M, Man, Nut, useHoanTac, useLam, useTai, type TenIcon } from "@/lib/ui";
 import { bm, type GiaDinh } from "@/lib/api";
 import { laMayTinhWeb } from "@/lib/api-tre";
 import { tenGoi } from "@/lib/hang-ngay";
@@ -28,7 +28,7 @@ const CHO_PHUT = 5;
 const gioPhut = (ms: number) => { const d = new Date(ms); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; };
 
 type He = "windows" | "mac" | "android" | "ios";
-// trang tải (server app/tai) nhận ?os= chọn bộ cài; «Windows · Mac» không gắn os khi Ba Mẹ đang ở máy tính (trang tự nhận Windows/Mac), trên điện thoại gắn windows
+// trang tải (server app/tai) nhận ?os= chọn bộ cài; «Windows · Mac» không gắn os (link mở trên máy CON — trang tự nhận Windows/Mac)
 const TAI_HE: { ten: string; phu: string; ic: TenIcon; os: He | null }[] = [
   { ten: "Windows · Mac", phu: "Trang tải", ic: "may_tinh", os: null },
   { ten: "Android", phu: "File APK", ic: "dt", os: "android" },
@@ -175,7 +175,8 @@ export default function GhepMay() {
           <View style={{ flex: 1, gap: 2, minWidth: 0 }}>
             {may ? <Chu kieu="dam7" co={13.5} mau={M.chu2}>Mở app AiiGrow trên máy con, nhập mã này</Chu>
               : <Chu kieu="dam7" co={13.5} mau={M.chu2}>Mở app AiiGrow trên máy con, rồi <Chu kieu="rat" co={13.5}>quét QR</Chu> hoặc <Chu kieu="rat" co={13.5}>nhập mã</Chu>:</Chu>}
-            <Chu kieu="rat" co={hep ? 28 : 34} so dong={1} style={{ letterSpacing: hep ? 0.5 : 1.5 }}>{kq?.maHien ?? "··· ···"}</Chu>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} accessibilityLabel={kq ? `Mã ghép ${kq.ma.split("").join(" ")}` : undefined}
+              style={{ fontFamily: F.rat, fontSize: hep ? 28 : 34, lineHeight: hep ? 34 : 40, letterSpacing: hep ? 0.5 : 1.5, color: M.chu, fontVariant: ["tabular-nums"] }}>{kq?.maHien ?? "··· ···"}</Text>
             <Chu kieu="dam" co={12.5} mau={M.chu2}>{kq && hetLuc ? `Dùng được ${kq.hanPhut} phút · hết hạn ${gioPhut(hetLuc)}` : "Đang lấy mã…"}</Chu>
           </View>
         </View>
@@ -206,8 +207,11 @@ export default function GhepMay() {
       </TheCach>
       <BangTruot mo={!!heChon && !!kq} dong={() => setHeChon(null)} tieu={heChon ? `Tải cho ${heChon.ten}` : ""}>
         {heChon && kq ? (() => {
-          const link = linkHe(kq.lienKet, heChon.os ?? (may ? null : "windows"));
-          const gui = () => saoChep(link).then((ok) => { if (ok) bao("Đã chép link tải — dán gửi sang máy của con"); else { setHeChon(null); sangCho(); } });
+          const link = linkHe(kq.lienKet, heChon.os);          // «Windows · Mac» không gắn os ⇒ trang tải tự nhận Windows/Mac trên máy CON
+          // web: chép (lỗi ⇒ báo, không chuyển); app: bảng chia sẻ — chỉ chuyển «Đang chờ» khi đã gửi (iOS huỷ ⇒ dismissedAction)
+          const gui = () => (Platform.OS === "web"
+            ? saoChep(link).then((ok) => bao(ok ? "Đã chép link tải — dán gửi sang máy của con" : "Chưa chép được — chạm giữ link để chép tay"))
+            : Share.share({ title: kq.chiaSe.tieuDe, message: `${kq.chiaSe.tieuDe}: ${link}` }).then((r) => { if (r.action !== Share.dismissedAction) { setHeChon(null); sangCho(); } }, () => {}));
           return (<>
             <View style={{ gap: 10 }}>
               <DongTrangThai ic="web" chu={`Trên máy của ${ten}, mở link`} phu={linkNgan(kq.lienKet)} />
