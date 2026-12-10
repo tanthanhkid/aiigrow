@@ -461,6 +461,9 @@ public class ExePhuAppLockerTests
         Assert.Equal("ANOMALY, INC.", ExePhuAppLocker.GiaTriO(@"O=""ANOMALY, INC."", L=SAN FRANCISCO, C=US"));
         Assert.Equal("ROBLOX CORPORATION", ExePhuAppLocker.GiaTriO("O=ROBLOX CORPORATION, C=US"));
         Assert.Equal("Z", ExePhuAppLocker.GiaTriO("CN=X, OU=Y, O=Z"));
+        // «O=» nằm trong giá trị có ngoặc kép của CN không phải O= của người ký (CN do người xin chứng chỉ đặt)
+        Assert.Equal("Evil", ExePhuAppLocker.GiaTriO(@"CN=""Evil, O=Anomaly Innovations, Inc https://anoma.ly/, X="", O=Evil, C=US"));
+        Assert.Null(ExePhuAppLocker.GiaTriO(@"CN=""Evil, O=Anomaly Innovations, Inc https://anoma.ly/, X="", C=US"));
     }
 
     [Fact]
@@ -518,5 +521,14 @@ public class ExePhuAppLockerTests
         // … còn mục khác chỗ cùng người ký thì không cản
         var khacChoCungKy = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(CliMoi, FqbnThat1184, hash: H64))!, cha, Moc);
         Assert.True(ExePhuAppLocker.NhanTheoNguoiKyCha(m, cha, new[] { khacChoCungKy }, allowed, OChungChi1184, @"C:\Windows"));
+        // mục đã duyệt cùng người ký nhưng KHÁC sản phẩm / tên gốc (chương trình khác của Anomaly) ⇒ không tự nhận
+        var khacSp = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(CliPath, @"O=ANOMALY INNOVATIONS, INC HTTPS://ANOMA.LY/, L=DOVER, S=DELAWARE, C=US\KHAC\KHAC.EXE\1.0.0.0", hash: H64))!, cha, Moc);
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(m, cha, new[] { khacSp }, allowed, OChungChi1184, @"C:\Windows"));
+        // exe cùng người ký đổi tên thành chính app cha / sản phẩm «Windows» ⇒ không
+        var tenCha = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(@"C:\USERS\BE\APPDATA\ROAMING\AI.OPENCODE.DESKTOP\CLI\OPENCODE.EXE", FqbnThat1184, hash: H1184))!, cha, Moc);
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(tenCha, cha, null, allowed, OChungChi1184, @"C:\Windows"));
+        var msCha = OpenCode("Microsoft Corporation", "Visual Studio Code");
+        var cmd = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(CliPath, @"O=MICROSOFT CORPORATION, L=REDMOND, S=WASHINGTON, C=US\MICROSOFT® WINDOWS® OPERATING SYSTEM\CMD.EXE\10.0.0.0", hash: H64))!, msCha, Moc);
+        Assert.False(ExePhuAppLocker.NhanTheoNguoiKyCha(cmd, msCha, null, allowed, "Microsoft Corporation", @"C:\Windows"));
     }
 }

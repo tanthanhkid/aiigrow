@@ -107,17 +107,39 @@ public static class ExePhuAppLocker
     }
 
     // #1184: AppLocker ghi O= KHÔNG có ngoặc kép dù giá trị có dấu phẩy («O=ANOMALY INNOVATIONS, INC HTTPS://ANOMA.LY/, L=DOVER, …») ⇒ giá trị kéo tới dấu phẩy
-    // đứng trước khoá kế tiếp («, L=»), không cắt ở dấu phẩy đầu (trước đây ra «ANOMALY INNOVATIONS», lệch O= của chứng chỉ «Anomaly Innovations, Inc https://anoma.ly/»)
-    private static readonly Regex ORegex = new(@"(?:^|,\s*)O=(?:""(?<q>[^""]*)""|(?<v>.*?))\s*(?=,\s*[A-Za-z][A-Za-z0-9.]*\s*=|$)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    // đứng trước khoá kế tiếp («, L=»), không cắt ở dấu phẩy đầu (trước đây ra «ANOMALY INNOVATIONS», lệch O= của chứng chỉ «Anomaly Innovations, Inc https://anoma.ly/»).
+    // Tách theo dấu phẩy NGOÀI ngoặc kép: «O=» nằm trong giá trị có ngoặc của khoá khác (CN="Ai đó, O=Anomaly…, X=") không được coi là O=.
+    private static readonly Regex KhoaRegex = new(@"^\s*(?<k>[A-Za-z][A-Za-z0-9.]*)\s*=(?<v>.*)$", RegexOptions.Compiled | RegexOptions.Singleline);
 
     /// <summary>Giá trị O= (tổ chức) trong tên nhà phát hành AppLocker hoặc Subject chứng chỉ («CN=…, O=…, L=…»). Giá trị có dấu phẩy: chứng chỉ để trong ngoặc
-    /// kép, AppLocker để trần — cả hai ra cùng một chuỗi.</summary>
+    /// kép, AppLocker để trần — cả hai ra cùng một chuỗi. Chỉ lấy O= đứng ở vị trí khoá (không lấy «O=» nằm trong giá trị có ngoặc kép của khoá khác).</summary>
     public static string? GiaTriO(string? ten)
     {
         if (string.IsNullOrWhiteSpace(ten)) return null;
-        var m = ORegex.Match(ten);
-        if (!m.Success) return null;
-        var v = (m.Groups["q"].Success ? m.Groups["q"].Value : m.Groups["v"].Value).Trim();
+        var phan = new List<string>();
+        var cur = new System.Text.StringBuilder();
+        var ngoac = false;
+        foreach (var ch in ten)
+        {
+            if (ch == '"') ngoac = !ngoac;
+            if (ch == ',' && !ngoac) { phan.Add(cur.ToString()); cur.Clear(); }
+            else cur.Append(ch);
+        }
+        phan.Add(cur.ToString());
+        string? o = null;
+        foreach (var p in phan)
+        {
+            var k = KhoaRegex.Match(p);
+            if (k.Success)
+            {
+                if (o != null) break;   // khoá kế tiếp ⇒ hết giá trị O= đầu tiên
+                if (k.Groups["k"].Value.Equals("O", StringComparison.OrdinalIgnoreCase)) o = k.Groups["v"].Value;
+            }
+            else if (o != null) o += "," + p;   // AppLocker để trần giá trị có dấu phẩy: phần không mở đầu bằng «KHOÁ=» thuộc giá trị trước
+        }
+        if (o == null) return null;
+        var v = o.Trim();
+        if (v.Length >= 2 && v[0] == '"' && v[^1] == '"') v = v[1..^1].Replace("\"\"", "\"").Trim();
         return v.Length == 0 ? null : v;
     }
 
@@ -259,8 +281,15 @@ public static class ExePhuAppLocker
         bool B(string? a, string? b) => a != null && b != null && string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
         if (!m.XinDuyet || !allowed.Contains(m.Ten) || GiaTriO(m.Publisher) is not { } o) return false;
         if (!B(o, cha.O) || !B(oTepHopLe, cha.O)) return false;
+        // người ký lớn ký cả hệ điều hành (Microsoft): exe «Windows» (cmd, powershell…) đổi tên thành exe phụ đã cho không được nhận; tên app cha cũng không
+        // (exe cùng người ký đổi tên thành chính app cha); chữ ký phải có sản phẩm + tên gốc
+        if (SanPhamQuaRong(m.Product) || string.IsNullOrWhiteSpace(m.Binary) || B(m.Ten, TenTep(cha.DuongDan)) || B(m.Ten, cha.Muc)) return false;
         if (string.IsNullOrWhiteSpace(m.DuongDan) || ProcessGuard.LaChoConThaTep(m.DuongDan, winDir)) return false;
-        return !(ds ?? Enumerable.Empty<ExePhuMuc>()).Any(x => x.XinDuyet && B(x.Ten, m.Ten) && !B(x.DuongDan, m.DuongDan) && !B(GiaTriO(x.Publisher), o));
+        // mục Ba Mẹ đã duyệt cùng tên: ở chỗ khác mà người ký khác / không ký ⇒ Ba Mẹ duyệt chương trình khác; có chữ ký (bất kỳ chỗ nào) mà khác sản phẩm /
+        // tên gốc ⇒ tệp này là chương trình khác của cùng người ký — đều không tự nhận
+        return !(ds ?? Enumerable.Empty<ExePhuMuc>()).Any(x => x.XinDuyet && B(x.Ten, m.Ten)
+            && ((!B(x.DuongDan, m.DuongDan) && !B(GiaTriO(x.Publisher), o))
+                || (B(GiaTriO(x.Publisher), o) && (!B(x.Product, m.Product) || !B(x.Binary, m.Binary)))));
     }
 
     private static readonly Regex BamRegex = new("^0x[0-9A-Fa-f]{64}$", RegexOptions.Compiled);
