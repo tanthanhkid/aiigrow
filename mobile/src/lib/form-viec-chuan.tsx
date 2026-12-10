@@ -1,5 +1,5 @@
 // #1150: form việc CHUẨN dùng chung cho Lần đầu (them-bwlkjyw5), Thêm việc (them-6pjz1stu) và Sửa việc (them-ncq0jtzo) — bàn 10/12:
-// Tên việc (+ gợi ý khi tạo) · Hình (lưới 8 ô + «Xem tất cả») · Mục (không bắt buộc: Học / Vận động / Giúp Ba Mẹ / Khác — «Khác» hiện ô tên mục)
+// Tên việc (+ gợi ý khi tạo — #1167: màn đưa vào theo mục, lib/goi-y-viec) · Hình (lưới 8 ô + «Xem tất cả») · Mục (không bắt buộc: Học / Vận động / Giúp Ba Mẹ / Khác — «Khác» hiện ô tên mục)
 // · Sao thưởng (5/10/20/30 + nút «＋» tự nhập 1–1000, báo lỗi tại ô) · Con nộp bằng (lưới chip 2 cột).
 // Chỉ vẽ; trạng thái do màn giữ (Thêm: state thường — lib/tu-them-viec; Sửa: «null = chưa đổi» — app/giao-nv/sua). Các mục riêng từng màn
 // (Lặp lại, Nhắc con, Ba Mẹ xem rồi mới cộng sao, Áp cho) màn tự vẽ bên dưới.
@@ -26,10 +26,10 @@ export const SAO_VIEC_TOI_DA = 1000;
 export const HINH_VIEC = HINH_NHANH;
 const HINH_SAN = 8;
 export const NOP_VIEC: { gia: string; chu: string }[] = [{ gia: "anh", chu: "Ảnh" }, { gia: "ghi_am", chu: "Ghi âm" }, { gia: "van_ban", chu: "Chữ" }, { gia: "xong", chu: "Bấm «Xong»" }];
-export const GOI_Y_TEN = ["Đọc sách 20 phút", "Tập đàn 15 phút", "Tưới cây", "Cho cún ăn", "Vẽ 1 bức tranh", "Tự tắm"];
 
 export function FormViecChuan(p: {
-  ten: string; doiTen: (t: string) => void; goiY?: boolean; loiTen?: string | null;
+  ten: string; doiTen: (t: string) => void; loiTen?: string | null;
+  /** gợi ý dưới ô tên (chip đang chọn = tên đúng gợi ý); bấm ⇒ `chonGoiY(gia)` */ goiY?: { gia: string; chu: string }[]; chonGoiY?: (gia: string) => void;
   hinh: string; doiHinh: (h: string) => void; dsHinh?: string[];
   muc: MucViec | null; doiMuc: (m: MucViec | null) => void; tenMuc: string; doiTenMuc: (t: string) => void;
   sao: number; doiSao: (n: number) => void; dsSao: number[]; st: ReturnType<typeof useSaoTu>;
@@ -41,7 +41,7 @@ export function FormViecChuan(p: {
       <TextInput value={p.ten} onChangeText={p.doiTen} placeholder="Ví dụ: Tập đàn 15 phút" placeholderTextColor={M.chu3} maxLength={90} accessibilityLabel="Tên việc"
         style={{ minHeight: 52, borderRadius: 26, paddingHorizontal: 20, backgroundColor: M.xamSoft, boxShadow: BONG.lom, fontFamily: F.dam7, fontSize: 16, color: M.chu }} />
       {p.loiTen ? <Chu kieu="dam" co={13.5} mau={M.loi} style={{ marginHorizontal: 4 }}>{p.loiTen}</Chu> : null}
-      {p.goiY ? <Chips ds={GOI_Y_TEN.map((x) => ({ gia: x, chu: x }))} chon={[p.ten.trim()]} doi={p.doiTen} /> : null}
+      {p.goiY?.length ? <Chips ds={p.goiY} chon={p.goiY.filter((x) => x.chu === p.ten.trim()).map((x) => x.gia)} doi={(g) => p.chonGoiY?.(g)} /> : null}
 
       <MucTieu chu="Hình" />
       <LuoiHinh ds={p.dsHinh ?? HINH_VIEC} chon={p.hinh} doi={p.doiHinh} />

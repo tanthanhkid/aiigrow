@@ -1,7 +1,8 @@
-// «Thêm việc riêng» (#1150 — form chuẩn lib/form-viec-chuan, bàn 10/12 them-6pjz1stu / them-bwlkjyw5): Tên việc + gợi ý · Hình · Mục (không bắt buộc,
+// «Thêm việc riêng» (#1150 — form chuẩn lib/form-viec-chuan, bàn 10/12 them-6pjz1stu / them-bwlkjyw5): Tên việc + gợi ý (#1167: theo mục đang chọn, từ kho
+// «Một ngày của con» GET nhiem-vu/kho; chọn gợi ý ⇒ điền tên, sao, hình như kho — lib/goi-y-viec) · Hình · Mục (không bắt buộc,
 // có «Khác» — tasks.bo = «khac:<tên>»; không chọn ⇒ bo null, nhóm «khac» = «Việc khác») · Sao thưởng (chip + «＋» 1–1000) · Con nộp bằng; thêm Lặp lại, Áp cho (nhà > 1 con).
 // «Lưu» = POST nhiem-vu {…, bo, nhom, giao_cho: id[]}. Dùng ở app/thiet-lap/mau.tsx (Lần đầu, bảng trượt) và app/giao-nv/tu-dat.tsx.
-import { useRef, useState, type ReactElement, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { View } from "react-native";
 import { bm, LoiApi, type GiaDinh } from "./api";
 import { useSaoTu } from "./sao-tu-nhap";
@@ -11,10 +12,24 @@ import { ChonO } from "./ui-viec";
 import { MucTieu } from "./ui-bm3";
 import { MUC_SAO_VIEC } from "./chon-sao";
 import { boCuaMuc, FormViecChuan, gonTenMuc, HINH_VIEC, SAO_VIEC_TOI_DA, type MucViec } from "./form-viec-chuan";
+import { goiYTheoMuc, mucForm, type ViecGoiY } from "./goi-y-viec.ts";
 
 const LAP: { gia: string; chu: string }[] = [{ gia: "hang_ngay", chu: "Mỗi ngày" }, { gia: "ngay_thuong", chu: "Thứ 2 – Thứ 6" }, { gia: "cuoi_tuan", chu: "Cuối tuần" }];
 
 const Nhan = ({ chu }: { chu: string }) => <MucTieu chu={chu} />;
+
+/** Kho việc nhớ trong phiên (mở form nhiều lần không tải lại); tải lỗi ⇒ không có gợi ý, form vẫn dùng được. */
+let khoNho: ViecGoiY[] | null = null;
+function useKhoViec() {
+  const [kho, setKho] = useState<ViecGoiY[] | null>(khoNho);
+  useEffect(() => {
+    if (khoNho) return;
+    let con = true;
+    bm.goi<{ ds: ViecGoiY[] }>("nhiem-vu/kho").then((r) => { khoNho = r.ds ?? []; if (con) setKho(khoNho); }, () => {});
+    return () => { con = false; };
+  }, []);
+  return kho ?? [];
+}
 
 export function FormTuThem({ dsCon, con, xong, nhanNut = "Lưu việc", veDay }: { dsCon: GiaDinh["con"]; con?: string;
   /** đã tạo việc: tên việc + tên các con được giao + id việc mới (cùng thứ tự `giao`) + id các con */ xong: (ten: string, tenCon: string, ids: string[], giao: string[]) => void; nhanNut?: string;
@@ -33,6 +48,15 @@ export function FormTuThem({ dsCon, con, xong, nhanNut = "Lưu việc", veDay }:
   const [trung, setTrung] = useState<string | null>(null);   // máy chủ báo đã có việc cùng tên ⇒ hỏi «Vẫn thêm»
   const [daLuu, setDaLuu] = useState(false);                 // lưu xong thì khoá nút (không bấm đúp ra nhiều việc giống nhau — #756)
   const dangGui = useRef(false);
+  const goiY = goiYTheoMuc(useKhoViec(), muc);
+  const chonGoiY = (ma: string) => {
+    const v = goiY.find((x) => x.ma === ma);
+    if (!v) return;
+    setTen(v.ten); setTrung(null); setHinh(v.hinh); setSao(v.sao);
+    if ([...MUC_SAO_VIEC].includes(v.sao)) st.xoa(); else st.nhap(String(v.sao));   // sao ngoài chip 5/10/20/30 (vd 15) ⇒ thành chip tự nhập đang chọn
+    st.setMo(false);
+    if (!muc) setMuc(mucForm(v.muc));
+  };
   const giao = apCho ?? [dsCon.find((c) => c.id === con)?.id ?? dsCon[0]?.id].filter(Boolean) as string[];
   const ngan = ten.trim().length > 0 && !tenHopLe(ten);
   const mucKhac = muc === "khac";
@@ -65,7 +89,7 @@ export function FormTuThem({ dsCon, con, xong, nhanNut = "Lưu việc", veDay }:
   );
   const than = (
     <View style={{ gap: 10 }}>
-      <FormViecChuan ten={ten} doiTen={(t) => { setTen(t); setTrung(null); }} goiY loiTen={ngan ? "Tên cần ít nhất 3 ký tự để con hiểu việc cần làm" : null}
+      <FormViecChuan ten={ten} doiTen={(t) => { setTen(t); setTrung(null); }} goiY={goiY.map((x) => ({ gia: x.ma, chu: x.ten }))} chonGoiY={chonGoiY} loiTen={ngan ? "Tên cần ít nhất 3 ký tự để con hiểu việc cần làm" : null}
         hinh={hinh} doiHinh={setHinh} muc={muc} doiMuc={setMuc} tenMuc={tenMuc} doiTenMuc={setTenMuc}
         sao={sao} doiSao={setSao} dsSao={[...MUC_SAO_VIEC]} st={st} nop={[nop]} doiNop={setNop} />
 

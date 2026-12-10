@@ -2115,6 +2115,33 @@ await kichBan("#1166 Chọn hình cho việc: «Xem tất cả» mở kho 55 hì
   xet(await choGoi((x) => x.d === "nhiem-vu" && x.m === "POST" && x.body?.hinh === "tuoi_cay"), "lưu việc gửi hinh = tuoi_cay");
 });
 
+await kichBan("#1167 Ba Mẹ tự thêm: gợi ý tên việc theo mục đang chọn (kho «Một ngày của con»); chọn gợi ý ⇒ điền tên, sao, hình đúng kho", async () => {
+  const oTen = () => js(`[...document.querySelectorAll("input")].find((e) => e.getAttribute("aria-label") === "Tên việc")?.value`);
+  await di("/giao-nv/tu-dat?con=c2");
+  await doi("Mục (không bắt buộc)");
+  xet(await doi("Nhảy dây 100 cái") && await doi("Phơi quần áo") && await doi("Đọc sách 20 phút"), "chưa chọn mục ⇒ gợi ý xen Học · Vận động · Giúp Ba Mẹ lấy từ kho");
+  const c0 = await chu();
+  xet(!c0.includes("Tưới cây") && !c0.includes("Tự tắm") && !c0.includes("Đánh răng sáng tối"), "bỏ 5 chip cố định cũ; chưa chọn mục thì không gợi ý việc mục Khác");
+  await bamChon('[aria-label="Vận động"][role="radio"]');
+  await sleep(300);
+  const c1 = await chu();
+  xet(c1.includes("Nhảy dây 100 cái") && !c1.includes("Đọc sách 20 phút") && !c1.includes("Phơi quần áo"), "chọn «Vận động» ⇒ chỉ gợi ý việc Vận động");
+  await bamChon('[aria-label="Khác"][role="radio"]');
+  xet(await doi("Gọi điện hỏi thăm Ông Bà"), "chọn «Khác» ⇒ gợi ý việc mục Khác");
+  await bamChon('[aria-label="Học"][role="radio"]');
+  await doi("Tập đàn piano 20 phút");
+  xet(!(await chu()).includes("Nhảy dây 100 cái"), "đổi sang «Học» ⇒ gợi ý đổi theo");
+  await bam("Tập đàn piano 20 phút");
+  await sleep(300);
+  xet(await oTen() === "Tập đàn piano 20 phút", "chọn gợi ý ⇒ điền đúng tên việc");
+  xet(await coChon('[aria-label="15 sao"][aria-checked="true"]'), "… đúng 15 sao như kho (số ngoài 5/10/20/30 thành chip đang chọn)");
+  xet(await coChon('[aria-label="Hình Đàn piano"][aria-checked="true"]'), "… đúng hình của việc trong kho");
+  nhatKy.length = 0;
+  await bam("Thêm việc");
+  xet(await choGoi((x) => x.d === "nhiem-vu" && x.m === "POST" && x.body?.ten === "Tập đàn piano 20 phút" && x.body?.diem === 15 && x.body?.hinh === "dan_piano" && x.body?.bo === "hoc"),
+    "gửi đúng tên, sao, hình, mục Học");
+});
+
 // ---------------------------------------------------------------- «App & web» 15/11 (#262 / #258): Mở hết / Theo danh sách, danh sách trắng 2 nhóm, lời xin 3 cách
 /** Chữ của luồng Chặn cũ không được sót trên màn App & web của Ba Mẹ. */
 const CHU_CHAN = [/Chặn/, /chặn/, /Luôn chặn/, /người lớn/, /Giờ ngủ/, /Giờ học/, /Tính giờ/, /đèn/];

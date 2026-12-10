@@ -8,6 +8,7 @@ import { newId, q, tx } from "./db.ts";
 import { ghiSuKien } from "./nhat-ky.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { taoNv } from "./nhiem-vu.ts";
+import { KHO_VIEC } from "./kho-viec.ts";
 
 type Dong = [ten: string, sao: number, tuoi?: number];
 type ChuDe = { ma: string; ten: string; viec: Dong[] };
@@ -169,11 +170,14 @@ const HINH_MUC: Record<Muc["ma"], string> = { hoc: "sach", van_dong: "day", giup
 const NHOM_MUC: Record<Muc["ma"], string> = { hoc: "hoc_tap", van_dong: "van_dong", giup_ba_me: "viec_nha" };
 export const TEN_AIIROB = "Học 1 bài với AiiRob";
 
-type ViecDm = { ma: string; ten: string; sao: number; tu12: boolean; bangChung: string; hinh: string; nhom: string; muc: Muc["ma"] };
+/** `tenKho` = tên cùng việc trong kho «Một ngày của con» (kho-viec.ts, #1165 đổi tên vài việc Học / Vận động; mã hoc_i / van_dong_i giữ thứ tự
+ *  của danh mục này) — việc giao từ Lần đầu mang tên kho, «Đã có» phải nhận cả tên đó (#1167). */
+type ViecDm = { ma: string; ten: string; tenKho?: string; sao: number; tu12: boolean; bangChung: string; hinh: string; nhom: string; muc: Muc["ma"] };
+const TEN_KHO = new Map(KHO_VIEC.map((v) => [v.ma, v.ten]));
 
 /** Mọi việc trong danh mục, mã ổn định `<chủ đề>:<thứ tự>` (thứ tự = thứ tự trên màn). */
 export const VIEC_DM: ViecDm[] = DANH_MUC_VIEC.flatMap((m) => m.chuDe.flatMap((c) => c.viec.map(([ten, sao, tuoi], i) => ({
-  ma: `${c.ma}:${i + 1}`, ten, sao, tu12: tuoi === 12, muc: m.ma, nhom: NHOM_MUC[m.ma],
+  ma: `${c.ma}:${i + 1}`, ten, tenKho: m.ma === "giup_ba_me" ? undefined : TEN_KHO.get(`${c.ma}_${i + 1}`), sao, tu12: tuoi === 12, muc: m.ma, nhom: NHOM_MUC[m.ma],
   hinh: ten === TEN_AIIROB ? "rob" : HINH_MUC[m.ma],
   bangChung: ten === TEN_AIIROB ? "tu_dong" : GHI_AM.has(ten) ? "ghi_am" : m.ma === "van_dong" || sao <= 5 ? "xong" : "anh",
 }))));
@@ -182,7 +186,7 @@ const theoMa = new Map(VIEC_DM.map((v) => [v.ma, v]));
 type CoSan = { ten: string; giao_cho: string | null; bang_chung: string };
 const daCo = (co: CoSan[], v: ViecDm, con: string | null) =>
   v.bangChung === "tu_dong" ? co.some((x) => x.bang_chung === "tu_dong")
-    : co.some((x) => x.ten === v.ten && (con === null || x.giao_cho === con || x.giao_cho === null));
+    : co.some((x) => (x.ten === v.ten || x.ten === v.tenKho) && (con === null || x.giao_cho === con || x.giao_cho === null));
 
 /** #1151: việc Ba Mẹ tự thêm thuộc mục «Khác» — `bo` = «khac:<tên>», hoặc không thuộc Học / Vận động / Giúp Ba Mẹ (bo trống / mã bộ việc
  *  và nhóm không suy ra mục — cùng luật mobile/src/lib/muc-viec.ts › mucCuaViec). */
