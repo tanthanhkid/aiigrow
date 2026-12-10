@@ -123,6 +123,20 @@ test("#1151 POST nhiem-vu/danh-muc nv:<id>: việc nhà khác / việc mục H�
   }
 });
 
+test("#1167: việc giao từ kho «Một ngày của con» (tên mới) ⇒ danh mục Giao việc vẫn báo «Đã có»", async () => {
+  const { a, b, tok } = await nha();
+  const r = await m(tok, "nhiem-vu/kho", { con: a, chon: ["hoc_6", "van_dong_3"] });
+  assert.equal(r.status, 200);
+  const viec = (await m(tok, `nhiem-vu/danh-muc?con=${a}`)).body.muc.flatMap((x: any) => x.chuDe.flatMap((c: any) => c.viec));
+  const bt = viec.find((v: any) => v.ma === "hoc:6"), td = viec.find((v: any) => v.ma === "van_dong:3");
+  assert.equal(bt.ten, "Làm xong bài tập về nhà");   // tên danh mục khác tên kho («Làm bài tập về nhà»)
+  assert.deepEqual([bt.daCo, td.daCo], [true, true]);
+  const viecB = (await m(tok, `nhiem-vu/danh-muc?con=${b}`)).body.muc.flatMap((x: any) => x.chuDe.flatMap((c: any) => c.viec));
+  assert.equal(viecB.find((v: any) => v.ma === "hoc:6").daCo, false);
+  const r2 = await m(tok, "nhiem-vu/danh-muc", { con: a, viec: ["hoc:6"] });
+  assert.deepEqual([r2.body.taoMoi, r2.body.boQua], [0, 1]);
+});
+
 test("POST nhiem-vu/danh-muc: thiếu con / chưa chọn / mã sai / con nhà khác ⇒ lỗi", async () => {
   const { a, tok } = await nha();
   const khac = await nha();
