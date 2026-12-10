@@ -378,7 +378,10 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
       if (p[2] === "anh" && get)
         return json({ anh: (await nv.anhBangChung(fam, p[1])).map((a) => ({ id: a.id, mime: a.mime, base64: Buffer.from(a.du_lieu).toString("base64"), chupLuc: a.chup_luc })) });
     }
-    if (d === "duyet-hang-loat" && post) return json({ daDuyet: await nv.duyetHangLoat(fam, Array.isArray(b.ids) ? b.ids.map(String) : [], bm.id) });
+    if (d === "duyet-hang-loat" && post) {
+      const boQua: string[] = [];   // #1162: lượt nghi trùng không duyệt hàng loạt
+      return json({ daDuyet: await nv.duyetHangLoat(fam, Array.isArray(b.ids) ? b.ids.map(String) : [], bm.id, { boQua }), boQua });
+    }
 
     // #258 «Lời xin đã bỏ qua» (?con= bỏ trống = cả nhà) — đặt TRƯỚC yeu-cau/:id
     if (d === "yeu-cau/bo-qua" && get) return json(await yc.dsBoQua(fam, new URL(req.url).searchParams.get("con") || null));

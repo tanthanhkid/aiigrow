@@ -2,6 +2,8 @@
 // THU NHỎ (ảnh đầu / khối sóng ghi âm — tải lười theo thẻ), giờ nộp, sao; bấm thẻ mở màn bằng chứng. Đáy: «Duyệt cả n · <Con> nhận S sao»
 // (POST duyet-hang-loat kèm lời khen). Trống ⇒ 31 «Duyệt hết rồi!». Mất mạng lúc duyệt cả loạt ⇒ 32: lựa chọn giữ lại, có mạng tự gửi (useLam hangDoi).
 // `?con=` tuỳ chọn — không có thì mọi Con.
+// #1162: lượt nghi trùng (máy chủ gắn cờ) xếp riêng dưới «Cần xem kỹ», thẻ có nhãn «Giống ảnh đã nộp trước — xem trước khi duyệt»; nút
+// «Duyệt cả» chỉ gồm lượt còn lại (số đếm + tổng sao theo đó) — máy chủ cũng bỏ qua lượt nghi trùng ở duyet-hang-loat.
 import { memo, useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
@@ -40,7 +42,8 @@ export default function DuyetDs() {
   if (!d) return <Man lui={{ chu: "Việc & quà" }} tieu="Chờ duyệt"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const nhieuCon = new Set(d.ds.map((x) => x.child_id)).size > 1;
   const ten = nhieuCon ? "Các con" : d.ten;
-  const tong = d.ds.reduce((n, x) => n + (x.sao ?? x.diem), 0);
+  const dsDuyet = d.ds.filter((x) => !x.nghi_trung), dsTrung = d.ds.filter((x) => x.nghi_trung);
+  const tong = dsDuyet.reduce((n, x) => n + (x.sao ?? x.diem), 0);
 
   if (!d.ds.length) {
     // 31 «Không còn việc chờ duyệt»
@@ -64,10 +67,10 @@ export default function DuyetDs() {
   const duyetCa = () => {
     setGuiLoat(true);
     return lam(async () => {
-      const r = await bm.goi<{ daDuyet: number; sao: number }>("duyet-hang-loat", { ids: d.ds.map((x) => x.id), loiKhen: KHEN_LOAT });
+      const r = await bm.goi<{ daDuyet: number; sao: number }>("duyet-hang-loat", { ids: dsDuyet.map((x) => x.id), loiKhen: KHEN_LOAT });
       router.replace({ pathname: "/duyet-xong", params: {
-        loat: "1", con: d.conId ?? "", ten, sao: String(r.sao || tong), khen: KHEN_LOAT, ids: d.ds.map((x) => x.id).join(","),
-        ds: JSON.stringify(d.ds.map((x) => ({ t: x.ten, s: x.sao ?? x.diem }))),
+        loat: "1", con: d.conId ?? "", ten, sao: String(r.sao || tong), khen: KHEN_LOAT, ids: dsDuyet.map((x) => x.id).join(","),
+        ds: JSON.stringify(dsDuyet.map((x) => ({ t: x.ten, s: x.sao ?? x.diem }))),
         ...(d.sao !== null && d.conId ? { saoTruoc: String(d.sao), noTruoc: String(d.no) } : {}),
       } } as never);
     }, { hangDoi: true }).finally(() => setGuiLoat(false));
@@ -80,7 +83,8 @@ export default function DuyetDs() {
       phai={<View style={{ paddingHorizontal: 11, paddingVertical: 4, borderRadius: 13, backgroundColor: M.badge }}><Chu kieu="rat" co={13} mau={M.chu} so>{`${d.ds.length} chờ duyệt`}</Chu></View>}
       day={<>
         {choMang ? <Nut chu="Thử gửi lại ngay" ic="wifi" ic3d rong bam={duyetCa} />
-          : <Nut chu={d.ds.length > 1 ? `Duyệt cả ${d.ds.length} · ${ten} nhận ${tong} sao` : `Duyệt · ${ten} nhận ${tong} sao`} ic="sao" ic3d rong dangChay={dangChay} bam={duyetCa} />}
+          : dsDuyet.length ? <Nut chu={dsDuyet.length > 1 ? `Duyệt cả ${dsDuyet.length} · ${ten} nhận ${tong} sao` : `Duyệt · ${ten} nhận ${tong} sao`} ic="sao" ic3d rong dangChay={dangChay} bam={duyetCa} />
+          : null}
         {choMang ? <Nut chu="Về Hôm nay" loai="ma" rong bam={() => router.replace("/hom-nay" as never)} /> : null}
       </>}>
       {choMang ? (
@@ -93,9 +97,9 @@ export default function DuyetDs() {
               <Chu kieu="dam" co={13.5} mau={M.chu2}>Lựa chọn của Ba Mẹ vẫn được giữ, có mạng là tự gửi.</Chu>
             </View>
           </View>
-          <TieuMuc chu={`Đã duyệt, chờ gửi · ${d.ds.length} việc`} />
+          <TieuMuc chu={`Đã duyệt, chờ gửi · ${dsDuyet.length} việc`} />
           <The>
-            {d.ds.map((x, i) => {
+            {dsDuyet.map((x, i) => {
               const [ic, mau] = hinhNv(x);
               return <HangViec key={x.id} dau={i === 0} ic={x.so_ghi_am ? "sach" : ic} mau={mau} tieu={x.ten} phu={`+${soVN(x.sao ?? x.diem)} sao · kèm lời khen`}
                 phai={<View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: MAU_NO.nen }}>
@@ -114,7 +118,9 @@ export default function DuyetDs() {
         </View>
       )}
       {!choMang ? <BaoLoi loi={loiLam} /> : null}
-      {d.ds.map((x) => <TheLuot key={x.id} x={x} nhieuCon={nhieuCon} />)}
+      {dsDuyet.map((x) => <TheLuot key={x.id} x={x} nhieuCon={nhieuCon} />)}
+      {dsTrung.length ? <TieuMuc chu={`Cần xem kỹ · ${dsTrung.length}`} /> : null}
+      {dsTrung.map((x) => <TheLuot key={x.id} x={x} nhieuCon={nhieuCon} />)}
     </Man>
   );
 }
@@ -124,7 +130,7 @@ const TheLuot = memo(function TheLuot({ x, nhieuCon }: { x: LuotChoMoi; nhieuCon
   const ghiAm = laGhiAm(x);
   const mo = () => router.push(`/duyet/${x.id}` as never);
   return (
-    <NhanMen onPress={mo} accessibilityRole="button" accessibilityLabel={`${x.ten}, ${ghiAm ? "nghe ghi âm" : "xem ảnh"} để duyệt`} muc="khoi" sang
+    <NhanMen onPress={mo} accessibilityRole="button" accessibilityLabel={`${x.ten}, ${x.nghi_trung ? "giống ảnh đã nộp trước, " : ""}${ghiAm ? "nghe ghi âm" : "xem ảnh"} để duyệt`} muc="khoi" sang
       style={[{ padding: 16, borderRadius: 30, backgroundColor: M.the, gap: 10 }, KHOI.the]}>
       <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
         <ThuNho x={x} />
@@ -135,6 +141,12 @@ const TheLuot = memo(function TheLuot({ x, nhieuCon }: { x: LuotChoMoi; nhieuCon
           <View style={{ marginTop: 6 }}><SaoVien n={x.sao ?? x.diem} nho /></View>
         </View>
       </View>
+      {x.nghi_trung ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 16, backgroundColor: M.canhSoft }}>
+          <Icon ten="canh_bao" mau={M.canh} co={16} />
+          <Chu kieu="rat" co={13} mau={M.canh} style={{ flex: 1 }}>Giống ảnh đã nộp trước — xem trước khi duyệt</Chu>
+        </View>
+      ) : null}
       {/* thiết kế 08: viên TRẮNG nổi + icon 3D (máy ảnh / micro) «Xem ảnh để duyệt ›» */}
       <View style={[{ minHeight: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 6, backgroundColor: M.the }, KHOI.nho]}>
         <Icon3D ten={ghiAm ? "tai" : "camera"} co={20} />

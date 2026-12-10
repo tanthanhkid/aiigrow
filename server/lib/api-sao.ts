@@ -68,9 +68,9 @@ export async function xuLyMSao(bm: { id: string; family_id: string; vai: string 
         base64: Buffer.from(a.du_lieu).toString("base64"), chupLuc: a.chup_luc })) });
   }
   if (d === "duyet-hang-loat" && post) {
-    const tong = { sao: 0 };
-    const daDuyet = await nv.duyetHangLoat(fam, Array.isArray(b.ids) ? b.ids.map(String) : [], bm.id, { loiKhen: s(b.loiKhen) || undefined, tong });
-    return json({ daDuyet, sao: tong.sao });
+    const tong = { sao: 0 }, boQua: string[] = [];   // #1162: boQua = lượt nghi trùng còn chờ (Ba Mẹ xem từng lượt)
+    const daDuyet = await nv.duyetHangLoat(fam, Array.isArray(b.ids) ? b.ids.map(String) : [], bm.id, { loiKhen: s(b.loiKhen) || undefined, tong, boQua });
+    return json({ daDuyet, sao: tong.sao, boQua });
   }
   // Quà (L10): «Đã trao» · không tạo phiếu AiiCafe mới · quỹ phiếu quà ẩn
   if (p[0] === "phieu" && p[1] && p[2] === "trao" && post) return json({ ok: true, ...(await pt.xacNhanPhieu(fam, p[1], bm.id)) });
