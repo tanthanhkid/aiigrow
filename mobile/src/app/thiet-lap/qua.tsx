@@ -50,6 +50,8 @@ export default function ObQua() {
   const sang = () => router.push("/thiet-lap/gio");
   const dsMua = (MUA_QUA_BAT ? d?.nhom.find((g) => g.ma === "ba_me_mua")?.ds : null) ?? [];
   const dsNha = d?.nhom.find((g) => g.ma === "qua_nha")?.ds ?? [];
+  // quà tự tạo trùng tên một dòng thư viện (vd tạo từ gợi ý máy chủ — cùng nguồn goi-y-qua.ts): dòng thư viện đã hiện «✓ Đã thêm» (máy chủ khớp theo tên) ⇒ không vẽ dòng thứ hai
+  const rieng = (d?.rieng ?? []).filter((q) => !daXoa.includes(q.id) && !dsNha.some((m) => khoaTenQua(m.ten) === khoaTenQua(q.ten)));
   const dat = (ma: string, n: number) => setSl((x) => ({ ...x, [ma]: Math.max(0, Math.min(99, n)) }));
   // #502: «Ba Mẹ mua» có số lượng — số ban đầu = «Đang có» máy chủ (quà đã thêm từ trước), +/− đặt lại số; quà nhà không đếm
   const goc = (m: MauQua) => m.dangCo ?? (m.daCo ? 1 : 0);   // quà cũ không đếm (dangCo null) = đang có 1, không phải «Hết»
@@ -96,10 +98,9 @@ export default function ObQua() {
               </TheDs>
             </Nhom>
           ) : null}
-          {tab === "qua_nha" ? <FormQuaNha con={con} goiY={d.goiY} daCo={[...d.daCo, ...chonNha.map((m) => khoaTenQua(m.ten))]} lt={lt}
-            chonCoSan={(tenGy) => { const m = dsNha.find((x) => !x.daCo && khoaTenQua(x.ten) === khoaTenQua(tenGy)); if (!m) return false; dat(m.ma, 1); return true; }} ban={dangChay} xoaLoiMan={() => setLoi(null)} xong={tai} /> : null}
+          {tab === "qua_nha" ? <FormQuaNha con={con} goiY={d.goiY} daCo={[...d.daCo, ...chonNha.map((m) => khoaTenQua(m.ten))]} lt={lt} ban={dangChay} xoaLoiMan={() => setLoi(null)} xong={tai} /> : null}
           {tab !== "ba_me_mua" ? (
-            <Nhom ic="nha" chu="Quà nhà" phu={tab === "qua_nha" ? `${dsNha.length + d.rieng.filter((q) => !daXoa.includes(q.id)).length} quà` : "không tốn tiền · đổi mãi được"}>
+            <Nhom ic="nha" chu="Quà nhà" phu={tab === "qua_nha" ? `${dsNha.length + rieng.length} quà` : "không tốn tiền · đổi mãi được"}>
               <TheDs le>
                 {dsNha.map((m, i) => {
                   const da = !!m.daCo || (sl[m.ma] ?? 0) > 0;
@@ -110,7 +111,7 @@ export default function ObQua() {
                     </DongChon>
                   );
                 })}
-                {d.rieng.filter((q) => !daXoa.includes(q.id)).map((q, i) => (
+                {rieng.map((q, i) => (
                   <DongChon key={q.id} i={dsNha.length + i} ten={tenVoucher(q.ten)} phu={`${soCham(q.sao)} sao`}>
                     {/* quà tự tạo: viên «✓ Đã thêm» chỉ hiện; xoá bằng nút «−» riêng (có hoàn tác 8 giây) — không giấu thao tác xoá trong viên trạng thái */}
                     <VienDa chu="Đã thêm" nhan={`${tenVoucher(q.ten)} đã thêm`} />

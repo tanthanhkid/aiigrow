@@ -23,10 +23,8 @@ const HINH_SAN = 7;
 const LUOT_THANG_TOI_DA = 99;
 const soCham = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
-export function FormQuaNha({ con, goiY, daCo, chonCoSan, lt, ban, xoaLoiMan, xong }: {
+export function FormQuaNha({ con, goiY, daCo, lt, ban, xoaLoiMan, xong }: {
   con?: string; goiY: GoiYQuaNha;
-  /** gợi ý trùng quà thư viện ngay trên màn (cùng nguồn goi-y-qua.ts) ⇒ màn chọn dòng đó (trả true), không tạo quà riêng trùng tên */
-  chonCoSan?: (ten: string) => boolean;
   /** khoá tên các quà đã có (khoaTenQua) — gợi ý trùng thì ẩn (#964, máy chủ chặn trùng tên) */ daCo: string[];
   /** lỗi riêng của form (#996: hiện ngay dưới form, mất khi sửa tên) */ lt: ReturnType<typeof useLam>;
   /** màn đang gửi «Xong» ⇒ khoá nút */ ban: boolean; xoaLoiMan: () => void;
@@ -49,9 +47,7 @@ export function FormQuaNha({ con, goiY, daCo, chonCoSan, lt, ban, xoaLoiMan, xon
   const guiDuoc = saoGui !== null && Number.isInteger(saoGui) && saoGui > 0 && !loiLuot && !!ten.trim();
   const dsGoiY = goiY.ds.filter((g) => !daCo.includes(khoaTenQua(g.ten)));
   const dien = (g: GoiYQuaNha["ds"][number]) => {
-    setLoi(null);
-    if (chonCoSan?.(g.ten)) return;
-    setTen(g.ten); setGy(g); setHinh(g.hinh ?? null);
+    setLoi(null); setTen(g.ten); setGy(g); setHinh(g.hinh ?? null);
     if (g.sao <= tran) { st.xoa(); st.setMo(false); if (goiY.saoGoiY.includes(g.sao)) setSao(g.sao); else st.nhap(String(g.sao)); }
   };
   const them = () => { if (!ban && guiDuoc) lam(async () => {
