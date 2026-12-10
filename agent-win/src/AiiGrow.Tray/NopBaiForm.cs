@@ -144,8 +144,17 @@ internal sealed class NopBaiForm : HopKhayCoBan
                 pb.Image = new Bitmap(goc, w, h);
             }
             var chiSo = i;
+            // #1158: nút ✕ trên góc ảnh = bỏ ảnh đó (bấm cả ảnh cũng bỏ như trước)
+            var x = new Label
+            {
+                Text = "✕", AutoSize = false, Size = new Size(UI.Px(26), UI.Px(26)), Location = new Point(UI.Px(4), UI.Px(4)), TextAlign = ContentAlignment.MiddleCenter,
+                BackColor = UI.Ink, ForeColor = Color.White, Font = UI.F(10f, FontStyle.Bold), Cursor = Cursors.Hand, AccessibleName = $"Bỏ ảnh {i + 1}",
+            };
+            x.Click += (_, _) => { _anh.RemoveAt(chiSo); Ve(); };
+            pb.Controls.Add(x);
             pb.Click += (_, _) => { _anh.RemoveAt(chiSo); Ve(); };   // bấm ảnh = bỏ ảnh đó
             _goiY.SetToolTip(pb, "Bấm để bỏ ảnh này");
+            _goiY.SetToolTip(x, "Bỏ ảnh này");
             hang.Controls.Add(pb);
         }
         if (_anh.Count < AnhToiDa)
@@ -156,6 +165,10 @@ internal sealed class NopBaiForm : HopKhayCoBan
             hang.Controls.Add(them);
         }
         Flow.Controls.Add(hang);
+        // #1158: dòng nhắc an toàn phía trên «Chụp ảnh» / «Chọn ảnh có sẵn»
+        var nhac = UI.Text("Chụp việc đã làm, đừng chụp mặt hay giấy tờ", 10f, false, Clay.Chu2, W);
+        nhac.Margin = new Padding(0, 0, 0, UI.Px(6));
+        Flow.Controls.Add(nhac);
         var nut = KhoiCon.Hang();
         nut.Margin = new Padding(0, 0, 0, UI.Px(6));
         var chup = KhoiCon.Nut("Chụp ảnh", false, (W - UI.Px(12)) / 2, "camera");
