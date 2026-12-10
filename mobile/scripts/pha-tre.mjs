@@ -669,7 +669,9 @@ await kichBan("Điện thoại: Đến khi kết thúc ⇒ phut null; Gỡ máy 
   let goi = false;
   for (let t = 0; t < 20 && !goi; t++) { await sleep(300); goi = coGoi("ba-me-go-may", (b) => b.ve === "ve-3"); }
   await xet(goi, "Gỡ máy ⇒ ba-me-go-may {ve}");
-  await sleep(1200);
+  let dich = "";
+  for (let t = 0; t < 9000 && !dich.startsWith("/dang-nhap"); t += 250) { await sleep(250); dich = await js("location.pathname"); }
+  await xet(dich.startsWith("/dang-nhap"), "gỡ xong ⇒ về màn đăng nhập Ba Mẹ (#1140)");
   await xet((await js("localStorage.getItem(\"aiig_may\")")) === null && (await js("localStorage.getItem(\"aiig_con\")")) === null, "token máy + phiên Con trên máy đã xoá");
 });
 

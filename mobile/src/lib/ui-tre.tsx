@@ -14,8 +14,9 @@ import { guiBaoBaMe, ngheThongBaoManChan, nhipKhien } from "./khien-app";
 
 type Tre = { san: boolean; co: boolean; daChao: boolean; ten: string; nhom: NhomTre; id: string; /** thứ tự bé trên máy (màu avatar) */ iAvt: number; /** lời nhắn Ba Mẹ chưa trả lời (chấm đỏ tab Tin nhắn) */ soTin: number;
   nap: () => Promise<void>; vao: (token: string, iAvt?: number) => Promise<void>;
-  /** «Đổi bé / Đăng xuất». `daRoiMay`: máy chủ đã nhận dang-xuat của máy (#1079 Ba Mẹ đăng xuất bằng mã) ⇒ không gọi lại. */
-  ra: (o?: { daRoiMay?: boolean }) => Promise<void> };
+  /** «Đổi bé / Đăng xuất». `daRoiMay`: máy chủ đã nhận dang-xuat của máy (#1079 Ba Mẹ đăng xuất bằng mã) ⇒ không gọi lại.
+   *  `den`: màn đến thay cho màn chọn tên (#1140 gỡ máy ⇒ đăng nhập Ba Mẹ). */
+  ra: (o?: { daRoiMay?: boolean; den?: "/dang-nhap" }) => Promise<void> };
 const Ctx = createContext<Tre>({ san: false, co: false, daChao: true, ten: "", nhom: "nhi", id: "", iAvt: 0, soTin: 0, nap: async () => {}, vao: async () => {}, ra: async () => {} });
 
 export function TreProvider({ children }: { children: ReactNode }) {
@@ -133,12 +134,12 @@ export function TreProvider({ children }: { children: ReactNode }) {
   }, [san, co, conId]);
   // «Đổi bé / Đăng xuất»: máy dùng chung ⇒ máy chủ bỏ «bé đang dùng» + xoá phiên Con của máy (máy khoá về màn chọn tên); máy không có
   // token thiết bị (khung Kid do agent mở) ⇒ chỉ đăng xuất phiên Con.
-  const ra = useCallback((o?: { daRoiMay?: boolean }) => raKhoiMay({
+  const ra = useCallback((o?: { daRoiMay?: boolean; den?: "/dang-nhap" }) => raKhoiMay({
     coTokenMay: may.co() && !o?.daRoiMay,
     roiMay: () => may.goi("dang-xuat", {}),
     raPhienCon: () => kid.goi("dang-xuat", {}),
     xoaPhienCon: () => kid.dat(null),
-    veManChonTen: () => { setCo(false); setToi(null); router.replace("/tre/chon-ten"); },
+    veManChonTen: () => { setCo(false); setToi(null); router.replace(o?.den ?? "/tre/chon-ten"); },
   }), []);
   return (
     <Ctx.Provider value={{ san, co, daChao: toi?.daChao ?? true, ten: toi?.ten ?? "", nhom: toi?.nhom ?? "nhi", id: toi?.id ?? "", iAvt, soTin, nap, vao, ra }}>{children}</Ctx.Provider>
