@@ -960,6 +960,11 @@ if (process.argv.includes("--giao-dien")) {
       { id: "e1", mime: "image/png", loai: "anh", base64: PNG, chupLuc: luc(13) }] } } }),
     M("bm-duyet-nv (ghi âm · d40e3495)", "/duyet/l2", "Nghe nhanh x2", { kb: { "GET luot/l2": { id: "l2", child_id: "c1", ten_con: KEN, ten: "Đọc sách 20 phút", diem_md: 10, trang_thai: "cho_duyet",
       nop_luc: luc(35), ghi_chu: "Hôm nay con đọc hết chương 3 rồi ạ!", nghi_trung: false }, "GET luot/l2/bang-chung": { ds: [{ id: "e2", mime: "audio/mp4", loai: "ghi_am", base64: "AAAA", chupLuc: luc(35) }] } } }),
+    // #1164: việc đã duyệt ⇒ «Xoá ảnh» (hỏi lại) · ảnh đã xoá (Ba Mẹ xoá / máy chủ tự xoá sau 60 ngày) ⇒ thẻ «Ảnh đã xoá»
+    M("bm-duyet-nv (đã duyệt · hỏi xoá ảnh #1164)", "/duyet/l1", "Giữ lại", { kb: { "GET luot/l1": { ...coBan["GET luot/l1"], trang_thai: "duoc_duyet" } },
+      truoc: async () => { await di("/duyet/l1"); await doi("Xoá ảnh"); await bam("Xoá ảnh"); } }),
+    M("bm-duyet-nv (ảnh đã xoá #1164)", "/duyet/l1", "Ảnh đã xoá", { kb: { "GET luot/l1": { ...coBan["GET luot/l1"], trang_thai: "duoc_duyet", anh_xoa_luc: luc(1) },
+      "GET luot/l1/bang-chung": { ds: [] } } }),
     M("bm-lam-lai (bảng trên bằng chứng · nxclxlit)", "/duyet/l1", "Nói nhẹ nhàng để con vui vẻ làm lại", { truoc: async () => { await di("/duyet/l1"); await doi("Nhờ con làm lại"); await bam("Nhờ con làm lại"); } }),
     M("bm-lam-lai (bảng ghi âm · l0saosnz)", "/duyet/l2", "Thôi, quay lại nghe ghi âm", { kb: { "GET luot/l2": { id: "l2", child_id: "c1", ten_con: KEN, ten: "Đọc sách 20 phút", diem_md: 10,
       trang_thai: "cho_duyet", nop_luc: luc(35), ghi_chu: null, nghi_trung: false }, "GET luot/l2/bang-chung": { ds: [{ id: "e2", mime: "audio/mp4", loai: "ghi_am", base64: "AAAA", chupLuc: luc(35) }] } },

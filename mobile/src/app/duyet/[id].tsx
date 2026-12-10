@@ -2,6 +2,7 @@
 // «<Việc> · Việc i/n», bằng chứng, «<Con> nộp lúc · N sao», lời con nhắn kèm, «Khen con một câu» (chip + Tự viết),
 // «Duyệt · <Con> nhận N sao» (POST luot/:id/duyet {diem, loiKhen}) → duyet-xong · «Nhờ con làm lại» → bảng trượt (bàn 17/11 them-nxclxlit / them-l0saosnz),
 // gửi xong → /duyet/lam-lai?gui= (them-4u3doee9). Bàn 17/11: them-qwuifjry@v3 (ảnh) · them-d40e3495@v5 (ghi âm).
+// #1164: việc đã duyệt có nút «Xoá ảnh» (hỏi lại → POST luot/:id/xoa-anh); ảnh đã xoá (Ba Mẹ xoá hoặc máy chủ tự xoá sau 60 ngày) ⇒ thẻ «Ảnh đã xoá».
 import { useRef, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
@@ -12,9 +13,10 @@ import { SaoVien, mauCon, type BangChung, type ChoDuyetMoi } from "@/lib/hang-ng
 import { NgheGhiAm } from "@/lib/nghe-ghi-am";
 import { FormLamLai } from "@/lib/lam-lai";
 import { Avt, Bao, BangTruot, BaoLoi, ChoTai, Chips, Chu, gioPhut, M, Man, Nhan, Nut, ONhap, The, useLam, useTai } from "@/lib/ui";
+import { HoiLai } from "@/lib/ui-chung";
 
 type Luot = { id: string; child_id: string; ten_con: string; ten: string; diem_md: number; trang_thai: string; nop_luc: string; ghi_chu: string | null;
-  nghi_trung: boolean };
+  nghi_trung: boolean; /** #1164: lúc ảnh / ghi âm bằng chứng bị xoá (null = còn) */ anh_xoa_luc?: string | null };
 
 const KHEN_ANH = ["Giỏi lắm con!", "Phòng sạch quá", "Ba Mẹ tự hào về con"];
 const KHEN_AM = ["Con đọc hay lắm!", "Đọc to, rõ quá", "Ba Mẹ tự hào về con"];
@@ -32,8 +34,10 @@ export default function BangChungLuot() {
   const [trang, setTrang] = useState(0);
   const cuon = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const [lamLai, setLamLai] = useState(false);
+  const [hoiXoa, setHoiXoa] = useState(false);
   const rong = useWindowDimensions().width - 32;
   const { lam, loi: loiLam, dangChay } = useLam();
+  const xoaAnh = useLam();
   if (!d) return <Man lui={{ chu: "Chờ duyệt" }} tieu="Bằng chứng"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const l = d.l;
   const anh = d.bc.filter((b) => b.loai === "anh");
@@ -44,6 +48,9 @@ export default function BangChungLuot() {
   const chon = khen ?? dsKhen[0];
   const loiKhen = chon === "tu_viet" ? tuViet.trim() : chon;
   const daXuLy = l.trang_thai !== "cho_duyet";
+  const daXoaAnh = !!l.anh_xoa_luc;
+  const xoaDuoc = l.trang_thai === "duoc_duyet" && !daXoaAnh && d.bc.length > 0;
+  const tenTep = anh.length ? "ảnh" : "ghi âm";
   const nhanAnh = (k: number) => (anh.length === 2 ? (k === 0 ? "Trước" : "Sau") : `Ảnh ${k + 1}`);
   const duyet = () => lam(async () => {
     // sổ sao trước khi duyệt (15/11: sao nhiệm vụ trả nợ trước ⇒ màn Duyệt xong ghi «−15 → −5 sao · Trả nợ 10 sao») — lỗi ⇒ màn sau tự suy
@@ -56,7 +63,12 @@ export default function BangChungLuot() {
   return (
     <Man lui={{ chu: "Chờ duyệt", ve: `/duyet?con=${l.child_id}` }} tieu={l.ten}
       phai={d.thu >= 0 && d.tong > 1 ? <Nhan loai="xam" chu={`Việc ${d.thu + 1}/${d.tong}`} /> : undefined}
-      day={daXuLy ? <Nut chu="Về việc chờ duyệt" rong bam={() => router.replace(`/duyet?con=${l.child_id}` as never)} /> : (
+      day={daXuLy ? (
+        <>
+          {xoaDuoc ? <Nut chu={anh.length ? "Xoá ảnh" : "Xoá ghi âm"} loai="ma" rong bam={() => setHoiXoa(true)} /> : null}
+          <Nut chu="Về việc chờ duyệt" rong bam={() => router.replace(`/duyet?con=${l.child_id}` as never)} />
+        </>
+      ) : (
         <>
           <BaoLoi loi={loiLam} />
           <Nut chu={`Duyệt · ${l.ten_con} nhận ${l.diem_md} sao`} ic="sao" ic3d rong dangChay={dangChay} tat={chon === "tu_viet" && !loiKhen} bam={duyet} />
@@ -107,7 +119,12 @@ export default function BangChungLuot() {
         </View>
       ) : null}
       {am.map((a) => <NgheGhiAm key={a.id} mime={a.mime} base64={a.base64} nhan={`Ghi âm ${l.ten_con} đọc`} />)}
-      {!d.bc.length ? <The><Chu mau={M.chu2}>Việc này con báo xong, không kèm ảnh hay ghi âm.</Chu></The> : null}
+      {daXoaAnh ? (
+        <The>
+          <Chu kieu="rat" co={15}>Ảnh đã xoá</Chu>
+          <Chu co={13.5} mau={M.chu2}>Ảnh bằng chứng tự xoá sau 60 ngày, hoặc khi Ba Mẹ bấm Xoá ảnh. Việc và sao vẫn còn trong lịch sử.</Chu>
+        </The>
+      ) : !d.bc.length ? <The><Chu mau={M.chu2}>Việc này con báo xong, không kèm ảnh hay ghi âm.</Chu></The> : null}
 
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, marginHorizontal: 4 }}>
         <Chu kieu="dam" co={14} mau={M.chu2} so style={{ flexShrink: 1 }}>{`${l.ten_con} nộp lúc ${gioPhut(l.nop_luc)}`}</Chu>
@@ -133,6 +150,10 @@ export default function BangChungLuot() {
           {chon === "tu_viet" ? <ONhap nhan={`Lời khen gửi ${l.ten_con}`} value={tuViet} onChangeText={setTuViet} maxLength={200} autoFocus /> : null}
         </>
       ) : null}
+      <HoiLai mo={hoiXoa} dong={() => setHoiXoa(false)} tieu={`Xoá ${tenTep} bằng chứng?`}
+        phu={`${tenTep[0].toUpperCase()}${tenTep.slice(1)} của «${l.ten}» sẽ xoá hẳn, không lấy lại được. Việc và ${l.diem_md} sao của ${l.ten_con} vẫn giữ.`}
+        nutDo={`Xoá ${tenTep} «${l.ten}»`} dangChay={xoaAnh.dangChay} loi={xoaAnh.loi}
+        lamDo={() => xoaAnh.lam(async () => { await bm.goi(`luot/${id}/xoa-anh`, {}); setHoiXoa(false); await tai(); })} />
       <BangTruot mo={lamLai} dong={() => setLamLai(false)} tieu="" cuon>
         <FormLamLai l={l} ghiAm={ghiAm} viet={viet} huy={() => setLamLai(false)} daGui={(nhan) => {
           setLamLai(false);
