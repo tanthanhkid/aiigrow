@@ -26,8 +26,9 @@ function DauNhomWeb({ n }: { n: NhomWeb }) {
 const mucGoiY = (muc: string, phu: string, macDinh: Nhom): MucThem => ({ k: muc, ten: muc, phu, ic: "web", nhom: macDinh });
 
 /** Thân màn Thêm trang web. `kq` = kết quả tìm của màn (đã bỏ trang đã có); `daCo` = trang đã nằm trong danh sách (bỏ khỏi gợi ý). */
-export function ThemWebKhoi({ ten, go, kq, chon, doi, datNhom, daCo, trong }: {
+export function ThemWebKhoi({ ten, go, kq, chon, doi, datNhom, daCo, trong, nhomSan }: {
   ten: string; go: string; kq: MucThem[]; chon: ChonThem; doi: (m: MucThem) => void; datNhom: (m: MucThem, n: Nhom) => void; daCo: (muc: string) => boolean; trong: string;
+  /** nhóm chọn sẵn thay mặc định của nhóm gợi ý (vd trang đã có luật cả nhà) */ nhomSan?: (muc: string) => Nhom | null;
 }) {
   const hoi = go.trim().length >= 2;
   const nhom = goiYWebTheoNhom(daCo, new Set(hoi ? kq.map((m) => m.k) : []));
@@ -59,7 +60,7 @@ export function ThemWebKhoi({ ten, go, kq, chon, doi, datNhom, daCo, trong }: {
           {nhom.map((n) => (
             <View key={n.ma} style={{ gap: 8 }}>
               <DauNhomWeb n={n} />
-              <KhoiNhom>{n.ds.map((w, i) => dong(mucGoiY(w.muc, w.phu, n.macDinh), i))}</KhoiNhom>
+              <KhoiNhom>{n.ds.map((w, i) => dong(mucGoiY(w.muc, w.phu, nhomSan?.(w.muc) ?? n.macDinh), i))}</KhoiNhom>
             </View>
           ))}
         </>

@@ -8,6 +8,7 @@ import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { bm, type ConChiTiet, type ThongKeWeb } from "@/lib/api";
+import type { Nhom } from "@/lib/app-web";
 import { napDanhSach, themVaoDs } from "@/lib/app-web";
 import { tenMien as tenMienDung } from "@/lib/lan-dau-ds";
 import { bamChonThem, chuNutThem, datNhomThem, DongNhacThem, type ChonThem, type MucThem } from "@/lib/ds-chung";
@@ -70,7 +71,9 @@ function ThemWebCon({ con }: { con: string }) {
       tt === "cho_phep" || tt === "hoc" ? "Trang này đang ở nhóm «Không trừ sao»." : tt === "giai_tri" ? "Trang này đang ở nhóm «Trừ sao»." : null]
       .filter(Boolean).join(" ");
   };
-  const mt = (t: Trang): MucThem => ({ k: t.muc, ten: t.muc, phu: t.phu, ic: "web", luuY: luuY(t.muc) || undefined, nhom: macDinhWeb(t.muc) });
+  // trang đã có luật (cả nhà / của con) ⇒ chọn sẵn đúng nhóm đang có, không lấy mặc định của nhóm gợi ý
+  const nhomLuat = (m: string): Nhom | null => { const tt = luat.get(m); return tt === "cho_phep" || tt === "hoc" ? "khong_tinh_phut" : tt === "giai_tri" ? "tinh_phut" : null; };
+  const mt = (t: Trang): MucThem => ({ k: t.muc, ten: t.muc, phu: t.phu, ic: "web", luuY: luuY(t.muc) || undefined, nhom: nhomLuat(t.muc) ?? macDinhWeb(t.muc) });
   const luu = () => lam(async () => {
     const chua = [...chon.values()].filter((x) => !x.nhom);
     if (chua.length) { setNhac(chua.length === 1 ? `Chọn «Trừ sao» hoặc «Không trừ sao» cho ${chua[0].m.ten}.` : "Chọn «Trừ sao» hoặc «Không trừ sao» cho từng trang."); return; }
@@ -87,7 +90,9 @@ function ThemWebCon({ con }: { con: string }) {
       <Nut thu chu={chuNutThem(chon, "trang")} rong dangChay={dangChay} tat={!chon.size} bam={luu} />
     </>}>
       <ThemWebKhoi ten={d.ten} go={go} kq={kq.map(mt)} chon={chon} daCo={daCo} doi={(m) => { setNhac(null); setChon(bamChonThem(m)); }} datNhom={(m, n) => { setNhac(null); setChon(datNhomThem(m, n)); }}
-        trong={noiBo ? "Đây là địa chỉ trong mạng nhà (modem, máy in) — không phải trang web. Gõ tên trang, vd vuihoc.vn." : "Gõ đủ địa chỉ trang, vd vuihoc.vn."} />
+        nhomSan={nhomLuat}
+        trong={noiBo ? "Đây là địa chỉ trong mạng nhà (modem, máy in) — không phải trang web. Gõ tên trang, vd vuihoc.vn."
+          : daCo(muc) ? `${muc} đã có trong danh sách của ${d.ten}. Đổi nhóm ở danh sách Web.` : "Gõ đủ địa chỉ trang, vd vuihoc.vn."} />
     </Man>
   );
 }

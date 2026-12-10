@@ -1,6 +1,7 @@
 // node --test src/lib/goi-y-web.test.ts — #1156: gợi ý trang web theo 5 nhóm, không theo tuổi; mặc định Giải trí = Trừ sao, còn lại Không trừ sao.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { DM_WEB } from "./danh-muc-lan-dau.ts";
 import { GOI_Y_WEB, goiYWebTheoNhom, luuYTuoi, macDinhWeb, NHOM_WEB, timGoiYWeb, trongGoiYWeb } from "./goi-y-web.ts";
 
 test("5 nhóm đúng thứ tự, mặc định theo nhóm", () => {
@@ -44,4 +45,8 @@ test("lưu ý 13+: chỉ khi con nhỏ hơn 13, nhận cả tên miền con", ()
   assert.equal(luuYTuoi("youtube.com", 13), null);
   assert.equal(luuYTuoi("youtube.com", null), null);
   assert.equal(luuYTuoi("olm.vn", 8), null);
+});
+
+test("gợi ý phủ hết danh mục web Lần đầu (tìm ở Thêm web không mất trang nào)", () => {
+  for (const w of DM_WEB) assert.ok(trongGoiYWeb(w.ten), `${w.ten} có trong gợi ý`);
 });

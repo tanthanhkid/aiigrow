@@ -17,7 +17,7 @@ export const NHOM_WEB: NhomWeb[] = [
   { ma: "giai_tri", ten: "Giải trí", macDinh: "tinh_phut" },
 ];
 
-/** Trang học sinh hay dùng — `muc` là tên miền gửi máy chủ (không www). */
+/** Trang học sinh hay dùng — `muc` là tên miền gửi máy chủ (không www). Phủ hết DM_WEB của danh mục Lần đầu (test kiểm). */
 export const GOI_Y_WEB: GoiYWeb[] = [
   { nhom: "hoc_tap", muc: "olm.vn", phu: "Bài tập theo sách giáo khoa" },
   { nhom: "hoc_tap", muc: "vioedu.vn", phu: "Luyện Toán, Tiếng Việt" },
@@ -27,6 +27,8 @@ export const GOI_Y_WEB: GoiYWeb[] = [
   { nhom: "hoc_tap", muc: "duolingo.com", phu: "Học ngoại ngữ" },
   { nhom: "hoc_tap", muc: "code.org", phu: "Học lập trình" },
   { nhom: "hoc_tap", muc: "aiilab.vn", phu: "Học AI cùng AiiLab" },
+  { nhom: "hoc_tap", muc: "blockly.games", phu: "Câu đố lập trình" },
+  { nhom: "hoc_tap", muc: "learnenglishkids.britishcouncil.org", phu: "Tiếng Anh cho trẻ em" },
   { nhom: "tra_cuu", muc: "google.com", phu: "Tìm kiếm, luôn bật lọc an toàn" },
   { nhom: "tra_cuu", muc: "vi.wikipedia.org", phu: "Tra cứu kiến thức" },
   { nhom: "tra_cuu", muc: "translate.google.com", phu: "Dịch câu" },
@@ -43,6 +45,7 @@ export const GOI_Y_WEB: GoiYWeb[] = [
   { nhom: "giai_tri", muc: "youtubekids.com", phu: "Video dành cho trẻ em" },
   { nhom: "giai_tri", muc: "pbskids.org", phu: "Trò chơi học tập" },
   { nhom: "giai_tri", muc: "storyweaver.org.in", phu: "Truyện tranh miễn phí" },
+  { nhom: "giai_tri", muc: "poki.com", phu: "Game trên web, có quảng cáo" },
 ];
 
 const NHOM_THEO_MA = new Map(NHOM_WEB.map((n) => [n.ma, n]));
