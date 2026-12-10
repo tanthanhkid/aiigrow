@@ -280,15 +280,16 @@ const GLYPH = {
   them: '<svg viewBox="0 0 24 24" fill="#fff"><path d="M12 2l-4.5 4.5 1.4 1.4L11 5.8V15h2V5.8l2.1 2.1 1.4-1.4z"/><path d="M6 9h3v2H6v9h12v-9h-3V9h3a2 2 0 012 2v9a2 2 0 01-2 2H6a2 2 0 01-2-2v-9a2 2 0 012-2z"/></svg>',
 };
 
-/** Mở bảng chia sẻ của hệ điều hành; web không có navigator.share ⇒ chép vào bộ nhớ tạm. → true nếu đã CHÉP (để báo). */
-async function chiaSeHeThong(c: ChiaSe) {
+/** Mở bảng chia sẻ của hệ điều hành; web không có navigator.share ⇒ chép vào bộ nhớ tạm.
+ *  → "chep" đã chép (để báo) · "gui" đã gửi · "huy" Ba Mẹ huỷ / lỗi (không chuyển «Đang chờ»). */
+async function chiaSeHeThong(c: ChiaSe): Promise<"chep" | "gui" | "huy"> {
   if (Platform.OS === "web") {
     const nav = globalThis.navigator as Navigator | undefined;
-    if (nav?.share) { try { await nav.share({ title: c.tieuDe, text: c.noiDung }); return false; } catch { /* huỷ / không hỗ trợ ⇒ chép */ } }
-    return saoChep(c.noiDung);
+    if (nav?.share) { try { await nav.share({ title: c.tieuDe, text: c.noiDung }); return "gui"; } catch { /* huỷ / không hỗ trợ ⇒ chép */ } }
+    return (await saoChep(c.noiDung)) ? "chep" : "huy";
   }
-  await Share.share({ title: c.tieuDe, message: c.noiDung }).catch(() => {});
-  return false;
+  const r = await Share.share({ title: c.tieuDe, message: c.noiDung }).catch(() => null);
+  return r && r.action !== Share.dismissedAction ? "gui" : "huy";
 }
 
 /** Hàng «Gửi link:» trong thẻ «Máy con chưa có app» (bm1-ob-ghep bản 10/12, #1128): Zalo · Tin nhắn · Messenger + «Thêm…» (bảng chia sẻ của máy —
@@ -300,7 +301,7 @@ export function HangChiaSe({ chiaSe, bao, daGui }: { chiaSe: ChiaSe; bao: (chu: 
   const mo = (url: string, duPhong: string) => Linking.openURL(url).then(() => daGui?.(), () => chep(chiaSe.noiDung, duPhong));
   const muc: { ten: string; nen: string; ve: ReactNode; bam: () => void }[] = [
     { ten: "Zalo", nen: M.chinhSoft, ve: <SvgXml xml={GLYPH.zalo} width={22} height={22} />,
-      bam: () => (Platform.OS === "web" ? chep(chiaSe.noiDung, "Đã chép link — mở Zalo, dán gửi sang máy của con") : chiaSeHeThong(chiaSe).then(() => daGui?.())) },
+      bam: () => (Platform.OS === "web" ? chep(chiaSe.noiDung, "Đã chép link — mở Zalo, dán gửi sang máy của con") : chiaSeHeThong(chiaSe).then((k) => { if (k === "gui") daGui?.(); })) },
     { ten: "Tin nhắn", nen: M.chinhSoft, ve: <SvgXml xml={GLYPH.tin} width={22} height={22} />,
       bam: () => { if (Platform.OS === "web") { chep(chiaSe.noiDung, "Đã chép link — dán vào tin nhắn gửi sang máy của con"); return; }
         mo(`sms:${Platform.OS === "ios" ? "&" : "?"}body=${encodeURIComponent(chiaSe.noiDung)}`, "Đã chép link — dán vào tin nhắn"); } },
@@ -310,7 +311,7 @@ export function HangChiaSe({ chiaSe, bao, daGui }: { chiaSe: ChiaSe; bao: (chu: 
         Linking.openURL(`fb-messenger://share/?link=${encodeURIComponent(chiaSe.lienKet)}`).then(() => daGui?.(), () => chiaSeHeThong(chiaSe));
       } },
     { ten: "Thêm…", nen: M.nut, ve: <SvgXml xml={GLYPH.them} width={22} height={22} />,
-      bam: () => { chiaSeHeThong(chiaSe).then((daChep) => { if (daChep) bao("Đã chép nội dung — dán vào ứng dụng Ba Mẹ muốn gửi"); else daGui?.(); }); } },
+      bam: () => { chiaSeHeThong(chiaSe).then((k) => { if (k === "chep") bao("Đã chép nội dung — dán vào ứng dụng Ba Mẹ muốn gửi"); else if (k === "gui") daGui?.(); }); } },
   ];
   return (
     // bàn bm1-ob-ghep 10/12: nhãn «Gửi link:» rồi bốn ô tròn ngọc nhạt glyph đơn sắc; «Thêm…» tròn than chì glyph trắng
