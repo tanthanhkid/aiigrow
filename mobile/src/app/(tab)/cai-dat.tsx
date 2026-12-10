@@ -18,13 +18,14 @@ import { mauCon, tenGoi } from "@/lib/hang-ngay";
 import { saoTu, VienSao } from "@/lib/so-sao";
 import { BONG, KHOI } from "@/lib/clay";
 import { TheRutLai } from "@/lib/rut-lai";
+import { laIpad } from "@/lib/may-nhieu-con";
 import {
   Avt, BangTruot, BaoLoi, ChoTai, Nut, Chu, Dong, Icon, IconNet, M, Man, NhanMen, Nhom, useHoanTac, useLam, useTai,
 } from "@/lib/ui";
 
 /** Màu avatar người lớn theo thiết kế (.ng: hồng, nâu, xám xanh…). */
 const MAU_NGUOI = ["#0A1629", "#0A1629", "#0A1629", "#0A1629", "#0A1629"];
-const TEN_NEN = { windows: "Laptop", mac: "MacBook", ios: "iPad", android: "Điện thoại" } as const;
+const TEN_NEN = { windows: "Laptop", mac: "MacBook", ios: "iPhone", android: "Điện thoại" } as const;
 /** «20/10». */
 const ngayThang = (iso: string) => { const t = new Date(iso); return Number.isNaN(t.getTime()) ? "" : `${t.getDate()}/${t.getMonth() + 1}`; };
 
@@ -60,7 +61,7 @@ export default function CaiDat() {
   );
   const may = d.may ?? [];
   const canSua = may.filter(canSuaMay).length;
-  const tenMay = [...new Set(may.map((m) => (m.ten && m.ten.length <= 14 ? m.ten : TEN_NEN[m.nen])))].join(", ");
+  const tenMay = [...new Set(may.map((m) => (m.ten && m.ten.length <= 14 ? m.ten : laIpad(m.nen, m.ten) ? "iPad" : TEN_NEN[m.nen])))].join(", ");
   const tatTb = (d.tatTb ?? []).filter((x) => x !== "canh_bao").length;
   return (
     <Man tieuLon="Cả nhà" noi={noi} tai={tai} vongTai>

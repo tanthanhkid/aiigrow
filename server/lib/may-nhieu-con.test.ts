@@ -189,6 +189,23 @@ test("iPhone/iPad chỉ một Con: gán thêm / ds 2 Con ⇒ 409 ios_mot_con; gh
   assert.deepEqual(await cot(ipad.deviceId), { child_id: b, dung_chung: false });
 });
 
+test("#1138 tên máy iOS: app Con gửi «iPhone» / «iPad» ⇒ lưu «iPhone của <bé>»; tên khác, máy khác nền, mã nhiều bé chưa chọn thì giữ nguyên", async () => {
+  const { fam, a, b, tok } = await nha();
+  const ten = async (id: string) => (await one<{ name: string }>(`select name from devices where id = $1`, [id]))!.name;
+  assert.equal(await ten((await ghep(fam, a, "iPhone", "ios")).deviceId), "iPhone của Bảo Anh");
+  assert.equal(await ten((await ghep(fam, b, " iPad ", "ios")).deviceId), "iPad của Bảo Minh");
+  assert.equal(await ten((await ghep(fam, a, "iPhone của Ken", "ios")).deviceId), "iPhone của Ken", "tên đã có chủ ⇒ giữ");
+  assert.equal(await ten((await ghep(fam, a, "AiiGrow Con", "ios")).deviceId), "AiiGrow Con");
+  assert.equal(await ten((await ghep(fam, a, "iPhone", "windows")).deviceId), "iPhone", "chỉ nền iOS");
+  // mã nhiều bé, máy iPhone chọn một bé ⇒ tên theo bé đã chọn; gói cài (ghep-goi) đi cùng đường
+  const ma = await g.taoMaGhep(fam, null, "", { conDs: [a, b] });
+  const ok = await dv("ghep", { body: { ma, nen: "ios", tenMay: "iPhone", con: b } });
+  assert.equal(await ten(ok.body.deviceId), "iPhone của Bảo Minh");
+  const p = (await m("ghep-may", { tok, body: { conDs: [a, b] } })).body;
+  const g2 = await dv("ghep-goi", { body: { token: p.tokenGoi, nen: "ios", tenMay: "iPad", con: a } });
+  assert.equal(await ten(g2.body.deviceId), "iPad của Bảo Anh");
+});
+
 // ---------------------------------------------------------------- máy chung: chỉ Con được gán, đổi người
 test("máy chung: chỉ Con được gán hiện ở «Ai đang dùng máy?» (kèm sao) và vào được; X-Phien-Con của Con không gán bị bỏ qua; «Đổi người» kết thúc phiên bé trước", async () => {
   const { fam, a, b, tok } = await nha();
@@ -271,7 +288,7 @@ test("tương thích: gan-con {con} chuỗi = máy riêng; ghép mã không Con 
   await g.taoCon(n.fam, { ten: "Út" });
   const ipad = await ghep(n.fam, n.a, "iPad", "ios");
   const r = await m(`con/${n.a}/xoa`, { tok: n.tok, body: { xacNhan: true } });
-  assert.deepEqual(r.body.mayChuyenDungChung, [{ id: ipad.deviceId, ten: "iPad" }]);
+  assert.deepEqual(r.body.mayChuyenDungChung, [{ id: ipad.deviceId, ten: "iPad của Bảo Anh" }]);
   assert.deepEqual([await noi(ipad.deviceId), await cot(ipad.deviceId)], [[], { child_id: null, dung_chung: true }]);
   const pi = (await dv("dong-bo", { tok: ipad.token, body: {} })).body;
   assert.deepEqual([pi.con, pi.canChonCon], [null, true], "máy 0 Con không chạy tự do: chờ chọn, không bé nào vào được");

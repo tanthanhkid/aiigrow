@@ -96,7 +96,7 @@ export default function DaGhep() {
         <View style={[{ padding: 16, borderRadius: 28, backgroundColor: M.the, gap: 8 }, KHOI.the]}>
           <Chu kieu="rat" co={14} mau={M.chu2} style={{ marginHorizontal: 6 }}>Tên máy Ba Mẹ sẽ thấy</Chu>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, paddingLeft: 10, paddingRight: 4, borderRadius: 26, backgroundColor: M.xamSoft, boxShadow: BONG.lom }}>
-            <Icon3D ten={hinhMay(d.m.nen, chung)} co={30} />
+            <Icon3D ten={hinhMay(d.m.nen, chung, d.m.ten)} co={30} />
             <TextInput ref={o} value={tenMay} onChangeText={(t) => setTenMoi(t.slice(0, 80))} accessibilityLabel="Tên máy" placeholder="VD: Laptop của Bảo Anh" autoCapitalize="sentences"
               style={{ flex: 1, minWidth: 0, fontFamily: F.rat, fontSize: 17, color: M.chu, paddingVertical: 8 }} />
             <Pressable onPress={() => o.current?.focus()} accessibilityRole="button" accessibilityLabel="Sửa tên" style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>

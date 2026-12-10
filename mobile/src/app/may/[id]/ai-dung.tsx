@@ -7,7 +7,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, View } from "react-native";
 import { bm, type TuanThuMay } from "@/lib/api";
 import { quyenToi, tenGoi } from "@/lib/hang-ngay";
-import { AvtCon, conCuaMay, datConMay, laMotCon, DauHaiDong, HopChu, keDau, MucPhai, ODanhDau, SaoNho, TEN_NEN, TheDs, type ConCuaMay, type ConMay } from "@/lib/may-nhieu-con";
+import { AvtCon, conCuaMay, datConMay, laMotCon, DauHaiDong, HopChu, keDau, MucPhai, ODanhDau, SaoNho, tenNen, TheDs, type ConCuaMay, type ConMay } from "@/lib/may-nhieu-con";
 import { BaoLoi, baoKhiVe, ChoTai, Chu, M, Man, Nut, useLam, useTai } from "@/lib/ui";
 
 export default function MayNayAiDung() {
@@ -104,7 +104,7 @@ export default function MayNayAiDung() {
   };
   const chuNut = so >= 2 ? `Lưu · ${so} bé dùng máy này` : so === 1 ? `Lưu · máy riêng của ${tenChon[0]}` : "Chọn ít nhất một bé";
   return (
-    <Man dau={<DauHaiDong tieu="Máy này ai dùng?" phu={`${ten} · ${TEN_NEN[cm.may.nen] ?? cm.may.nen}`} lui={lui} />}
+    <Man dau={<DauHaiDong tieu="Máy này ai dùng?" phu={`${ten} · ${tenNen(cm.may.nen, cm.may.ten)}`} lui={lui} />}
       day={xem ? <Chu co={13} mau={M.chu3} style={{ textAlign: "center" }}>Chỉ trông con: chỉ xem — đổi bé dùng máy thì nhờ Ba Mẹ.</Chu> : <>
         <BaoLoi loi={loiLuu} />
         <Nut chu={chuNut} rong dangChay={dangChay} tat={!so || !doiChua} bam={luu} />

@@ -67,6 +67,17 @@ export function nenMay(): "windows" | "mac" | "ios" | "android" {
   return "windows";
 }
 
+/** #1138: tên máy gửi lúc ghép — iPhone / iPad tách theo máy thật (máy chủ thêm « của <bé>»); nền khác giữ «AiiGrow Con». */
+export function tenMayNay(): string {
+  if (Platform.OS === "ios") return Platform.isPad ? "iPad" : "iPhone";
+  if (Platform.OS === "web") {
+    const ua = String(globalThis.navigator?.userAgent ?? "");
+    if (/ipad/i.test(ua)) return "iPad";
+    if (/iphone/i.test(ua)) return "iPhone";
+  }
+  return "AiiGrow Con";
+}
+
 /** Trang chạy trên web bằng máy tính (không phải điện thoại / máy tính bảng): hướng dẫn ghép máy khác điện thoại (không «quét», không «vuốt ngang»). */
 export function laMayTinhWeb(): boolean {
   if (Platform.OS !== "web") return false;
