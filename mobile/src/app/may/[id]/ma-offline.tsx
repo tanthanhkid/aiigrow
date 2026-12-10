@@ -2,7 +2,7 @@
 // «Con nhập mã trên Laptop, không cần mạng», «Mã đổi sau N phút», 2 dòng giải thích, «Gửi mã» (chia sẻ Zalo / Tin nhắn…), «Sao chép mã».
 // GET may/:id/ma-offline?phut= (docs/API.md «S3»).
 // #1091: mã Ba Mẹ không còn mang thời lượng — bỏ chọn 15 / 30 / 60 phút, giờ tự khoá lại và số phút trong nút gửi; lấy mã gốc (phut=60 — agent
-// cũ vẫn hiểu). Máy tính: mã đúng ⇒ kết thúc phiên Con, về chọn người dùng. Điện thoại: Ba Mẹ chọn trên máy «Mở máy cho Ba Mẹ» / «Đăng xuất và gỡ máy».
+// cũ vẫn hiểu). Máy tính: mã đúng ⇒ kết thúc phiên Con, về chọn người dùng. Điện thoại: Ba Mẹ chọn trên máy «Mở máy cho Ba Mẹ» / «Gỡ máy này» (iPhone #1183; agent Android còn «Đăng xuất và gỡ máy»).
 // Khi máy có mạng lại và báo đã mở bằng mã (sự kiện may_mo_ma_offline sau lúc mở màn) ⇒ bảng «đã mở máy bằng mã» (kiểm mỗi 30 giây khi màn đang mở,
 // qua đường nhẹ GET may/:id/mo-bang-ma?sau= — chỉ sự kiện mới, không dò cả tuan-thu).
 // Đây cũng là `den` của mục «máy mất mạng» trong «Cần Ba Mẹ để ý».
@@ -100,7 +100,7 @@ export default function MaMoMay() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60 }}>
           <OLomIcon ic="mo_khoa" />
           <View style={{ flex: 1 }}>{dienThoai
-            ? <><Chu kieu="rat" co={14.5}>Mã đúng: Ba Mẹ chọn trên máy</Chu><Chu kieu="dam" co={12.5} mau={M.chu3}>Mở máy cho Ba Mẹ, hoặc đăng xuất và gỡ máy</Chu></>
+            ? <><Chu kieu="rat" co={14.5}>Mã đúng: Ba Mẹ chọn trên máy</Chu><Chu kieu="dam" co={12.5} mau={M.chu3}>{m.nen === "ios" ? "Mở máy cho Ba Mẹ, hoặc gỡ máy này" : "Mở máy cho Ba Mẹ, hoặc đăng xuất và gỡ máy"}</Chu></>
             : <><Chu kieu="rat" co={14.5}>{`Mã đúng: ${ngan} kết thúc phiên của con`}</Chu><Chu kieu="dam" co={12.5} mau={M.chu3}>Về chọn người dùng · vẫn được quản lý</Chu></>}</View>
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, borderTopWidth: 1.5, borderTopColor: M.vien }}>
