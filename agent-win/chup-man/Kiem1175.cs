@@ -11,6 +11,8 @@ namespace AiiGrow.ChupMan;
 internal static class DemVe
 {
     public static int The;
+    /// <summary>#1210: số lần control Clay vẽ (NenCache.Ve) và số ảnh nền dựng (NenCache.Anh) — chuan-bi-nguon.ps1 chèn vào bản chép.</summary>
+    public static int VeNen, DungNen;
     /// <summary>Vết các lần dựng (control, cỡ, chỗ, chuỗi gọi) — ghi ra chup.log khi dựng quá số thẻ để biết vì sao dựng lại.</summary>
     public static readonly List<string> Vet = new();
 

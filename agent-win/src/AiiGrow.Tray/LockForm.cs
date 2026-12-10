@@ -374,6 +374,16 @@ internal sealed partial class LockForm : Form, IVeNenRieng   // nền gradient: 
         return hang;
     }
 
+    /// <summary>Dựng màn khoá, nối sự kiện (<paramref name="noi"/>), hiện và áp trạng thái — một chỗ cho khay và bộ đo chớp (chup-man kiem-chop-1210).</summary>
+    public static LockForm Hien(TrayState s, Action<LockForm>? noi = null)
+    {
+        var f = new LockForm();
+        noi?.Invoke(f);
+        f.Show();
+        f.Apply(s);
+        return f;
+    }
+
     public void CloseForReal()
     {
         _allowClose = true;

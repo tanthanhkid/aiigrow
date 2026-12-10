@@ -43,3 +43,15 @@ internal static class KhongNhay
         }
     }
 }
+
+/// <summary>#1210: chuyển giữa các màn cấp cao (màn khoá → app) — một chỗ cho khay và bộ đo chớp (chup-man kiem-chop-1210).</summary>
+internal static class ChuyenMan
+{
+    /// <summary>Mở khoá: đóng màn khoá; <paramref name="nenMo"/> (xét SAU khi màn khoá đã đóng — tiền cảnh khi đó mới là app bé đang dùng) đúng ⇒ <paramref name="moApp"/>.</summary>
+    public static void KhoaSangApp(LockForm khoa, Func<bool> nenMo, Action moApp)
+    {
+        khoa.CloseForReal();
+        khoa.Dispose();
+        if (nenMo()) moApp();
+    }
+}

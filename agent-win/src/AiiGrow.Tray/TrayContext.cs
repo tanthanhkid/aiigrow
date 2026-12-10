@@ -1273,25 +1273,26 @@ internal sealed class TrayContext : ApplicationContext
             DongHetSao();
             if (_lock == null || _lock.IsDisposed)
             {
-                _lock = new LockForm();
-                _lock.Bam += XuLyNutKhoa;
-                _lock.DaVao += r =>
+                _lock = LockForm.Hien(_state, l =>
                 {
-                    if (r.State != null) ApDungTrangThai(r.State);
-                    if (r.Status == "can_dat_pin") Toast(8000, "Ba Mẹ chưa đặt PIN cho con", ManChonTenView.ChuaDatPin, ToolTipIcon.Info, MucApp.HomNay);
-                };
-                _lock.Show();
+                    l.Bam += XuLyNutKhoa;
+                    l.DaVao += r =>
+                    {
+                        if (r.State != null) ApDungTrangThai(r.State);
+                        if (r.Status == "can_dat_pin") Toast(8000, "Ba Mẹ chưa đặt PIN cho con", ManChonTenView.ChuaDatPin, ToolTipIcon.Info, MucApp.HomNay);
+                    };
+                });
             }
-            _lock.Apply(_state);
+            else _lock.Apply(_state);
         }
         else if (_lock != null)
         {
-            _lock.CloseForReal();
-            _lock.Dispose();
+            var khoa = _lock;
             _lock = null;
             _warned5 = false;
             if (_app is { IsDisposed: false } && GiuTrenCung.CanDatTopMost(_app.TopMost, false)) _app.TopMost = false;   // #1016: chỉ khi đổi (gán là kích hoạt)
-            if (_bat.MoKhoa(AppDangHien, UI.DangBanToanManHinh(), DateTimeOffset.Now)) OpenApp(MucApp.NhiemVu, tuBat: true);   // #1016: bé vừa ở màn khoá của khay (không gõ ở app nào) ⇒ mở như cũ
+            // #1016: bé vừa ở màn khoá của khay (không gõ ở app nào) ⇒ mở như cũ
+            ChuyenMan.KhoaSangApp(khoa, () => _bat.MoKhoa(AppDangHien, UI.DangBanToanManHinh(), DateTimeOffset.Now), () => OpenApp(MucApp.NhiemVu, tuBat: true));
         }
     }
 

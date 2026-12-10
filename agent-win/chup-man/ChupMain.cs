@@ -85,6 +85,8 @@ internal static partial class ChupMain
     {
         // #1175: bộ kiểm cuộn / nền cắt / đo vẽ PIN — chạy TRƯỚC để log và ảnh hỏng không bị ảnh khác làm nhiễu
         await Kiem1175();
+        // #1210: chớp khi chuyển màn / mở khoá / mở màn mới + độ nặng
+        await Kiem1210();
         await Mot("app-hom-nay", () => ManApp("app-hom-nay", MucApp.HomNay, TrangThai(), true));
         await Mot("app-hom-nay-mat-mang", () => ManApp("app-hom-nay-mat-mang", MucApp.HomNay,
             TrangThai(s => { s.Offline = true; s.OfflineSince = DateTimeOffset.Now.AddMinutes(-25); s.BaiChoMang = 1; }), true));
