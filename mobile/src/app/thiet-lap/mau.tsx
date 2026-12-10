@@ -93,7 +93,7 @@ export default function ObMau() {
         </>
       )}
       {/* them-bwlkjyw5 «Ba Mẹ tự thêm» — cùng form với «Giao việc» (lib/tu-them-viec, them-6pjz1stu) */}
-      <BangTruot mo={them} dong={() => setThem(false)} tieu="Ba Mẹ tự thêm" nutDong cuon gon>
+      <BangTruot mo={them} dong={() => setThem(false)} tieu="Thêm việc riêng" nutDong cuon gon>
         <FormTuThem dsCon={tl.conId ? [{ id: tl.conId, ten } as GiaDinh["con"][number]] : []} con={tl.conId} xong={(tenViec) => { setThem(false); setRieng((x) => [...x, tenViec]); setTab("khac"); bao(`Đã thêm «${tenViec}» cho ${ten}`); }} />
       </BangTruot>
     </Man>

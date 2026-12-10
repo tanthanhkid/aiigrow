@@ -1,5 +1,5 @@
 // «Ba Mẹ tự thêm» — màn dự phòng khi mở thẳng bằng đường dẫn; bình thường là bảng trượt trên «Giao việc» (bàn 17/11 them-6pjz1stu@v4,
-// app/giao-nv/index.tsx). Thân form ở lib/tu-them-viec.tsx (#302: «+ Khác», tự nhập số sao).
+// app/giao-nv/index.tsx). Thân form ở lib/tu-them-viec.tsx → form chuẩn lib/form-viec-chuan (#1150). ?muc= không còn chọn sẵn mục (mục không bắt buộc).
 import { router, useLocalSearchParams } from "expo-router";
 import { bm, type GiaDinh } from "@/lib/api";
 import { baoKhiVe, ChoTai, Man, useTai } from "@/lib/ui";
@@ -20,7 +20,7 @@ export default function BaMeTuThem() {
     xemViecCuaCon(p.con && giao.includes(p.con) ? p.con : giao[0], ids);
   };
   return (
-    <FormTuThem dsCon={d.con} con={p.con} mucSan={p.muc} xong={xong} nhanNut="Thêm việc"
+    <FormTuThem dsCon={d.con} con={p.con} xong={xong} nhanNut="Thêm việc"
       veDay={(day, than) => <Man lui={{ chu: "" }} tieu={tieu} day={day}>{than}</Man>} />
   );
 }
