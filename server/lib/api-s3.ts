@@ -85,12 +85,12 @@ export async function xuLyMayS3(may: May, req: Request, p: string[], b: Record<s
   if ((d === "dang-xuat" || d === "khoa-lai") && post) return json(await pin.roiMay(may, new Date(), d === "dang-xuat" && laLyDoAgent(b.lyDo) ? b.lyDo : undefined));
   // Agent cũ: chọn tên không PIN (L5 05/11) — vẫn chạy y như trước: KHÔNG ghi «bé đang dùng» (agent cũ gửi không header nghĩa là
   // «không bé nào», và không có đường đăng xuất) — chỉ dang-nhap-be mới ghi
-  // #1127: bé có PIN trên máy chung ⇒ chonCon từ chối can_pin; agent cũ gửi kèm PIN (`pin {con, pin}`) ⇒ kiểm PIN như dang-nhap-be (đếm sai, khoá)
+  // #1127: bé có PIN trên máy chung ⇒ chonCon từ chối can_pin; agent cũ gửi kèm PIN (`pin {con, pin}`) ⇒ kiểm PIN như dang-nhap-be (đếm sai, khoá), phiên như chonCon (không ghi bé đang dùng)
   if (d === "chon-con" || d === "pin") {
     try { return json({ phienCon: await chonCon(may, String(b.con ?? "")) }); }
     catch (e) {
       if (!(e instanceof LoiNghiepVu && e.ma === "can_pin") || !String(b.pin ?? "").trim()) throw e;
-      return json({ phienCon: (await pin.dangNhapBe(may, String(b.con ?? ""), b.pin)).phienCon });
+      return json({ phienCon: (await pin.dangNhapBe(may, String(b.con ?? ""), b.pin, new Date(), { agentCu: true })).phienCon });
     }
   }
   return null;

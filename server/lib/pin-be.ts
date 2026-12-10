@@ -204,7 +204,9 @@ const choThu = (den: Date, now: Date) => Math.max(1, Math.ceil((den.getTime() - 
 const bang = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 /** Bé chạm tên (+ PIN nếu có) ⇒ phiên Con 12 giờ + máy ghi «bé đang dùng». Sai ⇒ 401 `pin_sai` {conLan}; sai đủ 5 ⇒ 429 `pin_tam_khoa` {choGiay}. */
-export async function dangNhapBe(may: MayS3, conId: string, pin: unknown, now = new Date()) {
+/** `o.agentCu` (#1127, đường cũ `pin {con, pin}`): kiểm PIN y hệt nhưng cấp phiên như chonCon — KHÔNG ghi «bé đang dùng», không đụng phiên bé khác
+ *  (agent cũ không có đăng xuất, gửi không header nghĩa là «không bé nào»). */
+export async function dangNhapBe(may: MayS3, conId: string, pin: unknown, now = new Date(), o: { agentCu?: boolean } = {}) {
   const c = await one<{ id: string; family_id: string; ten: string; avatar: string; pin_ma: string | null }>(
     `select id, family_id, ten, avatar, pin_ma from children where id = $1`, [conId]);
   if (!c || c.family_id !== may.family_id || !(await coNoi(may.id, c.id)))
@@ -247,6 +249,12 @@ export async function dangNhapBe(may: MayS3, conId: string, pin: unknown, now = 
     }
     await q(`delete from pin_sai where khoa = $1`, [khoa]);
     await traLuotBeDung(c.id);
+  }
+  if (o.agentCu) {
+    const t = taoToken();
+    await q(`insert into kid_sessions(id, child_id, device_id, expires_at) values ($1,$2,$3, $4::timestamptz + interval '12 hours')`, [sha(t), c.id, may.id, now.toISOString()]);
+    await ghiSuKien(may.family_id, "doi_nguoi_may", { pin: !!c.pin_ma && !mayRieng }, { con: c.id, may: may.id });
+    return { phienCon: t, con: { id: c.id, ten: c.ten, avatar: c.avatar }, coPin: !!c.pin_ma };
   }
   // #267 «Đổi người»: máy chỉ một bé một lúc — bé trước (khác bé này) hết phiên Con trên máy + phiên chơi trên máy dừng (phút bé trước dừng tính)
   // #340: một giao dịch, khoá dòng máy (for update) ⇒ hai bé đăng nhập cùng lúc trên một máy nối đuôi nhau: lượt sau thấy phiên Con của lượt

@@ -136,6 +136,11 @@ test("L13 máy riêng vào thẳng không PIN (#267); agent cũ chọn tên (cho
   assert.deepEqual([r0.status, r0.body.error, r0.body.phienCon], [400, "can_pin", undefined]);
   const r1 = await dv(chung.tok, "pin", { con: anh, pin: "bỏ qua" });
   assert.deepEqual([r1.status, r1.body.error, r1.body.phienCon], [401, "pin_sai", undefined], "PIN sai ⇒ pin_sai, có đếm");
+  // agent cũ gửi đúng PIN ⇒ vào, phiên như chonCon: không ghi «bé đang dùng» (không header vẫn là không bé nào)
+  const pa = (await dv(chung.tok, "pin", { con: anh, pin: "4821" })).body.phienCon;
+  assert.ok(pa, "agent cũ gửi đúng PIN vẫn vào");
+  assert.equal((await dv(chung.tok, "dong-bo", {}, { "x-phien-con": pa })).body.con.id, anh);
+  assert.equal((await dv(chung.tok, "dong-bo", {})).body.con, null, "không ghi bé đang dùng");
   // máy riêng (một bé) vẫn vào bằng đường cũ như dang-nhap-be
   assert.ok((await dv(rieng.tok, "chon-con", { con: anh })).body.phienCon, "máy riêng: chon-con vẫn chạy");
   // bé chưa PIN trên máy chung: đường cũ vẫn ra phiên; không header ⇒ không bé nào (nghĩa cũ)
@@ -143,8 +148,6 @@ test("L13 máy riêng vào thẳng không PIN (#267); agent cũ chọn tên (cho
   assert.ok(pc);
   assert.equal((await dv(chung.tok, "dong-bo", {}, { "x-phien-con": pc })).body.con.id, minh);
   assert.equal((await dv(chung.tok, "dong-bo", {})).body.con, null);
-  // agent cũ gửi đúng PIN ⇒ vào (qua dang-nhap-be: ghi bé đang dùng)
-  assert.ok((await dv(chung.tok, "pin", { con: anh, pin: "4821" })).body.phienCon, "agent cũ gửi đúng PIN vẫn vào");
   await dv(chung.tok, "dang-nhap-be", { con: anh, pin: "4821" });
   assert.equal((await m(tokBm, `con/${anh}`)).body.may.find((x: any) => x.id === chung.id).dangDung, anh);
   // Quên PIN
