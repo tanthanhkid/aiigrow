@@ -3,28 +3,29 @@
 // «Đã trừ 50 sao, chờ Ba Mẹ trao quà. Ba Mẹ từ chối thì 50 sao về lại cho con.» Mất mạng ⇒ chưa đổi, không giữ sao.
 // 15/11 (#263, cdt-doi-qua): chưa đủ sao ⇒ «50 → −50 sao · Còn thiếu 50 sao · Ba Mẹ cho vay thì con nợ 50 sao», «Xin Ba Mẹ cho vay 50 sao»
 // (POST kid/xin-vay {soSao, mucDich: qua, quaId}) / «Thôi, con làm nhiệm vụ để dành».
+// #1160: quà mờ vì lý do Con không tự gỡ được (Hết hàng · Hết lượt tháng này · Chỉ Thứ 7, CN — máy chủ #1157 `lyDo`) ⇒ chỉ báo lý do, không nút đổi.
 import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 import { LoiApi } from "@/lib/api";
 import { kid, xinVay, type QuaTre } from "@/lib/api-tre";
-import { soSao, soVN } from "@/lib/con-diu";
+import { lyDoQuaCon, soSao, soVN } from "@/lib/con-diu";
 import { NO } from "@/lib/man-con";
 import { D } from "@/lib/diu";
 import { Icon, SaoV, laMatMang, useLam } from "@/lib/ui";
 import { ChoD, ChuD, IcO, LoiD, ManD, NutD, PillD, TheD, TieuD } from "@/lib/ui-diu";
 import { useTaiTre, useTre } from "@/lib/ui-tre";
 
-type QuaS3 = QuaTre & { moTa?: string | null };
+type QuaS3 = QuaTre & { moTa?: string | null; choTraoTu?: string | null; tonKho?: number | null; chiCuoiTuan?: boolean; doiDuoc?: boolean; lyDo?: string | null; lyDoChu?: string | null; hetHang?: boolean; daDoiThang?: number };
 
 export default function DoiQua() {
   const { qua } = useLocalSearchParams<{ qua: string }>();
   const { ten } = useTre();
   const { d, loi, matMang, tai } = useTaiTre(`doi-${qua}`, async () => {
-    const ch = await kid.goi<{ soDu: number; sao?: number; qua: QuaS3[] }>("cua-hang");
+    const ch = await kid.goi<{ soDu: number; sao?: number; cuoiTuan?: boolean; qua: QuaS3[] }>("cua-hang?kemHet=1");
     const q = ch.qua.find((x) => x.id === qua);
     if (!q) throw new LoiApi("khong_thay", "Món quà này không còn nữa.", 404);
-    return { sao: ch.sao ?? ch.soDu, q };
+    return { sao: ch.sao ?? ch.soDu, q, ly: lyDoQuaCon(q, ch.cuoiTuan) };
   });
   const [daGui, setDaGui] = useState<{ giu: number; con: number } | null>(null);
   const { dangChay, loi: loiDoi, lam } = useLam();
@@ -45,6 +46,18 @@ export default function DoiQua() {
           <ChuD kieu="rat" co={15}>{`Đã trừ ${q.diem} sao, chờ Ba Mẹ trao quà.`}</ChuD>
           <ChuD co={14.5} mau={D.chu2}>{`Ba Mẹ từ chối thì ${q.diem} sao về lại cho con.`}</ChuD>
         </TheD>
+      </ManD>
+    );
+  }
+  if (d.ly && d.ly.ma !== "thieu_sao") {
+    return (
+      <ManD lui="/tre/cua-hang" tieu="Đổi quà" day={<NutD chu="Xem quà khác" loai="phu" ic="qua" bam={() => router.replace("/tre/cua-hang")} />}>
+        <View style={{ alignItems: "center", gap: 8, paddingTop: 6 }}>
+          <IcO ic={q.loai === "voucher" ? "the_qua" : "qua"} co={96} />
+          <TieuD chu={q.ten} nho giua />
+          <ChuD kieu="den" co={16} mau={D.chu2} giua>{d.ly.chu}</ChuD>
+        </View>
+        {q.moTa ? <ChuD co={15} mau={D.chu2} giua>{q.moTa}</ChuD> : null}
       </ManD>
     );
   }
@@ -98,7 +111,10 @@ export default function DoiQua() {
           <SaoV co={20} />
           <ChuD kieu="den" co={18} mau={D.saoInk}>{`${q.diem} sao`}</ChuD>
         </View>
+        {q.choTraoTu ? <PillD chu="Chờ Ba Mẹ trao" ic="dong_ho_cat" loai="cho" /> : null}
       </View>
+      {/* #1160: quà nhà đang chờ trao vẫn đổi thêm được — nói rõ để Con không lỡ đổi lần nữa khi chỉ muốn xem */}
+      {q.choTraoTu ? <ChuD co={14.5} mau={D.chu2} giua>{`Con đã đổi món này, đang chờ Ba Mẹ trao. Đổi thêm là trừ thêm ${q.diem} sao.`}</ChuD> : null}
       <TheD vang>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12 }}>
           <ChuD kieu="den" co={28} mau={D.saoInk} so>{String(d.sao)}</ChuD>

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import { docBoSo } from "./quy-doi-sao.ts";
 import assert from "node:assert/strict";
-import { cauNo, cauVay, chuAvt, choTuHoSo, ketQuaPin, loaiLoiGhep, maTuQr, tokenTuDuongCai, nhanQua, phuQua, quaGanNhat, saoTuMayChu, soSao, soVN, thuGio, tiVong, traNoKhiDuyet, dongLichSu, traNoTuSo } from "./con-diu.ts";
+import { cauNo, cauVay, chuAvt, choTuHoSo, ketQuaPin, loaiLoiGhep, maTuQr, tokenTuDuongCai, lyDoQuaCon, nhanQua, phuQua, quaGanNhat, saoTuMayChu, soSao, soVN, thuGio, tiVong, traNoKhiDuyet, dongLichSu, traNoTuSo } from "./con-diu.ts";
 
 test("QR ghép máy: link cài có mã 6 số / chỉ token gói / 6 số trần / QR lạ", () => {
   assert.deepEqual(maTuQr("https://aiigrow.aiilab.vn/tai?g=abc_123&ma=482913"), { ma: "482913", goi: "abc_123" });
@@ -108,6 +108,22 @@ test("quà gần nhất + dòng phụ + nhãn điều kiện", () => {
   assert.equal(nhanQua({ loai: "dac_quyen", chiCuoiTuan: true }), "T7, CN");
   assert.equal(nhanQua({ loai: "qua", tonKho: 1 }), "Còn 1 bộ");
   assert.equal(nhanQua({ loai: "qua", tonKho: null }), null);
+  assert.equal(nhanQua({ loai: "qua", tonKho: 0 }), null);   // #1160: hết hàng nói ở dòng lý do
+});
+
+test("#1160 lý do quà mờ: trường máy chủ #1157, suy khi máy chủ cũ", () => {
+  const q = { diem: 300, du: true, conThieu: 0 };
+  // máy chủ #1157
+  assert.deepEqual(lyDoQuaCon({ ...q, doiDuoc: false, lyDo: "chi_cuoi_tuan", lyDoChu: "Chỉ Thứ 7, CN" }), { ma: "chi_cuoi_tuan", chu: "Chỉ Thứ 7, CN" });
+  assert.deepEqual(lyDoQuaCon({ ...q, du: false, conThieu: 1200, doiDuoc: false, lyDo: "thieu_sao", lyDoChu: null }), { ma: "thieu_sao", chu: "Thiếu 1.200 sao" });
+  assert.equal(lyDoQuaCon({ ...q, doiDuoc: true, lyDo: null, chiCuoiTuan: true }, false), null);
+  // máy chủ cũ: suy theo thứ tự hết hàng · hết lượt · cuối tuần · thiếu sao
+  assert.deepEqual(lyDoQuaCon({ ...q, du: false, conThieu: 5, tonKho: 0, toiDaThang: 1, daDoiThang: 1 }), { ma: "het_hang", chu: "Hết hàng" });
+  assert.deepEqual(lyDoQuaCon({ ...q, du: false, conThieu: 5, toi_da_thang: 2, daDoiThang: 2 }), { ma: "du_thang", chu: "Hết lượt tháng này" });
+  assert.deepEqual(lyDoQuaCon({ ...q, du: false, conThieu: 5, chi_cuoi_tuan: true }, false), { ma: "chi_cuoi_tuan", chu: "Chỉ Thứ 7, CN" });
+  assert.deepEqual(lyDoQuaCon({ ...q, du: false, conThieu: 280, chi_cuoi_tuan: true }), { ma: "thieu_sao", chu: "Thiếu 280 sao" });   // chưa biết hôm nay ⇒ bỏ qua cuối tuần
+  assert.equal(lyDoQuaCon({ ...q, chiCuoiTuan: true }, true), null);
+  assert.equal(lyDoQuaCon(q), null);
 });
 
 test("dòng thứ · giờ", () => {

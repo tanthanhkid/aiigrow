@@ -51,6 +51,15 @@ const DS_NV = [nv("t0", "Rửa chén sau bữa ăn", "viec_nha", 10, { toi_da_ng
   nv("t6", "Học 1 bài với AiiRob", "hoc_tap", 20, { bang_chung: "tu_dong", tu_cham: true })];
 const yc = (id, loai, o = {}) => ({ id, child_id: "c1", loai, phut: null, gia_tri: null, ly_do: "Để làm bài tập", trang_thai: "cho", created_at: luc(25), xu_ly_luc: null,
   ly_do_tu_choi: null, het_han: luc(-1400), ...o });
+// #1160: cửa hàng theo máy chủ #1157 (lyDo / lyDoChu / doiDuoc; ?kemHet=1 kèm quà Ba Mẹ mua đã hết). «Đi ăn kem» = quà nhà đang chờ trao, vẫn đổi được.
+const Q1157 = (o) => ({ menh_gia: null, chi_cuoi_tuan: false, toi_da_thang: null, ton_kho: null, du: true, conThieu: 0, choTraoTu: null, bat: true, doiDuoc: true, lyDo: null, lyDoChu: null, ...o });
+const CUA_HANG_1160 = { soDu: 520, sao: 520, cuoiTuan: false, qua: [
+  Q1157({ id: "q1", ten: "Đi ăn kem", loai: "qua", diem: 50, choTraoTu: "2026-12-09T03:00:00.000Z" }),
+  Q1157({ id: "q2", ten: "Đi xem phim", loai: "dac_quyen", diem: 300, chi_cuoi_tuan: true, doiDuoc: false, lyDo: "chi_cuoi_tuan", lyDoChu: "Chỉ Thứ 7, CN" }),
+  Q1157({ id: "q6", ten: "Chọn món bữa tối", loai: "dac_quyen", diem: 50, toi_da_thang: 2, daDoiThang: 2, conLuotThang: 0, doiDuoc: false, lyDo: "du_thang", lyDoChu: "Hết lượt tháng này" }),
+  Q1157({ id: "q5", ten: "Sách mới con chọn", loai: "qua", diem: 150, ton_kho: 0, tonKho: 0, hetHang: true, doiDuoc: false, lyDo: "het_hang", lyDoChu: "Hết hàng" }),
+  Q1157({ id: "q3", ten: "Bộ Lego xếp hình thành phố", loai: "qua", diem: 800, du: false, conThieu: 280, doiDuoc: false, lyDo: "thieu_sao", lyDoChu: "Thiếu 280 sao" }),
+  Q1157({ id: "q7", ten: "Thức thêm 30 phút", loai: "dac_quyen", diem: 100, bat: false })] };
 const coBan = {
   "GET toi": toi(), "GET nha": nha(), "POST chao": { diemChaoMung: 10 }, "POST dang-xuat": { ok: true },
   "POST ho-so": { con: [{ id: "c1", ten: KEN, avatar: "rob", coPin: false }, { id: "c2", ten: BILL, avatar: "rob", coPin: false }] }, "POST chon-con": { phienCon: "tok-con" }, "POST dang-nhap-be": { phienCon: "tok-con" },
@@ -232,6 +241,7 @@ if (process.argv.includes("--giao-dien")) {
     M("con-yeu-cau (trống)", "/tre/yeu-cau", "chưa xin gì cả", { kb: { "GET yeu-cau": { ds: [], lyDoNhanh: [] } } }),
     M("con-gio-may", "/tre/gio-may?lech=61", "Giờ trên máy bị lệch", { kb: teen }),
     M("con-cua-hang", "/tre/cua-hang", "Quà con đổi được"),
+    M("con-cua-hang (quà mờ #1160)", "/tre/cua-hang", "Hết lượt tháng này", { kb: { "GET cua-hang": CUA_HANG_1160 } }),
     M("con-cua-hang (trống)", "/tre/cua-hang", "Chưa có quà nào", { kb: { "GET cua-hang": { soDu: 45, qua: [] }, "GET nha": nha({ quy: quy({ doiSao: { bat: false, toiDaNgay: 30, conDoiDuoc: 30 } }) }) } }),
     M("con-doi-qua", "/tre/doi/q1", "Gửi Ba Mẹ đổi quà"),
     M("con-vi-qua", "/tre/vi-qua", "Đã trao"),
@@ -482,7 +492,7 @@ await kichBan("Ba Mẹ bỏ qua lời xin ⇒ «Ba Mẹ chưa thêm … lúc nà
 await kichBan("Đổi quà bằng sao → Đã gửi Ba Mẹ → quà chờ trao / đã trao (không phiếu AiiCafe)", async () => {
   await di("/tre/cua-hang");
   await doi("Đổi sao lấy giờ chơi hoặc quà");
-  await xet(await doi("Còn thiếu 280 sao"), "món chưa đủ sao nói rõ còn thiếu");
+  await xet(await doi("Thiếu 280 sao"), "món chưa đủ sao có dòng lý do «Thiếu N sao» (#1160)");
   await xet(!(await chu()).includes("AiiCafe"), "không còn phiếu AiiCafe");
   await bam("Đi ăn kem");
   await xet(await doi("Đổi là trừ sao ngay · Ba Mẹ từ chối thì hoàn"), "màn xác nhận đổi");
@@ -492,6 +502,29 @@ await kichBan("Đổi quà bằng sao → Đã gửi Ba Mẹ → quà chờ trao
   await bam("Về Sao & quà");
   await xet(await doi("Chờ Ba Mẹ trao"), "quà chờ trao");
   await xet(await doi("Đã trao"), "quà đã trao");
+});
+
+await kichBan("#1160 quà mờ luôn có lý do · quà Ba Mẹ cất không hiện · quà nhà chờ trao vẫn đổi tiếp", async () => {
+  kb["GET cua-hang"] = CUA_HANG_1160;
+  await di("/tre/cua-hang");
+  await xet(await doi("Quà con đổi được"), "màn Đổi quà");
+  const t = (await chu()) ?? "";
+  for (const c of ["Thiếu 280 sao", "Chỉ Thứ 7, CN", "Hết hàng", "Hết lượt tháng này"]) await xet(t.includes(c), `quà mờ có dòng «${c}»`);
+  await xet(!t.includes("Thức thêm 30 phút"), "quà Ba Mẹ cất không hiện");
+  await xet(t.includes("Chờ Ba Mẹ trao"), "quà nhà đã đổi vẫn còn trên danh sách, kèm «Chờ Ba Mẹ trao»");
+  await bam("Hết lượt tháng này");
+  await sleep(600);
+  await xet(String(await js("location.pathname")) === "/tre/cua-hang", "chạm quà hết lượt không mở màn đổi");
+  for (let i = 1; i <= 3; i++) {                      // quà nhà đổi 3 lần liên tiếp vẫn thấy và đổi được
+    await di("/tre/cua-hang");
+    await xet(await doi("Đi ăn kem"), `lần ${i}: vẫn thấy quà nhà`);
+    await bam("Đi ăn kem");
+    await xet(await doi("Gửi Ba Mẹ đổi quà"), `lần ${i}: mở màn đổi`);
+    await xet(await doi("Con đã đổi món này, đang chờ Ba Mẹ trao"), `lần ${i}: màn đổi nói rõ quà đang chờ trao`);
+    await bam("Gửi Ba Mẹ đổi quà");
+    await xet(await doi("Đã gửi Ba Mẹ"), `lần ${i}: đã gửi Ba Mẹ`);
+  }
+  await xet(nhatKy.filter((x) => x.m === "POST" && x.d === "doi/q1").length === 3, "gọi máy chủ đổi đủ 3 lần");
 });
 
 await kichBan("Được duyệt ⇒ Nhà mở màn ăn mừng một lần, Con gửi lại biểu cảm", async () => {

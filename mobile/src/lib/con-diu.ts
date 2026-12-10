@@ -165,7 +165,29 @@ export function phuQua(q: { diem: number; du: boolean; conThieu: number; choTrao
 export function nhanQua(q: { loai: string; chi_cuoi_tuan?: boolean; chiCuoiTuan?: boolean; tonKho?: number | null }) {
   if (q.loai === "voucher") return "Mã QR";
   if (q.chiCuoiTuan ?? q.chi_cuoi_tuan) return "T7, CN";
-  if (q.tonKho != null && q.tonKho <= 3) return `Còn ${q.tonKho} ${q.tonKho === 1 ? "bộ" : "món"}`;
+  if (q.tonKho != null && q.tonKho > 0 && q.tonKho <= 3) return `Còn ${q.tonKho} ${q.tonKho === 1 ? "bộ" : "món"}`;
+  return null;
+}
+
+/** #1160: lý do quà mờ ở «Đổi quà» của Con (máy chủ #1157 `kid/cua-hang` › `lyDo` + `lyDoChu`). Máy chủ cũ chưa gửi ⇒ suy từ dữ liệu sẵn có theo
+ *  cùng thứ tự ưu tiên: «Hết hàng» · «Hết lượt tháng này» · «Chỉ Thứ 7, CN» (chỉ khi biết hôm nay có phải cuối tuần — gốc `cuoiTuan`) · «Thiếu N sao».
+ *  null = đổi được. `thieu_sao` vẫn chạm được (xin Ba Mẹ cho vay); ba lý do kia Con không tự gỡ được ⇒ không chạm. */
+export type LyDoQuaCon = "het_hang" | "du_thang" | "chi_cuoi_tuan" | "thieu_sao";
+const CHU_LY_DO: Record<Exclude<LyDoQuaCon, "thieu_sao">, string> = { het_hang: "Hết hàng", du_thang: "Hết lượt tháng này", chi_cuoi_tuan: "Chỉ Thứ 7, CN" };
+export function lyDoQuaCon(q: { diem: number; du: boolean; conThieu: number; lyDo?: string | null; lyDoChu?: string | null; doiDuoc?: boolean; hetHang?: boolean;
+  tonKho?: number | null; ton_kho?: number | null; toiDaThang?: number | null; toi_da_thang?: number | null; daDoiThang?: number; chiCuoiTuan?: boolean; chi_cuoi_tuan?: boolean },
+  cuoiTuan?: boolean): { ma: LyDoQuaCon; chu: string } | null {
+  const chuThieu = () => `Thiếu ${soVN(Math.max(1, q.conThieu || 0))} sao`;
+  if (q.lyDo !== undefined || q.doiDuoc !== undefined) {           // máy chủ #1157
+    const ma = q.lyDo as LyDoQuaCon | null | undefined;
+    if (!ma) return null;
+    return { ma, chu: q.lyDoChu || (ma === "thieu_sao" ? chuThieu() : CHU_LY_DO[ma] ?? "Chưa đổi được") };
+  }
+  const ton = q.tonKho ?? q.ton_kho ?? null, toiDa = q.toiDaThang ?? q.toi_da_thang ?? null;
+  if (q.hetHang || (ton !== null && ton <= 0)) return { ma: "het_hang", chu: CHU_LY_DO.het_hang };
+  if (toiDa && (q.daDoiThang ?? 0) >= toiDa) return { ma: "du_thang", chu: CHU_LY_DO.du_thang };
+  if ((q.chiCuoiTuan ?? q.chi_cuoi_tuan) && cuoiTuan === false) return { ma: "chi_cuoi_tuan", chu: CHU_LY_DO.chi_cuoi_tuan };
+  if (!q.du) return { ma: "thieu_sao", chu: chuThieu() };
   return null;
 }
 
