@@ -26,3 +26,8 @@ test("tìm app trong danh sách trả nhóm mặc định", () => {
   assert.equal(timGoiYApp("Học với AiiRob")?.nhom, "khong_tinh_phut");
   assert.equal(timGoiYApp("App lạ"), null);
 });
+test("tên không có chữ Latin không trùng nhau", () => {
+  assert.notEqual(khoaApp("抖音"), khoaApp("微信"));
+  assert.equal(khoaApp(" 抖 音 "), "抖音");
+  assert.equal(goiYAppConLai(["抖音"]).length, 4);
+});

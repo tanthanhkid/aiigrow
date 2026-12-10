@@ -12,7 +12,7 @@ import { napDanhSach, themVaoDs, type Nhom } from "@/lib/app-web";
 import { KhoiAppMay, taiAppCuaCon } from "@/lib/app-may-ui";
 import { laAppHeThong, soThuTuThem } from "@/lib/xep-app-them";
 import { bamChonThem, chuNutThem, datNhomThem, DongNhacThem, KetQuaThem, nhacThem, type ChonThem, type MucThem } from "@/lib/ds-chung";
-import { goiYAppConLai, tatCaGoiYApp, timGoiYApp } from "@/lib/goi-y-app";
+import { goiYAppConLai, khoaApp, tatCaGoiYApp, timGoiYApp } from "@/lib/goi-y-app";
 import { GoiYAppTheoNhom } from "@/lib/goi-y-app-ui";
 import { OTim, icCuaApp, laWeb, luatCuaCon, veHoac, type LuatApp } from "@/lib/ui-bm3";
 import { BaoLoi, baoKhiVe, ChoTai, Man, Nut, useHoanTac, useLam, useTai } from "@/lib/ui";
@@ -22,7 +22,8 @@ type Ung = { k: string; ten: string; muc: string; anh: string | null; phu: strin
 // đoán «không tính giờ» khi lưới gợi ý không có app này: so TỪ trọn vẹn (không so chuỗi con — «book» khớp nhầm Facebook)
 const KHONG_TINH = new Set(["scratch", "zoom", "teams", "meet", "word", "excel", "powerpoint", "onenote", "office", "sách", "sach", "ebook", "kindle", "dictionary", "từ", "điển", "khanacademy", "khan", "aiirob", "học", "hoc", "edu", "classroom", "duolingo", "geogebra"]);
 const khongTinh = (t: string) => t.toLowerCase().split(/[^\p{L}\p{N}]+/u).some((w) => KHONG_TINH.has(w));
-const chuan = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]/g, "");
+// #1155: mọi khoá của màn này (tìm, đã xếp, vừa thêm) dùng khoaApp — tên không có chữ Latin giữ nguyên ký tự như máy chủ khoaTen
+const chuan = khoaApp;
 
 export default function ThemApp() {
   const { con } = useLocalSearchParams<{ con: string }>();
@@ -107,7 +108,7 @@ function ThemAppCon({ con }: { con: string }) {
   }));
   if (!d) return <Man lui={{ chu: "", bam: ve }} tieu="Thêm app"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   // tên không có chữ Latin / số (抖音, emoji) ⇒ giữ nguyên ký tự, chỉ bỏ khoảng trắng (cùng cách máy chủ khoaTen) — không để thành "" rồi không thêm được
-  const q = chuan(tim) || tim.trim().replace(/\s+/g, "");
+  const q = chuan(tim.trim());
   // gõ ≥ 2 ký tự mới hiện kết quả: khớp đúng tên trước, rồi tên bắt đầu bằng chữ gõ, rồi tên chứa chữ gõ (app tương tự); cùng mức ⇒ app bé dùng nhiều / phổ biến trước (#1065)
   const kq = q.length < 2 ? [] : tatCa.filter((u) => chuan(u.ten).includes(q) || chuan(u.muc).includes(q))
     .sort((a, b) => Number(chuan(b.ten) === q) - Number(chuan(a.ten) === q) || Number(chuan(b.ten).startsWith(q)) - Number(chuan(a.ten).startsWith(q)) || soThuTuThem(a, b))
@@ -115,7 +116,7 @@ function ThemAppCon({ con }: { con: string }) {
   // #1155: app ngoài danh sách vẫn thêm được — không khớp đúng tên ⇒ dòng «Đúng tên Ba Mẹ gõ» (gửi theo tên, máy chủ chờ máy báo app thật)
   const goTen = tim.trim().slice(0, 60);
   const trongGoiY = new Set(goiYHien.flatMap((g) => g.ds.map((a) => chuan(a.ten))));
-  if (q.length >= 2 && !kq.some((u) => chuan(u.ten) === q) && !daXep.has(q)) kq.push({ k: chuan(goTen) || goTen.replace(/\s+/g, ""), ten: goTen, muc: goTen, anh: null, phu: "Đúng tên Ba Mẹ gõ", tinhGio: !khongTinh(goTen) });
+  if (q.length >= 2 && !kq.some((u) => chuan(u.ten) === q) && !daXep.has(q)) kq.push({ k: chuan(goTen), ten: goTen, muc: goTen, anh: null, phu: "Đúng tên Ba Mẹ gõ", tinhGio: !khongTinh(goTen) });
   const mt = (u: Ung): MucThem => ({ k: u.k, ten: u.ten, phu: u.phu, anh: u.anh, ic: icCuaApp(`${u.ten} ${u.muc}`), nhom: u.tinhGio ? "tinh_phut" : "khong_tinh_phut" });
   const luu = () => motLan("luu", () => lam(async () => {
     const ds = [...chon.values()].filter(({ m }) => !vuaThem.has(m.k));

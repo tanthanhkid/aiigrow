@@ -47,7 +47,8 @@ export const GOI_Y_APP: NhomGoiYApp[] = [
 ];
 
 /** Khoá so trùng tên app: bỏ dấu, chữ thường, chỉ chữ + số (cùng cách với lib/app-may-ui › chuanTen). */
-export const khoaApp = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]/g, "");
+export const khoaApp = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]/g, "")
+  || t.normalize("NFC").replace(/\s+/g, "");   // tên không có chữ Latin / số (抖音, emoji) ⇒ giữ ký tự, bỏ khoảng trắng — cùng cách máy chủ khoaTen
 
 /** «Không trừ sao» / «Trừ sao» — chữ mặc định ghi ở đầu mỗi nhóm. */
 export const chuMacDinh = (n: Nhom) => (n === "tinh_phut" ? "Trừ sao" : "Không trừ sao");
