@@ -380,7 +380,12 @@ internal static partial class ChupMain
                 int soCon = khoi == null ? 0 : TatCa(khoi).Count();
                 Log($"do-ve-pin-1175 lượt {lan}: VeThe.Ve {DemVe.The} lần · thẻ Clay trong khối {soThe} · control con {soCon} · VeChonTen (gồm vẽ lại đồng bộ) {dungVe:0} ms · tới khi hết thông điệp {sw.Elapsed.TotalMilliseconds:0} ms");
                 // B4: mỗi thẻ Clay chỉ dựng thân MỘT lần cho lượt vẽ đầu (trước #1175: mỗi nút / chấm / chữ con dựng lại cả thân thẻ ⇒ ~25 lần)
-                if (DemVe.The > Math.Max(1, soThe)) { _loi++; Log($"LỖI do-ve-pin-1175 lượt {lan}: thân thẻ dựng {DemVe.The} lần > {Math.Max(1, soThe)} thẻ Clay"); foreach (var v in DemVe.Vet) Log($"    dựng: {v}"); }
+                // Trần 2 lần / thẻ: chạy sau các ca khác ở 150 %, WinForms Control.WndProc gọi Invalidate(true) cả cửa sổ (form + khung giữa) giữa lượt vẽ
+                // đầu (vết run 48539222782) ⇒ NenCache.ChaVeLai bỏ nền thẻ, dựng lại một lần; chạy riêng (chi=do-ve-) thì 1 lần / thẻ. Vẫn bắt hồi quy
+                // kiểu cũ (mỗi nút / chấm / chữ dựng lại thân thẻ ⇒ ~25).
+                int tran = 2 * Math.Max(1, soThe);
+                if (DemVe.The > tran) { _loi++; Log($"LỖI do-ve-pin-1175 lượt {lan}: thân thẻ dựng {DemVe.The} lần > {tran} (2 × {Math.Max(1, soThe)} thẻ Clay)"); }
+                if (DemVe.The > Math.Max(1, soThe)) foreach (var v in DemVe.Vet) Log($"    dựng: {v}");
                 // về lưới tên để lượt sau dựng thẻ PIN từ đầu
                 ManChonTenView.VeDau(st);
                 Goi(f, "VeChonTen");
