@@ -5,7 +5,7 @@
 //  · Điện thoại: «Xác nhận mã» ⇒ `POST ba-me-xac-thuc {ma}` (chưa đổi gì, trả vé 10 phút) ⇒ hai lựa chọn:
 //    1. «Mở máy cho Ba Mẹ» — «Đến khi kết thúc» hoặc «Đặt thời lượng» (số phút) ⇒ `POST ba-me-mo {ve, phut|null}`: tạm dừng phiên Con, phiên Ba Mẹ
 //       không trừ giờ Con; «Kết thúc phiên» (`khoa-lai`) hoặc hết giờ ⇒ «Ai đang dùng máy?», máy vẫn ghép.
-//    2. «Đăng xuất và gỡ máy» ⇒ hộp «Gỡ máy này khỏi AiiGrow?» · Hủy (giữ nguyên) · Gỡ máy ⇒ `POST ba-me-go-may {ve}` ⇒ máy rời gia đình, về màn ghép
+//    2. «Đăng xuất và gỡ máy» ⇒ hộp «Gỡ máy này khỏi AiiGrow?» · Hủy (giữ nguyên) · Gỡ máy ⇒ `POST ba-me-go-may {ve}` ⇒ máy rời gia đình, về màn đăng nhập Ba Mẹ (#1140)
 //       (bỏ token máy ⇒ module khiên datMay(null) gỡ khiên + dừng giám sát Screen Time).
 // #1096 iPhone (bản có khiên) MẤT MẠNG: máy tự kiểm mã bằng bí mật offline (mọi biến thể, không theo số phút trong mã) ⇒ hai lựa chọn chạy tại máy
 // (phiên Ba Mẹ / gỡ khiên + bỏ token); có mạng lại báo máy chủ (khien-app › guiBaoBaMe: ba-me-mo-offline / khoa-lai / ba-me-go-may {offline}).
@@ -21,6 +21,7 @@ import { BanPhim, ChonD, ChuD, DongD, IcO, LoiD, ManD, NutD, O6, PillD, TamTruot
 import { PHUT_BA_ME_TOI_DA, loiMaOffline, phutBaMe } from "@/lib/ma-ba-me";
 import { Khien, choBaoTruocKetThuc, coKhien, guiBaoBaMe, ketThucPhienBaMe, nhipKhien, themBaoBaMe } from "@/lib/khien-app";
 import { CAU_KHONG_HO_TRO } from "@/lib/khien-tre";
+import { TRE_DONG_TAM_MS } from "@/lib/doi-be";
 import type { NhanChon } from "../../../modules/aiigrow-khien";
 
 const APP_MO: [TenIcon, string][] = [
@@ -116,15 +117,21 @@ export default function BaMe() {
     setVoHan(!!r.denKhiKetThuc);
     setDen(Number.isFinite(d) ? d : Date.now() + (soPhut ?? 60) * 60_000);
   }, "Chưa mở được — thử lại nhé.");
+  // máy chủ đã gỡ mà bước sau (bỏ token) lỗi ⇒ bấm lại không gửi lại ba-me-go-may (vé cũ ⇒ 401, token bị bỏ mà khiên còn)
+  const daGo = useRef(false);
   const goMay = () => gui(async () => {
-    if (ve === VE_OFF) {
+    if (daGo.current) { /* đã gỡ trên máy chủ, chỉ làm nốt phần trên máy */ }
+    else if (ve === VE_OFF) {
       // #1096 mất mạng: nhớ token để có mạng lại báo máy chủ gỡ ghép; bỏ token ⇒ khiên gỡ ngay (datMay(null))
       const tk = may.lay();
       if (tk && maOff) await themBaoBaMe({ loai: "go", token: tk, ma: maOff.ma, luc: maOff.luc });
     } else await may.goi("ba-me-go-may", { ve });
-    setHoiGo(false); setVe(null);
-    await may.dat(null);                // máy đã rời gia đình ⇒ bỏ token máy; màn chọn tên tự chuyển sang màn ghép
-    await ra({ daRoiMay: true });
+    daGo.current = true;
+    setHoiGo(false);                    // đóng bảng xác nhận; giữ màn này (nút còn «đang chạy») tới khi chuyển màn
+    await may.dat(null);                // máy đã rời gia đình ⇒ bỏ token máy (khiên gỡ ngay)
+    // #1140: chuyển màn ngay khi bảng đang đóng ⇒ iOS bỏ lệnh điều hướng, màn đứng yên tới khi tắt app ⇒ đợi bảng đóng hẳn (như ChipTen #824)
+    await new Promise((x) => setTimeout(x, TRE_DONG_TAM_MS));
+    await ra({ daRoiMay: true, den: "/dang-nhap" });   // máy không còn của con ⇒ về đăng nhập Ba Mẹ, không về màn ghép
     void guiBaoBaMe();
   }, "Chưa gỡ được máy — thử lại nhé.");
 
