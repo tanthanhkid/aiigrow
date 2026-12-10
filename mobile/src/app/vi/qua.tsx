@@ -78,7 +78,7 @@ function QuaCon({ c, coCon, dsCon, baMe, quyVoucher, doiCon, tabDau }: { c: Con 
   // #1163: quà nhà Ba Mẹ đang cất — vẫn liệt kê (mờ, lý do) để Ba Mẹ thấy và bật lại ở «Sửa quà»
   const nhaCat = q.d.qua.filter((x) => !x.bat && x.loai !== "voucher" && !(x.mau && maMua.includes(x.mau)));
   const dongNha = (x: QuaS3, i: number, to: boolean) => {
-    const mo = lyDoMo({ bat: x.bat, ton_kho: x.tonKho, loai: x.loai, lyDo: x.lyDo, lyDoChu: x.lyDoChu });
+    const mo = lyDoMo({ bat: x.bat, ton_kho: x.tonKho, lyDo: x.lyDo, lyDoChu: x.lyDoChu });
     const dong = <Dong key={x.id} dau={i === 0} tieu={tenVoucher(x.ten)} trai={to ? <Icon3D ten={icQua(x) as TenIcon} co={30} /> : <IconNet ten={icQua(x) as TenIcon} co={26} />}
       phai={mo ? <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Nhan loai="xam" chu={mo} /><GiaSao n={x.sao} /></View> : <GiaSao n={x.sao} />}
       docThem={mo ? `${chuSao(x.sao)}, ${mo}` : chuSao(x.sao)}

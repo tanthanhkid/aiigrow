@@ -119,8 +119,8 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
           const ung = Math.max(0, q.diem - sao);
           // #1163: quà mờ có lý do (như phía Con) — Ba Mẹ cất / hết hàng: không «Phát quà», nhãn lý do bên phải
           const mo = lyDoMo(q);
-          // quà Ba Mẹ mua (có đếm, vd Lego) giữ «có N»; quà nhà không có số lượng
-          const conLai = q.loai !== "voucher" && q.ton_kho != null && q.ton_kho > 0 ? ` · có ${soVN(q.ton_kho)}` : "";
+          // quà Ba Mẹ mua (có đếm, vd Lego, voucher) giữ «có N»; quà nhà không có số lượng
+          const conLai = q.ton_kho != null && q.ton_kho > 0 ? ` · có ${soVN(q.ton_kho)}` : "";
           const phuQua = cho ? "Con đã đổi · chờ trao" : mo ? `${soVN(q.diem)} sao${conLai}` : ung > 0 ? `${soVN(q.diem)} sao · Ba Mẹ cho vay ${soVN(ung)}` : `${soVN(q.diem)} sao${conLai}`;
           const hang = (
             // #1061: lối sửa / xoá quà ngay ở dòng quà (trước chỉ vào được từ «+ Quà») — ô hình có viên bút «Sửa», không lấy thêm bề ngang của tên quà;
@@ -184,10 +184,10 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
 }
 
 /** #1163: chữ lý do quà mờ phía Ba Mẹ — máy chủ #1157 gửi `lyDo`/`lyDoChu`; máy chủ cũ: quà tắt ⇒ «Ba Mẹ cất», quà đếm hết ⇒ «Hết hàng». null = phát được. */
-export function lyDoMo(q: { bat: boolean; ton_kho: number | null; loai: string; lyDo?: string | null; lyDoChu?: string | null }): string | null {
+export function lyDoMo(q: { bat: boolean; ton_kho: number | null; lyDo?: string | null; lyDoChu?: string | null }): string | null {
   if (q.lyDo) return q.lyDoChu || (q.lyDo === "ba_me_cat" ? "Ba Mẹ cất" : q.lyDo === "het_hang" ? "Hết hàng" : null);
   if (!q.bat) return "Ba Mẹ cất";
-  if (q.loai !== "voucher" && q.ton_kho != null && q.ton_kho <= 0) return "Hết hàng";
+  if (q.ton_kho != null && q.ton_kho <= 0) return "Hết hàng";   // như máy chủ (qua-bang-gia › quaRa): mọi quà có đếm, kể cả voucher
   return null;
 }
 

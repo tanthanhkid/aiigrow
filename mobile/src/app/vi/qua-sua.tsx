@@ -1,4 +1,4 @@
-// them-79kgpij8@v4 «Sửa quà» / «Tự đặt quà riêng» (bàn 17/11; thiết kế chốt 06/11, L14) + bảng «Xoá quà X?» (them-t49meex8@v2): tên, hình (4–8 ô), giá −/+ 10 sao
+// them-79kgpij8@v4 «Sửa quà» / «Tự đặt quà nhà» (bàn 17/11; thiết kế chốt 06/11, L14) + bảng «Xoá quà X?» (them-t49meex8@v2): tên, hình (4–8 ô), giá −/+ 10 sao
 // («Bảo Anh làm đủ việc được khoảng 60 sao/ngày → 2 ngày đổi được»), điều kiện bật/tắt (chỉ đổi cuối tuần · tối đa mỗi tháng N lần · số lượng có sẵn ·
 // Ba Mẹ xác nhận khi trao), «Áp cho» từng Con, «Lưu quà X», «Xoá quà này». Tạo = POST qua {loai: qua, …}; sửa = POST qua/:id; xoá = POST qua/:id/xoa
 // (phiếu đang giữ sao ⇒ hoàn sao cho con). docs/API.md «S3».
