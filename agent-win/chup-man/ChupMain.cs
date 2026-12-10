@@ -18,7 +18,7 @@ namespace AiiGrow.ChupMan;
 /// Bộ cài: chỉ gọi các bước dựng giao diện; bước «Cài» trỏ tới một máy chủ giả trên 127.0.0.1 trả lỗi «mã hết hạn» ⇒ dừng TRƯỚC mọi thay đổi trên máy.
 /// Dùng:  AiiGrow.ChupMan.exe --chup-man &lt;thư mục&gt; [--ti-le 1.5] [--rong 1920 --cao 1080]
 /// </summary>
-internal static class ChupMain
+internal static partial class ChupMain
 {
     private const BindingFlags Moi = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
     private static string _ra = ".";
@@ -83,6 +83,8 @@ internal static class ChupMain
 
     private static async Task ChayHet()
     {
+        // #1175: bộ kiểm cuộn / nền cắt / đo vẽ PIN — chạy TRƯỚC để log và ảnh hỏng không bị ảnh khác làm nhiễu
+        await Kiem1175();
         await Mot("app-hom-nay", () => ManApp("app-hom-nay", MucApp.HomNay, TrangThai(), true));
         await Mot("app-hom-nay-mat-mang", () => ManApp("app-hom-nay-mat-mang", MucApp.HomNay,
             TrangThai(s => { s.Offline = true; s.OfflineSince = DateTimeOffset.Now.AddMinutes(-25); s.BaiChoMang = 1; }), true));

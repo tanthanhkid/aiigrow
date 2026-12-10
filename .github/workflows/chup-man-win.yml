@@ -7,6 +7,11 @@ name: chup-man-win
 # Ảnh: artifact «man-win» →  gh run download <run-id> -R tanthanhkid/aiigrow -n man-win -D <thư mục>
 on:
   workflow_dispatch:
+    inputs:
+      chi:
+        description: 'Chỉ chụp/kiểm các màn có tên bắt đầu bằng (cách nhau dấu phẩy, vd kiem-,do-ve-) — để trống = tất cả'
+        required: false
+        default: ''
   # đổi riêng công cụ chụp / bộ kiểm (agent-win.yml bỏ qua agent-win/chup-man/**) ⇒ vẫn chạy kiểm
   pull_request:
     paths:
@@ -55,10 +60,12 @@ jobs:
         run: |
           $ra = Join-Path $env:GITHUB_WORKSPACE 'man-win'
           $loi = 0
+          $chi = @()
+          if ('${{ github.event.inputs.chi }}' -ne '') { $chi = @('--chi', '${{ github.event.inputs.chi }}') }
           foreach ($tl in @(@{ ten = '100'; k = '1' }, @{ ten = '150'; k = '1.5' })) {
             $dir = Join-Path $ra $tl.ten
             $p = Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE 'chup-bin\AiiGrow.ChupMan.exe') `
-                 -ArgumentList @('--chup-man', "`"$dir`"", '--ti-le', $tl.k) -Wait -PassThru
+                 -ArgumentList (@('--chup-man', "`"$dir`"", '--ti-le', $tl.k) + $chi) -Wait -PassThru
             Write-Host "== $($tl.ten)% — mã thoát $($p.ExitCode)"
             if (Test-Path "$dir\chup.log") { Get-Content "$dir\chup.log" -Encoding utf8 }
             if ($p.ExitCode -ne 0) { $loi++ }
