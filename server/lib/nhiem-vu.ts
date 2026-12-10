@@ -457,11 +457,47 @@ export async function choDuyet(fam: string) {
      where t.family_id = $1 and s.trang_thai = 'cho_duyet' order by s.nop_luc`, [fam]);
 }
 
-/** Ảnh bằng chứng — chỉ gia đình của Con xem được (Admin không xem, FR-09.03). */
+/** Ảnh bằng chứng — chỉ gia đình của Con xem được (Admin không xem, FR-09.03). Tệp đã xoá (#1164, du_lieu rỗng) không trả. */
 export async function anhBangChung(fam: string, subId: string) {
   return q<{ id: string; mime: string; du_lieu: Buffer; chup_luc: Date }>(
     `select e.id, e.mime, e.du_lieu, e.chup_luc from evidence e join children c on c.id = e.child_id
-     where e.submission_id = $1 and c.family_id = $2 order by e.chup_luc`, [subId, fam]);
+     where e.submission_id = $1 and c.family_id = $2 and octet_length(e.du_lieu) > 0 order by e.chup_luc`, [subId, fam]);
+}
+
+/** #1164: số ngày giữ ảnh / ghi âm bằng chứng kể từ lúc duyệt; quá hạn thì cron qua-han xoá (trang chính sách riêng tư ghi cùng số này). */
+export const HAN_GIU_ANH_NGAY = 60;
+
+/** #1164: Ba Mẹ «Xoá ảnh» ở màn bằng chứng — chỉ lượt ĐÃ DUYỆT của Con trong nhà. Xoá nội dung mọi tệp (ảnh + ghi âm), giữ mã băm để vẫn
+ *  nhận ra ảnh nộp trùng; lượt giữ tên việc, sao, giờ nộp/duyệt và ghi `anh_xoa_luc`. Gọi lặp vô hại. */
+export async function xoaAnhLuot(fam: string, subId: string, nguoi: string, now = new Date()) {
+  return tx(async (t) => {
+    const s = (await t<{ id: string; child_id: string; trang_thai: string; ten: string; anh_xoa_luc: Date | null }>(
+      `select s.id, s.child_id, s.trang_thai, t.ten, s.anh_xoa_luc from submissions s join tasks t on t.id = s.task_id
+       where s.id = $1 and t.family_id = $2 for update of s`, [subId, fam]))[0];
+    if (!s) throw new LoiNghiepVu("khong_thay", "Không thấy nhiệm vụ này", 404);
+    if (s.trang_thai !== "duoc_duyet") throw new LoiNghiepVu("chua_duyet", "Chỉ xoá được ảnh của việc đã duyệt", 409);
+    if (s.anh_xoa_luc) return { anhXoaLuc: new Date(s.anh_xoa_luc), soTep: 0 };
+    const xoa = await t(`update evidence set du_lieu = ''::bytea where submission_id = $1 and octet_length(du_lieu) > 0 returning id`, [s.id]);
+    await t(`update submissions set anh_xoa_luc = $2 where id = $1`, [s.id, now]);
+    await ghiSuKien(fam, "xoa_anh_bang_chung", { ten: s.ten, sub: s.id, so_tep: xoa.length }, { con: s.child_id, nguoi }, t);
+    return { anhXoaLuc: now, soTep: xoa.length };
+  });
+}
+
+/** #1164: cron qua-han — xoá ảnh / ghi âm của lượt đã xử lý (duyệt, từ chối, hết hạn…) quá HAN_GIU_ANH_NGAY ngày kể từ `duyet_luc`.
+ *  Lượt chờ duyệt / đang làm không đụng tới. Mỗi lượt quét tối đa 500 lượt nộp (lượt sau làm tiếp). → số lượt đã xoá ảnh. */
+export async function xoaAnhQuaHan(now = new Date()) {
+  const moc = new Date(now.getTime() - HAN_GIU_ANH_NGAY * 86400_000);
+  return tx(async (t) => {
+    const ds = await t<{ id: string }>(
+      `update submissions set anh_xoa_luc = $2 where id in (
+         select s.id from submissions s where s.anh_xoa_luc is null and s.duyet_luc < $1 and s.trang_thai not in ('cho_duyet', 'dang_lam')
+           and exists (select 1 from evidence e where e.submission_id = s.id and octet_length(e.du_lieu) > 0)
+         order by s.duyet_luc limit 500)
+       returning id`, [moc, now]);
+    if (ds.length) await t(`update evidence set du_lieu = ''::bytea where submission_id = any($1::text[]) and octet_length(du_lieu) > 0`, [ds.map((x) => x.id)]);
+    return ds.length;
+  });
 }
 
 /** Chờ quá 24 giờ ⇒ nhắc (một lần); quá `nv_het_han_gio` ⇒ hết hạn, hoặc tự duyệt nếu Ba Mẹ bật (BRD 4.3, mục 10). */
@@ -498,6 +534,7 @@ export async function quetQuaHan(now = new Date()) {
       where t.id = s.task_id and s.trang_thai = 'dang_lam' and s.bat_dau_luc < $2 and (not t.bat or t.han <= $1)
       returning s.id`, [now, new Date(now.getTime() - 24 * 3600_000)]);
   const hetXin = await hetHanLoiXin(now);   // #561: lời xin quá hạn — trước đây đánh dấu ngay trong GET gia-dinh
+  const anhXoa = await xoaAnhQuaHan(now);   // #1164: ảnh bằng chứng quá hạn giữ
   // nv_nhac_gio nhỏ nhất là 1 giờ (cau-hinh.ts) ⇒ chỉ gia đình có lượt chờ quá 1 giờ mới cần xét
   const ds = await q<{ family_id: string }>(
     `select distinct t.family_id from submissions s join tasks t on t.id = s.task_id where s.trang_thai = 'cho_duyet' and s.nop_luc < $1`,
@@ -506,7 +543,7 @@ export async function quetQuaHan(now = new Date()) {
   for (const f of ds) {
     try { await xuLyQuaHan(f.family_id, now); } catch (e) { loi++; console.error("[qua-han]", f.family_id, e); }
   }
-  return { giaDinh: ds.length, loi, dong: dong.length, loiXinHetHan: hetXin };
+  return { giaDinh: ds.length, loi, dong: dong.length, loiXinHetHan: hetXin, anhXoa };
 }
 
 /** AiiRob báo bài đạt (FR-03.04): tạo lượt đã duyệt + cộng điểm, MỘT lần mỗi bài (`ref`), chỉ khi đạt ngưỡng. → null nếu không cộng. */
@@ -537,9 +574,9 @@ export async function ketQuaAiiRob(con: string, b: { maBai: string; tenBai: stri
 export async function chiTietLuot(fam: string, subId: string) {
   const s = await one<{ id: string; child_id: string; ten_con: string; ten: string; nhom: string; diem_md: number; diem: number | null; trang_thai: string;
     bat_dau_luc: Date; nop_luc: Date | null; ghi_chu: string | null; nghi_trung: boolean; ly_do: string | null; loi_khen: string | null;
-    toi_da_ngay: number | null; task_id: string; tz: string }>(
+    toi_da_ngay: number | null; task_id: string; tz: string; anh_xoa_luc: Date | null }>(
     `select s.id, s.child_id, c.ten as ten_con, t.ten, t.nhom, coalesce(s.diem_nop, t.diem) as diem_md, s.diem, s.trang_thai, s.bat_dau_luc, s.nop_luc, s.ghi_chu,
-            s.nghi_trung, s.ly_do, s.loi_khen, t.toi_da_ngay, t.id as task_id, f.tz
+            s.nghi_trung, s.ly_do, s.loi_khen, t.toi_da_ngay, t.id as task_id, f.tz, s.anh_xoa_luc
      from submissions s join tasks t on t.id = s.task_id join children c on c.id = s.child_id join families f on f.id = t.family_id
      where s.id = $1 and t.family_id = $2`, [subId, fam]);
   if (!s) throw new LoiNghiepVu("khong_thay", "Không thấy nhiệm vụ này", 404);

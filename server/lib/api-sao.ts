@@ -63,6 +63,7 @@ export async function xuLyMSao(bm: { id: string; family_id: string; vai: string 
   }
   if (p[0] === "luot" && p[1]) {
     if (p[2] === "lam-lai" && post) return json(await nv.nhoLamLai(fam, p[1], bm.id, { lyDo: b.lyDo, loiNhan: b.loiNhan }));
+    if (p[2] === "xoa-anh" && post) { chiBaMe(bm, "xoá ảnh bằng chứng"); return json({ ok: true, ...(await nv.xoaAnhLuot(fam, p[1], bm.id)) }); }   // #1164
     if (p[2] === "bang-chung" && get)
       return json({ ds: (await nv.anhBangChung(fam, p[1])).map((a) => ({ id: a.id, mime: a.mime, loai: a.mime.startsWith("audio/") ? "ghi_am" : "anh",
         base64: Buffer.from(a.du_lieu).toString("base64"), chupLuc: a.chup_luc })) });

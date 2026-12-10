@@ -1,11 +1,12 @@
 // Chính sách quyền riêng tư công khai (Apple TestFlight External / App Store đòi URL). Trang tĩnh, không phụ thuộc SPA. Giao diện Clay gương (docs/THIET-KE-CLAY.md).
 // Nội dung đối chiếu mã nguồn 24/10/2026: schema (families/parents/children/devices/usage/web_nhat_ky/evidence/may_log), lib/log-may.ts (giữ 7 ngày), lib/web.ts (giữ 90 ngày), lib/xoa-tai-khoan.ts (audit gia đình đã xoá giữ 90 ngày, cron /api/cron/don-kiem-toan).
+// 10/12/2026 (#1164): ảnh / ghi âm bằng chứng giữ 60 ngày sau khi duyệt (lib/nhiem-vu.ts › HAN_GIU_ANH_NGAY, cron /api/cron/qua-han), Ba Mẹ xoá sớm được.
 import { I3d } from "../_clay/Icon";
 
 export const metadata = { title: "Chính sách quyền riêng tư — AiiGrow", description: "Chính sách quyền riêng tư của AiiGrow / Privacy Policy of AiiGrow" };
 
 const EMAIL = "info@aiilab.vn";
-const NGAY_VI = "24/10/2026", NGAY_EN = "October 24, 2026"; // sửa nội dung thì đổi cả hai ngày
+const NGAY_VI = "10/12/2026", NGAY_EN = "December 10, 2026"; // sửa nội dung thì đổi cả hai ngày
 
 export default function ChinhSachRiengTu() {
   return (
@@ -47,6 +48,7 @@ export default function ChinhSachRiengTu() {
       <ul>
         <li>Dữ liệu lưu trên máy chủ do AiiLab quản lý, truyền qua kết nối mã hoá HTTPS. Chúng tôi chỉ dùng nhà cung cấp hạ tầng và theo dõi lỗi để vận hành dịch vụ, không chia sẻ cho bên thứ ba vì mục đích khác.</li>
         <li>Nhật ký kỹ thuật của máy Con: giữ tối đa 7 ngày. Lịch sử tên miền đã vào: giữ tối đa 90 ngày (được dọn mỗi khi máy kết nối).</li>
+        <li><b>Ảnh và ghi âm bằng chứng nhiệm vụ:</b> giữ tối đa 60 ngày kể từ lúc Ba Mẹ duyệt (hoặc từ chối) rồi tự xoá hẳn. Ba Mẹ có thể xoá sớm bằng nút <b>Xoá ảnh</b> ở màn bằng chứng của việc đã duyệt. Sau khi xoá, lịch sử chỉ còn tên việc, số sao, giờ nộp và giờ duyệt (kèm một mã đối chiếu để nhận ra ảnh nộp trùng, không dựng lại được ảnh).</li>
         <li>Các dữ liệu còn lại được giữ trong thời gian gia đình còn dùng AiiGrow; Ba Mẹ có thể yêu cầu xoá dữ liệu của Con hoặc của một máy qua mục 5.</li>
         <li>Sau khi gia đình xoá tài khoản: nhật ký giao dịch (nạp quỹ phiếu quà, quét phiếu quà tại quầy AiiCafe) và mã phiếu quà được giữ tối đa 90 ngày để xử lý khiếu nại, sau đó xoá hẳn.</li>
       </ul>
@@ -94,7 +96,7 @@ export default function ChinhSachRiengTu() {
         <h2>How we use it</h2>
         <p>Only to run AiiGrow: show parents their child&apos;s device usage, apply the rules they set, manage tasks and rewards, send notifications, and provide support. <b>We do not sell data, show ads, share data for advertising, or use your data to train AI models.</b></p>
         <h2>Storage and retention</h2>
-        <p>Data is stored on servers managed by AiiLab and transmitted over HTTPS. Technical device logs are kept up to 7 days and visited-domain history up to 90 days (cleaned up whenever the device connects); other data is kept while the family uses AiiGrow. After a family deletes its account, transaction logs (gift-voucher fund top-ups, voucher scans at the AiiCafe counter) and voucher codes are kept for up to 90 days to handle disputes, then permanently deleted. Parents can ask us to delete a child's or a device's data as described below. We use infrastructure and error-monitoring providers only to run the service and do not share data with third parties for other purposes.</p>
+        <p>Data is stored on servers managed by AiiLab and transmitted over HTTPS. Technical device logs are kept up to 7 days and visited-domain history up to 90 days (cleaned up whenever the device connects). Task proof photos and voice recordings are kept up to 60 days after a parent reviews the task, then permanently deleted; parents can delete them earlier with <b>Delete photos</b> on the proof screen of an approved task, after which only the task name, stars and submit/review times remain (plus a fingerprint used to spot repeated photos, from which the photo cannot be rebuilt); other data is kept while the family uses AiiGrow. After a family deletes its account, transaction logs (gift-voucher fund top-ups, voucher scans at the AiiCafe counter) and voucher codes are kept for up to 90 days to handle disputes, then permanently deleted. Parents can ask us to delete a child's or a device's data as described below. We use infrastructure and error-monitoring providers only to run the service and do not share data with third parties for other purposes.</p>
         <h2>Your rights</h2>
         <p>Parents can view and edit child profiles, rules and tasks in the app, and remove a device in the app (where supported, the AiiGrow software is uninstalled and the device leaves the list). To delete your account in the app, go to <b>Gia đình (Family) → Xoá tài khoản (Delete account)</b> and re-enter your password: if you are the family owner and the last adult, all family data (child profiles, tasks, photo evidence, points, rules) is deleted, except transaction logs and voucher codes, which are kept for up to 90 days to handle disputes and then permanently deleted — remove paired devices first so AiiGrow leaves your child&apos;s devices; other parents delete only their own account (your phone/email, password, support messages and praise notes are deleted; the family keeps only your display name in its approval history). Deletion is immediate and cannot be undone. If you cannot sign in, email <a href={`mailto:${EMAIL}`}>{EMAIL}</a> from the registered phone/email; we process requests within 30 days.</p>
         <h2>Children</h2>

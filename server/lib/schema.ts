@@ -845,6 +845,9 @@ export const SCHEMA_SAO = [
   `update grants set den = now(), cua_so_den = case when cua_so_den > now() then now() else cua_so_den end where nguon = 'ngoai_le' and den > now()`,
   // #433 B9: số sao của việc LÚC CON NỘP — duyệt cộng đúng số này dù Ba Mẹ sửa điểm việc sau đó (null = lượt cũ ⇒ dùng tasks.diem)
   `alter table submissions add column if not exists diem_nop int`,
+  // #1164: lúc ảnh / ghi âm bằng chứng bị xoá (Ba Mẹ bấm «Xoá ảnh» hoặc cron qua-han dọn sau HAN_GIU_ANH_NGAY ngày kể từ lúc duyệt). Dòng evidence
+  // giữ lại với du_lieu rỗng (còn mã băm để nhận ra ảnh nộp trùng, không dựng lại được ảnh); lượt vẫn giữ tên việc, sao, giờ nộp/duyệt.
+  `alter table submissions add column if not exists anh_xoa_luc timestamptz`,
 ];
 
 // ---- App & web: «Mở hết» / «Theo danh sách» (#262 / #258, 15/11/2026 — lib/chan-co-ban.ts, che-do-chan.ts). Chạy lại được (mọi câu tự kiểm điều kiện).
