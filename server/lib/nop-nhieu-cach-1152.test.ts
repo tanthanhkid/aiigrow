@@ -64,6 +64,10 @@ test("Con nộp: cách đã tick được nhận, cách chưa tick / kèm tệp 
   assert.deepEqual([r.status, r.body.error], [409, "cach_khong_duoc"], "Viết chưa được tick");
   r = await k(tokCon, `luot/${luot}/nop`, { cach: "anh" });
   assert.equal(r.body.error, "thieu_anh", "chọn Ảnh thì phải có ảnh");
+  r = await k(tokCon, `luot/${luot}/nop`, {});
+  assert.equal(r.body.error, "thieu_anh", "khay / app cũ nộp trống: thêm «Ghi âm» không bỏ được yêu cầu ảnh");
+  r = await k(tokCon, `luot/${luot}/nop`, { cach: "ghi_am", ghiChu: "Con không ghi âm được" });
+  assert.equal(r.body.error, "thieu_ghi_am", "việc nhiều cách: chọn Ghi âm phải có bản ghi thật (không gửi ghiAmDuoc vẫn bắt)");
   r = await k(tokCon, `luot/${luot}/nop`, { cach: "ghi_am", ghiAm: ghiAm("1"), ghiAmDuoc: true });
   assert.equal(r.body.trang_thai, "cho_duyet", "nộp bằng ghi âm");
   luot = await batDau(tokCon, a);
@@ -102,6 +106,13 @@ test("Việc tạo trước đây (chỉ cột bang_chung) chạy như cũ; vi�
   assert.equal((await one<{ trang_thai: string }>(`select trang_thai from submissions where id = $1`, [luot]))!.trang_thai, "duoc_duyet");
   const luot2 = await batDau(tokCon, video);
   assert.equal((await k(tokCon, `luot/${luot2}/nop`, { anh: [anhGia("day-2")] })).body.trang_thai, "cho_duyet", "khay gửi ảnh không kèm cách");
+
+  // migration: việc loại video ⇒ anh (khay Mac đọc thẳng cột bang_chung); chạy lại không đổi gì
+  const { SCHEMA_APP_WEB } = await import("./schema.ts");
+  const doi = SCHEMA_APP_WEB.find((x) => x.includes("bang_chung = 'video'"))!;
+  for (let lan = 0; lan < 2; lan++) await q(doi);
+  assert.deepEqual(await cot(video), { bang_chung: "anh", bang_chung_ds: null });
+  assert.deepEqual(await cot(viet), { bang_chung: "van_ban", bang_chung_ds: null }, "việc loại khác giữ nguyên");
 });
 
 test("Sửa việc: gửi mảng thay mảng; app cũ gửi một bang_chung thay cả mảng; «Áp cho» / chép thiết lập mang theo mảng", async () => {

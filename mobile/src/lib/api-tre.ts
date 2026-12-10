@@ -261,6 +261,17 @@ const phienHienTai = () => { const token = kid.token(); return { token, con: con
 
 /** Gửi bằng đúng token của bé đã nộp: còn là phiên đang dùng ⇒ client kid; không thì gọi thẳng (401 của token cũ không đăng xuất bé đang dùng). */
 const guiBai: GuiBai = async (luot, bai, token) => {
+  // #1152: Ba Mẹ đổi các cách nộp trong lúc bài nằm hàng chờ ⇒ 409 cach_khong_duoc; gửi lại KHÔNG kèm cách (máy chủ nhận khi bằng chứng đủ cho một
+  //   cách còn được) thay vì để hàng chờ bỏ bài của bé.
+  if (bai.cach) {
+    try { return await guiBai1(luot, bai, token); } catch (e) {
+      if (!(e instanceof LoiApi) || e.ma !== "cach_khong_duoc") throw e;
+      return guiBai1(luot, { ...bai, cach: undefined }, token);
+    }
+  }
+  return guiBai1(luot, bai, token);
+};
+const guiBai1: GuiBai = async (luot, bai, token) => {
   const body = { anh: bai.anh, ghiChu: bai.ghiChu, ...(bai.ghiAm ? { ghiAm: bai.ghiAm } : {}), ...(bai.cach ? { cach: bai.cach } : {}) };
   if (!token || token === kid.token()) return kid.goi(`luot/${luot}/nop`, body);
   let r: Response;

@@ -358,13 +358,14 @@ export async function nop(con: string, subId: string, b: { anh?: AnhNop[]; ghiCh
     // «Làm lại» (05/11): Ba Mẹ nhờ làm lại ⇒ phải nộp bằng chứng MỚI như lần đầu
     const lanDau = s.trang_thai === "dang_lam" || s.trang_thai === "lam_lai";
     // #1152: kiểm theo cách nộp (một việc có thể nhiều cách). Mỗi cách: [đủ bằng chứng chưa, lỗi khi thiếu]
+    const duoc = dsBc(nv);
     const LOI_THIEU: Record<string, [boolean, () => LoiNghiepVu]> = {
       anh: [coAnh || !lanDau, () => new LoiNghiepVu("thieu_anh", "Chụp ảnh bằng chứng rồi nộp nhé")],
-      // khay Windows/Mac chưa ghi âm được ⇒ chỉ app Con mới (gửi batBuocGhiAm) bắt buộc; khay nộp không kèm ghi âm vẫn được, Ba Mẹ duyệt
-      ghi_am: [coGhiAm || !lanDau || !b.batBuocGhiAm, () => new LoiNghiepVu("thieu_ghi_am", "Ghi âm rồi nộp nhé")],
+      // khay Windows/Mac chưa ghi âm được ⇒ việc CHỈ ghi âm: chỉ app Con mới (gửi batBuocGhiAm) bắt buộc; khay nộp không kèm ghi âm vẫn được, Ba Mẹ duyệt.
+      // #1152: việc nhiều cách (vd Ảnh hoặc Ghi âm) ⇒ «Ghi âm» chỉ đủ khi có bản ghi thật — không thì khay nộp trống lọt qua yêu cầu ảnh.
+      ghi_am: [coGhiAm || !lanDau || (duoc.length === 1 && !b.batBuocGhiAm), () => new LoiNghiepVu("thieu_ghi_am", "Ghi âm rồi nộp nhé")],
       van_ban: [ghiChu.length >= 3, () => new LoiNghiepVu("thieu_chu", "Viết vài câu kể lại rồi nộp nhé")],
     };
-    const duoc = dsBc(nv);
     const khongDuoc = () => new LoiNghiepVu("cach_khong_duoc", "Ba Mẹ chưa cho nộp bằng cách này — con chọn cách khác nhé", 409);
     if (b.cach !== undefined && b.cach !== null && b.cach !== "") {
       const cach = BI_DANH_BC[String(b.cach)] ?? String(b.cach);

@@ -49,11 +49,14 @@ export default function Chup() {
   const { dangChay, loi, lam, setLoi } = useLam();
   const [chon, setChon] = useState<Cach | null>(null);
   const ds = d ? cachNop(d) : ["anh"];
-  const duoc = THU_TU.filter((c) => ds.includes(CACH_MAY[c]));
-  const macDinh: Cach = duoc.find((c) => CACH_MAY[c] === ds[0]) ?? "anh";
+  const duoc0 = THU_TU.filter((c) => ds.includes(CACH_MAY[c]));
+  // máy chưa ghi âm được (app native) mà Ba Mẹ còn cho cách khác ⇒ không hiện «Ghi âm» (máy chủ đòi bản ghi thật khi việc có nhiều cách)
+  const duoc = duoc0.length > 1 && !coGhiAm() ? duoc0.filter((c) => c !== "ghi") : duoc0;
+  const macDinh: Cach = duoc.find((c) => CACH_MAY[c] === ds[0]) ?? duoc[0] ?? "anh";
   const cach = chon && duoc.includes(chon) ? chon : macDinh;
   const gui = (anh: AnhNop[], ghiChu?: string, ghiAm?: AnhNop) => lam(async () => {
-    const r = await nopBai(luot, { anh, ghiChu, ghiAm, cach: CACH_MAY[cach] });
+    // chưa tải được việc (mất mạng, không có bản lưu) ⇒ không gửi cách: máy chủ nhận theo bằng chứng, không 409 làm hàng chờ bỏ bài
+    const r = await nopBai(luot, { anh, ghiChu, ghiAm, ...(d ? { cach: CACH_MAY[cach] } : {}) });
     const q = new URLSearchParams({ diem: String(d?.sao ?? d?.diem ?? ""), ten: d?.ten ?? "", ...(r.daXepHang ? { xep: r.ben ? "1" : "ram" } : {}), ...(anh.length ? { anh: "1" } : {}) }).toString();
     router.replace(r.trang_thai === "duoc_duyet" ? `/tre/duoc-duyet/${luot}` : `/tre/cho-duyet?${q}`);
   });
