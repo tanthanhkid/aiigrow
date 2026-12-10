@@ -45,7 +45,8 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
     const [qua, dp] = await Promise.all([bm.goi<{ ds: Qua[] }>(`qua?con=${encodeURIComponent(con)}`),
       // máy chủ cũ chưa có da-phat (404) ⇒ chỉ thiếu mục «Đã phát»; lỗi khác báo như lỗi tải
       bm.goi<{ ds: DaPhat[] }>(`con/${con}/da-phat`).catch((e) => { if (e instanceof LoiApi && e.status === 404) return { ds: [] as DaPhat[] }; throw e; })]);
-    return { qua: qua.ds.filter((x) => x.bat), daPhat: dp.ds };
+    // #1163: quà Ba Mẹ đang cất vẫn hiện cho Ba Mẹ (mờ, «Ba Mẹ cất», bấm Sửa để bật lại); quà đang bật hiện trước
+    return { qua: [...qua.ds.filter((x) => x.bat), ...(baMe ? qua.ds.filter((x) => !x.bat) : [])], daPhat: dp.ds };
   });
   const [phat, setPhat] = useState<Qua | null>(null);
   const [huy, setHuy] = useState<DaPhat | null>(null);
@@ -111,13 +112,17 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
     <>
       <TieuMuc ic="qua" chu={tieu} phai={phaiTieu} />
       {baMe && d.qua.length ? <Chu co={13.5} mau={M.chu2} style={{ marginTop: -4, marginHorizontal: 4 }}>
-        {"Đủ sao thì trừ sao. "}<Chu kieu="dam" co={13.5} mau={M.chu}>Thiếu thì Ba Mẹ cho vay trước</Chu>{", con trả bằng sao nhiệm vụ."}</Chu> : null}
+        {"Quà nhà con đổi bao nhiêu lần cũng được. Đủ sao thì trừ sao. "}<Chu kieu="dam" co={13.5} mau={M.chu}>Thiếu thì Ba Mẹ cho vay trước</Chu>{", con trả bằng sao nhiệm vụ."}</Chu> : null}
       <The>
         {d.qua.map((q, i) => {
           const cho = phieu.find((p) => tenVoucher(p.ten) === tenVoucher(q.ten));
           const ung = Math.max(0, q.diem - sao);
-          const phuQua = cho ? "Con đã đổi · chờ trao" : ung > 0 ? `${soVN(q.diem)} sao · Ba Mẹ cho vay ${soVN(ung)}` : `${soVN(q.diem)} sao`;
-          return (
+          // #1163: quà mờ có lý do (như phía Con) — Ba Mẹ cất / hết hàng: không «Phát quà», nhãn lý do bên phải
+          const mo = lyDoMo(q);
+          // quà Ba Mẹ mua (có đếm, vd Lego) giữ «có N»; quà nhà không có số lượng
+          const conLai = q.loai !== "voucher" && q.ton_kho != null && q.ton_kho > 0 ? ` · có ${soVN(q.ton_kho)}` : "";
+          const phuQua = cho ? "Con đã đổi · chờ trao" : mo ? `${soVN(q.diem)} sao${conLai}` : ung > 0 ? `${soVN(q.diem)} sao · Ba Mẹ cho vay ${soVN(ung)}` : `${soVN(q.diem)} sao${conLai}`;
+          const hang = (
             // #1061: lối sửa / xoá quà ngay ở dòng quà (trước chỉ vào được từ «+ Quà») — ô hình có viên bút «Sửa», không lấy thêm bề ngang của tên quà;
             // voucher (Ba Mẹ mua bằng tiền) không sửa ở màn Sửa quà — như danh sách quà (vi/qua › qua-mua)
             <HangViec key={q.id} dau={i === 0} tieu={tenVoucher(q.ten)} phu={phuQua}
@@ -125,9 +130,12 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
                 : <OLomIcon ic={icQua(q) as TenIcon} />}
               phai={!baMe ? (cho ? <Nhan loai="canh" chu="Chờ Ba Mẹ trao" /> : undefined)
                 : cho ? (traoTaiCho ? <Nut chu="Đã trao" ic="tick" loai="ngoc" nho dangChay={lamTrao.dangChay} bam={() => daTrao(cho.id)} /> : <Nhan loai="canh" chu="Chờ trao" />)
+                : mo ? <Nhan loai="xam" chu={mo} />
                 : q.loai === "voucher" ? <Nhan loai="xam" chu="Con tự đổi" />
                 : <Nut chu="Phát quà" ic="qua" loai="chinh" nho nhanDoc={`Phát ${tenVoucher(q.ten)} cho ${ten}`} bam={() => { setLoiPhat(null); setPhat(q); }} />} />
           );
+          // dòng mờ: giảm độ đậm cả dòng, nút Sửa ở ô hình vẫn bấm được
+          return mo && !cho ? <View key={q.id} style={{ opacity: 0.6 }}>{hang}</View> : hang;
         })}
         {phieuLe.map((p, i) => (
           <HangViec key={p.id} dau={!d.qua.length && i === 0} trai={<OLomIcon ic={icQua({ loai: p.loai, ten: p.ten }) as TenIcon} />} tieu={tenVoucher(p.ten)} phu="Con đã đổi · chờ trao"
@@ -173,6 +181,14 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
         nutDo={huy ? `Huỷ quà ${tenVoucher(huy.ten)}` : "Huỷ"} lamDo={xacNhanHuy} dangChay={lamHuy.dangChay} loi={lamHuy.loi} />
     </>
   );
+}
+
+/** #1163: chữ lý do quà mờ phía Ba Mẹ — máy chủ #1157 gửi `lyDo`/`lyDoChu`; máy chủ cũ: quà tắt ⇒ «Ba Mẹ cất», quà đếm hết ⇒ «Hết hàng». null = phát được. */
+export function lyDoMo(q: { bat: boolean; ton_kho: number | null; loai: string; lyDo?: string | null; lyDoChu?: string | null }): string | null {
+  if (q.lyDo) return q.lyDoChu || (q.lyDo === "ba_me_cat" ? "Ba Mẹ cất" : q.lyDo === "het_hang" ? "Hết hàng" : null);
+  if (!q.bat) return "Ba Mẹ cất";
+  if (q.loai !== "voucher" && q.ton_kho != null && q.ton_kho <= 0) return "Hết hàng";
+  return null;
 }
 
 /** #1036: hộp huỷ nói đúng số sao về ví như lịch sử ghi («hoàn 43 sao»): giá − phần Ba Mẹ đã ứng (máy chủ gỡ phần ứng trước). */

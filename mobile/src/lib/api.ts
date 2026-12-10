@@ -121,7 +121,9 @@ export type YeuCau = { id: string; child_id: string; ten_con: string; loai: "vay
 /** Tên hiển thị của mục Con xin (#691): tên app máy chủ gửi, thiếu thì tên đẹp từ định danh — lib/ten-muc.ts. */
 export { tenYc } from "./ten-muc";
 export type Qua = { id: string; ten: string; loai: "voucher" | "qua" | "dac_quyen" | "tiet_kiem"; diem: number; menh_gia: number | null; ton_kho: number | null;
-  toi_da_thang: number | null; chi_cuoi_tuan: boolean; bat: boolean };
+  toi_da_thang: number | null; chi_cuoi_tuan: boolean; bat: boolean;
+  /** #1157: lý do quà mờ phía Ba Mẹ (`ba_me_cat` đang cất · `het_hang`) + chữ hiện («Ba Mẹ cất» / «Hết hàng»); máy chủ cũ không gửi */ lyDo?: string | null; lyDoChu?: string | null;
+  /** mã mẫu thư viện (quà Ba Mẹ mua có đếm số lượng) */ mau?: string | null };
 export type CanhBao = { id: string; child_id: string | null; loai: string; muc: "thong_tin" | "chu_y" | "nghiem_trong"; noi_dung: string;
   chi_tiet: Record<string, unknown>; da_doc: boolean; created_at: string;
   /** #657: máy chủ tính — chưa đọc, ≤ 7 ngày, không thuộc loại chỉ để biết (MỘT nguồn số «cần sửa») · loại chỉ để biết (không nút «Sửa») */ canSua?: boolean; chiBiet?: boolean };
