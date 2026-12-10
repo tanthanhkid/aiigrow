@@ -1,28 +1,26 @@
-// «Sửa việc» (bàn 17/11 them-ncq0jtzo@v4) + bảng «Xoá việc «X»?» (them-4axhvgpl@v3): hình + tên, Con nhận ⭐5/10/20/30,
-// Làm khi nào?, Con báo xong bằng (Chụp ảnh · Ghi âm · Bấm «Xong»), «Ba Mẹ xem rồi mới cộng sao», «Áp cho» các con (nhà > 1 con), «Xoá việc này» (thanh đầu — #1061),
+// «Sửa việc» (#1150: form chuẩn lib/form-viec-chuan, bàn 10/12 them-ncq0jtzo — Tên việc · Hình · Mục · Sao thưởng (＋) · Con nộp bằng, điền sẵn việc đang sửa)
+// + bảng «Xoá việc «X»?» (them-4axhvgpl@v3); dưới form: Làm khi nào?, Nhắc con, «Ba Mẹ xem rồi mới cộng sao», «Áp cho» các con (nhà > 1 con), «Xoá việc này» (thanh đầu — #1061),
 // «Lưu việc «X»». Lưu = POST nhiem-vu/:id/luu {sua (chỉ trường đã đổi), apCho?} — MỘT giao dịch ở máy chủ (nhiem-vu.ts › luuNv): «Áp cho» thêm
 // bản sao chép đủ cột của việc (giữ bang_chung / tu_duyet gốc — việc AiiRob tự chấm vẫn tự chấm) cho con mới chọn + tắt việc này nếu con của nó bị bỏ.
-// Đã chọn (review PR #243): thiết kế chỉ có hình ở đầu màn và không có giờ nhắc ⇒ giữ hai thứ này ở dạng gọn — dải chọn hình dưới icon, chip «Nhắc con».
+// Đã chọn (review PR #243): thiết kế không có giờ nhắc ⇒ giữ dạng gọn — chip «Nhắc con». Đổi mục ⇒ gửi cả bo + nhom (không chọn mục ⇒ bo null, nhóm «khac»).
 // Xoá = tắt việc (bat: false — sao con đang có giữ nguyên, lịch sử giữ). Người trông giúp (dữ liệu cũ): chỉ xem.
 import { useSaoTu } from "@/lib/sao-tu-nhap";
 import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
-import { Pressable, TextInput, View } from "react-native";
-import { BONG, KHOI } from "@/lib/clay";
+import { Pressable, View } from "react-native";
 import { bm, TEN_NV_TOI_THIEU, type GiaDinh } from "@/lib/api";
-import { Bao, BaoLoi, baoKhiVe, Chips, ChoTai, Chu, CongTac, F, Icon3D, IconNet, M, Man, Nut, The, useLam, useTai, type TenIcon } from "@/lib/ui";
-import { CAU_TRONG_GIUP, hinhNv, quyenToi, tenGoi, type NhiemVuMoi } from "@/lib/hang-ngay";
+import { Bao, BaoLoi, baoKhiVe, Chips, ChoTai, Chu, CongTac, IconNet, M, Man, Nut, The, useLam, useTai, type TenIcon } from "@/lib/ui";
+import { CAU_TRONG_GIUP, quyenToi, tenGoi, type NhiemVuMoi } from "@/lib/hang-ngay";
 import { viecCuaCon } from "@/lib/nv-tab";
 import { tenHopLe } from "@/lib/form-viec";
 import { ChonO } from "@/lib/ui-viec";
-import { ChonSao, MUC_SAO_VIEC } from "@/lib/chon-sao";
+import { MUC_SAO_VIEC } from "@/lib/chon-sao";
+import { boCuaMuc, FormViecChuan, gonTenMuc, HINH_VIEC, mucCuaViec, NOP_VIEC, SAO_VIEC_TOI_DA, type MucViec } from "@/lib/form-viec-chuan";
 import { HoiLai } from "@/lib/ui-chung";
 import { MucTieu } from "@/lib/ui-bm3";
 
 const LAP = [{ gia: "hang_ngay", chu: "Mỗi ngày" }, { gia: "ngay_thuong", chu: "Thứ 2 – Thứ 6" }, { gia: "cuoi_tuan", chu: "Cuối tuần" }];
-const HINH = ["choi", "sach", "day", "but", "cay", "bat", "ban_chai", "cap", "ao", "ban_hoc", "rau", "ngu"];
 const NHAC = ["07:00", "17:00", "19:00", "20:00"];
-const BAO = [{ gia: "anh", chu: "Chụp ảnh", ic: "camera" as const }, { gia: "ghi_am", chu: "Ghi âm", ic: "tai" as const }, { gia: "xong", chu: "Bấm «Xong»", ic: "tick" as const }];
 
 export default function SuaViec() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -34,14 +32,15 @@ export default function SuaViec() {
   const [hinh, setHinh] = useState<string | null>(null);
   const [nhac, setNhac] = useState<string | null>(null);
   const [sao, setSao] = useState<number | null>(null);
-  const st = useSaoTu(1000);                     // #302: ô tự nhập số sao (1–1000)
+  const st = useSaoTu(SAO_VIEC_TOI_DA);          // #1150: «＋» tự nhập số sao (1–1000)
   const saoLoi = st.loi;
   const [lap, setLap] = useState<string | null>(null);
   const [bc, setBc] = useState<string | null>(null);
   const [duyet, setDuyet] = useState<boolean | null>(null);
   const [apCho, setApCho] = useState<string[] | null>(null);
   const [xoa, setXoa] = useState(false);
-  const [moHinh, setMoHinh] = useState(false);
+  const [muc, setMuc] = useState<MucViec | null | undefined>(undefined);   // undefined = chưa đổi
+  const [tenMuc, setTenMuc] = useState<string | null>(null);
   const { lam, loi: loiLam, dangChay } = useLam();
   const tieu = "Sửa việc";
   if (!d) return <Man lui={{ chu: "" }} tieu={tieu}><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
@@ -53,15 +52,18 @@ export default function SuaViec() {
     hinh: v.hinh ?? "", nhac: v.gio_nhac ?? "" };
   const f = { ten: ten ?? goc.ten, sao: st.dung(sao ?? goc.sao), lap: lap ?? goc.lap, bc: bc ?? goc.bc, duyet: duyet ?? goc.duyet, apCho: apCho ?? goc.apCho,
     hinh: hinh ?? goc.hinh, nhac: nhac ?? goc.nhac };
-  const dsHinh = goc.hinh && !HINH.includes(goc.hinh) ? [goc.hinh, ...HINH] : HINH;
+  const mucGoc = mucCuaViec(v);
+  const fMuc = muc === undefined ? mucGoc.muc : muc;
+  const fTenMuc = tenMuc ?? mucGoc.tenMuc;
+  const doiMuc = fMuc !== mucGoc.muc || (fMuc === "khac" && gonTenMuc(fTenMuc) !== gonTenMuc(mucGoc.tenMuc));
+  const dsHinh = goc.hinh && !HINH_VIEC.includes(goc.hinh) ? [goc.hinh, ...HINH_VIEC] : HINH_VIEC;
   const dsNhac = [{ gia: "", chu: "Không nhắc" }, ...[...new Set([...NHAC, ...(goc.nhac ? [goc.nhac] : [])])].sort().map((x) => ({ gia: x, chu: x.replace(/^0/, "") }))];
   const dsLap = LAP.some((x) => x.gia === lapGoc) ? LAP : [...LAP, { gia: lapGoc, chu: lapGoc === "mot_lan" ? "Một lần" : "Các thứ đã chọn" }];
-  const dsBao = BAO.some((x) => x.gia === bcGoc) ? BAO : [...BAO, { gia: bcGoc, chu: bcGoc === "van_ban" ? "Viết" : bcGoc, ic: "but" as const }];
+  const dsBao = NOP_VIEC.some((x) => x.gia === bcGoc) ? NOP_VIEC : [...NOP_VIEC, { gia: bcGoc, chu: bcGoc === "viet" ? "Chữ" : bcGoc }];
   const dsSao = MUC_SAO_VIEC.includes(goc.sao) ? [...MUC_SAO_VIEC] : [...MUC_SAO_VIEC, goc.sao].sort((a, b) => a - b);
   const conCua = v.giao_cho ? d.con.find((c) => c.id === v.giao_cho) : null;
   const tenCon = conCua ? tenGoi(conCua.ten) : "Các con";
   const conLai = conCua ? viecCuaCon(d.ds, conCua.id).filter((x) => x.id !== v.id).length : null;
-  const [ic] = hinhNv({ ...v, hinh: f.hinh || v.hinh });
 
   const luu = () => lam(async () => {
     // chỉ gửi trường Ba Mẹ ĐÃ đổi: suaNv ghép lên bản cũ ⇒ giữ nguyên toi_da_ngay, nhom, việc AiiRob tự chấm (review PR #183)
@@ -73,6 +75,7 @@ export default function SuaViec() {
     if (f.duyet !== goc.duyet) than.tu_duyet = !f.duyet;
     if (f.hinh !== goc.hinh) than.hinh = f.hinh;
     if (f.nhac !== goc.nhac) than.gio_nhac = f.nhac || null;
+    if (doiMuc) Object.assign(than, boCuaMuc(fMuc, fTenMuc));
     const doiApCho = f.apCho.length !== goc.apCho.length || f.apCho.some((x) => !goc.apCho.includes(x));
     if (Object.keys(than).length || doiApCho) await bm.goi(`nhiem-vu/${v.id}/luu`, { sua: than, ...(doiApCho ? { apCho: f.apCho } : {}) });
     baoKhiVe(`Đã lưu việc «${f.ten.trim()}»`);
@@ -88,7 +91,8 @@ export default function SuaViec() {
   const tenGon = f.ten.trim();
   const dsThieu = [!tenGon && "tên việc", !f.apCho.length && "chọn ít nhất một con"].filter(Boolean) as string[];
   const thieu = dsThieu.length ? `Cần ${dsThieu.join(" và ")} để lưu`
-    : !tenHopLe(f.ten) ? `Tên việc cần ít nhất ${TEN_NV_TOI_THIEU} ký tự để lưu` : saoLoi ? "Sửa số sao để lưu" : null;
+    : !tenHopLe(f.ten) ? `Tên việc cần ít nhất ${TEN_NV_TOI_THIEU} ký tự để lưu` : saoLoi ? "Sửa số sao để lưu"
+    : fMuc === "khac" && !gonTenMuc(fTenMuc) ? "Cần tên mục để lưu" : null;
   return (
     <Man lui={{ chu: "" }} tieu={tieu}
       // #1061: «Xoá việc này» ở thanh đầu (luôn thấy, không phải cuộn qua 5 mục) — vẫn qua bảng hỏi lại them-4axhvgpl
@@ -103,24 +107,13 @@ export default function SuaViec() {
         <Nut chu={tenGon ? `Lưu việc «${tenGon}»` : "Lưu việc"} ic="tick" ic3d rong dangChay={dangChay} tat={!!thieu} bam={luu} /></> : undefined}>
       {d.baMe ? (
         <>
-          {/* thiết kế ncq0jtzo@v4: hàng ô hình 56 + ô tên lõm; chạm ô hình mới mở dải chọn hình (giữ từ PR #243, bàn không vẽ) */}
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-            <Pressable onPress={() => setMoHinh((x) => !x)} accessibilityRole="button" accessibilityLabel="Đổi hình việc" accessibilityState={{ expanded: moHinh }}
-              style={[{ width: 56, height: 56, borderRadius: 18, backgroundColor: M.the, alignItems: "center", justifyContent: "center" }, KHOI.nho]}>
-              <Icon3D ten={ic} co={34} />
-            </Pressable>
-            <TextInput value={f.ten} onChangeText={setTen} maxLength={90} accessibilityLabel="Tên việc" placeholderTextColor={M.chu3}
-              style={{ flex: 1, minHeight: 52, borderRadius: 26, paddingHorizontal: 18, backgroundColor: M.xamSoft, boxShadow: BONG.lom, fontFamily: F.rat, fontSize: 17, color: M.chu }} />
-          </View>
-          {moHinh ? <ChonO ds={dsHinh.map((h) => ({ gia: h, chu: "", ic: hinhNv({ hinh: h })[0], nhan: `Hình ${h}` }))} chon={f.hinh || null} doi={setHinh} /> : null}
-          <MucTieu chu="Con nhận bao nhiêu sao?" />
-          <ChonSao muc={dsSao} gia={sao ?? goc.sao} doi={setSao} st={st} />
+          <FormViecChuan ten={f.ten} doiTen={setTen} hinh={f.hinh} doiHinh={setHinh} dsHinh={dsHinh}
+            muc={fMuc} doiMuc={setMuc} tenMuc={fTenMuc} doiTenMuc={setTenMuc}
+            sao={sao ?? goc.sao} doiSao={setSao} dsSao={dsSao} st={st} nop={[f.bc]} doiNop={setBc} dsNop={dsBao} />
           <MucTieu chu="Làm khi nào?" />
           <ChonO ds={dsLap} chon={f.lap} doi={setLap} />
           <MucTieu chu="Nhắc con" />
           <Chips ds={dsNhac} chon={[f.nhac]} doi={setNhac} />
-          <MucTieu chu="Con báo xong bằng" />
-          <ChonO ds={dsBao} chon={f.bc} doi={setBc} />
           <The style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
             <View style={{ flex: 1 }}>
               <Chu kieu="rat">Ba Mẹ xem rồi mới cộng sao</Chu>

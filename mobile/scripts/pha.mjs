@@ -813,7 +813,7 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-ob-da-ghep", "/thiet-lap/da-ghep?con=c1&may=m1", "Luật bật khi Ba Mẹ xong 4 bước nữa"),
     M("bm-ob-da-ghep (chép luật · sau=xong)", "/thiet-lap/da-ghep?con=c1&may=m1&sau=xong", "Lưu tên & xong"),
     M("bm-ob-mau", "/thiet-lap/mau", "Một ngày của", { truoc: diTl("/thiet-lap/mau") }),
-    M("bm-ob-mau (bảng Ba Mẹ tự thêm · them-bwlkjyw5)", "/thiet-lap/mau", "Thêm vào mục đã chọn", { truoc: async () => { await diTl("/thiet-lap/mau")(); await doi("+ Ba Mẹ tự thêm"); await bam("+ Ba Mẹ tự thêm"); } }),
+    M("bm-ob-mau (bảng Thêm việc riêng · them-bwlkjyw5)", "/thiet-lap/mau", "Mục (không bắt buộc)", { truoc: async () => { await diTl("/thiet-lap/mau")(); await doi("+ Ba Mẹ tự thêm"); await bam("+ Ba Mẹ tự thêm"); } }),
     M("bm-ob-xong", "/thiet-lap/xong", "Xong rồi!", { truoc: diTl("/thiet-lap/xong") }),
     // #420 con thứ 2+: «Giống <con trước>» (them-s84hkh82) · nhà ≥3 con chọn bé để chép (them-5t1kazz5)
     M("bm-ob-giong (con thứ 2 · them-s84hkh82)", "/thiet-lap/giong?con=c2&tu=c1&nguon=lan-dau", "Xong đi thẳng tới Ghép máy"),
@@ -1982,15 +1982,63 @@ await kichBan("Giao việc từ danh mục (thiết kế 14/11): đúng Con đan
   await bam(`Thêm 2 việc vào ngày của ${BILL}`);
   xet(await choGoi((x) => x.d === "nhiem-vu/danh-muc" && x.m === "POST" && x.body?.con === "c2" && x.body?.viec?.length === 2), "gửi danh mục + Con + đúng các việc đã chọn");
   await di("/giao-nv/tu-dat?con=c2");
-  await doi("Con sẽ làm gì?");
-  await go("Con sẽ làm gì?", "1");
+  await doi("Tên việc");
+  await go("Tên việc", "1");
   xet(await doi("ít nhất 3 ký tự"), "tên 1 ký tự: báo lỗi rõ");
-  await go("Con sẽ làm gì?", "Dọn bàn học");
+  await go("Tên việc", "Dọn bàn học");
   await sleep(300);
   nhatKy.length = 0;
   await bam("Thêm việc");
   xet(await choGoi((x) => x.d === "nhiem-vu" && x.m === "POST" && x.body?.ten === "Dọn bàn học" && Array.isArray(x.body?.giao_cho) && x.body.giao_cho[0] === "c2" && x.body?.diem === 10),
     "gửi việc riêng cho đúng Con, có số sao");
+});
+
+await kichBan("#1150 Form việc chuẩn (Thêm việc · Sửa việc): Mục không bắt buộc, chip «Khác» hiện ô tên mục; Sao «＋» nhập 1–1000, số sai báo tại ô và không lưu", async () => {
+  const MUC4 = ["Học", "Vận động", "Giúp Ba Mẹ", "Khác"];
+  const mucChon = () => js(`[...document.querySelectorAll('[role="radio"]')].filter((e) => e.getBoundingClientRect().width > 0 && ${JSON.stringify(MUC4)}.includes(e.getAttribute("aria-label")) && e.getAttribute("aria-checked") === "true").map((e) => e.getAttribute("aria-label")).join(",")`);
+  // 1. Thêm việc: chưa chọn mục; «Khác» ⇒ ô «Tên mục»; bỏ chọn ⇒ gửi bo null, nhóm «khac»
+  await di("/giao-nv/tu-dat?con=c2");
+  await doi("Mục (không bắt buộc)");
+  xet(await mucChon() === "", "Thêm việc: mặc định chưa chọn mục");
+  xet(!(await chu()).includes("Tự chọn…"), "không còn chip «Tự chọn…»");
+  await bamChon('[aria-label="Khác"][role="radio"]');
+  xet(await coChon('input[aria-label="Tên mục"]'), "chọn «Khác» ⇒ hiện ô «Tên mục»");
+  await bamChon('[aria-label="Khác"][role="radio"]');
+  await sleep(200);
+  xet(await mucChon() === "" && !(await coChon('input[aria-label="Tên mục"]', 800)), "bấm lại «Khác» ⇒ bỏ chọn, ẩn ô tên mục");
+  await go("Tên việc", "Tập đàn piano");
+  // 2. «＋» số sao: 0 / -3 / 1001 báo tại ô, nút mờ; 25 ⇒ chip ★25 đang chọn, gửi diem 25
+  await bamChon('[aria-label="Tự nhập số sao"]');
+  await doi("Số sao");
+  for (const [v, loi] of [["0", "Số sao phải lớn hơn 0"], ["-3", "Số sao phải lớn hơn 0"], ["1001", "Tối đa 1.000 sao"]]) {
+    await go("Số sao", v);
+    xet(await doi(loi), `«${v}» ⇒ «${loi}» tại ô`);
+    nhatKy.length = 0;
+    await bam("Thêm việc");
+    await sleep(300);
+    xet(!nhatKy.some((x) => x.d === "nhiem-vu" && x.m === "POST"), `«${v}» ⇒ không lưu`);
+  }
+  await go("Số sao", "25");
+  xet(await coChon('[aria-label="25 sao"][aria-checked="true"]'), "25 ⇒ thành chip «25 sao» đang chọn");
+  nhatKy.length = 0;
+  await bam("Thêm việc");
+  xet(await choGoi((x) => x.d === "nhiem-vu" && x.m === "POST" && x.body?.diem === 25 && x.body?.bo === null && x.body?.nhom === "khac"), "gửi 25 sao, không mục ⇒ bo null, nhóm «khac» (Việc khác)");
+  // 3. Sửa việc: cùng form, điền sẵn mục (Giúp Ba Mẹ), «＋» cùng cách; đổi sang «Khác» + tên ⇒ gửi bo khac:<tên>
+  await di("/giao-nv/sua?id=t0");
+  await doi("Lưu việc «Dọn phòng»");
+  xet(await doi("Mục (không bắt buộc)") && await mucChon() === "Giúp Ba Mẹ", "Sửa việc: form chuẩn, điền sẵn mục «Giúp Ba Mẹ»");
+  await bamChon('[aria-label="Tự nhập số sao"]');
+  await doi("Số sao");
+  await go("Số sao", "1001");
+  xet(await doi("Tối đa 1.000 sao") && await doi("Sửa số sao để lưu"), "Sửa việc: 1001 ⇒ báo tại ô, nút Lưu nói lý do");
+  await go("Số sao", "25");
+  await bamChon('[aria-label="Khác"][role="radio"]');
+  await go("Tên mục", "Âm nhạc");
+  await sleep(200);
+  nhatKy.length = 0;
+  await bam("Lưu việc «Dọn phòng»");
+  xet(await choGoi((x) => x.d === "nhiem-vu/t0/luu" && x.m === "POST" && x.body?.sua?.diem === 25 && x.body?.sua?.bo === "khac:Âm nhạc" && x.body?.sua?.nhom === "khac"),
+    "Sửa việc: gửi 25 sao + mục «Khác: Âm nhạc»");
 });
 
 // ---------------------------------------------------------------- «App & web» 15/11 (#262 / #258): Mở hết / Theo danh sách, danh sách trắng 2 nhóm, lời xin 3 cách
@@ -3351,7 +3399,7 @@ await kichBan("#996 Web Ba Mẹ: Thêm app báo rõ + app vừa thêm biến kh�
   xet(sau === truoc - 1, `app vừa thêm biến khỏi «Chưa xếp» (${truoc} ⇒ ${sau})`);
   // Thêm việc riêng: nút «Thêm việc» nằm trong khung nhìn ngay khi mở (dính đáy), không phải cuộn xuống cuối trang
   await di("/giao-nv/tu-dat?con=c1");
-  await doi("Con sẽ làm gì?");
+  await doi("Tên việc");
   await sleep(400);
   const dinh = await js(`(() => { const b = [...document.querySelectorAll('[role="button"]')].filter((e) => e.getBoundingClientRect().width > 0 && e.innerText.trim() === "Thêm việc").pop();
     if (!b) return "không thấy"; const r = b.getBoundingClientRect(); return r.bottom <= innerHeight + 1 && r.top > innerHeight - 200 ? "ok" : \`top \${Math.round(r.top)} / \${innerHeight}\`; })()`);
@@ -3489,8 +3537,8 @@ await kichBan("#1048 Web Ba Mẹ: thêm việc xong về thẳng Việc & quà c
   await di("/giao-nv?con=c2");
   xet(await doi(`${BILL} đang có ${dsCu.length} việc`) && await doi("Xem ›"), "Giao việc: dòng «<Con> đang có N việc · Xem ›» ở đầu");
   await bam("+ Ba Mẹ tự thêm việc");
-  await doi("Con sẽ làm gì?");
-  await go("Con sẽ làm gì?", "Dọn bàn học");
+  await doi("Tên việc");
+  await go("Tên việc", "Dọn bàn học");
   await sleep(300);
   kb["GET nhiem-vu"] = { ds: [...dsCu, nvMoi("t-moi0", "Dọn bàn học", "viec_nha", 10, "anh", { giao_cho: "c2" })] };
   await bam("Thêm việc");
@@ -3500,7 +3548,7 @@ await kichBan("#1048 Web Ba Mẹ: thêm việc xong về thẳng Việc & quà c
   xet(await doi("Vừa thêm ·"), "việc vừa thêm ghi «Vừa thêm»");
   const dau = await js(`(() => { const t = document.body.innerText; const i = t.indexOf("Việc mỗi ngày"); return i < 0 ? "" : t.slice(i, i + 80).replace(/\\s+/g, " "); })()`);
   xet(/Việc mỗi ngày · \d+ việc Dọn bàn học/.test(dau), `«Dọn bàn học» đứng đầu «Việc mỗi ngày» (${dau})`);
-  xet(!(await chu()).includes("Con sẽ làm gì?"), "form Thêm việc riêng đã đóng");
+  xet(!(await chu()).includes("Mục (không bắt buộc)"), "form Thêm việc riêng đã đóng");
   // 1b. đi từ tab (Việc & quà › + Việc › Giao việc › tự thêm) ⇒ thêm xong lùi về ĐÚNG tab đã có: ‹ của trình duyệt không mở lại form vừa điền
   kb["GET nhiem-vu"] = { ds: dsCu };
   await di("/diem-qua?con=c2");
@@ -3508,8 +3556,8 @@ await kichBan("#1048 Web Ba Mẹ: thêm việc xong về thẳng Việc & quà c
   await bamChon('[aria-label="Thêm việc"]');
   await doi(`Một ngày của ${BILL}`);
   await bam("+ Ba Mẹ tự thêm việc");
-  await doi("Con sẽ làm gì?");
-  await go("Con sẽ làm gì?", "Dọn bàn học");
+  await doi("Tên việc");
+  await go("Tên việc", "Dọn bàn học");
   await sleep(300);
   kb["GET nhiem-vu"] = { ds: [...dsCu, nvMoi("t-moi0", "Dọn bàn học", "viec_nha", 10, "anh", { giao_cho: "c2" })] };
   await bam("Thêm việc");
@@ -3518,15 +3566,15 @@ await kichBan("#1048 Web Ba Mẹ: thêm việc xong về thẳng Việc & quà c
   await js("history.back()");
   await sleep(1200);
   const d1b = String(await js("location.pathname"));
-  xet(!d1b.startsWith("/giao-nv") && !(await chu()).includes("Con sẽ làm gì?"), `‹ sau khi thêm không quay lại form / Giao việc (${d1b})`);
+  xet(!d1b.startsWith("/giao-nv") && !(await chu()).includes("Mục (không bắt buộc)"), `‹ sau khi thêm không quay lại form / Giao việc (${d1b})`);
   // «Vừa thêm» chỉ cho lượt ngay sau khi thêm: rời tab rồi quay lại thì thôi
   await di("/diem-qua?con=c2");
   await doi("+ Việc");
   await bamChon('[aria-label="Thêm việc"]');
   await doi(`Một ngày của ${BILL}`);
   await bam("+ Ba Mẹ tự thêm việc");
-  await doi("Con sẽ làm gì?");
-  await go("Con sẽ làm gì?", "Dọn bàn học");
+  await doi("Tên việc");
+  await go("Tên việc", "Dọn bàn học");
   await sleep(300);
   kb["POST nhiem-vu"] = () => ({ id: "t-moi9", ids: ["t-moi9"] });
   kb["GET nhiem-vu"] = { ds: [...dsCu, nvMoi("t-moi9", "Dọn bàn học", "viec_nha", 10, "anh", { giao_cho: "c2" })] };
