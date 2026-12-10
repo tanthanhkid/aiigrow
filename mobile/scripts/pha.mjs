@@ -2044,6 +2044,7 @@ await kichBan("Giao việc từ danh mục (thiết kế 14/11): đúng Con đan
 await kichBan("#1161 Lần đầu · Chọn quà: quà nhà không còn «Đang có», «＋» / «✓ Đã thêm»; form Tạo quà nhà chuẩn (Tên · Hình · Giá sao chip + «＋» · «Con đổi bao nhiêu lần cũng được»), gợi ý từ máy chủ, trần 9.999", async () => {
   const quaCu = kb["GET qua"];
   kb["GET qua"] = { ds: [...(quaCu?.ds ?? []), { id: "q-bt", ten: "Chọn món bữa tối", loai: "dac_quyen", diem: 50, sao: 50, mau: "bua_toi", menh_gia: null, ton_kho: null, toi_da_thang: null, chi_cuoi_tuan: false, bat: true }] };
+  try {
   await di("/chao"); await js(`sessionStorage.setItem("aiigrow.thiet-lap", ${JSON.stringify(JSON.stringify({ conId: "c1", tenCon: "Bảo Anh", namSinh: 2017, mau: 0, daLuu: [{ id: "c1", ten: "Bảo Anh", mau: 0, namSinh: 2017 }] }))})`);
   await goi("Page.navigate", { url: `${GOC}/thiet-lap/qua` });
   await doi("Thêm quà này");
@@ -2077,7 +2078,7 @@ await kichBan("#1161 Lần đầu · Chọn quà: quà nhà không còn «Đang 
   await go("Số lần mỗi tháng", "4");
   await bam("Thêm quà này");
   xet(await choGoi((x) => x.d === "qua" && x.m === "POST" && x.body?.ten === "Đi bơi cuối tuần" && x.body?.sao === 1500 && x.body?.toiDaThang === 4), "gửi 1500 sao + tối đa 4 lần/tháng");
-  kb["GET qua"] = quaCu;
+  } finally { kb["GET qua"] = quaCu; }
 });
 
 await kichBan("#1150 Form việc chuẩn (Thêm việc · Sửa việc): Mục không bắt buộc, chip «Khác» hiện ô tên mục; Sao «＋» nhập 1–1000, số sai báo tại ô và không lưu", async () => {

@@ -36,6 +36,8 @@ export function FormQuaNha({ con, goiY, daCo, chonCoSan, lt, ban, xoaLoiMan, xon
   useEffect(() => () => setLoi(null), [setLoi]);
   const tran = goiY.tranSao;
   const [ten, setTen] = useState("");
+  // gợi ý vừa chạm: loai / chỉ cuối tuần chỉ theo gợi ý ĐÃ CHẠM và tên còn giữ nguyên — không đoán theo chữ gõ tay
+  const [gy, setGy] = useState<GoiYQuaNha["ds"][number] | null>(null);
   const [hinh, setHinh] = useState<string | null>(null);
   const [sao, setSao] = useState(goiY.saoGoiY[0] ?? 50);
   const st = useSaoTu(tran);
@@ -49,18 +51,19 @@ export function FormQuaNha({ con, goiY, daCo, chonCoSan, lt, ban, xoaLoiMan, xon
   const dien = (g: GoiYQuaNha["ds"][number]) => {
     setLoi(null);
     if (chonCoSan?.(g.ten)) return;
-    setTen(g.ten); if (g.hinh) setHinh(g.hinh);
+    setTen(g.ten); setGy(g); setHinh(g.hinh ?? null);
     if (g.sao <= tran) { st.xoa(); st.setMo(false); if (goiY.saoGoiY.includes(g.sao)) setSao(g.sao); else st.nhap(String(g.sao)); }
   };
   const them = () => { if (!ban && guiDuoc) lam(async () => {
     const t = ten.trim();
     if ([...t].length < 2) throw new Error("Điền tên quà con muốn.");
     xoaLoiMan();
-    const g = goiY.ds.find((x) => khoaTenQua(x.ten) === khoaTenQua(t));
+    const g = gy && khoaTenQua(gy.ten) === khoaTenQua(t) ? gy : null;
     await bm.goi("qua", { ten: t, sao: saoGui, loai: g?.loai ?? "dac_quyen", ...(hinh ? { hinh } : {}), ...(g?.chiCuoiTuan ? { chiCuoiTuan: true } : {}),
       ...(gioiHan ? { toiDaThang: docSoNguyen(chuLuot) } : {}), ...(con ? { apCho: [con] } : {}) });
-    setTen(""); setHinh(null); setGioiHan(false);
-    if (saoGui !== sao && goiY.saoGoiY.includes(saoGui!)) { setSao(saoGui!); st.xoa(); }
+    setTen(""); setHinh(null); setGy(null); setGioiHan(false);
+    // quà sau bắt đầu lại từ chip (giá vừa gửi nếu là chip, không thì chip đầu) — không mang số tự nhập sang quà kế
+    setSao(goiY.saoGoiY.includes(saoGui!) ? saoGui! : goiY.saoGoiY[0] ?? 50); st.xoa(); st.setMo(false);
     await xong();
   }); };
   return (
