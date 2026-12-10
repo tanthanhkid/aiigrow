@@ -4,6 +4,7 @@
 import { cauLoiAnh } from "./cau-loi-ma";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { BO_CLAY, BONG, KHOI, MEN } from "./clay";
 import { Anh3D, BanhXe, MAU_HO_SO } from "./lan-dau";
 import { OPin } from "./ui-s3";
@@ -18,12 +19,21 @@ const namDs = () => { const y = new Date().getFullYear(); return Array.from({ le
 /** «2017» ⇒ 2017; chuỗi khác ⇒ null. */
 export const namCua = (nam: string) => (/^\d{4}$/.test(nam) ? Number(nam) : null);
 
+/** Pha màu hồ sơ với trắng theo tỉ lệ t (0 = giữ nguyên, 1 = trắng): «#6fa8e8», 0.7 ⇒ «#d3e5f8». */
+export const phaTrang = (hex: string, t: number) => "#" + [1, 3, 5].map((k) => {
+  const c = parseInt(hex.slice(k, k + 2), 16);
+  return Math.round(c + (255 - c) * t).toString(16).padStart(2, "0");
+}).join("");
+/** Dải loang thẻ hồ sơ theo màu con (bàn bm1-ob-ten-con v31 `.the`: 135deg #D3E5F9 → #A4C9F2 48% → #6fa8e8 với màu xanh dương). */
+export const loangHoSo = (dam: string) => [phaTrang(dam, 0.7), phaTrang(dam, 0.37), dam] as const;
+
 /** Thẻ hồ sơ đầu màn: avatar chữ cái viền trắng, tên 22/800, chip «🐓 9 tuổi»; Grow 150 bên phải. */
 export function TheHoSoCon({ ten, nam, mau, anh, f, coAnh, boDaLuu, con }: { ten: string; nam: string; mau: number; /** ảnh đại diện (data URI) — có ⇒ thay chữ cái */ anh?: string | null;
   /** form ảnh: bấm nút máy ảnh nhỏ trên ảnh đại diện ⇒ hiện lựa chọn «Chụp ảnh / Chọn từ thư viện / Bỏ ảnh» (bàn bm1-ob-ten-con v26: không còn 2 nút to) */ f?: ReturnType<typeof useAnhForm>;
   /** Con đã có ảnh lưu trên máy chủ (hiện «Bỏ ảnh») */ coAnh?: boolean; boDaLuu?: () => void;
   /** Con đã lưu (Sửa hồ sơ — them-vnl5rmnz): hiện ảnh đại diện đã lưu (#302) */ con?: { id?: string | null; avatar?: string | null } | null }) {
-  const [dam, nhat] = MAU_HO_SO[mau];
+  // #1126: thẻ + avatar đổi theo màu đang chọn (bàn v31) — nền thẻ là dải loang của màu, không còn kem phẳng
+  const [dam] = MAU_HO_SO[mau] ?? MAU_HO_SO[0];
   const namSo = namCua(nam);
   const tuoiSo = namSo ? new Date().getFullYear() - namSo : null;
   const tuoi = tuoiSo && tuoiSo >= 1 && tuoiSo <= 25 ? `${tuoiSo} tuổi` : null;
@@ -33,12 +43,14 @@ export function TheHoSoCon({ ten, nam, mau, anh, f, coAnh, boDaLuu, con }: { ten
   const chon = (viec: () => void) => () => { setMo(false); viec(); };
   const coBo = !!(f?.anh || coAnh);
   return (
-    <View style={{ minHeight: 170, borderRadius: 30, backgroundColor: nhat, padding: 18, flexDirection: "row", alignItems: "center", zIndex: mo ? 10 : 0, ...KHOI.the }}>
+    <View style={{ minHeight: 170, borderRadius: 30, backgroundColor: dam, padding: 18, flexDirection: "row", alignItems: "center", zIndex: mo ? 10 : 0, ...KHOI.the }}>
+      <LinearGradient pointerEvents="none" colors={[...loangHoSo(dam)]} locations={[0, 0.48, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+        style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, borderRadius: 30 }} />
       {/* cột trái ≤ 44%: tên dài xuống dòng trước khi chạm Grow bên phải (cổng DE-ANH) */}
       <View style={{ gap: 10, alignItems: "flex-start", maxWidth: "44%" }}>
         <Pressable onPress={chup} disabled={!chup} accessibilityRole={chup ? "button" : undefined} accessibilityLabel={chup ? "Đổi ảnh đại diện" : undefined} accessibilityState={chup ? { expanded: mo } : undefined}
-          style={{ width: 84, height: 84, borderRadius: 42, borderWidth: 4, borderColor: M.nen, boxShadow: BONG.nho }}>
-          <Avt ten={tenGon || "?"} mau={dam} co={76} anh={anh} con={con} />
+          style={{ width: 84, height: 84, borderRadius: 42, borderWidth: 3, borderColor: phaTrang(dam, 0.85), boxShadow: `0px 0px 0px 2px ${M.chu}, 5px 6px 12px rgba(120,98,70,0.28)` }}>
+          <Avt ten={tenGon || "?"} mau={dam} co={78} anh={anh} con={con} />
           {chup ? (
             // bàn bm1-ob-ten-con v20: huy hiệu tròn trắng có máy ảnh ở góc dưới phải ảnh đại diện
             <View pointerEvents="none" style={{ position: "absolute", right: -8, bottom: -6, width: 34, height: 34, borderRadius: 17, backgroundColor: M.the, alignItems: "center", justifyContent: "center", boxShadow: BONG.nho }}>
