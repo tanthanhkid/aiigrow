@@ -83,7 +83,9 @@ function ThemAppCon({ con }: { con: string }) {
   // Lần đầu · bước App và màn này CÙNG bố cục (#508 mục 6): «App trên <máy>» + «Chưa xếp» (hai nút nhóm ngay dòng), chưa ghép máy ⇒ thẻ «Ghép máy» + gợi ý ＋
   const daXep = useMemo(() => new Set([...(d?.luat ?? []).map((l) => chuan(l.ten || l.muc)), ...(d?.trongDs ?? []).map(chuan), ...vuaThem]), [d, vuaThem]);
   // #1155: gợi ý 4 nhóm hiện cả khi đã ghép máy; app đã có trong danh sách của bé thì bỏ
-  const goiYHien = useMemo(() => goiYAppConLai(daXep), [daXep]);
+  // «đã có trong danh sách» = luật Trừ sao / Không trừ sao + danh sách của bé + vừa thêm (cùng cách tatCa) — app đang bị chặn (loai khác) vẫn gợi ý / thêm được
+  const daCoDs = useMemo(() => new Set([...(d?.luat ?? []).filter((l) => l.loai === "hoc" || l.loai === "giai_tri").map((l) => chuan(l.ten || l.muc)), ...(d?.trongDs ?? []).map(chuan), ...vuaThem]), [d, vuaThem]);
+  const goiYHien = useMemo(() => goiYAppConLai(daCoDs), [daCoDs]);
   // #948: bấm đúp «Thêm» — dangChay (state) chỉ khoá nút ở lần vẽ sau, lần bấm thứ hai trong cùng khung vẫn lọt ⇒ khoá bằng ref ngay khi bấm
   // khoá theo từng app + nhóm (bấm nhanh app khác / sửa sang nhóm kia vẫn gửi được); nút «Thêm» đáy có khoá riêng
   const dangGui = useRef(new Set<string>());
@@ -116,7 +118,7 @@ function ThemAppCon({ con }: { con: string }) {
   // #1155: app ngoài danh sách vẫn thêm được — không khớp đúng tên ⇒ dòng «Đúng tên Ba Mẹ gõ» (gửi theo tên, máy chủ chờ máy báo app thật)
   const goTen = tim.trim().slice(0, 60);
   const trongGoiY = new Set(goiYHien.flatMap((g) => g.ds.map((a) => chuan(a.ten))));
-  if (q.length >= 2 && !kq.some((u) => chuan(u.ten) === q) && !daXep.has(q)) kq.push({ k: chuan(goTen), ten: goTen, muc: goTen, anh: null, phu: "Đúng tên Ba Mẹ gõ", tinhGio: !khongTinh(goTen) });
+  if (q.length >= 2 && !kq.some((u) => chuan(u.ten) === q) && !daCoDs.has(q)) kq.push({ k: chuan(goTen), ten: goTen, muc: goTen, anh: null, phu: "Đúng tên Ba Mẹ gõ", tinhGio: !khongTinh(goTen) });
   const mt = (u: Ung): MucThem => ({ k: u.k, ten: u.ten, phu: u.phu, anh: u.anh, ic: icCuaApp(`${u.ten} ${u.muc}`), nhom: u.tinhGio ? "tinh_phut" : "khong_tinh_phut" });
   const luu = () => motLan("luu", () => lam(async () => {
     const ds = [...chon.values()].filter(({ m }) => !vuaThem.has(m.k));
