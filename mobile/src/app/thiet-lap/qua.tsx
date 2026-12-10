@@ -96,7 +96,8 @@ export default function ObQua() {
               </TheDs>
             </Nhom>
           ) : null}
-          {tab === "qua_nha" ? <FormQuaNha con={con} goiY={d.goiY} daCo={d.daCo} lt={lt} ban={dangChay} xoaLoiMan={() => setLoi(null)} xong={tai} /> : null}
+          {tab === "qua_nha" ? <FormQuaNha con={con} goiY={d.goiY} daCo={[...d.daCo, ...chonNha.map((m) => khoaTenQua(m.ten))]} lt={lt}
+            chonCoSan={(tenGy) => { const m = dsNha.find((x) => !x.daCo && khoaTenQua(x.ten) === khoaTenQua(tenGy)); if (!m) return false; dat(m.ma, 1); return true; }} ban={dangChay} xoaLoiMan={() => setLoi(null)} xong={tai} /> : null}
           {tab !== "ba_me_mua" ? (
             <Nhom ic="nha" chu="Quà nhà" phu={tab === "qua_nha" ? `${dsNha.length + d.rieng.filter((q) => !daXoa.includes(q.id)).length} quà` : "không tốn tiền · đổi mãi được"}>
               <TheDs le>
@@ -111,7 +112,9 @@ export default function ObQua() {
                 })}
                 {d.rieng.filter((q) => !daXoa.includes(q.id)).map((q, i) => (
                   <DongChon key={q.id} i={dsNha.length + i} ten={tenVoucher(q.ten)} phu={`${soCham(q.sao)} sao`}>
-                    <VienDa chu="Đã thêm" nhan={`Xoá quà ${tenVoucher(q.ten)}`} bam={() => { setDaXoa((x) => [...x, q.id]); guiCham(`Đã xoá quà «${tenVoucher(q.ten)}»`, () => {
+                    {/* quà tự tạo: viên «✓ Đã thêm» chỉ hiện; xoá bằng nút «−» riêng (có hoàn tác 8 giây) — không giấu thao tác xoá trong viên trạng thái */}
+                    <VienDa chu="Đã thêm" nhan={`${tenVoucher(q.ten)} đã thêm`} />
+                    <NutTron chu="−" nhan={`Xoá quà ${tenVoucher(q.ten)}`} bam={() => { setDaXoa((x) => [...x, q.id]); guiCham(`Đã xoá quà «${tenVoucher(q.ten)}»`, () => {
                       bm.goi(`qua/${q.id}/xoa`, {}).then(() => tai(), () => { setDaXoa((x) => x.filter((y) => y !== q.id)); setLoi(`Chưa xoá được quà «${tenVoucher(q.ten)}», thử lại nhé.`); tai(); });
                     }, () => setDaXoa((x) => x.filter((y) => y !== q.id))); }} />
                   </DongChon>

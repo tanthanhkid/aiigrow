@@ -23,8 +23,10 @@ const HINH_SAN = 7;
 const LUOT_THANG_TOI_DA = 99;
 const soCham = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
-export function FormQuaNha({ con, goiY, daCo, lt, ban, xoaLoiMan, xong }: {
+export function FormQuaNha({ con, goiY, daCo, chonCoSan, lt, ban, xoaLoiMan, xong }: {
   con?: string; goiY: GoiYQuaNha;
+  /** gợi ý trùng quà thư viện ngay trên màn (cùng nguồn goi-y-qua.ts) ⇒ màn chọn dòng đó (trả true), không tạo quà riêng trùng tên */
+  chonCoSan?: (ten: string) => boolean;
   /** khoá tên các quà đã có (khoaTenQua) — gợi ý trùng thì ẩn (#964, máy chủ chặn trùng tên) */ daCo: string[];
   /** lỗi riêng của form (#996: hiện ngay dưới form, mất khi sửa tên) */ lt: ReturnType<typeof useLam>;
   /** màn đang gửi «Xong» ⇒ khoá nút */ ban: boolean; xoaLoiMan: () => void;
@@ -45,7 +47,9 @@ export function FormQuaNha({ con, goiY, daCo, lt, ban, xoaLoiMan, xong }: {
   const guiDuoc = saoGui !== null && Number.isInteger(saoGui) && saoGui > 0 && !loiLuot && !!ten.trim();
   const dsGoiY = goiY.ds.filter((g) => !daCo.includes(khoaTenQua(g.ten)));
   const dien = (g: GoiYQuaNha["ds"][number]) => {
-    setLoi(null); setTen(g.ten); if (g.hinh) setHinh(g.hinh);
+    setLoi(null);
+    if (chonCoSan?.(g.ten)) return;
+    setTen(g.ten); if (g.hinh) setHinh(g.hinh);
     if (g.sao <= tran) { st.xoa(); st.setMo(false); if (goiY.saoGoiY.includes(g.sao)) setSao(g.sao); else st.nhap(String(g.sao)); }
   };
   const them = () => { if (!ban && guiDuoc) lam(async () => {
@@ -100,8 +104,11 @@ export function FormQuaNha({ con, goiY, daCo, lt, ban, xoaLoiMan, xong }: {
 /** Lưới hình 4 cột: 7 ô + «Xem tất cả»; mở ra đủ hình + «Thu gọn». Bấm lại ô đang chọn ⇒ bỏ chọn (máy chủ đoán hình theo tên). */
 function LuoiHinhQua({ chon, doi }: { chon: string | null; doi: (h: string | null) => void }) {
   const [het, setHet] = useState(false);
-  // hình đang chọn ngoài 7 ô đầu — kể cả mã gợi ý máy chủ không có trong lưới (vd «do_choi» của «Đồ chơi nhỏ») — đưa lên đầu để luôn thấy ô đang chọn
-  const xep = chon && !HINH_QUA_NHA.slice(0, HINH_SAN).includes(chon) ? [chon, ...HINH_QUA_NHA.filter((h) => h !== chon)] : HINH_QUA_NHA;
+  // hình đang chọn ngoài 7 ô đầu — kể cả mã gợi ý máy chủ không có trong lưới (vd «do_choi» của «Đồ chơi nhỏ») — đưa lên đầu để luôn thấy ô đang chọn;
+  // chỉ khi lưới thu gọn — lưới mở thì giữ thứ tự cố định (không xô ô dưới ngón tay)
+  const ngoaiLuoi = !!chon && !HINH_QUA_NHA.includes(chon);
+  const xep = het ? (ngoaiLuoi ? [...HINH_QUA_NHA, chon!] : HINH_QUA_NHA)
+    : chon && !HINH_QUA_NHA.slice(0, HINH_SAN).includes(chon) ? [chon, ...HINH_QUA_NHA.filter((h) => h !== chon)] : HINH_QUA_NHA;
   const o: (string | null)[] = [...(het ? xep : xep.slice(0, HINH_SAN)), null];
   const hang: (string | null)[][] = [];
   for (let i = 0; i < o.length; i += 4) hang.push(o.slice(i, i + 4));
