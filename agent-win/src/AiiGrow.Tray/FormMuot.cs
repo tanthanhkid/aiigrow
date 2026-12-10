@@ -39,6 +39,16 @@ internal class FormMuot : Form
     private const int GwlExStyle = -20;
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern IntPtr GetWindowLongPtr(IntPtr h, int i);
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern IntPtr SetWindowLongPtr(IntPtr h, int i, IntPtr v);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr h, IntPtr sau, int x, int y, int cx, int cy, uint co);
+    private const uint SwpNoSize = 0x1, SwpNoMove = 0x2, SwpNoZOrder = 0x4, SwpNoRedraw = 0x8, SwpNoActivate = 0x10, SwpFrameChanged = 0x20, SwpNoOwnerZOrder = 0x200;
+
+    /// <summary>Đổi kiểu mở rộng của cửa sổ và báo Windows nạp lại (SWP_FRAMECHANGED — chỉ SetWindowLong thì cờ WS_EX_COMPOSITED chưa có tác dụng:
+    /// CI 11/12 đổi mục vẫn 5–18 khung dở). Không vẽ lại ở đây (SWP_NOREDRAW) — người gọi tự vẽ một lượt.</summary>
+    private static void DatKieuMoRong(IntPtr h, long kieu)
+    {
+        SetWindowLongPtr(h, GwlExStyle, (IntPtr)kieu);
+        SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, SwpNoSize | SwpNoMove | SwpNoZOrder | SwpNoOwnerZOrder | SwpNoActivate | SwpNoRedraw | SwpFrameChanged);
+    }
 
     /// <summary>Bật WS_EX_COMPOSITED cho cửa sổ chứa <paramref name="c"/> trong lúc vẽ lại một lượt (dựng lại nội dung, cuộn) — cả cây control vẽ vào bộ đệm
     /// ngoài màn rồi đưa ra MỘT lần, Con không thấy từng thẻ hiện dần / màn cũ lẫn màn mới. Dispose ⇒ tắt cờ (cửa sổ không có cờ thường trực).</summary>
@@ -47,7 +57,7 @@ internal class FormMuot : Form
         if (c.FindForm() is not FormMuot f || f.VeGopLuonLuon || !f.IsHandleCreated || f.IsDisposed) return null;
         var cu = (long)GetWindowLongPtr(f.Handle, GwlExStyle);
         if ((cu & WsExComposited) != 0) return null;
-        SetWindowLongPtr(f.Handle, GwlExStyle, (IntPtr)(cu | WsExComposited));
+        DatKieuMoRong(f.Handle, cu | WsExComposited);
         return new TatVeGop(f);
     }
 
@@ -57,7 +67,7 @@ internal class FormMuot : Form
         {
             if (!f.IsHandleCreated || f.IsDisposed) return;
             var cu = (long)GetWindowLongPtr(f.Handle, GwlExStyle);
-            SetWindowLongPtr(f.Handle, GwlExStyle, (IntPtr)(cu & ~(long)WsExComposited));
+            DatKieuMoRong(f.Handle, cu & ~(long)WsExComposited);
         }
     }
 
