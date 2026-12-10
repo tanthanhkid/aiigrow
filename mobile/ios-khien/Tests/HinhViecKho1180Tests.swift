@@ -12,7 +12,9 @@ final class HinhViecKho1180Tests: XCTestCase {
   }
 
   func testMaCuTuChamVaMaLaGiuNhuTruoc() {
-    for m in ["sach", "ban_chai", "cay", "bat", "choi", "lau", "tim", "camera", "chay"] { XCTAssertNil(HinhViecKho.ic(hinh: m, bangChung: "anh"), m) }
+    // «sach» vừa mã cũ vừa mã kho ⇒ tính là mã kho (như icHinhViec trên main)
+    XCTAssertEqual(HinhViecKho.ic(hinh: "sach", bangChung: "anh"), "sach")
+    for m in ["ban_chai", "cay", "bat", "choi", "lau", "tim", "camera", "chay"] { XCTAssertNil(HinhViecKho.ic(hinh: m, bangChung: "anh"), m) }
     XCTAssertNil(HinhViecKho.ic(hinh: "dan_piano", bangChung: "tu_dong"))
     XCTAssertNil(HinhViecKho.ic(hinh: "ma_la", bangChung: "anh"))
     XCTAssertNil(HinhViecKho.ic(hinh: nil, bangChung: "anh"))

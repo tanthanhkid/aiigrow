@@ -63,7 +63,7 @@ public enum HinhViecKho {
   /// Mã gần nghĩa → mã trong kho.
   public static let biDanh: [String: String] = ["nau_an": "nau_com", "giat_do": "may_giat", "doc_sach": "sach", "tap_dan": "dan_piano", "the_thao": "bong_da"]
   /// Mã hình CŨ (bộ nhiệm vụ + form cũ) — giữ cách hiện trước #1166.
-  public static let maCu: Set<String> = ["ao", "ban_an", "ban_chai", "ban_hoc", "bat", "but", "camera", "cap", "cay", "chay", "choi", "day", "lau", "ngu", "rac", "rau", "rob", "sach", "the_duc", "the_tu", "tim", "vo"]
+  public static let maCu: Set<String> = ["ao", "ban_an", "ban_chai", "ban_hoc", "bat", "but", "camera", "cap", "cay", "chay", "choi", "day", "lau", "ngu", "rac", "rau", "rob", "the_duc", "the_tu", "tim", "vo"]
 
   /// Icon kho của việc; nil ⇒ dùng icon như trước (tự chấm, mã cũ, mã lạ, không có mã).
   public static func ic(hinh: String?, bangChung: String?) -> String? {

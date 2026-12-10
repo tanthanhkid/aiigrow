@@ -68,7 +68,7 @@ public static class HinhViecKho
     public static readonly IReadOnlyDictionary<string, string> BiDanh = new Dictionary<string, string> { ["nau_an"] = "nau_com", ["giat_do"] = "may_giat", ["doc_sach"] = "sach", ["tap_dan"] = "dan_piano", ["the_thao"] = "bong_da" };
 
     /// <summary>Mã hình CŨ (bộ nhiệm vụ + form cũ) — giữ cách hiện trước #1166.</summary>
-    public static readonly IReadOnlySet<string> MaCu = new HashSet<string> { "ao", "ban_an", "ban_chai", "ban_hoc", "bat", "but", "camera", "cap", "cay", "chay", "choi", "day", "lau", "ngu", "rac", "rau", "rob", "sach", "the_duc", "the_tu", "tim", "vo" };
+    public static readonly IReadOnlySet<string> MaCu = new HashSet<string> { "ao", "ban_an", "ban_chai", "ban_hoc", "bat", "but", "camera", "cap", "cay", "chay", "choi", "day", "lau", "ngu", "rac", "rau", "rob", "the_duc", "the_tu", "tim", "vo" };
 
     /// <summary>Icon kho của việc; null ⇒ dùng icon như trước (tự chấm, mã cũ, mã lạ, không có mã).</summary>
     public static string? Ic(string? hinh, string? bangChung)

@@ -22,7 +22,8 @@ KHO = re.findall(r'h\("(\w+)", "(\w+)", "[^"]+", "(\w+)"', SRC)               # 
 assert len(KHO) == 55, f"kho-hinh.ts: đọc được {len(KHO)} hình, cần 55"
 BI_DANH = dict(re.findall(r'(\w+): "(\w+)"', re.search(r"const BI_DANH[^{]*\{([^}]*)\}", SRC).group(1)))
 cu = re.search(r"const HINH_CU[^{]*\{(.*?)\n\};", SRC, re.S).group(1)
-HINH_CU = sorted(set(re.findall(r"(\w+): \[", cu)))
+# Mã cũ KHÔNG trùng mã kho — như icHinhViec: «sach» vừa cũ vừa kho ⇒ tính là mã kho (Con thấy quyển sách như Ba Mẹ chọn).
+HINH_CU = sorted(set(re.findall(r"(\w+): \[", cu)) - {ma for _, ma, _ in KHO})
 ICS = sorted({ic for _, _, ic in KHO})
 for ic in ICS: assert ic in ICON_NET, f"icon-net.json thiếu {ic}"
 

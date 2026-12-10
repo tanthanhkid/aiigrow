@@ -25,7 +25,10 @@ for (const [nen, { tep, cap }] of Object.entries(NEN)) {
     const src = doc(tep);
     const cu = src.match(/(?:MaCu|maCu)[^{\[]*[{\[]([^}\]]*)[}\]]/)![1];
     const maCu = new Set([...cu.matchAll(/"(\w+)"/g)].map((m) => m[1]));
-    for (const m of ["sach", "ban_chai", "cay", "bat", "choi", "lau", "tim", "camera", "rob", "ngu"]) {
+    // «sach» vừa mã cũ vừa mã kho ⇒ tính là mã kho (icHinhViec ra «sach») — không được nằm trong bảng mã cũ của nền
+    assert.equal(icHinhViec({ hinh: "sach" }), "sach");
+    assert.ok(!maCu.has("sach"), `${tep}: «sach» là mã kho, không phải mã cũ`);
+    for (const m of ["ban_chai", "cay", "bat", "choi", "lau", "tim", "camera", "rob", "ngu"]) {
       assert.equal(icHinhViec({ hinh: m }), null);
       assert.ok(maCu.has(m), `${tep}: thiếu mã cũ ${m}`);
     }
