@@ -37,8 +37,8 @@ struct ManChuaGhep: View {
       Text("Máy này chưa ghép").font(Diu.tieuDe).foregroundColor(Diu.chu)
       Text("Nhờ Ba Mẹ mở AiiGrow nhé.").font(Diu.phu).foregroundColor(Diu.chu2)
       VStack(alignment: .leading, spacing: 14) {
-        BuocSo(i: 1, t1: "Ba Mẹ mở AiiGrow", t2: "Bấm «Thêm máy»")
-        BuocSo(i: 2, t1: "Máy Ba Mẹ hiện mã 6 số", t2: "Mã đổi sau 10 phút")
+        BuocSo(i: 1, t1: "Ba Mẹ mở AiiGrow", t2: "Cả nhà › Ghép thêm máy")
+        BuocSo(i: 2, t1: "Chọn bé, bấm «Lấy mã ghép máy»", t2: "Máy Ba Mẹ hiện mã 6 số · đổi sau 10 phút")
         BuocSo(i: 3, t1: "Con gõ mã vào đây", t2: "Xong là ghép")
       }
       .theDiu()
@@ -101,7 +101,7 @@ struct ManNhapMa: View {
       Text("Mã hết hạn rồi").font(Diu.tieuDe).foregroundColor(Diu.chu)
       Text("Mã chỉ dùng được 10 phút.").font(Diu.phu).foregroundColor(Diu.chu2)
       VStack(alignment: .leading, spacing: 14) {
-        BuocSo(i: 1, t1: "Ba Mẹ bấm «Lấy mã mới»", t2: "Trong AiiGrow · Thêm máy")
+        BuocSo(i: 1, t1: "Ba Mẹ lấy mã mới", t2: "Bấm «Lấy mã mới» trên màn mã · hoặc Cả nhà › Ghép thêm máy › chọn bé › «Lấy mã ghép máy»")
         BuocSo(i: 2, t1: "Con gõ mã mới", t2: "Xong là ghép")
       }
       .theDiu()

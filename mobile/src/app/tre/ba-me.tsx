@@ -198,7 +198,7 @@ export default function BaMe() {
       <TheD mong>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <IconNet ten="dt" co={24} mau={D.chu} />
-          <ChuD kieu="rat" co={14.5} style={{ flex: 1 }}>{"Mở AiiGrow của Ba Mẹ → Cả nhà → hàng «… máy đã ghép» → chọn máy này → «Mã mở máy» (cuối trang)"}</ChuD>
+          <ChuD kieu="rat" co={14.5} style={{ flex: 1 }}>{"Mở AiiGrow của Ba Mẹ → Cả nhà → hàng «… máy đã ghép» → chọn máy này → «Mã mở máy» (mục Cài đặt máy)"}</ChuD>
         </View>
       </TheD>
       <View style={{ gap: 8 }}>
