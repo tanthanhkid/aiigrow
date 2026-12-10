@@ -94,6 +94,18 @@ const HINH: Record<string, [TenIcon, MauBt]> = {
   day: ["chay", "cam"], the_duc: ["chay", "cam"], rau: ["coc", "xanh"], ngu: ["trang_ngu", "tim"],
   // hình chọn ở «Ba Mẹ tự thêm» (thiết kế 6pjz1stu / bwlkjyw5 lưu thẳng tên icon)
   lau: ["lau", "lam"], chay: ["chay", "cam"], tim: ["tim", "do"], camera: ["camera", "lam"],
+  // #1165: mã hình của kho việc «Một ngày của <Con>» (55 hình màn «Chọn hình cho việc» them-468cr8si) — tạm trỏ icon gần nhất, kho hình thật thay sau
+  cay_but: ["but", "tim"], vo_ghi: ["but", "tim"], may_tinh: ["may_tinh", "tim"], chu_abc: ["sach", "tim"], ngoai_ngu: ["sach", "tim"], tu_duy: ["tia", "tim"],
+  thi_nghiem: ["coc", "xanh"], robot: ["game", "tim"], lap_trinh: ["laptop", "tim"],
+  dan_piano: ["sao", "tim"], dan_guitar: ["sao", "tim"], trong: ["sao", "tim"], hat: ["sao", "tim"], nhac: ["sao", "tim"], ve_tranh: ["but", "cam"], co_ve: ["but", "cam"],
+  thu_cong: ["sao", "cam"], lego: ["game", "cam"], may_anh: ["camera", "lam"],
+  chay_bo: ["chay", "cam"], boi: ["chay", "lam"], bong_da: ["chay", "cam"], bong_ro: ["chay", "cam"], da_cau_cau_long: ["chay", "cam"], bong_ban: ["chay", "cam"],
+  nhay_day: ["chay", "cam"], dap_xe: ["chay", "cam"], yoga: ["chay", "xanh"], hit_dat_tap_ta: ["chay", "cam"],
+  quet_nha: ["lau", "lam"], lau_nha: ["lau", "lam"], lau_ban: ["lau", "lam"], do_rac: ["lau", "xam"], may_giat: ["lau", "lam"], phoi_do: ["lau", "lam"],
+  gap_quan_ao: ["lau", "lam"], rua_chen: ["chen", "lam"], nau_com: ["chen", "cam"], nhat_rau: ["coc", "xanh"], tuoi_cay: ["tia", "xanh"], chau_cay: ["tia", "xanh"],
+  cho_thu_cung_an: ["tim", "cam"], di_cho: ["nha", "cam"], cham_ba_me: ["tim", "do"],
+  danh_rang: ["tia", "xanh"], tam_goi: ["tia", "lam"], day_dung_gio: ["dongho", "vang"], di_ngu: ["trang_ngu", "tim"], uong_nuoc: ["coc", "lam"],
+  soan_cap: ["mu", "tim"], don_giuong: ["trang_ngu", "lam"], goi_ong_ba: ["dt", "do"], viet_thiep: ["but", "do"], yeu_thuong: ["tim", "do"],
 };
 const NHOM_HINH: Record<string, [TenIcon, MauBt]> = { doc_sach: ["sach", "xanh"], viec_nha: ["chen", "lam"], hoc_tap: ["mu", "tim"], van_dong: ["chay", "cam"], ky_nang: ["sao", "vang"] };
 export const hinhNv = (x: { hinh?: string | null; nhom?: string; bang_chung?: string }): [TenIcon, MauBt] =>
