@@ -350,9 +350,11 @@ export async function nop(con: string, subId: string, b: { anh?: AnhNop[]; ghiCh
       await t(`insert into evidence(id, submission_id, child_id, mime, du_lieu, bam) values ($1,$2,$3,$4,$5,$6)`, [newId(), s.id, con, a.mime, a.buf, a.bam]);
     }
     // #433 B9: giữ số sao của việc LÚC NỘP (diem_nop) — Ba Mẹ sửa điểm việc sau đó không đổi số sao lượt đang chờ
-    await t(`update submissions set trang_thai = 'cho_duyet', nop_luc = $3, ghi_chu = coalesce(nullif($2, ''), ghi_chu), nghi_trung = nghi_trung or $4,
-             loi_nhan = null, diem_nop = $5 where id = $1`,
-      [s.id, ghiChu, now, trung, nv.diem]);
+    // #1162: «Làm lại» kèm tệp mới ⇒ cờ nghi trùng tính lại theo lần nộp này (không dính cờ lần trước — «Duyệt cả» bỏ qua lượt
+    // nghi trùng); «Cần bổ sung» chỉ thêm tệp ⇒ giữ cờ cũ
+    await t(`update submissions set trang_thai = 'cho_duyet', nop_luc = $3, ghi_chu = coalesce(nullif($2, ''), ghi_chu),
+             nghi_trung = case when $6 then $4 else nghi_trung or $4 end, loi_nhan = null, diem_nop = $5 where id = $1`,
+      [s.id, ghiChu, now, trung, nv.diem, s.trang_thai === "lam_lai" && anh.length > 0]);
     await ghiSuKien(fam, "nop_nhiem_vu", { luot: s.id, ten: nv.ten, nghi_trung: trung }, { con }, t);   // #1054: `luot` ⇒ thông báo mở đúng bài nộp
     if (trung) await canhBao(fam, "bang_chung_trung", "chu_y", `Ảnh nộp cho «${nv.ten}» giống ảnh con đã nộp trước đây`, { con, chiTiet: { submission: s.id } }, t);
     return { dong: null, fam, tuDuyet: nv.tu_duyet, trung };
@@ -376,8 +378,8 @@ async function khoaConCuaLuot(t: Q, fam: string, subId: string) {
 
 async function lay(t: Q, fam: string, subId: string) {
   // diem = số sao lúc Con nộp (#433 B9); lượt cũ chưa có diem_nop ⇒ số sao hiện tại của việc
-  const s = (await t<{ id: string; child_id: string; task_id: string; trang_thai: string; ten: string; diem: number }>(
-    `select s.id, s.child_id, s.task_id, s.trang_thai, t.ten, coalesce(s.diem_nop, t.diem) as diem from submissions s join tasks t on t.id = s.task_id
+  const s = (await t<{ id: string; child_id: string; task_id: string; trang_thai: string; ten: string; diem: number; nghi_trung: boolean }>(
+    `select s.id, s.child_id, s.task_id, s.trang_thai, t.ten, coalesce(s.diem_nop, t.diem) as diem, s.nghi_trung from submissions s join tasks t on t.id = s.task_id
      where s.id = $1 and t.family_id = $2 for update of s`, [subId, fam]))[0];
   if (!s) throw new LoiNghiepVu("khong_thay", "Không thấy nhiệm vụ cần duyệt", 404);
   if (s.trang_thai !== "cho_duyet") throw new LoiNghiepVu("da_xu_ly", "Nhiệm vụ này đã được xử lý", 409);
@@ -385,10 +387,12 @@ async function lay(t: Q, fam: string, subId: string) {
 }
 
 /** Ba Mẹ duyệt (FR-03.03): cộng điểm ngay (có thể chỉnh ±), kèm lời khen. `nguoi` null = tự duyệt (AiiRob / nhiệm vụ tin cậy). */
-export async function duyet(fam: string, subId: string, nguoi: string | null, o: { diem?: number; loiKhen?: string; tuDong?: boolean } = {}) {
+export async function duyet(fam: string, subId: string, nguoi: string | null, o: { diem?: number; loiKhen?: string; tuDong?: boolean; boQuaNghiTrung?: boolean } = {}) {
   const r = await tx(async (t) => {
     await khoaConCuaLuot(t, fam, subId);
     const s = await lay(t, fam, subId);
+    // #1162: duyệt hàng loạt không duyệt lượt có ảnh nghi trùng — kiểm trong cùng giao dịch (đã khoá lượt), không tin danh sách app gửi
+    if (o.boQuaNghiTrung && s.nghi_trung) throw new LoiNghiepVu("nghi_trung", "Giống ảnh đã nộp trước — xem trước khi duyệt", 409);
     const diem = o.diem === undefined ? s.diem : Math.round(Number(o.diem));
     if (!Number.isInteger(diem) || diem < 1 || diem > s.diem * 3 + 50) throw new LoiNghiepVu("diem_sai", "Điểm thưởng chưa hợp lệ");
     const loiKhen = String(o.loiKhen ?? "").trim().slice(0, 200) || null;
@@ -416,11 +420,14 @@ export async function tuChoi(fam: string, subId: string, nguoi: string, lyDo: st
 }
 
 /** Duyệt hàng loạt các lượt đang chờ (bỏ qua lượt đã xử lý). → số đã duyệt. `o.loiKhen` (05/11 «Duyệt cả 2»): cùng một lời khen cho mọi lượt;
- *  `o.tong` nhận tổng sao đã cộng. */
-export async function duyetHangLoat(fam: string, ids: string[], nguoi: string, o: { loiKhen?: string; tong?: { sao: number } } = {}) {
+ *  `o.tong` nhận tổng sao đã cộng. #1162: lượt có ảnh nghi trùng KHÔNG duyệt (còn chờ, Ba Mẹ mở xem từng lượt) — id của chúng vào `o.boQua`. */
+export async function duyetHangLoat(fam: string, ids: string[], nguoi: string, o: { loiKhen?: string; tong?: { sao: number }; boQua?: string[] } = {}) {
   let n = 0;
   for (const id of ids.slice(0, 50)) {
-    try { const r = await duyet(fam, id, nguoi, { loiKhen: o.loiKhen }); n++; if (o.tong) o.tong.sao += r.diem; } catch (e) { if (!(e instanceof LoiNghiepVu)) throw e; }
+    try { const r = await duyet(fam, id, nguoi, { loiKhen: o.loiKhen, boQuaNghiTrung: true }); n++; if (o.tong) o.tong.sao += r.diem; } catch (e) {
+      if (!(e instanceof LoiNghiepVu)) throw e;
+      if (e.ma === "nghi_trung") o.boQua?.push(id);
+    }
   }
   return n;
 }

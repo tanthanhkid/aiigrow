@@ -286,7 +286,7 @@ Object.assign(coBan, {
     hinh: null, so_ghi_am: x.nhom === "doc_sach" ? 1 : 0, so_anh: x.nhom === "doc_sach" ? 0 : x.so_anh })), phieu: [] },
   "GET luot/l1/bang-chung": { ds: [{ id: "e1", mime: "image/png", loai: "anh", base64: PNG, chupLuc: luc(13) }] },
   "POST luot/l1/lam-lai": { trangThai: "lam_lai" }, "POST luot/l3/lam-lai": { trangThai: "lam_lai" },
-  "POST duyet-hang-loat": (b) => ({ daDuyet: b?.ids?.length ?? 0, sao: 10 * (b?.ids?.length ?? 0) }),
+  "POST duyet-hang-loat": (b) => ({ daDuyet: b?.ids?.length ?? 0, sao: 10 * (b?.ids?.length ?? 0), boQua: [] }),
   "POST them-gio/g-moi/hoan-tac": { ok: true },
   // L10 + L14 (thiết kế chốt 06/11): quà = bảng giá sao, khoá camelCase như máy chủ; «Thêm 30 phút» KHÔNG nằm trong danh sách quà (nút đổi sao ra phút riêng của con)
   "GET qua": { ds: [
@@ -923,9 +923,11 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-canh-bao-may", "/canh-bao/a1", "Đã nói chuyện · mở khoá trò chơi"),
     M("bm-tin-khen", "/loi-khen/c1", "Khen"),
     // Duyệt (bm-duyet — L9)
-    M("bm-cho-duyet", "/cho-duyet", "Duyệt cả 3 · +30 sao"),
+    M("bm-cho-duyet", "/cho-duyet", "Duyệt cả 2 · +20 sao"),   // #1162: l3 nghi trùng không vào «Duyệt cả»
+    M("bm-cho-duyet (nghi trùng · #1162)", "/cho-duyet", "Giống ảnh đã nộp trước — xem trước khi duyệt"),
     M("bm-cho-duyet (trống)", "/cho-duyet", "Chờ duyệt", { kb: { "GET cho-duyet": { nhiemVu: [], yeuCau: [], phieu: [] }, "GET luat": { ...coBan["GET luat"], chuaXep: [] }, "GET tuan-thu": { ds: [] } } }),
-    M("bm-duyet-loat", "/duyet?con=c1", "Duyệt"),
+    M("bm-duyet-loat", "/duyet?con=c1", "Duyệt cả 2 ·"),
+    M("bm-duyet-loat (nghi trùng · #1162)", "/duyet?con=c1", "Cần xem kỹ · 1"),
     M("bm-duyet-nv", "/duyet/l1", "Khen con một câu"),
     M("bm-lam-lai", "/duyet/lam-lai?id=l1", "làm lại"),
     M("bm-duyet-xong", "/duyet-xong?luot=l1&con=c1&ten=Ken&diem=10&nv=R%E1%BB%ADa%20ch%C3%A9n&khen=Gi%E1%BB%8Fi%20l%E1%BA%AFm!", "Hoàn tác"),

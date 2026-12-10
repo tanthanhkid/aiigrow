@@ -5,6 +5,8 @@
 //  • Cần để ý · n — dòng «Cần Ba Mẹ để ý» của máy chủ trừ lời xin / bài nộp / quà (máy mất mạng, quên PIN, cảnh báo, app mới, máy chưa bảo vệ — #1035);
 //    máy chủ cũ ⇒ máy chưa bảo vệ đủ (tuan-thu?nhe=1) → /may/<id>
 //  • Con đã nộp · n — «Duyệt cả n · +S sao» (duyet-hang-loat) + từng việc → màn bằng chứng /duyet/<id>
+//  • Cần xem kỹ · n (#1162) — lượt máy chủ gắn cờ nghi trùng («Giống ảnh đã nộp trước — xem trước khi duyệt»): KHÔNG nằm trong «Duyệt cả»,
+//    phải mở xem từng lượt mới duyệt (máy chủ cũng bỏ qua lượt này ở duyet-hang-loat, trả boQua)
 //  • Quà chờ trao — «Trao quà» ⇒ bảng them-5otw85h4 (lib/trao-qua: Đã trao trừ sao / Từ chối & hoàn sao / voucher QR + hạn)
 //  • Đã xử lý hôm nay — việc tự cộng sao (AiiRob tự chấm / tự cộng sao)
 // #1054: mở từ thông báo / «Cần Ba Mẹ để ý» kèm ?xin= / ?nop= / ?qua= ⇒ cuộn tới và làm nổi đúng mục (lib/dich-cho-duyet); mục không còn chờ ⇒
@@ -162,12 +164,14 @@ export default function ChoDuyet() {
     bao(chu, k.hoan ? () => { k.hoan!().then(tai, loiHoan); } : k.kieu === "vay" && k.grant ? () => { hoanTacThemGio(k.grant!).then(tai, loiHoan); } : undefined);
     tai();
   };
+  // #1162: lượt nghi trùng tách riêng, «Duyệt cả» chỉ gồm lượt còn lại (số đếm + tổng sao trên nút theo đó)
+  const nvDuyet = nv.filter((x) => !x.nghi_trung), nvTrung = nv.filter((x) => x.nghi_trung);
   const duyetCa = () => lam(async () => {
-    const r = await bm.goi<{ daDuyet: number; sao: number }>("duyet-hang-loat", { ids: nv.map((x) => x.id) });
-    bao(`Đã duyệt ${r.daDuyet} việc · +${r.sao} sao`);
+    const r = await bm.goi<{ daDuyet: number; sao: number; boQua?: string[] }>("duyet-hang-loat", { ids: nvDuyet.map((x) => x.id) });
+    bao(`Đã duyệt ${r.daDuyet} việc · +${r.sao} sao${r.boQua?.length ? ` · ${r.boQua.length} việc giống ảnh đã nộp trước — xem trước khi duyệt` : ""}`);
     await tai();
   }, { hangDoi: true });
-  const saoCa = nv.reduce((n, x) => n + (x.sao ?? x.diem), 0);
+  const saoCa = nvDuyet.reduce((n, x) => n + (x.sao ?? x.diem), 0);
 
   // #1134 (them-nl1nwszs@10/12): hàng chip chọn bé chuẩn dưới tiêu đề, cùng vị trí các tab; «Cả nhà N» đầu hàng (= chuông) — chọn ở đây thì tab khác
   // cũng theo. Nhà một bé chỉ hiện khi có mục cả nhà (cảnh báo / máy dùng chung không gắn bé).
@@ -226,17 +230,28 @@ export default function ChoDuyet() {
         </>
       ) : null}
 
-      {nv.length ? (
+      {nvDuyet.length ? (
         <>
-          <TieuMuc chu={`Con đã nộp · ${nv.length}`} />
+          <TieuMuc chu={`Con đã nộp · ${nvDuyet.length}`} />
           {khungThe("nop", <The>
-            {nv.map((x, k) => {
+            {nvDuyet.map((x, k) => {
               const [ic, mau] = hinhNv(x);
               const loai = x.so_ghi_am ? "ghi âm" : x.so_anh ? `${x.so_anh} ảnh` : "bấm «Xong»";
               return boNoi("nop", x.id, <HangViec key={x.id} dau={k === 0} ic={ic} mau={mau} tieu={x.ten} phu={`${x.ten_con} · ${loai} · ${gioPhut(x.nop_luc)}`}
                 phai={<SaoVien n={x.sao ?? x.diem} dau nho />} bam={() => router.push(`/duyet/${x.id}` as never)} nhanDoc={`Xem bằng chứng ${x.ten}`} />);
             })}
-            {nv.length > 1 ? <View style={{ marginTop: 8 }}><Nut chu={`Duyệt cả ${nv.length} · +${saoCa} sao`} ic="tick" rong dangChay={dangChay} bam={duyetCa} /></View> : null}
+            {nvDuyet.length > 1 ? <View style={{ marginTop: 8 }}><Nut chu={`Duyệt cả ${nvDuyet.length} · +${saoCa} sao`} ic="tick" rong dangChay={dangChay} bam={duyetCa} /></View> : null}
+          </The>)}
+        </>
+      ) : null}
+
+      {nvTrung.length ? (
+        <>
+          <TieuMuc chu={`Cần xem kỹ · ${nvTrung.length}`} />
+          {khungThe("trung", <The>
+            {nvTrung.map((x, k) => boNoi("trung", x.id, <HangViec key={x.id} dau={k === 0} ic="canh_bao" mau="cam" tieu={x.ten}
+              phu={`${x.ten_con} · ${gioPhut(x.nop_luc)} · Giống ảnh đã nộp trước — xem trước khi duyệt`}
+              phai={<SaoVien n={x.sao ?? x.diem} dau nho />} bam={() => router.push(`/duyet/${x.id}` as never)} nhanDoc={`Xem bằng chứng ${x.ten}, giống ảnh đã nộp trước`} />))}
           </The>)}
         </>
       ) : null}
