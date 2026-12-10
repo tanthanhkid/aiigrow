@@ -75,6 +75,9 @@ public sealed class AppTrenMay
 {
     public string Muc { get; set; } = "";
     public string Ten { get; set; } = "";
+    /// <summary>#1154: Ba Mẹ đã cho phép app này cho bé đang dùng máy (theo luật đã đồng bộ về máy) — dịch vụ đánh dấu lúc trả danh sách,
+    /// lưới «App trên máy» ẩn đi; Ba Mẹ thu hồi ⇒ lần hỏi sau không còn dấu, app hiện lại. Vẫn trả cả app đã duyệt để khay tra tên app (hộp kết quả).</summary>
+    public bool DaDuyet { get; set; }
 }
 
 /// <summary>
@@ -99,6 +102,12 @@ public static class XinThemChonView
     public const string TheApp = "App trên máy";
     public const string TheWeb = "Trang web";
     public const string AppDaCai = "App đã cài trên máy";
+    /// <summary>#1124: ô tìm phía trên lưới app — lọc theo tên (không phân biệt hoa thường / dấu).</summary>
+    public const string TimApp = "Tìm app trên máy";
+    public const string GoiYTimApp = "Gõ tên app, ví dụ Minecraft";
+    public static string KhongThayApp(string tim) => "Không thấy app «" + tim.Trim() + "» trên máy. Con thử gõ tên khác nhé.";
+    /// <summary>#1154: mọi app trên máy đều đã được Ba Mẹ cho phép.</summary>
+    public const string DaDuyetHet = "Các app trên máy đều đã được Ba Mẹ cho phép. Con có thể xin trang web ở thẻ «Trang web».";
     public const string DangDocApp = "Đang đọc app trên máy…";
     public const string ChuaCoApp = "Chưa đọc được app trên máy. Con thử lại sau chút, hoặc gõ địa chỉ ở thẻ «Trang web».";
     public const string DiaChiWeb = "Địa chỉ trang web";
@@ -152,9 +161,61 @@ public static class XinThemChonView
             if (muc.Length == 0 || muc.StartsWith("aiigrow", StringComparison.OrdinalIgnoreCase) || !thay.Add(muc)) continue;
             var ten = string.IsNullOrWhiteSpace(a.Ten) ? muc : a.Ten.Trim();
             if (CongCuHeThongView.La(muc, ten)) continue;   // #780: công cụ hệ thống không để bé xin
-            ra.Add(new AppTrenMay { Muc = muc, Ten = ten });
+            ra.Add(new AppTrenMay { Muc = muc, Ten = ten, DaDuyet = a.DaDuyet });
         }
         ra.Sort((x, y) => string.Compare(x.Ten, y.Ten, StringComparison.CurrentCultureIgnoreCase));
         return ra;
+    }
+
+    /// <summary>#1154: mục Ba Mẹ đã cho phép theo luật trên máy — «Cho phép» (allowedApps), «Không tính phút» (learningApps), «Tính phút» (appTinhGio,
+    /// playChoices: vẫn là app đã duyệt kể cả lúc hết sao). Dùng luật GỐC của bé (trước khi trừ app «Tính phút» vì hết sao).</summary>
+    public static HashSet<string> MucDaDuyet(Policy? p)
+    {
+        var tap = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (p == null) return tap;
+        foreach (var m in p.AllowedApps.Concat(p.LearningApps).Concat(p.AppTinhGio).Concat(p.PlayChoices))
+            if (!string.IsNullOrWhiteSpace(m)) tap.Add(m.Trim());
+        return tap;
+    }
+
+    /// <summary>#1154: bản sao danh sách có dấu <see cref="AppTrenMay.DaDuyet"/> — app có mục nằm trong <paramref name="daDuyet"/>, mở rộng MỘT chiều
+    /// mục chính → bí danh đúng như lúc thực thi (<see cref="ChanAppThat.MoRongTen"/>; <paramref name="mucChinh"/>: bí danh → mục chính). Bí danh được
+    /// duyệt KHÔNG kéo mục chính thành đã duyệt (thực thi không thả mục chính ⇒ ẩn đi thì Con mất đường xin). Không sửa danh sách gốc.</summary>
+    public static List<AppTrenMay> DanhDauDaDuyet(IEnumerable<AppTrenMay>? ds, ISet<string> daDuyet, IReadOnlyDictionary<string, string>? mucChinh = null)
+    {
+        var tap = new HashSet<string>(ChanAppThat.MoRongTen(daDuyet, mucChinh), StringComparer.OrdinalIgnoreCase);
+        return (ds ?? Enumerable.Empty<AppTrenMay>())
+            .Select(a => new AppTrenMay { Muc = a.Muc, Ten = a.Ten, DaDuyet = tap.Contains((a.Muc ?? "").Trim()) })
+            .ToList();
+    }
+
+    /// <summary>#1154 + #1124: app hiện ở lưới «App trên máy» — bỏ app đã được duyệt, lọc theo ô tìm (tên hoặc mục, không phân biệt hoa thường / dấu).</summary>
+    public static List<AppTrenMay> ChoXin(IEnumerable<AppTrenMay>? ds, string? tim = null)
+    {
+        var t = BoDau(tim);
+        return (ds ?? Enumerable.Empty<AppTrenMay>())
+            .Where(a => !a.DaDuyet && (t.Length == 0 || BoDau(a.Ten).Contains(t, StringComparison.Ordinal) || BoDau(a.Muc).Contains(t, StringComparison.Ordinal)))
+            .ToList();
+    }
+
+    private const string CoDau = "àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ";
+    private const string KhongDau = "aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd";
+
+    /// <summary>Chữ thường, bỏ dấu tiếng Việt, gộp khoảng trắng — bảng tay (dự án chạy InvariantGlobalization, không dựa vào Normalize).</summary>
+    public static string BoDau(string? s)
+    {
+        var t = (s ?? "").Trim().ToLowerInvariant();
+        var sb = new System.Text.StringBuilder(t.Length);
+        var trang = false;
+        foreach (var c in t)
+        {
+            if (char.IsWhiteSpace(c)) { if (!trang && sb.Length > 0) sb.Append(' '); trang = true; continue; }
+            trang = false;
+            // dấu rời (base + U+0300/0301/0303/0309/0323…: bàn phím / tên app dạng NFD) — CharUnicodeInfo không phụ thuộc ICU
+            if (char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.NonSpacingMark) continue;
+            var i = CoDau.IndexOf(c);
+            sb.Append(i >= 0 ? KhongDau[i] : c);
+        }
+        return sb.ToString().TrimEnd();
     }
 }

@@ -379,6 +379,23 @@ public sealed class AgentRuntime
     /// <summary>Mục «Chơi bằng điểm» hiện tại — đọc thẳng Policy (không dựng cả TrayState dưới khoá cho mỗi PlayInfo).</summary>
     public IReadOnlyList<string> PlayChoices { get { lock (_gate) return _policy?.PlayChoices.ToList() ?? new List<string>(); } }
 
+    /// <summary>#1154: mục Ba Mẹ đã cho phép theo luật GỐC của bé đang dùng máy (chưa trừ app «Tính phút» lúc hết sao) — lưới «App trên máy» ẩn các app này.</summary>
+    public HashSet<string> MucDaDuyetChoBe()
+    {
+        lock (_gate)
+        {
+            var rong = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (_policy == null) return rong;
+            var p = PolicyChoBe().P;
+            // máy chung: bé khác bé của Policy mà chưa có gói luật riêng ⇒ PolicyChoBe mượn luật bé kia (có mạng: _policy; mất mạng: bản «Cần có mạng»
+            // chép nông) ⇒ không ẩn gì theo luật mượn, lưới như trước
+            var be = BeHienTai();
+            if (p.LockReason == LockReasons.CanMang) return rong;
+            if (be != null && be != _policyBe && ReferenceEquals(p, _policy)) return rong;
+            return XinThemChonView.MucDaDuyet(p);
+        }
+    }
+
     /// <summary>Policy để THỰC THI (AppLocker + đóng app): Policy cuối, trừ app chơi khi đoạn chơi offline đã vượt ngưỡng (<see cref="PhienOffline.ApDung"/>).</summary>
     public Policy? CurrentPolicy { get { lock (_gate) return ThucThi(DateTimeOffset.Now); } }
 
