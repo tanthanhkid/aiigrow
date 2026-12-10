@@ -10,7 +10,7 @@ import { bm, LoiApi, type Qua } from "./api";
 import { BangTruot, BaoLoi, ChoTai, Chu, IconNet, M, Nhan, Nut, The, gioPhut, useLam, useTai, type TenIcon } from "./ui";
 import { OLomIcon } from "./ui-viec";
 import { HangViec, TieuMuc, type PhieuCho } from "./hang-ngay";
-import { HoiLai } from "./ui-chung";
+import { HangThemCuoi, HoiLai } from "./ui-chung";
 import { icQua, tenVoucher } from "./s3";
 import { soVN } from "./so-sao";
 
@@ -29,7 +29,7 @@ const khiPhat = (iso: string) => {
 export type ViTriDaPhat = { y: number; so: number; huyDuoc: number;
   /** web: react-native-web chỉ gọi onLayout khi khối ĐỔI CỠ (không khi bị đẩy lên/xuống) ⇒ y có thể cũ — cuộn bằng chính phần tử DOM */ cuonWeb?: () => void };
 
-export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong, tieu, phaiTieu, xong, bao, lanTai, viTriDaPhat }: {
+export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong, tieu, phaiTieu, xong, bao, lanTai, viTriDaPhat, themCuoi }: {
   con: string; /** tên gọi của bé */ ten: string; /** sao con đang tiêu được (ứng = giá − sao) */ sao: number; baMe: boolean;
   /** phiếu con đã đổi đang chờ trao (của bé này) */ phieu: PhieuCho[];
   /** true (Ví sao): quà chờ trao có nút «Đã trao» + liệt kê cả phiếu không còn quà; false (tab): chỉ nhãn «Chờ trao» */ traoTaiCho?: boolean;
@@ -39,6 +39,7 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
   /** đổi mỗi lần màn tải lại (kéo để tải) ⇒ mục này tải lại theo */ lanTai?: unknown;
   /** #1061: báo vị trí khối «Đã phát gần đây» (null = không có khối) — chỉ dùng khi MucPhatQua là con trực tiếp của Man (y theo nội dung cuộn); truyền hàm ổn định (setState) */
   viTriDaPhat?: (v: ViTriDaPhat | null) => void;
+  /** #1134 (tab Việc & quà › Quà): dòng «＋ Thêm quà» ở cuối danh sách quà (thay nút «Thêm quà» khi trống) */ themCuoi?: () => void;
 }) {
   const { d, loi, matMang, tai } = useTai(async () => {
     const [qua, dp] = await Promise.all([bm.goi<{ ds: Qua[] }>(`qua?con=${encodeURIComponent(con)}`),
@@ -137,7 +138,8 @@ export function MucPhatQua({ con, ten, sao, baMe, phieu, traoTaiCho, anKhiTrong,
         ) : null}
         {/* lỗi «Đã trao» / «Hoàn tác» (không có bảng nào đang mở để hiện) */}
         <BaoLoi loi={lamTrao.loi} />
-        {baMe && !d.qua.length ? <Nut chu="Thêm quà" ic="cong" loai="vien" nho bam={() => router.push({ pathname: "/vi/qua-thu-vien", params: { con } })} /> : null}
+        {themCuoi ? <HangThemCuoi chu="Thêm quà" phu="chọn sẵn hoặc tự đặt" bam={themCuoi} />
+          : baMe && !d.qua.length ? <Nut chu="Thêm quà" ic="cong" loai="vien" nho bam={() => router.push({ pathname: "/vi/qua-thu-vien", params: { con } })} /> : null}
       </The>
 
       {daPhat.length ? (

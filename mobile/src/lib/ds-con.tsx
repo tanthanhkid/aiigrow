@@ -4,10 +4,10 @@
 //  · MotMuc (bm2-app-web@v20 · them-2nupeqju): chi tiết dùng chung với Lần đầu «Đổi app / web đã thêm» — lib/ds-chung › ChiTietMuc.
 //  · #1018 «Web của <con>»: lời xin tệp trên máy (kieu tep) cùng chỗ lời xin web + nhóm «Tệp trên máy» (tệp đã cho, «Gỡ» = con/:id/tep/go).
 //    Đọc: GET con/:id/danh-sach. Ghi: danh-sach/doi · danh-sach/bo · POST danh-sach (mục chưa có — thẻ «app mới»).
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Redirect, router } from "expo-router";
 import { View } from "react-native";
-import { bm, laChiXem, type ThongKeWeb } from "./api";
+import { bm, laChiXem, type GiaDinh, type ThongKeWeb } from "./api";
 import { boKhoiDs, doiNhom, goTep, hangCua, napBoQua, napDanhSach, phuHomNay, themVaoDs, type DongDs, type Kieu, type Nhom, type XinDs } from "./app-web";
 import { ChiTietMuc, HaiNhomMuc } from "./ds-chung";
 import type { YeuCauMoi } from "./hang-ngay";
@@ -15,7 +15,9 @@ import { laAppWeb, TheXin } from "./hom-nay-xin";
 import { HangBoQua, icCuaApp, veHoac } from "./ui-bm3";
 import { BaoLoi, ChoTai, Chu, M, Man, Nut, The, useHoanTac, useLam, useTai, type TenIcon } from "./ui";
 import { chuPhut } from "@/lib/chu-phut";
-import { quyenToi } from "./hang-ngay";
+import { quyenToi, tenGoi } from "./hang-ngay";
+import { ChipChonBe } from "./ui-chung";
+import { datBeDangChon } from "./chon-be";
 
 /** Icon một mục trong DANH SÁCH: trang / app xem video (YouTube, Netflix, TikTok) = máy quay, trang web khác không rõ loại = sách. */
 export const icMuc = (ten: string, kieu: Kieu): TenIcon => {
@@ -32,7 +34,21 @@ const khoa = (t: string) => t.trim().toLowerCase();
 export function DsMucCon(p: Parameters<typeof DsMucConTrong>[0]) {
   // #661: mở thẳng/tải lại không có ?con ⇒ về màn chọn bé thay vì «Không thấy hồ sơ Con»
   if (!p.con) return <Redirect href="/chan" />;
-  return <DsMucConTrong {...p} />;
+  return <DsMucConTrong key={p.con} {...p} />;
+}
+
+/** #1134: chip chọn bé chuẩn dưới tiêu đề «App / Web của <bé>» — đổi bé thì mở danh sách của bé đó và thành bé dùng chung mọi tab.
+ *  Mở từ ?con= (tab App & web, Hôm nay) ⇒ bé đó thành bé chung. Nhà một bé ⇒ không vẽ. */
+function ChipBeDs({ con, kieu }: { con: string; kieu: Kieu }) {
+  const g = useTai(() => bm.goi<GiaDinh>("gia-dinh"), "tab:chan");
+  const coBe = !!g.d?.con.some((x) => x.id === con);
+  useEffect(() => { if (coBe) datBeDangChon(con); }, [coBe, con]);
+  if (!g.d || g.d.con.length < 2) return null;
+  return <ChipChonBe ds={g.d.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={con} doi={(x) => {
+    if (!x || x.id === con) return;
+    datBeDangChon(x.id);
+    router.replace(kieu === "web" ? `/web/${x.id}` as never : { pathname: "/ung-dung", params: { con: x.id } });
+  }} />;
 }
 function DsMucConTrong({ con, kieu }: { con: string; kieu: Kieu }) {
   const { d, loi, matMang, tai } = useTai(async () => {
@@ -48,7 +64,8 @@ function DsMucConTrong({ con, kieu }: { con: string; kieu: Kieu }) {
   const { noi } = useHoanTac();   // #996: nhận câu «Đã thêm …» từ màn Thêm app (baoKhiVe)
   const web = kieu === "web";
   const ve = () => veHoac(`/chan?con=${con}`);
-  if (!d) return <Man lui={{ chu: "", bam: ve }} tieu={web ? "Web của con" : "App của con"}><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
+  const chips = <ChipBeDs con={con} kieu={kieu} />;
+  if (!d) return <Man lui={{ chu: "", bam: ve }} tieu={web ? "Web của con" : "App của con"}>{chips}<ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const ten = d.ds.con.ten;
   const tat = hangCua(d.ds, kieu);
   const xin = d.ds.dangXin.filter((y) => y.kieu === kieu || (web && y.kieu === "tep"));
@@ -60,6 +77,7 @@ function DsMucConTrong({ con, kieu }: { con: string; kieu: Kieu }) {
         <Nut thu chu={web ? `+ Thêm trang web cho ${ten}` : `+ Thêm app cho ${ten}`} rong
           bam={() => router.push({ pathname: web ? "/web/them" : "/ung-dung/them", params: { con } })} />
       )}>
+      {chips}
       <BaoLoi loi={loiLam} />
       {xin.map((y) => (
         <The key={y.id} style={{ paddingVertical: 2 }}>

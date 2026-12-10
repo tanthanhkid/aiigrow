@@ -1,4 +1,4 @@
-// Tab «App & web» (bàn bm-ung-dung: bm2-ung-dung-may@v21 · them-a4nqjrmp@v17 — #490): chọn bé (dải tròn kiểu Hôm nay, viên sao), thẻ navy «Máy của <con> đang ở chế độ» +
+// Tab «App & web» (bàn bm-ung-dung: bm2-ung-dung-may@v21 · them-a4nqjrmp@v17 — #490): chọn bé (chip chuẩn dưới tiêu đề — #1134), thẻ navy «Máy của <con> đang ở chế độ» +
 // công tắc «Mở hết | Theo danh sách» (lib/ds-chung › TheCheDo), «Con đang xin» (thẻ xin ngay trên tab: Trừ sao | Không trừ sao | Bỏ qua — ẩn khi Mở hết),
 // «Danh sách của <con>» hai hàng App / Web (icon + chấm nhóm vàng Trừ sao / navy Không trừ sao, «Sửa ›»), «+ Thêm app» / «+ Thêm trang web» (#967), «Đã bỏ qua N lời xin — Xem ›». Đang «Mở hết» ⇒ danh sách mờ,
 // «Đang tạm nghỉ, vẫn giữ nguyên». Đọc: gia-dinh, con/:id/danh-sach. Ghi: POST con/:id/che-do {cheDo}. (Tên tệp route giữ «chan» cho các liên kết cũ /chan?con=.)
@@ -7,8 +7,8 @@ import { useBeDangChon } from "@/lib/be-dang-chon";
 import { Pressable, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { bm, laChiXem, type GiaDinh } from "@/lib/api";
-import { saoTu, VienSao } from "@/lib/so-sao";
-import { DaiCon } from "@/lib/ui-viec";
+import { ChipChonBe } from "@/lib/ui-chung";
+import { tenGoi } from "@/lib/hang-ngay";
 import { TheCheDo } from "@/lib/ds-chung";
 import { laAppWeb, TheXin } from "@/lib/hom-nay-xin";
 import { BONG, KHOI } from "@/lib/clay";
@@ -42,10 +42,8 @@ function ChanCon({ id, ds, dau, doi }: { id: string; ds: GiaDinh["con"]; dau: Re
   useEffect(() => { idRef.current = id; }, [id]);
   const { lam, loi: loiLam, dangChay } = useLam();
   const { bao, noi } = useHoanTac();
-  // Bàn bm2-ung-dung-may: dải avatar luôn có (cả nhà một con), bấm bé nào cả màn đổi theo bé đó
-  const chips = (
-    <DaiCon ds={ds} chon={id} doi={(x) => doi(x.id)} duoi={Object.fromEntries(ds.map((x) => [x.id, <VienSao key={x.id} s={saoTu(x)} nho />]))} />
-  );
+  // #1134 (bm2-ung-dung-may@10/12): chip chọn bé chuẩn dưới tiêu đề (nhà nhiều bé), bấm bé nào cả màn đổi theo bé đó — bé dùng chung mọi tab
+  const chips = ds.length > 1 ? <ChipChonBe ds={ds.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={id} doi={(x) => x && doi(x.id)} /> : null;
   if (!d) return <View style={{ flex: 1 }}><Man tieuLon={TIEU}>{dau}{chips}<ChoTai loi={loi} matMang={matMang} tai={tai} /></Man></View>;
 
   const ten = d.ds.con.ten;

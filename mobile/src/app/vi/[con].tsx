@@ -157,7 +157,7 @@ export default function ViSao() {
       <The>
         <HangViec dau trai={<OLomIcon ic="qua" />} tieu={`Quà của ${d.ten}`} phu={d.phieu.length ? `${d.phieu.length} quà chờ trao · phát quà ở Việc & quà` : "Phát quà, quà chờ trao ở Việc & quà"}
           phai={<Chu kieu="rat" co={14} mau={M.lienKet}>Việc & quà ›</Chu>} nhanDoc={`Quà của ${d.ten} ở Việc & quà`}
-          bam={() => router.navigate({ pathname: "/diem-qua", params: { con } } as never)} />
+          bam={() => router.navigate({ pathname: "/diem-qua", params: { con, phan: "qua" } } as never)} />
       </The>
 
       <TieuMuc chu="Sao vào, sao ra, vay và trả" />
