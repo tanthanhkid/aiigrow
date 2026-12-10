@@ -82,9 +82,9 @@ export async function chepThietLap(fam: string, den: string, b: { tu?: unknown; 
     const nguon = await t<{ id: string }>(`select id from tasks where ${VIEC_RIENG} order by created_at, id`, [fam, tu]);
     const viec = nguon.map((v) => ({ cu: v.id, moi: newId() }));
     if (viec.length) await t(`insert into tasks(id, family_id, ten, mo_ta, nhom, diem, bang_chung, kieu, toi_da_ngay, toi_da_tuan, phut_toi_thieu, tu_duyet,
-               giao_cho, han, bat, hinh, lap_lai, gio_nhac, bo, created_at)
+               giao_cho, han, bat, hinh, lap_lai, gio_nhac, bo, bang_chung_ds, created_at)
              select x.moi, k.family_id, k.ten, k.mo_ta, k.nhom, k.diem, k.bang_chung, k.kieu, k.toi_da_ngay, k.toi_da_tuan, k.phut_toi_thieu, k.tu_duyet,
-               $3, k.han, true, k.hinh, k.lap_lai, k.gio_nhac, k.bo, clock_timestamp() + x.n * interval '1 millisecond'
+               $3, k.han, true, k.hinh, k.lap_lai, k.gio_nhac, k.bo, k.bang_chung_ds, clock_timestamp() + x.n * interval '1 millisecond'
              from unnest($1::text[], $2::text[]) with ordinality as x(cu, moi, n) join tasks k on k.id = x.cu`,
       [viec.map((v) => v.cu), viec.map((v) => v.moi), den]);
     // #1129 quà (Nghi 10/12 «chép TẤT CẢ»): quà nhà ĐANG BẬT chỉ áp cho Con nguồn (ap_cho chứa nguồn) ⇒ CHÉP thành món mới ap_cho = [Con đích]

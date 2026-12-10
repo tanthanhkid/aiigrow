@@ -8,7 +8,7 @@ import { kid, type NvTreSao } from "@/lib/api-tre";
 import { D } from "@/lib/diu";
 import { useLam } from "@/lib/ui";
 import { ChoD, ChuD, DongD, IcO, LoiD, ManD, NutD, SaoD, TieuD } from "@/lib/ui-diu";
-import { batDauLuc, useTaiTre } from "@/lib/ui-tre";
+import { batDauLuc, cachNop, useTaiTre } from "@/lib/ui-tre";
 
 const thuong = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const XEM: Record<string, [Parameters<typeof IcO>[0]["ic"], string, string]> = {
@@ -33,7 +33,7 @@ export default function ChiTietNv() {
     batDauLuc(r.luot);
     router.replace(`/tre/dang/${r.luot}?nv=${d.id}`);
   });
-  const xem = XEM[d.bang_chung] ?? XEM.anh;
+  const dsXem = cachNop(d).map((c) => XEM[c] ?? XEM.anh);            // #1152: Ba Mẹ cho nhiều cách ⇒ mỗi cách một dòng, con chọn một khi nộp
   const phu = [d.phut_toi_thieu ? `Làm ít nhất ${d.phut_toi_thieu} phút` : null, d.toi_da_ngay ? `Hôm nay đã làm ${d.hom_nay}/${d.toi_da_ngay} lần` : null]
     .filter(Boolean).join(" · ");
   return (
@@ -51,8 +51,8 @@ export default function ChiTietNv() {
         <DongD ic="mu" tieu="Học với AiiRob" phu="Mở app AiiRob để học — đạt là AiiRob tự cộng sao. Không cần nộp ở đây." />
       ) : (
         <>
-          <ChuD kieu="den" co={15} style={{ marginTop: 4 }}>Ba Mẹ muốn xem</ChuD>
-          <DongD ic={xem[0]} tieu={xem[1]} phu={xem[2]} />
+          <ChuD kieu="den" co={15} style={{ marginTop: 4 }}>{dsXem.length > 1 ? "Ba Mẹ muốn xem — con chọn một" : "Ba Mẹ muốn xem"}</ChuD>
+          {dsXem.map((xem) => <DongD key={xem[1]} ic={xem[0]} tieu={xem[1]} phu={xem[2]} />)}
         </>
       )}
     </ManD>

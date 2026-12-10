@@ -150,7 +150,7 @@ export default function TabNhiemVu() {
             {cua.viec.map((x, i) => {
               const [ic, mau] = hinhNv(x);
               const tu = x.bang_chung === "tu_dong";
-              const phu = tu ? "Tự chấm · không cần duyệt" : `${cauLapLai(x.lap_lai)} · ${cachBao(x.bang_chung)}${x.tu_duyet ? " · tự cộng sao" : ""}`;
+              const phu = tu ? "Tự chấm · không cần duyệt" : `${cauLapLai(x.lap_lai)} · ${(x.bang_chung_ds?.length ? x.bang_chung_ds : [x.bang_chung]).map(cachBao).join(" hoặc ")}${x.tu_duyet ? " · tự cộng sao" : ""}`;
               // #1061: chữ «Sửa ›» cạnh số sao ⇒ nhìn là biết dòng bấm được (mở Sửa việc — có «Xoá việc này»)
               return <HangViec key={x.id} dau={i === 0} ic={ic} mau={mau} tieu={x.ten} phu={moi.has(x.id) ? `Vừa thêm · ${phu}` : phu}
                 phai={baMe ? <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><SaoVien n={x.diem} nho /><Chu kieu="rat" co={14} mau={M.lienKet}>Sửa ›</Chu></View>

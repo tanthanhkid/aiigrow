@@ -1,7 +1,8 @@
-// «Sửa việc» (#1150: form chuẩn lib/form-viec-chuan, bàn 10/12 them-ncq0jtzo — Tên việc · Hình · Mục · Sao thưởng (＋) · Con nộp bằng, điền sẵn việc đang sửa)
+// «Sửa việc» (#1150: form chuẩn lib/form-viec-chuan, bàn 10/12 them-ncq0jtzo — Tên việc · Hình · Mục · Sao thưởng (＋) · Con nộp bằng (tick nhiều — #1152;
+// việc cũ loại video hiện «Ảnh» — #1159), điền sẵn việc đang sửa)
 // + bảng «Xoá việc «X»?» (them-4axhvgpl@v3); dưới form: Làm khi nào?, Nhắc con, «Ba Mẹ xem rồi mới cộng sao», «Áp cho» các con (nhà > 1 con), «Xoá việc này» (thanh đầu — #1061),
 // «Lưu việc «X»». Lưu = POST nhiem-vu/:id/luu {sua (chỉ trường đã đổi), apCho?} — MỘT giao dịch ở máy chủ (nhiem-vu.ts › luuNv): «Áp cho» thêm
-// bản sao chép đủ cột của việc (giữ bang_chung / tu_duyet gốc — việc AiiRob tự chấm vẫn tự chấm) cho con mới chọn + tắt việc này nếu con của nó bị bỏ.
+// bản sao chép đủ cột của việc (giữ bang_chung + bang_chung_ds / tu_duyet gốc — việc AiiRob tự chấm vẫn tự chấm) cho con mới chọn + tắt việc này nếu con của nó bị bỏ.
 // Đã chọn (review PR #243): thiết kế không có giờ nhắc ⇒ giữ dạng gọn — chip «Nhắc con». Đổi mục ⇒ gửi cả bo + nhom (không chọn mục ⇒ bo null, nhóm «khac»).
 // Xoá = tắt việc (bat: false — sao con đang có giữ nguyên, lịch sử giữ). Người trông giúp (dữ liệu cũ): chỉ xem.
 import { useSaoTu } from "@/lib/sao-tu-nhap";
@@ -15,7 +16,7 @@ import { viecCuaCon } from "@/lib/nv-tab";
 import { tenHopLe } from "@/lib/form-viec";
 import { ChonO } from "@/lib/ui-viec";
 import { MUC_SAO_VIEC } from "@/lib/chon-sao";
-import { boCuaMuc, FormViecChuan, gonTenMuc, HINH_VIEC, mucCuaViec, NOP_VIEC, SAO_VIEC_TOI_DA, type MucViec } from "@/lib/form-viec-chuan";
+import { boCuaMuc, doiTickNop, FormViecChuan, gonTenMuc, HINH_VIEC, mucCuaViec, nopCuaViec, NOP_VIEC, SAO_VIEC_TOI_DA, type MucViec } from "@/lib/form-viec-chuan";
 import { HoiLai } from "@/lib/ui-chung";
 import { MucTieu } from "@/lib/ui-bm3";
 
@@ -35,7 +36,7 @@ export default function SuaViec() {
   const st = useSaoTu(SAO_VIEC_TOI_DA);          // #1150: «＋» tự nhập số sao (1–1000)
   const saoLoi = st.loi;
   const [lap, setLap] = useState<string | null>(null);
-  const [bc, setBc] = useState<string | null>(null);
+  const [bc, setBc] = useState<string[] | null>(null);    // #1152: các cách nộp (null = chưa đổi)
   const [duyet, setDuyet] = useState<boolean | null>(null);
   const [apCho, setApCho] = useState<string[] | null>(null);
   const [xoa, setXoa] = useState(false);
@@ -47,7 +48,7 @@ export default function SuaViec() {
   const v = d.v;
   if (!v) return <Man lui={{ chu: "" }} tieu={tieu}><Bao loai="lam" ic="tick" tieu="Việc này không còn nữa" loi="Có thể người khác trong nhà đã xoá." /></Man>;
   const lapGoc = v.lap_lai ?? ((v as { kieu?: string }).kieu === "mot_lan" ? "mot_lan" : "hang_ngay");
-  const bcGoc = v.bang_chung === "tu_dong" ? "xong" : v.bang_chung;
+  const bcGoc = nopCuaViec(v);
   const goc = { ten: v.ten, sao: v.diem, lap: lapGoc, bc: bcGoc, duyet: !v.tu_duyet, apCho: v.giao_cho ? [v.giao_cho] : d.con.map((c) => c.id),
     hinh: v.hinh ?? "", nhac: v.gio_nhac ?? "" };
   const f = { ten: ten ?? goc.ten, sao: st.dung(sao ?? goc.sao), lap: lap ?? goc.lap, bc: bc ?? goc.bc, duyet: duyet ?? goc.duyet, apCho: apCho ?? goc.apCho,
@@ -59,7 +60,7 @@ export default function SuaViec() {
   const dsHinh = goc.hinh && !HINH_VIEC.includes(goc.hinh) ? [goc.hinh, ...HINH_VIEC] : HINH_VIEC;
   const dsNhac = [{ gia: "", chu: "Không nhắc" }, ...[...new Set([...NHAC, ...(goc.nhac ? [goc.nhac] : [])])].sort().map((x) => ({ gia: x, chu: x.replace(/^0/, "") }))];
   const dsLap = LAP.some((x) => x.gia === lapGoc) ? LAP : [...LAP, { gia: lapGoc, chu: lapGoc === "mot_lan" ? "Một lần" : "Các thứ đã chọn" }];
-  const dsBao = NOP_VIEC.some((x) => x.gia === bcGoc) ? NOP_VIEC : [...NOP_VIEC, { gia: bcGoc, chu: bcGoc === "viet" ? "Chữ" : bcGoc }];
+  const dsBao = [...NOP_VIEC, ...bcGoc.filter((g) => !NOP_VIEC.some((x) => x.gia === g)).map((g) => ({ gia: g, chu: g }))];
   const dsSao = MUC_SAO_VIEC.includes(goc.sao) ? [...MUC_SAO_VIEC] : [...MUC_SAO_VIEC, goc.sao].sort((a, b) => a - b);
   const conCua = v.giao_cho ? d.con.find((c) => c.id === v.giao_cho) : null;
   const tenCon = conCua ? tenGoi(conCua.ten) : "Các con";
@@ -71,7 +72,7 @@ export default function SuaViec() {
     if (f.ten.trim() !== goc.ten) than.ten = f.ten.trim();
     if (f.sao !== goc.sao) than.diem = f.sao;
     if (f.lap !== goc.lap) { than.lap_lai = f.lap; if (goc.lap === "mot_lan") than.toi_da_ngay = 1; }
-    if (f.bc !== goc.bc) than.bang_chung = f.bc;
+    if (f.bc.join(",") !== goc.bc.join(",")) { than.bang_chung = f.bc[0]; than.bang_chung_ds = f.bc; }
     if (f.duyet !== goc.duyet) than.tu_duyet = !f.duyet;
     if (f.hinh !== goc.hinh) than.hinh = f.hinh;
     if (f.nhac !== goc.nhac) than.gio_nhac = f.nhac || null;
@@ -109,7 +110,7 @@ export default function SuaViec() {
         <>
           <FormViecChuan ten={f.ten} doiTen={setTen} hinh={f.hinh} doiHinh={setHinh} dsHinh={dsHinh}
             muc={fMuc} doiMuc={setMuc} tenMuc={fTenMuc} doiTenMuc={setTenMuc}
-            sao={sao ?? goc.sao} doiSao={setSao} dsSao={dsSao} st={st} nop={[f.bc]} doiNop={setBc} dsNop={dsBao} />
+            sao={sao ?? goc.sao} doiSao={setSao} dsSao={dsSao} st={st} nop={f.bc} doiNop={(x) => setBc(doiTickNop(f.bc, x))} dsNop={dsBao} />
           <MucTieu chu="Làm khi nào?" />
           <ChonO ds={dsLap} chon={f.lap} doi={setLap} />
           <MucTieu chu="Nhắc con" />

@@ -17,7 +17,22 @@ export const NHOM_NV = ["doc_sach", "viec_nha", "hoc_tap", "van_dong", "ky_nang"
 // 05/11 (thiết kế chốt L9): thêm «xong» (Con bấm «Xong», không cần bằng chứng). Nhận thêm bí danh khi tạo/sửa: «viet» = van_ban (viết kể lại),
 // «tu_cham» = tu_dong (Học với AiiRob tự chấm) — lưu theo tên cũ để agent / khay cũ và webhook AiiRob không đổi.
 export const BANG_CHUNG = ["anh", "video", "ghi_am", "van_ban", "tu_dong", "xong"] as const;
-const BI_DANH_BC: Record<string, string> = { viet: "van_ban", tu_cham: "tu_dong" };
+// #1159: «video» chưa nhận được (máy chủ chỉ nhận ảnh / ghi âm) ⇒ coi như «anh»: việc cũ loại video Con nộp bằng ảnh, form không còn chọn video.
+const BI_DANH_BC: Record<string, string> = { viet: "van_ban", tu_cham: "tu_dong", video: "anh", ghi: "ghi_am" };
+/** #1152: thứ tự chuẩn các cách nộp trong `bang_chung_ds` (so sánh / hiển thị ổn định, không theo thứ tự Ba Mẹ bấm). */
+const THU_TU_BC = ["anh", "ghi_am", "van_ban", "xong", "tu_dong"];
+/** #1152: chuẩn hoá danh sách cách nộp: bí danh (viet, video…) → tên lưu; bỏ giá trị lạ, trùng; `tu_dong` (AiiRob tự chấm) không đi chung cách khác.
+ *  Rỗng ⇒ ["anh"] (như kiemNv cũ: giá trị lạ = ảnh). */
+function chuanDsBc(ds: unknown[]): string[] {
+  const co = new Set(ds.map((x) => BI_DANH_BC[String(x)] ?? String(x)).filter((x) => (BANG_CHUNG as readonly string[]).includes(x) && x !== "video"));
+  if (co.has("tu_dong")) return ["tu_dong"];
+  const ra = THU_TU_BC.filter((x) => co.has(x));
+  return ra.length ? ra : ["anh"];
+}
+/** #1152: các cách Con được nộp của một việc — cột mảng `bang_chung_ds` nếu có, không thì việc cũ = mảng một phần tử `[bang_chung]`. */
+export function dsBc(nv: { bang_chung: string; bang_chung_ds?: string[] | null }): string[] {
+  return chuanDsBc(Array.isArray(nv.bang_chung_ds) && nv.bang_chung_ds.length ? nv.bang_chung_ds : [nv.bang_chung]);
+}
 export const ANH_TOI_DA = 400 * 1024;          // byte sau khi giải base64 — app nén ảnh ≤ 300 KB trước khi gửi (KE-HOACH 5.2)
 const GHI_AM_TOI_DA = 2 * 1024 * 1024;  // ghi âm ≤ 2 MB (≈ 2 phút AAC 64 kbps)
 /** lap_lai: mot_lan | hang_ngay | ngay_thuong (T2–T6) | cuoi_tuan | thu:1,3,5 (0 = CN). null = như cũ (mỗi ngày, theo tần suất). */
@@ -41,7 +56,7 @@ export const MAU: Record<"nhi" | "teen", MauNv[]> = {
     { ten: "Gấp quần áo", mo_ta: "Gấp quần áo của con cho ngay ngắn.", nhom: "viec_nha", diem: 5, bang_chung: "anh", toi_da_ngay: 1 },
     { ten: "Rửa chén sau bữa ăn", mo_ta: "Rửa sạch chén, chụp bồn rửa sạch.", nhom: "viec_nha", diem: 10, bang_chung: "anh", toi_da_ngay: 3 },
     { ten: "Học 1 bài với AiiRob", mo_ta: "Học xong một bài với AiiRob — đạt là tự cộng điểm.", nhom: "hoc_tap", diem: 20, bang_chung: "tu_dong", tu_duyet: true },
-    { ten: "Nhảy dây 10 phút", mo_ta: "Nhảy dây 10 phút, nhờ người lớn quay hoặc chụp.", nhom: "van_dong", diem: 5, bang_chung: "anh", phut_toi_thieu: 10, toi_da_ngay: 1 },
+    { ten: "Nhảy dây 10 phút", mo_ta: "Nhảy dây 10 phút, nhờ người lớn chụp giúp một tấm.", nhom: "van_dong", diem: 5, bang_chung: "anh", phut_toi_thieu: 10, toi_da_ngay: 1 },
     { ten: "Tự chuẩn bị cặp sách", mo_ta: "Soạn sách vở cho ngày mai.", nhom: "ky_nang", diem: 5, bang_chung: "anh", toi_da_ngay: 1 },
     { ten: "Đánh răng tối 7 ngày liền", mo_ta: "Thử thách tuần: không quên đánh răng buổi tối.", nhom: "ky_nang", diem: 30, bang_chung: "van_ban", kieu: "thu_thach", toi_da_tuan: 1 },
   ],
@@ -58,7 +73,7 @@ export const MAU: Record<"nhi" | "teen", MauNv[]> = {
   ],
 };
 
-type Nv = { id: string; family_id: string; ten: string; mo_ta: string; nhom: string; diem: number; bang_chung: string; kieu: string;
+type Nv = { id: string; family_id: string; ten: string; mo_ta: string; nhom: string; diem: number; bang_chung: string; bang_chung_ds?: string[] | null; kieu: string;
   toi_da_ngay: number | null; toi_da_tuan: number | null; phut_toi_thieu: number; tu_duyet: boolean; giao_cho: string | null; han: Date | null; bat: boolean;
   hinh?: string | null; lap_lai?: string | null; gio_nhac?: string | null; bo?: string | null };
 
@@ -81,15 +96,16 @@ function kiemNv(b: Record<string, unknown>, kiemDoDai = true) {
   const diem = Math.round(Number(b.diem));
   if (!Number.isInteger(diem) || diem < 1 || diem > 1000) throw new LoiNghiepVu("diem_sai", "Điểm thưởng là số nguyên từ 1");
   const nhom = (NHOM_NV as readonly string[]).includes(String(b.nhom)) ? String(b.nhom) : "khac";
-  const bc0 = BI_DANH_BC[String(b.bang_chung)] ?? String(b.bang_chung);
-  const bc = (BANG_CHUNG as readonly string[]).includes(bc0) ? bc0 : "anh";
+  // #1152: nhận `bang_chung_ds` (mảng — app mới) hoặc `bang_chung` (một giá trị — khay / agent / app cũ; mảng cũng nhận). Lưu: bang_chung = cách đầu,
+  //   bang_chung_ds = mảng khi có từ hai cách (một cách ⇒ null, dòng giống hệt việc cũ).
+  const ds = chuanDsBc(Array.isArray(b.bang_chung_ds) && b.bang_chung_ds.length ? b.bang_chung_ds : Array.isArray(b.bang_chung) ? b.bang_chung : [b.bang_chung]);
   const so = (v: unknown, max: number) => (v === null || v === undefined || v === "" ? null : Math.min(max, Math.max(1, Math.round(Number(v)) || 1)));
   const lapLai = b.lap_lai === null || b.lap_lai === undefined || b.lap_lai === "" ? null : String(b.lap_lai);
   if (lapLai !== null && !LAP_LAI.test(lapLai)) throw new LoiNghiepVu("lap_lai_sai", "Chọn lặp lại: một lần, hằng ngày, ngày thường, cuối tuần hoặc các thứ");
   const gioNhac = b.gio_nhac === null || b.gio_nhac === undefined || b.gio_nhac === "" ? null : String(b.gio_nhac);
   if (gioNhac !== null && !/^([01]\d|2[0-3]):[0-5]\d$/.test(gioNhac)) throw new LoiNghiepVu("gio_nhac_sai", "Giờ nhắc chưa đúng (HH:MM)");
   return {
-    ten, diem, nhom, bang_chung: bc, mo_ta: String(b.mo_ta ?? "").trim().slice(0, 300),
+    ten, diem, nhom, bang_chung: ds[0], bang_chung_ds: ds.length > 1 ? ds : null, mo_ta: String(b.mo_ta ?? "").trim().slice(0, 300),
     // «Một lần» của lặp lại = kiểu mot_lan (một lượt được duyệt là xong)
     kieu: lapLai === "mot_lan" ? "mot_lan" : ["thuong", "mot_lan", "thu_thach"].includes(String(b.kieu)) ? String(b.kieu) : "thuong",
     hinh: b.hinh === null || b.hinh === undefined ? null : String(b.hinh).trim().slice(0, 40) || null,
@@ -110,10 +126,10 @@ export async function taoNv(fam: string, b: Record<string, unknown>, nguoi?: str
   if (han && !Number.isFinite(han.getTime())) throw new LoiNghiepVu("han_sai", "Hạn hoàn thành chưa đúng");
   const id = newId();
   await t(`insert into tasks(id, family_id, ten, mo_ta, nhom, diem, bang_chung, kieu, toi_da_ngay, toi_da_tuan, phut_toi_thieu, tu_duyet, giao_cho, han,
-             hinh, lap_lai, gio_nhac, bo)
-           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+             hinh, lap_lai, gio_nhac, bo, bang_chung_ds)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
     [id, fam, v.ten, v.mo_ta, v.nhom, v.diem, v.bang_chung, v.kieu, v.toi_da_ngay, v.toi_da_tuan, v.phut_toi_thieu, v.tu_duyet, giao, han,
-      v.hinh, v.lap_lai, v.gio_nhac, v.bo]);
+      v.hinh, v.lap_lai, v.gio_nhac, v.bo, v.bang_chung_ds]);
   if (giao) await ghiSuKien(fam, "giao_nhiem_vu", { ten: v.ten, diem: v.diem }, { con: giao, nguoi }, t);
   return id;
 }
@@ -150,18 +166,20 @@ export async function suaNv(fam: string, id: string, b: Record<string, unknown>,
   const doiTen = b.ten !== undefined && String(b.ten ?? "").trim().slice(0, TEN_NV_TOI_DA) !== cu.ten;
   // bỏ «Một lần» (lap_lai khác mot_lan) mà không gửi kieu ⇒ không còn là việc một lần
   const boMotLan = b.lap_lai !== undefined && b.lap_lai !== "mot_lan" && b.kieu === undefined && cu.kieu === "mot_lan";
-  const v = kiemNv({ ...cu, ...b, ...(boMotLan ? { kieu: "thuong" } : {}) }, doiTen);
+  // #1152: app / khay cũ chỉ gửi `bang_chung` (một cách) ⇒ thay cả danh sách cũ (không để bang_chung_ds của dòng cũ đè lên lựa chọn mới)
+  const boDs = b.bang_chung !== undefined && b.bang_chung_ds === undefined ? { bang_chung_ds: null } : {};
+  const v = kiemNv({ ...cu, ...b, ...boDs, ...(boMotLan ? { kieu: "thuong" } : {}) }, doiTen);
   const batMoi = b.bat === undefined ? cu.bat : b.bat === true;
   await t(`update tasks set ten=$2, mo_ta=$3, nhom=$4, diem=$5, bang_chung=$6, kieu=$7, toi_da_ngay=$8, toi_da_tuan=$9, phut_toi_thieu=$10,
-           tu_duyet=$11, bat=$12, hinh=$13, lap_lai=$14, gio_nhac=$15, bo=$16 where id = $1`,
+           tu_duyet=$11, bat=$12, hinh=$13, lap_lai=$14, gio_nhac=$15, bo=$16, bang_chung_ds=$17 where id = $1`,
     [id, v.ten, v.mo_ta, v.nhom, v.diem, v.bang_chung, v.kieu, v.toi_da_ngay, v.toi_da_tuan, v.phut_toi_thieu, v.tu_duyet, batMoi,
-      v.hinh, v.lap_lai, v.gio_nhac, v.bo]);
+      v.hinh, v.lap_lai, v.gio_nhac, v.bo, v.bang_chung_ds]);
   // #961: một dòng nhật ký cho mỗi lần Ba Mẹ sửa / xoá (so giá trị cũ, không ghi khi không đổi gì)
   const o = { con: cu.giao_cho ?? null, nguoi: nguoi ?? null };
   if (cu.bat && !batMoi) { await ghiSuKien(fam, "xoa_nhiem_vu", { ten: cu.ten }, o, t); return; }
   if (!cu.bat && batMoi) await ghiSuKien(fam, "sua_nhiem_vu", { ten: v.ten, khoi_phuc: true }, o, t);
   const k = (x: unknown) => JSON.stringify(x ?? null);
-  const COT = ["ten", "mo_ta", "nhom", "diem", "bang_chung", "kieu", "toi_da_ngay", "toi_da_tuan", "phut_toi_thieu", "tu_duyet", "hinh", "lap_lai", "gio_nhac", "bo"] as const;
+  const COT = ["ten", "mo_ta", "nhom", "diem", "bang_chung", "bang_chung_ds", "kieu", "toi_da_ngay", "toi_da_tuan", "phut_toi_thieu", "tu_duyet", "hinh", "lap_lai", "gio_nhac", "bo"] as const;
   // so với bản cũ ĐÃ chuẩn hoá cùng cách (dòng cũ: bí danh bằng chứng, nhóm lạ…) ⇒ Lưu không đổi gì không ra «sửa việc»
   let cuChuan: unknown = cu;
   try { cuChuan = kiemNv({ ...cu }, false); } catch { /* dòng cũ không qua kiểm ⇒ so bản thô */ }
@@ -172,7 +190,7 @@ export async function suaNv(fam: string, id: string, b: Record<string, unknown>,
 
 /** POST nhiem-vu/:id/luu {sua?, apCho?: id Con[]} — «Lưu việc» ở màn Sửa việc (thiết kế 14/11 bm-viec-duyet/06) trong MỘT giao dịch (review PR #243):
  *  sửa các trường đã đổi (như POST nhiem-vu/:id), rồi «Áp cho»: mỗi việc của máy chủ thuộc MỘT Con (hoặc cả nhà) ⇒ Con mới chọn nhận một BẢN SAO
- *  chép đủ mọi cột của việc (giữ `bang_chung` / `tu_duyet` gốc — việc AiiRob tự chấm vẫn `tu_dong`, không thành «Bấm Xong» tự cộng sao); Con đã có
+ *  chép đủ mọi cột của việc (giữ `bang_chung` + `bang_chung_ds` (#1152) / `tu_duyet` gốc — việc AiiRob tự chấm vẫn `tu_dong`, không thành «Bấm Xong» tự cộng sao); Con đã có
  *  việc đang bật cùng tên (của riêng Con hoặc cả nhà) thì bỏ qua; con của việc này (hoặc «cả nhà») không còn trong danh sách ⇒ tắt việc này.
  *  → {ok, taoMoi, tat}. `apCho` rỗng ⇒ 400 `chua_chon`; id Con lạ ⇒ 404. */
 export async function luuNv(fam: string, id: string, b: { sua?: unknown; apCho?: unknown }, nguoi?: string) {
@@ -190,7 +208,7 @@ export async function luuNv(fam: string, id: string, b: { sua?: unknown; apCho?:
     const co = await t<{ id: string; ten: string; giao_cho: string | null }>(`select id, ten, giao_cho from tasks where family_id = $1 and bat and id <> $2`, [fam, id]);
     const moi = ap.filter((c) => c !== (giu ? v.giao_cho : null) && !co.some((x) => x.ten === v.ten && (x.giao_cho === c || x.giao_cho === null)));
     for (const c of moi) {
-      const banSao = await taoNv(fam, { ten: v.ten, mo_ta: v.mo_ta, nhom: v.nhom, diem: v.diem, bang_chung: v.bang_chung, kieu: v.kieu, toi_da_ngay: v.toi_da_ngay,
+      const banSao = await taoNv(fam, { ten: v.ten, mo_ta: v.mo_ta, nhom: v.nhom, diem: v.diem, bang_chung: v.bang_chung, bang_chung_ds: v.bang_chung_ds, kieu: v.kieu, toi_da_ngay: v.toi_da_ngay,
         toi_da_tuan: v.toi_da_tuan, phut_toi_thieu: v.phut_toi_thieu, tu_duyet: v.tu_duyet, hinh: v.hinh, lap_lai: v.lap_lai, gio_nhac: v.gio_nhac, bo: v.bo,
         han: v.han, giao_cho: c }, nguoi, t, true);
       // #433 B6: lượt Con này đã làm trên việc gốc (cả nhà) đi theo bản sao của Con — việc «một lần» đã xong vẫn là đã xong,
@@ -269,7 +287,7 @@ export async function nvCuaCon(con: string, now = new Date(), o: { kemTuCham?: b
       ? { ly_do: cuoi.ly_do, luc: new Date(cuoi.duyet_luc).toISOString() } : null;
     if (tt !== "da_xong") ra.push({ ...nv, trang_thai_con: tt, luot_dang: dang?.id ?? null, hom_nay: d.ngay, dang_cho: cho, sao: nv.diem,
       lam_lai: dang?.trang_thai === "lam_lai", ly_do: dang && dang.trang_thai !== "dang_lam" ? dang.ly_do : null, loi_nhan: dang?.loi_nhan ?? null,
-      tu_cham: nv.bang_chung === "tu_dong", tu_choi: tuChoi, toi_da_ngay: toiDa });
+      tu_cham: nv.bang_chung === "tu_dong", tu_choi: tuChoi, toi_da_ngay: toiDa, bang_chung_ds: dsBc(nv) });
   }
   return ra;
 }
@@ -299,8 +317,11 @@ export async function batDau(con: string, taskId: string) {
 export type AnhNop = { mime?: string; base64?: string };
 
 /** Con nộp bằng chứng (từ «Đang làm», «Cần bổ sung» hoặc «Làm lại»). Tự duyệt nếu nhiệm vụ bật tự duyệt. → {trang_thai, nghi_trung}.
- *  05/11: `ghiAm` = một bản ghi âm (audio/*, ≤ 2 MB) cho việc «ghi_am» (vd Đọc sách); «xong» không cần bằng chứng. */
-export async function nop(con: string, subId: string, b: { anh?: AnhNop[]; ghiChu?: unknown; ghiAm?: AnhNop | null; batBuocGhiAm?: boolean }, now = new Date()) {
+ *  05/11: `ghiAm` = một bản ghi âm (audio/*, ≤ 2 MB) cho việc «ghi_am» (vd Đọc sách); «xong» không cần bằng chứng.
+ *  #1152: việc có nhiều cách nộp (`dsBc`) — app Con mới gửi `cach` (anh | ghi_am | van_ban | xong; bí danh viet / ghi / video nhận): cách không nằm
+ *  trong danh sách Ba Mẹ tick, hoặc kèm ảnh / ghi âm mà Ba Mẹ không cho cách đó ⇒ 409 `cach_khong_duoc`; rồi chỉ kiểm bằng chứng của cách đã chọn.
+ *  Không gửi `cach` (khay / app cũ) ⇒ nhận khi bằng chứng đủ cho MỘT cách bất kỳ trong danh sách (việc một cách: y như trước). */
+export async function nop(con: string, subId: string, b: { anh?: AnhNop[]; ghiChu?: unknown; ghiAm?: AnhNop | null; batBuocGhiAm?: boolean; cach?: unknown }, now = new Date()) {
   const anh = (Array.isArray(b.anh) ? b.anh : []).slice(0, 3).map((a) => {
     const mime = /^image\/(jpeg|png|webp)$/.test(String(a?.mime)) ? String(a.mime) : null;
     const buf = Buffer.from(String(a?.base64 ?? ""), "base64");
@@ -336,10 +357,26 @@ export async function nop(con: string, subId: string, b: { anh?: AnhNop[]; ghiCh
       throw new LoiNghiepVu("chua_du_gio", `Làm thêm ${Math.ceil(nv.phut_toi_thieu - daPhut)} phút nữa rồi nộp nhé`, 409);
     // «Làm lại» (05/11): Ba Mẹ nhờ làm lại ⇒ phải nộp bằng chứng MỚI như lần đầu
     const lanDau = s.trang_thai === "dang_lam" || s.trang_thai === "lam_lai";
-    if (nv.bang_chung === "anh" && !coAnh && lanDau) throw new LoiNghiepVu("thieu_anh", "Chụp ảnh bằng chứng rồi nộp nhé");
-    // khay Windows/Mac chưa ghi âm được ⇒ chỉ app Con mới (gửi batBuocGhiAm) bắt buộc; khay nộp không kèm ghi âm vẫn được, Ba Mẹ duyệt
-    if (nv.bang_chung === "ghi_am" && !coGhiAm && lanDau && b.batBuocGhiAm) throw new LoiNghiepVu("thieu_ghi_am", "Ghi âm rồi nộp nhé");
-    if (nv.bang_chung === "van_ban" && ghiChu.length < 3) throw new LoiNghiepVu("thieu_chu", "Viết vài câu kể lại rồi nộp nhé");
+    // #1152: kiểm theo cách nộp (một việc có thể nhiều cách). Mỗi cách: [đủ bằng chứng chưa, lỗi khi thiếu]
+    const duoc = dsBc(nv);
+    const coCach = b.cach !== undefined && b.cach !== null && b.cach !== "";
+    const LOI_THIEU: Record<string, [boolean, () => LoiNghiepVu]> = {
+      anh: [coAnh || !lanDau, () => new LoiNghiepVu("thieu_anh", "Chụp ảnh bằng chứng rồi nộp nhé")],
+      // khay Windows/Mac chưa ghi âm được ⇒ việc CHỈ ghi âm: chỉ app Con mới (gửi batBuocGhiAm) bắt buộc; khay nộp không kèm ghi âm vẫn được, Ba Mẹ duyệt.
+      // #1152: việc nhiều cách: khay (không gửi cách) chỉ thấy cách đầu (`bang_chung`) ⇒ cách đầu là ghi âm thì nộp trống vẫn được như việc chỉ ghi âm;
+      //   cách đầu là ảnh (Ảnh hoặc Ghi âm) thì khay nộp trống KHÔNG lọt yêu cầu ảnh; app mới chọn «Ghi âm» (gửi cách) phải có bản ghi thật.
+      ghi_am: [coGhiAm || !lanDau || ((duoc.length === 1 || (duoc[0] === "ghi_am" && !coCach)) && !b.batBuocGhiAm), () => new LoiNghiepVu("thieu_ghi_am", "Ghi âm rồi nộp nhé")],
+      van_ban: [ghiChu.length >= 3, () => new LoiNghiepVu("thieu_chu", "Viết vài câu kể lại rồi nộp nhé")],
+    };
+    const khongDuoc = () => new LoiNghiepVu("cach_khong_duoc", "Ba Mẹ chưa cho nộp bằng cách này — con chọn cách khác nhé", 409);
+    if (coCach) {
+      const cach = BI_DANH_BC[String(b.cach)] ?? String(b.cach);
+      if (!duoc.includes(cach) || (coAnh && !duoc.includes("anh")) || (coGhiAm && !duoc.includes("ghi_am"))) throw khongDuoc();
+      const k = LOI_THIEU[cach];
+      if (k && !k[0]) throw k[1]();
+    } else if (!duoc.some((c) => !LOI_THIEU[c] || LOI_THIEU[c][0])) {
+      throw LOI_THIEU[duoc[0]][1]();        // không cách nào đủ ⇒ báo theo cách đầu (việc một cách: đúng lỗi như trước)
+    }
     // «Làm lại»: bằng chứng phải MỚI — nộp lại đúng tệp đã nộp cho lượt này ⇒ từ chối
     if (s.trang_thai === "lam_lai") for (const a of anh)
       if ((await t(`select 1 from evidence where submission_id = $1 and bam = $2 limit 1`, [s.id, a.bam])).length)

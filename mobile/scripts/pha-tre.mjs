@@ -408,6 +408,33 @@ await kichBan("Việc «bấm Xong» ⇒ nộp không cần bằng chứng", asy
   await xet(coGoi("luot/l8/nop", (b) => (b.anh == null || (Array.isArray(b.anh) && !b.anh.length)) && !b.ghiAm), "nộp không kèm ảnh / ghi âm");
 });
 
+// #1152: Ba Mẹ tick nhiều cách nộp (bang_chung_ds) ⇒ con thấy đủ các cách đã tick, cách chưa tick không hiện; gửi kèm `cach`.
+// #1159: việc cũ loại «video» ⇒ màn chụp ảnh.
+await kichBan("#1152 Việc nhiều cách nộp: con chọn một trong các cách Ba Mẹ tick; #1159 việc video cũ ⇒ chụp ảnh", async () => {
+  kb["GET nhiem-vu"] = { ds: [...DS_NV, nv("t7", "Tưới cây", "viec_nha", 5, { bang_chung_ds: ["anh", "ghi_am"] }), nv("t8", "Nhảy dây 10 phút", "van_dong", 5, { bang_chung: "video" })] };
+  await di("/tre/nhiem-vu");
+  await xet(await doi("Chụp ảnh hoặc Ghi âm"), "danh sách ghi đủ các cách nộp của việc");
+  await di("/tre/nv/t7");
+  await xet(await doi("Ba Mẹ muốn xem — con chọn một") && await doi("Bản ghi âm") && await doi("Ảnh việc đã làm"), "chi tiết: mỗi cách một dòng");
+  await di("/tre/chup/l9?nv=t7");
+  await xet(await doi("Ảnh 1/1 · Tưới cây"), "mở theo cách đầu (ảnh)");
+  const nut = () => js(`[...document.querySelectorAll('[role="tab"]')].map((e) => e.getAttribute("aria-label"))`);
+  const ds = await nut();
+  await xet(ds?.includes("Nộp bằng ảnh") && ds?.includes("Nộp bằng ghi âm") && !ds?.includes("Nộp bằng viết") && !ds?.includes("Nộp bằng xong"), `chỉ hiện cách đã tick: ${JSON.stringify(ds)}`);
+  await xet(await chupVaGui(), "chụp ⇒ xem lại ⇒ «Gửi Ba Mẹ»");
+  await xet(await doi("Ba Mẹ đang xem nha!", 9000), "nộp ảnh ⇒ chờ duyệt");
+  await xet(coGoi("luot/l9/nop", (b) => b.cach === "anh" && b.anh?.length === 1), "gửi kèm cách đã chọn");
+  await di("/tre/chup/l9?nv=t7");
+  await doi("Ảnh 1/1 · Tưới cây");
+  await bamNhan("Nộp bằng ghi âm");
+  await xet(await doi("Bắt đầu ghi âm") || await doi("Máy này chưa ghi âm được"), "đổi sang ghi âm");
+  await di("/tre/chup/l9?nv=t0");
+  await doi("Ảnh 1/1 · Rửa chén sau bữa ăn");
+  await xet(!(await nut())?.length, "việc một cách ⇒ không hiện nút chọn cách");
+  await di("/tre/chup/l9?nv=t8");
+  await xet(await doi("Ảnh 1/1 · Nhảy dây 10 phút"), "#1159: việc cũ loại video ⇒ màn chụp ảnh");
+});
+
 await kichBan("Mất mạng lúc nộp ⇒ bài vào hàng chờ trên máy, có mạng lại tự gửi", async () => {
   await di("/tre/chup/l9?nv=t0");
   await doi("Ảnh 1/1 · Rửa chén sau bữa ăn");

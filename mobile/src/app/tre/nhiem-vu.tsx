@@ -8,7 +8,7 @@ import { kid, type NhaTre, type NvTre, type NvTreSao } from "@/lib/api-tre";
 import { D } from "@/lib/diu";
 import { SaoV } from "@/lib/ui";
 import { CamXuc, ChoD, ChuD, DongD, ManD, MatMangD, NutD, PillD, SaoD, TheD } from "@/lib/ui-diu";
-import { cauTuChoi, phuNv, useTaiTre, useTre } from "@/lib/ui-tre";
+import { cachNop, cauTuChoi, phuNv, useTaiTre, useTre } from "@/lib/ui-tre";
 
 const CACH: Record<string, string> = { anh: "Chụp ảnh", video: "Chụp ảnh", ghi_am: "Ghi âm", van_ban: "Viết kể lại", xong: "Bấm «Xong»", tu_dong: "Tự chấm trong app" };
 
@@ -49,7 +49,8 @@ export default function NhiemVu() {
     const tuChoi = kieu === "cho" ? null : cauTuChoi(x);          // #433 B12: Con thấy vì sao Ba Mẹ chưa nhận lượt trước
     const phu = kieu === "cho" ? `Chờ duyệt · ${CACH[x.bang_chung] ?? "Ảnh"}` : kieu === "lai" ? phuNv(x as NvTre)
       : tuChoi ? (kieu === "lam" ? `${tuChoi} — làm lại nhé` : tuChoi) : kieu === "xong" ? phuNv(x as NvTre)
-      : x.trang_thai_con === "dang_lam" ? "Đang làm — chạm để làm tiếp" : CACH[tuCham ? "tu_dong" : x.bang_chung] ?? "Chụp ảnh";
+      : x.trang_thai_con === "dang_lam" ? "Đang làm — chạm để làm tiếp" : tuCham ? CACH.tu_dong
+      : cachNop(x).map((c) => CACH[c] ?? "Chụp ảnh").join(" hoặc ");          // #1152: Ba Mẹ cho nhiều cách ⇒ «Chụp ảnh hoặc Ghi âm»
     return (
       <DongD key={x.id} ic={ic} tieu={x.ten} phu={phu} mo={kieu === "xong"} bam={kieu === "xong" || kieu === "cho" ? undefined : () => mo(x)}
         nhan={kieu === "lai" || (tuChoi && kieu === "lam") ? <PillD chu="Làm lại" ic="lap" loai="loi" /> : kieu === "cho" ? <PillD chu="Chờ duyệt" ic="dong_ho_cat" loai="cho" /> : undefined}

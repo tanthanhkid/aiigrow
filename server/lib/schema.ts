@@ -934,4 +934,9 @@ export const SCHEMA_APP_WEB = [
   // #1035: lời xin app / web / tệp giữ tối đa 3 ngày (cau-hinh yc_het_ngay_cai) — lời xin đang chờ tạo trước đó với hạn 7 ngày kẹp về 3 ngày
   `update requests set het_han = created_at + interval '3 days'
     where trang_thai = 'cho' and loai in ('mo_web', 'cai_app', 'mo_tep') and het_han > created_at + interval '3 days' and created_at > now() - interval '30 days'`,
+  // #1152: các cách Con được nộp (anh | ghi_am | van_ban | xong) khi Ba Mẹ tick nhiều; null = chỉ cột bang_chung cũ (việc trước 12/2026, khay cũ).
+  //   bang_chung giữ = cách đầu tiên của mảng để khay / agent / webhook AiiRob đọc như cũ (lib/nhiem-vu.ts › dsBc).
+  `alter table tasks add column if not exists bang_chung_ds text[]`,
+  // #1159: chưa nhận video ⇒ việc cũ loại video thành «anh» (khay Mac / agent cũ đọc thẳng cột bang_chung — chỉ hiện chọn ảnh khi = anh). Chạy lại: 0 dòng.
+  `update tasks set bang_chung = 'anh' where bang_chung = 'video'`,
 ];

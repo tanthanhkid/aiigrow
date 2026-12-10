@@ -205,6 +205,14 @@ export function amBao() {
 
 // ---------------------------------------------------------------- nhiệm vụ: dòng phụ theo trạng thái, giờ bắt đầu lượt (đồng hồ chạy trên máy)
 
+/** #1152: các cách con được nộp của một việc — `bang_chung_ds` (Ba Mẹ tick nhiều) hoặc `[bang_chung]` (việc cũ / máy chủ cũ); bí danh viet ⇒ van_ban,
+ *  #1159 video ⇒ anh (chưa nhận video: việc cũ loại video con nộp ảnh). Thứ tự: như máy chủ gửi (anh, ghi_am, van_ban, xong). */
+export function cachNop(x: { bang_chung: string; bang_chung_ds?: string[] | null }): string[] {
+  const goc = x.bang_chung_ds?.length ? x.bang_chung_ds : [x.bang_chung];
+  const ds = [...new Set(goc.map((c) => (c === "viet" ? "van_ban" : c === "video" ? "anh" : c)))];
+  return ds.length ? ds : ["anh"];
+}
+
 /** Cách nộp bài theo `bang_chung` (05/11: ảnh / ghi âm / viết / bấm Xong / AiiRob tự chấm). */
 export const CACH_NOP: Record<string, string> = {
   anh: "Làm xong chụp ảnh gửi Ba Mẹ", video: "Làm xong chụp ảnh gửi Ba Mẹ", ghi_am: "Làm xong ghi âm gửi Ba Mẹ", van_ban: "Làm xong viết kể lại cho Ba Mẹ",

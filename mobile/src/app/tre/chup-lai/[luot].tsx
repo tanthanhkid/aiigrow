@@ -8,7 +8,7 @@ import { IconNet, useLam } from "@/lib/ui";
 import { D } from "@/lib/diu";
 import { NHAC_AN_TOAN } from "@/lib/anh-bang-chung";
 import { CamXuc, ChoD, ChuD, LoiD, ManD, NutD, PillD, SaoD, TheD } from "@/lib/ui-diu";
-import { useTaiTre } from "@/lib/ui-tre";
+import { cachNop, useTaiTre } from "@/lib/ui-tre";
 
 export default function ChupLai() {
   const { luot, nv } = useLocalSearchParams<{ luot: string; nv?: string }>();
@@ -20,8 +20,10 @@ export default function ChupLai() {
   const { dangChay, loi: loiNop, lam } = useLam();
   if (!d) return <ManD lui="/tre/nhiem-vu"><ChoD loi={loi} matMang={matMang} tai={tai} /></ManD>;
   const loiNhan = d.v?.loi_nhan?.trim() || d.l?.ly_do?.trim() || d.v?.ly_do?.trim();
-  const bc = d.v?.bang_chung;
-  const chu = bc === "van_ban" ? "Viết lại" : bc === "ghi_am" ? "Ghi âm lại" : bc === "xong" ? "Làm lại xong rồi!" : "Chụp lại ảnh";
+  // #1152: Ba Mẹ cho nhiều cách ⇒ «Nộp lại bài» mở màn nộp (con chọn một cách đã tick)
+  const ds = d.v ? cachNop(d.v) : ["anh"];
+  const bc = ds.length > 1 ? "nhieu" : ds[0];
+  const chu = bc === "nhieu" ? "Nộp lại bài" : bc === "van_ban" ? "Viết lại" : bc === "ghi_am" ? "Ghi âm lại" : bc === "xong" ? "Làm lại xong rồi!" : "Chụp lại ảnh";
   const tenViec = d.l?.ten ?? d.v?.ten ?? "Nhiệm vụ";
   const diem = d.v?.sao ?? d.v?.diem;
   const nop = () => (bc === "xong" ? lam(async () => {
