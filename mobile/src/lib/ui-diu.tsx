@@ -51,7 +51,7 @@ export function NutD({ chu, bam, loai = "chinh", ic, dangChay, tat, nho, nhanDoc
   const kim = (loai === "chinh" || loai === "vang") && !tat;
   const doNut = loai === "do" && !tat;
   const nen = tat ? D.tat : kim ? D.sao : doNut ? D.loi : D.lom;
-  const mauChu = tat ? D.chu3 : doNut ? "#FFFFFF" : D.chu;
+  const mauChu = tat ? D.chu3 : doNut ? D.sang : D.chu;
   return (
     <Pressable onPress={bam} disabled={khoa} accessibilityRole="button" accessibilityLabel={nhanDoc ?? chu} accessibilityState={{ disabled: !!tat, busy: !!dangChay }}
       style={({ pressed }) => [{ height: nho ? KT.nutNho : KT.nut, borderRadius: (nho ? KT.nutNho : KT.nut) / 2, backgroundColor: nen, flexDirection: "row",

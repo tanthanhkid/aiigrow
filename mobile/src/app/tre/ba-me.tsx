@@ -179,7 +179,7 @@ export default function BaMe() {
     );
   }
 
-  const viec = dienThoai && (p.viec === "mo" || p.viec === "go") ? p.viec : null;
+  const viec = dienThoai !== false && (p.viec === "mo" || p.viec === "go") ? p.viec : null;
   if (ve && viec !== "go") {
     const thieuPhut = cach === "phut" && soPhut === null;
     const chiMo = viec === "mo";
@@ -229,7 +229,8 @@ export default function BaMe() {
           <ChuD kieu="rat" co={13.5} mau={D.chu2} giua>{cho > 0 ? `Sai nhiều lần — chờ ${mmss(cho)} rồi thử lại` : "Mã 6 số · đổi mỗi 5 phút"}</ChuD>
         </View>
         <LoiD loi={loi} />
-        <BanPhim go={(k) => setMa((m) => (m.length < 6 ? m + k : m))}
+        {/* gõ mã mới ⇒ bỏ vé cũ (vd vé máy chủ mà mất mạng trước ba-me-go-may) ⇒ mã mới đi lại layVe, kể cả đường máy tự kiểm #1096 */}
+        <BanPhim go={(k) => { if (veGo) setVeGo(null); setMa((m) => (m.length < 6 ? m + k : m)); }}
           xoa={() => setMa((m) => m.slice(0, -1))} tat={dang || cho > 0} nho />
         <ChuD co={13} mau={D.chu2} giua>{"Gỡ xong, AiiGrow ngừng quản lý máy này. Muốn quản lý lại, Ba Mẹ ghép máy lần nữa."}</ChuD>
       </ManD>
