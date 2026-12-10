@@ -39,8 +39,8 @@ export default function ObMau() {
   const { bao, noi } = useHoanTac();
   useEffect(() => { datTl({ viecRieng: rieng }); }, [rieng]);
   const ds = useMemo(() => d?.ds ?? [], [d]);
-  // lựa chọn đã nhớ (#508) mà kho máy chủ không còn mã đó ⇒ bỏ, khỏi bị 400 «viec_sai» không gỡ được
-  useEffect(() => { if (d) setChon((c) => { const co = new Set(d.ds.map((v) => v.ma)); return [...c].every((m) => co.has(m)) ? c : new Set([...c].filter((m) => co.has(m))); }); }, [d]);
+  // lựa chọn đã nhớ (#508) mà kho máy chủ không còn mã đó ⇒ không gửi, khỏi bị 400 «viec_sai» không gỡ được
+  const chonCo = useMemo(() => (d ? [...chon].filter((m) => d.ds.some((v) => v.ma === m)) : [...chon]), [chon, d]);
   const doi = (mas: string[], bat: boolean) => setChon((c) => { const n = new Set(c); for (const m of mas) { if (bat) n.add(m); else n.delete(m); } return n; });
   const nhom = (vs: ViecKho[]) => ({ het: vs.length > 0 && vs.every((v) => chon.has(v.ma)), bam: () => doi(vs.map((v) => v.ma), !vs.every((v) => chon.has(v.ma))) });
   const t = TAB.find((x) => x.ma === tab)!;
@@ -50,9 +50,9 @@ export default function ObMau() {
   // chủ đề của 20 việc Giúp Ba Mẹ theo thứ tự máy chủ trả (Giặt giũ → Chăm Ba Mẹ như Bàn)
   const cdChinh = [...new Set(cuaTab.map((v) => v.chuDe ?? ""))];
   const xong = () => lam(async () => {
-    if (chon.size) {
+    if (chonCo.length) {
       if (!tl.conId) throw new Error("Chưa biết giao việc cho con nào — quay lại bước hồ sơ con.");
-      await bm.goi("nhiem-vu/kho", { con: tl.conId, chon: [...chon] });
+      await bm.goi("nhiem-vu/kho", { con: tl.conId, chon: chonCo });
     }
     router.push("/thiet-lap/qua");
   });
@@ -62,7 +62,7 @@ export default function ObMau() {
   return (
     <Man noi={noi} dau={<DauMan ve={veLuiChuoi()} phai={<ThanhBuoc5 dang={2} />} />}
       day={<><BaoLoi loi={loi} />
-        <Nut chu={chon.size ? `Xong ${chon.size} việc, sang phần quà` : "Xong, sang phần quà"} rong dangChay={dangChay} bam={xong} />
+        <Nut chu={chonCo.length ? `Xong ${chonCo.length} việc, sang phần quà` : "Xong, sang phần quà"} rong dangChay={dangChay} bam={xong} />
         <LienKet chu="+ Ba Mẹ tự thêm" bam={() => setThem(true)} /></>}>
       <BongGrow tieu={`Một ngày của ${ten}`} phu="Chạm ＋ để thêm vào ngày của con" />
       <TabMuc ds={TAB} dang={tab} doi={setTab} />
