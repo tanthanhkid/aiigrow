@@ -51,6 +51,7 @@ export default function SuaQua() {
   const [tonKho, setTonKho] = useState<number | null | undefined>(undefined);
   const [xacNhan, setXacNhan] = useState<boolean | null>(null);
   const [apCho, setApCho] = useState<string[] | null>(null);
+  const [batLai, setBatLai] = useState<boolean | null>(null);
   const [xoa, setXoa] = useState(false);
   const st = useSaoTu(d?.tranSao ?? TRAN_SAO_QUA);
   const { lam, loi: loiLam, dangChay, setLoi } = useLam();
@@ -78,20 +79,22 @@ export default function SuaQua() {
   const td = toiDa === undefined ? q?.toiDaThang ?? null : toiDa;
   const tk = tonKho === undefined ? q?.tonKho ?? null : tonKho;
   const xn = xacNhan ?? q?.canXacNhan ?? false;
+  // #1163: quà Ba Mẹ đang cất (mờ «Ba Mẹ cất» ở tab Quà) ⇒ «Sửa» có công tắc bật lại cho con (POST qua/:id {bat}; máy chủ kiểm trùng tên khi bật lại)
+  const bt = batLai ?? q?.bat ?? true;
   const ap = apCho ?? (q?.apCho ?? (conSan && !q ? [conSan] : moiCon));
   // «Bảo Anh làm đủ việc được khoảng 60 sao/ngày → 2 ngày đổi được» — theo Con đang xem (hoặc Con đầu tiên được áp)
   const conXem = d.con.find((c) => c.id === conSan) ?? d.con.find((c) => ap.includes(c.id)) ?? d.con[0];
   const ghi = conXem ? cauNgayDoi(conXem.ten, s, saoMoiNgay(d.nv, conXem.id)) : null;
   // #964: trùng tên quà đang bật cho cùng con (không phân biệt hoa thường, dấu cách) ⇒ báo ngay tại ô, chặn Lưu (máy chủ cũng chặn)
   const k = khoaTenQua(t);
-  const doiTen = !q || k !== khoaTenQua(q.ten);
+  const doiTen = !q || k !== khoaTenQua(q.ten) || (bt && !q.bat);
   const trung = k && doiTen ? d.ds.find((x) => x.bat && x.id !== q?.id && khoaTenQua(x.ten) === k && (ap.length === moiCon.length || !x.apCho || x.apCho.some((c) => ap.includes(c)))) : undefined;
   const ok = t.trim().length > 0 && ap.length > 0 && !st.loi && !trung;
   const hinhDs = [...new Set([...(h ? [h] : []), ...HINH_CHON])];
   const icHienTai = icQua({ hinh: h, loai: q?.loai ?? "qua", ten: t });
   const luu = () => lam(async () => {
     const than = thanSuaQua({ ten: t, sao: s, hinh: h, chiCuoiTuan: ct, toiDa: td, tonKho: tk, canXacNhan: xn, apCho: ap, moiCon }, !q);
-    if (q) await bm.goi(`qua/${q.id}`, than);
+    if (q) await bm.goi(`qua/${q.id}`, q.bat !== bt ? { ...than, bat: bt } : than);
     else await bm.goi("qua", than);
     baoKhiVe(q ? `Đã lưu quà «${t.trim()}»` : `Đã thêm quà «${t.trim()}» · ${s} sao`);
     veTabQua(conSan);
@@ -140,7 +143,8 @@ export default function SuaQua() {
       <View style={{ gap: 8 }}>
         <Chu kieu="rat" co={14} style={{ paddingHorizontal: 4 }}>Điều kiện</Chu>
         <The sat>
-          <DongDk dau tieu="Chỉ đổi cuối tuần" phu="Thứ 7 và Chủ nhật" bat={ct} doi={setCuoiTuan} />
+          {q && !q.bat ? <DongDk dau tieu="Con thấy quà này" phu={bt ? "Bật lại · con đổi được như trước" : "Ba Mẹ đang cất · con không thấy"} bat={bt} doi={setBatLai} /> : null}
+          <DongDk dau={!q || q.bat} tieu="Chỉ đổi cuối tuần" phu="Thứ 7 và Chủ nhật" bat={ct} doi={setCuoiTuan} />
           <DongDk tieu="Mỗi tháng đổi được" phu={td ? `${td} lần · bấm để đổi số` : "Con đổi bao nhiêu lần cũng được"} bat={!!td} doi={(v) => setToiDa(v ? td ?? 4 : null)}
             duoi={<Chips ds={[...new Set([...SO_LAN, td ?? 4])].sort((a, b) => a - b).map((n) => ({ gia: n, chu: `${n} lần` }))} chon={[td ?? 4]} doi={(n) => setToiDa(n)} />} />
           {/* #1163: quà nhà không đếm số lượng — dòng này chỉ còn cho quà Ba Mẹ mua đang đếm (tonKho có số) */}

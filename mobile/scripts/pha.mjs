@@ -3410,6 +3410,8 @@ await kichBan("#1163 Tab Quà Ba Mẹ: quà nhà không số lượng («con đ�
   await di("/vi/qua?con=c1");
   xet(await doi("Quà Ba Mẹ đã điền") && await doi("Con đổi bao nhiêu lần cũng được") && await doi("Ba Mẹ cất"), "Danh sách quà: câu «Con đổi bao nhiêu lần cũng được» + quà cất có lý do");
   xet(await coChon('[role="tablist"][aria-label="Chọn bé"]'), "Danh sách quà có chip chọn bé ở đầu màn (nhà nhiều bé)");
+  await di("/vi/qua-sua?id=qcat&con=c1");
+  xet(await doi("Con thấy quà này") && await doi("Ba Mẹ đang cất · con không thấy"), "Sửa quà đang cất: có công tắc «Con thấy quà này» để bật lại");
   await di("/vi/qua-sua?con=c1");
   xet(await doi("Tự đặt quà nhà") && await doi("Con đổi bao nhiêu lần cũng được.") && !(await chu()).includes("Có hạn số quà"), "Tự đặt quà nhà: không số lượng, dòng «Con đổi bao nhiêu lần cũng được.»");
   xet(await doi("Đồ chơi nhỏ"), "Tự đặt quà nhà: chip gợi ý từ GET qua/goi-y dưới ô tên");
