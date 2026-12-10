@@ -99,7 +99,8 @@ public sealed class GiamSatExePhu
             // #1114 (máy không có AppLocker) + #1184 (máy CÓ AppLocker): Ba Mẹ đã duyệt TÊN mà máy không có mục đúng tệp đang bị chặn (lời duyệt từ luồng app lạ,
             // bản agent cũ không ghi mục, hay tệp cùng chỗ đã bị thay khi OpenCode cài lại) ⇒ trước đây giữ chặn mãi («khác tệp Ba Mẹ đã duyệt»), bé xin lại tên
             // cũng không đổi gì. Nhận ĐÚNG tệp này (ghim theo băm từ đây) CHỈ khi tệp ký số HỢP LỆ cùng người ký (O=) với exe app cha đang chạy (opencode-cli.exe và
-            // OpenCode.exe cùng Anomaly) — game đổi tên đặt vào thư mục mang chữ «opencode» không có chữ ký đó (ExePhuAppLocker.NhanTheoNguoiKyCha).
+            // OpenCode.exe cùng Anomaly) — game đổi tên không có chữ ký đó; tệp phải nằm DƯỚI thư mục cài thật của app cha (review: bé tự tạo AppData\Local\teams chép exe cùng người ký) —
+            // ExePhuAppLocker.NhanTheoNguoiKyCha. Exe phụ ở %APPDATA% (opencode-cli) không tự nhận: đi luồng xin → Ba Mẹ duyệt → mục ghim băm.
             // (theo chữ ký — tên gốc trùng tên tệp — thì ngoại lệ là FilePublisherCondition, không cần băm: sự kiện thiếu FileHash vẫn nhận được)
             var nhanLanDau = m.XinDuyet && allowed.Contains(m.Ten) && banMoi == null && !cungTepCu && (Id(m) != null || ExePhuAppLocker.TheoChuKy(m)) && cha.O != null
                 && KyHopLe(m.DuongDan) is { } kTep
