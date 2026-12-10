@@ -144,17 +144,22 @@ export const ganThemCon = (fam: string, mayId: string, con: string, nguoi?: stri
 export const boGanCon = (fam: string, mayId: string, con: string, nguoi?: string | null, now = new Date()) =>
   doiConMay(fam, mayId, (cu) => cu.filter((x) => x !== con), nguoi, now);
 
-/** Con MỚI tạo ⇒ tự nối vào máy chung sẵn có của nhà (máy nối ≠ 1 Con — ≥ 2, hoặc 0 đang khoá chờ Con; không phải iPhone/iPad) — như trước
- *  #267 máy dùng chung «cả nhà» tự có bé mới. Ba Mẹ bỏ gán được. → số máy được nối. */
-export async function noiConMoiVaoMayChung(fam: string, con: string) {
+/** Con MỚI tạo ⇒ chỉ tự nối vào máy 0 Con (ghép mã cả nhà khi nhà chưa có Con — đang khoá chờ Con; không phải iPhone/iPad).
+ *  #1137: máy chung (≥ 2 Con) KHÔNG tự thêm bé mới — bé mới không gắn máy nào cho tới khi Ba Mẹ tự bật ở «Máy này ai dùng?». → số máy được nối. */
+export async function noiConMoiVaoMayChoCon(fam: string, con: string) {
   return tx(async (t) => {
     const ds = await t<{ id: string }>(`select d.id from devices d where d.family_id = $1 and d.platform not in ('ios', 'ipados')
-        and (select count(*) from device_children x where x.device_id = d.id) <> 1 for update`, [fam]);
+        and not exists (select 1 from device_children x where x.device_id = d.id) for update`, [fam]);
+    let n = 0;
     for (const m of ds) {
-      await t(`insert into device_children(device_id, child_id, family_id) values ($1,$2,$3) on conflict do nothing`, [m.id, con, fam]);
+      // đọc lại SAU khi khoá dòng máy (câu lệnh mới thấy bản đã commit): hai Con tạo cùng lúc ⇒ chỉ Con đầu nối, máy không thành máy chung
+      const r = await t(`insert into device_children(device_id, child_id, family_id) select $1,$2,$3
+          where not exists (select 1 from device_children x where x.device_id = $1) on conflict do nothing returning device_id`, [m.id, con, fam]);
+      if (!r.length) continue;
       await dongBoCotCu(t, m.id);
+      n++;
     }
-    return ds.length;
+    return n;
   });
 }
 
