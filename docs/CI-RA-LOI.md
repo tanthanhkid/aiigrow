@@ -12,10 +12,16 @@ Lượt cũ cùng nhánh bị huỷ khi có lượt mới (`concurrency`).
 
 `pha.mjs` chặn mọi `/api` bằng CDP và trả dữ liệu giả — không cần máy chủ. Máy chủ thật + dữ liệu thật dùng seed bên dưới.
 
-## Agent kiểm bằng CI thay vì chạy lượt đủ trên Mac
+## Quy trình PR và CI (10/12/2026)
 
-Đẩy nhánh + mở PR (push nhánh không có PR không chạy; push chỉ chạy trên `main`) ⇒ workflow `mobile` tự chạy (hoặc `gh workflow run mobile -R tanthanhkid/aiigrow --ref <nhánh>`); chờ bằng `gh run watch <id>` (hoặc vòng ≤15 phút);
-đỏ thì `gh run download <id> -n giao-dien-<i>` đọc `pha-*.txt`. Trước đó chạy `bash mobile/scripts/cong-pr.sh` ở máy. Watchdog `PHA_HAN_GIAY` (90 s) bắt màn treo: `TREO <tên>`, mã thoát 3.
+Quy trình 10/12: Mac **không chạy nặng** (không pha đủ, không build/test lớn; `cong-pr.sh` không còn bắt buộc, chỉ chạy khi cần kiểm nhẹ). PR → Fable lên plan review → Opus review song song (có lỗi ⇒ sửa ⇒ review lại, ≤3 lượt) → merge squash tuần tự, **không chờ CI**. CI trên main đỏ ⇒ workflow `ci-do-tao-issue` tự tạo issue nhãn `ci-do` (mỗi workflow/job một issue, tự đóng khi xanh lại) — sửa sau bằng PR mới, **không revert**.
+
+Mở PR (push nhánh không có PR không chạy; push chỉ chạy trên `main`) ⇒ workflow `mobile` tự chạy nhưng **không ai chờ** nó trước khi merge.
+Muốn xem lỗi một lượt: `gh run download <id> -n giao-dien-<i>` đọc `pha-*.txt`. Watchdog `PHA_HAN_GIAY` (90 s) bắt màn treo: `TREO <tên>`, mã thoát 3.
+
+Issue `ci-do` (`.github/workflows/ci-do-tao-issue.yml`): nghe `workflow_run` của `mobile`, `agent-win`, `agent-mac`, `agent-android`, `agent-ios`, `quet` trên `main`.
+Đỏ = failure / timed_out / startup_failure / cancelled (cancelled do có run mới hơn thì bỏ). Đã có issue mở cùng workflow+job ⇒ chỉ comment lượt mới.
+Lưới an toàn: cron 6 giờ/lần quét run main 24 giờ qua còn đỏ mà chưa ghi. Chạy tay: `gh workflow run ci-do-tao-issue -f run_id=<id>` (bỏ `run_id` = quét 24 giờ).
 
 ## Chạy tay
 

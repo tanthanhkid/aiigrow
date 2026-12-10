@@ -42,10 +42,11 @@ Docs: https://docs.expo.dev/eas/index.md
 
 ## Quy trình PR / cổng kiểm (mobile + server)
 
-- **Trước mở PR**: `bash mobile/scripts/cong-pr.sh` (lint mobile đúng lệnh CI + tsc mobile + tsc server + test server liên quan + `pha-theo-diff`: pha chỉ trên màn / kịch bản
+- **Quy trình 10/12**: Quy trình 10/12: Mac **không chạy nặng** (không pha đủ, không build/test lớn; `cong-pr.sh` không còn bắt buộc, chỉ chạy khi cần kiểm nhẹ). PR → Fable lên plan review → Opus review song song (có lỗi ⇒ sửa ⇒ review lại, ≤3 lượt) → merge squash tuần tự, **không chờ CI**. CI trên main đỏ ⇒ workflow `ci-do-tao-issue` tự tạo issue nhãn `ci-do` (mỗi workflow/job một issue, tự đóng khi xanh lại) — sửa sau bằng PR mới, **không revert**.
+- `cong-pr.sh` (không bắt buộc, chỉ khi cần kiểm nhẹ): `bash mobile/scripts/cong-pr.sh` (lint mobile đúng lệnh CI + tsc mobile + tsc server + test server liên quan + `pha-theo-diff`: pha chỉ trên màn / kịch bản
   liên quan tới diff ở 320 + 390px). Đỏ bước nào thoát ≠ 0, tóm tắt ở cuối. Cần `mobile/node_modules` (`cp -cR`, không symlink) và `server/node_modules` (`pnpm install --frozen-lockfile`).
 - **Lượt `--giao-dien` ĐỦ chạy trên CI, không chạy trên Mac**: workflow `mobile` có job `giao-dien` chia 6 shard (`PHA_SHARD=i/6`) chạy song song, chạy trên `pull_request`
-  và `workflow_dispatch`; job `giao-dien-tong` đỏ nếu shard nào đỏ. Agent đẩy nhánh và MỞ PR (nhánh chưa có PR thì không có lượt CI; hoặc `gh workflow run mobile --ref <nhánh>`) rồi chờ (`gh run watch`, ~10–15 phút) thay vì chạy lượt đủ 60–90 phút trên Mac.
+  và `workflow_dispatch`; job `giao-dien-tong` đỏ nếu shard nào đỏ. Agent mở PR là CI tự chạy; không chờ CI trước khi merge — lượt đỏ trên main thành issue `ci-do`.
   Kích tay: `gh workflow run mobile --ref <nhánh>`; log/ảnh: `gh run download <id> -n giao-dien-<i>`.
 - **Đổi chữ giao diện (nhãn nút, tiêu đề, câu thông báo) ⇒ sửa kịch bản pha (`mobile/scripts/pha.mjs`) trong CÙNG PR**; kịch bản mới đặt trong hàm / khối riêng cho dễ rebase.
 - **Test không dùng đồng hồ thật** (`Date.now()`, `new Date()` trần): truyền thời điểm vào hàm hoặc dùng `node:test` mock timers, kẻo test đỏ theo giờ / ngày chạy.

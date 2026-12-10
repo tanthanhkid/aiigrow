@@ -1,7 +1,7 @@
 name: bao-do
 
 # Báo đỏ SAU MERGE: workflow CI chạy trên main (push) kết luận failure ⇒ tìm PR đã merge ra commit đó và comment vào PR:
-# workflow nào đỏ, link run, lệnh `git revert` sẵn. KHÔNG tự revert, không chặn gì (luật: merge + deploy ngay, CI main đỏ thì người quyết revert).
+# workflow nào đỏ, link run, trỏ sang issue ci-do. Không revert, không chặn gì (luật 10/12: CI main đỏ ⇒ issue ci-do, sửa sau).
 # Chạy tay để thử: gh workflow run bao-do -f run_id=<id run đỏ trên main>
 on:
   workflow_run:
@@ -60,11 +60,6 @@ jobs:
             echo "Run: $URL"
             [ -n "$JOB_DO" ] && { echo; echo "Job đỏ:"; echo "$JOB_DO"; }
             echo
-            echo "Nếu cần gỡ commit này khỏi main (không tự revert — người quyết):"
-            echo '```bash'
-            echo "git fetch origin && git switch -c revert-${SHA:0:8} origin/main"
-            echo "git revert --no-edit $SHA"
-            echo "git push -u origin revert-${SHA:0:8} && gh pr create --fill"
-            echo '```'
+            echo "Workflow \`ci-do-tao-issue\` tạo/cập nhật issue nhãn \`ci-do\` cho lỗi này. Sửa bằng PR mới, không revert."
           } > than.md
           gh api "repos/$GH_REPO/issues/$PR/comments" -F body=@than.md --jq .html_url
