@@ -14,19 +14,25 @@ internal static class DemVe
     /// <summary>Vết các lần dựng (control, cỡ, chỗ, chuỗi gọi) — ghi ra chup.log khi dựng quá số thẻ để biết vì sao dựng lại.</summary>
     public static readonly List<string> Vet = new();
 
+    private static readonly HashSet<Control> DaDung = new();
+
     public static void Ghi(Control c)
     {
         The++;
+        DaDung.Add(c);
         if (Vet.Count >= 16) return;
         var goi = new StackTrace(2, false).GetFrames().Take(7)
             .Select(f => f.GetMethod() is { } m ? $"{m.DeclaringType?.Name}.{m.Name}" : "?");
         Vet.Add($"{c.GetType().Name} {c.Size} @{c.Location} ← {string.Join(" ← ", goi)}");
     }
 
+    public static void XoaVet() { Vet.Clear(); DaDung.Clear(); }
+
     /// <summary>Thẻ Clay bỏ nền nhớ (NenCache.Bo) — ghi vết để biết vì sao thân thẻ dựng lại.</summary>
     public static void GhiBo(Control c)
     {
-        if (c is not IVeNenRieng || Vet.Count >= 16) return;
+        // chỉ thẻ ĐÃ dựng thân trong lượt này (bỏ ảnh có thật ⇒ sẽ dựng lại); bỏ lúc mới tạo / dựng bố cục không tính
+        if (c is not IVeNenRieng || !DaDung.Contains(c) || Vet.Count >= 16) return;
         var goi = new StackTrace(2, false).GetFrames().Take(9)
             .Select(f => f.GetMethod() is { } m ? $"{m.DeclaringType?.Name}.{m.Name}" : "?");
         Vet.Add($"BỎ {c.GetType().Name} {c.Size} @{c.Location} ← {string.Join(" ← ", goi)}");
@@ -362,7 +368,7 @@ internal static partial class ChupMain
             {
                 var st = (ManChonTenState)Lay(f, "_ct")!;
                 DemVe.The = 0;
-                DemVe.Vet.Clear();
+                DemVe.XoaVet();
                 var sw = Stopwatch.StartNew();
                 ManChonTenView.ChonBe(st, HoSoMau(2).Con[0], DateTimeOffset.Now);
                 Goi(f, "VeChonTen");
