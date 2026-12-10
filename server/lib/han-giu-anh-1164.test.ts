@@ -62,7 +62,7 @@ test("Ba Mẹ xoá ảnh lượt đã duyệt: hết bằng chứng, lượt cò
   assert.deepEqual([r.status, r.body.error], [409, "anh_da_xoa"], "đã xoá ảnh thì không hoàn tác duyệt (còn trong 30 giây)");
 });
 
-test("cron qua-han xoá ảnh lượt đã kết thúc quá 60 ngày kể từ lúc duyệt; lượt chờ duyệt / nhờ làm lại / chưa tới hạn giữ nguyên", async () => {
+test("cron qua-han xoá ảnh lượt đã kết thúc quá 60 ngày kể từ lúc duyệt; lượt chờ duyệt / chưa tới hạn giữ nguyên; làm lại nộp ảnh mới thì lượt có ảnh lại", async () => {
   const { fam, bm, nop, tokBm } = await nha();
   assert.equal(nv.HAN_GIU_ANH_NGAY, 60);
   const cu = await nop(), moi = await nop(), tuChoi = await nop(), cho = await nop(), lamLai = await nop();
@@ -75,14 +75,19 @@ test("cron qua-han xoá ảnh lượt đã kết thúc quá 60 ngày kể từ l
 
   assert.equal(await nv.xoaAnhQuaHan(new Date("2026-03-01T03:00:00Z")), 0, "59 ngày: chưa xoá");
   const r = await nv.quetQuaHan(new Date("2026-03-02T03:00:01Z"));
-  assert.equal(r.anhXoa, 2, "lượt duyệt + lượt từ chối quá 60 ngày");
-  for (const [id, con] of [[cu, 0], [tuChoi, 0], [moi, 2], [cho, 2], [lamLai, 2]] as const)
+  assert.deepEqual([r.anhXoa, r.loi], [3, 0], "lượt duyệt + từ chối + nhờ làm lại quá 60 ngày");
+  for (const [id, con] of [[cu, 0], [tuChoi, 0], [lamLai, 0], [moi, 2], [cho, 2]] as const)
     assert.equal((await m(tokBm, `luot/${id}/bang-chung`)).body.ds.length, con, id);
   const ct = (await m(tokBm, `luot/${cu}`)).body;
   assert.deepEqual([ct.ten, ct.diem, new Date(ct.anh_xoa_luc).toISOString()], ["Dọn phòng", 10, "2026-03-02T03:00:01.000Z"]);
   assert.equal((await m(tokBm, `luot/${moi}`)).body.anh_xoa_luc, null);
   assert.equal(await nv.xoaAnhQuaHan(new Date("2026-03-02T03:00:01Z")), 0, "chạy lặp không xoá lại");
   assert.equal(await nv.xoaAnhQuaHan(new Date("2026-04-03T00:00:00Z")), 1, "lượt duyệt 01/02 tới hạn");
+  // bé nộp lại vào lượt «nhờ làm lại» đã bị dọn ảnh ⇒ ảnh mới hiện, anh_xoa_luc bỏ, «Chờ duyệt» chỉ đếm ảnh mới
+  await nv.nop((await one<{ child_id: string }>(`select child_id from submissions where id = $1`, [lamLai]))!.child_id, lamLai, { anh: [anhGia("lam-lai-moi")] });
+  assert.equal((await m(tokBm, `luot/${lamLai}`)).body.anh_xoa_luc, null);
+  assert.equal((await m(tokBm, `luot/${lamLai}/bang-chung`)).body.ds.length, 1);
+  assert.equal((await m(tokBm, "cho-duyet")).body.nhiemVu.find((x: any) => x.id === lamLai).so_anh, 1);
 });
 
 test("ảnh đã xoá vẫn nhận ra khi bé nộp lại đúng ảnh cũ (giữ mã băm)", async () => {

@@ -48,7 +48,7 @@ export default function ChinhSachRiengTu() {
       <ul>
         <li>Dữ liệu lưu trên máy chủ do AiiLab quản lý, truyền qua kết nối mã hoá HTTPS. Chúng tôi chỉ dùng nhà cung cấp hạ tầng và theo dõi lỗi để vận hành dịch vụ, không chia sẻ cho bên thứ ba vì mục đích khác.</li>
         <li>Nhật ký kỹ thuật của máy Con: giữ tối đa 7 ngày. Lịch sử tên miền đã vào: giữ tối đa 90 ngày (được dọn mỗi khi máy kết nối).</li>
-        <li><b>Ảnh và ghi âm bằng chứng nhiệm vụ:</b> giữ tối đa 60 ngày kể từ lúc Ba Mẹ duyệt (hoặc từ chối) rồi tự xoá hẳn. Ba Mẹ có thể xoá sớm bằng nút <b>Xoá ảnh</b> ở màn bằng chứng của việc đã duyệt. Sau khi xoá, lịch sử chỉ còn tên việc, số sao, giờ nộp và giờ duyệt (kèm một mã đối chiếu để nhận ra ảnh nộp trùng, không dựng lại được ảnh).</li>
+        <li><b>Ảnh và ghi âm bằng chứng nhiệm vụ:</b> giữ tối đa 60 ngày kể từ lúc Ba Mẹ duyệt, từ chối hoặc nhờ làm lại, rồi tự xoá hẳn. Ba Mẹ có thể xoá sớm bằng nút <b>Xoá ảnh</b> ở màn bằng chứng của việc đã duyệt. Sau khi xoá, lịch sử chỉ còn tên việc, số sao, giờ nộp và giờ duyệt (kèm một mã đối chiếu để nhận ra ảnh nộp trùng, không dựng lại được ảnh).</li>
         <li>Các dữ liệu còn lại được giữ trong thời gian gia đình còn dùng AiiGrow; Ba Mẹ có thể yêu cầu xoá dữ liệu của Con hoặc của một máy qua mục 5.</li>
         <li>Sau khi gia đình xoá tài khoản: nhật ký giao dịch (nạp quỹ phiếu quà, quét phiếu quà tại quầy AiiCafe) và mã phiếu quà được giữ tối đa 90 ngày để xử lý khiếu nại, sau đó xoá hẳn.</li>
       </ul>
