@@ -12,6 +12,7 @@ import type { May } from "./gia-dinh.ts";
  *  Đồng hồ là giờ thật (máy ngủ vẫn tính). */
 const CHU_KY_KIEM_PHUT = 15;
 
+// 0.2.59 (10/12 tối, #1175 hết nhiễu khi cuộn + màn PIN vẽ một lượt, #1154 #1124 Xin thêm app ẩn app đã duyệt + ô tìm + nút web, #1184 #1114 exe phụ đã duyệt không bị AppLocker giữ chặn — PR #1193 #1212 #1213, bản #1194): exe từ CI agent-win run 48558738355 (job build goc, main cf0c433c; unit + build xanh, không chờ e2e); sha256 đo trên tệp tải về từ Release v0.2.59.
 // 0.2.58 (10/12, #1188 bé chụp bằng chứng trên khay, #1180 hình kho 55 hình — PR #1188 #1191, bản #1197): exe từ CI agent-win run 48530234101 (job build goc, main d09f5304; unit + build xanh, không chờ e2e); sha256 đo trên tệp tải về từ Release v0.2.58.
 // 0.2.57 (09/12, #1114 máy không có AppLocker (Windows Home): exe phụ Ba Mẹ đã duyệt (opencode-cli của OpenCode) không bị đóng mãi, ghi theo SHA-256 đúng tệp — PR #1120, bản #1121): exe từ CI agent-win run 48256949577 (job build goc, main a6b1d1d8); sha256 đo trên tệp tải về từ Release v0.2.57.
 // 0.2.56 (09/12, #1105 cấu hình ghi an toàn + bản dự phòng, #1093–#1095 mã Ba Mẹ chỉ «Đăng xuất», #1015 exe phụ cùng người ký chạy tiếp sau cập nhật, #1029 bé vừa vào máy dùng chung không bị đẩy về màn chọn tên — PR #1106 #1108 #1110 #1112, bản #1115): exe từ CI agent-win run 48242011974 (job build goc, main 04c8b039); sha256 đo trên tệp tải về từ Release v0.2.56.
@@ -62,9 +63,9 @@ const CHU_KY_KIEM_PHUT = 15;
 // (0.2.12: run 40648893556, commit ae9f0c1, PR #171.)
 export const BAN_AGENT_WINDOWS = {
   chuKyKiemPhut: CHU_KY_KIEM_PHUT,
-  version: "0.2.58",
-  url: "https://aiigrow.aiilab.vn/tai/AiiGrow-Setup-0.2.58.exe",
-  sha256: "6e91ec5008eab204361fa8997d06414cf3e8249e1faded35fe7e8393f2ccf72f",
+  version: "0.2.59",
+  url: "https://aiigrow.aiilab.vn/tai/AiiGrow-Setup-0.2.59.exe",
+  sha256: "af79cf0a990da585a662e3fe147c2643ff327254ed59cfc0c0e971213d810074",
 } as const;
 
 /** Bản agent macOS (agent-mac, tệp .pkg ký Developer ID + notarize). Phát bản: `KY_APP=… KY_PKG=… NOTARY=1 agent-mac/goi/build-pkg.sh` →
@@ -102,6 +103,7 @@ export const BAN_AGENT_MAC = {
  *  Phát bản: tăng versionCode/versionName trong agent-android/app/build.gradle.kts → assembleRelease (ky.env) → `gh release create
  *  con-android-<bản>` ở tanthanhkid/aiigrow-tai, tệp AiiGrow-Con-android.apk → điền ba giá trị dưới (sha256 của đúng tệp tải về từ Release)
  *  → sửa redirect /tai/aiigrow-con.apk trong next.config. versionCode PHẢI khớp APK (app kiểm, lệch ⇒ không cài). */
+// 0.3.15 (10/12 tối, #1091 «Mở máy cho Ba Mẹ» / «Gỡ máy này» chọn việc trước, nhập mã sau — PR #1208, bản #1194): assembleRelease khoá aiigrow-con từ cf0c433c (main); sha256 đo trên tệp tải về từ Release con-android-0.3.15.
 // 0.3.14 (10/12, #1139 hướng dẫn lấy mã 6 số — PR #1146, bản #1197): assembleRelease khoá aiigrow-con từ 1b37efb2 (main); sha256 đo trên tệp tải về từ Release con-android-0.3.14.
 // 0.3.13 (09/12, #1093–#1095 mã Ba Mẹ hai lựa chọn, bỏ mở tạm 15/30/60, #1105 cấu hình an toàn — PR #1108 #1106, bản #1115): assembleRelease khoá aiigrow-con từ 04c8b039 (main); sha256 đo trên tệp tải về từ Release con-android-0.3.13.
 // 0.3.12 (07/12, #1029 hộp «Máy riêng của <bé>» thay Đổi người / Đăng xuất trên máy riêng — PR #1032, bản #1033): assembleRelease khoá aiigrow-con từ b4589326 (main); sha256 đo trên tệp tải về từ Release con-android-0.3.12.
@@ -122,10 +124,10 @@ export const BAN_AGENT_MAC = {
 // 0.2.4 (05/11, quỹ phút, ngoại lệ, 2 chế độ chặn, bỏ PIN, sao — PR #185): assembleRelease khoá aiigrow-con từ commit 3a43ca0 (tag phathanh-0511-src, PR #190);
 // sha256 đo trên tệp tải về từ Release con-android-0.2.4. (0.2.3: commit 68d44f6, PR #128.)
 export const BAN_CON_ANDROID = {
-  version: "0.3.14",
-  versionCode: 23,
-  url: "https://aiigrow.aiilab.vn/tai/AiiGrow-Con-0.3.14.apk",
-  sha256: "5cb3e747d16a4d57253b13663574d0995c745d6cacbe5def27240d9b6dddc462",
+  version: "0.3.15",
+  versionCode: 24,
+  url: "https://aiigrow.aiilab.vn/tai/AiiGrow-Con-0.3.15.apk",
+  sha256: "e51b281a09545c04a6782f2cafa3880681a073002c69aa99ddd3d87028b0d879",
 } as const;
 
 /** Đổi host của URL gói sang CHÍNH máy chủ được hỏi (`origin` https — vd staging): agent Mac/Android chỉ nhận gói cùng host với máy chủ
