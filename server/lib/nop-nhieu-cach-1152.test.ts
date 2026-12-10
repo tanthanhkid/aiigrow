@@ -86,6 +86,8 @@ test("Con nộp: cách đã tick được nhận, cách chưa tick / kèm tệp 
   assert.equal(r.body.trang_thai, "cho_duyet", "khay / app cũ: đủ cách Viết ⇒ nhận");
   const s = await one<{ ghi_chu: string }>(`select ghi_chu from submissions where id = $1`, [luot]);
   assert.equal(s!.ghi_chu, "Con kể chuyện Tấm Cám");
+  luot = await batDau(tokCon, b);
+  assert.equal((await k(tokCon, `luot/${luot}/nop`, {})).body.trang_thai, "cho_duyet", "khay Mac (chỉ thấy cách đầu = ghi âm, không ghi được) nộp trống như việc chỉ ghi âm");
 });
 
 test("Việc tạo trước đây (chỉ cột bang_chung) chạy như cũ; việc cũ loại video nộp ảnh được, Ba Mẹ duyệt được (#1159)", async () => {

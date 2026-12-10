@@ -2085,7 +2085,8 @@ await kichBan("#1161 Lần đầu · Chọn quà: quà nhà không còn «Đang 
 });
 
 await kichBan("#1152 «Con nộp bằng» tick nhiều cách (ít nhất một), không có «Video» (#1159) — Thêm việc gửi bang_chung_ds, Sửa việc đổi danh sách", async () => {
-  const nopChon = () => js(`[...document.querySelectorAll('[role="checkbox"]')].filter((e) => e.getBoundingClientRect().width > 0 && e.getAttribute("aria-checked") === "true").map((e) => e.getAttribute("aria-label")).join(",")`);
+  const NOP4 = ["Ảnh", "Ghi âm", "Chữ", "Bấm «Xong»"];          // chỉ ô «Con nộp bằng» (chip «Áp cho» cũng là checkbox)
+  const nopChon = () => js(`[...document.querySelectorAll('[role="checkbox"]')].filter((e) => e.getBoundingClientRect().width > 0 && ${JSON.stringify(NOP4)}.includes(e.getAttribute("aria-label")) && e.getAttribute("aria-checked") === "true").map((e) => e.getAttribute("aria-label")).join(",")`);
   await di("/giao-nv/tu-dat?con=c2");
   await doi("Con nộp bằng");
   xet(await nopChon() === "Ảnh", "mặc định tick «Ảnh»");

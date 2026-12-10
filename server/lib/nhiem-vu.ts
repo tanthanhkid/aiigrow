@@ -359,15 +359,17 @@ export async function nop(con: string, subId: string, b: { anh?: AnhNop[]; ghiCh
     const lanDau = s.trang_thai === "dang_lam" || s.trang_thai === "lam_lai";
     // #1152: kiểm theo cách nộp (một việc có thể nhiều cách). Mỗi cách: [đủ bằng chứng chưa, lỗi khi thiếu]
     const duoc = dsBc(nv);
+    const coCach = b.cach !== undefined && b.cach !== null && b.cach !== "";
     const LOI_THIEU: Record<string, [boolean, () => LoiNghiepVu]> = {
       anh: [coAnh || !lanDau, () => new LoiNghiepVu("thieu_anh", "Chụp ảnh bằng chứng rồi nộp nhé")],
       // khay Windows/Mac chưa ghi âm được ⇒ việc CHỈ ghi âm: chỉ app Con mới (gửi batBuocGhiAm) bắt buộc; khay nộp không kèm ghi âm vẫn được, Ba Mẹ duyệt.
-      // #1152: việc nhiều cách (vd Ảnh hoặc Ghi âm) ⇒ «Ghi âm» chỉ đủ khi có bản ghi thật — không thì khay nộp trống lọt qua yêu cầu ảnh.
-      ghi_am: [coGhiAm || !lanDau || (duoc.length === 1 && !b.batBuocGhiAm), () => new LoiNghiepVu("thieu_ghi_am", "Ghi âm rồi nộp nhé")],
+      // #1152: việc nhiều cách: khay (không gửi cách) chỉ thấy cách đầu (`bang_chung`) ⇒ cách đầu là ghi âm thì nộp trống vẫn được như việc chỉ ghi âm;
+      //   cách đầu là ảnh (Ảnh hoặc Ghi âm) thì khay nộp trống KHÔNG lọt yêu cầu ảnh; app mới chọn «Ghi âm» (gửi cách) phải có bản ghi thật.
+      ghi_am: [coGhiAm || !lanDau || ((duoc.length === 1 || (duoc[0] === "ghi_am" && !coCach)) && !b.batBuocGhiAm), () => new LoiNghiepVu("thieu_ghi_am", "Ghi âm rồi nộp nhé")],
       van_ban: [ghiChu.length >= 3, () => new LoiNghiepVu("thieu_chu", "Viết vài câu kể lại rồi nộp nhé")],
     };
     const khongDuoc = () => new LoiNghiepVu("cach_khong_duoc", "Ba Mẹ chưa cho nộp bằng cách này — con chọn cách khác nhé", 409);
-    if (b.cach !== undefined && b.cach !== null && b.cach !== "") {
+    if (coCach) {
       const cach = BI_DANH_BC[String(b.cach)] ?? String(b.cach);
       if (!duoc.includes(cach) || (coAnh && !duoc.includes("anh")) || (coGhiAm && !duoc.includes("ghi_am"))) throw khongDuoc();
       const k = LOI_THIEU[cach];

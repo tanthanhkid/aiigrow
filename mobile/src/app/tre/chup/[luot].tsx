@@ -54,9 +54,10 @@ export default function Chup() {
   const duoc = duoc0.length > 1 && !coGhiAm() ? duoc0.filter((c) => c !== "ghi") : duoc0;
   const macDinh: Cach = duoc.find((c) => CACH_MAY[c] === ds[0]) ?? duoc[0] ?? "anh";
   const cach = chon && duoc.includes(chon) ? chon : macDinh;
-  const gui = (anh: AnhNop[], ghiChu?: string, ghiAm?: AnhNop) => lam(async () => {
+  // `cachGui`: null = không gửi cách (máy chủ nhận theo bằng chứng); mặc định = cách đang chọn
+  const gui = (anh: AnhNop[], ghiChu?: string, ghiAm?: AnhNop, cachGui?: string | null) => lam(async () => {
     // chưa tải được việc (mất mạng, không có bản lưu) ⇒ không gửi cách: máy chủ nhận theo bằng chứng, không 409 làm hàng chờ bỏ bài
-    const r = await nopBai(luot, { anh, ghiChu, ghiAm, ...(d ? { cach: CACH_MAY[cach] } : {}) });
+    const r = await nopBai(luot, { anh, ghiChu, ghiAm, ...(d && cachGui !== null ? { cach: cachGui ?? CACH_MAY[cach] } : {}) });
     const q = new URLSearchParams({ diem: String(d?.sao ?? d?.diem ?? ""), ten: d?.ten ?? "", ...(r.daXepHang ? { xep: r.ben ? "1" : "ram" } : {}), ...(anh.length ? { anh: "1" } : {}) }).toString();
     router.replace(r.trang_thai === "duoc_duyet" ? `/tre/duoc-duyet/${luot}` : `/tre/cho-duyet?${q}`);
   });
@@ -66,7 +67,7 @@ export default function Chup() {
   if (cach === "viet") return <KeLai ten={d?.ten ?? "Nhiệm vụ"} diem={diem} gui={(t) => gui([], t)} dangChay={dangChay} loi={loi} doi={doi} />;
   if (cach === "ghi") {
     return coGhiAm()
-      ? <GhiAm ten={d?.ten ?? "Nhiệm vụ"} gui={(a, t) => gui([], t, a)} dangChay={dangChay} loi={loi} viet={(t) => gui([], t)} doi={doi} />
+      ? <GhiAm ten={d?.ten ?? "Nhiệm vụ"} gui={(a, t) => gui([], t, a)} dangChay={dangChay} loi={loi} viet={(t) => gui([], t, undefined, duoc0.length === 1 ? undefined : duoc0.includes("viet") ? "van_ban" : null)} doi={doi} />
       : <KeLai ten={d?.ten ?? "Nhiệm vụ"} diem={diem} goiY="Máy này chưa ghi âm được — viết vài câu kể lại cho Ba Mẹ nhé!" gui={(t) => gui([], t)} dangChay={dangChay} loi={loi} doi={doi} />;
   }
   return <Camera ten={d?.ten ?? null} can={soAnhCan(d)} phu={d?.mo_ta || "Chụp rõ việc đã làm nhé!"} ma={luot} gui={(ds) => gui(ds)} dangChay={dangChay} loi={loi}
