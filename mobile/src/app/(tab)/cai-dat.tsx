@@ -1,11 +1,12 @@
 // Tab «Cả nhà» (thiết kế 14/11 bm-ca-nha/01 them-h60stad7 = bm-cai-dat/01 bm2-gia-dinh, 02): các con (+ Thêm con) · người lớn trông con (dòng của mình
 // «Bạn · tài khoản của bạn» ⇒ /tai-khoan; lời mời đang chờ hàng vàng «Chưa nhận lời mời · Gửi lại»; người khác «Vào nhà từ dd/mm» ⇒ /thanh-vien;
-// «Mời người nhà») · máy của con · cài đặt chung (Tài khoản, Thông báo, Quà con đổi bằng sao, Hỏi AiiGrow) · Đăng xuất.
+// «Mời người nhà») · máy của con · cài đặt chung (Tài khoản, Thông báo, Hỏi AiiGrow) · Đăng xuất.
+// #1129: khối «Máy riêng / Máy dùng chung» dưới «Máy của con»; bỏ hàng «Quà con đổi bằng sao» (quà ở tab Việc & quà).
 // #1066: hàng «Tài khoản» rõ ràng ở «Cài đặt chung» (trước chỉ vào được bằng hàng tên mình); người tạo nhà ghi «Người tạo nhà», không kèm vai «Như Ba Mẹ».
 // 14/11: «Xoá tài khoản» chuyển vào «Tài khoản của bạn» (bm-ca-nha/08, 11); bỏ dòng «Cảnh báo & quy tắc tự động» (không còn trên thiết kế — các màn
 // bm3-duyet-canh-bao* đã xoá; cảnh báo từng cái vẫn mở từ Hôm nay).
 // #325 (bàn them-h60stad7@v10 = bm2-gia-dinh@v9 = them-99ji705p@v10): hàng lời mời và «Gửi lại» mở «Đã mời <tên>!» (data-toi them-hfd2drjy — «Huỷ lời mời» ở
-// màn đó); «Gửi lại» tạo link mới + mở hàng chia sẻ rồi sang màn đó. Icon «Quà con đổi bằng sao» = qua.webp như bàn.
+// màn đó); «Gửi lại» tạo link mới + mở hàng chia sẻ rồi sang màn đó.
 import { Pressable, View } from "react-native";
 import { useState } from "react";
 import { router } from "expo-router";
@@ -13,7 +14,7 @@ import { bm } from "@/lib/api";
 import { canSuaMay } from "@/lib/trang-thai-may";
 import { usePhien } from "@/lib/phien";
 import { KHOA_CA_NHA, TEN_QUYEN, napCaNha, tenMoi, type LoiMoiCho } from "@/lib/ca-nha";
-import { MucTieu, OIcon } from "@/lib/ui-bm3";
+import { GiaiThichMay, MucTieu, OIcon } from "@/lib/ui-bm3";
 import { laIphone, mauCon, tenGoi } from "@/lib/hang-ngay";
 import { saoTu, VienSao } from "@/lib/so-sao";
 import { BONG, KHOI } from "@/lib/clay";
@@ -141,13 +142,13 @@ export default function CaiDat() {
         {/* #791: đường đi thẳng tới ghép máy, khớp lời trong bộ cài «AiiGrow › Cả nhà › Ghép thêm máy»; #1139: hiện cả khi nhà chưa có máy */}
         {laBaMe ? <Dong tieu="Ghép thêm máy" phu="Lấy mã 6 số hoặc link cho máy mới" trai={<OIcon ic="laptop" />} phai={<Icon ten="phai" mau={M.oNhap} co={18} />} bam={() => router.push("/may/them")} /> : null}
       </Nhom>
+      {/* #1129 (bàn them-h60stad7, Nghi 10/12): giải thích Máy riêng / Máy dùng chung ngay dưới «Máy của con» */}
+      <GiaiThichMay />
 
       <MucTieu chu="Cài đặt chung" />
       <Nhom>
         <Dong dau tieu="Tài khoản" phu="Tên, mật khẩu, đăng xuất, xoá tài khoản" trai={<OIcon ic="nguoi" />} bam={() => router.push("/tai-khoan")} />
         <Dong tieu="Thông báo" phu={d.tatTb === null ? "Báo ngay việc cần Ba Mẹ" : tatTb ? `Đã tắt ${tatTb} loại` : "Đang nhận hết"} trai={<OIcon ic="chuong" />} bam={() => router.push("/thong-bao/cai-dat")} />
-        {/* #970: quà chỉ còn một chỗ chính — tab Việc & quà; hàng này dẫn về đó */}
-        <Dong tieu="Quà con đổi bằng sao" phu={`${d.soQua === null ? "Con đủ sao thì tự đổi" : `${d.soQua} món quà`} · ở Việc & quà`} trai={<OIcon ic="qua" />} bam={() => router.navigate("/diem-qua" as never)} />
         <Dong tieu="Hỏi AiiGrow" phu="Nhắn tin, câu hỏi hay gặp" trai={<OIcon ic="tin" />} bam={() => router.push("/hoi-aiigrow")} />
         {d.toi.laAdmin ? <Dong tieu="Hộp thư hỗ trợ" phu="Tin các gia đình gửi AiiGrow — quản trị" trai={<OIcon ic="tin" nen={M.timSoft} />} bam={() => router.push("/admin-ho-tro")} /> : null}
       </Nhom>

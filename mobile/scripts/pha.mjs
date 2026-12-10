@@ -1034,7 +1034,7 @@ if (process.argv.includes("--giao-dien")) {
     M("cn h60stad7", "/cai-dat", "Người lớn trông con", { kb: BAN_CA_NHA }),
     M("cn 9ozp26pq", "/ho-so/them", "Tên gọi ở nhà", { kb: BAN_CA_NHA, truoc: async () => { await di("/ho-so/them"); await doi("Tên gọi ở nhà"); await go("Tên gọi ở nhà", "Khang");
       await nhanChuot(await viTriYen(`() => document.querySelector('[role="radio"][aria-label="Màu 4"]')`)); await go("Đặt PIN 4 số", "38"); await sleep(300); } }),
-    M("cn fi17hb99", "/ho-so/c4/tiep", "Còn 5 bước nữa nhé", { kb: { ...BAN_CA_NHA, "GET con/c4": { ...conCt("c4", "Khang"), avatar: "mau-3", coPin: true } } }),
+    M("cn fi17hb99", "/ho-so/c4/tiep", "Còn 6 bước nữa nhé", { kb: { ...BAN_CA_NHA, "GET con/c4": { ...conCt("c4", "Khang"), avatar: "mau-3", coPin: true } } }),
     M("cn 5hzkl6p5", "/moi-nguoi-nha", "làm được gì?", { kb: BAN_CA_NHA, truoc: async () => { await di("/moi-nguoi-nha"); await doi("làm được gì?");
       await go("Số điện thoại người được mời", "0909876543"); await go("Gọi là gì trong nhà", "Ba Tuấn"); await sleep(300); } }),
     M("cn hfd2drjy", "/moi-nguoi-nha", "Đã mời Ba Tuấn!", { kb: BAN_CA_NHA, truoc: async () => { await di("/moi-nguoi-nha"); await doi("làm được gì?");
@@ -2363,13 +2363,14 @@ await kichBan("#420 Con thứ 2+: «Giống <con trước>» ⇒ POST con/:id/ch
   xet(await doi("Giống Bảo Ngọc"), "chọn Bảo Ngọc ⇒ nút «Giống Bảo Ngọc»");
   nhatKy.length = 0;
   await bam("Giống Bảo Ngọc");
-  xet(await choGoi((x) => x.d === "con/c2/chep-tu" && x.body?.tu === "c4" && x.body?.giuSaoGio === true), "POST chep-tu {tu: c4, giuSaoGio} (#965: Thêm con giữ sao + giờ vừa chọn)");
+  xet(await choGoi((x) => x.d === "con/c2/chep-tu" && x.body?.tu === "c4" && x.body?.giuSaoGio === undefined), "POST chep-tu {tu: c4} (#1129: Thêm con «Giống …» chép hết, cả giờ chơi)");
   xet(await doi("Ghép máy cho con"), "Thêm con: chép xong ⇒ Ghép máy");
   await di("/thiet-lap/giong?con=c2&nguon=them");
   await doi("dùng luật giống ai?");
   nhatKy.length = 0;
   await bam("Thiết lập riêng");
   xet(await doi("Đã tạo hồ sơ"), "«Thiết lập riêng» (Thêm con) ⇒ «Đã tạo hồ sơ · bước tiếp»");
+  xet(await doi("Bắt đầu: Ghép máy cho"), "#1129: nút bắt đầu từ Ghép máy");
   xet(!nhatKy.some((x) => x.d === "con/c2/chep-tu" && x.m === "POST"), "Thiết lập riêng không chép gì");
 });
 
@@ -2995,11 +2996,11 @@ await kichBan("#861 Tài khoản quản trị chưa có mật khẩu: trang máy
   xet(!(await chu()).includes("tài khoản quản trị chưa có mật khẩu"), "«Cần Ba Mẹ để ý» hết cảnh báo");
 });
 
-await kichBan("Thêm con (#965): «Sao ban đầu» mặc định 0, chọn được; giờ chơi gợi ý 60 / 90 phút, gửi cùng POST con", async () => {
+await kichBan("Thêm con (#1129): chỉ hỏi hồ sơ — bé mới 0 sao, giờ chơi 60 / 90 / 30; áp sẵn bộ việc theo tuổi + app gợi ý", async () => {
   await di("/ho-so/them");
   await doi("Tên gọi ở nhà");
   const c0 = await chu();
-  xet(c0.includes("Sao ban đầu") && c0.includes("bắt đầu từ 0 sao") && c0.includes("Mỗi ngày chơi bao lâu?") && !c0.includes("Không giới hạn"), "thẻ «Sao ban đầu» 0 sao + «Mỗi ngày chơi bao lâu?», không «Không giới hạn»");
+  xet(!c0.includes("Sao ban đầu") && !c0.includes("Mỗi ngày chơi bao lâu?") && !c0.includes("Chơi liền"), "form không còn ô sao / giờ chơi");
   await go("Tên gọi ở nhà", "Test 05-12");
   xet(await doi("Test 05-12 dùng PIN này để vào máy."), "#996: câu nhắc PIN dùng nguyên tên Ba Mẹ gõ, không rút còn «05-12»");
   await go("Tên gọi ở nhà", "Khang");
@@ -3007,14 +3008,42 @@ await kichBan("Thêm con (#965): «Sao ban đầu» mặc định 0, chọn đư
   await doi("Chọn 20");
   await bamDauCo("Chọn 20");
   await go("Đặt PIN 4 số", "4821");
-  const bamNhan = (nhan) => js(`(() => { const e = [...document.querySelectorAll('[aria-label]')].find((x) => x.getAttribute("aria-label") === ${JSON.stringify(nhan)}); if (!e) return false; e.click(); return true; })()`);
-  await bamNhan("Thêm 10 sao"); await bamNhan("Thêm 10 sao");
   await sleep(300);
-  xet((await chu()).includes("Khang có sẵn 20 sao"), "bấm + hai lần ⇒ 20 sao");
   nhatKy.length = 0;
   await bam("Lưu hồ sơ Khang");
-  xet(await choGoi((x) => x.d === "con" && x.m === "POST" && x.body?.saoKhoiDau === 20 && x.body?.gioiHanNgayThuong === 60 && x.body?.gioiHanCuoiTuan === 90 && x.body?.phutMoiLuot === 30),
-    "POST con gửi saoKhoiDau 20 + giờ chơi 60 / 90 / 30");
+  xet(await choGoi((x) => x.d === "con" && x.m === "POST" && x.body?.saoKhoiDau === 0 && x.body?.gioiHanNgayThuong === 60 && x.body?.gioiHanCuoiTuan === 90 && x.body?.phutMoiLuot === 30),
+    "POST con gửi saoKhoiDau 0 + giờ chơi 60 / 90 / 30");
+  xet(await choGoi((x) => x.d === "nhiem-vu/bo" && x.m === "POST") && await choGoi((x) => x.d === "thiet-lap" && x.m === "POST"), "tạo xong áp sẵn bộ việc theo tuổi + app gợi ý (bỏ dở vẫn có việc, có app)");
+});
+
+await kichBan("#1129 «Đã tạo hồ sơ · bước tiếp»: 6 bước như đăng ký, Bắt đầu ⇒ Ghép máy; «Để sau» về Cả nhà", async () => {
+  kb = { ...kb, ...BAN_CA_NHA, "GET con/c4": { ...conCt("c4", "Khang"), avatar: "mau-3", coPin: true } };
+  await di("/ho-so/c4/tiep");
+  await doi("Còn 6 bước nữa nhé");
+  const c = await chu();
+  xet(["Ghép máy cho Khang", "Việc mỗi ngày của Khang", "Quà của Khang", "Sao và giờ chơi", "App cho Khang", "Web cho Khang"].every((x) => c.includes(x))
+    && c.indexOf("Ghép máy cho Khang") < c.indexOf("Việc mỗi ngày của Khang") && c.indexOf("App cho Khang") < c.indexOf("Web cho Khang"), "đủ 6 bước, đúng thứ tự đăng ký");
+  nhatKy.length = 0;
+  await bam("Để sau");
+  xet(await doi("Người lớn trông con"), "«Để sau» ⇒ về Cả nhà");
+  await di("/ho-so/c4/tiep");
+  await doi("Còn 6 bước nữa nhé");
+  await bam("Bắt đầu: Ghép máy cho Khang");
+  xet(await doi("Máy này cho Khang"), "Bắt đầu ⇒ màn Ghép máy lấy mã cho bé");
+  xet((await js("location.pathname")) === "/thiet-lap/ghep", "đường /thiet-lap/ghep");
+});
+
+await kichBan("#1129 Cả nhà: không còn «Quà con đổi bằng sao»; Cả nhà + Máy trong nhà giải thích Máy riêng / Máy dùng chung", async () => {
+  kb = { ...kb, ...BAN_CA_NHA };
+  await di("/cai-dat");
+  await doi("Người lớn trông con");
+  const c = await chu();
+  xet(!c.includes("Quà con đổi bằng sao"), "Cả nhà không còn hàng «Quà con đổi bằng sao»");
+  xet(c.includes("Máy dùng chung") && c.includes("Khoá máy là khoá cả máy."), "Cả nhà có khối Máy riêng / Máy dùng chung");
+  await di("/may");
+  await doi("Máy trong nhà");
+  const c2 = await chu();
+  xet(c2.includes("Máy riêng") && c2.includes("Từ 2 bé · bé chọn tên rồi nhập PIN"), "Máy trong nhà có khối giải thích");
 });
 
 await kichBan("Xoá hồ sơ Con ⇒ con/c1/xoa {xacNhan:true} ⇒ máy thành dùng chung ⇒ «Máy của Bill» gắn lại (gan-con)", async () => {

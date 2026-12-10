@@ -1,11 +1,13 @@
-// «Đã tạo hồ sơ <Con> · bước tiếp» (thiết kế 14/11 bm-ca-nha/03 them-fi17hb99, MỚI): sau «Thêm con» từ Cả nhà — Grow «Chào Khang! Còn 5 bước nữa nhé»,
-// avatar con, «Đã tạo hồ sơ <Con>» · «PIN vào máy đã đặt», 5 bước (Một ngày · Quà · Chơi bằng sao · App & web · Ghép máy) mở thẳng màn tương ứng,
-// «Bắt đầu: Một ngày của <Con>» · «Để sau» (về Cả nhà). Không lưu tiến độ riêng: Ba Mẹ làm bước nào thì mở màn đó.
+// «Đã tạo hồ sơ <Con> · bước tiếp» (bàn bm-ca-nha them-fi17hb99@v12 — #1129, Nghi 10/12): sau «Thêm con» › «Thiết lập riêng» — Grow «Chào Khang! Còn 6 bước nữa nhé»,
+// avatar con, «Đã tạo hồ sơ <Con>» · «PIN vào máy đã đặt», 6 bước ĐÚNG thứ tự như lúc đăng ký (Ghép máy · Việc · Quà · Sao + giờ chơi · App · Web).
+// «Bắt đầu: Ghép máy cho <Con>» (hay chạm một bước) ⇒ đi tiếp chuỗi màn Lần đầu (thiet-lap/*, trạng thái lib/thiet-lap) cho đúng bé này, tới «Xong rồi» ⇒ về Cả nhà.
+// «Để sau» ⇒ về Cả nhà (bộ việc theo tuổi + app gợi ý đã áp lúc tạo hồ sơ), bỏ trạng thái chuỗi của bé này.
 import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, View } from "react-native";
 import { bm, type ConChiTiet } from "@/lib/api";
 import { tenGoi } from "@/lib/hang-ngay";
+import { datTl, layTl, xoaTl } from "@/lib/thiet-lap";
 import { OLomIcon } from "@/lib/ui-viec";
 import { MUA_QUA_BAT } from "@/lib/mua-qua";
 import { BONG, KHOI } from "@/lib/clay";
@@ -19,17 +21,24 @@ export default function BuocTiep() {
   if (!d) return <Man><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const ten = tenGoi(d.ten);
   const buoc: [TenIcon, string, string, string][] = [
-    ["lich", `Một ngày của ${ten}`, "Học · Vận động · Giúp Ba Mẹ", `/giao-nv?con=${id}&ve=1`],   // #1048: thêm việc xong quay lại danh sách bước
-    ["qua", `Quà của ${ten}`, MUA_QUA_BAT ? "Voucher hoặc Ba Mẹ tự điền" : "Ba Mẹ tự điền", `/vi/qua?con=${id}`],
-    // 15/11 (#264): bước «Chơi bằng sao» — màn bm2-gio đã bỏ ⇒ mở Ví sao của con (1 sao = 1 phút, sao khởi đầu đã tặng lúc tạo hồ sơ)
-    ["sao", "Chơi bằng sao", "1 sao = 1 phút chơi · sao khởi đầu", `/vi/${id}`],
-    ["khien", `App & web cho ${ten}`, "Mở hết hoặc Theo danh sách", `/app-web?con=${id}`],
-    ["laptop", `Ghép máy cho ${ten}`, "Máy riêng hoặc máy dùng chung", `/may/them?con=${id}`],
+    ["laptop", `Ghép máy cho ${ten}`, "Máy riêng hoặc máy dùng chung", `/thiet-lap/ghep?con=${id}&nguon=lan-dau&sau=mau`],
+    ["lich", `Việc mỗi ngày của ${ten}`, "Học · Vận động · Giúp Ba Mẹ", "/thiet-lap/mau"],
+    ["qua", `Quà của ${ten}`, MUA_QUA_BAT ? "Voucher hoặc Ba Mẹ tự điền" : "Ba Mẹ tự điền", "/thiet-lap/qua"],
+    ["sao", "Sao và giờ chơi", "1 sao = 1 phút · sao khởi đầu", "/thiet-lap/gio"],
+    ["khien", `App cho ${ten}`, "Mở hết hoặc Theo danh sách", "/thiet-lap/app"],
+    ["web", `Web cho ${ten}`, "Chọn web con được vào", "/thiet-lap/web"],
   ];
+  // vào chuỗi Lần đầu cho bé này: bắt đầu sạch (không mang lựa chọn của bé khác), sao khởi đầu 0 như form Thêm con; «Xong rồi» đưa về Cả nhà
+  const vao = (den: string) => {
+    // «Quay lại» ở Đã ghép / Việc (vốn về màn hồ sơ Lần đầu) ⇒ về đây khi veCaNha (lib/thiet-lap › veLuiChuoi), không ra form trống tạo bé thứ hai
+    if (layTl().conId !== id) { xoaTl(); datTl({ conId: id, tenCon: d.ten, namSinh: d.namSinh, daLuu: [], saoKhoiDau: 0, veCaNha: true }); }
+    router.push(den as never);
+  };
+  const deSau = () => { if (layTl().conId === id) xoaTl(); router.replace("/cai-dat"); };
   return (
     <Man noi={noi} day={<View style={{ gap: 2 }}>
-      <Nut chu={`Bắt đầu: Một ngày của ${ten}`} rong bam={() => router.push(buoc[0][3] as never)} />
-      <Pressable onPress={() => router.replace("/cai-dat")} accessibilityRole="button" style={{ minHeight: 46, alignItems: "center", justifyContent: "center" }}>
+      <Nut chu={`Bắt đầu: Ghép máy cho ${ten}`} rong bam={() => vao(buoc[0][3])} />
+      <Pressable onPress={deSau} accessibilityRole="button" style={{ minHeight: 46, alignItems: "center", justifyContent: "center" }}>
         <Chu kieu="rat" co={15} mau={M.chu2}>Để sau</Chu>
       </Pressable>
     </View>}>
@@ -38,7 +47,7 @@ export default function BuocTiep() {
         <View style={{ position: "absolute", left: 130, bottom: 0 }}><Rob ten="xong" co={Math.max(90, Math.min(150, rong - 130 - 64))} /></View>
         <View style={{ position: "absolute", left: 0, top: 40, maxWidth: 134, paddingVertical: 10, paddingHorizontal: 14, borderTopLeftRadius: 20, borderTopRightRadius: 20,
           borderBottomRightRadius: 20, borderBottomLeftRadius: 6, backgroundColor: M.the, ...KHOI.the }}>
-          <Chu kieu="rat" co={14} style={{ lineHeight: 19 }}>{`Chào ${ten}! Còn 5 bước nữa nhé`}</Chu>
+          <Chu kieu="rat" co={14} style={{ lineHeight: 19 }}>{`Chào ${ten}! Còn ${buoc.length} bước nữa nhé`}</Chu>
         </View>
         <View style={{ position: "absolute", right: 0, top: 56, width: 60, height: 60, borderRadius: 30, backgroundColor: "#0A1629", alignItems: "center", justifyContent: "center",
           boxShadow: `${BONG.nho}, inset 0px 0px 0px 2px rgba(217,174,87,0.85)` }}>
@@ -51,10 +60,10 @@ export default function BuocTiep() {
       </View>
       <View style={[{ paddingVertical: 4, paddingHorizontal: 12, borderRadius: 28, backgroundColor: M.the }, KHOI.the]}>
         {buoc.map(([ic, tieu, phu, den], k) => (
-          <Pressable key={den} onPress={() => router.push(den as never)} accessibilityRole="button" accessibilityLabel={`Bước ${k + 1}: ${tieu}`}
+          <Pressable key={den} onPress={() => vao(den)} accessibilityRole="button" accessibilityLabel={`Bước ${k + 1}: ${tieu}`}
             style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 62, borderTopWidth: k ? 1.5 : 0, borderTopColor: M.vien }}>
-            <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: M.xamSoft, boxShadow: BONG.lom, alignItems: "center", justifyContent: "center" }}>
-              <Chu kieu="rat" co={12.5} mau={M.chu2}>{String(k + 1)}</Chu>
+            <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: M.chinh, alignItems: "center", justifyContent: "center" }}>
+              <Chu kieu="rat" co={12.5} mau={M.diem}>{String(k + 1)}</Chu>
             </View>
             <OLomIcon ic={ic} />
             <View style={{ flex: 1, minWidth: 0 }}>

@@ -100,6 +100,24 @@ test("POST chep-tu: việc cũ đã có bài nộp ⇒ tắt (giữ lịch sử)
   assert.deepEqual((await viec(b)).find((x) => x.ten === "Việc có bài nộp"), { ten: "Việc có bài nộp", bat: false });
 });
 
+test("#1129 POST chep-tu: quà nhà đang bật của riêng Con nguồn ⇒ chép thành món riêng của Con đích; voucher / tồn kho / đã tắt / quà Con khác không đụng", async () => {
+  const { fam, bm, tok, a, b } = await nha();
+  const c = await g.taoCon(fam, { ten: "Bảo Ngọc", saoKhoiDau: 0 }, bm);
+  await q(`insert into rewards(id, family_id, ten, loai, diem, ap_cho, bat) values ('q-a', $1, 'Lego nhỏ', 'qua', 100, $2::text::jsonb, true),
+    ('q-c', $1, 'Kem', 'qua', 50, $3::text::jsonb, true), ('q-tat', $1, 'Bánh', 'qua', 40, $2::text::jsonb, false), ('q-chung', $1, 'Đi chơi', 'qua', 80, null, true)`,
+    [fam, JSON.stringify([a]), JSON.stringify([c])]);
+  await q(`insert into rewards(id, family_id, ten, loai, diem, menh_gia, ap_cho) values ('q-vc', $1, 'AiiCafe 50k', 'voucher', 500, 50000, $2::text::jsonb)`, [fam, JSON.stringify([a])]);
+  await q(`insert into rewards(id, family_id, ten, loai, diem, ton_kho, ap_cho) values ('q-kho', $1, 'Lego to', 'qua', 300, 1, $2::text::jsonb)`, [fam, JSON.stringify([a])]);
+  const cuaB = async () => (await q<{ ten: string }>(`select ten from rewards where family_id = $1 and bat and ap_cho ? $2 order by ten`, [fam, b])).map((x) => x.ten);
+  assert.equal((await m(tok, `con/${b}/chep-tu`, { tu: a })).status, 200);
+  assert.deepEqual(await cuaB(), ["Lego nhỏ"], "chỉ chép quà nhà đang bật của riêng Con nguồn");
+  const ap = async (id: string) => (await one<{ ap_cho: string[] | null }>(`select ap_cho from rewards where id = $1`, [id]))!.ap_cho;
+  for (const [id, v] of [["q-a", [a]], ["q-c", [c]], ["q-tat", [a]], ["q-vc", [a]], ["q-kho", [a]]] as const) assert.deepEqual(await ap(id), v, `${id} không đổi`);
+  assert.equal(await ap("q-chung"), null);
+  assert.equal((await m(tok, `con/${b}/chep-tu`, { tu: a })).status, 200);
+  assert.deepEqual(await cuaB(), ["Lego nhỏ"], "chép lại không nhân bản");
+});
+
 test("POST chep-tu: kiểm quyền cùng nhà, cùng Con, thiếu nguồn, người trông giúp; lỗi không đổi gì", async () => {
   const { fam, tok, a, b } = await nha();
   const khac = await nha();

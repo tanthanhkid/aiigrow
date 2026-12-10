@@ -14,6 +14,7 @@ import { diTiepSauGhep, docSau, tomTat } from "@/lib/ghep-may";
 import { laIphone, tenGoi } from "@/lib/hang-ngay";
 import { DauMan, LienKet } from "@/lib/lan-dau";
 import { ThanhBuoc5 } from "@/lib/ui-s3";
+import { veLuiChuoi } from "@/lib/thiet-lap";
 import { AvtCon, conCuaMay, hinhMay, nganTen, SaoNho } from "@/lib/may-nhieu-con";
 import { laWeb } from "@/lib/ui-bm3";
 import { BaoLoi, Chu, F, Icon3D, IconNet, M, Man, Nut, Rob, useLam, useTai, type TenIcon } from "@/lib/ui";
@@ -75,7 +76,7 @@ export default function DaGhep() {
   );
   return (
     <Man dau={sapXep
-      ? <DauMan ve="/thiet-lap/ten-con" bamLui={() => router.replace("/thiet-lap/ten-con")} phai={<ThanhBuoc5 dang={1} />} />
+      ? <DauMan ve={veLuiChuoi()} bamLui={() => router.replace(veLuiChuoi() as never)} phai={<ThanhBuoc5 dang={1} />} />
       : <DauMan tieu="Ghép máy" ve="/" khongLui={nguon === "lan-dau"} />}
       day={<><BaoLoi loi={loi} /><Nut chu={sapXep ? (sau === "app" ? `Lưu tên & tiếp: chọn app` : `Lưu tên & tiếp: việc của ${tenBe}`) : "Lưu tên & xong"} ic="tick" ic3d rong dangChay={dangChay} tat={!!d?.m && !ten} bam={luuXong} />
         <LienKet chu="+ Ghép thêm máy khác" bam={() => router.push({ pathname: "/may/them", params: con ? { con } : {} })} /></>}>

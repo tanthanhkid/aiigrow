@@ -19,6 +19,7 @@ export default function ObXong() {
   const con = String(p.con ?? layTl().conId ?? "");
   // Con khác đã lưu trong lượt này («Thêm con khác») còn chưa giao việc / luật sao / ghép máy ⇒ mời làm tiếp
   const [conLai] = useState(() => (layTl().daLuu ?? []).filter((x) => x.id !== con));
+  const [veCaNha] = useState(() => !!layTl().veCaNha);     // #1129: từ «Thêm con › Thiết lập riêng» ⇒ xong về Cả nhà
   useEffect(() => { xoaTl(); }, []);                // Lần đầu đã xong: lần «Thêm Con» sau bắt đầu form trống
   const tiepCon = (x: (typeof conLai)[number]) => {
     datTl({ conId: x.id, tenCon: x.ten, mau: x.mau, namSinh: x.namSinh, daLuu: conLai });
@@ -41,7 +42,7 @@ export default function ObXong() {
   );
   if (!d && con) return <Man><XuongTai /></Man>;
   return (
-    <Man day={coMay ? <><Nut chu={`Vào trang của ${ten}`} rong bam={() => router.replace("/hom-nay")} />
+    <Man day={veCaNha ? <Nut chu="Xong, về Cả nhà" rong bam={() => router.replace("/cai-dat")} /> : coMay ? <><Nut chu={`Vào trang của ${ten}`} rong bam={() => router.replace("/hom-nay")} />
       <LienKet chu={`+ Ghép thêm máy cho ${ten}`} bam={() => router.push({ pathname: "/may/them", params: { con } })} /></>
       : <Nut chu="Vào Trang chủ" rong bam={() => router.replace("/hom-nay")} />}>
       <View style={{ alignItems: "center", gap: 6, paddingTop: 8 }}>
