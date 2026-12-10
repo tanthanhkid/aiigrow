@@ -2634,9 +2634,9 @@ await kichBan("#508 Mời người nhà bằng email: «Xem cách gửi link» K
   xet(await choGoi((x) => x.d === "thanh-vien/moi" && x.m === "POST" && x.body?.dinhDanh === "abc@example.com"), "bấm gửi ⇒ mới tạo lời mời");
 });
 
-await kichBan("Lần đầu · Màu của con (#483): avatar đổi theo màu chọn (bảng cam · xanh dương · hồng · xanh lá · tím), chữ navy", async () => {
+await kichBan("Lần đầu · Màu của con (#483): avatar và thẻ hồ sơ (#1126) đổi theo màu chọn (bảng cam · xanh dương · hồng · xanh lá · tím), chữ navy", async () => {
   const chup = async (ten) => { if (process.env.PHA_ANH) { const a = await goi("Page.captureScreenshot", { format: "png" }); if (a?.data) (await import("node:fs")).writeFileSync(`${process.env.PHA_ANH}/${ten}.png`, Buffer.from(a.data, "base64")); } };
-  const avt = () => js(`(() => { const e = [...document.querySelectorAll("div")].find((x) => { const c = getComputedStyle(x); return c.width === "76px" && c.height === "76px" && /^[A-ZĐ?]$/.test(x.innerText.trim()); }); if (!e) return null; return [getComputedStyle(e).backgroundColor, getComputedStyle(e.querySelector("div,span")||e).color]; })()`);
+  const avt = () => js(`(() => { const e = [...document.querySelectorAll("div")].find((x) => { const c = getComputedStyle(x); return c.width === "78px" && c.height === "78px" && /^[A-ZĐ?]$/.test(x.innerText.trim()); }); if (!e) return null; return [getComputedStyle(e).backgroundColor, getComputedStyle(e.querySelector("div,span")||e).color]; })()`);
   await di("/thiet-lap/ten-con");
   await doi("Tên gọi ở nhà");
   await go("Tên gọi ở nhà", "Bảo Anh");
@@ -2647,6 +2647,8 @@ await kichBan("Lần đầu · Màu của con (#483): avatar đổi theo màu ch
     await sleep(250);
     const r = await avt();
     xet(!!r && r[0] === `rgb(${MAU[i].join(", ")})`, `bấm Màu ${i + 1} ⇒ avatar đổi sang màu đã chọn (${r?.[0]})`);
+    // #1126: thẻ hồ sơ trên cùng loang theo màu đã chọn (dải kết thúc ở đúng màu)
+    xet(await js(`[...document.querySelectorAll("div")].some((x) => { const g = getComputedStyle(x).backgroundImage; return g.includes("linear-gradient") && g.includes("rgb(${MAU[i].join(", ")})"); })`), `bấm Màu ${i + 1} ⇒ thẻ hồ sơ loang theo màu đã chọn`);
     await chup(`mau-${i + 1}`);
   }
 });
@@ -2666,7 +2668,7 @@ await kichBan("Lần đầu · hai con liền nhau (#483): «+ Thêm con khác»
   await sleep(600);
   const c = await chu();
   xet(c.includes("Xong, giao việc cho Bảo Anh trước") && !c.includes("Lưu & ghép máy"), "con thứ hai: nút chính «Xong, giao việc cho Bảo Anh trước»");
-  xet(await js(`(() => { const e = [...document.querySelectorAll("div")].find((x) => { const c = getComputedStyle(x); return c.width === "76px" && c.height === "76px" && /^[A-ZĐ?]$/.test(x.innerText.trim()); }); return !!e && getComputedStyle(e).backgroundColor === "rgb(111, 168, 232)"; })()`), "màu tự nhảy sang màu kế tiếp (Màu 2, xanh dương, avatar đổi theo)");
+  xet(await js(`(() => { const e = [...document.querySelectorAll("div")].find((x) => { const c = getComputedStyle(x); return c.width === "78px" && c.height === "78px" && /^[A-ZĐ?]$/.test(x.innerText.trim()); }); return !!e && getComputedStyle(e).backgroundColor === "rgb(111, 168, 232)"; })()`), "màu tự nhảy sang màu kế tiếp (Màu 2, xanh dương, avatar đổi theo)");
   await chup("2con-2-con-thu-hai");
   await go("Tên gọi ở nhà", "Bảo Minh");
   await go("Đặt PIN 4 số", "7391");
