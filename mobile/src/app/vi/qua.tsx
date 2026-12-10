@@ -5,16 +5,21 @@
 //   • «Ba Mẹ tự điền»: quà ở nhà, không tốn tiền — tên (gợi ý chip) + số sao (50/100/200/300) ⇒ «Thêm quà» (POST qua, áp cho Con đang xem);
 //     dưới là «Quà Ba Mẹ đã điền N quà», bấm một quà ⇒ «Sửa quà». 7 quà mặc định (L14) vẫn gieo khi tạo Con.
 // `?con=` Con đang xem (nhà nhiều con ⇒ chip đổi Con), `?tab=nha` mở thẳng tab «Ba Mẹ tự điền». Người trông giúp: chỉ xem.
+// #1163 (thuộc #1132, phương án pa-mxgyflx3-1): quà nhà KHÔNG có số lượng («Con đổi bao nhiêu lần cũng được»); quà Ba Mẹ mua giữ «Đang có: N» / «Mua thêm».
+// Quà Ba Mẹ đang cất / hết hàng hiện mờ kèm lý do (máy chủ #1157 › lyDo). Chip chọn bé ở đầu màn (nhà nhiều bé). Lùi / «Về Việc & quà» ⇒ tab Quà của đúng bé.
+// Trần sao tự nhập = 9.999 (chung máy chủ).
 // 15/11 (#263): thiếu sao thì con xin Ba Mẹ cho vay — thẻ lời xin vay đổi quà (cho-duyet › yeuCau vay_sao, muc_dich «qua», gia_tri = id quà)
 // «<Con> xin vay 50 sao · Để đổi <quà> · con có 150/200 sao» + «Cho vay» ⇒ bảng Cho vay sao (lib/so-sao) ⇒ toast + Hoàn tác.
 import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, TextInput, View } from "react-native";
 import { bm, type GiaDinh } from "@/lib/api";
-import { CAU_TRONG_GIUP, quyenToi } from "@/lib/hang-ngay";
-import { icQua, khoaTenQua, tenVoucher, type NhomThuVien, type QuaS3 } from "@/lib/s3";
-import { veHoac } from "@/lib/ui-bm3";
-import { BaoLoi, baoKhiVe, ChoTai, Chips, ChonMot, Chu, Dong, F, Icon3D, IconNet, M, Man, NhanMen, Nhom, Nut, The, tien, useHoanTac, useLam, useTai, type TenIcon } from "@/lib/ui";
+import { CAU_TRONG_GIUP, quyenToi, tenGoi } from "@/lib/hang-ngay";
+import { icQua, khoaTenQua, tenVoucher, TRAN_SAO_QUA, type NhomThuVien, type QuaS3 } from "@/lib/s3";
+import { veTabQua } from "@/lib/ve-tab-qua";
+import { lyDoMo } from "@/lib/phat-qua";
+import { ChipChonBe } from "@/lib/ui-chung";
+import { BaoLoi, baoKhiVe, ChoTai, Chips, ChonMot, Chu, Dong, F, Icon3D, IconNet, M, Man, Nhan, NhanMen, Nhom, Nut, The, tien, useHoanTac, useLam, useTai, type TenIcon } from "@/lib/ui";
 import { GiaSao, OHinhQua, chuSao } from "@/lib/ui-s3";
 import { BONG, KHOI } from "@/lib/clay";
 import { ChonSao } from "@/lib/chon-sao";
@@ -25,7 +30,8 @@ import { MUA_QUA_BAT } from "@/lib/mua-qua";
 const TIEU = "Quà con đổi bằng sao";
 const GOI_Y = ["Đi ăn kem", "Xem phim", "Chọn món tối", "Đi công viên", "Đồ chơi nhỏ"];
 const SO_SAO = [50, 100, 200, 300];
-const ve = () => veHoac("/diem-qua?phan=qua");   // #970: chỗ chính của quà là tab Việc & quà
+// #970: chỗ chính của quà là tab Việc & quà · #1163: lùi về thẳng tab Quà của bé đang xem
+const veCua = (con?: string | null) => () => veTabQua(con);
 /** Hình voucher ở tab «Voucher AiiGrow» (thiết kế 473f52w6): AiiCafe ⇒ cốc, Workshop ⇒ máy tính, còn lại theo icQua (sách…). */
 const icVoucher = (m: { hinh?: string | null; loai: string; ten: string }) => (/aiicafe/i.test(m.ten) ? "coc" : /workshop/i.test(m.ten) ? "may_tinh" : icQua(m));
 
@@ -36,7 +42,7 @@ export default function QuaCuaCon() {
     const [gd, quyen] = await Promise.all([bm.goi<GiaDinh>("gia-dinh"), quyenToi()]);
     return { con: gd.con, baMe: quyen === "ba_me", quyVoucher: gd.quyVoucher ?? 0 };
   });
-  if (!g.d) return <Man lui={{ chu: "", bam: ve }} tieu={TIEU}><ChoTai loi={g.loi} matMang={g.matMang} tai={g.tai} /></Man>;
+  if (!g.d) return <Man lui={{ chu: "", bam: veCua(chon) }} tieu={TIEU}><ChoTai loi={g.loi} matMang={g.matMang} tai={g.tai} /></Man>;
   const c = g.d.con.find((x) => x.id === chon) ?? g.d.con[0];
   // một khối theo Con (key) ⇒ đổi chip Con là tải lại đúng quà của Con đó
   return <QuaCon key={c?.id ?? "-"} c={c} coCon={!!conSan || chon != null} dsCon={g.d.con} baMe={g.d.baMe} quyVoucher={g.d.quyVoucher} doiCon={setChon} tabDau={tab === "nha" ? "nha" : "voucher"} />;
@@ -58,15 +64,28 @@ function QuaCon({ c, coCon, dsCon, baMe, quyVoucher, doiCon, tabDau }: { c: Con 
   const [tab, setTab] = useState<"tat" | "voucher" | "nha">(tabDau === "nha" || !MUA_QUA_BAT ? "nha" : "tat");
   const [ten, setTen] = useState("");
   const [sao, setSao] = useState(100);
-  const st = useSaoTu(1000);
+  const st = useSaoTu(TRAN_SAO_QUA);
   const { lam, loi: loiLam } = useLam();
   // #996: khung «Thêm quà» có lỗi riêng ⇒ lỗi máy chủ (quà trùng tên…) mất ngay khi Ba Mẹ sửa tên (như dòng lỗi trừ sao #964), không xoá lỗi khác của màn
   const lt = useLam();
   const doiTen = (t: string) => { lt.setLoi(null); setTen(t); };
   // tiêu đề theo bé đang chọn (#660); vào không kèm bé mà nhà có nhiều bé ⇒ không gán đại cho bé đầu
   const tieu = c && (coCon || dsCon.length < 2) ? `Quà của ${c.ten}` : TIEU;
+  const ve = veCua(conId);
   if (!q.d) return <Man lui={{ chu: "", bam: ve }} tieu={tieu}><ChoTai loi={q.loi} matMang={q.matMang} tai={q.tai} /></Man>;
-  const nha = quaNha(q.d.qua, q.d.voucher.map((m) => m.ma));
+  const maMua = q.d.voucher.map((m) => m.ma);
+  const nha = quaNha(q.d.qua, maMua);
+  // #1163: quà nhà Ba Mẹ đang cất — vẫn liệt kê (mờ, lý do) để Ba Mẹ thấy và bật lại ở «Sửa quà»
+  const nhaCat = q.d.qua.filter((x) => !x.bat && x.loai !== "voucher" && !(x.mau && maMua.includes(x.mau)));
+  const dongNha = (x: QuaS3, i: number, to: boolean) => {
+    const mo = lyDoMo({ bat: x.bat, ton_kho: x.tonKho, lyDo: x.lyDo, lyDoChu: x.lyDoChu });
+    const dong = <Dong key={x.id} dau={i === 0} tieu={tenVoucher(x.ten)} trai={to ? <Icon3D ten={icQua(x) as TenIcon} co={30} /> : <IconNet ten={icQua(x) as TenIcon} co={26} />}
+      phai={mo ? <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}><Nhan loai="xam" chu={mo} /><GiaSao n={x.sao} /></View> : <GiaSao n={x.sao} />}
+      docThem={mo ? `${chuSao(x.sao)}, ${mo}` : chuSao(x.sao)}
+      bam={baMe ? () => router.push({ pathname: "/vi/qua-sua", params: { id: x.id, ...(conId ? { con: conId } : {}) } }) : undefined} />;
+    return mo ? <View key={x.id} style={{ opacity: 0.6 }}>{dong}</View> : dong;
+  };
+  const dsNha = [...nha, ...(baMe ? nhaCat : [])];
   const themQua = () => lt.lam(async () => {
     const t = ten.trim();
     await bm.goi("qua", { ten: t, loai: "qua", sao: st.dung(sao), ...(conId ? { apCho: [conId] } : {}) });
@@ -86,8 +105,10 @@ function QuaCon({ c, coCon, dsCon, baMe, quyVoucher, doiCon, tabDau }: { c: Con 
   };
 
   return (
-    <Man lui={{ chu: "", bam: ve }} tieu={tieu} tai={q.tai} noi={noi} day={<Nut chu="Về Việc & quà" rong bam={() => router.replace("/diem-qua?phan=qua" as never)} />}>
-      {/* #492 Bàn them-473f52w6: tab «Tất cả / Ba Mẹ mua / Quà nhà»; bỏ hàng chọn bé và thẻ xin vay (lời xin chỉ hiện ở Trang chủ + Thông báo) */}
+    <Man lui={{ chu: "", bam: ve }} tieu={tieu} tai={q.tai} noi={noi} day={<Nut chu="Về Việc & quà" rong bam={ve} />}>
+      {/* #1163: chọn bé ở đầu màn (nhà nhiều bé) — cùng chip chọn bé của tab Việc & quà */}
+      {dsCon.length > 1 ? <ChipChonBe ds={dsCon.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={conId} doi={(x) => { if (x) doiCon(x.id); }} /> : null}
+      {/* #492 Bàn them-473f52w6: tab «Tất cả / Ba Mẹ mua / Quà nhà»; bỏ thẻ xin vay (lời xin chỉ hiện ở Trang chủ + Thông báo) */}
       {/* #1047: tắt mua quà ⇒ không tab, chỉ phần Ba Mẹ tự điền */}
       {MUA_QUA_BAT ? <ChonMot ds={[{ gia: "tat" as const, chu: "Tất cả" }, { gia: "voucher" as const, chu: "Ba Mẹ mua" }, { gia: "nha" as const, chu: "Quà nhà" }]} gia={tab} doi={setTab} /> : null}
       {/* lỗi «Mua thêm» (useLam chung của màn) — luôn thấy, không nằm trong khung Thêm quà */}
@@ -125,21 +146,19 @@ function QuaCon({ c, coCon, dsCon, baMe, quyVoucher, doiCon, tabDau }: { c: Con 
               </NhanMen>
             ))}
           </View>
-          {tab === "tat" && nha.length ? (
+          {tab === "tat" && dsNha.length ? (
             <>
-              <Chu kieu="rat" co={15} mau={M.chu2} style={{ marginHorizontal: 6, marginTop: 4 }}>Quà nhà</Chu>
-              <Nhom>
-                {nha.map((x, i) => (
-                  <Dong key={x.id} dau={i === 0} tieu={tenVoucher(x.ten)} trai={<IconNet ten={icQua(x) as TenIcon} co={26} />} phai={<GiaSao n={x.sao} />} docThem={chuSao(x.sao)}
-                    bam={baMe ? () => router.push({ pathname: "/vi/qua-sua", params: { id: x.id, ...(conId ? { con: conId } : {}) } }) : undefined} />
-                ))}
-              </Nhom>
+              <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8, marginHorizontal: 6, marginTop: 4 }}>
+                <Chu kieu="rat" co={15} mau={M.chu2}>Quà nhà</Chu>
+                <Chu kieu="dam" co={13} mau={M.chu3}>con đổi bao nhiêu lần cũng được</Chu>
+              </View>
+              <Nhom>{dsNha.map((x, i) => dongNha(x, i, false))}</Nhom>
             </>
           ) : null}
         </>
       ) : (
         <>
-          <Chu kieu="dam" co={13} mau={M.chu2} style={{ marginHorizontal: 6 }}>Quà ở nhà Ba Mẹ tự lo, không tốn tiền trong app. Điền tên quà và số sao con cần để đổi.</Chu>
+          <Chu kieu="dam" co={13} mau={M.chu2} style={{ marginHorizontal: 6 }}>Quà ở nhà Ba Mẹ tự lo, không tốn tiền trong app. Con đổi bao nhiêu lần cũng được. Điền tên quà và số sao con cần để đổi.</Chu>
           {baMe ? (
             <The>
               <View style={{ gap: 10 }}>
@@ -160,13 +179,10 @@ function QuaCon({ c, coCon, dsCon, baMe, quyVoucher, doiCon, tabDau }: { c: Con 
           ) : <Chu co={13} mau={M.chu3}>{CAU_TRONG_GIUP}</Chu>}
           <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8, paddingHorizontal: 4, marginTop: 4 }}>
             <Chu kieu="rat" co={15} mau={M.chu2}>Quà Ba Mẹ đã điền</Chu>
-            <Chu kieu="dam" co={13} mau={M.chu3}>{`${nha.length} quà`}</Chu>
+            <Chu kieu="dam" co={13} mau={M.chu3}>{`${dsNha.length} quà`}</Chu>
           </View>
           <Nhom>
-            {nha.length ? nha.map((x, i) => (
-              <Dong key={x.id} dau={i === 0} tieu={tenVoucher(x.ten)} trai={<Icon3D ten={icQua(x) as TenIcon} co={30} />} phai={<GiaSao n={x.sao} />} docThem={chuSao(x.sao)}
-                bam={baMe ? () => router.push({ pathname: "/vi/qua-sua", params: { id: x.id, ...(conId ? { con: conId } : {}) } }) : undefined} />
-            )) : (
+            {dsNha.length ? dsNha.map((x, i) => dongNha(x, i, true)) : (
               <View style={{ padding: 16, gap: 2 }}>
                 <Chu kieu="rat" co={14.5}>Chưa có quà nào.</Chu>
                 <Chu co={13} mau={M.chu3}>Ba Mẹ điền ở trên, quà sẽ hiện ở đây.</Chu>

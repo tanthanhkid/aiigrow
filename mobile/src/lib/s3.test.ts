@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  boTheoTuoi, buocGia, CHIP_TUOI, cauDatPin, cauDoiSau, cauHanVoucher, cauLuuQuaLanDau, cauNgayDoi, cauThemQua, chiaMa, doiChonMau, icQua, khoaTenQua, kiemPin, locPin, LOI_PIN_DE_DOAN, pinDeDoan, loiGuiMa, phuQua,
+  boTheoTuoi, buocGia, TRAN_SAO_QUA, CHIP_TUOI, cauDatPin, cauDoiSau, cauHanVoucher, cauLuuQuaLanDau, cauNgayDoi, cauThemQua, chiaMa, doiChonMau, icQua, khoaTenQua, kiemPin, locPin, LOI_PIN_DE_DOAN, pinDeDoan, loiGuiMa, phuQua,
   namTuChipTuoi, saoMoiNgay, soTrenChuong, suKienMoMa, tenVoucher, thanSuaQua,
 } from "./s3.ts";
 
@@ -64,7 +64,8 @@ test("quà: −/+ 10 sao, chặn dưới 10", () => {
   assert.equal(buocGia(100, -1), 90);
   assert.equal(buocGia(10, -1), 10);
   assert.equal(buocGia(55, 1), 70);                            // làm tròn về bội 10 (65 ⇒ 70)
-  assert.equal(buocGia(100_000, 1), 100_000);
+  assert.equal(buocGia(9999, 1), 9999);                        // #1163: trần chung với máy chủ (9.999, trước 100.000)
+  assert.equal(TRAN_SAO_QUA, 9999);
 });
 
 test("quà: sao mỗi ngày + câu «N ngày đổi được»", () => {

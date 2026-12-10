@@ -10,6 +10,7 @@ export type QuaS3 = {
   tonKho: number | null; toiDaThang: number | null; chiCuoiTuan: boolean; canXacNhan: boolean; apCho: string[] | null; mau: string | null;
   dangGiu: number; laVoucher: boolean; bat: boolean;
   /** #502: có đếm số lượng · tồn thật (còn + đang giữ) · hết */ dem?: boolean; dangCo?: number | null; het?: boolean;
+  /** #1157: lý do quà mờ phía Ba Mẹ (`ba_me_cat` · `het_hang` · null) + chữ hiện; máy chủ cũ không gửi */ lyDo?: string | null; lyDoChu?: string | null;
 };
 /** Mẫu quà (GET qua/mac-dinh, GET qua/thu-vien). */
 export type MauQua = { ma: string; ten: string; moTa: string | null; hinh: string | null; sao: number; loai: LoaiQua; menhGia: number | null;
@@ -109,8 +110,11 @@ export function phuQua(q: Pick<QuaS3, "moTa" | "chiCuoiTuan" | "tonKho" | "toiDa
   return { chu: "", nhan: false };
 }
 
-/** Nút −/+ giá ở «Sửa quà»: bước 10 sao, không dưới 10, không quá 100.000. */
-export const buocGia = (sao: number, huong: 1 | -1) => Math.min(100_000, Math.max(10, Math.round((sao + huong * 10) / 10) * 10));
+/** #1157/#1163: trần giá sao một quà — cùng số với máy chủ (server/lib/goi-y-qua.ts › TRAN_SAO_QUA; app đọc `tranSao` của GET qua/goi-y khi có). */
+export const TRAN_SAO_QUA = 9999;
+
+/** Nút −/+ giá ở «Sửa quà»: bước 10 sao, không dưới 10, không quá trần 9.999. */
+export const buocGia = (sao: number, huong: 1 | -1) => Math.min(TRAN_SAO_QUA, Math.max(10, Math.round((sao + huong * 10) / 10) * 10));
 
 /** Sao con làm được mỗi ngày nếu đủ việc (việc bật, giao cho con hoặc cả nhà, lặp hằng ngày / ngày thường / chưa ghi lặp). */
 /** Số ngày trong tuần việc có lịch (trung bình theo tuần): mỗi ngày 7, ngày thường 5, cuối tuần 2, «thu:1,3» = số thứ; một lần ⇒ 0. */

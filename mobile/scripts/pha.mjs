@@ -3393,6 +3393,30 @@ await kichBan("#502 Tặng sao: chưa ghi lý do thì chưa tặng được; tab
   xet(await doi(`Cho ${KEN} vay sao`), "sang tab Cho vay");
 });
 
+await kichBan("#1163 Tab Quà Ba Mẹ: quà nhà không số lượng («con đổi bao nhiêu lần cũng được»), quà Ba Mẹ cất mờ kèm lý do, chọn bé đầu Danh sách quà, Tự đặt quà nhà form chuẩn", async () => {
+  kb["GET qua"] = { ds: [...kb["GET qua"].ds.filter((x) => x.loai !== "voucher"),
+    { id: "qcat", ten: "Chơi game cùng Ba", loai: "dac_quyen", diem: 150, menh_gia: null, ton_kho: null, toi_da_thang: null, chi_cuoi_tuan: false, bat: false, lyDo: "ba_me_cat", lyDoChu: "Ba Mẹ cất" }] };
+  await di("/diem-qua?phan=qua");
+  xet(await doi("Quà của Bảo Anh") && await doi("Quà nhà con đổi bao nhiêu lần cũng được"), "phần Quà nói rõ quà nhà đổi bao nhiêu lần cũng được");
+  xet(await doi("Ba Mẹ cất") && !(await js(`!!document.querySelector('[aria-label="Phát Chơi game cùng Ba cho Bảo Anh"]')`)), "quà Ba Mẹ cất: mờ, nhãn «Ba Mẹ cất», không có «Phát quà»");
+  xet(await coChon('[aria-label="Sửa Chơi game cùng Ba"]'), "quà cất vẫn có nút «Sửa» để bật lại");
+  await di("/vi/qua?con=c1");
+  xet(await doi("Quà Ba Mẹ đã điền") && await doi("Con đổi bao nhiêu lần cũng được") && await doi("Ba Mẹ cất"), "Danh sách quà: câu «Con đổi bao nhiêu lần cũng được» + quà cất có lý do");
+  xet(await coChon('[role="tablist"][aria-label="Chọn bé"]'), "Danh sách quà có chip chọn bé ở đầu màn (nhà nhiều bé)");
+  await di("/vi/qua-sua?id=qcat&con=c1");
+  xet(await doi("Con thấy quà này") && await doi("Ba Mẹ đang cất · con không thấy"), "Sửa quà đang cất: có công tắc «Con thấy quà này» để bật lại");
+  await di("/vi/qua-sua?con=c1");
+  xet(await doi("Tự đặt quà nhà") && await doi("Con đổi bao nhiêu lần cũng được.") && !(await chu()).includes("Có hạn số quà"), "Tự đặt quà nhà: không số lượng, dòng «Con đổi bao nhiêu lần cũng được.»");
+  xet(await doi("Đồ chơi nhỏ"), "Tự đặt quà nhà: chip gợi ý từ GET qua/goi-y dưới ô tên");
+  await bam("Tự chọn…");
+  await sleep(300);
+  await go("Số sao", "5000");
+  await sleep(300);
+  xet(!(await chu()).includes("Tối đa"), "giá 5.000 sao hợp lệ (trần 9.999 chung máy chủ, trước app chặn 1.000)");
+  await go("Số sao", "10000");
+  xet(await doi("Tối đa 9.999 sao"), "giá 10.000 ⇒ báo «Tối đa 9.999 sao»");
+});
+
 await kichBan("#964 Kiểm ô nhập: web IP không gợi ý, quà trùng tên, PIN dễ đoán, tặng sao âm / quá trần, lỗi trừ sao tự mất", async () => {
   // web: 192.168.1.1 (modem) không thành gợi ý, nói rõ vì sao
   await di("/web/them?con=c1");
@@ -3402,7 +3426,7 @@ await kichBan("#964 Kiểm ô nhập: web IP không gợi ý, quà trùng tên, 
   xet(!(await js(`[...document.querySelectorAll('[role="checkbox"]')].some((e) => (e.getAttribute("aria-label") ?? "").includes("192.168"))`)), "IP không thành dòng gợi ý để thêm");
   // quà: trùng tên quà đã có (khác hoa thường, dấu cách) ⇒ lỗi tại ô, nút Lưu tắt
   await di("/vi/qua-sua");
-  await doi("Tự đặt quà riêng");
+  await doi("Tự đặt quà nhà");
   await go("Tên quà", "  KEM ");
   xet(await doi("Đã có quà «Kem» — đặt tên khác nhé"), "«  KEM » trùng «Kem» ⇒ báo tại ô");
   nhatKy.length = 0;
@@ -3534,7 +3558,7 @@ await kichBan("#1001 Web Ba Mẹ: «＋ Thêm việc» mở Giao việc đúng b
     if (!e) return "không thấy"; const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight * 0.5 ? "ok" : \`top \${Math.round(r.top)} / \${innerHeight}\`; })()`);
   xet(tren === "ok", `«Tự đặt quà nhà» ở nửa trên màn Thêm quà (${tren})`);
   await bam("Tự đặt quà nhà");
-  xet(await doi("Quà Ba Mẹ đã điền"), "«Tự đặt quà nhà» ⇒ tab Ba Mẹ tự điền của Quà của <bé>");
+  xet(await doi("Con đổi bao nhiêu lần cũng được.") && await doi("Lưu quà"), "«Tự đặt quà nhà» ⇒ form chuẩn Tự đặt quà nhà (#1163, bàn f0fnp733)");
 });
 
 await kichBan("#996 Web Ba Mẹ: Thêm app báo rõ + app vừa thêm biến khỏi danh sách; nút Thêm việc dính đáy; /dang-nhap khi đã đăng nhập về Hôm nay", async () => {

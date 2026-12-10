@@ -1,5 +1,6 @@
 // «Thêm quà cho <Con>» (bàn 17/11 them-dlul0jlr@v8; thiết kế 14/11 bm-sao-qua/04, L14 · N12): lọc Tất cả · Ba Mẹ mua · Quà nhà; hai nhóm «Quà Ba Mẹ mua · trả tiền»
 // (voucher AiiGrow có giá tiền) và «Quà nhà · không tốn tiền»; mỗi mẫu có giá sao gợi ý, quà đã có đánh «Đã có», bấm + để chọn;
+// #1163: quà nhà không số lượng («con đổi bao nhiêu lần cũng được»); «Tự đặt quà nhà» ⇒ form chuẩn /vi/qua-sua (bàn f0fnp733); lùi / thêm xong ⇒ tab Quà của bé.
 // «Tự đặt quà nhà» (đầu trang — #1001) ⇒ tab «Ba Mẹ tự điền» của «Quà của <Con>»; «Thêm N quà» ⇒ POST qua/thu-vien {mau, soLuong, con} (#502: «Ba Mẹ mua» có +/− «Đang có: N»). GET qua/thu-vien?con= (docs/API.md «S3»).
 import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
@@ -13,11 +14,12 @@ import { BaoLoi, baoKhiVe, ChoTai, ChonMot, Chu, M, Man, NhanMen, Nut, The, tien
 import { GiaSao, NutCong } from "@/lib/ui-s3";
 import type { Ten3D } from "@/lib/icon-3d";
 import { MUA_QUA_BAT } from "@/lib/mua-qua";
+import { veTabQua } from "@/lib/ve-tab-qua";
 
 const IC_NHOM: Record<string, Ten3D> = { ba_me_mua: "the_qua", qua_nha: "qua" };
 const NGAN: Record<string, string> = { ba_me_mua: "Ba Mẹ mua", qua_nha: "Quà nhà" };
 /** Câu phụ dưới tên nhóm (chữ của bàn dlul0jlr). */
-const MO_TA: Record<string, string> = { ba_me_mua: "Ba Mẹ mua trước, con đủ sao thì nhận", qua_nha: "Ba Mẹ tự trao, tự đặt số sao" };
+const MO_TA: Record<string, string> = { ba_me_mua: "Ba Mẹ mua trước, con đủ sao thì nhận", qua_nha: "Ba Mẹ tự trao · con đổi bao nhiêu lần cũng được" };
 
 export default function ThuVienQua() {
   const { con } = useLocalSearchParams<{ con?: string }>();
@@ -32,7 +34,8 @@ export default function ThuVienQua() {
   const [sl, setSl] = useState<Record<string, number>>({});
   const { lam, loi: loiLam, dangChay } = useLam();
   const tieu = d?.ten ? `Thêm quà cho ${d.ten}` : "Thêm quà";
-  if (!d) return <Man lui={{ chu: "" }} tieu={tieu}><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
+  const lui = { chu: "", bam: () => veTabQua(con) };
+  if (!d) return <Man lui={lui} tieu={tieu}><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const goc = (m: MauQua) => m.dangCo ?? (m.daCo ? 1 : 0);   // quà cũ không đếm (dangCo null) = đang có 1, không phải «Hết»
   const soMua = (m: MauQua) => sl[m.ma] ?? goc(m);
   const doiMua = d.nhom.filter((g) => g.ma === "ba_me_mua").flatMap((g) => g.ds).filter((m) => soMua(m) !== goc(m) && (soMua(m) > 0 || m.daCo));
@@ -41,14 +44,14 @@ export default function ThuVienQua() {
     const soLuong = Object.fromEntries(doiMua.map((m) => [m.ma, soMua(m)]));
     const r = await bm.goi<{ taoMoi: number }>("qua/thu-vien", { mau: [...chon, ...doiMua.map((m) => m.ma)], ...(doiMua.length ? { soLuong } : {}), ...(con ? { con } : {}) });
     baoKhiVe(r.taoMoi ? `Đã thêm ${r.taoMoi} quà${d.ten ? ` cho ${d.ten}` : ""}` : "Đã cập nhật số lượng quà");
-    router.back();
+    veTabQua(con);
   });
   const nhom = d.nhom.filter((g) => !loc || g.ma === loc);
   return (
-    <Man lui={{ chu: "" }} tieu={tieu}
+    <Man lui={lui} tieu={tieu}
       day={<><BaoLoi loi={loiLam} /><Nut chu={cauThemQua(soDoi, d.ten)} rong dangChay={dangChay} tat={!soDoi} bam={them} /></>}>
       {/* #1001: «Tự đặt quà nhà» đứng ĐẦU trang (trước ở cuối, phải kéo xuống tận đáy mới thấy) */}
-      <NhanMen onPress={() => router.push({ pathname: "/vi/qua", params: { tab: "nha", ...(con ? { con } : {}) } })} accessibilityRole="button" muc="khoi" sang men={MEN.sang}
+      <NhanMen onPress={() => router.push({ pathname: "/vi/qua-sua", params: con ? { con } : {} })} accessibilityRole="button" muc="khoi" sang men={MEN.sang}
         style={[{ minHeight: 56, borderRadius: 22, backgroundColor: M.the, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
           borderWidth: 2, borderStyle: "dashed", borderColor: M.vien2 }, KHOI.nho]}>
         <Anh3D ten="but" co={22} /><Chu kieu="rat" co={15.5} mau={M.chinhInk}>Tự đặt quà nhà</Chu>
