@@ -462,6 +462,10 @@ struct AppConView: View {
   private func theViec(_ v: HvNhiemVu) -> some View {
     TheCon(nen: v.trangThai == "can_bo_sung" ? ClayMau.canhSoft : ClayMau.the) {
       HStack(alignment: .firstTextBaseline, spacing: 10) {
+        if let ic = v.icHinh, let anh = FluentIcon.anh(ic, thuMuc: "HinhViec") {   // #1180: hình Ba Mẹ chọn (kho 55 hình #1166)
+          Image(nsImage: anh).renderingMode(.template).resizable().scaledToFit().frame(width: 24, height: 24)
+            .foregroundColor(ClayMau.chu).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 6 }.accessibilityHidden(true)
+        }
         Chu(v.ten, co: 17, dam: .bold, dong: 2)
         Text("+\(v.diem) sao").font(.clay(size: 14, weight: .bold)).foregroundColor(ClayMau.diemInk)
           .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(ClayMau.diemSoft)).fixedSize()

@@ -44,6 +44,8 @@ cp -R "$MAC/Sources/AiiGrowTray/Fluent" "$APP/Contents/Resources/Fluent"
 cp -R "$MAC/Sources/AiiGrowTray/Mascot" "$APP/Contents/Resources/Mascot"
 # Phông Be Vietnam Pro Regular/Bold/ExtraBold (OFL, kèm giấy phép) — ClayFont.dangKy() tìm ở Contents/Resources/Fonts; thiếu thì về phông hệ thống.
 cp -R "$MAC/Sources/AiiGrowTray/Fonts" "$APP/Contents/Resources/Fonts"
+# Icon hình việc kho 55 hình (#1180, Phosphor Regular MIT, sinh bằng scripts/xuat-hinh-viec.py) — FluentIcon.anh(…, thuMuc: "HinhViec") tìm ở Contents/Resources/HinhViec.
+cp -R "$MAC/Sources/AiiGrowTray/HinhViec" "$APP/Contents/Resources/HinhViec"
 # Icon app (Finder, Launchpad, hộp thoại quyền) = logo chuẩn «Rob tưới mầm» — xuất từ mobile/assets/icon.png.
 cp AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 plutil -lint "$APP/Contents/Info.plist" vn.aiilab.aiigrow.*.plist >/dev/null

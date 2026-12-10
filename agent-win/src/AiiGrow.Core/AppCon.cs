@@ -81,10 +81,15 @@ public static class AppConView
         return ten == null ? $"{soViec} việc hôm nay" : $"Bộ {ten} · {soViec} việc";
     }
 
-    /// <summary>Icon 3D của một việc theo mã hình / bằng chứng / tên.</summary>
+    /// <summary>Icon kho hình (#1180) đã có bản 3D trong Assets/icon3d ⇒ dùng 3D như các việc khác; còn lại icon nét «hv_&lt;ic&gt;» (Assets/hinhviec).</summary>
+    internal static readonly HashSet<string> Kho3D = new() { "but", "camera", "lau", "sach", "tim", "trang_ngu" };
+
+    /// <summary>Icon của một việc theo mã hình / bằng chứng / tên. Mã thuộc kho 55 hình (#1166, HinhViecKho) ⇒ đúng hình Ba Mẹ chọn;
+    /// việc tự chấm và mã cũ giữ cách đoán như trước.</summary>
     public static string IconViec(string? hinh, string? bangChung, string ten, bool tuCham = false)
     {
         if (tuCham || bangChung == "tu_dong") return "may_tinh";
+        if (HinhViecKho.Ic(hinh, bangChung) is { } ic) return Kho3D.Contains(ic) ? ic : "hv_" + ic;
         var h = (hinh ?? "").ToLowerInvariant();
         var t = ten.ToLowerInvariant();
         if (h is "sach" || t.Contains("đọc") || bangChung == "ghi_am") return "sach";
