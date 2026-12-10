@@ -51,3 +51,20 @@ test("3 lượt chờ, 1 lượt nghi trùng: «Duyệt cả» chỉ duyệt 2, 
   assert.equal((await m(tok, `luot/${trung.s}/duyet`, {})).status, 200);
   assert.equal(await tt(trung.s), "duoc_duyet");
 });
+
+test("lượt nghi trùng bị «Nhờ làm lại», Con nộp ảnh mới ⇒ hết cờ nghi trùng, «Duyệt cả» duyệt được", async () => {
+  const { fam, bm } = await taoNha();
+  const tok = await taoPhien(bm);
+  const con = await g.taoCon(fam, { ten: "Bill" });
+  const t = await nv.taoNv(fam, { ten: "Tưới cây", diem: 10, nhom: "viec_nha", toi_da_ngay: 10 });
+  const s0 = await nv.batDau(con, t);
+  await nv.nop(con, s0, { anh: [anhGia("cay")] });
+  await nv.duyet(fam, s0, bm);
+  const s = await nv.batDau(con, t);
+  assert.equal((await nv.nop(con, s, { anh: [anhGia("cay")] })).nghi_trung, true);
+  assert.equal((await m(tok, `luot/${s}/lam-lai`, { lyDo: "Ảnh cũ" })).body.trangThai, "lam_lai");
+  assert.equal((await nv.nop(con, s, { anh: [anhGia("cay-moi")] })).nghi_trung, false);
+  assert.equal((await one<{ nghi_trung: boolean }>(`select nghi_trung from submissions where id = $1`, [s]))!.nghi_trung, false);
+  const r = await m(tok, "duyet-hang-loat", { ids: [s] });
+  assert.deepEqual([r.body.daDuyet, r.body.boQua], [1, []]);
+});
