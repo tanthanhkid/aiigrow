@@ -335,6 +335,7 @@ function Camera({ ten, can, phu, ma, gui, dangChay, loi, xoaLoi, doi }: { ten: s
         <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12, gap: 10 }}>
           <ChuD kieu="den" co={18} mau={D.demChu} giua>Ảnh rõ chưa con?</ChuD>
           <View style={{ alignSelf: "center" }}><NhacAnToan toi /></View>
+          {!duAnh(anh.length, can) ? <ChuD kieu="rat" co={14} mau={D.demChu} giua>{`Việc này cần ${can} ảnh — bấm ô «+» chụp thêm nhé`}</ChuD> : null}
           <LoiD loi={loi} />
           <View style={{ flexDirection: "row", gap: 10 }}>
             <NutD chu="Chụp lại" ic="camera" loai="phu" style={{ flex: 1 }} tat={dangChay} bam={() => bo(Math.min(dangXem, anh.length - 1), true)} />
