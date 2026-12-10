@@ -417,22 +417,22 @@ await kichBan("#1152 Việc nhiều cách nộp: con chọn một trong các cá
   await di("/tre/nv/t7");
   await xet(await doi("Ba Mẹ muốn xem — con chọn một") && await doi("Bản ghi âm") && await doi("Ảnh việc đã làm"), "chi tiết: mỗi cách một dòng");
   await di("/tre/chup/l9?nv=t7");
-  await xet(await doi("Ảnh · Tưới cây"), "mở theo cách đầu (ảnh)");
+  await xet(await doi("Ảnh 1/1 · Tưới cây"), "mở theo cách đầu (ảnh)");
   const nut = () => js(`[...document.querySelectorAll('[role="tab"]')].map((e) => e.getAttribute("aria-label"))`);
   const ds = await nut();
   await xet(ds?.includes("Nộp bằng ảnh") && ds?.includes("Nộp bằng ghi âm") && !ds?.includes("Nộp bằng viết") && !ds?.includes("Nộp bằng xong"), `chỉ hiện cách đã tick: ${JSON.stringify(ds)}`);
-  await chupAnh();
+  await xet(await chupVaGui(), "chụp ⇒ xem lại ⇒ «Gửi Ba Mẹ»");
   await xet(await doi("Ba Mẹ đang xem nha!", 9000), "nộp ảnh ⇒ chờ duyệt");
   await xet(coGoi("luot/l9/nop", (b) => b.cach === "anh" && b.anh?.length === 1), "gửi kèm cách đã chọn");
   await di("/tre/chup/l9?nv=t7");
-  await doi("Ảnh · Tưới cây");
+  await doi("Ảnh 1/1 · Tưới cây");
   await bamNhan("Nộp bằng ghi âm");
   await xet(await doi("Bắt đầu ghi âm") || await doi("Máy này chưa ghi âm được"), "đổi sang ghi âm");
   await di("/tre/chup/l9?nv=t0");
-  await doi("Ảnh · Rửa chén sau bữa ăn");
+  await doi("Ảnh 1/1 · Rửa chén sau bữa ăn");
   await xet(!(await nut())?.length, "việc một cách ⇒ không hiện nút chọn cách");
   await di("/tre/chup/l9?nv=t8");
-  await xet(await doi("Ảnh · Nhảy dây 10 phút"), "#1159: việc cũ loại video ⇒ màn chụp ảnh");
+  await xet(await doi("Ảnh 1/1 · Nhảy dây 10 phút"), "#1159: việc cũ loại video ⇒ màn chụp ảnh");
 });
 
 await kichBan("Mất mạng lúc nộp ⇒ bài vào hàng chờ trên máy, có mạng lại tự gửi", async () => {
