@@ -115,7 +115,7 @@ function ThemAppCon({ con }: { con: string }) {
   // #1155: app ngoài danh sách vẫn thêm được — không khớp đúng tên ⇒ dòng «Đúng tên Ba Mẹ gõ» (gửi theo tên, máy chủ chờ máy báo app thật)
   const goTen = tim.trim().slice(0, 60);
   const trongGoiY = new Set(goiYHien.flatMap((g) => g.ds.map((a) => chuan(a.ten))));
-  if (q.length >= 2 && !kq.some((u) => chuan(u.ten) === q) && !daXep.has(q)) kq.push({ k: q, ten: goTen, muc: goTen, anh: null, phu: "Đúng tên Ba Mẹ gõ", tinhGio: !khongTinh(goTen) });
+  if (q.length >= 2 && !kq.some((u) => chuan(u.ten) === q) && !daXep.has(q)) kq.push({ k: chuan(goTen) || goTen.replace(/\s+/g, ""), ten: goTen, muc: goTen, anh: null, phu: "Đúng tên Ba Mẹ gõ", tinhGio: !khongTinh(goTen) });
   const mt = (u: Ung): MucThem => ({ k: u.k, ten: u.ten, phu: u.phu, anh: u.anh, ic: icCuaApp(`${u.ten} ${u.muc}`), nhom: u.tinhGio ? "tinh_phut" : "khong_tinh_phut" });
   const luu = () => motLan("luu", () => lam(async () => {
     const ds = [...chon.values()].filter(({ m }) => !vuaThem.has(m.k));
