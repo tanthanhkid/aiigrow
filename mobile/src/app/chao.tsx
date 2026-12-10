@@ -1,6 +1,7 @@
 // bm1-welcome v18 «Welcome video — logo giọt vàng, bỏ «được mời»» (#1117, chốt 09/12): nền kem #ECE4D9; đầu màn logo giọt vàng trong ô navy + «AiiGrow»;
 // thẻ navy bo 30 — nửa trên ảnh động intro (NenChao), nửa dưới tiêu đề «Mỗi việc nhỏ. Một bước lớn.», câu phụ, nút vàng kim «Tạo tài khoản →» (⇒ Tạo tài khoản Ba Mẹ);
-// ngay dưới thẻ «Đã có tài khoản? Đăng nhập». Không còn lối «Tôi được mời vào nhà» (màn moi/index.tsx vẫn mở bằng link mời /moi?ma=).
+// ngay dưới thẻ «Đã có tài khoản? Đăng nhập». #1125 (Bàn sửa 10/12 `.app{justify-content:center}`): cả khối (logo, thẻ, Đăng nhập) canh giữa theo chiều dọc —
+// hết khoảng trống lớn dưới «Đăng nhập»; ảnh trong thẻ rộng đúng bằng thẻ (lib/anh-chao). Mở app lần đầu: Splash đứng trước (splash.tsx, index.tsx). Không còn lối «Tôi được mời vào nhà» (màn moi/index.tsx vẫn mở bằng link mời /moi?ma=).
 // Bản web: đây cũng là trang chủ aiigrow.aiilab.vn (/ — index.tsx). App gốc chạy trên máy của Con vào /tre qua index.tsx (máy đã ghép), máy chưa ghép bấm «Máy của con?».
 import { router, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
@@ -27,7 +28,7 @@ export default function Chao() {
   return (
     <View style={{ flex: 1, backgroundColor: KEM_NEN }}>
       <SafeAreaView style={{ flex: 1 }} edges={["top", "bottom", "left", "right"]}>
-        <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: "center", paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
           <View style={{ paddingHorizontal: LE_CHAO, width: "100%", maxWidth: RONG_COT_CHAO, alignSelf: "center", ...(web ? { paddingTop: 12 } : null) }}>
             <View style={{ height: 52, flexDirection: "row", alignItems: "center", gap: 10 }}>
               <View style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: NAVY_THE, alignItems: "center", justifyContent: "center",

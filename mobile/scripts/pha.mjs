@@ -743,14 +743,18 @@ if (process.argv.includes("--giao-dien")) {
   // nút «Xoá hồ sơ <tên>» (lượt chữ dài đổi tên con ⇒ không bấm theo KEN): lá chữ cuối bắt đầu «Xoá hồ sơ », không phải tiêu đề «…?»
   const bamXoaHs = async () => nhanChuot(await viTriYen(`() => [...document.querySelectorAll("div,span")].filter((e) => !e.children.length
     && e.innerText?.trim().startsWith("Xoá hồ sơ ") && !e.innerText.trim().endsWith("?") && e.getBoundingClientRect().width > 0).pop()`));
+  // webp động intro (Chào, Splash) ⇒ đo tương phản phụ thuộc khung hình: thay ảnh bằng KHUNG ĐẦU tĩnh (createImageBitmap giải mã khung đầu của tệp)
+  const anhChaoTinh = () => js(`(async () => { try { const im = [...document.images].find((i) => i.src.includes("welcome-v14")); if (!im) return;
+    const bm = await createImageBitmap(await (await fetch(im.src)).blob()); const c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height;
+    c.getContext("2d").drawImage(bm, 0, 0); im.src = c.toDataURL("image/png"); await im.decode().catch(() => {}); } catch {} })()`);
   const dsMan = [
     // Lần đầu (bm-lan-dau, bm-ghep-may — L7, L8)
     // v18 #1117: nền kem, thẻ navy có ảnh động webp (thẻ <img>) ⇒ chờ tiêu đề trong thẻ
-    M("bm-chao", "/chao", "Mỗi việc nhỏ. Một bước lớn.", { token: null, truoc: async () => { await di("/chao", null); await doi("Mỗi việc nhỏ. Một bước lớn.");
-      // webp động ⇒ đo tương phản phụ thuộc khung hình: thay ảnh bằng KHUNG ĐẦU tĩnh (createImageBitmap giải mã khung đầu của tệp)
-      await js(`(async () => { try { const im = [...document.images].find((i) => i.src.includes("welcome-v14")); if (!im) return;
-        const bm = await createImageBitmap(await (await fetch(im.src)).blob()); const c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height;
-        c.getContext("2d").drawImage(bm, 0, 0); im.src = c.toDataURL("image/png"); await im.decode().catch(() => {}); } catch {} })()`); } }),
+    M("bm-chao", "/chao", "Mỗi việc nhỏ. Một bước lớn.", { token: null, truoc: async () => { await di("/chao", null); await doi("Mỗi việc nhỏ. Một bước lớn."); await anhChaoTinh(); } }),
+    // #1125: Splash them-9x9mlv6a (đường /splash không tự sang Chào) · Điều khoản & Quyền riêng tư them-yf8dduiy (2 tab)
+    M("bm-splash (them-9x9mlv6a)", "/splash", "AiiGrow", { token: null, truoc: async () => { await di("/splash", null); await doi("AiiGrow"); await sleep(300); await anhChaoTinh(); } }),
+    M("bm-dieu-khoan (them-yf8dduiy)", "/dieu-khoan", "Ai dùng tài khoản", { token: null }),
+    M("bm-dieu-khoan (tab Quyền riêng tư)", "/dieu-khoan?tab=rieng-tu", "AiiGrow ghi lại gì", { token: null }),
     M("bm-dang-ky", "/dang-ky", "Tạo tài khoản Ba Mẹ", { token: null }),
     M("bm-dang-ky (đã điền · bm1-dang-ky)", "/dang-ky", "Đã khớp", { token: null, truoc: dienDangKy }),
     M("bm-dang-ky (số đã có tài khoản · them-ahk69dtl)", "/dang-ky", "Số này đã có tài khoản", { token: null,
@@ -1190,6 +1194,32 @@ await kichBan("Đăng ký bằng số điện thoại → mã 6 số → vào b�
   await bam("Xác thực số điện thoại");
   xet(await doi("Tên gọi ở nhà"), "đăng ký xong vào bước tên con");
   xet(nhatKy.some((x) => x.d === "dang-ky" && x.body?.ma === "482017" && x.body?.dinhDanh === "0912345678" && x.body?.matKhau === "aiigrow26"), "gửi mã + số + mật khẩu");
+});
+
+// #1125: Splash ⇒ chạm sang Welcome; Tạo tài khoản ⇒ hai liên kết Điều khoản / Quyền riêng tư ⇒ «Đã hiểu» quay lại đúng Tạo tài khoản
+await kichBan("Splash (them-9x9mlv6a): chạm ⇒ Welcome", async () => {
+  await di("/splash", null);
+  xet(await doi("AiiGrow"), "thấy Splash");
+  await sleep(300);
+  await bam("AiiGrow");
+  xet(await doi("Mỗi việc nhỏ. Một bước lớn."), "chạm Splash ⇒ sang Welcome");
+});
+
+await kichBan("Tạo tài khoản ⇒ Điều khoản / Quyền riêng tư (them-yf8dduiy) ⇒ «Đã hiểu» quay lại", async () => {
+  await di("/tao-tai-khoan", null);
+  xet(await doi("Tiếp tục là đồng ý"), "Tạo tài khoản có dòng điều khoản");
+  await bam("Điều khoản");
+  xet(await doi("Ai dùng tài khoản"), "bấm «Điều khoản» ⇒ mở tab Điều khoản");
+  await bam("Quyền riêng tư");
+  xet(await doi("AiiGrow ghi lại gì"), "đổi sang tab Quyền riêng tư");
+  await bam("Đã hiểu");
+  await sleep(400);
+  xet(await doi("Tạo tài khoản Ba Mẹ") && !(await chu()).includes("Câu chữ pháp lý chờ AiiLab duyệt"), "«Đã hiểu» ⇒ quay lại Tạo tài khoản");
+  await bam("Quyền riêng tư");
+  xet(await doi("AiiGrow ghi lại gì"), "bấm «Quyền riêng tư» ⇒ mở sẵn tab Quyền riêng tư");
+  await bam("Đã hiểu");
+  await sleep(400);
+  xet(await doi("Chọn một cách, mất chưa tới 1 phút.") && !(await chu()).includes("Câu chữ pháp lý chờ AiiLab duyệt"), "«Đã hiểu» lần hai ⇒ quay lại Tạo tài khoản");
 });
 
 await kichBan("Duyệt nhiệm vụ: bằng chứng ⇒ «Duyệt · nhận 10 sao» kèm lời khen ⇒ màn +10 sao ⇒ Hoàn tác trừ lại", async () => {
