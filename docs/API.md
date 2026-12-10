@@ -518,7 +518,7 @@ Bé **chưa có PIN** ⇒ chạm tên vào thẳng (`canDatPin: true` — máy n
 | `POST quen-pin {con}` | «Báo Ba Mẹ giúp con» → `{daGui: true, lapLai}` (`lapLai: true` = đã báo, chưa xử lý — không báo trùng). Ba Mẹ thấy mục `quen_pin` trong «Cần Ba Mẹ để ý»; đặt PIN mới ⇒ mục tự xong |
 | `POST ba-me-mo {ma}` | «Ba Mẹ nhập mã»: mã mở máy 6 số của CHÍNH máy này (cùng mã `GET /api/m/may/:id/ma-offline`) → `{baMeDung: {den, tu}, phut}` — «Ba Mẹ đang dùng máy» trong số phút mã mang (15 / 30 / 60). Bé đang dùng bị đăng xuất. **Mỗi mã một lượt** (Con thấy mã Ba Mẹ gõ cũng không dùng lại được sau «Khoá lại»). Lỗi `ma_sai` 401 `{conLan}` · `ma_tam_khoa` 429 `{choGiay}` (sai 5 lần ⇒ chờ 10 phút) · `ma_da_dung` 409 |
 | `POST dang-xuat` · `POST khoa-lai` | «Đổi bé / Đăng xuất» của bé, «Khoá lại» của Ba Mẹ → `{ok: true, khoa: true}`: bỏ bé đang dùng + xoá phiên Con của máy + hết «Ba Mẹ dùng» ⇒ máy về màn chọn tên |
-| `POST chon-con {con}` · `POST pin {con, pin}` | agent CŨ — KHÔNG kiểm PIN; KHÔNG ghi «bé đang dùng». **#1127: máy dùng chung (≥ 2 bé nối) + bé có PIN ⇒ 400 `can_pin`** (phải qua `dang-nhap-be`); máy riêng / bé chưa PIN vẫn ra `{phienCon}` |
+| `POST chon-con {con}` · `POST pin {con, pin}` | agent CŨ — KHÔNG kiểm PIN; KHÔNG ghi «bé đang dùng». **#1127: máy dùng chung (≥ 2 bé nối) + bé có PIN ⇒ `chon-con` 400 `can_pin`; `pin {con, pin}` kiểm PIN như `dang-nhap-be` (pin_sai / pin_tam_khoa)**; máy riêng / bé chưa PIN vẫn ra `{phienCon}` |
 
 ```json
 // GET /api/device/ho-so

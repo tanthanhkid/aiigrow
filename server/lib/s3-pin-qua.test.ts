@@ -131,11 +131,11 @@ test("L13 máy riêng vào thẳng không PIN (#267); agent cũ chọn tên (cho
   // máy chung: bé có PIN không mã ⇒ can_pin
   const cp = await dv(chung.tok, "dang-nhap-be", { con: anh });
   assert.deepEqual([cp.status, cp.body.error], [400, "can_pin"]);
-  // #1127: đường cũ chon-con / pin không kiểm PIN ⇒ bé CÓ PIN trên máy chung bị từ chối (kể cả gửi đúng PIN)
-  for (const [d, b] of [["chon-con", { con: anh }], ["pin", { con: anh, pin: "bỏ qua" }], ["pin", { con: anh, pin: "4821" }]] as const) {
-    const r = await dv(chung.tok, d, b);
-    assert.deepEqual([r.status, r.body.error, r.body.phienCon], [400, "can_pin", undefined], `${d} ${JSON.stringify(b)}`);
-  }
+  // #1127: đường cũ chon-con (không PIN) ⇒ bé CÓ PIN trên máy chung bị từ chối; `pin {con, pin}` ⇒ kiểm PIN như dang-nhap-be
+  const r0 = await dv(chung.tok, "chon-con", { con: anh });
+  assert.deepEqual([r0.status, r0.body.error, r0.body.phienCon], [400, "can_pin", undefined]);
+  const r1 = await dv(chung.tok, "pin", { con: anh, pin: "bỏ qua" });
+  assert.deepEqual([r1.status, r1.body.error, r1.body.phienCon], [401, "pin_sai", undefined], "PIN sai ⇒ pin_sai, có đếm");
   // máy riêng (một bé) vẫn vào bằng đường cũ như dang-nhap-be
   assert.ok((await dv(rieng.tok, "chon-con", { con: anh })).body.phienCon, "máy riêng: chon-con vẫn chạy");
   // bé chưa PIN trên máy chung: đường cũ vẫn ra phiên; không header ⇒ không bé nào (nghĩa cũ)
@@ -143,6 +143,8 @@ test("L13 máy riêng vào thẳng không PIN (#267); agent cũ chọn tên (cho
   assert.ok(pc);
   assert.equal((await dv(chung.tok, "dong-bo", {}, { "x-phien-con": pc })).body.con.id, minh);
   assert.equal((await dv(chung.tok, "dong-bo", {})).body.con, null);
+  // agent cũ gửi đúng PIN ⇒ vào (qua dang-nhap-be: ghi bé đang dùng)
+  assert.ok((await dv(chung.tok, "pin", { con: anh, pin: "4821" })).body.phienCon, "agent cũ gửi đúng PIN vẫn vào");
   await dv(chung.tok, "dang-nhap-be", { con: anh, pin: "4821" });
   assert.equal((await m(tokBm, `con/${anh}`)).body.may.find((x: any) => x.id === chung.id).dangDung, anh);
   // Quên PIN

@@ -102,8 +102,8 @@ test("máy dùng chung: Con chọn tên + PIN rồi mới mở phiên / gửi y�
   assert.equal((await dv("ho-so", { tok: may, body: {} })).body.con.length, 2);
   assert.equal((await dv("dong-bo", { tok: may, body: {} })).body.canChonCon, true);
   assert.equal((await dv("yeu-cau", { tok: may, body: { loai: "them_gio", phut: 15, lyDo: "x" } })).body.error, "chua_chon_con");
-  // #1127: đường cũ (pin / chon-con) không kiểm PIN ⇒ bé có PIN bị từ chối; vào bằng dang-nhap-be + PIN
-  assert.equal((await dv("pin", { tok: may, body: { con: an, pin: "0000" } })).body.error, "can_pin");
+  // #1127: chon-con (không PIN) ⇒ bé có PIN bị từ chối; pin {con, pin} kiểm PIN thật; vào bằng dang-nhap-be + PIN
+  assert.equal((await dv("pin", { tok: may, body: { con: an, pin: "0000" } })).body.error, "pin_sai");
   assert.equal((await dv("chon-con", { tok: may, body: { con: an } })).body.error, "can_pin");
   const pc = (await dv("dang-nhap-be", { tok: may, body: { con: an, pin: "1357" } })).body.phienCon;
   const pol = await dv("dong-bo", { tok: may, body: {}, hdr: { "x-phien-con": pc } });
