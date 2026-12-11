@@ -868,8 +868,8 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-xin-vay", "/yeu-cau?con=c1", "Xin Ba Mẹ cho vay 20 sao", { kb: CO_XIN_VAY }),
     M("bm-xin-vay (chi tiết)", "/yeu-cau/y4", "Con xin vay sao", { kb: CO_XIN_VAY }),
     M("bm-trang (máy khoá · xin mở khoá)", "/hom-nay", "Xin mở khoá máy", { kb: MAY_KHOA }),
-    // #1230: bé chưa ghép máy ⇒ «Chưa có máy» + nút «Ghép máy» (không «Khoá mọi máy»)
-    M("bm-trang (chưa có máy · #1230)", "/hom-nay", "Chưa có máy", { kb: { "GET con/c1": { ...conCt("c1", KEN), may: [] } } }),
+    // #1230: bé chưa ghép máy ⇒ nút «Ghép máy» thay «Khoá mọi máy» (chưa phiên chơi nào ⇒ tiêu đề «Chưa có máy» khi phút đã chơi = 0)
+    M("bm-trang (chưa có máy · #1230)", "/hom-nay", "Ghép máy", { kb: { "GET con/c1": { ...conCt("c1", KEN), may: [] }, "GET phien-dang": { ds: [] } } }),
     M("bm-trang (đang khoá)", "/hom-nay", "Mở khoá ngay", { kb: { "GET con/c1": { ...conCt("c1", KEN), cheDoChan: "chi_app_duoc_phep", khoaNgay: true, khoaDen: new Date(Date.now() + 3600_000).toISOString() } } }),
     // #325 khớp bàn bm-hang-ngay (bm2-trang-chu@v35, them-1mnk3mjz@v11, them-cjrbm5gj@v1, them-rz77kk45@v4, them-c4ldnqj8@v4, them-y5iwt1fv@v8, them-lsf4eews@v8)
     M("bm-trang (đã dùng gì hôm nay)", "/hom-nay", "đã dùng gì hôm nay", { kb: { ...SO_SAO, ...HN_C1, "GET cho-duyet": CHO_DUYET_Y5() } }),
