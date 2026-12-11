@@ -329,19 +329,13 @@ public sealed class AppLockerController
     /// luật đường dẫn áp ngay, luật băm thêm ở nhịp sau (vân tay luật đổi ⇒ ghi lại). Lỗi ⇒ thử lại sau 10 phút. Tệp không có ⇒ null.</summary>
     private (string Data, long Length, string SourceFile)? BamAppLocker(string path)
     {
-        // #1214: khoá theo dấu nội dung (mã tệp NTFS + USN), không chỉ cỡ + giờ sửa. Ổ không có USN ⇒ kết quả cũng chỉ dùng tới HetLuc rồi đọc lại.
-        // Hết hạn mà dấu không đổi (ổ không chắc) ⇒ đọc lại ở nền nhưng nhịp này vẫn trả kết quả cũ: luật băm không biến mất một nhịp rồi ghi lại policy
-        // mỗi 10 phút; AppLocker tự so băm thật nên băm cũ không cho chạy nội dung mới.
+        // #1214: khoá theo dấu nội dung (mã tệp NTFS + USN), không chỉ cỡ + giờ sửa. Kết quả thành công giữ tới khi dấu đổi (AppLocker tự so băm thật; không gọi lại PowerShell mỗi 10 phút trên ổ không có USN).
         if (DauTep.Doc(path) is not { } dau) return null;
-        (string, long, string)? cu = null;
         lock (_bamAl)
         {
-            if (_bamAl.TryGetValue(path, out var c) && c.Dau == dau)
-            {
-                if (Environment.TickCount64 < c.HetLuc || (c.Kq != null && dau.Chac)) return c.Kq;
-                cu = c.Kq;
-            }
-            if (!_dangBamAl.Add(path)) return cu;
+            if (_bamAl.TryGetValue(path, out var c) && c.Dau == dau && (c.Kq != null || Environment.TickCount64 < c.HetLuc))
+                return c.Kq;
+            if (!_dangBamAl.Add(path)) return null;
         }
         Task.Run(() =>
         {
@@ -367,7 +361,7 @@ public sealed class AppLockerController
                 }
             }
         });
-        return cu;
+        return null;
     }
 
     private static void EnsureAppIdSvc()

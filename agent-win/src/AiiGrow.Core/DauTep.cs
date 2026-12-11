@@ -15,8 +15,9 @@ namespace AiiGrow.Core;
 /// </summary>
 public readonly record struct DauTep(long Dai, DateTime SuaUtc, long Tao, long Doi, uint SoSeriO, ulong MaTep, long Usn, bool Chac)
 {
-    /// <summary>Dấu không chắc (không có USN): kết quả đệm chỉ dùng lại trong khoảng này.</summary>
-    public const long HanKhongChacMs = 60_000;
+    /// <summary>Dấu không chắc (không có USN): kết quả đệm chỉ dùng lại trong khoảng này. Dấu vẫn gồm mã tệp + giờ tạo + ChangeTime (ghi nội dung
+    /// làm đổi; SetFileTime / chỉnh LastWriteTime không đặt lại được) nên hạn dài — tránh băm lại mọi exe trên ổ D:/USB mỗi lượt quét.</summary>
+    public const long HanKhongChacMs = 6 * 60 * 60 * 1000;
 
     /// <summary>Kết quả đệm (lưu lúc <paramref name="lucLuu"/> với dấu <paramref name="cu"/>) còn dùng được cho tệp có dấu hiện tại <paramref name="nay"/>?</summary>
     public static bool DungLai(DauTep cu, long lucLuu, DauTep nay, long bay, long hanKhongChac = HanKhongChacMs) =>
