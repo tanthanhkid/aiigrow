@@ -16,7 +16,7 @@ import {
 import { cachBao, cauLapLai, HangViec, hinhNv, SaoVien, tenGoi, TieuMuc, type LuotChoMoi, type PhieuCho } from "@/lib/hang-ngay";
 import { KHOA_NV_TAB, napNvTab, viecCuaCon } from "@/lib/nv-tab";
 import { OLomIcon } from "@/lib/ui-viec";
-import { HangChonBe, HangThemCuoi, ThanhPhan } from "@/lib/ui-chung";
+import { DongBeDangXem, HangThemCuoi, ThanhPhan } from "@/lib/ui-chung";
 import { useBeDangChon } from "@/lib/be-dang-chon";
 import { BangTraoQua } from "@/lib/trao-qua";
 import { MucPhatQua, type ViTriDaPhat } from "@/lib/phat-qua";
@@ -57,7 +57,7 @@ export default function TabNhiemVu() {
   const [cuonToi, setCuonToi] = useState<{ y: number } | null>(null);
   const daCuon = useRef<string | undefined>(undefined);
   // #1054: bé đang chọn dùng chung ba tab, nhớ qua tải lại (?con= vừa đổi thắng lựa chọn cũ)
-  const [chon, datChon] = useBeDangChon(d?.g.con, conVao);
+  const [chon] = useBeDangChon(d?.g.con, conVao);
   const [trao, setTrao] = useState<PhieuCho | null>(null);
   // #1061: «Đã phát gần đây» (Huỷ trong 24 giờ) ở cuối trang ⇒ lối tắt ngay đầu trang cuộn tới đó
   const [daPhat, setDaPhat] = useState<ViTriDaPhat | null>(null);
@@ -85,8 +85,6 @@ export default function TabNhiemVu() {
     );
   }
   const baMe = d.quyen === "ba_me";
-  const soCho: Record<string, number> = {};
-  for (const x of d.cd.nhiemVu) soCho[x.child_id] = (soCho[x.child_id] ?? 0) + 1;
   const ss = saoTu(c), k = kieuSao(ss);
   // sao việc chờ trả nợ lần lượt (theo thứ tự hiện)
   const traNo = traNoLanLuot(ss.no, cua.cho.map((x) => x.sao ?? x.diem)).map((x) => x.tra);
@@ -98,9 +96,8 @@ export default function TabNhiemVu() {
   const ten = tenGoi(c.ten);
   return (
     <Man tieuLon="Việc & quà" tai={taiMan} vongTai noi={noi} cuonToi={cuonToi}>
-      {/* #1134 (them-e91jg28j@v19, Nghi 10/12) + #1263: hàng chọn bé hình tròn có sao (như Hôm nay, Nhật ký) (bé dùng chung mọi tab — lib/be-dang-chon) + thanh «Việc | Quà»; nút Thêm ở cuối danh sách */}
-      {/* số góc trên vòng tròn = bài nộp chờ duyệt của từng bé (biết bé khác đang chờ mà không phải đổi bé) */}
-      {d.g.con.length > 1 ? <HangChonBe ds={d.g.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={c.id} so={soCho} nhanSo="việc chờ duyệt" doi={(x) => { if (!x) return; datChon(x.id);   /* ?con= theo bé đang hiện: lib/be-dang-chon */ }} /> : null}
+      {/* #1273: bé theo bé đang chọn ở Hôm nay (lib/be-dang-chon) — chỉ một dòng «bé đang xem», không hàng chọn bé; + thanh «Việc | Quà»; nút Thêm ở cuối danh sách */}
+      {d.g.con.length > 1 ? <DongBeDangXem be={{ ...c, ten }} /> : null}
       {/* số chờ trên từng phần (bài nộp | quà chờ trao) — cùng số với chấm tab Việc & quà, biết ngay phần nào có việc */}
       <ThanhPhan ds={[{ gia: "viec", chu: "Việc", ic: "tick", so: cua.cho.length }, { gia: "qua", chu: "Quà", ic: "qua", so: cua.phieu.length }]} gia={phan} doi={doiPhan} />
       {/* Bàn .no: chip sao của bé (nợ ⇒ «−20 sao» đỏ) + «Ví sao ›» — đường vào Ví sao (#947); ngày trống không nợ thì ẩn (them-e44cwmvu) */}

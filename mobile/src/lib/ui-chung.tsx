@@ -1,5 +1,6 @@
 // Thành phần DÙNG CHUNG theo «Quy tắc chung» của issue #492 (Bàn 20/11) — chỉ viết ở đây, các màn khác import:
 //  · HangChonBe  — hàng chọn bé: ảnh tròn chữ cái + chip sao dưới tên (bé nợ ⇒ «−20 sao» chữ đỏ #A2412C trên chip lõm kem); tuỳ chọn «Tất cả».
+//  · DongBeDangXem — #1273 dòng «bé đang xem» dưới tiêu đề Việc & quà · App & web · Báo cáo · Giao việc (chỉ hiện, không chọn bé — đổi bé ở Hôm nay).
 //  · ChipChonBe  — #1134 hàng chip chọn bé chuẩn dưới tiêu đề tab (cao 40, chấm màu hồ sơ, đang chọn navy chữ kem; tuỳ chọn «Cả nhà» đầu hàng).
 //  · ThanhPhan   — #1134 thanh hai phần lõm «Việc | Quà» (phần đang mở navy chữ vàng).
 //  · HangThemCuoi — #1134 dòng «＋ Thêm việc · chọn sẵn hoặc tự đặt» ở cuối danh sách (ô vàng 40 + chữ).
@@ -9,11 +10,11 @@
 import { useState, type ReactNode } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { BONG, KHOI } from "./clay";
-import { saoTu, VienSao } from "./so-sao";
+import { chuVien, saoTu, VienSao } from "./so-sao";
 import { DaiCon } from "./ui-viec";
 import { mauCon } from "./hang-ngay";
 import { docSoNguyen, loiSoTrongKhoang, soCoDauGo } from "./so-nguyen";
-import { BangTruot, BaoLoi, Chu, Icon, Icon3D, IconNet, M, Nut, ONhap, Rob, type LinhVat, type TenIcon } from "./ui";
+import { Avt, BangTruot, BaoLoi, Chu, Icon, Icon3D, IconNet, M, Nut, ONhap, Rob, type LinhVat, type TenIcon } from "./ui";
 
 /** Chip sao dưới tên bé: «⭐ 35 sao» vàng; nợ ⇒ «−20 sao» chữ đỏ #A2412C trên chip lõm kem (vẽ ở so-sao › VienSao). `n` = số sao (âm = nợ) hoặc `s` = trạng thái đầy đủ. */
 export function ChipNo(p: Parameters<typeof VienSao>[0]) { return <VienSao {...p} />; }
@@ -50,6 +51,24 @@ export function HangChonBe<T extends Be>({ ds, chon, doi, tatCa, them, so, ic, n
   );
 }
 
+/**
+ * #1273 (Nghi 11/12, Bàn «Tab Báo cáo», «Ứng dụng trên máy»): hàng chọn bé chỉ còn ở Hôm nay và Cả nhà. Các tab theo bé đang chọn (lib/be-dang-chon)
+ * thay hàng chọn bằng MỘT dòng nhỏ dưới tiêu đề: vòng tròn 28 (navy chữ vàng / ảnh bé) + tên + «· N sao» + chữ nhỏ «Đổi bé ở Hôm nay». Không bấm chọn bé.
+ * Nhà một bé ⇒ không có gì để đổi: màn gọi không vẽ dòng này.
+ */
+export function DongBeDangXem({ be }: { be: Be }) {
+  const sao = chuVien(saoTu(be));
+  return (
+    <View accessible accessibilityLabel={`Đang xem ${be.ten}, ${sao}. Đổi bé ở Hôm nay`} testID="dong-be-dang-xem"
+      style={{ flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 4, marginTop: -4 }}>
+      <Avt ten={be.ten} con={be} co={28} />
+      <Chu kieu="rat" co={14.5} mau={M.chinhInk} dong={1} style={{ flexShrink: 1 }}>{be.ten}</Chu>
+      <Chu kieu="dam" co={13.5} mau={M.chu2} dong={1}>· {sao}</Chu>
+      <Chu kieu="dam" co={12} mau={M.chu3} dong={1} style={{ marginLeft: "auto", paddingLeft: 6 }}>Đổi bé ở Hôm nay</Chu>
+    </View>
+  );
+}
+
 /** Một chip của ChipChonBe (Bàn .chonbe span: cao 40, đệm 0 16 0 14, bo 20, chấm 10, chữ 14.5/800; đang chọn nền navy chữ kem, không bóng). */
 function ChipBe({ chu, cham, on, so, bam, nhan }: { chu: string; cham?: string; on: boolean; so?: number; bam: () => void; nhan: string }) {
   return (
@@ -69,7 +88,7 @@ function ChipBe({ chu, cham, on, so, bam, nhan }: { chu: string; cham?: string; 
 
 /**
  * #1134: hàng chip chọn bé ngay dưới tiêu đề — Chờ duyệt, Danh sách quà, App/Web của bé (Bàn them-e91jg28j@v19 .chonbe).
- * #1263: 4 tab Hôm nay · Việc & quà · App & web · Báo cáo dùng HangChonBe (vòng tròn có sao), không dùng chip này.
+ * #1263: Hôm nay dùng HangChonBe (vòng tròn có sao); #1273: Việc & quà · App & web · Báo cáo · Giao việc chỉ có DongBeDangXem.
  * `chon` = id bé đang chọn; `caNha` = có chip «Cả nhà» đầu hàng (Chờ duyệt) — `chon` null/"" = đang xem Cả nhà, bấm ⇒ doi(null).
  * Nhà nhiều bé thì cuộn ngang. Màu chấm = màu hồ sơ của bé (mauCon).
  */

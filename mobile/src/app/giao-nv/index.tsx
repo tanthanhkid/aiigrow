@@ -1,14 +1,16 @@
 // «Giao việc» (bàn 17/11 them-1jii7k19@v10 — cùng khung «Một ngày của <Con>» bm1-ob-mau): Grow nói «Một ngày của <Con> · Chạm ＋ để thêm vào ngày của con», thanh mục
 // #1221: MỘT kho việc với Lần đầu (server/lib/kho-viec.ts, #1165) — Học 20 · Vận động 18 · Giúp Ba Mẹ 20 theo chủ đề + «Xem thêm 100 việc» (10 chủ đề) · Khác 15 + (#1151: việc Ba Mẹ tự thêm không chọn mục / chọn «Khác», bàn bản 10/12 — chọn = chép việc sang Con này), mỗi việc: icon lõm · tên (nhãn «12+» việc nặng) · sao · ＋ (chạm = chọn, tick ngọc); «Chọn tất cả»
 // từng nhóm; việc con đã có hiện viên xám «✓ Đã có» (#1061), không chọn lại được. Đáy: «Thêm vào ngày của <Con>» = POST nhiem-vu/danh-muc {con, viec} · «+ Ba Mẹ tự thêm việc» → bảng trượt them-6pjz1stu (lib/tu-them-viec).
-// Nhà > 1 con và chưa chỉ định con ⇒ dải các con để chọn (N9). Danh mục ở server/lib/danh-muc-viec.ts (docs/API.md «Danh mục việc»).
+// #1273: bé = ?con= (mở từ màn của một bé) hoặc bé đang chọn ở Hôm nay (lib/be-dang-chon, dùng chung toàn app); nhà nhiều bé chỉ có dòng «bé đang xem», không dải chọn bé. Danh mục ở server/lib/danh-muc-viec.ts (docs/API.md «Danh mục việc»).
 import { useMemo, useState } from "react";
+import { useBeDangChon } from "@/lib/be-dang-chon";
+import { DongBeDangXem } from "@/lib/ui-chung";
 import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 import { bm, type GiaDinh } from "@/lib/api";
 import { BaoLoi, baoKhiVe, ChoTai, Chu, M, Man, Nut, The, useLam, useTai } from "@/lib/ui";
 import { DaiCon, OLomIcon } from "@/lib/ui-viec";
-import { HangViec, hinhNv, type NhiemVuMoi } from "@/lib/hang-ngay";
+import { HangViec, hinhNv, tenGoi, type NhiemVuMoi } from "@/lib/hang-ngay";
 import { viecCuaCon, xemViecCuaCon } from "@/lib/nv-tab";
 import { LienKet } from "@/lib/lan-dau";
 import { BongGrow, DauNhom, DongChon, TabMuc, TheDs, XemThem, type MauMuc } from "@/lib/lan-dau-ds";
@@ -25,34 +27,35 @@ const MUC_TAB: Record<MucDm["ma"], { e: string; mau: MauMuc }> = { hoc: { e: "�
 export default function GiaoViec() {
   // ?ve=1: mở từ danh sách bước (Bước tiếp của bé mới) ⇒ thêm xong quay lại đó, không sang Việc & quà (#1048)
   const { con: conSan, ve } = useLocalSearchParams<{ con?: string; ve?: string }>();
-  const [conChon, setConChon] = useState<string | null>(conSan ?? null);
-  // #1001: màn có thể được dùng lại với ?con= mới (web: «+ Việc» ở Việc & quà sau khi đã mở Giao việc từ Hôm nay) ⇒ bé trong đường dẫn luôn thắng lựa chọn cũ
-  const [sanCu, setSanCu] = useState(conSan);
-  if (conSan !== sanCu) { setSanCu(conSan); setConChon(conSan ?? null); }
   const g = useTai(() => bm.goi<GiaDinh>("gia-dinh"));
+  // #1273: bé dùng chung toàn app (Hôm nay chọn) — ?con= hợp lệ thắng và thành bé đang chọn (như các tab); #1001: ?con= mới (web dùng lại màn) luôn thắng
+  const [hien, doiBe] = useBeDangChon(g.d?.con, conSan);
+  // #1001: ?con= không khớp bé nào (hồ sơ đã xoá / đường dẫn cũ) ⇒ KHÔNG lặng lẽ giao cho bé khác — bắt Ba Mẹ chọn bé trước (chọn xong = bé đang chọn chung)
+  const [chonLai, setChonLai] = useState<{ san?: string; id: string } | null>(null);
   if (!g.d) return <Man lui={{ chu: "" }} tieu={TIEU}><ChoTai loi={g.loi} matMang={g.matMang} tai={g.tai} /></Man>;
-  // #1001: ?con= không khớp bé nào (hồ sơ đã xoá / đường dẫn cũ) ⇒ KHÔNG lặng lẽ giao cho bé đầu danh sách — bắt Ba Mẹ chọn bé trước
-  const c = g.d.con.find((x) => x.id === conChon) ?? (conChon && g.d.con.length > 1 ? undefined : g.d.con[0]);   // nhà một bé: không có ai để nhầm
+  const sanLa = !!conSan && !g.d.con.some((x) => x.id === conSan);
+  const daChonLai = chonLai && chonLai.san === conSan ? chonLai.id : null;
+  const c = sanLa && g.d.con.length > 1   // nhà một bé: không có ai để nhầm
+    ? g.d.con.find((x) => x.id === daChonLai)
+    : g.d.con.find((x) => x.id === hien) ?? g.d.con[0];
   if (!c && g.d.con.length) {
     return (
       <Man lui={{ chu: "" }} tieu={TIEU}>
         <Chu kieu="rat" co={16}>Chọn bé để giao việc</Chu>
-        <DaiCon ds={g.d.con} chon={null} doi={(x) => setConChon(x.id)} />
+        <DaiCon ds={g.d.con} chon={null} doi={(x) => { setChonLai({ san: conSan, id: x.id }); doiBe(x.id); }} />
       </Man>
     );
   }
   if (!c) return <Man lui={{ chu: "" }} tieu={TIEU}><The><Chu mau={M.chu2}>Chưa có hồ sơ con. Thêm con ở «Cả nhà» để giao việc.</Chu></The></Man>;
   // một khối theo Con (key) ⇒ đổi con là tải lại đúng danh mục (đánh dấu «Đã có» theo con) và xoá lựa chọn cũ
-  // ?con= lạ rồi Ba Mẹ chọn bé ở dải trên ⇒ vẫn giữ dải để đổi bé
-  const coSan = !!conSan && g.d.con.some((x) => x.id === conSan);
-  return <GiaoCho key={c.id} c={c} dsCon={g.d.con.length > 1 && !coSan ? g.d.con : null} tatCaCon={g.d.con} doiCon={setConChon} veLai={ve === "1"} />;
+  return <GiaoCho key={c.id} c={c} nhieuCon={g.d.con.length > 1} veLai={ve === "1"} />;
 }
 
 const TIEU = "Giao việc";
 // Việc gợi ý đã chạm ＋ giữ theo Con khi mở «+ Ba Mẹ tự thêm việc» rồi quay lại (màn có thể dựng lại ⇒ không để state mất im lặng — #756)
 const chonGiu = new Map<string, string[]>();
 
-function GiaoCho({ c, dsCon, tatCaCon, doiCon, veLai }: { c: GiaDinh["con"][number]; dsCon: GiaDinh["con"] | null; tatCaCon: GiaDinh["con"]; doiCon: (id: string) => void; veLai: boolean }) {
+function GiaoCho({ c, nhieuCon, veLai }: { c: GiaDinh["con"][number]; nhieuCon: boolean; veLai: boolean }) {
   // danh mục (mã + «Đã có» theo Con) và kho việc (emoji từng việc / chủ đề — cùng tên, server/lib/kho-viec.ts) tải song song
   const dm = useTai(async () => {
     // #1048: kèm danh sách việc hiện có ⇒ dòng «<Con> đang có N việc · Xem ›» (lỗi ⇒ bỏ dòng, không chặn màn)
@@ -117,7 +120,8 @@ function GiaoCho({ c, dsCon, tatCaCon, doiCon, veLai }: { c: GiaDinh["con"][numb
         <Nut chu={chonThat.length ? `Thêm ${chonThat.length} việc vào ngày của ${c.ten}` : `Thêm vào ngày của ${c.ten}`} ic="sao" ic3d rong dangChay={dangChay} tat={!chonThat.length} bam={them} />
         <LienKet chu="+ Ba Mẹ tự thêm việc" bam={() => router.push(`/giao-nv/tu-dat?con=${c.id}${m.ma === "khac" ? "" : `&muc=${m.ma}`}&sau=2${veLai ? "&ve=1" : ""}` as never)} />
       </>}>
-      {dsCon ? <DaiCon ds={dsCon} chon={c.id} doi={(x) => doiCon(x.id)} /> : null}
+      {/* #1273: nhà nhiều bé ⇒ dòng «bé đang xem» (đổi bé ở Hôm nay), không dải chọn bé */}
+      {nhieuCon ? <DongBeDangXem be={{ ...c, ten: tenGoi(c.ten) }} /> : null}
       {/* #1048: màn Giao việc có lối xem việc bé đang có (trước chỉ có ở tab Việc & quà) */}
       {/* mở từ danh sách bước (?ve=1) ⇒ không có dòng này: «Xem ›» sẽ đóng danh sách bước */}
       {soViec && !veLai ? (
