@@ -114,7 +114,8 @@ object HoiNhiemVuMay {
         val s = k.hoiCho ?: return
         val cho = HoiCho.doc(s)
         val conId = a.nd?.takeIf { it.loai == LoaiNguoiDung.CON }?.conId
-        val kq = xetHoi(cho, a.cong, hoiTheoBe(k.hoiTheoBe, conId), manDangKhoa(ctx), now)
+        // màn khoá AiiGrow (ManKhoa) đang hiện ⇒ chờ như màn khoá hệ thống: không phủ lên màn khoá, hỏi khi máy mở lại
+        val kq = xetHoi(cho, a.cong, hoiTheoBe(k.hoiTheoBe, conId), manDangKhoa(ctx) || ManKhoa.dangMo != null, now)
         if (kq == XetHoi.CHO) return
         // chỉ bỏ đúng lượt vừa xét — sự kiện mới chen vào giữa chừng thì giữ lượt mới
         val bo = synchronized(khoa) { if (k.hoiCho == s) { k.hoiCho = null; true } else false }

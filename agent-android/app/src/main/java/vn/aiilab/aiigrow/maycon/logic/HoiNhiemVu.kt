@@ -126,12 +126,13 @@ data class TraLoiHoi(val ma: String, val luaChon: LuaChonHoi, val noiDung: Strin
 }
 
 /**
- * Thân `POST /api/device/hoi-nhiem-vu`. `con` CHỈ khi gửi bù mà bé trả lời đã không còn là người dùng máy (đã đăng xuất / đổi bé) —
- * máy chủ tự suy bé đang dùng cho mọi trường hợp khác.
+ * Thân `POST /api/device/hoi-nhiem-vu`. `con` = bé đã trả lời (biết thì LUÔN kèm): gửi bù sau khi bé đăng xuất / đổi bé thì câu trả lời
+ * vẫn ghi cho đúng bé đó; máy chủ cũ bỏ qua `con` khi đang có bé dùng máy. `conDangDung` giữ cho lời gọi cũ, không còn ảnh hưởng.
  */
+@Suppress("UNUSED_PARAMETER")
 fun thanHoiNhiemVu(t: TraLoiHoi, conDangDung: String?): JSONObject = JSONObject()
     .put("luaChon", t.luaChon.ma).put("noiDung", t.noiDung.trim().take(HOI_NOI_DUNG_DAI)).put("luc", t.luc).put("ma", t.ma.take(64))
-    .apply { if (t.con != null && t.con != conDangDung) put("con", t.con) }
+    .apply { t.con?.let { put("con", it) } }
 
 fun docHangDoiHoi(s: String?): List<TraLoiHoi> = try {
     if (s.isNullOrBlank()) emptyList() else JSONArray(s).let { a -> (0 until a.length()).mapNotNull { TraLoiHoi.doc(a.optJSONObject(it)) } }

@@ -114,14 +114,14 @@ class HoiNhiemVuTest {
         assertEquals(XetHoi.BO, xetHoi(cho, Cong.CON, CongTacHoi(false, 0), false, cho.luc + HOI_CHO_NHIP_MS))
     }
 
-    @Test fun thanGuiChiKemConKhiBeDaRoi() {
+    @Test fun thanGuiLuonKemConDaTraLoi() {
         val t = TraLoiHoi("ma-1", LuaChonHoi.CO_VIEC, "  Bài tập Toán trang 25  ", "2026-12-11T01:02:03Z", "be1")
         val a = thanHoiNhiemVu(t, "be1")
         assertEquals("co_viec", a.getString("luaChon"))
         assertEquals("Bài tập Toán trang 25", a.getString("noiDung"))
         assertEquals("2026-12-11T01:02:03Z", a.getString("luc"))
         assertEquals("ma-1", a.getString("ma"))
-        assertFalse(a.has("con"))                                    // bé vẫn đang dùng ⇒ máy chủ tự suy
+        assertEquals("be1", a.getString("con"))                       // luôn kèm bé đã trả lời (máy chủ ghi đúng bé)
         assertEquals("be1", thanHoiNhiemVu(t, null).getString("con"))  // bé đã đăng xuất
         assertEquals("be1", thanHoiNhiemVu(t, "be2").getString("con")) // đã đổi bé
         assertFalse(thanHoiNhiemVu(t.copy(con = null), null).has("con"))
