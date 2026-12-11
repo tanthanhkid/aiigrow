@@ -35,9 +35,9 @@ export function DaiCon<T extends { id: string; ten: string; avatar?: string | nu
                 backgroundColor: M.the, borderWidth: 1, borderColor: M.vien, ...KHOI.nho }, pressed && { opacity: 0.7 }]}>
               {duoi[x.id]}<Chu kieu="rat" co={14} mau={M.chu2}>›</Chu></Pressable>
           : <View style={{ marginTop: -3 }}>{duoi[x.id]}</View>) : null;
-        // #1263: maxWidth ⇒ tên dài cắt «…» (dong={1})
+        // #1263: maxWidth ⇒ tên dài cắt «…» (dong={1}); aria-selected vì react-native-web 0.21 không đổi accessibilityState ra aria-selected (pha #1134 chọn theo [aria-selected])
         const nut = (
-          <Pressable key={x.id} onPress={doi ? () => doi(x) : undefined} disabled={!doi} accessibilityRole="tab" accessibilityState={{ selected: on }}
+          <Pressable key={x.id} onPress={doi ? () => doi(x) : undefined} disabled={!doi} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on}
             accessibilityLabel={[x.ten, n ? `${n} ${nhanSo}` : "", phu?.[x.id] ?? ""].filter(Boolean).join(", ")} style={{ minWidth: 72, maxWidth: 96, alignItems: "center", gap: 5 }}>
             <View style={[{ borderRadius: 34, padding: 3 }, { borderWidth: 3, borderColor: "transparent" }]}>
               <Avt ten={x.ten} mau={mauCon(x.avatar, k)} co={50} con={x} chon={on} />

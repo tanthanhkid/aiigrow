@@ -35,7 +35,7 @@ export function HangChonBe<T extends Be>({ ds, chon, doi, tatCa, them, so, ic, n
   return (
     <View style={{ flexDirection: "row", alignItems: "flex-start" }} accessibilityRole="tablist">
       {tatCa ? (
-        <Pressable onPress={() => doi(null)} accessibilityRole="tab" accessibilityState={{ selected: !chon }} accessibilityLabel="Tất cả" style={{ width: 72, alignItems: "center", gap: 5, paddingVertical: 6 }}>
+        <Pressable onPress={() => doi(null)} accessibilityRole="tab" accessibilityState={{ selected: !chon }} aria-selected={!chon} accessibilityLabel="Tất cả" style={{ width: 72, alignItems: "center", gap: 5, paddingVertical: 6 }}>
           <View style={[{ width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", backgroundColor: M.nut, borderWidth: 3, borderColor: !chon ? M.dauSach : "transparent" }]}>
             <Icon3D ten="nha" co={24} />
           </View>
