@@ -380,6 +380,7 @@ public sealed class AgentWorker : BackgroundService
             try { await _nd.SauDongBoAsync(api, raw, guiLuc, ct); }
             catch (Exception e) when (e is not OperationCanceledException) { _log.LogWarning("Cập nhật ai đang dùng máy lỗi: {m}", e.Message); }
             await GuiXinChoMang(api, ct);
+            await GuiNhiemVuChoMang(api, ct);
             GuiBaiNen(cfg, ct);
             return DateTimeOffset.Now.AddSeconds(policy.NextCheckSec);
         }
@@ -434,6 +435,48 @@ public sealed class AgentWorker : BackgroundService
             if (moi != null) _rt.NapLaiConfig(moi);
         }
         catch (Exception e) when (e is not OperationCanceledException) { _log.LogWarning("Gửi lời xin chờ mạng lỗi: {m}", e.Message); }
+    }
+
+    /// <summary>#1136: có mạng lại ⇒ gửi bù câu trả lời «Con còn nhiệm vụ nào chưa làm không?» (giữ giờ trả lời + mã một lần — máy chủ không ghi đôi).
+    /// Lỗi mạng ⇒ giữ, dừng lượt này; máy chủ từ chối (4xx) / quá 7 ngày / lỗi quá 10 lần ⇒ bỏ. Không làm hỏng lượt đồng bộ vừa xong.</summary>
+    private async Task GuiNhiemVuChoMang(ApiClient api, CancellationToken ct)
+    {
+        var cfg = _rt.Config;
+        if (cfg?.NhiemVuCho is not { Count: > 0 } ds) return;
+        try
+        {
+            var be = _rt.BeDangDungMay;
+            var now = DateTimeOffset.Now;
+            var xong = new HashSet<string>();
+            string? loi = null;
+            foreach (var t in ds.ToList())
+            {
+                if (HangNhiemVuCho.NenBo(t, now)) { _log.LogWarning("Bỏ câu trả lời nhiệm vụ chờ mạng lúc {luc} (quá hạn / lỗi nhiều lần)", t.Luc); xong.Add(t.Ma); continue; }
+                try
+                {
+                    await api.HoiNhiemVuAsync(t, be, ct);
+                    _log.LogInformation("Có mạng: đã gửi câu trả lời nhiệm vụ lưu lúc {luc}", t.Luc);
+                    xong.Add(t.Ma);
+                }
+                catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+                {
+                    var kq = HangNhiemVuCho.PhanLoai(e);
+                    if (kq == KetQuaGuiXin.DaGui) { xong.Add(t.Ma); continue; }   // máy chủ đã có câu này
+                    if (kq == KetQuaGuiXin.Bo) { _log.LogWarning("Bỏ câu trả lời nhiệm vụ chờ mạng: máy chủ từ chối ({m})", e.Message); xong.Add(t.Ma); continue; }
+                    loi = t.Ma;   // lỗi mạng / tạm hoãn ⇒ giữ, lượt sau gửi tiếp
+                    break;
+                }
+            }
+            if (xong.Count == 0 && loi == null) return;
+            var moi = _rt.Store.Update(c =>
+            {
+                c.NhiemVuCho ??= new();
+                c.NhiemVuCho.RemoveAll(i => xong.Contains(i.Ma));
+                foreach (var i in c.NhiemVuCho) if (i.Ma == loi) i.LanLoi++;
+            });
+            if (moi != null) _rt.NapLaiConfig(moi);
+        }
+        catch (Exception e) when (e is not OperationCanceledException) { _log.LogWarning("Gửi câu trả lời nhiệm vụ chờ mạng lỗi: {m}", e.Message); }
     }
 
     private int _dangGuiBai;

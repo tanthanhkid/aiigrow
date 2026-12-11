@@ -394,6 +394,10 @@ public sealed class AgentConfig
     public List<List<string>>? GoiNgoaiApp { get; set; }
     /// <summary>#1015: exe phụ AppLocker đã chặn khi app được phép đang chạy (<see cref="ExePhuAppLocker"/>) — ngoại lệ chữ ký số / băm của luật «Chỉ app học».</summary>
     public List<ExePhuMuc>? ExePhu { get; set; }
+    /// <summary>#1136: câu trả lời «Con còn nhiệm vụ nào chưa làm không?» chưa gửi được (mất mạng) — gửi bù khi đồng bộ được (<see cref="HangNhiemVuCho"/>).</summary>
+    public List<TraLoiNhiemVu> NhiemVuCho { get; set; } = new();
+    /// <summary>#1136: `hoiNhiemVu` cuối đã biết của từng bé (theo lượt dong-bo của bé đó) — máy chung đổi bé lúc mất mạng vẫn biết có hỏi không.</summary>
+    public Dictionary<string, bool> HoiNhiemVuTheoBe { get; set; } = new();
 
     [JsonIgnore]
     public bool Paired => !string.IsNullOrEmpty(Token) && !string.IsNullOrEmpty(Server);

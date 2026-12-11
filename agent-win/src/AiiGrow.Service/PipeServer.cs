@@ -82,7 +82,7 @@ public sealed class PipeServer : BackgroundService
                     var clientSession = SessionHelper.PipeClientSession(h);
                     bool khay = (req?.Cmd is PipeCmd.Foreground or PipeCmd.Play or PipeCmd.PlayInfo or PipeCmd.XinDuyet
                                      or PipeCmd.HoSo or PipeCmd.DangNhapBe or PipeCmd.QuenPin or PipeCmd.BaMeDangXuat or PipeCmd.BaMeMo or PipeCmd.MaOffline
-                                     or PipeCmd.DangXuat or PipeCmd.KhoaLai or PipeCmd.BaoThoat
+                                     or PipeCmd.DangXuat or PipeCmd.KhoaLai or PipeCmd.BaoThoat or PipeCmd.HoiNhiemVu
                                  || (req?.Cmd == PipeCmd.Request && (LoaiXin.LaXinMo(req.Kind) || req.Kind == LoaiXin.VaySao))) && _laKhayThat(h);
                     resp = req == null ? new PipeResponse { Ok = false, Error = "Lệnh rỗng" } : await DispatchAsync(req, clientSession, khay, cts.Token);
                 }
@@ -474,6 +474,40 @@ public sealed class PipeServer : BackgroundService
                     _log.LogInformation("Con bấm «Thoát AiiGrow…»: chưa gửi được ({m}) — đã lưu chờ mạng", ex.Message);
                     _baoThoat.Ghi(be, now, "cho_mang");
                     return new PipeResponse { Ok = true, Status = "cho_mang" };
+                }
+            }
+
+            case PipeCmd.HoiNhiemVu:
+            {
+                // #1136: câu trả lời màn «Con nghĩ còn nhiệm vụ nào con chưa làm không?» — chỉ nhắc nhở, không đổi khoá / phiên.
+                // Gửi ngay (8 giây); mất mạng / máy chủ lỗi ⇒ lưu hàng đợi trong cấu hình, AgentWorker gửi bù khi đồng bộ được (giữ luc + ma).
+                if (!khayThat) return new PipeResponse { Ok = false, Error = "Chỉ ứng dụng AiiGrow đã cài trên máy làm được" };
+                if (!duocXin) return new PipeResponse { Ok = false, Error = "Chỉ tài khoản của con làm được" };
+                var cfg = _rt.Config;
+                if (cfg is not { Paired: true }) return new PipeResponse { Ok = false, Error = "Máy chưa ghép với Ba Mẹ" };
+                var be = _rt.BeDangDungMay;
+                var tl = TraLoiNhiemVu.Tao(req.Kind, req.Note, req.Id, req.Luc ?? now, req.Con ?? be);
+                if (tl == null) return new PipeResponse { Ok = false, Status = "sai", Error = "Câu trả lời chưa đúng" };
+                try
+                {
+                    using var api = new ApiClient(cfg.Server, cfg.Token);
+                    using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    cts.CancelAfter(TimeSpan.FromSeconds(8));
+                    await api.HoiNhiemVuAsync(tl, be, cts.Token);
+                    _log.LogInformation("Đã gửi câu trả lời nhiệm vụ của bé ({luaChon})", tl.LuaChon);
+                    return new PipeResponse { Ok = true, Status = "da_gui", Id = tl.Ma };
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested)
+                {
+                    if (HangNhiemVuCho.PhanLoai(ex) is KetQuaGuiXin.Bo)
+                    {
+                        _log.LogWarning("Máy chủ không nhận câu trả lời nhiệm vụ ({luaChon}): {m}", tl.LuaChon, ex.Message);
+                        return new PipeResponse { Ok = true, Status = "bo", Id = tl.Ma };
+                    }
+                    try { var moi = _rt.Store.Update(c => { c.NhiemVuCho ??= new(); HangNhiemVuCho.Them(c.NhiemVuCho, tl); }); if (moi != null) _rt.NapLaiConfig(moi); }
+                    catch (Exception ex2) { _log.LogWarning("Không lưu được câu trả lời nhiệm vụ chờ mạng: {m}", ex2.Message); }
+                    _log.LogInformation("Câu trả lời nhiệm vụ chưa gửi được ({m}) — đã lưu chờ mạng", ex.Message);
+                    return new PipeResponse { Ok = true, Status = "cho_mang", Id = tl.Ma };
                 }
             }
 

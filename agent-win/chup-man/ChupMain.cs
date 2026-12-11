@@ -146,6 +146,10 @@ internal static partial class ChupMain
         await Mot("khoa-mat-mang-da-luu", () => ManHop("khoa-mat-mang-da-luu", () => HopDaLuu.Hop(XinVayView.DaLuu, XinVayView.Nut(15), 1, ManKhoaView.VeManKhoa)));
         await Mot("xin-vay-da-luu", () => ManHop("xin-vay-da-luu", () => HopXinVay(false, f => { DatTruong(f, "_soDaXin", 15); Goi(f, "VeDaLuu", 1); })));
         await Mot("nhac-5-sao", () => ManHop("nhac-5-sao", () => new NhacSaoForm(5, "Roblox")));
+        // #1136: «Con nghĩ còn nhiệm vụ nào con chưa làm không?» khi mở máy — bước 1 (đã gõ) · bước 2 «Con chắc là không còn nhiệm vụ nào ở trường chứ?»
+        await Mot("hoi-nhiem-vu", () => ManHop("hoi-nhiem-vu", () => { var f = new HoiNhiemVuForm(); ((TextBox)Lay(f, "_o")!).Text = "Bài tập Toán trang 25, học thuộc bài Tiếng Việt"; return f; }));
+        await Mot("hoi-nhiem-vu-trong", () => ManHop("hoi-nhiem-vu-trong", () => new HoiNhiemVuForm()));
+        await Mot("hoi-nhiem-vu-chac", () => ManHop("hoi-nhiem-vu-chac", () => { var f = new HoiNhiemVuForm(); Goi(f, "VeBuoc2"); return f; }));
         await Mot("bao-be-khoa-may", () => ManHop("bao-be-khoa-may", () => { var b = BaoBeDoiTrangThai.KhoaMay(LockReasons.Khoa); return new HopThongBao(b.Icon, b.Tieu, b.Phu, "Đã hiểu", true); }));
         await Mot("bao-be-het-gio", () => ManHop("bao-be-het-gio", () => { var b = BaoBeDoiTrangThai.HetGioChoi(GioiHanMay.HetGioNgay, null); return new HopThongBao(b.Icon, b.Tieu, b.Phu, "Đã hiểu", true); }));
         await Mot("bao-be-them-web", () => ManHop("bao-be-them-web", () => { var b = BaoTuTin.Tu(new HvTin { Loai = "them_web", Tieu = "Ba Mẹ vừa cho phép thêm web", Noi = "youtube.com. Con mở lại trình duyệt nếu trang chưa vào được nhé." })!;   /* #902: tin máy chủ phát (lib/hoc-vien.ts tinWeb), khay không tự đoán */ return new HopThongBao(b.Icon, b.Tieu, b.Phu, "Đã hiểu", true); }));

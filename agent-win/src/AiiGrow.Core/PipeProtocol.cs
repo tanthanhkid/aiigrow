@@ -61,6 +61,10 @@ public static class PipeCmd
     /// <summary>#860: tài khoản quản trị chưa có mật khẩu (thẻ nhắc Ba Mẹ ở khay). CHỈ trả cho khay ở phiên một tài khoản quản trị — phiên bé đọc được là lộ
     /// đường vượt chặn. <see cref="PipeResponse.Data"/> = JSON mảng tên (rỗng = ổn); <see cref="PipeResponse.Status"/> = <see cref="QuanTriTrongStatus"/>.</summary>
     public const string QuanTriTrong = "quan-tri-trong";
+    /// <summary>#1136: câu trả lời màn «Con nghĩ còn nhiệm vụ nào con chưa làm không?» — <see cref="PipeRequest.Kind"/> = luaChon (<see cref="LuaChonNhiemVu"/>),
+    /// <see cref="PipeRequest.Note"/> = chữ bé gõ, <see cref="PipeRequest.Id"/> = mã một lần, <see cref="PipeRequest.Luc"/> = giờ trả lời, <see cref="PipeRequest.Con"/> = bé.
+    /// Trả Status = da_gui | cho_mang (mất mạng — đã lưu, có mạng tự gửi) | bo (máy chủ từ chối).</summary>
+    public const string HoiNhiemVu = "hoi-nhiem-vu";
 }
 
 /// <summary>#863: <see cref="PipeResponse.Status"/> của lệnh <see cref="PipeCmd.QuanTriTrong"/>.</summary>
@@ -192,6 +196,8 @@ public sealed class TrayState
     public int TuDangXuatPhut { get; set; }
     /// <summary>#1006: hiện «Con còn dùng không?» chừng này giây trước hạn.</summary>
     public int TuDangXuatHoiGiay { get; set; } = TuDangXuatView.HoiMacDinhGiay;
+    /// <summary>#1136: Ba Mẹ bật «Hỏi con về nhiệm vụ khi mở máy» cho người đang dùng máy (false = tắt / Ba Mẹ / chưa ai; null = chưa biết — chờ lượt đồng bộ).</summary>
+    public bool? HoiNhiemVu { get; set; }
     /// <summary>16/11 (#307): tên hiển thị (dịch vụ đã giải theo danh sách app máy) của <see cref="AppDuocPhep"/> / <see cref="AppTinhPhut"/>, cùng thứ tự —
     /// khay hiện đúng tên này («Từ điển», «YouTube Kids»), không tự tra tên, không hiện tên tiến trình. Rỗng = dịch vụ cũ (khay dùng mục).</summary>
     public List<string> TenAppDuocPhep { get; set; } = new();
@@ -224,6 +230,10 @@ public sealed class PipeRequest
     public string? Body { get; set; }
     /// <summary>#1006 lệnh <see cref="PipeCmd.DangXuat"/>: máy chung tự đăng xuất — khong_dung | khoa_man | ngu (null = bé tự bấm).</summary>
     public string? LyDo { get; set; }
+    /// <summary>#1136 lệnh <see cref="PipeCmd.HoiNhiemVu"/>: giờ bé trả lời.</summary>
+    public DateTimeOffset? Luc { get; set; }
+    /// <summary>#1136 lệnh <see cref="PipeCmd.HoiNhiemVu"/>: bé trả lời (khay thấy lúc hiện màn).</summary>
+    public string? Con { get; set; }
 }
 
 public sealed class PipeResponse

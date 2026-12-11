@@ -354,9 +354,13 @@ public sealed class AgentRuntime
             if (Config != null)
             {
                 var at = _policyAt;
+                var beP = _policyBe;
+                var hoiNv = HoiNhiemVuView.Doc(raw);
                 void Ap(AgentConfig c)
                 {
                     c.LastPolicyJson = raw;
+                    // #1136: công tắc «hỏi nhiệm vụ khi mở máy» của bé lượt này — giữ theo bé cho lúc mất mạng đổi bé
+                    if (beP != null) { c.HoiNhiemVuTheoBe ??= new(); c.HoiNhiemVuTheoBe[beP] = hoiNv; }
                     c.LastPolicyAt = at;
                     c.DaChoi = null;
                     c.QuyDem = BanQuyDem(at);
@@ -398,6 +402,9 @@ public sealed class AgentRuntime
 
     /// <summary>Policy để THỰC THI (AppLocker + đóng app): Policy cuối, trừ app chơi khi đoạn chơi offline đã vượt ngưỡng (<see cref="PhienOffline.ApDung"/>).</summary>
     public Policy? CurrentPolicy { get { lock (_gate) return ThucThi(DateTimeOffset.Now); } }
+
+    /// <summary>#1136: bé đang dùng máy (đăng nhập tên + PIN) — null = máy riêng không có phiên bé / Ba Mẹ / chưa ai.</summary>
+    public string? BeDangDungMay { get { lock (_gate) return BeHienTai(); } }
 
     /// <summary>Bé đang dùng máy (đã đăng nhập bằng tên + PIN) — null = máy riêng / Ba Mẹ / chưa ai. Gọi trong khoá.</summary>
     private string? BeHienTai() => Config?.DangNhap is { Loai: LoaiNguoiDung.Con, ConId: { Length: > 0 } c } ? c : null;
@@ -913,6 +920,18 @@ public sealed class AgentRuntime
         return _tdx;
     }
 
+    private string? _hnvRaw;
+    private bool _hnv;
+
+    /// <summary>#1136: `hoiNhiemVu` của phản hồi dong-bo cuối (đọc lại khi phản hồi đổi); null = chưa có Policy / phản hồi. Gọi trong khoá.</summary>
+    private bool? HoiNhiemVuCuoi()
+    {
+        var raw = _policy == null ? null : Config?.LastPolicyJson;
+        if (raw == null) return null;
+        if (!ReferenceEquals(raw, _hnvRaw)) { _hnvRaw = raw; _hnv = HoiNhiemVuView.Doc(raw); }
+        return _hnv;
+    }
+
     public TrayState BuildState(DateTimeOffset now)
     {
         lock (_gate)
@@ -947,6 +966,9 @@ public sealed class AgentRuntime
             s.TuDangXuatHoiGiay = TuDangXuatView.HoiGiayApDung(s.TuDangXuatPhut, tdx.Gia);
             if (s.NguoiDung == LoaiNguoiDung.Con) { s.BeId = dn!.ConId; s.BeTen = dn.TenCon; if (!string.IsNullOrWhiteSpace(dn.TenCon)) s.ChildName = dn.TenCon!; }
             else if (s.NguoiDung == LoaiNguoiDung.BaMe) s.BaMeDen = dn!.BaMeDen;
+            // #1136: «hỏi nhiệm vụ khi mở máy» của người đang dùng máy (bé vừa vào máy chung, có mạng ⇒ null tới lượt dong-bo của bé)
+            s.HoiNhiemVu = HoiNhiemVuView.ChoNguoiDung(s.NguoiDung, s.NguoiDung == LoaiNguoiDung.Con ? BeHienTai() : null, _policyBe, HoiNhiemVuCuoi(),
+                Config?.HoiNhiemVuTheoBe, _offline);
             s.Mode = tt.Mode;
             s.Locked = eff.Locked;
             s.LockReason = eff.LockReason;
