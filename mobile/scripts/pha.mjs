@@ -904,7 +904,7 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-may (khoá riêng · bảng 03)", "/may/m1", "Máy khác · không đổi gì", { truoc: async () => { await di("/may/m1"); await doi("Khoá riêng Laptop"); await bam("Khoá riêng Laptop"); } }),
     M("bm-may (đang khoá riêng)", "/may/m1", "Mở khoá Laptop", { kb: CON_KHOA_M1 }),
     // #267 một máy nhiều Con (thiết kế chốt 15/11: bm2-may-ds, bm2-may-m1, them-okpa735o, them-1016dwpz, them-tmezw761, them-sll7clha, bm1-may-chon-loai)
-    M("bm-may (máy chung · Tất cả)", "/may", "đang dùng từ", { kb: MAY_CHUNG }),
+    M("bm-may (máy chung)", "/may", "Đang dùng: Bill", { kb: MAY_CHUNG }),
     M("bm-may-m1 (máy chung)", "/may/m4", "Máy này ai dùng?", { kb: MAY_CHUNG }),
     M("bm-may (khoá theo máy · tmezw761)", "/may/m4", "Máy khác · không đổi gì", { kb: MAY_CHUNG, truoc: async () => { await di("/may/m4"); await doi("Khoá riêng Máy cả nhà"); await bam("Khoá riêng Máy cả nhà"); } }),
     M("bm-may (khoá theo bé · sll7clha)", "/may/m4", "Khoá theo bé", { kb: MAY_CHUNG, truoc: async () => { await di("/may/m4"); await doi("Khoá mọi máy của "); // lượt chữ dài đổi tên bé ⇒ bấm theo đầu chữ
@@ -2679,10 +2679,10 @@ await kichBan("Phần mềm đã cài trên máy: Roblox Player ⇒ «Trừ sao�
   await bam("Làm mới");
   xet(await choGoi((x) => x.d === "may/m1/ung-dung/lam-moi" && x.m === "POST"), "Làm mới gửi yêu cầu cho máy");
 });
-await kichBan("Máy của con và Hồ sơ Con báo CÙNG một mức bảo vệ", async () => {
+await kichBan("Thiết bị và Hồ sơ Con báo CÙNG một mức bảo vệ", async () => {
   await di("/may?con=c1");
   xet(await doi("Chưa bảo vệ"), "danh sách máy: iPad «Chưa bảo vệ»");
-  xet(await doi("Đang bảo vệ"), "danh sách máy: Laptop «Đang bảo vệ»");
+  xet(/Đang bảo vệ|Đang dùng: /.test(await chu()), "danh sách máy: Laptop đang bảo vệ («Đang bảo vệ · Chưa ai dùng» / «Đang dùng: <bé>»)");
   await di("/ho-so/c1");
   xet(await doi("iPad cần sửa"), "Hồ sơ Con cũng báo đúng máy cần sửa (iPad)");
   xet(!(await chu()).includes("đang được bảo vệ"), "không khen «đang được bảo vệ» khi còn máy cần sửa");
@@ -3037,18 +3037,25 @@ await kichBan("Đổi tên máy (them-tw6apkag): mở màn đổi tên từ màn
 });
 
 // ---------------------------------------------------------------- #267 một máy nhiều Con (docs/API.md mục #267)
-await kichBan("#267 Máy trong nhà: máy chung «2 bé · Bill đang dùng từ 14:05», máy riêng «Máy riêng», sao = phút; lọc theo bé", async () => {
+await kichBan("#1264 Thiết bị (bm2-may-ds): tiêu đề «Thiết bị», cảnh báo máy chưa bảo vệ + «Sửa ngay», máy lỗi lên đầu, thẻ «Bé dùng: …» + chấm trạng thái; không hàng chọn bé, không khối giải thích", async () => {
   kb = { ...kb, ...MAY_CHUNG };
   await di("/may");
-  xet(await doi("Máy cả nhà"), "hiện máy chung «Máy cả nhà»");
-  xet(await doi("2 bé · Bill đang dùng từ 14:05"), "máy chung: 2 bé + bé đang dùng từ giờ vào (#1005, giờ nhà)");
-  xet(await doi("Máy riêng ›"), "máy riêng có nhãn «Máy riêng ›» (#1041: dẫn tới «Máy này ai dùng?»)");
-  xet(await doi("Roblox từ "), "app đang mở trên máy chung (từ giờ bé vào máy)");
-  xet(await doi("còn 25 sao"), "sao bé đang dùng (#903: danh sách chỉ nói sao; phút chơi được ở trang máy)");
-  await bamChon('[role="tab"][aria-label="Bill"]');
-  await sleep(400);
+  xet(await doi("Danh sách máy"), "mục «Danh sách máy»");
   const c = await chu();
-  xet(c.includes("Máy cả nhà") && c.includes("Laptop của Bill") && !c.includes("iPad của Bảo Anh"), "lọc Bill: chỉ máy Bill dùng (máy chung + máy riêng)");
+  xet(c.includes("Thiết bị") && !c.includes("Máy trong nhà"), "tiêu đề «Thiết bị» (không còn «Máy trong nhà»)");
+  xet(/4 máy · \d cần sửa/.test(c), "phụ đề «4 máy · N cần sửa»");
+  xet(c.includes("chưa được bảo vệ") && await coChon('[aria-label^="Sửa ngay"]'), "thẻ cảnh báo đầu màn + nút «Sửa ngay»");
+  xet(c.includes("Bé dùng: Bảo Anh, Bill") && c.includes("Đang dùng: Bill"), "máy chung: «Bé dùng: Bảo Anh, Bill» + «Đang dùng: Bill»");
+  xet(c.includes("Bé dùng: Bảo Anh") && c.includes("Chưa bảo vệ"), "máy riêng: «Bé dùng: <bé>», máy lỗi «Chưa bảo vệ»");
+  // Laptop của Bill (thiếu Chặn thật, vừa báo về) = cần sửa ⇒ đứng trước máy đang bảo vệ (Máy cả nhà, Laptop của Bảo Anh)
+  const thuTu = await js(`(() => { const t = document.body.innerText; const l = t.lastIndexOf("Danh sách máy"); const s = t.slice(l); return [s.indexOf("Laptop của Bill"), s.indexOf("Máy cả nhà"), s.indexOf("Laptop của Bảo Anh")]; })()`);
+  xet(Array.isArray(thuTu) && thuTu[0] >= 0 && thuTu[0] < thuTu[1] && thuTu[0] < thuTu[2], `máy cần sửa xếp đầu danh sách (${thuTu})`);
+  xet(!(await js(`!!document.querySelector('[role="tablist"], [role="tab"][aria-label="Bill"]')`)), "không còn hàng chọn bé");
+  xet(!c.includes("Từ 2 bé · bé chọn tên rồi nhập PIN") && !c.includes("Giờ chơi, sao, app đi theo từng bé"), "không khối Máy riêng / Máy dùng chung");
+  xet(c.includes("Ghép thêm máy"), "đáy: «＋ Ghép thêm máy»");
+  await bamChon('[aria-label^="Sửa ngay"]');
+  await sleep(500);
+  xet(/\/may\/m[23]$/.test(String(await js("location.pathname"))), "«Sửa ngay» mở máy cần sửa");
 });
 
 await kichBan("#267 Máy cả nhà: công tắc bỏ gán Bảo Anh ⇒ may/m4/con/c1/bo ⇒ Hoàn tác gán lại", async () => {
@@ -3088,9 +3095,8 @@ await kichBan("#1005 Máy chung: «Bill đang dùng từ 14:05» + «Tự đăng
 await kichBan("#1041 Nhãn «Máy riêng ›» ⇒ «Máy này ai dùng?»; bỏ bé đang dùng ⇒ hỏi lại; bỏ bé cuối ⇒ «Máy cần ít nhất 1 bé»; máy 1 bé ⇒ dòng «Tự đăng xuất» mờ", async () => {
   kb = { ...kb, ...MAY_CHUNG };
   await di("/may");
-  xet(await bamChon('[aria-label="Máy riêng — đổi bé dùng Laptop của Bảo Anh"]'), "bấm nhãn «Máy riêng ›» của Laptop");
-  await sleep(500);
-  xet(String(await js("location.pathname")).endsWith("/may/m1/ai-dung"), "nhãn dẫn tới «Máy này ai dùng?» của máy đó");
+  await doi("Danh sách máy");
+  xet(!(await js(`!!document.querySelector('[aria-label^="Máy riêng — đổi bé dùng"]')`)), "#1264: thẻ máy ở Thiết bị không còn nhãn «Máy riêng ›» (đổi bé dùng ở trang máy)");
   await di("/may/m4");
   await doi("Máy này ai dùng?");
   // bấm đúp công tắc Bảo Anh: chỉ MỘT lời gọi (công tắc khoá tới khi máy chủ trả lời)
@@ -3317,17 +3323,18 @@ await kichBan("#1129 «Đã tạo hồ sơ · bước tiếp»: 6 bước như �
   xet((await js("location.pathname")) === "/thiet-lap/ghep", "đường /thiet-lap/ghep");
 });
 
-await kichBan("#1129 Cả nhà: không còn «Quà con đổi bằng sao»; Cả nhà + Máy trong nhà giải thích Máy riêng / Máy dùng chung", async () => {
+await kichBan("#1129 Cả nhà: không còn «Quà con đổi bằng sao»; Cả nhà giải thích Máy riêng / Máy dùng chung (#1264: mục «Thiết bị»; màn Thiết bị bỏ khối)", async () => {
   kb = { ...kb, ...BAN_CA_NHA };
   await di("/cai-dat");
   await doi("Người lớn trông con");
   const c = await chu();
   xet(!c.includes("Quà con đổi bằng sao"), "Cả nhà không còn hàng «Quà con đổi bằng sao»");
   xet(c.includes("Máy dùng chung") && c.includes("Khoá máy là khoá cả máy."), "Cả nhà có khối Máy riêng / Máy dùng chung");
+  xet(c.includes("Thiết bị") && !c.includes("Máy của con"), "#1264 Cả nhà: mục «Thiết bị» (không còn «Máy của con»)");
   await di("/may");
-  await doi("Máy trong nhà");
+  await doi("Danh sách máy");
   const c2 = await chu();
-  xet(c2.includes("Máy riêng") && c2.includes("Từ 2 bé · bé chọn tên rồi nhập PIN"), "Máy trong nhà có khối giải thích");
+  xet(!c2.includes("Từ 2 bé · bé chọn tên rồi nhập PIN"), "#1264 Thiết bị không còn khối giải thích");
 });
 
 await kichBan("Xoá hồ sơ Con ⇒ con/c1/xoa {xacNhan:true} ⇒ máy thành dùng chung ⇒ «Máy của Bill» gắn lại (gan-con)", async () => {

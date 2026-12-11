@@ -120,7 +120,7 @@ export function CapAvt({ ds, co = 22 }: { ds: ConNganMay[]; co?: number }) {
 }
 
 /** Hàng đầu màn: nút lùi + tiêu đề 22/800 + dòng phụ 13/700 (thiết kế .top .tde) — hoặc dòng phụ nhỏ cùng hàng (`canh`, thiết kế bm2-may-ds «3 máy · 2 bé»). */
-export function DauHaiDong({ tieu, phu, canh, phai, lui }: { tieu: string; phu?: string; canh?: boolean; phai?: ReactNode; lui: () => void }) {
+export function DauHaiDong({ tieu, phu, phuLoi, canh, phai, lui }: { tieu: string; phu?: string; /** #1264 (Bàn .phu-de b): phần đỏ đậm sau phụ đề — «1 cần sửa» */ phuLoi?: string; canh?: boolean; phai?: ReactNode; lui: () => void }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 2, paddingHorizontal: 8, paddingRight: 16, minHeight: 56 }}>
       <Pressable onPress={lui} accessibilityRole="button" accessibilityLabel="Quay lại" hitSlop={6} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
@@ -128,7 +128,7 @@ export function DauHaiDong({ tieu, phu, canh, phai, lui }: { tieu: string; phu?:
       </Pressable>
       <View style={{ flex: 1, minWidth: 0, flexDirection: canh ? "row" : "column", alignItems: canh ? "baseline" : "flex-start", gap: canh ? 6 : 0 }}>
         <Text accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1, fontFamily: F.den, fontSize: 22, lineHeight: 26, letterSpacing: -0.4, color: M.chu }}>{tieu}</Text>
-        {phu ? <Chu kieu="rat" co={canh ? 14 : 13} mau={M.chu3} dong={1}>{phu}</Chu> : null}
+        {phu ? <Chu kieu="rat" co={canh ? 14 : 13} mau={M.chu3} dong={1}>{phu}{phuLoi ? <>{" · "}<Chu kieu="rat" co={canh ? 14 : 13} mau={M.loi}>{phuLoi}</Chu></> : null}</Chu> : null}
       </View>
       {phai}
     </View>
