@@ -98,7 +98,8 @@ function TheMay({ m, con }: { m: TuanThuMay; con: ConNganMay[] }) {
   const ten = ngan(m.ten);
   const ai = m.dangDung ? con.find((x) => x.id === m.dangDung!.id) ?? m.dangDung : null;
   const [cham, chu, mau] = loi ? [M.loi, "Chưa bảo vệ", M.loi]
-    : ok ? [XANH, ai ? `Đang dùng: ${tenGoi(ai.ten)}` : m.khoaGiaiTri ? "Đang bảo vệ · Giải trí đang khoá" : "Đang bảo vệ · Chưa ai dùng", M.chu]
+    // máy đang mở (khẩn cấp / tới giờ) không nói «Đang bảo vệ» — giữ câu «Đang mở … tới HH:MM» như trước #1264
+    : ok ? [XANH, dangMo(m) ? cauTrangThai(m) : ai ? `Đang dùng: ${tenGoi(ai.ten)}` : m.khoaGiaiTri ? "Đang bảo vệ · Giải trí đang khoá" : "Đang bảo vệ · Chưa ai dùng", M.chu]
     : [M.chu3, cauTrangThai(m), M.chu2];
   return (
     <Pressable onPress={() => router.push(`/may/${m.id}`)} accessibilityRole="button" accessibilityLabel={`${ten}, ${chu}`}>
