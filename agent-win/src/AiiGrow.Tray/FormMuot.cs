@@ -82,6 +82,7 @@ internal class FormMuot : Form
     [DllImport("gdi32.dll")] private static extern IntPtr SelectObject(IntPtr hdc, IntPtr obj);
     [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr obj);
     [DllImport("dwmapi.dll")] private static extern int DwmFlush();
+    [DllImport("gdi32.dll")] private static extern bool GdiFlush();
 
     [StructLayout(LayoutKind.Sequential)]
     private struct TronMau { public byte Op, Co, Alpha, KieuAlpha; }
@@ -104,12 +105,17 @@ internal class FormMuot : Form
             using var anh = new Bitmap(r.Width, r.Height, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
             using (var g = Graphics.FromImage(anh)) g.CopyFromScreen(r.Location, Point.Empty, r.Size);   // đúng điểm ảnh Con đang thấy (kể cả cửa sổ khác đè lên)
             lop = new LopAnhCu(f);
-            return lop.Hien(anh, r) ? lop : Bo(lop);
+            if (!lop.Hien(anh, r)) { LanPhuHong++; return Bo(lop); }
+            LanPhu++;
+            return lop;
         }
-        catch { if (lop != null) Bo(lop); return null; }
+        catch { LanPhuHong++; if (lop != null) Bo(lop); return null; }
 
         static IDisposable? Bo(LopAnhCu l) { l.DestroyHandle(); return null; }
     }
+
+    /// <summary>Số lần lớp ảnh màn cũ đã che / không che được (lỗi chụp / UpdateLayeredWindow) — bộ đo chớp (chup-man kiem-chop-1210) ghi kèm mỗi lần chuyển.</summary>
+    internal static int LanPhu, LanPhuHong;
 
     /// <summary>Lớp phủ giữ ảnh màn cũ — cửa sổ popup layered thuộc cửa sổ app (luôn nằm trên nó), không kích hoạt, chuột / phím đi xuyên.</summary>
     private sealed class LopAnhCu : NativeWindow, IDisposable
@@ -151,6 +157,11 @@ internal class FormMuot : Form
                 DeleteObject(hbmp);
             }
             SetWindowPos(Handle, _f.TopMost ? HwndTopMost : HwndTop, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate | SwpShowWindow);
+            // #1234: chờ DWM ghép xong một khung CÓ lớp phủ rồi mới trả về cho người gọi dựng màn mới. Không chờ thì lớp phủ (cửa sổ mới, DWM nhận
+            // bất đồng bộ) có lúc lên màn chậm hơn điểm ảnh màn mới mà app vẽ ra giữa lúc dựng ⇒ một khung lẫn thẻ mới trên màn cũ
+            // (CI 11/12 run 48704975808: chuyen-NhiemVu 100 %, 1 khung dở ở 115 ms — tiêu đề «Ba Mẹ nhờ làm lại» của Nhiệm vụ đè lên thẻ Hôm nay).
+            GdiFlush();
+            try { DwmFlush(); } catch { }
             return true;
         }
 
@@ -162,6 +173,7 @@ internal class FormMuot : Form
                 // màn mới vẽ HẾT (cả thanh bên, ảnh linh vật, nút mục đang chọn) vào bề mặt của app trong lúc lớp phủ còn che, chờ DWM ghép xong một lượt
                 if (_f.IsHandleCreated && !_f.IsDisposed)
                     RedrawWindow(_f.Handle, IntPtr.Zero, IntPtr.Zero, RdwAllChildren | RdwUpdateNow);
+                GdiFlush();   // #1234: lệnh GDI còn trong bộ đệm của luồng đưa hết vào bề mặt cửa sổ trước khi chờ DWM ghép
                 try { DwmFlush(); } catch { }
                 ShowWindow(Handle, 0);   // SW_HIDE: gỡ lớp phủ ⇒ màn mới hiện nguyên trong một khung
             }

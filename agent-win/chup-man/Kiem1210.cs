@@ -165,6 +165,7 @@ internal static partial class ChupMain
         using var quay = new MayQuay(vung);
         var truoc = quay.Chup();
         DemVe.VeNen = 0; DemVe.DungNen = 0;
+        int phu0 = FormMuot.LanPhu, phuHong0 = FormMuot.LanPhuHong;
         quay.BatDau();
         var sw = Stopwatch.StartNew();
         lam();
@@ -203,7 +204,8 @@ internal static partial class ChupMain
         if (khung.Count < 5) Log($"  CẢNH BÁO {ten}: chỉ chụp được {khung.Count} khung");
         var k = new KqChuyen(ten, yeu, khung.Count, doDang, msLenh, msXong, veNen, dungNen, lechTS);
         if (sachThem != null) Log($"  {(yeu ? "yếu" : "thường")} {ten}: {khungNen} khung lộ nền (sạch) giữa màn cũ và màn mới");
-        Log($"  {(yeu ? "yếu" : "thường")} {ten}: {khung.Count} khung · {doDang} dở · lệnh {msLenh:0} ms · hoàn chỉnh {msXong:0} ms · vẽ Clay {veNen} · nền dựng {dungNen}");
+        Log($"  {(yeu ? "yếu" : "thường")} {ten}: {khung.Count} khung · {doDang} dở · lệnh {msLenh:0} ms · hoàn chỉnh {msXong:0} ms · vẽ Clay {veNen} · nền dựng {dungNen}" +
+            $" · lớp phủ {FormMuot.LanPhu - phu0} (hỏng {FormMuot.LanPhuHong - phuHong0})");
         return k;
     }
 
