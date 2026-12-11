@@ -207,7 +207,11 @@ object PinMay {
     /** Bé chạm tên (+ PIN). Có mạng ⇒ máy chủ kiểm; mất mạng ⇒ kiểm bằng vân PIN đã nhớ. */
     fun dangNhap(ctx: Context, be: BeHoSo, pin: String?): KetQuaVao {
         val k = Kho(ctx)
-        if (k.cheDoThu) { datNguoi(k, NguoiDung(LoaiNguoiDung.CON, be.id, be.ten, be.coPin), be.id); DichVuNhip.apNgay(ctx); return KetQuaVao.Vao }
+        if (k.cheDoThu) {
+            datNguoi(k, NguoiDung(LoaiNguoiDung.CON, be.id, be.ten, be.coPin), be.id)
+            HoiNhiemVuMay.coSuKien(ctx, vn.aiilab.aiigrow.maycon.logic.SuKienHoi.DANG_NHAP, be.id)   // #1136
+            DichVuNhip.apNgay(ctx); return KetQuaVao.Vao
+        }
         try {
             // dưới khoá GỬI: việc chờ («roi» của bé trước) tới máy chủ TRƯỚC dang-nhap-be, không bao giờ sau
             synchronized(khoaGui) {
@@ -220,6 +224,7 @@ object PinMay {
                 }
             }
             NhatKy.tin(TAG, "bé vào máy (máy chủ kiểm)")
+            HoiNhiemVuMay.coSuKien(ctx, vn.aiilab.aiigrow.maycon.logic.SuKienHoi.DANG_NHAP, be.id)   // #1136
             DichVuNhip.apNgay(ctx); DichVuNhip.lamMoi(ctx)   // mở cổng ngay theo Kho, nhịp chạy sau
             return KetQuaVao.Vao
         } catch (e: MayChu.Loi) {
@@ -244,6 +249,7 @@ object PinMay {
             datNguoi(k, NguoiDung(LoaiNguoiDung.CON, be.id, be.ten, be.coPin), be.id)
         }
         NhatKy.tin(TAG, "bé vào máy lúc mất mạng (kiểm PIN tại máy), d=${d.khoaDen.size}")
+        HoiNhiemVuMay.coSuKien(ctx, vn.aiilab.aiigrow.maycon.logic.SuKienHoi.DANG_NHAP, be.id)   // #1136
         DichVuNhip.apNgay(ctx)
         return KetQuaVao.Vao
     }
