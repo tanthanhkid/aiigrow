@@ -49,9 +49,11 @@ export const DO = String.raw`(() => {
       if (k !== a && (ks.overflowX !== 'visible' || ks.overflowY !== 'visible')) { const c = k.getBoundingClientRect();
         L0 = Math.max(L0, c.left); T0 = Math.max(T0, c.top); R0 = Math.min(R0, c.right); B0 = Math.min(B0, c.bottom); } }
     return R0 - L0 > 0 && B0 - T0 > 0 ? { left: L0, top: T0, right: R0, bottom: B0 } : null; };
-  // Khung thấy được của phần tử: giao các khung tổ tiên có overflow ≠ visible (tới phần tử fixed) — như thayDuoc nhưng không tính chính nó.
+  // Khung thấy được của phần tử: giao các khung tổ tiên có overflow ≠ visible (tới phần tử fixed) — như thayDuoc, tính cả chính nó (dưới).
+  // Tính cả CHÍNH phần tử chữ: Text một dòng (numberOfLines → overflow:hidden + «…») vẽ phần thấy trong hộp của nó, còn Range vẫn trả cả
+  // dòng chưa cắt (CI 11/12 lượt chữ dài: chip «La… · Đã khoá» thẻ Hôm nay bị báo «đè» Grow dù trên ảnh chữ đã cắt gọn trước Grow).
   const khungCat = (e) => { let L0 = -1e9, T0 = -1e9, R0 = 1e9, B0 = 1e9;
-    for (let k = e.parentElement; k && k !== document.body; k = k.parentElement) { const ks = getComputedStyle(k);
+    for (let k = e; k && k !== document.body; k = k.parentElement) { const ks = getComputedStyle(k);
       if (ks.overflowX !== 'visible' || ks.overflowY !== 'visible') { const c = k.getBoundingClientRect(); L0 = Math.max(L0, c.left); T0 = Math.max(T0, c.top); R0 = Math.min(R0, c.right); B0 = Math.min(B0, c.bottom); }
       if (ks.position === 'fixed') break; }
     return { left: L0, top: T0, right: R0, bottom: B0 }; };
