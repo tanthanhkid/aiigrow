@@ -3555,8 +3555,17 @@ await kichBan("#964 Kiểm ô nhập: web IP không gợi ý, quà trùng tên, 
   xet(!(await chu()).includes("trừ tối đa 48 sao"), "sửa về số hợp lệ ⇒ dòng lỗi mất ngay");
 });
 
-await kichBan("#1001 Web Ba Mẹ: «＋ Thêm việc» mở Giao việc đúng bé chọn ở Việc & quà; Thêm con nói rõ vì sao chưa Lưu được; «Tự đặt quà nhà» ở đầu Thêm quà", async () => {
-  // 1. Hôm nay chọn Bill rồi mở Giao việc cho Bill; sang tab Việc & quà chọn bé khác ⇒ «+ Việc» mở Giao việc cho ĐÚNG bé đó (không lấy bé của Hôm nay)
+await kichBan("#1001 Web Ba Mẹ: «＋ Thêm việc» mở Giao việc đúng bé đang chọn (#1273: đổi bé ở Hôm nay); Thêm con nói rõ vì sao chưa Lưu được; «Tự đặt quà nhà» ở đầu Thêm quà", async () => {
+  // 1. Hôm nay chọn Bill rồi mở Giao việc cho Bill; #1273: đổi bé ở Hôm nay rồi sang tab Việc & quà ⇒ «+ Việc» mở Giao việc cho ĐÚNG bé đó
+  // #1273: chọn bé chỉ ở Hôm nay — bấm tab Hôm nay, chọn bé, bấm tab Việc & quà
+  const chonOHomNay = async (ten) => {
+    await bamChon('[role="tab"][aria-label^="Hôm nay"]');
+    await doi(HOM_NAY_TAI);
+    await bamChon(`[role="tab"][aria-label^="${ten}"]`);
+    await sleep(400);
+    await bamChon('[role="tab"][aria-label^="Việc & quà"]');
+    await doi("Việc mỗi ngày");
+  };
   const choDanhMuc = (con) => choGoi((x) => x.d === "nhiem-vu/danh-muc" && x.m === "GET" && x.q === `?con=${con}&khac=1`);
   await di("/hom-nay");
   await doi(HOM_NAY_TAI);
@@ -3569,31 +3578,35 @@ await kichBan("#1001 Web Ba Mẹ: «＋ Thêm việc» mở Giao việc đúng b
   await doi(HOM_NAY_TAI);
   await bam("Việc & quà");
   await doi("Việc mỗi ngày");
+  // chip thấy được = điểm giữa trúng chính nó (màn Hôm nay còn gắn phía dưới không tính)
+  xet(!(await js(`[...document.querySelectorAll('[role="tab"][aria-label^="${BILL}"]')].some((e) => { const b = e.getBoundingClientRect(); const t = b.width > 0 && document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return !!t && (t === e || e.contains(t)); })`)) && await doi("Đổi bé ở Hôm nay"),
+    "#1273 Việc & quà: không còn hàng chọn bé, có dòng «Đổi bé ở Hôm nay»");
   for (const [con, ten] of [["c1", KEN], ["c2", BILL], ["c1", KEN]]) {
-    await bamChon(`[role="tab"][aria-label^="${con === "c1" ? "Bảo Anh" : BILL}"]`);
-    await sleep(400);
+    await chonOHomNay(con === "c1" ? "Bảo Anh" : BILL);
     nhatKy.length = 0;
     await bamChon('[aria-label="Thêm việc"]');
-    xet(await choDanhMuc(con) && !nhatKy.some((x) => x.d === "nhiem-vu/danh-muc" && x.m === "GET" && x.q !== `?con=${con}&khac=1`), `Việc & quà chọn ${ten} › «＋ Thêm việc» ⇒ Giao việc cho ${ten}`);
+    xet(await choDanhMuc(con) && !nhatKy.some((x) => x.d === "nhiem-vu/danh-muc" && x.m === "GET" && x.q !== `?con=${con}&khac=1`), `Hôm nay chọn ${ten} › Việc & quà › «＋ Thêm việc» ⇒ Giao việc cho ${ten}`);
     xet(await doi(`Một ngày của ${ten}`), `màn Giao việc ghi «Một ngày của ${ten}»`);
     await bamChon('[aria-label="Quay lại"]');
     await doi("Việc mỗi ngày");
   }
-  // vào Việc & quà kèm ?con= (Việc & quà › «Ví sao ›» › Ví sao › «Việc & quà ›» — mở phần Quà), đổi sang bé khác ⇒ «＋ Thêm việc» vẫn theo bé đang chọn
-  await di("/diem-qua");
+  // vào Việc & quà kèm ?con= (Việc & quà › «Ví sao ›» › Ví sao › «Việc & quà ›» — mở phần Quà), đổi sang bé khác (ở Hôm nay) ⇒ «＋ Thêm việc» vẫn theo bé đang chọn
+  await di("/hom-nay");
+  await doi(HOM_NAY_TAI);
   await bamChon(`[role="tab"][aria-label^="${BILL}"]`);
   await sleep(400);
+  await bamChon('[role="tab"][aria-label^="Việc & quà"]');
+  await doi("Việc mỗi ngày");
   await bamChon(`[aria-label="Mở Ví sao của ${BILL}"]`);
   await doi(`Ví sao của ${BILL}`);
   await bam("Việc & quà ›");
   await bamChon('[role="tab"][aria-label="Việc"]');
   await doi("Việc mỗi ngày");
   for (const [con, ten] of [["c1", KEN], ["c2", BILL]]) {
-    await bamChon(`[role="tab"][aria-label^="${con === "c1" ? "Bảo Anh" : BILL}"]`);
-    await sleep(400);
+    await chonOHomNay(con === "c1" ? "Bảo Anh" : BILL);
     nhatKy.length = 0;
     await bamChon('[aria-label="Thêm việc"]');
-    xet(await choDanhMuc(con) && await doi(`Một ngày của ${ten}`), `Ví sao › Việc & quà, chọn ${ten} › «＋ Thêm việc» ⇒ Giao việc cho ${ten}`);
+    xet(await choDanhMuc(con) && await doi(`Một ngày của ${ten}`), `Ví sao › Việc & quà, Hôm nay chọn ${ten} › «＋ Thêm việc» ⇒ Giao việc cho ${ten}`);
     await bamChon('[aria-label="Quay lại"]');
     await doi("Việc mỗi ngày");
   }
@@ -3740,15 +3753,19 @@ await kichBan("#1054 Web Ba Mẹ: bấm thông báo mở đúng lời xin ở Ch
   noi = "";
   for (let t = 0; t < 8000 && !noi; t += 250) { noi = String(await chuNoi() ?? ""); if (!noi) await sleep(250); }
   xet(noi.includes("YouTube"), `id lần xin cũ (đã gộp) vẫn làm nổi dòng YouTube (${noi.slice(0, 60)})`);
-  // 3. Báo cáo: chọn Bill › tải lại ⇒ vẫn Bill; sang Việc & quà / App & web (không ?con=) ⇒ cũng Bill
+  // 3. #1273: chọn Bill ở Hôm nay › Báo cáo ⇒ Bill; tải lại ⇒ vẫn Bill; sang Việc & quà / App & web (không ?con=) ⇒ cũng Bill
   kb["GET cho-duyet"] = coBan["GET cho-duyet"];
   kb["GET con/c2/bao-cao"] = { ...coBan["GET con/c1/bao-cao"], ten: BILL };
   const BC_KEN = "Giờ chơi của Bảo Anh", BC_BILL = `Giờ chơi của ${BILL}`;
   const chiCo = async (co, khong) => (await doi(co)) && !(await chu()).includes(khong);
   await di("/bao-cao");
   xet(await chiCo(BC_KEN, BC_BILL), "Báo cáo mở lần đầu ⇒ bé đầu");
+  await bamChon('[role="tab"][aria-label^="Hôm nay"]');
+  await doi(HOM_NAY_TAI);
   await bamChon(`[role="tab"][aria-label^="${BILL}"]`);
-  xet(await chiCo(BC_BILL, BC_KEN), "Báo cáo chọn Bill");
+  await sleep(400);
+  await bamChon('[role="tab"][aria-label^="Báo cáo"]');
+  xet(await chiCo(BC_BILL, BC_KEN), "Hôm nay chọn Bill ⇒ Báo cáo Bill");
   await js("location.reload()");
   await sleep(1500);
   xet(await chiCo(BC_BILL, BC_KEN), "tải lại Báo cáo ⇒ vẫn Bill");
@@ -3756,11 +3773,15 @@ await kichBan("#1054 Web Ba Mẹ: bấm thông báo mở đúng lời xin ở Ch
   xet(await chiCo(`Quà của ${BILL}`, "Quà của Bảo Anh"), "Việc & quà (mở lại tab) ⇒ Bill");
   await goi("Page.navigate", { url: `${GOC}/chan` });
   xet(await chiCo(`Danh sách của ${BILL}`, "Danh sách của Nguyễn"), "App & web (mở lại tab) ⇒ Bill");
-  // 4. Việc & quà mở từ màn của Ken (?con=c1) ⇒ Ken thắng; chọn Bill › tải lại ⇒ Bill (đường dẫn theo bé đang hiện)
+  // 4. Việc & quà mở từ màn của Ken (?con=c1) ⇒ Ken thắng; Hôm nay chọn Bill › Việc & quà › tải lại ⇒ Bill (đường dẫn theo bé đang hiện)
   await goi("Page.navigate", { url: `${GOC}/diem-qua?con=c1&phan=qua` });
   xet(await chiCo("Quà của Bảo Anh", `Quà của ${BILL}`), "?con=c1 ⇒ Ken");
+  await bamChon('[role="tab"][aria-label^="Hôm nay"]');
+  await doi(HOM_NAY_TAI);
   await bamChon(`[role="tab"][aria-label^="${BILL}"]`);
-  xet(await chiCo(`Quà của ${BILL}`, "Quà của Bảo Anh"), "Việc & quà chọn Bill");
+  await sleep(400);
+  await bamChon('[role="tab"][aria-label^="Việc & quà"]');
+  xet(await chiCo(`Quà của ${BILL}`, "Quà của Bảo Anh"), "Hôm nay chọn Bill ⇒ Việc & quà Bill");
   await sleep(500);
   await js("location.reload()");
   await sleep(1500);
@@ -3785,6 +3806,11 @@ await kichBan("#1134 Web Ba Mẹ: một bé chung cho Hôm nay · Việc & quà 
   const navyVang = (ten) => js(`(() => { const e = document.querySelector('[role="tab"][aria-label^=${JSON.stringify(ten)}][aria-selected="true"]'); if (!e) return false;
     const o = [...e.querySelectorAll("div")].find((d) => getComputedStyle(d).backgroundColor === "rgb(10, 22, 41)" && d.getBoundingClientRect().height >= 40);
     return !!o && [...o.querySelectorAll("*")].some((x) => getComputedStyle(x).color === "rgb(244, 199, 106)"); })()`);
+  // #1273 (Nghi 11/12): Việc & quà · App & web · Báo cáo · Giao việc không còn hàng chọn bé — một dòng «bé đang xem» (vòng 28 navy chữ vàng + tên + «· N sao» + «Đổi bé ở Hôm nay»)
+  const dongXem = (ten) => js(`(() => { const e = [...document.querySelectorAll('[aria-label^=${JSON.stringify(`Đang xem ${ten},`)}]')].filter((x) => x.getBoundingClientRect().width > 0).pop(); if (!e) return false;
+    const t = e.innerText ?? ""; const tron = [...e.querySelectorAll("div")].find((d) => getComputedStyle(d).backgroundColor === "rgb(10, 22, 41)" && Math.round(d.getBoundingClientRect().height) === 28);
+    const coHang = [...document.querySelectorAll('[role="tab"][aria-label^=${JSON.stringify(ten)}]')].some((x) => { const b = x.getBoundingClientRect(); const t = b.width > 0 && document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return !!t && (t === x || x.contains(t)); });
+    return !coHang && !!tron && t.includes("Đổi bé ở Hôm nay") && / sao/.test(t); })()`);
   // 1. Hôm nay: hàng chọn bé hình tròn có sao (#1263), viên sao không mở Ví sao (không có nút «Ví sao của <bé>»); chọn Bill ⇒ mọi tab là Bill
   await di("/hom-nay");
   await doi(HOM_NAY_TAI);
@@ -3794,22 +3820,23 @@ await kichBan("#1134 Web Ba Mẹ: một bé chung cho Hôm nay · Việc & quà 
   await bamChon(`[role="tab"][aria-label^="${BILL}"]`);
   xet(await dangChon(BILL), "Hôm nay chọn Bill");
   await toi("/diem-qua?phan=qua");
-  xet(await chiCo(`Quà của ${BILL}`, "Quà của Bảo Anh") && await dangChon(BILL), "Việc & quà ⇒ Bill");
-  xet(await tronCoSao(BILL), "#1263 Việc & quà: vòng tròn có sao");
-  xet(await navyVang(BILL), "#1263 Việc & quà: bé đang chọn nền navy chữ vàng");
+  xet(await chiCo(`Quà của ${BILL}`, "Quà của Bảo Anh"), "Việc & quà ⇒ Bill");
+  xet(await dongXem(BILL), "#1273 Việc & quà: dòng «bé đang xem» Bill, không hàng chọn bé");
   await toi("/chan");
   xet(await chiCo(`Danh sách của ${BILL}`, "Danh sách của Nguyễn"), "App & web ⇒ Bill");
-  xet(await tronCoSao(BILL), "#1263 App & web: vòng tròn có sao");
-  xet(await navyVang(BILL), "#1263 App & web: bé đang chọn nền navy chữ vàng");
+  xet(await dongXem(BILL), "#1273 App & web: dòng «bé đang xem» Bill, không hàng chọn bé");
   await toi("/bao-cao");
   xet(await chiCo(BC_BILL, BC_KEN), "Báo cáo ⇒ Bill");
-  xet(await tronCoSao(BILL), "#1263 Báo cáo: vòng tròn có sao");
-  xet(await navyVang(BILL), "#1263 Báo cáo: bé đang chọn nền navy chữ vàng");
-  // 2. đổi ở Báo cáo ⇒ quay lại Hôm nay là bé đó (tải lại trang vẫn nhớ)
-  await bamChon('[role="tab"][aria-label^="Bảo Anh"]');
-  xet(await chiCo(BC_KEN, BC_BILL), "Báo cáo chọn Bảo Anh");
+  xet(await dongXem(BILL), "#1273 Báo cáo: dòng «bé đang xem» Bill, không hàng chọn bé");
+  await toi("/giao-nv");
+  xet(await doi(`Một ngày của ${BILL}`) && await dongXem(BILL), "#1273 Giao việc (không ?con=) ⇒ bé đang chọn Bill, dòng «bé đang xem», không dải chọn bé");
+  // 2. đổi ở Hôm nay ⇒ Báo cáo theo; tải lại trang vẫn nhớ
   await toi("/hom-nay");
-  xet(await doi(HOM_NAY_TAI) && await dangChon("Bảo Anh"), "Hôm nay (tải lại) ⇒ Bảo Anh");
+  await doi(HOM_NAY_TAI);
+  await bamChon('[role="tab"][aria-label^="Bảo Anh"]');
+  xet(await dangChon("Bảo Anh"), "Hôm nay chọn Bảo Anh");
+  await toi("/bao-cao");
+  xet(await chiCo(BC_KEN, BC_BILL) && await dongXem("Bảo Anh"), "Báo cáo (tải lại) ⇒ Bảo Anh");
   // 3. Chờ duyệt cùng hàng chip; «Cả nhà» ở Chờ duyệt không làm mất bé ở tab khác, quay lại Chờ duyệt vẫn Cả nhà
   await toi("/cho-duyet");
   xet(await dangChon("Bảo Anh") && await coChon('[role="tab"][aria-label^="Xem cả nhà"]'), "Chờ duyệt: chip Cả nhà + từng bé, đang là bé chung (Bảo Anh)");

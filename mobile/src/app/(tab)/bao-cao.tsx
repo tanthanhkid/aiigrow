@@ -14,7 +14,7 @@ import { bm, LoiApi, type GiaDinh } from "@/lib/api";
 import { HangViec, tenGoi, TieuMuc } from "@/lib/hang-ngay";
 import { saoTu, soVN, type BoSo, type SaoCon } from "@/lib/so-sao";
 import { OLomIcon } from "@/lib/ui-viec";
-import { HangChonBe } from "@/lib/ui-chung";
+import { DongBeDangXem } from "@/lib/ui-chung";
 import { useBeDangChon } from "@/lib/be-dang-chon";
 import { BaoLoi, CanhGiua, ChoTai, ChonMot, Chu, Icon3D, M, Man, NhanMen, Rob, The, useLam, useTai } from "@/lib/ui";
 import { ChuGiaiVuong, CotGioChoi } from "@/lib/bieu-do";
@@ -46,7 +46,7 @@ export default function TabBaoCao() {
   const g = useTai(() => bm.goi<GiaDinh>("gia-dinh"), "tab:bao-cao");
   const { con: conVao } = useLocalSearchParams<{ con?: string }>();
   // #1054: bé đang chọn dùng chung ba tab, nhớ qua tải lại; mở từ màn của một Con (?con=) thì Con đó thắng lựa chọn cũ (review PR #183)
-  const [con, datCon] = useBeDangChon(g.d?.con, conVao);
+  const [con] = useBeDangChon(g.d?.con, conVao);
   // #1064: tuần đang xem (0 = tuần này) + máy đang lọc ("" = mọi máy) — máy gắn với bé đã chọn nó: đổi bé (ở đây hay tab khác) ⇒ về mọi máy
   const [lui, datLui] = useState(0);
   const [mayChon, datMayChon] = useState<{ con: string | null; id: string }>({ con: null, id: "" });
@@ -76,12 +76,13 @@ export default function TabBaoCao() {
   );
   if (!g.d) return <View style={{ flex: 1 }}><Man>{dau}<ChoTai loi={g.loi} matMang={g.matMang} tai={g.tai} /></Man></View>;
   if (!g.d.con.length) return <View style={{ flex: 1 }}><Man>{dau}<CanhGiua lv="canh-trong" tieu="Chưa có con nào" loi="Thêm hồ sơ con để có báo cáo." /></Man></View>;
+  const beXem = g.d.con.length > 1 ? g.d.con.find((x) => x.id === con) : undefined;
   return (
     <View style={{ flex: 1 }}>
       <Man tai={g.tai}>
         {dau}
-        {/* #1263: hàng chọn bé hình tròn có sao (chung với Hôm nay, Nhật ký) */}
-        {g.d.con.length > 1 ? <HangChonBe ds={g.d.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={con!} doi={(x) => x && datCon(x.id)} /> : null}
+        {/* #1273: bé theo bé đang chọn ở Hôm nay — dòng «bé đang xem», không hàng chọn bé */}
+        {beXem ? <DongBeDangXem be={{ ...beXem, ten: tenGoi(beXem.ten) }} /> : null}
         {con ? <BaoCaoCon key={`${con}:${lui}:${may}`} id={con} lui={lui} may={may} doiMay={datMay} /> : null}
       </Man>
     </View>

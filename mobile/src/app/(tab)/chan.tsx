@@ -1,4 +1,4 @@
-// Tab «App & web» (bàn bm-ung-dung: bm2-ung-dung-may@v21 · them-a4nqjrmp@v17 — #490): chọn bé (chip chuẩn dưới tiêu đề — #1134), thẻ navy «Máy của <con> đang ở chế độ» +
+// Tab «App & web» (bàn bm-ung-dung: bm2-ung-dung-may@v21 · them-a4nqjrmp@v17 — #490): bé theo bé đang chọn ở Hôm nay (#1273: dòng «bé đang xem», không hàng chọn bé), thẻ navy «Máy của <con> đang ở chế độ» +
 // công tắc «Mở hết | Theo danh sách» (lib/ds-chung › TheCheDo), «Con đang xin» (thẻ xin ngay trên tab: Trừ sao | Không trừ sao | Bỏ qua — ẩn khi Mở hết),
 // «Danh sách của <con>» hai hàng App / Web (icon + chấm nhóm vàng Trừ sao / navy Không trừ sao, «Sửa ›»), «+ Thêm app» / «+ Thêm trang web» (#967), «Đã bỏ qua N lời xin — Xem ›». Đang «Mở hết» ⇒ danh sách mờ,
 // «Đang tạm nghỉ, vẫn giữ nguyên». Đọc: gia-dinh, con/:id/danh-sach. Ghi: POST con/:id/che-do {cheDo}. (Tên tệp route giữ «chan» cho các liên kết cũ /chan?con=.)
@@ -7,7 +7,7 @@ import { useBeDangChon } from "@/lib/be-dang-chon";
 import { Pressable, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { bm, laChiXem, type GiaDinh } from "@/lib/api";
-import { HangChonBe } from "@/lib/ui-chung";
+import { DongBeDangXem } from "@/lib/ui-chung";
 import { tenGoi } from "@/lib/hang-ngay";
 import { TheCheDo } from "@/lib/ds-chung";
 import { laAppWeb, TheXin } from "@/lib/hom-nay-xin";
@@ -24,16 +24,16 @@ export default function TabChan() {
   const { con: conVao, k: nonce } = useLocalSearchParams<{ con?: string; k?: string }>();
   // #1054: bé đang chọn dùng chung ba tab, nhớ qua tải lại; mở từ màn của một Con (?con=) thì Con đó thắng lựa chọn cũ
   // (nonce `k` từ chip «Chặn» Hôm nay: bấm lại cùng con vẫn về đúng con)
-  const [con, datCon] = useBeDangChon(g.d?.con, conVao, nonce);
+  const [con] = useBeDangChon(g.d?.con, conVao, nonce);
   const dau = <Chu kieu="rat" co={13} mau={M.chu3} style={{ marginTop: -12, marginLeft: 4 }}>Con mở được gì trên máy</Chu>;
   if (!g.d) return <View style={{ flex: 1 }}><Man tieuLon={TIEU}>{dau}<ChoTai loi={g.loi} matMang={g.matMang} tai={g.tai} /></Man></View>;
   if (!g.d.con.length) return <View style={{ flex: 1 }}><Man tieuLon={TIEU}>{dau}<CanhGiua lv="canh-trong" tieu="Chưa có con nào" loi="Thêm hồ sơ con ở tab Cả nhà." /></Man></View>;
-  return <ChanCon key={con!} id={con!} ds={g.d.con} dau={dau} doi={datCon} />;
+  return <ChanCon key={con!} id={con!} ds={g.d.con} dau={dau} />;
 }
 
 type DuLieu = { ds: DanhSach; xem: boolean };
 
-function ChanCon({ id, ds, dau, doi }: { id: string; ds: GiaDinh["con"]; dau: React.ReactNode; doi: (id: string) => void }) {
+function ChanCon({ id, ds, dau }: { id: string; ds: GiaDinh["con"]; dau: React.ReactNode }) {
   const idRef = useRef(id);
   const { d, loi, matMang, tai } = useTai<DuLieu>(async () => {
     const [dsMuc, xem] = await Promise.all([napDanhSach(idRef.current), laChiXem()]);
@@ -42,8 +42,9 @@ function ChanCon({ id, ds, dau, doi }: { id: string; ds: GiaDinh["con"]; dau: Re
   useEffect(() => { idRef.current = id; }, [id]);
   const { lam, loi: loiLam, dangChay } = useLam();
   const { bao, noi } = useHoanTac();
-  // #1134 (bm2-ung-dung-may@10/12) + #1263: hàng chọn bé hình tròn có sao dưới tiêu đề (nhà nhiều bé), bấm bé nào cả màn đổi theo bé đó — bé dùng chung mọi tab
-  const chips = ds.length > 1 ? <HangChonBe ds={ds.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={id} doi={(x) => x && doi(x.id)} /> : null;
+  // #1273: bé theo bé đang chọn ở Hôm nay (lib/be-dang-chon) — nhà nhiều bé chỉ có dòng «bé đang xem» dưới tiêu đề, không hàng chọn bé
+  const beXem = ds.length > 1 ? ds.find((x) => x.id === id) : undefined;
+  const chips = beXem ? <DongBeDangXem be={{ ...beXem, ten: tenGoi(beXem.ten) }} /> : null;
   if (!d) return <View style={{ flex: 1 }}><Man tieuLon={TIEU}>{dau}{chips}<ChoTai loi={loi} matMang={matMang} tai={tai} /></Man></View>;
 
   const ten = d.ds.con.ten;
