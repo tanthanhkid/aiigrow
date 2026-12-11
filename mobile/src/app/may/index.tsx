@@ -147,7 +147,7 @@ function TheMay({ m, con, app, sao }: { m: TuanThuMay; con: ConNganMay[]; app: s
                 <View style={{ flexDirection: "row", alignItems: "center", minWidth: 0 }}>
                   <Chu kieu="rat" co={12.5} mau={M.chinh} style={{ flexShrink: 0 }}>● </Chu>
                   {ai ? <Chu kieu="rat" co={12.5} mau={chuTt} dong={1} style={{ flexShrink: 1, minWidth: 0 }}>{tenGoi(ai.ten)}</Chu> : null}
-                  <Chu kieu="dam7" co={12.5} mau={chuTt} dong={1} style={{ flexShrink: ai ? 0 : 1, minWidth: 0, maxWidth: ai ? "60%" : undefined }}>{app ? `${ai ? " · " : ""}${app}${gioVao(m.dangDung) ? ` từ ${gioVao(m.dangDung)}` : " · đang mở"}` : " · đang dùng"}</Chu>
+                  <Chu kieu="dam7" co={12.5} mau={chuTt} dong={1} style={{ flexShrink: ai ? 0 : 1, minWidth: 0, maxWidth: ai ? "60%" : undefined }}>{/* khối riêng ⇒ dấu cách đầu bị nowrap nuốt: dùng NBSP */ app ? `${ai ? "\u00A0· " : ""}${app}${gioVao(m.dangDung) ? ` từ ${gioVao(m.dangDung)}` : " · đang mở"}` : "\u00A0· đang dùng"}</Chu>
                 </View>
               ) : <Chu kieu="dam7" co={12.5} mau={chuTt} dong={2}>{cauTrangThai(m)}</Chu>}
               {ai && s != null ? (
