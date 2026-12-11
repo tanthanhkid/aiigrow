@@ -5,6 +5,7 @@ import { batLoi, docJson, json, loi } from "./api.ts";
 import { docLog, nhanLog } from "./log-may.ts";
 import { baMeGoi, bearer, dangKy, dangNhap, datLaiMatKhau, guiOtp, hienDinhDanh, sha, TIEN_TO_FB, taoPhien, xoaPhien, type BaMe } from "./auth.ts";
 import { one, q, trongYeuCau, tx } from "./db.ts";
+import { datHoiNhiemVu } from "./hoi-nhiem-vu.ts";
 import { napTongHopNha } from "./gia-dinh-tong-hop.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { lichCua, sachCauHinh, thamSo, khoaGoc, khoaDen, moTamDen } from "./cau-hinh.ts";
@@ -88,6 +89,8 @@ async function chiTietCon(bm: BaMe, id: string) {
     id: c.id, ten: c.ten, namSinh: c.nam_sinh, avatar: c.avatar, nhom: c.nhom, coPin: !!c.pin_ma,
     pinDatLuc: c.pin_dat_luc ? new Date(c.pin_dat_luc).toISOString() : null,
     cheDo: cheDoCua((c as { che_do_chan?: unknown }).che_do_chan), cheDoChan: cheDoChanCua((c as { che_do_chan?: unknown }).che_do_chan), khoaNgay: khoaGoc(c.cau_hinh), khoaDen: khoaDen(c.cau_hinh), moTamDen: moTamDen(c.cau_hinh),
+    // #1136: «Hỏi con về nhiệm vụ khi mở máy» (mặc định tắt)
+    hoiNhiemVu: (c as { hoi_nhiem_vu?: unknown }).hoi_nhiem_vu === true,
     lich: lichCua(c.lich as never), thamSo: thamSo(f.cau_hinh, c.cau_hinh), ...(await tomTatVi(c.id)), so: await boSoCon(c.id),   // #903: bộ số duy nhất
     may: may.map((m) => ({ id: m.id, ten: m.name, nen: m.platform, dungChung: m.dung_chung, ...((bv) => ({ baoVe: bv.muc, baoVeThieu: bv.thieu, baoVeCau: bv.cau }))(gd.chiTietBaoVe(m, gd.moHetCuaMay(m, moHet))),
       lanCuoi: m.last_seen ? new Date(m.last_seen).toISOString() : null,
@@ -200,6 +203,8 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
       // 14/11: xoá hồ sơ Con (chỉ quyền Ba Mẹ — trongGiupDuoc không có) — lib/xoa-con.ts
       if (sau === "xoa" && post) return json(await xoaCon(fam, id, b, bm.id));
       // #262: chế độ theo Con (Mở hết / Theo danh sách — đường cũ che-do-chan vẫn nhận) · app được phép (lưới gợi ý + «Thêm app khác» theo tên)
+      // #1136: bật / tắt «Hỏi con về nhiệm vụ khi mở máy» {bat} — máy Con thấy ở lượt dong-bo / nhip kế (chờ thay đổi đánh thức)
+      if (sau === "hoi-nhiem-vu" && post) return json(await datHoiNhiemVu(fam, id, b.bat, bm.id));
       if ((sau === "che-do" || sau === "che-do-chan") && post) return json(await datCheDoChan(fam, id, b.cheDo ?? b.cheDoChan, bm.id));
       // #262 danh sách trắng của Con: xem · thêm {nhom, ma | ten | muc} · đổi nhóm {muc[], nhom} · bỏ {muc[]} (che-do-chan.ts)
       if (sau === "danh-sach" && get) return json(await danhSachCon(fam, id));

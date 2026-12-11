@@ -7,6 +7,7 @@ import { gioDiaPhuong } from "./gio.ts";
 import { TEN_NHOM_BM, tenCheDo } from "./chan-co-ban.ts";
 import { soVN } from "./so-sao.ts";
 import { laMaGoi, tenAppDep } from "./ten-app.ts";
+import { cauTraLoiNv } from "./hoi-nhiem-vu.ts";
 
 type DongNhatKy = { luc: string; ngay: string; con: string | null; tenCon: string | null; nguoi: string | null; tenNguoi: string | null;
   /** người lớn làm (kể cả khi sự kiện không ghi `nguoi`, vd gỡ máy tại máy) ⇒ app vẽ avatar Ba Mẹ, không phải avatar của Con */ baMe: boolean;
@@ -20,9 +21,11 @@ const LOAI_NHAT_KY = ["gui_yeu_cau", "dong_y_yeu_cau", "tu_choi_yeu_cau", "cho_v
   "huy_qua", "doi_che_do_chan", "cho_phep_app", "doi_luat_web", "dat_luat_app", "doi_gio_choi", "doi_lich", "khoa_ngay", "mo_lai", "dat_pin", "go_may", "doi_ten_may",
   "khoa_may", "mo_khoa_may", "xoa_con", "bo_qua_yeu_cau", "them_vao_danh_sach", "doi_nhom_danh_sach", "bo_khoi_danh_sach",
   // #961: đổi giờ chơi, cộng/trừ sao tay, sửa/xoá việc, thêm/xoá quà, thêm con
-  "dat_gioi_han_choi", "dieu_chinh_diem", "sua_nhiem_vu", "xoa_nhiem_vu", "tao_qua", "them_qua", "xoa_qua", "tao_con"];
+  "dat_gioi_han_choi", "dieu_chinh_diem", "sua_nhiem_vu", "xoa_nhiem_vu", "tao_qua", "them_qua", "xoa_qua", "tao_con",
+  // #1136: câu trả lời màn «còn nhiệm vụ nào chưa làm không?» lúc mở máy · Ba Mẹ bật / tắt màn này
+  "tra_loi_nhiem_vu", "doi_hoi_nhiem_vu"];
 /** Sự kiện do Con / Grow tự làm — mọi loại khác trong nhật ký là việc của người lớn. */
-const LOAI_CON_LAM = new Set(["gui_yeu_cau", "doi_sao_lay_gio", "nop_nhiem_vu", "tu_duyet_nhiem_vu", "doi_qua"]);
+const LOAI_CON_LAM = new Set(["gui_yeu_cau", "doi_sao_lay_gio", "nop_nhiem_vu", "tu_duyet_nhiem_vu", "doi_qua", "tra_loi_nhiem_vu"]);
 const s = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
 const n = (v: unknown) => (typeof v === "number" ? v : Number(v) || 0);
 /** #961: giới hạn giờ chơi (0 = không giới hạn) → chữ; «45 → 10 phút» khi biết số cũ. */
@@ -148,6 +151,9 @@ export function cauSuKien(loai: string, ct: Record<string, unknown>, ai: string 
     // 14/11: khoá riêng một máy (lib/khoa-may.ts) · xoá hồ sơ Con (lib/xoa-con.ts)
     case "khoa_may": return { tieu: `${nguoi} khoá ${may}`, nhan: null, kieu: "thuong" };
     case "mo_khoa_may": return { tieu: `${nguoi} mở khoá ${may}`, nhan: null, kieu: "thuong" };
+    // #1136: «Còn nhiệm vụ chưa làm: «Bài tập Toán…»» · Lúc mở máy — tên máy ở dòng phụ
+    case "tra_loi_nhiem_vu": { const c = cauTraLoiNv(ct); return { ...c, phu: [c.phu, o.tenMay || (ct.ten ? may : null)].filter(Boolean).join(" · ") || undefined }; }
+    case "doi_hoi_nhiem_vu": return { tieu: `${nguoi} ${ct.bat === true ? "bật" : "tắt"} «Hỏi con về nhiệm vụ khi mở máy»`, nhan: null, kieu: "thuong" };
     case "xoa_con": return { tieu: `${nguoi} xoá hồ sơ ${s(ct.ten) || "một bé"}`, nhan: null, kieu: "thuong" };
     default: return null;
   }

@@ -97,7 +97,8 @@ export type NhomTre = "nhi" | "teen";
 /** #262: chế độ app & web của Con (máy chủ cũ không có ⇒ undefined = Theo danh sách). */
 export type CheDo = "mo_het" | "theo_danh_sach";
 export type ToiTre = { con: { id: string; ten: string; nhom: NhomTre; avatar: string; daChao: boolean }; soDu: number; diemChoDuyet: number; cheDo?: CheDo;
-  loiKhen: { id: string; noi_dung: string; phan_hoi: string | null; created_at: string }[] };
+  loiKhen: { id: string; noi_dung: string; phan_hoi: string | null; created_at: string }[];
+  /** #1136: Ba Mẹ bật màn «Con nghĩ còn nhiệm vụ nào con chưa làm không?» khi mở máy (máy chủ cũ không có) */ hoiNhiemVu?: boolean };
 export type NhaTre = { soDu: number; diemChoDuyet: number; tongKiem: number; capDo: { cap: number; diemCapSau: number; conThieu: number }; chuoiNgay: number;
   mucTieu: { id: string; ten: string; diem: number; conThieu: number } | null; nhiemVuMo: number; canBoSung: { id: string; ten: string; luot: string | null }[];
   phutChoi: number; tranNgay: number; conPhut: number; khung: { dang: boolean; den: string | null; moLai: string | null; moMai: boolean };

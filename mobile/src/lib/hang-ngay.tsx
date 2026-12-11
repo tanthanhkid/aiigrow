@@ -39,7 +39,8 @@ export type ChoDuyetMoi = { nhiemVu: LuotChoMoi[]; yeuCau: YeuCauMoi[]; phieu?: 
 /** Bằng chứng (GET luot/:id/bang-chung). */
 export type BangChung = { id: string; mime: string; loai: "anh" | "ghi_am"; base64: string; chupLuc: string };
 export type ConCt = ConChiTiet & { cheDoChan?: "chi_app_duoc_phep" | "mo_het"; sao?: number; saoChoDuyet?: number;
-  /** S3 06/11: bé đã có PIN vào máy + lúc đặt; may[] thêm matMang (máy im lặng >10 phút hôm nay) */ coPin?: boolean; pinDatLuc?: string | null };
+  /** S3 06/11: bé đã có PIN vào máy + lúc đặt; may[] thêm matMang (máy im lặng >10 phút hôm nay) */ coPin?: boolean; pinDatLuc?: string | null;
+  /** #1136: Ba Mẹ bật màn «Con nghĩ còn nhiệm vụ nào con chưa làm không?» khi mở máy (máy chủ cũ không có) */ hoiNhiemVu?: boolean };
 
 // ---------------------------------------------------------------- quyền (L6): Ba Mẹ làm được hết · Người trông giúp xem / duyệt / khoá máy
 

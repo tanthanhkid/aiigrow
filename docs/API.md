@@ -1002,3 +1002,16 @@ coi là không trúng). Đường cũ `che-do-chan`, `luat {loai: chan}`, `web/t
 Không client nào (app Ba Mẹ, agent, admin) còn gọi: `POST con/:id/dong-bang-chuoi` (app bỏ nút từ thiết kế 05/11; ngày đã đóng băng vẫn được đọc),
 `POST may/:id/go-tu-xa` (dùng `POST may/:id/go`), `GET may-mat-mang` (đã nằm trong `can-de-y`), `GET may/:id/nguoi-dung` (Ba Mẹ). Nhánh `qua/mau`
 cũ trong api-m.ts không bao giờ chạy tới (api-s3.ts trả lời trước) nên cũng xoá. `qua/mau` của S3 vẫn giữ.
+
+## #1136 — «Con nghĩ còn nhiệm vụ nào con chưa làm không?» khi mở máy (`server/lib/hoi-nhiem-vu.ts`, test `hoi-nhiem-vu-1136.test.ts`)
+Chỉ là nhắc nhở: không đổi luật khoá. Ba Mẹ bật theo từng bé (mặc định TẮT); máy Con hỏi mỗi lần mở máy, trên mọi máy Con.
+
+| Đường | Ghi chú |
+|---|---|
+| `POST /api/m/con/:id/hoi-nhiem-vu {bat: boolean}` | → `{hoiNhiemVu}`; đổi thật ⇒ sự kiện `doi_hoi_nhiem_vu {bat}`; đánh thức máy (long-poll). `bat` không phải boolean ⇒ 400 `sai_du_lieu` · Người trông giúp ⇒ 403 |
+| `GET /api/m/con/:id` | thêm `hoiNhiemVu: boolean` |
+| `POST /api/device/dong-bo` · `POST /api/device/nhip` | thêm **`hoiNhiemVu: boolean`** = công tắc của bé đang dùng máy (không bé / Ba Mẹ đang dùng ⇒ `false`). Máy chủ cũ không có trường ⇒ coi như `false` |
+| `GET /api/kid/toi` | thêm `hoiNhiemVu: boolean` |
+| `POST /api/device/hoi-nhiem-vu` · `POST /api/kid/hoi-nhiem-vu` | `{luaChon: "co_viec"\|"chac_khong"\|"lam_tren_may"\|"de_sau", noiDung?, luc?: ISO, ma?: string, con?: id}` → `{ok, id}`. `co_viec` cần ≥ 5 chữ (đếm theo khoảng trắng) ⇒ không đủ 400 `noi_dung_ngan`. `ma` (một lần) gửi lại ⇒ cùng `id`, không ghi đôi. `luc` = giờ con trả lời (gửi bù khi mất mạng; tương lai / quá 7 ngày ⇒ giờ máy chủ). Device: không bé đang dùng ⇒ dùng `con` nếu bé nối với máy, không thì 409 `chua_chon_con`. Ghi sự kiện `tra_loi_nhiem_vu {lua_chon, noi_dung, ten (tên máy), ma}` ⇒ Nhật ký của bé (nhãn «Lúc mở máy») |
+
+Lựa chọn: `co_viec` = con ghi nhiệm vụ còn lại (≥ 5 chữ) · `chac_khong` = «Có, con chắc» · `lam_tren_may` = «Có, con làm trên máy» · `de_sau` = «Thôi, để con hoàn thành trước đã» (chỉ đóng màn nhắc).

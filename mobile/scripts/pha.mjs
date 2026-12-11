@@ -256,7 +256,7 @@ const nvMoi = (id, ten, nhom, diem, bang_chung, o = {}) => ({ id, ten, mo_ta: ""
 for (const [id, ten] of [["c1", KEN], ["c2", BILL]]) {
   const g = coBan["GET gia-dinh"].con.find((x) => x.id === id);
   Object.assign(g, { sao: g.soDu, saoChoDuyet: g.diemChoDuyet, conPhut: 18, tranNgay: 60, phutChoi: 42 });
-  coBan[`GET con/${id}`] = { ...coBan[`GET con/${id}`], cheDoChan: "chi_app_duoc_phep", coPin: false, sao: 145, saoChoDuyet: 30 };
+  coBan[`GET con/${id}`] = { ...coBan[`GET con/${id}`], cheDoChan: "chi_app_duoc_phep", coPin: false, sao: 145, saoChoDuyet: 30, hoiNhiemVu: false };   // #1136
   coBan[`GET con/${id}/quy`] = { quy: quyGia(), sao: 145, ngoaiLe: [] };
   coBan[`GET con/${id}/gio-choi`] = gioChoi();
   coBan[`POST con/${id}/gio-choi`] = (b) => ({ ...gioChoi(), ...(b ?? {}) });
@@ -939,6 +939,8 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-ho-so-sua", "/ho-so/sua?id=c1", "Lưu"),
     M("bm-ho-so-pin (z2fyhohj)", "/ho-so/c1/pin", "Lưu PIN mới", { kb: { "GET con/c1/pin": { coPin: true, pin: "2581", pinDatLuc: luc(60 * 24 * 11), ten: "Bảo Anh" } } }),
     M("bm-ho-so-con (liên kết AiiRob)", "/ho-so/c1", "Liên kết AiiRob"),
+    // #1136: công tắc «Hỏi con về nhiệm vụ khi mở máy» trong «Cài đặt của X» (mặc định tắt)
+    M("bm-ho-so-con (hỏi nhiệm vụ khi mở máy · #1136)", "/ho-so/c1", "Hỏi con về nhiệm vụ khi mở máy"),
     M("bm-man-hinh", "/man-hinh/c1", "Theo app"),
     M("bm-man-hinh (cả tuần)", "/man-hinh/c1", "Tổng thời gian mở app và trang web cả tuần", { truoc: async () => { await di("/man-hinh/c1"); await doi("Cả tuần"); await bam("Cả tuần"); } }),
     M("bm-man-hinh (trống)", "/man-hinh/c1", "Hôm nay con chưa dùng app nào", { kb: { "GET con/c1/man-hinh": { ten: KEN, lui: 0, dau: "2026-10-19", cuoi: "2026-10-25", homNay: "2026-10-23", tongGiay: 0, tbNgayGiay: 0, tuanTruocGiay: 0, tatCa: 0, theoNgay: [], theoMuc: [], ds: [] } } }),

@@ -9,6 +9,8 @@ import { useTai } from "./ui";
 import { ganConTre, guiHangCho, kid, may, type NhomTre, type NvTre, type ToiTre } from "./api-tre";
 import { GOC } from "./api";
 import { guiBaoBaMe, ngheThongBaoManChan, nhipKhien } from "./khien-app";
+import { docBat, guiBuTraLoi, guiTraLoi, maMotLan, ManHoiNhiemVu, nhoBat, type LuaChonNv, type TraLoiNv } from "./hoi-nhiem-vu";
+import { laMoMayLai } from "./hoi-nhiem-vu-chu";
 
 // ---------------------------------------------------------------- phiên Con (hồ sơ đang dùng)
 
@@ -29,8 +31,38 @@ export function TreProvider({ children }: { children: ReactNode }) {
       const r = await kid.goi<ToiTre>("toi");
       setToi(r.con);
       setSoTin(r.loiKhen.filter((x) => !x.phan_hoi).length);
+      if (r.hoiNhiemVu !== undefined) void nhoBat(r.hoiNhiemVu);   // #1136
     } catch { /* mất mạng: giữ hồ sơ cũ */ }
   }, []);
+  // #1136 «Con nghĩ còn nhiệm vụ nào con chưa làm không?» — CHỈ iPhone / iPad (Windows, Mac, Android hỏi trong agent của máy; web /tre là khung
+  // Kid của agent máy tính ⇒ không hỏi lần hai). Mở máy = mở app có phiên bé · bé đăng nhập · app về tiền cảnh sau ≥ 30 phút ở nền.
+  const [hoiMo, setHoiMo] = useState(false);
+  const conHoi = useRef<string | null>(null);
+  const hoiKhiMoMay = useCallback(async () => {
+    if (Platform.OS !== "ios" || !kid.co()) return;
+    let bat: boolean;
+    try { const r = await kid.goi<ToiTre>("toi"); conHoi.current = r.con.id; bat = r.hoiNhiemVu === true; void nhoBat(bat); }
+    catch { bat = await docBat(); }   // mất mạng ⇒ công tắc lần cuối máy chủ trả
+    if (bat) setHoiMo(true);
+  }, []);
+  const guiNv = useCallback((b: TraLoiNv) => (may.co() ? may.goi("hoi-nhiem-vu", b) : kid.goi("hoi-nhiem-vu", b)), []);
+  const traLoiNv = useCallback((luaChon: LuaChonNv, noiDung: string) => {
+    setHoiMo(false);   // nhắc nhở: đóng màn ngay, gửi nền (mất mạng ⇒ hàng chờ)
+    void guiTraLoi({ luaChon, noiDung, luc: new Date().toISOString(), ma: maMotLan(), ...(conHoi.current ? { con: conHoi.current } : {}) }, guiNv);
+  }, [guiNv]);
+  useEffect(() => {
+    if (Platform.OS !== "ios") return;
+    let xuongNen: number | null = null;
+    const sub = AppState.addEventListener("change", (st) => {
+      if (st === "background") xuongNen = Date.now();
+      else if (st === "active") {
+        if (kid.co()) void guiBuTraLoi(guiNv);
+        if (laMoMayLai(xuongNen, Date.now())) void hoiKhiMoMay();
+        xuongNen = null;
+      }
+    });
+    return () => sub.remove();
+  }, [hoiKhiMoMay, guiNv]);
   // App native: agent Android / iOS mở thẳng `aiigrow://tre?phien=<phiên Con>` (phiên lấy bằng POST /api/device/phien-web của máy Con)
   // ⇒ nhận phiên từ tham số đường dẫn (link tới lúc đang nạp hay khi app đã mở đều nhận); link mới với phiên khác (đổi Con) thì đổi theo.
   // KIỂM phiên với máy chủ trước khi thay: link rác / phiên hết hạn không đá phiên đang dùng. Web đọc ?phien ở dưới (khung Kid của agent Windows).
@@ -80,6 +112,7 @@ export function TreProvider({ children }: { children: ReactNode }) {
       setCo(!!t);
       if (t) await nap();
       setSan(true);
+      if (t) void hoiKhiMoMay();   // #1136: mở app (khởi động máy / mở lại app) ⇒ hỏi nhiệm vụ nếu Ba Mẹ bật
     })();
     kid.onHetPhien(() => { setCo(false); setToi(null); router.replace("/tre/chon-ten"); });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nạp một lần lúc dựng; link tới sau do effect phía trên nhận
@@ -93,7 +126,8 @@ export function TreProvider({ children }: { children: ReactNode }) {
     ganConTre(r.con.id).then(() => guiHangCho()).catch(() => {});
     setToi(r.con);
     router.replace(r.con.daChao ? "/tre/nha" : "/tre/chao");
-  }, []);
+    void hoiKhiMoMay();   // #1136: bé đăng nhập (chọn tên + PIN / đổi bé) = mở máy
+  }, [hoiKhiMoMay]);
   // mở app lúc mất mạng ⇒ chưa biết tên Con: thử lại mỗi 5 giây
   useEffect(() => {
     if (!co || toi) return;
@@ -142,7 +176,10 @@ export function TreProvider({ children }: { children: ReactNode }) {
     veManChonTen: () => { setCo(false); setToi(null); router.replace(o?.den ?? "/tre/chon-ten"); },
   }), []);
   return (
-    <Ctx.Provider value={{ san, co, daChao: toi?.daChao ?? true, ten: toi?.ten ?? "", nhom: toi?.nhom ?? "nhi", id: toi?.id ?? "", iAvt, soTin, nap, vao, ra }}>{children}</Ctx.Provider>
+    <Ctx.Provider value={{ san, co, daChao: toi?.daChao ?? true, ten: toi?.ten ?? "", nhom: toi?.nhom ?? "nhi", id: toi?.id ?? "", iAvt, soTin, nap, vao, ra }}>
+      {children}
+      {Platform.OS === "ios" ? <ManHoiNhiemVu mo={hoiMo && co} traLoi={traLoiNv} /> : null}
+    </Ctx.Provider>
   );
 }
 export const useTre = () => useContext(Ctx);
