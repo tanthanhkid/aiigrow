@@ -58,6 +58,13 @@
             android:taskAffinity="vn.aiilab.aiigrow.con.tre" android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@style/Theme.AiiGrow" />
 
+        <!-- #1136 «Con nghĩ còn nhiệm vụ nào con chưa làm không?» khi mở máy (HoiNhiemVuMay.kt): task riêng phủ lên trên, không lock task -->
+        <activity android:name=".ManHoiNhiemVu" android:exported="false" android:launchMode="singleTask"
+            android:excludeFromRecents="true" android:taskAffinity="vn.aiilab.aiigrow.con.hoi"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:theme="@style/Theme.AiiGrow" />
+
         <!-- Ảnh chụp nộp bài từ WebView: camera ghi vào cache/anh của AiiGrow -->
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.tep"
             android:exported="false" android:grantUriPermissions="true">

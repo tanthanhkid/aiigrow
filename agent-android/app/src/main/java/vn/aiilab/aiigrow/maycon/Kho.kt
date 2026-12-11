@@ -120,6 +120,13 @@ class Kho(ctx: Context) {
     var mocBe: String? get() = p.getString("mocBe", null); set(v) = p.edit().putString("mocBe", v).apply()
     var lanDoiNguoi: Long get() = p.getLong("lanDoiNguoi", 0); set(v) = p.edit().putLong("lanDoiNguoi", v).apply()
 
+    /** #1136 hỏi nhiệm vụ khi mở máy (HoiNhiemVuMay.kt): lượt hỏi đang chờ (logic/HoiNhiemVu.kt › HoiCho), lúc màn tắt / khoá (0 = đang bật),
+     *  công tắc nhớ theo bé {conId: bool}, hàng đợi câu trả lời chờ gửi (JSON mảng). */
+    var hoiCho: String? get() = p.getString("hoiCho", null); set(v) { p.edit().putString("hoiCho", v).commit() }
+    var hoiTatTu: Long get() = p.getLong("hoiTatTu", 0); set(v) = p.edit().putLong("hoiTatTu", v).apply()
+    var hoiTheoBe: String? get() = p.getString("hoiTheoBe", null); set(v) = p.edit().putString("hoiTheoBe", v).apply()
+    var hoiGuiCho: String? get() = p.getString("hoiGuiCho", null); set(v) { p.edit().putString("hoiGuiCho", v).commit() }
+
     /** Ảnh chụp trạng thái cho giao diện (màn chính, màn khoá, trợ năng) — dịch vụ ghi mỗi nhịp. */
     var hienThi: String? get() = p.getString("hienThi", null); set(v) = p.edit().putString("hienThi", v).apply()
 

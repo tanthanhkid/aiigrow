@@ -52,6 +52,10 @@ class KhoiDong : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         val k = Kho(c)
         if (k.daGhep || k.tokenGoiCai != null || k.lenhGo != null || QuanTri.laDeviceOwner(c)) DichVuNhip.batDau(c)
+        if (i.action == android.content.Intent.ACTION_BOOT_COMPLETED) {   // #1136: khởi động máy = «mở máy» ⇒ hỏi nhiệm vụ (khi Ba Mẹ bật)
+            k.hoiTatTu = 0
+            HoiNhiemVuMay.coSuKien(c, vn.aiilab.aiigrow.maycon.logic.SuKienHoi.KHOI_DONG)
+        }
         if (k.goMayCho != null) ViecBaoGo.hen(c, thay = false)   // #1093: gỡ bằng mã lúc mất mạng chưa báo máy chủ (WorkManager vốn sống qua khởi động lại)
     }
 

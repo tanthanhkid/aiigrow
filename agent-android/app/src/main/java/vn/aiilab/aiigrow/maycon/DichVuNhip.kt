@@ -102,6 +102,15 @@ class DichVuNhip : Service() {
                 Intent.ACTION_SCREEN_OFF -> TuDangXuatMay.manTat(now)
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> h.post { TuDangXuatMay.manBat(this@DichVuNhip, now) }
             }
+            // #1136: màn tắt / khoá ≥ 30 phút rồi bé vào lại (mở khoá; máy không có màn khoá thì lúc bật màn) ⇒ lượt hỏi nhiệm vụ
+            try {
+                when (i.action) {
+                    Intent.ACTION_SCREEN_OFF -> HoiNhiemVuMay.manTat(c, now)
+                    Intent.ACTION_USER_PRESENT -> HoiNhiemVuMay.manMo(c, now)
+                    Intent.ACTION_SCREEN_ON -> if (!(c.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked) HoiNhiemVuMay.manMo(c, now)
+                }
+                if (i.action != Intent.ACTION_SCREEN_OFF) h.post { vong(false) }   // xét lượt hỏi ngay, không chờ vòng 5 giây
+            } catch (e: Exception) { NhatKy.canh(TAG, "hỏi nhiệm vụ (màn hình) lỗi", e) }
         }
     }
 
@@ -236,6 +245,11 @@ class DichVuNhip : Service() {
         if (ph0 == null) { capNhatThongBao(null); return }
         if (k.cheDoThu) ph0.maOfflineBiMat?.let { if (it != k.maOfflineBiMat) k.maOfflineBiMat = it }   // thử mã offline không cần máy chủ
         val anhCong = PinMay.anh(k, nowMay)
+        // #1136: lượt hỏi «Con còn nhiệm vụ nào chưa làm không?» (chỉ nhắc nhở — không đổi khoá / mở)
+        try {
+            if (k.cheDoThu) k.tepThu.takeIf { it.exists() }?.let { HoiNhiemVuMay.theoTepThu(k, it.readText()) }
+            HoiNhiemVuMay.xet(this, k, anhCong, nowMay)
+        } catch (e: Exception) { NhatKy.canh(TAG, "xét hỏi nhiệm vụ lỗi", e) }
         // #1008: máy dùng chung — không thao tác N phút / tắt màn hình ≥ 60 giây ⇒ tự đăng xuất bé (đổi cổng ở vòng sau, roiMay gọi apNgay)
         try { TuDangXuatMay.xet(this, k, nowMay) } catch (e: Exception) { NhatKy.canh(TAG, "tự đăng xuất lỗi", e) }
         // #337: máy chung đổi bé lúc mất mạng ⇒ nhịp cuối là của bé trước: dùng gói luật của ĐÚNG bé đang dùng; chưa có gói ⇒ khoá tới khi có mạng
@@ -467,6 +481,7 @@ class DichVuNhip : Service() {
         if (!trenLuongNhip { ghiNhip(k, r, csCu); MoMaOffline.ketThucKhiCoMang(this) }) return false
         // nhiệm vụ / lời nhắn mới ⇒ thông báo (tạm thay FCM); lời xin thêm giờ đang chờ ⇒ Ba Mẹ trả lời thì báo — luồng riêng, không chặn vòng thực thi
         HocVien.chayNen(this)
+        HoiNhiemVuMay.gui(this)   // #1136: câu trả lời lưu lúc mất mạng ⇒ gửi bù
         if (System.currentTimeMillis() - lanGuiHangDoi > 120_000) { lanGuiHangDoi = System.currentTimeMillis(); NhatKy.gui(this, MayChu(k.mayChu, k.token)) }
         // DNS gia đình (server/lib/dns-gia-dinh.ts › hoSoDns): Device Owner tự đặt DNS riêng tư; gia đình chưa bật DNS ⇒ máy chủ trả lỗi, bỏ qua
         if (QuanTri.laDeviceOwner(this) && k.privateDnsDaDat == null) try {
@@ -480,6 +495,7 @@ class DichVuNhip : Service() {
     private fun ghiNhip(k: Kho, r: JSONObject, csCu: vn.aiilab.aiigrow.maycon.logic.ChinhSach?) {
         k.phanHoi = r.toString()
         k.lanNhipThanhCong = System.currentTimeMillis()
+        try { HoiNhiemVuMay.sauNhip(k, r) } catch (_: Exception) {}   // #1136 công tắc hỏi nhiệm vụ của bé trong phản hồi
         try {   // mốc phút giải trí đo tại chỗ lúc máy chủ chốt quỹ (đếm lùi khi mất mạng)
             val csMoi = docPhanHoiNhip(r.toString()).chinhSach
             // 15/11: máy chủ có sổ sao ⇒ báo phút theo bé để trừ sao (+ gửi lời xin vay lưu lúc mất mạng)
