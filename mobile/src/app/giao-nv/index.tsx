@@ -1,5 +1,5 @@
-// «Giao việc» (bàn 17/11 them-1jii7k19@v10 — cùng khung «Một ngày của <Con>» bm1-ob-mau, emoji từng việc lấy từ GET nhiem-vu/kho): Grow nói «Một ngày của <Con> · Chạm ＋ để thêm vào ngày của con», thanh mục
-// Học · Vận động · Giúp Ba Mẹ (100 việc, 10 chủ đề) · Khác (#1151: việc Ba Mẹ tự thêm không chọn mục / chọn «Khác», bàn bản 10/12 — chọn = chép việc sang Con này), mỗi việc: icon lõm · tên (nhãn «12+» việc nặng) · sao · ＋ (chạm = chọn, tick ngọc); «Chọn tất cả»
+// «Giao việc» (bàn 17/11 them-1jii7k19@v10 — cùng khung «Một ngày của <Con>» bm1-ob-mau): Grow nói «Một ngày của <Con> · Chạm ＋ để thêm vào ngày của con», thanh mục
+// #1221: MỘT kho việc với Lần đầu (server/lib/kho-viec.ts, #1165) — Học 20 · Vận động 18 · Giúp Ba Mẹ 20 theo chủ đề + «Xem thêm 100 việc» (10 chủ đề) · Khác 15 + (#1151: việc Ba Mẹ tự thêm không chọn mục / chọn «Khác», bàn bản 10/12 — chọn = chép việc sang Con này), mỗi việc: icon lõm · tên (nhãn «12+» việc nặng) · sao · ＋ (chạm = chọn, tick ngọc); «Chọn tất cả»
 // từng nhóm; việc con đã có hiện viên xám «✓ Đã có» (#1061), không chọn lại được. Đáy: «Thêm vào ngày của <Con>» = POST nhiem-vu/danh-muc {con, viec} · «+ Ba Mẹ tự thêm việc» → bảng trượt them-6pjz1stu (lib/tu-them-viec).
 // Nhà > 1 con và chưa chỉ định con ⇒ dải các con để chọn (N9). Danh mục ở server/lib/danh-muc-viec.ts (docs/API.md «Danh mục việc»).
 import { useMemo, useState } from "react";
@@ -11,11 +11,11 @@ import { DaiCon, OLomIcon } from "@/lib/ui-viec";
 import { HangViec, hinhNv, type NhiemVuMoi } from "@/lib/hang-ngay";
 import { viecCuaCon, xemViecCuaCon } from "@/lib/nv-tab";
 import { LienKet } from "@/lib/lan-dau";
-import { BongGrow, DauNhom, DongChon, TabMuc, TheDs, type MauMuc } from "@/lib/lan-dau-ds";
+import { BongGrow, DauNhom, DongChon, TabMuc, TheDs, XemThem, type MauMuc } from "@/lib/lan-dau-ds";
 
-type ViecDm = { ma: string; ten: string; sao: number; tu12: boolean; bangChung: string; hinh: string; daCo: boolean };
+type ViecDm = { ma: string; ten: string; /** emoji kho (#1221; máy chủ cũ không có ⇒ tra GET nhiem-vu/kho theo tên) */ e?: string; sao: number; tu12: boolean; bangChung: string; hinh: string; daCo: boolean };
 type ChuDe = { ma: string; ten: string; viec: ViecDm[] };
-type MucDm = { ma: "hoc" | "van_dong" | "giup_ba_me" | "khac"; ten: string; soViec: number; chuDe: ChuDe[] };
+type MucDm = { ma: "hoc" | "van_dong" | "giup_ba_me" | "khac"; ten: string; soViec: number; chuDe: ChuDe[]; /** Giúp Ba Mẹ: kho 100 việc «Xem thêm» (#1221) */ xemThem?: { soViec: number; chuDe: ChuDe[] } };
 type Kho = { chuDe: { ten: string; e: string }[]; ds: { ten: string; e: string }[] };
 
 /** Emoji + màu mỗi mục (thiết kế: 📚 Học ngọc · 🏃 Vận động lam · 🏠 Giúp Ba Mẹ cam — như bm1-ob-mau; #1151 🧩 Khác ngọc). */
@@ -62,6 +62,7 @@ function GiaoCho({ c, dsCon, tatCaCon, doiCon, veLai }: { c: GiaDinh["con"][numb
       soViec: nv ? viecCuaCon(nv.ds, c.id).length : null };
   });
   const [muc, setMuc] = useState<MucDm["ma"]>("hoc");
+  const [moThem, setMoThem] = useState(false);   // «Xem thêm 100 việc» (Giúp Ba Mẹ)
   const [chon, setChon0] = useState<string[]>(() => chonGiu.get(c.id) ?? []);
   const setChon = (f: string[] | ((x: string[]) => string[])) => setChon0((x) => { const n = typeof f === "function" ? f(x) : f; chonGiu.set(c.id, n); return n; });
   const { lam, loi: loiLam, dangChay } = useLam();
@@ -70,9 +71,10 @@ function GiaoCho({ c, dsCon, tatCaCon, doiCon, veLai }: { c: GiaDinh["con"][numb
   if (!dm.d || !m) return <Man lui={{ chu: "" }} tieu={tieu}><ChoTai loi={dm.loi} matMang={dm.matMang} tai={dm.tai} /></Man>;
   const { eViec, eChuDe, soViec } = dm.d;
   // #1061: việc đã thành «Đã có» (máy khác vừa thêm) không còn tick ⇒ cũng không đếm / không gửi, dù còn trong lựa chọn giữ (chonGiu)
-  const daCo = new Set(dm.d.muc.flatMap((x) => x.chuDe.flatMap((cd) => cd.viec.filter((v) => v.daCo).map((v) => v.ma))));
+  const moiNhom = dm.d.muc.flatMap((x) => [...x.chuDe, ...(x.xemThem?.chuDe ?? [])]);
+  const daCo = new Set(moiNhom.flatMap((cd) => cd.viec.filter((v) => v.daCo).map((v) => v.ma)));
   // #1151: mã mục Khác (nv:<id>) đổi khi việc gốc bị tắt ⇒ chỉ đếm / gửi mã còn trên màn
-  const conTren = new Set(dm.d.muc.flatMap((x) => x.chuDe.flatMap((cd) => cd.viec.map((v) => v.ma))));
+  const conTren = new Set(moiNhom.flatMap((cd) => cd.viec.map((v) => v.ma)));
   const chonThat = chon.filter((x) => conTren.has(x) && !daCo.has(x));
 
   const doi = (ma: string) => setChon((x) => (x.includes(ma) ? x.filter((y) => y !== ma) : [...x, ma]));
@@ -95,10 +97,16 @@ function GiaoCho({ c, dsCon, tatCaCon, doiCon, veLai }: { c: GiaDinh["con"][numb
       {cd.viec.map((v, i) => (
         // việc con đã có (#1061): viên xám «✓ Đã có» + dòng phụ, không bấm chọn được — việc vừa chọn giữ tick đen
         // mục Khác: việc Ba Mẹ tự thêm ⇒ icon theo tasks.hinh (như danh sách việc), không có trong kho emoji
-        <DongChon key={v.ma} dau={!i} e={eViec.get(v.ten) ?? t.e} ic={m.ma === "khac" ? hinhNv({ hinh: v.hinh })[0] : undefined} mau={t.mau} ten={v.ten} sao={v.sao} lon={v.tu12} phu={v.daCo ? `${c.ten} đang làm việc này` : undefined}
+        <DongChon key={v.ma} dau={!i} e={v.e ?? eViec.get(v.ten) ?? t.e} ic={v.ma.startsWith("nv:") ? hinhNv({ hinh: v.hinh })[0] : undefined} mau={t.mau} ten={v.ten} sao={v.sao} lon={v.tu12} phu={v.daCo ? `${c.ten} đang làm việc này` : undefined}
           daCo={v.daCo} chon={!v.daCo && chon.includes(v.ma)} bam={() => { if (!v.daCo) doi(v.ma); }} />
       ))}
     </TheDs>
+  );
+  const nhomCd = (cd: ChuDe) => (
+    <View key={cd.ma} style={{ gap: 6 }}>
+      <DauNhom con chu={`${eChuDe.get(cd.ten) ?? t.e} ${cd.ten}`} mau={t.mau} {...nhomChon(cd)} />
+      {ds(cd)}
+    </View>
   );
   return (
     <Man lui={{ chu: "" }} tieu={tieu} tai={dm.tai}
@@ -135,12 +143,13 @@ function GiaoCho({ c, dsCon, tatCaCon, doiCon, veLai }: { c: GiaDinh["con"][numb
       ) : (
         <>
           <DauNhom chu={`${t.e} ${m.ten}`} dem={`${m.soViec} · ${m.chuDe.length} chủ đề`} mau={t.mau} />
-          {m.chuDe.map((cd) => (
-            <View key={cd.ma} style={{ gap: 6 }}>
-              <DauNhom con chu={`${eChuDe.get(cd.ten) ?? t.e} ${cd.ten}`} mau={t.mau} {...nhomChon(cd)} />
-              {ds(cd)}
-            </View>
-          ))}
+          {m.chuDe.map(nhomCd)}
+          {/* #1221: như Lần đầu — kho 100 việc / 10 chủ đề sau dòng «Xem thêm» */}
+          {m.xemThem ? <>
+            <XemThem so={m.xemThem.soViec} soChuDe={m.xemThem.chuDe.length} daChon={m.xemThem.chuDe.flatMap((cd) => cd.viec).filter((v) => chonThat.includes(v.ma)).length}
+              mo={moThem} doi={() => setMoThem((x) => !x)} />
+            {moThem ? m.xemThem.chuDe.map(nhomCd) : null}
+          </> : null}
         </>
       )}
     </Man>

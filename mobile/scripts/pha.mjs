@@ -384,7 +384,10 @@ coBan["GET nhiem-vu/danh-muc"] = { muc: [
     viecDm("hoc_5", "Học 1 bài với AiiRob", 20, "tu_dong", "rob"), viecDm("hoc_2", "Làm xong bài tập về nhà trước giờ chơi", 10, "anh", "sach", true)] }] },
   { ma: "van_dong", ten: "Vận động", soViec: 2, chuDe: [{ ma: "the_duc", ten: "Thể dục", viec: [viecDm("vd_1", "Nhảy dây 100 cái", 10, "xong", "chay"), viecDm("vd_2", "Tập thể dục 30 phút", 10, "anh", "chay")] }] },
   { ma: "giup_ba_me", ten: "Giúp Ba Mẹ", soViec: 3, chuDe: [{ ma: "bep", ten: "Bếp núc", viec: [viecDm("giup_1_3", "Nấu cơm bằng nồi cơm điện (đong gạo, vo gạo, bấm nút)", 15, "anh", "bat"),
-    viecDm("giup_1_4", "Rửa bát", 10, "anh", "bat")] }, { ma: "nha", ten: "Nhà cửa", viec: [viecDm("giup_2_1", "Dọn phòng", 10, "anh", "choi")] }] },
+    viecDm("giup_1_4", "Rửa bát", 10, "anh", "bat")] }, { ma: "nha", ten: "Nhà cửa", viec: [viecDm("giup_2_1", "Dọn phòng", 10, "anh", "choi")] }],
+    // #1221: kho «Xem thêm» (như Lần đầu) — Giao việc mở bằng dòng «Xem thêm N việc»
+    xemThem: { soViec: 2, chuDe: [{ ma: "giup_ba_me_them:Lặt vặt", ten: "Lặt vặt", viec: [viecDm("giup_10_3", "Xếp ngay ngắn kệ giày dép, đánh xi hoặc lau bụi giày dép", 10, "anh", "lau_ban"),
+      viecDm("giup_10_6", "Kiểm tra và tắt toàn bộ quạt, bóng đèn khi ra khỏi phòng", 5, "xong", "lau_ban")] }] } },
   // #1151: mục thứ tư «Khác» (?khac=1) = việc Ba Mẹ tự thêm ngoài 3 mục, mã nv:<id việc>
   { ma: "khac", ten: "Khác", soViec: 2, chuDe: [{ ma: "khac", ten: "Khác", viec: [viecDm("nv:t-k1", "Tưới cây ngoài ban công", 12, "anh", "cay"),
     viecDm("nv:t-k2", "Tập đàn 15 phút", 15, "ghi_am", "sach", true)] }] }] };
@@ -2024,6 +2027,21 @@ await kichBan("#1151 Giao việc chia 4 mục Học / Vận động / Giúp Ba M
   xet(await doi("Chưa có việc nào ở mục Khác"), "mục Khác trống: nói mục này chứa gì");
 });
 
+await kichBan("#1221 Giao việc dùng kho việc như Lần đầu: Giúp Ba Mẹ có dòng «Xem thêm N việc», mở ra chọn được việc kho, gửi đúng mã", async () => {
+  await di("/giao-nv?con=c2");
+  await doi("🏠 Giúp Ba Mẹ");
+  await bam("🏠 Giúp Ba Mẹ");
+  xet(await doi("Xem thêm 2 việc") && await doi("1 chủ đề"), "Giúp Ba Mẹ: dòng «Xem thêm 2 việc · 1 chủ đề»");
+  xet(!(await chu()).includes("Xếp ngay ngắn kệ giày dép"), "kho Xem thêm thu gọn sẵn");
+  await bamChon('[aria-label^="Xem thêm 2 việc"]');
+  xet(await doi("Xếp ngay ngắn kệ giày dép, đánh xi hoặc lau bụi giày dép"), "bấm «Xem thêm» ⇒ hiện việc kho theo chủ đề");
+  await bamChon(nhanNut("Kiểm tra và tắt toàn bộ quạt, bóng đèn khi ra khỏi phòng, 5 sao"));
+  xet(await doi("Đã chọn 1"), "chọn việc trong kho Xem thêm ⇒ dòng nói «Đã chọn 1»");
+  nhatKy.length = 0;
+  await bam(`Thêm 1 việc vào ngày của ${BILL}`);
+  xet(await choGoi((x) => x.d === "nhiem-vu/danh-muc" && x.m === "POST" && x.body?.viec?.[0] === "giup_10_6" && x.body.viec.length === 1), "gửi đúng mã kho giup_10_6");
+});
+
 await kichBan("Giao việc từ danh mục (thiết kế 14/11): đúng Con đang chọn ⇒ chọn việc ⇒ «Thêm N việc vào ngày của <Con>»; Ba Mẹ tự thêm: tên ngắn bị chặn", async () => {
   await di("/giao-nv?con=c2");
   xet(await doi("Đọc sách 20 phút"), "mở danh mục việc (mục Học)");
@@ -2775,7 +2793,8 @@ await kichBan("#1056 Ô nhập số: số sao quà «-5» báo lỗi (không th�
   await doi("Quà Ba Mẹ đã điền");
   await go("Quà con muốn", "Quà thử số âm");
   await sleep(200);
-  await bam("Tự chọn…");
+  xet(!(await chu()).includes("Tự chọn…"), "#1132: quà nhà không còn chip «Tự chọn…» — giá dùng «＋» như Thiết lập con");
+  await bamChon('[aria-label="Tự nhập số sao"]');
   await sleep(300);
   await go("Số sao", "-5");
   xet(await doi("Số sao phải lớn hơn 0"), "«-5» ⇒ báo lỗi ngay dưới ô");
@@ -3440,7 +3459,8 @@ await kichBan("#1163 Tab Quà Ba Mẹ: quà nhà không số lượng («con đ�
   await di("/vi/qua-sua?con=c1");
   xet(await doi("Tự đặt quà nhà") && await doi("Con đổi bao nhiêu lần cũng được.") && !(await chu()).includes("Có hạn số quà"), "Tự đặt quà nhà: không số lượng, dòng «Con đổi bao nhiêu lần cũng được.»");
   xet(await doi("Đồ chơi nhỏ"), "Tự đặt quà nhà: chip gợi ý từ GET qua/goi-y dưới ô tên");
-  await bam("Tự chọn…");
+  xet(!(await chu()).includes("Tự chọn…") && await coChon('[aria-label="Tự nhập số sao"]'), "#1132: Giá = chip + nút «＋» (form chung Thiết lập con), không còn chip «Tự chọn…»");
+  await bamChon('[aria-label="Tự nhập số sao"]');
   await sleep(300);
   await go("Số sao", "5000");
   await sleep(300);

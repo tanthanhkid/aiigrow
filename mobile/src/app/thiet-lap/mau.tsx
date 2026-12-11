@@ -4,14 +4,13 @@
 // POST nhiem-vu/kho {con, chon} ⇒ Quà (them-s416tfdj). «+ Ba Mẹ tự thêm» ⇒ bảng them-bwlkjyw5 = form chung lib/tu-them-viec (tạo việc riêng ngay — POST nhiem-vu).
 import { useEffect, useMemo, useState } from "react";
 import { router } from "expo-router";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { bm, type GiaDinh } from "@/lib/api";
 import { DauMan, LienKet } from "@/lib/lan-dau";
-import { BongGrow, DauNhom, DongChon, TabMuc, TheDs, type MauMuc } from "@/lib/lan-dau-ds";
+import { BongGrow, DauNhom, DongChon, TabMuc, TheDs, XemThem, type MauMuc } from "@/lib/lan-dau-ds";
 import { ThanhBuoc5 } from "@/lib/ui-s3";
 import { datTl, layTl, veLuiChuoi } from "@/lib/thiet-lap";
-import { BONG } from "@/lib/clay";
-import { BangTruot, BaoLoi, ChoTai, Chu, IconNet, M, Man, Nut, useHoanTac, useLam, useTai, type TenIcon } from "@/lib/ui";
+import { BangTruot, BaoLoi, ChoTai, Man, Nut, useHoanTac, useLam, useTai, type TenIcon } from "@/lib/ui";
 import { FormTuThem } from "@/lib/tu-them-viec";
 
 type Muc = "hoc" | "van_dong" | "giup" | "khac";
@@ -95,13 +94,7 @@ export default function ObMau() {
               </View>
             );
           })}
-          <Pressable onPress={() => setMoThem((x) => !x)} accessibilityRole="button" accessibilityState={{ expanded: moThem }}
-            accessibilityLabel={`Xem thêm ${khoThem.length} việc, ${d.chuDe.length} chủ đề${chonThem ? `, đã chọn ${chonThem}` : ""}`}
-            style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, borderRadius: 22, backgroundColor: M.the, boxShadow: BONG.nho }}>
-            <Chu kieu="rat" co={14.5} style={{ flex: 1 }}>{`Xem thêm ${khoThem.length} việc`}</Chu>
-            <Chu kieu="dam" co={12} mau={chonThem ? M.chu : M.chu3}>{chonThem ? `Đã chọn ${chonThem}` : `${d.chuDe.length} chủ đề`}</Chu>
-            <IconNet ten={moThem ? "xuong" : "phai"} co={18} mau={M.chu} />
-          </Pressable>
+          <XemThem so={khoThem.length} soChuDe={d.chuDe.length} daChon={chonThem} mo={moThem} doi={() => setMoThem((x) => !x)} />
           {moThem ? d.chuDe.map((cd) => {
             const vs = khoThem.filter((v) => v.chuDe === cd.ten);
             return (

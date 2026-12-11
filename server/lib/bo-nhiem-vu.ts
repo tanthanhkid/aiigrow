@@ -87,7 +87,7 @@ const GHI_AM = /^(Đọc sách|Đọc truyện|Kể lại|Hát|Học thuộc|Ngh
 
 /** Một việc trong kho ⇒ thân taoNv: AiiRob tự chấm, đọc/kể/hát/đọc thuộc nộp ghi âm, vận động và mục Khác bấm «Xong», việc nhà / học nộp ảnh;
  *  hình = mã hình của việc (kho hình dùng chung); hằng ngày, 1 lượt/ngày — trừ việc ghi riêng `nop` / `lap` / `toiDa` trong kho. */
-function viecTuKho(v: ViecKho) {
+export function viecTuKho(v: ViecKho) {
   const aiirob = /AiiRob/.test(v.ten), doc = /^Đọc sách/.test(v.ten);
   return {
     ten: tenNgan(v.ten), mo_ta: tenNgan(v.ten) !== v.ten ? v.ten : "", nhom: doc ? "doc_sach" : NHOM_KHO[v.muc], diem: v.sao,

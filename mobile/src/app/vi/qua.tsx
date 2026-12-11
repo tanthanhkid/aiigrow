@@ -22,7 +22,7 @@ import { ChipChonBe } from "@/lib/ui-chung";
 import { BaoLoi, baoKhiVe, ChoTai, Chips, ChonMot, Chu, Dong, F, Icon3D, IconNet, M, Man, Nhan, NhanMen, Nhom, Nut, The, tien, useHoanTac, useLam, useTai, type TenIcon } from "@/lib/ui";
 import { GiaSao, OHinhQua, chuSao } from "@/lib/ui-s3";
 import { BONG, KHOI } from "@/lib/clay";
-import { ChonSao } from "@/lib/chon-sao";
+import { HangSao } from "@/lib/form-qua-nha";
 import { useSaoTu } from "@/lib/sao-tu-nhap";
 import { quaNha } from "@/lib/qua-nhom";
 import { MUA_QUA_BAT } from "@/lib/mua-qua";
@@ -89,7 +89,7 @@ function QuaCon({ c, coCon, dsCon, baMe, quyVoucher, doiCon, tabDau }: { c: Con 
   const themQua = () => lt.lam(async () => {
     const t = ten.trim();
     await bm.goi("qua", { ten: t, loai: "qua", sao: st.dung(sao), ...(conId ? { apCho: [conId] } : {}) });
-    setTen(""); st.xoa();
+    setTen(""); st.xoa(); st.setMo(false);
     baoKhiVe(`Đã thêm quà «${t}» · ${st.dung(sao)} sao`);
     await q.tai();
   });
@@ -171,7 +171,8 @@ function QuaCon({ c, coCon, dsCon, baMe, quyVoucher, doiCon, tabDau }: { c: Con 
                 </View>
                 <Chips ds={GOI_Y.filter((x) => !(q.d?.qua ?? []).some((y) => y.bat && khoaTenQua(y.ten) === khoaTenQua(x))).map((x) => ({ gia: x, chu: x }))} chon={GOI_Y.includes(ten.trim()) ? [ten.trim()] : []} doi={doiTen} />
                 <Chu kieu="rat" co={14} style={{ paddingHorizontal: 4, marginTop: 4 }}>Con đổi bằng</Chu>
-                <ChonSao muc={SO_SAO} gia={sao} doi={setSao} st={st} />
+                {/* #1132: giá = chip + «＋» như form quà nhà ở Thiết lập con (HangSao dùng chung), không còn chip «Tự chọn…» */}
+                <HangSao muc={SO_SAO} gia={sao} doi={setSao} st={st} tran={TRAN_SAO_QUA} />
                 <BaoLoi loi={lt.loi} />
                 <Nut chu="Thêm quà" ic="cong" ic3d loai="vien" rong dangChay={lt.dangChay} tat={!ten.trim() || !conId || st.loi} bam={themQua} />
               </View>
