@@ -19,7 +19,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import androidx.core.app.NotificationCompat
 import org.json.JSONObject
-import vn.aiilab.aiigrow.maycon.logic.HOI_GIU_TOI_DA
 import vn.aiilab.aiigrow.maycon.logic.HOI_GOI_Y
 import vn.aiilab.aiigrow.maycon.logic.HOI_NOI_DUNG_DAI
 import vn.aiilab.aiigrow.maycon.logic.HOI_NUT_CHAC
@@ -37,7 +36,7 @@ import vn.aiilab.aiigrow.maycon.logic.SuKienHoi
 import vn.aiilab.aiigrow.maycon.logic.TraLoiHoi
 import vn.aiilab.aiigrow.maycon.logic.XetHoi
 import vn.aiilab.aiigrow.maycon.logic.boHangDoiHoi
-import vn.aiilab.aiigrow.maycon.logic.boViecCho
+import vn.aiilab.aiigrow.maycon.logic.boTraLoiKhiLoi
 import vn.aiilab.aiigrow.maycon.logic.docHangDoiHoi
 import vn.aiilab.aiigrow.maycon.logic.docHoiNhiemVu
 import vn.aiilab.aiigrow.maycon.logic.docNguoiDung
@@ -70,12 +69,13 @@ object HoiNhiemVuMay {
     private fun conDangDung(k: Kho): String? = PinMay.nguoiDung(k)?.takeIf { it.loai == LoaiNguoiDung.CON }?.conId
 
     /** Sự kiện «mở máy» ⇒ ghi lượt hỏi chờ (thay lượt cũ). Vòng nhịp kế xét. */
-    fun coSuKien(ctx: Context, sk: SuKienHoi, con: String? = null) {
+    fun coSuKien(ctx: Context, sk: SuKienHoi, con: String? = null) = try {   // gọi giữa đường đăng nhập / khởi động: không bao giờ ném ra
         val k = Kho(ctx)
-        if (!k.daGhep) return
-        synchronized(khoa) { k.hoiCho = HoiCho(System.currentTimeMillis(), sk, con).json() }
-        NhatKy.tin(TAG, "mở máy (${sk.name}) — xét hỏi nhiệm vụ")
-    }
+        if (k.daGhep) {
+            synchronized(khoa) { k.hoiCho = HoiCho(System.currentTimeMillis(), sk, con).json() }
+            NhatKy.tin(TAG, "mở máy (${sk.name}) — xét hỏi nhiệm vụ")
+        }
+    } catch (e: Exception) { NhatKy.canh(TAG, "ghi lượt hỏi nhiệm vụ lỗi", e) }
 
     /** Màn hình tắt (SCREEN_OFF): nhớ lúc bắt đầu tắt / khoá. */
     fun manTat(ctx: Context, now: Long) { val k = Kho(ctx); if (k.hoiTatTu == 0L) k.hoiTatTu = now }
@@ -167,16 +167,18 @@ object HoiNhiemVuMay {
         val k = Kho(c)
         if (k.cheDoThu || k.token == null) return
         val may = MayChu(k.mayChu, k.token)
-        repeat(HOI_GIU_TOI_DA) {
-            val t = synchronized(khoa) { docHangDoiHoi(k.hoiGuiCho).firstOrNull() } ?: run { synchronized(khoa) { k.hoiGuiCho = null }; return }
+        // gửi lần lượt bản chụp hàng đợi; mục giữ lại (409 khac_con — bé khác đang dùng máy) không chặn các mục sau
+        val ds = synchronized(khoa) { docHangDoiHoi(k.hoiGuiCho) }
+        if (ds.isEmpty()) { synchronized(khoa) { if (docHangDoiHoi(k.hoiGuiCho).isEmpty()) k.hoiGuiCho = null }; return }
+        for (t in ds) {
             try {
                 may.hoiNhiemVu(thanHoiNhiemVu(t, conDangDung(k)))
                 NhatKy.tin(TAG, "đã gửi câu trả lời hỏi nhiệm vụ (${t.luaChon.ma})")
             } catch (e: MayChu.Loi) {
-                // 4xx (chua_chon_con, noi_dung_ngan, máy chủ chưa có đường…) ⇒ bỏ, không thử mãi; 5xx / 408 / 429 ⇒ giữ, lần sau gửi
-                if (!boViecCho(e.http)) return
+                // 4xx (noi_dung_ngan, máy chủ chưa có đường…) ⇒ bỏ, không thử mãi; 409 khac_con / 5xx / 408 / 429 ⇒ giữ, lần sau gửi
+                if (!boTraLoiKhiLoi(e.http, e.ma)) continue
                 NhatKy.canh(TAG, "máy chủ từ chối câu trả lời hỏi nhiệm vụ (${e.http} ${e.ma}) — bỏ")
-            } catch (_: Exception) { return }   // mất mạng ⇒ giữ
+            } catch (_: Exception) { return }   // mất mạng ⇒ giữ cả hàng
             synchronized(khoa) { k.hoiGuiCho = boHangDoiHoi(docHangDoiHoi(k.hoiGuiCho), t.ma).let { if (it.isEmpty()) null else hangDoiHoiJson(it) } }
         }
     }

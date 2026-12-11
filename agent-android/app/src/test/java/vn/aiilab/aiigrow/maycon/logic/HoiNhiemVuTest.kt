@@ -11,6 +11,27 @@ import org.junit.Test
 class HoiNhiemVuTest {
     private val phut = 60_000L
 
+    @Test fun demChuKhopMayChuNfcVaDauCau() {
+        assertEquals(0, demChu(". . . . ."))                                   // dấu câu không là chữ
+        assertEquals(0, demChu("!!! ??? ... --- :)"))
+        assertEquals(5, demChu("Bài tập Toán, trang 25."))
+        assertEquals(2, demChu("Toán,Văn"))                                     // dính dấu phẩy vẫn 2 chữ
+        // tiếng Việt gõ dạng tổ hợp (NFD: chữ + dấu rời) đếm như dạng dựng sẵn (NFC)
+        val nfd = java.text.Normalizer.normalize("Học thuộc bài Tiếng Việt", java.text.Normalizer.Form.NFD)
+        assertEquals(5, demChu(nfd))
+        assertEquals(5, demChu("Học thuộc bài Tiếng Việt"))
+        assertFalse(duChu("a . b . c . d"))
+    }
+
+    @Test fun loiGuiTraLoi409KhacConThiGiu() {
+        assertFalse(boTraLoiKhiLoi(409, "khac_con"))   // bé khác đang dùng máy ⇒ giữ, gửi sau
+        assertTrue(boTraLoiKhiLoi(409, "chua_chon_con"))
+        assertTrue(boTraLoiKhiLoi(400, "noi_dung_ngan"))
+        assertTrue(boTraLoiKhiLoi(404, "khong_thay"))
+        assertFalse(boTraLoiKhiLoi(500, "loi"))
+        assertFalse(boTraLoiKhiLoi(429, "cham_lai"))
+    }
+
     @Test fun demChuTheoKhoangTrang() {
         assertEquals(0, demChu(""))
         assertEquals(0, demChu("   \n\t "))

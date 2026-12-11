@@ -9,7 +9,7 @@ import org.json.JSONObject
 
 /** Khoá / tắt màn hình liên tục ít nhất ngần này rồi mở lại ⇒ hỏi lại (một chỗ, dễ đổi). */
 const val HOI_SAU_KHOA_MS = 30 * 60_000L
-/** Ít hơn ngần này chữ (tách theo khoảng trắng) = chưa trả lời ⇒ sang bước 2. */
+/** Ít hơn ngần này chữ (demChu) = chưa trả lời ⇒ sang bước 2. */
 const val HOI_CHU_TOI_THIEU = 5
 /** Có sự kiện «mở máy» ⇒ chờ nhịp mới (công tắc của đúng bé) tối đa ngần này; quá (mất mạng) ⇒ theo giá trị nhớ. */
 const val HOI_CHO_NHIP_MS = 20_000L
@@ -29,8 +29,11 @@ const val HOI_NUT_TREN_MAY = "Có, con làm trên máy"
 const val HOI_NUT_DE_SAU = "Thôi, để con hoàn thành trước đã"
 const val HOI_NUT_QUAY_LAI = "Quay lại ghi nhiệm vụ"
 
-/** Số chữ = số phần của `noiDung.trim().split(/\s+/)` (chuỗi trống ⇒ 0). */
-fun demChu(s: String?): Int = (s ?: "").trim().split(Regex("\\s+")).count { it.isNotEmpty() }
+private val CHU_RE = Regex("[\\p{L}\\p{M}\\p{N}]+")
+
+/** Số chữ — khớp máy chủ #1223 (server/lib/hoi-nhiem-vu.ts › demChu): một chữ = dãy [\p{L}\p{M}\p{N}]+ sau chuẩn hoá NFC
+ *  (dấu câu / ký hiệu không là chữ: «. . . . .» = 0). Chuỗi trống ⇒ 0. */
+fun demChu(s: String?): Int = CHU_RE.findAll(java.text.Normalizer.normalize(s ?: "", java.text.Normalizer.Form.NFC)).count()
 
 /** Đủ chữ để coi là «con có ghi nhiệm vụ» (bước 1 ⇒ `co_viec`). */
 fun duChu(s: String?): Boolean = demChu(s) >= HOI_CHU_TOI_THIEU
@@ -142,6 +145,9 @@ fun hangDoiHoiJson(ds: List<TraLoiHoi>): String = JSONArray().apply { ds.forEach
 
 /** Thêm câu trả lời vào hàng đợi (trùng `ma` ⇒ thay), giữ HOI_GIU_TOI_DA mục mới nhất. */
 fun themHangDoiHoi(ds: List<TraLoiHoi>, t: TraLoiHoi): List<TraLoiHoi> = (ds.filter { it.ma != t.ma } + t).takeLast(HOI_GIU_TOI_DA)
+
+/** Lỗi máy chủ cho câu trả lời: 409 `khac_con` (máy đang có phiên bé khác) ⇒ GIỮ, gửi lại sau; 4xx khác ⇒ bỏ; 5xx / 408 / 429 ⇒ giữ. */
+fun boTraLoiKhiLoi(http: Int, ma: String?): Boolean = !(http == 409 && ma == "khac_con") && boViecCho(http)
 
 /** Bỏ mục đã gửi xong / máy chủ từ chối (theo `ma`) — mục mới thêm trong lúc gửi vẫn giữ. */
 fun boHangDoiHoi(ds: List<TraLoiHoi>, ma: String): List<TraLoiHoi> = ds.filter { it.ma != ma }
