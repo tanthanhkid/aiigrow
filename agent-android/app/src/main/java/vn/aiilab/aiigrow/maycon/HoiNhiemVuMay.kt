@@ -69,13 +69,15 @@ object HoiNhiemVuMay {
     private fun conDangDung(k: Kho): String? = PinMay.nguoiDung(k)?.takeIf { it.loai == LoaiNguoiDung.CON }?.conId
 
     /** Sự kiện «mở máy» ⇒ ghi lượt hỏi chờ (thay lượt cũ). Vòng nhịp kế xét. */
-    fun coSuKien(ctx: Context, sk: SuKienHoi, con: String? = null) = try {   // gọi giữa đường đăng nhập / khởi động: không bao giờ ném ra
-        val k = Kho(ctx)
-        if (k.daGhep) {
-            synchronized(khoa) { k.hoiCho = HoiCho(System.currentTimeMillis(), sk, con).json() }
-            NhatKy.tin(TAG, "mở máy (${sk.name}) — xét hỏi nhiệm vụ")
-        }
-    } catch (e: Exception) { NhatKy.canh(TAG, "ghi lượt hỏi nhiệm vụ lỗi", e) }
+    fun coSuKien(ctx: Context, sk: SuKienHoi, con: String? = null) {
+        try {   // gọi giữa đường đăng nhập / khởi động: không bao giờ ném ra
+            val k = Kho(ctx)
+            if (k.daGhep) {
+                synchronized(khoa) { k.hoiCho = HoiCho(System.currentTimeMillis(), sk, con).json() }
+                NhatKy.tin(TAG, "mở máy (${sk.name}) — xét hỏi nhiệm vụ")
+            }
+        } catch (e: Exception) { NhatKy.canh(TAG, "ghi lượt hỏi nhiệm vụ lỗi", e) }
+    }
 
     /** Màn hình tắt (SCREEN_OFF): nhớ lúc bắt đầu tắt / khoá. */
     fun manTat(ctx: Context, now: Long) { val k = Kho(ctx); if (k.hoiTatTu == 0L) k.hoiTatTu = now }
