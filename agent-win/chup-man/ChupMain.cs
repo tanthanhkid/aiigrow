@@ -504,7 +504,7 @@ internal static partial class ChupMain
 
     /// <summary>#996 (test 0.2.52 «form Xin thêm app / web: bàn phím vẫn vào cửa sổ chính phía sau»): app Con (Hôm nay) hiện + được bấm bằng chuột thật vào
     /// nút «Xin thêm app / web» (như máy Con: nút đó thành ActiveControl của app), hộp mở ⇒ hộp phải là cửa sổ tiền cảnh; app dựng lại nội dung (số phút đổi /
-    /// tải lại) lúc hộp mở ⇒ hộp vẫn giữ bàn phím; gõ chữ thật vào ô lời nhắn; Tab thật tới ô app, Space chọn; Esc đóng hộp.
+    /// tải lại) lúc hộp mở ⇒ hộp vẫn giữ bàn phím; gõ chữ thật vào ô nhập đầu tiên (ô tìm app, #1124) rồi xoá; Tab thật tới ô app, Space chọn; Esc đóng hộp.
     /// Mọi phím / chuột đi qua SendInput (hàng đợi nhập của Windows như bàn phím thật), không gọi thẳng OnKeyDown.</summary>
     private static async Task KiemFocusThat996(AppTrenMay[] appMau)
     {
@@ -548,12 +548,20 @@ internal static partial class ChupMain
             Log($"focus-that: sau khi app dựng lại — tiền cảnh {TenCuaSo(GetForegroundWindow())}");
             if (GetForegroundWindow() != x.Handle) { Loi996($"focus-that: app Con dựng lại ⇒ tiền cảnh {TenCuaSo(GetForegroundWindow())}, hộp mất bàn phím"); return; }
 
-            // chữ thật: focus mở hộp ở ô lời nhắn (ô nhập đầu tiên) ⇒ «abc» phải vào ô đó, app phía sau không nhận
-            var note = (TextBox)Lay(x, "_note")!;
-            var noteTruoc = note.Text;
+            // chữ thật: focus mở hộp ở ô nhập đầu tiên — thẻ «App trên máy» từ #1124 là ô «Tìm app trên máy» (trên lưới; lời nhắn nằm dưới lưới)
+            // ⇒ «abc» phải vào ô tìm, app phía sau không nhận; xoá bằng Backspace thật để lưới hiện lại đủ app cho bước Tab
+            var tim = (TextBox)Lay(x, "_timApp")!;
+            var timTruoc = tim.Text;
             GoPhim(Keys.A, Keys.B, Keys.C);
-            await ChoDen(() => note.Text == noteTruoc + "abc", 2000);
-            if (note.Text != noteTruoc + "abc") Loi996($"focus-that: gõ «abc» bằng bàn phím thật — ô lời nhắn «{note.Text}» (focus {x.ActiveControl?.GetType().Name}, tiền cảnh {TenCuaSo(GetForegroundWindow())})");
+            await ChoDen(() => tim.Text == timTruoc + "abc", 2000);
+            if (tim.Text != timTruoc + "abc") Loi996($"focus-that: gõ «abc» bằng bàn phím thật — ô tìm app «{tim.Text}», ô lời nhắn «{((TextBox)Lay(x, "_note")!).Text}» (focus {x.ActiveControl?.GetType().Name}, tiền cảnh {TenCuaSo(GetForegroundWindow())})");
+            else
+            {
+                GoPhim(Keys.Back, Keys.Back, Keys.Back);
+                await ChoDen(() => tim.Text == timTruoc, 2000);
+                await Cho(500);   // bộ lọc lưới chờ 200 ms sau phím cuối
+                if (tim.Text != timTruoc) Loi996($"focus-that: Backspace thật không xoá ô tìm app («{tim.Text}»)");
+            }
 
             // Tab thật tới ô app đầu tiên, Space chọn
             AiiGrow.ClayUi.ClayRadio? toi = null;

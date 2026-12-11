@@ -275,8 +275,11 @@ internal sealed class AppForm : FormMuot   // #1210: hiện / đổi mục khôn
         return side;
     }
 
+    /// <summary>Bề rộng thẻ: luôn chừa chỗ thanh cuộn dọc, tính từ bề rộng NGOÀI của vùng nội dung — không theo ClientSize (#1234: ClientSize hẹp đi đúng
+    /// một thanh cuộn khi nội dung dài hơn cửa sổ ⇒ lần mở đầu ở 150 % / màn thấp dựng thẻ theo bề rộng chưa có thanh cuộn, rồi bộ hẹn giờ Resize thấy bề rộng
+    /// đổi và dựng lại hẹp hơn — Con thấy thẻ bị cắt phải rồi nhảy lại; bề rộng thẻ cũng không còn lệch giữa mục dài và mục ngắn).</summary>
     private int CalcWidth()
-        => Math.Clamp(_content.ClientSize.Width - _content.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth, Px(480), Px(800));
+        => Math.Clamp(_content.Width - _content.Padding.Horizontal - SystemInformation.VerticalScrollBarWidth, Px(480), Px(800));
 
     private void ComputeWidths() => _cw = _lastW = CalcWidth();
 
