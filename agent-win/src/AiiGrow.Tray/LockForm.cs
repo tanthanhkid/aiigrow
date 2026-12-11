@@ -74,7 +74,7 @@ internal sealed partial class LockForm : FormMuot, IVeNenRieng   // nền gradie
         // chỉ Activate khi tiêu điểm THẬT ở tiến trình khác (trước đây TopMost = true + Activate() mỗi 2 giây kéo tiêu điểm khỏi thanh tác vụ…)
         keep.Tick += (_, _) =>
         {
-            if (!IsHandleCreated || HoiNhiemVuForm.DangMo) return;   // #1136: màn hỏi nhiệm vụ nằm trên màn khoá tới khi bé trả lời
+            if (!IsHandleCreated) return;
             if (GiuTrenCung.CanKhangDinhTopMost(_allowClose, OwnedForms.Length))
             {
                 if (GiuTrenCung.CanDatTopMost(TopMost, true)) TopMost = true;

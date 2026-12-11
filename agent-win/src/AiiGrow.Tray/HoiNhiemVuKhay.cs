@@ -8,7 +8,7 @@ namespace AiiGrow.Tray;
 /// #1136: «Con nghĩ còn nhiệm vụ nào con chưa làm không?» khi bé mở máy. Khay nghe các lần «mở máy» — khay chạy lần đầu trong phiên Windows (đăng nhập /
 /// khởi động), mở khoá màn hình sau khi khoá ≥ 30 phút, máy thức sau ngủ ≥ 30 phút, bé đăng nhập trên máy dùng chung (đổi người trong trạng thái dịch vụ) —
 /// quyết định ở <see cref="BoHoiNhiemVu"/> (Core, có test). Công tắc của Ba Mẹ đến từ dịch vụ (<see cref="TrayState.HoiNhiemVu"/>).
-/// CHỈ là nhắc nhở: màn hỏi nằm trên cùng nhưng không đổi khoá / phiên; trả lời gửi dịch vụ qua pipe (mất mạng ⇒ dịch vụ lưu, gửi bù).
+/// CHỈ là nhắc nhở: không đổi khoá / phiên, máy đang khoá thì không hỏi (hỏi khi mở khoá); trả lời gửi dịch vụ qua pipe (mất mạng ⇒ dịch vụ lưu, gửi bù).
 /// </summary>
 internal sealed class HoiNhiemVuKhay : IDisposable
 {
@@ -65,7 +65,7 @@ internal sealed class HoiNhiemVuKhay : IDisposable
         f.FormClosed += (_, _) => { if (_form == f) { _form = null; _bo.DaDong(); } f.Dispose(); };
         _form = f;
         var khoa = _manKhoa();
-        // màn khoá đang mở ⇒ màn hỏi là cửa sổ con của màn khoá (màn khoá thôi giành trên cùng tới khi màn hỏi đóng)
+        // máy khoá ⇒ BoHoiNhiemVu không hỏi (màn khoá / ô PIN Ba Mẹ không bị che); màn khoá còn đang đóng dở ⇒ màn hỏi là cửa sổ con của nó
         if (khoa is { IsDisposed: false, Visible: true }) f.Show(khoa); else f.Show();
     }
 
@@ -154,10 +154,6 @@ internal sealed class HoiNhiemVuKhay : IDisposable
 /// </summary>
 internal sealed class HoiNhiemVuForm : HopKhayCoBan
 {
-    /// <summary>Có màn hỏi đang mở — màn khoá thôi giành trên cùng.</summary>
-    public static bool DangMo => _soMo > 0;
-    private static int _soMo;
-
     /// <summary>(luaChon, noiDung) — bắn một lần rồi màn tự đóng.</summary>
     public event Action<string, string>? TraLoi;
 
@@ -175,13 +171,12 @@ internal sealed class HoiNhiemVuForm : HopKhayCoBan
     {
         ControlBox = false;   // không ✕: phải trả lời (để trống ⇒ bước 2)
         _o.Height = UI.Px(96);
-        _soMo++;
         FormClosing += (_, e) =>
         {
             // chỉ giữ khi BÉ đóng tay (Alt+F4) lúc chưa trả lời; Windows tắt máy / đăng xuất / khay thoát ⇒ cho đóng
             if (!_xong && e.CloseReason == CloseReason.UserClosing) e.Cancel = true;
         };
-        FormClosed += (_, _) => { _soMo = Math.Max(0, _soMo - 1); _giu.Stop(); _giu.Dispose(); BoPhu(); if (_o.Parent == null) _o.Dispose(); };
+        FormClosed += (_, _) => { _giu.Stop(); _giu.Dispose(); BoPhu(); if (_o.Parent == null) _o.Dispose(); };
         HandleDestroyed += (_, _) => BoPhu();   // huỷ không qua Close (khay thoát) — lớp mờ không sống lâu hơn hộp
         // lớp mờ phủ màn hình (bấm nền / Esc không bỏ qua câu hỏi), hộp luôn nằm trên lớp mờ và trên màn khoá
         Load += (_, _) => { try { _phu = new ManPhu(); _phu.Show(); BringToFront(); Activate(); _phu.DatSauHop(Handle); } catch { _phu = null; } };

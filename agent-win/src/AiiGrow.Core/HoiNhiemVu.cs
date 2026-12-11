@@ -8,7 +8,7 @@ namespace AiiGrow.Core;
 //   • «Mở máy» trên Windows: đăng nhập phiên Windows (khay chạy lần đầu trong phiên) · mở khoá màn hình sau khi khoá ≥ 30 phút · máy thức sau ngủ ≥ 30 phút
 //     · bé đăng nhập AiiGrow trên máy dùng chung (chọn tên + PIN) — lần nào cũng hỏi. Ba Mẹ đang dùng máy ⇒ không hỏi.
 // Hợp đồng máy chủ: dong-bo trả `hoiNhiemVu: boolean` (thiếu ⇒ false) cho bé đang dùng máy; POST /api/device/hoi-nhiem-vu
-//   {luaChon, noiDung, luc, ma, con?} → 200 {ok, id} (cùng `ma` ⇒ không ghi đôi) · 409 chua_chon_con · 400 noi_dung_ngan.
+//   {luaChon, noiDung, luc, ma, con?} → 200 {ok, id} (cùng `ma` ⇒ không ghi đôi) · 409 chua_chon_con / khac_con (giữ, gửi sau) · 400 noi_dung_ngan.
 // Lớp THUẦN (test được, đồng hồ truyền vào). Khay: HoiNhiemVuKhay + HoiNhiemVuForm; dịch vụ: PipeServer (lệnh hoi-nhiem-vu) + AgentWorker (gửi bù).
 
 /// <summary>Lựa chọn của bé gửi máy chủ (`luaChon`).</summary>
@@ -47,11 +47,13 @@ public static class HoiNhiemVuView
     public const string NutDeSau = "Thôi, để con hoàn thành trước đã";
     public const string NutQuayLai = "Quay lại ghi nhiệm vụ";
 
-    /// <summary>Số chữ = số phần tách theo khoảng trắng (`noiDung.trim().split(/\s+/)`); rỗng ⇒ 0.</summary>
+    private static readonly System.Text.RegularExpressions.Regex Chu = new(@"[\p{L}\p{M}\p{N}]+", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>Số chữ — khớp máy chủ #1223: một chữ = dãy [\p{L}\p{M}\p{N}]+ sau chuẩn hoá NFC («. . . . .» = 0 chữ); rỗng ⇒ 0.</summary>
     public static int DemChu(string? noiDung)
     {
         if (string.IsNullOrWhiteSpace(noiDung)) return 0;
-        return noiDung.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
+        return Chu.Matches(noiDung.Normalize(System.Text.NormalizationForm.FormC)).Count;
     }
 
     /// <summary>Đủ chữ để tính là «con có việc» (≥ <see cref="ChuToiThieu"/>).</summary>
@@ -121,12 +123,13 @@ public sealed class TraLoiNhiemVu
     /// <summary>Giờ ISO UTC («2026-12-11T01:30:00.000Z»).</summary>
     public static string Iso(DateTimeOffset t) => t.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
 
-    /// <summary>Thân POST hoi-nhiem-vu. `con` chỉ kèm khi bé trả lời KHÔNG còn là bé đang dùng máy (gửi bù sau khi bé đã đăng xuất / đổi bé).</summary>
-    /// <param name="beHienTai">Bé đang đăng nhập trên máy lúc gửi (null = chưa ai / máy riêng).</param>
+    /// <summary>Thân POST hoi-nhiem-vu. `con` = bé đã trả lời, luôn kèm khi biết (hợp đồng #1223: máy chủ ghi cho đúng bé đó; phiên bé khác ⇒ 409 khac_con, giữ gửi sau).
+    /// Máy riêng (không phiên bé) ⇒ bỏ `con`, máy chủ tự suy ra.</summary>
+    /// <param name="beHienTai">Bé đang đăng nhập trên máy lúc gửi (giữ tham số cho chỗ gọi cũ; không còn quyết định có kèm `con`).</param>
     public Dictionary<string, object> Body(string? beHienTai)
     {
         var d = new Dictionary<string, object> { ["luaChon"] = LuaChon, ["noiDung"] = NoiDung, ["luc"] = Iso(Luc), ["ma"] = Ma };
-        if (Con != null && Con != beHienTai) d["con"] = Con;
+        if (Con != null) d["con"] = Con;
         return d;
     }
 }
@@ -153,7 +156,7 @@ public static class HangNhiemVuCho
     /// 409 chua_chon_con mà chưa kèm bé ⇒ giữ (lần sau kèm `con`); 4xx khác (vd 400) ⇒ bỏ.</summary>
     public static KetQuaGuiXin PhanLoai(Exception e) => e switch
     {
-        ApiException { StatusCode: 409, Code: "chua_chon_con" } => KetQuaGuiXin.LoiMang,
+        ApiException { StatusCode: 409, Code: "chua_chon_con" or "khac_con" } => KetQuaGuiXin.LoiMang,   // #1223: bé khác đang dùng máy ⇒ giữ, gửi sau
         OperationCanceledException => KetQuaGuiXin.LoiMang,   // hết hạn chờ gửi ngay (8 giây) ⇒ lưu chờ mạng
         _ => HangXinCho.PhanLoai(e) switch { KetQuaGuiXin.DaCoSan => KetQuaGuiXin.DaGui, var k => k },
     };
@@ -180,6 +183,7 @@ public sealed class BoHoiNhiemVu
     private DateTimeOffset? _khoaLuc;
     private DateTimeOffset? _nguLuc;
     private string? _nguoiTruoc;   // null = chưa thấy trạng thái nào
+    private string? _beCho;        // bé của lượt chờ (màn hỏi bị đóng vì máy khoá) — bé khác vào thì bỏ lượt
 
     /// <summary>Màn hỏi đang hiện.</summary>
     public bool DangHoi { get; private set; }
@@ -189,7 +193,7 @@ public sealed class BoHoiNhiemVu
     public bool DangCho => _kichLuc != null;
 
     /// <summary>Một lần «mở máy» (đăng nhập phiên Windows / bé đăng nhập / mở khoá sau ≥ 30 phút) — nhiều sự kiện gần nhau gộp làm một.</summary>
-    public void Kich(DateTimeOffset now) => _kichLuc = now;
+    public void Kich(DateTimeOffset now) { _kichLuc = now; _beCho = null; }
 
     /// <summary>Khoá màn hình (SessionLock).</summary>
     public void KhoaMan(DateTimeOffset now) => _khoaLuc ??= now;
@@ -244,12 +248,30 @@ public sealed class BoHoiNhiemVu
                 DaDong();
                 return ViecHoiNhiemVu.Dong;
             }
+            // máy vừa khoá (hết giờ / Ba Mẹ khoá) ⇒ đóng màn hỏi để màn khoá (ô PIN Ba Mẹ) không bị che; hỏi lại khi máy mở khoá
+            if (s.Locked)
+            {
+                var be = BeDangHoi;
+                DaDong();
+                Kich(now);
+                _beCho = be;
+                return ViecHoiNhiemVu.Dong;
+            }
             _kichLuc = null;   // đang hỏi rồi ⇒ lượt «mở máy» mới gộp vào màn đang hiện
             return ViecHoiNhiemVu.KhongLam;
         }
         if (_kichLuc is not { } k) return ViecHoiNhiemVu.KhongLam;
         if (!s.Paired || s.MoCoi || s.NguoiDung == LoaiNguoiDung.BaMe) { _kichLuc = null; return ViecHoiNhiemVu.KhongLam; }
         if (s.NguoiDung != LoaiNguoiDung.Con) return ViecHoiNhiemVu.KhongLam;   // «Ai đang dùng máy?» ⇒ chờ bé vào (bé vào cũng tự kích)
+        if (_beCho != null && s.BeId != _beCho) { _kichLuc = null; _beCho = null; return ViecHoiNhiemVu.KhongLam; }   // lượt chờ của bé khác
+        // màn khoá đang mở ⇒ KHÔNG hỏi (không che ô PIN Ba Mẹ / không đổi luật khoá) — giữ lượt chờ tới khi máy mở khoá
+        if (s.Locked)
+        {
+            if (s.HoiNhiemVu == false) { _kichLuc = null; _beCho = null; }
+            else if (s.HoiNhiemVu == true) _kichLuc = now;   // đã biết công tắc bật ⇒ lượt chờ không hết hạn trong lúc khoá
+            return ViecHoiNhiemVu.KhongLam;
+        }
+        _beCho = null;
         if (s.HoiNhiemVu == true)
         {
             _kichLuc = null;

@@ -18,6 +18,9 @@ public class HoiNhiemVuTests
     [InlineData("Toán", 1)]
     [InlineData("  Bài tập   Toán\ntrang 25 ", 5)]
     [InlineData("a b c d", 4)]
+    [InlineData(". . . . .", 0)]                       // #1223: dấu câu không là chữ
+    [InlineData("Toán,Văn,Anh,Sử,Địa", 5)]              // dính dấu phẩy vẫn 5 chữ
+    [InlineData("To\u0061\u0301n trang 25 - bài 3", 5)]   // tổ hợp dấu (NFD) ⇒ NFC, dấu không tách chữ
     public void DemChuTheoKhoangTrang(string? s, int n) => Assert.Equal(n, HoiNhiemVuView.DemChu(s));
 
     [Fact]
@@ -200,6 +203,43 @@ public class HoiNhiemVuTests
     }
 
     [Fact]
+    public void MayDangKhoaThiKhongHoi_MoKhoaRoiMoiHoi()
+    {
+        var bo = new BoHoiNhiemVu();
+        bo.Kich(T0);
+        var khoa = S(); khoa.Locked = true;
+        Assert.Equal(ViecHoiNhiemVu.KhongLam, bo.Xet(khoa, T0));
+        Assert.Equal(ViecHoiNhiemVu.KhongLam, bo.Xet(khoa, T0.AddMinutes(45)));   // khoá lâu: lượt chờ không hết hạn
+        Assert.True(bo.DangCho);
+        Assert.Equal(ViecHoiNhiemVu.Hien, bo.Xet(S(), T0.AddMinutes(46)));
+    }
+
+    [Fact]
+    public void DangHoiMaMayKhoaThiDong_MoKhoaHoiLaiMotLan()
+    {
+        var bo = new BoHoiNhiemVu();
+        bo.Kich(T0);
+        Assert.Equal(ViecHoiNhiemVu.Hien, bo.Xet(S(), T0));
+        var khoa = S(); khoa.Locked = true;
+        Assert.Equal(ViecHoiNhiemVu.Dong, bo.Xet(khoa, T0.AddMinutes(1)));     // không che màn khoá / ô PIN Ba Mẹ
+        Assert.Equal(ViecHoiNhiemVu.KhongLam, bo.Xet(khoa, T0.AddMinutes(2)));
+        Assert.Equal(ViecHoiNhiemVu.Hien, bo.Xet(S(), T0.AddMinutes(3)));
+        Assert.Equal(ViecHoiNhiemVu.KhongLam, bo.Xet(S(), T0.AddMinutes(3).AddSeconds(5)));   // không hiện lặp theo nhịp
+    }
+
+    [Fact]
+    public void LuotChoVinhKhoaCuaBeKhacThiBo()
+    {
+        var bo = new BoHoiNhiemVu();
+        bo.Kich(T0);
+        bo.Xet(S(be: "b1"), T0);
+        var khoa = S(be: "b1"); khoa.Locked = true;
+        Assert.Equal(ViecHoiNhiemVu.Dong, bo.Xet(khoa, T0.AddMinutes(1)));
+        Assert.Equal(ViecHoiNhiemVu.KhongLam, bo.Xet(S(LoaiNguoiDung.BaMe), T0.AddMinutes(2)));
+        Assert.False(bo.DangCho);
+    }
+
+    [Fact]
     public void TaoCauTraLoi()
     {
         Assert.Null(TraLoiNhiemVu.Tao("bay", "x", null, T0, null));
@@ -213,7 +253,7 @@ public class HoiNhiemVuTests
     }
 
     [Fact]
-    public void ThanGuiKemConChiKhiBeDaRoi()
+    public void ThanGuiLuonKemConKhiBiet()
     {
         var t = TraLoiNhiemVu.Tao(LuaChonNhiemVu.LamTrenMay, "", "m1", T0, "b1")!;
         var cung = JsonDocument.Parse(JsonSerializer.Serialize(t.Body("b1"), Json.Options)).RootElement;
@@ -221,7 +261,7 @@ public class HoiNhiemVuTests
         Assert.Equal("", cung.GetProperty("noiDung").GetString());
         Assert.Equal("2026-12-11T00:00:00.000Z", cung.GetProperty("luc").GetString());
         Assert.Equal("m1", cung.GetProperty("ma").GetString());
-        Assert.False(cung.TryGetProperty("con", out _));
+        Assert.Equal("b1", cung.GetProperty("con").GetString());   // #1223: luôn kèm bé đã trả lời
         var roi = JsonDocument.Parse(JsonSerializer.Serialize(t.Body(null), Json.Options)).RootElement;
         Assert.Equal("b1", roi.GetProperty("con").GetString());
         var rieng = TraLoiNhiemVu.Tao(LuaChonNhiemVu.ChacKhong, "", "m2", T0, null)!;
@@ -250,6 +290,7 @@ public class HoiNhiemVuTests
     {
         Assert.Equal(KetQuaGuiXin.LoiMang, HangNhiemVuCho.PhanLoai(new ApiException("x", 503)));
         Assert.Equal(KetQuaGuiXin.LoiMang, HangNhiemVuCho.PhanLoai(new ApiException("x", 409, code: "chua_chon_con")));
+        Assert.Equal(KetQuaGuiXin.LoiMang, HangNhiemVuCho.PhanLoai(new ApiException("x", 409, code: "khac_con")));   // bé khác đang dùng máy ⇒ gửi sau
         Assert.Equal(KetQuaGuiXin.LoiMang, HangNhiemVuCho.PhanLoai(new OperationCanceledException()));
         Assert.Equal(KetQuaGuiXin.Bo, HangNhiemVuCho.PhanLoai(new ApiException("x", 400, code: "noi_dung_ngan")));
     }
