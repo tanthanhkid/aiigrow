@@ -195,6 +195,13 @@ public sealed class ApiClient : IDisposable
     public static object BodyRoi(bool khoaLai, string? lyDo)
         => !khoaLai && LyDoTuDangXuat.HopLe(lyDo) ? new { lyDo } : new { };
 
+    /// <summary>#1136: POST hoi-nhiem-vu {luaChon, noiDung, luc, ma, con?} → {ok, id}. Gửi lại cùng `ma` ⇒ máy chủ không ghi đôi.</summary>
+    /// <param name="beHienTai">Bé đang dùng máy lúc gửi — câu của bé khác (gửi bù sau khi đổi bé / đăng xuất) kèm `con`.</param>
+    public Task<string> HoiNhiemVuAsync(TraLoiNhiemVu t, string? beHienTai, CancellationToken ct = default)
+        => SendAsync(HttpMethod.Post, DuongHoiNhiemVu, t.Body(beHienTai), ct);
+
+    public const string DuongHoiNhiemVu = "api/device/hoi-nhiem-vu";
+
     /// <summary>Khay học viên: gọi một đường <c>api/device/…</c> đã qua <see cref="HocVienPaths.Allowed"/>; trả thân JSON nguyên văn.</summary>
     public Task<string> RawAsync(HttpMethod method, string path, string? bodyJson, CancellationToken ct = default)
         => SendRawAsync(method, path, bodyJson, ct);

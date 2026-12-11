@@ -181,9 +181,11 @@ internal sealed class TrayContext : ApplicationContext
 
         _uiCtx = SynchronizationContext.Current;
         _tuDangXuat = new TuDangXuatKhay(() => _state, TuDangXuatAsync);   // #1006: máy chung tự đăng xuất bé
+        _hoiNhiemVu = new HoiNhiemVuKhay(() => _state, () => _lock);        // #1136: «Con còn nhiệm vụ nào chưa làm không?» khi mở máy
     }
 
     private readonly TuDangXuatKhay _tuDangXuat;
+    private readonly HoiNhiemVuKhay _hoiNhiemVu;
     private SynchronizationContext? _uiCtx;
 
     /// <summary>Chạy trên luồng UI (lời gọi từ luồng khác — vd SystemEvents lúc máy sắp ngủ — chuyển về UI).</summary>
@@ -1047,6 +1049,7 @@ internal sealed class TrayContext : ApplicationContext
             }
             HandleWeb();
             HandleLock();
+            _hoiNhiemVu.Xet(_state);   // #1136: sau màn khoá — màn hỏi nằm trên cùng (chỉ nhắc, không đổi khoá)
             if (_ketQua is { IsDisposed: false } hopKq && _state.So is { } soKhay) hopKq.CapNhatSao(soKhay.Sao);   // #903: «Còn N sao» của hộp đang mở theo bộ số mới
             DongHopKhiMoHet();
             GiuHopApp();
@@ -1529,7 +1532,7 @@ internal sealed class TrayContext : ApplicationContext
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { _tuDangXuat?.Dispose(); _timer.Dispose(); _hvTimer.Dispose(); _app?.Dispose(); _baMeForm?.Dispose(); _baMeVien?.Dispose(); _nhacQtForm?.Dispose(); _ni.Visible = false; _ni.Dispose(); }
+        if (disposing) { _tuDangXuat?.Dispose(); _hoiNhiemVu?.Dispose(); _timer.Dispose(); _hvTimer.Dispose(); _app?.Dispose(); _baMeForm?.Dispose(); _baMeVien?.Dispose(); _nhacQtForm?.Dispose(); _ni.Visible = false; _ni.Dispose(); }
         base.Dispose(disposing);
     }
 }
