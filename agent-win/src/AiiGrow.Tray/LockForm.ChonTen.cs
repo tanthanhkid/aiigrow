@@ -748,7 +748,7 @@ internal sealed class OKhongThayTen : Control
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.SupportsTransparentBackColor, true);
         BackColor = Color.Transparent; TabStop = false;
         _t1 = t1; _t2 = t2; _icon = icon; _k = k;
-        _f1 = UI.F(pt1, FontStyle.Bold); _f2 = UI.F(pt2, FontStyle.Regular);
+        _f1 = UI.F(pt1, FontStyle.Bold); _f2 = UI.F(pt2, FontStyle.Regular);   // phông dùng chung (#1210) — không Dispose
         var w1 = TextRenderer.MeasureText(t1, _f1, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPadding).Width;
         var w2 = TextRenderer.MeasureText(t2, _f2, new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPadding).Width;
         var h1 = _f1.Height; var h2 = _f2.Height;
@@ -785,5 +785,6 @@ internal sealed class OKhongThayTen : Control
         TextRenderer.DrawText(g, _t2, _f2, new Point(x, y + _f1.Height), Clay.Chu3, f);
     }
 
-    protected override void Dispose(bool disposing) { if (disposing) { _f1.Dispose(); _f2.Dispose(); } base.Dispose(disposing); }
+    // #1234: _f1/_f2 là phông DÙNG CHUNG của UI.F (#1210) — KHÔNG Dispose ở đây. Trước đây huỷ khi màn dựng lại ⇒ lần sau
+    // UI.F trả về Font đã huỷ ⇒ GDI+ «Parameter is not valid» ở mọi control cùng cỡ/kiểu (OKhongThayTen, ClayButton…).
 }
