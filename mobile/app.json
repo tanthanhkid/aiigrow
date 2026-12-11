@@ -9,7 +9,7 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "vn.aiilab.aiigrow",
-      "buildNumber": "103",
+      "buildNumber": "104",
       "config": { "usesNonExemptEncryption": false },
       "entitlements": { "aps-environment": "production" }
     },
