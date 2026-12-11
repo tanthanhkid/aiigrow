@@ -246,7 +246,7 @@ export function NutVien({ chu, bam }: { chu: string; bam: () => void }) {
   );
 }
 
-/** #1129 (bàn them-h60stad7@v… · bm2-may-ds, Nghi 10/12): khối lõm giải thích Máy riêng / Máy dùng chung — dùng chung ở Cả nhà và Máy trong nhà. */
+/** #1129 (bàn them-h60stad7@v… · bm2-may-ds, Nghi 10/12): khối lõm giải thích Máy riêng / Máy dùng chung — dùng ở Cả nhà (#1264: màn Thiết bị bỏ khối này). */
 export function GiaiThichMay() {
   const dong = (ic: TenIcon, tieu: string, phu: string) => (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>

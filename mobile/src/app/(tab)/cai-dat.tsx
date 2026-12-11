@@ -1,7 +1,7 @@
 // Tab «Cả nhà» (thiết kế 14/11 bm-ca-nha/01 them-h60stad7 = bm-cai-dat/01 bm2-gia-dinh, 02): các con (+ Thêm con) · người lớn trông con (dòng của mình
 // «Bạn · tài khoản của bạn» ⇒ /tai-khoan; lời mời đang chờ hàng vàng «Chưa nhận lời mời · Gửi lại»; người khác «Vào nhà từ dd/mm» ⇒ /thanh-vien;
 // «Mời người nhà») · máy của con · cài đặt chung (Tài khoản, Thông báo, Hỏi AiiGrow) · Đăng xuất.
-// #1129: khối «Máy riêng / Máy dùng chung» dưới «Máy của con»; bỏ hàng «Quà con đổi bằng sao» (quà ở tab Việc & quà).
+// #1129: khối «Máy riêng / Máy dùng chung» dưới «Thiết bị» (#1264: trước là «Máy của con»); bỏ hàng «Quà con đổi bằng sao» (quà ở tab Việc & quà).
 // #1066: hàng «Tài khoản» rõ ràng ở «Cài đặt chung» (trước chỉ vào được bằng hàng tên mình); người tạo nhà ghi «Người tạo nhà», không kèm vai «Như Ba Mẹ».
 // 14/11: «Xoá tài khoản» chuyển vào «Tài khoản của bạn» (bm-ca-nha/08, 11); bỏ dòng «Cảnh báo & quy tắc tự động» (không còn trên thiết kế — các màn
 // bm3-duyet-canh-bao* đã xoá; cảnh báo từng cái vẫn mở từ Hôm nay).
@@ -130,7 +130,7 @@ export default function CaiDat() {
       </Nhom>
       <BaoLoi loi={moi.loi} />
 
-      <MucTieu chu="Máy của con" />
+      <MucTieu chu="Thiết bị" />
       <Nhom>
         <Dong dau tieu={may.length ? `${may.length} máy đã ghép` : "Chưa ghép máy nào"} phu={may.length ? tenMay : "Ghép máy để bảo vệ con"}
           trai={<OIcon ic="laptop" />}
@@ -142,7 +142,7 @@ export default function CaiDat() {
         {/* #791: đường đi thẳng tới ghép máy, khớp lời trong bộ cài «AiiGrow › Cả nhà › Ghép thêm máy»; #1139: hiện cả khi nhà chưa có máy */}
         {laBaMe ? <Dong tieu="Ghép thêm máy" phu="Lấy mã 6 số hoặc link cho máy mới" trai={<OIcon ic="laptop" />} phai={<Icon ten="phai" mau={M.oNhap} co={18} />} bam={() => router.push("/may/them")} /> : null}
       </Nhom>
-      {/* #1129 (bàn them-h60stad7, Nghi 10/12): giải thích Máy riêng / Máy dùng chung ngay dưới «Máy của con» */}
+      {/* #1129 (bàn them-h60stad7, Nghi 10/12): giải thích Máy riêng / Máy dùng chung ngay dưới «Thiết bị» */}
       <GiaiThichMay />
 
       <MucTieu chu="Cài đặt chung" />
