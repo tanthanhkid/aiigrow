@@ -239,11 +239,12 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
           </Pressable>
         ) : null}
         {!khoa ? (
-          <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
-            <OSo vong={daChoiPhut + s.phutChoiDuoc > 0 ? daChoiPhut / (daChoiPhut + s.phutChoiDuoc) : 0} mau={HERO.phu} ic="dongho" so={`${daChoiPhut} phút`} nhan="Đã chơi"
+          // #1260: màn hẹp (< 360) mỗi ô chỉ còn ~45px cho chữ («3/6…», «Đã là…») ⇒ hai ô chồng dọc, rộng hết thẻ
+          <View style={{ flexDirection: hep ? "column" : "row", gap: 8, marginTop: 10 }}>
+            <OSo hep={hep} vong={daChoiPhut + s.phutChoiDuoc > 0 ? daChoiPhut / (daChoiPhut + s.phutChoiDuoc) : 0} mau={HERO.phu} ic="dongho" so={`${daChoiPhut} phút`} nhan="Đã chơi"
               bam={() => router.push("/bao-cao" as never)} />
             {/* #1048: ô việc bấm được ⇒ nói rõ «Xem ›», mở danh sách việc của ĐÚNG bé đang xem */}
-            <OSo vong={yViec ? xViec / yViec : 0} mau="#5cb98f" ic="tick" so={yViec ? `${xViec}/${yViec} việc` : `${xViec} việc`} nhan="Đã làm · Xem" mui nhanDoc={`Đã làm, xem việc của ${c.ten}`} bam={() => xemViecCuaCon(conId, [], true)} />
+            <OSo hep={hep} vong={yViec ? xViec / yViec : 0} mau="#5cb98f" ic="tick" so={yViec ? `${xViec}/${yViec} việc` : `${xViec} việc`} nhan="Đã làm · Xem" mui nhanDoc={`Đã làm, xem việc của ${c.ten}`} bam={() => xemViecCuaCon(conId, [], true)} />
           </View>
         ) : null}
         {/* hai nút: vàng (Khoá mọi máy / Mở khoá ngay) + sáng (Giao việc / Đổi giờ) — #1048: một tên «việc» như màn Giao việc, tab Việc & quà */}
@@ -304,13 +305,15 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
                 style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 62, borderTopWidth: k ? 1.5 : 0, borderTopColor: M.vien }}>
                 <Chu kieu="rat" co={13} mau={M.chu3} so style={{ width: 42 }}>{x.luc ? gioPhut(x.luc) : ""}</Chu>
                 <OLomIcon ic={icDung(x)} />
-                <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={{ flex: 1, minWidth: 0, paddingVertical: hep ? 8 : 0 }}>
                   <Chu kieu="rat" co={15} dong={1}>{x.ten}</Chu>
                   <Chu kieu="dam" co={12.5} mau={x.matMang ? M.canh : M.chu3} dong={1}>
                     {[x.matMang ? "● Mất mạng" : x.dangMo ? "● Đang mở" : null, (x.may ?? "").replace(/ của .*$/, "") || x.nen].filter(Boolean).join(" · ")}
                   </Chu>
+                  {/* #1260: màn hẹp ⇒ viên «10′ · không trừ sao» xuống dưới tên (đứng bên phải thì tên chỉ còn «…») */}
+                  {hep ? <View style={{ alignSelf: "flex-start", marginTop: 4 }}><Nhan chu={nhanDung(x).chu} loai={x.tinhGio ? "canh" : "xam"} /></View> : null}
                 </View>
-                <View style={{ alignSelf: "center" }}><Nhan chu={nhanDung(x).chu} loai={x.tinhGio ? "canh" : "xam"} /></View>
+                {hep ? null : <View style={{ alignSelf: "center" }}><Nhan chu={nhanDung(x).chu} loai={x.tinhGio ? "canh" : "xam"} /></View>}
               </Pressable>
             ))}
           </The>
@@ -342,12 +345,12 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
 });
 
 /** Ô số trên thẻ navy (Bàn bm2-trang-chu v44 `.o`: cao 52, vòng tiến độ 34 + icon, số 16 đậm + nhãn 11,5). `vong` 0..1. */
-function OSo({ vong, mau, ic, so, nhan, nhanDoc, mui, bam }: { vong: number; mau: string; ic: TenIcon; so: string; nhan: string; /** nhãn đọc màn hình */ nhanDoc?: string;
-  /** «›» cuối ô, không co (nhãn dài ở 320px có cắt «…» thì mũi tên vẫn còn) */ mui?: boolean; bam: () => void }) {
+function OSo({ vong, mau, ic, so, nhan, nhanDoc, mui, hep, bam }: { vong: number; mau: string; ic: TenIcon; so: string; nhan: string; /** nhãn đọc màn hình */ nhanDoc?: string;
+  /** «›» cuối ô, không co (nhãn dài ở 320px có cắt «…» thì mũi tên vẫn còn) */ mui?: boolean; /** #1260: ô nằm trong cột (màn hẹp) — rộng hết, không flex 1 */ hep?: boolean; bam: () => void }) {
   const C = 2 * Math.PI * 15, t = Math.max(0, Math.min(1, vong));
   return (
     <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={`${so}, ${nhanDoc ?? nhan}`}
-      style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 9, minHeight: 52, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 16,
+      style={{ ...(hep ? null : { flex: 1 }), minWidth: 0, flexDirection: "row", alignItems: "center", gap: 9, minHeight: 52, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 16,
         backgroundColor: "rgba(255,255,255,0.08)", boxShadow: "inset 0px 0px 0px 1px rgba(244,199,106,0.22)" }}>
       <View style={{ width: 34, height: 34, alignItems: "center", justifyContent: "center" }}>
         <Svg width={34} height={34} viewBox="0 0 36 36" style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}>

@@ -3,7 +3,7 @@
 // thanh tìm giả (bấm sang màn tìm), dòng đếm «Đã chọn N …», bong bóng Grow đầu màn. Token Clay (mau.ts, clay.ts), không chép CSS thô.
 import type { ReactNode } from "react";
 import { Image } from "expo-image";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { BONG, KHOI } from "./clay";
 import { ICON_3D } from "./icon-3d";
 import { MAU_NHOM, TEN_NHOM, type Nhom } from "./app-web";
@@ -32,15 +32,17 @@ export type MauMuc = keyof typeof MAU_MUC;
  *  màn hẹp (320) không cắt «Giúp Ba Mẹ» thành «Giúp B…». */
 export function TabMuc<T extends string>({ ds, dang, doi, cuon }: { ds: { ma: T; chu: string; ic?: TenIcon }[]; dang: T; doi: (m: T) => void; cuon?: boolean }) {
   // bàn bm1-ob-mau (19/11): 4 tab icon nét + chữ; tab đang chọn là viên trắng nổi, chữ đậm navy
+  // #1260: màn hẹp (< 360) bốn tab chia đều chỉ còn ~58px chữ («Vận…») ⇒ bỏ icon, tab rộng theo chữ (vẫn giãn lấp hàng)
+  const hep = useWindowDimensions().width < 360 && !cuon;
   const hang = (
     <View style={{ flexDirection: "row", gap: 6, paddingVertical: cuon ? 4 : 0 }} accessibilityRole="tablist">
       {ds.map((x) => {
         const on = x.ma === dang;
         return (
           <Pressable key={x.ma} onPress={() => doi(x.ma)} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={x.chu}
-            style={{ ...(cuon ? { paddingHorizontal: 14 } : { flex: 1, paddingHorizontal: 4 }), minHeight: 44, borderRadius: 22, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4,
+            style={{ ...(cuon ? { paddingHorizontal: 14 } : hep ? { flexGrow: 1, flexShrink: 1, paddingHorizontal: 4 } : { flex: 1, paddingHorizontal: 4 }), minHeight: 44, borderRadius: 22, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4,
               backgroundColor: on ? M.chinh : M.ranh, boxShadow: on ? BONG.ngoc : BONG.nho }}>
-            {x.ic ? <IconNet ten={x.ic} co={14} mau={on ? M.diem : M.chu2} /> : null}
+            {x.ic && !hep ? <IconNet ten={x.ic} co={14} mau={on ? M.diem : M.chu2} /> : null}
             <Text numberOfLines={1} style={{ fontFamily: F.rat, fontSize: 12.5, color: on ? M.diem : M.chu2 }}>{x.chu}</Text>
           </Pressable>
         );
