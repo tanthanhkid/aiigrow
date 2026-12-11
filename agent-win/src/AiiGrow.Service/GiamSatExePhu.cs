@@ -19,7 +19,7 @@ public sealed class GiamSatExePhu
     private long _lanSau;
     private bool _daBaoLoi;
     private readonly Dictionary<string, long> _daBao = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, (long Len, DateTime Mtime, (string O, string Product, string? Goc)? Kq)> _ky = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (DauTep Dau, long Luc, (string O, string Product, string? Goc)? Kq)> _ky = new(StringComparer.OrdinalIgnoreCase);
 
     public GiamSatExePhu(ILogger log, AgentRuntime rt, AppLockerController locker) { _log = log; _rt = rt; _locker = locker; }
 
@@ -324,13 +324,12 @@ public sealed class GiamSatExePhu
         return kq;
     }
 
-    /// <summary>O= của người ký + ProductName khi chữ ký Authenticode HỢP LỆ (WinVerifyTrust không mạng); không ký / hỏng ⇒ null. Nhớ theo độ dài + giờ sửa.</summary>
+    /// <summary>O= của người ký + ProductName khi chữ ký Authenticode HỢP LỆ (WinVerifyTrust không mạng); không ký / hỏng ⇒ null. Nhớ theo <see cref="DauTep"/> (#1214: không chỉ cỡ + giờ sửa).</summary>
     public (string O, string Product, string? Goc)? KyHopLe(string path)
     {
-        FileInfo fi;
-        try { fi = new FileInfo(path); if (!fi.Exists) return null; } catch { return null; }
+        if (DauTep.Doc(path) is not { } dau) return null;
         lock (_ky)
-            if (_ky.TryGetValue(path, out var c) && c.Len == fi.Length && c.Mtime == fi.LastWriteTimeUtc) return c.Kq;
+            if (_ky.TryGetValue(path, out var c) && DauTep.DungLai(c.Dau, c.Luc, dau, Environment.TickCount64)) return c.Kq;
         (string O, string Product, string? Goc)? kq = null;
         try
         {
@@ -347,7 +346,7 @@ public sealed class GiamSatExePhu
         lock (_ky)
         {
             if (_ky.Count > 500) _ky.Clear();
-            _ky[path] = (fi.Length, fi.LastWriteTimeUtc, kq);
+            _ky[path] = (dau, Environment.TickCount64, kq);
         }
         return kq;
     }

@@ -211,11 +211,11 @@ public static class QuetAppWindows
     }
 }
 
-/// <summary>Đọc băm / icon / chữ ký / phiên bản của exe trên Windows, có bộ nhớ đệm theo (đường dẫn, cỡ, giờ sửa).</summary>
+/// <summary>Đọc băm / icon / chữ ký / phiên bản của exe trên Windows, có bộ nhớ đệm theo (đường dẫn, <see cref="DauTep"/>) — #1214.</summary>
 public sealed class ThongTinTepWindows : IThongTinTep
 {
     private readonly BamTepCache _bam;
-    private readonly Dictionary<string, (long Len, DateTime Mtime, string? Icon, string? Ky)> _d = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (DauTep Dau, long Luc, string? Icon, string? Ky)> _d = new(StringComparer.OrdinalIgnoreCase);
 
     public ThongTinTepWindows(BamTepCache? bam = null) { _bam = bam ?? BamTepCache.Chung; }
 
@@ -223,9 +223,8 @@ public sealed class ThongTinTepWindows : IThongTinTep
 
     private (string? Icon, string? Ky) Doc(string p)
     {
-        var fi = new FileInfo(p);
-        if (!fi.Exists) return (null, null);
-        lock (_d) if (_d.TryGetValue(p, out var c) && c.Len == fi.Length && c.Mtime == fi.LastWriteTimeUtc) return (c.Icon, c.Ky);
+        if (DauTep.Doc(p) is not { } dau) return (null, null);
+        lock (_d) if (_d.TryGetValue(p, out var c) && DauTep.DungLai(c.Dau, c.Luc, dau, Environment.TickCount64)) return (c.Icon, c.Ky);
         string? icon = null, ky = null;
         try { icon = IconExe.PngBase64(p) ?? IconExe.PngMacDinh(); } catch { }
         try
@@ -238,7 +237,7 @@ public sealed class ThongTinTepWindows : IThongTinTep
             if (string.IsNullOrWhiteSpace(ky)) ky = null;
         }
         catch { }   // không ký ⇒ dùng Publisher của registry
-        lock (_d) { if (_d.Count > 4000) _d.Clear(); _d[p] = (fi.Length, fi.LastWriteTimeUtc, icon, ky); }
+        lock (_d) { if (_d.Count > 4000) _d.Clear(); _d[p] = (dau, Environment.TickCount64, icon, ky); }
         return (icon, ky);
     }
 

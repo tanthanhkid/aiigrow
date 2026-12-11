@@ -274,7 +274,8 @@ public static class ChanAppThat
         string.Join(";", luat.Select(l => l.Path ?? (l.HashData + ":" + l.HashLength)).OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
 }
 
-/// <summary>SHA-256 tệp có bộ nhớ đệm theo (đường dẫn, cỡ, giờ sửa) — không băm lại exe đang chạy mỗi nhịp 5 giây.</summary>
+/// <summary>SHA-256 tệp có bộ nhớ đệm theo (đường dẫn, <see cref="DauTep"/>) — không băm lại exe đang chạy mỗi nhịp 5 giây.
+/// #1214: khoá theo dấu nội dung (mã tệp NTFS + USN …), không chỉ cỡ + giờ sửa — thay nội dung giữ cỡ rồi đặt lại giờ sửa ⇒ băm lại.</summary>
 public sealed class BamTepCache
 {
     /// <summary>Tệp lớn hơn ngần này không băm (exe game vài GB — băm mỗi lần khởi động quá nặng).</summary>
@@ -282,37 +283,59 @@ public sealed class BamTepCache
     /// <summary>Một bộ đệm cho cả dịch vụ (đóng app + quét danh sách) — không băm cùng tệp hai lần.</summary>
     public static readonly BamTepCache Chung = new();
     private readonly HashSet<string> _dangBam = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (DauTep Dau, long Luc, string? Hash)> _d = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _k = new();
+    private readonly Func<string, DauTep?> _docDau;
+    private readonly Func<long> _dongHo;
 
-    /// <summary>Băm đã có (còn đúng cỡ + giờ sửa) thì trả; chưa có ⇒ băm ở luồng nền, trả null lần này (nhịp sau có) — không chặn vòng thực thi 5 giây
-    /// bằng việc băm exe vài trăm MB (review #126).</summary>
+    public BamTepCache() : this(DauTep.Doc, () => Environment.TickCount64) { }
+
+    /// <summary>Test: thay cách đọc dấu tệp và đồng hồ (ms).</summary>
+    internal BamTepCache(Func<string, DauTep?> docDau, Func<long> dongHo) { _docDau = docDau; _dongHo = dongHo; }
+
+    /// <summary>Băm đã có (dấu tệp không đổi) thì trả; chưa có ⇒ băm ở luồng nền, trả null lần này (nhịp sau có) — không chặn vòng thực thi 5 giây
+    /// bằng việc băm exe vài trăm MB (review #126). Dấu không chắc (ổ không có nhật ký USN) quá <see cref="DauTep.HanKhongChacMs"/> ⇒ băm lại ở nền,
+    /// nhịp này vẫn trả kết quả cũ (chỉ ổ đó: cửa sổ ≤ hạn + thời gian băm).</summary>
     public string? BamNen(string path)
     {
         try
         {
-            var fi = new FileInfo(path);
-            if (!fi.Exists) return null;
+            if (_docDau(path) is not { } dau) return null;
+            string? cu = null;
             lock (_k)
             {
-                if (_d.TryGetValue(path, out var c) && c.Len == fi.Length && c.Mtime == fi.LastWriteTimeUtc) return c.Hash;
-                if (!_dangBam.Add(path)) return null;
+                if (_d.TryGetValue(path, out var c) && c.Dau == dau)
+                {
+                    if (DauTep.DungLai(c.Dau, c.Luc, dau, _dongHo())) return c.Hash;
+                    cu = c.Hash;
+                }
+                if (!_dangBam.Add(path)) return cu;
             }
-            Task.Run(() => { try { Bam(path); } finally { lock (_k) _dangBam.Remove(path); } });
-            return null;
+            Task.Run(() => { try { BamThat(path, null); } finally { lock (_k) _dangBam.Remove(path); } });
+            return cu;
         }
         catch { return null; }
     }
-    private readonly Dictionary<string, (long Len, DateTime Mtime, string? Hash)> _d = new(StringComparer.OrdinalIgnoreCase);
-    private readonly object _k = new();
 
     public string? Bam(string path)
     {
         try
         {
-            var fi = new FileInfo(path);
-            if (!fi.Exists) return null;
-            lock (_k) if (_d.TryGetValue(path, out var c) && c.Len == fi.Length && c.Mtime == fi.LastWriteTimeUtc) return c.Hash;
+            if (_docDau(path) is not { } dau) return null;
+            lock (_k) if (_d.TryGetValue(path, out var c) && DauTep.DungLai(c.Dau, c.Luc, dau, _dongHo())) return c.Hash;
+            return BamThat(path, dau);
+        }
+        catch { return null; }
+    }
+
+    /// <summary>Băm nội dung và lưu kèm dấu đọc TRƯỚC khi băm: tệp bị ghi trong lúc băm ⇒ dấu lần sau khác ⇒ băm lại, không giữ băm lệch.</summary>
+    private string? BamThat(string path, DauTep? dauTruoc)
+    {
+        try
+        {
+            if ((dauTruoc ?? _docDau(path)) is not { } dau) return null;
             string? h = null;
-            if (fi.Length <= ToiDaByte)
+            if (dau.Dai <= ToiDaByte)
             {
                 using var s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16);
                 h = Convert.ToHexString(SHA256.HashData(s)).ToLowerInvariant();
@@ -320,7 +343,7 @@ public sealed class BamTepCache
             lock (_k)
             {
                 if (_d.Count > 4000) _d.Clear();
-                _d[path] = (fi.Length, fi.LastWriteTimeUtc, h);
+                _d[path] = (dau, _dongHo(), h);
             }
             return h;
         }
