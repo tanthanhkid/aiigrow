@@ -180,6 +180,14 @@ final class MayChuGia: MayChuApi, @unchecked Sendable {
     if matMang { throw LoiApi(chu: "mất mạng") }
     lanNhatKy.append((duong, than))
   }
+  /// #1136 câu trả lời «nhiệm vụ khi mở máy» — `matMang` ⇒ lỗi mạng; `hoiNhiemVuLoi` ⇒ máy chủ từ chối.
+  @Khoa var lanHoiNhiemVu: [[String: Any]] = []
+  var hoiNhiemVuLoi: LoiApi?
+  func guiHoiNhiemVu(_ than: [String: Any]) async throws {
+    if matMang { throw LoiApi(chu: "mất mạng") }
+    if let e = hoiNhiemVuLoi { throw e }
+    lanHoiNhiemVu.append(than)
+  }
 }
 
 /// Đồng hồ điều khiển được cho test.

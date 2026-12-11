@@ -131,6 +131,10 @@ final class ChupClayTests: XCTestCase {
     let m15 = ChonTenModel(goi: goi); m15.hoSo = hoSo; m15.buoc = .baMeMa; m15.ma = "48"
     chup(ManChonTenView(m: m15), "15-ba-me-nhap-ma", man, dir: dir)
     chup(BaMeDangDungView(den: Date().addingTimeInterval(1800), khoaLai: {}), "16-ba-me-dang-dung", dir: dir)
+    // #1136: hỏi nhiệm vụ khi mở máy — bước ghi (gợi ý) + bước «Con chắc là…»
+    chup(HoiNhiemVuView(m: HoiNhiemVuModel()), "1136-hoi-nhiem-vu", dir: dir)
+    let hc = HoiNhiemVuModel(); hc.buoc = .chac
+    chup(HoiNhiemVuView(m: hc), "1136-con-chac-chu", dir: dir)
     // màn khoá theo bé
     var tk = tt(cheDo: .khoa, lyDo: "het_gio", dem: nil); tk.beTen = "Bảo Anh"; tk.nguoiDung = "con"; tk.phutSao = 0; tk.soSao = SoSao(sao: 0)
     let khoa = TrayModel(); khoa.capNhat(tk)

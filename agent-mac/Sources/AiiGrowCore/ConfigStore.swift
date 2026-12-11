@@ -55,6 +55,10 @@ public struct CauHinhMay: Codable, Equatable {
   public var goiOffline: [String: GoiOfflineBe]?
   /// #1007: `tuDangXuat` của lượt dong-bo được gần nhất (nil = chưa đồng bộ lần nào ⇒ không áp tự đăng xuất).
   public var tuDangXuat: TuDangXuatCauHinh?
+  /// #1136: `hoiNhiemVu` dong-bo cuối theo bé (khoá = id bé; "" = máy riêng / máy chủ chưa có PIN theo bé) — mất mạng vẫn biết có hỏi không.
+  public var hoiNhiemVu: [String: Bool]?
+  /// #1136: câu trả lời «nhiệm vụ khi mở máy» chờ gửi (mất mạng) — gửi sau lần đồng bộ được kế tiếp.
+  public var traLoiNhiemVuCho: [TraLoiNhiemVu] = []
 
   public init() {}
   public var daGhep: Bool { !token.isEmpty }
@@ -82,6 +86,8 @@ public struct CauHinhMay: Codable, Equatable {
     saiPin = (try? c.decodeIfPresent(BoDemSaiPin.self, forKey: .saiPin)) ?? nil
     goiOffline = (try? c.decodeIfPresent([String: GoiOfflineBe].self, forKey: .goiOffline)) ?? nil
     tuDangXuat = (try? c.decodeIfPresent(TuDangXuatCauHinh.self, forKey: .tuDangXuat)) ?? nil
+    hoiNhiemVu = (try? c.decodeIfPresent([String: Bool].self, forKey: .hoiNhiemVu)) ?? nil
+    traLoiNhiemVuCho = g(.traLoiNhiemVuCho, [])
   }
 }
 

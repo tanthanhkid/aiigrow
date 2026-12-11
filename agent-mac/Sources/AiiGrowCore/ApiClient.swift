@@ -73,6 +73,8 @@ public protocol MayChuApi: AnyObject {
   func mayChung(_ method: String, _ path: String, _ than: [String: Any]?) async throws -> Data
   /// P1 (07/11): long-poll `GET cho-thay-doi?ver=N` — máy chủ giữ ≤ ~25 giây, trả ngay khi Ba Mẹ đổi gì. `ver` nil ⇒ lấy mốc ngay.
   func choThayDoi(ver: Int?) async throws -> KetQuaCho
+  /// #1136: POST api/device/hoi-nhiem-vu {luaChon, noiDung, luc, ma, con?} — câu trả lời của bé khi mở máy (`ma` một lần).
+  func guiHoiNhiemVu(_ than: [String: Any]) async throws
 }
 
 /// Đường máy dùng chung daemon được gọi (không cho đi đường tuỳ ý).
@@ -111,6 +113,7 @@ public extension MayChuApi {
   func guiPhienBu(_ than: [String: Any]) async throws {}
   func ghepGoi(token: String, tenMay: String) async throws -> KetQuaGhep { throw LoiApi(maHttp: 404, ma: "khong_co_duong", chu: "Máy chủ chưa hỗ trợ ghép một chạm") }
   func guiNhatKy(_ duong: String, _ than: [String: Any]) async throws {}
+  func guiHoiNhiemVu(_ than: [String: Any]) async throws { throw LoiApi(maHttp: 404, ma: "khong_co_duong", chu: "Máy chủ chưa hỗ trợ hỏi nhiệm vụ") }
   func hoSoDns() async throws -> Data { throw LoiApi(maHttp: 404, ma: "khong_co_duong", chu: "Máy chủ chưa có hồ sơ DNS") }
   func xinDuyet(muc: String, ten: String?, lyDo: String?, kieu: String?) async throws -> KetQuaYeuCau {
     try await taoYeuCau(loai: kieu == "web" ? "mo_web" : "cai_app", phut: nil, giaTri: muc, lyDo: lyDo ?? "")
@@ -177,6 +180,8 @@ public final class ApiClient: MayChuApi {
   }
 
   public func guiNhatKy(_ duong: String, _ than: [String: Any]) async throws { _ = try await gui("POST", "api/device/" + duong, than) }
+
+  public func guiHoiNhiemVu(_ than: [String: Any]) async throws { _ = try await gui("POST", "api/device/hoi-nhiem-vu", than) }
 
   public func choThayDoi(ver: Int?) async throws -> KetQuaCho {
     let d = try await guiTho("GET", ChoThayDoi.duong(ver: ver), nil, phien: phienCho)
@@ -258,6 +263,7 @@ public final class ApiClient: MayChuApi {
     if let o = try? JSONSerialization.jsonObject(with: raw) as? [String: Any] {
       if let ds = o["dsCon"] as? [Any] { kq.dsCon = ds.compactMap { chuoi($0) } }
       kq.tuDangXuat = TuDangXuatCauHinh.doc(o)        // #1007: máy chung tự đăng xuất
+      kq.hoiNhiemVu = HoiNhiemVu.doc(o)               // #1136: hỏi bé về nhiệm vụ khi mở máy
     }
     return kq
   }
