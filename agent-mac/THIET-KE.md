@@ -62,7 +62,8 @@ lệnh của Con chỉ nhận từ uid Con; `ghep` chỉ từ uid nhóm admin v�
 ### 3g. Hỏi nhiệm vụ khi mở máy (#1136, 11/12 — hợp đồng chung mọi máy Con)
 - Máy chủ gửi `hoiNhiemVu: Bool` ở gốc dong-bo (công tắc Ba Mẹ bật theo bé; máy chủ cũ ⇒ false). Daemon nhớ theo bé (`CauHinhMay.hoiNhiemVu[id bé]`, "" = máy riêng / máy chủ chưa có PIN theo bé) ⇒ `TrangThai.hoiNhiemVu` (chỉ phiên Con; chưa ai vào / Ba Mẹ dùng ⇒ nil).
 - Khay (`HoiNhiemVuViews.swift`, logic thuần `HoiNhiemVu.swift` · `BoHenHoiNhiemVu`): sự kiện «mở máy» = khay khởi động trong phiên đăng nhập, bé đăng nhập trên máy dùng chung, mở khoá màn hình / máy thức / quay lại phiên sau khi khoá / ngủ ≥ 30 phút (`HoiNhiemVu.nguongKhoaGiay`). Bé đang dùng + công tắc bật ⇒ cửa sổ nổi trên cùng (trên cả màn khoá / chọn tên), không nút đóng, Esc không bỏ qua; KHÔNG đổi trạng thái khoá.
-- «Xong» ≥ 5 chữ (tách theo khoảng trắng) ⇒ `co_viec`; trống / ít hơn ⇒ «Con chắc là không còn nhiệm vụ nào ở trường chứ?» (chac_khong / lam_tren_may / de_sau, «Quay lại ghi nhiệm vụ»). Mọi lựa chọn đóng màn ngay.
+- «Xong» ≥ 5 chữ ⇒ `co_viec`; trống / ít hơn ⇒ «Con chắc là không còn nhiệm vụ nào ở trường chứ?» (chac_khong / lam_tren_may / de_sau, «Quay lại ghi nhiệm vụ»). Mọi lựa chọn đóng màn ngay. Đếm chữ = dãy `[\p{L}\p{M}\p{N}]+` sau NFC (khớp máy chủ; «. . . . .» = 0 chữ).
+- Ba Mẹ: nút chữ nhỏ «Ba Mẹ mở máy ›» trên màn hỏi ⇒ `moBaMeMa()`, cất màn KHÔNG gửi gì. Bảng nhập mã Ba Mẹ mở / `nguoiDung == "ba_me"` ⇒ bỏ lượt hỏi (`BoHenHoiNhiemVu.baMeMo`), Ba Mẹ trả máy thẳng cho bé không hỏi lại; màn hỏi không cướp phím khi bảng mã đang mở.
 - IPC `traLoiNhiemVu(luaChon, noiDung, ma)` (chỉ uid Con) ⇒ daemon ghi giờ, `POST api/device/hoi-nhiem-vu`; mất mạng / 5xx ⇒ `traLoiNhiemVuCho` (≤ 20, gửi sau lần đồng bộ được); thân luôn kèm `con` = bé đã trả lời (khi biết); 4xx ⇒ bỏ + log.
 
 ## 4. Ghép máy

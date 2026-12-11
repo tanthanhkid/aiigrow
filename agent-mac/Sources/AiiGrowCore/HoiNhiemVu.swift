@@ -27,10 +27,13 @@ public enum HoiNhiemVu {
     case coViec = "co_viec", chacKhong = "chac_khong", lamTrenMay = "lam_tren_may", deSau = "de_sau"
   }
 
-  /// Số chữ = số phần tách theo khoảng trắng (như `noiDung.trim().split(/\s+/)` của máy chủ / các máy Con khác); rỗng ⇒ 0.
+  /// Số chữ = số dãy chữ cái / dấu / chữ số `[\p{L}\p{M}\p{N}]+` sau chuẩn hoá NFC — khớp máy chủ #1223 (dấu câu không phải chữ:
+  /// «. . . . .» = 0 chữ). Rỗng ⇒ 0.
   public static func demChu(_ s: String) -> Int {
-    s.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).count
+    let n = s.precomposedStringWithCanonicalMapping
+    return demChuRe.numberOfMatches(in: n, range: NSRange(n.startIndex..., in: n))
   }
+  private static let demChuRe = try! NSRegularExpression(pattern: "[\\p{L}\\p{M}\\p{N}]+")
 
   /// Đủ ≥ 5 chữ ⇒ «Xong» gửi `co_viec`; thiếu ⇒ bước 2.
   public static func duChu(_ s: String) -> Bool { demChu(s) >= soChuToiThieu }
@@ -80,10 +83,14 @@ public struct BoHenHoiNhiemVu: Equatable, Sendable {
   public private(set) var khoaTu: Date?
   private var daThay = false
   private var beTruoc: String?
+  /// Lượt trước là Ba Mẹ đang dùng máy (`nguoiDung == "ba_me"`) — Ba Mẹ trả máy lại cho bé không phải «bé đăng nhập».
+  private var baMeTruoc = false
 
   public init() {}
 
   public mutating func khoiDong(now: Date) { choTu = now }
+  /// Ba Mẹ mở bảng nhập mã / đang dùng máy ⇒ bỏ lượt hỏi đang chờ (không gửi gì); Ba Mẹ trả máy lại cho bé cũng không hỏi lại lượt này.
+  public mutating func baMeMo() { choTu = nil; baMeTruoc = true }
   public mutating func khoa(now: Date) { if khoaTu == nil { khoaTu = now } }
   /// Mở khoá màn hình / máy thức / quay lại phiên: khoá đủ lâu ⇒ coi như mở máy.
   public mutating func moKhoa(now: Date) {
@@ -106,8 +113,12 @@ public struct BoHenHoiNhiemVu: Equatable, Sendable {
   public mutating func xet(_ t: TrangThai?, now: Date) -> Bool {
     guard let t else { return false }
     let be = BoHenHoiNhiemVu.khoaBe(t)
-    if daThay, let be, be != beTruoc { choTu = now }          // bé vừa đăng nhập (từ màn chọn tên / Ba Mẹ / bé khác)
+    let laBaMe = t.laPhienCon && t.nguoiDung == "ba_me"
+    // bé vừa đăng nhập (từ màn chọn tên / bé khác); Ba Mẹ trả máy thẳng cho bé ⇒ không tính là mở máy
+    if daThay, let be, be != beTruoc, !baMeTruoc { choTu = now }
     daThay = true; beTruoc = be
+    if laBaMe { baMeMo(); return false }                      // Ba Mẹ đang dùng ⇒ bỏ lượt hỏi
+    baMeTruoc = false
     guard let c = choTu else { return false }
     if now.timeIntervalSince(c) > BoHenHoiNhiemVu.choToiDaGiay { choTu = nil; return false }
     guard be != nil else { return false }                     // màn chọn tên / Ba Mẹ đang dùng ⇒ không hỏi (chờ bé vào)

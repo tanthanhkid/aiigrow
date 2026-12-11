@@ -12,6 +12,8 @@ import AiiGrowCore
   @Published var noiDung = ""
   /// Gửi lựa chọn (khay đóng màn ngay).
   var tra: (HoiNhiemVu.LuaChon, String) -> Void = { _, _ in }
+  /// «Ba Mẹ mở máy»: cất màn hỏi KHÔNG gửi câu trả lời, mở bảng nhập mã Ba Mẹ (TrayApp.moBaMeMa).
+  var baMe: () -> Void = {}
 
   /// «Xong»: ≥ 5 chữ ⇒ `co_viec`; để trống / < 5 chữ ⇒ bước 2 (giữ chữ đã gõ).
   func bamXong() {
@@ -19,6 +21,7 @@ import AiiGrowCore
   }
   func chon(_ lc: HoiNhiemVu.LuaChon) { tra(lc, noiDung) }
   func quayLai() { buoc = .ghi }
+  func baMeMo() { baMe() }
 }
 
 struct HoiNhiemVuView: View {
@@ -31,6 +34,11 @@ struct HoiNhiemVuView: View {
       case .ghi: buocGhi
       case .chac: buocChac
       }
+      // Ba Mẹ không phải ghi câu trả lời giả cho bé để tới bảng nhập mã
+      Button(action: { m.baMeMo() }) {
+        Text("Ba Mẹ mở máy ›").font(.clay(size: 12, weight: .semibold)).foregroundColor(ClayMau.chu3.opacity(0.8))
+      }
+      .buttonStyle(.plain).frame(maxWidth: .infinity, alignment: .trailing)
     }
     .padding(22).clayThe(bo: 28).vaoLanLuot(0)
     .padding(22).padding(.bottom, 12).frame(width: 500).nenClay()
@@ -89,10 +97,14 @@ final class CuaSoHoiNhiemVu: NSWindow {
   private var cuaSo: CuaSoHoiNhiemVu?
   /// Trạng thái daemon mới nhất (nil = mất kết nối daemon ⇒ chưa quyết).
   private let layTrangThai: () -> TrangThai?
+  /// Bảng nhập mã Ba Mẹ đang mở (TrayApp.epBaMeMa) ⇒ không hiện / không kéo màn hỏi lên, không cướp phím.
+  private let baMeDangNhapMa: () -> Bool
 
-  init(layTrangThai: @escaping () -> TrangThai?) {
+  init(layTrangThai: @escaping () -> TrangThai?, baMeDangNhapMa: @escaping () -> Bool = { false }, moBaMe: @escaping () -> Void = {}) {
     self.layTrangThai = layTrangThai
+    self.baMeDangNhapMa = baMeDangNhapMa
     m.tra = { [weak self] lc, nd in self?.traLoi(lc, nd) }
+    m.baMe = moBaMe
     let dnc = DistributedNotificationCenter.default()
     dnc.addObserver(forName: Notification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in
       Task { @MainActor in self?.boHen.khoa(now: Date()) }
@@ -119,6 +131,7 @@ final class CuaSoHoiNhiemVu: NSWindow {
 
   /// Mỗi lần khay nhận trạng thái daemon (TrayApp.hoiAsync).
   func xet(_ t: TrangThai?) {
+    if baMeDangNhapMa() { baMeMo(); return }
     if let w = cuaSo {
       // bé rời máy (về màn chọn tên / Ba Mẹ dùng) ⇒ cất màn hỏi, không gửi gì
       if let t, BoHenHoiNhiemVu.khoaBe(t) == nil { w.orderOut(nil); cuaSo = nil }
@@ -129,9 +142,15 @@ final class CuaSoHoiNhiemVu: NSWindow {
 
   /// Màn khoá / chọn tên AiiGrow vừa dựng lại ⇒ màn hỏi giữ trên cùng và nhận phím.
   func duaLenTren() {
-    guard let w = cuaSo else { return }
+    guard let w = cuaSo, !baMeDangNhapMa() else { return }
     w.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
+  }
+
+  /// Ba Mẹ mở bảng nhập mã: cất màn hỏi, KHÔNG gửi gì, bỏ lượt hỏi này (BoHenHoiNhiemVu.baMeMo).
+  func baMeMo() {
+    cuaSo?.orderOut(nil); cuaSo = nil
+    boHen.baMeMo()
   }
 
   private func hien() {

@@ -33,4 +33,16 @@ final class HoiNhiemVuKhayTests: XCTestCase {
     m.chon(.deSau)
     XCTAssertEqual(gui.map(\.0), [.deSau])
   }
+
+  func testBaMeMoMayKhongGuiTraLoi() {
+    let m = HoiNhiemVuModel()
+    var gui: [HoiNhiemVu.LuaChon] = []
+    var baMe = 0
+    m.tra = { lc, _ in gui.append(lc) }
+    m.baMe = { baMe += 1 }
+    m.noiDung = "Bài tập Toán trang 25"
+    m.baMeMo()
+    XCTAssertEqual(baMe, 1)
+    XCTAssertTrue(gui.isEmpty, "Ba Mẹ mở máy ⇒ không ghi câu trả lời thay bé")
+  }
 }

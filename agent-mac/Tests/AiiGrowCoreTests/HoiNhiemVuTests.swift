@@ -13,6 +13,12 @@ final class HoiNhiemVuTests: XCTestCase {
     XCTAssertFalse(HoiNhiemVu.duChu("Bài tập Toán trang"))
     XCTAssertTrue(HoiNhiemVu.duChu("Bài tập Toán trang 25"))
     XCTAssertFalse(HoiNhiemVu.duChu("asdfghjkl"), "gõ liền không có nghĩa ⇒ 1 chữ")
+    // khớp máy chủ #1223: dãy [\p{L}\p{M}\p{N}]+ sau NFC — dấu câu không phải chữ
+    XCTAssertEqual(HoiNhiemVu.demChu(". . . . ."), 0)
+    XCTAssertFalse(HoiNhiemVu.duChu("- - - - - -"))
+    XCTAssertEqual(HoiNhiemVu.demChu("Toán,Văn.Anh!Sử?Địa"), 5, "dấu câu tách chữ")
+    XCTAssertEqual(HoiNhiemVu.demChu("Ho\u{0323}c ba\u{0300}i"), 2, "tiếng Việt dựng sẵn hay tổ hợp (NFD) đều đếm như nhau")
+    XCTAssertEqual(HoiNhiemVu.demChu("Học\u{00A0}bài trang 25 nhé"), 5)
   }
 
   func testChuGiaoDienDungHopDong() {
@@ -111,8 +117,29 @@ final class HoiNhiemVuTests: XCTestCase {
     XCTAssertTrue(b.xet(tt(beId: "c2"), now: t0.addingTimeInterval(110)))
     XCTAssertFalse(b.xet(tt(nguoiDung: "ba_me", beId: nil, hoi: nil), now: t0.addingTimeInterval(120)))
     XCTAssertFalse(b.xet(tt(nguoiDung: "ba_me", beId: nil, hoi: nil), now: t0.addingTimeInterval(125)), "Ba Mẹ đang dùng ⇒ không hỏi")
-    // bé vào lại (cùng bé c2) sau Ba Mẹ ⇒ vẫn là một lần đăng nhập ⇒ hỏi
-    XCTAssertTrue(b.xet(tt(beId: "c2"), now: t0.addingTimeInterval(130)))
+    // Ba Mẹ trả máy thẳng cho bé (không qua màn chọn tên) ⇒ không phải bé đăng nhập ⇒ không hỏi lại
+    XCTAssertFalse(b.xet(tt(beId: "c2"), now: t0.addingTimeInterval(130)))
+    // bé ra màn chọn tên rồi vào lại ⇒ đăng nhập mới ⇒ hỏi
+    XCTAssertFalse(b.xet(tt(nguoiDung: "chua", beId: nil, hoi: nil), now: t0.addingTimeInterval(140)))
+    XCTAssertTrue(b.xet(tt(beId: "c2"), now: t0.addingTimeInterval(150)))
+  }
+
+  func testBaMeMoThiKhongHoiLaiLuotNay() {
+    let t0 = Date(timeIntervalSince1970: 1_760_000_000)
+    // Ba Mẹ mở bảng nhập mã trước khi màn hỏi hiện (vd. công tắc chưa biết) ⇒ bỏ lượt, kể cả khi đồng bộ xong
+    var b = BoHenHoiNhiemVu(); b.khoiDong(now: t0)
+    XCTAssertFalse(b.xet(tt(hoi: nil), now: t0))
+    b.baMeMo()
+    XCTAssertFalse(b.xet(tt(hoi: true), now: t0.addingTimeInterval(5)), "Ba Mẹ huỷ bảng mã, bé vẫn dùng ⇒ không hỏi lại")
+    // Ba Mẹ vào máy (ba_me) rồi trả máy riêng lại cho bé ⇒ không hỏi
+    var c = BoHenHoiNhiemVu(); c.khoiDong(now: t0)
+    XCTAssertFalse(c.xet(tt(nguoiDung: "ba_me", beId: nil, hoi: nil), now: t0), "Ba Mẹ đang dùng ⇒ bỏ lượt")
+    XCTAssertFalse(c.xet(tt(nguoiDung: nil, beId: nil, hoi: true), now: t0.addingTimeInterval(60)))
+    XCTAssertFalse(c.xet(tt(nguoiDung: nil, beId: nil, hoi: true), now: t0.addingTimeInterval(65)))
+    // lượt mở máy sau (khoá ≥ 30 phút) vẫn hỏi
+    c.khoa(now: t0.addingTimeInterval(100))
+    c.moKhoa(now: t0.addingTimeInterval(100 + HoiNhiemVu.nguongKhoaGiay))
+    XCTAssertTrue(c.xet(tt(nguoiDung: nil, beId: nil, hoi: true), now: t0.addingTimeInterval(101 + HoiNhiemVu.nguongKhoaGiay)))
   }
 
   func testMayRiengVaMayChuCu() {

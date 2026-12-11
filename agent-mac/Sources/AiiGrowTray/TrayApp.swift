@@ -57,7 +57,7 @@ final class TrayApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
   lazy var hoiNhiemVu = HoiNhiemVuKhay(layTrangThai: { [weak self] in
     guard let self, !self.model.matKetNoi else { return nil }
     return self.model.tt
-  })
+  }, baMeDangNhapMa: { [weak self] in self?.epBaMeMa ?? false }, moBaMe: { [weak self] in self?.moBaMeMa() })
 
   func applicationDidFinishLaunching(_ n: Notification) {
     item = NSStatusItem.systemStatusItem
@@ -255,6 +255,7 @@ final class TrayApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
   }
   /// «Ba Mẹ mở máy ›» (màn khoá, app Con): màn «Ba Mẹ nhập mã» toàn màn hình.
   func moBaMeMa() {
+    hoiNhiemVu.baMeMo()                             // #1136: cất màn hỏi, không gửi câu trả lời, không hỏi lại lượt này
     cuaSoApp?.close()
     chonTen.cau = nil; chonTen.ma = ""; chonTen.buoc = .baMeMa
     epBaMeMa = true
