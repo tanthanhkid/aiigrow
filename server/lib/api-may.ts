@@ -34,6 +34,7 @@ import { coNoi } from "./may-nhieu-con.ts";
 import { chinhSachWebCho } from "./web.ts";
 import { choThayDoi, phienBanDoi } from "./cho-thay-doi.ts";
 import { dsConMay, dungWindows } from "./goi-offline.ts";
+import { hoiNhiemVuCua, luuTraLoi } from "./hoi-nhiem-vu.ts";
 
 export const xuLyMay = (req: Request, p: string[]): Promise<Response> => // chỉ hai đường nóng dùng bộ nhớ đệm trong yêu cầu; long-poll cho-thay-doi PHẢI đọc DB mới mỗi vòng
   p.join("/") === "dong-bo" || p.join("/") === "nhip" ? trongYeuCau(() => xuLyMay0(req, p)) : xuLyMay0(req, p);
@@ -100,12 +101,14 @@ async function xuLyMay0(req: Request, p: string[]): Promise<Response> {
       // #1005: `tuDangXuat` {phut, hoiTruocGiay} | null — máy chung tự đăng xuất bé sau N phút không dùng (lib/tu-dang-xuat.ts)
       return json({ ...pol, phienBanThayDoi, nextCheckSec: windows.nextCheckSec, lenh, windows, nguoiDung, dsCon,
         tuDangXuat: tuDangXuatPolicy(dsCon.length, may.platform, may.tu_dang_xuat_phut), ...(bmDen ? { baMeDung: { den: bmDen.toISOString() } } : {}),
+        hoiNhiemVu: await hoiNhiemVuCua(con),   // #1136: bé đang dùng máy được Ba Mẹ bật màn «còn nhiệm vụ nào chưa làm không?» (không bé ⇒ false)
         ...(danhSachApp ? { danhSachApp } : {}) });
     }
     if (d === "nhip") {
       // L13: nhịp trả chính sách của bé đang đăng nhập (`con`) + ai đang dùng máy; Ba Mẹ dùng ⇒ `baMeDung` + grantEndsAt tới hạn (máy mở hết)
       const phienBanThayDoi = await phienBanDoi(may.family_id);   // trước chính sách (như dong-bo)
-      const r: Record<string, unknown> = { ...(await nhipMay(may, con, b)), phienBanThayDoi, nguoiDung: await nguoiDungMay(may, con), dsCon: await dsConMay(may.id) };
+      const r: Record<string, unknown> = { ...(await nhipMay(may, con, b)), phienBanThayDoi, nguoiDung: await nguoiDungMay(may, con), dsCon: await dsConMay(may.id),
+        hoiNhiemVu: await hoiNhiemVuCua(con) };   // #1136
       if (bmDen) {
         const den = [r.grantEndsAt, bmDen.toISOString()].filter((x): x is string => typeof x === "string").sort().pop()!;
         Object.assign(r, { baMeDung: { den: bmDen.toISOString() }, grantEndsAt: den, moDen: den });
@@ -137,6 +140,14 @@ async function xuLyMay0(req: Request, p: string[]): Promise<Response> {
       const cb = await conChoBu(may, con, b.id, bmDen ? null : b.con);   // Ba Mẹ đang dùng máy ⇒ không nhận `con` agent gửi (không tính cho bé)
       if (!cb) throw new LoiNghiepVu(b.id && !con ? "khong_thay" : "chua_chon_con", b.id && !con ? "Không thấy phiên trên máy này" : "Chọn tên con trước", b.id && !con ? 404 : 409);
       return json(await buPhien(may, cb, b));
+    }
+    // #1136: câu trả lời màn «Con nghĩ còn nhiệm vụ nào con chưa làm không?» — ghi cho bé đã trả lời: `con` trong thân (bé nối với máy này) thắng
+    // bé đang dùng máy, để câu gửi bù trong hàng chờ không bị ghi sang bé khác đã đăng nhập sau; không có / không nối ⇒ bé đang dùng máy
+    if (d === "hoi-nhiem-vu" && req.method === "POST") {
+      const bCon = typeof b.con === "string" && b.con ? b.con : null;
+      const ai = (bCon && (bCon === con || (may.child_id ? bCon === may.child_id : await coNoi(may.id, bCon))) ? bCon : null) ?? con;
+      if (!ai) throw new LoiNghiepVu("chua_chon_con", "Chọn tên con trước", 409);
+      return json(await luuTraLoi(may.family_id, ai, may.id, b));
     }
     if (!con) throw new LoiNghiepVu("chua_chon_con", "Chọn tên con trước", 409);
     // 07/11 (V1): ví quà của bé đang đăng nhập trên máy — lib/vi-qua-may.ts

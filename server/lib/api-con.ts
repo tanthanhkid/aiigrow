@@ -17,6 +17,7 @@ import { xinDuyet } from "./che-do-chan.ts";
 import { cheDoCua } from "./chan-co-ban.ts";
 import { xuLyConSao } from "./api-sao.ts";
 import { xuLyConS3 } from "./api-s3.ts";
+import { luuTraLoi } from "./hoi-nhiem-vu.ts";
 
 async function conGoi(req: Request): Promise<(Con & { device_id: string | null }) | null> {
   const t = bearer(req);
@@ -41,7 +42,14 @@ export async function xuLyCon(req: Request, p: string[]): Promise<Response> {
       const loiKhen = await q(`select id, noi_dung, phan_hoi, created_at from messages where child_id = $1 order by created_at desc limit 5`, [c.id]);
       // #262: cheDo — «Hôm nay Ba Mẹ để chế độ Mở hết · không tính phút» (them-upgropiw)
       const cheDo = cheDoCua((c as { che_do_chan?: unknown }).che_do_chan);
-      return json({ con: { id: c.id, ten: c.ten, nhom: c.nhom, avatar: c.avatar, daChao: !!c.chao_luc }, ...(await homNay(c.family_id, c.id)), loiKhen, cheDo });
+      // #1136: hoiNhiemVu — Ba Mẹ bật màn «Con nghĩ còn nhiệm vụ nào con chưa làm không?» khi mở máy
+      return json({ con: { id: c.id, ten: c.ten, nhom: c.nhom, avatar: c.avatar, daChao: !!c.chao_luc }, ...(await homNay(c.family_id, c.id)), loiKhen, cheDo,
+        hoiNhiemVu: (c as { hoi_nhiem_vu?: unknown }).hoi_nhiem_vu === true });
+    }
+    // #1136: phiên Con chỉ ghi câu trả lời của chính bé — câu gửi bù của bé khác (`con` khác) ⇒ 409, máy giữ lại chờ bé đó vào
+    if (d === "hoi-nhiem-vu" && post) {
+      if (typeof b.con === "string" && b.con && b.con !== c.id) return loi("khac_con", "Câu trả lời của bé khác", 409);
+      return json(await luuTraLoi(c.family_id, c.id, c.device_id, b));
     }
     if (d === "chao" && post) return json({ diemChaoMung: await chaoMung(c.id) });
     if (d === "nhiem-vu" && get) return json({ ds: await nv.nvCuaCon(c.id) });

@@ -939,4 +939,6 @@ export const SCHEMA_APP_WEB = [
   `alter table tasks add column if not exists bang_chung_ds text[]`,
   // #1159: chưa nhận video ⇒ việc cũ loại video thành «anh» (khay Mac / agent cũ đọc thẳng cột bang_chung — chỉ hiện chọn ảnh khi = anh). Chạy lại: 0 dòng.
   `update tasks set bang_chung = 'anh' where bang_chung = 'video'`,
+  // #1136: Ba Mẹ bật «Hỏi con về nhiệm vụ khi mở máy» theo bé (mặc định TẮT) — lib/hoi-nhiem-vu.ts
+  `alter table children add column if not exists hoi_nhiem_vu boolean not null default false`,
 ];

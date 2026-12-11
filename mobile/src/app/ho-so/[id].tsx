@@ -7,12 +7,13 @@ import { canSuaMay } from "@/lib/trang-thai-may";
 import { laMayChung } from "@/lib/may-nhieu-con";
 import { tomTatGioiHan, type GioiHan } from "@/lib/gioi-han";
 import { router, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { bm, type GiaDinh } from "@/lib/api";
 import {
   CAU_TRONG_GIUP, HangViec, mauCon, TieuMuc, tenGoi, quyenToi, soAppDuocMo, tuoiCua, type ConCt, type LuatDem, type NhiemVuMoi,
 } from "@/lib/hang-ngay";
-import { Avt, ChoTai, Chu, Icon, Icon3D, M, Man, NhanMen, Nut, The, useHoanTac, useTai } from "@/lib/ui";
+import { Avt, ChoTai, Chu, CongTac, Icon, Icon3D, M, Man, NhanMen, Nut, The, useHoanTac, useTai } from "@/lib/ui";
 import { saoChep } from "@/lib/luu-tep";
 import { HangChonBe } from "@/lib/ui-chung";
 import { KHOI, MEN, HERO, KHOI_HERO } from "@/lib/clay";
@@ -40,6 +41,14 @@ export default function HoSoCon() {
   // Tải riêng: lỗi thì chỉ ẩn mục này, không hỏng cả màn.
   const lk = useTai(() => bm.goi<{ ma: string }>(`con/${id}/lien-ket-aiirob`));
   const { bao, noi } = useHoanTac();
+  // #1136: «Hỏi con về nhiệm vụ khi mở máy» — lật ngay trên màn, lưu xong mới mở khoá công tắc; lỗi ⇒ trả về như cũ + báo
+  const [hoi, setHoi] = useState<{ bat: boolean; luu: boolean } | null>(null);
+  const doiHoi = (v: boolean) => {
+    setHoi({ bat: v, luu: true });
+    bm.goi(`con/${id}/hoi-nhiem-vu`, { bat: v })
+      .then(() => { setHoi({ bat: v, luu: false }); bao(v ? "Đã bật — mở máy là hỏi con về nhiệm vụ" : "Đã tắt hỏi nhiệm vụ khi mở máy"); })
+      .catch((e: { message?: string }) => { setHoi({ bat: !v, luu: false }); bao(e?.message || "Chưa lưu được — thử lại nhé"); });
+  };
   if (!d) return <Man lui={{ chu: "Cả nhà" }} tieu="Hồ sơ con"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const c = d.con;
   const thu = Math.max(0, d.g.con.findIndex((x) => x.id === id));
@@ -88,6 +97,11 @@ export default function HoSoCon() {
         <HangViec ic="laptop" mau="xam" tieu={`Máy của ${tenGoi(c.ten)}`}
           phai={<GiaPhai tren={c.may.length ? `${c.may.length} máy` : "Chưa ghép"} duoi={canSua.length ? `${canSua.map((m) => m.ten.replace(/ của .*$/, "")).join(", ")} cần sửa` : undefined} canh={!!canSua.length} />}
           bam={() => router.push(`/may?con=${id}` as never)} />
+        {/* #1136: máy chủ cũ không có trường ⇒ ẩn hàng; mặc định TẮT; Người trông giúp chỉ xem */}
+        {c.hoiNhiemVu !== undefined ? <HangViec ic="sach" mau="xanh" tieu="Hỏi con về nhiệm vụ khi mở máy"
+          phu={`Mở máy là ${tenGoi(c.ten)} được hỏi còn nhiệm vụ nào chưa làm. Câu trả lời ở Nhật ký.`}
+          phai={d.trongGiup ? <Chu kieu="dam7" co={12.5} mau={M.chu2}>{(hoi?.bat ?? c.hoiNhiemVu) ? "Bật" : "Tắt"}</Chu>
+            : <CongTac bat={hoi?.bat ?? c.hoiNhiemVu} tat={!!hoi?.luu} nhan={`Hỏi ${tenGoi(c.ten)} về nhiệm vụ khi mở máy`} doi={doiHoi} />} /> : null}
       </The>
 
       {lk.d ? (
