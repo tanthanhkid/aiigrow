@@ -37,7 +37,7 @@ export default function PinCuaCon() {
       {/* Bàn them-z2fyhohj: thẻ màu của con — ảnh chữ cái, tên, «Đặt lần cuối», Grow bên phải */}
       <The dem style={{ gap: 10, minHeight: 190, backgroundColor: mauHoSo(d.con?.avatar)[1], overflow: "hidden" }}>
         <View style={{ alignSelf: "flex-start", borderRadius: 46, borderWidth: 4, borderColor: M.dauSach }}><Avt ten={ten} mau={mauHoSo(d.con?.avatar)[0]} co={84} con={d.con} /></View>
-        <Chu kieu="rat" co={26} style={{ paddingRight: 72, letterSpacing: -0.4 }}>{ten}</Chu>
+        <Chu kieu="rat" co={26} style={{ paddingRight: 132, letterSpacing: -0.4 }}>{ten}</Chu>
         <View style={{ alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: 3, borderRadius: 12, backgroundColor: M.the, boxShadow: BONG.nho }}>
           <Chu kieu="rat" co={12.5} mau={M.chu2}>{cauDatPin(d.p.pinDatLuc)}</Chu>
         </View>

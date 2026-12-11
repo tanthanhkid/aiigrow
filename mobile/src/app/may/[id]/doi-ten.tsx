@@ -106,10 +106,10 @@ export default function DoiTenMay() {
             const chon = moi === g;
             return (
               <Pressable key={g} onPress={() => setTen(g)} accessibilityRole="button" accessibilityLabel={`Đặt tên ${g}`}
-                style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: 22,
+                style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, maxWidth: "100%",
                   backgroundColor: chon ? M.chonSoft : M.the, ...KHOI.nho }}>
                 {k === 3 ? <CapAvt ds={con} co={20} /> : null}
-                <Chu kieu="rat" co={14} mau={chon ? M.chinhInk : M.chu2}>{g}</Chu>
+                <Chu kieu="rat" co={14} dong={1} mau={chon ? M.chinhInk : M.chu2} style={{ flexShrink: 1, minWidth: 0 }}>{g}</Chu>
               </Pressable>
             );
           })}

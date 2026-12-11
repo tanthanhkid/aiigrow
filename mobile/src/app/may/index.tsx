@@ -121,7 +121,7 @@ function TheMay({ m, con, app, sao }: { m: TuanThuMay; con: ConNganMay[]; app: s
             <Chu kieu="rat" co={17} dong={1} style={{ flex: 1 }}>{ten}</Chu>
             <Chu kieu="rat" co={20} mau={loi ? M.canh : M.chinhInk}>›</Chu>
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 5 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 5, paddingRight: 4 }}>
             {chung ? <>
               <CapAvt ds={con} co={22} />
               <Chu kieu="dam7" co={12.5} mau={M.chu3} dong={1} style={{ flexShrink: 1 }}>
@@ -130,7 +130,7 @@ function TheMay({ m, con, app, sao }: { m: TuanThuMay; con: ConNganMay[]; app: s
               </Chu>
             </> : con.length === 1 ? <>
               <AvtCon c={con[0]} co={22} />
-              <Chu kieu="dam7" co={12.5} mau={M.chu3} dong={1} style={{ flexShrink: 1 }}>{tenGoi(con[0].ten)}</Chu>
+              <Chu kieu="dam7" co={12.5} mau={M.chu3} dong={1} style={{ flexShrink: 1, minWidth: 0 }}>{tenGoi(con[0].ten)}</Chu>
               {/* #1041: nhãn «Máy riêng» (Windows / Mac / Android) dẫn thẳng tới «Máy này ai dùng?» để thêm bé thành máy dùng chung */}
               {laMotCon(m) ? <View style={{ paddingHorizontal: 7, paddingVertical: 1, borderRadius: 9, backgroundColor: M.xamSoft }}><Chu kieu="rat" co={11.5} mau={M.chu2}>Máy riêng</Chu></View>
                 : <Pressable onPress={() => router.push({ pathname: "/may/[id]/ai-dung", params: { id: m.id } })} accessibilityRole="button" accessibilityLabel={`Máy riêng — đổi bé dùng ${ten}`} hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }}
@@ -143,9 +143,12 @@ function TheMay({ m, con, app, sao }: { m: TuanThuMay; con: ConNganMay[]; app: s
               <Chu kieu="rat" co={12.5} mau={chuTt} dong={1}>{laMotCon(m) || buoc ? `Sửa ${tenNgan}${buoc ? ` trong ${buoc} bước` : ""} ›` : "Xem máy ›"}</Chu>
             </> : <>
               {ok && (app || ai) ? (
-                <Chu kieu="dam7" co={12.5} mau={chuTt} dong={1}>
-                  <Chu kieu="rat" co={12.5} mau={M.chinh}>● </Chu>{ai ? <Chu kieu="rat" co={12.5} mau={chuTt}>{tenGoi(ai.ten)}</Chu> : null}{app ? `${ai ? " · " : ""}${app}${gioVao(m.dangDung) ? ` từ ${gioVao(m.dangDung)}` : " · đang mở"}` : " · đang dùng"}
-                </Chu>
+                // #1229 tên bé đủ chữ có thể dài ⇒ chấm · tên · phần sau là 3 khối trong một hàng, tên co lại «…» (không lồng span vượt khung thẻ)
+                <View style={{ flexDirection: "row", alignItems: "center", minWidth: 0 }}>
+                  <Chu kieu="rat" co={12.5} mau={M.chinh} style={{ flexShrink: 0 }}>● </Chu>
+                  {ai ? <Chu kieu="rat" co={12.5} mau={chuTt} dong={1} style={{ flexShrink: 1, minWidth: 0 }}>{tenGoi(ai.ten)}</Chu> : null}
+                  <Chu kieu="dam7" co={12.5} mau={chuTt} dong={1} style={{ flexShrink: ai ? 0 : 1, minWidth: 0, maxWidth: ai ? "60%" : undefined }}>{app ? `${ai ? " · " : ""}${app}${gioVao(m.dangDung) ? ` từ ${gioVao(m.dangDung)}` : " · đang mở"}` : " · đang dùng"}</Chu>
+                </View>
               ) : <Chu kieu="dam7" co={12.5} mau={chuTt} dong={2}>{cauTrangThai(m)}</Chu>}
               {ai && s != null ? (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>

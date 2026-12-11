@@ -265,7 +265,7 @@ export default function AnToanMay() {
           </View>
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             {ai ? (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingRight: 4 }}>
                 <AvtCon c={ai} co={28} toi />
                 <Chu kieu="rat" co={16} dong={2} mau={HERO.chu} style={{ flexShrink: 1 }}>{chung ? cauDangDung(tenAi!, d.cm?.dangDung ?? m.dangDung) : tenAi!}</Chu>
               </View>

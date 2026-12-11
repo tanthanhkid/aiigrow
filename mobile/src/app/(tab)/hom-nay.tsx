@@ -364,7 +364,7 @@ function OSo({ vong, mau, ic, so, nhan, nhanDoc, mui, bam }: { vong: number; mau
  *  Cao ≥ 44 (chạm được), vừa phần chữ chừa Grow ở 320px; chữ chế độ quá dài thì «…». */
 function NutCheDo({ cheDo, bam }: { cheDo: string; bam: () => void }) {
   return (
-    <View style={{ alignSelf: "stretch", marginRight: CHUA_ROB, flexDirection: "row" }}>
+    <View style={{ alignSelf: "stretch", marginRight: ROB_CO + 4, flexDirection: "row" }}>
       <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={`Chặn: ${cheDo}. Mở App & web để chỉnh`}
         style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingVertical: 5, paddingLeft: 10, paddingRight: 12, borderRadius: 14,
           backgroundColor: "rgba(255,255,255,0.12)", boxShadow: "inset 0px 0px 0px 1px rgba(244,199,106,0.35)", maxWidth: "100%" }}>
@@ -390,7 +390,7 @@ function ChipThe({ ic, icMau = HERO.chu, nen = "rgba(255,255,255,0.12)", dau, cu
     </View>
   );
   return (
-    <View style={{ alignSelf: "stretch", marginRight: CHUA_ROB, flexDirection: "row" }}>
+    <View style={{ alignSelf: "stretch", marginRight: ROB_CO + 4, flexDirection: "row" }}>
       {trong}
     </View>
   );

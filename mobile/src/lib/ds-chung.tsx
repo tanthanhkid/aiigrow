@@ -74,7 +74,7 @@ export function TheCheDo({ ten, cheDo, doi, tat, lon }: { ten: string; cheDo: Ch
         <View pointerEvents="none" style={{ position: "absolute", left: 24, top: 0 }}><DauSach mau={HERO.phu} rong={16} cao={22} /></View>
         {/* Bàn bm2-ung-dung-may v22 `.rob`: Grow chỉ tay 3D, sát mép phải thẻ (#509) */}
         <View pointerEvents="none" style={{ position: "absolute", right: 0, top: 8 }}><Rob ten="chi" co={ROB_CO} /></View>
-        <Chu kieu="dam7" co={13} mau={HERO.phu} style={{ marginTop: 10, marginRight: CHUA_ROB - 6 }}>{`Máy của ${ten} đang ở chế độ`}</Chu>
+        <Chu kieu="dam7" co={13} mau={HERO.phu} style={{ marginTop: 10, marginRight: CHUA_ROB + 6 }}>{`Máy của ${ten} đang ở chế độ`}</Chu>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4, marginRight: CHUA_ROB + 6 }} accessibilityRole="header">
           <IconNet ten={IC_CHE_DO[cheDo]} co={30} mau={HERO.phu} />
           <Chu kieu="rat" co={24} mau={HERO.chu} style={{ letterSpacing: -0.6, flexShrink: 1 }}>{TEN_CHE_DO[cheDo]}</Chu>
