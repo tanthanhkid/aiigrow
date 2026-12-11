@@ -141,9 +141,11 @@ async function xuLyMay0(req: Request, p: string[]): Promise<Response> {
       if (!cb) throw new LoiNghiepVu(b.id && !con ? "khong_thay" : "chua_chon_con", b.id && !con ? "Không thấy phiên trên máy này" : "Chọn tên con trước", b.id && !con ? 404 : 409);
       return json(await buPhien(may, cb, b));
     }
-    // #1136: câu trả lời màn «Con nghĩ còn nhiệm vụ nào con chưa làm không?» — bé đang dùng máy; gửi bù lúc bé đã đăng xuất ⇒ `con` (bé nối với máy này)
+    // #1136: câu trả lời màn «Con nghĩ còn nhiệm vụ nào con chưa làm không?» — ghi cho bé đã trả lời: `con` trong thân (bé nối với máy này) thắng
+    // bé đang dùng máy, để câu gửi bù trong hàng chờ không bị ghi sang bé khác đã đăng nhập sau; không có / không nối ⇒ bé đang dùng máy
     if (d === "hoi-nhiem-vu" && req.method === "POST") {
-      const ai = con ?? (typeof b.con === "string" && b.con && (may.child_id ? b.con === may.child_id : await coNoi(may.id, b.con)) ? b.con : null);
+      const bCon = typeof b.con === "string" && b.con ? b.con : null;
+      const ai = (bCon && (bCon === con || (may.child_id ? bCon === may.child_id : await coNoi(may.id, bCon))) ? bCon : null) ?? con;
       if (!ai) throw new LoiNghiepVu("chua_chon_con", "Chọn tên con trước", 409);
       return json(await luuTraLoi(may.family_id, ai, may.id, b));
     }

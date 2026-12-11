@@ -8,6 +8,8 @@ delete process.env.DATABASE_URL;
 const g = await import("./gia-dinh.ts");
 const { xuLyM } = await import("./api-m.ts");
 const { xuLyMay } = await import("./api-may.ts");
+const { xuLyCon } = await import("./api-con.ts");
+const { taoPhienWeb } = await import("./may-con.ts");
 const { taoPhien } = await import("./auth.ts");
 const { q } = await import("./db.ts");
 const { taoNha } = await import("./test-fixtures/nha.ts");
@@ -32,11 +34,14 @@ async function nha() {
 }
 const nhatKy = async (tok: string, con: string) => (await m(tok, `nhat-ky?ca-nha=1&con=${con}`)).body.ds as { tieu: string; phu: string; nhan: string | null; luc: string; baMe: boolean }[];
 
-test("demChu: đếm theo khoảng trắng", () => {
+test("demChu: dãy chữ cái / dấu / số; dấu câu không tính; NFC = NFD", () => {
   assert.equal(demChu(""), 0);
   assert.equal(demChu("   "), 0);
   assert.equal(demChu("Bài tập Toán"), 3);
   assert.equal(demChu("  Bài tập\nToán  trang 25 "), 5);
+  assert.equal(demChu(". . . . . -"), 0);
+  assert.equal(demChu("Toán,Văn,Anh,Sử,Địa"), 5);
+  assert.equal(demChu("Bài tập Toán trang 25".normalize("NFD")), 5);
 });
 
 test("công tắc mặc định TẮT · Ba Mẹ bật ⇒ dong-bo / nhip / chi tiết bé trả hoiNhiemVu true · tắt lại ⇒ false · ghi nhật ký", async () => {
@@ -108,4 +113,30 @@ test("máy chung không có bé đang dùng ⇒ 409 chua_chon_con; gửi bù kè
   assert.equal((await q(`select child_id from events where id = $1`, [r.body.id]))[0].child_id, b);
   r = await dv(may.token, "hoi-nhiem-vu", { luaChon: "chac_khong", con: c });
   assert.equal(r.status, 409, "bé không nối với máy");
+});
+
+test("gửi bù câu của bé A lúc bé B đang dùng máy ⇒ vẫn ghi cho A · phiên Con của B gửi câu của A ⇒ 409 khac_con", async () => {
+  const { fam } = await taoNha("Mai");
+  const a = await g.taoCon(fam, { ten: "An" }), b = await g.taoCon(fam, { ten: "Bình" });
+  const may = await g.ghepMay(await g.taoMaGhep(fam, null, "", { conDs: [a, b] }), "windows", "Máy chung");
+  const dongMay = (await q<any>(`select * from devices where id = $1`, [may.deviceId]))[0];
+  const phienB = (await taoPhienWeb(dongMay, b)).phienCon;   // phiên Con của B trên máy này (như khung Kid / dang-nhap-be)
+  const guiMay = async (body: unknown) => {
+    const r = await xuLyMay(new Request("http://x/api/device/hoi-nhiem-vu", { method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${may.token}`, "x-phien-con": phienB }, body: JSON.stringify(body) }), ["hoi-nhiem-vu"]);
+    return { status: r.status, body: (await r.json()) as any };
+  };
+  const ai = async (id: string) => (await q(`select child_id from events where id = $1`, [id]))[0].child_id;
+  let r = await guiMay({ luaChon: "chac_khong", ma: "b-1" });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(await ai(r.body.id), b, "không kèm `con` ⇒ bé đang dùng máy (B)");
+  r = await guiMay({ luaChon: "chac_khong", con: a, ma: "bu-a" });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(await ai(r.body.id), a, "câu gửi bù của A không ghi sang B đang dùng máy");
+  const kid = goi(xuLyCon, "kid");
+  r = await kid(phienB, "hoi-nhiem-vu", { luaChon: "chac_khong", con: a, ma: "k-a" });
+  assert.deepEqual([r.status, r.body.error ?? r.body.ma ?? r.body.loi], [409, "khac_con"], JSON.stringify(r.body));
+  r = await kid(phienB, "hoi-nhiem-vu", { luaChon: "chac_khong", con: b, ma: "k-b" });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(await ai(r.body.id), b);
 });

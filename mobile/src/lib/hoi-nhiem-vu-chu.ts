@@ -1,8 +1,9 @@
 // #1136: phần thuần (không React Native) của màn «Con nghĩ còn nhiệm vụ nào con chưa làm không?» — test node được (hoi-nhiem-vu-chu.test.ts).
 
-/** Ít hơn 5 chữ (đếm theo khoảng trắng — tiếng Việt mỗi tiếng một chữ) coi như chưa trả lời ⇒ hỏi lại. */
+/** Ít hơn 5 chữ coi như chưa trả lời ⇒ hỏi lại. Một «chữ» = dãy liền chữ cái / dấu thanh / số — y như máy chủ (server/lib/hoi-nhiem-vu.ts › demChu):
+ *  NFC / NFD như nhau, khoảng trắng và dấu câu không tính. */
 const SO_CHU_TOI_THIEU = 5;
-export const demChu = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
+export const demChu = (s: string) => (s.normalize("NFC").match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).length;
 export const duChu = (s: string) => demChu(s) >= SO_CHU_TOI_THIEU;
 /** App ở nền / máy khoá ít nhất ngần này rồi mở lại = «mở máy» lần mới (iOS không bắt được mở khoá màn hình — tính theo app về tiền cảnh). */
 export const NEN_TOI_THIEU_MS = 30 * 60_000;

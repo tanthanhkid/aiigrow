@@ -3,12 +3,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { demChu, duChu, giuLaiKhiLoi, laMoMayLai, NEN_TOI_THIEU_MS } from "./hoi-nhiem-vu-chu.ts";
 
-test("đếm chữ theo khoảng trắng; ≥ 5 chữ mới coi là đã ghi nhiệm vụ", () => {
+test("đếm chữ: dãy chữ cái / dấu / số; dấu câu không tính; NFC = NFD; ≥ 5 chữ mới coi là đã ghi nhiệm vụ", () => {
   assert.equal(demChu(""), 0);
   assert.equal(demChu("   \n "), 0);
   assert.equal(demChu("Bài tập Toán"), 3);
   assert.equal(duChu("Bài tập Toán trang"), false);
   assert.equal(duChu("  Bài tập\nToán  trang 25 "), true);
+  assert.equal(demChu(". . . . . -"), 0, "dấu câu không phải chữ");
+  assert.equal(demChu("Toán,Văn,Anh,Sử,Địa"), 5);
+  assert.equal(demChu("Bài tập Toán trang 25".normalize("NFD")), 5);
+  assert.equal(demChu("Học\u00a0thuộc\u200bbài"), 3, "khoảng trắng không ngắt / zero-width");
 });
 
 test("mở máy lại: chỉ khi đã xuống nền ≥ 30 phút", () => {

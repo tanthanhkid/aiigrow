@@ -46,7 +46,11 @@ export async function xuLyCon(req: Request, p: string[]): Promise<Response> {
       return json({ con: { id: c.id, ten: c.ten, nhom: c.nhom, avatar: c.avatar, daChao: !!c.chao_luc }, ...(await homNay(c.family_id, c.id)), loiKhen, cheDo,
         hoiNhiemVu: (c as { hoi_nhiem_vu?: unknown }).hoi_nhiem_vu === true });
     }
-    if (d === "hoi-nhiem-vu" && post) return json(await luuTraLoi(c.family_id, c.id, c.device_id, b));
+    // #1136: phiên Con chỉ ghi câu trả lời của chính bé — câu gửi bù của bé khác (`con` khác) ⇒ 409, máy giữ lại chờ bé đó vào
+    if (d === "hoi-nhiem-vu" && post) {
+      if (typeof b.con === "string" && b.con && b.con !== c.id) return loi("khac_con", "Câu trả lời của bé khác", 409);
+      return json(await luuTraLoi(c.family_id, c.id, c.device_id, b));
+    }
     if (d === "chao" && post) return json({ diemChaoMung: await chaoMung(c.id) });
     if (d === "nhiem-vu" && get) return json({ ds: await nv.nvCuaCon(c.id) });
     if (p[0] === "nhiem-vu" && p[2] === "bat-dau" && post) return json({ luot: await nv.batDau(c.id, p[1]) });

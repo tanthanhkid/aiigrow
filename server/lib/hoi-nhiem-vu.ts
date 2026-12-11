@@ -11,13 +11,15 @@ import { ghiSuKien } from "./nhat-ky.ts";
 
 const LUA_CHON_NV = ["co_viec", "chac_khong", "lam_tren_may", "de_sau"] as const;
 type LuaChonNv = (typeof LUA_CHON_NV)[number];
-/** Số chữ tối thiểu để coi là con đã ghi nhiệm vụ (đếm theo khoảng trắng — tiếng Việt mỗi tiếng một chữ). */
+/** Số chữ tối thiểu để coi là con đã ghi nhiệm vụ (tiếng Việt mỗi tiếng một chữ). */
 const SO_CHU_TOI_THIEU = 5;
 const NOI_DUNG_TOI_DA = 1000;
 /** Câu trả lời gửi bù khi mất mạng: giờ con trả lời được nhận tối đa ngần này về trước. */
 const BU_TOI_DA_MS = 7 * 86_400_000;
 
-export const demChu = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
+/** Một «chữ» = một dãy liền chữ cái / dấu thanh / số (Unicode): NFC và NFD như nhau; khoảng trắng và dấu câu chỉ là chỗ ngắt, không tính
+ *  («. . . . .» = 0 chữ, «Toán,Văn,Anh,Sử,Địa» = 5 chữ). Máy Con mọi nền phải đếm y như vậy (docs/API.md mục #1136). */
+export const demChu = (s: string) => (s.normalize("NFC").match(/[\p{L}\p{M}\p{N}]+/gu) ?? []).length;
 
 /** Công tắc của bé (null / không có bé ⇒ false). */
 export async function hoiNhiemVuCua(con: string | null | undefined): Promise<boolean> {

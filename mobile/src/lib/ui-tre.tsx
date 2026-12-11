@@ -42,7 +42,7 @@ export function TreProvider({ children }: { children: ReactNode }) {
     if (Platform.OS !== "ios" || !kid.co()) return;
     let bat: boolean;
     try { const r = await kid.goi<ToiTre>("toi"); conHoi.current = r.con.id; bat = r.hoiNhiemVu === true; void nhoBat(bat); }
-    catch { bat = await docBat(); }   // mất mạng ⇒ công tắc lần cuối máy chủ trả
+    catch { conHoi.current = null; bat = await docBat(); }   // mất mạng ⇒ công tắc lần cuối máy chủ trả; chưa chắc bé nào ⇒ không gắn `con` cũ (gửi bù ghi cho bé đang dùng máy)
     if (bat) setHoiMo(true);
   }, []);
   const guiNv = useCallback((b: TraLoiNv) => (may.co() ? may.goi("hoi-nhiem-vu", b) : kid.goi("hoi-nhiem-vu", b)), []);
