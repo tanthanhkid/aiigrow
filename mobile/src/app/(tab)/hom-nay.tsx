@@ -33,7 +33,7 @@ import { NhacRutLai } from "@/lib/rut-lai";
 import { mayCanDeY } from "@/lib/trang-thai-may";
 import { cauNo, saoTu } from "@/lib/so-sao";
 import { OLomIcon } from "@/lib/ui-viec";
-import { ChipChonBe } from "@/lib/ui-chung";
+import { HangChonBe } from "@/lib/ui-chung";
 import { useBeDangChon } from "@/lib/be-dang-chon";
 import { icDung, nhanDung, type HomNayDung } from "@/lib/da-dung";
 import { mucCuaCon, type MucCanDeY } from "@/lib/s3";
@@ -101,9 +101,9 @@ export default function HomNay() {
     <View style={{ flex: 1 }}>
       <Man tai={tai} vongTai noi={noi}>
         {dau}
-        {/* #1134 (bm2-trang-chu@10/12): bỏ dải avatar — chip chọn bé chuẩn dưới tiêu đề, bé dùng chung mọi tab (lib/be-dang-chon) */}
-        {/* số trên chip = lời xin đang chờ của từng bé (như dải avatar cũ) */}
-        {d.g.con.length > 1 ? <ChipChonBe ds={d.g.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={c.id} doi={(x) => x && datChon(x.id)}
+        {/* #1263 (Bàn Trang chủ): hàng chọn bé hình tròn + sao dưới tên (chung với Nhật ký, Giao việc — lib/ui-chung › HangChonBe); bé dùng chung mọi tab (lib/be-dang-chon) */}
+        {/* số góc trên vòng tròn = lời xin đang chờ của từng bé */}
+        {d.g.con.length > 1 ? <HangChonBe ds={d.g.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={c.id} doi={(x) => x && datChon(x.id)}
           so={Object.fromEntries(d.g.con.map((x) => [x.id, x.yeuCauCho ?? 0]))} nhanSo="lời xin" /> : null}
         {/* #966: vừa «Mang các bé theo» / «Bỏ nhà cũ» — còn hạn 7 ngày ⇒ một dòng nhắc dẫn tới «Về lại nhà cũ» (tab Cả nhà) */}
         <NhacRutLai lan={d} />

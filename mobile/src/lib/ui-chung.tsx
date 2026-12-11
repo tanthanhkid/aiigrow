@@ -35,7 +35,7 @@ export function HangChonBe<T extends Be>({ ds, chon, doi, tatCa, them, so, ic, n
   return (
     <View style={{ flexDirection: "row", alignItems: "flex-start" }} accessibilityRole="tablist">
       {tatCa ? (
-        <Pressable onPress={() => doi(null)} accessibilityRole="tab" accessibilityState={{ selected: !chon }} accessibilityLabel="Tất cả" style={{ width: 72, alignItems: "center", gap: 5, paddingVertical: 6 }}>
+        <Pressable onPress={() => doi(null)} accessibilityRole="tab" accessibilityState={{ selected: !chon }} aria-selected={!chon} accessibilityLabel="Tất cả" style={{ width: 72, alignItems: "center", gap: 5, paddingVertical: 6 }}>
           <View style={[{ width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", backgroundColor: M.nut, borderWidth: 3, borderColor: !chon ? M.dauSach : "transparent" }]}>
             <Icon3D ten="nha" co={24} />
           </View>
@@ -68,7 +68,8 @@ function ChipBe({ chu, cham, on, so, bam, nhan }: { chu: string; cham?: string; 
 }
 
 /**
- * #1134: hàng chip chọn bé chuẩn ngay dưới tiêu đề — Hôm nay · Việc & quà · App & web · Báo cáo · Chờ duyệt (Bàn them-e91jg28j@v19 .chonbe).
+ * #1134: hàng chip chọn bé ngay dưới tiêu đề — Chờ duyệt, Danh sách quà, App/Web của bé (Bàn them-e91jg28j@v19 .chonbe).
+ * #1263: 4 tab Hôm nay · Việc & quà · App & web · Báo cáo dùng HangChonBe (vòng tròn có sao), không dùng chip này.
  * `chon` = id bé đang chọn; `caNha` = có chip «Cả nhà» đầu hàng (Chờ duyệt) — `chon` null/"" = đang xem Cả nhà, bấm ⇒ doi(null).
  * Nhà nhiều bé thì cuộn ngang. Màu chấm = màu hồ sơ của bé (mauCon).
  */

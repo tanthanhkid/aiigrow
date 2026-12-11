@@ -14,7 +14,7 @@ import { bm, LoiApi, type GiaDinh } from "@/lib/api";
 import { HangViec, tenGoi, TieuMuc } from "@/lib/hang-ngay";
 import { saoTu, soVN, type BoSo, type SaoCon } from "@/lib/so-sao";
 import { OLomIcon } from "@/lib/ui-viec";
-import { ChipChonBe } from "@/lib/ui-chung";
+import { HangChonBe } from "@/lib/ui-chung";
 import { useBeDangChon } from "@/lib/be-dang-chon";
 import { BaoLoi, CanhGiua, ChoTai, ChonMot, Chu, Icon3D, M, Man, NhanMen, Rob, The, useLam, useTai } from "@/lib/ui";
 import { ChuGiaiVuong, CotGioChoi } from "@/lib/bieu-do";
@@ -80,7 +80,8 @@ export default function TabBaoCao() {
     <View style={{ flex: 1 }}>
       <Man tai={g.tai}>
         {dau}
-        {g.d.con.length > 1 ? <ChipChonBe ds={g.d.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={con!} doi={(x) => x && datCon(x.id)} /> : null}
+        {/* #1263: hàng chọn bé hình tròn có sao (chung với Hôm nay, Nhật ký) */}
+        {g.d.con.length > 1 ? <HangChonBe ds={g.d.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={con!} doi={(x) => x && datCon(x.id)} /> : null}
         {con ? <BaoCaoCon key={`${con}:${lui}:${may}`} id={con} lui={lui} may={may} doiMay={datMay} /> : null}
       </Man>
     </View>
