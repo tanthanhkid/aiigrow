@@ -266,7 +266,8 @@ export const Avt = memo(function Avt({ ten, mau, co = 44, con, anh, chon, toi }:
   // «Ánh kim» (#386 G1): MỌI avatar chữ cái là viên navy, chữ Be Vietnam Pro ExtraBold vàng kim (11,4:1), vòng vàng mảnh trong (mẫu E `.be.on .av` / `.rob i`);
   // đang chọn: thêm khe kem + vòng vàng ngoài. Nền navy ĐẶC (không loang) ⇒ tương phản chữ tính theo token, avatar nhỏ chồng nhau không bị đo pixel sai. `mau` giữ trong API (các màn đang truyền) nhưng không còn đổi màu viên — avatar đa sắc là kiểu cũ.
   // 20/11 (#483): avatar CỦA CON lấy đúng màu hồ sơ (mau ∈ MAU_CON, chữ navy #0A1629); mọi avatar khác (Ba Mẹ, người mời, app) giữ viên navy.
-  const mauBe = mau && MAU_CON.includes(mau) ? mau : null;
+  // #1263 (Bàn Trang chủ, bé «A» đang chọn): bé ĐANG CHỌN trong dải chọn bé là viên navy chữ vàng + viền vàng, không giữ màu hồ sơ
+  const mauBe = !chon && mau && MAU_CON.includes(mau) ? mau : null;
   const trong = `inset 0px 0px 0px ${co >= 40 ? 2 : 1.5}px rgba(217,174,87,0.85)`;
   const vien = chon ? `0px 0px 0px 3px ${M.nen}, 0px 0px 0px 5px ${M.dauSach}, 4px 5px 10px rgba(120,98,70,0.28)` : toi ? BONG.heroNho : BONG.nho;
   // #417: trong dải chọn bé (chon === false) bé CHƯA chọn là viên kem lõm chữ navy — chỉ bé đang chọn mới navy chữ vàng vòng vàng
