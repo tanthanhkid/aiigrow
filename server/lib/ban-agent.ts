@@ -12,6 +12,7 @@ import type { May } from "./gia-dinh.ts";
  *  Đồng hồ là giờ thật (máy ngủ vẫn tính). */
 const CHU_KY_KIEM_PHUT = 15;
 
+// 0.2.60 (11/12, #1210 mở app / mở khoá / màn khoá / đổi mục / hộp không chớp — lớp ảnh màn cũ khi đổi mục, che DWM khi hiện — PR #1217, bản #1218): exe từ CI agent-win run 48676180757 (job build goc, main f6cc40cf; unit + build xanh, không chờ e2e); sha256 đo trên tệp tải về từ Release v0.2.60.
 // 0.2.59 (10/12 tối, #1175 hết nhiễu khi cuộn + màn PIN vẽ một lượt, #1154 #1124 Xin thêm app ẩn app đã duyệt + ô tìm + nút web, #1184 #1114 exe phụ đã duyệt không bị AppLocker giữ chặn — PR #1193 #1212 #1213, bản #1194): exe từ CI agent-win run 48558738355 (job build goc, main cf0c433c; unit + build xanh, không chờ e2e); sha256 đo trên tệp tải về từ Release v0.2.59.
 // 0.2.58 (10/12, #1188 bé chụp bằng chứng trên khay, #1180 hình kho 55 hình — PR #1188 #1191, bản #1197): exe từ CI agent-win run 48530234101 (job build goc, main d09f5304; unit + build xanh, không chờ e2e); sha256 đo trên tệp tải về từ Release v0.2.58.
 // 0.2.57 (09/12, #1114 máy không có AppLocker (Windows Home): exe phụ Ba Mẹ đã duyệt (opencode-cli của OpenCode) không bị đóng mãi, ghi theo SHA-256 đúng tệp — PR #1120, bản #1121): exe từ CI agent-win run 48256949577 (job build goc, main a6b1d1d8); sha256 đo trên tệp tải về từ Release v0.2.57.
@@ -63,9 +64,9 @@ const CHU_KY_KIEM_PHUT = 15;
 // (0.2.12: run 40648893556, commit ae9f0c1, PR #171.)
 export const BAN_AGENT_WINDOWS = {
   chuKyKiemPhut: CHU_KY_KIEM_PHUT,
-  version: "0.2.59",
-  url: "https://aiigrow.aiilab.vn/tai/AiiGrow-Setup-0.2.59.exe",
-  sha256: "af79cf0a990da585a662e3fe147c2643ff327254ed59cfc0c0e971213d810074",
+  version: "0.2.60",
+  url: "https://aiigrow.aiilab.vn/tai/AiiGrow-Setup-0.2.60.exe",
+  sha256: "b4c08616bc493b5c74e05a2fa4e0919821d37b904ca9457bfdfd10604ec7a566",
 } as const;
 
 /** Bản agent macOS (agent-mac, tệp .pkg ký Developer ID + notarize). Phát bản: `KY_APP=… KY_PKG=… NOTARY=1 agent-mac/goi/build-pkg.sh` →
