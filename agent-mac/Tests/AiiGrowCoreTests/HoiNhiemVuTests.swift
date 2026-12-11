@@ -53,14 +53,13 @@ final class HoiNhiemVuTests: XCTestCase {
     XCTAssertNil(TraLoiNhiemVu.tao(luaChon: "de_sau", noiDung: "", ma: "  ", luc: luc, con: nil))
     let a = TraLoiNhiemVu.tao(luaChon: "chac_khong", noiDung: "  ít  ", ma: "m1", luc: luc, con: "c1")
     XCTAssertEqual(a?.noiDung, "ít")
-    let t1 = a!.than(beDangDung: "c1")
+    let t1 = a!.than()
     XCTAssertEqual(t1["luaChon"] as? String, "chac_khong")
     XCTAssertEqual(t1["ma"] as? String, "m1")
     XCTAssertEqual(t1["noiDung"] as? String, "ít")
     XCTAssertEqual(t1["luc"] as? String, NgayGio.viet(luc))
-    XCTAssertNil(t1["con"], "bé vẫn đang dùng ⇒ máy chủ tự biết bé")
-    XCTAssertEqual(a!.than(beDangDung: nil)["con"] as? String, "c1", "bé đã đăng xuất ⇒ kèm con")
-    XCTAssertEqual(a!.than(beDangDung: "c2")["con"] as? String, "c1")
+    XCTAssertEqual(t1["con"] as? String, "c1", "luôn kèm bé đã trả lời (gửi bù lúc bé khác đang dùng vẫn đúng bé)")
+    XCTAssertNil(TraLoiNhiemVu.tao(luaChon: "de_sau", noiDung: "", ma: "m2", luc: luc, con: nil)!.than()["con"], "máy riêng ⇒ không có con")
     let dai = String(repeating: "chữ ", count: 1000)
     XCTAssertEqual(TraLoiNhiemVu.tao(luaChon: "co_viec", noiDung: dai, ma: "m", luc: luc, con: nil)?.noiDung.count, HoiNhiemVu.toiDaKyTu)
   }
@@ -180,11 +179,11 @@ final class HoiNhiemVuTests: XCTestCase {
     if case let .loi(ma, _) = await b.xuLyIPC(.traLoiNhiemVu(luaChon: "chac_khong", noiDung: "", ma: "x"), uidGoi: 502) {
       XCTAssertEqual(ma, "khong_phai_con")
     } else { XCTFail() }
-    // có mạng ⇒ gửi ngay, không kèm con (bé vẫn đang dùng)
+    // có mạng ⇒ gửi ngay, kèm con = bé đang dùng
     do { let r = await b.xuLyIPC(.traLoiNhiemVu(luaChon: "co_viec", noiDung: "Bài tập Toán trang 25 nhé", ma: "m1"), uidGoi: 501); XCTAssertEqual(r, .ok(id: nil)) }
     XCTAssertEqual(api.lanHoiNhiemVu.count, 1)
     XCTAssertEqual(api.lanHoiNhiemVu.first?["luaChon"] as? String, "co_viec")
-    XCTAssertNil(api.lanHoiNhiemVu.first?["con"])
+    XCTAssertEqual(api.lanHoiNhiemVu.first?["con"] as? String, "c1")
     // co_viec thiếu chữ ⇒ từ chối
     if case let .loi(ma, _) = await b.xuLyIPC(.traLoiNhiemVu(luaChon: "co_viec", noiDung: "ít", ma: "m0"), uidGoi: 501) {
       XCTAssertEqual(ma, "tra_loi_sai")

@@ -10,7 +10,7 @@ public enum HoiNhiemVu {
   /// Ít hơn 5 chữ coi như chưa trả lời ⇒ sang bước «Con chắc là…».
   public static let soChuToiThieu = 5
   /// Nội dung gửi tối đa (ký tự) — ô gõ cũng chặn ở mức này.
-  public static let toiDaKyTu = 2000
+  public static let toiDaKyTu = 1000          // = NOI_DUNG_TOI_DA máy chủ
 
   // Chữ giao diện — ĐÚNG CHỮ theo hợp đồng #1136 (giống mọi máy Con).
   public static let tieu = "Con nghĩ còn nhiệm vụ nào con chưa làm không?"
@@ -39,7 +39,7 @@ public enum HoiNhiemVu {
   public static func doc(_ o: [String: Any]) -> Bool { (o["hoiNhiemVu"] as? Bool) ?? false }
 }
 
-/// Một câu trả lời của bé (lưu hàng đợi khi mất mạng). `con` = bé đang dùng lúc trả lời (máy dùng chung) — chỉ gửi khi bé đó đã rời máy.
+/// Một câu trả lời của bé (lưu hàng đợi khi mất mạng). `con` = bé đang dùng lúc trả lời (máy dùng chung) — luôn gửi kèm.
 public struct TraLoiNhiemVu: Codable, Equatable, Sendable {
   public var ma: String
   public var luaChon: String
@@ -60,10 +60,11 @@ public struct TraLoiNhiemVu: Codable, Equatable, Sendable {
     return TraLoiNhiemVu(ma: m, luaChon: lc, noiDung: nd, luc: luc, con: (con?.isEmpty ?? true) ? nil : con)
   }
 
-  /// Thân `POST api/device/hoi-nhiem-vu`. `con` chỉ kèm khi bé trả lời đã không còn là bé đang dùng máy (gửi bù sau khi bé đăng xuất).
-  public func than(beDangDung: String?) -> [String: Any] {
+  /// Thân `POST api/device/hoi-nhiem-vu`. Luôn kèm `con` (bé đã trả lời) khi biết — gửi bù lúc bé khác đang dùng máy vẫn ghi đúng bé
+  /// (máy riêng / máy chủ chưa có PIN theo bé ⇒ không có `con`, máy chủ lấy bé của máy).
+  public func than() -> [String: Any] {
     var t: [String: Any] = ["luaChon": luaChon, "noiDung": noiDung, "luc": NgayGio.viet(luc), "ma": ma]
-    if let con, !con.isEmpty, con != beDangDung { t["con"] = con }
+    if let con, !con.isEmpty { t["con"] = con }
     return t
   }
 }

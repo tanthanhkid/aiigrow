@@ -1248,7 +1248,7 @@ public actor BoMay {
   }
 
   private func guiTraLoiNhiemVu(_ tl: TraLoiNhiemVu) async -> KetQuaGuiNhiemVu {
-    do { try await api.guiHoiNhiemVu(tl.than(beDangDung: beDangDung())); return .xong }
+    do { try await api.guiHoiNhiemVu(tl.than()); return .xong }
     catch let e as LoiApi where e.laMang { return .choMang }
     catch { heThong.ghiLog("Câu trả lời nhiệm vụ khi mở máy bị máy chủ từ chối: \(error)"); return .boQua }
   }

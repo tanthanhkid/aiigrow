@@ -63,7 +63,7 @@ lệnh của Con chỉ nhận từ uid Con; `ghep` chỉ từ uid nhóm admin v�
 - Máy chủ gửi `hoiNhiemVu: Bool` ở gốc dong-bo (công tắc Ba Mẹ bật theo bé; máy chủ cũ ⇒ false). Daemon nhớ theo bé (`CauHinhMay.hoiNhiemVu[id bé]`, "" = máy riêng / máy chủ chưa có PIN theo bé) ⇒ `TrangThai.hoiNhiemVu` (chỉ phiên Con; chưa ai vào / Ba Mẹ dùng ⇒ nil).
 - Khay (`HoiNhiemVuViews.swift`, logic thuần `HoiNhiemVu.swift` · `BoHenHoiNhiemVu`): sự kiện «mở máy» = khay khởi động trong phiên đăng nhập, bé đăng nhập trên máy dùng chung, mở khoá màn hình / máy thức / quay lại phiên sau khi khoá / ngủ ≥ 30 phút (`HoiNhiemVu.nguongKhoaGiay`). Bé đang dùng + công tắc bật ⇒ cửa sổ nổi trên cùng (trên cả màn khoá / chọn tên), không nút đóng, Esc không bỏ qua; KHÔNG đổi trạng thái khoá.
 - «Xong» ≥ 5 chữ (tách theo khoảng trắng) ⇒ `co_viec`; trống / ít hơn ⇒ «Con chắc là không còn nhiệm vụ nào ở trường chứ?» (chac_khong / lam_tren_may / de_sau, «Quay lại ghi nhiệm vụ»). Mọi lựa chọn đóng màn ngay.
-- IPC `traLoiNhiemVu(luaChon, noiDung, ma)` (chỉ uid Con) ⇒ daemon ghi giờ, `POST api/device/hoi-nhiem-vu`; mất mạng / 5xx ⇒ `traLoiNhiemVuCho` (≤ 20, gửi sau lần đồng bộ được, kèm `con` nếu bé đã rời máy); 4xx ⇒ bỏ + log.
+- IPC `traLoiNhiemVu(luaChon, noiDung, ma)` (chỉ uid Con) ⇒ daemon ghi giờ, `POST api/device/hoi-nhiem-vu`; mất mạng / 5xx ⇒ `traLoiNhiemVuCho` (≤ 20, gửi sau lần đồng bộ được); thân luôn kèm `con` = bé đã trả lời (khi biết); 4xx ⇒ bỏ + log.
 
 ## 4. Ghép máy
 Ba Mẹ cài `.pkg` (mật khẩu quản trị một lần) ⇒ tray trong phiên admin thấy `daGhep=false` ⇒ cửa sổ «Ghép máy»: chọn tài khoản Con
