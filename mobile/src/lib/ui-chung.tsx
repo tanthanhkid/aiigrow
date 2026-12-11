@@ -121,8 +121,11 @@ export function HangThemCuoi({ chu, phu, bam, dau }: { chu: string; phu?: string
       <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: M.badge, alignItems: "center", justifyContent: "center", ...KHOI.nho }}>
         <Icon ten="cong" co={22} mau={M.chinhInk} />
       </View>
-      <Chu kieu="rat" co={15.5} mau={M.chinhInk} style={{ flex: 1 }} dong={1}>{chu}</Chu>
-      {phu ? <Chu kieu="dam" co={13} mau={M.chu2} dong={1}>{phu}</Chu> : null}
+      {/* #1260: chữ phụ không đủ chỗ (320px) thì xuống dòng dưới tên — trước đây tên co còn «Thê…» */}
+      <View style={{ flex: 1, minWidth: 0, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 10 }}>
+        <Chu kieu="rat" co={15.5} mau={M.chinhInk} style={{ flexGrow: 1, maxWidth: "100%" }} dong={1}>{chu}</Chu>
+        {phu ? <Chu kieu="dam" co={13} mau={M.chu2} style={{ maxWidth: "100%" }} dong={1}>{phu}</Chu> : null}
+      </View>
     </Pressable>
   );
 }

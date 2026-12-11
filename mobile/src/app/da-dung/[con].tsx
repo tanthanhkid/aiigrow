@@ -4,7 +4,7 @@
 //  · «Con xin hôm nay N»: con đang xin (Trả lời ›) · Chưa cho (ngoài danh sách)
 // Số liệu: GET con/:id/hom-nay (server/lib/hom-nay-dung.ts) + con/:id/vi-sao (số dư / nợ). Chỉ tên app / tên miền + thời lượng — không nội dung.
 import { router, useLocalSearchParams } from "expo-router";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import { bm } from "@/lib/api";
 import { TieuMuc } from "@/lib/hang-ngay";
 import { OLomIcon } from "@/lib/ui-viec";
@@ -18,6 +18,7 @@ export type { HomNayDung };
 
 export default function DaDung() {
   const { con } = useLocalSearchParams<{ con: string }>();
+  const hep = useWindowDimensions().width < 360;   // #1260: màn hẹp ⇒ viên thời lượng xuống dưới tên (bên phải thì tên chỉ còn «T.», «…»)
   const { d, loi, matMang, tai } = useTai(async () => {
     const hn = await bm.goi<HomNayDung>(`con/${con}/hom-nay`);
     // #903: MỘT bộ số máy chủ (hom-nay › so): sao, đã chơi, giới hạn hôm nay (đã cộng sao cho vay, thứ theo giờ gia đình), còn — không tự tính lại
@@ -69,9 +70,10 @@ export default function DaDung() {
               <Chu co={13} mau={x.dangMo || x.matMang ? (x.matMang ? M.canh : M.chinhInk) : M.chu3} dong={1}>
                 {[x.matMang ? "● Mất mạng" : x.dangMo ? "● Đang mở" : null, tenNgan(x.may) || (x.nen ? x.nen : null)].filter(Boolean).join(" · ")}
               </Chu>
+              {hep ? <View style={{ alignSelf: "flex-start", marginTop: 4 }}><Nhan chu={nhanDung(x).chu} loai={x.tinhGio ? "canh" : "xam"} /></View> : null}
             </View>
             {/* cùng kiểu với Trang chủ (lib/da-dung › nhanDung): Trừ sao «−39 sao» (1 phút = 1 sao) / «10′ · không trừ sao» (xám) */}
-            <Nhan chu={nhanDung(x).chu} loai={x.tinhGio ? "canh" : "xam"} />
+            {hep ? null : <Nhan chu={nhanDung(x).chu} loai={x.tinhGio ? "canh" : "xam"} />}
           </Pressable>
         ))}
       </The>

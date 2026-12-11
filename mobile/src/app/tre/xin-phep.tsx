@@ -7,7 +7,7 @@
 // ô lời nhắn, «Ba Mẹ sẽ chọn nhóm» + một dòng chữ thông tin (không chip), «Xin Ba Mẹ thêm <app>» / «Xin Ba Mẹ mở trang này» ⇒ xin-duyet kèm `kieu` ⇒ màn kết quả yeu-cau.
 import { useState, type ComponentProps } from "react";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
-import { Pressable, TextInput, View } from "react-native";
+import { Pressable, TextInput, useWindowDimensions, View } from "react-native";
 import { LoiApi } from "@/lib/api";
 import { guiXinMo, kid, taiSao, type YcTre } from "@/lib/api-tre";
 import { soSao } from "@/lib/con-diu";
@@ -110,6 +110,7 @@ function OGo({ ic, ...o }: { ic: TenIcon } & ComponentProps<typeof TextInput>) {
 
 function TheChon({ gia, doi }: { gia: The; doi: (v: The) => void }) {
   const ds: { gia: The; chu: string; ic: TenIcon }[] = [{ gia: "app", chu: "App trên máy", ic: "may_tinh" }, { gia: "web", chu: "Trang web", ic: "web" }];
+  const hep = useWindowDimensions().width < 360;   // #1260: màn hẹp bỏ icon để «App trên máy» đủ chữ
   return (
     <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: 4, padding: 4, borderRadius: 22, backgroundColor: D.lom, boxShadow: BONG_D.lom }}>
       {ds.map((x) => {
@@ -118,7 +119,7 @@ function TheChon({ gia, doi }: { gia: The; doi: (v: The) => void }) {
           <Pressable key={x.gia} onPress={() => doi(x.gia)} accessibilityRole="tab" accessibilityState={{ selected: c }} accessibilityLabel={x.chu}
             style={{ flex: 1, minWidth: 0, minHeight: 44, borderRadius: 18, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
               paddingHorizontal: 8, backgroundColor: c ? D.dem : "transparent" }}>
-            <IconNet ten={x.ic} co={20} mau={c ? D.sao : D.chu2} />
+            {hep ? null : <IconNet ten={x.ic} co={20} mau={c ? D.sao : D.chu2} />}
             <ChuD kieu="rat" co={15} mau={c ? D.sao : D.chu2} dong={1}>{x.chu}</ChuD>
           </Pressable>
         );
@@ -128,16 +129,20 @@ function TheChon({ gia, doi }: { gia: The; doi: (v: The) => void }) {
 }
 
 function OApp({ ten, chon, bam }: { ten: string; chon: boolean; bam: () => void }) {
+  // #1260: màn hẹp (< 360) ô chỉ ~140px — dấu tick đứng riêng làm tên còn «You…» ⇒ tick gắn góc ô chữ cái
+  const hep = useWindowDimensions().width < 360;
+  const tick = <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: D.dem, alignItems: "center", justifyContent: "center" }}>
+    <IconNet ten="tick" co={14} mau={D.sao} /></View>;
   return (
     <Pressable onPress={bam} accessibilityRole="radio" accessibilityState={{ checked: chon }} aria-checked={chon} accessibilityLabel={ten}
       style={{ flexGrow: 1, flexBasis: "40%", minHeight: 52, borderRadius: 18, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12,
         backgroundColor: D.the, borderWidth: 1.5, borderColor: chon ? D.vangVien : "transparent", boxShadow: BONG_D.phim }}>
       <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: D.dem, alignItems: "center", justifyContent: "center" }}>
         <ChuD kieu="den" co={14} mau={D.sao}>{ten.charAt(0)}</ChuD>
+        {chon && hep ? <View style={{ position: "absolute", right: -9, bottom: -9, borderRadius: 13, borderWidth: 2, borderColor: D.the }}>{tick}</View> : null}
       </View>
       <ChuD kieu="rat" co={15} dong={1} style={{ flex: 1, minWidth: 0 }}>{ten}</ChuD>
-      {chon ? <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: D.dem, alignItems: "center", justifyContent: "center" }}>
-        <IconNet ten="tick" co={14} mau={D.sao} /></View> : null}
+      {chon && !hep ? tick : null}
     </Pressable>
   );
 }
