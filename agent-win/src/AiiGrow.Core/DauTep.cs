@@ -57,7 +57,9 @@ public readonly record struct DauTep(long Dai, DateTime SuaUtc, long Tao, long D
         // USN_RECORD_V2: mã tệp 64-bit ⇒ Usn ở byte 24; V3 (ReFS / mã 128-bit) ⇒ byte 40
         var off = major switch { 2 => 24, 3 => 40, _ => -1 };
         if (off < 0 || n < off + 8) return null;
-        return BitConverter.ToInt64(buf, off);
+        // Ổ NTFS chưa bật nhật ký thay đổi (thường gặp ở ổ dữ liệu D:) vẫn trả bản ghi với Usn = 0 và Usn KHÔNG đổi khi ghi ⇒ coi như không chắc
+        var usn = BitConverter.ToInt64(buf, off);
+        return usn > 0 ? usn : null;
     }
 
     private const uint FILE_READ_ATTRIBUTES = 0x80;
@@ -91,5 +93,5 @@ public readonly record struct DauTep(long Dai, DateTime SuaUtc, long Tao, long D
     private static extern bool GetFileInformationByHandleEx(SafeFileHandle h, int cls, out FILE_BASIC_INFO info, uint size);
 
     [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool DeviceIoControl(SafeFileHandle h, uint code, IntPtr inBuf, uint inSize, byte[] outBuf, uint outSize, out uint ret, IntPtr ov);
+    private static extern bool DeviceIoControl(SafeFileHandle h, uint code, IntPtr inBuf, uint inSize, [Out] byte[] outBuf, uint outSize, out uint ret, IntPtr ov);
 }
