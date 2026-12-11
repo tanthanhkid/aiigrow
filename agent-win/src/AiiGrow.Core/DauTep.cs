@@ -16,8 +16,8 @@ namespace AiiGrow.Core;
 public readonly record struct DauTep(long Dai, DateTime SuaUtc, long Tao, long Doi, uint SoSeriO, ulong MaTep, long Usn, bool Chac)
 {
     /// <summary>Dấu không chắc (không có USN): kết quả đệm chỉ dùng lại trong khoảng này. Dấu vẫn gồm mã tệp + giờ tạo + ChangeTime (ghi nội dung
-    /// làm đổi; SetFileTime / chỉnh LastWriteTime không đặt lại được) nên hạn dài — tránh băm lại mọi exe trên ổ D:/USB mỗi lượt quét.</summary>
-    public const long HanKhongChacMs = 6 * 60 * 60 * 1000;
+    /// làm đổi; SetFileTime không đặt lại được — chỉ API gốc đặt được) ⇒ hạn 30 phút: cân giữa băm lại mọi exe trên ổ D:/USB và cửa sổ tin dấu cũ.</summary>
+    public const long HanKhongChacMs = 30 * 60 * 1000;
 
     /// <summary>Kết quả đệm (lưu lúc <paramref name="lucLuu"/> với dấu <paramref name="cu"/>) còn dùng được cho tệp có dấu hiện tại <paramref name="nay"/>?</summary>
     public static bool DungLai(DauTep cu, long lucLuu, DauTep nay, long bay, long hanKhongChac = HanKhongChacMs) =>
@@ -37,7 +37,7 @@ public readonly record struct DauTep(long Dai, DateTime SuaUtc, long Tao, long D
 
     private static DauTep? DocWindows(string path)
     {
-        using var h = CreateFileW(path, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, IntPtr.Zero, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, IntPtr.Zero);
+        using var h = CreateFileW(DuongDanDai(path), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, IntPtr.Zero, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, IntPtr.Zero);
         if (h.IsInvalid) return null;
         if (!GetFileInformationByHandle(h, out var bh)) return null;
         if ((bh.Attr & FILE_ATTRIBUTE_DIRECTORY) != 0) return null;
@@ -46,6 +46,14 @@ public readonly record struct DauTep(long Dai, DateTime SuaUtc, long Tao, long D
         var ma = ((ulong)bh.IdxHi << 32) | bh.IdxLo;
         var usn = DocUsn(h);
         return new DauTep(dai, DateTime.FromFileTimeUtc(bi.LastWriteTime), bi.CreationTime, bi.ChangeTime, bh.Vol, ma, usn ?? 0, usn != null);
+    }
+
+    /// <summary>Tiền tố \\?\ để CreateFileW mở được đường dẫn > 260 ký tự khi máy chưa bật LongPathsEnabled (không thì lùi về dấu yếu cỡ + giờ sửa).</summary>
+    private static string DuongDanDai(string path)
+    {
+        var f = Path.GetFullPath(path);
+        if (f.StartsWith(@"\\?\", StringComparison.Ordinal) || f.StartsWith(@"\\.\", StringComparison.Ordinal)) return f;
+        return f.StartsWith(@"\\", StringComparison.Ordinal) ? @"\\?\UNC\" + f[2..] : @"\\?\" + f;
     }
 
     /// <summary>USN hiện tại của tệp (FSCTL_READ_FILE_USN_DATA). Ổ không có nhật ký thay đổi ⇒ null.</summary>
