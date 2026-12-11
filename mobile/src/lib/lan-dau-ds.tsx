@@ -9,6 +9,20 @@ import { ICON_3D } from "./icon-3d";
 import { MAU_NHOM, TEN_NHOM, type Nhom } from "./app-web";
 import { Chu, F, Icon, IconNet, M, Rob, type LinhVat, type TenIcon } from "./ui";
 
+/** Dòng «Xem thêm N việc · M chủ đề» (Giúp Ba Mẹ — Bàn them-4prj56nf): mở / thu kho 100 việc; đã chọn việc trong kho thì nói «Đã chọn K».
+ *  Dùng chung Lần đầu (thiet-lap/mau) và Giao việc (giao-nv — #1221). */
+export function XemThem({ so, soChuDe, daChon, mo, doi }: { so: number; soChuDe: number; daChon: number; mo: boolean; doi: () => void }) {
+  return (
+    <Pressable onPress={doi} accessibilityRole="button" accessibilityState={{ expanded: mo }}
+      accessibilityLabel={`Xem thêm ${so} việc, ${soChuDe} chủ đề${daChon ? `, đã chọn ${daChon}` : ""}`}
+      style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, borderRadius: 22, backgroundColor: M.the, boxShadow: BONG.nho }}>
+      <Chu kieu="rat" co={14.5} style={{ flex: 1 }}>{`Xem thêm ${so} việc`}</Chu>
+      <Chu kieu="dam" co={12} mau={daChon ? M.chu : M.chu3}>{daChon ? `Đã chọn ${daChon}` : `${soChuDe} chủ đề`}</Chu>
+      <IconNet ten={mo ? "xuong" : "phai"} co={18} mau={M.chu} />
+    </Pressable>
+  );
+}
+
 /** Màu nền ô emoji + màu nút «Chọn tất cả» theo mục (thiết kế: Học ngọc, Vận động lam, Giúp Ba Mẹ cam). */
 export const MAU_MUC = { ngoc: { nen: M.chinhSoft, chu: M.chinhInk }, lam: { nen: M.lamSoft, chu: M.lam }, cam: { nen: M.canhSoft, chu: M.canh } } as const;
 export type MauMuc = keyof typeof MAU_MUC;

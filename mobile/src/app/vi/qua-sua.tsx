@@ -2,8 +2,8 @@
 // («Bảo Anh làm đủ việc được khoảng 60 sao/ngày → 2 ngày đổi được»), điều kiện bật/tắt (chỉ đổi cuối tuần · tối đa mỗi tháng N lần · số lượng có sẵn ·
 // Ba Mẹ xác nhận khi trao), «Áp cho» từng Con, «Lưu quà X», «Xoá quà này». Tạo = POST qua {loai: qua, …}; sửa = POST qua/:id; xoá = POST qua/:id/xoa
 // (phiếu đang giữ sao ⇒ hoàn sao cho con). docs/API.md «S3».
-// #1163 (bàn f0fnp733 «Tự đặt quà nhà» · 79kgpij8 «Sửa quà»): form chuẩn quà nhà — Tên (+ chip gợi ý GET qua/goi-y khi tạo mới) · Hình · Giá chip + tự chọn
-// (trần 9.999 chung máy chủ) · dòng «Con đổi bao nhiêu lần cũng được» khi không giới hạn tháng · KHÔNG số lượng (dòng «Có hạn số quà» chỉ còn ở quà
+// #1163 (bàn f0fnp733 «Tự đặt quà nhà» · 79kgpij8 «Sửa quà»): form chuẩn quà nhà — Tên (+ chip gợi ý GET qua/goi-y khi tạo mới) · Hình · Giá chip + «＋» (#1132: HangSao
+// chung form Thiết lập con; trần 9.999 chung máy chủ) · dòng «Con đổi bao nhiêu lần cũng được» khi không giới hạn tháng · KHÔNG số lượng (dòng «Có hạn số quà» chỉ còn ở quà
 // Ba Mẹ mua đang đếm). Lùi / lưu / xoá ⇒ về thẳng tab «Việc & quà › Quà» của bé đang xem (lib/ve-tab-qua).
 import { useState, type ReactNode } from "react";
 import { useLocalSearchParams } from "expo-router";
@@ -14,7 +14,7 @@ import { tenGoi, type NhiemVuMoi } from "@/lib/hang-ngay";
 import { cauNgayDoi, HINH_CHON, icQua, khoaTenQua, saoMoiNgay, thanSuaQua, TRAN_SAO_QUA, type QuaS3 } from "@/lib/s3";
 import { veTabQua } from "@/lib/ve-tab-qua";
 import { GiaSao } from "@/lib/ui-s3";
-import { ChonSao } from "@/lib/chon-sao";
+import { HangSao } from "@/lib/form-qua-nha";
 import { useSaoTu } from "@/lib/sao-tu-nhap";
 import { HoiLai } from "@/lib/ui-chung";
 import { BaoLoi, baoKhiVe, ChoTai, Chips, Chu, CongTac, Icon3D, M, Man, NhanMen, Nut, ONhap, The, useLam, useTai, type TenIcon } from "@/lib/ui";
@@ -135,7 +135,7 @@ export default function SuaQua() {
 
       <View style={{ gap: 8 }}>
         <Chu kieu="rat" co={14} style={{ paddingHorizontal: 4 }}>Giá</Chu>
-        <ChonSao muc={[...new Set([50, 100, 200, 300, s0])].sort((x, y) => x - y)} gia={s0} doi={setSao} st={st} />
+        <HangSao muc={[...new Set([50, 100, 200, 300, s0])].sort((x, y) => x - y)} gia={s0} doi={setSao} st={st} tran={d.tranSao} />
         {/* bàn 79kgpij8 / f0fnp733: quà nhà không có số lượng — không giới hạn tháng thì nói rõ «Con đổi bao nhiêu lần cũng được» */}
         {!td || ghi ? <Chu co={13} mau={M.chu3} style={{ paddingHorizontal: 4 }}>{[td ? null : "Con đổi bao nhiêu lần cũng được.", ghi].filter(Boolean).join(" ")}</Chu> : null}
       </View>

@@ -135,8 +135,9 @@ function LuoiHinhQua({ chon, doi }: { chon: string | null; doi: (h: string | nul
   );
 }
 
-/** Chip sao gợi ý (máy chủ `saoGoiY`) + «＋» vàng: mở ô «Số sao» (1 – trần máy chủ); số hợp lệ thành chip đang chọn; quá trần báo đúng con số trần. */
-function HangSao({ muc, gia, doi, st, tran }: { muc: number[]; gia: number; doi: (n: number) => void; st: ReturnType<typeof useSaoTu>; tran: number }) {
+/** Chip sao gợi ý (máy chủ `saoGoiY`) + «＋» vàng: mở ô «Số sao» (1 – trần máy chủ); số hợp lệ thành chip đang chọn; quá trần báo đúng con số trần.
+ *  #1132: dùng chung cho mọi form giá quà nhà — Lần đầu (form này), «Tự đặt quà nhà» / «Sửa quà» (vi/qua-sua), tab «Ba Mẹ tự điền» (vi/qua). */
+export function HangSao({ muc, gia, doi, st, tran }: { muc: number[]; gia: number; doi: (n: number) => void; st: ReturnType<typeof useSaoTu>; tran: number }) {
   const { mo, setMo } = st;
   const tuNhap = st.chu !== "" && !st.loi && st.so !== null ? st.so : null;
   const chon = st.loi ? null : st.dung(gia);

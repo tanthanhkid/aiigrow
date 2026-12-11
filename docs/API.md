@@ -687,16 +687,18 @@ Agent gửi TỔNG phút của máy theo app/ngày (không phân bé); máy ch�
 
 ## Khớp thiết kế 14/11 — «Giao việc» từ danh mục (`server/lib/danh-muc-viec.ts`, test `khop-1411-duyet-ca-nha.test.ts`)
 
-Màn «Giao việc» (bm-viec-duyet/03): ba mục **Học** (7 việc) · **Vận động** (10) · **Giúp Ba Mẹ** (100 việc, 10 chủ đề). Danh mục nằm trong mã
-(chép từ thiết kế), mỗi việc có mã ổn định `<chủ đề>:<thứ tự>`. Chỉ thêm, không đổi API cũ.
+Màn «Giao việc» (Việc & quà › Thêm việc, bm-viec-duyet/03). **#1221:** dùng MỘT kho với màn Lần đầu — `server/lib/kho-viec.ts` (#1165): **Học** 20 ·
+**Vận động** 18 · **Giúp Ba Mẹ** 20 chia chủ đề, kèm `xemThem: {soViec: 100, chuDe}` (10 chủ đề — dòng «Xem thêm» trên màn; app cũ bỏ qua) · **Khác** 15 việc kho +
+việc Ba Mẹ tự thêm. Mã việc = mã kho (`hoc_1`, `giup_1_3`, `khac_4`…), mỗi việc thêm `e` (emoji). POST tạo việc như `POST nhiem-vu/kho` (tên rút gọn,
+cách nộp, hình, `bo = kho_<mục>`). Mã danh mục cũ `<chủ đề>:<thứ tự>` (app bản trước) vẫn nhận, đổi sang mã kho; `daCo` nhận cả tên cũ.
 
 | Phương thức | Đường dẫn | Vào | Ra |
 |---|---|---|---|
-| GET | `/api/m/nhiem-vu/danh-muc?con=<id>` | — | `{muc:[{ma:"hoc"\|"van_dong"\|"giup_ba_me", ten, soViec, chuDe:[{ma, ten, viec:[{ma, ten, sao, tu12, bangChung, hinh, daCo}]}]}]}` |
+| GET | `/api/m/nhiem-vu/danh-muc?con=<id>` | — | `{muc:[{ma:"hoc"\|"van_dong"\|"giup_ba_me", ten, soViec, chuDe:[{ma, ten, viec:[{ma, ten, e, sao, tu12, bangChung, hinh, daCo}]}], xemThem?:{soViec, chuDe}}]}` |
 | POST | `/api/m/nhiem-vu/danh-muc` | `{con, viec: ma[]}` | `{taoMoi, ids, boQua}` |
 
 **#1151 — mục thứ tư «Khác».** `GET …/danh-muc?con=<id>&khac=1` trả thêm `{ma:"khac", ten:"Khác", soViec, chuDe:[{ma:"khac", ten:"Khác", viec}]}` sau ba mục
-(không gửi `khac=1` ⇒ vẫn ba mục — app bản cũ không vỡ). `viec` = việc đang bật Ba Mẹ tự thêm thuộc «Khác»: `bo = "khac:<tên>"`, hoặc không thuộc Học / Vận động /
+(không gửi `khac=1` ⇒ vẫn ba mục — app bản cũ không vỡ). `viec` = 15 việc kho mục Khác (#1221) rồi việc đang bật Ba Mẹ tự thêm thuộc «Khác»: `bo = "khac:<tên>"`, hoặc không thuộc Học / Vận động /
 Giúp Ba Mẹ (`bo` trống / mã bộ việc và `nhom` ngoài `hoc_tap`, `doc_sach`, `van_dong`, `viec_nha` — cùng luật `mobile/src/lib/muc-viec.ts`); bỏ việc tự chấm `tu_dong`.
 Mỗi tên một dòng (bản mới nhất), mã `nv:<id việc>`, `sao = diem`, `hinh` của việc (trống ⇒ `sao`), `daCo` như trên (so tên không phân biệt hoa thường).
 POST nhận lẫn mã `nv:<id>`: chép NGUYÊN dòng việc gốc (mọi cột) sang Con, chỉ đổi `id`, `giao_cho`, `created_at`; Con đã có việc cùng tên ⇒ `boQua`.
