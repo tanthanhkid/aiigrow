@@ -9,6 +9,7 @@
 //               font dự phòng nên lố 1–4px). Không đo ở lượt giãn chữ. TestFlight build 6: nội dung dính mép thẻ.
 //   NUT-TRAN    Thanh 25/10 «chữ dài bị hỏng nút»: chữ trong nút không ló khỏi khung nút (trừ khi cắt gọn «…»), không cắt nửa dòng,
 //               nút không tràn khỏi thẻ / màn. pha.mjs chạy thêm một lượt dữ liệu chữ dài (tên con 30, tên máy 40, tên miền 60 ký tự).
+//   CAT-NGAN    #1251: chữ cắt gọn «…» còn < 4 ký tự trước «…» (chip «La… · Đã khoá») — cắt tới mất nghĩa.
 //   GIAN-CHU    WCAG 1.4.12: ép giãn dòng 1.5×, đoạn 2×, chữ 0.12em, từ 0.16em — ba luật sau vẫn phải đạt.
 // Khác bản gốc cho React Native Web: nút = phần tử role=button/tab/link (Pressable), ảnh = <img> (expo-image) + svg lớn.
 
@@ -160,6 +161,26 @@ export const DO = String.raw`(() => {
       const rs = hep ? [nr] : p.scrollWidth > p.clientWidth + 1 ? [p.getBoundingClientRect()] : dongCua(n);
       xet(hep ? nut : p, rs, n.textContent.trim(), hep ? 15.5 : 12); }
     for (const a of [...document.querySelectorAll('img')].filter(hien)) { const r = a.getBoundingClientRect(); if (r.width <= 80) xet(a, [r], '(ảnh) ' + (a.src || '').split('/').pop().slice(0, 30)); }
+  }
+  // 7. CAT-NGAN (#1251, CI 11/12 lượt chữ dài 320px: chip thẻ Hôm nay «La… · Đã khoá», không biết máy nào): chữ cắt gọn «…» (Text một dòng:
+  //    overflow ẩn + text-overflow ellipsis) mà còn < 4 ký tự (không tính khoảng trắng) trước dấu «…» là mất nghĩa ⇒ lỗi. Ký tự «còn thấy» =
+  //    mép phải ≤ mép phải khung trừ bề rộng dấu «…» (đo bằng canvas theo đúng font của khung). Không đo lượt giãn chữ (chữ đổi khoảng SAU khi đo dòng).
+  if (!cuoi && !document.getElementById('gian-chu')) {
+    const daCat = new Set(), cv = document.createElement('canvas').getContext('2d');
+    for (const n of tn) {
+      if (hopTren && !hopTren.contains(n.parentElement)) continue;   // chữ sau hộp thoại đang mở — không ai đọc
+      let k = null; for (let e = n.parentElement, i = 0; e && e !== document.body && i < 3; e = e.parentElement, i++) { const cs = getComputedStyle(e);
+        if (cs.textOverflow === 'ellipsis' && cs.overflowX !== 'visible') { k = e; break; } }
+      if (!k || daCat.has(k) || k.scrollWidth <= k.clientWidth + 1) continue; daCat.add(k);
+      const cs = getComputedStyle(k), c = k.getBoundingClientRect(); cv.font = cs.font;
+      const mep = c.right - parseFloat(cs.paddingRight || 0) - cv.measureText('…').width + 0.5;
+      const rg = document.createRange(), w4 = document.createTreeWalker(k, NodeFilter.SHOW_TEXT); let thay = '', het = false;
+      while (!het && w4.nextNode()) { const t = w4.currentNode, s = t.textContent;
+        for (let i = 0; i < s.length; i++) { rg.setStart(t, i); rg.setEnd(t, i + 1); const r = rg.getBoundingClientRect();
+          if (r.width > 0 && r.right > mep) { het = true; break; } thay += s[i]; } }
+      const so = [...thay.replace(/\s+/g, '')].length;
+      if (so < 4) L.push({ luat: 'CAT-NGAN', chu: (k.textContent || '').trim().slice(0, 50), el: ten(k), conThay: thay.trim() + '…', so });
+    }
   }
   return { L, DO_TAY }; })()`;
 

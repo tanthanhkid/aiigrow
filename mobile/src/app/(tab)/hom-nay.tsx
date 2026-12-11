@@ -18,7 +18,7 @@
 // Người trông giúp vẫn khoá máy / cho vay sao / trả lời lời xin (máy chủ cho phép — quyen.ts › trongGiupDuoc).
 import { memo, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import { bm, type AppChuaXep, type CanhBao, type GiaDinh, type PhienDang, type TuanThuMay } from "@/lib/api";
 import { ChuongTb } from "@/lib/chuong-tb";
 import { moLaiMay } from "@/lib/khoa-may";
@@ -47,6 +47,8 @@ import { HERO } from "@/lib/clay";
 const ROB_CO = 104, ROB_PHAI = 0, ROB_TREN = 8, CHUA_ROB = 96;
 // máy khoá: nhãn «Laptop, iPad đã khoá» (cao 32) + khoảng 10 trên khối tiêu đề; không khoá: khối tiêu đề ở ngay lề trên thẻ (16)
 const NHAN_CAO = 32;
+/** #1251: màn hẹp (320px) — chip «<máy> · Đã khoá» và hai nút hero không đủ chỗ cạnh Grow ⇒ bố cục hẹp (dưới ngưỡng này). */
+const HEP = 360;
 /** nền thẻ lời xin (bàn .de-y) */
 const NEN_XIN = M.chonSoft;
 const THU = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
@@ -118,6 +120,7 @@ type MucDeY = { id: string; ic: TenIcon; tieu: string; phu: string; nut: string;
 const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
   conId: string; d: DuLieu; taiLai: () => void; bao: (chu: string, hoan?: () => void) => void;
 }) {
+  const hep = useWindowDimensions().width < HEP;
   const c = d.g.con.find((x) => x.id === conId)!;
   const ct = useTai(() => bm.goi<ConCt>(`con/${conId}`));
   const qy = useTai(() => bm.goi<QuyCon>(`con/${conId}/quy`));
@@ -220,8 +223,9 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
         <View style={{ position: "absolute", left: 24, top: 0 }} pointerEvents="none"><DauSach mau={HERO.phu} rong={16} cao={22} /></View>
         <View style={{ position: "absolute", right: ROB_PHAI, top: ROB_TREN }} pointerEvents="none"><Rob ten={khoa ? "ngu" : "chi"} co={ROB_CO} /></View>
         {/* chip trạng thái: máy khoá «Laptop, iPad · Đã khoá» (không bấm) — còn lại nút «Chặn: Theo danh sách / Mở App & web ›» (#966, #1063) → tab App & web (Mở hết / Theo danh sách) */}
-        {khoa ? <ChipThe ic="khoa" nen="#1F2A44" dau={mayKhoa.length ? mayKhoa.join(", ") : "Máy"} cuoi="Đã khoá" />
-          : matMangMay.length ? <ChipThe ic="wifi" icMau={HERO.phu} dau={matMangMay.join(", ")} cuoi="Mất mạng" cuoiMau={HERO.phu} />
+        {/* #1251: màn hẹp ⇒ tên máy phải đọc được: «Đã khoá» bỏ chữ (icon khoá + dòng «Đang khoá · …» bên dưới đã nói), «Mất mạng» xuống dòng dưới tên */}
+        {khoa ? <ChipThe ic="khoa" nen="#1F2A44" dau={mayKhoa.length ? mayKhoa.join(", ") : "Máy"} cuoi="Đã khoá" hep={hep ? "an" : undefined} />
+          : matMangMay.length ? <ChipThe ic="wifi" icMau={HERO.phu} dau={matMangMay.join(", ")} cuoi="Mất mạng" cuoiMau={HERO.phu} hep={hep ? "xuong" : undefined} />
           : <NutCheDo cheDo={cheDo} bam={() => router.push(`/chan?con=${conId}&k=${Date.now()}` as never)} />}
         <View style={{ marginTop: 10, marginRight: CHUA_ROB, minHeight: 30 }}>
           <Chu kieu="tieu7" co={24} so mau={khoa ? HERO.phu : HERO.chu} style={{ letterSpacing: -0.6 }}>{tieuLon}</Chu>
@@ -243,13 +247,14 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
           </View>
         ) : null}
         {/* hai nút: vàng (Khoá mọi máy / Mở khoá ngay) + sáng (Giao việc / Đổi giờ) — #1048: một tên «việc» như màn Giao việc, tab Việc & quà */}
-        <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
-          <View style={{ flex: 1 }}>
+        {/* #1251: màn hẹp ⇒ hai nút chồng dọc, mỗi nút rộng hết thẻ — nhãn đủ chữ («Mở khoá ngay» không thành «Mở kho…») */}
+        <View style={{ flexDirection: hep ? "column" : "row", gap: 8, marginTop: 10 }}>
+          <View style={hep ? undefined : { flex: 1 }}>
             {khoa ? <Nut chu="Mở khoá ngay" ic="mo_khoa" ic3d nho sat rong motDong loai="vang" toi dangChay={dangChay} bam={() => lam(async () => { await moLaiMay(conId, c.ten, bao, tai); tai(); })} />
               : chuaCoMay ? <Nut chu="Ghép máy" ic="laptop" nho sat rong motDong loai="vang" toi nhanDoc={`Ghép máy cho ${c.ten}`} bam={() => router.push(`/may/them?con=${conId}` as never)} />
               : <Nut chu="Khoá mọi máy" ic="khoa" ic3d nho sat rong motDong loai="vang" toi nhanDoc={`Khoá máy của ${c.ten}`} tat={!ct.d} bam={() => setBang("khoa")} />}
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={hep ? undefined : { flex: 1 }}>
             {khoa ? <Nut chu="Đổi giờ" ic="dongho" ic3d nho sat rong motDong loai="nho" bam={() => setBang("khoa")} />
               : <Nut chu="Giao việc" ic="cong" nho sat rong motDong loai="nho" bam={() => router.push(`/giao-nv?con=${conId}` as never)} />}
           </View>
@@ -378,11 +383,22 @@ function NutCheDo({ cheDo, bam }: { cheDo: string; bam: () => void }) {
   );
 }
 
-/** Viên trạng thái đầu thẻ navy (Bàn `.chan`: cao 30, bo 15, icon vàng + «<máy> · <trạng thái>»). Chừa chỗ cho Grow bên phải; chữ quá dài thì «…» ở phần đầu. */
-function ChipThe({ ic, icMau = HERO.chu, nen = "rgba(255,255,255,0.12)", dau, cuoi, cuoiMau = HERO.chu }: {
-  ic: TenIcon; icMau?: string; nen?: string; dau: string; cuoi: string; cuoiMau?: string;
+/** Viên trạng thái đầu thẻ navy (Bàn `.chan`: cao 30, bo 15, icon vàng + «<máy> · <trạng thái>»). Chừa chỗ cho Grow bên phải; chữ quá dài thì «…» ở phần đầu.
+ *  `hep` (#1251, màn hẹp 320 — cạnh Grow chỉ còn ~140px, tên máy bị cắt còn «La…»): tên được trọn bề ngang viên (tối đa 2 dòng);
+ *  "an" = bỏ chữ trạng thái (icon đã nói, nhãn đọc vẫn đủ), "xuong" = chữ trạng thái xuống dòng dưới tên. */
+function ChipThe({ ic, icMau = HERO.chu, nen = "rgba(255,255,255,0.12)", dau, cuoi, cuoiMau = HERO.chu, hep }: {
+  ic: TenIcon; icMau?: string; nen?: string; dau: string; cuoi: string; cuoiMau?: string; hep?: "an" | "xuong";
 }) {
-  const trong = (
+  const trong = hep ? (
+    <View accessible accessibilityLabel={`${dau} · ${cuoi}`}
+      style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: NHAN_CAO, paddingVertical: 4, paddingLeft: 8, paddingRight: 12, borderRadius: 16, backgroundColor: nen, maxWidth: "100%" }}>
+      <IconNet ten={ic} co={17} mau={icMau} />
+      <View style={{ flexShrink: 1, minWidth: 0 }}>
+        <Chu kieu="rat" co={13.5} dong={2} mau={HERO.chu}>{dau}</Chu>
+        {hep === "xuong" ? <Chu kieu="rat" co={12} dong={1} mau={cuoiMau}>{cuoi}</Chu> : null}
+      </View>
+    </View>
+  ) : (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: NHAN_CAO, paddingLeft: 8, paddingRight: 12, borderRadius: 16, backgroundColor: nen, maxWidth: "100%" }}>
       <IconNet ten={ic} co={17} mau={icMau} />
       <Chu kieu="rat" co={13.5} dong={1} mau={HERO.chu} style={{ flexShrink: 1, minWidth: 0 }}>{dau}</Chu>
