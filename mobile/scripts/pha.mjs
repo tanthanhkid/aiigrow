@@ -933,7 +933,7 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-may-moi (máy chung đã ghép)", "/thiet-lap/da-ghep?con=c1&may=m4&nguon=them", "Luật đi theo bé đang dùng", { kb: MAY_CHUNG }),
     M("bm-trang (bảng khoá máy · bỏ chọn iPad)", "/hom-nay", "Khoá máy tới", { truoc: async () => { await di("/hom-nay"); await doi("Khoá mọi máy"); await bam("Khoá mọi máy");
       await doi("Khoá bao lâu?"); // bamChon định nghĩa sau khối cổng ⇒ bấm trực tiếp bằng viTriYen + nhanChuot
-      await nhanChuot(await viTriYen(`() => document.querySelector('[role="checkbox"][aria-label="Khoá iPad"]')`)); } }),
+      await nhanChuot(await viTriYen(`() => document.querySelector('[role="checkbox"][aria-label^="Khoá iPad"]')`)); } }), // lượt chữ dài: «Khoá iPad Air 11 inch…»
     M("bm-ho-so-xoa", "/ho-so/c1/xoa", "Xoá rồi không lấy lại được."),
     // #965: «Xoá hồ sơ X» mở bảng hỏi lại «Xoá hẳn hồ sơ X?» (mất gì) — «Xoá hẳn» mới gửi xoá
     M("bm-ho-so-xoa (bảng hỏi lại · #965)", "/ho-so/c1/xoa", "Xoá hẳn hồ sơ", { truoc: async () => { await di("/ho-so/c1/xoa"); await doi("Giữ lại"); await bamXoaHs(); } }),
