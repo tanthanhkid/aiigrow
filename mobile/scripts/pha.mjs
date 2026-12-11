@@ -3323,13 +3323,13 @@ await kichBan("#1129 «Đã tạo hồ sơ · bước tiếp»: 6 bước như �
   xet((await js("location.pathname")) === "/thiet-lap/ghep", "đường /thiet-lap/ghep");
 });
 
-await kichBan("#1129 Cả nhà: không còn «Quà con đổi bằng sao»; Cả nhà giải thích Máy riêng / Máy dùng chung (#1264: mục «Thiết bị»; màn Thiết bị bỏ khối)", async () => {
+await kichBan("#1129 Cả nhà: không còn «Quà con đổi bằng sao»; #1264: mục «Thiết bị» không còn khối Máy riêng / Máy dùng chung (cả Cả nhà lẫn màn Thiết bị)", async () => {
   kb = { ...kb, ...BAN_CA_NHA };
   await di("/cai-dat");
   await doi("Người lớn trông con");
   const c = await chu();
   xet(!c.includes("Quà con đổi bằng sao"), "Cả nhà không còn hàng «Quà con đổi bằng sao»");
-  xet(c.includes("Máy dùng chung") && c.includes("Khoá máy là khoá cả máy."), "Cả nhà có khối Máy riêng / Máy dùng chung");
+  xet(!c.includes("Từ 2 bé · bé chọn tên rồi nhập PIN") && !c.includes("Khoá máy là khoá cả máy."), "#1264 Cả nhà › Thiết bị không còn khối Máy riêng / Máy dùng chung (Bàn màn Gia đình)");
   xet(c.includes("Thiết bị") && !c.includes("Máy của con"), "#1264 Cả nhà: mục «Thiết bị» (không còn «Máy của con»)");
   await di("/may");
   await doi("Danh sách máy");
@@ -3781,22 +3781,30 @@ await kichBan("#1134 Web Ba Mẹ: một bé chung cho Hôm nay · Việc & quà 
   // #1263: hàng chọn bé là vòng tròn (cao > 60, không còn chip viên thuốc cao 40) có sao dưới tên — giống Nhật ký, Giao việc
   const tronCoSao = (ten) => js(`(() => { const e = document.querySelector('[role="tab"][aria-label^=${JSON.stringify(ten)}][aria-selected="true"]');
     return !!e && e.getBoundingClientRect().height > 60 && / sao/.test(e.innerText ?? ""); })()`);
+  // #1263 (Nghi 11/12): bé đang chọn = nền navy #0A1629 (rgb 10,22,41) + chữ vàng #F4C76A (rgb 244,199,106), không giữ màu hồ sơ
+  const navyVang = (ten) => js(`(() => { const e = document.querySelector('[role="tab"][aria-label^=${JSON.stringify(ten)}][aria-selected="true"]'); if (!e) return false;
+    const o = [...e.querySelectorAll("div")].find((d) => getComputedStyle(d).backgroundColor === "rgb(10, 22, 41)" && d.getBoundingClientRect().height >= 40);
+    return !!o && [...o.querySelectorAll("*")].some((x) => getComputedStyle(x).color === "rgb(244, 199, 106)"); })()`);
   // 1. Hôm nay: hàng chọn bé hình tròn có sao (#1263), viên sao không mở Ví sao (không có nút «Ví sao của <bé>»); chọn Bill ⇒ mọi tab là Bill
   await di("/hom-nay");
   await doi(HOM_NAY_TAI);
   xet(await dangChon("Bảo Anh") && !(await js(`!!document.querySelector('[aria-label^="Ví sao của"]')`)), "Hôm nay: hàng chọn bé (bé đầu đang chọn), không có nút «Ví sao của»");
   xet(await tronCoSao("Bảo Anh"), "#1263 Hôm nay: bé đang chọn là vòng tròn có sao dưới tên");
+  xet(await navyVang("Bảo Anh"), "#1263 Hôm nay: bé đang chọn nền navy chữ vàng");
   await bamChon(`[role="tab"][aria-label^="${BILL}"]`);
   xet(await dangChon(BILL), "Hôm nay chọn Bill");
   await toi("/diem-qua?phan=qua");
   xet(await chiCo(`Quà của ${BILL}`, "Quà của Bảo Anh") && await dangChon(BILL), "Việc & quà ⇒ Bill");
   xet(await tronCoSao(BILL), "#1263 Việc & quà: vòng tròn có sao");
+  xet(await navyVang(BILL), "#1263 Việc & quà: bé đang chọn nền navy chữ vàng");
   await toi("/chan");
   xet(await chiCo(`Danh sách của ${BILL}`, "Danh sách của Nguyễn"), "App & web ⇒ Bill");
   xet(await tronCoSao(BILL), "#1263 App & web: vòng tròn có sao");
+  xet(await navyVang(BILL), "#1263 App & web: bé đang chọn nền navy chữ vàng");
   await toi("/bao-cao");
   xet(await chiCo(BC_BILL, BC_KEN), "Báo cáo ⇒ Bill");
   xet(await tronCoSao(BILL), "#1263 Báo cáo: vòng tròn có sao");
+  xet(await navyVang(BILL), "#1263 Báo cáo: bé đang chọn nền navy chữ vàng");
   // 2. đổi ở Báo cáo ⇒ quay lại Hôm nay là bé đó (tải lại trang vẫn nhớ)
   await bamChon('[role="tab"][aria-label^="Bảo Anh"]');
   xet(await chiCo(BC_KEN, BC_BILL), "Báo cáo chọn Bảo Anh");

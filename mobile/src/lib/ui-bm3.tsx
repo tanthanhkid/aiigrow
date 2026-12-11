@@ -245,25 +245,3 @@ export function NutVien({ chu, bam }: { chu: string; bam: () => void }) {
     </NhanMen>
   );
 }
-
-/** #1129 (bàn them-h60stad7@v… · bm2-may-ds, Nghi 10/12): khối lõm giải thích Máy riêng / Máy dùng chung — dùng ở Cả nhà (#1264: màn Thiết bị bỏ khối này). */
-export function GiaiThichMay() {
-  const dong = (ic: TenIcon, tieu: string, phu: string) => (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-      <View style={{ width: 34, height: 34, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: M.the, boxShadow: BONG.nho }}>
-        <IconNet ten={ic} co={20} mau={M.chu} />
-      </View>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Chu kieu="rat" co={14}>{tieu}</Chu>
-        <Chu kieu="dam" co={13} mau={M.chu2} style={{ lineHeight: 18 }}>{phu}</Chu>
-      </View>
-    </View>
-  );
-  return (
-    <View style={{ gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 24, backgroundColor: M.xamSoft, boxShadow: BONG.lom }}>
-      {dong("laptop", "Máy riêng", "Của 1 bé · mở lên là vào thẳng")}
-      {dong("nguoi", "Máy dùng chung", "Từ 2 bé · bé chọn tên rồi nhập PIN")}
-      <Chu kieu="dam" co={12.5} mau={M.chu2} style={{ lineHeight: 17 }}>Giờ chơi, sao, app đi theo từng bé. Khoá máy là khoá cả máy.</Chu>
-    </View>
-  );
-}
