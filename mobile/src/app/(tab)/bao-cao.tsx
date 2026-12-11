@@ -140,6 +140,8 @@ function BaoCaoCon({ id, lui, may, doiMay }: { id: string; lui: number; may: str
   const dung = nay.dungNhieu?.length ? nay.dungNhieu.slice(0, 3) : nay.top.slice(0, 3).map((x) => ({ ...x, ten: undefined, loai: "giai_tri", may: null, lech: null }));
   const xemDung = () => router.push(`/da-dung/${id}` as never);
   const ten = tenGoi(bc.ten);
+  // #1230: bé chưa ghép máy nào (máy chủ trả danh sách máy rỗng) và chưa có phút nào ⇒ không ghi «0 sao đã tiêu» như bé có máy
+  const chuaCoMay = Array.isArray(bc.may) && bc.may.length === 0 && !nay.tongGiaiTri;
   return (
     <>
       {mayDs.length > 1 ? (
@@ -153,10 +155,11 @@ function BaoCaoCon({ id, lui, may, doiMay }: { id: string; lui: number; may: str
           <Chu kieu="dam7" co={14} mau={M.chu3}>{`Giờ chơi của ${ten}${tenMay ? ` trên ${tenMay}` : ""}${ngay.length ? ` · ${ngayNgan(ngay[0].ngay)} – ${ngayNgan(ngay[ngay.length - 1].ngay)}` : ""}`}</Chu>
           <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8, flexWrap: "wrap" }}>
             <Chu kieu="rat" co={38} so style={{ letterSpacing: -1 }}>{gio(nay.tongGiaiTri)}</Chu>
-            <Chu kieu="dam7" co={15} mau={M.chu3}>{`= ${soVN(saoTieu)} sao đã tiêu`}</Chu>
+            {chuaCoMay ? null : <Chu kieu="dam7" co={15} mau={M.chu3}>{`= ${soVN(saoTieu)} sao đã tiêu`}</Chu>}
           </View>
           {/* #727: mỗi số nói rõ tính gì — «Dùng nhiều nhất» và «Cả tuần» ở Màn hình tính phạm vi khác */}
-          <Chu kieu="dam" co={12.5} mau={M.chu3}>{`Chỉ tính phút giải trí đã trừ sao${tenMay ? ` trên ${tenMay}` : ""} trong ${khoang}`}</Chu>
+          <Chu kieu="dam" co={12.5} mau={M.chu3}>{chuaCoMay ? `${ten} chưa có máy — ghép máy để Grow đếm giờ chơi`
+            : `Chỉ tính phút giải trí đã trừ sao${tenMay ? ` trên ${tenMay}` : ""} trong ${khoang}`}</Chu>
           {(() => {
             const cau = nay.tongGiaiTri && !saoVay && !may ? "Chơi toàn bằng sao tự kiếm"
               : truocTong ? (lech === 0 ? `Bằng ${soVoi}` : `${lech > 0 ? "Nhiều" : "Ít"} hơn ${soVoi} ${chuPhut(Math.abs(lech))}`) : null;

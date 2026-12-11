@@ -72,7 +72,8 @@ const conNgan = (id, ten, o = {}) => ({ id, ten, avatar: "rob", nhom: "nhi", soD
 const mayCon = (id, ten, o = {}) => ({ id, ten, nen: "windows", dungChung: false, baoVe: "day_du", lanCuoi: luc(1), truc: true, lechGiay: null, ...o });
 const conCt = (id, ten) => ({ id, ten, namSinh: 2017, avatar: "rob", nhom: "nhi", khoaNgay: false, lich: LICH, thamSo: THAM, soDu: 145, diemChoDuyet: 30, tongKiem: 845, capDo,
   may: [mayCon("m1", `Laptop của ${ten} · Windows 11`), mayCon("m2", `iPad của ${ten}`, { nen: "ios", baoVe: "mot_phan", truc: false, lanCuoi: luc(1560) })] });
-const KEN = "Nguyễn Ngọc Bảo Anh", BILL = "Bill";
+// #1229: app hiện ĐỦ tên bé (không rút 2 chữ cuối) ⇒ tên bé giả là tên gọi «Bảo Anh»; tên 3 chữ có ca riêng (bm-ob-ghep · tên 3 chữ)
+const KEN = "Bảo Anh", BILL = "Bill";
 const luot = (id, ten, o = {}) => ({ id, child_id: "c1", ten_con: KEN, ten, nhom: "viec_nha", diem: 10, nop_luc: luc(12), ghi_chu: null, nghi_trung: false, so_anh: 1, ...o });
 const yc = (id, loai, o = {}) => ({ id, child_id: "c2", ten_con: BILL, loai, phut: 15, gia_tri: null, ly_do: "Con đang xây dở nhà", created_at: luc(3), het_han: luc(-1400), trang_thai: "cho", ...o });
 const coBan = {
@@ -138,7 +139,7 @@ const coBan = {
     heThong: ["winword.exe"], chuaXep: [{ muc: "tiktok.com", ten: "tiktok.com", phut: 12 }, { muc: "capcut.exe", ten: "Capcut", phut: 4 }, { muc: "minecraft.launcher.exe", ten: "Minecraft launcher", phut: 30 }],
     daThay: [{ muc: "msedge.exe", ten: "Microsoft Edge", phut: 95, loai: "chua_xep" }, { muc: "roblox.exe", ten: "Roblox", phut: 210, loai: "giai_tri" }, { muc: "capcut.exe", ten: "Capcut", phut: 4, loai: "chua_xep" }] },
   "POST luat": { muc: "x" }, "POST may/m1/che-do": { ok: true }, "POST nhiem-vu": { id: "t-moi" }, "POST phien/p1/dung": { ok: true },
-  "GET phien-dang": { ds: [{ id: "p1", con: "c1", tenCon: "Nguyễn Ngọc Bảo Anh", may: "Laptop của Bảo Anh · Windows 11", muc: "roblox.exe", tenApp: "Roblox", tam: false, conPhut: 18 }] },
+  "GET phien-dang": { ds: [{ id: "p1", con: "c1", tenCon: KEN, may: "Laptop của Bảo Anh · Windows 11", muc: "roblox.exe", tenApp: "Roblox", tam: false, conPhut: 18 }] },
   "GET thanh-vien": { ds: [{ id: "p1", ten: "Mẹ Lan", vai: "chu" }, { id: "p2", ten: "Ba Huy", vai: "duyet" }, { id: "p3", ten: "Bà nội", vai: "xem" }] },
   "GET ho-tro": { tin: [{ id: "h1", tu: "aiilab", noi_dung: "Chào chị Lan, AiiLab đây. Chị cần giúp gì về AiiGrow ạ?", created_at: luc(10) },
     { id: "h2", tu: "ba_me", noi_dung: "Máy của bé đổi sao lấy giờ rồi mà chưa thấy cộng phút.", created_at: luc(8) },
@@ -755,7 +756,7 @@ if (process.argv.includes("--giao-dien")) {
   // trình hướng dẫn Lần đầu giữ Con vừa tạo + lựa chọn trong sessionStorage (lib/thiet-lap.ts) ⇒ đặt sẵn như đã qua bước tên con / giờ chơi
   const TL = { conId: "c1", tenCon: "Bảo Anh", namSinh: 2017, mau: 0, daLuu: [{ id: "c1", ten: "Bảo Anh", mau: 0, namSinh: 2017 }], cheDoChan: "chi_app_duoc_phep", quy: 60,
     ngu: { tu: "21:30", den: "06:30" }, apps: [{ ma: "minecraft", ten: "Minecraft" }, { ma: "zoom", ten: "Zoom" }, { ten: "Vẽ tranh Paint", tinhGio: false }] };
-  const diTl = (duong) => async () => { await di("/chao"); await js(`sessionStorage.setItem("aiigrow.thiet-lap", ${JSON.stringify(JSON.stringify(TL))})`);
+  const diTl = (duong, them = {}) => async () => { await di("/chao"); await js(`sessionStorage.setItem("aiigrow.thiet-lap", ${JSON.stringify(JSON.stringify({ ...TL, ...them }))})`);
     await goi("Page.navigate", { url: `${GOC}${duong}` }); };
   // Xoá tài khoản ở màn «Tài khoản của bạn» (thiết kế 14/11 bm-ca-nha/08 → 11), không còn ở tab Cả nhà
   const moXoaTk = async () => { await di("/tai-khoan"); await doi("Xoá hẳn, không lấy lại được"); await sleep(300); await bam("Xoá tài khoản"); };
@@ -826,6 +827,9 @@ if (process.argv.includes("--giao-dien")) {
       await goi("Page.navigate", { url: `${GOC}/thiet-lap/doi-web?muc=vioedu.vn` }); } }),
     M("bm-ob-ghep (máy tính · #792)", "/thiet-lap/ghep", "nhập mã này", { truoc: diTl("/thiet-lap/ghep") }),
     M("bm-ob-ghep (có tên bé · bm1-ob-ghep)", "/thiet-lap/ghep?con=c1", "Ghép trước để thấy app trên máy", { truoc: diTl("/thiet-lap/ghep?con=c1&moi=1") }),
+    // #1229: tên 3 chữ hiện ĐỦ («RT Bé Một», không còn «Bé Một»)
+    M("bm-ob-ghep (tên 3 chữ · #1229)", "/thiet-lap/ghep?con=c1", "Ghép máy cho RT Bé Một", { kb: { "GET gia-dinh": { ...coBan["GET gia-dinh"], con: [conNgan("c1", "RT Bé Một"), conNgan("c2", BILL, { nhom: "teen", nhiemVuCho: 0 })] } },
+      truoc: diTl("/thiet-lap/ghep?con=c1&moi=1") }),
     M("bm-ob-cho", "/thiet-lap/cho?ma=482017&con=c1", "482"),
     // them-q44uxha5 / them-ytmgijqo: mã quá 10 phút ⇒ «Mã đã hết hạn»; chờ quá 5 phút (mã còn hạn) ⇒ «Chưa thấy máy của con»
     M("bm-ob-ghep (mã hết hạn · them-q44uxha5)", "/thiet-lap/ghep", "Mã đã hết hạn", { kb: { "POST ghep-may": { ...coBan["POST ghep-may"], het: luc(1), conGiay: 0 },
@@ -836,6 +840,8 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-ob-da-ghep", "/thiet-lap/da-ghep?con=c1&may=m1", "Luật bật khi Ba Mẹ xong 4 bước nữa"),
     M("bm-ob-da-ghep (chép luật · sau=xong)", "/thiet-lap/da-ghep?con=c1&may=m1&sau=xong", "Lưu tên & xong"),
     M("bm-ob-mau", "/thiet-lap/mau", "Một ngày của", { truoc: diTl("/thiet-lap/mau") }),
+    // #1232: nút đếm cả việc Ba Mẹ tự thêm (0 việc kho + 1 việc riêng ⇒ «Xong 1 việc»)
+    M("bm-ob-mau (đếm việc tự thêm · #1232)", "/thiet-lap/mau", "Xong 1 việc, sang phần quà", { truoc: diTl("/thiet-lap/mau", { viec: [], viecRieng: ["RT Việc thử"] }) }),
     // #1165 Bàn 10/12: tab Giúp Ba Mẹ = việc chia chủ đề + dòng «Xem thêm» mở kho 100 việc theo 10 chủ đề; tab Khác = việc có sẵn + việc riêng
     M("bm-ob-mau (Giúp Ba Mẹ · them-4prj56nf)", "/thiet-lap/mau", "Xem thêm 2 việc", { truoc: async () => { await diTl("/thiet-lap/mau")(); await doi("Giúp Ba Mẹ"); await bam("Giúp Ba Mẹ"); } }),
     M("bm-ob-mau (Giúp Ba Mẹ · Xem thêm 10 chủ đề)", "/thiet-lap/mau", "Trông nom, chơi đùa", { truoc: async () => { await diTl("/thiet-lap/mau")(); await doi("Giúp Ba Mẹ"); await bam("Giúp Ba Mẹ");
@@ -862,6 +868,8 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-xin-vay", "/yeu-cau?con=c1", "Xin Ba Mẹ cho vay 20 sao", { kb: CO_XIN_VAY }),
     M("bm-xin-vay (chi tiết)", "/yeu-cau/y4", "Con xin vay sao", { kb: CO_XIN_VAY }),
     M("bm-trang (máy khoá · xin mở khoá)", "/hom-nay", "Xin mở khoá máy", { kb: MAY_KHOA }),
+    // #1230: bé chưa ghép máy ⇒ nút «Ghép máy» thay «Khoá mọi máy» (chưa phiên chơi nào ⇒ tiêu đề «Chưa có máy» khi phút đã chơi = 0)
+    M("bm-trang (chưa có máy · #1230)", "/hom-nay", "Ghép máy", { kb: { "GET con/c1": { ...conCt("c1", KEN), may: [] }, "GET phien-dang": { ds: [] } } }),
     M("bm-trang (đang khoá)", "/hom-nay", "Mở khoá ngay", { kb: { "GET con/c1": { ...conCt("c1", KEN), cheDoChan: "chi_app_duoc_phep", khoaNgay: true, khoaDen: new Date(Date.now() + 3600_000).toISOString() } } }),
     // #325 khớp bàn bm-hang-ngay (bm2-trang-chu@v35, them-1mnk3mjz@v11, them-cjrbm5gj@v1, them-rz77kk45@v4, them-c4ldnqj8@v4, them-y5iwt1fv@v8, them-lsf4eews@v8)
     M("bm-trang (đã dùng gì hôm nay)", "/hom-nay", "đã dùng gì hôm nay", { kb: { ...SO_SAO, ...HN_C1, "GET cho-duyet": CHO_DUYET_Y5() } }),

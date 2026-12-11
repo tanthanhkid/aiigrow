@@ -12,3 +12,7 @@ test("đang chơi thắng; khoá thắng tất cả", () => {
   assert.equal(tieuTheChinh({ khoa: true, dangChoi: "Roblox", daChoiPhut: 21 }), "Đang khoá tới khi Ba Mẹ mở");
   assert.equal(tieuTheChinh({ khoa: true, mo: "19:00", daChoiPhut: 0 }), "Đang khoá tới 19:00");
 });
+test("#1230: bé chưa ghép máy nào ⇒ «Chưa có máy»; có phút đã dùng (máy vừa gỡ) vẫn «Đã dùng»", () => {
+  assert.equal(tieuTheChinh({ khoa: false, daChoiPhut: 0, chuaCoMay: true }), "Chưa có máy");
+  assert.equal(tieuTheChinh({ khoa: false, daChoiPhut: 5, chuaCoMay: true }), "Đã dùng 5 phút");
+});
