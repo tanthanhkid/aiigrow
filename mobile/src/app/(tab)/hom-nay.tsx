@@ -134,6 +134,8 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
   // #903: MỘT bộ số cho cả thẻ (sao, phút chơi được, đã chơi): con/:id/quy › so mới nhất, chưa tải xong ⇒ gia-dinh › con[] › so
   const s = saoTu(qy.d?.so ? qy.d : qy.d?.soSao ?? c);
   const khoa = !!ct.d?.khoaNgay || !!q?.khoa;
+  // #1230: bé chưa ghép máy nào (đã tải xong hồ sơ) ⇒ thẻ chính «Chưa có máy» + nút «Ghép máy» thay «Khoá mọi máy» (không có máy nào để khoá)
+  const chuaCoMay = !!ct.d && may.length === 0;
 
   // ---- 2. cần Ba Mẹ để ý (mục của con này; mục cả nhà — cảnh báo không gắn con — cũng tính)
   const xin0 = (d.cd?.yeuCau ?? []).filter((y) => y.child_id === conId);
@@ -201,7 +203,7 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
   const dangChoi = d.choi.find((x) => x.con === conId) ?? null;
   // #700: một nguồn «đã chơi hôm nay» = phút đã trừ sao (máy chủ: hom-nay › choi.daChoi, quy › phutTruHomNay) — số nguyên như Hồ sơ Con, Màn hình, máy Con
   const daChoiPhut = s.daChoi;
-  const tieuLon = tieuTheChinh({ khoa, mo: khoaDen, dangChoi: dangChoi?.tenApp, daChoiPhut, gio: gioPhut });
+  const tieuLon = tieuTheChinh({ khoa, mo: khoaDen, dangChoi: dangChoi?.tenApp, daChoiPhut, gio: gioPhut, chuaCoMay });
   const cheDo = ct.d?.cheDoChan === "mo_het" ? "Mở hết" : "Theo danh sách";
   const veVi = () => router.push(`/vi/${conId}` as never);
   // máy khoá: «… còn N sao = N phút ›» → Máy của con; còn lại → Ví sao
@@ -244,6 +246,7 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
         <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
           <View style={{ flex: 1 }}>
             {khoa ? <Nut chu="Mở khoá ngay" ic="mo_khoa" ic3d nho sat rong motDong loai="vang" toi dangChay={dangChay} bam={() => lam(async () => { await moLaiMay(conId, c.ten, bao, tai); tai(); })} />
+              : chuaCoMay ? <Nut chu="Ghép máy" ic="laptop" nho sat rong motDong loai="vang" toi nhanDoc={`Ghép máy cho ${c.ten}`} bam={() => router.push(`/may/them?con=${conId}` as never)} />
               : <Nut chu="Khoá mọi máy" ic="khoa" ic3d nho sat rong motDong loai="vang" toi nhanDoc={`Khoá máy của ${c.ten}`} tat={!ct.d} bam={() => setBang("khoa")} />}
           </View>
           <View style={{ flex: 1 }}>

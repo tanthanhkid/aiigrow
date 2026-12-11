@@ -64,7 +64,7 @@ test("#1047 tắt mua quà: voucher đã có bị gỡ khỏi kho (Ba Mẹ + Con
   assert.equal((await m(tokBm, "qua", { ten: "Đi bơi", loai: "qua", sao: 100, apCho: [anh] })).status, 200);
   // quà gợi ý mặc định: không còn voucher
   const md = (await m(tokBm, "qua/mac-dinh")).body.ds as any[];
-  assert.ok(md.every((x) => x.loai !== "voucher") && md.some((x) => x.ma === "lego"));
+  assert.ok(md.every((x) => x.loai !== "voucher") && !md.some((x) => x.ma === "lego"), "#1231: Lego (nhóm Ba Mẹ mua) không còn trong quà gợi ý khi tắt mua quà");
   // Con (khay máy): cửa hàng không có voucher, đổi voucher cũ bị chặn
   const ch = (await dv(tokMay, "hoc-vien/cua-hang")).body.qua as any[];
   assert.ok(ch.length > 0 && ch.every((x) => x.loai !== "voucher"), JSON.stringify(ch.map((x) => x.ten)));
@@ -85,8 +85,27 @@ test("#1047 tắt mua quà: nhà mới không được gieo voucher AiiCafe", as
   datMuaQua(false);
   const { tokBm, anh } = await nha();
   const ds = (await m(tokBm, `qua?con=${anh}`)).body.ds as any[];
-  assert.ok(ds.length >= 5, JSON.stringify(ds.map((x) => x.ten)));
+  assert.ok(ds.length >= 4, JSON.stringify(ds.map((x) => x.ten)));
+  assert.ok(!ds.some((x) => x.mau === "lego"), "#1231: không tự gieo «Bộ Lego» — Lần đầu không hiện quà Ba Mẹ mua để Ba Mẹ chọn");
   datMuaQua(true);
   const ca = (await m(tokBm, `qua?con=${anh}`)).body.ds as any[];
   assert.ok(ca.every((x) => x.loai !== "voucher"), "không có voucher nào được tạo khi gieo");
+});
+
+test("#1231 tắt mua quà: bước «Quà của <bé>» (qua/mac-dinh không gửi chon) không tự thêm Lego; Lego đã có của nhà cũ vẫn giữ", async () => {
+  datMuaQua(false);
+  const { tokBm, anh } = await nha();
+  // app bản cũ «Mẫu» / chọn mặc định không gửi chon ⇒ chỉ tạo quà nhà còn thiếu
+  assert.equal((await m(tokBm, "qua/mau", {})).status, 200);
+  assert.equal((await m(tokBm, "qua/mac-dinh", { con: anh })).status, 200);
+  const ds = (await m(tokBm, `qua?con=${anh}`)).body.ds as any[];
+  assert.ok(!ds.some((x) => x.mau === "lego"), JSON.stringify(ds.map((x) => x.ten)));
+  assert.ok(ds.some((x) => x.mau === "bua_toi"), "quà nhà mặc định vẫn có");
+  // nhà cũ đã có Lego (gieo lúc còn bật) ⇒ bỏ tick quà mặc định khi tắt không xoá Lego
+  datMuaQua(true);
+  const cu = await nha();
+  datMuaQua(false);
+  assert.equal((await m(cu.tokBm, "qua/mac-dinh", { chon: ["bua_toi"], con: cu.anh })).status, 200);
+  assert.ok(((await m(cu.tokBm, `qua?con=${cu.anh}`)).body.ds as any[]).some((x) => x.mau === "lego"), "Lego đã có giữ nguyên");
+  datMuaQua(true);
 });

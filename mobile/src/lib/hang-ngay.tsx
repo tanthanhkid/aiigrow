@@ -59,8 +59,9 @@ export const tuoiCua = (namSinh: number | null | undefined) => {
   const t = new Date().getFullYear() - namSinh;
   return t >= 1 && t <= 25 ? t : null;
 };
-/** «Nguyễn Ngọc Bảo Anh» → «Bảo Anh»: tên gọi (2 chữ cuối) — thiết kế 14/11 gọi con bằng tên gọi ở dải avatar, Báo cáo, «bước tiếp». */
-export const tenGoi = (ten: string) => ten.trim().split(/\s+/).slice(-2).join(" ");
+/** Tên bé hiển thị (dải avatar, chip, Báo cáo, Ghép máy, «bước tiếp»…): ĐỦ tên Ba Mẹ đặt, chỉ gọn dấu cách thừa.
+ *  #1229: trước đây rút còn 2 chữ cuối («RT Bé Một» → «Bé Một», «Nguyễn Bảo Anh» → «Bảo Anh») ⇒ lệch với tiêu đề «Một ngày của <tên đủ>». */
+export const tenGoi = (ten: string) => ten.trim().split(/\s+/).join(" ");
 /** Màu avatar Con ở Hằng ngày: tông đậm (cột [2]) của bảng chung lib/lan-dau › MAU_HO_SO; avatar cũ (không «mau-») ⇒ màu theo thứ tự. */
 export const mauCon = (avatar: string | null | undefined, thu = 0) => {
   const k = Number(/^mau-(\d)(?:\||$)/.exec(avatar ?? "")?.[1]);

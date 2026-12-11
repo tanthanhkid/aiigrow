@@ -6,7 +6,6 @@ import { q } from "./db.ts";
 import * as pin from "./pin-be.ts";
 import * as qb from "./qua-bang-gia.ts";
 import * as pt from "./phan-thuong.ts";
-import { anViTatMua } from "./mua-qua.ts";
 import { canDeY } from "./can-de-y.ts";
 import { chonCon, type May } from "./gia-dinh.ts";
 import { LoiNghiepVu } from "./loi.ts";
@@ -32,7 +31,7 @@ export async function xuLyMS3(bm: { id: string; family_id: string }, req: Reques
     if (d === "qua" && post) return json({ id: await qb.taoQuaRieng(fam, b, bm.id) });
     if (d === "qua/mac-dinh" && get) {
       const co = new Set((await q<{ mau: string }>(`select mau from rewards where family_id = $1 and mau is not null`, [fam])).map((x) => x.mau));
-      return json({ ds: qb.QUA_MAC_DINH.filter((m) => !anViTatMua(m)).map((m) => ({ ma: m.ma, ten: m.ten, moTa: m.mo_ta ?? null, hinh: m.hinh ?? null, sao: m.diem, loai: m.loai,
+      return json({ ds: qb.QUA_MAC_DINH.filter((m) => !qb.khongGieoKhiTatMua(m)).map((m) => ({ ma: m.ma, ten: m.ten, moTa: m.mo_ta ?? null, hinh: m.hinh ?? null, sao: m.diem, loai: m.loai,
         menhGia: m.menh_gia ?? null, chiCuoiTuan: !!m.chi_cuoi_tuan, tonKho: m.ton_kho ?? null, daCo: co.has(m.ma) })) });
     }
     if (d === "qua/mac-dinh" && post) return json(await qb.luuQuaMacDinh(fam, { chon: b.chon, con: b.con }, bm.id));

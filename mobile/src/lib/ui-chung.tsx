@@ -26,10 +26,10 @@ type Be = { id: string; ten: string; avatar?: string | null; sao?: number; soDu?
  */
 export function HangChonBe<T extends Be>({ ds, chon, doi, tatCa, them, so, ic, nhanSo, tenNgan, bamSao }: {
   ds: T[]; chon: string | null | undefined; doi: (c: T | null) => void; tatCa?: boolean; them?: () => void;
-  so?: Record<string, number>; ic?: Record<string, TenIcon | null>; nhanSo?: string; /** rút tên còn 2 từ cuối */ tenNgan?: boolean;
+  so?: Record<string, number>; ic?: Record<string, TenIcon | null>; nhanSo?: string; /** gọn dấu cách thừa trong tên (#1229: không còn bỏ chữ đầu) */ tenNgan?: boolean;
   /** #947: chạm viên sao dưới tên ⇒ mở Ví sao của bé đó */ bamSao?: (c: T) => void;
 }) {
-  const rut = (t: string) => (tenNgan ? t.trim().split(/\s+/).slice(-2).join(" ") : t);
+  const rut = (t: string) => (tenNgan ? t.trim().split(/\s+/).join(" ") : t);
   const mucDo = Object.fromEntries(ds.map((x) => [x.id, <ChipNo key={x.id} s={saoTu(x)} />]));
   const dsHien = ds.map((x) => ({ ...x, ten: rut(x.ten) }));
   return (

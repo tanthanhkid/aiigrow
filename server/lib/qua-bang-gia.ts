@@ -60,6 +60,10 @@ const MAU_CU: MauQua[] = [
 
 const theoMa = new Map([...QUA_MAC_DINH, ...MAU_CU, ...THU_VIEN].map((m) => [m.ma, m]));
 
+/** #1231: quà mặc định thuộc nhóm «Ba Mẹ mua» (voucher AiiCafe, Bộ Lego) — tắt mua quà (#1047) thì bước «Quà của <bé>» chỉ hiện Quà nhà,
+ *  nên KHÔNG tự tạo các quà này (Ba Mẹ không thấy để chọn / bỏ). Chỉ chặn TẠO MỚI: quà đã có trong kho giữ nguyên (voucher vẫn ẩn theo anViTatMua). */
+export const khongGieoKhiTatMua = (m: { ma: string; loai: string }) => anViTatMua(m) || (!muaQuaBat() && THU_VIEN.some((x) => x.ma === m.ma && x.nhom === "ba_me_mua"));
+
 /** Đổi thân API (camelCase của app mới hoặc snake_case cũ) ⇒ dạng kiemQua (phan-thuong.ts) hiểu. Chỉ khoá có gửi mới có mặt (sửa từng phần). */
 function thanQua(b: Record<string, unknown>) {
   const r: Record<string, unknown> = {};
@@ -90,8 +94,8 @@ export async function gieoQuaMacDinh(fam: string) {
     if (!f || f.qua_seed_luc) return 0;
     await t(`update families set qua_seed_luc = now() where id = $1`, [fam]);
     if ((await t(`select 1 from rewards where family_id = $1 limit 1`, [fam])).length) return 0;
-    // #1047: tắt mua quà ⇒ không gieo voucher AiiCafe
-    const ds = QUA_MAC_DINH.filter((m) => !anViTatMua(m));
+    // #1047: tắt mua quà ⇒ không gieo voucher AiiCafe · #1231: cũng không gieo Bộ Lego (nhóm Ba Mẹ mua — Lần đầu không hiện để Ba Mẹ chọn)
+    const ds = QUA_MAC_DINH.filter((m) => !khongGieoKhiTatMua(m));
     for (const m of ds) await pt.taoQua(fam, { ...m, mau: m.ma }, { t });
     return ds.length;
   });
@@ -246,7 +250,7 @@ export async function luuQuaMacDinh(fam: string, b: { chon?: unknown; con?: unkn
   const con = (await apChoVao(fam, b.con))?.[0] ?? null;
   const co = await q<CungMau>(`select id, mau, ap_cho, bat from rewards where family_id = $1 and mau = any($2::text[]) order by created_at`, [fam, QUA_MAC_DINH.map((m) => m.ma)]);
   for (const m of QUA_MAC_DINH) {
-    if (anViTatMua(m)) continue;                              // #1047: tắt mua quà ⇒ không tạo / không đụng voucher
+    if (khongGieoKhiTatMua(m)) continue;                      // #1047/#1231: tắt mua quà ⇒ không tạo / không đụng quà Ba Mẹ mua (voucher, Lego)
     const cung = co.filter((x) => x.mau === m.ma);
     // có `con`: chỉ dòng áp cho Con đó / mọi Con (bỏ tick không xoá quà riêng của anh chị em)
     const r = cung.find((x) => !x.ap_cho || (con !== null && x.ap_cho.includes(con))) ?? (con ? undefined : cung[0]);
