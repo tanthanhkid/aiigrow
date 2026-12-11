@@ -172,7 +172,8 @@ jobs:
   # (nền Clay vẽ hỏng — lỗi 25/10) ⇒ job đỏ. Ảnh ở artifact «man-win» (cùng định dạng workflow chup-man-win.yml).
   chup-man:
     runs-on: windows-latest
-    timeout-minutes: 30
+    # #1234: 5 lượt (100 / 150 % + 1366×768 ×3) cùng kiem-chop-1210 / do-nhe-1210 đã quá 30 phút — lượt 1366-150% bị huỷ giữa chừng
+    timeout-minutes: 45
     # Kiểm ảnh chỉ để báo, không chặn phát hành: lỗi ở đây hiện chú thích ::error:: + ảnh ở artifact «man-win», run vẫn xanh.
     continue-on-error: true
     steps:
