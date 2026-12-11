@@ -7,7 +7,7 @@ import { useBeDangChon } from "@/lib/be-dang-chon";
 import { Pressable, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { bm, laChiXem, type GiaDinh } from "@/lib/api";
-import { ChipChonBe } from "@/lib/ui-chung";
+import { HangChonBe } from "@/lib/ui-chung";
 import { tenGoi } from "@/lib/hang-ngay";
 import { TheCheDo } from "@/lib/ds-chung";
 import { laAppWeb, TheXin } from "@/lib/hom-nay-xin";
@@ -42,8 +42,8 @@ function ChanCon({ id, ds, dau, doi }: { id: string; ds: GiaDinh["con"]; dau: Re
   useEffect(() => { idRef.current = id; }, [id]);
   const { lam, loi: loiLam, dangChay } = useLam();
   const { bao, noi } = useHoanTac();
-  // #1134 (bm2-ung-dung-may@10/12): chip chọn bé chuẩn dưới tiêu đề (nhà nhiều bé), bấm bé nào cả màn đổi theo bé đó — bé dùng chung mọi tab
-  const chips = ds.length > 1 ? <ChipChonBe ds={ds.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={id} doi={(x) => x && doi(x.id)} /> : null;
+  // #1134 (bm2-ung-dung-may@10/12) + #1263: hàng chọn bé hình tròn có sao dưới tiêu đề (nhà nhiều bé), bấm bé nào cả màn đổi theo bé đó — bé dùng chung mọi tab
+  const chips = ds.length > 1 ? <HangChonBe ds={ds.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={id} doi={(x) => x && doi(x.id)} /> : null;
   if (!d) return <View style={{ flex: 1 }}><Man tieuLon={TIEU}>{dau}{chips}<ChoTai loi={loi} matMang={matMang} tai={tai} /></Man></View>;
 
   const ten = d.ds.con.ten;

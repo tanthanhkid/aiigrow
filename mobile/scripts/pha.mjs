@@ -1852,7 +1852,7 @@ await kichBan("Đổi tab qua lại ×3 rồi về Hôm nay ⇒ vẫn bấm đư
   xet(du, `mỗi lần bấm tab đều mở đúng tab (12 lần)${saiTab.length ? ` — sai ${saiTab.join(" ")}` : ""}`);
   await js(`document.querySelectorAll("div").forEach((e) => { if (e.scrollTop) e.scrollTop = 0; })`); await sleep(200);
   // bấm: điểm giữa chip «Bill» phải là chính nó (không bị màn tab khác trong suốt đè lên) và bấm thì đổi Con
-  const chip = `() => [...document.querySelectorAll('[role="tab"]')].find((e) => e.innerText?.split("\\n").map((x) => x.trim()).includes(${JSON.stringify(BILL)}) && e.getBoundingClientRect().width > 0)`;     // #1134: chip chọn bé dưới tiêu đề (trước: dải avatar)
+  const chip = `() => [...document.querySelectorAll('[role="tab"]')].find((e) => e.innerText?.split("\\n").map((x) => x.trim()).includes(${JSON.stringify(BILL)}) && e.getBoundingClientRect().width > 0)`;     // #1263: hàng chọn bé hình tròn dưới tiêu đề
   const r = await viTriYen(chip);
   xet(!!r?.trung, "chip Con không bị lớp nào che (elementFromPoint trúng chip)");
   if (r) await nhanChuot(r);
@@ -3771,18 +3771,25 @@ await kichBan("#1134 Web Ba Mẹ: một bé chung cho Hôm nay · Việc & quà 
   const chiCo = async (co, khong) => (await doi(co)) && !(await chu()).includes(khong);
   const dangChon = (ten) => coChon(`[role="tab"][aria-label^="${ten}"][aria-selected="true"]`);
   const toi = async (duong) => { await goi("Page.navigate", { url: `${GOC}${duong}` }); await sleep(600); };
-  // 1. Hôm nay: chip chọn bé dưới tiêu đề, không còn dải avatar (viên sao «Ví sao của <bé>»); chọn Bill ⇒ mọi tab là Bill
+  // #1263: hàng chọn bé là vòng tròn (cao > 60, không còn chip viên thuốc cao 40) có sao dưới tên — giống Nhật ký, Giao việc
+  const tronCoSao = (ten) => js(`(() => { const e = document.querySelector('[role="tab"][aria-label^=${JSON.stringify(ten)}][aria-selected="true"]');
+    return !!e && e.getBoundingClientRect().height > 60 && / sao/.test(e.innerText ?? ""); })()`);
+  // 1. Hôm nay: hàng chọn bé hình tròn có sao (#1263), viên sao không mở Ví sao (không có nút «Ví sao của <bé>»); chọn Bill ⇒ mọi tab là Bill
   await di("/hom-nay");
   await doi(HOM_NAY_TAI);
-  xet(await dangChon("Bảo Anh") && !(await js(`!!document.querySelector('[aria-label^="Ví sao của"]')`)), "Hôm nay: chip chọn bé (bé đầu đang chọn), không còn dải avatar");
+  xet(await dangChon("Bảo Anh") && !(await js(`!!document.querySelector('[aria-label^="Ví sao của"]')`)), "Hôm nay: hàng chọn bé (bé đầu đang chọn), không có nút «Ví sao của»");
+  xet(await tronCoSao("Bảo Anh"), "#1263 Hôm nay: bé đang chọn là vòng tròn có sao dưới tên");
   await bamChon(`[role="tab"][aria-label^="${BILL}"]`);
   xet(await dangChon(BILL), "Hôm nay chọn Bill");
   await toi("/diem-qua?phan=qua");
   xet(await chiCo(`Quà của ${BILL}`, "Quà của Bảo Anh") && await dangChon(BILL), "Việc & quà ⇒ Bill");
+  xet(await tronCoSao(BILL), "#1263 Việc & quà: vòng tròn có sao");
   await toi("/chan");
   xet(await chiCo(`Danh sách của ${BILL}`, "Danh sách của Nguyễn"), "App & web ⇒ Bill");
+  xet(await tronCoSao(BILL), "#1263 App & web: vòng tròn có sao");
   await toi("/bao-cao");
   xet(await chiCo(BC_BILL, BC_KEN), "Báo cáo ⇒ Bill");
+  xet(await tronCoSao(BILL), "#1263 Báo cáo: vòng tròn có sao");
   // 2. đổi ở Báo cáo ⇒ quay lại Hôm nay là bé đó (tải lại trang vẫn nhớ)
   await bamChon('[role="tab"][aria-label^="Bảo Anh"]');
   xet(await chiCo(BC_KEN, BC_BILL), "Báo cáo chọn Bảo Anh");

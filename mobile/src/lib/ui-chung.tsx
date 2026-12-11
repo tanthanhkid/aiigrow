@@ -68,7 +68,8 @@ function ChipBe({ chu, cham, on, so, bam, nhan }: { chu: string; cham?: string; 
 }
 
 /**
- * #1134: hàng chip chọn bé chuẩn ngay dưới tiêu đề — Hôm nay · Việc & quà · App & web · Báo cáo · Chờ duyệt (Bàn them-e91jg28j@v19 .chonbe).
+ * #1134: hàng chip chọn bé ngay dưới tiêu đề — Chờ duyệt, Danh sách quà, App/Web của bé (Bàn them-e91jg28j@v19 .chonbe).
+ * #1263: 4 tab Hôm nay · Việc & quà · App & web · Báo cáo dùng HangChonBe (vòng tròn có sao), không dùng chip này.
  * `chon` = id bé đang chọn; `caNha` = có chip «Cả nhà» đầu hàng (Chờ duyệt) — `chon` null/"" = đang xem Cả nhà, bấm ⇒ doi(null).
  * Nhà nhiều bé thì cuộn ngang. Màu chấm = màu hồ sơ của bé (mauCon).
  */
