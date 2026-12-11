@@ -168,6 +168,7 @@ export const DO = String.raw`(() => {
   if (!cuoi && !document.getElementById('gian-chu')) {
     const daCat = new Set(), cv = document.createElement('canvas').getContext('2d');
     for (const n of tn) {
+      if (hopTren && !hopTren.contains(n.parentElement)) continue;   // chữ sau hộp thoại đang mở — không ai đọc
       let k = null; for (let e = n.parentElement, i = 0; e && e !== document.body && i < 3; e = e.parentElement, i++) { const cs = getComputedStyle(e);
         if (cs.textOverflow === 'ellipsis' && cs.overflowX !== 'visible') { k = e; break; } }
       if (!k || daCat.has(k) || k.scrollWidth <= k.clientWidth + 1) continue; daCat.add(k);
