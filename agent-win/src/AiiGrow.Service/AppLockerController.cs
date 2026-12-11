@@ -301,7 +301,7 @@ public sealed class AppLockerController
         }
     }
 
-    private readonly Dictionary<string, (long Len, DateTime Mtime, (string, long, string)? Kq, long HetLuc)> _bamAl = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (DauTep Dau, (string, long, string)? Kq, long HetLuc)> _bamAl = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _dangBamAl = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>#777: băm AppLocker của AiiGrow.Setup.exe đã cài (bản chính thức máy này chạy). Chưa có / không có tệp ⇒ null.</summary>
@@ -329,11 +329,11 @@ public sealed class AppLockerController
     /// luật đường dẫn áp ngay, luật băm thêm ở nhịp sau (vân tay luật đổi ⇒ ghi lại). Lỗi ⇒ thử lại sau 10 phút. Tệp không có ⇒ null.</summary>
     private (string Data, long Length, string SourceFile)? BamAppLocker(string path)
     {
-        var fi = new FileInfo(path);
-        if (!fi.Exists) return null;
+        // #1214: khoá theo dấu nội dung (mã tệp NTFS + USN), không chỉ cỡ + giờ sửa. Ổ không có USN ⇒ kết quả cũng chỉ dùng tới HetLuc rồi đọc lại.
+        if (DauTep.Doc(path) is not { } dau) return null;
         lock (_bamAl)
         {
-            if (_bamAl.TryGetValue(path, out var c) && c.Len == fi.Length && c.Mtime == fi.LastWriteTimeUtc && (c.Kq != null || Environment.TickCount64 < c.HetLuc))
+            if (_bamAl.TryGetValue(path, out var c) && c.Dau == dau && (Environment.TickCount64 < c.HetLuc || (c.Kq != null && dau.Chac)))
                 return c.Kq;
             if (!_dangBamAl.Add(path)) return null;
         }
@@ -356,7 +356,7 @@ public sealed class AppLockerController
             {
                 lock (_bamAl)
                 {
-                    _bamAl[path] = (fi.Length, fi.LastWriteTimeUtc, kq, Environment.TickCount64 + 10 * 60 * 1000);
+                    _bamAl[path] = (dau, kq, Environment.TickCount64 + 10 * 60 * 1000);
                     _dangBamAl.Remove(path);
                 }
             }
