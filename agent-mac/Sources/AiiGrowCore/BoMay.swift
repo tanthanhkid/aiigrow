@@ -300,6 +300,12 @@ public actor BoMay {
         pm.nhanMayChu(kq.nguoiDung, guiLuc: guiLuc, now: dongHo(), daGuiHet: lenhCho == nil)
         if pm != cauHinh.phienMay { cauHinh.phienMay = pm; _ = try? kho.sua { $0.phienMay = pm } }
       }
+      // #1136: công tắc hỏi nhiệm vụ của bé máy chủ đang tính (máy riêng / máy chủ cũ: khoá ""); chưa ai vào / Ba Mẹ dùng ⇒ không ghi
+      let khoaHoi: String? = { guard let nd = kq.nguoiDung else { return "" }; if case let .con(id, _) = nd { return id }; return nil }()
+      if let k = khoaHoi, cauHinh.hoiNhiemVu?[k] != kq.hoiNhiemVu {
+        var m = cauHinh.hoiNhiemVu ?? [:]; m[k] = kq.hoiNhiemVu
+        cauHinh.hoiNhiemVu = m; _ = try? kho.sua { $0.hoiNhiemVu = m }
+      }
       if kq.tuDangXuat != cauHinh.tuDangXuat {                   // #1007: máy chung tự đăng xuất (nhớ qua khởi động lại, mất mạng vẫn áp)
         let t = kq.tuDangXuat; cauHinh.tuDangXuat = t; _ = try? kho.sua { $0.tuDangXuat = t }
       }
@@ -328,6 +334,7 @@ public actor BoMay {
       tinHieuApp = kq.danhSachApp
       kichGuiDanhSachApp()                          // Task riêng — không chặn vòng đồng bộ
       await guiXinVayCho()                          // lời xin vay lưu lúc mất mạng
+      await guiTraLoiNhiemVuCho()                   // #1136: câu trả lời «nhiệm vụ khi mở máy» lưu lúc mất mạng
       await kiemYeuCau()                            // Ba Mẹ đã trả lời lời xin nào chưa (màn «Ba Mẹ cho vay» / «đã thêm YouTube»)
     } catch _ where the != theHeGhep {
       return                                                    // lỗi của token cũ (ghép lại trong lúc chờ) — không ghi vào lần ghép mới
@@ -747,6 +754,8 @@ public actor BoMay {
       return await roiMay(path: "khoa-lai")
     case .baoThoat:
       return await baoThoat()
+    case let .traLoiNhiemVu(luaChon, noiDung, ma):
+      return await traLoiNhiemVu(luaChon: luaChon, noiDung: noiDung, ma: ma)
     case .hoSoDns:
       do { return .duLieu(json: String(decoding: try await api.hoSoDns(), as: UTF8.self)) }
       catch let e as LoiApi { return .loi(ma: e.ma ?? "dns_loi", chu: e.chu) }
@@ -1208,6 +1217,48 @@ public actor BoMay {
       theoDoiYeuCau(YeuCauDangCho(id: c.id, loai: "vay_sao", phut: so, trangThai: "cho", mucDich: mucDich, luc: c.luc, choMang: true))
       heThong.ghiLog("Mất mạng — đã lưu lời xin vay \(so) sao, có mạng sẽ gửi.")
       return .thongBao(chu: "cho_mang")
+    }
+  }
+
+  // MARK: #1136 «Con nghĩ còn nhiệm vụ nào con chưa làm không?» (HoiNhiemVu.swift)
+
+  static let toiDaTraLoiNhiemVuCho = 20
+  private enum KetQuaGuiNhiemVu { case xong, choMang, boQua }
+
+  /// Bé trả lời màn hỏi: có mạng ⇒ gửi ngay; mất mạng / máy chủ 5xx ⇒ hàng đợi (giữ `luc` lúc trả lời, `ma` cố định) ⇒ `.thongBao("cho_mang")`.
+  /// Máy chủ từ chối hẳn (4xx) ⇒ bỏ, ghi log — khay đã đóng màn, không làm phiền bé.
+  private func traLoiNhiemVu(luaChon: String, noiDung: String, ma: String) async -> TraLoi {
+    guard cauHinh.daGhep, !dangGo else { return .loi(ma: "chua_ghep", chu: "Máy chưa ghép với Ba Mẹ.") }
+    guard let tl = TraLoiNhiemVu.tao(luaChon: luaChon, noiDung: noiDung, ma: ma, luc: dongHo(), con: beDangDung()) else {
+      return .loi(ma: "tra_loi_sai", chu: "Câu trả lời chưa đúng dạng.")
+    }
+    guard !cauHinh.traLoiNhiemVuCho.contains(where: { $0.ma == tl.ma }) else { return .thongBao(chu: "cho_mang") }   // khay gửi lại cùng mã
+    if !matMang {
+      switch await guiTraLoiNhiemVu(tl) {
+      case .xong, .boQua: return .ok(id: nil)
+      case .choMang: break
+      }
+    }
+    var ds = cauHinh.traLoiNhiemVuCho
+    ds.append(tl)
+    if ds.count > BoMay.toiDaTraLoiNhiemVuCho { ds.removeFirst(ds.count - BoMay.toiDaTraLoiNhiemVuCho) }
+    cauHinh.traLoiNhiemVuCho = ds; _ = try? kho.sua { $0.traLoiNhiemVuCho = ds }
+    heThong.ghiLog("Mất mạng — đã lưu câu trả lời nhiệm vụ của con, có mạng sẽ gửi.")
+    return .thongBao(chu: "cho_mang")
+  }
+
+  private func guiTraLoiNhiemVu(_ tl: TraLoiNhiemVu) async -> KetQuaGuiNhiemVu {
+    do { try await api.guiHoiNhiemVu(tl.than(beDangDung: beDangDung())); return .xong }
+    catch let e as LoiApi where e.laMang { return .choMang }
+    catch { heThong.ghiLog("Câu trả lời nhiệm vụ khi mở máy bị máy chủ từ chối: \(error)"); return .boQua }
+  }
+
+  /// Gửi bù câu trả lời lưu lúc mất mạng (sau lần đồng bộ được), theo thứ tự trả lời. Còn mất mạng ⇒ dừng, lần sau gửi tiếp.
+  private func guiTraLoiNhiemVuCho() async {
+    for tl in cauHinh.traLoiNhiemVuCho {
+      if await guiTraLoiNhiemVu(tl) == .choMang { return }
+      cauHinh.traLoiNhiemVuCho.removeAll { $0.ma == tl.ma }
+      let ds = cauHinh.traLoiNhiemVuCho; _ = try? kho.sua { $0.traLoiNhiemVuCho = ds }
     }
   }
 
@@ -1720,6 +1771,9 @@ public actor BoMay {
         tt.hoSoSeq = hoSoSeq
       }
       if let c = chanCuoi { tt.chanApp = c.bundle; tt.chanTen = c.ten; tt.chanLyDo = c.lyDo }
+      // #1136: công tắc hỏi nhiệm vụ của bé đang dùng (máy riêng / máy chủ chưa có PIN theo bé: khoá ""); chưa ai vào / Ba Mẹ dùng ⇒ nil
+      let nd = nguoiDungHieuLuc()
+      if let k: String = nd == nil ? "" : beDangDung() { tt.hoiNhiemVu = cauHinh.hoiNhiemVu?[k] }
     }
     return tt
   }

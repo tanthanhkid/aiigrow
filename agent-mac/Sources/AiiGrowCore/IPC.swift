@@ -72,6 +72,10 @@ public enum YeuCauTray: Codable, Equatable {
   /// 14/11 (con-cai-mac 60 — FR-01.05): Con bấm «Thoát AiiGrow…» ⇒ daemon báo Ba Mẹ ngay (sự kiện `con_muon_thoat`, mất mạng thì vào
   /// hàng đợi sự kiện). Trả `.thongBao("da_bao" | "cho_mang")`. Không tắt gì — tắt / gỡ chỉ khi Ba Mẹ gõ mã 6 số (`baMeMo`).
   case baoThoat
+  /// #1136: bé trả lời màn «Con nghĩ còn nhiệm vụ nào con chưa làm không?» — `luaChon` co_viec | chac_khong | lam_tren_may | de_sau,
+  /// `ma` = mã một lần khay tạo (gửi lại không ghi đôi). Daemon ghi giờ trả lời, gửi `api/device/hoi-nhiem-vu`; mất mạng ⇒ hàng đợi gửi bù.
+  /// ⇒ `.ok` | `.thongBao("cho_mang")` | `.loi`. Khay đóng màn ngay, không chờ kết quả (nhắc nhở không chặn bé).
+  case traLoiNhiemVu(luaChon: String, noiDung: String, ma: String)
 }
 
 /// Chế độ máy đang áp — cùng nghĩa với `mode` của server (tu_do / hoc / khoa).
@@ -149,6 +153,9 @@ public struct TrangThai: Codable, Equatable {
   /// #1107 (đồng bộ agent-win `CauHinhHong`): máy chưa ghép VÌ tệp cấu hình lẫn bản dự phòng đều hỏng (ConfigStore.hong) ⇒ khay báo
   /// «Máy cần ghép lại — cấu hình AiiGrow bị hỏng» thay vì «Máy chưa ghép». nil/false = không / daemon cũ.
   public var cauHinhHong: Bool?
+  /// #1136: công tắc «Hỏi con về nhiệm vụ khi mở máy» của bé đang dùng (giá trị dong-bo cuối, nhớ qua mất mạng). nil = chưa biết cho bé này / daemon cũ.
+  /// Chỉ cho phiên Con.
+  public var hoiNhiemVu: Bool?
   public init(daGhep: Bool, laPhienCon: Bool, tenCon: String?, cheDo: CheDo, lyDoKhoa: String?, conPhut: Int?, moDen: Date?, khoaDen: Date?,
               demNguocGiay: Int?, yeuCauCho: [YeuCauDangCho], duocDoiDiem: Bool, matMang: Bool, trangChan: [String], canhBaoAdmin: String? = nil, capNhat: String? = nil, capNhatLuc: Date? = nil) {
     self.daGhep = daGhep; self.laPhienCon = laPhienCon; self.tenCon = tenCon; self.cheDo = cheDo; self.lyDoKhoa = lyDoKhoa; self.conPhut = conPhut

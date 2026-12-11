@@ -53,6 +53,11 @@ final class TrayApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     guard let self, !self.model.matKetNoi else { return nil }
     return self.model.tt
   }, xong: { [weak self] in self?.hoi() })
+  /// #1136: «Con nghĩ còn nhiệm vụ nào con chưa làm không?» khi bé mở máy (Ba Mẹ bật theo bé).
+  lazy var hoiNhiemVu = HoiNhiemVuKhay(layTrangThai: { [weak self] in
+    guard let self, !self.model.matKetNoi else { return nil }
+    return self.model.tt
+  })
 
   func applicationDidFinishLaunching(_ n: Notification) {
     item = NSStatusItem.systemStatusItem
@@ -74,6 +79,7 @@ final class TrayApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.hoiTin() }
     batThongBaoHeThong()
     _ = tuDangXuat                                  // đăng ký theo dõi khoá màn hình / ngủ ngay từ đầu
+    hoiNhiemVu.khoiDong()                           // #1136: khay chạy trong phiên đăng nhập = mở máy ⇒ hỏi khi biết công tắc của bé
   }
 
   // MARK: thông báo hệ thống (UNUserNotification) cho tin mới — chỉ khi chạy trong AiiGrow.app (test / dev không có bundle ⇒ dùng bảng nhỏ)
@@ -135,6 +141,7 @@ final class TrayApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
       } else { model.matNoi() }
     } catch { model.matNoi() }
     veLai()
+    hoiNhiemVu.xet(model.matKetNoi ? nil : model.tt)   // #1136 — trước các màn khác (nổi trên cùng)
     xetAppVuaChan()
     xetMoKhoa()
     xetTraLoi()
@@ -670,6 +677,7 @@ final class TrayApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     NSApp.presentationOptions = [.hideDock, .hideMenuBar, .disableProcessSwitching, .disableHideApplication]
     NSApp.activate(ignoringOtherApps: true)
+    hoiNhiemVu.duaLenTren()                         // #1136: màn hỏi (nếu đang mở) giữ trên cùng + nhận phím
   }
 
   func goManKhoa() {

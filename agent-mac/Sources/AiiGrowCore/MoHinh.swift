@@ -312,6 +312,8 @@ public struct KetQuaDongBo {
   public var dsCon: [String]?
   /// #1007: `tuDangXuat` ở gốc dong-bo (không có trường ⇒ máy chủ cũ).
   public var tuDangXuat = TuDangXuatCauHinh.mayChuCu
+  /// #1136: `hoiNhiemVu` ở gốc dong-bo (bé đang dùng theo máy chủ); không có trường ⇒ false.
+  public var hoiNhiemVu = false
   public init(policy: Policy, nextCheckSec: Int, lenh: [LenhMay], danhSachApp: TinHieuDanhSachApp? = nil) {
     self.policy = policy; self.nextCheckSec = nextCheckSec; self.lenh = lenh; self.danhSachApp = danhSachApp
   }
