@@ -10,7 +10,7 @@ import { soTrenChuong } from "./s3";
 import { F, IconNet, M, NhanMen } from "./ui";
 
 /** memo: màn chứa nó vẽ lại (toast, vòng tải) không kéo chuông vẽ lại theo. */
-export const ChuongTb = memo(function ChuongTb() {
+export const ChuongTb = memo(function ChuongTb({ troi }: { /** #1278: nằm trong dải trời (Bàn .hang-tren .chuong) — nền kem trong mờ, bóng vàng ấm, không quầng sáng kem */ troi?: boolean }) {
   const [nap, setSo] = useState<number | null>(null);
   const so = nap ?? 0;
   const { st, rung } = useRung();
@@ -21,11 +21,12 @@ export const ChuongTb = memo(function ChuongTb() {
   }, []));
   return (
     <NhanMen onPress={() => router.push("/thong-bao")} accessibilityRole="button" accessibilityLabel={so ? `Thông báo, ${so} mới` : "Thông báo"} muc="chip" sang men={MEN.sang}
-      style={[{ width: 46, height: 46, borderRadius: 23, backgroundColor: M.the, alignItems: "center", justifyContent: "center" }, KHOI.nho]}>
+      style={[{ width: troi ? 44 : 46, height: troi ? 44 : 46, borderRadius: 23, backgroundColor: troi ? "#FDF4E3" : M.the, alignItems: "center", justifyContent: "center" },
+        troi ? { boxShadow: "0px 4px 12px rgba(150,104,40,0.25), inset 0px 1px 0px rgba(255,255,255,0.9)" } : KHOI.nho]}>
       <Animated.View style={st}><IconNet ten="chuong" co={24} /></Animated.View>
       {so ? (
         <Animated.View style={[{ position: "absolute", top: -4, right: -4, backgroundColor: M.badge, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5,
-          alignItems: "center", justifyContent: "center", boxShadow: `0px 0px 0px 2px ${M.nen}` }, stSo]}>
+          alignItems: "center", justifyContent: "center", boxShadow: `0px 0px 0px 2px ${troi ? "#FBE9C8" : M.nen}` }, stSo]}>
           <Text style={{ fontFamily: F.rat, fontSize: 11, color: M.chu }}>{so > 99 ? "99+" : so}</Text>
         </Animated.View>
       ) : null}

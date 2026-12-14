@@ -16,7 +16,7 @@
 // Bỏ so với 05/11 (N8): danh sách nhiệm vụ hôm nay (tab Việc & quà), «Cài cho con», «Con khác»
 // (chip đổi con ở đầu màn đã đủ; hồ sơ con mở từ tab Cả nhà / Báo cáo).
 // Người trông giúp vẫn khoá máy / cho vay sao / trả lời lời xin (máy chủ cho phép — quyen.ts › trongGiupDuoc).
-import { memo, useMemo, useState } from "react";
+import { memo, useMemo, useState, type ReactNode } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, useWindowDimensions, View } from "react-native";
 import { bm, type AppChuaXep, type CanhBao, type GiaDinh, type PhienDang, type TuanThuMay } from "@/lib/api";
@@ -33,7 +33,7 @@ import { NhacRutLai } from "@/lib/rut-lai";
 import { mayCanDeY } from "@/lib/trang-thai-may";
 import { cauNo, saoTu } from "@/lib/so-sao";
 import { OLomIcon } from "@/lib/ui-viec";
-import { HangChonBe } from "@/lib/ui-chung";
+import { DauTroi, HangChonBe } from "@/lib/ui-chung";
 import { useBeDangChon } from "@/lib/be-dang-chon";
 import { icDung, nhanDung, type HomNayDung } from "@/lib/da-dung";
 import { mucCuaCon, type MucCanDeY } from "@/lib/s3";
@@ -58,37 +58,40 @@ const gioHetSao = (phut: number, bayGio = Date.now()) => {
   const t = new Date(bayGio + phut * 60000);
   return `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
 };
-const ngayHomNay = () => { const t = new Date(); return `${THU[t.getDay()]}, ${t.getDate()}/${t.getMonth() + 1}`; };
+/** #1278 (Bàn chip-ngay): «Thứ Ba 3/11». */
+const ngayHomNay = () => { const t = new Date(); return `${THU[t.getDay()]} ${t.getDate()}/${t.getMonth() + 1}`; };
 /** «21:30» → phút trong ngày. */
 
 export default function HomNay() {
   const { d, loi, matMang, tai } = useTai(async () => {
-    const [g, cd, cb, choi, tt, luat, cdy] = await Promise.all([
+    const [g, cd, cb, choi, tt, luat, cdy, nvTat] = await Promise.all([
       bm.goi<GiaDinh>("gia-dinh"), bm.goi<ChoDuyetMoi>("cho-duyet").catch(() => null), bm.goi<{ ds: CanhBao[] }>("canh-bao").catch(() => null),
       bm.goi<{ ds: PhienDang[] }>("phien-dang").catch(() => null), bm.goi<{ ds: TuanThuMay[] }>("tuan-thu?nhe=1").catch(() => null),
       // app mới chưa xếp loại vẫn là việc chờ Ba Mẹ (issue #70 §2.3) ⇒ một mục «Cần Ba Mẹ để ý»; ds = luật để đếm «N app được mở»
       bm.goi<{ ds: LuatDem[]; chuaXep: AppChuaXep[] }>("luat").catch(() => null),
       // «Cần Ba Mẹ để ý» của máy chủ (mất mạng, quên PIN…) — máy chủ cũ không có ⇒ bỏ qua
       bm.goi<{ ds: MucCanDeY[]; soTheoCon?: Record<string, number>; soCaNha?: number }>("can-de-y").catch(() => null),
+      // #1278: việc đang bật của cả nhà — tổng việc hôm nay từng bé (vòng tiến độ quanh avatar + chip «x/y việc» trong dải trời); lỗi ⇒ chỉ đếm việc đã thấy
+      bm.goi<{ ds: NhiemVuMoi[] }>("nhiem-vu").catch(() => null),
     ]);
-    return { g, cd, cb: (cb?.ds ?? []).filter((x) => !x.da_doc), choi: choi?.ds ?? [], tt: tt?.ds ?? [], luat: luat?.ds ?? [], appMoi: luat?.chuaXep ?? [], cdy: cdy?.ds ?? [], cdyOk: !!cdy?.soTheoCon, soTheoCon: cdy?.soTheoCon ?? {}, soCaNha: cdy?.soCaNha ?? 0 };
+    return { g, cd, cb: (cb?.ds ?? []).filter((x) => !x.da_doc), choi: choi?.ds ?? [], tt: tt?.ds ?? [], luat: luat?.ds ?? [], appMoi: luat?.chuaXep ?? [], cdy: cdy?.ds ?? [], cdyOk: !!cdy?.soTheoCon, soTheoCon: cdy?.soTheoCon ?? {}, soCaNha: cdy?.soCaNha ?? 0, nvDs: nvTat?.ds ?? [] };
   });
   // #1134: bé đang chọn dùng chung Hôm nay · Việc & quà · App & web · Báo cáo · Chờ duyệt, nhớ qua tải lại / mở lại app; ?con= (thông báo) thắng một lần
   const { con: conVao } = useLocalSearchParams<{ con?: string }>();
   const [chon, datChon] = useBeDangChon(d?.g.con, conVao);
   const { bao, noi } = useHoanTac();
-  const dau = (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 4, marginTop: 4 }}>
-      <Chu kieu="den" co={28} style={{ letterSpacing: -0.6 }}>Hôm nay</Chu>
-      <Chu kieu="dam" co={14} mau={M.chu2} style={{ flex: 1, paddingTop: 6 }}>{ngayHomNay()}</Chu>
-      <ChuongTb />
-    </View>
+  // #1278 (Bàn Trang chủ .dau-trang): dải trời buổi sáng — «Hôm nay» 30 + chip «Thứ Ba 3/11 · 10/18 việc» (việc hôm nay cả nhà) + chuông; hàng chọn bé nằm trong dải,
+  // avatar có vòng tiến độ việc hôm nay của bé
+  const viec = d ? tienDoViec(d) : null;
+  const tong = viec ? Object.values(viec).reduce((a, x) => ({ xong: a.xong + x.xong, tong: a.tong + x.tong }), { xong: 0, tong: 0 }) : null;
+  const dau = (con: ReactNode = null) => (
+    <DauTroi tieu="Hôm nay" chip={ngayHomNay()} chipDam={tong && tong.tong ? `${tong.xong}/${tong.tong} việc` : null} phai={<ChuongTb troi />}>{con}</DauTroi>
   );
-  if (!d) return <View style={{ flex: 1 }}><Man>{dau}<ChoTai loi={loi} matMang={matMang} tai={tai} /></Man></View>;
+  if (!d) return <View style={{ flex: 1 }}><Man troi>{dau()}<ChoTai loi={loi} matMang={matMang} tai={tai} /></Man></View>;
   if (!d.g.con.length) {
     return (
       <View style={{ flex: 1 }}>
-        <Man>{dau}
+        <Man troi>{dau()}
           <CanhGiua lv="canh-trong" tieu="Chưa có con nào" loi="Thêm hồ sơ con đầu tiên để bắt đầu.">
             <Nut chu="Thêm con" ic="cong" bam={() => router.push("/thiet-lap/ten-con" as never)} />
           </CanhGiua>
@@ -99,12 +102,12 @@ export default function HomNay() {
   const c = d.g.con.find((x) => x.id === chon) ?? d.g.con[0];
   return (
     <View style={{ flex: 1 }}>
-      <Man tai={tai} vongTai noi={noi}>
-        {dau}
+      <Man troi tai={tai} vongTai noi={noi}>
         {/* #1263 (Bàn Trang chủ): hàng chọn bé hình tròn + sao dưới tên (chung với Nhật ký, Giao việc — lib/ui-chung › HangChonBe); bé dùng chung mọi tab (lib/be-dang-chon) */}
-        {/* số góc trên vòng tròn = lời xin đang chờ của từng bé */}
-        {d.g.con.length > 1 ? <HangChonBe ds={d.g.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={c.id} doi={(x) => x && datChon(x.id)}
-          so={Object.fromEntries(d.g.con.map((x) => [x.id, x.yeuCauCho ?? 0]))} nhanSo="lời xin" /> : null}
+        {/* số góc trên vòng tròn = lời xin đang chờ của từng bé; #1278: hàng nằm trong dải trời, vòng tiến độ việc hôm nay quanh avatar */}
+        {dau(d.g.con.length > 1 ? <HangChonBe ds={d.g.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={c.id} doi={(x) => x && datChon(x.id)}
+          so={Object.fromEntries(d.g.con.map((x) => [x.id, x.yeuCauCho ?? 0]))} nhanSo="lời xin"
+          tienDo={Object.fromEntries(d.g.con.map((x) => { const v = viec?.[x.id]; return [x.id, v?.tong ? v.xong / v.tong : 0]; }))} /> : null)}
         {/* #966: vừa «Mang các bé theo» / «Bỏ nhà cũ» — còn hạn 7 ngày ⇒ một dòng nhắc dẫn tới «Về lại nhà cũ» (tab Cả nhà) */}
         <NhacRutLai lan={d} />
         <BangCon key={c.id} conId={c.id} d={d} taiLai={tai} bao={bao} />
@@ -113,7 +116,18 @@ export default function HomNay() {
   );
 }
 
-type DuLieu = { g: GiaDinh; cd: ChoDuyetMoi | null; cb: CanhBao[]; choi: PhienDang[]; tt: TuanThuMay[]; luat: LuatDem[]; appMoi: AppChuaXep[]; cdy: MucCanDeY[]; cdyOk: boolean; soTheoCon: Record<string, number>; soCaNha: number };
+type DuLieu = { g: GiaDinh; cd: ChoDuyetMoi | null; cb: CanhBao[]; choi: PhienDang[]; tt: TuanThuMay[]; luat: LuatDem[]; appMoi: AppChuaXep[]; cdy: MucCanDeY[]; cdyOk: boolean; soTheoCon: Record<string, number>; soCaNha: number; nvDs: NhiemVuMoi[] };
+
+/** #1278: việc hôm nay từng bé — xong = nhiemVuXong (gia-dinh); tổng = việc mỗi ngày đang bật giao cho bé (hoặc cả nhà), ít nhất xong + đang chờ duyệt
+ *  (cùng cách đếm ô «x/y việc · Đã làm» của thẻ đầu). */
+function tienDoViec(d: Pick<DuLieu, "g" | "cd" | "nvDs">) {
+  return Object.fromEntries(d.g.con.map((c) => {
+    const xong = c.nhiemVuXong ?? 0;
+    const cho = (d.cd?.nhiemVu ?? []).filter((x) => x.child_id === c.id).length;
+    const bat = d.nvDs.filter((x) => x.bat && (!x.lap_lai || x.lap_lai === "hang_ngay") && (!x.giao_cho || x.giao_cho === c.id)).length;
+    return [c.id, { xong, tong: Math.max(xong + cho, bat) }];
+  })) as Record<string, { xong: number; tong: number }>;
+}
 /** Một mục «Cần Ba Mẹ để ý» (không phải lời xin — lời xin vẽ bằng TheXin). */
 type MucDeY = { id: string; ic: TenIcon; tieu: string; phu: string; nut: string; den: string; maMay?: string; luc?: string };
 /** #1280: một dòng «Cần Ba Mẹ để ý» trên Trang chủ — mục (máy mất mạng / quên PIN / cảnh báo…) hoặc lời xin của con. */
@@ -130,11 +144,11 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
   const qy = useTai(() => bm.goi<QuyCon>(`con/${conId}/quy`));
   // «<Con> đã dùng gì hôm nay» — máy chủ cũ chưa có con/:id/hom-nay ⇒ bỏ mục
   const hn = useTai(() => bm.goi<HomNayDung>(`con/${conId}/hom-nay`).catch(() => null));
-  // «x/y việc · Đã làm» (Bàn bm2-trang-chu v44 ô số thứ hai): y = việc đang bật giao cho con này (hoặc cả nhà) — máy chủ cũ / lỗi ⇒ chỉ đếm việc đã thấy
-  const nv = useTai(() => bm.goi<{ ds: NhiemVuMoi[] }>("nhiem-vu").catch(() => null));
+  // «x/y việc · Đã làm» (Bàn bm2-trang-chu v44 ô số thứ hai): y = việc đang bật giao cho con này (hoặc cả nhà) — máy chủ cũ / lỗi ⇒ chỉ đếm việc đã thấy;
+  // #1278: dùng d.nvDs (GET nhiem-vu một lần ở HomNay, chung với vòng tiến độ + chip dải trời) — không gọi lại mỗi lần đổi bé
   const [bang, setBang] = useState<"khoa" | null>(null);
   const { lam, loi, dangChay } = useLam();
-  const tai = () => { ct.tai(); qy.tai(); hn.tai(); nv.tai(); taiLai(); };
+  const tai = () => { ct.tai(); qy.tai(); hn.tai(); taiLai(); };
 
   const may = ct.d?.may ?? [];
   const q = qy.d?.quy;
@@ -207,7 +221,7 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
 
   // ---- 1. thẻ con
   const xViec = c.nhiemVuXong ?? 0;
-  const yViec = Math.max(xViec + nopCho.length, (nv.d?.ds ?? []).filter((x) => x.bat && (!x.lap_lai || x.lap_lai === "hang_ngay") && (!x.giao_cho || x.giao_cho === conId)).length);
+  const yViec = Math.max(xViec + nopCho.length, d.nvDs.filter((x) => x.bat && (!x.lap_lai || x.lap_lai === "hang_ngay") && (!x.giao_cho || x.giao_cho === conId)).length);
   // tên máy trong viên trạng thái gọn ≤ 14 ký tự (tên máy dài sẽ lấn sang Grow); nhiều máy mất mạng ⇒ «Laptop +1»
   const gonTen = (t: string) => (t.length > 14 ? `${t.slice(0, 13)}…` : t);
   const matMangMay = (c.matMang ?? []).slice(0, 1).map((m) => gonTen(m.ten.replace(/ của .*$/, "")) + ((c.matMang?.length ?? 0) > 1 ? ` +${(c.matMang?.length ?? 1) - 1}` : ""));

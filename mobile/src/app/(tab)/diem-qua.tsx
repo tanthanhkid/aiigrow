@@ -16,7 +16,7 @@ import {
 import { cachBao, cauLapLai, HangViec, hinhNv, SaoVien, tenGoi, TieuMuc, type LuotChoMoi, type PhieuCho } from "@/lib/hang-ngay";
 import { KHOA_NV_TAB, napNvTab, viecCuaCon } from "@/lib/nv-tab";
 import { OLomIcon } from "@/lib/ui-viec";
-import { DongBeDangXem, HangThemCuoi, ThanhPhan } from "@/lib/ui-chung";
+import { DauTroi, HangThemCuoi, ThanhPhan, VienBeDangXem } from "@/lib/ui-chung";
 import { useBeDangChon } from "@/lib/be-dang-chon";
 import { BangTraoQua } from "@/lib/trao-qua";
 import { MucPhatQua, type ViTriDaPhat } from "@/lib/phat-qua";
@@ -76,10 +76,11 @@ export default function TabNhiemVu() {
       phieu: (d.cd.phieu ?? []).filter((x) => x.child_id === c.id),
     };
   }, [d, c, moi]);
-  if (!d) return <Man tieuLon="Việc & quà"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
+  if (!d) return <Man troi><DauTroi tieu="Việc & quà" /><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   if (!c || !cua) {
     return (
-      <Man tieuLon="Việc & quà">
+      <Man troi>
+        <DauTroi tieu="Việc & quà" />
         <The><Chu mau={M.chu2}>Chưa có hồ sơ con nào. Thêm con ở «Cả nhà» để giao việc.</Chu></The>
       </Man>
     );
@@ -94,10 +95,16 @@ export default function TabNhiemVu() {
   const trong = !cua.viec.length && !cua.cho.length && !cua.phieu.length;
   const anVi = trong && ss.no <= 0;
   const ten = tenGoi(c.ten);
+  // #1278 (Bàn Tab Nhiệm vụ .so): «3/5 việc · 2 chờ duyệt» — xong hôm nay / việc mỗi ngày của bé (ít nhất xong + chờ duyệt), cùng cách đếm thẻ đầu Hôm nay
+  const xongViec = c.nhiemVuXong ?? 0;
+  const tongViec = Math.max(xongViec + cua.cho.length, cua.viec.filter((x) => !x.lap_lai || x.lap_lai === "hang_ngay").length);
   return (
-    <Man tieuLon="Việc & quà" tai={taiMan} vongTai noi={noi} cuonToi={cuonToi}>
-      {/* #1273: bé theo bé đang chọn ở Hôm nay (lib/be-dang-chon) — chỉ một dòng «bé đang xem», không hàng chọn bé; + thanh «Việc | Quà»; nút Thêm ở cuối danh sách */}
-      {d.g.con.length > 1 ? <DongBeDangXem be={{ ...c, ten }} /> : null}
+    <Man troi tai={taiMan} vongTai noi={noi} cuonToi={cuonToi}>
+      {/* #1273: bé theo bé đang chọn ở Hôm nay (lib/be-dang-chon) — chỉ viên «bé đang xem», không hàng chọn bé; + thanh «Việc | Quà»; nút Thêm ở cuối danh sách */}
+      {/* #1278: dải trời buổi sáng — tiêu đề 30 + chip số việc; viên «bé đang xem» trong dải (nhà nhiều bé) */}
+      <DauTroi tieu="Việc & quà" chipDam={tongViec ? `${xongViec}/${tongViec} việc` : null} damTruoc chip={cua.cho.length ? `${cua.cho.length} chờ duyệt` : null}>
+        {d.g.con.length > 1 ? <VienBeDangXem be={{ ...c, ten }} tienDo={tongViec ? xongViec / tongViec : 0} /> : null}
+      </DauTroi>
       {/* số chờ trên từng phần (bài nộp | quà chờ trao) — cùng số với chấm tab Việc & quà, biết ngay phần nào có việc */}
       <ThanhPhan ds={[{ gia: "viec", chu: "Việc", ic: "tick", so: cua.cho.length }, { gia: "qua", chu: "Quà", ic: "qua", so: cua.phieu.length }]} gia={phan} doi={doiPhan} />
       {/* Bàn .no: chip sao của bé (nợ ⇒ «−20 sao» đỏ) + «Ví sao ›» — đường vào Ví sao (#947); ngày trống không nợ thì ẩn (them-e44cwmvu) */}

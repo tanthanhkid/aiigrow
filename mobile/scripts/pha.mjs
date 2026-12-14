@@ -3837,9 +3837,10 @@ await kichBan("#1134 Web Ba Mẹ: một bé chung cho Hôm nay · Việc & quà 
   const navyVang = (ten) => js(`(() => { const e = document.querySelector('[role="tab"][aria-label^=${JSON.stringify(ten)}][aria-selected="true"]'); if (!e) return false;
     const o = [...e.querySelectorAll("div")].find((d) => getComputedStyle(d).backgroundColor === "rgb(10, 22, 41)" && d.getBoundingClientRect().height >= 40);
     return !!o && [...o.querySelectorAll("*")].some((x) => getComputedStyle(x).color === "rgb(244, 199, 106)"); })()`);
-  // #1273 (Nghi 11/12): Việc & quà · App & web · Báo cáo · Giao việc không còn hàng chọn bé — một dòng «bé đang xem» (vòng 28 navy chữ vàng + tên + «· N sao» + «Đổi bé ở Hôm nay»)
+  // #1273 (Nghi 11/12): Việc & quà · App & web · Báo cáo · Giao việc không còn hàng chọn bé — một dòng «bé đang xem» (vòng navy chữ vàng + tên + «· N sao» + «Đổi bé ở Hôm nay»)
+  // #1278: ở 3 tab chính là viên trong dải trời (avatar 24 trong vòng tiến độ 30); Giao việc giữ dòng cũ (avatar 28)
   const dongXem = (ten) => js(`(() => { const e = [...document.querySelectorAll('[aria-label^=${JSON.stringify(`Đang xem ${ten},`)}]')].filter((x) => x.getBoundingClientRect().width > 0).pop(); if (!e) return false;
-    const t = e.innerText ?? ""; const tron = [...e.querySelectorAll("div")].find((d) => getComputedStyle(d).backgroundColor === "rgb(10, 22, 41)" && Math.round(d.getBoundingClientRect().height) === 28);
+    const t = e.innerText ?? ""; const tron = [...e.querySelectorAll("div")].find((d) => getComputedStyle(d).backgroundColor === "rgb(10, 22, 41)" && [24, 28].includes(Math.round(d.getBoundingClientRect().height)));
     const coHang = [...document.querySelectorAll('[role="tab"][aria-label^=${JSON.stringify(ten)}]')].some((x) => { const b = x.getBoundingClientRect(); const t = b.width > 0 && document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return !!t && (t === x || x.contains(t)); });
     return !coHang && !!tron && t.includes("Đổi bé ở Hôm nay") && / sao/.test(t); })()`);
   // 1. Hôm nay: hàng chọn bé hình tròn có sao (#1263), viên sao không mở Ví sao (không có nút «Ví sao của <bé>»); chọn Bill ⇒ mọi tab là Bill
@@ -3891,6 +3892,50 @@ await kichBan("#1134 Web Ba Mẹ: một bé chung cho Hôm nay · Việc & quà 
   xet(cuoi, "«＋ Thêm việc» nằm dưới việc cuối cùng");
   await bamChon('[role="tab"][aria-label="Quà"]');
   xet(await doi(`Quà của ${BILL}`) && await coChon('[aria-label="Thêm quà"]') && !(await chu()).includes("Việc mỗi ngày"), "phần Quà: quà của bé + «＋ Thêm quà», không lẫn việc");
+});
+
+await kichBan("#1278 Đầu trang 5 tab chính: dải «trời buổi sáng» sát mép trên, bo 2 góc dưới, tiêu đề 30px + chip số liệu; hàng chọn bé (Hôm nay) / viên bé đang xem (3 tab) nằm trong dải", async () => {
+  // dải trời = khối tổ tiên gần nhất của tiêu đề tab (role heading, đang thấy trong khung) có nền linear-gradient
+  const dai = (tieu) => js(`(() => { const h = [...document.querySelectorAll('[role="heading"]')].filter((e) => { const b = e.getBoundingClientRect(); return e.innerText?.trim() === ${JSON.stringify(tieu)} && b.width > 0 && b.left >= 0 && b.right <= innerWidth + 1; }).pop();
+    if (!h) return { loi: "không thấy tiêu đề" };
+    const co = Math.round(parseFloat(getComputedStyle(h).fontSize));
+    let e = h; while (e && !/linear-gradient/.test(getComputedStyle(e).backgroundImage)) e = e.parentElement;
+    if (!e) return { loi: "tiêu đề không nằm trong dải trời", co };
+    // vỏ dải (bóng) ⇒ thân cuộn của màn (đệm 16 hai bên, dải kéo ra sát mép): dải phải rộng bằng thân cuộn và nằm sát mép trên của nó
+    const b = e.getBoundingClientRect(), cs = getComputedStyle(e), than = e.parentElement?.parentElement?.getBoundingClientRect();
+    return { co, tren: than ? Math.round(b.top - than.top) : 99, lech: than ? Math.round(Math.abs(b.width - than.width)) : 99, boTren: parseFloat(cs.borderTopLeftRadius), boDuoi: parseFloat(cs.borderBottomLeftRadius), chu: e.innerText.replace(/\\s+/g, " "),
+      hang: !!e.querySelector('[role="tab"][aria-selected="true"]'), vien: !!e.querySelector('[aria-label^="Đang xem "]') }; })()`);
+  const xetDai = (r, tieu) => xet(!r.loi && r.co === 30 && Math.abs(r.tren) <= 1 && r.lech <= 1 && r.boTren === 0 && r.boDuoi >= 24,
+    `${tieu}: dải trời sát mép trên, phủ hết bề ngang, bo 2 góc dưới, tiêu đề 30px${r.loi ? ` — ${r.loi}` : ` (cỡ ${r.co}, trên ${r.tren}, bo ${r.boTren}/${r.boDuoi})`}`);
+  await di("/hom-nay");
+  await doi(HOM_NAY_TAI);
+  let r = await dai("Hôm nay");
+  xetDai(r, "Hôm nay");
+  // «· x/y việc» chỉ có khi nhà có việc mỗi ngày đang bật (dữ liệu mẫu có) — thiếu thì chỉ ngày
+  const coViec = (kb["GET nhiem-vu"]?.ds ?? []).some((x) => x.bat);
+  xet(/(Thứ (Hai|Ba|Tư|Năm|Sáu|Bảy)|Chủ nhật) \d+\/\d+/.test(r.chu ?? "") && (!coViec || /\d+\/\d+ việc/.test(r.chu ?? "")), `Hôm nay: chip «<thứ> d/m · x/y việc» trong dải (${r.chu})`);
+  xet(r.hang && !r.vien, "Hôm nay: hàng chọn bé nằm trong dải trời");
+  await di("/diem-qua");
+  await doi("Việc mỗi ngày");
+  r = await dai("Việc & quà");
+  xetDai(r, "Việc & quà");
+  xet(r.vien && !r.hang && (r.chu ?? "").includes("Đổi bé ở Hôm nay"), "Việc & quà: viên «bé đang xem» + «Đổi bé ở Hôm nay» trong dải, không hàng chọn bé");
+  await di("/chan");
+  await doi("Danh sách của");
+  r = await dai("App & web");
+  xetDai(r, "App & web");
+  xet(r.vien && !r.hang, "App & web: viên «bé đang xem» trong dải");
+  await di("/bao-cao");
+  await doi("Sao kiếm, sao vay");
+  const CHIP_BC = /\d+ (giờ|phút).* · [\d.]+ sao/;     // chip đến sau khi phần báo cáo của bé tải xong
+  for (let t = 0; t < 20 && !CHIP_BC.test((r = await dai("Báo cáo")).chu ?? ""); t++) await sleep(200);
+  xetDai(r, "Báo cáo");
+  xet(r.vien && CHIP_BC.test(r.chu ?? ""), `Báo cáo: chip «giờ chơi · sao» + viên bé trong dải (${r.chu})`);
+  await di("/cai-dat");
+  await doi("Người lớn trông con");
+  r = await dai("Cả nhà");
+  xetDai(r, "Cả nhà");
+  xet(/\d+ con/.test(r.chu ?? "") && (r.chu ?? "").includes("Các con, người lớn và thiết bị") && !r.vien && !r.hang, `Cả nhà: chip «N con · N máy» + dòng phụ, không viên bé (${r.chu})`);
 });
 
 await kichBan("#1048 Web Ba Mẹ: thêm việc xong về thẳng Việc & quà của bé (việc vừa thêm ở đầu, báo ngay); Giao việc có «đang có N việc · Xem ›»; Hôm nay «Đã làm · Xem ›»", async () => {
