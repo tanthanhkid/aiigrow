@@ -8,7 +8,7 @@
 //  · HoiLai      — hộp hỏi lại (xoá / gỡ / rời): nút phụ luôn «Giữ lại», nút đỏ nêu rõ đối tượng.
 //  · ChipMuc     — hàng chip chọn mức (sao, giờ khoá) luôn có «Tự chọn…» (nhập số).
 import { useState, type ReactNode } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { BONG, KHOI } from "./clay";
 import { chuVien, saoTu, VienSao } from "./so-sao";
 import { DaiCon } from "./ui-viec";
@@ -58,13 +58,17 @@ export function HangChonBe<T extends Be>({ ds, chon, doi, tatCa, them, so, ic, n
  */
 export function DongBeDangXem({ be }: { be: Be }) {
   const sao = chuVien(saoTu(be));
+  // màn 320 (CI 11/12, CAT-NGAN «· 1…»): ba chữ cùng co ⇒ số sao và «Đổi bé…» bị cắt còn 1–2 ký tự. Số sao và «Đổi bé ở Hôm nay» giữ nguyên
+  // (máy hẹp: «Đổi bé ở Hôm nay» xuống hai dòng sát phải), chỉ tên bé co lại.
+  const hep = useWindowDimensions().width < 360;
   return (
     <View accessible accessibilityLabel={`Đang xem ${be.ten}, ${sao}. Đổi bé ở Hôm nay`} testID="dong-be-dang-xem"
       style={{ flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 4, marginTop: -4 }}>
       <Avt ten={be.ten} con={be} co={28} />
       <Chu kieu="rat" co={14.5} mau={M.chinhInk} dong={1} style={{ flexShrink: 1 }}>{be.ten}</Chu>
-      <Chu kieu="dam" co={13.5} mau={M.chu2} dong={1}>· {sao}</Chu>
-      <Chu kieu="dam" co={12} mau={M.chu3} dong={1} style={{ marginLeft: "auto", paddingLeft: 6 }}>Đổi bé ở Hôm nay</Chu>
+      <Chu kieu="dam" co={13.5} mau={M.chu2} dong={1} style={{ flexShrink: 0 }}>· {sao}</Chu>
+      <Chu kieu="dam" co={12} mau={M.chu3} dong={hep ? 2 : 1}
+        style={{ marginLeft: "auto", paddingLeft: 6, flexShrink: 0, ...(hep ? { maxWidth: 70, textAlign: "right" } : null) }}>Đổi bé ở Hôm nay</Chu>
     </View>
   );
 }
