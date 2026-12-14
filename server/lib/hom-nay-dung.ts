@@ -55,7 +55,7 @@ export async function homNayDung(fam: string, con: string, now = new Date(), o: 
     docSaoHomNay(con, ngay, tu),
   ]);
   const tenMay = new Map(may.map((m) => [m.id, m]));
-  const matMang = new Set(mm.map((m) => m.mayId));
+  const matMang = new Set(mm.filter((m) => m.coBe).map((m) => m.mayId));   // #1282: máy không còn bé nào dùng ⇒ không hiện «mất mạng» ở Hôm nay
   const dangMo = new Set(phien.map((p) => chuanMuc(p.muc)));
   const luatCua = (muc: string, kieu: "app" | "web" = "app") => chonLuat(luat, muc, kieu);   // #810: một hàm chọn luật dùng chung (lib/phut-dung)
   // gộp theo app / trang (một app dùng ở 2 máy ⇒ một dòng, máy = máy dùng nhiều nhất, giờ = lần đầu sớm nhất)
