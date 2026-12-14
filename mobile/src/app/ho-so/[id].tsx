@@ -1,10 +1,9 @@
 // bm2-ho-so «Hồ sơ con» (thiết kế chốt 15/11 #264/#266, bm-gio-ho-so/04): chip đổi con (N9); thẻ đầu ảnh + tên + «9 tuổi · 2 máy» + viên sao (âm = viên
 // cảnh báo — lib/so-sao), ô «Hôm nay chơi 42 phút = 42 sao» + «Đang nợ Ba Mẹ 20 sao» + «Xem ›» (⇒ con dùng gì hôm nay); «Cài đặt của X»: «Sao & phút chơi ·
 // 1 sao = 1 phút» (⇒ Ví sao — màn Giờ chơi bm2-gio đã bỏ), #302 «Giờ chơi» (giới hạn ngày + mỗi lượt ⇒ /ho-so/<id>/gio-choi), App & web (15/11 #262: bỏ Giờ ngủ, Giờ học)
-// («Theo danh sách» / «Mở hết» · Được mở N app), Máy của X (N máy · «iPad cần sửa»), Nhiệm vụ & sao (N việc mỗi ngày); «Về X»: Sửa tên, năm sinh, ảnh ·
-// PIN vào máy (Đặt lại) · «Xoá hồ sơ X» chữ đỏ canh giữa (⇒ /ho-so/<id>/xoa, them-canktzlq). #325: theo bm2-ho-so@v22 (thẻ đầu ngọc nhạt). Người trông giúp: xem được mọi dòng, không có «Sửa» / «Xoá».
+// («Theo danh sách» / «Mở hết» · Được mở N app), Máy của X (N máy · «iPad cần sửa»), Nhiệm vụ & sao (N việc mỗi ngày); «Về X»: «Sửa hồ sơ · Tên, năm sinh, ảnh» ·
+// «PIN vào máy · Đặt lại» luôn hiện (#1306 — trước đây chỉ khi có máy chung, #774) · «Xoá hồ sơ X» chữ đỏ canh giữa (⇒ /ho-so/<id>/xoa, them-canktzlq). #325: theo bm2-ho-so@v22 (thẻ đầu ngọc nhạt). Người trông giúp: xem được mọi dòng, không có «Sửa» / «Xoá».
 import { canSuaMay } from "@/lib/trang-thai-may";
-import { laMayChung } from "@/lib/may-nhieu-con";
 import { tomTatGioiHan, type GioiHan } from "@/lib/gioi-han";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -58,32 +57,30 @@ export default function HoSoCon() {
   // #903: đã chơi hôm nay của bộ số (gia-dinh › con[] › so) — cùng số Trang chủ, ví, app Con; máy chủ cũ: gia-dinh › phutChoi
   const phutHomNay = cg ? (cg.so ? cg.so.daChoi : cg.phutChoi ?? null) : null;
   const canSua = c.may.filter(canSuaMay);
-  // #774: PIN chỉ hỏi ở máy DÙNG CHUNG (≥ 2 bé chọn tên + PIN); chỉ có máy riêng ⇒ bé vào thẳng, ẩn dòng PIN (đặt PIN vẫn ở «Sửa tên, năm sinh, ảnh»)
-  const coMayChung = c.may.some((x) => x.dungChung || laMayChung({ ...x, con: null }));   // máy chung cũ: soCon 0 nhưng dungChung true
   return (
     <Man lui={{ chu: "Cả nhà", ve: "/cai-dat" }} tieu="Hồ sơ con" tai={() => { tai(); lk.tai(); }} noi={noi}>
       {d.g.con.length > 1 ? <HangChonBe ds={d.g.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={id} doi={(x) => x && router.replace(`/ho-so/${x.id}` as never)} /> : null}
 
-      {/* thẻ đầu .hs: hero navy (bàn Navy 17/11), ảnh 56 + tên + «9 tuổi · 2 máy» + viên sao; ô «Hôm nay chơi …» nổi trắng */}
-      <View style={{ gap: 12, padding: 16, borderRadius: 28, overflow: "hidden", ...KHOI_HERO }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-          <Avt ten={c.ten} mau={mau} co={56} con={c} toi />
-          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <Chu kieu="rat" co={22} dong={2} mau={HERO.chu}>{c.ten}</Chu>
-            <Chu kieu="dam" co={13.5} mau="#E3D9CB">{[tuoi ? `${tuoi} tuổi` : null, `${c.may.length} máy`].filter(Boolean).join(" · ")}</Chu>
+      {/* thẻ đầu .hs (#1306, bm2-ho-so 14/12 «Thẻ bé gọn»): hero navy thấp — ảnh 40 + tên 18 cùng một dòng với «9 tuổi · 2 máy» (vàng); ô «Hôm nay chơi …» cao 44 */}
+      <View style={{ gap: 8, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 22, overflow: "hidden", ...KHOI_HERO }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 40 }}>
+          <Avt ten={c.ten} mau={mau} co={40} con={c} toi />
+          <View style={{ flex: 1, minWidth: 0, flexDirection: "row", alignItems: "baseline", gap: 8 }}>
+            <Chu kieu="rat" co={18} dong={1} mau={HERO.chu} style={{ flexShrink: 1 }}>{c.ten}</Chu>
+            <Chu kieu="dam7" co={12.5} dong={1} mau={HERO.phu} style={{ flexShrink: 0 }}>{[tuoi ? `${tuoi} tuổi` : null, `${c.may.length} máy`].filter(Boolean).join(" · ")}</Chu>
           </View>
         </View>
         {/* ô «Hôm nay chơi 42 phút = 42 sao» + dòng nợ (cam); «Xem ›» = con dùng gì hôm nay */}
         <NhanMen onPress={() => router.push(`/da-dung/${id}` as never)} accessibilityRole="button" accessibilityLabel={`Xem ${c.ten} dùng gì hôm nay`} muc="khoi" sang men={MEN.sang}
-          style={[{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 20, backgroundColor: M.the }, KHOI.heroThe]}>
+          style={[{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44, paddingVertical: 4, paddingHorizontal: 12, borderRadius: 14, backgroundColor: M.the }, KHOI.heroThe]}>
           <View style={{ flex: 1, gap: 2 }}>
-            <Chu kieu="dam" co={13.5} mau={M.chu2} so>{phutHomNay !== null
-              ? <>Hôm nay chơi <Chu kieu="rat" co={20} so>{chuPhut(phutHomNay)}</Chu></>
+            <Chu kieu="dam" co={13} mau={M.chu2} dong={1} so>{phutHomNay !== null
+              ? <>Hôm nay chơi <Chu kieu="rat" co={16} so>{chuPhut(phutHomNay)}</Chu></>
               : "1 sao = 1 phút chơi"}</Chu>
           </View>
-          <View style={{ alignItems: "center", gap: 2, paddingLeft: 10, borderLeftWidth: 1.5, borderLeftColor: M.vien }}>
-            <Icon3D ten="laptop" co={26} mau={M.chu2} />
-            <Chu kieu="rat" co={13} mau={M.chu2}>Xem ›</Chu>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: 10, borderLeftWidth: 1, borderLeftColor: M.vien }}>
+            <Icon3D ten="laptop" co={18} mau={M.chu2} />
+            <Chu kieu="rat" co={12.5} mau={M.chu2}>Xem ›</Chu>
           </View>
         </NhanMen>
       </View>
@@ -114,9 +111,12 @@ export default function HoSoCon() {
       <TieuMuc chu={`Về ${tenGoi(c.ten)}`} />
       {d.trongGiup ? <Chu co={13.5} mau={M.chu3} style={{ marginHorizontal: 4 }}>{CAU_TRONG_GIUP}</Chu> : (
         <The dem style={{ paddingVertical: 4 }}>
-          <HangViec dau ic="but" mau="lam" tieu="Sửa tên, năm sinh, ảnh" bam={() => router.push(`/ho-so/sua?id=${id}` as never)} />
-          {coMayChung ? <HangViec ic="mo_khoa" mau="xanh" tieu="PIN vào máy" phu={c.coPin ? undefined : "Chưa đặt · chạm tên là vào thẳng"}
-            phai={<Chu kieu="rat" co={14} mau={M.chinhInk}>{c.coPin ? "Đặt lại" : "Đặt PIN"}</Chu>} bam={() => router.push(`/ho-so/${id}/pin` as never)} /> : null}
+          <HangViec dau ic="but" mau="lam" tieu="Sửa hồ sơ" phu="Tên, năm sinh, ảnh" bam={() => router.push(`/ho-so/sua?id=${id}` as never)} />
+          {/* #1306: PIN luôn hiện ở ngoài (Ba Mẹ phải thấy), không còn trong màn Sửa hồ sơ */}
+          <HangViec ic="mo_khoa" mau="xanh" tieu="PIN vào máy" phu={c.coPin ? "Con nhập khi mở máy" : "Chưa đặt · chạm tên là vào thẳng"}
+            phai={<View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><Chu kieu="rat" co={14} mau={M.chinhInk}>{c.coPin ? "Đặt lại" : "Đặt PIN"}</Chu><Icon ten="phai" mau={M.oNhap} co={18} /></View>}
+            nhanDoc={c.coPin ? `Đặt lại PIN vào máy của ${c.ten}` : `Đặt PIN vào máy cho ${c.ten}`}
+            bam={() => router.push(`/ho-so/${id}/pin` as never)} />
         </The>
       )}
       {/* .xoa: chữ đỏ canh giữa dưới thẻ «Về X» */}
