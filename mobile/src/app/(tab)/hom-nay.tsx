@@ -16,7 +16,7 @@
 // Bỏ so với 05/11 (N8): danh sách nhiệm vụ hôm nay (tab Việc & quà), «Cài cho con», «Con khác»
 // (chip đổi con ở đầu màn đã đủ; hồ sơ con mở từ tab Cả nhà / Báo cáo).
 // Người trông giúp vẫn khoá máy / cho vay sao / trả lời lời xin (máy chủ cho phép — quyen.ts › trongGiupDuoc).
-import { memo, useMemo, useState, type ReactNode } from "react";
+import { memo, useMemo, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, useWindowDimensions, View } from "react-native";
 import { bm, type AppChuaXep, type CanhBao, type GiaDinh, type PhienDang, type TuanThuMay } from "@/lib/api";
@@ -80,12 +80,12 @@ export default function HomNay() {
   const { con: conVao } = useLocalSearchParams<{ con?: string }>();
   const [chon, datChon] = useBeDangChon(d?.g.con, conVao);
   const { bao, noi } = useHoanTac();
-  // #1278 (Bàn Trang chủ .dau-trang): dải trời buổi sáng — «Hôm nay» 30 + chip «Thứ Ba 3/11 · 10/18 việc» (việc hôm nay cả nhà) + chuông; hàng chọn bé nằm trong dải,
-  // avatar có vòng tiến độ việc hôm nay của bé
+  // #1278 (Bàn Trang chủ .dau-trang): dải trời buổi sáng — «Hôm nay» 30 + chip «Thứ Ba 3/11 · 10/18 việc» (việc hôm nay cả nhà) + chuông.
+  // #1302 (Bàn bm2-trang-chu .troi: dải chỉ tiêu đề + chip + chuông): hàng chọn bé nằm DƯỚI dải, không trong dải ⇒ dải cao bằng các tab khác
   const viec = d ? tienDoViec(d) : null;
   const tong = viec ? Object.values(viec).reduce((a, x) => ({ xong: a.xong + x.xong, tong: a.tong + x.tong }), { xong: 0, tong: 0 }) : null;
-  const dau = (con: ReactNode = null) => (
-    <DauTroi tieu="Hôm nay" chip={ngayHomNay()} chipDam={tong && tong.tong ? `${tong.xong}/${tong.tong} việc` : null} phai={<ChuongTb troi />}>{con}</DauTroi>
+  const dau = () => (
+    <DauTroi tieu="Hôm nay" chip={ngayHomNay()} chipDam={tong && tong.tong ? `${tong.xong}/${tong.tong} việc` : null} phai={<ChuongTb troi />} />
   );
   if (!d) return <View style={{ flex: 1 }}><Man troi>{dau()}<ChoTai loi={loi} matMang={matMang} tai={tai} /></Man></View>;
   if (!d.g.con.length) {
@@ -104,10 +104,11 @@ export default function HomNay() {
     <View style={{ flex: 1 }}>
       <Man troi tai={tai} vongTai noi={noi}>
         {/* #1263 (Bàn Trang chủ): hàng chọn bé hình tròn + sao dưới tên (chung với Nhật ký, Giao việc — lib/ui-chung › HangChonBe); bé dùng chung mọi tab (lib/be-dang-chon) */}
-        {/* số góc trên vòng tròn = lời xin đang chờ của từng bé; #1278: hàng nằm trong dải trời, vòng tiến độ việc hôm nay quanh avatar */}
-        {dau(d.g.con.length > 1 ? <HangChonBe ds={d.g.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={c.id} doi={(x) => x && datChon(x.id)}
+        {/* số góc trên vòng tròn = lời xin đang chờ của từng bé; #1278: vòng tiến độ việc hôm nay quanh avatar; #1302: hàng ngay dưới dải trời (Bàn .hang) */}
+        {dau()}
+        {d.g.con.length > 1 ? <HangChonBe ds={d.g.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={c.id} doi={(x) => x && datChon(x.id)}
           so={Object.fromEntries(d.g.con.map((x) => [x.id, x.yeuCauCho ?? 0]))} nhanSo="lời xin"
-          tienDo={Object.fromEntries(d.g.con.map((x) => { const v = viec?.[x.id]; return [x.id, v?.tong ? v.xong / v.tong : 0]; }))} /> : null)}
+          tienDo={Object.fromEntries(d.g.con.map((x) => { const v = viec?.[x.id]; return [x.id, v?.tong ? v.xong / v.tong : 0]; }))} /> : null}
         {/* #966: vừa «Mang các bé theo» / «Bỏ nhà cũ» — còn hạn 7 ngày ⇒ một dòng nhắc dẫn tới «Về lại nhà cũ» (tab Cả nhà) */}
         <NhacRutLai lan={d} />
         <BangCon key={c.id} conId={c.id} d={d} taiLai={tai} bao={bao} />
