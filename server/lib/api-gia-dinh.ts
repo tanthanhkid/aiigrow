@@ -4,7 +4,7 @@
 //                        POST thanh-vien/:id/quyen (bí danh /vai) · POST thanh-vien/:id/moi-ra · POST thanh-vien/roi-nha
 //                        GET moi/cho-toi · GET moi/nha-cu · POST moi/nhan {id | ma, huong?} · POST moi/tu-choi {id | ma} · GET|POST moi/rut-lai · GET con/:id/bao-cao/csv
 //                        GET thong-bao · POST thong-bao/doc · GET/POST thong-bao/cai-dat · POST thong-bao/push-token[/huy]
-// Thông báo là của RIÊNG từng người ⇒ Người trông giúp vẫn đánh dấu đã đọc / đặt giờ yên lặng được (đi trước chặn quyền của api-m).
+// Thông báo là của RIÊNG từng người ⇒ Người trông giúp vẫn đánh dấu đã đọc / đổi cài đặt thông báo được (đi trước chặn quyền của api-m).
 import { docJson, json } from "./api.ts";
 import { q } from "./db.ts";
 import { taoPhien, type BaMe } from "./auth.ts";
@@ -43,7 +43,7 @@ export async function xuLyThongBao(req: Request, bm: BaMe, p: string[]): Promise
   }
   if (d === "thong-bao/cai-dat" && get) { const c = await tb.caiDatTb(bm.id);
     // #970: `tatHieuLuc` chỉ khi khác `tat` (tài khoản cũ tắt công tắc gộp) — app mới hiện theo nó, app cũ bỏ qua
-    return json({ yenLang: c.yenLang, tat: c.tat, ...(c.tatHieuLuc && c.tatHieuLuc.length !== c.tat.length ? { tatHieuLuc: c.tatHieuLuc } : {}) }); }
+    return json({ yenLang: tb.YEN_LANG_CU, tat: c.tat, ...(c.tatHieuLuc && c.tatHieuLuc.length !== c.tat.length ? { tatHieuLuc: c.tatHieuLuc } : {}) }); }
   if (d === "thong-bao/cai-dat" && post) return json(await tb.luuCaiDatTb(bm.id, await docJson(req)));
   if (d === "thong-bao/push-token" && post) return json(await dangKyPushToken(bm.id, await docJson(req)));
   if (d === "thong-bao/push-token/huy" && post) return json(await huyPushToken(bm.id, await docJson(req)));

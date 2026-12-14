@@ -171,7 +171,7 @@ Object.assign(coBan, {
     tbDong("e5", "gia_dinh", "Bà nội Nguyễn Thị Ngọc Hạnh đã vào gia đình", "Quyền Chỉ trông con", 3000, { con: null, den: "/thanh-vien" })] },
   "POST thong-bao/doc": { ok: true },
   "GET thong-bao/cai-dat": { yenLang: { bat: false, tu: "22:00", den: "06:30" }, tat: ["thanh_tich"] },
-  "POST thong-bao/cai-dat": (b) => ({ yenLang: { bat: false, tu: "22:00", den: "06:30", ...(b?.yenLang ?? {}) }, tat: b?.tat ?? ["thanh_tich"] }),   // #1037: trả lại đúng điều đã gửi
+  "POST thong-bao/cai-dat": (b) => ({ yenLang: { bat: false, tu: "22:00", den: "06:30" }, tat: b?.tat ?? ["thanh_tich"] }),   // #1037: trả lại đúng điều đã gửi; #1283: yenLang là hằng số cho app cũ
   // FR-03.06 giữ (đóng băng) chuỗi ngày · FR-06.02 xuất CSV
   "GET con/c1/thanh-tich": { chuoiNgay: 6, dongBang: { ngay: "2026-10-21", duocDung: true, daDung: [] } },
   "GET phieu": { ds: [{ id: "ph1", ten: "Voucher AiiCafe 50.000đ", loai: "voucher", diem: 500, ten_con: KEN, created_at: luc(90) }] },
@@ -1090,7 +1090,7 @@ if (process.argv.includes("--giao-dien")) {
     M("cn o4k6oei0", "/doi-mat-khau", "Lưu mật khẩu mới", { truoc: async () => { await di("/doi-mat-khau"); await doi("Lưu mật khẩu mới"); await go("Mật khẩu đang dùng", "matkhau1"); await sleep(200); } }),
     M("cn liz6hzww", "/tai-khoan", "Muốn vào lại thì nhờ người trong nhà mời", { kb: BAN_CA_NHA_KHACH, truoc: async () => { await di("/tai-khoan"); await doi("Không trông 4 con nữa"); await sleep(300); await bam("Rời nhà"); } }),
     M("cn 4vj35r7c", "/tai-khoan", "Giữ lại", { kb: BAN_CA_NHA_KHACH, truoc: async () => { await di("/tai-khoan"); await doi("Xoá hẳn, không lấy lại được"); await sleep(300); await bam("Xoá tài khoản"); } }),
-    M("cn 2ru3t5iw", "/thong-bao/cai-dat", "Giờ yên lặng", { kb: BAN_CA_NHA }),
+    M("cn 2ru3t5iw", "/thong-bao/cai-dat", "Con đổi sao lấy quà", { kb: BAN_CA_NHA }),   // #1283: bỏ mục «Giờ yên lặng»
     M("cn zxu4yvp3", "/hoi-aiigrow", "Ba Mẹ hay hỏi", { kb: BAN_CA_NHA }),
     M("cn dmdjjhh1", "/ho-tro", "làm sao vậy?", { kb: { ...BAN_CA_NHA, "GET ho-tro": BAN_HO_TRO } }),
     M("cd 0uobhmvh", "/moi-nguoi-nha", "làm được gì?", { kb: BAN_CA_NHA, truoc: async () => { await di("/moi-nguoi-nha"); await doi("làm được gì?");
@@ -1148,9 +1148,7 @@ if (process.argv.includes("--giao-dien")) {
     M("thong-bao", "/thong-bao", "vừa nộp 3 nhiệm vụ"),
     M("thong-bao (trống)", "/thong-bao", "Chưa có gì mới", { kb: { "GET thong-bao": { ds: [], chuaDoc: 0, caiDat: { yenLang: { bat: false, tu: "22:00", den: "06:30" }, tat: [] } } } }),
     M("thong-bao (mất mạng)", "/thong-bao", "Đang chờ mạng", { matMang: true }),
-    M("thong-bao/cai-dat", "/thong-bao/cai-dat", "Giờ yên lặng"),
-    M("thong-bao/cai-dat (bảng giờ)", "/thong-bao/cai-dat", "Giờ bắt đầu yên lặng", { kb: { "GET thong-bao/cai-dat": { yenLang: { bat: true, tu: "22:00", den: "06:30" }, tat: [] } },   // #1037: giờ yên lặng tắt ⇒ «Bắt đầu» không chạm được
-      truoc: async () => { await di("/thong-bao/cai-dat"); await doi("Cảnh báo vẫn báo ngay"); await bam("Bắt đầu"); } }),
+    M("thong-bao/cai-dat", "/thong-bao/cai-dat", "Con đổi sao lấy quà"),   // #1283: bỏ mục «Giờ yên lặng» và bảng chọn giờ
   ];
   // PHA_MAN=<biểu thức chính quy>: chỉ chạy các màn khớp tên (soát nhanh khi sửa)
   if (process.env.PHA_MAN) dsMan.splice(0, dsMan.length, ...dsMan.filter((m) => new RegExp(process.env.PHA_MAN).test(m.ten)));
@@ -1878,13 +1876,16 @@ await kichBan("Báo cáo tuần ⇒ Xuất CSV", async () => {
   xet(await choGoi((x) => x.d === "con/c1/bao-cao/csv"), "tải CSV từ máy chủ");
 });
 
-await kichBan("Giờ yên lặng: bật ⇒ lưu ⇒ báo đã bật", async () => {
+await kichBan("#1283 Cài đặt thông báo: không còn «Giờ yên lặng»; bật / tắt nhóm ⇒ lưu không gửi yenLang, báo đã tắt", async () => {
   await di("/thong-bao/cai-dat");
-  await doi("Giờ yên lặng");
-  await bamChon('[role="switch"][aria-label="Giờ yên lặng"]');
-  await sleep(500);
-  xet(nhatKy.some((x) => x.d === "thong-bao/cai-dat" && x.body?.yenLang?.bat === true && x.body?.tat?.includes("thanh_tich")), "bật giờ yên lặng, giữ nhóm đã tắt");
-  xet(await doi("Đã bật giờ yên lặng"), "báo đã bật");
+  await doi("Con đổi sao lấy quà");
+  const c = await chu();
+  xet(!c.includes("Giờ yên lặng") && !c.includes("Không rung") && !c.includes("Cảnh báo vẫn báo ngay") && !c.includes("Kết thúc"), "không còn mục Giờ yên lặng (công tắc, Bắt đầu / Kết thúc)");
+  xet(!(await coChon('[role="switch"][aria-label="Giờ yên lặng"]', 500)), "không còn công tắc Giờ yên lặng");
+  nhatKy.length = 0;
+  await bamChon('[role="switch"][aria-label="Con đổi sao lấy quà"]');
+  xet(await choGoi((x) => x.d === "thong-bao/cai-dat" && x.m === "POST" && x.body?.tat?.includes("qua") && x.body?.tat?.includes("thanh_tich") && !("yenLang" in (x.body ?? {}))), "tắt nhóm qua, giữ nhóm đã tắt, không gửi yenLang");
+  xet(await doi("Tắt: Con đổi sao lấy quà"), "báo đã tắt");
 });
 
 await kichBan("#1038 Trợ năng: hàng trong Cả nhà có tên đọc; công tắc thông báo role=switch + aria-checked đổi theo trạng thái", async () => {
@@ -1896,34 +1897,24 @@ await kichBan("#1038 Trợ năng: hàng trong Cả nhà có tên đọc; công t
   xet(await coChon('[role="button"][aria-label="Hỏi AiiGrow, Nhắn tin, câu hỏi hay gặp"]'), "hàng «Hỏi AiiGrow» đọc đúng chữ hiện");
   xet(await coChon('[role="button"][aria-label="Mời người nhà"]') && await coChon('[role="button"][aria-label="Đăng xuất"]'), "nút «Mời người nhà», «Đăng xuất» có tên đọc");
   await di("/thong-bao/cai-dat");
-  await doi("Giờ yên lặng");
-  xet(await coChon('[role="switch"][aria-label="Giờ yên lặng"][aria-checked="false"]'), "công tắc giờ yên lặng đang tắt: aria-checked=false");
+  await doi("Con xin vay sao");
   xet(await coChon('[role="switch"][aria-label="Con xin vay sao"][aria-checked="true"]'), "công tắc nhóm đang nhận: aria-checked=true");
-  await bamChon('[role="switch"][aria-label="Giờ yên lặng"]');
-  xet(await coChon('[role="switch"][aria-label="Giờ yên lặng"][aria-checked="true"]'), "bật xong: aria-checked=true");
+  await bamChon('[role="switch"][aria-label="Con xin vay sao"]');
+  await sleep(500);
+  xet(await coChon('[role="switch"][aria-label="Con xin vay sao"][aria-checked="false"]'), "tắt xong: aria-checked=false");   // #1283: trước kiểm trên công tắc Giờ yên lặng (đã bỏ)
 });
 
-await kichBan("#970 Cài đặt thông báo: công tắc riêng «Con xin vay sao» / «Con xin thêm app / web»; giờ yên lặng chọn giờ bắt đầu, kết thúc", async () => {
-  kb["GET thong-bao/cai-dat"] = { yenLang: { bat: true, tu: "22:00", den: "06:30" }, tat: ["thanh_tich"] };   // #1037: giờ yên lặng tắt thì «Bắt đầu» không chạm được
+await kichBan("#970 Cài đặt thông báo: công tắc riêng «Con xin vay sao» / «Con xin thêm app / web»", async () => {
+  kb["GET thong-bao/cai-dat"] = { yenLang: { bat: false, tu: "22:00", den: "06:30" }, tat: ["thanh_tich"] };
   await di("/thong-bao/cai-dat");
   xet(await doi("Con xin thêm app / web") && await doi("Con xin vay sao"), "hai công tắc riêng");
   await bamChon('[role="switch"][aria-label="Con xin thêm app / web"]');
   xet(await choGoi((x) => x.d === "thong-bao/cai-dat" && x.m === "POST" && x.body?.tat?.includes("xin_app") && !x.body?.tat?.includes("yeu_cau")), "tắt riêng nhóm xin_app");
-  await bam("Bắt đầu");
-  xet(await doi("Giờ bắt đầu yên lặng"), "bảng chọn giờ bắt đầu");
-  await bam("21h"); await bam(":30");
-  xet(await doi("21:30"), "giờ đang chọn hiện 21:30");
-  await bam("Lưu giờ");
-  xet(await choGoi((x) => x.d === "thong-bao/cai-dat" && x.m === "POST" && x.body?.yenLang?.tu === "21:30" && x.body?.yenLang?.den === "06:30"), "lưu giờ bắt đầu, giữ giờ kết thúc");
-  xet(await doi("Giờ yên lặng 21:30 – 6:30"), "báo đã lưu giờ");
 });
 
-await kichBan("#1037 Cài đặt thông báo: công tắc «Con xin mở tệp trên máy», «Máy mất mạng»; giờ yên lặng tắt ⇒ giờ bắt đầu / kết thúc mờ, không chạm được", async () => {
+await kichBan("#1037 Cài đặt thông báo: công tắc «Con xin mở tệp trên máy», «Máy mất mạng»", async () => {
   await di("/thong-bao/cai-dat");
   xet(await doi("Con xin mở tệp trên máy") && await doi("Máy mất mạng"), "hai công tắc mới");
-  await bam("Bắt đầu");
-  await sleep(500);
-  xet(!(await chu()).includes("Giờ bắt đầu yên lặng"), "giờ yên lặng đang tắt ⇒ chạm «Bắt đầu» không mở bảng chọn giờ");
   await bamChon('[role="switch"][aria-label="Con xin mở tệp trên máy"]');
   xet(await choGoi((x) => x.d === "thong-bao/cai-dat" && x.m === "POST" && x.body?.tat?.includes("mo_tep") && x.body?.tat?.includes("thanh_tich")), "tắt nhóm mo_tep, giữ nhóm đã tắt");
   nhatKy.length = 0;

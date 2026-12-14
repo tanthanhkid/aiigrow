@@ -574,7 +574,7 @@ export const SCHEMA_M4B_MANG = [
 // ================================================================ Thành viên gia đình + thông báo trong app (chỉ thêm). Tạo lười trong
 // lib/thanh-vien.ts (bangTvTb) — không đổi chuỗi SCHEMA chung.
 // loi_moi: lời mời Ba / Mẹ / Ông Bà vào gia đình (FR-01.04) — mã một lần, hạn 72 giờ, CHỈ lưu băm; vai: duyet | xem.
-// ba_me_tb: thiết lập thông báo của TỪNG Ba Mẹ (FR-08.01): đọc đến lúc nào, giờ yên lặng {bat, tu, den}, nhóm tắt [].
+// ba_me_tb: thiết lập thông báo của TỪNG Ba Mẹ (FR-08.01): đọc đến lúc nào, nhóm tắt []; yen_lang (#1283 bỏ giờ yên lặng) chỉ còn giữ cờ tachXinApp / tachMoTep.
 // parents.vai = 'roi': thành viên đã bị chủ gia đình mời ra — giữ dòng để lịch sử «ai duyệt» còn tên, mọi phiên bị xoá.
 export const SCHEMA_TV_TB = [
   `create table if not exists loi_moi (

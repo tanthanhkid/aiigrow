@@ -215,19 +215,18 @@ test("thông báo: gộp nộp nhiệm vụ liền nhau, không báo việc chí
   assert.equal((await m("thong-bao", { tok: la })).body.ds.length, 0);
 });
 
-test("giờ yên lặng + tắt nhóm: không đẩy, TRỪ cảnh báo nghiêm trọng; giờ sai bị từ chối", async () => {
+test("tắt nhóm: không đẩy, TRỪ cảnh báo nghiêm trọng; #1283 không còn giờ yên lặng — `yenLang` app cũ gửi bị bỏ qua, không lỗi", async () => {
   const chu = await dangKy("Mẹ Yên");
-  assert.deepEqual((await m("thong-bao/cai-dat", { tok: chu })).body, { yenLang: { bat: false, tu: "22:00", den: "06:30" }, tat: [] });
-  assert.equal((await m("thong-bao/cai-dat", { tok: chu, body: { yenLang: { bat: true, tu: "25:00", den: "06:30" } } })).body.error, "gio_sai");
+  const tat = { yenLang: { bat: false, tu: "22:00", den: "06:30" } };   // hằng số cho app cũ còn đọc
+  assert.deepEqual((await m("thong-bao/cai-dat", { tok: chu })).body, { ...tat, tat: [] });
+  const sai = await m("thong-bao/cai-dat", { tok: chu, body: { yenLang: { bat: true, tu: "25:00", den: "06:30" } } });
+  assert.equal(sai.status, 200, "giờ sai của app cũ không còn bị từ chối");
   const luu = (await m("thong-bao/cai-dat", { tok: chu, body: { yenLang: { bat: true, tu: "22:00", den: "06:30" }, tat: ["qua", "la"] } })).body;
-  assert.deepEqual(luu, { yenLang: { bat: true, tu: "22:00", den: "06:30" }, tat: ["qua"] });
-  const cd = { yenLang: { bat: true, tu: "22:00", den: "06:30" }, tat: ["qua" as const] };
-  const dem = new Date("2026-10-21T16:30:00Z");          // 23:30 giờ VN
-  const ngay = new Date("2026-10-21T12:00:00Z");         // 19:00 giờ VN
-  const tz = "Asia/Ho_Chi_Minh";
-  assert.deepEqual(tb.quyetDinhDay("thong_tin", "nhiem_vu", dem, cd, tz), { day: false, imLang: true });
-  assert.deepEqual(tb.quyetDinhDay("nghiem_trong", "canh_bao", dem, cd, tz), { day: true, imLang: false });
-  assert.deepEqual(tb.quyetDinhDay("thong_tin", "nhiem_vu", ngay, cd, tz), { day: true, imLang: false });
-  assert.deepEqual(tb.quyetDinhDay("thong_tin", "qua", ngay, cd, tz), { day: false, imLang: false });
-  assert.deepEqual(tb.quyetDinhDay("nghiem_trong", "qua", ngay, cd, tz), { day: true, imLang: false });
+  assert.deepEqual(luu, { ...tat, tat: ["qua"] });
+  assert.deepEqual((await m("thong-bao/cai-dat", { tok: chu })).body, { ...tat, tat: ["qua"] }, "bật giờ yên lặng từ app cũ không được lưu");
+  const cd = { tat: ["qua" as const] };
+  assert.equal(tb.quyetDinhDay("thong_tin", "nhiem_vu", cd), true);
+  assert.equal(tb.quyetDinhDay("nghiem_trong", "canh_bao", cd), true);
+  assert.equal(tb.quyetDinhDay("thong_tin", "qua", cd), false);
+  assert.equal(tb.quyetDinhDay("nghiem_trong", "qua", cd), true);
 });
