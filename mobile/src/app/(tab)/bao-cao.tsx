@@ -7,9 +7,9 @@
 // Cột hai màu: giaiTriTheoNgay[].vay = phút trong ngày trả bằng sao vay (máy chủ lib/bao-cao.ts › vayTheoNgay, API đọc, không migration). «Xuất CSV» giữ.
 // #1064: «7 ngày qua» (viên không bấm được) ⇒ chọn tuần «‹ Tuần này ›» (T2 → CN, lùi từng tuần: GET bao-cao?lui=N) + lọc theo máy khi bé có ≥ 2 máy
 // (?may=<id>, chỉ phút chơi / app của máy; sao là sổ của bé). Giờ chơi chỉ CHỈNH ở Hồ sơ bé › Giờ chơi mỗi ngày — ở đây chỉ hiện số + lối «Chỉnh giờ chơi ›».
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import { bm, LoiApi, type GiaDinh } from "@/lib/api";
 import { HangViec, tenGoi, TieuMuc } from "@/lib/hang-ngay";
 import { saoTu, soVN, type BoSo, type SaoCon } from "@/lib/so-sao";
@@ -55,35 +55,39 @@ export default function TabBaoCao() {
   const datMay = (id: string) => datMayChon({ con, id });
   // #1278: chip số liệu trong dải trời «6 giờ 25 · 385 sao» (tuần + máy đang xem) — BaoCaoCon tải xong thì báo lên
   const [tomTat, datTomTat] = useState<string | null>(null);
+  // #1304: máy hẹp (< 360, vd 320) ⇒ viên tuần gọn lại (mũi 26, chữ không giữ bề ngang tối thiểu) để tên bé cạnh đó không cắt còn 1–2 chữ
+  const hep = useWindowDimensions().width < 360;
   const nutTuan = (huong: -1 | 1) => {
     const tat = huong === 1 ? lui <= 0 : lui >= LUI_TOI_DA;
     return (
       <Pressable onPress={() => !tat && datLui(lui + (huong === 1 ? -1 : 1))} disabled={tat} accessibilityRole="button" accessibilityState={{ disabled: tat }}
         accessibilityLabel={huong === 1 ? "Tuần sau" : "Tuần trước đó"} hitSlop={4}
-        style={{ width: 36, height: 36, alignItems: "center", justifyContent: "center", opacity: tat ? 0.3 : 1 }}>
-        <Chu kieu="rat" co={20} mau={M.chinhInk}>{huong === 1 ? "›" : "‹"}</Chu>
+        style={{ width: hep ? 26 : 32, height: 34, alignItems: "center", justifyContent: "center", opacity: tat ? 0.3 : 1 }}>
+        <Chu kieu="rat" co={18} mau={M.chinhInk}>{huong === 1 ? "›" : "‹"}</Chu>
       </Pressable>
     );
   };
-  // #1064: viên chọn tuần «‹ Tuần này ›» (lùi / tới từng tuần) — #1278: nằm ngay dưới dải trời, bên phải (Bàn chỉ có dải trời; chọn tuần giữ theo #1064)
-  const chonTuan = (
-    <View style={{ flexDirection: "row", justifyContent: "flex-end", marginTop: -2 }}>
-      <View style={{ height: 40, flexDirection: "row", alignItems: "center", paddingHorizontal: 2, borderRadius: 20, backgroundColor: M.the, ...KHOI.nho }}>
+  // #1064: viên chọn tuần «‹ Tuần này ›» (lùi / tới từng tuần) — #1304 (Bàn them-gftgyspn .hang/.tuan): nằm TRONG dải trời, cùng hàng với viên bé, sát phải;
+  // viên kem cao 34 bo 17 như viên bé. Hàng kéo lên 2 (marginTop -2) để dải không cao hơn 124 (tiêu đề 44 + khe 10 + hàng 34 + đệm 38 = 126)
+  const hangTuan = (vien: ReactNode) => (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, height: 34, marginTop: -2 }}>
+      {vien}
+      <View style={{ flexShrink: 0, marginLeft: "auto", height: 34, flexDirection: "row", alignItems: "center", paddingHorizontal: 2, borderRadius: 17,
+        backgroundColor: "#FFFBF5", boxShadow: "0px 3px 8px -2px rgba(120,98,70,0.35), inset 0px 1px 0px #FFFFFF" }}>
         {nutTuan(-1)}
-        <Chu kieu="rat" co={13} mau={M.chinhInk} style={{ minWidth: 72, textAlign: "center" }}>{tenTuan(lui)}</Chu>
+        <Chu kieu="rat" co={13} mau={M.chinhInk} dong={1} style={{ minWidth: hep ? 0 : 64, textAlign: "center" }}>{tenTuan(lui)}</Chu>
         {nutTuan(1)}
       </View>
     </View>
   );
-  if (!g.d) return <View style={{ flex: 1 }}><Man troi><DauTroi tieu="Báo cáo" />{chonTuan}<ChoTai loi={g.loi} matMang={g.matMang} tai={g.tai} /></Man></View>;
+  if (!g.d) return <View style={{ flex: 1 }}><Man troi><DauTroi tieu="Báo cáo">{hangTuan(null)}</DauTroi><ChoTai loi={g.loi} matMang={g.matMang} tai={g.tai} /></Man></View>;
   if (!g.d.con.length) return <View style={{ flex: 1 }}><Man troi><DauTroi tieu="Báo cáo" /><CanhGiua lv="canh-trong" tieu="Chưa có con nào" loi="Thêm hồ sơ con để có báo cáo." /></Man></View>;
   const beXem = g.d.con.length > 1 ? g.d.con.find((x) => x.id === con) : undefined;
   return (
     <View style={{ flex: 1 }}>
       <Man troi tai={g.tai}>
-        {/* #1278 (Bàn Tab Báo cáo .troi): dải trời — «Báo cáo» 30 + chip «6 giờ 25 · 385 sao»; #1273: viên «bé đang xem» trong dải, không hàng chọn bé */}
-        <DauTroi tieu="Báo cáo" chip={tomTat}>{beXem ? <VienBeDangXem be={{ ...beXem, ten: tenGoi(beXem.ten) }} /> : null}</DauTroi>
-        {chonTuan}
+        {/* #1278 (Bàn Tab Báo cáo .troi): dải trời — «Báo cáo» 30 + chip «6 giờ 25 · 385 sao»; #1273: viên «bé đang xem» trong dải, không hàng chọn bé; #1304: chọn tuần cùng hàng viên bé */}
+        <DauTroi tieu="Báo cáo" chip={tomTat}>{hangTuan(beXem ? <VienBeDangXem gon be={{ ...beXem, ten: tenGoi(beXem.ten) }} /> : null)}</DauTroi>
         {con ? <BaoCaoCon key={`${con}:${lui}:${may}`} id={con} lui={lui} may={may} doiMay={datMay} baoTomTat={datTomTat} /> : null}
       </Man>
     </View>

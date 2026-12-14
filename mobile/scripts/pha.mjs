@@ -3925,10 +3925,11 @@ await kichBan("#1134 Web Ba Mẹ: một bé chung cho Hôm nay · Việc & quà 
     return !!o && [...o.querySelectorAll("*")].some((x) => getComputedStyle(x).color === "rgb(244, 199, 106)"); })()`);
   // #1273 (Nghi 11/12): Việc & quà · App & web · Báo cáo · Giao việc không còn hàng chọn bé — một dòng «bé đang xem» (vòng navy chữ vàng + tên + «· N sao» + «Đổi bé ở Hôm nay»)
   // #1278: ở 3 tab chính là viên trong dải trời (avatar 24 trong vòng tiến độ 30); Giao việc giữ dòng cũ (avatar 28)
-  const dongXem = (ten) => js(`(() => { const e = [...document.querySelectorAll('[aria-label^=${JSON.stringify(`Đang xem ${ten},`)}]')].filter((x) => x.getBoundingClientRect().width > 0).pop(); if (!e) return false;
+  // #1304: Báo cáo dùng viên gọn (cùng hàng chọn tuần, Bàn them-gftgyspn) — không chữ «Đổi bé ở Hôm nay ›», nhãn đọc vẫn có ⇒ gon = true bỏ đòi chữ đó
+  const dongXem = (ten, gon = false) => js(`(() => { const e = [...document.querySelectorAll('[aria-label^=${JSON.stringify(`Đang xem ${ten},`)}]')].filter((x) => x.getBoundingClientRect().width > 0).pop(); if (!e) return false;
     const t = e.innerText ?? ""; const tron = [...e.querySelectorAll("div")].find((d) => getComputedStyle(d).backgroundColor === "rgb(10, 22, 41)" && [24, 28].includes(Math.round(d.getBoundingClientRect().height)));
     const coHang = [...document.querySelectorAll('[role="tab"][aria-label^=${JSON.stringify(ten)}]')].some((x) => { const b = x.getBoundingClientRect(); const t = b.width > 0 && document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return !!t && (t === x || x.contains(t)); });
-    return !coHang && !!tron && t.includes("Đổi bé ở Hôm nay") && / sao/.test(t); })()`);
+    return !coHang && !!tron && (${gon} || t.includes("Đổi bé ở Hôm nay")) && / sao/.test(t); })()`);
   // 1. Hôm nay: hàng chọn bé hình tròn có sao (#1263), viên sao không mở Ví sao (không có nút «Ví sao của <bé>»); chọn Bill ⇒ mọi tab là Bill
   await di("/hom-nay");
   await doi(HOM_NAY_TAI);
@@ -3945,7 +3946,7 @@ await kichBan("#1134 Web Ba Mẹ: một bé chung cho Hôm nay · Việc & quà 
   xet(await dongXem(BILL), "#1273 App & web: dòng «bé đang xem» Bill, không hàng chọn bé");
   await toi("/bao-cao");
   xet(await chiCo(BC_BILL, BC_KEN), "Báo cáo ⇒ Bill");
-  xet(await dongXem(BILL), "#1273 Báo cáo: dòng «bé đang xem» Bill, không hàng chọn bé");
+  xet(await dongXem(BILL, true), "#1273 Báo cáo: dòng «bé đang xem» Bill, không hàng chọn bé");
   await toi("/giao-nv");
   xet(await doi(`Một ngày của ${BILL}`) && await dongXem(BILL), "#1273 Giao việc (không ?con=) ⇒ bé đang chọn Bill, dòng «bé đang xem», không dải chọn bé");
   // 2. đổi ở Hôm nay ⇒ Báo cáo theo; tải lại trang vẫn nhớ
@@ -3954,7 +3955,7 @@ await kichBan("#1134 Web Ba Mẹ: một bé chung cho Hôm nay · Việc & quà 
   await bamChon('[role="tab"][aria-label^="Bảo Anh"]');
   xet(await dangChon("Bảo Anh"), "Hôm nay chọn Bảo Anh");
   await toi("/bao-cao");
-  xet(await chiCo(BC_KEN, BC_BILL) && await dongXem("Bảo Anh"), "Báo cáo (tải lại) ⇒ Bảo Anh");
+  xet(await chiCo(BC_KEN, BC_BILL) && await dongXem("Bảo Anh", true), "Báo cáo (tải lại) ⇒ Bảo Anh");
   // 3. Chờ duyệt cùng hàng chip; «Cả nhà» ở Chờ duyệt không làm mất bé ở tab khác, quay lại Chờ duyệt vẫn Cả nhà
   await toi("/cho-duyet");
   xet(await dangChon("Bảo Anh") && await coChon('[role="tab"][aria-label^="Xem cả nhà"]'), "Chờ duyệt: chip Cả nhà + từng bé, đang là bé chung (Bảo Anh)");
@@ -3990,7 +3991,10 @@ await kichBan("#1278 Đầu trang 5 tab chính: dải «trời buổi sáng» s�
     // vỏ dải (bóng) ⇒ thân cuộn của màn (đệm 16 hai bên, dải kéo ra sát mép): dải phải rộng bằng thân cuộn và nằm sát mép trên của nó
     const b = e.getBoundingClientRect(), cs = getComputedStyle(e), than = e.parentElement?.parentElement?.getBoundingClientRect();
     return { co, tren: than ? Math.round(b.top - than.top) : 99, lech: than ? Math.round(Math.abs(b.width - than.width)) : 99, boTren: parseFloat(cs.borderTopLeftRadius), boDuoi: parseFloat(cs.borderBottomLeftRadius), chu: e.innerText.replace(/\\s+/g, " "),
-      hang: !!e.querySelector('[role="tab"][aria-selected="true"]'), vien: !!e.querySelector('[aria-label^="Đang xem "]') }; })()`);
+      hang: !!e.querySelector('[role="tab"][aria-selected="true"]'), vien: !!e.querySelector('[aria-label^="Đang xem "]'), cao: Math.round(b.height),
+      // #1304: viên chọn tuần (mũi «Tuần trước đó») nằm trong dải, cùng hàng với viên bé (lệch đỉnh ≤ 2)
+      tuan: !!e.querySelector('[aria-label="Tuần trước đó"]'), cungHang: (() => { const v = e.querySelector('[aria-label^="Đang xem "]'), m = e.querySelector('[aria-label="Tuần trước đó"]');
+        return !!v && !!m && Math.abs(v.getBoundingClientRect().top + v.getBoundingClientRect().height / 2 - m.getBoundingClientRect().top - m.getBoundingClientRect().height / 2) <= 2; })() }; })()`);
   const xetDai = (r, tieu) => xet(!r.loi && r.co === 30 && Math.abs(r.tren) <= 1 && r.lech <= 1 && r.boTren === 0 && r.boDuoi >= 24,
     `${tieu}: dải trời sát mép trên, phủ hết bề ngang, bo 2 góc dưới, tiêu đề 30px${r.loi ? ` — ${r.loi}` : ` (cỡ ${r.co}, trên ${r.tren}, bo ${r.boTren}/${r.boDuoi})`}`);
   await di("/hom-nay");
@@ -4017,6 +4021,7 @@ await kichBan("#1278 Đầu trang 5 tab chính: dải «trời buổi sáng» s�
   for (let t = 0; t < 20 && !CHIP_BC.test((r = await dai("Báo cáo")).chu ?? ""); t++) await sleep(200);
   xetDai(r, "Báo cáo");
   xet(r.vien && CHIP_BC.test(r.chu ?? ""), `Báo cáo: chip «giờ chơi · sao» + viên bé trong dải (${r.chu})`);
+  xet(r.tuan && r.cungHang && r.cao <= 125, `#1304 Báo cáo: «‹ Tuần này ›» trong dải trời, cùng hàng viên bé, dải không cao thêm (cao ${r.cao})`);
   await di("/cai-dat");
   await doi("Người lớn trông con");
   r = await dai("Cả nhà");

@@ -162,19 +162,19 @@ function VongNho({ co, tiLe, children }: { co: number; tiLe?: number; children: 
  * tên, «· N sao» (nợ ⇒ đỏ #A2412C), «Đổi bé ở Hôm nay ›» bên phải. Chỉ hiện, không chọn bé (đổi bé ở Hôm nay — #1273). Nhà một bé: màn không vẽ viên này.
  * `tienDo` = việc hôm nay đã xong / tổng (0..1), không có ⇒ vòng chỉ có rãnh.
  */
-export function VienBeDangXem({ be, tienDo }: { be: Be; tienDo?: number }) {
+export function VienBeDangXem({ be, tienDo, gon }: { be: Be; tienDo?: number; /** #1304 (Bàn them-gftgyspn .be): viên gọn cùng hàng chọn tuần — không giãn hết hàng, bỏ chữ «Đổi bé ở Hôm nay ›» (nhãn đọc vẫn giữ) */ gon?: boolean }) {
   const s = saoTu(be), sao = chuVien(s);
   // #1289 (CI 11/12, CAT-NGAN ở 320px): số sao và «Đổi bé ở Hôm nay ›» không co; máy hẹp ⇒ «Đổi bé…» hai dòng sát phải, chỉ tên bé co lại
   const hep = useWindowDimensions().width < TROI_HEP;
   return (
     <View accessible accessibilityLabel={`Đang xem ${be.ten}, ${sao}. Đổi bé ở Hôm nay`} testID="dong-be-dang-xem"
-      style={{ alignSelf: "stretch", height: 34, flexDirection: "row", alignItems: "center", gap: 7, paddingLeft: 3, paddingRight: 12, borderRadius: 17,
+      style={{ ...(gon ? { flexShrink: 1, minWidth: 0 } : { alignSelf: "stretch" as const }), height: 34, flexDirection: "row", alignItems: "center", gap: 7, paddingLeft: 3, paddingRight: 12, borderRadius: 17,
         backgroundColor: "#FFFBF5", boxShadow: "0px 3px 8px -2px rgba(120,98,70,0.35), inset 0px 1px 0px #FFFFFF" }}>
       <VongNho co={30} tiLe={tienDo}><Avt ten={be.ten} con={be} co={24} /></VongNho>
       <Chu kieu="rat" co={13.5} mau={M.chinhInk} dong={1} style={{ flexShrink: 1 }}>{be.ten}</Chu>
       <Chu kieu="rat" co={12.5} mau={s.no > 0 ? "#A2412C" : M.chu2} dong={1} style={{ flexShrink: 0 }}>· {sao}</Chu>
-      <Chu kieu="dam" co={11} mau={M.chu3} dong={hep ? 2 : 1}
-        style={{ marginLeft: "auto", paddingLeft: 6, flexShrink: 0, ...(hep ? { maxWidth: 64, lineHeight: 13, textAlign: "right" as const } : null) }}>Đổi bé ở Hôm nay ›</Chu>
+      {gon ? null : <Chu kieu="dam" co={11} mau={M.chu3} dong={hep ? 2 : 1}
+        style={{ marginLeft: "auto", paddingLeft: 6, flexShrink: 0, ...(hep ? { maxWidth: 64, lineHeight: 13, textAlign: "right" as const } : null) }}>Đổi bé ở Hôm nay ›</Chu>}
     </View>
   );
 }
