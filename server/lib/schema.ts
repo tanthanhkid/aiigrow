@@ -574,7 +574,7 @@ export const SCHEMA_M4B_MANG = [
 // ================================================================ Thành viên gia đình + thông báo trong app (chỉ thêm). Tạo lười trong
 // lib/thanh-vien.ts (bangTvTb) — không đổi chuỗi SCHEMA chung.
 // loi_moi: lời mời Ba / Mẹ / Ông Bà vào gia đình (FR-01.04) — mã một lần, hạn 72 giờ, CHỈ lưu băm; vai: duyet | xem.
-// ba_me_tb: thiết lập thông báo của TỪNG Ba Mẹ (FR-08.01): đọc đến lúc nào, nhóm tắt []; yen_lang (#1283 bỏ giờ yên lặng) chỉ còn giữ cờ tachXinApp / tachMoTep.
+// ba_me_tb: thiết lập thông báo của TỪNG Ba Mẹ (FR-08.01): đọc đến lúc nào («Đánh dấu đã đọc hết»; từng thông báo ở tb_da_doc — #1281), nhóm tắt []; yen_lang (#1283 bỏ giờ yên lặng) chỉ còn giữ cờ tachXinApp / tachMoTep.
 // parents.vai = 'roi': thành viên đã bị chủ gia đình mời ra — giữ dòng để lịch sử «ai duyệt» còn tên, mọi phiên bị xoá.
 export const SCHEMA_TV_TB = [
   `create table if not exists loi_moi (
@@ -596,6 +596,14 @@ export const SCHEMA_TV_TB = [
     yen_lang jsonb not null default '{}',
     tat jsonb not null default '[]',
     updated_at timestamptz not null default now()
+  )`,
+  // #1281: thông báo Ba Mẹ đã bấm đọc — riêng TỪNG Ba Mẹ (hai Ba Mẹ một nhà có trạng thái riêng). tb_id = id dòng của GET thong-bao
+  // (e:<sự kiện> · a:<cảnh báo> · m:<lời mời> · con_xin:… / nop_bai:… / qua:… / mat_mang:<máy> …); luc = lúc bấm đọc. Giữ 30 ngày (lib/thong-bao.ts).
+  `create table if not exists tb_da_doc (
+    parent_id text not null references parents(id) on delete cascade,
+    tb_id text not null,
+    luc timestamptz not null default now(),
+    primary key (parent_id, tb_id)
   )`,
   // #876: token push GỐC của từng máy Ba Mẹ (lib/push.ts): loai = apns (iOS, device token) | fcm (Android); moi_truong chỉ cho apns (sandbox | production).
   // Một token = một máy: đăng nhập tài khoản khác trên máy đó ⇒ token chuyển chủ.

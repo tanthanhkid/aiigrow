@@ -66,8 +66,9 @@ function ThanhTab({ state, navigateToTab }: BottomTabBarProps) {
     // (bài nộp + quà chờ trao). Máy chủ cũ (không có `so`) ⇒ như trước: cho-duyet (nhiệm vụ + quà) và soTab / số lời xin.
     const cu = () => bm.goi<{ nhiemVu: unknown[]; yeuCau: unknown[]; phieu?: unknown[] }>("cho-duyet")
       .then((c) => { setSo(c.nhiemVu.length + (c.phieu?.length ?? 0)); setSoXin(c.yeuCau.length); }).catch(() => {});
-    bm.goi<{ so?: SoCanBaMe; soTab?: number }>("can-de-y").then((r) => {
-      if (r.so) { setSo(r.so.viecQua); setSoXin(r.so.tong); return; }
+    // #1281: ?tb=1 ⇒ máy chủ thêm `soChuaDoc` (thông báo chưa đọc của Ba Mẹ này) — chấm tab Hôm nay = chuông = «N chưa đọc» ở Thông báo
+    bm.goi<{ so?: SoCanBaMe; soTab?: number; soChuaDoc?: number }>("can-de-y?tb=1").then((r) => {
+      if (r.so) { setSo(r.so.viecQua); setSoXin(typeof r.soChuaDoc === "number" ? r.soChuaDoc : r.so.tong); return; }
       if (typeof r.soTab === "number") setSoXin(r.soTab);
       bm.goi<{ nhiemVu: unknown[]; yeuCau: unknown[]; phieu?: unknown[] }>("cho-duyet").then((c) => {
         setSo(c.nhiemVu.length + (c.phieu?.length ?? 0)); if (typeof r.soTab !== "number") setSoXin(c.yeuCau.length); }).catch(() => {});
@@ -86,7 +87,7 @@ function ThanhTab({ state, navigateToTab }: BottomTabBarProps) {
         const soDo = r.name === "diem-qua" ? so : r.name === "hom-nay" ? soXin : 0;
         return (
           <NhanMen key={r.key} onPress={() => navigateToTab(r.key)} accessibilityRole="tab" accessibilityState={{ selected: dang }} muc="chip"
-            accessibilityLabel={r.name === "diem-qua" && so ? `${m.chu}, ${so} việc chờ duyệt` : r.name === "hom-nay" && soXin ? `${m.chu}, ${soXin} việc cần Ba Mẹ` : m.chu}
+            accessibilityLabel={r.name === "diem-qua" && so ? `${m.chu}, ${so} việc chờ duyệt` : r.name === "hom-nay" && soXin ? `${m.chu}, ${soXin} thông báo chưa đọc` : m.chu}
             style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 2, minHeight: 54, minWidth: 0 }}>
             {/* viên kem ôm icon khi đang chọn (bàn .tab .on img: nền #F2EBE3, lề 3×16, bo 15, bóng lõm) */}
             {/* #417 (mẫu E `.tab`): icon NÉT — chưa chọn navy, đang chọn vàng kim trong viên lõm */}

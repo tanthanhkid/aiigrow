@@ -187,8 +187,9 @@ export function suKienMoMa(ds: { loai: string; chi_tiet: Record<string, unknown>
 
 // ---------------------------------------------------------------- chuông + «Cần Ba Mẹ để ý»
 
-/** Số trên chuông: `soChuong` của máy chủ mới (= số mục Cần Ba Mẹ để ý); máy chủ cũ ⇒ số thông báo chưa đọc. */
-export const soTrenChuong = (r: { soChuong?: number | null; chuaDoc?: number | null }) => Math.max(0, r.soChuong ?? r.chuaDoc ?? 0);
+/** Số trên chuông (#1281): `soChuaDoc` = số thông báo CHƯA ĐỌC của Ba Mẹ này (máy chủ đếm, cùng số «N chưa đọc» ở màn Thông báo);
+ *  máy chủ trước #1281 ⇒ `soChuong` (số mục Cần Ba Mẹ để ý); máy chủ cũ hơn ⇒ `chuaDoc`. */
+export const soTrenChuong = (r: { soChuaDoc?: number | null; soChuong?: number | null; chuaDoc?: number | null }) => Math.max(0, r.soChuaDoc ?? r.soChuong ?? r.chuaDoc ?? 0);
 
 // ---------------------------------------------------------------- «Thêm con» từ Cả nhà (them-9ozp26pq): chip tuổi thay ô năm sinh
 

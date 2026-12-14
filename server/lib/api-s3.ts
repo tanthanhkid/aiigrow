@@ -7,6 +7,8 @@ import * as pin from "./pin-be.ts";
 import * as qb from "./qua-bang-gia.ts";
 import * as pt from "./phan-thuong.ts";
 import { canDeY } from "./can-de-y.ts";
+import { thongBaoDayDu } from "./thong-bao.ts";
+import type { BaMe } from "./auth.ts";
 import { chonCon, type May } from "./gia-dinh.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { goiOfflineMay } from "./goi-offline.ts";
@@ -16,7 +18,7 @@ import { laLyDoAgent } from "./tu-dang-xuat.ts";
 const tham = (req: Request, k: string) => new URL(req.url).searchParams.get(k);
 
 /** /api/m/* — `bm` đã đăng nhập và đã qua chặn «Người trông giúp» cho POST. */
-export async function xuLyMS3(bm: { id: string; family_id: string }, req: Request, p: string[], b: Record<string, unknown>): Promise<Response | null> {
+export async function xuLyMS3(bm: BaMe, req: Request, p: string[], b: Record<string, unknown>): Promise<Response | null> {
   const get = req.method === "GET", post = req.method === "POST", d = p.join("/"), fam = bm.family_id;
   // L13: PIN theo bé
   if (p[0] === "con" && p[1] && p[2] === "pin" && p.length === 3) {
@@ -24,7 +26,11 @@ export async function xuLyMS3(bm: { id: string; family_id: string }, req: Reques
     if (post) return json(await pin.datPin(fam, p[1], b.pin === null ? null : b.pin, bm.id));
   }
   // L19: «Cần Ba Mẹ để ý» + số chuông (máy mất mạng hôm nay nằm trong đó — lib/can-de-y.ts)
-  if (d === "can-de-y" && get) return json(await canDeY(fam));
+  // #1281: ?tb=1 (thanh tab) ⇒ thêm `soChuaDoc` = số thông báo chưa đọc của Ba Mẹ này (cùng số chuông) cho chấm tab Hôm nay
+  if (d === "can-de-y" && get) {
+    const c = await canDeY(fam);
+    return json(tham(req, "tb") === "1" ? { ...c, soChuaDoc: (await thongBaoDayDu(bm, c.ds)).soChuaDoc } : c);
+  }
   // L14: quà bảng giá
   if (p[0] === "qua") {
     if (d === "qua" && get) return json(await qb.dsQua(fam, tham(req, "con")));

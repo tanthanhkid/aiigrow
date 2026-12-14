@@ -1571,15 +1571,36 @@ await kichBan("#966 Hôm nay: nút «Chặn: … · Mở App & web» ⇒ App & w
   xet(await doi("Đổi ý? Về lại nhà cũ"), "dẫn tới thẻ «Về lại nhà cũ» ở Cả nhà");
 });
 
-await kichBan("Thông báo: chuông có số ⇒ danh sách gộp ⇒ đánh dấu đã đọc ⇒ bấm tới Chờ duyệt", async () => {
+await kichBan("Thông báo #1281: chuông đếm chưa đọc ⇒ mở màn không tự đọc hết ⇒ «Đánh dấu đã đọc hết» ⇒ bấm một dòng là đọc dòng đó rồi tới Chờ duyệt", async () => {
   await di("/hom-nay");
   xet(await coChon('[aria-label="Thông báo, 3 mới"]'), "chuông báo 3 mới");
   await bamChon('[aria-label="Thông báo, 3 mới"]');
   xet(await doi(`${KEN} vừa nộp 3 nhiệm vụ`), "gộp 3 nhiệm vụ nộp liền nhau");
-  xet(await doi("trong giờ yên lặng"), "đánh dấu dòng tới trong giờ yên lặng");
-  xet(await choGoi((x) => x.d === "thong-bao/doc"), "đánh dấu đã đọc");
+  xet(await doi("3 chưa đọc"), "«• 3 chưa đọc» (Bàn .tomtat)");
+  xet(!(await chu()).includes("trong giờ yên lặng"), "#1283: không còn nhãn «trong giờ yên lặng»");
+  xet(await coChon(`[aria-label^="Chưa đọc: ${KEN} vừa nộp 3 nhiệm vụ"]`) && await coChon('[aria-label^="Đã đọc: Ba Huy đã duyệt"]'), "dòng chưa đọc / đã đọc phân biệt (nhãn đọc màn hình)");
+  await sleep(600);
+  xet(!nhatKy.some((x) => x.d === "thong-bao/doc"), "mở màn KHÔNG tự đánh dấu đã đọc");
+  await bamChon('[aria-label="Đánh dấu tất cả thông báo là đã đọc"]');
+  xet(await choGoi((x) => x.d === "thong-bao/doc" && x.body?.het === true), "«Đánh dấu đã đọc hết» ⇒ POST thong-bao/doc {het: true}");
+  xet(await coChon(`[aria-label^="Đã đọc: ${KEN} vừa nộp 3 nhiệm vụ"]`) && !(await chu()).includes("chưa đọc"), "đọc hết ⇒ mọi dòng thành đã đọc, mất «N chưa đọc»");
+  // mở lại (máy chủ chưa lưu trong bản giả) ⇒ bấm một dòng chưa đọc ⇒ chỉ dòng đó đã đọc, rồi tới đúng chỗ xử lý
+  nhatKy.length = 0;
+  await di("/thong-bao");
+  xet(await doi("3 chưa đọc"), "tải lại ⇒ theo máy chủ");
   await bam(`${KEN} vừa nộp 3 nhiệm vụ`);
+  xet(await choGoi((x) => x.d === "thong-bao/doc" && x.body?.id === "e1"), "bấm dòng ⇒ POST thong-bao/doc {id} đúng dòng đó");
+  xet(!nhatKy.some((x) => x.d === "thong-bao/doc" && x.body?.het), "bấm một dòng không đọc hết");
   xet(await doi("việc cần Ba Mẹ"), "bấm dòng ⇒ tới Chờ duyệt");
+});
+
+await kichBan("Thông báo #1281: chấm tab Hôm nay và chuông = số chưa đọc máy chủ đếm (soChuaDoc), không phải số việc cần trả lời", async () => {
+  kb["GET can-de-y"] = { ds: [], so: { tong: 5, viecQua: 2, xin: 1, nopBai: 1, qua: 1, deY: 2 }, soChuong: 5, soTab: 5, soTheoCon: {}, soCaNha: 0, soChuaDoc: 2 };
+  kb["GET thong-bao"] = { ...coBan["GET thong-bao"], soChuong: 5, soChuaDoc: 2 };
+  await di("/hom-nay");
+  xet(await coChon('[aria-label="Thông báo, 2 mới"]'), "chuông = 2 chưa đọc (không phải 5 việc)");
+  xet(await coChon('[role="tab"][aria-label="Hôm nay, 2 thông báo chưa đọc"]'), "chấm tab Hôm nay = 2 chưa đọc");
+  xet(await choGoi((x) => x.d === "can-de-y" && x.q === "?tb=1"), "thanh tab hỏi can-de-y?tb=1");
 });
 
 await kichBan("Ví sao: số sao = phút chơi, quà đủ / thiếu sao, Ba Mẹ trừ sao kèm lý do", async () => {
@@ -1835,7 +1856,8 @@ await kichBan("#1035: một bộ số «việc cần Ba Mẹ» — chấm Hôm n
   await di("/hom-nay");
   await doi("Khoá mọi máy");
   const nhan = async (t) => { for (let i = 0; i < 20; i++) { const v = await js(`document.querySelector('[role="tab"][aria-label^="${t}"]')?.getAttribute("aria-label")`); if (v && /\d/.test(v)) return v; await sleep(250); } return null; };
-  xet((await nhan("Hôm nay")) === "Hôm nay, 5 việc cần Ba Mẹ", "chấm tab Hôm nay = 5 (= chuông)");
+  // #1281: chấm tab Hôm nay = số chưa đọc (soChuaDoc); bản giả này không có soChuaDoc ⇒ như máy chủ trước #1281: so.tong
+  xet((await nhan("Hôm nay")) === "Hôm nay, 5 thông báo chưa đọc", "chấm tab Hôm nay = 5 (= chuông)");
   xet((await nhan("Việc & quà")) === "Việc & quà, 2 việc chờ duyệt", "chấm Việc & quà = bài nộp + quà = 2");
   await di("/cho-duyet");
   xet(await doi("5 việc cần Ba Mẹ"), "Chờ duyệt «5 việc cần Ba Mẹ»");
