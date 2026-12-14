@@ -118,10 +118,11 @@ export function daDocTb(x: { id: string; luc: string }, dd: DaDoc): boolean {
 }
 
 /** Bấm một thông báo ⇒ đã đọc (chỉ của Ba Mẹ này). `id` là id dòng máy chủ trả (e:… / a:… / m:… / con_xin:… …). */
-export async function danhDauDocMot(parent: string, id: string, now = new Date()) {
+export async function danhDauDocMot(parent: string, id: string, now = new Date(), kem: readonly string[] = []) {
   await bangTvTb();
-  await q(`insert into tb_da_doc(parent_id, tb_id, luc) values ($1, $2, $3::timestamptz)
-           on conflict (parent_id, tb_id) do update set luc = greatest(tb_da_doc.luc, excluded.luc)`, [parent, id, now.toISOString()]);
+  const ds = [...new Set([id, ...kem])].slice(0, 500);
+  await q(`insert into tb_da_doc(parent_id, tb_id, luc) select $1, x, $3::timestamptz from unnest($2::text[]) as x
+           on conflict (parent_id, tb_id) do update set luc = greatest(tb_da_doc.luc, excluded.luc)`, [parent, ds, now.toISOString()]);
   await q(`delete from tb_da_doc where parent_id = $1 and luc < $2::timestamptz`, [parent, new Date(now.getTime() - NGAY_GIU_DOC * 86_400_000).toISOString()]);
 }
 
@@ -144,6 +145,14 @@ export function daGomVaoCanDeY(x: { id: string; nhom: string; moi: boolean; con:
   const l = LOAI_GOM[x.nhom as NhomTb];
   if (l && gom.some((g) => g.loai === l && (x.nhom === "mat_mang" && x.may ? g.may === x.may : !x.con || g.con === x.con))) return true;
   return x.nhom === "qua" && !!x.con && x.den === "/diem-qua" && gom.some((g) => g.loai === "qua" && g.con === x.con && g.tieu === x.tieu);
+}
+
+/** Bấm đọc một mục «Cần Ba Mẹ để ý» `id` ⇒ id các dòng thời gian CHƯA ĐỌC đang gom vào đúng mục đó (`kem` của danhDauDocMot). Không ghi kèm thì
+ *  xử lý xong mục (mục rời «Cần Ba Mẹ để ý») dòng gom hiện lại ở «Để biết» thành chưa đọc ⇒ chuông tăng sau khi Ba Mẹ đã đọc. Thuần, test được. */
+export function idGomVao<G extends { id: string; loai: string; con: string | null; may?: string; tieu: string }>(id: string, can: readonly G[],
+  ds: readonly { id: string; nhom: string; moi: boolean; con: string | null; may?: string | null; den: string; tieu: string }[]): string[] {
+  const g = can.find((x) => x.id === id);
+  return g ? ds.filter((x) => x.moi && x.id !== id && daGomVaoCanDeY(x, [g])).map((x) => x.id) : [];
 }
 
 /** GET thong-bao đầy đủ (#1281): dòng thời gian + «Cần Ba Mẹ để ý», mỗi dòng có `daDoc`; dòng «Để biết» trùng mục cần để ý có `gom: true`;

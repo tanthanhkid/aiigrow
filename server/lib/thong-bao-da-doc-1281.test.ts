@@ -71,6 +71,17 @@ test("daGomVaoCanDeY: dòng chưa đọc trùng mục cần để ý (cùng lo�
   assert.equal(tb.daGomVaoCanDeY(dong("ba_me_khac"), can), false);
 });
 
+test("idGomVao: bấm đọc mục cần để ý ⇒ kèm dòng thời gian chưa đọc gom vào đúng mục đó (xử lý xong không hiện lại thành chưa đọc)", () => {
+  const can = [{ id: "mat_mang:m1", loai: "mat_mang", con: null, may: "m1", tieu: "Laptop mất mạng" }, { id: "con_xin:y1", loai: "con_xin", con: "c1", tieu: "Xin mở youtube.com" }];
+  const dong = (id: string, nhom: string, o: Partial<{ moi: boolean; con: string | null; may: string | null }> = {}) =>
+    ({ id, nhom, moi: true, con: null, may: null, den: "/", tieu: "x", ...o });
+  const ds = [dong("a:1", "mat_mang", { may: "m1" }), dong("a:2", "mat_mang", { may: "m2" }), dong("a:3", "mat_mang", { may: "m1", moi: false }),
+    dong("e:4", "xin_app", { con: "c1" }), dong("e:5", "ba_me_khac", { con: "c1" })];
+  assert.deepEqual(tb.idGomVao("mat_mang:m1", can, ds), ["a:1"], "chỉ dòng chưa đọc, đúng máy");
+  assert.deepEqual(tb.idGomVao("con_xin:y1", can, ds), ["e:4"]);
+  assert.deepEqual(tb.idGomVao("e:5", can, ds), [], "không phải mục cần để ý ⇒ không kèm");
+});
+
 test("lưu đã đọc: đọc hết ghi cả id (mục chỉ xét theo id thành đã đọc) · dòng quá 30 ngày được dọn", async () => {
   const tok = await dangKy("Mẹ Dọn");
   const id = (await m("toi", { tok })).body.baMe.id as string;

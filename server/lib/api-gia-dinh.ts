@@ -46,7 +46,13 @@ export async function xuLyThongBao(req: Request, bm: BaMe, p: string[]): Promise
     const b = await docJson(req);
     if (b.id !== undefined) {
       if (typeof b.id !== "string" || !b.id || b.id.length > 200) return loi("thieu_ma", "Thiếu mã thông báo");
-      await tb.danhDauDocMot(bm.id, b.id);
+      // mục «Cần Ba Mẹ để ý» (id không phải e:/m: của dòng thời gian) ⇒ đọc kèm dòng thời gian đang gom vào nó (tb.idGomVao)
+      let kem: string[] = [];
+      if (!/^[em]:/.test(b.id)) {
+        const [c, t] = await Promise.all([canDeY(bm.family_id), tb.dsThongBao(bm)]);
+        kem = tb.idGomVao(b.id, c.ds, t.ds);
+      }
+      await tb.danhDauDocMot(bm.id, b.id, new Date(), kem);
       return json({ ok: true });
     }
     if (b.den && b.het !== true) {
