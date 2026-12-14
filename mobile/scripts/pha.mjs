@@ -2738,9 +2738,13 @@ await kichBan("Thiết bị và Hồ sơ Con báo CÙNG một mức bảo vệ",
 
 await kichBan("Sửa hồ sơ Con: điền sẵn tên cũ, gửi tên đã chuẩn hoá, báo kết quả; trùng tên ⇒ báo lỗi, màn giữ nguyên", async () => {
   await di("/ho-so/c1");
-  xet(await doi("Sửa tên, năm sinh, ảnh"), "hồ sơ có «Sửa tên, năm sinh, ảnh»");
-  await bam("Sửa tên, năm sinh, ảnh");
+  xet(await doi("Tên, năm sinh, ảnh"), "hồ sơ có «Sửa hồ sơ · Tên, năm sinh, ảnh»");
+  // #1306: dòng «PIN vào máy» luôn ở ngoài, nhóm «Về <Con>» (kể cả khi bé chỉ có máy riêng)
+  xet(await doi("PIN vào máy"), "#1306: hồ sơ có dòng «PIN vào máy» ở ngoài");
+  xet(/Đặt lại|Đặt PIN/.test(await chu()), "#1306: dòng PIN có «Đặt lại» / «Đặt PIN»");
+  await bam("Sửa hồ sơ");
   xet(await doi("Lưu hồ sơ"), "mở màn Sửa hồ sơ");
+  xet(!(await chu()).includes("PIN vào máy"), "#1306: màn Sửa hồ sơ không còn dòng PIN (không để 2 chỗ)");
   xet(await js(`[...document.querySelectorAll("input")].some((e) => e.getAttribute("aria-label") === "Tên gọi ở nhà" && e.value === ${JSON.stringify(KEN)})`), "ô tên điền sẵn tên hiện tại");
   await go("Tên gọi ở nhà", "  Kenny   Vũ ");
   await sleep(200);

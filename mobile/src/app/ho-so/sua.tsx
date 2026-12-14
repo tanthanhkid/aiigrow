@@ -1,18 +1,18 @@
 // them-vnl5rmnz @v4 «Sửa hồ sơ <Con>» (thiết kế bm-gio-ho-so): thẻ hồ sơ như Lần đầu (lib/form-ho-so › TheHoSoCon — chữ cái / ảnh + 📷, tên, «🐓 9 tuổi», Grow),
-// «Tên gọi ở nhà», «Năm sinh · tuổi <con giáp>», «Màu của con» (ChonMauCon — cùng bảng luồng Lần đầu), dòng «PIN vào máy · Đặt lại ›» (⇒ them-z2fyhohj),
-// «Lưu hồ sơ <Con>». Ảnh của con (#302): chạm 📷 ⇒ chụp; «Chụp ảnh» / «Chọn ảnh» / «Bỏ ảnh» (lib/anh-con.tsx; ảnh lưu ở POST con/:id/anh).
+// «Tên gọi ở nhà», «Năm sinh · tuổi <con giáp>», «Màu của con» (ChonMauCon — cùng bảng luồng Lần đầu),
+// «Lưu hồ sơ <Con>». #1306: bỏ dòng «PIN vào máy» — PIN chỉ còn ở ngoài, nhóm «Về <Con>» màn Hồ sơ con (không để 2 chỗ). Ảnh của con (#302): chạm 📷 ⇒ chụp; «Chụp ảnh» / «Chọn ảnh» / «Bỏ ảnh» (lib/anh-con.tsx; ảnh lưu ở POST con/:id/anh).
 // Năm sinh (#1298): ô «Năm sinh» mở bánh xe năm như «Thêm con» (lib/form-ho-so › ONamSinh); Ba Mẹ chọn lại rồi bấm Lưu ⇒ gửi namSinh trong POST
 // con/:id/sua (máy chủ kiểm khoảng năm, tính lại nhóm Nhí/Teen). Bỏ nút «Đổi năm sinh» nhắn AiiGrow (#1036). Nút Lưu mờ (xoá hết tên) ⇒ dòng «Cần tên gọi để lưu» như «Thêm con» (#1001).
 // Lưu = POST con/:id/sua rồi gửi ảnh.
 import { useState } from "react";
-import { Redirect, router, useLocalSearchParams } from "expo-router";
+import { Redirect, useLocalSearchParams } from "expo-router";
 import { bm, chuanHoaTen } from "@/lib/api";
-import { HangViec, type ConCt } from "@/lib/hang-ngay";
+import { type ConCt } from "@/lib/hang-ngay";
 import { coAnh, luuAnhCon, xoaAnhCon } from "@/lib/anh-con";
 import { MAU_HO_SO } from "@/lib/lan-dau";
 import { veHoac } from "@/lib/ui-bm3";
 import { ChonMauCon, namCua, ONamSinh, TheHoSoCon, useAnhForm } from "@/lib/form-ho-so";
-import { BaoLoi, baoKhiVe, ChoTai, Chu, M, Man, Nut, ONhap, The, useLam, useTai } from "@/lib/ui";
+import { BaoLoi, baoKhiVe, ChoTai, Chu, M, Man, Nut, ONhap, useLam, useTai } from "@/lib/ui";
 
 export default function SuaHoSo() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -58,11 +58,6 @@ function SuaHoSoCon({ id }: { id: string }) {
       <ONhap nhan="Tên gọi ở nhà" value={tenG} onChangeText={setTen} autoCapitalize="words" maxLength={30} />
       <ONamSinh nam={namG} doi={setNam} />
       <ChonMauCon mau={mauG ?? -1} doi={setMau} />
-      {/* dòng «PIN vào máy · Đặt lại ›» ⇒ them-z2fyhohj */}
-      <The dem style={{ paddingVertical: 4 }}>
-        <HangViec dau ic="mo_khoa" mau="xanh" tieu="PIN vào máy" phai={<Chu kieu="rat" co={14} mau={M.lienKet}>{d.coPin ? "Đặt lại" : "Đặt PIN"}</Chu>}
-          bam={() => router.push(`/ho-so/${id}/pin` as never)} nhanDoc={d.coPin ? "PIN vào máy, đặt lại" : "PIN vào máy, đặt PIN"} />
-      </The>
     </Man>
   );
 }
