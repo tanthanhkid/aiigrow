@@ -3,12 +3,12 @@
 // them-v4ovqk42 / them-18q14mik «Gỡ <máy>?» (bảng trượt, gỡ xong về «Máy của con») · them-slv33bgc «Sửa trên <máy> của con» (màn /may/<id>/sua).
 // Bảo vệ đủ: thẻ sân «<bé> đang dùng · ✓ Đang bảo vệ · Máy chung · 2 bé» (chạm ⇒ «Máy cả nhà · chi tiết» /may/<id>/chi-tiet), hai ô «<app> N phút ·
 // ● Đang mở» / «<bé> còn N sao = N phút chơi», lời xin đang chờ trên máy, «Máy này ai dùng?» (công tắc gán / bỏ gán từng bé — POST may/:id/con/:con/gan|bo;
-// đầu mục ⇒ /may/<id>/con), «Cài đặt», Đổi tên; cuối trang một hàng «Khoá máy này» | «Gỡ máy» (#1284).
+// đầu mục ⇒ /may/<id>/con), «Cài đặt», Đổi tên; thanh nút cố định ở đáy màn «Khoá máy này» | «Gỡ máy» (#1284, #1305).
 // Chưa bảo vệ: cảnh đào (bong bóng việc thiếu, chip «Hôm nay N phút · vẫn trừ sao»), «Nếu để vậy», «Sửa <máy> trong N bước», Đổi tên / Gỡ, «Để sau».
 // iPhone / iPad: «Máy riêng của <bé> · iPad không đổi người dùng được nên chỉ một bé dùng» (không có «Máy này ai dùng?»).
 // #1063: trang chia nhóm «Khoá / Mở» (trạng thái khoá, mở khẩn cấp) · «Máy này ai dùng?» · «Cài đặt máy» (chế độ — chỉ hiện, chỉnh ở tab App & web;
-// phần mềm, tự đăng xuất, mã mở máy, Đổi tên máy) · Nhật ký · cuối trang một hàng «Khoá máy này» | «Gỡ máy» (#1284: bỏ «Vùng nguy hiểm», bỏ «Khoá mọi máy
-// của <bé>» — khoá theo bé ở Hôm nay). Người trông giúp: xem, khoá máy, mã mất mạng.
+// phần mềm, tự đăng xuất, mã mở máy, Đổi tên máy) · Nhật ký (#1305: 5 dòng mới nhất + «Xem hết nhật ký ›») · thanh nút cố định ở đáy màn «Khoá máy này» | «Gỡ máy»
+// (#1305 them-1016dwpz — luôn thấy, không phải lướt hết trang; #1284: bỏ «Vùng nguy hiểm», bỏ «Khoá mọi máy của <bé>» — khoá theo bé ở Hôm nay). Người trông giúp: xem, khoá máy, mã mất mạng.
 // #967: MỘT nút «Gỡ máy» ⇒ bảng «Gỡ <máy> bằng cách nào?» (gỡ từ xa — nhập lại mật khẩu · gỡ tại máy), mỗi cách một câu giải thích;
 // lệnh khoá / mở chưa tới máy đang mất mạng ⇒ «Đã gửi — máy sẽ nhận khi có mạng» tới khi máy báo về.
 // Dữ liệu: GET may/:id/tuan-thu (conDs, dangDung, khoaMay, tungCon) + GET may/:id/con (mọi bé, gán chưa, sao) + GET tuan-thu (máy khác) + gia-dinh.
@@ -93,8 +93,10 @@ export default function AnToanMay() {
   const [luuGan, setLuuGan] = useState<{ id: string; gan: boolean } | null>(null);
   const [hoiBo, setHoiBo] = useState<ConNganMay | null>(null);
   const [canMot, setCanMot] = useState(false);
+  // #1305: nhật ký máy chỉ hiện 5 dòng mới nhất; «Xem hết nhật ký ›» mở cả danh sách ngay tại chỗ
+  const [hetNk, setHetNk] = useState(false);
   const { bao, noi } = useHoanTac();
-  // 320px: hàng cuối «Khoá máy này» | «Gỡ máy» bỏ icon để hai nút vẫn vừa một hàng
+  // 320px: thanh đáy «Khoá máy này» | «Gỡ máy» bỏ icon để hai nút vẫn vừa một hàng
   const hep = useWindowDimensions().width < 360;
   const xnTt = useXacNhanGo();
   const dong = () => { setMo(null); setLyDo(""); setLoi(null); xnTt.datLai(); };
@@ -232,14 +234,15 @@ export default function AnToanMay() {
       </TheDs>
     </>
   );
-  // #1284: cuối trang đúng một hàng «Khoá máy này» (khoá theo máy — bảng them-tmezw761) | «Gỡ máy» (Ba Mẹ — bảng «Gỡ <máy> bằng cách nào?» + xác nhận);
+  // #1284: đúng một hàng «Khoá máy này» (khoá theo máy — bảng them-tmezw761) | «Gỡ máy» (Ba Mẹ — bảng «Gỡ <máy> bằng cách nào?» + xác nhận);
   // máy đang khoá ⇒ «Mở khoá» ở nhóm Khoá / Mở, không còn nút khoá. Vai «Chỉ trông con» chỉ xem được cách gỡ tại máy.
+  // #1305 (them-1016dwpz): hàng này là thanh nút cố định ở đáy màn (Man › day), luôn thấy — trước đây nằm cuối trang, phải lướt hết mới bấm được.
   const coKhoa = !khoaRieng && d.conDs.length > 0;
   const coGo = d.chu && !m.dangGo;
   const hangCuoi = coKhoa || coGo ? (
-    <View style={{ flexDirection: "row", gap: 10, marginTop: 8 }}>
-      {coKhoa ? <View style={{ flex: 1, minWidth: 0 }}><Nut chu="Khoá máy này" ic={hep ? undefined : "khoa"} ic3d nho sat rong motDong bam={() => setMo("khoa")} /></View> : null}
-      {coGo ? <View style={{ flex: 1, minWidth: 0 }}><Nut chu="Gỡ máy" loai="huy" ic={hep ? undefined : "thoat"} ic3d nho sat rong motDong bam={() => setMo("chon_go")} /></View> : null}
+    <View style={{ flexDirection: "row", gap: 10 }}>
+      {coKhoa ? <View style={{ flex: 1, minWidth: 0 }}><Nut chu="Khoá máy này" ic={hep ? undefined : "khoa"} ic3d nho={hep} sat rong motDong bam={() => setMo("khoa")} /></View> : null}
+      {coGo ? <View style={{ flex: 1, minWidth: 0 }}><Nut chu="Gỡ máy" loai="huy" ic={hep ? undefined : "thoat"} ic3d nho={hep} sat rong motDong bam={() => setMo("chon_go")} /></View> : null}
     </View>
   ) : null;
   const goTaiMay = d.chu ? null : (
@@ -252,7 +255,7 @@ export default function AnToanMay() {
     </>
   );
   return (
-    <Man lui={{ chu: "Quay lại" }} tieu={ten} noi={noi} tai={tai}
+    <Man lui={{ chu: "Quay lại" }} tieu={ten} noi={noi} tai={tai} day={hangCuoi}
       phai={tot && !d.xem ? (
         <Pressable onPress={doiTen} accessibilityRole="button" accessibilityLabel="Đổi tên máy" style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
           <View style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: M.the, alignItems: "center", justifyContent: "center", ...KHOI.nho }}><Icon3D ten="but" co={20} /></View>
@@ -492,12 +495,16 @@ export default function AnToanMay() {
         <>
           <NhomTieu chu="Nhật ký" />
           <Nhom>
-            {m.suKien.slice(0, 20).map((s, i) => <DongSuKien key={i} s={s} dau={i === 0} />)}
+            {(hetNk ? m.suKien : m.suKien.slice(0, 5)).map((s, i) => <DongSuKien key={i} s={s} dau={i === 0} />)}
           </Nhom>
+          {!hetNk && m.suKien.length > 5 ? (
+            <Pressable onPress={() => setHetNk(true)} accessibilityRole="button" hitSlop={8} style={{ alignSelf: "center", minHeight: 44, justifyContent: "center", paddingHorizontal: 12 }}>
+              <Chu kieu="rat" co={14} mau={M.lienKet}>Xem hết nhật ký ›</Chu>
+            </Pressable>
+          ) : null}
         </>
       ) : null}
 
-      {hangCuoi}
       {goTaiMay}
 
       {/* #1041: bỏ bé đang dùng máy ⇒ hỏi lại (máy chủ đăng xuất bé ngay — devices.con_dang_dung = null) */}

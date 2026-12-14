@@ -3105,6 +3105,11 @@ await kichBan("Đổi tên máy (them-tw6apkag): mở màn đổi tên từ màn
     xet(!c.includes("Vùng nguy hiểm") && !c.includes("Khoá riêng Laptop") && !c.includes("Khoá mọi máy của"), "#1284 bỏ «Vùng nguy hiểm», «Khoá riêng <máy>», «Khoá mọi máy của <bé>»");
     const [yKhoa, yGo] = await js(`(() => { const t = (x) => [...document.querySelectorAll("div,span")].filter((e) => e.innerText?.trim() === x).pop()?.getBoundingClientRect(); const a = t("Khoá máy này"), b = t("Gỡ máy"); return [a ? Math.round(a.top + a.height / 2) : -1, b ? Math.round(b.top + b.height / 2) : -2]; })()`);
     xet(Math.abs(yKhoa - yGo) <= 4, "#1284 «Khoá máy này» và «Gỡ máy» cùng một hàng");
+    // #1305 (them-1016dwpz): hàng «Khoá máy này» | «Gỡ máy» là thanh cố định ở đáy màn — thấy ngay, không nằm trong phần cuộn
+    const [dayKhoa, cuonChua] = await js(`(() => { const e = [...document.querySelectorAll("div,span")].filter((x) => x.innerText?.trim() === "Khoá máy này").pop(); if (!e) return [-1, true];
+      const r = e.getBoundingClientRect(); let p = e.parentElement, cuon = false; while (p) { const o = getComputedStyle(p).overflowY; if ((o === "auto" || o === "scroll") && p.scrollHeight > p.clientHeight + 1) { cuon = true; break; } p = p.parentElement; }
+      return [Math.round(r.bottom), cuon]; })()`);
+    xet(dayKhoa > 0 && dayKhoa <= (await js("innerHeight")) && !cuonChua, "#1305 «Khoá máy này» | «Gỡ máy» nằm ở thanh đáy cố định, thấy ngay khi mở màn");
     xet(c.includes("chỉnh ở tab App & web") && c.includes("App & web ›"), "#1063 chế độ chặn ở trang máy chỉ hiện + dẫn về tab App & web");
   }
   await bam("Đổi tên máy");
@@ -3340,6 +3345,19 @@ await kichBan("#967 Máy mất mạng: «Mở khoá Laptop» ⇒ «Đã gửi �
   xet(await choGoi((x) => x.d === "may/m1/khoa" && x.body?.khoa === false), "gửi lệnh mở khoá");
   xet(await doi("Đã gửi — Laptop sẽ nhận khi có mạng"), "máy mất mạng ⇒ báo «Đã gửi», không «Đã mở khoá»");
   xet(await doi("chưa báo về từ lúc đó"), "thẻ «Đã gửi — máy sẽ nhận khi có mạng» ở trang máy tới khi máy báo về");
+});
+
+await kichBan("#1305 Nhật ký máy: chỉ 5 dòng mới nhất + «Xem hết nhật ký ›», chạm thì hiện cả danh sách", async () => {
+  const tt = coBan["GET may/m1/tuan-thu"];
+  kb = { ...kb, "GET may/m1/tuan-thu": { ...tt, suKien: Array.from({ length: 8 }, (_, i) => ({ loai: "mo_khan_cap", chi_tiet: { phut: 30, lyDo: `Lượt NK${i + 1}` }, nguoi: "bm1", created_at: luc(i * 10) })) } };
+  await di("/may/m1");
+  xet(await doi("Lượt NK1"), "nhật ký hiện dòng mới nhất");
+  const c = (await chu()) ?? "";
+  xet(c.includes("Lượt NK5") && !c.includes("Lượt NK6") && !c.includes("Lượt NK8"), "#1305 chỉ 5 dòng mới nhất");
+  xet(c.includes("Xem hết nhật ký ›"), "#1305 có «Xem hết nhật ký ›»");
+  await bam("Xem hết nhật ký ›");
+  xet(await doi("Lượt NK8"), "#1305 chạm «Xem hết nhật ký ›» ⇒ hiện cả 8 dòng");
+  xet(!((await chu()) ?? "").includes("Xem hết nhật ký ›"), "#1305 đã hiện hết thì không còn «Xem hết nhật ký ›»");
 });
 
 await kichBan("#967 Tab App & web: «+ Thêm app» ngay trên tab (không qua «Sửa ›»); nút đáy chưa chọn nói rõ phải chạm chọn app", async () => {
