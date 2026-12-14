@@ -650,7 +650,12 @@ const HAN_MS = Number(process.env.PHA_HAN_GIAY ?? 90) * 1000;
 const alsDoi = new AsyncLocalStorage();
 let doiHT = 0;
 const dsTreo = [];
+// Ghi màn + chụp ảnh lúc SAI (xet) chạy NỀN vì kịch bản không await xet ⇒ trước đây chụp ảnh chen giữa lệnh kế tiếp của kịch bản
+// (Page.navigate, bấm chuột): ảnh là màn MUỘN hơn, và CI 11/12 shard 5 từ lần SAI đầu (ngay trước di()) mọi cú bấm sau đều trượt.
+// Đang ghi/chụp ⇒ mọi lời gọi CDP khác chờ xong (tối đa 8s), ảnh đúng màn lúc SAI.
+let chupDo = null;
 const goi = (method, params = {}) => {
+  if (chupDo) return chupDo.then(() => goi(method, params));
   const s = alsDoi.getStore();
   if (s && s.doi !== doiHT) return Promise.reject(new Error("việc dở đã bị watchdog bỏ"));
   if (method.startsWith("Emulation.set")) luuMetric[method] = params;
@@ -692,6 +697,9 @@ const js = async (expr) => (await goi("Runtime.evaluate", { expression: expr, re
 // Chữ trên màn, gộp mọi khoảng trắng (xuống dòng, nbsp) thành một dấu cách: tiêu đề thiết kế 14/11 hay ngắt <br> giữa câu
 // («Đã cho Bill<br>thêm 15 phút chơi») ⇒ so chữ theo câu, không phụ thuộc chỗ xuống dòng.
 const chu = () => js(`document.body.innerText.replace(/\\s+/g, " ")`);
+// Chữ trên màn TRỪ hàng chọn bé (role=tablist): #1263 hàng chọn bé có lại viên sao dưới tên ⇒ kiểm «số sao không lặp ở chỗ khác» bằng chữ ngoài hàng.
+// Gộp khoảng trắng HAI phía trước khi cắt: innerText của phần tử con có thể lệch số dòng trắng so với body ⇒ cắt chuỗi thô dễ trượt, SAI giả.
+const chuNgoaiHang = () => js(`(() => { const g = (v) => v.replace(/\\s+/g, " "); let t = g(document.body.innerText); for (const e of document.querySelectorAll('[role="tablist"]')) { const x = g(e.innerText).trim(); if (x) t = t.split(x).join(" "); } return t; })()`);
 const di = async (duong, token = "tok-thu") => {
   await goi("Page.navigate", { url: `${GOC}/chao` });
   await sleep(300);
@@ -904,7 +912,7 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-may (khoá riêng · bảng 03)", "/may/m1", "Máy khác · không đổi gì", { truoc: async () => { await di("/may/m1"); await doi("Khoá máy này"); await bam("Khoá máy này"); } }),
     M("bm-may (đang khoá riêng)", "/may/m1", "Mở khoá Laptop", { kb: CON_KHOA_M1 }),
     // #267 một máy nhiều Con (thiết kế chốt 15/11: bm2-may-ds, bm2-may-m1, them-okpa735o, them-1016dwpz, them-tmezw761, them-sll7clha, bm1-may-chon-loai)
-    M("bm-may (máy chung)", "/may", "Đang dùng: Bill", { kb: MAY_CHUNG }),
+    M("bm-may (máy chung)", "/may", "Đang dùng: ", { kb: MAY_CHUNG }),   // lượt chữ dài đổi tên bé ⇒ chờ theo đầu chữ, không theo «Bill»
     M("bm-may-m1 (máy chung)", "/may/m4", "Máy này ai dùng?", { kb: MAY_CHUNG }),
     M("bm-may (khoá theo máy · tmezw761)", "/may/m4", "Máy khác · không đổi gì", { kb: MAY_CHUNG, truoc: async () => { await di("/may/m4"); await doi("Khoá máy này"); await bam("Khoá máy này"); } }),
     // #1284: màn máy không còn «Khoá mọi máy của <bé>» (khoá theo bé ở Hôm nay — ca «bm-trang (bảng khoá máy)»)
@@ -1208,8 +1216,14 @@ if (process.argv.includes("--giao-dien")) {
 let sai = 0;
 const kq = [];
 const xet = async (dk, ten) => { { const st = alsDoi.getStore(); if (st && st.doi !== doiHT) return; }   // việc dở đã bị watchdog bỏ: không ghi kết quả nữa
-  kq.push([dk, ten]); console.log(`${dk ? "đạt" : "SAI"} ${ten}`); if (!dk) { sai++; console.log("    màn: " + ((await chu()) ?? "").replace(/\s+/g, " ").slice(0, 400));
-  if (process.env.PHA_CHUP) { const a = await goi("Page.captureScreenshot", { format: "png" }); if (a?.data) (await import("node:fs")).writeFileSync(`${process.env.PHA_CHUP}/sai-${kq.length}.png`, Buffer.from(a.data, "base64")); } } };
+  kq.push([dk, ten]); console.log(`${dk ? "đạt" : "SAI"} ${ten}`); if (!dk) { sai++; const n = kq.length;
+  const viec = (async () => {   // goiTho: không chờ chupDo của chính mình
+    const man = (await goiTho("Runtime.evaluate", { expression: `document.body.innerText`, returnByValue: true }))?.result?.value ?? "";
+    console.log("    màn: " + man.replace(/\s+/g, " ").slice(0, 400));
+    if (process.env.PHA_CHUP) { const a = await goiTho("Page.captureScreenshot", { format: "png" }); if (a?.data) (await import("node:fs")).writeFileSync(`${process.env.PHA_CHUP}/sai-${n}.png`, Buffer.from(a.data, "base64")); }
+  })().catch(() => {});
+  const p = Promise.race([viec, sleep(8000)]).then(() => { if (chupDo === p) chupDo = null; });
+  chupDo = p; await p; } };
 // PHA_KB=<biểu thức chính quy>: chỉ chạy các kịch bản luồng khớp tên (soát nhanh khi sửa)
 const LOC_KB = process.env.PHA_KB ? new RegExp(process.env.PHA_KB) : null;   // biểu thức sai ⇒ dừng ngay từ đầu, rõ lý do
 // PHA_SHARD=i/n: kịch bản thứ k (sau lọc PHA_KB) chạy ở phần k % n + 1
@@ -2009,9 +2023,11 @@ await kichBan("Hồ sơ Con: mục «Liên kết AiiRob» hiện mã <family_id>
 
 await kichBan("Hôm nay: thẻ số sao (145 sao, không nợ) + một nút «Khoá máy» (#421 — không còn «Cho vay sao»); đang chơi; app mới chờ xếp; không chữ cũ", async () => {
   await di("/hom-nay");
-  // #1134 (Nghi 10/12, bm2-trang-chu): bỏ dải avatar (viên «⭐ 145 sao» dưới tên) — số sao xem ở Ví sao; thẻ đầu còn giờ tự khoá theo số sao
+  // #1134 (Nghi 10/12, bm2-trang-chu): thẻ đầu còn giờ tự khoá theo số sao, không in lại số sao. #1263 (11/12): hàng chọn bé hình tròn có lại
+  // viên sao dưới tên ⇒ «145 sao» chỉ được nằm trong hàng chọn bé (role=tablist)
   xet(await doi("Tự khoá lúc"), "thẻ đầu: «Tự khoá lúc …» (chưa nợ, đang chơi)");
-  xet(!(await chu()).includes("145 sao"), "#1134: không còn dải avatar có viên sao");
+  xet(!(await chuNgoaiHang()).includes("145 sao") && (await js(`[...document.querySelectorAll('[role="tablist"]')].some((e) => e.innerText.includes("145 sao"))`)),
+    "#1134/#1263: viên sao chỉ ở hàng chọn bé, thẻ đầu không in lại số sao");
   xet(/\d+\/\d+ việc\s*Đã làm/.test(await chu()) && (await chu()).includes("Đã chơi"), "#509: hai ô số «Đã chơi» + «x/y việc · Đã làm» (Bàn bm2-trang-chu v44)");
   xet((await chu()).includes("đã dùng gì hôm nay"), "mục «<Con> đã dùng gì hôm nay» (bàn bm2-trang-chu@v35 — thay chip «Roblox · Laptop»)");
   { const cu = await chuCu(); xet(!cu.length, `không còn chữ cũ (${cu.join(", ")})`); }
@@ -3422,7 +3438,7 @@ await kichBan("Sổ sao · Trang chủ ví âm: viên «0 sao» + dòng nợ, vi
   xet(await doi("0 sao"), "kẹp 0 sao");
   xet(!((await chu()) ?? "").includes("−20 sao"), "không còn số âm −20 sao");
   xet(await doi("Đang nợ Ba Mẹ 20 sao · sao nhiệm vụ trả nợ trước"), "dòng nợ dưới số");
-  xet(!(await chu()).includes("35 sao"), "#1134: bỏ dải avatar ⇒ không còn viên sao của Bill ở Hôm nay");
+  xet(!(await chuNgoaiHang()).includes("35 sao"), "#1134/#1263: viên sao của Bill chỉ ở hàng chọn bé, ngoài hàng không in «35 sao»");
   xet(!(await chu()).includes("Cho vay sao"), "#421: không còn nút «Cho vay sao» ở thẻ hero (cho vay qua lời xin của con)");
   const bo = await chuBoSao();
   xet(!bo.length, `không còn chữ đã bỏ ${bo.join(" ")}`);
