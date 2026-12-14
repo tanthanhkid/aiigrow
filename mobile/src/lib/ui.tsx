@@ -12,7 +12,7 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import Animated, { FadeIn, FadeOut, FadeOutDown, useReducedMotion } from "react-native-reanimated";
 import Svg, { parse, Path, SvgAst } from "react-native-svg";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import ICON from "./icon.json";
 import ICON_NET from "./icon-net.json";
 import { BO, F, M, MAU_HO_SO } from "./mau";
@@ -432,10 +432,13 @@ export function Ma6({ gia, doi, nhan = "Mã xác thực 6 số", ban, quen, moi 
 
 // ---------------------------------------------------------------- khung màn
 
+/** #1278: màu mép trên dải trời buổi sáng (ui-chung › DauTroi) — vùng thanh trạng thái của màn có dải trời. */
+export const TROI_TREN = "#FBE9C8";
 const NEN = { bm: [M.dauBaMe, M.nen], nhi: [M.dauNhi, M.nen], teen: [M.dauTeen, "#fbfbfd"] } as const;
 
 /** Khung một màn (kit.man): nền gradient đầu màn, đầu (lùi / tiêu đề / bên phải) hoặc tiêu đề lớn, thân cuộn, nút dính đáy, nút chat nổi. */
-export function Man({ children, nen = "bm", lui, tieu, tieuLon, phai, phaiTieu, dau, day, tai, vongTai, chat, noi, khongCuon, cuonCuoi, dayStyle, cuonToi }: {
+export function Man({ children, nen = "bm", lui, tieu, tieuLon, phai, phaiTieu, dau, day, tai, vongTai, chat, noi, khongCuon, cuonCuoi, dayStyle, cuonToi, troi }: {
+  /** #1278: màn mở đầu bằng dải trời (ui-chung › DauTroi) ⇒ vùng thanh trạng thái tô cùng màu mép trên dải trời — dải trời phủ sát mép trên */ troi?: boolean;
   /** đè đệm / khoảng cách của khối nút dính đáy (bàn lần đầu: nút cách đáy 18 / 22) */ dayStyle?: ViewStyle;
   children: ReactNode; nen?: keyof typeof NEN; lui?: { chu: string; ve?: string; bam?: () => void }; tieu?: string; tieuLon?: string; phai?: ReactNode;
   /** nút nhỏ (≤ 2, vd chuông) đứng cùng hàng tiêu đề lớn, bên phải (không có tiêu đề lớn ⇒ góc phải thanh đầu) */ phaiTieu?: ReactNode;
@@ -443,6 +446,7 @@ export function Man({ children, nen = "bm", lui, tieu, tieuLon, phai, phaiTieu, 
   /** cuộn tới toạ độ y (trong nội dung cuộn — onLayout của một con trực tiếp) mỗi lần truyền đối tượng mới; null / undefined ⇒ không cuộn (#1048) */ cuonToi?: { y: number } | null;
 }) {
   const cuon = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const ins = useSafeAreaInsets();
   // Vòng quay «kéo để tải lại» CHỈ hiện khi Ba Mẹ kéo (tới khi lần tải đó xong): trước đây `refreshing` bám trạng thái tải của màn nên
   // lần tải lại tự động mỗi khi mở lại màn (đổi tab) cũng bật vòng quay ⇒ iOS đẩy nội dung xuống rồi kéo lên — màn giật / chớp mỗi lần chuyển tab,
   // và cả màn vẽ lại hai lần chỉ để bật / tắt vòng quay.
@@ -497,6 +501,7 @@ export function Man({ children, nen = "bm", lui, tieu, tieuLon, phai, phaiTieu, 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: M.nen }} edges={["top", "left", "right"]}>
       <LinearGradient colors={NEN[nen] as unknown as [string, string]} locations={[0, 1]} style={{ position: "absolute", left: 0, right: 0, top: 0, height: 300 }} />
+      {troi && ins.top ? <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, height: ins.top, backgroundColor: TROI_TREN }} /> : null}
       {/* Android: app.json để softwareKeyboardLayoutMode mặc định (resize) — hệ điều hành đã co cửa sổ, KAV thêm sẽ co hai lần.
           Chú thích KHÔNG đặt sau thẻ mở trên cùng dòng: khoảng trắng trước {…} thành chuỗi chữ trần trong View ⇒ lỗi «Text strings must be rendered within <Text>». */}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>

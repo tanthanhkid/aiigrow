@@ -19,6 +19,7 @@ import { laIphone, mauCon, tenGoi } from "@/lib/hang-ngay";
 import { saoTu, VienSao } from "@/lib/so-sao";
 import { BONG, KHOI } from "@/lib/clay";
 import { TheRutLai } from "@/lib/rut-lai";
+import { DauTroi } from "@/lib/ui-chung";
 import { laIpad } from "@/lib/may-nhieu-con";
 import {
   Avt, BangTruot, BaoLoi, ChoTai, Nut, Chu, Dong, Icon, IconNet, M, Man, NhanMen, Nhom, useHoanTac, useLam, useTai,
@@ -27,6 +28,8 @@ import {
 /** Màu avatar người lớn theo thiết kế (.ng: hồng, nâu, xám xanh…). */
 const MAU_NGUOI = ["#0A1629", "#0A1629", "#0A1629", "#0A1629", "#0A1629"];
 const TEN_NEN = { windows: "Laptop", mac: "MacBook", ios: "iPhone / iPad", android: "Điện thoại" } as const;
+/** #1278: dòng phụ dưới tiêu đề trong dải trời (Bàn Tab Cả nhà .phu). */
+const PHU = "Các con, người lớn và thiết bị";
 /** «20/10». */
 const ngayThang = (iso: string) => { const t = new Date(iso); return Number.isNaN(t.getTime()) ? "" : `${t.getDate()}/${t.getMonth() + 1}`; };
 
@@ -39,7 +42,7 @@ export default function CaiDat() {
   const { d, loi, matMang, tai: tai0 } = useTai(napCaNha, KHOA_CA_NHA);
   const [lanTai, setLanTai] = useState(0);                           // kéo làm mới ⇒ thẻ «Về lại nhà cũ» tải lại theo (#928)
   const tai = async () => { setLanTai((x) => x + 1); await tai0(); };
-  if (!d) return <Man tieuLon="Cả nhà"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
+  if (!d) return <Man troi><DauTroi tieu="Cả nhà" phu={PHU} /><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const laBaMe = (d.toi.baMe.quyen ?? (d.toi.baMe.vai === "xem" ? "trong_giup" : "ba_me")) === "ba_me";
   const moDaMoi = (m: LoiMoiCho) => router.push({ pathname: "/moi-nguoi-nha", params: { moi: m.id } });
   // «Gửi lại»: link mới (link cũ hết dùng) + hàng chia sẻ, rồi sang «Đã mời <tên>!»
@@ -65,7 +68,9 @@ export default function CaiDat() {
   const tenMay = [...new Set(may.map((m) => (m.ten && m.ten.length <= 14 ? m.ten : laIpad(m.nen, m.ten) ? "iPad" : laIphone(m.nen, m.ten) ? "iPhone" : TEN_NEN[m.nen])))].join(", ");
   const tatTb = (d.tatTb ?? []).filter((x) => x !== "canh_bao").length;
   return (
-    <Man tieuLon="Cả nhà" noi={noi} tai={tai} vongTai>
+    <Man troi noi={noi} tai={tai} vongTai>
+      {/* #1278 (Bàn Tab Cả nhà .troi): dải trời — «Cả nhà» 30 + chip «4 con · 2 máy» + dòng phụ; không có viên bé */}
+      <DauTroi tieu="Cả nhà" chip={[d.g.con.length ? `${d.g.con.length} con` : "", may.length ? `${may.length} máy` : ""].filter(Boolean).join(" · ") || null} phu={PHU} />
       <TheRutLai lan={lanTai} />
       <MucTieu chu="Các con" />
       {/* thiết kế .cac-con: lưới 5 cột, avatar tròn 54 + tên 13/800 dưới (không thẻ, không số sao); «＋ Thêm con» avatar sáng nổi */}

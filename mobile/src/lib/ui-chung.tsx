@@ -1,5 +1,7 @@
 // Thành phần DÙNG CHUNG theo «Quy tắc chung» của issue #492 (Bàn 20/11) — chỉ viết ở đây, các màn khác import:
 //  · HangChonBe  — hàng chọn bé: ảnh tròn chữ cái + chip sao dưới tên (bé nợ ⇒ «−20 sao» chữ đỏ #A2412C trên chip lõm kem); tuỳ chọn «Tất cả».
+//  · DauTroi     — #1278 dải «trời buổi sáng» đầu 5 tab chính (gradient kem vàng, mây, mặt trời mờ; bo 2 góc dưới; tiêu đề 30 + chip số liệu).
+//  · VienBeDangXem — #1278 viên «bé đang xem» trong dải trời (Việc & quà · App & web · Báo cáo).
 //  · DongBeDangXem — #1273 dòng «bé đang xem» dưới tiêu đề Việc & quà · App & web · Báo cáo · Giao việc (chỉ hiện, không chọn bé — đổi bé ở Hôm nay).
 //  · ChipChonBe  — #1134 hàng chip chọn bé chuẩn dưới tiêu đề tab (cao 40, chấm màu hồ sơ, đang chọn navy chữ kem; tuỳ chọn «Cả nhà» đầu hàng).
 //  · ThanhPhan   — #1134 thanh hai phần lõm «Việc | Quà» (phần đang mở navy chữ vàng).
@@ -8,13 +10,14 @@
 //  · HoiLai      — hộp hỏi lại (xoá / gỡ / rời): nút phụ luôn «Giữ lại», nút đỏ nêu rõ đối tượng.
 //  · ChipMuc     — hàng chip chọn mức (sao, giờ khoá) luôn có «Tự chọn…» (nhập số).
 import { useState, type ReactNode } from "react";
-import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import Svg, { Circle } from "react-native-svg";
 import { BONG, KHOI } from "./clay";
 import { chuVien, saoTu, VienSao } from "./so-sao";
 import { DaiCon } from "./ui-viec";
 import { mauCon } from "./hang-ngay";
 import { docSoNguyen, loiSoTrongKhoang, soCoDauGo } from "./so-nguyen";
-import { Avt, BangTruot, BaoLoi, Chu, Icon, Icon3D, IconNet, M, Nut, ONhap, Rob, type LinhVat, type TenIcon } from "./ui";
+import { Avt, BangTruot, BaoLoi, Chu, F, Icon, Icon3D, IconNet, M, Nut, ONhap, Rob, TROI_TREN, type LinhVat, type TenIcon } from "./ui";
 
 /** Chip sao dưới tên bé: «⭐ 35 sao» vàng; nợ ⇒ «−20 sao» chữ đỏ #A2412C trên chip lõm kem (vẽ ở so-sao › VienSao). `n` = số sao (âm = nợ) hoặc `s` = trạng thái đầy đủ. */
 export function ChipNo(p: Parameters<typeof VienSao>[0]) { return <VienSao {...p} />; }
@@ -25,7 +28,8 @@ type Be = { id: string; ten: string; avatar?: string | null; sao?: number; soDu?
  * Hàng chọn bé (Bàn: ảnh tròn chữ cái A/M/N/K + chip sao dưới tên). Thay mọi kiểu pill «Tất cả / Bảo Anh / …».
  * `chon` = id bé đang chọn (null/"" khi chọn «Tất cả»); `tatCa` = hiện ô «Tất cả» đầu hàng (bấm ⇒ doi(null)).
  */
-export function HangChonBe<T extends Be>({ ds, chon, doi, tatCa, them, so, ic, nhanSo, tenNgan, bamSao }: {
+export function HangChonBe<T extends Be>({ ds, chon, doi, tatCa, them, so, ic, nhanSo, tenNgan, bamSao, tienDo }: {
+  /** #1278: vòng tiến độ việc hôm nay quanh avatar (0..1 theo id bé) — Hôm nay trong dải trời */ tienDo?: Record<string, number>;
   ds: T[]; chon: string | null | undefined; doi: (c: T | null) => void; tatCa?: boolean; them?: () => void;
   so?: Record<string, number>; ic?: Record<string, TenIcon | null>; nhanSo?: string; /** gọn dấu cách thừa trong tên (#1229: không còn bỏ chữ đầu) */ tenNgan?: boolean;
   /** #947: chạm viên sao dưới tên ⇒ mở Ví sao của bé đó */ bamSao?: (c: T) => void;
@@ -45,7 +49,7 @@ export function HangChonBe<T extends Be>({ ds, chon, doi, tatCa, them, so, ic, n
       ) : null}
       <View style={{ flex: 1, minWidth: 0 }}>
         <DaiCon ds={dsHien} chon={chon} doi={(x) => doi(ds.find((d) => d.id === x.id) ?? null)} duoi={mucDo} so={so} ic={ic} nhanSo={nhanSo} them={them}
-          bamDuoi={bamSao ? (x) => { const c = ds.find((d) => d.id === x.id); if (c) bamSao(c); } : undefined} />
+          bamDuoi={bamSao ? (x) => { const c = ds.find((d) => d.id === x.id); if (c) bamSao(c); } : undefined} tienDo={tienDo} />
       </View>
     </View>
   );
@@ -69,6 +73,108 @@ export function DongBeDangXem({ be }: { be: Be }) {
       <Chu kieu="dam" co={13.5} mau={M.chu2} dong={1} style={{ flexShrink: 0 }}>· {sao}</Chu>
       <Chu kieu="dam" co={12} mau={M.chu3} dong={hep ? 2 : 1}
         style={{ marginLeft: "auto", paddingLeft: 6, flexShrink: 0, ...(hep ? { maxWidth: 70, textAlign: "right" } : null) }}>Đổi bé ở Hôm nay</Chu>
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------- #1278 dải trời buổi sáng
+// Bàn (Nghi 12/12): Trang chủ bm2-trang-chu .dau-trang/.troi · Ứng dụng trên máy bm2-ung-dung-may · Tab Nhiệm vụ them-e91jg28j · Tab Báo cáo them-gftgyspn ·
+// Tab Cả nhà them-99ji705p. Dải phủ sát mép trên (Man troi tô vùng thanh trạng thái cùng màu mép trên), chỉ bo 2 góc dưới 28, nội dung căn giữa dọc:
+// gradient #FBE9C8 → #F6D9A6, mặt trời mờ góc phải trên, hai đám mây trắng mờ; hàng đầu = tiêu đề 30/800 (giãn −0,6) + chip số liệu bên phải
+// (nền kem sáng, chữ 12/700); dưới là hàng chọn bé (Hôm nay) hoặc viên «bé đang xem» (Việc & quà · App & web · Báo cáo) hoặc dòng phụ (Cả nhà).
+const TROI_DUOI = "#F6D9A6";
+/** viên «bé đang xem» dưới ngưỡng này (320px): «Đổi bé ở Hôm nay ›» xuống hai dòng sát phải để tên bé còn chỗ, số sao không co (#1289) */
+const TROI_HEP = 360;
+
+/** Một đám mây: thân viên thuốc + hai cục tròn nhô lên (Bàn .may::before/::after). */
+function May({ phai, tren, rong, mo }: { phai: number; tren: number; rong: number; mo: number }) {
+  const cao = Math.round(rong * 0.28);
+  return (
+    <View pointerEvents="none" style={{ position: "absolute", right: phai, top: tren, width: rong, height: cao, opacity: mo }}>
+      <View style={{ position: "absolute", left: rong * 0.16, bottom: cao * 0.4, width: rong * 0.38, height: rong * 0.38, borderRadius: rong, backgroundColor: "#FFFFFF" }} />
+      <View style={{ position: "absolute", left: rong * 0.44, bottom: cao * 0.4, width: rong * 0.3, height: rong * 0.3, borderRadius: rong, backgroundColor: "#FFFFFF" }} />
+      <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: cao, borderRadius: cao, backgroundColor: "#FFFFFF" }} />
+    </View>
+  );
+}
+
+/**
+ * #1278: đầu trang 5 tab chính — dải «trời buổi sáng». Đặt làm con ĐẦU TIÊN trong `Man troi` (thân màn đệm 16 hai bên, 4 trên ⇒ dải tự kéo ra sát mép).
+ * `chip` = chip số liệu bên phải tiêu đề (vd «Thứ Ba 3/11 · 10/18 việc»); phần chữ đậm truyền qua `chipDam` (đứng sau `chip`; `damTruoc` ⇒ đứng trước, vd «3/5 việc · 2 chờ duyệt»).
+ * `phai` = nút nhỏ cuối hàng tiêu đề (chuông ở Hôm nay); `phu` = dòng phụ dưới tiêu đề (Cả nhà); `children` = hàng dưới (chọn bé / viên bé đang xem).
+ */
+export function DauTroi({ tieu, chip, chipDam, damTruoc, phai, phu, children }: {
+  tieu: string; chip?: string | null; chipDam?: string | null; damTruoc?: boolean; phai?: ReactNode; phu?: string; children?: ReactNode;
+}) {
+  const dam = chipDam ? <Chu kieu="den" co={12} mau={M.chinhInk}>{chipDam}</Chu> : null;
+  const noi = chip && chipDam ? " · " : "";
+  const coChip = !!(chip || chipDam);
+  const vienChip = coChip ? (
+    <View testID="chip-troi" style={{ flexShrink: 1, minWidth: 0, maxWidth: "100%", marginLeft: phai ? 0 : "auto", height: 26, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 11, borderRadius: 13,
+      backgroundColor: "#FDF4E3", boxShadow: "inset 0px 1px 0px rgba(255,255,255,0.8), 0px 2px 5px rgba(150,104,40,0.16)" }}>
+      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: M.chinhInk }} />
+      <Chu kieu="rat" co={12} mau={M.chinhInk} dong={1} style={{ flexShrink: 1 }}>
+        {damTruoc ? dam : chip}{noi}{damTruoc ? chip : dam}
+      </Chu>
+    </View>
+  ) : null;
+  return (
+    // vỏ ngoài giữ bóng (iOS: overflow hidden cắt bóng) — lớp trong cắt mặt trời / mây theo góc bo
+    <View style={{ marginHorizontal: -16, marginTop: -4, marginBottom: 4, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, backgroundColor: "#F8DFB2",
+      boxShadow: "0px 10px 22px -10px rgba(150,104,40,0.45), 0px 2px 6px rgba(120,98,70,0.12)" }}>
+      <View style={{ minHeight: 124, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 20, justifyContent: "center", gap: 10, overflow: "hidden",
+        borderBottomLeftRadius: 28, borderBottomRightRadius: 28, backgroundColor: "#F8DFB2", backgroundImage: `linear-gradient(180deg, ${TROI_TREN} 0%, #F9E2B8 55%, ${TROI_DUOI} 100%)` } as never}>
+        <View pointerEvents="none" style={{ position: "absolute", right: -34, top: -40, width: 120, height: 120, borderRadius: 60, opacity: 0.6,
+          backgroundImage: "radial-gradient(circle at 50% 50%, rgba(255,214,120,0.95) 0%, rgba(248,190,92,0.75) 22%, rgba(246,200,120,0.35) 45%, rgba(246,217,166,0) 70%)" } as never} />
+        <May phai={86} tren={14} rong={44} mo={0.5} />
+        <May phai={26} tren={30} rong={32} mo={0.4} />
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 }}>
+          {/* tiêu đề + chip xuống dòng theo bề ngang thật (flexWrap): không đủ chỗ cạnh tiêu đề (+ chuông ở Hôm nay) ⇒ chip xuống hàng dưới, không cắt «…» */}
+          <View style={{ flex: 1, minWidth: 0, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 4 }}>
+            <Text accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 0, maxWidth: "100%", fontFamily: F.den, fontSize: 30, lineHeight: 36, letterSpacing: -0.6, color: M.chinhInk }}>{tieu}</Text>
+            {vienChip}
+          </View>
+          {phai}
+        </View>
+        {phu ? <Chu kieu="dam" co={13} mau={M.chu2} dong={1} style={{ marginTop: -6 }}>{phu}</Chu> : null}
+        {children}
+      </View>
+    </View>
+  );
+}
+
+/** Vòng tiến độ quanh viên tròn (Bàn .vong: rãnh nâu nhạt + cung vàng). `tiLe` 0..1; không có ⇒ chỉ rãnh. */
+function VongNho({ co, tiLe, children }: { co: number; tiLe?: number; children: ReactNode }) {
+  const r = co / 2 - 1.5, chuVi = 2 * Math.PI * r, t = Math.max(0, Math.min(1, tiLe ?? 0));
+  return (
+    <View style={{ width: co, height: co, alignItems: "center", justifyContent: "center" }}>
+      <Svg width={co} height={co} style={{ position: "absolute", left: 0, top: 0, transform: [{ rotate: "-90deg" }] }}>
+        <Circle cx={co / 2} cy={co / 2} r={r} fill="none" stroke="rgba(120,98,70,0.18)" strokeWidth={3} />
+        {t > 0 ? <Circle cx={co / 2} cy={co / 2} r={r} fill="none" stroke="#D9A441" strokeWidth={3} strokeLinecap="round" strokeDasharray={`${chuVi * t} ${chuVi}`} /> : null}
+      </Svg>
+      {children}
+    </View>
+  );
+}
+
+/**
+ * #1278 (Bàn Ứng dụng trên máy .bexem, Tab Báo cáo .be, Tab Nhiệm vụ .be): viên «bé đang xem» trong dải trời — viên kem cao 34: vòng tiến độ + avatar navy chữ vàng,
+ * tên, «· N sao» (nợ ⇒ đỏ #A2412C), «Đổi bé ở Hôm nay ›» bên phải. Chỉ hiện, không chọn bé (đổi bé ở Hôm nay — #1273). Nhà một bé: màn không vẽ viên này.
+ * `tienDo` = việc hôm nay đã xong / tổng (0..1), không có ⇒ vòng chỉ có rãnh.
+ */
+export function VienBeDangXem({ be, tienDo }: { be: Be; tienDo?: number }) {
+  const s = saoTu(be), sao = chuVien(s);
+  // #1289 (CI 11/12, CAT-NGAN ở 320px): số sao và «Đổi bé ở Hôm nay ›» không co; máy hẹp ⇒ «Đổi bé…» hai dòng sát phải, chỉ tên bé co lại
+  const hep = useWindowDimensions().width < TROI_HEP;
+  return (
+    <View accessible accessibilityLabel={`Đang xem ${be.ten}, ${sao}. Đổi bé ở Hôm nay`} testID="dong-be-dang-xem"
+      style={{ alignSelf: "stretch", height: 34, flexDirection: "row", alignItems: "center", gap: 7, paddingLeft: 3, paddingRight: 12, borderRadius: 17,
+        backgroundColor: "#FFFBF5", boxShadow: "0px 3px 8px -2px rgba(120,98,70,0.35), inset 0px 1px 0px #FFFFFF" }}>
+      <VongNho co={30} tiLe={tienDo}><Avt ten={be.ten} con={be} co={24} /></VongNho>
+      <Chu kieu="rat" co={13.5} mau={M.chinhInk} dong={1} style={{ flexShrink: 1 }}>{be.ten}</Chu>
+      <Chu kieu="rat" co={12.5} mau={s.no > 0 ? "#A2412C" : M.chu2} dong={1} style={{ flexShrink: 0 }}>· {sao}</Chu>
+      <Chu kieu="dam" co={11} mau={M.chu3} dong={hep ? 2 : 1}
+        style={{ marginLeft: "auto", paddingLeft: 6, flexShrink: 0, ...(hep ? { maxWidth: 64, lineHeight: 13, textAlign: "right" as const } : null) }}>Đổi bé ở Hôm nay ›</Chu>
     </View>
   );
 }

@@ -6,6 +6,7 @@ import { Pressable, ScrollView, View } from "react-native";
 import { BONG, KHOI } from "./clay";
 import { Avt, Chu, Icon, Icon3D, IconNet, M, type TenIcon } from "./ui";
 import { mauCon } from "./hang-ngay";
+import Svg, { Circle } from "react-native-svg";
 
 /** «Bảo Anh · Bảo Minh · Bảo Ngọc · Khang» → «B / M / N / K»: chữ cái tên gọi (chữ cuối). */
 const chuCai = (ten: string) => (ten.trim().split(/\s+/).pop() ?? "?").charAt(0).toUpperCase();
@@ -14,7 +15,8 @@ const chuCai = (ten: string) => (ten.trim().split(/\s+/).pop() ?? "?").charAt(0)
  * Dải các con (thiết kế .cac-con): avatar tròn 56, tên dưới, con đang chọn có vòng ngọc, số việc chờ (cam) góc trên.
  * Nhà 1 con thì gọi chỗ khác không vẽ dải này (N9: chỉ hiện chọn con khi > 1 con).
  */
-export function DaiCon<T extends { id: string; ten: string; avatar?: string | null }>({ ds, chon, doi, so, phu, ic, them, nhanSo = "việc chờ duyệt", duoi, bamDuoi, nhanDuoi }: {
+export function DaiCon<T extends { id: string; ten: string; avatar?: string | null }>({ ds, chon, doi, so, phu, ic, them, nhanSo = "việc chờ duyệt", duoi, bamDuoi, nhanDuoi, tienDo }: {
+  /** #1278 (Bàn Trang chủ, dải trời): vòng tiến độ việc hôm nay quanh avatar, theo id con — 0..1; không có id ⇒ không vẽ vòng */ tienDo?: Record<string, number>;
   ds: T[]; chon?: string | null; doi?: (c: T) => void; /** số việc chờ theo id con */ so?: Record<string, number>;
   /** dòng nhỏ dưới tên theo id con (Trang chủ: «còn 18′») */ phu?: Record<string, string>; /** ô «＋ Thêm con» cuối dải */ them?: () => void;
   /** icon trạng thái nhỏ góc dưới phải avatar (Trang chủ 14/11 .av i: chơi / học / khoá / chưa dùng) */ ic?: Record<string, TenIcon | null>;
@@ -40,6 +42,7 @@ export function DaiCon<T extends { id: string; ten: string; avatar?: string | nu
           <Pressable key={x.id} onPress={doi ? () => doi(x) : undefined} disabled={!doi} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on}
             accessibilityLabel={[x.ten, n ? `${n} ${nhanSo}` : "", phu?.[x.id] ?? ""].filter(Boolean).join(", ")} style={{ minWidth: 72, maxWidth: 96, alignItems: "center", gap: 5 }}>
             <View style={[{ borderRadius: 34, padding: 3 }, { borderWidth: 3, borderColor: "transparent" }]}>
+              {tienDo && tienDo[x.id] !== undefined ? <VongViec tiLe={tienDo[x.id]} /> : null}
               <Avt ten={x.ten} mau={mauCon(x.avatar, k)} co={50} con={x} chon={on} />
               {n ? (
                 <View style={{ position: "absolute", right: -4, top: -4, minWidth: 22, height: 22, paddingHorizontal: 5, borderRadius: 11, backgroundColor: M.badge,   // bàn Navy: huy hiệu vàng M.badge #F4C76A, chữ navy (11,4:1)
@@ -71,6 +74,20 @@ export function DaiCon<T extends { id: string; ten: string; avatar?: string | nu
         </Pressable>
       ) : null}
     </ScrollView>
+  );
+}
+
+/** #1278: vòng tiến độ việc hôm nay quanh avatar 50 của DaiCon (Bàn .khung: rãnh nâu nhạt + cung vàng #D9A441, nét 3, bắt đầu từ đỉnh) —
+ *  nằm ngoài vòng vàng «đang chọn» của Avt (bán kính 30) nên không chồng lên nhau. */
+function VongViec({ tiLe }: { tiLe: number }) {
+  const CO = 68, R = 32.5, chuVi = 2 * Math.PI * R, t = Math.max(0, Math.min(1, tiLe));
+  return (
+    <View pointerEvents="none" style={{ position: "absolute", left: -6, top: -6, width: CO, height: CO }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Svg width={CO} height={CO} style={{ transform: [{ rotate: "-90deg" }] }}>
+        <Circle cx={CO / 2} cy={CO / 2} r={R} fill="none" stroke="rgba(120,98,70,0.18)" strokeWidth={3} />
+        {t > 0 ? <Circle cx={CO / 2} cy={CO / 2} r={R} fill="none" stroke="#D9A441" strokeWidth={3} strokeLinecap="round" strokeDasharray={`${chuVi * t} ${chuVi}`} /> : null}
+      </Svg>
+    </View>
   );
 }
 

@@ -7,14 +7,14 @@
 // Cột hai màu: giaiTriTheoNgay[].vay = phút trong ngày trả bằng sao vay (máy chủ lib/bao-cao.ts › vayTheoNgay, API đọc, không migration). «Xuất CSV» giữ.
 // #1064: «7 ngày qua» (viên không bấm được) ⇒ chọn tuần «‹ Tuần này ›» (T2 → CN, lùi từng tuần: GET bao-cao?lui=N) + lọc theo máy khi bé có ≥ 2 máy
 // (?may=<id>, chỉ phút chơi / app của máy; sao là sổ của bé). Giờ chơi chỉ CHỈNH ở Hồ sơ bé › Giờ chơi mỗi ngày — ở đây chỉ hiện số + lối «Chỉnh giờ chơi ›».
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, View } from "react-native";
 import { bm, LoiApi, type GiaDinh } from "@/lib/api";
 import { HangViec, tenGoi, TieuMuc } from "@/lib/hang-ngay";
 import { saoTu, soVN, type BoSo, type SaoCon } from "@/lib/so-sao";
 import { OLomIcon } from "@/lib/ui-viec";
-import { DongBeDangXem } from "@/lib/ui-chung";
+import { DauTroi, VienBeDangXem } from "@/lib/ui-chung";
 import { useBeDangChon } from "@/lib/be-dang-chon";
 import { BaoLoi, CanhGiua, ChoTai, ChonMot, Chu, Icon3D, M, Man, NhanMen, Rob, The, useLam, useTai } from "@/lib/ui";
 import { ChuGiaiVuong, CotGioChoi } from "@/lib/bieu-do";
@@ -53,6 +53,8 @@ export default function TabBaoCao() {
   if (mayChon.con && mayChon.con !== con) datMayChon({ con: null, id: "" });   // đổi bé ⇒ quên máy (quay lại bé cũ không tự lọc lại)
   const may = mayChon.con === con ? mayChon.id : "";
   const datMay = (id: string) => datMayChon({ con, id });
+  // #1278: chip số liệu trong dải trời «6 giờ 25 · 385 sao» (tuần + máy đang xem) — BaoCaoCon tải xong thì báo lên
+  const [tomTat, datTomTat] = useState<string | null>(null);
   const nutTuan = (huong: -1 | 1) => {
     const tat = huong === 1 ? lui <= 0 : lui >= LUI_TOI_DA;
     return (
@@ -63,10 +65,9 @@ export default function TabBaoCao() {
       </Pressable>
     );
   };
-  const dau = (
-    // thiết kế .top: «Báo cáo» 28/800 + viên chọn tuần nổi bên phải (#1064: «‹ Tuần này ›» — lùi / tới từng tuần)
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 4, marginTop: 4 }}>
-      <Chu kieu="den" co={28} style={{ flex: 1, letterSpacing: -0.6 }}>Báo cáo</Chu>
+  // #1064: viên chọn tuần «‹ Tuần này ›» (lùi / tới từng tuần) — #1278: nằm ngay dưới dải trời, bên phải (Bàn chỉ có dải trời; chọn tuần giữ theo #1064)
+  const chonTuan = (
+    <View style={{ flexDirection: "row", justifyContent: "flex-end", marginTop: -2 }}>
       <View style={{ height: 40, flexDirection: "row", alignItems: "center", paddingHorizontal: 2, borderRadius: 20, backgroundColor: M.the, ...KHOI.nho }}>
         {nutTuan(-1)}
         <Chu kieu="rat" co={13} mau={M.chinhInk} style={{ minWidth: 72, textAlign: "center" }}>{tenTuan(lui)}</Chu>
@@ -74,22 +75,23 @@ export default function TabBaoCao() {
       </View>
     </View>
   );
-  if (!g.d) return <View style={{ flex: 1 }}><Man>{dau}<ChoTai loi={g.loi} matMang={g.matMang} tai={g.tai} /></Man></View>;
-  if (!g.d.con.length) return <View style={{ flex: 1 }}><Man>{dau}<CanhGiua lv="canh-trong" tieu="Chưa có con nào" loi="Thêm hồ sơ con để có báo cáo." /></Man></View>;
+  if (!g.d) return <View style={{ flex: 1 }}><Man troi><DauTroi tieu="Báo cáo" />{chonTuan}<ChoTai loi={g.loi} matMang={g.matMang} tai={g.tai} /></Man></View>;
+  if (!g.d.con.length) return <View style={{ flex: 1 }}><Man troi><DauTroi tieu="Báo cáo" /><CanhGiua lv="canh-trong" tieu="Chưa có con nào" loi="Thêm hồ sơ con để có báo cáo." /></Man></View>;
   const beXem = g.d.con.length > 1 ? g.d.con.find((x) => x.id === con) : undefined;
   return (
     <View style={{ flex: 1 }}>
-      <Man tai={g.tai}>
-        {dau}
-        {/* #1273: bé theo bé đang chọn ở Hôm nay — dòng «bé đang xem», không hàng chọn bé */}
-        {beXem ? <DongBeDangXem be={{ ...beXem, ten: tenGoi(beXem.ten) }} /> : null}
-        {con ? <BaoCaoCon key={`${con}:${lui}:${may}`} id={con} lui={lui} may={may} doiMay={datMay} /> : null}
+      <Man troi tai={g.tai}>
+        {/* #1278 (Bàn Tab Báo cáo .troi): dải trời — «Báo cáo» 30 + chip «6 giờ 25 · 385 sao»; #1273: viên «bé đang xem» trong dải, không hàng chọn bé */}
+        <DauTroi tieu="Báo cáo" chip={tomTat}>{beXem ? <VienBeDangXem be={{ ...beXem, ten: tenGoi(beXem.ten) }} /> : null}</DauTroi>
+        {chonTuan}
+        {con ? <BaoCaoCon key={`${con}:${lui}:${may}`} id={con} lui={lui} may={may} doiMay={datMay} baoTomTat={datTomTat} /> : null}
       </Man>
     </View>
   );
 }
 
-function BaoCaoCon({ id, lui, may, doiMay }: { id: string; lui: number; may: string; doiMay: (may: string) => void }) {
+function BaoCaoCon({ id, lui, may, doiMay, baoTomTat }: { id: string; lui: number; may: string; doiMay: (may: string) => void;
+  /** #1278: chip dải trời «6 giờ 25 · 385 sao» (null khi chưa tải / bé chưa có máy) */ baoTomTat: (chu: string | null) => void }) {
   // #1064: tuần + máy đang xem — dùng cho GET bao-cao và tệp CSV (tệp khớp màn)
   const thamSo = [lui ? `lui=${lui}` : "", may ? `may=${encodeURIComponent(may)}` : ""].filter(Boolean).join("&");
   const { d, loi, matMang, tai } = useTai(async () => {
@@ -105,6 +107,12 @@ function BaoCaoCon({ id, lui, may, doiMay }: { id: string; lui: number; may: str
       daChoi: b ? b.daChoi : gc?.soHomNay ? so.daChoi : null };
   });
   const xuat = useLam();
+  // #1278: cùng số với thẻ đầu (giờ chơi tuần đang xem · sao đã tiêu cho chơi; lọc theo máy ⇒ phút trên máy đó); bé chưa ghép máy, chưa có phút ⇒ không chip
+  const tuan = d?.bc.tuanNay;
+  const tomTat = !tuan || (Array.isArray(d?.bc.may) && d.bc.may.length === 0 && !tuan.tongGiaiTri) ? null
+    : `${gio(tuan.tongGiaiTri)} · ${soVN(may ? tuan.tongGiaiTri : tuan.saoTieuChoi ?? tuan.tongGiaiTri)} sao`;
+  useEffect(() => { baoTomTat(tomTat); }, [tomTat, baoTomTat]);
+  useEffect(() => () => baoTomTat(null), [baoTomTat]);
   if (!d) return <ChoTai loi={loi} matMang={matMang} tai={tai} />;
   const { bc } = d;
   const nay = bc.tuanNay;
