@@ -1,17 +1,17 @@
 // them-1016dwpz «Máy cả nhà · chi tiết» (thiết kế chốt 15/11, #267): một máy chung nhiều bé — thẻ «<bé> đang dùng» (app · phút hôm nay trên máy
 // này · sao còn = phút chơi, nút «Đổi người» — bảng them-jjrfg2hs: 3 bước đổi trên máy), «Sao của từng bé · luật đi theo bé» (số dư từng bé, nợ hiện riêng), «Khoá»:
-// theo máy (POST may/:id/khoa — mọi bé, them-tmezw761) · theo bé (POST con/:id/khoa — mọi máy của bé, máy chung chỉ khoá phần của bé, them-sll7clha).
+// theo máy (POST may/:id/khoa — mọi bé, them-tmezw761). #1284: bỏ thẻ khoá theo bé «Khoá mọi máy của <bé>» — khoá theo bé ở Hôm nay.
 // Dữ liệu: GET may/:id/con + GET tuan-thu (máy khác) + GET phien-dang (app đang mở). Mở từ thẻ sân của màn máy (bm2-may-m1).
 import { docBoSo } from "@/lib/quy-doi-sao";
 import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
-import { Pressable, View, useWindowDimensions } from "react-native";
+import { Pressable, View } from "react-native";
 import { bm, type PhienDang, type TuanThuMay } from "@/lib/api";
 import { KHOI, HERO, KHOI_HERO } from "@/lib/clay";
-import { BangKhoaMay, quyenToi, tenGoi } from "@/lib/hang-ngay";
+import { quyenToi, tenGoi } from "@/lib/hang-ngay";
 import { datKhoaMay } from "@/lib/khoa-may";
 import {
-  appTrenMay, AvtCon, BangKhoaTheoMay, cauDangDung, conCuaMay, gioVao, HangTuDangXuat, mayCuaCon, nganTen as ngan, DauHaiDong, keDau, laMayChung, MucPhai, SaoNho, TheDs, type ConCuaMay, type ConMay,
+  appTrenMay, AvtCon, BangKhoaTheoMay, cauDangDung, gioVao, HangTuDangXuat, nganTen as ngan, DauHaiDong, keDau, laMayChung, MucPhai, SaoNho, TheDs, type ConCuaMay, type ConMay,
 } from "@/lib/may-nhieu-con";
 import { cauKhoaMay, mayDangKhoa } from "@/lib/noi-1411";
 import { BangTruot, BaoLoi, ChoTai, Chu, gioPhut, Icon3D, M, Man, Nut, useHoanTac, useLam, useTai } from "@/lib/ui";
@@ -28,11 +28,8 @@ export default function MayChiTiet() {
       bm.goi<{ ds: PhienDang[] }>("phien-dang").catch(() => null), quyenToi()]);
     return { cm, may: tt?.ds ?? [], phien: ph?.ds ?? [], xem: quyen === "trong_giup" };
   });
-  const [mo, setMo] = useState<"may" | "be" | "doi" | null>(null);
-  const [beKhoa, setBeKhoa] = useState<string | null>(null);
+  const [mo, setMo] = useState<"may" | "doi" | null>(null);
   const { bao, noi } = useHoanTac();
-  const { width: wMan } = useWindowDimensions();
-  const heo = wMan < 360;   // 320px: hai thẻ khoá xếp dọc để nhãn «Khoá mọi máy của <bé>» vẫn tối đa 2 dòng
   const { lam, loi: loiLam, dangChay } = useLam();
   const lui = () => (router.canGoBack() ? router.back() : router.replace({ pathname: "/may/[id]", params: { id } }));
   if (!d) return <Man dau={<DauHaiDong tieu="Máy" lui={lui} />}><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
@@ -41,11 +38,7 @@ export default function MayChiTiet() {
   const gan = cm.ds.filter((c) => c.gan);
   const dangDung = cm.dangDung ? gan.find((c) => c.id === cm.dangDung!.id) ?? null : null;
   const app = appTrenMay(d.phien, { ten: cm.may.ten, dangDung }, gan.length === 1 ? gan[0].id : null);
-  const caNha = cm.ds.map((c) => ({ id: c.id, ten: c.ten, avatar: c.avatar }));
   const khac = d.may.filter((x) => x.id !== id).map((x) => ({ id: x.id, ten: ngan(x.ten), nen: x.nen, rieng: !laMayChung(x) }));
-  const be = gan.find((c) => c.id === beKhoa) ?? dangDung ?? gan[0] ?? null;
-  const tenBe = be ? tenGoi(be.ten) : "";
-  const mayCuaBe = be ? d.may.filter((x) => mayCuaCon(x, be.id)) : [];
   const khoaMay = mayDangKhoa(cm.khoaMay);
   const xong = (chu: string, hoan: () => Promise<unknown>) => { bao(chu, () => { hoan().then(tai, tai); }); tai(); };
   const dongBe = (c: ConCuaMay, k: number) => {
@@ -66,13 +59,6 @@ export default function MayChiTiet() {
       </View>
     );
   };
-  const theKhoa = (ic: "may_tinh" | "nguoi", tieu: string, phu: string, nut: React.ReactNode) => (
-    <View style={[{ flex: heo ? undefined : 1, padding: heo ? 16 : 12, borderRadius: 24, backgroundColor: M.the, gap: 4 }, KHOI.the]}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><Icon3D ten={ic} co={20} /><Chu kieu="rat" co={14}>{tieu}</Chu></View>
-      <Chu kieu="dam" co={12} mau={M.chu3} style={{ lineHeight: 16, flex: heo ? undefined : 1 }}>{phu}</Chu>
-      <View style={{ marginTop: 6 }}>{nut}</View>
-    </View>
-  );
   return (
     <Man noi={noi} tai={tai} dau={<DauHaiDong tieu={ten} phu={`${gan.length >= 2 ? "Máy chung" : gan.length === 1 ? "Máy riêng" : "Chưa bé nào"}${gan.length ? ` · ${gan.map((c) => tenGoi(c.ten)).join(", ")}` : ""}`} lui={lui} />}>
       {/* thẻ «<bé> đang dùng» (.dangd) */}
@@ -128,32 +114,16 @@ export default function MayChiTiet() {
         </View>
       ) : null}
       <BaoLoi loi={loiLam} />
-      <View style={{ flexDirection: heo ? "column" : "row", gap: 10 }}>
-        {theKhoa("may_tinh", "Theo máy", `${gan.length >= 2 ? `Cả ${gan.length} bé` : gan[0] ? tenGoi(gan[0].ten) : "Bé"} không vào được ${tenNgan}. Máy riêng vẫn dùng.`,
-          <Nut chu="Khoá máy này" nho rong tat={khoaMay || !gan.length} bam={() => setMo("may")} />)}
-        {theKhoa("nguoi", "Theo bé", be ? `${tenBe} không vào được mọi máy.${gan.length >= 2 ? ` ${gan.filter((c) => c.id !== be.id).map((c) => tenGoi(c.ten)).join(", ")} vẫn dùng.` : ""}` : "Chưa có bé dùng máy này.",
-          <Nut chu={be ? `Khoá mọi máy của ${tenBe}` : "Khoá mọi máy của bé"} nho rong loai="vien" tat={!be} bam={() => setMo("be")} />)}
+      {/* khoá theo máy (them-tmezw761) — mọi bé trên máy này */}
+      <View style={[{ padding: 16, borderRadius: 24, backgroundColor: M.the, gap: 4 }, KHOI.the]}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><Icon3D ten="may_tinh" co={20} /><Chu kieu="rat" co={14}>Theo máy</Chu></View>
+        <Chu kieu="dam" co={12} mau={M.chu3} style={{ lineHeight: 16 }}>{`${gan.length >= 2 ? `Cả ${gan.length} bé` : gan[0] ? tenGoi(gan[0].ten) : "Bé"} không vào được ${tenNgan}. Máy riêng vẫn dùng.`}</Chu>
+        <View style={{ marginTop: 6 }}><Nut chu="Khoá máy này" nho rong tat={khoaMay || !gan.length} bam={() => setMo("may")} /></View>
       </View>
-      {gan.length >= 2 ? (
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginHorizontal: 4 }}>
-          {gan.map((c) => (
-            <Pressable key={c.id} onPress={() => setBeKhoa(c.id)} accessibilityRole="radio" accessibilityState={{ checked: be?.id === c.id }} aria-checked={be?.id === c.id} accessibilityLabel={`Khoá theo bé: ${tenGoi(c.ten)}`}
-              style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, paddingHorizontal: 10, borderRadius: 18, backgroundColor: be?.id === c.id ? M.chonSoft : M.xamSoft }}>
-              <AvtCon c={c} co={22} /><Chu kieu="rat" co={12.5} mau={be?.id === c.id ? M.chinhInk : M.chu2}>{tenGoi(c.ten)}</Chu>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
       <Chu kieu="dam" co={12.5} mau={M.chu3} style={{ marginHorizontal: 8, lineHeight: 18 }}>Một bé mở 2 máy cùng lúc: phút tính theo đồng hồ thật một lần, không trừ sao gấp đôi.</Chu>
 
       <BangKhoaTheoMay mo={mo === "may"} dong={() => setMo(null)} may={{ id, ten: tenNgan, nen: cm.may.nen }} con={gan} dangDung={dangDung?.id ?? null} app={app?.tenApp ?? null}
         khac={khac} xong={xong} />
-      {be ? (
-        <BangKhoaMay mo={mo === "be"} dong={() => setMo(null)} con={be.id} ten={tenBe}
-          may={mayCuaBe.map((x) => ({ id: x.id, ten: ngan(x.ten), nen: x.nen, truc: x.trangThai === "tuan_thu" || x.trangThai === "lech_chuan", khoaMay: x.khoaMay,
-            dungChung: laMayChung(x), conKhac: conCuaMay(x, caNha).filter((c) => c.id !== be.id).map((c) => tenGoi(c.ten)) }))}
-          dang={app && dangDung?.id === be.id ? { [id]: { chu: `● ${app.tenApp} · đang mở`, mo: true } } : undefined} xong={xong} />
-      ) : null}
       {/* them-jjrfg2hs «Đổi người trên máy»: 3 bước làm TRÊN máy (bé chọn tên + PIN) — app Ba Mẹ không đổi người từ xa */}
       <BangTruot mo={mo === "doi"} dong={() => setMo(null)} tieu="Đổi người trên máy" hinh="nguoi">
         <Chu kieu="dam" co={13.5} mau={M.chu2} style={{ textAlign: "center", marginTop: -4, lineHeight: 19 }}>{`Bé khác muốn dùng ${tenNgan} thì làm 3 bước trên máy đó.`}</Chu>

@@ -901,14 +901,13 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-may-dang-go (đã cài lại · #858)", "/may/m1", "đã được cài lại thành", { kb: { "GET may/m1/tuan-thu": { ...coBan["GET may/m1/tuan-thu"], dangGo: { lenhId: "l1", tu: luc(90) }, lienLacCuoi: luc(60 * 24 * 2), coTheXoaHan: true, banMoi: { id: "m3", ten: "Laptop của Bill" } } } }),
     M("bm-may (chờ máy bật để gỡ · #858)", "/may", "Chờ máy bật để gỡ", { kb: { "GET tuan-thu": { ...coBan["GET tuan-thu"], ds: [{ ...coBan["GET tuan-thu"].ds[0], dangGo: { lenhId: "l1", tu: luc(90) }, lienLacCuoi: luc(60 * 24 * 9), choMayBat: true, coTheXoaHan: false }, ...coBan["GET tuan-thu"].ds.slice(1)] } } }),
     // PR #253 nối app (lib/noi-1411): khoá riêng máy (bm-may-con/03), xoá hồ sơ Con (bm-gio-ho-so/07), «Trao luôn» (bm-sao-qua/03), hộp thư (bm-cai-dat/13)
-    M("bm-may (khoá riêng · bảng 03)", "/may/m1", "Máy khác · không đổi gì", { truoc: async () => { await di("/may/m1"); await doi("Khoá riêng Laptop"); await bam("Khoá riêng Laptop"); } }),
+    M("bm-may (khoá riêng · bảng 03)", "/may/m1", "Máy khác · không đổi gì", { truoc: async () => { await di("/may/m1"); await doi("Khoá máy này"); await bam("Khoá máy này"); } }),
     M("bm-may (đang khoá riêng)", "/may/m1", "Mở khoá Laptop", { kb: CON_KHOA_M1 }),
     // #267 một máy nhiều Con (thiết kế chốt 15/11: bm2-may-ds, bm2-may-m1, them-okpa735o, them-1016dwpz, them-tmezw761, them-sll7clha, bm1-may-chon-loai)
     M("bm-may (máy chung)", "/may", "Đang dùng: Bill", { kb: MAY_CHUNG }),
     M("bm-may-m1 (máy chung)", "/may/m4", "Máy này ai dùng?", { kb: MAY_CHUNG }),
-    M("bm-may (khoá theo máy · tmezw761)", "/may/m4", "Máy khác · không đổi gì", { kb: MAY_CHUNG, truoc: async () => { await di("/may/m4"); await doi("Khoá riêng Máy cả nhà"); await bam("Khoá riêng Máy cả nhà"); } }),
-    M("bm-may (khoá theo bé · sll7clha)", "/may/m4", "Khoá theo bé", { kb: MAY_CHUNG, truoc: async () => { await di("/may/m4"); await doi("Khoá mọi máy của "); // lượt chữ dài đổi tên bé ⇒ bấm theo đầu chữ
-      await nhanChuot(await viTriYen(`() => [...document.querySelectorAll("div,span")].filter((e) => !e.children.length && e.innerText?.trim().startsWith("Khoá mọi máy của ")).pop()`)); } }),
+    M("bm-may (khoá theo máy · tmezw761)", "/may/m4", "Máy khác · không đổi gì", { kb: MAY_CHUNG, truoc: async () => { await di("/may/m4"); await doi("Khoá máy này"); await bam("Khoá máy này"); } }),
+    // #1284: màn máy không còn «Khoá mọi máy của <bé>» (khoá theo bé ở Hôm nay — ca «bm-trang (bảng khoá máy)»)
     M("bm-may-con (Máy này ai dùng?)", "/may/m4/ai-dung", "2 bé = máy dùng chung", { kb: MAY_CHUNG }),
     M("bm-may-con (iPad một bé)", "/may/m2/ai-dung", "Không thêm được", { kb: MAY_CHUNG }),
     M("bm-may-chi-tiet (Máy cả nhà)", "/may/m4/chi-tiet", "Sao của từng bé", { kb: MAY_CHUNG }),
@@ -3021,10 +3020,14 @@ await kichBan("Đổi tên máy (them-tw6apkag): mở màn đổi tên từ màn
   await di("/may/m1");
   xet(await doi("Đổi tên máy"), "màn máy có «Đổi tên máy»");
   {
-    // #1063: trang máy chia nhóm; «Gỡ máy» ở «Vùng nguy hiểm» cuối trang, xa «Đổi tên máy»; chế độ chỉ hiện + dẫn về tab App & web
+    // #1063: trang máy chia nhóm; «Gỡ máy» cuối trang, xa «Đổi tên máy»; chế độ chỉ hiện + dẫn về tab App & web
+    // #1284: cuối trang đúng một hàng «Khoá máy này» | «Gỡ máy» — không còn «Vùng nguy hiểm», «Khoá riêng <máy>», «Khoá mọi máy của <bé>»
     const c = (await chu()) ?? "";
-    const iKhoa = c.indexOf("Khoá / Mở"), iCai = c.indexOf("Cài đặt máy"), iDoi = c.indexOf("Đổi tên máy"), iNguy = c.indexOf("Vùng nguy hiểm"), iGo = c.lastIndexOf("Gỡ máy");
-    xet(iKhoa >= 0 && iCai > iKhoa && iDoi > iCai && iNguy > iDoi && iGo > iNguy, "#1063 nhóm Khoá / Mở → Cài đặt máy (Đổi tên máy) → Vùng nguy hiểm (Gỡ máy) cuối trang");
+    const iKhoa = c.indexOf("Khoá / Mở"), iCai = c.indexOf("Cài đặt máy"), iDoi = c.indexOf("Đổi tên máy"), iNut = c.indexOf("Khoá máy này"), iGo = c.lastIndexOf("Gỡ máy");
+    xet(iKhoa >= 0 && iCai > iKhoa && iDoi > iCai && iNut > iDoi && iGo > iNut, "#1063/#1284 nhóm Khoá / Mở → Cài đặt máy (Đổi tên máy) → hàng cuối «Khoá máy này» | «Gỡ máy»");
+    xet(!c.includes("Vùng nguy hiểm") && !c.includes("Khoá riêng Laptop") && !c.includes("Khoá mọi máy của"), "#1284 bỏ «Vùng nguy hiểm», «Khoá riêng <máy>», «Khoá mọi máy của <bé>»");
+    const [yKhoa, yGo] = await js(`(() => { const t = (x) => [...document.querySelectorAll("div,span")].filter((e) => e.innerText?.trim() === x).pop()?.getBoundingClientRect(); const a = t("Khoá máy này"), b = t("Gỡ máy"); return [a ? Math.round(a.top + a.height / 2) : -1, b ? Math.round(b.top + b.height / 2) : -2]; })()`);
+    xet(Math.abs(yKhoa - yGo) <= 4, "#1284 «Khoá máy này» và «Gỡ máy» cùng một hàng");
     xet(c.includes("chỉnh ở tab App & web") && c.includes("App & web ›"), "#1063 chế độ chặn ở trang máy chỉ hiện + dẫn về tab App & web");
   }
   await bam("Đổi tên máy");
@@ -3171,10 +3174,10 @@ await kichBan("#267 Ghép thêm máy chọn 2 bé ⇒ «Ghép máy chung · 2 b�
   xet(await doi("chọn 1 bé khi ghép"), "máy tính: nhắc iPhone/iPad chọn 1 bé khi ghép (không «quét»)");
 });
 
-await kichBan("#267 Khoá theo máy (Máy cả nhà: mọi bé «Sẽ khoá», máy khác «Vẫn dùng») · khoá theo bé ở «chi tiết» ⇒ con/c2/khoa", async () => {
+await kichBan("#267 Khoá theo máy (Máy cả nhà: mọi bé «Sẽ khoá», máy khác «Vẫn dùng») · «chi tiết» không còn khoá theo bé (#1284)", async () => {
   kb = { ...kb, ...MAY_CHUNG };
   await di("/may/m4");
-  await doi("Khoá riêng Máy cả nhà"); await bam("Khoá riêng Máy cả nhà");
+  await doi("Khoá máy này"); await bam("Khoá máy này");
   xet(await doi("Máy khác · không đổi gì"), "bảng khoá theo máy");
   xet(await doi("Sẽ khoá"), "bé trên máy «Sẽ khoá»");
   nhatKy.length = 0;
@@ -3184,11 +3187,11 @@ await kichBan("#267 Khoá theo máy (Máy cả nhà: mọi bé «Sẽ khoá», m
   await di("/may/m4/chi-tiet");
   xet(await doi("Sao của từng bé"), "màn «Máy cả nhà · chi tiết»");
   xet(await doi("Đang nợ Ba Mẹ 20 sao"), "bé nợ hiện «Đang nợ Ba Mẹ 20 sao»");
-  await bam("Khoá mọi máy của Bill");
-  xet(await doi("Khoá theo bé: Bill"), "bảng khoá theo bé");
-  nhatKy.length = 0;
-  xet(await bamDauCo("Khoá Bill tới "), "nút «Khoá Bill tới HH:MM»");
-  xet(await choGoi((x) => x.d === "con/c2/khoa" && x.m === "POST" && x.body?.khoa === true), "gửi khoá theo bé Bill");
+  {
+    const c = (await chu()) ?? "";
+    xet(!c.includes("Khoá mọi máy của") && !c.includes("Theo bé"), "#1284 chi tiết không còn thẻ khoá theo bé");
+    xet(c.includes("Khoá máy này"), "chi tiết còn khoá theo máy «Khoá máy này»");
+  }
 });
 
 // ---------------------------------------------------------------- PR #253 nối app (docs/API.md «Khớp thiết kế 14/11 — phần máy chủ còn lệch»)
@@ -3207,9 +3210,9 @@ await kichBan("Khoá máy <Con>? bỏ chọn iPad ⇒ khoá RIÊNG Laptop (may/m
   xet(await choGoi((x) => x.d === "may/m1/khoa" && x.body?.khoa === false), "Hoàn tác ⇒ mở khoá Laptop");
 });
 
-await kichBan("Màn máy: «Khoá riêng Laptop» ⇒ bảng them-tmezw761 (máy khác «Vẫn dùng») ⇒ may/m1/khoa; máy đang khoá riêng ⇒ «Mở khoá Laptop»", async () => {
+await kichBan("Màn máy: «Khoá máy này» ⇒ bảng them-tmezw761 (máy khác «Vẫn dùng») ⇒ may/m1/khoa; máy đang khoá riêng ⇒ «Mở khoá Laptop», không còn «Khoá máy này»", async () => {
   await di("/may/m1");
-  await doi("Khoá riêng Laptop"); await bam("Khoá riêng Laptop");
+  await doi("Khoá máy này"); await bam("Khoá máy này");
   xet(await doi("Máy khác · không đổi gì"), "bảng khoá theo máy: máy khác «Vẫn dùng»");
   nhatKy.length = 0;
   await bam("Khoá Laptop ngay");
@@ -3218,6 +3221,7 @@ await kichBan("Màn máy: «Khoá riêng Laptop» ⇒ bảng them-tmezw761 (máy
   kb = { ...kb, ...CON_KHOA_M1 };
   await di("/may/m1");
   xet(await doi("Mở khoá Laptop"), "máy đang khoá riêng ⇒ hiện «Đang khoá tới …» + «Mở khoá Laptop»");
+  xet(!((await chu()) ?? "").includes("Khoá máy này"), "#1284 máy đang khoá ⇒ hàng cuối không còn «Khoá máy này»");
   nhatKy.length = 0;
   await bam("Mở khoá Laptop");
   xet(await choGoi((x) => x.d === "may/m1/khoa" && x.body?.khoa === false), "mở khoá riêng Laptop");
