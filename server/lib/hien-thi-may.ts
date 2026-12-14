@@ -22,3 +22,10 @@ export function canSuaCanhBao(a: { loai: string; muc: string; da_doc: boolean; c
   if (now.getTime() - new Date(a.created_at).getTime() > 7 * 86_400_000) return false;
   return a.loai === "quen_pin" || a.loai === "pin_bi_do" || a.muc === "chu_y" || a.muc === "nghiem_trong";
 }
+
+/** #1282: máy có ít nhất một bé được dùng (công tắc «Bé được dùng máy này» = bảng nối device_children). Máy không còn bé nào dùng (máy cũ bỏ hết bé)
+ *  KHÔNG sinh / hiện thông báo ở đâu cả (Thông báo, chuông, Hôm nay). Một đoạn SQL dùng chung; `d` = bí danh bảng devices trong câu gọi. */
+export const sqlMayCoBe = (d = "d") => `exists (select 1 from device_children dcb where dcb.device_id = ${d}.id)`;
+/** #1282: bỏ mục gắn với máy không còn bé nào dùng (`khongBe` = id các máy đó). Mục không gắn máy / gắn máy đã gỡ (không có trong tập) giữ nguyên. */
+export const boMucMayKhongBe = <T extends { may?: string | null }>(ds: T[], khongBe: ReadonlySet<string>): T[] =>
+  khongBe.size ? ds.filter((x) => !x.may || !khongBe.has(x.may)) : ds;
