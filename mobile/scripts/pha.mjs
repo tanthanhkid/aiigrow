@@ -698,7 +698,8 @@ const js = async (expr) => (await goi("Runtime.evaluate", { expression: expr, re
 // («Đã cho Bill<br>thêm 15 phút chơi») ⇒ so chữ theo câu, không phụ thuộc chỗ xuống dòng.
 const chu = () => js(`document.body.innerText.replace(/\\s+/g, " ")`);
 // Chữ trên màn TRỪ hàng chọn bé (role=tablist): #1263 hàng chọn bé có lại viên sao dưới tên ⇒ kiểm «số sao không lặp ở chỗ khác» bằng chữ ngoài hàng.
-const chuNgoaiHang = () => js(`(() => { let t = document.body.innerText; for (const e of document.querySelectorAll('[role="tablist"]')) { const x = e.innerText; if (x) t = t.split(x).join(" "); } return t.replace(/\\s+/g, " "); })()`);
+// Gộp khoảng trắng HAI phía trước khi cắt: innerText của phần tử con có thể lệch số dòng trắng so với body ⇒ cắt chuỗi thô dễ trượt, SAI giả.
+const chuNgoaiHang = () => js(`(() => { const g = (v) => v.replace(/\\s+/g, " "); let t = g(document.body.innerText); for (const e of document.querySelectorAll('[role="tablist"]')) { const x = g(e.innerText).trim(); if (x) t = t.split(x).join(" "); } return t; })()`);
 const di = async (duong, token = "tok-thu") => {
   await goi("Page.navigate", { url: `${GOC}/chao` });
   await sleep(300);
