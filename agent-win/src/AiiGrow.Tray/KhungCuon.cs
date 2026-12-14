@@ -15,7 +15,7 @@ namespace AiiGrow.Tray;
 /// (2) Lượt vẽ sau mỗi bước trước đây bật / tắt WS_EX_COMPOSITED của CẢ cửa sổ (SWP_FRAMECHANGED) trong cùng một lời gọi — cờ tắt trước khi Windows kịp
 ///     vẽ gộp, các HWND con (thân thẻ, chữ, nút) vẽ lần lượt, DWM ghép giữa chừng ⇒ khung có thẻ vẽ dở. Giờ chính khung cuộn mang WS_EX_COMPOSITED suốt
 ///     lượt cuộn (tắt sau ~250 ms không cuộn): cả cây con vẽ vào một bộ đệm rồi đưa ra màn MỘT lần mỗi bước. Cửa sổ đã có cờ thường trực (màn khoá) hoặc
-///     ô nhập chữ trong khung đang có focus (cờ làm ô nhập vẽ lại liên tục — xem FormMuot.VeGopLuonLuon) ⇒ không bật.</remarks>
+///     khung có ô nhập chữ đang hiện (cờ làm ô nhập vẽ lại liên tục — xem FormMuot.VeGopLuonLuon) ⇒ không bật.</remarks>
 internal sealed class CuonGop : IDisposable
 {
     private const int WmSetRedraw = 0x000B;
@@ -26,7 +26,6 @@ internal sealed class CuonGop : IDisposable
     private const int NghiMs = 250;
     [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] private static extern bool RedrawWindow(IntPtr hWnd, IntPtr rcUpdate, IntPtr hrgnUpdate, uint flags);
-    [DllImport("user32.dll")] private static extern IntPtr GetFocus();
 
     private readonly ScrollableControl _c;
     private readonly System.Windows.Forms.Timer _t = new() { Interval = (int)KhungMs };
@@ -115,12 +114,21 @@ internal sealed class CuonGop : IDisposable
         if (_gop) { _nghi.Stop(); _nghi.Start(); return; }
         if (!_c.IsHandleCreated || _c.IsDisposed || !_c.Visible) return;
         if (_c.FindForm() is { IsHandleCreated: true } f && (FormMuot.KieuMoRong(f.Handle) & FormMuot.WsExComposited) != 0) return;   // màn khoá: cả cửa sổ đã gộp
-        if (Control.FromChildHandle(GetFocus()) is TextBoxBase o && _c.Contains(o)) return;   // ô nhập đang gõ trong khung
+        // ô nhập chữ trong khung (Tin nhắn: «Con tự nhắn Ba Mẹ…»): cờ làm ô nhập vẽ lại liên tục (#1210, ~1900 lần / 2 s) — không chỉ lúc đang gõ.
+        // Vòng vẽ lại đó lại bỏ đói luôn timer tắt cờ (WM_PAINT được lấy trước WM_TIMER) ⇒ cờ thành thường trực, treo như #1175. Có ô nhập đang hiện ⇒ không bật.
+        if (CoONhap(_c)) return;
         var cu = FormMuot.KieuMoRong(_c.Handle);
         if ((cu & FormMuot.WsExComposited) != 0) return;
         FormMuot.DatKieuMoRong(_c.Handle, cu | FormMuot.WsExComposited);
         _gop = true;
         _nghi.Start();
+    }
+
+    private static bool CoONhap(Control cha)
+    {
+        foreach (Control x in cha.Controls)
+            if (x.Visible && (x is TextBoxBase || CoONhap(x))) return true;
+        return false;
     }
 
     private void TatGop()
