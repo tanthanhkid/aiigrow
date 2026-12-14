@@ -75,25 +75,23 @@ test("#1037: tài khoản cũ đã tắt «Con xin vay sao» (lời xin tệp t�
   const me = await dangKy("Ba Tệp Cũ");
   await q(`insert into ba_me_tb(parent_id, yen_lang, tat) values ($1, '{"bat":false,"tu":"22:00","den":"06:30","tachXinApp":true}'::jsonb, '["yeu_cau"]'::jsonb)
            on conflict (parent_id) do update set yen_lang = excluded.yen_lang, tat = excluded.tat`, [me.id]);
-  const luc = new Date("2026-12-07T05:00:00Z");
   assert.deepEqual((await m("thong-bao/cai-dat", { tok: me.tok })).body.tatHieuLuc, ["yeu_cau", "mo_tep"]);
-  assert.equal(tb.quyetDinhDay("thong_tin", "mo_tep", luc, await tb.caiDatTb(me.id), "Asia/Ho_Chi_Minh").day, false);
+  assert.equal(tb.quyetDinhDay("thong_tin", "mo_tep", await tb.caiDatTb(me.id)), false);
   // app cũ (không biết mo_tep) lưu cài đặt khác ⇒ vẫn coi như tắt
   await m("thong-bao/cai-dat", { tok: me.tok, body: { tat: ["yeu_cau"], daTach: true } });
-  assert.equal(tb.quyetDinhDay("thong_tin", "mo_tep", luc, await tb.caiDatTb(me.id), "Asia/Ho_Chi_Minh").day, false);
+  assert.equal(tb.quyetDinhDay("thong_tin", "mo_tep", await tb.caiDatTb(me.id)), false);
   // app mới bật lại riêng «Con xin mở tệp trên máy» ⇒ đẩy
   await m("thong-bao/cai-dat", { tok: me.tok, body: { tat: ["yeu_cau"], daTach: true, tachMoTep: true } });
-  assert.equal(tb.quyetDinhDay("thong_tin", "mo_tep", luc, await tb.caiDatTb(me.id), "Asia/Ho_Chi_Minh").day, true);
+  assert.equal(tb.quyetDinhDay("thong_tin", "mo_tep", await tb.caiDatTb(me.id)), true);
   assert.deepEqual(tb.tachMoTep(["yeu_cau"], false), ["yeu_cau", "mo_tep"]);
   assert.deepEqual(tb.tachMoTep(["yeu_cau"], true), ["yeu_cau"]);
 });
 
-test("#1037: quyetDinhDay — tắt mat_mang chặn cả mức nghiêm trọng; giờ yên lặng không chặn cảnh báo mất mạng nghiêm trọng khi nhóm bật", () => {
-  const luc = new Date("2026-12-07T16:00:00Z");      // 23:00 giờ VN, trong giờ yên lặng
-  const cd = (tat: string[]) => ({ yenLang: { bat: true, tu: "22:00", den: "06:30" }, tat: tat as never });
-  assert.deepEqual(tb.quyetDinhDay("nghiem_trong", "mat_mang", luc, cd(["mat_mang"]), "Asia/Ho_Chi_Minh"), { day: false, imLang: false });
-  assert.deepEqual(tb.quyetDinhDay("nghiem_trong", "mat_mang", luc, cd([]), "Asia/Ho_Chi_Minh"), { day: true, imLang: false });
-  assert.deepEqual(tb.quyetDinhDay("nghiem_trong", "canh_bao", luc, cd(["canh_bao"]), "Asia/Ho_Chi_Minh"), { day: true, imLang: false });
-  assert.deepEqual(tb.quyetDinhDay("thong_tin", "mo_tep", luc, cd([]), "Asia/Ho_Chi_Minh"), { day: false, imLang: true });
-  assert.deepEqual(tb.quyetDinhDay("thong_tin", "mo_tep", luc, cd(["mo_tep"]), "Asia/Ho_Chi_Minh"), { day: false, imLang: false });
+test("#1037: quyetDinhDay — tắt mat_mang chặn cả mức nghiêm trọng; cảnh báo mất mạng nghiêm trọng vẫn đẩy khi nhóm bật", () => {
+  const cd = (tat: string[]) => ({ tat: tat as never });
+  assert.equal(tb.quyetDinhDay("nghiem_trong", "mat_mang", cd(["mat_mang"])), false);
+  assert.equal(tb.quyetDinhDay("nghiem_trong", "mat_mang", cd([])), true);
+  assert.equal(tb.quyetDinhDay("nghiem_trong", "canh_bao", cd(["canh_bao"])), true);
+  assert.equal(tb.quyetDinhDay("thong_tin", "mo_tep", cd([])), true);      // #1283: trước là im lặng lúc 23:00 — giờ mọi giờ như nhau
+  assert.equal(tb.quyetDinhDay("thong_tin", "mo_tep", cd(["mo_tep"])), false);
 });

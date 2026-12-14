@@ -234,11 +234,11 @@ Xử lý: `server/lib/thanh-vien.ts`, `thong-bao.ts`, router `api-gia-dinh.ts` (
 | `POST thanh-vien/moi/:id/huy` | Chủ huỷ lời mời |
 | `POST thanh-vien/:id/vai {vai}` | Chủ đổi quyền thành viên (không đổi Chủ, không tự đổi) → `{vai}` |
 | `POST thanh-vien/:id/moi-ra` | Chủ mời ra: vai `roi` (giữ tên cho lịch sử «ai duyệt»), xoá mọi phiên, không đăng nhập lại được |
-| `GET thong-bao` | dòng thời gian 14 ngày của RIÊNG Ba Mẹ đang gọi → `{ds[{id, nhom, muc, tieu, phu, luc, con, den, so, moi, day, imLang}], chuaDoc, caiDat, nhom[]}`. Dựng từ nhật ký + cảnh báo; nộp nhiệm vụ cùng Con cách nhau ≤ 60 phút gộp một dòng («Ken vừa nộp 3 nhiệm vụ»); việc chính mình làm không báo, việc Ba Mẹ khác làm thì báo. `den` = đường app để mở. `day` = có đẩy push không (giờ yên lặng / nhóm tắt ⇒ false, trừ `nghiem_trong`) |
+| `GET thong-bao` | dòng thời gian 14 ngày của RIÊNG Ba Mẹ đang gọi → `{ds[{id, nhom, muc, tieu, phu, luc, con, den, so, moi, day, imLang}], chuaDoc, caiDat, nhom[]}` (#1283: `imLang` luôn `false`, `caiDat.yenLang` là hằng số «tắt» cho app cũ). Dựng từ nhật ký + cảnh báo; nộp nhiệm vụ cùng Con cách nhau ≤ 60 phút gộp một dòng («Ken vừa nộp 3 nhiệm vụ»); việc chính mình làm không báo, việc Ba Mẹ khác làm thì báo. `den` = đường app để mở. `day` = có đẩy push không (nhóm tắt ⇒ false, trừ `nghiem_trong`; riêng `mat_mang` tắt thì cả nghiêm trọng cũng không đẩy); không xét giờ |
 | `POST thong-bao/doc {den?}` | đánh dấu đã đọc tới `den` (mặc định bây giờ) |
-| `GET/POST thong-bao/cai-dat {yenLang?: {bat, tu: "HH:MM", den: "HH:MM"}, tat?: nhom[]}` | thiết lập riêng từng Ba Mẹ; `nhom`: `nhiem_vu · yeu_cau · qua · thanh_tich · ba_me_khac · canh_bao · gia_dinh` |
+| `GET/POST thong-bao/cai-dat {tat?: nhom[]}` | thiết lập riêng từng Ba Mẹ (#1283: bỏ giờ yên lặng — `yenLang` app cũ gửi bị bỏ qua, phản hồi vẫn có `yenLang` hằng số «tắt»); `nhom`: `nhiem_vu · yeu_cau · qua · thanh_tich · ba_me_khac · canh_bao · gia_dinh` |
 
-`thong-bao*` đi trước chặn «Chỉ xem» (vai xem vẫn đánh dấu đọc / đặt giờ yên lặng được). Push thật (Expo / APNs / FCM): chờ thiết bị.
+`thong-bao*` đi trước chặn «Chỉ xem» (vai xem vẫn đánh dấu đọc / đổi cài đặt thông báo được). Push thật (Expo / APNs / FCM): chờ thiết bị.
 
 ### Đóng băng chuỗi ngày (FR-03.06) + xuất CSV báo cáo tuần (FR-06.02) — chỉ thêm
 

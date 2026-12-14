@@ -131,9 +131,8 @@ async function baoLoiMoiQuaPush(fam: string, nguoi: string, dinhDanh: string | n
   const { caiDatTb, quyetDinhDay } = await import("./thong-bao.ts");     // nạp lười: thong-bao.ts nạp thanh-vien.ts
   for (const x of nhan) {
     if (await emailChuaXacMinh(q, x.id)) continue;
-    // theo thiết lập của người nhận: tắt nhóm «Thành viên gia đình» hoặc đang giờ yên lặng ⇒ không đẩy (banner + dòng thông báo vẫn có)
-    const nhaNhan = (await one<{ tz: string }>(`select f.tz from parents p join families f on f.id = p.family_id where p.id = $1`, [x.id]))?.tz ?? "Asia/Ho_Chi_Minh";
-    if (!quyetDinhDay("chu_y", "gia_dinh", new Date(), await caiDatTb(x.id), nhaNhan).day) continue;
+    // theo thiết lập của người nhận: tắt nhóm «Thành viên gia đình» ⇒ không đẩy (banner + dòng thông báo vẫn có); #1283: không còn giờ yên lặng
+    if (!quyetDinhDay("chu_y", "gia_dinh", await caiDatTb(x.id))) continue;
     n += await guiPushChoBaMe(x.id, { title: "Lời mời vào nhà", body: `${ai} mời bạn vào ${nha || "nhà"} trên AiiGrow`, data: { den: "/moi/vao", loai: "loi_moi" }, channelId: "gia_dinh" });
   }
   return n;

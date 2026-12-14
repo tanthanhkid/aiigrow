@@ -93,7 +93,7 @@ FR theo BRD mục 4 còn chưa trọn (mọi FR khác đã có ở máy chủ + 
 | FR-05.02 | đồng ý / từ chối ngay trên thông báo màn khoá | **chờ thiết bị** (push thật) |
 | FR-06.02 | xuất CSV | **xong** (PR rà soát 22/10); PDF: chưa làm; email tóm tắt tuần: **chờ** nhà cung cấp email |
 | FR-07.02 | cảnh báo nghiêm trọng qua push + email / SMS | **chờ thiết bị** / nhà cung cấp |
-| FR-08.01 | thông báo trong app: danh sách, gộp «Ken vừa nộp 3 nhiệm vụ», chưa đọc, giờ yên lặng, tắt từng nhóm (riêng mỗi Ba Mẹ) | **xong** (PR rà soát 22/10); push (Expo / APNs / FCM): **chờ thiết bị** |
+| FR-08.01 | thông báo trong app: danh sách, gộp «Ken vừa nộp 3 nhiệm vụ», chưa đọc, tắt từng nhóm (giờ yên lặng bỏ ở #1283) (riêng mỗi Ba Mẹ) | **xong** (PR rà soát 22/10); push (Expo / APNs / FCM): **chờ thiết bị** |
 | FR-09.06 | quản lý phiên bản agent, canary, bản tối thiểu | chưa làm (Should) |
 | FR-09.07, 10.03 | gói trả phí, nhập Screen Time / Family Link | ngoài giai đoạn (mục 5.5) |
 | FR-10.01 | SSO AiiGrow ↔ AiiRob, tiến độ học | chờ AiiRob (webhook bài đạt đã có) |
