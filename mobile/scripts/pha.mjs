@@ -1739,11 +1739,12 @@ await kichBan("Hôm nay (#701): «Cần Ba Mẹ để ý» cùng điều kiện 
   xet(!t.includes("đổi giờ hệ thống trên iPad"), "cảnh báo chỉ để biết không vào «Cần Ba Mẹ để ý»");
 });
 
-await kichBan("Hôm nay (Trang chủ gọn 14/11 — N8): «Cần Ba Mẹ để ý» chỉ 1 mục gấp nhất + «Tất cả ›»; «<Con> vừa làm xong» mở thẳng bằng chứng; lời xin «Cho 15 phút» một chạm ⇒ kết quả + Hoàn tác; «Không cho»", async () => {
+await kichBan("Hôm nay (Trang chủ gọn 14/11 — N8; #1280): «Cần Ba Mẹ để ý» tối đa 3 mục + «Xem tất cả N thông báo ›»; «<Con> vừa làm xong» mở thẳng bằng chứng; lời xin «Cho 15 phút» một chạm ⇒ kết quả + Hoàn tác; «Không cho»", async () => {
   await di("/hom-nay");
   xet(await doi("Cần Ba Mẹ để ý"), "mục «Cần Ba Mẹ để ý»");
   xet((await chu()).includes("iPad của Bảo Anh chưa được bảo vệ"), "nêu đúng máy chưa được bảo vệ");
-  xet(await doi("Tất cả ›"), "có «Tất cả ›» sang Thông báo");
+  await doi("Xem tất cả");
+  xet(/Xem tất cả \d+ thông báo ›/.test((await chu()) ?? ""), "#1280: cuối mục có «Xem tất cả N thông báo ›» sang Thông báo");
   xet(await doi(`${KEN} vừa làm xong`), "mục «<Con> vừa làm xong»");
   xet(await doi("Xem và duyệt 3 việc"), "nút «Xem và duyệt N việc»");
   await bam("Rửa chén sau bữa tối");
@@ -1789,6 +1790,25 @@ await kichBan("Hôm nay #727: số ở tiêu đề «Cần Ba Mẹ để ý» do
   xet(await doi("Máy thử hai chưa được bảo vệ"), "thẻ thứ hai");
   const t = await chu();
   xet(/Cần Ba Mẹ để ý 2(?!\d)/.test(t), "tiêu đề «Cần Ba Mẹ để ý 2» = 2 thẻ");
+  xet(t.includes("Xem tất cả 2 thông báo ›"), "#1280: «Xem tất cả 2 thông báo ›» = tổng máy chủ đếm");
+});
+
+await kichBan("Hôm nay #1280: «Cần Ba Mẹ để ý» chỉ 3 thông báo mới nhất + «Xem tất cả 5 thông báo ›» → màn Thông báo", async () => {
+  // 5 dòng máy chủ — «Mục thử 1» mới nhất … «Mục thử 5» cũ nhất; máy chủ xếp theo loại nên dòng mới nhất không đứng đầu danh sách gửi về
+  const dong = (k, loai, phut) => ({ id: `a:t${k}`, loai, tieu: `Mục thử ${k} cần xem`, phu: "09:00", luc: luc(phut), con: "c1", so: 1, nut: "Xem", den: `/canh-bao/t${k}` });
+  const ds = [dong(5, "canh_bao", 50), dong(2, "canh_bao", 20), dong(4, "chua_bao_ve", 40), dong(1, "chua_bao_ve", 10), dong(3, "chua_bao_ve", 30)];
+  kb["GET can-de-y"] = { ds, soChuong: 5, soTab: 5, soTheoCon: { c1: 5 }, soCaNha: 0 };
+  kb["GET cho-duyet"] = { ...coBan["GET cho-duyet"], yeuCau: [] };
+  kb["GET thong-bao"] = { ...coBan["GET thong-bao"], canDeY: ds, soChuong: 5 };
+  await di("/hom-nay");
+  xet(await doi("Xem tất cả 5 thông báo ›"), "cuối mục «Xem tất cả 5 thông báo ›» (N = tổng)");
+  const t = (await chu()) ?? "";
+  xet(/Cần Ba Mẹ để ý 5(?!\d)/.test(t), "tiêu đề vẫn đếm đủ 5");
+  xet([1, 2, 3].every((k) => t.includes(`Mục thử ${k} cần xem`)), "hiện 3 thông báo mới nhất");
+  xet(![4, 5].some((k) => t.includes(`Mục thử ${k} cần xem`)), "2 thông báo cũ hơn không vẽ trên Trang chủ");
+  xet(t.indexOf("Mục thử 1 cần xem") < t.indexOf("Mục thử 2 cần xem") && t.indexOf("Mục thử 2 cần xem") < t.indexOf("Mục thử 3 cần xem"), "mới nhất đứng trước");
+  await bam("Xem tất cả 5 thông báo ›");
+  xet(await doi("Cần trả lời"), "bấm «Xem tất cả» ⇒ màn Thông báo");
 });
 
 await kichBan("#1035: một bộ số «việc cần Ba Mẹ» — chấm Hôm nay = chuông «Cần trả lời» = Chờ duyệt «Cả nhà»; chấm Việc & quà = bài nộp + quà", async () => {
