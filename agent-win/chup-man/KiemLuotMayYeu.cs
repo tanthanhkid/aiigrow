@@ -127,7 +127,10 @@ internal static partial class ChupMain
             bool caoPhanGiai = false;
             DoCuon.Xoa();
             double batDau = DoCuon.BayGio;
-            var moc = new List<(string Luot, double Tu, double Den)>();
+            // mốc gửi từng bước (cùng đồng hồ DoCuon) — Windows GỘP các WM_MOUSEWHEEL còn trong hàng đợi thành một (cộng delta) khi app bận, nên số lần app
+            // «nhận» ít hơn số bước gửi; trễ thật của một bước tính từ lúc gửi tới lúc vị trí vẽ xong đã tới đích của bước đó
+            var gui = new double[2, 60];
+            var moc = new (string Luot, double Tu, double Den)[2];
             await Task.Run(() =>
             {
                 using var cho = new ChoChinhXac();
@@ -137,36 +140,43 @@ internal static partial class ChupMain
                     double tu = DoCuon.BayGio;
                     for (int i = 0; i < 60; i++)
                     {
+                        gui[luot, i] = DoCuon.BayGio;
                         GuiChuot(MeWheel, luot == 0 ? -buoc : buoc);
                         cho.Cho(nhip[luot * 60 + i]);
                     }
-                    lock (moc) moc.Add((luot == 0 ? "lăn xuống" : "lăn lên", tu, DoCuon.BayGio));
-                    cho.Cho(400);
+                    moc[luot] = (luot == 0 ? "lăn xuống" : "lăn lên", tu, DoCuon.BayGio);
+                    cho.Cho(700);
                 }
             });
             // cho app vẽ nốt bước cuối, rồi kiểm cờ đã tắt khi nghỉ cuộn
             for (int i = 0; i < 20; i++) { Bom(1); await Cho(40); }
             var mocLan = DoCuon.Lay();
             bool gopKhiNghi = DoCuon.CoGop(c);
-            Log($"{ten}: bước lăn {buoc} px · nhịp 16–30 ms (chờ {(caoPhanGiai ? "waitable timer độ phân giải cao" : "Sleep(1)")}) · {mocLan.Count(m => m.Loai == 'N')} bước app nhận · {mocLan.Count(m => m.Loai == 'D')} lần vị trí đổi");
+            Log($"{ten}: bước lăn {buoc} px · nhịp 16–30 ms (chờ {(caoPhanGiai ? "waitable timer độ phân giải cao" : "Sleep(1)")}) · gửi 2×60 bước · app nhận {mocLan.Count(m => m.Loai == 'N')} lần (Windows gộp bước khi app bận) · {mocLan.Count(m => m.Loai == 'D')} lần vị trí đổi");
 
             int loiTruoc = _loi;
             var tatCaTre = new List<double>();
             int tongDung = 0;
-            foreach (var (luot, tu, den) in moc)
+            int yDau = 0;
+            for (int luot = 0; luot < 2; luot++)
             {
-                var r = PhanTich(mocLan, tu, den + 300);
+                var (tenLuot, tu, den) = moc[luot];
+                int chieu = luot == 0 ? 1 : -1;
+                var r = PhanTich(mocLan, Enumerable.Range(0, 60).Select(i => gui[luot, i]).ToArray(), yDau, chieu, buoc, max, tu, den + 1500);
                 tatCaTre.AddRange(r.Tre);
                 tongDung += r.Dung;
-                Log($"KQ {luot}: {r.Nhan} bước nhận ({r.Tre.Count} bước dời) · trễ p50 {PhanVi(r.Tre, 50):0.0} · p95 {PhanVi(r.Tre, 95):0.0} · max {(r.Tre.Count > 0 ? r.Tre.Max() : 0):0.0} ms · đứng > {NguongDungMs:0} ms: {r.Dung} lần (nhảy gộp tối đa {r.GopToiDa} bước) · lần vẽ có WS_EX_COMPOSITED {r.CoGop}/{r.SoVe}");
-                if (r.Nhan < 50) { _loi++; Log($"LỖI {ten} {luot}: app chỉ nhận {r.Nhan}/60 bước lăn (SendInput không tới cửa sổ?)"); }
-                else if (r.SoVe == 0 || (double)r.CoGop / r.SoVe < NguongGop)
-                { _loi++; Log($"LỖI {ten} {luot}: khung cuộn không giữ WS_EX_COMPOSITED suốt lượt cuộn ({r.CoGop}/{r.SoVe} lần vẽ, cần ≥ {NguongGop:P0}) — thẻ có thể vẽ dở (#1295)"); }
+                Log($"KQ {tenLuot}: trễ gửi→vẽ xong p50 {PhanVi(r.Tre, 50):0.0} · p95 {PhanVi(r.Tre, 95):0.0} · max {Max(r.Tre):0.0} ms · đứng > {NguongDungMs:0} ms: {r.Dung} bước · "
+                    + $"app nhận {r.Nhan} lần (trễ nhận→vẽ xong p95 {PhanVi(r.TreTrongApp, 95):0.0} ms) · vẽ {r.SoVe} lần (khoảng giữa hai lần vẽ p50 {PhanVi(r.KhoangVe, 50):0.0} · max {Max(r.KhoangVe):0.0} ms) · "
+                    + $"có WS_EX_COMPOSITED {r.CoGop}/{r.SoVe} · y {yDau} → {r.YCuoi} (đích {r.Dich})");
+                if (r.YCuoi != r.Dich) { _loi++; Log($"LỖI {ten} {tenLuot}: vị trí cuối {r.YCuoi} ≠ đích {r.Dich} (bước lăn không tới khung cuộn?)"); }
+                if (r.SoVe == 0 || (double)r.CoGop / r.SoVe < NguongGop)
+                { _loi++; Log($"LỖI {ten} {tenLuot}: khung cuộn không giữ WS_EX_COMPOSITED suốt lượt cuộn ({r.CoGop}/{r.SoVe} lần vẽ, cần ≥ {NguongGop:P0}) — thẻ có thể vẽ dở (#1295)"); }
+                yDau = r.YCuoi;
             }
-            double p95 = PhanVi(tatCaTre, 95), maxTre = tatCaTre.Count > 0 ? tatCaTre.Max() : 0;
-            Log($"KQ lăn (cả hai lượt): {tatCaTre.Count} bước · trễ p50 {PhanVi(tatCaTre, 50):0.0} · p90 {PhanVi(tatCaTre, 90):0.0} · p95 {p95:0.0} · p99 {PhanVi(tatCaTre, 99):0.0} · max {maxTre:0.0} ms · đứng > {NguongDungMs:0} ms: {tongDung}");
+            double p95 = PhanVi(tatCaTre, 95);
+            Log($"KQ lăn (cả hai lượt): {tatCaTre.Count} bước · trễ gửi→vẽ xong p50 {PhanVi(tatCaTre, 50):0.0} · p90 {PhanVi(tatCaTre, 90):0.0} · p95 {p95:0.0} · p99 {PhanVi(tatCaTre, 99):0.0} · max {Max(tatCaTre):0.0} ms · đứng > {NguongDungMs:0} ms: {tongDung}");
             if (tatCaTre.Count > 0 && p95 > NguongP95Ms) { _loi++; Log($"LỖI {ten}: trễ cuộn p95 {p95:0.0} ms > {NguongP95Ms:0} ms (#1295: danh sách theo tay chậm)"); }
-            if (tongDung > 0) { _loi++; Log($"LỖI {ten}: {tongDung} lần danh sách đứng > {NguongDungMs:0} ms rồi nhảy (#1295)"); }
+            if (tongDung > 0) { _loi++; Log($"LỖI {ten}: {tongDung} bước danh sách đứng > {NguongDungMs:0} ms rồi nhảy (#1295)"); }
             if (gopKhiNghi) { _loi++; Log($"LỖI {ten}: nghỉ cuộn ~800 ms mà khung vẫn mang WS_EX_COMPOSITED (cờ thường trực làm ô nhập / khung vẽ lại liên tục — #1175)"); }
             else Log($"ok {ten}: nghỉ cuộn thì WS_EX_COMPOSITED đã tắt");
 
@@ -212,26 +222,39 @@ internal static partial class ChupMain
         finally { f.TopMost = false; f.Dispose(); }
     }
 
-    private sealed record KetQua(int Nhan, List<double> Tre, int Dung, int GopToiDa, int SoVe, int CoGop);
+    private sealed record KetQua(List<double> Tre, int Dung, List<double> TreTrongApp, int Nhan, List<double> KhoangVe, int SoVe, int CoGop, int YCuoi, int Dich);
 
-    /// <summary>Trễ mỗi bước có dời vị trí trong [tu, den]: mốc D đầu tiên sau bước đó. Bước không có D nào sau ⇒ đứng (trễ tính tới hết cửa sổ).</summary>
-    private static KetQua PhanTich(List<DoCuon.Moc> ds, double tu, double den)
+    private static double Max(List<double> a) => a.Count > 0 ? a.Max() : 0;
+
+    /// <summary>Một lượt lăn: bước k (gửi lúc gui[k]) có đích y0 + chiều·(k+1)·bước; trễ = mốc «D» đầu tiên sau lúc gửi mà vị trí đã tới đích đó. Không tới
+    /// trong cửa sổ ⇒ đứng (trễ tính tới hết cửa sổ). Kèm trễ trong app (N → D đầu tiên sau đó) và khoảng giữa hai lần vẽ để đọc log.</summary>
+    private static KetQua PhanTich(List<DoCuon.Moc> ds, double[] gui, int y0, int chieu, int buoc, int max, double tu, double den)
     {
         var trong = ds.Where(m => m.Ms >= tu && m.Ms <= den).ToList();
+        var ve = trong.Where(m => m.Loai == 'D').ToList();
         var tre = new List<double>();
-        int nhan = 0, dung = 0, gopMax = 0;
+        int dung = 0;
+        for (int k = 0; k < gui.Length; k++)
+        {
+            int dich = Math.Clamp(y0 + chieu * (k + 1) * buoc, 0, max);
+            var d = ve.FirstOrDefault(m => m.Ms >= gui[k] && (chieu > 0 ? m.Y >= dich : m.Y <= dich));
+            var t = d.Loai == 'D' ? d.Ms - gui[k] : den - gui[k];
+            tre.Add(t);
+            if (t > NguongDungMs) dung++;
+        }
+        var treApp = new List<double>();
         var cho = new List<double>();
+        int nhan = 0;
         foreach (var m in trong)
         {
             if (m.Loai == 'N') { nhan++; if (m.Doi) cho.Add(m.Ms); continue; }
-            if (cho.Count == 0) continue;
-            foreach (var t in cho) { var d = m.Ms - t; tre.Add(d); if (d > NguongDungMs) dung++; }
-            gopMax = Math.Max(gopMax, cho.Count);
+            foreach (var t in cho) treApp.Add(m.Ms - t);
             cho.Clear();
         }
-        foreach (var t in cho) { tre.Add(den - t); dung++; }
-        var ve = trong.Where(m => m.Loai == 'D').ToList();
-        return new KetQua(nhan, tre, dung, gopMax, ve.Count, ve.Count(m => m.Gop));
+        var khoang = new List<double>();
+        for (int i = 1; i < ve.Count; i++) khoang.Add(ve[i].Ms - ve[i - 1].Ms);
+        int dichCuoi = Math.Clamp(y0 + chieu * gui.Length * buoc, 0, max);
+        return new KetQua(tre, dung, treApp, nhan, khoang, ve.Count, ve.Count(m => m.Gop), ve.Count > 0 ? ve[^1].Y : y0, dichCuoi);
     }
 
     private static double PhanVi(List<double> a, double p)

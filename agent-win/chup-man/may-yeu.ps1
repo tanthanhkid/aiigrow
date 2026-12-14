@@ -9,7 +9,9 @@ param(
   [Parameter(Mandatory = $true)][string]$Ra,
   [int]$SoNhan = 2,
   [int]$RamMB = 2048,
-  [int]$HanGiay = 300
+  [int]$HanGiay = 300,
+  [double]$CpuPhanTram = -1,      # % CPU toàn máy cho job; -1 = 100/số nhân (~1 nhân); 0 = không giới hạn CPU
+  [int]$TienTrinhNen = 1          # số tiến trình nền ăn CPU (0 = không)
 )
 $ErrorActionPreference = 'Stop'
 
@@ -71,8 +73,11 @@ public static class MayYeu
         ext.Basic.Affinity = new UIntPtr(affinity);
         ext.JobMemoryLimit = new UIntPtr(ramBytes);
         if (!SetInformationJobObject(job, 9 /* JobObjectExtendedLimitInformation */, ref ext, Marshal.SizeOf(typeof(ExtendedLimit)))) throw new Win32Exception();
-        var cpu = new CpuRate { ControlFlags = CpuEnable | CpuHardCap, CpuRateValue = cpuRate };
-        if (!SetInformationJobObject(job, 15 /* JobObjectCpuRateControlInformation */, ref cpu, Marshal.SizeOf(typeof(CpuRate)))) throw new Win32Exception();
+        if (cpuRate > 0)
+        {
+            var cpu = new CpuRate { ControlFlags = CpuEnable | CpuHardCap, CpuRateValue = cpuRate };
+            if (!SetInformationJobObject(job, 15 /* JobObjectCpuRateControlInformation */, ref cpu, Marshal.SizeOf(typeof(CpuRate)))) throw new Win32Exception();
+        }
 
         var si = new StartupInfo(); si.cb = Marshal.SizeOf(typeof(StartupInfo));
         ProcInfo pi;
@@ -94,27 +99,33 @@ public static class MayYeu
 '@
 
 $soNhanMay = [Environment]::ProcessorCount
-$cpuPhanTram = [math]::Round(100.0 / $soNhanMay, 2)          # ~1 nhân
-$cpuRate = [uint32]([math]::Round(10000.0 / $soNhanMay))       # đơn vị 1/100 %
+if ($CpuPhanTram -lt 0) { $CpuPhanTram = 100.0 / $soNhanMay }   # ~1 nhân
+$cpuPhanTram = [math]::Round($CpuPhanTram, 2)
+$cpuRate = [uint32]([math]::Round($CpuPhanTram * 100))           # đơn vị 1/100 %; 0 = không bật giới hạn CPU
 $affinity = [uint64]((1 -shl [math]::Min($SoNhan, $soNhanMay)) - 1)
 Add-Type -AssemblyName System.Windows.Forms
 $man = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $ramMay = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB, 1)
 Write-Host "== Máy yếu giả lập (#1315)"
 Write-Host ("   runner: {0} nhân logic, RAM {1} GB, màn {2}×{3}, scale 100% (DPI hệ thống)" -f $soNhanMay, $ramMay, $man.Width, $man.Height)
-Write-Host ("   job   : CPU cứng {0} % toàn máy (~1 nhân) · affinity 0x{1:X} ({2} nhân) · RAM commit ≤ {3} MB" -f $cpuPhanTram, $affinity, [math]::Min($SoNhan, $soNhanMay), $RamMB)
+Write-Host ("   job   : CPU cứng {0} % toàn máy (0 = không giới hạn) · affinity 0x{1:X} ({2} nhân) · RAM commit ≤ {3} MB" -f $cpuPhanTram, $affinity, [math]::Min($SoNhan, $soNhanMay), $RamMB)
 
-# tiến trình nền ăn CPU trên cùng các nhân (ngoài job)
-$an = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList '-NoProfile', '-Command', 'while ($true) { $x = 0; for ($i = 0; $i -lt 1000000; $i++) { $x += $i } }' -PassThru -WindowStyle Hidden
-$an.ProcessorAffinity = [IntPtr][int64]$affinity
-Write-Host ("   nền   : PID {0} vòng lặp bận, ưu tiên {1}, affinity 0x{2:X}" -f $an.Id, $an.PriorityClass, [int64]$an.ProcessorAffinity)
+# tiến trình nền ăn CPU trên cùng các nhân (ngoài job), ưu tiên thường
+$nen = @()
+for ($k = 0; $k -lt $TienTrinhNen; $k++) {
+  $an = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList '-NoProfile', '-Command', 'while ($true) { $x = 0; for ($i = 0; $i -lt 1000000; $i++) { $x += $i } }' -PassThru -WindowStyle Hidden
+  $an.ProcessorAffinity = [IntPtr][int64]$affinity
+  $an.PriorityClass = 'Normal'
+  Write-Host ("   nền   : PID {0} vòng lặp bận, ưu tiên {1}, affinity 0x{2:X}" -f $an.Id, $an.PriorityClass, [int64]$an.ProcessorAffinity)
+  $nen += $an
+}
 
 New-Item -ItemType Directory -Force $Ra | Out-Null
 $env:AIIGROW_DO_CUON = '1'
 try {
   $ma = [MayYeu]::Chay($Exe, ('--chup-man "{0}" --kiem-luot-may-yeu' -f $Ra), (Split-Path $Exe), $cpuRate, $affinity, [uint64]$RamMB * 1MB, $HanGiay)
 } finally {
-  Stop-Process -Id $an.Id -Force -ErrorAction SilentlyContinue
+  $nen | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
   Remove-Item Env:AIIGROW_DO_CUON -ErrorAction SilentlyContinue
 }
 Write-Host ("   RAM job dùng tối đa: {0} MB · mã thoát {1}" -f ([MayYeu]::DinhRam -shr 20), $ma)
