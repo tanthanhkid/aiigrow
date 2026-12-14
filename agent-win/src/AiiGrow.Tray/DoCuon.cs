@@ -6,8 +6,9 @@ namespace AiiGrow.Tray;
 /// <summary>
 /// #1315: nhật ký đo cuộn cho CI «lướt máy yếu» (agent-win/chup-man --kiem-luot-may-yeu, workflow luot-may-yeu-win.yml). CHỈ bật khi biến môi trường
 /// <c>AIIGROW_DO_CUON=1</c> (đọc một lần lúc nạp lớp) — mặc định tắt: mọi hàm trả về ngay, bản phát hành không ghi gì, không giữ gì.
-/// Ghi hai loại mốc (đồng hồ Stopwatch, ms): «N» = khung cuộn nhận một bước bánh xe (CuonGop.BanhXe), «D» = vị trí cuộn đã đổi và đã vẽ xong
-/// (CuonGop.BatVe) kèm cờ WS_EX_COMPOSITED của khung / cửa sổ ngay lúc đó. Bộ kiểm tính trễ = mốc D đầu tiên sau mỗi N.
+/// Ghi ba loại mốc (đồng hồ Stopwatch, ms): «N» = khung cuộn nhận một bước bánh xe (CuonGop.BanhXe), «A» = app bắt đầu áp vị trí đích (CuonGop.Ap —
+/// ngay khi nhận nếu đã qua một khung hình, hoặc ở nhịp timer), «D» = vị trí đã đổi và vẽ xong (CuonGop.BatVe) kèm cờ WS_EX_COMPOSITED của khung /
+/// cửa sổ ngay lúc đó. Bộ kiểm tính trễ áp = mốc A đầu tiên sau mỗi N; trễ tới màn = mốc D.
 /// </summary>
 internal static class DoCuon
 {
@@ -34,6 +35,13 @@ internal static class DoCuon
     {
         if (!Bat) return;
         Them(new Moc('N', BayGio, y, seDoi, false));
+    }
+
+    /// <summary>App bắt đầu áp vị trí đích <paramref name="y"/> (trước lượt vẽ).</summary>
+    internal static void Ap(Control c, int y)
+    {
+        if (!Bat) return;
+        Them(new Moc('A', BayGio, y, true, false));
     }
 
     /// <summary>Vị trí cuộn đã áp và khung đã vẽ lại xong.</summary>

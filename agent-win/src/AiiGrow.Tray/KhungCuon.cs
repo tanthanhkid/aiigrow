@@ -69,6 +69,7 @@ internal sealed class CuonGop : IDisposable
         _dich = null;
         y = Math.Clamp(y, 0, ToiDa);
         if (y == ViTri) return;
+        DoCuon.Ap(_c, y);   // #1315: chỉ ghi khi bật AIIGROW_DO_CUON
         BatGop();
         TatVe();
         try { _c.AutoScrollPosition = new Point(-_c.AutoScrollPosition.X, y); }
