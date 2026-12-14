@@ -1,4 +1,4 @@
-// Nút chuông Thông báo (FR-08.01) — tròn 44, số đỏ = số mục «Cần Ba Mẹ để ý» (`soChuong`, L19 06/11; máy chủ cũ: thông báo chưa đọc). Tải lại mỗi lần màn chứa nó được mở lại.
+// Nút chuông Thông báo (FR-08.01) — tròn 44, số = số thông báo CHƯA ĐỌC của Ba Mẹ này (`soChuaDoc`, #1281; máy chủ trước đó: `soChuong` = số mục «Cần Ba Mẹ để ý»). Tải lại mỗi lần màn chứa nó được mở lại.
 import { memo, useCallback, useState } from "react";
 import { Text } from "react-native";
 import Animated from "react-native-reanimated";
@@ -17,7 +17,7 @@ export const ChuongTb = memo(function ChuongTb() {
   const { st: stSo, bat } = useBat();
   useKhiTang(nap, useCallback(() => { rung(); bat(); }, [rung, bat]));   // có việc mới ⇒ chuông rung (lần tải đầu không rung)
   useFocusEffect(useCallback(() => {
-    bm.goi<{ chuaDoc: number; soChuong?: number }>("thong-bao").then((r) => setSo(soTrenChuong(r))).catch(() => {});
+    bm.goi<{ chuaDoc: number; soChuong?: number; soChuaDoc?: number }>("thong-bao").then((r) => setSo(soTrenChuong(r))).catch(() => {});
   }, []));
   return (
     <NhanMen onPress={() => router.push("/thong-bao")} accessibilityRole="button" accessibilityLabel={so ? `Thông báo, ${so} mới` : "Thông báo"} muc="chip" sang men={MEN.sang}

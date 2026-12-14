@@ -83,11 +83,80 @@ export async function luuCaiDatTb(parent: string, b: { tat?: unknown; daTach?: u
   return { yenLang: YEN_LANG_CU, tat: [...new Set(tat)] };
 }
 
+/** Đánh dấu đọc đến mốc `den` (kiểu cũ: mọi thông báo có lúc ≤ den là đã đọc). App đã phát gọi khi mở màn Thông báo. */
 export async function danhDauDoc(parent: string, den = new Date()) {
   await bangTvTb();
   await q(`insert into ba_me_tb(parent_id, doc_den) values ($1, $2::timestamptz)
            on conflict (parent_id) do update set doc_den = greatest(coalesce(ba_me_tb.doc_den, $2::timestamptz), $2::timestamptz), updated_at = now()`,
     [parent, den.toISOString()]);
+}
+
+// #1281: đã đọc / chưa đọc TỪNG thông báo, riêng từng Ba Mẹ (bảng tb_da_doc — schema SCHEMA_TV_TB): một dòng (parent_id, tb_id, luc = lúc bấm đọc).
+// Một thông báo là đã đọc khi: lúc của nó ≤ ba_me_tb.doc_den («Đánh dấu đã đọc hết» / app cũ mở màn) HOẶC ≤ lúc Ba Mẹ bấm đọc đúng id đó.
+// So theo lúc (không chỉ theo id) vì vài mục «Cần Ba Mẹ để ý» giữ nguyên id khi có cái mới (app_moi:<máy> thêm app ⇒ lúc mới ⇒ chưa đọc lại).
+// Riêng «chua_bao_ve:<máy>»: lúc = lần cuối máy đồng bộ (đổi liên tục) ⇒ chỉ xét id đã đọc hay chưa.
+const DOC_THEO_ID = (x: { id: string }) => x.id.startsWith("chua_bao_ve:");
+const NGAY_GIU_DOC = 30;   // dòng đã đọc giữ 30 ngày (thông báo chỉ lấy 14 ngày)
+
+type DaDoc = { docDen: number; theoId: Map<string, number> };
+
+/** Trạng thái đọc của một Ba Mẹ (mốc đọc hết + từng id đã bấm). */
+export async function docDaDoc(parent: string): Promise<DaDoc> {
+  await bangTvTb();
+  const [cd, rows] = await Promise.all([one<{ doc_den: Date | null }>(`select doc_den from ba_me_tb where parent_id = $1`, [parent]),
+    q<{ tb_id: string; luc: Date }>(`select tb_id, luc from tb_da_doc where parent_id = $1`, [parent])]);
+  return { docDen: cd?.doc_den ? new Date(cd.doc_den).getTime() : 0, theoId: new Map(rows.map((r) => [r.tb_id, new Date(r.luc).getTime()])) };
+}
+
+/** Thông báo `x` đã đọc chưa (thuần, test được). */
+export function daDocTb(x: { id: string; luc: string }, dd: DaDoc): boolean {
+  const r = dd.theoId.get(x.id);
+  if (DOC_THEO_ID(x)) return r !== undefined;
+  const t = Date.parse(x.luc);
+  if (!Number.isFinite(t)) return r !== undefined;
+  return dd.docDen >= t || (r !== undefined && r >= t);
+}
+
+/** Bấm một thông báo ⇒ đã đọc (chỉ của Ba Mẹ này). `id` là id dòng máy chủ trả (e:… / a:… / m:… / con_xin:… …). */
+export async function danhDauDocMot(parent: string, id: string, now = new Date()) {
+  await bangTvTb();
+  await q(`insert into tb_da_doc(parent_id, tb_id, luc) values ($1, $2, $3::timestamptz)
+           on conflict (parent_id, tb_id) do update set luc = greatest(tb_da_doc.luc, excluded.luc)`, [parent, id, now.toISOString()]);
+  await q(`delete from tb_da_doc where parent_id = $1 and luc < $2::timestamptz`, [parent, new Date(now.getTime() - NGAY_GIU_DOC * 86_400_000).toISOString()]);
+}
+
+/** «Đánh dấu đã đọc hết»: mốc đọc = bây giờ + ghi từng id đang có (`ids` — để mục chỉ xét theo id cũng thành đã đọc). */
+export async function danhDauDocHet(parent: string, ids: readonly string[], now = new Date()) {
+  await danhDauDoc(parent, now);
+  const ds = [...new Set(ids)].slice(0, 500);
+  if (ds.length) await q(`insert into tb_da_doc(parent_id, tb_id, luc) select $1, x, $3::timestamptz from unnest($2::text[]) as x
+           on conflict (parent_id, tb_id) do update set luc = greatest(tb_da_doc.luc, excluded.luc)`, [parent, ds, now.toISOString()]);
+  await q(`delete from tb_da_doc where parent_id = $1 and luc < $2::timestamptz`, [parent, new Date(now.getTime() - NGAY_GIU_DOC * 86_400_000).toISOString()]);
+}
+
+/** Dòng «Để biết» trùng một mục «Cần Ba Mẹ để ý» đang có (cùng loại, cùng Con / cùng máy) ⇒ không hiện lại, không đếm (cùng luật app — thong-bao/index.tsx).
+ *  Cùng id ⇒ luôn gom; còn lại chỉ gom dòng chưa đọc: dòng đã đọc (lời xin cũ đã trả lời…) vẫn ở «Để biết». Thuần, test được. */
+const LOAI_GOM: Partial<Record<NhomTb, string>> = { yeu_cau: "con_xin", xin_app: "con_xin", mo_tep: "con_xin", mat_mang: "mat_mang", nhiem_vu: "nop_bai", canh_bao: "canh_bao", canh_bao_no: "canh_bao" };
+export function daGomVaoCanDeY(x: { id: string; nhom: string; moi: boolean; con: string | null; may?: string | null; den: string; tieu: string },
+  gom: readonly { id: string; loai: string; con: string | null; may?: string; tieu: string }[]): boolean {
+  if (gom.some((g) => g.id === x.id)) return true;   // cùng một cảnh báo (a:<id>) ở cả hai nơi ⇒ luôn chỉ một dòng, kể cả khi đã đọc
+  if (!x.moi) return false;
+  const l = LOAI_GOM[x.nhom as NhomTb];
+  if (l && gom.some((g) => g.loai === l && (x.nhom === "mat_mang" && x.may ? g.may === x.may : !x.con || g.con === x.con))) return true;
+  return x.nhom === "qua" && !!x.con && x.den === "/diem-qua" && gom.some((g) => g.loai === "qua" && g.con === x.con && g.tieu === x.tieu);
+}
+
+/** GET thong-bao đầy đủ (#1281): dòng thời gian + «Cần Ba Mẹ để ý», mỗi dòng có `daDoc`; dòng «Để biết» trùng mục cần để ý có `gom: true`;
+ *  `soChuaDoc` = số thông báo chưa đọc HIỆN trên màn (mục cần để ý chưa đọc + dòng không gom chưa đọc) — số trên chuông và chấm tab Hôm nay. */
+export async function thongBaoDayDu<C extends { id: string; loai: string; con: string | null; may?: string; tieu: string; luc: string }>(
+  bm: BaMe, canDeYCho: readonly C[] | Promise<readonly C[]>, now = new Date()) {
+  // nhận Promise ⇒ chạy song song với canDeY của người gọi (mọi nhánh gắn vào Promise.all ngay — không để lời hứa bị từ chối mà chưa ai bắt)
+  const ddCho = docDaDoc(bm.id);
+  const [dd, tb0, canDeY] = await Promise.all([ddCho, ddCho.then((x) => dsThongBao(bm, now, x)), canDeYCho]);
+  const cdy = canDeY.map((x) => ({ ...x, daDoc: daDocTb(x, dd) }));
+  const ds = tb0.ds.map((x) => ({ ...x, daDoc: !x.moi, gom: daGomVaoCanDeY(x, canDeY) }));
+  const soChuaDoc = cdy.filter((x) => !x.daDoc).length + ds.filter((x) => !x.gom && !x.daDoc).length;
+  return { ...tb0, ds, canDeY: cdy, soChuaDoc };
 }
 
 /** Có đẩy (push) dòng này không: nhóm bị tắt ⇒ không, TRỪ cảnh báo nghiêm trọng (#1037: riêng nhóm `mat_mang` tắt thì
@@ -161,7 +230,7 @@ function tuSuKien(e: SuKien): Omit<ThongBao, "moi" | "day" | "imLang" | "so" | "
 }
 
 /** Dòng thời gian thông báo của một Ba Mẹ: mới nhất trước, đã gộp, kèm cờ mới / có đẩy (`imLang` luôn false — #1283, giữ cho app cũ). */
-export async function dsThongBao(bm: BaMe, now = new Date()) {
+export async function dsThongBao(bm: BaMe, now = new Date(), daDoc?: DaDoc) {
   const cd = await caiDatTb(bm.id);
   const tu = new Date(now.getTime() - NGAY_GIU * 86_400_000).toISOString();
   const sk = await q<SuKien>(
@@ -210,7 +279,7 @@ export async function dsThongBao(bm: BaMe, now = new Date()) {
     }
     gop.push({ ...x, cuoiT: x.t, ten: [/«(.*)»/.exec(x.tieu)?.[1] ?? ""] });
   }
-  const docDen = cd.docDen ? new Date(cd.docDen).getTime() : 0;
+  const dd = daDoc ?? await docDaDoc(bm.id);   // #1281: đọc theo từng thông báo (+ mốc đọc hết cũ)
   const ds: ThongBao[] = gop.slice(0, 100).map((g) => {
     if (g.so > 1) {
       const ten = /^(.*) vừa nộp/.exec(g.tieu)?.[1] ?? "Con";
@@ -219,7 +288,7 @@ export async function dsThongBao(bm: BaMe, now = new Date()) {
       if (g.con) g.den = `/cho-duyet?con=${g.con}`;   // #1054: nhiều bài nộp gộp một dòng ⇒ Chờ duyệt lọc đúng bé (không cuộn tới riêng một bài)
     }
     const day = quyetDinhDay(g.muc, g.nhom, cd), imLang = false;
-    return { id: g.id, nhom: g.nhom, muc: g.muc, tieu: g.tieu, phu: g.phu, luc: g.luc, con: g.con, ...(g.may ? { may: g.may } : {}), den: g.den, so: g.so, moi: g.t > docDen, day, imLang };
+    return { id: g.id, nhom: g.nhom, muc: g.muc, tieu: g.tieu, phu: g.phu, luc: g.luc, con: g.con, ...(g.may ? { may: g.may } : {}), den: g.den, so: g.so, moi: !daDocTb({ id: g.id, luc: g.luc }, dd), day, imLang };
   });
   return { ds, chuaDoc: ds.filter((x) => x.moi).length, caiDat: { yenLang: YEN_LANG_CU, tat: cd.tat }, nhom: NHOM_TB.map((k) => ({ ma: k, ten: TEN_NHOM_TB[k] })) };
 }

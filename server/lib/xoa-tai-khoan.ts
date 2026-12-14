@@ -93,6 +93,7 @@ export async function xoaTaiKhoan(bm: BaMe, b: { matKhau?: unknown; kiemTra?: un
       await t(`delete from sessions where parent_id = $1`, [bm.id]);
       await t(`delete from ba_me_mxh where parent_id = $1`, [bm.id]);   // vào lại bằng Google / Facebook ⇒ tài khoản mới, không về dòng đã xoá
       await t(`delete from ba_me_tb where parent_id = $1`, [bm.id]);
+      await t(`delete from tb_da_doc where parent_id = $1`, [bm.id]);   // #1281
       await t(`delete from ho_tro where family_id = $1 and tu = 'ba_me' and nguoi = $2`, [bm.family_id, bm.id]);
       await t(`delete from messages where family_id = $1 and parent_id = $2`, [bm.family_id, bm.id]);
       await t(`delete from otp where dinh_danh = $1`, [toi.dinh_danh]);

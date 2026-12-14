@@ -235,7 +235,7 @@ Xử lý: `server/lib/thanh-vien.ts`, `thong-bao.ts`, router `api-gia-dinh.ts` (
 | `POST thanh-vien/:id/vai {vai}` | Chủ đổi quyền thành viên (không đổi Chủ, không tự đổi) → `{vai}` |
 | `POST thanh-vien/:id/moi-ra` | Chủ mời ra: vai `roi` (giữ tên cho lịch sử «ai duyệt»), xoá mọi phiên, không đăng nhập lại được |
 | `GET thong-bao` | dòng thời gian 14 ngày của RIÊNG Ba Mẹ đang gọi → `{ds[{id, nhom, muc, tieu, phu, luc, con, den, so, moi, day, imLang}], chuaDoc, caiDat, nhom[]}` (#1283: `imLang` luôn `false`, `caiDat.yenLang` là hằng số «tắt» cho app cũ). Dựng từ nhật ký + cảnh báo; nộp nhiệm vụ cùng Con cách nhau ≤ 60 phút gộp một dòng («Ken vừa nộp 3 nhiệm vụ»); việc chính mình làm không báo, việc Ba Mẹ khác làm thì báo. `den` = đường app để mở. `day` = có đẩy push không (nhóm tắt ⇒ false, trừ `nghiem_trong`; riêng `mat_mang` tắt thì cả nghiêm trọng cũng không đẩy); không xét giờ |
-| `POST thong-bao/doc {den?}` | đánh dấu đã đọc tới `den` (mặc định bây giờ) |
+| `POST thong-bao/doc {id} \| {het: true} \| {den?}` | #1281 — đã đọc lưu theo TỪNG Ba Mẹ (bảng `tb_da_doc`): `{id}` = một dòng (id của `ds[]` hoặc `canDeY[]`) đã đọc · `{het: true}` = «Đánh dấu đã đọc hết» · `{}` (app đã phát, khi mở màn) = đọc hết · `{den}` = đọc tới mốc `den` (cũ). `id` không phải chuỗi 1–200 ký tự ⇒ 400 `thieu_ma`. Có cái mới cùng id sau lúc bấm (vd `app_moi:<máy>` thêm app) ⇒ chưa đọc lại |
 | `GET/POST thong-bao/cai-dat {tat?: nhom[]}` | thiết lập riêng từng Ba Mẹ (#1283: bỏ giờ yên lặng — `yenLang` app cũ gửi bị bỏ qua, phản hồi vẫn có `yenLang` hằng số «tắt»); `nhom`: `nhiem_vu · yeu_cau · qua · thanh_tich · ba_me_khac · canh_bao · gia_dinh` |
 
 `thong-bao*` đi trước chặn «Chỉ xem» (vai xem vẫn đánh dấu đọc / đổi cài đặt thông báo được). Push thật (Expo / APNs / FCM): chờ thiết bị.
@@ -570,7 +570,8 @@ chỉ sự kiện máy chủ nhận SAU `sau` (thiếu/sai ⇒ 10 phút trước
 |---|---|
 | `GET gia-dinh` | thêm `soChuong` (số trên chuông) và mỗi `con[]`: `coPin`, `matMang: [{mayId, ten, nen, tu, phut}]` (dòng «Máy mất mạng · Laptop ›» + nút «Lấy mã mở máy») |
 | `GET can-de-y` | «Cần Ba Mẹ để ý» → `{ds: [...], soChuong}` — `soChuong` = `ds.length` (đúng số mục, không đếm «Để biết») |
-| `GET thong-bao` | như cũ + `canDeY` (= `can-de-y.ds`) + `soChuong`. Các dòng cũ (`ds`) là phần «Để biết» |
+| `GET thong-bao` | như cũ + `canDeY` (= `can-de-y.ds`) + `soChuong`. Các dòng cũ (`ds`) là phần «Để biết». #1281: mỗi dòng `ds[]` / `canDeY[]` thêm `daDoc` (riêng Ba Mẹ đang gọi; `moi = !daDoc`); dòng `ds[]` trùng một mục `canDeY` thêm `gom: true` (app không hiện lại); `soChuaDoc` = số chưa đọc hiện trên màn (= chuông, chấm tab Hôm nay). GET không đánh dấu đọc |
+| `GET can-de-y?tb=1` | #1281: như `GET can-de-y` + `soChuaDoc` (cùng số với `GET thong-bao`) — thanh tab dùng cho chấm Hôm nay |
 
 Mục `can-de-y.ds[]`: `{id, loai, tieu, phu, luc, con, may?, so, nut, den}` — xếp theo loại rồi mới trước:
 `mat_mang` («Laptop của Bảo Anh mất mạng» · «19:30 · Con cần mã để mở máy» · nút «Lấy mã» → `/may/<id>/ma-offline`) · `quen_pin` («Bảo Anh quên PIN vào máy» →

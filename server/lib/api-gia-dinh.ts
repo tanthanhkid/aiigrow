@@ -3,9 +3,9 @@
 //   cần đăng nhập:       GET thanh-vien · POST thanh-vien/moi · POST thanh-vien/moi/:id/gui-lai · POST thanh-vien/moi/:id/huy
 //                        POST thanh-vien/:id/quyen (bí danh /vai) · POST thanh-vien/:id/moi-ra · POST thanh-vien/roi-nha
 //                        GET moi/cho-toi · GET moi/nha-cu · POST moi/nhan {id | ma, huong?} · POST moi/tu-choi {id | ma} · GET|POST moi/rut-lai · GET con/:id/bao-cao/csv
-//                        GET thong-bao · POST thong-bao/doc · GET/POST thong-bao/cai-dat · POST thong-bao/push-token[/huy]
+//                        GET thong-bao · POST thong-bao/doc {id | het} · GET/POST thong-bao/cai-dat · POST thong-bao/push-token[/huy]
 // Thông báo là của RIÊNG từng người ⇒ Người trông giúp vẫn đánh dấu đã đọc / đổi cài đặt thông báo được (đi trước chặn quyền của api-m).
-import { docJson, json } from "./api.ts";
+import { docJson, json, loi } from "./api.ts";
 import { q } from "./db.ts";
 import { taoPhien, type BaMe } from "./auth.ts";
 import { laChuNha, quyenCua, vaiCu } from "./quyen.ts";
@@ -34,11 +34,27 @@ export async function xuLyThongBao(req: Request, bm: BaMe, p: string[]): Promise
   if (p[0] !== "thong-bao") return null;
   const d = p.join("/"), get = req.method === "GET", post = req.method === "POST";
   // 06/11 (L19): thêm `canDeY[]` + `soChuong` (= số mục «Cần Ba Mẹ để ý» — số trên chuông), lib/can-de-y.ts
-  if (d === "thong-bao" && get) { const [tb0, c] = await Promise.all([tb.dsThongBao(bm), canDeY(bm.family_id)]); return json({ ...tb0, canDeY: c.ds, soChuong: c.soChuong }); }
+  // #1281: mỗi dòng (ds + canDeY) có `daDoc`; dòng «Để biết» trùng mục cần để ý có `gom`; `soChuaDoc` = số chưa đọc (chuông + chấm tab Hôm nay).
+  // `soChuong` giữ nghĩa cũ (số mục cần để ý) cho app đã phát.
+  if (d === "thong-bao" && get) {
+    const cho = canDeY(bm.family_id);
+    const [r, c] = await Promise.all([tb.thongBaoDayDu(bm, cho.then((x) => x.ds)), cho]);
+    return json({ ...r, soChuong: c.soChuong });
+  }
+  // #1281: POST thong-bao/doc {id} = một thông báo đã đọc · {het: true} = «Đánh dấu đã đọc hết» · {} = app đã phát (mở màn ⇒ đọc hết) · {den} = đọc tới mốc (cũ)
   if (d === "thong-bao/doc" && post) {
     const b = await docJson(req);
-    const den = b.den ? new Date(String(b.den)) : new Date();
-    await tb.danhDauDoc(bm.id, Number.isFinite(den.getTime()) && den <= new Date() ? den : new Date());
+    if (b.id !== undefined) {
+      if (typeof b.id !== "string" || !b.id || b.id.length > 200) return loi("thieu_ma", "Thiếu mã thông báo");
+      await tb.danhDauDocMot(bm.id, b.id);
+      return json({ ok: true });
+    }
+    if (b.den && b.het !== true) {
+      const den = new Date(String(b.den));
+      await tb.danhDauDoc(bm.id, Number.isFinite(den.getTime()) && den <= new Date() ? den : new Date());
+      return json({ ok: true });
+    }
+    await tb.danhDauDocHet(bm.id, (await canDeY(bm.family_id)).ds.map((x) => x.id));
     return json({ ok: true });
   }
   if (d === "thong-bao/cai-dat" && get) { const c = await tb.caiDatTb(bm.id);

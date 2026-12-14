@@ -138,6 +138,12 @@ test("chuông: soChuong thắng chuaDoc (máy chủ cũ chỉ có chuaDoc)", () 
   assert.equal(soTrenChuong({}), 0);
 });
 
+test("chuông #1281: soChuaDoc (chưa đọc) thắng soChuong / chuaDoc", () => {
+  assert.equal(soTrenChuong({ soChuaDoc: 2, soChuong: 5, chuaDoc: 9 }), 2);
+  assert.equal(soTrenChuong({ soChuaDoc: 0, soChuong: 5 }), 0, "đọc hết ⇒ chuông không số dù còn việc cần trả lời");
+  assert.equal(soTrenChuong({ soChuaDoc: null, soChuong: 4 }), 4, "máy chủ chưa có soChuaDoc ⇒ như trước");
+});
+
 test("Thêm con từ Cả nhà: chip tuổi ⇒ năm sinh đại diện; 10–12 rơi vào Teen (≥ 11 tuổi); chưa chọn ⇒ null (them-9ozp26pq)", () => {
   assert.deepEqual(CHIP_TUOI.map((c) => c.chu), ["4–5", "6–7", "8–9", "10–12", "13+"]);
   assert.equal(namTuChipTuoi(2, 2026), 2017);
