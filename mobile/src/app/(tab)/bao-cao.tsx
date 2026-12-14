@@ -70,7 +70,7 @@ export default function TabBaoCao() {
   // #1064: viên chọn tuần «‹ Tuần này ›» (lùi / tới từng tuần) — #1304 (Bàn them-gftgyspn .hang/.tuan): nằm TRONG dải trời, cùng hàng với viên bé, sát phải;
   // viên kem cao 34 bo 17 như viên bé. Hàng kéo lên 2 (marginTop -2) để dải không cao hơn 124 (tiêu đề 44 + khe 10 + hàng 34 + đệm 38 = 126)
   const hangTuan = (vien: ReactNode) => (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, height: 34, marginTop: -2 }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: hep ? 6 : 8, height: 34, marginTop: -2 }}>
       {vien}
       <View style={{ flexShrink: 0, marginLeft: "auto", height: 34, flexDirection: "row", alignItems: "center", paddingHorizontal: 2, borderRadius: 17,
         backgroundColor: "#FFFBF5", boxShadow: "0px 3px 8px -2px rgba(120,98,70,0.35), inset 0px 1px 0px #FFFFFF" }}>

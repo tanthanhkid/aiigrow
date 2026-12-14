@@ -165,10 +165,11 @@ function VongNho({ co, tiLe, children }: { co: number; tiLe?: number; children: 
 export function VienBeDangXem({ be, tienDo, gon }: { be: Be; tienDo?: number; /** #1304 (Bàn them-gftgyspn .be): viên gọn cùng hàng chọn tuần — không giãn hết hàng, bỏ chữ «Đổi bé ở Hôm nay ›» (nhãn đọc vẫn giữ) */ gon?: boolean }) {
   const s = saoTu(be), sao = chuVien(s);
   // #1289 (CI 11/12, CAT-NGAN ở 320px): số sao và «Đổi bé ở Hôm nay ›» không co; máy hẹp ⇒ «Đổi bé…» hai dòng sát phải, chỉ tên bé co lại
+  // #1304: viên gọn ở 320px nằm cạnh viên chọn tuần ⇒ khe/đệm nhỏ hơn chút để tên bé còn ≥ 5–6 chữ trước «…» (luật CAT-NGAN cần ≥ 4)
   const hep = useWindowDimensions().width < TROI_HEP;
   return (
     <View accessible accessibilityLabel={`Đang xem ${be.ten}, ${sao}. Đổi bé ở Hôm nay`} testID="dong-be-dang-xem"
-      style={{ ...(gon ? { flexShrink: 1, minWidth: 0 } : { alignSelf: "stretch" as const }), height: 34, flexDirection: "row", alignItems: "center", gap: 7, paddingLeft: 3, paddingRight: 12, borderRadius: 17,
+      style={{ ...(gon ? { flexShrink: 1, minWidth: 0 } : { alignSelf: "stretch" as const }), height: 34, flexDirection: "row", alignItems: "center", gap: gon && hep ? 5 : 7, paddingLeft: 3, paddingRight: gon && hep ? 9 : 12, borderRadius: 17,
         backgroundColor: "#FFFBF5", boxShadow: "0px 3px 8px -2px rgba(120,98,70,0.35), inset 0px 1px 0px #FFFFFF" }}>
       <VongNho co={30} tiLe={tienDo}><Avt ten={be.ten} con={be} co={24} /></VongNho>
       <Chu kieu="rat" co={13.5} mau={M.chinhInk} dong={1} style={{ flexShrink: 1 }}>{be.ten}</Chu>
