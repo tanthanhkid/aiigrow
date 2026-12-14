@@ -2781,6 +2781,7 @@ await kichBan("#1298 Sửa hồ sơ: Ba Mẹ tự chọn lại năm sinh rồi L
   xet(!!(await js(`document.querySelector('[aria-label="Chọn năm sinh của con, đang là 2017"]')`)), "ô năm sinh bấm được, đang là 2017");
   await nhanChuot(await viTriYen(`() => document.querySelector('[aria-label^="Chọn năm sinh của con"]')`));
   await doi("Chọn 2017");
+  xet(await js(`!document.querySelector('[aria-label="Năm sinh ' + (new Date().getFullYear() - 2) + '"]')`), "bánh xe không có năm bé 2 tuổi (máy chủ chỉ nhận 3–18 tuổi)");
   await nhanChuot(await viTriYen(`() => document.querySelector('[aria-label="Năm sinh 2016"]')`));
   xet(await doi("Chọn 2016"), "chạm 2016 trên bánh xe ⇒ nút «Chọn 2016»");
   await bamDauCo("Chọn 2016");

@@ -14,8 +14,8 @@ import { Avt, BangTruot, Chu, Icon, Icon3D, IconNet, LopMen, M, Nut, Rob, type T
 /** Con giáp theo năm sinh (âm lịch xấp xỉ theo năm dương — đủ cho thẻ hồ sơ): 2020 ⇒ Tý 🐭, 2017 ⇒ Dậu 🐓. */
 const GIAP = [["Tý", "🐭"], ["Sửu", "🐃"], ["Dần", "🐯"], ["Mão", "🐱"], ["Thìn", "🐲"], ["Tỵ", "🐍"], ["Ngọ", "🐴"], ["Mùi", "🐐"], ["Thân", "🐵"], ["Dậu", "🐓"], ["Tuất", "🐶"], ["Hợi", "🐷"]] as const;
 export const conGiap = (nam: number) => GIAP[(((nam - 2020) % 12) + 12) % 12];
-/** Năm chọn được: bé 2–18 tuổi. */
-const namDs = () => { const y = new Date().getFullYear(); return Array.from({ length: 17 }, (_, k) => String(y - 18 + k)); };
+/** Năm chọn được: bé 3–18 tuổi — cùng luật máy chủ (server/lib/gia-dinh.ts › namSinhHopLe, #1298), không cho chọn năm máy chủ từ chối. */
+const namDs = () => { const y = new Date().getFullYear(); return Array.from({ length: 16 }, (_, k) => String(y - 18 + k)); };
 /** «2017» ⇒ 2017; chuỗi khác ⇒ null. */
 export const namCua = (nam: string) => (/^\d{4}$/.test(nam) ? Number(nam) : null);
 
