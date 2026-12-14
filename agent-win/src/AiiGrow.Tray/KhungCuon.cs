@@ -53,6 +53,7 @@ internal sealed class CuonGop : IDisposable
     {
         if (!_c.AutoScroll || !_c.VerticalScroll.Visible || !_c.IsHandleCreated) return false;
         _dich = Math.Clamp((_dich ?? ViTri) - e.Delta, 0, ToiDa);
+        DoCuon.Nhan(_c, _dich.Value, _dich.Value != ViTri);   // #1315: chỉ ghi khi bật AIIGROW_DO_CUON (CI lướt máy yếu)
         if (e is HandledMouseEventArgs h) h.Handled = true;
         // #1295: đã qua một khung hình kể từ lần áp trước ⇒ áp ngay (không trông vào WM_TIMER — bị bỏ đói khi bước bánh xe đến liên tục)
         if (_dongHo.ElapsedMilliseconds - _lanApMs >= KhungMs) { LanApNgay++; Ap(); }
@@ -106,6 +107,7 @@ internal sealed class CuonGop : IDisposable
         // #1295: khung mang WS_EX_COMPOSITED (BatGop) ⇒ RDW_UPDATENOW vẽ cả cây con vào bộ đệm của khung rồi đưa ra màn một lần.
         var ve = KhongNhay.CoAnhEmDe(_c) && _c.Parent is { IsHandleCreated: true, IsDisposed: false } cha ? (Control)cha : _c;
         RedrawWindow(ve.Handle, IntPtr.Zero, IntPtr.Zero, RdwErase | RdwFrame | RdwInvalidate | RdwAllChildren | RdwUpdateNow);
+        DoCuon.Da(_c, ViTri);   // #1315: chỉ ghi khi bật AIIGROW_DO_CUON
     }
 
     /// <summary>#1295: bật WS_EX_COMPOSITED cho chính khung cuộn trong lượt cuộn (hẹn tắt sau <see cref="NghiMs"/> không cuộn).</summary>
