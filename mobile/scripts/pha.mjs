@@ -1624,7 +1624,7 @@ await kichBan("Ví sao: số sao = phút chơi, quà đủ / thiếu sao, Ba M�
   xet(await doi(`Đã trừ 15 sao cho ${KEN}`), "báo đã trừ");
   await bamChon(`[aria-label="Quà của ${KEN} ở Việc & quà"]`);
   xet(await doi("Quà của Bảo Anh") && await coChon('[role="tab"][aria-label="Quà"][aria-selected="true"]') && await coChon('[aria-label="Thêm quà"]'),
-    "#970/#1134: «Quà của <bé> · Việc & quà ›» ở Ví sao ⇒ tab Việc & quà đúng bé, mở sẵn phần «Quà» (＋ Thêm quà cuối danh sách)");
+    "#970/#1134: «Quà của <bé> · Việc & quà ›» ở Ví sao ⇒ tab Việc & quà đúng bé, mở sẵn phần «Quà» (＋ Thêm quà dưới thanh Việc | Quà)");
 });
 
 await kichBan("#947 Việc & quà: phần «Quà của <bé>» có «Phát quà» (Ba Mẹ cho vay N, Con tự đổi), «Đã phát gần đây» huỷ được, «Ví sao ›» đầu tab mở Ví sao", async () => {
@@ -3888,7 +3888,7 @@ await kichBan("#1054 Web Ba Mẹ: bấm thông báo mở đúng lời xin ở Ch
   await js(`localStorage.removeItem("aiigrow.be-dang-chon")`);
 });
 
-await kichBan("#1134 Web Ba Mẹ: một bé chung cho Hôm nay · Việc & quà · App & web · Báo cáo · Chờ duyệt (nhớ qua tải lại); «Cả nhà» không làm mất bé; Việc & quà chia «Việc | Quà», nút Thêm cuối danh sách", async () => {
+await kichBan("#1134 Web Ba Mẹ: một bé chung cho Hôm nay · Việc & quà · App & web · Báo cáo · Chờ duyệt (nhớ qua tải lại); «Cả nhà» không làm mất bé; Việc & quà chia «Việc | Quà», nút Thêm ngay dưới thanh (#1303)", async () => {
   kb["GET con/c2/bao-cao"] = { ...coBan["GET con/c1/bao-cao"], ten: BILL };
   const BC_KEN = "Giờ chơi của Bảo Anh", BC_BILL = `Giờ chơi của ${BILL}`;
   const chiCo = async (co, khong) => (await doi(co)) && !(await chu()).includes(khong);
@@ -3947,15 +3947,21 @@ await kichBan("#1134 Web Ba Mẹ: một bé chung cho Hôm nay · Việc & quà 
   xet(await chiCo(`Quà của ${BILL}`, "Quà của Bảo Anh"), "?con=c2 ⇒ Bill");
   await toi("/hom-nay");
   xet(await doi(HOM_NAY_TAI) && await dangChon(BILL), "sau ?con=c2 ⇒ Hôm nay cũng Bill");
-  // 5. Việc & quà: hai phần «Việc | Quà», bỏ nút «+ Việc / + Quà» đầu trang, «＋ Thêm việc» / «＋ Thêm quà» cuối danh sách
+  // 5. Việc & quà: hai phần «Việc | Quà», bỏ nút «+ Việc / + Quà» đầu trang; #1303: «＋ Thêm việc» / «＋ Thêm quà» ngay dưới thanh «Việc | Quà»
   await toi("/diem-qua");
   xet(await doi("Việc mỗi ngày") && await coChon('[role="tab"][aria-label="Việc"][aria-selected="true"]') && await coChon('[aria-label="Thêm việc"]')
     && !(await chu()).includes("+ Việc") && !(await chu()).includes(`Quà của ${BILL}`), "phần Việc: việc mỗi ngày + «＋ Thêm việc», không còn «+ Việc», không lẫn quà");
-  const cuoi = await js(`(() => { const t = document.querySelector('[aria-label="Thêm việc"]'); const v = [...document.querySelectorAll('[aria-label^="Sửa việc "]')].pop();
-    return !!t && !!v && t.getBoundingClientRect().top >= v.getBoundingClientRect().bottom - 1; })()`);
-  xet(cuoi, "«＋ Thêm việc» nằm dưới việc cuối cùng");
+  // #1303: nút Thêm ngay dưới thanh «Việc | Quà», trên việc đầu tiên — không còn dòng thêm cuối danh sách (chỉ một nút)
+  const tren = await js(`(() => { const ds = document.querySelectorAll('[aria-label="Thêm việc"]'); const t = ds[0]; const tab = document.querySelector('[role="tab"][aria-label="Việc"]');
+    const v = document.querySelector('[aria-label^="Sửa việc "]');
+    return ds.length === 1 && !!tab && !!v && t.getBoundingClientRect().top >= tab.getBoundingClientRect().bottom - 1 && t.getBoundingClientRect().bottom <= v.getBoundingClientRect().top + 1; })()`);
+  xet(tren, "#1303: «＋ Thêm việc» ngay dưới thanh «Việc | Quà», trên việc đầu tiên, chỉ một nút");
   await bamChon('[role="tab"][aria-label="Quà"]');
   xet(await doi(`Quà của ${BILL}`) && await coChon('[aria-label="Thêm quà"]') && !(await chu()).includes("Việc mỗi ngày"), "phần Quà: quà của bé + «＋ Thêm quà», không lẫn việc");
+  const trenQua = await js(`(() => { const ds = document.querySelectorAll('[aria-label="Thêm quà"]'); const t = ds[0]; const tab = document.querySelector('[role="tab"][aria-label="Quà"]');
+    const q = [...document.querySelectorAll('*')].find((e) => e.childElementCount === 0 && e.textContent?.trim() === ${JSON.stringify(`Quà của ${BILL}`)});
+    return ds.length === 1 && !!tab && !!q && t.getBoundingClientRect().top >= tab.getBoundingClientRect().bottom - 1 && t.getBoundingClientRect().bottom <= q.getBoundingClientRect().top + 1; })()`);
+  xet(trenQua, "#1303: «＋ Thêm quà» ngay dưới thanh «Việc | Quà», trên «Quà của <bé>», chỉ một nút");
 });
 
 await kichBan("#1278 Đầu trang 5 tab chính: dải «trời buổi sáng» sát mép trên, bo 2 góc dưới, tiêu đề 30px + chip số liệu; hàng chọn bé (Hôm nay) / viên bé đang xem (3 tab) nằm trong dải", async () => {
