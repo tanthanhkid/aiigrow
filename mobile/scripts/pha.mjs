@@ -3987,7 +3987,7 @@ await kichBan("#1134 Web Ba Mẹ: một bé chung cho Hôm nay · Việc & quà 
   xet(trenQua, "#1303: «＋ Thêm quà» ngay dưới thanh «Việc | Quà», trên «Quà của <bé>», chỉ một nút");
 });
 
-await kichBan("#1278 Đầu trang 5 tab chính: dải «trời buổi sáng» sát mép trên, bo 2 góc dưới, tiêu đề 30px + chip số liệu; hàng chọn bé (Hôm nay) / viên bé đang xem (3 tab) nằm trong dải", async () => {
+await kichBan("#1278 Đầu trang 5 tab chính: dải «trời buổi sáng» sát mép trên, bo 2 góc dưới, tiêu đề 30px + chip số liệu; viên bé đang xem (3 tab) nằm trong dải; #1302 hàng chọn bé Hôm nay ngay dưới dải, dải Hôm nay cao bằng các tab", async () => {
   // dải trời = khối tổ tiên gần nhất của tiêu đề tab (role heading, đang thấy trong khung) có nền linear-gradient
   const dai = (tieu) => js(`(() => { const h = [...document.querySelectorAll('[role="heading"]')].filter((e) => { const b = e.getBoundingClientRect(); return e.innerText?.trim() === ${JSON.stringify(tieu)} && b.width > 0 && b.left >= 0 && b.right <= innerWidth + 1; }).pop();
     if (!h) return { loi: "không thấy tiêu đề" };
@@ -3998,6 +3998,8 @@ await kichBan("#1278 Đầu trang 5 tab chính: dải «trời buổi sáng» s�
     const b = e.getBoundingClientRect(), cs = getComputedStyle(e), than = e.parentElement?.parentElement?.getBoundingClientRect();
     return { co, tren: than ? Math.round(b.top - than.top) : 99, lech: than ? Math.round(Math.abs(b.width - than.width)) : 99, boTren: parseFloat(cs.borderTopLeftRadius), boDuoi: parseFloat(cs.borderBottomLeftRadius), chu: e.innerText.replace(/\\s+/g, " "),
       hang: !!e.querySelector('[role="tab"][aria-selected="true"]'), vien: !!e.querySelector('[aria-label^="Đang xem "]'), cao: Math.round(b.height),
+      // #1302: hàng chọn bé (tablist có tab đang chọn) nằm ngay dưới dải — đỉnh hàng cách đáy dải 0..32
+      hangDuoi: [...document.querySelectorAll('[role="tablist"]')].some((t) => { const k = t.getBoundingClientRect(); return !!t.querySelector('[role="tab"][aria-selected="true"]') && k.width > 0 && k.top >= b.bottom - 1 && k.top - b.bottom <= 32; }),
       // #1304: viên chọn tuần (mũi «Tuần trước đó») nằm trong dải, cùng hàng với viên bé (lệch đỉnh ≤ 2)
       tuan: !!e.querySelector('[aria-label="Tuần trước đó"]'), cungHang: (() => { const v = e.querySelector('[aria-label^="Đang xem "]'), m = e.querySelector('[aria-label="Tuần trước đó"]');
         return !!v && !!m && Math.abs(v.getBoundingClientRect().top + v.getBoundingClientRect().height / 2 - m.getBoundingClientRect().top - m.getBoundingClientRect().height / 2) <= 2; })() }; })()`);
@@ -4010,7 +4012,8 @@ await kichBan("#1278 Đầu trang 5 tab chính: dải «trời buổi sáng» s�
   // «· x/y việc» chỉ có khi nhà có việc mỗi ngày đang bật (dữ liệu mẫu có) — thiếu thì chỉ ngày
   const coViec = (kb["GET nhiem-vu"]?.ds ?? []).some((x) => x.bat);
   xet(/(Thứ (Hai|Ba|Tư|Năm|Sáu|Bảy)|Chủ nhật) \d+\/\d+/.test(r.chu ?? "") && (!coViec || /\d+\/\d+ việc/.test(r.chu ?? "")), `Hôm nay: chip «<thứ> d/m · x/y việc» trong dải (${r.chu})`);
-  xet(r.hang && !r.vien, "Hôm nay: hàng chọn bé nằm trong dải trời");
+  // #1302 (Bàn bm2-trang-chu .troi): dải chỉ tiêu đề + chip + chuông; hàng chọn bé ngay dưới dải ⇒ dải không cao hơn các tab khác (≤ 125 như Báo cáo #1304)
+  xet(!r.hang && !r.vien && r.hangDuoi && r.cao <= 125, `#1302 Hôm nay: hàng chọn bé ngay dưới dải trời, không trong dải; dải cao ${r.cao} (≤ 125)`);
   await di("/diem-qua");
   await doi("Việc mỗi ngày");
   r = await dai("Việc & quà");
