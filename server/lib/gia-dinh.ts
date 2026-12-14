@@ -41,6 +41,13 @@ export function nhomTheoTuoi(namSinh: number | null, nam = new Date().getFullYea
   return namSinh && nam - namSinh >= 11 ? "teen" : "nhi";
 }
 
+/** Năm sinh hợp lệ: bé 3–18 tuổi theo năm hiện tại (cùng luật lúc tạo và lúc sửa, #1298). Sai (không phải số nguyên / ngoài khoảng) ⇒ nam_sinh_sai. */
+export function namSinhHopLe(v: unknown, nam = new Date().getFullYear()) {
+  const n = typeof v === "string" && /^\d{4}$/.test(v.trim()) ? Number(v) : v;
+  if (typeof n !== "number" || !Number.isInteger(n) || n < nam - 18 || n > nam - 3) throw new LoiNghiepVu("nam_sinh_sai", "Năm sinh chưa đúng");
+  return n;
+}
+
 const TEN_CON_TOI_DA = 30, TEN_MAY_TOI_DA = 80;   // 80 = đúng giới hạn tên máy lúc ghép (ghepMayGd)
 /** Tên máy trơn app Con iOS gửi lúc ghép (#1138) — máy chủ thêm « của <bé>». */
 const TEN_IOS_TRON = new Set(["iPhone", "iPad"]);
@@ -70,7 +77,7 @@ const khoaTen = (t: Q, fam: string) => t(`select pg_advisory_xact_lock(hashtext(
 export async function taoCon(fam: string, b: { ten?: unknown; namSinh?: unknown; pin?: unknown; avatar?: unknown; nhom?: unknown; saoKhoiDau?: unknown }, nguoi?: string) {
   const ten = tenConHopLe(b.ten);
   const nam = Number(b.namSinh) || null;
-  if (nam && (nam < new Date().getFullYear() - 18 || nam > new Date().getFullYear() - 3)) throw new LoiNghiepVu("nam_sinh_sai", "Năm sinh chưa đúng");
+  if (nam) namSinhHopLe(nam);
   // 06/11 L13 (đảo L5): PIN 4 số Ba Mẹ đặt ở «Thêm con» (không bắt buộc — bé chưa có PIN thì chọn tên vào thẳng)
   const pin = pinVao(b.pin);
   const nhom = b.nhom === "teen" || b.nhom === "nhi" ? b.nhom : nhomTheoTuoi(nam);
@@ -118,8 +125,10 @@ export async function conCua(fam: string, id: string) {
   return c;
 }
 
-export async function suaCon(fam: string, id: string, b: { ten?: unknown; avatar?: unknown; nhom?: unknown; pin?: unknown }, nguoi?: string) {
+export async function suaCon(fam: string, id: string, b: { ten?: unknown; avatar?: unknown; nhom?: unknown; pin?: unknown; namSinh?: unknown }, nguoi?: string) {
   await conCua(fam, id);
+  // #1298: Ba Mẹ tự đổi năm sinh (kiểm TRƯỚC khi ghi gì — năm sai thì không lưu nửa chừng tên/màu)
+  const namMoi = b.namSinh !== undefined ? namSinhHopLe(b.namSinh) : null;
   if (b.ten !== undefined) {
     const ten = tenConHopLe(b.ten);
     await tx(async (t) => {
@@ -143,6 +152,17 @@ export async function suaCon(fam: string, id: string, b: { ten?: unknown; avatar
     const dauAnh = cu.includes("|anh:") ? cu.slice(cu.indexOf("|anh:")) : "";
     const moi = String(b.avatar).split("|")[0].slice(0, 12);
     await q(`update children set avatar = $2 where id = $1`, [id, moi + dauAnh]);
+  }
+  if (namMoi !== null) {
+    // Nhóm Nhí/Teen đang theo tuổi cũ (Ba Mẹ chưa chọn khác) ⇒ tính lại theo năm mới; Ba Mẹ đã chọn nhóm khác tuổi thì giữ.
+    // Cảnh báo trang 13+ (gioi-han-tuoi.ts) đọc nam_sinh mỗi lần nên tự theo năm mới, không cần ghi gì thêm.
+    await tx(async (t) => {
+      const cu = (await t<{ nam_sinh: number | null; nhom: string }>(`select nam_sinh, nhom from children where id = $1 and family_id = $2 for update`, [id, fam]))[0];
+      if (!cu || cu.nam_sinh === namMoi) return;
+      const nhom = b.nhom === undefined && cu.nhom === nhomTheoTuoi(cu.nam_sinh) ? nhomTheoTuoi(namMoi) : cu.nhom;
+      await t(`update children set nam_sinh = $2, nhom = $3 where id = $1`, [id, namMoi, nhom]);
+      await ghiSuKien(fam, "doi_nam_sinh_con", { tu: cu.nam_sinh, den: namMoi }, { con: id, nguoi }, t);
+    });
   }
   if (b.nhom === "nhi" || b.nhom === "teen") await q(`update children set nhom = $2 where id = $1`, [id, b.nhom]);
   // 06/11 L13: đặt lại PIN cũng nhận ở đây (đường riêng: POST con/:id/pin — lib/pin-be.ts › datPin, kèm xoá bộ đếm sai + báo quên PIN)

@@ -2758,16 +2758,12 @@ await kichBan("Sửa hồ sơ Con: điền sẵn tên cũ, gửi tên đã chu�
   xet(await js(`document.body.innerText.includes("Lưu hồ sơ Bill")`), "lỗi ⇒ vẫn ở màn sửa");
 });
 
-await kichBan("#1036 Nút Lưu mờ nói thiếu gì: Sửa hồ sơ xoá tên ⇒ «Cần tên gọi để lưu» (nút không giữ tên cũ); «Đổi năm sinh» ⇒ chat AiiGrow soạn sẵn; Sửa việc xoá tên ⇒ «Cần tên việc để lưu»", async () => {
+await kichBan("#1036 Nút Lưu mờ nói thiếu gì: Sửa hồ sơ xoá tên ⇒ «Cần tên gọi để lưu» (nút không giữ tên cũ); Sửa việc xoá tên ⇒ «Cần tên việc để lưu»", async () => {
   await di("/ho-so/sua?id=c1");
   await doi("Tên gọi ở nhà");
   await go("Tên gọi ở nhà", "");
   xet(await doi("Cần tên gọi để lưu"), "xoá tên ⇒ dòng «Cần tên gọi để lưu»");
   xet(await js(`!document.body.innerText.includes("Lưu hồ sơ ${KEN}")`), "nút không còn hiện tên cũ");
-  await bam("Đổi năm sinh");
-  xet(await doi("Hay gặp ›"), "«Đổi năm sinh» ⇒ mở chat «AiiGrow hỗ trợ»");
-  xet(await js(`[...document.querySelectorAll("input,textarea")].some((e) => e.getAttribute("aria-label") === "Tin nhắn gửi AiiGrow" && e.value.startsWith("Nhờ AiiGrow đổi năm sinh của ${KEN}"))`),
-    "ô soạn điền sẵn lời nhờ đổi năm sinh");
   await di("/giao-nv/sua?id=t0");
   await doi("Lưu việc «Dọn phòng»");
   await go("Tên việc", "");
@@ -2775,6 +2771,38 @@ await kichBan("#1036 Nút Lưu mờ nói thiếu gì: Sửa hồ sơ xoá tên �
   xet(await js(`!document.body.innerText.includes("Lưu việc «Dọn phòng»")`), "nút Lưu việc không giữ tên cũ");
   await go("Tên việc", "Dọ");
   xet(await doi("Tên việc cần ít nhất 3 ký tự để lưu"), "tên quá ngắn ⇒ nói cần ít nhất 3 ký tự");
+});
+
+await kichBan("#1298 Sửa hồ sơ: Ba Mẹ tự chọn lại năm sinh rồi Lưu (gửi namSinh), không còn nút nhắn AiiGrow đổi giúp", async () => {
+  await di("/ho-so/sua?id=c1");
+  await doi("Tên gọi ở nhà");
+  const c0 = await chu();
+  xet(!c0.includes("Đổi năm sinh") && !c0.includes("AiiGrow đổi giúp"), "không còn nút «Đổi năm sinh» / câu nhờ AiiGrow");
+  xet(!!(await js(`document.querySelector('[aria-label="Chọn năm sinh của con, đang là 2017"]')`)), "ô năm sinh bấm được, đang là 2017");
+  await nhanChuot(await viTriYen(`() => document.querySelector('[aria-label^="Chọn năm sinh của con"]')`));
+  await doi("Chọn 2017");
+  xet(await js(`!document.querySelector('[aria-label="Năm sinh ' + (new Date().getFullYear() - 2) + '"]')`), "bánh xe không có năm bé 2 tuổi (máy chủ chỉ nhận 3–18 tuổi)");
+  await nhanChuot(await viTriYen(`() => document.querySelector('[aria-label="Năm sinh 2016"]')`));
+  xet(await doi("Chọn 2016"), "chạm 2016 trên bánh xe ⇒ nút «Chọn 2016»");
+  await bamDauCo("Chọn 2016");
+  xet(!!(await js(`document.querySelector('[aria-label="Chọn năm sinh của con, đang là 2016"]')`)), "ô năm sinh đổi thành 2016");
+  await sleep(200);
+  nhatKy.length = 0;
+  await bam(`Lưu hồ sơ ${KEN}`);
+  xet(await choGoi((x) => x.d === "con/c1/sua" && x.m === "POST" && x.body?.namSinh === 2016 && x.body?.ten === KEN), "chỉ đổi năm sinh ⇒ vẫn lưu, gửi namSinh 2016");
+  // năm sai (máy chủ chặn) ⇒ báo lỗi, ở lại màn sửa
+  kb["POST con/c1/sua"] = { status: 400, body: { error: "nam_sinh_sai", message: "Năm sinh chưa đúng" } };
+  await di("/ho-so/sua?id=c1");
+  await doi("Tên gọi ở nhà");
+  await nhanChuot(await viTriYen(`() => document.querySelector('[aria-label^="Chọn năm sinh của con"]')`));
+  await doi("Chọn 2017");
+  await nhanChuot(await viTriYen(`() => document.querySelector('[aria-label="Năm sinh 2018"]')`));
+  await doi("Chọn 2018");
+  await bamDauCo("Chọn 2018");
+  await sleep(200);
+  await bam(`Lưu hồ sơ ${KEN}`);
+  xet(await doi("Năm sinh chưa đúng"), "máy chủ từ chối ⇒ hiện lỗi");
+  xet(await js(`location.pathname === "/ho-so/sua"`), "lỗi ⇒ vẫn ở màn sửa");
 });
 
 await kichBan("#1052 Nút mờ nói lý do: Giờ chơi (khoảng + lỗi tại ô + sát nút), mời bằng email, Sửa hồ sơ không đổi ⇒ báo + về hồ sơ, Thêm web, Cộng sao 0", async () => {

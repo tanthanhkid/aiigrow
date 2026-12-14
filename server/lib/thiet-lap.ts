@@ -68,7 +68,7 @@ export async function thietLapLanDau(fam: string, b: ThietLapVao, nguoi: string)
   let daTang = 0;
   if (vaoCon.id) {
     conId = (await conCua(fam, String(vaoCon.id))).id;
-    await suaCon(fam, conId, { ten: vaoCon.ten, avatar: vaoCon.avatar }, nguoi);
+    await suaCon(fam, conId, { ten: vaoCon.ten, avatar: vaoCon.avatar, ...(vaoCon.namSinh ? { namSinh: vaoCon.namSinh } : {}) }, nguoi);   // #1298: quay lại bước tên đổi năm sinh thì lưu
     // Lần đầu: Con tạo ở bước tên (saoKhoiDau 0), bước «Chơi bằng sao» chọn sau ⇒ gửi kèm con.id thì tặng lúc này — tangSaoKhoiDau chỉ tặng MỘT lần mỗi Con
     if (b.saoKhoiDau !== undefined && b.saoKhoiDau !== null && b.saoKhoiDau !== "") daTang = await tangSaoKhoiDau(conId, saoKhoiDau, nguoi);
   } else {
