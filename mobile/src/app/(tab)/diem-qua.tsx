@@ -1,3 +1,4 @@
+// #1303 (Nghi 14/12, them-e91jg28j@v23): «＋ Thêm việc» / «＋ Thêm quà» lên ngay dưới thanh «Việc | Quà» (NutThemTren), bỏ dòng thêm cuối danh sách.
 // #1134 (Nghi 10/12, them-e91jg28j@v19): chip chọn bé chuẩn (bé dùng chung mọi tab) + thanh «Việc | Quà» (?phan=qua); «＋ Thêm việc» cuối «Việc mỗi ngày»,
 // «＋ Thêm quà» cuối danh sách quà — bỏ hai nút «+ Việc / + Quà» đầu trang. Phần Việc: chờ duyệt + việc mỗi ngày; phần Quà: quà chờ trao + quà của bé + đã phát.
 // Trước đó — tab «Việc & quà» (bàn 17/11 them-e91jg28j@v13, trống them-e44cwmvu@v8): «+ Việc» (→ Giao việc) · «+ Quà» (→ Thêm quà) cạnh tiêu đề, dải các con
@@ -16,7 +17,7 @@ import {
 import { cachBao, cauLapLai, HangViec, hinhNv, SaoVien, tenGoi, TieuMuc, type LuotChoMoi, type PhieuCho } from "@/lib/hang-ngay";
 import { KHOA_NV_TAB, napNvTab, viecCuaCon } from "@/lib/nv-tab";
 import { OLomIcon } from "@/lib/ui-viec";
-import { DauTroi, HangThemCuoi, ThanhPhan, VienBeDangXem } from "@/lib/ui-chung";
+import { DauTroi, NutThemTren, ThanhPhan, VienBeDangXem } from "@/lib/ui-chung";
 import { useBeDangChon } from "@/lib/be-dang-chon";
 import { BangTraoQua } from "@/lib/trao-qua";
 import { MucPhatQua, type ViTriDaPhat } from "@/lib/phat-qua";
@@ -100,7 +101,7 @@ export default function TabNhiemVu() {
   const tongViec = Math.max(xongViec + cua.cho.length, cua.viec.filter((x) => !x.lap_lai || x.lap_lai === "hang_ngay").length);
   return (
     <Man troi tai={taiMan} vongTai noi={noi} cuonToi={cuonToi}>
-      {/* #1273: bé theo bé đang chọn ở Hôm nay (lib/be-dang-chon) — chỉ viên «bé đang xem», không hàng chọn bé; + thanh «Việc | Quà»; nút Thêm ở cuối danh sách */}
+      {/* #1273: bé theo bé đang chọn ở Hôm nay (lib/be-dang-chon) — chỉ viên «bé đang xem», không hàng chọn bé; + thanh «Việc | Quà»; nút Thêm ngay dưới thanh (#1303) */}
       {/* #1278: dải trời buổi sáng — tiêu đề 30 + chip số việc; viên «bé đang xem» trong dải (nhà nhiều bé) */}
       <DauTroi tieu="Việc & quà" chipDam={tongViec ? `${xongViec}/${tongViec} việc` : null} damTruoc chip={cua.cho.length ? `${cua.cho.length} chờ duyệt` : null}>
         {d.g.con.length > 1 ? <VienBeDangXem be={{ ...c, ten }} tienDo={tongViec ? xongViec / tongViec : 0} /> : null}
@@ -120,6 +121,10 @@ export default function TabNhiemVu() {
           </Pressable>
         </View>
       )}
+      {/* #1303 (Bàn them-e91jg28j@v23 .nut.phu): «＋ Thêm việc» / «＋ Thêm quà» ngay dưới thanh «Việc | Quà» — không phải lướt hết danh sách; bỏ dòng thêm cuối danh sách.
+          Phần Việc khi bé chưa có việc nào: «Ngày của <bé> còn trống» đã có hai lối thêm ⇒ không vẽ thêm nút */}
+      {baMe && phan === "viec" && cua.viec.length ? <NutThemTren chu="Thêm việc" phu="chọn sẵn hoặc tự đặt" bam={() => router.push(`/giao-nv?con=${c.id}` as never)} /> : null}
+      {baMe && phan === "qua" ? <NutThemTren chu="Thêm quà" phu="chọn sẵn hoặc tự đặt" bam={() => router.push({ pathname: "/vi/qua-thu-vien", params: { con: c.id } })} /> : null}
       {phan === "viec" ? <>
       {k === "am" && cua.cho.length ? (
         <Chu kieu="dam" co={13.5} mau={M.chu2} style={{ marginHorizontal: 4 }}>
@@ -161,8 +166,6 @@ export default function TabNhiemVu() {
                   : <SaoVien n={x.diem} nho />}
                 nhanDoc={baMe ? `Sửa việc ${x.ten}, ${moi.has(x.id) ? "vừa thêm, " : ""}${phu}, ${x.diem} sao` : undefined} bam={baMe ? () => router.push(`/giao-nv/sua?id=${x.id}` as never) : undefined} />;
             })}
-            {/* Bàn .themd: «＋ Thêm việc · chọn sẵn hoặc tự đặt» cuối danh sách (thay nút «+ Việc» đầu trang) */}
-            {baMe ? <HangThemCuoi chu="Thêm việc" phu="chọn sẵn hoặc tự đặt" bam={() => router.push(`/giao-nv?con=${c.id}` as never)} /> : null}
           </The>
         </View>
       ) : (
@@ -170,7 +173,7 @@ export default function TabNhiemVu() {
       )}
 
       </> : <>
-      {/* #1134: phần «Quà» — lối tắt «Đã phát gần đây» (#1061), quà chờ trao, quà của bé + «＋ Thêm quà» cuối danh sách */}
+      {/* #1134: phần «Quà» — lối tắt «Đã phát gần đây» (#1061), quà chờ trao, quà của bé («＋ Thêm quà» ở đầu phần, #1303) */}
       {daPhat ? (
         <Pressable onPress={() => (daPhat.cuonWeb ? daPhat.cuonWeb() : setCuonToi({ y: daPhat.y }))} accessibilityRole="button" accessibilityLabel={`Xem quà đã phát gần đây của ${ten}`}
           style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: M.the,
@@ -202,7 +205,7 @@ export default function TabNhiemVu() {
       {/* #947: phần «Quà» của bé đang chọn — mỗi món nút «Phát quà» (giá sao, «Ba Mẹ cho vay N» khi thiếu, voucher «Con tự đổi») + «Đã phát gần đây» (huỷ trong 24 giờ);
           «Ví sao ›» là đường vào Ví sao rõ ràng (trước chỉ có dòng chữ nhỏ «≈ N phút chơi» ở Hôm nay) — #1062: vẽ thành viên nút nổi, không chữ liên kết nhỏ */}
       <MucPhatQua key={c.id} con={c.id} ten={ten} sao={ss.sao} baMe={baMe} phieu={cua.phieu} tieu={`Quà của ${ten}`} xong={tai} bao={bao} lanTai={lanTai} viTriDaPhat={setDaPhat}
-        themCuoi={baMe ? () => router.push({ pathname: "/vi/qua-thu-vien", params: { con: c.id } }) : undefined}
+        themTren={baMe}
         /* dòng sao + «Ví sao ›» đầu tab ẩn khi ngày trống không nợ ⇒ giữ lối vào Ví sao ở tiêu đề phần Quà */
         phaiTieu={anVi ? { chu: "Ví sao ›", nut: { ic: "sao", nhan: `Mở Ví sao của ${ten}` }, bam: () => router.push(`/vi/${c.id}` as never) } : undefined} />
       </>}

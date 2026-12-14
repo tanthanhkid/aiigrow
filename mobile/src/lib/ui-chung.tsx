@@ -5,7 +5,7 @@
 //  · DongBeDangXem — #1273 dòng «bé đang xem» dưới tiêu đề Việc & quà · App & web · Báo cáo · Giao việc (chỉ hiện, không chọn bé — đổi bé ở Hôm nay).
 //  · ChipChonBe  — #1134 hàng chip chọn bé chuẩn dưới tiêu đề tab (cao 40, chấm màu hồ sơ, đang chọn navy chữ kem; tuỳ chọn «Cả nhà» đầu hàng).
 //  · ThanhPhan   — #1134 thanh hai phần lõm «Việc | Quà» (phần đang mở navy chữ vàng).
-//  · HangThemCuoi — #1134 dòng «＋ Thêm việc · chọn sẵn hoặc tự đặt» ở cuối danh sách (ô vàng 40 + chữ).
+//  · NutThemTren — #1303 nút «＋ Thêm việc · chọn sẵn hoặc tự đặt» ngay dưới thanh «Việc | Quà» (ô vàng 32 + chữ, rộng hết ngang).
 //  · ChipNo — chip sao khi nợ (= so-sao › VienSao).
 //  · HoiLai      — hộp hỏi lại (xoá / gỡ / rời): nút phụ luôn «Giữ lại», nút đỏ nêu rõ đối tượng.
 //  · ChipMuc     — hàng chip chọn mức (sao, giờ khoá) luôn có «Tự chọn…» (nhập số).
@@ -242,20 +242,20 @@ export function ThanhPhan<T extends string>({ ds, gia, doi }: { ds: { gia: T; ch
   );
 }
 
-/** #1134: dòng thêm ở cuối danh sách (Bàn .themd: cao 58, ô vàng 40 bo 14 «＋», chữ 15.5/800, phụ 13/600 bên phải). Đặt trong thẻ sau các HangViec. */
-export function HangThemCuoi({ chu, phu, bam, dau }: { chu: string; phu?: string; bam: () => void; /** dòng đầu thẻ (không vạch trên) */ dau?: boolean }) {
+/**
+ * #1303: nút «＋ Thêm việc / Thêm quà · chọn sẵn hoặc tự đặt» ngay dưới thanh «Việc | Quà» (Bàn them-e91jg28j@v23 `.nut.phu`):
+ * rộng hết ngang, cao 48, bo 18, mặt kem nổi; ô vàng kim 32 bo 11 «＋»; chữ 15.5/800, phụ 13/600 (hết chỗ thì «…»). Thay dòng thêm cuối danh sách (#1134).
+ */
+export function NutThemTren({ chu, phu, bam }: { chu: string; phu?: string; bam: () => void }) {
   return (
     <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={chu}
-      style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 58, paddingHorizontal: 4 },
-        dau ? null : { borderTopWidth: 1.5, borderTopColor: "rgba(120,98,70,0.18)" }, pressed && { opacity: 0.7 }]}>
-      <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: M.badge, alignItems: "center", justifyContent: "center", ...KHOI.nho }}>
-        <Icon ten="cong" co={22} mau={M.chinhInk} />
+      style={({ pressed }) => [{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, marginTop: 4, marginBottom: 2, paddingLeft: 8, paddingRight: 14,
+        borderRadius: 18, backgroundColor: M.the, overflow: "hidden", boxShadow: `${BONG.the}, inset 0px 1px 0px rgba(255,255,255,0.6)` }, pressed && { opacity: 0.7 }]}>
+      <View style={{ width: 32, height: 32, borderRadius: 11, backgroundColor: M.badge, alignItems: "center", justifyContent: "center", ...KHOI.nho }}>
+        <Icon ten="cong" co={20} mau={M.chinhInk} />
       </View>
-      {/* #1260: chữ phụ không đủ chỗ (320px) thì xuống dòng dưới tên — trước đây tên co còn «Thê…» */}
-      <View style={{ flex: 1, minWidth: 0, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 10 }}>
-        <Chu kieu="rat" co={15.5} mau={M.chinhInk} style={{ flexGrow: 1, maxWidth: "100%" }} dong={1}>{chu}</Chu>
-        {phu ? <Chu kieu="dam" co={13} mau={M.chu2} style={{ maxWidth: "100%" }} dong={1}>{phu}</Chu> : null}
-      </View>
+      <Chu kieu="rat" co={15.5} mau={M.chinhInk} dong={1} style={{ flexShrink: 0 }}>{chu}</Chu>
+      {phu ? <Chu kieu="dam" co={13} mau={M.chu2} dong={1} style={{ flex: 1, minWidth: 0 }}>{`· ${phu}`}</Chu> : null}
     </Pressable>
   );
 }
