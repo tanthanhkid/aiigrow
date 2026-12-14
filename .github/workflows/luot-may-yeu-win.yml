@@ -1,0 +1,80 @@
+name: luot-may-yeu-win
+
+# #1315 — bắt lại #1295 (máy Con lướt «Nhiệm vụ của con» đứng hình rồi nhảy, thẻ vẽ dở) trên MÁY YẾU GIẢ LẬP, ≤ 10 phút:
+#   công cụ agent-win/chup-man (biên dịch lại nguồn AiiGrow.Tray, dữ liệu mẫu, không máy chủ) chạy chế độ --kiem-luot-may-yeu bên trong Job Object
+#   (CPU cứng ~1 nhân, affinity 2 nhân, RAM 2 GB) + một tiến trình nền ăn CPU, màn 1366×768 — xem agent-win/chup-man/may-yeu.ps1 và KiemLuotMayYeu.cs.
+#   App ghi mốc cuộn chỉ khi AIIGROW_DO_CUON=1 (AiiGrow.Tray/DoCuon.cs). Đỏ khi: trễ cuộn p95 > 50 ms, có lần đứng > 100 ms, khung cuộn không giữ
+#   WS_EX_COMPOSITED suốt lượt cuộn, hoặc cờ còn sau khi nghỉ cuộn. Chụp màn khi lăn chỉ báo (::warning).
+# Đối chứng: nhánh doi-chung/** (vd bản trước fix #1296 + phần đo) chạy bằng push; workflow_dispatch nhận ref bất kỳ (ref đó phải có DoCuon.cs +
+# KiemLuotMayYeu.cs). Mốc thô: artifact «luot-may-yeu» (do-cuon.csv, chup.log).
+on:
+  pull_request:
+    paths: &duong
+      - 'agent-win/**'
+      - '.github/workflows/luot-may-yeu-win.yml'
+  push:
+    branches: [main, 'doi-chung/**']
+    paths: *duong
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Commit / nhánh / tag cần kiểm (để trống = ref chạy workflow)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: luot-may-yeu-win-${{ github.ref }}-${{ inputs.ref || '' }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: '1'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+
+jobs:
+  luot:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          ref: ${{ inputs.ref || '' }}
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73  # v6
+        with:
+          dotnet-version: '8.0.x'
+      - name: Màn hình 1366×768
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          try { Set-DisplayResolution -Width 1366 -Height 768 -Force -ErrorAction Stop; Write-Host 'Set-DisplayResolution 1366×768: được' } catch { Write-Host "Set-DisplayResolution: không được — $($_.Exception.Message)" }
+          Add-Type -AssemblyName System.Windows.Forms
+          Write-Host ("Màn hình: {0}" -f [System.Windows.Forms.Screen]::PrimaryScreen.Bounds)
+      - name: Build công cụ chụp (nguồn AiiGrow.Tray)
+        run: dotnet build agent-win/chup-man -c Release -o chup-bin
+      - name: Lướt Nhiệm vụ của con trên máy yếu giả lập
+        shell: pwsh
+        run: |
+          $ra = Join-Path $env:GITHUB_WORKSPACE 'luot-may-yeu'
+          & (Join-Path $env:GITHUB_WORKSPACE 'agent-win\chup-man\may-yeu.ps1') -Exe (Join-Path $env:GITHUB_WORKSPACE 'chup-bin\AiiGrow.ChupMan.exe') -Ra $ra
+          $ma = $LASTEXITCODE
+          $log = Join-Path $ra 'chup.log'
+          if (Test-Path $log) {
+            $dong = Get-Content $log -Encoding utf8
+            $dong
+            foreach ($d in $dong) {
+              if ($d -match '::warning::(.*)$') { Write-Host "::warning::$($Matches[1])" }
+              elseif ($d -match 'LỖI') { Write-Host "::error::$d" }
+            }
+            "### Lướt máy yếu (#1315) — mã thoát $ma" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+            $dong | Where-Object { $_ -match 'KQ |ĐẠT|LỖI|máy .* nhân' } | ForEach-Object { "- $_" } | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          } else { Write-Host '::error::không có chup.log' }
+          exit $ma
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: luot-may-yeu
+          path: luot-may-yeu
+          if-no-files-found: warn
+          retention-days: 14

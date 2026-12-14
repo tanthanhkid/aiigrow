@@ -17,6 +17,7 @@ namespace AiiGrow.ChupMan;
 /// mỗi Form được dựng trực tiếp, dữ liệu học viên đặt vào trường riêng của Form, các lệnh gửi dịch vụ bị chặn (AppForm._busy) hoặc tự hết giờ (named pipe không có).
 /// Bộ cài: chỉ gọi các bước dựng giao diện; bước «Cài» trỏ tới một máy chủ giả trên 127.0.0.1 trả lỗi «mã hết hạn» ⇒ dừng TRƯỚC mọi thay đổi trên máy.
 /// Dùng:  AiiGrow.ChupMan.exe --chup-man &lt;thư mục&gt; [--ti-le 1.5] [--rong 1920 --cao 1080]
+///        AiiGrow.ChupMan.exe --chup-man &lt;thư mục&gt; --kiem-luot-may-yeu   (chỉ bộ kiểm lướt máy yếu #1315 — cần AIIGROW_DO_CUON=1, xem may-yeu.ps1)
 /// </summary>
 internal static partial class ChupMain
 {
@@ -43,6 +44,7 @@ internal static partial class ChupMain
                 case "--rong" when i + 1 < args.Length: _man.Width = int.Parse(args[++i], CultureInfo.InvariantCulture); break;
                 case "--cao" when i + 1 < args.Length: _man.Height = int.Parse(args[++i], CultureInfo.InvariantCulture); break;
                 case "--chi" when i + 1 < args.Length: _chi = args[++i].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries); break;
+                case "--kiem-luot-may-yeu": _kiemLuot = true; break;   // #1315: chỉ chạy bộ kiểm lướt máy yếu (KiemLuotMayYeu.cs)
             }
         }
         if (ra == null)
@@ -70,7 +72,7 @@ internal static partial class ChupMain
         t.Tick += async (_, _) =>
         {
             t.Stop();
-            try { await ChayHet(); }
+            try { if (_kiemLuot) await KiemLuotMayYeu(); else await ChayHet(); }
             catch (Exception e) { _loi++; Log("LỖI: " + e); }
             Log($"xong · {_loi} lỗi");
             Application.ExitThread();
