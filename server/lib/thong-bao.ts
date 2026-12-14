@@ -11,6 +11,7 @@ import { bangTvTb, loiMoiChoToi, TEN_VAI } from "./thanh-vien.ts";
 import { soVN } from "./so-sao.ts";
 import { tenAppDep } from "./ten-app.ts";
 import { laTienTrinhNenWindows } from "./luat-app.ts";
+import { sqlMayCoBe } from "./hien-thi-may.ts";
 
 // canh_bao_no (15/11, #266): «<Tên> đã nợ quá 1.000 sao» — công tắc «Cảnh báo nợ» trong cài đặt thông báo (tắt ⇒ vẫn có dòng, không đẩy)
 // xin_app (#970): lời con xin thêm app / web vào danh sách tách khỏi `yeu_cau` (giờ chỉ còn xin vay sao / lời xin khác) — công tắc riêng.
@@ -182,9 +183,12 @@ export async function dsThongBao(bm: BaMe, now = new Date()) {
        left join children c on c.id = e.child_id left join parents p on p.id = e.nguoi
      where e.family_id = $1 and e.created_at >= $2::timestamptz and e.loai = any($3::text[]) and (e.nguoi is null or e.nguoi <> $4)
      order by e.created_at desc, e.seq desc limit 300`, [bm.family_id, tu, LOAI_SU_KIEN, bm.id]);
+  // #1282: cảnh báo gắn máy không còn bé nào dùng ⇒ không báo (máy đã gỡ / cảnh báo không gắn máy giữ nguyên)
   const cb = await q<CanhBaoRow>(
     `select a.id, a.child_id, a.device_id, a.loai, a.muc, a.noi_dung, a.created_at, c.ten as ten_con from alerts a left join children c on c.id = a.child_id
-     where a.family_id = $1 and a.created_at >= $2::timestamptz order by a.created_at desc limit 100`, [bm.family_id, tu]);
+     where a.family_id = $1 and a.created_at >= $2::timestamptz
+       and not exists (select 1 from devices d where d.id = a.device_id and not ${sqlMayCoBe("d")})
+     order by a.created_at desc limit 100`, [bm.family_id, tu]);
   type Tho = Omit<ThongBao, "moi" | "day" | "imLang"> & { t: number; loai: string };
   const tho: Tho[] = [];
   for (const e of sk) {
