@@ -5,13 +5,13 @@ namespace AiiGrow.Tray;
 /// <summary>
 /// #1210: cửa sổ cấp cao của khay (app Con, màn khoá, màn chặn, các hộp) hiện và đổi màn KHÔNG chớp.
 ///   • Đổi mục / dựng lại nội dung lúc bé đang dùng app: lớp ảnh màn cũ (<see cref="GiuAnhCu"/>) che trong lúc dựng + vẽ hết màn mới, gỡ lớp ⇒ đổi một lần —
-///     không còn cảnh từng thẻ hiện dần, màn cũ lẫn màn mới, mảng trắng / đen giữa chừng. Cuộn (KhungCuon): WS_EX_COMPOSITED tạm (<see cref="VeGopTam"/>).
+///     không còn cảnh từng thẻ hiện dần, màn cũ lẫn màn mới, mảng trắng / đen giữa chừng. Cuộn (KhungCuon): WS_EX_COMPOSITED trên chính khung cuộn trong lượt cuộn (#1295, CuonGop).
 ///   • Lần hiện (Show / hiện lại sau khi ẩn): cửa sổ được che với DWM (DWMWA_CLOAK) trong lúc hiện + vẽ hết mọi control, rồi mới mở che ⇒ khung đầu tiên Con
 ///     thấy là màn đã vẽ đủ, không phải nền trống / ô đen của cửa sổ mới rồi từng mảng.
 /// </summary>
 internal class FormMuot : Form
 {
-    private const int WsExComposited = 0x02000000;
+    internal const int WsExComposited = 0x02000000;
     private const int DwmwaCloak = 13;
     private const uint RdwInvalidate = 0x0001, RdwErase = 0x0004, RdwAllChildren = 0x0080, RdwUpdateNow = 0x0100, RdwFrame = 0x0400;
 
@@ -22,7 +22,7 @@ internal class FormMuot : Form
     /// cùng một lúc: không còn khung lớp mờ đã hiện mà hộp chưa có.</summary>
     private static List<FormMuot>? _choMoChe;
 
-    /// <summary>Luôn bật WS_EX_COMPOSITED (màn khoá — #1175). Cửa sổ khác chỉ bật cờ trong lúc dựng lại / cuộn (<see cref="VeGopTam"/>): để thường trực thì
+    /// <summary>Luôn bật WS_EX_COMPOSITED (màn khoá — #1175). Cửa sổ khác không bật cờ ở cấp cửa sổ (khung cuộn tự bật trong lượt cuộn — CuonGop #1295): để thường trực thì
     /// ô nhập chữ (Tin nhắn: «Con tự nhắn Ba Mẹ…») làm cả cửa sổ vẽ lại liên tục (CI: ~1900 lần vẽ control trong 2 giây, máy yếu treo hàng phút).</summary>
     protected virtual bool VeGopLuonLuon => false;
 
@@ -42,33 +42,15 @@ internal class FormMuot : Form
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr h, IntPtr sau, int x, int y, int cx, int cy, uint co);
     private const uint SwpNoSize = 0x1, SwpNoMove = 0x2, SwpNoZOrder = 0x4, SwpNoRedraw = 0x8, SwpNoActivate = 0x10, SwpFrameChanged = 0x20, SwpNoOwnerZOrder = 0x200;
 
+    /// <summary>Kiểu mở rộng (GWL_EXSTYLE) hiện tại của cửa sổ.</summary>
+    internal static long KieuMoRong(IntPtr h) => (long)GetWindowLongPtr(h, GwlExStyle);
+
     /// <summary>Đổi kiểu mở rộng của cửa sổ và báo Windows nạp lại (SWP_FRAMECHANGED — chỉ SetWindowLong thì cờ WS_EX_COMPOSITED chưa có tác dụng:
     /// CI 11/12 đổi mục vẫn 5–18 khung dở). Không vẽ lại ở đây (SWP_NOREDRAW) — người gọi tự vẽ một lượt.</summary>
-    private static void DatKieuMoRong(IntPtr h, long kieu)
+    internal static void DatKieuMoRong(IntPtr h, long kieu)
     {
         SetWindowLongPtr(h, GwlExStyle, (IntPtr)kieu);
         SetWindowPos(h, IntPtr.Zero, 0, 0, 0, 0, SwpNoSize | SwpNoMove | SwpNoZOrder | SwpNoOwnerZOrder | SwpNoActivate | SwpNoRedraw | SwpFrameChanged);
-    }
-
-    /// <summary>Bật WS_EX_COMPOSITED cho cửa sổ chứa <paramref name="c"/> trong lúc vẽ lại một lượt (dựng lại nội dung, cuộn) — cả cây control vẽ vào bộ đệm
-    /// ngoài màn rồi đưa ra MỘT lần, Con không thấy từng thẻ hiện dần / màn cũ lẫn màn mới. Dispose ⇒ tắt cờ (cửa sổ không có cờ thường trực).</summary>
-    public static IDisposable? VeGopTam(Control c)
-    {
-        if (c.FindForm() is not FormMuot f || f.VeGopLuonLuon || !f.IsHandleCreated || f.IsDisposed) return null;
-        var cu = (long)GetWindowLongPtr(f.Handle, GwlExStyle);
-        if ((cu & WsExComposited) != 0) return null;
-        DatKieuMoRong(f.Handle, cu | WsExComposited);
-        return new TatVeGop(f);
-    }
-
-    private sealed class TatVeGop(FormMuot f) : IDisposable
-    {
-        public void Dispose()
-        {
-            if (!f.IsHandleCreated || f.IsDisposed) return;
-            var cu = (long)GetWindowLongPtr(f.Handle, GwlExStyle);
-            DatKieuMoRong(f.Handle, cu & ~(long)WsExComposited);
-        }
     }
 
     // ------------------------------------------------------------------ đổi mục: giữ ảnh màn cũ trong lúc dựng màn mới

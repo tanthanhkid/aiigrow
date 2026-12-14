@@ -141,6 +141,16 @@ internal static partial class ChupMain
                 }
             }
             Log($"{ten} (b) dồn bánh xe: {hong} lần chụp hỏng");
+
+            // (c) #1295: bước bánh xe áp vị trí NGAY (không chờ WM_TIMER — Windows bỏ đói timer khi bước bánh xe đến liên tục ⇒ đứng hình rồi nhảy)
+            c.AutoScrollPosition = Point.Empty;
+            Bom();
+            int truocC = -c.AutoScrollPosition.Y, lanC = ((KhungCuon)c).LanApNgay;
+            SendMessage(c.Handle, WmMouseWheel, (IntPtr)(-120 << 16), IntPtr.Zero);   // không bơm thông điệp: timer không thể chạy
+            int sauC = -c.AutoScrollPosition.Y;
+            if (sauC <= truocC || ((KhungCuon)c).LanApNgay != lanC + 1) { _loi++; Log($"LỖI {ten} (c): bước bánh xe chưa áp ngay (y {truocC} → {sauC})"); }
+            else Log($"ok {ten} (c): bước bánh xe áp ngay (y {truocC} → {sauC})");
+            Bom();
             if (hongA + hong > 0) { _loi++; Log($"LỖI {ten}: {hongA + hong} lần chụp có nhiễu khi cuộn"); }
             else Log($"ok {ten}: cuộn sạch");
         }
