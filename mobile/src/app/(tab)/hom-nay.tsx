@@ -4,7 +4,7 @@
 //     «⭐ −20 sao» + «Đang nợ Ba Mẹ 20 sao · sao nhiệm vụ trả nợ trước ›» → Ví sao) · «Khoá mọi máy» rộng hết thẻ (#421 — cho vay chỉ ở thẻ «Con xin vay … sao»).
 //     Máy đang khoá (them-0kwhgpq6): «Laptop, iPad đã khoá» · «Mở lại lúc HH:MM» · «Đang khoá · còn N sao = N phút ›» · «Mở khoá ngay» rộng hết thẻ (#421).
 //     #1134 (Nghi 10/12): bỏ dải avatar — chip chọn bé chuẩn dưới tiêu đề (cả khi máy khoá / mất mạng), bé dùng chung mọi tab. Bỏ vạch quỹ phút, «Giờ dùng máy» (bm2-gio đã bỏ).
-//  2. «Cần Ba Mẹ để ý N» — CHỈ 1 mục gấp nhất + «Tất cả ›» (→ Thông báo): máy mất mạng (+ «Lấy mã mở máy») › lời xin của con (Không cho / Cho vay N sao;
+//  2. «Cần Ba Mẹ để ý N» — #1280: tối đa 3 dòng mới nhất (máy chủ cũ không có mốc giờ ⇒ gấp nhất trước) + «Xem tất cả N thông báo ›» (→ Thông báo): máy mất mạng (+ «Lấy mã mở máy») › lời xin của con (Không cho / Cho vay N sao;
 //     máy đang khoá ⇒ «Xin mở khoá máy · chơi vẫn trừ sao» Không cho / Mở khoá)
 //     › máy chưa được bảo vệ › quên PIN › cảnh báo › app mới chờ xếp. N = tổng các mục của con này.
 //  3. «<Con> đã dùng gì hôm nay · Xem hết ›» (khớp bàn bm2-trang-chu@v35, #325): ≤ 4 app / web mới nhất (GET con/:id/hom-nay — cùng nguồn màn
@@ -16,7 +16,7 @@
 // Bỏ so với 05/11 (N8): danh sách nhiệm vụ hôm nay (tab Việc & quà), «Cài cho con», «Con khác»
 // (chip đổi con ở đầu màn đã đủ; hồ sơ con mở từ tab Cả nhà / Báo cáo).
 // Người trông giúp vẫn khoá máy / cho vay sao / trả lời lời xin (máy chủ cho phép — quyen.ts › trongGiupDuoc).
-import { memo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, useWindowDimensions, View } from "react-native";
 import { bm, type AppChuaXep, type CanhBao, type GiaDinh, type PhienDang, type TuanThuMay } from "@/lib/api";
@@ -115,7 +115,11 @@ export default function HomNay() {
 
 type DuLieu = { g: GiaDinh; cd: ChoDuyetMoi | null; cb: CanhBao[]; choi: PhienDang[]; tt: TuanThuMay[]; luat: LuatDem[]; appMoi: AppChuaXep[]; cdy: MucCanDeY[]; cdyOk: boolean; soTheoCon: Record<string, number>; soCaNha: number };
 /** Một mục «Cần Ba Mẹ để ý» (không phải lời xin — lời xin vẽ bằng TheXin). */
-type MucDeY = { id: string; ic: TenIcon; tieu: string; phu: string; nut: string; den: string; maMay?: string };
+type MucDeY = { id: string; ic: TenIcon; tieu: string; phu: string; nut: string; den: string; maMay?: string; luc?: string };
+/** #1280: một dòng «Cần Ba Mẹ để ý» trên Trang chủ — mục (máy mất mạng / quên PIN / cảnh báo…) hoặc lời xin của con. */
+type DongDeY<Y> = { loai: "muc"; m: MucDeY; luc?: string } | { loai: "xin"; y: Y; luc?: string };
+/** #1280: Trang chủ chỉ hiện tối đa N dòng «Cần Ba Mẹ để ý» mới nhất — phần còn lại ở màn Thông báo («Xem tất cả N thông báo ›»). */
+const SO_DE_Y_HIEN = 3;
 
 const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
   conId: string; d: DuLieu; taiLai: () => void; bao: (chu: string, hoan?: () => void) => void;
@@ -141,39 +145,52 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
   const chuaCoMay = !!ct.d && may.length === 0;
 
   // ---- 2. cần Ba Mẹ để ý (mục của con này; mục cả nhà — cảnh báo không gắn con — cũng tính)
-  const xin0 = (d.cd?.yeuCau ?? []).filter((y) => y.child_id === conId);
-  const cuaCon = (x: { con: string | null }) => !x.con || x.con === conId;
-  const muc0: MucDeY[] = [];
-  for (const m of c.matMang ?? []) muc0.push({ id: `mm:${m.mayId}`, ic: "wifi", tieu: `${m.ten.replace(/ của .*$/, "")} mất mạng`, phu: "Hết sao vẫn tự khoá · con cần mã",
-    nut: "Lấy mã mở máy", den: `/may/${m.mayId}/ma-offline`, maMay: m.mayId });
-  const sau0: MucDeY[] = [];
-  for (const m of d.tt.filter((x) => mayCuaCon(x, conId) && mayCanDeY(x)))
-    sau0.push({ id: `bv:${m.id}`, ic: icMay(m.nen, m.ten), tieu: `${m.ten} chưa được bảo vệ`, phu: m.baoVeCau ?? "Con tự tắt Grow được", nut: "Sửa ›", den: `/may/${m.id}` });
-  // quên PIN: từ can-de-y; lời gọi đó lỗi ⇒ dựng lại từ cảnh báo loai quen_pin
-  const quenPin = d.cdy.some((x) => x.loai === "quen_pin") ? d.cdy.filter((x) => x.loai === "quen_pin" && x.con === conId)
-    : d.cb.filter((x) => x.loai === "quen_pin" && x.child_id === conId).slice(0, 1).map((x) => ({ id: x.id, tieu: x.noi_dung, den: `/ho-so/${conId}/pin` }));
-  for (const x of quenPin) sau0.push({ id: `pin:${x.id}`, ic: "mo_khoa", tieu: x.tieu, phu: "Đặt PIN mới cho con", nut: "Đặt PIN ›", den: x.den });
-  for (const x of d.cb.filter((a) => cuaCon({ con: a.child_id }) && a.loai !== "quen_pin" && a.canSua !== false && a.chiBiet !== true).slice(0, 3))
-    sau0.push({ id: `cb:${x.id}`, ic: "canh_bao", tieu: x.noi_dung, phu: gioPhut(x.created_at), nut: "Xem ›", den: `/canh-bao/${x.id}` });
-  // #508: Con CÀI app mới trên máy (máy chủ gửi qua «Cần Ba Mẹ để ý» — app_moi) ⇒ Ba Mẹ chọn Trừ sao / Không trừ sao
-  for (const x of d.appMoi.length ? [] : d.cdy.filter((y) => y.loai === "app_moi" && mucCuaCon(y, conId))) sau0.push({ id: x.id, ic: "luoi", tieu: x.tieu, phu: x.phu, nut: "Chọn ›", den: x.den });
-  if (d.appMoi.length) sau0.push({ id: "app-moi", ic: "luoi", tieu: `${d.appMoi.length} app mới chờ Ba Mẹ xếp`, phu: d.appMoi.slice(0, 2).map((x) => x.ten ?? x.muc).join(", "),
-    nut: "Xếp ›", den: "/app-web" });
-  // #727: MỘT nguồn đếm — máy chủ (can-de-y › demCanDeY): thẻ vẽ từ CHÍNH các dòng đó, số tiêu đề = soTheoCon của máy chủ = số thẻ hiện ra (cũng là số trên chuông, chấm tab).
-  // Máy chủ cũ không có can-de-y ⇒ dựng như trước từ các nguồn lẻ.
-  // bài nộp không lên thẻ này (mục «vừa làm xong» bên dưới); quà chờ trao thì có (#1035 — máy chủ đếm cùng vào soTheoCon)
-  // #1103: mục của máy dùng chung chỉ lên Trang chủ các Con nối với máy đó (cacCon), không lên mọi Con
-  const hang = d.cdyOk ? d.cdy.filter((x) => x.loai !== "nop_bai" && mucCuaCon(x, conId)) : null;
-  const IC_DONG: Record<string, TenIcon> = { quen_pin: "mo_khoa", canh_bao: "canh_bao", app_moi: "luoi", chua_bao_ve: "khoa", qua: "qua" };
-  const muc: MucDeY[] = hang ? hang.filter((x) => x.loai === "mat_mang").map((x) => ({ id: x.id, ic: "wifi" as TenIcon, tieu: `${x.tieu.replace(/ của .*? mất mạng$/, " mất mạng")}`, phu: "Hết sao vẫn tự khoá · con cần mã",
-    nut: "Lấy mã mở máy", den: x.den, maMay: x.may })) : muc0;
-  const xinKhop = (x: MucCanDeY) => xin0.find((y) => `con_xin:${y.id}` === x.id);
-  const xin = hang ? hang.filter((x) => x.loai === "con_xin").map(xinKhop).filter((y): y is NonNullable<typeof y> => !!y) : xin0;
-  // lời xin máy chủ đếm mà danh sách Chờ duyệt chưa có (tải lệch nhịp) vẫn là MỘT thẻ — số và thẻ luôn bằng nhau
-  const sau: MucDeY[] = hang ? hang.filter((x) => x.loai !== "mat_mang" && (x.loai !== "con_xin" || !xinKhop(x))).map((x) => ({ id: x.id, ic: IC_DONG[x.loai] ?? (x.loai === "con_xin" ? "web" : "canh_bao"), tieu: x.tieu, phu: x.phu, nut: `${x.nut} ›`, den: x.den })) : sau0;
-  const soDeY = hang ? (d.soTheoCon[conId] ?? d.soCaNha) : muc.length + xin.length + sau.length;
-  // gấp nhất trước: máy mất mạng (con đang kẹt) › lời xin (con đang chờ) › còn lại
-  const dauTien: { loai: "muc"; m: MucDeY } | { loai: "xin" } | null = muc[0] ? { loai: "muc", m: muc[0] } : xin[0] ? { loai: "xin" } : sau[0] ? { loai: "muc", m: sau[0] } : null;
+  // #1280: memo — chỉ dựng lại khi dữ liệu Trang chủ / bé đổi, không mỗi lần state khác của thẻ (bảng khoá, đang chạy…) đổi
+  const { soDeY, hien: deY } = useMemo(() => {
+    const xin0 = (d.cd?.yeuCau ?? []).filter((y) => y.child_id === conId);
+    const cuaCon = (x: { con: string | null }) => !x.con || x.con === conId;
+    const muc0: MucDeY[] = [];
+    for (const m of c.matMang ?? []) muc0.push({ id: `mm:${m.mayId}`, ic: "wifi", tieu: `${m.ten.replace(/ của .*$/, "")} mất mạng`, phu: "Hết sao vẫn tự khoá · con cần mã",
+      nut: "Lấy mã mở máy", den: `/may/${m.mayId}/ma-offline`, maMay: m.mayId });
+    const sau0: MucDeY[] = [];
+    for (const m of d.tt.filter((x) => mayCuaCon(x, conId) && mayCanDeY(x)))
+      sau0.push({ id: `bv:${m.id}`, ic: icMay(m.nen, m.ten), tieu: `${m.ten} chưa được bảo vệ`, phu: m.baoVeCau ?? "Con tự tắt Grow được", nut: "Sửa ›", den: `/may/${m.id}` });
+    // quên PIN: từ can-de-y; lời gọi đó lỗi ⇒ dựng lại từ cảnh báo loai quen_pin
+    const quenPin = d.cdy.some((x) => x.loai === "quen_pin") ? d.cdy.filter((x) => x.loai === "quen_pin" && x.con === conId)
+      : d.cb.filter((x) => x.loai === "quen_pin" && x.child_id === conId).slice(0, 1).map((x) => ({ id: x.id, tieu: x.noi_dung, den: `/ho-so/${conId}/pin` }));
+    for (const x of quenPin) sau0.push({ id: `pin:${x.id}`, ic: "mo_khoa", tieu: x.tieu, phu: "Đặt PIN mới cho con", nut: "Đặt PIN ›", den: x.den });
+    for (const x of d.cb.filter((a) => cuaCon({ con: a.child_id }) && a.loai !== "quen_pin" && a.canSua !== false && a.chiBiet !== true).slice(0, 3))
+      sau0.push({ id: `cb:${x.id}`, ic: "canh_bao", tieu: x.noi_dung, phu: gioPhut(x.created_at), nut: "Xem ›", den: `/canh-bao/${x.id}` });
+    // #508: Con CÀI app mới trên máy (máy chủ gửi qua «Cần Ba Mẹ để ý» — app_moi) ⇒ Ba Mẹ chọn Trừ sao / Không trừ sao
+    for (const x of d.appMoi.length ? [] : d.cdy.filter((y) => y.loai === "app_moi" && mucCuaCon(y, conId))) sau0.push({ id: x.id, ic: "luoi", tieu: x.tieu, phu: x.phu, nut: "Chọn ›", den: x.den });
+    if (d.appMoi.length) sau0.push({ id: "app-moi", ic: "luoi", tieu: `${d.appMoi.length} app mới chờ Ba Mẹ xếp`, phu: d.appMoi.slice(0, 2).map((x) => x.ten ?? x.muc).join(", "),
+      nut: "Xếp ›", den: "/app-web" });
+    // #727: MỘT nguồn đếm — máy chủ (can-de-y › demCanDeY): thẻ vẽ từ CHÍNH các dòng đó, số tiêu đề = soTheoCon của máy chủ = số thẻ hiện ra (cũng là số trên chuông, chấm tab).
+    // Máy chủ cũ không có can-de-y ⇒ dựng như trước từ các nguồn lẻ.
+    // bài nộp không lên thẻ này (mục «vừa làm xong» bên dưới); quà chờ trao thì có (#1035 — máy chủ đếm cùng vào soTheoCon)
+    // #1103: mục của máy dùng chung chỉ lên Trang chủ các Con nối với máy đó (cacCon), không lên mọi Con
+    const hang = d.cdyOk ? d.cdy.filter((x) => x.loai !== "nop_bai" && mucCuaCon(x, conId)) : null;
+    const IC_DONG: Record<string, TenIcon> = { quen_pin: "mo_khoa", canh_bao: "canh_bao", app_moi: "luoi", chua_bao_ve: "khoa", qua: "qua" };
+    const muc: MucDeY[] = hang ? hang.filter((x) => x.loai === "mat_mang").map((x) => ({ id: x.id, ic: "wifi" as TenIcon, tieu: `${x.tieu.replace(/ của .*? mất mạng$/, " mất mạng")}`, phu: "Hết sao vẫn tự khoá · con cần mã",
+      nut: "Lấy mã mở máy", den: x.den, maMay: x.may, luc: x.luc })) : muc0;
+    const xinKhop = (x: MucCanDeY) => xin0.find((y) => `con_xin:${y.id}` === x.id);
+    const xin = hang ? hang.filter((x) => x.loai === "con_xin").map(xinKhop).filter((y): y is NonNullable<typeof y> => !!y) : xin0;
+    // lời xin máy chủ đếm mà danh sách Chờ duyệt chưa có (tải lệch nhịp) vẫn là MỘT thẻ — số và thẻ luôn bằng nhau
+    const sau: MucDeY[] = hang ? hang.filter((x) => x.loai !== "mat_mang" && (x.loai !== "con_xin" || !xinKhop(x))).map((x) => ({ id: x.id, ic: IC_DONG[x.loai] ?? (x.loai === "con_xin" ? "web" : "canh_bao"), tieu: x.tieu, phu: x.phu, nut: `${x.nut} ›`, den: x.den, luc: x.luc })) : sau0;
+    const soDeY = hang ? (d.soTheoCon[conId] ?? d.soCaNha) : muc.length + xin.length + sau.length;
+    // #1280: MỘT danh sách — máy chủ có mốc giờ (luc) ⇒ mới nhất trước; máy chủ cũ (không có mốc) ⇒ giữ thứ tự gấp nhất (mất mạng › lời xin › còn lại).
+    // Cắt còn SO_DE_Y_HIEN dòng TRƯỚC khi vẽ (không vẽ rồi ẩn) — trải hết danh sách làm Trang chủ giật khi cuộn trên iPhone.
+    const lucXin = new Map((hang ?? []).filter((x) => x.loai === "con_xin").map((x) => [x.id, x.luc]));
+    const tatCa: DongDeY<(typeof xin)[number]>[] = [
+      ...muc.map((m) => ({ loai: "muc" as const, m, luc: m.luc })),
+      ...xin.map((y) => ({ loai: "xin" as const, y, luc: lucXin.get(`con_xin:${y.id}`) })),
+      ...sau.map((m) => ({ loai: "muc" as const, m, luc: m.luc })),
+    ];
+    const mocGio = (x: { luc?: string }) => (x.luc ? Date.parse(x.luc) || 0 : 0);
+    // sort ổn định: cùng mốc giờ giữ thứ tự gấp nhất
+    const hien = (hang ? [...tatCa].sort((a, b) => mocGio(b) - mocGio(a)) : tatCa).slice(0, SO_DE_Y_HIEN);
+    return { soDeY, hien };
+  }, [d, conId, c]);
 
   // ---- 3. đã dùng gì hôm nay: 4 mục mới nhất
   const daDung = [...(hn.d?.dung ?? [])].sort((a, b) => (b.luc ? Date.parse(b.luc) : -Infinity) - (a.luc ? Date.parse(a.luc) : -Infinity) || 0).slice(0, 4);
@@ -263,35 +280,32 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
         <BaoLoi loi={loi ?? ct.loi ?? qy.loi} />
       </The>
 
-      {/* 2. cần Ba Mẹ để ý — 1 mục + Tất cả */}
-      <TieuMuc chu="Cần Ba Mẹ để ý" so={soDeY} phai={{ chu: "Tất cả ›", bam: () => router.push("/thong-bao" as never) }} />
+      {/* 2. cần Ba Mẹ để ý — #1280: tối đa 3 dòng mới nhất + «Xem tất cả N thông báo ›» (→ Thông báo) */}
+      <TieuMuc chu="Cần Ba Mẹ để ý" so={soDeY} />
       {/* mục cần để ý: thẻ cảnh (Ánh kim: canhSoft #F0DCC8, thay đào #ffe6d6); lời xin — ô icon + tiêu đề một dòng + «Bỏ qua | Thêm · Trừ sao» */}
-      {/* #727: HIỆN ĐỦ mọi mục — số trên tiêu đề (soDeY) = đúng số thẻ ở đây (máy mất mạng › lời xin › còn lại) */}
-      <The style={dauTien ? { backgroundColor: NEN_XIN, paddingVertical: 4 } : undefined}>
-        {!dauTien ? <HangViec dau ic="tick" mau="xanh" tieu="Không có gì cần Ba Mẹ trả lời" /> : (
-          <>
-            {muc.map((m) => (
-              <View key={m.id}>
-                <HangViec dau={m.id === muc[0]?.id} ic={m.ic} mau="cam" tieu={m.tieu} phu={m.phu}
-                  phai={m.maMay ? undefined : <Chu kieu="rat" co={14} mau={M.chinhInk}>{m.nut}</Chu>}
-                  bam={() => router.push((m.maMay ? `/may/${m.maMay}` : m.den) as never)} />
-                {m.maMay ? (
-                  <View style={{ marginTop: 4, marginBottom: 6 }}>
-                    <Nut chu="Lấy mã mở máy" ic="mo_khoa" ic3d rong bam={() => router.push({ pathname: "/may/[id]/ma-offline", params: { id: m.maMay! } })} />
-                  </View>
-                ) : null}
+      {/* #727: số trên tiêu đề (soDeY) = tổng số mục máy chủ đếm (= số trong «Xem tất cả N thông báo»); thẻ chỉ vẽ deY (đã cắt ≤ 3) */}
+      <The style={deY.length ? { backgroundColor: NEN_XIN, paddingVertical: 4 } : undefined}>
+        {!deY.length ? <HangViec dau ic="tick" mau="xanh" tieu="Không có gì cần Ba Mẹ trả lời" /> : deY.map((r, k) => (r.loai === "xin" ? (
+          <TheXin key={r.y.id} y={r.y} may={tenMayXin(r.y, may)} lam={(fn) => lam(fn)} dang={dangChay} sao={s} oIcon
+            moKhoa={khoa ? async () => { await moLaiMay(conId, c.ten, bao, tai); } : undefined} />
+        ) : (
+          <View key={r.m.id}>
+            <HangViec dau={k === 0} ic={r.m.ic} mau="cam" tieu={r.m.tieu} phu={r.m.phu}
+              phai={r.m.maMay ? undefined : <Chu kieu="rat" co={14} mau={M.chinhInk}>{r.m.nut}</Chu>}
+              bam={() => router.push((r.m.maMay ? `/may/${r.m.maMay}` : r.m.den) as never)} />
+            {r.m.maMay ? (
+              <View style={{ marginTop: 4, marginBottom: 6 }}>
+                <Nut chu="Lấy mã mở máy" ic="mo_khoa" ic3d rong bam={() => router.push({ pathname: "/may/[id]/ma-offline", params: { id: r.m.maMay! } })} />
               </View>
-            ))}
-            {xin.map((y) => (
-              <TheXin key={y.id} y={y} may={tenMayXin(y, may)} lam={(fn) => lam(fn)} dang={dangChay} sao={s} oIcon
-                moKhoa={khoa ? async () => { await moLaiMay(conId, c.ten, bao, tai); } : undefined} />
-            ))}
-            {sau.map((m) => (
-              <HangViec key={m.id} dau={!muc.length && !xin.length && m.id === sau[0]?.id} ic={m.ic} mau="cam" tieu={m.tieu} phu={m.phu}
-                phai={<Chu kieu="rat" co={14} mau={M.chinhInk}>{m.nut}</Chu>} bam={() => router.push(m.den as never)} />
-            ))}
-          </>
-        )}
+            ) : null}
+          </View>
+        )))}
+        {soDeY > 0 ? (
+          <Pressable onPress={() => router.push("/thong-bao" as never)} accessibilityRole="button" accessibilityLabel={`Xem tất cả ${soDeY} thông báo`}
+            style={{ minHeight: 48, justifyContent: "center", alignItems: "center", borderTopWidth: 1, borderTopColor: M.vien }}>
+            <Chu kieu="rat" co={14} mau={M.chinhInk}>{`Xem tất cả ${soDeY} thông báo ›`}</Chu>
+          </Pressable>
+        ) : null}
       </The>
 
       {/* 3. đã dùng gì hôm nay (bàn bm2-trang-chu@v35 .ls; máy khoá — them-0kwhgpq6 — không có mục này) — dòng Trừ sao có máy → máy đó; còn lại → «<Con> đã dùng gì» */}
