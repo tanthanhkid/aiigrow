@@ -3,11 +3,12 @@
 // them-v4ovqk42 / them-18q14mik «Gỡ <máy>?» (bảng trượt, gỡ xong về «Máy của con») · them-slv33bgc «Sửa trên <máy> của con» (màn /may/<id>/sua).
 // Bảo vệ đủ: thẻ sân «<bé> đang dùng · ✓ Đang bảo vệ · Máy chung · 2 bé» (chạm ⇒ «Máy cả nhà · chi tiết» /may/<id>/chi-tiet), hai ô «<app> N phút ·
 // ● Đang mở» / «<bé> còn N sao = N phút chơi», lời xin đang chờ trên máy, «Máy này ai dùng?» (công tắc gán / bỏ gán từng bé — POST may/:id/con/:con/gan|bo;
-// đầu mục ⇒ /may/<id>/con), «Cài đặt», Đổi tên / Gỡ, «Khoá riêng <máy>» + «Khoá mọi máy của <bé>».
+// đầu mục ⇒ /may/<id>/con), «Cài đặt», Đổi tên; cuối trang một hàng «Khoá máy này» | «Gỡ máy» (#1284).
 // Chưa bảo vệ: cảnh đào (bong bóng việc thiếu, chip «Hôm nay N phút · vẫn trừ sao»), «Nếu để vậy», «Sửa <máy> trong N bước», Đổi tên / Gỡ, «Để sau».
 // iPhone / iPad: «Máy riêng của <bé> · iPad không đổi người dùng được nên chỉ một bé dùng» (không có «Máy này ai dùng?»).
-// #1063: trang chia nhóm «Khoá / Mở» (khoá riêng, khoá mọi máy của bé, mở khẩn cấp) · «Máy này ai dùng?» · «Cài đặt máy» (chế độ — chỉ hiện, chỉnh ở tab App & web;
-// phần mềm, tự đăng xuất, mã mở máy, Đổi tên máy) · Nhật ký · «Vùng nguy hiểm» (Gỡ máy, cuối trang). Người trông giúp: xem, khoá máy, mã mất mạng.
+// #1063: trang chia nhóm «Khoá / Mở» (trạng thái khoá, mở khẩn cấp) · «Máy này ai dùng?» · «Cài đặt máy» (chế độ — chỉ hiện, chỉnh ở tab App & web;
+// phần mềm, tự đăng xuất, mã mở máy, Đổi tên máy) · Nhật ký · cuối trang một hàng «Khoá máy này» | «Gỡ máy» (#1284: bỏ «Vùng nguy hiểm», bỏ «Khoá mọi máy
+// của <bé>» — khoá theo bé ở Hôm nay). Người trông giúp: xem, khoá máy, mã mất mạng.
 // #967: MỘT nút «Gỡ máy» ⇒ bảng «Gỡ <máy> bằng cách nào?» (gỡ từ xa — nhập lại mật khẩu · gỡ tại máy), mỗi cách một câu giải thích;
 // lệnh khoá / mở chưa tới máy đang mất mạng ⇒ «Đã gửi — máy sẽ nhận khi có mạng» tới khi máy báo về.
 // Dữ liệu: GET may/:id/tuan-thu (conDs, dangDung, khoaMay, tungCon) + GET may/:id/con (mọi bé, gán chưa, sao) + GET tuan-thu (máy khác) + gia-dinh.
@@ -17,15 +18,15 @@ import { chuPhut } from "@/lib/chu-phut";
 import { saoTu } from "@/lib/so-sao";
 import { useCallback, useRef, useState } from "react";
 import { Redirect, router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { Pressable, View } from "react-native";
+import { Pressable, View, useWindowDimensions } from "react-native";
 import { bm, coMaOff, GOC, LoiApi, type ChiTietTuanThu, type GiaDinh, type KqGoMay, type PhienDang, type SuKienTuanThu, type TuanThuMay } from "@/lib/api";
-import { BangKhoaMay, HangViec, quyenToi, tenGoi, TieuMuc, type ChoDuyetMoi, type ConCt } from "@/lib/hang-ngay";
+import { HangViec, quyenToi, tenGoi, TieuMuc, type ChoDuyetMoi, type ConCt } from "@/lib/hang-ngay";
 import { cauMoTam, conHan, datKhoaMay, moLaiMay } from "@/lib/khoa-may";
 import { cauKhoaMay, mayDangKhoa } from "@/lib/noi-1411";
 import { tieuXin } from "@/lib/hom-nay-xin";
 import { cauXacNhanNgan, useXacNhanGo, xacNhanTu, XacNhanGo, type BangChung } from "@/lib/xac-nhan-go";
 import {
-  appTrenMay, AvtCon, BangKhoaTheoMay, cauDangDung, conCuaMay, mayCuaCon, nganTen as ngan, ganBoCon, hinhMay, HangTuDangXuat, HopChu, keDau, laMayChung, laMotCon, MucPhai, SaoNho, tenNen, TheDs, type ConMay, type ConNganMay,
+  appTrenMay, AvtCon, BangKhoaTheoMay, cauDangDung, conCuaMay, nganTen as ngan, ganBoCon, hinhMay, HangTuDangXuat, HopChu, keDau, laMayChung, laMotCon, MucPhai, SaoNho, tenNen, TheDs, type ConMay, type ConNganMay,
 } from "@/lib/may-nhieu-con";
 import {
   BangTruot, Bao, BaoLoi, baoKhiVe, BieuTron, Chips, ChoTai, Chu, CongTac, Dong, gioPhut, Icon3D, M, Man, Nhom, NhomTieu, Nut, ONhap, Rob, TickDong, truoc, useHoanTac, useLam, useTai,
@@ -81,7 +82,7 @@ export default function AnToanMay() {
     const sao = (cid: string) => { const x = cm?.ds.find((c) => c.id === cid) ?? g.con.find((c) => c.id === cid); return x ? saoTu(x) : null; };
     return { m, caNha, conDs, cm, ai, ct, xin, app, km, sao, khac: (tt?.ds ?? []).filter((x) => x.id !== id), chu: !xem, xem, xn, dd };
   });
-  const [mo, setMo] = useState<"khan" | "chon_go" | "go" | "xoa" | "tai_may" | "khoa" | "khoa_be" | null>(null);
+  const [mo, setMo] = useState<"khan" | "chon_go" | "go" | "xoa" | "tai_may" | "khoa" | null>(null);
   const [phut, setPhut] = useState(30);
   const [lyDo, setLyDo] = useState("");
   const { lam, loi: loiLam, dangChay, setLoi } = useLam();
@@ -93,6 +94,8 @@ export default function AnToanMay() {
   const [hoiBo, setHoiBo] = useState<ConNganMay | null>(null);
   const [canMot, setCanMot] = useState(false);
   const { bao, noi } = useHoanTac();
+  // 320px: hàng cuối «Khoá máy này» | «Gỡ máy» bỏ icon để hai nút vẫn vừa một hàng
+  const hep = useWindowDimensions().width < 360;
   const xnTt = useXacNhanGo();
   const dong = () => { setMo(null); setLyDo(""); setLoi(null); xnTt.datLai(); };
   // Trang chủ mở thẳng bảng «Mở khẩn cấp» / «Mã mở khi mất mạng» (?mo=khan|offline): Ba Mẹ đang vội, không đi qua thêm màn nào
@@ -189,7 +192,6 @@ export default function AnToanMay() {
     doiGan(c, v);
   };
   const khac = d.khac.map((x) => ({ id: x.id, ten: ngan(x.ten), nen: x.nen, rieng: !laMayChung(x) }));
-  const mayCuaAi = ai ? [{ ...m, id }, ...d.khac].filter((x) => mayCuaCon(x, ai.id)) : [];
   const xin0 = d.xin[0];
   // #967: lệnh khoá / mở gần nhất gửi SAU lần cuối máy báo về, máy đang mất mạng / tắt ⇒ máy chưa nhận
   const lenhKhoa = m.suKien.find((s) => LENH_KHOA.includes(s.loai));
@@ -204,7 +206,7 @@ export default function AnToanMay() {
   ) : null;
   // them-tw6apkag / them-4e4o5c72 «Đổi tên máy»: màn riêng /may/<id>/doi-ten
   const doiTen = () => router.push({ pathname: "/may/[id]/doi-ten", params: { id } });
-  // #1063: trang máy chia nhóm Khoá / Mở · Cài đặt máy · Vùng nguy hiểm — «Đổi tên máy» là một hàng trong Cài đặt máy, «Gỡ máy» nằm riêng cuối trang
+  // #1063: trang máy chia nhóm Khoá / Mở · Cài đặt máy · hàng cuối (#1284) — «Đổi tên máy» là một hàng trong Cài đặt máy, «Gỡ máy» nằm riêng cuối trang
   // (vẫn qua bảng «Gỡ <máy> bằng cách nào?» + xác nhận), không còn đứng sát nhau
   const caiDat = (
     <>
@@ -230,15 +232,17 @@ export default function AnToanMay() {
       </TheDs>
     </>
   );
-  // #1063 «Vùng nguy hiểm»: Gỡ máy tách riêng, cuối trang (Ba Mẹ); vai «Chỉ trông con» chỉ xem được cách gỡ tại máy
-  const vungGo = d.chu ? (!m.dangGo ? (
-    <>
-      <TieuMuc chu="Vùng nguy hiểm" />
-      <TheDs>
-        <HangViec dau trai={<BieuTron ic="thoat" mau="do" />} tieu="Gỡ máy" phu="Gỡ AiiGrow khỏi máy này — chọn cách gỡ rồi xác nhận lại tài khoản" bam={() => setMo("chon_go")} />
-      </TheDs>
-    </>
-  ) : null) : (
+  // #1284: cuối trang đúng một hàng «Khoá máy này» (khoá theo máy — bảng them-tmezw761) | «Gỡ máy» (Ba Mẹ — bảng «Gỡ <máy> bằng cách nào?» + xác nhận);
+  // máy đang khoá ⇒ «Mở khoá» ở nhóm Khoá / Mở, không còn nút khoá. Vai «Chỉ trông con» chỉ xem được cách gỡ tại máy.
+  const coKhoa = !khoaRieng && d.conDs.length > 0;
+  const coGo = d.chu && !m.dangGo;
+  const hangCuoi = coKhoa || coGo ? (
+    <View style={{ flexDirection: "row", gap: 10, marginTop: 8 }}>
+      {coKhoa ? <View style={{ flex: 1, minWidth: 0 }}><Nut chu="Khoá máy này" ic={hep ? undefined : "khoa"} ic3d nho sat rong motDong bam={() => setMo("khoa")} /></View> : null}
+      {coGo ? <View style={{ flex: 1, minWidth: 0 }}><Nut chu="Gỡ máy" loai="huy" ic={hep ? undefined : "thoat"} ic3d nho sat rong motDong bam={() => setMo("chon_go")} /></View> : null}
+    </View>
+  ) : null;
+  const goTaiMay = d.chu ? null : (
     <>
       <TieuMuc chu="Gỡ cài đặt" />
       <Nhom>
@@ -434,23 +438,6 @@ export default function AnToanMay() {
           loi={chung ? "Mọi bé đều không vào được máy này — máy khác vẫn dùng bình thường." : "Chỉ máy này khoá — máy khác của con vẫn dùng bình thường."}>
           <Nut chu={`Mở khoá ${tenNgan}`} ic="mo_khoa" loai="vien" nho dangChay={dangChay} bam={moKhoaRieng} />
         </Bao>
-      ) : d.conDs.length ? (
-        <>
-          {/* #822: tên nút khoá thống nhất — «Khoá mọi máy (của <bé>)» = khoá theo bé · «Khoá riêng <máy>» = chỉ máy này */}
-          <Nut chu={`Khoá riêng ${tenNgan}`} ic="khoa" ic3d rong bam={() => setMo("khoa")} />
-          <Chu kieu="dam" co={12.5} mau={M.chu3} style={{ textAlign: "center", lineHeight: 18, marginHorizontal: 8 }}>
-            {/* #1037: không kể tên máy khác (dễ đọc nhầm là bé khác đang dùng máy này) */}
-            {chung ? `Khoá máy: ${d.conDs.length >= 2 ? `cả ${d.conDs.length} bé` : "mọi bé"} không vào được máy này.${khac.length ? " Máy khác vẫn dùng bình thường." : ""}`
-              : `Khoá máy: ${tenAi ? `bé ${tenAi}` : "con"} không vào được máy này.${khac.length ? " Máy khác vẫn dùng bình thường." : ""}`}
-          </Chu>
-        </>
-      ) : null}
-      {ai && !khoaRieng && !(m.khoaBe ?? []).some((b) => b.id === ai.id) ? (
-        // «Khoá mọi máy của <bé>» ⇒ bảng khoá theo bé (them-sll7clha)
-        <Pressable onPress={() => setMo("khoa_be")} accessibilityRole="button" style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 44 }}>
-          <AvtCon c={ai} co={24} />
-          <Chu kieu="rat" co={14} mau={M.chinhInk}>{`Khoá mọi máy của ${tenAi}`}</Chu>
-        </Pressable>
       ) : null}
       {moDen ? (
         <Bao loai="lam" ic="mo_khoa" tieu={khanCap && moDen === m.moKhanCapDen ? "Đang mở khẩn cấp" : "Đang mở thêm giờ"} loi={`Giải trí được mở tới ${gio(moDen)} — trừ khi đang Khoá ngay (lúc đó máy vẫn khoá).`}>
@@ -510,7 +497,8 @@ export default function AnToanMay() {
         </>
       ) : null}
 
-      {vungGo}
+      {hangCuoi}
+      {goTaiMay}
 
       {/* #1041: bỏ bé đang dùng máy ⇒ hỏi lại (máy chủ đăng xuất bé ngay — devices.con_dang_dung = null) */}
       <BangTruot mo={!!hoiBo} dong={() => setHoiBo(null)} hinh={hinhMay(m.nen, chung, m.ten)} hinhDao tieu={hoiBo ? `Bỏ ${tenGoi(hoiBo.ten)} khỏi ${tenNgan}?` : ""}>
@@ -601,14 +589,6 @@ export default function AnToanMay() {
       {/* them-tmezw761 «Khoá <máy>?»: khoá THEO MÁY (POST may/:id/khoa) — mọi bé trên máy «Sẽ khoá», máy khác «Vẫn dùng» */}
       <BangKhoaTheoMay mo={mo === "khoa"} dong={dong} may={{ id, ten: tenNgan, nen: m.nen }} con={d.conDs} dangDung={m.dangDung?.id ?? null} app={d.app?.tenApp ?? null}
         khac={khac} xong={(chu, hoan) => { bao(chu, () => { hoan().then(tai, tai); }); tai(); }} />
-      {/* them-sll7clha «Khoá máy <bé>?»: khoá THEO BÉ (mọi máy của bé; máy chung chỉ khoá phần của bé) */}
-      {ai ? (
-        <BangKhoaMay mo={mo === "khoa_be"} dong={dong} con={ai.id} ten={tenAi!}
-          may={mayCuaAi.map((x) => ({ id: x.id, ten: ngan(x.ten), nen: x.nen, truc: x.trangThai === "tuan_thu" || x.trangThai === "lech_chuan", khoaMay: x.khoaMay,
-            dungChung: laMayChung(x), conKhac: conCuaMay(x, d.caNha).filter((c) => c.id !== ai.id).map((c) => tenGoi(c.ten)) }))}
-          dang={d.app ? { [id]: { chu: `● ${d.app.tenApp} · đang mở`, mo: true } } : undefined}
-          xong={(chu, hoan) => { bao(chu, () => { hoan().then(tai, tai); }); tai(); }} />
-      ) : null}
     </Man>
   );
 }
