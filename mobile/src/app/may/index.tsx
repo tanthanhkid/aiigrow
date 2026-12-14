@@ -4,6 +4,8 @@
 // xanh «Đang dùng: <bé>» / «Đang bảo vệ · Chưa ai dùng» · xám câu trạng thái khác), «›» vào chi tiết. Chỉ máy của nhà mình (GET tuan-thu chỉ trả máy
 // của nhà). Đáy: «＋ Ghép thêm máy», «Khoá tất cả máy ngay» (them-sll7clha — lib/hang-ngay › BangKhoaMay).
 // Dữ liệu: GET tuan-thu + GET gia-dinh (bé) + GET phien-dang (app đang mở — bảng Khoá tất cả máy).
+// #1297: mở từ Hồ sơ Con (?con=<bé>) ⇒ «Máy của <bé>» chỉ liệt kê máy bé đó dùng (máy riêng + máy chung có bé), «Khoá tất cả máy» khoá theo bé đó.
+// Vào từ Cả nhà › Thiết bị (không ?con) vẫn là danh sách cả nhà, không hàng chọn bé như #1264.
 import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Pressable, View } from "react-native";
@@ -12,7 +14,7 @@ import { BONG, KHOI, MEN } from "@/lib/clay";
 import { BangKhoaMay, tenGoi, type ConCt } from "@/lib/hang-ngay";
 import { LienKet } from "@/lib/lan-dau";
 import { cauGo, maMay, type HienThiMay } from "@/lib/trang-thai-may";
-import { appTrenMay, conCuaMay, nganTen as ngan, DauHaiDong, hinhMay, laMayChung, type ConNganMay } from "@/lib/may-nhieu-con";
+import { appTrenMay, conCuaMay, nganTen as ngan, DauHaiDong, hinhMay, laMayChung, mayCuaCon, type ConNganMay } from "@/lib/may-nhieu-con";
 import { ChoTai, Chu, DauSach, gioPhut, Icon3D, LopMen, M, Man, Nut, truoc, useHoanTac, useTai } from "@/lib/ui";
 
 const XANH = "#2f7d4f";   // Bàn .cham (máy ổn)
@@ -33,7 +35,7 @@ function cauTrangThai(m: TuanThuMay) {
 }
 
 export default function ThietBi() {
-  // ?con= (mở từ Hồ sơ Con): không lọc nữa (#1264 bỏ hàng chọn bé) — chỉ chọn sẵn bé khi «Ghép thêm máy»
+  // ?con= (mở từ Hồ sơ Con «Máy của <bé>»): lọc máy bé đó dùng (#1297) + chọn sẵn bé khi «Ghép thêm máy»
   const { con: conVao } = useLocalSearchParams<{ con?: string }>();
   const [khoa, setKhoa] = useState(false);
   const { bao, noi } = useHoanTac();
@@ -46,18 +48,20 @@ export default function ThietBi() {
   const lui = () => (router.canGoBack() ? router.back() : router.replace("/hom-nay"));
   if (!d) return <Man dau={<DauHaiDong tieu="Thiết bị" lui={lui} />}><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const caNha: ConNganMay[] = d.con.map((c) => ({ id: c.id, ten: c.ten, avatar: c.avatar }));
-  const conGhep = conVao && d.con.some((x) => x.id === String(conVao)) ? String(conVao) : null;
-  const ds = [...d.may].sort((a, b) => (THU_TU[ma(a)] ?? 4) - (THU_TU[ma(b)] ?? 4));
+  const c = conVao ? d.con.find((x) => x.id === String(conVao)) ?? null : null;
+  const conGhep = c?.id ?? null;
+  const tieu = c ? `Máy của ${tenGoi(c.ten)}` : "Thiết bị";
+  const ds = (c ? d.may.filter((m) => mayCuaCon(m, c.id)) : d.may).sort((a, b) => (THU_TU[ma(a)] ?? 4) - (THU_TU[ma(b)] ?? 4));
   const canSua = ds.filter((m) => ma(m) === "can_sua");
   // app đang mở trên từng máy (bảng «Khoá tất cả máy?» nêu app đang mở)
   const appMo = (m: TuanThuMay) => appTrenMay(d.phien, m, conCuaMay(m, caNha).length === 1 ? conCuaMay(m, caNha)[0].id : null);
-  // bảng «Khoá tất cả máy?»: máy chung = khoá theo bé (bé khác vẫn vào)
+  // bảng «Khoá tất cả máy?» / «Khoá máy <bé>?»: máy chung = khoá theo bé (bé khác vẫn vào)
   const mayKhoa = ds.map((m) => ({ id: m.id, ten: ngan(m.ten), nen: m.nen, truc: !trungTinh(m), khoaMay: m.khoaMay, dungChung: laMayChung(m),
-    conKhac: conCuaMay(m, caNha).map((x) => tenGoi(x.ten)) }));
+    conKhac: conCuaMay(m, caNha).filter((x) => x.id !== c?.id).map((x) => tenGoi(x.ten)) }));
   const dang = Object.fromEntries(ds.map((m) => { const p = appMo(m); return [m.id, p ? { chu: `● ${p.tenApp} · đang mở`, mo: true } : null]; }).filter((x) => x[1])) as Record<string, { chu: string; mo: boolean }>;
   const dauSua = canSua[0];
   return (
-    <Man noi={noi} tai={tai} dau={<DauHaiDong tieu="Thiết bị" phu={`${ds.length} máy`} phuLoi={canSua.length ? `${canSua.length} cần sửa` : undefined} lui={lui} />}
+    <Man noi={noi} tai={tai} dau={<DauHaiDong tieu={tieu} phu={`${ds.length} máy`} phuLoi={canSua.length ? `${canSua.length} cần sửa` : undefined} lui={lui} />}
       day={<>
         <Nut chu="＋ Ghép thêm máy" loai="vien" rong bam={() => router.push({ pathname: "/may/them", params: conGhep ? { con: conGhep } : {} })} />
         {ds.length ? <Nut chu="Khoá tất cả máy ngay" ic="khoa" ic3d rong bam={() => setKhoa(true)} /> : null}
@@ -86,7 +90,7 @@ export default function ThietBi() {
         </View>
       ) : <Chu kieu="dam" co={14} mau={M.chu2} style={{ marginHorizontal: 6 }}>Chưa có máy nào — ghép bằng mã 6 số, chưa tới 2 phút.</Chu>}
       {ds.length ? null : <LienKet chu="Máy của con cài AiiGrow ở đâu?" bam={() => router.push("/ho-tro")} />}
-      <BangKhoaMay mo={khoa} dong={() => setKhoa(false)} con={null} ten="" caNha={d.con.map((x) => ({ id: x.id, ten: x.ten, khoa: x.khoa }))} may={mayKhoa} dang={dang}
+      <BangKhoaMay mo={khoa} dong={() => setKhoa(false)} con={c?.id ?? null} ten={c ? tenGoi(c.ten) : ""} caNha={c ? undefined : d.con.map((x) => ({ id: x.id, ten: x.ten, khoa: x.khoa }))} may={mayKhoa} dang={dang}
         xong={(chu, hoan) => { bao(chu, () => { hoan().then(tai, tai); }); tai(); }} />
     </Man>
   );

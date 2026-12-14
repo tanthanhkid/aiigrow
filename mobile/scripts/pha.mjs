@@ -3110,6 +3110,20 @@ await kichBan("#1264 Thiết bị (bm2-may-ds): tiêu đề «Thiết bị», c�
   xet(/\/may\/m[23]$/.test(String(await js("location.pathname"))), "«Sửa ngay» mở máy cần sửa");
 });
 
+await kichBan("#1297 Hồ sơ Con › «Máy của <bé>» (/may?con=): chỉ máy bé đó dùng (máy riêng + máy chung có bé), không lẫn máy bé khác", async () => {
+  kb = { ...kb, ...MAY_CHUNG };
+  await di("/may?con=c2");
+  xet(await doi("Danh sách máy"), "mục «Danh sách máy»");
+  const c = await chu();
+  xet(c.includes(`Máy của ${BILL}`) && /2 máy/.test(c), `tiêu đề «Máy của ${BILL}» + «2 máy»`);
+  xet(c.includes("Laptop của Bill") && c.includes("Máy cả nhà"), "có máy riêng của Bill + máy chung có Bill");
+  xet(!c.includes("Laptop của Bảo Anh") && !c.includes("iPad của Bảo Anh"), "không hiện máy riêng của bé khác");
+  await di("/may?con=c1");
+  xet(await doi("Danh sách máy"), "mục «Danh sách máy» (Bảo Anh)");
+  const c1 = await chu();
+  xet(c1.includes(`Máy của ${KEN}`) && /3 máy/.test(c1) && !c1.includes("Laptop của Bill"), `«Máy của ${KEN}» · 3 máy, không có Laptop của Bill`);
+});
+
 await kichBan("#267 Máy cả nhà: công tắc bỏ gán Bảo Anh ⇒ may/m4/con/c1/bo ⇒ Hoàn tác gán lại", async () => {
   kb = { ...kb, ...MAY_CHUNG };
   await di("/may/m4");
