@@ -58,21 +58,22 @@ export function HangChonBe<T extends Be>({ ds, chon, doi, tatCa, them, so, ic, n
 /**
  * #1273 (Nghi 11/12, Bàn «Tab Báo cáo», «Ứng dụng trên máy»): hàng chọn bé chỉ còn ở Hôm nay và Cả nhà. Các tab theo bé đang chọn (lib/be-dang-chon)
  * thay hàng chọn bằng MỘT dòng nhỏ dưới tiêu đề: vòng tròn 28 (navy chữ vàng / ảnh bé) + tên + «· N sao» + chữ nhỏ «Đổi bé ở Hôm nay». Không bấm chọn bé.
- * Nhà một bé ⇒ không có gì để đổi: màn gọi không vẽ dòng này.
+ * Nhà một bé ⇒ không có gì để đổi: màn gọi không vẽ dòng này, hoặc vẽ với `doi={false}`.
  */
-export function DongBeDangXem({ be }: { be: Be }) {
+/** `doi` (mặc định có): chữ «Đổi bé ở Hôm nay» — nhà một bé không có gì để đổi ⇒ `doi={false}` (Giao việc / Thêm quà, #1328). */
+export function DongBeDangXem({ be, doi = true }: { be: Be; doi?: boolean }) {
   const sao = chuVien(saoTu(be));
   // màn 320 (CI 11/12, CAT-NGAN «· 1…»): ba chữ cùng co ⇒ số sao và «Đổi bé…» bị cắt còn 1–2 ký tự. Số sao và «Đổi bé ở Hôm nay» giữ nguyên
   // (máy hẹp: «Đổi bé ở Hôm nay» xuống hai dòng sát phải), chỉ tên bé co lại.
   const hep = useWindowDimensions().width < 360;
   return (
-    <View accessible accessibilityLabel={`Đang xem ${be.ten}, ${sao}. Đổi bé ở Hôm nay`} testID="dong-be-dang-xem"
+    <View accessible accessibilityLabel={`Đang xem ${be.ten}, ${sao}${doi ? ". Đổi bé ở Hôm nay" : ""}`} testID="dong-be-dang-xem"
       style={{ flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 4, marginTop: -4 }}>
       <Avt ten={be.ten} con={be} co={28} />
       <Chu kieu="rat" co={14.5} mau={M.chinhInk} dong={1} style={{ flexShrink: 1 }}>{be.ten}</Chu>
       <Chu kieu="dam" co={13.5} mau={M.chu2} dong={1} style={{ flexShrink: 0 }}>· {sao}</Chu>
-      <Chu kieu="dam" co={12} mau={M.chu3} dong={hep ? 2 : 1}
-        style={{ marginLeft: "auto", paddingLeft: 6, flexShrink: 0, ...(hep ? { maxWidth: 70, textAlign: "right" } : null) }}>Đổi bé ở Hôm nay</Chu>
+      {doi ? <Chu kieu="dam" co={12} mau={M.chu3} dong={hep ? 2 : 1}
+        style={{ marginLeft: "auto", paddingLeft: 6, flexShrink: 0, ...(hep ? { maxWidth: 70, textAlign: "right" } : null) }}>Đổi bé ở Hôm nay</Chu> : null}
     </View>
   );
 }
