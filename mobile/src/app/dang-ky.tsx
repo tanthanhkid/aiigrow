@@ -8,7 +8,7 @@ import { bm, LoiApi } from "@/lib/api";
 import { nhoDangKy, TEN_MAC_DINH } from "@/lib/dang-ky";
 import { DauMan, HeroBan, INK2, LienKet, OLom, useOSo } from "@/lib/lan-dau";
 import { BONG } from "@/lib/clay";
-import { BangTruot, BaoLoi, Chu, F, LV, M, Man, Nut, useLam } from "@/lib/ui";
+import { BangTruot, BaoLoi, F, LV, M, Man, Nut, useLam } from "@/lib/ui";
 
 export default function DangKy() {
   const { width: wMan } = useWindowDimensions();

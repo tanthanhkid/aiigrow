@@ -463,7 +463,7 @@ export function Man({ children, nen = "bm", lui, tieu, tieuLon, phai, phaiTieu, 
     try { await choVongTai(tai?.()); } finally { if (conMo.current) setKeo(false); }
   }, [tai, vongTai]);
   // #1327: màn dải trời — đo độ cuộn (luồng native, không vẽ lại React) để lớp trời lót sau thân cuộn phủ đúng phần hở khi kéo xuống
-  const cuonY = useRef(new RNAnimated.Value(0)).current;
+  const [cuonY] = useState(() => new RNAnimated.Value(0));   // useState (không useRef(...).current): đọc ref trong render bị lint react-hooks/refs chặn (#1334)
   const onCuon = useMemo(() => (troi ? RNAnimated.event([{ nativeEvent: { contentOffset: { y: cuonY } } }], { useNativeDriver: true }) : undefined), [troi, cuonY]);
   useEffect(() => { if (cuonToi) cuon.current?.scrollTo({ y: Math.max(0, cuonToi.y - 8), animated: true }); }, [cuonToi]);
   useEffect(() => {      // bàn phím mở ⇒ khung co lại: cuộn lại tới tin mới nhất

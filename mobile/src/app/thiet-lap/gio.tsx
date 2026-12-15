@@ -5,7 +5,7 @@
 import { useRef, useState } from "react";
 import { router } from "expo-router";
 import { Text, useWindowDimensions, View } from "react-native";
-import { BONG, KHOI } from "@/lib/clay";
+import { KHOI } from "@/lib/clay";
 import { DauMan } from "@/lib/lan-dau";
 import { doiSaoKhoiDau, SAO_KHOI_DAU_MD, SAO_KHOI_DAU_TOI_DA } from "@/lib/so-sao";
 import { ThanhBuoc5 } from "@/lib/ui-s3";
