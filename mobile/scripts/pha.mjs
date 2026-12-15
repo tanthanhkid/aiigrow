@@ -1048,7 +1048,7 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-nhat-ky (r3dsl3py)", "/nhat-ky", "7 ngày qua", { kb: SO_SAO }),
     // App & web (bm-ung-dung — thiết kế chốt 15/11, #262 / #258)
     M("bm-app-web", "/chan", "Danh sách của"),
-    M("bm-app-web (mở hết)", "/chan", "Đang tạm nghỉ", { kb: { "GET con/c1/danh-sach": dsCon("c1", KEN, { cheDo: "mo_het", cheDoChan: "mo_het", tenCheDo: "Mở hết", tamNghi: true }) } }),
+    M("bm-app-web (mở hết)", "/chan", "nên chưa cần danh sách", { kb: { "GET con/c1/danh-sach": dsCon("c1", KEN, { cheDo: "mo_het", cheDoChan: "mo_het", tenCheDo: "Mở hết", tamNghi: true }) } }),
     M("bm-ung-dung", "/ung-dung?con=c1", "Thêm app cho"),
     // đúng ca bàn them-g7g1cel5: không có lời xin app đang chờ, không có lời xin app đã bỏ qua
     M("bm-ung-dung (như bàn)", "/ung-dung?con=c1", "Thêm app cho", { kb: { "GET con/c1/danh-sach": dsCon("c1", KEN, { dangXin: [] }),
@@ -2316,11 +2316,17 @@ await kichBan("App & web: Hồ sơ ⇒ tab «App & web» ⇒ «Theo danh sách»
   await bamChon('[role="radio"][aria-label="Mở hết"]');
   xet(await choGoi((x) => x.d === "con/c1/che-do" && x.m === "POST" && x.body?.cheDo === "mo_het"), "đổi chế độ gửi POST con/:id/che-do {mo_het}");
   xet(await doi(`${KEN}: Mở hết`), "báo đã đổi + Hoàn tác");
-  xet(await doi("Đang tạm nghỉ, vẫn giữ nguyên"), "Mở hết ⇒ danh sách «Đang tạm nghỉ, vẫn giữ nguyên»");
+  xet(await doi("nên chưa cần danh sách"), "Mở hết ⇒ đầu danh sách «Đang Mở hết nên chưa cần danh sách…» (#1317)");
+  { const c2 = await chu(); xet(!c2.includes("vẫn giữ nguyên") && c2.includes("＋ Thêm app / trang web"), "Mở hết: không còn «vẫn giữ nguyên», vẫn có nút «＋ Thêm app / trang web»"); }
   xet((await chu()).includes("Con mở mọi app, mọi trang web"), "thẻ Mở hết: «Con mở mọi app, mọi trang web · Không trừ sao»");
   nhatKy.length = 0;
   await bam("Hoàn tác");
   xet(await choGoi((x) => x.d === "con/c1/che-do" && x.body?.cheDo === "theo_danh_sach"), "Hoàn tác ⇒ về «Theo danh sách»");
+  // #1317: đang Mở hết bấm «＋ Thêm app / trang web» ⇒ chuyển sang «Theo danh sách»
+  await doi("＋ Thêm app / trang web");
+  nhatKy.length = 0;
+  await bam("＋ Thêm app / trang web");
+  xet(await choGoi((x) => x.d === "con/c1/che-do" && x.m === "POST" && x.body?.cheDo === "theo_danh_sach"), "«＋ Thêm app / trang web» ở Mở hết ⇒ POST che-do {theo_danh_sach}");
 });
 
 await kichBan("App của <Con>: 2 nhóm + phút / sao hôm nay ⇒ Roblox ⇒ «Không trừ sao» ⇒ danh-sach/doi đủ định danh; «Bỏ Roblox khỏi danh sách» ⇒ danh-sach/bo", async () => {
