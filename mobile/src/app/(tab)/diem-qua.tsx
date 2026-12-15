@@ -1,3 +1,6 @@
+// #1328 (Nghi 15/12, Bàn biến thể «Việc trống như D» của them-e44cwmvu): bé chưa có việc ⇒ giữ đầu màn (tiêu đề, dòng bé, «Việc | Quà»), thay chữ to + 2 thẻ
+// lối đi bằng dòng nhỏ «Ngày của <bé> còn trống · chọn vài việc để bắt đầu» → «✏️ Tự đặt việc» → tab mục → thẻ việc gợi ý có ＋ chọn ngay tại đây (lib/chon-viec,
+// như Giao việc); nút «Chọn việc để thêm» / «Thêm N việc cho <bé>» dính đáy ngay trên thanh tab; thêm xong ⇒ tải lại, hiện danh sách việc như thường.
 // #1303 (Nghi 14/12, them-e91jg28j@v23): «＋ Thêm việc» / «＋ Thêm quà» lên ngay dưới thanh «Việc | Quà» (NutThemTren), bỏ dòng thêm cuối danh sách.
 // #1134 (Nghi 10/12, them-e91jg28j@v19): chip chọn bé chuẩn (bé dùng chung mọi tab) + thanh «Việc | Quà» (?phan=qua); «＋ Thêm việc» cuối «Việc mỗi ngày»,
 // «＋ Thêm quà» cuối danh sách quà — bỏ hai nút «+ Việc / + Quà» đầu trang. Phần Việc: chờ duyệt + việc mỗi ngày; phần Quà: quà chờ trao + quà của bé + đã phát.
@@ -12,11 +15,11 @@ import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Pressable, View } from "react-native";
 import { KHOI } from "@/lib/clay";
 import {
-  ChoTai, Chu, gioPhut, Icon, IconNet, M, Man, Nut, The, useHoanTac, useTai, type TenIcon,
+  BaoLoi, ChoTai, Chu, gioPhut, Icon, IconNet, M, Man, Nut, The, useHoanTac, useLam, useTai, type TenIcon,
 } from "@/lib/ui";
 import { cachBao, cauLapLai, HangViec, hinhNv, SaoVien, tenGoi, TieuMuc, type LuotChoMoi, type PhieuCho } from "@/lib/hang-ngay";
 import { KHOA_NV_TAB, napNvTab, viecCuaCon } from "@/lib/nv-tab";
-import { OLomIcon } from "@/lib/ui-viec";
+import { cauThemViec, guiViecDanhMuc, KhoViec, NutTuDat, useKhoViecTrong } from "@/lib/chon-viec";
 import { DauTroi, NutThemTren, ThanhPhan, VienBeDangXem } from "@/lib/ui-chung";
 import { useBeDangChon } from "@/lib/be-dang-chon";
 import { BangTraoQua } from "@/lib/trao-qua";
@@ -77,6 +80,10 @@ export default function TabNhiemVu() {
       phieu: (d.cd.phieu ?? []).filter((x) => x.child_id === c.id),
     };
   }, [d, c, moi]);
+  // #1328: bé chưa có việc (và không có gì chờ) ⇒ chọn việc gợi ý ngay trong tab — danh mục chỉ tải khi Ba Mẹ đang ở trường hợp đó
+  const conTrong = d && c && cua && d.quyen === "ba_me" && !cua.viec.length && !cua.cho.length && !cua.phieu.length ? c.id : undefined;
+  const kho = useKhoViecTrong(conTrong);
+  const { lam, loi: loiLam, dangChay } = useLam();
   if (!d) return <Man troi><DauTroi tieu="Việc & quà" /><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   if (!c || !cua) {
     return (
@@ -96,11 +103,20 @@ export default function TabNhiemVu() {
   const trong = !cua.viec.length && !cua.cho.length && !cua.phieu.length;
   const anVi = trong && ss.no <= 0;
   const ten = tenGoi(c.ten);
+  const themTrong = () => lam(async () => {
+    const r = await guiViecDanhMuc(c.id, kho.chonThat);
+    kho.xoaChon();
+    bao(r.taoMoi ? `Đã thêm ${r.taoMoi} việc vào ngày của ${c.ten}` : `${c.ten} đã có sẵn các việc này`);
+    if (r.ids?.length) router.setParams({ moi: r.ids.join(",") });   // việc vừa thêm đứng đầu «Việc mỗi ngày», ghi «Vừa thêm» (#1048)
+    await tai();
+  });
+  const dayTrong = phan === "viec" && conTrong === c.id && kho.dm;
   // #1278 (Bàn Tab Nhiệm vụ .so): «3/5 việc · 2 chờ duyệt» — xong hôm nay / việc mỗi ngày của bé (ít nhất xong + chờ duyệt), cùng cách đếm thẻ đầu Hôm nay
   const xongViec = c.nhiemVuXong ?? 0;
   const tongViec = Math.max(xongViec + cua.cho.length, cua.viec.filter((x) => !x.lap_lai || x.lap_lai === "hang_ngay").length);
   return (
-    <Man troi tai={taiMan} vongTai noi={noi} cuonToi={cuonToi}>
+    <Man troi tai={taiMan} vongTai noi={noi} cuonToi={cuonToi}
+      day={dayTrong ? <><BaoLoi loi={loiLam} /><Nut chu={cauThemViec(kho.chonThat.length, c.ten)} rong dangChay={dangChay} tat={!kho.chonThat.length} bam={themTrong} /></> : undefined}>
       {/* #1273: bé theo bé đang chọn ở Hôm nay (lib/be-dang-chon) — chỉ viên «bé đang xem», không hàng chọn bé; + thanh «Việc | Quà»; nút Thêm ngay dưới thanh (#1303) */}
       {/* #1278: dải trời buổi sáng — tiêu đề 30 + chip số việc; viên «bé đang xem» trong dải (nhà nhiều bé) */}
       <DauTroi tieu="Việc & quà" chipDam={tongViec ? `${xongViec}/${tongViec} việc` : null} damTruoc chip={cua.cho.length ? `${cua.cho.length} chờ duyệt` : null}>
@@ -122,7 +138,7 @@ export default function TabNhiemVu() {
         </View>
       )}
       {/* #1303 (Bàn them-e91jg28j@v23 .nut.phu): «＋ Thêm việc» / «＋ Thêm quà» ngay dưới thanh «Việc | Quà» — không phải lướt hết danh sách; bỏ dòng thêm cuối danh sách.
-          Phần Việc khi bé chưa có việc nào: «Ngày của <bé> còn trống» đã có hai lối thêm ⇒ không vẽ thêm nút */}
+          Phần Việc khi bé chưa có việc nào: khối chọn việc ngay tại chỗ (có «Tự đặt việc») ⇒ không vẽ thêm nút */}
       {baMe && phan === "viec" && cua.viec.length ? <NutThemTren chu="Thêm việc" phu="chọn sẵn hoặc tự đặt" bam={() => router.push(`/giao-nv?con=${c.id}` as never)} /> : null}
       {baMe && phan === "qua" ? <NutThemTren chu="Thêm quà" phu="chọn sẵn hoặc tự đặt" bam={() => router.push({ pathname: "/vi/qua-thu-vien", params: { con: c.id } })} /> : null}
       {phan === "viec" ? <>
@@ -169,7 +185,7 @@ export default function TabNhiemVu() {
           </The>
         </View>
       ) : (
-        <ViecTrong con={c.id} ten={ten} baMe={baMe} />
+        <ViecTrong con={c.id} ten={ten} tenDu={c.ten} baMe={baMe} kho={kho} />
       )}
 
       </> : <>
@@ -215,35 +231,17 @@ export default function TabNhiemVu() {
   );
 }
 
-/** Con chưa có việc nào (them-e44cwmvu 14/11): Grow + «Ngày của <Con> còn trống», hai lối — chọn từ danh sách / tự đặt một việc. */
-function ViecTrong({ con, ten, baMe }: { con: string; ten: string; baMe: boolean }) {
+/** Con chưa có việc nào (#1328, Bàn «Việc trống như D»): dòng nhỏ «Ngày của <bé> còn trống · chọn vài việc để bắt đầu» → «✏️ Tự đặt việc» → tab mục + thẻ
+ *  việc gợi ý (chọn ＋ ngay tại đây, nút thêm dính đáy). Người trông giúp: chỉ dòng nhắc nhờ Ba Mẹ giao việc. */
+function ViecTrong({ con, ten, tenDu, baMe, kho }: { con: string; ten: string; tenDu: string; baMe: boolean; kho: ReturnType<typeof useKhoViecTrong> }) {
   return (
     <View style={{ gap: 12 }}>
-      <View style={{ alignItems: "center", gap: 4, marginTop: 8 }}>
-        <Chu kieu="rat" co={22} style={{ textAlign: "center", lineHeight: 28 }}>{`Ngày của ${ten} còn trống`}</Chu>
-        <Chu kieu="dam" co={15} mau={M.chu2} style={{ textAlign: "center" }}>Con làm xong nhận sao. 1 sao = 1 phút chơi, hoặc để dành đổi quà.</Chu>
-      </View>
-      {baMe ? (
-        <View style={{ gap: 12 }}>
-          <ChonLoi ic="qua" tieu="Chọn từ danh sách" phu="Học · Vận động · Giúp Ba Mẹ" bam={() => router.push(`/giao-nv?con=${con}` as never)} />
-          <ChonLoi ic="but" tieu="Tự đặt một việc" phu="Tên việc, số sao, ngày làm" bam={() => router.push(`/giao-nv/tu-dat?con=${con}` as never)} />
-        </View>
-      ) : <Chu co={13} mau={M.chu3} style={{ textAlign: "center" }}>Nhờ Ba Mẹ giao việc cho con.</Chu>}
+      <Chu kieu="dam" co={13.5} mau={M.chu2} style={{ marginHorizontal: 4 }}>{`Ngày của ${ten} còn trống${baMe ? " · chọn vài việc để bắt đầu" : ""}`}</Chu>
+      {baMe ? <>
+        <NutTuDat chu="Tự đặt việc" bam={() => router.push(`/giao-nv/tu-dat?con=${con}${kho.muc === "khac" ? "" : `&muc=${kho.muc}`}` as never)} />
+        {kho.dm ? <KhoViec dm={kho.dm} ten={tenDu} muc={kho.muc} doiMuc={kho.setMuc} chon={kho.chon} doi={kho.doi} moThem={kho.moThem} doiMoThem={kho.doiMoThem} />
+          : <ChoTai loi={kho.loi ?? null} tai={kho.tai} />}
+      </> : <Chu co={13} mau={M.chu3} style={{ marginHorizontal: 4 }}>Nhờ Ba Mẹ giao việc cho con.</Chu>}
     </View>
-  );
-}
-
-/** Thẻ lựa chọn (.chon): ô icon lõm 52 · tên + dòng phụ · ›. */
-function ChonLoi({ ic, tieu, phu, bam }: { ic: "qua" | "but"; tieu: string; phu: string; bam: () => void }) {
-  return (
-    <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={tieu}
-      style={[{ flexDirection: "row", alignItems: "center", gap: 12, padding: 12, paddingRight: 14, borderRadius: 28, backgroundColor: M.the }, KHOI.the]}>
-      <OLomIcon ic={ic} co={52} nen={ic === "but" ? M.chinhSoft : M.xamSoft} />
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Chu kieu="rat" co={16}>{tieu}</Chu>
-        <Chu kieu="dam" co={13} mau={M.chu3}>{phu}</Chu>
-      </View>
-      <Icon ten="phai" mau={M.chu3} co={18} />
-    </Pressable>
   );
 }

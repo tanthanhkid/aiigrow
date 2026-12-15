@@ -4,7 +4,7 @@ import { useRef, useState, type ComponentRef } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { BONG, KHOI, MEN } from "./clay";
 import { locPin } from "./s3";
-import { Chu, Icon, Icon3D, IconNet, LopMen, M, NhanMen, type TenIcon } from "./ui";
+import { Chu, Icon3D, IconNet, LopMen, M, type TenIcon } from "./ui";
 
 // ---------------------------------------------------------------- thanh 5 bước Lần đầu (Con → Nhiệm vụ → Quà → Giờ → Máy)
 
@@ -85,17 +85,6 @@ export const GiaSao = ({ n, chu }: { n: number; chu?: string }) => (
     <Icon3D ten="sao" co={16} /><Chu kieu="rat" co={13.5} mau={M.diemInk} so>{chu ?? chuSao(n)}</Chu>
   </View>
 );
-
-/** Nút tròn «+» / «✓» chọn mẫu ở thư viện. */
-export function NutCong({ chon, bam, nhan }: { chon: boolean; bam: () => void; nhan: string }) {
-  return (
-    <NhanMen onPress={bam} accessibilityRole="checkbox" accessibilityState={{ checked: chon }} aria-checked={chon} accessibilityLabel={nhan} muc="chip" sang={!chon}
-      style={[{ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
-        chon ? { backgroundColor: M.chinh, boxShadow: BONG.ngoc } : { backgroundColor: M.the, ...KHOI.nho }]}>
-      <Icon ten={chon ? "tick" : "cong"} co={18} mau={chon ? "#FFFBF5" : M.chinhInk} />
-    </NhanMen>
-  );
-}
 
 // ---------------------------------------------------------------- mã mở máy
 

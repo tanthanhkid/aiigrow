@@ -977,7 +977,7 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-duyet-xong", "/duyet-xong?luot=l1&con=c1&ten=Ken&diem=10&nv=R%E1%BB%ADa%20ch%C3%A9n&khen=Gi%E1%BB%8Fi%20l%E1%BA%AFm!", "Hoàn tác"),
     // Nhiệm vụ, sao, quà (L9, L10)
     M("bm-nhiem-vu", "/diem-qua", "Việc mỗi ngày"),
-    M("bm-giao-nv", "/giao-nv", "Một ngày của"),
+    M("bm-giao-nv", "/giao-nv", "làm xong được sao"),
     M("bm-giao-nv (mục Giúp Ba Mẹ)", "/giao-nv?con=c2", "Nấu cơm bằng nồi cơm điện", { truoc: async () => { await di("/giao-nv?con=c2"); await doi("🏠 Giúp Ba Mẹ"); await bam("🏠 Giúp Ba Mẹ"); } }),
     M("bm-giao-nv-tu-dat", "/giao-nv/tu-dat?con=c1", "Thêm việc"),
     M("bm-giao-nv-sua", "/giao-nv/sua?id=t0", "Dọn phòng"),
@@ -2078,7 +2078,7 @@ await kichBan("#1151 Giao việc chia 4 mục Học / Vận động / Giúp Ba M
   xet(await doi(`${BILL} đang làm việc này`), "mục Khác: việc con đã có ⇒ «Đã có»");
   await bamChon(nhanNut("Tưới cây ngoài ban công, 12 sao"));
   nhatKy.length = 0;
-  await bam(`Thêm 1 việc vào ngày của ${BILL}`);
+  await bam(`Thêm 1 việc cho ${BILL}`);
   xet(await choGoi((x) => x.d === "nhiem-vu/danh-muc" && x.m === "POST" && x.body?.con === "c2" && x.body?.viec?.[0] === "nv:t-k1" && x.body.viec.length === 1),
     "chọn việc mục Khác ⇒ gửi mã nv:<id> cho đúng Con");
   // Khác trống ⇒ dòng giải thích, không danh sách rỗng
@@ -2100,20 +2100,61 @@ await kichBan("#1221 Giao việc dùng kho việc như Lần đầu: Giúp Ba M�
   await bamChon(nhanNut("Kiểm tra và tắt toàn bộ quạt, bóng đèn khi ra khỏi phòng, 5 sao"));
   xet(await doi("Đã chọn 1"), "chọn việc trong kho Xem thêm ⇒ dòng nói «Đã chọn 1»");
   nhatKy.length = 0;
-  await bam(`Thêm 1 việc vào ngày của ${BILL}`);
+  await bam(`Thêm 1 việc cho ${BILL}`);
   xet(await choGoi((x) => x.d === "nhiem-vu/danh-muc" && x.m === "POST" && x.body?.viec?.[0] === "giup_10_6" && x.body.viec.length === 1), "gửi đúng mã kho giup_10_6");
 });
 
-await kichBan("Giao việc từ danh mục (thiết kế 14/11): đúng Con đang chọn ⇒ chọn việc ⇒ «Thêm N việc vào ngày của <Con>»; Ba Mẹ tự thêm: tên ngắn bị chặn", async () => {
+// #1328 (Nghi 15/12, Bàn them-1jii7k19@v16 + «Thêm quà như D» + «Việc trống như D»): ba màn cùng một kiểu chọn
+await kichBan("#1328 Giao việc / Thêm quà / Việc trống giống Bàn: dòng bé → «Tự đặt …» → tab mục → MỘT thẻ gợi ý; đáy «Chọn … để thêm» / «Thêm N … cho <bé>»", async () => {
+  // 1. Giao việc: bỏ Grow / «Chạm ＋» / link đáy; dòng bé → «Tự đặt việc» → tab mục → thẻ «Học · việc gợi ý»
+  await di("/giao-nv?con=c2");
+  xet(await doi(`${BILL} làm xong được sao`) && await doi("Học · việc gợi ý"), "Giao việc: MỘT thẻ «Học · việc gợi ý / <bé> làm xong được sao»");
+  let c = await chu();
+  xet(!c.includes("Một ngày của") && !c.includes("Chạm ＋") && !c.includes("+ Ba Mẹ tự thêm việc") && !c.includes("Đọc và học bài"), "bỏ Grow, «Chạm ＋ để chọn việc», link «+ Ba Mẹ tự thêm việc», đầu nhóm chủ đề");
+  const thuTu = await js(`(() => { const e = [...document.querySelectorAll("div,span")].filter((x) => x.innerText?.trim() === "Tự đặt việc" && x.getBoundingClientRect().width > 0).pop();
+    const be = [...document.querySelectorAll('[aria-label^="Đang xem "]')].filter((x) => x.getBoundingClientRect().width > 0).pop(); const tab = [...document.querySelectorAll('[role="tab"][aria-label="📚 Học"]')].filter((x) => x.getBoundingClientRect().width > 0).pop();
+    if (!e || !be || !tab) return "thiếu " + [!!be, !!e, !!tab].join("/"); const y = (x) => Math.round(x.getBoundingClientRect().top);
+    return y(be) < y(e) && y(e) < y(tab) ? "ok" : [y(be), y(e), y(tab)].join("/"); })()`);
+  xet(thuTu === "ok", `thứ tự: dòng bé → «Tự đặt việc» → tab mục (${thuTu})`);
+  xet(await doi("Chọn việc để thêm"), "chưa chọn ⇒ nút mờ «Chọn việc để thêm»");
+  await bam("Tự đặt việc");
+  xet(await doi("Tên việc"), "«Tự đặt việc» ⇒ form tự đặt việc");
+  // 2. Thêm quà: tiêu đề «Thêm quà» + dòng bé, «Tự đặt quà nhà», MỘT thẻ quà nhà, dòng như dòng việc
+  await di("/vi/qua-thu-vien?con=c1");
+  xet(await doi("Quà nhà · không tốn tiền") && await doi("Chọn quà để thêm") && await doi("Tự đặt quà nhà"), "Thêm quà: «Tự đặt quà nhà» + thẻ «Quà nhà · không tốn tiền» + nút mờ «Chọn quà để thêm»");
+  xet(await coChon(`[aria-label^="Đang xem ${KEN},"]`), "Thêm quà: dòng bé (tên · sao) dưới tiêu đề");
+  xet(await js(`document.querySelector('[aria-label="Chọn món bữa tối, 50 sao, đã có"]')?.getAttribute("aria-disabled") === "true"`), "quà đã có ⇒ «✓ Đã có», không chọn được");
+  await bamChon('[aria-label="Đi ăn kem, 100 sao"]');
+  xet(await doi(`Thêm 1 quà cho ${KEN}`), "chọn 1 quà ⇒ nút «Thêm 1 quà cho <bé>»");
+  nhatKy.length = 0;
+  await bam(`Thêm 1 quà cho ${KEN}`);
+  xet(await choGoi((x) => x.d === "qua/thu-vien" && x.m === "POST" && x.body?.mau?.length === 1 && x.body.mau[0] === "an_kem"), "gửi đúng quà đã chọn");
+  // 3. Việc & quà khi bé chưa có việc: dòng nhỏ → «Tự đặt việc» → tab mục → thẻ việc gợi ý, chọn ngay tại tab
+  kb["GET nhiem-vu"] = { ds: [] };
+  kb["GET cho-duyet"] = { ...coBan["GET cho-duyet"], nhiemVu: [] };
+  await di("/diem-qua");
+  xet(await doi("còn trống · chọn vài việc để bắt đầu") && await doi("Học · việc gợi ý"), "Việc trống: dòng nhỏ + thẻ việc gợi ý ngay trong tab");
+  c = await chu();
+  xet(!c.includes("Chọn từ danh sách") && !c.includes("Tự đặt một việc") && c.includes("Tự đặt việc") && c.includes("Chọn việc để thêm"), "bỏ 2 thẻ lối đi; có «Tự đặt việc» + nút mờ «Chọn việc để thêm»");
+  await bamChon(nhanNut("Đọc sách 20 phút, 10 sao"));
+  xet(await doi("Thêm 1 việc cho "), "chọn 1 việc ⇒ «Thêm 1 việc cho <bé>»");
+  kb["GET nhiem-vu"] = { ds: [nvMoi("t-dm0", "Đọc sách 20 phút", "hoc_tap", 10, "ghi_am")] };
+  nhatKy.length = 0;
+  await bamBatDau("Thêm 1 việc cho");
+  xet(await choGoi((x) => x.d === "nhiem-vu/danh-muc" && x.m === "POST" && x.body?.viec?.length === 1 && x.body.viec[0] === "hoc_1"), "gửi đúng việc đã chọn");
+  xet(await doi("Việc mỗi ngày") && await doi("Vừa thêm ·") && !(await chu()).includes("còn trống"), "thêm xong ⇒ hiện danh sách việc như thường, việc vừa thêm ghi «Vừa thêm»");
+});
+
+await kichBan("Giao việc từ danh mục (thiết kế 14/11, #1328): đúng Con đang chọn ⇒ chọn việc ⇒ «Thêm N việc cho <Con>»; Ba Mẹ tự thêm: tên ngắn bị chặn", async () => {
   await di("/giao-nv?con=c2");
   xet(await doi("Đọc sách 20 phút"), "mở danh mục việc (mục Học)");
-  xet(await doi(`Thêm vào ngày của ${BILL}`), "giao cho đúng Con đang xem (Bill)");
-  xet(await doi("Chạm ＋ để chọn việc"), "#1036: chưa chọn việc ⇒ dòng «Chạm ＋ để chọn việc» sát nút mờ");
+  xet(await doi(`${BILL} làm xong được sao`), "giao cho đúng Con đang xem (Bill)");
+  xet(await doi("Chọn việc để thêm"), "#1328: chưa chọn việc ⇒ nút mờ «Chọn việc để thêm»");
   await bamChon(nhanNut("Đọc sách 20 phút, 10 sao"));
   await bamChon(nhanNut("Học 1 bài với AiiRob, 20 sao"));
-  xet(await doi(`Thêm 2 việc vào ngày của ${BILL}`), "chọn 2 việc ⇒ nút đếm đúng");
+  xet(await doi(`Thêm 2 việc cho ${BILL}`), "chọn 2 việc ⇒ nút đếm đúng");
   nhatKy.length = 0;
-  await bam(`Thêm 2 việc vào ngày của ${BILL}`);
+  await bam(`Thêm 2 việc cho ${BILL}`);
   xet(await choGoi((x) => x.d === "nhiem-vu/danh-muc" && x.m === "POST" && x.body?.con === "c2" && x.body?.viec?.length === 2), "gửi danh mục + Con + đúng các việc đã chọn");
   await di("/giao-nv/tu-dat?con=c2");
   await doi("Tên việc");
@@ -3743,7 +3784,7 @@ await kichBan("#1001 Web Ba Mẹ: «＋ Thêm việc» mở Giao việc đúng b
     nhatKy.length = 0;
     await bamChon('[aria-label="Thêm việc"]');
     xet(await choDanhMuc(con) && !nhatKy.some((x) => x.d === "nhiem-vu/danh-muc" && x.m === "GET" && x.q !== `?con=${con}&khac=1`), `Hôm nay chọn ${ten} › Việc & quà › «＋ Thêm việc» ⇒ Giao việc cho ${ten}`);
-    xet(await doi(`Một ngày của ${ten}`), `màn Giao việc ghi «Một ngày của ${ten}»`);
+    xet(await doi(`${ten} làm xong được sao`), `màn Giao việc ghi «${ten} làm xong được sao»`);
     await bamChon('[aria-label="Quay lại"]');
     await doi("Việc mỗi ngày");
   }
@@ -3763,16 +3804,16 @@ await kichBan("#1001 Web Ba Mẹ: «＋ Thêm việc» mở Giao việc đúng b
     await chonOHomNay(con === "c1" ? "Bảo Anh" : BILL);
     nhatKy.length = 0;
     await bamChon('[aria-label="Thêm việc"]');
-    xet(await choDanhMuc(con) && await doi(`Một ngày của ${ten}`), `Ví sao › Việc & quà, Hôm nay chọn ${ten} › «＋ Thêm việc» ⇒ Giao việc cho ${ten}`);
+    xet(await choDanhMuc(con) && await doi(`${ten} làm xong được sao`), `Ví sao › Việc & quà, Hôm nay chọn ${ten} › «＋ Thêm việc» ⇒ Giao việc cho ${ten}`);
     await bamChon('[aria-label="Quay lại"]');
     await doi("Việc mỗi ngày");
   }
   // ?con= không khớp bé nào ⇒ không lặng lẽ giao cho bé đầu danh sách: hiện dải các con để chọn
   await di("/giao-nv?con=khong-co");
   await doi("Chọn bé để giao việc");
-  xet(!(await chu()).includes("Một ngày của") && await coChon(`[role="tab"][aria-label^="${BILL}"]`), "?con= lạ ⇒ chưa giao cho ai, hiện dải các con để Ba Mẹ chọn");
+  xet(!(await chu()).includes("làm xong được sao") && await coChon(`[role="tab"][aria-label^="${BILL}"]`), "?con= lạ ⇒ chưa giao cho ai, hiện dải các con để Ba Mẹ chọn");
   await bamChon(`[role="tab"][aria-label^="${BILL}"]`);
-  xet(await doi(`Một ngày của ${BILL}`), "chọn Bill ở dải ⇒ Giao việc cho Bill");
+  xet(await doi(`${BILL} làm xong được sao`), "chọn Bill ở dải ⇒ Giao việc cho Bill");
   // 2. Thêm con: nút Lưu mờ ⇒ có dòng nói thiếu gì
   await di("/ho-so/them");
   await doi("Tên gọi ở nhà");
@@ -3988,7 +4029,7 @@ await kichBan("#1134 Web Ba Mẹ: một bé chung cho Hôm nay · Việc & quà 
   xet(await chiCo(BC_BILL, BC_KEN), "Báo cáo ⇒ Bill");
   xet(await dongXem(BILL, true), "#1273 Báo cáo: dòng «bé đang xem» Bill, không hàng chọn bé");
   await toi("/giao-nv");
-  xet(await doi(`Một ngày của ${BILL}`) && await dongXem(BILL), "#1273 Giao việc (không ?con=) ⇒ bé đang chọn Bill, dòng «bé đang xem», không dải chọn bé");
+  xet(await doi(`${BILL} làm xong được sao`) && await dongXem(BILL), "#1273 Giao việc (không ?con=) ⇒ bé đang chọn Bill, dòng «bé đang xem», không dải chọn bé");
   // 2. đổi ở Hôm nay ⇒ Báo cáo theo; tải lại trang vẫn nhớ
   await toi("/hom-nay");
   await doi(HOM_NAY_TAI);
@@ -4078,13 +4119,14 @@ await kichBan("#1278 Đầu trang 5 tab chính: dải «trời buổi sáng» s�
   xet(/\d+ con/.test(r.chu ?? "") && (r.chu ?? "").includes("Các con, người lớn và thiết bị") && !r.vien && !r.hang, `Cả nhà: chip «N con · N máy» + dòng phụ, không viên bé (${r.chu})`);
 });
 
-await kichBan("#1048 Web Ba Mẹ: thêm việc xong về thẳng Việc & quà của bé (việc vừa thêm ở đầu, báo ngay); Giao việc có «đang có N việc · Xem ›»; Hôm nay «Đã làm · Xem ›»", async () => {
+await kichBan("#1048 Web Ba Mẹ: thêm việc xong về thẳng Việc & quà của bé (việc vừa thêm ở đầu, báo ngay); Hôm nay «Đã làm · Xem ›»", async () => {
   const dsCu = kb["GET nhiem-vu"].ds;
   const duong = async (cho) => { let d = ""; for (let t = 0; t < 8000; t += 250) { d = String(await js("location.pathname + location.search")); if (cho(d)) break; await sleep(250); } return d; };
   // 1. Thêm việc riêng cho Bill ⇒ tab Việc & quà của Bill, «Dọn bàn học» đứng đầu «Việc mỗi ngày» kèm «Vừa thêm», toast hiện NGAY (không phải bấm ‹)
   await di("/giao-nv?con=c2");
-  xet(await doi(`${BILL} đang có ${dsCu.length} việc`) && await doi("Xem ›"), "Giao việc: dòng «<Con> đang có N việc · Xem ›» ở đầu");
-  await bam("+ Ba Mẹ tự thêm việc");
+  await doi(`${BILL} làm xong được sao`);
+  xet(!(await chu()).includes(`${BILL} đang có ${dsCu.length} việc`), "#1328: Giao việc không còn thẻ «<Con> đang có N việc · Xem ›»");
+  await bam("Tự đặt việc");
   await doi("Tên việc");
   await go("Tên việc", "Dọn bàn học");
   await sleep(300);
@@ -4102,8 +4144,8 @@ await kichBan("#1048 Web Ba Mẹ: thêm việc xong về thẳng Việc & quà c
   await di("/diem-qua?con=c2");
   await doi("Việc mỗi ngày");
   await bamChon('[aria-label="Thêm việc"]');
-  await doi(`Một ngày của ${BILL}`);
-  await bam("+ Ba Mẹ tự thêm việc");
+  await doi(`${BILL} làm xong được sao`);
+  await bam("Tự đặt việc");
   await doi("Tên việc");
   await go("Tên việc", "Dọn bàn học");
   await sleep(300);
@@ -4119,8 +4161,8 @@ await kichBan("#1048 Web Ba Mẹ: thêm việc xong về thẳng Việc & quà c
   await di("/diem-qua?con=c2");
   await doi("Việc mỗi ngày");
   await bamChon('[aria-label="Thêm việc"]');
-  await doi(`Một ngày của ${BILL}`);
-  await bam("+ Ba Mẹ tự thêm việc");
+  await doi(`${BILL} làm xong được sao`);
+  await bam("Tự đặt việc");
   await doi("Tên việc");
   await go("Tên việc", "Dọn bàn học");
   await sleep(300);
@@ -4143,17 +4185,10 @@ await kichBan("#1048 Web Ba Mẹ: thêm việc xong về thẳng Việc & quà c
   await doi("Đọc sách 20 phút");
   await bamChon(nhanNut("Đọc sách 20 phút, 10 sao"));
   kb["GET nhiem-vu"] = { ds: [...dsCu, nvMoi("t-dm0", "Đọc sách 20 phút", "hoc_tap", 10, "anh", { giao_cho: "c2" })] };
-  await bam(`Thêm 1 việc vào ngày của ${BILL}`);
+  await bam(`Thêm 1 việc cho ${BILL}`);
   const d2 = await duong((d) => d.startsWith("/diem-qua"));
   xet(d2.includes("con=c2") && await doi(`Đã thêm 1 việc vào ngày của ${BILL}`) && await doi("Vừa thêm ·"), `danh mục: thêm xong ⇒ Việc & quà của Bill + báo ngay (${d2})`);
-  // 3. «Xem ›» ở Giao việc ⇒ danh sách việc của đúng bé
-  kb["GET nhiem-vu"] = { ds: dsCu };
-  await di("/giao-nv?con=c2");
-  await doi("Xem ›");
-  await bamChon(`[aria-label="Xem ${dsCu.length} việc của ${BILL}"]`);
-  const d3 = await duong((d) => d.startsWith("/diem-qua"));
-  xet(d3.includes("con=c2") && !d3.includes("moi="), `«Xem ›» ⇒ Việc & quà của Bill (${d3})`);
-  // 4. Hôm nay: ô việc nói «Xem ›», nút sáng là «Giao việc» (không còn «Thêm nhiệm vụ»)
+  // 3. Hôm nay: ô việc nói «Xem ›», nút sáng là «Giao việc» (không còn «Thêm nhiệm vụ»)
   await di("/hom-nay");
   await doi(HOM_NAY_TAI);
   const c = await chu();
