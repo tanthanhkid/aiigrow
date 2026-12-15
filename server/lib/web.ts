@@ -186,6 +186,14 @@ const TEN_MIEN_DI_KEM: Record<string, string[]> = {
   "microsoft.com": ["login.microsoftonline.com", "login.live.com", "office.net"],
   "khanacademy.org": ["kastatic.org", "kasandbox.org"],
   "canva.com": ["canva-apps.com", "canva.dev"],
+  // #1329: đã thêm trang thì mọi đường dẫn trong trang phải mở được — video/ảnh/đăng nhập của các trang này nằm ở tên miền riêng
+  "youtubekids.com": ["googlevideo.com", "ytimg.com", "ggpht.com", "youtubei.googleapis.com", "accounts.google.com", "gstatic.com"],
+  "tiktok.com": ["tiktokcdn.com", "tiktokcdn-us.com", "tiktokcdn-eu.com", "tiktokv.com", "tiktokv.us", "tiktokw.us", "ttwstatic.com", "byteoversea.com",
+    "ibytedtos.com", "ibyteimg.com", "byteimg.com", "muscdn.com"],
+  "roblox.com": ["rbxcdn.com", "rbx.com"],
+  "facebook.com": ["fbcdn.net", "facebook.net", "fbsbx.com", "fb.com", "fb.me"],
+  "instagram.com": ["cdninstagram.com", "fbcdn.net", "facebook.net"],
+  "discord.com": ["discord.gg", "discordapp.com", "discordapp.net", "discord.media"],
 };
 
 /** Bí danh hai chiều (#750): trang chuyển hướng giữa hai tên — khớp ĐÚNG tên miền (không tính tên miền con), dùng cho cả cho phép lẫn chặn. */

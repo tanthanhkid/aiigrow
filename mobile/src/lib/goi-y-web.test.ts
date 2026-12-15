@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DM_WEB } from "./danh-muc-lan-dau.ts";
-import { GOI_Y_WEB, goiYWebTheoNhom, luuYTuoi, macDinhWeb, NHOM_WEB, timGoiYWeb, trongGoiYWeb } from "./goi-y-web.ts";
+import { doanTenWeb, GOI_Y_WEB, goiYWebTheoNhom, luuYTuoi, macDinhWeb, NHOM_WEB, timGoiYWeb, trongGoiYWeb } from "./goi-y-web.ts";
 
 test("5 nhóm đúng thứ tự, mặc định theo nhóm", () => {
   assert.deepEqual(NHOM_WEB.map((n) => n.ten), ["Học tập", "Tra cứu", "Liên lạc học tập", "Sáng tạo", "Giải trí"]);
@@ -49,4 +49,21 @@ test("lưu ý 13+: chỉ khi con nhỏ hơn 13, nhận cả tên miền con", ()
 
 test("gợi ý phủ hết danh mục web Lần đầu (tìm ở Thêm web không mất trang nào)", () => {
   for (const w of DM_WEB) assert.ok(trongGoiYWeb(w.ten), `${w.ten} có trong gợi ý`);
+});
+
+test("#1329 gõ tên chưa có dấu chấm ⇒ đoán tên miền: trang quen ra đúng địa chỉ, không biết ⇒ .com / .vn", () => {
+  assert.deepEqual(doanTenWeb("tiktok").map((w) => w.muc), ["tiktok.com"]);
+  assert.deepEqual(doanTenWeb("TikTok ").map((w) => w.muc), ["tiktok.com"]);
+  assert.deepEqual(doanTenWeb("tik tok").map((w) => w.muc), ["tiktok.com"]);
+  assert.deepEqual(doanTenWeb("roblox").map((w) => w.muc), ["roblox.com"]);
+  assert.ok(doanTenWeb("tiktok")[0].quen);
+  assert.deepEqual(doanTenWeb("tik").map((w) => w.muc), ["tiktok.com"]);
+  assert.deepEqual(doanTenWeb("vuihoc").map((w) => [w.muc, w.quen]), [["vuihoc.com", false], ["vuihoc.vn", false]]);
+  assert.deepEqual(doanTenWeb("tiktok.com"), []);
+  assert.deepEqual(doanTenWeb("t"), []);
+  assert.deepEqual(doanTenWeb("192"), []);
+  assert.deepEqual(doanTenWeb("localhost"), []);
+  assert.deepEqual(doanTenWeb("a_b"), []);
+  // lưu ý tuổi vẫn áp cho tên miền đoán ra
+  assert.equal(luuYTuoi(doanTenWeb("tiktok")[0].muc, 9), "TikTok dành cho từ 13 tuổi.");
 });

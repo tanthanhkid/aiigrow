@@ -157,6 +157,16 @@ test("Chặn app & web + cho youtube.com ⇒ kèm tên miền video/ảnh (googl
   assert.deepEqual(web.tenMienDiKem(["scratch.mit.edu"]), []);
 });
 
+test("#1329 thêm tiktok.com ⇒ mọi đường dẫn trong trang mở được: kèm tên miền video/ảnh; tên miền con (m.tiktok.com) cũng kèm", () => {
+  const luat = (muc: string, loai: string) => ({ muc, loai }) as never;
+  const w = web.chinhSachWebCho({ luat: [luat("tiktok.com", "hoc"), luat("roblox.com", "hoc")], allowlistHeThong: [], phien: null, webChiChoPhep: true } as never);
+  for (const m of ["tiktok.com", "tiktokcdn.com", "tiktokv.com", "ttwstatic.com", "ibyteimg.com", "roblox.com", "rbxcdn.com"]) assert.ok(w.cho.includes(m), m);
+  assert.ok(web.tenMienDiKem(["m.tiktok.com"]).includes("tiktokcdn.com"));
+  // trang Trừ sao hết quỹ (bị chặn) thì không kèm gì
+  const chan = web.chinhSachWebCho({ luat: [luat("tiktok.com", "giai_tri")], allowlistHeThong: [], phien: null, webChiChoPhep: true } as never);
+  assert.ok(chan.chan.includes("tiktok.com") && !chan.cho.includes("tiktokcdn.com"));
+});
+
 // #563: đồng hồ cố định (không dùng giờ thật)
 const T563 = new Date("2026-10-21T03:00:00Z"), HOM563 = "2026-10-21";
 

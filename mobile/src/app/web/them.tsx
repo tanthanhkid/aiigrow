@@ -3,6 +3,7 @@
 // trong danh sách (GET con/:id/danh-sach). Gõ địa chỉ (vd vuihoc.vn) ⇒ «Kết quả cho «…»»: chính tên miền đó + trang gợi ý khớp chữ + trang con đã vào 30 ngày
 // (GET con/:id/web?ngay=30 — dòng phụ «Con đã vào N lần»), phía dưới «Gợi ý theo nhóm». Chạm ＋ ⇒ ngay dưới hiện «<trang> có trừ sao không?» + lưu ý (trang 13+
 // khi con nhỏ hơn). Trang gợi ý chọn sẵn mặc định của nhóm; trang ngoài danh sách Ba Mẹ phải tự chọn (chưa chọn mà bấm Thêm ⇒ hiện nhắc, chưa gọi máy chủ).
+// #1329: gõ tên chưa có dấu chấm (vd «tiktok») ⇒ gợi ý luôn tiktok.com (lib/goi-y-web › doanTenWeb), không biết ⇒ <chữ>.com / <chữ>.vn.
 // «Thêm tiktok.com · Trừ sao» ⇒ POST con/:id/danh-sach {ds: [{nhom, muc, kieu: web}]} ⇒ về danh sách Web.
 import { useMemo, useState } from "react";
 import { View } from "react-native";
@@ -12,7 +13,7 @@ import type { Nhom } from "@/lib/app-web";
 import { napDanhSach, themVaoDs } from "@/lib/app-web";
 import { tenMien as tenMienDung } from "@/lib/lan-dau-ds";
 import { bamChonThem, chuNutThem, datNhomThem, DongNhacThem, type ChonThem, type MucThem } from "@/lib/ds-chung";
-import { luuYTuoi, macDinhWeb, timGoiYWeb, trongGoiYWeb } from "@/lib/goi-y-web";
+import { doanTenWeb, luuYTuoi, macDinhWeb, timGoiYWeb, trongGoiYWeb } from "@/lib/goi-y-web";
 import { nhacThemWeb, ThemWebKhoi } from "@/lib/them-web";
 import { OTim, veHoac } from "@/lib/ui-bm3";
 import { BaoLoi, ChoTai, Man, Nut, useLam, useTai } from "@/lib/ui";
@@ -54,14 +55,20 @@ function ThemWebCon({ con }: { con: string }) {
   const noiBo = muc === "localhost" || /^\d+(\.\d+){1,3}$/.test(muc) || /\.(local|lan|home|internal|intranet|localhost|localdomain|arpa)$/.test(muc);
   const da = d.w?.top ?? [];
   const daCo = (m: string) => d.daCo.has(m.toLowerCase());
+  // #1329: gõ TÊN chưa có dấu chấm (vd «tiktok») ⇒ đoán tên miền: trang quen đứng đầu (tiktok.com); không biết ⇒ <chữ>.com / <chữ>.vn
+  const doan = noiBo || muc.includes(".") ? [] : doanTenWeb(go).filter((w) => hopLe(w.muc));
   const ketQua = (): Trang[] => {
     if (muc.length < 2) return [];
     const ra = new Map<string, string>();
     const vao = (m: string) => da.find((t) => t.tenMien === m);
-    if (hopLe(muc)) { const v = vao(muc); ra.set(muc, v ? `Con đã vào ${v.soLan} lần` : trongGoiYWeb(muc)?.phu ?? "Trang web"); }
-    for (const w of timGoiYWeb(go)) if (!ra.has(w.muc)) { const v = vao(w.muc); ra.set(w.muc, v ? `Con đã vào ${v.soLan} lần` : w.phu); }
+    const dat = (m: string, phu: string) => { if (!ra.has(m)) { const v = vao(m); ra.set(m, v ? `Con đã vào ${v.soLan} lần` : phu); } };
+    if (hopLe(muc)) dat(muc, trongGoiYWeb(muc)?.phu ?? "Trang web");
+    for (const w of doan) if (w.quen) dat(w.muc, w.phu);
+    for (const w of timGoiYWeb(go)) dat(w.muc, w.phu);
     const k = hopLe(muc) ? goc(muc) : muc;
     for (const t of da) if (!ra.has(t.tenMien) && k.length >= 3 && t.tenMien.includes(k)) ra.set(t.tenMien, `Con đã vào ${t.soLan} lần`);
+    // trang không quen: chỉ đoán <chữ>.com / <chữ>.vn khi chưa có kết quả nào đúng tên đó (gõ «olm» đã ra olm.vn thì không thêm olm.com)
+    if (!doan.some((w) => w.quen) && ![...ra.keys()].some((m) => goc(m) === muc)) for (const w of doan) dat(w.muc, w.phu);
     return [...ra].filter(([m]) => !daCo(m)).slice(0, 12).map(([m, phu]) => ({ muc: m, phu }));
   };
   const kq = ketQua();
@@ -92,7 +99,9 @@ function ThemWebCon({ con }: { con: string }) {
       <ThemWebKhoi ten={d.ten} go={go} kq={kq.map(mt)} chon={chon} daCo={daCo} doi={(m) => { setNhac(null); setChon(bamChonThem(m)); }} datNhom={(m, n) => { setNhac(null); setChon(datNhomThem(m, n)); }}
         nhomSan={nhomLuat}
         trong={noiBo ? "Đây là địa chỉ trong mạng nhà (modem, máy in) — không phải trang web. Gõ tên trang, vd vuihoc.vn."
-          : daCo(muc) ? `${muc} đã có trong danh sách của ${d.ten}. Đổi nhóm ở danh sách Web.` : "Gõ đủ địa chỉ trang, vd vuihoc.vn."} />
+          : daCo(muc) ? `${muc} đã có trong danh sách của ${d.ten}. Đổi nhóm ở danh sách Web.`
+          : doan.find((w) => w.quen && daCo(w.muc)) ? `${doan.find((w) => w.quen && daCo(w.muc))!.muc} đã có trong danh sách của ${d.ten}. Đổi nhóm ở danh sách Web.`
+          : "Gõ đủ địa chỉ trang, vd vuihoc.vn."} />
     </Man>
   );
 }

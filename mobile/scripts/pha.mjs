@@ -2412,6 +2412,13 @@ await kichBan("Thêm app / Thêm web: tìm ⇒ chạm ＋ ⇒ «<mục> có tr�
     "POST danh-sach {ds: [{ma: minecraft, nhom: khong_tinh_phut}]}");
   await di("/web/them?con=c1");
   xet(await doi(`Thêm web cho ${KEN}`), "mở Thêm web");
+  // #1329: gõ tên chưa có dấu chấm ⇒ gợi ý luôn tên miền đúng (có ＋), không còn chỉ «Gõ đủ địa chỉ trang»
+  await go("Địa chỉ trang web", "tiktok");
+  xet(await doi("Kết quả cho") && await js(`[...document.querySelectorAll('[role="checkbox"]')].some((e) => (e.getAttribute("aria-label") ?? "").startsWith("tiktok.com"))`),
+    "gõ «tiktok» ⇒ có dòng tiktok.com để bấm ＋");
+  xet(!(await chu()).includes("Gõ đủ địa chỉ trang"), "gõ «tiktok» ⇒ không còn nhắc gõ đủ địa chỉ");
+  await go("Địa chỉ trang web", "vuihocxyz");
+  xet(await doi("vuihocxyz.com") && await doi("vuihocxyz.vn"), "trang không quen ⇒ gợi ý <chữ>.com / <chữ>.vn");
   await go("Địa chỉ trang web", "tiktok.com");
   xet(await doi("Kết quả cho") && await doi("Gợi ý theo nhóm"), "gõ tên miền ⇒ chính tên miền đó + «Gợi ý theo nhóm» phía dưới (#1156: bỏ bảng 10 trang giải trí viết cứng)");
   await bamDau("tiktok.com");
