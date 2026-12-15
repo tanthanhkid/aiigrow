@@ -57,7 +57,8 @@ test("#1329 gõ tên chưa có dấu chấm ⇒ đoán tên miền: trang quen r
   assert.deepEqual(doanTenWeb("tik tok").map((w) => w.muc), ["tiktok.com"]);
   assert.deepEqual(doanTenWeb("roblox").map((w) => w.muc), ["roblox.com"]);
   assert.ok(doanTenWeb("tiktok")[0].quen);
-  assert.deepEqual(doanTenWeb("tik").map((w) => w.muc), ["tiktok.com"]);
+  assert.deepEqual(doanTenWeb("tikt").map((w) => w.muc), ["tiktok.com"]);
+  assert.deepEqual(doanTenWeb("tik").map((w) => w.muc), ["tiktok.com", "tiki.vn"]);
   assert.deepEqual(doanTenWeb("vuihoc").map((w) => [w.muc, w.quen]), [["vuihoc.com", false], ["vuihoc.vn", false]]);
   assert.deepEqual(doanTenWeb("tiktok.com"), []);
   assert.deepEqual(doanTenWeb("t"), []);
