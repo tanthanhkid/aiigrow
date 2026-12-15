@@ -55,9 +55,10 @@ export function useKhoViecTrong(con: string | undefined) {
     try { setKq({ con, dm: await taiDanhMucViec(con) }); } catch (e) { setKq({ con, loi: cauLoi(e) }); }
   }, [con]);
   useFocusEffect(useCallback(() => { tai(); }, [tai]));
-  const dm = kq?.con === con ? kq.dm : undefined;
+  const cua = kq && kq.con === con ? kq : null;   // kết quả của đúng bé đang xem (bé cũ về muộn ⇒ bỏ)
+  const dm = cua?.dm;
   return {
-    dm, loi: kq?.con === con ? kq.loi : undefined, tai, chon, muc, setMuc, moThem, doiMoThem: () => setMoThem((x) => !x),
+    dm, loi: cua?.loi, tai, chon, muc, setMuc, moThem, doiMoThem: () => setMoThem((x) => !x),
     doi: (ma: string) => setChon((x) => (x.includes(ma) ? x.filter((y) => y !== ma) : [...x, ma])), xoaChon: () => setChon([]),
     /** việc chọn còn gửi được (đếm trên nút đáy) */ chonThat: dm ? chonGuiDuoc(dm.muc, chon) : [],
   };
