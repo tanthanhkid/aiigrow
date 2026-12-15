@@ -197,6 +197,10 @@ test("tên Con/máy: taoCon gộp khoảng trắng + NFC, #340 chặn trùng tê
   // #340: tạo mới trùng tên ⇒ cùng Ba Mẹ gửi lại (cùng dữ liệu, trong 2 phút) trả lại bé vừa tạo; khác dữ liệu ⇒ ten_trung
   assert.equal(await g.taoCon(fam, { ten: "kenny   vũ" }, bm), ken);
   await loi(g.taoCon(fam, { ten: "kenny   vũ", namSinh: 2016 }, bm), "ten_trung");
+  // #1324: tên trùng bé vừa tạo + PIN KHÁC ⇒ ten_trung (trước: coi là gửi lại, trả bé cũ, PIN mới bị bỏ); cùng PIN ⇒ vẫn là gửi lại
+  const mi = await g.taoCon(fam, { ten: "Mi", namSinh: 2018, pin: "3846" }, bm);
+  assert.equal(await g.taoCon(fam, { ten: "mi", namSinh: 2018, pin: "3846" }, bm), mi, "cùng PIN ⇒ gửi lại, cùng bé");
+  await loi(g.taoCon(fam, { ten: "mi", namSinh: 2018, pin: "5172" }, bm), "ten_trung");
   await loi(g.taoCon(fam, { ten: "x".repeat(31) }), "ten_qua_dai");
   // NFC: «ũ» dạng tổ hợp (u + dấu ngã) = «ũ» dựng sẵn; độ dài tính sau NFC
   const nfd = await g.taoCon(fam, { ten: "Vi\u0323\u0302t".repeat(5) });             // 15 ký tự tổ hợp, 5×(V,i,ệ,t)

@@ -22,6 +22,7 @@ import { KHOI } from "@/lib/clay";
 import { luuTepChu } from "@/lib/luu-tep";
 import { soHomNay, type SoHomNayMayChu } from "@/lib/so-hom-nay";
 import { chuPhut } from "@/lib/chu-phut";
+import { cauGrowVay, cauXinVay, phutChoiBangVay, thuCua } from "@/lib/bao-cao-cau";
 
 type Tuan = { giaiTriTheoNgay: { ngay: string; phut: number; vay?: number }[]; tongGiaiTri: number; phutHoc: number; duyet: { duoc: number; tu_choi: number }; ngoaiLe: number;
   top: { muc: string; phut: number }[]; dungNhieu?: { muc: string; ten?: string; loai: string; phut: number; may?: string | null; lech: number | null }[];
@@ -31,13 +32,10 @@ type Tuan = { giaiTriTheoNgay: { ngay: string; phut: number; vay?: number }[]; t
 /** #1064: homNay (ngày theo giờ gia đình), may = máy của bé để lọc, mayChon = máy đang lọc (máy chủ cũ không gửi) */
 type BaoCao = { ten: string; tuanNay: Tuan; tuanTruoc: Tuan; chuGiai: string[]; homNay?: string; may?: { id: string; ten: string }[]; mayChon?: string | null };
 const THU = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
-const THU_DAI = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
 /** Số lớn đầu thẻ: 385 → «6 giờ 25», 45 → «45 phút»; câu chữ dùng chuPhut. */
 const gio = (p: number) => (p >= 60 ? `${Math.floor(p / 60)} giờ${p % 60 ? ` ${String(p % 60).padStart(2, "0")}` : ""}` : `${p} phút`);
 const gioNgan = (p: number) => (p >= 60 ? `${Math.floor(p / 60)}g ${String(p % 60).padStart(2, "0")}` : `${p}′`);
 const ngayNgan = (ngay: string) => `${Number(ngay.slice(8, 10))}/${Number(ngay.slice(5, 7))}`;
-/** Thứ của «YYYY-MM-DD» (lịch thuần, không lệch theo múi giờ máy xem). */
-const thuCua = (ngay: string) => new Date(Date.UTC(Number(ngay.slice(0, 4)), Number(ngay.slice(5, 7)) - 1, Number(ngay.slice(8, 10)))).getUTCDay();
 /** #1064: tên tuần đang xem — 0 «Tuần này», 1 «Tuần trước», N «N tuần trước». */
 const tenTuan = (lui: number) => (lui <= 0 ? "Tuần này" : lui === 1 ? "Tuần trước" : `${lui} tuần trước`);
 const LUI_TOI_DA = 52;   // khớp máy chủ lib/bao-cao.ts › luiTuan
@@ -143,10 +141,11 @@ function BaoCaoCon({ id, lui, may, doiMay, baoTomTat }: { id: string; lui: numbe
   // máy đang lọc không còn trong danh sách / bé chỉ còn một máy (chip ẩn) ⇒ bỏ lọc
   if (may && (mayDs.length < 2 || !tenMay)) setTimeout(() => doiMay(""), 0);
   const max = Math.max((may ? null : d.goc) ?? 60, ...ngay.map((x) => x.phut));   // một máy: không vẽ giới hạn của cả bé ⇒ không lấy nó làm thang
-  const nhieuNhat = [...ngay].sort((a, b) => b.phut - a.phut)[0];
   // lọc theo máy ⇒ sao tiêu cho chơi = phút trên máy đó (sổ sao của bé không chia theo máy)
   const saoTieu = may ? nay.tongGiaiTri : nay.saoTieuChoi ?? nay.tongGiaiTri;
   const saoVay = nay.saoVay ?? 0;
+  // #1324: phút thật sự trả bằng sao vay (cột hai màu) — sao vay để đổi quà không làm «chơi bằng sao vay»
+  const vayChoi = may ? 0 : phutChoiBangVay(ngay);
   const saoKiem = nay.saoKiem ?? 0, traNo = nay.saoTraNo ?? 0;
   const xin = nay.xinVay ?? nay.xinThemGio ?? { so: nay.ngoaiLe, cho: nay.ngoaiLe };
   const no = d.sao?.no ?? 0;
@@ -175,9 +174,9 @@ function BaoCaoCon({ id, lui, may, doiMay, baoTomTat }: { id: string; lui: numbe
           <Chu kieu="dam" co={12.5} mau={M.chu3}>{chuaCoMay ? `${ten} chưa có máy — ghép máy để Grow đếm giờ chơi`
             : `Chỉ tính phút giải trí đã trừ sao${tenMay ? ` trên ${tenMay}` : ""} trong ${khoang}`}</Chu>
           {(() => {
-            const cau = nay.tongGiaiTri && !saoVay && !may ? "Chơi toàn bằng sao tự kiếm"
+            const cau = nay.tongGiaiTri && !vayChoi && !may ? "Chơi toàn bằng sao tự kiếm"
               : truocTong ? (lech === 0 ? `Bằng ${soVoi}` : `${lech > 0 ? "Nhiều" : "Ít"} hơn ${soVoi} ${chuPhut(Math.abs(lech))}`) : null;
-            const xau = lech > 0 && saoVay > 0 && !may;   // một máy: sao vay là của cả bé, không tô cảnh báo
+            const xau = lech > 0 && vayChoi > 0 && !may;   // một máy: sao vay là của cả bé, không tô cảnh báo
             return cau ? (
               <View style={{ alignSelf: "flex-start", marginTop: 6, paddingHorizontal: 11, paddingVertical: 5, borderRadius: 13, backgroundColor: xau ? M.chonSoft : M.chinhSoft }}>
                 <Chu kieu="rat" co={13} mau={xau ? M.canh : M.chinhInk}>{cau}</Chu>
@@ -237,7 +236,7 @@ function BaoCaoCon({ id, lui, may, doiMay, baoTomTat }: { id: string; lui: numbe
           <Icon3D ten="sao" co={32} />
           <Chu kieu="rat" co={26} so mau={saoVay ? M.canh : M.chu} style={{ marginTop: 6, letterSpacing: -0.5 }}>{`${soVN(saoVay)} sao vay`}</Chu>
           <Chu kieu="dam7" co={12.5} mau={saoVay ? M.canh : M.chu3} style={{ lineHeight: 17 }}>
-            {`${xin.so ? `Ba Mẹ cho vay ${xin.cho} trong ${xin.so} lần xin` : `Không xin vay ${lui ? "tuần đó" : "tuần này"}`} · ${no ? `đang nợ ${soVN(no)}` : "không nợ"} ›`}
+            {`${cauXinVay({ xin, saoVay, lanVay: nay.lanVay, lui: !!lui })} · ${no ? `đang nợ ${soVN(no)}` : "không nợ"} ›`}
           </Chu>
         </NhanMen>
       </View>
@@ -249,7 +248,7 @@ function BaoCaoCon({ id, lui, may, doiMay, baoTomTat }: { id: string; lui: numbe
           <Rob ten="chi" co={58} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Chu kieu="dam7" co={14} mau={M.chinhInk} style={{ lineHeight: 20 }}>
-              {saoVay > 0 && nhieuNhat ? `${nhieuNhat.ngay === homNay ? "Hôm nay" : THU_DAI[thuCua(nhieuNhat.ngay)]} ${ten} chơi ${chuPhut(nhieuNhat.phut)}${tenMay ? ` trên ${tenMay}` : ""}. ${lui ? "Tuần đó" : "Tuần này"} chơi bằng ${soVN(saoVay)} sao vay.`
+              {saoVay > 0 ? cauGrowVay({ ten, ngay, homNay, saoVay, lui: !!lui, tenMay })
                 : `Ngày của ${ten} còn trống.`}
             </Chu>
             <View style={{ minHeight: 32, justifyContent: "center" }}>

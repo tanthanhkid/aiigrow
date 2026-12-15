@@ -85,18 +85,20 @@ export async function taoCon(fam: string, b: { ten?: unknown; namSinh?: unknown;
   const saoKhoiDau = saoKhoiDauHopLe(b.saoKhoiDau, 0);
   // #340: chặn trùng tên cả lúc TẠO (hai bé cùng tên dễ chọn nhầm ở màn «Ai đang dùng máy?»). Bước thiết lập gửi lại (mất phản hồi) không
   // được kẹt ⇒ chỉ coi là GỬI LẠI khi: cùng Ba Mẹ tạo (sự kiện tao_con cùng `nguoi`), cùng dữ liệu (tên, năm sinh, có PIN, sao khởi đầu), trong 2 phút
-  // ⇒ trả lại bé đó, không tạo thêm / không tặng sao lần nữa (bước nối máy chung vẫn chạy — idempotent). Ba Mẹ khác / dữ liệu khác ⇒ ten_trung.
+  // ⇒ trả lại bé đó, không tạo thêm / không tặng sao lần nữa (bước nối máy chung vẫn chạy — idempotent). Ba Mẹ khác / dữ liệu khác (kể cả PIN khác, #1324) ⇒ ten_trung.
   // Bản ghi Con + sự kiện tao_con trong CÙNG giao dịch ⇒ có Con là có dấu để nhận ra lần gửi lại.
   // #262: Con mới ở «Theo danh sách» (danh sách trắng — chan-co-ban.ts).
   const chiTiet = { ten, nhom, ...(pin ? { pin: true } : {}), ...(saoKhoiDau ? { sao_khoi_dau: saoKhoiDau } : {}) };
   const kq = await tx(async (t) => {
     await khoaTen(t, fam);
     if (nguoi) {
-      const lai = (await t<{ id: string; nam_sinh: number | null; chi_tiet: Record<string, unknown> }>(
-        `select c.id, c.nam_sinh, e.chi_tiet from children c join events e on e.child_id = c.id and e.loai = 'tao_con'
+      const lai = (await t<{ id: string; nam_sinh: number | null; pin_ma: string | null; chi_tiet: Record<string, unknown> }>(
+        `select c.id, c.nam_sinh, c.pin_ma, e.chi_tiet from children c join events e on e.child_id = c.id and e.loai = 'tao_con'
           where c.family_id = $1 and e.nguoi = $2 and c.created_at > now() - interval '2 minutes'`, [fam, nguoi]))
         .find((c) => chuanHoaTen(String(c.chi_tiet?.ten ?? "")).toLowerCase() === ten.toLowerCase() && (c.nam_sinh ?? null) === nam
-          && !!c.chi_tiet?.pin === !!pin && Number(c.chi_tiet?.sao_khoi_dau ?? 0) === saoKhoiDau);
+          && !!c.chi_tiet?.pin === !!pin && Number(c.chi_tiet?.sao_khoi_dau ?? 0) === saoKhoiDau
+          // #1324: PIN cũng phải KHỚP (không chỉ «có PIN») — gõ lại tên bé vừa tạo với PIN khác là thêm bé trùng tên ⇒ ten_trung, không lặng lẽ trả bé cũ bỏ PIN mới
+          && (giaiPin(c.id, c.pin_ma) ?? null) === (pin || null));
       if (lai) return { id: lai.id, lai: true };
     }
     await trungTenCon(t, fam, ten, null);
