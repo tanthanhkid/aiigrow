@@ -58,7 +58,7 @@ export function HangChonBe<T extends Be>({ ds, chon, doi, tatCa, them, so, ic, n
 /**
  * #1273 (Nghi 11/12, Bàn «Tab Báo cáo», «Ứng dụng trên máy»): hàng chọn bé chỉ còn ở Hôm nay và Cả nhà. Các tab theo bé đang chọn (lib/be-dang-chon)
  * thay hàng chọn bằng MỘT dòng nhỏ dưới tiêu đề: vòng tròn 28 (navy chữ vàng / ảnh bé) + tên + «· N sao» + chữ nhỏ «Đổi bé ở Hôm nay». Không bấm chọn bé.
- * Nhà một bé ⇒ không có gì để đổi: màn gọi không vẽ dòng này.
+ * Nhà một bé ⇒ không có gì để đổi: màn gọi không vẽ dòng này, hoặc vẽ với `doi={false}`.
  */
 /** `doi` (mặc định có): chữ «Đổi bé ở Hôm nay» — nhà một bé không có gì để đổi ⇒ `doi={false}` (Giao việc / Thêm quà, #1328). */
 export function DongBeDangXem({ be, doi = true }: { be: Be; doi?: boolean }) {
@@ -169,7 +169,7 @@ export function VienBeDangXem({ be, tienDo, gon }: { be: Be; tienDo?: number; /*
   // #1304: viên gọn ở 320px nằm cạnh viên chọn tuần ⇒ khe/đệm nhỏ hơn chút để tên bé còn ≥ 5–6 chữ trước «…» (luật CAT-NGAN cần ≥ 4)
   const hep = useWindowDimensions().width < TROI_HEP;
   return (
-    <View accessible accessibilityLabel={`Đang xem ${be.ten}, ${sao}${doi ? ". Đổi bé ở Hôm nay" : ""}`} testID="dong-be-dang-xem"
+    <View accessible accessibilityLabel={`Đang xem ${be.ten}, ${sao}. Đổi bé ở Hôm nay`} testID="dong-be-dang-xem"
       style={{ ...(gon ? { flexShrink: 1, minWidth: 0 } : { alignSelf: "stretch" as const }), height: 34, flexDirection: "row", alignItems: "center", gap: gon && hep ? 5 : 7, paddingLeft: 3, paddingRight: gon && hep ? 9 : 12, borderRadius: 17,
         backgroundColor: "#FFFBF5", boxShadow: "0px 3px 8px -2px rgba(120,98,70,0.35), inset 0px 1px 0px #FFFFFF" }}>
       <VongNho co={30} tiLe={tienDo}><Avt ten={be.ten} con={be} co={24} /></VongNho>
