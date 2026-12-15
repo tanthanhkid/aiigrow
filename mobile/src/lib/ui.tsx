@@ -4,7 +4,7 @@
 // Chuẩn: TIEU-CHUAN-GIAO-DIEN.md (WCAG 2.2 + Material 3) — nhãn nút một dòng, chạm ≥ 44, chữ không đè mascot.
 import React, { Children, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
-  ActivityIndicator, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type GestureResponderEvent, type TextInputProps, type ViewStyle,
+  ActivityIndicator, Animated as RNAnimated, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, type GestureResponderEvent, type TextInputProps, type ViewStyle,
   useWindowDimensions,
 } from "react-native";
 import { router, useFocusEffect } from "expo-router";
@@ -18,6 +18,7 @@ import ICON_NET from "./icon-net.json";
 import { BO, F, M, MAU_HO_SO } from "./mau";
 import { BONG, BO_CLAY, HERO, KHOI, KHOI_HERO, MEN } from "./clay";
 import { ICON_3D, co3D } from "./icon-3d";
+import { choVongTai } from "./vong-tai";
 import { LopMen, NhanMen, vaoLanLuot } from "./chuyen-dong";
 import { bm, LoiApi } from "./api";
 import { HuyYen } from "./xac-nhan-tuoi";
@@ -434,6 +435,8 @@ export function Ma6({ gia, doi, nhan = "Mã xác thực 6 số", ban, quen, moi 
 
 /** #1278: màu mép trên dải trời buổi sáng (ui-chung › DauTroi) — vùng thanh trạng thái của màn có dải trời. */
 export const TROI_TREN = "#FBE9C8";
+/** #1327: chiều cao lớp trời lót sau thân cuộn — kéo tải lại tới đâu, phần hở phía trên dải trời cùng màu trời tới đó (iOS kéo quá ~150 là nhiều). */
+const TROI_LOT = 800;
 const NEN = { bm: [M.dauBaMe, M.nen], nhi: [M.dauNhi, M.nen], teen: [M.dauTeen, "#fbfbfd"] } as const;
 
 /** Khung một màn (kit.man): nền gradient đầu màn, đầu (lùi / tiêu đề / bên phải) hoặc tiêu đề lớn, thân cuộn, nút dính đáy, nút chat nổi. */
@@ -456,8 +459,12 @@ export function Man({ children, nen = "bm", lui, tieu, tieuLon, phai, phaiTieu, 
   const keoTai = useCallback(async () => {
     if (!vongTai) { tai?.(); return; }
     setKeo(true);
-    try { await tai?.(); } finally { if (conMo.current) setKeo(false); }
+    // #1327: không giữ vòng quay tới nguồn chậm nhất — tắt khi tải xong hoặc sau VONG_TOI_DA_MS (dữ liệu về sau vẫn vẽ lại)
+    try { await choVongTai(tai?.()); } finally { if (conMo.current) setKeo(false); }
   }, [tai, vongTai]);
+  // #1327: màn dải trời — đo độ cuộn (luồng native, không vẽ lại React) để lớp trời lót sau thân cuộn phủ đúng phần hở khi kéo xuống
+  const cuonY = useRef(new RNAnimated.Value(0)).current;
+  const onCuon = useMemo(() => (troi ? RNAnimated.event([{ nativeEvent: { contentOffset: { y: cuonY } } }], { useNativeDriver: true }) : undefined), [troi, cuonY]);
   useEffect(() => { if (cuonToi) cuon.current?.scrollTo({ y: Math.max(0, cuonToi.y - 8), animated: true }); }, [cuonToi]);
   useEffect(() => {      // bàn phím mở ⇒ khung co lại: cuộn lại tới tin mới nhất
     if (!cuonCuoi) return;
@@ -507,7 +514,19 @@ export function Man({ children, nen = "bm", lui, tieu, tieuLon, phai, phaiTieu, 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       {dauMan}
       {dau}
-      {khongCuon ? <View style={[s.than, { flex: 1 }]}>{than}</View> : (
+      {khongCuon ? <View style={[s.than, { flex: 1 }]}>{than}</View> : troi ? (
+        // #1327: kéo tải lại ở màn dải trời — phần hở phía trên dải (vùng vòng quay) cùng màu trời, không lộ nền xám.
+        // Lớp trời nằm SAU thân cuộn (vòng quay vẫn thấy), đáy lớp bám mép trên nội dung: cuộn y < 0 ⇒ cao −y; y ≥ 0 ⇒ ẩn hẳn phía trên.
+        <View style={{ flex: 1, overflow: "hidden" }}>
+          <RNAnimated.View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 0, height: TROI_LOT, backgroundColor: TROI_TREN,
+            transform: [{ translateY: cuonY.interpolate({ inputRange: [-TROI_LOT, 0], outputRange: [0, -TROI_LOT], extrapolate: "clamp" }) }] }} />
+          <RNAnimated.ScrollView ref={cuon as never} contentContainerStyle={s.than} keyboardShouldPersistTaps="handled" onScroll={onCuon} scrollEventThrottle={16}
+            onContentSizeChange={cuonCuoi ? () => cuon.current?.scrollToEnd({ animated: true }) : undefined}
+            refreshControl={tai ? <RefreshControl refreshing={keo} onRefresh={keoTai} tintColor={M.chinh} /> : undefined}>
+            {than}
+          </RNAnimated.ScrollView>
+        </View>
+      ) : (
         <ScrollView ref={cuon} contentContainerStyle={s.than} keyboardShouldPersistTaps="handled"
           onContentSizeChange={cuonCuoi ? () => cuon.current?.scrollToEnd({ animated: true }) : undefined}
           refreshControl={tai ? <RefreshControl refreshing={keo} onRefresh={keoTai} tintColor={M.chinh} /> : undefined}>
