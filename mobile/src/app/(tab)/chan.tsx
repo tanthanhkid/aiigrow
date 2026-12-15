@@ -1,7 +1,7 @@
 // Tab «App & web» (bàn bm-ung-dung: bm2-ung-dung-may@v21 · them-a4nqjrmp@v17 — #490): bé theo bé đang chọn ở Hôm nay (#1273: dòng «bé đang xem», không hàng chọn bé), thẻ navy «Máy của <con> đang ở chế độ» +
 // công tắc «Mở hết | Theo danh sách» (lib/ds-chung › TheCheDo), «Con đang xin» (thẻ xin ngay trên tab: Trừ sao | Không trừ sao | Bỏ qua — ẩn khi Mở hết),
 // «Danh sách của <con>» hai hàng App / Web (icon + chấm nhóm vàng Trừ sao / navy Không trừ sao, «Sửa ›»), «+ Thêm app» / «+ Thêm trang web» (#967), «Đã bỏ qua N lời xin — Xem ›». Đang «Mở hết» ⇒ danh sách mờ,
-// «Đang tạm nghỉ, vẫn giữ nguyên». Đọc: gia-dinh, con/:id/danh-sach. Ghi: POST con/:id/che-do {cheDo}. (Tên tệp route giữ «chan» cho các liên kết cũ /chan?con=.)
+// đầu danh sách «Đang Mở hết nên chưa cần danh sách…» + nút «＋ Thêm app / trang web» ⇒ «Theo danh sách» (#1317). Đọc: gia-dinh, con/:id/danh-sach. Ghi: POST con/:id/che-do {cheDo}. (Tên tệp route giữ «chan» cho các liên kết cũ /chan?con=.)
 import { useEffect, useRef } from "react";
 import { useBeDangChon } from "@/lib/be-dang-chon";
 import { Pressable, View } from "react-native";
@@ -95,17 +95,25 @@ function ChanCon({ id, ds }: { id: string; ds: GiaDinh["con"] }) {
           </View>
         )}
         <View style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 28, backgroundColor: M.the, ...KHOI.the }}>
+          {/* #1317 (bàn them-98obxv7x@v15): đang «Mở hết» ⇒ ô lõm đầu danh sách nói rõ chưa cần danh sách + nút «＋ Thêm app / trang web» (bấm ⇒ sang «Theo danh sách») */}
+          {moHet ? (
+            <View style={{ marginTop: 4, marginBottom: 6, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 18, backgroundColor: M.xamSoft, boxShadow: BONG.lom }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <IconNet ten="dong_ho_cat" co={24} />
+                <Chu kieu="dam" co={13} mau={M.chu2} style={{ flex: 1 }}>Đang <Chu kieu="rat" co={13} mau={M.chu}>Mở hết</Chu> nên chưa cần danh sách. Muốn chọn app, trang web cho bé → bật <Chu kieu="rat" co={13} mau={M.chu}>Theo danh sách</Chu>.</Chu>
+              </View>
+              {d.xem ? null : (
+                <View style={{ marginTop: 8 }}>
+                  <Nut chu="＋ Thêm app / trang web" loai="vien" rong bam={() => doiCheDo("theo_danh_sach")} tat={dangChay} />
+                </View>
+              )}
+            </View>
+          ) : null}
           <View style={{ opacity: moHet ? 0.55 : 1 }}>
             <HangIcon nhan="App" ds={app} trong="Chưa thêm app nào" sua={!moHet} bam={moApp} />
             <View style={{ height: 1.5, backgroundColor: M.xamSoft }} />
             <HangIcon nhan="Web" ds={web} web trong="Chưa thêm trang nào" sua={!moHet} bam={moWeb} />
           </View>
-          {moHet ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6, marginBottom: 6, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 18, backgroundColor: M.xamSoft, boxShadow: BONG.lom }}>
-              <IconNet ten="dong_ho_cat" co={21} />
-              <Chu kieu="dam" co={13.5} mau={M.chu2} style={{ flex: 1 }}>Đang tạm nghỉ, vẫn giữ nguyên. Bật «Theo danh sách» là dùng tiếp.</Chu>
-            </View>
-          ) : null}
         </View>
 
         {/* #967: thêm app / trang ngay ở đây — không phải vào «Sửa ›» rồi mới thấy «+ Thêm app» */}
