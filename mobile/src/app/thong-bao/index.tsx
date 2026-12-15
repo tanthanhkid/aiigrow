@@ -139,12 +139,16 @@ export default function DsThongBaoMan() {
               style={[{ minHeight: 44, paddingHorizontal: 16, borderRadius: 22, flexDirection: "row", alignItems: "center", gap: 8 },
                 on ? { backgroundColor: M.chinh, boxShadow: BONG.ngoc } : { backgroundColor: M.the, ...KHOI.nho }]}>
               <Chu kieu="rat" co={14.5} mau={on ? M.diem : M.chu}>{chu}</Chu>
+              {/* #1318 (Bàn them-0xf9hrgn v21 .chip .pv): số «Cần trả lời» là của cả nhà — khác số «Cần Ba Mẹ để ý» của từng bé ở Hôm nay */}
+              {v === "can" ? <Chu kieu="dam" co={14} mau={on ? M.diem : M.chu} style={{ opacity: 0.75, marginLeft: -4 }}>· cả nhà</Chu> : null}
               {v === "can" && soCan ? <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: M.chinh, alignItems: "center", justifyContent: "center" }}>
                 <Chu kieu="rat" co={12} mau={on ? M.diem : "#FFFBF5"} so>{String(soCan)}</Chu></View> : null}
             </Pressable>
           );
         })}
       </View>
+      {/* #1318 (Bàn .chuthich): phạm vi của màn — mọi bé, mọi máy */}
+      <Chu co={12} mau={M.chu3} dong={1} style={{ marginHorizontal: 6, marginTop: 2 }}>Thông báo của cả nhà: mọi bé, mọi máy</Chu>
       {/* #1281 Bàn .tomtat: «• N chưa đọc» + «Đánh dấu đã đọc hết» (gạch chân vàng) — chỉ khi còn dòng chưa đọc */}
       {soChua ? (
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 44, marginLeft: 6 }}>

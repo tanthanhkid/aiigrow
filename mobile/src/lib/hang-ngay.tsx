@@ -148,7 +148,8 @@ export function HangViec({ ic, mau, trai, tieu, phu, phai, bam, dau, nhanDoc }: 
 }
 
 /** Tiêu đề mục trong thân màn (thiết kế 14/11 .muc: 15/800 #3a3a3a, lề trái 22 — 66 màn thống nhất) + nút chữ «Tất cả ›» bên phải. */
-export function TieuMuc({ chu, so, xam, phai, ic }: { chu: string; so?: number; /** viên số xám (bàn «Để biết 8») thay viên cam */ xam?: boolean;
+export function TieuMuc({ chu, so, xam, phai, ic, pv }: { chu: string; so?: number; /** viên số xám (bàn «Để biết 8») thay viên cam */ xam?: boolean;
+  /** #1318 (Bàn .muc .t .pv): chữ phạm vi nhỏ sau tiêu đề, trước viên số — vd «· của Bảo Anh» (13/700 nâu nhạt, một dòng) */ pv?: string;
   /** chữ bấm được bên phải; `nut` (#1062) ⇒ vẽ thành viên nút nổi (nền + bóng Clay, icon 3D, cao 40 + vùng bấm 44) thay chữ liên kết nhỏ */
   phai?: { chu: string; bam: () => void; nut?: { ic: TenIcon; nhan: string } };
   /** icon 3D 22 trước chữ (.muc .t img) */ ic?: TenIcon }) {
@@ -157,6 +158,7 @@ export function TieuMuc({ chu, so, xam, phai, ic }: { chu: string; so?: number; 
       <DauSach mau={M.dauSach} />
       {ic ? <IconNet ten={ic} co={21} /> : null}
       <Chu kieu="tieu" co={17} mau={M.chu} style={{ flexShrink: 1 }}>{chu}</Chu>
+      {pv ? <Chu kieu="rat" co={13} mau={M.chu3} dong={1} style={{ flexShrink: 1 }}>{pv}</Chu> : null}
       {so ? <View style={{ minWidth: 22, height: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: xam ? M.xamSoft : M.badge, alignItems: "center", justifyContent: "center" }}>{/* huy hiệu số vàng M.badge, chữ navy */}
         <Chu kieu="rat" co={12} mau={xam ? M.chu2 : M.chu} so>{String(so)}</Chu></View> : null}
       <View style={{ flex: 1 }} />
