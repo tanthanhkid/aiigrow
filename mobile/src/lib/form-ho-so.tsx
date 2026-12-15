@@ -9,7 +9,7 @@ import { BO_CLAY, BONG, KHOI, MEN } from "./clay";
 import { Anh3D, BanhXe, MAU_HO_SO } from "./lan-dau";
 import { OPin } from "./ui-s3";
 import { chonAnhCon, napThuVienAnh, uriAnh, type AnhChon } from "./anh-con";
-import { Avt, BangTruot, Chu, Icon, Icon3D, IconNet, LopMen, M, Nut, Rob, type TenIcon } from "./ui";
+import { Avt, BangTruot, Chu, Icon, IconNet, LopMen, M, Nut, Rob, type TenIcon } from "./ui";
 
 /** Con giáp theo năm sinh (âm lịch xấp xỉ theo năm dương — đủ cho thẻ hồ sơ): 2020 ⇒ Tý 🐭, 2017 ⇒ Dậu 🐓. */
 const GIAP = [["Tý", "🐭"], ["Sửu", "🐃"], ["Dần", "🐯"], ["Mão", "🐱"], ["Thìn", "🐲"], ["Tỵ", "🐍"], ["Ngọ", "🐴"], ["Mùi", "🐐"], ["Thân", "🐵"], ["Dậu", "🐓"], ["Tuất", "🐶"], ["Hợi", "🐷"]] as const;
