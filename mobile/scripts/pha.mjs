@@ -1084,7 +1084,8 @@ if (process.argv.includes("--giao-dien")) {
     // Cả nhà, cài đặt (bm-cai-dat — L6)
     // #325 bm-ca-nha (14 màn) + bm-cai-dat (13 màn): dữ liệu như bàn (BAN_CA_NHA), đúng trạng thái màn bàn
     M("cn h60stad7", "/cai-dat", "Người lớn trông con", { kb: BAN_CA_NHA }),
-    M("cn 9ozp26pq", "/ho-so/them", "Tên gọi ở nhà", { kb: BAN_CA_NHA, truoc: async () => { await di("/ho-so/them"); await doi("Tên gọi ở nhà"); await go("Tên gọi ở nhà", "Khang");
+    // #1324: màn bàn là lúc ĐANG gõ «Khang» (chưa có bé Khang — BAN_CA_NHA có c4 Khang cho màn sau) ⇒ bỏ c4, không hiện «Đã có bé tên này»
+    M("cn 9ozp26pq", "/ho-so/them", "Tên gọi ở nhà", { kb: { ...BAN_CA_NHA, "GET gia-dinh": { ...BAN_CA_NHA["GET gia-dinh"], con: BAN_CA_NHA["GET gia-dinh"].con.filter((x) => x.id !== "c4") } }, truoc: async () => { await di("/ho-so/them"); await doi("Tên gọi ở nhà"); await go("Tên gọi ở nhà", "Khang");
       await nhanChuot(await viTriYen(`() => document.querySelector('[role="radio"][aria-label="Màu 4"]')`)); await go("Đặt PIN 4 số", "38"); await sleep(300); } }),
     M("cn fi17hb99", "/ho-so/c4/tiep", "Còn 6 bước nữa nhé", { kb: { ...BAN_CA_NHA, "GET con/c4": { ...conCt("c4", "Khang"), avatar: "mau-3", coPin: true } } }),
     M("cn 5hzkl6p5", "/moi-nguoi-nha", "làm được gì?", { kb: BAN_CA_NHA, truoc: async () => { await di("/moi-nguoi-nha"); await doi("làm được gì?");
@@ -2769,6 +2770,36 @@ await kichBan("Sửa hồ sơ Con: điền sẵn tên cũ, gửi tên đã chu�
   await bam("Lưu hồ sơ Bill");
   xet(await doi("Nhà đã có Con tên"), "tên trùng ⇒ hiện lỗi từ máy chủ");
   xet(await js(`document.body.innerText.includes("Lưu hồ sơ Bill")`), "lỗi ⇒ vẫn ở màn sửa");
+});
+
+await kichBan("#1324 Thêm con trùng tên bé đã có ⇒ «Đã có bé tên này — mở hồ sơ bé?», nút Lưu tắt, không gửi; máy chủ báo ten_trung ⇒ cũng báo, không đi tiếp", async () => {
+  await di("/ho-so/them");
+  await doi("Tên gọi ở nhà");
+  await go("Tên gọi ở nhà", "  bill ");
+  await go("Đặt PIN 4 số", "3846");
+  await sleep(300);
+  xet(await doi("Đã có bé tên này — mở hồ sơ bé?"), "tên trùng «Bill» (khác hoa thường, khoảng trắng) ⇒ báo ngay dưới ô tên");
+  xet(await doi("Đổi tên khác để thêm bé mới"), "nút Lưu tắt, nói vì sao");
+  nhatKy.length = 0;
+  await bam("Lưu hồ sơ bill");
+  await sleep(300);
+  xet(!nhatKy.some((x) => x.d === "con" && x.m === "POST"), "tên trùng ⇒ không gửi POST con");
+  await bam("Mở hồ sơ Bill ›");
+  xet(await doi("Sửa hồ sơ"), "«Mở hồ sơ Bill ›» ⇒ hồ sơ bé đã có");
+  // danh sách bé chưa có bé trùng (vd Ba Mẹ khác vừa thêm) ⇒ máy chủ báo ten_trung ⇒ màn báo, không sang bước thiết lập
+  kb["POST con"] = { status: 400, body: { error: "ten_trung", message: "Nhà đã có Con tên «Na» — chọn tên khác nhé" } };
+  await di("/ho-so/them");
+  await doi("Tên gọi ở nhà");
+  await go("Tên gọi ở nhà", "Na");
+  await nhanChuot(await viTriYen(`() => document.querySelector('[aria-label^="Chọn năm sinh của con"]')`));
+  await doi("Chọn 20");
+  await bamDauCo("Chọn 20");
+  await go("Đặt PIN 4 số", "3846");
+  await sleep(300);
+  await bam("Lưu hồ sơ Na");
+  xet(await doi("Đã có bé tên này — mở hồ sơ bé?"), "máy chủ ten_trung ⇒ báo «Đã có bé tên này»");
+  xet(await js(`document.body.innerText.includes("Lưu hồ sơ Na") && !location.pathname.includes("thiet-lap")`), "vẫn ở màn Thêm con");
+  delete kb["POST con"];
 });
 
 await kichBan("#1036 Nút Lưu mờ nói thiếu gì: Sửa hồ sơ xoá tên ⇒ «Cần tên gọi để lưu» (nút không giữ tên cũ); Sửa việc xoá tên ⇒ «Cần tên việc để lưu»", async () => {

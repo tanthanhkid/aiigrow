@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { router } from "expo-router";
-import { bm } from "@/lib/api";
+import { bm, chuanHoaTen, LoiApi, type GiaDinh } from "@/lib/api";
 import { ChonMauCon, namCua, ONamSinh, TheHoSoCon, ThePinCon, useAnhForm } from "@/lib/form-ho-so";
 import { CHUA_LUU_ANH, dongBoAnhCon } from "@/lib/anh-con";
 import { OLom } from "@/lib/lan-dau";
@@ -8,7 +8,8 @@ import { type AppGoiY } from "@/lib/ghep-may";
 import { appsRobChonSan, thanThietLap } from "@/lib/thiet-lap";
 import { boTheoTuoi, kiemPin } from "@/lib/s3";
 import { GIOI_HAN_MD, thanGioiHan } from "@/lib/gioi-han";
-import { BaoLoi, baoKhiVe, Chu, M, Man, Nut, useLam } from "@/lib/ui";
+import { Pressable, View } from "react-native";
+import { BaoLoi, baoKhiVe, Chu, M, Man, Nut, useLam, useTai } from "@/lib/ui";
 
 /** Tuổi ⇒ chỉ số chip tuổi của bộ việc (4–5 · 6–7 · 8–9 · 10–12 · 13+); chưa có năm sinh ⇒ null. */
 const chipTuNam = (nam: number | null) => {
@@ -30,9 +31,19 @@ export default function ThemCon() {
   const namSinh = namCua(nam);
   const loiPin = kiemPin(pin, null, namSinh);
   const [conId, setConId] = useState<string | null>(null);   // đã tạo (lời đáp lỗi sau đó) ⇒ bấm lại chỉ sửa Con này, không tạo Con thứ hai
+  // #1324: tên trùng bé đã có ⇒ báo «Đã có bé tên này — mở hồ sơ bé?» ngay dưới ô tên, nút Lưu tắt (không đi tiếp như đã thêm bé mới)
+  const g = useTai(() => bm.goi<GiaDinh>("gia-dinh").catch(() => null));
+  const khoaTen = (t: string) => chuanHoaTen(t).toLowerCase();
+  const [trungMayChu, setTrungMayChu] = useState<string | null>(null);   // máy chủ báo ten_trung (danh sách bé chưa tải / vừa có bé mới) ⇒ tên đã gõ
+  const beTrung = tenGon ? g.d?.con.find((c) => c.id !== conId && khoaTen(c.ten) === khoaTen(tenGon)) : undefined;
+  const trung = !!beTrung || (!!trungMayChu && khoaTen(trungMayChu) === khoaTen(tenGon));
   const tao = () => lam(async () => {
     // POST con tạo Con + PIN trong MỘT lời (PIN sai ⇒ không tạo gì). Đã tạo (lỗi ở bước sau) ⇒ bấm lại không tạo Con thứ hai.
-    const id = conId ?? (await bm.goi<{ id: string }>("con", { ten: tenGon, namSinh, avatar: `mau-${mau}`, pin, saoKhoiDau: 0, ...thanGioiHan(GIOI_HAN_MD) })).id;
+    const id = conId ?? (await bm.goi<{ id: string }>("con", { ten: tenGon, namSinh, avatar: `mau-${mau}`, pin, saoKhoiDau: 0, ...thanGioiHan(GIOI_HAN_MD) }).catch((e) => {
+      if (e instanceof LoiApi && e.ma === "ten_trung") { setTrungMayChu(tenGon); void g.tai(); return null; }
+      throw e;
+    }))?.id;
+    if (!id) return;
     setConId(id);
     // ảnh lỗi KHÔNG chặn: hồ sơ đã tạo, báo «Chưa lưu được ảnh» ở màn kế rồi đi tiếp (Ba Mẹ thêm ảnh ở Sửa hồ sơ)
     const anhKq = await dongBoAnhCon(id, af.anh);
@@ -50,7 +61,8 @@ export default function ThemCon() {
   });
   // #1001: nói hết các ô còn thiếu (không chỉ ô đầu), và cả khi nút mờ vì PIN sai
   const dsThieu = [!tenGon && "tên gọi", !namSinh && "năm sinh", pin.length < 4 && "PIN 4 số"].filter(Boolean) as string[];
-  const thieu = dsThieu.length ? `Cần ${dsThieu.join(", ")} để lưu` : loiPin ? "Sửa PIN để lưu" : null;
+  // #1324: tên trùng nói trước (ô khác có điền đủ cũng không lưu được)
+  const thieu = trung ? "Đổi tên khác để thêm bé mới" : dsThieu.length ? `Cần ${dsThieu.join(", ")} để lưu` : loiPin ? "Sửa PIN để lưu" : null;
   const chuaGo = !ten && !nam && !pin;   // form vừa mở: nhắc màu trung tính, chưa phải lỗi
   return (
     <Man lui={{ chu: "", ve: "/cai-dat" }} tieu="Thêm con"
@@ -60,6 +72,16 @@ export default function ThemCon() {
         <Nut chu={`Lưu hồ sơ ${tenGon || "con"}`} rong dangChay={dangChay} tat={!!thieu} bam={tao} /></>}>
       <TheHoSoCon ten={ten} nam={nam} mau={mau} anh={af.uri} f={af} />
       <OLom nhan="Tên gọi ở nhà" value={ten} onChangeText={setTen} placeholder="Khang" maxLength={30} autoComplete="off" />
+      {trung ? (
+        <View accessibilityRole="alert" style={{ gap: 2, marginTop: -4 }}>
+          <Chu kieu="rat" co={13.5} mau={M.canh}>Đã có bé tên này — mở hồ sơ bé?</Chu>
+          {beTrung ? (
+            <Pressable onPress={() => router.push(`/ho-so/${beTrung.id}` as never)} accessibilityRole="link" hitSlop={8} style={{ minHeight: 32, justifyContent: "center", alignSelf: "flex-start" }}>
+              <Chu kieu="rat" co={14} mau={M.lienKet}>{`Mở hồ sơ ${chuanHoaTen(beTrung.ten)} ›`}</Chu>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
       <ONamSinh nam={nam} doi={setNam} />
       {namSinh ? null : <Chu kieu="rat" co={13} mau={M.chu2}>Chọn năm sinh để AiiGrow gợi ý việc hợp tuổi và nhắc Ba Mẹ khi con xin trang từ 13 tuổi.</Chu>}
       <ChonMauCon mau={mau} doi={setMau} />
