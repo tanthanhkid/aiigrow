@@ -109,7 +109,8 @@ test("#1281 API: mở màn không đọc gì · bấm một dòng ⇒ số giả
   await cho();
   await ghiSuKien(fam, "nop_nhiem_vu", { ten: "Rửa chén", nghi_trung: false }, { con: ken });
   await ghiSuKien(fam, "huy_hieu", { ten: "Chăm chỉ" }, { con: ken });
-  await canhBao(fam, "lech_gio", "nghiem_trong", "Giờ trên Laptop của Ken bị lùi 1 giờ", { con: ken });
+  // cảnh báo phải là loại Ba Mẹ cần sửa: «lech_gio» thuộc LOAI_CHI_BIET (#657, chỉ để biết) nên không bao giờ lên «Cần Ba Mẹ để ý»
+  await canhBao(fam, "may_thu_go", "nghiem_trong", "Có người thử gỡ AiiGrow trên Laptop của Ken", { con: ken });
 
   // cảnh báo có ở cả «Cần Ba Mẹ để ý» lẫn dòng thời gian ⇒ dòng thời gian gom, chỉ đếm một lần
   let r = (await m("thong-bao", { tok: me })).body;
