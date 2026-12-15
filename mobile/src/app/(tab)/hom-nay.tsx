@@ -296,7 +296,9 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
       </The>
 
       {/* 2. cần Ba Mẹ để ý — #1280: tối đa 3 dòng mới nhất + «Xem tất cả N thông báo ›» (→ Thông báo) */}
-      <TieuMuc chu="Cần Ba Mẹ để ý" so={soDeY} />
+      {/* #1318 (Bàn bm2-trang-chu v53): cách đếm giữ nguyên, chỉ ghi phạm vi — số này của bé đang chọn, gồm cả việc chung cả nhà (chuông/Thông báo là của cả nhà) */}
+      <TieuMuc chu="Cần Ba Mẹ để ý" pv={`· của ${c.ten}`} so={soDeY} />
+      <Chu co={12.5} mau={M.chu3} style={{ marginLeft: 22, marginTop: -4 }}>Gồm cả việc chung cả nhà</Chu>
       {/* mục cần để ý: thẻ cảnh (Ánh kim: canhSoft #F0DCC8, thay đào #ffe6d6); lời xin — ô icon + tiêu đề một dòng + «Bỏ qua | Thêm · Trừ sao» */}
       {/* #727: số trên tiêu đề (soDeY) = tổng số mục máy chủ đếm (= số trong «Xem tất cả N thông báo»); thẻ chỉ vẽ deY (đã cắt ≤ 3) */}
       <The style={deY.length ? { backgroundColor: NEN_XIN, paddingVertical: 4 } : undefined}>

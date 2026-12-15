@@ -1573,10 +1573,12 @@ await kichBan("#966 Hôm nay: nút «Chặn: … · Mở App & web» ⇒ App & w
 
 await kichBan("Thông báo #1281: chuông đếm chưa đọc ⇒ mở màn không tự đọc hết ⇒ «Đánh dấu đã đọc hết» ⇒ bấm một dòng là đọc dòng đó rồi tới Chờ duyệt", async () => {
   await di("/hom-nay");
-  xet(await coChon('[aria-label="Thông báo, 3 mới"]'), "chuông báo 3 mới");
-  await bamChon('[aria-label="Thông báo, 3 mới"]');
+  xet(await coChon('[aria-label="Thông báo, 3 chưa đọc"]'), "chuông báo 3 chưa đọc");
+  xet(await doi("3 chưa đọc"), "#1318: dưới chuông ghi «3 chưa đọc» (Bàn bm2-trang-chu .chuong .cd)");
+  await bamChon('[aria-label="Thông báo, 3 chưa đọc"]');
   xet(await doi(`${KEN} vừa nộp 3 nhiệm vụ`), "gộp 3 nhiệm vụ nộp liền nhau");
   xet(await doi("3 chưa đọc"), "«• 3 chưa đọc» (Bàn .tomtat)");
+  xet(await doi("Thông báo của cả nhà: mọi bé, mọi máy"), "#1318: chú thích phạm vi «Thông báo của cả nhà: mọi bé, mọi máy» (Bàn .chuthich)");
   xet(!(await chu()).includes("trong giờ yên lặng"), "#1283: không còn nhãn «trong giờ yên lặng»");
   xet(await coChon(`[aria-label^="Chưa đọc: ${KEN} vừa nộp 3 nhiệm vụ"]`) && await coChon('[aria-label^="Đã đọc: Ba Huy đã duyệt"]'), "dòng chưa đọc / đã đọc phân biệt (nhãn đọc màn hình)");
   await sleep(600);
@@ -1598,7 +1600,7 @@ await kichBan("Thông báo #1281: chấm tab Hôm nay và chuông = số chưa �
   kb["GET can-de-y"] = { ds: [], so: { tong: 5, viecQua: 2, xin: 1, nopBai: 1, qua: 1, deY: 2 }, soChuong: 5, soTab: 5, soTheoCon: {}, soCaNha: 0, soChuaDoc: 2 };
   kb["GET thong-bao"] = { ...coBan["GET thong-bao"], soChuong: 5, soChuaDoc: 2 };
   await di("/hom-nay");
-  xet(await coChon('[aria-label="Thông báo, 2 mới"]'), "chuông = 2 chưa đọc (không phải 5 việc)");
+  xet(await coChon('[aria-label="Thông báo, 2 chưa đọc"]'), "chuông = 2 chưa đọc (không phải 5 việc)");
   xet(await coChon('[role="tab"][aria-label="Hôm nay, 2 thông báo chưa đọc"]'), "chấm tab Hôm nay = 2 chưa đọc");
   xet(await choGoi((x) => x.d === "can-de-y" && x.q === "?tb=1"), "thanh tab hỏi can-de-y?tb=1");
 });
@@ -1821,7 +1823,8 @@ await kichBan("Hôm nay #727: số ở tiêu đề «Cần Ba Mẹ để ý» do
   xet(await doi("Cảnh báo thử một"), "thẻ thứ nhất");
   xet(await doi("Máy thử hai chưa được bảo vệ"), "thẻ thứ hai");
   const t = await chu();
-  xet(/Cần Ba Mẹ để ý 2(?!\d)/.test(t), "tiêu đề «Cần Ba Mẹ để ý 2» = 2 thẻ");
+  xet(t.includes(`Cần Ba Mẹ để ý · của ${KEN} 2`) && !/Cần Ba Mẹ để ý · của [^0-9]* 2\d/.test(t), "tiêu đề «Cần Ba Mẹ để ý · của <bé> 2» = 2 thẻ (#1318: ghi rõ số của bé)");
+  xet(t.includes("Gồm cả việc chung cả nhà"), "#1318: dòng «Gồm cả việc chung cả nhà» dưới tiêu đề");
   xet(t.includes("Xem tất cả 2 thông báo ›"), "#1280: «Xem tất cả 2 thông báo ›» = tổng máy chủ đếm");
 });
 
@@ -1835,7 +1838,7 @@ await kichBan("Hôm nay #1280: «Cần Ba Mẹ để ý» chỉ 3 thông báo m�
   await di("/hom-nay");
   xet(await doi("Xem tất cả 5 thông báo ›"), "cuối mục «Xem tất cả 5 thông báo ›» (N = tổng)");
   const t = (await chu()) ?? "";
-  xet(/Cần Ba Mẹ để ý 5(?!\d)/.test(t), "tiêu đề vẫn đếm đủ 5");
+  xet(t.includes(`Cần Ba Mẹ để ý · của ${KEN} 5`) && !/Cần Ba Mẹ để ý · của [^0-9]* 5\d/.test(t), "tiêu đề vẫn đếm đủ 5");
   xet([1, 2, 3].every((k) => t.includes(`Mục thử ${k} cần xem`)), "hiện 3 thông báo mới nhất");
   xet(![4, 5].some((k) => t.includes(`Mục thử ${k} cần xem`)), "2 thông báo cũ hơn không vẽ trên Trang chủ");
   xet(t.indexOf("Mục thử 1 cần xem") < t.indexOf("Mục thử 2 cần xem") && t.indexOf("Mục thử 2 cần xem") < t.indexOf("Mục thử 3 cần xem"), "mới nhất đứng trước");
@@ -1865,7 +1868,7 @@ await kichBan("#1035: một bộ số «việc cần Ba Mẹ» — chấm Hôm n
   xet(await doi("Cảnh báo thử một") && await doi("Cần để ý · 2"), "«Cần để ý» = dòng máy chủ (cảnh báo + máy chưa bảo vệ)");
   await di("/thong-bao");
   xet(await doi("Cần trả lời"), "Thông báo đã tải");
-  xet(/Cần trả lời 5(?!\d)/.test(await chu()), "«Cần trả lời 5»");
+  xet(/Cần trả lời · cả nhà 5(?!\d)/.test(await chu()), "«Cần trả lời · cả nhà 5» (#1318: số của cả nhà)");
   // #1066: tab «Cần trả lời» chia nhóm theo loại — không lẫn việc, app, quà
   await bam("Cần trả lời");
   xet(await doi("Việc con nộp"), "#1066: «Cần trả lời» có nhóm «Việc con nộp»");
