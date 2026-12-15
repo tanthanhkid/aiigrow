@@ -73,6 +73,52 @@ export function timGoiYWeb(go: string): GoiYWeb[] {
   return GOI_Y_WEB.filter((w) => w.muc.includes(k) || boDauThuong(w.phu).includes(boDauThuong(go)) || boDauThuong(NHOM_THEO_MA.get(w.nhom)!.ten).includes(boDauThuong(go)));
 }
 
+/** #1329: trang quen KHÔNG có trong gợi ý — Ba Mẹ gõ tên (không dấu chấm) ⇒ ra đúng tên miền. Khoá = chữ gõ đã bỏ dấu, bỏ khoảng trắng. */
+const TRANG_QUEN: Record<string, { muc: string; phu: string }> = {
+  tiktok: { muc: "tiktok.com", phu: "Video ngắn" },
+  youtube: { muc: "youtube.com", phu: "Video" },
+  facebook: { muc: "facebook.com", phu: "Mạng xã hội" },
+  messenger: { muc: "messenger.com", phu: "Nhắn tin" },
+  instagram: { muc: "instagram.com", phu: "Mạng xã hội" },
+  discord: { muc: "discord.com", phu: "Trò chuyện, nhóm chơi game" },
+  zalo: { muc: "zalo.me", phu: "Nhắn tin" },
+  roblox: { muc: "roblox.com", phu: "Game trực tuyến" },
+  minecraft: { muc: "minecraft.net", phu: "Game xây dựng" },
+  netflix: { muc: "netflix.com", phu: "Phim" },
+  spotify: { muc: "spotify.com", phu: "Nghe nhạc" },
+  twitch: { muc: "twitch.tv", phu: "Xem phát trực tiếp" },
+  pinterest: { muc: "pinterest.com", phu: "Ảnh, ý tưởng" },
+  reddit: { muc: "reddit.com", phu: "Diễn đàn" },
+  twitter: { muc: "x.com", phu: "Mạng xã hội" },
+  chatgpt: { muc: "chatgpt.com", phu: "Trợ lý AI" },
+  gemini: { muc: "gemini.google.com", phu: "Trợ lý AI" },
+  quizlet: { muc: "quizlet.com", phu: "Thẻ học" },
+  kahoot: { muc: "kahoot.it", phu: "Đố vui trên lớp" },
+  quizizz: { muc: "quizizz.com", phu: "Đố vui trên lớp" },
+  gmail: { muc: "mail.google.com", phu: "Thư điện tử" },
+  wikipedia: { muc: "vi.wikipedia.org", phu: "Tra cứu kiến thức" },
+  vnexpress: { muc: "vnexpress.net", phu: "Báo điện tử" },
+  zingmp3: { muc: "zingmp3.vn", phu: "Nghe nhạc" },
+  nhaccuatui: { muc: "nhaccuatui.com", phu: "Nghe nhạc" },
+  fptplay: { muc: "fptplay.vn", phu: "Phim, truyền hình" },
+  vieon: { muc: "vieon.vn", phu: "Phim, truyền hình" },
+  shopee: { muc: "shopee.vn", phu: "Mua sắm" },
+  lazada: { muc: "lazada.vn", phu: "Mua sắm" },
+  tiki: { muc: "tiki.vn", phu: "Mua sắm" },
+};
+
+/** #1329: Ba Mẹ gõ TÊN trang (chưa có dấu chấm, vd «tiktok», «Roblox») ⇒ tên miền đoán được: trang quen ⇒ đúng địa chỉ (vd tiktok.com; gõ ≥3 chữ đầu
+ *  cũng ra, vd «tik»); không biết ⇒ «<chữ>.com» và «<chữ>.vn». Có dấu chấm / gõ dưới 2 ký tự / có ký tự lạ ⇒ []. Trang đã có trong gợi ý tìm ở timGoiYWeb. */
+export function doanTenWeb(go: string): { muc: string; phu: string; quen: boolean }[] {
+  const k = boDauThuong(go).replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\s+/g, "");
+  if (k.length < 2 || !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(k) || /^\d+$/.test(k) || k === "localhost") return [];
+  const quen = TRANG_QUEN[k];
+  if (quen) return [{ ...quen, quen: true }];
+  const dau = k.length >= 3 ? Object.entries(TRANG_QUEN).filter(([ten]) => ten.startsWith(k)).map(([, w]) => ({ ...w, quen: true })) : [];
+  if (dau.length) return dau;
+  return [{ muc: `${k}.com`, phu: "Trang web", quen: false }, { muc: `${k}.vn`, phu: "Trang web", quen: false }];
+}
+
 /** Trang mạng xã hội / video dành cho từ 13 tuổi — chỉ để nhắc khi Ba Mẹ tự gõ thêm (không có trong gợi ý). */
 const TU_13: Record<string, string> = { tiktok: "TikTok", youtube: "YouTube", facebook: "Facebook", instagram: "Instagram", discord: "Discord" };
 /** «m.tiktok.com» ⇒ «TikTok dành cho từ 13 tuổi.» khi con nhỏ hơn 13; còn lại null. */

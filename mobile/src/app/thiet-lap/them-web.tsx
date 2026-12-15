@@ -6,7 +6,7 @@
 import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { DM_WEB } from "@/lib/danh-muc-lan-dau";
-import { macDinhWeb, timGoiYWeb, trongGoiYWeb } from "@/lib/goi-y-web";
+import { doanTenWeb, macDinhWeb, timGoiYWeb, trongGoiYWeb } from "@/lib/goi-y-web";
 import { nhacThemWeb, ThemWebKhoi } from "@/lib/them-web";
 import { DauMan } from "@/lib/lan-dau";
 import { tenMien, WEB_TOI_DA } from "@/lib/lan-dau-ds";
@@ -27,8 +27,14 @@ export default function ThemWeb() {
   const mien = tenMien(go);
   const daCo = (m: string) => da.some((w) => w.muc === m);
   const khop = timGoiYWeb(go);
+  // #1329: gõ TÊN chưa có dấu chấm (vd «tiktok») ⇒ trang quen ra đúng địa chỉ (tiktok.com) đứng đầu; không biết ⇒ <chữ>.com / <chữ>.vn khi chưa có kết quả đúng tên
+  const doan = mien || go.includes(".") ? [] : doanTenWeb(go).filter((w) => tenMien(w.muc) === w.muc);
+  const nhan = (m: string) => m.split(".").slice(-2)[0];
+  const doanThem = doan.filter((w) => w.quen || !khop.some((x) => x.muc.split(".")[0] === nhan(w.muc)));
   const kq: MucThem[] = [
-    ...khop.map((w) => ({ k: w.muc, ten: w.muc, phu: w.phu, ic: "web" as const, nhom: macDinhWeb(w.muc) })),
+    ...doanThem.filter((w) => w.quen).map((w) => ({ k: w.muc, ten: w.muc, phu: w.phu, ic: "web" as const, nhom: macDinhWeb(w.muc) ?? nhomCua(true) })),
+    ...khop.filter((w) => !doanThem.some((x) => x.muc === w.muc)).map((w) => ({ k: w.muc, ten: w.muc, phu: w.phu, ic: "web" as const, nhom: macDinhWeb(w.muc) })),
+    ...doanThem.filter((w) => !w.quen).map((w) => ({ k: w.muc, ten: w.muc, phu: w.phu, ic: "web" as const, nhom: nhomCua(true) })),
     ...(mien && !khop.some((w) => w.muc === mien) ? [{ k: mien, ten: mien, phu: "Trang Ba Mẹ dán", ic: "web" as const, nhom: nhomCua(true) }] : []),
   ].filter((m) => !daCo(m.ten));
   const ve = () => (router.canGoBack() ? router.back() : router.replace("/thiet-lap/web"));
