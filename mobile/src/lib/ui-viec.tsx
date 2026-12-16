@@ -78,16 +78,15 @@ export function DaiCon<T extends { id: string; ten: string; avatar?: string | nu
 }
 
 /** #1278: vòng tiến độ việc hôm nay quanh avatar 50 của DaiCon (Bàn .khung: rãnh nâu nhạt + cung vàng #D9A441, nét 3, bắt đầu từ đỉnh) —
- *  nằm ngoài vòng vàng «đang chọn» của Avt (bán kính 30) nên không chồng lên nhau. */
+ *  nằm ngoài vòng vàng «đang chọn» của Avt (bán kính 30) nên không chồng lên nhau.
+ *  Svg là con TRỰC TIẾP của khung avatar (không bọc View): cổng DE-ANH nhận ra vòng là nền của khung chứa chữ cái / huy hiệu số, như OSo ở Hôm nay. */
 function VongViec({ tiLe }: { tiLe: number }) {
   const CO = 68, R = 32.5, chuVi = 2 * Math.PI * R, t = Math.max(0, Math.min(1, tiLe));
   return (
-    <View pointerEvents="none" style={{ position: "absolute", left: -6, top: -6, width: CO, height: CO }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Svg width={CO} height={CO} style={{ transform: [{ rotate: "-90deg" }] }}>
-        <Circle cx={CO / 2} cy={CO / 2} r={R} fill="none" stroke="rgba(120,98,70,0.18)" strokeWidth={3} />
-        {t > 0 ? <Circle cx={CO / 2} cy={CO / 2} r={R} fill="none" stroke="#D9A441" strokeWidth={3} strokeLinecap="round" strokeDasharray={`${chuVi * t} ${chuVi}`} /> : null}
-      </Svg>
-    </View>
+    <Svg width={CO} height={CO} pointerEvents="none" style={{ position: "absolute", left: -6, top: -6, transform: [{ rotate: "-90deg" }] }}>
+      <Circle cx={CO / 2} cy={CO / 2} r={R} fill="none" stroke="rgba(120,98,70,0.18)" strokeWidth={3} />
+      {t > 0 ? <Circle cx={CO / 2} cy={CO / 2} r={R} fill="none" stroke="#D9A441" strokeWidth={3} strokeLinecap="round" strokeDasharray={`${chuVi * t} ${chuVi}`} /> : null}
+    </Svg>
   );
 }
 
