@@ -121,18 +121,18 @@ const GIO_IM_GHEP_LAI = 24;
 
 type MayGo = Pick<May, "id" | "status" | "last_seen"> & Partial<Pick<May, "family_id" | "platform" | "name">> & { ma_may?: string | null };
 
-/** #858: máy đã CÀI LẠI / ghép lại thành dòng mới (agent cũ chưa gửi ma_may nên ghepMay không tự bỏ dòng cũ — gia-dinh.ts › thuHoiMayCu):
+/** #858: máy đã CÀI LẠI / ghép lại thành dòng mới (agent cũ chưa gửi ma_may, hoặc ghép lại cho Con khác, nên ghepMay không tự bỏ dòng cũ — may-trung-ma.ts › thuHoiMayCu):
  *  dòng khác cùng nhà, cùng loại máy, cùng tên (không phân biệt hoa thường), ghép SAU lần liên lạc cuối của dòng này. Token cũ không còn trên máy
  *  ⇒ lệnh gỡ gửi dòng cũ không bao giờ tới; Ba Mẹ xoá hẳn dòng cũ ngay, muốn gỡ máy thật thì gỡ dòng mới. */
 //  Chỉ máy tính (Windows / Mac — tên máy là hostname, ít trùng; điện thoại hay cùng tên «iPhone»). Hai dòng cùng có ma_may mà khác nhau = hai máy
-//  khác nhau (cùng ma_may thì thuHoiMayCu đã bỏ dòng cũ) ⇒ không tính. Dòng cũ phải im ≥ GIO_IM_GHEP_LAI giờ; dòng mới phải đã đồng bộ (cài hỏng
+//  khác nhau ⇒ không tính. Dòng cũ phải im ≥ GIO_IM_GHEP_LAI giờ; dòng mới phải đã đồng bộ (cài hỏng
 //  trước lần đồng bộ đầu thì không phải «đang bảo vệ»).
 async function banGhepLai(m: MayGo, lienLacCuoi: number, now: Date) {
   if (!m.family_id || !m.name || (m.platform !== "windows" && m.platform !== "mac")) return null;
   if (now.getTime() - lienLacCuoi < GIO_IM_GHEP_LAI * 3600_000) return null;
   return await one<{ id: string; name: string }>(
     `select id, name from devices where family_id = $1 and platform = $2 and id <> $3 and lower(btrim(name)) = lower(btrim($4)) and created_at > $5
-       and ($6::text is null or ma_may is null)
+       and ($6::text is null or ma_may is null or ma_may = $6)
        and (status <> '{}'::jsonb or exists (select 1 from tuan_thu_may t where t.device_id = devices.id and t.nhip_cuoi is not null))
      order by created_at desc limit 1`,
     [m.family_id, m.platform, m.id, m.name, new Date(lienLacCuoi), m.ma_may ?? null]) ?? null;

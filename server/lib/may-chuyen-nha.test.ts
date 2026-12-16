@@ -1,4 +1,5 @@
 // 11/11 «hai nhà một máy»: agent gửi maMay (SHA-256 hex định danh máy) lúc ghép ⇒ ghép lại cùng maMay ở nhà khác thu hồi bản ghi cũ
+// (#1336 hai máy khác nhau trùng maMay: may-trung-ma-1336.test.ts)
 // (token cũ 401, máy biến mất khỏi danh sách / An toàn nhà cũ, nhà cũ có sự kiện + cảnh báo «may_chuyen_nha», không lộ nhà mới).
 import { test } from "node:test";
 import assert from "node:assert/strict";
