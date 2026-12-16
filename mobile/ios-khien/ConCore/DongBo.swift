@@ -68,8 +68,9 @@ public final class DongBo {
     let lan = kho.doc(Date.self, Khoa.lanDongBo)
     let sl = chon.dem()
     let uq = uyQuyen.trangThai
+    // `monitor: false` = «bị tắt» (máy chủ khoá giải trí + cảnh báo nghiêm trọng) — nhịp ĐẦU sau khi ghép chưa có kế hoạch không phải là bị tắt
     return NhipGui(phienBan: phienBanGui, clientTime: NgayISO.viet(now), appQuanLyBat: uq == "approved",
-                   thanhPhan: .init(quyenQuanLy: uq == "approved", monitor: kh != nil), nguon: nguon,
+                   thanhPhan: .init(quyenQuanLy: uq == "approved", monitor: kh != nil || uq == "approved"), nguon: nguon,
                    matKetNoiPhut: lan.map { max(0, Int(now.timeIntervalSince($0) / 60)) },
                    ios: .init(soAppHoc: sl.hoc, soAppGiaiTri: sl.giaiTri, soAppChan: sl.chan,
                               soDanhMucGiaiTri: sl.danhMucGiaiTri, phutDaDung: dung, uyQuyen: uq),
@@ -91,11 +92,12 @@ public final class DongBo {
     }
     // Lệnh «go» (gỡ từ xa): thu hồi quyền, gỡ khiên + lịch, báo xong, quên token. iOS không cho app tự xoá ⇒ màn hướng dẫn xoá biểu tượng.
     if let go = tra.lenh.first(where: { $0.loai == "go" }) {
+      // xoá kế hoạch trước, gỡ khiên sau — như VoKhien.quenLanGhep (extension không áp lại từ kế hoạch cũ)
+      for k in [Khoa.keHoach, Khoa.nhatKyDung, Khoa.khienDangAp, Khoa.thongTinMay, Khoa.yeuCauDangCho, Khoa.moTamOffline, Khoa.suKienCho,
+                Khoa.phienMay, Khoa.hoSoMay, Khoa.demSai, Khoa.viecChoMang, Khoa.xinChoMang] { kho.ghi(nil, k) }
       lich.dungHet(); khien.goHet()
       await uyQuyen.thuHoi()
       try? await api.xongLenh(go.id)
-      for k in [Khoa.keHoach, Khoa.nhatKyDung, Khoa.khienDangAp, Khoa.thongTinMay, Khoa.yeuCauDangCho, Khoa.moTamOffline, Khoa.suKienCho,
-                Khoa.phienMay, Khoa.hoSoMay, Khoa.demSai, Khoa.viecChoMang, Khoa.xinChoMang] { kho.ghi(nil, k) }
       xoaToken()
       return .daGo
     }
@@ -203,7 +205,12 @@ public final class DongBo {
   /// Áp khiên đúng thời điểm từ kế hoạch đã lưu (app mở / extension nhận chuông lịch).
   @discardableResult
   public func apLucNay(_ kh: KeHoach? = nil, now: Date = Date()) -> KhienMuonCo? {
-    guard let kh = kh ?? kho.doc(KeHoach.self, Khoa.keHoach) else { return nil }
+    guard let kh = kh ?? kho.doc(KeHoach.self, Khoa.keHoach) else {
+      // không có / không đọc được kế hoạch ⇒ không biết lúc nào mở ⇒ không giữ khiên cũ (lượt đồng bộ kế áp lại)
+      khien.goHet()
+      kho.ghi(nil, Khoa.keHoach); kho.ghi(nil, Khoa.khienDangAp)
+      return nil
+    }
     let k = TinhKhien.lucNay(kh, now: now, dung: kho.doc(NhatKyDung.self, Khoa.nhatKyDung), moOfflineDen: Self.hanMoOffline(kho, now),
                              phien: kho.doc(PhienMay.self, Khoa.phienMay))
     khien.ap(k)

@@ -22,11 +22,9 @@ public final class KhienThat: HeThongKhien {
     // 15/11 «Theo danh sách» (danh sách trắng): app / web ngoài danh sách không mở. Danh sách = app Ba Mẹ chọn «Tính phút» (Giải trí) +
     // «Không tính phút» (Học); hết sao ⇒ chỉ còn «Không tính phút». Apple chỉ cho trừ app lẻ khỏi `.all(except:)` ⇒ Ba Mẹ chọn TỪNG app
     // (chọn cả nhóm danh mục thì nhóm đó vẫn bị khiên khi theo danh sách).
-    // im lặng quá lâu mà Ba Mẹ chưa chọn app nào ⇒ danh sách trắng rỗng vẫn là khoá cả máy ⇒ bỏ, chỉ giữ chặn web / app Tính phút
-    let dsRong = hoc.applicationTokens.isEmpty && gt.applicationTokens.isEmpty
-    if k.danhSach == true, k.muc != .moiApp, !(k.imLang == true && dsRong) {
-      let duoc = k.muc == .giaiTri ? hoc : nil
-      let apps = duoc?.applicationTokens ?? hoc.applicationTokens.union(gt.applicationTokens)
+    let duoc = k.muc == .giaiTri ? hoc : nil
+    let apps = duoc?.applicationTokens ?? hoc.applicationTokens.union(gt.applicationTokens)
+    if k.apDanhSach(soAppDuocMo: apps.count) {
       let web = duoc?.webDomainTokens ?? hoc.webDomainTokens.union(gt.webDomainTokens)
       s.shield.applications = nil
       s.shield.applicationCategories = .all(except: apps)
@@ -108,7 +106,10 @@ public final class LichThat: HeThongLich {
     let ngay = TinhKhien.diaPhuong(now, tz: tz).ngay
     let dau = DangKyLich.dau(m, demTren: LuaChonApp.dau(gt), nguoi: nguoi.dau)
     let ten = DeviceActivityName(m.ten)
-    if !DangKyLich.canDangKy(cu: so[m.ten], dau: dau, ngay: ngay), center.activities.contains(ten) { return }
+    // Quyền đang bị tắt: bản ghi cũ không còn đáng tin (iOS đã ngừng chạy lịch) ⇒ không bỏ qua theo bản ghi.
+    // Chỉ xét .denied: tiến trình vừa mở (extension) có lúc đọc ra .notDetermined dù đã được cấp.
+    let biTat = AuthorizationCenter.shared.authorizationStatus == .denied
+    if !biTat, !DangKyLich.canDangKy(cu: so[m.ten], dau: dau, ngay: ngay), center.activities.contains(ten) { return }
 
     let lich: DeviceActivitySchedule
     if m.lap {
@@ -135,8 +136,7 @@ public final class LichThat: HeThongLich {
     kho.luu(so, Khoa.lichDangKy)
     try center.startMonitoring(ten, during: lich, events: ev)
     // quyền bị tắt: iOS có thể nhận lịch mà không chạy ⇒ không ghi là đã đăng ký, bật lại trong Cài đặt thì lượt sau đăng ký lại.
-    // Chỉ xét .denied: tiến trình vừa mở (extension) có lúc đọc ra .notDetermined dù đã được cấp.
-    guard AuthorizationCenter.shared.authorizationStatus != .denied else { return }
+    guard !biTat else { return }
     so[m.ten] = LichDaDangKy(dau: dau, ngay: ngay, moc: m.suKien.isEmpty ? 0 : moc)
   }
 
@@ -172,11 +172,16 @@ public final class UyQuyenThat: HeThongUyQuyen {
 /// Dùng trong extension DeviceActivityMonitor (và app khi trở lại tiền cảnh): suy lại khiên từ kế hoạch đã lưu.
 public enum ApLai {
   public static func lucNay(kho: KhoGiaTri = KhoUserDefaults(), now: Date = Date(), dungSai: TimeInterval = 0) {
-    guard let kh = kho.doc(KeHoach.self, Khoa.keHoach) else { return }
+    guard let kh = kho.doc(KeHoach.self, Khoa.keHoach) else {
+      if kho.keHoachHong { KhienThat().goHet(); kho.ghi(nil, Khoa.keHoach); kho.ghi(nil, Khoa.khienDangAp) }   // không biết lúc nào mở ⇒ không giữ khiên
+      return
+    }
     let k = TinhKhien.lucNay(kh, now: now, dung: kho.doc(NhatKyDung.self, Khoa.nhatKyDung), moOfflineDen: DongBo.hanMoOffline(kho, now),
                              phien: kho.doc(PhienMay.self, Khoa.phienMay), dungSai: dungSai)
     KhienThat().ap(k)
     kho.luu(k, Khoa.khienDangAp)
+    // app vừa gỡ ghép trong lúc extension đang tính (quenLanGhep xoá kế hoạch trước, gỡ khiên sau) ⇒ bỏ khiên vừa áp, kẻo không còn ai gỡ
+    if kho.data(Khoa.keHoach) == nil { KhienThat().goHet(); kho.ghi(nil, Khoa.khienDangAp) }
   }
 
   /// Lịch sắp hết (warningTime) có thật sự dẫn tới khoá không: `phut` phút nữa khiên có bật lại? (thêm giờ hết nhưng phiên điểm còn ⇒ không nhắc)

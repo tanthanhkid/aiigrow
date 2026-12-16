@@ -99,12 +99,31 @@ public final class VoKhien {
   /// Gỡ khiên + lịch, xoá trạng thái theo lần ghép; `token.ghi(nil)` (app: KhoBiMat) xoá luôn bí mật mã offline và hàng chờ có PIN.
   /// `roiGiaDinh` (datMay(null)) ⇒ quên cả máy chủ và app Ba Mẹ đã chọn; ghép token mới (cùng gia đình ghép lại sau 401…) thì giữ.
   func quenLanGhep(roiGiaDinh: Bool) {
-    khien.goHet()
-    lich.dungHet()
+    // Xoá kế hoạch TRƯỚC, gỡ khiên SAU CÙNG: dừng lịch có thể làm extension Monitor (tiến trình khác) chạy ngay; nó còn đọc được kế hoạch cũ thì
+    // áp lại khiên sau khi đã gỡ ⇒ máy khoá mà không còn token / mã nào mở (ApLai.lucNay kiểm lại kế hoạch sau khi áp — vế còn lại của luật này).
     for k in Self.khoaTheoGhep { kho.ghi(nil, k) }
     if roiGiaDinh { for k in Self.khoaGiaDinh { kho.ghi(nil, k) } }
+    lich.dungHet()
+    khien.goHet()
     khoCho?.ghi(nil, Khoa.viecChoMang)
     token.ghi(nil)
+  }
+
+  /// App vừa lên tiền cảnh (máy đã mở khoá màn hình ⇒ Keychain đọc được): không còn token mà còn dấu vết khiên / kế hoạch ⇒ gỡ. → đã gỡ.
+  /// Máy Ba Mẹ (chưa từng áp khiên) không có dấu vết ⇒ không đụng gì.
+  @discardableResult
+  public func donKhienSot() -> Bool {
+    guard (token.doc() ?? "").isEmpty else { return false }
+    guard [Khoa.keHoach, Khoa.khienDangAp, Khoa.lichDangKy].contains(where: { kho.data($0) != nil }) else { return false }
+    quenLanGhep(roiGiaDinh: false)
+    return true
+  }
+
+  /// Có token mà quá 10 phút chưa đồng bộ được ⇒ hỏi lại máy chủ ngay lúc mở app, ở BẤT KỲ màn nào. JS chỉ giữ nhịp trong /tre và chỉ khi còn
+  /// token JS: 401 làm JS quên token, lượt gỡ native ngay sau đó mà mất mạng thì không còn ai gọi nữa.
+  public func canHoiLai(now: Date = Date()) -> Bool {
+    guard let tk = token.doc(), !tk.isEmpty else { return false }
+    return kho.doc(Date.self, Khoa.lanDongBo).map { abs(now.timeIntervalSince($0)) > 600 } ?? true
   }
 
   func dongBoCua(_ tk: String) -> DongBo {

@@ -95,4 +95,106 @@ final class KhongKhoaChet1071Tests: XCTestCase {
     XCTAssertTrue(DangKyLich.nguoi(PhienMay(loai: .con, conId: "c1", luc: vn(26, 10)), now: vn(26, 11)).dem)
     XCTAssertTrue(DangKyLich.nguoi(nil, now: vn(26, 11)).dem)
   }
+
+  // ---- đường gỡ khi có sự cố: thứ tự gỡ, kế hoạch hỏng, giờ máy từng sai, khiên sót không còn token
+
+  func testGioMayTungSaiTuongLaiKhongGiuKhoaToiMocDo() throws {
+    var kh = try keHoach()
+    kh.ghiLucDongBo(vn(26, 10).addingTimeInterval(300 * 86400))      // đồng bộ lúc đồng hồ chạy trước 300 ngày, sau đó chỉnh đúng
+    XCTAssertEqual(muc(kh, vn(26, 10)).muc, .giaiTri)
+    kh.ghiLucDongBo(vn(26, 10))
+    XCTAssertEqual(muc(kh, vn(26, 9, 50)).muc, .moiApp, "lệch vài phút không phải im lặng")
+  }
+
+  func testImLangMaDanhSachTrangRongThiKhongKhoaCaMay() throws {
+    var kh = try keHoach(); kh.cheDo = "theo_danh_sach"
+    let k = muc(kh, vn(27, 10))
+    XCTAssertEqual(k.danhSach, true); XCTAssertEqual(k.imLang, true)
+    XCTAssertFalse(k.apDanhSach(soAppDuocMo: 0), "trừ 0 app = khoá cả máy")
+    XCTAssertTrue(k.apDanhSach(soAppDuocMo: 2))
+    XCTAssertTrue(muc(kh, vn(26, 11), phien: PhienMay(loai: .con, conId: "c", luc: vn(26, 10))).muc == .moiApp)
+    kh.khoaNgay = false; kh.khoaGiaiTri = true; kh.lyDoKhoa = ["khong_tuan_thu"]
+    XCTAssertTrue(muc(kh, vn(26, 11)).apDanhSach(soAppDuocMo: 0), "còn liên lạc: giữ đúng danh sách Ba Mẹ đặt")
+    XCTAssertFalse(muc(kh, vn(27, 10)).apDanhSach(soAppDuocMo: 0))
+  }
+
+  func testGoGhepXoaKeHoachTruocKhiDungLichVaGoKhien() async {
+    let kho = KhoBoNho(), token = TokenGia("tk"), khien = KhienXemKho(kho), vc = VanChuyenGia()
+    kho.ghi(Data("x".utf8), Khoa.keHoach)
+    let v = VoKhien(kho: kho, khien: khien, lich: khien, uyQuyen: UyQuyenGia(), chon: ChonGia(), token: token, phienBan: "p", vanChuyen: vc)
+    v.datMay(token: nil, mayChu: "")
+    XCTAssertEqual(khien.nhat, ["lich:het", "khien:het"], "extension chạy lúc dừng lịch không còn kế hoạch cũ để áp lại")
+    // lệnh gỡ từ xa: cùng thứ tự
+    khien.nhat = []; token.t = "tk"; kho.ghi(Data("x".utf8), Khoa.keHoach)
+    vc.tra["POST /api/device/nhip"] = (nhipMau(lenh: #"[{"id":"L1","loai":"go"}]"#), 200)
+    _ = await v.dongBo(nguon: "bat", now: vn(26, 10))
+    XCTAssertEqual(khien.nhat, ["lich:het", "khien:het"])
+    XCTAssertNil(token.t)
+  }
+
+  func testKeHoachHongMaMatMangThiGoKhien() async {
+    let kho = KhoBoNho(), khien = KhienGia()
+    let v = VoKhien(kho: kho, khien: khien, lich: LichGia(), uyQuyen: UyQuyenGia(), chon: ChonGia(), token: TokenGia("tk"), phienBan: "p", vanChuyen: VanChuyenGia())
+    XCTAssertFalse(kho.keHoachHong, "không có ≠ hỏng")
+    kho.ghi(Data("{hong".utf8), Khoa.keHoach); kho.ghi(Data("x".utf8), Khoa.khienDangAp)
+    XCTAssertTrue(kho.keHoachHong)
+    let kq = await v.dongBo(nguon: "bat", now: vn(26, 10))
+    XCTAssertEqual(kq.loi, "mang"); XCTAssertEqual(khien.go, 1); XCTAssertTrue(khien.lan.isEmpty)
+    XCTAssertNil(kho.data(Khoa.keHoach)); XCTAssertNil(kho.data(Khoa.khienDangAp))
+  }
+
+  func testDonKhienSotChiKhiHetTokenMaConDauVet() {
+    let kho = KhoBoNho(), khien = KhienGia(), token = TokenGia()
+    let v = VoKhien(kho: kho, khien: khien, lich: LichGia(), uyQuyen: UyQuyenGia(), chon: ChonGia(), token: token, phienBan: "p", vanChuyen: VanChuyenGia())
+    XCTAssertFalse(v.donKhienSot()); XCTAssertEqual(khien.go, 0, "máy Ba Mẹ: không đụng Screen Time")
+    kho.ghi(Data("x".utf8), Khoa.khienDangAp); kho.ghi(Data("x".utf8), Khoa.chonHoc)
+    token.t = "tk"
+    XCTAssertFalse(v.donKhienSot(), "còn ghép ⇒ giữ khiên")
+    token.t = nil
+    XCTAssertTrue(v.donKhienSot()); XCTAssertEqual(khien.go, 1)
+    XCTAssertNil(kho.data(Khoa.khienDangAp)); XCTAssertNotNil(kho.data(Khoa.chonHoc))
+    XCTAssertFalse(v.donKhienSot())
+  }
+
+  func testLucMoAppHoiLaiMayChuKhiLauChuaDongBo() {
+    let kho = KhoBoNho(), token = TokenGia()
+    let v = VoKhien(kho: kho, khien: KhienGia(), lich: LichGia(), uyQuyen: UyQuyenGia(), chon: ChonGia(), token: token, phienBan: "p", vanChuyen: VanChuyenGia())
+    XCTAssertFalse(v.canHoiLai(now: vn(26, 10)))
+    token.t = "tk"
+    XCTAssertTrue(v.canHoiLai(now: vn(26, 10)))
+    kho.luu(vn(26, 10), Khoa.lanDongBo)
+    XCTAssertFalse(v.canHoiLai(now: vn(26, 10, 5))); XCTAssertTrue(v.canHoiLai(now: vn(26, 10, 11)))
+  }
+
+  func test401KhongPhaiTokenSaiThiGiuKhien() async {
+    let kho = KhoBoNho(), khien = KhienGia(), token = TokenGia("tk"), vc = VanChuyenGia()
+    let v = VoKhien(kho: kho, khien: khien, lich: LichGia(), uyQuyen: UyQuyenGia(), chon: ChonGia(), token: token, phienBan: "p", vanChuyen: vc)
+    vc.tra["POST /api/device/nhip"] = (nhipMau(khoaNgay: true, giaiTriDuocMo: false), 200)
+    _ = await v.dongBo(nguon: "bat", now: vn(26, 10))
+    vc.tra["POST /api/device/nhip"] = (Data("<html>401</html>".utf8), 401)
+    let kq = await v.dongBo(nguon: "bat", now: vn(26, 11))
+    XCTAssertFalse(kq.chuaGhep); XCTAssertEqual(token.t, "tk"); XCTAssertEqual(khien.go, 0); XCTAssertEqual(khien.lan.last?.muc, .moiApp)
+  }
+
+  func testNhipDauSauKhiCapQuyenKhongBaoBiTat() async {
+    let kho = KhoBoNho(), vc = VanChuyenGia(), uq = UyQuyenGia()
+    let v = VoKhien(kho: kho, khien: KhienGia(), lich: LichGia(), uyQuyen: uq, chon: ChonGia(), token: TokenGia("tk"), phienBan: "p", vanChuyen: vc)
+    _ = await v.dongBo(nguon: "bat", now: vn(26, 10))
+    XCTAssertEqual((vc.than(0)["thanhPhan"] as? [String: Any])?["monitor"] as? Bool, true)
+    uq.trangThai = "denied"
+    _ = await v.dongBo(nguon: "bat", now: vn(26, 10))
+    let tp = vc.than(vc.da.count - 1)["thanhPhan"] as? [String: Any]
+    XCTAssertEqual(tp?["monitor"] as? Bool, false); XCTAssertEqual(tp?["quyenQuanLy"] as? Bool, false)
+  }
+}
+
+/// Ghi lúc dừng lịch / gỡ khiên thì kế hoạch còn trong kho không.
+final class KhienXemKho: HeThongKhien, HeThongLich {
+  let kho: KhoGiaTri; var nhat: [String] = []
+  init(_ k: KhoGiaTri) { kho = k }
+  private func con() -> String { kho.data(Khoa.keHoach) == nil ? "het" : "con" }
+  func ap(_ k: KhienMuonCo) {}
+  func goHet() { nhat.append("khien:\(con())") }
+  func theoDoi(_ lich: [MucLich]) throws {}
+  func dungHet() { nhat.append("lich:\(con())") }
 }

@@ -13,6 +13,10 @@ public final class AiigrowKhienAppDelegate: ExpoAppDelegateSubscriber {
     return true
   }
 
+  public func applicationDidBecomeActive(_ application: UIApplication) {
+    KhienNen.kiemLucMo()
+  }
+
   public func applicationDidEnterBackground(_ application: UIApplication) {
     KhienNen.lenLich()
   }
@@ -40,6 +44,18 @@ enum KhienNen {
     let r = BGAppRefreshTaskRequest(identifier: id)
     r.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
     try? BGTaskScheduler.shared.submit(r)
+  }
+
+  /// App lên tiền cảnh ở bất kỳ màn nào (kể cả màn Ba Mẹ): dọn khiên sót không còn token; lâu chưa đồng bộ ⇒ hỏi lại máy chủ (401 ⇒ gỡ).
+  static func kiemLucMo() {
+    Task {
+      await KhienApp.noiTiep {
+        let v = KhienApp.vo()
+        if v.donKhienSot() || !v.canHoiLai() { return }
+        ApLai.lucNay()                          // không chờ mạng
+        _ = await v.dongBo(nguon: "bat")
+      }
+    }
   }
 
   static func chay(_ t: BGTask) {

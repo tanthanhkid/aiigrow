@@ -107,8 +107,9 @@ public struct KeHoach: Codable, Equatable {
     guard khoaGiaiTri else { return false }
     return khoaNgay && !dangKhoaNgay(moc) ? lyDoKhoa.contains { $0 != "khoa_ngay" } : true
   }
-  /// Không liên lạc được máy chủ quá `LapKeHoach.imLangToiDa`.
-  public func imLang(_ moc: Date) -> Bool { dongBoLuc.map { moc.timeIntervalSince($0) >= LapKeHoach.imLangToiDa } ?? false }
+  /// Không liên lạc được máy chủ quá `LapKeHoach.imLangToiDa`. Mốc nằm ở TƯƠNG LAI quá chừng đó (đồng bộ lúc giờ máy sai, sau đó giờ được chỉnh
+  /// đúng) cũng là không còn tin được ⇒ coi như im lặng, không để khoá tới tận mốc sai.
+  public func imLang(_ moc: Date) -> Bool { dongBoLuc.map { abs(moc.timeIntervalSince($0)) >= LapKeHoach.imLangToiDa } ?? false }
 
   /// Ghi mốc đồng bộ + chuông «imlang» để extension suy lại khiên đúng lúc đó dù app không chạy. Hạn làm tròn lên giờ: đồng bộ mỗi ~3 phút
   /// không phải đăng ký lại lịch.

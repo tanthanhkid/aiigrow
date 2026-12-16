@@ -92,6 +92,12 @@ public extension KhoGiaTri {
   }
 }
 
+public extension KhoGiaTri {
+  /// Kế hoạch CÓ trong kho mà không giải mã được. Khác «không có»: trước lần mở khoá đầu sau khởi động lại, app group chưa đọc được (nil) —
+  /// lúc đó extension phải giữ nguyên khiên.
+  var keHoachHong: Bool { data(Khoa.keHoach) != nil && doc(KeHoach.self, Khoa.keHoach) == nil }
+}
+
 /// Thông tin máy đã ghép (không có token).
 public struct ThongTinMay: Codable, Equatable {
   public var deviceId: String; public var tenCon: String?; public var dungChung: Bool

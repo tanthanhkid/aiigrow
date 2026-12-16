@@ -48,6 +48,12 @@ public struct KhienMuonCo: Codable, Equatable {
   public var webDuocMo: [String]? = nil
   /// #1071: máy chủ im lặng quá lâu ⇒ đã thôi khoá cả máy, chỉ còn giữ app «Tính phút».
   public var imLang: Bool? = nil
+
+  /// Áp danh sách trắng không? `soAppDuocMo` = số app được trừ khỏi khiên lúc này. Danh sách trắng RỖNG là khoá cả máy ⇒ đã im lặng quá lâu thì bỏ,
+  /// chỉ còn khiên app «Tính phút».
+  public func apDanhSach(soAppDuocMo: Int) -> Bool {
+    danhSach == true && muc != .moiApp && !(imLang == true && soAppDuocMo == 0)
+  }
 }
 
 /// Phút giải trí đã dùng trong ngày (ghi bởi DeviceActivityMonitor khi chạm mốc «dung.N» / «tran»).
@@ -206,7 +212,8 @@ public enum TinhKhien {
     let d = diaPhuong(now, tz: kh.tz)
     let themGio = (kh.moDen.map { $0 > moc }) ?? false
     let dong = { (m: MucKhien, l: LyDoKhien) in
-      KhienMuonCo(muc: m, lyDo: l, webChan: kh.webChan + kh.webGiaiTri, chanCaiApp: kh.chanCaiApp, dangThemGio: false)
+      KhienMuonCo(muc: m, lyDo: l, webChan: kh.webChan + kh.webGiaiTri, chanCaiApp: kh.chanCaiApp, dangThemGio: false,
+                  imLang: imLang && m != .moiApp ? true : nil)
     }
     // ngoại lệ cả máy Ba Mẹ mở (05/11) thắng giờ ngủ / khoá
     if let den = kh.ngoaiLeDen, den > moc {
