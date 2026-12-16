@@ -39,12 +39,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
       - name: Cài xcodegen
         run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+      # DerivedData chứa module đã dựng theo header của Xcode trên máy chạy: ảnh runner đổi bản thì mtime header đổi, dùng lại cache cũ là
+      # hỏng build («ptrcheck.h has been modified since the module file … was built», lượt đêm 16/12) ⇒ khoá cache theo bản ảnh runner.
+      - name: Bản ảnh runner
+        id: anh
+        run: echo "ban=${ImageOS:?}-${ImageVersion:?}" >> "$GITHUB_OUTPUT"
       - name: Cache DerivedData
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6
         with:
           path: mobile/ios-khien/DerivedData
-          key: ios-dd-${{ matrix.loai }}-${{ hashFiles('mobile/ios-khien/project.yml', 'mobile/ios-khien/ConCore/**', 'mobile/ios-khien/Tests/**') }}
-          restore-keys: ios-dd-${{ matrix.loai }}-
+          key: ios-dd-${{ matrix.loai }}-${{ steps.anh.outputs.ban }}-${{ hashFiles('mobile/ios-khien/project.yml', 'mobile/ios-khien/ConCore/**', 'mobile/ios-khien/Tests/**') }}
+          restore-keys: ios-dd-${{ matrix.loai }}-${{ steps.anh.outputs.ban }}-
       - name: Chọn giả lập
         id: gl
         run: |
