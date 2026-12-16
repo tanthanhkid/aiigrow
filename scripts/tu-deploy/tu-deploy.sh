@@ -12,6 +12,7 @@
 # → scripts/deploy-vps.sh --tu-dong (kiểm sức khoẻ, hỏng thì tự về bản cũ) → đối chiếu BAN trên VPS + trang + API ngoài trả 200.
 # Hỏng ⇒ issue P0 nhãn tu-deploy (gộp trùng, tự đóng khi deploy lại được); cùng một commit hỏng 2 lần liên tiếp ⇒ thôi, chờ commit mới hơn.
 # Người deploy tay bản ngoài main (--ep) ⇒ dừng + issue, không đè lên; nhánh đó vào main rồi thì deploy tay một lần từ main.
+# Người quay VPS về bản cũ ⇒ job không đưa lại đúng commit vừa bị quay lui; commit mới hơn (bản sửa) thì lên bình thường.
 # Thử mọi nhánh mà không đụng prod / GitHub: bash scripts/tu-deploy/thu.sh (kho git, ssh, gh, deploy đều giả qua biến TD_*).
 set -uo pipefail
 KHOA_DEPLOY="loi ngoai-main luoc-do cho-may cho-cong git-loi doc-vps"   # các khoá issue hết lý do khi máy chủ đã chạy đúng bản mới nhất
@@ -97,6 +98,8 @@ deploy() {
   fi
 
   if [ "$(cat "$TT/lan-loi" 2>/dev/null)" = "$moi 2" ]; then mot_lan "${moi:0:8} đã hỏng 2 lần — chờ commit mới hơn"; exit 0; fi
+  # đã đưa lên thành công mà nay VPS chạy bản cũ hơn ⇒ người quay lui tay vì bản đó có lỗi: không đưa lại, chờ commit sửa
+  if [ "$(cut -d' ' -f1 "$TT/da-deploy" 2>/dev/null)" = "$moi" ]; then mot_lan "máy chủ đã được quay lui từ ${moi:0:8} về $ban — không đưa lại, chờ commit mới hơn"; exit 0; fi
   o="$(node scripts/tu-deploy/kiem-luoc-do.mjs "$cu" "$moi")"; ma=$?
   if [ $ma != 0 ]; then
     mot_lan "${moi:0:8} có thay đổi lược đồ cần người xem (mã $ma): $(head -3 <<<"$o" | cut -c1-300)"

@@ -57,6 +57,7 @@ chay; xem "hỏng lần 2 ⇒ comment, không issue mới" "$(goi) $(iss)" "4 O1
 chay; chay; xem "đã hỏng 2 lần ⇒ không thử nữa, không comment nữa" "$(goi) $(iss)" "4 O1"
 touch "$T/gh-hong"; echo 11 > "$T/ma-deploy"; gop server/a.ts 3b >/dev/null; chay; chay; rm "$T/gh-hong"; chay; chay; xem "GitHub lỗi đúng lúc deploy hỏng ⇒ lượt sau gửi lại, không mất" "$(goi) $(iss) $(ls "$T/tt/cho-gui" | wc -l | tr -d ' ')" "6 O2 0"
 echo 0 > "$T/ma-deploy"; E=$(gop server/a.ts 4); chay; xem "commit mới hơn deploy được ⇒ đóng issue" "$(goi) $(cat "$T/BAN") $(iss)" "7 ${E:0:8} C3"
+echo "${B:0:8}" > "$T/BAN"; chay; xem "người quay VPS về bản cũ ⇒ không đưa lại bản vừa bị quay lui" "$(goi) $(cat "$T/BAN")" "7 ${B:0:8}"; echo "${E:0:8}" > "$T/BAN"
 echo 12 > "$T/ma-deploy"; gop server/a.ts 5 >/dev/null; chay; xem "đang có lượt deploy khác ⇒ nhường, không tính là hỏng" "$(goi) $(iss) $([ -f "$T/tt/lan-loi" ] && echo co || echo khong)" "8 C3 khong"
 echo 0 > "$T/ma-deploy"; touch "$T/web-hong"; chay; xem "deploy xong mà trang ngoài không trả 200 ⇒ issue" "$(goi) $(iss)" "9 C3 O0"; rm "$T/web-hong"
 chay; xem "trang vào lại được ⇒ đóng issue, không deploy lại" "$(goi) $(iss)" "9 C3 C1"
