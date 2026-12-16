@@ -39,26 +39,28 @@ final class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     let gioiHan = kh.flatMap { TinhKhien.gioiHanKhoa($0, now: Date(), dung: kho.doc(NhatKyDung.self, Khoa.nhatKyDung), kho: kho) }
     // Theo danh sách + hết sao: app NGOÀI danh sách bị khiên vì ngoài danh sách, không phải vì hết sao
     if lyDo == .hetGio, k?.danhSach == true, trongDs == false { lyDo = .khong }
-    let tieuDe: String, phu: String, nut: String
+    let tieuDe: String, nut: String
+    var phu: String
     switch lyDo {
-    case .ngu: tieuDe = "Đến giờ ngủ rồi"; phu = "Chúc con ngủ ngon! Mai mình chơi tiếp nhé."; nut = "Mở AiiGrow Con"
+    case .ngu: tieuDe = "Đến giờ ngủ rồi"; phu = "Chúc con ngủ ngon! Mai mình chơi tiếp nhé."; nut = "Mở AiiGrow"
     // #981: dòng «Khoá tới 06:30 sáng mai» / «Khoá tới khi Ba Mẹ mở» trên cùng (khoaHetLuc, giờ gia đình); không biết hạn ⇒ không ghi
     case .khoaNgay: tieuDe = "Ba Mẹ đang khoá máy"
-      phu = [kh?.chuKhoaToi(now: Date()), "Đọc sách hoặc ra ngoài chơi nhé!"].compactMap { $0 }.joined(separator: "\n"); nut = "Mở AiiGrow Con"
+      phu = [kh?.chuKhoaToi(now: Date()), "Đọc sách hoặc ra ngoài chơi nhé!"].compactMap { $0 }.joined(separator: "\n"); nut = "Mở AiiGrow"
     // 15/11 (#264): hết sao = hết phút «Tính phút» (cdt-het-phien)
     // 16/11 (#302): khoá vì giới hạn giờ chơi (đọc KeHoach.gioiHan từ app group) — không nói «Hết sao»
     case .hetGio where gioiHan != nil:
       tieuDe = gioiHan?.tieuDe() ?? "Nghỉ một chút"; phu = gioiHan?.cauPhu(tz: kh?.tz) ?? ""; nut = "Xin Ba Mẹ"
     case .hetGio: tieuDe = "Hết sao rồi"; phu = QuyDoiSao.tinhBoSo(tong: 0, no: 0, daChoi: 0).cauConHoa + ". Con làm nhiệm vụ hoặc xin Ba Mẹ cho vay sao nhé."; nut = "Xin Ba Mẹ cho vay sao"
-    case .gioHoc: tieuDe = "Giờ học rồi!"; phu = "Chỉ mở app học. Học xong được chơi tiếp."; nut = "Mở AiiGrow Con"
-    case .chuaVao: tieuDe = "Máy đang khoá"; phu = "Mở AiiGrow Con, chạm tên con rồi nhập PIN nhé."; nut = "Mở AiiGrow Con"
+    case .gioHoc: tieuDe = "Giờ học rồi!"; phu = "Chỉ mở app học. Học xong được chơi tiếp."; nut = "Mở AiiGrow"
+    case .chuaVao: tieuDe = "Máy đang khoá"; phu = "Mở AiiGrow, chạm tên con rồi nhập PIN nhé."; nut = "Mở AiiGrow"
     case .khong:
       // 15/11 (#262, them-4e5fwl16 · cdt-chan-web): ngoài danh sách trắng của Ba Mẹ
       tieuDe = web ? "Trang này chưa có trong danh sách" : "\(ten ?? "App này") chưa có trong danh sách"
       phu = web ? "Con xin Ba Mẹ mở nhé!" : "Máy chỉ mở app Ba Mẹ đã thêm vào danh sách."
       nut = web || ten == nil ? "Xin Ba Mẹ mở" : "Xin Ba Mẹ mở \(ten!)"
-    default: tieuDe = "Tạm nghỉ chút nhé"; phu = lyDo.cauChoCon; nut = "Mở AiiGrow Con"
+    default: tieuDe = "Tạm nghỉ chút nhé"; phu = lyDo.cauChoCon; nut = "Mở AiiGrow"
     }
+    if k?.imLang == true { phu += "\nMáy lâu chưa có mạng: nối Wi‑Fi rồi mở AiiGrow nhé." }
     let hinh: String
     switch lyDo {
     case .ngu: hinh = "fl_trang"

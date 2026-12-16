@@ -33,6 +33,13 @@ public final class LuaChonApp: NguonLuaChon {
 
   public func luu(_ s: FamilyActivitySelection, _ n: NhanApp) { kho.ghi(try? JSONEncoder().encode(s), n.khoa) }
 
+  /// Dấu lựa chọn (không phụ thuộc thứ tự token) — đổi app được đếm ⇒ đăng ký lại lịch đo phút.
+  static func dau(_ s: FamilyActivitySelection) -> String {
+    let m = JSONEncoder()
+    return DangKyLich.dauTap(s.applicationTokens.compactMap { try? m.encode($0) } + s.categoryTokens.compactMap { try? m.encode($0) }
+      + s.webDomainTokens.compactMap { try? m.encode($0) })
+  }
+
   public func dem() -> SoLuongChon {
     let h = doc(.hoc), g = doc(.giaiTri), c = doc(.chan)
     return SoLuongChon(hoc: h.applicationTokens.count, giaiTri: g.applicationTokens.count, chan: c.applicationTokens.count,

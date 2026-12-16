@@ -67,7 +67,7 @@ public final class VoKhien {
   /// Trạng thái tại máy thuộc về một lần ghép — rời gia đình / đổi token thì quên hết (khiên + lịch gỡ ở `datMay(nil)`).
   static let khoaTheoGhep = [Khoa.keHoach, Khoa.nhatKyDung, Khoa.khienDangAp, Khoa.lanDongBo, Khoa.thongTinMay, Khoa.yeuCauDangCho,
                              Khoa.moTamOffline, Khoa.suKienCho, Khoa.phienMay, Khoa.hoSoMay, Khoa.demSai, Khoa.viecChoMang,
-                             Khoa.xinChoMang, Khoa.mocNghiTaiMay, Khoa.conCuoi, Khoa.xinTuManChan, Khoa.xinTuManChanLoai,
+                             Khoa.lichDangKy, Khoa.xinChoMang, Khoa.mocNghiTaiMay, Khoa.conCuoi, Khoa.xinTuManChan, Khoa.xinTuManChanLoai,
                              Khoa.veBaMeOffline]
   /// Thuộc về gia đình (rời gia đình mới quên): máy chủ, app Ba Mẹ chọn trên máy.
   static let khoaGiaDinh = [Khoa.mayChu, Khoa.chonHoc, Khoa.chonGiaiTri, Khoa.chonChan]
@@ -99,12 +99,31 @@ public final class VoKhien {
   /// Gỡ khiên + lịch, xoá trạng thái theo lần ghép; `token.ghi(nil)` (app: KhoBiMat) xoá luôn bí mật mã offline và hàng chờ có PIN.
   /// `roiGiaDinh` (datMay(null)) ⇒ quên cả máy chủ và app Ba Mẹ đã chọn; ghép token mới (cùng gia đình ghép lại sau 401…) thì giữ.
   func quenLanGhep(roiGiaDinh: Bool) {
-    khien.goHet()
-    lich.dungHet()
+    // Xoá kế hoạch TRƯỚC, gỡ khiên SAU CÙNG: dừng lịch có thể làm extension Monitor (tiến trình khác) chạy ngay; nó còn đọc được kế hoạch cũ thì
+    // áp lại khiên sau khi đã gỡ ⇒ máy khoá mà không còn token / mã nào mở (ApLai.lucNay kiểm lại kế hoạch sau khi áp — vế còn lại của luật này).
     for k in Self.khoaTheoGhep { kho.ghi(nil, k) }
     if roiGiaDinh { for k in Self.khoaGiaDinh { kho.ghi(nil, k) } }
+    lich.dungHet()
+    khien.goHet()
     khoCho?.ghi(nil, Khoa.viecChoMang)
     token.ghi(nil)
+  }
+
+  /// App vừa lên tiền cảnh (máy đã mở khoá màn hình ⇒ Keychain đọc được): không còn token mà còn dấu vết khiên / kế hoạch ⇒ gỡ. → đã gỡ.
+  /// Máy Ba Mẹ (chưa từng áp khiên) không có dấu vết ⇒ không đụng gì.
+  @discardableResult
+  public func donKhienSot() -> Bool {
+    guard (token.doc() ?? "").isEmpty else { return false }
+    guard [Khoa.keHoach, Khoa.khienDangAp, Khoa.lichDangKy].contains(where: { kho.data($0) != nil }) else { return false }
+    quenLanGhep(roiGiaDinh: false)
+    return true
+  }
+
+  /// Có token mà quá 10 phút chưa đồng bộ được ⇒ hỏi lại máy chủ ngay lúc mở app, ở BẤT KỲ màn nào. JS chỉ giữ nhịp trong /tre và chỉ khi còn
+  /// token JS: 401 làm JS quên token, lượt gỡ native ngay sau đó mà mất mạng thì không còn ai gọi nữa.
+  public func canHoiLai(now: Date = Date()) -> Bool {
+    guard let tk = token.doc(), !tk.isEmpty else { return false }
+    return kho.doc(Date.self, Khoa.lanDongBo).map { abs(now.timeIntervalSince($0)) > 600 } ?? true
   }
 
   func dongBoCua(_ tk: String) -> DongBo {
@@ -118,8 +137,8 @@ public final class VoKhien {
     return db
   }
 
-  /// JS `dongBo(nguon)` — một lượt DongBo.chay. Chưa có token ⇒ không gọi mạng, `chuaGhep`. Máy chủ trả 401 (máy bị gỡ) ⇒ quên token
-  /// như agent-ios (giữ kế hoạch: khiên vẫn theo luật cũ tới khi ghép lại). Mất mạng / lỗi khác ⇒ áp khiên theo kế hoạch đã nhớ.
+  /// JS `dongBo(nguon)` — một lượt DongBo.chay. Chưa có token ⇒ không gọi mạng, `chuaGhep`. Máy chủ trả 401 (máy bị gỡ khỏi
+  /// gia đình) ⇒ gỡ khiên + lịch, quên lần ghép (giữ app Ba Mẹ đã chọn để ghép lại): bí mật mã offline mất theo token nên không còn ai mở được. Mất mạng / lỗi khác ⇒ áp khiên theo kế hoạch đã nhớ.
   public func dongBo(nguon: String, now: Date = Date()) async -> KetQuaVo {
     guard let tk = token.doc(), !tk.isEmpty else { return KetQuaVo(ok: false, chuaGhep: true) }
     let db = dongBoCua(tk)
@@ -137,10 +156,10 @@ public final class VoKhien {
       }
     } catch let e as LoiApi where e.chuaGhep {
       guard token.doc() == tk else { return KetQuaVo(ok: false, loi: "da_doi_may") }   // 401 cho token cũ: giữ token mới
-      token.ghi(nil)
-      for k in [Khoa.suKienCho, Khoa.moTamOffline, Khoa.phienMay, Khoa.hoSoMay, Khoa.viecChoMang, Khoa.xinChoMang] { kho.ghi(nil, k) }
+      quenLanGhep(roiGiaDinh: false)
       return KetQuaVo(ok: false, loi: "chua_ghep", chuaGhep: true)
     } catch {
+      lich.doiLaiDoPhut()                // bé khác vừa vào / Ba Mẹ vừa trả máy lúc mất mạng ⇒ đếm phút lại cho đúng người
       let k = db.apLucNay(now: now)
       let loi: String
       switch error as? LoiApi {

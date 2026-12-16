@@ -18,7 +18,7 @@ export const nhipKhien = taoNhipKhien({
   layToken: () => may.lay(),
   coPhienCon: () => kid.co(),
   // máy bị gỡ ⇒ quên cả phiên bé (ghép lại phải chọn tên + PIN) rồi về màn ghép
-  // daGo (Ba Mẹ gỡ máy) ⇒ datMay(null) gỡ khiên; 401 ⇒ chỉ xoá token JS (native giữ kế hoạch + app đã chọn tới khi ghép lại)
+  // daGo (Ba Mẹ gỡ máy) ⇒ datMay(null) gỡ khiên; 401 ⇒ chỉ xoá token JS (native tự gỡ khiên, giữ app đã chọn tới khi ghép lại)
   veGhep: (daGo) => { void Promise.allSettled([may.dat(null, { chiMay: !daGo }), kid.dat(null)]).then(() => router.replace("/tre/ghep")); },
   // chờ màn sau đăng nhập (vao ⇒ replace /tre/nha) xong rồi mới mở màn xin, không bị thay mất
   moMan: (d) => { setTimeout(() => router.push(d as never), 800); },
@@ -28,6 +28,8 @@ export const nhipKhien = taoNhipKhien({
 
 // token máy ⇒ Keychain native (ghép, mở app có token cũ); null ⇒ gỡ khiên, dừng lịch
 if (coKhien) may.nghe((t) => { void nhipKhien.datMay(t); });
+// 401 ở lời gọi khác nhịp (bé mở màn nhiệm vụ…): token native còn đó ⇒ một lượt nhịp native tự nhận 401 và gỡ khiên; không chờ BGTask
+if (coKhien) may.ngheMat(() => { void Khien.dongBo("tay"); });
 // #1096: đăng nhập bé / khoá lại / đăng xuất đã qua máy chủ ⇒ việc phiên làm lúc mất mạng (khoa_lai…) đã cũ, không phát lại đá bé vừa vào
 const DUONG_PHIEN = new Set(["dang-nhap-be", "khoa-lai", "dang-xuat", "ba-me-mo", "ba-me-dang-xuat"]);
 if (coKhien) may.ngheXong((d) => { if (DUONG_PHIEN.has(d)) void Khien.boViecPhienCho(); });

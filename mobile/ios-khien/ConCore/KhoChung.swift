@@ -31,6 +31,8 @@ public final class KhoBoNho: KhoGiaTri {
 
 public enum Khoa {
   public static let keHoach = "keHoach"
+  /// Lịch đã đăng ký với DeviceActivityCenter: [tên lịch: LichDaDangKy] (DangKyLich.swift).
+  public static let lichDangKy = "lichDangKy"
   public static let nhatKyDung = "nhatKyDung"
   /// 16/11 (#302): mốc bắt đầu nghỉ suy ra tại máy (ghim một lần cho mỗi kế hoạch).
   public static let mocNghiTaiMay = "mocNghiTaiMay"
@@ -88,6 +90,12 @@ public extension KhoGiaTri {
     let enc = JSONEncoder(); enc.dateEncodingStrategy = .secondsSince1970
     ghi(try? enc.encode(v), khoa)
   }
+}
+
+public extension KhoGiaTri {
+  /// Kế hoạch CÓ trong kho mà không giải mã được. Khác «không có»: trước lần mở khoá đầu sau khởi động lại, app group chưa đọc được (nil) —
+  /// lúc đó extension phải giữ nguyên khiên.
+  var keHoachHong: Bool { data(Khoa.keHoach) != nil && doc(KeHoach.self, Khoa.keHoach) == nil }
 }
 
 /// Thông tin máy đã ghép (không có token).

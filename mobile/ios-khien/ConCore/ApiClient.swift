@@ -38,7 +38,8 @@ public enum LoiApi: Error, Equatable, LocalizedError {
     case .giaiMa: return "Máy chủ trả về dữ liệu lạ. Thử lại sau ít phút nhé."
     }
   }
-  public var chuaGhep: Bool { if case .mayChu(_, _, 401) = self { return true }; return false }
+  /// Máy không còn trong gia đình. Chỉ tin mã `token_sai` của máy chủ AiiGrow: 401 khác (proxy, cấu hình nginx sai…) không được gỡ khiên + quên token.
+  public var chuaGhep: Bool { if case .mayChu("token_sai", _, 401) = self { return true }; return false }
   /// Lỗi tạm (mất mạng, 5xx, dữ liệu lạ) — việc chờ nên giữ lại thử sau, không coi là máy chủ từ chối.
   public var tamThoi: Bool {
     switch self {

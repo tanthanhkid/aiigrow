@@ -19,13 +19,13 @@ final class ShieldActionExtension: ShieldActionDelegate {
     KhoUserDefaults().luu(k?.lyDo == .khong ? "cai" : k?.lyDo == .hetGio ? "vay" : nil, Khoa.xinTuManChanLoai)
     let n = UNMutableNotificationContent()
     if k?.lyDo == .chuaVao {
-      n.title = "Máy đang khoá"; n.body = "Chạm vào đây để mở AiiGrow Con, chạm tên con rồi nhập PIN."
+      n.title = "Máy đang khoá"; n.body = "Chạm vào đây để mở AiiGrow, chạm tên con rồi nhập PIN."
     } else if k?.lyDo == .khong {
       n.title = "Xin Ba Mẹ mở app"; n.body = "Chạm vào đây để gõ tên app và nhắn Ba Mẹ thêm vào danh sách."
     } else if k?.lyDo == .hetGio {
       n.title = "Xin Ba Mẹ cho vay sao"; n.body = "Chạm vào đây để chọn số sao và nhắn Ba Mẹ."
     } else {
-      n.title = "Mở AiiGrow Con"; n.body = k?.lyDo.cauChoCon ?? "Chạm vào đây để mở AiiGrow Con."
+      n.title = "Mở AiiGrow"; n.body = k?.lyDo.cauChoCon ?? "Chạm vào đây để mở AiiGrow."
     }
     n.userInfo = ["mo": "xin-them-gio"]
     UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "xin-them-gio", content: n, trigger: nil)) { _ in xong(.close) }

@@ -44,16 +44,18 @@ test("con/:id/khoa + may/:id/khoa: máy mất mạng ⇒ choMang có tên máy; 
   assert.ok(lap.token);
 });
 
-test("mayChoMang theo mốc giờ truyền vào: 9 phút chưa tính, 11 phút tính; máy chưa liên lạc / iPad không tính", async () => {
+test("mayChoMang theo mốc giờ truyền vào: 9 phút chưa tính, 11 phút tính; iPad quá 4 phút là chưa nhận (#1071); máy chưa liên lạc không tính", async () => {
   const { fam } = await taoNha("Ba Nam");
   const con = await g.taoCon(fam, { ten: "Su" });
   await g.ghepMay(await g.taoMaGhep(fam, con, "windows"), "windows", "PC của Su");
   await g.ghepMay(await g.taoMaGhep(fam, con, "ios"), "ios", "iPad của Su");
   const now = new Date("2026-12-04T10:00:00Z");
   await q(`update devices set last_seen = $2 where family_id = $1`, [fam, new Date("2026-12-04T09:51:00Z")]);
-  assert.deepEqual(await mayChoMang(fam, { con }, now), []);
+  assert.deepEqual(await mayChoMang(fam, { con }, now), ["iPad của Su"], "app trên iPad không mở ⇒ lệnh khoá chưa tới, không báo «Đã khoá»");
+  await q(`update devices set last_seen = $2 where family_id = $1`, [fam, new Date("2026-12-04T09:57:00Z")]);
+  assert.deepEqual(await mayChoMang(fam, { con }, now), [], "iPad đang mở app: nhịp 3 phút");
   await q(`update devices set last_seen = $2 where family_id = $1`, [fam, new Date("2026-12-04T09:49:00Z")]);
-  assert.deepEqual(await mayChoMang(fam, { con }, now), ["PC của Su"], "iPad im lặng không có nghĩa là mất mạng");
+  assert.deepEqual(await mayChoMang(fam, { con }, now), ["PC của Su", "iPad của Su"]);
   await q(`update devices set last_seen = null where family_id = $1`, [fam]);
   assert.deepEqual(await mayChoMang(fam, { con }, now), []);
 });

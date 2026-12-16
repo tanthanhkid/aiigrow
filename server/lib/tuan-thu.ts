@@ -159,7 +159,9 @@ export async function nhanNhip(may: May, b: NhipVao, now = new Date()): Promise<
   const f = (await one<{ tz: string }>(`select tz from families where id = $1`, [may.family_id]))!;
   const cu = await donHetHan(await dongTT(may.id), may, now);
   const truoc = trangThaiMay(may, cu, ts, now);
-  const vanDe = danhGiaNhip(b, { now, lechGioPhut: ts.lech_gio_phut, matKetNoiToiDaPhut: ts.ngung_chay_phut, adminTinCay: cu?.admin_tin_cay ?? [] });
+  // iPhone/iPad: `matKetNoiPhut` = phút từ lần đồng bộ trước, mà iOS chỉ cho app chạy khi đang mở ⇒ đóng app vài phút không phải bị chặn mạng.
+  // Máy im thật sự thì «ngoài vòng» (mat_nhip_di_dong_phut) lo.
+  const vanDe = danhGiaNhip(b, { now, lechGioPhut: ts.lech_gio_phut, matKetNoiToiDaPhut: may.platform === "ios" ? Infinity : ts.ngung_chay_phut, adminTinCay: cu?.admin_tin_cay ?? [] });
   const tt = tongHop(vanDe, ts.tuan_thu_nguong, cu?.mo_khan_cap_den ? new Date(cu.mo_khan_cap_den) : null, now);
   const nguon = String(b.nguon ?? "bat");
   const sach = {

@@ -71,7 +71,7 @@ final class VoKhienTests: XCTestCase {
     kho.luu(vn(26, 9), Khoa.xinTuManChan)
     vc.tra["POST /api/device/nhip"] = (#"{"error":"token_sai","message":"x"}"#.data(using: .utf8)!, 401)
     _ = await vo().dongBo(nguon: "nen", now: vn(26, 11))
-    XCTAssertNil(token.t); XCTAssertNotNil(kho.data(Khoa.keHoach))   // 401: giữ kế hoạch (khiên theo luật cũ)
+    XCTAssertNil(token.t); XCTAssertNil(kho.data(Khoa.keHoach))      // 401: máy đã rời gia đình ⇒ không còn luật nào áp
     vo().datMay(token: "b", mayChu: "")
     XCTAssertEqual(token.t, "b")
     XCTAssertNil(kho.data(Khoa.keHoach)); XCTAssertNil(kho.data(Khoa.xinTuManChan))
@@ -131,6 +131,27 @@ final class VoKhienTests: XCTestCase {
     let kq = await vo().dongBo(nguon: "nen", now: vn(26, 10))
     XCTAssertEqual(kq, KetQuaVo(ok: false, loi: "chua_ghep", chuaGhep: true))
     XCTAssertNil(token.t)
+    XCTAssertEqual(khien.go, 1, "không để máy khoá khi không còn ai mở được")
+    XCTAssertEqual(lich.dung, 1)
+  }
+
+  func testMayBiGoTrongLucDangKhoaThiMoVaGiuAppDaChon() async {
+    vo().datMay(token: "tk", mayChu: "")
+    kho.ghi(Data("x".utf8), Khoa.chonGiaiTri)
+    vc.tra["POST /api/device/nhip"] = (nhipMau(khoaNgay: true, giaiTriDuocMo: false), 200)
+    _ = await vo().dongBo(nguon: "bat", now: vn(26, 10))
+    XCTAssertEqual(khien.lan.last?.muc, .moiApp)
+    let truoc = khien.go
+    vc.tra["POST /api/device/nhip"] = (#"{"error":"token_sai","message":"x"}"#.data(using: .utf8)!, 401)
+    _ = await vo().dongBo(nguon: "nen", now: vn(26, 11))
+    XCTAssertEqual(khien.go, truoc + 1)
+    XCTAssertNil(kho.data(Khoa.keHoach)); XCTAssertNotNil(kho.data(Khoa.chonGiaiTri))
+  }
+
+  func testMatMangDangKyLaiDoPhutChoNguoiMoi() async {
+    vo().datMay(token: "tk", mayChu: "")
+    _ = await vo().dongBo(nguon: "tay", now: vn(26, 10))      // không có phản hồi ⇒ mất mạng
+    XCTAssertEqual(lich.doiLai, 1)
   }
 
 

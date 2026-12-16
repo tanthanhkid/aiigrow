@@ -182,3 +182,22 @@ test("xin thêm giờ (máy cũ) = xin vay 10/20/30/60/120 sao đều hợp lệ
   await assert.rejects(yc.guiYeuCau(con, null, { loai: "them_gio", phut: 1001, lyDo: "x" }, T), (e: { ma?: string; message?: string }) => e.ma === "so_sao_sai" && /1 đến 1000.*10, 15, 30/.test(String(e.message)));
   await assert.rejects(yc.guiYeuCau(con, null, { loai: "vay_sao", soSao: 0 }, T), (e: { ma?: string }) => e.ma === "so_sao_sai");
 });
+
+test("#1071 iPhone đóng app lâu rồi mở lại: không báo «không tới được máy chủ», không khoá giải trí", async () => {
+  const { fam } = await taoNha();
+  const con = await g.taoCon(fam, { ten: "Su" });
+  const r = await g.ghepMay(await g.taoMaGhep(fam, con, "ios"), "ios", "iPhone của Su");
+  const gui = async (o: Record<string, unknown>) => {
+    const x = await xuLyMay(new Request("http://x/api/device/nhip", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${r.token}` },
+      body: JSON.stringify({ clientTime: new Date().toISOString(), phienBan: "app-ios-0.1.0", appQuanLyBat: true, thanhPhan: { quyenQuanLy: true, monitor: true }, ios: ios({ uyQuyen: "approved" }), ...o }) }), ["nhip"]);
+    return await x.json() as any;
+  };
+  const b = await gui({ matKetNoiPhut: 600 });
+  assert.deepEqual(b.tuanThu.vanDe, []);
+  assert.equal(b.tuanThu.khoaGiaiTri, false);
+  assert.ok(!b.chinhSach.hieuLuc.lyDo.includes("khong_tuan_thu"));
+  // máy tính: vẫn là dấu hiệu bị chặn mạng
+  const w = await g.ghepMay(await g.taoMaGhep(fam, con, "windows"), "windows", "Laptop");
+  const kq = await tt.nhanNhip((await g.mayTuToken(w.token))!, { clientTime: new Date().toISOString(), matKetNoiPhut: 600 });
+  assert.deepEqual(kq.tuanThu.vanDe.map((x) => x.loai), ["khong_toi_may_chu"]);
+});

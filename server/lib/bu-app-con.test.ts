@@ -170,6 +170,7 @@ test("iOS review: agent cũ / không bé / Ba Mẹ đang dùng máy ⇒ chỉ l�
   assert.equal(im.laIosMoi({ phutBoiMa: 3, phienBan: "ios-0.1.0" }), true);
   assert.equal(im.laIosMoi({ phienBan: "ios-0.10.1" }), true);
   assert.equal(im.laIosMoi({ phienBan: "ios-0.1.9" }), false);
+  assert.equal(im.laIosMoi({ phienBan: "app-ios-0.1.0" }), true, "#1071: app AiiGrow chế độ máy Con cũng trừ sao");
   await nhip(20, new Date(T.getTime() + phut(20)), { con: null });
   assert.equal(await v.soDu(con), 100, "không có bé đang dùng ⇒ không trừ");
   await q(`update devices set ba_me_den = $2 where id = $1`, [r.deviceId, new Date(T.getTime() + phut(60))]);

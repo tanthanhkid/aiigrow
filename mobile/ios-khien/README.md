@@ -26,7 +26,7 @@ Pod biên dịch `ConCore/` + `HeThong/` + `ExpoModule/` thẳng từ thư mục
 
 ## Build
 Config plugin `mobile/plugins/with-aiigrow-khien.js` thêm 3 target vào dự án Xcode lúc prebuild (tham chiếu thẳng `../ios-khien`, không chép).
-**Mặc định tắt** — bản TestFlight chưa có entitlement Family Controls (Distribution) Apple duyệt. Build Development:
+`scripts/testflight.sh` bật sẵn và ký app + 3 extension bằng 4 profile «<bundle id> AppStore»; prebuild tay thì phải đặt biến. Build Development:
 
 ```bash
 cd mobile
@@ -39,7 +39,18 @@ xcodebuild -workspace ios/AiiGrow.xcworkspace -scheme AiiGrow -destination 'gene
 Test ConCore: `xcodegen generate && xcodebuild test -project KhienTest.xcodeproj -scheme ConCoreTests -destination 'platform=iOS Simulator,name=<máy>'`
 (CI: workflow `agent-ios`, job `test`).
 
-## Cần xin Apple trước khi phát TestFlight
-Family Controls (Distribution) cho 4 bundle id: `vn.aiilab.aiigrow`, `vn.aiilab.aiigrow.monitor`, `vn.aiilab.aiigrow.shieldconfig`,
-`vn.aiilab.aiigrow.shieldaction` (+ App Groups `group.vn.aiilab.aiigrow`). Khi có: bật mặc định plugin và thêm profile AppStore cho
-3 extension vào `scripts/testflight.sh`.
+## Ký bản TestFlight
+Apple đã cấp Family Controls (Distribution) cho team `ADUL7HT969` (16/12/2026). Bốn App ID `vn.aiilab.aiigrow`, `.monitor`, `.shieldconfig`,
+`.shieldaction` đều bật App Groups (`group.vn.aiilab.aiigrow`) + Family Controls (Distribution). Đổi capability của App ID làm profile hết hiệu
+lực ⇒ tạo lại profile cùng tên. `scripts/kiem-khien.sh --ipa <tệp>` kiểm chữ ký và entitlement của gói.
+
+## Đường gỡ khiên (không khoá chết điện thoại của bé)
+| Tình huống | Điều xảy ra |
+|---|---|
+| Ba Mẹ mở khoá / hết giờ khoá | lượt đồng bộ kế; «Khoá tới HH:MM» thì máy tự mở đúng hạn, kể cả mất mạng (lịch `khoahet`) |
+| Ba Mẹ gỡ máy, hoặc máy chủ trả 401 `token_sai` | xoá kế hoạch, dừng lịch rồi gỡ khiên (`VoKhien.quenLanGhep`); 401 khác giữ khiên |
+| Lượt gỡ trước dở dang (không còn token mà còn khiên) | mở AiiGrow ở bất kỳ màn nào là gỡ (`VoKhien.donKhienSot`) |
+| Kế hoạch lưu trong máy hỏng, không đọc được | gỡ khiên, lượt đồng bộ kế áp lại |
+| Mất mạng | mã Ba Mẹ kiểm tại máy: «Mở máy cho Ba Mẹ» / «Gỡ máy này» (#1096) |
+| Không liên lạc được máy chủ 24 giờ (`LapKeHoach.imLangToiDa`) | thôi khoá cả máy; app «Tính phút» vẫn đóng, giờ ngủ vẫn áp (lịch `imlang`) |
+| App không mở được | Cài đặt › Thời gian sử dụng › tắt quyền của AiiGrow, hoặc xoá app |
