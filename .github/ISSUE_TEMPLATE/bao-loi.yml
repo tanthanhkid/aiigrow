@@ -7,6 +7,7 @@ body:
     attributes:
       value: |
         Điền càng đủ càng sửa nhanh. Một lỗi một issue. Ảnh/video kéo thả thẳng vào ô bên dưới.
+        Lỗi trên máy thật chỉ đóng sau khi người báo thử lại trên máy đó và xác nhận đã hết.
   - type: dropdown
     id: nen-tang
     attributes:
@@ -72,6 +73,7 @@ body:
     attributes:
       label: Mức độ
       options:
+        - P0 — máy con mất khỏi danh sách hoặc Ba Mẹ không còn quản lý được máy
         - Chặn — không dùng được, mất dữ liệu, con thoát được kiểm soát
         - Nặng — tính năng chính sai, có cách né
         - Vừa — sai nhưng ít gặp hoặc dễ né

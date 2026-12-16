@@ -1,11 +1,12 @@
 # Tính năng GitHub chống lỗi (bật 19/11/2026)
 
-Luật giữ nguyên: PR merge + deploy ngay, **không** chờ CI — không required status checks, không merge queue, không branch protection chặn merge.
-Quy trình 10/12: Mac **không chạy nặng** (không pha đủ, không build/test lớn; `cong-pr.sh` không còn bắt buộc, chỉ chạy khi cần kiểm nhẹ). PR → trưởng review Opus lên plan → Opus review song song (có lỗi ⇒ sửa ⇒ review lại, ≤3 lượt) → merge squash tuần tự, **không chờ CI**. CI trên main đỏ ⇒ workflow `ci-do-tao-issue` tự tạo issue nhãn `ci-do` (mỗi workflow/job một issue, tự đóng khi xanh lại) — sửa sau bằng PR mới, **không revert**.
-Mọi thứ dưới đây chỉ **báo** hoặc **chặn phát bản cài**, không chặn merge.
+**Từ 16/12/2026: `main` khoá.** Mọi thay đổi vào main qua PR và check `cong` phải xanh; cấm force-push và xoá nhánh; không bắt buộc người duyệt.
+Cách vượt khi khẩn: `CLAUDE.md` › «Nhánh main». PR vẫn rà trước khi gộp (≤3 lượt), gộp squash. Các mục còn lại dưới đây chỉ **báo** hoặc **chặn phát bản cài**.
+CI trên main đỏ ⇒ `ci-do-tao-issue` tự tạo issue nhãn `ci-do`, sửa bằng PR mới, **không revert**. Mac không chạy nặng: CI lo phần đó.
 
 | Thứ | Ở đâu | Làm gì |
 |---|---|---|
+| Khoá main | ruleset `khoa-main` (Settings › Rules) + `.github/workflows/cong.yml` + `scripts/ci/cong.mjs` | Check bắt buộc duy nhất là `cong`: luôn chạy trên mọi PR, đọc kết quả các workflow khác ở đúng commit. Không đụng `paths` ⇒ không tính; đang chạy ⇒ chờ; đỏ ⇒ đỏ; phải chạy mà 6 phút không có run ⇒ đỏ. Job runner macOS **không** tính (xếp hàng cả tiếng) — đỏ trên main thì có issue `ci-do`. CodeQL không tính (xem tab Security). Workflow đỏ chạy lại xanh ⇒ `gh run rerun <id run cong>`. |
 | Chạy đêm | `.github/workflows/dem.yml` (19:15 UTC = 02:15 VN, + chạy tay `gh workflow run dem --ref main`) | Gọi lại đủ agent-win (gồm chụp màn Win), agent-mac, agent-ios, agent-android, mobile, server trên main (chup-man-win.yml không gọi: trùng artifact `man-win`). Đỏ ⇒ issue «CI đêm trên main đỏ» nhãn `loi` + `ci-dem` (đã mở thì comment), kèm link run + artifact ảnh `man-*`. Xanh ⇒ comment + đóng issue `ci-dem`. |
 | Issue CI đỏ | `.github/workflows/ci-do-tao-issue.yml` (`workflow_run` main + cron 6 giờ quét bù) | Mỗi workflow/job đỏ một issue `bug` + `ci-do` (đã mở thì comment), tự đóng khi job xanh lại. Sửa sau, không revert. Thử: `gh workflow run ci-do-tao-issue -f run_id=<id>`. |
 | Báo đỏ sau merge | `.github/workflows/bao-do.yml` (`workflow_run`, main, push, failure) | Comment vào PR ra commit đỏ: workflow, job đỏ, link, trỏ sang issue `ci-do`. Không revert. Thử: `gh workflow run bao-do -f run_id=<id>`. |
@@ -13,7 +14,7 @@ Mọi thứ dưới đây chỉ **báo** hoặc **chặn phát bản cài**, kh�
 | CodeQL | Settings › Code security, *default setup* | Quét mã mỗi push/PR + hằng tuần. Cảnh báo ở tab Security › Code scanning. |
 | Secret scanning + push protection | Settings › Code security | Đẩy commit chứa khoá lộ bị GitHub chặn ngay lúc push. |
 | Dependabot | Settings › Code security + `.github/dependabot.yml` | Cảnh báo lỗ hổng + tự mở PR vá bảo mật. PR nâng bản thường tắt (`open-pull-requests-limit: 0`), riêng github-actions gom một PR mỗi tháng. |
-| Cổng quét | `.github/workflows/quet.yml` (PR + push main) | **gitleaks** (`.gitleaks.toml`, allowlist báo giả `bm2-trang-chu`), **osv-scanner** (`osv-scanner.toml`: gói chỉ build/tools đã rà, có lý do từng mục; lỗ hổng mới ⇒ đỏ), **knip** server + mobile (`knip.json` mỗi thư mục: file thừa, dependency thừa/thiếu ⇒ đỏ; export thừa chỉ cảnh báo, gác ở #567 #570). Action ghim SHA (#554), quyền `contents: read`. Chạy cục bộ: `gitleaks detect --config .gitleaks.toml`, `osv-scanner scan --config osv-scanner.toml -r .`, `npx knip@5.88.1` trong `server/` hoặc `mobile/`. Như mọi thứ ở đây: không chặn merge. |
+| Cổng quét | `.github/workflows/quet.yml` (PR + push main) | **gitleaks** (`.gitleaks.toml`, allowlist báo giả `bm2-trang-chu`), **osv-scanner** (`osv-scanner.toml`: gói chỉ build/tools đã rà, có lý do từng mục; lỗ hổng mới ⇒ đỏ), **knip** server + mobile (`knip.json` mỗi thư mục: file thừa, dependency thừa/thiếu ⇒ đỏ; export thừa chỉ cảnh báo, gác ở #567 #570). Action ghim SHA (#554), quyền `contents: read`. Chạy cục bộ: `gitleaks detect --config .gitleaks.toml`, `osv-scanner scan --config osv-scanner.toml -r .`, `npx knip@5.88.1` trong `server/` hoặc `mobile/`. Chặn gộp qua check `cong`. |
 | Mẫu issue | `.github/ISSUE_TEMPLATE/` | «Báo lỗi» (tự gắn `loi`), «Đề xuất thay đổi thiết kế» (`de-xuat`); vẫn viết issue trống được. |
 
 Thêm workflow CI mới cần chạy đêm + báo đỏ: thêm `workflow_call:` vào `on:` của nó, một job `uses:` trong `dem.yml` (tên job = tên workflow,
