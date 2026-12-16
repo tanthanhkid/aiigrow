@@ -26,8 +26,9 @@ cat > "$T/bin/gh" <<'X'
 #!/usr/bin/env node
 const fs = require("fs"), F = process.env.T + "/issues.json", a = process.argv.slice(2), ds = JSON.parse(fs.readFileSync(F)), co = (k) => a[a.indexOf(k) + 1];
 const than = () => fs.readFileSync(0, "utf8"), luu = () => fs.writeFileSync(F, JSON.stringify(ds, null, 1)), i = ds.find((x) => String(x.number) === a[2]);
-if (a[0] === "issue" && a[1] === "list") console.log(JSON.stringify(ds.filter((x) => x.nhan.includes(co("--label")) && (co("--state") === "all" || x.state === "OPEN"))));
-else if (a[1] === "create" && a[0] === "issue") { ds.push({ number: ds.length + 1, state: "OPEN", title: co("--title"), body: than(), comments: [], closedAt: null, nhan: a.filter((_, k) => a[k - 1] === "--label") }); luu(); console.log("https://thu/" + ds.length); }
+if (a[0] === "issue" && a[1] === "list") console.log(JSON.stringify(ds.filter((x) => x.nhan.includes(co("--label")) && (co("--state") === "all" || x.state === "OPEN") && !x.moi)));   // như GitHub thật: danh sách không thấy issue vừa mở
+else if (a[1] === "view") console.log(JSON.stringify(i));
+else if (a[1] === "create" && a[0] === "issue") { ds.push({ moi: true, number: ds.length + 1, state: "OPEN", title: co("--title"), body: than(), comments: [], closedAt: null, nhan: a.filter((_, k) => a[k - 1] === "--label") }); luu(); console.log("https://thu/" + ds.length); }
 else if (a[1] === "comment") { i.comments.push({ body: a.includes("--body") ? co("--body") : than() }); luu(); }
 else if (a[1] === "close") { i.state = "CLOSED"; i.closedAt = new Date().toISOString(); i.comments.push({ body: co("--comment") }); luu(); }
 else if (a[1] === "edit") { i.body = than(); luu(); }
