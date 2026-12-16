@@ -33,9 +33,11 @@ không nằm trong git); cron dọn kiểm toán ở `/etc/cron.d/aiigrow`. **CS
 từ 06/11 — Neon (us-east-1) cách VN ~250 ms mỗi câu SQL làm API chậm 5–12 s; Neon giữ nguyên dữ liệu tới 06/11 08:39 làm bản quay lui
 (`NEON_DATABASE_URL_CU` trong env). Sao lưu 02:30 hằng ngày ở `/var/backups/aiigrow` (14 bản); nginx đọc thẳng tệp tĩnh có hash. Tệp cấu hình mẫu: `scripts/vps/`.
 
-Merge vào `main` **không** tự deploy. Làm xong một lô tính năng thì chạy `scripts/deploy-prod.sh --chi-kiem` trên bản sạch của `origin/main`
-(test máy chủ + tsc + bản web chạy trên localhost: `pha.mjs` luồng + cổng giao diện), đạt rồi `scripts/deploy-vps.sh` (đòi workflow `nghiem-thu` xanh ở đúng commit; sửa gấp: `--bo-nghiem-thu`): dựng trên Mac
-(`AIIGROW_STANDALONE=1` ⇒ `output: "standalone"`), đẩy bằng tar qua ssh, pm2 chạy lại, tự kiểm `/api/m/cau-hinh-dang-nhap`.
+**Gộp vào `main` là máy chủ tự deploy** (launchd `vn.aiigrow.tu-deploy` trên Mac giữ khoá SSH, 10 phút một lượt): commit mới nhất đạt mọi cổng (CI trừ job macOS
++ workflow `nghiem-thu` đúng commit), chỉ khi `server/` hoặc `mobile/` đổi; hỏng thì tự về bản cũ và mở issue P0 nhãn `tu-deploy`. Thay đổi lược đồ có thể làm mất dữ liệu
+thì dừng, chờ người. Tạm dừng: `touch ~/.aiigrow-tu-deploy/TAM-DUNG`; chi tiết + cài: đầu `scripts/tu-deploy/tu-deploy.sh`, `cai.sh`. TestFlight, APK, bản Windows vẫn do người phát.
+Deploy tay khi cần ngay: `scripts/deploy-vps.sh` trên bản sạch của `origin/main` (đòi nghiệm thu xanh ở đúng commit; sửa gấp: `--bo-nghiem-thu`) — dựng trên Mac
+(`AIIGROW_STANDALONE=1` ⇒ `output: "standalone"`), đẩy bằng tar qua ssh, pm2 chạy lại, tự kiểm sức khoẻ.
 **Không `next build` trên VPS** (máy nhỏ, từng OOM). Quay lui: trên VPS `pm2 delete aiigrow` rồi start lại `releases/<sha cũ>/server.js`
 (lệnh đầy đủ trong script). `scripts/deploy-prod.sh` chỉ chạy cổng kiểm localhost, không deploy.
 Bản phát hành agent (manifest `server/lib/ban-agent.ts`) chỉ tới máy Con sau lần deploy này.

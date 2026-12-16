@@ -11,6 +11,13 @@ Repo **public**: không đưa tên trẻ, SĐT, email, token, log thô của má
 - **Khẩn cấp** (sản phẩm đang hỏng, không chờ CI được) — chỉ admin, chỉ qua PR: `gh pr merge <số> --squash --admin`, ghi lý do vào PR, theo dõi CI của commit đó trên main.
   Chính cổng hỏng: `gh api -X PUT repos/tanthanhkid/aiigrow/rulesets/<id> -f enforcement=disabled`, xong việc đặt lại `active` (id: `gh api repos/tanthanhkid/aiigrow/rulesets`).
 
+## Deploy máy chủ
+
+- Gộp vào main là Mac tự deploy (≤10 phút sau khi CI + nghiệm thu của commit đó xanh). Không chạy `deploy-vps.sh` tay trừ khi cần ngay. Đừng gộp thứ chưa muốn lên máy chủ thật.
+- Tạm dừng: `touch ~/.aiigrow-tu-deploy/TAM-DUNG` (xoá tệp là chạy lại). Nhật ký: `~/Library/Logs/aiigrow-tu-deploy.log`. Chi tiết: đầu `scripts/tu-deploy/tu-deploy.sh`.
+- Cổng nghiệm thu đỏ / chưa chạy ⇒ `deploy-vps.sh` từ chối; sửa gấp: `--bo-nghiem-thu`, ghi lý do vào PR. Kịch bản đỏ thì sửa sản phẩm, không xoá hay nới kịch bản.
+- Lược đồ chỉ thêm bảng / cột. Xoá, đổi kiểu, đổi tên cột ⇒ tự deploy dừng: tách PR riêng, sao lưu rồi deploy tay.
+
 ## Máy Con không được mất quyền quản lý
 
 - Máy còn chạy mà rời danh sách của Ba Mẹ là **P0**: dừng việc khác, sửa trước.

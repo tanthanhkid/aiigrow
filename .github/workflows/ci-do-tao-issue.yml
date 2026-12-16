@@ -10,7 +10,7 @@ name: ci-do-tao-issue
 # Chỉ dùng GITHUB_TOKEN. Chạy tay: gh workflow run ci-do-tao-issue -f run_id=<id run>   (bỏ run_id = quét 24 giờ)
 on:
   workflow_run:
-    workflows: [mobile, agent-win, agent-mac, agent-android, agent-ios, quet, quyen-apple]
+    workflows: [mobile, agent-win, agent-mac, agent-android, agent-ios, quet, quyen-apple, nghiem-thu]
     types: [completed]
     branches: [main]
   schedule:
@@ -46,7 +46,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}
-      WORKFLOWS: 'mobile agent-win agent-mac agent-android agent-ios quet quyen-apple'
+      WORKFLOWS: 'mobile agent-win agent-mac agent-android agent-ios quet quyen-apple nghiem-thu'
     steps:
       - name: Tạo nhãn ci-do (nếu chưa có)
         run: |
