@@ -7,6 +7,8 @@ import { sqlMayCoBe } from "./hien-thi-may.ts";
 const MAT_MANG_PHUT = 10;
 /** Nền có nhịp nền đều đặn (iPhone/iPad không chạy nền liên tục ⇒ im lặng không có nghĩa là mất mạng). */
 const NEN_NHIP_DEU = ["windows", "mac", "android"];
+/** iPhone / iPad: nhịp 3 phút khi app đang mở + 1 phút dư. */
+const IOS_CHO_PHUT = 4;
 
 /** `coBe`: máy còn ít nhất một bé được dùng (#1282) — false ⇒ không phải thông báo (canDeY bỏ, `conId` null nên Hôm nay của bé không hiện). */
 export type MayMatMang = { mayId: string; ten: string; nen: string; conId: string | null; tenCon: string | null; tu: string; phut: number; coBe: boolean };
@@ -29,11 +31,15 @@ export async function mayMatMang(fam: string, now = new Date()): Promise<MayMatM
 
 
 /** #967: máy (của một Con, hoặc đúng một máy) đang im lặng quá MAT_MANG_PHUT ⇒ lệnh khoá / mở vừa gửi chưa tới — app báo «Đã gửi — <máy> sẽ nhận khi có mạng»
- *  thay vì «Đã mở lại máy». Không giới hạn trong hôm nay (máy im từ hôm qua cũng chưa nhận). Máy chưa liên lạc lần nào / iPhone / iPad không tính. → tên máy. */
+ *  thay vì «Đã mở lại máy». Không giới hạn trong hôm nay (máy im từ hôm qua cũng chưa nhận). Máy chưa liên lạc lần nào không tính.
+ *  #1071 iPhone / iPad chỉ nhận lệnh khi AiiGrow trên máy đó đang mở (nhịp 3 phút) hoặc iOS cho chạy nền ⇒ quá IOS_CHO_PHUT không thấy nhịp = chưa nhận,
+ *  không báo «Đã khoá». → tên máy. */
 export async function mayChoMang(fam: string, o: { con?: string; may?: string }, now = new Date()): Promise<string[]> {
   const ds = await q<{ name: string }>(
-    `select d.name from devices d where d.family_id = $1 and d.last_seen is not null and d.last_seen < $2 and d.platform = any($3::text[])
+    `select d.name from devices d where d.family_id = $1 and d.last_seen is not null
+        and ((d.last_seen < $2 and d.platform = any($3::text[])) or (d.last_seen < $5 and d.platform = 'ios'))
         and ${o.may ? "d.id = $4" : "(d.child_id = $4 or exists (select 1 from device_children x where x.device_id = d.id and x.child_id = $4))"}
-      order by d.created_at`, [fam, new Date(now.getTime() - MAT_MANG_PHUT * 60_000), NEN_NHIP_DEU, o.may ?? o.con ?? ""]);
+      order by d.created_at`, [fam, new Date(now.getTime() - MAT_MANG_PHUT * 60_000), NEN_NHIP_DEU, o.may ?? o.con ?? "",
+      new Date(now.getTime() - IOS_CHO_PHUT * 60_000)]);
   return ds.map((d) => d.name);
 }
