@@ -27,7 +27,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: nghiem-thu-${{ github.ref }}
+  # lượt chọn riêng vài kịch bản có nhóm riêng: cùng nhóm thì nó đẩy mất lượt bắt buộc đang xếp hàng của commit
+  group: nghiem-thu-${{ github.ref }}${{ inputs.kich_ban && github.run_id || '' }}
   # main: để lượt đang chạy xong (commit mới hơn xếp hàng) — gộp dồn dập cũng luôn có commit đủ điều kiện deploy
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 

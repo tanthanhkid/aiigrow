@@ -20,7 +20,7 @@ Chờ rồi gộp: `gh pr checks <số> --required --watch --fail-fast && gh pr 
 
 Muốn xem lỗi một lượt: `gh run download <id> -n giao-dien-<i>` đọc `pha-*.txt`. Watchdog `PHA_HAN_GIAY` (90 s) bắt màn treo: `TREO <tên>`, mã thoát 3.
 
-Issue `ci-do` (`.github/workflows/ci-do-tao-issue.yml`): nghe `workflow_run` của `mobile`, `agent-win`, `agent-mac`, `agent-android`, `agent-ios`, `quet`, `quyen-apple` trên `main`.
+Issue `ci-do` (`.github/workflows/ci-do-tao-issue.yml`): nghe `workflow_run` của `mobile`, `agent-win`, `agent-mac`, `agent-android`, `agent-ios`, `quet`, `quyen-apple`, `nghiem-thu` trên `main`.
 Đỏ = failure / timed_out / startup_failure / cancelled (cancelled do có run mới hơn thì bỏ). Đã có issue mở cùng workflow+job ⇒ chỉ comment lượt mới.
 Lưới an toàn: cron 6 giờ/lần quét run main 24 giờ qua còn đỏ mà chưa ghi. Chạy tay: `gh workflow run ci-do-tao-issue -f run_id=<id>` (bỏ `run_id` = quét 24 giờ).
 

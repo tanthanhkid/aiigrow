@@ -39,6 +39,8 @@ if [ $CHI_DUNG = 0 ]; then
     echo "DỪNG — nghiệm thu chưa ĐẠT cho $SHA (xem dòng trên). Chạy: gh workflow run nghiem-thu --ref <nhánh>; sửa gấp: thêm --bo-nghiem-thu"; exit 1
   fi
 fi
+# Bản đang chạy lúc bắt đầu: dựng xong mà VPS đã đổi bản (lượt khác vừa lên) ⇒ bỏ lượt này, không đè bản cũ hơn lên bản mới
+if [ $CHI_DUNG = 0 ] && [ $EP = 0 ] && [ -z "${BAN_DANG_CHAY:-}" ]; then BAN_DANG_CHAY="$(ssh -o ControlPath=none -o ConnectTimeout=30 "$VPS" 'cat /opt/aiigrow/current/BAN' | tr -d '[:space:]' || true)"; fi
 
 echo "== Dựng $SHA"
 ( cd server
@@ -60,6 +62,7 @@ git ls-files server/public | sed "s|^server/public/||" | COPYFILE_DISABLE=1 tar 
 cp -R server/public/app "$GOI/public/app"
 # sharp (tối ưu ảnh) bị trace bản darwin — app không dùng next/image; bỏ để không mang nhị phân macOS sang Linux
 rm -rf "$GOI"/node_modules/.pnpm/@img+sharp-*darwin*
+[ "$(git rev-parse --short HEAD)" = "$SHA" ] || { echo "HEAD đã đổi trong lúc dựng — gói lẫn mã hai commit, bỏ"; exit 1; }
 echo "$SHA" > "$GOI/BAN"
 du -sh "$GOI"
 [ $CHI_DUNG = 1 ] && { echo "(chỉ dựng, không đẩy)"; exit 0; }
@@ -75,6 +78,9 @@ COPYFILE_DISABLE=1 tar czf - --no-xattrs --no-mac-metadata -C "$GOI" . | "${SSH[
 "${SSH[@]}" "test -f /opt/aiigrow/releases/$BAN/server.js" || { echo "Đẩy lỗi: thiếu server.js trên VPS"; exit 1; }
 "${SSH[@]}" bash -s "$BAN" "${BAN_DANG_CHAY:--}" <<'TREN_VPS'
 set -uo pipefail
+# Mất kết nối ssh giữa chừng vẫn phải làm cho xong (nhất là đoạn quay về bản cũ): bỏ qua SIGPIPE / SIGHUP, đọc hết kịch bản trước khi chạy
+trap '' PIPE HUP
+len_ban() {
 BAN=$1; MONG=$2; cd /opt/aiigrow
 exec 9>.khoa-deploy; flock -w 300 9 || { echo "Có lượt deploy khác đang chạy trên VPS"; rm -rf "releases/$BAN"; exit 12; }   # người bấm tay và tự deploy không giẫm nhau
 [ "$MONG" = - ] || [ "$MONG" = "$(cat current/BAN 2>/dev/null)" ] || { echo "Bản đang chạy đã đổi trong lúc dựng — bỏ lượt này"; rm -rf "releases/$BAN"; exit 13; }
@@ -98,5 +104,8 @@ pm2 save >/dev/null
 # giữ 3 bản gần nhất (đĩa VPS nhỏ); không xoá bản đang chạy
 ls -1t releases | tail -n +4 | while read -r b; do [ "/opt/aiigrow/releases/$b" = "$(readlink current)" ] || rm -rf "releases/$b"; done
 curl -fsS http://127.0.0.1:3320/api/m/cau-hinh-dang-nhap; echo; curl -fsS http://127.0.0.1:3320/api/suc-khoe; echo
+exit 0
+}
+len_ban "$@"
 TREN_VPS
 echo "== Xong: https://aiigrow.aiilab.vn ($BAN)"

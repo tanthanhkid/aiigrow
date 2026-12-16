@@ -8,8 +8,8 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
+import { gh, moiIssue, moIssue, REPO } from "./issue.mjs";
 
-const REPO = process.env.CONG_REPO || "tanthanhkid/aiigrow";
 const NHAN = "may-mo-coi", TIEU_DE = "P0: máy Con đã rời danh sách của Ba Mẹ nhưng vẫn gọi về máy chủ";
 const SQL = `set default_transaction_read_only = on;
 select coalesce(json_agg(x order by x."goiCuoi"), '[]') from (
@@ -48,21 +48,18 @@ ${ds.map(dongBang).join("\n")}
 
 Chỉ đóng khi máy đã trở lại danh sách hoặc người dùng xác nhận đã gỡ. Đóng mà máy còn gọi quá 24 giờ thì có issue mới.`;
 
-const gh = (a, vao) => execFileSync("gh", a, { encoding: "utf8", input: vao, maxBuffer: 64e6 });
 const chenDong = (than, ds) => { const l = than.split("\n"), i = l.findLastIndex((x) => x.startsWith("| `")); l.splice(i < 0 ? l.length : i + 1, 0, ...ds.map(dongBang)); return l.join("\n"); };
 
 function chinh() {
   const thu = process.argv.includes("--thu");
   const ds = JSON.parse(process.env.MMC_NGUON ? readFileSync(process.env.MMC_NGUON, "utf8")
-    : execFileSync("ssh", ["-o", "ConnectTimeout=30", "-o", "BatchMode=yes", process.env.VPS_HOST || "trinity-crm", "sudo -u postgres psql aiigrow -qAtX -v ON_ERROR_STOP=1"], { encoding: "utf8", input: SQL, cwd: "/" }).trim() || "[]");
+    : execFileSync("ssh", ["-o", "ControlPath=none", "-o", "ConnectTimeout=30", "-o", "BatchMode=yes", process.env.VPS_HOST || "trinity-crm", "sudo -u postgres psql aiigrow -qAtX -v ON_ERROR_STOP=1"], { encoding: "utf8", input: SQL, cwd: "/" }).trim() || "[]");
   if (!ds.length) { console.log("máy mồ côi: không có"); return; }
-  const issues = JSON.parse(gh(["issue", "list", "-R", REPO, "--label", NHAN, "--state", "all", "--limit", "100", "--json", "number,state,body,closedAt"]));
-  const v = tinhViec(ds, issues);
+  const v = tinhViec(ds, moiIssue(NHAN));
   if (!v) { console.log(`máy mồ côi: ${ds.length} máy, đều đã có trong issue`); return; }
   if (thu) { console.log(`(thử) ${v.loai} ${v.so ?? ""}\n${thanMoi(v.ds)}`); return; }
   if (v.loai === "tao") {
-    gh(["label", "create", NHAN, "-R", REPO, "--color", "B60205", "--description", "Máy Con rời danh sách nhưng vẫn gọi về — tự tạo", "--force"]);
-    console.log(`máy mồ côi: mở ${gh(["issue", "create", "-R", REPO, "--title", TIEU_DE, "--label", "p0", "--label", "loi", "--label", NHAN, "--body-file", "-"], thanMoi(v.ds)).trim()}`);
+    console.log(`máy mồ côi: mở ${moIssue(NHAN, "Máy Con rời danh sách nhưng vẫn gọi về — tự tạo", TIEU_DE, thanMoi(v.ds))}`);
   } else {
     gh(["issue", "edit", String(v.so), "-R", REPO, "--body-file", "-"], chenDong(v.than, v.ds));
     gh(["issue", "comment", String(v.so), "-R", REPO, "--body", `Thêm ${v.ds.length} máy vào bảng: ${v.ds.map((m) => `\`${sach(m.ma)}\``).join(", ")}.`]);
