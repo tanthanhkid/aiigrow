@@ -4,7 +4,7 @@ set -euo pipefail
 NGUON="$(cd "$(dirname "$0")/../.." && pwd)"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/bin" "$T/cong"
-export HOME_THAT="$HOME" TD_PATH="$T/bin" TD_TRANG_THAI="$T/tt" TD_LOG="$T/log.txt" TD_SSH="$T/ssh" TD_CONG="$T/cong.sh" TD_DEPLOY="$T/deploy" TD_BO_KIEM_MAY=1 TD_NGHI=0 TD_WEB=http://thu MMC_NGUON="$T/mmc.json" T
+export TD_PATH="$T/bin" TD_TRANG_THAI="$T/tt" TD_LOG="$T/log.txt" TD_SSH="$T/ssh" TD_CONG="$T/cong.sh" TD_DEPLOY="$T/deploy" TD_BO_KIEM_MAY=1 TD_NGHI=0 TD_WEB=http://thu MMC_NGUON="$T/mmc.json" T
 echo '[]' > "$T/mmc.json"; echo '[]' > "$T/issues.json"
 cat > "$T/ssh" <<'X'
 #!/bin/bash
