@@ -28,9 +28,10 @@ const luuStatusKhoa = (mayId: string, khoa: string, giaTri: unknown, t: Q = q) =
   t(`update devices set status = coalesce(status, '{}'::jsonb) || jsonb_build_object($2::text, $3::text::jsonb) where id = $1`, [mayId, khoa, JSON.stringify(giaTri)]);
 
 /** Agent iOS ≥ 0.2.0 (#272): `phutDaDung` đã bỏ phút mở bằng mã. Nhận ra qua trường `phutBoiMa` (Swift bỏ trường khi nil ⇒ chỉ có lúc > 0)
- *  hoặc `phienBan` «ios-x.y.z» ≥ 0.2.0. Agent cũ ⇒ không trừ sao theo phutDaDung (giữ hành vi cũ — khoá tại máy theo quỹ). */
+ *  hoặc `phienBan` «ios-x.y.z» ≥ 0.2.0 / «app-ios-…». Agent cũ ⇒ không trừ sao theo phutDaDung (giữ hành vi cũ — khoá tại máy theo quỹ). */
 export function laIosMoi(b: { phutBoiMa?: unknown; phienBan?: unknown }) {
   if (b.phutBoiMa !== undefined && b.phutBoiMa !== null) return true;
+  if (/^app-ios-/.test(String(b.phienBan ?? ""))) return true;      // #1071 app AiiGrow chế độ máy Con: cùng mã ConCore, mọi bản đều bỏ phút mở bằng mã
   const m = /^ios-(\d+)\.(\d+)(?:\.(\d+))?/.exec(String(b.phienBan ?? ""));
   return !!m && (Number(m[1]) > 0 || Number(m[2]) >= 2);
 }
