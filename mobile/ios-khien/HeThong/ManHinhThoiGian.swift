@@ -130,10 +130,13 @@ public final class LichThat: HeThongLich {
                                                webDomains: gt.webDomainTokens, threshold: DateComponents(minute: s.phut))
       }
     }
+    // xoá bản ghi TRƯỚC khi đăng ký: iOS gọi intervalDidStart của extension ngay, lúc đó extension không được thấy bản ghi cũ mà đăng ký lại lần nữa
     so[m.ten] = nil
+    kho.luu(so, Khoa.lichDangKy)
     try center.startMonitoring(ten, during: lich, events: ev)
-    // chưa có quyền: iOS có thể nhận lịch mà không chạy ⇒ không ghi là đã đăng ký, có quyền rồi lượt sau đăng ký lại
-    guard AuthorizationCenter.shared.authorizationStatus == .approved else { return }
+    // quyền bị tắt: iOS có thể nhận lịch mà không chạy ⇒ không ghi là đã đăng ký, bật lại trong Cài đặt thì lượt sau đăng ký lại.
+    // Chỉ xét .denied: tiến trình vừa mở (extension) có lúc đọc ra .notDetermined dù đã được cấp.
+    guard AuthorizationCenter.shared.authorizationStatus != .denied else { return }
     so[m.ten] = LichDaDangKy(dau: dau, ngay: ngay, moc: m.suKien.isEmpty ? 0 : moc)
   }
 
