@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 const M = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const GOC = path.join(M, "..");
 const require = createRequire(import.meta.url);
-const plist = require("@expo/plist").default;
+const plist = createRequire(require.resolve("expo/package.json"))("@expo/plist").default;   // phụ thuộc của expo, app không khai trực tiếp
 const plugin = require("../plugins/with-aiigrow-khien.js");
 
 const APP = "vn.aiilab.aiigrow";
