@@ -9,8 +9,8 @@
 // ConCore vào 3 chỗ hoặc dời cả cây; ở đây cần một nguồn dùng chung cho 3 extension + module native (#1070), và không thêm phụ thuộc.
 //
 // BẬT bằng biến môi trường lúc prebuild: AIIGROW_KHIEN=1 npx expo prebuild --platform ios --clean
-// Mặc định TẮT: bản phân phối (scripts/testflight.sh, ký tay một profile AppStore) chưa có entitlement Family Controls (Distribution)
-// do Apple duyệt cho 4 bundle id — bật lúc này thì archive TestFlight hỏng. Build Development (Xcode, ký Automatic) thì bật được.
+// scripts/testflight.sh bật sẵn (Apple duyệt Family Controls (Distribution) 16/12/2026, 4 profile AppStore). Prebuild tay không đặt biến ⇒ TẮT:
+// bản chạy Simulator / máy không có profile khiên vẫn dựng được.
 const fs = require("fs");
 const path = require("path");
 const { withEntitlementsPlist, withInfoPlist, withPodfile, withXcodeProject } = require("expo/config-plugins");

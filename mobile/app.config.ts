@@ -10,8 +10,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const scheme = [...new Set([...goc, "vn.aiilab.aiigrow", ...(fb ? [`fb${fb}`] : [])])];
   const c = { ...config, scheme } as ExpoConfig;
   // #1086 universal link ghép `https://<miền>/cai/<token>` mở thẳng app (máy chủ phục vụ AASA, server/lib/ios-link.ts). Entitlement Associated
-  // Domains phải có trong profile ký — profile «vn.aiilab.aiigrow AppStore» hiện chưa có ⇒ chỉ bật khi AIIGROW_APPLINKS=1 hoặc AIIGROW_KHIEN=1
-  // (bản khiên cũng cần profile mới có Family Controls + App Groups). Chưa bật: nút «Mở AiiGrow» trên trang /cai dùng scheme aiigrow://cai/<token>.
+  // Domains phải có trong profile ký (profile «vn.aiilab.aiigrow AppStore» đã có) ⇒ bật khi AIIGROW_APPLINKS=1 hoặc AIIGROW_KHIEN=1
+  // (scripts/testflight.sh đặt sẵn AIIGROW_KHIEN=1). Chưa bật: nút «Mở AiiGrow» trên trang /cai dùng scheme aiigrow://cai/<token>.
   if (process.env.AIIGROW_APPLINKS === "1" || process.env.AIIGROW_KHIEN === "1") {
     const mien = new Set(["aiigrow.aiilab.vn"]);
     try { const h = new URL(process.env.EXPO_PUBLIC_API ?? "").hostname; if (h && h !== "localhost") mien.add(h); } catch { /* không đặt / sai ⇒ chỉ miền chính */ }

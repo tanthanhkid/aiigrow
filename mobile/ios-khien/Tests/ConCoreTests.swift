@@ -244,7 +244,8 @@ final class KhienGia: HeThongKhien {
   func goHet() { go += 1 }
 }
 final class LichGia: HeThongLich {
-  var lich: [MucLich] = []; var dung = 0
+  var lich: [MucLich] = []; var dung = 0, doiLai = 0
+  func doiLaiDoPhut() { doiLai += 1 }
   func theoDoi(_ l: [MucLich]) throws { lich = l }
   func dungHet() { dung += 1 }
 }

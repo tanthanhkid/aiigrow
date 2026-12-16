@@ -16,11 +16,15 @@ public final class KhienThat: HeThongKhien {
   public func ap(_ k: KhienMuonCo) {
     let s = ManagedSettingsStore(named: Self.tenKho)
     let gt = chon.doc(.giaiTri), chan0 = chon.doc(.chan), hoc = chon.doc(.hoc)
+    // hạn khoá, giờ ngủ, mốc «máy chủ im lặng» đều tính theo giờ máy ⇒ giữ «Đặt tự động», Con không chỉnh giờ để mở khoá
+    s.dateAndTime.requireAutomaticDateAndTime = true
     let rongThanhNil = { (x: Set<ApplicationToken>) in x.isEmpty ? nil : x }
     // 15/11 «Theo danh sách» (danh sách trắng): app / web ngoài danh sách không mở. Danh sách = app Ba Mẹ chọn «Tính phút» (Giải trí) +
     // «Không tính phút» (Học); hết sao ⇒ chỉ còn «Không tính phút». Apple chỉ cho trừ app lẻ khỏi `.all(except:)` ⇒ Ba Mẹ chọn TỪNG app
     // (chọn cả nhóm danh mục thì nhóm đó vẫn bị khiên khi theo danh sách).
-    if k.danhSach == true, k.muc != .moiApp {
+    // im lặng quá lâu mà Ba Mẹ chưa chọn app nào ⇒ danh sách trắng rỗng vẫn là khoá cả máy ⇒ bỏ, chỉ giữ chặn web / app Tính phút
+    let dsRong = hoc.applicationTokens.isEmpty && gt.applicationTokens.isEmpty
+    if k.danhSach == true, k.muc != .moiApp, !(k.imLang == true && dsRong) {
       let duoc = k.muc == .giaiTri ? hoc : nil
       let apps = duoc?.applicationTokens ?? hoc.applicationTokens.union(gt.applicationTokens)
       let web = duoc?.webDomainTokens ?? hoc.webDomainTokens.union(gt.webDomainTokens)
@@ -64,7 +68,8 @@ public final class KhienThat: HeThongKhien {
 
 public final class LichThat: HeThongLich {
   let chon: LuaChonApp
-  public init(chon: LuaChonApp = LuaChonApp()) { self.chon = chon }
+  let kho: KhoGiaTri
+  public init(chon: LuaChonApp = LuaChonApp(), kho: KhoGiaTri = KhoUserDefaults()) { self.chon = chon; self.kho = kho }
 
   static func gio(_ phut: Int, thu: Int?) -> DateComponents {
     var c = DateComponents(hour: min(phut, 1439) / 60, minute: min(phut, 1439) % 60)
@@ -75,33 +80,67 @@ public final class LichThat: HeThongLich {
 
   public func theoDoi(_ lich: [MucLich]) throws {
     let center = DeviceActivityCenter()
-    center.stopMonitoring()
-    let gt = chon.doc(.giaiTri)
-    let coGiaiTri = !(gt.applicationTokens.isEmpty && gt.categoryTokens.isEmpty && gt.webDomainTokens.isEmpty)
+    let ten = Set(lich.map(\.ten))
+    let thua = center.activities.filter { !ten.contains($0.rawValue) }
+    if !thua.isEmpty { center.stopMonitoring(thua) }
+    var so = (kho.doc([String: LichDaDangKy].self, Khoa.lichDangKy) ?? [:]).filter { ten.contains($0.key) }
     var loiDau: Error?
-    for m in lich {
-      let lich: DeviceActivitySchedule
-      if m.lap {
-        lich = DeviceActivitySchedule(intervalStart: Self.gio(m.batDau, thu: m.thu), intervalEnd: Self.gio(m.ketThuc, thu: m.thu), repeats: true)
-      } else {
-        guard let a = m.batDauLuc, let b = m.ketThucLuc else { continue }
-        let cal = Calendar.current, k: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second]
-        lich = DeviceActivitySchedule(intervalStart: cal.dateComponents(k, from: a), intervalEnd: cal.dateComponents(k, from: b), repeats: false,
-                                      warningTime: m.nhacTruocPhut.map { DateComponents(minute: $0) })
-      }
-      var ev: [DeviceActivityEvent.Name: DeviceActivityEvent] = [:]
-      if coGiaiTri {
-        for s in m.suKien {
-          ev[.init(s.ten)] = DeviceActivityEvent(applications: gt.applicationTokens, categories: gt.categoryTokens,
-                                                 webDomains: gt.webDomainTokens, threshold: DateComponents(minute: s.phut))
-        }
-      }
-      do { try center.startMonitoring(DeviceActivityName(m.ten), during: lich, events: ev) } catch { loiDau = loiDau ?? error }
-    }
+    for m in lich { do { try dangKy(m, center, &so) } catch { loiDau = loiDau ?? error } }
+    kho.luu(so, Khoa.lichDangKy)
     if let loiDau { throw loiDau }
   }
 
-  public func dungHet() { DeviceActivityCenter().stopMonitoring() }
+  public func doiLaiDoPhut() {
+    guard let m = kho.doc(KeHoach.self, Khoa.keHoach)?.lich.first(where: { $0.ten == "ngay" }) else { return }
+    // chưa có bản ghi ⇒ để lượt đồng bộ đăng ký. Monitor gọi hàm này từ intervalDidStart, mà đăng ký lại lịch đang trong giờ thì iOS gọi
+    // intervalDidStart lần nữa ⇒ không được đăng ký vô điều kiện.
+    guard var so = kho.doc([String: LichDaDangKy].self, Khoa.lichDangKy), so[m.ten] != nil else { return }
+    try? dangKy(m, DeviceActivityCenter(), &so)
+    kho.luu(so, Khoa.lichDangKy)
+  }
+
+  /// Đăng ký một lịch — bỏ qua khi iOS đang theo dõi đúng lịch đó (DangKyLich.swift: đăng ký lại là mất phút lẻ đang đếm).
+  private func dangKy(_ m: MucLich, _ center: DeviceActivityCenter, _ so: inout [String: LichDaDangKy]) throws {
+    let now = Date()
+    let gt = chon.doc(.giaiTri)
+    let nguoi = DangKyLich.nguoi(kho.doc(PhienMay.self, Khoa.phienMay), now: now)
+    let tz = kho.doc(KeHoach.self, Khoa.keHoach)?.tz ?? TimeZone.current.identifier
+    let ngay = TinhKhien.diaPhuong(now, tz: tz).ngay
+    let dau = DangKyLich.dau(m, demTren: LuaChonApp.dau(gt), nguoi: nguoi.dau)
+    let ten = DeviceActivityName(m.ten)
+    if !DangKyLich.canDangKy(cu: so[m.ten], dau: dau, ngay: ngay), center.activities.contains(ten) { return }
+
+    let lich: DeviceActivitySchedule
+    if m.lap {
+      lich = DeviceActivitySchedule(intervalStart: Self.gio(m.batDau, thu: m.thu), intervalEnd: Self.gio(m.ketThuc, thu: m.thu), repeats: true)
+    } else {
+      guard let a = m.batDauLuc, let b = m.ketThucLuc else { return }
+      let cal = Calendar.current, k: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second]
+      lich = DeviceActivitySchedule(intervalStart: cal.dateComponents(k, from: a), intervalEnd: cal.dateComponents(k, from: b), repeats: false,
+                                    warningTime: m.nhacTruocPhut.map { DateComponents(minute: $0) })
+    }
+    var moc = 0
+    if #available(iOS 17.4, *) {       // trước 17.4 iOS đếm cả phút đã dùng trong ngày ⇒ giữ mốc theo ngày
+      moc = kho.doc(NhatKyDung.self, Khoa.nhatKyDung).flatMap { $0.ngay == ngay ? $0.phut : nil } ?? 0
+    }
+    var ev: [DeviceActivityEvent.Name: DeviceActivityEvent] = [:]
+    if nguoi.dem, !(gt.applicationTokens.isEmpty && gt.categoryTokens.isEmpty && gt.webDomainTokens.isEmpty) {
+      for s in DangKyLich.nguong(m.suKien, moc: moc) {
+        ev[.init(s.ten)] = DeviceActivityEvent(applications: gt.applicationTokens, categories: gt.categoryTokens,
+                                               webDomains: gt.webDomainTokens, threshold: DateComponents(minute: s.phut))
+      }
+    }
+    so[m.ten] = nil
+    try center.startMonitoring(ten, during: lich, events: ev)
+    // chưa có quyền: iOS có thể nhận lịch mà không chạy ⇒ không ghi là đã đăng ký, có quyền rồi lượt sau đăng ký lại
+    guard AuthorizationCenter.shared.authorizationStatus == .approved else { return }
+    so[m.ten] = LichDaDangKy(dau: dau, ngay: ngay, moc: m.suKien.isEmpty ? 0 : moc)
+  }
+
+  public func dungHet() {
+    DeviceActivityCenter().stopMonitoring()
+    kho.ghi(nil, Khoa.lichDangKy)
+  }
 }
 
 public final class UyQuyenThat: HeThongUyQuyen {

@@ -22,6 +22,7 @@ public final class AiigrowKhienModule: Module {
       if KhienApp.laGiaLap { return ["quyen": "khong_ho_tro"] }
       do {
         try await KhienApp.xinQuyenTrenMain(conTrongGiaDinh)
+        KhoUserDefaults().ghi(nil, Khoa.lichDangKy)      // cấp lại sau khi bị thu hồi ⇒ lượt đồng bộ kế đăng ký lại mọi lịch
         return ["quyen": KhienApp.quyenLucNay()]
       } catch {
         return ["quyen": "tu_choi", "loi": String(describing: error)]

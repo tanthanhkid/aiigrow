@@ -5,7 +5,8 @@
 #   - Info.plist app có BGTask vn.aiilab.aiigrow.nhip, UIBackgroundModes fetch, AiiGrowAppGroup
 #   - module native aiigrow-khien (#1070): Podfile không loại module, Podfile.lock (sau pod install) có pod AiigrowKhien
 #   - (tuỳ chọn) kiem-khien.sh <đường/AiiGrow.app>: .app đã build có PlugIns/ chứa đủ 3 .appex
-# Dùng: bash mobile/scripts/kiem-khien.sh [AiiGrow.app]   (chạy ở đâu cũng được). Thoát ≠ 0 nếu thiếu.
+#   - kiem-khien.sh --ipa <tệp.ipa>: gói phát — app + 3 extension ký hợp lệ, đủ entitlement, đúng profile AppStore, cùng số bản
+# Dùng: bash mobile/scripts/kiem-khien.sh [AiiGrow.app | --ipa tệp.ipa]   (chạy ở đâu cũng được). Thoát ≠ 0 nếu thiếu.
 set -uo pipefail
 M="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IOS="$M/ios"; NG="$M/ios-khien"; GROUP=group.vn.aiilab.aiigrow
@@ -13,6 +14,28 @@ XAU=0
 ok() { echo "  đạt  $1"; }
 sai() { echo "  SAI  $1"; XAU=1; }
 pb() { /usr/libexec/PlistBuddy -c "Print :$2" "$1" 2>/dev/null; }
+
+if [ "${1:-}" = --ipa ]; then
+  T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+  unzip -q "$2" -d "$T" || { echo "không mở được $2"; exit 2; }
+  APP="$(ls -d "$T"/Payload/*.app | head -1)"; SO="$(pb "$APP/Info.plist" CFBundleVersion)"
+  for x in "$APP|vn.aiilab.aiigrow" "$APP/PlugIns/AiiGrowMonitor.appex|vn.aiilab.aiigrow.monitor" \
+           "$APP/PlugIns/AiiGrowShieldConfig.appex|vn.aiilab.aiigrow.shieldconfig" "$APP/PlugIns/AiiGrowShieldAction.appex|vn.aiilab.aiigrow.shieldaction"; do
+    d="${x%|*}"; b="${x##*|}"
+    echo "== $b"
+    [ -d "$d" ] || { sai "thiếu $(basename "$d")"; continue; }
+    codesign --verify --strict "$d" 2>/dev/null && ok "chữ ký hợp lệ" || sai "chữ ký hỏng"
+    codesign -d --entitlements - --xml "$d" > "$T/e.plist" 2>/dev/null
+    [ "$(pb "$T/e.plist" com.apple.developer.family-controls)" = true ] && ok "family-controls" || sai "thiếu family-controls"
+    pb "$T/e.plist" com.apple.security.application-groups | grep -qx " *$GROUP" && ok "$GROUP" || sai "thiếu $GROUP"
+    [ "$(pb "$T/e.plist" application-identifier)" = "ADUL7HT969.$b" ] && ok "application-identifier" || sai "application-identifier lệch"
+    security cms -D -i "$d/embedded.mobileprovision" > "$T/p.plist" 2>/dev/null
+    [ "$(pb "$T/p.plist" Name)" = "$b AppStore" ] && ok "profile «$b AppStore»" || sai "profile $(pb "$T/p.plist" Name)"
+    [ "$(pb "$d/Info.plist" CFBundleIdentifier)" = "$b" ] && [ "$(pb "$d/Info.plist" CFBundleVersion)" = "$SO" ] && ok "build $SO" || sai "bundle id / số build lệch app"
+  done
+  [ "$XAU" = 0 ] && echo "KHIÊN .ipa: đạt" || echo "KHIÊN .ipa: SAI"
+  exit "$XAU"
+fi
 
 PBX="$IOS/AiiGrow.xcodeproj/project.pbxproj"
 [ -f "$PBX" ] || { echo "chưa có $PBX — chạy AIIGROW_KHIEN=1 npx expo prebuild --platform ios --clean trước"; exit 2; }

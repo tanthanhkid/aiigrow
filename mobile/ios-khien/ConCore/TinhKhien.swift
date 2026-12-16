@@ -20,7 +20,7 @@ public enum LyDoKhien: String, Codable {
     case .hetGio: return "Hết sao rồi. Con làm nhiệm vụ hoặc xin Ba Mẹ cho vay sao nhé."
     case .ngoaiGio: return "Bây giờ chưa phải giờ chơi."
     case .gioHoc: return "Đang giờ học. App học vẫn dùng được."
-    case .chuaVao: return "Máy đang khoá. Mở AiiGrow Con, chạm tên con rồi nhập PIN nhé."
+    case .chuaVao: return "Máy đang khoá. Mở AiiGrow, chạm tên con rồi nhập PIN nhé."
     }
   }
 }
@@ -46,6 +46,8 @@ public struct KhienMuonCo: Codable, Equatable {
   public var danhSach: Bool? = nil
   /// #262: web được mở khi «Theo danh sách» (mọi web khác bị chặn); hết sao ⇒ chỉ nhóm «Không tính phút». nil = không theo danh sách.
   public var webDuocMo: [String]? = nil
+  /// #1071: máy chủ im lặng quá lâu ⇒ đã thôi khoá cả máy, chỉ còn giữ app «Tính phút».
+  public var imLang: Bool? = nil
 }
 
 /// Phút giải trí đã dùng trong ngày (ghi bởi DeviceActivityMonitor khi chạm mốc «dung.N» / «tran»).
@@ -194,9 +196,13 @@ public enum TinhKhien {
     if let phien, phien.baMeDangDung(moc) {
       return KhienMuonCo(muc: .khong, lyDo: .khong, webChan: kh.webChan, chanCaiApp: kh.chanCaiApp, dangThemGio: false, dangBaMe: true)
     }
-    if let phien, phien.khoa(moc) {
-      return KhienMuonCo(muc: .moiApp, lyDo: .chuaVao, webChan: kh.webChan + kh.webGiaiTri, chanCaiApp: kh.chanCaiApp, dangThemGio: false)
+    // máy chủ im lặng quá lâu (mất mạng dài ngày, máy chủ hỏng…) ⇒ khoá CẢ MÁY vô thời hạn hạ xuống «chỉ khoá app Tính phút»
+    let imLang = kh.imLang(moc)
+    let khoaCaMay = { (l: LyDoKhien) in
+      KhienMuonCo(muc: imLang ? .giaiTri : .moiApp, lyDo: l, webChan: kh.webChan + kh.webGiaiTri, chanCaiApp: kh.chanCaiApp,
+                  dangThemGio: false, imLang: imLang ? true : nil)
     }
+    if let phien, phien.khoa(moc) { return khoaCaMay(.chuaVao) }
     let d = diaPhuong(now, tz: kh.tz)
     let themGio = (kh.moDen.map { $0 > moc }) ?? false
     let dong = { (m: MucKhien, l: LyDoKhien) in
@@ -206,15 +212,17 @@ public enum TinhKhien {
     if let den = kh.ngoaiLeDen, den > moc {
       return KhienMuonCo(muc: .khong, lyDo: .khong, webChan: kh.webChan, chanCaiApp: kh.chanCaiApp, dangThemGio: true, dangNgoaiLe: true)
     }
-    if kh.khoaNgay { return dong(.moiApp, .khoaNgay) }
+    let khoaNgay = kh.dangKhoaNgay(moc)
+    if khoaNgay, !imLang { return khoaCaMay(.khoaNgay) }
     if let ngu = kh.ngu, ngu.chua(d.phut) { return dong(.moiApp, .ngu) }
+    if khoaNgay { return khoaCaMay(.khoaNgay) }       // im lặng: sau giờ ngủ, vì giờ ngủ tự hết mỗi sáng nên vẫn khoá cả máy
     // 15/11 «Mở hết»: app, web dùng tự do, không trừ sao (Ba Mẹ khoá máy vẫn thắng)
     if kh.moHet { return KhienMuonCo(muc: .khong, lyDo: .khong, webChan: kh.webChan, chanCaiApp: kh.chanCaiApp, dangThemGio: false, dangMoHet: true) }
     if themGio { return KhienMuonCo(muc: .khong, lyDo: .khong, webChan: kh.webChan, chanCaiApp: kh.chanCaiApp, dangThemGio: true) }
     if let den = kh.phienDiemDen, den > moc {
       return KhienMuonCo(muc: .khong, lyDo: .khong, webChan: kh.webChan, chanCaiApp: kh.chanCaiApp, dangThemGio: false, dangChoiDiem: true)
     }
-    if kh.khoaGiaiTri { return dong(.giaiTri, .khongTuanThu) }
+    if kh.dangKhoaGiaiTri(moc) { return dong(.giaiTri, .khongTuanThu) }
     if trongGioHoc(kh, now: now) { return dong(.giaiTri, .gioHoc) }
     if phutConLai(kh, now: now, dung: dung) <= 0 { return dong(.giaiTri, .hetGio) }
     if !trongGioChoi(kh, now: now) { return dong(.giaiTri, .ngoaiGio) }

@@ -11,7 +11,11 @@ public protocol HeThongKhien: AnyObject {
 public protocol HeThongLich: AnyObject {
   func theoDoi(_ lich: [MucLich]) throws
   func dungHet()
+  /// Đăng ký lại lịch đo phút khi người dùng máy đã đổi hoặc sang ngày mới (không gọi mạng, không đụng lịch khác).
+  func doiLaiDoPhut()
 }
+
+public extension HeThongLich { func doiLaiDoPhut() {} }
 
 public protocol HeThongUyQuyen: AnyObject {
   /// "approved" | "denied" | "notDetermined" | "khong_ho_tro"
@@ -110,6 +114,7 @@ public final class DongBo {
     if let id = tra.chinhSach.con?.id, conCuoi != nil, conCuoi != id { kh.daDungMayChu = nil; kh.ngayDaDung = nil }   // chính sách của bé khác (phản hồi cũ)
     if let den = kho.doc(PhienMay.self, Khoa.phienMay)?.baMeDen, den > now { kh.lich = LapKeHoach.themLich(kh.lich, LapKeHoach.lichMotLan("bame", den: den, now: now)) }
     if kh.sao == nil, kh.daDungMayChu != nil { kh.dungTaiChoLucDongBo = TinhKhien.phutDoTaiCho(kh, now: now, dung: kho.doc(NhatKyDung.self, Khoa.nhatKyDung)) }
+    kh.ghiLucDongBo(now)
     kho.luu(kh, Khoa.keHoach)
     kho.luu(now, Khoa.lanDongBo)
     try? lich.theoDoi(kh.lich)       // không theo dõi được (chưa có quyền) vẫn áp khiên tức thời

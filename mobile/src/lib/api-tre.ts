@@ -28,14 +28,18 @@ const ngheToken = new Set<(t: string | null) => void>();
 const baoToken = (t: string | null) => ngheToken.forEach((f) => { try { f(t); } catch { /* bên nghe lỗi không chặn ghép */ } });
 // #1096: lời gọi máy thành công (đăng nhập bé / khoá lại / đăng xuất…) ⇒ khien-app bỏ việc phiên chờ mạng cũ trong native
 const ngheXong = new Set<(duong: string) => void>();
+// #1071: lời gọi nào đó của máy nhận 401 (máy bị gỡ khỏi gia đình) ⇒ JS hết token nên không còn nhịp; khiên native phải được gỡ ngay
+const ngheMat = new Set<() => void>();
 export const may = {
   nap: async () => { tokenMay = await docKho(KHOA_MAY); if (tokenMay) baoToken(tokenMay); return tokenMay; },
-  /** `chiMay`: chỉ xoá token JS (máy chủ trả 401) — khiên native tự quên token sau 401 nhưng GIỮ kế hoạch + app Ba Mẹ chọn tới khi ghép lại. */
-  dat: async (t: string | null, o?: { chiMay?: boolean }) => { tokenMay = t; try { await ghiKho(KHOA_MAY, t); } finally { if (!o?.chiMay) baoToken(t); } },
+  /** `chiMay`: chỉ xoá token JS (máy chủ trả 401) — khiên native nghe `ngheMat`, tự hỏi lại máy chủ rồi gỡ khiên, GIỮ app Ba Mẹ chọn tới khi ghép lại. */
+  dat: async (t: string | null, o?: { chiMay?: boolean }) => { tokenMay = t; try { await ghiKho(KHOA_MAY, t); } finally { if (!o?.chiMay) baoToken(t); else if (t === null) ngheMat.forEach((f) => { try { f(); } catch { /* bỏ qua */ } }); } },
   co: () => !!tokenMay,
   lay: () => tokenMay,
   /** Nghe token máy đổi (dat) / nạp được (nap). Trả hàm gỡ. */
   nghe: (f: (t: string | null) => void) => { ngheToken.add(f); return () => { ngheToken.delete(f); }; },
+  /** Nghe máy mất ghép (401). Trả hàm gỡ. */
+  ngheMat: (f: () => void) => { ngheMat.add(f); return () => { ngheMat.delete(f); }; },
   /** Nghe lời gọi `/api/device/<duong>` thành công. Trả hàm gỡ. */
   ngheXong: (f: (duong: string) => void) => { ngheXong.add(f); return () => { ngheXong.delete(f); }; },
   async goi<T = any>(duong: string, body: unknown = {}): Promise<T> {

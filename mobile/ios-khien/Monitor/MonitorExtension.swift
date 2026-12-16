@@ -9,6 +9,7 @@ import ConCore  // agent-ios: framework riêng; app AiiGrow: biên dịch chung 
 final class MonitorExtension: DeviceActivityMonitor {
   override func intervalDidStart(for activity: DeviceActivityName) {
     super.intervalDidStart(for: activity)
+    if activity.rawValue == "ngay" { LichThat().doiLaiDoPhut() }     // sang ngày: ngưỡng đã trừ phút hôm qua ⇒ đăng ký lại từ 0
     ApLai.lucNay()
   }
 

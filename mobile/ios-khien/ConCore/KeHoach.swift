@@ -91,10 +91,34 @@ public struct KeHoach: Codable, Equatable {
   // ---- 04/12 (#981 — kế hoạch cũ trong kho không có ⇒ nil ⇒ không ghi hạn khoá / tên máy)
   /// Tên máy Ba Mẹ đặt (chinhSach.may.ten) — mục «Thông tin máy».
   public var tenMay: String? = nil
-  /// Hạn «Ba Mẹ khoá» (chinhSach.khoaHetLuc); nil + `bietHanKhoa` = khoá tới khi Ba Mẹ mở.
+  /// Hạn «Ba Mẹ khoá» (chinhSach.khoaHetLuc) — qua hạn máy tự mở (`dangKhoaNgay`); nil + `bietHanKhoa` = khoá tới khi Ba Mẹ mở.
   public var khoaHetLuc: Date? = nil
   /// Máy chủ có gửi `khoaHetLuc` (kể cả null). nil / false = máy chủ cũ ⇒ màn khoá không ghi hạn.
   public var bietHanKhoa: Bool? = nil
+
+  // ---- 16/12 (#1071 — kế hoạch cũ trong kho không có ⇒ nil ⇒ không tính im lặng tới lượt đồng bộ kế)
+  /// Lúc đồng bộ gần nhất theo giờ máy — mốc tính «máy chủ im lặng» (`imLang`).
+  public var dongBoLuc: Date? = nil
+
+  /// Ba Mẹ khoá máy còn hiệu lực lúc `moc`: hạn khoá (`khoaHetLuc`) qua rồi thì tự mở, không chờ lượt đồng bộ kế (máy có thể đang mất mạng).
+  public func dangKhoaNgay(_ moc: Date) -> Bool { khoaNgay && !(khoaHetLuc.map { $0 <= moc } ?? false) }
+  /// Khoá giải trí vì không tuân thủ. Máy chủ gộp cả «khoa_ngay» vào `lyDoKhoa` ⇒ hết hạn khoá thì chỉ tính các lý do còn lại.
+  public func dangKhoaGiaiTri(_ moc: Date) -> Bool {
+    guard khoaGiaiTri else { return false }
+    return khoaNgay && !dangKhoaNgay(moc) ? lyDoKhoa.contains { $0 != "khoa_ngay" } : true
+  }
+  /// Không liên lạc được máy chủ quá `LapKeHoach.imLangToiDa`.
+  public func imLang(_ moc: Date) -> Bool { dongBoLuc.map { moc.timeIntervalSince($0) >= LapKeHoach.imLangToiDa } ?? false }
+
+  /// Ghi mốc đồng bộ + chuông «imlang» để extension suy lại khiên đúng lúc đó dù app không chạy. Hạn làm tròn lên giờ: đồng bộ mỗi ~3 phút
+  /// không phải đăng ký lại lịch.
+  mutating func ghiLucDongBo(_ now: Date) {
+    dongBoLuc = now
+    let den = Date(timeIntervalSince1970: ((now.timeIntervalSince1970 + LapKeHoach.imLangToiDa) / 3600).rounded(.up) * 3600)
+    var m = LapKeHoach.lichMotLan("imlang", den: den, now: now)
+    m.nhacTruocPhut = nil
+    lich = LapKeHoach.themLich(lich, m)
+  }
 
   /// «Khoá tới 22:30» / «Khoá tới 06:30 sáng mai» / «Khoá tới khi Ba Mẹ mở» theo giờ gia đình; nil = không ghi (không biết hạn / hạn đã qua).
   public func chuKhoaToi(now: Date) -> String? {
@@ -127,6 +151,9 @@ public enum LapKeHoach {
   public static let lichToiDa = 20          // DeviceActivityCenter giới hạn số activity theo dõi cùng lúc (~20)
   public static let webToiDa = 50           // WebContentSettings .specific tối đa 50 tên miền
   public static let khoangNganNhat = 15     // DeviceActivitySchedule tối thiểu 15 phút
+  /// Máy chủ im lặng quá lâu ⇒ thôi khoá CẢ MÁY (còn giữ app «Tính phút» đóng) để điện thoại của bé không bị khoá chết.
+  public static let imLangToiDa: TimeInterval = 24 * 3600
+  static let lichDaiNhat: TimeInterval = 6 * 24 * 3600   // DeviceActivitySchedule tối đa một tuần
   public static let nhacTruoc = 5           // nhắc «còn 5 phút» (như khay Windows / Mac)
 
   /// Hạn gỡ khiên của phiên điểm (mốc NEO, có thể đã qua): lần đầu thấy phiên ⇒ now + conPhut; đồng bộ lại cùng phiên ⇒ không quá hạn cũ —
@@ -215,6 +242,12 @@ public enum LapKeHoach {
     // 3. thêm giờ đã duyệt — một lịch không lặp kết thúc ĐÚNG lúc hết hạn (bắt đầu lùi lại cho đủ 15 phút)
     if let moDen { lich.append(lichMotLan("themgio", den: moDen, now: now)) }
     if let ngoaiLeDen { lich.append(lichMotLan("ngoaile", den: ngoaiLeDen, now: now)) }
+    // hết hạn «Ba Mẹ khoá tới HH:MM» ⇒ chuông để extension tự mở (hạn xa hơn 6 ngày: chuông hằng ngày + lượt đồng bộ lo)
+    if khoaNgay, case .den(let den) = cs.khoaHetLuc, den > now, den.timeIntervalSince(now) < lichDaiNhat {
+      var m = lichMotLan("khoahet", den: den, now: now)
+      m.nhacTruocPhut = nil
+      lich.append(m)
+    }
     // 3a. giờ học: chuông lúc vào / ra (cùng giờ mọi ngày có học ⇒ một lịch theo từng thứ)
     if let hoc, let hocThu, doDai(hoc.tuPhut, hoc.denPhut) >= khoangNganNhat {
       for thu in hocThu.sorted() { lich.append(MucLich(ten: "hoc.t\(thu)", batDau: hoc.tuPhut, ketThuc: min(hoc.denPhut, 1439), thu: thu, lap: true, suKien: [])) }

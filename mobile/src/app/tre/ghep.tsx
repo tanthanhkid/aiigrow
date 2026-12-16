@@ -223,7 +223,7 @@ function Quyen({ chua, dungChung, tenMay, xong, chua_: chuaGoc, lai: laiGoc, daV
       void xinQuyenThongBao();
       xong();
     } else if (r.kq === "khong_ho_tro") setKhongHoTro(r.cau ?? "");
-    else { chuaGoc(); setLyDo(r.cau ?? null); }
+    else { void nhipKhien.dongBo("tay"); chuaGoc(); setLyDo(r.cau ?? null); }      // báo máy chủ ngay: app Ba Mẹ hiện «chưa được cho phép»
   };
   if (chua) {
     return (

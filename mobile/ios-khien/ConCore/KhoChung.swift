@@ -31,6 +31,8 @@ public final class KhoBoNho: KhoGiaTri {
 
 public enum Khoa {
   public static let keHoach = "keHoach"
+  /// Lịch đã đăng ký với DeviceActivityCenter: [tên lịch: LichDaDangKy] (DangKyLich.swift).
+  public static let lichDangKy = "lichDangKy"
   public static let nhatKyDung = "nhatKyDung"
   /// 16/11 (#302): mốc bắt đầu nghỉ suy ra tại máy (ghim một lần cho mỗi kế hoạch).
   public static let mocNghiTaiMay = "mocNghiTaiMay"
