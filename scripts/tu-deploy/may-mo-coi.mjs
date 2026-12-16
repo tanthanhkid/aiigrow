@@ -53,7 +53,7 @@ const chenDong = (than, ds) => { const l = than.split("\n"), i = l.findLastIndex
 function chinh() {
   const thu = process.argv.includes("--thu");
   const ds = JSON.parse(process.env.MMC_NGUON ? readFileSync(process.env.MMC_NGUON, "utf8")
-    : execFileSync("ssh", ["-o", "ConnectTimeout=30", "-o", "BatchMode=yes", process.env.VPS_HOST || "trinity-crm", "sudo -u postgres psql aiigrow -qAtX -v ON_ERROR_STOP=1"], { encoding: "utf8", input: SQL, cwd: "/" }).trim() || "[]");
+    : execFileSync("ssh", ["-o", "ControlPath=none", "-o", "ConnectTimeout=30", "-o", "BatchMode=yes", process.env.VPS_HOST || "trinity-crm", "sudo -u postgres psql aiigrow -qAtX -v ON_ERROR_STOP=1"], { encoding: "utf8", input: SQL, cwd: "/" }).trim() || "[]");
   if (!ds.length) { console.log("máy mồ côi: không có"); return; }
   const v = tinhViec(ds, moiIssue(NHAN));
   if (!v) { console.log(`máy mồ côi: ${ds.length} máy, đều đã có trong issue`); return; }

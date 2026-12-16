@@ -43,7 +43,8 @@ co_han() { /usr/bin/perl -e 'use POSIX; my $g=shift; my $p=fork; if(!$p){setpgrp
 mo_issue() { touch "$TT/mo-$1"; co_han 120 node scripts/tu-deploy/bao-loi.mjs mo "$@" || ghi "KHÔNG mở được issue «$2»"; }   # thân ở stdin
 dong_issue() { [ ! -f "$TT/mo-$1" ] || { co_han 120 node scripts/tu-deploy/bao-loi.mjs dong "$@" && rm -f "$TT/mo-$1"; }; }
 dong_het() { local b; for b in loi ngoai-main luoc-do cho-may; do dong_issue $b "$1"; done; }
-tren_vps() { if [ -n "${TD_SSH:-}" ]; then "$TD_SSH" "$@"; else co_han 60 ssh -o ConnectTimeout=30 -o BatchMode=yes "$VPS" "$@"; fi; }
+tren_vps() { if [ -n "${TD_SSH:-}" ]; then "$TD_SSH" "$@"; else co_han 60 ssh -o ControlPath=none -o ConnectTimeout=30 -o BatchMode=yes "$VPS" "$@"; fi; }
+# ControlPath=none: kết nối dùng chung (~/.ssh/config, ControlPersist) giữ ống ra của lệnh đầu tiên ⇒ $(…) treo, và hỏng theo sau khi Mac ngủ dậy
 
 canh_bao() {   # máy Con rời danh sách mà vẫn gọi về (server/lib/may-da-go.ts)
   local o n
