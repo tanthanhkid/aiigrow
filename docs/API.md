@@ -163,7 +163,7 @@ Xử lý: `server/lib/lenh-may.ts` (`datCheDo`, `goMayAnToan`, `trangThaiGo`). T
   - máy chưa đồng bộ lần nào ⇒ 409 `can_xoa_han` (app hỏi lại) · gửi `xoaHan: true` ⇒ xoá ngay ⇒ `{trangThai: "da_xoa", canGoTaiMay: false}`.
   - `xoaHan: true` khi đang gỡ: chỉ được nếu lệnh đã chờ > 7 ngày **và** máy không liên lạc (dong-bo / nhịp) > 7 ngày, **hoặc** máy im > 30 ngày
     (tính cả trước lúc gửi lệnh), **hoặc** máy tính (Windows / Mac) đã được cài lại thành dòng mới (#858: cùng nhà, cùng loại, cùng tên, ghép sau
-    lần liên lạc cuối, dòng cũ im ≥ 24 giờ, không cùng có `ma_may` khác nhau — `banMoi`; khi đó `canGoTaiMay: false`) ⇒ lệnh chờ chuyển `huy`,
+    lần liên lạc cuối, dòng cũ im ≥ 24 giờ, không mang hai `ma_may` khác nhau — `banMoi`; khi đó `canGoTaiMay: false`) ⇒ lệnh chờ chuyển `huy`,
     máy xoá, `{trangThai: "da_xoa", canGoTaiMay: true}` (app nhắc gỡ tại máy). Chưa đủ điều kiện ⇒ 409 `chua_duoc_xoa_han`.
   - Lỗi khác: `sai_mat_khau` 401 · `chi_chu` 403 · `khong_thay` 404. Sự kiện: `lenh_go` · `go_may {cach: tu_xa | xoa_han}`.
   - #896 (b) **`{henGio: true}` — Hẹn gỡ** (không mật khẩu): chỉ khi `GET toi › xacNhan.henGio` khác null (tài khoản không có cách xác nhận ngay
@@ -829,7 +829,7 @@ chỉ khoá lúc Con đó đang dùng, bé khác vẫn vào). Không đổi đư
 | `POST dang-nhap-be` · `POST chon-con` · `POST quen-pin` | Con không nối với máy ⇒ 404 `khong_thay`. **«Đổi người»**: bé mới vào ⇒ phiên Con của bé trước trên máy xoá + phiên chơi của bé trước trên máy dừng (`het_dang_nhap`) — phút bé trước dừng tính |
 | `POST dang-xuat` / `khoa-lai` | như cũ + phiên chơi của bé vừa ra trên máy dừng |
 | header `X-Phien-Con` | chỉ có hiệu lực khi Con của phiên nối với máy (phiên của bé không gán ⇒ bỏ qua, như không gửi) |
-| `POST ghep {ma, nen, tenMay, maMay?, con?}` · `POST ghep-goi {token, nen, tenMay, maMay?, con?}` | → thêm `conDs[{id, ten, avatar}]`; `dungChung` = nối ≠ 1 Con. iPhone/iPad với mã / gói cài cho nhiều Con: thiếu `con` (hoặc `con` không trong danh sách) ⇒ 409 `ios_mot_con` `{conChon[{id, ten, avatar}], canChon: true}` — mã / gói **không** bị đốt; agent hỏi chọn bé rồi gửi lại kèm `con` |
+| `POST ghep {ma, nen, tenMay, maMay?, con?}` · `POST ghep-goi {token, nen, tenMay, maMay?, con?}` | → thêm `conDs[{id, ten, avatar}]`; `dungChung` = nối ≠ 1 Con. iPhone/iPad với mã / gói cài cho nhiều Con: thiếu `con` (hoặc `con` không trong danh sách) ⇒ 409 `ios_mot_con` `{conChon[{id, ten, avatar}], canChon: true}` — mã / gói **không** bị đốt; agent hỏi chọn bé rồi gửi lại kèm `con`. `maMay` trùng máy đã ghép (#1336, `lib/may-trung-ma.ts`): cùng nhà mà khác Con hoặc khác tên máy lúc ghép ⇒ giữ cả hai máy; còn lại máy cũ rời danh sách (token 401), nhưng nếu token cũ còn gọi tới sau khi máy mới đã đồng bộ và quá 5 phút từ lúc ghép (= máy khác cài từ cùng ảnh Windows) thì máy chủ đưa máy cũ lại đúng nhà, đúng Con, giữ token |
 
 **Xoá hồ sơ Con (`POST con/:id/xoa`) từ #267:** bé bỏ khỏi mọi máy. Máy còn Con khác ⇒ giữ (máy chung còn ≥ 2 Con vẫn chung). Máy riêng của bé ⇒ nối mọi
 Con còn lại (còn một Con ⇒ máy riêng Con đó) và nằm trong `mayChuyenDungChung`; iPhone/iPad riêng của bé mà nhà còn ≥ 2 Con ⇒ chưa nối ai (máy khoá,

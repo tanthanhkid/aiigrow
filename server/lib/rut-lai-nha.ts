@@ -29,7 +29,7 @@ const NGAY_MS = 86_400_000;
 export const KHOA_BANG: Record<string, string> = {
   children: "id", devices: "id", device_children: "device_id", tasks: "id", rewards: "id", vouchers: "id", quy_gd: "id", app_theo_ten: "child_id",
   pair_codes: "code", exceptions: "id", events: "id", messages: "id", ho_tro: "id", may_log: "id", lenh_may: "id", goi_cai: "token_hash",
-  tuan_thu_may: "device_id", dns_thiet_bi: "id", alerts: "id",
+  tuan_thu_may: "device_id", dns_thiet_bi: "id", may_tam_go: "device_id", alerts: "id",
 };
 /** Cột trỏ tới bé / máy: dòng có cột này trỏ vào bé / máy đã mang theo thì về theo khi rút lại (kể cả dòng sinh sau ở nhà mời). */
 const COT_BE = ["child_id", "giao_cho"], COT_MAY = ["device_id"];

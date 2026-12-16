@@ -323,7 +323,7 @@ export async function dangKyTheoLoiMoi(b: { ma?: unknown; dinhDanh?: unknown; ot
  *  trong BANG_KHONG_CHUYEN kèm lý do — thanh-vien-nhan-moi-877.test.ts đối chiếu với information_schema nên thêm bảng mới mà quên sẽ đỏ.
  *  Bảng con của Con (usage, points, badges, grants, submissions, kid_sessions…) chỉ khoá theo child_id / device_id ⇒ đi theo Con / máy, không cần đổi. */
 export const BANG_CHUYEN_NHA = ["children", "devices", "device_children", "tasks", "rewards", "vouchers", "quy_gd", "app_theo_ten",
-  "pair_codes", "exceptions", "events", "messages", "ho_tro", "may_log", "lenh_may", "goi_cai", "tuan_thu_may", "dns_thiet_bi"] as const;
+  "pair_codes", "exceptions", "events", "messages", "ho_tro", "may_log", "lenh_may", "goi_cai", "tuan_thu_may", "dns_thiet_bi", "may_tam_go"] as const;
 /** Không chuyển: parents (chỉ người nhận chuyển, người khác không còn — trừ dòng «roi» chỉ để lịch sử), loi_moi (lời mời nhà cũ gửi đi, theo nhà cũ bị xoá),
  *  alerts (chuyển có lọc trùng khoá, bên dưới), dns_gia_dinh (khoá chính = family_id: giữ của nhà mời, nhà mời chưa có thì chuyển, bên dưới),
  *  app_rules (luật «cả gia đình» child_id = '' đổi thành luật riêng từng bé của nhà cũ — không áp lên bé nhà mời; luật theo bé chuyển, bên dưới),

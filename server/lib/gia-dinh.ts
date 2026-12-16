@@ -7,8 +7,9 @@ import { newId, one, q, tx, type Q } from "./db.ts";
 import { sha, taoToken } from "./auth.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { giaiPin, LOI_PIN_DE_DOAN, maHoaPin, pinDeDoan } from "./pin-ma.ts";
-import { canhBao, ghiSuKien } from "./nhat-ky.ts";
+import { ghiSuKien } from "./nhat-ky.ts";
 import { saoChepCaiDat } from "./ghep-may.ts";
+import { thuHoiMayCu } from "./may-trung-ma.ts";
 import { coNoi, conChoMayMoi, datConMay, ghiNoi, idConMay, kiemConNha, laMotCon, loiMotCon, noiConMoiVaoMayChoCon } from "./may-nhieu-con.ts";
 
 export const NEN_TANG = ["windows", "mac", "ios", "android"] as const;
@@ -332,27 +333,6 @@ export function maMayHopLe(v: unknown): string | null {
   return /^[0-9a-f]{16,64}$/.test(s) ? s : null;
 }
 
-/** «Hai nhà một máy» (11/11): máy vừa ghép (id `moi`) mang `maMay` ⇒ mọi bản ghi devices KHÁC cùng ma_may là chính máy này ghép trước đó
- *  (nhà cũ, hoặc cùng nhà ghép lại) ⇒ xử lý như gỡ máy (lenh-may.ts › daGoTaiMay): huỷ lệnh chờ, xoá dòng máy (token cũ 401, máy biến mất khỏi
- *  danh sách + An toàn), ghi sự kiện + cảnh báo «may_chuyen_nha» cho nhà cũ — KHÔNG lộ nhà mới. */
-async function thuHoiMayCu(t: Q, maMay: string, moi: string, famMoi: string) {
-  const cu = await t<{ id: string; family_id: string; child_id: string | null; name: string }>(
-    `select id, family_id, child_id, name from devices where ma_may = $1 and id <> $2 for update`, [maMay, moi]);
-  for (const m of cu) {
-    const cungNha = m.family_id === famMoi;
-    await t(`update lenh_may set trang_thai = 'huy' where device_id = $1 and trang_thai = 'cho'`, [m.id]);
-    // #1035: cùng nhà ghép lại ⇒ lời xin đang chờ của bản cũ chuyển sang máy mới (không bị coi là «máy đã gỡ» rồi huỷ)
-    if (cungNha) await t(`update requests set device_id = $2 where device_id = $1 and trang_thai = 'cho'`, [m.id, moi]);
-    await t(`delete from devices where id = $1`, [m.id]);
-    await ghiSuKien(m.family_id, "may_chuyen_nha", { ten: m.name, ...(cungNha ? { cungNha: true } : {}) }, { con: m.child_id, may: m.id }, t);
-    await canhBao(m.family_id, "may_chuyen_nha", cungNha ? "thong_tin" : "chu_y",
-      cungNha ? `${m.name} vừa được ghép lại — bản cũ đã bỏ khỏi danh sách`
-        : `${m.name} đã ghép sang tài khoản khác — AiiGrow không còn quản lý máy này cho nhà mình`,
-      { con: m.child_id, may: m.id, khoa: `chuyen_nha:${m.id}` }, t);
-  }
-  return cu.length;
-}
-
 /** Kết quả ghép gửi agent — dùng chung cho lần ghép đầu và lần cấp lại token (#685) để hai đường luôn cùng dạng.
  *  childName: khay chào đúng tên Con ngay sau khi cài; không có Con ⇒ bỏ hẳn field (bộ cài 0.2.0/0.2.1 đọc vào string không-null).
  *  dungChung = máy CHUNG (≥ 2 Con) — agent cũ hiện «Máy dùng chung» + màn chọn tên; conDs (#267): Con nối với máy. */
@@ -424,15 +404,16 @@ export function ghepMayGd(code: string, platform: string, tenMay: string, maMayV
     // Máy MỚI có tác tử (Windows/Mac) vào thẳng «Chặn thật» (Thanh 25/10: «cài xong là vô chặn được luôn»; thiết kế 05/11: máy luôn chặn thật,
     // kể cả máy dùng chung): ghi sẵn che_do = chan + che_do_ba_me ⇒ lần đồng bộ đầu agent (Win/Mac) đổi ngay. Máy cũ: lenh-may.ts › cheDoGuiMay luôn gửi «chan».
     const cheDo = cheDoMayMoi(platform, conMot);
-    await t(`insert into devices(id, child_id, family_id, platform, name, token_hash, dung_chung, last_seen, che_do, che_do_ba_me, ma_may)
-             values ($1,$2,$3,$4,$5,$6,$7, now(), $8, $9, $10)`,
+    await t(`insert into devices(id, child_id, family_id, platform, name, token_hash, dung_chung, last_seen, che_do, che_do_ba_me, ma_may, ten_ghep)
+             values ($1,$2,$3,$4,$5,$6,$7, now(), $8, $9, $10, $5)`,
       [id, conMot, m.family_id, platform, tenLuu, sha(token), dsCon.length !== 1, cheDo ?? "giam-sat", !!cheDo, maMay]);
     await ghiNoi(t, { id, family_id: m.family_id }, dsCon);
-    if (maMay) await thuHoiMayCu(t, maMay, id, m.family_id);
+    // «hai nhà một máy» (11/11) + #1336: dòng khác cùng ma_may — ghép lại / chuyển nhà thì cất, máy khác cùng ảnh cài Windows thì giữ
+    const trungMa = maMay ? await thuHoiMayCu(t, maMay, { id, fam: m.family_id, ten: tenLuu, dsCon }, now) : 0;
     await t(`update pair_codes set used_at = $3, device_id = $2 where code = $1`, [code, id, now]);
     // link bộ cài đi kèm mã này (cùng một lần «Ghép máy») hết dùng — máy đã ghép bằng mã
     if (m.goi_cai) await t(`update goi_cai set device_id = coalesce(device_id, $2) where token_hash = $1`, [m.goi_cai, id]);
-    await ghiSuKien(m.family_id, "ghep_may", { platform, ten: tenLuu, ...(cheDo ? { cheDo } : {}), ...(dsCon.length >= 2 ? { soCon: dsCon.length } : {}) },
+    await ghiSuKien(m.family_id, "ghep_may", { platform, ten: tenLuu, ...(cheDo ? { cheDo } : {}), ...(dsCon.length >= 2 ? { soCon: dsCon.length } : {}), ...(trungMa ? { trungMa } : {}) },
       { con: conMot, may: id }, t);
     // «Cài giống máy trước» (L8): chép cài đặt của Con dùng máy đó sang Con của máy mới (cùng Con thì luật đã dùng chung, không cần chép)
     if (m.giong_may) for (const c of dsCon) await saoChepCaiDat(t, m.family_id, m.giong_may, c, id);

@@ -802,9 +802,25 @@ export const SCHEMA_S3 = [
      end if;
    end $$`,
   // 11/11 «hai nhà một máy»: devices.ma_may = SHA-256 hex(MachineGuid / IOPlatformUUID + muối) agent gửi lúc ghép (tuỳ chọn). Ghép lại cùng ma_may
-  // ⇒ bản ghi cũ (nhà cũ hoặc cùng nhà) bị xoá như gỡ máy + sự kiện «may_chuyen_nha» (lib/gia-dinh.ts › ghepMayGd). Agent cũ không gửi ⇒ null.
+  // ⇒ bản ghi cũ (nhà cũ hoặc cùng nhà) rời danh sách như gỡ máy + sự kiện «may_chuyen_nha» (lib/may-trung-ma.ts). Agent cũ không gửi ⇒ null.
   `alter table devices add column if not exists ma_may text`,
   `create index if not exists devices_ma_may on devices(ma_may) where ma_may is not null`,
+  // #1336: ma_may không duy nhất (máy cài từ cùng ảnh ghost trùng MachineGuid). ten_ghep = tên máy agent gửi lúc ghép (name thì Ba Mẹ đổi được).
+  // may_tam_go: dòng devices đã cất vì trùng ma_may (may / tuan_thu = bản chụp dòng, con_ds = Con nối, xin_ds = lời xin đã chuyển sang máy mới moi_id);
+  // máy cũ còn gọi bằng token đó ⇒ khôi phục (lib/may-trung-ma.ts). Không khoá ngoại tới devices vì dòng máy đã xoá.
+  `alter table devices add column if not exists ten_ghep text`,
+  `create table if not exists may_tam_go (
+    device_id text primary key,
+    family_id text not null references families(id) on delete cascade,
+    token_hash text not null unique,
+    may jsonb not null,
+    tuan_thu jsonb,
+    con_ds jsonb not null default '[]',
+    xin_ds jsonb not null default '[]',
+    moi_id text not null,
+    luc timestamptz not null default now()
+  )`,
+  `create index if not exists may_tam_go_gd on may_tam_go(family_id)`,
   // 14/11 «Khoá riêng máy này» (lib/khoa-may.ts): khoá MỘT máy, cùng khoá như children.cau_hinh ({khoa_ngay, khoa_den}) ⇒ taoPolicy gộp vào
   // Policy.khoaNgay sẵn có — agent mọi OS không phải phát lại.
   `alter table devices add column if not exists khoa_may jsonb not null default '{}'`,
