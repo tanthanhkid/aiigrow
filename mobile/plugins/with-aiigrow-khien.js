@@ -18,6 +18,9 @@ const { withEntitlementsPlist, withInfoPlist, withPodfile, withXcodeProject } = 
 const APP_GROUP = "group.vn.aiilab.aiigrow";
 const KEYCHAIN = "vn.aiilab.aiigrow.khien";
 const BGTASK = "vn.aiilab.aiigrow.nhip";
+// Privacy manifest: kho chung là UserDefaults của app group (ConCore/KhoChung.swift) ⇒ app và từng extension phải khai lý do 1C8F.1.
+const RIENG_TU = "ConCore/PrivacyInfo.xcprivacy";
+const KHO_CHUNG = { NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryUserDefaults", NSPrivacyAccessedAPITypeReasons: ["1C8F.1"] };
 const NHOM = "AiiGrowKhien"; // nhóm trong dự án Xcode, trỏ ../ios-khien
 
 const swiftTrong = (NGUON, thuMuc) =>
@@ -27,15 +30,15 @@ const swiftTrong = (NGUON, thuMuc) =>
 const EXTENSIONS = (NGUON) => [
   {
     ten: "AiiGrowMonitor", thuMuc: "Monitor", bundle: "vn.aiilab.aiigrow.monitor",
-    swift: [...swiftTrong(NGUON, "Monitor"), ...swiftTrong(NGUON, "ConCore"), ...swiftTrong(NGUON, "HeThong")], taiNguyen: [],
+    swift: [...swiftTrong(NGUON, "Monitor"), ...swiftTrong(NGUON, "ConCore"), ...swiftTrong(NGUON, "HeThong")], taiNguyen: [RIENG_TU],
   },
   {
     ten: "AiiGrowShieldConfig", thuMuc: "ShieldConfig", bundle: "vn.aiilab.aiigrow.shieldconfig",
-    swift: [...swiftTrong(NGUON, "ShieldConfig"), ...swiftTrong(NGUON, "ConCore")], taiNguyen: ["ShieldConfig/ManChan.xcassets"],
+    swift: [...swiftTrong(NGUON, "ShieldConfig"), ...swiftTrong(NGUON, "ConCore")], taiNguyen: ["ShieldConfig/ManChan.xcassets", RIENG_TU],
   },
   {
     ten: "AiiGrowShieldAction", thuMuc: "ShieldAction", bundle: "vn.aiilab.aiigrow.shieldaction",
-    swift: [...swiftTrong(NGUON, "ShieldAction"), ...swiftTrong(NGUON, "ConCore")], taiNguyen: [],
+    swift: [...swiftTrong(NGUON, "ShieldAction"), ...swiftTrong(NGUON, "ConCore")], taiNguyen: [RIENG_TU],
   },
 ];
 
@@ -62,6 +65,7 @@ function loaiFile(p) {
   if (p.endsWith(".xcassets")) return "folder.assetcatalog";
   if (p.endsWith(".entitlements")) return "text.plist.entitlements";
   if (p.endsWith(".plist")) return "text.plist.xml";
+  if (p.endsWith(".xcprivacy")) return "text.xml";
   return "file";
 }
 
@@ -212,6 +216,10 @@ const withAiiGrowKhien = (config) => {
     c.modResults.contents = boLoaiModule(c.modResults.contents);
     return c;
   });
+
+  // Expo gộp ios.privacyManifests vào ios/AiiGrow/PrivacyInfo.xcprivacy lúc prebuild
+  const rt = config.ios?.privacyManifests ?? {};
+  config.ios = { ...config.ios, privacyManifests: { ...rt, NSPrivacyAccessedAPITypes: [...(rt.NSPrivacyAccessedAPITypes ?? []), KHO_CHUNG] } };
 
   config = withEntitlementsPlist(config, (c) => {
     c.modResults["com.apple.developer.family-controls"] = true;

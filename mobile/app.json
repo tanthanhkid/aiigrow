@@ -25,7 +25,7 @@
     "plugins": [
       "expo-router",
       "./plugins/with-aiigrow-khien",
-      "expo-secure-store",
+      ["expo-secure-store", { "faceIDPermission": "AiiGrow chỉ hỏi Face ID khi cần mở thông tin đăng nhập được khoá trong máy." }],
       "expo-web-browser",
       "expo-notifications",
       "expo-image",
@@ -44,7 +44,7 @@
       [
         "expo-image-picker",
         {
-          "cameraPermission": "AiiGrow dùng camera để Ba Mẹ chụp ảnh đại diện cho con. Ảnh chỉ gia đình xem.",
+          "cameraPermission": "AiiGrow dùng camera để quét mã ghép máy, để Ba Mẹ chụp ảnh đại diện cho con và để Con chụp ảnh bằng chứng nhiệm vụ. Ảnh chỉ gia đình xem.",
           "photosPermission": "AiiGrow cần đọc ảnh bạn chọn làm ảnh đại diện cho con. Ảnh chỉ gia đình xem.",
           "microphonePermission": false
         }
@@ -52,7 +52,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "AiiGrow dùng camera để quét mã ghép máy và để Con chụp ảnh bằng chứng nhiệm vụ. Ảnh chỉ gia đình xem.",
+          "cameraPermission": "AiiGrow dùng camera để quét mã ghép máy, để Ba Mẹ chụp ảnh đại diện cho con và để Con chụp ảnh bằng chứng nhiệm vụ. Ảnh chỉ gia đình xem.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }

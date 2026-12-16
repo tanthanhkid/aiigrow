@@ -1,0 +1,152 @@
+name: quyen-apple
+
+# Rà quyền Apple của app AiiGrow (iOS, khiên Screen Time) và agent Mac. Không chứng chỉ, không profile, không secret.
+#   tinh  — Linux, ~2 phút: entitlements app + 3 extension, bundle id, app group, câu xin quyền NS*UsageDescription khớp mã, privacy manifest,
+#           BGTask / chế độ nền, push, universal link, TCC + ký của agent Mac (mobile/scripts/kiem-quyen-apple.mjs), kèm đối chứng.
+#   khien — macOS: dựng app Expo THẬT với AIIGROW_KHIEN=1 (prebuild, pod install, build Release cho máy thật, không ký) rồi kiem-khien.sh
+#           trên dự án và trên .app. Đối chứng: không khiên, hoặc gói bị bớt phần, thì kiem-khien.sh phải đỏ.
+# Chữ ký, profile, entitlement trong chữ ký chỉ kiểm được ở máy phát: scripts/testflight.sh gọi kiem-khien.sh --ipa.
+# Giả lập và runner không cấp Family Controls ⇒ việc khoá máy có chạy hay không vẫn phải thử trên iPhone thật.
+on:
+  pull_request:
+    paths: &duong
+      - 'mobile/ios-khien/**'
+      - 'mobile/plugins/**'
+      - 'mobile/modules/**'
+      - 'mobile/src/**'          # chỉ job tinh: mã bắt đầu / thôi dùng một API quyền
+      - 'mobile/app.json'
+      - 'mobile/app.config.ts'
+      - 'mobile/package.json'
+      - 'mobile/package-lock.json'
+      - 'mobile/scripts/kiem-khien.sh'
+      - 'mobile/scripts/kiem-quyen-apple.mjs'
+      - 'mobile/scripts/testflight.sh'
+      - 'agent-ios/**'
+      - 'agent-mac/goi/**'
+      - 'agent-mac/Sources/**'
+      - 'server/lib/push.ts'
+      - 'server/lib/ios-link.ts'
+      - '.github/workflows/quyen-apple.yml'
+  push:
+    branches: [main]
+    paths: *duong
+  workflow_dispatch:
+  workflow_call:   # dem.yml (chạy đêm trên main) gọi lại
+
+permissions:
+  contents: read
+
+concurrency:
+  # main: mỗi commit một nhóm — job khien lọc theo diff của riêng commit đó, huỷ lượt cũ là bỏ sót
+  group: quyen-apple-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  EXPO_NO_TELEMETRY: '1'
+
+jobs:
+  tinh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      native: ${{ steps.loc.outputs.native }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          fetch-depth: 2   # HEAD^1 = nhánh gốc (PR: commit gộp) hoặc commit trước (main: squash)
+      - name: Có đụng phần native không
+        id: loc
+        run: |
+          case '${{ github.event_name }}' in
+            pull_request|push)
+              if git diff --name-only HEAD^1 HEAD | tee /dev/stderr | grep -qE '^(mobile/(ios-khien|plugins|modules)/|mobile/(app\.json|app\.config\.ts|package(-lock)?\.json)$|mobile/scripts/(kiem-khien|testflight)\.sh$|\.github/workflows/quyen-apple\.yml$)'
+              then echo native=true; else echo native=false; fi ;;
+            *) echo native=true ;;
+          esac | tee -a "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
+        with:
+          node-version: '22'
+      - name: npm ci (mobile)
+        working-directory: mobile
+        run: npm ci --no-audit --no-fund
+      - name: Kiểm tĩnh + đối chứng
+        working-directory: mobile
+        run: node scripts/kiem-quyen-apple.mjs --doi-chung
+
+  khien:
+    needs: tinh
+    if: needs.tinh.outputs.native == 'true'
+    runs-on: macos-26   # gói dựng sẵn của Expo SDK 58 biên dịch bằng Swift 6.3 ⇒ cần Xcode 26.4+, macos-15 chỉ tới 26.3
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
+        with:
+          node-version: '22'
+      - name: npm ci
+        run: npm ci --no-audit --no-fund
+      - name: Đối chứng — prebuild KHÔNG khiên thì cổng phải báo thiếu
+        run: |
+          AIIGROW_KHIEN=0 CI=1 npx expo prebuild --platform ios --clean --no-install
+          if bash scripts/kiem-khien.sh > khong-khien.txt; then MA=0; else MA=$?; fi
+          cat khong-khien.txt
+          [ "$MA" = 1 ] || { echo "::error::kiem-khien.sh thoát $MA trên dự án không khiên (cần 1)"; exit 1; }
+          for c in 'AiiGrowMonitor' 'AiiGrowShieldConfig' 'AiiGrowShieldAction' 'AiiGrow.entitlements thiếu' 'thiếu BGTask' 'Podfile loại aiigrow-khien'; do
+            grep -q "^  SAI .*$c" khong-khien.txt || { echo "::error::cổng không báo «$c»"; exit 1; }
+          done
+      - name: Prebuild có khiên + pod install
+        env:
+          AIIGROW_KHIEN: '1'
+        run: |
+          CI=1 npx expo prebuild --platform ios --clean --no-install
+          cd ios && pod install
+      - name: kiem-khien.sh trên dự án
+        run: bash scripts/kiem-khien.sh
+      # DerivedData không cache: prebuild --clean sinh lại dự án mỗi lượt nên gần như không dùng lại được, mà kho cache của repo (10 GB) đã đầy.
+      - name: Build Release cho iPhone (không ký)
+        env:
+          AIIGROW_KHIEN: '1'
+          EXPO_PUBLIC_API: https://aiigrow.aiilab.vn
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild build -workspace ios/AiiGrow.xcworkspace -scheme AiiGrow -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO > "$RUNNER_TEMP/build.log" 2>&1 \
+            || { grep -E 'error:|The following build commands failed' -A3 "$RUNNER_TEMP/build.log" | head -60; tail -n 30 "$RUNNER_TEMP/build.log"; exit 1; }
+          grep -E 'warning:.*(ios-khien|Privacy|entitlement|UsageDescription)' "$RUNNER_TEMP/build.log" | sort -u | head -40 || true
+          echo "APP=$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/AiiGrow.app" >> "$GITHUB_ENV"
+      - name: kiem-khien.sh trên .app
+        run: bash scripts/kiem-khien.sh "$APP"
+      - name: Đối chứng — gói bị bớt phần thì cổng phải báo
+        run: |
+          chep() { T="$(mktemp -d)"; B="$T/AiiGrow.app"; cp -cR "$APP" "$B"; }
+          phai_bao() {
+            if bash scripts/kiem-khien.sh "$B" > pha.txt; then echo "::error::cổng vẫn xanh, đáng lẽ báo «$1»"; exit 1; fi
+            grep "^  SAI .*$1" pha.txt || { cat pha.txt; echo "::error::cổng đỏ nhưng không báo «$1»"; exit 1; }
+          }
+          chep; mv "$B/PlugIns/AiiGrowMonitor.appex" "$T/"
+          phai_bao 'thiếu PlugIns/AiiGrowMonitor.appex'
+          chep; mv "$B/PlugIns/AiiGrowShieldConfig.appex/PrivacyInfo.xcprivacy" "$T/"
+          phai_bao 'AiiGrowShieldConfig.appex: PrivacyInfo'
+          chep; plutil -replace CFBundleVersion -string 1 "$B/PlugIns/AiiGrowShieldAction.appex/Info.plist"
+          phai_bao 'AiiGrowShieldAction.appex: số bản lệch app'
+          chep; plutil -remove NSCameraUsageDescription "$B/Info.plist"
+          phai_bao 'AVCaptureDevice mà Info.plist thiếu NSCameraUsageDescription'
+          chep; plutil -replace NSContactsUsageDescription -string thu "$B/Info.plist"
+          phai_bao 'NSContactsUsageDescription mà nhị phân không dùng'
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: quyen-apple-log
+          path: |
+            ${{ runner.temp }}/build.log
+            mobile/khong-khien.txt
+            mobile/pha.txt
+            mobile/ios/AiiGrow/Info.plist
+            mobile/ios/AiiGrow/AiiGrow.entitlements
+          if-no-files-found: ignore
+          retention-days: 7
