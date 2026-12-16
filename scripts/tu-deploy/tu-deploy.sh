@@ -58,7 +58,7 @@ canh_bao() {   # máy Con rời danh sách mà vẫn gọi về (server/lib/may-
 }
 
 deploy() {
-  local ban cu moi="" c n=0 ma tep o b lan
+  local ban cu moi="" cho="" c n=0 ma tep o b lan
   ban="$(tren_vps 'cat /opt/aiigrow/current/BAN' | tr -d '[:space:]')"
   [[ "$ban" =~ ^[0-9a-f]{7,40}$ ]] || { ghi "không đọc được bản đang chạy trên VPS («${ban:0:40}»)"; exit 0; }
   if ! cu="$(git rev-parse -q --verify "$ban^{commit}")" || ! git merge-base --is-ancestor "$cu" origin/main; then
@@ -70,10 +70,10 @@ deploy() {
   for c in $(git rev-list --first-parent -n 8 "$cu..origin/main"); do
     git diff --quiet "$cu" "$c" -- server mobile ':!server/nghiem-thu' ':!server/lib/*.test.ts' ':!mobile/ios-khien' ':!mobile/scripts' ':!mobile/*.md' && break
     if o="$(co_han 300 ${TD_CONG:-node scripts/ci/cong.mjs main} --sha "$c")"; then moi=$c; break; fi
-    n=$((n + 1)); mot_lan "${c:0:8} chưa đạt cổng: $(grep -vE '^ *xanh' <<<"$o" | tr -s ' ' | cut -d' ' -f2-7 | paste -sd';' - | cut -c1-300)"
+    n=$((n + 1)); cho="$cho${c:0:8} chưa đạt cổng: $(grep -vE '^ *xanh' <<<"$o" | tr -s ' ' | cut -d' ' -f2-7 | paste -sd';' - | cut -c1-300) · "
   done
   if [ -z "$moi" ]; then
-    [ $n = 0 ] || exit 0
+    [ $n = 0 ] || { mot_lan "$cho"; exit 0; }
     mot_lan "không có gì để deploy (đang chạy $ban)"
     # người đã deploy tay qua chỗ vướng, hoặc trang ngoài đã vào lại được ⇒ issue hết lý do
     if [ -n "$(ls "$TT" | grep -xE 'mo-(loi|ngoai-main|luoc-do|cho-may)')" ] && kiem_ngoai "$cu"; then rm -f "$TT/lan-loi"; dong_het "Máy chủ đang chạy \`$ban\`, không còn gì chờ deploy; trang + API trả 200."; fi
