@@ -1,7 +1,7 @@
 // #1336 «hai máy trùng maMay»: ma_may = băm định danh hệ điều hành (Windows: MachineGuid) — hai máy cài từ cùng một ảnh ghost / clone có CÙNG
 // ma_may (và thường cùng tên máy), nên trùng ma_may KHÔNG đủ để kết luận «chính máy này ghép lại». Máy chủ không phân biệt được lúc ghép, nhưng
 // phân biệt được SAU đó: ghép lại trên cùng một máy ghi đè token cũ ⇒ token cũ không bao giờ được dùng nữa; token cũ còn gọi tới sau khi máy mới
-// đã đồng bộ ⇒ chắc chắn là một máy khác. Vì vậy:
+// đã đồng bộ (và qua vài phút đệm cho dịch vụ cũ dừng hẳn) ⇒ là một máy khác. Vì vậy:
 //   • cùng nhà, khác Con hoặc khác tên máy lúc ghép ⇒ GIỮ cả hai dòng. Nếu thật ra là một máy, dòng cũ im > 30 ngày thì cron cất (donMayGhepLai),
 //     hoặc Ba Mẹ xoá hẳn sau 24 giờ im (lenh-may.ts › banGhepLai).
 //   • còn lại (ghép lại bình thường, hoặc máy sang nhà khác) ⇒ CẤT dòng cũ vào may_tam_go: rời danh sách + token 401 như gỡ máy, nhưng máy cũ còn
@@ -12,6 +12,10 @@ import { sha } from "./auth.ts";
 import { chuanHoaTen, daDongBo, GHEP_LAI_MS, mayTuToken, type May } from "./gia-dinh.ts";
 import { ghiNoi, idConMay } from "./may-nhieu-con.ts";
 import { canhBao, ghiSuKien } from "./nhat-ky.ts";
+
+/** Khoảng đệm sau lúc cất: dịch vụ CŨ của chính máy vừa ghép lại có thể còn một lượt gọi dở bằng token cũ dù token mới đã đồng bộ (cấu hình đọc đầu
+ *  lượt, bộ cài chưa dừng dịch vụ) ⇒ chưa tính là máy khác. Máy khác thật thì gọi đều mỗi phút nên chỉ về trễ chừng này. */
+export const DEM_KHOI_PHUC_MS = 5 * 60_000;
 
 type MayCu = { id: string; family_id: string; child_id: string | null; name: string };
 
@@ -26,6 +30,13 @@ async function catMay(t: Q, m: MayCu, moi: string, now: Date, xin: string[] = []
     [m.id, JSON.stringify(con), JSON.stringify(xin), moi, now]);
   await t(`update lenh_may set trang_thai = 'huy' where device_id = $1 and trang_thai = 'cho'`, [m.id]);
   await t(`delete from devices where id = $1`, [m.id]);
+}
+
+/** Ghi lại một dòng từ bản chụp, CHỈ các cột bản chụp có: cột thêm vào bảng sau lúc chụp nhận giá trị mặc định (ghi null thì cột `not null` báo lỗi). */
+async function ghiBanChup(t: Q, bang: "devices" | "tuan_thu_may", dong: Record<string, unknown>) {
+  const cot = (await t<{ column_name: string }>(`select column_name from information_schema.columns where table_schema = current_schema() and table_name = $1`, [bang]))
+    .map((x) => x.column_name).filter((c) => c in dong).map((c) => `"${c}"`).join(", ");
+  await t(`insert into ${bang}(${cot}) select ${cot} from jsonb_populate_record(null::${bang}, $1::text::jsonb)`, [JSON.stringify(dong)]);
 }
 
 /** Máy vừa ghép (`moi`) mang `maMay` ⇒ xử lý các dòng KHÁC cùng ma_may (xem đầu tệp). Nhà cũ có sự kiện + cảnh báo «may_chuyen_nha», KHÔNG lộ nhà
@@ -45,6 +56,8 @@ export async function thuHoiMayCu(t: Q, maMay: string, moi: { id: string; fam: s
       const conCu = await idConMay(m.id, t);
       const khacCon = conCu.length > 0 && moi.dsCon.length > 0 && !conCu.some((c) => moi.dsCon.includes(c));
       if (khacCon || (m.ten_goc && gon(m.ten_goc) !== gon(moi.ten))) { giu++; continue; }
+      // dòng cất trước đó đang chờ máy `m` đồng bộ ⇒ nay chờ máy mới. Làm TRƯỚC khi khoá requests: cùng thứ tự khoá với khoiPhucMay (không kẹt khoá)
+      await t(`update may_tam_go set moi_id = $2 where moi_id = $1`, [m.id, moi.id]);
       // #1035: cùng nhà ghép lại ⇒ lời xin đang chờ của bản cũ chuyển sang máy mới (không bị coi là «máy đã gỡ» rồi huỷ)
       xin = (await t<{ id: string }>(`update requests set device_id = $2 where device_id = $1 and trang_thai = 'cho' returning id`, [m.id, moi.id])).map((r) => r.id);
     }
@@ -59,7 +72,7 @@ export async function thuHoiMayCu(t: Q, maMay: string, moi: { id: string; fam: s
 }
 
 /** Token không có trong devices nhưng thuộc một dòng đã cất ⇒ máy đó vẫn đang chạy = máy KHÁC với máy ghép sau ⇒ đưa lại đúng nhà cũ, Con cũ, cùng
- *  id + token (agent không phải làm gì). Chỉ khi máy mới đã đồng bộ (hoặc không còn dòng, hoặc đã quá hạn ghép lại #685): trước đó có thể là dịch vụ
+ *  id + token (agent không phải làm gì). Chỉ sau DEM_KHOI_PHUC_MS và khi máy mới đã đồng bộ (hoặc không còn dòng, hoặc đã quá hạn ghép lại #685): trước đó có thể là dịch vụ
  *  cũ của chính máy đang cài, chưa kịp dừng. Không khôi phục ⇒ undefined (401 như cũ). */
 export async function khoiPhucMay(token: string, now = new Date()): Promise<May | undefined> {
   const h = sha(token);
@@ -67,15 +80,15 @@ export async function khoiPhucMay(token: string, now = new Date()): Promise<May 
     const r = (await t<{ device_id: string; family_id: string; may: Record<string, unknown>; tuan_thu: Record<string, unknown> | null; con_ds: string[]; xin_ds: string[];
       moi_id: string; luc: Date }>(`select * from may_tam_go where token_hash = $1 for update`, [h]))[0];
     if (!r) return;                                              // token lạ, hoặc yêu cầu song song vừa khôi phục xong (đọc lại devices ở dưới)
+    if (now.getTime() - new Date(r.luc).getTime() < DEM_KHOI_PHUC_MS) return;
     const moi = (await t<{ id: string; status: unknown }>(`select id, status from devices where id = $1`, [r.moi_id]))[0];
     if (moi && now.getTime() - new Date(r.luc).getTime() <= GHEP_LAI_MS && !(await daDongBo(moi.id, moi.status, t))) return;
     await t(`delete from may_tam_go where device_id = $1`, [r.device_id]);
     // family_id lấy ở cột (nhà có thể đã gộp sang nhà mời — thanh-vien.ts); Con, phiên, danh sách app dựng lại bên dưới / ở lần đồng bộ kế
     const may = { ...r.may, family_id: r.family_id, child_id: null, dung_chung: true, con_dang_dung: null, dang_nhap_luc: null, ba_me_den: null, ba_me_tu: null,
       app_bam: null, app_luc: null, app_dau_luc: null };
-    await t(`insert into devices select (jsonb_populate_record(null::devices, $1::text::jsonb)).*`, [JSON.stringify(may)]);
-    if (r.tuan_thu) await t(`insert into tuan_thu_may select (jsonb_populate_record(null::tuan_thu_may, $1::text::jsonb)).*`,
-      [JSON.stringify({ ...r.tuan_thu, family_id: r.family_id })]);
+    await ghiBanChup(t, "devices", may);
+    if (r.tuan_thu) await ghiBanChup(t, "tuan_thu_may", { ...r.tuan_thu, family_id: r.family_id });
     const con = (await t<{ id: string }>(`select id from children where family_id = $1 and id = any($2::text[])`, [r.family_id, r.con_ds])).map((x) => x.id);
     await ghiNoi(t, { id: r.device_id, family_id: r.family_id }, con);
     await t(`update requests set device_id = $1 where id = any($2::text[]) and device_id = $3 and trang_thai = 'cho'`, [r.device_id, r.xin_ds, r.moi_id]);

@@ -36,6 +36,8 @@ async function ghep(fam: string, con: string, maMay: string, tenMay = "DESKTOP-A
 const dongBo = async (m: Ghep) => (await dv("dong-bo", { tok: m.token, body: { status: { agent: "windows", cheDo: "chan" } } })).status;
 const dsMay = async (fam: string) => (await q<{ id: string }>(`select id from devices where family_id = $1`, [fam])).map((x) => x.id).sort();
 const conCua = async (id: string) => (await q<{ child_id: string | null }>(`select child_id from devices where id = $1`, [id]))[0]?.child_id;
+/** Lùi lúc cất máy qua khoảng đệm khôi phục (DEM_KHOI_PHUC_MS). */
+const quaDem = (id: string) => q(`update may_tam_go set luc = luc - interval '6 minutes' where device_id = $1`, [id]);
 const soSuKien = async (fam: string, loai: string) => (await q(`select 1 from events where family_id = $1 and loai = $2`, [fam, loai])).length;
 
 test("cùng nhà, khác Con, trùng cả maMay lẫn tên máy ⇒ cả hai còn trong nhà, hai token độc lập, không báo chuyển nhà", async () => {
@@ -90,6 +92,7 @@ test("cùng nhà, cùng Con, trùng cả tên: máy kia còn chạy ⇒ tự v�
   await q(`insert into requests(id, child_id, device_id, loai, gia_tri, het_han) values ('xin1336', $1, $2, 'mo_web', 'vidu.vn', '2099-01-01')`, [con1, a.deviceId]);
   const b = await ghep(fam, con1, ma);
   assert.deepEqual(await dsMay(fam), [b.deviceId]);
+  await quaDem(a.deviceId);
   assert.equal(await dongBo(a), 401, "máy mới chưa đồng bộ: có thể là dịch vụ cũ của chính máy đang cài");
   assert.equal(await dongBo(b), 200);
   // hai yêu cầu song song của máy A ⇒ khôi phục đúng một lần
@@ -128,6 +131,7 @@ test("máy chuyển nhà: nhà cũ hết máy, không điều khiển được m
   assert.equal(await dongBo(moi), 200);
   assert.deepEqual(await dsMay(A.fam), [], "máy đã chuyển chỉ dùng token mới ⇒ nhà cũ không có lại máy");
 
+  await quaDem(cu.deviceId);
   // token cũ vẫn được gọi ⇒ đó là một máy khác, về đúng nhà A; máy ở nhà B không đổi
   assert.equal(await dongBo(cu), 200);
   assert.deepEqual([await dsMay(A.fam), await dsMay(B.fam)], [[cu.deviceId], [moi.deviceId]]);
@@ -138,6 +142,34 @@ test("máy chuyển nhà: nhà cũ hết máy, không điều khiển được m
   await ghep(B.fam, B.con2, ma);
   assert.deepEqual(await dsMay(A.fam), []);
   assert.equal((await q(`select 1 from alerts where family_id = $1 and loai = 'may_chuyen_nha'`, [A.fam])).length, 1);
+});
+
+test("lượt gọi dở của dịch vụ cũ ngay sau khi ghép lại ⇒ không sinh máy ma; ghép lại liền hai lần ⇒ chờ máy mới nhất đồng bộ", async () => {
+  const { fam, con1 } = await nha("GoiDo"), ma = maMoi();
+  const a = await ghep(fam, con1, ma);
+  assert.equal(await dongBo(a), 200);
+  const b = await ghep(fam, con1, ma);
+  assert.equal(await dongBo(b), 200);
+  assert.equal(await dongBo(a), 401, "còn trong khoảng đệm");
+  const c = await ghep(fam, con1, ma);
+  await quaDem(a.deviceId);
+  assert.equal(await dongBo(a), 401, "máy C chưa đồng bộ");
+  assert.deepEqual(await dsMay(fam), [c.deviceId]);
+  assert.equal(await dongBo(c), 200);
+  assert.equal(await dongBo(a), 200);
+  assert.deepEqual(await dsMay(fam), [a.deviceId, c.deviceId].sort());
+});
+
+test("bản chụp cất trước khi bảng có thêm cột not null ⇒ vẫn khôi phục được, cột mới nhận mặc định", async () => {
+  const { fam, con1 } = await nha("CotMoi"), ma = maMoi();
+  const a = await ghep(fam, con1, ma);
+  assert.equal(await dongBo(a), 200);
+  const b = await ghep(fam, con1, ma);
+  assert.equal(await dongBo(b), 200);
+  await quaDem(a.deviceId);
+  await q(`update may_tam_go set may = may - 'khoa_may', tuan_thu = tuan_thu - 'van_de' where device_id = $1`, [a.deviceId]);
+  assert.equal(await dongBo(a), 200);
+  assert.deepEqual((await q<{ khoa_may: unknown }>(`select khoa_may from devices where id = $1`, [a.deviceId]))[0].khoa_may, {});
 });
 
 test("máy mới ghép xong mà không bao giờ đồng bộ ⇒ quá hạn ghép lại (60 phút) máy cũ vẫn về được; Con đã xoá ⇒ về mà chưa gắn Con", async () => {
