@@ -1,7 +1,7 @@
 name: dem
 
-# Chạy ĐỦ bộ CI trên main mỗi đêm (~02:15 giờ VN), kể cả nền tảng không có commit trong ngày — bắt lỗi lọt qua do PR merge không chờ CI,
-# runner/SDK đổi, phụ thuộc trôi. Không chặn merge, không chặn deploy (luật: merge + deploy ngay, CI chỉ báo).
+# Chạy ĐỦ bộ CI trên main mỗi đêm (~02:15 giờ VN), kể cả nền tảng không có commit trong ngày — bắt lỗi do runner/SDK đổi,
+# phụ thuộc trôi, và job macOS (check `cong` của PR không tính). Không chặn merge, không chặn deploy.
 #   Lượt đỏ  ⇒ mở (hoặc comment vào) issue «CI đêm trên main đỏ» nhãn loi + ci-dem, kèm link run + artifact ảnh/log.
 #   Lượt xanh ⇒ issue ci-dem đang mở được comment «xanh lại» rồi đóng.
 # Các workflow con nhận `on: workflow_call`; nhóm concurrency của chúng có github.workflow (= «dem» khi được gọi) ⇒ push main

@@ -1,0 +1,30 @@
+name: cong
+
+# Check BẮT BUỘC duy nhất của nhánh main (ruleset «khoa-main»): đọc kết quả mọi workflow của PR ở đúng commit rồi kết luận xanh / đỏ.
+# Vì sao không bắt buộc thẳng từng workflow: chúng lọc `paths` ⇒ PR không đụng tới thì GitHub không tạo run và check treo «expected» mãi.
+# Luật chi tiết (thiếu / đang chạy / đỏ / runner macOS không tính): đầu scripts/ci/cong.mjs. Thêm workflow mới: không phải khai gì ở đây.
+# Workflow khác đỏ rồi chạy lại xanh ⇒ chạy lại job này: gh run rerun <id run cong>.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+concurrency:
+  group: cong-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cong:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110   # agent-win (đụng server/lib) ~35 phút; hàng chờ runner dài thì lâu hơn — CONG_HAN_PHUT 100 trong cong.mjs
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+      - name: Test luật của cổng
+        run: node --test scripts/ci/*.test.mjs
+      - name: Chờ và đọc các check của commit này
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/cong.mjs pr --pr ${{ github.event.pull_request.number }} --sha ${{ github.event.pull_request.head.sha }}
