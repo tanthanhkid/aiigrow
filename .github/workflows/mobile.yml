@@ -30,7 +30,7 @@ permissions:
 
 concurrency:
   group: mobile-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}   # main: lượt đang chạy phải xong — tự deploy cần một commit có đủ kết quả
 
 env:
   TZ: Asia/Ho_Chi_Minh

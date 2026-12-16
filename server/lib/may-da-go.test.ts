@@ -108,6 +108,8 @@ test("đổi token của cùng dòng máy ⇒ token cũ có dấu, token mới k
 test("gỡ qua đường có sự kiện ⇒ lý do lấy từ sự kiện của đúng máy đó", async () => {
   const m = await may(), k = await may();
   await g.goMay(k.fam, k.id);
+  await luiGo(k.tok, T0);
+  assert.equal(JSON.parse((await goiDeu(k.tok, 120, new Date(+T0 + PHUT)))[0]).lyDo, "go_may", "máy gỡ thường không bị ghi là đường xoá lạ");
   await q(`insert into events(id, family_id, device_id, loai, chi_tiet) values ('e-dago', $1, $2, 'go_may', '{"cach":"xoa_han"}')`, [m.fam, m.id]);
   await q(`delete from devices where id = $1`, [m.id]); await luiGo(m.tok, T0);
   const log = await goiDeu(m.tok, 120, new Date(+T0 + PHUT));

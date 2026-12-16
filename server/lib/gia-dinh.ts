@@ -461,7 +461,7 @@ export async function goMay(fam: string, mayId: string, nguoi?: string) {
   const d = await one<{ id: string; child_id: string | null; name: string }>(`select id, child_id, name from devices where id = $1 and family_id = $2`, [mayId, fam]);
   if (!d) throw new LoiNghiepVu("khong_thay", "Không thấy thiết bị", 404);
   await q(`delete from devices where id = $1`, [d.id]);
-  await ghiSuKien(fam, "go_may", { ten: d.name }, { con: d.child_id, nguoi });
+  await ghiSuKien(fam, "go_may", { ten: d.name }, { con: d.child_id, may: d.id, nguoi });
 }
 
 // ---------------------------------------------------------------- mức bảo vệ (FR-01.03)
