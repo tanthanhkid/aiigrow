@@ -25,6 +25,7 @@ X
 cat > "$T/bin/gh" <<'X'
 #!/usr/bin/env node
 const fs = require("fs"), F = process.env.T + "/issues.json", a = process.argv.slice(2), ds = JSON.parse(fs.readFileSync(F)), co = (k) => a[a.indexOf(k) + 1];
+if (fs.existsSync(process.env.T + "/gh-hong")) process.exit(1);
 const than = () => fs.readFileSync(0, "utf8"), luu = () => fs.writeFileSync(F, JSON.stringify(ds, null, 1)), i = ds.find((x) => String(x.number) === a[2]);
 if (a[0] === "issue" && a[1] === "list") console.log(JSON.stringify(ds.filter((x) => x.nhan.includes(co("--label")) && (co("--state") === "all" || x.state === "OPEN") && !x.moi)));   // như GitHub thật: danh sách không thấy issue vừa mở
 else if (a[1] === "view") console.log(JSON.stringify(i));
@@ -54,15 +55,16 @@ touch "$T/tt/TAM-DUNG"; D=$(gop server/a.ts 3); chay; xem "công tắc tạm d�
 echo 10 > "$T/ma-deploy"; chay; xem "bản mới hỏng, tự về bản cũ ⇒ một issue" "$(goi) $(cat "$T/BAN") $(iss)" "3 ${B:0:8} O0"
 chay; xem "hỏng lần 2 ⇒ comment, không issue mới" "$(goi) $(iss)" "4 O1"
 chay; chay; xem "đã hỏng 2 lần ⇒ không thử nữa, không comment nữa" "$(goi) $(iss)" "4 O1"
-echo 0 > "$T/ma-deploy"; E=$(gop server/a.ts 4); chay; xem "commit mới hơn deploy được ⇒ đóng issue" "$(goi) $(cat "$T/BAN") $(iss)" "5 ${E:0:8} C2"
-echo 12 > "$T/ma-deploy"; gop server/a.ts 5 >/dev/null; chay; xem "đang có lượt deploy khác ⇒ nhường, không tính là hỏng" "$(goi) $(iss) $([ -f "$T/tt/lan-loi" ] && echo co || echo khong)" "6 C2 khong"
-echo 0 > "$T/ma-deploy"; touch "$T/web-hong"; chay; xem "deploy xong mà trang ngoài không trả 200 ⇒ issue" "$(goi) $(iss)" "7 C2 O0"; rm "$T/web-hong"
-chay; xem "trang vào lại được ⇒ đóng issue, không deploy lại" "$(goi) $(iss)" "7 C2 C1"
-F=$(gop server/lib/schema.ts '  `alter table devices drop column ma_may`,'); chay; chay; xem "lược đồ xoá cột ⇒ không deploy, một issue" "$(goi) $(iss)" "7 C2 C1 O0"
+touch "$T/gh-hong"; echo 11 > "$T/ma-deploy"; gop server/a.ts 3b >/dev/null; chay; chay; rm "$T/gh-hong"; chay; chay; xem "GitHub lỗi đúng lúc deploy hỏng ⇒ lượt sau gửi lại, không mất" "$(goi) $(iss) $(ls "$T/tt/cho-gui" | wc -l | tr -d ' ')" "6 O2 0"
+echo 0 > "$T/ma-deploy"; E=$(gop server/a.ts 4); chay; xem "commit mới hơn deploy được ⇒ đóng issue" "$(goi) $(cat "$T/BAN") $(iss)" "7 ${E:0:8} C3"
+echo 12 > "$T/ma-deploy"; gop server/a.ts 5 >/dev/null; chay; xem "đang có lượt deploy khác ⇒ nhường, không tính là hỏng" "$(goi) $(iss) $([ -f "$T/tt/lan-loi" ] && echo co || echo khong)" "8 C3 khong"
+echo 0 > "$T/ma-deploy"; touch "$T/web-hong"; chay; xem "deploy xong mà trang ngoài không trả 200 ⇒ issue" "$(goi) $(iss)" "9 C3 O0"; rm "$T/web-hong"
+chay; xem "trang vào lại được ⇒ đóng issue, không deploy lại" "$(goi) $(iss)" "9 C3 C1"
+F=$(gop server/lib/schema.ts '  `alter table devices drop column ma_may`,'); chay; chay; xem "lược đồ xoá cột ⇒ không deploy, một issue" "$(goi) $(iss)" "9 C3 C1 O0"
 echo "${F:0:8}" > "$T/BAN"; (cd "$T/goc"; git checkout -q -b nhanh; echo z > server/z.ts; git add -A; git commit -qm z; git rev-parse --short=8 HEAD > "$T/BAN-la"; git checkout -q main)
-git -C "$T/lam" fetch -q origin nhanh; cp "$T/BAN-la" "$T/BAN"; gop server/a.ts 6 >/dev/null; chay; chay; xem "VPS chạy bản ngoài main ⇒ không đè, một issue" "$(goi) $(iss)" "7 C2 C1 O0 O0"
-echo "${F:0:8}" > "$T/BAN"; chay; xem "về lại main ⇒ deploy, đóng hết issue của tự deploy" "$(goi) $(iss)" "8 C2 C1 C1 C1"
+git -C "$T/lam" fetch -q origin nhanh; cp "$T/BAN-la" "$T/BAN"; gop server/a.ts 6 >/dev/null; chay; chay; xem "VPS chạy bản ngoài main ⇒ không đè, một issue" "$(goi) $(iss)" "9 C3 C1 O0 O0"
+touch "$T/lam/.git/index.lock"; echo "${F:0:8}" > "$T/BAN"; chay; xem "index.lock mồ côi + về lại main ⇒ deploy, đóng hết issue của tự deploy" "$(goi) $(iss)" "10 C3 C1 C1 C1"
 M='{"ma":"abcDEF123456","nen":"windows","ban":"0.2.63","lyDo":"khong_ro","soLan":99,"goLuc":"2026-12-16T01:00:00Z","goiDau":"2026-12-16T01:00:00Z","goiCuoi":"2026-12-16T05:00:00Z"}'
-echo "[$M]" > "$T/mmc.json"; chay; chay; chay; xem "máy mồ côi gọi mãi ⇒ một issue" "$(iss)" "C2 C1 C1 C1 O0"
-echo "[$M,${M/abcDEF/zzzDEF}]" > "$T/mmc.json"; touch "$T/tt/TAM-DUNG"; chay; chay; xem "thêm máy ⇒ vào issue đó; tạm dừng deploy vẫn cảnh báo" "$(iss)" "C2 C1 C1 C1 O1"
+echo "[$M]" > "$T/mmc.json"; chay; chay; chay; xem "máy mồ côi gọi mãi ⇒ một issue" "$(iss)" "C3 C1 C1 C1 O0"
+echo "[$M,${M/abcDEF/zzzDEF}]" > "$T/mmc.json"; touch "$T/tt/TAM-DUNG"; chay; chay; xem "thêm máy ⇒ vào issue đó; tạm dừng deploy vẫn cảnh báo" "$(iss)" "C3 C1 C1 C1 O1"
 [ $SAI = 0 ] && echo "== mọi ca ĐẠT" || { echo "== có ca SAI"; exit 1; }

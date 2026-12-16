@@ -30,6 +30,8 @@ cat > "$P" <<X
 </dict></plist>
 X
 plutil -lint -s "$P"
+# đang có lượt deploy dở ⇒ chờ xong rồi mới thay job (bootout giữa chừng để lại tiến trình dựng mồ côi)
+/usr/bin/lockf -k -s -t 2700 "$HOME/.aiigrow-tu-deploy/khoa" /usr/bin/true || { echo "Lượt deploy đang chạy quá 45 phút — thử lại sau"; exit 1; }
 launchctl bootout "gui/$(id -u)/$NHAN" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$P"
 echo "Đã bật $NHAN (checkout $DICH). Tạm dừng: touch ~/.aiigrow-tu-deploy/TAM-DUNG · nhật ký: ~/Library/Logs/aiigrow-tu-deploy.log"
