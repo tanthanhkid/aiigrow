@@ -8,6 +8,7 @@
 #   ./scripts/testflight.sh --khong-up   dừng sau validate
 #   ./scripts/testflight.sh --bo-kiem-ci bỏ cổng CI (sửa gấp)
 set -euo pipefail
+export LANG="${LANG:-en_US.UTF-8}"      # pod install hỏng khi gọi từ launchd / phiên nền không có LANG
 KHONG_UP=0; BO_CI=""
 for a in "$@"; do case "$a" in --khong-up) KHONG_UP=1 ;; --bo-kiem-ci) BO_CI=--bo-kiem-ci ;; *) echo "tham số lạ: $a" >&2; exit 2 ;; esac; done
 GOC="$(cd "$(dirname "$0")/.." && pwd)"; cd "$GOC"
