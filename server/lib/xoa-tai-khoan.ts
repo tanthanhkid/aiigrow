@@ -37,6 +37,7 @@ import { bangLog, donLogCu } from "./log-may.ts";
 import { donWebCu } from "./web.ts";
 import { donHetHan } from "./don-het-han.ts";
 import { donMayGhepLai, donMayTamGo } from "./may-trung-ma.ts";
+import { donMayDaGo } from "./may-da-go.ts";
 import { donNhaChoXoa, quetMayMoCoi } from "./rut-lai-nha.ts";
 
 const XOA_SAI_TOI_DA = 5;
@@ -158,6 +159,7 @@ export async function chayDonKiemToan(now = new Date()): Promise<number | null> 
     // #1336 (may-trung-ma.ts): dòng máy cũ im lâu đã có bản ghép sau ⇒ cất; dòng cất quá 180 ngày ⇒ xoá
     await donMayGhepLai(now).catch((e) => console.error("cron: cất máy đã ghép lại lỗi", e));
     await donMayTamGo(now).catch((e) => console.error("cron: dọn máy đã cất lỗi", e));
+    await donMayDaGo(now).catch((e) => console.error("cron: dọn dấu máy đã gỡ lỗi", e));
     await donUsageCu(now).catch((e) => console.error("cron: dọn usage cũ lỗi", e));     // sau việc bắt buộc: usage lỗi/quá giờ không chặn, lần sau dọn tiếp
     // #928 (rut-lai-nha.ts): vỏ nhà cũ quá 7 ngày rút lại ⇒ xoá hẳn; máy mồ côi (nhà không còn người lớn / không còn bé) ⇒ an toàn + báo Ba Mẹ
     await donNhaChoXoa(now).catch((e) => console.error("cron: xoá nhà cũ quá hạn rút lại lỗi", e));

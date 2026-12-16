@@ -2,7 +2,13 @@
 # Đưa máy chủ AiiGrow (server/, Next.js) lên VPS của Thanh — thay Vercel từ 06/11/2026 (team Hobby bị Vercel chặn mềm vì vượt fair-use CPU).
 #   scripts/deploy-vps.sh             # dựng trên Mac (standalone) rồi đẩy tar qua ssh + pm2 chạy bản mới (kiểm sức khoẻ, hỏng thì tự quay lại bản cũ)
 #   scripts/deploy-vps.sh --chi-dung  # chỉ dựng, không đẩy
-#   scripts/deploy-vps.sh --ep        # cho đẩy cả khi cây bẩn / HEAD khác origin/main (sửa gấp — Thanh bảo)
+#   scripts/deploy-vps.sh --ep        # cho đẩy cả khi cây bẩn / HEAD khác origin/main (sửa gấp) — vẫn đòi nghiệm thu
+#   scripts/deploy-vps.sh --bo-nghiem-thu   # SỬA GẤP: đẩy khi nghiệm thu đỏ / chưa chạy. Phải gõ rõ cờ này; ghi lý do vào PR / issue
+#   scripts/deploy-vps.sh --tu-dong   # chỉ scripts/tu-deploy dùng: HEAD là commit trên main (không cần mới nhất), BAN_DANG_CHAY = bản nó vừa đọc trên VPS
+# CỔNG: job «bat-buoc» của workflow nghiem-thu (server/nghiem-thu/chay.mjs --bat-buoc) phải xanh ở ĐÚNG commit này; đỏ hoặc chưa chạy ⇒ không đẩy.
+#   Nhánh chưa vào main: gh workflow run nghiem-thu --ref <nhánh>, xanh rồi chạy với --ep.
+# Merge vào main thì Mac tự deploy (đầu scripts/tu-deploy/tu-deploy.sh) — script này chạy tay khi cần ngay.
+# Mã thoát: 10 bản mới không lên, đã quay về bản cũ · 11 bản cũ cũng không lên (PROD ĐANG HỎNG) · 12 có lượt deploy khác đang chạy · 13 bản trên VPS đã đổi giữa chừng
 # Trước khi đẩy một lô: scripts/deploy-prod.sh --chi-kiem trên bản sạch origin/main (cổng kiểm localhost).
 # KHÔNG dựng trên VPS (1 vCPU / 2 GB — next build từng OOM). Bản dựng: server/.next/standalone + .next/static + public.
 # Trên VPS (ssh host VPS_HOST, mặc định trinity-crm):
@@ -17,13 +23,21 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VPS="${VPS_HOST:-trinity-crm}"
-CHI_DUNG=0; EP=0
-for a in "$@"; do case "$a" in --chi-dung) CHI_DUNG=1;; --ep) EP=1;; *) echo "Cờ lạ: $a"; exit 2;; esac; done
+CHI_DUNG=0; EP=0; BO_NT=0; TU_DONG=0
+for a in "$@"; do case "$a" in --chi-dung) CHI_DUNG=1;; --ep) EP=1;; --bo-nghiem-thu) BO_NT=1;; --tu-dong) TU_DONG=1;; *) echo "Cờ lạ: $a"; exit 2;; esac; done
 SHA="$(git rev-parse --short HEAD)"
 if [ $CHI_DUNG = 0 ] && [ $EP = 0 ]; then
   git fetch -q origin
   [ -z "$(git status --porcelain -- server mobile)" ] || { echo "server/ hoặc mobile/ có thay đổi chưa commit — commit/stash trước (hoặc --ep)"; exit 1; }
-  [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || { echo "HEAD khác origin/main — git checkout --detach origin/main (hoặc --ep)"; exit 1; }
+  if [ $TU_DONG = 1 ]; then git merge-base --is-ancestor HEAD origin/main || { echo "HEAD không nằm trên origin/main"; exit 1; }
+  else [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || { echo "HEAD khác origin/main — git checkout --detach origin/main (hoặc --ep)"; exit 1; }; fi
+fi
+if [ $CHI_DUNG = 0 ]; then
+  if [ $BO_NT = 1 ]; then echo "!! BỎ QUA nghiệm thu (--bo-nghiem-thu) cho $SHA"
+  elif [ -n "$(git status --porcelain -- server mobile)" ]; then echo "Cây bẩn: bản này không phải commit nào nên không có nghiệm thu — commit rồi chạy nghiệm thu, hoặc sửa gấp: thêm --bo-nghiem-thu"; exit 1
+  elif ! node scripts/ci/cong.mjs nghiem-thu --sha "$(git rev-parse HEAD)"; then
+    echo "DỪNG — nghiệm thu chưa ĐẠT cho $SHA (xem dòng trên). Chạy: gh workflow run nghiem-thu --ref <nhánh>; sửa gấp: thêm --bo-nghiem-thu"; exit 1
+  fi
 fi
 
 echo "== Dựng $SHA"
@@ -59,22 +73,25 @@ SSH=(ssh -o ConnectTimeout=30 -o ControlMaster=auto -o "ControlPath=$HOME/.ssh/c
 # tar qua ssh (rsync của macOS là openrsync, lỗi cờ vẫn thoát 0 — memory macos-openrsync-nuot-rsync); tar giữ symlink node_modules/.pnpm
 COPYFILE_DISABLE=1 tar czf - --no-xattrs --no-mac-metadata -C "$GOI" . | "${SSH[@]}" "mkdir /opt/aiigrow/releases/$BAN.tam && tar xzf - -C /opt/aiigrow/releases/$BAN.tam && mv /opt/aiigrow/releases/$BAN.tam /opt/aiigrow/releases/$BAN"
 "${SSH[@]}" "test -f /opt/aiigrow/releases/$BAN/server.js" || { echo "Đẩy lỗi: thiếu server.js trên VPS"; exit 1; }
-"${SSH[@]}" bash -s "$BAN" <<'TREN_VPS'
+"${SSH[@]}" bash -s "$BAN" "${BAN_DANG_CHAY:--}" <<'TREN_VPS'
 set -uo pipefail
-BAN=$1; cd /opt/aiigrow
+BAN=$1; MONG=$2; cd /opt/aiigrow
+exec 9>.khoa-deploy; flock -w 300 9 || { echo "Có lượt deploy khác đang chạy trên VPS"; rm -rf "releases/$BAN"; exit 12; }   # người bấm tay và tự deploy không giẫm nhau
+[ "$MONG" = - ] || [ "$MONG" = "$(cat current/BAN 2>/dev/null)" ] || { echo "Bản đang chạy đã đổi trong lúc dựng — bỏ lượt này"; rm -rf "releases/$BAN"; exit 13; }
 CU="$(readlink current || true)"   # bản đang chạy (để quay lại nếu bản mới hỏng)
 chay() {   # chay <thư mục bản>: delete + start (pm2 reload không đổi được bản, xem đầu tệp). PORT/HOSTNAME đặt ở đây ⇒ luôn chỉ nghe 127.0.0.1:3320
-  pm2 delete aiigrow >/dev/null 2>&1 || true
+  pm2 delete aiigrow >/dev/null 2>&1 9>&- || true
   AIIGROW_BAN="$(cat "$1/BAN")" PORT=3320 HOSTNAME=127.0.0.1 pm2 start "$1/server.js" --name aiigrow --cwd "$1" \
-    --node-args="--env-file=/etc/aiigrow/aiigrow.env --max-old-space-size=384" --max-memory-restart 450M >/dev/null
+    --node-args="--env-file=/etc/aiigrow/aiigrow.env --max-old-space-size=384" --max-memory-restart 450M >/dev/null 9>&-
 }
-# /api/suc-khoe chạy `select 1` ⇒ bản thiếu/sai DATABASE_URL không qua được cổng
-khoe() { for i in $(seq 30); do curl -fsS -o /dev/null http://127.0.0.1:3320/api/suc-khoe && return 0; sleep 1; done; return 1; }
+# /api/suc-khoe chạy `select 1` ⇒ bản thiếu/sai DATABASE_URL không qua được cổng; «/» = trang web app Ba Mẹ
+khoe() { for i in $(seq 30); do curl -fsS -m 10 -o /dev/null http://127.0.0.1:3320/api/suc-khoe && curl -fsS -m 10 -o /dev/null http://127.0.0.1:3320/ && return 0; sleep 1; done; return 1; }
 chay "/opt/aiigrow/releases/$BAN"
 if ! khoe; then
   echo "Bản mới KHÔNG lên (log dưới) — quay lại ${CU:-<không có bản cũ>}"; pm2 logs aiigrow --lines 30 --nostream 2>&1 | tail -30
-  if [ -n "$CU" ]; then chay "$CU"; khoe && pm2 save >/dev/null; else pm2 delete aiigrow >/dev/null 2>&1 || true; fi
-  rm -rf "releases/$BAN"; exit 1
+  MA=10
+  if [ -n "$CU" ]; then chay "$CU"; if khoe; then pm2 save >/dev/null; else MA=11; echo "BẢN CŨ CŨNG KHÔNG LÊN — prod đang hỏng"; fi; else MA=11; pm2 delete aiigrow >/dev/null 2>&1 || true; fi
+  rm -rf "releases/$BAN"; exit $MA
 fi
 ln -sfn "/opt/aiigrow/releases/$BAN" current
 pm2 save >/dev/null
