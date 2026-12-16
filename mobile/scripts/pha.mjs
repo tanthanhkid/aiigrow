@@ -2870,14 +2870,15 @@ await kichBan("#1298 Sửa hồ sơ: Ba Mẹ tự chọn lại năm sinh rồi L
   await doi("Tên gọi ở nhà");
   const c0 = await chu();
   xet(!c0.includes("Đổi năm sinh") && !c0.includes("AiiGrow đổi giúp"), "không còn nút «Đổi năm sinh» / câu nhờ AiiGrow");
-  xet(!!(await js(`document.querySelector('[aria-label="Chọn năm sinh của con, đang là 2017"]')`)), "ô năm sinh bấm được, đang là 2017");
+  // `!!` nằm TRONG biểu thức: trả thẳng phần tử DOM qua returnByValue thì CDP báo lỗi (vòng tham chiếu React) ⇒ js() luôn ra undefined
+  xet(await js(`!!document.querySelector('[aria-label="Chọn năm sinh của con, đang là 2017"]')`), "ô năm sinh bấm được, đang là 2017");
   await nhanChuot(await viTriYen(`() => document.querySelector('[aria-label^="Chọn năm sinh của con"]')`));
   await doi("Chọn 2017");
   xet(await js(`!document.querySelector('[aria-label="Năm sinh ' + (new Date().getFullYear() - 2) + '"]')`), "bánh xe không có năm bé 2 tuổi (máy chủ chỉ nhận 3–18 tuổi)");
   await nhanChuot(await viTriYen(`() => document.querySelector('[aria-label="Năm sinh 2016"]')`));
   xet(await doi("Chọn 2016"), "chạm 2016 trên bánh xe ⇒ nút «Chọn 2016»");
   await bamDauCo("Chọn 2016");
-  xet(!!(await js(`document.querySelector('[aria-label="Chọn năm sinh của con, đang là 2016"]')`)), "ô năm sinh đổi thành 2016");
+  xet(await js(`!!document.querySelector('[aria-label="Chọn năm sinh của con, đang là 2016"]')`), "ô năm sinh đổi thành 2016");
   await sleep(200);
   nhatKy.length = 0;
   await bam(`Lưu hồ sơ ${KEN}`);

@@ -64,12 +64,16 @@ export const DO = String.raw`(() => {
   for (const n of tn) {
     const el = n.parentElement, cs = getComputedStyle(el), chu = n.textContent.trim().slice(0,50);
     if (hopTren && !hopTren.contains(el)) continue;   // chữ sau hộp thoại đang mở (bị nền mờ phủ) — không ai đọc, không xét
+    const kc = khungCat(el);
     const co = parseFloat(cs.fontSize), dam = +cs.fontWeight >= 700, lon = co >= 24 || (co >= 18.66 && dam);
     // 1. tương phản (lượt đã cuộn hết chỉ xét ảnh nổi đè chữ)
     // chữ trong SVG (<text>) tô bằng fill, không bằng color — đọc đúng màu thật của nó (trước đây lấy color ⇒ báo sai chữ trắng thành đen)
     const mauChu = el instanceof SVGElement && /^rgb/.test(cs.fill) ? cs.fill : cs.color;
     const [bg, anh] = nen(el); const fg = tron(mau(mauChu), bg);
-    if (cuoi) { /* bỏ */ } else if (anh) { const r = dongCua(n)[0]; if (r) DO_TAY.push({ chu, mau: mau(mauChu).slice(0,3), can: lon?3:4.5, r: [r.left, r.top, r.width, r.height].map(Math.round), el: ten(el), nen: anh }); }
+    if (cuoi) { /* bỏ */ } else if (anh) { const r0 = dongCua(n)[0];
+      // chỉ đo pixel dưới phần chữ THẤY được: tên cắt «…» thì Range vẫn trả bề rộng chữ chưa cắt, lố ra ngoài thẻ ⇒ đo nhầm nền trang
+      const r = r0 && { left: Math.max(r0.left, kc.left), top: Math.max(r0.top, kc.top), right: Math.min(r0.right, kc.right), bottom: Math.min(r0.bottom, kc.bottom) };
+      if (r && r.right > r.left && r.bottom > r.top) DO_TAY.push({ chu, mau: mau(mauChu).slice(0,3), can: lon?3:4.5, r: [r.left, r.top, r.right - r.left, r.bottom - r.top].map(Math.round), el: ten(el), nen: anh }); }
     else { const ti = (Math.max(lum(fg),lum(bg))+.05)/(Math.min(lum(fg),lum(bg))+.05);
       if (ti < (lon ? 3 : 4.5) && !daBao.has('tp'+chu)) { daBao.add('tp'+chu); L.push({luat:'TUONG-PHAN', chu, el:ten(el), ti:+ti.toFixed(2), can: lon?3:4.5, mau: mauChu, nen: 'rgb('+bg.slice(0,3).map(Math.round)+')'}); } }
     // 2. nút rớt dòng — «nhãn nút» = phần tử bấm được chỉ có MỘT dòng chữ nhãn (Nut, chip, tab). Thẻ / hàng danh sách bấm được có nhiều
@@ -84,7 +88,6 @@ export const DO = String.raw`(() => {
     // 3. đè ảnh
     // dòng chữ cũng cắt theo khung cuộn chứa nó: chữ đã cuộn ra ngoài ScrollView (khuất dưới thanh đầu) không đè được ảnh của thanh đầu
     // (báo nhầm 14/11: «Nay» của biểu đồ Báo cáo, cuộn hết, «đè» nút chat Grow ở thanh đầu cố định)
-    const kc = khungCat(el);
     for (const r0 of dongCua(n)) { const r = { left: Math.max(r0.left, kc.left), top: Math.max(r0.top, kc.top), right: Math.min(r0.right, kc.right), bottom: Math.min(r0.bottom, kc.bottom) };
       r.width = r.right - r.left; r.height = r.bottom - r.top; if (r.width <= 0 || r.height <= 0) continue;   // ngưỡng 15% tính trên phần THẤY của dòng
       for (const a of anhs) { if (a.contains(el) || el.contains(a) || cuaNo(a, el) || noi(a) !== cuoi) continue; const q = thayDuoc(a); if (!q) continue;
