@@ -25,10 +25,10 @@ BUNDLES=("$BUNDLE")
 [ "$AIIGROW_KHIEN" = 1 ] && BUNDLES+=("$BUNDLE.monitor" "$BUNDLE.shieldconfig" "$BUNDLE.shieldaction")
 : "${ASC_KEY_ID:?}"; : "${ASC_ISSUER_ID:?}"
 
-# Cổng CI: commit này có run workflow «mobile» ĐỎ thì dừng (--khong-up: chỉ cảnh báo); đang chạy / chưa có run ⇒ cảnh báo, cho qua
-if ! "$GOC/../scripts/ci/kiem-ci.sh" $BO_CI mobile; then
-  [ "$KHONG_UP" = 1 ] && echo "!! cảnh báo (--khong-up): CI mobile đỏ ở commit này" \
-    || dung "CI mobile đỏ ở commit này — sửa trước, hoặc --bo-kiem-ci nếu sửa gấp"
+# Cổng CI: commit này có run workflow «mobile» hoặc «quyen-apple» ĐỎ thì dừng (--khong-up: chỉ cảnh báo); đang chạy / chưa có run ⇒ cảnh báo, cho qua
+if ! "$GOC/../scripts/ci/kiem-ci.sh" $BO_CI mobile quyen-apple; then
+  [ "$KHONG_UP" = 1 ] && echo "!! cảnh báo (--khong-up): CI đỏ ở commit này" \
+    || dung "CI đỏ ở commit này — sửa trước, hoặc --bo-kiem-ci nếu sửa gấp"
 fi
 # Cổng: gói expo-* lệch bản SDK thì dừng — TF build 21 crash lúc mở vì prebuild ExpoImageManipulator
 # cần ký hiệu của ExpoModulesCore mới hơn (dyld «Symbol missing»). Sửa: npx expo install --fix

@@ -39,6 +39,14 @@ xcodebuild -workspace ios/AiiGrow.xcworkspace -scheme AiiGrow -destination 'gene
 Test ConCore: `xcodegen generate && xcodebuild test -project KhienTest.xcodeproj -scheme ConCoreTests -destination 'platform=iOS Simulator,name=<máy>'`
 (CI: workflow `agent-ios`, job `test`).
 
+## CI quyền Apple
+Workflow `quyen-apple` chạy khi đụng thư mục này, plugin, cấu hình app hoặc gói npm:
+- `tinh` (Linux): `node scripts/kiem-quyen-apple.mjs --doi-chung` — entitlements, bundle id, app group, câu xin quyền khớp mã, privacy manifest, BGTask.
+- `khien` (macOS): dựng app thật với `AIIGROW_KHIEN=1`, không ký, rồi `kiem-khien.sh` trên dự án và trên `.app`.
+
+App và 3 extension đọc UserDefaults của app group nên mỗi gói phải có `PrivacyInfo.xcprivacy` khai lý do `1C8F.1`: extension lấy
+`ConCore/PrivacyInfo.xcprivacy`, app do plugin thêm vào `ios.privacyManifests`. CI không kiểm được chữ ký, profile và việc khoá máy thật.
+
 ## Ký bản TestFlight
 Apple đã cấp Family Controls (Distribution) cho team `ADUL7HT969` (16/12/2026). Bốn App ID `vn.aiilab.aiigrow`, `.monitor`, `.shieldconfig`,
 `.shieldaction` đều bật App Groups (`group.vn.aiilab.aiigrow`) + Family Controls (Distribution). Đổi capability của App ID làm profile hết hiệu

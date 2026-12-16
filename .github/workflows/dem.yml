@@ -31,9 +31,11 @@ jobs:
     uses: ./.github/workflows/agent-android.yml
   mobile:
     uses: ./.github/workflows/mobile.yml
+  quyen-apple:
+    uses: ./.github/workflows/quyen-apple.yml
 
   bao:
-    needs: [agent-win, agent-mac, agent-ios, agent-android, mobile]
+    needs: [agent-win, agent-mac, agent-ios, agent-android, mobile, quyen-apple]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
