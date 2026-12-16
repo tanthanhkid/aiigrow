@@ -34,7 +34,7 @@ từ 06/11 — Neon (us-east-1) cách VN ~250 ms mỗi câu SQL làm API chậm 
 (`NEON_DATABASE_URL_CU` trong env). Sao lưu 02:30 hằng ngày ở `/var/backups/aiigrow` (14 bản); nginx đọc thẳng tệp tĩnh có hash. Tệp cấu hình mẫu: `scripts/vps/`.
 
 Merge vào `main` **không** tự deploy. Làm xong một lô tính năng thì chạy `scripts/deploy-prod.sh --chi-kiem` trên bản sạch của `origin/main`
-(test máy chủ + tsc + bản web chạy trên localhost: `pha.mjs` luồng + cổng giao diện), đạt rồi `scripts/deploy-vps.sh`: dựng trên Mac
+(test máy chủ + tsc + bản web chạy trên localhost: `pha.mjs` luồng + cổng giao diện), đạt rồi `scripts/deploy-vps.sh` (đòi workflow `nghiem-thu` xanh ở đúng commit; sửa gấp: `--bo-nghiem-thu`): dựng trên Mac
 (`AIIGROW_STANDALONE=1` ⇒ `output: "standalone"`), đẩy bằng tar qua ssh, pm2 chạy lại, tự kiểm `/api/m/cau-hinh-dang-nhap`.
 **Không `next build` trên VPS** (máy nhỏ, từng OOM). Quay lui: trên VPS `pm2 delete aiigrow` rồi start lại `releases/<sha cũ>/server.js`
 (lệnh đầy đủ trong script). `scripts/deploy-prod.sh` chỉ chạy cổng kiểm localhost, không deploy.

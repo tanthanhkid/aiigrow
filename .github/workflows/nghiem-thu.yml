@@ -4,18 +4,23 @@ name: nghiem-thu
 #   next start (NODE_ENV=production như VPS) + PGlite tạm + bản web Expo trong server/public/app + Chrome headless; đồng hồ và mạng ngoài
 #   (Resend, Google/Facebook, push) là bản giả (server/nghiem-thu/the-gioi-gia.mjs). Mỗi issue một kịch bản kb-<số>.mjs, kết quả ĐẠT / ĐỎ / BỎ
 #   ở Summary của run + ảnh màn ở artifact «nghiem-thu».
-# KHÔNG chạy theo push lên main và KHÔNG là check bắt buộc: kịch bản ĐỎ = lỗi sản phẩm chưa đạt (cần giao sửa), không phải hỏng CI —
-# để chạy trên main không làm đỏ main. Chạy lại: gh workflow run nghiem-thu -R tanthanhkid/aiigrow [-f kich_ban="903 896"] [--ref <nhánh>]
+# Job «bat-buoc» (chay.mjs --bat-buoc) là CỔNG DEPLOY MÁY CHỦ: scripts/deploy-vps.sh và scripts/tu-deploy đòi job này xanh ở ĐÚNG commit sắp đưa lên
+# ⇒ chạy ở mọi push lên main, không lọc paths. Trên PR đụng server/ hoặc mobile/ nó chặn gộp qua check `cong`.
+# Kịch bản còn đỏ từ trước (CHUA_DAT trong chay.mjs) chạy thêm khi chạy tay, chỉ để theo dõi.
+# Chạy riêng vài kịch bản (job tên «chon», KHÔNG tính cho cổng): gh workflow run nghiem-thu -R tanthanhkid/aiigrow -f kich_ban="903 896" [--ref <nhánh>]
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       kich_ban:
-        description: 'Số issue cần chạy, cách nhau bằng dấu cách (trống = tất cả)'
+        description: 'Số issue cần chạy, cách nhau bằng dấu cách (trống = các kịch bản bắt buộc + theo dõi phần còn lại)'
         type: string
         default: ''
   pull_request:
     paths:
-      - 'server/nghiem-thu/**'
+      - 'server/**'
+      - 'mobile/**'
       - '.github/workflows/nghiem-thu.yml'
 
 permissions:
@@ -23,7 +28,8 @@ permissions:
 
 concurrency:
   group: nghiem-thu-${{ github.ref }}
-  cancel-in-progress: true
+  # main: để lượt đang chạy xong (commit mới hơn xếp hàng) — gộp dồn dập cũng luôn có commit đủ điều kiện deploy
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   TZ: Asia/Ho_Chi_Minh
@@ -31,7 +37,8 @@ env:
   EXPO_NO_TELEMETRY: '1'
 
 jobs:
-  may-chu-web:
+  kich-ban:
+    name: ${{ inputs.kich_ban && 'chon' || 'bat-buoc' }}   # cong.mjs tìm đúng tên «bat-buoc»
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -84,11 +91,22 @@ jobs:
         run: |
           mkdir -p "$NT_ANH"
           set +e
-          node nghiem-thu/chay.mjs $KICH_BAN 2>&1 | tee "$GITHUB_WORKSPACE/nghiem-thu/log.txt"
+          node nghiem-thu/chay.mjs ${KICH_BAN:---bat-buoc} 2>&1 | tee "$GITHUB_WORKSPACE/nghiem-thu/log.txt"
           rc=${PIPESTATUS[0]}
           set -e
           cat "$NT_TOM_TAT" >> "$GITHUB_STEP_SUMMARY" || true
           echo "mã thoát $rc (0 = mọi tiêu chí ĐẠT · 1 = có ĐỎ: lỗi sản phẩm chưa đạt · 2 = có kịch bản hỏng (xem bảng, có thể kèm ĐỎ))"
+          exit $rc
+      - name: Kịch bản chưa đạt (chỉ theo dõi)
+        if: always() && github.event_name == 'workflow_dispatch' && !inputs.kich_ban
+        continue-on-error: true
+        working-directory: server
+        env:
+          NT_ANH: ${{ github.workspace }}/nghiem-thu/anh
+          NT_TOM_TAT: ${{ github.workspace }}/nghiem-thu/tom-tat-con-lai.md
+        run: |
+          rc=0; node nghiem-thu/chay.mjs --con-lai > "$GITHUB_WORKSPACE/nghiem-thu/log-con-lai.txt" 2>&1 || rc=$?
+          { echo "## Chưa đạt từ trước — không chặn deploy"; cat "$NT_TOM_TAT"; } >> "$GITHUB_STEP_SUMMARY" || true
           exit $rc
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7

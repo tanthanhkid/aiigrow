@@ -965,4 +965,35 @@ export const SCHEMA_APP_WEB = [
   `update tasks set bang_chung = 'anh' where bang_chung = 'video'`,
   // #1136: Ba Mẹ bật «Hỏi con về nhiệm vụ khi mở máy» theo bé (mặc định TẮT) — lib/hoi-nhiem-vu.ts
   `alter table children add column if not exists hoi_nhiem_vu boolean not null default false`,
+  // Máy đã rời danh sách mà vẫn gọi về (lib/may-da-go.ts): mỗi token máy hết hiệu lực để lại một dòng — CHỈ băm token + băm id máy (ma),
+  // không id, tên máy, nhà, bé (xoá tài khoản xong không còn gì dẫn về gia đình).
+  // Ghi bằng trigger trên devices ⇒ mọi đường xoá (gỡ, cất vì trùng mã, xoá theo nhà, đường thêm sau này) đều có dấu, không phải nhớ gọi hàm.
+  // Dòng máy được đưa lại với cùng token (khôi phục) ⇒ trigger bỏ dấu.
+  `create table if not exists may_da_go (
+    token_hash text primary key,
+    ma text not null,
+    nen text,
+    ban text,
+    luc timestamptz not null default now(),
+    so_lan int not null default 0,
+    goi_dau timestamptz,
+    goi_cuoi timestamptz,
+    ly_do text,
+    bao_luc timestamptz
+  )`,
+  `create or replace function aiig_may_da_go() returns trigger language plpgsql as $f$
+   begin
+     if tg_op = 'INSERT' then
+       delete from may_da_go where token_hash = new.token_hash;
+       return new;
+     end if;
+     insert into may_da_go(token_hash, ma, nen, ban) values (old.token_hash, translate(left(encode(sha256(convert_to(old.id, 'UTF8')), 'base64'), 12), '+/', '-_'), old.platform,
+         left(coalesce((select t.phien_ban from tuan_thu_may t where t.device_id = old.id), old.status->>'version'), 40))
+       on conflict (token_hash) do update set luc = now(), so_lan = 0, goi_dau = null, goi_cuoi = null, ly_do = null, bao_luc = null;
+     if tg_op = 'DELETE' then return old; end if;
+     return new;
+   end $f$`,
+  `create or replace trigger may_da_go_bo before delete on devices for each row execute function aiig_may_da_go()`,
+  `create or replace trigger may_da_go_doi before update of token_hash on devices for each row when (old.token_hash is distinct from new.token_hash) execute function aiig_may_da_go()`,
+  `create or replace trigger may_da_go_lai before insert on devices for each row execute function aiig_may_da_go()`,
 ];

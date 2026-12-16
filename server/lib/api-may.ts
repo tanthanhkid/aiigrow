@@ -21,6 +21,7 @@ import * as nv from "./nhiem-vu.ts";
 import { nhipMay } from "./nhip-may.ts";
 import { khoaTuanThu } from "./tuan-thu.ts";
 import { khoiPhucMay } from "./may-trung-ma.ts";
+import { ghiMayDaGoGoi } from "./may-da-go.ts";
 import { cheDoGuiMay, daGoTaiMay, doiGoiCai, lenhCho, xongLenh } from "./lenh-may.ts";
 import { hoSoDns, thietBiChoMay } from "./dns-gia-dinh.ts";
 import { nhanLichSuWeb } from "./web.ts";
@@ -54,7 +55,10 @@ async function xuLyMay0(req: Request, p: string[]): Promise<Response> {
     // M4b: agent báo xong lệnh — trước bước kiểm token máy vì máy đã gỡ (đã xoá) vẫn báo lại được, không ghi đôi
     if (p[0] === "lenh" && p[1] && p[2] === "xong" && req.method === "POST") return json(await xongLenh(bearer(req), p[1]));
     const may = await (async () => { const t = bearer(req); return t ? (await mayTuToken(t)) ?? khoiPhucMay(t) : undefined; })();   // #1336: máy trùng ma_may bị cất nhầm ⇒ tự về
-    if (!may) return loi("token_sai", "Thiết bị chưa ghép hoặc đã bị gỡ khỏi gia đình", 401);
+    if (!may) {
+      await ghiMayDaGoGoi(bearer(req)).catch((e) => console.error("ghi máy đã gỡ còn gọi lỗi", e));   // theo dõi, không được làm hỏng phản hồi
+      return loi("token_sai", "Thiết bị chưa ghép hoặc đã bị gỡ khỏi gia đình", 401);
+    }
     // #1005 lưới an toàn: máy chung im quá N + 2 phút mà còn ghi bé đang dùng ⇒ lần liên lạc này đăng xuất bé (mat_ket_noi) trước mọi việc khác
     // (trừ dang-xuat kèm lyDo — agent đã tự đăng xuất tại máy lúc mất mạng, lý do + giờ của agent thắng)
     if (!(d === "dang-xuat" && req.method === "POST" && laLyDoAgent((await docJson(req.clone())).lyDo)))
