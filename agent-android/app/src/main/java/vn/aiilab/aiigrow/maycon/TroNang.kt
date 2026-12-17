@@ -15,12 +15,23 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import vn.aiilab.aiigrow.maycon.logic.CHO_QUA_CAI_DAT_MS
 import vn.aiilab.aiigrow.maycon.logic.GOI_LUON_CHO
+import vn.aiilab.aiigrow.maycon.logic.NhanAiiGrow
+import vn.aiilab.aiigrow.maycon.logic.QUET_NUT_TOI_DA
+import vn.aiilab.aiigrow.maycon.logic.TrangNhayCam
+import vn.aiilab.aiigrow.maycon.logic.canDocCuaSo
+import vn.aiilab.aiigrow.maycon.logic.dangChoQua
+import vn.aiilab.aiigrow.maycon.logic.xetTrangNhayCam
 import vn.aiilab.aiigrow.maycon.logic.TuDangXuatChu
 
 /**
- * Đường KHÔNG cần khôi phục gốc: dịch vụ Trợ năng chỉ nghe «cửa sổ tiền cảnh đổi sang app nào» (không đọc nội dung màn hình —
- * canRetrieveWindowContent=false). App bị chặn lên tiền cảnh ⇒ về màn hình chính + phủ màn chặn. Khoá cả máy ⇒ phủ màn khoá.
+ * Đường KHÔNG cần khôi phục gốc: dịch vụ Trợ năng nghe «cửa sổ tiền cảnh đổi sang app nào». App bị chặn lên tiền cảnh ⇒ về màn hình chính
+ * + phủ màn chặn. Khoá cả máy ⇒ phủ màn khoá.
+ * #1367: CHỈ trên Cài đặt / trình gỡ app / màn hình chính (logic/CaiDatNhayCam.kt › canDocCuaSo) dịch vụ đọc chữ của cửa sổ
+ * (canRetrieveWindowContent=true) để nhận ra trang tắt quyền quản trị / tắt Trợ năng / gỡ AiiGrow ⇒ phủ «Trang này cần Ba Mẹ» (ManCanBaMe).
+ * Chữ chỉ so khớp tại máy, không lưu, không gửi đi; app khác của bé không đọc.
  * Android ghi rõ trong Cài đặt › Trợ năng rằng AiiGrow đang bật; Con / Ba Mẹ tắt được — tắt thì nhịp báo `troNang=false` cho Ba Mẹ.
  */
 class TroNang : AccessibilityService() {
@@ -34,12 +45,25 @@ class TroNang : AccessibilityService() {
     private val demHoi = object : Runnable { override fun run() { veHoi(); if (hoi != null) h.postDelayed(this, 1_000) } }
     private var hoiHanLuc = 0L
 
+    // #1367 màn «Trang này cần Ba Mẹ» trên Cài đặt
+    private var phuCaiDat: ManCanBaMe? = null
+    private var goiCaiDat: String? = null
+    /** App NGOÀI AiiGrow đang ở tiền cảnh + lớp cửa sổ của nó (lớp phủ của chính AiiGrow không ghi đè). */
+    private var goiNgoai: String? = null
+    private var lopTienCanh: String? = null
+    private val ghiLuc = HashMap<TrangNhayCam, Long>()
+    private val nhan by lazy { NhanAiiGrow(getString(R.string.ten_app), getString(R.string.ten_tro_nang)) }
+    private val home by lazy {
+        try { packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName } catch (_: Exception) { null }
+    }
+    private val quet = Runnable { quetCaiDat(null, emptyList()) }
+
     override fun onServiceConnected() {
         dangChay = this; DichVuNhip.batDau(this); xet(); ganTheoDoi()
         TuDangXuatMay.hanHoiDangMo().takeIf { it > 0 }?.let { moHoi(it) }   // #1008 trợ năng nối lại khi đang hỏi ⇒ hiện lại hộp
     }
     override fun onDestroy() {
-        an(); boHoi(); goTheoDoi(); if (dangChay === this) dangChay = null
+        an(); anCaiDat(); boHoi(); goTheoDoi(); if (dangChay === this) dangChay = null
         // #1369: Trợ năng bị tắt (Con tắt trong Cài đặt) ⇒ dịch vụ nhịp xét lại ngay: quyền đổi ⇒ nhịp ⇒ Ba Mẹ được báo
         //     Máy hết ghép (đã gỡ bằng mã / chưa ghép) ⇒ không bật dịch vụ tiền cảnh «Ba Mẹ quản lý máy này» (#1093)
         try { if (Kho(applicationContext).daGhep) DichVuNhip.apNgay(applicationContext) } catch (_: Exception) {}
@@ -50,6 +74,12 @@ class TroNang : AccessibilityService() {
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
         if (e == null) return
         val g = e.packageName?.toString()
+        // #1367: nội dung cửa sổ đổi (Cài đặt chuyển trang trong cùng activity, hộp hiện lên) ⇒ quét lại sau 250 ms. Không tính là «bé thao tác»
+        //     (video / đồng hồ tự đổi nội dung) ⇒ không đụng TuDangXuatMay.
+        if (e.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+            if (g != null && g == goiNgoai) { h.removeCallbacks(quet); h.postDelayed(quet, 250) }
+            return
+        }
         // #1008: chạm / gõ (mọi app) hoặc app khác lên tiền cảnh = bé còn dùng máy (chỉ lấy GIỜ, không đọc nội dung). Không tính cửa sổ của
         //     systemui (thông báo nổi «Con còn dùng không?») hay của chính AiiGrow (hộp hỏi, màn chặn) — không thì hộp tự đóng, không bao giờ hết giờ.
         //     Cuộn của app khác vẫn tính (đọc / xem video chỉ cuộn) — băng chuyền tự cuộn chỉ làm chậm lúc đăng xuất, không đá bé đang dùng ra.
@@ -59,8 +89,75 @@ class TroNang : AccessibilityService() {
         }
         if (g == null || g == "com.android.systemui") return
         if (g != packageName) TuDangXuatMay.thaoTac()
+        // đang phủ «Trang này cần Ba Mẹ»: app khác lên tiền cảnh (bé bấm Về / Gần đây) ⇒ gỡ phủ
+        if (phuCaiDat != null && g != packageName && g != goiCaiDat) anCaiDat()
         goiTienCanh = g
         xet()
+        if (g != packageName) {
+            goiNgoai = g; lopTienCanh = e.className?.toString()
+            quetCaiDat(lopTienCanh, e.text?.mapNotNull { it?.toString() }.orEmpty())
+        }
+    }
+
+    /** #1367: máy cài thường đã ghép, không phải Device Owner, Ba Mẹ không đang dùng máy, chưa cho qua bằng mã. */
+    private fun canChanCaiDat(): Boolean {
+        val k = Kho(this)
+        if (!k.daGhep || QuanTri.laDeviceOwner(this)) return false
+        val now = System.currentTimeMillis()
+        if (dangChoQua(choQuaDen, now)) return false
+        return PinMay.baMeDen(k, now) == 0L
+    }
+
+    /** #1367: đọc chữ cửa sổ tiền cảnh (chỉ Cài đặt / trình gỡ app / màn hình chính) ⇒ trang tắt / gỡ AiiGrow thì phủ màn cần Ba Mẹ. */
+    private fun quetCaiDat(lop: String?, chuSuKien: List<String>) {
+        if (phuCaiDat != null) return   // đang phủ: chỉ gỡ khi đổi app / Ba Mẹ nhập mã / bé bấm Về
+        val g = goiNgoai ?: return
+        if (!canDocCuaSo(g, home)) return
+        try {
+            if (!canChanCaiDat()) return
+            val trang = xetTrangNhayCam(g, lop ?: lopTienCanh, chuSuKien + docChu(g), nhan, home, QuanTri.laAdmin(this)) ?: return
+            hienCaiDat(trang, g)
+        } catch (ex: Exception) { NhatKy.canh(TAG, "quét trang Cài đặt lỗi", ex) }
+    }
+
+    /** Chữ + mô tả của các nút trên cửa sổ đang hoạt động (đúng app `g`), tối đa QUET_NUT_TOI_DA nút. Không lưu. */
+    private fun docChu(g: String): List<String> {
+        val goc = rootInActiveWindow ?: return emptyList()
+        if (goc.packageName?.toString() != g) return emptyList()
+        val ra = ArrayList<String>()
+        val hang = ArrayDeque<AccessibilityNodeInfo>(); hang.add(goc)
+        var dem = 0
+        while (hang.isNotEmpty() && dem < QUET_NUT_TOI_DA) {
+            val n = hang.removeFirst(); dem++
+            n.text?.toString()?.takeIf { it.isNotBlank() }?.let(ra::add)
+            n.contentDescription?.toString()?.takeIf { it.isNotBlank() }?.let(ra::add)
+            for (i in 0 until n.childCount) n.getChild(i)?.let(hang::add)
+        }
+        return ra
+    }
+
+    private fun hienCaiDat(trang: TrangNhayCam, g: String) {
+        val v = ManCanBaMe(this,
+            onVe = { anCaiDat(); performGlobalAction(GLOBAL_ACTION_HOME) },
+            onMo = {
+                choQuaDen = System.currentTimeMillis() + CHO_QUA_CAI_DAT_MS
+                NhatKy.tin(TAG, "Ba Mẹ nhập mã đúng — cho mở trang ${trang.ten} trong 5 phút")
+                anCaiDat()
+            })
+        val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.OPAQUE)
+        try { (getSystemService(WINDOW_SERVICE) as WindowManager).addView(v.goc, lp) } catch (ex: Exception) { NhatKy.canh(TAG, "không phủ được màn cần Ba Mẹ", ex); return }
+        v.ve(trang)
+        phuCaiDat = v; goiCaiDat = g
+        // Nhật ký máy cho Ba Mẹ (mỗi loại trang tối đa một dòng / phút — bé mở đi mở lại không làm đầy nhật ký)
+        val now = System.currentTimeMillis()
+        if (now - (ghiLuc[trang] ?: 0L) > 60_000) { ghiLuc[trang] = now; NhatKy.canh(TAG, "Con mở trang ${trang.ten} — AiiGrow đã chặn, cần mã Ba Mẹ") }
+    }
+
+    private fun anCaiDat() {
+        h.removeCallbacks(quet)
+        phuCaiDat?.let { p -> p.huy(); try { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(p.goc) } catch (_: Exception) {} }
+        phuCaiDat = null; goiCaiDat = null
     }
 
     /** Device Owner: setPackagesSuspended đã chặn — trợ năng chỉ phủ khi KHÔNG là Device Owner. */
@@ -151,7 +248,10 @@ class TroNang : AccessibilityService() {
     }
 
     companion object {
+        private const val TAG = "AiiGrowCaiDat"
         @Volatile private var dangChay: TroNang? = null
+        /** #1367: Ba Mẹ nhập mã đúng ⇒ hạn cho qua trang Cài đặt nhạy cảm (giờ máy). Chỉ trong bộ nhớ — dịch vụ khởi động lại thì chặn lại. */
+        @Volatile private var choQuaDen = 0L
 
         fun hienHoi(hanLuc: Long) { dangChay?.let { s -> s.h.post { s.moHoi(hanLuc) } } }
         fun anHoi() { dangChay?.let { s -> s.h.post { s.boHoi() } } }
