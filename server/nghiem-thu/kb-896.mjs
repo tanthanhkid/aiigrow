@@ -19,21 +19,30 @@ export default async function () {
       const mayId = (await w.m("tuan-thu", { tok: bm })).ds.find((x) => x.ten === tenMay)?.id;
       return { con, mayId, tokMay: g.token };
     };
-    const moHopGo = async (bm, mayId) => {
-      await w.vao(`/may/${mayId}`, bm); await w.doi("Gỡ AiiGrow khỏi máy này", 12000);
-      await w.bam("Gỡ AiiGrow khỏi máy này (từ xa)"); await w.doi(/Gỡ .*\?/, 8000); await sleep(800);
-      return w.chu();
+    /** Trang máy đang mở: «Gỡ máy» ở đáy màn ⇒ bảng «Gỡ <máy> bằng cách nào?» (#967). Trả dòng phụ của «Gỡ từ xa» ("" = không đọc được ⇒ tiêu chí ĐỎ). */
+    const moBangChon = async (tenMay) => {
+      if (!(await w.doi("Gỡ máy", 12000)) || !(await w.bam("Gỡ máy")) || !(await w.doi(`Gỡ ${tenMay} bằng cách nào?`, 8000))) return "";
+      await sleep(800);
+      const c = await w.chu();
+      return /\nGỡ từ xa\n([^\n]+)/.exec(c.slice(c.indexOf(`Gỡ ${tenMay} bằng cách nào?`)))?.[1]?.trim() ?? "";
+    };
+    /** Đi đúng đường Ba Mẹ bấm: trang máy ⇒ «Gỡ máy» ⇒ «Gỡ từ xa» ⇒ bảng «Gỡ <máy>?». Không tới được bảng ⇒ hop rỗng (mọi tiêu chí về hộp ĐỎ). */
+    const moHopGo = async (bm, mayId, tenMay) => {
+      await w.vao(`/may/${mayId}`, bm);
+      const phu = await moBangChon(tenMay);
+      if (!phu || !(await w.bam("Gỡ từ xa")) || !(await w.doi(`Gỡ ${tenMay}?`, 8000))) return { phu, hop: "" };
+      await sleep(800);
+      return { phu, hop: await w.chu() };
     };
     const coONhapMk = () => w.js(`[...document.querySelectorAll("input")].some((i) => i.type === "password" || /mật khẩu/i.test(i.getAttribute("aria-label") || i.placeholder || ""))`);
 
     // ---- 1. Tài khoản chỉ Google
     const gg = await w.m("dang-nhap/google", { body: { idToken: w.idTokenGoogle("me.google@gmail.com", "Mẹ Google") }, ip: "10.9.2.1" });
     const nG = await nhaCoMay(gg.token, "MAY-GOOGLE");
-    const hopG = await moHopGo(gg.token, nG.mayId); await w.chup("google-hop");
+    const { phu: phuG, hop: hopG } = await moHopGo(gg.token, nG.mayId, "MAY-GOOGLE"); await w.chup("google-hop");
     if (process.env.NT_IN_MAN) console.log("----- hộp Google\n" + hopG.slice(0, 2500));
     const mkG = await coONhapMk();
-    const phuDeG = /Gỡ AiiGrow khỏi máy này \(từ xa\)\n([^\n]*)/.exec(hopG)?.[1] ?? "";
-    kq.xet(!/mật khẩu/i.test(phuDeG), "TK Google: dòng «Gỡ AiiGrow khỏi máy này (từ xa)» trên trang máy không bảo nhập mật khẩu", `dòng phụ: «${phuDeG}»`);
+    kq.xet(/đăng nhập lại Google/.test(phuG) && !/mật khẩu/i.test(phuG), "TK Google: dòng «Gỡ từ xa» trên trang máy ghi cần đăng nhập lại Google, không bảo nhập mật khẩu", phuG ? `dòng phụ: «${phuG}»` : "(không đọc được dòng phụ của «Gỡ từ xa»)");
     kq.xet(/Xác nhận bằng Google/.test(hopG) && !mkG, "TK Google: hộp gỡ có «Xác nhận bằng Google», không đòi mật khẩu", `nút Google: ${/Xác nhận bằng Google/.test(hopG)} · ô mật khẩu: ${mkG}`);
     const goGsai = await w.m(`may/${nG.mayId}/go`, { tok: gg.token, body: { idToken: w.idTokenGoogle("nguoi.khac@gmail.com", "Người khác") }, choLoi: true });
     kq.xet(goGsai.status === 403 && /không phải tài khoản đang đăng nhập/.test(goGsai.body.message ?? ""), "TK Google: tài khoản Google KHÁC không gỡ được (máy chưa gỡ)", `${goGsai.status} ${goGsai.body.message ?? ""}`);
@@ -43,7 +52,7 @@ export default async function () {
     // ---- 2. Tài khoản chỉ Facebook
     const fb = await w.m("dang-nhap/facebook", { body: { accessToken: "fb-77001" }, ip: "10.9.2.2" });
     const nF = await nhaCoMay(fb.token, "MAY-FACEBOOK");
-    const hopF = await moHopGo(fb.token, nF.mayId); await w.chup("facebook-hop");
+    const { hop: hopF } = await moHopGo(fb.token, nF.mayId, "MAY-FACEBOOK"); await w.chup("facebook-hop");
     const mkF = await coONhapMk();
     kq.xet(/Xác nhận bằng Facebook/.test(hopF) && !mkF, "TK Facebook: hộp gỡ có «Xác nhận bằng Facebook», không đòi mật khẩu", `nút Facebook: ${/Xác nhận bằng Facebook/.test(hopF)} · ô mật khẩu: ${mkF}`);
     const goF = await w.m(`may/${nF.mayId}/go`, { tok: fb.token, body: { accessToken: "fb-77001" }, choLoi: true });
@@ -52,7 +61,7 @@ export default async function () {
     // ---- 3. Tài khoản SĐT có mật khẩu: mật khẩu đúng / sai / quên
     const sdt = await w.dangKy("0996111765", "Mẹ SĐT", "matkhau-896");
     const nS = await nhaCoMay(sdt.token, "MAY-SDT");
-    const hopS = await moHopGo(sdt.token, nS.mayId); await w.chup("sdt-hop");
+    const { hop: hopS } = await moHopGo(sdt.token, nS.mayId, "MAY-SDT"); await w.chup("sdt-hop");
     if (process.env.NT_IN_MAN) console.log("----- hộp SĐT\n" + hopS.slice(0, 2500));
     kq.xet(/Mật khẩu đăng nhập AiiGrow/.test(hopS) && /0996 \*\*\* 765/.test(hopS), "TK SĐT có mật khẩu: hộp ghi rõ «Mật khẩu đăng nhập AiiGrow của tài khoản 0996 *** 765»", hopS.match(/Mật khẩu[^\n]*/)?.[0] ?? "(không thấy dòng mật khẩu)");
     const sai = await w.m(`may/${nS.mayId}/go`, { tok: sdt.token, body: { matKhau: "sai-mat-khau" }, choLoi: true, ip: sdt.ip });
@@ -60,9 +69,9 @@ export default async function () {
     // quên mật khẩu trong hộp. Bản thật chưa có nhà cung cấp SMS ⇒ không gửi được mã về SĐT; lối gỡ: «Hẹn gỡ sau 24 giờ» (không mật khẩu,
     // mọi Ba Mẹ được báo, huỷ được; tới giờ máy nhận lệnh gỡ). Làm trên máy thứ hai của cùng tài khoản (máy đầu để ca «mật khẩu đúng»).
     const nS2 = await nhaCoMay(sdt.token, "MAY-SDT-2");
-    const hopS2 = await moHopGo(sdt.token, nS2.mayId);
+    const { hop: hopS2 } = await moHopGo(sdt.token, nS2.mayId, "MAY-SDT-2");
     const coQuen = /Quên mật khẩu/.test(hopS2);
-    let sauQuen = "", sauHen = "", sauHuy = "";
+    let sauQuen = "", sauHen = "", sauHuy = "", phuSauHuy = "";
     if (coQuen) {
       await w.bam("Quên mật khẩu? Hẹn gỡ sau 24 giờ"); await sleep(1200); sauQuen = await w.chu(); await w.chup("sdt-quen");
       if (/Hẹn gỡ sau \d+ giờ/.test(sauQuen)) {
@@ -77,9 +86,9 @@ export default async function () {
       "TK SĐT quên mật khẩu: «Quên mật khẩu?» trong hộp ⇒ «Hẹn gỡ sau 24 giờ» không cần mật khẩu (không bế tắc); chưa tới giờ máy chưa nhận lệnh",
       `link trong hộp: ${coQuen} · sau bấm: ${(sauQuen.match(/[^\n]*(Hẹn gỡ|mã|Mã)[^\n]*/g) ?? []).slice(0, 3).join(" / ")} · trang máy: ${(sauHen.match(/Hẹn gỡ AiiGrow lúc[^\n]*/) ?? ["(không thấy hẹn)"])[0]} · lệnh máy nhận trước giờ: ${lenhTruoc.length}`);
     kq.xet(coBao, "TK SĐT hẹn gỡ: Ba Mẹ được báo «… hẹn gỡ AiiGrow khỏi MAY-SDT-2 …» (Thông báo)", `GET canh-bao ${thongBao.status}`);
-    if (/Huỷ hẹn gỡ/.test(sauHen)) { await w.bam("Huỷ hẹn gỡ"); await sleep(1500); sauHuy = await w.chu(); await w.chup("sdt-huy-hen"); }
-    kq.xet(/Đã huỷ hẹn gỡ/.test(sauHuy) && !/Hẹn gỡ AiiGrow lúc/.test(sauHuy) && /Gỡ AiiGrow khỏi máy này \(từ xa\)/.test(sauHuy),
-      "TK SĐT: «Huỷ hẹn gỡ» ⇒ hết hẹn, máy vẫn được bảo vệ", (sauHuy.match(/[^\n]*hẹn gỡ[^\n]*/gi) ?? ["(không bấm được Huỷ hẹn gỡ)"]).slice(0, 2).join(" / "));
+    if (/Huỷ hẹn gỡ/.test(sauHen)) { await w.bam("Huỷ hẹn gỡ"); await sleep(1500); sauHuy = await w.chu(); await w.chup("sdt-huy-hen"); phuSauHuy = await moBangChon("MAY-SDT-2"); await w.chup("sdt-huy-hen-go-lai"); }
+    kq.xet(/Đã huỷ hẹn gỡ/.test(sauHuy) && !/Hẹn gỡ AiiGrow lúc/.test(sauHuy) && /cần nhập lại mật khẩu/.test(phuSauHuy) && !/không chờ hẹn/.test(phuSauHuy),
+      "TK SĐT: «Huỷ hẹn gỡ» ⇒ hết hẹn, máy vẫn được bảo vệ", `${(sauHuy.match(/[^\n]*hẹn gỡ[^\n]*/gi) ?? ["(không bấm được Huỷ hẹn gỡ)"]).slice(0, 2).join(" / ")} · «Gỡ từ xa» sau khi huỷ: «${phuSauHuy || "không đọc được"}»`);
     const henLai = await w.m(`may/${nS2.mayId}/go`, { tok: sdt.token, body: { henGio: true }, choLoi: true, ip: sdt.ip });
     const okS = await w.m(`may/${nS.mayId}/go`, { tok: sdt.token, body: { matKhau: "matkhau-896" }, choLoi: true, ip: sdt.ip });
     kq.xet(okS.status === 200, "TK SĐT: mật khẩu đúng ⇒ gỡ được", `${okS.status} ${JSON.stringify(okS.body).slice(0, 160)}`);
@@ -87,7 +96,7 @@ export default async function () {
     // ---- 4. Tài khoản email có mật khẩu, quên mật khẩu ⇒ mã gửi về email
     const em = await w.dangKy("me.email@vidu.vn", "Mẹ Email", "matkhau-896e");
     const nE = await nhaCoMay(em.token, "MAY-EMAIL");
-    const hopE = await moHopGo(em.token, nE.mayId);
+    const { hop: hopE } = await moHopGo(em.token, nE.mayId, "MAY-EMAIL");
     const coQuenE = /Quên mật khẩu/.test(hopE);
     if (coQuenE) { await w.bam("Quên mật khẩu"); await sleep(1500); await w.chup("email-quen"); }
     const truoc = w.thu().length;
