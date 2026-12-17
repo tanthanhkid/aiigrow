@@ -4,8 +4,11 @@
 //   · nhật ký: phút = sao 1:1 (không «13′ · −9 sao»); tổng sao các dòng = «đã chơi».
 // Máy Con giả lập agent Windows: dong-bo mỗi ~1 phút, usage cộng dồn theo app + mốc cuối khung chơi (cuoiLuc); máy chủ nhận trễ 3 giây.
 //   Ca C: phiên «Chơi bằng sao» máy Mac nhịp 30 giây, dừng ở 9 phút 24 giây (đúng ca «45 − 9,4 ⇒ còn 35»). Ca A: nhịp đều 60 giây. Ca B: nhịp lệch 62/58 giây (đồng bộ thật không đều; tổng thời gian trôi luôn ≥ số phút đã báo).
+// Mỗi nhà hai bé: từ #1134 / #1273 hàng chọn bé (Hôm nay) và viên «bé đang xem» (Việc & quà, App & web, Báo cáo) — chỗ các màn này ghi số sao —
+//   chỉ vẽ khi nhà có từ hai bé. Bé thứ hai không có máy, giữ 21 sao: lẫn số giữa hai bé thì lộ ngay. Ca C đọc thêm Hôm nay lúc nhà còn một bé.
 import { moTheGioi, soKetQua, sleep } from "./khung.mjs";
 
+const EM = "Bé Tí", SAO_EM = 21;
 const so = (re, txt) => { const m = re.exec(txt ?? ""); return m ? Number(m[1]) : null; };
 
 export default async function () {
@@ -25,14 +28,23 @@ export default async function () {
       const g = await w.may("ghep", { body: { ma, nen, tenMay: may } });
       return { bm, con, tok: g.token, mayId: g.deviceId ?? g.id };
     };
+    const themEm = async (be) => {
+      const id = (await w.m("con", { tok: be.bm, body: { ten: EM, namSinh: 2019 } })).id;
+      const vi0 = await w.m(`con/${id}/vi-sao`, { tok: be.bm });
+      await w.m(`con/${id}/diem`, { tok: be.bm, body: { delta: SAO_EM - vi0.sao, lyDo: "Sao thử nghiệm thu" } });
+      return id;
+    };
+    /** Bé nào đang được chọn ở hàng chọn bé (Hôm nay) — null = không có hàng / không bé nào được chọn. */
+    const beDangChon = (...ten) => w.js(`[...document.querySelectorAll('[role=tab][aria-selected=true]')].map((x) => x.getAttribute("aria-label")).find((x) => ${JSON.stringify(ten)}.includes(x)) ?? null`);
     const dongBo = (be, phut) => w.may("dong-bo", { tok: be.tok, body: {
       clientTime: w.gio().toISOString(), status: { agent: "windows", version: "0.2.47", online: true, childSessionActive: true },
       usage: phut > 0 ? [{ muc: "robloxplayerbeta.exe", phut, day: "2026-12-01", cuoiLuc: new Date(w.gio().getTime() - 3000).toISOString() }] : [] } });
 
     for (const ca of [{ ten: "A", be: "Máy ảo", may: "AIIGROW-CON", sdt: "0996000765", nhip: [60], dau: "2026-12-01T11:06:17+07:00" },
       { ten: "B", be: "Bé Na", may: "AIIGROW-CON-2", sdt: "0996000766", nhip: [62, 58], dau: "2026-12-01T13:06:17+07:00" },
-      { ten: "C", be: "Bé Mây", may: "MAC-CUA-MAY", sdt: "0996000767", nen: "mac", nhip: [30], dau: "2026-12-01T15:06:17+07:00" }]) {   // theo thứ tự giờ (đồng hồ chỉ tiến)
+      { ten: "C", be: "Bé Mây", may: "MAC-CUA-MAY", sdt: "0996000767", nen: "mac", motBeTruoc: true, nhip: [30], dau: "2026-12-01T15:06:17+07:00" }]) {   // theo thứ tự giờ (đồng hồ chỉ tiến)
       const be = await taoBe(ca.be, ca.may, ca.sdt, ca.nen), bm = be.bm;
+      let em = ca.motBeTruoc ? null : await themEm(be);
       let t = new Date(ca.dau).getTime(), pol, nhan;
       await w.datGio(t); await dongBo(be, 0);
       if (ca.nen === "mac") {
@@ -54,19 +66,27 @@ export default async function () {
       // ---- đọc từng màn web Ba Mẹ (bản web app thật, số từ máy chủ thật)
       const man = {};
       const doc = async (ten, duong, cho) => { await w.vao(duong, bm); await w.doi(cho, 12000); await sleep(800); man[ten] = await w.chu(); await w.chup(`ca${ca.ten}-${ten.replace(/\W+/g, "-")}`); };
+      if (!em) { await doc("Hôm nay (một bé)", "/hom-nay", "Đã dùng"); em = await themEm(be); }
       await doc("Hôm nay", "/hom-nay", "Đã dùng");
+      const chonDau = await beDangChon(ca.be, EM);
       await doc("Ví sao", `/vi/${be.con}`, "Ví sao");
       await doc("Báo cáo", `/bao-cao?con=${be.con}`, "Nay:");
-      await doc("App & web", `/chan?con=${be.con}`, "App & web");
-      await doc("Việc & quà", `/diem-qua?con=${be.con}`, "Việc & quà");
+      await doc("App & web", `/chan?con=${be.con}`, /· \d+ sao/);
+      await doc("Việc & quà", `/diem-qua?con=${be.con}`, /· \d+ sao/);
       await doc("Trang máy", `/may/${mayId}`, "Hôm nay");
       await doc("Đã dùng gì", `/da-dung/${be.con}`, "Giờ chơi");
       if (process.env.NT_IN_MAN) for (const [k, v] of Object.entries(man)) console.log(`----- ${k}\n${v.slice(0, 1500)}`);
 
       const S = {}, CON = {}, DA = {};
-      const khoiBe = man["Hôm nay"].slice(Math.max(0, man["Hôm nay"].indexOf(`${ca.be}\n`)));
-      S["Hôm nay"] = so(new RegExp(`${ca.be}\\n(\\d+) sao`), man["Hôm nay"]);
+      // Hôm nay: sao ở hàng chọn bé; thẻ chính dưới hàng là của bé ĐANG CHỌN ⇒ chỉ nhận số của thẻ khi đúng bé của ca đang được chọn
+      const khoiBe = chonDau === ca.be ? man["Hôm nay"] : "";
+      S["Hôm nay"] = so(new RegExp(`\\n${ca.be}\\n(\\d+) sao`), man["Hôm nay"]);
       DA["Hôm nay"] = so(/Đã dùng (\d+) phút/, khoiBe) ?? so(/(\d+) phút\nĐã chơi/, khoiBe); CON["Hôm nay"] = so(/chơi được (\d+) phút/, khoiBe);
+      const motBe = man["Hôm nay (một bé)"];
+      if (motBe !== undefined) {
+        DA["Hôm nay (một bé)"] = so(/Đã dùng (\d+) phút/, motBe) ?? so(/(\d+) phút\nĐã chơi/, motBe);
+        CON["Hôm nay (một bé)"] = so(/chơi được (\d+) phút/, motBe);
+      }
       // đang chơi: thẻ ghi «Tự khoá lúc HH:MM» thay cho «còn N phút» ⇒ đổi ra số phút còn (so với giờ hiện tại, làm tròn xuống)
       const khoaLuc = /Tự khoá lúc (\d\d):(\d\d)/.exec(khoiBe);
       let conTheoGioKhoa = null;
@@ -77,9 +97,9 @@ export default async function () {
       }
       S["Ví sao"] = so(/\n(\d+)\nsao\n/, `\n${man["Ví sao"]}`); CON["Ví sao"] = so(/chơi được (\d+) phút/, man["Ví sao"]);
       DA["Báo cáo"] = so(/Nay: (\d+) phút \/ 45 phút/, man["Báo cáo"]); CON["Báo cáo"] = so(/Nay: \d+ phút \/ 45 phút = \d+ sao · còn (\d+) phút/, man["Báo cáo"]);
-      S["App & web"] = so(new RegExp(`${ca.be}\\n(\\d+) sao`), man["App & web"]);
-      const vq = so(new RegExp(`${ca.be}[^\\n]*\\n(\\d+) sao`), man["Việc & quà"]);
-      if (vq !== null) S["Việc & quà"] = vq;
+      // viên «bé đang xem»: «<bé>» + «· N sao» (lib/ui-chung › VienBeDangXem)
+      const saoVien = (ten, txt) => so(new RegExp(`\\n${ten}\\n· (\\d+) sao`), txt);
+      for (const k of ["Báo cáo", "App & web", "Việc & quà"]) S[k] = saoVien(ca.be, man[k]);
       DA["Trang máy"] = so(/Hôm nay (\d+) phút/, man["Trang máy"]);
       DA["Đã dùng gì"] = so(/(\d+) \/ 45 phút/, man["Đã dùng gì"]); CON["Đã dùng gì"] = so(/Còn (\d+) phút hôm nay/, man["Đã dùng gì"]);
       // khay / máy Con: Policy vừa trả cho agent (khay đọc bộ số này)
@@ -97,6 +117,14 @@ export default async function () {
         `${khoaLuc[0]} = còn ${conTheoGioKhoa.toFixed(1)} phút tính từ giờ hiện tại`);
       kq.xet(daChoi !== null && con !== null && daChoi + con === 45, `${nhan}: «đã chơi» + «còn» = giới hạn 45`, `đã chơi ${daChoi} + còn ${con}`);
       kq.xet(daChoi === 9 && con === 36, `${nhan}: chơi 9 phút ⇒ «đã chơi 9», «còn 36»`, `màn ghi đã chơi ${daChoi}, còn ${con}; sao còn ${S["Ví sao"]} (53 − 9 = 44)`);
+      // bé thứ hai không lẫn số: hàng chọn bé, rồi chọn bé đó ở Hôm nay ⇒ thẻ chính và App & web (không ?con=) theo bé đó; Ví sao của bé đó
+      const E = { "Hôm nay": so(new RegExp(`\\n${EM}\\n(\\d+) sao`), man["Hôm nay"]) };
+      await w.vao("/hom-nay", bm); await w.doi("Đã dùng", 12000); await w.bamNhan(EM); await w.doi("Chưa có máy", 8000); await sleep(800);
+      const chonEm = await beDangChon(ca.be, EM), theEm = await w.chu(); await w.chup(`ca${ca.ten}-be-hai-Hom-nay`);
+      await doc("be-hai App & web", "/chan", /· \d+ sao/); E["App & web"] = saoVien(EM, man["be-hai App & web"]);
+      await doc("be-hai Ví sao", `/vi/${em}`, "Ví sao"); E["Ví sao"] = so(/\n(\d+)\nsao\n/, `\n${man["be-hai Ví sao"]}`);
+      kq.xet(Object.values(E).every((v) => v === SAO_EM) && chonEm === EM && /Chưa có máy/.test(theEm) && !/Đã dùng \d+ phút/.test(theEm),
+        `${nhan}: bé thứ hai (không chơi) giữ đúng ${SAO_EM} sao, thẻ Hôm nay không lẫn phút của bé đang chơi`, `${bang(E)} · đang chọn ở Hôm nay: ${chonEm ?? "không đọc được"} · thẻ: ${/Đã dùng \d+ phút|Chưa có máy/.exec(theEm)?.[0] ?? "không đọc được"}`);
       // nhật ký 1:1: chỗ nào ghi phút của app (Báo cáo «Chơi N′», Ví sao «Chơi Roblox N phút … −S sao», Đã dùng gì «N′ · −S sao») phải = sao trừ
       const phutApp = so(/Roblox\n[^\n]*\nChơi (\d+)′/, man["Báo cáo"]);
       const viDong = /Chơi Roblox (\d+) phút[\s\S]*?−(\d+) sao/.exec(man["Ví sao"]);

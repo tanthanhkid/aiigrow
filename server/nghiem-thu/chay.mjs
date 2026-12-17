@@ -11,12 +11,9 @@ import { join } from "node:path";
 import { GOC_SV, ghiTomTat, KET_QUA } from "./khung.mjs";
 
 /** Đỏ ⇒ không deploy máy chủ (scripts/deploy-vps.sh đòi job bat-buoc xanh ở đúng commit). Thêm kịch bản mới ⇒ thêm vào đây. */
-const BAT_BUOC = ["876", "928", "969", "1336"];
+const BAT_BUOC = ["876", "896", "903", "928", "969", "1336"];
 /** Đang ĐỎ từ trước khi có cổng (16/12/2026) — đạt lại thì chuyển lên BAT_BUOC. Không thêm vào đây để né một kịch bản vừa đỏ. */
-const CHUA_DAT = {
-  896: "hộp «Gỡ AiiGrow khỏi máy này» không hiện nội dung kịch bản tìm (xác nhận Google / Facebook / mật khẩu, hẹn gỡ)",
-  903: "không đọc được số ở màn Hôm nay và App & web",
-};
+const CHUA_DAT = {};
 const moiKb = readdirSync(join(GOC_SV, "nghiem-thu")).map((f) => /^kb-(\d+)\.mjs$/.exec(f)?.[1]).filter(Boolean);
 // mỗi kịch bản phải nằm ở đúng một danh sách, và kịch bản bắt buộc phải còn tệp — không để cổng hở vì quên khai hoặc xoá nhầm
 const lech = [...moiKb.filter((n) => BAT_BUOC.includes(n) === (n in CHUA_DAT)).map((n) => `kb-${n} phải ở đúng một danh sách`), ...BAT_BUOC.filter((n) => !moiKb.includes(n)).map((n) => `thiếu kb-${n}.mjs`)];
