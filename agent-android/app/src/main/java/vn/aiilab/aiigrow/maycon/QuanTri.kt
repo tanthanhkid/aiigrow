@@ -23,7 +23,16 @@ class QuanTri : DeviceAdminReceiver() {
     }
 
     override fun onDisableRequested(context: Context, intent: Intent): CharSequence =
-        "Tắt quyền quản trị sẽ báo cho Ba Mẹ và máy được coi là không tuân thủ."
+        "Nếu tắt quyền này, Ba Mẹ sẽ nhận được thông báo ngay và giải trí trên máy sẽ tạm khoá."
+
+    /** #1369: Con vừa tắt quyền Quản trị thiết bị ⇒ báo máy chủ ngay (máy chủ cảnh báo + đẩy thông báo Ba Mẹ). onDisabled chạy TRƯỚC khi
+     *  Android gỡ hẳn quyền (isAdminActive còn true) ⇒ đợi chút rồi mới ép nhịp; vòng 5 giây của dịch vụ cũng tự thấy quyền đổi (dự phòng). */
+    override fun onDisabled(context: Context, intent: Intent) {
+        NhatKy.tin("QuanTri", "quyền Quản trị thiết bị bị tắt — báo Ba Mẹ")
+        val app = context.applicationContext
+        // gỡ bằng mã Ba Mẹ (ThucThi.goHet ⇒ removeActiveAdmin ⇒ onDisabled) xoá Kho ⇒ máy hết ghép ⇒ không bật lại dịch vụ đã dừng (#1093)
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (Kho(app).daGhep) DichVuNhip.lamMoi(app) }, 2_000)
+    }
 
     companion object {
         fun ten(ctx: Context) = ComponentName(ctx, QuanTri::class.java)
