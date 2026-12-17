@@ -3,6 +3,7 @@
 // Bộ gửi push giả, mốc giờ truyền vào — không gọi mạng, không dùng đồng hồ thật.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 
 (process.env as Record<string, string>).NODE_ENV = "test";
 delete process.env.DATABASE_URL;
@@ -114,7 +115,6 @@ test("không đánh thức: máy im quá 3 ngày, máy đang có lệnh gỡ", a
 
 test("guiApnsNen: push im lặng — push-type background, priority 5, chỉ content-available + khoá «aiigrow: nhip» (app nhận ra), đúng máy chủ APNs theo môi trường", async () => {
   const { generateKeyPairSync } = await import("node:crypto");
-  const { EventEmitter } = await import("node:events");
   const env = process.env as Record<string, string | undefined>;
   const cu = { k: env.APNS_KEY_ID, t: env.APNS_TEAM_ID, p: env.APNS_KEY_P8 };
   env.APNS_KEY_ID = "K1"; env.APNS_TEAM_ID = "T1";
