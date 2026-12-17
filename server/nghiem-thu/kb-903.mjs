@@ -79,21 +79,16 @@ export default async function () {
 
       const S = {}, CON = {}, DA = {};
       // Hôm nay: sao ở hàng chọn bé; thẻ chính dưới hàng là của bé ĐANG CHỌN ⇒ chỉ nhận số của thẻ khi đúng bé của ca đang được chọn
-      const khoiBe = chonDau === ca.be ? man["Hôm nay"] : "";
       S["Hôm nay"] = so(new RegExp(`\\n${ca.be}\\n(\\d+) sao`), man["Hôm nay"]);
-      DA["Hôm nay"] = so(/Đã dùng (\d+) phút/, khoiBe) ?? so(/(\d+) phút\nĐã chơi/, khoiBe); CON["Hôm nay"] = so(/chơi được (\d+) phút/, khoiBe);
-      const motBe = man["Hôm nay (một bé)"];
-      if (motBe !== undefined) {
-        DA["Hôm nay (một bé)"] = so(/Đã dùng (\d+) phút/, motBe) ?? so(/(\d+) phút\nĐã chơi/, motBe);
-        CON["Hôm nay (một bé)"] = so(/chơi được (\d+) phút/, motBe);
-      }
-      // đang chơi: thẻ ghi «Tự khoá lúc HH:MM» thay cho «còn N phút» ⇒ đổi ra số phút còn (so với giờ hiện tại, làm tròn xuống)
-      const khoaLuc = /Tự khoá lúc (\d\d):(\d\d)/.exec(khoiBe);
-      let conTheoGioKhoa = null;
-      if (CON["Hôm nay"] === null && khoaLuc) {
-        delete CON["Hôm nay"];
+      const theHomNay = { "Hôm nay": chonDau === ca.be ? man["Hôm nay"] : "" }, gioKhoa = [];
+      if ("Hôm nay (một bé)" in man) theHomNay["Hôm nay (một bé)"] = man["Hôm nay (một bé)"];
+      for (const [k, the] of Object.entries(theHomNay)) {
+        DA[k] = so(/Đã dùng (\d+) phút/, the) ?? so(/(\d+) phút\nĐã chơi/, the);
+        const conPhut = so(/chơi được (\d+) phút/, the), khoaLuc = /Tự khoá lúc (\d\d):(\d\d)/.exec(the);
+        if (conPhut !== null || !khoaLuc) { CON[k] = conPhut; continue; }
+        // đang chơi: thẻ ghi «Tự khoá lúc HH:MM» thay cho «còn N phút» ⇒ đổi ra số phút còn tới giờ khoá (so với giờ hiện tại, có phần lẻ)
         const bay = new Date(w.gio().getTime() + 7 * 3600_000), phutNay = bay.getUTCHours() * 60 + bay.getUTCMinutes() + bay.getUTCSeconds() / 60;
-        conTheoGioKhoa = Number(khoaLuc[1]) * 60 + Number(khoaLuc[2]) - phutNay;   // phút còn tới giờ khoá (có phần lẻ)
+        gioKhoa.push({ k, chu: khoaLuc[0], con: Number(khoaLuc[1]) * 60 + Number(khoaLuc[2]) - phutNay });
       }
       S["Ví sao"] = so(/\n(\d+)\nsao\n/, `\n${man["Ví sao"]}`); CON["Ví sao"] = so(/chơi được (\d+) phút/, man["Ví sao"]);
       DA["Báo cáo"] = so(/Nay: (\d+) phút \/ 45 phút/, man["Báo cáo"]); CON["Báo cáo"] = so(/Nay: \d+ phút \/ 45 phút = \d+ sao · còn (\d+) phút/, man["Báo cáo"]);
@@ -113,8 +108,8 @@ export default async function () {
       kq.xet(dong(DA), `${nhan}: «đã chơi» giống nhau ở mọi màn`, bang(DA));
       kq.xet(dong(CON), `${nhan}: «còn … phút» giống nhau ở mọi màn`, bang(CON));
       const daChoi = DA["Đã dùng gì"], con = CON["Đã dùng gì"];
-      if (conTheoGioKhoa !== null) kq.xet(con !== null && conTheoGioKhoa > con - 1 && conTheoGioKhoa <= con + 1, `${nhan}: thẻ Hôm nay (đang chơi) «Tự khoá lúc …» khớp «còn ${con} phút» (lệch < 1 phút do giây lẻ)`,
-        `${khoaLuc[0]} = còn ${conTheoGioKhoa.toFixed(1)} phút tính từ giờ hiện tại`);
+      for (const g of gioKhoa) kq.xet(con !== null && g.con > con - 1 && g.con <= con + 1, `${nhan}: thẻ ${g.k} (đang chơi) «Tự khoá lúc …» khớp «còn ${con} phút» (lệch < 1 phút do giây lẻ)`,
+        `${g.chu} = còn ${g.con.toFixed(1)} phút tính từ giờ hiện tại`);
       kq.xet(daChoi !== null && con !== null && daChoi + con === 45, `${nhan}: «đã chơi» + «còn» = giới hạn 45`, `đã chơi ${daChoi} + còn ${con}`);
       kq.xet(daChoi === 9 && con === 36, `${nhan}: chơi 9 phút ⇒ «đã chơi 9», «còn 36»`, `màn ghi đã chơi ${daChoi}, còn ${con}; sao còn ${S["Ví sao"]} (53 − 9 = 44)`);
       // bé thứ hai không lẫn số: hàng chọn bé, rồi chọn bé đó ở Hôm nay ⇒ thẻ chính và App & web (không ?con=) theo bé đó; Ví sao của bé đó
