@@ -77,7 +77,8 @@ public final class DongBo {
                    thanhPhan: .init(quyenQuanLy: uq == "approved", monitor: kh != nil || uq == "approved"), nguon: nguon,
                    matKetNoiPhut: lan.map { max(0, Int(now.timeIntervalSince($0) / 60)) },
                    ios: .init(soAppHoc: sl.hoc, soAppGiaiTri: sl.giaiTri, soAppChan: sl.chan,
-                              soDanhMucGiaiTri: sl.danhMucGiaiTri, phutDaDung: dung, uyQuyen: uq, kieuUyQuyen: uyQuyen.kieu),
+                              soDanhMucGiaiTri: sl.danhMucGiaiTri, phutDaDung: dung, uyQuyen: uq, kieuUyQuyen: uyQuyen.kieu,
+                              tokenNen: kho.doc(String.self, Khoa.tokenNen), moiTruongNen: kho.doc(String.self, Khoa.moiTruongNen)),
                    maOfflineVan: docBiMatOffline?().map(MaOffline.van), phutBoiMa: boiMa > 0 ? boiMa : nil)
   }
 
@@ -90,6 +91,7 @@ public final class DongBo {
     let nkGui = kho.doc(NhatKyDung.self, Khoa.nhatKyDung)
     let gui = nhipGui(now: now, nguon: nguon)
     let tra = try await api.nhip(gui)
+    kho.luu(gui.ios.uyQuyen, Khoa.uyQuyenDaGui)   // #1359: VoKhien.canHoiLai so với trạng thái quyền lúc mở app
     // đã báo phutBoiMa: ghi MỐC tổng đã gửi của đúng ngày bản đã gửi (đọc lại ngay trước khi ghi — extension Monitor có thể vừa ghi phút mới)
     if gui.phutBoiMa != nil, let nkGui, var nk = kho.doc(NhatKyDung.self, Khoa.nhatKyDung), nk.ngay == nkGui.ngay {
       nk.boiMaDaGui = max(nk.boiMaDaGui ?? 0, nkGui.boiMa ?? 0); kho.luu(nk, Khoa.nhatKyDung)

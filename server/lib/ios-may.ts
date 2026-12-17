@@ -7,10 +7,15 @@ import { canhBao } from "./nhat-ky.ts";
 import { dauNgayUtc, gioDiaPhuong } from "./gio.ts";
 import { phutTheoDanhSach, tinhPhutChoi } from "./so-sao.ts";
 import { khoaCon } from "./vi.ts";
+import { laTokenHopLe } from "./push.ts";
 
 type IosNhip = { soAppHoc: number; soAppGiaiTri: number; soAppChan: number; soDanhMucGiaiTri: number; phutDaDung: number; uyQuyen: string; luc: string;
   /** #1360: kiểu uỷ quyền Screen Time app đã xin — «child» (Apple ID trẻ em, gỡ app cần Ba Mẹ) | «individual» (con tự gỡ được). App cũ không gửi ⇒ không có. */
   kieuUyQuyen?: "child" | "individual";
+  /** #1359: token APNs của máy Con + môi trường — máy chủ đánh thức app bằng push im lặng khi máy lâu không báo về (danh-thuc-ios.ts). */
+  tokenNen?: string; moiTruongNen?: "production" | "sandbox";
+  /** #1359: lần gần nhất máy chủ đã đánh thức (ISO) — nhịp mới ghi đè cả `ios` nên tự xoá. */
+  danhThucLuc?: string;
   /** phút lúc máy mở bằng mã hôm nay (cộng dồn từ `phutBoiMa` app gửi phần chênh) — chỉ để hiện, không trừ sao */ boiMaHomNay?: number;
   /** MỐC trừ sao: phutDaDung + lúc của lần đã tính sao gần nhất (chỉ đổi khi trừ xong / quyết định chỉ lấy mốc — lỗi thì giữ mốc cũ) */
   mocPhut?: number; mocLuc?: string };
@@ -23,7 +28,8 @@ function chuanIos(v: unknown, now: Date): IosNhip | null {
   const o = v as Record<string, unknown>;
   return { soAppHoc: so(o.soAppHoc), soAppGiaiTri: so(o.soAppGiaiTri), soAppChan: so(o.soAppChan), soDanhMucGiaiTri: so(o.soDanhMucGiaiTri),
     phutDaDung: so(o.phutDaDung), uyQuyen: String(o.uyQuyen ?? "").slice(0, 30), luc: now.toISOString(),
-    ...(o.kieuUyQuyen === "child" || o.kieuUyQuyen === "individual" ? { kieuUyQuyen: o.kieuUyQuyen } : {}) };
+    ...(o.kieuUyQuyen === "child" || o.kieuUyQuyen === "individual" ? { kieuUyQuyen: o.kieuUyQuyen } : {}),
+    ...(laTokenHopLe("apns", o.tokenNen) ? { tokenNen: o.tokenNen, moiTruongNen: o.moiTruongNen === "sandbox" ? "sandbox" as const : "production" as const } : {}) };
 }
 
 /** Gộp một khoá vào devices.status (dùng chung `ios` / `android`). */

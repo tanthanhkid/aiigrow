@@ -166,6 +166,20 @@ final class KhongKhoaChet1071Tests: XCTestCase {
     XCTAssertFalse(v.canHoiLai(now: vn(26, 10, 5))); XCTAssertTrue(v.canHoiLai(now: vn(26, 10, 11)))
   }
 
+  // #1359: con tắt quyền Thời gian sử dụng trong Cài đặt rồi quay lại app ⇒ hỏi lại máy chủ ngay (không chờ đủ 10 phút)
+  func testLucMoAppQuyenVuaDoiThiHoiLaiNgay() {
+    let kho = KhoBoNho(), token = TokenGia("tk"), uq = UyQuyenGia()
+    let v = VoKhien(kho: kho, khien: KhienGia(), lich: LichGia(), uyQuyen: uq, chon: ChonGia(), token: token, phienBan: "p", vanChuyen: VanChuyenGia())
+    kho.luu(vn(26, 10), Khoa.lanDongBo)
+    XCTAssertFalse(v.canHoiLai(now: vn(26, 10, 2)), "chưa ghi quyền đã báo (bản cũ) ⇒ như trước")
+    kho.luu("approved", Khoa.uyQuyenDaGui)
+    XCTAssertFalse(v.canHoiLai(now: vn(26, 10, 2)), "quyền không đổi ⇒ chờ đủ 10 phút")
+    uq.trangThai = "denied"
+    XCTAssertTrue(v.canHoiLai(now: vn(26, 10, 2)), "quyền vừa tắt ⇒ báo ngay")
+    token.t = nil
+    XCTAssertFalse(v.canHoiLai(now: vn(26, 10, 2)), "không token ⇒ không hỏi")
+  }
+
   func test401KhongPhaiTokenSaiThiGiuKhien() async {
     let kho = KhoBoNho(), khien = KhienGia(), token = TokenGia("tk"), vc = VanChuyenGia()
     let v = VoKhien(kho: kho, khien: khien, lich: LichGia(), uyQuyen: UyQuyenGia(), chon: ChonGia(), token: token, phienBan: "p", vanChuyen: vc)

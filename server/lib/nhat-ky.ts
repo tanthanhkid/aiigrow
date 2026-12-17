@@ -2,6 +2,7 @@
 // Cảnh báo có `khoa` thì chỉ ghi MỘT lần cho mỗi khoá (vd «một lần mỗi tuần cho mỗi Con») — không spam Ba Mẹ.
 import { newId, q, type Q } from "./db.ts";
 import { canSuaCanhBao, LOAI_CHI_BIET } from "./hien-thi-may.ts";
+import { lamDeHieu } from "./cau-de-hieu.ts";
 
 export async function ghiSuKien(fam: string, loai: string, chiTiet: Record<string, unknown> = {},
   o: { con?: string | null; may?: string | null; nguoi?: string | null } = {}, t: Q = q) {
@@ -32,9 +33,12 @@ export function boLapCanhBao<T extends { loai: string; noi_dung: string; child_i
 
 /** Danh sách cảnh báo (đã bỏ lặp) kèm `canSua` (hien-thi-may.ts › canSuaCanhBao — MỘT nguồn số «cần sửa») và `chiBiet`. */
 export async function dsCanhBao(fam: string, chiChuaDoc = false, now = new Date()) {
-  const ds = await q<DongCanhBao>(
-    `select id, child_id, device_id, loai, muc, noi_dung, chi_tiet, da_doc, created_at from alerts where family_id = $1 ${chiChuaDoc ? "and not da_doc" : ""}
-     order by created_at desc limit 100`, [fam]);
+  const tho = await q<DongCanhBao & { nen: string | null }>(
+    `select a.id, a.child_id, a.device_id, a.loai, a.muc, a.noi_dung, a.chi_tiet, a.da_doc, a.created_at, d.platform as nen
+     from alerts a left join devices d on d.id = a.device_id where a.family_id = $1 ${chiChuaDoc ? "and not a.da_doc" : ""}
+     order by a.created_at desc limit 100`, [fam]);
+  // #1359: cảnh báo ghi bằng câu cũ (tên trường kỹ thuật, «nhịp») ⇒ câu dễ hiểu
+  const ds: DongCanhBao[] = tho.map(({ nen, ...x }) => ({ ...x, noi_dung: lamDeHieu(x.noi_dung, nen) }));
   return boLapCanhBao(ds).map((x) => ({ ...x, canSua: canSuaCanhBao(x, now), chiBiet: LOAI_CHI_BIET.includes(x.loai) }));
 }
 

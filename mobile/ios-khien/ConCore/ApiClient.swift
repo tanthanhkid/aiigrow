@@ -97,6 +97,9 @@ public struct NhipGui: Codable, Equatable {
     public var soDanhMucGiaiTri: Int; public var phutDaDung: Int; public var uyQuyen: String
     /// #1360: "child" | "individual" — máy chủ cảnh báo Ba Mẹ khi «individual» (con tự gỡ được). nil ⇒ không gửi.
     public var kieuUyQuyen: String? = nil
+    /// #1359: token APNs + môi trường để máy chủ đánh thức app bằng push im lặng (server/lib/danh-thuc-ios.ts). nil ⇒ không gửi.
+    public var tokenNen: String? = nil
+    public var moiTruongNen: String? = nil
   }
   public var phienBan: String
   public var clientTime: String

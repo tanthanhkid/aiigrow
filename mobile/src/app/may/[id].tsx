@@ -37,7 +37,7 @@ const PHUT = [15, 30, 60, 120];
 /** Giờ hẹn gỡ «09:15 ngày 03/12» theo giờ máy đang xem (như mọi giờ khác trên app; câu thông báo của máy chủ theo giờ gia đình). */
 const gioHen = (iso: string) => { const d = new Date(iso), h = (n: number) => String(n).padStart(2, "0"); return `${h(d.getHours())}:${h(d.getMinutes())} ngày ${h(d.getDate())}/${h(d.getMonth() + 1)}`; };
 const SU_KIEN: Record<string, string> = {
-  tuan_thu_lech: "Lệch chuẩn tuân thủ", tuan_thu_on: "Tuân thủ trở lại", may_ngoai_vong: "Máy ngoài vòng kiểm soát", may_tro_lai: "Máy đồng bộ trở lại",
+  tuan_thu_lech: "Máy chưa đúng cài đặt AiiGrow", tuan_thu_on: "Máy đúng cài đặt trở lại", may_ngoai_vong: "Máy không báo về AiiGrow", may_tro_lai: "Máy báo về trở lại",
   mo_khan_cap: "Ba Mẹ mở khẩn cấp", huy_mo_khan_cap: "Huỷ mở khẩn cấp", het_mo_khan_cap: "Hết giờ mở khẩn cấp", tin_cay_admin: "Xác nhận tài khoản quản trị",
   lenh_go: "Ra lệnh gỡ từ xa", hen_go: "Hẹn gỡ (không mật khẩu)", huy_hen_go: "Huỷ hẹn gỡ", huy_lenh_go: "Huỷ lệnh gỡ", go_may: "Máy đã gỡ AiiGrow", xem_ma_offline: "Xem mã mở offline", may_mo_ma_offline: "Máy mở bằng mã offline", may_sai_ma_offline: "Gõ sai mã offline nhiều lần", may_het_ma_offline: "Có mạng lại, hết mở bằng mã", may_dang_xuat_ma_offline: "Ba Mẹ đăng xuất bằng mã (mất mạng)", doi_che_do: "Đổi chế độ", doi_ten_may: "Đổi tên máy",
   doi_con_may: "Đổi bé dùng máy", quan_tri_trong_mat_khau: "Có tài khoản quản trị chưa có mật khẩu", quan_tri_co_mat_khau: "Tài khoản quản trị đã có mật khẩu", khoa_may: "Ba Mẹ khoá máy", mo_khoa_may: "Ba Mẹ mở khoá máy", khoa_ngay: "Ba Mẹ khoá bé trên mọi máy", mo_lai: "Ba Mẹ mở khoá bé",
@@ -496,7 +496,7 @@ export default function AnToanMay() {
         <>
           <NhomTieu chu="Nhật ký" />
           <Nhom>
-            {(hetNk ? m.suKien : m.suKien.slice(0, 5)).map((s, i) => <DongSuKien key={i} s={s} dau={i === 0} />)}
+            {(hetNk ? m.suKien : m.suKien.slice(0, 5)).map((s, i) => <DongSuKien key={i} s={s} dau={i === 0} nen={m.nen} />)}
           </Nhom>
           {!hetNk && m.suKien.length > 5 ? (
             <Pressable onPress={() => setHetNk(true)} accessibilityRole="button" hitSlop={8} style={{ alignSelf: "center", minHeight: 44, justifyContent: "center", paddingHorizontal: 12 }}>
@@ -601,18 +601,28 @@ export default function AnToanMay() {
   );
 }
 
-function DongSuKien({ s, dau }: { s: SuKienTuanThu; dau: boolean }) {
+function DongSuKien({ s, dau, nen }: { s: SuKienTuanThu; dau: boolean; nen?: string }) {
   const xau = s.loai === "may_ngoai_vong" || s.loai === "tuan_thu_lech";
   const tot = s.loai === "may_tro_lai" || s.loai === "tuan_thu_on" || s.loai === "go_may";
   return (
-    <Dong dau={dau} tieu={SU_KIEN[s.loai] ?? s.loai} phu={`${truoc(s.created_at)}${chiTiet(s)}`}
+    <Dong dau={dau} tieu={SU_KIEN[s.loai] ?? s.loai} phu={`${truoc(s.created_at)}${chiTiet(s, nen)}`}
       trai={<BieuTron ic={xau ? "canh_bao" : tot ? "tick" : "lich"} mau={xau ? "do" : tot ? "xanh" : "lam"} />} />
   );
 }
 
 const gio = (iso: string) => new Date(iso).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
-function chiTiet(s: SuKienTuanThu) {
+// #1359: tên dễ hiểu của phần AiiGrow bị tắt (khớp server/lib/cau-de-hieu.ts › tenThanhPhan) — không hiện tên trường kỹ thuật
+const TEN_THANH_PHAN: Record<string, string> = { monitor: "phần theo dõi thời gian", troNang: "quyền Trợ năng", usageStats: "quyền Truy cập dữ liệu sử dụng",
+  dichVu: "dịch vụ AiiGrow", khay: "biểu tượng AiiGrow" };
+const tenThanhPhan = (k: string, nen?: string) => k === "quyenQuanLy"
+  ? (nen === "ios" ? "quyền Thời gian sử dụng" : nen === "android" ? "quyền quản lý thiết bị" : "quyền quản lý") : TEN_THANH_PHAN[k] ?? "một phần của AiiGrow";
+function chiTiet(s: SuKienTuanThu, nen?: string) {
   const c = s.chi_tiet || {};
+  if (s.loai === "tuan_thu_lech" && c.loai === "app_tat") {
+    const ds = [...new Set((Array.isArray(c.tat) ? c.tat : []).map((k: unknown) => tenThanhPhan(String(k), nen)))];
+    return ds.length ? ` · AiiGrow bị tắt ${ds.join(", ")}` : " · AiiGrow bị tắt";
+  }
+  if (s.loai === "may_ngoai_vong" && typeof c.matNhipPhut === "number") return ` · ${c.matNhipPhut} phút không có tín hiệu`;
   if (s.loai === "doi_ten_may" && c.tu && c.den) return ` · từ «${c.tu}» thành «${c.den}»`;
   if (s.loai === "khoa_ngay") return typeof c.den === "string" ? ` · tới ${gio(c.den)}` : " · tới khi Ba Mẹ mở";
   if (s.loai === "mo_khan_cap" && c.phut) return ` · ${c.phut} phút${c.lyDo ? ` — ${c.lyDo}` : ""}`;

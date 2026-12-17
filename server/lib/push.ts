@@ -11,7 +11,8 @@ import { LoiNghiepVu } from "./loi.ts";
 export type TinPush = { title: string; body: string; data?: Record<string, string>; channelId?: string };
 export type Loai = "apns" | "fcm";
 export type KetQuaGui = "ok" | "chet" | "loi";
-export type BoGui = { apns?: (token: string, moiTruong: string, tin: TinPush) => Promise<KetQuaGui>; fcm?: (token: string, tin: TinPush) => Promise<KetQuaGui> };
+export type BoGui = { apns?: (token: string, moiTruong: string, tin: TinPush) => Promise<KetQuaGui>; fcm?: (token: string, tin: TinPush) => Promise<KetQuaGui>;
+  /** #1359: push im lặng đánh thức máy Con (danh-thuc-ios.ts). */ apnsNen?: (token: string, moiTruong: string) => Promise<KetQuaGui> };
 
 const b64u = (b: Buffer | string) => Buffer.from(b).toString("base64url");
 const daBao = new Set<string>();
@@ -62,6 +63,17 @@ let jwtApns: { jwt: string; luc: number; ma: string } | null = null;
 type MoApns = typeof http2Connect;
 /** Gửi một tin tới APNs qua HTTP/2. `ket` tiêm được cho test. */
 export function guiApns(token: string, moiTruong: string, tin: TinPush, ket: MoApns = http2Connect, nay = Date.now()): Promise<KetQuaGui> {
+  return guiApnsTho(token, moiTruong, { "apns-push-type": "alert", "apns-priority": "10" }, dongApns(tin), ket, nay);
+}
+
+/** #1359: push IM LẶNG (content-available, không hiện gì) đánh thức app máy Con để gửi nhịp — server/lib/danh-thuc-ios.ts.
+ *  APNs bắt buộc push-type background + priority 5; iOS tự giới hạn số lần cho app chạy (vài lần / giờ). */
+export const DONG_NEN = { aps: { "content-available": 1 }, aiigrow: "nhip" } as const;
+export function guiApnsNen(token: string, moiTruong: string, ket: MoApns = http2Connect, nay = Date.now()): Promise<KetQuaGui> {
+  return guiApnsTho(token, moiTruong, { "apns-push-type": "background", "apns-priority": "5" }, DONG_NEN, ket, nay);
+}
+
+function guiApnsTho(token: string, moiTruong: string, kieu: Record<string, string>, taiTin: unknown, ket: MoApns, nay: number): Promise<KetQuaGui> {
   const keyId = process.env.APNS_KEY_ID, teamId = process.env.APNS_TEAM_ID, pem = process.env.APNS_KEY_P8?.replace(/\\n/g, "\n");
   if (!keyId || !teamId || !pem) { baoMotLan("apns", "thiếu APNS_KEY_ID / APNS_TEAM_ID / APNS_KEY_P8 — bỏ qua push iOS"); return Promise.resolve("loi"); }
   try {
@@ -75,14 +87,14 @@ export function guiApns(token: string, moiTruong: string, tin: TinPush, ket: MoA
     const kt = (r: KetQuaGui) => { if (da) return; da = true; try { kn.close(); } catch { /* đã đóng */ } xong(r); };
     kn.on("error", () => kt("loi"));
     const rq = kn.request({ ":method": "POST", ":path": `/3/device/${token}`, authorization: `bearer ${jwt}`, "apns-topic": process.env.APNS_TOPIC || "vn.aiilab.aiigrow",
-      "apns-push-type": "alert", "apns-priority": "10", "content-type": "application/json" });
+      ...kieu, "content-type": "application/json" });
     let status = 0, body = "";
     rq.setTimeout(8000, () => { rq.close(); kt("loi"); });
     rq.on("response", (h) => { status = Number(h[":status"]); });
     rq.on("data", (c: Buffer) => { body += c; });
     rq.on("end", () => kt(phanLoaiApns(status, body)));
     rq.on("error", () => kt("loi"));
-    rq.end(JSON.stringify(dongApns(tin)));
+    rq.end(JSON.stringify(taiTin));
   });
 }
 
@@ -123,6 +135,10 @@ export async function guiFcm(token: string, tin: TinPush, lay: Fetch = fetch, na
 let bo: BoGui = {};
 /** Test thay bộ gửi (không gọi mạng thật). Không đối số ⇒ về bộ gửi thật. */
 export function datBoGuiPush(f?: BoGui) { bo = f ?? {}; }
+
+/** #1359: gửi push im lặng đánh thức một máy Con iOS (bộ gửi test thay được). Không ném lỗi. */
+export const guiDanhThuc = (token: string, moiTruong: string): Promise<KetQuaGui> =>
+  Promise.resolve().then(() => (bo.apnsNen ?? ((t, m) => guiApnsNen(t, m)))(token, moiTruong)).catch((): KetQuaGui => "loi");
 
 /** Gửi một tin cho mọi máy của một Ba Mẹ. Token chết ⇒ xoá. Không bao giờ ném lỗi. → số máy gửi được. */
 export async function guiPushChoBaMe(parentId: string, tin: TinPush): Promise<number> {

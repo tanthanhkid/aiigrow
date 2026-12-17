@@ -15,6 +15,7 @@ import { mayMatMang, type MayMatMang } from "./may-mat-mang.ts";
 import { hienThiCuaMay } from "./tuan-thu.ts";
 import { boMucMayKhongBe, LOAI_CHI_BIET, sqlMayCoBe } from "./hien-thi-may.ts";
 import { cauQuanTriTrong, LOAI_QUAN_TRI_TRONG, quanTriTrongHieuLuc } from "./quan-tri-trong.ts";
+import { lamDeHieu } from "./cau-de-hieu.ts";
 export { mayMatMang };
 
 /** #508: app Con CÀI MỚI trên máy — máy chủ thấy sau danh sách đầu tiên của máy (cách ≥ 2 phút), trong 14 ngày, chưa được Ba Mẹ xếp (không «Tính phút» / «Không tính phút»),
@@ -72,8 +73,8 @@ export async function canDeY(fam: string, now = new Date(), san: { yc?: Awaited<
   mm?: MayMatMang[]; phieu?: Awaited<ReturnType<typeof dsPhieuCho>> } = {}) {
   const tz = (await one<{ tz: string }>(`select tz from families where id = $1`, [fam]))?.tz ?? "Asia/Ho_Chi_Minh";
   const [mm, yc, nv, cb, may, appMoi, phieu] = await Promise.all([san.mm ?? mayMatMang(fam, now), san.yc ?? dsChoYc(fam, now, { ghi: false }), san.nv ?? choDuyet(fam),
-    q<{ id: string; child_id: string | null; device_id: string | null; loai: string; muc: string; noi_dung: string; created_at: Date; ten_con: string | null; ten_may: string | null }>(
-      `select a.id, a.child_id, a.device_id, a.loai, a.muc, a.noi_dung, a.created_at, c.ten as ten_con, d.name as ten_may from alerts a
+    q<{ id: string; child_id: string | null; device_id: string | null; loai: string; muc: string; noi_dung: string; created_at: Date; ten_con: string | null; ten_may: string | null; nen: string | null }>(
+      `select a.id, a.child_id, a.device_id, a.loai, a.muc, a.noi_dung, a.created_at, c.ten as ten_con, d.name as ten_may, d.platform as nen from alerts a
          left join children c on c.id = a.child_id left join devices d on d.id = a.device_id
         where a.family_id = $1 and not a.da_doc and (a.loai in ('quen_pin', 'pin_bi_do') or a.muc in ('chu_y', 'nghiem_trong')) and a.loai <> all($3::text[]) and a.created_at > $2
         order by a.created_at desc limit 40`, [fam, new Date(now.getTime() - 7 * 86_400_000), [...LOAI_CHI_BIET, LOAI_QUAN_TRI_TRONG]]),   // #861: dòng riêng theo máy ở dưới
@@ -86,6 +87,7 @@ export async function canDeY(fam: string, now = new Date(), san: { yc?: Awaited<
   // #657: cùng nội dung + cùng máy chỉ một dòng (cb xếp mới trước)
   const daCo = new Set<string>();
   for (const a of cb) {
+    a.noi_dung = lamDeHieu(a.noi_dung, a.nen);   // #1359: câu cũ còn tên trường kỹ thuật / «nhịp»
     const khoaTrung = `${a.loai}|${a.noi_dung}|${a.child_id ?? ""}`;   // cùng khoá với boLapCanhBao (nhat-ky.ts)
     if (daCo.has(khoaTrung)) continue;
     daCo.add(khoaTrung);
