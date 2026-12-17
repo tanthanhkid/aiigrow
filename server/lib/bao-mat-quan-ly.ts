@@ -60,14 +60,22 @@ async function day(fam: string, nhom: "canh_bao" | "mat_mang", tin: TinPush) {
 }
 
 /** Nhịp vừa báo AiiGrow bị tắt (vấn đề MỚI so với nhịp trước). `ngay` = ngày theo giờ gia đình (khoá trần SO_LAN_NGAY lần / máy / ngày). */
-export async function baoAppTat(may: MayBao, tat: string[], ngay: string) {
-  const khoa = `bao_mat_ql:${may.id}:${ngay}`;
-  await q(`delete from pin_sai where khoa like $1 and khoa <> $2`, [`bao_mat_ql:${may.id}:%`, khoa]);   // bộ đếm ngày cũ của máy này
+/** Đếm lượt đẩy `loai` của máy trong ngày (bền qua restart, nguyên tử khi nhiều tiến trình). → true nếu đã vượt trần SO_LAN_NGAY. */
+async function vuotTran(loai: string, mayId: string, ngay: string) {
+  const khoa = `${loai}:${mayId}:${ngay}`;
+  await q(`delete from pin_sai where khoa like $1 and khoa <> $2`, [`${loai}:${mayId}:%`, khoa]);   // bộ đếm ngày cũ của máy này
   const r = await q<{ so_lan: number }>(`insert into pin_sai(khoa, so_lan, cap_nhat) values ($1, 1, now())
     on conflict (khoa) do update set so_lan = pin_sai.so_lan + 1, cap_nhat = now() returning so_lan`, [khoa]);
-  if ((r[0]?.so_lan ?? 1) > SO_LAN_NGAY) return 0;
+  return (r[0]?.so_lan ?? 1) > SO_LAN_NGAY;
+}
+
+export async function baoAppTat(may: MayBao, tat: string[], ngay: string) {
+  if (await vuotTran("bao_mat_ql", may.id, ngay)) return 0;
   return day(may.family_id, "canh_bao", tinMatQuanLy(may, { loai: "app_tat", tat }));
 }
 
-/** Máy vừa bị đánh dấu «ngoài vòng» (cảnh báo may_ngoai_vong mới ghi — một lần mỗi lần mất nhịp). */
-export const baoNgoaiVong = (may: MayBao, phut: number | null) => day(may.family_id, "mat_mang", tinMatQuanLy(may, { loai: "ngoai_vong", phut }));
+/** Máy vừa bị đánh dấu «ngoài vòng» (cảnh báo may_ngoai_vong mới ghi — một lần mỗi lần mất nhịp); máy chập chờn mạng cũng tối đa SO_LAN_NGAY lần / ngày. */
+export async function baoNgoaiVong(may: MayBao, phut: number | null, ngay: string) {
+  if (await vuotTran("bao_nv", may.id, ngay)) return 0;
+  return day(may.family_id, "mat_mang", tinMatQuanLy(may, { loai: "ngoai_vong", phut }));
+}

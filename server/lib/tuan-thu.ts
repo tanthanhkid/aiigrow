@@ -206,8 +206,16 @@ export async function nhanNhip(may: May, b: NhipVao, now = new Date()): Promise<
 /** Máy im lặng quá ngưỡng (Windows: chỉ máy đã từng gửi nhịp — agent Windows không gửi nhịp riêng; nền khác giữ như cũ) quá ngưỡng (không báo tắt sạch) ⇒ «ngoài vòng» + cảnh báo MỘT lần cho mỗi lần mất nhịp. → id máy mới báo. */
 export async function quetMatNhip(fam: string | null, now = new Date()) {
   await bangM4b();
-  const ds = await q<May & { tt: DongTT }>(
-    `select d.*, to_jsonb(t) as tt from devices d join tuan_thu_may t on t.device_id = d.id where (t.nhip_cuoi is not null or d.platform not in ('windows', 'mac')) and ($1::text is null or d.family_id = $1)`, [fam]);
+  // #1359 (cron quét MỌI nhà mỗi 10 phút): chỉ lấy máy im ≥ 5 phút (ngưỡng nhỏ nhất của ngung_chay_phut) và CHƯA báo cho lần mất nhịp này
+  // (ngoai_vong_tu = last_seen đã ghi lúc báo) ⇒ không đọc tham số + chèn cảnh báo lại cho mọi máy mỗi lượt. `dang_go`: Ba Mẹ đã ra lệnh gỡ ⇒ không đẩy.
+  const ds = await q<May & { tt: DongTT; fam_tz: string; dang_go: boolean }>(
+    `select d.*, to_jsonb(t) as tt, f.tz as fam_tz,
+            exists (select 1 from lenh_may l where l.device_id = d.id and l.loai = 'go' and l.trang_thai = 'cho') as dang_go
+     from devices d join tuan_thu_may t on t.device_id = d.id join families f on f.id = d.family_id
+     where (t.nhip_cuoi is not null or d.platform not in ('windows', 'mac')) and ($1::text is null or d.family_id = $1)
+       and (coalesce(d.last_seen, t.nhip_cuoi) is null or coalesce(d.last_seen, t.nhip_cuoi) < $2::timestamptz)
+       and (t.ngoai_vong_tu is null or t.ngoai_vong_tu is distinct from date_trunc('milliseconds', d.last_seen))`,
+    [fam, new Date(now.getTime() - 5 * 60_000)]);
   const moi: string[] = [];
   for (const d of ds) {
     const ts = await thamSoMay(d);
@@ -221,7 +229,7 @@ export async function quetMatNhip(fam: string | null, now = new Date()) {
     if (ghi) {
       await q(`update tuan_thu_may set ngoai_vong_tu = $2 where device_id = $1`, [d.id, ls]);
       await ghiSuKien(d.family_id, "may_ngoai_vong", { matNhipPhut: phut }, { con: d.child_id, may: d.id });
-      await baoNgoaiVong(d, phut);   // #1359: đẩy về điện thoại Ba Mẹ (app có thể đã bị xoá / tắt)
+      if (!d.dang_go) await baoNgoaiVong(d, phut, gioDiaPhuong(now, d.fam_tz).ngay);   // #1359: đẩy về điện thoại Ba Mẹ (app có thể đã bị xoá / tắt)
       moi.push(d.id);
     }
   }

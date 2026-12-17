@@ -125,6 +125,29 @@ test("máy im quá ngưỡng (app bị xoá) ⇒ quét (cron, cả hệ thống)
   } finally { push.datBoGuiPush(); }
 });
 
+test("máy chập chờn mạng: đẩy «không còn báo về» tối đa 3 lần/máy/ngày; Ba Mẹ đã ra lệnh gỡ máy ⇒ vẫn có cảnh báo, không đẩy", async () => {
+  const a = await nha("windows", "Vy");
+  const b = await nha("windows", "Khoa");
+  const map = new Map([[await tokenCho(a.bm), a.bm], [await tokenCho(b.bm), b.bm]]);
+  const gui = boGia(map);
+  try {
+    let luc = VN("2026-12-17T08:00:00");
+    for (let i = 0; i < 4; i++) {                    // 4 lần mất nhịp trong ngày ⇒ 3 lần đẩy
+      await tt.nhanNhip(await a.may(), { phienBan: "1.4.0", appQuanLyBat: true }, luc);
+      luc = sau(luc, 20); await tt.quetMatNhip(null, luc);
+      luc = sau(luc, 5);
+    }
+    assert.equal(gui.filter((x) => x.parent === a.bm).length, bao.SO_LAN_NGAY);
+    const t0 = VN("2026-12-17T15:00:00");
+    const mb = await b.may();
+    await tt.nhanNhip(mb, { phienBan: "1.4.0", appQuanLyBat: true }, t0);
+    await q(`insert into lenh_may(id, family_id, device_id, token_hash, loai, nguoi, created_at) values ($1,$2,$3,$4,'go',$5,$6)`,
+      [`lg-${b.mayId}`, b.fam, b.mayId, "th", b.bm, sau(t0, 1)]);
+    assert.ok((await tt.quetMatNhip(null, sau(t0, 30))).includes(b.mayId), "vẫn ghi cảnh báo ngoài vòng");
+    assert.equal(gui.filter((x) => x.parent === b.bm).length, 0, "máy đang gỡ theo lệnh Ba Mẹ ⇒ không đẩy");
+  } finally { push.datBoGuiPush(); }
+});
+
 test("bộ gửi lỗi không làm hỏng nhịp", async () => {
   const { bm, may } = await nha("ios", "Ngọc");
   await tokenCho(bm);
