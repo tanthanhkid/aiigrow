@@ -17,7 +17,7 @@ import { BanPhim, BuocD, CamXuc, ChoD, ChonD, ChuD, IcO, LoiD, ManD, MatMangD, N
 import { RobChao } from "@/lib/man-con";
 import { useTre } from "@/lib/ui-tre";
 import { Khien, coKhien, nhipKhien, xinQuyenThongBao } from "@/lib/khien-app";
-import { cauXacNhan, xinQuyenGhep } from "@/lib/khien-tre";
+import { cauXacNhan, HUONG_DAN_APPLE_ID_TRE_EM, xinQuyenGhep } from "@/lib/khien-tre";
 
 type Buoc = "chao" | "chua" | "nhap" | "qr" | LoiGhep | "chung" | "quyen" | "quyen_chua" | "chon_be";
 type BeChon = { id: string; ten: string; avatar?: string };
@@ -257,6 +257,8 @@ function Quyen({ chua, dungChung, tenMay, xong, chua_: chuaGoc, lai: laiGoc, daV
           <ChonD nhan="Máy này đăng nhập Apple ID của ai?" gia={appleId} doi={setAppleId}
             ds={[{ gia: "khac" as AppleId, chu: "Khác / không rõ" }, { gia: "con" as AppleId, chu: "Apple ID của con" }]} />
           <ChuD co={13.5} mau={D.chu2}>«Apple ID của con»: con có Apple ID riêng trong Chia sẻ trong gia đình của Ba Mẹ. Không rõ thì để «Khác».</ChuD>
+          {/* #1360: `.individual` ⇒ con tự xoá app / tắt quyền chỉ bằng Face ID / mật mã máy */}
+          {conTrongGiaDinh ? null : <ChuD kieu="rat" co={13.5} mau={D.chu2}>{HUONG_DAN_APPLE_ID_TRE_EM}</ChuD>}
         </View>
       ) : null}
       {khongHoTro ? <ChuD kieu="rat" co={14} mau={D.chu2}>{khongHoTro}</ChuD> : null}

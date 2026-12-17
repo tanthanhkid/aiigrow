@@ -266,7 +266,7 @@ final class LichGia: HeThongLich {
   func dungHet() { dung += 1 }
 }
 final class UyQuyenGia: HeThongUyQuyen {
-  var trangThai = "approved"; var thuHoiLan = 0
+  var trangThai = "approved"; var thuHoiLan = 0; var kieu: String? = nil
   func thuHoi() async { thuHoiLan += 1 }
 }
 final class ChonGia: NguonLuaChon { func dem() -> SoLuongChon { SoLuongChon(hoc: 3, giaiTri: 5, chan: 1, danhMucGiaiTri: 2) } }
@@ -1062,6 +1062,21 @@ final class SaoAppWebTests: XCTestCase {
     try await d.chay(now: now)
     let lan3 = try JSONSerialization.jsonObject(with: vc.da.filter { $0.url!.path == "/api/device/nhip" }.last!.httpBody!) as! [String: Any]
     XCTAssertNil(lan3["phutBoiMa"], "đã gửi thì không gửi lại")
+  }
+
+  /// #1360: nhịp báo kiểu uỷ quyền ⇒ máy chủ cảnh báo Ba Mẹ khi «individual»; chưa biết (bản cũ) ⇒ không gửi khoá.
+  func testNhipGuiKieuUyQuyen() async throws {
+    let vc = VanChuyenGia(), uq = UyQuyenGia()
+    let d = DongBo(api: ApiClient(goc: URL(string: "https://may.chu")!, token: "tk", vanChuyen: vc), kho: KhoBoNho(), khien: KhienGia(), lich: LichGia(),
+                   uyQuyen: uq, chon: ChonGia(), xoaToken: {})
+    vc.tra["POST /api/device/nhip"] = (Data(String(decoding: nhipMau(them05: ""), as: UTF8.self).utf8), 200)
+    let iosGui = { (try JSONSerialization.jsonObject(with: vc.da.filter { $0.url!.path == "/api/device/nhip" }.last!.httpBody!) as! [String: Any])["ios"] as! [String: Any] }
+    let now = Date(timeIntervalSince1970: 1_800_000_000)   // mốc cố định, không dùng đồng hồ thật
+    try await d.chay(now: now)
+    XCTAssertNil(try iosGui()["kieuUyQuyen"], "chưa biết ⇒ không gửi")
+    uq.kieu = "individual"
+    try await d.chay(now: now.addingTimeInterval(60))
+    XCTAssertEqual(try iosGui()["kieuUyQuyen"] as? String, "individual")
   }
 }
 

@@ -95,6 +95,8 @@ public struct NhipGui: Codable, Equatable {
   public struct Ios: Codable, Equatable {
     public var soAppHoc: Int; public var soAppGiaiTri: Int; public var soAppChan: Int
     public var soDanhMucGiaiTri: Int; public var phutDaDung: Int; public var uyQuyen: String
+    /// #1360: "child" | "individual" — máy chủ cảnh báo Ba Mẹ khi «individual» (con tự gỡ được). nil ⇒ không gửi.
+    public var kieuUyQuyen: String? = nil
   }
   public var phienBan: String
   public var clientTime: String

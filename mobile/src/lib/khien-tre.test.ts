@@ -1,7 +1,7 @@
 // node --test src/lib/khien-tre.test.ts — #1071: điều phối khiên iOS bằng module giả (không đồng hồ thật).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { KHIEN_NHIP_MS, XIN_MAN_CHAN_HAN_MS, cauLoiQuyen, cauXacNhan, denTuManChan, taoNhipKhien, xinQuyenGhep, type KhienCan } from "./khien-tre.ts";
+import { HUONG_DAN_APPLE_ID_TRE_EM, KHIEN_NHIP_MS, XIN_MAN_CHAN_HAN_MS, cauLoiQuyen, cauXacNhan, denTuManChan, taoNhipKhien, xinQuyenGhep, type KhienCan } from "./khien-tre.ts";
 import type { KetQuaDongBo, XinTuManChan } from "../../modules/aiigrow-khien/src/vo.ts";
 
 const MOC = Date.parse("2026-12-08T08:00:00.000Z");
@@ -222,4 +222,8 @@ test("câu quyền: .individual xác nhận bằng Face ID / mật mã, .child b
   assert.match(cauLoiQuyen("authorizationConflict"), /ứng dụng quản lý khác/);
   assert.match(cauLoiQuyen("authenticationMethodUnavailable"), /mật mã màn hình/);
   assert.match(cauLoiQuyen(undefined), /iOS 16/);
+});
+
+test("#1360 nhắc lúc ghép iPhone: Apple ID trẻ em trong Chia sẻ trong gia đình thì con không tự gỡ được", () => {
+  assert.equal(HUONG_DAN_APPLE_ID_TRE_EM, "Để con không tự gỡ được: cho máy con dùng Apple ID trẻ em trong Chia sẻ trong gia đình.");
 });

@@ -20,8 +20,12 @@ public extension HeThongLich { func doiLaiDoPhut() {} }
 public protocol HeThongUyQuyen: AnyObject {
   /// "approved" | "denied" | "notDetermined" | "khong_ho_tro"
   var trangThai: String { get }
+  /// #1360: "child" | "individual" — kiểu đã xin thành công (nil = chưa biết: bản cũ / chưa xin).
+  var kieu: String? { get }
   func thuHoi() async
 }
+
+public extension HeThongUyQuyen { var kieu: String? { nil } }
 
 public struct SoLuongChon: Codable, Equatable {
   public var hoc: Int, giaiTri: Int, chan: Int, danhMucGiaiTri: Int
@@ -73,7 +77,7 @@ public final class DongBo {
                    thanhPhan: .init(quyenQuanLy: uq == "approved", monitor: kh != nil || uq == "approved"), nguon: nguon,
                    matKetNoiPhut: lan.map { max(0, Int(now.timeIntervalSince($0) / 60)) },
                    ios: .init(soAppHoc: sl.hoc, soAppGiaiTri: sl.giaiTri, soAppChan: sl.chan,
-                              soDanhMucGiaiTri: sl.danhMucGiaiTri, phutDaDung: dung, uyQuyen: uq),
+                              soDanhMucGiaiTri: sl.danhMucGiaiTri, phutDaDung: dung, uyQuyen: uq, kieuUyQuyen: uyQuyen.kieu),
                    maOfflineVan: docBiMatOffline?().map(MaOffline.van), phutBoiMa: boiMa > 0 ? boiMa : nil)
   }
 

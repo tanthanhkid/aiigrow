@@ -355,7 +355,8 @@ export default function AnToanMay() {
               </View>
             ))}
           </View>
-          {!d.xem && m.baoVeThieu?.length ? <Nut chu={`Sửa ${tenNgan} trong ${m.baoVeThieu.length} bước`} rong bam={() => router.push({ pathname: "/may/[id]/sua", params: { id } })} /> : null}
+          {/* #1360: chỉ còn «Con tự gỡ được khoá» ⇒ nút nói rõ là xem cách chuyển Apple ID trẻ em */}
+          {!d.xem && m.baoVeThieu?.length ? <Nut chu={m.baoVeThieu.length === 1 && m.baoVeThieu[0].ma === "appleIdTreEm" ? "Xem cách chuyển sang Apple ID trẻ em" : `Sửa ${tenNgan} trong ${m.baoVeThieu.length} bước`} rong bam={() => router.push({ pathname: "/may/[id]/sua", params: { id } })} /> : null}
         </>
       ) : null}
       {/* data-toi bm2-trang-chu: về màn trước (Trang chủ hoặc Máy của con); mở thẳng (không có màn trước) ⇒ Trang chủ */}

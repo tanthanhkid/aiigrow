@@ -22,6 +22,7 @@ import { veLuiChuoi } from "@/lib/thiet-lap";
 import { BangTruot, BaoLoi, Chu, F, IconNet, LopMen, M, Man, Nut, useHoanTac, useLam, useTai, type TenIcon } from "@/lib/ui";
 import { bm, type GiaDinh } from "@/lib/api";
 import { laMayTinhWeb } from "@/lib/api-tre";
+import { HUONG_DAN_APPLE_ID_TRE_EM } from "@/lib/khien-tre";
 import { tenGoi } from "@/lib/hang-ngay";
 import { AvtCon, CapAvt } from "@/lib/may-nhieu-con";
 
@@ -220,6 +221,8 @@ export default function GhepMay() {
               <DongTrangThai ic="tai" chu={`Bấm tải · ${heChon.phu}`} phu="Cài xong thì mở app AiiGrow" />
               <DongTrangThai ic="tick" chu="App tự ghép vào nhà" phu={`Link mang sẵn mã ${kq.maHien} — không cần nhập lại`} />
             </View>
+            {/* #1360: iPhone dùng Apple ID người lớn ⇒ con tự gỡ AiiGrow bằng Face ID / mật mã máy */}
+            {heChon.os === "ios" ? <Chu kieu="rat" co={13.5} mau={M.chu2} style={{ textAlign: "center", lineHeight: 19 }}>{HUONG_DAN_APPLE_ID_TRE_EM}</Chu> : null}
             <Text selectable style={{ fontFamily: F.dam, fontSize: 12, lineHeight: 17, color: M.chu3, textAlign: "center" }}>{link}</Text>
             <Nut chu={Platform.OS === "web" ? "Sao chép link tải" : "Gửi link sang máy của con"} rong bam={gui} />
             {may ? <LienKet chu="Đang ở máy của con? Mở trang tải tại đây" bam={() => { setHeChon(null); Linking.openURL(link); }} /> : null}
