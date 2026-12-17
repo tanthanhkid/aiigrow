@@ -259,7 +259,8 @@ function dongNen(nen: NenChuyenDoi, cs: ChinhSachChung): Dong[] {
       ["che_do_an_toan", "du", "DISALLOW_SAFE_BOOT"],
       ["nhip", "mot_phan", "WorkManager định kỳ", { khongLamDuoc: "nhịp mỗi phút khi máy ngủ sâu (Doze)", thayBang: "nhịp khi có phiên + ngưỡng mất nhịp di động; đẩy FCM (việc chờ)" }],
       ["go_cai_dat", "du", "Device Owner không gỡ được bằng cách thường (Android quy định, Cài đặt hiện «Thiết bị do AiiGrow quản lý»); gỡ từ xa: clearDeviceOwnerApp() rồi tự gỡ"],
-      ["khoi_phuc_goc", "khong", "Không chặn khôi phục gốc (giới hạn cứng: không chống gỡ)", { khongLamDuoc: "ngăn khôi phục cài đặt gốc", thayBang: "máy biến mất ⇒ ngoài vòng + báo Ba Mẹ", ...BAO }],
+      ["khoi_phuc_goc", "mot_phan", "DISALLOW_FACTORY_RESET — Cài đặt › Đặt lại › Khôi phục cài đặt gốc bị khoá; gỡ từ xa bỏ hạn chế trước clearDeviceOwnerApp()",
+        { khongLamDuoc: "ngăn khôi phục bằng phím cứng (recovery)", thayBang: "máy biến mất ⇒ ngoài vòng + báo Ba Mẹ", ...BAO }],
     ];
     case "mang": return [
       ["khung_gio", "du", "Router chặn Internet theo MAC ngoài lịch mở", { cauHinh: { lichMo: lm } }],

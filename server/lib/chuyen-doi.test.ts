@@ -75,14 +75,17 @@ test("Windows: AppLocker / chính sách trình duyệt / giờ đăng nhập the
   assert.equal(w.nhipGiay, 60);
 });
 
-test("Android Device Owner: tạm dừng gói (không ẩn), ép giờ tự động, Chrome URLBlocklist; không chặn khôi phục gốc ⇒ chỉ báo", () => {
+test("Android Device Owner: tạm dừng gói (không ẩn), ép giờ tự động, Chrome URLBlocklist; khoá khôi phục gốc trong Cài đặt, recovery ⇒ báo", () => {
   const a = chuyenDoi(cs(), "android");
   const by = Object.fromEntries(a.muc.map((m) => [m.khaNang, m]));
   assert.deepEqual(by.chan_app.cauHinh!.tamDung, ["com.zhiliaoapp.musically"]);
   assert.match(by.chan_app.coChe, /setPackagesSuspended/);
   assert.match(by.chong_doi_gio.coChe, /setAutoTimeEnabled/);
   assert.equal(by.chan_web.mucDo, "mot_phan");
-  assert.equal(by.khoi_phuc_goc.mucDo, "khong");
+  assert.equal(by.khoi_phuc_goc.mucDo, "mot_phan");
+  assert.match(by.khoi_phuc_goc.coChe, /DISALLOW_FACTORY_RESET/);
+  assert.equal(by.khoi_phuc_goc.chiBaoBaMe, true);
+  assert.ok(a.khongLamDuoc.some((k) => k.khaNang === "khoi_phuc_goc" && /recovery/.test(k.khongLamDuoc)));
   assert.ok(a.nhipGiay > 60, "nhịp thưa (Doze)");
 });
 

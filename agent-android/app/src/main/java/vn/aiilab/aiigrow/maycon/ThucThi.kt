@@ -18,19 +18,36 @@ import vn.aiilab.aiigrow.maycon.logic.QuyetDinh
 object ThucThi {
     private const val TAG = "AiiGrowThucThi"
 
+    /**
+     * Hạn chế người dùng khi là Device Owner. DISALLOW_FACTORY_RESET khoá «Khôi phục cài đặt gốc» trong Cài đặt (reset bằng phím cứng
+     * ở recovery vẫn làm được — Android không cho app chặn). Thêm hạn chế mới ⇒ tăng BAN_HAN_CHE để máy đã cài từ bản cũ được bổ sung.
+     */
+    private fun hanCheDo(): List<String> = listOf(UserManager.DISALLOW_ADD_USER, UserManager.DISALLOW_SAFE_BOOT, UserManager.DISALLOW_CONFIG_DATE_TIME,
+        UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY.takeIf { Build.VERSION.SDK_INT >= 29 } ?: UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES,
+        UserManager.DISALLOW_FACTORY_RESET)
+    private const val BAN_HAN_CHE = 2   // 1: bộ đầu; 2: + DISALLOW_FACTORY_RESET (#1368)
+
+    /** Máy đã cài Device Owner từ bản cũ (daCaiDatDo = true): đặt bù các hạn chế mới, mỗi phiên bản một lần. */
+    private fun boSungHanChe(ctx: Context, k: Kho) {
+        if (k.banHanCheDo >= BAN_HAN_CHE) return
+        try {
+            val d = QuanTri.dpm(ctx); val a = QuanTri.ten(ctx)
+            for (r in hanCheDo()) d.addUserRestriction(a, r)
+            k.banHanCheDo = BAN_HAN_CHE
+        } catch (e: Exception) { NhatKy.canh(TAG, "bổ sung hạn chế Device Owner lỗi", e) }
+    }
+
     /** Một lần sau khi thành Device Owner. Không đặt DISALLOW_DEBUGGING_FEATURES (giữ adb cho Ba Mẹ / kỹ thuật). */
     fun caiDatDeviceOwner(ctx: Context) {
         val d = QuanTri.dpm(ctx); val a = QuanTri.ten(ctx)
         val k = Kho(ctx)
-        if (k.daCaiDatDo) return
+        if (k.daCaiDatDo) { boSungHanChe(ctx, k); return }
         try {
             d.setLockTaskPackages(a, arrayOf(ctx.packageName))
             if (Build.VERSION.SDK_INT >= 28) d.setLockTaskFeatures(a,
                 DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS or DevicePolicyManager.LOCK_TASK_FEATURE_SYSTEM_INFO)
-            for (r in listOf(UserManager.DISALLOW_ADD_USER, UserManager.DISALLOW_SAFE_BOOT, UserManager.DISALLOW_CONFIG_DATE_TIME,
-                UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY.takeIf { Build.VERSION.SDK_INT >= 29 } ?: UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES)) {
-                d.addUserRestriction(a, r)
-            }
+            for (r in hanCheDo()) d.addUserRestriction(a, r)
+            k.banHanCheDo = BAN_HAN_CHE
             if (Build.VERSION.SDK_INT >= 30) d.setAutoTimeEnabled(a, true)
             if (Build.VERSION.SDK_INT >= 33) d.setPermissionGrantState(a, ctx.packageName, Manifest.permission.POST_NOTIFICATIONS,
                 DevicePolicyManager.PERMISSION_GRANT_STATE_GRANTED)
@@ -96,15 +113,17 @@ object ThucThi {
         val k = Kho(ctx)
         if (QuanTri.laDeviceOwner(ctx)) {
             val d = QuanTri.dpm(ctx); val a = QuanTri.ten(ctx)
+            // Bỏ hạn chế (cả DISALLOW_FACTORY_RESET) TRƯỚC clearDeviceOwnerApp để Ba Mẹ reset máy được; mỗi hạn chế một try —
+            // một cái lỗi không chặn bỏ cái khác hay chặn thôi Device Owner.
+            for (r in hanCheDo()) try { d.clearUserRestriction(a, r) } catch (e: Exception) { NhatKy.canh(TAG, "bỏ hạn chế $r", e) }
             try {
                 if (k.goiDaTamDung.isNotEmpty()) d.setPackagesSuspended(a, k.goiDaTamDung.toTypedArray(), false)
-                for (r in listOf(UserManager.DISALLOW_ADD_USER, UserManager.DISALLOW_SAFE_BOOT, UserManager.DISALLOW_CONFIG_DATE_TIME,
-                    UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY.takeIf { Build.VERSION.SDK_INT >= 29 } ?: UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES)) d.clearUserRestriction(a, r)
                 d.setApplicationRestrictions(a, "com.android.chrome", Bundle())
                 if (Build.VERSION.SDK_INT >= 29) d.setGlobalPrivateDnsModeOpportunistic(a)
                 d.setLockTaskPackages(a, arrayOf())
-                @Suppress("DEPRECATION") d.clearDeviceOwnerApp(ctx.packageName)
-            } catch (e: Exception) { NhatKy.canh(TAG, "gỡ Device Owner", e) }
+            } catch (e: Exception) { NhatKy.canh(TAG, "thả chặn khi gỡ", e) }
+            // try riêng: một bước thả chặn lỗi phía trên không được làm máy kẹt Device Owner sau khi Kho đã xoá
+            try { @Suppress("DEPRECATION") d.clearDeviceOwnerApp(ctx.packageName) } catch (e: Exception) { NhatKy.canh(TAG, "gỡ Device Owner", e) }
         } else if (QuanTri.laAdmin(ctx)) {
             QuanTri.dpm(ctx).removeActiveAdmin(QuanTri.ten(ctx))
         }
