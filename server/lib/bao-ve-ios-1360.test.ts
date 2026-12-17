@@ -23,6 +23,8 @@ test("chiTietBaoVe iOS: approved + individual ⇒ «Con tự gỡ được khoá
   assert.deepEqual(k.thieu.map((x) => [x.ma, x.ten]), [["appleIdTreEm", "Con tự gỡ được khoá"]]);
   assert.match(k.thieu[0].cach, /Tạo tài khoản trẻ em/);
   assert.match(k.thieu[0].cach, /chọn «Apple ID của con»/);
+  assert.match(k.thieu[0].cach, /Apple ID người lớn nên con tự gỡ được khoá/);
+  assert.doesNotMatch(k.thieu[0].cach, /xác nhận bằng Apple ID của Ba Mẹ/, "máy Apple ID người lớn: không nói Ba Mẹ xác nhận bằng Apple ID");
 
   assert.deepEqual(g.chiTietBaoVe(may({ ios: ios({ kieuUyQuyen: "child" }) })), { muc: "day_du", thieu: [], cau: "Bảo vệ đầy đủ." });
   assert.deepEqual(g.chiTietBaoVe(may({ ios: ios() })), { muc: "day_du", thieu: [], cau: "Bảo vệ đầy đủ." }, "app cũ không báo kiểu ⇒ không đoán");

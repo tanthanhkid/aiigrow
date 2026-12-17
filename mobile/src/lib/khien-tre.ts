@@ -32,6 +32,15 @@ export const cauXacNhan = (conTrongGiaDinh: boolean) => (conTrongGiaDinh ? "Bằ
 /** #1360: máy dùng Apple ID người lớn (`.individual`) ⇒ con tự xoá AiiGrow / tắt quyền chỉ bằng Face ID / mật mã — nhắc lúc ghép iPhone. */
 export const HUONG_DAN_APPLE_ID_TRE_EM = "Để con không tự gỡ được: cho máy con dùng Apple ID trẻ em trong Chia sẻ trong gia đình.";
 
+/** #1360 (mở lại 17/12): màn «Sửa trên máy của con» cho mục `appleIdTreEm` — app tự nói rõ máy Apple ID người lớn thì con tự gỡ được khoá
+ *  và tách cách chuyển sang Apple ID trẻ em thành từng bước (khớp web), không dùng câu «Ba Mẹ xác nhận bằng Apple ID của Ba Mẹ». */
+export const CANH_BAO_APPLE_ID_NGUOI_LON = "Máy của con đang dùng Apple ID người lớn nên con tự gỡ được khoá: xoá AiiGrow hoặc tắt quyền Thời gian sử dụng chỉ bằng Face ID / mật mã máy.";
+export const BUOC_CHUYEN_APPLE_ID_TRE_EM: readonly { ten: string; cach: string }[] = [
+  { ten: "Tạo Apple ID trẻ em", cach: "Trên iPhone của Ba Mẹ: Cài đặt › Gia đình › Thêm thành viên › Tạo tài khoản trẻ em." },
+  { ten: "Đăng nhập Apple ID trẻ em trên máy của con", cach: "Trên máy của con: Cài đặt › tên tài khoản › Đăng xuất, rồi đăng nhập Apple ID trẻ em vừa tạo." },
+  { ten: "Cho phép lại AiiGrow", cach: "Cài đặt › Thời gian sử dụng › tắt quyền của AiiGrow; mở AiiGrow › «Nhờ Ba Mẹ cho phép lại» › chọn «Apple ID của con». Từ đó gỡ app hay tắt quyền đều cần Ba Mẹ đồng ý." },
+];
+
 export type KetQuaQuyen = { kq: "duoc" | "tu_choi" | "khong_ho_tro"; cau?: string };
 
 /** Bước quyền khi ghép: hỏi hệ thống, dịch kết quả cho màn. `chua` sau khi hỏi (hộp bị đóng ngang) coi như chưa cho phép. */

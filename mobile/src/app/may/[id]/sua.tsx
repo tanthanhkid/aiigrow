@@ -5,6 +5,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 import { bm, type ChiTietTuanThu } from "@/lib/api";
 import { BONG, KHOI } from "@/lib/clay";
+import { BUOC_CHUYEN_APPLE_ID_TRE_EM, CANH_BAO_APPLE_ID_NGUOI_LON } from "@/lib/khien-tre";
 import { DauHaiDong, nganTen } from "@/lib/may-nhieu-con";
 import { baoKhiVe, ChoTai, Chu, Icon3D, M, Man, Nut, useTai } from "@/lib/ui";
 
@@ -16,12 +17,18 @@ export default function SuaMay() {
   const lui = () => (router.canGoBack() ? router.back() : router.replace({ pathname: "/may/[id]", params: { id } }));
   const tenNgan = d ? nganTen(d.ten).replace(/ của .*$/, "") : "máy";
   if (!d) return <Man dau={<DauHaiDong tieu="Sửa trên máy của con" lui={lui} />}><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
-  const buoc = d.baoVeThieu ?? [];
+  // #1360: mục «Con tự gỡ được khoá» (iPhone dùng Apple ID người lớn) ⇒ app nói rõ lý do + tách cách chuyển sang Apple ID trẻ em thành từng bước
+  // (chữ của app, không lấy câu dài máy chủ trả) — khớp web, không còn câu «Ba Mẹ xác nhận bằng Apple ID của Ba Mẹ».
+  const thieu = d.baoVeThieu ?? [];
+  const tuGo = thieu.some((x) => x.ma === "appleIdTreEm");
+  // máy chủ có thể trả kèm «chonApp» (gia-dinh.ts › baoVeIos) ⇒ khi đó tiêu đề nói chung «Cầm … lên», không gom mọi bước vào «Chuyển sang Apple ID trẻ em»
+  const buoc = thieu.flatMap((x) => (x.ma === "appleIdTreEm" ? BUOC_CHUYEN_APPLE_ID_TRE_EM.map((b, k) => ({ ma: `appleIdTreEm-${k}`, ...b })) : [x]));
   return (
     <Man dau={<DauHaiDong tieu={`Sửa trên ${tenNgan} của con`} lui={lui} />}>
       <Chu kieu="rat" co={14} mau={M.chu2} style={{ marginHorizontal: 6 }}>
-        {buoc.length ? `Cầm ${tenNgan} lên, làm theo ${buoc.length} bước` : `${tenNgan} không còn việc nào cần sửa`}
+        {tuGo && thieu.length === 1 ? `Chuyển ${tenNgan} sang Apple ID trẻ em, làm theo ${buoc.length} bước` : buoc.length ? `Cầm ${tenNgan} lên, làm theo ${buoc.length} bước` : `${tenNgan} không còn việc nào cần sửa`}
       </Chu>
+      {tuGo ? <Chu kieu="dam" co={13.5} mau={M.chu2} style={{ marginHorizontal: 6, lineHeight: 19 }}>{CANH_BAO_APPLE_ID_NGUOI_LON}</Chu> : null}
       <View style={{ gap: 12 }}>
         {buoc.map((x, k) => (
           <View key={x.ma} style={[{ flexDirection: "row", gap: 14, alignItems: "center", padding: 12, paddingRight: 16, borderRadius: 26, backgroundColor: M.the }, KHOI.the]}>

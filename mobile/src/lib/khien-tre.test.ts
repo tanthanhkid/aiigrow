@@ -1,7 +1,7 @@
 // node --test src/lib/khien-tre.test.ts — #1071: điều phối khiên iOS bằng module giả (không đồng hồ thật).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HUONG_DAN_APPLE_ID_TRE_EM, KHIEN_NHIP_MS, XIN_MAN_CHAN_HAN_MS, cauLoiQuyen, cauXacNhan, denTuManChan, taoNhipKhien, xinQuyenGhep, type KhienCan } from "./khien-tre.ts";
+import { BUOC_CHUYEN_APPLE_ID_TRE_EM, CANH_BAO_APPLE_ID_NGUOI_LON, HUONG_DAN_APPLE_ID_TRE_EM, KHIEN_NHIP_MS, XIN_MAN_CHAN_HAN_MS, cauLoiQuyen, cauXacNhan, denTuManChan, taoNhipKhien, xinQuyenGhep, type KhienCan } from "./khien-tre.ts";
 import type { KetQuaDongBo, XinTuManChan } from "../../modules/aiigrow-khien/src/vo.ts";
 
 const MOC = Date.parse("2026-12-08T08:00:00.000Z");
@@ -226,4 +226,10 @@ test("câu quyền: .individual xác nhận bằng Face ID / mật mã, .child b
 
 test("#1360 nhắc lúc ghép iPhone: Apple ID trẻ em trong Chia sẻ trong gia đình thì con không tự gỡ được", () => {
   assert.equal(HUONG_DAN_APPLE_ID_TRE_EM, "Để con không tự gỡ được: cho máy con dùng Apple ID trẻ em trong Chia sẻ trong gia đình.");
+});
+
+test("#1360 màn sửa iPhone Apple ID người lớn: nói rõ con tự gỡ được khoá + 3 bước chuyển, không còn câu «Ba Mẹ xác nhận bằng Apple ID của Ba Mẹ»", () => {
+  assert.match(CANH_BAO_APPLE_ID_NGUOI_LON, /Apple ID người lớn nên con tự gỡ được khoá/);
+  assert.deepEqual(BUOC_CHUYEN_APPLE_ID_TRE_EM.map((b) => b.ten), ["Tạo Apple ID trẻ em", "Đăng nhập Apple ID trẻ em trên máy của con", "Cho phép lại AiiGrow"]);
+  for (const c of [CANH_BAO_APPLE_ID_NGUOI_LON, ...BUOC_CHUYEN_APPLE_ID_TRE_EM.map((b) => b.cach)]) assert.doesNotMatch(c, /xác nhận bằng Apple ID của Ba Mẹ/);
 });
