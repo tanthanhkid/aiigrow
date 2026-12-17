@@ -104,10 +104,16 @@ const thamSoMay = async (may: Pick<May, "family_id" | "child_id">, t: Q = q): Pr
 };
 
 /** Ngưỡng mất nhịp (phút) theo nền tảng: máy tính ngung_chay_phut, điện thoại mat_nhip_di_dong_phut (nhịp thưa vì OS giới hạn chạy nền). */
-const nguongMatNhip = (nen: string, ts: ThamSo) => (laDiDong(nen) ? ts.mat_nhip_di_dong_phut : ts.ngung_chay_phut);
+/** #1359: iPhone/iPad có token APNs (bản app gửi được push im lặng) bị máy chủ đánh thức sau DANH_THUC_PHUT phút im (danh-thuc-ios.ts) — app còn
+ *  sống thì trả nhịp trong vài giây. Im quá ngưỡng này (đã đánh thức mà không trả lời: app bị xoá, bị tắt hẳn, máy mất mạng) ⇒ «ngoài vòng»
+ *  + báo Ba Mẹ ngay, không chờ mat_nhip_di_dong_phut (180 phút). Máy chưa có token (bản cũ) giữ ngưỡng cũ. */
+export const NGUONG_IOS_DANH_THUC_PHUT = 15;
+const nguongMatNhip = (may: Pick<May, "platform"> & { status?: May["status"] | null }, ts: ThamSo) =>
+  may.platform === "ios" && typeof may.status?.ios?.tokenNen === "string" ? Math.min(NGUONG_IOS_DANH_THUC_PHUT, ts.mat_nhip_di_dong_phut)
+    : laDiDong(may.platform) ? ts.mat_nhip_di_dong_phut : ts.ngung_chay_phut;
 
 /** Trạng thái hiện tại của một máy (đọc, không ghi). */
-function trangThaiMay(may: Pick<May, "platform" | "last_seen">, r: DongTT | undefined, ts: ThamSo, now: Date): TuanThu {
+function trangThaiMay(may: Pick<May, "platform" | "last_seen"> & { status?: May["status"] | null }, r: DongTT | undefined, ts: ThamSo, now: Date): TuanThu {
   // máy Windows/Mac chưa có nhịp tuân thủ (agent chỉ đồng bộ qua dong-bo ⇒ chỉ devices.last_seen) ⇒ đánh giá theo last_seen như
   // nhịp: còn trong ngưỡng ⇒ đang chạy, quá ngưỡng ⇒ ngoài vòng; chưa từng thấy ⇒ chua_co_nhip (không khoá)
   if (coTacTu(may.platform) && !r?.nhip_cuoi && !may.last_seen)
@@ -119,7 +125,7 @@ function trangThaiMay(may: Pick<May, "platform" | "last_seen">, r: DongTT | unde
   const ls = may.last_seen ? new Date(may.last_seen) : r.nhip_cuoi ? new Date(r.nhip_cuoi) : null;
   const moKC = r.mo_khan_cap_den ? new Date(r.mo_khan_cap_den) : null;
   if (r.tat_luc && ls && ls.getTime() <= new Date(r.tat_luc).getTime() + 60_000) return tongHop([], ts.tuan_thu_nguong, moKC, now, "tat_may");
-  if (!ls || now.getTime() - ls.getTime() > nguongMatNhip(may.platform, ts) * 60_000) {
+  if (!ls || now.getTime() - ls.getTime() > nguongMatNhip(may, ts) * 60_000) {
     const phut = ls ? Math.round((now.getTime() - ls.getTime()) / 60_000) : null;
     return tongHop([...deHieu(r.van_de ?? [], may.platform), { loai: "ngoai_vong", tru: TRU.ngoai_vong, chiTiet: { matNhipPhut: phut },
       cauBaMe: `Máy ${phut ?? "?"} phút không báo về AiiGrow — có thể AiiGrow đã bị tắt, bị xoá hoặc máy mất mạng`,
@@ -194,9 +200,16 @@ export async function nhanNhip(may: May, b: NhipVao, now = new Date()): Promise<
     if (!cuLoai.has(v.loai)) await ghiSuKien(may.family_id, "tuan_thu_lech", { loai: v.loai, tru: v.tru, diem: tt.diem, ...(v.chiTiet ?? {}) }, o);
     if (v.loai === "gio_sai")   // cùng khoá với dongBo (may-con.ts) ⇒ không báo đôi
       await canhBao(may.family_id, "lech_gio", "chu_y", `Có dấu hiệu đổi giờ hệ thống trên ${may.name}`, { ...o, khoa: `lech_gio:${nay}:${may.id}`, chiTiet: v.chiTiet });
-    else
-      await canhBao(may.family_id, `tuan_thu_${v.loai}`, "nghiem_trong", `${v.cauBaMe} — ${may.name}. Giải trí trên máy này đang khoá.`,
-        { ...o, khoa: `tuan_thu:${v.loai}:${may.id}:${nay}`, chiTiet: { ...(v.chiTiet ?? {}), diem: tt.diem } });
+    else {
+      const noiDung = `${v.cauBaMe} — ${may.name}. Giải trí trên máy này đang khoá.`, khoa = `tuan_thu:${v.loai}:${may.id}:${nay}`;
+      const chiTiet = { ...(v.chiTiet ?? {}), diem: tt.diem };
+      const ghi = await canhBao(may.family_id, `tuan_thu_${v.loai}`, "nghiem_trong", noiDung, { ...o, khoa, chiTiet });
+      // #1359 (test TF 115): vấn đề MỚI (nhịp trước còn bình thường) mà hôm nay máy đã có cảnh báo cùng loại (Ba Mẹ đã đọc / con bật rồi tắt lại)
+      // ⇒ khoá theo ngày chặn ghi ⇒ «Cần Ba Mẹ để ý» trống. Ghi cảnh báo mới cho lần tắt này (khoá theo mốc nhịp — mỗi lần tắt một dòng, chưa đọc);
+      // các nhịp sau cùng lần tắt vẫn đụng khoá ngày ⇒ không ghi thêm.
+      if (!ghi && cu?.nhip_cuoi && !cuLoai.has(v.loai))
+        await canhBao(may.family_id, `tuan_thu_${v.loai}`, "nghiem_trong", noiDung, { ...o, khoa: `${khoa}:${now.getTime()}`, chiTiet });
+    }
     // #1359: AiiGrow vừa bị tắt (nhịp trước còn bình thường) ⇒ đẩy ngay về điện thoại Ba Mẹ. Nhịp đầu tiên của máy (đang ghép, chưa cấp quyền) không báo.
     if (v.loai === "app_tat" && cu?.nhip_cuoi && !cuLoai.has("app_tat"))
       await baoAppTat(may, Array.isArray(v.chiTiet?.tat) ? (v.chiTiet?.tat as unknown[]).map(String) : [], nay);

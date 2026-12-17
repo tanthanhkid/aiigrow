@@ -147,3 +147,38 @@ test("guiApnsNen: push im lặng — push-type background, priority 5, chỉ con
     for (const [k, v] of [["APNS_KEY_ID", cu.k], ["APNS_TEAM_ID", cu.t], ["APNS_KEY_P8", cu.p]] as const) { if (v === undefined) delete env[k]; else env[k] = v; }
   }
 });
+
+test("test TF 115: con bật lại rồi tắt quyền lần nữa trong ngày (cảnh báo hôm nay Ba Mẹ đã đọc) ⇒ vẫn có cảnh báo MỚI chưa đọc; nhịp sau cùng lần tắt không ghi thêm", async () => {
+  const { fam, con, may, mayId } = await nhaIos("Cúc");
+  const t0 = VN("2026-12-17T09:00:00");
+  await nhipMay(await may(), con, nhip(false), t0);
+  await nhipMay(await may(), con, nhip(true), sau(t0, 5));
+  const chuaDoc = async (luc: Date) => (await nk.dsCanhBao(fam, true, luc)).filter((x) => x.loai === "tuan_thu_app_tat" && x.device_id === mayId);
+  assert.equal((await chuaDoc(sau(t0, 6))).length, 1);
+  await q(`update alerts set da_doc = true where family_id = $1`, [fam]);           // Ba Mẹ đã đọc
+  await nhipMay(await may(), con, nhip(false), VN("2026-12-17T15:30:00"));         // bật lại
+  await nhipMay(await may(), con, nhip(true), VN("2026-12-17T15:42:00"));          // tắt lại (cùng ngày)
+  const moi = await chuaDoc(VN("2026-12-17T15:43:00"));
+  assert.equal(moi.length, 1, "có cảnh báo mới chưa đọc cho lần tắt 15:42");
+  assert.ok(moi[0].canSua, "hiện ở «Cần Ba Mẹ để ý» / chuông");
+  assert.match(moi[0].noi_dung, /^AiiGrow trên máy đã bị tắt quyền Thời gian sử dụng — iPhone của Bin\./);
+  await nhipMay(await may(), con, nhip(true), VN("2026-12-17T15:50:00"));          // vẫn tắt
+  const tong = await q(`select 1 from alerts where family_id = $1 and loai = 'tuan_thu_app_tat'`, [fam]);
+  assert.equal(tong.length, 2, "nhịp sau cùng lần tắt không ghi thêm");
+});
+
+test("iPhone có token đánh thức mà im ≥ 15 phút (đã đánh thức không trả lời: xoá app / tắt hẳn / mất mạng) ⇒ «ngoài vòng» + báo ngay; máy chưa có token giữ ngưỡng 180 phút; báo MỘT lần mỗi lần mất", async () => {
+  const a = await nhaIos("Đào");
+  const b = await nhaIos("Mận");
+  const t0 = VN("2026-12-17T10:00:00");
+  await nhipMay(await a.may(), a.con, nhip(false, { tokenNen: hex() }), t0);
+  await nhipMay(await b.may(), b.con, nhip(false), t0);
+  assert.ok(!(await tt.quetMatNhip(null, sau(t0, 14))).includes(a.mayId), "14 phút ⇒ chưa");
+  assert.ok((await tt.quetMatNhip(null, sau(t0, tt.NGUONG_IOS_DANH_THUC_PHUT + 1))).includes(a.mayId), "im quá 15 phút ⇒ báo");
+  assert.equal((await tt.tuanThuMay(await a.may(), sau(t0, 16))).trangThai, "ngoai_vong");
+  assert.ok(!(await tt.quetMatNhip(null, sau(t0, 30))).includes(a.mayId), "cùng lần mất ⇒ không báo lặp");
+  assert.ok(!(await tt.quetMatNhip(null, sau(t0, 30))).includes(b.mayId), "chưa có token (bản cũ) ⇒ ngưỡng cũ");
+  const cb = (await nk.dsCanhBao(a.fam, false, sau(t0, 30))).filter((x) => x.loai === "may_ngoai_vong");
+  assert.equal(cb.length, 1);
+  assert.doesNotMatch(cb[0].noi_dung, /nhịp/);
+});
