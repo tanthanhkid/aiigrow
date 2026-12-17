@@ -52,6 +52,8 @@ class Kho(ctx: Context) {
     /** Con đã bấm «Về màn hình chính» ở màn hết giờ của lượt khoá này (khoaTu) ⇒ không bật lại màn đó tới lượt sau. */
     var daBoQua: Long get() = p.getLong("daBoQua", 0); set(v) = p.edit().putLong("daBoQua", v).apply()
     var daCaiDatDo: Boolean get() = p.getBoolean("daCaiDatDo", false); set(v) = p.edit().putBoolean("daCaiDatDo", v).apply()
+    /** Phiên bản bộ hạn chế người dùng đã đặt (ThucThi.BAN_HAN_CHE) — máy Device Owner từ bản cũ được bổ sung hạn chế mới khi cập nhật. */
+    var banHanCheDo: Int get() = p.getInt("banHanCheDo", 0); set(v) = p.edit().putInt("banHanCheDo", v).apply()
     var privateDnsDaDat: String? get() = p.getString("privateDns", null); set(v) = p.edit().putString("privateDns", v).apply()
     var webDaDat: String? get() = p.getString("webDaDat", null); set(v) = p.edit().putString("webDaDat", v).apply()
     var goiKhongDung: Set<String> get() = p.getStringSet("goiKhongDung", emptySet()) ?: emptySet(); set(v) = p.edit().putStringSet("goiKhongDung", v).apply()
