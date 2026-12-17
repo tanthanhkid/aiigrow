@@ -141,6 +141,7 @@ test("cài một chạm: token nhúng sẵn trong gói / QR — không nhập UR
   const qr = a.chiTiet.qrCaiDat as Record<string, any>;
   assert.equal(qr["android.app.extra.PROVISIONING_ADMIN_EXTRAS_BUNDLE"].aiigrow_token, "TOK123");
   assert.equal(huongDanCai("ios", "TOK123", "https://app.test").chiTiet.qr, "https://app.test/cai/TOK123");
+  assert.match(huongDanCai("ios", "TOK123", "https://app.test").quyenAdmin, /Face ID \/ mật mã/, "#1360: máy Apple ID người lớn không cần Apple ID Ba Mẹ");
   assert.match(huongDanCai("mac", "TOK123", "https://app.test").chiTiet.tep as string, /TOK123\.pkg$/);
   assert.equal(huongDanCai("tizen", "x", "https://app.test").cach, "tang_mang");
 });

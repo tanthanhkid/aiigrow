@@ -350,7 +350,7 @@ export function huongDanCai(nen: NenChuyenDoi, token: string, goc: string): Huon
     case "mac": return { nen, cach: "tep_cai", quyenAdmin: "mật khẩu quản trị một lần khi cài .pkg (+ duyệt hồ sơ trong Cài đặt nếu dùng MDM)",
       buoc: ["Tải AiiGrow.pkg từ app Ba Mẹ trên máy Con", "Mở, nhập mật khẩu quản trị một lần", "Duyệt «Mục nền» AiiGrow khi macOS hỏi"],
       chiTiet: { tep: `AiiGrow_${token}.pkg`, nhungToken: "tên tệp (postinstall đọc $PACKAGE_PATH)", hoSoMdm: "tuỳ chọn — việc chờ máy chủ MDM", mayChu: g } };
-    case "ios": return { nen, cach: "app_store_qr", quyenAdmin: "Ba Mẹ duyệt quyền Screen Time bằng Apple ID của Ba Mẹ một lần",
+    case "ios": return { nen, cach: "app_store_qr", quyenAdmin: "xác nhận quyền Screen Time một lần — máy dùng Apple ID trẻ em thì Ba Mẹ nhập Apple ID của Ba Mẹ, máy dùng Apple ID người lớn thì Face ID / mật mã máy (#1360)",
       buoc: ["Cài AiiGrow từ App Store trên máy Con", "Mở app, quét QR trong app Ba Mẹ", "Ba Mẹ xác nhận quyền Screen Time (một lần)"],
       chiTiet: { qr: `${g}/cai/${token}`, lienKet: "universal link — mở thẳng app, không nhập mã" } };
     case "android": return { nen, cach: "qr_device_owner", quyenAdmin: "không cần — Device Owner cấp khi cài bằng QR",
