@@ -38,7 +38,12 @@ class TroNang : AccessibilityService() {
         dangChay = this; DichVuNhip.batDau(this); xet(); ganTheoDoi()
         TuDangXuatMay.hanHoiDangMo().takeIf { it > 0 }?.let { moHoi(it) }   // #1008 trợ năng nối lại khi đang hỏi ⇒ hiện lại hộp
     }
-    override fun onDestroy() { an(); boHoi(); goTheoDoi(); if (dangChay === this) dangChay = null; super.onDestroy() }
+    override fun onDestroy() {
+        an(); boHoi(); goTheoDoi(); if (dangChay === this) dangChay = null
+        // #1369: Trợ năng bị tắt (Con tắt trong Cài đặt) ⇒ dịch vụ nhịp xét lại ngay: quyền đổi ⇒ nhịp ⇒ Ba Mẹ được báo
+        DichVuNhip.apNgay(applicationContext)
+        super.onDestroy()
+    }
     override fun onInterrupt() {}
 
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {

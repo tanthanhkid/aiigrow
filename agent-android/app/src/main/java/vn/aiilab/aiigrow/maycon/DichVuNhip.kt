@@ -67,6 +67,8 @@ import vn.aiilab.aiigrow.maycon.logic.docGoiOffline
 import vn.aiilab.aiigrow.maycon.logic.catGoiBe
 import vn.aiilab.aiigrow.maycon.logic.goiOfflineJson
 import vn.aiilab.aiigrow.maycon.logic.phutTieuTuMoc
+import vn.aiilab.aiigrow.maycon.logic.UyQuyen
+import vn.aiilab.aiigrow.maycon.logic.nenEpNhipViQuyen
 import java.time.Instant
 
 /**
@@ -85,6 +87,13 @@ class DichVuNhip : Service() {
     private var trinhDuyet: Set<String> = emptySet()
     private var lanQuetTrinhDuyet = 0L
     private val dsApp by lazy { DanhSachApp(this) }
+    /** #1369: quyền đã báo máy chủ trong nhịp thành công gần nhất (luồng mạng ghi, vòng áp luật đọc) + mốc lần ép nhịp vì quyền đổi. */
+    @Volatile private var quyenDaGui: UyQuyen? = null
+    private var lanEpQuyen = 0L
+    /** #1369: Con tắt / bật «Truy cập dữ liệu sử dụng» trong Cài đặt ⇒ xét lại ngay (vòng áp luật thấy quyền đổi ⇒ ép nhịp). */
+    private val ngheUsage = android.app.AppOpsManager.OnOpChangedListener { _, goi ->
+        if (goi == packageName && ::h.isInitialized) h.post { try { vong(false) } catch (e: Exception) { NhatKy.canh(TAG, "vòng nhịp lỗi", e) } }
+    }
     private val nhanCaiApp = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             DoPhut.lamMoiDaCai()
@@ -133,6 +142,8 @@ class DichVuNhip : Service() {
         // ACTION_SCREEN_* chỉ nhận bằng đăng ký động (hệ thống phát, không cần exported)
         ContextCompat.registerReceiver(this, nhanManHinh, IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
             addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) }, ContextCompat.RECEIVER_NOT_EXPORTED)
+        try { (getSystemService(APP_OPS_SERVICE) as android.app.AppOpsManager).startWatchingMode(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, packageName, ngheUsage) }
+        catch (e: Exception) { NhatKy.canh(TAG, "chưa nghe được quyền dữ liệu sử dụng", e) }
         h.post(::lap)
         dangChay = true
         threadCho = Thread(::vongChoThayDoi, "aiigrow-cho").apply { isDaemon = true; start() }
@@ -179,6 +190,7 @@ class DichVuNhip : Service() {
         threadCho?.interrupt()
         try { unregisterReceiver(nhanCaiApp) } catch (_: Exception) {}
         try { unregisterReceiver(nhanManHinh) } catch (_: Exception) {}
+        try { (getSystemService(APP_OPS_SERVICE) as android.app.AppOpsManager).stopWatchingMode(ngheUsage) } catch (_: Exception) {}
         dsApp.dung()
         luong.quitSafely()
         super.onDestroy()
@@ -238,7 +250,17 @@ class DichVuNhip : Service() {
         val ph0: PhanHoiNhip? = if (k.cheDoThu) {
             try { docPhanHoiNhip(k.tepThu.readText()) } catch (e: Exception) { NhatKy.canh(TAG, "tệp thử hỏng", e); null }
         } else {
-            goiMayChuNen(k, epGoi, nowMay)
+            // #1369: quyền vừa đổi so với lần đã báo (Con tắt Quản trị thiết bị / Trợ năng / dữ liệu sử dụng, hoặc bật lại) ⇒ nhịp ngay
+            //     ⇒ máy chủ cảnh báo + đẩy thông báo Ba Mẹ trong vài giây thay vì chờ nhịp 60 giây
+            var ep = epGoi
+            if (!ep && k.token != null) {
+                val uq = uyQuyen()
+                if (nenEpNhipViQuyen(quyenDaGui, uq, nowMay, lanEpQuyen)) {
+                    lanEpQuyen = nowMay; ep = true
+                    NhatKy.tin(TAG, "quyền AiiGrow vừa đổi (quản trị=${uq.admin}, trợ năng=${uq.troNang}, dữ liệu sử dụng=${uq.usage}) — báo máy chủ ngay")
+                }
+            }
+            goiMayChuNen(k, ep, nowMay)
             dsApp.kich(k)   // gửi app đã cài thật (Ba Mẹ chọn chặn) — chạy luồng riêng, không chặn thực thi
             k.phanHoi?.let { try { docPhanHoiNhip(it) } catch (_: Exception) { null } }
         }
@@ -458,8 +480,9 @@ class DichVuNhip : Service() {
         val tz = csCu?.tz ?: "Asia/Ho_Chi_Minh"
         HocVien.nhipPhienNen(this, csCu)   // phiên chơi bằng điểm máy này mở: nhịp kể cả khi nhịp máy lỗi
         val dung = DoPhut.homNay(this, tz).mapValues { (it.value / 60_000).toInt() }
-        val than = thanNhip(Instant.now().toString(), BuildConfig.VERSION_NAME, ht?.dangKhoaThat == true, QuanTri.laDeviceOwner(this),
-            QuanTri.laAdmin(this), TroNang.dangBat(this), DoPhut.coQuyen(this), if (matPhut > 2) matPhut else 0, dung)
+        val uq = uyQuyen()
+        val than = thanNhip(Instant.now().toString(), BuildConfig.VERSION_NAME, ht?.dangKhoaThat == true, uq.deviceOwner,
+            uq.admin, uq.troNang, uq.usage, if (matPhut > 2) matPhut else 0, dung)
             .apply { k.maOfflineBiMat?.let { put("maOfflineVan", vanBiMat(it)) } }   // vân bí mật đang nhớ: khớp ⇒ máy chủ khỏi gửi lại, lệch ⇒ gửi bí mật đúng
         val batDau = System.currentTimeMillis()
         // L13: bé vào / đăng xuất lúc mất mạng ⇒ báo máy chủ trước nhịp. Mất mạng ⇒ bỏ nhịp vòng này (khỏi chờ hết hạn kết nối lần nữa)
@@ -479,6 +502,7 @@ class DichVuNhip : Service() {
         // #708: luật mới + mốc phút + giờ máy chủ + hết lượt mở bằng mã (có mạng lại ⇒ Ba Mẹ lại quyết bằng luật online) ghi trên luồng nhịp,
         //     giữa hai vòng — một vòng áp luật không đọc nửa cũ nửa mới
         if (!trenLuongNhip { ghiNhip(k, r, csCu); MoMaOffline.ketThucKhiCoMang(this) }) return false
+        quyenDaGui = uq   // #1369: máy chủ đã biết quyền này
         // nhiệm vụ / lời nhắn mới ⇒ thông báo (tạm thay FCM); lời xin thêm giờ đang chờ ⇒ Ba Mẹ trả lời thì báo — luồng riêng, không chặn vòng thực thi
         HocVien.chayNen(this)
         HoiNhiemVuMay.gui(this)   // #1136: câu trả lời lưu lúc mất mạng ⇒ gửi bù
@@ -490,6 +514,9 @@ class DichVuNhip : Service() {
         } catch (e: Exception) { Log.i(TAG, "chưa có DNS gia đình: ${e.message}") }
         return true
     }
+
+    /** #1369: quyền hiện tại của AiiGrow trên máy (đọc nhanh — gọi mỗi vòng 5 giây được). */
+    private fun uyQuyen() = UyQuyen(QuanTri.laDeviceOwner(this), QuanTri.laAdmin(this), TroNang.dangBat(this), DoPhut.coQuyen(this))
 
     /** Ghi kết quả nhịp vào Kho (trên luồng nhịp — xem trenLuongNhip). */
     private fun ghiNhip(k: Kho, r: JSONObject, csCu: vn.aiilab.aiigrow.maycon.logic.ChinhSach?) {
