@@ -1078,6 +1078,25 @@ final class SaoAppWebTests: XCTestCase {
     try await d.chay(now: now.addingTimeInterval(60))
     XCTAssertEqual(try iosGui()["kieuUyQuyen"] as? String, "individual")
   }
+
+  // #1359: token APNs (push im lặng đánh thức app) gửi kèm nhịp; nhịp ghi lại trạng thái quyền đã báo (mở app mà khác ⇒ gửi ngay)
+  func testNhipGuiTokenNenVaGhiQuyenDaBao() async throws {
+    let vc = VanChuyenGia(), uq = UyQuyenGia(), kho = KhoBoNho()
+    let d = DongBo(api: ApiClient(goc: URL(string: "https://may.chu")!, token: "tk", vanChuyen: vc), kho: kho, khien: KhienGia(), lich: LichGia(),
+                   uyQuyen: uq, chon: ChonGia(), xoaToken: {})
+    vc.tra["POST /api/device/nhip"] = (Data(String(decoding: nhipMau(them05: ""), as: UTF8.self).utf8), 200)
+    let iosGui = { (try JSONSerialization.jsonObject(with: vc.da.filter { $0.url!.path == "/api/device/nhip" }.last!.httpBody!) as! [String: Any])["ios"] as! [String: Any] }
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    try await d.chay(now: now)
+    XCTAssertNil(try iosGui()["tokenNen"], "chưa có token ⇒ không gửi")
+    XCTAssertEqual(kho.doc(String.self, Khoa.uyQuyenDaGui), "approved")
+    kho.luu("ab12", Khoa.tokenNen); kho.luu("production", Khoa.moiTruongNen)
+    uq.trangThai = "denied"
+    try await d.chay(now: now.addingTimeInterval(60))
+    XCTAssertEqual(try iosGui()["tokenNen"] as? String, "ab12")
+    XCTAssertEqual(try iosGui()["moiTruongNen"] as? String, "production")
+    XCTAssertEqual(kho.doc(String.self, Khoa.uyQuyenDaGui), "denied")
+  }
 }
 
 // #1069: app group đọc từ Info.plist (AiiGrowAppGroup) — app AiiGrow + 3 extension dùng group.vn.aiilab.aiigrow.

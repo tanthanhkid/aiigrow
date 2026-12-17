@@ -10,10 +10,24 @@ import ConCore
 public final class AiigrowKhienAppDelegate: ExpoAppDelegateSubscriber {
   public func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
     KhienNen.dangKy()
+    DanhThuc.dangKy(application)
     return true
   }
 
+  // #1359: token APNs của máy Con ⇒ lưu, nhịp kế tiếp gửi lên máy chủ (DongBo.nhipGui › ios.tokenNen).
+  public func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+    DanhThuc.luuToken(deviceToken)
+  }
+
+  // #1359: push im lặng «aiigrow: nhip» của máy chủ (server/lib/danh-thuc-ios.ts) ⇒ gửi nhịp ngay (báo quyền Thời gian sử dụng còn / mất).
+  // Push khác (thông báo Ba Mẹ của expo-notifications) ⇒ .noData, để module kia xử lý.
+  public func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+                          fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+    DanhThuc.nhan(userInfo, xong: completionHandler)
+  }
+
   public func applicationDidBecomeActive(_ application: UIApplication) {
+    DanhThuc.dangKy(application)                 // vừa ghép xong (token máy mới có) ⇒ lấy token APNs ngay, không chờ lần mở sau
     KhienNen.kiemLucMo()
   }
 
@@ -67,6 +81,37 @@ enum KhienNen {
       xong.bao(kq.ok || kq.loi == "mang")      // mất mạng vẫn là một lượt chạy trọn (đã áp khiên theo kế hoạch nhớ)
     }
     t.expirationHandler = { viec.cancel(); xong.bao(false) }   // hết giờ iOS cho ⇒ báo ngay; huỷ lan vào lượt đang chạy (noiTiep)
+  }
+}
+
+/// #1359: máy chủ «đánh thức» app máy Con bằng push im lặng khi máy lâu không báo về. iOS cho app chạy nền ~30 giây ⇒ một lượt đồng bộ
+/// (nhịp mang trạng thái quyền) ⇒ con tắt quyền Thời gian sử dụng lúc app nằm nền thì Ba Mẹ biết sau vài phút, không phải chờ BGAppRefresh
+/// (iOS quyết, có khi vài giờ). Không cần quyền thông báo (push im lặng không hiện gì). Máy Ba Mẹ (không token máy) không đăng ký.
+enum DanhThuc {
+  static let khoaPush = "aiigrow"
+
+  static func dangKy(_ app: UIApplication) {
+    guard KhoBiMat.doc() != nil else { return }
+    DispatchQueue.main.async { app.registerForRemoteNotifications() }
+  }
+
+  static func luuToken(_ d: Data) {
+    guard KhoBiMat.doc() != nil else { return }
+    let kho = KhoUserDefaults()
+    kho.luu(d.map { String(format: "%02x", $0) }.joined(), Khoa.tokenNen)
+    #if DEBUG
+    kho.luu("sandbox", Khoa.moiTruongNen)
+    #else
+    kho.luu("production", Khoa.moiTruongNen)        // TestFlight / App Store
+    #endif
+  }
+
+  static func nhan(_ userInfo: [AnyHashable: Any], xong: @escaping (UIBackgroundFetchResult) -> Void) {
+    guard userInfo[khoaPush] as? String == "nhip", KhoBiMat.doc() != nil else { xong(.noData); return }
+    Task {
+      let kq = await KhienApp.noiTiep { await KhienApp.vo().dongBo(nguon: "nen") }
+      xong(kq.ok ? .newData : .failed)
+    }
   }
 }
 

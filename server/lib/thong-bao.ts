@@ -10,6 +10,7 @@ import { soVN } from "./so-sao.ts";
 import { tenAppDep } from "./ten-app.ts";
 import { laTienTrinhNenWindows } from "./luat-app.ts";
 import { sqlMayCoBe } from "./hien-thi-may.ts";
+import { lamDeHieu } from "./cau-de-hieu.ts";
 
 // canh_bao_no (15/11, #266): «<Tên> đã nợ quá 1.000 sao» — công tắc «Cảnh báo nợ» trong cài đặt thông báo (tắt ⇒ vẫn có dòng, không đẩy)
 // xin_app (#970): lời con xin thêm app / web vào danh sách tách khỏi `yeu_cau` (giờ chỉ còn xin vay sao / lời xin khác) — công tắc riêng.
@@ -178,7 +179,7 @@ export function quyetDinhDay(muc: MucTb, nhom: NhomTb, cd: CaiDatTb): boolean {
 
 type SuKien = { id: string; loai: string; child_id: string | null; chi_tiet: Record<string, any>; nguoi: string | null; created_at: Date;
   ten_con: string | null; ten_nguoi: string | null };
-type CanhBaoRow = { id: string; child_id: string | null; device_id: string | null; loai: string; muc: MucTb; noi_dung: string; created_at: Date; ten_con: string | null };
+type CanhBaoRow = { id: string; child_id: string | null; device_id: string | null; loai: string; muc: MucTb; noi_dung: string; created_at: Date; ten_con: string | null; nen?: string | null };
 
 // 15/11 (#265): lời xin thêm giờ / ngoại lệ (cả từ máy cũ) đều là xin VAY sao (chi_tiet.vay = true, so_sao)
 const xinVay = (c: Record<string, any>) => `xin vay ${c.so_sao ?? c.phut ?? ""} sao${c.muc_dich === "qua" ? " để đổi quà" : ""}`.replace("  ", " ");
@@ -249,7 +250,8 @@ export async function dsThongBao(bm: BaMe, now = new Date(), daDoc?: DaDoc) {
      order by e.created_at desc, e.seq desc limit 300`, [bm.family_id, tu, LOAI_SU_KIEN, bm.id]);
   // #1282: cảnh báo gắn máy không còn bé nào dùng ⇒ không báo (máy đã gỡ / cảnh báo không gắn máy giữ nguyên)
   const cb = await q<CanhBaoRow>(
-    `select a.id, a.child_id, a.device_id, a.loai, a.muc, a.noi_dung, a.created_at, c.ten as ten_con from alerts a left join children c on c.id = a.child_id
+    `select a.id, a.child_id, a.device_id, a.loai, a.muc, a.noi_dung, a.created_at, c.ten as ten_con,
+            (select d.platform from devices d where d.id = a.device_id) as nen from alerts a left join children c on c.id = a.child_id
      where a.family_id = $1 and a.created_at >= $2::timestamptz
        and not exists (select 1 from devices d where d.id = a.device_id and not ${sqlMayCoBe("d")})
      order by a.created_at desc limit 100`, [bm.family_id, tu]);
@@ -261,6 +263,7 @@ export async function dsThongBao(bm: BaMe, now = new Date(), daDoc?: DaDoc) {
   }
   const daCo = new Set<string>();
   for (const a of cb) {
+    a.noi_dung = lamDeHieu(a.noi_dung, a.nen);   // #1359: câu cũ còn tên trường kỹ thuật / «nhịp»
     const k = `${a.loai}|${a.noi_dung}|${a.child_id ?? ""}${LOAI_MAT_MANG.includes(a.loai) ? `|${a.device_id ?? ""}` : ""}`;     // #657: cùng nội dung chỉ một thông báo (#1037: mất mạng thì theo từng máy)
     if (daCo.has(k)) continue;
     daCo.add(k);

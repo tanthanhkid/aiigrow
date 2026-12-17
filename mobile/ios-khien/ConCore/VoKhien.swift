@@ -119,10 +119,12 @@ public final class VoKhien {
     return true
   }
 
-  /// Có token mà quá 10 phút chưa đồng bộ được ⇒ hỏi lại máy chủ ngay lúc mở app, ở BẤT KỲ màn nào. JS chỉ giữ nhịp trong /tre và chỉ khi còn
+  /// Có token mà quá 10 phút chưa đồng bộ được (hoặc quyền Thời gian sử dụng vừa đổi) ⇒ hỏi lại máy chủ ngay lúc mở app, ở BẤT KỲ màn nào. JS chỉ giữ nhịp trong /tre và chỉ khi còn
   /// token JS: 401 làm JS quên token, lượt gỡ native ngay sau đó mà mất mạng thì không còn ai gọi nữa.
   public func canHoiLai(now: Date = Date()) -> Bool {
     guard let tk = token.doc(), !tk.isEmpty else { return false }
+    // #1359: quyền Thời gian sử dụng đã đổi so với nhịp gần nhất (con vừa tắt trong Cài đặt rồi quay lại app) ⇒ báo ngay, không chờ 10 phút.
+    if let daGui = kho.doc(String.self, Khoa.uyQuyenDaGui), daGui != uyQuyen.trangThai { return true }
     return kho.doc(Date.self, Khoa.lanDongBo).map { abs(now.timeIntervalSince($0)) > 600 } ?? true
   }
 

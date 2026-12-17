@@ -229,6 +229,8 @@ const withAiiGrowKhien = (config) => {
 
   config = withInfoPlist(config, (c) => {
     c.modResults.UIBackgroundModes = them(c.modResults.UIBackgroundModes, "fetch");
+    // #1359: push im lặng (content-available) của máy chủ đánh thức app máy Con gửi nhịp — Ba Mẹ biết con tắt quyền trong vài phút
+    c.modResults.UIBackgroundModes = them(c.modResults.UIBackgroundModes, "remote-notification");
     c.modResults.BGTaskSchedulerPermittedIdentifiers = them(c.modResults.BGTaskSchedulerPermittedIdentifiers, BGTASK);
     c.modResults.AiiGrowAppGroup = APP_GROUP;
     c.modResults.AiiGrowKeychainService = KEYCHAIN;

@@ -8,23 +8,11 @@
 // (nhóm canh_bao) — luôn đẩy, cùng luật thong-bao.ts › quyetDinhDay. Bấm thông báo ⇒ mở trang máy (/may/<id>). Gửi lỗi không làm hỏng nhịp.
 import { q } from "./db.ts";
 import { guiPushChoBaMe, type TinPush } from "./push.ts";
+import { tenThanhPhan } from "./cau-de-hieu.ts";
 
 export const SO_LAN_NGAY = 3;
 
 type MayBao = { id: string; name: string; platform: string; family_id: string };
-
-/** Tên dễ hiểu của thành phần agent báo tắt (`thanhPhan` trong nhịp). Thuần. */
-function tenThanhPhan(k: string, nen: string): string {
-  switch (k) {
-    case "quyenQuanLy": return nen === "ios" ? "quyền Thời gian sử dụng" : nen === "android" ? "quyền quản lý thiết bị" : "quyền quản lý";
-    case "monitor": return "phần theo dõi thời gian";
-    case "troNang": return "quyền Trợ năng";
-    case "usageStats": return "quyền Truy cập dữ liệu sử dụng";
-    case "dichVu": return "dịch vụ AiiGrow";
-    case "khay": return "biểu tượng AiiGrow";
-    default: return k;
-  }
-}
 
 const thoiGian = (phut: number | null) =>
   phut === null ? "lâu" : phut < 120 ? `${phut} phút` : phut < 48 * 60 ? `${Math.round(phut / 60)} giờ` : `${Math.round(phut / 1440)} ngày`;

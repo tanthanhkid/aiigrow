@@ -62,6 +62,12 @@ public enum Khoa {
   public static let veBaMeOffline = "veBaMeOffline"
   /// #1360: kiểu uỷ quyền Screen Time đã xin thành công — "child" (Apple ID trẻ em, gỡ app cần Ba Mẹ) | "individual" (Face ID / mật mã, con tự gỡ được).
   public static let kieuUyQuyen = "kieuUyQuyen"
+  /// #1359: token APNs của máy Con (hex) + môi trường ("production" | "sandbox") — gửi kèm nhịp để máy chủ «đánh thức» app bằng push im lặng
+  /// khi máy lâu không báo về (con tắt quyền Thời gian sử dụng lúc app nằm nền ⇒ Ba Mẹ biết trong vài phút thay vì chờ iOS tự cho app chạy).
+  public static let tokenNen = "tokenNen"
+  public static let moiTruongNen = "moiTruongNen"
+  /// #1359: trạng thái quyền Thời gian sử dụng đã báo máy chủ ở nhịp gần nhất — mở app mà khác ⇒ gửi nhịp ngay (không chờ đủ 10 phút).
+  public static let uyQuyenDaGui = "uyQuyenDaGui"
 }
 
 /// Sự kiện agent (POST api/device/su-kien, server/lib/may-con.ts › SU_KIEN_MAY): `ma` một lần ⇒ gửi lại khi có mạng không ghi trùng.

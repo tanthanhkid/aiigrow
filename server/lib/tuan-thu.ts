@@ -21,6 +21,7 @@ import { banMayBao } from "./ban-agent.ts";
 import { mayMatMang } from "./may-mat-mang.ts";
 import { hienThiMay, type HienThiMay } from "./hien-thi-may.ts";
 import { baoAppTat, baoNgoaiVong } from "./bao-mat-quan-ly.ts";
+import { cauAppTat, lamDeHieu } from "./cau-de-hieu.ts";
 
 let coBang = false;
 /** Tạo lười bảng M4b (schema.ts › SCHEMA_M4B). Gọi NGOÀI tx (PGlite một kết nối). */
@@ -45,7 +46,7 @@ const TRU: Record<VanDeTuanThu["loai"], number> = { gio_sai: 40, app_tat: 50, ad
 const chuanTen = (s: unknown) => String(s ?? "").trim().toLowerCase().slice(0, 80);
 
 /** Chấm vấn đề từ một nhịp — hàm thuần. */
-function danhGiaNhip(b: NhipVao, o: { now: Date; lechGioPhut: number; matKetNoiToiDaPhut: number; adminTinCay: string[] }): VanDeTuanThu[] {
+function danhGiaNhip(b: NhipVao, o: { now: Date; lechGioPhut: number; matKetNoiToiDaPhut: number; adminTinCay: string[]; nen: string }): VanDeTuanThu[] {
   const ra: VanDeTuanThu[] = [];
   const gm = b.clientTime !== undefined && b.clientTime !== null ? new Date(b.clientTime as string) : null;
   if (gm && Number.isFinite(gm.getTime())) {
@@ -57,7 +58,7 @@ function danhGiaNhip(b: NhipVao, o: { now: Date; lechGioPhut: number; matKetNoiT
   const tp = b.thanhPhan && typeof b.thanhPhan === "object" ? (b.thanhPhan as Record<string, unknown>) : {};
   const tat = Object.entries(tp).filter(([, v]) => v === false).map(([k]) => k.slice(0, 40));
   if (b.appQuanLyBat === false || tat.length)
-    ra.push({ loai: "app_tat", tru: TRU.app_tat, chiTiet: { tat }, cauBaMe: `AiiGrow trên máy bị tắt một phần${tat.length ? ` (${tat.join(", ")})` : ""}`,
+    ra.push({ loai: "app_tat", tru: TRU.app_tat, chiTiet: { tat }, cauBaMe: cauAppTat(tat, o.nen),   // #1359: không lộ tên trường (quyenQuanLy, monitor…)
       cauCon: "AiiGrow trên máy đang bị tắt — giải trí tạm khoá, nhờ Ba Mẹ bật lại" });
   const tin = new Set(o.adminTinCay.map(chuanTen));
   const admins = new Set((Array.isArray(b.taiKhoanAdmin) ? b.taiKhoanAdmin : []).slice(0, 50).map(chuanTen).filter(Boolean));
@@ -120,12 +121,15 @@ function trangThaiMay(may: Pick<May, "platform" | "last_seen">, r: DongTT | unde
   if (r.tat_luc && ls && ls.getTime() <= new Date(r.tat_luc).getTime() + 60_000) return tongHop([], ts.tuan_thu_nguong, moKC, now, "tat_may");
   if (!ls || now.getTime() - ls.getTime() > nguongMatNhip(may.platform, ts) * 60_000) {
     const phut = ls ? Math.round((now.getTime() - ls.getTime()) / 60_000) : null;
-    return tongHop([...r.van_de, { loai: "ngoai_vong", tru: TRU.ngoai_vong, chiTiet: { matNhipPhut: phut },
-      cauBaMe: `Máy không gửi nhịp ${phut ?? "?"} phút — có thể AiiGrow đã bị tắt hoặc máy rời mạng`,
+    return tongHop([...deHieu(r.van_de ?? [], may.platform), { loai: "ngoai_vong", tru: TRU.ngoai_vong, chiTiet: { matNhipPhut: phut },
+      cauBaMe: `Máy ${phut ?? "?"} phút không báo về AiiGrow — có thể AiiGrow đã bị tắt, bị xoá hoặc máy mất mạng`,
       cauCon: "Máy mất liên lạc với AiiGrow — giải trí tạm khoá" }], ts.tuan_thu_nguong, moKC, now, "ngoai_vong");
   }
-  return tongHop(r.van_de ?? [], ts.tuan_thu_nguong, moKC, now);
+  return tongHop(deHieu(r.van_de ?? [], may.platform), ts.tuan_thu_nguong, moKC, now);
 }
+
+/** #1359: vấn đề đã lưu từ nhịp cũ còn câu kỹ thuật («bị tắt một phần (quyenQuanLy, monitor)») ⇒ câu dễ hiểu khi đọc. */
+const deHieu = (ds: VanDeTuanThu[], nen: string) => ds.map((v) => (v.cauBaMe ? { ...v, cauBaMe: lamDeHieu(v.cauBaMe, nen) } : v));
 
 const dongTT = (mayId: string, t: Q = q) => t<DongTT>(`select * from tuan_thu_may where device_id = $1`, [mayId]).then((r) => r[0]);
 
@@ -162,7 +166,7 @@ export async function nhanNhip(may: May, b: NhipVao, now = new Date()): Promise<
   const truoc = trangThaiMay(may, cu, ts, now);
   // iPhone/iPad: `matKetNoiPhut` = phút từ lần đồng bộ trước, mà iOS chỉ cho app chạy khi đang mở ⇒ đóng app vài phút không phải bị chặn mạng.
   // Máy im thật sự thì «ngoài vòng» (mat_nhip_di_dong_phut) lo.
-  const vanDe = danhGiaNhip(b, { now, lechGioPhut: ts.lech_gio_phut, matKetNoiToiDaPhut: may.platform === "ios" ? Infinity : ts.ngung_chay_phut, adminTinCay: cu?.admin_tin_cay ?? [] });
+  const vanDe = danhGiaNhip(b, { now, lechGioPhut: ts.lech_gio_phut, matKetNoiToiDaPhut: may.platform === "ios" ? Infinity : ts.ngung_chay_phut, adminTinCay: cu?.admin_tin_cay ?? [], nen: may.platform });
   const tt = tongHop(vanDe, ts.tuan_thu_nguong, cu?.mo_khan_cap_den ? new Date(cu.mo_khan_cap_den) : null, now);
   const nguon = String(b.nguon ?? "bat");
   const sach = {
@@ -224,7 +228,7 @@ export async function quetMatNhip(fam: string | null, now = new Date()) {
     const ls = d.last_seen ? new Date(d.last_seen) : null;
     const phut = ls ? Math.round((now.getTime() - ls.getTime()) / 60000) : null;
     const ghi = await canhBao(d.family_id, "may_ngoai_vong", "nghiem_trong",
-      `${d.name} đã ${phut ?? "?"} phút không gửi nhịp — AiiGrow có thể đã bị tắt. Giải trí trên máy này khoá tới khi có nhịp lại.`,
+      `${d.name} đã ${phut ?? "?"} phút không báo về AiiGrow — AiiGrow có thể đã bị tắt hoặc bị xoá. Giải trí trên máy này khoá tới khi máy báo về lại.`,
       { con: d.child_id, may: d.id, khoa: `ngoai_vong:${d.id}:${ls ? ls.getTime() : 0}`, chiTiet: { matNhipPhut: phut } });
     if (ghi) {
       await q(`update tuan_thu_may set ngoai_vong_tu = $2 where device_id = $1`, [d.id, ls]);
