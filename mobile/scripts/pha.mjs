@@ -902,6 +902,14 @@ if (process.argv.includes("--giao-dien")) {
       const m2 = { ...coBan["GET may/m1/tuan-thu"], id: "m2", ten: "iPhone của Bảo Anh", nen: "ios", phienBan: null };
       return { "GET tuan-thu": { ds: coBan["GET tuan-thu"].ds.map((x) => (x.id === "m2" ? { ...m2, suKien: undefined } : x)) }, "GET may/m2/tuan-thu": m2 };
     })() }),
+    // #1360: iPhone xin quyền kiểu cá nhân (Apple ID người lớn) ⇒ «Con tự gỡ được khoá» + nút xem cách chuyển; màn sửa hiện cách chuyển
+    ...(() => {
+      const TU_GO = { ma: "appleIdTreEm", ten: "Con tự gỡ được khoá", cach: "Máy của con chưa dùng Apple ID trẻ em nên con tự xoá AiiGrow hoặc tắt quyền chỉ bằng Face ID / mật mã máy. Cách chuyển: (1) Trên iPhone của Ba Mẹ: Cài đặt › Gia đình › Thêm thành viên › Tạo tài khoản trẻ em." };
+      const m2 = { ...coBan["GET may/m2/tuan-thu"], ten: "iPhone của Bảo Anh", baoVe: "mot_phan", baoVeCau: "Con tự gỡ được khoá — máy của con chưa dùng Apple ID trẻ em trong Chia sẻ trong gia đình.", baoVeThieu: [TU_GO], trangThai: "tuan_thu" };
+      const kb = { "GET tuan-thu": { ds: coBan["GET tuan-thu"].ds.map((x) => (x.id === "m2" ? { ...m2, suKien: undefined } : x)) }, "GET may/m2/tuan-thu": m2 };
+      return [M("bm-may-chi-tiet (iPhone con tự gỡ được · #1360)", "/may/m2", "Xem cách chuyển sang Apple ID trẻ em", { kb }),
+        M("bm-may-sua (iPhone · Apple ID trẻ em · #1360)", "/may/m2/sua", "Tạo tài khoản trẻ em", { kb })];
+    })(),
     M("bm-an-toan-may", "/may/m1", "Đổi tên máy"),
     M("bm-an-toan-may (#861 quản trị trống mật khẩu)", "/may/m1", "Sign-in options", { kb: { "GET may/m1/tuan-thu": { ...coBan["GET may/m1/tuan-thu"], quanTriTrong: ["Administrator", "Bố Minh"] } } }),
     // #858: lệnh gỡ chờ máy đang tắt ⇒ «Chờ máy bật để gỡ (gửi lúc hh:mm)» + Huỷ gỡ + Xoá hẳn; máy đã cài lại thành dòng mới ⇒ chỉ đường sang dòng mới
@@ -3348,6 +3356,9 @@ await kichBan("#792 Mã ghép: máy tính không nhắc «quét» / «vuốt nga
     xet(await doi("Máy con đã có app AiiGrow") && (await chu()).includes("quét QR"), "điện thoại: thẻ Cách 1 «quét QR hoặc nhập mã»");
     const t2 = await chu();
     xet(t2.includes("Máy con chưa có app") && t2.includes("File APK") && t2.includes("App Store") && t2.includes("Gửi link:"), "điện thoại: thẻ Cách 2 tải đúng hệ + «Gửi link:» (#1128)");
+    // #1360: chạm «iPhone · iPad» ⇒ bảng tải nhắc dùng Apple ID trẻ em để con không tự gỡ được
+    await nhanChuot(await viTriYen(`() => document.querySelector('[aria-label="Tải cho iPhone · iPad · App Store"]')`));
+    xet(await doi("Để con không tự gỡ được: cho máy con dùng Apple ID trẻ em trong Chia sẻ trong gia đình."), "bảng tải iPhone: nhắc Apple ID trẻ em (#1360)");
   } finally { await goi("Emulation.setUserAgentOverride", { userAgent: "" }); }
 });
 

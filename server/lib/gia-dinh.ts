@@ -505,6 +505,18 @@ const CACH_CHAN_THAT = {
 const soIos = (o: Record<string, unknown>, k: string) => (Number.isFinite(Number(o[k])) ? Number(o[k]) : 0);
 /** `status.ios` chỉ ghi lại khi nhịp có phần ios ⇒ máy liên lạc tiếp mà quá 24 giờ không báo phần này (app không còn giữ Screen Time) = coi như chưa báo. */
 const IOS_CU_MS = 24 * 3_600_000;
+/** #1360: câu «Ba Mẹ xác nhận» theo kiểu uỷ quyền app báo — «child» (Apple ID trẻ em) hỏi Apple ID của Ba Mẹ, «individual» chỉ cần Face ID /
+ *  mật mã máy. App cũ / chưa xin (không báo kiểu) ⇒ nêu cả hai, không khẳng định Apple ID. */
+const cauXacNhanIos = (kieu: unknown) => (kieu === "child" ? "Ba Mẹ xác nhận bằng Apple ID của Ba Mẹ"
+  : kieu === "individual" ? "Ba Mẹ xác nhận bằng Face ID / mật mã của máy"
+  : "Ba Mẹ xác nhận bằng Face ID / mật mã của máy (máy dùng Apple ID trẻ em thì nhập Apple ID của Ba Mẹ)");
+/** #1360: máy xin quyền kiểu `.individual` (Apple ID người lớn / «Khác») ⇒ con tự xoá AiiGrow hoặc tắt quyền chỉ bằng Face ID / mật mã máy. */
+export const THIEU_APPLE_ID_TRE_EM: ThieuQuyen = { ma: "appleIdTreEm", ten: "Con tự gỡ được khoá",
+  cach: "Máy của con chưa dùng Apple ID trẻ em nên con tự xoá AiiGrow hoặc tắt quyền chỉ bằng Face ID / mật mã máy. Cách chuyển: "
+    + "(1) Trên iPhone của Ba Mẹ: Cài đặt › Gia đình › Thêm thành viên › Tạo tài khoản trẻ em. "
+    + "(2) Trên máy của con: Cài đặt › tên tài khoản › Đăng xuất, rồi đăng nhập Apple ID trẻ em vừa tạo. "
+    + "(3) Cài đặt › Thời gian sử dụng › tắt quyền của AiiGrow; mở AiiGrow › «Nhờ Ba Mẹ cho phép lại» › chọn «Apple ID của con» › Ba Mẹ xác nhận bằng Apple ID của Ba Mẹ. "
+    + "Từ đó gỡ app hay tắt quyền đều phải có Ba Mẹ." };
 function baoVeIos(may: Pick<May, "status" | "last_seen">, moHet: boolean): { muc: MucBaoVe; thieu: ThieuQuyen[]; cau: string } {
   const ios = may.status?.ios;
   const luc = ios && typeof ios === "object" ? Date.parse(String((ios as Record<string, unknown>).luc ?? "")) : NaN;
@@ -512,21 +524,24 @@ function baoVeIos(may: Pick<May, "status" | "last_seen">, moHet: boolean): { muc
   if (!ios || typeof ios !== "object" || Array.isArray(ios) || cu)
     // máy liên lạc được mà chưa có Thời gian sử dụng = việc Ba Mẹ phải làm ⇒ có mục thiếu (màn Máy xếp «Cần sửa», vào Cần để ý — không «Đang bảo vệ»)
     return { muc: "chua", cau: "Chưa bảo vệ — mở AiiGrow trên máy của con và cho phép Thời gian sử dụng.", thieu: [{ ma: "screenTime", ten: "Chưa bật Thời gian sử dụng trên máy của con",
-      cach: "Trên máy của con: mở AiiGrow › «Cho phép giữ giờ chơi» › Ba Mẹ xác nhận bằng Apple ID của Ba Mẹ (một lần)." }] };
+      cach: `Trên máy của con: mở AiiGrow › «Cho phép giữ giờ chơi» › ${cauXacNhanIos(null)} (một lần).` }] };
   const o = ios as Record<string, unknown>;
   // agent-ios gửi approved | denied | notDetermined (UyQuyenThat); bản thử sớm gửi kiểu uỷ quyền «child» = đã cho phép (Ba Mẹ duyệt)
   if (!["approved", "child"].includes(String(o.uyQuyen))) {
     const tuChoi = o.uyQuyen === "denied";
     return { muc: "chua", cau: "Chưa bảo vệ — Thời gian sử dụng chưa được cho phép trên máy của con.", thieu: [{ ma: "screenTime", ten: "Thời gian sử dụng chưa được cho phép",
       cach: tuChoi
-        ? "Quyền đã bị từ chối hoặc thu hồi. Trên máy của con: mở AiiGrow › «Cho phép giữ giờ chơi» › Ba Mẹ xác nhận bằng Apple ID của Ba Mẹ. Không thấy hỏi: Cài đặt › Thời gian sử dụng › bật lại cho AiiGrow."
-        : "Trên máy của con: mở AiiGrow › «Cho phép giữ giờ chơi» › Ba Mẹ xác nhận bằng Apple ID của Ba Mẹ (một lần)." }] };
+        ? `Quyền đã bị từ chối hoặc thu hồi. Trên máy của con: mở AiiGrow › «Cho phép giữ giờ chơi» › ${cauXacNhanIos(o.kieuUyQuyen)}. Không thấy hỏi: Cài đặt › Thời gian sử dụng › bật lại cho AiiGrow.`
+        : `Trên máy của con: mở AiiGrow › «Cho phép giữ giờ chơi» › ${cauXacNhanIos(o.kieuUyQuyen)} (một lần).` }] };
   }
-  if (!moHet && soIos(o, "soAppHoc") + soIos(o, "soAppGiaiTri") + soIos(o, "soDanhMucGiaiTri") + soIos(o, "soAppChan") === 0) {
-    const thieu = [{ ma: "chonApp", ten: "Ba Mẹ chưa chọn app trên máy của con",
-      cach: "iPhone/iPad chỉ cho chọn app ngay trên máy của con: mở AiiGrow trên máy đó › chọn app «Tính phút» và «Không tính phút»." }];
-    return { muc: "mot_phan", thieu, cau: "1 việc cần sửa (xem bên dưới)." };
-  }
+  // #1360: đã cho phép nhưng kiểu `.individual` ⇒ con tự gỡ được ⇒ không «đầy đủ», nêu cách chuyển sang Apple ID trẻ em
+  const thieu: ThieuQuyen[] = o.kieuUyQuyen === "individual" ? [{ ...THIEU_APPLE_ID_TRE_EM }] : [];
+  if (!moHet && soIos(o, "soAppHoc") + soIos(o, "soAppGiaiTri") + soIos(o, "soDanhMucGiaiTri") + soIos(o, "soAppChan") === 0)
+    thieu.push({ ma: "chonApp", ten: "Ba Mẹ chưa chọn app trên máy của con",
+      cach: "iPhone/iPad chỉ cho chọn app ngay trên máy của con: mở AiiGrow trên máy đó › chọn app «Tính phút» và «Không tính phút»." });
+  if (thieu.length === 1 && thieu[0].ma === "appleIdTreEm")
+    return { muc: "mot_phan", thieu, cau: "Con tự gỡ được khoá — máy của con chưa dùng Apple ID trẻ em trong Chia sẻ trong gia đình." };
+  if (thieu.length) return { muc: "mot_phan", thieu, cau: `${thieu.length} việc cần sửa (xem bên dưới).` };
   return { muc: "day_du", thieu: [], cau: "Bảo vệ đầy đủ." };
 }
 

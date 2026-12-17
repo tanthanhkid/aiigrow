@@ -60,6 +60,8 @@ public enum Khoa {
   public static let xinTuManChanLoai = "xinTuManChanLoai"
   /// #1096: hạn «vé» sau khi máy tự kiểm mã Ba Mẹ lúc mất mạng (10 phút, một lượt) — chỉ khi còn vé mới mở được cho Ba Mẹ.
   public static let veBaMeOffline = "veBaMeOffline"
+  /// #1360: kiểu uỷ quyền Screen Time đã xin thành công — "child" (Apple ID trẻ em, gỡ app cần Ba Mẹ) | "individual" (Face ID / mật mã, con tự gỡ được).
+  public static let kieuUyQuyen = "kieuUyQuyen"
 }
 
 /// Sự kiện agent (POST api/device/su-kien, server/lib/may-con.ts › SU_KIEN_MAY): `ma` một lần ⇒ gửi lại khi có mạng không ghi trùng.

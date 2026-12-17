@@ -29,6 +29,9 @@ export const CAU_KHONG_HO_TRO = "Máy này không cấp được quyền Thời 
  *  Face ID / mật mã của chính máy này (agent-ios MoHinhApp / ManCai). */
 export const cauXacNhan = (conTrongGiaDinh: boolean) => (conTrongGiaDinh ? "Bằng Apple ID của Ba Mẹ" : "Bằng Face ID / mật mã máy này");
 
+/** #1360: máy dùng Apple ID người lớn (`.individual`) ⇒ con tự xoá AiiGrow / tắt quyền chỉ bằng Face ID / mật mã — nhắc lúc ghép iPhone. */
+export const HUONG_DAN_APPLE_ID_TRE_EM = "Để con không tự gỡ được: cho máy con dùng Apple ID trẻ em trong Chia sẻ trong gia đình.";
+
 export type KetQuaQuyen = { kq: "duoc" | "tu_choi" | "khong_ho_tro"; cau?: string };
 
 /** Bước quyền khi ghép: hỏi hệ thống, dịch kết quả cho màn. `chua` sau khi hỏi (hộp bị đóng ngang) coi như chưa cho phép. */

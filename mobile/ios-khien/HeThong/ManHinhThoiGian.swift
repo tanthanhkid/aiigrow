@@ -147,7 +147,8 @@ public final class LichThat: HeThongLich {
 }
 
 public final class UyQuyenThat: HeThongUyQuyen {
-  public init() {}
+  let kho: KhoGiaTri
+  public init(kho: KhoGiaTri = KhoUserDefaults()) { self.kho = kho }
   public var trangThai: String {
     switch AuthorizationCenter.shared.authorizationStatus {
     case .approved: return "approved"
@@ -160,12 +161,17 @@ public final class UyQuyenThat: HeThongUyQuyen {
   /// gỡ app phải có Ba Mẹ). Không thì `.individual` (người dùng máy tự xác nhận bằng Face ID / mật mã).
   public func xin(conTrongGiaDinh: Bool) async throws {
     try await AuthorizationCenter.shared.requestAuthorization(for: conTrongGiaDinh ? .child : .individual)
+    kho.luu(conTrongGiaDinh ? "child" : "individual", Khoa.kieuUyQuyen)   // #1360: nhịp báo máy chủ ⇒ «individual» thì cảnh báo Ba Mẹ
   }
+
+  /// #1360: kiểu đã xin thành công gần nhất; nil = xin từ bản cũ (chưa ghi) ⇒ máy chủ không đoán.
+  public var kieu: String? { kho.doc(String.self, Khoa.kieuUyQuyen) }
 
   public func thuHoi() async {
     await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
       AuthorizationCenter.shared.revokeAuthorization { _ in c.resume() }
     }
+    kho.ghi(nil, Khoa.kieuUyQuyen)
   }
 }
 
