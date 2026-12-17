@@ -3,5 +3,7 @@ SHELL=/bin/bash
 0 2 * * * root curl -fsS -m 120 -H "Authorization: Bearer $(grep '^CRON_SECRET=' /etc/aiigrow/aiigrow.env | cut -d= -f2- | tr -d '"\r')" http://127.0.0.1:3320/api/cron/don-kiem-toan >> /var/log/aiigrow-cron.log 2>&1
 # #433 B2: nhắc / hết hạn lượt nhiệm vụ chờ duyệt của mọi gia đình (trước chỉ chạy khi Ba Mẹ mở «Chờ duyệt») — 30 phút/lần
 */30 * * * * root curl -fsS -m 120 -H "Authorization: Bearer $(grep '^CRON_SECRET=' /etc/aiigrow/aiigrow.env | cut -d= -f2- | tr -d '"\r')" http://127.0.0.1:3320/api/cron/qua-han >> /var/log/aiigrow-cron.log 2>&1
+# #1359: máy Con im quá ngưỡng (bị xoá app / tắt AiiGrow) ⇒ «ngoài vòng» + đẩy thông báo về điện thoại Ba Mẹ — 10 phút/lần
+*/10 * * * * root curl -fsS -m 120 -H "Authorization: Bearer $(grep '^CRON_SECRET=' /etc/aiigrow/aiigrow.env | cut -d= -f2- | tr -d '"\r')" http://127.0.0.1:3320/api/cron/mat-nhip >> /var/log/aiigrow-cron.log 2>&1
 # Sao lưu CSDL (Postgres cục bộ trên VPS từ 06/11) — scripts/vps/aiigrow-sao-luu → /usr/local/bin/aiigrow-sao-luu, giữ 14 bản ở /var/backups/aiigrow
 30 2 * * * root /usr/local/bin/aiigrow-sao-luu >> /var/log/aiigrow-sao-luu.log 2>&1
