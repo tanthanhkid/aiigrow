@@ -20,6 +20,7 @@ import { cheDoBaMeChon, cheDoCua, cheDoMayBao, trangThaiGo } from "./lenh-may.ts
 import { banMayBao } from "./ban-agent.ts";
 import { mayMatMang } from "./may-mat-mang.ts";
 import { hienThiMay, type HienThiMay } from "./hien-thi-may.ts";
+import { baoAppTat, baoNgoaiVong } from "./bao-mat-quan-ly.ts";
 
 let coBang = false;
 /** Tạo lười bảng M4b (schema.ts › SCHEMA_M4B). Gọi NGOÀI tx (PGlite một kết nối). */
@@ -192,6 +193,9 @@ export async function nhanNhip(may: May, b: NhipVao, now = new Date()): Promise<
     else
       await canhBao(may.family_id, `tuan_thu_${v.loai}`, "nghiem_trong", `${v.cauBaMe} — ${may.name}. Giải trí trên máy này đang khoá.`,
         { ...o, khoa: `tuan_thu:${v.loai}:${may.id}:${nay}`, chiTiet: { ...(v.chiTiet ?? {}), diem: tt.diem } });
+    // #1359: AiiGrow vừa bị tắt (nhịp trước còn bình thường) ⇒ đẩy ngay về điện thoại Ba Mẹ. Nhịp đầu tiên của máy (đang ghép, chưa cấp quyền) không báo.
+    if (v.loai === "app_tat" && cu?.nhip_cuoi && !cuLoai.has("app_tat"))
+      await baoAppTat(may, Array.isArray(v.chiTiet?.tat) ? (v.chiTiet?.tat as unknown[]).map(String) : [], nay);
   }
   if (cu && cuLoai.size && !vanDe.length) await ghiSuKien(may.family_id, "tuan_thu_on", { diem: tt.diem }, o);
   await quetMatNhip(may.family_id, now);
@@ -217,6 +221,7 @@ export async function quetMatNhip(fam: string | null, now = new Date()) {
     if (ghi) {
       await q(`update tuan_thu_may set ngoai_vong_tu = $2 where device_id = $1`, [d.id, ls]);
       await ghiSuKien(d.family_id, "may_ngoai_vong", { matNhipPhut: phut }, { con: d.child_id, may: d.id });
+      await baoNgoaiVong(d, phut);   // #1359: đẩy về điện thoại Ba Mẹ (app có thể đã bị xoá / tắt)
       moi.push(d.id);
     }
   }
