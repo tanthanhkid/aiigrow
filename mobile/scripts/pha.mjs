@@ -904,11 +904,14 @@ if (process.argv.includes("--giao-dien")) {
     })() }),
     // #1360: iPhone xin quyền kiểu cá nhân (Apple ID người lớn) ⇒ «Con tự gỡ được khoá» + nút xem cách chuyển; màn sửa hiện cách chuyển
     ...(() => {
-      const TU_GO = { ma: "appleIdTreEm", ten: "Con tự gỡ được khoá", cach: "Máy của con chưa dùng Apple ID trẻ em nên con tự xoá AiiGrow hoặc tắt quyền chỉ bằng Face ID / mật mã máy. Cách chuyển: (1) Trên iPhone của Ba Mẹ: Cài đặt › Gia đình › Thêm thành viên › Tạo tài khoản trẻ em." };
+      const TU_GO = { ma: "appleIdTreEm", ten: "Con tự gỡ được khoá", cach: "Máy của con đang dùng Apple ID người lớn nên con tự gỡ được khoá: xoá AiiGrow hoặc tắt quyền chỉ bằng Face ID / mật mã máy. Cách chuyển sang Apple ID trẻ em: (1) Trên iPhone của Ba Mẹ: Cài đặt › Gia đình › Thêm thành viên › Tạo tài khoản trẻ em." };
       const m2 = { ...coBan["GET may/m2/tuan-thu"], ten: "iPhone của Bảo Anh", baoVe: "mot_phan", baoVeCau: "Con tự gỡ được khoá — máy của con chưa dùng Apple ID trẻ em trong Chia sẻ trong gia đình.", baoVeThieu: [TU_GO], trangThai: "tuan_thu" };
       const kb = { "GET tuan-thu": { ds: coBan["GET tuan-thu"].ds.map((x) => (x.id === "m2" ? { ...m2, suKien: undefined } : x)) }, "GET may/m2/tuan-thu": m2 };
       return [M("bm-may-chi-tiet (iPhone con tự gỡ được · #1360)", "/may/m2", "Xem cách chuyển sang Apple ID trẻ em", { kb }),
-        M("bm-may-sua (iPhone · Apple ID trẻ em · #1360)", "/may/m2/sua", "Tạo tài khoản trẻ em", { kb })];
+        M("bm-may-sua (iPhone · Apple ID trẻ em · #1360)", "/may/m2/sua", "Tạo tài khoản trẻ em", { kb }),
+        // #1360 mở lại: màn sửa nói rõ máy Apple ID người lớn thì con tự gỡ được khoá + từng bước chuyển (không còn «Ba Mẹ xác nhận bằng Apple ID của Ba Mẹ»)
+        M("bm-may-sua (iPhone · Apple ID người lớn · #1360)", "/may/m2/sua", "Apple ID người lớn nên con tự gỡ được khoá", { kb }),
+        M("bm-may-sua (iPhone · bước chuyển Apple ID · #1360)", "/may/m2/sua", "Đăng nhập Apple ID trẻ em trên máy của con", { kb })];
     })(),
     M("bm-an-toan-may", "/may/m1", "Đổi tên máy"),
     M("bm-an-toan-may (#861 quản trị trống mật khẩu)", "/may/m1", "Sign-in options", { kb: { "GET may/m1/tuan-thu": { ...coBan["GET may/m1/tuan-thu"], quanTriTrong: ["Administrator", "Bố Minh"] } } }),

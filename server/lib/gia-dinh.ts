@@ -512,11 +512,11 @@ const cauXacNhanIos = (kieu: unknown) => (kieu === "child" ? "Ba Mẹ xác nhậ
   : "Ba Mẹ xác nhận bằng Face ID / mật mã của máy (máy dùng Apple ID trẻ em thì nhập Apple ID của Ba Mẹ)");
 /** #1360: máy xin quyền kiểu `.individual` (Apple ID người lớn / «Khác») ⇒ con tự xoá AiiGrow hoặc tắt quyền chỉ bằng Face ID / mật mã máy. */
 export const THIEU_APPLE_ID_TRE_EM: ThieuQuyen = { ma: "appleIdTreEm", ten: "Con tự gỡ được khoá",
-  cach: "Máy của con chưa dùng Apple ID trẻ em nên con tự xoá AiiGrow hoặc tắt quyền chỉ bằng Face ID / mật mã máy. Cách chuyển: "
+  cach: "Máy của con đang dùng Apple ID người lớn nên con tự gỡ được khoá: xoá AiiGrow hoặc tắt quyền chỉ bằng Face ID / mật mã máy. Cách chuyển sang Apple ID trẻ em: "
     + "(1) Trên iPhone của Ba Mẹ: Cài đặt › Gia đình › Thêm thành viên › Tạo tài khoản trẻ em. "
     + "(2) Trên máy của con: Cài đặt › tên tài khoản › Đăng xuất, rồi đăng nhập Apple ID trẻ em vừa tạo. "
-    + "(3) Cài đặt › Thời gian sử dụng › tắt quyền của AiiGrow; mở AiiGrow › «Nhờ Ba Mẹ cho phép lại» › chọn «Apple ID của con» › Ba Mẹ xác nhận bằng Apple ID của Ba Mẹ. "
-    + "Từ đó gỡ app hay tắt quyền đều phải có Ba Mẹ." };
+    + "(3) Cài đặt › Thời gian sử dụng › tắt quyền của AiiGrow; mở AiiGrow › «Nhờ Ba Mẹ cho phép lại» › chọn «Apple ID của con». "
+    + "Từ đó gỡ app hay tắt quyền đều cần Ba Mẹ đồng ý." };
 function baoVeIos(may: Pick<May, "status" | "last_seen">, moHet: boolean): { muc: MucBaoVe; thieu: ThieuQuyen[]; cau: string } {
   const ios = may.status?.ios;
   const luc = ios && typeof ios === "object" ? Date.parse(String((ios as Record<string, unknown>).luc ?? "")) : NaN;
