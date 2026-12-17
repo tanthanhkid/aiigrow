@@ -48,6 +48,11 @@ public struct KhienMuonCo: Codable, Equatable {
   public var webDuocMo: [String]? = nil
   /// #1071: máy chủ im lặng quá lâu ⇒ đã thôi khoá cả máy, chỉ còn giữ app «Tính phút».
   public var imLang: Bool? = nil
+  /// #1358: Ba Mẹ đang mở khẩn cấp ⇒ cho xoá app. Khiên cũ trong kho không có ⇒ nil.
+  public var dangKhanCap: Bool? = nil
+
+  /// #1358: máy đang được quản lý (có kế hoạch) ⇒ chặn xoá app, trừ lúc Ba Mẹ mở khẩn cấp. Gỡ máy ⇒ `goHet()` xoá hết cài đặt ⇒ xoá được.
+  public var chanXoaApp: Bool { dangKhanCap != true }
 
   /// Áp danh sách trắng không? `soAppDuocMo` = số app được trừ khỏi khiên lúc này. Danh sách trắng RỖNG là khoá cả máy ⇒ đã im lặng quá lâu thì bỏ,
   /// chỉ còn khiên app «Tính phút».
@@ -181,6 +186,7 @@ public enum TinhKhien {
   public static func lucNay(_ kh: KeHoach, now: Date, dung: NhatKyDung?, moOfflineDen: Date? = nil, phien: PhienMay? = nil,
                             dungSai: TimeInterval = 0) -> KhienMuonCo {
     var k = lucNay0(kh, now: now, dung: dung, moOfflineDen: moOfflineDen, phien: phien, dungSai: dungSai)
+    if let den = kh.moKhanCapDen, den > now.addingTimeInterval(dungSai) { k.dangKhanCap = true }
     // danh sách trắng chỉ áp khi máy KHÔNG ở trạng thái mở hoàn toàn (mở bằng mã, Ba Mẹ đang dùng, mở tạm / thêm giờ, ngoại lệ, phiên điểm, Mở hết)
     let moHoanToan = k.dangMoHet == true || k.dangMoOffline == true || k.dangBaMe == true || k.dangThemGio || k.dangNgoaiLe == true || k.dangChoiDiem == true
     if kh.theoDanhSach && !moHoanToan {

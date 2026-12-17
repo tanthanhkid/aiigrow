@@ -100,6 +100,10 @@ public struct KeHoach: Codable, Equatable {
   /// Lúc đồng bộ gần nhất theo giờ máy — mốc tính «máy chủ im lặng» (`imLang`).
   public var dongBoLuc: Date? = nil
 
+  // ---- 17/12 (#1358 — kế hoạch cũ trong kho không có ⇒ nil ⇒ vẫn chặn xoá app)
+  /// Hạn «Ba Mẹ mở khẩn cấp» (chinhSach.ngoaiLe.moKhanCapDen) — trong hạn thì cho xoá app (Ba Mẹ cần gỡ AiiGrow khỏi máy).
+  public var moKhanCapDen: Date? = nil
+
   /// Ba Mẹ khoá máy còn hiệu lực lúc `moc`: hạn khoá (`khoaHetLuc`) qua rồi thì tự mở, không chờ lượt đồng bộ kế (máy có thể đang mất mạng).
   public func dangKhoaNgay(_ moc: Date) -> Bool { khoaNgay && !(khoaHetLuc.map { $0 <= moc } ?? false) }
   /// Khoá giải trí vì không tuân thủ. Máy chủ gộp cả «khoa_ngay» vào `lyDoKhoa` ⇒ hết hạn khoá thì chỉ tính các lý do còn lại.
@@ -291,6 +295,7 @@ public enum LapKeHoach {
     kh.webKhongTinhPhut = webHoc; kh.webTinhPhut = webTinhPhut
     kh.gioiHan = cs.gioiHan
     kh.tenMay = cs.may.ten
+    kh.moKhanCapDen = NgayISO.doc(cs.ngoaiLe.moKhanCapDen).flatMap { $0 > now ? $0 : nil }
     switch cs.khoaHetLuc {
     case .khongBiet: kh.bietHanKhoa = false
     case .khongHan: kh.bietHanKhoa = true

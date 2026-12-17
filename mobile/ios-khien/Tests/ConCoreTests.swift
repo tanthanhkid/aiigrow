@@ -112,6 +112,22 @@ final class KeHoachTests: XCTestCase {
     XCTAssertNil(kh.moDen); XCTAssertNil(kh.lich.first { $0.ten == "themgio" })
   }
 
+  func testMoKhanCapChoXoaAppToiHan() throws {
+    // #1358: đang được quản lý ⇒ chặn xoá app; Ba Mẹ mở khẩn cấp tới 10:30 ⇒ cho xoá tới hạn rồi chặn lại
+    let now = vn(26, 10)
+    let kh = LapKeHoach.tu(try doc(nhipMau(moKhanCap: #""2026-10-26T03:30:00.000Z""#)), now: now)
+    XCTAssertEqual(kh.moKhanCapDen, NgayISO.doc("2026-10-26T03:30:00.000Z"))
+    let mo = TinhKhien.lucNay(kh, now: now, dung: nil)
+    XCTAssertEqual(mo.dangKhanCap, true); XCTAssertFalse(mo.chanXoaApp)
+    XCTAssertTrue(TinhKhien.lucNay(kh, now: vn(26, 10, 31), dung: nil).chanXoaApp)
+    XCTAssertTrue(TinhKhien.lucNay(kh, now: vn(26, 10, 29), dung: nil, dungSai: 120).chanXoaApp, "lịch hết sớm (dung sai) ⇒ chặn lại")
+    let thuong = LapKeHoach.tu(try doc(nhipMau()), now: now)
+    XCTAssertNil(thuong.moKhanCapDen)
+    XCTAssertTrue(TinhKhien.lucNay(thuong, now: now, dung: nil).chanXoaApp)
+    XCTAssertTrue(TinhKhien.lucNay(try LapKeHoach.tu(doc(nhipMau(grant: "2026-10-26T03:30:00.000Z")), now: now), now: now, dung: nil).chanXoaApp,
+                  "thêm giờ thường không cho xoá app")
+  }
+
   func testQuaNhieuKhungBiCatVaCanhBao() throws {
     let k = "[" + (0..<4).map { #"{"tu":"\#(String(format: "%02d", 8 + $0 * 2)):00","den":"\#(String(format: "%02d", 9 + $0 * 2)):00"}"# }.joined(separator: ",") + "]"
     let kh = LapKeHoach.tu(try doc(nhipMau(ngayThuong: k)), now: vn(24, 10))

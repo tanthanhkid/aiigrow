@@ -40,7 +40,7 @@ App group `group.vn.aiilab.aiigrow.con`; entitlement `com.apple.developer.family
   - thêm giờ đã duyệt (`grantEndsAt` / `moKhanCapDen`) ⇒ lịch không lặp kết thúc đúng hạn;
   - web ⇒ `webContent.blockedByFilter = .specific(WebDomain)` (≤ 50 tên miền: web chặn + web giải trí khi đang đóng);
   - Khoá ngay / giờ ngủ ⇒ khiên **mọi** danh mục (app hệ thống iOS tự miễn); ngoài giờ / hết phút / không tuân thủ ⇒ khiên app giải trí
-    (trừ app học); luôn `denyAppInstallation`.
+    (trừ app học); luôn `denyAppInstallation`; `denyAppRemoval` khi máy đang được quản lý (trừ lúc Ba Mẹ mở khẩn cấp; gỡ máy thì xoá hết).
 - **Phiên «Chơi bằng điểm»** (`chinhSach.phienDiem.phien`): lịch không lặp «phiendiem» gỡ khiên giải trí đúng `conPhut`, neo từ lần đầu app
   thấy phiên (đồng bộ lại không kéo dài). App AiiGrow (màn Con) mở phiên xong thì mở `aiigrowcon://choi` ⇒ app này đồng bộ ngay.
 - **Nhắc còn 5 phút**: sự kiện «nhac5» (trần − 5 phút) + `warningTime` 5 phút của lịch thêm giờ / phiên điểm / mở bằng mã ⇒ Monitor gửi thông báo cục bộ.
