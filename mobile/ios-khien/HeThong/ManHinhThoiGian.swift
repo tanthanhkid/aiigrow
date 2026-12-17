@@ -18,6 +18,9 @@ public final class KhienThat: HeThongKhien {
     let gt = chon.doc(.giaiTri), chan0 = chon.doc(.chan), hoc = chon.doc(.hoc)
     // hạn khoá, giờ ngủ, mốc «máy chủ im lặng» đều tính theo giờ máy ⇒ giữ «Đặt tự động», Con không chỉnh giờ để mở khoá
     s.dateAndTime.requireAutomaticDateAndTime = true
+    // #1358: máy đang được quản lý ⇒ Con không nhấn giữ xoá AiiGrow để thoát khoá (iOS chặn xoá MỌI app). Ba Mẹ mở khẩn cấp ⇒ cho xoá;
+    // gỡ máy (lệnh «go» / quên lần ghép) ⇒ goHet() xoá hết cài đặt ⇒ xoá được.
+    s.application.denyAppRemoval = k.chanXoaApp ? true : nil
     let rongThanhNil = { (x: Set<ApplicationToken>) in x.isEmpty ? nil : x }
     // 15/11 «Theo danh sách» (danh sách trắng): app / web ngoài danh sách không mở. Danh sách = app Ba Mẹ chọn «Tính phút» (Giải trí) +
     // «Không tính phút» (Học); hết sao ⇒ chỉ còn «Không tính phút». Apple chỉ cho trừ app lẻ khỏi `.all(except:)` ⇒ Ba Mẹ chọn TỪNG app
