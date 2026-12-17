@@ -121,8 +121,9 @@ object ThucThi {
                 d.setApplicationRestrictions(a, "com.android.chrome", Bundle())
                 if (Build.VERSION.SDK_INT >= 29) d.setGlobalPrivateDnsModeOpportunistic(a)
                 d.setLockTaskPackages(a, arrayOf())
-                @Suppress("DEPRECATION") d.clearDeviceOwnerApp(ctx.packageName)
-            } catch (e: Exception) { NhatKy.canh(TAG, "gỡ Device Owner", e) }
+            } catch (e: Exception) { NhatKy.canh(TAG, "thả chặn khi gỡ", e) }
+            // try riêng: một bước thả chặn lỗi phía trên không được làm máy kẹt Device Owner sau khi Kho đã xoá
+            try { @Suppress("DEPRECATION") d.clearDeviceOwnerApp(ctx.packageName) } catch (e: Exception) { NhatKy.canh(TAG, "gỡ Device Owner", e) }
         } else if (QuanTri.laAdmin(ctx)) {
             QuanTri.dpm(ctx).removeActiveAdmin(QuanTri.ten(ctx))
         }
