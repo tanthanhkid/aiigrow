@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -22,7 +23,14 @@ class ManCanBaMe(val c: Context, private val onVe: () -> Unit, private val onMo:
     private val h = Handler(Looper.getMainLooper())
     private val cot = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
         setPadding(Diu.dp(c, 20), Diu.dp(c, 20), Diu.dp(c, 20), Diu.dp(c, 20)) }
-    val goc = ScrollView(c).apply {
+    /** Nút Back của máy: đang gõ mã ⇒ về bước đầu; bước đầu ⇒ về màn hình chính (luôn có đường thoát, không kẹt trên lớp phủ). */
+    val goc = object : ScrollView(c) {
+        override fun dispatchKeyEvent(ev: KeyEvent): Boolean {
+            if (ev.keyCode != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(ev)
+            if (ev.action == KeyEvent.ACTION_UP && !dangGui) { if (nhap) { nhap = false; go = ""; loi = null; ve() } else onVe() }
+            return true
+        }
+    }.apply {
         background = GiaoDien.nenMan(); isFillViewport = true; clipToPadding = false
         addView(cot, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         val toiThieu = Diu.dp(c, 24)
