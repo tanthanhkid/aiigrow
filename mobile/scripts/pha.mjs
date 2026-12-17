@@ -911,7 +911,10 @@ if (process.argv.includes("--giao-dien")) {
         M("bm-may-sua (iPhone · Apple ID trẻ em · #1360)", "/may/m2/sua", "Tạo tài khoản trẻ em", { kb }),
         // #1360 mở lại: màn sửa nói rõ máy Apple ID người lớn thì con tự gỡ được khoá + từng bước chuyển (không còn «Ba Mẹ xác nhận bằng Apple ID của Ba Mẹ»)
         M("bm-may-sua (iPhone · Apple ID người lớn · #1360)", "/may/m2/sua", "Apple ID người lớn nên con tự gỡ được khoá", { kb }),
-        M("bm-may-sua (iPhone · bước chuyển Apple ID · #1360)", "/may/m2/sua", "Đăng nhập Apple ID trẻ em trên máy của con", { kb })];
+        M("bm-may-sua (iPhone · bước chuyển Apple ID · #1360)", "/may/m2/sua", "Đăng nhập Apple ID trẻ em trên máy của con", { kb }),
+        // máy chủ trả kèm «chonApp» ⇒ tiêu đề chung «Cầm … lên, làm theo 4 bước» (3 bước chuyển + chọn app), không gom vào «Chuyển sang Apple ID trẻ em»
+        M("bm-may-sua (iPhone · Apple ID người lớn + chọn app · #1360)", "/may/m2/sua", "lên, làm theo 4 bước", { kb: { ...kb, "GET may/m2/tuan-thu": { ...m2, baoVeThieu: [TU_GO,
+          { ma: "chonApp", ten: "Ba Mẹ chưa chọn app trên máy của con", cach: "iPhone/iPad chỉ cho chọn app ngay trên máy của con: mở AiiGrow trên máy đó › chọn app «Tính phút» và «Không tính phút»." }] } } })];
     })(),
     M("bm-an-toan-may", "/may/m1", "Đổi tên máy"),
     M("bm-an-toan-may (#861 quản trị trống mật khẩu)", "/may/m1", "Sign-in options", { kb: { "GET may/m1/tuan-thu": { ...coBan["GET may/m1/tuan-thu"], quanTriTrong: ["Administrator", "Bố Minh"] } } }),

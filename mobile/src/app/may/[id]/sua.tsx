@@ -21,11 +21,12 @@ export default function SuaMay() {
   // (chữ của app, không lấy câu dài máy chủ trả) — khớp web, không còn câu «Ba Mẹ xác nhận bằng Apple ID của Ba Mẹ».
   const thieu = d.baoVeThieu ?? [];
   const tuGo = thieu.some((x) => x.ma === "appleIdTreEm");
+  // máy chủ có thể trả kèm «chonApp» (gia-dinh.ts › baoVeIos) ⇒ khi đó tiêu đề nói chung «Cầm … lên», không gom mọi bước vào «Chuyển sang Apple ID trẻ em»
   const buoc = thieu.flatMap((x) => (x.ma === "appleIdTreEm" ? BUOC_CHUYEN_APPLE_ID_TRE_EM.map((b, k) => ({ ma: `appleIdTreEm-${k}`, ...b })) : [x]));
   return (
     <Man dau={<DauHaiDong tieu={`Sửa trên ${tenNgan} của con`} lui={lui} />}>
       <Chu kieu="rat" co={14} mau={M.chu2} style={{ marginHorizontal: 6 }}>
-        {tuGo ? `Chuyển ${tenNgan} sang Apple ID trẻ em, làm theo ${buoc.length} bước` : buoc.length ? `Cầm ${tenNgan} lên, làm theo ${buoc.length} bước` : `${tenNgan} không còn việc nào cần sửa`}
+        {tuGo && thieu.length === 1 ? `Chuyển ${tenNgan} sang Apple ID trẻ em, làm theo ${buoc.length} bước` : buoc.length ? `Cầm ${tenNgan} lên, làm theo ${buoc.length} bước` : `${tenNgan} không còn việc nào cần sửa`}
       </Chu>
       {tuGo ? <Chu kieu="dam" co={13.5} mau={M.chu2} style={{ marginHorizontal: 6, lineHeight: 19 }}>{CANH_BAO_APPLE_ID_NGUOI_LON}</Chu> : null}
       <View style={{ gap: 12 }}>
