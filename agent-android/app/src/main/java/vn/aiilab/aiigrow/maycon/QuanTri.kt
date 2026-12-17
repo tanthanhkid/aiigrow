@@ -30,7 +30,8 @@ class QuanTri : DeviceAdminReceiver() {
     override fun onDisabled(context: Context, intent: Intent) {
         NhatKy.tin("QuanTri", "quyền Quản trị thiết bị bị tắt — báo Ba Mẹ")
         val app = context.applicationContext
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ DichVuNhip.lamMoi(app) }, 2_000)
+        // gỡ bằng mã Ba Mẹ (ThucThi.goHet ⇒ removeActiveAdmin ⇒ onDisabled) xoá Kho ⇒ máy hết ghép ⇒ không bật lại dịch vụ đã dừng (#1093)
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (Kho(app).daGhep) DichVuNhip.lamMoi(app) }, 2_000)
     }
 
     companion object {
