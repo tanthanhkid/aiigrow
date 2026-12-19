@@ -110,7 +110,7 @@ nhanh_app() (
     [[ "$rc" = 0 ]] || { loi=1; echo "pha.mjs ${ten[$i]} LỖI (mã $rc$( [[ "$rc" != '?' ]] && [[ "$rc" -gt 128 ]] && echo " — bị giết bằng tín hiệu $((rc - 128))")):"; }
     cat "$T/pha-${ten[$i]}.txt" 2>/dev/null || true
   done
-  [[ $loi = 0 ]]
+  [ $loi = 0 ]
   echo "== App: đạt ($((SECONDS - BAT_DAU))s)"
 )
 
