@@ -7,7 +7,7 @@
 //   · phutTheoMay — phút của Con trên từng máy (cộng số lẻ rồi làm tròn MỘT lần)
 // Sao trừ = phút của nhóm «Tính phút» trong cùng tập dòng này (1 sao = 1 phút; sổ `points` loại `choi` ghi cùng số — lib/so-sao.ts).
 import { q } from "./db.ts";
-import { chuanMuc, laAppAiiGrow, laTienTrinhNenWindows } from "./luat-app.ts";
+import { chuanMuc, laAppAiiGrow, laTienTrinhNenWindows, themTrangHocTuDong } from "./luat-app.ts";
 import { TRINH_DUYET, tenDoc } from "./man-hinh.ts";
 import { LA_APP } from "./so-sao.ts";
 import { mucGop } from "./ten-than-thien.ts";
@@ -36,7 +36,9 @@ export async function docDongDung(fam: string, con: string, ngay: string, now: D
     q<DongApp>(`select device_id, muc, loai, phut, dau_luc from usage where child_id = $1 and ngay = $2 and phut > 0`, [con, ngay]),
     q<DongWeb>(`select w.device_id, w.ten_mien, w.giay, w.dau_luc, w.lan_cuoi from web_nhat_ky w left join devices d on d.id = w.device_id
         where (w.child_id = $1 or (w.child_id is null and d.child_id = $1)) and d.family_id = $2 and w.ngay = $3 and w.giay > 0`, [con, fam, ngay]),
-    q<LuatDung>(`select child_id, muc, ten, loai, nhom from app_rules where family_id = $1 and child_id in ('', $2) and (het is null or het > $3)`, [fam, con, now]),
+    // #1394: + «edu» / «edu.vn» tự động (cùng phanLoai) ⇒ trang .edu không hiện «Chưa xếp»
+    q<LuatDung>(`select child_id, muc, ten, loai, nhom from app_rules where family_id = $1 and child_id in ('', $2) and (het is null or het > $3)`, [fam, con, now])
+      .then((r): LuatDung[] => themTrangHocTuDong(r)),
   ]);
   return { app: app.filter((a) => laDongTinhPhut(a, !!chonLuat(luat, chuanMuc(a.muc)))), web, luat };
 }

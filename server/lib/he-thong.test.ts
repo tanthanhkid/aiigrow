@@ -31,12 +31,13 @@ test("Allowlist Admin thêm có hiệu lực ở phân loại; bỏ đi thì h�
   const nvAd = await admin();
   const { fam } = await taoNha();
   const con = await g.taoCon(fam, { ten: "Ken" });
-  assert.equal((await la.phanLoai(fam, con, "scratch.mit.edu")).loai, "chua_phan_loai");
-  await ad.suaAllowlist(nvAd, "scratch.mit.edu", true);
-  assert.equal((await la.phanLoai(fam, con, "scratch.mit.edu")).loai, "he_thong");
-  assert.ok(la.allowlistHieuLuc().includes("scratch.mit.edu"));
-  await ad.suaAllowlist(nvAd, "scratch.mit.edu", false);
-  assert.equal((await la.phanLoai(fam, con, "scratch.mit.edu")).loai, "chua_phan_loai");
+  // #1394: trang .edu nay tự vào «Không tính phút» ⇒ ví dụ dùng trang thường (code.org)
+  assert.equal((await la.phanLoai(fam, con, "code.org")).loai, "chua_phan_loai");
+  await ad.suaAllowlist(nvAd, "code.org", true);
+  assert.equal((await la.phanLoai(fam, con, "code.org")).loai, "he_thong");
+  assert.ok(la.allowlistHieuLuc().some((d) => d === "code.org"));
+  await ad.suaAllowlist(nvAd, "code.org", false);
+  assert.equal((await la.phanLoai(fam, con, "code.org")).loai, "chua_phan_loai");
 });
 
 test("mẫu nhiệm vụ Admin thêm (đang bật) vào thư viện khi Ba Mẹ áp mẫu", async () => {

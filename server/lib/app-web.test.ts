@@ -57,7 +57,9 @@ test("chuyển dữ liệu: chi_app_duoc_phep / null ⇒ theo_danh_sach, luật 
   const ds = await cd.danhSachCon(fam, a);
   assert.deepEqual(ds.app.tinhPhut.map((x) => x.ten), ["roblox.exe"]);
   assert.deepEqual(ds.app.khongTinhPhut.map((x) => x.ten), ["zalo.exe"]);
-  assert.deepEqual(ds.web.khongTinhPhut.map((x) => x.ten), ["khanacademy.org"]);
+  // #1394: + «edu» / «edu.vn» tự động (Ba Mẹ chưa đặt) — nhãn tuDong
+  assert.deepEqual(ds.web.khongTinhPhut.filter((x) => !x.tuDong).map((x) => x.ten), ["khanacademy.org"]);
+  assert.deepEqual(ds.web.khongTinhPhut.filter((x) => x.tuDong).map((x) => [x.ten, x.tuDong]).sort(), [["edu", "trang_hoc"], ["edu.vn", "trang_hoc"]]);
   assert.equal(ds.cheDo, "theo_danh_sach");
 });
 
@@ -71,7 +73,7 @@ test("policy theo chế độ: Theo danh sách = danh sách trắng (agent cũ v
   const dev = (await one<any>(`select * from devices where id = $1`, [may.deviceId]))!;
   let p = await taoPolicy(dev, con, { gioMaySai: false });
   assert.deepEqual([p.cheDo, p.cheDoChan, p.webChiChoPhep], ["theo_danh_sach", "chi_app_duoc_phep", true]);
-  assert.deepEqual(p.luat.map((l) => `${l.muc}:${l.loai}`).sort(), ["khanacademy.org:hoc", "youtube.com:giai_tri"]);
+  assert.deepEqual(p.luat.map((l) => `${l.muc}:${l.loai}`).sort(), ["edu.vn:hoc", "edu:hoc", "khanacademy.org:hoc", "youtube.com:giai_tri"], "#1394: + edu / edu.vn tự động");
   assert.deepEqual(p.lich.ngu, { tu: "00:00", den: "00:00" }, "giờ ngủ «tắt»");
   assert.equal(p.lich.hoc, null);
   let cs = await chinhSachChung(dev, con, tuanThu);
@@ -121,8 +123,8 @@ test("danh sách của Con: thêm (lưới / tên miền), đổi nhóm, bỏ �
   assert.ok(roblox.muc.includes("robloxplayerbeta.exe") && roblox.muc.includes("roblox.com"), "app gộp mọi định danh, kể cả tên miền đi kèm");
   assert.equal(roblox.phutHomNay, 12);
   assert.deepEqual(ds.web.tinhPhut.map((x: any) => x.ten), ["y8.com"]);
-  assert.deepEqual(ds.web.khongTinhPhut.map((x: any) => [x.ten, x.theoCaNha]).sort(), [["khanacademy.org", false], ["scratch.mit.edu", true]]);
-  assert.deepEqual(ds.soMuc, { app: 1, web: 3, tinhPhut: 2 });
+  assert.deepEqual(ds.web.khongTinhPhut.filter((x: any) => !x.tuDong).map((x: any) => [x.ten, x.theoCaNha]).sort(), [["khanacademy.org", false], ["scratch.mit.edu", true]]);
+  assert.deepEqual(ds.soMuc, { app: 1, web: 5, tinhPhut: 2 }, "#1394: web gồm cả edu / edu.vn tự động");
   // đổi nhóm cả hàng Roblox
   r = await m(tok, `con/${con}/danh-sach/doi`, { muc: roblox.muc, nhom: "khong_tinh_phut" });
   assert.equal(r.status, 200);
@@ -286,7 +288,9 @@ test("review #270: bỏ mục cả nhà / app cũ «Chặn» chỉ loại trừ 
   assert.ok(!(await cd.danhSachCon(fam, a)).web.khongTinhPhut.some((x) => x.ten === "scratch.mit.edu"));
   const may = await g.ghepMay(await g.taoMaGhep(fam, a, "windows"), "windows", "Laptop");
   const p = await taoPolicy((await one<any>(`select * from devices where id = $1`, [may.deviceId]))!, a, { gioMaySai: false });
-  assert.ok(!p.luat.some((l) => l.muc === "scratch.mit.edu"), "policy Con An không có mục đã bỏ");
+  assert.ok(!p.luat.some((l) => l.muc === "scratch.mit.edu" && l.loai !== "chan"), "policy Con An không có mục đã bỏ");
+  // #1394: mục «edu» tự động vẫn mở mọi trang .edu ⇒ trang An đã bỏ gửi «chan» riêng (cụ thể hơn «edu»)
+  assert.ok(p.luat.some((l) => l.muc === "scratch.mit.edu" && l.loai === "chan") && p.luat.some((l) => l.muc === "edu" && l.loai === "hoc"));
   // thêm lại cho An ⇒ luật riêng đè loai_tru
   await m(tok, `con/${a}/danh-sach`, { muc: "scratch.mit.edu", nhom: "tinh_phut" });
   assert.equal((await la.phanLoai(fam, a, "scratch.mit.edu")).loai, "giai_tri");

@@ -7,7 +7,8 @@ import { q, one, tx, type Q } from "./db.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { ghiSuKien } from "./nhat-ky.ts";
 import { conCua, type May } from "./gia-dinh.ts";
-import { allowlistHieuLuc, boMucChoCon, chuanMuc, datLuat, huyYcMayDaGo, khoaDanhSachCon, khoaSo, SQL_YC_MAY_CON, xongLoiXinTheoMuc, type NhomGiaiTri } from "./luat-app.ts";
+import { allowlistHieuLuc, boMucChoCon, chuanMuc, datLuat, huyYcMayDaGo, khoaDanhSachCon, khoaSo, SQL_YC_MAY_CON, themTrangHocTuDong, TRANG_HOC_TU_DONG, xongLoiXinTheoMuc,
+  type NhomGiaiTri, type TuDong } from "./luat-app.ts";
 import { kieuMuc } from "./chinh-sach.ts";
 import { dsBoQua, guiYeuCau } from "./yeu-cau.ts";
 import { gioDiaPhuong } from "./gio.ts";
@@ -218,6 +219,8 @@ type DongDanhSach = {
   /** phút dùng hôm nay (mọi máy) — nhóm Tính phút: = số sao đã trừ («Hôm nay trừ 39 phút · −39 sao») */ phutHomNay: number;
   /** có mục là luật CẢ NHÀ (đổi / bỏ ở đây chỉ áp cho Con này) */ theoCaNha: boolean;
   /** app thêm theo tên, máy của Con chưa báo app trùng tên (app_theo_ten) — chưa có định danh để máy mở */ choKhop?: boolean;
+  /** #1394: máy chủ tự xếp «Không tính phút» (trang_hoc: «edu» / «edu.vn» · app_hoc: app học máy báo) — Ba Mẹ chưa đặt; app hiện «Tự động · …» */
+  tuDong?: TuDong;
 };
 
 /** GET /api/m/con/:id/danh-sach — chế độ + danh sách trắng của Con (app / web, theo nhóm) + lời xin đang chờ + số lời xin đã bỏ qua. */
@@ -226,8 +229,8 @@ export async function danhSachCon(fam: string, con: string, now = new Date()) {
   const tz = (await one<{ tz: string }>(`select tz from families where id = $1`, [fam]))?.tz ?? "Asia/Ho_Chi_Minh";
   const ngay = gioDiaPhuong(now, tz).ngay;
   const [luat, choKhop, dung, xin, boQua, tep] = await Promise.all([
-    q<{ child_id: string; muc: string; ten: string; loai: string }>(`select child_id, muc, ten, loai from app_rules where family_id = $1 and child_id in ('', $2)
-       and loai in ('hoc', 'giai_tri', 'loai_tru') and (het is null or het > $3) order by ten, muc`, [fam, con, now]),
+    q<{ child_id: string; muc: string; ten: string; loai: string; tu_dong: TuDong | null }>(`select child_id, muc, ten, loai, tu_dong from app_rules where family_id = $1 and child_id in ('', $2)
+       and loai in ('hoc', 'giai_tri', 'loai_tru') and (het is null or het > $3) order by ten, muc`, [fam, con, now]).then((r) => themTrangHocTuDong(r)),   // #1394
     q<{ ten: string; tinh_gio: boolean }>(`select ten, tinh_gio from app_theo_ten where child_id = $1 and khop_luc is null order by ten`, [con]),
     docDongDung(fam, con, ngay, now),            // #810: cùng tập dòng với «Đã dùng gì» / trang máy (không cộng Edge… + tiến trình hệ thống)
     q<{ id: string; loai: string; gia_tri: string | null; ten_app: string | null; ly_do: string; created_at: Date; may: string | null }>(
@@ -247,9 +250,11 @@ export async function danhSachCon(fam: string, con: string, now = new Date()) {
   for (const l of theoMuc.values()) {
     const kieu = laMucWeb(l) ? "web" as const : "app" as const;
     const k = `${kieu}|${kieu === "app" ? l.ten.toLowerCase() : l.muc}`;
-    const x = gop.get(k) ?? { ten: l.ten, kieu, nhom: nhomTuLoai(l.loai), muc: [], phutHomNay: 0, theoCaNha: false };
+    const x: DongDanhSach = gop.get(k) ?? { ten: l.ten, kieu, nhom: nhomTuLoai(l.loai), muc: [], phutHomNay: 0, theoCaNha: false };
     x.muc.push(l.muc);
     if (!l.child_id) x.theoCaNha = true;
+    // #1394: nhãn «Tự động» chỉ khi MỌI định danh của hàng đều do máy chủ tự xếp (một định danh Ba Mẹ đặt ⇒ hàng theo Ba Mẹ)
+    if (l.tu_dong && (x.muc.length === 1 || x.tuDong)) x.tuDong = l.tu_dong; else delete x.tuDong;
     // một app hai nhóm (hiếm: luật cũ lệch) ⇒ hiện «Tính phút» (an toàn: con không dùng tự do cái Ba Mẹ đã cho tính phút)
     if (l.loai === "giai_tri") x.nhom = "tinh_phut";
     gop.set(k, x);
@@ -363,7 +368,11 @@ export async function doiNhomDanhSach(fam: string, con: string, b: { muc?: unkno
     const tenCu = new Set<string>();
     for (const muc of ds) {
       const cu = (await t<{ child_id: string; ten: string; loai: string }>(`select child_id, ten, loai from app_rules where family_id = $1 and child_id in ('', $2) and muc = $3
-        and (het is null or het > now()) order by child_id desc limit 1`, [fam, con, muc]))[0];
+        and (het is null or het > now()) order by child_id desc limit 1`, [fam, con, muc]))[0]
+        // #1394: «edu» / «edu.vn» tự động (không lưu) — nhà chưa có dòng cả nhà cho mục đó ⇒ coi như luật cả nhà «Không tính phút»
+        ?? ((TRANG_HOC_TU_DONG as readonly string[]).includes(muc) && !(await t(`select 1 from app_rules where family_id = $1 and child_id = '' and muc = $2
+          and (het is null or het > now())`, [fam, muc])).length
+          ? { child_id: "", ten: muc, loai: "hoc" } : undefined);
       if (!cu) continue;
       nhomCu.add(nhanNhom(cu.loai));
       tenCu.add(cu.ten);

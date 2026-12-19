@@ -120,7 +120,11 @@ export function luatMang(cs: ChinhSachChung, tb: { mac?: unknown; ten?: string }
   const mo = lichMo(cs);
   const chan = { ngayThuong: ngoaiKhung(mo.ngayThuong), cuoiTuan: ngoaiKhung(mo.cuoiTuan) };
   const now = giaiTriLucNay(cs);
-  const dnsChan = web(cs.ungDung.chan), dnsGt = web(cs.ungDung.giaiTri), dnsCho = [...cs.ungDung.heThong.filter((x) => !x.endsWith(".exe") && !/^(com|vn)\./.test(x)), ...web(cs.ungDung.hoc)];
+  // #1394: mục Không tính phút TỰ ĐỘNG rộng: «edu» một nhãn không gửi nhà cung cấp (NextDNS / Pi-hole không nhận đuôi trơn); «edu.vn» có trang con
+  // Ba Mẹ chặn / cho Tính phút ⇒ không vào allowlist (allowlist nhà cung cấp đè denylist). Resolver riêng (ho-so-dns.ts) xét khớp dài nhất, không cần bỏ.
+  const dnsChan = web(cs.ungDung.chan), dnsGt = web(cs.ungDung.giaiTri);
+  const dnsCho = [...cs.ungDung.heThong.filter((x) => !x.endsWith(".exe") && !/^(com|vn)\./.test(x)),
+    ...web(cs.ungDung.hoc).filter((h) => h !== "edu" && (h !== "edu.vn" || ![...dnsChan, ...dnsGt].some((x) => x.endsWith(`.${h}`))))];
   return {
     thietBi: { mac, ten }, lichMo: mo, lichChan: chan,
     hienTai: { internet: now.mo ? "mo" : "chan", lyDo: now.lyDo },

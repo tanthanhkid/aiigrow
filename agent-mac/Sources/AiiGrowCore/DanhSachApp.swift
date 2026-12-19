@@ -21,12 +21,15 @@ public struct AppMay: Codable, Equatable, Sendable {
   public var icon: String?
   /// SHA-256 hex chữ thường của byte PNG — luôn gửi khi có icon; máy chủ giữ icon cũ nếu trùng.
   public var iconBam: String?
+  /// #1394: thể loại app — LSApplicationCategoryType trong Info.plist («public.app-category.education»). Máy chủ thấy Giáo dục ⇒ tự xếp «Không tính phút».
+  public var theLoai: String?
 
   public init(khoa: String, muc: String, ten: String, nguon: String, nhaPhatHanh: String? = nil, teamId: String? = nil,
-              duongDan: String? = nil, phienBan: String? = nil, icon: String? = nil, iconBam: String? = nil) {
+              duongDan: String? = nil, phienBan: String? = nil, icon: String? = nil, iconBam: String? = nil, theLoai: String? = nil) {
     self.khoa = khoa; self.muc = muc; self.ten = ten; self.nguon = nguon; self.nhaPhatHanh = nhaPhatHanh; self.teamId = teamId
     self.duongDan = duongDan; self.phienBan = phienBan; self.icon = icon
     self.iconBam = iconBam ?? icon.flatMap { Data(base64Encoded: $0) }.map(DanhSachApp.hex)
+    self.theLoai = theLoai
   }
 
   /// Bản không kèm byte icon (vẫn giữ iconBam).
@@ -192,7 +195,7 @@ public enum DanhSachApp {
       b.khoa = khoa; b.muc = muc
       b.ten = cat(a.ten) ?? khoa
       b.nguon = cat(a.nguon) ?? "applications"
-      b.nhaPhatHanh = cat(a.nhaPhatHanh); b.teamId = cat(a.teamId); b.duongDan = cat(a.duongDan); b.phienBan = cat(a.phienBan)
+      b.nhaPhatHanh = cat(a.nhaPhatHanh); b.teamId = cat(a.teamId); b.duongDan = cat(a.duongDan); b.phienBan = cat(a.phienBan); b.theLoai = cat(a.theLoai)
       if let i = a.icon, i.isEmpty || i.utf8.count > toiDaIconBase64 { b.icon = nil; b.iconBam = nil }
       if b.icon == nil { b.iconBam = nil }
       ds.append(b)

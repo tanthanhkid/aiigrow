@@ -252,10 +252,13 @@ data class LuatWeb(val chan: List<String>, val cho: List<String>)
 
 fun luatWeb(cs: ChinhSach, them: List<String> = emptyList(), moHoanToan: Boolean = false, tinhPhutMo: Boolean = true): LuatWeb {
     if (cs.cheDo != "theo_danh_sach" || cs.chuaXepChoPhep) return LuatWeb(webChan(cs), emptyList())      // Mở hết, hoặc máy chủ cũ chưa có cheDo
-    if (moHoanToan) return LuatWeb(webChan(cs), emptyList())
+    if (moHoanToan) return LuatWeb(emptyList(), emptyList())      // mở hoàn toàn: kể cả trang .edu Ba Mẹ bỏ (#1394 — `chan` Theo danh sách)
     val web = { ds: List<MucChung> -> ds.filter { it.kieu == "web" }.map { it.muc.trim().lowercase() }.filter { it.isNotEmpty() } }
     val duoc = web(cs.hoc) + (if (tinhPhutMo) web(cs.giaiTri) else emptyList())
-    return LuatWeb(listOf("*"), (duoc + them.filter { it.isNotBlank() }).distinct())
+    // #1394: «edu» / «edu.vn» (Không tính phút tự động) phủ cả đuôi ⇒ trang con Ba Mẹ chặn (`chan`) hay Tính phút lúc hết sao phải nằm trong
+    // URLBlocklist — Chrome lấy luật CỤ THỂ hơn, nên mục cụ thể thắng «edu.vn» ở URLAllowlist
+    val chanCuThe = webChan(cs).map { it.trim().lowercase() } + (if (tinhPhutMo) emptyList() else web(cs.giaiTri))
+    return LuatWeb((listOf("*") + chanCuThe.filter { it.isNotEmpty() }).distinct(), (duoc + them.filter { it.isNotBlank() }).distinct())
 }
 
 /** Tên miền (không cổng) của địa chỉ máy chủ, vd «https://aiigrow.vn:443/x» ⇒ «aiigrow.vn». */

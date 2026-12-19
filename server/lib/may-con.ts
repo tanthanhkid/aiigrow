@@ -7,7 +7,7 @@ import { one, q } from "./db.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { dangKhoa, khoaDen, khoaGoc, khoaMayHieuLuc, lichCua, moTamDen, NGU_TAT, nhipToiKhoaLai, thamSo } from "./cau-hinh.ts";
 import { congNgay, gioDiaPhuong } from "./gio.ts";
-import { allowlistHieuLuc, dsLuat, laAppAiiGrow, phanLoai, phanLoaiTu } from "./luat-app.ts";
+import { allowlistHieuLuc, dsLuat, khoaSo, laAppAiiGrow, laTrangHocTuDong, LOAI_TRU, phanLoai, phanLoaiTu } from "./luat-app.ts";
 import { giaPhut, phienDang } from "./phien.ts";
 import { soDu } from "./vi.ts";
 import { canhBao, ghiSuKien } from "./nhat-ky.ts";
@@ -184,7 +184,8 @@ export type Policy = {
   serverTime: string; nextCheckSec: number; gioMaySai: boolean; con: { id: string; ten: string; nhom: string } | null;
   canChonCon: boolean; allowlistHeThong: string[];
   /** danh sách trắng của Con: giai_tri = nhóm «Tính phút», hoc = «Không tính phút» (không còn «chan» — #262) */
-  luat: { muc: string; loai: "hoc" | "giai_tri" | "chan"; nhom: string | null; giaPhanNghin: number | null }[];
+  /** `kieu`: chỉ có ở luật «chan» trang .edu (#1394) — tên miền như «app.school.edu» giống dạng bundle nhưng là web. */
+  luat: { muc: string; loai: "hoc" | "giai_tri" | "chan"; nhom: string | null; giaPhanNghin: number | null; kieu?: "web" }[];
   lich: ReturnType<typeof lichCua>; khoaNgay: boolean; soDu: number;
   /** đang mở tạm (yeu-cau.ts › dongY): khoá trở lại lúc này (ISO); hạn khoá hiện tại — agent đồng bộ đúng các mốc đó */ khoaLaiLuc?: string | null; khoaHetLuc?: string | null;
   /** `may`: máy mở phiên (iPhone/iPad chỉ gỡ khiên cho phiên mở trên chính nó — agent-ios KeHoach). */
@@ -232,7 +233,11 @@ export async function taoPolicy(may: May, con: string | null, o: { gioMaySai: bo
   // luật riêng của Con đè luật gia đình cùng mục — «loai_tru» (Ba Mẹ bỏ mục cả nhà khỏi danh sách của Con này) đè rồi bỏ ra
   const theoMuc = new Map<string, (typeof luat)[number]>();
   for (const l of luat.sort((a, b) => (a.child_id ? 1 : 0) - (b.child_id ? 1 : 0))) theoMuc.set(l.muc, l);
+  const boTrangHoc = [...theoMuc.values()].filter((l) => l.loai === LOAI_TRU && laTrangHocTuDong(l.muc)).map((l) => l.muc);
   for (const [k, l] of theoMuc) if (l.loai !== "hoc" && l.loai !== "giai_tri") theoMuc.delete(k);
+  // #1394: trang .edu Ba Mẹ đã bỏ khỏi danh sách (loai_tru) mà mục «edu» / «edu.vn» (cha của nó) vẫn mở ⇒ máy Con so đuôi tên miền sẽ mở nó ⇒ gửi
+  // «chan» cho đúng trang đó (cụ thể hơn mục cha). Chỉ ở «Theo danh sách» — «Mở hết» (apMoHet) chỉ giữ «hoc».
+  const chanTrongMucHoc = boTrangHoc.filter((m) => khoaSo(m).slice(1).some((k) => theoMuc.has(k)));
   const ph = c ? await phienDang(c.id) : undefined;
   const qy = c ? await quyHomNay(c.id, now) : null;
   // khoá riêng máy (lib/khoa-may.ts) — Ba Mẹ đang dùng máy bằng mã (pin-be.ts › baMeMoMay) thì máy mở cho Ba Mẹ như mọi khoá khác
@@ -246,8 +251,8 @@ export async function taoPolicy(may: May, con: string | null, o: { gioMaySai: bo
     serverTime: now.toISOString(), nextCheckSec: nhipToiKhoaLai(ph ? 30 : 120, [moTamDen(c?.cau_hinh, now), khoaDen(c?.cau_hinh, now), khoaDen(may.khoa_may, now), qy?.gioiHan.nghiDen], now), gioMaySai: o.gioMaySai,
     con: c ? { id: c.id, ten: c.ten, nhom: c.nhom } : null, canChonCon: !c && may.dung_chung,
     allowlistHeThong: allowlistHieuLuc(),
-    luat: [...theoMuc.values()].map((l) => ({ muc: l.muc, loai: l.loai as "hoc" | "giai_tri", nhom: l.loai === "giai_tri" ? l.nhom : null,
-      giaPhanNghin: l.loai === "giai_tri" ? giaPhut(ts, l.nhom) : null })),
+    luat: [...[...theoMuc.values()].map((l) => ({ muc: l.muc, loai: l.loai as "hoc" | "giai_tri", nhom: l.loai === "giai_tri" ? l.nhom : null,
+      giaPhanNghin: l.loai === "giai_tri" ? giaPhut(ts, l.nhom) : null })), ...chanTrongMucHoc.map((muc) => ({ muc, loai: "chan" as const, nhom: null, giaPhanNghin: null, kieu: "web" as const }))],
     // 14/11 «Khoá riêng máy này»: khoá của MÁY gộp vào cùng trường khoaNgay (agent mọi OS đã đọc) — khoá của Con thắng (giữ mở tạm / hạn của Con)
     lich: lichCua(c?.lich as never), khoaNgay: conKhoa || mayKhoa,
     khoaLaiLuc: mayKhoa ? null : moTamDen(c?.cau_hinh, now), khoaHetLuc,

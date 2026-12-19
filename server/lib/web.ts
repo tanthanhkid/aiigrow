@@ -8,7 +8,7 @@
 import { coTacTu } from "./chuyen-doi.ts";
 import { q, tx, xoaTheoLo } from "./db.ts";
 import { congNgay, gioDiaPhuong } from "./gio.ts";
-import { allowlistHieuLuc, boMucChoCon, chuanMuc, datLuat, dsLuat, phanLoai, phanLoaiTu, xoaLuat } from "./luat-app.ts";
+import { allowlistHieuLuc, boMucCaNha, boMucChoCon, chuanMuc, datLuat, dsLuat, phanLoai, phanLoaiTu, themTrangHocTuDong } from "./luat-app.ts";
 import { kieuMuc } from "./chinh-sach.ts";
 import { mucAppThat } from "./app-may.ts";
 import { LoiNghiepVu } from "./loi.ts";
@@ -134,9 +134,11 @@ export async function thongKeWeb(fam: string, con: string, soNgay = 7, now = new
   }
   trang.sort((a, b) => b.giay - a.giay || b.soLan - a.soLan || a.tenMien.localeCompare(b.tenMien));
   const appThat = await mucAppThat(fam);           // gói Store / bundle id máy gửi không phải tên miền
-  const luat = (await q<{ child_id: string; muc: string; loai: string }>(
+  // #1394: + «edu» / «edu.vn» tự động (dòng ảo cả nhà) rồi xếp lại theo (muc, child_id) cho bước «dòng sau thắng»
+  const luat = themTrangHocTuDong(await q<{ child_id: string; muc: string; loai: string }>(
     `select child_id, muc, loai from app_rules where family_id = $1 and child_id in ('', $2) and (het is null or het > $3) and loai in ('hoc', 'giai_tri', 'loai_tru')
       order by muc, child_id`, [fam, con, now]))
+    .sort((a, b) => (a.muc < b.muc ? -1 : a.muc > b.muc ? 1 : (a.child_id ? 1 : 0) - (b.child_id ? 1 : 0)))
     // luật riêng của Con đè luật cả nhà cùng mục (order by child_id: '' trước ⇒ dòng sau thắng); loai_tru = đã bỏ cho Con này
     .filter((r, i, a) => a[i + 1]?.muc !== r.muc && r.loai !== "loai_tru")
     .filter((r) => kieuMuc(r.muc) === "web" && !appThat.has(r.muc.toLowerCase()))
@@ -166,7 +168,7 @@ export async function datTrangWeb(fam: string, con: string, b: { muc?: unknown; 
   const tt = String(b.trangThai ?? "");
   if (b.nhom === undefined && (tt === "mac_dinh" || tt === "chan" || tt === "bo")) {
     // khoá (nhà, Con, mục) như mọi đường ghi luật; của một Con ⇒ luật cả nhà cùng mục chỉ bị loại trừ cho Con đó
-    await tx(async (t) => { if (con) await boMucChoCon(t, fam, con, muc); else await xoaLuat(fam, { con, muc }, t); });
+    await tx(async (t) => { if (con) await boMucChoCon(t, fam, con, muc); else await boMucCaNha(t, fam, muc); });   // #1394: trang .edu ⇒ giữ dòng loai_tru
     return { muc, trangThai: "mac_dinh" as const, nhom: null };
   }
   const nhom = nhanNhom(b.nhom ?? tt);
@@ -239,7 +241,7 @@ export type ChinhSachWeb = {
 /** `moGiaiTri`: mở trang Giải trí (cửa sổ «mở» có hạn, hoặc Con ở chế độ «Mở hết» — L4); `choKhiMo` chỉ khi mở NHỜ cửa sổ có hạn (`moCoHan`, mặc định = moGiaiTri).
  *  `p.webLuonChan` (cũ, luôn []) nếu có thì vào `chan`. */
 export function chinhSachWebCho(p: Pick<Policy, "luat" | "allowlistHeThong" | "phien" | "webChiChoPhep"> & Partial<Pick<Policy, "webLuonChan" | "tepChoPhep">>, o: { moGiaiTri?: boolean; moCoHan?: boolean; appThat?: Set<string> } = {}): ChinhSachWeb {
-  const web = p.luat.filter((l) => kieuMuc(l.muc) === "web" && !o.appThat?.has(l.muc.toLowerCase()));
+  const web = p.luat.filter((l) => l.kieu === "web" || (kieuMuc(l.muc) === "web" && !o.appThat?.has(l.muc.toLowerCase())));   // kieu: #1394 trang .edu bị bỏ
   const phien = p.phien?.muc?.toLowerCase() ?? "";
   // moGiaiTri: Ba Mẹ đang «mở» có hạn (mở khẩn cấp / thêm giờ — agent-windows.ts) ⇒ mọi trang Giải trí mở, trang «chan» vẫn chặn.
   const mo = (m: string) => !!o.moGiaiTri || phien === m.toLowerCase() || (phien !== "" && phien.endsWith("." + m.toLowerCase()));

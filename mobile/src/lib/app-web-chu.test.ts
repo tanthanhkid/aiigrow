@@ -22,6 +22,11 @@ test("câu phụ: cả hai nhóm chỉ ghi phút (không «−N sao»); chưa d�
   assert.equal(phuHomNay(h({ choKhop: true, phutHomNay: 5 })), "Chờ máy của con báo app này");
 });
 
+test("#1394: mục tự động có nhãn «Tự động · trang học» / «Tự động · app học» trước câu phút", () => {
+  assert.equal(phuHomNay(h({ ten: "edu.vn", kieu: "web", nhom: "khong_tinh_phut", muc: ["edu.vn"], tuDong: "trang_hoc" }), true), "Tự động · trang học · Hôm nay chưa vào");
+  assert.equal(phuHomNay(h({ ten: "Khan Academy", nhom: "khong_tinh_phut", phutHomNay: 12, tuDong: "app_hoc" })), "Tự động · app học · Hôm nay 12 phút");
+});
+
 test("hangCua: Trừ sao trước, rồi Không trừ sao", () => {
   const ds = { app: { tinhPhut: [h({ ten: "A" })], khongTinhPhut: [h({ ten: "B", nhom: "khong_tinh_phut" })] }, web: { tinhPhut: [], khongTinhPhut: [] } } as unknown as DanhSach;
   assert.deepEqual(hangCua(ds, "app").map((x) => x.ten), ["A", "B"]);

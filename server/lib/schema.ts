@@ -996,4 +996,13 @@ export const SCHEMA_APP_WEB = [
   `create or replace trigger may_da_go_bo before delete on devices for each row execute function aiig_may_da_go()`,
   `create or replace trigger may_da_go_doi before update of token_hash on devices for each row when (old.token_hash is distinct from new.token_hash) execute function aiig_may_da_go()`,
   `create or replace trigger may_da_go_lai before insert on devices for each row execute function aiig_may_da_go()`,
+  // #1394: app_rules.tu_dong — dòng máy chủ TỰ xếp «Không tính phút» (app_hoc: app học máy báo lên — app-may.ts › tuXepAppHoc); null = Ba Mẹ đặt.
+  //   Ba Mẹ đổi nhóm ⇒ datLuat đặt lại null; Ba Mẹ bỏ ⇒ dòng thành «loai_tru» cả nhà (không tự thêm lại). Trang «edu» / «edu.vn» không lưu
+  //   (luat-app.ts › themTrangHocTuDong) — chỉ lưu khi Ba Mẹ đổi / bỏ. app_may.the_loai: thể loại máy báo (Mac LSApplicationCategoryType…) — «education» ⇒ app học.
+  `alter table app_rules add column if not exists tu_dong text`,
+  `alter table app_may add column if not exists the_loai text`,
+  // #1394: máy cũ chỉ gửi danh sách app khi băm đổi ⇒ app học đã cài sẵn không bao giờ qua tuXepAppHoc. Một lần (dấu ở he_thong): đặt «Làm mới»
+  // cho mọi máy đã từng gửi danh sách ⇒ agent gửi lại ⇒ app học có sẵn được tự xếp. Chạy lại (deploy sau) không đặt lại.
+  `with moi as (insert into he_thong(khoa, gia_tri) values ('chuyen_1394_lam_moi_app', '{}'::jsonb) on conflict (khoa) do nothing returning khoa)
+   update devices set app_yeu_cau = now() where app_bam is not null and exists (select 1 from moi)`,
 ];

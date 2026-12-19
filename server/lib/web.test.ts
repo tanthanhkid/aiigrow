@@ -72,7 +72,8 @@ test("Ba Mẹ cho phép / chặn / mặc định từng trang; thống kê phả
   // #262: «Chặn» (cũ) = bỏ khỏi danh sách ⇒ chưa xếp; Cho phép = Không tính phút
   const tt = Object.fromEntries(tk.top.map((x: any) => [x.tenMien, [x.trangThai, x.nhom]]));
   assert.deepEqual(tt, { "gamek.vn": ["chua_xep", null], "scratch.mit.edu": ["cho_phep", "khong_tinh_phut"] });
-  assert.deepEqual(tk.luat.map((x: any) => [x.tenMien, x.trangThai]), [["scratch.mit.edu", "cho_phep"]]);
+  // #1394: «edu» / «edu.vn» tự động «Không tính phút» (dòng ảo cả nhà) luôn có trong danh sách
+  assert.deepEqual(tk.luat.map((x: any) => [x.tenMien, x.trangThai]), [["edu", "cho_phep"], ["edu.vn", "cho_phep"], ["scratch.mit.edu", "cho_phep"]]);
   assert.equal((await goiBm(`con/${con}/web/trang`, tokBm, { muc: "gamek.vn", nhom: "tinh_phut" })).body.nhom, "tinh_phut");
   await goiBm(`con/${con}/web/trang`, tokBm, { muc: "gamek.vn", trangThai: "mac_dinh" });
   tk = (await goiBm(`con/${con}/web`, tokBm)).body;

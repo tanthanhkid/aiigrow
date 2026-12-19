@@ -75,7 +75,8 @@ public struct QuetAppMac: NguonApp {
     let that = (duong as NSString).resolvingSymlinksInPath
     guard DanhSachApp.coGiaoDien(plist), !DanhSachApp.laAppHeThong(bundleId: bid, duongDanThat: that), !DanhSachApp.laAiiGrow(bid) else { return nil }
     var a = AppMay(khoa: bid, muc: bid, ten: DanhSachApp.tenHienThi(plist, duongDan: duong), nguon: nguon, duongDan: duong,
-                   phienBan: (plist["CFBundleShortVersionString"] as? String) ?? (plist["CFBundleVersion"] as? String))
+                   phienBan: (plist["CFBundleShortVersionString"] as? String) ?? (plist["CFBundleVersion"] as? String),
+                   theLoai: plist["LSApplicationCategoryType"] as? String)   // #1394: «public.app-category.education» ⇒ máy chủ tự xếp app học
     if layChuKy { (a.teamId, a.nhaPhatHanh) = QuetAppMac.chuKy(goi) }
     if layIcon {
       a.icon = (ios ? QuetAppMac.iconIOS(goi, plist: plist) : QuetAppMac.icon(duong, plist: plist)) ?? QuetAppMac.iconWorkspace(duong)

@@ -4,7 +4,7 @@
 // KHÔNG đổi luật chặn/mở. Thời gian trong trình duyệt đã tách ra theo trang web, nên app trình duyệt chỉ giữ phần dư (không đếm hai lần).
 import { q } from "./db.ts";
 import { congNgay, dauTuan, gioDiaPhuong } from "./gio.ts";
-import { allowlistHieuLuc, chuanMuc, khoaSo, laAppAiiGrow, laTienTrinhNenWindows, type NhomGiaiTri } from "./luat-app.ts";
+import { allowlistHieuLuc, chuanMuc, khoaSo, laAppAiiGrow, laTienTrinhNenWindows, themTrangHocTuDong, type NhomGiaiTri } from "./luat-app.ts";
 import { kieuMuc } from "./chinh-sach.ts";
 import { mucGop, tenThanThien } from "./ten-than-thien.ts";
 import { laMaGoi, tenApp } from "./ten-app.ts";
@@ -165,8 +165,8 @@ export async function thoiGianManHinh(fam: string, con: string, lui = 0, now = n
   const hom = gioDiaPhuong(now, tz).ngay;
   const n = Math.max(0, Math.min(12, Math.round(Number(lui)) || 0));
   const dau = congNgay(dauTuan(hom), -7 * n);
-  const luat = await q<Luat>(
-    `select child_id, muc, ten, loai, nhom from app_rules where family_id = $1 and child_id in ('', $2) and (het is null or het > $3)`, [fam, con, now]);
+  const luat: Luat[] = themTrangHocTuDong(await q<Luat>(   // #1394: + «edu» / «edu.vn» tự động
+    `select child_id, muc, ten, loai, nhom from app_rules where family_id = $1 and child_id in ('', $2) and (het is null or het > $3)`, [fam, con, now]));
   const [nay, truoc] = await Promise.all([tuan(fam, con, dau, luat), tuan(fam, con, congNgay(dau, -7), luat)]);
   // trung bình theo số ngày đã qua của tuần (tuần này tính tới hôm nay)
   const soNgayQua = n === 0 ? nay.theoNgay.filter((d) => d.ngay <= hom).length : 7;

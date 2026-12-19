@@ -78,6 +78,7 @@ public struct ChinhSachWeb: Codable, Equatable {
   public static func sach(_ s: String?) -> String? {
     var t = (s ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     while t.hasPrefix("*.") || t.hasPrefix(".") { t.removeFirst(t.hasPrefix("*.") ? 2 : 1) }
+    if t == "edu" { return t }   // #1394: mọi trang .edu — máy chủ tự xếp «Không tính phút»; riêng mục một nhãn này được nhận
     guard t.count > 3, t.count <= 100, t.contains("."), !t.contains("..") else { return nil }
     let hopLe = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789.-")
     guard t.unicodeScalars.allSatisfy({ hopLe.contains($0) }), let d = t.first, let c = t.last,
