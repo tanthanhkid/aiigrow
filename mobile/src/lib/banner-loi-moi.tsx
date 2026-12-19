@@ -57,7 +57,7 @@ function BannerTrong({ co }: { co: boolean }) {
   useEffect(() => {
     if (!co) return;
     let go: (() => void) | undefined, huy = false;
-    nghePushBam((den) => router.push(den as never)).then((f) => { if (huy) f(); else go = f; });
+    void nghePushBam((den) => router.push(den as never)).then((f) => { if (huy) f(); else go = f; });
     return () => { huy = true; go?.(); };
   }, [co]);
 

@@ -74,7 +74,7 @@ function GhepMan() {
     if (ma.length >= 6) return;
     const v = ma + k;
     setMa(v);
-    if (v.length === 6) ghep({ ma: v });
+    if (v.length === 6) void ghep({ ma: v });
   };
 
   switch (buoc) {

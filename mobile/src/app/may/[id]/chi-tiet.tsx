@@ -94,7 +94,7 @@ export default function MayChiTiet() {
       {gan.length ? <>
         <MucPhai chu="Sao của từng bé" phai="luật đi theo bé" />
         {/* bé đang dùng lên đầu (thiết kế them-1016dwpz) */}
-        <TheDs>{[...gan].sort((a, b) => Number(b.dangDung) - Number(a.dangDung)).map(dongBe)}</TheDs>
+        <TheDs>{[...gan].sort((a, b) => Number(b.dangDung) - Number(a.dangDung)).map((c, k) => dongBe(c, k))}</TheDs>
       </> : null}
 
       {/* #1005: máy chung — tự đăng xuất bé sau N phút không dùng (máy riêng / iPhone không có) */}
