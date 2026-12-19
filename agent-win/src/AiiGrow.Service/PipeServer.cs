@@ -97,7 +97,7 @@ public sealed class PipeServer : BackgroundService
                     resp.Error = CauLoi.LoiTrongMay;
                 }
                 if (resp is { Ok: false, Message: { } cau } && !CauLoi.HienDuoc(cau)) resp.Message = null;   // Loi() chép câu sang Message
-                await w.WriteLineAsync(JsonSerializer.Serialize(resp, Json.Options));
+                await w.WriteLineAsync(JsonSerializer.Serialize(resp, Json.Options).AsMemory(), ct);   // ct dịch vụ, không cts: hết 25 giây vẫn gửi được câu lỗi cho khay
                 try { pipe.WaitForPipeDrain(); } catch { }
             }
             catch (Exception e) when (e is not OperationCanceledException)

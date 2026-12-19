@@ -70,7 +70,7 @@ public static class LuatThuCapNhat
 
     /// <summary>Bản ghi cho lần giao mới: cùng bản ⇒ cộng số lần; bản khác ⇒ lần 1.</summary>
     public static LanThuCapNhat LanMoi(LanThuCapNhat? cu, string ban, DateTimeOffset now, bool chanCung = false)
-        => new(ban, now, cu?.Ban == ban ? cu.SoLan + 1 : 1, chanCung);
+        => new(ban, now, cu is { } c && c.Ban == ban ? c.SoLan + 1 : 1, chanCung);
 
     /// <summary>Lần giao trước của <paramref name="ban"/> đã chạy xong mà máy vẫn chưa lên bản đó ⇒ cập nhật hỏng (bộ cài lỗi / khôi phục bản cũ).</summary>
     public static bool LanTruocHong(LanThuCapNhat? t, string ban, Version hienTai, DateTimeOffset now, DateTimeOffset dichVuBatDau)
