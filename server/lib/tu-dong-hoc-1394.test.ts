@@ -109,18 +109,26 @@ test("#1394 trang học: nhà mới vào được, không phải xin; hết sao 
   assert.ok(!(await cd.danhSachCon(fam, em)).web.khongTinhPhut.some((x) => x.ten === "edu"));
 });
 
-test("#1394 tên miền .edu đầu giống bundle vẫn là web; app không khớp mục ảo «edu»; màn phút dùng thấy mục tự động", async () => {
+test("#1394 trang .edu bị bỏ đầu giống bundle vẫn vào luật web chặn; app không khớp mục ảo «edu»; màn phút dùng thấy mục tự động", async () => {
   const { kieuMuc } = await import("./chinh-sach.ts");
   const { docDongDung } = await import("./phut-dung.ts");
-  assert.equal(kieuMuc("app.school.edu"), "web");
-  assert.equal(kieuMuc("dev.cs.mit.edu"), "web");
-  assert.equal(kieuMuc("com.zing.zalo"), "app");
+  assert.equal(kieuMuc("com.studio.edu"), "app");
+  assert.ok(!la.khoaSo("com.studio.edu").includes("edu"));
+  const w = chinhSachWebCho({ luat: [{ muc: "edu", loai: "hoc", nhom: null, giaPhanNghin: null }, { muc: "app.school.edu", loai: "chan", nhom: null, giaPhanNghin: null, kieu: "web" }],
+    allowlistHeThong: [], phien: null, webChiChoPhep: false } as never);
+  assert.ok(w.chan.includes("app.school.edu") && w.cho.includes("edu"));
   const { fam } = await taoNha();
   const con = await g.taoCon(fam, { ten: "Phút" });
   const luat = await la.dsLuat(fam);
   assert.ok(luat.some((l) => l.muc === "edu") && !la.boTrangHocAo(luat).some((l) => l.muc === "edu"));
   assert.equal(am.trangThaiApp("com.studio.edu", con, la.boTrangHocAo(luat) as never).trangThai, "chua_xep", "gói Android đuôi .edu không thành app học");
   assert.ok((await docDongDung(fam, con, "2026-12-19", new Date())).luat.some((l) => l.muc === "edu.vn" && l.loai === "hoc"));
+  assert.equal((await la.phanLoai(fam, con, "org.foo.edu")).loai, "chua_phan_loai", "gói app đuôi .edu không thành Không tính phút");
+  assert.equal(la.phanLoaiTu(await la.dsLuat(fam), con, "vn.abc.edu.vn"), "chua_phan_loai");
+  // dòng cả nhà «edu.vn» đã hết hạn (duyệt «Hôm nay» cũ) ⇒ mục tự động vẫn đổi nhóm được
+  await q(`insert into app_rules(family_id, child_id, muc, ten, loai, nhom, het) values ($1, '', 'edu.vn', 'edu.vn', 'hoc', 'khac', now() - interval '1 day')`, [fam]);
+  await cd.doiNhomDanhSach(fam, con, { muc: "edu.vn", nhom: "tinh_phut" } as never);
+  assert.equal((await la.phanLoai(fam, con, "olm.edu.vn")).loai, "giai_tri");
 });
 
 test("#1394 nhà cũ đã có luật cho trang .edu ⇒ giữ nguyên luật cũ", async () => {
@@ -194,7 +202,12 @@ test("#1394 DNS: mục rộng «edu.vn» không đè trang con Ba Mẹ chặn / 
   const dev = (await one<any>(`select * from devices where id = $1`, [may.deviceId]))!;
   const cs = await chinhSachChung(dev, con, tuanThu);
   const d = chinhSachDns(cs, { nhan: "x", ten: "x", loai: "agent" });
-  assert.ok(!d.choPhep.includes("edu.vn") && d.choPhep.includes("edu") && d.giaiTri.includes("vio.edu.vn"), JSON.stringify(d));
+  assert.ok(d.choPhep.includes("edu.vn") && d.choPhep.includes("edu") && d.giaiTri.includes("vio.edu.vn"), JSON.stringify(d));
+  // resolver xét khớp dài nhất: trang con Tính phút không lọt qua «edu.vn»; trang .edu.vn khác vẫn cho phép kể cả khoá
+  const { xetTruyVan } = await import("./ho-so-dns.ts");
+  const khoa = { ...d, khoaNgay: true };
+  assert.equal(xetTruyVan(khoa, "vio.edu.vn", new Date()).lyDo, "khoa");
+  assert.equal(xetTruyVan(khoa, "olm.edu.vn", new Date()).lyDo, "cho_phep");
   // mục Ba Mẹ tự thêm (không tự động) giữ nguyên trong danh sách cho phép dù có trang con Tính phút
   await la.datLuat(fam, { muc: "microsoft.com", ten: "microsoft.com", loai: "hoc" });
   await la.datLuat(fam, { muc: "xbox.microsoft.com", ten: "xbox.microsoft.com", loai: "tinh_phut" });
@@ -202,4 +215,5 @@ test("#1394 DNS: mục rộng «edu.vn» không đè trang con Ba Mẹ chặn / 
   assert.ok(chinhSachDns(cs2, { nhan: "x", ten: "x", loai: "agent" }).choPhep.includes("microsoft.com"));
   const lm = luatMang(cs);
   assert.ok(!lm.dns.choPhep.includes("edu.vn") && !lm.nextdns.allowlist.some((x) => x.id === "edu.vn"));
+  assert.ok(!lm.dns.choPhep.includes("edu") && !lm.nextdns.allowlist.some((x) => x.id === "edu"), "«edu» một nhãn không gửi nhà cung cấp");
 });

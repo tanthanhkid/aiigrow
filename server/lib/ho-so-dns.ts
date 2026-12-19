@@ -30,19 +30,12 @@ export type ChinhSachDns = {
 
 const laTenMienWeb = (m: string) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(m) && !m.endsWith(".exe") && !/^(com|vn|org|net|io|me|app|dev)\.[a-z0-9_-]+\.[a-z0-9_.-]+$/.test(m);
 
-/** #1394: DNS xét «cho phép» TRƯỚC «chặn» / «giải trí» và theo đuôi tên miền ⇒ mục TỰ ĐỘNG rộng «edu» / «edu.vn» (luat-app.ts › TRANG_HOC_TU_DONG)
- *  mà có trang con Ba Mẹ chặn / cho Tính phút thì bỏ khỏi danh sách cho phép của DNS (không đè ngoại lệ). Mục Ba Mẹ tự thêm giữ như cũ.
- *  Cùng điều kiện ở chuyen-doi.ts › luatMang. */
-export const TU_DONG_RONG = new Set(["edu", "edu.vn"]);
-const boChoBiNgoaiLe = (cho: string[], ngoaiLe: string[]) => cho.filter((h) => !TU_DONG_RONG.has(h) || !ngoaiLe.some((x) => x.endsWith(`.${h}`)));
-
 export function chinhSachDns(cs: ChinhSachChung, tb: { nhan: string; ten: string; loai: LoaiThietBiDns }): ChinhSachDns {
   const web = (ds: { muc: string; kieu: string }[]) => ds.filter((x) => x.kieu === "web").map((x) => x.muc);
-  const chan = web(cs.ungDung.chan), giaiTri = web(cs.ungDung.giaiTri);
   return {
     phienBan: 1, thietBi: tb, tz: cs.tz,
-    chan, giaiTri,
-    choPhep: [...new Set([...cs.ungDung.heThong.filter(laTenMienWeb), ...boChoBiNgoaiLe(web(cs.ungDung.hoc), [...chan, ...giaiTri])])],
+    chan: web(cs.ungDung.chan), giaiTri: web(cs.ungDung.giaiTri),
+    choPhep: [...new Set([...cs.ungDung.heThong.filter(laTenMienWeb), ...web(cs.ungDung.hoc)])],
     lichMo: lichMo(cs), chanTatCaNgoaiGio: tb.loai !== "agent", khoaNgay: cs.khoaNgay,
     giaiTriDuocMo: cs.hieuLuc.giaiTriDuocMo,
   };
@@ -51,6 +44,8 @@ export function chinhSachDns(cs: ChinhSachChung, tb: { nhan: string; ten: string
 /** Chuẩn tên miền truy vấn: chữ thường, bỏ dấu chấm cuối. */
 export const chuanTenMien = (s: unknown) => String(s ?? "").trim().toLowerCase().replace(/\.+$/, "").slice(0, 253);
 const khop = (ten: string, ds: string[]) => ds.some((d) => ten === d || ten.endsWith(`.${d}`));
+/** Độ dài mục khớp dài nhất (−1 = không khớp) — #1394: «edu.vn» (cho phép) không đè «vio.edu.vn» (chặn / giải trí) cụ thể hơn. */
+const khopDai = (ten: string, ds: string[]) => ds.reduce((m, d) => (ten === d || ten.endsWith(`.${d}`) ? Math.max(m, d.length) : m), -1);
 
 function trongLichMo(c: ChinhSachDns, now: Date) {
   const g = gioDiaPhuong(now, c.tz);
@@ -63,10 +58,12 @@ type KetXet = { chan: boolean; lyDo: "cho_phep" | "bi_chan" | "ngoai_gio" | "kho
 export function xetTruyVan(c: ChinhSachDns, tenMienTho: unknown, now: Date): KetXet {
   const ten = chuanTenMien(tenMienTho);
   const ngoaiGio = !trongLichMo(c, now);
-  if (khop(ten, c.choPhep)) return { chan: false, lyDo: "cho_phep", ngoaiGio };
-  if (khop(ten, c.chan)) return { chan: true, lyDo: "bi_chan", ngoaiGio };
+  // cho phép thắng khi khớp ít nhất cụ thể bằng mục chặn / giải trí (bằng nhau: cho phép thắng như trước)
+  const cho = khopDai(ten, c.choPhep), chanDai = khopDai(ten, c.chan), gt = khopDai(ten, c.giaiTri);
+  if (cho >= 0 && cho >= chanDai && cho >= gt) return { chan: false, lyDo: "cho_phep", ngoaiGio };
+  if (chanDai >= 0) return { chan: true, lyDo: "bi_chan", ngoaiGio };
   const dong = c.khoaNgay || !c.giaiTriDuocMo;
-  if (khop(ten, c.giaiTri) || c.chanTatCaNgoaiGio) {
+  if (gt >= 0 || c.chanTatCaNgoaiGio) {
     if (dong) return { chan: true, lyDo: "khoa", ngoaiGio };
     if (ngoaiGio) return { chan: true, lyDo: "ngoai_gio", ngoaiGio };
   }

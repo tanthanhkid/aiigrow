@@ -7,7 +7,7 @@ import { thamSo, type ThamSo } from "./cau-hinh.ts";
 import { gioDiaPhuong, type Khung } from "./gio.ts";
 import { taoPolicy, type Policy } from "./may-con.ts";
 import type { May } from "./gia-dinh.ts";
-import type { NhomGiaiTri } from "./luat-app.ts";
+import { laDangApp, type NhomGiaiTri } from "./luat-app.ts";
 import { goiAndroidThat, mucAppThat } from "./app-may.ts";
 import { type CheDo, type CheDoChan } from "./chan-co-ban.ts";
 
@@ -60,13 +60,9 @@ export type ChinhSachChung = {
   hieuLuc: { giaiTriDuocMo: boolean; lyDo: ("khoa_ngay" | "gio_may_sai" | "khong_tuan_thu")[] };
 };
 
-const BUNDLE = /^(com|vn|org|net|io|me|tv|uk|de|jp|us|co|app|dev)\.[a-z0-9_-]+(\.[a-z0-9_-]+)+$/;
-
 /** Mục là app (tệp chạy Windows/macOS, gói Android / bundle Apple dạng com.x.y) hay web (tên miền). */
 export function kieuMuc(muc: string): KieuMuc {
-  // #1394: tên miền .edu / .edu.vn (app.school.edu, dev.cs.mit.edu) là WEB dù đầu giống bundle — trang Ba Mẹ bỏ phải vào luật web chặn
-  if (/\.edu(\.vn)?$/.test(muc)) return "web";
-  return muc.endsWith(".exe") || muc.endsWith(".app") || BUNDLE.test(muc) ? "app" : "web";
+  return laDangApp(muc) ? "app" : "web";
 }
 
 /** Dựng chính sách chung từ Policy (taoPolicy) + tham số + ngoại lệ + tuân thủ — hàm thuần. */
@@ -80,8 +76,9 @@ export function dungChinhSach(p: Policy, o: {
 }): ChinhSachChung {
   const kieu = (muc: string): KieuMuc => (o.appThat?.has(muc.toLowerCase()) ? "app" : kieuMuc(muc));
   const ten = (muc: string) => o.goiThat?.get(muc.toLowerCase()) ?? muc;
+  // #1394: luật mang `kieu` (trang .edu Ba Mẹ bỏ — may-con.ts › chanTrongMucHoc) thì theo đó, không đoán theo dạng tên
   const m = (l: Policy["luat"][number]): MucChung =>
-    l.loai === "giai_tri" ? { muc: ten(l.muc), kieu: kieu(l.muc), nhom: l.nhom as NhomGiaiTri, giaPhanNghin: l.giaPhanNghin } : { muc: ten(l.muc), kieu: kieu(l.muc) };
+    l.loai === "giai_tri" ? { muc: ten(l.muc), kieu: l.kieu ?? kieu(l.muc), nhom: l.nhom as NhomGiaiTri, giaPhanNghin: l.giaPhanNghin } : { muc: ten(l.muc), kieu: l.kieu ?? kieu(l.muc) };
   const lyDo: ChinhSachChung["hieuLuc"]["lyDo"] = [];
   if (p.khoaNgay) lyDo.push("khoa_ngay");
   if (p.gioMaySai) lyDo.push("gio_may_sai");

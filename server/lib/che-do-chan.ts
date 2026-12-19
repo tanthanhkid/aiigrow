@@ -370,7 +370,8 @@ export async function doiNhomDanhSach(fam: string, con: string, b: { muc?: unkno
       const cu = (await t<{ child_id: string; ten: string; loai: string }>(`select child_id, ten, loai from app_rules where family_id = $1 and child_id in ('', $2) and muc = $3
         and (het is null or het > now()) order by child_id desc limit 1`, [fam, con, muc]))[0]
         // #1394: «edu» / «edu.vn» tự động (không lưu) — nhà chưa có dòng cả nhà cho mục đó ⇒ coi như luật cả nhà «Không tính phút»
-        ?? ((TRANG_HOC_TU_DONG as readonly string[]).includes(muc) && !(await t(`select 1 from app_rules where family_id = $1 and child_id = '' and muc = $2`, [fam, muc])).length
+        ?? ((TRANG_HOC_TU_DONG as readonly string[]).includes(muc) && !(await t(`select 1 from app_rules where family_id = $1 and child_id = '' and muc = $2
+          and (het is null or het > now())`, [fam, muc])).length
           ? { child_id: "", ten: muc, loai: "hoc" } : undefined);
       if (!cu) continue;
       nhomCu.add(nhanNhom(cu.loai));

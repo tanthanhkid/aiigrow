@@ -184,7 +184,8 @@ export type Policy = {
   serverTime: string; nextCheckSec: number; gioMaySai: boolean; con: { id: string; ten: string; nhom: string } | null;
   canChonCon: boolean; allowlistHeThong: string[];
   /** danh sách trắng của Con: giai_tri = nhóm «Tính phút», hoc = «Không tính phút» (không còn «chan» — #262) */
-  luat: { muc: string; loai: "hoc" | "giai_tri" | "chan"; nhom: string | null; giaPhanNghin: number | null }[];
+  /** `kieu`: chỉ có ở luật «chan» trang .edu (#1394) — tên miền như «app.school.edu» giống dạng bundle nhưng là web. */
+  luat: { muc: string; loai: "hoc" | "giai_tri" | "chan"; nhom: string | null; giaPhanNghin: number | null; kieu?: "web" }[];
   lich: ReturnType<typeof lichCua>; khoaNgay: boolean; soDu: number;
   /** đang mở tạm (yeu-cau.ts › dongY): khoá trở lại lúc này (ISO); hạn khoá hiện tại — agent đồng bộ đúng các mốc đó */ khoaLaiLuc?: string | null; khoaHetLuc?: string | null;
   /** `may`: máy mở phiên (iPhone/iPad chỉ gỡ khiên cho phiên mở trên chính nó — agent-ios KeHoach). */
@@ -251,7 +252,7 @@ export async function taoPolicy(may: May, con: string | null, o: { gioMaySai: bo
     con: c ? { id: c.id, ten: c.ten, nhom: c.nhom } : null, canChonCon: !c && may.dung_chung,
     allowlistHeThong: allowlistHieuLuc(),
     luat: [...[...theoMuc.values()].map((l) => ({ muc: l.muc, loai: l.loai as "hoc" | "giai_tri", nhom: l.loai === "giai_tri" ? l.nhom : null,
-      giaPhanNghin: l.loai === "giai_tri" ? giaPhut(ts, l.nhom) : null })), ...chanTrongMucHoc.map((muc) => ({ muc, loai: "chan" as const, nhom: null, giaPhanNghin: null }))],
+      giaPhanNghin: l.loai === "giai_tri" ? giaPhut(ts, l.nhom) : null })), ...chanTrongMucHoc.map((muc) => ({ muc, loai: "chan" as const, nhom: null, giaPhanNghin: null, kieu: "web" as const }))],
     // 14/11 «Khoá riêng máy này»: khoá của MÁY gộp vào cùng trường khoaNgay (agent mọi OS đã đọc) — khoá của Con thắng (giữ mở tạm / hạn của Con)
     lich: lichCua(c?.lich as never), khoaNgay: conKhoa || mayKhoa,
     khoaLaiLuc: mayKhoa ? null : moTamDen(c?.cau_hinh, now), khoaHetLuc,

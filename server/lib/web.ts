@@ -240,7 +240,7 @@ export type ChinhSachWeb = {
 /** `moGiaiTri`: mở trang Giải trí (cửa sổ «mở» có hạn, hoặc Con ở chế độ «Mở hết» — L4); `choKhiMo` chỉ khi mở NHỜ cửa sổ có hạn (`moCoHan`, mặc định = moGiaiTri).
  *  `p.webLuonChan` (cũ, luôn []) nếu có thì vào `chan`. */
 export function chinhSachWebCho(p: Pick<Policy, "luat" | "allowlistHeThong" | "phien" | "webChiChoPhep"> & Partial<Pick<Policy, "webLuonChan" | "tepChoPhep">>, o: { moGiaiTri?: boolean; moCoHan?: boolean; appThat?: Set<string> } = {}): ChinhSachWeb {
-  const web = p.luat.filter((l) => kieuMuc(l.muc) === "web" && !o.appThat?.has(l.muc.toLowerCase()));
+  const web = p.luat.filter((l) => l.kieu === "web" || (kieuMuc(l.muc) === "web" && !o.appThat?.has(l.muc.toLowerCase())));   // kieu: #1394 trang .edu bị bỏ
   const phien = p.phien?.muc?.toLowerCase() ?? "";
   // moGiaiTri: Ba Mẹ đang «mở» có hạn (mở khẩn cấp / thêm giờ — agent-windows.ts) ⇒ mọi trang Giải trí mở, trang «chan» vẫn chặn.
   const mo = (m: string) => !!o.moGiaiTri || phien === m.toLowerCase() || (phien !== "" && phien.endsWith("." + m.toLowerCase()));

@@ -74,6 +74,7 @@ class LuatWebTest {
         val w = luatWeb(c)
         assertEquals(listOf("*", "vio.edu.vn"), w.chan)
         assertEquals(listOf("edu.vn", "youtube.com"), w.cho)
+        assertEquals(LuatWeb(emptyList(), emptyList()), luatWeb(c, moHoanToan = true))
     }
     @Test fun moHoanToanGoDanhSachTrang() {
         assertEquals(LuatWeb(emptyList(), emptyList()), luatWeb(cs, listOf("aiigrow.vn"), moHoanToan = true))
