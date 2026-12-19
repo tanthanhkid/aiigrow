@@ -148,12 +148,12 @@ public sealed class GiamSatExePhu
                 // tên này đã được cho nhưng ĐÚNG tệp này chưa từng được Ba Mẹ duyệt và không ký cùng người ký với app cha (game đổi tên thành exe phụ đã cho, hoặc
                 // exe phụ KHÔNG ký vừa cập nhật): không tự thêm ngoại lệ — Ba Mẹ duyệt lại tên đã cho cũng không đổi gì nên chỉ ghi nhật ký.
                 // #1015 08/12: bản mới của đúng exe Ba Mẹ đã duyệt (cùng chữ ký + sản phẩm + tên gốc — OpenCode cập nhật sang CLI\<bản mới>) thì nhận ở trên.
-                if (NenBao("khac:" + m.DuongDan)) _log.LogWarning("{nguon} {p} của {cha}: tên «{ten}» đã được cho nhưng tệp này khác tệp Ba Mẹ đã duyệt ({loai} {bam}) và không ký số cùng người ký với {cha} — giữ chặn. Ba Mẹ bỏ «{ten}» khỏi danh sách rồi duyệt lại lời xin mới nếu tin tệp này",
+                if (NenBao("khac:" + m.DuongDan)) _log.LogWarning("{nguon} {p} của {cha}: tên «{ten}» đã được cho nhưng tệp này khác tệp Ba Mẹ đã duyệt ({loai} {bam}) và không ký số cùng người ký với {cha2} — giữ chặn. Ba Mẹ bỏ «{ten2}» khỏi danh sách rồi duyệt lại lời xin mới nếu tin tệp này",
                     khongAppLocker ? "Đóng exe phụ" : "AppLocker chặn", m.DuongDan, m.TenCha, m.Ten, khongAppLocker ? "SHA-256" : "băm AppLocker", Id(m) ?? "?", m.TenCha, m.Ten);
                 return true;
             }
             if (nhanLanDau && NenBao("lanDau:" + m.DuongDan))
-                _log.LogWarning("{nguon} {p} của {cha}: «{ten}» Ba Mẹ đã cho mà máy chưa ghi đúng tệp này — tệp ký số hợp lệ cùng người ký với {cha} nên nhận đúng tệp này ({loai} {bam}), mở lại {cha} là dùng được",
+                _log.LogWarning("{nguon} {p} của {cha}: «{ten}» Ba Mẹ đã cho mà máy chưa ghi đúng tệp này — tệp ký số hợp lệ cùng người ký với {cha2} nên nhận đúng tệp này ({loai} {bam}), mở lại {cha3} là dùng được",
                     khongAppLocker ? "Đóng exe phụ" : "AppLocker chặn", m.DuongDan, m.TenCha, m.Ten, m.TenCha, khongAppLocker ? "SHA-256" : "băm AppLocker", Id(m), m.TenCha);
             if (cu != null && (banMoi == null ? Id(m) == null || ExePhuAppLocker.CungId(Id(cu), Id(m)) : ExePhuAppLocker.CungId(Id(cu), Id(m))) && cu.Publisher == m.Publisher && cu.Cha == m.Cha && cu.TuDong == m.TuDong && cu.XinDuyet == m.XinDuyet
                 && DateTimeOffset.UtcNow - cu.Luc < TimeSpan.FromHours(1))
@@ -188,13 +188,13 @@ public sealed class GiamSatExePhu
             var nguon = khongAppLocker ? "Đóng" : "AppLocker chặn";
             if (m.TuDong)
             {
-                if (NenBao("tu:" + m.DuongDan)) _log.LogWarning("{nguon} exe phụ {p} của {cha} — cùng chữ ký số và sản phẩm với app cha nên tự cho chạy theo {cha} ({ky}). Mở lại {cha} là dùng được", nguon, m.DuongDan, m.TenCha, ky);
+                if (NenBao("tu:" + m.DuongDan)) _log.LogWarning("{nguon} exe phụ {p} của {cha} — cùng chữ ký số và sản phẩm với app cha nên tự cho chạy theo {cha2} ({ky}). Mở lại {cha3} là dùng được", nguon, m.DuongDan, m.TenCha, m.TenCha, ky, m.TenCha);
                 return true;
             }
             if (ExePhuAppLocker.HieuLuc(m, allowed))
             {
                 // đã cho tên này: ngoại lệ (băm đúng tệp này) có ở lần áp tới — gồm bản mới của exe đã duyệt (BanMoiCuaMucDaDuyet), không hỏi lại Ba Mẹ
-                if (NenBao("cu:" + m.DuongDan)) _log.LogWarning("{nguon} {p} của {cha} — «{ten}» đã được Ba Mẹ cho ({ky}); thêm ngoại lệ đúng tệp này, mở lại {cha} là dùng được", nguon, m.DuongDan, m.TenCha, m.Ten, ky);
+                if (NenBao("cu:" + m.DuongDan)) _log.LogWarning("{nguon} {p} của {cha} — «{ten}» đã được Ba Mẹ cho ({ky}); thêm ngoại lệ đúng tệp này, mở lại {cha2} là dùng được", nguon, m.DuongDan, m.TenCha, m.Ten, ky, m.TenCha);
                 return true;
             }
             if (!NenBao("xin:" + m.DuongDan)) return true;

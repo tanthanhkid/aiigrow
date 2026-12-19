@@ -274,7 +274,7 @@ public static class PipeClient
             var enc = new UTF8Encoding(false);
             using var w = new StreamWriter(pipe, enc, 4096, leaveOpen: true) { AutoFlush = true };
             using var r = new StreamReader(pipe, enc, false, 4096, leaveOpen: true);
-            await w.WriteLineAsync(JsonSerializer.Serialize(req, Json.Options));
+            await w.WriteLineAsync(JsonSerializer.Serialize(req, Json.Options).AsMemory(), cts.Token);
             var line = await r.ReadLineAsync(cts.Token);
             if (string.IsNullOrEmpty(line)) return new PipeResponse { Ok = false, Error = "Dịch vụ không trả lời" };
             return JsonSerializer.Deserialize<PipeResponse>(line, Json.Options)
