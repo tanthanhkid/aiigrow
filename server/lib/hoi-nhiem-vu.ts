@@ -49,7 +49,7 @@ export async function luuTraLoi(fam: string, con: string, mayId: string | null, 
   if (!LUA_CHON_NV.includes(luaChon)) throw new LoiNghiepVu("sai_du_lieu", "Lựa chọn không hợp lệ");
   const noiDung = (typeof b.noiDung === "string" ? b.noiDung : "").trim().slice(0, NOI_DUNG_TOI_DA);
   if (luaChon === "co_viec" && demChu(noiDung) < SO_CHU_TOI_THIEU) throw new LoiNghiepVu("noi_dung_ngan", `Con ghi ít nhất ${SO_CHU_TOI_THIEU} chữ nhé`);
-  const t0 = typeof b.luc === "string" ? new Date(b.luc).getTime() : NaN;
+  const t0 = typeof b.luc === "string" ? new Date(b.luc).getTime() : Number.NaN;
   // giờ con trả lời (gửi bù lúc mất mạng): không ở tương lai, không quá 7 ngày ⇒ ngoài khoảng thì lấy giờ máy chủ
   const luc = Number.isFinite(t0) && t0 <= now.getTime() + 60_000 && t0 >= now.getTime() - BU_TOI_DA_MS ? new Date(Math.min(t0, now.getTime())) : now;
   const ma = typeof b.ma === "string" ? b.ma.trim().slice(0, 64) : "";

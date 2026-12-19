@@ -21,7 +21,7 @@ export const namCua = (nam: string) => (/^\d{4}$/.test(nam) ? Number(nam) : null
 
 /** Pha màu hồ sơ với trắng theo tỉ lệ t (0 = giữ nguyên, 1 = trắng): «#6fa8e8», 0.7 ⇒ «#d3e5f8». */
 export const phaTrang = (hex: string, t: number) => "#" + [1, 3, 5].map((k) => {
-  const c = parseInt(hex.slice(k, k + 2), 16);
+  const c = Number.parseInt(hex.slice(k, k + 2), 16);
   return Math.round(c + (255 - c) * t).toString(16).padStart(2, "0");
 }).join("");
 /** Dải loang thẻ hồ sơ theo màu con (bàn bm1-ob-ten-con v31 `.the`: 135deg #D3E5F9 → #A4C9F2 48% → #6fa8e8 với màu xanh dương). */

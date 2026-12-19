@@ -430,7 +430,7 @@ export async function baMeMoOffline(may: MayS3, b: { ma?: unknown; luc?: unknown
   const maBam = sha(`${String(b.ma ?? "").replace(/\D/g, "")}|${luc}`);
   if (await one(`select 1 from events where device_id = $1 and loai = 'ba_me_mo_offline' and chi_tiet->>'maBam' = $2`, [may.id, maBam])) return { ok: true, daBao: true };
   await dungMaBaMe(may, b.ma, now, new Date(luc));
-  const kt = b.ketThuc === undefined || b.ketThuc === null ? NaN : Date.parse(String(b.ketThuc));
+  const kt = b.ketThuc === undefined || b.ketThuc === null ? Number.NaN : Date.parse(String(b.ketThuc));
   const mo = Date.parse(String(b.moLuc ?? ""));
   const tu = Number.isFinite(mo) && mo >= luc && mo <= luc + (VE_GIAY + 60) * 1000 ? mo : luc;
   const den = Math.min(tu + (p ?? PHUT_DEN_KHI_KET_THUC) * 60_000, Number.isFinite(kt) ? Math.max(kt, tu) : Infinity);

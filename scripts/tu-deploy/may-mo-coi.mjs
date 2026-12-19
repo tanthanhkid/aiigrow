@@ -31,7 +31,7 @@ export function tinhViec(ds, issues) {
 
 // bản agent là chuỗi do máy gửi lên ⇒ chỉ giữ ký tự của số bản
 const sach = (v, re = /^[\w.+-]{1,40}$/) => (typeof v === "string" && re.test(v) ? v : "?");
-const gio = (v) => { const d = new Date(v); return isNaN(d) ? "?" : d.toISOString().slice(0, 16).replace("T", " "); };
+const gio = (v) => { const d = new Date(v); return Number.isNaN(d.getTime()) ? "?" : d.toISOString().slice(0, 16).replace("T", " "); };
 export const dongBang = (m) => `| \`${sach(m.ma)}\`${dau(sach(m.ma))} | ${sach(m.nen)} | ${sach(m.ban)} | ${sach(m.lyDo, /^[\w:]{1,60}$/)} | ${Number(m.soLan) || 0} | ${gio(m.goLuc)} | ${gio(m.goiDau)} | ${gio(m.goiCuoi)} |`;
 export const thanMoi = (ds) => `Máy dưới đây đã bị gỡ / cất / xoá khỏi danh sách nhưng AiiGrow trên máy vẫn chạy và gọi về máy chủ: Ba Mẹ không còn thấy, không khoá / mở được máy.
 Dừng việc khác, tìm đường xoá trước (\`lyDo\`), rồi đưa máy trở lại.

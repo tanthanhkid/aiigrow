@@ -432,7 +432,7 @@ export async function maOfflineChoMay(fam: string, mayId: string, nguoi: string,
  *  — cùng dạng phần tử `suKien` của tuan-thu (app dùng chung hàm đọc). Không ghi gì. */
 export async function moBangMaSau(fam: string, mayId: string, sau: string | null, now = new Date()) {
   const m = await mayCua(fam, mayId);
-  const so = sau && /^\d+$/.test(sau) ? Number(sau) : sau ? Date.parse(sau) : NaN;
+  const so = sau && /^\d+$/.test(sau) ? Number(sau) : sau ? Date.parse(sau) : Number.NaN;
   const tuSo = new Date(so);
   const tu = Number.isNaN(tuSo.getTime()) ? new Date(now.getTime() - 10 * 60_000) : tuSo;   // NaN / ngoài tầm Date ⇒ 10 phút trước
   const suKien = await q<{ loai: string; chi_tiet: Record<string, unknown>; created_at: Date }>(`select loai, chi_tiet, created_at from events

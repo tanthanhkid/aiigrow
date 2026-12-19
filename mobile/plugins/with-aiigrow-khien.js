@@ -89,7 +89,7 @@ function themExtensions(proj, { version, buildNumber, nguon: NGUON }) {
   const appCfgs = o.XCConfigurationList[app.buildConfigurationList].buildConfigurations.map((c) => o.XCBuildConfiguration[c.value]);
   const appBs = appCfgs[0].buildSettings;
   const deploy = boNgoac(appBs.IPHONEOS_DEPLOYMENT_TARGET) || "16.0";
-  const deployKhien = parseFloat(deploy) >= 16 ? deploy : "16.0";
+  const deployKhien = Number.parseFloat(deploy) >= 16 ? deploy : "16.0";
 
   // --- nhóm + tham chiếu file (mỗi file một PBXFileReference, dùng chung giữa các target) ---
   const nhomCon = {};
