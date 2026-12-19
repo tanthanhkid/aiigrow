@@ -16,7 +16,7 @@ export function docSoNguyen(t: string): number | null {
   const s = t.trim();
   if (!s) return null;
   if (NGHIN.test(s)) return Number(s.replace(/\./g, ""));
-  if (!/^\d+$/.test(s)) return NaN;
+  if (!/^\d+$/.test(s)) return Number.NaN;
   return Number(s);
 }
 

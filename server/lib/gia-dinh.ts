@@ -315,7 +315,7 @@ export function nguonGoi(h: Headers) {
   const v4 = /^(?:::ffff:)?(\d{1,3}(?:\.\d{1,3}){3})(?::\d+)?$/.exec(ip);    // IPv4 ánh xạ IPv6 / kèm cổng ⇒ IPv4 trần
   if (v4) return v4[1];
   const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(ip);           // ::ffff:102:304 ⇒ 1.2.3.4
-  if (hex) { const a = parseInt(hex[1], 16), b = parseInt(hex[2], 16); return `${a >> 8}.${a & 255}.${b >> 8}.${b & 255}`; }
+  if (hex) { const a = Number.parseInt(hex[1], 16), b = Number.parseInt(hex[2], 16); return `${a >> 8}.${a & 255}.${b >> 8}.${b & 255}`; }
   if (!ip.includes(":")) return ip;
   const [dau, cuoi = ""] = ip.split("::");                            // mở «::» thành đủ 8 nhóm rồi mới lấy /64
   const a = dau ? dau.split(":") : [], b = ip.includes("::") && cuoi ? cuoi.split(":") : [];
@@ -519,7 +519,7 @@ export const THIEU_APPLE_ID_TRE_EM: ThieuQuyen = { ma: "appleIdTreEm", ten: "Con
     + "Từ đó gỡ app hay tắt quyền đều cần Ba Mẹ đồng ý." };
 function baoVeIos(may: Pick<May, "status" | "last_seen">, moHet: boolean): { muc: MucBaoVe; thieu: ThieuQuyen[]; cau: string } {
   const ios = may.status?.ios;
-  const luc = ios && typeof ios === "object" ? Date.parse(String((ios as Record<string, unknown>).luc ?? "")) : NaN;
+  const luc = ios && typeof ios === "object" ? Date.parse(String((ios as Record<string, unknown>).luc ?? "")) : Number.NaN;
   const cu = Number.isFinite(luc) && !!may.last_seen && new Date(may.last_seen).getTime() - luc > IOS_CU_MS;
   if (!ios || typeof ios !== "object" || Array.isArray(ios) || cu)
     // máy liên lạc được mà chưa có Thời gian sử dụng = việc Ba Mẹ phải làm ⇒ có mục thiếu (màn Máy xếp «Cần sửa», vào Cần để ý — không «Đang bảo vệ»)

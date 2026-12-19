@@ -50,7 +50,7 @@ export function hetDoMatKetNoi(m: MayMkn, soCon: number, now: Date) {
 
 /** POST /api/m/may/:id/tu-dang-xuat {phut} — chỉ máy chung (máy riêng / iPhone ⇒ 400 khong_ap_dung). «Người trông giúp» bị chặn ở api-m (403 chi_xem). */
 export async function datTuDangXuat(fam: string, mayId: string, phutVao: unknown, nguoi: string | null = null) {
-  const phut = typeof phutVao === "number" ? phutVao : typeof phutVao === "string" && phutVao.trim() !== "" ? Number(phutVao) : NaN;
+  const phut = typeof phutVao === "number" ? phutVao : typeof phutVao === "string" && phutVao.trim() !== "" ? Number(phutVao) : Number.NaN;
   if (!(TU_DANG_XUAT_CHON as readonly number[]).includes(phut))
     throw new LoiNghiepVu("phut_sai", "Chọn Tắt, 5, 10, 15, 30 hoặc 60 phút", 400);
   const m = await one<{ id: string; platform: string; tu_dang_xuat_phut: number | null; so: number }>(

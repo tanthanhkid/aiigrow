@@ -476,7 +476,7 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
       // `truoc` = luật cũ của đúng (Con, mục) — app gửi lại nó (hoặc gọi luat/xoa nếu null) để «Hoàn tác»
       const con = b.con ? s(b.con, 40) : "";
       const het = b.het ? new Date(String(b.het)) : null;               // chỉ khi Hoàn tác khôi phục một luật có hạn
-      if (het && isNaN(+het)) return loi("het_sai", "Hạn của luật không hợp lệ", 400);   // không lặng lẽ biến luật có hạn thành vĩnh viễn
+      if (het && Number.isNaN(+het)) return loi("het_sai", "Hạn của luật không hợp lệ", 400);   // không lặng lẽ biến luật có hạn thành vĩnh viễn
       // Đọc luật cũ + ghi trong MỘT giao dịch, khoá dòng: Hoàn tác (`neuLoai`) chỉ khôi phục khi luật vẫn đúng loại vừa đặt —
       // người khác đổi trong lúc đó thì không đè (kiểm và ghi không bị chen giữa)
       const kq = await tx(async (t) => {

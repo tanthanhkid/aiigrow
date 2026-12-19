@@ -123,7 +123,7 @@ export default function BaMe() {
     const r = await may.goi<{ baMeDung?: { den: string }; denKhiKetThuc?: boolean }>("ba-me-mo", { ve, phut: cach === "het" ? null : soPhut });
     setVe(null);
     void nhipKhien.dongBo("tay");          // #1071: khiên iOS gỡ ngay cho Ba Mẹ dùng
-    const d = r.baMeDung?.den ? Date.parse(r.baMeDung.den) : NaN;
+    const d = r.baMeDung?.den ? Date.parse(r.baMeDung.den) : Number.NaN;
     setVoHan(!!r.denKhiKetThuc);
     setDen(Number.isFinite(d) ? d : Date.now() + (soPhut ?? 60) * 60_000);
   }, "Chưa mở được — thử lại nhé.");

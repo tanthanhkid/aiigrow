@@ -105,7 +105,7 @@ export function lichCua(l: Partial<Lich> | null | undefined): Lich {
 /** Ba Mẹ đang «Khoá ngay» và khoá chưa hết hạn — KHÔNG tính phần mở tạm. Có hạn (`khoa_den`) thì tự hết khi qua giờ đó, không cần tiến trình nền gỡ cờ. */
 export function khoaGoc(cfg: Record<string, unknown> | null | undefined, now = new Date()): boolean {
   if (cfg?.khoa_ngay !== true) return false;
-  const den = typeof cfg.khoa_den === "string" ? Date.parse(cfg.khoa_den) : NaN;
+  const den = typeof cfg.khoa_den === "string" ? Date.parse(cfg.khoa_den) : Number.NaN;
   return Number.isNaN(den) || den > now.getTime();
 }
 /** Mở tạm còn hiệu lực (ISO) hoặc null — Ba Mẹ duyệt thêm giờ lúc đang khoá ⇒ mở tới hết phần giờ đã cho rồi khoá lại (yeu-cau.ts › dongY). */

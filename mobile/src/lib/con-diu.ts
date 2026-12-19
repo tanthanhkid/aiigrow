@@ -48,7 +48,7 @@ export function ketQuaPin(loi: { ma?: string; message?: string; them?: Record<st
     // ưu tiên choGiay (khoảng tương đối — không lệch theo đồng hồ máy); thiếu mới dùng khoaDen (giờ máy chủ)
     const giay = Number(them.choGiay);
     if (Number.isFinite(giay) && giay > 0) return { loai: "cho", denMs: now + giay * 1000 };
-    const den = typeof them.khoaDen === "string" ? Date.parse(them.khoaDen) : NaN;
+    const den = typeof them.khoaDen === "string" ? Date.parse(them.khoaDen) : Number.NaN;
     return { loai: "cho", denMs: Number.isFinite(den) ? den : now + 15_000 };
   }
   if (loi.ma === "can_pin") return { loai: "can_pin" };
