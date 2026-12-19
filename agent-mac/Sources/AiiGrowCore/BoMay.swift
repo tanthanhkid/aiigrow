@@ -236,10 +236,9 @@ public actor BoMay {
   }
 
   private func trangThaiChuaGhep() -> TrangThai {
-    let phien = heThong.phienConsole()
     var tt = TrangThai(daGhep: false, laPhienCon: false, tenCon: nil, cheDo: .tuDo, lyDoKhoa: nil, conPhut: nil,
                      moDen: nil, khoaDen: nil, demNguocGiay: nil, yeuCauCho: [], duocDoiDiem: false,
-                     matMang: false, trangChan: phien == nil ? [] : [])
+                     matMang: false, trangChan: [])
     if tokenGoi() != nil { tt.coGoiCai = true }
     if !dangGo, cauHinhHong() { tt.cauHinhHong = true }
     return tt
