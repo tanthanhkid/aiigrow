@@ -36,9 +36,10 @@ test("#1394 khớp đuôi tên miền: chỉ đúng nhãn cuối .edu / .edu.vn 
   assert.deepEqual(la.khoaSo("scratch.mit.edu"), ["scratch.mit.edu", "mit.edu", "edu"]);
   assert.deepEqual(la.khoaSo("lms.hcmus.edu.vn"), ["lms.hcmus.edu.vn", "hcmus.edu.vn", "edu.vn"]);
   assert.deepEqual(la.khoaSo("youtube.com"), ["youtube.com"]);
-  // app: tên / định danh có sẵn hoặc thể loại Giáo dục; Roblox tự xưng Giáo dục không tự mở; Minecraft Education giữ
+  // app: định danh có sẵn hoặc thể loại Giáo dục; KHÔNG theo tên hiển thị (Con đặt tên game «Scratch» được); Roblox tự xưng Giáo dục không tự mở
   assert.ok(la.laAppHocTuDong({ muc: "org.khanacademy.android", ten: "Khan Academy" }));
-  assert.ok(la.laAppHocTuDong({ muc: "vn.x.y", ten: "VioEdu" }));
+  assert.ok(!la.laAppHocTuDong({ muc: "vn.x.y", ten: "VioEdu" }));
+  assert.ok(!la.laAppHocTuDong({ muc: "minecraft.exe", ten: "Scratch" }));
   assert.ok(la.laAppHocTuDong({ muc: "com.la.hoc", ten: "Lạ", theLoai: "public.app-category.education" }));
   assert.ok(la.laAppHocTuDong({ muc: "com.mojang.minecraftedu", ten: "Minecraft Education", theLoai: "education" }));
   assert.ok(!la.laAppHocTuDong({ muc: "com.roblox.client", ten: "Roblox", theLoai: "education" }));
@@ -118,19 +119,22 @@ test("#1394 nhà cũ đã có luật cho trang .edu ⇒ giữ nguyên luật cũ
   assert.equal((await la.phanLoai(fam, con, "khac.edu.vn")).loai, "hoc");
 });
 
-test("#1394 app học máy báo lên tự vào «Không tính phút» (tên / định danh / thể loại Giáo dục), không thành «app mới»; Roblox không tự mở; Ba Mẹ đã đặt thì giữ", async () => {
+test("#1394 app học máy báo lên tự vào «Không tính phút» (định danh / thể loại Giáo dục, không theo tên), không thành «app mới»; Roblox không tự mở; Ba Mẹ đã đặt thì giữ", async () => {
   const { fam, bm } = await taoNha();
   const tok = await taoPhien(bm);
   const con = await g.taoCon(fam, { ten: "Bin" });
   await la.datLuat(fam, { con, muc: "com.duolingo", ten: "Duolingo", loai: "tinh_phut" });      // Ba Mẹ đã đặt riêng cho Bin
   const may = await g.ghepMay(await g.taoMaGhep(fam, con, "android"), "android", "Điện thoại của Bin");
   const app = (muc: string, ten: string, theLoai?: string) => ({ khoa: muc, muc, ten, nguon: "launcher", ...(theLoai ? { theLoai } : {}) });
-  const ds = [app("org.khanacademy.android", "Khan Academy"), app("vn.vioedu.hoc", "VioEdu"), app("com.duolingo", "Duolingo"),
+  const ds = [app("org.khanacademy.android", "Khan Academy"), app("vn.vioedu.hoc", "VioEdu", "education"), app("com.duolingo", "Duolingo"),
+    app("com.duolingo.duolingoapp", "Duolingo"), app("com.gia.scratch", "Scratch"),
     app("com.roblox.client", "Roblox", "education"), app("com.mojang.minecraftedu", "Minecraft Education", "education"),
     app("com.la.hoc", "Lạ Học", "public.app-category.education"), app("com.game.x", "Game X")];
   assert.equal((await dv(may.token, "ung-dung", { du: true, bam: "a".repeat(64), ds })).status, 200);
   for (const x of ["org.khanacademy.android", "vn.vioedu.hoc", "com.mojang.minecraftedu", "com.la.hoc"]) assert.equal((await la.phanLoai(fam, con, x)).loai, "hoc", x);
   assert.equal((await la.phanLoai(fam, con, "com.duolingo")).loai, "giai_tri", "Ba Mẹ đã đặt ⇒ giữ");
+  assert.equal((await la.phanLoai(fam, con, "com.duolingo.duolingoapp")).loai, "chua_phan_loai", "cùng app khác định danh, Ba Mẹ đã đặt theo tên ⇒ không tự xếp");
+  assert.equal((await la.phanLoai(fam, con, "com.gia.scratch")).loai, "chua_phan_loai", "tên «Scratch» mà định danh lạ ⇒ không tự mở");
   assert.equal((await la.phanLoai(fam, con, "com.roblox.client")).loai, "chua_phan_loai", "Roblox tự xưng Giáo dục ⇒ không tự mở");
   assert.equal((await la.phanLoai(fam, con, "com.game.x")).loai, "chua_phan_loai");
   const tu = await q<{ muc: string; child_id: string; tu_dong: string }>(`select muc, child_id, tu_dong from app_rules where family_id = $1 and tu_dong is not null order by muc`, [fam]);
@@ -160,4 +164,23 @@ test("#1394 app học máy báo lên tự vào «Không tính phút» (tên / đ
   // Ba Mẹ đổi app tự xếp sang Tính phút ⇒ hết dấu tự động
   assert.equal((await m(tok, `con/${con}/danh-sach/doi`, { muc: "vn.vioedu.hoc", nhom: "tinh_phut" })).status, 200);
   assert.equal((await la.phanLoai(fam, con, "vn.vioedu.hoc")).loai, "giai_tri");
+  // … rồi bỏ khỏi danh sách của Bin ⇒ giữ dòng loai_tru (app thể loại Giáo dục) ⇒ máy báo lại không tự thêm lại
+  assert.equal((await m(tok, `con/${con}/danh-sach/bo`, { muc: "vn.vioedu.hoc" })).status, 200);
+  await dv(may.token, "ung-dung", { du: true, bam: "d".repeat(64), ds });
+  assert.equal((await la.phanLoai(fam, con, "vn.vioedu.hoc")).loai, "chua_phan_loai");
+});
+
+test("#1394 DNS: mục rộng «edu.vn» không đè trang con Ba Mẹ chặn / cho Tính phút", async () => {
+  const { chinhSachDns } = await import("./ho-so-dns.ts");
+  const { luatMang } = await import("./chuyen-doi.ts");
+  const { fam } = await taoNha();
+  const con = await g.taoCon(fam, { ten: "Dns" });
+  await la.datLuat(fam, { con, muc: "vio.edu.vn", ten: "vio.edu.vn", loai: "tinh_phut" });
+  const may = await g.ghepMay(await g.taoMaGhep(fam, con, "windows"), "windows", "Laptop");
+  const dev = (await one<any>(`select * from devices where id = $1`, [may.deviceId]))!;
+  const cs = await chinhSachChung(dev, con, tuanThu);
+  const d = chinhSachDns(cs, { nhan: "x", ten: "x", loai: "agent" });
+  assert.ok(!d.choPhep.includes("edu.vn") && d.choPhep.includes("edu") && d.giaiTri.includes("vio.edu.vn"), JSON.stringify(d));
+  const lm = luatMang(cs);
+  assert.ok(!lm.dns.choPhep.includes("edu.vn") && !lm.nextdns.allowlist.some((x) => x.id === "edu.vn"));
 });

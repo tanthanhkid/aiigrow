@@ -67,6 +67,10 @@ public class WebPolicyTests
     [InlineData("localhost", null)]
     [InlineData("a b.com", null)]
     [InlineData("", null)]
+    [InlineData("EDU", "edu")]          // #1394: mục trang học một nhãn
+    [InlineData("*.edu", "edu")]
+    [InlineData("com", null)]           // nhãn trơn khác vẫn bỏ
+    [InlineData("vn", null)]
     public void Sach(string vao, string? ra) => Assert.Equal(ra, WebPolicy.Sach(vao));
 
     [Fact]

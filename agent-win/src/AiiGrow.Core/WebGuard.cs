@@ -60,13 +60,18 @@ public sealed class WebPolicy
 
     private static readonly Regex TenMien = new(@"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$", RegexOptions.Compiled);
 
-    /// <summary>Chuẩn hoá một mục: chữ thường, bỏ «*.» / «.» đầu, phải là tên miền có dấu chấm. Sai ⇒ null.</summary>
+    /// <summary>Chuẩn hoá một mục: chữ thường, bỏ «*.» / «.» đầu, phải là tên miền có dấu chấm. Sai ⇒ null.
+    /// #1394: riêng «edu» (mọi trang .edu — máy chủ tự xếp «Không tính phút») nhận dù một nhãn.</summary>
     public static string? Sach(string? s)
     {
         var t = (s ?? "").Trim().ToLowerInvariant();
         while (t.StartsWith("*.") || t.StartsWith(".")) t = t.TrimStart('*').TrimStart('.');
+        if (t == TrangHocMotNhan) return t;
         return t.Length is > 3 and <= 100 && t.Contains('.') && TenMien.IsMatch(t) && !t.Contains("..") ? t : null;
     }
+
+    /// <summary>#1394: mục trang học một nhãn duy nhất máy chủ gửi (khớp host «edu» hoặc «*.edu»).</summary>
+    public const string TrangHocMotNhan = "edu";
 
     private static List<string> SachDs(JsonElement e)
     {

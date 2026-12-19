@@ -8,7 +8,7 @@
 import { coTacTu } from "./chuyen-doi.ts";
 import { q, tx, xoaTheoLo } from "./db.ts";
 import { congNgay, gioDiaPhuong } from "./gio.ts";
-import { allowlistHieuLuc, boMucChoCon, chuanMuc, datLuat, dsLuat, phanLoai, phanLoaiTu, xoaLuat } from "./luat-app.ts";
+import { allowlistHieuLuc, boMucCaNha, boMucChoCon, chuanMuc, datLuat, dsLuat, phanLoai, phanLoaiTu } from "./luat-app.ts";
 import { kieuMuc } from "./chinh-sach.ts";
 import { mucAppThat } from "./app-may.ts";
 import { LoiNghiepVu } from "./loi.ts";
@@ -165,7 +165,7 @@ export async function datTrangWeb(fam: string, con: string, b: { muc?: unknown; 
   const tt = String(b.trangThai ?? "");
   if (b.nhom === undefined && (tt === "mac_dinh" || tt === "chan" || tt === "bo")) {
     // khoá (nhà, Con, mục) như mọi đường ghi luật; của một Con ⇒ luật cả nhà cùng mục chỉ bị loại trừ cho Con đó
-    await tx(async (t) => { if (con) await boMucChoCon(t, fam, con, muc); else await xoaLuat(fam, { con, muc }, t); });
+    await tx(async (t) => { if (con) await boMucChoCon(t, fam, con, muc); else await boMucCaNha(t, fam, muc); });   // #1394: trang .edu ⇒ giữ dòng loai_tru
     return { muc, trangThai: "mac_dinh" as const, nhom: null };
   }
   const nhom = nhanNhom(b.nhom ?? tt);

@@ -159,28 +159,36 @@ export function themTrangHocTuDong<T extends { child_id: string; muc: string }>(
   return ao.length ? [...luat, ...ao] : luat;
 }
 
-/** App học có sẵn (gieo trong mã, như ALLOWLIST_HE_THONG): so theo TÊN app máy báo (bỏ dấu, chữ thường, chỉ chữ + số) — cùng tên trên mọi nền;
- *  và theo định danh đã biết. App mới máy báo lên mà khớp ⇒ tự xếp «Không tính phút» (app-may.ts › tuXepAppHoc). */
-const TEN_APP_HOC = new Set(["khanacademy", "khanacademykids", "scratch", "scratch3", "scratchdesktop", "scratchjr", "olm", "olmvn", "vioedu", "duolingo",
-  "hocmai", "hocmaivn", "vuihoc", "vuihocvn", "monkeyjunior", "monkeystories", "googleclassroom", "classroom", "microsoftteams", "teams",
-  "zoom", "zoomworkplace", "zoomcloudmeetings", "minecrafteducation", "minecrafteducationedition"]);
-const MUC_APP_HOC = new Set(["org.khanacademy.android", "org.khanacademy.khanacademyapp", "org.khankids.android", "scratch 3.exe", "edu.mit.scratch.scratch3",
+/** App học có sẵn (gieo trong mã, như ALLOWLIST_HE_THONG) — theo ĐỊNH DANH đã biết (gói / bundle / exe / gói Store), KHÔNG theo tên hiển thị:
+ *  tên do máy báo (lối tắt Start Menu, tên .app) Con tự đặt được ⇒ đặt tên game là «Scratch» sẽ mở game. App mới máy báo lên mà khớp ⇒ tự xếp
+ *  «Không tính phút» (app-may.ts › tuXepAppHoc). Thêm định danh mới ở đây (Admin vẫn sửa được nhóm của từng nhà như mọi luật). */
+// KHÔNG có tên .exe (Windows): Con đổi tên exe game thành «zoom.exe» được — app Windows Ba Mẹ tự xếp.
+const MUC_APP_HOC = new Set(["org.khanacademy.android", "org.khanacademy.khanacademyapp", "org.khankids.android", "edu.mit.scratch.scratch3",
   "org.scratchjr.android", "com.duolingo", "com.duolingo.duolingoapp", "com.google.android.apps.classroom", "com.microsoft.teams", "com.microsoft.teams2",
-  "us.zoom.videomeetings", "us.zoom.xos", "zoom.exe", "com.mojang.minecraftedu", "microsoft.minecrafteducationedition"]);
+  "us.zoom.videomeetings", "us.zoom.xos", "com.mojang.minecraftedu", "microsoft.minecrafteducationedition"]);
 /** «Không tự mở»: game tự đăng ký thể loại Giáo dục — không tự xếp dù máy báo thể loại education. Minecraft Education (app học thật) không ở đây. */
 const KHONG_TU_MO_MUC = new Set(["robloxplayerbeta.exe", "roblox.exe", "robloxplayerlauncher.exe", "com.roblox.robloxplayer", "com.roblox.client", "roblox.com"]);
 const KHONG_TU_MO_TEN = new Set(["roblox", "robloxplayer"]);
-const khoaTenApp = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
+export const khoaTenApp = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
 /** Thể loại máy báo (Mac: LSApplicationCategoryType «public.app-category.education»; Store / CH Play: «Education») ⇒ «education» | null. */
 export const theLoaiApp = (v: unknown): string | null => {
   const t = String(v ?? "").trim().toLowerCase().replace(/^public\.app-category\./, "").replace(/[^a-z0-9_-]/g, "").slice(0, 40);
   return t || null;
 };
-/** App này tự vào «Không tính phút»? (định danh / tên trong danh sách có sẵn, hoặc thể loại Giáo dục) — trừ danh sách «không tự mở». */
+/** App này tự vào «Không tính phút»? (định danh trong danh sách có sẵn, hoặc thể loại Giáo dục máy báo) — trừ danh sách «không tự mở».
+ *  `theLoai` chỉ nên đưa vào khi nguồn app Con không tự sửa được (app-may.ts › tuXepAppHoc bỏ ~/Applications của Mac). */
 export function laAppHocTuDong(a: { muc: unknown; ten?: unknown; theLoai?: unknown }): boolean {
   const m = String(a.muc ?? "").trim().toLowerCase(), t = khoaTenApp(a.ten);
   if (!m || KHONG_TU_MO_MUC.has(m) || (t && KHONG_TU_MO_TEN.has(t))) return false;
-  return MUC_APP_HOC.has(m) || (!!t && TEN_APP_HOC.has(t)) || theLoaiApp(a.theLoai) === "education";
+  return MUC_APP_HOC.has(m) || theLoaiApp(a.theLoai) === "education";
+}
+/** #1394: mục máy chủ có thể TỰ mở lại nếu dòng luật biến mất (trang .edu / .edu.vn, app học có sẵn, app máy trong nhà báo thể loại Giáo dục —
+ *  cùng điều kiện app-may.ts › tuXepAppHoc) ⇒ Ba Mẹ bỏ thì phải giữ dòng «loai_tru». */
+async function tuMoLaiDuoc(t: Q, fam: string, muc: string) {
+  if (laTrangHocTuDong(muc) || MUC_APP_HOC.has(muc)) return true;
+  const r = await t<{ muc: string; ten: string; the_loai: string | null }>(`select a.muc, a.ten, a.the_loai from app_may a join devices d on d.id = a.device_id
+    where d.family_id = $1 and a.muc = $2 and a.the_loai is not null and coalesce(a.nguon, '') <> 'user-applications' limit 5`, [fam, muc]);
+  return r.some((a) => laAppHocTuDong({ muc: a.muc, ten: a.ten, theLoai: a.the_loai }));
 }
 
 type KetQuaLuat = { loai: LoaiMuc | "he_thong" | "chua_phan_loai"; nhom: NhomGiaiTri | null; nguon: "he_thong" | "con" | "gia_dinh" | null };
@@ -228,8 +236,9 @@ export async function boMucChoCon(t: Q, fam: string, con: string, mucTho: unknow
   }
   const xoa = await t<{ ten: string }>(`delete from app_rules where family_id = $1 and child_id = $2 and muc = $3 and loai <> 'loai_tru' returning ten`, [fam, con, muc]);
   if (xoa.length) await xongLoiXinTheoMuc(t, fam, con, { muc, ten: xoa[0].ten }, { trangThai: "bo_qua" });   // #962
-  // #1394: trang .edu / .edu.vn bỏ khỏi danh sách ⇒ giữ dòng «loai_tru» riêng Con — xoá trắng thì mục tự động «edu» / «edu.vn» lại mở nó
-  if (laTrangHocTuDong(muc)) {
+  // #1394: trang .edu / .edu.vn, app học có sẵn bỏ khỏi danh sách ⇒ giữ dòng «loai_tru» riêng Con — xoá trắng thì mục tự động («edu» / «edu.vn»,
+  // tự xếp app lần máy báo sau) lại mở nó
+  if (await tuMoLaiDuoc(t, fam, muc)) {
     const r = await t(`insert into app_rules(family_id, child_id, muc, ten, loai, nhom, het) values ($1,$2,$3,$3,'loai_tru','khac',null)
       on conflict (family_id, child_id, muc) do update set loai = 'loai_tru', het = null where app_rules.loai <> 'loai_tru' returning muc`, [fam, con, muc]);
     return xoa.length > 0 || r.length > 0;
@@ -237,12 +246,15 @@ export async function boMucChoCon(t: Q, fam: string, con: string, mucTho: unknow
   return xoa.length > 0;
 }
 
-/** #1394: bỏ một mục khỏi danh sách CẢ NHÀ. Mục tự động (app tự xếp — app_rules.tu_dong, hoặc «edu» / «edu.vn», hoặc trang .edu đang được
- *  mục tự động mở) ⇒ giữ dòng cả nhà «loai_tru» (không tự thêm lại lần sau); mục khác ⇒ xoá như cũ. */
-async function boMucCaNha(t: Q, fam: string, muc: string) {
+/** #1394: bỏ một mục khỏi danh sách CẢ NHÀ (mọi đường «bỏ» / «Chặn» kiểu cũ — KHÔNG phải Hoàn tác, Hoàn tác dùng xoaLuat để về đúng trạng thái trước).
+ *  Mục máy chủ tự mở lại được (app tự xếp — app_rules.tu_dong, app học có sẵn, trang .edu / .edu.vn) ⇒ giữ dòng cả nhà «loai_tru» (không tự thêm lại);
+ *  mục khác ⇒ xoá như cũ. */
+export async function boMucCaNha(t: Q, fam: string, mucTho: unknown) {
+  const muc = chuanMuc(mucTho);
+  if (!muc) throw new LoiNghiepVu("thieu_muc", "Thiếu tên ứng dụng hoặc website");
   await khoaLuat(t, fam, "", muc);
   const cu = (await t<{ tu_dong: string | null; loai: string }>(`select tu_dong, loai from app_rules where family_id = $1 and child_id = '' and muc = $2`, [fam, muc]))[0];
-  if (!(cu?.tu_dong || laTrangHocTuDong(muc))) return xoaLuat(fam, { con: "", muc }, t);
+  if (!(cu?.tu_dong || (await tuMoLaiDuoc(t, fam, muc)))) return xoaLuat(fam, { con: "", muc }, t);
   if (cu?.loai === LOAI_TRU) return muc;
   const r = await t<{ ten: string }>(`insert into app_rules(family_id, child_id, muc, ten, loai, nhom, het) values ($1,'',$2,$2,'loai_tru','khac',null)
     on conflict (family_id, child_id, muc) do update set loai = 'loai_tru', het = null, tu_dong = null returning ten`, [fam, muc]);

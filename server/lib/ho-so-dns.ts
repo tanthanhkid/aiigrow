@@ -30,12 +30,17 @@ export type ChinhSachDns = {
 
 const laTenMienWeb = (m: string) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(m) && !m.endsWith(".exe") && !/^(com|vn|org|net|io|me|app|dev)\.[a-z0-9_-]+\.[a-z0-9_.-]+$/.test(m);
 
+/** #1394: DNS xét «cho phép» TRƯỚC «chặn» / «giải trí» và theo đuôi tên miền ⇒ mục Không tính phút rộng («edu.vn») mà có trang con cụ thể hơn
+ *  Ba Mẹ chặn / cho Tính phút thì bỏ mục rộng khỏi danh sách cho phép của DNS (không để nó đè ngoại lệ). Dùng chung với chuyen-doi.ts › luatMang. */
+const boChoBiNgoaiLe = (cho: string[], ngoaiLe: string[]) => cho.filter((h) => !ngoaiLe.some((x) => x.endsWith(`.${h}`)));
+
 export function chinhSachDns(cs: ChinhSachChung, tb: { nhan: string; ten: string; loai: LoaiThietBiDns }): ChinhSachDns {
   const web = (ds: { muc: string; kieu: string }[]) => ds.filter((x) => x.kieu === "web").map((x) => x.muc);
+  const chan = web(cs.ungDung.chan), giaiTri = web(cs.ungDung.giaiTri);
   return {
     phienBan: 1, thietBi: tb, tz: cs.tz,
-    chan: web(cs.ungDung.chan), giaiTri: web(cs.ungDung.giaiTri),
-    choPhep: [...new Set([...cs.ungDung.heThong.filter(laTenMienWeb), ...web(cs.ungDung.hoc)])],
+    chan, giaiTri,
+    choPhep: [...new Set([...cs.ungDung.heThong.filter(laTenMienWeb), ...boChoBiNgoaiLe(web(cs.ungDung.hoc), [...chan, ...giaiTri])])],
     lichMo: lichMo(cs), chanTatCaNgoaiGio: tb.loai !== "agent", khoaNgay: cs.khoaNgay,
     giaiTriDuocMo: cs.hieuLuc.giaiTriDuocMo,
   };

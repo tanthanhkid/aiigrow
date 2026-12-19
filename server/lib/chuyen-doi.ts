@@ -119,7 +119,10 @@ export function luatMang(cs: ChinhSachChung, tb: { mac?: unknown; ten?: string }
   const mo = lichMo(cs);
   const chan = { ngayThuong: ngoaiKhung(mo.ngayThuong), cuoiTuan: ngoaiKhung(mo.cuoiTuan) };
   const now = giaiTriLucNay(cs);
-  const dnsChan = web(cs.ungDung.chan), dnsGt = web(cs.ungDung.giaiTri), dnsCho = [...cs.ungDung.heThong.filter((x) => !x.endsWith(".exe") && !/^(com|vn)\./.test(x)), ...web(cs.ungDung.hoc)];
+  // #1394: mục Không tính phút rộng («edu.vn») có trang con Ba Mẹ chặn / cho Tính phút ⇒ không vào allowlist (NextDNS / Pi-hole: allowlist đè denylist)
+  const dnsChan = web(cs.ungDung.chan), dnsGt = web(cs.ungDung.giaiTri);
+  const dnsCho = [...cs.ungDung.heThong.filter((x) => !x.endsWith(".exe") && !/^(com|vn)\./.test(x)),
+    ...web(cs.ungDung.hoc).filter((h) => ![...dnsChan, ...dnsGt].some((x) => x.endsWith(`.${h}`)))];
   return {
     thietBi: { mac, ten }, lichMo: mo, lichChan: chan,
     hienTai: { internet: now.mo ? "mo" : "chan", lyDo: now.lyDo },

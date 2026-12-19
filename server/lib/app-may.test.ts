@@ -56,7 +56,7 @@ test("agent gửi đủ ⇒ lưu; phần đổi chỉ nhận khi bamTruoc khớp
   assert.deepEqual(ds.ds.map((x: any) => [x.ten, x.muc, x.trangThai]), [
     ["Notepad", "notepad.exe", "chua_xep"],          // #780: Notepad không còn ở allowlist — Ba Mẹ thấy và tự xếp
     ["Roblox Player", "robloxplayerbeta.exe", "chua_xep"],
-    ["Scratch Desktop", "scratch 3.exe", "hoc"],   // #1394: app học có sẵn (Scratch) máy chủ tự xếp «Không tính phút»
+    ["Scratch Desktop", "scratch 3.exe", "chua_xep"],   // #1394: tên .exe đổi được ⇒ app Windows không tự xếp
   ]);
   assert.equal(ds.ds.find((x: any) => x.muc === "scratch 3.exe").icon, null);
   assert.equal(ds.ds.find((x: any) => x.muc === "robloxplayerbeta.exe").icon, ROBLOX.icon);
@@ -208,7 +208,7 @@ test("#508 app Con cài MỚI sau danh sách đầu ⇒ «Cần Ba Mẹ để ý
   // danh sách đầu (lúc ghép máy): Roblox + Minecraft — Ba Mẹ chưa xếp nhưng KHÔNG phải «app mới cài»
   await goiMay("ung-dung", tok, { du: true, bam: "a".repeat(64), ds: [ROBLOX, MINECRAFT] });
   assert.equal((await canDeY(fam)).ds.filter((x) => x.loai === "app_moi").length, 0, "app có sẵn lúc ghép máy không báo");
-  // lùi mốc danh sách đầu (lần gửi sau cách ≥ 2 phút) rồi Con cài thêm một game (#1394: app học như Scratch tự xếp nên không báo — test riêng tu-dong-hoc-1394)
+  // lùi mốc danh sách đầu (lần gửi sau cách ≥ 2 phút) rồi Con cài thêm một game (#1394: app học có sẵn tự xếp nên không báo — test riêng tu-dong-hoc-1394)
   await q(`update devices set app_dau_luc = now() - interval '2 hours' where id = $1`, [mayId]);
   await q(`update app_may set dau_luc = now() - interval '2 hours' where device_id = $1`, [mayId]);
   const r = await goiMay("ung-dung", tok, { du: false, bamTruoc: "a".repeat(64), bam: "b".repeat(64), them: [GAME], bo: [] });
