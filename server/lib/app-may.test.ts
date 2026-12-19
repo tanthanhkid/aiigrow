@@ -36,6 +36,7 @@ const ROBLOX = { khoa: "exe:c:\\users\\phi\\appdata\\local\\roblox\\versions\\v1
 const MINECRAFT = { khoa: "appx:microsoft.minecraftuwp_8wekyb3d8bbwe", muc: "microsoft.minecraftuwp", ten: "Minecraft", nguon: "store", nhaPhatHanh: "Mojang" };
 const SCRATCH = { khoa: "exe:c:\\program files\\scratch 3\\scratch 3.exe", muc: "scratch 3.exe", ten: "Scratch 3", nguon: "registry" };
 const NOTEPAD = { khoa: "exe:c:\\windows\\system32\\notepad.exe", muc: "notepad.exe", ten: "Notepad", nguon: "start" };
+const GAME = { khoa: "exe:c:\\games\\geometrydash.exe", muc: "geometrydash.exe", ten: "Geometry Dash", nguon: "registry" };
 
 test("agent gửi đủ ⇒ lưu; phần đổi chỉ nhận khi bamTruoc khớp, lệch ⇒ 409 can_gui_du; app sai bị bỏ, icon quá lớn bị bỏ icon", async () => {
   const { tok, mayId, tokBm } = await nha();
@@ -55,7 +56,7 @@ test("agent gửi đủ ⇒ lưu; phần đổi chỉ nhận khi bamTruoc khớp
   assert.deepEqual(ds.ds.map((x: any) => [x.ten, x.muc, x.trangThai]), [
     ["Notepad", "notepad.exe", "chua_xep"],          // #780: Notepad không còn ở allowlist — Ba Mẹ thấy và tự xếp
     ["Roblox Player", "robloxplayerbeta.exe", "chua_xep"],
-    ["Scratch Desktop", "scratch 3.exe", "chua_xep"],
+    ["Scratch Desktop", "scratch 3.exe", "hoc"],   // #1394: app học có sẵn (Scratch) máy chủ tự xếp «Không tính phút»
   ]);
   assert.equal(ds.ds.find((x: any) => x.muc === "scratch 3.exe").icon, null);
   assert.equal(ds.ds.find((x: any) => x.muc === "robloxplayerbeta.exe").icon, ROBLOX.icon);
@@ -152,7 +153,8 @@ test("Mac: bundle id + Team ID; luật Chặn cả nhà không có trong danh s�
   await goiMay("ung-dung", an.tok, { du: true, bam: "f".repeat(64), ds: [{ khoa: "ru.ok.android", muc: "ru.ok.android", ten: "OK", nguon: "launcher" }] });
   await goiBm(`may/${an.mayId}/ung-dung/dat`, an.tokBm, { khoa: "ru.ok.android", trangThai: "khong_tinh_phut" });
   const nh = (await goiMay("nhip", an.tok, {})).body;
-  assert.deepEqual(nh.chinhSach.ungDung.hoc, [{ muc: "ru.ok.android", kieu: "app" }]);
+  assert.deepEqual(nh.chinhSach.ungDung.hoc.filter((x: any) => x.kieu === "app"), [{ muc: "ru.ok.android", kieu: "app" }]);
+  assert.deepEqual(nh.chinhSach.ungDung.hoc.filter((x: any) => x.kieu === "web").map((x: any) => x.muc).sort(), ["edu", "edu.vn"], "#1394: trang học tự động");
   assert.deepEqual(nh.chinhSach.ungDung.chan, []);
   assert.equal(nh.danhSachApp.bam, "f".repeat(64));
   // package Android phân biệt hoa thường: giữ đúng com.UCMobile.intl từ máy tới chinhSach (luật vẫn lưu chữ thường)
@@ -206,20 +208,20 @@ test("#508 app Con cài MỚI sau danh sách đầu ⇒ «Cần Ba Mẹ để ý
   // danh sách đầu (lúc ghép máy): Roblox + Minecraft — Ba Mẹ chưa xếp nhưng KHÔNG phải «app mới cài»
   await goiMay("ung-dung", tok, { du: true, bam: "a".repeat(64), ds: [ROBLOX, MINECRAFT] });
   assert.equal((await canDeY(fam)).ds.filter((x) => x.loai === "app_moi").length, 0, "app có sẵn lúc ghép máy không báo");
-  // lùi mốc danh sách đầu (lần gửi sau cách ≥ 2 phút) rồi Con cài thêm Scratch
+  // lùi mốc danh sách đầu (lần gửi sau cách ≥ 2 phút) rồi Con cài thêm một game (#1394: app học như Scratch tự xếp nên không báo — test riêng tu-dong-hoc-1394)
   await q(`update devices set app_dau_luc = now() - interval '2 hours' where id = $1`, [mayId]);
   await q(`update app_may set dau_luc = now() - interval '2 hours' where device_id = $1`, [mayId]);
-  const r = await goiMay("ung-dung", tok, { du: false, bamTruoc: "a".repeat(64), bam: "b".repeat(64), them: [SCRATCH], bo: [] });
+  const r = await goiMay("ung-dung", tok, { du: false, bamTruoc: "a".repeat(64), bam: "b".repeat(64), them: [GAME], bo: [] });
   assert.equal(r.status, 200);
   const moi = (await canDeY(fam)).ds.filter((x) => x.loai === "app_moi");
   assert.equal(moi.length, 1);
   assert.match(moi[0].tieu, /Phi cài 1 app mới/);
-  assert.match(moi[0].phu, /Scratch 3/);
+  assert.match(moi[0].phu, /Geometry Dash/);
   assert.equal(moi[0].so, 1);
   assert.ok(moi[0].den.startsWith("/ung-dung/them?con="));
   assert.equal((await canDeY(fam)).soChuong, (await canDeY(fam)).ds.length, "số chuông = số mục, gồm app_moi");
-  // Ba Mẹ xếp Scratch vào «Không tính phút» ⇒ hết báo
-  const dat = await goiBm(`may/${mayId}/ung-dung/dat`, tokBm, { khoa: SCRATCH.khoa, trangThai: "khong_tinh_phut" });
+  // Ba Mẹ xếp game vào «Không tính phút» ⇒ hết báo
+  const dat = await goiBm(`may/${mayId}/ung-dung/dat`, tokBm, { khoa: GAME.khoa, trangThai: "khong_tinh_phut" });
   assert.equal(dat.status, 200);
   assert.equal((await canDeY(fam)).ds.filter((x) => x.loai === "app_moi").length, 0, "đã xếp ⇒ không còn báo");
 });

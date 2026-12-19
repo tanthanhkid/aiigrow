@@ -97,7 +97,7 @@ export function dungChinhSach(p: Policy, o: {
       heThong: p.allowlistHeThong,
       hoc: p.luat.filter((l) => l.loai === "hoc").map(m),
       giaiTri: p.luat.filter((l) => l.loai === "giai_tri").map(m),
-      chan: p.luat.filter((l) => l.loai === "chan").map(m),     // #262: taoPolicy không còn luật «chan» ⇒ luôn []
+      chan: p.luat.filter((l) => l.loai === "chan").map(m),     // #262: không còn luật «chan»; #1394: chỉ trang .edu Ba Mẹ bỏ mà «edu» / «edu.vn» vẫn mở
       chuaXep: p.cheDoChan === "mo_het" ? "cho_phep" : "chan",
       cheDo: p.cheDo ?? (p.cheDoChan === "mo_het" ? "mo_het" : "theo_danh_sach"),
       cheDoChan: p.cheDoChan ?? "chi_app_duoc_phep",

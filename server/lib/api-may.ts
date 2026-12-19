@@ -25,7 +25,7 @@ import { ghiMayDaGoGoi } from "./may-da-go.ts";
 import { cheDoGuiMay, daGoTaiMay, doiGoiCai, lenhCho, xongLenh } from "./lenh-may.ts";
 import { hoSoDns, thietBiChoMay } from "./dns-gia-dinh.ts";
 import { nhanLichSuWeb } from "./web.ts";
-import { appChanCuaMay, mucAppThat, nhanDanhSachApp, tinHieuDanhSachApp } from "./app-may.ts";
+import { appChanCuaMay, mucAppThat, nhanDanhSachApp, tinHieuDanhSachApp, tuXepAppHoc } from "./app-may.ts";
 import { xuLyConSao } from "./api-sao.ts";
 // S3 thiết kế 06/11 (L13): PIN theo bé, Ba Mẹ dùng máy, bé đang đăng nhập trên máy dùng chung
 import { xuLyMayS3 } from "./api-s3.ts";
@@ -136,6 +136,8 @@ async function xuLyMay0(req: Request, p: string[]): Promise<Response> {
       const kq = await nhanDanhSachApp(may, b);
       // L7: app Ba Mẹ cho phép theo TÊN lúc thiết lập («Thêm app khác») ⇒ khớp với app thật máy vừa báo. Lỗi khớp không làm hỏng lượt gửi.
       try { await khopAppTheoTen(may); } catch (e) { console.error("khớp app theo tên lỗi", e); }
+      // #1394: app học (danh sách có sẵn / thể loại Giáo dục) Ba Mẹ chưa đặt ⇒ tự xếp «Không tính phút» — SAU khớp theo tên (lựa chọn của Ba Mẹ thắng)
+      try { await tuXepAppHoc(may); } catch (e) { console.error("tự xếp app học lỗi", e); }
       return json(kq);
     }
     if (d === "go") return json(await goCoMatKhau(may, b.dinhDanh, b.matKhau));

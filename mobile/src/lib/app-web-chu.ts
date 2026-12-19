@@ -17,7 +17,11 @@ export const MAU_NHOM: Record<Nhom, string> = { tinh_phut: "#D9AE57", khong_tinh
 export const cheDoTu = (x: { cheDo?: string | null; cheDoChan?: string | null } | null | undefined): CheDo =>
   (x?.cheDo ?? x?.cheDoChan) === "mo_het" ? "mo_het" : "theo_danh_sach";
 
-export type DongDs = { ten: string; kieu: Kieu; nhom: Nhom; muc: string[]; phutHomNay: number; theoCaNha: boolean; choKhop?: boolean };
+/** `tuDong` (#1394): máy chủ tự xếp «Không trừ sao» — trang_hoc (mọi trang .edu / .edu.vn) · app_hoc (app học máy báo lên); Ba Mẹ đổi / bỏ thì hết nhãn. */
+export type DongDs = { ten: string; kieu: Kieu; nhom: Nhom; muc: string[]; phutHomNay: number; theoCaNha: boolean; choKhop?: boolean; tuDong?: "trang_hoc" | "app_hoc" };
+
+/** #1394: nhãn nhỏ cho mục tự động — Ba Mẹ biết vì sao mục nằm ở «Không trừ sao». */
+const NHAN_TU_DONG: Record<NonNullable<DongDs["tuDong"]>, string> = { trang_hoc: "Tự động · trang học", app_hoc: "Tự động · app học" };
 /** #1018: lời xin tệp HTML trên máy — loai mo_tep, kieu «tep», muc = URL file:///, ten = tên tệp. */
 export type XinDs = { id: string; loai: "mo_web" | "cai_app" | "mo_tep"; kieu: Kieu | "tep"; muc: string | null; ten: string | null; lyDo: string | null; luc: string; may: string | null };
 export type DanhSach = {
@@ -44,6 +48,6 @@ export type BoQua = { id: string; con: string; tenCon: string; loai: string; kie
 export const hangCua = (d: DanhSach, kieu: Kieu) => [...d[kieu].tinhPhut, ...d[kieu].khongTinhPhut];
 
 /** «Hôm nay 39 phút» (cả hai nhóm — bàn them-g7g1cel5@v11 bỏ «−N sao») / «Hôm nay chưa dùng». */
-export const phuHomNay = (h: Pick<DongDs, "nhom" | "phutHomNay" | "choKhop">, web?: boolean) =>
-  h.choKhop ? "Chờ máy của con báo app này" : !h.phutHomNay ? `Hôm nay chưa ${web ? "vào" : "dùng"}`
-    : `Hôm nay ${chuPhut(h.phutHomNay)}`;
+export const phuHomNay = (h: Pick<DongDs, "nhom" | "phutHomNay" | "choKhop" | "tuDong">, web?: boolean) =>
+  (h.tuDong && NHAN_TU_DONG[h.tuDong] ? `${NHAN_TU_DONG[h.tuDong]} · ` : "")
+  + (h.choKhop ? "Chờ máy của con báo app này" : !h.phutHomNay ? `Hôm nay chưa ${web ? "vào" : "dùng"}` : `Hôm nay ${chuPhut(h.phutHomNay)}`);

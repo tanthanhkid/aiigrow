@@ -271,7 +271,8 @@ Thanh: *"danh sách ứng dụng load trực tiếp từ máy thực tế để 
   giữ ⇒ **409 `can_gui_du`** (agent gửi đủ). 200 `{ok, bam, soApp}`. ≤ 1500 app/máy; icon > 16 KB base64 bị bỏ icon.
   App: `khoa` (duy nhất trong máy: Win32 `exe:<đường dẫn>`, Store `appx:<PackageFamilyName>`, bundle id, package), `muc` (định danh để xếp/chặn — tên exe
   chính / Name gói Store / bundle id / package; máy chủ hạ chữ thường), `ten`, `nguon` (registry | start | store | applications | user-applications | launcher),
-  `nhaPhatHanh`, `teamId` (Mac), `duongDan`, `thuMuc` (Windows: thư mục cài, không gửi thư mục quá rộng), `phienBan`, `sha256` (exe Windows), `icon` (PNG base64 icon THẬT trích từ máy, 96 px, ≤ 64 KB base64), `iconBam` (SHA-256 hex của byte PNG).
+  `nhaPhatHanh`, `teamId` (Mac), `duongDan`, `thuMuc` (Windows: thư mục cài, không gửi thư mục quá rộng), `phienBan`, `sha256` (exe Windows), `icon` (PNG base64 icon THẬT trích từ máy, 96 px, ≤ 64 KB base64), `iconBam` (SHA-256 hex của byte PNG), `theLoai` (#1394, tuỳ chọn: Mac gửi `LSApplicationCategoryType`, vd `public.app-category.education`).
+  #1394: app học (danh sách có sẵn theo tên / định danh trong `server/lib/luat-app.ts`, hoặc `theLoai` Giáo dục — trừ danh sách «không tự mở», vd Roblox) mà nhà chưa có luật ⇒ máy chủ tự xếp «Không tính phút» cả nhà (`tu_dong = app_hoc`), không thành «app mới» chờ Ba Mẹ xếp.
   Icon theo băm: chỉ gửi `icon` khi app mới / icon đổi; gửi `iconBam` không kèm ảnh mà băm trùng ⇒ máy chủ giữ ảnh cũ. 200 có `thieuIcon: [khoa]` (băm có, ảnh chưa) ⇒ lượt sau gửi kèm ảnh.
 - `dong-bo` (Win/Mac) và `nhip` (Android) trả thêm ở gốc `danhSachApp: {bam, yeuCau}` — `yeuCau` đổi (Ba Mẹ bấm Làm mới) ⇒ gửi đủ; `bam` lệch ⇒ gửi phần đổi/đủ.
 - `dong-bo.windows.blockedApps: [{muc, duongDan?, thuMuc?, sha256?, nhaPhatHanh?, teamId?}]` — app Ba Mẹ đặt Chặn, kèm định danh thật của CHÍNH máy này;

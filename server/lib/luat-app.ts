@@ -135,8 +135,52 @@ export function khoaSo(muc: string) {
   if (muc.includes(".") && !muc.endsWith(".exe")) {
     const p = muc.split(".");
     for (let i = 1; i < p.length - 1; i++) ds.push(p.slice(i).join("."));
+    // #1394: «edu» là nhãn cuối (scratch.mit.edu) — vòng trên bỏ nhãn cuối nên không ra «edu»; thêm riêng để mục tự động «edu» khớp
+    if (p.length > 1 && p[p.length - 1] === "edu") ds.push("edu");
   }
   return ds;
+}
+
+// ---------------------------------------------------------------- #1394: tự động «Không tính phút» cho trang học + app học
+// Ba Mẹ đã tự đặt mục đó (Tính phút / Không tính phút / bỏ khỏi danh sách — cả nhà hay riêng một Con) ⇒ theo Ba Mẹ; chưa đặt ⇒ tự động «Không tính phút».
+/** Trang học: mọi tên miền đuôi `.edu` / `.edu.vn` (gồm tên miền con). Chỉ khớp ĐÚNG nhãn cuối — education.com, edu.com.vn, fakeedu.vn không khớp. */
+export const TRANG_HOC_TU_DONG = ["edu", "edu.vn"] as const;
+export const laTrangHocTuDong = (mucTho: unknown) => {
+  const m = chuanMuc(mucTho);
+  return !!m && TRANG_HOC_TU_DONG.some((d) => m === d || m.endsWith(`.${d}`));
+};
+export type TuDong = "trang_hoc" | "app_hoc";
+type LuatAo = { child_id: string; muc: string; ten: string; loai: LoaiMuc; nhom: NhomGiaiTri; het: Date | null; tu_dong: TuDong };
+/** Mục «edu» / «edu.vn» KHÔNG lưu trong app_rules: dựng trong bộ nhớ như luật CẢ NHÀ «Không tính phút» khi nhà chưa có dòng cả nhà cho đúng mục đó
+ *  (Ba Mẹ đổi nhóm ⇒ dòng thật thắng; Ba Mẹ bỏ ⇒ dòng «loai_tru» giữ chỗ, không tự thêm lại). `luat` phải gồm cả dòng loai_tru của cả nhà. */
+export function themTrangHocTuDong<T extends { child_id: string; muc: string }>(luat: T[], chiMuc?: readonly string[]): (T | LuatAo)[] {
+  const ao = TRANG_HOC_TU_DONG.filter((m) => (!chiMuc || chiMuc.includes(m)) && !luat.some((l) => !l.child_id && l.muc === m))
+    .map((m): LuatAo => ({ child_id: "", muc: m, ten: m, loai: "hoc", nhom: "khac", het: null, tu_dong: "trang_hoc" }));
+  return ao.length ? [...luat, ...ao] : luat;
+}
+
+/** App học có sẵn (gieo trong mã, như ALLOWLIST_HE_THONG): so theo TÊN app máy báo (bỏ dấu, chữ thường, chỉ chữ + số) — cùng tên trên mọi nền;
+ *  và theo định danh đã biết. App mới máy báo lên mà khớp ⇒ tự xếp «Không tính phút» (app-may.ts › tuXepAppHoc). */
+const TEN_APP_HOC = new Set(["khanacademy", "khanacademykids", "scratch", "scratch3", "scratchdesktop", "scratchjr", "olm", "olmvn", "vioedu", "duolingo",
+  "hocmai", "hocmaivn", "vuihoc", "vuihocvn", "monkeyjunior", "monkeystories", "googleclassroom", "classroom", "microsoftteams", "teams",
+  "zoom", "zoomworkplace", "zoomcloudmeetings", "minecrafteducation", "minecrafteducationedition"]);
+const MUC_APP_HOC = new Set(["org.khanacademy.android", "org.khanacademy.khanacademyapp", "org.khankids.android", "scratch 3.exe", "edu.mit.scratch.scratch3",
+  "org.scratchjr.android", "com.duolingo", "com.duolingo.duolingoapp", "com.google.android.apps.classroom", "com.microsoft.teams", "com.microsoft.teams2",
+  "us.zoom.videomeetings", "us.zoom.xos", "zoom.exe", "com.mojang.minecraftedu", "microsoft.minecrafteducationedition"]);
+/** «Không tự mở»: game tự đăng ký thể loại Giáo dục — không tự xếp dù máy báo thể loại education. Minecraft Education (app học thật) không ở đây. */
+const KHONG_TU_MO_MUC = new Set(["robloxplayerbeta.exe", "roblox.exe", "robloxplayerlauncher.exe", "com.roblox.robloxplayer", "com.roblox.client", "roblox.com"]);
+const KHONG_TU_MO_TEN = new Set(["roblox", "robloxplayer"]);
+const khoaTenApp = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
+/** Thể loại máy báo (Mac: LSApplicationCategoryType «public.app-category.education»; Store / CH Play: «Education») ⇒ «education» | null. */
+export const theLoaiApp = (v: unknown): string | null => {
+  const t = String(v ?? "").trim().toLowerCase().replace(/^public\.app-category\./, "").replace(/[^a-z0-9_-]/g, "").slice(0, 40);
+  return t || null;
+};
+/** App này tự vào «Không tính phút»? (định danh / tên trong danh sách có sẵn, hoặc thể loại Giáo dục) — trừ danh sách «không tự mở». */
+export function laAppHocTuDong(a: { muc: unknown; ten?: unknown; theLoai?: unknown }): boolean {
+  const m = String(a.muc ?? "").trim().toLowerCase(), t = khoaTenApp(a.ten);
+  if (!m || KHONG_TU_MO_MUC.has(m) || (t && KHONG_TU_MO_TEN.has(t))) return false;
+  return MUC_APP_HOC.has(m) || (!!t && TEN_APP_HOC.has(t)) || theLoaiApp(a.theLoai) === "education";
 }
 
 type KetQuaLuat = { loai: LoaiMuc | "he_thong" | "chua_phan_loai"; nhom: NhomGiaiTri | null; nguon: "he_thong" | "con" | "gia_dinh" | null };
@@ -145,10 +189,11 @@ export async function phanLoai(fam: string, con: string, mucTho: unknown, t: Q =
   const muc = chuanMuc(mucTho);
   const khoa = khoaSo(muc);
   if (laAppAiiGrow(muc) || khoa.some((k) => allowlistHieuLuc().includes(k))) return { loai: "he_thong", nhom: null, nguon: "he_thong" };
-  const ds = await t<{ child_id: string; muc: string; loai: LoaiMuc; nhom: NhomGiaiTri }>(
+  // #1394: + «edu» / «edu.vn» tự động khi nhà chưa có dòng cả nhà cho mục đó (dòng loai_tru cả nhà cũng nằm trong kết quả ⇒ chặn mục tự động)
+  const ds = themTrangHocTuDong(await t<{ child_id: string; muc: string; loai: LoaiMuc; nhom: NhomGiaiTri }>(
     `select child_id, muc, loai, nhom from app_rules where family_id = $1 and child_id in ('', $2) and muc = any($3::text[]) and (het is null or het > now())
        and loai <> 'chan'`,
-    [fam, con, khoa]);
+    [fam, con, khoa]), khoa);
   // khớp cụ thể hơn thắng (mục dài hơn), luật riêng của Con thắng luật gia đình
   ds.sort((a, b) => b.muc.length - a.muc.length || (b.child_id ? 1 : 0) - (a.child_id ? 1 : 0));
   const r = ds[0];
@@ -159,7 +204,7 @@ export async function phanLoai(fam: string, con: string, mucTho: unknown, t: Q =
 export function phanLoaiTu(luat: { child_id: string; muc: string; loai: string }[], con: string, mucTho: unknown, allow = allowlistHieuLuc()): LoaiMuc | "he_thong" | "chua_phan_loai" {
   const khoa = khoaSo(chuanMuc(mucTho));
   if (laAppAiiGrow(khoa[0]) || khoa.some((k) => allow.includes(k))) return "he_thong";
-  const r = luat.filter((l) => l.loai !== "chan" && khoa.includes(l.muc) && (l.child_id === "" || l.child_id === con))
+  const r = themTrangHocTuDong(luat, khoa).filter((l) => l.loai !== "chan" && khoa.includes(l.muc) && (l.child_id === "" || l.child_id === con))
     .sort((a, b) => b.muc.length - a.muc.length || (b.child_id ? 1 : 0) - (a.child_id ? 1 : 0))[0];
   return r && r.loai !== LOAI_TRU ? (r.loai as LoaiMuc) : "chua_phan_loai";
 }
@@ -171,7 +216,10 @@ export async function boMucChoCon(t: Q, fam: string, con: string, mucTho: unknow
   if (!muc) return false;
   await khoaLuat(t, fam, con, muc);
   const caNha = (await t<{ ten: string }>(`select ten from app_rules where family_id = $1 and child_id = '' and muc = $2 and loai in ('hoc', 'giai_tri')
-    and (het is null or het > now())`, [fam, muc]))[0];
+    and (het is null or het > now())`, [fam, muc]))[0]
+    // #1394: «edu» / «edu.vn» tự động (không lưu) coi như luật cả nhà khi nhà chưa có dòng cả nhà cho mục đó
+    ?? ((TRANG_HOC_TU_DONG as readonly string[]).includes(muc) && !(await t(`select 1 from app_rules where family_id = $1 and child_id = '' and muc = $2`, [fam, muc])).length
+      ? { ten: muc } : undefined);
   if (caNha) {
     const r = await t(`insert into app_rules(family_id, child_id, muc, ten, loai, nhom, het) values ($1,$2,$3,$4,'loai_tru','khac',null)
       on conflict (family_id, child_id, muc) do update set loai = 'loai_tru', het = null where app_rules.loai <> 'loai_tru' returning muc`, [fam, con, muc, caNha.ten]);
@@ -180,7 +228,26 @@ export async function boMucChoCon(t: Q, fam: string, con: string, mucTho: unknow
   }
   const xoa = await t<{ ten: string }>(`delete from app_rules where family_id = $1 and child_id = $2 and muc = $3 and loai <> 'loai_tru' returning ten`, [fam, con, muc]);
   if (xoa.length) await xongLoiXinTheoMuc(t, fam, con, { muc, ten: xoa[0].ten }, { trangThai: "bo_qua" });   // #962
+  // #1394: trang .edu / .edu.vn bỏ khỏi danh sách ⇒ giữ dòng «loai_tru» riêng Con — xoá trắng thì mục tự động «edu» / «edu.vn» lại mở nó
+  if (laTrangHocTuDong(muc)) {
+    const r = await t(`insert into app_rules(family_id, child_id, muc, ten, loai, nhom, het) values ($1,$2,$3,$3,'loai_tru','khac',null)
+      on conflict (family_id, child_id, muc) do update set loai = 'loai_tru', het = null where app_rules.loai <> 'loai_tru' returning muc`, [fam, con, muc]);
+    return xoa.length > 0 || r.length > 0;
+  }
   return xoa.length > 0;
+}
+
+/** #1394: bỏ một mục khỏi danh sách CẢ NHÀ. Mục tự động (app tự xếp — app_rules.tu_dong, hoặc «edu» / «edu.vn», hoặc trang .edu đang được
+ *  mục tự động mở) ⇒ giữ dòng cả nhà «loai_tru» (không tự thêm lại lần sau); mục khác ⇒ xoá như cũ. */
+async function boMucCaNha(t: Q, fam: string, muc: string) {
+  await khoaLuat(t, fam, "", muc);
+  const cu = (await t<{ tu_dong: string | null; loai: string }>(`select tu_dong, loai from app_rules where family_id = $1 and child_id = '' and muc = $2`, [fam, muc]))[0];
+  if (!(cu?.tu_dong || laTrangHocTuDong(muc))) return xoaLuat(fam, { con: "", muc }, t);
+  if (cu?.loai === LOAI_TRU) return muc;
+  const r = await t<{ ten: string }>(`insert into app_rules(family_id, child_id, muc, ten, loai, nhom, het) values ($1,'',$2,$2,'loai_tru','khac',null)
+    on conflict (family_id, child_id, muc) do update set loai = 'loai_tru', het = null, tu_dong = null returning ten`, [fam, muc]);
+  if (r.length) await xongLoiXinTheoMuc(t, fam, "", { muc, ten: r[0].ten }, { trangThai: "bo_qua" });
+  return muc;
 }
 
 /** Ba Mẹ thêm / đổi nhóm một mục của danh sách (FR-02.02). `con` '' = cả gia đình. `het` = hết hạn (phê duyệt Lần này / Hôm nay — cũ).
@@ -192,7 +259,7 @@ export async function datLuat(fam: string, b: { con?: string; muc: unknown; ten?
   // app cũ «Chặn» = bỏ khỏi danh sách: của một Con ⇒ boMucChoCon (đè cả luật cả nhà cho Con đó); cả nhà ⇒ xoá luật cả nhà
   if (b.loai === "chan" || b.loai === LOAI_TRU) {
     if (b.con) { await boMucChoCon(t, fam, b.con, muc); return muc; }
-    return xoaLuat(fam, { con: "", muc }, t);
+    return boMucCaNha(t, fam, muc);
   }
   const loai = b.loai === "tinh_phut" ? "giai_tri" : b.loai === "khong_tinh_phut" ? "hoc" : ["hoc", "giai_tri"].includes(String(b.loai)) ? String(b.loai) : null;
   if (!loai) throw new LoiNghiepVu("loai_sai", "Chọn «Trừ sao» hoặc «Không trừ sao»");
@@ -201,8 +268,9 @@ export async function datLuat(fam: string, b: { con?: string; muc: unknown; ten?
   const con = b.con ?? "";
   if (con && !(await t(`select 1 from children where id = $1 and family_id = $2`, [con, fam])).length) throw new LoiNghiepVu("khong_thay", "Không thấy hồ sơ Con", 404);
   await khoaLuat(t, fam, con, muc);   // mọi đường ghi (duyệt yêu cầu, web…) cũng xếp hàng sau lượt xếp / hoàn tác đang chạy; khoá lồng nhau không sao
+  // #1394: Ba Mẹ tự đặt ⇒ bỏ dấu «tự động» (tu_dong) — từ đây mục theo Ba Mẹ
   await t(`insert into app_rules(family_id, child_id, muc, ten, loai, nhom, het) values ($1,$2,$3,$4,$5,$6,$7)
-           on conflict (family_id, child_id, muc) do update set ten = excluded.ten, loai = excluded.loai, nhom = excluded.nhom, het = excluded.het`,
+           on conflict (family_id, child_id, muc) do update set ten = excluded.ten, loai = excluded.loai, nhom = excluded.nhom, het = excluded.het, tu_dong = null`,
     [fam, con, muc, String(b.ten ?? muc).slice(0, 80), loai, nhom, b.het ?? null]);
   await xongLoiXinTheoMuc(t, fam, con, { muc, ten: b.ten }, { trangThai: "dong_y", loai, het: b.het ?? null });   // #962
   return muc;
@@ -290,9 +358,11 @@ export async function xongLoiXinTheoMuc(t: Q, fam: string, con: string, o: { muc
   return ids.length;
 }
 
-export const dsLuat = (fam: string, t: Q = q) =>
-  t<{ child_id: string; muc: string; ten: string; loai: LoaiMuc; nhom: NhomGiaiTri; het: Date | null }>(
-    `select child_id, muc, ten, loai, nhom, het from app_rules where family_id = $1 and (het is null or het > now()) and loai <> 'chan' order by ten`, [fam]);
+/** Luật còn hiệu lực của cả nhà (mọi Con) — kèm «edu» / «edu.vn» tự động (#1394, `tu_dong` = trang_hoc) khi nhà chưa có dòng cả nhà cho mục đó.
+ *  `tu_dong`: app_hoc = app máy báo lên được tự xếp (app-may.ts › tuXepAppHoc) · null = Ba Mẹ đặt. */
+export const dsLuat = async (fam: string, t: Q = q) =>
+  themTrangHocTuDong(await t<{ child_id: string; muc: string; ten: string; loai: LoaiMuc; nhom: NhomGiaiTri; het: Date | null; tu_dong: TuDong | null }>(
+    `select child_id, muc, ten, loai, nhom, het, tu_dong from app_rules where family_id = $1 and (het is null or het > now()) and loai <> 'chan' order by ten`, [fam]));
 
 /** Allowlist hệ thống hiệu lực: danh sách trong mã + mục Admin AiiLab thêm ở /admin. */
 export const allowlistHieuLuc = () => (heThong.allowlistThem.length ? [...ALLOWLIST_HE_THONG, ...heThong.allowlistThem] : ALLOWLIST_HE_THONG);

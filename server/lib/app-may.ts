@@ -10,7 +10,8 @@ import { createHash } from "node:crypto";
 import { one, q, tx, type Q } from "./db.ts";
 import type { May } from "./gia-dinh.ts";
 import { LoiNghiepVu } from "./loi.ts";
-import { allowlistHieuLuc, boMucChoCon, laCongCuHeThong, laTrinhDuyet, datLuat, dsLuat, khoaSo, luatHienCo, xoaLuat, NHOM_GT, type LoaiMuc } from "./luat-app.ts";
+import { allowlistHieuLuc, boMucChoCon, chuanMuc, laAppAiiGrow, laAppHocTuDong, laCongCuHeThong, laTrinhDuyet, datLuat, dsLuat, khoaSo, luatHienCo, theLoaiApp,
+  xoaLuat, xongLoiXinTheoMuc, NHOM_GT, type LoaiMuc } from "./luat-app.ts";
 import type { NhomDs } from "./chan-co-ban.ts";
 import { kieuMuc } from "./chinh-sach.ts";
 import { idConMay } from "./may-nhieu-con.ts";
@@ -26,10 +27,13 @@ const B64 = /^[A-Za-z0-9+/]+=*$/;
 type AppVao = {
   khoa?: unknown; muc?: unknown; ten?: unknown; nguon?: unknown; nhaPhatHanh?: unknown; teamId?: unknown;
   duongDan?: unknown; thuMuc?: unknown; phienBan?: unknown; sha256?: unknown; icon?: unknown; iconBam?: unknown;
+  /** #1394: thể loại app (Mac: LSApplicationCategoryType) — «education» ⇒ tự xếp «Không tính phút» (tuXepAppHoc). Agent cũ không gửi. */
+  theLoai?: unknown;
 };
 type AppSach = {
   khoa: string; muc: string; ten: string; nguon: string | null; nha_phat_hanh: string | null; team_id: string | null;
   duong_dan: string | null; thu_muc: string | null; phien_ban: string | null; sha256: string | null; icon: string | null; icon_bam: string | null;
+  the_loai: string | null;
 };
 type DongApp = AppSach & { device_id: string; thay_luc: Date };
 
@@ -65,10 +69,11 @@ export function sachApp(a: AppVao, giuHoa = false): AppSach | null {
     khoa, muc, ten, nguon: NGUON.has(String(a.nguon)) ? String(a.nguon) : null, nha_phat_hanh: chu(a.nhaPhatHanh, 160),
     team_id: team && /^[A-Z0-9]{4,20}$/i.test(team) ? team.toUpperCase() : null,
     duong_dan: chu(a.duongDan, 400), thu_muc: chu(a.thuMuc, 400), phien_ban: chu(a.phienBan, 60), sha256: sha, icon, icon_bam: iconBam,
+    the_loai: theLoaiApp(a.theLoai),
   };
 }
 
-const COT = ["khoa", "muc", "ten", "nguon", "nha_phat_hanh", "team_id", "duong_dan", "thu_muc", "phien_ban", "sha256", "icon", "icon_bam"] as const;
+const COT = ["khoa", "muc", "ten", "nguon", "nha_phat_hanh", "team_id", "duong_dan", "thu_muc", "phien_ban", "sha256", "icon", "icon_bam", "the_loai"] as const;
 
 async function ghiApp(t: Q, mayId: string, ds: AppSach[]) {
   // gộp trùng khoa trong một lô (bản sau thắng) rồi ghi theo khúc 200 dòng (giới hạn tham số của Postgres: 65535)
@@ -119,6 +124,36 @@ export async function nhanDanhSachApp(may: May, b: Record<string, unknown>) {
     // icon có băm mà máy chủ chưa có ảnh ⇒ agent gửi kèm ảnh ở lượt sau (phần đổi)
     const thieuIcon = (await t<{ khoa: string }>(`select khoa from app_may where device_id = $1 and icon_bam is not null and icon is null limit 500`, [may.id])).map((x) => x.khoa);
     return { ok: true, bam, soApp: n, thieuIcon };
+  });
+}
+
+/** #1394: app học máy vừa báo (có trong danh sách app học có sẵn — luat-app.ts › laAppHocTuDong — hoặc thể loại Giáo dục, trừ danh sách «không tự mở»)
+ *  mà nhà CHƯA có luật nào cho mục đó (cả nhà hay riêng Con nào, kể cả dòng «loai_tru» Ba Mẹ đã bỏ) ⇒ tự xếp «Không tính phút» cả nhà, đánh dấu
+ *  tu_dong = app_hoc (Danh sách hiện «Tự động · app học»). Có luật ⇒ không «app mới» chờ Ba Mẹ xếp; lời xin đang chờ cùng app coi như đã mở.
+ *  Ba Mẹ đã đặt (Tính phút / Không tính phút / bỏ) ⇒ không đụng. → số app vừa tự xếp. */
+export async function tuXepAppHoc(may: Pick<May, "id" | "family_id">) {
+  const app = await q<{ muc: string; ten: string; the_loai: string | null }>(`select muc, ten, the_loai from app_may where device_id = $1`, [may.id]);
+  const allow = allowlistHieuLuc();
+  const hoc = new Map<string, string>();
+  for (const a of app) {
+    const muc = chuanMuc(a.muc);
+    if (!muc || hoc.has(muc) || !laAppHocTuDong({ muc, ten: a.ten, theLoai: a.the_loai })) continue;
+    if (laAppAiiGrow(muc) || laTrinhDuyet(muc) || laCongCuHeThong(muc, a.ten) || khoaSo(muc).some((k) => allow.includes(k))) continue;   // hệ thống luôn mở sẵn
+    hoc.set(muc, a.ten);
+  }
+  if (!hoc.size) return 0;
+  return tx(async (t) => {
+    const co = new Set((await t<{ muc: string }>(`select distinct muc from app_rules where family_id = $1 and muc = any($2::text[])`, [may.family_id, [...hoc.keys()]])).map((x) => x.muc));
+    let n = 0;
+    for (const [muc, ten] of hoc) {
+      if (co.has(muc)) continue;
+      const r = await t(`insert into app_rules(family_id, child_id, muc, ten, loai, nhom, het, tu_dong) select $1, '', $2, $3, 'hoc', 'khac', null, 'app_hoc'
+        where not exists (select 1 from app_rules where family_id = $1 and muc = $2) on conflict (family_id, child_id, muc) do nothing returning muc`, [may.family_id, muc, ten.slice(0, 80)]);
+      if (!r.length) continue;
+      n++;
+      await xongLoiXinTheoMuc(t, may.family_id, "", { muc, ten }, { trangThai: "dong_y", loai: "hoc" });
+    }
+    return n;
   });
 }
 

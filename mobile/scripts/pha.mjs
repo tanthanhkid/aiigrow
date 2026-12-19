@@ -1074,6 +1074,11 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-ung-dung-them (đã chọn)", "/ung-dung/them?con=c1", "Minecraft có trừ sao không?", { truoc: async () => { await di("/ung-dung/them?con=c1"); await doi("Thêm app cho");
       await go("Tìm app", "Minecraft"); await doi("Kết quả cho"); await nhanChuot(await viTriYen(`() => document.querySelector('[role="checkbox"]')`)); } }),
     M("bm-web", "/web/c1", "Thêm trang web cho"),
+    // #1394: trang .edu / .edu.vn và app học máy chủ tự xếp «Không trừ sao» ⇒ nhãn nhỏ «Tự động · …» ở hàng
+    M("bm-web (trang học tự động · #1394)", "/web/c1", "Tự động · trang học", { kb: { "GET con/c1/danh-sach": dsCon("c1", KEN, { web: { tinhPhut: [hangDs("youtube.com", "web", "tinh_phut", ["youtube.com"], 18)],
+      khongTinhPhut: [hangDs("edu.vn", "web", "khong_tinh_phut", ["edu.vn"], 12, { theoCaNha: true, tuDong: "trang_hoc" }), hangDs("khanacademy.org", "web", "khong_tinh_phut", ["khanacademy.org"], 25)] } }) } }),
+    M("bm-ung-dung (app học tự động · #1394)", "/ung-dung?con=c1", "Tự động · app học", { kb: { "GET con/c1/danh-sach": dsCon("c1", KEN, { app: { tinhPhut: [hangDs("Roblox", "app", "tinh_phut", ["roblox.exe"], 39)],
+      khongTinhPhut: [hangDs("Khan Academy", "app", "khong_tinh_phut", ["org.khanacademy.android"], 25, { theoCaNha: true, tuDong: "app_hoc" })] } }) } }),
     // đúng ca bàn bm2-web: con đang xin mở một trang web (tiktok.com)
     M("bm-web (con xin web)", "/web/c1", "chưa có trong danh sách được mở", { kb: { "GET con/c1/danh-sach": dsCon("c1", KEN, { dangXin: [{ ...XIN_YT, id: "y6", loai: "mo_web", kieu: "web", muc: "tiktok.com", ten: "tiktok.com" }] }) } }),
     M("bm-web (luôn mở theo hệ thống · #752)", "/web/c1", "Luôn mở theo hệ thống", { kb: { "GET con/c1/web": { ...coBan["GET con/c1/web"], heThong: ["classroom.google.com", "teams.microsoft.com", "zoom.us"] } } }),
