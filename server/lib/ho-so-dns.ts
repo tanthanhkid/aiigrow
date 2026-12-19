@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import type { ChinhSachChung } from "./chinh-sach.ts";
 import { lichMo } from "./chuyen-doi.ts";
 import { gioDiaPhuong, laCuoiTuan, trongKhung, type Khung } from "./gio.ts";
+import { boDuoi, boGachCuoi } from "./chuoi-tuyen-tinh.ts";
 
 export const LOAI_THIET_BI_DNS = ["agent", "tv", "console", "khac"] as const;
 export type LoaiThietBiDns = (typeof LOAI_THIET_BI_DNS)[number];
@@ -42,7 +43,7 @@ export function chinhSachDns(cs: ChinhSachChung, tb: { nhan: string; ten: string
 }
 
 /** Chuẩn tên miền truy vấn: chữ thường, bỏ dấu chấm cuối. */
-export const chuanTenMien = (s: unknown) => String(s ?? "").trim().toLowerCase().replace(/\.+$/, "").slice(0, 253);
+export const chuanTenMien = (s: unknown) => boDuoi(String(s ?? "").trim().toLowerCase(), ".").slice(0, 253);
 const khop = (ten: string, ds: string[]) => ds.some((d) => ten === d || ten.endsWith(`.${d}`));
 
 function trongLichMo(c: ChinhSachDns, now: Date) {
@@ -80,7 +81,7 @@ export interface NhaCungCapDns {
 
 /** Resolver tự host nhẹ: DoH `https://<gốc>/dns-query/<nhãn>`, DoT `<nhãn>.<gốc>`; kéo GET /api/dns/chinh-sach/<nhãn>, gửi POST /api/dns/nhat-ky. */
 export function tuHost(o: { goc?: string; ipv4?: string[] } = {}): NhaCungCapDns {
-  const goc = (o.goc ?? process.env.AIIGROW_DNS_GOC ?? "dns.aiigrow.vn").replace(/^https?:\/\//, "").replace(/\/+$/, "");
+  const goc = boGachCuoi((o.goc ?? process.env.AIIGROW_DNS_GOC ?? "dns.aiigrow.vn").replace(/^https?:\/\//, ""));
   const ipv4 = o.ipv4 ?? (process.env.AIIGROW_DNS_IPV4 ?? "").split(",").map((x) => x.trim()).filter(Boolean);
   return {
     loai: "tu_host",

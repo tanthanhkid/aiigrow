@@ -17,6 +17,7 @@ import type { May } from "./gia-dinh.ts";
 import type { Policy } from "./may-con.ts";
 import { cheDoCua as cheDoConCua, nhanNhom, nhomTuLoai, type NhomDs } from "./chan-co-ban.ts";
 import { truPhutChoi } from "./so-sao.ts";
+import { boGachCuoi } from "./chuoi-tuyen-tinh.ts";
 
 const NGAY = /^\d{4}-\d{2}-\d{2}$/;
 const TEN_MIEN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
@@ -216,7 +217,7 @@ export function chuanHoaDuongDan(v: unknown): { mien: string | null; gopVe?: { t
   if (!mien) return { mien: null };
   const tho = String(v ?? "").trim();
   let duong = "";
-  try { duong = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(tho) ? tho : `https://${tho.replace(/^\/\//, "")}`).pathname.replace(/\/+$/, ""); } catch { /* không có đường dẫn */ }
+  try { duong = boGachCuoi(new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(tho) ? tho : `https://${tho.replace(/^\/\//, "")}`).pathname); } catch { /* không có đường dẫn */ }
   return duong ? { mien, gopVe: { tu: (mien + duong.toLowerCase()).slice(0, 200), ve: mien } } : { mien };
 }
 

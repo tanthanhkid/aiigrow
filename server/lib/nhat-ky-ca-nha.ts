@@ -47,7 +47,7 @@ const TEN_NEN: Record<string, string> = { windows: "Laptop", mac: "MacBook", ios
 /** Tên máy hệ điều hành / hãng tự đặt: mẫu biết trước «DESKTOP-M01CK08», «LAPTOP-7Q2», «AIIGROW-CON», «WIN-…» (toàn HOA hoặc toàn thường — «desktop-abc12»
  *  qua .local / DNS), mã máy Samsung «SM-T225». Tên Ba Mẹ đặt («PC-2», «PC-2024», «Laptop-Ken») giữ nguyên. */
 const laTenMayKyThuat = (t: string) => (/^(desktop|laptop|aiigrow|win)-[a-z0-9-]+$/i.test(t) && (t === t.toUpperCase() || t === t.toLowerCase()))
-  || /^SM-[A-Z]\d{3,}[A-Z0-9]*$/.test(t);
+  || /^SM-[A-Z]\d{3}[A-Z0-9]*$/.test(t);
 /** #1066: tên máy trong nhật ký — tên Ba Mẹ đặt (tên hiện tại của máy, rồi tên lúc ghi); tên kỹ thuật ⇒ «Laptop của Bảo Anh». */
 export function tenMayNk(ten: unknown, nen?: string | null, tenCon?: string | null): string {
   const t = s(ten).trim().replace(/\.local$/i, "");

@@ -11,6 +11,7 @@ import { tenAppDep } from "./ten-app.ts";
 import { laTienTrinhNenWindows } from "./luat-app.ts";
 import { sqlMayCoBe } from "./hien-thi-may.ts";
 import { lamDeHieu } from "./cau-de-hieu.ts";
+import { giuaNgoacKep } from "./chuoi-tuyen-tinh.ts";
 
 // canh_bao_no (15/11, #266): «<Tên> đã nợ quá 1.000 sao» — công tắc «Cảnh báo nợ» trong cài đặt thông báo (tắt ⇒ vẫn có dòng, không đẩy)
 // xin_app (#970): lời con xin thêm app / web vào danh sách tách khỏi `yeu_cau` (giờ chỉ còn xin vay sao / lời xin khác) — công tắc riêng.
@@ -285,11 +286,11 @@ export async function dsThongBao(bm: BaMe, now = new Date(), daDoc?: DaDoc) {
     if (truoc && truoc.loai === "nop_nhiem_vu" && truoc.cuoiT - x.t <= GOP_PHUT * 60_000) {
       truoc.so += 1;
       truoc.cuoiT = x.t;
-      truoc.ten.push(/«(.*)»/.exec(x.tieu)?.[1] ?? "");
+      truoc.ten.push(giuaNgoacKep(x.tieu) ?? "");
       if (x.muc === "chu_y") truoc.muc = "chu_y";
       continue;
     }
-    gop.push({ ...x, cuoiT: x.t, ten: [/«(.*)»/.exec(x.tieu)?.[1] ?? ""] });
+    gop.push({ ...x, cuoiT: x.t, ten: [giuaNgoacKep(x.tieu) ?? ""] });
   }
   const dd = daDoc ?? await docDaDoc(bm.id);   // #1281: đọc theo từng thông báo (+ mốc đọc hết cũ)
   const ds: ThongBao[] = gop.slice(0, 100).map((g) => {

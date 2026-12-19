@@ -13,6 +13,7 @@ import { LINK_TESTFLIGHT, linkTaiWindowsGhep, thamSoTai, type NenTai } from "@/l
 import { Anh, Bt, Buoc, Canh, Chips, Dau, Khac, MuiTiep, NutTai, OMa, Tay } from "./Ban";
 import Chep from "./Chep";
 import TaiMay from "./TaiMay";
+import { boGachCuoi } from "@/lib/chuoi-tuyen-tinh.ts";
 
 const LINK_APK = "/tai/aiigrow.apk";
 const LINK_APK_CON = "/tai/aiigrow-con.apk";
@@ -23,7 +24,7 @@ export default async function TrangTai({ searchParams }: { searchParams: Promise
   const q = await searchParams;
   const t = thamSoTai(q, heDieuHanh(ua, h.get("sec-ch-ua-platform") ?? ""), ua);
   // gốc link chia sẻ: AIIGROW_APP_URL nếu cấu hình (cùng nguồn với tai/ghep), không tin header client gửi lên (link mang token gói cài)
-  const goc = (process.env.AIIGROW_APP_URL || "https://aiigrow.aiilab.vn").replace(/\/+$/, "");
+  const goc = boGachCuoi(process.env.AIIGROW_APP_URL || "https://aiigrow.aiilab.vn");
   const host = goc.replace(/^https?:\/\//, "");
   const duoi = t.g ? `?g=${encodeURIComponent(t.g)}${t.ma ? `&ma=${t.ma}` : ""}` : "";    // link chia sẻ mang sẵn mã gia đình ⇒ máy kia tự ghép
   const linkChia = `${goc}/tai${duoi}`;

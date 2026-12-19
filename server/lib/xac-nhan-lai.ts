@@ -15,6 +15,7 @@ import { dungMatKhau, kiemOtp, taoMaXacNhan, TIEN_TO_FB, type BaMe } from "./aut
 import { cauHinhMxh, giuLuotXacNhan, nguonDaGan, xacMinhLaiMxh } from "./dang-nhap-mxh.ts";
 import { chiBaMe } from "./quyen.ts";
 import { guiMail, type ThuGui } from "./mail.ts";
+import { coXuongDong } from "./chuoi-tuyen-tinh.ts";
 
 export type KenhMa = "sdt" | "email";
 /** Các cách xác nhận lại tài khoản này dùng được ngay lúc này. `den` = định danh đã che («0996 *** 765», «a***@gmail.com»). */
@@ -28,9 +29,12 @@ export const GIO_HEN_GO = 24;
 
 const thatSu = (env: Record<string, string | undefined>) => env.NODE_ENV === "production";
 
+/** «a***@miền» — như `d.replace(/^(.).*(@.*)$/, "$1***$2")` (O(n), S8786): @ cuối ở vị trí ≥ 1, không xuống dòng; khác thì giữ nguyên. */
+const cheEmail = (d: string) => { const a = d.lastIndexOf("@"); return a >= 1 && !coXuongDong(d) ? `${d[0]}***${d.slice(a)}` : d; };
+
 /** Che bớt định danh để hiện / báo «đã gửi mã tới …». */
 export const cheDinhDanh = (d: string) =>
-  d.startsWith(TIEN_TO_FB) ? "Facebook" : d.includes("@") ? d.replace(/^(.).*(@.*)$/, "$1***$2") : /^\d{9,11}$/.test(d) ? `${d.slice(0, 4)} *** ${d.slice(-3)}` : d;
+  d.startsWith(TIEN_TO_FB) ? "Facebook" : d.includes("@") ? cheEmail(d) : /^\d{9,11}$/.test(d) ? `${d.slice(0, 4)} *** ${d.slice(-3)}` : d;
 
 /** Kênh gửi mã cho định danh `d` (null = không gửi được lúc này). */
 export function kenhMa(d: string, env: Record<string, string | undefined> = process.env): KenhMa | null {
