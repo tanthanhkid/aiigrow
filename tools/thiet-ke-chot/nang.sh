@@ -5,8 +5,8 @@ KHOA=/tmp/aiigrow-viec-nang.lock
 for i in $(seq 90); do
   if mkdir "$KHOA" 2>/dev/null; then echo $$ > "$KHOA/pid"; break; fi
   # khoá mồ côi (tiến trình giữ khoá đã chết) ⇒ gỡ
-  p=$(cat "$KHOA/pid" 2>/dev/null); if [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null; then rm -rf "$KHOA"; continue; fi
-  [ "$i" = 90 ] && { echo "nang.sh: chờ khoá quá 15 phút, bỏ" >&2; exit 75; }
+  p=$(cat "$KHOA/pid" 2>/dev/null); if [[ -n "$p" ]] && ! kill -0 "$p" 2>/dev/null; then rm -rf "$KHOA"; continue; fi
+  [[ "$i" = 90 ]] && { echo "nang.sh: chờ khoá quá 15 phút, bỏ" >&2; exit 75; }
   sleep 10
 done
 trap 'rm -rf "$KHOA"' EXIT
