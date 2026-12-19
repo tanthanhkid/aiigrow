@@ -33,9 +33,10 @@ function nenAnhWeb(f: File): Promise<AnhNop> {
       cv.height = Math.max(1, Math.round(img.height * ti));
       cv.getContext("2d")?.drawImage(img, 0, 0, cv.width, cv.height);
       URL.revokeObjectURL(url);
-      for (const cl of [0.72, 0.6, 0.45, 0.32, 0.2]) {
-        const b64 = cv.toDataURL("image/jpeg", cl).split(",")[1] ?? "";
-        if (b64.length * 0.75 <= ANH_TOI_DA || cl === 0.2) return ok({ mime: "image/jpeg", base64: b64 });
+      const MUC = [0.72, 0.6, 0.45, 0.32, 0.2];
+      for (let i = 0; i < MUC.length; i++) {
+        const b64 = cv.toDataURL("image/jpeg", MUC[i]).split(",")[1] ?? "";
+        if (b64.length * 0.75 <= ANH_TOI_DA || i === MUC.length - 1) return ok({ mime: "image/jpeg", base64: b64 });
       }
     };
     img.onerror = () => { URL.revokeObjectURL(url); hong(new Error("anh")); };

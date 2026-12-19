@@ -63,11 +63,11 @@ export default function CaiDatThongBao() {
     <Man lui={{ chu: "" }} tieu="Cài đặt thông báo" noi={noi}>
       <MucTieu chu="Báo ngay" />
       <Nhom>
-        {BAO_NGAY.map(hang)}
+        {BAO_NGAY.map((x, i) => hang(x, i))}
         <Dong tieu="Máy của con mất bảo vệ" phu="Để con an toàn" trai={<OIcon ic="khien" />} phai={<NhanLuon />} />
       </Nhom>
       <MucTieu chu="Để biết" />
-      <Nhom>{DE_BIET.map(hang)}</Nhom>
+      <Nhom>{DE_BIET.map((x, i) => hang(x, i))}</Nhom>
       <BaoLoi loi={loiLam} />
     </Man>
   );

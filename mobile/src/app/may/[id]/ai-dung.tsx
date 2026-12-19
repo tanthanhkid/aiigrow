@@ -117,7 +117,7 @@ export default function MayNayAiDung() {
           {`hệ điều hành của Apple không cho đổi người dùng trên máy.${nguoiKhac && goc.size ? ` Muốn ${tenGoi(nguoiKhac.ten)} dùng ${tenNgan}, gỡ khỏi ${tenGoi(cm.ds.find((c) => c.gan)!.ten)} rồi ghép lại cho ${tenGoi(nguoiKhac.ten)}.` : ""}`}
         </HopChu>
       </> : <>
-        <TheDs>{ds.map(dong)}</TheDs>
+        <TheDs>{ds.map((c, k) => dong(c, k))}</TheDs>
         {so >= 2 ? (
           <HopChu loai="ngoc"><Chu kieu="rat" co={13} mau={M.chinhInk}>{`${so} bé = máy dùng chung. `}</Chu>Mở máy, bé chọn tên + PIN. Chơi chỉ trừ sao của bé đang dùng.</HopChu>
         ) : so === 1 ? (

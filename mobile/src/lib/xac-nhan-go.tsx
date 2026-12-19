@@ -134,7 +134,7 @@ export function XacNhanGo({ xn, tt, chuNut, dangChay, loi, lam, quenMk, choHen }
   return (
     <View style={{ marginTop: 12 }}>
       <ONhap nhan={`Mật khẩu đăng nhập AiiGrow của tài khoản ${xn.den || "này"}`} value={mk} onChangeText={setMk} secureTextEntry autoCapitalize="none" placeholder="••••••••" />
-      <Pressable onPress={() => { if (xn.ma) { tt.setCach("ma"); if (!gui) guiMa(); } else if (hen) tt.setCach("hen"); else quenMk(); }} accessibilityRole="link" style={{ minHeight: 44, justifyContent: "center" }}>
+      <Pressable onPress={() => { if (xn.ma) { tt.setCach("ma"); if (!gui) void guiMa(); } else if (hen) tt.setCach("hen"); else quenMk(); }} accessibilityRole="link" style={{ minHeight: 44, justifyContent: "center" }}>
         <Chu kieu="rat" co={14} mau={M.chinhInk}>{xn.ma ? `Quên mật khẩu? Nhận mã qua ${tenKenh(xn)}` : hen ? `Quên mật khẩu? Hẹn gỡ sau ${hen} giờ` : "Quên mật khẩu? Nhận mã để đặt mật khẩu mới"}</Chu>
       </Pressable>
       <BaoLoi loi={loiMxh ?? loi} />

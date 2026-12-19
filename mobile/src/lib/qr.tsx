@@ -13,7 +13,7 @@ export function MaQr({ noiDung, co = 200 }: { noiDung: string; co?: number }) {
     let hen: ReturnType<typeof setTimeout> | undefined;
     const ve = (lan: number) => import("qrcode").then((m) => (m.default ?? m).toString(noiDung, { type: "svg", margin: 0, color: { dark: M.chu, light: "#FFFBF5" } }))
       .then((x) => { if (song) setXml(x); }).catch(() => { if (song) { setXml(null); if (lan < 3) hen = setTimeout(() => ve(lan + 1), 1500 * lan); } });
-    ve(1);
+    void ve(1);
     return () => { song = false; if (hen) clearTimeout(hen); };
   }, [noiDung]);
   return (

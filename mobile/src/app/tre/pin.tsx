@@ -52,7 +52,7 @@ function NhapPin({ con, i }: { con: string; i: number }) {
     if (dangGui || cho > 0) return;
     const v = (pin + k).slice(0, 4);
     setPin(v);
-    if (v.length === 4) gui(v);
+    if (v.length === 4) void gui(v);
   };
 
   if (!hs.d) return <ManD lui="/tre/chon-ten"><ChoD loi={hs.loi} matMang={hs.matMang} tai={hs.tai} /></ManD>;

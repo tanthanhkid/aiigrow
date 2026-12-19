@@ -27,7 +27,7 @@ export function useAnhCon(con?: { id?: string | null; avatar?: string | null } |
   useEffect(() => {
     if (!co || !con || nho.has(k)) return;
     let song = true;
-    taiAnh(con).then((u) => { if (song && u) setTai({ k, uri: u }); });
+    void taiAnh(con).then((u) => { if (song && u) setTai({ k, uri: u }); });
     return () => { song = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [k, co]);
