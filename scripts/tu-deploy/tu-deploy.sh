@@ -24,8 +24,8 @@ chinh() {   # cả tệp nằm trong một hàm: bash đọc hết trước khi 
   VPS="${VPS_HOST:-trinity-crm}"; WEB="${TD_WEB:-https://aiigrow.aiilab.vn}"
   mkdir -p "$TT/log" "$(dirname "$LOG")"
   # khoá: hai lượt (launchd + chạy tay) không chồng nhau; tiến trình chết thì khoá tự nhả
-  if [ -z "${TD_CO_KHOA:-}" ]; then TD_CO_KHOA=1 exec /usr/bin/lockf -k -s -t 0 "$TT/khoa" /bin/bash "$0" "$@"; fi
-  if [ "$(stat -f %z "$LOG" 2>/dev/null || echo 0)" -gt 2000000 ]; then mv -f "$LOG.2" "$LOG.3" 2>/dev/null; mv -f "$LOG.1" "$LOG.2" 2>/dev/null; mv -f "$LOG" "$LOG.1"; fi
+  if [[ -z "${TD_CO_KHOA:-}" ]]; then TD_CO_KHOA=1 exec /usr/bin/lockf -k -s -t 0 "$TT/khoa" /bin/bash "$0" "$@"; fi
+  if [[ "$(stat -f %z "$LOG" 2>/dev/null || echo 0)" -gt 2000000 ]]; then mv -f "$LOG.2" "$LOG.3" 2>/dev/null; mv -f "$LOG.1" "$LOG.2" 2>/dev/null; mv -f "$LOG" "$LOG.1"; fi
   exec >>"$LOG" 2>&1 </dev/null
 
   gui_lai        # issue lượt trước chưa gửi được
@@ -37,12 +37,12 @@ chinh() {   # cả tệp nằm trong một hàm: bash đọc hết trước khi 
     ghi "không lấy được main mới — thử lại lượt sau"; qua_han git-loi 12 "P0: tự deploy không lấy được mã từ GitHub" "Checkout của job trên Mac không cập nhật được main 12 lượt liền."; exit 0
   fi
   rm -f "$TT/git-loi"
-  if [ -f "$TT/TAM-DUNG" ]; then mot_lan "đang tạm dừng ($TT/TAM-DUNG)"; exit 0; fi
+  if [[ -f "$TT/TAM-DUNG" ]]; then mot_lan "đang tạm dừng ($TT/TAM-DUNG)"; exit 0; fi
   deploy
 }
 
 ghi() { echo "$(date '+%F %T') $*"; }
-mot_lan() { [ "$(cat "$TT/cau-cuoi" 2>/dev/null)" = "$*" ] || ghi "$*"; echo "$*" > "$TT/cau-cuoi"; }   # trạng thái không đổi thì không ghi lặp mỗi 10 phút
+mot_lan() { [[ "$(cat "$TT/cau-cuoi" 2>/dev/null)" = "$*" ]] || ghi "$*"; echo "$*" > "$TT/cau-cuoi"; }   # trạng thái không đổi thì không ghi lặp mỗi 10 phút
 dem() { local n; n=$(( $(cat "$TT/$1" 2>/dev/null || echo 0) + 1 )); echo $n > "$TT/$1"; echo $n; }
 # chạy lệnh có hạn giờ, hết giờ giết CẢ nhóm tiến trình (next build, expo, ssh…)
 co_han() { /usr/bin/perl -e 'use POSIX; my $g=shift; my $p=fork; if(!$p){setpgrp(0,0); exec @ARGV or exit 127} $SIG{TERM}=$SIG{INT}=sub{kill "TERM",-$p; exit 143}; $SIG{ALRM}=sub{kill "TERM",-$p; sleep 5; kill "KILL",-$p; exit 124}; alarm $g; waitpid $p,0; exit(WIFEXITED($?)?WEXITSTATUS($?):128+WTERMSIG($?))' "$@"; }
@@ -52,12 +52,12 @@ gui_issue() {
   local f="$TT/cho-gui/$1"
   if tail -n +3 "$f" | co_han 120 node scripts/tu-deploy/bao-loi.mjs mo "$1" "$(sed -n 1p "$f")" "$(sed -n 2p "$f")"; then rm -f "$f"; else ghi "chưa mở được issue «$(sed -n 1p "$f")» — lượt sau gửi lại"; fi
 }
-gui_lai() { local f; for f in "$TT"/cho-gui/*; do [ ! -f "$f" ] || gui_issue "$(basename "$f")"; done; }
-dong_issue() { [ ! -f "$TT/mo-$1" ] || { co_han 120 node scripts/tu-deploy/bao-loi.mjs dong "$@" && rm -f "$TT/mo-$1" "$TT/cho-gui/$1"; }; }
+gui_lai() { local f; for f in "$TT"/cho-gui/*; do [[ ! -f "$f" ]] || gui_issue "$(basename "$f")"; done; }
+dong_issue() { [[ ! -f "$TT/mo-$1" ]] || { co_han 120 node scripts/tu-deploy/bao-loi.mjs dong "$@" && rm -f "$TT/mo-$1" "$TT/cho-gui/$1"; }; }
 # qua_han <bộ đếm = khoá issue> <số lượt> <tiêu đề> <thân>: chuyện tạm thời kéo dài quá số lượt ⇒ một issue (im lặng mãi cũng là hỏng)
-qua_han() { local n; n=$(dem "$1"); [ "$n" -lt "$2" ] || [ -f "$TT/mo-$1" ] || mo_issue "$1" "$3" <<<"$4 Nhật ký: \`~/Library/Logs/aiigrow-tu-deploy.log\` trên Mac."; }
+qua_han() { local n; n=$(dem "$1"); [[ "$n" -lt "$2" ]] || [[ -f "$TT/mo-$1" ]] || mo_issue "$1" "$3" <<<"$4 Nhật ký: \`~/Library/Logs/aiigrow-tu-deploy.log\` trên Mac."; }
 dong_het() { local b; for b in $KHOA_DEPLOY; do dong_issue $b "$1"; done; }
-tren_vps() { if [ -n "${TD_SSH:-}" ]; then "$TD_SSH" "$@"; else co_han 60 ssh -o ControlPath=none -o ConnectTimeout=30 -o BatchMode=yes "$VPS" "$@"; fi; }
+tren_vps() { if [[ -n "${TD_SSH:-}" ]]; then "$TD_SSH" "$@"; else co_han 60 ssh -o ControlPath=none -o ConnectTimeout=30 -o BatchMode=yes "$VPS" "$@"; fi; }
 # ControlPath=none: kết nối dùng chung (~/.ssh/config, ControlPersist) giữ ống ra của lệnh đầu tiên ⇒ $(…) treo, và hỏng theo sau khi Mac ngủ dậy
 
 canh_bao() {   # máy Con rời danh sách mà vẫn gọi về (server/lib/may-da-go.ts)
@@ -88,20 +88,20 @@ deploy() {
     if o="$(co_han 300 ${TD_CONG:-node scripts/ci/cong.mjs main} --sha "$c")"; then moi=$c; break; fi
     n=$((n + 1)); cho="$cho${c:0:8} chưa đạt cổng: $(grep -vE '^ *xanh' <<<"$o" | tr -s ' ' | cut -d' ' -f2-7 | paste -sd';' - | cut -c1-300) · "
   done
-  if [ -z "$moi" ]; then
-    if [ $n != 0 ]; then mot_lan "$cho"; qua_han cho-cong 36 "P0: main đi trước máy chủ hơn 6 giờ vì chưa đạt cổng" "Máy chủ vẫn chạy \`$ban\`; không commit nào mới hơn đạt đủ cổng (CI đỏ, bị huỷ hoặc nghiệm thu đỏ)."; exit 0; fi
+  if [[ -z "$moi" ]]; then
+    if [[ $n != 0 ]]; then mot_lan "$cho"; qua_han cho-cong 36 "P0: main đi trước máy chủ hơn 6 giờ vì chưa đạt cổng" "Máy chủ vẫn chạy \`$ban\`; không commit nào mới hơn đạt đủ cổng (CI đỏ, bị huỷ hoặc nghiệm thu đỏ)."; exit 0; fi
     rm -f "$TT/cho-cong"
     mot_lan "không có gì để deploy (đang chạy $ban)"
     # người đã deploy tay qua chỗ vướng, hoặc trang ngoài đã vào lại được ⇒ issue hết lý do
-    if [ -n "$(ls "$TT" | grep -xE "mo-($(tr ' ' '|' <<<"$KHOA_DEPLOY"))")" ] && kiem_ngoai "$cu"; then rm -f "$TT/lan-loi"; dong_het "Máy chủ đang chạy \`$ban\`, không còn gì chờ deploy; trang + API trả 200."; fi
+    if [[ -n "$(ls "$TT" | grep -xE "mo-($(tr ' ' '|' <<<"$KHOA_DEPLOY"))")" ]] && kiem_ngoai "$cu"; then rm -f "$TT/lan-loi"; dong_het "Máy chủ đang chạy \`$ban\`, không còn gì chờ deploy; trang + API trả 200."; fi
     exit 0
   fi
 
-  if [ "$(cat "$TT/lan-loi" 2>/dev/null)" = "$moi 2" ]; then mot_lan "${moi:0:8} đã hỏng 2 lần — chờ commit mới hơn"; exit 0; fi
+  if [[ "$(cat "$TT/lan-loi" 2>/dev/null)" = "$moi 2" ]]; then mot_lan "${moi:0:8} đã hỏng 2 lần — chờ commit mới hơn"; exit 0; fi
   # đã đưa lên thành công mà nay VPS chạy bản cũ hơn ⇒ người quay lui tay vì bản đó có lỗi: không đưa lại, chờ commit sửa
-  if [ "$(cut -d' ' -f1 "$TT/da-deploy" 2>/dev/null)" = "$moi" ]; then mot_lan "máy chủ đã được quay lui từ ${moi:0:8} về $ban — không đưa lại, chờ commit mới hơn"; exit 0; fi
+  if [[ "$(cut -d' ' -f1 "$TT/da-deploy" 2>/dev/null)" = "$moi" ]]; then mot_lan "máy chủ đã được quay lui từ ${moi:0:8} về $ban — không đưa lại, chờ commit mới hơn"; exit 0; fi
   o="$(node scripts/tu-deploy/kiem-luoc-do.mjs "$cu" "$moi")"; ma=$?
-  if [ $ma != 0 ]; then
+  if [[ $ma != 0 ]]; then
     mot_lan "${moi:0:8} có thay đổi lược đồ cần người xem (mã $ma): $(head -3 <<<"$o" | cut -c1-300)"
     mo_issue luoc-do "P0: tự deploy dừng — thay đổi lược đồ có thể làm mất dữ liệu" "${moi:0:8}" <<<"Giữa \`$ban\` và \`${moi:0:8}\` có câu xoá / đổi kiểu / đổi tên cột hoặc sửa dữ liệu chạy lúc khởi động:
 
@@ -121,13 +121,13 @@ Xem rồi sao lưu (\`/usr/local/bin/aiigrow-sao-luu\` trên VPS) và deploy tay
   chay_deploy "$moi" "$ban" > "$tep" 2>&1; ma=$?
   ls -1t "$TT/log" | tail -n +11 | while read -r b; do rm -f "$TT/log/$b"; done
   case $ma in 12|13) ghi "nhường lượt deploy khác (mã $ma)"; exit 0;; esac
-  if [ $ma = 0 ]; then kiem_ngoai "$moi" || ma=20; fi
-  if [ $ma = 0 ]; then
+  if [[ $ma = 0 ]]; then kiem_ngoai "$moi" || ma=20; fi
+  if [[ $ma = 0 ]]; then
     rm -f "$TT/lan-loi"; echo "$moi $(date '+%F %T')" > "$TT/da-deploy"; ghi "XONG ${moi:0:8} — BAN khớp, trang + API 200"
     dong_het "Đã deploy được \`${moi:0:8}\`."
     exit 0
   fi
-  lan=1; [ "$(cut -d' ' -f1 "$TT/lan-loi" 2>/dev/null)" = "$moi" ] && lan=2
+  lan=1; [[ "$(cut -d' ' -f1 "$TT/lan-loi" 2>/dev/null)" = "$moi" ]] && lan=2
   echo "$moi $lan" > "$TT/lan-loi"
   case $ma in
     10) b="bản mới không qua kiểm sức khoẻ, máy chủ đã tự về bản cũ \`$ban\`";;
@@ -138,17 +138,17 @@ Xem rồi sao lưu (\`/usr/local/bin/aiigrow-sao-luu\` trên VPS) và deploy tay
   esac
   ghi "HỎNG ${moi:0:8} lần $lan, mã $ma — $tep"
   mo_issue loi "P0: tự deploy máy chủ hỏng" "${moi:0:8}:$lan" <<<"Commit \`${moi:0:8}\`, lần $lan, mã thoát $ma: $b.
-$([ $lan = 2 ] && echo "Hỏng 2 lần liên tiếp ⇒ không thử lại commit này nữa, chờ commit mới hơn." || echo "Thử lại ở lượt sau (~10 phút).")
+$([[ $lan = 2 ]] && echo "Hỏng 2 lần liên tiếp ⇒ không thử lại commit này nữa, chờ commit mới hơn." || echo "Thử lại ở lượt sau (~10 phút).")
 Log đầy đủ trên Mac: \`~/.aiigrow-tu-deploy/log/$(basename "$tep")\`. Issue tự đóng khi deploy được."
   exit 1
 }
 
 du_may() {   # Mac 16 GB, nhiều việc khác cùng chạy: nhường thay vì làm đứng máy
-  [ -z "${TD_BO_KIEM_MAY:-}" ] || return 0
+  [[ -z "${TD_BO_KIEM_MAY:-}" ]] || return 0
   local tai ram dia p
   tai="$(sysctl -n vm.loadavg | awk '{print int($2)}')"; ram="$(sysctl -n kern.memorystatus_level)"; dia="$(df -g "$GOC" | awk 'NR==2{print $4}')"
   p="$(awk '{print $2}' /tmp/aiigrow-nang.lock/chu 2>/dev/null)"   # khoá «một việc nặng một lúc» của các phiên sửa AiiGrow trên Mac này
-  if [ -n "$p" ] && kill -0 "$p" 2>/dev/null; then mot_lan "chờ: việc nặng khác đang chạy"; return 1; fi
+  if [[ -n "$p" ]] && kill -0 "$p" 2>/dev/null; then mot_lan "chờ: việc nặng khác đang chạy"; return 1; fi
   [ "$tai" -le 8 ] && [ "$ram" -ge 25 ] && [ "$dia" -ge 5 ] && return 0
   mot_lan "chờ: máy bận (tải $tai, RAM rảnh $ram%, đĩa còn ${dia}G)"; return 1
 }
@@ -156,10 +156,10 @@ du_may() {   # Mac 16 GB, nhiều việc khác cùng chạy: nhường thay vì 
 chay_deploy() {   # $1 sha mới, $2 bản đang chạy. Chạy trong ngữ cảnh không set -e ⇒ tự kiểm từng bước
   local h ma
   git checkout -q --detach "$1" || return 3
-  if [ -n "${TD_DEPLOY:-}" ]; then "$TD_DEPLOY" "$1" "$2"; return $?; fi
+  if [[ -n "${TD_DEPLOY:-}" ]]; then "$TD_DEPLOY" "$1" "$2"; return $?; fi
   # deploy-vps.sh chỉ cài mobile/ khi thiếu node_modules ⇒ lockfile đổi thì cài lại ở đây
   h="$(cat mobile/package-lock.json mobile/package.json | shasum -a 256 | cut -c1-16)"
-  if [ "$(cat mobile/node_modules/.tu-deploy-khoa 2>/dev/null)" != "$h" ]; then (cd mobile && co_han 900 nice -n 10 npm ci --prefer-offline --no-audit --no-fund) || return 4; echo "$h" > mobile/node_modules/.tu-deploy-khoa; fi
+  if [[ "$(cat mobile/node_modules/.tu-deploy-khoa 2>/dev/null)" != "$h" ]]; then (cd mobile && co_han 900 nice -n 10 npm ci --prefer-offline --no-audit --no-fund) || return 4; echo "$h" > mobile/node_modules/.tu-deploy-khoa; fi
   BAN_DANG_CHAY="$2" NODE_OPTIONS="--max-old-space-size=3072" co_han 2400 /usr/bin/caffeinate -i nice -n 10 bash scripts/deploy-vps.sh --tu-dong; ma=$?
   git reset -q --hard   # pnpm / deploy-vps.sh sửa pnpm-workspace.yaml
   return $ma
@@ -168,7 +168,7 @@ chay_deploy() {   # $1 sha mới, $2 bản đang chạy. Chạy trong ngữ cả
 kiem_ngoai() {   # đúng bản, và người dùng bên ngoài vào được (qua nginx + https)
   local b i
   b="$(tren_vps 'cat /opt/aiigrow/current/BAN' | tr -d '[:space:]')"
-  [ -n "$b" ] && [ "$(git rev-parse -q --verify "$b^{commit}")" = "$1" ] || { ghi "BAN trên VPS «${b:0:40}» khác ${1:0:8}"; return 1; }
+  [[ -n "$b" ]] && [[ "$(git rev-parse -q --verify "$b^{commit}")" = "$1" ]] || { ghi "BAN trên VPS «${b:0:40}» khác ${1:0:8}"; return 1; }
   for i in 1 2 3 4 5 6; do trang_song && return 0; sleep "${TD_NGHI:-10}"; done
   ghi "$WEB không trả 200"; return 1
 }

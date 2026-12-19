@@ -22,23 +22,23 @@ set -a; . "$HOME/.goblinrun-asc.env"; set +a
 export EXPO_PUBLIC_API="${EXPO_PUBLIC_API:-https://aiigrow.aiilab.vn}"
 export AIIGROW_KHIEN="${AIIGROW_KHIEN:-1}"
 BUNDLES=("$BUNDLE")
-[ "$AIIGROW_KHIEN" = 1 ] && BUNDLES+=("$BUNDLE.monitor" "$BUNDLE.shieldconfig" "$BUNDLE.shieldaction")
+[[ "$AIIGROW_KHIEN" = 1 ]] && BUNDLES+=("$BUNDLE.monitor" "$BUNDLE.shieldconfig" "$BUNDLE.shieldaction")
 : "${ASC_KEY_ID:?}"; : "${ASC_ISSUER_ID:?}"
 
 # Cổng CI: commit này có run workflow «mobile» hoặc «quyen-apple» ĐỎ thì dừng (--khong-up: chỉ cảnh báo); đang chạy / chưa có run ⇒ cảnh báo, cho qua
 if ! "$GOC/../scripts/ci/kiem-ci.sh" $BO_CI mobile quyen-apple; then
-  [ "$KHONG_UP" = 1 ] && echo "!! cảnh báo (--khong-up): CI đỏ ở commit này" \
+  [[ "$KHONG_UP" = 1 ]] && echo "!! cảnh báo (--khong-up): CI đỏ ở commit này" \
     || dung "CI đỏ ở commit này — sửa trước, hoặc --bo-kiem-ci nếu sửa gấp"
 fi
 # Cổng: gói expo-* lệch bản SDK thì dừng — TF build 21 crash lúc mở vì prebuild ExpoImageManipulator
 # cần ký hiệu của ExpoModulesCore mới hơn (dyld «Symbol missing»). Sửa: npx expo install --fix
 npm run -s check:expo || dung "phụ thuộc expo lệch SDK — chạy 'npx expo install --fix', commit rồi build lại"
 # expo prebuild --clean sửa package.json (scripts ios/android) — khôi phục file đã theo dõi khi thoát nếu cây sạch lúc đầu
-if [ -z "$(git status --porcelain --untracked-files=no)" ]; then trap 'git checkout -q -- :/' EXIT; fi
+if [[ -z "$(git status --porcelain --untracked-files=no)" ]]; then trap 'git checkout -q -- :/' EXIT; fi
 buoc "prebuild $TEN ($BUNDLE)"
 CI=1 npx expo prebuild --platform ios --clean >/dev/null
 (cd ios && pod install >/dev/null)
-[ "$AIIGROW_KHIEN" = 1 ] && { bash scripts/kiem-khien.sh || dung "dự án iOS thiếu phần khiên"; }
+[[ "$AIIGROW_KHIEN" = 1 ]] && { bash scripts/kiem-khien.sh || dung "dự án iOS thiếu phần khiên"; }
 
 buoc "mở keychain phân phối"
 security unlock-keychain -p "${BUILD_KEYCHAIN_PASS:-goblin}" goblin-build.keychain || dung "chưa chạy bootstrap-distribution.sh"
@@ -70,11 +70,11 @@ xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$RA/export" -expo
   || { tail -15 "$RA/export.log"; dung "export lỗi"; }
 IPA=$(ls "$RA"/export/*.ipa | head -1)
 
-[ "$AIIGROW_KHIEN" = 1 ] && { buoc "kiểm chữ ký + entitlement khiên trong .ipa"; bash scripts/kiem-khien.sh --ipa "$IPA" || dung ".ipa thiếu quyền khiên"; }
+[[ "$AIIGROW_KHIEN" = 1 ]] && { buoc "kiểm chữ ký + entitlement khiên trong .ipa"; bash scripts/kiem-khien.sh --ipa "$IPA" || dung ".ipa thiếu quyền khiên"; }
 
 buoc "validate $IPA"
 xcrun altool --validate-app -f "$IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tail -8
-[ "$KHONG_UP" = 1 ] && exit 0
+[[ "$KHONG_UP" = 1 ]] && exit 0
 buoc "upload TestFlight"
 xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tail -8
 echo "Xong. Theo dõi: python3 ~/.claude/skills/app-store-connect/scripts/asc.py GET /v1/builds --params 'sort=-uploadedDate' 'limit=3'"

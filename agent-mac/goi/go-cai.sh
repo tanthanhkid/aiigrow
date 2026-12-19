@@ -1,13 +1,13 @@
 #!/bin/bash
 # Gỡ AiiGrow khỏi máy Mac. Chạy: sudo bash go-cai.sh
 set -u
-if [ "$(id -u)" -ne 0 ]; then echo "Cần quyền quản trị: sudo bash $0" >&2; exit 1; fi
+if [[ "$(id -u)" -ne 0 ]]; then echo "Cần quyền quản trị: sudo bash $0" >&2; exit 1; fi
 # Chạy từ BẢN SAO: lúc chờ bộ tự cập nhật (tới 5 phút) installer có thể ghi đè tệp này trong app — bash đọc theo vị trí byte, tệp đổi là chạy lệnh rác.
 case "$0" in
   /var/tmp/aiigrow-go-cai.*) /bin/rm -f "$0" ;;      # đang chạy bản sao: bash đã mở tệp, xoá vẫn chạy tiếp
   *)
     BAN_SAO=$(/usr/bin/mktemp /var/tmp/aiigrow-go-cai.XXXXXX) && /bin/cp "$0" "$BAN_SAO" && exec /bin/bash "$BAN_SAO" "$@"
-    [ -n "${BAN_SAO:-}" ] && /bin/rm -f "$BAN_SAO"   # chép không được ($0 không phải tệp, vd chạy qua ống): chạy tiếp bản gốc, không để tệp rỗng sót
+    [[ -n "${BAN_SAO:-}" ]] && /bin/rm -f "$BAN_SAO"   # chép không được ($0 không phải tệp, vd chạy qua ống): chạy tiếp bản gốc, không để tệp rỗng sót
     ;;
 esac
 
@@ -28,7 +28,7 @@ GO_PID=/var/run/aiigrow-go-cai
 trap '[ "$(/usr/bin/head -n 1 "$GO_PID" 2>/dev/null)" = "$$" ] && /bin/rm -f "$GO_PID"' EXIT
 # Bị ngắt (Ctrl-C…) TRƯỚC khi gỡ thật ⇒ trả lại dấu như cũ (máy vẫn ghép, daemon vẫn chạy — đừng để dấu «đã gỡ» chặn tự cập nhật mãi).
 # Dấu có sẵn từ trước (daemon gỡ từ xa ghi) thì giữ nguyên.
-if [ ! -f "$DA_GO" ]; then
+if [[ ! -f "$DA_GO" ]]; then
   # Trong lúc chờ bộ tự cập nhật: postinstall thấy dấu có thể đã dọn app ⇒ chỉ trả dấu khi app còn nguyên (máy vẫn chạy bình thường).
   trap 'if [ -d /Applications/AiiGrow.app ]; then /bin/rm -f "$DA_GO"; echo "Đã dừng — chưa gỡ gì."; else echo "Đã dừng giữa lúc cập nhật — chạy lại go-cai.sh để gỡ nốt."; fi; exit 130' INT TERM HUP
 fi
@@ -38,13 +38,13 @@ echo "da-go" > "$DA_GO" 2>/dev/null && /bin/chmod 0600 "$DA_GO"
 # $1 = số lượt chờ 2 giây (150 = trần 5 phút).
 choCapNhat() {
   i=0
-  while "$LC" list vn.aiilab.aiigrow.capnhat 2>/dev/null | /usr/bin/grep -q '"PID"' && [ "$i" -lt "$1" ]; do
-    [ "$i" -eq 0 ] && [ "$1" -ge 150 ] && echo "AiiGrow đang tự cập nhật — chờ cài xong rồi gỡ (tối đa 5 phút, đừng ngắt)…"
-    [ "$i" -gt 0 ] && [ $((i % 15)) -eq 0 ] && echo "  vẫn đang chờ… ($((i * 2)) giây)"
+  while "$LC" list vn.aiilab.aiigrow.capnhat 2>/dev/null | /usr/bin/grep -q '"PID"' && [[ "$i" -lt "$1" ]]; do
+    [[ "$i" -eq 0 ]] && [[ "$1" -ge 150 ]] && echo "AiiGrow đang tự cập nhật — chờ cài xong rồi gỡ (tối đa 5 phút, đừng ngắt)…"
+    [[ "$i" -gt 0 ]] && [[ $((i % 15)) -eq 0 ]] && echo "  vẫn đang chờ… ($((i * 2)) giây)"
     /bin/sleep 2; i=$((i + 1))
   done
-  if [ "$i" -ge "$1" ]; then
-    if [ "$1" -ge 150 ]; then tran="quá 5 phút"; else tran="quá $(($1 * 2)) giây"; fi
+  if [[ "$i" -ge "$1" ]]; then
+    if [[ "$1" -ge 150 ]]; then tran="quá 5 phút"; else tran="quá $(($1 * 2)) giây"; fi
     echo "Cảnh báo: bộ tự cập nhật chạy $tran — dừng nó để gỡ tiếp."
     /usr/bin/logger -t AiiGrow "go-cai: job vn.aiilab.aiigrow.capnhat chạy $tran, bị dừng để gỡ" 2>/dev/null || true
   fi
@@ -63,7 +63,7 @@ choCapNhat 5
 "$LC" remove vn.aiilab.aiigrow.capnhat >/dev/null 2>&1 || true
 PG=/Applications/AiiGrow.app/Contents/Resources/phien-gui.sh      # cùng quy tắc phiên GUI với preinstall/postinstall; thiếu thì pkill bên dưới vẫn đóng tray
 # app đã bị xoá (chạy lại sau lượt dừng giữa chừng): lấy uid từ console + chủ tiến trình AiiGrowTray như phien-gui.sh
-for uid in $(if [ -f "$PG" ]; then /bin/bash "$PG"; else { /usr/bin/stat -f %u /dev/console; /bin/ps -axo uid=,comm= | /usr/bin/awk '/\/AiiGrowTray$/ {print $1}'; } 2>/dev/null | /usr/bin/awk '$1 >= 500' | /usr/bin/sort -un; fi); do
+for uid in $(if [[ -f "$PG" ]]; then /bin/bash "$PG"; else { /usr/bin/stat -f %u /dev/console; /bin/ps -axo uid=,comm= | /usr/bin/awk '/\/AiiGrowTray$/ {print $1}'; } 2>/dev/null | /usr/bin/awk '$1 >= 500' | /usr/bin/sort -un; fi); do
   "$LC" bootout "gui/$uid/vn.aiilab.aiigrow.tray" >/dev/null 2>&1 || true
 done
 /usr/bin/pkill -x AiiGrowTray >/dev/null 2>&1 || true
@@ -73,11 +73,11 @@ CFG="/Library/Application Support/AiiGrow/config.json"
 CURL=/usr/bin/curl
 DSEDIT=/usr/sbin/dseditgroup
 PLUTIL=/usr/bin/plutil
-if [ -f "$CFG" ]; then
+if [[ -f "$CFG" ]]; then
   TOKEN=$($PLUTIL -extract token raw -o - "$CFG" 2>/dev/null || true)
   SERVER=$($PLUTIL -extract mayChu raw -o - "$CFG" 2>/dev/null || true)
   # Báo máy chủ «đã gỡ tại máy» (máy rời gia đình ngay, Ba Mẹ không phải chờ) TRƯỚC khi xoá token; lỗi mạng thì bỏ qua.
-  if [ -n "${TOKEN:-}" ] && [ -n "${SERVER:-}" ]; then
+  if [[ -n "${TOKEN:-}" ]] && [[ -n "${SERVER:-}" ]]; then
     "$CURL" -s -m 8 -o /dev/null -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
       -d "{\"may\":\"$(/bin/hostname -s)\"}" "${SERVER%/}/api/device/da-go" >/dev/null 2>&1 || echo "Không báo được máy chủ (bỏ qua)."
   fi
@@ -85,9 +85,9 @@ if [ -f "$CFG" ]; then
   n=$($PLUTIL -extract daHaQuyen raw -o - "$CFG" 2>/dev/null || echo 0)
   case "$n" in ''|*[!0-9]*) n=0 ;; esac
   i=0
-  while [ "$i" -lt "$n" ]; do
+  while [[ "$i" -lt "$n" ]]; do
     tk=$($PLUTIL -extract "daHaQuyen.$i" raw -o - "$CFG" 2>/dev/null || true)
-    if [ -n "$tk" ]; then "$DSEDIT" -o edit -a "$tk" -t user admin >/dev/null 2>&1 && echo "Đã trả quyền admin cho $tk" || echo "Không trả được quyền admin cho $tk"; fi
+    if [[ -n "$tk" ]]; then "$DSEDIT" -o edit -a "$tk" -t user admin >/dev/null 2>&1 && echo "Đã trả quyền admin cho $tk" || echo "Không trả được quyền admin cho $tk"; fi
     i=$((i + 1))
   done
 fi
@@ -107,7 +107,7 @@ fi
 
 # Managed Preferences do AiiGrow đặt: chỉ xoá tệp có chữ AiiGrow bên trong (không đụng chính sách của người khác).
 for f in /Library/Managed\ Preferences/*.plist; do
-  [ -f "$f" ] || continue
+  [[ -f "$f" ]] || continue
   if /usr/bin/grep -aq 'AiiGrow' "$f"; then /bin/rm -f "$f"; echo "Đã xoá $f"; fi
 done
 
@@ -127,17 +127,17 @@ khoi_phuc() {
 }
 MP="/Library/Managed Preferences"
 for thumuc in "$MP"/*/; do
-  [ -d "$thumuc" ] || continue
+  [[ -d "$thumuc" ]] || continue
   for bundle in com.google.Chrome com.microsoft.Edge com.brave.Browser com.coccoc.Coccoc; do
     f="${thumuc%/}/${bundle}.plist"
-    [ -f "$f" ] || continue
+    [[ -f "$f" ]] || continue
     /usr/bin/plutil -extract AiiGrowManaged raw "$f" >/dev/null 2>&1 || continue
     # Khoá AiiGrow ghi đè: trả lại giá trị gốc (cất ở AiiGrowGoc) nếu có, không thì xoá.
     for k in $KHOA_TA; do
       khoi_phuc "$k" "$f" || /usr/bin/plutil -remove "$k" "$f" >/dev/null 2>&1 || true
     done
     /usr/bin/plutil -remove AiiGrowGoc "$f" >/dev/null 2>&1 || true
-    if [ "$(/usr/bin/plutil -convert json -o - "$f" 2>/dev/null)" = "{}" ]; then /bin/rm -f "$f"; fi
+    if [[ "$(/usr/bin/plutil -convert json -o - "$f" 2>/dev/null)" = "{}" ]]; then /bin/rm -f "$f"; fi
     echo "Đã dọn chính sách AiiGrow trong $f"
   done
 done
@@ -150,7 +150,7 @@ done
 while read -r ai id; do
   case "$id" in vn.aiilab.aiigrow.dns.*) ;; *) continue ;; esac
   case "$ai" in ''|*[!A-Za-z0-9._-]*) continue ;; esac
-  if [ "$ai" = _computerlevel ]; then /usr/bin/profiles remove -identifier "$id" -forced >/dev/null 2>&1
+  if [[ "$ai" = _computerlevel ]]; then /usr/bin/profiles remove -identifier "$id" -forced >/dev/null 2>&1
   else /usr/bin/profiles remove -identifier "$id" -user "$ai" -forced >/dev/null 2>&1; fi \
     && echo "Đã gỡ hồ sơ DNS $id ($ai)" || echo "Không gỡ được hồ sơ DNS $id ($ai) — gỡ tay trong Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Hồ sơ."
 done

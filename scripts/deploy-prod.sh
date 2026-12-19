@@ -16,8 +16,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 git fetch -q origin
-[ -z "$(git status --porcelain)" ] || { echo "Cây git bẩn — commit/stash trước"; exit 1; }
-[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || { echo "HEAD khác origin/main — git checkout --detach origin/main"; exit 1; }
+[[ -z "$(git status --porcelain)" ]] || { echo "Cây git bẩn — commit/stash trước"; exit 1; }
+[[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ]] || { echo "HEAD khác origin/main — git checkout --detach origin/main"; exit 1; }
 CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 T="$(mktemp -d)"; D="$T/web"
 # Thoát (kể cả Ctrl-C / một nhánh lỗi): giết CẢ CÂY tiến trình con (pha.mjs, Chrome headless, expo, tsc…) để không mồ côi giữ cổng/RAM.
@@ -30,8 +30,8 @@ BAT_DAU=$SECONDS
 # ⇒ chế độ nhẹ: hai nhánh nối tiếp, ba lượt giao diện nối tiếp (tối đa 2 Chrome) — hẹn giờ chờ của pha.mjs không bị trễ vì máy nghẽn.
 TAI="$(sysctl -n vm.loadavg 2>/dev/null | awk '{print int($2)}')"
 RAM_PT="$(sysctl -n kern.memorystatus_level 2>/dev/null)"   # % bộ nhớ «rảnh» theo macOS (như memory_pressure), tính cả cache thu hồi được
-NHE=0; { [ "${TAI:-0}" -gt "${TAI_TOI_DA:-8}" ] || [ "${RAM_PT:-100}" -lt "${RAM_TOI_THIEU:-25}" ]; } && NHE=1
-echo "Tải máy ${TAI:-?} · bộ nhớ rảnh ${RAM_PT:-?}% ⇒ $([ $NHE = 1 ] && echo "chế độ NHẸ (nối tiếp)" || echo "song song")"
+NHE=0; { [[ "${TAI:-0}" -gt "${TAI_TOI_DA:-8}" ]] || [[ "${RAM_PT:-100}" -lt "${RAM_TOI_THIEU:-25}" ]]; } && NHE=1
+echo "Tải máy ${TAI:-?} · bộ nhớ rảnh ${RAM_PT:-?}% ⇒ $([[ $NHE = 1 ]] && echo "chế độ NHẸ (nối tiếp)" || echo "song song")"
 
 bam() { { cat "$@" 2>/dev/null || true; } | shasum -a 256 | cut -c1-16; }   # tệp vắng (babel/metro config) bỏ qua
 # cai <thư mục> <lockfile> <lockfile ẩn trong node_modules> <lệnh…>: cài khi băm khác lần cài trước. Băm = đầu vào (lockfile + package.json +
@@ -40,7 +40,7 @@ bam() { { cat "$@" 2>/dev/null || true; } | shasum -a 256 | cut -c1-16; }   # t�
 cai() {
   local dir=$1 lock=$2 an=$3; shift 3
   local vao; vao="$( { cat "$dir/$lock" "$dir/package.json" "$dir/.npmrc" 2>/dev/null || true; node -v; } | shasum -a 256 | cut -c1-16)"
-  if [ "$(cat "$dir/node_modules/.lock-hash" 2>/dev/null)" = "$vao:$(bam "$dir/node_modules/$an")" ]; then echo "  $dir: lockfile + node_modules không đổi — bỏ cài"; return 0; fi
+  if [[ "$(cat "$dir/node_modules/.lock-hash" 2>/dev/null)" = "$vao:$(bam "$dir/node_modules/$an")" ]]; then echo "  $dir: lockfile + node_modules không đổi — bỏ cài"; return 0; fi
   rm -f "$dir/node_modules/.lock-hash"
   (cd "$dir" && "$@") || return 1
   echo "$vao:$(bam "$dir/node_modules/$an")" > "$dir/node_modules/.lock-hash"
@@ -51,13 +51,13 @@ npm_ci() { npm ci >/dev/null; }
 cai_server() {
   local o rc=0; o="$(pnpm install --frozen-lockfile 2>&1)" || rc=$?
   # mã ≠0 chỉ chấp nhận khi: lỗi ERR_PNPM_ DUY NHẤT là IGNORED_BUILDS + pnpm báo cài xong («Done in» / «Already up to date») + không lỗi mạng/lifecycle.
-  if [ $rc != 0 ]; then
+  if [[ $rc != 0 ]]; then
     local khac; khac="$(grep -oE 'ERR_PNPM_[A-Z_]+' <<<"$o" | grep -vc '^ERR_PNPM_IGNORED_BUILDS$' || true)"
-    if [ "${khac:-1}" != 0 ] || ! grep -qE '^(Done in|Already up to date)' <<<"$o" || grep -qE 'ELIFECYCLE|ECONN|ETIMEDOUT|EAI_AGAIN|npm ERR!' <<<"$o"; then
+    if [[ "${khac:-1}" != 0 ]] || ! grep -qE '^(Done in|Already up to date)' <<<"$o" || grep -qE 'ELIFECYCLE|ECONN|ETIMEDOUT|EAI_AGAIN|npm ERR!' <<<"$o"; then
       echo "pnpm install máy chủ lỗi (mã $rc):"; tail -30 <<<"$o"; return 1
     fi
   fi
-  [ -d node_modules/next ] || { echo "pnpm install máy chủ lỗi (thiếu node_modules/next)"; return 1; }
+  [[ -d node_modules/next ]] || { echo "pnpm install máy chủ lỗi (thiếu node_modules/next)"; return 1; }
 }
 
 nhanh_server() (
@@ -98,7 +98,7 @@ nhanh_app() (
   luot() { local rc=0; PHA_MAN="${man[$1]}" PHA_CONG=$((c + $1)) PHA_CDP=$((k + $1)) node scripts/pha.mjs "$D" "$CHROME" \
              ${man[$1]:+--giao-dien} > "$T/pha-${ten[$1]}.txt" 2>&1 || rc=$?; echo $rc > "$T/rc-${ten[$1]}"; }
   luot 0 & pid+=($!)
-  if [ $NHE = 1 ]; then
+  if [[ $NHE = 1 ]]; then
     ( luot 1; luot 2; luot 3 ) & pid+=($!)
   else
     for i in 1 2 3; do luot $i & pid+=($!); done
@@ -106,8 +106,8 @@ nhanh_app() (
   wait "${pid[@]}" || true
   local loi=0 i
   for i in 0 1 2 3; do
-    local rc; rc="$(cat "$T/rc-${ten[$i]}" 2>/dev/null || true)"; [ -n "$rc" ] || rc='?' 
-    [ "$rc" = 0 ] || { loi=1; echo "pha.mjs ${ten[$i]} LỖI (mã $rc$( [ "$rc" != '?' ] && [ "$rc" -gt 128 ] && echo " — bị giết bằng tín hiệu $((rc - 128))")):"; }
+    local rc; rc="$(cat "$T/rc-${ten[$i]}" 2>/dev/null || true)"; [[ -n "$rc" ]] || rc='?' 
+    [[ "$rc" = 0 ]] || { loi=1; echo "pha.mjs ${ten[$i]} LỖI (mã $rc$( [[ "$rc" != '?' ]] && [[ "$rc" -gt 128 ]] && echo " — bị giết bằng tín hiệu $((rc - 128))")):"; }
     cat "$T/pha-${ten[$i]}.txt" 2>/dev/null || true
   done
   [ $loi = 0 ]
@@ -116,17 +116,17 @@ nhanh_app() (
 
 # Nhánh lỗi ⇒ ghi $T/hong; vòng chờ thấy là giết cây nhánh còn lại ngay (không đợi export + pha vô ích).
 # KHÔNG gọi nhánh trong ngữ cảnh `nhanh || …`: bash tắt set -e bên trong mọi lệnh đứng trước || / && (kể cả subshell, hàm) ⇒ lỗi bị nuốt.
-chay_nhanh() { set +e; "$1" > "$T/$2.txt" 2>&1; local rc=$?; [ $rc = 0 ] || touch "$T/hong"; exit $rc; }
+chay_nhanh() { set +e; "$1" > "$T/$2.txt" 2>&1; local rc=$?; [[ $rc = 0 ]] || touch "$T/hong"; exit $rc; }
 ( chay_nhanh nhanh_server server ) & PS=$!
-RC_S=""; [ $NHE = 1 ] && { RC_S=0; wait $PS || RC_S=$?; }
-if [ ! -f "$T/hong" ]; then ( chay_nhanh nhanh_app app ) & PA=$!; fi
-while { kill -0 $PS 2>/dev/null || kill -0 "${PA:-$PS}" 2>/dev/null; } && [ ! -f "$T/hong" ]; do sleep 1; done
-[ -f "$T/hong" ] && diet_con $$
+RC_S=""; [[ $NHE = 1 ]] && { RC_S=0; wait $PS || RC_S=$?; }
+if [[ ! -f "$T/hong" ]]; then ( chay_nhanh nhanh_app app ) & PA=$!; fi
+while { kill -0 $PS 2>/dev/null || kill -0 "${PA:-$PS}" 2>/dev/null; } && [[ ! -f "$T/hong" ]]; do sleep 1; done
+[[ -f "$T/hong" ]] && diet_con $$
 LOI=0
-if [ -n "$RC_S" ]; then [ "$RC_S" = 0 ] || LOI=1; else wait $PS 2>/dev/null || LOI=1; fi; cat "$T/server.txt"
-[ -n "${PA:-}" ] && { wait $PA 2>/dev/null || LOI=1; cat "$T/app.txt" 2>/dev/null || true; }
-[ -f "$T/hong" ] && LOI=1
-[ $LOI = 0 ] || { echo "Cổng kiểm LỖI (log nhánh lỗi ở trên) — $((SECONDS - BAT_DAU))s"; exit 1; }
+if [[ -n "$RC_S" ]]; then [[ "$RC_S" = 0 ]] || LOI=1; else wait $PS 2>/dev/null || LOI=1; fi; cat "$T/server.txt"
+[[ -n "${PA:-}" ]] && { wait $PA 2>/dev/null || LOI=1; cat "$T/app.txt" 2>/dev/null || true; }
+[[ -f "$T/hong" ]] && LOI=1
+[[ $LOI = 0 ]] || { echo "Cổng kiểm LỖI (log nhánh lỗi ở trên) — $((SECONDS - BAT_DAU))s"; exit 1; }
 echo "Cổng kiểm đạt — $((SECONDS - BAT_DAU))s"
 
 echo "Cổng kiểm đạt — prod chạy trên VPS: tiếp theo chạy scripts/deploy-vps.sh (script này không deploy)."
