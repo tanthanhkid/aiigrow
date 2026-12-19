@@ -1,6 +1,7 @@
 // Gửi email qua Resend HTTP API (https://resend.com/docs/api-reference/emails/send-email) — fetch thẳng, không SDK.
 // Cấu hình qua env: RESEND_API_KEY (khoá gửi), MAIL_TU (địa chỉ gửi; mặc định MAIL_TU_MAC_DINH — domain aiicafe.vn đã xác minh trên Resend).
 // Thiếu khoá ⇒ không gửi, cảnh báo một lần, KHÔNG lỗi API (lời mời vẫn tạo được, người mời vẫn chia sẻ link được).
+import { dangEmail } from "./chuoi-tuyen-tinh.ts";
 
 export type ThuGui = { den: string; tieuDe: string; html: string; text: string };
 type Fetch = typeof fetch;
@@ -18,7 +19,7 @@ let daCanhBao = false;
 export async function guiMail(thu: ThuGui, env: Record<string, string | undefined> = process.env): Promise<boolean> {
   const khoa = env.RESEND_API_KEY?.trim(), tu = env.MAIL_TU?.trim() || MAIL_TU_MAC_DINH;
   if ((process.env.NODE_ENV === "test" || process.env.NODE_TEST_CONTEXT) && !daGiaFetch) return false;    // test không bao giờ gọi Resend thật (kể cả khi shell có khoá)
-  if (!/^[^\s<>,;:"()[\]\\@]+@[^\s<>,;:"()[\]\\@]+\.[^\s<>,;:"()[\]\\@]+$/.test(thu.den)) { console.warn("[mail] địa chỉ nhận không hợp lệ — bỏ qua"); return false; }
+  if (!dangEmail(thu.den, /[\s<>,;:"()[\]\\]/)) { console.warn("[mail] địa chỉ nhận không hợp lệ — bỏ qua"); return false; }
   if (!khoa) {
     if (!daCanhBao) { daCanhBao = true; console.warn("[mail] Thiếu RESEND_API_KEY — bỏ qua gửi email"); }
     return false;

@@ -47,7 +47,7 @@ public static class HoiNhiemVuView
     public const string NutDeSau = "Thôi, để con hoàn thành trước đã";
     public const string NutQuayLai = "Quay lại ghi nhiệm vụ";
 
-    private static readonly System.Text.RegularExpressions.Regex Chu = new(@"[\p{L}\p{M}\p{N}]+", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    private static readonly System.Text.RegularExpressions.Regex Chu = new(@"[\p{L}\p{M}\p{N}]+", System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     /// <summary>Số chữ — khớp máy chủ #1223: một chữ = dãy [\p{L}\p{M}\p{N}]+ sau chuẩn hoá NFC («. . . . .» = 0 chữ); rỗng ⇒ 0.</summary>
     public static int DemChu(string? noiDung)

@@ -20,11 +20,11 @@ bo() { echo; echo "=== $1 === (bỏ: $2)"; TOM+=("bỏ   $1 ($2)"); }
 DOI="$( { git diff --name-only "$CO"...HEAD; git diff --name-only HEAD; git ls-files --others --exclude-standard; } | sort -u )"
 echo "so với $CO: $(echo "$DOI" | grep -c .) file đổi"
 
-[ -d mobile/node_modules ] || { echo "thiếu mobile/node_modules (cp -cR từ repo gốc hoặc npm ci)"; exit 2; }
+[[ -d mobile/node_modules ]] || { echo "thiếu mobile/node_modules (cp -cR từ repo gốc hoặc npm ci)"; exit 2; }
 buoc "mobile lint" bash -c 'cd mobile && npm run lint'
 buoc "mobile tsc"  bash -c 'cd mobile && npm run typecheck'
 
-if [ -d server/node_modules ]; then
+if [[ -d server/node_modules ]]; then
   # gọi thẳng tsc / node --test (cùng lệnh package.json): `pnpm run` có lúc chặn vì kiểm phụ thuộc (ERR_PNPM_IGNORED_BUILDS của @sentry/cli) dù đã cài xong
   buoc "server tsc" bash -c 'cd server && ./node_modules/.bin/tsc --noEmit'
   # test server liên quan
@@ -38,20 +38,20 @@ if [ -d server/node_modules ]; then
         server/lib/*.ts)
           b="$(basename "$f" .ts)"
           n0=${#TESTS[@]}
-          [ -f "server/lib/$b.test.ts" ] && TESTS+=("lib/$b.test.ts")
+          [[ -f "server/lib/$b.test.ts" ]] && TESTS+=("lib/$b.test.ts")
           while IFS= read -r t; do TESTS+=("lib/$(basename "$t")"); done < <(grep -lE "from ['\"]\\./$b(\\.ts)?['\"]" server/lib/*.test.ts 2>/dev/null)
-          [ "${#TESTS[@]}" -eq "$n0" ] && TOAN=1   # file này không khớp test nào ⇒ test đủ (không để lọt)
+          [[ "${#TESTS[@]}" -eq "$n0" ]] && TOAN=1   # file này không khớp test nào ⇒ test đủ (không để lọt)
           true ;;
         server/*) b="$(basename "$f" | sed 's/\.[a-z]*$//')"; d="$(dirname "$f")"
           # cùng thư mục: test cùng tên nếu có; không có thì test đủ (file route/script không có test riêng)
-          if [ -f "$d/$b.test.ts" ]; then TESTS+=("${d#server/}/$b.test.ts"); else TOAN=1; fi ;;
+          if [[ -f "$d/$b.test.ts" ]]; then TESTS+=("${d#server/}/$b.test.ts"); else TOAN=1; fi ;;
       esac
     done < <(echo "$DOI" | grep '^server/')
     # file server/lib đổi mà không khớp test nào (không test cùng tên, không test import trực tiếp) ⇒ test đủ, không để lọt
-    [ "${#TESTS[@]}" -eq 0 ] && TOAN=1
-    if [ "$TOAN" = 1 ]; then
+    [[ "${#TESTS[@]}" -eq 0 ]] && TOAN=1
+    if [[ "$TOAN" = 1 ]]; then
       buoc "server test (đủ)" bash -c 'cd server && node --import ./lib/test-fixtures/next-esm.mjs --test lib/*.test.ts'
-    elif [ "${#TESTS[@]}" -gt 0 ]; then
+    elif [[ "${#TESTS[@]}" -gt 0 ]]; then
       U="$(printf '%s\n' "${TESTS[@]}" | sort -u | tr '\n' ' ')"
       echo "test liên quan: $U"
       # shellcheck disable=SC2086
@@ -65,10 +65,10 @@ else
   echo "$DOI" | grep -q '^server/' && XAU=1
 fi
 
-if [ -n "${CONG_PR_KHONG_PHA:-}" ]; then bo "pha-theo-diff" "CONG_PR_KHONG_PHA"
+if [[ -n "${CONG_PR_KHONG_PHA:-}" ]]; then bo "pha-theo-diff" "CONG_PR_KHONG_PHA"
 else buoc "pha-theo-diff" node mobile/scripts/pha-theo-diff.mjs "--co-so=$CO"; fi
 
 echo; echo "================ TÓM TẮT cong-pr ================"
 printf '%s\n' "${TOM[@]}"
-[ "$XAU" = 0 ] && echo "=> ĐẠT" || echo "=> ĐỎ — sửa rồi chạy lại"
+[[ "$XAU" = 0 ]] && echo "=> ĐẠT" || echo "=> ĐỎ — sửa rồi chạy lại"
 exit "$XAU"

@@ -12,6 +12,7 @@ import { conCua, MA_GHEP_PHUT, NEN_TANG, taoMaGhep } from "./gia-dinh.ts";
 import { ghiSuKien } from "./nhat-ky.ts";
 import { bangM4b } from "./tuan-thu.ts";
 import { dsConVao, kiemConNha, laMotCon, loiMotCon } from "./may-nhieu-con.ts";
+import { boGachCuoi } from "./chuoi-tuyen-tinh.ts";
 
 /** Khoá cấu hình Con KHÔNG chép (trạng thái tức thời của chính Con đó, không phải «cài đặt»). */
 export const KHONG_CHEP = ["khoa_ngay", "khoa_den", "khoa_mo_tam_den"];
@@ -68,7 +69,7 @@ export async function taoPhienGhep(fam: string, b: { con?: unknown; conDs?: unkn
   await q(`insert into goi_cai(token_hash, family_id, child_id, platform, expires_at, nguoi, giong_may, ma_ghep, con_ds) values ($1,$2,$3,$4,$5,$6,$7,$8,$9::text::jsonb)`,
     [bam, fam, con, nen, hetGoi, nguoi ?? null, giongMay, ma, conDs ? JSON.stringify(conDs) : null]);
   const het = (await one<{ expires_at: Date }>(`select expires_at from pair_codes where code = $1`, [ma]))!.expires_at;
-  const g = goc.replace(/\/+$/, "");
+  const g = boGachCuoi(goc);
   // Link mở trang tải: trang tự nhận loại máy, trao `g` cho bộ cài ⇒ bộ cài gọi POST /api/device/ghep-goi {token: g} — tự ghép, không gõ mã.
   const lienKet = `${g}/tai?g=${encodeURIComponent(token)}&ma=${ma}`;
   const ai = c ? `máy của ${c.ten}` : conDs ? "máy dùng chung của các con" : "máy của con";

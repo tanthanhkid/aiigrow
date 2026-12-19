@@ -114,7 +114,7 @@ export default function TabLayout() {
   const giam = useReducedMotion();
   // Nạp trước dữ liệu ba tab còn lại khi Trang chủ đã lên: mở tab lần đầu là có nội dung ngay, trượt vào không chớp khung xương.
   useEffect(() => {
-    const t = setTimeout(() => { napTruoc(KHOA_NV_TAB, napNvTab); napTruoc(KHOA_CA_NHA, napCaNha); }, 1200);
+    const t = setTimeout(() => { void napTruoc(KHOA_NV_TAB, napNvTab); void napTruoc(KHOA_CA_NHA, napCaNha); }, 1200);
     return () => clearTimeout(t);
   }, []);
   return (

@@ -268,13 +268,13 @@ public static class AppConView
 
     // ------------------------------------------------------------------ kết quả Ba Mẹ trả lời (tin)
 
-    private static readonly Regex TenTrongNgoac = new("«([^»]+)»", RegexOptions.Compiled);
-    private static readonly Regex SoSaoRe = new(@"\+(\d+)\s*sao", RegexOptions.Compiled);
-    private static readonly Regex SoPhutRe = new(@"\+(\d+)\s*phút", RegexOptions.Compiled);
-    private static readonly Regex ChoVayRe = new(@"^(.+?) cho vay (\d+) sao$", RegexOptions.Compiled);
-    private static readonly Regex ChuaVayRe = new(@"^(.+?) chưa cho vay sao$", RegexOptions.Compiled);
-    private static readonly Regex DaThemRe = new(@"^(.+?) đã thêm (.+)$", RegexOptions.Compiled);
-    private static readonly Regex ChuaThemRe = new(@"^(.+?) chưa thêm (.+?)(?: lúc này)?$", RegexOptions.Compiled);
+    private static readonly Regex TenTrongNgoac = new("«([^»]+)»", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+    private static readonly Regex SoSaoRe = new(@"\+(\d+)\s*sao", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+    private static readonly Regex SoPhutRe = new(@"\+(\d+)\s*phút", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+    private static readonly Regex ChoVayRe = new(@"^(.+?) cho vay (\d+) sao$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+    private static readonly Regex ChuaVayRe = new(@"^(.+?) chưa cho vay sao$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+    private static readonly Regex DaThemRe = new(@"^(.+?) đã thêm (.+)$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+    private static readonly Regex ChuaThemRe = new(@"^(.+?) chưa thêm (.+?)(?: lúc này)?$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
     /// <summary>Đọc một tin thành kết quả cần bật màn (null = tin không cần màn kết quả).</summary>
     public static KetQuaTin? DocTin(HvTin t)

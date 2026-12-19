@@ -26,35 +26,35 @@ VPS="${VPS_HOST:-trinity-crm}"
 CHI_DUNG=0; EP=0; BO_NT=0; TU_DONG=0
 for a in "$@"; do case "$a" in --chi-dung) CHI_DUNG=1;; --ep) EP=1;; --bo-nghiem-thu) BO_NT=1;; --tu-dong) TU_DONG=1;; *) echo "Cờ lạ: $a"; exit 2;; esac; done
 SHA="$(git rev-parse --short HEAD)"
-if [ $CHI_DUNG = 0 ] && [ $EP = 0 ]; then
+if [[ $CHI_DUNG = 0 ]] && [[ $EP = 0 ]]; then
   git fetch -q origin
-  [ -z "$(git status --porcelain -- server mobile)" ] || { echo "server/ hoặc mobile/ có thay đổi chưa commit — commit/stash trước (hoặc --ep)"; exit 1; }
-  if [ $TU_DONG = 1 ]; then git merge-base --is-ancestor HEAD origin/main || { echo "HEAD không nằm trên origin/main"; exit 1; }
-  else [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || { echo "HEAD khác origin/main — git checkout --detach origin/main (hoặc --ep)"; exit 1; }; fi
+  [[ -z "$(git status --porcelain -- server mobile)" ]] || { echo "server/ hoặc mobile/ có thay đổi chưa commit — commit/stash trước (hoặc --ep)"; exit 1; }
+  if [[ $TU_DONG = 1 ]]; then git merge-base --is-ancestor HEAD origin/main || { echo "HEAD không nằm trên origin/main"; exit 1; }
+  else [[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ]] || { echo "HEAD khác origin/main — git checkout --detach origin/main (hoặc --ep)"; exit 1; }; fi
 fi
-if [ $CHI_DUNG = 0 ]; then
-  if [ $BO_NT = 1 ]; then echo "!! BỎ QUA nghiệm thu (--bo-nghiem-thu) cho $SHA"
-  elif [ -n "$(git status --porcelain -- server mobile)" ]; then echo "Cây bẩn: bản này không phải commit nào nên không có nghiệm thu — commit rồi chạy nghiệm thu, hoặc sửa gấp: thêm --bo-nghiem-thu"; exit 1
+if [[ $CHI_DUNG = 0 ]]; then
+  if [[ $BO_NT = 1 ]]; then echo "!! BỎ QUA nghiệm thu (--bo-nghiem-thu) cho $SHA"
+  elif [[ -n "$(git status --porcelain -- server mobile)" ]]; then echo "Cây bẩn: bản này không phải commit nào nên không có nghiệm thu — commit rồi chạy nghiệm thu, hoặc sửa gấp: thêm --bo-nghiem-thu"; exit 1
   elif ! node scripts/ci/cong.mjs nghiem-thu --sha "$(git rev-parse HEAD)"; then
     echo "DỪNG — nghiệm thu chưa ĐẠT cho $SHA (xem dòng trên). Chạy: gh workflow run nghiem-thu --ref <nhánh>; sửa gấp: thêm --bo-nghiem-thu"; exit 1
   fi
 fi
 # Bản đang chạy lúc bắt đầu: dựng xong mà VPS đã đổi bản (lượt khác vừa lên) ⇒ bỏ lượt này, không đè bản cũ hơn lên bản mới
-if [ $CHI_DUNG = 0 ] && [ $EP = 0 ] && [ -z "${BAN_DANG_CHAY:-}" ]; then BAN_DANG_CHAY="$(ssh -o ControlPath=none -o ConnectTimeout=30 "$VPS" 'cat /opt/aiigrow/current/BAN' | tr -d '[:space:]' || true)"; fi
+if [[ $CHI_DUNG = 0 ]] && [[ $EP = 0 ]] && [[ -z "${BAN_DANG_CHAY:-}" ]]; then BAN_DANG_CHAY="$(ssh -o ControlPath=none -o ConnectTimeout=30 "$VPS" 'cat /opt/aiigrow/current/BAN' | tr -d '[:space:]' || true)"; fi
 
 echo "== Dựng $SHA"
 ( cd server
   # pnpm 10 trả mã lỗi IGNORED_BUILDS (@sentry/cli) dù cài xong ⇒ chỉ bỏ qua đúng lỗi đó (cùng luật với deploy-prod.sh)
   o="$(pnpm install --frozen-lockfile 2>&1)" || { grep -oE 'ERR_PNPM_[A-Z_]+' <<<"$o" | grep -vq '^ERR_PNPM_IGNORED_BUILDS$' && { tail -20 <<<"$o"; exit 1; }; }
-  rm -f pnpm-workspace.yaml; [ -d node_modules/next ] || { echo "pnpm install lỗi"; exit 1; }
-  [ -d ../mobile/node_modules ] || (cd ../mobile && npm ci)
+  rm -f pnpm-workspace.yaml; [[ -d node_modules/next ]] || { echo "pnpm install lỗi"; exit 1; }
+  [[ -d ../mobile/node_modules ]] || (cd ../mobile && npm ci)
   # Bản web Expo lấy client OAuth từ mobile/.env.local (gitignore) — thiếu thì nút Google/Facebook biến mất lặng lẽ
   for k in EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID EXPO_PUBLIC_FACEBOOK_APP_ID; do grep -q "^$k=." ../mobile/.env.local 2>/dev/null || { echo "Thiếu $k trong mobile/.env.local (chép từ ~/OFFLINE_FILES/Code/aiigrow/mobile/.env.local)"; exit 1; }; done
   node scripts/build-app.mjs                                   # app Expo web ⇒ public/app (gọi pnpm build:app bị kiểm deps của pnpm chặn)
   rm -rf .next
   AIIGROW_STANDALONE=1 NEXT_TELEMETRY_DISABLED=1 ./node_modules/.bin/next build )
 GOI=server/.next/standalone
-[ -f "$GOI/server.js" ] || { echo "Không thấy $GOI/server.js — next.config.ts chưa bật output standalone?"; exit 1; }
+[[ -f "$GOI/server.js" ]] || { echo "Không thấy $GOI/server.js — next.config.ts chưa bật output standalone?"; exit 1; }
 cp -R server/.next/static "$GOI/.next/static"                   # standalone không tự chép .next/static và public/
 # public/ chỉ lấy tệp có trong git + bản web Expo vừa dựng (public/app) — không mang tệp lạ trên máy (gói cài .exe/.pkg/.apk…) lên VPS đĩa nhỏ
 rm -rf "$GOI/public"; mkdir -p "$GOI/public"
@@ -65,7 +65,7 @@ rm -rf "$GOI"/node_modules/.pnpm/@img+sharp-*darwin*
 [ "$(git rev-parse --short HEAD)" = "$SHA" ] || { echo "HEAD đã đổi trong lúc dựng — gói lẫn mã hai commit, bỏ"; exit 1; }
 echo "$SHA" > "$GOI/BAN"
 du -sh "$GOI"
-[ $CHI_DUNG = 1 ] && { echo "(chỉ dựng, không đẩy)"; exit 0; }
+[[ $CHI_DUNG = 1 ]] && { echo "(chỉ dựng, không đẩy)"; exit 0; }
 
 BAN="$SHA-$(date +%Y%m%d%H%M%S)"   # tên bản luôn mới ⇒ không bao giờ ghi đè thư mục đang chạy
 echo "== Đẩy lên $VPS:/opt/aiigrow/releases/$BAN"

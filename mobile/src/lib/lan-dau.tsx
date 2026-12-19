@@ -134,7 +134,7 @@ export function NutMxh({ loai, bam, to, bien, chu, dang }: { loai: "google" | "f
         {dang ? xoay : moi && to ? (
           <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" }}><SvgXml xml={G_SVG} width={18} height={18} /></View>
         ) : <SvgXml xml={loai === "google" ? G_SVG : moi ? FB_BAN : FB_TRON} width={22} height={22} />}
-        <Text numberOfLines={1} style={{ fontFamily: moi ? F.dam7 : F.dam7, fontSize: moi ? (to ? 17 : 16) : 15, color: M.chu }}>{dang ? chuDang : moi && to ? `Tiếp tục với ${ten}` : ten}</Text>
+        <Text numberOfLines={1} style={{ fontFamily: F.dam7, fontSize: moi ? (to ? 17 : 16) : 15, color: M.chu }}>{dang ? chuDang : moi && to ? `Tiếp tục với ${ten}` : ten}</Text>
       </NhanMen>
     );
   }
@@ -303,15 +303,15 @@ export function HangChiaSe({ chiaSe, bao, daGui }: { chiaSe: ChiaSe; bao: (chu: 
     { ten: "Zalo", nen: M.chinhSoft, ve: <SvgXml xml={GLYPH.zalo} width={22} height={22} />,
       bam: () => (Platform.OS === "web" ? chep(chiaSe.noiDung, "Đã chép link — mở Zalo, dán gửi sang máy của con") : chiaSeHeThong(chiaSe).then((k) => { if (k === "gui") daGui?.(); })) },
     { ten: "Tin nhắn", nen: M.chinhSoft, ve: <SvgXml xml={GLYPH.tin} width={22} height={22} />,
-      bam: () => { if (Platform.OS === "web") { chep(chiaSe.noiDung, "Đã chép link — dán vào tin nhắn gửi sang máy của con"); return; }
+      bam: () => { if (Platform.OS === "web") { void chep(chiaSe.noiDung, "Đã chép link — dán vào tin nhắn gửi sang máy của con"); return; }
         mo(`sms:${Platform.OS === "ios" ? "&" : "?"}body=${encodeURIComponent(chiaSe.noiDung)}`, "Đã chép link — dán vào tin nhắn"); } },
     { ten: "Messenger", nen: M.chinhSoft, ve: <SvgXml xml={GLYPH.mes} width={22} height={22} />,
       bam: () => {
-        if (Platform.OS === "web") { chep(chiaSe.noiDung, "Đã chép link — mở Messenger, dán gửi sang máy của con"); return; }
+        if (Platform.OS === "web") { void chep(chiaSe.noiDung, "Đã chép link — mở Messenger, dán gửi sang máy của con"); return; }
         Linking.openURL(`fb-messenger://share/?link=${encodeURIComponent(chiaSe.lienKet)}`).then(() => daGui?.(), () => chiaSeHeThong(chiaSe));
       } },
     { ten: "Thêm…", nen: M.nut, ve: <SvgXml xml={GLYPH.them} width={22} height={22} />,
-      bam: () => { chiaSeHeThong(chiaSe).then((k) => { if (k === "chep") bao("Đã chép nội dung — dán vào ứng dụng Ba Mẹ muốn gửi"); else if (k === "gui") daGui?.(); }); } },
+      bam: () => { void chiaSeHeThong(chiaSe).then((k) => { if (k === "chep") bao("Đã chép nội dung — dán vào ứng dụng Ba Mẹ muốn gửi"); else if (k === "gui") daGui?.(); }); } },
   ];
   return (
     // bàn bm1-ob-ghep 10/12: nhãn «Gửi link:» rồi bốn ô tròn ngọc nhạt glyph đơn sắc; «Thêm…» tròn than chì glyph trắng

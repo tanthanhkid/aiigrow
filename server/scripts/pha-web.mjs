@@ -129,7 +129,7 @@ ws.onmessage = async (e) => {
   const { requestId } = m.params;
   if (!chanQuet) return goi("Fetch.continueRequest", { requestId });
   if (chanQuet === "mat_mang") return goi("Fetch.failRequest", { requestId, errorReason: "InternetDisconnected" });
-  goi("Fetch.fulfillRequest", { requestId, responseCode: 200, responseHeaders: [{ name: "content-type", value: "application/json" }],
+  void goi("Fetch.fulfillRequest", { requestId, responseCode: 200, responseHeaders: [{ name: "content-type", value: "application/json" }],
     body: Buffer.from(JSON.stringify(chanQuet)).toString("base64") });
 };
 // Chrome headless chết giữa chừng (job dọn máy, máy hết RAM) ⇒ lệnh CDP không bao giờ trả lời: 180s thì dừng hẳn, không treo im.

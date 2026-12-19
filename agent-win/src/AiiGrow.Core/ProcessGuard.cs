@@ -122,7 +122,7 @@ public static class ProcessGuard
 
     /// <summary>WebView2 runtime cài cho cả máy: «&lt;ổ&gt;:\Program Files[ (x86)]\Microsoft\EdgeWebView\» (chỉ quản trị ghi được).</summary>
     private static readonly System.Text.RegularExpressions.Regex WebView2May = new(@"^[A-Za-z]:\\Program Files( \(x86\))?\\Microsoft\\EdgeWebView\\",
-        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     /// <summary>Thư mục <paramref name="dir"/> nằm trong (hoặc là) thư mục Windows.</summary>
     public static bool TrongWindows(string? dir, string? winDir) =>
@@ -298,7 +298,7 @@ public static class ProcessGuard
     public static readonly char OSDrive = char.ToUpperInvariant((Environment.GetEnvironmentVariable("SystemDrive") is { Length: > 0 } sd ? sd : "C:")[0]);
 
     private static readonly System.Text.RegularExpressions.Regex ChoCaiTinCay = new(@"^[A-Za-z]:\\(Program Files( \(x86\))?\\|WindowsApps\\)",
-        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     /// <summary>#727: exe ở chỗ tin cậy để nhận THEO TÊN: gói Store, Program Files / Program Files (x86) / «X:\WindowsApps», thư mục Windows chỉ-quản-trị,
     /// hoặc nằm trong một thư mục cài đã quét (<paramref name="thuMucDaCai"/>, <see cref="DanhSachApp.ThuMucDaCai"/>). Còn lại là chỗ thả tệp.</summary>
@@ -321,7 +321,7 @@ public static class ProcessGuard
     // CHỈ thư mục Windows tự cài trong Program Files (wordpad, pwsh, IE, Media Player…) — Program Files có thư mục con Users ghi được (Steam…) ⇒
     // không tin cả Program Files cho exe mang tên của Windows (review #75)
     private static readonly System.Text.RegularExpressions.Regex ProgramFiles = new(@"^[A-Za-z]:\\Program Files( \(x86\))?\\(Windows NT|PowerShell|Internet Explorer|Windows Media Player|Windows Photo Viewer|Windows Mail|Windows Defender|Windows Sidebar)\\",
-        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     /// <param name="exePath">Đường dẫn đầy đủ của file chạy.</param>
     /// <param name="allowed">Tên exe (hoặc tên gói Store) được phép (so không phân biệt hoa thường).</param>

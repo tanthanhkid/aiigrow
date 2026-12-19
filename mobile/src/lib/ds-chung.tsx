@@ -239,13 +239,13 @@ export function KetQuaThem({ go, kq, chon, doi, datNhom, trong, chuaGo }: {
       {ngoai.length ? (
         <>
           <Chu kieu="rat" co={15} mau={M.chu2} style={{ marginHorizontal: 6 }}>Đã chọn</Chu>
-          <KhoiNhom>{ngoai.map(dong)}</KhoiNhom>
+          <KhoiNhom>{ngoai.map((u, i) => dong(u, i))}</KhoiNhom>
         </>
       ) : null}
       {hoi ? (
         <>
           <Chu kieu="dam" co={14} mau={M.chu2} style={{ marginHorizontal: 6 }}>Kết quả cho <Chu kieu="rat" co={14}>{`«${go.trim()}»`}</Chu></Chu>
-          {kq.length ? <KhoiNhom>{kq.map(dong)}</KhoiNhom> : <Chu kieu="dam" co={14} mau={M.chu3} style={{ marginHorizontal: 6 }}>{trong}</Chu>}
+          {kq.length ? <KhoiNhom>{kq.map((u, i) => dong(u, i))}</KhoiNhom> : <Chu kieu="dam" co={14} mau={M.chu3} style={{ marginHorizontal: 6 }}>{trong}</Chu>}
         </>
       ) : !ngoai.length ? <Chu kieu="dam" co={14} mau={M.chu3} style={{ marginHorizontal: 6 }}>{chuaGo}</Chu> : null}
     </>

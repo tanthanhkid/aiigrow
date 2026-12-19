@@ -94,7 +94,7 @@ export function TreProvider({ children }: { children: ReactNode }) {
     Promise.resolve().then(() => nhanPhien(p)).then((c) => { if (c) router.replace(c.daChao ? "/tre/nha" : "/tre/chao"); }).catch(() => {});
   }, [san, phienNative, nhanPhien]);
   useEffect(() => {
-    (async () => {
+    void (async () => {
       await may.nap();
       // agent Windows mở khung Kid ở <server>/app/tre?phien=<phiên Con>: nhận phiên Con từ query rồi xoá khỏi URL
       const qPhien = Platform.OS === "web" ? new URLSearchParams(globalThis.location?.search ?? "").get("phien") : null;
@@ -157,7 +157,7 @@ export function TreProvider({ children }: { children: ReactNode }) {
       else if (s === "active" && daXuongNen) { daXuongNen = false; nhipKhien.batDau(true); void guiBaoBaMe(); }
     });
     let go: (() => void) | null = null, huy = false;
-    ngheThongBaoManChan().then((f) => { if (huy) f(); else go = f; });
+    void ngheThongBaoManChan().then((f) => { if (huy) f(); else go = f; });
     return () => { huy = true; clearInterval(nhipBao); sub.remove(); go?.(); nhipKhien.dung(); };
   }, [san]);
   const daVao = useRef(false);

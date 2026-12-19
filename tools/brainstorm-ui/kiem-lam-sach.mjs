@@ -3,6 +3,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -73,7 +74,7 @@ const sv = http.createServer((req, res) => {
 });
 await new Promise((r) => sv.listen(0, '127.0.0.1', r));
 const cong = sv.address().port;
-const hop = fs.mkdtempSync('/tmp/ls-chrome-');
+const hop = fs.mkdtempSync(path.join(os.tmpdir(), 'ls-chrome-'));
 const cr = spawn(CHROME, ['--headless=new', '--disable-gpu', '--use-mock-keychain', '--password-store=basic', `--user-data-dir=${hop}`, '--virtual-time-budget=30000', '--dump-dom', `http://127.0.0.1:${cong}/`], { stdio: ['ignore', 'pipe', 'ignore'], detached: true });
 let out = ''; cr.stdout.on('data', (d) => { out += d; });
 const diet = () => { try { process.kill(-cr.pid, 'SIGKILL'); } catch {} };

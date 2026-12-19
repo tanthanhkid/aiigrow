@@ -70,7 +70,7 @@ public static class ExePhuAppLocker
         var (pub, prod, bin) = DocFqbn(V("Fqbn"));
         var h = V("FileHash")?.Trim();
         if (h != null && h.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) h = h[2..];
-        var bam = h != null && Regex.IsMatch(h, "^[0-9A-Fa-f]{64}$") ? "0x" + h.ToUpperInvariant() : null;
+        var bam = h != null && Regex.IsMatch(h, "^[0-9A-Fa-f]{64}$", RegexOptions.None, TimeSpan.FromSeconds(1)) ? "0x" + h.ToUpperInvariant() : null;
         return new SuKienChanAppLocker(rid, duong, sid!, V("RuleName") ?? "", pid, pub, prod, bin, bam);
     }
 
@@ -79,7 +79,7 @@ public static class ExePhuAppLocker
     public static string MoRongBien(string duong, string oDia, Func<string, bool>? coThuMuc = null)
     {
         var o = string.IsNullOrEmpty(oDia) ? "C:" : oDia.TrimEnd('\\');
-        string Thay(string s, string bien, string gt) => Regex.Replace(s, Regex.Escape(bien), gt.Replace("$", "$$"), RegexOptions.IgnoreCase);
+        string Thay(string s, string bien, string gt) => Regex.Replace(s, Regex.Escape(bien), gt.Replace("$", "$$"), RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
         var d = Thay(duong, "%OSDRIVE%", o);
         d = Thay(d, "%WINDIR%", o + @"\Windows");
         d = Thay(d, "%SYSTEM32%", o + @"\Windows\System32");
@@ -109,7 +109,7 @@ public static class ExePhuAppLocker
     // #1184: AppLocker ghi O= KHÔNG có ngoặc kép dù giá trị có dấu phẩy («O=ANOMALY INNOVATIONS, INC HTTPS://ANOMA.LY/, L=DOVER, …») ⇒ giá trị kéo tới dấu phẩy
     // đứng trước khoá kế tiếp («, L=»), không cắt ở dấu phẩy đầu (trước đây ra «ANOMALY INNOVATIONS», lệch O= của chứng chỉ «Anomaly Innovations, Inc https://anoma.ly/»).
     // Tách theo dấu phẩy NGOÀI ngoặc kép: «O=» nằm trong giá trị có ngoặc của khoá khác (CN="Ai đó, O=Anomaly…, X=") không được coi là O=.
-    private static readonly Regex KhoaRegex = new(@"^\s*(?<k>[A-Za-z][A-Za-z0-9.]*)\s*=(?<v>.*)$", RegexOptions.Compiled | RegexOptions.Singleline);
+    private static readonly Regex KhoaRegex = new(@"^\s*(?<k>[A-Za-z][A-Za-z0-9.]*)\s*=(?<v>.*)$", RegexOptions.Compiled | RegexOptions.Singleline, TimeSpan.FromSeconds(1));
 
     /// <summary>Giá trị O= (tổ chức) trong tên nhà phát hành AppLocker hoặc Subject chứng chỉ («CN=…, O=…, L=…»). Giá trị có dấu phẩy: chứng chỉ để trong ngoặc
     /// kép, AppLocker để trần — cả hai ra cùng một chuỗi. Chỉ lấy O= đứng ở vị trí khoá (không lấy «O=» nằm trong giá trị có ngoặc kép của khoá khác).</summary>
@@ -168,7 +168,7 @@ public static class ExePhuAppLocker
         "helper", "service", "beta", "x64", "x86", "win64", "win32", "common", "shared", "software", "online", "free", "plus", "lite", "portable",
     };
 
-    private static IEnumerable<string> Tu(string x) => Regex.Split(x.ToLowerInvariant(), "[^a-z0-9]+").Where(t => t.Length >= 4 && !TuChung.Contains(t));
+    private static IEnumerable<string> Tu(string x) => Regex.Split(x.ToLowerInvariant(), "[^a-z0-9]+", RegexOptions.None, TimeSpan.FromSeconds(1)).Where(t => t.Length >= 4 && !TuChung.Contains(t));
 
     /// <summary>Từ RIÊNG (≥4 chữ, không chung chung) của tên app cha (OpenCode → «opencode») trùng NGUYÊN một từ trong thư mục của exe bị chặn
     /// («ai.opencode.desktop» → ai / opencode / desktop), bỏ phần hồ sơ «X:\Users\tên». Exe ở chỗ bé thả tệp (Desktop, Downloads…) không tính.</summary>
@@ -261,7 +261,7 @@ public static class ExePhuAppLocker
         var thuMoi = Thu(moi.DuongDan);
         // thư mục ông chỉ khi thư mục cha cũ là thư mục phiên bản (có chữ số: 2.4.5-x64, app-1.2.3) và tệp mới không ở chỗ bé thả tệp
         bool CungCho(string cu) => Thu(cu) is { } t && thuMoi != null
-            && (B(t, thuMoi) || Regex.IsMatch(TenTep(t), "[0-9]") && !ProcessGuard.LaChoConThaTep(moi.DuongDan)
+            && (B(t, thuMoi) || Regex.IsMatch(TenTep(t), "[0-9]", RegexOptions.None, TimeSpan.FromSeconds(1)) && !ProcessGuard.LaChoConThaTep(moi.DuongDan)
                 && Thu(t) is { } ong && Thu(thuMoi) is { } ongMoi && B(ong, ongMoi));
         return ds.FirstOrDefault(m => m.XinDuyet && HieuLuc(m, allowed) && B(m.Ten, moi.Ten) && B(m.Cha, moi.Cha)
             && B(GiaTriO(m.Publisher), o) && B(m.Product, moi.Product) && B(m.Binary, moi.Binary) && CungCho(m.DuongDan));
@@ -329,7 +329,7 @@ public static class ExePhuAppLocker
         return !ProcessGuard.LaChoTinCay(p, winDir, null);
     }
 
-    private static readonly Regex BamRegex = new("^0x[0-9A-Fa-f]{64}$", RegexOptions.Compiled);
+    private static readonly Regex BamRegex = new("^0x[0-9A-Fa-f]{64}$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
     /// <summary>Ngoại lệ thêm vào luật Deny «chỉ app học»: exe ký ⇒ FilePublisherCondition (nhà phát hành + sản phẩm + tên tệp; tự cho theo app cha ⇒ mọi tệp
     /// của sản phẩm), mọi phiên bản (cập nhật vẫn chạy). Không ký ⇒ FileHashCondition đúng băm lúc bị chặn. Không bao giờ ngoại lệ theo thư mục.</summary>

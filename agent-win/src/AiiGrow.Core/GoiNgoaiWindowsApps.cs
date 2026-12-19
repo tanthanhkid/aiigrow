@@ -16,7 +16,7 @@ public static class GoiNgoaiWindowsApps
 
     // «X:\WindowsApps\<Tên>_<bản>_<kiến trúc>_<tài nguyên>__<nhàXB>» — tên thư mục đổi theo bản mỗi lần Store cập nhật
     private static readonly System.Text.RegularExpressions.Regex ThuMucCoBan = new(@"^([A-Za-z]):\\WindowsApps\\([^\\_]+)_[^\\]*__([^\\_]+)$",
-        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     /// <summary>Tiến trình nằm trong thư mục cài của gói. Gói ở «X:\WindowsApps» khớp mọi bản của cùng gói (Store cập nhật đổi tên thư mục trước
     /// lượt quét app kế tiếp) — thư mục đó chỉ hệ thống ghi được.</summary>

@@ -274,7 +274,7 @@ export function Allowlist() {
   };
   return (<>
     <Tieu ten="Allowlist hệ thống" mo="App và web luôn được dùng trên mọi máy Con (học tập, hệ thống). Ba Mẹ không bỏ được các mục này." />
-    <form className="the dem" onSubmit={(e) => { e.preventDefault(); sua(muc, false); }}>
+    <form className="the dem" onSubmit={(e) => { e.preventDefault(); void sua(muc, false); }}>
       <h2>Thêm mục</h2>
       <div className="hang">
         <label><span className="nhan-o">Tên miền hoặc tên app</span><span className="o-nhap">

@@ -18,19 +18,19 @@ log() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*"; }
 ghi() { # ma ten ketqua chitiet
   printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "${4//$'\n'/ }" >> "$KQ"
   printf '%-4s %s %s — %s\n' "$3" "$1" "$2" "$4"
-  if [ "$3" = FAIL ]; then FAILS=$((FAILS+1)); [ -n "${GITHUB_ACTIONS:-}" ] && echo "::error title=E2E $1::$2 — ${4//$'\n'/ }"; fi
+  if [[ "$3" = FAIL ]]; then FAILS=$((FAILS+1)); [[ -n "${GITHUB_ACTIONS:-}" ]] && echo "::error title=E2E $1::$2 — ${4//$'\n'/ }"; fi
 }
-dat() { if [ "$3" = 1 ]; then ghi "$1" "$2" PASS "$4"; else ghi "$1" "$2" FAIL "$4"; fi; }   # dat ma ten 0|1 chitiet
+dat() { if [[ "$3" = 1 ]]; then ghi "$1" "$2" PASS "$4"; else ghi "$1" "$2" FAIL "$4"; fi; }   # dat ma ten 0|1 chitiet
 bo() { ghi "$1" "$2" 'BỎ' "$3"; }
 
 # chờ điều kiện (lệnh) tối đa $1 giây, nhịp $2
-cho() { local het=$((SECONDS+$1)) buoc=$2; shift 2; while [ $SECONDS -lt $het ]; do if "$@" >/dev/null 2>&1; then return 0; fi; sleep "$buoc"; done; "$@" >/dev/null 2>&1; }
+cho() { local het=$((SECONDS+$1)) buoc=$2; shift 2; while [[ $SECONDS -lt $het ]]; do if "$@" >/dev/null 2>&1; then return 0; fi; sleep "$buoc"; done; "$@" >/dev/null 2>&1; }
 
 api() { # method path [json] [token]  → in thân; mã HTTP ở $API_MA
   local m="$1" p="$2" b="${3:-}" t="${4:-}" out
   local args=(-sS -m 120 -X "$m" -w '\n%{http_code}' -H 'Content-Type: application/json')
-  [ -n "$t" ] && args+=(-H "Authorization: Bearer $t")
-  [ -n "$b" ] && args+=(--data "$b")
+  [[ -n "$t" ]] && args+=(-H "Authorization: Bearer $t")
+  [[ -n "$b" ]] && args+=(--data "$b")
   out=$(curl "${args[@]}" "$NEXT$p" 2>&1); API_MA="${out##*$'\n'}"; API_THAN="${out%$'\n'*}"
   [[ "$API_MA" =~ ^2 ]]
 }
@@ -39,7 +39,7 @@ jqr() { printf '%s' "$1" | jq -r "$2" 2>/dev/null; }
 # trạng thái daemon qua IPC: tìm dict đầu tiên có khoá cheDo
 trang_thai() { $IPC '{"trangThai":{}}' 2>&1 | jq -c '[.. | objects | select(has("cheDo"))][0] // empty' 2>/dev/null; }
 tt_truong() { trang_thai | jq -r ".$1 // empty" 2>/dev/null; }
-cho_che_do() { [ "$(tt_truong cheDo)" = "$1" ]; }
+cho_che_do() { [[ "$(tt_truong cheDo)" = "$1" ]]; }
 daemon_chay() { sudo launchctl print system/vn.aiilab.aiigrow.daemon 2>/dev/null | grep -q 'state = running'; }
 
 TOKEN_BM=""; CON_ID=""; MAY_ID=""
@@ -54,10 +54,10 @@ ket_thuc() {
     awk -F'\t' '{ gsub(/\|/, "/", $4); printf "| %s | %s | %s | %s |\n", $1, $2, $3, substr($4, 1, 300) }' "$KQ"
   } > "$f"
   cat "$f"
-  [ -n "${GITHUB_STEP_SUMMARY:-}" ] && cat "$f" >> "$GITHUB_STEP_SUMMARY"
+  [[ -n "${GITHUB_STEP_SUMMARY:-}" ]] && cat "$f" >> "$GITHUB_STEP_SUMMARY"
   sudo cp -R "/Library/Logs/AiiGrow" "$LOG/aiigrow-logs" 2>/dev/null; sudo chmod -R a+r "$LOG" 2>/dev/null
-  [ -n "${PID_SERVER:-}" ] && { pkill -P "$PID_SERVER" 2>/dev/null; kill "$PID_SERVER" 2>/dev/null; }
-  [ "$fail" -gt 0 ] && exit 1; exit 0
+  [[ -n "${PID_SERVER:-}" ]] && { pkill -P "$PID_SERVER" 2>/dev/null; kill "$PID_SERVER" 2>/dev/null; }
+  [[ "$fail" -gt 0 ]] && exit 1; exit 0
 }
 
 # ------------------------------------------------------------------ KB0 — máy chủ thử (Next + PGlite, OTP chế độ thử)
@@ -77,18 +77,18 @@ SDT="09$((RANDOM%9000+1000))$((RANDOM%9000+1000))"
 api POST /api/m/otp "{\"dinhDanh\":\"$SDT\",\"mucDich\":\"dang_ky\"}"; OTP=$(jqr "$API_THAN" .ma)
 dat 1.1 'OTP chế độ thử trả mã' "$([[ "$OTP" =~ ^[0-9]{6}$ ]] && echo 1 || echo 0)" "mã HTTP $API_MA"
 api POST /api/m/dang-ky "{\"dinhDanh\":\"$SDT\",\"ma\":\"$OTP\",\"ten\":\"Ba E2E\",\"matKhau\":\"MatKhau-E2e-$RANDOM$RANDOM\"}"; TOKEN_BM=$(jqr "$API_THAN" .token)
-[ -n "$TOKEN_BM" ] && echo "::add-mask::$TOKEN_BM"
-dat 1.2 'Đăng ký Ba Mẹ → token phiên' "$([ -n "$TOKEN_BM" ] && echo 1 || echo 0)" "mã HTTP $API_MA"
+[[ -n "$TOKEN_BM" ]] && echo "::add-mask::$TOKEN_BM"
+dat 1.2 'Đăng ký Ba Mẹ → token phiên' "$([[ -n "$TOKEN_BM" ]] && echo 1 || echo 0)" "mã HTTP $API_MA"
 api POST /api/m/con "{\"ten\":\"Con E2E\",\"namSinh\":$(( $(date +%Y) - 10 )),\"pin\":\"2580\"}" "$TOKEN_BM"; CON_ID=$(jqr "$API_THAN" .id)
-dat 1.3 'Tạo Con' "$([ -n "$CON_ID" ] && echo 1 || echo 0)" "con $CON_ID"
+dat 1.3 'Tạo Con' "$([[ -n "$CON_ID" ]] && echo 1 || echo 0)" "con $CON_ID"
 # #258: giờ ngủ / giờ học đã bỏ — không đặt lịch
 MK_CON="Aa1!$(uuidgen | tr -d -)"
 sudo sysadminctl -addUser "$TEN_CON" -fullName 'Con E2E' -password "$MK_CON" >"$LOG/sysadminctl.log" 2>&1
 UID_CON=$(id -u "$TEN_CON" 2>/dev/null); LA_ADMIN=$(id -Gn "$TEN_CON" 2>/dev/null | grep -qw admin && echo 1 || echo 0)
-dat 1.4 'Tài khoản macOS thường của Con' "$([ -n "$UID_CON" ] && [ "$LA_ADMIN" = 0 ] && echo 1 || echo 0)" "$TEN_CON uid=${UID_CON:-?} admin=$LA_ADMIN"
+dat 1.4 'Tài khoản macOS thường của Con' "$([[ -n "$UID_CON" ]] && [[ "$LA_ADMIN" = 0 ]] && echo 1 || echo 0)" "$TEN_CON uid=${UID_CON:-?} admin=$LA_ADMIN"
 api POST /api/m/goi-cai "{\"con\":\"$CON_ID\",\"nen\":\"mac\"}" "$TOKEN_BM"; TOKEN_GOI=$(jqr "$API_THAN" .token)
-[ -n "$TOKEN_GOI" ] && echo "::add-mask::$TOKEN_GOI"
-dat 1.5 'Gói cài một chạm (goi-cai, nền mac)' "$([ "${#TOKEN_GOI}" = 43 ] && echo 1 || echo 0)" "độ dài token ${#TOKEN_GOI} (cần 43 để tên gói AiiGrow_<token>.pkg khớp postinstall) · HTTP $API_MA"
+[[ -n "$TOKEN_GOI" ]] && echo "::add-mask::$TOKEN_GOI"
+dat 1.5 'Gói cài một chạm (goi-cai, nền mac)' "$([[ "${#TOKEN_GOI}" = 43 ]] && echo 1 || echo 0)" "độ dài token ${#TOKEN_GOI} (cần 43 để tên gói AiiGrow_<token>.pkg khớp postinstall) · HTTP $API_MA"
 
 # App giả «ngoài danh sách» tạo TRƯỚC khi cài/ghép: daemon quét /Applications lúc ghép, sau đó chỉ quét lại khi Ba Mẹ bấm «Làm mới».
 APP="/Applications/E2EChan.app"
@@ -109,15 +109,15 @@ printf '{"mayChu":"%s"}' "$NEXT" | sudo tee "$DATA/config.json" >/dev/null; sudo
 GOI="$LOG/../e2e-goi"; mkdir -p "$GOI"; GOI="$(cd "$GOI" && pwd)"; cp "$PKG" "$GOI/AiiGrow_${TOKEN_GOI}.pkg"
 sudo installer -pkg "$GOI/AiiGrow_${TOKEN_GOI}.pkg" -target / >"$LOG/installer.log" 2>&1; MA_CAI=$?
 sed -E 's/AiiGrow_[A-Za-z0-9_-]{43}/AiiGrow_***/g' "$LOG/installer.log" > "$LOG/installer.log.an" && mv "$LOG/installer.log.an" "$LOG/installer.log"
-dat 2.1 'sudo installer -pkg thoát 0' "$([ "$MA_CAI" = 0 ] && echo 1 || echo 0)" "mã $MA_CAI · $(tail -n 2 "$LOG/installer.log" | tr '\n' ' ')"
+dat 2.1 'sudo installer -pkg thoát 0' "$([[ "$MA_CAI" = 0 ]] && echo 1 || echo 0)" "mã $MA_CAI · $(tail -n 2 "$LOG/installer.log" | tr '\n' ' ')"
 cho 60 3 daemon_chay; dat 2.2 'Daemon launchd (system/vn.aiilab.aiigrow.daemon) đang chạy' "$(daemon_chay && echo 1 || echo 0)" "$(sudo launchctl print system/vn.aiilab.aiigrow.daemon 2>&1 | grep -E 'state =|pid =|program =' | tr -s ' ' | tr '\n' ';')"
-TEP_THIEU=""; for t in /Applications/AiiGrow.app/Contents/MacOS/aiigrow-daemon /Applications/AiiGrow.app/Contents/MacOS/AiiGrowTray /Applications/AiiGrow.app/Contents/Info.plist /Library/LaunchDaemons/vn.aiilab.aiigrow.daemon.plist /Library/LaunchAgents/vn.aiilab.aiigrow.tray.plist; do [ -e "$t" ] || TEP_THIEU="$TEP_THIEU $t"; done
-dat 2.3 'Tệp cài (app, daemon, hai plist launchd)' "$([ -z "$TEP_THIEU" ] && echo 1 || echo 0)" "thiếu:${TEP_THIEU:- không}"
+TEP_THIEU=""; for t in /Applications/AiiGrow.app/Contents/MacOS/aiigrow-daemon /Applications/AiiGrow.app/Contents/MacOS/AiiGrowTray /Applications/AiiGrow.app/Contents/Info.plist /Library/LaunchDaemons/vn.aiilab.aiigrow.daemon.plist /Library/LaunchAgents/vn.aiilab.aiigrow.tray.plist; do [[ -e "$t" ]] || TEP_THIEU="$TEP_THIEU $t"; done
+dat 2.3 'Tệp cài (app, daemon, hai plist launchd)' "$([[ -z "$TEP_THIEU" ]] && echo 1 || echo 0)" "thiếu:${TEP_THIEU:- không}"
 BAN_APP=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' /Applications/AiiGrow.app/Contents/Info.plist 2>/dev/null)
-dat 2.4 'Bản app = bản build' "$([ "$BAN_APP" = "$BAN" ] && echo 1 || echo 0)" "Info.plist $BAN_APP, mong $BAN"
+dat 2.4 'Bản app = bản build' "$([[ "$BAN_APP" = "$BAN" ]] && echo 1 || echo 0)" "Info.plist $BAN_APP, mong $BAN"
 dat 2.5 'Socket IPC /var/run/aiigrow.sock có' "$(cho 30 2 test -S /var/run/aiigrow.sock && echo 1 || echo 0)" "$(ls -l /var/run/aiigrow.sock 2>&1)"
-QUYEN=$(sudo stat -f '%Sp %Su' "$DATA" 2>&1); dat 2.6 'Thư mục dữ liệu root 0700' "$([ "$QUYEN" = 'drwx------ root' ] && echo 1 || echo 0)" "$QUYEN"
-dat 2.7 'Token gói cài (goi-cai-token) root 0600 trước khi ghép' "$([ "$(sudo stat -f '%Sp %Su' "$DATA/goi-cai-token" 2>/dev/null)" = '-rw------- root' ] && echo 1 || echo 0)" "$(sudo ls -l "$DATA" | tail -n +2 | awk '{print $1,$3,$9}' | tr '\n' ';')"
+QUYEN=$(sudo stat -f '%Sp %Su' "$DATA" 2>&1); dat 2.6 'Thư mục dữ liệu root 0700' "$([[ "$QUYEN" = 'drwx------ root' ]] && echo 1 || echo 0)" "$QUYEN"
+dat 2.7 'Token gói cài (goi-cai-token) root 0600 trước khi ghép' "$([[ "$(sudo stat -f '%Sp %Su' "$DATA/goi-cai-token" 2>/dev/null)" = '-rw------- root' ]] && echo 1 || echo 0)" "$(sudo ls -l "$DATA" | tail -n +2 | awk '{print $1,$3,$9}' | tr '\n' ';')"
 
 # ------------------------------------------------------------------ KB3 — ghép một chạm qua IPC (như nút «Ghép máy» của tray, người gọi là admin)
 R=$($IPC "{\"ghep\":{\"ma\":\"\",\"taiKhoanCon\":\"$TEN_CON\"}}" 60 2>&1)
@@ -125,43 +125,43 @@ log "ghep → $(printf '%s' "$R" | cut -c1-300)"
 OK_GHEP=$(printf '%s' "$R" | jq -r 'if (has("ok") or has("canhBao")) then "1" else "0" end' 2>/dev/null)
 dat 3.1 'Ghép một chạm bằng token trong tên gói' "${OK_GHEP:-0}" "$(printf '%s' "$R" | sed -E 's/[A-Za-z0-9_-]{40,}/***/g' | cut -c1-250)"
 CFG=$(sudo cat "$DATA/config.json" 2>/dev/null); TOK_MAY=$(jqr "$CFG" .token)
-dat 3.2 'config.json có token máy, uid + tên Con, mayChu cục bộ' "$([ "${#TOK_MAY}" -ge 16 ] && [ "$(jqr "$CFG" .taiKhoanCon)" = "$TEN_CON" ] && [ "$(jqr "$CFG" .uidCon)" = "$UID_CON" ] && echo 1 || echo 0)" "token ${#TOK_MAY} ký tự · taiKhoanCon $(jqr "$CFG" .taiKhoanCon) · uidCon $(jqr "$CFG" .uidCon) (mong $UID_CON) · mayChu $(jqr "$CFG" .mayChu)"
+dat 3.2 'config.json có token máy, uid + tên Con, mayChu cục bộ' "$([[ "${#TOK_MAY}" -ge 16 ]] && [[ "$(jqr "$CFG" .taiKhoanCon)" = "$TEN_CON" ]] && [[ "$(jqr "$CFG" .uidCon)" = "$UID_CON" ]] && echo 1 || echo 0)" "token ${#TOK_MAY} ký tự · taiKhoanCon $(jqr "$CFG" .taiKhoanCon) · uidCon $(jqr "$CFG" .uidCon) (mong $UID_CON) · mayChu $(jqr "$CFG" .mayChu)"
 dat 3.3 'Token gói cài đã xoá sau ghép' "$(sudo test ! -f "$DATA/goi-cai-token" && echo 1 || echo 0)" ""
 T0=$SECONDS; MAY=""
-while [ $((SECONDS-T0)) -lt 180 ]; do
+while [[ $((SECONDS-T0)) -lt 180 ]]; do
   api GET /api/m/tuan-thu "" "$TOKEN_BM"; MAY=$(jqr "$API_THAN" '[.ds[]? | select(.nen=="mac")][0] // empty')
-  [ -n "$MAY" ] && [ "$(jqr "$MAY" .lanCuoi)" != null ] && [ "$(jqr "$MAY" .phienBan)" != null ] && break; sleep 5
+  [[ -n "$MAY" ]] && [[ "$(jqr "$MAY" .lanCuoi)" != null ]] && [[ "$(jqr "$MAY" .phienBan)" != null ]] && break; sleep 5
 done
 MAY_ID=$(jqr "$MAY" .id)
-dat 3.4 'Máy Mac trong tuan-thu, đã đồng bộ' "$([ -n "$MAY_ID" ] && echo 1 || echo 0)" "sau $((SECONDS-T0)) giây · id $MAY_ID ten $(jqr "$MAY" .ten) lanCuoi $(jqr "$MAY" .lanCuoi)"
-dat 3.5 'status.version = bản build' "$([ "$(jqr "$MAY" .phienBan)" = "$BAN" ] && echo 1 || echo 0)" "phienBan $(jqr "$MAY" .phienBan), mong $BAN"
-dat 3.6 'Máy gắn đúng Con của gói cài' "$([ "$(jqr "$MAY" .con)" = "$CON_ID" ] && echo 1 || echo 0)" "con $(jqr "$MAY" .con)"
+dat 3.4 'Máy Mac trong tuan-thu, đã đồng bộ' "$([[ -n "$MAY_ID" ]] && echo 1 || echo 0)" "sau $((SECONDS-T0)) giây · id $MAY_ID ten $(jqr "$MAY" .ten) lanCuoi $(jqr "$MAY" .lanCuoi)"
+dat 3.5 'status.version = bản build' "$([[ "$(jqr "$MAY" .phienBan)" = "$BAN" ]] && echo 1 || echo 0)" "phienBan $(jqr "$MAY" .phienBan), mong $BAN"
+dat 3.6 'Máy gắn đúng Con của gói cài' "$([[ "$(jqr "$MAY" .con)" = "$CON_ID" ]] && echo 1 || echo 0)" "con $(jqr "$MAY" .con)"
 STT=$(trang_thai)
-dat 3.7 'IPC trangThai: đã ghép, tên Con' "$([ "$(jqr "$STT" .daGhep)" = true ] && echo 1 || echo 0)" "$(printf '%s' "$STT" | jq -c '{daGhep,tenCon,cheDo,lyDoKhoa,matMang,banDaemon}' 2>/dev/null)"
+dat 3.7 'IPC trangThai: đã ghép, tên Con' "$([[ "$(jqr "$STT" .daGhep)" = true ]] && echo 1 || echo 0)" "$(printf '%s' "$STT" | jq -c '{daGhep,tenCon,cheDo,lyDoKhoa,matMang,banDaemon}' 2>/dev/null)"
 
 # ------------------------------------------------------------------ KB4 — đồng bộ chính sách: chế độ máy, «Theo danh sách» (#262 danh sách trắng)
 api POST "/api/m/may/$MAY_ID/che-do" '{"cheDo":"chan"}' "$TOKEN_BM"
 api POST "/api/m/con/$CON_ID/che-do" '{"cheDo":"theo_danh_sach"}' "$TOKEN_BM"; log "che-do theo_danh_sach HTTP $API_MA"
 T0=$SECONDS; cho 60 1 cho_che_do hoc; G=$((SECONDS-T0))
 dat 4.1 '«Theo danh sách» ⇒ daemon mode hoc (long-poll, không chờ chu kỳ)' "$(cho_che_do hoc && echo 1 || echo 0)" "mode $(tt_truong cheDo), sau $G giây (thiết kế ≤5 giây; ngưỡng chấp nhận 20)"
-dat 4.1b 'Long-poll cho-thay-doi áp nhanh: ≤ 20 giây' "$([ "$G" -le 20 ] && [ "$(tt_truong cheDo)" = hoc ] && echo 1 || echo 0)" "$G giây"
+dat 4.1b 'Long-poll cho-thay-doi áp nhanh: ≤ 20 giây' "$([[ "$G" -le 20 ]] && [[ "$(tt_truong cheDo)" = hoc ]] && echo 1 || echo 0)" "$G giây"
 KHONG_CHAN() { trang_thai | jq -e '(.trangChan // []) | length == 0' >/dev/null; }
 cho 30 2 KHONG_CHAN
-dat 4.2 'Chính sách web về daemon: «Theo danh sách» không còn lưới web cấm (trangChan rỗng, #258)' "$(KHONG_CHAN && [ "$(tt_truong cheDo)" = hoc ] && echo 1 || echo 0)" "$(trang_thai | jq -c '(.trangChan // []) | {so: length, dau: .[0:3]}' 2>/dev/null) (ngoài danh sách = «*» ở luật trình duyệt, không ở trangChan)"
+dat 4.2 'Chính sách web về daemon: «Theo danh sách» không còn lưới web cấm (trangChan rỗng, #258)' "$(KHONG_CHAN && [[ "$(tt_truong cheDo)" = hoc ]] && echo 1 || echo 0)" "$(trang_thai | jq -c '(.trangChan // []) | {so: length, dau: .[0:3]}' 2>/dev/null) (ngoài danh sách = «*» ở luật trình duyệt, không ở trangChan)"
 TEN_LUOI=$(trang_thai | jq -r '(.trangChan // [])[0] // empty')
 sleep 8
-if [ -n "$TEN_LUOI" ] && grep -q "$TEN_LUOI" /etc/hosts 2>/dev/null; then ghi 4.3 'Khối /etc/hosts có mốc # AiiGrow + tên miền lưới an toàn' PASS "$(grep -c '# AiiGrow' /etc/hosts) dòng"
+if [[ -n "$TEN_LUOI" ]] && grep -q "$TEN_LUOI" /etc/hosts 2>/dev/null; then ghi 4.3 'Khối /etc/hosts có mốc # AiiGrow + tên miền lưới an toàn' PASS "$(grep -c '# AiiGrow' /etc/hosts) dòng"
 else bo 4.3 'Khối /etc/hosts / chính sách trình duyệt áp cho Con' "daemon chỉ đặt hosts + Managed Preferences khi Con đang ở màn hình (phienConsole); runner không có phiên đăng nhập của Con"; fi
 
 # ------------------------------------------------------------------ KB5 — «Theo danh sách»: app NGOÀI danh sách đang chạy dưới uid Con bị đóng (#262 bỏ «Chặn»)
 # danh sách app: daemon quét /Applications ở lần đồng bộ kế ⇒ Ba Mẹ thấy E2EChan
 KHOA_APP=""; T0=$SECONDS
-while [ $((SECONDS-T0)) -lt 240 ]; do
+while [[ $((SECONDS-T0)) -lt 240 ]]; do
   api GET "/api/m/may/$MAY_ID/ung-dung" "" "$TOKEN_BM"; KHOA_APP=$(jqr "$API_THAN" '[.ds[]? | select((.ten // "" | test("E2EChan")) or (.khoa // "" | test("e2e"; "i")))][0].khoa // empty')
-  [ -n "$KHOA_APP" ] && break; sleep 10
+  [[ -n "$KHOA_APP" ]] && break; sleep 10
 done
-dat 5.1 'App thật quét từ /Applications lên máy chủ (E2EChan)' "$([ -n "$KHOA_APP" ] && echo 1 || echo 0)" "khoa «${KHOA_APP}» · $(jqr "$API_THAN" '[.ds[]? | (.ten // .khoa)] | join(",")' | cut -c1-200) · sau $((SECONDS-T0)) giây"
-if [ -n "$KHOA_APP" ]; then
+dat 5.1 'App thật quét từ /Applications lên máy chủ (E2EChan)' "$([[ -n "$KHOA_APP" ]] && echo 1 || echo 0)" "khoa «${KHOA_APP}» · $(jqr "$API_THAN" '[.ds[]? | (.ten // .khoa)] | join(",")' | cut -c1-200) · sau $((SECONDS-T0)) giây"
+if [[ -n "$KHOA_APP" ]]; then
   # chạy app dưới uid Con TRƯỚC, kiểm còn sống, rồi mới chặn (vòng áp 5 giây có thể đóng nó trước khi kịp kiểm)
   api POST "/api/m/con/$CON_ID/che-do" '{"cheDo":"mo_het"}' "$TOKEN_BM"; cho 60 1 cho_che_do tu_do
   : > /tmp/e2echan.log; chmod 666 /tmp/e2echan.log
@@ -169,13 +169,13 @@ if [ -n "$KHOA_APP" ]; then
   sleep 1
   DANG_CHAY() { ps -axo uid=,comm= 2>/dev/null | awk -v u="$UID_CON" '$1==u' | grep -q e2echan; }
   SONG0=$(DANG_CHAY && echo 1 || echo 0)
-  [ "$SONG0" = 1 ] || { sudo -u "$TEN_CON" "$APP/Contents/MacOS/e2echan" >>/tmp/e2echan.log 2>&1 & DP=$!; sleep 2; kill "$DP" 2>/dev/null; wait "$DP" 2>/dev/null; echo "chạy thử 2 giây: mã $?" >>/tmp/e2echan.log; }
+  [[ "$SONG0" = 1 ]] || { sudo -u "$TEN_CON" "$APP/Contents/MacOS/e2echan" >>/tmp/e2echan.log 2>&1 & DP=$!; sleep 2; kill "$DP" 2>/dev/null; wait "$DP" 2>/dev/null; echo "chạy thử 2 giây: mã $?" >>/tmp/e2echan.log; }
   log "E2EChan chạy dưới uid Con: $SONG0 · log: $(cat /tmp/e2echan.log | head -c 200) · ps: $(ps -u "$UID_CON" -o pid=,comm= | head -5 | tr '\n' ';')"
   # E2EChan không nằm trong danh sách của Con ⇒ về «Theo danh sách» là bị đóng
   api POST "/api/m/con/$CON_ID/che-do" '{"cheDo":"theo_danh_sach"}' "$TOKEN_BM"; log "che-do theo_danh_sach HTTP $API_MA"
   T0=$SECONDS; cho 40 2 sh -c "! ps -axo uid=,comm= | awk -v u=$UID_CON '\$1==u' | grep -q e2echan"; G=$((SECONDS-T0))
-  if [ "$SONG0" != 1 ]; then bo 5.2 'App ngoài danh sách đang chạy dưới uid Con bị đóng' "không khởi chạy được tiến trình E2EChan dưới uid Con: $(head -c 200 /tmp/e2echan.log)"
-  elif DANG_CHAY && [ "$(stat -f %Su /dev/console 2>/dev/null)" != "$TEN_CON" ]; then bo 5.2 'App ngoài danh sách đang chạy dưới uid Con bị đóng' "daemon chỉ áp chính sách (đóng app) khi Con là người dùng console (BoMay.apChinhSachTho: laCon = phienConsole.uid == uidCon); console runner = $(stat -f %Su /dev/console), không đăng nhập phiên GUI của Con được trên runner · tiến trình còn chạy sau 40 giây (mode $(tt_truong cheDo))"
+  if [[ "$SONG0" != 1 ]]; then bo 5.2 'App ngoài danh sách đang chạy dưới uid Con bị đóng' "không khởi chạy được tiến trình E2EChan dưới uid Con: $(head -c 200 /tmp/e2echan.log)"
+  elif DANG_CHAY && [[ "$(stat -f %Su /dev/console 2>/dev/null)" != "$TEN_CON" ]]; then bo 5.2 'App ngoài danh sách đang chạy dưới uid Con bị đóng' "daemon chỉ áp chính sách (đóng app) khi Con là người dùng console (BoMay.apChinhSachTho: laCon = phienConsole.uid == uidCon); console runner = $(stat -f %Su /dev/console), không đăng nhập phiên GUI của Con được trên runner · tiến trình còn chạy sau 40 giây (mode $(tt_truong cheDo))"
   elif DANG_CHAY; then ghi 5.2 'App ngoài danh sách đang chạy dưới uid Con bị đóng' FAIL "E2EChan (uid Con) còn chạy sau 40 giây dù Con là console · mode $(tt_truong cheDo) · chanApp $(tt_truong chanApp)"
   else ghi 5.2 'App ngoài danh sách đang chạy dưới uid Con bị đóng' PASS "bị đóng sau ~$G giây · chanApp $(tt_truong chanApp) chanLyDo $(tt_truong chanLyDo)"; fi
   pkill -u "$UID_CON" e2echan 2>/dev/null
@@ -186,9 +186,9 @@ bo 5.4 'Thời gian dùng theo app (appTienCanh), Screen Time' 'cần phiên GUI
 # ------------------------------------------------------------------ KB6 — khoá ngay rồi mở lại
 api POST "/api/m/con/$CON_ID/khoa" '{"khoa":true}' "$TOKEN_BM"; T0=$SECONDS
 cho 60 1 cho_che_do khoa; G=$((SECONDS-T0))
-dat 6.1 'Khoá ngay ⇒ daemon mode khoa (≤ 20 giây, long-poll)' "$([ "$(tt_truong cheDo)" = khoa ] && [ "$G" -le 20 ] && echo 1 || echo 0)" "mode $(tt_truong cheDo) lyDoKhoa $(tt_truong lyDoKhoa) sau $G giây"
+dat 6.1 'Khoá ngay ⇒ daemon mode khoa (≤ 20 giây, long-poll)' "$([[ "$(tt_truong cheDo)" = khoa ]] && [[ "$G" -le 20 ]] && echo 1 || echo 0)" "mode $(tt_truong cheDo) lyDoKhoa $(tt_truong lyDoKhoa) sau $G giây"
 api POST "/api/m/con/$CON_ID/khoa" '{"khoa":false}' "$TOKEN_BM"; T0=$SECONDS
-khong_khoa() { local c; c=$(tt_truong cheDo); [ -n "$c" ] && [ "$c" != khoa ]; }
+khong_khoa() { local c; c=$(tt_truong cheDo); [[ -n "$c" ]] && [[ "$c" != khoa ]]; }
 cho 60 1 khong_khoa; G=$((SECONDS-T0))
 dat 6.2 'Mở lại ⇒ hết khoá' "$(khong_khoa && echo 1 || echo 0)" "mode $(tt_truong cheDo) sau $G giây"
 bo 6.3 'Màn khoá toàn màn hình / ngắt phiên Con (dongPhien)' 'cần phiên đăng nhập của Con (loginwindow/tray) — runner không có'
@@ -196,23 +196,23 @@ bo 6.3 'Màn khoá toàn màn hình / ngắt phiên Con (dongPhien)' 'cần phi�
 # ------------------------------------------------------------------ KB7 — «Mở hết»
 api POST "/api/m/con/$CON_ID/che-do" '{"cheDo":"mo_het"}' "$TOKEN_BM"; T0=$SECONDS
 cho 60 1 cho_che_do tu_do; G=$((SECONDS-T0))
-dat 7.1 '«Mở hết» ⇒ daemon mode tu_do (≤ 20 giây)' "$([ "$(tt_truong cheDo)" = tu_do ] && [ "$G" -le 20 ] && echo 1 || echo 0)" "mode $(tt_truong cheDo) sau $G giây"
+dat 7.1 '«Mở hết» ⇒ daemon mode tu_do (≤ 20 giây)' "$([[ "$(tt_truong cheDo)" = tu_do ]] && [[ "$G" -le 20 ]] && echo 1 || echo 0)" "mode $(tt_truong cheDo) sau $G giây"
 # #258/#262: «Mở hết» không chặn gì — kể cả lưới an toàn (webLuonChan = [])
 cho 60 2 KHONG_CHAN
 dat 7.2 'Mở hết: không chặn trang nào (trangChan rỗng)' "$(KHONG_CHAN && echo 1 || echo 0)" "trangChan: $(trang_thai | jq -c '.trangChan' 2>/dev/null | cut -c1-200)"
 api POST "/api/m/con/$CON_ID/che-do" '{"cheDo":"theo_danh_sach"}' "$TOKEN_BM"
 cho 60 1 cho_che_do hoc
-dat 7.2b 'Về «Theo danh sách»: daemon về mode hoc (ngoài danh sách = «*» ở luật trình duyệt)' "$([ "$(tt_truong cheDo)" = hoc ] && echo 1 || echo 0)" "mode $(tt_truong cheDo) · trangChan $(trang_thai | jq -c '(.trangChan // []) | length' 2>/dev/null) mục"
+dat 7.2b 'Về «Theo danh sách»: daemon về mode hoc (ngoài danh sách = «*» ở luật trình duyệt)' "$([[ "$(tt_truong cheDo)" = hoc ]] && echo 1 || echo 0)" "mode $(tt_truong cheDo) · trangChan $(trang_thai | jq -c '(.trangChan // []) | length' 2>/dev/null) mục"
 api POST "/api/m/may/$MAY_ID/che-do" '{"cheDo":"giam-sat"}' "$TOKEN_BM"
-dat 7.3 'Máy chủ từ chối «Giám sát» (409 che_do_bo)' "$([ "$API_MA" = 409 ] && printf '%s' "$API_THAN" | grep -q che_do_bo && echo 1 || echo 0)" "HTTP $API_MA $API_THAN"
+dat 7.3 'Máy chủ từ chối «Giám sát» (409 che_do_bo)' "$([[ "$API_MA" = 409 ]] && printf '%s' "$API_THAN" | grep -q che_do_bo && echo 1 || echo 0)" "HTTP $API_MA $API_THAN"
 
 # ------------------------------------------------------------------ KB8 — gỡ cài
 sudo bash /Applications/AiiGrow.app/Contents/Resources/go-cai.sh >"$LOG/go-cai.log" 2>&1; MA_GO=$?
-dat 8.1 'go-cai.sh thoát 0' "$([ "$MA_GO" = 0 ] && echo 1 || echo 0)" "mã $MA_GO · $(tail -n 3 "$LOG/go-cai.log" | tr '\n' ' ')"
+dat 8.1 'go-cai.sh thoát 0' "$([[ "$MA_GO" = 0 ]] && echo 1 || echo 0)" "mã $MA_GO · $(tail -n 3 "$LOG/go-cai.log" | tr '\n' ' ')"
 cho 60 2 sh -c '! sudo launchctl print system/vn.aiilab.aiigrow.daemon'
 CON_LAI=""; for t in /Applications/AiiGrow.app /Library/LaunchDaemons/vn.aiilab.aiigrow.daemon.plist /Library/LaunchAgents/vn.aiilab.aiigrow.tray.plist "$DATA/config.json"; do sudo test -e "$t" && CON_LAI="$CON_LAI $t"; done
 sudo launchctl print system/vn.aiilab.aiigrow.daemon >/dev/null 2>&1 && CON_LAI="$CON_LAI (daemon còn trong launchd)"
-dat 8.2 'Daemon rời launchd; app, plist, config.json đã xoá' "$([ -z "$CON_LAI" ] && echo 1 || echo 0)" "còn:${CON_LAI:- không}"
+dat 8.2 'Daemon rời launchd; app, plist, config.json đã xoá' "$([[ -z "$CON_LAI" ]] && echo 1 || echo 0)" "còn:${CON_LAI:- không}"
 dat 8.3 'Khối # AiiGrow trong /etc/hosts đã gỡ' "$(grep -q '# AiiGrow' /etc/hosts && echo 0 || echo 1)" ""
 sleep 5; api GET /api/m/tuan-thu "" "$TOKEN_BM"
 sudo rm -rf "$APP" 2>/dev/null

@@ -13,9 +13,9 @@ internal static class SentryLoc
     private static readonly ConcurrentDictionary<string, long> _lanGui = new();
     private const long CachMs = 60 * 60 * 1000;
     // tên tài khoản có thể có dấu cách («Bao Anh») ⇒ ăn tới dấu \, nháy hoặc xuống dòng kế (thà ẩn thừa)
-    private static readonly Regex UsersRe = new(@"(?i)([a-z]:\\users\\)[^\\""'\r\n]+", RegexOptions.Compiled);
+    private static readonly Regex UsersRe = new(@"(?i)([a-z]:\\users\\)[^\\""'\r\n]+", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
     // SID tài khoản (lỗi Set-AppLockerPolicy có thể chèn SID của Con)
-    private static readonly Regex SidRe = new(@"S-1-5-21(-\d+)+", RegexOptions.Compiled);
+    private static readonly Regex SidRe = new(@"S-1-5-21(-\d+)+", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
     public static SentryEvent? Loc(SentryEvent e, long nowMs)
     {
@@ -41,5 +41,10 @@ internal static class SentryLoc
     internal static string Khoa(SentryEvent e) =>
         (e.Message?.Message ?? e.Message?.Formatted ?? "") + "|" + string.Join(",", (e.SentryExceptions ?? Enumerable.Empty<Sentry.Protocol.SentryException>()).Select(x => x.Type));
 
-    internal static string AnUsers(string s) => SidRe.Replace(UsersRe.Replace(s, "$1<an>"), "S-1-5-21-<an>");
+    // lọc quá thời gian (S6444) ⇒ ẩn cả chuỗi, không gửi lọt tên tài khoản/SID
+    internal static string AnUsers(string s)
+    {
+        try { return SidRe.Replace(UsersRe.Replace(s, "$1<an>"), "S-1-5-21-<an>"); }
+        catch (RegexMatchTimeoutException) { return "<an>"; }
+    }
 }

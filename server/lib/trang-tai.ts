@@ -2,6 +2,7 @@
 // «Ghép máy» (lib/ghep-may.ts › lienKet) và chọn MỘT nút tải đúng máy đang mở trang. Thuần (không I/O) để test được.
 import { mayQuaCu, tenMayCu, type HeDieuHanh } from "./he-dieu-hanh.ts";
 import { chuanToken, lienKetApp } from "./ios-link.ts";
+import { boGachCuoi } from "./chuoi-tuyen-tinh.ts";
 
 /** TestFlight công khai, nhóm «Phụ huynh dùng thử» — iPhone/iPad cài app AiiGrow (một app cho cả Ba Mẹ và máy Con, #1068). */
 export const LINK_TESTFLIGHT = "https://testflight.apple.com/join/e5Qkpq1E";
@@ -47,7 +48,7 @@ export const oMa = (ma: string) => (ma.length === 6 ? ma.split("") : []);
 /** Gói ghép nhúng tên tệp bộ cài Windows — khớp agent-win `EnrollmentPackage.Encode` / `EnrollmentReader.FromFileName`:
  *  base64url(JSON {server, token}) ⇒ tệp `AiiGrow-Setup.enroll-<gói>.exe`; bộ cài (SetupForm, W2) đọc tên tệp ⇒ bước Ghép tự ghép (`ghep-goi`). */
 export const goiGhep = (server: string, token: string) =>
-  Buffer.from(JSON.stringify({ server: server.replace(/\/+$/, ""), token })).toString("base64url");
+  Buffer.from(JSON.stringify({ server: boGachCuoi(server), token })).toString("base64url");
 export const tenTepWindows = (goi: string) => `AiiGrow-Setup.enroll-${goi}.exe`;
 /** Đường tải bộ cài Windows mang gói ghép (route app/tai/ghep/[g]). */
 export const linkTaiWindowsGhep = (g: string) => `/tai/ghep/${encodeURIComponent(g)}`;

@@ -37,7 +37,7 @@ export function PhienProvider({ children }: { children: ReactNode }) {
   const veTreKhiDung = useRef(false);
   const batDau = useRef<number | null>(null);                 // lúc phiên tạm bắt đầu (đăng nhập trên máy của con)
   useEffect(() => {
-    (async () => {
+    void (async () => {
       try {
         const [t, m] = await Promise.all([bm.nap(), may.nap().catch(() => null)]);   // nap không ném: đọc khoá máy lỗi ⇒ null (api.ts › kho.doc)
         // #1076: phiên Ba Mẹ còn sót trên máy của con (lần trước đăng nhập rồi tắt app / tải lại trang) ⇒ bỏ, không vào thẳng app Ba Mẹ;

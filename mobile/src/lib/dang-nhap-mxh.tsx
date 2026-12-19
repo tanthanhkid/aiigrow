@@ -41,7 +41,7 @@ export function useCoMxh(): CoMxh {
     if (!nhoCauHinh || Date.now() - nhoCauHinh.luc > 60_000)
       nhoCauHinh = { luc: Date.now(), p: bm.goi<CauHinh>("cau-hinh-dang-nhap").catch(() => { nhoCauHinh = null; return { google: false, facebook: false }; }) };
     let song = true;
-    nhoCauHinh.p.then((r) => song && setCh({ google: !!r.google && !!googleMayNay, facebook: !!r.facebook && !!FB_APP_ID, san: true }));
+    void nhoCauHinh.p.then((r) => song && setCh({ google: !!r.google && !!googleMayNay, facebook: !!r.facebook && !!FB_APP_ID, san: true }));
     return () => { song = false; };
   }, []);
   return ch;

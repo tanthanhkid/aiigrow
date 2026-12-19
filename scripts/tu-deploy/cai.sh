@@ -5,13 +5,13 @@
 set -euo pipefail
 NGUON="$(cd "$(dirname "$0")/../.." && pwd)"; DICH="${1:-$HOME/OFFLINE_FILES/Code/aiigrow-tu-deploy}"; NHAN=vn.aiigrow.tu-deploy
 P="$HOME/Library/LaunchAgents/$NHAN.plist"
-[ -d "$DICH/.git" ] || git clone -q https://github.com/tanthanhkid/aiigrow.git "$DICH"
+[[ -d "$DICH/.git" ]] || git clone -q https://github.com/tanthanhkid/aiigrow.git "$DICH"
 git -C "$DICH" fetch -q origin main && git -C "$DICH" checkout -q --detach origin/main
-[ -f "$DICH/scripts/tu-deploy/tu-deploy.sh" ] || { echo "main chưa có scripts/tu-deploy"; exit 1; }
+[[ -f "$DICH/scripts/tu-deploy/tu-deploy.sh" ]] || { echo "main chưa có scripts/tu-deploy"; exit 1; }
 # Mã client OAuth cho bản web (gitignore) — deploy-vps.sh dừng nếu thiếu
-if [ ! -f "$DICH/mobile/.env.local" ]; then
-  for f in "$NGUON/mobile/.env.local" "$HOME/OFFLINE_FILES/Code/aiigrow/mobile/.env.local"; do [ -f "$f" ] && { cp "$f" "$DICH/mobile/.env.local"; break; }; done
-  [ -f "$DICH/mobile/.env.local" ] || { echo "Thiếu mobile/.env.local — chép vào $DICH/mobile/ rồi chạy lại"; exit 1; }
+if [[ ! -f "$DICH/mobile/.env.local" ]]; then
+  for f in "$NGUON/mobile/.env.local" "$HOME/OFFLINE_FILES/Code/aiigrow/mobile/.env.local"; do [[ -f "$f" ]] && { cp "$f" "$DICH/mobile/.env.local"; break; }; done
+  [[ -f "$DICH/mobile/.env.local" ]] || { echo "Thiếu mobile/.env.local — chép vào $DICH/mobile/ rồi chạy lại"; exit 1; }
 fi
 mkdir -p "$(dirname "$P")" "$HOME/.aiigrow-tu-deploy"
 cat > "$P" <<X
