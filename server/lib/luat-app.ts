@@ -153,13 +153,15 @@ export type TuDong = "trang_hoc" | "app_hoc";
 type LuatAo = { child_id: string; muc: string; ten: string; loai: LoaiMuc; nhom: NhomGiaiTri; het: Date | null; tu_dong: TuDong };
 /** Mục «edu» / «edu.vn» KHÔNG lưu trong app_rules: dựng trong bộ nhớ như luật CẢ NHÀ «Không tính phút» khi nhà chưa có dòng cả nhà cho đúng mục đó
  *  (Ba Mẹ đổi nhóm ⇒ dòng thật thắng; Ba Mẹ bỏ ⇒ dòng «loai_tru» giữ chỗ, không tự thêm lại). `luat` phải gồm cả dòng loai_tru của cả nhà. */
+/** #1394: bỏ các dòng ảo «edu» / «edu.vn» (chỉ cho web) — dùng khi xếp APP (gói Android «com.x.edu» không được khớp mục web). */
+export const boTrangHocAo = <T extends { tu_dong?: string | null }>(luat: T[]) => luat.filter((l) => l.tu_dong !== "trang_hoc");
 export function themTrangHocTuDong<T extends { child_id: string; muc: string }>(luat: T[], chiMuc?: readonly string[]): (T | LuatAo)[] {
   const ao = TRANG_HOC_TU_DONG.filter((m) => (!chiMuc || chiMuc.includes(m)) && !luat.some((l) => !l.child_id && l.muc === m))
     .map((m): LuatAo => ({ child_id: "", muc: m, ten: m, loai: "hoc", nhom: "khac", het: null, tu_dong: "trang_hoc" }));
   return ao.length ? [...luat, ...ao] : luat;
 }
 
-/** App học có sẵn (gieo trong mã, như ALLOWLIST_HE_THONG) — theo ĐỊNH DANH đã biết (gói / bundle / exe / gói Store), KHÔNG theo tên hiển thị:
+/** App học có sẵn (gieo trong mã, như ALLOWLIST_HE_THONG) — theo ĐỊNH DANH đã biết (gói Android / bundle Apple / gói Store), KHÔNG theo tên hiển thị:
  *  tên do máy báo (lối tắt Start Menu, tên .app) Con tự đặt được ⇒ đặt tên game là «Scratch» sẽ mở game. App mới máy báo lên mà khớp ⇒ tự xếp
  *  «Không tính phút» (app-may.ts › tuXepAppHoc). Thêm định danh mới ở đây (Admin vẫn sửa được nhóm của từng nhà như mọi luật). */
 // KHÔNG có tên .exe (Windows): Con đổi tên exe game thành «zoom.exe» được — app Windows Ba Mẹ tự xếp.

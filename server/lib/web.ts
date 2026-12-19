@@ -8,7 +8,7 @@
 import { coTacTu } from "./chuyen-doi.ts";
 import { q, tx, xoaTheoLo } from "./db.ts";
 import { congNgay, gioDiaPhuong } from "./gio.ts";
-import { allowlistHieuLuc, boMucCaNha, boMucChoCon, chuanMuc, datLuat, dsLuat, phanLoai, phanLoaiTu } from "./luat-app.ts";
+import { allowlistHieuLuc, boMucCaNha, boMucChoCon, chuanMuc, datLuat, dsLuat, phanLoai, phanLoaiTu, themTrangHocTuDong } from "./luat-app.ts";
 import { kieuMuc } from "./chinh-sach.ts";
 import { mucAppThat } from "./app-may.ts";
 import { LoiNghiepVu } from "./loi.ts";
@@ -133,9 +133,11 @@ export async function thongKeWeb(fam: string, con: string, soNgay = 7, now = new
   }
   trang.sort((a, b) => b.giay - a.giay || b.soLan - a.soLan || a.tenMien.localeCompare(b.tenMien));
   const appThat = await mucAppThat(fam);           // gói Store / bundle id máy gửi không phải tên miền
-  const luat = (await q<{ child_id: string; muc: string; loai: string }>(
+  // #1394: + «edu» / «edu.vn» tự động (dòng ảo cả nhà) rồi xếp lại theo (muc, child_id) cho bước «dòng sau thắng»
+  const luat = themTrangHocTuDong(await q<{ child_id: string; muc: string; loai: string }>(
     `select child_id, muc, loai from app_rules where family_id = $1 and child_id in ('', $2) and (het is null or het > $3) and loai in ('hoc', 'giai_tri', 'loai_tru')
       order by muc, child_id`, [fam, con, now]))
+    .sort((a, b) => (a.muc < b.muc ? -1 : a.muc > b.muc ? 1 : (a.child_id ? 1 : 0) - (b.child_id ? 1 : 0)))
     // luật riêng của Con đè luật cả nhà cùng mục (order by child_id: '' trước ⇒ dòng sau thắng); loai_tru = đã bỏ cho Con này
     .filter((r, i, a) => a[i + 1]?.muc !== r.muc && r.loai !== "loai_tru")
     .filter((r) => kieuMuc(r.muc) === "web" && !appThat.has(r.muc.toLowerCase()))

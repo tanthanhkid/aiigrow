@@ -67,6 +67,13 @@ class LuatWebTest {
     }
     @Test fun hetSaoBoWebTinhPhut() {
         assertEquals(listOf("khanacademy.org"), luatWeb(cs, tinhPhutMo = false).cho)
+        assertEquals(listOf("*", "youtube.com"), luatWeb(cs, tinhPhutMo = false).chan)
+    }
+    @Test fun trangConBiChanThangMucHocRong1394() {
+        val c = cs.copy(hoc = listOf(MucChung("edu.vn", "web")), chan = listOf(MucChung("vio.edu.vn", "web")))
+        val w = luatWeb(c)
+        assertEquals(listOf("*", "vio.edu.vn"), w.chan)
+        assertEquals(listOf("edu.vn", "youtube.com"), w.cho)
     }
     @Test fun moHoanToanGoDanhSachTrang() {
         assertEquals(LuatWeb(emptyList(), emptyList()), luatWeb(cs, listOf("aiigrow.vn"), moHoanToan = true))

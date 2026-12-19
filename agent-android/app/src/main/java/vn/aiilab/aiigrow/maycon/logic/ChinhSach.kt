@@ -255,7 +255,10 @@ fun luatWeb(cs: ChinhSach, them: List<String> = emptyList(), moHoanToan: Boolean
     if (moHoanToan) return LuatWeb(webChan(cs), emptyList())
     val web = { ds: List<MucChung> -> ds.filter { it.kieu == "web" }.map { it.muc.trim().lowercase() }.filter { it.isNotEmpty() } }
     val duoc = web(cs.hoc) + (if (tinhPhutMo) web(cs.giaiTri) else emptyList())
-    return LuatWeb(listOf("*"), (duoc + them.filter { it.isNotBlank() }).distinct())
+    // #1394: «edu» / «edu.vn» (Không tính phút tự động) phủ cả đuôi ⇒ trang con Ba Mẹ chặn (`chan`) hay Tính phút lúc hết sao phải nằm trong
+    // URLBlocklist — Chrome lấy luật CỤ THỂ hơn, nên mục cụ thể thắng «edu.vn» ở URLAllowlist
+    val chanCuThe = webChan(cs).map { it.trim().lowercase() } + (if (tinhPhutMo) emptyList() else web(cs.giaiTri))
+    return LuatWeb((listOf("*") + chanCuThe.filter { it.isNotEmpty() }).distinct(), (duoc + them.filter { it.isNotBlank() }).distinct())
 }
 
 /** Tên miền (không cổng) của địa chỉ máy chủ, vd «https://aiigrow.vn:443/x» ⇒ «aiigrow.vn». */

@@ -8,7 +8,7 @@ import { gioDiaPhuong } from "./gio.ts";
 import { dsChoYc } from "./yeu-cau.ts";
 import { choDuyet } from "./nhiem-vu.ts";
 import { dsPhieuCho } from "./phan-thuong.ts";
-import { allowlistHieuLuc, dsLuat, laAppAiiGrow, laCongCuHeThong, laTienTrinhNenWindows } from "./luat-app.ts";
+import { allowlistHieuLuc, boTrangHocAo, dsLuat, laAppAiiGrow, laCongCuHeThong, laTienTrinhNenWindows } from "./luat-app.ts";
 import { tenAppDep } from "./ten-app.ts";
 import { trangThaiApp } from "./app-may.ts";
 import { mayMatMang, type MayMatMang } from "./may-mat-mang.ts";
@@ -27,7 +27,7 @@ async function appMoiCaiMay(fam: string, now = new Date()) {
       where d.family_id = $1 and a.dau_luc is not null and d.app_dau_luc is not null and a.dau_luc > d.app_dau_luc + interval '2 minutes'
         and a.dau_luc > $2 order by a.dau_luc desc limit 300`, [fam, new Date(now.getTime() - 14 * 86_400_000)]);
   if (!rows.length) return [];
-  const luat = await dsLuat(fam);
+  const luat = boTrangHocAo(await dsLuat(fam));   // #1394: mục web ảo «edu» không xếp app
   const allow = allowlistHieuLuc();
   const theoMay = new Map<string, { mayId: string; tenMay: string; conId: string | null; tenCon: string | null; luc: string; ds: string[] }>();
   for (const r of rows) {

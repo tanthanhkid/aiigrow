@@ -109,6 +109,20 @@ test("#1394 trang học: nhà mới vào được, không phải xin; hết sao 
   assert.ok(!(await cd.danhSachCon(fam, em)).web.khongTinhPhut.some((x) => x.ten === "edu"));
 });
 
+test("#1394 tên miền .edu đầu giống bundle vẫn là web; app không khớp mục ảo «edu»; màn phút dùng thấy mục tự động", async () => {
+  const { kieuMuc } = await import("./chinh-sach.ts");
+  const { docDongDung } = await import("./phut-dung.ts");
+  assert.equal(kieuMuc("app.school.edu"), "web");
+  assert.equal(kieuMuc("dev.cs.mit.edu"), "web");
+  assert.equal(kieuMuc("com.zing.zalo"), "app");
+  const { fam } = await taoNha();
+  const con = await g.taoCon(fam, { ten: "Phút" });
+  const luat = await la.dsLuat(fam);
+  assert.ok(luat.some((l) => l.muc === "edu") && !la.boTrangHocAo(luat).some((l) => l.muc === "edu"));
+  assert.equal(am.trangThaiApp("com.studio.edu", con, la.boTrangHocAo(luat) as never).trangThai, "chua_xep", "gói Android đuôi .edu không thành app học");
+  assert.ok((await docDongDung(fam, con, "2026-12-19", new Date())).luat.some((l) => l.muc === "edu.vn" && l.loai === "hoc"));
+});
+
 test("#1394 nhà cũ đã có luật cho trang .edu ⇒ giữ nguyên luật cũ", async () => {
   const { fam } = await taoNha();
   const con = await g.taoCon(fam, { ten: "Cũ" });
@@ -181,6 +195,11 @@ test("#1394 DNS: mục rộng «edu.vn» không đè trang con Ba Mẹ chặn / 
   const cs = await chinhSachChung(dev, con, tuanThu);
   const d = chinhSachDns(cs, { nhan: "x", ten: "x", loai: "agent" });
   assert.ok(!d.choPhep.includes("edu.vn") && d.choPhep.includes("edu") && d.giaiTri.includes("vio.edu.vn"), JSON.stringify(d));
+  // mục Ba Mẹ tự thêm (không tự động) giữ nguyên trong danh sách cho phép dù có trang con Tính phút
+  await la.datLuat(fam, { muc: "microsoft.com", ten: "microsoft.com", loai: "hoc" });
+  await la.datLuat(fam, { muc: "xbox.microsoft.com", ten: "xbox.microsoft.com", loai: "tinh_phut" });
+  const cs2 = await chinhSachChung(dev, con, tuanThu);
+  assert.ok(chinhSachDns(cs2, { nhan: "x", ten: "x", loai: "agent" }).choPhep.includes("microsoft.com"));
   const lm = luatMang(cs);
   assert.ok(!lm.dns.choPhep.includes("edu.vn") && !lm.nextdns.allowlist.some((x) => x.id === "edu.vn"));
 });

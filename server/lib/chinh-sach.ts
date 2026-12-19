@@ -64,6 +64,8 @@ const BUNDLE = /^(com|vn|org|net|io|me|tv|uk|de|jp|us|co|app|dev)\.[a-z0-9_-]+(\
 
 /** Mục là app (tệp chạy Windows/macOS, gói Android / bundle Apple dạng com.x.y) hay web (tên miền). */
 export function kieuMuc(muc: string): KieuMuc {
+  // #1394: tên miền .edu / .edu.vn (app.school.edu, dev.cs.mit.edu) là WEB dù đầu giống bundle — trang Ba Mẹ bỏ phải vào luật web chặn
+  if (/\.edu(\.vn)?$/.test(muc)) return "web";
   return muc.endsWith(".exe") || muc.endsWith(".app") || BUNDLE.test(muc) ? "app" : "web";
 }
 

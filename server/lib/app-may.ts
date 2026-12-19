@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { one, q, tx, type Q } from "./db.ts";
 import type { May } from "./gia-dinh.ts";
 import { LoiNghiepVu } from "./loi.ts";
-import { allowlistHieuLuc, boMucCaNha, boMucChoCon, chuanMuc, khoaTenApp, laAppAiiGrow, laAppHocTuDong, laCongCuHeThong, laTrinhDuyet, datLuat, dsLuat, khoaSo,
+import { allowlistHieuLuc, boMucCaNha, boMucChoCon, boTrangHocAo, chuanMuc, khoaTenApp, laAppAiiGrow, laAppHocTuDong, laCongCuHeThong, laTrinhDuyet, datLuat, dsLuat, khoaSo,
   luatHienCo, theLoaiApp, xongLoiXinTheoMuc, NHOM_GT, type LoaiMuc } from "./luat-app.ts";
 import type { NhomDs } from "./chan-co-ban.ts";
 import { kieuMuc } from "./chinh-sach.ts";
@@ -228,7 +228,7 @@ export async function dsAppMay(fam: string, mayId: string, chon?: string | null,
   const [rows, luat, be, phut] = await Promise.all([
     // #560: chọn cột cụ thể; `gon` ⇒ KHÔNG kéo cột icon (base64 5–25 KB/app) — app tải lười từng icon qua GET may/:id/icon/:bam
     q<DongApp>(`select khoa, muc, ten, nguon, nha_phat_hanh, team_id, duong_dan, phien_ban, icon_bam${gon ? "" : ", icon"} from app_may where device_id = $1 order by lower(ten), khoa`, [may.id]),
-    dsLuat(fam),
+    dsLuat(fam).then(boTrangHocAo),   // #1394: mục web ảo «edu» không áp cho app (gói «com.x.edu»)
     beDatLuat(may, chon),
     phutCon ? phutDung30Ngay(fam, may.id, phutCon, now) : null,
   ]);
@@ -314,7 +314,7 @@ export async function appChanCuaMay(may: Pick<May, "id" | "family_id" | "platfor
   if (may.platform !== "windows" && may.platform !== "mac") return [];
   const ai = may.dung_chung ? con ?? "" : may.child_id ?? con ?? "";
   // chỉ cột cần cho chặn (không kéo icon base64 ở mỗi lượt dong-bo)
-  const [luat, rows] = await Promise.all([dsLuat(may.family_id),
+  const [luat, rows] = await Promise.all([dsLuat(may.family_id).then(boTrangHocAo),
     q<DongApp>(`select khoa, muc, duong_dan, thu_muc, sha256, nha_phat_hanh, team_id from app_may where device_id = $1`, [may.id])]);
   const allow = allowlistHieuLuc();
   const ra = new Map<string, AppChan>();
