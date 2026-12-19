@@ -28,10 +28,10 @@ public sealed class TabDangXem
     public static string ChuanHoa(string? tieuDe)
     {
         var s = (tieuDe ?? "").Replace("​", "").Replace("‎", "").Trim();
-        s = Regex.Replace(s, @"\s+(and \d+ more pages?|và \d+ trang khác).*$", "", RegexOptions.IgnoreCase);
-        s = Regex.Replace(s, @"\s+[-–—]\s+(Cốc Cốc|CocCoc)$", "", RegexOptions.IgnoreCase);   // #741: chỉ khi là đoạn CUỐI (tên trình duyệt), trang tên «… - Cốc Cốc» mở trong Chrome giữ nguyên
-        s = Regex.Replace(s, @"\s+[-–—]\s+(Microsoft\s*Edge|Google Chrome|Brave|Chromium)(\s+[-–—].*)?$", "", RegexOptions.IgnoreCase);
-        s = Regex.Replace(s, @"^\(\d+\)\s+", "");
+        s = Regex.Replace(s, @"\s+(and \d+ more pages?|và \d+ trang khác).*$", "", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+        s = Regex.Replace(s, @"\s+[-–—]\s+(Cốc Cốc|CocCoc)$", "", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));   // #741: chỉ khi là đoạn CUỐI (tên trình duyệt), trang tên «… - Cốc Cốc» mở trong Chrome giữ nguyên
+        s = Regex.Replace(s, @"\s+[-–—]\s+(Microsoft\s*Edge|Google Chrome|Brave|Chromium)(\s+[-–—].*)?$", "", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+        s = Regex.Replace(s, @"^\(\d+\)\s+", "", RegexOptions.None, TimeSpan.FromSeconds(1));
         return s.Trim();
     }
 

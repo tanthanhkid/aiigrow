@@ -5,7 +5,7 @@ namespace AiiGrow.Setup;
 
 internal static class Accounts
 {
-    private static readonly Regex NameRegex = new(@"^[A-Za-z0-9._-]{1,20}$", RegexOptions.Compiled);
+    private static readonly Regex NameRegex = new(@"^[A-Za-z0-9._-]{1,20}$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
     public static bool IsValidName(string? n) => !string.IsNullOrEmpty(n) && NameRegex.IsMatch(n) && !TenThietBi.LaTenCam(n);
 
     /// <summary>Tên đúng cú pháp nhưng Windows cấm làm tên thư mục (CON, PRN…) ⇒ không tạo được C:\Users\&lt;tên&gt;.</summary>

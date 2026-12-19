@@ -7,7 +7,7 @@ namespace AiiGrow.Core;
 /// C:\Users\&lt;tên&gt; ⇒ «We can't sign in to your account», hồ sơ tạm mỗi lần khởi động.</summary>
 public static class TenThietBi
 {
-    private static readonly Regex Cam = new(@"^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\..*)?$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex Cam = new(@"^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\..*)?$", RegexOptions.IgnoreCase | RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
     public static bool LaTenCam(string? ten)
     {

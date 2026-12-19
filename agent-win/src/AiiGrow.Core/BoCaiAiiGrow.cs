@@ -14,7 +14,7 @@ public static class BoCaiAiiGrow
     /// <summary>#777: tên trình duyệt / bộ cập nhật đặt cho cùng bộ cài: «AiiGrow-Setup (1).exe» (tải lần hai), «AiiGrow-Setup-0.2.44.exe» (thư mục cập nhật).
     /// Nới tên không mở thêm tệp nào: vẫn phải đúng băm / chữ ký.</summary>
     private static readonly System.Text.RegularExpressions.Regex TenBienThe = new(@"^aiigrow[-.]setup(-\d+(\.\d+){1,3})?( ?\(\d{1,3}\))?\.exe$",
-        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     private static readonly HashSet<string> _bam = new(StringComparer.OrdinalIgnoreCase);
     private static readonly object _k = new();

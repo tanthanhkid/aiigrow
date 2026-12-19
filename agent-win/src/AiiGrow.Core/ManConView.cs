@@ -149,7 +149,7 @@ public static class ManChanView
     {
         if (string.IsNullOrWhiteSpace(muc)) return false;
         var m = muc.Trim();
-        if (!System.Text.RegularExpressions.Regex.IsMatch(m, @"^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,24}$")) return false;
+        if (!System.Text.RegularExpressions.Regex.IsMatch(m, @"^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,24}$", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1))) return false;
         var duoi = m[(m.LastIndexOf('.') + 1)..];
         return duoi is not ("exe" or "msi" or "bat" or "cmd" or "lnk" or "dll");
     }

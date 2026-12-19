@@ -60,7 +60,7 @@ public static class TrinhDuyetLoc
                 new XElement("BinaryVersionRange", new XAttribute("LowSection", "*"), new XAttribute("HighSection", "*")));
     }
 
-    private static readonly Regex AppDataLocal = new(@"^[A-Za-z]:\\Users\\[^\\]+\\AppData\\Local\\", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex AppDataLocal = new(@"^[A-Za-z]:\\Users\\[^\\]+\\AppData\\Local\\", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     /// <summary>THUẦN: <paramref name="exePath"/> là một trình duyệt trong <paramref name="ten"/>? Thư mục cài cả máy ⇒ có; bản cài theo người dùng
     /// (C:\Users\&lt;tên&gt;\AppData\Local\…) ⇒ chỉ khi <paramref name="kiemKy"/> xác nhận chữ ký thật (Con ghi được thư mục đó).</summary>
@@ -96,7 +96,7 @@ public static class TrinhDuyetLoc
     public static bool DungToChuc(string? chuThe, string toChuc)
     {
         if (string.IsNullOrEmpty(chuThe)) return false;
-        foreach (Match m in Regex.Matches(chuThe, "(?:^|,\\s*)O=(\"(?<q>[^\"]*)\"|(?<v>[^,]*(?:,\\s*(?:Inc|LLC|Ltd)\\.?)?))", RegexOptions.CultureInvariant))
+        foreach (Match m in Regex.Matches(chuThe, "(?:^|,\\s*)O=(\"(?<q>[^\"]*)\"|(?<v>[^,]*(?:,\\s*(?:Inc|LLC|Ltd)\\.?)?))", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)))
         {
             var v = (m.Groups["q"].Success ? m.Groups["q"].Value : m.Groups["v"].Value).Trim();
             if (v.Equals(toChuc, StringComparison.OrdinalIgnoreCase)) return true;

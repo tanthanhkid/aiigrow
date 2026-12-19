@@ -23,7 +23,7 @@ public sealed class BaiCho
 public sealed class BaiChoMang
 {
     public const int ToiDa = 10;
-    private static readonly Regex DuongNop = new("^hoc-vien/luot/[A-Za-z0-9_-]+/nop$", RegexOptions.Compiled);
+    private static readonly Regex DuongNop = new("^hoc-vien/luot/[A-Za-z0-9_-]+/nop$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
     private readonly string _dir;
 
     public BaiChoMang(string dir) { _dir = dir; }

@@ -90,7 +90,7 @@ public static class DanhSachApp
     // ------------------------------------------------------------------ lọc rác
 
     private static readonly System.Text.RegularExpressions.Regex KbRegex = new(@"\bKB\d{6,8}\b",
-        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
     /// <summary>Mục Uninstall không phải app người dùng mở: thành phần hệ thống, bản con của gói khác, bản cập nhật / KB.</summary>
     public static bool LaRacRegistry(MucRegistry m)
@@ -179,7 +179,7 @@ public static class DanhSachApp
     public static string? SquirrelProcessStart(string? args)
     {
         if (string.IsNullOrWhiteSpace(args)) return null;
-        var m = System.Text.RegularExpressions.Regex.Match(args, "--processStart\\s+(\"([^\"]+)\"|(\\S+))", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        var m = System.Text.RegularExpressions.Regex.Match(args, "--processStart\\s+(\"([^\"]+)\"|(\\S+))", System.Text.RegularExpressions.RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
         if (!m.Success) return null;
         var t = (m.Groups[2].Success ? m.Groups[2].Value : m.Groups[3].Value).Trim();
         return t.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && t.IndexOfAny(new[] { '\\', '/' }) < 0 ? t : null;
@@ -764,7 +764,7 @@ public static class DocLnk
             }
             else if (ten is "USERPROFILE" or "LOCALAPPDATA" or "APPDATA") return m.Value;   // để nguyên ⇒ không phải đường tuyệt đối ⇒ bỏ
             return bienMay(m.Groups[1].Value) ?? m.Value;
-        });
+        }, System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(1));
     }
 }
 

@@ -1242,7 +1242,7 @@ internal sealed class SetupForm : Form
         {
             var tray = Path.Combine(Paths.InstallDir, Paths.TrayExeName);
             if (File.Exists(tray) && System.Diagnostics.Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Paths.TrayExeName)).Length == 0)
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", "\"" + tray + "\"") { UseShellExecute = false })?.Dispose();
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "\"" + tray + "\"") { UseShellExecute = false })?.Dispose();
         }
         catch { /* không mở được thì Ba Mẹ mở từ menu Start */ }
     }
