@@ -50,8 +50,8 @@ public static class AppLockerXml
 {
     public const string Prefix = "AiiGrow: ";
     private static readonly string[] CollectionTypes = { "Appx", "Dll", "Exe", "Msi", "Script" };
-    private static readonly Regex SidRegex = new(@"^S-1-\d+(-\d+)+$", RegexOptions.Compiled);
-    private static readonly Regex ExeRegex = new(@"^[A-Za-z0-9][A-Za-z0-9 ._()+\-]{0,100}\.exe$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex SidRegex = new(@"^S-1-\d+(-\d+)+$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
+    private static readonly Regex ExeRegex = new(@"^[A-Za-z0-9][A-Za-z0-9 ._()+\-]{0,100}\.exe$", RegexOptions.Compiled | RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
 
     /// <summary>Các đường dẫn hệ thống luôn được chạy cho con.</summary>
     public static readonly string[] SystemExceptions =
@@ -75,7 +75,7 @@ public static class AppLockerXml
 
     public static string Build(AppLockerOptions o) => Merge(null, o);
 
-    private static readonly Regex HexRegex = new("^[0-9a-fA-F]{64}$", RegexOptions.Compiled);
+    private static readonly Regex HexRegex = new("^[0-9a-fA-F]{64}$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
     /// <summary>Băm SHA256 + độ dài của một file (dùng để sinh luật chặn theo băm cho dry-run / khi áp thật).</summary>
     public static (string Sha256Hex, long SizeBytes) HashOf(string path)
@@ -346,7 +346,7 @@ public static class AppLockerXml
         return t;
     }
 
-    private static readonly Regex AppLockerBamRegex = new("^0x[0-9A-Fa-f]{64}$", RegexOptions.Compiled);
+    private static readonly Regex AppLockerBamRegex = new("^0x[0-9A-Fa-f]{64}$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
     /// <summary>#777: ngoại lệ băm cho bộ cài AiiGrow. Chỉ nhận băm đúng dạng (0x + 64 hex) và độ dài &gt; 0; trùng băm chỉ giữ một.</summary>
     internal static IEnumerable<XElement> BoCaiNgoaiLe(IReadOnlyList<(string Data, long Length, string SourceFile)>? ds)

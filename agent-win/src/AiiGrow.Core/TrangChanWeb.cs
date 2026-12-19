@@ -23,10 +23,10 @@ public sealed class TrangChanWeb
         var gach = s.IndexOf(" - ", StringComparison.Ordinal);   // «địa chỉ - Tên hồ sơ» (đuôi hồ sơ đứng trước tên trình duyệt)
         var duoi = gach > 0 ? s[(gach + 3)..].Trim() : "";
         if (gach > 0) s = s[..gach];
-        s = Regex.Replace(s, @"^[a-z][a-z0-9+.-]*://", "");
+        s = Regex.Replace(s, @"^[a-z][a-z0-9+.-]*://", "", RegexOptions.None, TimeSpan.FromSeconds(1));
         var cat = s.IndexOfAny(new[] { '/', '?', '#' });
         if (cat >= 0) s = s[..cat];
-        s = Regex.Replace(s, @":\d+$", "");
+        s = Regex.Replace(s, @":\d+$", "", RegexOptions.None, TimeSpan.FromSeconds(1));
         if (s.Length == 0 || s.Contains(' ') || !s.Contains('.')) return null;
         if (chiChoPhep)
         {
@@ -56,7 +56,7 @@ public sealed class TrangChanWeb
     }
 
     /// <summary>Đuôi tiêu đề là tên trang / máy tìm kiếm (không phải tên hồ sơ trình duyệt) ⇒ trang thật đang hiện, không phải trang lỗi chặn.</summary>
-    internal static readonly Regex TrangThat = new(@"google|bing|search|tìm|wikipedia|youtube|facebook|cốc cốc|coccoc|github|reddit|tiktok|zalo|duckduckgo|yahoo", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    internal static readonly Regex TrangThat = new(@"google|bing|search|tìm|wikipedia|youtube|facebook|cốc cốc|coccoc|github|reddit|tiktok|zalo|duckduckgo|yahoo", RegexOptions.IgnoreCase | RegexOptions.Compiled, TimeSpan.FromSeconds(1));
     /// <summary>Đuôi tệp / tên thư viện hay gặp trong tiêu đề («Three.js», «baitap.pdf») — không phải tên miền.</summary>
     private static readonly HashSet<string> DuoiTep = new(StringComparer.Ordinal)
         { "js", "ts", "py", "md", "txt", "json", "css", "html", "htm", "cs", "cpp", "java", "php", "xml", "yml", "yaml", "pdf", "png", "jpg", "jpeg", "gif", "svg", "zip", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "mp3", "mp4", "sb3" };

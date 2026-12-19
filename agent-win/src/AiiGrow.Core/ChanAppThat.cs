@@ -26,7 +26,7 @@ public sealed record LuatChanApp(string Ten, string? Path, string? HashData = nu
 
 public static class ChanAppThat
 {
-    private static readonly Regex Hex64 = new("^[0-9a-f]{64}$", RegexOptions.Compiled);
+    private static readonly Regex Hex64 = new("^[0-9a-f]{64}$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
     /// <summary>Thư mục hệ thống ở gốc ổ — không bao giờ là «thư mục cài» của một app.</summary>
     private static readonly HashSet<string> GocHeThong = new(StringComparer.OrdinalIgnoreCase)
@@ -253,7 +253,7 @@ public static class ChanAppThat
                 {
                     (string Data, long Length, string SourceFile)? h = null;
                     try { h = bamAppLocker(a.DuongDan); } catch { }
-                    if (h is { } x && x.Length > 0 && Regex.IsMatch(x.Data, "^0x[0-9A-Fa-f]{64}$"))
+                    if (h is { } x && x.Length > 0 && Regex.IsMatch(x.Data, "^0x[0-9A-Fa-f]{64}$", RegexOptions.None, TimeSpan.FromSeconds(1)))
                         Them(new LuatChanApp(ten + " (băm)", null, x.Data.ToUpperInvariant().Replace("0X", "0x"), x.Length, x.SourceFile));
                     else bamHong = a.Sha256 != null;
                 }

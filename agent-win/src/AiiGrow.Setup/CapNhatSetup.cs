@@ -323,7 +323,7 @@ internal sealed class CapNhatForm : Form
         // chỉ xét khay BẢN MỚI (tên đúng «AiiGrow.Tray»): khay cũ bộ cập nhật đổi tên «AiiGrow.Tray.exe.cu-…» vẫn chạy thì vẫn mở bản mới —
         // bản mới (#308, Program.cs) thấy mutex do khay cũ giữ mà không ai nhận lời gọi ⇒ kết thúc khay cũ cùng phiên rồi tự làm bản chính
         if (File.Exists(tray) && Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Paths.TrayExeName)).Length == 0)
-            try { Process.Start(new ProcessStartInfo("explorer.exe", "\"" + tray + "\"") { UseShellExecute = false })?.Dispose(); } catch { }
+            try { Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "\"" + tray + "\"") { UseShellExecute = false })?.Dispose(); } catch { }
         _nut.Enabled = true;
         _loi.Text = r.Ok ? "Đã chạy lại AiiGrow." : CauLoiCai.DichVu;   // #689: stderr PowerShell không hiện cho Ba Mẹ
     }

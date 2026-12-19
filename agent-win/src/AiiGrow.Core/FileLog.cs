@@ -74,9 +74,14 @@ public sealed class FileLog
 
     private static readonly System.Text.RegularExpressions.Regex BiMat = new(
         @"(?i)(bearer\s+|token[""']?\s*[:=]\s*[""']?|matkhau[""']?\s*[:=]\s*[""']?|password[""']?\s*[:=]\s*[""']?)[^\s""',}]+",
-        System.Text.RegularExpressions.RegexOptions.Compiled);
+        System.Text.RegularExpressions.RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
-    public static string ChePhanBiMat(string s) => BiMat.Replace(s ?? "", m => m.Groups[1].Value + "***");
+    // lọc quá thời gian (S6444) ⇒ thà che cả dòng còn hơn ghi lọt bí mật, và không làm sập chỗ gọi ghi log
+    public static string ChePhanBiMat(string s)
+    {
+        try { return BiMat.Replace(s ?? "", m => m.Groups[1].Value + "***"); }
+        catch (System.Text.RegularExpressions.RegexMatchTimeoutException) { return "<đã che: lọc bí mật quá thời gian>"; }
+    }
 }
 
 /// <summary>ILoggerProvider ghi mọi log của dịch vụ vào FileLog (Information trở lên).</summary>

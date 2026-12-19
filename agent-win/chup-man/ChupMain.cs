@@ -841,9 +841,9 @@ internal static partial class ChupMain
                 try { while (st.Read(buf, 0, buf.Length) > 0 && c.Available > 0) { } } catch (IOException) { }
                 var than = Encoding.UTF8.GetBytes("{\"error\":\"ma_het_han\",\"message\":\"Mã đã hết hạn — xin Ba Mẹ mã mới\"}");
                 var dau = Encoding.ASCII.GetBytes($"HTTP/1.1 410 Gone\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: {than.Length}\r\nConnection: close\r\n\r\n");
-                st.Write(dau);
-                st.Write(than);
-                st.Flush();
+                await st.WriteAsync(dau);
+                await st.WriteAsync(than);
+                await st.FlushAsync();
                 await Cho(1500);
             }
             Chup(f, "cai-5-ma-het-han");   // 410 ma_het_han ⇒ màn «Mã ghép đã hết hạn»

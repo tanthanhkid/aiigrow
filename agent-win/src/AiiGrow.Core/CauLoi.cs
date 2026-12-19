@@ -28,11 +28,11 @@ public static class CauLoi
     // («youtube.com chưa được mở») vẫn hiện được.
     private static readonly Regex KyThuat = new(
         @"://|\\|[A-Za-z]:\\|[a-z0-9-]+(\.[a-z0-9-]+)+:\d{2,5}|Exception|^[a-z0-9]+(_[a-z0-9]+)+$",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
     /// <summary>Câu tiếng Anh của .NET / HĐH lẫn sau tiền tố tiếng Việt («…: The operation has timed out.»).</summary>
     private static readonly Regex TiengAnh = new(
         @"\b(timed out|no such host|object reference|error occurred|failed to|access (is |was )?denied|is denied|refused|unable to|cannot|could not|not found|instances? (are|is) busy|invalid start|operation was canceled)\b",
-        RegexOptions.Compiled | RegexOptions.IgnoreCase);
+        RegexOptions.Compiled | RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
 
     /// <summary>Câu có hiện được cho người dùng không: có chữ tiếng Việt (dấu), không tên máy chủ / đường dẫn / tên ngoại lệ / mã lỗi thô.</summary>
     public static bool HienDuoc(string? s)
