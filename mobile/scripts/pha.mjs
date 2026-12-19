@@ -1230,7 +1230,7 @@ if (process.argv.includes("--giao-dien")) {
 // ---------------------------------------------------------------- kịch bản luồng chính
 let sai = 0;
 const kq = [];
-const xet = async (dk, ten) => { { const st = alsDoi.getStore(); if (st && st.doi !== doiHT) return; }   // việc dở đã bị watchdog bỏ: không ghi kết quả nữa
+const xetCho = async (dk, ten) => { { const st = alsDoi.getStore(); if (st && st.doi !== doiHT) return; }   // việc dở đã bị watchdog bỏ: không ghi kết quả nữa
   kq.push([dk, ten]); console.log(`${dk ? "đạt" : "SAI"} ${ten}`); if (!dk) { sai++; const n = kq.length;
   const viec = (async () => {   // goiTho: không chờ chupDo của chính mình
     const man = (await goiTho("Runtime.evaluate", { expression: `document.body.innerText`, returnByValue: true }))?.result?.value ?? "";
@@ -1239,13 +1239,15 @@ const xet = async (dk, ten) => { { const st = alsDoi.getStore(); if (st && st.do
   })().catch(() => {});
   const p = Promise.race([viec, sleep(8000)]).then(() => { if (chupDo === p) chupDo = null; });
   chupDo = p; await p; } };
+// Kịch bản gọi xet() kiểu bắn-và-quên có chủ đích (lúc SAI, ghi màn/chụp ảnh chạy nền; goi() chờ chupDo). xetCho không bao giờ reject.
+const xet = (dk, ten) => { void xetCho(dk, ten); };
 // PHA_KB=<biểu thức chính quy>: chỉ chạy các kịch bản luồng khớp tên (soát nhanh khi sửa)
 const LOC_KB = process.env.PHA_KB ? new RegExp(process.env.PHA_KB) : null;   // biểu thức sai ⇒ dừng ngay từ đầu, rõ lý do
 // PHA_SHARD=i/n: kịch bản thứ k (sau lọc PHA_KB) chạy ở phần k % n + 1
 const SHARD_KB = (() => { const m = /^(\d+)\/(\d+)$/.exec(process.env.PHA_SHARD ?? ""); shard([]); return m ? { i: +m[1], n: +m[2] } : null; })();
 let dem = 0;
 const kichBan = async (ten, fn) => { if (LOC_KB && !LOC_KB.test(ten)) return; if (SHARD_KB && (dem++ % SHARD_KB.n) !== SHARD_KB.i - 1) return; console.log(`\n# ${ten}`); kb = { ...coBan }; matMang = false; nhatKy.length = 0;
-  try { if ((await canh(ten, fn)) === TREO) sai++; } catch (e) { await xet(false, `${ten}: lỗi ${e}`); } };
+  try { if ((await canh(ten, fn)) === TREO) sai++; } catch (e) { await xetCho(false, `${ten}: lỗi ${e}`); } };
 
 /** Bấm phần tử theo bộ chọn CSS (công tắc không có chữ). */
 const bamChon = async (chon) => {
@@ -1256,7 +1258,7 @@ const bamChon = async (chon) => {
   return true;
 };
 /** Chờ một lời gọi API khớp `dk` xuất hiện trong nhật ký (thay cho sleep cố định — máy tải nặng thì lời gọi đến muộn). */
-const choGoi = async (dk, ms = 6000) => { for (let t = 0; t < ms; t += 100) { if (nhatKy.some(dk)) return true; await sleep(100); } return false; };
+const choGoi = async (dk, ms = 6000) => { for (let t = 0; t < ms; t += 100) { if (nhatKy.some((x) => dk(x))) return true; await sleep(100); } return false; };
 const coChon = async (chon, ms = 6000) => { for (let t = 0; t < ms; t += 250) { if (await js(`!!document.querySelector(${JSON.stringify(chon)})`)) return true; await sleep(250); } return false; };
 
 // ---- khối A (fork A): kịch bản luồng nhóm A theo thiết kế chốt 05/11 (cần bamChon / choGoi / coChon định nghĩa TRƯỚC khối này)
