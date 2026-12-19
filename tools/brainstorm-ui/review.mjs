@@ -444,7 +444,7 @@ export function taoReview(C) {
             evs.push({ loai: 'gop-y.trang-thai', dt: { ht: b, id: gy.id, key: gy.key || undefined }, ai: aiCua(req), truoc: truocGy, sau: sao(gy), ghiChu: 'tự chuyển «Đã xử lý» khi áp dụng đề xuất' });
           }
           AU.ghi(evs);
-          bao(b, 'de-xuat'); C.phat('bang', { t: 'rv', loai: 'thay', key: x.key, ht: b }); baoThayMan(x.key);
+          bao(b, 'de-xuat'); C.phat('bang', { t: 'rv', loai: 'thay', key: x.key, ht: b }); void baoThayMan(x.key);
           return json(res, 200, { deXuat: deXuatRa(x), manifest: m }), true;
         } finally { mo(); }
       }

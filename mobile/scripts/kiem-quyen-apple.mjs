@@ -56,7 +56,7 @@ function gom(thuMuc, duoi) {
   const goc = path.join(GOC, thuMuc);
   if (!fs.existsSync(goc)) return "";
   return fs.readdirSync(goc, { recursive: true })
-    .filter((f) => duoi.some((d) => f.endsWith(d)) && !/(^|\/)(Tests|node_modules|android)\/|\.test\.|\.web\.tsx?$/.test(f))
+    .filter((f) => duoi.some((d) => f.endsWith(d)) && !/(?:(^|\/)(Tests|node_modules|android)\/)|(?:\.test\.)|(?:\.web\.tsx?$)/.test(f))
     .sort().map((f) => boChuThich(fs.readFileSync(path.join(goc, f), "utf8"))).join("\n");
 }
 const boChuThich = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[\s;{}(),])\/\/.*$/gm, "$1");

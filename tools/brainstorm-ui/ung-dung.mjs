@@ -311,7 +311,7 @@ export function taoUngDung(O = {}) {
       for (const k of ds) if (keys.has(k)) { try { const m = docManifest(k); if (m.ds.length) ra[k] = kemDc(k, m, dc); } catch { /* manifest hỏng: bỏ qua màn này */ } }
       return json(res, 200, ra);
     }
-    if (du.length || !(await keyMan(key)).has(key)) return json(res, 404, { loi: 'Không có màn này' });
+    if (du.length || !(await keyMan()).has(key)) return json(res, 404, { loi: 'Không có màn này' });
     if (req.method === 'GET') {
       const v = Number(vChu); let m; try { m = docManifest(key); } catch { return json(res, 500, { loi: 'Manifest phiên bản hỏng' }); }
       const muc = Number.isInteger(v) && v >= 1 ? m.ds.find((x) => x.v === v) : null;
@@ -337,7 +337,7 @@ export function taoUngDung(O = {}) {
       let ten = ''; try { ten = decodeURIComponent(String(req.headers['x-bs-nguoi'] || '')).slice(0, 40); } catch { /* bỏ qua */ }
       const phien = String(req.headers['x-bs-phien'] || '').slice(0, 40);
       phatPhong('bang', { t: 'rv', loai: 'thay', key, ten, tu: phien });
-      review.baoThayMan(key, { ten });
+      void review.baoThayMan(key, { ten });
       // Thay màn bằng một biến thể (bt) ⇒ biến thể đó rời bàn, chỗ của nó để trống (Khôi phục/Xoá màn không có bt; thất bại thì không tới đây)
       const moi = obj.ds.find((x) => x.v === obj.hien); // chỉ nhánh «HTML mới» ghi tệp riêng (tep === v); khôi phục/xoá màn trỏ tệp cũ
       if (moi && moi.tep === moi.v && typeof than.bt === 'string' && than.bt && moi.bt === than.bt) btXoa = khoBt.goSauThay(than.bt, { key, v: obj.hien, ai: aiCua(req), phien, nguoi: ten });
@@ -452,7 +452,7 @@ export function taoUngDung(O = {}) {
   const KHOA_DC = 120000; // khoá nhóm dùng chung: coi là kẹt sau 2 phút (lượt lan tối đa 20 màn thường vài giây, không bị cướp giữa chừng); người chờ đợi tới 60 giây
   // nội dung chung lưu sang màn khác: bỏ liên kết của luồng nguồn (mỗi luồng áp lớp riêng khi vẽ) ⇒ đọc thẳng bản lưu (Lịch sử, sau khi tách) không mang nút của luồng khác
   const boLk = (h) => String(h).replace(/\sdata-(?:toi|lk-sua|lk-mat)(?:="[^"]*")?/g, '');
-  function baoDoi(keys, ten, im = true) { for (const k of keys) { phatPhong('bang', { t: 'rv', loai: 'thay', key: k, ten, tu: '', ...(im ? { im: true } : {}) }); review.baoThayMan(k, { ten }); } }
+  function baoDoi(keys, ten, im = true) { for (const k of keys) { phatPhong('bang', { t: 'rv', loai: 'thay', key: k, ten, tu: '', ...(im ? { im: true } : {}) }); void review.baoThayMan(k, { ten }); } }
   // (đang giữ khoá «dung-chung») ghi một phiên bản cho màn trong nhóm rồi lan nội dung sang các màn cùng nhóm
   async function ghiDungChung(key, than, tin, ai, loaiAu) {
     const dc = docDc(); const g = nhomCua(dc, key);
@@ -798,7 +798,7 @@ export function taoUngDung(O = {}) {
       if (/^man\.(xoa|khoi-phuc-xoa)$/.test(e.loai)) { // đặt lại trạng thái xoá: «sau man.xoa» / «trước man.khoi-phuc-xoa» = xoá; ngược lại = khôi phục
         const xoa = (e.loai === 'man.xoa') === (ben === 'sau');
         const [ma, obj] = await ghiPhienBan(key, xoa ? { xoa: true } : { khoiPhucXoa: true }, null, ai);
-        if (ma === 200) { phatPhong('bang', { t: 'rv', loai: 'thay', key, ten: ai.ten, tu: '' }); review.baoThayMan(key, { ten: ai.ten }); }
+        if (ma === 200) { phatPhong('bang', { t: 'rv', loai: 'thay', key, ten: ai.ten, tu: '' }); void review.baoThayMan(key, { ten: ai.ten }); }
         return json(res, ma, ma === 200 ? { ok: true, manifest: obj } : obj);
       }
       if (!st) return json(res, 400, { loi: 'Không có trạng thái để khôi phục' });
@@ -806,7 +806,7 @@ export function taoUngDung(O = {}) {
       const con = st.v === 0 || st.trongMa ? { tu: 0 } : m0.ds.some((x) => x.v === st.v && x.tep === st.tep && fs.existsSync(path.join(thuMucPb(key), `v${x.tep}.html`))) ? { tu: st.v }
         : { html: st.html, w: st.w, h: st.h, nhan: `Khôi phục từ lịch sử ${nguon}`.slice(0, 120), yTuong: st.yTuong || '', nguon: 'lich-su' };
       const [ma, obj] = await ghiPhienBan(key, con, null, ai, 'man.khoi-phuc-lich-su');
-      if (ma === 200) { phatPhong('bang', { t: 'rv', loai: 'thay', key, ten: ai.ten, tu: '' }); review.baoThayMan(key, { ten: ai.ten }); }
+      if (ma === 200) { phatPhong('bang', { t: 'rv', loai: 'thay', key, ten: ai.ten, tu: '' }); void review.baoThayMan(key, { ten: ai.ten }); }
       return json(res, ma, ma === 200 ? { ok: true, manifest: obj } : obj);
     }
     if (/^gop-y\./.test(e.loai)) {

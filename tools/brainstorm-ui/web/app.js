@@ -337,15 +337,15 @@ function taoDom(f) {
   theGioi.appendChild(el);
   const d = { el, iframe: null, ban: '', lk: [] };
   el.querySelector('.nut-play').onclick = (e) => { e.stopPropagation(); moPlay(f.id); };
-  el.querySelector('.nut-thay').onclick = (e) => { e.stopPropagation(); thayBangKhung(f.id); };
+  el.querySelector('.nut-thay').onclick = (e) => { e.stopPropagation(); void thayBangKhung(f.id); };
   el.querySelector('.nut-xoa-k').onclick = (e) => { e.stopPropagation(); xoaKhung([f.id]); };
   el.querySelector('.nut-ls').onclick = (e) => { e.stopPropagation(); moLichSu(keyCua(f)); };
   el.querySelector('.nut-lk-k').onclick = (e) => { e.stopPropagation(); moLienKet(keyCua(f)); };
   el.querySelector('.nut-hong').onclick = (e) => { e.stopPropagation(); moLienKet(keyCua(f)); };
-  el.querySelector('.nut-xoa-man').onclick = (e) => { e.stopPropagation(); xoaMan(keyCua(f), true); };
-  el.querySelector('.nut-len').onclick = (e) => { e.stopPropagation(); doiChoMan(keyCua(f), -1); };
-  el.querySelector('.nut-xuong').onclick = (e) => { e.stopPropagation(); doiChoMan(keyCua(f), 1); };
-  el.querySelector('.nut-doi-ten').onclick = (e) => { e.stopPropagation(); doiTenMan(keyCua(f)); };
+  el.querySelector('.nut-xoa-man').onclick = (e) => { e.stopPropagation(); void xoaMan(keyCua(f), true); };
+  el.querySelector('.nut-len').onclick = (e) => { e.stopPropagation(); void doiChoMan(keyCua(f), -1); };
+  el.querySelector('.nut-xuong').onclick = (e) => { e.stopPropagation(); void doiChoMan(keyCua(f), 1); };
+  el.querySelector('.nut-doi-ten').onclick = (e) => { e.stopPropagation(); void doiTenMan(keyCua(f)); };
   el.querySelector('.nut-dc').onclick = (e) => { e.stopPropagation(); DC.mo(keyCua(f)); };
   el.querySelector('.nut-dc').addEventListener('pointerdown', (e) => e.stopPropagation());
   dom.set(f.id, d);
@@ -406,7 +406,7 @@ function veKhung(f) {
   let lx = than.querySelector('.lop-xoa');
   if (xoa && f.loai === 'goc') {
     if (!lx) { lx = document.createElement('div'); lx.className = 'lop-xoa'; lx.innerHTML = '<b>🗑 Đã xoá khỏi hành trình</b><span>Play, Quy trình, link /r/ bỏ qua màn này; nút dẫn tới nó thành «liên kết hỏng».</span><button type="button">↺ Khôi phục màn</button>'; than.appendChild(lx);
-      lx.querySelector('button').onclick = (e) => { e.stopPropagation(); xoaMan(f.key, false); }; }
+      lx.querySelector('button').onclick = (e) => { e.stopPropagation(); void xoaMan(f.key, false); }; }
     lx.querySelector('button').hidden = !(CQ.la || (m.them && !CQ.khoa));
   } else if (lx) lx.remove();
   d.el.querySelector('.nut-xoa-k').hidden = f.loai === 'goc' || !!f.lan || f.tt === 'dang' || dangDungBt(f);
@@ -920,18 +920,18 @@ async function chayHanhTrinh(l, g, buoc, khiBatDau) {
 function thuLai(id) {
   const f = timKhung(id); if (!f) return;
   if (canKey()) return;
-  if (f.lan) { const l = timLan(f.lan); if (l && !st.dangChay.has(l.id)) sinhHanhTrinh(l); return; }
+  if (f.lan) { const l = timLan(f.lan); if (l && !st.dangChay.has(l.id)) void sinhHanhTrinh(l); return; }
   if (st.dangChay.has(f.id)) return;
-  if (f.htmlSua) { Sua.chayLamMuot(f); return; } // khung «Làm mượt» của chế độ Sửa
+  if (f.htmlSua) { void Sua.chayLamMuot(f); return; } // khung «Làm mượt» của chế độ Sửa
   const cha = timKhung(f.cha);
   const htmlGoc = cha ? htmlCua(cha) : f.htmlGoc; const tenGoc = cha ? tenCua(cha) : f.tenGoc;
   if (!htmlGoc) { toast('Không còn khung gốc để sinh lại.', true); return; }
-  chay(f, htmlGoc, tenGoc).then((ok) => toast(ok ? 'Đã sinh lại.' : 'Vẫn lỗi — xem thông báo trên khung.', !ok));
+  void chay(f, htmlGoc, tenGoc).then((ok) => toast(ok ? 'Đã sinh lại.' : 'Vẫn lỗi — xem thông báo trên khung.', !ok));
 }
 
 $('#nut-sinh').onclick = sinh;
 $('#nut-dung').onclick = () => { for (const c of st.dangChay.values()) c.abort(); };
-$('#y-tuong').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); sinh(); } });
+$('#y-tuong').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void sinh(); } });
 $('#y-tuong').addEventListener('input', capNhatXemPrompt);
 async function capNhatXemPrompt() {
   if (!$('#bang details').open) return;
@@ -986,7 +986,7 @@ function moPlay(id, lanId) {
   play.lich = [f.id];
   $('#pl-anh').checked = caiDat.anhThat;
   $('#lop-play').hidden = false;
-  if (typeof GY !== 'undefined' && GY && !GY.du() && laChuQuan(true)) GY.tai(); // nạp góp ý để hiện vùng khoanh đang mở
+  if (typeof GY !== 'undefined' && GY && !GY.du()) { void laChuQuan(true); void GY.tai(); } // nạp góp ý để hiện vùng khoanh đang mở (laChuQuan: làm mới quyền chủ quản)
   vePlay('');
   dongBoPhienBan(); // màn vừa được người khác thay mà lỡ tin realtime: đổi ngay trong Play (vePlay lại khi có khác)
 }
@@ -1228,7 +1228,7 @@ async function thayBangKhung(id) {
   await thayMan(keyCua(f), htmlCua(f), { w, h, nhan: f.nhan || tenCua(f), yTuong: f.yTuong || '', nguon: f.lan ? 'pa' : f.suaTay ? 'sua' : 'bien', model: f.model || '', bt: f.id });
 
 }
-$('#nut-thay-bang').onclick = () => { const f = khungChon(); if (f) thayBangKhung(f.id); };
+$('#nut-thay-bang').onclick = () => { const f = khungChon(); if (f) void thayBangKhung(f.id); };
 $('#nut-ls-bang').onclick = () => { const f = khungChon(); if (f) moLichSu(keyCua(f)); };
 
 // Lịch sử phiên bản: xem từng bản (không đổi gì), «Khôi phục bản này» thêm một phiên bản mới (lịch sử không bao giờ bị xoá).
@@ -1960,7 +1960,7 @@ async function dongBoPhienBan0() {
 }
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { napManThem(); dongBoPhienBan(); } });
 function nhanSu(m, p) {
-  if (m.loai === 'thay' && coMan(m.key)) napLaiPhienBan(m.key).then(() => toast(`${p.ten} vừa đổi phiên bản màn «${MAN[m.key].ten}».`));
+  if (m.loai === 'thay' && coMan(m.key)) void napLaiPhienBan(m.key).then(() => toast(`${p.ten} vừa đổi phiên bản màn «${MAN[m.key].ten}».`));
 }
 GY = ganGopY({ donKhungDeXuat: (ds) => { if (donKhungDeXuat(ds)) veTatCa(); }, MAN, LAN_GOC, timLan, timKhung, st, dom, PB, toast, vuaMan, veTatCa, veBen, doiSec: (sec, cheDo) => doiSec(sec, { bay: false, cheDo }), secCuaLan, lamSach,
   moLichSuAudit: (loc) => LS.mo(loc), daMoKhoa: () => laChuQuan(true),
@@ -1971,7 +1971,7 @@ GY = ganGopY({ donKhungDeXuat: (ds) => { if (donKhungDeXuat(ds)) veTatCa(); }, M
   sinhTheoY(key, y) {
     if (!coMan(key)) return;
     st.lanChon = null; st.chon.clear(); st.chon.add(key); veTatCa(false);
-    $('#y-tuong').value = y; capNhatXemPrompt(); sinh();
+    $('#y-tuong').value = y; void capNhatXemPrompt(); void sinh();
   },
   // «Accept changes» xong: máy chủ trả manifest mới → áp ngay + báo các bàn khác như Thay màn
   hoiDungChung: (k) => hoiDungChung(k, 'Accept đề xuất cho'),
@@ -1996,7 +1996,7 @@ GY = ganGopY({ donKhungDeXuat: (ds) => { if (donKhungDeXuat(ds)) veTatCa(); }, M
 });
 // khiChao: nối lại realtime ⇒ đồng bộ phiên bản màn (lần nối đầu taiPhienBan đang nạp, bỏ qua)
 rt = taoRealtime({ st, vung, dom, phong: 'bang', toast, nhanSu, nhanKho, khiChao: () => { if (Date.now() - napLuc > 3000) napKho(); napManThem(); if (pbDaNap) dongBoPhienBan(); }, khiCham,
-  nhanRv: (m) => { if (m.loai === 'man-them') { nhanManThem(m); return; } GY?.nhanRv(m); }, sec: () => st.sec, cheDo: () => st.cheDo, suaId: () => Sua.dangSua(),
+  nhanRv: (m) => { if (m.loai === 'man-them') { void nhanManThem(m); return; } GY?.nhanRv(m); }, sec: () => st.sec, cheDo: () => st.cheDo, suaId: () => Sua.dangSua(),
   doiSec: (sec, cheDo) => doiSec(sec, { bay: false, cheDo }), datView: (v) => { st.view = v; apView(); luuView(); } });
 
 Sua.gan({ st, dom, vung, timKhung, khungChon, kichThuoc, htmlCua, tenCua, keyCua, veTatCa, veKhung, veBang, vuaMan, luuLai, toast, henAo, so,
@@ -2015,14 +2015,14 @@ const LS = ganLichSu({ MAN, LAN_GOC, toast, lamSach, chuQuan: () => laChuQuan(tr
   async apManifest(key, m) { if (!coMan(key) || !m) return; const { dcAnhHuong, dcLoi, ...mf } = m; PB[key] = mf; await apPhienBan(key); if (dcAnhHuong?.length) dongBoPhienBan(); qtDaVe = ''; veTatCa(); } });
 $('#nut-au-bang').onclick = () => {
   const f = khungChon(); const l = !f && st.lanChon ? timLan(st.lanChon) : null;
-  if (f) LS.mo(f.loai === 'goc' ? { key: f.key } : { id: f.id, ten: tenCua(f) });
-  else if (l) LS.mo(l.goc ? { ht: l.id } : { id: l.id, ten: `Phương án ${l.k}` });
+  if (f) void LS.mo(f.loai === 'goc' ? { key: f.key } : { id: f.id, ten: tenCua(f) });
+  else if (l) void LS.mo(l.goc ? { ht: l.id } : { id: l.id, ten: `Phương án ${l.k}` });
 };
 DC = ganDungChung({ MAN, LAN_GOC, PB, timLan, coMan, daXoa, thoCua, toast, laChuQuan, phien: PHIEN, tenNguoi: () => rt?.ten() || '', dongBoPhienBan,
   toi(k) { if (!coMan(k)) return; doiSec(secCuaLan(timLan(MAN[k].lan)), { bay: false }); st.chon.clear(); st.chon.add(k); veTatCa(false); vuaMan([k]); } });
 napKho();
-GY.tai();
-laChuQuan();
+void GY.tai();
+void laChuQuan();
 // ---------- ✦ Trợ lý AI (web/tro-ly.js): ngữ cảnh bàn cho agent + bay tới khung khi bấm tên màn trong chat ----------
 function denKhung(id) {
   const f = timKhung(id) || st.khung.find((x) => x.loai === 'goc' && x.key === id);
