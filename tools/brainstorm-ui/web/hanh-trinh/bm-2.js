@@ -10,7 +10,7 @@ const seg = (ds, dang) => `<div class="seg">${ds.map((t, i) => `<b class="${i ==
 const dg = (bt, mau, ten, phu, duoi = '') => `<div class="dong"><div class="bt ${mau}">${I(bt)}</div><div class="chu"><div class="ten">${ten}</div><div class="phu">${phu}</div></div>${duoi}</div>`;
 const ds = (...r) => `<section class="the ds" style="padding:4px 16px">${r.join('')}</section>`;
 const ch = (t) => `<div class="nhom">${t}</div>`;
-const man = (body, tabIdx, css = '') => dt(`${sb('07:3' + (tabIdx ?? 5))}<div class="cuon">${body}</div>${tabIdx === undefined ? '' : ''}`, NOTAB + css);
+const man = (body, tabIdx, css = '') => dt(`${sb('07:3' + (tabIdx ?? 5))}<div class="cuon">${body}</div>`, NOTAB + css);
 const stat = (a, b, c, d) => `<div class="hang" style="gap:12px"><section class="the" style="flex:1;padding:14px 16px"><div class="s13 m c2">${a}</div><div style="font:800 28px Inter" class="so">${b}</div></section><section class="the" style="flex:1;padding:14px 16px"><div class="s13 m c2">${c}</div><div style="font:800 28px Inter" class="so">${d}</div></section></div>`;
 
 // ===== 1. Hằng ngày =====
