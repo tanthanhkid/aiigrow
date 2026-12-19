@@ -8,6 +8,7 @@ import { one, q, tx, newId, type Q } from "./db.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { chuanDinhDanh } from "./dinh-danh.ts";
 import * as gh from "./gioi-han-dang-nhap.ts";
+import { coXuongDong } from "./chuoi-tuyen-tinh.ts";
 
 const scrypt = promisify(_scrypt) as (p: string, s: Buffer, n: number) => Promise<Buffer>;
 const PHIEN_NGAY = 90;
@@ -209,7 +210,17 @@ export const baMeTuToken = async (t: string) =>
 
 export const xoaPhien = (t: string) => q(`delete from sessions where id = $1`, [sha(t)]);
 
-export const bearer = (req: Request) => /^Bearer\s+(.+)$/i.exec(req.headers.get("authorization") ?? "")?.[1]?.trim() ?? null;
+/** Token sau «Bearer » — giữ đúng kết quả của `/^Bearer\s+(.+)$/i.exec(h)?.[1]?.trim() ?? null` nhưng O(n) (S8786, #1386). */
+export function bearer(req: Request): string | null {
+  const h = req.headers.get("authorization") ?? "";
+  if (!/^Bearer\s/i.test(h)) return null;
+  let i = 6;
+  while (i < h.length && /\s/.test(h[i])) i++;
+  const sau = h.slice(i);
+  if (sau) return coXuongDong(sau) ? null : sau.trim();
+  // toàn khoảng trắng: regex cũ nhường ký tự trắng cuối cho (.+) khi còn ≥ 2 ký tự trắng và ký tự cuối không phải xuống dòng ⇒ ""
+  return i - 6 >= 2 && !coXuongDong(h[i - 1]) ? "" : null;
+}
 
 /** Bearer của request → Ba Mẹ (hoặc null). */
 export async function baMeGoi(req: Request) {

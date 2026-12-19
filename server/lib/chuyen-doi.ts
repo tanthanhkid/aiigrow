@@ -6,6 +6,7 @@
 // Gọi API thật từng OS: việc chờ thiết bị / Xcode / Windows (ghi trong `viecCho`). Bảng tổng: docs/QUAN-LY-DA-NEN-TANG.md.
 import type { ChinhSachChung } from "./chinh-sach.ts";
 import { gioDiaPhuong, laCuoiTuan, phutCua, type Khung } from "./gio.ts";
+import { boGachCuoi } from "./chuoi-tuyen-tinh.ts";
 
 export const NEN_CHUYEN_DOI = ["windows", "mac", "ios", "android", "tvos", "android_tv", "tizen", "webos", "mang"] as const;
 export type NenChuyenDoi = (typeof NEN_CHUYEN_DOI)[number];
@@ -342,7 +343,7 @@ type HuongDanCai = { nen: NenChuyenDoi; cach: string; buoc: string[]; quyenAdmin
 
 /** Gói cài có token ghép nhúng sẵn: không nhập URL / mã tay; xin quyền quản trị MỘT lần. */
 export function huongDanCai(nen: NenChuyenDoi, token: string, goc: string): HuongDanCai {
-  const g = goc.replace(/\/+$/, "");
+  const g = boGachCuoi(goc);
   switch (nen) {
     case "windows": return { nen, cach: "tep_cai", quyenAdmin: "UAC một lần khi chạy trình cài",
       buoc: ["Tải AiiGrowSetup.exe từ app Ba Mẹ trên máy Con", "Bấm đúp, chọn Có ở hộp UAC (mật khẩu quản trị của Ba Mẹ)", "Xong — dịch vụ tự đăng ký với máy chủ"],

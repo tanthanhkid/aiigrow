@@ -2,11 +2,12 @@
 // Mọi cột định danh (parents.dinh_danh, loi_moi.dinh_danh, ba_me_mxh.email, otp.dinh_danh) lưu dạng chuẩn ⇒ so bằng `=` trong SQL là đúng.
 // Dữ liệu cũ lưu dạng khác (+84 / 84 / dấu cách / chữ hoa — nhập tay, công cụ, bản cũ) được `chuanHoaDinhDanhCu` đưa về dạng chuẩn lúc mở DB.
 // Tệp này KHÔNG nhập db.ts / auth.ts (db.ts gọi chuanHoaDinhDanhCu lúc mở) — chỉ nhận hàm truy vấn.
+import { dangEmail } from "./chuoi-tuyen-tinh.ts";
 
 /** Email (chữ thường) hoặc SĐT Việt Nam về dạng 0xxxxxxxxx (+84 / 84 / dấu cách / chấm / gạch đều nhận). null = không hợp lệ. */
 export function chuanDinhDanh(s: unknown): string | null {
   const t = String(s ?? "").trim();
-  if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t)) return t.toLowerCase();
+  if (dangEmail(t, /\s/)) return t.toLowerCase();
   let so = t.replace(/[\s.\-()]/g, "");
   if (so.startsWith("+84")) so = "0" + so.slice(3);
   else if (/^84\d{9}$/.test(so)) so = "0" + so.slice(2);
