@@ -635,7 +635,7 @@ const khoiDongChrome = async () => {
     // server luôn trả `sao` cho dòng quà (GET qua); bản giả cũ chỉ có `diem` ⇒ tab «Tất cả» (#502) cần số
     if (khoa === "GET qua" && data?.ds) data.ds = data.ds.map((q) => ({ sao: q.diem, ...q }));
     if (tl === undefined) console.log("   (chưa giả)", khoa);
-    goiTho("Fetch.fulfillRequest", { requestId, responseCode: status, responseHeaders: [{ name: "content-type", value: "application/json" }],
+    void goiTho("Fetch.fulfillRequest", { requestId, responseCode: status, responseHeaders: [{ name: "content-type", value: "application/json" }],
       body: Buffer.from(JSON.stringify(data)).toString("base64") });
   };
   await goiTho("Page.enable");

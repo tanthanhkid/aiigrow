@@ -115,7 +115,7 @@ function urlAnToan(v, choAnhData) {
 }
 
 // Giải escape CSS (\75 rl thành url) rồi mới soi, để không lọt bằng ký tự thoát.
-const giaiEscape = (c) => c.replace(/\\([0-9a-f]{1,6})\s?/gi, (_, h) => { const n = parseInt(h, 16); return n && n < 0x110000 ? String.fromCodePoint(n) : ''; }).replace(/\\([\s\S])/g, '$1');
+const giaiEscape = (c) => c.replace(/\\([0-9a-f]{1,6})\s?/gi, (_, h) => { const n = Number.parseInt(h, 16); return n && n < 0x110000 ? String.fromCodePoint(n) : ''; }).replace(/\\([\s\S])/g, '$1');
 function cssAnToan(css) {
   const g = giaiEscape(css).replace(/\/\*[\s\S]*?\*\//g, '');
   if (/@import|@namespace|expression\s*\(|-moz-binding|behaviou?r\s*:|javascript:|vbscript:|<\/?style|<!--|-->|<\/?script/i.test(g)) return false;
