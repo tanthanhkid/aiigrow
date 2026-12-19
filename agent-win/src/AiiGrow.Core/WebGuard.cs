@@ -58,7 +58,7 @@ public sealed class WebPolicy
         return this;
     }
 
-    private static readonly Regex TenMien = new(@"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$", RegexOptions.Compiled);
+    private static readonly Regex TenMien = new(@"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$", RegexOptions.Compiled, TimeSpan.FromMilliseconds(250));
 
     /// <summary>Chuẩn hoá một mục: chữ thường, bỏ «*.» / «.» đầu, phải là tên miền có dấu chấm. Sai ⇒ null.
     /// #1394: riêng «edu» (mọi trang .edu — máy chủ tự xếp «Không tính phút») nhận dù một nhãn.</summary>
@@ -395,7 +395,7 @@ public sealed class WindowsWebPolicyRegistry : IWebPolicyRegistry
         try
         {
             // không chờ: gpupdate có thể chạy lâu, chặn vòng áp luật / khởi động dịch vụ (giới hạn 30 giây của Windows)
-            using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("gpupdate.exe", "/target:computer /force")
+            using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(System.IO.Path.Combine(Environment.SystemDirectory, "gpupdate.exe"), "/target:computer /force")
             { CreateNoWindow = true, UseShellExecute = false, WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden });
             return p != null ? "gpupdate (chạy nền)" : "không báo được: gpupdate không chạy";
         }

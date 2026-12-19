@@ -344,9 +344,16 @@ export function chuyenDoi(cs: ChinhSachChung, nen: NenChuyenDoi, tb: { mac?: unk
 // ---------------------------------------------------------------- cài MỘT CHẠM + gỡ từ xa (mô tả cho app Ba Mẹ / trình cài)
 type HuongDanCai = { nen: NenChuyenDoi; cach: string; buoc: string[]; quyenAdmin: string; chiTiet: Record<string, unknown> };
 
+/** Bỏ mọi ký tự `c` ở cuối chuỗi — vòng tuyến tính thay regex `/c+$/` (backtracking bậc hai với chuỗi dài nhiều `c` không ở cuối). */
+export function boKyTuCuoi(s: string, c: string): string {
+  let i = s.length;
+  while (i > 0 && s[i - 1] === c) i--;
+  return s.slice(0, i);
+}
+
 /** Gói cài có token ghép nhúng sẵn: không nhập URL / mã tay; xin quyền quản trị MỘT lần. */
 export function huongDanCai(nen: NenChuyenDoi, token: string, goc: string): HuongDanCai {
-  const g = goc.replace(/\/+$/, "");
+  const g = boKyTuCuoi(goc, "/");
   switch (nen) {
     case "windows": return { nen, cach: "tep_cai", quyenAdmin: "UAC một lần khi chạy trình cài",
       buoc: ["Tải AiiGrowSetup.exe từ app Ba Mẹ trên máy Con", "Bấm đúp, chọn Có ở hộp UAC (mật khẩu quản trị của Ba Mẹ)", "Xong — dịch vụ tự đăng ký với máy chủ"],

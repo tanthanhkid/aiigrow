@@ -64,7 +64,7 @@ test("#1394 trang học: nhà mới vào được, không phải xin; hết sao 
   let p = await taoPolicy(await dev(), con, { gioMaySai: false });
   assert.ok(p.luat.some((l) => l.muc === "edu" && l.loai === "hoc") && p.luat.some((l) => l.muc === "edu.vn" && l.loai === "hoc"));
   const w = chinhSachWebCho(p);
-  assert.ok(w.cho.includes("edu") && w.cho.includes("edu.vn") && w.chan.includes("youtube.com") && !w.chan.includes("edu.vn"));
+  assert.ok(w.cho.some((d) => d === "edu") && w.cho.some((d) => d === "edu.vn") && w.chan.some((d) => d === "youtube.com") && !w.chan.some((d) => d === "edu.vn"));
   // phút dùng trang học vẫn ghi để Ba Mẹ xem, loại «hoc» (không trừ sao)
   await dv(may.token, "dong-bo", { usage: [{ muc: "vio.edu.vn", phut: 10 }] });
   assert.equal((await one<{ loai: string; phut: number }>(`select loai, phut from usage where child_id = $1 and muc = 'vio.edu.vn'`, [con]))?.loai, "hoc");
@@ -116,7 +116,7 @@ test("#1394 trang .edu bị bỏ đầu giống bundle vẫn vào luật web ch�
   assert.ok(!la.khoaSo("com.studio.edu").includes("edu"));
   const w = chinhSachWebCho({ luat: [{ muc: "edu", loai: "hoc", nhom: null, giaPhanNghin: null }, { muc: "app.school.edu", loai: "chan", nhom: null, giaPhanNghin: null, kieu: "web" }],
     allowlistHeThong: [], phien: null, webChiChoPhep: false } as never);
-  assert.ok(w.chan.includes("app.school.edu") && w.cho.includes("edu"));
+  assert.ok(w.chan.some((d) => d === "app.school.edu") && w.cho.some((d) => d === "edu"));
   const { fam } = await taoNha();
   const con = await g.taoCon(fam, { ten: "Phút" });
   const luat = await la.dsLuat(fam);
@@ -212,7 +212,7 @@ test("#1394 DNS: mục rộng «edu.vn» không đè trang con Ba Mẹ chặn / 
   await la.datLuat(fam, { muc: "microsoft.com", ten: "microsoft.com", loai: "hoc" });
   await la.datLuat(fam, { muc: "xbox.microsoft.com", ten: "xbox.microsoft.com", loai: "tinh_phut" });
   const cs2 = await chinhSachChung(dev, con, tuanThu);
-  assert.ok(chinhSachDns(cs2, { nhan: "x", ten: "x", loai: "agent" }).choPhep.includes("microsoft.com"));
+  assert.ok(chinhSachDns(cs2, { nhan: "x", ten: "x", loai: "agent" }).choPhep.some((d) => d === "microsoft.com"));
   const lm = luatMang(cs);
   assert.ok(!lm.dns.choPhep.includes("edu.vn") && !lm.nextdns.allowlist.some((x) => x.id === "edu.vn"));
   assert.ok(!lm.dns.choPhep.includes("edu") && !lm.nextdns.allowlist.some((x) => x.id === "edu"), "«edu» một nhãn không gửi nhà cung cấp");

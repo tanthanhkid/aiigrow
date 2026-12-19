@@ -8,7 +8,7 @@
 // kết nối thẳng IP thì không qua; TV / console đổi DNS tay (hoặc đặt lại gốc) là vượt được ⇒ máy chủ báo khi thiết bị «mất truy vấn».
 import { createHash } from "node:crypto";
 import type { ChinhSachChung } from "./chinh-sach.ts";
-import { lichMo } from "./chuyen-doi.ts";
+import { boKyTuCuoi, lichMo } from "./chuyen-doi.ts";
 import { gioDiaPhuong, laCuoiTuan, trongKhung, type Khung } from "./gio.ts";
 
 export const LOAI_THIET_BI_DNS = ["agent", "tv", "console", "khac"] as const;
@@ -42,7 +42,7 @@ export function chinhSachDns(cs: ChinhSachChung, tb: { nhan: string; ten: string
 }
 
 /** Chuẩn tên miền truy vấn: chữ thường, bỏ dấu chấm cuối. */
-export const chuanTenMien = (s: unknown) => String(s ?? "").trim().toLowerCase().replace(/\.+$/, "").slice(0, 253);
+export const chuanTenMien = (s: unknown) => boKyTuCuoi(String(s ?? "").trim().toLowerCase(), ".").slice(0, 253);
 const khop = (ten: string, ds: string[]) => ds.some((d) => ten === d || ten.endsWith(`.${d}`));
 /** Độ dài mục khớp dài nhất (−1 = không khớp) — #1394: «edu.vn» (cho phép) không đè «vio.edu.vn» (chặn / giải trí) cụ thể hơn. */
 const khopDai = (ten: string, ds: string[]) => ds.reduce((m, d) => (ten === d || ten.endsWith(`.${d}`) ? Math.max(m, d.length) : m), -1);
@@ -84,7 +84,8 @@ export interface NhaCungCapDns {
 
 /** Resolver tự host nhẹ: DoH `https://<gốc>/dns-query/<nhãn>`, DoT `<nhãn>.<gốc>`; kéo GET /api/dns/chinh-sach/<nhãn>, gửi POST /api/dns/nhat-ky. */
 export function tuHost(o: { goc?: string; ipv4?: string[] } = {}): NhaCungCapDns {
-  const goc = (o.goc ?? process.env.AIIGROW_DNS_GOC ?? "dns.aiigrow.vn").replace(/^https?:\/\//, "").replace(/\/+$/, "");
+  const gocTho = (o.goc ?? process.env.AIIGROW_DNS_GOC ?? "dns.aiigrow.vn").replace(/^https?:\/\//, "");
+  const goc = boKyTuCuoi(gocTho, "/");
   const ipv4 = o.ipv4 ?? (process.env.AIIGROW_DNS_IPV4 ?? "").split(",").map((x) => x.trim()).filter(Boolean);
   return {
     loai: "tu_host",

@@ -216,10 +216,12 @@ export async function phanLoai(fam: string, con: string, mucTho: unknown, t: Q =
 }
 
 /** phanLoai trong bộ nhớ trên `luat` đã đọc (dsLuat) — cùng thứ tự: hệ thống → khớp cụ thể hơn → luật riêng Con → cả nhà; loai_tru ⇒ chưa xếp. */
-export function phanLoaiTu(luat: { child_id: string; muc: string; loai: string }[], con: string, mucTho: unknown, allow = allowlistHieuLuc()): LoaiMuc | "he_thong" | "chua_phan_loai" {
+export function phanLoaiTu(luat: { child_id: string; muc: string; loai: string; tu_dong?: string | null }[], con: string, mucTho: unknown, allow = allowlistHieuLuc()): LoaiMuc | "he_thong" | "chua_phan_loai" {
   const khoa = khoaSo(chuanMuc(mucTho));
   if (laAppAiiGrow(khoa[0]) || khoa.some((k) => allow.includes(k))) return "he_thong";
-  const r = themTrangHocTuDong(luat, laDangApp(khoa[0]) ? [] : khoa).filter((l) => l.loai !== "chan" && khoa.includes(l.muc) && (l.child_id === "" || l.child_id === con))
+  // dạng app: bỏ cả dòng ảo «edu» / «edu.vn» có sẵn trong `luat` (dsLuat đã thêm) — gói «vn.abc.edu.vn» không khớp mục web
+  const ds: { child_id: string; muc: string; loai: string }[] = laDangApp(khoa[0]) ? boTrangHocAo(luat) : themTrangHocTuDong(luat, khoa);
+  const r = ds.filter((l) => l.loai !== "chan" && khoa.includes(l.muc) && (l.child_id === "" || l.child_id === con))
     .sort((a, b) => b.muc.length - a.muc.length || (b.child_id ? 1 : 0) - (a.child_id ? 1 : 0))[0];
   return r && r.loai !== LOAI_TRU ? (r.loai as LoaiMuc) : "chua_phan_loai";
 }

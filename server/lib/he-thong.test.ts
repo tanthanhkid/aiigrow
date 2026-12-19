@@ -35,7 +35,7 @@ test("Allowlist Admin thêm có hiệu lực ở phân loại; bỏ đi thì h�
   assert.equal((await la.phanLoai(fam, con, "code.org")).loai, "chua_phan_loai");
   await ad.suaAllowlist(nvAd, "code.org", true);
   assert.equal((await la.phanLoai(fam, con, "code.org")).loai, "he_thong");
-  assert.ok(la.allowlistHieuLuc().includes("code.org"));
+  assert.ok(la.allowlistHieuLuc().some((d) => d === "code.org"));
   await ad.suaAllowlist(nvAd, "code.org", false);
   assert.equal((await la.phanLoai(fam, con, "code.org")).loai, "chua_phan_loai");
 });

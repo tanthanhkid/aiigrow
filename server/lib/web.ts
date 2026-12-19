@@ -5,7 +5,7 @@
 // Kho luật là app_rules sẵn có (muc = tên miền) = DANH SÁCH TRẮNG của Con (#262): «Không tính phút» = loai «hoc», «Tính phút» = giai_tri
 // (mở khi còn sao, trừ 1 sao = 1 phút). Không còn «Chặn»: ngoài danh sách ⇒ «Theo danh sách» không mở, «Mở hết» mở.
 // Chỉ lưu TÊN MIỀN GỐC (bỏ www) + đếm — không URL, không tiêu đề, không nội dung (đúng cam kết riêng tư của nhật ký DNS).
-import { coTacTu } from "./chuyen-doi.ts";
+import { boKyTuCuoi, coTacTu } from "./chuyen-doi.ts";
 import { q, tx, xoaTheoLo } from "./db.ts";
 import { congNgay, gioDiaPhuong } from "./gio.ts";
 import { allowlistHieuLuc, boMucCaNha, boMucChoCon, chuanMuc, datLuat, dsLuat, phanLoai, phanLoaiTu, themTrangHocTuDong } from "./luat-app.ts";
@@ -218,7 +218,7 @@ export function chuanHoaDuongDan(v: unknown): { mien: string | null; gopVe?: { t
   if (!mien) return { mien: null };
   const tho = String(v ?? "").trim();
   let duong = "";
-  try { duong = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(tho) ? tho : `https://${tho.replace(/^\/\//, "")}`).pathname.replace(/\/+$/, ""); } catch { /* không có đường dẫn */ }
+  try { duong = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(tho) ? tho : `https://${tho.replace(/^\/\//, "")}`).pathname; duong = boKyTuCuoi(duong, "/"); } catch { /* không có đường dẫn */ }
   return duong ? { mien, gopVe: { tu: (mien + duong.toLowerCase()).slice(0, 200), ve: mien } } : { mien };
 }
 
