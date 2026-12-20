@@ -10,7 +10,7 @@ body.dang-sua #bang{display:none!important}
 .ls-hv{outline:calc(1px / var(--z)) solid #2f80ed}
 .ls-chon{outline:calc(2px / var(--z)) solid #2f80ed}
 .ls-chon.than-body{outline-style:dashed}
-.ls-nhan{position:absolute;left:0;bottom:100%;margin-bottom:calc(4px / var(--z));background:#2f80ed;color:#fff;font:600 calc(11px / var(--z))/1.5 Inter;padding:0 calc(6px / var(--z));border-radius:calc(4px / var(--z));white-space:nowrap}
+.ls-nhan{position:absolute;left:0;bottom:100%;margin-bottom:calc(4px / var(--z));background:#2f80ed;color:#fff;font:600 calc(11px / var(--z))/1.5 Inter,sans-serif;padding:0 calc(6px / var(--z));border-radius:calc(4px / var(--z));white-space:nowrap}
 .tay{position:absolute;width:calc(10px / var(--z));height:calc(10px / var(--z));background:#fff;border:calc(1.5px / var(--z)) solid #2f80ed;border-radius:calc(2px / var(--z));transform:translate(-50%,-50%);pointer-events:auto}
 .tay[data-h="nw"]{left:0;top:0;cursor:nwse-resize}.tay[data-h="n"]{left:50%;top:0;cursor:ns-resize}.tay[data-h="ne"]{left:100%;top:0;cursor:nesw-resize}
 .tay[data-h="e"]{left:100%;top:50%;cursor:ew-resize}.tay[data-h="se"]{left:100%;top:100%;cursor:nwse-resize}.tay[data-h="s"]{left:50%;top:100%;cursor:ns-resize}
@@ -19,7 +19,7 @@ body.dang-sua #bang{display:none!important}
 .ls-vach{background:#2f80ed;min-width:calc(3px / var(--z));min-height:calc(3px / var(--z));border-radius:99px;box-shadow:0 0 0 calc(1px / var(--z)) #fff}
 .ls-vach:not(.ngang){transform:translateX(-50%)}
 .ls-vach.ngang{transform:translateY(-50%)}
-.ls-so,.ls-nhan-do{transform:translateX(-50%);background:#0f1312;color:#fff;font:600 calc(11px / var(--z))/1.6 Inter;padding:0 calc(6px / var(--z));border-radius:calc(4px / var(--z));white-space:nowrap;font-variant-numeric:tabular-nums}
+.ls-so,.ls-nhan-do{transform:translateX(-50%);background:#0f1312;color:#fff;font:600 calc(11px / var(--z))/1.6 Inter,sans-serif;padding:0 calc(6px / var(--z));border-radius:calc(4px / var(--z));white-space:nowrap;font-variant-numeric:tabular-nums}
 .lop-sua .ls-nhan-do{display:block;background:#e5484d;transform:translate(-50%,-50%)}
 .ls-do{position:absolute;left:0;top:0}
 .ls-do line{stroke:#e5484d;stroke-width:1.5}
