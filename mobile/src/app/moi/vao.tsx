@@ -4,11 +4,14 @@
 // «Mang các bé theo» / «Bỏ nhà cũ»; nhà cũ còn người lớn khác ⇒ chỉ mình rời, các bé và máy ở lại.
 // #928 (Cách 2): người lớn duy nhất của nhà có bé / máy ⇒ xem trước (số bé, số máy) + chọn MỘT trong 3, mặc định «Không nhận, ở lại nhà của tôi»
 // (POST moi/tu-choi). «Mang các bé theo» / «Bỏ nhà cũ» hỏi lại bằng bảng cảnh báo trước khi gửi; rút lại được trong 7 ngày (Cả nhà › «Về lại nhà cũ»).
+// #1408: người được mời tự đặt tên — ô «Mọi người trong nhà gọi bạn là gì?» ngay trên nút «Vào nhà cùng …», điền sẵn tên tài khoản (Google / Facebook;
+// tài khoản chưa có tên thì tên gọi trên lời mời của app bản cũ), gửi `ten` kèm moi/nhan. Bỏ trống ⇒ máy chủ lấy tên tài khoản / SĐT / email.
 import { router, useLocalSearchParams } from "expo-router";
 import { Text, View } from "react-native";
 import { Image } from "expo-image";
 import { bm } from "@/lib/api";
-import { DauMan, INK2, KIM, LienKet, VANG_NAU } from "@/lib/lan-dau";
+import { DauMan, INK2, KIM, LienKet, OLom, VANG_NAU } from "@/lib/lan-dau";
+import { TEN_MAC_DINH } from "@/lib/dang-ky";
 import { useState } from "react";
 import { BangTruot, Bao, BaoLoi, CanhGiua, Chu, ChoTai, F, IconNet, LV, Man, M, Nut, OChon, useLam, useTai, type TenIcon } from "@/lib/ui";
 import { cauNhaCu, LinkMoiLoi, maLoiLinkMoi, type NhaCu, cauTrong, dauTen, ma0, noiTen, type XemMoi } from "@/lib/moi";
@@ -21,7 +24,7 @@ export default function VaoNha() {
   const { ma } = useLocalSearchParams<{ ma?: string }>();
   const m = ma0(ma);
   const { d, loi, matMang, tai } = useTai(async () => {
-    const [cho, toi, nc] = await Promise.all([bm.goi<{ ds: LoiMoiToi[]; chiQuaLink?: boolean }>("moi/cho-toi"), bm.goi<{ baMe: { dinhDanh?: string; dinh_danh?: string } }>("toi"),
+    const [cho, toi, nc] = await Promise.all([bm.goi<{ ds: LoiMoiToi[]; chiQuaLink?: boolean }>("moi/cho-toi"), bm.goi<{ baMe: { ten?: string; dinhDanh?: string; dinh_danh?: string } }>("toi"),
       bm.goi<NhaCu>("moi/nha-cu")]);
     // mở từ link mời ⇒ đúng lời mời của link đó, không lấy lời mời khác gửi tới số này
     // link sai / hết hạn / đã huỷ / đã dùng ⇒ nói rõ lý do (#876), không rơi về «Chưa thấy lời mời»
@@ -30,11 +33,15 @@ export default function VaoNha() {
     if (m) {
       try { x = { ...(await bm.goi<XemMoi>(`moi/${encodeURIComponent(m)}`)), id: "", quaLink: true }; } catch (e) { loiLink = maLoiLinkMoi(e); if (!loiLink) throw e; }
     } else x = cho.ds[0] ?? null;
-    return { x, loiLink, dinhDanh: toi.baMe.dinhDanh ?? toi.baMe.dinh_danh ?? "", nhaCu: nc, coNha: (nc.soBe > 0 || nc.soMay > 0 || nc.soNguoiLon > 1), chiQuaLink: !!cho.chiQuaLink };
+    const tenTk = (toi.baMe.ten ?? "").trim();
+    // #1408: điền sẵn tên tài khoản; tài khoản chưa có tên (tên đặt sẵn «Ba Mẹ») ⇒ tên gọi người mời ghi trên lời mời (app bản cũ), không có thì trống
+    const tenSan = (tenTk && tenTk !== TEN_MAC_DINH ? tenTk : x?.tenGoi?.trim() || "").slice(0, 30);
+    return { x, loiLink, tenSan, dinhDanh: toi.baMe.dinhDanh ?? toi.baMe.dinh_danh ?? "", nhaCu: nc, coNha: (nc.soBe > 0 || nc.soMay > 0 || nc.soNguoiLon > 1), chiQuaLink: !!cho.chiQuaLink };
   });
   const { lam, loi: loiLam, dangChay, setLoi } = useLam();
   const [huong, setHuong] = useState<Huong>("khong_nhan");
   const [hoi, setHoi] = useState(false);   // bảng hỏi lại trước «Mang các bé theo» / «Bỏ nhà cũ» (#928)
+  const [tenGo, setTenGo] = useState<string | null>(null);   // #1408: null = chưa sửa ⇒ dùng tên điền sẵn
   if (!d) return <Man dau={<DauMan ve="/" />}><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   const x = d.x;
   if (d.loiLink) {
@@ -61,7 +68,7 @@ export default function VaoNha() {
   const loiMoi = x.id ? { id: x.id } : { ma: m };
   const vao = () => lam(async () => {
     const chonHuong = canChon && huongThat !== "khong_nhan" ? { huong: huongThat } : {};
-    await bm.goi("moi/nhan", { ...loiMoi, ...chonHuong });
+    await bm.goi("moi/nhan", { ...loiMoi, ...chonHuong, ten: (tenGo ?? d.tenSan).trim() });
     setHoi(false);
     router.replace("/hom-nay");
   });
@@ -115,6 +122,9 @@ export default function VaoNha() {
           </View>
         ))}
       </View>
+      {/* #1408: người được mời tự đặt tên (người mời không đặt nữa); chọn «Không nhận» thì không gửi tên */}
+      <OLom lon nhan="Mọi người trong nhà gọi bạn là gì?" value={tenGo ?? d.tenSan} onChangeText={setTenGo} placeholder="Ba Tuấn, Bà nội, Cô Lan…"
+        maxLength={30} autoCapitalize="words" autoComplete="name" textContentType="name" cach={14} />
       <BangTruot mo={hoi} dong={() => { if (!dangChay) moHoi(false); }} tieu={huongThat === "bo_nha_cu" ? "Bỏ nhà cũ?" : "Mang các bé theo?"} cuon>
         {huongThat === "bo_nha_cu"
           ? <Chu kieu="dam" co={14.5} mau={M.chu2}>{`Nhà «${d.nhaCu.tenNha}» cùng ${d.nhaCu.soBe} bé và toàn bộ dữ liệu (sao, nhiệm vụ, quà, tin nhắn, nhật ký) sẽ bị xoá sau 7 ngày nếu bạn không về lại. Bạn vào nhà ${tenNhaMoi}.`}</Chu>

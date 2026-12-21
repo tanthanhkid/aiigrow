@@ -1,5 +1,7 @@
 // bm1-dang-ky «Tạo tài khoản Ba Mẹ» — số điện thoại + mật khẩu + nhập lại ⇒ «Nhận mã xác thực». Số đã có tài khoản ⇒ bảng trượt
 // them-ahk69dtl (Đăng nhập bằng số này / Quên mật khẩu / Dùng số khác). Nhánh được mời (?moi=<token> hoặc ?duocMoi=1): them-0zrwe8yz.
+// #1408: đăng ký bằng link mời (moi/dang-ky vào thẳng nhà, không qua /moi/vao) ⇒ ô «Mọi người trong nhà gọi bạn là gì?» để người được mời tự đặt tên
+// (điền sẵn tên gọi trên lời mời của app bản cũ); bỏ trống ⇒ lấy số điện thoại.
 import { useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { Text, View, useWindowDimensions } from "react-native";
@@ -20,13 +22,14 @@ export default function DangKy() {
   const [mk, setMk] = useState("");
   const [mk2, setMk2] = useState("");
   const [daCo, setDaCo] = useState(false);
+  const [ten, setTen] = useState(String(tenGoi ?? "").slice(0, 30));
   const { lam, loi, dangChay, setLoi } = useLam();
   const khop = mk.length >= 8 && mk === mk2;
   const tieu = tenNha ? `Vào nhà cùng ${tenNha}` : "Tạo tài khoản Ba Mẹ";
   const gui = () => lam(async () => {
     try {
       const r = await bm.goi<{ guiDen: string; ma?: string }>("otp", { dinhDanh: sdt, mucDich: "dang_ky" });
-      nhoDangKy({ dinhDanh: r.guiDen, ten: String(tenGoi || TEN_MAC_DINH), matKhau: mk, maThu: r.ma, moi: moi ? String(moi) : undefined,
+      nhoDangKy({ dinhDanh: r.guiDen, ten: moi ? ten.trim() || r.guiDen : TEN_MAC_DINH, matKhau: mk, maThu: r.ma, moi: moi ? String(moi) : undefined,
         duocMoi: !!duocMoi || !!moi, tenNha: tenNha ? String(tenNha) : undefined });
       router.push("/otp");
     } catch (e) {
@@ -44,6 +47,8 @@ export default function DangKy() {
         <OLom lon dau nhan="Số điện thoại" {...oSo} value={daCo ? an : oSo.value} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" placeholder="0912 345 678" />
         <OLom lon nhan="Mật khẩu" ghi="Ít nhất 8 ký tự" matKhau value={mk} onChangeText={setMk} autoComplete="new-password" textContentType="newPassword" />
         <OLom lon nhan="Nhập lại mật khẩu" ghi={mk2 ? (khop ? "Đã khớp" : "Chưa khớp") : undefined} ghiOk={khop} matKhau value={mk2} onChangeText={setMk2} autoComplete="new-password" onSubmitEditing={() => khop && sdt && gui()} />
+        {moi ? <OLom lon nhan="Mọi người trong nhà gọi bạn là gì?" value={ten} onChangeText={setTen} placeholder="Ba Tuấn, Bà nội, Cô Lan…" maxLength={30}
+          autoCapitalize="words" autoComplete="name" textContentType="name" /> : null}
       </View>
       <BangTruot ban mo={daCo} dong={() => setDaCo(false)} tieu="">
         {/* bàn them-ahk69dtl (sửa 19/11): thẻ cao 132 kem nổi, viên số bên trái, Grow chỉ tay 142 rộng tràn đáy thẻ; tiêu đề 22; 3 nút cách 10, đáy cách 18 */}

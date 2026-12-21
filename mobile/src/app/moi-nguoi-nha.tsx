@@ -1,16 +1,15 @@
-// Mời người nhà (thiết kế 14/11 bm-ca-nha/04 them-5hzkl6p5 = bm-cai-dat/03 «Mời người nhà» → 05 «Đã mời» / bm-cai-dat/07 «Chưa có app, gửi link»):
+// Mời người nhà (thiết kế 14/11 bm-ca-nha/04 them-5hzkl6p5 = bm-cai-dat/03 «Mời người nhà» → 05 «Đã mời»; bm-cai-dat/07 «Chưa có app, gửi link» bỏ theo #1409):
 // SĐT hoặc email, «<tên> làm được như bạn — Cho vay sao, duyệt việc, đổi cài đặt», «Gửi lời mời». #492: chọn vai khi mời («Như Ba Mẹ» mặc định /
 // «Chỉ trông con», gửi `quyen`); đổi vai sau ở màn Thành viên. «Chọn từ danh bạ» chưa làm. Không mã mời: người được mời đăng nhập bằng đúng SĐT / email là thấy lời mời (moi/cho-toi),
-// hoặc bấm link. Máy chủ chưa gửi SMS / email và chưa biết người được mời có app chưa ⇒ «… chưa có app? Xem cách gửi link» gửi lời mời rồi mở hàng
-// chia sẻ (Zalo / Tin nhắn, câu soạn sẵn `chiaSe`).
+// hoặc bấm link (gửi từ «Đã mời»).
 // #325 (bàn them-5hzkl6p5@v7 = them-0uobhmvh, them-hfd2drjy@v9 = them-wewdno56): số điện thoại hiện «0909 876 543»; nút gửi icon 3D; «Đã mời» có ô sân
-// ngọc (Grow + dấu tick), viên cam «Đang chờ … bấm vào», chỉ «Xong, về Cả nhà» + «Huỷ lời mời» (gửi link nằm ở «… chưa có app?»).
+// ngọc (Grow + dấu tick), viên cam «Đang chờ … bấm vào».
 // `?moi=<id>`: mở «Đã mời» của lời mời đang chờ (tab Cả nhà: chạm hàng «Chưa nhận lời mời» / «Gửi lại» — data-toi them-hfd2drjy).
-// #325 bm-cai-dat (bàn them-mflye65x@v6 «B3 Đã mời, <tên> chưa có app»): «… chưa có app? Xem cách gửi link» tạo lời mời rồi mở màn «Mời <tên>» —
-// Grow «<tên> chưa có app, gửi link nha!», «<tên> chưa có AiiGrow», thẻ «Tin sẽ gửi cho <tên>» (câu + link mời thật của máy chủ), «Gửi link cho <tên> qua
-// Zalo» / «Gửi bằng SMS hoặc email» (cùng mở hàng chia sẻ của máy). Lùi ⇒ «Đã mời» (lời mời đã tạo, huỷ ở đó).
+// #1408: người mời KHÔNG đặt tên (bỏ ô «Gọi là gì trong nhà?») — người được mời tự đặt tên lúc vào nhà (moi/vao, dang-ky); lời mời chờ ghi SĐT / email.
+// #1409: một đường gửi link — bỏ «… chưa có app? Xem cách gửi link» (màn B3 them-mflye65x) và nút «Sao chép link»: «Gửi lời mời» ⇒ «Đã mời» ⇒
+// «Gửi link…» mở bảng chia sẻ của máy (có sẵn «Sao chép»); trình duyệt không có bảng chia sẻ ⇒ tự chép link + báo.
 import { useRef, useState } from "react";
-import { Linking, Pressable, Share, TextInput, View, useWindowDimensions } from "react-native";
+import { Platform, Pressable, Share, TextInput, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { bm, type GiaDinh } from "@/lib/api";
 import { type DsThanhVien, type Quyen, type ToiCaNha } from "@/lib/ca-nha";
@@ -46,12 +45,8 @@ export default function MoiNguoiNha() {
   });
   const [cach, setCach] = useState<"sdt" | "email">("sdt");
   const [dd, setDd] = useState("");
-  const [ten, setTen] = useState("");
   const [quyen, setQuyen] = useState<Quyen>("ba_me");     // #492: chọn vai lúc mời (bàn them-0uobhmvh) — «Như Ba Mẹ» chọn sẵn
   const [kq, setKq] = useState<KqMoi | null>(null);
-  const [guiLinkMo, setGuiLinkMo] = useState(false);     // màn «Mời <tên>» (B3) sau «… chưa có app?»
-  // bề ngang ô sân B3 (màn trừ lề 16 hai bên, tối đa như khung 390): bong bóng ≤ 52 %, Grow co lại cho vừa phần còn lại — màn hẹp không đè chữ
-  const rongSan = Math.min(useWindowDimensions().width, 390) - 32;
   const { lam, loi, dangChay, setLoi } = useLam();
   const ve = () => veHoac("/cai-dat");
   const sach = cach === "sdt" ? chuanSdt(dd) : dd.trim().toLowerCase();     // máy chủ lưu email chữ thường — so với kq.dinhDanh phải cùng dạng
@@ -64,7 +59,7 @@ export default function MoiNguoiNha() {
   // #1052: email cũng vậy — đang gõ mà chưa đúng dạng ⇒ dòng nhắc (trước chỉ báo khi rời ô ⇒ nút Gửi mờ không nói vì sao)
   const nhacGo = !!dd.trim() && !hop && !saiDai;
   const chuSdt = !/^0/.test(sach) ? "Số điện thoại phải bắt đầu bằng 0 (hoặc +84), ví dụ 0909 876 543" : soChuSo > 10 ? "Số điện thoại có nhiều hơn 10 số — kiểm tra lại" : `Số điện thoại cần đúng 10 số, bắt đầu bằng 0 (đang có ${soChuSo} số)`;
-  const goi = ten.trim() || (hop ? sach : "");
+  const goi = hop ? soNhom(sach) : "";
   const tenCon = d?.con.length ? d.con.join(", ") : "các con";
   const soCon = d?.con.length ? `${d.con.length} bé` : "các con";
 
@@ -76,24 +71,10 @@ export default function MoiNguoiNha() {
     try { await fn(); } finally { dangGui.current = false; }
   };
   const gui = motLan(() => lam(async () => {
-    const r = await bm.goi<KqMoi>("thanh-vien/moi", { dinhDanh: sach, quyen, tenGoi: ten.trim() || undefined });
+    // #1408: không gửi tenGoi — người được mời tự đặt tên khi vào nhà (máy chủ vẫn nhận tenGoi của app bản cũ)
+    const r = await bm.goi<KqMoi>("thanh-vien/moi", { dinhDanh: sach, quyen });
     setKq(r);
   }));
-  // lời mời chỉ được TẠO khi Ba Mẹ bấm «Gửi lời mời» hoặc bấm gửi link thật (#508): xem hướng dẫn không sinh lời mời; đã tạo rồi thì dùng lại, không tạo trùng
-  const taoMoi = async () => {
-    if (kq && kq.dinhDanh === sach && kq.quyen === quyen) return kq;        // chỉ dùng lại lời mời ĐÚNG người + vai đang xem (đổi người ⇒ tạo mới)
-    const r = await bm.goi<KqMoi>("thanh-vien/moi", { dinhDanh: sach, quyen, tenGoi: ten.trim() || undefined });
-    setKq(r);
-    return r;
-  };
-  const chiaSe = (r: KqMoi) => Share.share({ title: r.chiaSe.tieuDe, message: r.chiaSe.noiDung }).catch(() => {});
-  const guiEmail = (r: KqMoi) => Linking.openURL(`mailto:${encodeURIComponent(r.dinhDanh ?? sach)}?subject=${encodeURIComponent(r.chiaSe.tieuDe)}&body=${encodeURIComponent(r.chiaSe.noiDung)}`).catch(() => chiaSe(r));        // máy không có ứng dụng thư ⇒ mở hàng chia sẻ
-  // «<tên> chưa có app? Xem cách gửi link»: chỉ mở màn «Mời <tên>» (B3); nút gửi ở đó mới tạo lời mời rồi mở email / hàng chia sẻ (Zalo, Tin nhắn…)
-  const guiLink = () => setGuiLinkMo(true);
-  const guiQua = (kenh: "email" | "chia_se") => motLan(() => lam(async () => {
-    const r = await taoMoi();
-    if (kenh === "email") await guiEmail(r); else await chiaSe(r);
-  }))();
   const daMoi = kq ?? d?.cho ?? null;
   // link để gửi từ «Đã mời»: lời mới tạo / link mới của «Gửi lại» (nd) — chưa có thì xin link mới (link cũ hết dùng)
   const [linkMoi, setLinkMoi] = useState<{ tieuDe: string; noiDung: string } | null>(null);   // link xin lúc bấm: một lần thăm màn = một link (xin lại sẽ làm link đã gửi hết dùng)
@@ -105,69 +86,23 @@ export default function MoiNguoiNha() {
     return r.chiaSe;
   };
   // xin link mới (gui-lai) làm link cũ hết dùng ⇒ bấm đúp cũng phải chỉ một lần
-  const guiZalo = motLan(() => lam(async () => { const c = await layLink(); await Share.share({ title: c.tieuDe, message: c.noiDung }).catch(() => {}); }));
-  const chepLink = motLan(() => lam(async () => { const c = await layLink(); if (await saoChep(c.noiDung)) bao("Đã sao chép link mời"); }));
+  // #1409: máy thật / trình duyệt có Web Share ⇒ bảng chia sẻ (có sẵn «Sao chép»; bấm Huỷ không lỗi); trình duyệt không có ⇒ tự chép link + báo
+  const guiZalo = motLan(() => lam(async () => {
+    const c = await layLink();
+    const coBangChiaSe = Platform.OS !== "web" || typeof (globalThis.navigator as Navigator | undefined)?.share === "function";
+    if (coBangChiaSe) { await Share.share({ title: c.tieuDe, message: c.noiDung }).catch(() => {}); return; }
+    bao(await saoChep(c.noiDung) ? "Đã sao chép link, dán vào Zalo / tin nhắn nhé" : "Chưa sao chép được link — thử lại nhé");
+  }));
   const huy = motLan(() => lam(async () => {
     if (daMoi) await bm.goi(`thanh-vien/moi/${daMoi.id}/huy`, {});
     ve();
   }));
 
-  if (guiLinkMo) {
-    const ai = ten.trim() || sach || "người nhà";
-    const kqDung = kq && kq.dinhDanh === sach && kq.quyen === quyen ? kq : null;
-    const lk = kqDung?.chiaSe.lienKet ?? null;
-    const email = cach === "email";
-    // câu máy chủ soạn («… Bấm để vào nhà: <link>») — link hiện riêng ở thẻ dưới; chưa tạo lời mời ⇒ câu cùng dạng, link riêng sinh khi bấm gửi
-    const cau = (kqDung ? kqDung.chiaSe.noiDung.replace(lk ?? "", "").replace(/[\s:]+$/, "") : `${d?.toi ?? "Ba Mẹ"} mời bạn cùng trông con trên AiiGrow. Bấm để vào nhà`) + ".";
-    return (
-      <Man lui={{ chu: "", bam: () => setGuiLinkMo(false) }} tieu={`Mời ${ai}`} day={<>
-        {/* kênh chính theo cách mời: mời bằng email ⇒ gửi qua email; mời bằng SĐT ⇒ Zalo (hàng chia sẻ). Kênh còn lại ở nút phụ */}
-        <Nut chu={email ? `Gửi link cho ${ai} qua email` : `Gửi link cho ${ai} qua Zalo`} ic="chia_se" rong dangChay={dangChay} bam={() => guiQua(email ? "email" : "chia_se")} />
-        <Pressable onPress={() => guiQua("chia_se")} disabled={dangChay} accessibilityRole="button" style={{ minHeight: 46, alignItems: "center", justifyContent: "center" }}>
-          <Chu kieu="rat" co={15} mau={M.chinhInk}>{email ? "Gửi bằng Zalo hoặc tin nhắn" : "Gửi bằng SMS hoặc email"}</Chu>
-        </Pressable>
-      </>}>
-        {/* bàn .san: ô ngọc cao 196, bong bóng trắng trái (15/20, chữ ≤ 170), Grow «chỉ» 170 tràn mép phải-dưới */}
-        <View style={[{ height: 196, borderRadius: 36, overflow: "hidden", ...KHOI_HERO }]}>
-          <View style={{ position: "absolute", right: -4, bottom: -24 }}><Rob ten="chi" co={Math.min(170, Math.round(rongSan * 0.48) - 8)} /></View>
-          <View style={{ position: "absolute", left: 18, top: 30, maxWidth: Math.min(202, Math.round(rongSan * 0.52)), paddingVertical: 11, paddingHorizontal: 16, borderRadius: 22, backgroundColor: M.the, boxShadow: BONG.nho }}>
-            <Chu kieu="dam7" co={15} style={{ lineHeight: 20 }}>{`${ai} chưa có app, gửi link nha!`}</Chu>
-          </View>
-        </View>
-        <View style={{ alignItems: "center", gap: 6, marginTop: 4 }}>
-          <Chu kieu="rat" co={26} style={{ textAlign: "center", letterSpacing: -0.5, lineHeight: 32 }}>{`${ai} chưa có AiiGrow`}</Chu>
-          <Chu co={15} mau={M.chu2} style={{ textAlign: "center", lineHeight: 21 }}>{`${ai} bấm link, tải app và đăng ký\nlà vào nhà ngay.`}</Chu>
-        </View>
-        {/* bàn .zalo: thẻ «Tin sẽ gửi cho <tên>» — bong bóng ngọc nhạt + thẻ link trắng (icon nhà, «<Ba Mẹ> mời bạn vào nhà», địa chỉ link) */}
-        <View style={[{ padding: 12, borderRadius: 28, backgroundColor: M.the }, KHOI.the]}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Avt ten={d?.toi ?? "Ba Mẹ"} mau={M.chinh} co={28} />
-            <Chu kieu="rat" co={13} mau={M.chu2}>{`Tin sẽ gửi cho ${ai}`}</Chu>
-          </View>
-          <View style={{ marginTop: 8, marginLeft: 36, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 18, borderTopLeftRadius: 4, backgroundColor: M.chinhSoft, gap: 8 }}>
-            <Chu co={14} style={{ lineHeight: 19 }}>{cau}</Chu>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 8, borderRadius: 14, backgroundColor: M.the }}>
-              <Icon3D ten="nha" co={36} />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Chu kieu="rat" co={14} dong={1}>{`${d?.toi ?? "Ba Mẹ"} mời bạn vào nhà`}</Chu>
-                <Chu kieu="rat" co={12.5} mau={M.chinhInk} dong={1}>{lk ? lk.replace(/^https?:\/\//, "").split("?")[0] : "Link riêng của lời mời"}</Chu>
-              </View>
-            </View>
-          </View>
-        </View>
-        <BaoLoi loi={loi} />
-      </Man>
-    );
-  }
-
   if (daMoi) {
-    const ai = daMoi.tenGoi || daMoi.dinhDanh || "người nhà";
+    const ai = daMoi.tenGoi || (daMoi.dinhDanh ? soNhom(daMoi.dinhDanh) : "") || "người nhà";     // #1408: chưa vào nhà ⇒ ghi SĐT / email
     return (
       <Man noi={noi} day={<>
         <Nut chu={`Gửi link cho ${ai} qua Zalo`} ic="chia_se" rong dangChay={dangChay} bam={guiZalo} />
-        <Pressable onPress={chepLink} disabled={dangChay} accessibilityRole="button" style={{ minHeight: 46, alignItems: "center", justifyContent: "center" }}>
-          <Chu kieu="rat" co={15} mau={M.chinhInk}>Sao chép link</Chu>
-        </Pressable>
         <Nut chu="Về Cả nhà" loai="vien" rong bam={ve} />
         <Pressable onPress={huy} disabled={dangChay} accessibilityRole="button" style={{ minHeight: 46, alignItems: "center", justifyContent: "center" }}>
           <Chu kieu="rat" co={15} mau={M.chu3}>Huỷ lời mời</Chu>
@@ -207,7 +142,7 @@ export default function MoiNguoiNha() {
   }
 
   return (
-    // thiết kế: tiêu đề «Mời người nhà» ở hàng đầu (cạnh nút lùi); nút «Gửi lời mời cho <tên>» + «… chưa có app? Xem cách gửi link» ngay dưới thẻ quyền
+    // thiết kế: tiêu đề «Mời người nhà» ở hàng đầu (cạnh nút lùi); nút «Gửi lời mời cho <SĐT / email>» ngay dưới thẻ quyền
     <Man lui={{ chu: "", bam: ve }} tieu="Mời người nhà">
       <View style={{ alignItems: "center", gap: 10, paddingVertical: 16, paddingHorizontal: 16, borderRadius: 30, backgroundColor: M.nut, ...KHOI.heroThe }}>
         <View style={{ flexDirection: "row" }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -242,21 +177,13 @@ export default function MoiNguoiNha() {
         {cach === "sdt" ? chuSdt : "Email chưa đúng — cần có @ và tên miền, ví dụ ten@email.com"}</Chu> : null}
       {nhacGo ? <Chu co={13} mau={M.chu3} style={{ marginHorizontal: 8, marginTop: -4 }}>
         {cach === "sdt" ? `Cần đủ 10 số, bắt đầu bằng 0 (đang có ${soChuSo} số)` : "Email cần có @ và tên miền, ví dụ ten@email.com"}</Chu> : null}
-      {/* «Gọi là gì trong nhà?» không có trên thiết kế (thiết kế lấy tên từ danh bạ — «Chọn từ danh bạ» chưa làm) ⇒ giữ ô lõm nhỏ để có tên trên lời mời */}
-      <View style={{ height: 50, borderRadius: 25, backgroundColor: M.xamSoft, boxShadow: BONG.lom, paddingHorizontal: 20, justifyContent: "center" }}>
-        <TextInput value={ten} onChangeText={setTen} placeholder="Gọi là gì trong nhà? (Ba Tuấn, Bà nội…)" placeholderTextColor={M.chu3} maxLength={30}
-          accessibilityLabel="Gọi là gì trong nhà" style={{ fontFamily: F.thuong, fontSize: 15.5, color: M.chu, paddingVertical: 12 }} />
-      </View>
       {/* #492 bàn them-0uobhmvh@v14: «<tên> làm được gì?» — 2 thẻ chọn vai; Chỉ trông con: xem, duyệt việc, cho vay sao (máy chủ chặn đổi luật, mua quà, mời người, ghép máy) */}
-      <MucTieu chu={`${ten.trim() || "Người được mời"} làm được gì?`} />
+      <MucTieu chu="Người được mời làm được gì?" />
       <HaiTheVai quyen={quyen} doi={setQuyen} />
       <BaoLoi loi={loi} />
       {/* #1052: ô còn trống ⇒ nói cần gì để gửi (nút mờ) */}
       {dd.trim() ? null : <Chu kieu="dam" co={13.5} mau={M.chu2} style={{ textAlign: "center", marginTop: 6 }}>{cach === "sdt" ? "Nhập số điện thoại để gửi lời mời" : "Nhập email để gửi lời mời"}</Chu>}
       <View style={{ marginTop: 6 }}><Nut chu={goi ? `Gửi lời mời cho ${goi}` : "Gửi lời mời"} ic="gui" ic3d rong dangChay={dangChay} tat={!hop} bam={gui} /></View>
-      <Pressable onPress={guiLink} disabled={!hop || dangChay} accessibilityRole="button" style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
-        <Chu kieu="dam" co={14} mau={M.chu2}>{`${ten.trim() || "Người nhà"} chưa có app? `}<Chu kieu="rat" co={14} mau={hop ? M.chinhInk : M.chu3}>Xem cách gửi link</Chu></Chu>
-      </Pressable>
     </Man>
   );
 }
