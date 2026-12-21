@@ -4,8 +4,8 @@ name: phat-app
 #   chuan-bi : cổng (nghiệm thu máy chủ xanh ở đúng commit + CI mobile/quyen-apple không đỏ) · có đổi phần app từ bản phát trước không
 #              · số build iOS = max(TestFlight, tag phat-ios-*) + 1 (không cần PR tăng ios.buildNumber nữa) · danh sách issue của bản
 #   ios      : ký tay bằng chứng chỉ «Apple Distribution» + profile AppStore (secrets) trong keychain tạm, gọi mobile/scripts/testflight.sh
-#   android  : prebuild + gradle assembleRelease arm64, ký debug.keystore của template Expo như bản 0.1.0 ⇒ artifact «apk»
-#   ghi      : artifact «phat-meta» (meta.json) + tag mốc phat-ios-<build> / phat-apk-<versionCode> cho nền tảng đã xong
+#   android  : prebuild + gradle assembleRelease arm64, ký debug.keystore của template Expo như bản 0.1.0 ⇒ artifact «apk-<lượt>»
+#   ghi      : artifact «phat-meta-<lượt>» (meta.json) + tag mốc phat-ios-<build> / phat-apk-<versionCode> cho nền tảng đã xong
 #              (mỗi nền tảng tính «đổi gì từ bản trước» theo tag của chính nó ⇒ APK hỏng một lượt thì lượt sau vẫn build lại)
 # Đăng APK lên tanthanhkid/aiigrow-tai, đẩy build vào nhóm TestFlight công khai và nhắn Zalo cho tester do launchd vn.troly.bao-nghi-ban
 # trên MacBook làm (đọc meta.json) — token GitHub của workflow không ghi được repo khác, Zalo chỉ gửi được từ MacBook.
@@ -42,7 +42,7 @@ concurrency:
   # không phải push, chạy thử) có nhóm riêng ⇒ không đẩy mất lượt thật đang chờ (GitHub chỉ giữ MỘT lượt chờ mỗi nhóm).
   group: >-
     phat-app-${{ ((github.event_name == 'workflow_run' && (github.event.workflow_run.conclusion != 'success' || github.event.workflow_run.event != 'push'))
-    || inputs.thu) && github.run_id || 'phat' }}
+    || inputs.thu || github.ref != 'refs/heads/main') && github.run_id || 'phat' }}
   cancel-in-progress: false
 
 env:
@@ -190,7 +190,8 @@ jobs:
           echo "### iOS build ${{ needs.chuan-bi.outputs.so_ios }}: $(( ($(date +%s) - BAT) / 60 )) phút (prebuild→archive→export→${{ needs.chuan-bi.outputs.thu == 'true' && 'validate' || 'upload' }})" >> "$GITHUB_STEP_SUMMARY"
       - name: Log build khi lỗi (in ra log job — repo public, không đưa artifact)
         if: failure()
-        run: for f in mobile/build-ios/*.log; do [ -f "$f" ] && { echo "== $f"; grep -E 'error:|ERROR|warning: .*sign' "$f" | head -40; tail -n 40 "$f"; }; done; true
+        run: |
+          for f in mobile/build-ios/*.log; do [ -f "$f" ] && { echo "== $f"; grep -E 'error:|ERROR|warning: .*sign' "$f" | head -40; tail -n 40 "$f"; }; done; true
       - name: Xoá khoá
         if: always()
         run: |
@@ -250,7 +251,7 @@ jobs:
           echo "### APK versionCode $CODE: $(( ($(date +%s) - BAT) / 60 )) phút" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:
-          name: apk
+          name: apk-${{ github.run_attempt }}   # theo lượt chạy: chạy lại (rerun) không đụng tên lượt trước
           path: ${{ runner.temp }}/apk/
           retention-days: 14
 
@@ -275,7 +276,7 @@ jobs:
               ios:{ok:($ios=="true"), build:$so}, apk:{ok:($apk=="true"), versionCode:$code, versionName:$ver}}' | tee meta/meta.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:
-          name: phat-meta
+          name: phat-meta-${{ github.run_attempt }}
           path: meta/meta.json
       - name: Tag mốc phát từng nền tảng (phat-ios-<build>, phat-apk-<versionCode>)
         if: needs.chuan-bi.outputs.thu != 'true'
