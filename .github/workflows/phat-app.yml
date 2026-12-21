@@ -163,7 +163,7 @@ jobs:
           grep -n buildNumber app.json
       - name: npm ci
         working-directory: mobile
-        run: npm ci --no-audit --no-fund
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Build + ký + ${{ needs.chuan-bi.outputs.thu == 'true' && 'validate (chạy thử, không upload)' || 'upload TestFlight' }}
         id: tf
         working-directory: mobile
@@ -215,7 +215,7 @@ jobs:
           MOBILE_ENV_LOCAL: ${{ secrets.MOBILE_ENV_LOCAL }}
         run: |
           if [ -n "$MOBILE_ENV_LOCAL" ]; then (umask 077; printf '%s\n' "$MOBILE_ENV_LOCAL" > .env.local); fi
-          npm ci --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
           npm run -s check:expo
       - name: Build APK release arm64
         id: apk
