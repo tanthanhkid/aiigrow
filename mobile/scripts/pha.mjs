@@ -1108,9 +1108,9 @@ if (process.argv.includes("--giao-dien")) {
       await nhanChuot(await viTriYen(`() => document.querySelector('[role="radio"][aria-label="Màu 4"]')`)); await go("Đặt PIN 4 số", "38"); await sleep(300); } }),
     M("cn fi17hb99", "/ho-so/c4/tiep", "Còn 6 bước nữa nhé", { kb: { ...BAN_CA_NHA, "GET con/c4": { ...conCt("c4", "Khang"), avatar: "mau-3", coPin: true } } }),
     M("cn 5hzkl6p5", "/moi-nguoi-nha", "làm được gì?", { kb: BAN_CA_NHA, truoc: async () => { await di("/moi-nguoi-nha"); await doi("làm được gì?");
-      await go("Số điện thoại người được mời", "0909876543"); await go("Gọi là gì trong nhà", "Ba Tuấn"); await sleep(300); } }),
-    M("cn hfd2drjy", "/moi-nguoi-nha", "Đã mời Ba Tuấn!", { kb: BAN_CA_NHA, truoc: async () => { await di("/moi-nguoi-nha"); await doi("làm được gì?");
-      await go("Số điện thoại người được mời", "0909876543"); await go("Gọi là gì trong nhà", "Ba Tuấn"); await sleep(200); await bam("Gửi lời mời cho Ba Tuấn"); } }),
+      await go("Số điện thoại người được mời", "0909876543"); await sleep(300); } }),
+    M("cn hfd2drjy", "/moi-nguoi-nha", "Đã mời 0909 876 543!", { kb: BAN_CA_NHA, truoc: async () => { await di("/moi-nguoi-nha"); await doi("làm được gì?");
+      await go("Số điện thoại người được mời", "0909876543"); await sleep(200); await bam("Gửi lời mời cho 0909 876 543"); } }),
     M("cn 7vmoufz3", "/thanh-vien?id=p3", "Bà Hoa trong nhà", { kb: BAN_CA_NHA }),
     M("cn xnbiksmr", "/thanh-vien?id=p3", "Giữ lại", { kb: BAN_CA_NHA, truoc: async () => { await di("/thanh-vien?id=p3"); await doi("Bà Hoa trong nhà"); await sleep(300); await bam("Mời Bà Hoa rời nhà"); } }),
     M("cn ncmuuqav", "/tai-khoan", "Không trông 4 con nữa", { kb: BAN_CA_NHA_KHACH }),
@@ -1121,9 +1121,8 @@ if (process.argv.includes("--giao-dien")) {
     M("cn zxu4yvp3", "/hoi-aiigrow", "Ba Mẹ hay hỏi", { kb: BAN_CA_NHA }),
     M("cn dmdjjhh1", "/ho-tro", "làm sao vậy?", { kb: { ...BAN_CA_NHA, "GET ho-tro": BAN_HO_TRO } }),
     M("cd 0uobhmvh", "/moi-nguoi-nha", "làm được gì?", { kb: BAN_CA_NHA, truoc: async () => { await di("/moi-nguoi-nha"); await doi("làm được gì?");
-      await go("Số điện thoại người được mời", "0909876543"); await go("Gọi là gì trong nhà", "Ba Tuấn"); await sleep(300); } }),
-    M("cd mflye65x", "/moi-nguoi-nha", "Tin sẽ gửi cho Ba Tuấn", { kb: BAN_CA_NHA, truoc: async () => { await di("/moi-nguoi-nha"); await doi("làm được gì?");
-      await go("Số điện thoại người được mời", "0909876543"); await go("Gọi là gì trong nhà", "Ba Tuấn"); await sleep(200); await bam("Ba Tuấn chưa có app? Xem cách gửi link"); } }),
+      await go("Số điện thoại người được mời", "0909876543"); await sleep(300); } }),
+    // #1409: bỏ màn B3 «Mời <tên> · chưa có AiiGrow» (them-mflye65x) — gửi link chỉ còn ở «Đã mời»
     M("cd admin-ho-tro", "/admin-ho-tro", "Đang chờ"),
     M("bm-cai-dat", "/cai-dat", "Người lớn trông con"),
     M("bm-cai-dat (ghép thêm máy · #791)", "/cai-dat", "Lấy mã 6 số hoặc link cho máy mới"),
@@ -1136,8 +1135,8 @@ if (process.argv.includes("--giao-dien")) {
     M("thanh-vien (trông giúp)", "/thanh-vien?id=p2", "Ba Huy trong nhà", { kb: { "GET toi": { baMe: { ...coBan["GET toi"].baMe, id: "p3", quyen: "trong_giup", laChuNha: false, vai: "xem" } },
       "GET thanh-vien": { ...coBan["GET thanh-vien"], ds: coBan["GET thanh-vien"].ds.map((x) => ({ ...x, laToi: x.id === "p3" })), toi: { id: "p3", quyen: "trong_giup", vai: "xem", laChuNha: false } } } }),
     M("thanh-vien (mời người nhà)", "/moi-nguoi-nha", "làm được gì?"),
-    M("thanh-vien (đã mời)", "/moi-nguoi-nha", "Đã mời Bà ngoại!", { truoc: async () => { await di("/moi-nguoi-nha"); await doi("làm được gì?"); await go("Số điện thoại người được mời", "0909876543");
-      await go("Gọi là gì trong nhà", "Bà ngoại"); await sleep(200); await bam("Gửi lời mời cho Bà ngoại"); } }),
+    M("thanh-vien (đã mời)", "/moi-nguoi-nha", "Đã mời 0909 876 543!", { truoc: async () => { await di("/moi-nguoi-nha"); await doi("làm được gì?"); await go("Số điện thoại người được mời", "0909876543");
+      await sleep(200); await bam("Gửi lời mời cho 0909 876 543"); } }),
     M("thanh-vien (người lớn)", "/thanh-vien", "Mời Ba Huy rời nhà", { truoc: async () => { await di("/thanh-vien"); await doi("Ba Huy"); await bam("Ba Huy"); } }),
     M("moi (chưa có link)", "/moi", "Được người nhà mời?", { token: null }),
     M("moi (tạo tài khoản)", "/moi?ma=ABCD2345", "Vào nhà cùng Mẹ Lan", { token: null }),
@@ -1450,17 +1449,24 @@ await kichBan("Mời người nhà bằng số điện thoại (thiết kế 14/
   await bam("Gửi lời mời");
   await sleep(600);   // lời gọi (nếu nút còn bấm được) tới nhật ký sau vài chục ms — chờ rồi mới kết luận «không gọi»
   xet(!nhatKy.some((x) => x.d === "thanh-vien/moi"), "chưa có SĐT ⇒ nút tắt, không gọi máy chủ");
+  xet(!(await chu()).includes("Gọi là gì trong nhà") && !(await js(`!!document.querySelector('[aria-label="Gọi là gì trong nhà"]')`)), "#1408: người mời không còn ô đặt tên");
+  xet(!(await chu()).includes("Xem cách gửi link"), "#1409: không còn «… chưa có app? Xem cách gửi link»");
   await go("Số điện thoại người được mời", "0909 876 543");
-  await go("Gọi là gì trong nhà", "Bà ngoại");
   await sleep(200);
-  await bam("Gửi lời mời cho Bà ngoại");
-  xet(await doi("Đã mời Bà ngoại!"), "màn Đã mời");
-  xet(nhatKy.some((x) => x.d === "thanh-vien/moi" && x.body?.dinhDanh === "0909876543" && x.body?.quyen === "ba_me" && x.body?.tenGoi === "Bà ngoại"),
-    "gửi SĐT đã chuẩn hoá + quyền Ba Mẹ + tên gọi");
+  await bam("Gửi lời mời cho 0909 876 543");
+  xet(await doi("Đã mời 0909 876 543!"), "màn Đã mời ghi SĐT (#1408)");
+  xet(nhatKy.some((x) => x.d === "thanh-vien/moi" && x.body?.dinhDanh === "0909876543" && x.body?.quyen === "ba_me" && x.body?.tenGoi === undefined),
+    "gửi SĐT đã chuẩn hoá + quyền Ba Mẹ, không tên gọi (#1408)");
   xet(await doi("không cần nhập mã gì cả"), "không còn mã mời");
-  xet(await doi("Đang chờ Bà ngoại bấm vào"), "viên «Đang chờ … bấm vào» (bàn them-hfd2drjy)");
-  xet(await doi("Huỷ lời mời"), "có «Huỷ lời mời»");
-  xet(await doi("Gửi link cho Bà ngoại qua Zalo") && await doi("Sao chép link"), "«Đã mời» có «Gửi link … qua Zalo» + «Sao chép link» (#876)");
+  xet(await doi("Đang chờ 0909 876 543 bấm vào"), "viên «Đang chờ … bấm vào» (bàn them-hfd2drjy) ghi SĐT");
+  xet(await doi("Huỷ lời mời") && await doi("Về Cả nhà"), "có «Huỷ lời mời» + «Về Cả nhà»");
+  xet(await doi("Gửi link cho 0909 876 543 qua Zalo") && !(await chu()).includes("Sao chép link"), "«Đã mời» có «Gửi link … qua Zalo», không còn «Sao chép link» (#1409)");
+  // #1409 web không có bảng chia sẻ ⇒ «Gửi link…» tự chép link + báo (thay bộ nhớ tạm bằng bản ghi để kiểm, không cần quyền clipboard)
+  await js(`(() => { try { Object.defineProperty(navigator, "share", { value: undefined, configurable: true }); } catch {} window.__chep = null;
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { window.__chep = t; } }, configurable: true }); return true; })()`);
+  await bam("Gửi link cho 0909 876 543 qua Zalo");
+  xet(await doi("Đã sao chép link, dán vào Zalo / tin nhắn nhé"), "web: báo đã chép link (#1409)");
+  xet(String(await js("window.__chep")).includes("Mẹ Lan mời bạn cùng trông con"), "web: nội dung chép là câu mời kèm link");
 });
 
 await kichBan("Mời người nhà: SĐT sai có dòng giải thích (#876)", async () => {
@@ -1478,7 +1484,7 @@ await kichBan("Lời mời chờ ⇒ «Gửi lại» tạo link mới ⇒ màn �
   await bamChon('[aria-label="Gửi lại lời mời cho Ông ngoại"]');
   xet(await choGoi((x) => x.d === "thanh-vien/moi/lm1/gui-lai" && x.m === "POST"), "gọi gui-lai");
   xet(await doi("Đã mời Ông ngoại!"), "sang màn «Đã mời Ông ngoại!»");
-  xet(await doi("Gửi link cho Ông ngoại qua Zalo") && await doi("Sao chép link"), "màn «Gửi lại» có gửi link Zalo + «Sao chép link» (#876)");
+  xet(await doi("Gửi link cho Ông ngoại qua Zalo") && !(await chu()).includes("Sao chép link"), "màn «Gửi lại» có gửi link Zalo, không còn «Sao chép link» (#1409)");
   await bam("Huỷ lời mời");
   xet(await choGoi((x) => x.d === "thanh-vien/moi/lm1/huy" && x.m === "POST"), "«Huỷ lời mời» gọi huy");
 });
@@ -1517,10 +1523,9 @@ await kichBan("Mời người nhà với vai «Chỉ trông con» ⇒ gửi quye
   await doi("làm được gì?");
   await bam("Chỉ trông con");
   await go("Số điện thoại người được mời", "0909 876 543");
-  await go("Gọi là gì trong nhà", "Bà nội");
   await sleep(200);
-  await bam("Gửi lời mời cho Bà nội");
-  xet(await choGoi((x) => x.d === "thanh-vien/moi" && x.body?.quyen === "trong_giup" && x.body?.tenGoi === "Bà nội"), "gửi quyền trong_giup");
+  await bam("Gửi lời mời cho 0909 876 543");
+  xet(await choGoi((x) => x.d === "thanh-vien/moi" && x.body?.quyen === "trong_giup"), "gửi quyền trong_giup");
 });
 
 await kichBan("Người được mời mở link ⇒ thấy nhà mời ⇒ số điện thoại ⇒ mã 6 số ⇒ vào Hôm nay", async () => {
@@ -1529,6 +1534,7 @@ await kichBan("Người được mời mở link ⇒ thấy nhà mời ⇒ số 
   xet(await doi("Vào nhà cùng Mẹ Lan"), "nói rõ ai mời");
   await bam("Số điện thoại");
   xet(await doi("Nhập lại mật khẩu"), "sang màn tạo tài khoản");
+  xet(await doi("Mọi người trong nhà gọi bạn là gì?"), "#1408: đăng ký bằng link có ô tự đặt tên (điền sẵn tên trên lời mời)");
   await go("Số điện thoại", "0987654321"); await go("Mật khẩu", "matkhau123"); await go("Nhập lại mật khẩu", "matkhau123");
   await sleep(200);
   await bam("Nhận mã xác thực");
@@ -1566,6 +1572,29 @@ await kichBan("#928 «Mang các bé theo»: bảng cảnh báo trước khi nh�
   await doi("Đổi ý thì rút lại được trong 7 ngày");
   await bam("Mang các bé theo");
   xet(await choGoi((x) => x.d === "moi/nhan" && x.body?.huong === "mang_theo"), "POST moi/nhan huong mang_theo");
+});
+
+await kichBan("#1408 Người được mời tự đặt tên khi vào nhà: điền sẵn tên tài khoản, sửa ⇒ moi/nhan {ten}; tài khoản chưa có tên ⇒ tên trên lời mời; xoá trống vẫn vào", async () => {
+  const NHAN = "Mọi người trong nhà gọi bạn là gì?";
+  const giaTri = () => js(`(document.querySelector('[aria-label="${NHAN}"]') || {}).value ?? null`);
+  kb["GET moi/nha-cu"] = { soBe: 0, soMay: 0, soNguoiLon: 1, laNguoiLonDuyNhat: true, laChu: true, tenBe: [], tenNha: "Nhà Mẹ Hoa" };
+  await di("/moi/vao?ma=ABCD2345");
+  xet(await doi(NHAN), "có ô tên «Mọi người trong nhà gọi bạn là gì?»");
+  xet(await giaTri() === "Mẹ Lan", "điền sẵn tên tài khoản");
+  await go(NHAN, "Cô Lan");
+  await sleep(200);
+  await bam("Vào nhà cùng Mẹ Lan");
+  xet(await choGoi((x) => x.d === "moi/nhan" && x.body?.ma === "ABCD2345" && x.body?.ten === "Cô Lan"), "POST moi/nhan gửi ten «Cô Lan»");
+  // tài khoản đăng ký bằng SĐT chưa có tên (tên đặt sẵn «Ba Mẹ») ⇒ điền tên gọi của lời mời (app bản cũ); xoá trống vẫn vào được
+  kb["GET toi"] = { baMe: { ...coBan["GET toi"].baMe, ten: "Ba Mẹ" } };
+  nhatKy.length = 0;
+  await di("/moi/vao?ma=ABCD2345");
+  await doi(NHAN);
+  xet(await giaTri() === "Ba Huy", "tài khoản chưa có tên ⇒ điền tên gọi trên lời mời");
+  await go(NHAN, "");
+  await sleep(200);
+  await bam("Vào nhà cùng Mẹ Lan");
+  xet(await choGoi((x) => x.d === "moi/nhan" && x.body?.ten === ""), "ô trống ⇒ vẫn gửi (máy chủ lấy tên tài khoản / SĐT)");
 });
 
 await kichBan("#928 Cả nhà: «Về lại nhà cũ» trong 7 ngày ⇒ hỏi lại ⇒ POST moi/rut-lai", async () => {
@@ -3099,20 +3128,19 @@ await kichBan("#508 Lần đầu: quay lại «Con nhà mình» sửa hồ sơ r
   xet(t.viec?.[0] === "hoc-doc-sach-20" && t.viecRieng?.[0] === "Tưới cây", "việc đã chọn + việc riêng còn nguyên");
 });
 
-await kichBan("#508 Mời người nhà bằng email: «Xem cách gửi link» KHÔNG tạo lời mời, nút chính là «qua email»; chỉ tạo khi bấm gửi", async () => {
+await kichBan("#1409 Mời người nhà bằng email: một đường — không còn «Xem cách gửi link»; «Gửi lời mời» mới tạo lời mời ⇒ «Đã mời» ghi email", async () => {
   await di("/moi-nguoi-nha");
   await doi("làm được gì?");
   await bam("Email");
   await go("Email người được mời", "abc@example.com");
   await sleep(300);
-  nhatKy.length = 0;
-  await bam("Người nhà chưa có app? Xem cách gửi link");
-  xet(await doi("Gửi link cho abc@example.com qua email"), "mời bằng email ⇒ nút chính «Gửi link cho abc@example.com qua email»");
-  xet(!(await chu()).includes("qua Zalo"), "không còn «qua Zalo» khi mời bằng email");
-  await sleep(600);
-  xet(!nhatKy.some((x) => x.d === "thanh-vien/moi"), "chỉ xem hướng dẫn ⇒ chưa gọi thanh-vien/moi");
-  await bam("Gửi bằng Zalo hoặc tin nhắn");
-  xet(await choGoi((x) => x.d === "thanh-vien/moi" && x.m === "POST" && x.body?.dinhDanh === "abc@example.com"), "bấm gửi ⇒ mới tạo lời mời");
+  xet(!(await chu()).includes("chưa có app"), "không còn dòng «… chưa có app? Xem cách gửi link»");
+  await sleep(300);
+  xet(!nhatKy.some((x) => x.d === "thanh-vien/moi"), "gõ email chưa tạo lời mời");
+  await bam("Gửi lời mời cho abc@example.com");
+  xet(await choGoi((x) => x.d === "thanh-vien/moi" && x.m === "POST" && x.body?.dinhDanh === "abc@example.com"), "bấm «Gửi lời mời» ⇒ tạo lời mời");
+  xet(await doi("Đã mời abc@example.com!"), "«Đã mời» ghi email (#1408)");
+  xet(!(await chu()).includes("Sao chép link"), "«Đã mời» không còn «Sao chép link»");
 });
 
 await kichBan("Lần đầu · Màu của con (#483): avatar và thẻ hồ sơ (#1126) đổi theo màu chọn (bảng cam · xanh dương · hồng · xanh lá · tím), chữ navy", async () => {

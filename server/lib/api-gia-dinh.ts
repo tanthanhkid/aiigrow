@@ -2,7 +2,7 @@
 //   không cần đăng nhập: GET moi/:ma · POST moi/dang-ky
 //   cần đăng nhập:       GET thanh-vien · POST thanh-vien/moi · POST thanh-vien/moi/:id/gui-lai · POST thanh-vien/moi/:id/huy
 //                        POST thanh-vien/:id/quyen (bí danh /vai) · POST thanh-vien/:id/moi-ra · POST thanh-vien/roi-nha
-//                        GET moi/cho-toi · GET moi/nha-cu · POST moi/nhan {id | ma, huong?} · POST moi/tu-choi {id | ma} · GET|POST moi/rut-lai · GET con/:id/bao-cao/csv
+//                        GET moi/cho-toi · GET moi/nha-cu · POST moi/nhan {id | ma, huong?, ten?} · POST moi/tu-choi {id | ma} · GET|POST moi/rut-lai · GET con/:id/bao-cao/csv
 //                        GET thong-bao · POST thong-bao/doc {id | het} · GET/POST thong-bao/cai-dat · POST thong-bao/push-token[/huy]
 // Thông báo là của RIÊNG từng người ⇒ Người trông giúp vẫn đánh dấu đã đọc / đổi cài đặt thông báo được (đi trước chặn quyền của api-m).
 import { docJson, json, loi } from "./api.ts";
@@ -75,7 +75,7 @@ export async function xuLyThongBao(req: Request, bm: BaMe, p: string[]): Promise
 /** Thành viên — sau chặn quyền của api-m (Người trông giúp chỉ tới đây với moi/nhan; các hàm tv.* tự kiểm quyền Ba Mẹ). */
 export async function xuLyThanhVien(req: Request, bm: BaMe, p: string[], b: Record<string, any>): Promise<Response | null> {
   const get = req.method === "GET", post = req.method === "POST";
-  if (p[0] === "moi" && p[1] === "nhan" && p.length === 2 && post) return json(await tv.nhanLoiMoi(bm, { ...(b.id ? { id: b.id } : { ma: b.ma }), huong: b.huong }));
+  if (p[0] === "moi" && p[1] === "nhan" && p.length === 2 && post) return json(await tv.nhanLoiMoi(bm, { ...(b.id ? { id: b.id } : { ma: b.ma }), huong: b.huong, ...("ten" in b ? { ten: b.ten } : {}) }));
   if (p[0] === "moi" && p[1] === "cho-toi" && p.length === 2 && get) return json({ ds: await tv.loiMoiChoToi(bm), chiQuaLink: await tv.emailChuaXacMinh(q, bm.id) });   // Facebook: chỉ nhận qua link
   if (p[0] === "moi" && p[1] === "nha-cu" && p.length === 2 && get) return json(await tv.tomTatNhaCu(bm));   // #877: «Nhà của bạn đang có N bé, M máy, K người lớn»
   // #928: «Không nhận, ở lại nhà của tôi» · rút lại «Mang các bé theo» / «Bỏ nhà cũ» trong 7 ngày
