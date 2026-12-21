@@ -72,15 +72,31 @@ test("tên dài hơn 30 ký tự ⇒ cắt còn 30", async () => {
   assert.equal(await tenCuaToi(b), dai.slice(0, 30).trim());
 });
 
-test("app bản cũ không gửi ten ⇒ tên tài khoản giữ nguyên (kể cả «Ba Mẹ»)", async () => {
-  const { b } = await moiRoiNhan("Ba Mẹ", {});
-  assert.equal(await tenCuaToi(b), "Ba Mẹ");
+test("app bản cũ không gửi ten ⇒ giữ tên tài khoản; tài khoản tên mặc định «Ba Mẹ» ⇒ SĐT (lời mời không có tên gọi)", async () => {
+  assert.equal(await tenCuaToi((await moiRoiNhan("Bà Hoa", {})).b), "Bà Hoa");
+  const { b, so } = await moiRoiNhan("Ba Mẹ", {});
+  assert.equal(await tenCuaToi(b), so);
+});
+
+test("app bản cũ đăng ký bằng link (moi/dang-ky gửi «Ba Mẹ») ⇒ tên gọi trên lời mời, lời mời không tên ⇒ SĐT", async () => {
+  const me = await dangKy("Mẹ Hà");
+  for (const [tenGoi, mong] of [["Bà nội", "Bà nội"], [undefined, null]] as const) {
+    const so = sdt();
+    const moi = await m("thanh-vien/moi", { tok: me, body: { dinhDanh: so, quyen: "ba_me", ...(tenGoi ? { tenGoi } : {}) } });
+    assert.equal(moi.status, 200, JSON.stringify(moi.body));
+    const otp = await m("otp", { body: { dinhDanh: so, mucDich: "dang_ky" } });
+    const dk = await m("moi/dang-ky", { body: { ma: moi.body.ma, dinhDanh: so, otp: otp.body.ma, ten: "Ba Mẹ", matKhau: "matkhau123" } });
+    assert.equal(dk.status, 200, JSON.stringify(dk.body));
+    assert.equal(await tenCuaToi(dk.body.token), mong ?? so);
+  }
 });
 
 test("tenKhiVaoNha: các ca biên", () => {
   const sdtTk = { ten: "Ba Mẹ", dinh_danh: "0909876543" };
-  assert.equal(tenKhiVaoNha(sdtTk, undefined), null);
-  assert.equal(tenKhiVaoNha(sdtTk, null), null);
+  assert.equal(tenKhiVaoNha(sdtTk, undefined), "0909876543");
+  assert.equal(tenKhiVaoNha(sdtTk, null, "Bà nội"), "Bà nội");
+  assert.equal(tenKhiVaoNha(sdtTk, "", "Bà nội"), "0909876543");      // app mới gửi rỗng (đã điền sẵn tên gọi mà người dùng xoá) ⇒ SĐT
+  assert.equal(tenKhiVaoNha({ ten: "Lan", dinh_danh: "a@b.vn" }, undefined, "Bà nội"), null);
   assert.equal(tenKhiVaoNha(sdtTk, ""), "0909876543");
   assert.equal(tenKhiVaoNha({ ten: "", dinh_danh: "a@b.vn" }, ""), "a@b.vn");
   assert.equal(tenKhiVaoNha({ ten: "Lan", dinh_danh: "a@b.vn" }, ""), null);

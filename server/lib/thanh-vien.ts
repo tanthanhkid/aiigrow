@@ -310,9 +310,11 @@ export async function dangKyTheoLoiMoi(b: { ma?: unknown; dinhDanh?: unknown; ot
     if ((await t(`select 1 from parents where family_id = $1 and vai <> 'roi'`, [m.family_id])).length >= THANH_VIEN_TOI_DA)
       throw new LoiNghiepVu("du_thanh_vien", `Gia đình đã đủ ${THANH_VIEN_TOI_DA} người lớn`, 409);
     const id = newId(), quyen = quyenTuVai(m.vai) ?? "trong_giup";
-    await t(`insert into parents(id, family_id, dinh_danh, ten, vai, pass_hash) values ($1,$2,$3,$4,$5,$6)`, [id, m.family_id, d, ten, quyen, bam]);
+    // #1408: app bản cũ gửi tên đặt sẵn «Ba Mẹ» khi lời mời không có tên gọi (người mời bản mới không đặt tên) ⇒ tên gọi trên lời mời, không có thì SĐT / email
+    const tenLuu = ten === TEN_MAC_DINH_TK ? (m.ten_goi ?? "").trim() || hienDinhDanh(d) : ten;
+    await t(`insert into parents(id, family_id, dinh_danh, ten, vai, pass_hash) values ($1,$2,$3,$4,$5,$6)`, [id, m.family_id, d, tenLuu, quyen, bam]);
     await t(`update loi_moi set dung_luc = now(), dung_boi = $2 where id = $1`, [m.id, id]);
-    await ghiSuKien(m.family_id, "thanh_vien_vao", { ten, vai: quyen }, { nguoi: id }, t);
+    await ghiSuKien(m.family_id, "thanh_vien_vao", { ten: tenLuu, vai: quyen }, { nguoi: id }, t);
     return id;
   });
   if (!kq) throw new LoiNghiepVu("otp_sai", "Mã chưa đúng");
@@ -375,14 +377,14 @@ async function mangTheoSangNha(t: Q, cu: string, moi: string) {
  *   • nhà trống ⇒ xoá nhà trống như trước.
  *  #928: «mang_theo» / «bo_nha_cu» giữ nhà cũ làm vỏ 7 ngày (rút lại được — lib/rut-lai-nha.ts), trả `rutLaiDen`.
  *  #1408: `ten` = tên người được mời tự đặt («Mọi người trong nhà gọi bạn là gì?») ⇒ lưu làm tên hiển thị (parents.ten).
- *  Gửi `ten` rỗng ⇒ giữ tên tài khoản; tài khoản chưa có tên (tên mặc định «Ba Mẹ») ⇒ lấy SĐT / email. Thiếu hẳn `ten` (app bản cũ) ⇒ như cũ. */
+ *  Gửi `ten` rỗng ⇒ giữ tên tài khoản; tài khoản chưa có tên (tên mặc định «Ba Mẹ») ⇒ lấy SĐT / email. Thiếu hẳn `ten` (app bản cũ) ⇒ giữ tên
+ *  tài khoản, chưa có tên thì tên gọi trên lời mời (nếu có) rồi SĐT / email. */
 export async function nhanLoiMoi(bm: BaMe, vao: unknown) {
   await bangTvTb(); await damBaoBang(); await bangLog(); await bangMang(); await bangM4b();     // bảng tạo lười có trước giao dịch (PGlite: không DDL trong tx)
   const b = (vao && typeof vao === "object" ? vao : { ma: vao }) as { ma?: unknown; id?: unknown; huong?: unknown; ten?: unknown };
   const theoId = b.id !== undefined && b.id !== null && String(b.id) !== "";
   const huong = b.huong === undefined || b.huong === null || b.huong === "" ? null : String(b.huong);
   if (huong !== null && huong !== "mang_theo" && huong !== "bo_nha_cu") throw new LoiNghiepVu("huong_sai", "Chọn «Mang các bé theo» hoặc «Bỏ nhà cũ»", 400);
-  const tenMoi = tenKhiVaoNha(bm, b.ten);
   const kq = await tx(async (t) => {
     if (theoId && await emailChuaXacMinh(t, bm.id))
       throw new LoiNghiepVu("can_link_moi", "Tài khoản Facebook nhận lời mời bằng link mời — nhờ người mời gửi link nhé", 403);
@@ -391,6 +393,7 @@ export async function nhanLoiMoi(bm: BaMe, vao: unknown) {
       : (await t<LoiMoi>(`select * from loi_moi where ma_hash = $1 for update`, [sha(chuanMa(b.ma))]))[0];
     kiemLoiMoi(m);
     const quyen = quyenTuVai(m.vai) ?? "trong_giup";
+    const tenMoi = tenKhiVaoNha(bm, b.ten, m.ten_goi);
     // đọc lại nhà hiện tại của mình trong giao dịch (khoá dòng): hai yêu cầu nhận cùng lúc không cùng dùng family_id cũ đã đổi
     const toi = (await t<{ family_id: string; vai: string }>(`select family_id, vai from parents where id = $1 and vai <> 'roi' for update`, [bm.id]))[0];
     if (!toi) throw new LoiNghiepVu("khong_thay", "Không thấy tài khoản", 404);
@@ -447,14 +450,17 @@ export async function nhanLoiMoi(bm: BaMe, vao: unknown) {
 }
 
 const TEN_MAC_DINH_TK = "Ba Mẹ";   // tên đăng ký đặt sẵn khi người dùng không nhập tên (mobile lib/dang-ky.ts, dang-nhap-mxh.ts)
-/** Tên lưu khi vào nhà (#1408): `ten` chưa gửi (app bản cũ) ⇒ null = giữ nguyên; rỗng ⇒ tên tài khoản, tài khoản chưa có tên (rỗng / «Ba Mẹ»
- *  mặc định của đăng ký) ⇒ SĐT / email; có chữ ⇒ cắt khoảng trắng thừa, tối đa 30 ký tự (như ô «Gọi là gì trong nhà» cũ). */
-export function tenKhiVaoNha(bm: Pick<BaMe, "ten" | "dinh_danh">, v: unknown): string | null {
-  if (v === undefined || v === null) return null;
-  const ten = String(v).normalize("NFC").trim().replace(/\s+/g, " ").slice(0, 30).trim();
+/** Tên lưu khi vào nhà (#1408); null = giữ tên tài khoản. `ten` có chữ ⇒ cắt khoảng trắng thừa, tối đa 30 ký tự (như ô «Gọi là gì trong nhà» cũ).
+ *  Rỗng / chưa gửi ⇒ tên tài khoản; tài khoản chưa có tên (rỗng / «Ba Mẹ» mặc định của đăng ký) ⇒ app bản cũ (chưa gửi `ten`): tên gọi trên lời mời
+ *  nếu người mời có đặt; còn lại SĐT / email (Facebook giữ nguyên, không lộ mã). */
+export function tenKhiVaoNha(bm: Pick<BaMe, "ten" | "dinh_danh">, v: unknown, tenGoiMoi?: string | null): string | null {
+  const appCu = v === undefined || v === null;
+  const ten = appCu ? "" : String(v).normalize("NFC").trim().replace(/\s+/g, " ").slice(0, 30).trim();
   if (ten) return ten === bm.ten ? null : ten;
   const tk = (bm.ten ?? "").trim();
   if (tk && tk !== TEN_MAC_DINH_TK) return null;
+  const goi = appCu ? (tenGoiMoi ?? "").trim().slice(0, 30) : "";
+  if (goi) return goi;
   return bm.dinh_danh.startsWith(TIEN_TO_FB) ? null : hienDinhDanh(bm.dinh_danh);
 }
 
