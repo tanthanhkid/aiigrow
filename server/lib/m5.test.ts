@@ -47,7 +47,8 @@ async function nhaCoPhieu(ten = "Lan") {
   await v.dieuChinhTay(fam, con, 1000, "Điểm thử", bm);
   const qua = await pt.taoQua(fam, { ten: "Phiếu quà AiiCafe 50.000đ", loai: "voucher", diem: 500, menh_gia: 50_000 });
   await pt.napQuy(fam, 200_000, "", "admin");
-  const r = await pt.doiQua(con, qua, new Date("2026-10-21T11:00:00Z"));
+  // #1401: phiếu hết hạn sau voucher_han_ngay (60 ngày) kể từ lúc đổi ⇒ đổi ở thời điểm hiện tại, không đóng cứng ngày (ngày cứng hết hạn là test đỏ)
+  const r = await pt.doiQua(con, qua, new Date());
   return { fam, bm, con, qua, ma: r.voucher!.ma };
 }
 
