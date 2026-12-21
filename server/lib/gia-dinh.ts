@@ -515,7 +515,7 @@ export const THIEU_APPLE_ID_TRE_EM: ThieuQuyen = { ma: "appleIdTreEm", ten: "Con
   cach: "Máy của con đang dùng Apple ID người lớn nên con tự gỡ được khoá: xoá AiiGrow hoặc tắt quyền chỉ bằng Face ID / mật mã máy. Cách chuyển sang Apple ID trẻ em: "
     + "(1) Trên iPhone của Ba Mẹ: Cài đặt › Gia đình › Thêm thành viên › Tạo tài khoản trẻ em. "
     + "(2) Trên máy của con: Cài đặt › tên tài khoản › Đăng xuất, rồi đăng nhập Apple ID trẻ em vừa tạo. "
-    + "(3) Cài đặt › Thời gian sử dụng › tắt quyền của AiiGrow; mở AiiGrow › «Nhờ Ba Mẹ cho phép lại» › chọn «Apple ID của con». "
+    + "(3) Cài đặt › Thời gian sử dụng › tắt quyền của AiiGrow; mở AiiGrow › «Nhờ Ba Mẹ cho phép lại» › chọn «Có» ở câu «… có tài khoản Apple trẻ em không?». "
     + "Từ đó gỡ app hay tắt quyền đều cần Ba Mẹ đồng ý." };
 function baoVeIos(may: Pick<May, "status" | "last_seen">, moHet: boolean): { muc: MucBaoVe; thieu: ThieuQuyen[]; cau: string } {
   const ios = may.status?.ios;
