@@ -22,7 +22,7 @@ test("chiTietBaoVe iOS: approved + individual ⇒ «Con tự gỡ được khoá
   assert.equal(k.cau, "Con tự gỡ được khoá — máy của con chưa dùng Apple ID trẻ em trong Chia sẻ trong gia đình.");
   assert.deepEqual(k.thieu.map((x) => [x.ma, x.ten]), [["appleIdTreEm", "Con tự gỡ được khoá"]]);
   assert.match(k.thieu[0].cach, /Tạo tài khoản trẻ em/);
-  assert.match(k.thieu[0].cach, /chọn «Apple ID của con»/);
+  assert.match(k.thieu[0].cach, /chọn «Có» ở câu «… có tài khoản Apple trẻ em không\?»/);
   assert.match(k.thieu[0].cach, /Apple ID người lớn nên con tự gỡ được khoá/);
   assert.doesNotMatch(k.thieu[0].cach, /xác nhận bằng Apple ID của Ba Mẹ/, "máy Apple ID người lớn: không nói Ba Mẹ xác nhận bằng Apple ID");
 

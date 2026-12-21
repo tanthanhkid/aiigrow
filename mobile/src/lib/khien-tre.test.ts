@@ -218,7 +218,8 @@ test("luồng quyền iOS: được / Ba Mẹ huỷ / máy ảo / không có mod
 test("câu quyền: .individual xác nhận bằng Face ID / mật mã, .child bằng Apple ID Ba Mẹ; mã lỗi FamilyControls", () => {
   assert.match(cauXacNhan(false), /Face ID/);
   assert.match(cauXacNhan(true), /Apple ID của Ba Mẹ/);
-  assert.match(cauLoiQuyen("FamilyControlsError.invalidAccountType"), /Chia sẻ trong gia đình/);
+  assert.match(cauLoiQuyen("FamilyControlsError.invalidAccountType"), /tài khoản Apple trẻ em.*«Không \/ không biết»/);
+  assert.doesNotMatch(cauLoiQuyen("FamilyControlsError.invalidAccountType"), /Khác \/ không rõ/, "#1402: không nhắc lựa chọn cũ");
   assert.match(cauLoiQuyen("authorizationConflict"), /ứng dụng quản lý khác/);
   assert.match(cauLoiQuyen("authenticationMethodUnavailable"), /mật mã màn hình/);
   assert.match(cauLoiQuyen(undefined), /iOS 16/);

@@ -14,7 +14,7 @@ export type KhienCan = Pick<Khien, "coKhien" | "datMay" | "dongBo" | "apLai" | "
 export function cauLoiQuyen(loi?: string | null): string {
   const l = loi ?? "";
   if (/authorizationCanceled/i.test(l)) return "Ba Mẹ bấm «Không cho phép» nên AiiGrow chưa đếm giờ.";
-  if (/invalidAccountType/i.test(l)) return "Máy chưa đăng nhập Apple ID của con trong Chia sẻ trong gia đình. Chọn «Khác / không rõ» để xác nhận bằng Face ID / mật mã máy.";
+  if (/invalidAccountType/i.test(l)) return "Máy chưa dùng tài khoản Apple trẻ em. Chọn «Không / không biết» để xác nhận bằng Face ID / mật mã máy.";
   if (/authorizationConflict/i.test(l)) return "Máy này đang được một ứng dụng quản lý khác giữ quyền. Gỡ quyền của ứng dụng đó trong Cài đặt › Thời gian sử dụng rồi thử lại.";
   if (/restricted/i.test(l)) return "Cài đặt của máy đang chặn quyền này. Ba Mẹ kiểm tra Cài đặt › Thời gian sử dụng.";
   if (/networkError/i.test(l)) return "Cần mạng để Apple xác nhận. Bật Wi‑Fi hoặc 4G rồi thử lại nhé.";
@@ -38,7 +38,7 @@ export const CANH_BAO_APPLE_ID_NGUOI_LON = "Máy của con đang dùng Apple ID 
 export const BUOC_CHUYEN_APPLE_ID_TRE_EM: readonly { ten: string; cach: string }[] = [
   { ten: "Tạo Apple ID trẻ em", cach: "Trên iPhone của Ba Mẹ: Cài đặt › Gia đình › Thêm thành viên › Tạo tài khoản trẻ em." },
   { ten: "Đăng nhập Apple ID trẻ em trên máy của con", cach: "Trên máy của con: Cài đặt › tên tài khoản › Đăng xuất, rồi đăng nhập Apple ID trẻ em vừa tạo." },
-  { ten: "Cho phép lại AiiGrow", cach: "Cài đặt › Thời gian sử dụng › tắt quyền của AiiGrow; mở AiiGrow › «Nhờ Ba Mẹ cho phép lại» › chọn «Apple ID của con». Từ đó gỡ app hay tắt quyền đều cần Ba Mẹ đồng ý." },
+  { ten: "Cho phép lại AiiGrow", cach: "Cài đặt › Thời gian sử dụng › tắt quyền của AiiGrow; mở AiiGrow › «Nhờ Ba Mẹ cho phép lại» › chọn «Có» ở câu «… có tài khoản Apple trẻ em không?». Từ đó gỡ app hay tắt quyền đều cần Ba Mẹ đồng ý." },
 ];
 
 export type KetQuaQuyen = { kq: "duoc" | "tu_choi" | "khong_ho_tro"; cau?: string };

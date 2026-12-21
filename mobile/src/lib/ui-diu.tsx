@@ -306,17 +306,20 @@ export const BuocD = ({ n, tieu, phu, cuoi }: { n: number; tieu: string; phu?: s
   </View>
 );
 
-/** Chọn MỘT trong vài chip lớn (10 sao · 20 sao · 30 sao / 15 · 30 · 60 phút): chọn = vàng kim nổi, chưa chọn = kem lõm (như agent Android E). */
-export function ChonD<T extends string | number>({ ds, gia, doi, nhan }: { ds: { gia: T; chu: string; tat?: boolean }[]; gia: T | null; doi: (v: T) => void; nhan: string }) {
+/** Chọn MỘT trong vài chip lớn (10 sao · 20 sao · 30 sao / 15 · 30 · 60 phút): chọn = vàng kim nổi, chưa chọn = kem lõm (như agent Android E).
+ *  `kieu="dem"` (#1402, màn cấp quyền khi ghép iPhone): chọn = nền navy `D.dem` chữ vàng `D.sao` — màn đã có nút chính vàng thì ô chọn không vàng nữa. */
+export function ChonD<T extends string | number>({ ds, gia, doi, nhan, kieu = "kim" }: { ds: { gia: T; chu: string; tat?: boolean }[]; gia: T | null; doi: (v: T) => void; nhan: string; kieu?: "kim" | "dem" }) {
   return (
     <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }} accessibilityRole="radiogroup" accessibilityLabel={nhan}>
       {ds.map((x) => {
         const c = x.gia === gia;
+        const dem = kieu === "dem" && c && !x.tat;
         return (
           <Pressable key={String(x.gia)} onPress={() => doi(x.gia)} disabled={x.tat} accessibilityRole="radio" accessibilityState={{ checked: c, disabled: !!x.tat }} aria-checked={c}
             style={{ flexGrow: 1, flexBasis: 0, minWidth: 84, height: 52, borderRadius: 18, alignItems: "center", justifyContent: "center",
-              backgroundColor: x.tat ? D.tat : c ? D.sao : D.lom, backgroundImage: c && !x.tat ? MEN_D.kim : undefined, boxShadow: c && !x.tat ? BONG_D.nut : BONG_D.lom }}>
-            <ChuD kieu="den" co={16} mau={x.tat ? D.chu3 : D.chu}>{x.chu}</ChuD>
+              backgroundColor: x.tat ? D.tat : dem ? D.dem : c ? D.sao : D.lom, backgroundImage: dem ? undefined : c && !x.tat ? MEN_D.kim : undefined,
+              boxShadow: dem ? undefined : c && !x.tat ? BONG_D.nut : BONG_D.lom }}>
+            <ChuD kieu="den" co={16} mau={x.tat ? D.chu3 : dem ? D.sao : D.chu}>{x.chu}</ChuD>
           </Pressable>
         );
       })}

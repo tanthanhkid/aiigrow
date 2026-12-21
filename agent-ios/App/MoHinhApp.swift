@@ -512,7 +512,7 @@ final class MoHinhApp: ObservableObject {
     #else
     switch e as? FamilyControlsError {
     case .authorizationCanceled?: return "Ba Mẹ bấm «Không cho phép» nên AiiGrow chưa đếm giờ."
-    case .invalidAccountType?: return "Máy chưa đăng nhập Apple ID của con trong Chia sẻ trong gia đình. Tắt lựa chọn «Apple ID của con» để xác nhận bằng Face ID / mật mã."
+    case .invalidAccountType?: return "Máy chưa dùng tài khoản Apple trẻ em. Chọn «Không / không biết» để xác nhận bằng Face ID / mật mã máy."
     case .authorizationConflict?: return "Máy này đang được một ứng dụng quản lý khác giữ quyền. Gỡ quyền của ứng dụng đó trong Cài đặt › Thời gian sử dụng rồi thử lại."
     case .restricted?: return "Cài đặt của máy đang chặn quyền này. Ba Mẹ kiểm tra Cài đặt › Thời gian sử dụng."
     case .networkError?: return "Cần mạng để Apple xác nhận. Bật Wi-Fi hoặc 4G rồi thử lại nhé."

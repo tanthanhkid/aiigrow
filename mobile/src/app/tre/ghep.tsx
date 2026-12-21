@@ -17,7 +17,7 @@ import { BanPhim, BuocD, CamXuc, ChoD, ChonD, ChuD, IcO, LoiD, ManD, MatMangD, N
 import { RobChao } from "@/lib/man-con";
 import { useTre } from "@/lib/ui-tre";
 import { Khien, coKhien, nhipKhien, xinQuyenThongBao } from "@/lib/khien-app";
-import { cauXacNhan, HUONG_DAN_APPLE_ID_TRE_EM, xinQuyenGhep } from "@/lib/khien-tre";
+import { HUONG_DAN_APPLE_ID_TRE_EM, xinQuyenGhep } from "@/lib/khien-tre";
 
 type Buoc = "chao" | "chua" | "nhap" | "qr" | LoiGhep | "chung" | "quyen" | "quyen_chua" | "chon_be";
 type BeChon = { id: string; ten: string; avatar?: string };
@@ -197,8 +197,8 @@ type AppleId = "con" | "khac";
 
 /** Cho AiiGrow giữ giờ chơi (cdt-quyen / them-b3prchz2) + «Chưa cho phép» (them-cz5mw9ha). iPhone = Thời gian sử dụng;
  *  Android = «Truy cập dữ liệu sử dụng» (app AiiGrow Con bật — mở Cài đặt đúng mục); web (khung Kid) không cần ⇒ đi tiếp.
- *  #1071 iPhone bản bật khiên: hỏi «Máy đăng nhập Apple ID của ai?» (như agent-ios ManCai) — Apple ID của con trong Chia sẻ trong gia đình ⇒
- *  `.child` (Ba Mẹ xác nhận bằng Apple ID của Ba Mẹ); khác / không rõ (mặc định) ⇒ `.individual` (xác nhận bằng Face ID / mật mã máy này).
+ *  #1071 iPhone bản bật khiên — #1402 hỏi «{tên bé} có tài khoản Apple trẻ em không?»: «Có» ⇒ `.child` (Ba Mẹ xác nhận bằng Apple ID của Ba Mẹ);
+ *  «Không / không biết» (mặc định) ⇒ `.individual` (xác nhận bằng Face ID / mật mã máy này). Ô đang chọn navy (`ChonD kieu="dem"`): màn chỉ một chỗ vàng.
  *  Được ⇒ đồng bộ ngay rồi vào máy; từ chối ⇒ «Chưa cho phép» kèm lý do; máy ảo / không hỗ trợ ⇒ câu giải thích, vẫn đi tiếp được. */
 function Quyen({ chua, dungChung, tenMay, xong, chua_: chuaGoc, lai: laiGoc, daVao }: { chua: boolean; dungChung: boolean; tenMay: string | null; xong: () => void; chua_: () => void; lai: () => void; daVao?: boolean }) {
   const ios = Platform.OS === "ios";
@@ -209,6 +209,8 @@ function Quyen({ chua, dungChung, tenMay, xong, chua_: chuaGoc, lai: laiGoc, daV
   const [lyDo, setLyDo] = useState<string | null>(null);
   const [khongHoTro, setKhongHoTro] = useState<string | null>(null);
   const conTrongGiaDinh = appleId === "con";
+  // #1402: hỏi theo tên bé cho Ba Mẹ dễ hiểu; máy dùng chung (hoặc chưa có tên) ⇒ «Con»
+  const cauHoiAppleId = `${!dungChung && tenMay ? tenMay : "Con"} có tài khoản Apple trẻ em không?`;
   const chua_ = () => { setLyDo(null); chuaGoc(); };       // Ba Mẹ tự bấm «không cho phép» ⇒ không giữ lý do lỗi lần trước
   const lai = () => { setLyDo(null); laiGoc(); };
   const choPhep = async () => {
@@ -248,15 +250,15 @@ function Quyen({ chua, dungChung, tenMay, xong, chua_: chuaGoc, lai: laiGoc, daV
       <ChuD co={15} mau={D.chu2}>Còn 1 bước: cho AiiGrow giữ giờ chơi.</ChuD>
       <TheD style={{ gap: 14 }}>
         <Dong ic="dongho" a={tenQuyen} b={`${cuaAi} · ${dungChung ? "đếm giờ riêng từng bé" : "để đếm giờ chơi"}`} />
-        <Dong ic="khien" a="Ba Mẹ xác nhận" b={khienIos ? cauXacNhan(conTrongGiaDinh) : ios ? "Bằng Apple ID của Ba Mẹ" : "Ba Mẹ bật trong Cài đặt"} />
+        <Dong ic="khien" a="Ba Mẹ xác nhận" b={khienIos ? "Máy sẽ hỏi Ba Mẹ ngay sau bước này" : ios ? "Bằng Apple ID của Ba Mẹ" : "Ba Mẹ bật trong Cài đặt"} />
         <Dong ic="mat" a="Không đọc tin nhắn, ảnh" b="Chỉ đếm giờ và app" />
       </TheD>
       {khienIos ? (
         <View style={{ gap: 8 }}>
-          <ChuD kieu="den" co={15}>Máy này đăng nhập Apple ID của ai?</ChuD>
-          <ChonD nhan="Máy này đăng nhập Apple ID của ai?" gia={appleId} doi={setAppleId}
-            ds={[{ gia: "khac" as AppleId, chu: "Khác / không rõ" }, { gia: "con" as AppleId, chu: "Apple ID của con" }]} />
-          <ChuD co={13.5} mau={D.chu2}>«Apple ID của con»: con có Apple ID riêng trong Chia sẻ trong gia đình của Ba Mẹ. Không rõ thì để «Khác».</ChuD>
+          <ChuD kieu="den" co={15}>{cauHoiAppleId}</ChuD>
+          <ChonD nhan={cauHoiAppleId} gia={appleId} doi={setAppleId} kieu="dem"
+            ds={[{ gia: "con" as AppleId, chu: "Có" }, { gia: "khac" as AppleId, chu: "Không / không biết" }]} />
+          <ChuD co={13.5} mau={D.chu2}>Tài khoản trẻ em là tài khoản Ba Mẹ tạo cho con trong mục «Gia đình» của iPhone.</ChuD>
           {/* #1360: `.individual` ⇒ con tự xoá app / tắt quyền chỉ bằng Face ID / mật mã máy */}
           {conTrongGiaDinh ? null : <ChuD kieu="rat" co={13.5} mau={D.chu2}>{HUONG_DAN_APPLE_ID_TRE_EM}</ChuD>}
         </View>
