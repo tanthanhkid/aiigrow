@@ -78,8 +78,14 @@ jobs:
           echo "sha=$S" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
-          ref: ${{ steps.sha.outputs.sha }}
           fetch-depth: 0
+      - name: Về đúng commit sẽ phát — chỉ commit đã nằm trên main (không bao giờ chạy mã fork / nhánh chưa gộp với secrets)
+        env:
+          SHA: ${{ steps.sha.outputs.sha }}
+        run: |
+          git fetch -q origin main
+          git merge-base --is-ancestor "$SHA" origin/main || { echo "::error::$SHA không nằm trên main"; exit 1; }
+          git checkout -q --detach "$SHA"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
         with:
           node-version: '22'
@@ -138,7 +144,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
-          ref: ${{ needs.chuan-bi.outputs.sha }}
+          fetch-depth: 0
+      - name: Về đúng commit sẽ phát — chỉ commit đã nằm trên main (không bao giờ chạy mã fork / nhánh chưa gộp với secrets)
+        env:
+          SHA: ${{ needs.chuan-bi.outputs.sha }}
+        run: |
+          git fetch -q origin main
+          git merge-base --is-ancestor "$SHA" origin/main || { echo "::error::$SHA không nằm trên main"; exit 1; }
+          git checkout -q --detach "$SHA"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
         with:
           node-version: '22'
@@ -210,8 +223,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
-          ref: ${{ needs.chuan-bi.outputs.sha }}
           fetch-depth: 0   # versionCode = số commit (như phat-hanh-apk.sh)
+      - name: Về đúng commit sẽ phát — chỉ commit đã nằm trên main (không bao giờ chạy mã fork / nhánh chưa gộp với secrets)
+        env:
+          SHA: ${{ needs.chuan-bi.outputs.sha }}
+        run: |
+          git fetch -q origin main
+          git merge-base --is-ancestor "$SHA" origin/main || { echo "::error::$SHA không nằm trên main"; exit 1; }
+          git checkout -q --detach "$SHA"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
         with:
           node-version: '22'
