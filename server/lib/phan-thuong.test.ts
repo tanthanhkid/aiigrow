@@ -18,10 +18,12 @@ test("BRD 6.5: nạp quỹ 200.000đ, Con đổi phiếu 50k ⇒ trừ 500 đi�
   const con = await g.taoCon(fam, { ten: "Ken" });
   await v.dieuChinhTay(fam, con, 700, "Điểm thử", bm);
   const vc = await pt.taoQua(fam, { ten: "Phiếu quà AiiCafe 50.000đ", loai: "voucher", diem: 500, menh_gia: 50_000 });
-  await loi(pt.doiQua(con, vc, THU4), "quy_thieu");
+  // #1401: phiếu được quét ở quầy nên đổi theo giờ hiện tại — dùng THU4 cố định thì sau 60 ngày phiếu hết hạn, test đỏ
+  const luc = new Date();
+  await loi(pt.doiQua(con, vc, luc), "quy_thieu");
   assert.equal(await v.soDu(con), 700, "không đổi được thì không trừ điểm");
   assert.equal(await pt.napQuy(fam, 200_000, "Tiền mặt tại quầy", "admin"), 200_000);
-  const r = await pt.doiQua(con, vc, THU4);
+  const r = await pt.doiQua(con, vc, luc);
   assert.equal(r.trang_thai, "da_phat_hanh");
   assert.equal(r.quyConLai, 150_000);
   assert.match(r.voucher!.ma, /^AG[A-Z0-9]{10}$/);
