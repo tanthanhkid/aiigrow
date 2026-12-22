@@ -12,6 +12,7 @@ import type { May } from "./gia-dinh.ts";
  *  Đồng hồ là giờ thật (máy ngủ vẫn tính). */
 const CHU_KY_KIEM_PHUT = 15;
 
+// 0.2.64 (22/12, #1415 tên nhiệm vụ dài hiện đủ ở danh sách «Nhiệm vụ của con» và cửa sổ nộp bài, cửa sổ dài quá màn hình thì cuộn được — PR #1416): exe từ CI agent-win run 51031597198 (job build goc, main 628ee999; unit + build xanh, không chờ e2e); sha256 đo trên tệp tải về từ Release v0.2.64.
 // 0.2.63 (14/12, #1295 lướt danh sách mượt — bước bánh xe áp ngay không chờ WM_TIMER, khung cuộn mang WS_EX_COMPOSITED suốt lượt cuộn nên thẻ không vẽ dở — PR #1296, bản #1313): exe từ CI agent-win run 49227174642 (job build goc, main a1c2cd77; unit + build xanh, không chờ e2e); sha256 đo trên tệp tải về từ Release v0.2.63.
 // 0.2.62 (11/12, #1234 bề rộng thẻ app Con không theo thanh cuộn ở 150 % / màn thấp, ô «Không thấy tên con?» không huỷ phông dùng chung, lớp ảnh màn cũ lên màn trước khi dựng màn mới — PR #1237 #1235 #1248, bản #1248): exe từ CI agent-win run 48711122874 (job build goc, main b5b524a9; unit + build xanh, không chờ e2e); sha256 đo trên tệp tải về từ Release v0.2.62.
 // 0.2.61 (11/12, #1136 hỏi «Con còn nhiệm vụ nào chưa làm không?» khi mở máy, #1214 cache băm/chữ ký exe khoá theo mã tệp NTFS + USN — PR #1226 #1220, bản #1227): exe từ CI agent-win run 48693354156 (job build goc, main 6b505362; unit + build + e2e xanh); sha256 đo trên tệp tải về từ Release v0.2.61.
@@ -67,9 +68,9 @@ const CHU_KY_KIEM_PHUT = 15;
 // (0.2.12: run 40648893556, commit ae9f0c1, PR #171.)
 export const BAN_AGENT_WINDOWS = {
   chuKyKiemPhut: CHU_KY_KIEM_PHUT,
-  version: "0.2.63",
-  url: "https://aiigrow.aiilab.vn/tai/AiiGrow-Setup-0.2.63.exe",
-  sha256: "e8d0e57b218e9da0d359206cbb48c3299ffc7e374e5fd327aebb5aca0caf2aa6",
+  version: "0.2.64",
+  url: "https://aiigrow.aiilab.vn/tai/AiiGrow-Setup-0.2.64.exe",
+  sha256: "f03ed44fda4ee12a9891b1b88add3189cd44f52ebad1233fc66eb3ba1ae30962",
 } as const;
 
 /** Bản agent macOS (agent-mac, tệp .pkg ký Developer ID + notarize). Phát bản: `KY_APP=… KY_PKG=… NOTARY=1 agent-mac/goi/build-pkg.sh` →
