@@ -85,6 +85,12 @@ internal sealed class NopBaiForm : HopKhayCoBan
         KeoVaoMan();
     }
 
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        if (_khung.AutoScroll) _khung.AutoScrollPosition = Point.Empty;   // focus nút đầu tiên kéo khung xuống ⇒ mở ra vẫn phải thấy tên việc trước
+    }
+
     protected override void OnSizeChanged(EventArgs e)
     {
         base.OnSizeChanged(e);

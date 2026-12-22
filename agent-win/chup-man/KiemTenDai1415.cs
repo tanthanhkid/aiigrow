@@ -42,13 +42,15 @@ internal static partial class ChupMain
             v.MoTa = string.Join(" ", Enumerable.Repeat("Con xếp sách vở gọn gàng, lau bàn sạch sẽ rồi chụp ảnh gửi Ba Mẹ xem.", 40));
             return KiemNop1415("kiem-ten-dai-1415-cuon", v, chup: true, soAnh: 3, phaiCuon: true);
         });
-        await Mot("kiem-ten-dai-1415-da-nop", () => ManHop("kiem-ten-dai-1415-da-nop", () =>
+        await Mot("kiem-ten-dai-1415-da-nop", async () =>
         {
-            var f = new NopBaiForm(Viec1415(TenDai90, "anh"));
+            using var f = new NopBaiForm(Viec1415(TenDai90, "anh"));
             Goi(f, "VeDaNop", new HvNopKq { TrangThai = "cho_duyet" });
+            f.Show();
+            await Cho(800);
+            Chup(f, "kiem-ten-dai-1415-da-nop");
             KiemNhan1415("da-nop", f, TenDai90);
-            return f;
-        }));
+        });
     }
 
     private static HvNhiemVu Viec1415(string ten, string bangChung) => new()
@@ -59,11 +61,12 @@ internal static partial class ChupMain
     /// <summary>Tên ngắn: DongTenDu giống hệt Dong (mọi control cùng khung); tên dài: Dong giữ cao cũ, DongTenDu cao lên.</summary>
     private static void KiemDong1415()
     {
-        foreach (var rong in new[] { UI.Px(560), UI.Px(700) })
+        // thẻ hẹp: tên phải vừa một dòng cả khi trừ nút + chip (tên không vừa thì Dong() vốn đã cắt «…», DongTenDu xuống dòng là đúng)
+        foreach (var (rong, tenNgan) in new[] { (UI.Px(560), "Dọn phòng"), (UI.Px(700), TenNgan) })
         {
             Control[] Phai() => new Control[] { KhoiApp.NutGon("Nộp ảnh", true, "camera", 40, 10.5f), KhoiApp.ChipSao("+10 sao") };
-            using var cu = KhoiApp.Dong(rong, "tick", TenNgan, "Chưa làm", null, Phai());
-            using var moi = KhoiApp.DongTenDu(rong, "tick", TenNgan, "Chưa làm", null, Phai());
+            using var cu = KhoiApp.Dong(rong, "tick", tenNgan, "Chưa làm", null, Phai());
+            using var moi = KhoiApp.DongTenDu(rong, "tick", tenNgan, "Chưa làm", null, Phai());
             string Khung(Control c) => string.Join("|", TatCa(c).Prepend(c).Select(x => $"{x.GetType().Name}{x.Bounds}"));
             cu.PerformLayout(); moi.PerformLayout();
             if (Khung(cu) != Khung(moi)) Loi1415($"rộng {rong}: tên ngắn đổi bố cục\n  cũ  {Khung(cu)}\n  mới {Khung(moi)}");
@@ -124,6 +127,7 @@ internal static partial class ChupMain
         var khung = (Panel)Lay(f, "_khung")!;
         if (khung.HorizontalScroll.Visible) Loi1415($"{ten}: có thanh cuộn ngang");
         if (phaiCuon && !khung.VerticalScroll.Visible) Loi1415($"{ten}: cao quá màn mà không cuộn được");
+        if (khung.AutoScrollPosition.Y != 0) Loi1415($"{ten}: mở ra đã cuộn xuống {-khung.AutoScrollPosition.Y}px, che mất tên việc");
         var nut = TatCa(f).OfType<AiiGrow.ClayUi.ClayButton>().Last(b => b.LaChinh);
         if (khung.VerticalScroll.Visible) khung.ScrollControlIntoView(nut);
         await Cho(100);
