@@ -42,6 +42,33 @@ internal static partial class ChupMain
             v.MoTa = string.Join(" ", Enumerable.Repeat("Con xếp sách vở gọn gàng, lau bàn sạch sẽ rồi chụp ảnh gửi Ba Mẹ xem.", 40));
             return KiemNop1415("kiem-ten-dai-1415-cuon", v, chup: true, soAnh: 3, phaiCuon: true);
         });
+        // cửa sổ đang mở, vừa màn ⇄ nội dung vẽ lại cao quá màn (đổi Ghi âm / Viết, chọn ảnh): thanh cuộn phải hiện ngay, hai lượt liền
+        await Mot("kiem-ten-dai-1415-cao-len", async () =>
+        {
+            var v = Viec1415(TenNgan, "ghi_am");
+            using var f = new NopBaiForm(v);
+            f.Show();
+            await Cho(400);
+            var khung = (Panel)Lay(f, "_khung")!;
+            for (int i = 0; i < 2; i++)
+            {
+                v.MoTa = string.Join(" ", Enumerable.Repeat("Con đọc to rõ từng đoạn cho Ba Mẹ nghe nhé.", 80));
+                Goi(f, "Ve");
+                await Cho(200);
+                if (!khung.VerticalScroll.Visible || khung.HorizontalScroll.Visible) Loi1415($"cao-len lượt {i}: cuộn dọc {khung.VerticalScroll.Visible}, ngang {khung.HorizontalScroll.Visible}");
+                var nut = TatCa(f).OfType<AiiGrow.ClayUi.ClayButton>().Last(b => b.LaChinh);
+                khung.ScrollControlIntoView(nut);
+                if (!f.RectangleToScreen(f.ClientRectangle).Contains(nut.RectangleToScreen(nut.ClientRectangle))) Loi1415($"cao-len lượt {i}: không cuộn tới được nút nộp");
+                var wa = Screen.FromControl(f).WorkingArea;
+                if (f.Top < wa.Top || f.Bottom > wa.Bottom) Loi1415($"cao-len lượt {i}: cửa sổ {f.Bounds} lọt ngoài {wa}");
+                Log($"#1415 cao-len lượt {i}: cửa sổ {f.Bounds}, cuộn {khung.VerticalScroll.Visible}");
+                v.MoTa = "";
+                Goi(f, "Ve");
+                await Cho(200);
+                var flow = (Control)Lay(f, "Flow")!;
+                if (khung.VerticalScroll.Visible || flow.Top != 0 || khung.Height != flow.Height) Loi1415($"cao-len lượt {i}: ngắn lại mà còn cuộn / lệch (Top {flow.Top}, {khung.Height}/{flow.Height})");
+            }
+        });
         await Mot("kiem-ten-dai-1415-da-nop", async () =>
         {
             using var f = new NopBaiForm(Viec1415(TenDai90, "anh"));

@@ -78,6 +78,13 @@ internal sealed class NopBaiForm : HopKhayCoBan
         if (cuon) _khung.AutoScroll = true;
     }
 
+    /// <summary>#1415: nội dung vừa đổi lúc cửa sổ đang mở — Flow giãn NGAY TRONG lượt layout của khung nên thanh cuộn của lượt đó tính theo cỡ cũ ⇒ tính lại.</summary>
+    private void LaiKhung()
+    {
+        VuaMan();
+        _khung.PerformLayout();
+    }
+
     protected override void OnLoad(EventArgs e)
     {
         VuaMan();   // màn hình thật của cửa sổ (có thể là màn phụ thấp hơn màn chính)
@@ -145,6 +152,7 @@ internal sealed class NopBaiForm : HopKhayCoBan
         _msg = UI.Text("", 10.5f, true, UI.Error, W);
         Flow.Controls.Add(_msg);
         Xong();
+        LaiKhung();
     }
 
     private string GoiY()
@@ -408,6 +416,7 @@ internal sealed class NopBaiForm : HopKhayCoBan
         if (_msg == null) return;
         _msg.ForeColor = loi ? UI.Error : Clay.NgocInk;
         _msg.Text = s;
+        LaiKhung();
         if (_khung.AutoScroll && s.Length > 0) _khung.ScrollControlIntoView(_msg);   // #1415: đang cuộn thì câu báo dưới nút nộp phải thấy được
     }
 
@@ -458,6 +467,7 @@ internal sealed class NopBaiForm : HopKhayCoBan
         Flow.Controls.Add(ve);
         FormClosing += (_, _) => DialogResult = DialogResult.OK;   // đóng bằng nút X cũng báo đã nộp ⇒ app tải lại
         Xong();
+        LaiKhung();
     }
 }
 
