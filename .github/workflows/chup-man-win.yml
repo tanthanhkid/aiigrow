@@ -64,7 +64,9 @@ jobs:
           $loi = 0
           $chi = @()
           if ($env:CHI) { $chi = @('--chi', ('"{0}"' -f ($env:CHI -replace '"', ''))) }   # qua env (không chèn thẳng vào mã); ngoặc kép giữ giá trị có dấu cách
-          foreach ($tl in @(@{ ten = '100'; k = '1' }, @{ ten = '150'; k = '1.5' })) {
+          $tiLe = @(@{ ten = '100'; k = '1' }, @{ ten = '150'; k = '1.5' })
+          if ($env:CHI) { $tiLe += @{ ten = '125'; k = '1.25' } }   # chọn riêng vài màn thì thêm 125% (chạy hết ở ba tỉ lệ quá 60 phút)
+          foreach ($tl in $tiLe) {
             $dir = Join-Path $ra $tl.ten
             $p = Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE 'chup-bin\AiiGrow.ChupMan.exe') `
                  -ArgumentList (@('--chup-man', "`"$dir`"", '--ti-le', $tl.k) + $chi) -Wait -PassThru

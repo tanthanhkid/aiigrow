@@ -40,6 +40,12 @@ internal sealed class NopBaiForm : HopKhayCoBan
         _theViet = nv.BangChung is "van_ban" or "viet";
         Text = "AiiGrow · " + TieuCuaSo();
         _note.PlaceholderText = nv.BangChung is "van_ban" or "viet" ? "Con viết vài câu kể lại nhé" : "Viết cho Ba Mẹ (nếu cần)";
+        // #1415: nội dung nằm trong khung — vừa màn thì khung đúng bằng nội dung (như cũ), dài quá màn thì cuộn dọc
+        Controls.Remove(Flow);
+        Flow.Location = Point.Empty;
+        _khung.Controls.Add(Flow);
+        Controls.Add(_khung);
+        Flow.SizeChanged += (_, _) => VuaMan();
         _dongHo.Tick += (_, _) => { if (_gio != null && _ghi.DangGhi) { _gio.Text = DongHo(_ghi.DaGhi); if (_ghi.DaGhi >= GhiAm.ToiDa) DungGhi(); } };
         FormClosed += (_, _) => { _dongHo.Dispose(); _ghi.Dispose(); _goiY.Dispose(); if (_note.Parent == null) _note.Dispose(); };
         Ve();
@@ -53,6 +59,58 @@ internal sealed class NopBaiForm : HopKhayCoBan
     private static string DongHo(TimeSpan t) => $"{(int)t.TotalMinutes:00}:{t.Seconds:00}";
 
     private readonly ToolTip _goiY = new();
+    private readonly KhungCuonPanel _khung = new() { BackColor = UI.Paper, Margin = Padding.Empty };
+
+    private Rectangle VungLamViec => IsHandleCreated ? Screen.FromControl(this).WorkingArea : Screen.PrimaryScreen!.WorkingArea;
+
+    /// <summary>#1415: khung cao theo nội dung, tối đa vừa vùng làm việc của màn hình; quá thì hiện thanh cuộn dọc ⇒ nút nộp luôn tới được.</summary>
+    private void VuaMan()
+    {
+        var toiDa = Math.Max(UI.Px(200), VungLamViec.Height - SizeFromClientSize(Size.Empty).Height - UI.Px(16));
+        var cuon = Flow.Height > toiDa;
+        if (!cuon && _khung.AutoScroll)
+        {
+            _khung.AutoScrollPosition = Point.Empty;
+            _khung.AutoScroll = false;
+            Flow.Location = Point.Empty;
+        }
+        _khung.Size = new Size(Flow.Width + (cuon ? SystemInformation.VerticalScrollBarWidth : 0), cuon ? toiDa : Flow.Height);
+        if (cuon) _khung.AutoScroll = true;
+    }
+
+    /// <summary>#1415: nội dung vừa đổi lúc cửa sổ đang mở — Flow giãn NGAY TRONG lượt layout của khung nên thanh cuộn của lượt đó tính theo cỡ cũ ⇒ tính lại.</summary>
+    private void LaiKhung()
+    {
+        VuaMan();
+        _khung.PerformLayout();
+    }
+
+    protected override void OnLoad(EventArgs e)
+    {
+        VuaMan();   // màn hình thật của cửa sổ (có thể là màn phụ thấp hơn màn chính)
+        base.OnLoad(e);
+        KeoVaoMan();
+    }
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        if (_khung.AutoScroll) _khung.AutoScrollPosition = Point.Empty;   // focus nút đầu tiên kéo khung xuống ⇒ mở ra vẫn phải thấy tên việc trước
+    }
+
+    protected override void OnSizeChanged(EventArgs e)
+    {
+        base.OnSizeChanged(e);
+        if (Visible) KeoVaoMan();
+    }
+
+    /// <summary>#1415: cửa sổ cao lên (đổi Ghi âm / Viết, hiện câu báo) mà lọt quá mép dưới màn hình thì kéo lên cho thấy đủ.</summary>
+    private void KeoVaoMan()
+    {
+        if (!IsHandleCreated) return;
+        var wa = VungLamViec;
+        if (Bottom > wa.Bottom) Top = Math.Max(wa.Top, wa.Bottom - Height);
+    }
 
     private void Xoa()
     {
@@ -68,14 +126,14 @@ internal sealed class NopBaiForm : HopKhayCoBan
     {
         Xoa();
         Flow.Controls.Add(KhoiCon.LienKet("‹ Nhiệm vụ", null, Close));
-        // đầu: icon kem 48 · tên + dòng gợi ý · chip +sao
-        var dau = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, Width = W, Height = UI.Px(60), BackColor = Color.Transparent, Margin = new Padding(0, 0, 0, UI.Px(10)) };
+        // đầu: icon kem 48 · tên + dòng gợi ý · chip +sao; #1415: cao theo nội dung (tên / mô tả dài không bị xén), tối thiểu 60 như tên ngắn
+        var sao = KhoiApp.ChipSao($"+{_nv.SoSao} sao"); sao.Anchor = AnchorStyles.Right;
+        var trai = KhoiCon.Dau(AppConView.IconViec(_nv.Hinh, _nv.BangChung, _nv.Ten), KhoiCon.Mau.Cam, _nv.Ten, GoiY(), W - Math.Max(UI.Px(110), sao.Width + sao.Margin.Horizontal));
+        trai.Margin = Padding.Empty;
+        var dau = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, Width = W, Height = Math.Max(UI.Px(60), trai.PreferredSize.Height), BackColor = Color.Transparent, Margin = new Padding(0, 0, 0, UI.Px(10)) };
         dau.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         dau.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        var trai = KhoiCon.Dau(AppConView.IconViec(_nv.Hinh, _nv.BangChung, _nv.Ten), KhoiCon.Mau.Cam, _nv.Ten, GoiY(), W - UI.Px(110));
-        trai.Margin = Padding.Empty;
         dau.Controls.Add(trai, 0, 0);
-        var sao = KhoiApp.ChipSao($"+{_nv.SoSao} sao"); sao.Anchor = AnchorStyles.Right;
         dau.Controls.Add(sao, 1, 0);
         Flow.Controls.Add(dau);
         if (_nv.TrangThai == "can_bo_sung")
@@ -94,6 +152,7 @@ internal sealed class NopBaiForm : HopKhayCoBan
         _msg = UI.Text("", 10.5f, true, UI.Error, W);
         Flow.Controls.Add(_msg);
         Xong();
+        LaiKhung();
     }
 
     private string GoiY()
@@ -357,6 +416,8 @@ internal sealed class NopBaiForm : HopKhayCoBan
         if (_msg == null) return;
         _msg.ForeColor = loi ? UI.Error : Clay.NgocInk;
         _msg.Text = s;
+        LaiKhung();
+        if (_khung.AutoScroll && s.Length > 0) _khung.ScrollControlIntoView(_msg);   // #1415: đang cuộn thì câu báo dưới nút nộp phải thấy được
     }
 
     private async Task NopAsync(Button b)
@@ -398,7 +459,7 @@ internal sealed class NopBaiForm : HopKhayCoBan
             "ghi_am" => _ghiAm != null && !_theViet ? "ghi âm " + DongHo(_doDai) : "bài viết",
             "van_ban" or "viet" => "bài viết", "xong" => "đã bấm Xong", _ => $"{_anh.Count} ảnh",
         };
-        Flow.Controls.Add(KhoiApp.Dong(W + VeThe.LeBong.Horizontal, AppConView.IconViec(_nv.Hinh, _nv.BangChung, _nv.Ten), _nv.Ten, phu, null,
+        Flow.Controls.Add(KhoiApp.DongTenDu(W + VeThe.LeBong.Horizontal, AppConView.IconViec(_nv.Hinh, _nv.BangChung, _nv.Ten), _nv.Ten, phu, null,
             tuDuyet ? KhoiApp.ChipSao($"+{_nv.SoSao} sao") : KhoiApp.ChipCho(choMang ? "Chờ có mạng" : "Chờ duyệt")));
         if (kq.NghiTrung) Flow.Controls.Add(UI.Text("Ảnh này giống ảnh con từng nộp, Ba Mẹ sẽ xem kỹ nhé.", 10.5f, true, Clay.Canh, W));
         var ve = KhoiCon.Nut("Về danh sách nhiệm vụ", true, W, "tick");
@@ -406,6 +467,7 @@ internal sealed class NopBaiForm : HopKhayCoBan
         Flow.Controls.Add(ve);
         FormClosing += (_, _) => DialogResult = DialogResult.OK;   // đóng bằng nút X cũng báo đã nộp ⇒ app tải lại
         Xong();
+        LaiKhung();
     }
 }
 

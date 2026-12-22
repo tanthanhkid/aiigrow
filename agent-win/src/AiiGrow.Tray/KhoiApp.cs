@@ -64,8 +64,13 @@ internal static class KhoiApp
         return b;
     }
 
-    /// <summary>Dòng một việc / một quà (thiết kế màn Nhiệm vụ, Sao & quà): icon 48 · tên (đậm) + dòng phụ · phần bên phải (chip, nút). Cao cố định.</summary>
-    public static ClayCard Dong(int rong, string icon, string ten, string phu, Color? mauPhu, params Control[] phai)
+    /// <summary>Dòng một việc / một quà (thiết kế màn Nhiệm vụ, Sao & quà): icon 48 · tên (đậm) + dòng phụ · phần bên phải (chip, nút). Cao cố định, tên dài ⇒ «…».</summary>
+    public static ClayCard Dong(int rong, string icon, string ten, string phu, Color? mauPhu, params Control[] phai) => DungDong(rong, icon, ten, phu, mauPhu, false, phai);
+
+    /// <summary>#1415: như <see cref="Dong"/> nhưng tên dài thì xuống dòng và thẻ cao theo tên (nhiệm vụ: con phải đọc được trọn tên). Tên một dòng ⇒ giống hệt <see cref="Dong"/>.</summary>
+    public static ClayCard DongTenDu(int rong, string icon, string ten, string phu, Color? mauPhu, params Control[] phai) => DungDong(rong, icon, ten, phu, mauPhu, true, phai);
+
+    private static ClayCard DungDong(int rong, string icon, string ten, string phu, Color? mauPhu, bool tenDu, Control[] phai)
     {
         var lb = VeThe.LeBong;
         var the = new ClayCard
@@ -103,6 +108,15 @@ internal static class KhoiApp
             ben.Controls.Add(c);
         }
         bang.Controls.Add(ben, 2, 0);
+        if (tenDu)
+        {
+            // đo bằng chính nhãn (cùng cờ vẽ, từ dài không dấu cách cũng ngắt) ở bề rộng cột giữa = thẻ − lề − icon − phần bên phải
+            var rongTen = rong - the.Padding.Horizontal - v.Width - v.Margin.Horizontal - ben.PreferredSize.Width - ben.Margin.Horizontal;
+            a.AutoEllipsis = false;
+            var them = a.GetPreferredSize(new Size(Math.Max(UI.Px(40), rongTen), 0)).Height - a.GetPreferredSize(Size.Empty).Height;
+            if (them > 0) { a.Height += them; the.Height += them; }
+            else a.AutoEllipsis = true;
+        }
         the.Controls.Add(bang);
         return the;
     }
