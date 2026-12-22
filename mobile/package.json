@@ -48,5 +48,8 @@
     "lint": "expo lint",
     "test": "node --test src/lib/*.test.ts modules/*/src/*.test.ts"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "plist": "^5.2.2"
+  }
 }
