@@ -370,19 +370,24 @@ await kichBan("Nhận nhiệm vụ → chụp bằng chứng (web: camera trình
   await xet(cham - tu <= 3, `sau khi làm xong: ${cham - tu} chạm`);
 });
 
-// #1158: «Chụp lại» bỏ ảnh vừa chụp, không gửi gì; việc trước/sau chụp 2 ảnh (Ảnh 1/2 → Ảnh 2/2 → Xem lại ảnh), ✕ bỏ từng ảnh, gửi đủ các ảnh
 await kichBan("#1420 Tên nhiệm vụ dài hiện đủ ở danh sách, không cắt «…», không tràn ngang", async () => {
   kb["GET nhiem-vu"] = NV_DAI;
   await di("/tre/nhiem-vu");
   await doi(TEN_DAI[0]);
+  // đo từng từ: khoảng trắng cuối dòng (white-space: pre-wrap) được phép thò ra ngoài khung, không phải chữ tràn
   for (const ten of TEN_DAI) {
     const r = await js(`(() => { const e = [...document.querySelectorAll("div,span")].filter((x) => x.textContent === ${JSON.stringify(ten)}).pop(); if (!e) return null;
-      const g = document.createRange(); g.selectNodeContents(e); const c = g.getBoundingClientRect(), b = e.getBoundingClientRect();
-      return { cat: getComputedStyle(e).textOverflow === "ellipsis", ngang: c.right <= b.right + 1 && b.right <= innerWidth, doc: c.height <= b.height + 6 }; })()`);
+      const b = e.getBoundingClientRect(), n = e.firstChild, g = document.createRange(); let phai = 0, day = 0;
+      for (const m of n.data.matchAll(/\\S+/g)) {
+        g.setStart(n, m.index); g.setEnd(n, m.index + m[0].length);
+        for (const c of g.getClientRects()) { phai = Math.max(phai, c.right); day = Math.max(day, c.bottom); }
+      }
+      return { cat: getComputedStyle(e).textOverflow === "ellipsis", ngang: phai > 0 && phai <= b.right + 1 && b.right <= innerWidth, doc: day <= b.bottom + 6, phai, le: b.right }; })()`);
     await xet(!!r && !r.cat && r.ngang && r.doc, `hiện đủ: ${ten.slice(0, 24)}… ${JSON.stringify(r)}`);
   }
 });
 
+// #1158: «Chụp lại» bỏ ảnh vừa chụp, không gửi gì; việc trước/sau chụp 2 ảnh (Ảnh 1/2 → Ảnh 2/2 → Xem lại ảnh), ✕ bỏ từng ảnh, gửi đủ các ảnh
 await kichBan("Xem lại ảnh: «Chụp lại» không gửi gì, chỉ «Gửi Ba Mẹ» mới gửi", async () => {
   await di("/tre/chup/l9?nv=t0");
   await doi("Ảnh 1/1 · Rửa chén sau bữa ăn");
