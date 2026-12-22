@@ -89,6 +89,8 @@ internal static partial class ChupMain
         await Kiem1175();
         // #1210: chớp khi chuyển màn / mở khoá / mở màn mới + độ nặng
         await Kiem1210();
+        // #1415: tên nhiệm vụ dài hiện đủ ở danh sách và cửa sổ nộp bài
+        await KiemTenDai1415();
         await Mot("app-hom-nay", () => ManApp("app-hom-nay", MucApp.HomNay, TrangThai(), true));
         await Mot("app-hom-nay-mat-mang", () => ManApp("app-hom-nay-mat-mang", MucApp.HomNay,
             TrangThai(s => { s.Offline = true; s.OfflineSince = DateTimeOffset.Now.AddMinutes(-25); s.BaiChoMang = 1; }), true));

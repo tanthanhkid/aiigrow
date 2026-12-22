@@ -198,7 +198,7 @@ jobs:
           $ra = Join-Path $env:GITHUB_WORKSPACE 'man-win'
           $loi = 0
           # #324: thêm lượt laptop 1366×768 ở 100 / 125 / 150% (chỉ các màn hay vỡ ở màn nhỏ: bộ cài bước 2 + 4, lưới tên, PIN, app thanh bên thấp)
-          $nho = 'cai-2,cai-4,chon-ten,app-hom-nay,app-thanh-ben'
+          $nho = 'cai-2,cai-4,chon-ten,app-hom-nay,app-thanh-ben,kiem-ten-dai-1415'
           foreach ($tl in @(@{ ten = '100'; k = '1' }, @{ ten = '150'; k = '1.5' },
                             @{ ten = '1366-100'; k = '1'; nho = 1 }, @{ ten = '1366-125'; k = '1.25'; nho = 1 }, @{ ten = '1366-150'; k = '1.5'; nho = 1 })) {
             $dir = Join-Path $ra $tl.ten

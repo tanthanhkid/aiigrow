@@ -979,7 +979,7 @@ internal sealed class AppForm : FormMuot   // #1210: hiện / đổi mục khôn
         }
         if (v.Sao > 0) phai.Add(KhoiApp.ChipSao($"+{v.Sao} sao"));
         var phu = v.Nhom == "lam_lai" && !string.IsNullOrWhiteSpace(v.LoiNhan) ? "Ba Mẹ: «" + v.LoiNhan + "»" : v.Phu;
-        return KhoiApp.Dong(_cw, v.Icon, v.Ten, phu, v.Nhom == "lam_lai" ? Clay.Canh : null, phai.ToArray());
+        return KhoiApp.DongTenDu(_cw, v.Icon, v.Ten, phu, v.Nhom == "lam_lai" ? Clay.Canh : null, phai.ToArray());
     }
 
     /// <summary>Bấm nút của một việc: AiiRob ⇒ mở trang học; còn lại ⇒ nhận việc (nếu chưa) rồi mở hộp nộp bài.</summary>
