@@ -60,7 +60,7 @@ export default function ViQuaTre() {
               const l = dongLichSu(x);
               return (
                 <View key={x.id} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <ChuD kieu="rat" co={13.5} mau={mau} style={{ flex: 1 }} dong={1}>{l.chu}</ChuD>
+                  <ChuD kieu="rat" co={13.5} mau={mau} style={{ flex: 1, minWidth: 0 }}>{l.chu}</ChuD>
                   <ChuD kieu="den" co={13.5} mau={mau} so>{l.so}</ChuD>
                 </View>
               );

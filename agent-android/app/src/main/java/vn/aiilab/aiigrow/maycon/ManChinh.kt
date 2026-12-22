@@ -494,22 +494,23 @@ class ManChinh : Activity() {
             val tt = x.optString("trangThai")
             val choDuyet = tt == "cho_duyet" || x.optBoolean("dangCho")
             val canBoSung = tt == "can_bo_sung"
-            val hang = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = G.dp(this@ManChinh, 56)
+            // #1420: tên hiện đủ, dòng cao theo tên
+            val ten = Diu.chu(this, x.optString("ten"), 17f, Diu.CHU, true)
+            val trai = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(ten) }
+            if (canBoSung) trai.addView(Diu.chu(this, "Ba Mẹ nhờ làm lại", 13f, Diu.LOI_DAM))
+            val phai = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            val hang = HangViec(this, ten, trai, phai).apply {
+                minimumHeight = G.dp(this@ManChinh, 56)
                 setPadding(0, G.dp(this@ManChinh, 6), 0, G.dp(this@ManChinh, 6))
                 isClickable = true; contentDescription = "Mở nhiệm vụ ${x.optString("ten")}"
                 setOnClickListener { ManTre.mo(this@ManChinh, "nv/$id") }
             }
-            val trai = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            trai.addView(Diu.chu(this, x.optString("ten"), 17f, Diu.CHU, true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
-            if (canBoSung) trai.addView(Diu.chu(this, "Ba Mẹ nhờ làm lại", 13f, Diu.LOI_DAM))
-            hang.addView(trai, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            if (choDuyet) hang.addView(Diu.chu(this, "⏳ Chờ duyệt", 13f, Diu.CHU2, true).apply {
+            if (choDuyet) phai.addView(Diu.chu(this, "⏳ Chờ duyệt", 13f, Diu.CHU2, true).apply {
                 background = Diu.khoi(this@ManChinh, Diu.TRANG, 14, null); setPadding(G.dp(this@ManChinh, 10), G.dp(this@ManChinh, 5), G.dp(this@ManChinh, 10), G.dp(this@ManChinh, 5)) })
             else {
-                hang.addView(Diu.chipSao(this, x.optInt("sao", x.optInt("diem"))).apply { text = "+${x.optInt("sao", x.optInt("diem"))} sao" })
+                phai.addView(Diu.chipSao(this, x.optInt("sao", x.optInt("diem"))).apply { text = "+${x.optInt("sao", x.optInt("diem"))} sao" })
                 val nop = when (x.optString("bangChung")) { "ghi_am" -> "Ghi âm"; "viet" -> "Viết"; "anh", "anh_video" -> "Nộp ảnh"; else -> "Nộp bài" }
-                hang.addView(Diu.nut(this, nop, Diu.KieuNut.NHAT) { ManTre.mo(this, "nv/$id") }.apply {
+                phai.addView(Diu.nut(this, nop, Diu.KieuNut.NHAT) { ManTre.mo(this, "nv/$id") }.apply {
                     textSize = 14f; maxLines = 1; setPadding(G.dp(this@ManChinh, 12), 0, G.dp(this@ManChinh, 12), 0); minHeight = G.dp(this@ManChinh, 44); minimumHeight = minHeight
                     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = G.dp(this@ManChinh, 8) } })
             }

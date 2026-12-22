@@ -169,6 +169,13 @@ final class ChupClayTests: XCTestCase {
       app.muc = m
       chup(AppConView(app: app, tray: tray), ten, co, dir: dir)
     }
+    // #1420: tên nhiệm vụ dài ở cửa sổ hẹp nhất + màn nộp bài
+    let (dai, trayDai) = appMau(); dai.muc = .nhiemVu
+    dai.tq!.nhiemVu = Self.tenDai1420.enumerated().map { i, ten in
+      var v = HvNhiemVu(); v.id = "d\(i)"; v.ten = ten; v.trangThai = "dang_lam"; v.luot = "L\(i)"; v.diem = 1000; return v
+    }
+    chup(AppConView(app: dai, tray: trayDai), "1420-nhiem-vu-ten-dai", CGSize(width: 880, height: 900), dir: dir)
+    for (i, v) in dai.tq!.nhiemVu.enumerated() { chup(NopBaiView(nv: v, app: dai), "1420-nop-bai-ten-dai-\(i)", dir: dir) }
     app.viQua = ViQuaTests.mau()
     chup(AppConView(app: app, tray: tray, moViQuaLucDau: true), "26-vi-qua", co, dir: dir)
     chup(DoiQuaView(q: ch.qua[2], sao: 30, app: app), "24-doi-qua", dir: dir)
@@ -206,6 +213,40 @@ final class ChupClayTests: XCTestCase {
     host.layoutSubtreeIfNeeded()
     XCTAssertLessThanOrEqual(host.fittingSize.width, 880.5, "cỡ tối thiểu 880 không tràn ngang")
     XCTAssertGreaterThanOrEqual(NutClayStyle().cao, 44)
+  }
+
+  /// #1420: tên nhiệm vụ dài — dài tối đa 90 ký tự.
+  static let tenDai1420 = [
+    "Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has",
+    String(repeating: "m", count: 90),
+    "Dọn dẹp phòng ngủ, gấp chăn màn, xếp lại sách vở và quét sạch nhà trước khi Ba Mẹ về nhà",
+  ]
+
+  /// #1420: màn nộp bài cao theo tên (không dừng ở 2 dòng), bề ngang giữ 460 kể cả tên viết liền; danh sách không đẩy cửa sổ quá cỡ tối thiểu.
+  func testTenNhiemVuDaiHienDu() {
+    ClayFont.dangKy()
+    let (app, tray) = appMau()
+    func co(_ ten: String) -> CGSize {
+      var v = HvNhiemVu(); v.id = "9"; v.ten = ten; v.trangThai = "dang_lam"; v.luot = "L9"
+      let host = NSHostingView(rootView: NopBaiView(nv: v, app: app))
+      host.layoutSubtreeIfNeeded()
+      return host.fittingSize
+    }
+    let haiDong = co("Một\nHai"), baDong = co("Một\nHai\nBa")
+    XCTAssertGreaterThan(baDong.height, haiDong.height + 10, "tên 3 dòng phải cao hơn tên 2 dòng")
+    for ten in Self.tenDai1420 {
+      let c = co(ten)
+      XCTAssertGreaterThanOrEqual(c.height, baDong.height - 0.5, "tên dài hiện đủ: \(ten)")
+      XCTAssertEqual(c.width, 460, accuracy: 0.5, "không tràn ngang: \(ten)")
+    }
+    app.muc = .nhiemVu
+    app.tq!.nhiemVu = Self.tenDai1420.enumerated().map { i, ten in
+      var v = HvNhiemVu(); v.id = "d\(i)"; v.ten = ten; v.trangThai = "san_sang"; v.diem = 1000; return v
+    }
+    let ds = NSHostingView(rootView: AppConView(app: app, tray: tray))
+    ds.frame = NSRect(x: 0, y: 0, width: 880, height: 600)
+    ds.layoutSubtreeIfNeeded()
+    XCTAssertLessThanOrEqual(ds.fittingSize.width, 880.5, "tên dài không đẩy cửa sổ quá 880")
   }
 
   /// Ô chọn tài khoản (Ghép máy): NSPopUpButton trong suốt phải phủ kín ô Clay — vùng bấm ≥ 44pt, rộng gần hết thẻ.

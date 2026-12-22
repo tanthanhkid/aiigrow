@@ -97,6 +97,10 @@ const coBan = {
     { ma: "chuoi_7", ten: "Bền bỉ 7 ngày", mo_ta: "7 ngày liền có nhiệm vụ được duyệt", dat: false, datLuc: null }] },
   "GET lich-su": { ds: [{ delta: 10, loai: "nhiem_vu", ly_do: "Nhiệm vụ Rửa chén sau bữa ăn", created_at: luc(30) }, { delta: -25, loai: "phien", ly_do: "Chơi roblox.exe", created_at: luc(200) }] },
 };
+// #1420: tên nhiệm vụ dài tối đa 90 ký tự (thường · viết liền · tiếng Việt)
+const TEN_DAI = ["Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has", "m".repeat(90),
+  "Dọn dẹp phòng ngủ, gấp chăn màn, xếp lại sách vở và quét sạch nhà trước khi Ba Mẹ về nhà"];
+const NV_DAI = { ds: TEN_DAI.map((ten, i) => nv(`td${i}`, ten, "viec_nha", 100)) };
 let kb = { ...coBan };          // "METHOD đường" → dữ liệu | { status, body } | "mat_mang"
 let matMang = false;
 const nhatKy = [];
@@ -226,6 +230,7 @@ if (process.argv.includes("--giao-dien")) {
     M("con-het-sao", "/tre/het-phien", "Hết sao rồi", { kb: hetSao }),
     M("con-ba-me-khoa", "/tre/gio-ngu?ly=ba_me_khoa", "Ba Mẹ đang khoá máy", { kb: khoa }),
     M("con-nhiem-vu", "/tre/nhiem-vu", "Chưa làm"),
+    M("con-nhiem-vu (tên dài, #1420)", "/tre/nhiem-vu", "Chưa làm", { kb: { "GET nhiem-vu": NV_DAI } }),
     M("con-nhiem-vu (trống)", "/tre/nhiem-vu", "Chưa có nhiệm vụ nào", { kb: { "GET nhiem-vu": { ds: [] } } }),
     M("con-nv-chi-tiet", "/tre/nv/t0", "Hôm nay đã làm 2/3 lần"),
     M("con-nv-chi-tiet (AiiRob)", "/tre/nv/t6", "Học với AiiRob"),
@@ -363,6 +368,23 @@ await kichBan("Nhận nhiệm vụ → chụp bằng chứng (web: camera trình
   await xet(coGoi("luot/l9/nop", (b) => b.anh?.[0]?.mime === "image/jpeg" && b.anh[0].base64.length > 10), "ảnh JPEG đã nén gửi kèm lượt");
   await xet(cham <= 4, `nộp từ lúc bắt đầu: ${cham} chạm (≤ 4: + «Gửi Ba Mẹ» ở «Xem lại ảnh», #1158)`);
   await xet(cham - tu <= 3, `sau khi làm xong: ${cham - tu} chạm`);
+});
+
+await kichBan("#1420 Tên nhiệm vụ dài hiện đủ ở danh sách, không cắt «…», không tràn ngang", async () => {
+  kb["GET nhiem-vu"] = NV_DAI;
+  await di("/tre/nhiem-vu");
+  await doi(TEN_DAI[0]);
+  // đo từng từ: khoảng trắng cuối dòng (white-space: pre-wrap) được phép thò ra ngoài khung, không phải chữ tràn
+  for (const ten of TEN_DAI) {
+    const r = await js(`(() => { const e = [...document.querySelectorAll("div,span")].filter((x) => x.textContent === ${JSON.stringify(ten)}).pop(); if (!e) return null;
+      const b = e.getBoundingClientRect(), n = e.firstChild, g = document.createRange(); let phai = 0, day = 0;
+      for (const m of n.data.matchAll(/\\S+/g)) {
+        g.setStart(n, m.index); g.setEnd(n, m.index + m[0].length);
+        for (const c of g.getClientRects()) { phai = Math.max(phai, c.right); day = Math.max(day, c.bottom); }
+      }
+      return { cat: getComputedStyle(e).textOverflow === "ellipsis", ngang: phai > 0 && phai <= b.right + 1 && b.right <= innerWidth, doc: day <= b.bottom + 6, phai, le: b.right }; })()`);
+    await xet(!!r && !r.cat && r.ngang && r.doc, `hiện đủ: ${ten.slice(0, 24)}… ${JSON.stringify(r)}`);
+  }
 });
 
 // #1158: «Chụp lại» bỏ ảnh vừa chụp, không gửi gì; việc trước/sau chụp 2 ảnh (Ảnh 1/2 → Ảnh 2/2 → Xem lại ảnh), ✕ bỏ từng ảnh, gửi đủ các ảnh
