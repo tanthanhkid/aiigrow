@@ -669,12 +669,20 @@ struct ManKhoaView: View {
     let ds = ManMac.nhomNhiemVu(app.tq?.nhiemVu ?? []).chuaLam
     VStack(alignment: .leading, spacing: 8) {
       Text(ds.isEmpty ? "Chưa có việc nào chờ làm" : "Việc con làm được để kiếm sao").font(.clay(size: 17, weight: .bold))
-      ForEach(Array(ds.prefix(5))) { v in
-        HStack {
-          Chu(v.ten, co: 15, dam: .semibold, dong: 1)
-          Text("+\(ChuSao.vien(v.diem))").font(.clay(size: 13, weight: .bold)).foregroundColor(ClayMau.diemInk)
-            .padding(.horizontal, 10).padding(.vertical, 3).background(Capsule().fill(ClayMau.diemSoft)).fixedSize()
+      // #1420: tên hiện đủ; khối cao theo tên, tối đa 240 rồi cuộn (màn khoá không cuộn được ⇒ không đẩy nút ra ngoài màn thấp)
+      if !ds.isEmpty {
+        ScrollView(.vertical) {
+          VStack(alignment: .leading, spacing: 8) {
+            ForEach(Array(ds.prefix(5))) { v in
+              HStack {
+                Chu(v.ten, co: 15, dam: .semibold, dong: nil)
+                Text("+\(ChuSao.vien(v.diem))").font(.clay(size: 13, weight: .bold)).foregroundColor(ClayMau.diemInk)
+                  .padding(.horizontal, 10).padding(.vertical, 3).background(Capsule().fill(ClayMau.diemSoft)).fixedSize()
+              }
+            }
+          }
         }
+        .frame(maxHeight: 240).fixedSize(horizontal: false, vertical: true)
       }
       Chu("Làm xong thì báo Ba Mẹ duyệt — có sao là máy mở lại, con nộp bài trong AiiGrow (mục Nhiệm vụ).", co: 13, mau: ClayMau.chu3)
     }

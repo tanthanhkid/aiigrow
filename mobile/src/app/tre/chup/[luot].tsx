@@ -325,7 +325,7 @@ function Camera({ ten, can, phu, ma, gui, dangChay, loi, xoaLoi, doi }: { ten: s
           <View style={{ flex: 1, alignItems: "center" }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: D.demThe, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, maxWidth: "100%" }}>
               <IconNet ten="camera" co={16} mau={D.demChu} />
-              <Text numberOfLines={1} style={{ fontFamily: FD.rat, fontSize: 15, color: D.demChu, flexShrink: 1 }}>{ten ? `Xem lại ảnh · ${ten}` : "Xem lại ảnh"}</Text>
+              <Text style={{ fontFamily: FD.rat, fontSize: 15, color: D.demChu, flexShrink: 1, minWidth: 0 }}>{ten ? `Xem lại ảnh · ${ten}` : "Xem lại ảnh"}</Text>
             </View>
           </View>
           <View style={{ width: 48 }} />
@@ -384,7 +384,7 @@ function Camera({ ten, can, phu, ma, gui, dangChay, loi, xoaLoi, doi }: { ten: s
         </View>
         <View style={{ position: "absolute", left: 12, right: 12, top: 16, backgroundColor: D.the, borderRadius: 22, paddingVertical: 12, paddingHorizontal: 14, gap: 2 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><IconNet ten="camera" co={18} mau={D.chu} />
-            <ChuD kieu="den" co={16} style={{ flexShrink: 1 }}>{ten ? tieuKhungChup(oTrong ?? anh.length, can, ten) : `${tieuKhungChup(oTrong ?? anh.length, can)} · việc đã làm`}</ChuD></View>
+            <ChuD kieu="den" co={16} style={{ flexShrink: 1, minWidth: 0 }}>{ten ? tieuKhungChup(oTrong ?? anh.length, can, ten) : `${tieuKhungChup(oTrong ?? anh.length, can)} · việc đã làm`}</ChuD></View>
           <ChuD co={13.5} mau={D.chu2}>{!web && !quyen?.granted ? "Cho AiiGrow dùng camera để chụp nhé" : phu}</ChuD>
           <View style={{ paddingTop: 4 }}><NhacAnToan /></View>
         </View>

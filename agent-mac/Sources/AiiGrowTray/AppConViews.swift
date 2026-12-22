@@ -22,15 +22,15 @@ struct RobView: View {
   }
 }
 
-/// Một dòng chữ không co: tối đa `dong` dòng rồi «…».
+/// Một dòng chữ không co: tối đa `dong` dòng rồi «…»; `dong: nil` ⇒ hiện đủ, cao theo chữ (#1420: tên nhiệm vụ).
 struct Chu: View {
   let s: String
   var co: CGFloat = 14
   var dam: Font.Weight = .regular
   var mau: Color = ClayMau.chu
-  var dong: Int = 3
+  var dong: Int? = 3
   var vai: VaiTro = .chu
-  init(_ s: String, co: CGFloat = 14, dam: Font.Weight = .regular, mau: Color = ClayMau.chu, dong: Int = 3, vai: VaiTro = .chu) {
+  init(_ s: String, co: CGFloat = 14, dam: Font.Weight = .regular, mau: Color = ClayMau.chu, dong: Int? = 3, vai: VaiTro = .chu) {
     self.s = s; self.co = co; self.dam = dam; self.mau = mau; self.dong = dong; self.vai = vai
   }
   var body: some View {
@@ -122,7 +122,7 @@ struct AppConView: View {
           Text(tieuDe).font(.clay(size: 26, weight: .bold, vai: .tieuDe)).lineLimit(1).truncationMode(.tail).padding(.top, 6)
         }
         if !app.thongBao.isEmpty {
-          Chu(app.thongBao, co: 14, dam: .semibold, mau: app.thongBaoLoi ? ClayMau.loi : ClayMau.ngocInk, dong: 2)
+          Chu(app.thongBao, co: 14, dam: .semibold, mau: app.thongBaoLoi ? ClayMau.loi : ClayMau.ngocInk, dong: app.thongBaoLoi ? 2 : nil)   // #1420: «Con đã nhận «tên»…» đủ tên
         }
         ScrollView {
           VStack(alignment: .leading, spacing: 14) { noiDung }
@@ -466,7 +466,7 @@ struct AppConView: View {
           Image(nsImage: anh).renderingMode(.template).resizable().scaledToFit().frame(width: 24, height: 24)
             .foregroundColor(ClayMau.chu).alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 6 }.accessibilityHidden(true)
         }
-        Chu(v.ten, co: 17, dam: .bold, dong: 2)
+        Chu(v.ten, co: 17, dam: .bold, dong: nil)      // #1420: con đọc được trọn tên, thẻ cao theo tên
         Text("+\(v.diem) sao").font(.clay(size: 14, weight: .bold)).foregroundColor(ClayMau.diemInk)
           .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(ClayMau.diemSoft)).fixedSize()
       }
@@ -492,7 +492,7 @@ struct AppConView: View {
 
   private func theLuot(_ g: HvLuot) -> some View {
     TheCon {
-      Chu(g.ten + (g.trangThai == "duoc_duyet" && g.diem != nil ? "   ·   +\(g.diem!) sao" : ""), co: 15, dam: .bold, dong: 2)
+      Chu(g.ten + (g.trangThai == "duoc_duyet" && g.diem != nil ? "   ·   +\(g.diem!) sao" : ""), co: 15, dam: .bold, dong: nil)
       Chu(HocVienView.trangThaiText(g.trangThai) + ((g.lyDo ?? "").isEmpty ? "" : " · " + g.lyDo!), co: 13,
           mau: g.trangThai == "tu_choi" ? ClayMau.loi : ClayMau.chu3)
       if let k = g.loiKhen, !k.isEmpty { Chu("Ba Mẹ: " + k, co: 14, mau: ClayMau.ngocInk) }
@@ -563,7 +563,7 @@ struct AppConView: View {
   @ViewBuilder private func lichSuSao(_ n: Int) -> some View {
     if let ls = app.sao?.lichSu, !ls.isEmpty {
       ForEach(Array(ls.prefix(n))) { d in
-        Chu(d.chuThich + (d.kieu == "choi" ? " · " + ChuSao.vien(d.sao) : ""), co: 13, mau: ClayMau.chu2, dong: 1)
+        Chu(d.chuThich + (d.kieu == "choi" ? " · " + ChuSao.vien(d.sao) : ""), co: 13, mau: ClayMau.chu2, dong: nil)   // chú thích có thể kèm tên nhiệm vụ
       }
     }
   }
@@ -634,7 +634,7 @@ struct AppConView: View {
       ForEach(Array(tin.prefix(20)), id: \.id) { x in
         TheCon {
           Chu(x.tieu, co: 15, dam: .bold, dong: 2)
-          if !x.noi.isEmpty { Chu(x.noi, co: 14, mau: ClayMau.chu3) }
+          if !x.noi.isEmpty { Chu(x.noi, co: 14, mau: ClayMau.chu3, dong: nil) }      // «tên nhiệm vụ» · +sao / lý do
           if let l = x.luc { Chu(gioTin(l), co: 12, mau: ClayMau.chu3, dong: 1) }
         }
       }
@@ -666,7 +666,7 @@ struct NopBaiView: View {
     VStack(alignment: .leading, spacing: 12) {
       HStack(spacing: 12) {
         VienClay(ten: "memo", duPhong: "doc.text", nen: ClayMau.ngocSoft, co: 48)
-        Chu(nv.ten, co: 19, dam: .bold, dong: 2)
+        Chu(nv.ten, co: 19, dam: .bold, dong: nil)
       }
       if !nv.moTa.isEmpty { Chu(nv.moTa, co: 14, mau: ClayMau.chu3) }
       if nv.trangThai == "can_bo_sung", let l = nv.lyDo, !l.isEmpty { Chu("Ba Mẹ nhắn: " + l, co: 14, dam: .semibold, mau: ClayMau.canh) }
@@ -723,7 +723,7 @@ struct TinMoiView: View {
       VienClay(ten: "speech_balloon", duPhong: "bell.fill", nen: ClayMau.ngocSoft, co: 48).rungChuong()
       VStack(alignment: .leading, spacing: 6) {
         Chu(tieu, co: 15, dam: .bold, dong: 2)
-        if !noi.isEmpty { Chu(noi, co: 13, mau: ClayMau.chu3, dong: 3) }
+        if !noi.isEmpty { Chu(noi, co: 13, mau: ClayMau.chu3, dong: nil) }   // kèm tên nhiệm vụ; thongBaoTin đã giới hạn 180 ký tự
         Button("Xem", action: xem).buttonStyle(NutClayStyle(kieu: .thanChi, bo: 16, cao: 44)).frame(width: 120)
       }
     }

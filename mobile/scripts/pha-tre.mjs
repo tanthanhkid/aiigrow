@@ -97,6 +97,10 @@ const coBan = {
     { ma: "chuoi_7", ten: "Bền bỉ 7 ngày", mo_ta: "7 ngày liền có nhiệm vụ được duyệt", dat: false, datLuc: null }] },
   "GET lich-su": { ds: [{ delta: 10, loai: "nhiem_vu", ly_do: "Nhiệm vụ Rửa chén sau bữa ăn", created_at: luc(30) }, { delta: -25, loai: "phien", ly_do: "Chơi roblox.exe", created_at: luc(200) }] },
 };
+// #1420: tên nhiệm vụ dài tối đa 90 ký tự (thường · viết liền · tiếng Việt)
+const TEN_DAI = ["Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has", "m".repeat(90),
+  "Dọn dẹp phòng ngủ, gấp chăn màn, xếp lại sách vở và quét sạch nhà trước khi Ba Mẹ về nhà"];
+const NV_DAI = { ds: TEN_DAI.map((ten, i) => nv(`td${i}`, ten, "viec_nha", 100)) };
 let kb = { ...coBan };          // "METHOD đường" → dữ liệu | { status, body } | "mat_mang"
 let matMang = false;
 const nhatKy = [];
@@ -226,6 +230,7 @@ if (process.argv.includes("--giao-dien")) {
     M("con-het-sao", "/tre/het-phien", "Hết sao rồi", { kb: hetSao }),
     M("con-ba-me-khoa", "/tre/gio-ngu?ly=ba_me_khoa", "Ba Mẹ đang khoá máy", { kb: khoa }),
     M("con-nhiem-vu", "/tre/nhiem-vu", "Chưa làm"),
+    M("con-nhiem-vu (tên dài, #1420)", "/tre/nhiem-vu", "Chưa làm", { kb: { "GET nhiem-vu": NV_DAI } }),
     M("con-nhiem-vu (trống)", "/tre/nhiem-vu", "Chưa có nhiệm vụ nào", { kb: { "GET nhiem-vu": { ds: [] } } }),
     M("con-nv-chi-tiet", "/tre/nv/t0", "Hôm nay đã làm 2/3 lần"),
     M("con-nv-chi-tiet (AiiRob)", "/tre/nv/t6", "Học với AiiRob"),
@@ -366,6 +371,18 @@ await kichBan("Nhận nhiệm vụ → chụp bằng chứng (web: camera trình
 });
 
 // #1158: «Chụp lại» bỏ ảnh vừa chụp, không gửi gì; việc trước/sau chụp 2 ảnh (Ảnh 1/2 → Ảnh 2/2 → Xem lại ảnh), ✕ bỏ từng ảnh, gửi đủ các ảnh
+await kichBan("#1420 Tên nhiệm vụ dài hiện đủ ở danh sách, không cắt «…», không tràn ngang", async () => {
+  kb["GET nhiem-vu"] = NV_DAI;
+  await di("/tre/nhiem-vu");
+  await doi(TEN_DAI[0]);
+  for (const ten of TEN_DAI) {
+    const r = await js(`(() => { const e = [...document.querySelectorAll("div,span")].filter((x) => x.textContent === ${JSON.stringify(ten)}).pop(); if (!e) return null;
+      const g = document.createRange(); g.selectNodeContents(e); const c = g.getBoundingClientRect(), b = e.getBoundingClientRect();
+      return { cat: getComputedStyle(e).textOverflow === "ellipsis", ngang: c.right <= b.right + 1 && b.right <= innerWidth, doc: c.height <= b.height + 6 }; })()`);
+    await xet(!!r && !r.cat && r.ngang && r.doc, `hiện đủ: ${ten.slice(0, 24)}… ${JSON.stringify(r)}`);
+  }
+});
+
 await kichBan("Xem lại ảnh: «Chụp lại» không gửi gì, chỉ «Gửi Ba Mẹ» mới gửi", async () => {
   await di("/tre/chup/l9?nv=t0");
   await doi("Ảnh 1/1 · Rửa chén sau bữa ăn");

@@ -52,7 +52,7 @@ export default function NhiemVu() {
       : x.trang_thai_con === "dang_lam" ? "Đang làm — chạm để làm tiếp" : tuCham ? CACH.tu_dong
       : cachNop(x).map((c) => CACH[c] ?? "Chụp ảnh").join(" hoặc ");          // #1152: Ba Mẹ cho nhiều cách ⇒ «Chụp ảnh hoặc Ghi âm»
     return (
-      <DongD key={x.id} ic={ic} tieu={x.ten} phu={phu} mo={kieu === "xong"} bam={kieu === "xong" || kieu === "cho" ? undefined : () => mo(x)}
+      <DongD key={x.id} ic={ic} du="tieu" tieu={x.ten} phu={phu} mo={kieu === "xong"} bam={kieu === "xong" || kieu === "cho" ? undefined : () => mo(x)}
         nhan={kieu === "lai" || (tuChoi && kieu === "lam") ? <PillD chu="Làm lại" ic="lap" loai="loi" /> : kieu === "cho" ? <PillD chu="Chờ duyệt" ic="dong_ho_cat" loai="cho" /> : undefined}
         phai={<SaoD chu={`+${x.sao ?? x.diem}`} mo={kieu === "xong"} />} />
     );

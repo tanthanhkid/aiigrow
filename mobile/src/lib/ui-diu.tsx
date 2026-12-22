@@ -104,15 +104,17 @@ export const IcO = ({ ic, co = 46, nen = D.ic }: { ic: TenIcon; co?: number; nen
   );
 };
 
-/** Dòng thẻ: ô icon + tiêu đề 17/800 + dòng phụ 14 + phần phải. */
-export function DongD({ ic, tieu, phu, phai, bam, nhan, mo }: { ic?: TenIcon; tieu: string; phu?: string; phai?: ReactNode; bam?: () => void; nhan?: ReactNode; mo?: boolean }) {
+/** Dòng thẻ: ô icon + tiêu đề 17/800 + dòng phụ 14 + phần phải. `du`: phần chứa tên nhiệm vụ ⇒ hiện đủ, thẻ cao theo chữ (#1420). */
+export function DongD({ ic, tieu, phu, phai, bam, nhan, mo, du }: {
+  ic?: TenIcon; tieu: string; phu?: string; phai?: ReactNode; bam?: () => void; nhan?: ReactNode; mo?: boolean; du?: "tieu" | "phu";
+}) {
   return (
     <TheD bam={bam} mong nhanDoc={phu ? `${tieu}. ${phu}` : tieu}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12, opacity: mo ? 0.6 : 1 }}>
         {ic ? <IcO ic={ic} co={46} /> : null}
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <ChuD kieu="rat" co={17} dong={1}>{tieu}</ChuD>
-          {phu ? <ChuD co={14} mau={D.chu2} dong={2}>{phu}</ChuD> : null}
+          <ChuD kieu="rat" co={17} dong={du === "tieu" ? undefined : 1}>{tieu}</ChuD>
+          {phu ? <ChuD co={14} mau={D.chu2} dong={du === "phu" ? undefined : 2}>{phu}</ChuD> : null}
           {nhan ? <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 }}>{nhan}</View> : null}
         </View>
         {phai}
