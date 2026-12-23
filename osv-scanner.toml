@@ -51,3 +51,36 @@ reason = "css-what 6.2.2 (mobile, qua react-native-svg → css-select 5): như t
 ignoreUntil = 2027-03-10
 id = "GHSA-9j36-46c5-8qff"
 reason = "css-what 6.2.2 (mobile, qua react-native-svg → css-select 5): như trên"
+
+# 23/12/2026 — domutils, cùng nhánh css-select với css-what ở trên: chỉ `react-native-svg/css` nạp css-select, app chỉ import
+# `react-native-svg` (Svg, SvgXml, SvgAst, parse). Bản vá 4.1.0 là major và chỉ ESM; css-select 5 khoá ^3, react-native-svg mới nhất (15.16.2) vẫn khoá css-select ^5.
+# Gỡ khi react-native-svg nâng css-select; có ai import `react-native-svg/css` thì phải rà lại.
+[[IgnoredVulns]]
+ignoreUntil = 2027-03-10
+id = "GHSA-42h4-gpjh-8xhf"
+reason = "domutils 3.2.2 (mobile, qua react-native-svg → css-select 5): removeSubsets() chậm; css-select chỉ nạp từ react-native-svg/css mà app không import; bản vá 4.1.0 là major, css-select 5 khoá ^3"
+
+[[IgnoredVulns]]
+ignoreUntil = 2027-03-10
+id = "GHSA-5pwf-qwq7-cwxj"
+reason = "domutils 3.2.2 (mobile, qua react-native-svg → css-select 5): như trên"
+
+[[IgnoredVulns]]
+ignoreUntil = 2027-03-10
+id = "GHSA-67qx-9g9r-35qr"
+reason = "domutils 3.2.2 (mobile, qua react-native-svg → css-select 5): như trên"
+
+[[IgnoredVulns]]
+ignoreUntil = 2027-03-10
+id = "GHSA-f3vc-4w2g-4762"
+reason = "domutils 3.2.2 (mobile, qua react-native-svg → css-select 5): như trên"
+
+[[IgnoredVulns]]
+ignoreUntil = 2027-03-10
+id = "GHSA-pvqx-4ghw-x6gp"
+reason = "domutils 3.2.2 (mobile, qua react-native-svg → css-select 5): như trên"
+
+[[IgnoredVulns]]
+ignoreUntil = 2027-03-10
+id = "GHSA-qx47-vpjg-465w"
+reason = "domutils 3.2.2 (mobile, qua react-native-svg → css-select 5): như trên"
