@@ -2,7 +2,7 @@
 // 18/11 #396 #397 — kem neumorphism, thẻ nổi bóng đôi, ô lõm, nút vàng kim chữ navy, tiêu đề Be Vietnam Pro ExtraBold). Token ở diu.ts — không dùng token Clay của Ba Mẹ. Mỗi thành phần chép đúng một lớp của kit: .tl/.phu (chữ), .b (nút 52), .the (thẻ),
 // .ic3 (ô icon tròn 46, icon nét navy — #442/#1078), .vong (vòng giờ), .phim/.cham4 (bàn phím PIN), .pill/.hh2 (nhãn), thanh tab 4 mục, tấm trượt «Đổi bé / Đăng xuất».
 import React, { useEffect, useState, type ReactNode } from "react";
-import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, Text, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, Text, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle } from "react-native-svg";
@@ -35,10 +35,14 @@ export const PhuD = ({ chu, giua, mau = D.chu2, co = 15 }: { chu: string; giua?:
 
 /** `do`: việc không làm lại được (Gỡ máy, #1183) — nền đỏ chữ trắng. */
 export type LoaiNutD = "chinh" | "phu" | "chu" | "vang" | "do";
-/** Nút (.b): `chinh` vàng kim chữ navy cao 52, nổi bóng đôi · `phu` kem lõm · `chu` liên kết chữ (≥ 44) · `vang` (sao) = vàng kim. Tắt = nền đặc kem sẫm chữ nâu. */
-export function NutD({ chu, bam, loai = "chinh", ic, dangChay, tat, nho, nhanDoc, style }: {
-  chu: string; bam?: () => void; loai?: LoaiNutD; ic?: TenIcon; dangChay?: boolean; tat?: boolean; nho?: boolean; nhanDoc?: string; style?: StyleProp<ViewStyle>;
+/** Nút (.b): `chinh` vàng kim chữ navy cao 52, nổi bóng đôi · `phu` kem lõm · `chu` liên kết chữ (≥ 44) · `vang` (sao) = vàng kim. Tắt = nền đặc kem sẫm chữ nâu.
+ *  `du` (#1429): chữ hiện đủ, không «…» — màn < 360 thì lề, khoảng icon (nút `nho`: cả cỡ chữ) gọn lại; vẫn thiếu chỗ (cỡ chữ hệ thống lớn) thì xuống dòng, nút cao theo chữ. */
+export function NutD({ chu, bam, loai = "chinh", ic, dangChay, tat, nho, du, nhanDoc, style }: {
+  chu: string; bam?: () => void; loai?: LoaiNutD; ic?: TenIcon; dangChay?: boolean; tat?: boolean; nho?: boolean; du?: boolean; nhanDoc?: string; style?: StyleProp<ViewStyle>;
 }) {
+  const hep = useWindowDimensions().width < 360;
+  const gon = !!du && hep;
+  const cao = nho ? KT.nutNho : KT.nut;
   const khoa = tat || dangChay || !bam;
   if (loai === "chu") {
     return (
@@ -54,12 +58,12 @@ export function NutD({ chu, bam, loai = "chinh", ic, dangChay, tat, nho, nhanDoc
   const mauChu = tat ? D.chu3 : doNut ? D.sang : D.chu;
   return (
     <Pressable onPress={bam} disabled={khoa} accessibilityRole="button" accessibilityLabel={nhanDoc ?? chu} accessibilityState={{ disabled: !!tat, busy: !!dangChay }}
-      style={({ pressed }) => [{ height: nho ? KT.nutNho : KT.nut, borderRadius: (nho ? KT.nutNho : KT.nut) / 2, backgroundColor: nen, flexDirection: "row",
-        alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 16, alignSelf: "stretch",
+      style={({ pressed }) => [{ ...(du ? { minHeight: cao, paddingVertical: 6 } : { height: cao }), borderRadius: cao / 2, backgroundColor: nen, flexDirection: "row",
+        alignItems: "center", justifyContent: "center", gap: gon ? 6 : 10, paddingHorizontal: gon ? 8 : 16, alignSelf: "stretch",
         backgroundImage: kim ? MEN_D.kim : undefined, boxShadow: (kim || doNut) && !pressed ? BONG_D.nut : BONG_D.lom,
         opacity: pressed ? 0.92 : 1, transform: [{ scale: pressed && !khoa ? 0.98 : 1 }] }, style]}>
       {dangChay ? <ActivityIndicator color={mauChu} /> : ic ? <IconNet ten={ic} co={22} mau={mauChu} /> : null}
-      <ChuD kieu="rat" co={nho ? 15.5 : 17} mau={mauChu} dong={1}>{chu}</ChuD>
+      <ChuD kieu="rat" co={nho ? (gon ? 14 : 15.5) : 17} mau={mauChu} dong={du ? undefined : 1} giua={du} style={du ? { flexShrink: 1 } : undefined}>{chu}</ChuD>
     </Pressable>
   );
 }
