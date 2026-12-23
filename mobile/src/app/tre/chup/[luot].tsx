@@ -365,9 +365,9 @@ function Camera({ ten, can, phu, ma, gui, dangChay, loi, xoaLoi, doi }: { ten: s
           {!duAnh(anh.length, can) ? <ChuD kieu="rat" co={14} mau={D.demChu} giua>{`Việc này cần ${can} ảnh — bấm ô «+» chụp thêm nhé`}</ChuD> : null}
           <LoiD loi={loi} />
           <View style={{ flexDirection: "row", gap: 10 }}>
-            <NutD chu="Chụp lại" ic="camera" loai="phu" style={{ flex: 1 }} tat={dangChay} bam={() => bo(Math.min(dangXem, anh.length - 1), true)} />
+            <NutD chu="Chụp lại" ic="camera" loai="phu" du style={{ flex: 1 }} tat={dangChay} bam={() => bo(Math.min(dangXem, anh.length - 1), true)} />
             {/* chưa đủ ảnh (xem lại từ «Ảnh 2/2», hoặc dữ liệu việc trước/sau tải xong sau khi đã chụp 1 ảnh) ⇒ chưa gửi được, chụp thêm bằng «+» */}
-            <NutD chu="Gửi Ba Mẹ" ic="gui" style={{ flex: 1 }} dangChay={dangChay} tat={!duAnh(anh.length, can)} bam={() => { xoaLoi(); gui(anh); }} />
+            <NutD chu="Gửi Ba Mẹ" ic="gui" du style={{ flex: 1 }} dangChay={dangChay} tat={!duAnh(anh.length, can)} bam={() => { xoaLoi(); gui(anh); }} />
           </View>
         </View>
       </SafeAreaView>

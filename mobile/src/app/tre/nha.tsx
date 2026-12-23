@@ -81,7 +81,7 @@ export default function Nha() {
       {!s.khoa && !moHet && gh ? <DongD ic={nha.gioiHan?.lyDoKhoa ? "dong_ho_cat" : "dongho"} tieu={gh.tieu} phu={gh.phu} /> : null}
       <TheSao sao={s.sao} no={s.no} het={s.hetSao} choThem={nha.diemChoDuyet || undefined} nhan={moHet ? "Sao để đổi quà" : "Sao của con"}
         nut={moHet ? { chu: "Đổi quà bằng sao", ic: "qua", bam: () => router.push("/tre/cua-hang") }
-          : { chu: "Chơi bằng sao · 1 sao = 1 phút", bam: () => router.push("/tre/choi") }} />
+          : { chu: "Chơi bằng sao · 1 sao = 1 phút", du: true, bam: () => router.push("/tre/choi") }} />
       {nha.canBoSung.map((x) => (
         <DongD key={x.id} ic="tro_lai" tieu="Ba Mẹ nhờ làm lại" du="phu" phu={x.ten} bam={() => router.push(`/tre/chup-lai/${x.luot}?nv=${x.id}`)} />
       ))}

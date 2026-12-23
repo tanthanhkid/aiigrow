@@ -387,6 +387,36 @@ await kichBan("#1420 Tên nhiệm vụ dài hiện đủ ở danh sách, không 
   }
 });
 
+// #1429: màn 320 hiện trọn chữ trên nút; từ 360 trở lên nút giữ nguyên (một dòng, cao và cỡ chữ như cũ)
+await kichBan("#1429 Nút «Chơi bằng sao», «Chụp lại», «Gửi Ba Mẹ» đủ chữ ở 320; 360 và 390 không đổi", async () => {
+  const khoRong = (width) => goi("Emulation.setDeviceMetricsOverride", { width, height: 844, deviceScaleFactor: 2, mobile: true });
+  const doNut = (chu) => js(`(() => { const b = [...document.querySelectorAll("[role=button]")].find((x) => x.innerText.trim() === ${JSON.stringify(chu)}); if (!b) return null;
+    const e = [...b.querySelectorAll("*")].filter((x) => x.textContent === ${JSON.stringify(chu)}).pop(); if (!e) return null;
+    const q = b.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(e); const r = [...g.getClientRects()].filter((x) => x.width > 1);
+    return { cat: getComputedStyle(e).textOverflow === "ellipsis" || e.scrollWidth > e.clientWidth + 1, trong: r.length > 0 && r.every((x) => x.left >= q.left && x.right <= q.right && x.top >= q.top && x.bottom <= q.bottom),
+      trai: q.left, phai: q.right, cao: q.height, dong: new Set(r.map((x) => Math.round(x.top))).size, co: parseFloat(getComputedStyle(e).fontSize) }; })()`);
+  const xetNut = async (chu, rong, cao, co) => {
+    const r = await doNut(chu);
+    await xet(!!r && !r.cat && r.trong && r.cao >= 44 && r.trai >= 0 && r.phai <= rong, `${rong}: «${chu}» đủ chữ trong nút ${JSON.stringify(r)}`);
+    if (rong >= 360) await xet(r?.dong === 1 && Math.abs(r.cao - cao) < 1 && r.co === co, `${rong}: «${chu}» một dòng, cao ${cao}, cỡ ${co}`);
+    return r;
+  };
+  try {
+    for (const rong of [320, 360, 390]) {
+      await khoRong(rong);
+      await di("/tre/nha");
+      await xet(await doi("Chơi bằng sao · 1 sao = 1 phút"), `${rong}: vào Nhà`);
+      await xetNut("Chơi bằng sao · 1 sao = 1 phút", rong, 46, 15.5);
+      await di("/tre/chup/l9?nv=t0");
+      await doi("Ảnh 1/1 · Rửa chén sau bữa ăn");
+      await sleep(800);
+      await xet(await chupAnh() && await doi("Ảnh rõ chưa con?"), `${rong}: chụp ⇒ Xem lại ảnh`);
+      const lai = await xetNut("Chụp lại", rong, 52, 17), gui = await xetNut("Gửi Ba Mẹ", rong, 52, 17);
+      await xet(!!lai && !!gui && lai.phai <= gui.trai, `${rong}: hai nút không đè nhau`);
+    }
+  } finally { await khoRong(390); }
+});
+
 // #1158: «Chụp lại» bỏ ảnh vừa chụp, không gửi gì; việc trước/sau chụp 2 ảnh (Ảnh 1/2 → Ảnh 2/2 → Xem lại ảnh), ✕ bỏ từng ảnh, gửi đủ các ảnh
 await kichBan("Xem lại ảnh: «Chụp lại» không gửi gì, chỉ «Gửi Ba Mẹ» mới gửi", async () => {
   await di("/tre/chup/l9?nv=t0");

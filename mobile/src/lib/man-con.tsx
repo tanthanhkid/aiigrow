@@ -94,7 +94,7 @@ export function ThePhut({ s, bam, nut, nut2 }: { s: SaoCon; bam?: () => void; nu
 }
 
 /** Thẻ sao (cdt-nha-chinh / Ví quà): «Sao của con · (đồng hồ cát) chờ duyệt +10» + «18 sao» to; hết sao mà còn nợ ⇒ màu cảnh báo + «Đang nợ Ba Mẹ 20 sao». Thẻ màu DUY NHẤT của màn. */
-export function TheSao({ sao, no = 0, het = sao <= 0, choThem, nut, nhan = "Sao của con" }: { sao: number; no?: number; het?: boolean; choThem?: number; nut?: { chu: string; bam: () => void; ic?: TenIcon }; nhan?: string }) {
+export function TheSao({ sao, no = 0, het = sao <= 0, choThem, nut, nhan = "Sao của con" }: { sao: number; no?: number; het?: boolean; choThem?: number; nut?: { chu: string; bam: () => void; ic?: TenIcon; du?: boolean }; nhan?: string }) {
   const am = no > 0 && het;
   const mau = am ? NO.chu : D.saoInk;
   return (
@@ -110,7 +110,7 @@ export function TheSao({ sao, no = 0, het = sao <= 0, choThem, nut, nhan = "Sao 
         </View>
       </View>
       {no > 0 ? <ChuD kieu="rat" co={13.5} mau={NO.chu}>{`Đang nợ Ba Mẹ ${soVN(no)} sao · sao nhiệm vụ trả nợ trước`}</ChuD> : null}
-      {nut ? <NutD chu={nut.chu} ic={nut.ic ?? "dongho"} bam={nut.bam} nho /> : null}
+      {nut ? <NutD chu={nut.chu} ic={nut.ic ?? "dongho"} bam={nut.bam} nho du={nut.du} /> : null}
     </TheD>
   );
 }
