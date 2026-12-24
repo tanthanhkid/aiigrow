@@ -84,6 +84,16 @@ AiiGrow.Core        (thư viện)                API client, DPAPI, Policy, AppL
   được phép ngay (không chờ máy chủ, cả khi mất mạng); ngoại lệ hết hạn ⇒ khoá lại theo `windows.khoaKhiHetNgoaiLe`; mất mạng ⇒ tự xét giờ ngủ / giờ học theo
   đồng hồ máy. Bài nộp lúc mất mạng lưu ở `ProgramData\AiiGrow\bai-cho` (mỗi bài một tệp), có mạng tự gửi (`BaiChoMang`, 12 giờ / 3 lần lỗi / 4xx bỏ).
 
+## Bộ gõ tiếng Việt trong tài khoản con (#1406)
+
+- Khay (`Tray/BoGoKhay.cs`, quyền của con) làm một lần mỗi lần con đăng nhập Windows; chọn gì ở `Core/BoGo.cs › Chon`:
+  UniKey / EVKey đang chạy ⇒ giữ · con đã bật bộ gõ Windows ⇒ giữ kiểu gõ, đặt lại mặc định · có UniKey / EVKey cài dùng chung ⇒ mở · còn lại ⇒ bật Telex của Windows
+  (`input.dll`: `InstallLayoutOrTip`, `SetDefaultLayoutOrTip`). Bộ gõ rời không chạy được ⇒ lui về Telex của Windows.
+- Chỉ chạy khi dịch vụ xác nhận đúng phiên của con (`TrayState.BoGoMay`) ⇒ HKCU của Ba Mẹ không bị đụng. Con mở UniKey sau đó ⇒ tắt Telex do AiiGrow bật.
+- Được chạy ở «Theo danh sách» và không tính phút: `Core/BoGo.cs › BoGoTinCay` — tệp trong Program Files, tệp và mọi thư mục chứa nó chỉ quản trị ghi được.
+- CHƯA thử trên Windows thật: gõ dấu ở Notepad / trình duyệt / ô nộp bài, Windows 10 và 11, tài khoản mới và có sẵn. UniKey / EVKey: AiiGrow không đọc được
+  nó đang ở chế độ Việt hay Anh, và cửa sổ cài đặt của nó có thể hiện khi mở.
+
 ## Máy dùng chung — chọn tên + PIN, quà bảng giá (thiết kế chốt 06/11, L13 L14 — `docs/KE-HOACH-KHOP-THIET-KE-0611.md`)
 
 - **Một tài khoản Windows giới hạn dùng chung** cho các bé (bộ cài bước 3: «Các con dùng chung 1 tài khoản giới hạn»; tạo mới = tài khoản `con` KHÔNG mật khẩu

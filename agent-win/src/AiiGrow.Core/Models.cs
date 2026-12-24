@@ -232,6 +232,8 @@ public sealed class AgentStatus
     /// <summary>#860: tên hiển thị các tài khoản quản trị (Administrators) chưa có mật khẩu — bé vào thẳng / bấm «Có» ở UAC là vượt mọi lớp chặn.
     /// [] = đã ổn; null (không gửi) = dịch vụ chưa kiểm xong lượt đầu.</summary>
     public List<string>? QuanTriTrong { get; set; }
+    /// <summary>#1406: bộ gõ tiếng Việt trong tài khoản con ở lần đăng nhập gần nhất (<see cref="KetQuaBoGo"/>); null = chưa biết ⇒ không gửi.</summary>
+    public string? BoGo { get; set; }
 }
 
 /// <summary>Tính <see cref="AgentStatus.Quyen"/> từ trạng thái thật (thuần, test được).</summary>

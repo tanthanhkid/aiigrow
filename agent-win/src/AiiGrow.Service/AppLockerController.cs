@@ -6,6 +6,7 @@ namespace AiiGrow.Service;
 public sealed class AppLockerController
 {
     private readonly ILogger<AppLockerController> _log;
+    private IReadOnlyList<string>? _boGo;
     private string? _lastKey;
     private DateTimeOffset _nextTry = DateTimeOffset.MinValue;
     private int _docLoi;      // số lần đọc chính sách lỗi liên tiếp khi gỡ
@@ -14,6 +15,9 @@ public sealed class AppLockerController
     public AppLockerController(ILogger<AppLockerController> log) { _log = log; }
 
     public bool Applied { get; private set; }
+
+    /// <summary>#1412: luật AppLocker trên máy khớp lượt <see cref="Reconcile"/> gần nhất (false = ghi / gỡ lỗi, đang chờ thử lại).</summary>
+    public bool KhopLuat { get; private set; }
 
     private bool? _khaDung;
     private bool? _khaDungTam;
@@ -48,9 +52,9 @@ public sealed class AppLockerController
     /// <param name="trinhDuyet">«Chặn theo lọc»: SID → trình duyệt được chạy (TrinhDuyetLoc) — chỉ những SID luật web đang áp.</param>
     /// <param name="chan">25/10: app Ba Mẹ đặt «Chặn» (Policy.BlockedApps) — có ⇒ thêm luật Deny cho SID Con ở MỌI mode (kể cả khi không «chỉ app học»).</param>
     public bool Reconcile(bool wantApply, IReadOnlyList<string> sids, IEnumerable<string> apps, IReadOnlyDictionary<string, IReadOnlyList<string>>? trinhDuyet = null,
-        IReadOnlyList<AppBiChan>? chan = null, IReadOnlyList<string>? thuMucCai = null, IReadOnlyList<ExePhuMuc>? exePhu = null, IEnumerable<string>? choPhepPhu = null)
+        IReadOnlyList<AppBiChan>? chan = null, IReadOnlyList<string>? thuMucCai = null, IReadOnlyList<ExePhuMuc>? exePhu = null, IEnumerable<string>? choPhepPhu = null, IReadOnlyList<string>? boGo = null)
     {
-        if (!KhaDung) { Applied = false; return false; }   // Win Home: không áp, không gỡ, không log mỗi nhịp
+        if (!KhaDung) { Applied = false; KhopLuat = true; return false; }   // Win Home: không áp, không gỡ, không log mỗi nhịp
         // 28/10: lần đầu sau khi dịch vụ khởi động (vd ngay sau khi tự cập nhật) — chữa máy bản cũ để lại Exe bật + Appx rỗng (Start đơ), kể cả khi
         // nhịp này không áp/gỡ (Apply/Remove cũng tự sửa + báo khi thấy chính sách cũ hỏng). Đọc/ghi lỗi ⇒ thử lại sau 60 giây, tối đa 10 lần
         // (không chạy PowerShell mỗi nhịp 5 giây — review #170)
@@ -77,12 +81,15 @@ public sealed class AppLockerController
         var tapPhu = want && wantApply && exePhu is { Count: > 0 } ? AppLockerXml.TapChoPhep(choPhepPhu ?? apps) : null;   // #1015: cùng tập cho vân tay và lúc sinh luật
         var vtPhu = tapPhu != null ? ExePhuAppLocker.VanTay(exePhu, tapPhu) : "";
         var key = want ? (boCai == null ? "" : "bc=" + string.Join(",", boCai.Select(b => b.Data)) + "|") + string.Join(";", ds) + "|" + (wantApply ? string.Join(",", list) + "#" + (thuMucCai == null ? "-" : string.Join(",", thuMucCai)) : "-") + "|" + ChanAppThat.VanTay(luatChan) + "|" + string.Join(";", td.OrderBy(x => x.Key).Select(x => x.Key + "=" + string.Join(",", x.Value))) : "off";
+        _boGo = boGo;   // #1406: Apply đọc khi sinh luật
+        if (want && wantApply && boGo is { Count: > 0 }) key += "|bg=" + string.Join(",", boGo);
         if (vtPhu.Length > 0) key += "|phu=" + vtPhu;
-        if (key == _lastKey) return Applied;
+        KhopLuat = key == _lastKey;
+        if (KhopLuat) return Applied;
         if (DateTimeOffset.UtcNow < _nextTry) return Applied;
 
         bool ok = want ? Apply(ds, list, td, wantApply, luatChan, thuMucCai, boCai, wantApply ? exePhu : null, tapPhu) : Remove();
-        if (ok) { _lastKey = key; Applied = want; }
+        if (ok) { _lastKey = key; Applied = want; KhopLuat = true; }
         else _nextTry = DateTimeOffset.UtcNow.AddSeconds(60);
         return Applied;
     }
@@ -232,7 +239,7 @@ public sealed class AppLockerController
             var cu = ReadExisting(out var loiDoc);
             _docLoi = loiDoc ? _docLoi + 1 : 0;
             if (loiDoc && _docLoi < AppLockerXml.DocLoiToiDa) return false;
-            var opt = new AppLockerOptions { ChildSids = sids, AllowedApps = apps, ThuMucCai = thuMucCai, TrinhDuyetTheoSid = trinhDuyet, BoCaiBam = boCai, ExePhu = exePhu, ChoPhepExePhu = tapPhu };
+            var opt = new AppLockerOptions { ChildSids = sids, AllowedApps = apps, ThuMucCai = thuMucCai, TrinhDuyetTheoSid = trinhDuyet, BoCaiBam = boCai, ExePhu = exePhu, ChoPhepExePhu = tapPhu, BoGo = _boGo };
             var xml = chan is { Count: > 0 } ? AppLockerXml.MergeChanApp(cu, sids, chan, hoc ? opt : null) : AppLockerXml.Merge(cu, opt);
             // chỉ khi đệm đã biên dịch còn (AppID đang áp đúng chính sách này); đệm bị xoá ⇒ ghi lại để AppID dựng lại đệm
             if (!loiDoc && AppLockerXml.CungChinhSach(cu, xml) && (AppLockerDem.SoTepDem() > 0 || AppLockerDem.ChinhSachRong(xml)))

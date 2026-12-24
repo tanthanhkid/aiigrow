@@ -383,6 +383,31 @@ public sealed class WindowsWebPolicyRegistry : IWebPolicyRegistry
     /// Một chỗ khai báo P/Invoke cho cả dịch vụ và khay.</summary>
     public static bool LamMoiChinhSach(bool may) => RefreshPolicyEx(may, RP_FORCE);
 
+    [System.Runtime.InteropServices.DllImport("userenv.dll", SetLastError = true)]
+    private static extern bool RegisterGPNotification(Microsoft.Win32.SafeHandles.SafeWaitHandle hEvent, bool bMachine);
+    [System.Runtime.InteropServices.DllImport("userenv.dll", SetLastError = true)]
+    private static extern bool UnregisterGPNotification(Microsoft.Win32.SafeHandles.SafeWaitHandle hEvent);
+
+    /// <summary>#1412: làm mới chính sách của người dùng đang chạy tiến trình và chờ ĐÚNG tín hiệu Group Policy mà Chrome / Edge / Cốc Cốc nghe để đọc lại
+    /// registry (RegisterGPNotification). true = tín hiệu đã phát sau lời gọi này; false = quá <paramref name="han"/> / Windows từ chối.</summary>
+    public static bool LamMoiVaChoTinHieu(TimeSpan han)
+    {
+        using var nguoiDung = new ManualResetEvent(false);
+        using var may = new ManualResetEvent(false);
+        if (!RegisterGPNotification(nguoiDung.SafeWaitHandle, false)) return false;
+        var coMay = false;
+        try
+        {
+            coMay = RegisterGPNotification(may.SafeWaitHandle, true);   // trình duyệt đọc lại cả hai loại khi nhận một trong hai tín hiệu
+            return LamMoiChinhSach(may: false) && WaitHandle.WaitAny(new WaitHandle[] { nguoiDung, may }, han) != WaitHandle.WaitTimeout;
+        }
+        finally
+        {
+            UnregisterGPNotification(nguoiDung.SafeWaitHandle);
+            if (coMay) UnregisterGPNotification(may.SafeWaitHandle);
+        }
+    }
+
     /// <summary>Báo trình duyệt đọc lại chính sách NGAY. Chrome / Edge / Cốc Cốc chỉ đọc lại registry khi nhận tín hiệu Group Policy
     /// (RegisterGPNotification) hoặc theo chu kỳ dài — ghi registry xong mà không báo thì tải lại trang vẫn vào được, phải tắt hẳn trình duyệt
     /// (Thanh thử YouTube 24/10). RefreshPolicyEx chạy xử lý chính sách cục bộ (cả máy không vào domain) rồi phát tín hiệu đó; không được thì gpupdate.
