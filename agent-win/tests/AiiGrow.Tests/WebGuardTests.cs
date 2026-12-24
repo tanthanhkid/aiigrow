@@ -92,6 +92,16 @@ public class WebPolicyTests
         Assert.Contains("x.com", cho);
     }
 
+    /// <summary>#1395: «edu» đi từ JSON máy chủ tới URLAllowlist đúng dạng trình duyệt hiểu (không «*.edu», không «.edu»); trang con bị chặn vẫn nằm trong URLBlocklist.</summary>
+    [Fact]
+    public void Lap_MucEduMotNhan_VaTrangConBiChan()
+    {
+        var p = WebPolicy.Parse("""{"windows":{"web":{"cheDo":"chi_cho_phep","chan":["vio.edu.vn","mit.edu"],"cho":["edu","edu.vn","com","vn"]}}}""")!;
+        var (chan, cho) = WebPolicyKeys.Lap(p, "aiigrow.vn");
+        Assert.Equal(new[] { "*", "mit.edu", "vio.edu.vn" }, chan);
+        Assert.Equal(new[] { "chrome://*", "edge://*", "brave://*", "coccoc://*", "aiigrow.vn", "edu", "edu.vn" }, cho);
+    }
+
     [Fact]
     public void Lap_ChanTran()
     {

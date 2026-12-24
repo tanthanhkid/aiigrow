@@ -49,6 +49,40 @@ public class TrangChanWebMoRongTests
     }
 }
 
+/// <summary>#1395: mục trang học tự động «edu» / «edu.vn» trong danh sách cho — chỉ khớp đúng đuôi, mục chặn cụ thể hơn thắng.</summary>
+public class TrangChanWebTrangHocTests
+{
+    private static readonly string[] Cho = { "edu", "edu.vn" };
+    private static readonly string[] Chan = { "vio.edu.vn", "web.mit.edu" };
+
+    [Theory]
+    [InlineData("scratch.mit.edu", null)]
+    [InlineData("lms.hcmus.edu.vn", null)]
+    [InlineData("vio.edu.vn", "vio.edu.vn")]
+    [InlineData("www.vio.edu.vn", "vio.edu.vn")]
+    [InlineData("web.mit.edu", "web.mit.edu")]
+    [InlineData("education.com", "education.com")]
+    [InlineData("myedu.com", "myedu.com")]
+    [InlineData("fakeedu.vn", "fakeedu.vn")]
+    [InlineData("edu.com.vn", "edu.com.vn")]
+    public void TheoDanhSach(string mien, string? mong)
+    {
+        Assert.Equal(mong, TrangChanWeb.TimMien(mien + " - Microsoft Edge", Chan, Cho, chiChoPhep: true, mayChu: "aiigrow.vn"));
+        // hộp chặn tự đóng khi trang «đã được cho» ⇒ phải cùng kết luận
+        Assert.Equal(mong == null, ManChanView.WebDaCho(mien, Cho, Chan));
+    }
+
+    [Theory]
+    [InlineData("vio.edu.vn", "vio.edu.vn")]
+    [InlineData("scratch.mit.edu", null)]
+    public void MoHet_MucChoRongKhongCheTrangConBiChan(string mien, string? mong)
+        => Assert.Equal(mong, TrangChanWeb.TimMien(mien + " - Microsoft Edge", Chan, Cho));
+
+    [Fact]
+    public void MucChoCuTheHon_ThangMucChanRong()
+        => Assert.Null(TrangChanWeb.TimMien("vio.edu.vn - Microsoft Edge", new[] { "edu.vn" }, new[] { "vio.edu.vn" }, chiChoPhep: true));
+}
+
 /// <summary>#741 test 28/11 (Edge, «Theo danh sách»): trang chặn tiktok.com — tiêu đề «www.tiktok.com - Profile 1 - Microsoft Edge», tiktok.com KHÔNG có trong danh sách chặn
 /// (chế độ chỉ cho phép chặn «*»). Hộp chặn app bật lặp mỗi nhịp đóng app ⇒ đóng không được.</summary>
 public class TrangChanWebTheoDanhSachTests

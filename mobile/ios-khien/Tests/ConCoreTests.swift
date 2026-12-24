@@ -985,6 +985,25 @@ final class SaoAppWebTests: XCTestCase {
     XCTAssertNil(TinhKhien.lucNay(cu, now: vn(26, 10), dung: nil).danhSach)
   }
 
+  /// #1395: «edu» không vào ManagedSettings, trang .edu có mục riêng vẫn mở. Ba Mẹ bỏ một trang .edu.vn ⇒ «edu.vn» vẫn mở (các trang trường khác không đóng theo),
+  /// kế hoạch ghi cảnh báo giới hạn của iOS.
+  func testTrangHocMotNhanTrenIOS() throws {
+    func keHoach(chan: String) throws -> KeHoach {
+      let hoc = #""hoc":[{"muc":"edu","kieu":"web"},{"muc":"edu.vn","kieu":"web"},{"muc":"scratch.mit.edu","kieu":"web"},{"muc":"olm.edu.vn","kieu":"web"}]"#
+      let s = String(decoding: nhipMau(webChan: chan), as: UTF8.self)
+        .replacingOccurrences(of: #""hoc":[{"muc":"khanacademy.org","kieu":"web"}]"#, with: hoc)
+        .replacingOccurrences(of: #""chuaXep":"chan"}"#, with: #""chuaXep":"chan","cheDo":"theo_danh_sach"}"#)
+      return LapKeHoach.tu(try doc(Data(s.utf8)), now: vn(26, 10))
+    }
+    let thuong = try keHoach(chan: #"["tiktok.com","fakeedu.vn"]"#)
+    XCTAssertEqual(thuong.webKhongTinhPhut, ["edu.vn", "scratch.mit.edu", "olm.edu.vn"])
+    XCTAssertTrue(thuong.canhBao.isEmpty)
+    let biChan = try keHoach(chan: #"["vio.edu.vn"]"#)
+    XCTAssertEqual(biChan.webKhongTinhPhut, thuong.webKhongTinhPhut)
+    XCTAssertEqual(TinhKhien.lucNay(biChan, now: vn(26, 10), dung: nil).webDuocMo?.contains("edu.vn"), true)
+    XCTAssertEqual(biChan.canhBao.count, 1)
+  }
+
   func testDanhSachTatKhiMoHoanToan() throws {
     let kh = LapKeHoach.tu(try nhip(sao: no, cheDo: "theo_danh_sach"), now: vn(26, 10))
     let k = TinhKhien.lucNay(kh, now: vn(26, 10), dung: nil, moOfflineDen: vn(26, 11))
