@@ -34,8 +34,9 @@ export default async function () {
       await w.m(`con/${id}/diem`, { tok: be.bm, body: { delta: SAO_EM - vi0.sao, lyDo: "Sao thử nghiệm thu" } });
       return id;
     };
-    /** Bé nào đang được chọn ở hàng chọn bé (Hôm nay) — null = không có hàng / không bé nào được chọn. */
-    const beDangChon = (...ten) => w.js(`[...document.querySelectorAll('[role=tab][aria-selected=true]')].map((x) => x.getAttribute("aria-label")).find((x) => ${JSON.stringify(ten)}.includes(x)) ?? null`);
+    /** Bé nào đang được chọn ở hàng chọn bé (Hôm nay) — null = không có hàng / không bé nào được chọn. Nhãn = «<bé>» hoặc «<bé>, N việc chờ Ba Mẹ» (#1432). */
+    const beDangChon = (...ten) => w.js(`(() => { const nhan = [...document.querySelectorAll('[role=tab][aria-selected=true]')].map((x) => x.getAttribute("aria-label") ?? "");
+      return ${JSON.stringify(ten)}.find((t) => nhan.some((x) => x === t || x.startsWith(t + ", "))) ?? null; })()`);
     const dongBo = (be, phut) => w.may("dong-bo", { tok: be.tok, body: {
       clientTime: w.gio().toISOString(), status: { agent: "windows", version: "0.2.47", online: true, childSessionActive: true },
       usage: phut > 0 ? [{ muc: "robloxplayerbeta.exe", phut, day: "2026-12-01", cuoiLuc: new Date(w.gio().getTime() - 3000).toISOString() }] : [] } });

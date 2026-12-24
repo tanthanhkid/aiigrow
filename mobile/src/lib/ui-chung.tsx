@@ -2,7 +2,7 @@
 //  · HangChonBe  — hàng chọn bé: ảnh tròn chữ cái + chip sao dưới tên (bé nợ ⇒ «−20 sao» chữ đỏ #A2412C trên chip lõm kem); tuỳ chọn «Tất cả».
 //  · DauTroi     — #1278 dải «trời buổi sáng» đầu 5 tab chính (gradient kem vàng, mây, mặt trời mờ; bo 2 góc dưới; tiêu đề 30 + chip số liệu).
 //  · VienBeDangXem — #1278 viên «bé đang xem» trong dải trời (Việc & quà · App & web · Báo cáo).
-//  · DongBeDangXem — #1273 dòng «bé đang xem» dưới tiêu đề Việc & quà · App & web · Báo cáo · Giao việc (chỉ hiện, không chọn bé — đổi bé ở Hôm nay).
+//  · DongBeDangXem — #1273 dòng «bé đang xem» dưới tiêu đề Việc & quà · App & web · Báo cáo · Giao việc (không chọn bé tại chỗ — chạm ⇒ mở Hôm nay để đổi, #1433).
 //  · ChipChonBe  — #1134 hàng chip chọn bé chuẩn dưới tiêu đề tab (cao 40, chấm màu hồ sơ, đang chọn navy chữ kem; tuỳ chọn «Cả nhà» đầu hàng).
 //  · ThanhPhan   — #1134 thanh hai phần lõm «Việc | Quà» (phần đang mở navy chữ vàng).
 //  · NutThemTren — #1303 nút «＋ Thêm việc · chọn sẵn hoặc tự đặt» ngay dưới thanh «Việc | Quà» (ô vàng 32 + chữ, rộng hết ngang).
@@ -16,6 +16,7 @@ import { BONG, KHOI } from "./clay";
 import { chuVien, saoTu, VienSao } from "./so-sao";
 import { DaiCon } from "./ui-viec";
 import { mauCon } from "./hang-ngay";
+import { veHomNay } from "./ve-hom-nay";
 import { docSoNguyen, loiSoTrongKhoang, soCoDauGo } from "./so-nguyen";
 import { Avt, BangTruot, BaoLoi, Chu, F, Icon, Icon3D, IconNet, M, Nut, ONhap, Rob, TROI_TREN, type LinhVat, type TenIcon } from "./ui";
 
@@ -55,26 +56,35 @@ export function HangChonBe<T extends Be>({ ds, chon, doi, tatCa, them, so, ic, n
   );
 }
 
+/** Nới vùng chạm trên web (react-native-web bỏ qua hitSlop): lớp trong suốt ló trên dưới nút, là con của nút nên chạm vào đó cũng là chạm nút. */
+const NoiCham = ({ them }: { them: number }) => <View style={{ position: "absolute", left: 0, right: 0, top: -them, bottom: -them }} />;
+
 /**
  * #1273 (Nghi 11/12, Bàn «Tab Báo cáo», «Ứng dụng trên máy»): hàng chọn bé chỉ còn ở Hôm nay và Cả nhà. Các tab theo bé đang chọn (lib/be-dang-chon)
- * thay hàng chọn bằng MỘT dòng nhỏ dưới tiêu đề: vòng tròn 28 (navy chữ vàng / ảnh bé) + tên + «· N sao» + chữ nhỏ «Đổi bé ở Hôm nay». Không bấm chọn bé.
+ * thay hàng chọn bằng MỘT dòng nhỏ dưới tiêu đề: vòng tròn 28 (navy chữ vàng / ảnh bé) + tên + «· N sao» + chữ nhỏ «Đổi bé ở Hôm nay». Không chọn bé tại chỗ;
+ * #1433: chạm dòng ⇒ mở tab Hôm nay.
  * Nhà một bé ⇒ không có gì để đổi: màn gọi không vẽ dòng này, hoặc vẽ với `doi={false}`.
  */
-/** `doi` (mặc định có): chữ «Đổi bé ở Hôm nay» — nhà một bé không có gì để đổi ⇒ `doi={false}` (Giao việc / Thêm quà, #1328). */
+/** `doi` (mặc định có): chữ «Đổi bé ở Hôm nay» — nhà một bé không có gì để đổi ⇒ `doi={false}`, không bấm được (Giao việc / Thêm quà, #1328). */
 export function DongBeDangXem({ be, doi = true }: { be: Be; doi?: boolean }) {
   const sao = chuVien(saoTu(be));
   // màn 320 (CI 11/12, CAT-NGAN «· 1…»): ba chữ cùng co ⇒ số sao và «Đổi bé…» bị cắt còn 1–2 ký tự. Số sao và «Đổi bé ở Hôm nay» giữ nguyên
   // (máy hẹp: «Đổi bé ở Hôm nay» xuống hai dòng sát phải), chỉ tên bé co lại.
   const hep = useWindowDimensions().width < 360;
-  return (
-    <View accessible accessibilityLabel={`Đang xem ${be.ten}, ${sao}${doi ? ". Đổi bé ở Hôm nay" : ""}`} testID="dong-be-dang-xem"
-      style={{ flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 4, marginTop: -4 }}>
+  const kieu = { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 4, marginTop: -4 } as const;
+  const noi = (
+    <>
       <Avt ten={be.ten} con={be} co={28} />
       <Chu kieu="rat" co={14.5} mau={M.chinhInk} dong={1} style={{ flexShrink: 1 }}>{be.ten}</Chu>
       <Chu kieu="dam" co={13.5} mau={M.chu2} dong={1} style={{ flexShrink: 0 }}>· {sao}</Chu>
       {doi ? <Chu kieu="dam" co={12} mau={M.chu3} dong={hep ? 2 : 1}
         style={{ marginLeft: "auto", paddingLeft: 6, flexShrink: 0, ...(hep ? { maxWidth: 70, textAlign: "right" } : null) }}>Đổi bé ở Hôm nay</Chu> : null}
-    </View>
+    </>
+  );
+  if (!doi) return <View accessible accessibilityLabel={`Đang xem ${be.ten}, ${sao}`} testID="dong-be-dang-xem" style={kieu}>{noi}</View>;
+  return (
+    <Pressable onPress={() => veHomNay(false)} accessibilityRole="button" accessibilityLabel={`Đang xem ${be.ten}, ${sao}. Đổi bé ở Hôm nay`} testID="dong-be-dang-xem"
+      hitSlop={{ top: 8, bottom: 8 }} style={({ pressed }) => [kieu, pressed && { opacity: 0.7 }]}><NoiCham them={8} />{noi}</Pressable>
   );
 }
 
@@ -160,24 +170,31 @@ function VongNho({ co, tiLe, children }: { co: number; tiLe?: number; children: 
 
 /**
  * #1278 (Bàn Ứng dụng trên máy .bexem, Tab Báo cáo .be, Tab Nhiệm vụ .be): viên «bé đang xem» trong dải trời — viên kem cao 34: vòng tiến độ + avatar navy chữ vàng,
- * tên, «· N sao» (nợ ⇒ đỏ #A2412C), «Đổi bé ở Hôm nay ›» bên phải. Chỉ hiện, không chọn bé (đổi bé ở Hôm nay — #1273). Nhà một bé: màn không vẽ viên này.
+ * tên, «· N sao» (nợ ⇒ đỏ #A2412C), «Đổi bé ở Hôm nay ›» bên phải. Không chọn bé tại chỗ (#1273): chạm viên ⇒ mở tab Hôm nay (#1433). Nhà một bé: màn không vẽ viên này.
  * `tienDo` = việc hôm nay đã xong / tổng (0..1), không có ⇒ vòng chỉ có rãnh.
  */
-export function VienBeDangXem({ be, tienDo, gon }: { be: Be; tienDo?: number; /** #1304 (Bàn them-gftgyspn .be): viên gọn cùng hàng chọn tuần — không giãn hết hàng, bỏ chữ «Đổi bé ở Hôm nay ›» (nhãn đọc vẫn giữ) */ gon?: boolean }) {
+export function VienBeDangXem({ be, tienDo, gon }: { be: Be; tienDo?: number; /** #1304 (Bàn them-gftgyspn .be): viên gọn cùng hàng chọn tuần — không giãn hết hàng, bỏ chữ «Đổi bé ở Hôm nay ›» (nhãn đọc vẫn giữ), không bấm được */ gon?: boolean }) {
   const s = saoTu(be), sao = chuVien(s);
   // #1289 (CI 11/12, CAT-NGAN ở 320px): số sao và «Đổi bé ở Hôm nay ›» không co; máy hẹp ⇒ «Đổi bé…» hai dòng sát phải, chỉ tên bé co lại
   // #1304: viên gọn ở 320px nằm cạnh viên chọn tuần ⇒ khe/đệm nhỏ hơn chút để tên bé còn ≥ 5–6 chữ trước «…» (luật CAT-NGAN cần ≥ 4)
   const hep = useWindowDimensions().width < TROI_HEP;
-  return (
-    <View accessible accessibilityLabel={`Đang xem ${be.ten}, ${sao}. Đổi bé ở Hôm nay`} testID="dong-be-dang-xem"
-      style={{ ...(gon ? { flexShrink: 1, minWidth: 0 } : { alignSelf: "stretch" as const }), height: 34, flexDirection: "row", alignItems: "center", gap: gon && hep ? 5 : 7, paddingLeft: 3, paddingRight: gon && hep ? 9 : 12, borderRadius: 17,
-        backgroundColor: "#FFFBF5", boxShadow: "0px 3px 8px -2px rgba(120,98,70,0.35), inset 0px 1px 0px #FFFFFF" }}>
+  const nhan = `Đang xem ${be.ten}, ${sao}. Đổi bé ở Hôm nay`;
+  const kieu = { ...(gon ? { flexShrink: 1, minWidth: 0 } : { alignSelf: "stretch" as const }), height: 34, flexDirection: "row" as const, alignItems: "center" as const, gap: gon && hep ? 5 : 7, paddingLeft: 3, paddingRight: gon && hep ? 9 : 12, borderRadius: 17,
+        backgroundColor: "#FFFBF5", boxShadow: "0px 3px 8px -2px rgba(120,98,70,0.35), inset 0px 1px 0px #FFFFFF" };
+  const noi = (
+    <>
       <VongNho co={30} tiLe={tienDo}><Avt ten={be.ten} con={be} co={24} /></VongNho>
       <Chu kieu="rat" co={13.5} mau={M.chinhInk} dong={1} style={{ flexShrink: 1 }}>{be.ten}</Chu>
       <Chu kieu="rat" co={12.5} mau={s.no > 0 ? "#A2412C" : M.chu2} dong={1} style={{ flexShrink: 0 }}>· {sao}</Chu>
       {gon ? null : <Chu kieu="dam" co={11} mau={M.chu3} dong={hep ? 2 : 1}
         style={{ marginLeft: "auto", paddingLeft: 6, flexShrink: 0, ...(hep ? { maxWidth: 64, lineHeight: 13, textAlign: "right" as const } : null) }}>Đổi bé ở Hôm nay ›</Chu>}
-    </View>
+    </>
+  );
+  if (gon) return <View accessible accessibilityLabel={nhan} testID="dong-be-dang-xem" style={kieu}>{noi}</View>;
+  // viên cao 34 ⇒ nới 5 trên dưới cho vùng chạm 44
+  return (
+    <Pressable onPress={() => veHomNay(true)} accessibilityRole="button" accessibilityLabel={nhan} testID="dong-be-dang-xem"
+      hitSlop={{ top: 5, bottom: 5 }} style={({ pressed }) => [kieu, pressed && { opacity: 0.7 }]}><NoiCham them={5} />{noi}</Pressable>
   );
 }
 

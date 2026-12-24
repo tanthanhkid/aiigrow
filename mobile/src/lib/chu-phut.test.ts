@@ -1,13 +1,16 @@
 // node --test src/lib/chu-phut.test.ts — #697: một hàm định dạng phút cho mọi màn (185 phút ⇒ «3 giờ 5 phút» ở mọi nơi).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chuPhut } from "./chu-phut.ts";
+import { chuImLau, chuPhut } from "./chu-phut.ts";
 import { dongGioiHanTre, tomTatGioiHan } from "./gioi-han.ts";
 import { tieuTheChinh } from "./tieu-the-chinh.ts";
 
 test("chuPhut: dưới 60 giữ phút, từ 60 đổi giờ", () => {
   assert.deepEqual([0, 1, 45, 59, 60, 90, 185, 240, -3, 44.6].map(chuPhut),
     ["0 phút", "1 phút", "45 phút", "59 phút", "1 giờ", "1 giờ 30 phút", "3 giờ 5 phút", "4 giờ", "0 phút", "45 phút"]);
+});
+test("#1435 chuImLau: cùng ngưỡng máy chủ — dưới 120 phút ghi phút, dưới 48 giờ ghi giờ, còn lại ghi ngày", () => {
+  assert.deepEqual([45, 119, 120, 180, 2879, 2880, 7217].map(chuImLau), ["45 phút", "119 phút", "2 giờ", "3 giờ", "48 giờ", "2 ngày", "5 ngày"]);
 });
 test("tóm tắt giới hạn: hai số đều có đơn vị (không còn «60 · T7, CN 90 phút»)", () => {
   assert.deepEqual(tomTatGioiHan({ ngayThuong: 60, cuoiTuan: 90, moiLuot: 0 }), { tren: "T2–T6 1 giờ · T7–CN 1 giờ 30 phút" });

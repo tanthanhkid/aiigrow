@@ -26,6 +26,9 @@ const NGAN: Record<string, string> = { ba_me_mua: "Ba Mẹ mua", qua_nha: "Quà 
 /** Câu phụ dưới tên nhóm (chữ của bàn dlul0jlr). */
 const MO_TA: Record<string, string> = { ba_me_mua: "Ba Mẹ mua trước, con đủ sao thì nhận", qua_nha: "Ba Mẹ tự trao · con đổi bao nhiêu lần cũng được" };
 
+// Quà đã chạm ＋ giữ theo bé khi rời màn (#1433: chạm dòng bé ⇒ mở Hôm nay, màn này đóng) — không mất im lặng, cùng cách Giao việc (#756)
+const chonGiu = new Map<string, string[]>();
+
 export default function ThuVienQua() {
   const { con } = useLocalSearchParams<{ con?: string }>();
   const { d, loi, matMang, tai } = useTai(async () => {
@@ -35,7 +38,8 @@ export default function ThuVienQua() {
     return { nhom: tv.nhom.filter((g) => MUA_QUA_BAT || g.ma !== "ba_me_mua"), ten: be?.ten ?? null, be, nhieuCon: g.con.length > 1 };
   });
   const [loc, setLoc] = useState<string | null>(null);
-  const [chon, setChon] = useState<string[]>([]);
+  const [chon, setChon0] = useState<string[]>(() => chonGiu.get(con ?? "") ?? []);
+  const setChon = (f: (x: string[]) => string[]) => setChon0((x) => { const n = f(x); chonGiu.set(con ?? "", n); return n; });
   // #502: «Ba Mẹ mua» có số lượng — +/− «Đang có: N» như bước quà Lần đầu; quà nhà không đếm (bấm + để thêm)
   const [sl, setSl] = useState<Record<string, number>>({});
   const { lam, loi: loiLam, dangChay } = useLam();
@@ -45,10 +49,13 @@ export default function ThuVienQua() {
   const goc = (m: MauQua) => m.dangCo ?? (m.daCo ? 1 : 0);   // quà cũ không đếm (dangCo null) = đang có 1, không phải «Hết»
   const soMua = (m: MauQua) => sl[m.ma] ?? goc(m);
   const doiMua = d.nhom.filter((g) => g.ma === "ba_me_mua").flatMap((g) => g.ds).filter((m) => soMua(m) !== goc(m) && (soMua(m) > 0 || m.daCo));
-  const soDoi = chon.length + doiMua.length;
+  const daCo = new Set(d.nhom.flatMap((g) => g.ds).filter((m) => m.daCo).map((m) => m.ma));
+  const chonThat = chon.filter((ma) => !daCo.has(ma));   // lựa chọn giữ lại mà quà đã được thêm ở chỗ khác ⇒ bỏ
+  const soDoi = chonThat.length + doiMua.length;
   const them = () => lam(async () => {
     const soLuong = Object.fromEntries(doiMua.map((m) => [m.ma, soMua(m)]));
-    const r = await bm.goi<{ taoMoi: number }>("qua/thu-vien", { mau: [...chon, ...doiMua.map((m) => m.ma)], ...(doiMua.length ? { soLuong } : {}), ...(con ? { con } : {}) });
+    const r = await bm.goi<{ taoMoi: number }>("qua/thu-vien", { mau: [...chonThat, ...doiMua.map((m) => m.ma)], ...(doiMua.length ? { soLuong } : {}), ...(con ? { con } : {}) });
+    chonGiu.delete(con ?? "");
     baoKhiVe(r.taoMoi ? `Đã thêm ${r.taoMoi} quà${d.ten ? ` cho ${d.ten}` : ""}` : "Đã cập nhật số lượng quà");
     veTabQua(con);
   });

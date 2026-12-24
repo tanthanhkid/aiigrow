@@ -1626,6 +1626,18 @@ await kichBan("Thông báo #1281: chuông đếm chưa đọc ⇒ mở màn khô
   await di("/hom-nay");
   xet(await coChon('[aria-label="Thông báo, 3 chưa đọc"]'), "chuông báo 3 chưa đọc");
   xet(await doi("3 chưa đọc"), "#1318: dưới chuông ghi «3 chưa đọc» (Bàn bm2-trang-chu .chuong .cd)");
+  // #1434: chữ không bị cắt «74 chư…» (innerText vẫn đủ chữ khi bị cắt ⇒ đo khung) và không ló khỏi mép phải màn
+  const duChu = (can) => js(`(() => { const e = [...document.querySelectorAll('[aria-hidden="true"]')].find((x) => x.innerText?.trim() === ${JSON.stringify(can)} && x.getBoundingClientRect().width > 0); if (!e) return false;
+    const r = document.createRange(); r.selectNodeContents(e); return e.scrollWidth <= e.clientWidth + 1 && r.getBoundingClientRect().right <= innerWidth; })()`);
+  xet(await duChu("3 chưa đọc"), "#1434: «3 chưa đọc» hiện đủ chữ");
+  for (const [so, can] of [[74, "74 chưa đọc"], [120, "99+ chưa đọc"]]) {
+    kb["GET thong-bao"] = { ...coBan["GET thong-bao"], soChuaDoc: so };
+    await di("/hom-nay");
+    xet(await doi(can) && await duChu(can), `#1434: «${can}» hiện đủ chữ`);
+  }
+  kb["GET thong-bao"] = coBan["GET thong-bao"];
+  await di("/hom-nay");
+  await coChon('[aria-label="Thông báo, 3 chưa đọc"]');
   await bamChon('[aria-label="Thông báo, 3 chưa đọc"]');
   xet(await doi(`${KEN} vừa nộp 3 nhiệm vụ`), "gộp 3 nhiệm vụ nộp liền nhau");
   xet(await doi("3 chưa đọc"), "«• 3 chưa đọc» (Bàn .tomtat)");
@@ -1897,6 +1909,31 @@ await kichBan("Hôm nay #1280: «Cần Ba Mẹ để ý» chỉ 3 thông báo m�
   xet(await doi("Cần trả lời"), "bấm «Xem tất cả» ⇒ màn Thông báo");
 });
 
+await kichBan("#1432 Hôm nay: số trên hình từng bé = mọi việc của riêng bé đang chờ Ba Mẹ (cả bài nộp), không tính mục chung cả nhà; duyệt xong số giảm khi quay lại", async () => {
+  const dong = (id, loai, con, o = {}) => ({ id, loai, tieu: `Mục ${id}`, phu: "09:00", luc: "2026-10-23T02:00:00.000Z", con, so: 1, nut: "Xem", den: "/cho-duyet", ...o });
+  const cdy = (ds) => ({ ds, soChuong: ds.length, soTab: ds.length, soTheoCon: {}, soCaNha: 0 });
+  // chờ nhãn đọc màn hình của bé (tab đầu tiên khớp tên) đúng bằng `can`
+  const nhanBe = async (ten, can) => { let v = null; for (let t = 0; t < 8000; t += 250) { v = await js(`document.querySelector('[role="tab"][aria-label^=${JSON.stringify(ten)}]')?.getAttribute("aria-label")`); if (v === can) return true; await sleep(250); }
+    console.log(`    nhãn đang là «${v}»`); return false; };
+  const caNha = dong("chung", "canh_bao", null), nop = dong("nop_bai:n1", "nop_bai", "c2"), xin = [dong("con_xin:x1", "con_xin", "c2"), dong("con_xin:x2", "con_xin", "c2")];
+  kb["GET can-de-y"] = cdy([caNha, ...xin, nop]);
+  await di("/hom-nay");
+  await doi(HOM_NAY_TAI);
+  xet(await nhanBe(BILL, `${BILL}, 3 việc chờ Ba Mẹ`), "Bill có 1 bài nộp + 2 lời xin ⇒ số 3");
+  xet(await nhanBe(KEN, KEN), "chỉ có mục chung cả nhà ⇒ hình Bảo Anh không có số");
+  kb["GET can-de-y"] = cdy([caNha, nop]);
+  await bamChon('[role="tab"][aria-label^="Việc & quà"]');
+  await doi("Việc mỗi ngày");
+  await bamChon('[role="tab"][aria-label^="Hôm nay"]');
+  xet(await nhanBe(BILL, `${BILL}, 1 việc chờ Ba Mẹ`), "trả lời xong hai lời xin, quay lại Hôm nay ⇒ còn 1 (bài nộp), không cần tải lại trang");
+  kb["GET can-de-y"] = cdy([dong("mat_mang:m4", "mat_mang", null, { may: "m4", cacCon: ["c2"] })]);
+  await di("/hom-nay");
+  xet(await nhanBe(BILL, `${BILL}, 1 việc chờ Ba Mẹ`) && await nhanBe(KEN, KEN), "máy dùng chung mất mạng ⇒ chỉ bé nối với máy đó có số");
+  kb["GET can-de-y"] = { status: 500, body: { error: "loi", message: "Lỗi máy chủ" } };
+  await di("/hom-nay");
+  xet(await nhanBe(BILL, `${BILL}, 1 việc chờ Ba Mẹ`) && await nhanBe(KEN, `${KEN}, 1 việc chờ Ba Mẹ`), "can-de-y lỗi ⇒ vẫn hiện số lời xin (gia-dinh › yeuCauCho)");
+});
+
 await kichBan("#1035: một bộ số «việc cần Ba Mẹ» — chấm Hôm nay = chuông «Cần trả lời» = Chờ duyệt «Cả nhà»; chấm Việc & quà = bài nộp + quà", async () => {
   const dong = (id, loai, tieu, nut, den, con = "c1") => ({ id, loai, tieu, phu: "09:00", luc: "2026-10-23T02:00:00.000Z", con, so: 1, nut, den });
   const cd = coBan["GET cho-duyet"];
@@ -2084,7 +2121,7 @@ await kichBan("Hồ sơ Con: mục «Liên kết AiiRob» hiện mã <family_id>
   await goi("Browser.grantPermissions", { origin: GOC, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
   await di("/ho-so/c1");
   xet(await doi("Liên kết AiiRob"), "có mục Liên kết AiiRob");
-  xet(await doi("AiiRob là app học AI và lập trình của AiiLab") && await doi("bấm «Sao chép mã», dán vào AiiRob"), "#1066: giải thích AiiRob là gì + cách dùng mã");
+  xet(await doi("AiiRob là app học cùng robot Rob của AiiLab, có tiếng Anh và nhiều khoá khác (không bắt buộc)") && await doi(`bấm «Sao chép mã», dán vào AiiRob. Bài đạt sẽ tự cộng sao cho ${KEN}.`), "#1066, #1436: giải thích AiiRob là gì + cách dùng mã");
   xet(!((await chu()) ?? "").includes(MA_AIIROB), "chuỗi mã dài không hiện làm nội dung chính");
   xet(nhatKy.some((x) => x.m === "GET" && x.d === "con/c1/lien-ket-aiirob"), "gọi GET con/c1/lien-ket-aiirob");
   await bam("Sao chép mã");
@@ -3492,6 +3529,15 @@ await kichBan("#967 Máy mất mạng: «Mở khoá Laptop» ⇒ «Đã gửi �
   xet(await doi("chưa báo về từ lúc đó"), "thẻ «Đã gửi — máy sẽ nhận khi có mạng» ở trang máy tới khi máy báo về");
 });
 
+await kichBan("#1435 Nhật ký máy: máy im lâu ghi giờ / ngày, không ghi «7217 phút»", async () => {
+  const tt = coBan["GET may/m1/tuan-thu"];
+  kb = { ...kb, "GET may/m1/tuan-thu": { ...tt, suKien: [45, 180, 7217].map((p, i) => ({ loai: "may_ngoai_vong", chi_tiet: { matNhipPhut: p }, nguoi: null, created_at: luc(i * 10) })) } };
+  await di("/may/m1");
+  xet(await doi("5 ngày không có tín hiệu"), "7217 phút ⇒ «5 ngày không có tín hiệu»");
+  const c = (await chu()) ?? "";
+  xet(c.includes("45 phút không có tín hiệu") && c.includes("3 giờ không có tín hiệu") && !c.includes("7217"), "45 phút giữ phút, 180 phút ⇒ 3 giờ");
+});
+
 await kichBan("#1305 Nhật ký máy: chỉ 5 dòng mới nhất + «Xem hết nhật ký ›», chạm thì hiện cả danh sách", async () => {
   const tt = coBan["GET may/m1/tuan-thu"];
   kb = { ...kb, "GET may/m1/tuan-thu": { ...tt, suKien: Array.from({ length: 8 }, (_, i) => ({ loai: "mo_khan_cap", chi_tiet: { phut: 30, lyDo: `Lượt NK${i + 1}` }, nguoi: "bm1", created_at: luc(i * 10) })) } };
@@ -4126,6 +4172,36 @@ await kichBan("#1134 Web Ba Mẹ: một bé chung cho Hôm nay · Việc & quà 
     const q = [...document.querySelectorAll('*')].find((e) => e.childElementCount === 0 && e.textContent?.trim() === ${JSON.stringify(`Quà của ${BILL}`)});
     return ds.length === 1 && !!tab && !!q && t.getBoundingClientRect().top >= tab.getBoundingClientRect().bottom - 1 && t.getBoundingClientRect().bottom <= q.getBoundingClientRect().top + 1; })()`);
   xet(trenQua, "#1303: «＋ Thêm quà» ngay dưới thanh «Việc | Quà», trên «Quà của <bé>», chỉ một nút");
+});
+
+await kichBan("#1433 Chạm «Đổi bé ở Hôm nay»: App & web, Việc & quà, Giao việc ⇒ mở Hôm nay, giữ bé đang chọn; đổi bé rồi quay lại ⇒ bé mới; viên gọn Báo cáo không bấm được", async () => {
+  const dangChon = (ten) => coChon(`[role="tab"][aria-label^="${ten}"][aria-selected="true"]`);
+  const toi = async (duong) => { await goi("Page.navigate", { url: `${GOC}${duong}` }); await sleep(600); };
+  const oHomNay = async () => { for (let t = 0; t < 6000; t += 250) { if ((await js("location.pathname")) === "/hom-nay") return true; await sleep(250); } return false; };
+  const vien = (ten) => `[role="button"][aria-label^="Đang xem ${ten},"]`;
+  await di("/hom-nay");
+  await doi(HOM_NAY_TAI);
+  await bamChon(`[role="tab"][aria-label^="${BILL}"]`);
+  xet(await dangChon(BILL), "Hôm nay chọn Bill");
+  await toi("/chan");
+  xet(await doi(`Danh sách của ${BILL}`) && await bamChon(vien(BILL)) && await oHomNay() && await dangChon(BILL), "App & web: chạm viên ⇒ Hôm nay, vẫn Bill");
+  await toi("/giao-nv");
+  xet(await doi(`${BILL} làm xong được sao`) && await bamChon(vien(BILL)) && await oHomNay() && await dangChon(BILL), "Giao việc: chạm dòng bé ⇒ Hôm nay, vẫn Bill");
+  await toi("/diem-qua?phan=qua");
+  xet(await doi(`Quà của ${BILL}`) && await bamChon(vien(BILL)) && await oHomNay() && await dangChon(BILL), "Việc & quà: chạm viên ⇒ Hôm nay, vẫn Bill");
+  await bamChon(`[role="tab"][aria-label^="${KEN}"]`);
+  await sleep(400);
+  await bamChon('[role="tab"][aria-label^="Việc & quà"]');
+  xet(await doi(`Quà của ${KEN}`), "đổi sang Bảo Anh ở Hôm nay, quay lại Việc & quà ⇒ Bảo Anh");
+  await bamChon('[aria-label="Thêm quà"]');
+  xet(await doi("Chọn quà để thêm") && await bamChon('[aria-label="Đi ăn kem, 100 sao"]') && await doi(`Thêm 1 quà cho ${KEN}`), "Thêm quà: chọn 1 quà");
+  xet(await bamChon(vien(KEN)) && await oHomNay() && await dangChon(KEN), "Thêm quà: chạm dòng bé ⇒ Hôm nay");
+  await bamChon('[role="tab"][aria-label^="Việc & quà"]');
+  await bamChon('[role="tab"][aria-label="Quà"]');
+  await bamChon('[aria-label="Thêm quà"]');
+  xet(await doi(`Thêm 1 quà cho ${KEN}`), "mở lại Thêm quà ⇒ quà đã chọn còn nguyên");
+  await toi("/bao-cao");
+  xet(await coChon(`[aria-label^="Đang xem ${KEN},"]`) && !(await js(`!!document.querySelector(${JSON.stringify(vien(KEN))})`)), "Báo cáo: viên gọn chỉ hiện, không phải nút");
 });
 
 await kichBan("#1278 Đầu trang 5 tab chính: dải «trời buổi sáng» sát mép trên, bo 2 góc dưới, tiêu đề 30px + chip số liệu; viên bé đang xem (3 tab) nằm trong dải; #1302 hàng chọn bé Hôm nay ngay dưới dải, dải Hôm nay cao bằng các tab", async () => {

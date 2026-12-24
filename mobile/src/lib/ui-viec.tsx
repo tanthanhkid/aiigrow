@@ -20,7 +20,7 @@ export function DaiCon<T extends { id: string; ten: string; avatar?: string | nu
   ds: T[]; chon?: string | null; doi?: (c: T) => void; /** số việc chờ theo id con */ so?: Record<string, number>;
   /** dòng nhỏ dưới tên theo id con (Trang chủ: «còn 18′») */ phu?: Record<string, string>; /** ô «＋ Thêm con» cuối dải */ them?: () => void;
   /** icon trạng thái nhỏ góc dưới phải avatar (Trang chủ 14/11 .av i: chơi / học / khoá / chưa dùng) */ ic?: Record<string, TenIcon | null>;
-  /** chữ đọc màn hình cho số góc trên (Trang chủ: «lời xin») */ nhanSo?: string;
+  /** chữ đọc màn hình cho số góc trên (Trang chủ: «việc chờ Ba Mẹ») */ nhanSo?: string;
   /** khối dưới tên theo id con (15/11: viên sao «⭐ −20 sao» — lib/so-sao › VienSao) */ duoi?: Record<string, ReactNode>;
   /** #947: bấm khối dưới tên (viên sao) ⇒ việc riêng (mở Ví sao) — khối thành nút riêng, không chọn con */ bamDuoi?: (c: T) => void;
   /** chữ đọc màn hình cho nút khối dưới tên (mặc định «Ví sao của <tên>») */ nhanDuoi?: (c: T) => string;

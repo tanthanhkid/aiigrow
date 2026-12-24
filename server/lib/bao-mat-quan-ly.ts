@@ -8,14 +8,11 @@
 // (nhóm canh_bao) — luôn đẩy, cùng luật thong-bao.ts › quyetDinhDay. Bấm thông báo ⇒ mở trang máy (/may/<id>). Gửi lỗi không làm hỏng nhịp.
 import { q } from "./db.ts";
 import { guiPushChoBaMe, type TinPush } from "./push.ts";
-import { tenThanhPhan } from "./cau-de-hieu.ts";
+import { tenThanhPhan, thoiGian } from "./cau-de-hieu.ts";
 
 export const SO_LAN_NGAY = 3;
 
 type MayBao = { id: string; name: string; platform: string; family_id: string };
-
-const thoiGian = (phut: number | null) =>
-  phut === null ? "lâu" : phut < 120 ? `${phut} phút` : phut < 48 * 60 ? `${Math.round(phut / 60)} giờ` : `${Math.round(phut / 1440)} ngày`;
 
 /** Nội dung thông báo đẩy. Thuần, test được. */
 export function tinMatQuanLy(may: Pick<MayBao, "id" | "name" | "platform">, v: { loai: "app_tat"; tat: string[] } | { loai: "ngoai_vong"; phut: number | null }): TinPush {

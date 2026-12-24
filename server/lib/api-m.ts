@@ -26,7 +26,7 @@ import { thoiGianManHinh } from "./man-hinh.ts";
 import { homNayDung } from "./hom-nay-dung.ts";
 import { nhatKyCaNha } from "./nhat-ky-ca-nha.ts";
 import { khoaNgay } from "./may-con.ts";
-import { dsCanhBao, dsSuKien, ghiSuKien } from "./nhat-ky.ts";
+import { docCanhBao, dsCanhBao, dsSuKien, ghiSuKien } from "./nhat-ky.ts";
 import { newId } from "./db.ts";
 // M4b độ bền máy con (chỉ thêm): tuân thủ, mở khẩn cấp, gói cài một chạm, gỡ từ xa, cấu hình nền tảng, luật tầng mạng (TV)
 import * as tt from "./tuan-thu.ts";
@@ -525,8 +525,7 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
     if (d === "canh-bao" && get) return json({ ds: await dsCanhBao(fam) });
     // #657: đánh dấu đã đọc cả các dòng trùng (cùng loại + nội dung + Con) — danh sách chỉ hiện một dòng nên dòng cũ không được hiện lại
     if (p[0] === "canh-bao" && p[2] === "doc" && post) {
-      await q(`update alerts set da_doc = true where family_id = $2 and (id = $1 or exists (select 1 from alerts g where g.id = $1 and g.family_id = $2 and g.loai = alerts.loai
-        and g.noi_dung = alerts.noi_dung and g.child_id is not distinct from alerts.child_id and alerts.created_at <= g.created_at))`, [p[1], fam]);
+      await docCanhBao(fam, p[1]);
       return json({ ok: true });
     }
     // 14/11 «Nhật ký cả nhà»: ?ca-nha=1 [&con=&ngay=7] ⇒ câu đời thường + «cho ngoài quy tắc» (lib/nhat-ky-ca-nha.ts); không có ⇒ sự kiện thô như cũ
