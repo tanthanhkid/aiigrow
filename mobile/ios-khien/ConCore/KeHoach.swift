@@ -213,7 +213,13 @@ public enum LapKeHoach {
     let webCs = { (ds: [MucChung]) in ds.filter { $0.kieu == "web" }.map(\.muc) }
     var webChan = chuanTenMien((cw["webDomainsChan"]?.dsChuoi ?? webCs(cs.ungDung.chan)))
     // #262 «Theo danh sách»: web được mở = web trong danh sách — nhóm «Không tính phút» (Học) + «Tính phút» (Giải trí); mọi web khác bị chặn (`.all(except:)`)
-    let webHoc = Array(trangHocIOS(chuanTenMien(webCs(cs.ungDung.hoc)), chan: webChan, canhBao: &canhBao).prefix(webToiDa))
+    let webHoc = Array(chuanTenMien(webCs(cs.ungDung.hoc)).prefix(webToiDa))
+    // #1395: «edu» (một nhãn) không đưa vào ManagedSettings (chuanTenMien bỏ mục không có dấu chấm) ⇒ trang .edu cần mục riêng (vd scratch.mit.edu).
+    // `.all(except:)` không có danh sách chặn đi kèm ⇒ không đóng riêng được một trang con của «edu.vn». GIỮ «edu.vn»: bỏ nó thì Ba Mẹ bỏ một trang là
+    // mọi trang trường .edu.vn khác đóng theo mà không ai báo. Muốn đóng hết thì Ba Mẹ bỏ chính mục «edu.vn» (máy chủ thôi gửi mục đó).
+    if webHoc.contains("edu.vn"), webChan.contains(where: { $0.hasSuffix(".edu.vn") }) {
+      canhBao.append("iOS không chặn riêng được từng trang .edu.vn khi mục edu.vn đang mở — trang đã bỏ có thể vẫn vào được")
+    }
     let webTinhPhut = Array(chuanTenMien(webCs(cs.ungDung.giaiTri)).filter { !webHoc.contains($0) }.prefix(max(0, webToiDa - webHoc.count)))
     if chuanTenMien(webCs(cs.ungDung.hoc) + webCs(cs.ungDung.giaiTri)).count > webToiDa { canhBao.append("Chỉ cho mở được \(webToiDa) trang web đầu tiên trong danh sách (giới hạn của iOS)") }
     var webGT = chuanTenMien(cw["giaiTriCanPhien"]?.dsChuoi ?? webCs(cs.ungDung.giaiTri)).filter { !webChan.contains($0) }
@@ -318,16 +324,6 @@ public enum LapKeHoach {
   }
 
   static func doDai(_ a: Int, _ b: Int) -> Int { a < b ? b - a : 1440 - a + b }
-
-  /// #1395: mục trang học tự động trên iOS. `.all(except:)` của ManagedSettings chỉ nhận danh sách WebDomain (tối đa 50), tài liệu Apple không có so theo
-  /// đuôi hay ký tự đại diện, và không có danh sách chặn đi kèm để đè lên mục được mở. Vì vậy:
-  ///   • «edu» (một nhãn) không đưa vào ManagedSettings — chuanTenMien bỏ mục không có dấu chấm; trang .edu phải có mục riêng (vd scratch.mit.edu);
-  ///   • Ba Mẹ chặn một trang con của «edu.vn» ⇒ bỏ mục rộng «edu.vn» trên máy này, để trang bị chặn không mở theo; trang .edu.vn có mục riêng vẫn mở.
-  static func trangHocIOS(_ hoc: [String], chan: [String], canhBao: inout [String]) -> [String] {
-    guard hoc.contains("edu.vn"), chan.contains(where: { $0 == "edu.vn" || $0.hasSuffix(".edu.vn") }) else { return hoc }
-    canhBao.append("Có trang .edu.vn bị chặn: iOS không chặn riêng được trang con, nên chỉ mở các trang .edu.vn có trong danh sách")
-    return hoc.filter { $0 != "edu.vn" }
-  }
 
   /// Tên miền chuẩn: bỏ scheme, đường dẫn, "www.", chữ hoa; bỏ trùng, giữ thứ tự.
   public static func chuanTenMien(_ ds: [String]) -> [String] {
