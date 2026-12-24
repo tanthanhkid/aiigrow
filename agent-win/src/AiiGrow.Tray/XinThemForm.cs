@@ -729,12 +729,12 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
     {
         if (_idLuu != null) DangTheoDoi.Remove(_idLuu);   // hộp chuyển sang lời xin khác ⇒ khay theo dõi tiếp lời xin trước
         _idLuu = id; DangTheoDoi.Add(id);
-        GhiTep(id, _ten, _muc, Kieu);
+        GhiTep(id, _ten, _muc, Kieu, BeIdHienTai?.Invoke());
     }
     /// <summary>Ghi lời xin vào tệp khay theo dõi (dùng chung với <see cref="BlockedForm"/>).</summary>
-    internal static void GhiTep(string id, string ten, string muc, string? kieu)
+    internal static void GhiTep(string id, string ten, string muc, string? kieu, string? beId)
     {
-        try { XinAppWebCho.Them(TepXinCho, new XinAppWebDangCho(id, ten, muc, DateTimeOffset.Now, BeIdHienTai?.Invoke(), kieu), DateTimeOffset.Now); } catch { }
+        try { XinAppWebCho.Them(TepXinCho, new XinAppWebDangCho(id, ten, muc, DateTimeOffset.Now, beId, kieu), DateTimeOffset.Now); } catch { }
     }
     private string Kieu => _tep ? XinThemChonView.KieuTep : _web ? XinThemChonView.KieuWeb : XinThemChonView.KieuApp;
     private void BoTheoDoi()

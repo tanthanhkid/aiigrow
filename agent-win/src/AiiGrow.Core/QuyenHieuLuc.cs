@@ -41,7 +41,7 @@ public static class QuyenHieuLuc
     public static string Loai(string muc, string? kieu, IReadOnlyDictionary<string, string>? tenApp)
     {
         if (kieu == XinThemChonView.KieuTep || XinTepView.LaChuoiFile(muc)) return XinThemChonView.KieuTep;
-        if (kieu == XinThemChonView.KieuApp || (tenApp != null && tenApp.Keys.Any(k => HopMotApp.Khoa(k) == HopMotApp.Khoa(muc)))) return XinThemChonView.KieuApp;
+        if (kieu == XinThemChonView.KieuApp || (tenApp != null && tenApp.Any(a => HopMotApp.Khoa(a.Key) == HopMotApp.Khoa(muc) || (kieu == null && HopMotApp.Khoa(a.Value) == HopMotApp.Khoa(muc))))) return XinThemChonView.KieuApp;
         if (kieu == XinThemChonView.KieuWeb) return XinThemChonView.KieuWeb;
         return muc.Contains('.') && !muc.Trim().EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? XinThemChonView.KieuWeb : XinThemChonView.KieuApp;
     }
@@ -114,6 +114,14 @@ public static class ChoQuyen
     public static string CauCham(TinhTrangQuyen t, string ten) => t == TinhTrangQuyen.ChoTrinhDuyet
         ? $"Ba Mẹ đã đồng ý. Con đóng hết cửa sổ trình duyệt rồi mở lại để vào {ten} nhé."
         : $"Ba Mẹ đã đồng ý nhưng máy chưa mở được {ten}. AiiGrow đang thử tiếp, mở được sẽ báo con. Con đóng hộp này cũng được.";
+
+    /// <summary>Lượt mở tạm đã qua theo giờ MÁY CHỦ — khay hỏi lại lời xin cũ (máy tắt / mất mạng suốt lượt đó) thì báo hết hạn, không chờ mãi.</summary>
+    public static bool DaHetMoTam(RequestStatus? s, DateTimeOffset bayMayChu) => s?.MoTam?.Den is { } den && den <= bayMayChu;
+
+    /// <summary>Đã duyệt mà quá <see cref="HopMotApp.TinCuToiDa"/> vẫn chưa có hiệu lực (Ba Mẹ có thể đã bỏ lại) ⇒ 5 phút mới hỏi một lần:
+    /// mỗi lần hỏi là một lượt đồng bộ, mà lời xin nằm trong tệp tới 24 giờ.</summary>
+    public static bool HoiThua(DateTimeOffset lanDau, DateTimeOffset hoiCuoi, DateTimeOffset bay) =>
+        bay - lanDau > HopMotApp.TinCuToiDa && bay - hoiCuoi < TimeSpan.FromMinutes(5);
 
     private static readonly Regex DaThemRe = new(@"^.+? đã thêm (.+)$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
     private static readonly Regex MoTepRe = new(@"^.+? cho mở tệp (.+)$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));

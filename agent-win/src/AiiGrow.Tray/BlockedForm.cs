@@ -111,7 +111,7 @@ internal sealed class BlockedForm : FormMuot, IHopApp
         // gỡ lớp mờ khi hộp ẩn / quá 45 giây; lớp mờ không bao giờ sống lâu hơn hộp.
         _giuPhu.Tick += (_, _) => GiuLopPhu();
         HandleDestroyed += (_, _) => BoLopPhu();
-        FormClosed += (_, _) => { _dong = true; if (_duyet != null && _id != null && _appId != null) XinThemForm.GhiTep(_id, _ten, _appId, Kieu); _poll.Stop(); _poll.Dispose(); _giuPhu.Stop(); _giuPhu.Dispose(); BoLopPhu(); };
+        FormClosed += (_, _) => { _dong = true; if (_duyet != null && _id != null && _appId != null) XinThemForm.GhiTep(_id, _ten, _appId, Kieu, _beXin); _poll.Stop(); _poll.Dispose(); _giuPhu.Stop(); _giuPhu.Dispose(); BoLopPhu(); };
         _poll.Tick += async (_, _) => await PollAsync();
 
         if (hetSao) Ve(Buoc.HetSao);
@@ -373,6 +373,7 @@ internal sealed class BlockedForm : FormMuot, IHopApp
         if (_busy || string.IsNullOrEmpty(_appId)) return;
         _busy = true;
         _guiLuc = DateTimeOffset.Now;
+        _beXin = XinThemForm.BeIdHienTai?.Invoke();
         var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.XinDuyet, AppId = _appId, AppName = _ten, Kieu = _web ? XinThemChonView.KieuWeb : null }   /* #741: trang chặn ⇒ lời xin «mo_web» */);
         _busy = false;
         if (_dong || IsDisposed) return;
@@ -413,6 +414,7 @@ internal sealed class BlockedForm : FormMuot, IHopApp
     // Đóng hộp lúc này ⇒ lời xin vào tệp theo dõi của khay (FormClosed), áp xong khay báo Con.
     private sealed record Duyet(KetQuaXinView.Loai Kq, DateTimeOffset Luc);
     private Duyet? _duyet;
+    private string? _beXin;   // bé đã gửi lời xin — hộp có thể đóng vì máy vừa đổi bé
     private string Kieu => _web ? XinThemChonView.KieuWeb : XinThemChonView.KieuApp;
 
     private void BoDuyet() { _duyet = null; _poll.Interval = 3000; }
@@ -477,10 +479,10 @@ internal sealed class BlockedForm : FormMuot, IHopApp
     }
 
     /// <summary>«Mở …» sau khi Ba Mẹ cho: web ⇒ mở trang trong trình duyệt mặc định; app ⇒ thử chạy theo tên (App Paths). Không được thì thôi (Con mở lại như thường).</summary>
-    private void MoMuc() => MoMuc(_appId, _web);
+    private void MoMuc() => _ = MoMuc(_appId, _web);
 
     /// <summary>Mở app / trang sau khi Ba Mẹ cho (dùng chung với XinThemForm): web ⇒ trình duyệt mặc định; app ⇒ chạy theo tên (App Paths). Lỗi thì thôi.</summary>
-    internal static async void MoMuc(string? muc, bool web)
+    internal static async Task MoMuc(string? muc, bool web)
     {
         if (string.IsNullOrEmpty(muc)) return;
         try

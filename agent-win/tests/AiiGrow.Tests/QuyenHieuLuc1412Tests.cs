@@ -103,6 +103,32 @@ public class QuyenHieuLuc1412Tests
     }
 
     [Fact]
+    public void Loai_TenHienThiCoDauCham_LaApp_TruKhiDaBietLaWeb()
+    {
+        var ten = new Dictionary<string, string> { ["paintdotnet.exe"] = "Paint.NET" };
+        Assert.Equal("app", QuyenHieuLuc.Loai("Paint.NET", null, ten));
+        Assert.Equal("web", QuyenHieuLuc.Loai("Paint.NET", "web", ten));
+    }
+
+    [Fact]
+    public void DaHetMoTam_TheoGioMayChu()
+    {
+        var s = new RequestStatus { Status = "dong_y", KetQua = "mo_tam", MoTam = new MoTamYc { Den = T0, Phut = 30 } };
+        Assert.False(ChoQuyen.DaHetMoTam(s, T0.AddSeconds(-1)));
+        Assert.True(ChoQuyen.DaHetMoTam(s, T0));
+        Assert.False(ChoQuyen.DaHetMoTam(new RequestStatus { Status = "dong_y", KetQua = "da_them" }, T0));
+        Assert.False(ChoQuyen.DaHetMoTam(null, T0));
+    }
+
+    [Fact]
+    public void HoiThua_ChiGianNhipSauMuoiPhut()
+    {
+        Assert.False(ChoQuyen.HoiThua(T0, T0.AddMinutes(9), T0.AddMinutes(10)));    // 10 phút đầu: mỗi nhịp đều hỏi
+        Assert.True(ChoQuyen.HoiThua(T0, T0.AddMinutes(10), T0.AddMinutes(11)));
+        Assert.False(ChoQuyen.HoiThua(T0, T0.AddMinutes(10), T0.AddMinutes(15)));   // đủ 5 phút ⇒ hỏi lại, không bỏ hẳn
+    }
+
+    [Fact]
     public void DocTin_ChiTinDaCho()
     {
         static HvTin Tin(string loai, string tieu) => new() { Id = "1", Loai = loai, Tieu = tieu };
