@@ -1626,6 +1626,18 @@ await kichBan("Thông báo #1281: chuông đếm chưa đọc ⇒ mở màn khô
   await di("/hom-nay");
   xet(await coChon('[aria-label="Thông báo, 3 chưa đọc"]'), "chuông báo 3 chưa đọc");
   xet(await doi("3 chưa đọc"), "#1318: dưới chuông ghi «3 chưa đọc» (Bàn bm2-trang-chu .chuong .cd)");
+  // #1434: chữ không bị cắt «74 chư…» (innerText vẫn đủ chữ khi bị cắt ⇒ đo khung) và không ló khỏi mép phải màn
+  const duChu = (can) => js(`(() => { const e = [...document.querySelectorAll('[aria-hidden="true"]')].find((x) => x.innerText?.trim() === ${JSON.stringify(can)} && x.getBoundingClientRect().width > 0); if (!e) return false;
+    const r = document.createRange(); r.selectNodeContents(e); return e.scrollWidth <= e.clientWidth + 1 && r.getBoundingClientRect().right <= innerWidth; })()`);
+  xet(await duChu("3 chưa đọc"), "#1434: «3 chưa đọc» hiện đủ chữ");
+  for (const [so, can] of [[74, "74 chưa đọc"], [120, "99+ chưa đọc"]]) {
+    kb["GET thong-bao"] = { ...coBan["GET thong-bao"], soChuaDoc: so };
+    await di("/hom-nay");
+    xet(await doi(can) && await duChu(can), `#1434: «${can}» hiện đủ chữ`);
+  }
+  kb["GET thong-bao"] = coBan["GET thong-bao"];
+  await di("/hom-nay");
+  await coChon('[aria-label="Thông báo, 3 chưa đọc"]');
   await bamChon('[aria-label="Thông báo, 3 chưa đọc"]');
   xet(await doi(`${KEN} vừa nộp 3 nhiệm vụ`), "gộp 3 nhiệm vụ nộp liền nhau");
   xet(await doi("3 chưa đọc"), "«• 3 chưa đọc» (Bàn .tomtat)");

@@ -36,10 +36,11 @@ export const ChuongTb = memo(function ChuongTb({ troi }: { /** #1278: nằm tron
   return (
     <View>
       {nut}
+      {/* #1434: maxWidth — react-native-web thêm maxWidth 100% (= khung bọc 44) cho chữ một dòng, ép width 90 xuống 44 ⇒ «74 chư…» */}
       {/* Bàn bm2-trang-chu .chuong .cd: số chuông ghi rõ «N chưa đọc» ngay dưới (10/700 nâu nhạt) — khác số «Cần Ba Mẹ để ý» của bé */}
       {so > 0 && troi ? (
         <Text numberOfLines={1} importantForAccessibility="no" aria-hidden
-          style={{ position: "absolute", top: "100%", marginTop: 3, width: 90, left: (44 - 90) / 2, textAlign: "center", fontFamily: F.rat, fontSize: 10, lineHeight: 11, color: M.chu3 }}>
+          style={{ position: "absolute", top: "100%", marginTop: 3, width: 90, maxWidth: 90, left: (44 - 90) / 2, textAlign: "center", fontFamily: F.rat, fontSize: 10, lineHeight: 11, color: M.chu3 }}>
           {`${so > 99 ? "99+" : so} chưa đọc`}
         </Text>
       ) : null}
