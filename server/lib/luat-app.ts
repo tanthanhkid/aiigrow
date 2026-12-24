@@ -189,12 +189,20 @@ export function laAppHocTuDong(a: { muc: unknown; ten?: unknown; theLoai?: unkno
   if (!m || KHONG_TU_MO_MUC.has(m) || (t && KHONG_TU_MO_TEN.has(t))) return false;
   return MUC_APP_HOC.has(m) || theLoaiApp(a.theLoai) === "education";
 }
+/** #1396: nguồn cài «CH Play» máy Android báo (app_may.nha_phat_hanh = installingPackageName). */
+export const CAI_TU_CH_PLAY = "com.android.vending";
+/** SQL thể loại của một dòng `app_may` a + `devices` d: máy báo; không có thì thể loại CH Play đã tra (the-loai-ch-play.ts) — chỉ app cài từ CH Play. */
+const LA_CH_PLAY = `d.platform = 'android' and a.nha_phat_hanh = '${CAI_TU_CH_PLAY}'`;
+export const SQL_THE_LOAI = `coalesce(a.the_loai, case when ${LA_CH_PLAY} then (select c.the_loai from the_loai_ch_play c where c.goi = a.muc) end)`;
 /** #1394: mục máy chủ có thể TỰ mở lại nếu dòng luật biến mất (trang .edu / .edu.vn, app học có sẵn, app máy trong nhà báo thể loại Giáo dục —
  *  cùng điều kiện app-may.ts › tuXepAppHoc) ⇒ Ba Mẹ bỏ thì phải giữ dòng «loai_tru». */
 async function tuMoLaiDuoc(t: Q, fam: string, muc: string) {
   if (laTrangHocTuDong(muc) || MUC_APP_HOC.has(muc)) return true;
-  const r = await t<{ muc: string; ten: string; the_loai: string | null }>(`select a.muc, a.ten, a.the_loai from app_may a join devices d on d.id = a.device_id
-    where d.family_id = $1 and a.muc = $2 and a.the_loai is not null and coalesce(a.nguon, '') <> 'user-applications' limit 5`, [fam, muc]);
+  // #1396: app CH Play chưa tra được thể loại ⇒ coi như có thể (tra xong mới biết là app học) — giữ «loai_tru» để lượt tra sau không mở lại app Ba Mẹ vừa bỏ
+  const r = await t<{ muc: string; ten: string; the_loai: string | null }>(`select a.muc, a.ten, coalesce(${SQL_THE_LOAI},
+      case when ${LA_CH_PLAY} and not exists (select 1 from the_loai_ch_play c where c.goi = a.muc and c.kq in ('co', 'khong_thay')) then 'education' end) as the_loai
+    from app_may a join devices d on d.id = a.device_id
+    where d.family_id = $1 and lower(a.muc) = $2 and coalesce(a.nguon, '') <> 'user-applications' limit 5`, [fam, muc]);
   return r.some((a) => laAppHocTuDong({ muc: a.muc, ten: a.ten, theLoai: a.the_loai }));
 }
 

@@ -11,7 +11,7 @@ import { one, q, tx, type Q } from "./db.ts";
 import type { May } from "./gia-dinh.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { allowlistHieuLuc, boMucCaNha, boMucChoCon, boTrangHocAo, chuanMuc, khoaTenApp, laAppAiiGrow, laAppHocTuDong, laCongCuHeThong, laTrinhDuyet, datLuat, dsLuat, khoaSo,
-  luatHienCo, theLoaiApp, xongLoiXinTheoMuc, NHOM_GT, type LoaiMuc } from "./luat-app.ts";
+  luatHienCo, SQL_THE_LOAI, theLoaiApp, xongLoiXinTheoMuc, NHOM_GT, type LoaiMuc } from "./luat-app.ts";
 import type { NhomDs } from "./chan-co-ban.ts";
 import { kieuMuc } from "./chinh-sach.ts";
 import { idConMay } from "./may-nhieu-con.ts";
@@ -132,7 +132,8 @@ export async function nhanDanhSachApp(may: May, b: Record<string, unknown>) {
  *  tu_dong = app_hoc (Danh sách hiện «Tự động · app học»). Có luật ⇒ không «app mới» chờ Ba Mẹ xếp; lời xin đang chờ cùng app coi như đã mở.
  *  Ba Mẹ đã đặt (Tính phút / Không tính phút / bỏ) ⇒ không đụng. → số app vừa tự xếp. */
 export async function tuXepAppHoc(may: Pick<May, "id" | "family_id">) {
-  const app = await q<{ muc: string; ten: string; the_loai: string | null; nguon: string | null }>(`select muc, ten, the_loai, nguon from app_may where device_id = $1`, [may.id]);
+  const app = await q<{ muc: string; ten: string; the_loai: string | null; nguon: string | null }>(
+    `select a.muc, a.ten, ${SQL_THE_LOAI} as the_loai, a.nguon from app_may a join devices d on d.id = a.device_id where a.device_id = $1`, [may.id]);   // #1396: + thể loại CH Play đã tra
   const allow = allowlistHieuLuc();
   const hoc = new Map<string, string>();
   for (const a of app) {
