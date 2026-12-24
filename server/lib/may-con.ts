@@ -181,7 +181,8 @@ export async function dongBo(may: May, b: DongBoVao, now = new Date()) {
   // #861: tài khoản quản trị chưa có mật khẩu (agent Windows báo) ⇒ cảnh báo Ba Mẹ / tự hết khi báo rỗng. Lỗi không làm hỏng lượt đồng bộ.
   // danh sách không đổi ⇒ không ghi gì (đường nóng: agent đồng bộ mỗi phút, thường gửi [])
   if (qtt && JSON.stringify(qtt) !== JSON.stringify(qttCu)) try { await capNhatCanhBaoQuanTri(may, qtt); } catch (e) { console.error("dong-bo: cảnh báo quản trị trống lỗi", e); }
-  if (boGo && boGo !== docBoGo(may.status?.boGo)) try { await capNhatCanhBaoBoGo(may, boGo); } catch (e) { console.error("dong-bo: cảnh báo bộ gõ lỗi", e); }
+  // "loi" gọi cả khi không đổi: cảnh báo có khoá nên không lặp, mà lượt trước ghi lỗi / máy chủ bản cũ đã lưu "loi" thì vẫn có cảnh báo
+  if (boGo && (boGo === "loi" || boGo !== docBoGo(may.status?.boGo))) try { await capNhatCanhBaoBoGo(may, boGo); } catch (e) { console.error("dong-bo: cảnh báo bộ gõ lỗi", e); }
   return taoPolicy(may, con, { gioMaySai }, now);
 }
 

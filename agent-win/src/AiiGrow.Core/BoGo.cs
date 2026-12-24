@@ -56,6 +56,10 @@ public static class BoGo
         return telex ? Telex : so ? PhimSo : null;
     }
 
+    /// <summary>Bộ gõ Windows đang có là cái AiiGrow đã bật (dấu <paramref name="daDat"/>)? Con đã đổi sang kiểu gõ khác ⇒ của con, không được tắt.</summary>
+    public static bool CuaAiiGrow(string? daDat, string? dangCo) =>
+        daDat != null && (dangCo == null || dangCo.Equals(daDat, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>Có lệnh tự khởi động nào của Windows (khoá Run) mở UniKey / EVKey không ⇒ chờ nó lên trước khi tự bật bộ gõ khác.</summary>
     public static bool CoTuKhoiDong(IEnumerable<string?> lenhRun) =>
         lenhRun.Any(l => l != null && TenBiet.Any(t => l.Contains(t, StringComparison.OrdinalIgnoreCase)));

@@ -68,8 +68,8 @@ public sealed class AgentRuntime
     public volatile IReadOnlyList<LocalAccount>? TaiKhoanMay;
     /// <summary>#860: kết quả mới nhất của QuanTriTrongWorker — tài khoản quản trị chưa có mật khẩu (null = chưa kiểm xong lượt đầu). Gửi trong status mọi nhịp.</summary>
     public volatile IReadOnlyList<string>? QuanTriTrong;
-    /// <summary>#1406: UniKey / EVKey cài dùng chung đã xét quyền ghi (<see cref="BoGoTinCay"/>).</summary>
-    public volatile IReadOnlyList<string> BoGoMay = Array.Empty<string>();
+    /// <summary>#1406: UniKey / EVKey cài dùng chung đã xét quyền ghi (<see cref="BoGoTinCay"/>); null = chưa quét lượt nào ⇒ khay chờ, không vội bật bộ gõ khác.</summary>
+    public volatile IReadOnlyList<string>? BoGoMay;
     /// <summary>#1406: khay ở phiên con báo bộ gõ tiếng Việt (<see cref="KetQuaBoGo"/>); null = chưa báo.</summary>
     public volatile string? BoGo;
     /// <summary>#860: tên tài khoản cục bộ đang bật thuộc Administrators (tính cả nhóm lồng) — lượt đọc mới nhất của QuanTriTrongWorker; null = chưa đọc.</summary>

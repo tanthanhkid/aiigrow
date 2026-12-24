@@ -45,6 +45,13 @@ public class BoGo1406Tests
         Assert.Equal(BoGo.PhimSo, BoGo.TipTrongHoSo(new[] { BoGo.PhimSo, BoGo.Telex }, BoGo.PhimSo));
     }
 
+    [Theory]
+    [InlineData(BoGo.Telex, BoGo.Telex, true)]
+    [InlineData(BoGo.Telex, null, true)]
+    [InlineData(BoGo.Telex, BoGo.PhimSo, false)]   // con đổi sang gõ bằng phím số ⇒ của con, UniKey chạy cũng không tắt
+    [InlineData(null, BoGo.Telex, false)]
+    public void CuaAiiGrow_ConDoiKieuGoThiLaCuaCon(string? daDat, string? dangCo, bool dung) => Assert.Equal(dung, BoGo.CuaAiiGrow(daDat, dangCo));
+
     [Fact]
     public void CoTuKhoiDong_NhanLenhRun()
     {

@@ -125,7 +125,7 @@ public sealed class PipeServer : BackgroundService
     {
         var st = _rt.BuildState(now);
         st.PhienCon = QuyenPhien.KhayChayOPhien(SessionHelper.SessionUser(phienGoi), _rt.Config?.ChildUser, _rt.TaiKhoanMay);
-        if (st.PhienCon && QuyenPhien.ChacLaPhienCon(phienGoi, _rt.ChildSessionId)) st.BoGoMay = _rt.BoGoMay.ToList();   // #1406
+        if (st.PhienCon && QuyenPhien.ChacLaPhienCon(phienGoi, _rt.ChildSessionId)) st.BoGoMay = _rt.BoGoMay?.ToList();   // #1406
         return st;
     }
 

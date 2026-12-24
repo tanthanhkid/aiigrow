@@ -48,6 +48,18 @@ test("boGo: loi ⇒ một cảnh báo kèm cách sửa, vào «Cần Ba Mẹ đ�
   assert.deepEqual((await cb(fam)).map((x) => x.da_doc).sort(), [false, true]);
 });
 
+test("boGo: máy chủ bản cũ đã lưu loi mà chưa có cảnh báo ⇒ vẫn báo; Ba Mẹ đã đọc ⇒ không hiện lại mỗi nhịp", async () => {
+  const { fam } = await taoNha();
+  const con = await g.taoCon(fam, { ten: "Tí" });
+  const may = await g.ghepMay(await g.taoMaGhep(fam, con, "windows"), "windows", "PC-TI");
+  await q(`update devices set status = '{"boGo":"loi"}'::jsonb where id = $1`, [may.deviceId]);
+  await dongBo(may.token, { boGo: "loi" });
+  assert.equal((await cb(fam)).length, 1);
+  await q(`update alerts set da_doc = true where family_id = $1`, [fam]);
+  await dongBo(may.token, { boGo: "loi" });
+  assert.deepEqual((await cb(fam)).map((x) => x.da_doc), [true]);
+});
+
 test("boGo: máy không phải Windows ⇒ bỏ qua", async () => {
   const { fam } = await taoNha();
   const con = await g.taoCon(fam, { ten: "Na" });

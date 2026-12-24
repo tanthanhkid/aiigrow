@@ -24,8 +24,11 @@ internal sealed class BoGoKhay
     private readonly int _phien = Process.GetCurrentProcess().SessionId;
     private readonly long _batDau = Environment.TickCount64;
     private long _sau, _guiLuc = long.MinValue, _xongLuc = long.MinValue;
-    private int _dang, _loi;
+    private int _dang, _loi, _moHong;
     private bool _roiHong;
+    private bool _thayRoi;        // lượt trước đã thấy bộ gõ rời chạy (bản bị dịch vụ đóng ngay thì không tính)
+    private bool _daTat;          // đã thử tắt bộ gõ Windows của AiiGrow — tắt không được thì không thử lại mỗi lượt (đổi bàn phím mặc định của con liên tục)
+    private bool _loiChuaCoTip;   // báo «loi» lúc tài khoản chưa có bộ gõ Windows nào ⇒ Ba Mẹ thêm tay thì thử lại ngay, không chờ đăng nhập lại
 
     /// <summary>Gọi mỗi lượt trạng thái (3 giây). Việc chạy ở luồng riêng, không giữ giao diện.</summary>
     public void Xet(TrayState st)
@@ -51,16 +54,25 @@ internal sealed class BoGoKhay
         if (daXong != null)
         {
             // con mở UniKey sau khi AiiGrow đã bật bộ gõ Windows ⇒ tắt cái của AiiGrow
-            if (chay && TipDaDat() != null) { TatWindows(); daXong = KetQuaBoGo.Roi; GhiPhien(daXong); _guiLuc = long.MinValue; }
+            if (chay && !_daTat && BoGo.CuaAiiGrow(TipDaDat(), TipDangCo()))
+            {
+                if (!_thayRoi) { _thayRoi = true; return 7_000; }
+                _daTat = true;
+                TatWindows(); daXong = KetQuaBoGo.Roi; GhiPhien(daXong); _guiLuc = long.MinValue;
+            }
+            else if (daXong == KetQuaBoGo.Loi && (chay || (_loiChuaCoTip && TipDangCo() != null))) daXong = null;
             else if (!chay && daXong == KetQuaBoGo.Roi && _xongLuc != long.MinValue && bay - _xongLuc < TheoDoiMs) { _roiHong = true; daXong = null; }
         }
+        _thayRoi = chay;
         if (daXong == null)
         {
             if (!chay && !_roiHong && bay - _batDau < ChoTuKhoiDongMs && BoGo.CoTuKhoiDong(LenhRun())) return 2_000;
             var kq = ApDung(chay, tinCay);
-            if (kq == null) return 0;   // bộ gõ rời không chạy được ⇒ chọn lại ngay
+            if (kq == null) return _roiHong ? 0 : 20_000;   // bộ gõ rời không chạy được ⇒ thử lại một lần (luật chặn có thể chưa kịp cập nhật), rồi chọn cái khác
             if (kq == KetQuaBoGo.Loi && ++_loi < 3) return 30_000;   // lúc vừa đăng nhập dịch vụ nhập liệu của Windows có thể chưa sẵn sàng
             _loi = 0;
+            _daTat = false;
+            _loiChuaCoTip = kq == KetQuaBoGo.Loi && TipDangCo() == null;
             GhiPhien(kq);
             _xongLuc = Environment.TickCount64;
             _guiLuc = long.MinValue;
@@ -77,8 +89,8 @@ internal sealed class BoGoKhay
     /// <returns><see cref="KetQuaBoGo"/>; null = bộ gõ rời không chạy được, chọn lại.</returns>
     private string? ApDung(bool chay, IReadOnlyList<string> tinCay)
     {
-        var cuaAiiGrow = TipDaDat();
-        var c = BoGo.Chon(chay, TipDangCo() ?? cuaAiiGrow, cuaAiiGrow != null, tinCay, _roiHong);
+        string? daDat = TipDaDat(), dangCo = TipDangCo();
+        var c = BoGo.Chon(chay, dangCo ?? daDat, BoGo.CuaAiiGrow(daDat, dangCo), tinCay, _roiHong);
         switch (c.Viec)
         {
             case ViecBoGo.Giu: return KetQuaBoGo.Roi;
@@ -91,7 +103,7 @@ internal sealed class BoGoKhay
                     if (RoiDangChay()) return KetQuaBoGo.Roi;
                 }
                 catch (Exception e) { Debug.WriteLine(e); }   // bị chặn / đòi quyền quản trị
-                _roiHong = true;
+                _roiHong = ++_moHong >= 2;
                 return null;
             default: return BatWindows(c.Tip!) ? KetQuaBoGo.Windows : KetQuaBoGo.Loi;
         }
@@ -189,7 +201,12 @@ internal sealed class BoGoKhay
                 var klid = new StringBuilder(9);
                 if (GetKeyboardLayoutName(klid)) k.SetValue("MacDinhTruoc", $"{(long)GetKeyboardLayout(0) & 0xFFFF:X4}:{klid}");
             }
-            if (!Goi("InstallLayoutOrTip", tip, 0)) return false;
+            if (!Goi("InstallLayoutOrTip", tip, 0))
+            {
+                // chưa thêm được ⇒ bỏ dấu, để bộ gõ Ba Mẹ / con thêm tay sau này không bị coi là của AiiGrow rồi bị tắt
+                if (TipDangCo() == null) Registry.CurrentUser.DeleteSubKeyTree(Khoa, throwOnMissingSubKey: false);
+                return false;
+            }
         }
         return Goi("SetDefaultLayoutOrTip", tip, 0);   // cờ 0: lưu và áp cho phiên đang chạy
     }

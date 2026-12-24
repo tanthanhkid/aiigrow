@@ -197,10 +197,10 @@ public sealed class AgentWorker : BackgroundService
         try
         {
             var ds = BoGoTinCay.Quet();
-            if (!ds.SequenceEqual(_rt.BoGoMay, StringComparer.OrdinalIgnoreCase)) _log.LogInformation("Bộ gõ tiếng Việt cài dùng chung: {ds}", ds.Count == 0 ? "không có" : string.Join(", ", ds));
+            if (_rt.BoGoMay is not { } cu || !ds.SequenceEqual(cu, StringComparer.OrdinalIgnoreCase)) _log.LogInformation("Bộ gõ tiếng Việt cài dùng chung: {ds}", ds.Count == 0 ? "không có" : string.Join(", ", ds));
             _rt.BoGoMay = ds;
         }
-        catch (Exception e) when (e is not OperationCanceledException) { _log.LogWarning(e, "Chưa quét được bộ gõ tiếng Việt"); }
+        catch (Exception e) when (e is not OperationCanceledException) { _rt.BoGoMay ??= Array.Empty<string>(); _log.LogWarning(e, "Chưa quét được bộ gõ tiếng Việt"); }
     }
 
     private DateTimeOffset _dangNhapKiemLuc;
@@ -578,7 +578,7 @@ public sealed class AgentWorker : BackgroundService
         Func<string, string?>? bamPhang = alGac ? null : BamTepCache.Chung.Bam;
         var boGo = _rt.BoGoMay;   // #1406: UniKey / EVKey cài dùng chung, theo đúng đường dẫn đã xét quyền ghi
         choThem = path => choThemTruoc?.Invoke(path) == true
-            || boGo.Contains(path, StringComparer.OrdinalIgnoreCase)
+            || boGo?.Contains(path, StringComparer.OrdinalIgnoreCase) == true
             || BoCaiAiiGrow.ChoChay(path, BamTepCache.Chung.Bam, tep => KyBoCai.Kiem(tep) == KetQuaKyBoCai.HopLe)
             || (exePhu is { Count: > 0 } && ExePhuAppLocker.ChoChay(path, exePhu, tapPhu, _exePhu.KyHopLe, bamPhang));
         var ghiDong = apThat && !alGac ? new GhiTienTrinhDong(_procs) : null;
