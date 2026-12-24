@@ -21,9 +21,9 @@ export function cauAppTat(tat: string[], nen: string): string {
 }
 
 /** Thời gian máy im cho Ba Mẹ đọc (#1435): dưới 120 phút ghi phút, dưới 48 giờ ghi giờ, còn lại ghi ngày; không có mốc ⇒ «lâu».
- *  App dùng cùng ngưỡng: mobile/src/lib/chu-phut.ts › chuImLau. */
+ *  App dùng cùng ngưỡng: mobile/src/lib/chu-phut.ts › chuImLau. Làm tròn XUỐNG như «4 ngày trước» ở trang máy. */
 export const thoiGian = (phut: number | null) =>
-  phut === null ? "lâu" : phut < 120 ? `${phut} phút` : phut < 48 * 60 ? `${Math.round(phut / 60)} giờ` : `${Math.round(phut / 1440)} ngày`;
+  phut === null ? "lâu" : phut < 120 ? `${phut} phút` : phut < 48 * 60 ? `${Math.floor(phut / 60)} giờ` : `${Math.floor(phut / 1440)} ngày`;
 
 /** Câu cảnh báo đã lưu bằng mẫu cũ ⇒ câu dễ hiểu. Câu mới / câu khác giữ nguyên. `nen` = nền tảng máy (không biết ⇒ tên chung). */
 export function lamDeHieu(noiDung: string, nen?: string | null): string {
