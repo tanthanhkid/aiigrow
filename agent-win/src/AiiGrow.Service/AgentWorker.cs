@@ -115,6 +115,7 @@ public sealed class AgentWorker : BackgroundService
                     GiuDangNhapMacDinh(cfg);
                     TuBatLaiKhay();   // #739: bé End task AiiGrow.Tray ⇒ bật lại trong phiên đang ngồi trước máy
 
+                    var daDuyet = _rt.MucDaDuyetChoBe();   // #1412: đọc TRƯỚC luật sẽ áp — không bao giờ báo «đã áp» mục mới hơn luật
                     var p = _rt.CurrentPolicy;
                     var eff = _rt.Evaluate(DateTimeOffset.Now);
                     _rt.AppLockerKhaDung = _locker.KhaDung;   // Win Home: không AppLocker ⇒ BuildStatus không báo «thiếu»
@@ -139,6 +140,9 @@ public sealed class AgentWorker : BackgroundService
                         {
                             _log.LogDebug("GIÁM SÁT: sẽ áp AppLocker (chỉ cho {n} app) — chưa áp thật (CheDo=giam-sat)", p.AllowedApps.Count);
                         }
+                        // #1412: «Chặn thật» mà chưa đọc được tài khoản Con ⇒ lượt này không đụng AppLocker, chưa coi là đã áp (trừ máy không có AppLocker)
+                        var daXetLocker = !apThat || childSids != null || !eff.AppLockerWanted || !_locker.KhaDung;
+                        _rt.AppDaAp = new AnhLuatApp(apThat, eff.AppLockerWanted, daXetLocker && _locker.KhopLuat, ChanAppThat.MoRongTen(daDuyet, _rt.MucChinh));
 
                         if (eff.AppLockerWanted && sess != null)
                         {

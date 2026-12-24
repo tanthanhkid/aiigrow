@@ -74,6 +74,37 @@ public sealed class AgentRuntime
     /// <summary>0.2.6: tăng khi luật web trong hive của Con đổi/gỡ — khay thấy đổi thì làm mới chính sách trình duyệt trong phiên Con.</summary>
     public int WebRev => Volatile.Read(ref _webRev);
     public void WebDaDoi() => Interlocked.Increment(ref _webRev);
+    private readonly string _lanChay = Guid.NewGuid().ToString("N");
+    /// <summary>#1412: luật app / web ĐÃ ÁP XONG (AgentWorker, WebGuardWorker ghi sau khi áp) — căn cứ trả lời «quyền vừa duyệt có hiệu lực chưa».</summary>
+    public volatile AnhLuatApp? AppDaAp;
+    public volatile AnhLuatWeb? WebDaAp;
+    /// <summary>#1412: có luật mới (hoặc cần áp lại) ⇒ WebGuardWorker chạy ngay, không chờ hết nhịp 30 giây.</summary>
+    public event Action? CanApWeb;
+    private long _thuLaiQuyenLuc = long.MinValue;
+
+    /// <summary>#1412: mục <paramref name="muc"/> vừa được duyệt đã có hiệu lực trên máy chưa. Chưa ⇒ thúc đồng bộ + áp lại (tối đa 5 giây một lần).</summary>
+    /// <param name="sid">Tài khoản của phiên hỏi (null = không biết).</param>
+    public PipeResponse XetQuyen(string muc, string? kieu, string? sid)
+    {
+        var (app, web, ten) = (AppDaAp, WebDaAp, TenAppMay);
+        var moc = _lanChay + "-" + WebRev;   // đọc SAU ảnh chụp: ảnh chụp được ghi sau khi WebRev tăng ⇒ mốc không bao giờ cũ hơn luật vừa xét
+        var loai = QuyenHieuLuc.Loai(muc, kieu, ten);
+        var co = loai switch
+        {
+            XinThemChonView.KieuApp => QuyenHieuLuc.App(app, muc, ten),
+            XinThemChonView.KieuTep => QuyenHieuLuc.Tep(web, muc, sid),
+            _ => QuyenHieuLuc.Web(web, muc, sid, app),
+        };
+        if (!co)
+        {
+            var nay = Environment.TickCount64;
+            var cu = Interlocked.Read(ref _thuLaiQuyenLuc);
+            if ((cu == long.MinValue || nay - cu >= 5000) && Interlocked.CompareExchange(ref _thuLaiQuyenLuc, nay, cu) == cu) { RequestSyncSoon(); CanApWeb?.Invoke(); }
+        }
+        // chưa từng ghi / gỡ luật web lần nào trong lần chạy này và không lọc web ⇒ trình duyệt không có gì để đọc lại
+        var canDocLai = loai != XinThemChonView.KieuApp && (web?.CheDo != null || WebRev > 0);
+        return new PipeResponse { Ok = true, Status = co ? QuyenHieuLuc.Co : QuyenHieuLuc.Chua, MocWeb = co && canDocLai ? moc : null };
+    }
     private int _baMeDoiRev;
     /// <summary>#996: tăng mỗi lần kênh «chờ thay đổi» (ChoThayDoiWorker) báo Ba Mẹ vừa ghi gì đó — khay thấy đổi thì hỏi tin của Con ngay
     /// (quà trao / huỷ, duyệt nhiệm vụ…) thay vì chờ nhịp 30 giây.</summary>
@@ -378,6 +409,7 @@ public sealed class AgentRuntime
                 else Ap(Config); // không lưu được: vẫn kết thúc lượt mở trong bộ nhớ (lần đồng bộ sau lưu lại)
             }
         }
+        CanApWeb?.Invoke();   // #1412: luật vừa về ⇒ áp web ngay
     }
 
     /// <summary>Mục «Chơi bằng điểm» hiện tại — đọc thẳng Policy (không dựng cả TrayState dưới khoá cho mỗi PlayInfo).</summary>

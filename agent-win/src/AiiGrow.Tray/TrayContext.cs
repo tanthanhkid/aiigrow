@@ -370,7 +370,7 @@ internal sealed class TrayContext : ApplicationContext
             var (r, _) = await HvApi.GetAsync<HvTinDs>(path);
             if (r == null) return;
             if (r.Bay is { } bay0) _lechMayChu = bay0 - DateTimeOffset.Now;
-            var moi = _tin.Nhan(r);
+            var moi = GiuTinChoQuyen(_tin.Nhan(r), r.Bay ?? DateTimeOffset.Now);
             // #759: Ba Mẹ hoàn tác lượt duyệt khay đã báo ⇒ đóng popup «Ba Mẹ duyệt rồi!» / «Giỏi lắm!» của ĐÚNG tin đó + báo «Ba Mẹ đã hoàn tác»
             var thuHoi = _tin.ThuHoi(r);
             if (thuHoi.Count > 0 && _ketQua is { IsDisposed: false } kh && _ketQuaTinId != null && thuHoi.Any(x => x.Id == _ketQuaTinId)) kh.DongLang();
@@ -424,7 +424,7 @@ internal sealed class TrayContext : ApplicationContext
                 // 05/11: Ba Mẹ duyệt / nhờ làm lại / trao quà / cho thêm giờ ⇒ màn kết quả (con-ngay-thuong 09/11/12/26) — không khi máy khoá / Con đang toàn màn hình
                 // #963: kết quả lời xin app / web đã cũ (máy vừa thức / bật lại, khay hỏi bù tin) ⇒ chỉ bóng báo, không bật lại hộp cũ (giờ theo đồng hồ máy chủ)
                 else if (AppConView.ChonTinKetQua(moi) is { } tk && tk.Kq is var kq && !_state.Locked && !UI.DangBanToanManHinh()
-                    && !(kq.Loai is "da_them" or "chua_them" && HopMotApp.TinCu(tk.Tin.Luc, r.Bay ?? DateTimeOffset.Now)) && !(kq.Loai is "da_them" or "chua_them" && (_blocked is { IsDisposed: false } || (_xinThem is { IsDisposed: false } x && (string.Equals(x.Ten, kq.Ten, StringComparison.OrdinalIgnoreCase) || string.Equals(x.Muc, kq.Ten, StringComparison.OrdinalIgnoreCase))))))
+                    && !(kq.Loai is "da_them" or "chua_them" && HopMotApp.TinCu(tk.Tin.Luc, r.Bay ?? DateTimeOffset.Now)) && !(kq.Loai is "da_them" or "chua_them" && (_tinBoHop.Contains(tk.Tin.Id) || CoHopXin(kq.Ten))))
                     _ = HienKetQuaAsync(kq, tk.Tin.Id, tk.Tin.Luc);
             }
             PushApp();
@@ -435,6 +435,79 @@ internal sealed class TrayContext : ApplicationContext
             _hvPolling = false;
             if (_hvLai) { _hvLai = false; _ = HocVienTickAsync(); }
         }
+    }
+
+    // ---- #1412: tin «Ba Mẹ đã thêm / cho mở …» tới ngay khi Ba Mẹ bấm ⇒ giữ lại tới khi quyền có hiệu lực trên máy rồi mới báo / bật hộp có nút «Mở …»
+    private readonly List<(HvTin Tin, DateTimeOffset Luc)> _tinChoQuyen = new();
+    private readonly List<HvTin> _tinDaCoQuyen = new();
+    /// <summary>Tin mà hộp xin của đúng mục đang mở lúc tin tới — hộp đó tự báo kết quả, tin chỉ còn bóng báo.</summary>
+    private readonly HashSet<string> _tinBoHop = new();
+    private bool _dangXetTin;
+    /// <summary>Mục đã báo «được» → lúc báo: một lời xin có hai đường báo (tin của máy chủ, tệp lời xin) — đường tới sau thôi báo.</summary>
+    private readonly Dictionary<string, DateTimeOffset> _daBaoCho = new();
+
+    /// <summary>Tin của đúng mục này đang giữ / sắp báo ⇒ đường tệp nhường.</summary>
+    private bool TinDangGiu(XinAppWebDangCho x) => _tinChoQuyen.Select(y => y.Tin).Concat(_tinDaCoQuyen)
+        .Any(t => ChoQuyen.DocTin(t) is { } d && (HopMotApp.Khoa(d.Muc) == HopMotApp.Khoa(x.Muc) || HopMotApp.Khoa(d.Muc) == HopMotApp.Khoa(x.Ten)));
+
+    private bool DaBaoCho(XinAppWebDangCho x) => new[] { x.Muc, x.Ten }.Any(m => _daBaoCho.TryGetValue(HopMotApp.Khoa(m), out var luc) && luc >= x.Luc);
+
+    private bool CoHopXin(string ten) => _blocked is { IsDisposed: false }
+        || (_xinThem is { IsDisposed: false } x && (string.Equals(x.Ten, ten, StringComparison.OrdinalIgnoreCase) || string.Equals(x.Muc, ten, StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>Hộp xin của ĐÚNG mục đang mở (hộp chặn của app khác thì không nói thay được).</summary>
+    private bool HopTuNoi(string muc) => (_blocked is { IsDisposed: false } b && b.LaHopCua(muc)) || (_blocked is not { IsDisposed: false } && CoHopXin(muc));
+
+    private List<HvTin> GiuTinChoQuyen(IReadOnlyList<HvTin> moi, DateTimeOffset bayMayChu)
+    {
+        var ra = new List<HvTin>();
+        foreach (var t in moi)
+        {
+            if (ChoQuyen.DocTin(t) is not { } d || HopMotApp.TinCu(t.Luc, bayMayChu)) { ra.Add(t); continue; }
+            _tinChoQuyen.Add((t, DateTimeOffset.Now));
+            if (CoHopXin(d.Muc)) _tinBoHop.Add(t.Id);
+        }
+        ra.AddRange(_tinDaCoQuyen);
+        _tinDaCoQuyen.Clear();
+        if (_tinChoQuyen.Count > 0) _ = XetTinChoQuyenAsync();
+        return ra;
+    }
+
+    /// <summary>Xét lại các tin đang giữ (mỗi nhịp trạng thái 3 giây). Quá <see cref="HopMotApp.TinCuToiDa"/> hoặc hết giờ mở tạm ⇒ thôi, không báo sai (tin vẫn có trong hộp thư).</summary>
+    private async Task XetTinChoQuyenAsync()
+    {
+        if (_dangXetTin || _tinChoQuyen.Count == 0) return;
+        _dangXetTin = true;
+        try
+        {
+            foreach (var (t, luc) in _tinChoQuyen.ToList())
+            {
+                if (ChoQuyen.DocTin(t) is not { } d) continue;
+                var tt = await QuyenMay.XetAsync(d.Muc, d.Tep ? XinThemChonView.KieuTep : null);
+                var bay = DateTimeOffset.Now;
+                var buoc = ChoQuyen.Xet(tt, luc, d.PhutMoTam, bay);
+                if (buoc == ChoQuyen.Buoc.BaoCham && tt == TinhTrangQuyen.ChoTrinhDuyet && bay - luc < HopMotApp.TinCuToiDa)
+                {
+                    // luật đã vào máy, chỉ trình duyệt chưa đọc lại ⇒ chỉ cách làm (không bật hộp có nút «Mở …»); hộp xin đang mở thì tự nói
+                    if (_tinChoQuyen.RemoveAll(x => x.Tin.Id == t.Id) > 0 && !HopTuNoi(d.Muc))
+                    {
+                        _daBaoCho[HopMotApp.Khoa(d.Muc)] = bay;
+                        Toast(10000, "Ba Mẹ trả lời", ChoQuyen.CauCham(tt, d.Muc), ToolTipIcon.Info, MucApp.HomNay);
+                    }
+                    continue;
+                }
+                if (buoc != ChoQuyen.Buoc.Xong && buoc != ChoQuyen.Buoc.HetMo && bay - luc < HopMotApp.TinCuToiDa) continue;
+                if (_tinChoQuyen.RemoveAll(x => x.Tin.Id == t.Id) == 0) continue;   // đổi bé trong lúc hỏi ⇒ đã bỏ
+                if (buoc != ChoQuyen.Buoc.Xong) continue;
+                var k = HopMotApp.Khoa(d.Muc);
+                if (t.Luc is { } duyetLuc && _daBaoCho.TryGetValue(k, out var daBao) && daBao + _lechMayChu >= duyetLuc) continue;   // đường tệp đã báo lượt duyệt này
+                _daBaoCho[k] = bay;
+                _tinDaCoQuyen.Add(t);
+            }
+        }
+        catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
+        finally { _dangXetTin = false; }
+        if (_tinDaCoQuyen.Count > 0) await HocVienTickAsync(ngay: true);
     }
 
     /// <summary>#996: hộp «Ba Mẹ đã huỷ quà · đã hoàn N sao» — không giành phím, ở lại tới khi bé bấm «Đã hiểu» (tối đa 5 phút); bé đang ở hộp
@@ -538,6 +611,8 @@ internal sealed class TrayContext : ApplicationContext
     private DateTimeOffset _xinAwHoiLuc;
     private int _xinAwDangHoi;
     private readonly Dictionary<string, DemLoiHoi> _xinAwLoi = new();
+    /// <summary>#1412: lời xin đã được duyệt mà quyền chưa có hiệu lực → (lần đầu thấy, lần hỏi gần nhất).</summary>
+    private readonly Dictionary<string, (DateTimeOffset Dau, DateTimeOffset Hoi)> _xinAwChuaAp = new();
 
     /// <summary>#727 (#686): lời xin app / web còn chờ (tệp, sống qua khởi động lại khay — hoặc Con đóng hộp khi còn chờ) ⇒ hỏi trạng thái, có trả lời thì bóng báo đúng bé đã xin.</summary>
     private async Task TheoDoiXinAppWebAsync()
@@ -552,17 +627,32 @@ internal sealed class TrayContext : ApplicationContext
             {
                 if (x.BeId != null && x.BeId != _state.BeId) continue;   // máy dùng chung: lời xin của bé khác
                 if (XinThemForm.DangTheoDoi.Contains(x.Id)) continue;   // hộp đang mở tự theo dõi id này
+                if (_xinAwChuaAp.TryGetValue(x.Id, out var chuaAp) && ChoQuyen.HoiThua(chuaAp.Dau, chuaAp.Hoi, now)) continue;
                 var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.Status, Id = x.Id });
                 if (!_xinAwLoi.TryGetValue(x.Id, out var dem)) _xinAwLoi[x.Id] = dem = new DemLoiHoi(5);
                 if (dem.Ghi(r)) { XinAppWebCho.Xoa(XinThemForm.TepXinCho, x.Id, now); _xinAwLoi.Remove(x.Id); continue; }
                 if (!r.Ok) continue;
                 var kq = TrayView.XinGio(r.Status);
                 if (kq == TrayView.KetQuaXin.Cho) continue;
+                if (kq == TrayView.KetQuaXin.Duoc && ChoQuyen.DaHetMoTam(r.KetQua, DateTimeOffset.Now + _lechMayChu)) kq = TrayView.KetQuaXin.HetHan;   // máy tắt / mất mạng suốt lượt mở tạm
                 if (_state.Locked) return;
+                var ten = string.IsNullOrWhiteSpace(x.Ten) ? x.Muc : x.Ten;
+                var cau = XinMoView.ThongBao(kq, ten, tep: XinTepView.LaChuoiFile(x.Muc));
+                if (kq == TrayView.KetQuaXin.Duoc)
+                {
+                    // #1412: chưa có hiệu lực ⇒ giữ lời xin trong tệp, lượt sau xét lại (dịch vụ tự đồng bộ / áp lại); trình duyệt chưa đọc lại ⇒ chỉ đường thật
+                    if (DaBaoCho(x)) { XinAppWebCho.Xoa(XinThemForm.TepXinCho, x.Id, now); _xinAwLoi.Remove(x.Id); _xinAwChuaAp.Remove(x.Id); continue; }
+                    if (TinDangGiu(x)) continue;
+                    var tt = await QuyenMay.XetAsync(x.Muc, x.Kieu);
+                    if (tt == TinhTrangQuyen.ChuaAp) { _xinAwChuaAp[x.Id] = (chuaAp.Dau == default ? now : chuaAp.Dau, now); continue; }
+                    if (_state.Locked || TinDangGiu(x) || DaBaoCho(x)) continue;   // tin vừa tới trong lúc hỏi
+                    if (tt == TinhTrangQuyen.ChoTrinhDuyet) cau = ChoQuyen.CauCham(tt, ten);
+                    else _daBaoCho[HopMotApp.Khoa(x.Muc)] = _daBaoCho[HopMotApp.Khoa(ten)] = DateTimeOffset.Now;
+                }
+                _xinAwChuaAp.Remove(x.Id);
                 XinAppWebCho.Xoa(XinThemForm.TepXinCho, x.Id, now);
                 _xinAwLoi.Remove(x.Id);
-                if (kq == TrayView.KetQuaXin.Duoc) _ = PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.SyncNow });
-                Toast(10000, "Ba Mẹ trả lời", XinMoView.ThongBao(kq, string.IsNullOrWhiteSpace(x.Ten) ? x.Muc : x.Ten, tep: XinTepView.LaChuoiFile(x.Muc)), ToolTipIcon.Info, MucApp.HomNay);
+                Toast(10000, "Ba Mẹ trả lời", cau, ToolTipIcon.Info, MucApp.HomNay);
                 break;   // một bóng mỗi lượt
             }
         }
@@ -772,7 +862,7 @@ internal sealed class TrayContext : ApplicationContext
             .Dau("phao_hoa", KhoiCon.Mau.Ngoc, $"{XinVayView.TenBaMe(kq.Nguoi)} đã thêm!", ten)
             .Chip(KetQuaXinView.Nhom(khong, web), !khong, KetQuaXinView.NhomPhu(khong, _state.SoHienThi))
             .Loi(XinVayView.TenBaMe(kq.Nguoi), kq.LoiNhan)
-            .Nut(KetQuaXinView.Mo(ten), true, "game", null);
+            .Nut(KetQuaXinView.Mo(ten), true, "game", () => _ = BlockedForm.MoMuc(XinThemForm.AppDaQuet(kq.Ten)?.Muc ?? kq.Ten, web));   // #1412: trước đây nút chỉ đóng hộp
     }
 
     /// <summary>#258: «Ba Mẹ chưa thêm YouTube · Con còn 18 sao = 18 phút chơi · Xin lại / Về trang chính» (them-vkdikuo0).</summary>
@@ -1060,6 +1150,7 @@ internal sealed class TrayContext : ApplicationContext
             ChayHangChoSauXin();   // #996: hộp đã chờ (sau hộp Xin thêm / máy khoá) hiện khi được
             _ = TheoDoiVayAsync();
             _ = TheoDoiXinAppWebAsync();
+            _ = XetTinChoQuyenAsync();
             HandleXinBo();
             MoNeuDangCho();
         }
@@ -1086,6 +1177,7 @@ internal sealed class TrayContext : ApplicationContext
         if (_app is { IsDisposed: false }) { _app.Hide(); _app.Dispose(); }
         _app = null;
         if (_ketQua is { IsDisposed: false }) _ketQua.DongLang();
+        _tinChoQuyen.Clear(); _tinDaCoQuyen.Clear(); _tinBoHop.Clear(); _daBaoCho.Clear();   // #1412: tin của bé trước
         _kqChoXin.Bo();   // #996: hộp báo đang chờ của bé trước không hiện cho bé sau
         if (_hopHuy is { IsDisposed: false } hh) { _hopHuy = null; hh.Close(); }
         _huyChuaDoc.Clear();

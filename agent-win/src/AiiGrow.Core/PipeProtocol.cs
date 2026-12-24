@@ -65,6 +65,9 @@ public static class PipeCmd
     /// <see cref="PipeRequest.Note"/> = chữ bé gõ, <see cref="PipeRequest.Id"/> = mã một lần, <see cref="PipeRequest.Luc"/> = giờ trả lời, <see cref="PipeRequest.Con"/> = bé.
     /// Trả Status = da_gui | cho_mang (mất mạng — đã lưu, có mạng tự gửi) | bo (máy chủ từ chối).</summary>
     public const string HoiNhiemVu = "hoi-nhiem-vu";
+    /// <summary>#1412: mục Ba Mẹ vừa duyệt (<see cref="PipeRequest.AppId"/>, <see cref="PipeRequest.Kieu"/>) đã được ÁP XONG trên máy chưa —
+    /// <see cref="PipeResponse.Status"/> = <see cref="QuyenHieuLuc.Co"/> | <see cref="QuyenHieuLuc.Chua"/>; chưa ⇒ dịch vụ tự đồng bộ / áp lại. Web: kèm <see cref="PipeResponse.MocWeb"/>.</summary>
+    public const string QuyenHieuLuc = "quyen-hieu-luc";
 }
 
 /// <summary>#863: <see cref="PipeResponse.Status"/> của lệnh <see cref="PipeCmd.QuanTriTrong"/>.</summary>
@@ -258,6 +261,9 @@ public sealed class PipeResponse
     public int? ConLan { get; set; }
     /// <summary>06/11: sai đủ lần ⇒ chờ bao nhiêu giây.</summary>
     public int? ChoGiay { get; set; }
+    /// <summary>#1412 lệnh <see cref="PipeCmd.QuyenHieuLuc"/>: mốc luật web đang nằm trong hive của Con (đổi mỗi lần luật đổi, khác nhau giữa các lần dịch vụ chạy) —
+    /// khay làm mới chính sách trình duyệt một lần cho mỗi mốc. null = không cần (app, hoặc máy không lọc web).</summary>
+    public string? MocWeb { get; set; }
 }
 
 /// <summary>Client named pipe cho tray: mỗi lệnh một kết nối, một dòng JSON hỏi, một dòng JSON đáp.</summary>
