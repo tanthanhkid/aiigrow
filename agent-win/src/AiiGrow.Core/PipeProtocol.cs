@@ -61,6 +61,8 @@ public static class PipeCmd
     /// <summary>#860: tài khoản quản trị chưa có mật khẩu (thẻ nhắc Ba Mẹ ở khay). CHỈ trả cho khay ở phiên một tài khoản quản trị — phiên bé đọc được là lộ
     /// đường vượt chặn. <see cref="PipeResponse.Data"/> = JSON mảng tên (rỗng = ổn); <see cref="PipeResponse.Status"/> = <see cref="QuanTriTrongStatus"/>.</summary>
     public const string QuanTriTrong = "quan-tri-trong";
+    /// <summary>#1406: khay báo đã bật được bộ gõ tiếng Việt trong tài khoản con chưa — <see cref="PipeRequest.Kind"/> = <see cref="KetQuaBoGo"/>. Chỉ khay thật ở đúng phiên con.</summary>
+    public const string BoGo = "bo-go";
     /// <summary>#1136: câu trả lời màn «Con nghĩ còn nhiệm vụ nào con chưa làm không?» — <see cref="PipeRequest.Kind"/> = luaChon (<see cref="LuaChonNhiemVu"/>),
     /// <see cref="PipeRequest.Note"/> = chữ bé gõ, <see cref="PipeRequest.Id"/> = mã một lần, <see cref="PipeRequest.Luc"/> = giờ trả lời, <see cref="PipeRequest.Con"/> = bé.
     /// Trả Status = da_gui | cho_mang (mất mạng — đã lưu, có mạng tự gửi) | bo (máy chủ từ chối).</summary>
@@ -141,6 +143,9 @@ public sealed class TrayState
     /// <summary>0.2.6 (BUG-007): khay đang chạy trong phiên của tài khoản Con? false ⇒ khay (phiên Ba Mẹ / tài khoản quản trị) tự thoát, không hiện biểu tượng / màn chặn.
     /// Mặc định true (dịch vụ cũ không gửi ⇒ như trước).</summary>
     public bool PhienCon { get; set; } = true;
+    /// <summary>#1406: UniKey / EVKey cài dùng chung mà dịch vụ xác nhận được chạy (đường dẫn, có thể rỗng). CHỈ có khi phiên gọi CHẮC CHẮN là phiên đang dùng của con;
+    /// null (phiên Ba Mẹ, chưa rõ, dịch vụ cũ) ⇒ khay không đụng bộ gõ.</summary>
+    public List<string>? BoGoMay { get; set; }
     /// <summary>25/10: phút đã dùng HÔM NAY theo app (dịch vụ đếm — <see cref="UsageTracker.DungHomNay"/>), nhiều nhất trước. Thẻ «Đã dùng hôm nay» ở app to.</summary>
     public List<DungApp> DungTheoApp { get; set; } = new();
     /// <summary>05/11: app vừa bị đóng là app Ba Mẹ ĐẶT «Chặn» (blockedApps) — màn chặn chỉ hiện nút xin; false = app lạ ⇒ khay tự gửi lời xin duyệt.</summary>

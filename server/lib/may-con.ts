@@ -15,6 +15,7 @@ import type { May } from "./gia-dinh.ts";
 import { capNhatCanhBaoQuanTri, docQuanTriTrong } from "./quan-tri-trong.ts";
 // M4 agent Windows (phiên web cho khung Kid, sự kiện, bù phút offline, gỡ có mật khẩu Ba Mẹ)
 import { newId, tx, type Q } from "./db.ts";
+import { capNhatCanhBaoBoGo, docBoGo } from "./bo-go.ts";
 import { chuanDinhDanh, dungMatKhau, sha, taoToken, TIEN_TO_FB } from "./auth.ts";
 import { quyenTuVai } from "./quyen.ts";
 import { chuanMuc } from "./luat-app.ts";
@@ -161,10 +162,13 @@ export async function dongBo(may: May, b: DongBoVao, now = new Date()) {
   }
   // #861: lưu danh sách đã chuẩn hoá (agent gửi bao nhiêu cũng chỉ giữ ≤ 20 tên); không có trường ⇒ giữ giá trị cũ
   // (Windows; giá trị không phải mảng ⇒ coi như không gửi). quanTriTrongTu = lúc máy bắt đầu báo trống («Cần Ba Mẹ để ý» xếp theo mốc này).
-  const { quanTriTrong: qttVao, ...stVao } = b.status ?? {};
+  const { quanTriTrong: qttVao, boGo: boGoVao, ...stVao } = b.status ?? {};
   const qtt = may.platform === "windows" ? docQuanTriTrong(qttVao) : null;
   const qttCu = docQuanTriTrong(may.status?.quanTriTrong) ?? [];
   const status: Record<string, unknown> = { ...(may.status ?? {}), ...stVao, lechGiay: gioMaySai ? lechGiay : null };
+  // #1406: bộ gõ tiếng Việt trong tài khoản con; không gửi / giá trị lạ ⇒ giữ giá trị cũ
+  const boGo = may.platform === "windows" ? docBoGo(boGoVao) : null;
+  if (boGo) status.boGo = boGo;
   // mốc giữ nguyên khi danh sách chỉ bớt đi; có tài khoản MỚI ⇒ mốc mới
   if (qtt) Object.assign(status, { quanTriTrong: qtt,
     quanTriTrongTu: !qtt.length ? null : qtt.every((x) => qttCu.includes(x)) ? may.status?.quanTriTrongTu ?? now.toISOString() : now.toISOString() });
@@ -177,6 +181,8 @@ export async function dongBo(may: May, b: DongBoVao, now = new Date()) {
   // #861: tài khoản quản trị chưa có mật khẩu (agent Windows báo) ⇒ cảnh báo Ba Mẹ / tự hết khi báo rỗng. Lỗi không làm hỏng lượt đồng bộ.
   // danh sách không đổi ⇒ không ghi gì (đường nóng: agent đồng bộ mỗi phút, thường gửi [])
   if (qtt && JSON.stringify(qtt) !== JSON.stringify(qttCu)) try { await capNhatCanhBaoQuanTri(may, qtt); } catch (e) { console.error("dong-bo: cảnh báo quản trị trống lỗi", e); }
+  // "loi" gọi cả khi không đổi: cảnh báo có khoá nên không lặp, mà lượt trước ghi lỗi / máy chủ bản cũ đã lưu "loi" thì vẫn có cảnh báo
+  if (boGo && (boGo === "loi" || boGo !== docBoGo(may.status?.boGo))) try { await capNhatCanhBaoBoGo(may, boGo); } catch (e) { console.error("dong-bo: cảnh báo bộ gõ lỗi", e); }
   return taoPolicy(may, con, { gioMaySai }, now);
 }
 

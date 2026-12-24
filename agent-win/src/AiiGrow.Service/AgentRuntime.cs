@@ -68,6 +68,10 @@ public sealed class AgentRuntime
     public volatile IReadOnlyList<LocalAccount>? TaiKhoanMay;
     /// <summary>#860: kết quả mới nhất của QuanTriTrongWorker — tài khoản quản trị chưa có mật khẩu (null = chưa kiểm xong lượt đầu). Gửi trong status mọi nhịp.</summary>
     public volatile IReadOnlyList<string>? QuanTriTrong;
+    /// <summary>#1406: UniKey / EVKey cài dùng chung đã xét quyền ghi (<see cref="BoGoTinCay"/>); null = chưa quét lượt nào ⇒ khay chờ, không vội bật bộ gõ khác.</summary>
+    public volatile IReadOnlyList<string>? BoGoMay;
+    /// <summary>#1406: khay ở phiên con báo bộ gõ tiếng Việt (<see cref="KetQuaBoGo"/>); null = chưa báo.</summary>
+    public volatile string? BoGo;
     /// <summary>#860: tên tài khoản cục bộ đang bật thuộc Administrators (tính cả nhóm lồng) — lượt đọc mới nhất của QuanTriTrongWorker; null = chưa đọc.</summary>
     public volatile IReadOnlyList<string>? TenQuanTri;
     private int _webRev;
@@ -1113,6 +1117,7 @@ public sealed class AgentRuntime
                 Quyen = QuyenBaoVe.Tinh(_cheDo, moCoi, mode, AppLockerApplied, tray, childActive, phienKhac, AppLockerKhaDung),
                 GhiChuBaoVe = string.Join("; ", new[] { TenThietBi.GhiChuTenCam(TaiKhoanMay, ChildSids), AppLockerKhaDung ? null : AiiGrow.Core.AppLockerKhaDung.CauGhiChu, GhiChuWeb }.Where(x => !string.IsNullOrEmpty(x))) is { Length: > 0 } g ? g : null,
                 QuanTriTrong = QuanTriTrong?.ToList(),
+                BoGo = BoGo,
             };
         }
     }

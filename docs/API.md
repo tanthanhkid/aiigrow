@@ -31,7 +31,7 @@ Xử lý nằm ở `server/lib/api-m.ts`, `api-con.ts`, `api-may.ts` (route Next
 | Đường | Ý |
 |---|---|
 | `POST ghep {ma, nen, tenMay}` | → `{deviceId, token, dungChung}` (không cần Bearer) |
-| `POST dong-bo {status?, clientTime?, usage?: [{muc, phut, day?}]}` | → Policy: `serverTime`, `gioMaySai`, `con`, `canChonCon`, `allowlistHeThong`, `luat[]` (mục, loại, nhóm, giá phần nghìn điểm/phút), `lich`, `khoaNgay`, `soDu`, `phien` |
+| `POST dong-bo {status?, clientTime?, usage?: [{muc, phut, day?}]}` (Windows: `status.boGo` `windows` / `roi` / `loi` — #1406, bộ gõ tiếng Việt trong tài khoản con; `loi` ⇒ cảnh báo `bo_go_loi`, giá trị khác ⇒ tự hết) | → Policy: `serverTime`, `gioMaySai`, `con`, `canChonCon`, `allowlistHeThong`, `luat[]` (mục, loại, nhóm, giá phần nghìn điểm/phút), `lich`, `khoaNgay`, `soDu`, `phien` |
 | `POST ho-so` / `POST chon-con {con}` (bí danh cũ `POST pin {con, pin}` — pin bỏ qua) | máy dùng chung: danh sách hồ sơ / Con chọn tên (agent cũ, không PIN) → `{phienCon}`, gửi kèm header `X-Phien-Con` ở các lệnh sau. **06/11: agent mới dùng `POST dang-nhap-be {con, pin}` (PIN theo bé) — mục «S3»** |
 | `POST phien/xet {muc}` | xét trước «Dùng điểm để chơi?» → `{duoc, lyDo?, cau?, phutToiDa, giaPhanNghin, soDu}` |
 | `POST phien/mo {muc}` · `POST phien/nhip {id, dangDung}` · `POST phien/dung {id}` | phiên giải trí; nhịp mỗi phút → `{trangThai, conPhut, canhBao: 5\|1\|null, lyDoKet?, nghiDen?}` |
