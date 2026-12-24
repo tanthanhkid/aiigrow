@@ -174,7 +174,7 @@ const MUC_APP_HOC = new Set(["org.khanacademy.android", "org.khanacademy.khanaca
   "org.scratchjr.android", "com.duolingo", "com.duolingo.duolingoapp", "com.google.android.apps.classroom", "com.microsoft.teams", "com.microsoft.teams2",
   "us.zoom.videomeetings", "us.zoom.xos", "com.mojang.minecraftedu", "microsoft.minecrafteducationedition"]);
 /** «Không tự mở»: game tự đăng ký thể loại Giáo dục — không tự xếp dù máy báo thể loại education. Minecraft Education (app học thật) không ở đây. */
-const KHONG_TU_MO_MUC = new Set(["robloxplayerbeta.exe", "roblox.exe", "robloxplayerlauncher.exe", "com.roblox.robloxplayer", "com.roblox.client", "roblox.com"]);
+const KHONG_TU_MO_MUC = new Set(["robloxplayerbeta.exe", "roblox.exe", "robloxplayerlauncher.exe", "com.roblox.robloxplayer", "com.roblox.client", "com.roblox.client.vnggames", "roblox.com"]);
 const KHONG_TU_MO_TEN = new Set(["roblox", "robloxplayer"]);
 export const khoaTenApp = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
 /** Thể loại máy báo (Mac: LSApplicationCategoryType «public.app-category.education»; Store / CH Play: «Education») ⇒ «education» | null. */
@@ -198,11 +198,11 @@ export const SQL_THE_LOAI = `coalesce(a.the_loai, case when ${LA_CH_PLAY} then (
  *  cùng điều kiện app-may.ts › tuXepAppHoc) ⇒ Ba Mẹ bỏ thì phải giữ dòng «loai_tru». */
 async function tuMoLaiDuoc(t: Q, fam: string, muc: string) {
   if (laTrangHocTuDong(muc) || MUC_APP_HOC.has(muc)) return true;
-  // #1396: app CH Play chưa tra được thể loại ⇒ coi như có thể (tra xong mới biết là app học) — giữ «loai_tru» để lượt tra sau không mở lại app Ba Mẹ vừa bỏ
+  // #1396: app CH Play chưa biết thể loại (chưa tra, lỗi, CH Play tạm không có) ⇒ coi như có thể (tra xong mới biết là app học) — giữ «loai_tru» để lượt tra sau không mở lại app Ba Mẹ vừa bỏ
   const r = await t<{ muc: string; ten: string; the_loai: string | null }>(`select a.muc, a.ten, coalesce(${SQL_THE_LOAI},
-      case when ${LA_CH_PLAY} and not exists (select 1 from the_loai_ch_play c where c.goi = a.muc and c.kq in ('co', 'khong_thay')) then 'education' end) as the_loai
+      case when ${LA_CH_PLAY} and not exists (select 1 from the_loai_ch_play c where c.goi = a.muc and c.kq = 'co') then 'education' end) as the_loai
     from app_may a join devices d on d.id = a.device_id
-    where d.family_id = $1 and lower(a.muc) = $2 and coalesce(a.nguon, '') <> 'user-applications' limit 5`, [fam, muc]);
+    where d.family_id = $1 and lower(a.muc) = $2 and coalesce(a.nguon, '') <> 'user-applications' limit 50`, [fam, muc]);
   return r.some((a) => laAppHocTuDong({ muc: a.muc, ten: a.ten, theLoai: a.the_loai }));
 }
 

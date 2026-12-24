@@ -14,6 +14,7 @@ import { CAI_TU_CH_PLAY, theLoaiApp } from "./luat-app.ts";
 
 const HAN_CHO_MS = 5_000;            // một trang
 const HAN_LUOT_MS = 20_000;          // cả lượt — hết giờ thì phần còn lại để lượt sau
+const NGHI_KHI_LOI_MS = 10 * 60_000;  // CH Play lỗi / từ chối ⇒ cả tiến trình nghỉ, không để mỗi máy gửi danh sách lại dồn thêm yêu cầu
 const TOI_DA_MOI_LUOT = 60, SONG_SONG = 4;
 const TOI_DA_BYTE = 4 * 1024 * 1024; // trang thật ~1,3 MB
 // giữ kết quả (giờ): có thể loại 30 ngày · CH Play không có gói này 7 ngày · trang không đọc được 1 ngày · lỗi mạng / bị từ chối 1 giờ
@@ -21,10 +22,14 @@ const GIU_GIO = { co: 30 * 24, khong_thay: 7 * 24, khong_doc_duoc: 24, loi: 1 } 
 
 export type KetQuaTra = { kq: "co"; theLoai: string } | { kq: "khong_thay" | "khong_doc_duoc" | "loi" };
 
+// globalThis: /api/device và /api/cron có thể là hai bản module ⇒ hàng chờ, giờ nghỉ phải chung
+type TrangThai = { hang: Promise<unknown>; soCho: number; mayCho: Set<string>; nghiDen: number };
+const s: TrangThai = ((globalThis as unknown as { __aiigChPlay?: TrangThai }).__aiigChPlay ??= { hang: Promise.resolve(), soCho: 0, mayCho: new Set(), nghiDen: 0 });
+
 type Fetch = typeof fetch;
 let fetchChPlay: Fetch | null = null;
 /** Chỉ cho test: thay fetch (giả); null ⇒ như thật. Test không đặt thì KHÔNG tra (không bao giờ gọi mạng thật). */
-export const datFetchChPlay = (f: Fetch | null) => { fetchChPlay = f; };
+export const datFetchChPlay = (f: Fetch | null) => { fetchChPlay = f; s.nghiDen = 0; };
 const layFetch = (): Fetch | null => fetchChPlay ?? (process.env.NODE_ENV === "test" || process.env.NODE_TEST_CONTEXT ? null : fetch);
 
 /** Tên gói Android hợp lệ (tên do máy Con gửi — không tin): ≥ 2 đoạn, mỗi đoạn bắt đầu bằng chữ cái, chỉ chữ / số / gạch dưới. */
@@ -82,16 +87,17 @@ export async function traMotGoi(goi: string, f: Fetch): Promise<KetQuaTra> {
  *  vừa ra thể loại Giáo dục. Gặp lỗi mạng / bị từ chối ⇒ thôi cả lượt (không dồn thêm yêu cầu). → số gói đã tra, số app vừa tự xếp. */
 export async function traTheLoaiChPlay(mayId: string | null = null): Promise<{ tra: number; xep: number }> {
   const f = layFetch();
-  if (!f) return { tra: 0, xep: 0 };
-  const goi = (await q<{ muc: string }>(`select distinct a.muc from app_may a join devices d on d.id = a.device_id left join the_loai_ch_play c on c.goi = a.muc
+  if (!f || Date.now() < s.nghiDen) return { tra: 0, xep: 0 };
+  // gói chưa tra lần nào trước, rồi tới gói hết hạn lâu nhất: một gói cứ lỗi hoài (làm dừng lượt) không chặn mãi các gói đứng sau
+  const goi = (await q<{ muc: string }>(`select a.muc from app_may a join devices d on d.id = a.device_id left join the_loai_ch_play c on c.goi = a.muc
     where d.platform = 'android' and a.nha_phat_hanh = '${CAI_TU_CH_PLAY}' and a.the_loai is null and ($1::text is null or a.device_id = $1)
-      and (c.goi is null or c.het <= now()) order by a.muc limit ${TOI_DA_MOI_LUOT}`, [mayId])).map((x) => x.muc);
+      and (c.goi is null or c.het <= now()) group by a.muc, c.het order by c.het nulls first, a.muc limit ${TOI_DA_MOI_LUOT}`, [mayId])).map((x) => x.muc);
   const het = Date.now() + HAN_LUOT_MS, hoc: string[] = [];
   let tra = 0, dung = false;
   const tho = async () => {
     for (let g = goi.shift(); g !== undefined && !dung && Date.now() < het; g = goi.shift()) {
       const r = await traMotGoi(g, f);
-      if (r.kq === "loi") dung = true;
+      if (r.kq === "loi") { dung = true; s.nghiDen = Date.now() + NGHI_KHI_LOI_MS; }
       tra++;
       // hỏng tạm thời ⇒ giữ thể loại đã biết; CH Play trả lời rõ (có / không thấy) ⇒ thay
       await q(`insert into the_loai_ch_play(goi, the_loai, kq, het) values ($1, $2, $3, now() + $4::int * interval '1 hour')
@@ -103,18 +109,37 @@ export async function traTheLoaiChPlay(mayId: string | null = null): Promise<{ t
   await Promise.all(Array.from({ length: SONG_SONG }, tho));
   let xep = 0;
   if (hoc.length) for (const m of await q<{ id: string; family_id: string }>(`select distinct d.id, d.family_id from devices d join app_may a on a.device_id = d.id
-      where d.platform = 'android' and a.nha_phat_hanh = '${CAI_TU_CH_PLAY}' and a.muc = any($1::text[])`, [hoc])) {
+      where d.platform = 'android' and a.nha_phat_hanh = '${CAI_TU_CH_PLAY}' and a.muc = any($1::text[])
+        and not exists (select 1 from app_rules r where r.family_id = d.family_id and r.muc = lower(a.muc))`, [hoc])) {
     try { xep += await tuXepAppHoc(m); } catch (e) { console.error("tự xếp app học (CH Play) lỗi", e); }
   }
   return { tra, xep };
 }
 
-let hang: Promise<unknown> = Promise.resolve();
-/** Máy Android vừa gửi danh sách app ⇒ tra SAU khi đã trả lời máy; các máy xếp hàng (tiến trình này không quá SONG_SONG yêu cầu cùng lúc). Không ném lỗi. */
+/** Mọi lượt tra xếp một hàng ⇒ cả tiến trình không quá SONG_SONG yêu cầu cùng lúc, không tra trùng gói. */
+function xepHang<T>(chay: () => Promise<T>): Promise<T> {
+  s.soCho++;
+  const p = s.hang.then(chay).finally(() => { s.soCho--; });
+  s.hang = p.catch(() => {});
+  return p;
+}
+/** Máy Android vừa gửi danh sách app ⇒ tra SAU khi đã trả lời máy; máy đã có lượt đang chờ thì không xếp thêm. Không ném lỗi. */
 export function traSauPhanHoi(may: { id: string; platform: string }) {
   if (may.platform !== "android" || !layFetch()) return;
-  const chay = () => (hang = hang.then(() => traTheLoaiChPlay(may.id)).catch((e) => console.error("[ch-play] lượt tra lỗi", e)));
+  const chay = async () => {
+    if (s.mayCho.has(may.id)) return;
+    s.mayCho.add(may.id);
+    await xepHang(() => { s.mayCho.delete(may.id); return traTheLoaiChPlay(may.id); }).catch((e) => console.error("[ch-play] lượt tra lỗi", e));
+  };
   try { after(chay); } catch { void chay(); }      // ngoài request Next (test, script) ⇒ chạy thẳng
 }
+/** Cron qua-han: dọn gói hết hạn không còn máy nào có, rồi tra bù. Đang có lượt khác chạy ⇒ bỏ qua (null), lượt cron sau làm. */
+export async function traTheoCron() {
+  if (s.soCho) return null;
+  return xepHang(async () => {
+    await q(`delete from the_loai_ch_play c where c.het <= now() and not exists (select 1 from app_may a where a.muc = c.goi)`);
+    return traTheLoaiChPlay();
+  });
+}
 /** Chỉ cho test: chờ các lượt đang xếp hàng xong. */
-export const choTraXong = async () => { await hang; };
+export const choTraXong = async () => { await s.hang; };

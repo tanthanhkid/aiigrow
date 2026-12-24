@@ -126,6 +126,48 @@ test("#1396 Ba Mẹ bỏ app học khỏi danh sách ⇒ không tự mở lại,
   assert.equal(await n.loai("vn.hoc.van"), "chua_phan_loai");
 });
 
+test("#1396 trang quá lớn, chuyển hướng, bị từ chối, hết giờ ⇒ không ra thể loại; tên gói sai không gọi mạng", async () => {
+  const tra = (f: () => Promise<Response>) => cp.traMotGoi("vn.hoc.toan", f as unknown as typeof fetch);
+  const lon = new Uint8Array(1024 * 1024).fill(32);
+  let khuc = 0;
+  const vo = new ReadableStream<Uint8Array>({ pull(c) { khuc++; c.enqueue(lon); } });
+  assert.deepEqual(await tra(async () => new Response(vo)), { kq: "khong_doc_duoc" });
+  assert.ok(khuc <= 7, "quá 4 MB ⇒ thôi đọc");
+  for (const status of [302, 403, 429, 500]) assert.deepEqual(await tra(async () => new Response(null, { status })), { kq: "loi" }, String(status));
+  assert.deepEqual(await tra(async () => { throw new DOMException("x", "TimeoutError"); }), { kq: "loi" });
+  assert.deepEqual(await cp.traMotGoi("com.x&id=com.duolingo", (() => assert.fail("không được gọi mạng")) as unknown as typeof fetch), { kq: "khong_thay" });
+});
+
+test("#1396 CH Play từ chối ⇒ máy khác gửi danh sách cũng không dồn thêm yêu cầu", async () => {
+  const a = await nhaAndroid("A"), b = await nhaAndroid("B");
+  const gia = chPlayGia({ "vn.a.x": 429, "vn.b.x": "EDUCATION" });
+  await gui(a.may.token, "a", [app("vn.a.x", "A")]);
+  assert.equal((await gui(b.may.token, "a", [app("vn.b.x", "B")])).status, 200);
+  assert.deepEqual(gia.goi, ["vn.a.x"]);
+});
+
+test("#1396 gói cứ lỗi hoài không chặn gói chưa tra; cron dọn gói hết hạn không còn máy nào có", async () => {
+  const n = await nhaAndroid("Xoay");
+  const moi = Array.from({ length: 6 }, (_, i) => `vn.b.goi${i}`);
+  await q(`insert into the_loai_ch_play(goi, kq, het) values ('vn.a.loi', 'loi', now() - interval '1 minute'), ('vn.cu.bo', 'khong_thay', now() - interval '1 minute'), ('vn.cu.con', 'co', now() + interval '1 day')`);
+  const gia = chPlayGia({ "vn.a.loi": new TypeError("fetch failed"), ...Object.fromEntries(moi.map((x) => [x, "TOOLS"])) });
+  await gui(n.may.token, "a", ["vn.a.loi", ...moi].map((x) => app(x, x)));
+  assert.deepEqual([...gia.goi].sort(), ["vn.a.loi", ...moi]);
+  await cp.traTheoCron();
+  assert.deepEqual((await q<{ goi: string }>(`select goi from the_loai_ch_play where goi like 'vn.cu.%'`)).map((x) => x.goi), ["vn.cu.con"]);
+});
+
+test("#1396 Ba Mẹ bỏ app lúc CH Play chưa có gói ⇒ sau này có, là app học, vẫn không tự mở", async () => {
+  const n = await nhaAndroid("Bỏ sớm");
+  chPlayGia({});
+  await gui(n.may.token, "a", [app("vn.hoc.toan", "Học Toán")]);
+  await la.boMucCaNha(q, n.fam, "vn.hoc.toan");
+  await q(`update the_loai_ch_play set het = now() - interval '1 minute'`);
+  chPlayGia({ "vn.hoc.toan": "EDUCATION" });
+  assert.deepEqual(await cp.traTheoCron(), { tra: 1, xep: 0 });
+  assert.equal(await n.loai("vn.hoc.toan"), "chua_phan_loai");
+});
+
 test("#1396 test không đặt CH Play giả ⇒ không tra gì", async () => {
   const n = await nhaAndroid("Im");
   await gui(n.may.token, "a", [app("vn.hoc.toan", "Học Toán")]);

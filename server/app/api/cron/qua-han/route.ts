@@ -6,7 +6,7 @@ import { timingSafeEqual } from "node:crypto";
 import { json, loi, batLoi } from "@/lib/api.ts";
 import { bearer } from "@/lib/auth.ts";
 import { quetQuaHan } from "@/lib/nhiem-vu.ts";
-import { traTheLoaiChPlay } from "@/lib/the-loai-ch-play.ts";
+import { traTheoCron } from "@/lib/the-loai-ch-play.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +23,7 @@ export async function GET(req: Request) {
     if (khoa && !dungKhoa(req, khoa)) return loi("khong_quyen", "Sai khoá cron", 401);
     const kq = await quetQuaHan();
     // #1396: thể loại CH Play còn thiếu / hết hạn (lượt tra sau khi máy gửi danh sách bị lỗi mạng, hết giờ) — tối đa ~25 giây, lỗi không làm hỏng cron
-    const chPlay = await traTheLoaiChPlay().catch((e) => { console.error("cron: tra thể loại CH Play lỗi", e); return null; });
+    const chPlay = await traTheoCron().catch((e) => { console.error("cron: tra thể loại CH Play lỗi", e); return null; });
     return json({ ok: true, ...kq, chPlay });
   } catch (e) {
     return batLoi(e);
