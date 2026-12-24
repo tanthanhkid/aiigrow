@@ -72,7 +72,6 @@ public sealed class AgentWorker : BackgroundService
                     _rt.ChildSessionId = sess?.SessionId ?? -1;
                     bool active = sess is { Active: true };
 
-                    QuetBoGo();
                     CountUsage(now, elapsed, active, sess?.SessionId ?? -1);
                     // 0.2.4: «đang chơi thật» — WTS báo phiên Con khoá? + tiến trình thật trong phiên Con (chỉ đọc khi Policy có phiên chơi).
                     bool? manHinhKhoa = sess != null ? SessionHelper.IsLocked(sess.SessionId) : null;
@@ -114,6 +113,7 @@ public sealed class AgentWorker : BackgroundService
                     if (_rt.DangGo) { await _rt.WaitAsync(TimeSpan.FromSeconds(5), ct); continue; }
 
                     GiuDangNhapMacDinh(cfg);
+                    QuetBoGo();
                     TuBatLaiKhay();   // #739: bé End task AiiGrow.Tray ⇒ bật lại trong phiên đang ngồi trước máy
 
                     var p = _rt.CurrentPolicy;

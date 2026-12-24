@@ -13,9 +13,9 @@ import { soDu } from "./vi.ts";
 import { canhBao, ghiSuKien } from "./nhat-ky.ts";
 import type { May } from "./gia-dinh.ts";
 import { capNhatCanhBaoQuanTri, docQuanTriTrong } from "./quan-tri-trong.ts";
-import { capNhatCanhBaoBoGo, docBoGo } from "./bo-go.ts";
 // M4 agent Windows (phiên web cho khung Kid, sự kiện, bù phút offline, gỡ có mật khẩu Ba Mẹ)
 import { newId, tx, type Q } from "./db.ts";
+import { capNhatCanhBaoBoGo, docBoGo } from "./bo-go.ts";
 import { chuanDinhDanh, dungMatKhau, sha, taoToken, TIEN_TO_FB } from "./auth.ts";
 import { quyenTuVai } from "./quyen.ts";
 import { chuanMuc } from "./luat-app.ts";
@@ -166,12 +166,12 @@ export async function dongBo(may: May, b: DongBoVao, now = new Date()) {
   const qtt = may.platform === "windows" ? docQuanTriTrong(qttVao) : null;
   const qttCu = docQuanTriTrong(may.status?.quanTriTrong) ?? [];
   const status: Record<string, unknown> = { ...(may.status ?? {}), ...stVao, lechGiay: gioMaySai ? lechGiay : null };
-  // mốc giữ nguyên khi danh sách chỉ bớt đi; có tài khoản MỚI ⇒ mốc mới
-  if (qtt) Object.assign(status, { quanTriTrong: qtt,
-    quanTriTrongTu: !qtt.length ? null : qtt.every((x) => qttCu.includes(x)) ? may.status?.quanTriTrongTu ?? now.toISOString() : now.toISOString() });
   // #1406: bộ gõ tiếng Việt trong tài khoản con; không gửi / giá trị lạ ⇒ giữ giá trị cũ
   const boGo = may.platform === "windows" ? docBoGo(boGoVao) : null;
   if (boGo) status.boGo = boGo;
+  // mốc giữ nguyên khi danh sách chỉ bớt đi; có tài khoản MỚI ⇒ mốc mới
+  if (qtt) Object.assign(status, { quanTriTrong: qtt,
+    quanTriTrongTu: !qtt.length ? null : qtt.every((x) => qttCu.includes(x)) ? may.status?.quanTriTrongTu ?? now.toISOString() : now.toISOString() });
   await q(`update devices set last_seen = $2, status = $3::text::jsonb where id = $1`, [may.id, now, JSON.stringify(status)]);
   if (gioMaySai) {
     const moi = await canhBao(may.family_id, "lech_gio", "chu_y", `Có dấu hiệu đổi giờ hệ thống trên ${may.name}${c ? ` của ${c.ten}` : ""}`,
