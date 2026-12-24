@@ -44,7 +44,7 @@ test("cau-de-hieu: câu cảnh báo cũ «bị tắt một phần (quyenQuanLy, 
 });
 
 test("#1435 thời gian im: dưới 120 phút ghi phút, dưới 48 giờ ghi giờ, còn lại ghi ngày; câu cũ đã lưu cũng đổi, không còn «?»", () => {
-  assert.deepEqual([45, 119, 120, 180, 2879, 2880, 7217, null].map(cau.thoiGian), ["45 phút", "119 phút", "2 giờ", "3 giờ", "48 giờ", "2 ngày", "5 ngày", "lâu"]);
+  assert.deepEqual([45, 119, 120, 180, 2879, 2880, 6700, 7217, null].map(cau.thoiGian), ["45 phút", "119 phút", "2 giờ", "3 giờ", "47 giờ", "2 ngày", "4 ngày", "5 ngày", "lâu"]);
   assert.equal(cau.lamDeHieu("Máy 7217 phút không báo về AiiGrow — có thể AiiGrow đã bị tắt"), "Máy 5 ngày không báo về AiiGrow — có thể AiiGrow đã bị tắt");
   assert.equal(cau.lamDeHieu("PC đã 180 phút không báo về AiiGrow — x"), "PC đã 3 giờ không báo về AiiGrow — x");
   assert.equal(cau.lamDeHieu("PC đã 45 phút không báo về AiiGrow"), "PC đã 45 phút không báo về AiiGrow");
