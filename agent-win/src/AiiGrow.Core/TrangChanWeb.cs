@@ -34,7 +34,7 @@ public sealed class TrangChanWeb
             foreach (var raw in webChan)
             {
                 var m = (raw ?? "").Trim().ToLowerInvariant().TrimStart('*', '.');
-                if (m.Contains('.') && Khop(s, new[] { m })) return m;
+                if (m.Contains('.') && Khop(s, new[] { m }) && m.Length > DoDaiKhop(s, webCho)) return m;
             }
             // Ở đây MỌI tiêu đề dạng địa chỉ ngoài danh sách cho là ứng viên ⇒ siết: trang lỗi chặn đặt tiêu đề = ĐÚNG địa chỉ (sau nó chỉ còn tên hồ sơ trình duyệt).
             // Trang được cho có tiêu đề «tiktok.com - Google Search» / «Three.js» / «baitap.pdf» không bị báo nhầm.
@@ -49,7 +49,8 @@ public sealed class TrangChanWeb
             var m = (raw ?? "").Trim().ToLowerInvariant().TrimStart('*', '.');
             if (m.Length == 0 || !m.Contains('.')) continue;
             if (s != m && !s.EndsWith("." + m, StringComparison.Ordinal)) continue;
-            if (webCho != null && Khop(s, webCho)) return null;   // Ba Mẹ đã cho trang này
+            // mục cho cụ thể hơn (hoặc bằng) thắng; mục cho RỘNG hơn («edu», «edu.vn» tự động — #1395) không che trang con Ba Mẹ chặn
+            if (m.Length <= DoDaiKhop(s, webCho)) continue;
             return m;
         }
         return null;
@@ -60,6 +61,10 @@ public sealed class TrangChanWeb
     /// <summary>Đuôi tệp / tên thư viện hay gặp trong tiêu đề («Three.js», «baitap.pdf») — không phải tên miền.</summary>
     private static readonly HashSet<string> DuoiTep = new(StringComparer.Ordinal)
         { "js", "ts", "py", "md", "txt", "json", "css", "html", "htm", "cs", "cpp", "java", "php", "xml", "yml", "yaml", "pdf", "png", "jpg", "jpeg", "gif", "svg", "zip", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "mp3", "mp4", "sb3" };
+
+    /// <summary>#1395: độ dài mục khớp dài nhất (không khớp ⇒ -1) — trình duyệt theo mục có tên miền dài nhất, bằng nhau thì URLAllowlist thắng.</summary>
+    private static int DoDaiKhop(string mien, IEnumerable<string>? ds) => (ds ?? Array.Empty<string>())
+        .Where(c => Khop(mien, new[] { c })).Select(c => c.Trim().TrimStart('*', '.').Length).DefaultIfEmpty(-1).Max();
 
     private static bool Khop(string mien, IEnumerable<string> ds) => ds.Any(c =>
     {

@@ -70,7 +70,9 @@ public sealed class WebPolicy
         return t.Length is > 3 and <= 100 && t.Contains('.') && TenMien.IsMatch(t) && !t.Contains("..") ? t : null;
     }
 
-    /// <summary>#1394: mục trang học một nhãn duy nhất máy chủ gửi (khớp host «edu» hoặc «*.edu»).</summary>
+    /// <summary>#1394: mục trang học một nhãn duy nhất máy chủ gửi (khớp host «edu» hoặc «*.edu»).
+    /// #1395: ghi nguyên «edu» vào URLAllowlist — Chrome / Edge tìm mục theo host rồi bỏ dần nhãn trái (scratch.mit.edu → mit.edu → edu → «*»), chỉ khớp ở ranh
+    /// giới nhãn, mục dài hơn thắng (support.google.com/chrome/a/answer/9942583; Edge «Filter formats»). «*.edu» KHÔNG phải cú pháp hợp lệ, «.edu» tắt tên miền con.</summary>
     public const string TrangHocMotNhan = "edu";
 
     private static List<string> SachDs(JsonElement e)

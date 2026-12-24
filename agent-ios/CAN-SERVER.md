@@ -12,6 +12,8 @@ lưu phần `ios` của nhịp (`luuIosNhip`).
   không lặp `ngoaile`, thắng giờ ngủ / khoá. (Máy chủ 15/11 không còn gửi.)
 - **Web (#262)**: «Theo danh sách» ⇒ `ManagedSettings webContent.blockedByFilter = .all(except: WebDomain…)` với các mục `kieu: web` của `ungDung.hoc`
   («Không tính phút») + `ungDung.giaiTri` («Tính phút»; hết sao thì chỉ còn nhóm Học), tối đa 50 tên miền; «Mở hết» ⇒ `nil`.
+  Trang học tự động (#1395): `.all(except:)` không so theo đuôi và không có danh sách chặn đi kèm ⇒ mục `edu` không áp được trên iPhone (trang .edu cần
+  mục riêng, vd `scratch.mit.edu`); `ungDung.chan` có trang con của `edu.vn` ⇒ máy bỏ mục rộng `edu.vn`, chỉ mở trang .edu.vn có mục riêng.
   `ungDung.webLuonChan` bỏ qua (máy chủ gửi `[]`; không còn lưới web cấm cứng).
 - Giờ ngủ / khoá: màn chặn + app chỉ «Xin Ba Mẹ mở ngoại lệ» (`yeu-cau {loai: ngoai_le, phamVi: ca_may}`, 15/30/60). Hết giờ: «Dùng sao»
   mở màn Con (`/tre/nha` › Thêm giờ) hoặc xin thêm giờ.
