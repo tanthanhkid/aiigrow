@@ -1214,7 +1214,7 @@ internal sealed class SetupForm : Form
         var ph = new ClayIcon { Size = new Size(S(56), S(56)), MauVien = Color.Transparent, Hinh = Net("phao_hoa") ?? Anh3D.Icon("phao_hoa"), Location = ToaDo(_body, 206, 84) };
         _body.Controls.Add(ph);
         // #267: máy riêng một bé không nói «cả nhà» / «mỗi bé chọn tên + PIN»; máy cả nhà giữ nguyên
-        X(_body, 290, 80, mayRieng ? "Máy của " + ten + "\nđã sẵn sàng!" : "Máy đã sẵn sàng\ncho cả nhà!", Kieu.H30, 400);
+        X(_body, 290, 80, mayRieng ? "Đã cài xong\ncho " + ten + "!" : "Đã cài xong\ncho cả nhà!", Kieu.H30, 400);
         X(_body, 290, 164, mayRieng ? "Con mở máy là vào thẳng." : "Mỗi bé vào máy bằng tên + PIN 4 số.", Kieu.P, 400);
         foreach (var (y, icon, tieu, phu) in new[]
                  {
@@ -1229,10 +1229,32 @@ internal sealed class SetupForm : Form
             X(the, 374, y + 36, phu, Kieu.S, 300);
         }
         X(_body, 36, 556, mayRieng ? $"Máy chuyển sang tài khoản {TenHien(child.Name)} và khoá lại." : $"Máy chuyển sang tài khoản {TenHien(child.Name)} và khoá lại: các con chọn tên để vào.", Kieu.S, 650);
-        X(_body, 36, 500, "AiiGrow đã mở sẵn: biểu tượng nằm cạnh đồng hồ. Nếu không thấy, bấm mũi tên ^ rồi kéo biểu tượng ra để ghim.", Kieu.S, 650);
+        // #1413: khay chỉ hiện ở tài khoản của con ⇒ không nói «đã mở sẵn» khi Ba Mẹ còn đang ở tài khoản mình
+        X(_body, 36, 524, $"Còn một bước: con đăng nhập tài khoản {TenHien(child.Name)}, biểu tượng AiiGrow hiện cạnh đồng hồ.", Kieu.S, 650);
+        _ = KiemDichVuSauCai(X(_body, 36, 498, "Đang kiểm tra dịch vụ AiiGrow…", Kieu.S, 650));
         NutLui(Close, "Để sau");
         // #70 §1: chuyển người dùng (khoá phiên), KHÔNG đăng xuất — Ba Mẹ không mất việc đang mở. Vào tài khoản Con ⇒ AiiGrow hiện «Ai đang dùng máy?».
         NutChinh(mayRieng ? "Khoá máy" : "Mở màn chọn tên", mayRieng ? 200 : 250, () => LockWorkStation());
+    }
+
+    /// <summary>#1413: hỏi thẳng dịch vụ vừa cài, tối đa ~15 giây, không giữ giao diện (Ba Mẹ vẫn bấm được nút). Không trả lời ⇒ nói rõ cách xử lý.</summary>
+    private static async Task KiemDichVuSauCai(Label dong)
+    {
+        try
+        {
+            using var han = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            var chay = false;
+            while (!chay && !han.IsCancellationRequested)
+            {
+                chay = (await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.State }, han.Token)) is { Ok: true, State: not null };
+                if (!chay) await Task.Delay(1000);
+            }
+            if (dong.IsDisposed) return;
+            dong.Text = chay ? "✓ Dịch vụ AiiGrow đang chạy trên máy này."
+                : "Dịch vụ AiiGrow chưa chạy: khởi động lại máy, vẫn chưa được thì chạy lại bộ cài.";
+            if (!chay) dong.ForeColor = Loi;
+        }
+        catch (Exception e) { Program.WriteLog("Kiểm dịch vụ sau cài: " + e.Message); }
     }
 
     /// <summary>#777 B11: mở khay AiiGrow ngay cho phiên đang cài (explorer.exe ⇒ chạy không nâng quyền như người dùng). Đã chạy rồi thì thôi; lỗi không chặn.</summary>
@@ -1241,7 +1263,9 @@ internal sealed class SetupForm : Form
         try
         {
             var tray = Path.Combine(Paths.InstallDir, Paths.TrayExeName);
-            if (File.Exists(tray) && System.Diagnostics.Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Paths.TrayExeName)).Length == 0)
+            // #1413: chỉ xét phiên đang cài — khay của phiên khác không thay được khay của phiên này
+            var phien = System.Diagnostics.Process.GetCurrentProcess().SessionId;
+            if (File.Exists(tray) && !System.Diagnostics.Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Paths.TrayExeName)).Any(p => p.SessionId == phien))
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "\"" + tray + "\"") { UseShellExecute = false })?.Dispose();
         }
         catch { /* không mở được thì Ba Mẹ mở từ menu Start */ }

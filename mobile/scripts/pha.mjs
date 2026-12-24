@@ -3569,6 +3569,20 @@ await kichBan("#772 Khoá THEO BÉ hiện ở trang máy: «<bé> đang bị kho
   xet(await choGoi((x) => x.d === "con/c1/khoa" && x.m === "POST" && x.body?.khoa === false), "mở khoá theo bé");
 });
 
+await kichBan("#1413 Máy vừa cài, con chưa đăng nhập: danh sách máy + trang máy hiện «Đã cài, chờ con đăng nhập»; Hôm nay không báo «chưa được bảo vệ»", async () => {
+  const cho = { baoVe: "chua", baoVeThieu: [], baoVeCau: "Đã cài xong, chờ con đăng nhập tài khoản Windows của con lần đầu.", hienThi: "bao_ve", canSua: false, choCon: true };
+  kb = { ...coBan, "GET tuan-thu": { ds: coBan["GET tuan-thu"].ds.map((m) => (m.id === "m1" ? { ...m, ...cho } : m)) },
+    "GET may/m1/tuan-thu": { ...coBan["GET may/m1/tuan-thu"], ...cho } };
+  await di("/may");
+  xet(await doi("Đã cài, chờ con đăng nhập"), "danh sách máy nêu đang chờ con đăng nhập");
+  await di("/may/m1");
+  xet(await doi("Đã cài, chờ con đăng nhập"), "trang máy nêu đang chờ con đăng nhập");
+  xet(!(await chu()).includes("✓ Đang bảo vệ"), "trang máy chưa nói «Đang bảo vệ»");
+  await di("/hom-nay");
+  await doi("Cần Ba Mẹ để ý");
+  xet(!(await chu()).includes("Laptop của Bảo Anh · Windows 11 chưa được bảo vệ"), "Hôm nay không báo máy đang chờ con là «chưa được bảo vệ»");
+});
+
 await kichBan("#861 Tài khoản quản trị chưa có mật khẩu: trang máy + «Cần Ba Mẹ để ý» hiện cảnh báo; máy báo đã ổn ⇒ hết", async () => {
   const CAU = "Laptop của Bảo Anh: tài khoản quản trị chưa có mật khẩu — bé có thể tự vào và gỡ AiiGrow (Administrator)";
   kb = { ...kb, "GET may/m1/tuan-thu": { ...coBan["GET may/m1/tuan-thu"], quanTriTrong: ["Administrator"] },

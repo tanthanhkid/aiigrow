@@ -100,7 +100,7 @@ export type MayCon = { id: string; ten: string; nen: "windows" | "mac" | "ios" |
   lanCuoi: string | null; truc: boolean; lechGiay: number | null;
   /** Quyền bảo vệ còn thiếu + cách khắc phục (server/lib/gia-dinh.ts › chiTietBaoVe); baoVeCau = một câu giải thích. */
   baoVeThieu?: { ma: string; ten: string; cach: string }[]; baoVeCau?: string;
-  /** S3 06/11: máy im lặng > 10 phút hôm nay (không phải tắt / ngủ) */ matMang?: boolean; /** #657 */ hienThi?: import("./trang-thai-may").HienThiMay;
+  /** S3 06/11: máy im lặng > 10 phút hôm nay (không phải tắt / ngủ) */ matMang?: boolean; /** #657 */ hienThi?: import("./trang-thai-may").HienThiMay; /** #1413: như TuanThuMay.choCon */ choCon?: boolean;
   /** 14/11 (PR #253): khoá RIÊNG máy này do Ba Mẹ đặt (POST may/:id/khoa) — den null = tới khi Ba Mẹ mở; máy chủ cũ không gửi */ khoaMay?: { khoa: boolean; den: string | null };
   /** #267: Con nối với máy (≥ 2 = máy chung) · số Con · iPhone/iPad chỉ một Con — máy chủ cũ không gửi */
   conDs?: { id: string; ten: string; avatar: string }[]; soCon?: number; motCon?: boolean };
@@ -179,6 +179,8 @@ export type TuanThuMay = {
   dangDung?: { id: string; ten: string; avatar: string; tu?: string | null; /** #1005 «HH:MM» giờ nhà */ tuGio?: string | null } | null; soCon?: number; motCon?: boolean; baMeDungDen?: string | null;
   /** #861: tài khoản quản trị chưa có mật khẩu agent Windows báo ([] / không có = ổn hoặc agent cũ) */
   quanTriTrong?: string[];
+  /** #1413: vừa cài xong, con chưa đăng nhập Windows lần nào ⇒ «Đã cài, chờ con đăng nhập», không phải «Đang bảo vệ». Máy chủ cũ không gửi. */
+  choCon?: boolean;
 };
 export type CheDoMay = "giam-sat" | "chan";
 /** Màu icon máy — MỘT quy tắc cho Trang chủ và danh sách máy: ngoài vòng ⇒ đỏ; lệch chuẩn hoặc bảo vệ chưa đủ ⇒ cam; còn lại xanh. */

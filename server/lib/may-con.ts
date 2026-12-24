@@ -11,7 +11,8 @@ import { allowlistHieuLuc, dsLuat, khoaSo, laAppAiiGrow, laTrangHocTuDong, LOAI_
 import { giaPhut, phienDang } from "./phien.ts";
 import { soDu } from "./vi.ts";
 import { canhBao, ghiSuKien } from "./nhat-ky.ts";
-import type { May } from "./gia-dinh.ts";
+import { quyenCuaMay, type May } from "./gia-dinh.ts";
+import { kemMocBaoVe } from "./bao-ve-may.ts";
 import { capNhatCanhBaoQuanTri, docQuanTriTrong } from "./quan-tri-trong.ts";
 // M4 agent Windows (phiên web cho khung Kid, sự kiện, bù phút offline, gỡ có mật khẩu Ba Mẹ)
 import { newId, tx, type Q } from "./db.ts";
@@ -165,14 +166,18 @@ export async function dongBo(may: May, b: DongBoVao, now = new Date()) {
   const { quanTriTrong: qttVao, boGo: boGoVao, ...stVao } = b.status ?? {};
   const qtt = may.platform === "windows" ? docQuanTriTrong(qttVao) : null;
   const qttCu = docQuanTriTrong(may.status?.quanTriTrong) ?? [];
-  const status: Record<string, unknown> = { ...(may.status ?? {}), ...stVao, lechGiay: gioMaySai ? lechGiay : null };
+  // #1413: agent gửi đủ quyền mà không có hai cờ này = bản cũ ⇒ không giữ cờ của bản mới trước đó (nhịp rút gọn không có `quyen` thì giữ)
+  const boCo = stVao.quyen ? { choCon: undefined, khayChuaRo: undefined } : {};
+  const status: Record<string, unknown> = { ...(may.status ?? {}), ...boCo, ...stVao, lechGiay: gioMaySai ? lechGiay : null };
   // #1406: bộ gõ tiếng Việt trong tài khoản con; không gửi / giá trị lạ ⇒ giữ giá trị cũ
   const boGo = may.platform === "windows" ? docBoGo(boGoVao) : null;
   if (boGo) status.boGo = boGo;
   // mốc giữ nguyên khi danh sách chỉ bớt đi; có tài khoản MỚI ⇒ mốc mới
   if (qtt) Object.assign(status, { quanTriTrong: qtt,
     quanTriTrongTu: !qtt.length ? null : qtt.every((x) => qttCu.includes(x)) ? may.status?.quanTriTrongTu ?? now.toISOString() : now.toISOString() });
-  await q(`update devices set last_seen = $2, status = $3::text::jsonb where id = $1`, [may.id, now, JSON.stringify(status)]);
+  // #1413: mốc bắt đầu thiếu từng quyền bảo vệ + mốc chờ con đăng nhập lần đầu
+  const luu = kemMocBaoVe(may.status, status, (st) => quyenCuaMay({ status: st }), may.last_seen, now);
+  await q(`update devices set last_seen = $2, status = $3::text::jsonb where id = $1`, [may.id, now, JSON.stringify(luu)]);
   if (gioMaySai) {
     const moi = await canhBao(may.family_id, "lech_gio", "chu_y", `Có dấu hiệu đổi giờ hệ thống trên ${may.name}${c ? ` của ${c.ten}` : ""}`,
       { con, may: may.id, khoa: `lech_gio:${nay}:${may.id}`, chiTiet: { lechGiay } });

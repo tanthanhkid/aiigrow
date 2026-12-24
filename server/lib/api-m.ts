@@ -30,6 +30,7 @@ import { docCanhBao, dsCanhBao, dsSuKien, ghiSuKien } from "./nhat-ky.ts";
 import { newId } from "./db.ts";
 // M4b độ bền máy con (chỉ thêm): tuân thủ, mở khẩn cấp, gói cài một chạm, gỡ từ xa, cấu hình nền tảng, luật tầng mạng (TV)
 import * as tt from "./tuan-thu.ts";
+import { dangChoCon } from "./bao-ve-may.ts";
 import { datCheDo, goMayAnToan, huyGoMay, taoGoiCai } from "./lenh-may.ts";
 import { cauHinhNenTangMay, luatMangCon } from "./nhip-may.ts";
 // M4b kiểm soát mạng (chỉ thêm): hồ sơ DNS gia đình, máy con loại mạng (TV, console), nhật ký tóm tắt, hướng dẫn router / TV
@@ -92,7 +93,7 @@ async function chiTietCon(bm: BaMe, id: string) {
     // #1136: «Hỏi con về nhiệm vụ khi mở máy» (mặc định tắt)
     hoiNhiemVu: (c as { hoi_nhiem_vu?: unknown }).hoi_nhiem_vu === true,
     lich: lichCua(c.lich as never), thamSo: thamSo(f.cau_hinh, c.cau_hinh), ...(await tomTatVi(c.id)), so: await boSoCon(c.id),   // #903: bộ số duy nhất
-    may: may.map((m) => ({ id: m.id, ten: m.name, nen: m.platform, dungChung: m.dung_chung, ...((bv) => ({ baoVe: bv.muc, baoVeThieu: bv.thieu, baoVeCau: bv.cau }))(gd.chiTietBaoVe(m, gd.moHetCuaMay(m, moHet))),
+    may: may.map((m) => ({ id: m.id, ten: m.name, nen: m.platform, dungChung: m.dung_chung, ...((bv) => ({ baoVe: bv.muc, baoVeThieu: bv.thieu, baoVeCau: bv.cau, choCon: hienThi.get(m.id) === "bao_ve" && bv.muc === "chua" && dangChoCon(m) }))(gd.chiTietBaoVe(m, gd.moHetCuaMay(m, moHet))),
       lanCuoi: m.last_seen ? new Date(m.last_seen).toISOString() : null,
       truc: !!m.last_seen && Date.now() - new Date(m.last_seen).getTime() < 3 * 60_000, lechGiay: m.status?.lechGiay ?? null,
       // 06/11 (L13, L19): ai đang dùng máy dùng chung · Ba Mẹ đang dùng tới · máy mất mạng hôm nay

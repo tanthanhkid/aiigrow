@@ -6,6 +6,7 @@
 //   · Ba Mẹ mở khẩn cấp qua app (có hạn, ghi nhật ký). Không có «chế độ cục bộ»: mọi nới lỏng chỉ do Ba Mẹ duyệt qua máy chủ.
 // Máy chưa từng gửi nhịp (agent M4 cũ chỉ dong-bo) ⇒ «chua_co_nhip»: không khoá (tương thích), Ba Mẹ thấy rõ trạng thái này.
 import { quanTriTrongHieuLuc } from "./quan-tri-trong.ts";
+import { dangChoCon } from "./bao-ve-may.ts";
 import { coDemYeuCau, one, q, type Q, sanSang } from "./db.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { dangKhoa, khoaDen, khoaMayHieuLuc, thamSo, type ThamSo } from "./cau-hinh.ts";
@@ -285,6 +286,7 @@ export async function dsTuanThu(fam: string, now = new Date(), o: { nhe?: boolea
     // #657: MỘT trạng thái hiển thị + cờ «cần sửa» — mọi màn đọc từ đây
     const hienThi = hienThiMay({ trangThai: tt.trangThai, baoVe: bv.muc, dangGo: !!go.dangGo, matMang: matMang.has(m.id), coThieu: bv.thieu.length > 0 });
     return { id: m.id, hienThi, canSua: hienThi === "can_sua", matMang: matMang.has(m.id), ten: m.name, nen: m.platform, con: m.child_id, dungChung: m.dung_chung, baoVe: bv.muc, baoVeCau: bv.cau, baoVeThieu: bv.thieu,
+      choCon: hienThi === "bao_ve" && bv.muc === "chua" && dangChoCon(m),   // #1413: «Đã cài, chờ con đăng nhập»
       lanCuoi: m.last_seen ? new Date(m.last_seen).toISOString() : null, phienBan: r?.phien_ban ?? banMayBao(m),
       adminTinCay: r?.admin_tin_cay ?? [], ...tt,
       coMaOffline: coMaOffline(m.platform),   // app Ba Mẹ hiện «Mã mở khi mất mạng» theo cờ này (máy chủ cũ không gửi ⇒ chỉ Windows)

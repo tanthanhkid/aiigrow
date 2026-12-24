@@ -72,6 +72,7 @@ public sealed class AgentWorker : BackgroundService
                     _rt.ChildSessionId = sess?.SessionId ?? -1;
                     bool active = sess is { Active: true };
 
+                    _rt.NhipKhayCon(giayDonDieu, active);   // #1413
                     CountUsage(now, elapsed, active, sess?.SessionId ?? -1);
                     // 0.2.4: «đang chơi thật» — WTS báo phiên Con khoá? + tiến trình thật trong phiên Con (chỉ đọc khi Policy có phiên chơi).
                     bool? manHinhKhoa = sess != null ? SessionHelper.IsLocked(sess.SessionId) : null;
@@ -86,6 +87,7 @@ public sealed class AgentWorker : BackgroundService
                     }
 
                     _rt.TinhCheDo(now);   // để status gửi lên trong lần đồng bộ này là chế độ THẬT đang áp
+                    _rt.BaoSomNeuDoiQuyen(giayDonDieu, active);   // #1413: khay / AppLocker vừa hỏng hoặc vừa trở lại
                     bool force = _rt.TakeForceSync();
                     if (force || now >= nextSync) { nextSync = await SyncAsync(cfg, active, now, ct); nextProbe = DateTimeOffset.Now.AddSeconds(15); }
                     else if (now >= nextProbe)
@@ -403,6 +405,7 @@ public sealed class AgentWorker : BackgroundService
             _rt.SetPolicy(policy, raw);
             _rt.DaGuiBoiMa(boiMa);
             _rt.DaGuiGiayChoi(status);
+            _rt.DaGuiQuyen(status);
             // 06/11 (L13): «ai đang dùng máy» của máy chủ (bé hết phiên 12 giờ ⇒ về màn chọn tên), đăng xuất còn treo, danh sách bé cho lúc mất mạng
             try { await _nd.SauDongBoAsync(api, raw, guiLuc, ct); }
             catch (Exception e) when (e is not OperationCanceledException) { _log.LogWarning("Cập nhật ai đang dùng máy lỗi: {m}", e.Message); }

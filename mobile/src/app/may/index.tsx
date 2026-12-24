@@ -13,7 +13,7 @@ import { bm, type GiaDinh, type PhienDang, type TuanThuMay } from "@/lib/api";
 import { BONG, KHOI, MEN } from "@/lib/clay";
 import { BangKhoaMay, tenGoi, type ConCt } from "@/lib/hang-ngay";
 import { LienKet } from "@/lib/lan-dau";
-import { cauGo, maMay, type HienThiMay } from "@/lib/trang-thai-may";
+import { cauGo, CHO_CON, maMay, type HienThiMay } from "@/lib/trang-thai-may";
 import { appTrenMay, conCuaMay, nganTen as ngan, DauHaiDong, hinhMay, laMayChung, mayCuaCon, type ConNganMay } from "@/lib/may-nhieu-con";
 import { ChoTai, Chu, DauSach, gioPhut, Icon3D, LopMen, M, Man, Nut, truoc, useHoanTac, useTai } from "@/lib/ui";
 
@@ -103,7 +103,7 @@ function TheMay({ m, con }: { m: TuanThuMay; con: ConNganMay[] }) {
   const ai = m.dangDung ? con.find((x) => x.id === m.dangDung!.id) ?? m.dangDung : null;
   const [cham, chu, mau] = loi ? [M.loi, "Chưa bảo vệ", M.loi]
     // máy đang mở (khẩn cấp / tới giờ) không nói «Đang bảo vệ» — giữ câu «Đang mở … tới HH:MM» như trước #1264
-    : ok ? [XANH, dangMo(m) ? cauTrangThai(m) : ai ? `Đang dùng: ${tenGoi(ai.ten)}` : m.khoaGiaiTri ? "Đang bảo vệ · Giải trí đang khoá" : "Đang bảo vệ · Chưa ai dùng", M.chu]
+    : ok ? [XANH, dangMo(m) ? cauTrangThai(m) : m.choCon ? CHO_CON : ai ? `Đang dùng: ${tenGoi(ai.ten)}` : m.khoaGiaiTri ? "Đang bảo vệ · Giải trí đang khoá" : "Đang bảo vệ · Chưa ai dùng", M.chu]
     : [M.chu3, cauTrangThai(m), M.chu2];
   return (
     <Pressable onPress={() => router.push(`/may/${m.id}`)} accessibilityRole="button" accessibilityLabel={`${ten}, ${chu}`}>

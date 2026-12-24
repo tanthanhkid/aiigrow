@@ -14,6 +14,7 @@ import { trangThaiApp } from "./app-may.ts";
 import { mayMatMang, type MayMatMang } from "./may-mat-mang.ts";
 import { hienThiCuaMay } from "./tuan-thu.ts";
 import { boMucMayKhongBe, LOAI_CHI_BIET, sqlMayCoBe } from "./hien-thi-may.ts";
+import { thieuTuLuc } from "./bao-ve-may.ts";
 import { cauQuanTriTrong, LOAI_QUAN_TRI_TRONG, quanTriTrongHieuLuc } from "./quan-tri-trong.ts";
 import { lamDeHieu } from "./cau-de-hieu.ts";
 export { mayMatMang };
@@ -149,7 +150,7 @@ export async function canDeY(fam: string, now = new Date(), san: { yc?: Awaited<
     if (hien[i] !== "can_sua") continue;
     const ct = chiTietBaoVe(m, moHetCuaMay(m, moHet));
     ds.push({ id: `chua_bao_ve:${m.id}`, loai: "chua_bao_ve", tieu: `${m.name} chưa được bảo vệ`, phu: ct.thieu[0]?.ten ?? ct.cau,
-      luc: new Date(m.last_seen!).toISOString(), con: m.child_id, may: m.id, so: 1, nut: "Sửa", den: `/may/${m.id}` });
+      luc: thieuTuLuc(m, ct.thieu.map((x) => x.ma)).toISOString(), con: m.child_id, may: m.id, so: 1, nut: "Sửa", den: `/may/${m.id}` });
   }
   // #1282: máy không còn bé nào dùng (tắt hết «Bé được dùng máy này») ⇒ không mục nào của máy đó (mất mạng, cảnh báo, app mới, chưa bảo vệ…)
   ds = boMucMayKhongBe(ds, new Set(may.filter((m) => !m.co_be).map((m) => m.id)));
