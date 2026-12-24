@@ -21,8 +21,38 @@ public class KhayCon1413Tests
         Chay(k, 5, thay: false);
         Assert.True(k.Thieu);
         Assert.False(k.ChuaRo);
-        Chay(k, 5, thay: true);   // trở lại ⇒ hết ngay
+        Chay(k, 55, thay: true);   // vừa có lại, chưa ổn định
+        Assert.True(k.Thieu);
+        Chay(k, 5, thay: true);
         Assert.False(k.Thieu);
+        Assert.True(k.ChuaRo);     // máy chủ còn giữ «thiếu»
+        Chay(k, 60, thay: true);   // chạy ổn định ⇒ tự hết
+        Assert.False(k.Thieu);
+        Assert.False(k.ChuaRo);
+    }
+
+    [Theory]
+    [InlineData(10, 20)]    // tắt ngay mỗi lần dịch vụ bật lại
+    [InlineData(100, 30)]   // treo khay gần 2 phút rồi thả ra chốc lát
+    [InlineData(110, 90)]
+    public void TatMoNhipNhang_KhongXoaPhanDaDem_VanBao(double vang, double co)
+    {
+        var k = new KhayCon();
+        Chay(k, 600, thay: true);
+        var baoThieu = false;
+        for (var i = 0; i < 20 && !baoThieu; i++) { Chay(k, vang, thay: false); baoThieu = k.Thieu; Chay(k, co, thay: true); }
+        Assert.True(baoThieu);
+    }
+
+    [Fact]
+    public void DangXuatVaoLaiLienTuc_VanBao_DungBinhThuongThiKhong()
+    {
+        var k = new KhayCon();
+        for (var p = 3; p < 6; p++) Chay(k, 60, thay: false, phien: p);
+        Assert.True(k.Thieu);
+
+        k = new KhayCon();
+        for (var p = 3; p < 20; p++) { Chay(k, 60, thay: false, phien: p); Assert.False(k.Thieu); Chay(k, 300, thay: true, phien: p); }
         Assert.False(k.ChuaRo);
     }
 
@@ -53,8 +83,8 @@ public class KhayCon1413Tests
         Assert.False(k.Thieu);
         Chay(k, 20, thay: false);
         Assert.True(k.Thieu);
-        Chay(k, 5, thay: false, phien: 4);           // đăng nhập lại (phiên mới) ⇒ khay được khởi động lại từ đầu
-        Assert.False(k.Thieu);
+        Chay(k, 5, thay: false, phien: 4);           // đăng xuất rồi vào lại không xoá cảnh báo
+        Assert.True(k.Thieu);
     }
 
     private static AgentStatus St(bool khay, bool choCon = false) =>

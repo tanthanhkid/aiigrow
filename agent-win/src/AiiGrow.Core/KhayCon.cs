@@ -3,7 +3,8 @@ namespace AiiGrow.Core;
 /// <summary>
 /// #1413: khay có đang chạy trong phiên CỦA CON không, để báo Ba Mẹ «còn thiếu». Trước đây mỗi lần đồng bộ chụp đúng một khoảnh khắc: khay đang khởi động
 /// (vừa đăng nhập, vừa đổi tài khoản, vừa thức) là máy thành «chưa được bảo vệ» tới lần đồng bộ sau. Nay chỉ báo thiếu khi vắng LIÊN TỤC quá ngưỡng, đếm bằng
-/// đồng hồ đơn điệu (chỉnh giờ máy không đổi được). Lớp thuần; AgentWorker gọi mỗi vòng ~5 giây.
+/// đồng hồ đơn điệu (chỉnh giờ máy không đổi được). Khay hiện lại chốc lát KHÔNG xoá phần đã đếm (tắt / mở nhịp nhàng, đăng xuất rồi vào lại vẫn bị báo):
+/// phải chạy liền <see cref="OnDinhGiay"/> rồi mới trừ dần. Lớp thuần; AgentWorker gọi mỗi vòng ~5 giây.
 /// </summary>
 public sealed class KhayCon
 {
@@ -12,14 +13,19 @@ public sealed class KhayCon
     /// <summary>Lần đăng nhập đầu sau khi cài: Windows dựng hồ sơ người dùng có thể mất vài phút, phiên đã «Active» mà chưa có màn hình nền.</summary>
     public const double NguongLanDauGiay = 600;
 
-    private double _vang;
-    private int _phien = -1;
-    private bool _lanDau, _daThay, _daBiet;
+    /// <summary>Khay phải chạy liền chừng này mới bắt đầu trừ phần vắng đã đếm (mỗi giây chạy trừ <see cref="TruMoiGiay"/>) ⇒ vắng đủ 2 phút thì ~2 phút sau mới hết báo.</summary>
+    public const double OnDinhGiay = 60;
+    public const double TruMoiGiay = 2;
 
-    /// <summary>Vắng liên tục quá ngưỡng khi con đang ngồi máy.</summary>
-    public bool Thieu => _vang >= (_lanDau && !_daThay ? NguongLanDauGiay : NguongGiay);
-    /// <summary>Đang vắng mà chưa quá ngưỡng (chưa kết luận). Máy chủ đang ghi «thiếu» thì giữ nguyên tới khi khay thật sự trở lại — dịch vụ khởi động lại không xoá cảnh báo.</summary>
-    public bool ChuaRo => !Thieu && (_vang > 0 || !_daBiet);
+    private double _vang, _coLien;
+    private int _phien = -1;
+    private bool _lanDau, _daThay, _daOnDinh;
+
+    private double Nguong => _lanDau && !_daThay ? NguongLanDauGiay : NguongGiay;
+    /// <summary>Vắng quá ngưỡng khi con đang ngồi máy.</summary>
+    public bool Thieu => _vang >= Nguong;
+    /// <summary>Vắng chưa quá ngưỡng, hoặc vừa có lại mà chưa chạy ổn định (chưa kết luận). Máy chủ đang ghi «thiếu» thì giữ nguyên tới khi khay thật sự trở lại — dịch vụ khởi động lại không xoá cảnh báo.</summary>
+    public bool ChuaRo => !Thieu && (_vang > 0 || !_daOnDinh);
 
     /// <param name="giay">giây đơn điệu từ vòng trước.</param>
     /// <param name="phien">phiên Windows của con (-1 = chưa đăng nhập).</param>
@@ -28,10 +34,25 @@ public sealed class KhayCon
     /// <param name="lanDau">đang chờ con đăng nhập lần đầu sau khi cài.</param>
     public void Nhip(double giay, int phien, bool active, bool thay, bool lanDau)
     {
-        if (phien != _phien) { _phien = phien; _vang = 0; _daThay = false; _lanDau = lanDau; }
+        if (phien != _phien)
+        {
+            if (_lanDau && !_daThay) _vang = 0;   // phần chờ Windows dựng hồ sơ lần đầu không tính sang phiên sau
+            _phien = phien; _coLien = 0; _daThay = false; _lanDau = lanDau;
+        }
         if (!active) return;   // phiên bị ngắt / màn đăng nhập: không đếm, cũng không xoá phần đã đếm
-        if (thay) { _vang = 0; _daThay = _daBiet = true; return; }
-        _vang += Math.Max(0, giay);
+        giay = Math.Max(0, giay);
+        if (thay)
+        {
+            if (_lanDau && !_daThay) _vang = 0;
+            _daThay = true;
+            _coLien += giay;
+            if (_coLien < OnDinhGiay) return;
+            _daOnDinh = true;
+            _vang = Math.Max(0, _vang - giay * TruMoiGiay);
+            return;
+        }
+        _coLien = 0;
+        _vang = Math.Min(Nguong, _vang + giay);
     }
 }
 

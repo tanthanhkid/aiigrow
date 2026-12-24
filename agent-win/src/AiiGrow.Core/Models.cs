@@ -227,7 +227,7 @@ public sealed class AgentStatus
     public string? GhiChuBaoVe { get; set; }
     /// <summary>#1413: vừa cài xong, con CHƯA đăng nhập Windows lần nào ⇒ máy chủ hiện «Đã cài, chờ con đăng nhập» thay vì «chưa được bảo vệ».</summary>
     public bool ChoCon { get; set; }
-    /// <summary>#1413: khay đang vắng nhưng chưa quá ngưỡng (<see cref="KhayCon.ChuaRo"/>) — máy chủ đang ghi thiếu khay thì giữ nguyên.</summary>
+    /// <summary>#1413: chưa kết luận được về khay (<see cref="KhayCon.ChuaRo"/>, hoặc con không ngồi máy: đăng xuất, màn đăng nhập sau khi khởi động lại) — máy chủ đang ghi thiếu khay thì giữ nguyên.</summary>
     public bool KhayChuaRo { get; set; }
     /// <summary>#860: tên hiển thị các tài khoản quản trị (Administrators) chưa có mật khẩu — bé vào thẳng / bấm «Có» ở UAC là vượt mọi lớp chặn.
     /// [] = đã ổn; null (không gửi) = dịch vụ chưa kiểm xong lượt đầu.</summary>

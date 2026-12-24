@@ -13,7 +13,7 @@ const iso = (v: unknown): string | null => (typeof v === "string" && Number.isFi
 export function kemMocBaoVe(cu: St | null | undefined, moi: St, quyenCua: (st: St) => Quyen, lanCuoiCu: Date | string | null, now: Date): St {
   const ra: St = { ...moi };
   const truoc = (cu ? quyenCua(cu) : null) ?? {};
-  // agent chưa biết khay còn chạy không (dịch vụ vừa khởi động lại) mà máy chủ đang ghi thiếu ⇒ giữ «thiếu» tới khi khay thật sự báo về
+  // agent chưa biết khay còn chạy không (dịch vụ vừa khởi động lại, con đăng xuất, khay vừa có lại) mà máy chủ đang ghi thiếu ⇒ giữ «thiếu» tới khi khay thật sự báo về
   if (ra.khayChuaRo === true && truoc.khay === false && ra.quyen && typeof ra.quyen === "object") ra.quyen = { ...(ra.quyen as object), khay: false };
   const mocCu = (cu?.quyenThieuTu && typeof cu.quyenThieuTu === "object" ? cu.quyenThieuTu : {}) as St;
   const moc: Record<string, string> = {};

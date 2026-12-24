@@ -25,6 +25,7 @@ public sealed class AgentRuntime
     private string? _fgIdGoc;
     private DateTimeOffset _fgAt = DateTimeOffset.MinValue;
     private int _fgPhien = -1;   // #1413: phiên Windows của khay vừa báo
+    private long _fgTick;        // #1413: lúc báo theo đồng hồ đơn điệu (lùi giờ máy không làm khay đã tắt trông như còn chạy)
     private readonly KhayCon _khayCon = new();
     private readonly BaoQuyenSom _baoQuyen = new();
     private bool _conDaVao;
@@ -823,7 +824,7 @@ public sealed class AgentRuntime
         var goc = appId;
         if (appId != null && ExeGoi is { } eg && eg.TryGetValue(appId, out var goi)) appId = goi;   // #695: exe của gói ngoài WindowsApps
         if (appId != null && MucChinh is { } mc && mc.TryGetValue(appId, out var chinh)) appId = chinh;
-        lock (_gate) { _fgId = appId ?? ""; _fgIdGoc = goc ?? ""; _fgName = appName; _fgTieuDe = tieuDe; _fgAt = DateTimeOffset.UtcNow; _fgPhien = phien; }
+        lock (_gate) { _fgId = appId ?? ""; _fgIdGoc = goc ?? ""; _fgName = appName; _fgTieuDe = tieuDe; _fgAt = DateTimeOffset.UtcNow; _fgPhien = phien; _fgTick = Environment.TickCount64; }
     }
 
     /// <summary>App «Tính phút» trong luật của bé đang dùng (#696: quy tiền cảnh ApplicationFrameHost không rõ app về app đang chạy).</summary>
@@ -1061,7 +1062,7 @@ public sealed class AgentRuntime
     }
 
     /// <summary>#1413: khay của ĐÚNG phiên con còn báo về. Con chưa đăng nhập thì khay ở phiên Ba Mẹ không tính. Gọi trong khoá.</summary>
-    private bool KhayConSong(DateTimeOffset now) => ChildSessionId >= 0 && _fgPhien == ChildSessionId && (now - _fgAt).TotalSeconds < 20;
+    private bool KhayConSong() => ChildSessionId >= 0 && _fgPhien == ChildSessionId && Environment.TickCount64 - _fgTick < 20_000;
 
     /// <summary>#1413: mỗi vòng của AgentWorker, sau khi biết phiên con — đếm thời gian khay vắng, ghi nhận con đăng nhập lần đầu.</summary>
     public void NhipKhayCon(double giayDonDieu, bool childActive)
@@ -1069,7 +1070,7 @@ public sealed class AgentRuntime
         bool xoaCho;
         lock (_gate)
         {
-            _khayCon.Nhip(giayDonDieu, ChildSessionId, childActive, KhayConSong(DateTimeOffset.UtcNow), ChoCon);
+            _khayCon.Nhip(giayDonDieu, ChildSessionId, childActive, KhayConSong(), ChoCon);
             xoaCho = childActive && ChoCon;
             if (childActive) _conDaVao = true;
         }
@@ -1097,7 +1098,7 @@ public sealed class AgentRuntime
         lock (_gate)
         {
             var mode = _policy?.Mode ?? Modes.TuDo;
-            var tray = KhayConSong(now);
+            var tray = KhayConSong();
             var moCoi = MoCoi.La(Config, now);
             var phienKhac = QuyenPhien.LaTaiKhoanKhac(SessionHelper.ConsoleUser(), Config?.ChildUser, childActive);
             return new AgentStatus
@@ -1115,7 +1116,7 @@ public sealed class AgentRuntime
                 PlaySessionId = _playSecId,
                 Quyen = QuyenBaoVe.Tinh(_cheDo, moCoi, mode, AppLockerApplied, !_khayCon.Thieu, childActive, phienKhac, AppLockerKhaDung),
                 ChoCon = ChoCon,
-                KhayChuaRo = childActive && _khayCon.ChuaRo,
+                KhayChuaRo = !childActive || _khayCon.ChuaRo,   // con đăng xuất / khởi động lại máy không xoá cảnh báo đang có
                 GhiChuBaoVe = string.Join("; ", new[] { TenThietBi.GhiChuTenCam(TaiKhoanMay, ChildSids), AppLockerKhaDung ? null : AiiGrow.Core.AppLockerKhaDung.CauGhiChu, GhiChuWeb }.Where(x => !string.IsNullOrEmpty(x))) is { Length: > 0 } g ? g : null,
                 QuanTriTrong = QuanTriTrong?.ToList(),
             };

@@ -90,7 +90,7 @@ AiiGrow.Core        (thư viện)                API client, DPAPI, Policy, AppL
   Windows — `New-LocalUser -NoPassword`). Cài xong: máy cả nhà «Đã cài xong cho cả nhà!» → «Mở màn chọn tên» (khoá phiên, vào tài khoản Con là thấy màn chọn tên); máy riêng một bé (ghép `dungChung=false`) «Đã cài xong cho <tên>!», không nói «cả nhà» / PIN / «mỗi bé chọn tên».
 - **Trạng thái bảo vệ sau khi cài (#1413)**: màn Xong hỏi dịch vụ (≤ 15 giây) rồi báo chạy / chưa chạy; config `ChoConDangNhap` = true tới khi con đăng nhập
   Windows lần đầu ⇒ `status.choCon`, app Ba Mẹ hiện «Đã cài, chờ con đăng nhập» (máy chủ chỉ chấp nhận 24 giờ). Khay chỉ tính khi chạy ở đúng phiên con; vắng
-  liên tục > 2 phút (lần đăng nhập đầu > 10 phút) mới báo thiếu (`Core/KhayCon.cs`). Quyền hỏng hoặc trở lại ⇒ đồng bộ ngay.
+  liên tục > 2 phút (lần đăng nhập đầu > 10 phút) mới báo thiếu (`Core/KhayCon.cs`); có lại thì phải chạy ổn định ~2 phút mới hết báo (tắt / mở nhịp nhàng, đăng xuất, khởi động lại không xoá được). Quyền đổi ⇒ đồng bộ sớm.
 - **Duyệt nhiệm vụ lúc đang nợ (#263)**: tin «Ba Mẹ đã duyệt» thêm «Sao nhiệm vụ trả nợ trước, còn nợ N sao» khi Con còn nợ; `NopThongBao` cùng chữ.
 - **Ai đang dùng máy** (`Core/DangNhapMay.cs`, lưu `config.DangNhap`): chưa ai ⇒ dịch vụ khoá lý do `chon_ten` (không đếm ngược, KHÔNG ngắt phiên Windows, không
   tính giờ) ⇒ màn khoá «Ai đang dùng máy?» (`Tray/LockForm.ChonTen.cs`): chạm tên → PIN 4 số (bàn phím số trên màn hoặc bàn phím thật) → «Chưa đúng · còn N

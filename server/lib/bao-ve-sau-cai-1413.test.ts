@@ -85,8 +85,15 @@ test("dịch vụ khởi động lại lúc khay đang mất (khayChuaRo) ⇒ kh
   await m.dongBo(st({ ...DU, khay: false }), sau(5));
   await m.dongBo(st(DU, { khayChuaRo: true }), sau(6));
   assert.equal((await m.muc(sau(6)))[0]?.luc, sau(5).toISOString());
-  await m.dongBo(st(DU), sau(7));
-  assert.deepEqual(await m.muc(sau(7)), []);
+  // con đăng xuất / máy ở màn đăng nhập (agent gửi khay: true vì không ai dùng) ⇒ vẫn giữ, giờ phát sinh không đổi
+  await m.dongBo(st(DU, { khayChuaRo: true, childSessionActive: false }), sau(7));
+  assert.equal((await m.muc(sau(7)))[0]?.luc, sau(5).toISOString());
+  await m.dongBo(st(DU), sau(8));
+  assert.deepEqual(await m.muc(sau(8)), []);
+  // hạ về agent cũ (không gửi khayChuaRo) ⇒ cờ cũ không giữ cảnh báo mãi
+  await m.dongBo(st({ ...DU, khay: false }, { khayChuaRo: true }), sau(9));
+  await m.dongBo({ agent: "windows", cheDo: "chan", quyen: DU }, sau(10));
+  assert.deepEqual(await m.muc(sau(10)), []);
 });
 
 test("mốc: máy đã thiếu từ trước khi có mốc ⇒ lấy lần liên lạc trước; mốc agent tự gửi không được dùng", () => {

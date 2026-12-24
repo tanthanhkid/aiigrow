@@ -165,7 +165,9 @@ export async function dongBo(may: May, b: DongBoVao, now = new Date()) {
   const { quanTriTrong: qttVao, ...stVao } = b.status ?? {};
   const qtt = may.platform === "windows" ? docQuanTriTrong(qttVao) : null;
   const qttCu = docQuanTriTrong(may.status?.quanTriTrong) ?? [];
-  const status: Record<string, unknown> = { ...(may.status ?? {}), ...stVao, lechGiay: gioMaySai ? lechGiay : null };
+  // #1413: agent gửi đủ quyền mà không có hai cờ này = bản cũ ⇒ không giữ cờ của bản mới trước đó (nhịp rút gọn không có `quyen` thì giữ)
+  const boCo = stVao.quyen ? { choCon: undefined, khayChuaRo: undefined } : {};
+  const status: Record<string, unknown> = { ...(may.status ?? {}), ...boCo, ...stVao, lechGiay: gioMaySai ? lechGiay : null };
   // mốc giữ nguyên khi danh sách chỉ bớt đi; có tài khoản MỚI ⇒ mốc mới
   if (qtt) Object.assign(status, { quanTriTrong: qtt,
     quanTriTrongTu: !qtt.length ? null : qtt.every((x) => qttCu.includes(x)) ? may.status?.quanTriTrongTu ?? now.toISOString() : now.toISOString() });
