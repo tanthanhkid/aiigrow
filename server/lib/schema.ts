@@ -1001,6 +1001,15 @@ export const SCHEMA_APP_WEB = [
   //   (luat-app.ts › themTrangHocTuDong) — chỉ lưu khi Ba Mẹ đổi / bỏ. app_may.the_loai: thể loại máy báo (Mac LSApplicationCategoryType…) — «education» ⇒ app học.
   `alter table app_rules add column if not exists tu_dong text`,
   `alter table app_may add column if not exists the_loai text`,
+  // #1396: bộ nhớ đệm thể loại CH Play theo TÊN GÓI, chung mọi nhà (không chứa thông tin gia đình / máy) — lib/the-loai-ch-play.ts.
+  //   kq: co | khong_thay | khong_doc_duoc | loi · het: lúc được tra lại.
+  `create table if not exists the_loai_ch_play (
+    goi text primary key,
+    the_loai text,
+    kq text not null,
+    tra_luc timestamptz not null default now(),
+    het timestamptz not null
+  )`,
   // #1394: máy cũ chỉ gửi danh sách app khi băm đổi ⇒ app học đã cài sẵn không bao giờ qua tuXepAppHoc. Một lần (dấu ở he_thong): đặt «Làm mới»
   // cho mọi máy đã từng gửi danh sách ⇒ agent gửi lại ⇒ app học có sẵn được tự xếp. Chạy lại (deploy sau) không đặt lại.
   `with moi as (insert into he_thong(khoa, gia_tri) values ('chuyen_1394_lam_moi_app', '{}'::jsonb) on conflict (khoa) do nothing returning khoa)
