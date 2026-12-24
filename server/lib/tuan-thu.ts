@@ -21,7 +21,7 @@ import { banMayBao } from "./ban-agent.ts";
 import { mayMatMang } from "./may-mat-mang.ts";
 import { hienThiMay, type HienThiMay } from "./hien-thi-may.ts";
 import { baoAppTat, baoNgoaiVong } from "./bao-mat-quan-ly.ts";
-import { cauAppTat, lamDeHieu } from "./cau-de-hieu.ts";
+import { cauAppTat, lamDeHieu, thoiGian } from "./cau-de-hieu.ts";
 
 let coBang = false;
 /** Tạo lười bảng M4b (schema.ts › SCHEMA_M4B). Gọi NGOÀI tx (PGlite một kết nối). */
@@ -72,7 +72,7 @@ function danhGiaNhip(b: NhipVao, o: { now: Date; lechGioPhut: number; matKetNoiT
   const mk = Number(b.matKetNoiPhut);
   if (Number.isFinite(mk) && mk > o.matKetNoiToiDaPhut)
     ra.push({ loai: "khong_toi_may_chu", tru: TRU.khong_toi_may_chu, chiTiet: { matKetNoiPhut: Math.round(mk) },
-      cauBaMe: `Máy không tới được máy chủ AiiGrow trong ${Math.round(mk)} phút (mạng bị chặn / VPN / proxy?)`,
+      cauBaMe: `Máy không tới được máy chủ AiiGrow trong ${thoiGian(Math.round(mk))} (mạng bị chặn / VPN / proxy?)`,
       cauCon: "Máy không kết nối được AiiGrow — giải trí tạm khoá" });
   return ra;
 }
@@ -128,7 +128,7 @@ function trangThaiMay(may: Pick<May, "platform" | "last_seen"> & { status?: May[
   if (!ls || now.getTime() - ls.getTime() > nguongMatNhip(may, ts) * 60_000) {
     const phut = ls ? Math.round((now.getTime() - ls.getTime()) / 60_000) : null;
     return tongHop([...deHieu(r.van_de ?? [], may.platform), { loai: "ngoai_vong", tru: TRU.ngoai_vong, chiTiet: { matNhipPhut: phut },
-      cauBaMe: `Máy ${phut ?? "?"} phút không báo về AiiGrow — có thể AiiGrow đã bị tắt, bị xoá hoặc máy mất mạng`,
+      cauBaMe: `Máy ${phut === null ? "đã lâu" : thoiGian(phut)} không báo về AiiGrow — có thể AiiGrow đã bị tắt, bị xoá hoặc máy mất mạng`,
       cauCon: "Máy mất liên lạc với AiiGrow — giải trí tạm khoá" }], ts.tuan_thu_nguong, moKC, now, "ngoai_vong");
   }
   return tongHop(deHieu(r.van_de ?? [], may.platform), ts.tuan_thu_nguong, moKC, now);
@@ -241,7 +241,7 @@ export async function quetMatNhip(fam: string | null, now = new Date()) {
     const ls = d.last_seen ? new Date(d.last_seen) : null;
     const phut = ls ? Math.round((now.getTime() - ls.getTime()) / 60000) : null;
     const ghi = await canhBao(d.family_id, "may_ngoai_vong", "nghiem_trong",
-      `${d.name} đã ${phut ?? "?"} phút không báo về AiiGrow — AiiGrow có thể đã bị tắt hoặc bị xoá. Giải trí trên máy này khoá tới khi máy báo về lại.`,
+      `${d.name} đã ${thoiGian(phut)} không báo về AiiGrow — AiiGrow có thể đã bị tắt hoặc bị xoá. Giải trí trên máy này khoá tới khi máy báo về lại.`,
       { con: d.child_id, may: d.id, khoa: `ngoai_vong:${d.id}:${ls ? ls.getTime() : 0}`, chiTiet: { matNhipPhut: phut } });
     if (ghi) {
       await q(`update tuan_thu_may set ngoai_vong_tu = $2 where device_id = $1`, [d.id, ls]);

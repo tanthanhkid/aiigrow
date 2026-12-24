@@ -14,7 +14,7 @@
 // Dữ liệu: GET may/:id/tuan-thu (conDs, dangDung, khoaMay, tungCon) + GET may/:id/con (mọi bé, gán chưa, sao) + GET tuan-thu (máy khác) + gia-dinh.
 import { cauGo, goiYMayImLau, maMay, TEN_HIEN_THI } from "@/lib/trang-thai-may";
 import { cheDoTu } from "@/lib/app-web";
-import { chuPhut } from "@/lib/chu-phut";
+import { chuImLau, chuPhut } from "@/lib/chu-phut";
 import { saoTu } from "@/lib/so-sao";
 import { useCallback, useRef, useState } from "react";
 import { Redirect, router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -622,7 +622,7 @@ function chiTiet(s: SuKienTuanThu, nen?: string) {
     const ds = [...new Set((Array.isArray(c.tat) ? c.tat : []).map((k: unknown) => tenThanhPhan(String(k), nen)))];
     return ds.length ? ` · AiiGrow bị tắt ${ds.join(", ")}` : " · AiiGrow bị tắt";
   }
-  if (s.loai === "may_ngoai_vong" && typeof c.matNhipPhut === "number") return ` · ${c.matNhipPhut} phút không có tín hiệu`;
+  if (s.loai === "may_ngoai_vong" && typeof c.matNhipPhut === "number") return ` · ${chuImLau(c.matNhipPhut)} không có tín hiệu`;
   if (s.loai === "doi_ten_may" && c.tu && c.den) return ` · từ «${c.tu}» thành «${c.den}»`;
   if (s.loai === "khoa_ngay") return typeof c.den === "string" ? ` · tới ${gio(c.den)}` : " · tới khi Ba Mẹ mở";
   if (s.loai === "mo_khan_cap" && c.phut) return ` · ${c.phut} phút${c.lyDo ? ` — ${c.lyDo}` : ""}`;

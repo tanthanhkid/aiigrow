@@ -20,10 +20,19 @@ export function cauAppTat(tat: string[], nen: string): string {
   return ds.length ? `AiiGrow trên máy đã bị tắt ${ds.join(", ")}` : "AiiGrow trên máy đã bị tắt";
 }
 
+/** Thời gian máy im cho Ba Mẹ đọc (#1435): dưới 120 phút ghi phút, dưới 48 giờ ghi giờ, còn lại ghi ngày; không có mốc ⇒ «lâu».
+ *  App dùng cùng ngưỡng: mobile/src/lib/chu-phut.ts › chuImLau. */
+export const thoiGian = (phut: number | null) =>
+  phut === null ? "lâu" : phut < 120 ? `${phut} phút` : phut < 48 * 60 ? `${Math.round(phut / 60)} giờ` : `${Math.round(phut / 1440)} ngày`;
+
 /** Câu cảnh báo đã lưu bằng mẫu cũ ⇒ câu dễ hiểu. Câu mới / câu khác giữ nguyên. `nen` = nền tảng máy (không biết ⇒ tên chung). */
 export function lamDeHieu(noiDung: string, nen?: string | null): string {
   return noiDung
     .replace(/AiiGrow trên máy bị tắt một phần(?: \(([^)]*)\))?/, (_, ds?: string) => cauAppTat(ds ? ds.split(",").filter((x) => x.trim()) : [], nen ?? ""))
     .replace(/khoá tới khi có nhịp lại/g, "khoá tới khi máy báo về lại")
-    .replace(/không gửi nhịp/g, "không báo về AiiGrow");
+    .replace(/không gửi nhịp/g, "không báo về AiiGrow")
+    // #1435: «7217 phút không báo về» / «? phút» / «trong 180 phút (mạng bị chặn…)» ⇒ giờ, ngày
+    .replace(/(?:đã )?\? phút không báo về AiiGrow/g, "đã lâu không báo về AiiGrow")
+    .replace(/(\d+) phút không báo về AiiGrow/g, (_, p: string) => `${thoiGian(Number(p))} không báo về AiiGrow`)
+    .replace(/(không tới được máy chủ AiiGrow trong )(\d+) phút/g, (_, dau: string, p: string) => dau + thoiGian(Number(p)));
 }

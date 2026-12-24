@@ -3529,6 +3529,15 @@ await kichBan("#967 Máy mất mạng: «Mở khoá Laptop» ⇒ «Đã gửi �
   xet(await doi("chưa báo về từ lúc đó"), "thẻ «Đã gửi — máy sẽ nhận khi có mạng» ở trang máy tới khi máy báo về");
 });
 
+await kichBan("#1435 Nhật ký máy: máy im lâu ghi giờ / ngày, không ghi «7217 phút»", async () => {
+  const tt = coBan["GET may/m1/tuan-thu"];
+  kb = { ...kb, "GET may/m1/tuan-thu": { ...tt, suKien: [45, 180, 7217].map((p, i) => ({ loai: "may_ngoai_vong", chi_tiet: { matNhipPhut: p }, nguoi: null, created_at: luc(i * 10) })) } };
+  await di("/may/m1");
+  xet(await doi("5 ngày không có tín hiệu"), "7217 phút ⇒ «5 ngày không có tín hiệu»");
+  const c = (await chu()) ?? "";
+  xet(c.includes("45 phút không có tín hiệu") && c.includes("3 giờ không có tín hiệu") && !c.includes("7217"), "45 phút giữ phút, 180 phút ⇒ 3 giờ");
+});
+
 await kichBan("#1305 Nhật ký máy: chỉ 5 dòng mới nhất + «Xem hết nhật ký ›», chạm thì hiện cả danh sách", async () => {
   const tt = coBan["GET may/m1/tuan-thu"];
   kb = { ...kb, "GET may/m1/tuan-thu": { ...tt, suKien: Array.from({ length: 8 }, (_, i) => ({ loai: "mo_khan_cap", chi_tiet: { phut: 30, lyDo: `Lượt NK${i + 1}` }, nguoi: "bm1", created_at: luc(i * 10) })) } };
