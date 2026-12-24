@@ -2121,7 +2121,7 @@ await kichBan("Hồ sơ Con: mục «Liên kết AiiRob» hiện mã <family_id>
   await goi("Browser.grantPermissions", { origin: GOC, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
   await di("/ho-so/c1");
   xet(await doi("Liên kết AiiRob"), "có mục Liên kết AiiRob");
-  xet(await doi("AiiRob là app học AI và lập trình của AiiLab") && await doi("bấm «Sao chép mã», dán vào AiiRob"), "#1066: giải thích AiiRob là gì + cách dùng mã");
+  xet(await doi("AiiRob là app học cùng robot Rob của AiiLab, có tiếng Anh và nhiều khoá khác (không bắt buộc)") && await doi(`bấm «Sao chép mã», dán vào AiiRob. Bài đạt sẽ tự cộng sao cho ${KEN}.`), "#1066, #1436: giải thích AiiRob là gì + cách dùng mã");
   xet(!((await chu()) ?? "").includes(MA_AIIROB), "chuỗi mã dài không hiện làm nội dung chính");
   xet(nhatKy.some((x) => x.m === "GET" && x.d === "con/c1/lien-ket-aiirob"), "gọi GET con/c1/lien-ket-aiirob");
   await bam("Sao chép mã");
