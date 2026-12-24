@@ -4153,6 +4153,29 @@ await kichBan("#1134 Web Ba Mẹ: một bé chung cho Hôm nay · Việc & quà 
   xet(trenQua, "#1303: «＋ Thêm quà» ngay dưới thanh «Việc | Quà», trên «Quà của <bé>», chỉ một nút");
 });
 
+await kichBan("#1433 Chạm «Đổi bé ở Hôm nay»: App & web, Việc & quà, Giao việc ⇒ mở Hôm nay, giữ bé đang chọn; đổi bé rồi quay lại ⇒ bé mới; viên gọn Báo cáo không bấm được", async () => {
+  const dangChon = (ten) => coChon(`[role="tab"][aria-label^="${ten}"][aria-selected="true"]`);
+  const toi = async (duong) => { await goi("Page.navigate", { url: `${GOC}${duong}` }); await sleep(600); };
+  const oHomNay = async () => { for (let t = 0; t < 6000; t += 250) { if ((await js("location.pathname")) === "/hom-nay") return true; await sleep(250); } return false; };
+  const vien = (ten) => `[role="button"][aria-label^="Đang xem ${ten},"]`;
+  await di("/hom-nay");
+  await doi(HOM_NAY_TAI);
+  await bamChon(`[role="tab"][aria-label^="${BILL}"]`);
+  xet(await dangChon(BILL), "Hôm nay chọn Bill");
+  await toi("/chan");
+  xet(await doi(`Danh sách của ${BILL}`) && await bamChon(vien(BILL)) && await oHomNay() && await dangChon(BILL), "App & web: chạm viên ⇒ Hôm nay, vẫn Bill");
+  await toi("/giao-nv");
+  xet(await doi(`${BILL} làm xong được sao`) && await bamChon(vien(BILL)) && await oHomNay() && await dangChon(BILL), "Giao việc: chạm dòng bé ⇒ Hôm nay, vẫn Bill");
+  await toi("/diem-qua?phan=qua");
+  xet(await doi(`Quà của ${BILL}`) && await bamChon(vien(BILL)) && await oHomNay() && await dangChon(BILL), "Việc & quà: chạm viên ⇒ Hôm nay, vẫn Bill");
+  await bamChon(`[role="tab"][aria-label^="${KEN}"]`);
+  await sleep(400);
+  await bamChon('[role="tab"][aria-label^="Việc & quà"]');
+  xet(await doi(`Quà của ${KEN}`), "đổi sang Bảo Anh ở Hôm nay, quay lại Việc & quà ⇒ Bảo Anh");
+  await toi("/bao-cao");
+  xet(await coChon(`[aria-label^="Đang xem ${KEN},"]`) && !(await js(`!!document.querySelector(${JSON.stringify(vien(KEN))})`)), "Báo cáo: viên gọn chỉ hiện, không phải nút");
+});
+
 await kichBan("#1278 Đầu trang 5 tab chính: dải «trời buổi sáng» sát mép trên, bo 2 góc dưới, tiêu đề 30px + chip số liệu; viên bé đang xem (3 tab) nằm trong dải; #1302 hàng chọn bé Hôm nay ngay dưới dải, dải Hôm nay cao bằng các tab", async () => {
   // dải trời = khối tổ tiên gần nhất của tiêu đề tab (role heading, đang thấy trong khung) có nền linear-gradient
   const dai = (tieu) => js(`(() => { const h = [...document.querySelectorAll('[role="heading"]')].filter((e) => { const b = e.getBoundingClientRect(); return e.innerText?.trim() === ${JSON.stringify(tieu)} && b.width > 0 && b.left >= 0 && b.right <= innerWidth + 1; }).pop();
