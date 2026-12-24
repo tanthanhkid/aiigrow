@@ -72,6 +72,7 @@ public sealed class AgentWorker : BackgroundService
                     _rt.ChildSessionId = sess?.SessionId ?? -1;
                     bool active = sess is { Active: true };
 
+                    QuetBoGo();
                     CountUsage(now, elapsed, active, sess?.SessionId ?? -1);
                     // 0.2.4: «đang chơi thật» — WTS báo phiên Con khoá? + tiến trình thật trong phiên Con (chỉ đọc khi Policy có phiên chơi).
                     bool? manHinhKhoa = sess != null ? SessionHelper.IsLocked(sess.SessionId) : null;
@@ -132,7 +133,7 @@ public sealed class AgentWorker : BackgroundService
                             // #1015: tên chỉ là exe phụ Ba Mẹ duyệt không vào luật theo tên / thư mục (chạy nhờ ngoại lệ chữ ký / băm của đúng tệp)
                             var choPhepDu = ChanAppThat.MoRongTen(p.AllowedApps, _rt.MucChinh);
                             var tenPhu = ExePhuAppLocker.TenChiLaExePhu(_rt.Config?.ExePhu, _rt.TenDaCai);
-                            var applied = _locker.Reconcile(eff.AppLockerWanted, childSids ?? Array.Empty<string>(), choPhepDu.Where(a => !tenPhu.Contains(a)).ToList(), _rt.TrinhDuyetLoc(), GoiNgoaiWindowsApps.LuatChan(ChanAppThat.MoRongBiDanh(p.BlockedApps, _rt.BiDanhMuc), _rt.GoiNgoai), _rt.ThuMucTheoTen, _rt.Config?.ExePhu, choPhepDu);
+                            var applied = _locker.Reconcile(eff.AppLockerWanted, childSids ?? Array.Empty<string>(), choPhepDu.Where(a => !tenPhu.Contains(a)).ToList(), _rt.TrinhDuyetLoc(), GoiNgoaiWindowsApps.LuatChan(ChanAppThat.MoRongBiDanh(p.BlockedApps, _rt.BiDanhMuc), _rt.GoiNgoai), _rt.ThuMucTheoTen, _rt.Config?.ExePhu, choPhepDu, _rt.BoGoMay);
                             _rt.AppLockerApplied = applied;
                         }
                         else if (eff.AppLockerWanted)
@@ -184,6 +185,22 @@ public sealed class AgentWorker : BackgroundService
             }
             await _rt.WaitAsync(TimeSpan.FromSeconds(5), ct);
         }
+    }
+
+    private long _boGoSau;
+
+    /// <summary>#1406: tìm UniKey / EVKey cài dùng chung mà con không sửa được — 10 phút một lần (vừa cài / gỡ thì nhận ở lượt sau).</summary>
+    private void QuetBoGo()
+    {
+        if (Environment.TickCount64 < _boGoSau) return;
+        _boGoSau = Environment.TickCount64 + 10 * 60_000;
+        try
+        {
+            var ds = BoGoTinCay.Quet();
+            if (!ds.SequenceEqual(_rt.BoGoMay, StringComparer.OrdinalIgnoreCase)) _log.LogInformation("Bộ gõ tiếng Việt cài dùng chung: {ds}", ds.Count == 0 ? "không có" : string.Join(", ", ds));
+            _rt.BoGoMay = ds;
+        }
+        catch (Exception e) when (e is not OperationCanceledException) { _log.LogWarning(e, "Chưa quét được bộ gõ tiếng Việt"); }
     }
 
     private DateTimeOffset _dangNhapKiemLuc;
@@ -328,6 +345,12 @@ public sealed class AgentWorker : BackgroundService
             try { cuaAiiGrow = AppAiiGrow.ChayTuThuMucCai(id!, _procs.ListChildProcesses(phienCon), AppContext.BaseDirectory); }
             catch { cuaAiiGrow = false; }
             if (cuaAiiGrow) return;
+        }
+        // #1406: cửa sổ của bộ gõ tiếng Việt tin cậy (bảng điều khiển UniKey) không tính phút
+        if (fresh && phienCon >= 0 && BoGo.LaTen(id) && _rt.BoGoMay is { Count: > 0 } boGo)
+        {
+            try { if (BoGo.KhongTinhGio(id, _procs.ListChildProcesses(phienCon).Select(x => x.Path), boGo)) return; }
+            catch { }
         }
         var be = _rt.DangNhap() is { Loai: LoaiNguoiDung.Con, ConId: { Length: > 0 } c } ? c : null;   // 15/11 (#267): phút ghi theo bé
         _rt.CountUsage(now, fresh ? id! : UsageTracker.KhongRo, fresh ? (name ?? id!) : "Không rõ", elapsed, be);
@@ -553,7 +576,9 @@ public sealed class AgentWorker : BackgroundService
         var exePhu = apThat ? _rt.Config?.ExePhu : null;
         var tapPhu = AppLockerXml.TapChoPhep(choPhepDu);
         Func<string, string?>? bamPhang = alGac ? null : BamTepCache.Chung.Bam;
+        var boGo = _rt.BoGoMay;   // #1406: UniKey / EVKey cài dùng chung, theo đúng đường dẫn đã xét quyền ghi
         choThem = path => choThemTruoc?.Invoke(path) == true
+            || boGo.Contains(path, StringComparer.OrdinalIgnoreCase)
             || BoCaiAiiGrow.ChoChay(path, BamTepCache.Chung.Bam, tep => KyBoCai.Kiem(tep) == KetQuaKyBoCai.HopLe)
             || (exePhu is { Count: > 0 } && ExePhuAppLocker.ChoChay(path, exePhu, tapPhu, _exePhu.KyHopLe, bamPhang));
         var ghiDong = apThat && !alGac ? new GhiTienTrinhDong(_procs) : null;

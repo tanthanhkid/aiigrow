@@ -11,6 +11,9 @@ public static class QuyenPhien
 {
     public static bool LaPhienCon(int phienGoi, int phienCon) => phienCon < 0 || phienGoi == phienCon;
 
+    /// <summary>#1406: chắc chắn là phiên của con. Khác <see cref="LaPhienCon"/>: con chưa có phiên ⇒ false (không coi phiên Ba Mẹ là của con).</summary>
+    public static bool ChacLaPhienCon(int phienGoi, int phienCon) => phienCon >= 0 && phienGoi == phienCon;
+
     /// <summary>Lệnh khay học viên: đọc (GET) mọi phiên; lệnh GHI (POST: nhận việc, nộp bài, đổi quà, trả lời lời khen) chỉ từ phiên Con hoặc phiên
     /// đang ngồi trước màn hình (Thanh 22/10). Tài khoản Con ĐANG có phiên (kể cả bị ngắt do «Chuyển người dùng») ⇒ chỉ đúng phiên đó: anh chị/khách
     /// đăng nhập tài khoản khác trước màn hình không tiêu điểm của Con. Con chưa đăng nhập (hoặc ChildUser cũ) ⇒ phiên trước màn hình; RDP/phiên nền thì không.</summary>

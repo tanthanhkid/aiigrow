@@ -82,7 +82,7 @@ public sealed class PipeServer : BackgroundService
                     var clientSession = SessionHelper.PipeClientSession(h);
                     bool khay = (req?.Cmd is PipeCmd.Foreground or PipeCmd.Play or PipeCmd.PlayInfo or PipeCmd.XinDuyet
                                      or PipeCmd.HoSo or PipeCmd.DangNhapBe or PipeCmd.QuenPin or PipeCmd.BaMeDangXuat or PipeCmd.BaMeMo or PipeCmd.MaOffline
-                                     or PipeCmd.DangXuat or PipeCmd.KhoaLai or PipeCmd.BaoThoat or PipeCmd.HoiNhiemVu
+                                     or PipeCmd.DangXuat or PipeCmd.KhoaLai or PipeCmd.BaoThoat or PipeCmd.HoiNhiemVu or PipeCmd.BoGo
                                  || (req?.Cmd == PipeCmd.Request && (LoaiXin.LaXinMo(req.Kind) || req.Kind == LoaiXin.VaySao))) && _laKhayThat(h);
                     resp = req == null ? new PipeResponse { Ok = false, Error = "Lệnh rỗng" } : await DispatchAsync(req, clientSession, khay, cts.Token);
                 }
@@ -125,6 +125,7 @@ public sealed class PipeServer : BackgroundService
     {
         var st = _rt.BuildState(now);
         st.PhienCon = QuyenPhien.KhayChayOPhien(SessionHelper.SessionUser(phienGoi), _rt.Config?.ChildUser, _rt.TaiKhoanMay);
+        if (st.PhienCon && QuyenPhien.ChacLaPhienCon(phienGoi, _rt.ChildSessionId)) st.BoGoMay = _rt.BoGoMay.ToList();   // #1406
         return st;
     }
 
@@ -475,6 +476,19 @@ public sealed class PipeServer : BackgroundService
                     _baoThoat.Ghi(be, now, "cho_mang");
                     return new PipeResponse { Ok = true, Status = "cho_mang" };
                 }
+            }
+
+            case PipeCmd.BoGo:
+            {
+                if (!khayThat || !QuyenPhien.ChacLaPhienCon(clientSession, childSession)) return new PipeResponse { Ok = false, Error = "Chỉ tài khoản của con làm được" };
+                if (!KetQuaBoGo.HopLe(req.Kind)) return new PipeResponse { Ok = false, Error = "Lệnh không hỗ trợ" };
+                if (_rt.BoGo != req.Kind)
+                {
+                    _log.LogInformation("Bộ gõ tiếng Việt trong tài khoản con: {kq}", req.Kind);
+                    _rt.BoGo = req.Kind;
+                    _rt.RequestSyncSoon();
+                }
+                return new PipeResponse { Ok = true };
             }
 
             case PipeCmd.HoiNhiemVu:

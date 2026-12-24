@@ -186,6 +186,7 @@ internal sealed class TrayContext : ApplicationContext
 
     private readonly TuDangXuatKhay _tuDangXuat;
     private readonly HoiNhiemVuKhay _hoiNhiemVu;
+    private readonly BoGoKhay _boGo = new();   // #1406: bộ gõ tiếng Việt bật sẵn khi con đăng nhập
     private SynchronizationContext? _uiCtx;
 
     /// <summary>Chạy trên luồng UI (lời gọi từ luồng khác — vd SystemEvents lúc máy sắp ngủ — chuyển về UI).</summary>
@@ -1036,6 +1037,7 @@ internal sealed class TrayContext : ApplicationContext
             DongNhacQuanTri();
             HienLaiNeuDaAn();
             Chao(true);
+            _boGo.Xet(st);   // #1406
             _state = st;
             _at = DateTimeOffset.Now;
             DoiNguoi();
