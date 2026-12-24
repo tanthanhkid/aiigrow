@@ -2,9 +2,20 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  boTheoTuoi, buocGia, TRAN_SAO_QUA, CHIP_TUOI, cauDatPin, cauDoiSau, cauHanVoucher, cauLuuQuaLanDau, cauNgayDoi, cauThemQua, chiaMa, doiChonMau, icQua, khoaTenQua, kiemPin, locPin, LOI_PIN_DE_DOAN, pinDeDoan, loiGuiMa, phuQua,
+  boTheoTuoi, demViecRiengBe, buocGia, TRAN_SAO_QUA, CHIP_TUOI, cauDatPin, cauDoiSau, cauHanVoucher, cauLuuQuaLanDau, cauNgayDoi, cauThemQua, chiaMa, doiChonMau, icQua, khoaTenQua, kiemPin, locPin, LOI_PIN_DE_DOAN, pinDeDoan, loiGuiMa, phuQua,
   namTuChipTuoi, saoMoiNgay, soTrenChuong, suKienMoMa, tenVoucher, thanSuaQua,
 } from "./s3.ts";
+
+test("#1432: số trên hình bé = mọi việc riêng của bé (bài nộp, lời xin, quà, máy dùng chung), không tính mục chung cả nhà", () => {
+  const nop = { loai: "nop_bai", con: "b" }, xin = { loai: "con_xin", con: "b" }, qua = { loai: "qua", con: "a" };
+  assert.equal(demViecRiengBe([nop], "b"), 1);
+  assert.equal(demViecRiengBe([nop], "a"), 0);
+  assert.equal(demViecRiengBe([nop, xin, xin, qua], "b"), 3);
+  assert.equal(demViecRiengBe([{ con: null }], "a"), 0, "mục chung cả nhà");
+  const mayChung = { loai: "mat_mang", con: null, cacCon: ["a", "b"] };
+  assert.deepEqual(["a", "b", "c"].map((x) => demViecRiengBe([mayChung], x)), [1, 1, 0]);
+  assert.equal(demViecRiengBe([], "a"), 0);
+});
 
 test("PIN: chỉ giữ 4 chữ số", () => {
   assert.equal(locPin("4a8-21 9"), "4821");

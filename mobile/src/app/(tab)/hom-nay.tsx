@@ -36,7 +36,7 @@ import { OLomIcon } from "@/lib/ui-viec";
 import { DauTroi, HangChonBe } from "@/lib/ui-chung";
 import { useBeDangChon } from "@/lib/be-dang-chon";
 import { icDung, nhanDung, type HomNayDung } from "@/lib/da-dung";
-import { mucCuaCon, type MucCanDeY } from "@/lib/s3";
+import { demViecRiengBe, mucCuaCon, type MucCanDeY } from "@/lib/s3";
 import { tieuTheChinh } from "@/lib/tieu-the-chinh";
 import { BaoLoi, CanhGiua, ChoTai, Chu, DauSach, gioPhut, IconNet, M, Man, Nhan, Nut, Rob, The, useHoanTac, useLam, useTai, type TenIcon } from "@/lib/ui";
 import Svg, { Circle } from "react-native-svg";
@@ -104,10 +104,10 @@ export default function HomNay() {
     <View style={{ flex: 1 }}>
       <Man troi tai={tai} vongTai noi={noi}>
         {/* #1263 (Bàn Trang chủ): hàng chọn bé hình tròn + sao dưới tên (chung với Nhật ký, Giao việc — lib/ui-chung › HangChonBe); bé dùng chung mọi tab (lib/be-dang-chon) */}
-        {/* số góc trên vòng tròn = lời xin đang chờ của từng bé; #1278: vòng tiến độ việc hôm nay quanh avatar; #1302: hàng ngay dưới dải trời (Bàn .hang) */}
+        {/* #1432: số góc trên vòng tròn = mọi việc của riêng bé đó đang chờ Ba Mẹ (can-de-y lỗi / máy chủ cũ ⇒ chỉ số lời xin); #1278: vòng tiến độ việc hôm nay quanh avatar; #1302: hàng ngay dưới dải trời (Bàn .hang) */}
         {dau()}
         {d.g.con.length > 1 ? <HangChonBe ds={d.g.con.map((x) => ({ ...x, ten: tenGoi(x.ten) }))} chon={c.id} doi={(x) => x && datChon(x.id)}
-          so={Object.fromEntries(d.g.con.map((x) => [x.id, x.yeuCauCho ?? 0]))} nhanSo="lời xin"
+          so={Object.fromEntries(d.g.con.map((x) => [x.id, d.cdyOk ? demViecRiengBe(d.cdy, x.id) : x.yeuCauCho ?? 0]))} nhanSo="việc chờ Ba Mẹ"
           tienDo={Object.fromEntries(d.g.con.map((x) => { const v = viec?.[x.id]; return [x.id, v?.tong ? v.xong / v.tong : 0]; }))} /> : null}
         {/* #966: vừa «Mang các bé theo» / «Bỏ nhà cũ» — còn hạn 7 ngày ⇒ một dòng nhắc dẫn tới «Về lại nhà cũ» (tab Cả nhà) */}
         <NhacRutLai lan={d} />

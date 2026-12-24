@@ -1897,6 +1897,31 @@ await kichBan("Hôm nay #1280: «Cần Ba Mẹ để ý» chỉ 3 thông báo m�
   xet(await doi("Cần trả lời"), "bấm «Xem tất cả» ⇒ màn Thông báo");
 });
 
+await kichBan("#1432 Hôm nay: số trên hình từng bé = mọi việc của riêng bé đang chờ Ba Mẹ (cả bài nộp), không tính mục chung cả nhà; duyệt xong số giảm khi quay lại", async () => {
+  const dong = (id, loai, con, o = {}) => ({ id, loai, tieu: `Mục ${id}`, phu: "09:00", luc: "2026-10-23T02:00:00.000Z", con, so: 1, nut: "Xem", den: "/cho-duyet", ...o });
+  const cdy = (ds) => ({ ds, soChuong: ds.length, soTab: ds.length, soTheoCon: {}, soCaNha: 0 });
+  // chờ nhãn đọc màn hình của bé (tab đầu tiên khớp tên) đúng bằng `can`
+  const nhanBe = async (ten, can) => { let v = null; for (let t = 0; t < 8000; t += 250) { v = await js(`document.querySelector('[role="tab"][aria-label^=${JSON.stringify(ten)}]')?.getAttribute("aria-label")`); if (v === can) return true; await sleep(250); }
+    console.log(`    nhãn đang là «${v}»`); return false; };
+  const caNha = dong("chung", "canh_bao", null), nop = dong("nop_bai:n1", "nop_bai", "c2"), xin = [dong("con_xin:x1", "con_xin", "c2"), dong("con_xin:x2", "con_xin", "c2")];
+  kb["GET can-de-y"] = cdy([caNha, ...xin, nop]);
+  await di("/hom-nay");
+  await doi(HOM_NAY_TAI);
+  xet(await nhanBe(BILL, `${BILL}, 3 việc chờ Ba Mẹ`), "Bill có 1 bài nộp + 2 lời xin ⇒ số 3");
+  xet(await nhanBe(KEN, KEN), "chỉ có mục chung cả nhà ⇒ hình Bảo Anh không có số");
+  kb["GET can-de-y"] = cdy([caNha, nop]);
+  await bamChon('[role="tab"][aria-label^="Việc & quà"]');
+  await doi("Việc mỗi ngày");
+  await bamChon('[role="tab"][aria-label^="Hôm nay"]');
+  xet(await nhanBe(BILL, `${BILL}, 1 việc chờ Ba Mẹ`), "trả lời xong hai lời xin, quay lại Hôm nay ⇒ còn 1 (bài nộp), không cần tải lại trang");
+  kb["GET can-de-y"] = cdy([dong("mat_mang:m4", "mat_mang", null, { may: "m4", cacCon: ["c2"] })]);
+  await di("/hom-nay");
+  xet(await nhanBe(BILL, `${BILL}, 1 việc chờ Ba Mẹ`) && await nhanBe(KEN, KEN), "máy dùng chung mất mạng ⇒ chỉ bé nối với máy đó có số");
+  kb["GET can-de-y"] = { status: 500, body: { error: "loi", message: "Lỗi máy chủ" } };
+  await di("/hom-nay");
+  xet(await nhanBe(BILL, `${BILL}, 1 việc chờ Ba Mẹ`) && await nhanBe(KEN, `${KEN}, 1 việc chờ Ba Mẹ`), "can-de-y lỗi ⇒ vẫn hiện số lời xin (gia-dinh › yeuCauCho)");
+});
+
 await kichBan("#1035: một bộ số «việc cần Ba Mẹ» — chấm Hôm nay = chuông «Cần trả lời» = Chờ duyệt «Cả nhà»; chấm Việc & quà = bài nộp + quà", async () => {
   const dong = (id, loai, tieu, nut, den, con = "c1") => ({ id, loai, tieu, phu: "09:00", luc: "2026-10-23T02:00:00.000Z", con, so: 1, nut, den });
   const cd = coBan["GET cho-duyet"];
