@@ -47,7 +47,7 @@ public static class ManChanView
 
     /// <summary>Độ dài mục khớp dài nhất của <paramref name="ds"/> với tên miền <paramref name="m"/>; không khớp ⇒ -1. Cùng cách khớp với dịch vụ khi tìm trang
     /// chặn (TrangChanWeb.Khop): đúng tên / tên miền con; mục «www.x» chỉ phủ thêm đúng «x» (không nới sang m.x) — lệch cách khớp là hộp đóng rồi bật lại.</summary>
-    private static int DoKhop(string m, IReadOnlyCollection<string>? ds)
+    internal static int DoKhop(string m, IReadOnlyCollection<string>? ds)
     {
         var tot = -1;
         foreach (var c in ds ?? Array.Empty<string>())

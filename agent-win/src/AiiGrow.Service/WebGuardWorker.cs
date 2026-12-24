@@ -32,6 +32,7 @@ public sealed class WebGuardWorker : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         await Task.Yield();   // vòng đầu không chạy đồng bộ trong lúc host khởi động
+        if (_rt != null) _rt.CanApWeb += DanhVoiLuatMoi;
         while (!ct.IsCancellationRequested)
         {
             try { MotVong(DateTimeOffset.UtcNow); }
@@ -40,14 +41,24 @@ public sealed class WebGuardWorker : BackgroundService
             try
             {
                 // tới sớm cách lượt trước ít nhất 2 giây (thư mục Tải về đang tải tệp ghi liên tục — không áp luật dồn dập)
-                if (await _danh.WaitAsync(TimeSpan.FromSeconds(30), ct)) await Task.Delay(TimeSpan.FromSeconds(2), ct);
+                // #1412: luật mới từ máy chủ thì áp ngay (Ba Mẹ vừa duyệt, Con đang chờ)
+                if (await _danh.WaitAsync(TimeSpan.FromSeconds(30), ct) && Interlocked.Exchange(ref _coLuatMoi, 0) == 0) await Task.Delay(TimeSpan.FromSeconds(2), ct);
             }
             catch (OperationCanceledException) { break; }
         }
+        if (_rt != null) _rt.CanApWeb -= DanhVoiLuatMoi;
         TheoDoiThuMuc(Array.Empty<string>());
     }
 
     private readonly SemaphoreSlim _danh = new(0, 1);
+    private int _coLuatMoi;
+
+    /// <summary>#1412: trước đây luật web mới nằm chờ tới hết nhịp 30 giây dù đã đồng bộ xong.</summary>
+    private void DanhVoiLuatMoi()
+    {
+        Interlocked.Exchange(ref _coLuatMoi, 1);
+        try { if (_danh.CurrentCount == 0) _danh.Release(); } catch (SemaphoreFullException) { }
+    }
     private readonly Dictionary<string, FileSystemWatcher> _theoDoi = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Tên tệp được cho theo thư mục — chỉ sự kiện của tệp có tên BẮT ĐẦU bằng một tên này mới đánh thức (tệp khác đang tải về Downloads thì không).</summary>
@@ -103,7 +114,8 @@ public sealed class WebGuardWorker : BackgroundService
                 _log.LogInformation("Tệp trên máy Ba Mẹ đã cho: mở được {a}/{b}{bo}", p.TepMo.Count, p.Tep.Count, bo.Count > 0 ? " — không mở: " + string.Join("; ", bo) : "");
             }
         }
-        var kq = _hives.Ap(p, host, _rt?.ChildSids, now);
+        var sidCon = _rt?.ChildSids;
+        var kq = _hives.Ap(p, host, sidCon, now);
         // «chặn theo lọc»: trình duyệt chỉ được chạy cho tài khoản Con mà luật web đang có trong hive (AgentWorker đưa vào AppLocker + vòng đóng app)
         var td = TrinhDuyetLoc.TheoSid(p, kq.DaApCho, kq.HklmKhongTha);
         var tdChuoi = string.Join("; ", td.OrderBy(x => x.Key).Select(x => x.Key + ": " + string.Join(",", x.Value)));
@@ -152,6 +164,10 @@ public sealed class WebGuardWorker : BackgroundService
             // lưới đỡ khi khay không chạy: tín hiệu chính sách MÁY cũng làm Chrome / Edge đọc lại cả HKCU (review #65/#75)
             canBao = true;
         }
+        // #1412: ghi SAU WebDaDoi — khay thấy ảnh chụp này thì mốc WebRev đã là của nó
+        if (_rt != null)
+            _rt.WebDaAp = new AnhLuatWeb(p?.CheDo, p?.Chan.ToList() ?? new(), p?.Cho.ToList() ?? new(), p?.TepMo.ToList() ?? new(), sidCon ?? Array.Empty<string>(), kq.DaApCho,
+                kq.LoiHive is { Count: > 0 });
         if (canBao && _baoDocLai) _log.LogInformation("Báo trình duyệt đọc lại chính sách: {c}", WindowsWebPolicyRegistry.BaoTrinhDuyetDocLai());
         var loiHive = string.Join("; ", kq.LoiHive ?? Array.Empty<string>());
         if (loiHive != _daBaoLoi)

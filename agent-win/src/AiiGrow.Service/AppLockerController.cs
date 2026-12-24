@@ -15,6 +15,9 @@ public sealed class AppLockerController
 
     public bool Applied { get; private set; }
 
+    /// <summary>#1412: luật AppLocker trên máy khớp lượt <see cref="Reconcile"/> gần nhất (false = ghi / gỡ lỗi, đang chờ thử lại).</summary>
+    public bool KhopLuat { get; private set; }
+
     private bool? _khaDung;
     private bool? _khaDungTam;
     private long _khaDungTamDen;
@@ -50,7 +53,7 @@ public sealed class AppLockerController
     public bool Reconcile(bool wantApply, IReadOnlyList<string> sids, IEnumerable<string> apps, IReadOnlyDictionary<string, IReadOnlyList<string>>? trinhDuyet = null,
         IReadOnlyList<AppBiChan>? chan = null, IReadOnlyList<string>? thuMucCai = null, IReadOnlyList<ExePhuMuc>? exePhu = null, IEnumerable<string>? choPhepPhu = null)
     {
-        if (!KhaDung) { Applied = false; return false; }   // Win Home: không áp, không gỡ, không log mỗi nhịp
+        if (!KhaDung) { Applied = false; KhopLuat = true; return false; }   // Win Home: không áp, không gỡ, không log mỗi nhịp
         // 28/10: lần đầu sau khi dịch vụ khởi động (vd ngay sau khi tự cập nhật) — chữa máy bản cũ để lại Exe bật + Appx rỗng (Start đơ), kể cả khi
         // nhịp này không áp/gỡ (Apply/Remove cũng tự sửa + báo khi thấy chính sách cũ hỏng). Đọc/ghi lỗi ⇒ thử lại sau 60 giây, tối đa 10 lần
         // (không chạy PowerShell mỗi nhịp 5 giây — review #170)
@@ -78,11 +81,12 @@ public sealed class AppLockerController
         var vtPhu = tapPhu != null ? ExePhuAppLocker.VanTay(exePhu, tapPhu) : "";
         var key = want ? (boCai == null ? "" : "bc=" + string.Join(",", boCai.Select(b => b.Data)) + "|") + string.Join(";", ds) + "|" + (wantApply ? string.Join(",", list) + "#" + (thuMucCai == null ? "-" : string.Join(",", thuMucCai)) : "-") + "|" + ChanAppThat.VanTay(luatChan) + "|" + string.Join(";", td.OrderBy(x => x.Key).Select(x => x.Key + "=" + string.Join(",", x.Value))) : "off";
         if (vtPhu.Length > 0) key += "|phu=" + vtPhu;
-        if (key == _lastKey) return Applied;
+        KhopLuat = key == _lastKey;
+        if (KhopLuat) return Applied;
         if (DateTimeOffset.UtcNow < _nextTry) return Applied;
 
         bool ok = want ? Apply(ds, list, td, wantApply, luatChan, thuMucCai, boCai, wantApply ? exePhu : null, tapPhu) : Remove();
-        if (ok) { _lastKey = key; Applied = want; }
+        if (ok) { _lastKey = key; Applied = want; KhopLuat = true; }
         else _nextTry = DateTimeOffset.UtcNow.AddSeconds(60);
         return Applied;
     }

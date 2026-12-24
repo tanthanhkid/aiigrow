@@ -22,7 +22,8 @@ public sealed record VayDangCho(string Id, int SoSao, DateTimeOffset Luc, string
 }
 
 /// <summary>#727 (#686): lời xin app / web khay đang theo dõi — lưu tệp như <see cref="VayDangCho"/> để khay khởi động lại vẫn hỏi tiếp và báo Con kết quả.</summary>
-public sealed record XinAppWebDangCho(string Id, string Ten, string Muc, DateTimeOffset Luc, string? BeId)
+/// <param name="Kieu">#1412: app | web | tep (tệp của bản cũ không có ⇒ null, dịch vụ tự đoán).</param>
+public sealed record XinAppWebDangCho(string Id, string Ten, string Muc, DateTimeOffset Luc, string? BeId, string? Kieu = null)
 {
     public bool ConHan(DateTimeOffset now) => now - Luc <= VayDangCho.Han && Luc <= now + TimeSpan.FromMinutes(5);
 }

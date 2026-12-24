@@ -111,7 +111,7 @@ internal sealed class BlockedForm : FormMuot, IHopApp
         // gỡ lớp mờ khi hộp ẩn / quá 45 giây; lớp mờ không bao giờ sống lâu hơn hộp.
         _giuPhu.Tick += (_, _) => GiuLopPhu();
         HandleDestroyed += (_, _) => BoLopPhu();
-        FormClosed += (_, _) => { _dong = true; _poll.Stop(); _poll.Dispose(); _giuPhu.Stop(); _giuPhu.Dispose(); BoLopPhu(); };
+        FormClosed += (_, _) => { _dong = true; if (_duyet != null && _id != null && _appId != null) XinThemForm.GhiTep(_id, _ten, _appId, Kieu); _poll.Stop(); _poll.Dispose(); _giuPhu.Stop(); _giuPhu.Dispose(); BoLopPhu(); };
         _poll.Tick += async (_, _) => await PollAsync();
 
         if (hetSao) Ve(Buoc.HetSao);
@@ -402,13 +402,47 @@ internal sealed class BlockedForm : FormMuot, IHopApp
         _id = r.Id;
         var kq = KetQuaXinView.Doc(r.KetQua?.KetQua, r.Status);
         _kq = r.KetQua ?? _kq;
+        BoDuyet();
+        if (kq is KetQuaXinView.Loai.DaThem or KetQuaXinView.Loai.MoTam) { Ve(Buoc.DaGui); NhanDuyet(kq); return; }
         if (kq != KetQuaXinView.Loai.Cho) { VeKetQua(kq); return; }
         Ve(Buoc.DaGui);
         if (!string.IsNullOrEmpty(_id)) _poll.Start();
     }
 
+    // ---- #1412: đã được duyệt nhưng máy chưa áp xong quyền ⇒ giữ màn «đã gửi», chỉ hiện «Ba Mẹ đã thêm» + «Mở …» khi dùng được thật.
+    // Đóng hộp lúc này ⇒ lời xin vào tệp theo dõi của khay (FormClosed), áp xong khay báo Con.
+    private sealed record Duyet(KetQuaXinView.Loai Kq, DateTimeOffset Luc);
+    private Duyet? _duyet;
+    private string Kieu => _web ? XinThemChonView.KieuWeb : XinThemChonView.KieuApp;
+
+    private void BoDuyet() { _duyet = null; _poll.Interval = 3000; }
+
+    private void NhanDuyet(KetQuaXinView.Loai kq)
+    {
+        _duyet = new Duyet(kq, DateTimeOffset.Now);
+        _poll.Interval = ChoQuyen.NhipMs;
+        _poll.Start();
+        _ = XetQuyenAsync();
+    }
+
+    private async Task XetQuyenAsync()
+    {
+        if (_duyet is not { } d || _busy || _dong || _appId == null) return;
+        _busy = true;
+        TinhTrangQuyen t;
+        try { t = await QuyenMay.XetAsync(_appId, Kieu); } finally { _busy = false; }
+        if (_dong || IsDisposed || !ReferenceEquals(_duyet, d)) return;
+        var buoc = ChoQuyen.Xet(t, d.Luc, _kq?.MoTam?.Phut ?? 0, DateTimeOffset.Now);
+        if (buoc == ChoQuyen.Buoc.BaoCham) { _msg.ForeColor = UI.Warn; _msg.Text = ChoQuyen.CauCham(t, _ten); }
+        if (buoc is not (ChoQuyen.Buoc.Xong or ChoQuyen.Buoc.HetMo)) return;
+        _poll.Stop();
+        BoDuyet();
+        VeKetQua(buoc == ChoQuyen.Buoc.Xong ? d.Kq : KetQuaXinView.Loai.HetHan);
+    }
+
     private async Task PollAsync()
     {
+        if (_duyet != null) { await XetQuyenAsync(); return; }
         if (_id == null || _busy || _dong) return;
         _busy = true;
         var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.Status, Id = _id });
@@ -416,8 +450,9 @@ internal sealed class BlockedForm : FormMuot, IHopApp
         if (!r.Ok || _dong || IsDisposed) return;
         var kq = KetQuaXinView.Doc(r.KetQua?.KetQua, r.Status);
         if (kq == KetQuaXinView.Loai.Cho) return;
-        _poll.Stop();
         _kq = r.KetQua;
+        if (kq is KetQuaXinView.Loai.DaThem or KetQuaXinView.Loai.MoTam) { NhanDuyet(kq); return; }
+        _poll.Stop();
         VeKetQua(kq);
     }
 
@@ -445,13 +480,14 @@ internal sealed class BlockedForm : FormMuot, IHopApp
     private void MoMuc() => MoMuc(_appId, _web);
 
     /// <summary>Mở app / trang sau khi Ba Mẹ cho (dùng chung với XinThemForm): web ⇒ trình duyệt mặc định; app ⇒ chạy theo tên (App Paths). Lỗi thì thôi.</summary>
-    internal static void MoMuc(string? muc, bool web)
+    internal static async void MoMuc(string? muc, bool web)
     {
         if (string.IsNullOrEmpty(muc)) return;
         try
         {
             var dich = web ? (muc.Contains("://") ? muc : "https://" + muc) : muc;
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dich) { UseShellExecute = true });
+            // #1412: AppLocker còn đang nạp luật mới ⇒ tự thử lại, Con không phải bấm lần hai
+            await MoThuLai.ChayAsync(() => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dich) { UseShellExecute = true })?.Dispose(), t => Task.Delay(t));
         }
         catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
     }

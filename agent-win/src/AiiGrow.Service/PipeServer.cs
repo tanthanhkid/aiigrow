@@ -385,6 +385,16 @@ public sealed class PipeServer : BackgroundService
                 }
             }
 
+            case PipeCmd.QuyenHieuLuc:
+            {
+                // #1412: chỉ đọc — khay hỏi trước khi hiện «đã thêm» + nút «Mở …»
+                if (!duocXin) return new PipeResponse { Ok = false, Error = "Chỉ tài khoản của con hỏi được" };
+                if (_rt.Config is not { Paired: true } || string.IsNullOrWhiteSpace(req.AppId)) return new PipeResponse { Ok = false, Error = "Thiếu thông tin" };
+                var ten = SessionHelper.SessionUser(clientSession);
+                var sid = string.IsNullOrEmpty(ten) ? null : _rt.TaiKhoanMay?.FirstOrDefault(a => string.Equals(a.Name, ten, StringComparison.OrdinalIgnoreCase))?.Sid;
+                return _rt.XetQuyen(req.AppId.Trim(), XinThemChonView.ChuanKieu(req.Kieu), sid);
+            }
+
             case PipeCmd.SyncNow:
                 // «Thử kết nối lại»: đồng bộ ngay ở vòng kế (≤5 giây); khay hỏi lại trạng thái sau đó.
                 _rt.RequestSyncSoon();

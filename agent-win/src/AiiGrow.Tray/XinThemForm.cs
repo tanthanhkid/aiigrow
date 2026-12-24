@@ -251,6 +251,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         _busy = false;
         if (r.Ok) DaXin?.Invoke(_muc);   // Con đóng hộp lúc đang gửi: lời xin vẫn đã gửi ⇒ khay vẫn phải biết (không tự gửi lặp)
         if (IsDisposed) return;
+        if (r.Ok) BoDuyet();   // #1412: lời xin mới — kết quả của lời xin trước (nếu còn chờ áp quyền) để khay theo dõi tiếp
         if (!r.Ok)
         {
             // web_sai / quá nhiều lời xin chờ: hiện đúng câu máy chủ (dịch vụ chuyển nguyên văn)
@@ -281,6 +282,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         _daGui = true;
         if (_id != null) LuuTheoDoi(_id);
         var kq = KetQuaXinView.Doc(r.KetQua?.KetQua, r.Status);
+        if (kq is KetQuaXinView.Loai.DaThem or KetQuaXinView.Loai.MoTam) { VeDaGui(); await NhanDuyetAsync(kq, r.KetQua); return; }
         if (kq != KetQuaXinView.Loai.Cho) { VeKetQua(kq, r.KetQua); return; }
         VeDaGui();
         if (!string.IsNullOrEmpty(_id)) _poll.Start();
@@ -462,7 +464,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         if (!_chon || _busy) return;
         (_theWeb, _theTep, _baoTep) = (false, true, null);
         VeChon();
-        if (_id != null) _poll.Start();
+        if (_id != null || _duyet != null) _poll.Start();
     }
 
     /// <summary>#1019: bé dán / gõ «file:…» (hoặc «C:\…») ở thẻ «Trang web» ⇒ không báo «không hợp lệ» mà chuyển sang thẻ «Tệp trên máy», điền sẵn tệp nếu có
@@ -625,7 +627,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         else if (_dangChon) return;   // đang ở hộp chọn, không có gì điền ⇒ giữ nguyên
         // đang ở màn kết quả (Đã gửi / Đã thêm / Chưa thêm) ⇒ về hộp chọn như nút ‹; lời xin còn chờ vẫn được theo dõi
         VeChon();
-        if (_id != null) _poll.Start();
+        if (_id != null || _duyet != null) _poll.Start();
     }
 
     /// <summary>Chữ + trạng thái nút gửi theo thẻ / app đang chọn; lời xin vừa gửi còn chờ cho đúng mục này ⇒ «Đang chờ Ba Mẹ», không gửi trùng.</summary>
@@ -705,7 +707,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         _loaiHop = LoaiHopApp.Cho;
         Xoa();
         Text = "AiiGrow · Đã gửi";
-        Flow.Controls.Add(KhoiXin.DauRob("so-tay", W, () => { VeXin(); if (_id != null) _poll.Start(); },
+        Flow.Controls.Add(KhoiXin.DauRob("so-tay", W, () => { VeXin(); if (_id != null || _duyet != null) _poll.Start(); },
             KhoiXin.Chu(XinThemView.DaGui, 15f, true, UI.Ink),
             KhoiXin.Chu(XinThemView.ConXin(_ten), 10.5f, true, UI.Ink),
             KhoiXin.Chip(XinThemView.DangCho, Clay.DiemSoft, Clay.Canh, "dongho", kim: true)));
@@ -725,9 +727,16 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
     public static Func<string?>? BeIdHienTai;
     private void LuuTheoDoi(string id)
     {
+        if (_idLuu != null) DangTheoDoi.Remove(_idLuu);   // hộp chuyển sang lời xin khác ⇒ khay theo dõi tiếp lời xin trước
         _idLuu = id; DangTheoDoi.Add(id);
-        try { XinAppWebCho.Them(TepXinCho, new XinAppWebDangCho(id, _ten, _muc, DateTimeOffset.Now, BeIdHienTai?.Invoke()), DateTimeOffset.Now); } catch { }
+        GhiTep(id, _ten, _muc, Kieu);
     }
+    /// <summary>Ghi lời xin vào tệp khay theo dõi (dùng chung với <see cref="BlockedForm"/>).</summary>
+    internal static void GhiTep(string id, string ten, string muc, string? kieu)
+    {
+        try { XinAppWebCho.Them(TepXinCho, new XinAppWebDangCho(id, ten, muc, DateTimeOffset.Now, BeIdHienTai?.Invoke(), kieu), DateTimeOffset.Now); } catch { }
+    }
+    private string Kieu => _tep ? XinThemChonView.KieuTep : _web ? XinThemChonView.KieuWeb : XinThemChonView.KieuApp;
     private void BoTheoDoi()
     {
         if (_idLuu == null) return;
@@ -735,9 +744,50 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         try { XinAppWebCho.Xoa(TepXinCho, id, DateTimeOffset.Now); } catch { }
     }
 
+    // ---- #1412: Ba Mẹ đã đồng ý nhưng máy chưa áp xong quyền ⇒ giữ nguyên màn «Đang chờ Ba Mẹ», chỉ hiện kết quả + nút «Mở …» khi dùng được thật
+    private sealed record Duyet(KetQuaXinView.Loai Kq, RequestStatus? S, DateTimeOffset Luc);
+    private Duyet? _duyet;
+    private Label? _cham;
+
+    private void BoDuyet() { _duyet = null; _poll.Interval = 3000; }
+
+    private async Task NhanDuyetAsync(KetQuaXinView.Loai kq, RequestStatus? s)
+    {
+        _duyet = new Duyet(kq, s, DateTimeOffset.Now);
+        _poll.Interval = ChoQuyen.NhipMs;
+        _poll.Start();
+        await XetQuyenAsync();
+    }
+
+    private async Task XetQuyenAsync()
+    {
+        if (_duyet is not { } d || _dangHoi) return;
+        _dangHoi = true;
+        TinhTrangQuyen t;
+        try { t = await QuyenMay.XetAsync(_muc, Kieu); } finally { _dangHoi = false; }
+        if (IsDisposed || _busy || !ReferenceEquals(_duyet, d)) return;
+        switch (ChoQuyen.Xet(t, d.Luc, d.S?.MoTam?.Phut ?? 0, DateTimeOffset.Now))
+        {
+            case ChoQuyen.Buoc.Xong: VeKetQua(d.Kq, d.S); break;
+            case ChoQuyen.Buoc.HetMo: VeKetQua(KetQuaXinView.Loai.HetHan, d.S); break;
+            case ChoQuyen.Buoc.BaoCham: BaoCham(ChoQuyen.CauCham(t, _ten)); break;
+        }
+    }
+
+    /// <summary>Áp quyền lỗi / quá lâu ⇒ một dòng nói thật dưới màn «Đã gửi»; đóng hộp thì khay thử tiếp và báo (tệp lời xin vẫn giữ).</summary>
+    private void BaoCham(string chu)
+    {
+        if (_dangChon || _manNhap) return;
+        if (_cham is { IsDisposed: false } cu) { if (cu.Text != chu) cu.Text = chu; return; }
+        _cham = UI.Text(chu, 10f, true, UI.Warn, W);
+        Flow.Controls.Add(_cham);
+    }
+
     private async Task PollAsync()
     {
-        if (_id is not { } id || _busy || _dangHoi) return;
+        if (_busy || _dangHoi) return;
+        if (_duyet != null) { await XetQuyenAsync(); return; }
+        if (_id is not { } id) return;
         _dangHoi = true;
         var theHe = _theHe;
         var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.Status, Id = id });
@@ -760,6 +810,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         if (!r.Ok) return;
         var kq = KetQuaXinView.Doc(r.KetQua?.KetQua, r.Status);
         if (kq == KetQuaXinView.Loai.Cho) return;
+        if (kq is KetQuaXinView.Loai.DaThem or KetQuaXinView.Loai.MoTam) { await NhanDuyetAsync(kq, r.KetQua); return; }
         _poll.Stop();
         VeKetQua(kq, r.KetQua);
     }
@@ -767,6 +818,7 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
     internal void VeKetQua(KetQuaXinView.Loai kq, RequestStatus? s)
     {
         _poll.Stop();
+        BoDuyet();
         BoTheoDoi();
         _id = null;
         _daGui = false;
