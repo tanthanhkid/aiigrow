@@ -124,6 +124,7 @@ public static class OneTouch
         ChildName = res.ChildName,
         DungChung = res.DungChung,
         LienLacCuoi = DateTimeOffset.UtcNow,   // mốc fail-open 14 ngày tính từ lúc cài
+        ChoConDangNhap = true,   // #1413
     };
 }
 

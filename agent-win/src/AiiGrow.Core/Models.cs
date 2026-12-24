@@ -225,6 +225,10 @@ public sealed class AgentStatus
     public string? PlaySessionId { get; set; }
     /// <summary>0.2.6 (BUG-005): ghi chú bảo vệ cho Ba Mẹ — vd «Win Home: chặn bằng cách đóng app». null = không có gì đặc biệt.</summary>
     public string? GhiChuBaoVe { get; set; }
+    /// <summary>#1413: vừa cài xong, con CHƯA đăng nhập Windows lần nào ⇒ máy chủ hiện «Đã cài, chờ con đăng nhập» thay vì «chưa được bảo vệ».</summary>
+    public bool ChoCon { get; set; }
+    /// <summary>#1413: khay đang vắng nhưng chưa quá ngưỡng (<see cref="KhayCon.ChuaRo"/>) — máy chủ đang ghi thiếu khay thì giữ nguyên.</summary>
+    public bool KhayChuaRo { get; set; }
     /// <summary>#860: tên hiển thị các tài khoản quản trị (Administrators) chưa có mật khẩu — bé vào thẳng / bấm «Có» ở UAC là vượt mọi lớp chặn.
     /// [] = đã ổn; null (không gửi) = dịch vụ chưa kiểm xong lượt đầu.</summary>
     public List<string>? QuanTriTrong { get; set; }
@@ -398,6 +402,8 @@ public sealed class AgentConfig
     public List<TraLoiNhiemVu> NhiemVuCho { get; set; } = new();
     /// <summary>#1136: `hoiNhiemVu` cuối đã biết của từng bé (theo lượt dong-bo của bé đó) — máy chung đổi bé lúc mất mạng vẫn biết có hỏi không.</summary>
     public Dictionary<string, bool> HoiNhiemVuTheoBe { get; set; } = new();
+    /// <summary>#1413: bộ cài đặt true lúc cài mới; dịch vụ xoá khi con đăng nhập Windows lần đầu. Máy cập nhật từ bản cũ không có ⇒ false.</summary>
+    public bool ChoConDangNhap { get; set; }
 
     [JsonIgnore]
     public bool Paired => !string.IsNullOrEmpty(Token) && !string.IsNullOrEmpty(Server);

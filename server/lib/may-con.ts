@@ -11,7 +11,8 @@ import { allowlistHieuLuc, dsLuat, khoaSo, laAppAiiGrow, laTrangHocTuDong, LOAI_
 import { giaPhut, phienDang } from "./phien.ts";
 import { soDu } from "./vi.ts";
 import { canhBao, ghiSuKien } from "./nhat-ky.ts";
-import type { May } from "./gia-dinh.ts";
+import { quyenCuaMay, type May } from "./gia-dinh.ts";
+import { kemMocBaoVe } from "./bao-ve-may.ts";
 import { capNhatCanhBaoQuanTri, docQuanTriTrong } from "./quan-tri-trong.ts";
 // M4 agent Windows (phiên web cho khung Kid, sự kiện, bù phút offline, gỡ có mật khẩu Ba Mẹ)
 import { newId, tx, type Q } from "./db.ts";
@@ -168,7 +169,9 @@ export async function dongBo(may: May, b: DongBoVao, now = new Date()) {
   // mốc giữ nguyên khi danh sách chỉ bớt đi; có tài khoản MỚI ⇒ mốc mới
   if (qtt) Object.assign(status, { quanTriTrong: qtt,
     quanTriTrongTu: !qtt.length ? null : qtt.every((x) => qttCu.includes(x)) ? may.status?.quanTriTrongTu ?? now.toISOString() : now.toISOString() });
-  await q(`update devices set last_seen = $2, status = $3::text::jsonb where id = $1`, [may.id, now, JSON.stringify(status)]);
+  // #1413: mốc bắt đầu thiếu từng quyền bảo vệ + mốc chờ con đăng nhập lần đầu
+  const luu = kemMocBaoVe(may.status, status, (st) => quyenCuaMay({ status: st }), may.last_seen, now);
+  await q(`update devices set last_seen = $2, status = $3::text::jsonb where id = $1`, [may.id, now, JSON.stringify(luu)]);
   if (gioMaySai) {
     const moi = await canhBao(may.family_id, "lech_gio", "chu_y", `Có dấu hiệu đổi giờ hệ thống trên ${may.name}${c ? ` của ${c.ten}` : ""}`,
       { con, may: may.id, khoa: `lech_gio:${nay}:${may.id}`, chiTiet: { lechGiay } });

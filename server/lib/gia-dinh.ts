@@ -8,6 +8,7 @@ import { sha, taoToken } from "./auth.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { giaiPin, LOI_PIN_DE_DOAN, maHoaPin, pinDeDoan } from "./pin-ma.ts";
 import { ghiSuKien } from "./nhat-ky.ts";
+import { dangChoCon } from "./bao-ve-may.ts";
 import { saoChepCaiDat } from "./ghep-may.ts";
 import { thuHoiMayCu } from "./may-trung-ma.ts";
 import { coNoi, conChoMayMoi, datConMay, ghiNoi, idConMay, kiemConNha, laMotCon, loiMotCon, noiConMoiVaoMayChoCon } from "./may-nhieu-con.ts";
@@ -471,7 +472,7 @@ export type ThieuQuyen = { ma: string; ten: string; cach: string };
 /** Quyền agent báo trong `status.quyen` → tên dễ hiểu + cách khắc phục (hiện ở app Ba Mẹ). Khoá lạ vẫn được tính, hiện nguyên tên khoá. */
 const MO_TA_QUYEN: Record<string, { ten: string; cach: string }> = {
   dichVu: { ten: "Dịch vụ AiiGrow chạy nền", cach: "Cài lại AiiGrow trên máy Con: bấm phải vào trình cài › «Run as administrator» (cần quyền quản trị một lần)." },
-  khay: { ten: "Khay AiiGrow trên màn hình Con", cach: "Đăng nhập đúng tài khoản Windows của Con; nếu vẫn không thấy biểu tượng AiiGrow ở góc phải dưới, khởi động lại máy." },
+  khay: { ten: "Biểu tượng AiiGrow không chạy trong tài khoản của con", cach: "Trên máy của con: khởi động lại máy, đăng nhập đúng tài khoản Windows của con, xem cạnh đồng hồ có biểu tượng AiiGrow (bấm mũi tên ^ nếu bị ẩn). Vẫn không có: chạy lại bộ cài AiiGrow." },
   chanThat: { ten: "Chế độ Chặn thật", cach: "Máy chưa chặn. AiiGrow luôn chặn thật — máy đổi ở lần đồng bộ tới (≤ 3 phút khi có mạng); lâu vẫn chưa đổi: cập nhật AiiGrow trên máy Con lên bản mới nhất." },
   appLocker: { ten: "Khoá app «Chỉ app học» (AppLocker)", cach: "Windows chưa áp được luật chặn app: cần Windows Pro/Enterprise/Education và dịch vụ AiiGrow chạy bằng quyền quản trị — cài lại bằng «Run as administrator»." },
   dich_vu: { ten: "Dịch vụ AiiGrow", cach: "Cài lại AiiGrow bằng quyền quản trị." },
@@ -555,6 +556,9 @@ export function chiTietBaoVe(may: Pick<May, "status" | "last_seen"> & Pick<Parti
   const chon = may.status?.moCoi !== true ? "chan" as const : null;
   const thieu = Object.entries(qy).filter(([, v]) => v !== true).map(([ma]) => ({ ma, ten: MO_TA_QUYEN[ma]?.ten ?? ma,
     cach: (ma === "chanThat" && chon ? CACH_CHAN_THAT[chon] : MO_TA_QUYEN[ma]?.cach) ?? "Cài lại AiiGrow bằng quyền quản trị rồi thử lại." }));
+  // #1413: vừa cài, con chưa đăng nhập Windows lần nào ⇒ máy đang ở tài khoản Ba Mẹ là đúng, chưa phải mất bảo vệ. Thiếu quyền KHÁC vẫn báo như thường.
+  if (dangChoCon(may) && thieu.every((x) => x.ma === "phienCon"))
+    return { muc: "chua", thieu: [], cau: "Đã cài xong, chờ con đăng nhập tài khoản Windows của con lần đầu." };
   // agent-win 0.2.6 gửi ghiChuBaoVe («Win Home: chặn bằng cách đóng app», «Chrome: IT đặt danh sách web cho cả máy…») — nối vào câu ở MỌI mức, Ba Mẹ thấy cả khi còn thiếu quyền
   const ghiChu = typeof may.status?.ghiChuBaoVe === "string" && may.status.ghiChuBaoVe.trim() ? ` (${may.status.ghiChuBaoVe.trim().slice(0, 240)})` : "";
   // tên từng mục thiếu đã hiện ngay dưới (DsThieuBaoVe) ⇒ câu chỉ nói số mục, không lặp tên

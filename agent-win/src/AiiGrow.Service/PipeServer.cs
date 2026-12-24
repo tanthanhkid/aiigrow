@@ -146,7 +146,7 @@ public sealed class PipeServer : BackgroundService
             case PipeCmd.Foreground:
             {
                 // Chỉ khay thật: app khác trong phiên Con giả lời báo («không có cửa sổ») sẽ ngừng được đồng hồ phiên chơi.
-                if (fromChild && khayThat) _rt.SetForeground(req.AppId, req.AppName, req.TieuDe);
+                if (fromChild && khayThat) _rt.SetForeground(req.AppId, req.AppName, req.TieuDe, clientSession);
                 var stFg = TrangThaiChoPhien(now, clientSession);
                 if (fromChild && khayThat) stFg.TrangChan = _rt.TrangChanDangXem();   // #741: tab của phiên Con — chỉ khay thật của phiên Con nhận
                 if (stFg.TrangChan is { } tcv) stFg.TrangChanUrl = TrangChanVi.Url(_rt.Config?.Server, tcv, _rt.WebChanDangAp);   // #741: nền trang chặn tiếng Việt

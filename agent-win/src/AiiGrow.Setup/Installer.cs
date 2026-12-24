@@ -60,6 +60,7 @@ internal static class Installer
             ChildUser = o.Child.Name,
             ChildSid = o.Child.Sid,
             LienLacCuoi = DateTimeOffset.UtcNow,   // mốc fail-open 14 ngày tính từ lúc cài (chưa sync được lần nào vẫn có mốc)
+            ChoConDangNhap = true,   // #1413
         });
         step(0, null);
 

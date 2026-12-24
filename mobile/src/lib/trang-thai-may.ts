@@ -19,6 +19,9 @@ export const canSuaMay = (m: Nguon) => maMay(m) === "can_sua";
 export const mayCanDeY = (m: Nguon & { lanCuoi?: string | null }) => !!m.lanCuoi && !!m.baoVe && m.baoVe !== "day_du" && canSuaMay(m);
 export const TEN_HIEN_THI: Record<HienThiMay, string> = { dang_go: "Đang gỡ AiiGrow", tat: "Đang tắt", mat_mang: "Mất mạng", can_sua: "Cần sửa", bao_ve: "Đang bảo vệ" };
 
+/** #1413: máy Windows vừa cài, con chưa đăng nhập lần nào (máy chủ gửi `choCon`) — Ba Mẹ không phải sửa gì, nhưng cũng chưa nói «Đang bảo vệ». */
+export const CHO_CON = "Đã cài, chờ con đăng nhập";
+
 /** #858: câu trạng thái gỡ — MỘT chỗ cho Máy trong nhà và chi tiết máy. choMayBat (máy chưa liên lạc từ lúc gửi lệnh) do máy chủ tính cùng đồng hồ;
  *  máy chủ cũ không gửi ⇒ không đoán «chờ máy bật». Giờ gửi: hôm nay chỉ hh:mm, ngày khác kèm ngày (lệnh gửi 3 hôm trước không trông như chiều nay). */
 type NguonGo = { dangGo?: { tu: string } | null; choMayBat?: boolean; banMoi?: { ten: string } | null };

@@ -12,7 +12,7 @@
 // #967: MỘT nút «Gỡ máy» ⇒ bảng «Gỡ <máy> bằng cách nào?» (gỡ từ xa — nhập lại mật khẩu · gỡ tại máy), mỗi cách một câu giải thích;
 // lệnh khoá / mở chưa tới máy đang mất mạng ⇒ «Đã gửi — máy sẽ nhận khi có mạng» tới khi máy báo về.
 // Dữ liệu: GET may/:id/tuan-thu (conDs, dangDung, khoaMay, tungCon) + GET may/:id/con (mọi bé, gán chưa, sao) + GET tuan-thu (máy khác) + gia-dinh.
-import { cauGo, goiYMayImLau, maMay, TEN_HIEN_THI } from "@/lib/trang-thai-may";
+import { cauGo, CHO_CON, goiYMayImLau, maMay, TEN_HIEN_THI } from "@/lib/trang-thai-may";
 import { cheDoTu } from "@/lib/app-web";
 import { chuImLau, chuPhut } from "@/lib/chu-phut";
 import { saoTu } from "@/lib/so-sao";
@@ -278,7 +278,7 @@ export default function AnToanMay() {
               </View>
             ) : <Chu kieu="rat" co={16} mau={HERO.chu}>{d.conDs.length ? "Chưa bé nào đang dùng" : "Chưa có bé dùng máy"}</Chu>}
             <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 2, marginTop: 2 }}>
-              <Chu kieu="rat" co={13} mau={M.ok}>✓ Đang bảo vệ</Chu>
+              {m.choCon ? <Chu kieu="rat" co={13} mau={HERO.chu}>{CHO_CON}</Chu> : <Chu kieu="rat" co={13} mau={M.ok}>✓ Đang bảo vệ</Chu>}
               <View style={{ paddingHorizontal: 7, paddingVertical: 1, borderRadius: 9, backgroundColor: M.the }}>
                 <Chu kieu="rat" co={11.5} mau={M.chu}>{chung ? `Máy chung · ${d.conDs.length} bé` : "Máy riêng"}</Chu>
               </View>
