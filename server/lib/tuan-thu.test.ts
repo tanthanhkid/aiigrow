@@ -95,6 +95,22 @@ test("#1435: câu mất liên lạc ghi giờ / ngày khi đã lâu; chi tiết 
   assert.equal(v.chiTiet?.matKetNoiPhut, 180);
 });
 
+test("#1435: cảnh báo cũ khác số phút nhưng cùng hiện «3 giờ» ⇒ đọc một lần là hết, dòng cũ không hiện lại; câu khác và nhà khác giữ nguyên", async () => {
+  const { fam, con, bmTok, mayId } = await nha();
+  const nhaKhac = await nha("windows", "Hoa");
+  const ghi = (id: string, f: string, c: string, may: string, phut: number, truoc: number) =>
+    q(`insert into alerts(id, family_id, child_id, device_id, loai, muc, noi_dung, created_at) values ($1,$2,$3,$4,'may_ngoai_vong','nghiem_trong',$5, now() - make_interval(hours => $6::int))`,
+      [id, f, c, may, `PC đã ${phut} phút không báo về AiiGrow — x`, truoc]);
+  await ghi(`moi-${mayId}`, fam, con, mayId, 187, 1);
+  await ghi(`cu-${mayId}`, fam, con, mayId, 181, 25);
+  await ghi(`khac-${mayId}`, fam, con, mayId, 300, 26);
+  await ghi(`nha-${mayId}`, nhaKhac.fam, nhaKhac.con, nhaKhac.mayId, 181, 25);
+  assert.equal((await m(`canh-bao/moi-${mayId}/doc`, { tok: bmTok, body: {} })).status, 200);
+  await m(`canh-bao/nha-${mayId}/doc`, { tok: bmTok, body: {} });   // mã của nhà khác ⇒ không đổi gì
+  const daDoc = async (id: string) => (await one<{ da_doc: boolean }>(`select da_doc from alerts where id = $1`, [`${id}-${mayId}`]))!.da_doc;
+  assert.deepEqual([await daDoc("moi"), await daDoc("cu"), await daDoc("khac"), await daDoc("nha")], [true, true, false, false]);
+});
+
 test("agent báo tắt / ngủ sạch ⇒ im lặng sau đó là «tat_may», không cảnh báo; điện thoại dùng ngưỡng mất nhịp dài hơn", async () => {
   const { fam, may } = await nha();
   const t0 = VN("2026-10-21T15:00:00");

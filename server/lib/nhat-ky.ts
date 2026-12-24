@@ -42,6 +42,20 @@ export async function dsCanhBao(fam: string, chiChuaDoc = false, now = new Date(
   return boLapCanhBao(ds).map((x) => ({ ...x, canSua: canSuaCanhBao(x, now), chiBiet: LOAI_CHI_BIET.includes(x.loai) }));
 }
 
+/** Đánh dấu đã đọc cảnh báo `id` và các dòng trùng cũ hơn (#657: cùng loại + nội dung + Con — danh sách chỉ hiện một dòng). So theo câu ĐANG HIỆN (lamDeHieu)
+ *  như boLapCanhBao: «181 phút» và «187 phút» đã lưu cùng hiện «3 giờ» (#1435) ⇒ đọc một lần là hết, dòng cũ không hiện lại. */
+export async function docCanhBao(fam: string, id: string) {
+  const ds = await q<{ id: string; noi_dung: string; nen: string | null }>(
+    `select a.id, a.noi_dung, d.platform as nen from alerts g
+       join alerts a on a.family_id = g.family_id and a.loai = g.loai and a.child_id is not distinct from g.child_id and a.created_at <= g.created_at
+       left join devices d on d.id = a.device_id
+     where g.id = $1 and g.family_id = $2 and (a.id = g.id or not a.da_doc)`, [id, fam]);
+  const goc = ds.find((x) => x.id === id);
+  if (!goc) return;
+  const cau = lamDeHieu(goc.noi_dung, goc.nen);
+  await q(`update alerts set da_doc = true where family_id = $1 and id = any($2::text[])`, [fam, ds.filter((x) => lamDeHieu(x.noi_dung, x.nen) === cau).map((x) => x.id)]);
+}
+
 export const dsSuKien = (fam: string, con?: string | null, gioiHan = 100) =>
   q<{ loai: string; child_id: string | null; chi_tiet: Record<string, unknown>; nguoi: string | null; created_at: Date }>(
     `select loai, child_id, chi_tiet, nguoi, created_at from events where family_id = $1 and ($2::text is null or child_id = $2)

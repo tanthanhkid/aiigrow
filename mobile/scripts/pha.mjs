@@ -4193,6 +4193,13 @@ await kichBan("#1433 Chạm «Đổi bé ở Hôm nay»: App & web, Việc & qu�
   await sleep(400);
   await bamChon('[role="tab"][aria-label^="Việc & quà"]');
   xet(await doi(`Quà của ${KEN}`), "đổi sang Bảo Anh ở Hôm nay, quay lại Việc & quà ⇒ Bảo Anh");
+  await bamChon('[aria-label="Thêm quà"]');
+  xet(await doi("Chọn quà để thêm") && await bamChon('[aria-label="Đi ăn kem, 100 sao"]') && await doi(`Thêm 1 quà cho ${KEN}`), "Thêm quà: chọn 1 quà");
+  xet(await bamChon(vien(KEN)) && await oHomNay() && await dangChon(KEN), "Thêm quà: chạm dòng bé ⇒ Hôm nay");
+  await bamChon('[role="tab"][aria-label^="Việc & quà"]');
+  await bamChon('[role="tab"][aria-label="Quà"]');
+  await bamChon('[aria-label="Thêm quà"]');
+  xet(await doi(`Thêm 1 quà cho ${KEN}`), "mở lại Thêm quà ⇒ quà đã chọn còn nguyên");
   await toi("/bao-cao");
   xet(await coChon(`[aria-label^="Đang xem ${KEN},"]`) && !(await js(`!!document.querySelector(${JSON.stringify(vien(KEN))})`)), "Báo cáo: viên gọn chỉ hiện, không phải nút");
 });
