@@ -61,12 +61,12 @@ public static class PipeCmd
     /// <summary>#860: tài khoản quản trị chưa có mật khẩu (thẻ nhắc Ba Mẹ ở khay). CHỈ trả cho khay ở phiên một tài khoản quản trị — phiên bé đọc được là lộ
     /// đường vượt chặn. <see cref="PipeResponse.Data"/> = JSON mảng tên (rỗng = ổn); <see cref="PipeResponse.Status"/> = <see cref="QuanTriTrongStatus"/>.</summary>
     public const string QuanTriTrong = "quan-tri-trong";
+    /// <summary>#1406: khay báo đã bật được bộ gõ tiếng Việt trong tài khoản con chưa — <see cref="PipeRequest.Kind"/> = <see cref="KetQuaBoGo"/>. Chỉ khay thật ở đúng phiên con.</summary>
+    public const string BoGo = "bo-go";
     /// <summary>#1136: câu trả lời màn «Con nghĩ còn nhiệm vụ nào con chưa làm không?» — <see cref="PipeRequest.Kind"/> = luaChon (<see cref="LuaChonNhiemVu"/>),
     /// <see cref="PipeRequest.Note"/> = chữ bé gõ, <see cref="PipeRequest.Id"/> = mã một lần, <see cref="PipeRequest.Luc"/> = giờ trả lời, <see cref="PipeRequest.Con"/> = bé.
     /// Trả Status = da_gui | cho_mang (mất mạng — đã lưu, có mạng tự gửi) | bo (máy chủ từ chối).</summary>
     public const string HoiNhiemVu = "hoi-nhiem-vu";
-    /// <summary>#1406: khay báo đã bật được bộ gõ tiếng Việt trong tài khoản con chưa — <see cref="PipeRequest.Kind"/> = <see cref="KetQuaBoGo"/>. Chỉ khay thật ở đúng phiên con.</summary>
-    public const string BoGo = "bo-go";
 }
 
 /// <summary>#863: <see cref="PipeResponse.Status"/> của lệnh <see cref="PipeCmd.QuanTriTrong"/>.</summary>
