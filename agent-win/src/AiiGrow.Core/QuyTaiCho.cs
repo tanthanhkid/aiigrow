@@ -47,4 +47,14 @@ public static class QuyTaiCho
         q.AppTinhGio = new List<string>();
         return q;
     }
+
+    /// <summary>#331: hết sao TẠI MÁY ⇒ các trang «Tính phút» phải đóng cùng lúc với app (<see cref="WebPolicy.HetSao"/> rút khỏi luật web đang giữ), không chờ
+    /// lần đồng bộ sau. Rỗng = không đóng thêm gì: còn sao, «Mở hết», mở bằng mã của Ba Mẹ, cửa sổ «mở» còn hạn, máy chủ cũ không gửi `quyConPhut` / `playChoices`.</summary>
+    /// <param name="p">Policy GỐC của bé đang dùng (chưa qua <see cref="ApDung"/>).</param>
+    public static IReadOnlyList<string> WebHetSao(Policy? p, double daDemGiay, DateTimeOffset now, bool moBangMa = false)
+    {
+        if (p == null || moBangMa || CheDoCon.La(p) || ConPhut(p, daDemGiay) is not <= 0) return Array.Empty<string>();
+        if (p.GrantEndsAt > now && !p.Locked && p.Mode != Modes.Khoa) return Array.Empty<string>();   // hết hạn ⇒ WebPolicy.HetMo lo phần trang mở nhờ cửa sổ
+        return MucTinhPhut(p).Where(m => !m.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)).ToList();
+    }
 }

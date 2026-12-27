@@ -97,7 +97,7 @@ public sealed class WebGuardWorker : BackgroundService
     public void MotVong(DateTimeOffset now)
     {
         var cfg = _store.Load();
-        var p = WebGuard.CanAp(cfg, _rt?.DangGo == true, now);
+        var p = WebGuard.CanAp(cfg, _rt?.DangGo == true, now, _rt?.WebHetSao(now));
         string? host = null;
         try { if (cfg is { Paired: true }) host = new Uri(ApiClient.NormalizeServer(cfg.Server)).Host; } catch { }
         // #1019: tệp HTML Ba Mẹ đã cho mở — băm lại MỖI lượt (bé sửa / thay tệp ⇒ thôi cho), kiểm kẽ tiền tố trong thư mục; log khi tập tệp mở được đổi

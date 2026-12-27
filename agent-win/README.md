@@ -41,7 +41,7 @@ AiiGrow.Core        (thư viện)                API client, DPAPI, Policy, AppL
 
 - **1 sao = 1 phút** app / web «Tính phút». Máy chủ gửi phút còn chơi ở `windows.quyConPhut` (= sao tiêu được) + khối gốc `sao {sao, no, phutCon, hetSao}`
   và `cheDo` (`PolicyParser.TuDongBo`). Dịch vụ đếm lùi TẠI MÁY khi app «Tính phút» ở tiền cảnh (`QuyTaiCho`, cả lúc mất mạng); hết sao ⇒ app «Tính phút»
-  rời danh sách được phép (không khoá máy, «Không tính phút» vẫn mở). Sao không tự đầy qua đêm. Số dư âm khi nợ («−15 sao», dấu U+2212).
+  rời danh sách được phép và web «Tính phút» vào danh sách chặn của trình duyệt (`QuyTaiCho.WebHetSao`, #331) (không khoá máy, «Không tính phút» vẫn mở). Sao không tự đầy qua đêm. Số dư âm khi nợ («−15 sao», dấu U+2212).
 - **Bộ số (#903)**: khay KHÔNG tự ghép «N sao = N phút». Máy chủ gửi `sao.so` (sao khả dụng, `phutChoiDuoc` đã kẹp giới hạn, `lyDo`, câu `cau.*`);
   `Core/BoSoSao.cs` là bản chép `server/lib/quy-doi-sao.ts › tinhBoSo` (test chạy hết `server/lib/test-fixtures/bo-so-ca.json`). Máy chủ cũ (không có `so`) ⇒ dựng
   từ trường cũ bằng cùng công thức; đếm lùi tại máy = gọi lại công thức với sao − d và giới hạn tại chỗ (`BoSoSao.TaiMay`). Hai giới hạn ngày / lượt bằng nhau ⇒ giới hạn NGÀY.
