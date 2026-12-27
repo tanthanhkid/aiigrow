@@ -107,7 +107,7 @@ jobs:
           AIIGROW_TEST_PG_URL: postgres://postgres:postgres@localhost:5432/aiigrow_test
         run: |
           set -o pipefail
-          PGPASSWORD=postgres psql -h localhost -U postgres -c 'create database aiigrow_test'
+          psql "${AIIGROW_TEST_PG_URL%_test}" -c 'create database aiigrow_test'   # nối vào CSDL aiigrow của service để tạo
           node --import ./lib/test-fixtures/next-esm.mjs --test --test-concurrency=1 --test-reporter=tap lib/*-pg.test.ts | tee "$RUNNER_TEMP/pg.tap"
           grep -qx '# skipped 0' "$RUNNER_TEMP/pg.tap" || { echo "có test Postgres bị bỏ qua"; exit 1; }
       - name: server — seed CI trên Postgres 16 (đăng nhập mật khẩu, không OTP) + chứng minh production bị chặn

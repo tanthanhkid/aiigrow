@@ -67,7 +67,7 @@ test("bản chạy thật: quên mật khẩu không bao giờ trả mã trong p
     const co = await thu("0901000003"), khong = await thu("0901000004");
     assert.deepEqual(co, khong, "không lộ số nào có tài khoản");
     assert.ok(!("tra" in co) || !("ma" in (co.tra as object)), "mã không nằm trong phản hồi");
-    assert.equal(await one(`select 1 from otp where dinh_danh = '0901000003'`), null, "không phát mã dùng được");
+    assert.ok(!(await one(`select 1 from otp where dinh_danh = '0901000003'`)), "không phát mã dùng được");
   } finally {
     for (const [k, v] of Object.entries(cu)) if (v === undefined) delete env[k]; else env[k] = v;
   }
