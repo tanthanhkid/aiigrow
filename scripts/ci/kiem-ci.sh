@@ -59,7 +59,12 @@ for w in "${WF[@]}"; do
   fi
   KL="${KQ%%$'\t'*}"; URL="$(cut -f2 <<<"$KQ")"
   if [[ -n "$KQ" ]] && jq -e --arg k "$KL" 'index($k)' <<<"$DO_KL" >/dev/null; then
-    echo "DỪNG — CI [$w] ĐỎ ($KL) ở $NGUON: $URL" >&2
+    # vẫn DỪNG cả khi chỉ thiếu máy chạy (chưa kiểm ≠ xanh), nhưng nói đúng lý do để người phát chạy lại thay vì đi tìm lỗi mã
+    VIEC="$(node "$(dirname "$0")/thieu-may.mjs" --run "$(grep -oE '[0-9]+$' <<<"$URL")" 2>/dev/null | jq -r .viec 2>/dev/null)"
+    case "$VIEC" in
+      chay-lai|chua-kiem) echo "DỪNG — CI [$w] CHƯA KIỂM ở $NGUON (GitHub không cấp được máy, không phải lỗi mã). Chạy lại: gh run rerun ${URL##*/} --failed" >&2 ;;
+      *) echo "DỪNG — CI [$w] ĐỎ ($KL) ở $NGUON: $URL" >&2 ;;
+    esac
     DO=1
   elif [[ "$KL" = dang-chay ]]; then
     echo "!! kiểm CI [$w]: đang chạy ở $NGUON — không chờ, cho qua: $URL"

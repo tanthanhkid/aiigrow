@@ -27,12 +27,16 @@ jobs:
     permissions:
       contents: read        # commits/<sha>/pulls
       actions: read         # đọc run
+      checks: read          # chú thích của job (thiếu máy hay đỏ thật)
       pull-requests: write  # comment PR
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          sparse-checkout: scripts/ci
       - name: Comment PR của commit đỏ
         run: |
           set -euo pipefail
@@ -40,6 +44,9 @@ jobs:
           SHA=$(jq -r .head_sha <<<"$INFO"); TEN=$(jq -r .name <<<"$INFO"); URL=$(jq -r .html_url <<<"$INFO")
           KL=$(jq -r '.conclusion // "chưa-xong"' <<<"$INFO"); NHANH=$(jq -r .head_branch <<<"$INFO")
           echo "run $RUN_ID: $TEN $KL nhánh $NHANH commit $SHA"
+          # chỉ thiếu máy chạy ⇒ không phải lỗi của PR (scripts/ci/thieu-may.mjs); ci-do-tao-issue lo chạy lại và ghi «chưa kiểm»
+          VIEC=$(node scripts/ci/thieu-may.mjs --run "$RUN_ID" | jq -r .viec) || VIEC=   # không đọc được ⇒ báo đỏ như thường
+          case "$VIEC" in chay-lai|chua-kiem) echo "::warning::$TEN @ ${SHA:0:8}: CHƯA KIỂM — GitHub không cấp được máy, không báo đỏ vào PR"; exit 0 ;; esac
           PR=$(gh api "repos/$GH_REPO/commits/$SHA/pulls" --jq '[.[] | select(.merged_at != null)][0].number // empty')
           if [ -z "$PR" ]; then
             echo "::warning::commit $SHA không thuộc PR đã merge nào — bỏ qua"

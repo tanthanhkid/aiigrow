@@ -4,6 +4,8 @@ name: dem
 # phụ thuộc trôi, và job macOS (check `cong` của PR không tính). Không chặn merge, không chặn deploy.
 #   Lượt đỏ  ⇒ mở (hoặc comment vào) issue «CI đêm trên main đỏ» nhãn loi + ci-dem, kèm link run + artifact ảnh/log.
 #   Lượt xanh ⇒ issue ci-dem đang mở được comment «xanh lại» rồi đóng.
+#   GitHub không cấp được máy (thường là macOS) ⇒ CHƯA KIỂM: run vẫn không xanh, Summary + cảnh báo ghi rõ job nào chưa chạy, không mở issue lỗi,
+#   không đóng issue đang mở; ci-do-tao-issue chạy lại có hạn, hết lượt thì mở issue `ci-chua-kiem`. Luật: scripts/ci/thieu-may.mjs.
 # Các workflow con nhận `on: workflow_call`; nhóm concurrency của chúng có github.workflow (= «dem» khi được gọi) ⇒ push main
 # hay chạy tay một workflow không huỷ lượt đêm.
 # KHÔNG gọi chup-man-win.yml: job chup-man của agent-win.yml đã chụp đủ (100/150% + 1366) và cùng tải artifact «man-win» —
@@ -42,6 +44,8 @@ jobs:
     permissions:
       issues: write
       actions: read
+      contents: read
+      checks: read     # chú thích «not acquired by Runner» của job
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -51,19 +55,29 @@ jobs:
       SU_KIEN: ${{ github.event_name }}
       KET_QUA: ${{ toJSON(needs) }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          sparse-checkout: scripts/ci
       - name: Mở / cập nhật / đóng issue ci-dem
         run: |
           set -euo pipefail
           TIEU_DE='CI đêm trên main đỏ'
-          DO=$(jq -r 'to_entries[] | select(.value.result == "failure") | .key' <<<"$KET_QUA" | paste -sd' ' -)
-          KHAC=$(jq -r 'to_entries[] | select(.value.result != "failure" and .value.result != "success") | "\(.key)=\(.value.result)"' <<<"$KET_QUA" | paste -sd' ' -)
+          # xét theo TỪNG JOB, không theo needs.result: thiếu máy ⇒ `abandoned`, và `abandoned` che được một job đỏ thật cùng workflow
+          PL=$(node scripts/ci/thieu-may.mjs --run "$RUN_ID" --needs "$KET_QUA")
+          DO=$(jq -r '.dem.do | join(" ")' <<<"$PL")
+          KHAC=$(jq -r '.dem.khac | join(" ")' <<<"$PL")
+          CHUA=$(jq -r '(.thieuMay[] | "- `\(.)` — GitHub không cấp được máy"), (.boQuaTheo[] | "- `\(.)` — bỏ qua vì chờ job trên")' <<<"$PL")
           echo "đỏ: ${DO:-không} · không xanh khác (huỷ/bỏ qua): ${KHAC:-không}"
+          if [ -n "$CHUA" ]; then
+            printf '## ⚪ CHƯA KIỂM — không phải lỗi mã, cũng không phải xanh\n%s\n' "$CHUA" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "::warning title=CI đêm chưa kiểm đủ::$(jq -r '.thieuMay + .boQuaTheo | join(", ")' <<<"$PL") — GitHub không cấp được máy"
+          fi
           # issue ci-dem đang mở: theo NHÃN, lấy số nhỏ nhất (tiêu đề có thể bị sửa tay)
           MO=$(gh issue list --state open --label ci-dem --json number --jq 'map(.number) | min // empty')
 
           if [ -n "$DO" ]; then
             NGAY=$(TZ=Asia/Ho_Chi_Minh date '+%d/%m/%Y %H:%M')
-            BANG=$(jq -r 'to_entries[] | "| `\(.key)` | \(if .value.result == "failure" then "🔴 failure" elif .value.result == "success" then "🟢 success" else .value.result end) |"' <<<"$KET_QUA")
+            BANG=$(jq -r --argjson d "$(jq .dem <<<"$PL")" 'to_entries[] | .key as $k | "| `\($k)` | \(if ($d.do | index($k)) then "🔴 đỏ" elif ($d.chuaKiem | index($k)) then "⚪ chưa kiểm (không được cấp máy)" elif .value.result == "success" then "🟢 success" else .value.result end) |"' <<<"$KET_QUA")
             ANH=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/artifacts?per_page=100" \
                   --jq ".artifacts[] | \"- [\(.name)](https://github.com/$GH_REPO/actions/runs/$RUN_ID/artifacts/\(.id))\(if (.name|test(\"^man-\")) then \" — ảnh màn\" else \"\" end)\"" || true)
             {
@@ -74,6 +88,7 @@ jobs:
               echo "| Workflow | Kết quả |"
               echo "|---|---|"
               echo "$BANG"
+              if [ -n "$CHUA" ]; then echo; echo "**Chưa kiểm** (không phải lỗi mã):"; echo "$CHUA"; fi
               echo
               echo "**Artifact** (ảnh màn \`man-*\`, log e2e/test):"
               echo "${ANH:-_(không có artifact)_}"
@@ -86,12 +101,12 @@ jobs:
             else
               gh issue create --title "$TIEU_DE" --label loi --label ci-dem --body-file than.md
             fi
-          elif [ -z "$KHAC" ]; then
+          elif [ -z "$KHAC" ] && [ -z "$CHUA" ]; then
             for N in $(gh issue list --state open --label ci-dem --json number --jq '.[].number'); do
               gh issue comment "$N" --body "🟢 CI đêm xanh lại ở commit \`${SHA:0:8}\` — $RUN_URL. Đóng issue."
               gh issue close "$N" --reason completed
               echo "đã đóng #$N"
             done
           else
-            echo "có workflow huỷ/bỏ qua ($KHAC), không đỏ — không mở, không đóng issue"
+            echo "không đỏ nhưng chưa kiểm đủ (${KHAC:-thiếu máy}) — không mở, không đóng issue"
           fi

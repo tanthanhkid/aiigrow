@@ -7,10 +7,13 @@ name: ci-do-tao-issue
 # - Run sau có job đó xanh (success) ⇒ comment «Đã xanh lại ở <run>» rồi đóng. Job skipped (lọc paths/if) không tính là xanh.
 # - Lưới an toàn: cron 6 giờ/lần quét run main 24 giờ qua, run đỏ nào chưa có dấu `ci-do-run:` thì xử lý bù.
 # - Khoá chống trùng: `<!-- ci-do:<workflow>:<job> -->` ở thân issue; `<!-- ci-do-run:<id>.<attempt>:<job> -->` mỗi lượt đã ghi.
+# - GitHub không cấp được máy cho job (thường là macOS) ⇒ CHƯA KIỂM, không phải lỗi mã (scripts/ci/thieu-may.mjs): run không có job đỏ thật thì tự
+#   chạy lại các job đó, tối đa 3 lượt; hết lượt ⇒ issue `ci-chua-kiem` («Chưa kiểm: …»), tự đóng khi job chạy được và xanh. Lượt đêm `dem` cũng
+#   đi đường này (lỗi thật của dem do job `bao` trong dem.yml ghi). Run do GITHUB_TOKEN chạy lại có thể không phát workflow_run ⇒ cron 6 giờ đọc tiếp.
 # Chỉ dùng GITHUB_TOKEN. Chạy tay: gh workflow run ci-do-tao-issue -f run_id=<id run>   (bỏ run_id = quét 24 giờ)
 on:
   workflow_run:
-    workflows: [mobile, agent-win, agent-mac, agent-android, agent-ios, quet, quyen-apple, nghiem-thu]
+    workflows: [mobile, agent-win, agent-mac, agent-android, agent-ios, quet, quyen-apple, nghiem-thu, dem]
     types: [completed]
     branches: [main]
   schedule:
@@ -39,19 +42,25 @@ jobs:
     timeout-minutes: 10
     permissions:
       issues: write         # tạo nhãn, tạo/comment/đóng issue
-      actions: read         # đọc run và job
+      actions: write        # đọc run và job; chạy lại job không được cấp máy
+      checks: read          # chú thích của job (thiếu máy hay đỏ thật)
       contents: read        # commits/<sha>/pulls
       pull-requests: read   # tìm PR đã merge ra commit
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}
-      WORKFLOWS: 'mobile agent-win agent-mac agent-android agent-ios quet quyen-apple nghiem-thu'
+      WORKFLOWS: 'mobile agent-win agent-mac agent-android agent-ios quet quyen-apple nghiem-thu dem'
     steps:
-      - name: Tạo nhãn ci-do (nếu chưa có)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
+        with:
+          sparse-checkout: scripts/ci
+      - name: Tạo nhãn ci-do, ci-chua-kiem (nếu chưa có)
         run: |
           gh label create ci-do --color B60205 \
             --description 'CI trên main đỏ — workflow ci-do-tao-issue tự tạo' --force
+          gh label create ci-chua-kiem --color BFBFBF \
+            --description 'Job CI chưa chạy vì GitHub không cấp máy — chưa kiểm, không phải lỗi mã' --force
 
       - name: Tạo / cập nhật / đóng issue theo job
         run: |
@@ -62,7 +71,7 @@ jobs:
 
           # Dấu đã ghi trong 2 ngày: thân issue ci-do + mọi comment issue (để không ghi lặp một lượt run).
           TU=$(date -u -d '2 days ago' +%Y-%m-%dT%H:%M:%SZ)
-          DA_GHI=$( { gh issue list --label ci-do --state all --limit 200 --search "updated:>=$TU" --json body --jq '.[].body';
+          DA_GHI=$( { for L in ci-do ci-chua-kiem; do gh issue list --label "$L" --state all --limit 200 --search "updated:>=$TU" --json body --jq '.[].body'; done;
                       gh api --paginate "repos/$GH_REPO/issues/comments?since=$TU&per_page=100" --jq '.[].body'; } \
                     | grep -o 'ci-do-run:[^ ]*' || true)
 
@@ -72,6 +81,9 @@ jobs:
               gh api --paginate "repos/$GH_REPO/issues/$1/comments?per_page=100" --jq '.[].body'; } \
               | grep -o 'ci-do-run:[^ ]*' || true
           }
+
+          # Issue đang mở của cả hai nhãn (cùng khoá `ci-do:<workflow>:<job>`).
+          dang_mo() { for L in ci-do ci-chua-kiem; do gh issue list --label "$L" --state open --limit 200 --json number,body,labels; done | jq -s 'add | unique_by(.number)'; }
 
           xu_ly_run() {
             local RUN_ID=$1
@@ -99,7 +111,7 @@ jobs:
             fi
 
             JOBS=$(gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[]' | jq -s .)
-            MO=$(gh issue list --label ci-do --state open --limit 200 --json number,body)
+            MO=$(dang_mo)
 
             # 1) Job xanh lại ⇒ đóng issue mở của đúng workflow+job đó.
             while IFS=$'\t' read -r SO JOB; do
@@ -125,13 +137,33 @@ jobs:
 
             if [ "$KL" = "success" ]; then echo "::endgroup::"; return 0; fi
 
-            # 2) Run đỏ ⇒ mỗi job đỏ một issue (hoặc comment vào issue đang mở).
+            # 2a) Thiếu máy chạy: chạy lại có hạn, hoặc ghi «chưa kiểm». Đã có run mới hơn trên main ⇒ run đó kiểm thay.
+            local PL VIEC THIEU MOI2
+            PL=$(node scripts/ci/thieu-may.mjs --run "$RUN_ID"); VIEC=$(jq -r .viec <<<"$PL"); THIEU=$(jq -c .thieuMay <<<"$PL")
+            if [ "$VIEC" = "chay-lai" ] || [ "$VIEC" = "chua-kiem" ]; then
+              MOI2=$(gh api "repos/$GH_REPO/actions/workflows/$WF_ID/runs?branch=main&per_page=20" \
+                --jq "[.workflow_runs[] | select(.id > $RUN_ID and .event != \"pull_request\")] | length")
+              if [ "$MOI2" != "0" ]; then
+                ghi "$WF #$SO_LAN: thiếu máy chạy, đã có run mới hơn — bỏ qua"; echo "::endgroup::"; return 0
+              fi
+            fi
+            if [ "$VIEC" = "chay-lai" ]; then
+              if gh api -X POST "repos/$GH_REPO/actions/runs/$RUN_ID/rerun-failed-jobs" >/dev/null; then
+                ghi "$WF #$SO_LAN lượt $LAN: CHƯA KIỂM $(jq -r 'join(", ")' <<<"$THIEU") — GitHub không cấp máy, đã chạy lại"
+                echo "::endgroup::"; return 0
+              fi
+              ghi "$WF #$SO_LAN: không chạy lại được — ghi «chưa kiểm»"
+            fi
+
+            # 2b) Mỗi job đỏ (hoặc chưa kiểm) một issue, hoặc comment vào issue đang mở.
             DO=$(jq -c '[.[] | select(.conclusion != null and
                    ((.conclusion | IN("success","skipped","neutral")) | not))]' <<<"$JOBS")
             if [ "$(jq length <<<"$DO")" = "0" ]; then
               # startup_failure / lỗi trước khi có job: gom vào một issue cấp workflow.
               DO=$(jq -nc --arg u "$URL" --arg k "$KL" '[{name: "(toàn workflow)", html_url: $u, conclusion: $k, steps: []}]')
             fi
+            # Lượt đêm: job đỏ thật đã có issue ci-dem ⇒ ở đây chỉ ghi job chưa kiểm.
+            if [ "$WF" = "dem" ]; then DO=$(jq -c --argjson t "$THIEU" '[.[] | select(.name as $n | $t | index($n))]' <<<"$DO"); fi
 
             # Job đã xanh ở một run MỚI hơn trên main (run đỏ này đến trễ) ⇒ không ghi.
             local XANH_SAU="[]" R2 KL2
@@ -160,9 +192,10 @@ jobs:
             COMMIT_MSG=$(gh api "repos/$GH_REPO/commits/$SHA" --jq '.commit.message | split("\n")[0]' || echo "")
 
             while read -r J; do
-              local JOB JOB_URL JOB_KL STEPS KHOA DAU SO
+              local JOB JOB_URL JOB_KL STEPS KHOA DAU SO CHUA=0 NHAN TIEU_DE
               JOB=$(jq -r .name <<<"$J"); JOB_URL=$(jq -r .html_url <<<"$J"); JOB_KL=$(jq -r .conclusion <<<"$J")
               DAU="ci-do-run:$RUN_ID.$LAN:${JOB// /_}"
+              if jq -e --arg j "$JOB" 'index($j) != null' <<<"$THIEU" >/dev/null; then CHUA=1; fi
               if grep -qxF -- "$DAU" <<<"$DA_GHI"; then
                 ghi "$WF / $JOB @ #$SO_LAN: đã ghi trước đó — bỏ qua"; continue
               fi
@@ -172,22 +205,29 @@ jobs:
               STEPS=$(jq -r '.steps[]? | select(.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "cancelled")
                              | "  - bước \(.number): \(.name) (\(.conclusion))"' <<<"$J")
               KHOA="<!-- ci-do:$WF:$JOB -->"
-              MO=$(gh issue list --label ci-do --state open --limit 200 --json number,body)   # đọc lại: lượt song song có thể vừa tạo
-              SO=$(jq -r --arg k "$KHOA" '[.[] | select((.body // "") | contains($k))][0].number // empty' <<<"$MO")
+              if [ "$CHUA" = 1 ]; then NHAN=(--label ci-chua-kiem); TIEU_DE="Chưa kiểm: $WF / $JOB — GitHub không cấp máy chạy"
+              else NHAN=(--label bug --label ci-do); TIEU_DE="CI đỏ: $WF / $JOB (sau $SAU)"; fi
+              MO=$(dang_mo)   # đọc lại: lượt song song có thể vừa tạo
+              # chỉ ghép vào issue CÙNG LOẠI: lỗi thật không được chìm trong issue «chưa kiểm» (và ngược lại)
+              SO=$(jq -r --arg k "$KHOA" --arg l "${NHAN[-1]}" '[.[] | select(((.body // "") | contains($k)) and any(.labels[]; .name == $l))][0].number // empty' <<<"$MO")
               if [ -n "$SO" ] && dau_issue "$SO" | grep -qxF -- "$DAU"; then
                 ghi "$WF / $JOB @ #$SO_LAN: #$SO đã có lượt này — bỏ qua"; continue
               fi
               {
-                if [ -z "$SO" ]; then
+                if [ -z "$SO" ] && [ "$CHUA" = 1 ]; then
+                  echo "$KHOA"
+                  echo "Job của workflow \`$WF\` trên nhánh \`main\` **chưa được kiểm**."
+                elif [ -z "$SO" ]; then
                   echo "$KHOA"
                   echo "Workflow \`$WF\` trên nhánh \`main\` kết luận **$KL**."
                 else
-                  echo "Lượt đỏ mới: workflow \`$WF\` kết luận **$KL**."
+                  if [ "$CHUA" = 1 ]; then echo "Vẫn chưa kiểm ở lượt mới của \`$WF\`."; else echo "Lượt đỏ mới: workflow \`$WF\` kết luận **$KL**."; fi
                 fi
                 echo "<!-- $DAU -->"
                 echo
                 echo "- Run: [$WF #$SO_LAN]($URL)"
-                echo "- Job đỏ: [$JOB]($JOB_URL) ($JOB_KL)"
+                if [ "$CHUA" = 1 ]; then echo "- **Chưa kiểm**: [$JOB]($JOB_URL) — GitHub không cấp được máy sau $LAN lượt, chưa bước nào chạy. Không phải lỗi mã, cũng chưa phải xanh. Chạy lại: \`gh run rerun $RUN_ID --failed\`"
+                else echo "- Job đỏ: [$JOB]($JOB_URL) ($JOB_KL)"; fi
                 if [ -n "$STEPS" ]; then echo "$STEPS"; fi
                 echo "- Commit: \`$SHA7\` — $COMMIT_MSG"
                 echo "$DONG_PR"
@@ -201,11 +241,11 @@ jobs:
                 ghi "Comment #$SO ($WF / $JOB) — lượt đỏ #$SO_LAN"
               else
                 local LINK
-                LINK=$(gh issue create --title "CI đỏ: $WF / $JOB (sau $SAU)" --label bug --label ci-do --body-file than.md)
+                LINK=$(gh issue create --title "$TIEU_DE" "${NHAN[@]}" --body-file than.md)
                 ghi "Tạo $LINK ($WF / $JOB) — lượt đỏ #$SO_LAN"
                 # Hai lượt song song có thể cùng tạo: giữ issue số nhỏ nhất, đóng bản trùng.
                 local TRUNG GIU
-                TRUNG=$(gh issue list --label ci-do --state open --limit 200 --json number,body \
+                TRUNG=$(gh issue list --label "${NHAN[-1]}" --state open --limit 200 --json number,body \
                           --jq "[.[] | select((.body // \"\") | contains(\"$KHOA\")) | .number] | sort")
                 GIU=$(jq -r '.[0] // empty' <<<"$TRUNG")
                 for T in $(jq -r '.[1:][]' <<<"$TRUNG"); do

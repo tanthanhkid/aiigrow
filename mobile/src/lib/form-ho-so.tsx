@@ -5,6 +5,7 @@ import { cauLoiAnh } from "./cau-loi-ma";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import { namChonDuoc } from "./nam-sinh";
 import { BO_CLAY, BONG, KHOI, MEN } from "./clay";
 import { Anh3D, BanhXe, MAU_HO_SO } from "./lan-dau";
 import { OPin } from "./ui-s3";
@@ -14,8 +15,6 @@ import { Avt, BangTruot, Chu, Icon, IconNet, LopMen, M, Nut, Rob, type TenIcon }
 /** Con giáp theo năm sinh (âm lịch xấp xỉ theo năm dương — đủ cho thẻ hồ sơ): 2020 ⇒ Tý 🐭, 2017 ⇒ Dậu 🐓. */
 const GIAP = [["Tý", "🐭"], ["Sửu", "🐃"], ["Dần", "🐯"], ["Mão", "🐱"], ["Thìn", "🐲"], ["Tỵ", "🐍"], ["Ngọ", "🐴"], ["Mùi", "🐐"], ["Thân", "🐵"], ["Dậu", "🐓"], ["Tuất", "🐶"], ["Hợi", "🐷"]] as const;
 export const conGiap = (nam: number) => GIAP[(((nam - 2020) % 12) + 12) % 12];
-/** Năm chọn được: bé 3–18 tuổi — cùng luật máy chủ (server/lib/gia-dinh.ts › namSinhHopLe, #1298), không cho chọn năm máy chủ từ chối. */
-const namDs = () => { const y = new Date().getFullYear(); return Array.from({ length: 16 }, (_, k) => String(y - 18 + k)); };
 /** «2017» ⇒ 2017; chuỗi khác ⇒ null. */
 export const namCua = (nam: string) => (/^\d{4}$/.test(nam) ? Number(nam) : null);
 
@@ -99,7 +98,7 @@ export function ONamSinh({ nam, doi }: { nam: string; doi: (nam: string) => void
       <BangTruot mo={chon !== null} dong={() => setChon(null)} tieu="Năm sinh">
         <View style={{ alignItems: "center" }}>
           <View pointerEvents="none" style={{ position: "absolute", left: 0, right: 0, top: 80, height: 40, borderRadius: 14, backgroundColor: M.chinhSoft }} />
-          {chon !== null ? <BanhXe ds={namDs()} gia={chon} doi={setChon} nhan="Năm sinh" /> : null}
+          {chon !== null ? <BanhXe ds={namChonDuoc(new Date().getFullYear())} gia={chon} doi={setChon} nhan="Năm sinh" /> : null}
         </View>
         <Nut chu={`Chọn ${chon ?? ""}`} rong bam={() => { if (chon) doi(chon); setChon(null); }} />
       </BangTruot>

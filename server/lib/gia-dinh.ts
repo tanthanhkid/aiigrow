@@ -12,6 +12,7 @@ import { dangChoCon } from "./bao-ve-may.ts";
 import { saoChepCaiDat } from "./ghep-may.ts";
 import { thuHoiMayCu } from "./may-trung-ma.ts";
 import { coNoi, conChoMayMoi, datConMay, ghiNoi, idConMay, kiemConNha, laMotCon, loiMotCon, noiConMoiVaoMayChoCon } from "./may-nhieu-con.ts";
+import { TUOI_CON } from "./khoang-nam-sinh.ts";
 
 export const NEN_TANG = ["windows", "mac", "ios", "android"] as const;
 export type NenTang = (typeof NEN_TANG)[number];
@@ -46,7 +47,7 @@ export function nhomTheoTuoi(namSinh: number | null, nam = new Date().getFullYea
 /** Năm sinh hợp lệ: bé 3–18 tuổi theo năm hiện tại (cùng luật lúc tạo và lúc sửa, #1298). Sai (không phải số nguyên / ngoài khoảng) ⇒ nam_sinh_sai. */
 export function namSinhHopLe(v: unknown, nam = new Date().getFullYear()) {
   const n = typeof v === "string" && /^\d{4}$/.test(v.trim()) ? Number(v) : v;
-  if (typeof n !== "number" || !Number.isInteger(n) || n < nam - 18 || n > nam - 3) throw new LoiNghiepVu("nam_sinh_sai", "Năm sinh chưa đúng");
+  if (typeof n !== "number" || !Number.isInteger(n) || n < nam - TUOI_CON.max || n > nam - TUOI_CON.min) throw new LoiNghiepVu("nam_sinh_sai", "Năm sinh chưa đúng");
   return n;
 }
 
