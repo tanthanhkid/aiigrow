@@ -58,6 +58,21 @@ public sealed class WebPolicy
         return this;
     }
 
+    /// <summary>#331: hết sao tại máy ⇒ trang «Tính phút» đang mở (<paramref name="tinhPhut"/>, <see cref="QuyTaiCho.WebHetSao"/>) chuyển từ «cho» sang «chặn», như máy chủ
+    /// làm lúc đồng bộ. Phải vào <see cref="Chan"/> ở cả «chỉ cho phép»: tên miền cha được phép (google.com) vẫn mở tên miền con (play.google.com).
+    /// Chỉ đụng mục có trong <see cref="Cho"/> — gói Store / bundle id không thành tên miền; mục «Không tính phút» cụ thể hơn còn trong «cho» nên vẫn thắng.</summary>
+    public WebPolicy HetSao(IReadOnlyCollection<string>? tinhPhut)
+    {
+        if (tinhPhut is not { Count: > 0 }) return this;
+        var bo = new HashSet<string>(tinhPhut.Select(Sach).OfType<string>(), StringComparer.Ordinal);
+        bo.IntersectWith(Cho);
+        if (bo.Count == 0) return this;
+        Cho = Cho.Where(x => !bo.Contains(x)).ToList();
+        ChoKhiMo = ChoKhiMo.Where(x => !bo.Contains(x)).ToList();
+        Chan = new SortedSet<string>(Chan.Concat(bo), StringComparer.Ordinal).ToList();
+        return this;
+    }
+
     private static readonly Regex TenMien = new(@"^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$", RegexOptions.Compiled, TimeSpan.FromSeconds(1));
 
     /// <summary>Chuẩn hoá một mục: chữ thường, bỏ «*.» / «.» đầu, phải là tên miền có dấu chấm. Sai ⇒ null.
@@ -563,7 +578,8 @@ public static class WebGuard
 {
     /// <summary>Quyết định THUẦN cần áp gì từ cấu hình đã lưu: null ⇒ gỡ hết. Chỉ chặn khi chế độ hiệu lực là «chan» (máy chủ thắng cục bộ, mồ côi ⇒ giám sát),
     /// không đang gỡ, và Con không đang mở tạm bằng mã offline Ba Mẹ đọc.</summary>
-    public static WebPolicy? CanAp(AgentConfig? cfg, bool dangGo, DateTimeOffset now)
+    /// <param name="webHetSao">#331: trang «Tính phút» phải đóng vì hết sao tại máy (AgentRuntime.WebHetSao); null / rỗng ⇒ giữ nguyên luật máy chủ.</param>
+    public static WebPolicy? CanAp(AgentConfig? cfg, bool dangGo, DateTimeOffset now, IReadOnlyCollection<string>? webHetSao = null)
     {
         if (cfg is not { Paired: true } || dangGo) return null;
         var moCoi = MoCoi.La(cfg, now);
@@ -571,7 +587,7 @@ public static class WebGuard
         if (cfg.MoTamOffline?.IsUnlocked(now) == true) return null;
         // 06/11 (L13): Ba Mẹ mở máy bằng mã lúc mất mạng ⇒ gỡ luật web như mã mở tạm (có mạng: máy chủ đã gửi luật web mở cho Ba Mẹ)
         if (cfg.DangNhap is { BaMeOffline: true } d && DangNhapView.BaMeDangDung(d, now)) return null;
-        return WebPolicy.Parse(cfg.LastPolicyJson)?.HetMo(now);
+        return WebPolicy.Parse(cfg.LastPolicyJson)?.HetMo(now).HetSao(webHetSao);
     }
 
     /// <summary>Gỡ chính sách web của AiiGrow khỏi registry: HKLM (bản cũ) + hive MỌI hồ sơ người dùng trên máy (chạy lại bao nhiêu lần cũng được).</summary>

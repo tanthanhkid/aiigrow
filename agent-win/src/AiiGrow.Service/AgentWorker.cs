@@ -74,6 +74,7 @@ public sealed class AgentWorker : BackgroundService
 
                     _rt.NhipKhayCon(giayDonDieu, active);   // #1413
                     CountUsage(now, elapsed, active, sess?.SessionId ?? -1);
+                    _rt.BaoWebNeuDoiHetSao(now);   // #331: vừa hết sao / vừa mở lại ⇒ áp luật web ngay
                     // 0.2.4: «đang chơi thật» — WTS báo phiên Con khoá? + tiến trình thật trong phiên Con (chỉ đọc khi Policy có phiên chơi).
                     bool? manHinhKhoa = sess != null ? SessionHelper.IsLocked(sess.SessionId) : null;
                     IReadOnlyCollection<string>? tienTrinh = null;

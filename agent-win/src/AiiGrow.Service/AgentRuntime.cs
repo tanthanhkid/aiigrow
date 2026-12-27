@@ -496,6 +496,29 @@ public sealed class AgentRuntime
         return QuyTaiCho.ApDung(PhienOffline.ApDung(p, _phienOffline), giay, MoTamDangMo(now));
     }
 
+    /// <summary>#331: trang «Tính phút» phải đóng vì bé đang dùng đã hết sao tại máy (<see cref="QuyTaiCho.WebHetSao"/>). Ba Mẹ đang dùng máy ⇒ rỗng.</summary>
+    public IReadOnlyList<string> WebHetSao(DateTimeOffset now)
+    {
+        lock (_gate)
+        {
+            if (_policy == null || (DangNhapCoHieuLuc(now) && DangNhapView.BaMeDangDung(Config?.DangNhap, now))) return Array.Empty<string>();
+            var (p, giay) = PolicyChoBe();
+            return QuyTaiCho.WebHetSao(p, giay, now, MoTamDangMo(now));
+        }
+    }
+
+    private string _webHetSaoCu = "";
+
+    /// <summary>#331: gọi mỗi vòng AgentWorker — tập trang phải đóng vì hết sao vừa đổi (hết sao, thêm sao, mở bằng mã, đổi bé) ⇒ đánh thức WebGuardWorker,
+    /// không chờ nhịp 30 giây của nó.</summary>
+    public void BaoWebNeuDoiHetSao(DateTimeOffset now)
+    {
+        var moi = string.Join("|", WebHetSao(now));
+        if (moi == _webHetSaoCu) return;
+        _webHetSaoCu = moi;
+        CanApWeb?.Invoke();
+    }
+
     /// <summary>15/11 (PR #277): phút «Tính phút» dùng lúc mở bằng mã chưa báo, THEO BÉ (làm tròn xuống; Con null = không rõ bé) — dong-bo `boiMaCon`.</summary>
     public List<(string? Con, int Phut)> BoiMaTheoBe()
     {
