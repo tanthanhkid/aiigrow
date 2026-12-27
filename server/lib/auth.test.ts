@@ -56,6 +56,23 @@ test("đăng nhập + phiên; sai 5 lần liền ⇒ tạm khoá; quên mật kh
   assert.equal(await a.dangNhap("0901000002", "matkhaumoi1"), id, "đặt lại cũng gỡ tạm khoá");
 });
 
+test("bản chạy thật: quên mật khẩu không bao giờ trả mã trong phản hồi, kể cả khi bật OTP chế độ thử; có hay không có tài khoản đều trả như nhau", async () => {
+  const { ma } = await a.guiOtp("0901000003", "dang_ky");
+  await a.dangKy({ dinhDanh: "0901000003", ma, ten: "Lan", matKhau: "matkhau123" });
+  const env = process.env as Record<string, string | undefined>;
+  const cu = { NODE_ENV: env.NODE_ENV, AIIGROW_OTP_THU: env.AIIGROW_OTP_THU };
+  const thu = (d: string) => a.guiOtp(d, "quen_mk").then((r) => ({ tra: r }), (e: { ma?: string; message?: string }) => ({ ma: e.ma, cau: e.message }));
+  try {
+    env.NODE_ENV = "production"; env.AIIGROW_OTP_THU = "1";
+    const co = await thu("0901000003"), khong = await thu("0901000004");
+    assert.deepEqual(co, khong, "không lộ số nào có tài khoản");
+    assert.ok(!("tra" in co) || !("ma" in (co.tra as object)), "mã không nằm trong phản hồi");
+    assert.ok(!(await one(`select 1 from otp where dinh_danh = '0901000003'`)), "không phát mã dùng được");
+  } finally {
+    for (const [k, v] of Object.entries(cu)) if (v === undefined) delete env[k]; else env[k] = v;
+  }
+});
+
 test("OTP: trần gửi 3 mã/giờ theo định danh, 20/giờ theo IP; sang khung giờ mới thì gửi lại được", async () => {
   const t0 = Date.parse("2030-01-01T10:10:00Z");
   for (let i = 0; i < 3; i++) await a.guiOtp("0902000001", "dang_ky", "9.9.9.1", t0 + i);
