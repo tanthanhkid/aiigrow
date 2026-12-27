@@ -121,7 +121,7 @@ export function xetNghiemThu(runs, jobsCua) {
 }
 
 // ---------------------------------------------------------------- GitHub / git
-const gh = (duong, jq) => {
+export const gh = (duong, jq) => {
   for (let i = 0; ; i++) {
     try { return execFileSync("gh", ["api", "--paginate", duong, ...(jq ? ["--jq", jq] : [])], { encoding: "utf8", maxBuffer: 64e6, stdio: ["ignore", "pipe", "pipe"] }).split("\n").filter(Boolean).map((x) => JSON.parse(x)); }
     catch (e) { if (i >= 2) throw Object.assign(new Error(`gh api ${duong}: ${String(e.stderr || e.message).trim().slice(0, 300)}`), { gh: true }); execFileSync("sleep", ["5"]); }

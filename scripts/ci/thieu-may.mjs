@@ -7,8 +7,8 @@
 //     (đỏ hoặc huỷ). Không đọc được chú thích ⇒ KHÔNG coi là thiếu máy.
 //   · thiếu máy = CHƯA KIỂM: không phải lỗi mã, nhưng cũng không bao giờ là xanh. Job bị bỏ qua vì chờ một job thiếu máy cũng là chưa kiểm.
 //   · chạy lại chỉ khi run không có job đỏ thật (kẻo chạy lại che mất lỗi chập chờn), tối đa LAN_TOI_DA lượt kể cả lượt đầu.
-import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
+import { gh } from "./cong.mjs";
 
 export const LAN_TOI_DA = 3;
 const CHU_THICH = /not acquired by Runner/i;
@@ -58,7 +58,6 @@ export function xetDem(needs, pl) {
 }
 
 const REPO = process.env.GH_REPO || process.env.GITHUB_REPOSITORY || "tanthanhkid/aiigrow";
-const gh = (duong, jq) => execFileSync("gh", ["api", "--paginate", duong, "--jq", jq], { encoding: "utf8", maxBuffer: 64e6 }).split("\n").filter(Boolean).map((x) => JSON.parse(x));
 
 function chinh(argv) {
   const lay = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
