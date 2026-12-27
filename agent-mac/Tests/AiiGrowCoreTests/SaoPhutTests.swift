@@ -80,6 +80,62 @@ final class SaoPhutTests: XCTestCase {
     XCTAssertEqual(SaoPhut.apDung(sau, giay: 0, now: now).hetSao, ["com.roblox.roblox"])
   }
 
+  // MARK: #331 — `appTinhGio` máy chủ gửi chỉ có app, trang «Tính phút» nằm ở `playChoices`
+
+  /// Phản hồi dong-bo cho Mac lúc còn 10 sao: Roblox + youtube.com + play.google.com «Tính phút»; google.com + kids.youtube.com «Không tính phút».
+  private func dongBo331(cheDoWeb: String = ChinhSachWeb.chiChoPhep, cheDo: String = "theo_danh_sach", mode: String = "hoc", them: String = "",
+                         choices: String = #""playChoices":["com.roblox.roblox","play.google.com","youtube.com"],"#) throws -> Policy {
+    let raw = #"{"cheDo":"\#(cheDo)","sao":{"sao":10,"no":0,"phutCon":10,"hetSao":false},"windows":{"mode":"\#(mode)",\#(them)\#(choices)"#
+      + #""allowedApps":["com.apple.textedit","com.roblox.roblox"],"learningApps":["com.apple.textedit"],"quyConPhut":10,"appTinhGio":["com.roblox.roblox"],"#
+      + #""web":{"cheDo":"\#(cheDoWeb)","chan":["gamek.vn"],"cho":["google.com","kids.youtube.com","play.google.com","youtube.com"]}}}"#
+    return try ApiClient.tachDongBo(Data(raw.utf8)).policy
+  }
+
+  /// Trình duyệt mở được trang không: mục khớp host dài nhất thắng, ngang nhau thì «cho» thắng (quy tắc URLBlocklist / URLAllowlist).
+  private func moDuoc(_ p: Policy, _ host: String) throws -> Bool {
+    let (chan, cho) = ChinhSachTrinhDuyet.lap(try XCTUnwrap(p.web), mayChuHost: "s.vn")
+    func dai(_ ds: [String]) -> Int { ds.filter { $0 == "*" || host == $0 || host.hasSuffix("." + $0) }.map { $0 == "*" ? 0 : $0.count }.max() ?? -1 }
+    return dai(cho) >= dai(chan)
+  }
+
+  func test331HetSaoDongCaAppVaWebTinhPhut() throws {
+    for (cheDoWeb, mode) in [(ChinhSachWeb.chiChoPhep, "hoc"), (ChinhSachWeb.mo, "tu_do")] {
+      let p = try dongBo331(cheDoWeb: cheDoWeb, mode: mode)
+      let con = SaoPhut.apDung(p, giay: 599, now: now)
+      XCTAssertEqual(con.policy, p, "còn sao ⇒ không đổi"); XCTAssertTrue(try moDuoc(con.policy, "www.youtube.com"))
+      let het = SaoPhut.apDung(p, giay: 600, now: now)
+      XCTAssertEqual(het.policy.allowedApps, ["com.apple.textedit"])
+      XCTAssertFalse(try moDuoc(het.policy, "www.youtube.com"), cheDoWeb)
+      XCTAssertFalse(try moDuoc(het.policy, "play.google.com"), "\(cheDoWeb): tên miền cha «Không tính phút» không kéo trang con mở lại")
+      XCTAssertTrue(try moDuoc(het.policy, "docs.google.com"), cheDoWeb)
+      XCTAssertTrue(try moDuoc(het.policy, "kids.youtube.com"), "\(cheDoWeb): mục cụ thể hơn thắng")
+      XCTAssertFalse(try moDuoc(het.policy, "gamek.vn"), cheDoWeb)
+      XCTAssertTrue(het.hetSao.isSuperset(of: ["com.roblox.roblox", "youtube.com", "play.google.com"]))
+    }
+  }
+
+  func test331MoHetMaBaMeCuaSoMoMayChuCuGiuNguyen() throws {
+    let p = try dongBo331()
+    XCTAssertEqual(SaoPhut.apDung(p, giay: 9_999, now: now, moBangMa: true).policy, p)
+    let moHet = try dongBo331(cheDoWeb: ChinhSachWeb.mo, cheDo: "mo_het", mode: "tu_do")
+    XCTAssertEqual(SaoPhut.apDung(moHet, giay: 9_999, now: now).policy, moHet)
+    let coHan = try dongBo331(mode: "tu_do", them: #""grantEndsAt":"\#(NgayGio.viet(now.addingTimeInterval(600)))","#)
+    XCTAssertEqual(SaoPhut.apDung(coHan, giay: 9_999, now: now).policy, coHan)
+    XCTAssertFalse(try moDuoc(SaoPhut.apDung(coHan, giay: 9_999, now: now.addingTimeInterval(601)).policy, "youtube.com"))
+    // máy chủ cũ không gửi playChoices ⇒ app vẫn đóng, luật web giữ nguyên
+    let cu = try dongBo331(choices: "")
+    let het = SaoPhut.apDung(cu, giay: 600, now: now)
+    XCTAssertEqual(het.policy.allowedApps, ["com.apple.textedit"]); XCTAssertEqual(het.policy.web, cu.web)
+  }
+
+  /// Danh sách để ĐẾM phút và gửi ra tray không đổi: chỉ app đang thả nhờ sao.
+  func test331DemPhutVaDanhSachTrayKhongDoi() throws {
+    let p = try dongBo331()
+    XCTAssertEqual(SaoPhut.dsTinhPhut(p), ["com.roblox.roblox"])
+    XCTAssertTrue(SaoPhut.laAppTinhPhut(p, tienCanh: "com.roblox.roblox"))
+    XCTAssertFalse(SaoPhut.laAppTinhPhut(p, tienCanh: "com.google.chrome"))
+  }
+
   func testUsageTheoBeVaThanDongBo() throws {
     var d: [String: Double] = [:]
     DemPhut.cong(&d, ngay: "2026-11-15", app: "Com.Roblox.Roblox", giay: 600, con: "c1")

@@ -14,6 +14,12 @@ public enum SaoPhut {
     Set((p.appTinhGio.isEmpty ? p.playChoices : p.appTinhGio).map { $0.lowercased() })
   }
 
+  /// Trang «Tính phút» phải đóng khi hết sao (#331). KHÔNG dùng `dsTinhPhut`: `appTinhGio` máy chủ gửi chỉ có app, trang web nằm ở `playChoices`.
+  /// Lẫn cả bundle id cũng vô hại — nơi dùng chỉ lấy mục đang có trong `web.cho`.
+  static func dsTrangTinhPhut(_ p: Policy) -> Set<String> {
+    Set((p.appTinhGio + p.playChoices).compactMap(ChinhSachWeb.sach))
+  }
+
   /// Phút sao lúc đồng bộ: `sao.phutCon` (máy chủ sổ sao) › `quyConPhut` (máy chủ trước sổ sao, cùng nghĩa từ 15/11) › nil = không giới hạn.
   public static func phutGoc(_ p: Policy) -> Int? {
     if p.moHet { return nil }
@@ -49,20 +55,24 @@ public enum SaoPhut {
   }
 
   /// Policy hiệu lực sau khi áp sao tại chỗ. `moBangMa` = máy đang mở bằng mã offline (không trừ sao, không đóng).
+  /// Trang «Tính phút» sang `chan` ở CẢ HAI chế độ web: ở «chỉ cho phép», tên miền cha được phép (google.com) vẫn mở trang con (play.google.com);
+  /// mục «Không tính phút» cụ thể hơn còn trong `cho` nên vẫn thắng.
   /// Trả kèm app / trang bị bỏ vì hết sao (lý do «het_sao»).
   public static func apDung(_ p: Policy, giay: Double, now: Date, moBangMa: Bool = false) -> (policy: Policy, hetSao: Set<String>) {
     // Cửa sổ «mở» có hạn (Ba Mẹ đang dùng máy / mở tạm): máy chủ gửi tu_do + grantEndsAt ⇒ hết sao không đóng gì trong lúc đó.
     let moCoHan = (p.grantEndsAt.map { $0 > now } ?? false) && p.mode != CheDo.khoa.rawValue && !p.locked
     guard !p.moHet, !moBangMa, !moCoHan, hetSao(p, giay: giay) else { return (p, []) }
     var q = p
-    let bo = dsTinhPhut(p).subtracting(p.learningApps.map { $0.lowercased() })
+    let hoc = Set(p.learningApps.map { $0.lowercased() })
+    var bo = dsTinhPhut(p).subtracting(hoc)
     q.allowedApps.removeAll { bo.contains($0.lowercased()) }
     if var w = q.web {                                       // trang «Tính phút» trong danh sách cũng thôi mở
-      let mien = Set(w.cho.filter { bo.contains($0.lowercased()) })
+      let mien = Set(w.cho).intersection(dsTrangTinhPhut(p).subtracting(hoc))
       w.cho.removeAll { mien.contains($0) }
       w.choKhiMo.removeAll { mien.contains($0) }
-      if w.cheDo == ChinhSachWeb.mo, !mien.isEmpty { w.chan = Array(Set(w.chan).union(mien)).sorted() }
+      if !mien.isEmpty { w.chan = Array(Set(w.chan).union(mien)).sorted() }
       q.web = w
+      bo.formUnion(mien)
     }
     q.appTinhGio = []
     return (q, bo)
