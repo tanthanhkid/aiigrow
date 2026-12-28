@@ -263,6 +263,112 @@ public class TrangDangXem1477Tests
     }
 
     [Fact]
+    public void Duoi_OWwwVaM_CungTrang_VanNhan()
+    {
+        var n = new NhanTrang();
+        n.Nap(BaVideo().Append(Ghe("https://m.youtube.com/watch?v=9", "Phim 9 - YouTube")), T);
+        var h = n.Tim("Clip mới - YouTube", T);
+        Assert.True(h.Chac);
+        Assert.Equal(new[] { "m.youtube.com", "www.youtube.com" }, h.Host.Order());
+        La(XetLuc(n, "Clip mới - YouTube", 3, Luat(hetSao: true)), LoaiTrang.HetSao, "youtube.com", NguonTrang.DangMo);
+        // Ba Mẹ chặn riêng m.youtube.com, còn sao: hai host khác phía ⇒ không kết luận
+        Assert.False(XetLuc(n, "Clip mới - YouTube", 6, Luat(chan: new[] { "m.youtube.com" })).ViPham);
+    }
+
+    // ------------------------------------------------------------------ trình duyệt không đọc được lịch sử (Cốc Cốc trước #1484, «browser.exe» khác)
+
+    /// <summary>Lịch sử Chrome có roblox «Đăng nhập»; con mở trang học cùng tên trên <paramref name="exe"/>, mốc đọc đã qua đủ 12 giây.</summary>
+    private static TrangXet DangNhapTren(string exe, bool duocDem, NhanTrang n)
+    {
+        n.Nap(new[] { Roblox }, T);
+        XetTrang.XetTab(exe, duocDem, "Đăng nhập", HetSaoRoblox(), n, T.AddSeconds(1));
+        n.Nap(new[] { Roblox }, T.AddSeconds(15));
+        return XetTrang.XetTab(exe, duocDem, "Đăng nhập", HetSaoRoblox(), n, T.AddSeconds(16));
+    }
+
+    [Theory]
+    [InlineData("chrome.exe")]
+    [InlineData("browser.exe")]
+    [InlineData("coccoc.exe")]
+    public void XetTab_ChiTraLichSu_KhiLichSuTrinhDuyetDoDocDuoc(string exe)
+        => Assert.Equal(TabDangXem.LaTrinhDuyet(exe), DangNhapTren(exe, true, new()).ViPham);   // Cốc Cốc: không nhận ở nhánh này, nhận khi TabDangXem.TrinhDuyet có nó
+
+    [Theory]
+    [InlineData("chrome.exe")]
+    [InlineData("browser.exe")]
+    public void XetTab_KhongGhiGiayTab_KhongTraLichSu_TrangLoiVanNhan(string exe)
+    {
+        var n = new NhanTrang();
+        Assert.Equal(TrangXet.Khong, DangNhapTren(exe, false, n));
+        Assert.False(n.CanDoc(T.AddSeconds(60)));
+        La(XetTrang.XetTab(exe, false, "www.roblox.com - Cốc Cốc", HetSaoRoblox(), n, T), LoaiTrang.HetSao, "roblox.com", NguonTrang.TrangLoi);
+        La(XetTrang.XetTab(exe, false, "AiiGrow · Trang roblox.com chưa được mở", HetSaoRoblox(), n, T), LoaiTrang.HetSao, "roblox.com", NguonTrang.TrangAiiGrow);
+    }
+
+    [Fact]
+    public void XetTab_KhongTraLichSu_KhongHocNhamTenHoSo()
+    {
+        var n = new NhanTrang();
+        var bai = Ghe("https://www.roblox.com/a", "Bài 5");
+        n.Nap(new[] { bai }, T);
+        XetTrang.XetTab("browser.exe", false, "Bài 5 - VioEdu", HetSaoRoblox(), n, T.AddSeconds(1));
+        n.Nap(new[] { bai }, T.AddSeconds(15));
+        Assert.Empty(n.Tim("Bài 5 - VioEdu", T.AddSeconds(16)).Host);
+    }
+
+    [Fact]
+    public void XetTab_SangTrinhDuyetKhacTrungTieuDe_XetLai()
+    {
+        var n = new NhanTrang();
+        Assert.True(DangNhapTren("chrome.exe", true, n).ViPham);
+        Assert.False(XetTrang.XetTab("msedge.exe", true, "Đăng nhập", HetSaoRoblox(), n, T.AddSeconds(19)).ViPham);
+    }
+
+    [Fact]
+    public void DocHongMotTrinhDuyet_KhongDoiMoc_GiuBangCu()
+    {
+        var n = new NhanTrang();
+        n.Nap(new[] { Roblox, Hoc }, T);
+        Assert.False(XetLuc(n, "Đăng nhập", 1).ViPham);
+        n.Nap(new[] { Roblox }, T.AddSeconds(15), du: false);
+        Assert.Equal(2, n.Tim("Đăng nhập", T.AddSeconds(16)).Host.Count);
+
+        var m = new NhanTrang();
+        m.Nap(new[] { Roblox }, T);
+        Assert.False(XetLuc(m, "Đăng nhập", 1).ViPham);
+        m.Nap(new[] { Roblox }, T.AddSeconds(15), du: false);
+        Assert.False(XetLuc(m, "Đăng nhập", 16).ViPham);
+        Assert.True(m.CanDoc(T.AddSeconds(16)));
+        m.Nap(new[] { Roblox }, T.AddSeconds(18));
+        Assert.True(XetLuc(m, "Đăng nhập", 19).ViPham);
+    }
+
+    [Fact]
+    public void VanTayLichSu_DoiKhiNoiDungHoacWalDoi()
+    {
+        var tep = Path.Combine(Path.GetTempPath(), "aiigrow-vt-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Assert.Null(VanTayLichSu.Lay(tep));
+            var b = new byte[4096];
+            File.WriteAllBytes(tep, b);
+            var cu = VanTayLichSu.Lay(tep);
+            Assert.NotNull(cu);
+            Assert.Equal(cu, VanTayLichSu.Lay(tep));
+            b[3000]++;   // đầu tệp (có bộ đếm SQLite) giữ nguyên, chỉ nội dung đổi
+            File.WriteAllBytes(tep, b);
+            var moi = VanTayLichSu.Lay(tep);
+            Assert.NotEqual(cu, moi);
+            File.WriteAllBytes(tep + "-wal", new byte[] { 1 });
+            var coWal = VanTayLichSu.Lay(tep);
+            Assert.NotEqual(moi, coWal);
+            File.WriteAllBytes(tep + "-wal", new byte[] { 2 });
+            Assert.NotEqual(coWal, VanTayLichSu.Lay(tep));
+        }
+        finally { File.Delete(tep); File.Delete(tep + "-wal"); }
+    }
+
+    [Fact]
     public void Duoi_OHaiHost_HoacQuaIt_HoacLaTenHoSo_KhongNhan()
     {
         var n = new NhanTrang();

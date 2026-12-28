@@ -46,8 +46,14 @@ public sealed class ChromiumHistorySource
         return ds;
     }
 
+    /// <summary>Lần <see cref="Doc"/> vừa rồi đọc được mọi tệp lịch sử có trên máy.</summary>
+    public bool DocDu { get; private set; }
+
+    private readonly Dictionary<string, (string VanTay, DateTimeOffset Tu, List<WebVisit> Ds)> _nho = new(StringComparer.OrdinalIgnoreCase);
+
     public List<WebVisit> Doc(IEnumerable<string> hoSo, DateTimeOffset tu)
     {
+        DocDu = true;
         var kq = new List<WebVisit>();
         foreach (var user in hoSo)
             foreach (var rel in ThuMucTrinhDuyet)
@@ -56,7 +62,7 @@ public sealed class ChromiumHistorySource
                 if (!Directory.Exists(goc)) continue;
                 IEnumerable<string> cacHoSo;
                 try { cacHoSo = Directory.EnumerateDirectories(goc).Where(d => { var n = Path.GetFileName(d); return n == "Default" || n.StartsWith("Profile ", StringComparison.Ordinal); }).ToList(); }
-                catch { continue; }
+                catch { DocDu = false; continue; }
                 foreach (var hs in cacHoSo)
                 {
                     var tep = Path.Combine(hs, "History");
@@ -67,7 +73,21 @@ public sealed class ChromiumHistorySource
         return kq;
     }
 
-    private static List<WebVisit> DocMot(string tepGoc, DateTimeOffset tu)
+    /// <summary>Tệp chưa đổi từ lần đọc trước (<see cref="VanTayLichSu"/>) ⇒ dùng lại kết quả, không chép tệp.</summary>
+    private List<WebVisit> DocMot(string tep, DateTimeOffset tu)
+    {
+        var vt = VanTayLichSu.Lay(tep);   // lấy TRƯỚC khi chép: trình duyệt ghi giữa chừng ⇒ lần sau đọc lại
+        if (vt != null && _nho.TryGetValue(tep, out var cu) && cu.VanTay == vt && cu.Tu <= tu) return cu.Ds.Where(v => v.Luc >= tu).ToList();
+        try
+        {
+            var ds = DocTep(tep, tu);
+            if (vt != null) _nho[tep] = (vt, tu, ds); else _nho.Remove(tep);
+            return ds;
+        }
+        catch { DocDu = false; _nho.Remove(tep); throw; }
+    }
+
+    private static List<WebVisit> DocTep(string tepGoc, DateTimeOffset tu)
     {
         var tam = Path.Combine(Path.GetTempPath(), "aiigrow-ls-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tam);

@@ -934,6 +934,10 @@ public sealed class AgentRuntime
     public readonly NhanTrang NhanTrang = new();
     private readonly SoWebTaiMay _soWeb = new();
     private DateTimeOffset? _webTheoLuat;
+    private string? _tabDem;
+
+    /// <summary>AgentWorker báo trình duyệt tiền cảnh mà nó ĐANG ghi giây tab (null = không ghi) — chỉ khi đó mới nhận trang theo lịch sử và trừ sao web tại máy.</summary>
+    public void DatTabDem(string? exe) { lock (_gate) _tabDem = exe; }
 
     /// <summary>Mốc của luật đang giữ — WebGuardWorker báo lại bằng <see cref="DaApWeb"/> khi danh sách web đã theo luật này.</summary>
     public DateTimeOffset LuatLuc { get { lock (_gate) return _policyAt; } }
@@ -952,16 +956,14 @@ public sealed class AgentRuntime
     /// <summary>#1477–#1480: trang con đang xem thuộc loại nào. Gọi trong khoá.</summary>
     private TrangXet XetTrangDangXem(Policy p, double giay, DateTimeOffset now, bool gioiHan)
     {
-        if (MoTamDangMo(now) || !TabDangXem.CoTrangChan(_fgIdGoc) || (DateTimeOffset.UtcNow - _fgAt).TotalSeconds >= 20) return TrangXet.Khong;
+        if (MoTamDangMo(now) || (DateTimeOffset.UtcNow - _fgAt).TotalSeconds >= 20) return TrangXet.Khong;
         // «Mở hết»: không trang nào tính phút, chỉ còn trang Ba Mẹ chặn
         var tinh = CheDoCon.La(p) ? new List<string>() : QuyTaiCho.MucTinhPhut(p).Where(m => !m.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)).ToList();
         if (tinh.Count == 0 && WebChanDangAp == null) return TrangXet.Khong;
         var luat = new LuatTrang(WebChanDangAp, WebChoDangAp, WebChiChoPhepDangAp, WebMayChuDangAp, tinh,
             QuyTaiCho.WebHetSao(p, giay, now).Count > 0, gioiHan, _webTheoLuat >= _policyAt);
-        var traLichSu = false;
-        var kq = XetTrang.Xet(_fgTieuDe, luat, t => { traLichSu = true; return NhanTrang.Tim(t, now); });
-        if (!traLichSu) NhanTrang.RoiTab();
-        return kq;
+        var duocDem = _tabDem != null && string.Equals(_tabDem, _fgIdGoc, StringComparison.OrdinalIgnoreCase);
+        return XetTrang.XetTab(_fgIdGoc, duocDem, _fgTieuDe, luat, NhanTrang, now);
     }
 
     /// <summary>Con xem trang «Tính phút» ⇒ trừ sao tại máy như app, không chờ máy chủ (nhắc sắp hết, đếm ngược, mất mạng vẫn hết sao đúng lúc).</summary>
