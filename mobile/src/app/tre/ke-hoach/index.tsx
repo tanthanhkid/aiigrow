@@ -1,0 +1,83 @@
+// Tab «Kế hoạch» của Con (#1462, Bàn them-rf8ynaee): thẻ lập kế hoạch mới (1 ngày / 1 tuần / 1 tháng), bản đang lập dở, Đang làm, Sắp tới.
+// Phần làm bài, hết hạn và «Kế hoạch đã lập»: #1465.
+import { useCallback, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { Pressable, View } from "react-native";
+import { BONG_D, D, MEN_D } from "@/lib/diu";
+import { docNhapKho, ghiNhapKho, NHAP_MOI } from "@/lib/ke-hoach-kho";
+import { TEN_LOAI, tieuKeHoach, type KeHoach, type LoaiKh, type Nhap } from "@/lib/ke-hoach-con";
+import { DongKh, MucKh, taiDsKeHoach, TheDong } from "@/lib/ke-hoach-ui";
+import { CamXuc, ChoD, ChuD, ManD, MatMangD, NutD, PillD, TamTruot, TheD, type LoaiPill } from "@/lib/ui-diu";
+import { gioCua, useTaiTre, useTre } from "@/lib/ui-tre";
+
+const canSua = (kh: KeHoach) => kh.viec.filter((v) => v.canSua).length;
+function nhanKh(kh: KeHoach): { chu: string; loai: LoaiPill } {
+  if (kh.trangThai === "nhap") return { chu: "Bản nháp", loai: "xam" };
+  if (kh.trangThai === "cho_duyet") return { chu: "Chờ duyệt", loai: "cho" };
+  if (kh.trangThai === "can_sua") return { chu: `Cần sửa ${canSua(kh)} việc`, loai: "loi" };
+  if (kh.trangThai === "dang_lam") return { chu: `Còn ${kh.conNgay} ngày`, loai: "xanh" };
+  return { chu: kh.batDauSau === 1 ? "Mai bắt đầu" : `Còn ${kh.batDauSau} ngày nữa`, loai: "xanh" };
+}
+function phuKh(kh: KeHoach): string {
+  const n = `${kh.viec.filter((v) => !v.baMeBo).length} việc`;
+  return kh.trangThai === "cho_duyet" ? `${n} · gửi lúc ${gioCua(kh.guiLuc)}` : kh.trangThai === "can_sua" ? `${n} · Ba Mẹ nhờ sửa` : kh.trangThai === "nhap" ? `${n} · chưa gửi Ba Mẹ` : `${n} · Ba Mẹ duyệt rồi`;
+}
+const mo = (kh: KeHoach) => router.push((kh.trangThai === "nhap" ? `/tre/ke-hoach/lap?id=${kh.id}` : `/tre/ke-hoach/${kh.id}`) as never);
+const dsDong = (ds: KeHoach[]) => ds.map((kh) => { const n = nhanKh(kh); return <DongKh key={kh.id} ten={tieuKeHoach(kh)} phu={phuKh(kh)} phai={<PillD chu={n.chu} loai={n.loai} />} bam={() => mo(kh)} />; });
+
+export default function KeHoachCuaCon() {
+  const { id: con } = useTre();
+  const { d, loi, matMang, tai, cu } = useTaiTre(`ke-hoach-${con}`, taiDsKeHoach);
+  const [nhap, setNhap] = useState<Nhap | null>(null);
+  const [hoiBo, setHoiBo] = useState(false);
+  useFocusEffect(useCallback(() => {
+    let song = true;
+    if (con) void docNhapKho(con, NHAP_MOI).then((n) => { if (song) setNhap(n?.viec.length ? n : null); });
+    return () => { song = false; };
+  }, [con]));
+  if (!d) return <ManD tab="ke-hoach" tieu="Kế hoạch"><ChoD loi={loi} matMang={matMang} tai={tai} /></ManD>;
+
+  const dangLam = d.ds.filter((x) => x.trangThai === "dang_lam");
+  const sapToi = d.ds.filter((x) => ["nhap", "cho_duyet", "can_sua", "da_duyet"].includes(x.trangThai)).sort((a, b) => a.tuNgay.localeCompare(b.tuNgay));
+  const lap = (loai?: LoaiKh) => router.push(`/tre/ke-hoach/lap${loai ? `?loai=${loai}` : ""}` as never);
+  return (
+    <ManD tab="ke-hoach" tieu="Kế hoạch">
+      {matMang || cu ? <MatMangD chu="Mất mạng rồi. Con vẫn lập được, có mạng thì gửi nhé." /> : null}
+      <View style={{ padding: 16, borderRadius: 24, gap: 12, backgroundColor: D.dem, boxShadow: BONG_D.dem }}>
+        <View style={{ gap: 2 }}>
+          <ChuD kieu="rat" co={17} mau={D.demChu}>Lập kế hoạch mới</ChuD>
+          <ChuD co={14} mau={D.demChu2}>Con muốn lập cho bao lâu?</ChuD>
+        </View>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          {(["ngay", "tuan", "thang"] as const).map((l) => (
+            <Pressable key={l} onPress={() => lap(l)} accessibilityRole="button" accessibilityLabel={`Lập kế hoạch ${TEN_LOAI[l]}`}
+              style={({ pressed }) => ({ flex: 1, minWidth: 0, minHeight: 48, paddingHorizontal: 4, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: D.sao, backgroundImage: MEN_D.kim, opacity: pressed ? 0.9 : 1 })}>
+              <ChuD kieu="den" co={15} mau={D.saoInk} giua>{TEN_LOAI[l]}</ChuD>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+      {nhap ? (
+        <TheD>
+          <ChuD kieu="rat" co={16}>Con đang lập dở</ChuD>
+          <ChuD co={14} mau={D.chu2}>{`Kế hoạch ${TEN_LOAI[nhap.loai]} · ${nhap.viec.length} việc · chưa gửi Ba Mẹ`}</ChuD>
+          <NutD chu="Lập tiếp" nho bam={() => lap()} />
+          <NutD chu="Bỏ bản nháp" loai="chu" bam={() => setHoiBo(true)} />
+        </TheD>
+      ) : null}
+      {dangLam.length ? <><MucKh chu="Đang làm" /><TheDong>{dsDong(dangLam)}</TheDong></> : null}
+      {sapToi.length ? <><MucKh chu="Sắp tới" /><TheDong>{dsDong(sapToi)}</TheDong></> : null}
+      {!dangLam.length && !sapToi.length && !nhap ? (
+        <View style={{ paddingTop: 16 }}>
+          <CamXuc lv="so-tay" co={120} tieu="Con chưa có kế hoạch nào" phu="Con chọn 1 ngày, 1 tuần hoặc 1 tháng ở trên, ghi việc muốn làm rồi gửi Ba Mẹ duyệt nhé." />
+        </View>
+      ) : null}
+      <TamTruot mo={hoiBo} dong={() => setHoiBo(false)} nhan="Bỏ bản nháp">
+        <ChuD kieu="den" co={20} giua>Bỏ kế hoạch đang lập dở?</ChuD>
+        <ChuD co={14.5} mau={D.chu2} giua>Các việc con đã ghi trong bản nháp sẽ mất.</ChuD>
+        <NutD chu="Giữ lại" bam={() => setHoiBo(false)} />
+        <NutD chu="Bỏ" loai="chu" nhanDoc="Bỏ hẳn bản nháp" bam={() => { setHoiBo(false); setNhap(null); void ghiNhapKho(con, NHAP_MOI, null); }} />
+      </TamTruot>
+    </ManD>
+  );
+}
