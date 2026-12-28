@@ -51,7 +51,7 @@ export async function tongQuan(con: string, now = new Date()) {
       dangHoc: qy.dangHoc, khoa: qy.khoa, gioNgu: qy.gioNgu, gioHoc: qy.gioHoc, tyLe: qy.tyLe, doiSao: qy.doiSao, choXinThem: qy.choXinThem },
     nhiemVu: ds.map((x) => ({
       id: x.id, ten: x.ten, moTa: x.mo_ta, nhom: x.nhom, diem: x.diem, bangChung: x.bang_chung, kieu: x.kieu, han: x.han ? new Date(x.han).toISOString() : null,
-      phutToiThieu: x.phut_toi_thieu, trangThai: x.trang_thai_con, luot: x.luot_dang, homNay: x.hom_nay, dangCho: x.dang_cho,
+      phutToiThieu: x.phut_toi_thieu, trangThai: x.trang_thai_con, luot: x.luot_dang, homNay: x.hom_nay, dangCho: x.dang_cho, toiDaNgay: x.toi_da_ngay,
       giaoRieng: !!x.giao_cho, lyDo: x.trang_thai_con === "can_bo_sung" ? (x.ly_do ?? lyDo.get(x.id) ?? null) : null,
       sao: x.diem, hinh: x.hinh ?? null, lapLai: x.lap_lai ?? null, gioNhac: x.gio_nhac ?? null, lamLai: x.lam_lai, loiNhan: x.loi_nhan, bo: x.bo ?? null,
     })),

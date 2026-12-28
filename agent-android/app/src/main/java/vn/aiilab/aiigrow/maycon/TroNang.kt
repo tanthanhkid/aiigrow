@@ -89,6 +89,8 @@ class TroNang : AccessibilityService() {
         }
         if (g == null || g == "com.android.systemui") return
         if (g != packageName) TuDangXuatMay.thaoTac()
+        if (MienChanMay.suKienCu(g, e.eventTime)) return
+        MienChanMay.tienCanh(this, g)   // #1467: con rời camera / bộ chọn hình ⇒ hết miễn, xet() bên dưới chặn ngay
         // đang phủ «Trang này cần Ba Mẹ»: app khác lên tiền cảnh (bé bấm Về / Gần đây) ⇒ gỡ phủ
         if (phuCaiDat != null && g != packageName && g != goiCaiDat) anCaiDat()
         goiTienCanh = g
@@ -167,7 +169,7 @@ class TroNang : AccessibilityService() {
         val g = goiTienCanh
         when {
             ht.khoaCaMay && ht.dangKhoaThat && (g == null || g !in GOI_LUON_CHO) -> hien(ht, null)
-            g != null && g in ht.goiChan -> { performGlobalAction(GLOBAL_ACTION_HOME); hien(ht, g) }
+            g != null && g in ht.goiChan && g != MienChanMay.goiMien() -> { performGlobalAction(GLOBAL_ACTION_HOME); hien(ht, g) }
             else -> an()
         }
     }
@@ -255,6 +257,9 @@ class TroNang : AccessibilityService() {
 
         fun hienHoi(hanLuc: Long) { dangChay?.let { s -> s.h.post { s.moHoi(hanLuc) } } }
         fun anHoi() { dangChay?.let { s -> s.h.post { s.boHoi() } } }
+
+        /** #1467: camera / bộ chọn hình `goi` vừa đóng, AiiGrow lên lại (luồng bất kỳ). */
+        fun daDong(goi: String) { dangChay?.let { s -> s.h.post { if (s.goiTienCanh == goi) s.goiTienCanh = s.packageName; s.xet() } } }
 
         /** Dịch vụ nhịp gọi sau mỗi vòng (luồng bất kỳ). */
         fun capNhat() { dangChay?.let { s -> s.h.post { s.xet() } } }

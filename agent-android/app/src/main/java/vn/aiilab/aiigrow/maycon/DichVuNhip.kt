@@ -24,7 +24,9 @@ import vn.aiilab.aiigrow.maycon.logic.CuaGoi
 import vn.aiilab.aiigrow.maycon.logic.HEN_LAI_MS
 import vn.aiilab.aiigrow.maycon.logic.ThuGhepGoi
 import vn.aiilab.aiigrow.maycon.logic.loiGhepGoiVinhVien
+import vn.aiilab.aiigrow.maycon.logic.KetChon
 import vn.aiilab.aiigrow.maycon.logic.KetQuaCho
+import vn.aiilab.aiigrow.maycon.logic.duocMienChan
 import vn.aiilab.aiigrow.maycon.logic.choLaiMs
 import vn.aiilab.aiigrow.maycon.logic.docKetQuaCho
 import vn.aiilab.aiigrow.maycon.logic.MocPhut
@@ -338,6 +340,8 @@ class DichVuNhip : Service() {
         val goiChan = if (laKhoa(qd.trangThai) && !khoaThat) truGoi(qd.goiChan, goiAndroid(cs.giaiTri)) else qd.goiChan
         // danh sách web trắng: gỡ khi máy mở hoàn toàn (mã offline, Ba Mẹ đang dùng, Ba Mẹ mở / cho thêm, Mở hết); nhóm «Tính phút» chỉ còn khi chơi được
         val moHoanToan = moOff != null || cong == Cong.BA_ME || qd.trangThai == TrangThai.DUOC_THEM_GIO || qd.moHet
+        // #1467: hết giờ / Ba Mẹ khoá giữa lúc con lấy hình ⇒ hết miễn chặn trước khi áp luật
+        if (!duocMienChan(qd.trangThai.name, khoaThat)) MienChanMay.ket(this, KetChon.KHOA)
         ThucThi.apDung(this, qd, goiChan, khoaThat, vn.aiilab.aiigrow.maycon.logic.luatWeb(cs, listOfNotNull(vn.aiilab.aiigrow.maycon.logic.tenMienMayChu(k.mayChu)),
             moHoanToan, tinhPhutMo = qd.trangThai == TrangThai.BINH_THUONG))
         if (ph0.privateDns != null && QuanTri.laDeviceOwner(this)) Log.i(TAG, "DNS: " + ThucThi.datPrivateDns(this, ph0.privateDns))   // mỗi vòng ⇒ chỉ logcat

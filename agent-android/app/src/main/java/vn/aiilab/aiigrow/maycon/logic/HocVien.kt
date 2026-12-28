@@ -27,8 +27,9 @@ fun locTinMoi(ds: List<Tin>, daThay: List<String>, lanDau: Boolean): Pair<List<T
     return (if (lanDau) emptyList() else moi) to (daThay + moi.map { it.id }).takeLast(200)
 }
 
-/** Tin nhiệm vụ (mới / cần bổ sung) mở thẳng màn Nhiệm vụ; còn lại mở Nhà. */
-fun duongChoTin(t: Tin): String = if (t.loai in setOf("giao_nhiem_vu", "nhiem_vu_moi", "can_bo_sung", "tu_choi_nhiem_vu")) "nhiem-vu" else "nha"
+/** Tin nhiệm vụ (mới / cần bổ sung) mở thẳng màn Nhiệm vụ; Ba Mẹ trả lời kế hoạch mở tab Kế hoạch (#1467); còn lại mở Nhà. */
+fun duongChoTin(t: Tin): String = if (t.loai in setOf("giao_nhiem_vu", "nhiem_vu_moi", "can_bo_sung", "tu_choi_nhiem_vu")) "nhiem-vu"
+    else if (t.loai in setOf("duyet_ke_hoach", "nho_sua_ke_hoach")) "ke-hoach" else "nha"
 
 // ---------------------------------------------------------------- lời xin
 enum class TrangThaiXin { CHO, DUOC, TU_CHOI, HET_HAN }
@@ -98,8 +99,8 @@ fun appTienCanh(ds: List<SuKienDung>): String? {
 
 // ---------------------------------------------------------------- mở app Con
 /** Đường màn Con hợp lệ (mobile/src/app/tre/…) — chặn chuỗi lạ đi vào URL. */
-val DUONG_TRE = setOf("nha", "nhiem-vu", "cua-hang", "choi", "vi-qua", "huy-hieu", "quy-tac", "yeu-cau")
-fun duongTre(d: String?): String = d?.takeIf { it in DUONG_TRE || Regex("^nv/[A-Za-z0-9_-]{1,64}$").matches(it) } ?: "nha"
+val DUONG_TRE = setOf("nha", "nhiem-vu", "ke-hoach", "cua-hang", "choi", "vi-qua", "huy-hieu", "quy-tac", "yeu-cau")
+fun duongTre(d: String?): String = d?.takeIf { it in DUONG_TRE || Regex("^(nv|ke-hoach)/[A-Za-z0-9_-]{1,64}$").matches(it) } ?: "nha"
 
 /** Chỉ cho WebView đi trong đúng máy chủ đã ghép (không thành trình duyệt vượt lọc web). */
 fun cungMayChu(url: String, goc: String): Boolean = try {

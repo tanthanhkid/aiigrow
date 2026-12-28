@@ -11,6 +11,7 @@ import { GOC } from "./api";
 import { guiBaoBaMe, ngheThongBaoManChan, nhipKhien } from "./khien-app";
 import { docBat, guiBuTraLoi, guiTraLoi, maMotLan, ManHoiNhiemVu, nhoBat, type LuaChonNv, type TraLoiNv } from "./hoi-nhiem-vu";
 import { laMoMayLai } from "./hoi-nhiem-vu-chu";
+import { donNhapHinh, khoNhapHinh } from "./nhap-hinh";
 
 // ---------------------------------------------------------------- phiên Con (hồ sơ đang dùng)
 
@@ -26,6 +27,7 @@ export function TreProvider({ children }: { children: ReactNode }) {
   const [co, setCo] = useState(false);
   const [toi, setToi] = useState<ToiTre["con"] | null>(null);
   const [soTin, setSoTin] = useState(0);
+  useEffect(() => { donNhapHinh(khoNhapHinh(), Date.now()); }, []);   // #1467: bài hình soạn dở quá một ngày không nằm lại trong máy
   const nap = useCallback(async () => {
     try {
       const r = await kid.goi<ToiTre>("toi");
