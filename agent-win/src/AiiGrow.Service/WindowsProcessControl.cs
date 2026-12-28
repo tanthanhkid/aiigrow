@@ -60,6 +60,19 @@ public sealed class WindowsProcessControl : IProcessControl
         return s;
     }
 
+    /// <summary>Đường dẫn các tiến trình tên <paramref name="exe"/> trong phiên (#1476: phân biệt Cốc Cốc với «browser.exe» khác). Bỏ qua tiến trình không đọc được.</summary>
+    public static List<string> DuongDanTheoTen(int sessionId, string exe)
+    {
+        var ds = new List<string>();
+        foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe)))
+        {
+            try { if (p.SessionId == sessionId && SessionHelper.ImagePath(p.Id) is { Length: > 0 } d) ds.Add(d); }
+            catch { }
+            finally { p.Dispose(); }
+        }
+        return ds;
+    }
+
     public bool Close(int processId)
     {
         LoiDongCuoi = null;

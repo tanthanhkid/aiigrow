@@ -33,6 +33,7 @@ internal static partial class ChupMain
     [STAThread]
     private static int Main(string[] args)
     {
+        VanHoa.GhimBatBien();   // như Main của khay và bộ cài (#1475)
         string? ra = null;
         float k = 1f;
         for (int i = 0; i < args.Length; i++)

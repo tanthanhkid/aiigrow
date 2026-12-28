@@ -8,6 +8,7 @@
     <Version>0.2.66</Version>
     <Company>AiiLab</Company>
     <Product>AiiGrow</Product>
+    <!-- Dịch vụ + Core. App WinForms (khay, bộ cài) PHẢI đặt lại false trong csproj của mình — #1475, Directory.Build.targets kiểm lúc build. -->
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
 </Project>

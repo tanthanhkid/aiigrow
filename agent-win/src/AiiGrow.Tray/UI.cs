@@ -364,7 +364,7 @@ internal static class UI
     /// Không phải trình duyệt ⇒ "" (không đưa tiêu đề app khác ra khỏi khay).</summary>
     public static string TieuDeTrinhDuyet(string appId)
     {
-        if (!AiiGrow.Core.TabDangXem.CoTrangChan(appId)) return "";   // #741: cả Cốc Cốc (dịch vụ chỉ ghi lịch sử tab cho TrinhDuyet)
+        if (!AiiGrow.Core.TabDangXem.CoTrangChan(appId)) return "";   // #741: cả Cốc Cốc
         try
         {
             var h = GetForegroundWindow();

@@ -230,7 +230,7 @@ public class WebHiveTests
         Assert.Empty(h.Hklm.Dword);
         // bản cũ Chặn thật với danh sách rỗng: chỉ còn ĐỦ ba cờ ở cả bốn trình duyệt (dấu riêng của AiiGrow) ⇒ gỡ
         var h2 = new FakeHiveHost(); h2.CoHoSo.Add(Con);
-        foreach (var t in WebPolicyKeys.TatCa) foreach (var (ten, gt) in WebPolicyKeys.Co(t)) h2.Hklm.Dword[t.Khoa + "|" + ten] = gt;
+        foreach (var t in WebPolicyKeys.HklmCu) foreach (var (ten, gt) in WebPolicyKeys.Co(t)) h2.Hklm.Dword[t.Khoa + "|" + ten] = gt;
         new WebPolicyHives(h2).Ap(Luat("a.com"), null, new[] { Con }, T0);
         Assert.Empty(h2.Hklm.Dword);
         // CÀI MỚI ở Chặn thật trên máy IT đã tắt ẩn danh (chỉ Chrome) ⇒ không có dấu AiiGrow ⇒ giữ cờ của IT

@@ -39,8 +39,8 @@ public static class WebDomain
     public static string? GocTuHost(string? host)
     {
         var h = (host ?? "").Trim().Trim('.').ToLowerInvariant();
-        if (h.StartsWith("www.")) h = h[4..];
-        if (h.Length == 0 || !h.Contains('.') || IPAddress.TryParse(h, out _) || h.StartsWith("[")) return null;
+        if (h.StartsWith("www.", StringComparison.Ordinal)) h = h[4..];
+        if (h.Length == 0 || !h.Contains('.') || IPAddress.TryParse(h, out _) || h.StartsWith('[')) return null;
         var p = h.Split('.');
         if (p.Length <= 2) return h;
         // «bbc.co.uk», «hdbank.com.vn»: nhãn cuối 2 chữ cái + nhãn trước là loại tên miền ⇒ giữ 3 nhãn

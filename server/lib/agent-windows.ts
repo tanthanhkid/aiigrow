@@ -80,7 +80,9 @@ type PolicyWindows = {
 const exe = (s: string) => s.toLowerCase().endsWith(".exe");
 
 /** Trình duyệt cho chạy khi có phiên chơi cho một WEBSITE (tên miền không phải .exe). CHỈ trình duyệt agent lọc được theo tên miền
- *  (chính sách Chrome/Edge/Brave — lib/web.ts, agent-win WebGuard): mở Firefox/Opera sẽ lọt mọi trang bị chặn trong lúc chơi. */
+ *  (chính sách Chrome/Edge/Brave — lib/web.ts, agent-win WebGuard): mở Firefox/Opera sẽ lọt mọi trang bị chặn trong lúc chơi.
+ *  #1476: Cốc Cốc KHÔNG vào đây dù lọc được — tiến trình của nó là «browser.exe», cho theo tên là mở cả trình duyệt khác cùng tên (không lọc được).
+ *  Agent tự thả Cốc Cốc theo thư mục cài khi luật web đang áp (TrinhDuyetLoc.cs) và tự đếm phút (CocCoc.cs). */
 export const TRINH_DUYET = ["chrome.exe", "msedge.exe", "brave.exe"];
 /** Như TRINH_DUYET nhưng cho macOS (bundle id — đúng chữ hoa/thường của hệ điều hành): agent-mac lọc web bằng chính sách Chrome/Edge/Brave/Cốc Cốc + khối hosts cho Safari. */
 const TRINH_DUYET_MAC = ["com.google.Chrome", "com.microsoft.edgemac", "com.brave.Browser", "com.apple.Safari", "com.coccoc.Coccoc"];

@@ -15,8 +15,9 @@ namespace AiiGrow.Core;
 /// </summary>
 public sealed class PhienOffline
 {
-    /// <summary>Trình duyệt cho phiên web — GIỐNG server/lib/agent-windows.ts › TRINH_DUYET.</summary>
-    public static readonly string[] TrinhDuyet = { "chrome.exe", "msedge.exe", "brave.exe" };
+    /// <summary>Trình duyệt được ĐẾM cho phiên web: server/lib/agent-windows.ts › TRINH_DUYET + Cốc Cốc (#1476). Tiến trình của Cốc Cốc là «browser.exe» (tên
+    /// chung) nên ở đây dùng tên riêng — dịch vụ thêm tên này khi đường dẫn đúng là Cốc Cốc (<see cref="CocCoc.ThemTen"/>).</summary>
+    public static readonly string[] TrinhDuyet = { "chrome.exe", "msedge.exe", "brave.exe", CocCoc.TenRieng };
     /// <summary>Ghi đĩa mỗi lượt đếm thêm chừng này giây (mất tối đa ~30 giây khi tắt máy đột ngột).</summary>
     public const int GhiMoiGiay = 30;
 

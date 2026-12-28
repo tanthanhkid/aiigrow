@@ -2,6 +2,8 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <UseWindowsForms>true</UseWindowsForms>
+    <!-- #1475: WinForms cần văn hoá thật khi đổi bàn phím; số / ngày vẫn bất biến nhờ VanHoa.GhimBatBien() ở Main -->
+    <InvariantGlobalization>false</InvariantGlobalization>
     <RootNamespace>AiiGrow.Setup</RootNamespace>
     <AssemblyName>AiiGrow.Setup</AssemblyName>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>

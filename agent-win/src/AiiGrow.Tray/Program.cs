@@ -13,6 +13,7 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        VanHoa.GhimBatBien();   // #1475
         var chayLai = args.Length > 0 && args[0] == ThamSoChayLai;
         MucApp? moLai = chayLai && args.Length > 1 && Enum.TryParse<MucApp>(args[1], out var m) ? m : null;
         using var motBan = MotBanKhay.Nhan();

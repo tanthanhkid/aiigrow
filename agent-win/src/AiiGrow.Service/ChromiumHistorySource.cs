@@ -4,7 +4,7 @@ using Microsoft.Win32;
 
 namespace AiiGrow.Service;
 
-/// <summary>Đọc lịch sử duyệt web của trình duyệt họ Chromium (Chrome, Edge, Brave) trong hồ sơ Windows của Con.
+/// <summary>Đọc lịch sử duyệt web của trình duyệt họ Chromium (Chrome, Edge, Brave, Cốc Cốc) trong hồ sơ Windows của Con.
 /// Chép tệp «History» sang thư mục tạm rồi mở bản chép (trình duyệt đang chạy vẫn giữ tệp gốc) — không sửa, không xoá gì của Con.
 /// Không đọc được: Firefox / Opera / Vivaldi, cửa sổ ẩn danh, lịch sử Con đã xoá (nên chế độ «Chặn thật» tắt ẩn danh + xoá lịch sử).</summary>
 public sealed class ChromiumHistorySource
@@ -14,6 +14,7 @@ public sealed class ChromiumHistorySource
         @"AppData\Local\Google\Chrome\User Data",
         @"AppData\Local\Microsoft\Edge\User Data",
         @"AppData\Local\BraveSoftware\Brave-Browser\User Data",
+        @"AppData\Local\CocCoc\Browser\User Data",
     };
 
     private static readonly HashSet<string> BoQua = new(StringComparer.OrdinalIgnoreCase)

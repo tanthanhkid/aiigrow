@@ -196,6 +196,9 @@ const TEN_MIEN_DI_KEM: Record<string, string[]> = {
   "roblox.com": ["rbxcdn.com", "rbx.com"],
   "facebook.com": ["fbcdn.net", "facebook.net", "fbsbx.com", "fb.com", "fb.me"],
   "instagram.com": ["cdninstagram.com", "fbcdn.net", "facebook.net"],
+  // #1481: tải bộ cài Zalo đi từ zalo.me sang máy chủ tệp *.zadn.vn (tên đổi mỗi lần). Để ở đây, không thành luật riêng: nhà đã thêm Zalo (có chat.zalo.me)
+  // nhận ngay, bỏ Zalo thì mất theo, và hai địa chỉ này không bị tính phút riêng
+  "zalo.me": ["zalo.me", "zadn.vn"],
   "discord.com": ["discord.gg", "discordapp.com", "discordapp.net", "discord.media"],
 };
 
