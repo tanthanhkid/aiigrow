@@ -125,9 +125,10 @@ jobs:
           echo "production / thiếu cờ: bị chặn đúng"
 
   web:
+    # ô nhẹ: job này chọn máy cho 8 job sau, đứng chờ ô nặng thì chọn xong đã muộn
     outputs:
       may: ${{ steps.may.outputs.may }}
-    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.actor) && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.triggering_actor) && (github.event_name != 'pull_request' || (contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.event.pull_request.user.login) && github.event.pull_request.head.repo.full_name == github.repository)) && 'mac-mini-nang' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.actor) && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.triggering_actor) && (github.event_name != 'pull_request' || (contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.event.pull_request.user.login) && github.event.pull_request.head.repo.full_name == github.repository)) && 'mac-mini-nhe' || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
