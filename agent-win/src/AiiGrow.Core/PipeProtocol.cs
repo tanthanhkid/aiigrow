@@ -138,6 +138,12 @@ public sealed class TrayState
     public string? TrangChan { get; set; }
     /// <summary>#741: địa chỉ trang chặn tiếng Việt của AiiGrow cho <see cref="TrangChan"/> (máy chủ, luôn được cho phép) — khay chuyển tab bị chặn sang trang này.</summary>
     public string? TrangChanUrl { get; set; }
+    /// <summary>#1478: vì sao <see cref="TrangChan"/> đóng — chua_co | het_sao | gioi_han (<see cref="TrangXet"/>). null (dịch vụ cũ) ⇒ chua_co.</summary>
+    public string? TrangChanLoai { get; set; }
+    /// <summary>#1477: tab đang là gì — loi (trang lỗi của trình duyệt) | aiigrow (/trang-chan) | dang_mo (trang thật còn mở). null (dịch vụ cũ) ⇒ loi.</summary>
+    public string? TrangChanNguon { get; set; }
+    /// <summary>Kết quả xét tab đang xem — chỉ trong dịch vụ; PipeServer chép sang bốn trường trên cho khay thật của phiên Con.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public TrangXet? TrangXem { get; set; }
     /// <summary>0.2.6: các app / trang Giải trí Ba Mẹ đã xếp (chữ thường) — Grow liệt kê cho nút «Chơi bằng sao» (máy chủ: windows.playChoices).</summary>
     public List<string> PlayChoices { get; set; } = new();
     /// <summary>0.2.6 (BUG-007): khay đang chạy trong phiên của tài khoản Con? false ⇒ khay (phiên Ba Mẹ / tài khoản quản trị) tự thoát, không hiện biểu tượng / màn chặn.

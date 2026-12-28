@@ -366,7 +366,11 @@ public sealed class AgentWorker : BackgroundService
         var be = _rt.DangNhap() is { Loai: LoaiNguoiDung.Con, ConId: { Length: > 0 } c } ? c : null;   // 15/11 (#267): phút ghi theo bé
         _rt.CountUsage(now, fresh ? id! : UsageTracker.KhongRo, fresh ? (name ?? id!) : "Không rõ", elapsed, be);
         // #771: tiền cảnh là trình duyệt ⇒ giây cộng cho TAB ĐANG XEM (tiêu đề cửa sổ), không cho tab mở sẵn / tab nền — phía lịch sử web dùng số này
-        if (fresh) GhiTabTienCanh(now, elapsed, phienCon);
+        if (fresh)
+        {
+            GhiTabTienCanh(now, elapsed, phienCon);
+            _rt.DemWeb(now, elapsed, be);   // #1477 / #1478: SAU khi ghi sổ tab — giây đã đếm phải có trong lượt gửi lịch sử kế tiếp
+        }
     }
 
     private void GhiTabTienCanh(DateTimeOffset now, double elapsed, int phienCon)

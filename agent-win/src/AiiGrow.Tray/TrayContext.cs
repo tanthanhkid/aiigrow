@@ -1110,7 +1110,8 @@ internal sealed class TrayContext : ApplicationContext
             }
             _pipeFail = 0;
             _daBietPhien = true;
-            ApDungTrangThai(res.State);
+            _tabBao = AiiGrow.Core.TabDangXem.CoTrangChan(fg.Id) ? tieuDe : null;
+            try { ApDungTrangThai(res.State); } finally { _tabBao = null; }
             if (_moLai is { } mo) { _moLai = null; if (!_anPhienKhac) OpenApp(mo, tuManKhoa: _state.Locked, tuDong: true); }   // khay vừa chạy lại lúc app đang mở ⇒ mở lại đúng mục
         }
         catch (Exception e)
@@ -1193,6 +1194,8 @@ internal sealed class TrayContext : ApplicationContext
         if (_hopHuy is { IsDisposed: false } hh) { _hopHuy = null; hh.Close(); }
         _huyChuaDoc.Clear();
         _huyChoXin.Clear();
+        _xinTrang.Clear();   // #1479: lời xin của bé trước
+        _nhipTrang.RoiTrang();
         if (_thoat is { IsDisposed: false }) _thoat.Close();   // «Cần mã của Ba Mẹ» của bé trước
         if (_nhac is { IsDisposed: false }) _nhac.Close();
         DongHetSao();
@@ -1406,44 +1409,85 @@ internal sealed class TrayContext : ApplicationContext
         }
     }
 
-    private readonly TrangChanWeb _trangChan = new();
     private readonly HopChanLap _hopLap = new();
+    private readonly NhipHopTrang _nhipTrang = new();
+    /// <summary>Tiêu đề tab khay vừa báo dịch vụ, chỉ trong lượt hỏi 3 giây; null = tiền cảnh không phải trình duyệt / trạng thái tới từ lệnh khác.</summary>
+    private string? _tabBao;
+    private bool _dangChuyenTab;
+    /// <summary>#1479: trang con đã xin lúc mất mạng (dịch vụ giữ, có mạng tự gửi). Lời xin đã tới Ba Mẹ nằm trong tệp <see cref="XinThemForm.TepXinCho"/>.</summary>
+    private readonly HashSet<string> _xinTrang = new(StringComparer.OrdinalIgnoreCase);
+    private DateTimeOffset _hetSaoDong = DateTimeOffset.MinValue;   // lúc màn «Hết sao rồi» vừa đóng
 
-    /// <summary>#741: tab tiền cảnh là trang Ba Mẹ chặn (trình duyệt hiện trang lỗi tiếng Anh) ⇒ hộp web tiếng Việt + tên miền + «Xin Ba Mẹ mở».
-    /// Dịch vụ tính trang chặn (<see cref="TrayState.TrangChan"/>: cả chế độ «Theo danh sách» chặn mọi trang ngoài danh sách cho phép — test 28/11).</summary>
+    /// <summary>#741, #1477–#1480: con đang ở trang không được mở ⇒ chuyển ĐÚNG tab đó sang trang chặn tiếng Việt và mở hộp đúng lý do.
+    /// Loại trang do dịch vụ tính (<see cref="XetTrang"/>), nhịp hiện hộp / chuyển tab ở <see cref="NhipHopTrang"/>.</summary>
     private void HandleTrangChan()
     {
-        if (_state.Locked || _state.MoCoi) return;
-        var mien = _state.TrangChan;
-        if (mien == null || _blocked is { IsDisposed: false } || _daXin.Contains(mien)) return;   // hộp khác đang mở / đã xin Ba Mẹ trong phiên khay ⇒ không lặp
-        if (!_trangChan.NenHien(mien, DateTimeOffset.Now)) return;
-        var daXin = false;
-        _blocked = new BlockedForm(mien, mien, boiBaMe: true, _state.Offline, web: true, daXin: daXin);
-        _blocked.VeHomNay += () => OpenApp(MucApp.HomNay);
-        _blocked.NhanBaMe += () => OpenApp(MucApp.TinNhan);
-        _blocked.DaXin += x => _daXin.Add(x);
-        if (_state.TrangChanUrl is { Length: > 0 } url) _ = ChuyenTabRoiHienAsync(_blocked, mien, url);
-        else _blocked.Show();
+        if (!_state.Offline) _xinTrang.Clear();   // có mạng: dịch vụ đã gửi; bấm xin lại thì máy chủ gộp vào lời xin đang chờ
+        if (_tabBao is not { Length: > 0 } tieuDe || _dangChuyenTab || _state.Locked || _state.MoCoi) return;
+        if (_state.TrangChan is not { Length: > 0 } mien) { _nhipTrang.RoiTrang(); return; }
+        var bay = DateTimeOffset.Now;
+        var loai = _state.TrangChanLoai ?? TrangXet.MaChuaCo;
+        var hetSao = HopTrangView.Chon(mien, loai) == HopTrang.HetSao;
+        var hopApp = _blocked is { IsDisposed: false, LaHopWeb: false };   // hộp của app đang mở: không thay, để lượt sau
+        var hopNay = _blocked is { IsDisposed: false, LaHopWeb: true } b && b.LaHopCua(mien) && b.LaHopHetSao == hetSao;
+        var vuaHet = hetSao && _state.DangChoiTinhPhut && _phutTruoc is > 0 && _state.QuyConPhut is <= 0 && !_daBaoHetSao;
+        var vuaBao = hetSao && (_hetSao is { IsDisposed: false } || (bay - _hetSaoDong).TotalSeconds < 30);   // vừa xem màn «Hết sao rồi» ⇒ chỉ chuyển tab, không báo lần hai
+        var hien = !hopApp && _nhipTrang.NenHien(loai, mien, tieuDe, _state.TrangChanNguon == TrangXet.MaTrangAiiGrow, hopNay || vuaBao, bay);
+        var url = _state.TrangChanUrl is { Length: > 0 } u && _nhipTrang.NenChuyen(tieuDe, bay) ? u : null;
+        if (!hien && !vuaHet && url == null) return;
+        _dangChuyenTab = true;
+        _ = ChuyenTabRoiHienAsync(mien, loai, url, _state.TrangChanNguon == TrangXet.MaDangMo || !TrangChanVi.VanLaTrangChan(tieuDe, mien) ? tieuDe : null, vuaHet, hien);
     }
 
-    /// <summary>#741: nền phía sau hộp là trang chặn tiếng Việt của AiiGrow (thay trang lỗi tiếng Anh của trình duyệt) — chuyển tab TRƯỚC, chờ phím tới
-    /// trình duyệt rồi mới hiện hộp (hộp hiện trước thì nó nhận tiêu điểm, phím gõ địa chỉ rơi vào hộp).</summary>
-    private async Task ChuyenTabRoiHienAsync(BlockedForm f, string mien, string url)
+    /// <summary>Chuyển tab TRƯỚC, chờ phím tới trình duyệt rồi mới hiện hộp (hộp hiện trước thì nó nhận tiêu điểm, phím gõ địa chỉ rơi vào hộp).</summary>
+    private async Task ChuyenTabRoiHienAsync(string mien, string loai, string? url, string? tieuDeDangMo, bool vuaHet, bool hien)
     {
         try
         {
-            if (await Task.Run(() => UI.ChuyenTabChan(mien, url))) await Task.Delay(500);
+            if (url != null && await Task.Run(() => UI.ChuyenTabChan(mien, url, tieuDeDangMo)))
+            {
+                _nhipTrang.DaChuyen(mien);
+                await Task.Delay(500);
+            }
         }
         catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
-        if (f.IsDisposed || f.Visible || !ReferenceEquals(_blocked, f) || _dangChayLai) return;
+        finally { _dangChuyenTab = false; }
+        try
+        {
+            if (_dangChayLai || _anPhienKhac || _state.Locked || _state.MoCoi || _state.MoHet) return;
+            if (vuaHet) HandleSao(vuaHetWeb: true);   // màn «Hết sao rồi» toàn màn hình như app; không kèm hộp nhỏ
+            else if (hien && _blocked is not { IsDisposed: false, LaHopWeb: false }) HienHopTrang(mien, loai);
+        }
+        catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
+    }
+
+    private void HienHopTrang(string mien, string loai)
+    {
+        var cho = LoiXinDangCho(mien);
+        var hop = HopTrangView.Chon(mien, loai);
+        if (hop == HopTrang.HetSao) { HienPopupHetSao(mien, XetTrang.Ten(mien), web: true); return; }
+        if (ManChanView.WebDaCho(mien, _state.WebCho, _state.WebChan)) return;   // Ba Mẹ vừa cho trong lúc chuyển tab
+        // con đang xin đúng trang này ở hộp «Xin thêm …» ⇒ đưa hộp đó lên, không mở hộp xin thứ hai
+        if (_xinThem is { IsDisposed: false } dangXin && HopMotApp.Khoa(dangXin.Muc) == HopMotApp.Khoa(mien)) { dangXin.Activate(); return; }
+        if (_blocked is { IsDisposed: false } cu) { try { cu.Close(); cu.Dispose(); } catch { } }   // con đã sang trang khác ⇒ hộp theo trang mới (#1480)
+        var f = new BlockedForm(mien, mien, boiBaMe: true, _state.Offline, web: true, choId: cho?.Id, choLuc: cho?.Luc, daLuu: _state.Offline && _xinTrang.Contains(mien));
+        _blocked = f;
+        f.VeHomNay += () => OpenApp(MucApp.HomNay);
+        f.NhanBaMe += () => OpenApp(MucApp.TinNhan);
+        f.XinChoMang += () => _xinTrang.Add(mien);
         f.Show();
     }
+
+    /// <summary>Lời xin mở <paramref name="mien"/> Ba Mẹ chưa trả lời: gửi từ hộp trang chặn, hoặc từ «Xin thêm app / web» (tệp khay theo dõi).</summary>
+    private XinAppWebDangCho? LoiXinDangCho(string mien)
+        => HopTrangView.LoiXinDangCho(XinAppWebCho.Doc(XinThemForm.TepXinCho, DateTimeOffset.Now), mien, _state.BeId);
 
     /// <summary>#777 / #741 / #857: mỗi lượt hỏi dịch vụ — hộp «chưa được thêm» (app / web) không còn đúng với trạng thái máy (Mở hết, tạm nghỉ chặn, khoá máy,
     /// về Giám sát, Ba Mẹ đã cho trang đó) ⇒ đóng cùng lớp mờ, không nằm lại trên màn hình (ManChanView.HopConHopLe).</summary>
     private void DongHopKhiMoHet()
     {
         if (_blocked is not { IsDisposed: false } b || !_state.Paired) return;   // dịch vụ chưa nạp cấu hình (vừa khởi động) ⇒ trạng thái mặc định, không xét
+        if (b is { LaHopWeb: true, LaHopHetSao: true } && (_state.MoHet || _state.QuyConPhut is > 0)) { try { b.Close(); } catch { } return; }   // #1478: có sao lại ⇒ trang vào được
         if (ManChanView.HopConHopLe(b.LaHopDanhSach, b.LaHopWeb, b.Muc, b.DangChoBaMe, _state.Locked, _state.MoHet, _state.MoCoi, _state.CheDo, _state.WebCho, _state.WebChan)) return;
         try { b.Close(); } catch { }
     }
@@ -1513,15 +1557,15 @@ internal sealed class TrayContext : ApplicationContext
 
     /// <summary>Popup «Hết sao rồi» / #302 «Nghỉ một chút» cho app «Tính phút» vừa bị đóng. Dựng theo trạng thái HIỆN TẠI; đóng popup cũ trước (không đè).
     /// #307 them-rgy15s87: hộp xin vay mở từ popup có «‹» quay lại — lúc đó xét lại: đã có sao / đang khoá / «Mở hết» ⇒ không hiện lại popup.</summary>
-    private void HienPopupHetSao(string id, string? ten)
+    private void HienPopupHetSao(string id, string? ten, bool web = false)
     {
         if (_state.Locked || _state.MoHet || _state.QuyConPhut is not <= 0) return;
         var gh = HetSaoView.PopGioiHan(_state.GioiHanLyDo, _state.GioiHanGio, _state.GioiHanCau, TrayView.FriendlyAppName(id, ten));
         if (_blocked is { IsDisposed: false } cu) { try { cu.Close(); cu.Dispose(); } catch { } }
-        var f = gh is { } chu ? BlockedForm.GioiHan(id, ten, chu) : BlockedForm.HetSao(id, ten);
+        var f = gh is { } chu ? BlockedForm.GioiHan(id, ten, chu, web) : BlockedForm.HetSao(id, ten, web);
         _blocked = f;
         f.LamNhiemVu += () => OpenApp(MucApp.NhiemVu);
-        f.XinVay += () => OpenXinVay(quayLaiHetSao: () => HienPopupHetSao(id, ten));
+        f.XinVay += () => OpenXinVay(quayLaiHetSao: () => HienPopupHetSao(id, ten, web));
         f.Show();
     }
 
@@ -1570,12 +1614,13 @@ internal sealed class TrayContext : ApplicationContext
                 Toast(6000, "Còn 5 phút mở bằng mã", "Lưu bài đang làm nhé. Hết 5 phút máy khoá lại · sao của con vẫn giữ nguyên.", ToolTipIcon.Warning, MucApp.HomNay);
             }
         }
-        HandleSao();
+        if (!_dangChuyenTab) HandleSao();   // #1477: đang gõ địa chỉ vào tab hết sao ⇒ màn «Hết sao rồi» chờ xong mới hiện (hiện trước thì nó nhận phím)
     }
 
     /// <summary>15/11 sổ sao: nhắc «Còn 5 sao» (them-da3zy02w) → «Sắp hết sao rồi» đếm ngược khi còn ≤ 1 phút (cmt-khoa-het-gio-dem-nguoc) →
     /// «Hết sao rồi» (them-uqukvnas) khi vừa hết sao lúc đang chơi app «Tính phút». Không khoá máy; có sao lại / mở bằng mã / «Mở hết» ⇒ đóng màn.</summary>
-    private void HandleSao()
+    /// <param name="vuaHetWeb">#1478: vừa hết sao lúc đang xem web, tab đã được chuyển ⇒ hiện «Hết sao rồi».</param>
+    private void HandleSao(bool vuaHetWeb = false)
     {
         var p = _state.MoHet || _state.MoOfflineDen != null || MoCoHan.Dang(_state, DateTimeOffset.Now) || _state.NguoiDung != LoaiNguoiDung.Con ? null : _state.QuyConPhut;
         var truoc = _phutTruoc;
@@ -1604,7 +1649,7 @@ internal sealed class TrayContext : ApplicationContext
             HienHetSao(_state.GioiHanChan ? HetSaoView.ForSapHetGio(giay, _state.AppDangChoi, _state.GioiHanChanLuot, TrayView.TenKhongTinh(_state), doiBe) : HetSaoView.For(giay, _state.AppDangChoi, TrayView.TenKhongTinh(_state), doiBe), giay);
             return;
         }
-        var vuaHet = con <= 0 && !_daBaoHetSao && (_hetSao is { IsDisposed: false } || (truoc is > 0 && _state.DangChoiTinhPhut));
+        var vuaHet = con <= 0 && !_daBaoHetSao && (_hetSao is { IsDisposed: false } || vuaHetWeb || (truoc is > 0 && _state.DangChoiTinhPhut));
         if (vuaHet)
         {
             _daBaoHetSao = true;
@@ -1624,7 +1669,7 @@ internal sealed class TrayContext : ApplicationContext
         {
             var f = new LockForm(chiBao: true);
             f.Bam += XuLyNutKhoa;
-            f.FormClosed += (_, _) => { if (_hetSao == f) _hetSao = null; };   // Esc / «Làm nhiệm vụ» ⇒ không bật lại tới lần hết sao sau
+            f.FormClosed += (_, _) => { if (_hetSao == f) _hetSao = null; _hetSaoDong = DateTimeOffset.Now; };   // Esc / «Làm nhiệm vụ» ⇒ không bật lại tới lần hết sao sau
             _hetSao = f;
             // #1210: dựng thẻ trong lúc màn còn che (FormMuot.HienSan) — không còn khung nền trống trước khi thẻ hiện
             f.HienSan(() => f.ApHetSao(m, _state.ChildName, giay, _state.OfflineSince, dangDung: TrayView.DangDungMayChung(_state)));

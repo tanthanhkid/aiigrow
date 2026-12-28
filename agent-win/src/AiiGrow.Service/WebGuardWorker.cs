@@ -96,6 +96,7 @@ public sealed class WebGuardWorker : BackgroundService
 
     public void MotVong(DateTimeOffset now)
     {
+        var luatLuc = _rt?.LuatLuc;   // đọc TRƯỚC khi nạp cấu hình: luật về giữa chừng ⇒ lượt này coi như chưa theo luật mới
         var cfg = _store.Load();
         var p = WebGuard.CanAp(cfg, _rt?.DangGo == true, now, _rt?.WebHetSao(now));
         string? host = null;
@@ -131,6 +132,7 @@ public sealed class WebGuardWorker : BackgroundService
         {
             _rt.WebChiChoPhepDangAp = p?.CheDo == WebPolicy.ChiChoPhep; _rt.WebMayChuDangAp = host;   // #741
             _rt.WebChanDangAp = p?.Chan.ToList(); _rt.WebChoDangAp = p?.Cho.ToList();   // #822
+            _rt.DaApWeb(luatLuc);   // #1477
         }
         var canBao = false;   // báo trình duyệt đọc lại chính sách MỘT lần cuối lượt (RefreshPolicyEx force xử lý lại cả chính sách máy)
         if (kq.HklmDaGoRong.Count > 0)

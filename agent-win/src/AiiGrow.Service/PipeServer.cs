@@ -149,12 +149,15 @@ public sealed class PipeServer : BackgroundService
                 // Chỉ khay thật: app khác trong phiên Con giả lời báo («không có cửa sổ») sẽ ngừng được đồng hồ phiên chơi.
                 if (fromChild && khayThat) _rt.SetForeground(req.AppId, req.AppName, req.TieuDe, clientSession);
                 var stFg = TrangThaiChoPhien(now, clientSession);
-                if (fromChild && khayThat) stFg.TrangChan = _rt.TrangChanDangXem();   // #741: tab của phiên Con — chỉ khay thật của phiên Con nhận
-                if (stFg.TrangChan is { } tcv) stFg.TrangChanUrl = TrangChanVi.Url(_rt.Config?.Server, tcv, _rt.WebChanDangAp);   // #741: nền trang chặn tiếng Việt
+                if (fromChild && khayThat && stFg.TrangXem is { ViPham: true } tx)   // #741: tab của phiên Con — chỉ khay thật của phiên Con nhận
+                {
+                    stFg.TrangChan = tx.Mien; stFg.TrangChanLoai = tx.MaLoai; stFg.TrangChanNguon = tx.MaNguon;
+                    if (tx.Nguon != NguonTrang.TrangAiiGrow) stFg.TrangChanUrl = TrangChanVi.Url(_rt.Config?.Server, tx.Mien, _rt.WebChanDangAp, tx.MaLoai);   // #741: nền trang chặn tiếng Việt
+                }
                 bool baoTc;
                 lock (_baoTrangChan) baoTc = stFg.TrangChan is { } tc0 && _baoTrangChan.NenHien(tc0, now);
                 if (baoTc && stFg.TrangChan is { } tc)
-                    _log.LogInformation("#741 Trang bị chặn đang mở trên {exe}: {mien} — khay bật hộp «Xin Ba Mẹ mở» (Theo danh sách: {ds})", req.AppId, tc, _rt.WebChiChoPhepDangAp);
+                    _log.LogInformation("#741 Trang bị chặn đang mở trên {exe}: {mien} ({loai}, {nguon}; Theo danh sách: {ds})", req.AppId, tc, stFg.TrangChanLoai, stFg.TrangChanNguon, _rt.WebChiChoPhepDangAp);
                 return new PipeResponse { Ok = true, State = stFg };
             }
 
