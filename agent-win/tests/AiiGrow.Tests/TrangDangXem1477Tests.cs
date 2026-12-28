@@ -275,7 +275,7 @@ public class TrangDangXem1477Tests
         Assert.False(XetLuc(n, "Clip mới - YouTube", 6, Luat(chan: new[] { "m.youtube.com" })).ViPham);
     }
 
-    // ------------------------------------------------------------------ trình duyệt không đọc được lịch sử (Cốc Cốc trước #1484, «browser.exe» khác)
+    // ------------------------------------------------------------------ Cốc Cốc (#1476) và «browser.exe» không phải Cốc Cốc (dịch vụ không ghi giây tab)
 
     /// <summary>Lịch sử Chrome có roblox «Đăng nhập»; con mở trang học cùng tên trên <paramref name="exe"/>, mốc đọc đã qua đủ 12 giây.</summary>
     private static TrangXet DangNhapTren(string exe, bool duocDem, NhanTrang n)
@@ -287,11 +287,24 @@ public class TrangDangXem1477Tests
     }
 
     [Theory]
-    [InlineData("chrome.exe")]
-    [InlineData("browser.exe")]
-    [InlineData("coccoc.exe")]
-    public void XetTab_ChiTraLichSu_KhiLichSuTrinhDuyetDoDocDuoc(string exe)
-        => Assert.Equal(TabDangXem.LaTrinhDuyet(exe), DangNhapTren(exe, true, new()).ViPham);   // Cốc Cốc: không nhận ở nhánh này, nhận khi TabDangXem.TrinhDuyet có nó
+    [InlineData("chrome.exe", true)]
+    [InlineData("browser.exe", true)]
+    [InlineData("coccoc.exe", true)]
+    [InlineData("firefox.exe", false)]
+    public void XetTab_ChiTraLichSu_KhiLichSuTrinhDuyetDoDocDuoc(string exe, bool nhan)
+    {
+        var x = DangNhapTren(exe, true, new());
+        Assert.Equal(nhan, x.ViPham);
+        Assert.Equal(nhan, x.DangChoiTinhPhut);   // trừ sao tại máy cùng điều kiện
+    }
+
+    [Fact]
+    public void CocCoc_ChiGhiGiayTab_KhiDungDuongDanCai()
+    {
+        bool duoc(string duong) => TabDangXem.LaTrinhDuyet("browser.exe") && CocCoc.DuocTinh("browser.exe", () => new[] { duong });   // điều kiện của AgentWorker.GhiTabTienCanh
+        Assert.True(DangNhapTren("browser.exe", duoc(@"C:\Program Files\CocCoc\Browser\Application\browser.exe"), new()).DangChoiTinhPhut);
+        Assert.Equal(TrangXet.Khong, DangNhapTren("browser.exe", duoc(@"C:\Users\na\AppData\Local\Yandex\YandexBrowser\Application\browser.exe"), new()));
+    }
 
     [Theory]
     [InlineData("chrome.exe")]
