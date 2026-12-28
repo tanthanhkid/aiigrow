@@ -1,5 +1,5 @@
 // Kho hình việc (#1166, thuộc #1131) — MỘT nguồn cho màn «Chọn hình cho việc» (Bàn bm-thiet-lap-con › them-468cr8si), form «Ba Mẹ tự thêm»,
-// Sửa việc và hình việc ở danh sách của Ba Mẹ (hinhNv) lẫn của con (tre/nhiem-vu). 55 hình theo 5 nhóm: Học 10 · Năng khiếu 10 · Vận động 10 · Giúp Ba Mẹ 15 · Khác 10.
+// Sửa việc và hình việc ở danh sách của Ba Mẹ (hinhNv) lẫn của con (màn gửi hình, chi tiết việc). 55 hình theo 5 nhóm: Học 10 · Năng khiếu 10 · Vận động 10 · Giúp Ba Mẹ 15 · Khác 10.
 // Mã (`tasks.hinh`) = nhãn bỏ dấu, nối «_» (vd «Đàn piano» → dan_piano) — kho việc «Một ngày của con» (#1165) dùng chung mã này.
 // `ic` = tên icon trong icon.json / icon-net.json (Phosphor 2.1.1, MIT — assets/icon3d/NGUON.md); có bản 3D (icon-3d.ts) thì ô chọn hình hiện 3D.
 // File thuần dữ liệu (không import React Native) để test bằng node --test.

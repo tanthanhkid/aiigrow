@@ -200,6 +200,8 @@ export const ngayCua = (iso: string | null | undefined) => {
 // ---------------------------------------------------------------- dữ liệu: nhớ bản cuối để mất mạng vẫn thấy điểm đã có
 
 const BO_NHO = new Map<string, unknown>();
+/** Ghi sẵn bản lưu cho màn sắp mở (#1460: danh sách đã có việc `nv-<id>` ⇒ mất mạng ngay sau khi bấm, màn gửi vẫn biết cách nộp và số hình cần). */
+export const nhoTre = (khoa: string, d: unknown) => { BO_NHO.set(khoa, d); };
 /** `useTai` + nhớ bản tải được gần nhất theo khoá: mất mạng thì vẫn hiện số điểm / nhiệm vụ đã có kèm băng «Mất mạng» (con-trang «mang»). */
 export function useTaiTre<T>(khoa: string, fn: () => Promise<T>) {
   const t = useTai(fn);

@@ -1,5 +1,5 @@
-// «Đang làm» bản «Dịu» (con-dt-ngay 05 cdt-dang-lam): «Đang dọn phòng» + vòng phút + lời nhắc nộp bài + các ô cần nộp («Chưa chụp») +
-// «Dọn xong · chụp ảnh nộp» / «Làm tiếp sau». Việc có thời gian tối thiểu chỉ cho nộp khi đủ giờ (FR-03.02). Mất mạng: đồng hồ vẫn chạy.
+// «Đang làm» bản «Dịu» (con-dt-ngay 05 cdt-dang-lam): «Đang dọn phòng» + vòng phút + lời nhắc nộp bài + các ô cần nộp («Chưa gửi») +
+// «Dọn xong · gửi hình» / «Làm tiếp sau». Việc có thời gian tối thiểu chỉ cho nộp khi đủ giờ (FR-03.02). Mất mạng: đồng hồ vẫn chạy.
 import { useEffect, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
@@ -12,7 +12,7 @@ import { batDauLuc, cachNop, docTo, useTaiTre, useTre } from "@/lib/ui-tre";
 
 const thuong = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const NOP: Record<string, [string, string]> = {
-  anh: ["chụp ảnh nộp", "Làm xong thì chụp ảnh cho Ba Mẹ nhé!"], video: ["chụp ảnh nộp", "Làm xong thì chụp ảnh cho Ba Mẹ nhé!"],
+  anh: ["gửi hình", "Làm xong thì gửi hình cho Ba Mẹ xem nhé!"], video: ["gửi hình", "Làm xong thì gửi hình cho Ba Mẹ xem nhé!"],
   ghi_am: ["ghi âm nộp", "Làm xong thì ghi âm cho Ba Mẹ nghe nhé!"], van_ban: ["viết nộp", "Làm xong thì viết vài câu kể lại nhé!"],
   xong: ["bấm Xong", "Làm xong bấm «Xong» là được!"],
 };
@@ -64,7 +64,7 @@ export default function DangLam() {
               <ChuD kieu="den" co={14} mau={D.xanhD}>1</ChuD>
             </View>
             <ChuD kieu="rat" co={16} style={{ flex: 1 }}>{d.mo_ta || d.ten}</ChuD>
-            <PillD chu={ds.length > 1 ? "Chưa nộp" : ds[0] === "ghi_am" ? "Chưa ghi" : ds[0] === "van_ban" ? "Chưa viết" : "Chưa chụp"} />
+            <PillD chu={ds.length > 1 ? "Chưa nộp" : ds[0] === "ghi_am" ? "Chưa ghi" : ds[0] === "van_ban" ? "Chưa viết" : "Chưa gửi"} />
           </View>
         </TheD>
       ) : null}

@@ -872,6 +872,8 @@ export const SCHEMA_SAO = [
   // #1164: lúc ảnh / ghi âm bằng chứng bị xoá (Ba Mẹ bấm «Xoá ảnh» hoặc cron qua-han dọn sau HAN_GIU_ANH_NGAY ngày kể từ lúc duyệt). Dòng evidence
   // giữ lại với du_lieu rỗng (còn mã băm để nhận ra ảnh nộp trùng, không dựng lại được ảnh); lượt vẫn giữ tên việc, sao, giờ nộp/duyệt.
   `alter table submissions add column if not exists anh_xoa_luc timestamptz`,
+  // #1460: hình bằng chứng do Con chụp («chup») hay chọn từ thư viện («thu_vien»); null = app / khay cũ không gửi, hoặc bản ghi âm. Chưa hiện cho Ba Mẹ.
+  `alter table evidence add column if not exists nguon text`,
 ];
 
 // ---- App & web: «Mở hết» / «Theo danh sách» (#262 / #258, 15/11/2026 — lib/chan-co-ban.ts, che-do-chan.ts). Chạy lại được (mọi câu tự kiểm điều kiện).

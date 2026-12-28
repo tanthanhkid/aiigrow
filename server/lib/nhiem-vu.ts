@@ -314,7 +314,7 @@ export async function batDau(con: string, taskId: string) {
   });
 }
 
-export type AnhNop = { mime?: string; base64?: string };
+export type AnhNop = { mime?: string; base64?: string; /** #1460: "chup" | "thu_vien" (app Con mới gửi; thiếu / lạ ⇒ lưu null) */ nguon?: unknown };
 
 /** Con nộp bằng chứng (từ «Đang làm», «Cần bổ sung» hoặc «Làm lại»). Tự duyệt nếu nhiệm vụ bật tự duyệt. → {trang_thai, nghi_trung}.
  *  05/11: `ghiAm` = một bản ghi âm (audio/*, ≤ 2 MB) cho việc «ghi_am» (vd Đọc sách); «xong» không cần bằng chứng.
@@ -327,14 +327,14 @@ export async function nop(con: string, subId: string, b: { anh?: AnhNop[]; ghiCh
     const buf = Buffer.from(String(a?.base64 ?? ""), "base64");
     if (!mime || !buf.length) throw new LoiNghiepVu("anh_sai", "Ảnh chưa đọc được — chụp lại nhé");
     if (buf.length > ANH_TOI_DA) throw new LoiNghiepVu("anh_qua_lon", "Ảnh lớn quá — chụp lại nhé", 413);
-    return { mime, buf, bam: createHash("sha256").update(buf).digest("hex") };
+    return { mime, buf, bam: createHash("sha256").update(buf).digest("hex"), nguon: a?.nguon === "chup" || a?.nguon === "thu_vien" ? String(a.nguon) : null };
   });
   if (b.ghiAm) {
     const mime = /^audio\/(mpeg|mp4|aac|x-m4a|m4a|webm|ogg|wav|x-wav)$/.test(String(b.ghiAm.mime)) ? String(b.ghiAm.mime) : null;
     const buf = Buffer.from(String(b.ghiAm.base64 ?? ""), "base64");
     if (!mime || !buf.length) throw new LoiNghiepVu("ghi_am_sai", "Ghi âm chưa nghe được — ghi lại nhé");
     if (buf.length > GHI_AM_TOI_DA) throw new LoiNghiepVu("ghi_am_qua_lon", "Ghi âm dài quá — ghi ngắn hơn nhé", 413);
-    anh.push({ mime, buf, bam: createHash("sha256").update(buf).digest("hex") });
+    anh.push({ mime, buf, bam: createHash("sha256").update(buf).digest("hex"), nguon: null });
   }
   const coGhiAm = anh.some((a) => a.mime.startsWith("audio/")), coAnh = anh.some((a) => a.mime.startsWith("image/"));
   const ghiChu = String(b.ghiChu ?? "").trim().slice(0, 500);
@@ -385,8 +385,8 @@ export async function nop(con: string, subId: string, b: { anh?: AnhNop[]; ghiCh
     // #1158: chup_luc theo thứ tự gửi (clock_timestamp + i ms; now() trong một giao dịch trùng nhau ⇒ ảnh trước/sau ra lẫn thứ tự)
     for (const [i, a] of anh.entries()) {
       if ((await t(`select 1 from evidence where child_id = $1 and bam = $2 and submission_id <> $3 limit 1`, [con, a.bam, s.id])).length) trung = true;
-      await t(`insert into evidence(id, submission_id, child_id, mime, du_lieu, bam, chup_luc) values ($1,$2,$3,$4,$5,$6, clock_timestamp() + $7::int * interval '1 millisecond')`,
-        [newId(), s.id, con, a.mime, a.buf, a.bam, i]);
+      await t(`insert into evidence(id, submission_id, child_id, mime, du_lieu, bam, chup_luc, nguon) values ($1,$2,$3,$4,$5,$6, clock_timestamp() + $7::int * interval '1 millisecond', $8)`,
+        [newId(), s.id, con, a.mime, a.buf, a.bam, i, a.nguon]);
     }
     // #433 B9: giữ số sao của việc LÚC NỘP (diem_nop) — Ba Mẹ sửa điểm việc sau đó không đổi số sao lượt đang chờ
     // #1162: «Làm lại» kèm tệp mới ⇒ cờ nghi trùng tính lại theo lần nộp này (không dính cờ lần trước — «Duyệt cả» bỏ qua lượt

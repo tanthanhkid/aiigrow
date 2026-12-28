@@ -45,7 +45,7 @@
         "expo-image-picker",
         {
           "cameraPermission": "AiiGrow dùng camera để quét mã ghép máy, để Ba Mẹ chụp ảnh đại diện cho con và để Con chụp ảnh bằng chứng nhiệm vụ. Ảnh chỉ gia đình xem.",
-          "photosPermission": "AiiGrow cần đọc ảnh bạn chọn làm ảnh đại diện cho con. Ảnh chỉ gia đình xem.",
+          "photosPermission": "AiiGrow cần đọc ảnh Ba Mẹ chọn làm ảnh đại diện cho con và hình Con chọn để gửi Ba Mẹ xem nhiệm vụ đã làm. Ảnh chỉ gia đình xem.",
           "microphonePermission": false
         }
       ],

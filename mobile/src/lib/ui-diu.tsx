@@ -374,9 +374,9 @@ export function ThanhTabD({ dang, soTin: so }: { dang: TabD; soTin?: number }) {
 
 /** Khung màn Con: nền kem «Ánh kim», đầu màn (nút lùi + tiêu đề + phần phải), thân cuộn (lề 16, khoảng 12), vùng nút dưới, thanh tab.
  *  `toi` = giờ ngủ / khoá (nền navy). `giua` = thân căn giữa dọc (màn cảm xúc: chào, chờ, lỗi). */
-export function ManD({ children, lui, tieu, tieuNho, phai, tab, soTin, day, toi, giua, cuon = true }: {
+export function ManD({ children, lui, tieu, tieuNho, phai, tab, soTin, day, toi, giua, cuon = true, banPhim }: {
   children?: ReactNode; lui?: string | true | (() => void); tieu?: string; tieuNho?: boolean; phai?: ReactNode; tab?: TabD; soTin?: number; day?: ReactNode;
-  toi?: boolean; giua?: boolean; cuon?: boolean;
+  toi?: boolean; giua?: boolean; cuon?: boolean; /** iOS: có ô gõ chữ ⇒ thân tự chừa chỗ cho bàn phím, ô đang gõ không bị che */ banPhim?: boolean;
 }) {
   const nen = toi ? D.dem : D.nen;
   const coDau = !!(lui || tieu || phai);
@@ -393,7 +393,7 @@ export function ManD({ children, lui, tieu, tieuNho, phai, tab, soTin, day, toi,
   return (
     <SafeAreaView edges={tab ? ["top"] : ["top", "bottom"]} style={{ flex: 1, backgroundColor: nen }}>
       {dau ? <View style={{ paddingHorizontal: KT.le, paddingTop: 4 }}>{dau}</View> : null}
-      {cuon ? <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">{than}</ScrollView>
+      {cuon ? <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets={banPhim}>{than}</ScrollView>
         : <View style={{ flex: 1 }}>{than}</View>}
       {day ? <View style={{ paddingHorizontal: KT.le, paddingTop: 8, paddingBottom: tab ? 4 : 12, gap: 8, backgroundColor: nen }}>{day}</View> : null}
       {tab ? <ThanhTabD dang={tab} soTin={soTin} /> : null}

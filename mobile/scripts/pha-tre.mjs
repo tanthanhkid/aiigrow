@@ -46,7 +46,7 @@ const nha = (o = {}) => ({ soDu: 45, sao: 45, diemChoDuyet: 0, tongKiem: 840, ca
 const nv = (id, ten, nhom, diem, o = {}) => ({ id, ten, mo_ta: "", nhom, diem, bang_chung: "anh", kieu: "thuong", toi_da_ngay: null, toi_da_tuan: null,
   phut_toi_thieu: 0, trang_thai_con: "san_sang", luot_dang: null, hom_nay: 0, dang_cho: 0, ...o });
 const DS_NV = [nv("t0", "Rửa chén sau bữa ăn", "viec_nha", 10, { toi_da_ngay: 3, hom_nay: 2 }), nv("t1", "Đọc sách 50 trang", "doc_sach", 10, { phut_toi_thieu: 20 }),
-  nv("t2", "Học 1 bài tiếng Anh cùng chị", "hoc_tap", 20, { dang_cho: 1 }), nv("t3", "Lau sàn nhà", "viec_nha", 10, { toi_da_ngay: 1, hom_nay: 1, trang_thai_con: "du_hom_nay" }),
+  nv("t2", "Học 1 bài tiếng Anh cùng chị", "hoc_tap", 20, { toi_da_ngay: 1, hom_nay: 1, dang_cho: 1, trang_thai_con: "du_hom_nay" }), nv("t3", "Lau sàn nhà", "viec_nha", 10, { toi_da_ngay: 1, hom_nay: 1, trang_thai_con: "du_hom_nay" }),
   nv("t4", "Tự xếp chăn gối", "ky_nang", 5, { bang_chung: "xong" }), nv("t5", "Đọc to 1 trang truyện", "doc_sach", 10, { bang_chung: "ghi_am" }),
   nv("t6", "Học 1 bài với AiiRob", "hoc_tap", 20, { bang_chung: "tu_dong", tu_cham: true })];
 const yc = (id, loai, o = {}) => ({ id, child_id: "c1", loai, phut: null, gia_tri: null, ly_do: "Để làm bài tập", trang_thai: "cho", created_at: luc(25), xu_ly_luc: null,
@@ -68,6 +68,7 @@ const coBan = {
   "POST ghep": { deviceId: "d1", token: "tok-may", dungChung: true },
   "GET nhiem-vu": { ds: DS_NV }, "POST nhiem-vu/t0/bat-dau": { luot: "l9" }, "POST luot/l9/nop": { trang_thai: "cho_duyet", nghi_trung: false },
   "POST luot/l2/nop": { trang_thai: "cho_duyet", nghi_trung: false }, "POST nhiem-vu/t4/bat-dau": { luot: "l8" }, "POST luot/l8/nop": { trang_thai: "cho_duyet" },
+  "POST nhiem-vu/t1/bat-dau": { luot: "l6" },
   "GET luot": { ds: [{ id: "l1", trang_thai: "duoc_duyet", diem: 10, ly_do: null, loi_khen: "Giỏi lắm!", nop_luc: luc(30), ten: "Rửa chén sau bữa ăn" },
     { id: "l2", trang_thai: "can_bo_sung", diem: null, ly_do: "ảnh hơi mờ một chút", loi_khen: null, nop_luc: luc(90), ten: "Rửa chén sau bữa ăn" }] },
   "POST loi-khen/k1/phan-hoi": { ok: true },
@@ -137,6 +138,7 @@ ws.onmessage = async (e) => {
   const { status, data } = tl === undefined ? { status: 404, data: { error: "khong_co_duong", message: `pha-tre.mjs chưa giả ${khoa}` } }
     : tl && typeof tl === "object" && "status" in tl ? { status: tl.status, data: tl.body } : { status: 200, data: tl };
   if (tl === undefined) console.log("   (chưa giả)", khoa);
+  if (tl?.roiMatMang) matMang = true;                        // trả xong câu này thì rớt mạng
   void goi("Fetch.fulfillRequest", { requestId, responseCode: status, responseHeaders: [{ name: "content-type", value: "application/json" }],
     body: Buffer.from(JSON.stringify(data)).toString("base64") });
 };
@@ -148,6 +150,9 @@ await goi("Fetch.enable", { patterns: [{ urlPattern: `${GOC}/api/*`, requestStag
 await goi("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 await goi("Emulation.setLocaleOverride", { locale: "vi-VN" });
 const js = async (expr) => (await goi("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true })).result?.value;
+/** Chạy hàm trong trang với tham số truyền riêng (không ghép dữ liệu vào chuỗi mã). */
+const goiHam = async (ham, ...ts) => { const { result } = await goi("Runtime.evaluate", { expression: "globalThis" });
+  return (await goi("Runtime.callFunctionOn", { functionDeclaration: ham.toString(), objectId: result.objectId, arguments: ts.map((value) => ({ value })), returnByValue: true, awaitPromise: true })).result?.value; };
 const chu = () => js("document.body.innerText");
 /** Mở `duong` với phiên Con (token) + máy đã ghép; `daXem` = các lượt đã ăn mừng (mặc định l1 — Nhà không tự mở màn ăn mừng). */
 const di = async (duong, o = {}) => {
@@ -192,18 +197,43 @@ const go = (nhan, gt) => js(`(() => { const i = [...document.querySelectorAll("i
   if (!i) return false; const s = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(i), "value").set; s.call(i, ${JSON.stringify(gt)});
   i.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`);
 /** Chụp bằng chứng trên web: bấm nút chụp ⇒ trình duyệt mở hộp chọn ảnh/camera ⇒ đưa tệp ảnh vào (như Con chụp xong). #1158: chụp xong chưa gửi —
- *  đủ ảnh thì sang «Xem lại ảnh», chỉ «Gửi Ba Mẹ» mới gửi (`chupVaGui`). */
-const chupAnh = async () => {
+ *  #1460: hình nằm ở «Hình của con», chỉ «Gửi Ba Mẹ xem» mới gửi (`chupVaGui`). `nut` = nút bấm ra hộp chọn («Chụp hình» / «Chọn từ thư viện»),
+ *  `tep` rỗng = Con huỷ hộp chọn. Trả {capture, nhieu} của ô chọn tệp, null = không mở được hộp chọn. */
+const layHinh = async (nut = "Chụp hình", tep = [ANH_TEP]) => {
   await goi("Page.setInterceptFileChooserDialog", { enabled: true });
   const mo = new Promise((ok) => { khiChonTep = ok; setTimeout(() => ok(null), 5000); });
-  await bamNhan("Chụp ảnh");
+  await bamNhan(nut);
   const p = await mo;
   khiChonTep = null;
-  if (!p) return false;
-  await goi("DOM.setFileInputFiles", { files: [ANH_TEP], backendNodeId: p.backendNodeId });
-  return true;
+  if (!p) return null;
+  const { node } = await goi("DOM.describeNode", { backendNodeId: p.backendNodeId });
+  if (tep.length) await goi("DOM.setFileInputFiles", { files: tep, backendNodeId: p.backendNodeId });
+  return { capture: node.attributes.includes("capture"), nhieu: p.mode === "selectMultiple" };
 };
-const chupVaGui = async () => (await chupAnh()) && (await doi("Ảnh rõ chưa con?")) && (await bam("Gửi Ba Mẹ"));
+const chupVaGui = async () => (await layHinh()) && (await doi("1/3 hình")) && (await bam("Gửi Ba Mẹ xem"));
+/** Các tệp hình màu trơn (đỏ, lục, lam…) để kiểm đúng hình, đúng thứ tự. */
+const MAU_HINH = { do: "#e00000", luc: "#00b000", lam: "#0000e0", vang: "#e0c000", den: "#101010" };
+const tepMau = Object.fromEntries(Object.keys(MAU_HINH).map((k) => [k, join(hoSo, `hinh-${k}.png`)]));
+const taoTepMau = async () => {
+  for (const [k, mau] of Object.entries(MAU_HINH)) {
+    const b64 = await js(`(() => { const c = document.createElement("canvas"); c.width = 60; c.height = 40; const x = c.getContext("2d"); x.fillStyle = "${mau}"; x.fillRect(0, 0, 60, 40); return c.toDataURL("image/png").split(",")[1]; })()`);
+    writeFileSync(tepMau[k], Buffer.from(b64, "base64"));
+  }
+};
+/** Tên màu + cỡ của từng hình trong bài đã gửi (giải mã JPEG thật trong trang). */
+const docHinh = (anh) => goiHam(async function (ds, mauHinh) {
+  return Promise.all(ds.map(async (u) => {
+    const i = new Image(); i.src = u; await i.decode();
+    const c = document.createElement("canvas"); c.width = c.height = 1; const x = c.getContext("2d"); x.drawImage(i, 0, 0, 1, 1); const p = x.getImageData(0, 0, 1, 1).data;
+    const lech = (m) => [1, 3, 5].reduce((t, k, n) => t + Math.abs(parseInt(m.slice(k, k + 2), 16) - p[n]), 0);
+    return { mau: Object.keys(mauHinh).sort((k, l) => lech(mauHinh[k]) - lech(mauHinh[l]))[0], rong: i.naturalWidth, cao: i.naturalHeight };
+  }));
+}, anh.map((a) => `data:${a.mime};base64,${a.base64}`), MAU_HINH);
+/** Nút có nhãn `nhan` đang mờ? null = không có nút đó. */
+const nutMo = (nhan) => goiHam(function (n) { const e = [...document.querySelectorAll("[role=button]")].filter((x) => x.getAttribute("aria-label") === n).pop();
+  return e ? e.getAttribute("aria-disabled") === "true" : null; }, nhan);
+await goi("Page.navigate", { url: "about:blank" });
+await taoTepMau();
 
 // ---------------------------------------------------------------- cổng chuẩn giao diện
 if (process.argv.includes("--giao-dien")) {
@@ -235,7 +265,10 @@ if (process.argv.includes("--giao-dien")) {
     M("con-nv-chi-tiet", "/tre/nv/t0", "Hôm nay đã làm 2/3 lần"),
     M("con-nv-chi-tiet (AiiRob)", "/tre/nv/t6", "Học với AiiRob"),
     M("con-nv-dang", "/tre/dang/l9?nv=t1", "Đang đọc sách 50 trang"),
-    M("con-chup", "/tre/chup/l9?nv=t0", "Chụp rõ việc đã làm nhé!"),
+    M("con-chup", "/tre/chup/l9?nv=t0", "Con gửi hình bằng cách nào?"),
+    M("con-chup (đã có hình, #1460)", "/tre/chup/l9?nv=t0", "2/3 hình", { sau: () => layHinh("Chọn từ thư viện", [tepMau.do, tepMau.lam]) }),
+    M("con-chup (đủ 3 hình, #1460)", "/tre/chup/l9?nv=t0", "3/3 hình", { sau: () => layHinh("Chọn từ thư viện", [tepMau.do, tepMau.lam, tepMau.luc]) }),
+    M("con-chup (tấm Thêm hình, #1460)", "/tre/chup/l9?nv=t0", "Thôi", { sau: async () => { await layHinh(); await doi("1/3 hình"); await bamNhan("Thêm hình"); } }),
     M("con-ghi-am", "/tre/chup/l9?nv=t5", "Bắt đầu ghi âm"),
     M("con-cho-duyet", "/tre/cho-duyet?diem=10", "Ba Mẹ đang xem nha!"),
     M("con-cho-duyet (mất mạng)", "/tre/cho-duyet?diem=10&xep=1", "Ba Mẹ đang xem nha!"),
@@ -344,30 +377,146 @@ await kichBan("«Mở hết» ⇒ Nhà ghi không tính phút", async () => {
   await xet(!(await chu()).includes("Xin Ba Mẹ cho vay sao"), "Mở hết ⇒ không có nút vay sao");
 });
 
-await kichBan("Nhận nhiệm vụ → chụp bằng chứng (web: camera trình duyệt) → chờ duyệt, nộp ≤ 3 chạm", async () => {
+// #1460 «Khoe Ba Mẹ»: danh sách mở thẳng màn gửi hình; chụp hoặc chọn từ thư viện, trộn được, tối đa 3 hình
+const soLan = (d) => nhatKy.filter((x) => x.d === d && !x.matMang).length;
+const baiGui = (d) => nhatKy.find((x) => x.d === d && !x.matMang)?.body ?? {};
+await kichBan("#1460 Nút trên từng việc theo trạng thái; «Khoe Ba Mẹ» → chụp 1 hình → gửi ⇒ chờ duyệt, ≤ 3 chạm", async () => {
+  kb["GET nhiem-vu"] = { ds: [...DS_NV, nv("t9", "Gấp quần áo", "viec_nha", 10, { trang_thai_con: "can_bo_sung", luot_dang: "l2", loi_nhan: "chụp rõ hơn nhé" })] };
   await di("/tre/nhiem-vu");
-  await doi("Hôm nay làm gì nào?");
+  await doi("Khoe xong việc vẫn ở đây, mai con làm tiếp.");
   await xet(coGoi("nhiem-vu"), "tải nhiệm vụ (kèm việc AiiRob tự chấm)");
-  await bam("Rửa chén sau bữa ăn");
-  await xet(await doi("Hôm nay đã làm 2/3 lần"), "chi tiết nhiệm vụ");
-  await xet(await doi("+10 sao"), "số sao của việc");
+  const nut = await js(`[...document.querySelectorAll("[role=button]")].map((e) => e.getAttribute("aria-label")).filter((x) => /^(Khoe Ba Mẹ|Vào học): /.test(x ?? ""))`);
+  await xet(JSON.stringify(nut) === JSON.stringify(["Khoe Ba Mẹ: Gấp quần áo", "Khoe Ba Mẹ: Rửa chén sau bữa ăn", "Khoe Ba Mẹ: Đọc sách 50 trang", "Khoe Ba Mẹ: Tự xếp chăn gối", "Khoe Ba Mẹ: Đọc to 1 trang truyện", "Vào học: Học 1 bài với AiiRob"]),
+    `chỉ việc chưa làm / nhờ làm lại / AiiRob có nút bấm, làm lại đứng đầu: ${JSON.stringify(nut)}`);
+  const c = await chu();
+  await xet(c.includes("Chờ Ba Mẹ xem") && c.includes("Con đã gửi hình") && c.includes("Xong") && c.includes("Đã làm 2/3 lần · +10 sao") && c.includes("Hôm nay 2/8"), "đã gửi ⇒ «Chờ Ba Mẹ xem», đủ hôm nay ⇒ «Xong», số việc đã khoe");
   cham = 0;
-  await bam("Bắt đầu rửa chén sau bữa ăn");
-  await xet(await doi("Đang rửa chén sau bữa ăn"), "Bắt đầu ⇒ màn đang làm");
-  await xet(coGoi("nhiem-vu/t0/bat-dau"), "Bắt đầu ⇒ máy chủ mở lượt");
-  await xet(await doi("Làm xong thì chụp ảnh cho Ba Mẹ nhé!"), "đồng hồ nhiệm vụ + lời nhắc nộp");
-  const tu = cham;
-  await bam("Xong · chụp ảnh nộp");
-  await xet(await doi("Ảnh 1/1 · Rửa chén sau bữa ăn"), "camera mở ngay trong app");
-  await xet(await doi("Chụp việc đã làm, đừng chụp mặt hay giấy tờ"), "dòng nhắc an toàn trên khung chụp");
-  await xet(await chupAnh(), "bấm chụp ⇒ mở camera / chọn ảnh của trình duyệt");
-  await xet(await doi("Ảnh rõ chưa con?") && await doi("Chụp lại"), "chụp xong ⇒ «Xem lại ảnh», chưa gửi");
-  await xet(!coGoi("luot/l9/nop"), "chưa bấm «Gửi Ba Mẹ» ⇒ chưa gửi gì");
-  await bam("Gửi Ba Mẹ");
+  await bamNhan("Khoe Ba Mẹ: Rửa chén sau bữa ăn");
+  await xet(await doi("Con gửi hình bằng cách nào?") && await doi("+10"), "mở thẳng màn gửi hình");
+  await xet(coGoi("nhiem-vu/t0/bat-dau") && soLan("nhiem-vu/t0/bat-dau") === 1, "máy chủ mở đúng một lượt");
+  await xet(await doi("Con đừng chụp mặt hay giấy tờ nhé."), "dòng nhắc an toàn");
+  const o = await layHinh("Chụp hình", [tepMau.do]);
+  await xet(o?.capture === true, "«Chụp hình» mở camera của máy (capture)");
+  await xet(await doi("1/3 hình") && await doi("Ba Mẹ xem xong là con được +10 sao."), "chụp xong ⇒ hình nằm trong bài, chưa gửi");
+  await xet(!coGoi("luot/l9/nop"), "chưa bấm «Gửi Ba Mẹ xem» ⇒ chưa gửi gì");
+  await go("Viết cho Ba Mẹ", "Con rửa sạch rồi ạ");
+  await bam("Gửi Ba Mẹ xem");
   await xet(await doi("Ba Mẹ đang xem nha!", 9000) && await doi("Chờ duyệt") && !(await chu())?.includes("⏳"), "gửi xong ⇒ chờ Ba Mẹ duyệt (icon, không emoji ⏳)");
-  await xet(coGoi("luot/l9/nop", (b) => b.anh?.[0]?.mime === "image/jpeg" && b.anh[0].base64.length > 10), "ảnh JPEG đã nén gửi kèm lượt");
-  await xet(cham <= 4, `nộp từ lúc bắt đầu: ${cham} chạm (≤ 4: + «Gửi Ba Mẹ» ở «Xem lại ảnh», #1158)`);
-  await xet(cham - tu <= 3, `sau khi làm xong: ${cham - tu} chạm`);
+  const b = baiGui("luot/l9/nop");
+  await xet(b.anh?.length === 1 && b.anh[0].mime === "image/jpeg" && b.anh[0].nguon === "chup" && b.ghiChu === "Con rửa sạch rồi ạ", "một hình JPEG, nguồn «chup», kèm lời con viết");
+  await xet(cham <= 3, `từ danh sách tới gửi xong: ${cham} chạm`);
+});
+
+await kichBan("#1460 Chọn 2 hình từ thư viện + chụp thêm 1 ⇒ đủ 3 hình đúng thứ tự; đủ 3 thì khoá nút lấy hình", async () => {
+  await di("/tre/chup/l9?nv=t0");
+  await doi("Con gửi hình bằng cách nào?");
+  await xet(await doi("Con thêm ít nhất 1 hình rồi mới gửi được.") && (await nutMo("Gửi Ba Mẹ xem")) === true, "chưa có hình ⇒ nút gửi mờ + nói còn thiếu gì");
+  await bam("Gửi Ba Mẹ xem");
+  await xet(!coGoi("luot/l9/nop"), "bấm nút mờ không gửi gì");
+  const o = await layHinh("Chọn từ thư viện", [tepMau.do, tepMau.luc]);
+  await xet(o?.capture === false && o.nhieu === true, "ô thư viện: chọn được nhiều hình, không ép mở camera");
+  await xet(await doi("2/3 hình"), "thêm 2 hình");
+  await layHinh("Chọn từ thư viện", []);
+  await xet((await chu()).includes("2/3 hình"), "mở thư viện rồi huỷ ⇒ hình cũ còn nguyên");
+  await bamNhan("Thêm hình");
+  await xet(await doi("Thôi"), "ô «Thêm» hỏi chụp hay chọn");
+  await sleep(600);                       // tấm trượt lên xong mới đo toạ độ nút trong tấm
+  await xet(!!(await layHinh("Chụp hình", [tepMau.lam])) && await doi("3/3 hình"), "chụp thêm 1 ⇒ đủ 3");
+  await sleep(500);
+  await xet((await nutMo("Chụp hình")) === true && (await nutMo("Chọn từ thư viện")) === true && (await nutMo("Thêm hình")) === null, "đủ 3 hình ⇒ hai nút mờ, hết ô «Thêm»");
+  await bam("Gửi Ba Mẹ xem");
+  await doi("Ba Mẹ đang xem nha!", 9000);
+  const b = baiGui("luot/l9/nop");
+  await xet(JSON.stringify((await docHinh(b.anh ?? [])).map((x) => x.mau)) === '["do","luc","lam"]' && b.anh.map((a) => a.nguon).join() === "thu_vien,thu_vien,chup", "gửi đủ 3 hình đúng thứ tự + nguồn từng hình");
+});
+
+await kichBan("#1460 Đang có 2 hình mà chọn 3 hình nữa ⇒ chỉ thêm 1; × bỏ đúng hình", async () => {
+  await di("/tre/chup/l9?nv=t0");
+  await doi("Con gửi hình bằng cách nào?");
+  await layHinh("Chọn từ thư viện", [tepMau.do, tepMau.luc]);
+  await doi("2/3 hình");
+  await layHinh("Chọn từ thư viện", [tepMau.lam, tepMau.vang, tepMau.den]);
+  await xet(await doi("3/3 hình") && await doi("Mỗi lần gửi nhiều nhất 3 hình nên chỉ thêm 1 hình."), "chỉ thêm 1 hình và nói rõ");
+  await bamNhan("Bỏ hình 2");
+  await xet(await doi("2/3 hình"), "× ⇒ còn 2 hình");
+  await bam("Gửi Ba Mẹ xem");
+  await doi("Ba Mẹ đang xem nha!", 9000);
+  await xet(JSON.stringify((await docHinh(baiGui("luot/l9/nop").anh ?? [])).map((x) => x.mau)) === '["do","lam"]', "bỏ đúng hình thứ 2");
+});
+
+await kichBan("#1460 Tệp hỏng ⇒ nhờ chọn hình khác; hình lớn được nén ≤ 300 KB, cạnh ≤ 1280, không còn EXIF; bấm Gửi hai lần ⇒ một bài", async () => {
+  await di("/tre/chup/l9?nv=t0");
+  await doi("Con gửi hình bằng cách nào?");
+  const hong = join(hoSo, "hong.jpg"), lon = join(hoSo, "lon.jpg");
+  writeFileSync(hong, Buffer.from("day khong phai hinh"));
+  await layHinh("Chọn từ thư viện", [hong]);
+  await xet(await doi("Hình này chưa mở được. Con chọn hình khác nhé.") && (await nutMo("Gửi Ba Mẹ xem")) === true, "tệp hỏng ⇒ báo, không thêm hình");
+  // hình 4000×3000 nhiễu hạt (nén khó), chèn đoạn APP1 Exif như ảnh chụp từ điện thoại
+  const goc = Buffer.from(await js(`(() => { const o = document.createElement("canvas"); o.width = 1000; o.height = 750; const x = o.getContext("2d"), d = x.createImageData(1000, 750);
+    let s = 7; for (let i = 0; i < d.data.length; i++) { s = (s * 1103515245 + 12345) % 2147483648; d.data[i] = i % 4 === 3 ? 255 : s >> 16 & 255; } x.putImageData(d, 0, 0);
+    const c = document.createElement("canvas"); c.width = 4000; c.height = 3000; const y = c.getContext("2d"); y.imageSmoothingEnabled = false; y.drawImage(o, 0, 0, 4000, 3000); return c.toDataURL("image/jpeg", 0.95).split(",")[1]; })()`), "base64");
+  const exif = Buffer.concat([Buffer.from("Exif\0\0", "latin1"), Buffer.from([0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0])]);
+  writeFileSync(lon, Buffer.concat([goc.subarray(0, 2), Buffer.from([0xff, 0xe1, 0, exif.length + 2]), exif, goc.subarray(2)]));
+  await layHinh("Chọn từ thư viện", [lon]);
+  await xet(await doi("1/3 hình", 20000), `nhận hình ${(statSync(lon).size / 1048576).toFixed(1)} MB`);
+  // hai cú bấm liền nhau, không chờ vẽ lại
+  const r = await js(`(() => { const e = [...document.querySelectorAll("[role=button]")].find((x) => x.getAttribute("aria-label") === "Gửi Ba Mẹ xem"); const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
+  await Promise.all(["mousePressed", "mouseReleased", "mousePressed", "mouseReleased"].map((type) => goi("Input.dispatchMouseEvent", { type, x: r.x, y: r.y, button: "left", clickCount: 1 })));
+  await xet(await doi("Ba Mẹ đang xem nha!", 9000), "gửi được");
+  await sleep(800);
+  await xet(soLan("luot/l9/nop") === 1, `bấm hai lần ⇒ một bài (thấy ${soLan("luot/l9/nop")})`);
+  const a = baiGui("luot/l9/nop").anh?.[0], buf = Buffer.from(a?.base64 ?? "", "base64"), [cd] = a ? await docHinh([a]) : [];
+  await xet(buf.length > 0 && buf.length <= 300 * 1024 && Math.max(cd?.rong ?? 9999, cd?.cao ?? 9999) <= 1280 && !buf.includes("Exif"), `đã nén: ${Math.round(buf.length / 1024)} KB, ${cd?.rong}×${cd?.cao}, không EXIF`);
+});
+
+await kichBan("#1460 Rớt mạng ngay sau khi bấm «Khoe Ba Mẹ» ⇒ vẫn đúng cách nộp (Viết), bài gửi đủ khi có mạng; việc trước/sau vẫn đòi 2 hình", async () => {
+  kb["GET nhiem-vu"] = { ds: [nv("t10", "Kể chuyện đi học", "hoc_tap", 10, { bang_chung: "van_ban", bang_chung_ds: ["van_ban"] }), nv("t7", "Lau sàn nhà", "viec_nha", 10, { mo_ta: "Lau sàn, chụp trước và sau", dang_cho: 1 })] };
+  kb["POST nhiem-vu/t10/bat-dau"] = { status: 200, body: { luot: "l5" }, roiMatMang: true };
+  kb["POST nhiem-vu/t7/bat-dau"] = { status: 200, body: { luot: "l7" }, roiMatMang: true };
+  kb["POST luot/l5/nop"] = { trang_thai: "cho_duyet" };
+  await di("/tre/nhiem-vu");
+  await xet(await doi("Chưa làm · +10 sao · 1 bài đang chờ Ba Mẹ xem"), "bài hôm trước chưa duyệt ⇒ hôm nay vẫn khoe được");
+  await bamNhan("Khoe Ba Mẹ: Kể chuyện đi học");
+  await xet(await doi("Kể lại 2 câu về việc con đã làm") && !(await chu()).includes("Con gửi hình bằng cách nào?"), "mất mạng ⇒ màn Viết, không phải màn gửi hình");
+  await go("Con đã làm gì?", "Hôm nay con học vẽ. Con vẽ con mèo.");
+  await bam("Gửi Ba Mẹ");
+  await xet(await doi("Lưu ở máy, gửi khi có mạng", 9000), "bài vào hàng chờ");
+  matMang = false;
+  for (let t = 0; t < 30 && !coGoi("luot/l5/nop"); t++) await sleep(500);
+  await xet(coGoi("luot/l5/nop", (b) => b.cach === "van_ban" && b.ghiChu === "Hôm nay con học vẽ. Con vẽ con mèo."), "có mạng ⇒ gửi đúng bài viết");
+  await di("/tre/nhiem-vu");
+  await doi("Lau sàn nhà");
+  await bamNhan("Khoe Ba Mẹ: Lau sàn nhà");
+  await xet(await doi("Việc này cần 2 hình trước và sau."), "mất mạng ⇒ vẫn đòi 2 hình");
+});
+
+await kichBan("#1460 Khoe lại việc Ba Mẹ nhờ làm lại: thấy lời Ba Mẹ ở mọi cách nộp, đổi cách không mất hình, hình trùng bị bỏ", async () => {
+  kb["GET nhiem-vu"] = { ds: [nv("t9", "Gấp quần áo", "viec_nha", 10, { bang_chung_ds: ["anh", "van_ban"], trang_thai_con: "can_bo_sung", luot_dang: "l2", ly_do: "chụp rõ hơn nhé", hom_nay: 1 })] };
+  await di("/tre/nhiem-vu");
+  await xet(await doi("Ba Mẹ nhờ làm lại: “chụp rõ hơn nhé”"), "danh sách hiện lý do Ba Mẹ ghi");
+  await bamNhan("Khoe Ba Mẹ: Gấp quần áo");
+  await xet(await doi("Con gửi hình bằng cách nào?") && await doi("Ba Mẹ: «chụp rõ hơn nhé»"), "mở màn gửi, có lời Ba Mẹ");
+  await xet(!nhatKy.some((x) => x.d.endsWith("/bat-dau")), "dùng lại lượt cũ, không mở lượt mới");
+  await layHinh("Chọn từ thư viện", [tepMau.do]);
+  await doi("1/3 hình");
+  await layHinh("Chọn từ thư viện", [tepMau.do]);
+  await xet(await doi("Hình này con đã chọn rồi.") && (await chu()).includes("1/3 hình"), "chọn lại đúng hình đó ⇒ không thêm");
+  await bamNhan("Nộp bằng viết");
+  await xet(await doi("Con đã làm gì?") && await doi("Ba Mẹ: «chụp rõ hơn nhé»"), "đổi sang Viết vẫn thấy lời Ba Mẹ");
+  await bamNhan("Nộp bằng ảnh");
+  await xet(await doi("1/3 hình"), "quay lại Ảnh ⇒ hình còn nguyên");
+  await bam("Gửi Ba Mẹ xem");
+  await xet(await doi("Ba Mẹ đang xem nha!", 9000) && coGoi("luot/l2/nop", (b) => b.anh?.length === 1 && b.cach === "anh"), "gửi vào đúng lượt cũ");
+});
+
+await kichBan("#1460 Việc có phút tối thiểu ⇒ màn Đang làm; chưa đủ phút thì chưa mở được màn gửi", async () => {
+  await di("/tre/nhiem-vu");
+  await doi("ít nhất 20 phút");
+  await bamNhan("Khoe Ba Mẹ: Đọc sách 50 trang");
+  await xet(await doi("Đang đọc sách 50 trang") && await doi("Làm thêm 20 phút nữa là nộp được nhé"), "vào màn Đang làm có đồng hồ");
+  await xet((await nutMo("Xong · gửi hình")) === true, "chưa đủ phút ⇒ nút gửi hình mờ");
+  await bam("Xong · gửi hình");
+  await xet(!(await chu()).includes("Con gửi hình bằng cách nào?"), "bấm nút mờ không mở màn gửi");
 });
 
 await kichBan("#1420 Tên nhiệm vụ dài hiện đủ ở danh sách, không cắt «…», không tràn ngang", async () => {
@@ -388,7 +537,7 @@ await kichBan("#1420 Tên nhiệm vụ dài hiện đủ ở danh sách, không 
 });
 
 // #1429: màn 320 hiện trọn chữ trên nút; từ 360 trở lên nút giữ nguyên (một dòng, cao và cỡ chữ như cũ)
-await kichBan("#1429 Nút «Chơi bằng sao», «Chụp lại», «Gửi Ba Mẹ» đủ chữ ở 320; 360 và 390 không đổi", async () => {
+await kichBan("#1429 Nút «Chơi bằng sao», «Gửi Ba Mẹ xem», hai nút lấy hình đủ chữ ở 320; 360 và 390 không đổi", async () => {
   const khoRong = (width) => goi("Emulation.setDeviceMetricsOverride", { width, height: 844, deviceScaleFactor: 2, mobile: true });
   const doNut = (chu) => js(`(() => { const b = [...document.querySelectorAll("[role=button]")].find((x) => x.innerText.trim() === ${JSON.stringify(chu)}); if (!b) return null;
     const e = [...b.querySelectorAll("*")].filter((x) => x.textContent === ${JSON.stringify(chu)}).pop(); if (!e) return null;
@@ -408,88 +557,75 @@ await kichBan("#1429 Nút «Chơi bằng sao», «Chụp lại», «Gửi Ba M�
       await xet(await doi("Chơi bằng sao · 1 sao = 1 phút"), `${rong}: vào Nhà`);
       await xetNut("Chơi bằng sao · 1 sao = 1 phút", rong, 46, 15.5);
       await di("/tre/chup/l9?nv=t0");
-      await doi("Ảnh 1/1 · Rửa chén sau bữa ăn");
+      await doi("Con gửi hình bằng cách nào?");
       await sleep(800);
-      await xet(await chupAnh() && await doi("Ảnh rõ chưa con?"), `${rong}: chụp ⇒ Xem lại ảnh`);
-      const lai = await xetNut("Chụp lại", rong, 52, 17), gui = await xetNut("Gửi Ba Mẹ", rong, 52, 17);
-      await xet(!!lai && !!gui && lai.phai <= gui.trai, `${rong}: hai nút không đè nhau`);
+      await xet(await layHinh() && await doi("1/3 hình"), `${rong}: chụp ⇒ có hình`);
+      await xetNut("Gửi Ba Mẹ xem", rong, 52, 17);
+      const co = rong < 390 ? 13 : 14, c = await xetNut("Chụp hình", rong, 52, co), t = await xetNut("Chọn từ thư viện", rong, 52, co);
+      await xet(!!c && !!t && c.phai <= t.trai, `${rong}: hai nút không đè nhau`);
     }
   } finally { await khoRong(390); }
 });
 
-// #1158: «Chụp lại» bỏ ảnh vừa chụp, không gửi gì; việc trước/sau chụp 2 ảnh (Ảnh 1/2 → Ảnh 2/2 → Xem lại ảnh), ✕ bỏ từng ảnh, gửi đủ các ảnh
-await kichBan("Xem lại ảnh: «Chụp lại» không gửi gì, chỉ «Gửi Ba Mẹ» mới gửi", async () => {
-  await di("/tre/chup/l9?nv=t0");
-  await doi("Ảnh 1/1 · Rửa chén sau bữa ăn");
-  await sleep(800);
-  await xet(await chupAnh() && await doi("Ảnh rõ chưa con?"), "chụp ⇒ Xem lại ảnh");
-  await bam("Chụp lại");
-  await xet(await doi("Ảnh 1/1 · Rửa chén sau bữa ăn"), "«Chụp lại» ⇒ về khung chụp, ảnh cũ bị bỏ");
-  await xet(!coGoi("luot/l9/nop"), "«Chụp lại» không gửi gì");
-  await xet(await chupVaGui(), "chụp lại rồi «Gửi Ba Mẹ»");
-  await xet(await doi("Ba Mẹ đang xem nha!", 9000), "gửi xong ⇒ chờ duyệt");
-  await xet(nhatKy.filter((x) => x.d === "luot/l9/nop" && !x.matMang).length === 1 && coGoi("luot/l9/nop", (b) => b.anh?.length === 1), "gửi đúng một lần, một ảnh");
-});
-
-await kichBan("Việc trước/sau: chụp 2 ảnh, ✕ bỏ ảnh, gửi đủ 2 ảnh", async () => {
+// #1158: việc trước/sau cần đủ 2 hình; × bỏ hình nào thì hình thêm kế tiếp vào đúng chỗ đó (giữ thứ tự trước → sau)
+await kichBan("Việc trước/sau: đủ 2 hình mới gửi được, × bỏ hình «trước» rồi thêm lại vẫn đứng đầu", async () => {
   kb["GET nhiem-vu"] = { ds: [...DS_NV, nv("t7", "Lau sàn nhà", "viec_nha", 10, { mo_ta: "Lau sàn, chụp trước và sau" })] };
   kb["POST luot/l7/nop"] = { trang_thai: "cho_duyet", nghi_trung: false };
   await di("/tre/chup/l7?nv=t7");
-  await xet(await doi("Ảnh 1/2 · Lau sàn nhà"), "việc trước/sau ⇒ «Ảnh 1/2»");
-  await sleep(800);
-  await chupAnh();
-  await xet(await doi("Ảnh 2/2 · Lau sàn nhà"), "chụp ảnh 1 ⇒ «Ảnh 2/2», chưa sang xem lại");
-  await xet(!(await chu()).includes("Ảnh rõ chưa con?"), "mới 1/2 ảnh ⇒ chưa xem lại");
-  await chupAnh();
-  await xet(await doi("Ảnh rõ chưa con?"), "chụp đủ 2 ⇒ Xem lại ảnh");
-  await xet(await bamNhan("Bỏ ảnh 1") && await doi("Ảnh 1/2 · Lau sàn nhà"), "✕ bỏ ảnh 1 (ảnh trước) ⇒ về khung chụp lại đúng «Ảnh 1/2»");
-  await chupAnh();
-  await xet(await doi("Ảnh rõ chưa con?"), "chụp lại đủ 2 ⇒ Xem lại ảnh");
-  await bam("Gửi Ba Mẹ");
+  await xet(await doi("Việc này cần 2 hình trước và sau. Con thêm 2 hình nữa nhé."), "nói cần 2 hình");
+  await layHinh("Chụp hình", [tepMau.do]);
+  await xet(await doi("Con thêm 1 hình nữa nhé.") && (await nutMo("Gửi Ba Mẹ xem")) === true, "mới 1 hình ⇒ chưa gửi được");
+  await layHinh("Chọn từ thư viện", [tepMau.luc]);
+  await xet(await doi("2/3 hình") && (await nutMo("Gửi Ba Mẹ xem")) === false, "đủ 2 hình ⇒ gửi được");
+  await bamNhan("Bỏ hình 1");
+  await xet(await doi("1/3 hình") && (await nutMo("Gửi Ba Mẹ xem")) === true, "× hình trước ⇒ lại thiếu 1");
+  await layHinh("Chụp hình", [tepMau.lam]);
+  await doi("2/3 hình");
+  await bam("Gửi Ba Mẹ xem");
   await xet(await doi("Ba Mẹ đang xem nha!", 9000), "gửi xong ⇒ chờ duyệt");
-  await xet(coGoi("luot/l7/nop", (b) => b.anh?.length === 2 && b.anh.every((a) => a.mime === "image/jpeg")), "gửi đủ 2 ảnh");
+  await xet(JSON.stringify((await docHinh(baiGui("luot/l7/nop").anh ?? [])).map((x) => x.mau)) === '["lam","luc"]', "hình trước mới vẫn đứng trước hình sau");
 });
 
 await kichBan("Việc «bấm Xong» ⇒ nộp không cần bằng chứng", async () => {
   await di("/tre/nv/t4");
   await doi("Bấm «Xong»");
-  await bam("Bắt đầu tự xếp chăn gối");
-  await doi("Làm xong bấm «Xong» là được!");
-  await bam("Xong · bấm Xong");
+  await bam("Khoe Ba Mẹ");
+  await doi("Làm xong rồi thì bấm «Xong» là được, không cần ảnh!");
+  await bam("Xong · gửi Ba Mẹ");
   await xet(await doi("Ba Mẹ đang xem nha!", 9000), "chờ Ba Mẹ duyệt");
   await xet(coGoi("luot/l8/nop", (b) => (b.anh == null || (Array.isArray(b.anh) && !b.anh.length)) && !b.ghiAm), "nộp không kèm ảnh / ghi âm");
 });
 
 // #1152: Ba Mẹ tick nhiều cách nộp (bang_chung_ds) ⇒ con thấy đủ các cách đã tick, cách chưa tick không hiện; gửi kèm `cach`.
-// #1159: việc cũ loại «video» ⇒ màn chụp ảnh.
-await kichBan("#1152 Việc nhiều cách nộp: con chọn một trong các cách Ba Mẹ tick; #1159 việc video cũ ⇒ chụp ảnh", async () => {
+// #1159: việc cũ loại «video» ⇒ màn gửi hình.
+await kichBan("#1152 Việc nhiều cách nộp: con chọn một trong các cách Ba Mẹ tick; #1159 việc video cũ ⇒ gửi hình", async () => {
   kb["GET nhiem-vu"] = { ds: [...DS_NV, nv("t7", "Tưới cây", "viec_nha", 5, { bang_chung_ds: ["anh", "ghi_am"] }), nv("t8", "Nhảy dây 10 phút", "van_dong", 5, { bang_chung: "video" })] };
   await di("/tre/nhiem-vu");
-  await xet(await doi("Chụp ảnh hoặc Ghi âm"), "danh sách ghi đủ các cách nộp của việc");
+  await xet(await doi("Gửi hình hoặc Ghi âm"), "danh sách ghi đủ các cách nộp của việc");
   await di("/tre/nv/t7");
   await xet(await doi("Ba Mẹ muốn xem — con chọn một") && await doi("Bản ghi âm") && await doi("Ảnh việc đã làm"), "chi tiết: mỗi cách một dòng");
   await di("/tre/chup/l9?nv=t7");
-  await xet(await doi("Ảnh 1/1 · Tưới cây"), "mở theo cách đầu (ảnh)");
+  await xet(await doi("Con gửi hình bằng cách nào?") && await doi("Tưới cây"), "mở theo cách đầu (hình)");
   const nut = () => js(`[...document.querySelectorAll('[role="tab"]')].map((e) => e.getAttribute("aria-label"))`);
   const ds = await nut();
   await xet(ds?.includes("Nộp bằng ảnh") && ds?.includes("Nộp bằng ghi âm") && !ds?.includes("Nộp bằng viết") && !ds?.includes("Nộp bằng xong"), `chỉ hiện cách đã tick: ${JSON.stringify(ds)}`);
-  await xet(await chupVaGui(), "chụp ⇒ xem lại ⇒ «Gửi Ba Mẹ»");
+  await xet(await chupVaGui(), "chụp ⇒ «Gửi Ba Mẹ xem»");
   await xet(await doi("Ba Mẹ đang xem nha!", 9000), "nộp ảnh ⇒ chờ duyệt");
   await xet(coGoi("luot/l9/nop", (b) => b.cach === "anh" && b.anh?.length === 1), "gửi kèm cách đã chọn");
   await di("/tre/chup/l9?nv=t7");
-  await doi("Ảnh 1/1 · Tưới cây");
+  await doi("Con gửi hình bằng cách nào?");
   await bamNhan("Nộp bằng ghi âm");
   await xet(await doi("Bắt đầu ghi âm") || await doi("Máy này chưa ghi âm được"), "đổi sang ghi âm");
   await di("/tre/chup/l9?nv=t0");
-  await doi("Ảnh 1/1 · Rửa chén sau bữa ăn");
+  await doi("Con gửi hình bằng cách nào?");
   await xet(!(await nut())?.length, "việc một cách ⇒ không hiện nút chọn cách");
   await di("/tre/chup/l9?nv=t8");
-  await xet(await doi("Ảnh 1/1 · Nhảy dây 10 phút"), "#1159: việc cũ loại video ⇒ màn chụp ảnh");
+  await xet(await doi("Con gửi hình bằng cách nào?") && await doi("Nhảy dây 10 phút"), "#1159: việc cũ loại video ⇒ màn gửi hình");
 });
 
 await kichBan("Mất mạng lúc nộp ⇒ bài vào hàng chờ trên máy, có mạng lại tự gửi", async () => {
   await di("/tre/chup/l9?nv=t0");
-  await doi("Ảnh 1/1 · Rửa chén sau bữa ăn");
+  await doi("Con gửi hình bằng cách nào?");
   await sleep(800);
   matMang = true;
   await chupVaGui();
@@ -506,7 +642,7 @@ await kichBan("Mất mạng lúc nộp ⇒ bài vào hàng chờ trên máy, có
 // #1077: hàng chờ ghi bền — tắt app lúc còn mất mạng, mở lại có mạng vẫn còn bài và tự gửi; bài gắn bé đã nộp (đổi bé ⇒ gửi bằng phiên bé đó)
 await kichBan("Mất mạng lúc nộp → tắt app → mở lại có mạng ⇒ bài còn, tự gửi", async () => {
   await di("/tre/chup/l9?nv=t0");
-  await doi("Ảnh 1/1 · Rửa chén sau bữa ăn");
+  await doi("Con gửi hình bằng cách nào?");
   await sleep(800);
   matMang = true;
   await chupVaGui();
