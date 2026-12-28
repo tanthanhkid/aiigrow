@@ -72,6 +72,40 @@ public class CocCoc1476Tests
     }
 
     [Fact]
+    public void Go_KhoaCuLoiQuyen_VanGoHetTrinhDuyetKhac_RoiBaoLoiDeThuLai()
+    {
+        var r = new FakeWebRegistry();
+        var ap = new WebPolicyApplier(r);
+        ap.Ap(Luat("a.com"), null);
+        GhiNhuBanCu(r);
+        r.NemLoiKhoa = Cu;
+        Assert.Throws<UnauthorizedAccessException>(() => ap.GoTatCa());
+        Assert.DoesNotContain(r.Ds.Keys, k => !k.StartsWith(Cu, StringComparison.Ordinal));
+        Assert.DoesNotContain(r.Dword.Keys, k => !k.StartsWith(Cu, StringComparison.Ordinal));
+        r.NemLoiKhoa = null;
+        Assert.True(ap.GoTatCa());   // lượt sau thử lại
+        KhongConKhoaCu(r);
+    }
+
+    [Fact]
+    public void LichSuTruocKhiNangBan_KhongThanhPhut_ChiTinhTabDangXem()
+    {
+        const string ngay = "2026-12-28";
+        var luc = new DateTimeOffset(2026, 12, 28, 5, 0, 0, TimeSpan.Zero);   // 12:00 giờ VN
+        NgayGiaDinh.DangKy("Asia/Ho_Chi_Minh", 420);
+        WebVisit Ghe(string thuMuc, string url) => new(url, luc, CocCoc.GiayLichSu(thuMuc, 3 * 3600), null);
+        var ds = new[] { Ghe(CocCoc.ThuMucDuLieu, "https://www.youtube.com/watch"), Ghe(@"AppData\Local\Google\Chrome\User Data", "https://vnexpress.net/a") };
+        // chưa có dữ liệu tab: Cốc Cốc vẫn đếm lượt mở nhưng 0 giây; Chrome giữ như cũ
+        var kq = WebHistory.TongHop(ds, null, "Asia/Ho_Chi_Minh");
+        var yt = Assert.Single(kq, x => x.TenMien == "youtube.com");
+        Assert.Equal((ngay, 1, 0), (yt.Ngay, yt.SoLan, yt.Giay));
+        Assert.Equal(3 * 3600, Assert.Single(kq, x => x.TenMien == "vnexpress.net").Giay);
+        // có tab đang xem ⇒ đúng số giây đã xem
+        kq = WebHistory.TongHop(ds, null, "Asia/Ho_Chi_Minh", new Dictionary<(string, string), double> { [(ngay, "youtube.com")] = 300 }, new HashSet<string> { ngay });
+        Assert.Equal(300, Assert.Single(kq, x => x.TenMien == "youtube.com").Giay);
+    }
+
+    [Fact]
     public void KhoaCu_GiaTriNguoiKhacDat_GiuNguyen()
     {
         var r = new FakeWebRegistry();

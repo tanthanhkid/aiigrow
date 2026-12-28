@@ -9,8 +9,10 @@ internal sealed class FakeWebRegistry : IWebPolicyRegistry
     public readonly Dictionary<string, List<string>> Ds = new();
     public readonly Dictionary<string, int> Dword = new();
     public int SoLanGhi;
+    public string? NemLoiKhoa;                         // ghi danh sách dưới khoá này ⇒ lỗi quyền
     public void DatDanhSach(string khoaDs, IReadOnlyList<string> muc)
     {
+        if (NemLoiKhoa != null && khoaDs.StartsWith(NemLoiKhoa, StringComparison.Ordinal)) throw new UnauthorizedAccessException("Access to the registry key is denied.");
         SoLanGhi++;
         if (muc.Count == 0) { if (Ds.Remove(khoaDs)) SoMucDaXoa++; } else Ds[khoaDs] = muc.ToList();
     }

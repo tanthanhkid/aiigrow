@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -300,7 +301,9 @@ public sealed class WebPolicyApplier
         if (vt == _daAp) return false;
         try
         {
-            if (p == null) GoCocCocCu();   // trước vòng dưới: khoá «CocCoc» chỉ trống (gỡ được) khi khoá con «Browser» đã đi
+            // gỡ: trước vòng dưới (khoá «CocCoc» chỉ trống khi khoá con «Browser» đã đi); lỗi quyền ở khoá cũ thì vẫn gỡ xong mọi trình duyệt rồi mới báo lỗi
+            ExceptionDispatchInfo? loiKhoaCu = null;
+            if (p == null) try { GoCocCocCu(); } catch (Exception e) { loiKhoaCu = ExceptionDispatchInfo.Capture(e); }
             foreach (var t in WebPolicyKeys.TatCa)
             {
                 _reg.DatDanhSach(t.Khoa + "\\" + WebPolicyKeys.DsChan, chan);
@@ -317,6 +320,7 @@ public sealed class WebPolicyApplier
             }
             // đang áp luật: khoá cũ không có tác dụng gì ⇒ gỡ lỗi không được làm hỏng luật vừa ghi (lần ghi lại định kỳ gỡ tiếp)
             if (p != null) try { GoCocCocCu(); } catch { }
+            loiKhoaCu?.Throw();
         }
         catch { _daAp = null; throw; }   // lần sau thử lại
         _daAp = vt;

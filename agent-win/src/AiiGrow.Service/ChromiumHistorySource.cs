@@ -14,7 +14,7 @@ public sealed class ChromiumHistorySource
         @"AppData\Local\Google\Chrome\User Data",
         @"AppData\Local\Microsoft\Edge\User Data",
         @"AppData\Local\BraveSoftware\Brave-Browser\User Data",
-        @"AppData\Local\CocCoc\Browser\User Data",
+        CocCoc.ThuMucDuLieu,
     };
 
     private static readonly HashSet<string> BoQua = new(StringComparer.OrdinalIgnoreCase)
@@ -61,7 +61,7 @@ public sealed class ChromiumHistorySource
                 {
                     var tep = Path.Combine(hs, "History");
                     if (!File.Exists(tep)) continue;
-                    try { kq.AddRange(DocMot(tep, tu)); } catch { /* khoá / hỏng tệp: bỏ lượt này, lần sau thử lại */ }
+                    try { kq.AddRange(DocMot(tep, tu).Select(v => v with { GiayO = CocCoc.GiayLichSu(rel, v.GiayO) })); } catch { /* khoá / hỏng tệp: bỏ lượt này, lần sau thử lại */ }
                 }
             }
         return kq;

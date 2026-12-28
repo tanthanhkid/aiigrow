@@ -10,6 +10,13 @@ public static class CocCoc
     public const string TenRieng = "coccoc.exe";
     private const string DuoiCai = @"\CocCoc\Browser\Application\" + Exe;
 
+    /// <summary>Thư mục dữ liệu (lịch sử duyệt web), tính từ hồ sơ Windows của Con.</summary>
+    public const string ThuMucDuLieu = @"AppData\Local\CocCoc\Browser\User Data";
+
+    /// <summary>Số giây ở trang lấy từ lịch sử (visit_duration). Cốc Cốc ⇒ luôn 0: ngày nâng bản, lịch sử trước đó (cả tab mở sẵn) sẽ bị trừ sao dồn một lần.
+    /// Phút Cốc Cốc chỉ lấy từ tab đang xem (<see cref="TabDangXem"/>); lịch sử chỉ để đếm lượt mở và quy tiêu đề ra tên miền.</summary>
+    public static double GiayLichSu(string thuMucTrinhDuyet, double giay) => thuMucTrinhDuyet == ThuMucDuLieu ? 0 : giay;
+
     /// <summary>Tệp chạy là Cốc Cốc thật (bản cài cả máy lẫn bản cài theo người dùng).</summary>
     public static bool LaThat(string? duongDan) =>
         duongDan != null && duongDan.Replace('/', '\\').EndsWith(DuoiCai, StringComparison.OrdinalIgnoreCase);

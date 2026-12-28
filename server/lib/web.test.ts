@@ -167,6 +167,10 @@ test("#1481 nhà đã thêm Zalo (luật chat.zalo.me) ⇒ mở luôn zalo.me v�
   for (const w of [cs(), cs(zalo("chan")), cs(zalo("giai_tri"))]) assert.ok(!w.cho.some((m) => /zalo|zadn/.test(m)));
   assert.ok(!cs(zalo("hoc"), { muc: "zadn.vn", loai: "chan" }).cho.includes("zadn.vn"), "Ba Mẹ chặn đích danh thì không tự mở");
   assert.ok(!cs({ muc: "khongzalo.me", loai: "hoc" }).cho.includes("zalo.me"));
+  for (const muc of ["id.zalo.me", "oa.zalo.me"]) {
+    assert.ok(!web.tenMienDiKem([muc]).includes("zalo.me"), `${muc} không mở cả zalo.me`);
+    assert.ok(!cs({ muc, loai: "hoc" }).cho.some((m) => m === "zalo.me" || m === "chat.zalo.me"), muc);
+  }
 });
 
 test("#1329 thêm tiktok.com ⇒ mọi đường dẫn trong trang mở được: kèm tên miền video/ảnh; tên miền con (m.tiktok.com) cũng kèm", () => {
