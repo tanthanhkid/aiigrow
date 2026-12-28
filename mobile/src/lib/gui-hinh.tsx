@@ -127,7 +127,7 @@ export function GuiHinh({ bai, ten, moTa, ic, sao, can, loiNhan, gui, dangChay, 
     <ManD lui={lui} tieu="Khoe Ba Mẹ" phai={sao ? <SaoD chu={`+${sao}`} /> : undefined} banPhim day={<>
       <LoiD loi={loi} />
       <ChuD co={14} mau={D.chu2} giua>{thieu ?? (sao ? `Ba Mẹ xem xong là con được +${sao} sao.` : "Ba Mẹ sẽ xem hình con gửi.")}</ChuD>
-      <NutD chu="Gửi Ba Mẹ xem" ic="gui" dangChay={dangChay} tat={!!thieu || dangLay} bam={() => { setNhac(null); gui(ds, chu.trim() || undefined); }} />
+      <NutD chu="Gửi Ba Mẹ xem" ic="gui" du dangChay={dangChay} tat={!!thieu || dangLay} bam={() => { setNhac(null); gui(ds, chu.trim() || undefined); }} />
       {doi}
     </>}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
