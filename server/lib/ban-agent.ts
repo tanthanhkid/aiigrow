@@ -79,6 +79,7 @@ export const BAN_AGENT_WINDOWS = {
  *  `gh release create mac-<bản>` ở repo public tanthanhkid/aiigrow-tai → điền sha256 của đúng tệp → next.config chuyển /tai/AiiGrow-<bản>.pkg sang Release.
  *  agent Mac TỰ cập nhật từ bản 0.1.1 (hỏi lúc khởi động + theo chuKyKiemPhut từ 0.1.6, bản cũ hơn mỗi 6 giờ; 0.1.0 phải cài tay một lần). Agent chỉ theo 302 tới github.com/tanthanhkid/aiigrow-tai/releases/download/ + máy chủ tệp Release,
  *  kiểm sha256 + chữ ký «Developer ID Installer: TAN THANH TRAN (ADUL7HT969)» trước khi cài — phát bản mới phải ký đúng chứng chỉ đó và điền sha256 của đúng tệp. */
+// 0.1.26 (28/12, #331 hết sao tại máy thì web «Tính phút» đóng cùng lúc với app, #1420 tên nhiệm vụ dài hiện đủ, #1394 trang .edu và app học tự «Không tính phút» — PR #1454 #1424 #1397, bản #1425): build-pkg.sh từ 3dd1d8d0 (main), notarize Accepted; sha256 đo trên tệp tải về từ Release mac-0.1.26.
 // 0.1.25 (11/12, #1136 hỏi «Con còn nhiệm vụ nào chưa làm không?» khi mở máy — PR #1224, bản #1227): build-pkg.sh từ 6b505362 (main), notarize Accepted; sha256 đo trên tệp tải về từ Release mac-0.1.25.
 // 0.1.24 (10/12, #1180 hình kho 55 hình của việc, #1139 hướng dẫn lấy mã 6 số — PR #1191 #1146, bản #1197): build-pkg.sh từ 1b37efb2 (main), notarize Accepted; sha256 đo trên tệp tải về từ Release mac-0.1.24.
 // 0.1.23 (09/12, #1105 cấu hình ghi an toàn + bản dự phòng, #1107 khay «Máy cần ghép lại», #1093–#1095 mã Ba Mẹ chỉ «Đăng xuất» — PR #1106 #1109 #1108, bản #1115): build-pkg.sh từ 04c8b039 (main), notarize Accepted; sha256 đo trên tệp tải về từ Release mac-0.1.23.
@@ -99,9 +100,9 @@ export const BAN_AGENT_WINDOWS = {
 // notarize Accepted; sha256 đo trên tệp tải về từ Release mac-0.1.8. (0.1.7: commit 562fabc, PR #174 + #176.)
 export const BAN_AGENT_MAC = {
   chuKyKiemPhut: CHU_KY_KIEM_PHUT,
-  version: "0.1.25",
-  url: "https://aiigrow.aiilab.vn/tai/AiiGrow-0.1.25.pkg",
-  sha256: "179a5b2f2c28002023acc716461c57893dc52f3ba936007bbd8dae16a415c3cc",
+  version: "0.1.26",
+  url: "https://aiigrow.aiilab.vn/tai/AiiGrow-0.1.26.pkg",
+  sha256: "9a7ba439951c5512f9ee41b77424883596dbbf7c2da59b55698bcbc7610b0436",
 } as const;
 
 /** Bản app Con Android (agent-android, vn.aiilab.aiigrow.con, APK ký khoá phát hành aiigrow-con — chứng chỉ SHA-256 ED:65:…:C5:93).
@@ -111,6 +112,7 @@ export const BAN_AGENT_MAC = {
  *  Phát bản: tăng versionCode/versionName trong agent-android/app/build.gradle.kts → assembleRelease (ky.env) → `gh release create
  *  con-android-<bản>` ở tanthanhkid/aiigrow-tai, tệp AiiGrow-Con-android.apk → điền ba giá trị dưới (sha256 của đúng tệp tải về từ Release)
  *  → sửa redirect /tai/aiigrow-con.apk trong next.config. versionCode PHẢI khớp APK (app kiểm, lệch ⇒ không cài). */
+// 0.3.18 (28/12, #1467 Kế hoạch của con + gửi hình từ máy con, #1420 tên nhiệm vụ dài hiện đủ, #1394 trang .edu và app học tự «Không tính phút», #1367–#1369 chặn gỡ / khôi phục gốc và báo Ba Mẹ khi quyền bị tắt — PR #1488 #1424 #1397 #1370 #1371, bản #1491): assembleRelease khoá aiigrow-con từ 3dd1d8d0 (main); sha256 đo trên tệp tải về từ Release con-android-0.3.18.
 // 0.3.16 (11/12, #1136 hỏi «Con còn nhiệm vụ nào chưa làm không?» khi mở máy — PR #1225 + sửa build #1227): assembleRelease khoá aiigrow-con từ 6b505362 (main); sha256 đo trên tệp tải về từ Release con-android-0.3.16.
 // 0.3.15 (10/12 tối, #1091 «Mở máy cho Ba Mẹ» / «Gỡ máy này» chọn việc trước, nhập mã sau — PR #1208, bản #1194): assembleRelease khoá aiigrow-con từ cf0c433c (main); sha256 đo trên tệp tải về từ Release con-android-0.3.15.
 // 0.3.14 (10/12, #1139 hướng dẫn lấy mã 6 số — PR #1146, bản #1197): assembleRelease khoá aiigrow-con từ 1b37efb2 (main); sha256 đo trên tệp tải về từ Release con-android-0.3.14.
@@ -133,10 +135,10 @@ export const BAN_AGENT_MAC = {
 // 0.2.4 (05/11, quỹ phút, ngoại lệ, 2 chế độ chặn, bỏ PIN, sao — PR #185): assembleRelease khoá aiigrow-con từ commit 3a43ca0 (tag phathanh-0511-src, PR #190);
 // sha256 đo trên tệp tải về từ Release con-android-0.2.4. (0.2.3: commit 68d44f6, PR #128.)
 export const BAN_CON_ANDROID = {
-  version: "0.3.16",
-  versionCode: 25,
-  url: "https://aiigrow.aiilab.vn/tai/AiiGrow-Con-0.3.16.apk",
-  sha256: "84433e6a7d1895f409c392c29b79a358eae4a8e427c59f18f1e42b1e2f743283",
+  version: "0.3.18",
+  versionCode: 27,
+  url: "https://aiigrow.aiilab.vn/tai/AiiGrow-Con-0.3.18.apk",
+  sha256: "333e90b34f03e017d6b179dd5eff7a5017fab88c84110e6bd9998f0526c4e6b1",
 } as const;
 
 /** Đổi host của URL gói sang CHÍNH máy chủ được hỏi (`origin` https — vd staging): agent Mac/Android chỉ nhận gói cùng host với máy chủ
