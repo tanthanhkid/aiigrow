@@ -83,7 +83,7 @@ public sealed class WebHistoryWorker : BackgroundService
                 var luc = DateTimeOffset.Now;
                 if (_store.Load() is not { Paired: true } cfg) continue;
                 var visits = _src.Doc(ChromiumHistorySource.HoSoCanDoc(cfg), WebHistory.MocDoc(luc));
-                _rt.NhanTrang.Nap(visits, luc, _src.DocDu);
+                _rt.NhanTrang.Nap(visits, luc, _src.DocDu, _src.Thieu);
             }
             catch (Exception e) when (e is not OperationCanceledException) { _log.LogDebug("Đọc lại lịch sử web lỗi: {m}", e.Message); }
         }
@@ -102,7 +102,7 @@ public sealed class WebHistoryWorker : BackgroundService
         var webDaDem = _rt?.WebDaDem ?? 0;   // chốt TRƯỚC khi quy sổ tab: giây đếm sau mốc này để lượt sau
         var lucDoc = DateTimeOffset.Now;
         var visits = _src.Doc(hoSo, WebHistory.MocDoc(lucDoc));
-        _rt?.NhanTrang.Nap(visits, lucDoc, _src.DocDu);
+        _rt?.NhanTrang.Nap(visits, lucDoc, _src.DocDu, _src.Thieu);
         Dictionary<(string Ngay, string Mien), double>? giayTab = null;
         HashSet<string>? ngayTheoDoi = null;
         Dictionary<string, double>? chuaQuy = null;

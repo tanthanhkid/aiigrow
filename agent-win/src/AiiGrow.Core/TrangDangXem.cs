@@ -189,17 +189,20 @@ public sealed class NhanTrang
     private Dictionary<string, HashSet<string>> _bang = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, NhomDuoi> _duoi = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _hoSo = new(StringComparer.OrdinalIgnoreCase);   // tên hồ sơ trình duyệt đã học được («Bé Na») — chỉ tên, không nhớ trang
-    private readonly List<(string TieuDe, DateTimeOffset Tu)> _chuaRo = new();
+    private readonly List<(string TieuDe, DateTimeOffset Tu, string? Exe)> _chuaRo = new();
     private DateTimeOffset _docLuc = DateTimeOffset.MinValue;
     private string? _cho;
     private DateTimeOffset _choTu, _thay;
     private bool _xong;
     private HashSet<string>? _nhanDuoi;   // các host đã nhận theo đuôi cho lần mở này
     private string? _exe;
+    private IReadOnlyCollection<string> _thieu = Array.Empty<string>();
 
     /// <param name="luc">Lúc BẮT ĐẦU đọc lịch sử.</param>
     /// <param name="du">false = có tệp lịch sử không đọc được ⇒ giữ thêm bảng cũ và không dời mốc: chưa chắc trang vừa mở đã có trong bảng.</param>
-    public void Nap(IEnumerable<WebVisit> visits, DateTimeOffset luc, bool du = true)
+    /// <param name="thieu">Thư mục các trình duyệt có tệp đã bỏ vì hỏng mãi (<see cref="SoTepHong"/>) ⇒ tab của chính trình duyệt đó không được kết luận chắc
+    /// theo tiêu đề trùng: bảng chỉ còn lịch sử của trình duyệt / hồ sơ khác.</param>
+    public void Nap(IEnumerable<WebVisit> visits, DateTimeOffset luc, bool du = true, IReadOnlyCollection<string>? thieu = null)
     {
         var moi = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         foreach (var v in visits)
@@ -218,12 +221,12 @@ public sealed class NhanTrang
                 foreach (var (t, host) in _bang)
                     if (moi.TryGetValue(t, out var coRoi)) coRoi.UnionWith(host); else moi[t] = host;
             var duoi = GomDuoi(moi);
-            _bang = moi; _duoi = duoi;
+            _bang = moi; _duoi = duoi; _thieu = thieu ?? Array.Empty<string>();
             if (!du) return;
             if (luc > _docLuc) _docLuc = luc;
             // lịch sử đã đọc sau khi tab mở, không có đúng tiêu đề đó mà có phần trước đuôi ⇒ đuôi là tên hồ sơ trình duyệt («… - Bé Na»)
-            foreach (var (t, tu) in _chuaRo)
-                if (luc >= tu.AddSeconds(ChoGiay) && !moi.ContainsKey(t) && Tach(t) is { } x && moi.ContainsKey(x.Dau)) _hoSo.Add(x.Duoi);
+            foreach (var (t, tu, exe) in _chuaRo)
+                if (!Thieu(exe) && luc >= tu.AddSeconds(ChoGiay) && !moi.ContainsKey(t) && Tach(t) is { } x && moi.ContainsKey(x.Dau)) _hoSo.Add(x.Duoi);
             _chuaRo.RemoveAll(x => luc >= x.Tu.AddSeconds(ChoLanHaiGiay));
             _hoSo.RemoveWhere(duoi.ContainsKey);   // có trang thật mang đuôi này ⇒ không phải tên hồ sơ
         }
@@ -263,7 +266,7 @@ public sealed class NhanTrang
             if (ds != null)
             {
                 // trùng tên với trang đã vào trước đây: chỉ chắc khi lịch sử đã đọc sau lúc tab này mở
-                _xong = _docLuc >= _choTu.AddSeconds(ChoGiay) || (_nhanDuoi != null && ds.IsSubsetOf(_nhanDuoi));
+                _xong = (_docLuc >= _choTu.AddSeconds(ChoGiay) && !Thieu(exe)) || (_nhanDuoi != null && ds.IsSubsetOf(_nhanDuoi));
                 return new(ds.ToList(), _xong);
             }
             if (Tach(goc) is { } y && !LaHoSo(y.Duoi) && !TenTrinhDuyet.IsMatch(y.Duoi)
@@ -274,10 +277,10 @@ public sealed class NhanTrang
                 _xong = true;
                 return new(nhom.Host.ToList(), true);   // mọi host của đuôi: XetTrang chỉ kết luận khi tất cả cùng một phía
             }
-            if (!_chuaRo.Any(c => c.TieuDe == tieuDe))
+            if (!_chuaRo.Any(c => c.TieuDe == tieuDe && c.Exe == exe))
             {
                 if (_chuaRo.Count >= 20) _chuaRo.RemoveAt(0);
-                _chuaRo.Add((tieuDe, now));
+                _chuaRo.Add((tieuDe, now, exe));
             }
             return HostTab.Khong;
         }
@@ -292,6 +295,8 @@ public sealed class NhanTrang
             return (tuoi >= ChoGiay && _docLuc < _choTu.AddSeconds(ChoGiay)) || (tuoi >= ChoLanHaiGiay && _docLuc < _choTu.AddSeconds(ChoLanHaiGiay));
         }
     }
+
+    private bool Thieu(string? exe) => _thieu.Any(d => SoTepHong.Cua(d, exe));
 
     private bool LaHoSo(string duoi) => HoSoMacDinh.IsMatch(duoi) || _hoSo.Contains(duoi);
 

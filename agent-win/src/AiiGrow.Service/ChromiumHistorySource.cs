@@ -46,14 +46,21 @@ public sealed class ChromiumHistorySource
         return ds;
     }
 
-    /// <summary>Lần <see cref="Doc"/> vừa rồi đọc được mọi tệp lịch sử có trên máy.</summary>
+    /// <summary>Lần <see cref="Doc"/> vừa rồi đọc được mọi tệp lịch sử có trên máy, không kể tệp đã bỏ vì hỏng mãi (<see cref="SoTepHong"/>).</summary>
     public bool DocDu { get; private set; }
+
+    /// <summary>Thư mục trình duyệt có tệp đã bỏ ở lần đọc vừa rồi.</summary>
+    public IReadOnlyCollection<string> Thieu { get; private set; } = Array.Empty<string>();
+
+    private readonly SoTepHong _hong = new();
 
     private readonly Dictionary<string, (string VanTay, DateTimeOffset Tu, List<WebVisit> Ds)> _nho = new(StringComparer.OrdinalIgnoreCase);
 
     public List<WebVisit> Doc(IEnumerable<string> hoSo, DateTimeOffset tu)
     {
         DocDu = true;
+        var thieu = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Hong(string duong, string? vanTay, string rel) { if (_hong.Hong(duong, vanTay)) thieu.Add(rel); else DocDu = false; }
         var kq = new List<WebVisit>();
         foreach (var user in hoSo)
             foreach (var rel in ThuMucTrinhDuyet)
@@ -62,29 +69,30 @@ public sealed class ChromiumHistorySource
                 if (!Directory.Exists(goc)) continue;
                 IEnumerable<string> cacHoSo;
                 try { cacHoSo = Directory.EnumerateDirectories(goc).Where(d => { var n = Path.GetFileName(d); return n == "Default" || n.StartsWith("Profile ", StringComparison.Ordinal); }).ToList(); }
-                catch { DocDu = false; continue; }
+                catch { Hong(goc, null, rel); continue; }
+                _hong.DocDuoc(goc);
                 foreach (var hs in cacHoSo)
                 {
                     var tep = Path.Combine(hs, "History");
                     if (!File.Exists(tep)) continue;
-                    try { kq.AddRange(DocMot(tep, tu).Select(v => v with { GiayO = CocCoc.GiayLichSu(rel, v.GiayO) })); } catch { /* khoá / hỏng tệp: bỏ lượt này, lần sau thử lại */ }
+                    var vt = VanTayLichSu.Lay(tep);   // lấy TRƯỚC khi chép: trình duyệt ghi giữa chừng ⇒ lần sau đọc lại
+                    if (_hong.KhoiDoc(tep, vt)) { thieu.Add(rel); continue; }
+                    try { kq.AddRange(DocMot(tep, tu, vt).Select(v => v with { GiayO = CocCoc.GiayLichSu(rel, v.GiayO) })); _hong.DocDuoc(tep); }
+                    catch (Exception e) { Hong(tep, e is IOException or UnauthorizedAccessException ? null : vt, rel); }   // khoá / hỏng tệp: bỏ lượt này, lần sau thử lại
                 }
             }
+        Thieu = thieu;
         return kq;
     }
 
     /// <summary>Tệp chưa đổi từ lần đọc trước (<see cref="VanTayLichSu"/>) ⇒ dùng lại kết quả, không chép tệp.</summary>
-    private List<WebVisit> DocMot(string tep, DateTimeOffset tu)
+    private List<WebVisit> DocMot(string tep, DateTimeOffset tu, string? vt)
     {
-        var vt = VanTayLichSu.Lay(tep);   // lấy TRƯỚC khi chép: trình duyệt ghi giữa chừng ⇒ lần sau đọc lại
         if (vt != null && _nho.TryGetValue(tep, out var cu) && cu.VanTay == vt && cu.Tu <= tu) return cu.Ds.Where(v => v.Luc >= tu).ToList();
-        try
-        {
-            var ds = DocTep(tep, tu);
-            if (vt != null) _nho[tep] = (vt, tu, ds); else _nho.Remove(tep);
-            return ds;
-        }
-        catch { DocDu = false; _nho.Remove(tep); throw; }
+        _nho.Remove(tep);
+        var ds = DocTep(tep, tu);
+        if (vt != null) _nho[tep] = (vt, tu, ds);
+        return ds;
     }
 
     private static List<WebVisit> DocTep(string tepGoc, DateTimeOffset tu)

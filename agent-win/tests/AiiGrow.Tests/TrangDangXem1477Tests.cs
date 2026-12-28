@@ -343,6 +343,81 @@ public class TrangDangXem1477Tests
         Assert.True(XetLuc(m, "Đăng nhập", 19).ViPham);
     }
 
+    private const string ThuMucChrome = @"AppData\Local\Google\Chrome\User Data", ThuMucEdge = @"AppData\Local\Microsoft\Edge\User Data";
+
+    [Fact]
+    public void MotTepLichSuDocHong_KhongChanTepKhac()
+    {
+        var s = new SoTepHong();
+        Assert.False(s.Hong("a", "x"));      // lượt đầu: có thể trình duyệt đang ghi ⇒ chưa đọc đủ
+        Assert.False(s.KhoiDoc("a", "x"));
+        Assert.True(s.Hong("a", "x"));       // đúng nội dung đó lại hỏng ⇒ bỏ, khỏi chép lại
+        Assert.True(s.KhoiDoc("a", "x"));
+        Assert.False(s.KhoiDoc("a", "y"));   // nội dung đổi ⇒ thử lại
+        Assert.False(s.KhoiDoc("a", null));
+        Assert.False(s.KhoiDoc("b", "x"));
+
+        // tệp hỏng của Edge đã bỏ: tab Chrome vẫn được kết luận
+        var n = new NhanTrang();
+        n.Nap(new[] { Roblox }, T, true, new[] { ThuMucEdge });
+        XetTrang.XetTab("chrome.exe", true, "Đăng nhập", HetSaoRoblox(), n, T.AddSeconds(1));
+        n.Nap(new[] { Roblox }, T.AddSeconds(15), true, new[] { ThuMucEdge });
+        Assert.True(XetTrang.XetTab("chrome.exe", true, "Đăng nhập", HetSaoRoblox(), n, T.AddSeconds(16)).ViPham);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TepLichSuDocHongLienTiep_CoTran(bool moDuoc)
+    {
+        var s = new SoTepHong();
+        for (var i = 1; i < SoTepHong.ToiDa; i++) Assert.False(s.Hong("a", moDuoc ? "x" + i : null));
+        Assert.True(s.Hong("a", moDuoc ? "y" : null));
+        Assert.True(s.Hong("a", moDuoc ? "z" : null));   // chưa đọc lại được thì vẫn bỏ
+    }
+
+    [Fact]
+    public void TepLichSuDocHongMotLan_DocLaiDuoc_TinhLaiTuDau()
+    {
+        var s = new SoTepHong();
+        Assert.False(s.Hong("a", "x"));
+        s.DocDuoc("a");
+        Assert.False(s.KhoiDoc("a", "x"));
+        Assert.False(s.Hong("a", "x"));
+    }
+
+    [Fact]
+    public void TepLichSuCuaTrinhDuyetDangMoBiBo_KhongKetLuanTheoTieuDeTrung()
+    {
+        var n = new NhanTrang();
+        var thieu = new[] { ThuMucChrome };
+        var ds = BaVideo().Append(Roblox).Append(Ghe("https://www.roblox.com/a", "Bài 5")).ToArray();
+        n.Nap(ds, T, true, thieu);
+        XetTrang.XetTab("chrome.exe", true, "Đăng nhập", HetSaoRoblox(), n, T.AddSeconds(1));
+        n.Nap(ds, T.AddSeconds(50), true, thieu);
+        Assert.False(XetTrang.XetTab("chrome.exe", true, "Đăng nhập", HetSaoRoblox(), n, T.AddSeconds(26)).ViPham);
+        Assert.False(n.CanDoc(T.AddSeconds(51)));   // không đọc lại mãi
+        // tiêu đề lạ: không học nhầm tên trang thành tên hồ sơ
+        XetTrang.XetTab("chrome.exe", true, "Bài 5 - VioEdu", HetSaoRoblox(), n, T.AddSeconds(52));
+        n.Nap(ds, T.AddSeconds(70), true, thieu);
+        Assert.Empty(n.Tim("Bài 5 - VioEdu", T.AddSeconds(71), "chrome.exe").Host);
+        // đuôi của một trang quen vẫn nhận
+        Assert.True(XetTrang.XetTab("chrome.exe", true, "Clip mới - YouTube", Luat(hetSao: true), n, T.AddSeconds(72)).ViPham);
+        // tệp đọc lại được ⇒ kết luận như thường
+        n.Nap(ds, T.AddSeconds(73));
+        XetTrang.XetTab("chrome.exe", true, "Đăng nhập", HetSaoRoblox(), n, T.AddSeconds(74));
+        n.Nap(ds, T.AddSeconds(90));
+        Assert.True(XetTrang.XetTab("chrome.exe", true, "Đăng nhập", HetSaoRoblox(), n, T.AddSeconds(91)).ViPham);
+    }
+
+    [Theory]
+    [InlineData(ThuMucChrome, "chrome.exe", true)]
+    [InlineData(ThuMucEdge, "msedge.exe", true)]
+    [InlineData(ThuMucEdge, "chrome.exe", false)]
+    [InlineData(@"AppData\Local\CocCoc\Browser\User Data", "browser.exe", true)]
+    [InlineData(ThuMucChrome, "browser.exe", false)]
+    public void TepLichSu_CuaTrinhDuyetNao(string thuMuc, string exe, bool dung) => Assert.Equal(dung, SoTepHong.Cua(thuMuc, exe));
+
     [Fact]
     public void VanTayLichSu_DoiKhiNoiDungHoacWalDoi()
     {
