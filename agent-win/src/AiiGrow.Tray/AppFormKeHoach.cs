@@ -31,6 +31,8 @@ internal sealed partial class AppForm
     private string? _vK;              // khoá việc đang sửa (null = thêm mới)
     private int _vSo = 1;
     private string _vCach = "anh";
+    private string? _vCachVon;        // cách khoe lúc mở việc ra sửa (null = thêm mới)
+    private Func<bool> _coMicro = GhiAm.CoMicro;
     private Button? _vNut;
     private string _lichNgay = "";    // ngày đang chọn trên lịch
     private string _lichThang = "";   // một ngày thuộc tháng đang hiện
@@ -74,8 +76,8 @@ internal sealed partial class AppForm
         {
             var (con, doi) = (_s.BeId, _khDoi);
             var r = await HvApi.GoiAsync("GET", "ke-hoach", null, con);
-            if (IsDisposed || con != _s.BeId) return;
-            if (doi != _khDoi) { _khTaiLai = true; return; }   // vừa gửi / xoá xong trong lúc tải: bản này đã cũ
+            if (IsDisposed) return;
+            if (con != _s.BeId || doi != _khDoi) { _khTaiLai = true; return; }   // vừa đổi bé, hoặc vừa gửi / xoá xong trong lúc tải: bản này đã cũ
             var d = r.Ok ? HocVienView.Parse<HvDsKeHoach>(r.Data) : null;
             if (d != null && DungMoc(d.Moc)) DatKeHoach(d);
             else _khLoi = r.Loi ?? "Chưa tải được kế hoạch. Con thử lại nhé.";
@@ -194,7 +196,7 @@ internal sealed partial class AppForm
             if (chon == 0) { LapKeHoach(null); return; }
             if (chon != 1) return;
         }
-        (_khSua, _nhap, _nhapBao) = (null, KhNhapView.ChonLai(kh, KhoaMoi(), KhMocNay), null);
+        (_khSua, _nhap, _nhapBao) = (null, KhNhapView.ChonLai(kh, KhoaMoi(), KhMocNay, _coMicro()), null);
         SangKh(ManKh.Lap);   // chưa ghi đè bản nháp cũ: chỉ khi con sửa hoặc gửi
     }
 
@@ -413,6 +415,9 @@ internal sealed partial class AppForm
     }
 
     private bool KhMatMang => _kn.Loai == KetNoi.MatKetNoi;
+    private bool _khVeMatMang;        // màn lập đang hiện thẻ «Mất mạng» hay không
+    /// <summary>Trạng thái khay đổi (phút chơi, sao, kết nối…) lúc con đang lập: không dựng lại màn (ngắt bộ gõ tiếng Việt), trừ khi thẻ «Mất mạng» của màn lập phải đổi.</summary>
+    private bool KhHoanVe => _muc == MucApp.KeHoach && DangNhapKh && (_khMan != ManKh.Lap || _khVeMatMang == KhMatMang);
 
     // ---------------------------------------------------------------- danh sách
 
@@ -530,6 +535,7 @@ internal sealed partial class AppForm
 
     private void VeLapKh(KhNhap n)
     {
+        _khVeMatMang = KhMatMang;
         var daGui = n.Ban > 0;   // sửa bản đã gửi: ngày giữ nguyên, việc có nhãn, bỏ rồi lấy lại được
         IReadOnlyList<HvViecKh> cu = daGui && _khSua != null ? _khSua.Viec : Array.Empty<HvViecKh>();
         var moc = KhMocNay;
@@ -627,7 +633,7 @@ internal sealed partial class AppForm
     private void MoViecKh(KhViecNhap? v)
     {
         if (_khGui) return;
-        (_vK, _vSo, _vCach) = (v?.K, v?.SoLan ?? 1, v?.Cach ?? "anh");
+        (_vK, _vSo, _vCach, _vCachVon) = (v?.K, v?.SoLan ?? 1, v?.Cach ?? "anh", v?.Cach);
         _vTen.Text = v?.Ten ?? "";
         SangKh(ManKh.Viec);
         if (_vTen.Parent != null && ContainsFocus) _vTen.Focus();
@@ -641,8 +647,9 @@ internal sealed partial class AppForm
         _content.Controls.Add(KhoiCon.Chips(_cw, new ChipClay($"Kế hoạch {KhNgay.TenLoai(n.Loai)}", Clay.NgocSoft, Clay.NgocInk)));
         _content.Controls.Add(KhoiApp.NhanMuc("Con muốn làm gì?", _cw));
         _content.Controls.Add(ONhapClay.Boc(_vTen, _cw - VeThe.LeBong.Horizontal, new Padding(0, 0, 0, Px(4))));
+        var coMicro = _coMicro();   // cắm / rút tai nghe giữa chừng ⇒ lần vẽ sau theo đúng máy
         var goi = new List<Control>();
-        foreach (var (chu, ten, cach) in KhNhapView.GoiY(n.Loai))
+        foreach (var (chu, ten, cach) in KhNhapView.GoiY(n.Loai, coMicro))
         {
             var b = NutNhoKh(chu, false, IconCach(cach), () => { _vTen.Text = ten; _vCach = cach; Render(); }, "Gợi ý: " + ten);
             b.Margin = new Padding(0, 0, Px(6), Px(4));
@@ -673,7 +680,7 @@ internal sealed partial class AppForm
         _content.Controls.Add(CauNho(KhNgay.CauLamLuc(khoang)));
 
         _content.Controls.Add(KhoiApp.NhanMuc("Con khoe với Ba Mẹ bằng cách nào?", _cw));
-        HangChon(KhNhapView.CachKhoe.Select(c => (c.Gia, c.Chu, c.Gia == _vCach)).ToList(), 46, true, c => { _vCach = c; Render(); });
+        HangChon(KhNhapView.CachChon(coMicro, _vCachVon).Select(c => (c.Gia, c.Chu, c.Gia == _vCach)).ToList(), 46, true, c => { _vCach = c; Render(); });
         _vNut = NutKh(_vK == null ? "Thêm vào kế hoạch" : "Lưu việc này", true, _cw, "tick", XongViecKh, KhNhapView.GonTen(_vTen.Text).Length > 0);
         _content.Controls.Add(_vNut);
     }

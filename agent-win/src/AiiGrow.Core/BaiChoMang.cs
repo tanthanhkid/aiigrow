@@ -47,6 +47,26 @@ public sealed class BaiChoMang
     /// <summary>Đường này là nộp bài (được lưu chờ mạng).</summary>
     public static bool LaNop(string? method, string? path) => string.Equals(method, "POST", StringComparison.OrdinalIgnoreCase) && path != null && DuongNop.IsMatch(path);
 
+    /// <summary>#1466: gửi một bài bị lỗi thì làm gì tiếp, kèm câu nói với Con khi bỏ. da_nop chỉ là «đã gửi» khi lượt đang chờ xem / đã duyệt
+    /// (<see cref="HocVienView.NopDaToi"/>); lượt đã đóng ⇒ bỏ và báo Con (LyDo null: không đưa câu «đã nộp rồi» của máy chủ, bài đâu có tới).</summary>
+    public static (KetQuaGuiXin Kq, string? LyDo) PhanLoai(Exception e)
+    {
+        if (e is ApiException { Code: "da_nop" } a)
+        {
+            if (HocVienView.NopDaToi(a.Code, a.Body) != null) return (KetQuaGuiXin.DaGui, null);
+            if (HocVienView.TrangThaiLuot(a.Body) != null) return (KetQuaGuiXin.Bo, null);
+        }
+        var kq = HangXinCho.PhanLoai(e);
+        return (kq, kq == KetQuaGuiXin.Bo ? e.Message : null);
+    }
+
+    /// <summary>#1466 máy dùng chung: phần của bé đang dùng máy trong hàng — số bài + việc còn bài chưa gửi. Bài không ghi bé (máy riêng, bản cũ) tính cho mọi bé.</summary>
+    public static (int So, List<string> Viec) PhanCuaBe(IEnumerable<(string? Be, string? Viec)> ds, string? be)
+    {
+        var cua = ds.Where(b => b.Be == null || b.Be == be).ToList();
+        return (cua.Count, cua.Select(b => b.Viec).OfType<string>().Distinct().ToList());
+    }
+
     /// <summary>#1466: bài bị bỏ ở lượt <see cref="GuiAsync"/> vừa chạy (máy chủ từ chối, quá hạn, lỗi quá số lần).</summary>
     public List<BaiCho> BiBo { get; } = new();
 

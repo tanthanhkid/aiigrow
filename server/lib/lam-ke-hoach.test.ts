@@ -114,6 +114,11 @@ test("việc 3 lần, làm trong cùng một ngày: lần 4 bị chặn; một b
   assert.deepEqual(loiCua(await batDau(nha.con, task)), [409, "du_so_lan"]);
   assert.deepEqual(loiCua(await nop(nha.con, thua)), [409, "du_so_lan"]);
   await nv.tuChoi(nha.fam, b, nha.bm, "Chưa sạch", false, luc("2026-12-28T04:00:00Z"));
+  // #1466: lỗi da_nop nói rõ lượt đang chờ hay đã bị từ chối ⇒ app không báo «đã gửi» nhầm
+  for (const [s, tt] of [[b, "tu_choi"], [c, "cho_duyet"]]) {
+    const r = await nop(nha.con, s);
+    assert.deepEqual([...loiCua(r), r.body.trangThai], [409, "da_nop", tt]);
+  }
   x = await v();
   assert.deepEqual([x.luotCho, x.guiDuoc, x.tuChoi], [[c], true, { lyDo: "Chưa sạch", luc: "2026-12-28T04:00:00.000Z" }]);
   const d = await khoe(nha.con, task, luc("2026-12-28T05:00:00Z"));

@@ -324,7 +324,15 @@ public static class KhNhapView
         ("Đọc sách", "Đọc xong 1 cuốn sách", "van_ban"), ("Đi bơi", "Đi bơi", "anh"), ("Dọn tủ", "Dọn tủ đồ chơi", "anh"), ("Tập đàn", "Tập một bản đàn mới", "ghi_am"),
     };
     /// <summary>Gợi ý việc: bấm là điền tên + cách khoe hay dùng cho việc đó.</summary>
-    public static IReadOnlyList<(string Chu, string Ten, string Cach)> GoiY(string loai) => loai == KhNgay.LoaiThang ? GoiYThang : GoiYNgan;
+    public static IReadOnlyList<(string Chu, string Ten, string Cach)> GoiY(string loai, bool coMicro)
+        => (loai == KhNgay.LoaiThang ? GoiYThang : GoiYNgan).Select(g => (g.Chu, g.Ten, CachTrenMay(g.Cach, coMicro))).ToList();
+
+    /// <summary>Cách khoe dùng được trên máy này: không có micro thì «Thu tiếng» đổi thành «Chụp hình» (máy chủ đòi bản ghi thật, không gửi thay được).</summary>
+    public static string CachTrenMay(string cach, bool coMicro) => cach == "ghi_am" && !coMicro ? "anh" : cach;
+
+    /// <summary>Các cách con được chọn cho một việc; không có micro thì bỏ «Thu tiếng», trừ việc đang sửa vốn đã thu tiếng (<paramref name="von"/>).</summary>
+    public static IReadOnlyList<(string Gia, string Chu, string Phu)> CachChon(bool coMicro, string? von)
+        => CachKhoe.Where(c => c.Gia == von || CachTrenMay(c.Gia, coMicro) == c.Gia).ToList();
 
     /// <summary>Tên việc con gõ ⇒ gộp dấu cách, bỏ đầu đuôi, chuẩn NFC.</summary>
     public static string GonTen(string? s) => Regex.Replace(s ?? "", @"\s+", " ").Trim().Normalize(NormalizationForm.FormC);
@@ -337,11 +345,11 @@ public static class KhNhapView
         Viec = kh.Viec.Select(x => new KhViecNhap { K = x.Id, Id = x.Id, Ten = x.Ten, SoLan = x.SoLan, Cach = x.Cach }).ToList(),
     };
 
-    /// <summary>«Chọn lại» kế hoạch cũ: việc Ba Mẹ giữ, bỏ id và sao; ngày cũ đã qua nên về khoảng mặc định, con chọn lại.</summary>
-    public static KhNhap ChonLai(HvKeHoach kh, string khoa, KhMoc moc) => Moi(khoa, kh.Loai, moc) with
+    /// <summary>«Chọn lại» kế hoạch cũ: việc Ba Mẹ giữ, bỏ id và sao; ngày cũ đã qua nên về khoảng mặc định, con chọn lại; máy không có micro thì thu tiếng đổi sang chụp hình.</summary>
+    public static KhNhap ChonLai(HvKeHoach kh, string khoa, KhMoc moc, bool coMicro) => Moi(khoa, kh.Loai, moc) with
     {
         ChonLaiTu = kh.Id,
-        Viec = kh.Viec.Where(x => !x.BaMeBo).Select((x, i) => new KhViecNhap { K = "m" + (i + 1), Ten = x.Ten, SoLan = x.SoLan, Cach = x.Cach }).ToList(),
+        Viec = kh.Viec.Where(x => !x.BaMeBo).Select((x, i) => new KhViecNhap { K = "m" + (i + 1), Ten = x.Ten, SoLan = x.SoLan, Cach = CachTrenMay(x.Cach, coMicro) }).ToList(),
     };
 
     /// <summary>Đổi 1 ngày / 1 tuần / 1 tháng: giữ nguyên các việc, về khoảng mặc định của loại mới.</summary>

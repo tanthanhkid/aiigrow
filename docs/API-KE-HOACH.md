@@ -100,7 +100,7 @@ Máy chủ kiểm ở **cả hai** bước, theo giờ máy chủ và múi giờ
 | `chua_toi_ngay` | 409 | trước 0 giờ ngày đầu |
 | `du_so_lan` | 409 | đã đủ số lần (tính cả bài đang chờ và bài nhờ làm lại; bài bị từ chối trả lại lần đó) |
 | `qua_han` | 409 | sau khi hết ngày cuối, kể cả bắt đầu trước 0 giờ mà gửi sau 0 giờ, hoặc mất mạng tới lúc hết hạn mới gửi được |
-| `da_nop` | 409 | lượt này đã gửi rồi (máy khác vừa gửi, hoặc gửi lại vì mất phản hồi) ⇒ tải lại kế hoạch |
+| `da_nop` | 409 | lượt này không còn nộp được, kèm `trangThai` của lượt: `cho_duyet` / `duoc_duyet` ⇒ đã gửi rồi (máy khác vừa gửi, hoặc gửi lại vì mất phản hồi); `tu_choi` / `het_han` ⇒ bài này KHÔNG được lưu. Cả hai đều tải lại kế hoạch |
 
 `message` đã là câu nói với con, hiện thẳng được. Không áp giới hạn mỗi ngày / tuần của nhiệm vụ thường: con làm nhiều lần trong một ngày được.
 

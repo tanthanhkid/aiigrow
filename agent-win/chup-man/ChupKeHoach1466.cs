@@ -61,6 +61,7 @@ internal static partial class ChupMain
             DatTruong(f, "_dangTai", true);   // không gọi dịch vụ
             DatTruong(f, "_khDangTai", true);
             DatTruong(f, "_kho", new KhKhoNhap(tepNhap));
+            DatTruong(f, "_coMicro", (Func<bool>)(() => true));   // máy CI không có micro
             DatTruong(f, "_tq", TongQuan());
             DatTruong(f, "_ch", CuaHang());
             DatTruong(f, "_tin", Tin());
@@ -133,6 +134,10 @@ internal static partial class ChupMain
                 if (Nut1466(f).Contains("Thêm vào kế hoạch")) Loi1466("chưa có tên việc mà vẫn thêm được");
                 ((TextBox)Lay(f, "_vTen")!).Text = "Tưới cây";
                 if (!Nut1466(f).Contains("Thêm vào kế hoạch")) Loi1466("có tên việc mà không thêm được");
+                if (!Nut1466(f).Contains("Thu tiếng")) Loi1466("có micro mà không chọn được «Thu tiếng»");
+                DatTruong(f, "_coMicro", (Func<bool>)(() => false));
+                Goi(f, "MoViecKh", new object?[] { null });
+                if (Nut1466(f).Contains("Thu tiếng")) Loi1466("không có micro mà vẫn chọn được «Thu tiếng»");
             }));
             await Mot("app-ke-hoach-lich", () => ManKh1466("app-ke-hoach-lich", trong, f =>
             {

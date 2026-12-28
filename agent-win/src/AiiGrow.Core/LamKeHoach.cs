@@ -144,7 +144,7 @@ public static class LamKeHoach
 
     // ---- gửi bài
 
-    /// <summary>Máy chủ trả lỗi <paramref name="ma"/> khi gửi bài. da_nop = lần gửi trước đã vào (mất phản hồi, hoặc máy khác vừa gửi) ⇒ coi như gửi xong.
+    /// <summary>Máy chủ trả lỗi <paramref name="ma"/> khi gửi bài. da_nop mà bài đã tới thì màn gọi <see cref="HocVienView.NopDaToi"/> trước; tới đây = lượt đã đóng (bị từ chối, hết hạn) ⇒ tải lại kế hoạch rồi khoe lượt mới.
     /// Bài không thể gửi được nữa ⇒ câu nói vì sao. Lỗi khác ⇒ null: ở lại cửa sổ gửi để con sửa hoặc bấm lại.</summary>
     public static string? CauDongGui(string? ma) => ma switch
     {
@@ -152,6 +152,7 @@ public static class LamKeHoach
         "du_so_lan" => "Việc này con đã gửi đủ số lần rồi.",
         "chua_toi_ngay" => "Chưa tới ngày làm kế hoạch này. Tới ngày con khoe Ba Mẹ nhé.",
         "khong_thay" => "Việc này không còn trong kế hoạch nữa.",
+        "da_nop" => "Bài này không gửi thêm được. Con xem lại việc này trong kế hoạch nhé.",
         _ => null,
     };
     public const string DaGuiBai = "Gửi rồi! Ba Mẹ sẽ xem bài của con.";

@@ -466,6 +466,56 @@ public class AppConTests
         finally { try { Directory.Delete(dir, true); } catch { } }
     }
 
+    [Theory]
+    [InlineData(null)]                         // nhiệm vụ mỗi ngày
+    [InlineData(LoaiXin.KieuKeHoach)]
+    public async Task BaiChoMang_1466_DaNop_ChiXongKhiLuotDaToi(string? kieu)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "aiigrow-bai-cho-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var h = new BaiChoMang(dir);
+            var now = new DateTimeOffset(2026, 12, 26, 19, 0, 0, TimeSpan.FromHours(7));
+            async Task<LoiXinCho?> Gui(string than)
+            {
+                h.Them("hoc-vien/luot/l1/nop", "{}", now, "be1", "t1", "Tưới cây", kieu);
+                await h.GuiAsync(b =>
+                {
+                    var (kq, lyDo) = BaiChoMang.PhanLoai(new ApiException("Con đã nộp rồi, đợi Ba Mẹ nhé", 409, code: "da_nop", body: than));
+                    b.LyDo = lyDo;
+                    return Task.FromResult(kq);
+                }, now.AddMinutes(1), "be1");
+                Assert.Equal(0, h.Dem());
+                return h.BiBo.SingleOrDefault()?.ThanhMucBao();
+            }
+            Assert.Null(await Gui("{\"error\":\"da_nop\",\"trangThai\":\"cho_duyet\"}"));
+            Assert.Null(await Gui("{\"error\":\"da_nop\",\"trangThai\":\"duoc_duyet\"}"));
+            // lượt đã đóng: bài không tới ⇒ báo Con khoe lại, không nói «đã nộp rồi»
+            foreach (var tt in new[] { "het_han", "tu_choi" })
+            {
+                var x = await Gui($"{{\"error\":\"da_nop\",\"trangThai\":\"{tt}\"}}");
+                Assert.NotNull(x);
+                Assert.Equal(kieu, x!.Kieu);
+                Assert.EndsWith("Con khoe lại nhé.", XinBoView.Cau(x));
+            }
+            // máy chủ cũ không nói trạng thái ⇒ bỏ kèm câu của máy chủ như trước
+            Assert.Equal("Con đã nộp rồi, đợi Ba Mẹ nhé", (await Gui("{\"error\":\"da_nop\"}"))?.LyDo);
+            Assert.Equal(KetQuaGuiXin.LoiMang, BaiChoMang.PhanLoai(new ApiException("máy chủ lỗi", 503)).Kq);
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+
+    [Fact]
+    public void BaiChoMang_1466_DemTheoBe()
+    {
+        var ds = new (string? Be, string? Viec)[] { ("be1", "t1"), ("be1", "t1"), ("be2", "t2"), (null, null), ("be1", null) };
+        var (so, viec) = BaiChoMang.PhanCuaBe(ds, "be1");
+        Assert.Equal(4, so);
+        Assert.Equal(new[] { "t1" }, viec);
+        Assert.Equal(2, BaiChoMang.PhanCuaBe(ds, "be2").So);
+        Assert.Equal(1, BaiChoMang.PhanCuaBe(ds, null).So);
+    }
+
     [Fact]
     public void Sao_QuaNuaDem_KhongTuDayLai()
     {

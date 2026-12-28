@@ -302,8 +302,8 @@ public static class HocVienView
     /// <summary>Nhãn nút hành động của một nhiệm vụ; null ⇒ không có nút (hết lượt hôm nay/tuần này).</summary>
     public static string? NutText(HvNhiemVu v) => v.TrangThai switch
     {
-        "dang_lam" => v.BangChung == "tu_dong" ? null : "Nộp bài",
-        "can_bo_sung" => "Nộp lại",
+        "dang_lam" => v.BangChung == "tu_dong" ? null : AppConView.NutKhoe,
+        "can_bo_sung" => AppConView.NutKhoe,
         "san_sang" => v.BangChung == "tu_dong" ? null : "Nhận việc",
         _ => null,
     };
@@ -334,11 +334,18 @@ public static class HocVienView
         _ => $"Đã đổi «{tenQua}». Nhờ Ba Mẹ trao quà cho con nhé!",
     };
 
+    /// <summary>#1466: máy chủ báo da_nop cho MỌI lượt không còn nộp được (cả hết hạn, bị từ chối). Chỉ khi thân lỗi nói lượt đang chờ xem / đã duyệt thì bài
+    /// mới thật sự đã tới (lần gửi trước mất phản hồi, hoặc máy khác vừa gửi) ⇒ kết quả để báo «Đã gửi»; còn lại, kể cả máy chủ cũ không gửi trạng thái ⇒ null.</summary>
+    public static HvNopKq? NopDaToi(string? ma, string? than)
+        => ma == "da_nop" && TrangThaiLuot(than) is "cho_duyet" or "duoc_duyet" ? new HvNopKq { TrangThai = TrangThaiLuot(than)! } : null;
+    /// <summary>`trangThai` trong thân lỗi nộp bài; không có ⇒ null.</summary>
+    public static string? TrangThaiLuot(string? than) => new HvTraLoi(null, Than: than).Truong("trangThai");
+
     /// <param name="dangNo">Con đang nợ Ba Mẹ: sao nhiệm vụ trả nợ trước (#263). Máy chủ không trả số nợ trong kết quả nộp ⇒ không ghi con số.</param>
     public static string NopThongBao(HvNopKq r, bool dangNo = false) => r.TrangThai switch
     {
         "duoc_duyet" => dangNo ? "Xong rồi! " + SaoView.TraNoTruocHoa + "." : "Xong rồi! Sao đã vào ví.",
-        _ => r.NghiTrung ? "Đã nộp. Ảnh này giống ảnh con từng nộp, Ba Mẹ sẽ xem kỹ nhé." : "Đã nộp cho Ba Mẹ. Chờ Ba Mẹ duyệt nhé!",
+        _ => r.NghiTrung ? "Đã gửi Ba Mẹ. Ảnh này giống ảnh con từng gửi, Ba Mẹ sẽ xem kỹ nhé." : "Đã gửi Ba Mẹ. Chờ Ba Mẹ xem nhé!",
     };
 
     /// <summary>Gộp nhiều tin mới thành MỘT toast: (tiêu đề, nội dung). Ít nhất một tin.</summary>

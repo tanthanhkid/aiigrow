@@ -547,9 +547,8 @@ public sealed class AgentWorker : BackgroundService
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
-                    if (e is ApiException { Code: "da_nop" }) return KetQuaGuiXin.DaGui;   // #1466: lần gửi trước đã vào mà mất phản hồi
-                    var kq = HangXinCho.PhanLoai(e);
-                    b.LyDo = kq == KetQuaGuiXin.Bo ? e.Message : null;
+                    var (kq, lyDo) = BaiChoMang.PhanLoai(e);
+                    b.LyDo = lyDo;
                     if (kq == KetQuaGuiXin.Bo) _log.LogWarning("Bỏ bài nộp chờ mạng {p}: máy chủ từ chối ({m})", b.Path, e.Message);
                     return kq;
                 }

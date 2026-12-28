@@ -162,12 +162,41 @@ public class KeHoachConTests
     {
         var bo = Viec("b", "Vẽ tranh");
         bo.BaMeBo = true;
-        var n = KhNhapView.ChonLai(Kh("dang_lam", 1, Viec("a", "Tưới cây", 3), bo), "khoa2", Moc);
+        var n = KhNhapView.ChonLai(Kh("dang_lam", 1, Viec("a", "Tưới cây", 3), bo), "khoa2", Moc, true);
         Assert.Equal("Tưới cây", Assert.Single(n.Viec).Ten);
         var lan = 0;
         var kq = await KhGui.Gui((_, _, t) => Task.FromResult(++lan == 1 && t!.Contains("chonLaiTu") ? Loi("chua_het_han") : Duoc(Kh("cho_duyet", 1, Viec("c", "Tưới cây", 3)))), n);
         Assert.Equal(2, lan);
         Assert.NotNull(kq.KeHoach);
+    }
+
+    [Theory]
+    [InlineData("can_sua")]
+    [InlineData("duoc_nho_sua")]   // #1463: Ba Mẹ vừa nhờ sửa trong lúc con đang sửa bản chờ duyệt
+    public async Task Gui_BaMeVuaNhoSua_GiuPhanConSua(string kieu)
+    {
+        var ma = kieu == "can_sua" ? "da_sua_ban_moi" : kieu;
+        var kh = Kh("cho_duyet", 1, Viec("a", "Tưới cây", 3));
+        var n = KhNhapView.GhiLanGui(KhNhapView.Sua(KhNhapView.Tu(kh), "a", "Tưới cây", 2, "anh"));
+        var goi = new List<string>();
+        var kq = await KhGui.Gui((m, d, _) => { goi.Add(m); return Task.FromResult(m == "GET" ? Duoc(Kh("can_sua", 1, Viec("a", "Tưới cây", 3))) : Loi(ma)); }, n);
+        Assert.Equal(new[] { "POST", "GET" }, goi);   // không tự gửi đè lời Ba Mẹ
+        Assert.Equal("can_sua", kq.Bao);
+        Assert.Equal(("a", 2, "can_sua"), (kq.Giu!.Viec[0].Id, kq.Giu.Viec[0].SoLan, kq.Giu.TrangThai));
+    }
+
+    [Fact]
+    public void KhongCoMicro_ThuTiengThanhChupHinh_GiuViecVonThuTieng()
+    {
+        Assert.Contains(KhNhapView.GoiY("tuan", true), g => g.Cach == "ghi_am");
+        foreach (var loai in KhNgay.DsLoai) Assert.DoesNotContain(KhNhapView.GoiY(loai, false), g => g.Cach == "ghi_am");
+        Assert.Equal(new[] { "anh", "ghi_am", "van_ban" }, KhNhapView.CachChon(true, null).Select(c => c.Gia));
+        Assert.Equal(new[] { "anh", "van_ban" }, KhNhapView.CachChon(false, null).Select(c => c.Gia));
+        Assert.Equal(new[] { "anh", "van_ban" }, KhNhapView.CachChon(false, "anh").Select(c => c.Gia));
+        Assert.Equal(new[] { "anh", "ghi_am", "van_ban" }, KhNhapView.CachChon(false, "ghi_am").Select(c => c.Gia));
+        var cu = Kh("het_han", 1, Viec("a", "Tập đàn", 1, "ghi_am"), Viec("b", "Đọc sách", 1, "van_ban"));
+        Assert.Equal(new[] { "anh", "van_ban" }, KhNhapView.ChonLai(cu, "k2", Moc, false).Viec.Select(v => v.Cach));
+        Assert.Equal(new[] { "ghi_am", "van_ban" }, KhNhapView.ChonLai(cu, "k2", Moc, true).Viec.Select(v => v.Cach));
     }
 
     // ------------------------------------------------------------ làm
@@ -202,6 +231,7 @@ public class KeHoachConTests
         Assert.False(LamKeHoach.ThanhNhiemVu(v, "l10").LamLai);
         Assert.NotNull(LamKeHoach.CauDongGui("qua_han"));
         Assert.Null(LamKeHoach.CauDongGui("thieu_anh"));
+        Assert.NotNull(LamKeHoach.CauDongGui("da_nop"));   // lượt đã đóng ⇒ đóng cửa sổ, tải lại kế hoạch
     }
 
     [Fact]

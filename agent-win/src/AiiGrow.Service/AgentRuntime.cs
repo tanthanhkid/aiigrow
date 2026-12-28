@@ -183,13 +183,13 @@ public sealed class AgentRuntime
     public volatile int SoBaiCho = -1;
 
     /// <summary>#1466: (bé, việc) của các bài đang chờ — đọc lại khi hàng đổi, không đọc tệp (vài MB) mỗi lần khay hỏi trạng thái.</summary>
-    private volatile IReadOnlyList<(string? Be, string Viec)> _viecCho = Array.Empty<(string?, string)>();
+    private volatile IReadOnlyList<(string? Be, string? Viec)> _viecCho = Array.Empty<(string?, string?)>();
     /// <summary>Hàng bài chờ mạng vừa đổi (thêm / gửi xong / khởi động) ⇒ đếm lại.</summary>
     public void DemLaiBaiCho()
     {
         try
         {
-            _viecCho = BaiCho.DanhSach().Where(b => b.Viec != null).Select(b => (b.BeId, b.Viec!)).ToList();
+            _viecCho = BaiCho.DanhSach().Select(b => (b.BeId, b.Viec)).ToList();
             SoBaiCho = BaiCho.Dem();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { if (SoBaiCho < 0) SoBaiCho = 0; }
@@ -1034,6 +1034,7 @@ public sealed class AgentRuntime
         if (SoBaiCho < 0) DemLaiBaiCho();   // dịch vụ vừa chạy: đếm bài còn chờ từ lần trước
         lock (_gate)
         {
+            var baiCho = BaiChoMang.PhanCuaBe(_viecCho, BeHienTai());   // #1466: SoBaiCho là cả hàng (để gửi), màn chỉ nói bài của bé đang dùng
             var s = new TrayState
             {
                 Paired = Config?.Paired == true, Offline = _offline, CheDo = _cheDo, MoCoi = MoCoi.La(Config, now),
@@ -1041,9 +1042,11 @@ public sealed class AgentRuntime
                 WebChan = WebChanDangAp?.ToList(), WebCho = WebChoDangAp?.ToList(),
                 XinChoMang = Config?.XinCho.Items.Count ?? 0,
                 XinBo = Config?.XinBo.ConHan(now) ?? new(),
-                BaiChoMang = Math.Max(0, SoBaiCho),
-                ViecChoMang = _viecCho.Where(v => v.Be == null || v.Be == BeHienTai()).Select(v => v.Viec).Distinct().ToList(),
+                BaiChoMang = baiCho.So,
+                ViecChoMang = baiCho.Viec,
             };
+            // #1466: chưa có luật (dịch vụ vừa chạy, máy mồ côi) vẫn nói đúng bé đang đăng nhập — thiếu thì khay tưởng đổi bé, đóng app Con đang mở
+            if (s.Paired && BeHienTai() is { } beDung) { s.BeId = beDung; s.BeTen = Config?.DangNhap.TenCon; }
             if (_policy == null) return s;
             bool moTam = MoTamDangMo(now);
             var tt = ThucThi(now)!;

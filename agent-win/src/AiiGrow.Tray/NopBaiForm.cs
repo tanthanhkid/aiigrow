@@ -45,7 +45,7 @@ internal sealed class NopBaiForm : HopKhayCoBan
     /// <summary>Việc của kế hoạch không gửi được nữa (hết hạn, đủ số lần…): câu nói với con, cửa sổ đã tự đóng.</summary>
     public string? LyDoDong { get; private set; }
 
-    public NopBaiForm(HvNhiemVu nv, bool dangNo = false, bool keHoach = false, string? con = null) : base("AiiGrow · Nộp bài", UI.Px(425))
+    public NopBaiForm(HvNhiemVu nv, bool dangNo = false, bool keHoach = false, string? con = null) : base("AiiGrow · " + AppConView.NutKhoe, UI.Px(425))
     {
         _nv = nv;
         _dangNo = dangNo;
@@ -53,7 +53,6 @@ internal sealed class NopBaiForm : HopKhayCoBan
         _con = con;
         _note.TextChanged += (_, _) => CapNhatNut();
         _theViet = nv.BangChung is "van_ban" or "viet";
-        Text = "AiiGrow · " + TieuCuaSo();
         _note.PlaceholderText = nv.BangChung is "van_ban" or "viet" ? "Con viết vài câu kể lại nhé" : "Viết cho Ba Mẹ (nếu cần)";
         // #1415: nội dung nằm trong khung — vừa màn thì khung đúng bằng nội dung (như cũ), dài quá màn thì cuộn dọc
         Controls.Remove(Flow);
@@ -65,11 +64,6 @@ internal sealed class NopBaiForm : HopKhayCoBan
         FormClosed += (_, _) => { _dongHo.Dispose(); _ghi.Dispose(); _goiY.Dispose(); if (_note.Parent == null) _note.Dispose(); };
         Ve();
     }
-
-    private string TieuCuaSo() => _nv.BangChung switch
-    {
-        "ghi_am" => "Nộp ghi âm", "van_ban" or "viet" => "Nộp bài viết", "xong" => "Báo xong", _ => "Nộp ảnh",
-    };
 
     private static string DongHo(TimeSpan t) => $"{(int)t.TotalMinutes:00}:{t.Seconds:00}";
 
@@ -472,8 +466,7 @@ internal sealed class NopBaiForm : HopKhayCoBan
         var r = await HvApi.GoiAsync("POST", $"luot/{_nv.Luot}/nop", System.Text.Json.JsonSerializer.Serialize(body, Json.Options), _con, _nv, _keHoach);
         _busy = false;
         if (IsDisposed) return;
-        var kq = r.Ok ? HocVienView.Parse<HvNopKq>(r.Data) : null;
-        if (r.Ma == "da_nop") kq = new HvNopKq { TrangThai = "cho_duyet" };   // lần gửi trước đã tới mà mất trả lời (hoặc máy khác vừa gửi) ⇒ bài đang chờ Ba Mẹ xem
+        var kq = r.Ok ? HocVienView.Parse<HvNopKq>(r.Data) : HocVienView.NopDaToi(r.Ma, r.Than);
         ChuaRo = kq == null && r.Ma == null;   // có mã = máy chủ đã trả lời rõ
         if (kq == null)
         {
@@ -525,6 +518,11 @@ internal sealed class GhiAm : IDisposable
 
     [DllImport("winmm.dll", CharSet = CharSet.Unicode)]
     private static extern int mciSendString(string lenh, StringBuilder? traVe, int dai, IntPtr goiLai);
+
+    [DllImport("winmm.dll")]
+    private static extern uint waveInGetNumDevs();
+    /// <summary>#1466: máy có micro (thiết bị thu nào đó) không — không có thì lập kế hoạch không cho chọn «Thu tiếng».</summary>
+    public static bool CoMicro() { try { return waveInGetNumDevs() > 0; } catch { return false; } }
 
     public bool DangGhi { get; private set; }
     public TimeSpan DaGhi => _sw.Elapsed;

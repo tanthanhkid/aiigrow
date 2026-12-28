@@ -293,9 +293,10 @@ internal sealed partial class AppForm : FormMuot   // #1210: hiện / đổi m�
     public void Apply(TrayState? s, DateTimeOffset receivedAt, KetNoiInfo kn)
     {
         var choTruoc = _s.ViecChoMang.Count;
+        var doiBe = s != null && s.BeId != _s.BeId;
         if (s != null)
         {
-            if (s.BeId != _s.BeId) DatLaiKeHoach();   // #1466: máy dùng chung, đổi bé ⇒ kế hoạch của bé kia không còn trên màn
+            if (doiBe) DatLaiKeHoach();   // #1466: máy dùng chung, đổi bé ⇒ kế hoạch của bé kia không còn trên màn
             _s = s; _at = receivedAt;
         }
         _kn = kn;
@@ -306,10 +307,11 @@ internal sealed partial class AppForm : FormMuot   // #1210: hiện / đổi m�
         if (sig != _sig)
         {
             _sig = sig;
-            if (Visible) Render(); else _banDo = true;   // app ẩn: khay vẫn đẩy trạng thái mỗi 3 giây, đừng dựng lại control vô hình
+            if (Visible && KhHoanVe) UpdateNav();        // #1466: con đang gõ tên việc / đang lập; rời màn đó là dựng lại theo trạng thái mới
+            else if (Visible) Render(); else _banDo = true;   // app ẩn: khay vẫn đẩy trạng thái mỗi 3 giây, đừng dựng lại control vô hình
         }
         else if (Visible) CapNhatSo();
-        if (Visible && _muc == MucApp.KeHoach && _s.ViecChoMang.Count < choTruoc && !_dangTai) _ = TaiKeHoachAsync();   // bài chờ mạng vừa đi
+        if (Visible && _muc == MucApp.KeHoach && (doiBe || (_s.ViecChoMang.Count < choTruoc && !_dangTai))) _ = TaiKeHoachAsync();   // đổi bé ⇒ tải ngay kế hoạch của bé này; bài chờ mạng vừa đi
     }
 
     private void ApplyKetNoiUi()
