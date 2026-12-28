@@ -250,3 +250,15 @@ test("#1465 nộp lại được đúng lượt đó ⇒ bỏ lời báo cũ; l�
   assert.deepEqual(h.cuaKeHoach(BE).map((x) => x.luot), ["l2", "l3"]);
   assert.equal(kho.dia.size, 2);
 });
+
+test("#1465 da_nop kèm trangThai: đã tới ⇒ bỏ im lặng; lượt đã đóng ⇒ giữ lời báo, không dùng câu «đã nộp rồi»; nhiệm vụ mỗi ngày luôn bỏ như cũ", async () => {
+  for (const [trangThai, giu] of [["cho_duyet", false], ["duoc_duyet", false], ["tu_choi", true], ["het_han", true]] as const) {
+    const kho = khoGia(), h = taoHang(kho);
+    await h.them({ luot: "l1", con: "c1", token: "tok-a", luc: T0, bai: BAI, keHoach: KH });
+    await h.them({ luot: "l2", con: "c1", token: "tok-a", luc: T0, bai: BAI });
+    const e = Object.assign(loi("da_nop", 409), { message: "Con đã nộp rồi, đợi Ba Mẹ nhé", them: { trangThai } });
+    assert.equal(await h.gui(async () => { throw e; }, BE, T0), 0);
+    assert.deepEqual(h.cuaKeHoach(BE).map((x) => x.loi), giu ? [{ ma: "bai_dong", cau: "" }] : [], trangThai);
+    assert.equal(kho.dia.size, giu ? 1 : 0, "bài nhiệm vụ mỗi ngày không để lại gì");
+  }
+});

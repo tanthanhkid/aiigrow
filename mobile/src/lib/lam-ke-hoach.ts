@@ -2,6 +2,7 @@
 // Trạng thái và quyền gửi do máy chủ tính (docs/API-KE-HOACH.md › Làm kế hoạch): ở đây chỉ đọc `trangThai`, `tinhTrang`, `guiDuoc`, không tự suy từ giờ máy,
 // không dùng luật nút của nhiệm vụ mỗi ngày (khoe-ba-me.ts).
 import type { NvTreSao } from "./api-tre";
+import { BAI_DONG, daToiRoi, type LoiGui } from "./hang-cho-nop.ts";
 import { cauLamLuc, ngayThang, phuViec, TEN_LOAI, thuNgay, type CachKh, type KeHoach, type ViecKh } from "./ke-hoach-con.ts";
 
 const DA_GUI: Record<CachKh, string> = { anh: "Con đã gửi hình", ghi_am: "Con đã gửi bài thu tiếng", van_ban: "Con đã gửi bài viết" };
@@ -84,19 +85,21 @@ export const CAU_BAI = {
   du_so_lan: "Việc này con đã gửi đủ số lần rồi.",
   chua_toi_ngay: "Chưa tới ngày làm kế hoạch này. Tới ngày con khoe Ba Mẹ nhé.",
   khong_thay: "Việc này không còn trong kế hoạch nữa.",
+  bai_dong: "Bài này không gửi được nữa. Con xem lại việc này trong kế hoạch nhé.",
 } as const;
 export type BaoBai = keyof typeof CAU_BAI;
 export const laBaoBai = (x: unknown): x is BaoBai => typeof x === "string" && Object.hasOwn(CAU_BAI, x);
 
-/** Máy chủ trả lỗi `ma` khi gửi bài: `da_nop` = lần gửi trước đã vào (mất phản hồi, hoặc máy khác vừa gửi) ⇒ coi như gửi xong; bài không thể gửi được
+/** Máy chủ trả lỗi khi gửi bài: bài đã tới từ trước (`daToiRoi`) ⇒ coi như gửi xong; lượt đã đóng hay bài không thể gửi được
  *  nữa ⇒ về kế hoạch, nói vì sao; lỗi khác (hình sai, máy chủ bận…) ⇒ null: ở lại màn gửi để con sửa hoặc bấm lại. */
-export function baoSauGui(ma: string | undefined): BaoBai | null {
-  if (ma === "da_nop") return "da_gui_bai";
-  return ma === "qua_han" || ma === "du_so_lan" || ma === "chua_toi_ngay" || ma === "khong_thay" ? ma : null;
+export function baoSauGui(l: LoiGui): BaoBai | null {
+  const { ma } = l;
+  if (ma === "da_nop") return daToiRoi(l) ? "da_gui_bai" : BAI_DONG;
+  return ma === "qua_han" || ma === "du_so_lan" || ma === "chua_toi_ngay" || ma === "khong_thay" || ma === BAI_DONG ? ma : null;
 }
 /** Lý do bài trong hàng chờ bị từ chối. Mã lạ thì dùng câu của máy chủ, không hiện mã. */
 export const cauTuChoiBai = (l: { ma: string; cau: string }) => {
-  const b = baoSauGui(l.ma);
+  const b = baoSauGui({ ma: l.ma });
   return b ? CAU_BAI[b] : l.cau.trim() || "Bài này chưa gửi được. Con làm lại rồi khoe nhé.";
 };
 

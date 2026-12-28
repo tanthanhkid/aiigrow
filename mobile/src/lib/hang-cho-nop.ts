@@ -12,7 +12,12 @@ export type ViecCho = { id: string; luot: string; con: string | null; token: str
 /** Nơi ghi bền. `doc` bỏ qua mục hỏng; `ghi` ném lỗi khi không ghi được. */
 export type KhoHang = { doc: () => Promise<ViecCho[]>; ghi: (v: ViecCho) => Promise<void>; xoa: (id: string) => Promise<void> };
 /** Lỗi gửi: `ma` "mat_mang" = chưa tới máy chủ; `status` mã HTTP. */
-export type LoiGui = { ma?: string; status?: number; /** câu tiếng Việt của máy chủ */ message?: string };
+export type LoiGui = { ma?: string; status?: number; /** câu tiếng Việt của máy chủ */ message?: string; /** trường phụ máy chủ trả kèm */ them?: Record<string, unknown> };
+/** `da_nop` nghĩa là lượt không còn nộp được, gồm cả lượt đã đóng: chỉ `trangThai` cho_duyet / duoc_duyet mới là bài đã tới (lần trước mất phản hồi, hoặc máy
+ *  khác vừa gửi). Máy chủ cũ không gửi `trangThai` ⇒ coi như đã tới. */
+export const daToiRoi = (l: LoiGui) => l.ma === "da_nop" && [undefined, "cho_duyet", "duoc_duyet"].includes(l.them?.trangThai as string | undefined);
+/** Mã app tự đặt cho `da_nop` của lượt đã đóng: câu «đã nộp rồi» của máy chủ không đúng cho ca này nên không dùng lại. */
+export const BAI_DONG = "bai_dong";
 /** Phiên đang dùng trên máy: token + bé (bé chỉ biết khi đã nạp hồ sơ của đúng token đó). */
 export type PhienHienTai = { token: string | null; con: string | null };
 /** Gửi bằng đúng `token` (bài của bé đang dùng: token phiên lúc bắt đầu lượt gửi; bé khác: token lúc nộp). api-tre: token còn là phiên đang dùng ⇒ client kid. */
@@ -41,12 +46,12 @@ export function taoHang(kho: KhoHang) {
   const bo = async (v: ViecCho) => { const r = ram.get(v.id); if (!r || r.luc !== v.luc || r.token !== v.token) return;   // ganCon chỉ thêm bé: vẫn là bài này
     ram.delete(v.id); await kho.xoa(v.id).catch(() => {}); };
 
-  /** Máy chủ từ chối bài của kế hoạch ⇒ thay bằng lời báo cho con (cùng điều kiện «vẫn là bài này» như `bo`). `da_nop` = lần gửi trước đã vào mà mất phản hồi ⇒ không phải lỗi. */
+  /** Máy chủ từ chối bài của kế hoạch ⇒ thay bằng lời báo cho con (cùng điều kiện «vẫn là bài này» như `bo`). Lần gửi trước đã tới (`daToiRoi`) ⇒ không phải lỗi. */
   const tuChoi = async (v: ViecCho, l: LoiGui) => {
-    if (!v.keHoach || l.ma === "da_nop") return bo(v);
+    if (!v.keHoach || daToiRoi(l)) return bo(v);
     const r = ram.get(v.id);
     if (!r || r.luc !== v.luc || r.token !== v.token) return;
-    const moi: ViecCho = { ...r, bai: { anh: [] }, loi: { ma: l.ma ?? "loi", cau: l.message ?? "" } };
+    const moi: ViecCho = { ...r, bai: { anh: [] }, loi: l.ma === "da_nop" ? { ma: BAI_DONG, cau: "" } : { ma: l.ma ?? "loi", cau: l.message ?? "" } };
     ram.set(v.id, moi);
     await kho.ghi(moi).catch(() => {});                       // ghi lỗi ⇒ bài cũ còn trên máy, mở lại app gửi lần nữa rồi lại được báo
   };

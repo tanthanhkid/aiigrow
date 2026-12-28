@@ -67,9 +67,12 @@ test("qua 0 giờ: tải lại ngay sau mốc gần nhất; máy lệch giờ v�
 });
 
 test("lời báo sau khi gửi: câu dễ hiểu, không lộ mã lỗi", () => {
-  assert.equal(baoSauGui("da_nop"), "da_gui_bai");
-  assert.equal(baoSauGui("qua_han"), "qua_han");
-  assert.equal(baoSauGui("bang_chung_cu"), null, "sửa được ⇒ ở lại màn gửi");
+  const daNop = (trangThai?: string) => baoSauGui({ ma: "da_nop", status: 409, message: "Con đã nộp rồi, đợi Ba Mẹ nhé", them: trangThai ? { trangThai } : {} });
+  assert.deepEqual([undefined, "cho_duyet", "duoc_duyet", "tu_choi", "het_han"].map(daNop), ["da_gui_bai", "da_gui_bai", "da_gui_bai", "bai_dong", "bai_dong"]);
+  assert.equal(cauTuChoiBai({ ma: "bai_dong", cau: "" }), CAU_BAI.bai_dong);
+  assert.equal(cauBaoBai("bai_dong", LAM, 0), CAU_BAI.bai_dong);
+  assert.equal(baoSauGui({ ma: "qua_han" }), "qua_han");
+  assert.equal(baoSauGui({ ma: "bang_chung_cu" }), null, "sửa được ⇒ ở lại màn gửi");
   assert.equal(cauTuChoiBai({ ma: "du_so_lan", cau: "" }), CAU_BAI.du_so_lan);
   assert.equal(cauTuChoiBai({ ma: "la_hoac", cau: "Hình này hỏng rồi" }), "Hình này hỏng rồi");
   assert.doesNotMatch(cauTuChoiBai({ ma: "la_hoac", cau: "" }), /la_hoac/);

@@ -1524,6 +1524,16 @@ await kichBan("#1465 Mất phản hồi lúc nộp: gửi lại đúng lượt, 
   await xet(postKh("nhiem-vu/ta1/bat-dau").length === 1, "không mở lượt mới");
 });
 
+await kichBan("#1465 da_nop của lượt đã đóng ⇒ không báo «Gửi rồi», về kế hoạch và nói bài không gửi được", async () => {
+  kb["POST nhiem-vu/ta1/bat-dau"] = { luot: "la1" };
+  kb["POST luot/la1/nop"] = { status: 409, body: { error: "da_nop", message: "Con đã nộp rồi, đợi Ba Mẹ nhé", trangThai: "tu_choi" } };
+  await moKh2(kh3Cach());
+  await bamNhan("Khoe Ba Mẹ: Tưới cây");
+  await doi("Con gửi hình bằng cách nào?");
+  await chupVaGui();
+  await xet(await doi("Bài này không gửi được nữa.", 9000) && !(await chu()).includes("Gửi rồi!") && !(await chu()).includes("Con đã nộp rồi") && (await trangKh()) === "/tre/ke-hoach/kh2", "báo đúng, về kế hoạch");
+});
+
 await kichBan("#1465 Bài chờ mạng bị máy chủ từ chối ⇒ con thấy lý do, bấm «Con biết rồi» mới mất", async () => {
   kb["POST nhiem-vu/ta1/bat-dau"] = { luot: "la1" };
   await moKh2(kh3Cach());

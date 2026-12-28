@@ -9,7 +9,7 @@ import { Platform } from "react-native";
 import { GOC, LoiApi, kid } from "./api";
 import { saoTuMayChu, type SaoCon, type SaoMayChu } from "./con-diu";
 import type { GioiHanTre } from "./gioi-han";
-import { idViec, taoHang, type GuiBai, type KhoHang, type TepNop, type ViecCho } from "./hang-cho-nop";
+import { daToiRoi, idViec, taoHang, type GuiBai, type KhoHang, type TepNop, type ViecCho } from "./hang-cho-nop";
 
 export { kid };
 
@@ -302,7 +302,7 @@ export async function nopBai(luot: string, b: { anh?: AnhNop[]; ghiChu?: string;
     await hang.daVao(luot, phienHienTai());
     return r;
   } catch (e) {
-    if (e instanceof LoiApi && e.ma === "da_nop") await hang.daVao(luot, phienHienTai());
+    if (e instanceof LoiApi && daToiRoi(e)) await hang.daVao(luot, phienHienTai());
     if (!(e instanceof LoiApi) || e.ma !== "mat_mang") throw e;
     const { token, con } = phienHienTai();
     const ben = await hang.them({ luot, con, token, luc: bay, ...(b.keHoach ? { keHoach: b.keHoach } : {}), bai: { anh, ghiChu: b.ghiChu, ...(b.ghiAm ? { ghiAm: b.ghiAm } : {}), ...cach } });

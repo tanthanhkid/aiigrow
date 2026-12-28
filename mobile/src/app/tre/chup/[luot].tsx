@@ -15,7 +15,7 @@ import { soAnhCan } from "@/lib/anh-bang-chung";
 import { BONG_D, D, FD, MEN_D } from "@/lib/diu";
 import { coGhiAm } from "@/lib/ghi-am";
 import { GuiHinh, LoiBaMeD, useBaiHinh } from "@/lib/gui-hinh";
-import { maLoi } from "@/lib/ke-hoach-con";
+import type { LoiGui } from "@/lib/hang-cho-nop";
 import { useQuaMoc } from "@/lib/ke-hoach-lam";
 import { taiKeHoach, useVeLai } from "@/lib/ke-hoach-ui";
 import { icHinhViec } from "@/lib/kho-hinh";
@@ -74,7 +74,7 @@ function GuiKeHoach({ luot, id, viec }: { luot: string; id: string; viec: string
       const r = await nopBai(luot, { ...b, keHoach: { id, viec, ten: v?.ten ?? "" } });
       ve(!r.daXepHang ? "da_gui_bai" : r.ben ? "cho_mang" : "cho_ram");
     } catch (e) {
-      const bao = baoSauGui(maLoi(e));
+      const bao = baoSauGui((e ?? {}) as LoiGui);
       if (!bao) throw e;
       ve(bao);
     }
