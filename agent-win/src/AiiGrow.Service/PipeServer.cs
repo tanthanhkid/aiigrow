@@ -129,6 +129,7 @@ public sealed class PipeServer : BackgroundService
         return st;
     }
 
+    private string? _trangVeLog;   // chỉ ghi nhật ký khi đổi
     private string? BeDangDung(DateTimeOffset now)
         => _rt.BuildState(now) is { NguoiDung: LoaiNguoiDung.Con } s ? s.BeId : null;
 
@@ -441,6 +442,8 @@ public sealed class PipeServer : BackgroundService
                 // luật đã mở nhưng trình duyệt chưa chắc đã đọc luật mới ⇒ khay kiểm rồi mới báo «mở» (nút «Vào» bấm là vào được)
                 var choKiem = tt.Where(x => x.Value == SoVeTrang.Mo && !daKiem.Contains(x.Key, StringComparer.OrdinalIgnoreCase)).Select(x => x.Key).ToList();
                 foreach (var m in choKiem) tt.Remove(m);
+                var tomTat = $"đang chặn / đã mở: {string.Join(", ", tt.Select(x => x.Key + "=" + x.Value))}; chờ trình duyệt nhận luật: {string.Join(", ", choKiem)}";
+                if (Interlocked.Exchange(ref _trangVeLog, tomTat) != tomTat) _log.LogInformation("#1487 Trang chặn có vé — {tt}", tomTat);
                 if (_rt.VeTrang.CanBao(be, tt, now) is { } ds)
                 {
                     try

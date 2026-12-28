@@ -496,6 +496,7 @@ try {
       $thayMan = Cho $dangXin 60 2
       if (-not $thayMan -and (MoCuaSoRdp)) { Log '1487: bấm giữa màn để Edge lên tiền cảnh'; BamChuot ([int]($man.Width / 2)) ([int]($man.Height / 2)); $thayMan = Cho $dangXin 90 2 }
       Chup 'trang-xin'
+      $tXin = $tCapNhat
       $diaChi = (@(TabEdge) | ForEach-Object { $_.url -replace '#ve=.*', '#ve=…' }) -join ' · '
       Dat '1487.1' 'Khay bản mới mở trang chặn kèm vé: con xin ngay trên trang, vé không nằm lại trên thanh địa chỉ' ($thayMan -and $diaChi -notmatch '#ve=') "màn: $thayMan · tab: $diaChi"
       if ($thayMan) {
@@ -512,7 +513,7 @@ try {
           Chup 'trang-duoc-mo'
           $bam = $duoc -and (& $bamNut 'Vào')
           $vao = if ($bam) { Cho { @(TabEdge | Where-Object { $_.url -match '^https://(www\.)?tiktok\.com' }) | Select-Object -First 1 } 30 1 }
-          Dat '1487.3' 'Ba Mẹ đồng ý ⇒ nút «Vào» chỉ hiện khi máy đã nhận luật mới, bấm là vào được' ([bool]$vao) ("màn: $duoc · bấm Vào: $bam · tab: " + ((@(TabEdge) | ForEach-Object { "«$($_.title)» $($_.url)" }) -join ' · '))
+          Dat '1487.3' 'Ba Mẹ đồng ý ⇒ nút «Vào» chỉ hiện khi máy đã nhận luật mới, bấm là vào được' ([bool]$vao) ("màn: $duoc · bấm Vào: $bam · tab: " + ((@(TabEdge) | ForEach-Object { "«$($_.title)» $($_.url)" }) -join ' · ') + ' · log: ' + ((@(DongLogDichVu '#1487' $tXin) | Select-Object -Last 4) -join ' | '))
           Chup 'da-vao-trang'
         }
       }
