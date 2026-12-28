@@ -75,7 +75,8 @@ export const MAU: Record<"nhi" | "teen", MauNv[]> = {
 
 type Nv = { id: string; family_id: string; ten: string; mo_ta: string; nhom: string; diem: number; bang_chung: string; bang_chung_ds?: string[] | null; kieu: string;
   toi_da_ngay: number | null; toi_da_tuan: number | null; phut_toi_thieu: number; tu_duyet: boolean; giao_cho: string | null; han: Date | null; bat: boolean;
-  hinh?: string | null; lap_lai?: string | null; gio_nhac?: string | null; bo?: string | null };
+  hinh?: string | null; lap_lai?: string | null; gio_nhac?: string | null; bo?: string | null;
+  /** #1461: việc của «Kế hoạch của con» (ke-hoach.ts) — không phải nhiệm vụ thường, mọi danh sách ở đây lọc bỏ */ ke_hoach_id?: string | null };
 
 /** #433 B5: việc TỰ DUYỆT do Ba Mẹ tạo (vd «Bấm Xong» tự cộng sao) mà không đặt «tối đa mỗi ngày» ⇒ vẫn chỉ nhận sao tối đa chừng này lượt/ngày —
  *  không thì Con bấm Bắt đầu → Xong liên tục để lấy sao vô hạn. Việc AiiRob tự chấm (`tu_dong`) không áp: một lần mỗi bài (ref) đã chặn. */
@@ -140,7 +141,7 @@ const chuanTen = (t: string) => t.normalize("NFC").trim().replace(/\s+/g, " ").t
 export async function chanTrungTen(fam: string, ten: unknown, cons: (string | null)[], t: Q = q) {
   const tenChuan = chuanTen(String(ten ?? "").slice(0, TEN_NV_TOI_DA));
   if (!tenChuan) return;
-  const co = await t<{ ten: string; giao_cho: string | null }>(`select ten, giao_cho from tasks where family_id = $1 and bat`, [fam]);
+  const co = await t<{ ten: string; giao_cho: string | null }>(`select ten, giao_cho from tasks where family_id = $1 and bat and ke_hoach_id is null`, [fam]);
   const trung = co.filter((x) => chuanTen(x.ten) === tenChuan && (x.giao_cho === null || cons.includes(null) || cons.includes(x.giao_cho)));
   if (!trung.length) return;
   const e = new LoiNghiepVu("trung_ten", `Đã có việc «${trung[0].ten.trim()}» — thêm nữa thì con sẽ nhận hai việc giống nhau`, 409);
@@ -150,7 +151,7 @@ export async function chanTrungTen(fam: string, ten: unknown, cons: (string | nu
 
 /** Áp mẫu theo tuổi cho gia đình (bỏ qua nhiệm vụ trùng tên đã có). → số nhiệm vụ đã tạo. */
 export async function apDungMau(fam: string, nhom: "nhi" | "teen") {
-  const co = new Set((await q<{ ten: string }>(`select ten from tasks where family_id = $1`, [fam])).map((x) => x.ten));
+  const co = new Set((await q<{ ten: string }>(`select ten from tasks where family_id = $1 and ke_hoach_id is null`, [fam])).map((x) => x.ten));
   let n = 0;
   const { mauRiengDangBat } = await import("./admin.ts");   // động: admin.ts import nhiem-vu.ts
   const rieng = (await mauRiengDangBat())[nhom] as unknown as MauNv[];
@@ -160,7 +161,7 @@ export async function apDungMau(fam: string, nhom: "nhi" | "teen") {
 
 /** `nguoi` (#961): Ba Mẹ sửa ⇒ nhật ký cả nhà «đổi tên việc» / «sửa việc» / «xoá việc» (xoá = tắt việc đang bật). */
 export async function suaNv(fam: string, id: string, b: Record<string, unknown>, t: Q = q, nguoi?: string | null) {
-  const cu = (await t<Nv>(`select * from tasks where id = $1 and family_id = $2`, [id, fam]))[0];
+  const cu = (await t<Nv>(`select * from tasks where id = $1 and family_id = $2 and ke_hoach_id is null`, [id, fam]))[0];
   if (!cu) throw new LoiNghiepVu("khong_thay", "Không thấy nhiệm vụ", 404);
   // nhiệm vụ cũ tên ngắn (trước luật 3 ký tự) vẫn sửa điểm / tắt được: chỉ kiểm độ dài khi Ba Mẹ đổi tên
   const doiTen = b.ten !== undefined && String(b.ten ?? "").trim().slice(0, TEN_NV_TOI_DA) !== cu.ten;
@@ -197,7 +198,7 @@ export async function luuNv(fam: string, id: string, b: { sua?: unknown; apCho?:
   return tx(async (t) => {
     const sua = b.sua && typeof b.sua === "object" ? (b.sua as Record<string, unknown>) : {};
     if (Object.keys(sua).length) await suaNv(fam, id, sua, t, nguoi);
-    const v = (await t<Nv>(`select * from tasks where id = $1 and family_id = $2`, [id, fam]))[0];
+    const v = (await t<Nv>(`select * from tasks where id = $1 and family_id = $2 and ke_hoach_id is null`, [id, fam]))[0];
     if (!v) throw new LoiNghiepVu("khong_thay", "Không thấy nhiệm vụ", 404);
     if (b.apCho === undefined || b.apCho === null) return { ok: true, taoMoi: 0, tat: false };
     const ap = [...new Set((Array.isArray(b.apCho) ? b.apCho : [b.apCho]).map(String))];
@@ -205,7 +206,7 @@ export async function luuNv(fam: string, id: string, b: { sua?: unknown; apCho?:
     if ((await t(`select id from children where family_id = $1 and id = any($2::text[])`, [fam, ap])).length !== ap.length)
       throw new LoiNghiepVu("khong_thay", "Không thấy hồ sơ Con", 404);
     const giu = !!v.giao_cho && ap.includes(v.giao_cho);
-    const co = await t<{ id: string; ten: string; giao_cho: string | null }>(`select id, ten, giao_cho from tasks where family_id = $1 and bat and id <> $2`, [fam, id]);
+    const co = await t<{ id: string; ten: string; giao_cho: string | null }>(`select id, ten, giao_cho from tasks where family_id = $1 and bat and ke_hoach_id is null and id <> $2`, [fam, id]);
     const moi = ap.filter((c) => c !== (giu ? v.giao_cho : null) && !co.some((x) => x.ten === v.ten && (x.giao_cho === c || x.giao_cho === null)));
     for (const c of moi) {
       const banSao = await taoNv(fam, { ten: v.ten, mo_ta: v.mo_ta, nhom: v.nhom, diem: v.diem, bang_chung: v.bang_chung, bang_chung_ds: v.bang_chung_ds, kieu: v.kieu, toi_da_ngay: v.toi_da_ngay,
@@ -256,7 +257,7 @@ export async function nvCuaCon(con: string, now = new Date(), o: { kemTuCham?: b
   if (!c) throw new LoiNghiepVu("khong_thay", "Không thấy hồ sơ Con", 404);
   const tzg = await tz(c.family_id);
   const thu = gioDiaPhuong(now, tzg).thu;
-  const ds = (await q<Nv>(`select * from tasks where family_id = $1 and bat and (giao_cho is null or giao_cho = $2)
+  const ds = (await q<Nv>(`select * from tasks where family_id = $1 and bat and ke_hoach_id is null and (giao_cho is null or giao_cho = $2)
                           and (han is null or han > now()) and ($3 or bang_chung <> 'tu_dong') order by created_at`, [c.family_id, con, o.kemTuCham === true]))
   const ra: NvCuaCon[] = [];
   // #433 B12: lượt gần nhất của mỗi việc — MỘT câu cho cả danh sách (không thêm một vòng DB mỗi việc)
@@ -296,7 +297,8 @@ export async function nvCuaCon(con: string, now = new Date(), o: { kemTuCham?: b
 export async function batDau(con: string, taskId: string) {
   return tx(async (t) => {
     const fam = await khoaCon(t, con);
-    const nv = (await t<Nv>(`select * from tasks where id = $1 and family_id = $2 and bat and (giao_cho is null or giao_cho = $3)`, [taskId, fam, con]))[0];
+    // #1461: việc của kế hoạch chưa làm được từ đây (chặn ngày đầu / ngày cuối / số lần là phần #1464)
+    const nv = (await t<Nv>(`select * from tasks where id = $1 and family_id = $2 and bat and ke_hoach_id is null and (giao_cho is null or giao_cho = $3)`, [taskId, fam, con]))[0];
     if (!nv) throw new LoiNghiepVu("khong_thay", "Không thấy nhiệm vụ", 404);
     if (nv.bang_chung === "tu_dong") throw new LoiNghiepVu("tu_dong", "Nhiệm vụ này tự cộng điểm khi con học xong với AiiRob", 409);
     if (nv.han && new Date(nv.han) <= new Date()) throw new LoiNghiepVu("qua_han", "Nhiệm vụ đã hết hạn", 409);
@@ -345,6 +347,7 @@ export async function nop(con: string, subId: string, b: { anh?: AnhNop[]; ghiCh
     if (!s) throw new LoiNghiepVu("khong_thay", "Không thấy lượt làm này", 404);
     if (!["dang_lam", "can_bo_sung", "lam_lai"].includes(s.trang_thai)) throw new LoiNghiepVu("da_nop", "Con đã nộp rồi, đợi Ba Mẹ nhé", 409);
     const nv = (await t<Nv>(`select * from tasks where id = $1`, [s.task_id]))[0];
+    if (nv.ke_hoach_id) throw new LoiNghiepVu("ke_hoach_chua_mo", "Việc trong kế hoạch chưa gửi bài được", 409);   // #1461: mở cùng luật hạn / số lần ở #1464
     // #433 B8: Ba Mẹ đã tắt việc (hoặc việc hết hạn khi Con mới «Đang làm») ⇒ đóng lượt (không kẹt «đang làm» mãi, Ba Mẹ không nhận lượt của việc đã tắt)
     const dong = !nv.bat ? "viec_da_tat" : s.trang_thai === "dang_lam" && nv.han && new Date(nv.han) <= now ? "qua_han" : null;
     if (dong) {

@@ -85,7 +85,7 @@ export async function tinCho(con: string, sau?: Date | null, may?: string | null
      where e.family_id = $4 and (e.child_id = $1 or (e.loai = 'doi_luat_web' and e.chi_tiet->>'ca_nha' = 'true') or (e.device_id = $3 and e.loai in ('khoa_may', 'mo_khan_cap'))) and e.created_at > $2
      and e.loai in ('giao_nhiem_vu', 'duyet_nhiem_vu', 'tu_duyet_nhiem_vu', 'tu_choi_nhiem_vu', 'can_bo_sung', 'loi_khen', 'xac_nhan_qua', 'huy_qua', 'huy_hieu',
                   'lam_lai_nhiem_vu', 'them_gio', 'dong_y_yeu_cau', 'bo_qua_yeu_cau', 'cho_vay', 'tu_choi_yeu_cau', 'tang_sao',
-                  'khoa_ngay', 'khoa_may', 'mo_khan_cap', 'doi_luat_web', 'them_vao_danh_sach')
+                  'khoa_ngay', 'khoa_may', 'mo_khan_cap', 'doi_luat_web', 'them_vao_danh_sach', 'duyet_ke_hoach', 'nho_sua_ke_hoach')
        -- #902: chỉ tin Ba Mẹ THẬT SỰ thêm / chặn web: luật web đặt cho cả nhà (ca_nha) tới mọi Con; danh sách chỉ mục có cờ web
        and (e.loai <> 'doi_luat_web' or e.child_id = $1 or e.chi_tiet->>'ca_nha' = 'true')
        and (e.loai <> 'them_vao_danh_sach' or (e.child_id = $1 and e.chi_tiet->'ds' @> '[{"web": true}]'::jsonb))
@@ -114,7 +114,7 @@ export async function tinCho(con: string, sau?: Date | null, may?: string | null
     `select chi_tiet->>'thu_hoi_id' as id, chi_tiet->>'ten' as ten, created_at from events
      where child_id = $1 and loai = 'hoan_tac_duyet' and created_at > $2 and chi_tiet ? 'thu_hoi_id' order by created_at desc limit 20`, [con, tu]);
   const moiQ = q<{ id: string; ten: string; diem: number; created_at: Date }>(
-    `select id, ten, diem, created_at from tasks where family_id = $1 and bat and giao_cho is null and bang_chung <> 'tu_dong' and created_at > $2
+    `select id, ten, diem, created_at from tasks where family_id = $1 and bat and ke_hoach_id is null and giao_cho is null and bang_chung <> 'tu_dong' and created_at > $2
      and (han is null or han > now()) order by created_at desc limit 20`, [c.family_id, tu]);
   // #947: phiếu «Phát quà» đã bị huỷ ⇒ tin «đã trao» của nó mang cờ huy (khay không bật hộp «Ba Mẹ đã trao quà!» cho quà đã huỷ)
   const huyQ = q<{ id: string }>(
@@ -154,6 +154,13 @@ export async function tinCho(con: string, sau?: Date | null, may?: string | null
         them(d.ly_do === "xoa_qua" ? `Quà không còn trong danh sách${hoan}` : d.ly_do === "huy_phat" ? `Ba Mẹ đã huỷ quà${hoan}` : `Ba Mẹ đã từ chối${hoan}`, `«${s(d.ten)}»`);
         break;
       }
+      // #1461: Ba Mẹ trả lời kế hoạch con lập
+      case "duyet_ke_hoach": {
+        const bo = Array.isArray(d.bo) ? d.bo.map(s) : [];
+        them(`Ba Mẹ đã duyệt kế hoạch ${s(d.khoang)}`, bo.length ? `Ba Mẹ bỏ ${bo.length} việc: ${bo.slice(0, 3).map((x) => `«${x}»`).join(", ")}${bo.length > 3 ? "…" : ""}` : `${s(d.so_viec)} việc, tới ngày con làm nhé`);
+        break;
+      }
+      case "nho_sua_ke_hoach": them(`Ba Mẹ nhờ con sửa kế hoạch ${s(d.khoang)}`, `«${s(d.loi_nhan)}»`); break;
       case "huy_hieu": them("Huy hiệu mới", s(d.ten ?? d.ma)); break;
       // #258: kết quả lời xin app / web — «Mẹ Lan đã thêm Roblox · Tính phút» / «Ba Mẹ chưa thêm Roblox lúc này. Con xin lại sau được nhé»
       case "dong_y_yeu_cau":

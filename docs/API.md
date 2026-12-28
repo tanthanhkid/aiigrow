@@ -1,6 +1,7 @@
 # AiiGrow — hợp đồng API (M1)
 
 Mọi lỗi trả `{ "error": "<mã>", "message": "<câu cho người dùng, tiếng Việt>" }` kèm HTTP status. JSON vào/ra, `cache-control: no-store`.
+«Kế hoạch của con» (#1461): [`API-KE-HOACH.md`](API-KE-HOACH.md).
 Xử lý nằm ở `server/lib/api-m.ts`, `api-con.ts`, `api-may.ts` (route Next chỉ chuyển tiếp) — test: `server/lib/api.test.ts`.
 
 ## App Ba Mẹ — `/api/m/*` (Bearer = token phiên Ba Mẹ; quyền «Người trông giúp» POST chỉ xem / duyệt / khoá máy — xem mục «S2 thiết kế 05/11»)
@@ -579,7 +580,7 @@ Mục `can-de-y.ds[]`: `{id, loai, tieu, phu, luc, con, may?, so, nut, den}` —
 `mat_mang` («Laptop của Bảo Anh mất mạng» · «19:30 · Con cần mã để mở máy» · nút «Lấy mã» → `/may/<id>/ma-offline`) · `quen_pin` («Bảo Anh quên PIN vào máy» →
 `/ho-so/<con>/pin`) · `canh_bao` (cảnh báo chú ý / nghiêm trọng chưa đọc 7 ngày: «Cảnh báo: Bảo Anh mở trang bị chặn» → `/canh-bao/<id>`) ·
 `con_xin` (gộp theo Con: «Bảo Anh xin 2 việc», `so: 2` → `/cho-duyet`) · `nop_bai` (gộp theo Con: «Bảo Anh nộp bài 2 việc» → `/cho-duyet`) ·
-`chua_bao_ve` («iPad chưa được bảo vệ» · việc thiếu đầu tiên → `/may/<id>`). Đọc cảnh báo (`canh-bao/:id/doc`) / xử lý việc ⇒ mục tự hết.
+`ke_hoach` (#1461, thêm trường `keHoach` — [`API-KE-HOACH.md`](API-KE-HOACH.md)) · `chua_bao_ve` («iPad chưa được bảo vệ» · việc thiếu đầu tiên → `/may/<id>`). Đọc cảnh báo (`canh-bao/:id/doc`) / xử lý việc ⇒ mục tự hết.
 
 ```json
 { "ds": [ { "id": "mat_mang:d1", "loai": "mat_mang", "tieu": "Laptop của Bảo Anh mất mạng", "phu": "19:30 · Con cần mã để mở máy",

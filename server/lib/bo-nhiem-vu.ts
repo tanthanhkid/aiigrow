@@ -60,7 +60,7 @@ export async function giaoBo(fam: string, b: { bo?: unknown; con?: unknown; chon
   if (!bo) throw new LoiNghiepVu("bo_sai", "Chọn một bộ nhiệm vụ");
   const con = b.con ? String(b.con) : null;
   const chon = Array.isArray(b.chon) ? new Set(b.chon.map(String)) : null;      // [] = bỏ tick hết ⇒ không giao gì
-  const co = await q<{ ten: string; giao_cho: string | null; bang_chung: string }>(`select ten, giao_cho, bang_chung from tasks where family_id = $1 and bat`, [fam]);
+  const co = await q<{ ten: string; giao_cho: string | null; bang_chung: string }>(`select ten, giao_cho, bang_chung from tasks where family_id = $1 and bat and ke_hoach_id is null`, [fam]);
   const coAiiRob = co.some((x) => x.bang_chung === "tu_dong");
   const ids: string[] = [];
   for (const v of bo.viec) {
@@ -106,7 +106,7 @@ export async function giaoKho(fam: string, b: { con?: unknown; chon?: unknown },
   const ds = KHO_VIEC.filter((v) => chon.has(v.ma));
   if (ds.length !== chon.size) throw new LoiNghiepVu("viec_sai", "Có việc không còn trong danh sách — tải lại màn");
   const con = b.con ? String(b.con) : null;
-  const co = await q<{ ten: string; giao_cho: string | null; bang_chung: string }>(`select ten, giao_cho, bang_chung from tasks where family_id = $1 and bat`, [fam]);
+  const co = await q<{ ten: string; giao_cho: string | null; bang_chung: string }>(`select ten, giao_cho, bang_chung from tasks where family_id = $1 and bat and ke_hoach_id is null`, [fam]);
   const coAiiRob = co.some((x) => x.bang_chung === "tu_dong");
   const ids: string[] = [];
   for (const v of ds) {

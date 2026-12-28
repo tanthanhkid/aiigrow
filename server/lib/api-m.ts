@@ -62,6 +62,7 @@ import { chepThietLap, nguonChep } from "./chep-thiet-lap.ts";
 import { taoPhienGhep, trangThaiGhep } from "./ghep-may.ts";
 // Thiết kế chốt 05/11 (S1): sao, quỹ giờ chơi, nhiệm vụ theo bộ, làm lại, quà trao tay — lib/api-sao.ts
 import { xuLyMSao } from "./api-sao.ts";
+import { xuLyKeHoachM } from "./ke-hoach.ts";   // #1461 «Kế hoạch của con»
 // S3 thiết kế 06/11 (L13 L14 L19): PIN theo bé, quà bảng giá, mã mở máy, chuông «Cần Ba Mẹ để ý» — lib/api-s3.ts
 import { xuLyMS3 } from "./api-s3.ts";
 import { canDeY, mayMatMang } from "./can-de-y.ts";
@@ -161,6 +162,7 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
     { const r = await gt.xuLyThanhVien(req, bm, p, b); if (r) return r; }   // thành viên gia đình (FR-01.04)
     { const r = await xuLyMS3(bm, req, p, b); if (r) return r; }            // 06/11: PIN theo bé, quà bảng giá, chuông
     { const r = await xuLyMSao(bm, req, p, b); if (r) return r; }           // 05/11: sao, quỹ giờ chơi, bộ nhiệm vụ, làm lại, trao quà
+    { const r = await xuLyKeHoachM(bm, req, p, b); if (r) return r; }       // #1461: xem / duyệt / nhờ sửa kế hoạch con lập
     if (d === "toi" && get) return json({ baMe: { id: bm.id, ten: bm.ten, dinhDanh: hienDinhDanh(bm.dinh_danh), laFacebook: bm.dinh_danh.startsWith(TIEN_TO_FB), vai: vaiCu(bm), quyen: quyenCua(bm), laChuNha: laChuNha(bm),
       coMatKhau: bm.co_mat_khau !== false, xacNhan: await cachXacNhan(bm) },
       laAdmin: hta.laQuanTri(bm.id) });
@@ -370,7 +372,7 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
     }
 
     // #1152: bang_chung_ds luôn là mảng đã chuẩn hoá (việc cũ = [bang_chung]; video ⇒ anh — #1159) để app Ba Mẹ không phải đoán
-    if (d === "nhiem-vu" && get) return json({ ds: (await q<{ bang_chung: string; bang_chung_ds: string[] | null }>(`select * from tasks where family_id = $1 order by created_at`, [fam]))
+    if (d === "nhiem-vu" && get) return json({ ds: (await q<{ bang_chung: string; bang_chung_ds: string[] | null }>(`select * from tasks where family_id = $1 and ke_hoach_id is null order by created_at`, [fam]))
       .map((x) => ({ ...x, bang_chung_ds: nv.dsBc(x) })) });
     if (d === "nhiem-vu" && post) return json({ id: await nv.taoNv(fam, b, bm.id) });
     if (d === "nhiem-vu/mau" && post) return json({ taoMoi: await nv.apDungMau(fam, b.nhom === "teen" ? "teen" : "nhi") });
