@@ -393,7 +393,7 @@ internal sealed partial class AppForm
     /// <summary>Hàng hai đầu: chữ bên trái, chip / nút bên phải.</summary>
     private TableLayoutPanel HaiDau(int r, Control trai, Control phai)
     {
-        var bang = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, Width = r, AutoSize = true, BackColor = Color.Transparent, Margin = new Padding(0, 0, 0, Px(6)) };
+        var bang = new TableLayoutPanel { ColumnCount = 2, RowCount = 1, MinimumSize = new Size(r, 0), MaximumSize = new Size(r, 0), AutoSize = true, BackColor = Color.Transparent, Margin = new Padding(0, 0, 0, Px(6)) };
         bang.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         bang.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         bang.Controls.Add(trai, 0, 0);
