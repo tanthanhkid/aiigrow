@@ -2,6 +2,8 @@ package vn.aiilab.aiigrow.maycon
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.ActivityManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -19,6 +21,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.Toast
+import vn.aiilab.aiigrow.maycon.logic.HINH_TOI_DA
 import vn.aiilab.aiigrow.maycon.logic.KetChon
 import vn.aiilab.aiigrow.maycon.logic.cungMayChu
 import vn.aiilab.aiigrow.maycon.logic.duocMienChan
@@ -51,6 +54,8 @@ class ManTre : Activity() {
     private var duongLai: String? = null
     /** Hình có rồi mà ô chọn tệp cũ đã mất ⇒ chờ trang mới; trang đọc qua shouldInterceptRequest (luồng khác). */
     @Volatile private var hinhCho: List<Uri> = emptyList()
+    /** Số của lần chọn đang chờ đưa vào trang (jsDuaHinh). */
+    private var dotHinh = 0
     private var lanHongWeb = 0
     private var duongMuon = "nha"            // màn Con muốn mở (đổi khi mở lại từ thông báo / nút khác)
     private var phienCon: String? = null     // phiên Con từ phien-web (null = chưa lấy / không lấy được)
@@ -159,37 +164,41 @@ class ManTre : Activity() {
     /** Mở camera (`chup`) hoặc bộ chọn hình; false = không mở được (đã nói lý do với con). */
     private fun moChonHinh(chup: Boolean, nhieu: Boolean): Boolean {
         var noi: Uri? = null
-        var ten: String? = null
+        var tep: java.io.File? = null
+        // không mở được ⇒ thu quyền ghi đã giao cho camera, bỏ tệp rỗng, nói lý do
+        fun khongMo(cau: String): Boolean {
+            noi?.let { HinhMay.thuQuyen(this, it) }
+            tep?.delete()
+            bao(cau)
+            return false
+        }
         try {
             val y = if (chup) {
-                val tep = HinhMay.tepMoi(this)
-                ten = tep.name
-                noi = HinhMay.uri(this, tep)
-                HinhMay.yDinhChup(this, noi)
+                val t = HinhMay.tepMoi(this)
+                tep = t
+                val u = HinhMay.uri(this, t)
+                noi = u
+                HinhMay.yDinhChup(this, u)
             } else HinhMay.yDinhThuVien(this, nhieu)
             val goi = y?.component?.packageName
             if (y == null || goi == null) {
-                bao(if (chup) "Máy này chưa có camera. Con chọn hình từ thư viện nhé." else "Máy chưa mở được thư viện hình. Con chụp hình nhé.")
-                return false
+                return khongMo(if (chup) "Máy này chưa có camera. Con chọn hình từ thư viện nhé." else "Máy chưa mở được thư viện hình. Con chụp hình nhé.")
             }
             val ht = HienThi.doc(Kho(this).hienThi)
             val biChan = ht != null && goi in ht.goiChan
             // máy đang khoá / hết giờ ⇒ giữ nguyên luật chặn, gửi hình không phải cách mở máy
             if (biChan && !duocMienChan(ht!!.trangThai, ht.dangKhoaThat)) {
-                bao(if (chup) "Camera đang tạm dừng. Con chọn hình từ thư viện, hoặc chụp khi máy mở lại nhé." else "Thư viện hình đang tạm dừng. Con thử lại khi máy mở lại nhé.")
-                return false
+                return khongMo(if (chup) "Camera đang tạm dừng. Con chọn hình từ thư viện, hoặc chụp khi máy mở lại nhé." else "Thư viện hình đang tạm dừng. Con thử lại khi máy mở lại nhé.")
             }
-            tepChup = ten; goiCamera = if (chup) goi else null
+            tepChup = tep?.name; goiCamera = if (chup) goi else null
             if (biChan) MienChanMay.batDau(this, goi)
             startActivityForResult(y, CHON_TEP)
             return true
         } catch (e: Exception) {
             NhatKy.canh("AiiGrowHinh", "mở camera / bộ chọn hình lỗi", e)
             MienChanMay.ket(this, KetChon.XONG)
-            noi?.let { HinhMay.thuQuyen(this, it) }
             tepChup = null; goiCamera = null
-            bao(if (chup) "Máy chưa mở được camera. Con chọn hình từ thư viện nhé." else "Máy chưa mở được thư viện hình. Con chụp hình nhé.")
-            return false
+            return khongMo(if (chup) "Máy chưa mở được camera. Con chọn hình từ thư viện nhé." else "Máy chưa mở được thư viện hình. Con chụp hình nhé.")
         }
     }
 
@@ -203,9 +212,12 @@ class ManTre : Activity() {
         val tep = ten?.let { HinhMay.tep(this, it) }
         tep?.let { HinhMay.thuQuyen(this, HinhMay.uri(this, it)) }
         val clip = data?.clipData
-        val ds = if (resultCode != RESULT_OK) emptyList()
+        val co = if (resultCode != RESULT_OK) emptyList()
         else gopHinhChon(tep?.takeIf { it.length() > 0 }?.let { HinhMay.uri(this, it).toString() },
             if (clip == null) emptyList() else (0 until clip.itemCount).map { clip.getItemAt(it).uri?.toString() }, data?.data?.toString())
+        // trình chọn tệp của máy cũ không giới hạn số hình ⇒ cắt trước khi đổi / thu nhỏ
+        val ds = co.take(HINH_TOI_DA)
+        if (co.size > ds.size) bao("Mỗi lần gửi nhiều nhất $HINH_TOI_DA hình nên máy lấy $HINH_TOI_DA hình đầu.")
         if (ds.isEmpty()) {
             tep?.delete()
             if (camera != null && HinhMay.cameraChuaCoQuyen(this, camera))
@@ -217,22 +229,27 @@ class ManTre : Activity() {
         choTep = null
         Thread {
             val hinh = ds.map { HinhMay.sangJpeg(applicationContext, Uri.parse(it)) }
+            if (tep != null && hinh.none { it == HinhMay.uri(applicationContext, tep) }) tep.delete()   // đã có bản thu nhỏ
             runOnUiThread {
                 // `cb` null: màn vừa được dựng lại, hoặc web chết lúc đang chọn ⇒ không còn ai nhận ⇒ chờ trang mới
                 if (cb != null) try { cb.onReceiveValue(hinh.toTypedArray()) } catch (_: Exception) {}
-                else { hinhCho = hinh; duaHinh(ten != null, hinh.size, 0) }
+                else { hinhCho = hinh; dotHinh++; duaHinh(ten != null, hinh.size, dotHinh, 0) }
             }
         }.start()
     }
 
     /** Đưa hình đang chờ vào ô của trang khi trang vẽ xong (thử lại tối đa ~40 giây, tính cả lúc lấy phiên + tải trang). */
-    private fun duaHinh(chup: Boolean, so: Int, lan: Int) {
-        if (isFinishing || isDestroyed || hinhCho.isEmpty()) return
-        if (lan >= 80) { hinhCho = emptyList(); bao("Chưa đưa được hình vào bài. Con chọn lại hình nhé."); return }
-        val sau = { h.postDelayed({ duaHinh(chup, so, lan + 1) }, 500) }
+    private fun duaHinh(chup: Boolean, so: Int, dot: Int, lan: Int) {
+        if (isFinishing || isDestroyed || dot != dotHinh || hinhCho.isEmpty()) return
+        val het = { hinhCho = emptyList() }
+        val hong = { het(); bao("Chưa đưa được hình vào bài. Con chọn lại hình nhé.") }
+        if (lan >= 80) { hong(); return }
+        val sau = { h.postDelayed({ duaHinh(chup, so, dot, lan + 1) }, 500) }
         val w = web
         if (w == null) { sau(); return }
-        w.evaluateJavascript(jsDuaHinh(chup, so)) { kq -> if (kq != "\"xong\"") sau() }
+        w.evaluateJavascript(jsDuaHinh(chup, so, dot)) { kq ->
+            if (dot == dotHinh) when (kq) { "\"xong\"" -> het(); "\"loi\"" -> hong(); else -> sau() }
+        }
     }
 
     /** Hết miễn chặn vì con rời đi / hết hạn / máy khoá: đóng camera hay bộ chọn đang mở (MienChanMay). */
@@ -269,13 +286,21 @@ class ManTre : Activity() {
         private const val LUU_CAMERA = "goiCamera"
         private var dangMo: ManTre? = null   // chỉ luồng giao diện
 
-        /** Đóng camera / bộ chọn hình mà màn con đang mở (luồng giao diện). */
-        fun dongBoChon(lyDo: KetChon) { dangMo?.dongChon(lyDo) }
+        /** Đóng camera / bộ chọn hình mà màn con đang mở (luồng giao diện). Màn con đã bị hệ thống huỷ lúc camera mở ⇒ không còn ai gọi finishActivity:
+         *  đóng cả task của màn con (camera nằm trên cùng task đó); chữ và hình đã có trang tự nhớ. */
+        fun dongBoChon(ctx: Context, lyDo: KetChon) {
+            val m = dangMo
+            if (m != null) { m.dongChon(lyDo); return }
+            try {
+                (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).appTasks
+                    .filter { it.taskInfo.baseIntent.component?.className == ManTre::class.java.name }.forEach { it.finishAndRemoveTask() }
+            } catch (e: Exception) { NhatKy.canh("AiiGrowHinh", "đóng camera qua task lỗi", e) }
+        }
 
         private const val TRANG_LOI = "<html><body style='font-family:sans-serif;padding:32px;color:#0a1629;background:#ece4d9'>" +
             "<h2>Chưa mở được</h2><p>Cần mạng để xem nhiệm vụ, nộp bài và đổi quà. Con kiểm tra Wi‑Fi rồi thử lại nhé.</p></body></html>"
 
-        fun mo(ctx: android.content.Context, duong: String) =
+        fun mo(ctx: Context, duong: String) =
             ctx.startActivity(Intent(ctx, ManTre::class.java).putExtra(DUONG, duong).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }

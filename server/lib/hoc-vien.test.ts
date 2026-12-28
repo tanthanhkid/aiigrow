@@ -45,6 +45,9 @@ test("khay học viên: giao việc ⇒ thấy việc + thông báo ⇒ nhận v
   assert.equal(rieng.diem, 20);
   assert.ok(rieng.han && Math.abs(new Date(rieng.han).getTime() - han.getTime()) < 1000);
   assert.equal(rieng.trangThai, "san_sang");
+  // #1467 trang chủ Android cần số lần mỗi ngày để còn lượt thì vẫn «Khoe Ba Mẹ»; việc không đặt số lần ⇒ null
+  assert.equal(tq.nhiemVu.find((x: any) => x.id === chungId).toiDaNgay, 1);
+  assert.equal(rieng.toiDaNgay, null);
 
   // thông báo: việc giao riêng + việc mở cho cả nhà; hỏi lại với mốc `bay` ⇒ máy chủ lùi 5 phút nên trả lại đúng các dòng cũ (khay lọc trùng theo id)
   const tin = (await goi(tok, `hoc-vien/tin?sau=${encodeURIComponent(mo)}`)).body;

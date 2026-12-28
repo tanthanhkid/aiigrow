@@ -85,7 +85,7 @@ object MienChanMay {
         if (lyDo == KetChon.XONG) { TroNang.daDong(l.goi); return }
         NhatKy.tin(TAG, "hết mở tạm ${l.goi} (${lyDo.name})")
         // đóng camera trước; một giây sau vẫn còn nó ở tiền cảnh (màn con không còn để đóng) ⇒ Trợ năng chặn như thường
-        h.post { if (luot == null) ManTre.dongBoChon(lyDo) }
+        h.post { if (luot == null) ManTre.dongBoChon(app, lyDo) }
         h.postDelayed({ TroNang.capNhat() }, 1_000)
     }
 

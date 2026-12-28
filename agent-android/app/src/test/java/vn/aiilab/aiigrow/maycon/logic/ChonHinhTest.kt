@@ -39,9 +39,19 @@ class ChonHinhTest {
     @Test fun duongHinhVaMaTrang() {
         assertEquals(2, soHinhChoTu("/tre/hinh-tu-may/2"))
         for (d in listOf("/tre/hinh-tu-may/", "/tre/hinh-tu-may/../x", "/tre/hinh-tu-may/-1", "/tre/nha", null)) assertNull(d, soHinhChoTu(d))
-        val js = jsDuaHinh(chup = false, so = 2)
+        val js = jsDuaHinh(chup = false, so = 2, dot = 7)
         assertTrue(js.contains("'tre-anh-thu-vien'")); assertTrue(js.contains("['/tre/hinh-tu-may/0','/tre/hinh-tu-may/1']"))
-        assertTrue(jsDuaHinh(chup = true, so = 1).contains("getElementById('tre-anh')"))
+        assertTrue(jsDuaHinh(chup = true, so = 1, dot = 1).contains("getElementById('tre-anh')"))
+        // tải hình lỗi phải báo «loi», chỉ báo «xong» sau khi trang đã nhận hình; hỏi lại cùng đợt không đưa hình lần hai
+        assertTrue(js.contains(".catch(function(){t.tt='loi'})")); assertTrue(js.indexOf("dispatchEvent") < js.indexOf("t.tt='xong'"))
+        assertTrue(js.contains("if(t&&t.dot===7)return t.tt;")); assertFalse(js.contains("return 'xong'"))
+    }
+
+    @Test fun jpegRatLon_moiThuNho() {
+        assertTrue(canThuNho("image/jpeg", 8160, 6120)); assertTrue(canThuNho("image/jpeg", 3000, 9000))
+        assertFalse(canThuNho("image/jpeg", 4000, 3000)); assertFalse(canThuNho("image/jpeg", -1, -1))
+        assertFalse(canThuNho("image/png", 8160, 6120)); assertFalse(canThuNho(null, 8160, 6120))
+        assertEquals(1, mauThuNho(2560)); assertEquals(2, mauThuNho(2561)); assertEquals(4, mauThuNho(8160))
     }
 
     @Test fun nutTrenTungViec() {
@@ -51,6 +61,7 @@ class ChonHinhTest {
         assertEquals("Chờ Ba Mẹ xem", nut("""{"trangThai":"san_sang","dangCho":1,"homNay":1}""").chu)
         assertEquals("bài hôm qua chưa duyệt, hôm nay làm tiếp", NutKhoe.KHOE, nut("""{"trangThai":"san_sang","dangCho":1,"homNay":0}"""))
         assertEquals("còn lượt trong ngày", NutKhoe.KHOE, nut("""{"trangThai":"san_sang","dangCho":1,"homNay":1,"toiDaNgay":3}"""))
+        assertEquals("không đặt số lần", NutKhoe.CHO, nut("""{"trangThai":"san_sang","dangCho":1,"homNay":1,"toiDaNgay":null}"""))
         assertEquals(NutKhoe.CHO, nut("""{"trangThai":"du_hom_nay","dangCho":1}""")); assertEquals(NutKhoe.XONG, nut("""{"trangThai":"du_hom_nay","dangCho":0}"""))
         assertEquals(NutKhoe.VAO_HOC, nut("""{"trangThai":"san_sang","bangChung":"tu_dong"}"""))
         assertFalse(NutKhoe.CHO.bamDuoc); assertFalse(NutKhoe.XONG.bamDuoc)

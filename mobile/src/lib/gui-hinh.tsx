@@ -8,7 +8,7 @@ import { cauLoiAnh } from "./cau-loi-ma";
 import { BONG_D, D, FD } from "./diu";
 import { TRE_DONG_TAM_MS } from "./doi-be";
 import { layTuMay, layTuTep, type KetQuaLay, type NguonHinh } from "./lay-hinh";
-import { docNhapHinh, ghiNhapHinh, khoNhapHinh, xoaNhapHinh } from "./nhap-hinh";
+import { docNhapHinh, ghiNhapHinh, hoanGhi, khoNhapHinh, xoaNhapHinh, type NhapHinh } from "./nhap-hinh";
 import { IconNet, type TenIcon } from "./ui";
 import { ChuD, IcO, LoiD, ManD, NutD, SaoD, TamTruot, TheD } from "./ui-diu";
 
@@ -32,15 +32,24 @@ function OCach({ ic, chu, to, tat, bam }: { ic: TenIcon; chu: string; to: boolea
 }
 
 /** Bài đang soạn: hình + chữ. Nơi gọi giữ (không nằm trong GuiHinh) để Con đổi sang Viết / Ghi âm rồi quay lại vẫn còn hình đã chọn.
- *  #1467: trong app AiiGrow Con (WebView Android) bài còn được lưu theo lượt, hệ thống tắt màn lúc mở camera thì quay lại vẫn còn; gửi xong gọi `quen`. */
+ *  #1467: trong app AiiGrow Con (WebView Android) bài còn được lưu theo lượt, hệ thống tắt màn lúc mở camera thì quay lại vẫn còn; gửi xong gọi `quen`.
+ *  Lưu trễ 500 ms cho đỡ nặng lúc gõ chữ; trước khi mở camera / bộ chọn (`luuNgay`), khi trang bị ẩn và khi rời màn thì lưu ngay. */
 export function useBaiHinh(luot: string) {
-  const [dau] = useState(() => { const kho = khoNhapHinh(); return { luot, kho, nhap: docNhapHinh(kho, luot, Date.now()) }; });
+  const [dau] = useState(() => { const kho = khoNhapHinh();
+    return { luot, kho, nhap: docNhapHinh(kho, luot, Date.now()), luu: hoanGhi<NhapHinh>((b) => ghiNhapHinh(kho, luot, b, Date.now())) }; });
   const [khay, setKhay] = useState<KhayHinh<AnhNop>>(() => dau.nhap?.khay ?? khayRong<AnhNop>());
   const [chu, setChu] = useState(dau.nhap?.chu ?? "");
   const daGui = useRef(false);
-  useEffect(() => { if (!daGui.current) ghiNhapHinh(dau.kho, dau.luot, { khay, chu }, Date.now()); }, [dau, khay, chu]);
-  const quen = () => { daGui.current = true; xoaNhapHinh(dau.kho, dau.luot); };
-  return { khay, setKhay, chu, setChu, quen };
+  useEffect(() => { if (dau.kho && !daGui.current) dau.luu.dat({ khay, chu }); }, [dau, khay, chu]);
+  useEffect(() => {
+    if (!dau.kho) return;
+    const an = () => { if (document.visibilityState === "hidden") dau.luu.ngay(); };
+    document.addEventListener("visibilitychange", an);
+    window.addEventListener("pagehide", dau.luu.ngay);
+    return () => { document.removeEventListener("visibilitychange", an); window.removeEventListener("pagehide", dau.luu.ngay); dau.luu.ngay(); };
+  }, [dau]);
+  const quen = () => { daGui.current = true; dau.luu.bo(); xoaNhapHinh(dau.kho, dau.luot); };
+  return { khay, setKhay, chu, setChu, quen, luuNgay: dau.luu.ngay };
 }
 
 /** Lời Ba Mẹ khi nhờ làm lại. */
@@ -113,7 +122,7 @@ export function GuiHinh({ bai, ten, moTa, ic, sao, can, loiNhan, gui, dangChay, 
   /** `tuTam`: bấm trong tấm «Thêm hình». Web phải mở hộp chọn tệp ngay trong lúc bấm; app chờ tấm đóng xong mới mở (iOS bỏ lệnh mở khi Modal đang đóng). */
   const mo = (nguon: NguonHinh, tuTam = false) => {
     setHoi(false);
-    if (web) { oTep.current[nguon]?.click(); return; }
+    if (web) { bai.luuNgay(); oTep.current[nguon]?.click(); return; }
     const chay = () => { void layRef.current((da) => layTuMay(nguon, da)); };
     if (!tuTam) { chay(); return; }
     if (hen.current) clearTimeout(hen.current);

@@ -16,12 +16,12 @@ class MienChanTest {
     @Test fun dangChon_conMien() {
         assertNull(xet(cam)); assertNull(xet(null)); assertNull(xet(minh))
         // hỏi quyền camera, bàn phím lúc tìm hình, thanh thông báo: con chưa rời đi
-        for (g in listOf("com.google.android.permissioncontroller", "com.android.permissioncontroller", "com.android.systemui", "android", phim)) assertNull(g, xet(g))
+        for (g in listOf("com.google.android.permissioncontroller", "com.android.permissioncontroller", "com.lbe.security.miui", "com.android.systemui", "android", phim)) assertNull(g, xet(g))
     }
 
     @Test fun homeHoacAppKhac_hetMienNgay() {
         for (g in listOf("com.google.android.apps.nexuslauncher", "com.sec.android.app.launcher", "com.google.android.apps.photos", "com.android.chrome",
-            "com.android.settings", "com.roblox.client")) assertEquals(g, KetChon.ROI_DI, xet(g))
+            "com.android.settings", "com.miui.securitycenter", "com.lbe.security.miui.khac", "com.roblox.client")) assertEquals(g, KetChon.ROI_DI, xet(g))
     }
 
     @Test fun quaHan_hetMien_kePhiaDongHoLui() {

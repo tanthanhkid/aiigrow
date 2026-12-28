@@ -19,6 +19,15 @@ private val HIEU_HEIC = setOf("heic", "heix", "heim", "heis", "hevc", "hevx", "h
 fun laHeic(dau: ByteArray): Boolean =
     dau.size >= 12 && String(dau, 4, 4, Charsets.ISO_8859_1) == "ftyp" && String(dau, 8, 4, Charsets.ISO_8859_1) in HIEU_HEIC
 
+/** Cạnh dài tối đa khi đổi / thu nhỏ hình trước khi giao cho trang (trang nén tiếp xuống 1280). */
+const val CANH_HINH = 2560
+
+/** JPEG lớn cỡ này (camera 50–200 MP) mà để trang tự mở thì WebView máy yếu hết bộ nhớ ⇒ thu nhỏ trước. Hình 12 MP thường (cạnh 4000) để nguyên. */
+fun canThuNho(kieu: String?, rong: Int, cao: Int): Boolean = kieu == "image/jpeg" && maxOf(rong, cao) > 5000
+
+/** Lấy mẫu 1/n để cạnh dài không quá CANH_HINH. */
+fun mauThuNho(canhDai: Int): Int = maxOf(1, (canhDai + CANH_HINH - 1) / CANH_HINH)
+
 /** Trang con đang xem ⇒ đường mở lại sau khi hệ thống dựng lại màn (bỏ phiên cũ trên URL). Không phải màn con của đúng máy chủ ⇒ null. */
 fun duongMoLai(url: String?, goc: String): String? {
     if (url == null || !cungMayChu(url, goc)) return null
@@ -36,13 +45,15 @@ fun soHinhChoTu(duong: String?): Int? = duong?.takeIf { it.startsWith(DUONG_HINH
 
 /**
  * Màn bị hệ thống dựng lại trong lúc con chọn hình ⇒ ô chọn tệp cũ không còn: đưa hình vào đúng ô của trang mới (gui-hinh.tsx: `tre-anh` = chụp,
- * `tre-anh-thu-vien` = thư viện) rồi báo `change` như con vừa chọn. Trả "cho" khi trang chưa vẽ tới màn gửi hình, "xong" khi đã nhận.
+ * `tre-anh-thu-vien` = thư viện) rồi báo `change` như con vừa chọn. Tải hình là việc chạy nền của trang nên ManTre hỏi lại nhiều lần; `dot` = số của
+ * lần chọn để hỏi lại không đưa hình hai lần. Trả "cho" = trang chưa vẽ tới màn gửi hình · "dang" = đang tải · "xong" = trang đã nhận · "loi" = không tải được.
  */
-fun jsDuaHinh(chup: Boolean, so: Int): String {
-    val id = if (chup) "tre-anh" else "tre-anh-thu-vien"
+fun jsDuaHinh(chup: Boolean, so: Int, dot: Int): String {
+    val o = "document.getElementById('${if (chup) "tre-anh" else "tre-anh-thu-vien"}')"
     val ds = (0 until so).joinToString(",") { "'$DUONG_HINH$it'" }
-    return "(function(){var o=document.getElementById('$id');if(!o)return 'cho';" +
+    return "(function(){var t=window.__aiigrowHinh;if(t&&t.dot===$dot)return t.tt;if(!$o)return 'cho';" +
+        "t=window.__aiigrowHinh={dot:$dot,tt:'dang'};" +
         "Promise.all([$ds].map(function(u){return fetch(u).then(function(r){if(!r.ok)throw 0;return r.blob()})})).then(function(bs){" +
-        "var d=new DataTransfer();bs.forEach(function(b,i){d.items.add(new File([b],'hinh-'+i+'.jpg',{type:'image/jpeg'}))});" +
-        "o.files=d.files;o.dispatchEvent(new Event('change'))}).catch(function(){});return 'xong'})()"
+        "var o=$o;if(!o)throw 0;var d=new DataTransfer();bs.forEach(function(b,i){d.items.add(new File([b],'hinh-'+i+'.jpg',{type:'image/jpeg'}))});" +
+        "o.files=d.files;o.dispatchEvent(new Event('change'));t.tt='xong'}).catch(function(){t.tt='loi'});return 'dang'})()"
 }

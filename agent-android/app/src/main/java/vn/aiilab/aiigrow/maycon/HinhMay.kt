@@ -5,19 +5,20 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import vn.aiilab.aiigrow.maycon.logic.HINH_TOI_DA
+import vn.aiilab.aiigrow.maycon.logic.canThuNho
 import vn.aiilab.aiigrow.maycon.logic.laHeic
+import vn.aiilab.aiigrow.maycon.logic.mauThuNho
 import java.io.File
 
 /** #1467: camera, bộ chọn hình của hệ thống và tệp hình tạm cho màn con (ManTre). Chỉ dùng app có sẵn của máy, luôn chỉ đích danh (không hiện hộp chọn app). */
 object HinhMay {
-    /** Cạnh dài tối đa khi đổi HEIC sang JPEG (trang nén tiếp xuống 1280). */
-    private const val CANH = 2560
     private const val GIU_MS = 60 * 60_000L
 
     private fun thuMuc(ctx: Context) = File(ctx.cacheDir, "anh").apply { mkdirs() }
@@ -74,26 +75,32 @@ object HinhMay {
     fun cameraChuaCoQuyen(ctx: Context, goi: String): Boolean =
         ctx.packageManager.checkPermission(android.Manifest.permission.CAMERA, goi) != PackageManager.PERMISSION_GRANTED
 
-    /** Hình HEIC / HEIF (WebView không mở được) ⇒ JPEG trong bộ nhớ tạm, đã xoay đúng chiều; hình khác giữ nguyên. Luồng nền. Android 8 không đọc được
-     *  HEIC, hình hỏng ⇒ trả nguyên, trang báo «Hình này chưa mở được». */
+    /** Hình HEIC / HEIF (WebView không mở được) ⇒ JPEG trong bộ nhớ tạm, đã xoay đúng chiều; JPEG rất lớn cũng thu nhỏ theo cách đó; hình khác
+     *  giữ nguyên. Luồng nền. Android 8 không có ImageDecoder, hình hỏng ⇒ trả nguyên, trang báo «Hình này chưa mở được». */
     fun sangJpeg(ctx: Context, u: Uri): Uri {
         if (Build.VERSION.SDK_INT < 28) return u
+        var ra: File? = null
         return try {
             val dau = ByteArray(12)
             var n = 0
             ctx.contentResolver.openInputStream(u)?.use { s -> while (n < dau.size) { val r = s.read(dau, n, dau.size - n); if (r < 0) break; n += r } }
-            if (n < dau.size || !laHeic(dau)) return u
+            if (n < dau.size) return u
+            if (!laHeic(dau)) {
+                val co = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                ctx.contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it, null, co) }
+                if (!canThuNho(co.outMimeType, co.outWidth, co.outHeight)) return u
+            }
             val hinh = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.contentResolver, u)) { d, tin, _ ->
                 d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                val dai = maxOf(tin.size.width, tin.size.height)
-                if (dai > CANH) d.setTargetSampleSize((dai + CANH - 1) / CANH)
+                d.setTargetSampleSize(mauThuNho(maxOf(tin.size.width, tin.size.height)))
             }
-            val ra = tepMoi(ctx)
-            val duoc = ra.outputStream().use { hinh.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+            val moi = tepMoi(ctx)
+            ra = moi
+            val duoc = moi.outputStream().use { hinh.compress(Bitmap.CompressFormat.JPEG, 92, it) }
             hinh.recycle()
-            if (duoc) uri(ctx, ra) else u
-        } catch (e: Exception) { NhatKy.canh("AiiGrowHinh", "đổi HEIC sang JPEG lỗi", e); u
-        } catch (_: OutOfMemoryError) { u }
+            if (duoc) uri(ctx, moi) else { moi.delete(); u }
+        } catch (e: Exception) { NhatKy.canh("AiiGrowHinh", "đổi / thu nhỏ hình lỗi", e); ra?.delete(); u
+        } catch (_: OutOfMemoryError) { ra?.delete(); u }
     }
 
     private const val QUYEN = Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION

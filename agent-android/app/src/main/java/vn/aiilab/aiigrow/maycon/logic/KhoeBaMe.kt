@@ -7,7 +7,7 @@ enum class NutKhoe(val chu: String, val bamDuoc: Boolean) {
     KHOE("Khoe Ba Mẹ", true), CHO("Chờ Ba Mẹ xem", false), XONG("Xong", false), VAO_HOC("Vào học", true)
 }
 
-/** `x` = một việc trong hoc-vien/tong-quan. `toiDaNgay` máy chủ hiện chưa gửi ⇒ coi như không đặt số lần (chạm vào dòng vẫn mở chi tiết để khoe tiếp). */
+/** `x` = một việc trong hoc-vien/tong-quan. `toiDaNgay` null / máy chủ cũ không gửi ⇒ coi như không đặt số lần (chạm vào dòng vẫn mở chi tiết để khoe tiếp). */
 fun nutKhoe(x: JSONObject): NutKhoe {
     val dangCho = x.optInt("dangCho")
     return when (x.optString("trangThai")) {

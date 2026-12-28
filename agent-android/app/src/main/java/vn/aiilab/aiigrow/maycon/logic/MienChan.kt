@@ -17,9 +17,10 @@ enum class KetChon { XONG, ROI_DI, HET_HAN, KHOA }
 fun duocMienChan(trangThai: String, dangKhoaThat: Boolean): Boolean = !dangKhoaThat && trangThai != TrangThai.KHONG_TUAN_THU.name
 
 /** Cửa sổ của hệ thống hiện chồng lên bộ chọn (hỏi quyền, bàn phím, thanh thông báo) và chính AiiGrow: không tính là con đã rời đi.
- *  Các gói này KHÔNG được miễn chặn theo. */
+ *  Các gói này KHÔNG được miễn chặn theo. Máy Xiaomi (MIUI / HyperOS) có thể hỏi quyền bằng com.lbe.security.miui — chưa kiểm trên máy thật. */
 fun goiChenNgang(goi: String, cuaMinh: String, banPhim: String?): Boolean =
     goi == cuaMinh || goi == "android" || goi == "com.android.systemui" || goi == banPhim ||
+        goi == "com.lbe.security.miui" ||
         goi.endsWith(".permissioncontroller") || goi.endsWith(".packageinstaller")
 
 /** Lượt miễn còn không khi `tienCanh` đang ở tiền cảnh (null = không biết). Trả lý do kết thúc, null = còn. */

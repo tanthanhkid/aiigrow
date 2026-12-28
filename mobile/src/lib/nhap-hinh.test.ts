@@ -1,7 +1,7 @@
 // node --test src/lib/nhap-hinh.test.ts — #1467: màn bị tắt giữa chừng, quay lại không mất hình đã chọn.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { docNhapHinh, ghiNhapHinh, khoNhapHinh, xoaNhapHinh, type KhoChu } from "./nhap-hinh.ts";
+import { docNhapHinh, donNhapHinh, ghiNhapHinh, hoanGhi, khoNhapHinh, xoaNhapHinh, type KhoChu } from "./nhap-hinh.ts";
 
 const taoKho = (day = false): KhoChu & { m: Map<string, string> } => {
   const m = new Map<string, string>();
@@ -45,4 +45,33 @@ test("trình duyệt thường không lưu", () => {
   assert.equal(khoNhapHinh("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36"), null);
   assert.equal(khoNhapHinh(undefined), null);
   assert.equal(docNhapHinh(null, "l1", T), null);
+});
+
+test("mở app: chỉ xoá bản lưu quá hạn hoặc hỏng", () => {
+  const k = taoKho();
+  ghiNhapHinh(k, "l1", bai, T);
+  donNhapHinh(k, T + 60_000);
+  assert.deepEqual(docNhapHinh(k, "l1", T + 60_000), bai);
+  donNhapHinh(k, T + 24 * 3600_000);
+  assert.equal(k.m.size, 0);
+  k.m.set("aiig_tre_nhap_hinh", "{hỏng");
+  donNhapHinh(k, T);
+  assert.equal(k.m.size, 0);
+  assert.doesNotThrow(() => { donNhapHinh(k, T); donNhapHinh(null, T); });
+});
+
+test("gộp lần lưu: chờ rồi ghi bản cuối, mở camera / ẩn trang thì ghi ngay, gửi xong thì bỏ", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const da: string[] = [];
+  const g = hoanGhi<string>((b) => { da.push(b); }, 500);
+  g.dat("a"); t.mock.timers.tick(300); g.dat("ab"); t.mock.timers.tick(499);
+  assert.deepEqual(da, []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(da, ["ab"]);
+  g.dat("abc"); g.ngay();
+  assert.deepEqual(da, ["ab", "abc"]);
+  g.ngay(); t.mock.timers.tick(1000);
+  assert.deepEqual(da, ["ab", "abc"], "không ghi lại bản đã ghi");
+  g.dat("x"); g.bo(); t.mock.timers.tick(1000);
+  assert.deepEqual(da, ["ab", "abc"]);
 });
