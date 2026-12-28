@@ -117,7 +117,7 @@ test("mất phản hồi rồi con sửa tiếp: 409 da_gui ⇒ lấy lại kế
   const m = mayChu(loi("da_gui", { id: "kh1", ban: 1, trangThai: "cho_duyet" }), keHoach(), keHoach({ ban: 2 }));
   assert.equal((await guiKeHoach(m.f, n)).loai, "xong");
   assert.equal(m.goi[1][0], "ke-hoach/kh1");
-  assert.deepEqual(m.goi[2], ["ke-hoach/kh1/gui", { ban: 1, loai: "tuan", ngay: "2026-12-28", viec: [{ id: "v1", ten: "Tưới hoa", soLan: 2, cach: "anh" }, boi] }]);
+  assert.deepEqual(m.goi[2], ["ke-hoach/kh1/gui", { ban: 1, trangThai: "cho_duyet", loai: "tuan", ngay: "2026-12-28", viec: [{ id: "v1", ten: "Tưới hoa", soLan: 2, cach: "anh" }, boi] }]);
 });
 
 test("sửa lại mà lần gửi trước mất phản hồi: gửi tiếp trên bản mới; máy khác sửa thì không đè", async () => {
