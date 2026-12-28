@@ -3,14 +3,19 @@ import { useEffect, useState, type ReactNode } from "react";
 import { AppState, Pressable, TextInput, useWindowDimensions, View } from "react-native";
 import { kid } from "./api-tre";
 import { BONG_D, D, FD } from "./diu";
-import { CACH_KHOE, cauLamLuc, chonDuoc, GOI_Y_KH, khoangCua, NGAY_LICH, oLich, SO_LAN_TOI_DA, TEN_LOAI, TEN_TOI_DA, tenThang, thangKe, thuNgay,
+import { CACH_KHOE, cachTrenMay, cauLamLuc, chonDuoc, GOI_Y_KH, khoangCua, NGAY_LICH, oLich, SO_LAN_TOI_DA, TEN_LOAI, TEN_TOI_DA, tenThang, thangKe, thuNgay,
   type CachKh, type KeHoach, type MocKh, type Nhap, type ViecNhap } from "./ke-hoach-con";
+import { coGhiAm } from "./ghi-am";
 import { IconNet, Rob, type LinhVat, type TenIcon } from "./ui";
-import { ChuD, ManD, NutD, PillD, TheD } from "./ui-diu";
+import { ChuD, ManD, NutD, PillD, TheD, ThanhD } from "./ui-diu";
 
 export type DsKeHoach = { moc: MocKh; ds: KeHoach[] };
-export const taiDsKeHoach = () => kid.goi<DsKeHoach>("ke-hoach");
-export const taiKeHoach = (id: string) => kid.goi<{ keHoach: KeHoach }>(`ke-hoach/${id}`).then((r) => r.keHoach);
+export const taiDsKeHoach = () => kid.goi<DsKeHoach>("ke-hoach").then(({ moc, ds }): DsKeHoach => ({ moc, ds: ds.map((x) => ({ ...x, homNay: moc.homNay })) }));
+/** Một kế hoạch. Đã hết hạn thì máy chủ không cho biết «hôm nay» ⇒ hỏi thêm danh sách để gọi đúng «Tuần trước»; hỏi không được thì tên chỉ còn khoảng ngày. */
+export const taiKeHoach = async (id: string): Promise<KeHoach> => {
+  const { keHoach } = await kid.goi<{ keHoach: KeHoach }>(`ke-hoach/${id}`);
+  return keHoach.trangThai === "het_han" ? { ...keHoach, homNay: await taiDsKeHoach().then((r) => r.moc.homNay, () => null) } : keHoach;
+};
 
 /** App về tiền cảnh ⇒ tải lại: có thể đã sang ngày khác, hoặc Ba Mẹ vừa trả lời. */
 export function useVeLai(tai: () => unknown) {
@@ -36,13 +41,14 @@ export const TheDong = ({ children }: { children: ReactNode[] }) => (
 );
 
 /** Một việc / một kế hoạch: tên hiện đủ (dài thì xuống dòng), dòng phụ, phần phải (chữ hệ thống lớn, hết chỗ thì xuống dưới), phần dưới (lời Ba Mẹ). `gach`: Ba Mẹ bỏ / con vừa bỏ. */
-export const DongKh = ({ ten, phu, nhan, phai, duoi, gach, bam }: {
-  ten: string; phu: string; nhan?: string | null; phai?: ReactNode; duoi?: ReactNode; gach?: boolean; bam?: () => void;
+export const DongKh = ({ ten, phu, nhan, phai, duoi, gach, bam, ti }: {
+  ten: string; phu: string; /** thanh tiến độ 0–1 giữa tên và dòng phụ */ ti?: number; nhan?: string | null; phai?: ReactNode; duoi?: ReactNode; gach?: boolean; bam?: () => void;
 }) => {
   const than = (
     <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
       <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 120, minWidth: 0, gap: 2 }}>
         <ChuD kieu="rat" co={16} mau={gach ? D.chu3 : D.chu} style={gach ? { textDecorationLine: "line-through" } : undefined}>{ten}</ChuD>
+        {ti === undefined ? null : <View style={{ marginVertical: 4 }}><ThanhD ti={ti} /></View>}
         <ChuD co={13.5} mau={gach ? D.chu3 : D.chu2}>{phu}</ChuD>
         {nhan ? <View style={{ marginTop: 4 }}><PillD chu={nhan} loai="loi" /></View> : null}
       </View>
@@ -75,11 +81,12 @@ export const GrowNoi = ({ lv, chu, phu }: { lv: LinhVat; chu: string; phu?: stri
   </View>
 );
 
-/** Nút nhỏ kem nổi trong một dòng việc («Sửa», «Lấy lại»). */
-export const NutNho = ({ chu, nhanDoc, bam }: { chu: string; nhanDoc: string; bam: () => void }) => (
-  <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={nhanDoc}
-    style={({ pressed }) => ({ minHeight: 44, minWidth: 52, paddingHorizontal: 12, borderRadius: 16, alignItems: "center", justifyContent: "center", flexShrink: 0, backgroundColor: D.the, boxShadow: pressed ? BONG_D.lom : BONG_D.phim })}>
-    <ChuD kieu="rat" co={14} dong={1}>{chu}</ChuD>
+/** Nút nhỏ kem nổi trong một dòng việc («Sửa», «Lấy lại»). `gian`: chia đều bề ngang trong một hàng; `do`: chữ đỏ (xoá). */
+export const NutNho = ({ chu, nhanDoc, bam, gian, do: chuDo, tat }: { chu: string; nhanDoc: string; bam: () => void; gian?: boolean; do?: boolean; tat?: boolean }) => (
+  <Pressable onPress={bam} disabled={tat} accessibilityRole="button" accessibilityLabel={nhanDoc} accessibilityState={{ disabled: !!tat }}
+    style={({ pressed }) => ({ minHeight: 44, minWidth: 52, paddingHorizontal: 12, borderRadius: 16, alignItems: "center", justifyContent: "center", ...(gian ? { flexGrow: 1, flexBasis: 0 } : {}), flexShrink: 0,
+      backgroundColor: tat ? D.tat : D.the, boxShadow: pressed || tat ? BONG_D.lom : BONG_D.phim })}>
+    <ChuD kieu="rat" co={14} dong={1} mau={tat ? D.chu3 : chuDo ? D.loi : D.chu}>{chu}</ChuD>
   </Pressable>
 );
 
@@ -116,6 +123,7 @@ export function BuocViec({ nhap, viec, xong, lui }: { nhap: Nhap; viec?: ViecNha
   const [ten, setTen] = useState(viec?.ten ?? "");
   const [soLan, setSoLan] = useState(viec?.soLan ?? 1);
   const [cach, setCach] = useState<CachKh>(viec?.cach ?? "anh");
+  const coGhi = coGhiAm() || viec?.cach === "ghi_am";            // #1465: máy không thu tiếng được thì không cho chọn; việc vốn thu tiếng (lập từ máy khác) thì giữ
   const hep = useWindowDimensions().width < 380;
   const gon = ten.replace(/\s+/g, " ").trim().normalize("NFC");
   return (
@@ -127,7 +135,7 @@ export function BuocViec({ nhap, viec, xong, lui }: { nhap: Nhap; viec?: ViecNha
           style={{ minHeight: 28, fontFamily: FD.dam, fontSize: 16, color: D.chu, textAlignVertical: "top", padding: 0 }} />
       </TheD>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-        {GOI_Y_KH[nhap.loai].map((g) => <Vien key={g.ten} vai="button" chu={g.chu} chon={ten === g.ten} bam={() => { setTen(g.ten); setCach(g.cach); }} />)}
+        {GOI_Y_KH[nhap.loai].map((g) => <Vien key={g.ten} vai="button" chu={g.chu} chon={ten === g.ten} bam={() => { setTen(g.ten); setCach(cachTrenMay(g.cach, coGhi)); }} />)}
       </View>
       <TheD>
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
@@ -145,7 +153,7 @@ export function BuocViec({ nhap, viec, xong, lui }: { nhap: Nhap; viec?: ViecNha
       <ChuD co={14} mau={D.chu2}>{cauLamLuc(khoangCua(nhap.loai, nhap.ngay))}</ChuD>
       <MucKh chu="Con khoe với Ba Mẹ bằng cách nào?" />
       <View accessibilityRole="radiogroup" accessibilityLabel="Con khoe với Ba Mẹ bằng cách nào?" style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-        {CACH_KHOE.map((c) => <Vien key={c.gia} vai="radio" chu={c.chu} chon={cach === c.gia} bam={() => setCach(c.gia)} />)}
+        {CACH_KHOE.filter((c) => coGhi || c.gia !== "ghi_am").map((c) => <Vien key={c.gia} vai="radio" chu={c.chu} chon={cach === c.gia} bam={() => setCach(c.gia)} />)}
       </View>
     </ManD>
   );

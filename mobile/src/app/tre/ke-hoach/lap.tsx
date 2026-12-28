@@ -1,4 +1,5 @@
 // Lập kế hoạch / sửa kế hoạch của Con (#1462, Bàn them-fefrfz25 · them-3oqhoi39 · them-248r12xs · them-zn3h0voq).
+//   ?tu=<kế hoạch cũ> : «Chọn lại» (#1465), có sẵn các việc cũ, con chọn ngày mới rồi gửi như lập mới.
 //   ?loai=ngay|tuan|thang : lập mới (đang có bản nháp thì lập tiếp bản đó, giữ các việc) · ?id=<kế hoạch> : sửa bản chờ duyệt / Ba Mẹ nhờ sửa.
 // «Thêm việc» và «Chọn ngày» là hai bước trong màn này. Mỗi lần đổi là ghi bản nháp xuống máy ⇒ thoát giữa chừng không mất.
 import { useEffect, useRef, useState } from "react";
@@ -6,8 +7,9 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { BackHandler, Pressable, View } from "react-native";
 import { kid } from "@/lib/api-tre";
 import { D, KT } from "@/lib/diu";
+import { coGhiAm } from "@/lib/ghi-am";
 import { docNhapKho, ghiNhapKho, NHAP_MOI } from "@/lib/ke-hoach-kho";
-import { boViec, CAU_BAO, CAU_MAT_MANG, cauHan, CHU_NHAN, chonNhanh, chuanKhoang, coDoi, cungKhoang, doiLoai, ghiLanGui, guiKeHoach, khoangCua, laLoai, layLai, lucNha, maLoi, moLaiNhap, nhanViec, nhapMoi,
+import { boViec, CAU_BAO, CAU_MAT_MANG, cauHan, CHU_NHAN, chonNhanh, chuanKhoang, coDoi, cungKhoang, doiLoai, ghiLanGui, guiKeHoach, khoangCua, laLoai, layLai, lucNha, maLoi, moLaiNhap, nhanViec, nhapChonLai, nhapMoi,
   phuViec, suaViec, TEN_LOAI, thanhNhapMoi, themViec, thuNgay, tieuKeHoach, VIEC_TOI_DA, viecGiu, type KeHoach, type LoaiKh, type Nhap, type ViecKh } from "@/lib/ke-hoach-con";
 import { BaoKhD, BuocLich, BuocViec, DongKh, LoiNhoSua, MucKh, NutNho, NutTron, ONhanh, taiDsKeHoach, taiKeHoach, TheDong, useVeLai } from "@/lib/ke-hoach-ui";
 import { taoKhoaGui } from "@/lib/khoe-ba-me";
@@ -24,15 +26,15 @@ const moKeHoach = (kh: KeHoach, bao?: string) => { nhoTre(`kh-${kh.id}`, kh); ro
 const thoat = () => { if (router.canGoBack()) router.back(); else router.replace("/tre/ke-hoach" as never); };
 
 /** Kế hoạch đang sửa: có sẵn trong danh sách thì khỏi gọi thêm. */
-const taiMan = async (id?: string) => {
+const taiMan = async (id?: string, tu?: string) => {
   const { moc, ds } = await taiDsKeHoach();
-  return { moc, kh: id ? ds.find((x) => x.id === id) ?? await taiKeHoach(id) : null };
+  return { moc, kh: id ? ds.find((x) => x.id === id) ?? await taiKeHoach(id) : null, cuLai: tu ? ds.find((x) => x.id === tu) ?? await taiKeHoach(tu) : null };
 };
 
 export default function LapKeHoach() {
-  const { loai: loaiMo, id } = useLocalSearchParams<{ loai?: string; id?: string }>();
+  const { loai: loaiMo, id, tu } = useLocalSearchParams<{ loai?: string; id?: string; tu?: string }>();
   const { id: con } = useTre();
-  const { d, loi: loiTai, matMang, tai } = useTaiTre(`lap-ke-hoach-${con}-${id ?? ""}`, () => taiMan(id));
+  const { d, loi: loiTai, matMang, tai } = useTaiTre(`lap-ke-hoach-${con}-${id ?? tu ?? ""}`, () => taiMan(id, tu));
   useVeLai(tai);
   const [nhapTho, setNhap] = useState<Nhap | null>(null);
   const [baoMat, setBaoMat] = useState(false);                  // bản sửa dở không dùng tiếp được vì máy khác đã gửi bản mới hơn
@@ -47,7 +49,7 @@ export default function LapKeHoach() {
   useEffect(() => {
     if (!d || !con || daNap.current) return;
     daNap.current = true;
-    const { moc, kh } = d;
+    const { moc, kh, cuLai } = d;
     if (kh && !kh.suaDuoc) { void ghiNhapKho(con, khoaKho, null); moKeHoach(kh, kh.daDuyet ? "da_duyet" : "het_han"); return; }
     void docNhapKho(con, khoaKho).then((cu) => {
       if (kh) {
@@ -56,6 +58,7 @@ export default function LapKeHoach() {
         setNhap(n);
         return;
       }
+      if (cuLai && !(cu?.viec.length && cu.chonLaiTu === cuLai.id)) { setNhap(nhapChonLai(cuLai, maMoi(), moc, coGhiAm())); return; }   // đang chọn lại dở đúng kế hoạch này thì làm tiếp bản đó
       const loai = laLoai(loaiMo) ? loaiMo : null;
       setNhap(cu ? (loai ? doiLoai(cu, loai, moc) : cu) : nhapMoi(maMoi(), loai ?? "tuan", moc));
     });

@@ -198,3 +198,67 @@ test("gọi gửi với phiên khác lúc đang gửi ⇒ chạy thêm một lư
   assert.deepEqual([a, b], [1, 0]);
   assert.deepEqual(token, ["tok-a", "tok-b"]);
 });
+
+const KH = { id: "kh2", viec: "a1", ten: "Tưới cây" }, BE = { token: "tok-a", con: "c1" };
+const quaHan = Object.assign(loi("qua_han", 409), { message: "Kế hoạch đã hết hạn" });
+
+test("#1465 bài kế hoạch bị từ chối ⇒ giữ lý do (không giữ hình), không gửi nữa, tắt app vẫn còn; con đọc rồi thì bỏ", async () => {
+  const kho = khoGia(), h = taoHang(kho);
+  await h.them({ luot: "l9", con: "c1", token: "tok-a", luc: T0, bai: BAI, keHoach: KH });
+  assert.equal(await h.gui(async () => { throw quaHan; }, BE, T0), 0, "không còn tính là bài đang chờ");
+  const h2 = taoHang(khoGia(kho.dia));
+  await h2.nap();
+  assert.equal(h2.so(), 0);
+  const [v] = h2.cuaKeHoach(BE);
+  assert.deepEqual([v.loi, v.bai, v.keHoach], [{ ma: "qua_han", cau: "Kế hoạch đã hết hạn" }, { anh: [] }, KH]);
+  assert.deepEqual(h2.cuaKeHoach({ token: "tok-b", con: "c2" }), [], "bé khác trên cùng máy không thấy");
+  let lan = 0;
+  await h2.gui(async () => { lan++; }, BE, T0);
+  assert.equal(lan, 0);
+  await h2.daDoc(v.id);
+  assert.equal(h2.cuaKeHoach(BE).length + kho.dia.size, 0);
+});
+
+test("#1465 da_nop = lần gửi trước đã vào ⇒ bỏ im lặng; nhiệm vụ mỗi ngày bị từ chối vẫn bỏ như cũ", async () => {
+  const kho = khoGia(), h = taoHang(kho);
+  await h.them({ luot: "l1", con: "c1", token: "tok-a", luc: T0, bai: BAI, keHoach: KH });
+  await h.them({ luot: "l2", con: "c1", token: "tok-a", luc: T0, bai: BAI });
+  assert.equal(await h.gui(async (luot) => { throw luot === "l1" ? loi("da_nop", 409) : quaHan; }, BE, T0), 0);
+  assert.equal(h.cuaKeHoach(BE).length + kho.dia.size, 0);
+});
+
+test("#1465 «Con biết rồi» không xoá bài còn chờ mạng; gửi lại cùng lượt thì thay lời báo cũ", async () => {
+  const h = taoHang(khoGia()), v = { luot: "l9", con: "c1", token: "tok-a", luc: T0, bai: BAI, keHoach: KH };
+  await h.them(v);
+  await h.daDoc(idViec("l9", "c1"));
+  assert.equal(h.so(), 1);
+  await h.gui(async () => { throw quaHan; }, BE, T0);
+  await h.them({ ...v, luc: T0 + 1 });
+  assert.deepEqual([h.so(), h.cuaKeHoach(BE).length, h.cuaKeHoach(BE)[0].loi], [1, 1, undefined]);
+});
+
+test("#1465 nộp lại được đúng lượt đó ⇒ bỏ lời báo cũ; lượt khác, bé khác, bài còn chờ thì giữ", async () => {
+  const kho = khoGia(), h = taoHang(kho), v = { con: "c1", token: "tok-a", luc: T0, bai: BAI, keHoach: KH };
+  await h.them({ ...v, luot: "l1" });
+  await h.them({ ...v, luot: "l2" });
+  await h.gui(async () => { throw quaHan; }, BE, T0);
+  await h.them({ ...v, luot: "l3" });
+  await h.daVao("l1", { token: "tok-b", con: "c2" });
+  assert.equal(h.cuaKeHoach(BE).length, 3);
+  await h.daVao("l1", BE);
+  await h.daVao("l3", BE);
+  assert.deepEqual(h.cuaKeHoach(BE).map((x) => x.luot), ["l2", "l3"]);
+  assert.equal(kho.dia.size, 2);
+});
+
+test("#1465 da_nop kèm trangThai: đã tới ⇒ bỏ im lặng; lượt đã đóng ⇒ giữ lời báo, không dùng câu «đã nộp rồi»; nhiệm vụ mỗi ngày luôn bỏ như cũ", async () => {
+  for (const [trangThai, giu] of [["cho_duyet", false], ["duoc_duyet", false], ["tu_choi", true], ["het_han", true]] as const) {
+    const kho = khoGia(), h = taoHang(kho);
+    await h.them({ luot: "l1", con: "c1", token: "tok-a", luc: T0, bai: BAI, keHoach: KH });
+    await h.them({ luot: "l2", con: "c1", token: "tok-a", luc: T0, bai: BAI });
+    const e = Object.assign(loi("da_nop", 409), { message: "Con đã nộp rồi, đợi Ba Mẹ nhé", them: { trangThai } });
+    assert.equal(await h.gui(async () => { throw e; }, BE, T0), 0);
+    assert.deepEqual(h.cuaKeHoach(BE).map((x) => x.loi), giu ? [{ ma: "bai_dong", cau: "" }] : [], trangThai);
+    assert.equal(kho.dia.size, giu ? 1 : 0, "bài nhiệm vụ mỗi ngày không để lại gì");
+  }
+});
