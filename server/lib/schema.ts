@@ -1066,4 +1066,7 @@ export const SCHEMA_APP_WEB = [
   // việc của kế hoạch đã duyệt; null = nhiệm vụ thường. Câu nào liệt kê nhiệm vụ thường PHẢI lọc ke_hoach_id is null.
   `alter table tasks add column if not exists ke_hoach_id text references ke_hoach(id) on delete cascade`,
   `create index if not exists tasks_ke_hoach on tasks(ke_hoach_id) where ke_hoach_id is not null`,
+  // #1482: SHA-256 của đúng tệp .exe Ba Mẹ đã đồng ý (requests.sha256 của lời xin cai_app) — nằm ngay trên dòng luật nên bỏ luật là hết hiệu lực
+  // (lib/bo-cai.ts) ⇒ dong-bo › windows.boCai
+  `alter table app_rules add column if not exists bo_cai text[]`,
 ];

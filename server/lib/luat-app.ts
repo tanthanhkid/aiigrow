@@ -300,7 +300,8 @@ export async function datLuat(fam: string, b: { con?: string; muc: unknown; ten?
   await khoaLuat(t, fam, con, muc);   // mọi đường ghi (duyệt yêu cầu, web…) cũng xếp hàng sau lượt xếp / hoàn tác đang chạy; khoá lồng nhau không sao
   // #1394: Ba Mẹ tự đặt ⇒ bỏ dấu «tự động» (tu_dong) — từ đây mục theo Ba Mẹ
   await t(`insert into app_rules(family_id, child_id, muc, ten, loai, nhom, het) values ($1,$2,$3,$4,$5,$6,$7)
-           on conflict (family_id, child_id, muc) do update set ten = excluded.ten, loai = excluded.loai, nhom = excluded.nhom, het = excluded.het, tu_dong = null`,
+           on conflict (family_id, child_id, muc) do update set ten = excluded.ten, loai = excluded.loai, nhom = excluded.nhom, het = excluded.het, tu_dong = null,
+             bo_cai = case when app_rules.loai in ('hoc', 'giai_tri') and (app_rules.het is null or app_rules.het > now()) then app_rules.bo_cai end`,   // #1482: luật đã bỏ / hết hạn rồi thêm lại ⇒ băm cũ không sống lại
     [fam, con, muc, String(b.ten ?? muc).slice(0, 80), loai, nhom, b.het ?? null]);
   await xongLoiXinTheoMuc(t, fam, con, { muc, ten: b.ten }, { trangThai: "dong_y", loai, het: b.het ?? null });   // #962
   return muc;
@@ -391,8 +392,8 @@ export async function xongLoiXinTheoMuc(t: Q, fam: string, con: string, o: { muc
 /** Luật còn hiệu lực của cả nhà (mọi Con) — kèm «edu» / «edu.vn» tự động (#1394, `tu_dong` = trang_hoc) khi nhà chưa có dòng cả nhà cho mục đó.
  *  `tu_dong`: app_hoc = app máy báo lên được tự xếp (app-may.ts › tuXepAppHoc) · null = Ba Mẹ đặt. */
 export const dsLuat = async (fam: string, t: Q = q) =>
-  themTrangHocTuDong(await t<{ child_id: string; muc: string; ten: string; loai: LoaiMuc; nhom: NhomGiaiTri; het: Date | null; tu_dong: TuDong | null }>(
-    `select child_id, muc, ten, loai, nhom, het, tu_dong from app_rules where family_id = $1 and (het is null or het > now()) and loai <> 'chan' order by ten`, [fam]));
+  themTrangHocTuDong(await t<{ child_id: string; muc: string; ten: string; loai: LoaiMuc; nhom: NhomGiaiTri; het: Date | null; tu_dong: TuDong | null; bo_cai?: string[] | null }>(
+    `select child_id, muc, ten, loai, nhom, het, tu_dong, bo_cai from app_rules where family_id = $1 and (het is null or het > now()) and loai <> 'chan' order by ten`, [fam]));
 
 /** Allowlist hệ thống hiệu lực: danh sách trong mã + mục Admin AiiLab thêm ở /admin. */
 export const allowlistHieuLuc = () => (heThong.allowlistThem.length ? [...ALLOWLIST_HE_THONG, ...heThong.allowlistThem] : ALLOWLIST_HE_THONG);

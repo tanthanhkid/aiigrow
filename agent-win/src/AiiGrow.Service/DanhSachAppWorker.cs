@@ -33,12 +33,47 @@ public sealed class DanhSachAppWorker : BackgroundService
         {
             try { await MotLuot(DateTimeOffset.UtcNow, ct); }
             catch (Exception e) when (e is not OperationCanceledException) { _log.LogWarning("Gửi danh sách app lỗi (thử lại sau): {m}", e.Message); _thuLaiLuc = DateTimeOffset.UtcNow + LichDanhSachApp.ThuLaiSau; }
-            try { await Task.Delay(TimeSpan.FromSeconds(15), ct); } catch (OperationCanceledException) { break; }
+            try { await _rt.ChoQuetLai(TimeSpan.FromSeconds(15), ct); } catch (OperationCanceledException) { break; }
         }
     }
 
     private static bool CungNhom(List<List<string>>? a, List<List<string>> b) =>
         a != null && a.Count == b.Count && a.Zip(b).All(x => x.First.SequenceEqual(x.Second, StringComparer.Ordinal));
+
+    private DateTimeOffset? _hoSoThuLai;
+    private int _hoSoLoi;
+
+    /// <summary>#1483: người ký + các exe cùng người ký trong thư mục cài của app đã thêm (<see cref="HoSoAppKy"/>).</summary>
+    private void LapHoSo(IReadOnlyList<string> theoTen)
+    {
+        try
+        {
+            var duyet = _rt.MucDaDuyetChoBe();
+            if (duyet.Count == 0) return;   // chưa có luật ⇒ giữ hồ sơ đang có
+            var coAl = !AppLockerKhaDung.LaBanHome(AppLockerKhaDung.DocEditionId());
+            var hoSo = HoSoAppKy.Tao(_rt.HoSoAppKy, theoTen, duyet, Environment.GetFolderPath(Environment.SpecialFolder.Windows), LietKeExe, GiamSatExePhu.KyHopLe,
+                coAl ? ChuKyAppLocker.Doc : null, out var thieu);
+            _hoSoLoi = thieu ? _hoSoLoi + 1 : 0;
+            _hoSoThuLai = thieu && _hoSoLoi <= 3 ? DateTimeOffset.UtcNow.AddMinutes(5) : null;
+            if (thieu) _log.LogWarning("Chưa đọc đủ chữ ký AppLocker của app đã thêm (lần {n})", _hoSoLoi);
+            if (System.Text.Json.JsonSerializer.Serialize(hoSo) == System.Text.Json.JsonSerializer.Serialize(_rt.HoSoAppKy ?? Array.Empty<HoSoThuMuc>())) return;
+            _log.LogInformation("App ký số ở chỗ con ghi được, cho theo người ký: {ds}", string.Join("; ", hoSo.Select(h => string.Join(",", h.Ten) + " ← " + h.O + " (" + h.Exe.Count + " exe)")));
+            _rt.HoSoAppKy = hoSo;
+            _rt.Store.Update(c => c.HoSoAppKy = hoSo);
+        }
+        catch (Exception e) { _log.LogWarning("Đọc người ký của app đã thêm lỗi: {m}", e.Message); }
+    }
+
+    /// <summary>Exe trong thư mục cài, nông trước; không đi qua liên kết thư mục (con trỏ được sang chỗ khác).</summary>
+    private static IReadOnlyList<string> LietKeExe(string thuMuc)
+    {
+        try
+        {
+            return Directory.EnumerateFiles(thuMuc, "*.exe", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 6, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint })
+                .Take(1000).OrderBy(p => p.Count(ch => ch == '\\')).ThenBy(p => p, StringComparer.OrdinalIgnoreCase).Take(200).ToList();
+        }
+        catch { return Array.Empty<string>(); }
+    }
 
     private async Task MotLuot(DateTimeOffset now, CancellationToken ct)
     {
@@ -50,6 +85,9 @@ public sealed class DanhSachAppWorker : BackgroundService
         var sidNay = string.Join(",", _rt.ChildSids ?? Array.Empty<string>());
         // tài khoản Con vừa đọc được / đổi ⇒ quét lại (app Store, HKU, lối tắt trong hồ sơ Con)
         if (vic == null && _dsCuoi != null && sidNay != _sidDaQuet && now >= _thuLaiLuc) vic = (true, false);
+        // #1483: vừa thêm app / app vừa cài bị chặn / bộ cài chạy xong ⇒ quét ngay (LichQuetLai chặn dồn dập)
+        if (_hoSoThuLai is { } tl && now >= tl) { _hoSoThuLai = null; _rt.XinQuetLai("ho-so"); }
+        if (_rt.QuetLai.Lay(Environment.TickCount64)) vic = (true, vic?.EpDu ?? false);
         if (vic == null && _dsCuoi != null && _conIcon && _luotIcon < 20 && now >= _thuLaiLuc) { vic = (false, false); _luotIcon++; }
         else if (vic != null) _luotIcon = 0;
         if (vic == null) return;
@@ -80,6 +118,7 @@ public sealed class DanhSachAppWorker : BackgroundService
             _rt.TenDaCai = new HashSet<string>(tenDaCai, StringComparer.OrdinalIgnoreCase);
             var thuMucDaCai = DanhSachApp.ThuMucDaCai(ds, Environment.GetFolderPath(Environment.SpecialFolder.Windows));
             var theoTen = DanhSachApp.TenThuMuc(ds, Environment.GetFolderPath(Environment.SpecialFolder.Windows));
+            if (theoTen.Count > 0) await Task.Run(() => LapHoSo(theoTen), ct);   // trước khi công bố thư mục mới
             if (thuMucDaCai.Count > 0) { _rt.ThuMucDaCai = thuMucDaCai; if (theoTen.Count > 0) _rt.ThuMucTheoTen = theoTen; }   // quét rỗng / lỗi ⇒ giữ lần trước (không khoá hết app per-user)
             if (!CungNhom(_rt.Config?.NhomMucApp, nhom) || (thuMucDaCai.Count > 0 && (!(_rt.Config?.ThuMucDaCai ?? new()).SequenceEqual(thuMucDaCai, StringComparer.Ordinal) || !(_rt.Config?.ThuMucTheoTen ?? new()).SequenceEqual(theoTen, StringComparer.Ordinal))) || !(_rt.Config?.TenExeDaCai ?? new()).SequenceEqual(tenDaCai, StringComparer.Ordinal)
                 || !CungNhom(_rt.Config?.GoiNgoaiApp, goiNgoai))

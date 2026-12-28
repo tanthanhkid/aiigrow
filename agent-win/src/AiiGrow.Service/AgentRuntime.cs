@@ -155,6 +155,19 @@ public sealed class AgentRuntime
     /// <summary>#727: thư mục cài đã quét (null = chưa quét lần nào ⇒ chưa chặn theo chỗ thả tệp).</summary>
     public volatile IReadOnlyList<string>? ThuMucDaCai;
     public volatile IReadOnlyList<string>? ThuMucTheoTen;
+    /// <summary>#1483: người ký của app đã thêm cài ở chỗ con ghi được; đặt TRƯỚC <see cref="ThuMucTheoTen"/> để thư mục mới không mở cả thư mục dù một nhịp.</summary>
+    public volatile IReadOnlyList<HoSoThuMuc>? HoSoAppKy;
+    private GiamSatBoCai? _boCai;
+    /// <summary>#1482: tệp .exe con tải về, duyệt theo băm.</summary>
+    public GiamSatBoCai BoCai => LazyInitializer.EnsureInitialized(ref _boCai, () => new GiamSatBoCai(this));
+    /// <summary>#1483: lịch quét lại app ngoài chu kỳ 30 phút (có chặn dồn dập).</summary>
+    public LichQuetLai QuetLai { get; } = new();
+    private readonly SemaphoreSlim _quetNgay = new(0);
+    public void XinQuetLai(string khoa) { if (QuetLai.Xin(khoa, Environment.TickCount64) && _quetNgay.CurrentCount == 0) _quetNgay.Release(); }
+    public Task ChoQuetLai(TimeSpan t, CancellationToken ct) => _quetNgay.WaitAsync(t, ct);
+    /// <summary>#1483: <see cref="Core.HoSoAppKy.Xet"/> với hồ sơ hiện tại.</summary>
+    public bool? XetHoSo(string path, ISet<string> allowed) =>
+        Core.HoSoAppKy.Xet(path, HoSoAppKy, allowed, Environment.GetFolderPath(Environment.SpecialFolder.Windows), GiamSatExePhu.KyHopLe);
     /// <summary>#422: app đã cài theo lần quét gần nhất (mục + tên) — lưới «App trên máy» của hộp «Xin thêm app / web» (PipeCmd.AppMay). null = chưa quét.</summary>
     public volatile IReadOnlyList<AppTrenMay>? AppMay;
     /// <summary>05/11 (L11): bài nộp lúc mất mạng đang chờ gửi (BaiChoMang, mỗi bài một tệp). PipeServer / AgentWorker cập nhật số đếm.</summary>
@@ -196,6 +209,7 @@ public sealed class AgentRuntime
             if (BiDanhMuc == null && Config?.NhomMucApp is { Count: > 0 } nhom) DatNhomMuc(nhom);
             if (TenDaCai == null && Config?.TenExeDaCai is { } tdc) TenDaCai = new HashSet<string>(tdc, StringComparer.OrdinalIgnoreCase);
             if (ThuMucDaCai == null && Config?.ThuMucDaCai is { } tmc) ThuMucDaCai = tmc.ToArray();
+            if (HoSoAppKy == null && Config?.HoSoAppKy is { } hs) HoSoAppKy = hs.ToArray();
             if (ThuMucTheoTen == null && Config?.ThuMucTheoTen is { } ttt) ThuMucTheoTen = ttt.ToArray();
             if (GoiNgoai == null && Config?.GoiNgoaiApp is { } gn) DatGoiNgoai(gn);
             // Máy mồ côi (token bị từ chối quá MoCoi.Nguong) ⇒ KHÔNG nạp lại Policy cuối (không áp luật cũ sau khởi động lại).

@@ -12,7 +12,8 @@ namespace AiiGrow.Core;
 /// <param name="TheoDanhSach">Chỉ app trong danh sách được chạy (false = «Mở hết» / đang mở có hạn).</param>
 /// <param name="LuatDaAp">AppLocker trên máy khớp luật này (ghi lỗi / chưa tới lượt thử lại ⇒ false; Windows Home không có AppLocker ⇒ true).</param>
 /// <param name="DaDuyet">Mục Ba Mẹ đã cho phép theo luật này (<see cref="XinThemChonView.MucDaDuyet"/> + bí danh) — gồm cả mục «Tính phút» lúc hết sao.</param>
-public sealed record AnhLuatApp(bool ChanThat, bool TheoDanhSach, bool LuatDaAp, IReadOnlyCollection<string> DaDuyet);
+/// <param name="ChuaMo">#1482: mục đã duyệt mà tệp con vừa mở vẫn chưa chạy được (<see cref="BoCaiDuyet.ChuaMo"/>) ⇒ chưa báo «mở lại».</param>
+public sealed record AnhLuatApp(bool ChanThat, bool TheoDanhSach, bool LuatDaAp, IReadOnlyCollection<string> DaDuyet, IReadOnlyCollection<string>? ChuaMo = null);
 
 /// <summary>Phần web của luật vừa áp xong (WebGuardWorker ghi cuối mỗi vòng).</summary>
 /// <param name="CheDo"><see cref="WebPolicy.Mo"/> | <see cref="WebPolicy.ChiChoPhep"/>; null = không áp luật web (đã gỡ).</param>
@@ -56,6 +57,7 @@ public static class QuyenHieuLuc
     private static bool DaDuyet(AnhLuatApp a, string muc, IReadOnlyDictionary<string, string>? tenApp)
     {
         var k = HopMotApp.Khoa(muc);
+        if (a.ChuaMo?.Any(d => HopMotApp.Khoa(d) == k) == true) return false;
         return a.DaDuyet.Any(d => HopMotApp.Khoa(d) == k || (tenApp != null && tenApp.TryGetValue(d, out var ten) && HopMotApp.Khoa(ten) == k));
     }
 

@@ -74,6 +74,8 @@ public sealed class Policy
     public string? LockReason { get; set; }
     public List<string> AllowedApps { get; set; } = new();
     public List<string> LearningApps { get; set; } = new();
+    /// <summary>#1482: tệp .exe con tải về mà Ba Mẹ đã đồng ý — chỉ mở đúng tệp có SHA-256 này. Máy chủ cũ không gửi ⇒ rỗng (bộ cài vẫn bị chặn như trước).</summary>
+    public List<BoCaiChoPhep> BoCai { get; set; } = new();
     public int? MinutesLeft { get; set; }
     public DateTimeOffset? GrantEndsAt { get; set; }
     public int NextCheckSec { get; set; } = 30;
@@ -400,6 +402,10 @@ public sealed class AgentConfig
     public List<List<string>>? GoiNgoaiApp { get; set; }
     /// <summary>#1015: exe phụ AppLocker đã chặn khi app được phép đang chạy (<see cref="ExePhuAppLocker"/>) — ngoại lệ chữ ký số / băm của luật «Chỉ app học».</summary>
     public List<ExePhuMuc>? ExePhu { get; set; }
+    /// <summary>#1482: tệp .exe ở chỗ con ghi được vừa bị chặn, kèm băm dịch vụ tự đọc (<see cref="BoCaiDuyet"/>).</summary>
+    public List<TepBiChan>? TepBiChan { get; set; }
+    /// <summary>#1483: người ký + exe của các app đã thêm cài ở chỗ con ghi được (<see cref="HoSoAppKy"/>).</summary>
+    public List<HoSoThuMuc>? HoSoAppKy { get; set; }
     /// <summary>#1136: câu trả lời «Con còn nhiệm vụ nào chưa làm không?» chưa gửi được (mất mạng) — gửi bù khi đồng bộ được (<see cref="HangNhiemVuCho"/>).</summary>
     public List<TraLoiNhiemVu> NhiemVuCho { get; set; } = new();
     /// <summary>#1136: `hoiNhiemVu` cuối đã biết của từng bé (theo lượt dong-bo của bé đó) — máy chung đổi bé lúc mất mạng vẫn biết có hỏi không.</summary>

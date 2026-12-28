@@ -134,6 +134,8 @@ internal sealed class BlockedForm : FormMuot, IHopApp
         if (_phu == null) { _giuPhu.Stop(); return; }
         var hienThi = !_dong && !IsDisposed && IsHandleCreated && Visible;
         if (!ManChanView.NenGiuLopPhu(hienThi, DateTime.UtcNow - _phuLuc)) { BoLopPhu(); return; }
+        // #1482: bảng xanh «blocked by your system administrator» của Windows hiện SAU hộp và che mất ⇒ 15 giây đầu đưa hộp lên lại (không giành tiêu điểm)
+        if (DateTime.UtcNow - _phuLuc < TimeSpan.FromSeconds(15)) UI.KhangDinhTopMost(Handle);
         try { _phu.DatSauHop(Handle); } catch { }   // chỉ xếp lớp mờ dưới hộp; không giành tiền cảnh của cửa sổ khác
     }
 

@@ -11,6 +11,7 @@ import { allowlistHieuLuc, boMucChoCon, chuanMuc, datLuat, huyYcMayDaGo, khoaDan
   type NhomGiaiTri, type TuDong } from "./luat-app.ts";
 import { kieuMuc } from "./chinh-sach.ts";
 import { dsBoQua, guiYeuCau } from "./yeu-cau.ts";
+import { bamBoCai } from "./bo-cai.ts";
 import { gioDiaPhuong } from "./gio.ts";
 import { docDongDung } from "./phut-dung.ts";
 import { chuanHoaDuongDan, tenMienSach } from "./web.ts";
@@ -200,10 +201,12 @@ export async function xinDuyet(con: string, mayId: string | null, b: { muc?: unk
       else { const tho = ten || String(b.muc).trim(); if (!/[/:]/.test(tho)) { muc = tho.slice(0, 60); theoTen = true; } }
     } else if (loai === "cai_app") theoTen = false;
   }
+  // #1482: tệp .exe kèm băm — lời xin đang chờ cùng tên mà là tệp khác thì không gộp (guiYeuCau thay lời xin cũ)
+  const sha256 = loai === "cai_app" && !theoTen ? bamBoCai(muc, b.sha256) : null;
   const co = await one<{ id: string; loai: string }>(`select id, loai from requests where child_id = $1 and gia_tri = $2 and loai = $3 and trang_thai = 'cho' and het_han > now()
-                                        order by created_at desc limit 1`, [con, muc, loai]);
+                                        and ($4::text is null or sha256 = $4) order by created_at desc limit 1`, [con, muc, loai, sha256]);
   if (co) return { id: co.id, trang_thai: "cho", daCo: true, loai: co.loai, muc };
-  const r = await guiYeuCau(con, mayId, { loai, giaTri: muc, lyDo: b.lyDo ?? "", theoTen,
+  const r = await guiYeuCau(con, mayId, { loai, giaTri: muc, lyDo: b.lyDo ?? "", theoTen, sha256,
     tenApp: theoTen === false ? tenApp ?? (typeof b.ten === "string" ? b.ten : undefined) : undefined });
   return { ...r, daCo: false, loai, muc };
 }

@@ -269,6 +269,7 @@ public sealed class PipeServer : BackgroundService
                     muc = XinThemChonView.ChuanWeb(muc);
                     if (muc == null) return new PipeResponse { Ok = false, Status = "web_sai", Error = XinThemChonView.WebSai };
                 }
+                else if (kieu != XinThemChonView.KieuTep) sha256 = await _rt.BoCai.BamChoLoiXin(muc, ct);   // #1482: băm do dịch vụ tự đọc, không lấy của khay
                 try
                 {
                     using var api = new ApiClient(cfg.Server, cfg.Token);
