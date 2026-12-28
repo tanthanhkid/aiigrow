@@ -507,6 +507,9 @@ try {
         $ycs = @(& $dsYc)
         Dat '1487.2' 'Trang ở màn chờ, Ba Mẹ có đúng một lời xin' ($cho -and $ycs.Count -eq 1) "màn: $(& $manXin) · $($ycs.Count) lời xin"
         Chup 'trang-cho'
+        # con đang xem trang ⇒ khay nhận ra trang có vé và dịch vụ báo máy chủ trang còn chặn. Có dòng này rồi mới cho Ba Mẹ đồng ý
+        $baoMay = Cho { @(Select-String -LiteralPath "$ThuMucLog\proxy.log" -Pattern '/api/device/trang-chan/may' -ErrorAction SilentlyContinue).Count -gt 0 } 40 2
+        Dat '1487.2b' 'Khay nhận ra trang có vé ⇒ máy báo máy chủ trang còn chặn' $baoMay ('dòng gọi trang-chan/may: ' + @(Select-String -LiteralPath "$ThuMucLog\proxy.log" -Pattern 'trang-chan/may' -ErrorAction SilentlyContinue).Count)
         if ($ycs.Count) {
           [void](Api POST "/api/m/yeu-cau/$($ycs[0].id)/dong-y" @{ nhom = 'khong_tinh_phut'; xacNhanTuoi = $true } $Chung.TokenBaMe)
           $duoc = Cho { if ((& $manXin) -eq 'dong_y') { 'dong_y' } } 180 2
@@ -515,6 +518,7 @@ try {
           $vao = if ($bam) { Cho { @(TabEdge | Where-Object { $_.url -match '^https://(www\.)?tiktok\.com' }) | Select-Object -First 1 } 30 1 }
           Dat '1487.3' 'Ba Mẹ đồng ý ⇒ nút «Vào» chỉ hiện khi máy đã nhận luật mới, bấm là vào được' ([bool]$vao) ("màn: $duoc · bấm Vào: $bam · tab: " + ((@(TabEdge) | ForEach-Object { "«$($_.title)» $($_.url)" }) -join ' · ') + ' · log: ' + ((@(DongLogDichVu '#1487' $tXin) | Select-Object -Last 4) -join ' | '))
           Chup 'da-vao-trang'
+          try { Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $tXin } -ErrorAction Stop | Where-Object { $_.Message -match '#1487|pipe lỗi' } | Select-Object -First 12 | ForEach-Object { Log ("nhật ký dịch vụ {0:HH:mm:ss} {1}" -f $_.TimeCreated, ($_.Message -replace '\s+', ' ')) } } catch { Log "không đọc được nhật ký Windows: $($_.Exception.Message)" }
         }
       }
     }

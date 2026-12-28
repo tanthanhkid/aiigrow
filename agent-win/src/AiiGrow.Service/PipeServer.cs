@@ -442,7 +442,7 @@ public sealed class PipeServer : BackgroundService
                 // luật đã mở nhưng trình duyệt chưa chắc đã đọc luật mới ⇒ khay kiểm rồi mới báo «mở» (nút «Vào» bấm là vào được)
                 var choKiem = tt.Where(x => x.Value == SoVeTrang.Mo && !daKiem.Contains(x.Key, StringComparer.OrdinalIgnoreCase)).Select(x => x.Key).ToList();
                 foreach (var m in choKiem) tt.Remove(m);
-                var tomTat = $"đang chặn / đã mở: {string.Join(", ", tt.Select(x => x.Key + "=" + x.Value))}; chờ trình duyệt nhận luật: {string.Join(", ", choKiem)}";
+                var tomTat = $"đang chặn / đã mở: {string.Join(", ", tt.Select(x => x.Key + "=" + x.Value))}; chờ trình duyệt nhận luật: {string.Join(", ", choKiem)} {req.TieuDe}";
                 if (Interlocked.Exchange(ref _trangVeLog, tomTat) != tomTat) _log.LogInformation("#1487 Trang chặn có vé — {tt}", tomTat);
                 if (_rt.VeTrang.CanBao(be, tt, now) is { } ds)
                 {

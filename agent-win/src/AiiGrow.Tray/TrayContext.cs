@@ -1492,6 +1492,7 @@ internal sealed class TrayContext : ApplicationContext
     private readonly NhipMoApp _nhipMoApp = new();
     private readonly System.Windows.Forms.Timer _songTimer = new() { Interval = 500 };
     private bool _songDangDoc, _dangBaoTrang;
+    private string? _choTrinhDuyet;   // trang luật đã mở mà trình duyệt chưa nhận: gửi kèm để dịch vụ ghi nhật ký
     private DateTimeOffset _songLuc = DateTimeOffset.MinValue;
     private HashSet<string> _trangVe = new(StringComparer.OrdinalIgnoreCase);   // các trang còn vé của bé đang dùng máy
     /// <summary>Con đang nhìn trang chặn có vé ⇒ câu trả lời của Ba Mẹ hiện ngay trên trang, khay không bật thêm hộp.</summary>
@@ -1556,11 +1557,16 @@ internal sealed class TrayContext : ApplicationContext
         try
         {
             var be = _beId;
-            var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.MayTrang });
+            var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.MayTrang, TieuDe = _choTrinhDuyet });
             if (r.Ok && r.Data is { Length: > 0 } cho)
             {
                 var mo = new List<string>();
-                foreach (var m in cho.Split(',')) if (await QuyenMay.XetAsync(m, XinThemChonView.KieuWeb) == TinhTrangQuyen.Co) mo.Add(m);
+                _choTrinhDuyet = null;
+                foreach (var m in cho.Split(','))
+                {
+                    var tt = await QuyenMay.XetAsync(m, XinThemChonView.KieuWeb);
+                    if (tt == TinhTrangQuyen.Co) mo.Add(m); else _choTrinhDuyet = m + "=" + tt;
+                }
                 if (mo.Count > 0) r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.MayTrang, Note = string.Join(',', mo) });
             }
             if (r.Ok && be == _beId) _trangVe = new((r.Message ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
