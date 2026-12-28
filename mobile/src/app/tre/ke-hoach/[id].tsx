@@ -2,13 +2,12 @@
 // (có thể bỏ bớt việc), Ba Mẹ nhờ sửa. `?bao=`: vì sao máy đưa con về đây thay vì gửi (Ba Mẹ vừa duyệt, máy khác vừa sửa…).
 import { useCallback, useEffect } from "react";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { View } from "react-native";
 import { D } from "@/lib/diu";
-import { CAU_BAO, cauHan, CHU_NHAN, phuViec, thuNgay, tieuKeHoach, type BaoKh, type KeHoach, type ViecKh } from "@/lib/ke-hoach-con";
-import { DongKh, GrowNoi, LoiNhoSua, MucKh, taiKeHoach, TheDong } from "@/lib/ke-hoach-ui";
+import { CAU_BAO, cauHan, CHU_NHAN, lucNha, phuViec, thuNgay, tieuKeHoach, type BaoKh, type KeHoach, type ViecKh } from "@/lib/ke-hoach-con";
+import { BaoKhD, DongKh, GrowNoi, LoiNhoSua, MucKh, taiKeHoach, TheDong, useVeLai } from "@/lib/ke-hoach-ui";
 import type { LinhVat } from "@/lib/ui";
 import { ChoD, ChuD, ManD, MatMangD, NutD, PillD, SaoD, TheD, type LoaiPill } from "@/lib/ui-diu";
-import { gioCua, useTaiTre } from "@/lib/ui-tre";
+import { useTaiTre } from "@/lib/ui-tre";
 
 const HOI_LAI_MS = 15_000;
 const veTab = () => router.dismissTo("/tre/ke-hoach" as never);
@@ -28,12 +27,13 @@ function dongViec(kh: KeHoach, v: ViecKh) {
   if (v.baMeBo) return <DongKh key={v.id} gach ten={v.ten} phu="Để hôm khác" phai={<PillD chu="Ba Mẹ bỏ" />} />;
   if (kh.daDuyet && v.sao) return <DongKh key={v.id} ten={v.ten} phu={v.soLan > 1 ? `${v.soLan} lần · mỗi lần ${v.sao} sao` : `1 lần · ${v.sao} sao`} phai={<SaoD chu={`+${v.sao * v.soLan}`} />} />;
   return <DongKh key={v.id} ten={v.ten} phu={phuViec(v)} nhan={v.nhan ? CHU_NHAN[v.nhan] : null}
-    duoi={v.canSua && kh.loiNhan ? <LoiNhoSua chu={kh.loiNhan} ai={[kh.nguoiXuLy ?? "Ba Mẹ", gioCua(kh.xuLyLuc)].filter(Boolean).join(" · ")} /> : null} />;
+    duoi={v.canSua && kh.loiNhan ? <LoiNhoSua chu={kh.loiNhan} ai={[kh.nguoiXuLy ?? "Ba Mẹ", lucNha(kh.xuLyLuc, kh)].filter(Boolean).join(" · ")} /> : null} />;
 }
 
 export default function MotKeHoach() {
   const { id, bao } = useLocalSearchParams<{ id: string; bao?: string }>();
   const { d: kh, loi, matMang, tai, cu } = useTaiTre(`kh-${id}`, () => taiKeHoach(id));
+  useVeLai(tai);
   const cho = kh?.trangThai === "cho_duyet";
   useFocusEffect(useCallback(() => {                             // đang chờ thì hỏi lại đều đều ⇒ Ba Mẹ trả lời là con thấy
     if (!cho) return;
@@ -56,7 +56,7 @@ export default function MotKeHoach() {
       {cho ? <NutD chu="Sửa kế hoạch" loai="phu" bam={sua} /> : null}
     </>}>
       {matMang || cu ? <MatMangD chu="Mất mạng rồi. Có mạng thì con thấy trả lời của Ba Mẹ." /> : null}
-      {cauBao ? <View accessibilityRole="alert"><TheD vang><ChuD kieu="rat" co={14.5} mau={D.saoInk}>{cauBao}</ChuD></TheD></View> : null}
+      {cauBao ? <BaoKhD chu={cauBao} /> : null}
       <GrowNoi lv={m.lv} chu={m.noi} phu={m.phu} />
       <MucKh chu={tieuKeHoach(kh)} phai={<PillD chu={m.nhan} loai={m.loaiNhan} />} />
       <TheDong>{kh.viec.map((v) => dongViec(kh, v))}</TheDong>
@@ -66,7 +66,7 @@ export default function MotKeHoach() {
           <ChuD co={14} mau={D.chu2}>{cauHan(kh)}</ChuD>
         </TheD>
       ) : null}
-      {cho && kh.ban > 1 ? <ChuD co={14} mau={D.chu2}>{`Con sửa lúc ${gioCua(kh.guiLuc)}. Ba Mẹ sẽ duyệt bản mới này.`}</ChuD> : null}
+      {cho && kh.ban > 1 ? <ChuD co={14} mau={D.chu2}>{`Con sửa lúc ${lucNha(kh.guiLuc, kh)}. Ba Mẹ sẽ duyệt bản mới này.`}</ChuD> : null}
     </ManD>
   );
 }

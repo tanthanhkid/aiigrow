@@ -1,6 +1,6 @@
 // #1462: phần giao diện dùng chung của các màn «Kế hoạch» phía Con + hai bước nằm trong màn lập (Thêm việc, Chọn ngày). Luật và câu chữ ở ke-hoach-con.ts.
-import { useState, type ReactNode } from "react";
-import { Pressable, TextInput, useWindowDimensions, View } from "react-native";
+import { useEffect, useState, type ReactNode } from "react";
+import { AppState, Pressable, TextInput, useWindowDimensions, View } from "react-native";
 import { kid } from "./api-tre";
 import { BONG_D, D, FD } from "./diu";
 import { CACH_KHOE, cauLamLuc, chonDuoc, GOI_Y_KH, khoangCua, NGAY_LICH, oLich, SO_LAN_TOI_DA, TEN_LOAI, TEN_TOI_DA, tenThang, thangKe, thuNgay,
@@ -11,6 +11,14 @@ import { ChuD, ManD, NutD, PillD, TheD } from "./ui-diu";
 export type DsKeHoach = { moc: MocKh; ds: KeHoach[] };
 export const taiDsKeHoach = () => kid.goi<DsKeHoach>("ke-hoach");
 export const taiKeHoach = (id: string) => kid.goi<{ keHoach: KeHoach }>(`ke-hoach/${id}`).then((r) => r.keHoach);
+
+/** App về tiền cảnh ⇒ tải lại: có thể đã sang ngày khác, hoặc Ba Mẹ vừa trả lời. */
+export function useVeLai(tai: () => unknown) {
+  useEffect(() => {
+    const s = AppState.addEventListener("change", (st) => { if (st === "active") void tai(); });
+    return () => s.remove();
+  }, [tai]);
+}
 
 /** Tiêu đề nhỏ trong màn; `phai` xuống dòng khi không đủ chỗ. */
 export const MucKh = ({ chu, phai }: { chu: string; phai?: ReactNode }) => (
@@ -52,6 +60,9 @@ export const LoiNhoSua = ({ chu, ai }: { chu: string; ai: string }) => (
     <ChuD co={13} mau={D.demChu2}>{ai}</ChuD>
   </View>
 );
+
+/** Câu báo một lần ở đầu màn (Ba Mẹ vừa duyệt, đã sang ngày mới…). */
+export const BaoKhD = ({ chu }: { chu: string }) => <View accessibilityRole="alert"><TheD vang><ChuD kieu="rat" co={14.5} mau={D.saoInk}>{chu}</ChuD></TheD></View>;
 
 /** Grow + câu nói ở đầu màn. */
 export const GrowNoi = ({ lv, chu, phu }: { lv: LinhVat; chu: string; phu?: string | null }) => (

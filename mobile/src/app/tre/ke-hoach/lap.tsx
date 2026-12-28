@@ -7,13 +7,13 @@ import { BackHandler, Pressable, View } from "react-native";
 import { kid } from "@/lib/api-tre";
 import { D, KT } from "@/lib/diu";
 import { docNhapKho, ghiNhapKho, NHAP_MOI } from "@/lib/ke-hoach-kho";
-import { boViec, CAU_MAT_MANG, cauHan, CHU_NHAN, chonNhanh, chuanKhoang, coDoi, cungKhoang, doiLoai, ghiLanGui, guiKeHoach, khoangCua, laLoai, layLai, nhanViec, nhapMoi, nhapTu,
-  phuViec, suaViec, TEN_LOAI, themViec, thuNgay, tieuKeHoach, VIEC_TOI_DA, viecGiu, type KeHoach, type LoaiKh, type Nhap, type ViecKh } from "@/lib/ke-hoach-con";
-import { BuocLich, BuocViec, DongKh, LoiNhoSua, MucKh, NutNho, NutTron, ONhanh, taiDsKeHoach, taiKeHoach, TheDong } from "@/lib/ke-hoach-ui";
+import { boViec, CAU_BAO, CAU_MAT_MANG, cauHan, CHU_NHAN, chonNhanh, chuanKhoang, coDoi, cungKhoang, doiLoai, ghiLanGui, guiKeHoach, khoangCua, laLoai, layLai, lucNha, maLoi, moLaiNhap, nhanViec, nhapMoi,
+  phuViec, suaViec, TEN_LOAI, thanhNhapMoi, themViec, thuNgay, tieuKeHoach, VIEC_TOI_DA, viecGiu, type KeHoach, type LoaiKh, type Nhap, type ViecKh } from "@/lib/ke-hoach-con";
+import { BaoKhD, BuocLich, BuocViec, DongKh, LoiNhoSua, MucKh, NutNho, NutTron, ONhanh, taiDsKeHoach, taiKeHoach, TheDong, useVeLai } from "@/lib/ke-hoach-ui";
 import { taoKhoaGui } from "@/lib/khoe-ba-me";
 import { cauLoi, IconNet, laMatMang } from "@/lib/ui";
 import { ChoD, ChonD, ChuD, LoiD, ManD, NutD } from "@/lib/ui-diu";
-import { gioCua, nhoTre, useTaiTre, useTre } from "@/lib/ui-tre";
+import { nhoTre, useTaiTre, useTre } from "@/lib/ui-tre";
 
 const CAU_HOI: Record<LoaiKh, string> = { ngay: "Con chọn ngày nào?", tuan: "Con chọn tuần nào?", thang: "Con chọn tháng nào?" };
 const DS_LOAI = (["ngay", "tuan", "thang"] as const).map((gia) => ({ gia, chu: TEN_LOAI[gia] }));
@@ -33,7 +33,9 @@ export default function LapKeHoach() {
   const { loai: loaiMo, id } = useLocalSearchParams<{ loai?: string; id?: string }>();
   const { id: con } = useTre();
   const { d, loi: loiTai, matMang, tai } = useTaiTre(`lap-ke-hoach-${con}-${id ?? ""}`, () => taiMan(id));
-  const [nhap, setNhap] = useState<Nhap | null>(null);
+  useVeLai(tai);
+  const [nhapTho, setNhap] = useState<Nhap | null>(null);
+  const [baoMat, setBaoMat] = useState(false);                  // bản sửa dở không dùng tiếp được vì máy khác đã gửi bản mới hơn
   const [buoc, setBuoc] = useState<{ ma: "viec"; k?: string } | { ma: "lich" } | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
   const [dangGui, setDangGui] = useState(false);
@@ -46,12 +48,16 @@ export default function LapKeHoach() {
     if (!d || !con || daNap.current) return;
     daNap.current = true;
     const { moc, kh } = d;
-    if (kh && !kh.suaDuoc) { moKeHoach(kh, kh.daDuyet ? "da_duyet" : "het_han"); return; }
+    if (kh && !kh.suaDuoc) { void ghiNhapKho(con, khoaKho, null); moKeHoach(kh, kh.daDuyet ? "da_duyet" : "het_han"); return; }
     void docNhapKho(con, khoaKho).then((cu) => {
-      // bản sửa dở của một bản đã cũ (Ba Mẹ hoặc máy khác đã xử lý) ⇒ bỏ, lấy bản mới nhất
-      const n = kh ? (cu && cu.id === kh.id && cu.ban === kh.ban ? cu : nhapTu(kh)) : cu ?? nhapMoi(maMoi(), laLoai(loaiMo) ? loaiMo : "tuan", moc);
-      const moi = kh?.ban ? n : chuanKhoang(!kh && laLoai(loaiMo) ? doiLoai(n, loaiMo, moc) : n, moc);
-      setNhap(moi);
+      if (kh) {
+        const { nhap: n, mat } = moLaiNhap(cu, kh);
+        setBaoMat(mat);
+        setNhap(n);
+        return;
+      }
+      const loai = laLoai(loaiMo) ? loaiMo : null;
+      setNhap(cu ? (loai ? doiLoai(cu, loai, moc) : cu) : nhapMoi(maMoi(), loai ?? "tuan", moc));
     });
   }, [d, con, khoaKho, loaiMo]);
 
@@ -65,10 +71,11 @@ export default function LapKeHoach() {
     return () => h.remove();
   }, [buoc]);
 
-  if (!d || !nhap) return <ManD lui={thoat} tieu={id ? "Sửa kế hoạch" : "Lập kế hoạch"}><ChoD loi={loiTai} matMang={matMang && !d} tai={tai} /></ManD>;
+  if (!d || !nhapTho) return <ManD lui={thoat} tieu={id ? "Sửa kế hoạch" : "Lập kế hoạch"}><ChoD loi={loiTai} matMang={matMang && !d} tai={tai} /></ManD>;
   const { moc, kh } = d;
+  const nhap = kh?.ban ? nhapTho : chuanKhoang(nhapTho, moc);     // để qua 0 giờ (tải lại mốc) mà khoảng cũ đã qua ⇒ khoảng mới, các việc giữ nguyên
   const daGuiRoi = !!kh?.ban;                                    // sửa bản đã gửi: khoảng ngày giữ nguyên, việc có nhãn, bỏ rồi lấy lại được
-  const doi = (n: Nhap) => { setNhap(n); setLoi(null); void ghiNhapKho(con, khoaKho, n); };
+  const doi = (n: Nhap) => { setNhap(n); setLoi(null); setBaoMat(false); void ghiNhapKho(con, khoaKho, n); };
   const cu: ViecKh[] = kh?.ban ? kh.viec : [];
 
   if (buoc?.ma === "viec") {
@@ -90,16 +97,20 @@ export default function LapKeHoach() {
   }
 
   const gui = () => khoaGui(async () => {
-    const n = ghiLanGui(nhap);
+    const n: Nhap = { ...ghiLanGui(nhap), ...(kh ? { trangThai: kh.trangThai } : {}) };
     setNhap(n); setLoi(null); setDangGui(true);
     try {
       await ghiNhapKho(con, khoaKho, n);                         // lưu trước khi gọi: mất phản hồi rồi tắt app vẫn gửi lại đúng kế hoạch này
       const r = await guiKeHoach((duong, body) => kid.goi(duong, body), n);
-      await ghiNhapKho(con, khoaKho, null);
-      if (r.loai === "mo" && r.giu) await ghiNhapKho(con, r.keHoach.id, r.giu);
+      // con thoát ra rồi mở lại sửa thêm trong lúc đang gửi ⇒ nháp đã khác bản vừa gửi, để yên (lần gửi sau tự nối vào kế hoạch này)
+      if (conMo.current || JSON.stringify(await docNhapKho(con, khoaKho)) === JSON.stringify(n)) {
+        await ghiNhapKho(con, khoaKho, r.loai === "mo" && r.lapLai ? thanhNhapMoi(n, maMoi()) : null);
+        if (r.loai === "mo" && r.giu) await ghiNhapKho(con, r.keHoach.id, r.giu);
+      }
       if (conMo.current) moKeHoach(r.keHoach, r.loai === "mo" ? r.bao : undefined);
       return true;
     } catch (e) {
+      if (maLoi(e) === "khoang_da_qua") await tai();             // màn mở từ hôm trước: lấy lại «hôm nay» của máy chủ
       setLoi(laMatMang(e) ? CAU_MAT_MANG : cauLoi(e));
       setDangGui(false);
       return false;
@@ -120,7 +131,7 @@ export default function LapKeHoach() {
             <NutNho chu="Sửa" nhanDoc={`Sửa ${v.ten}`} bam={() => setBuoc({ ma: "viec", k: v.k })} />
             <NutTron phang ic="x" nhan={`Bỏ ${v.ten}`} bam={() => doi(boViec(nhap, v.k))} />
           </>}
-          duoi={truoc?.canSua && kh?.loiNhan ? <LoiNhoSua chu={kh.loiNhan} ai={[kh.nguoiXuLy ?? "Ba Mẹ", gioCua(kh.xuLyLuc)].filter(Boolean).join(" · ")} /> : null} />
+          duoi={truoc?.canSua && kh?.loiNhan ? <LoiNhoSua chu={kh.loiNhan} ai={[kh.nguoiXuLy ?? "Ba Mẹ", lucNha(kh.xuLyLuc, kh)].filter(Boolean).join(" · ")} /> : null} />
       );
     }),
     ...daBo.map((v) => <DongKh key={v.k} gach ten={v.ten} phu="Con đã bỏ" phai={<NutNho chu="Lấy lại" nhanDoc={`Lấy lại ${v.ten}`} bam={() => doi(layLai(nhap, v.k))} />} />),
@@ -134,6 +145,8 @@ export default function LapKeHoach() {
     </>}>
       <Stack.Screen options={{ gestureEnabled: true }} />
       <View pointerEvents={dangGui ? "none" : "auto"} style={{ gap: KT.khoang }}>{/* đang gửi thì không sửa: phần sửa thêm sẽ không nằm trong bản vừa gửi */}
+      {baoMat ? <BaoKhD chu={CAU_BAO.ban_moi} /> : null}
+      {nhap !== nhapTho ? <BaoKhD chu="Đã sang ngày mới, ngày con chọn trước đó đã qua. Con xem lại ngày rồi gửi nhé." /> : null}
       {kh?.ban ? <MucKh chu={tieuKeHoach(kh)} phai={<ChuD kieu="rat" co={13.5} mau={D.chu2}>{cauHan(khoang)}</ChuD>} /> : (
         <>
           <ChonD kieu="dem" nhan="Lập kế hoạch cho bao lâu" ds={DS_LOAI} gia={nhap.loai} doi={(l) => doi(doiLoai(nhap, l, moc))} />

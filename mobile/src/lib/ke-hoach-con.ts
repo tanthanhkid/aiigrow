@@ -10,6 +10,7 @@ type ViecCu = NoiDung & { id: string };
 export type ViecKh = ViecCu & { sao: number | null; baMeBo: boolean; canSua: boolean; nhan: "moi" | "doi" | null };
 export type KeHoach = Khoang & {
   id: string; trangThai: "nhap" | "cho_duyet" | "can_sua" | "da_duyet" | "dang_lam" | "het_han"; daDuyet: boolean; ban: number; suaDuoc: boolean;
+  /** 0 giờ sau ngày cuối, theo giờ nhà (ISO UTC). */ han: string;
   batDauSau: number; conNgay: number; loiNhan: string | null; nguoiXuLy: string | null; xuLyLuc: string | null; guiLuc: string | null;
   viec: ViecKh[]; saoToiDa: number | null;
 };
@@ -74,9 +75,20 @@ export function chonNhanh(loai: LoaiKh, moc: MocKh): { chu: string; phu: string;
 const ngayMacDinh = (loai: LoaiKh, moc: MocKh) => (loai === "ngay" ? moc.ngayMai : loai === "tuan" ? moc.tuanToi.tuNgay : moc.thangToi.tuNgay);
 export const cungKhoang = (loai: LoaiKh, a: string, b: string) => khoangCua(loai, a).tuNgay === khoangCua(loai, b).tuNgay;
 
-/** «Tuần tới · 28/12 – 3/1», «Ngày mai · Chủ Nhật 27/12», «Tháng 3/2027». Hôm nay suy từ `batDauSau` / `conNgay` máy chủ trả. */
+/** «Hôm nay» của gia đình, suy từ `batDauSau` / `conNgay` máy chủ trả; đã hết hạn thì không biết ⇒ null. */
+const homNayCua = (kh: Khoang & Pick<KeHoach, "batDauSau" | "conNgay">) => (kh.batDauSau > 0 ? congNgay(kh.tuNgay, -kh.batDauSau) : kh.conNgay > 0 ? congNgay(kh.denNgay, 1 - kh.conNgay) : null);
+
+/** Mốc ISO theo giờ nhà (không theo múi giờ máy con): «19:30», không phải hôm nay thì «19:30 ngày 25/12». Độ lệch giờ nhà suy từ `han` (0 giờ sau ngày cuối). */
+export function lucNha(iso: string | null, kh: Khoang & Pick<KeHoach, "han" | "batDauSau" | "conNgay">): string {
+  const lech = Date.parse(`${congNgay(kh.denNgay, 1)}T00:00:00Z`) - Date.parse(kh.han), moc = iso ? Date.parse(iso) + lech : NaN;
+  if (!Number.isFinite(moc)) return "";
+  const t = new Date(moc).toISOString(), ngay = t.slice(0, 10);
+  return ngay === homNayCua(kh) ? t.slice(11, 16) : `${t.slice(11, 16)} ngày ${ngayThang(ngay)}`;
+}
+
+/** «Tuần tới · 28/12 – 3/1», «Ngày mai · Chủ Nhật 27/12», «Tháng 3/2027». */
 export function tieuKeHoach(kh: Khoang & Pick<KeHoach, "batDauSau" | "conNgay">): string {
-  const homNay = kh.batDauSau > 0 ? congNgay(kh.tuNgay, -kh.batDauSau) : kh.conNgay > 0 ? congNgay(kh.denNgay, 1 - kh.conNgay) : null;
+  const homNay = homNayCua(kh);
   const dai = `${ngayThang(kh.tuNgay)} – ${ngayThang(kh.denNgay)}`;
   if (kh.loai === "ngay") {
     const ten = homNay === kh.tuNgay ? "Hôm nay" : kh.batDauSau === 1 ? "Ngày mai" : null;
@@ -116,8 +128,11 @@ export function thangKe(ngay: string, buoc: 1 | -1, homNay: string): string | nu
 /** Một việc đang lập. `k`: khoá trên màn; `id`: có khi máy chủ đã biết việc này; `bo`: vừa bỏ, còn lấy lại được (chỉ khi sửa kế hoạch đã gửi). */
 export type ViecNhap = NoiDung & { k: string; id?: string; bo?: boolean };
 /** Bản con đang lập hoặc đang sửa. `khoa`: sinh một lần, máy chủ dùng để không tạo hai kế hoạch; `id` + `ban`: đang sửa kế hoạch có sẵn;
- *  `daGui`: nội dung các lần đã bấm gửi — mất phản hồi rồi sửa tiếp thì đối chiếu để giữ đúng id từng việc. */
-export type Nhap = { khoa: string; loai: LoaiKh; ngay: string; viec: ViecNhap[]; id?: string; ban?: number; daGui?: ViecNhap[][] };
+ *  `trangThai`: trạng thái con đang thấy lúc gửi (Ba Mẹ vừa nhờ sửa mà con chưa thấy thì máy chủ không nhận đè); `daGui`: nội dung các lần đã bấm gửi — mất phản hồi rồi sửa tiếp thì đối chiếu để giữ đúng id từng việc. */
+export type Nhap = { khoa: string; loai: LoaiKh; ngay: string; viec: ViecNhap[]; id?: string; ban?: number; trangThai?: KeHoach["trangThai"]; daGui?: ViecNhap[][] };
+
+/** Tên chỗ lưu nháp: tách theo bé (máy có thể dùng chung) và theo kế hoạch. */
+export const tenKho = (con: string, khoa: string) => `${con}_${khoa}`.replace(/[^\w-]/g, "-");
 
 export const nhapMoi = (khoa: string, loai: LoaiKh, moc: MocKh): Nhap => ({ khoa, loai, ngay: ngayMacDinh(loai, moc), viec: [] });
 export const nhapTu = (kh: KeHoach): Nhap => ({ khoa: kh.id, id: kh.id, ban: kh.ban, loai: kh.loai, ngay: kh.tuNgay,
@@ -167,9 +182,10 @@ export function phuViec(v: NoiDung, truoc?: NoiDung): string {
 // ---------------------------------------------------------------- gửi
 
 type Goi = <T>(duong: string, body?: unknown) => Promise<T>;
-export type BaoKh = "da_duyet" | "can_sua" | "ban_moi" | "het_han";
-/** `xong`: Ba Mẹ có đúng bản của con. `mo`: không gửi, mở kế hoạch `keHoach` và nói vì sao; `giu`: phần con đang sửa, giữ lại để sửa tiếp. */
-export type KetQuaGui = { loai: "xong"; keHoach: KeHoach } | { loai: "mo"; keHoach: KeHoach; bao: BaoKh; giu?: Nhap };
+export type BaoKh = "da_duyet" | "da_duyet_giu" | "can_sua" | "ban_moi" | "ban_moi_giu" | "het_han" | "het_han_giu";
+/** `xong`: Ba Mẹ có đúng bản của con. `mo`: không gửi, mở kế hoạch `keHoach` và nói vì sao; `giu`: phần con đang sửa, giữ lại để
+ *  sửa tiếp trên kế hoạch đó; `lapLai`: phần con đang lập thành bản nháp của một kế hoạch mới (kế hoạch cũ đã duyệt / hết hạn). */
+export type KetQuaGui = { loai: "xong"; keHoach: KeHoach } | { loai: "mo"; keHoach: KeHoach; bao: BaoKh; giu?: Nhap; lapLai?: boolean };
 
 /** Ghi lại nội dung sắp gửi (giữ 5 lần gần nhất). Lưu xuống máy TRƯỚC khi gọi `guiKeHoach`. */
 export function ghiLanGui(n: Nhap): Nhap {
@@ -191,39 +207,55 @@ function ganId(viec: ViecNhap[], mayChu: ViecCu[], lan?: ViecNhap[]): ViecNhap[]
   return ra;
 }
 
+const lanDaToi = (n: Nhap, kh: KeHoach) => (n.daGui ?? []).find((x) => cungDs(x, kh.viec));
+const noiVao = (n: Nhap, kh: KeHoach): Nhap => ({ ...n, id: kh.id, ban: kh.ban, trangThai: kh.trangThai, viec: ganId(n.viec, kh.viec, lanDaToi(n, kh)) });
+
+/** Mở lại bản sửa dở của kế hoạch `kh`. Khác số bản: do chính máy này gửi (mất phản hồi) ⇒ nối phần sửa vào bản mới; máy khác sửa ⇒ bỏ (`mat`), màn phải báo con. */
+export function moLaiNhap(cu: Nhap | null, kh: KeHoach): { nhap: Nhap; mat: boolean } {
+  if (!cu || cu.id !== kh.id) return { nhap: nhapTu(kh), mat: false };
+  if (cu.ban === kh.ban) return { nhap: cu, mat: false };
+  return lanDaToi(cu, kh) ? { nhap: noiVao(cu, kh), mat: false } : { nhap: nhapTu(kh), mat: true };
+}
+/** Phần đang lập thành bản nháp của kế hoạch mới: khoá mới, quên kế hoạch cũ. */
+export const thanhNhapMoi = (n: Nhap, khoa: string): Nhap => ({ khoa, loai: n.loai, ngay: n.ngay, viec: viecGiu(n.viec).map(({ k, ten, soLan, cach }) => ({ k, ten, soLan, cach })) });
+
 const loiCua = (e: unknown) => (e && typeof e === "object" ? (e as { ma?: string; them?: Record<string, unknown> }) : {});
-const CAN_XEM_LAI = ["da_gui", "da_duyet", "da_sua_ban_moi", "het_han", "chua_doi"];
+export const maLoi = (e: unknown) => loiCua(e).ma;
+const CAN_XEM_LAI = ["da_gui", "da_duyet", "da_sua_ban_moi", "het_han", "chua_doi", "duoc_nho_sua"];
 
 /** Gửi bản con đang lập / đang sửa. Máy chủ báo kế hoạch đã khác (409) ⇒ lấy lại kế hoạch rồi mới quyết: Ba Mẹ đã duyệt thì mở bản đã duyệt, không gửi đè;
  *  lần gửi trước đã tới mà mất phản hồi thì gửi tiếp phần con vừa sửa, giữ id từng việc. Lỗi khác (mất mạng, dữ liệu sai) ném ra cho màn. */
-export async function guiKeHoach(goi: Goi, n: Nhap, conThu = 2): Promise<KetQuaGui> {
+export async function guiKeHoach(goi: Goi, n: Nhap, conThu = 2, lapMoi = !n.id): Promise<KetQuaGui> {
   const viec = viecGiu(n.viec).map(({ id, ten, soLan, cach }) => ({ ...(id ? { id } : {}), ten, soLan, cach }));
   const than = { loai: n.loai, ngay: n.ngay, viec };
   try {
-    const r = n.id ? await goi<{ keHoach: KeHoach }>(`ke-hoach/${n.id}/gui`, { ban: n.ban ?? 0, ...than })
+    const r = n.id ? await goi<{ keHoach: KeHoach }>(`ke-hoach/${n.id}/gui`, { ban: n.ban ?? 0, ...(n.trangThai ? { trangThai: n.trangThai } : {}), ...than })
       : await goi<{ keHoach: KeHoach }>("ke-hoach", { khoa: n.khoa, ...than, gui: true });
     return { loai: "xong", keHoach: r.keHoach };
   } catch (e) {
     const { ma, them } = loiCua(e), id = n.id ?? (typeof them?.id === "string" ? them.id : null);
     if (!id || !ma || !CAN_XEM_LAI.includes(ma)) throw e;
     const kh = (await goi<{ keHoach: KeHoach }>(`ke-hoach/${id}`)).keHoach;
-    if (kh.daDuyet) return { loai: "mo", keHoach: kh, bao: "da_duyet" };
-    if (kh.trangThai === "het_han") return { loai: "mo", keHoach: kh, bao: "het_han" };
+    // con đang lập mới mà kế hoạch của lần gửi trước (mất phản hồi) đã xong chuyện ⇒ không bỏ việc con vừa ghi
+    if (kh.daDuyet) return { loai: "mo", keHoach: kh, ...(lapMoi ? { bao: "da_duyet_giu", lapLai: true } as const : { bao: "da_duyet" } as const) };
+    if (kh.trangThai === "het_han") return { loai: "mo", keHoach: kh, ...(lapMoi ? { bao: "het_han_giu", lapLai: true } as const : { bao: "het_han" } as const) };
     if (ma === "chua_doi") return { loai: "xong", keHoach: kh };
-    const lan = (n.daGui ?? []).find((x) => cungDs(x, kh.viec));
-    const tiep: Nhap = { ...n, id, ban: kh.ban, viec: ganId(n.viec, kh.viec, lan) };
-    if (kh.trangThai === "can_sua") return { loai: "mo", keHoach: kh, bao: "can_sua", giu: tiep };
-    // không phải bản con từng gửi từ máy này ⇒ máy khác vừa sửa, không đè
-    if (!lan) return { loai: "mo", keHoach: kh, bao: "ban_moi", ...(n.id ? {} : { giu: tiep }) };
+    const tiep = noiVao(n, kh);
+    // không phải bản con đang sửa, cũng không phải bản máy này từng gửi ⇒ máy khác vừa sửa, không đè
+    if (!lanDaToi(n, kh) && n.ban !== kh.ban) return { loai: "mo", keHoach: kh, ...(lapMoi ? { bao: "ban_moi_giu", giu: tiep } as const : { bao: "ban_moi" } as const) };
+    if (kh.trangThai === "can_sua") return { loai: "mo", keHoach: kh, bao: "can_sua", giu: tiep };   // con phải thấy lời Ba Mẹ rồi tự bấm gửi lại
     if (conThu <= 0) throw e;
-    return guiKeHoach(goi, tiep, conThu - 1);
+    return guiKeHoach(goi, tiep, conThu - 1, lapMoi);
   }
 }
 
 export const CAU_BAO: Record<BaoKh, string> = {
   da_duyet: "Ba Mẹ vừa duyệt kế hoạch này rồi nên con không sửa được nữa. Đây là bản đã duyệt.",
   can_sua: "Ba Mẹ vừa nhờ con sửa. Phần con đang sửa vẫn còn, con bấm Sửa kế hoạch để làm tiếp nhé.",
-  ban_moi: "Kế hoạch vừa được sửa ở máy khác. Đây là bản mới nhất.",
+  da_duyet_giu: "Kế hoạch con gửi lần trước đã được Ba Mẹ duyệt. Các việc con vừa ghi vẫn còn trong bản nháp ở tab Kế hoạch, con gửi thành kế hoạch mới được nhé.",
+  het_han_giu: "Kế hoạch con gửi lần trước đã hết hạn. Các việc con vừa ghi vẫn còn trong bản nháp ở tab Kế hoạch, con gửi thành kế hoạch mới được nhé.",
+  ban_moi: "Kế hoạch vừa được sửa ở máy khác nên phần con sửa dở không còn. Đây là bản mới nhất, con sửa trên bản này nhé.",
+  ban_moi_giu: "Kế hoạch này vừa được sửa ở máy khác. Phần con đang sửa vẫn còn, con bấm Sửa kế hoạch để xem lại rồi gửi nhé.",
   het_han: "Kế hoạch này đã hết hạn nên không gửi được nữa.",
 };
 export const CAU_MAT_MANG = "Chưa gửi được vì mất mạng. Các việc con nhập vẫn còn nguyên, có mạng thì bấm gửi lại nhé.";

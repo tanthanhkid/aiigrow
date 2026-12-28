@@ -2,13 +2,15 @@
 // App: một tệp JSON trong Documents/ke-hoach-nhap (SecureStore không chứa nổi 30 việc); web: localStorage.
 import { Directory, File, Paths } from "expo-file-system";
 import { Platform } from "react-native";
-import { docNhap, type Nhap } from "./ke-hoach-con";
+import { docNhap, tenKho, type Nhap } from "./ke-hoach-con";
 
 /** `moi` = kế hoạch chưa gửi lần nào; còn lại là id của kế hoạch đang sửa. */
 export const NHAP_MOI = "moi";
-const ten = (con: string, khoa: string) => `${con}_${khoa}`.replace(/[^\w-]/g, "-");
-const tep = (con: string, khoa: string) => new File(new Directory(Paths.document, "ke-hoach-nhap"), `${ten(con, khoa)}.json`);
-const khoaWeb = (con: string, khoa: string) => `aiig_ke_hoach_${ten(con, khoa)}`;
+const nghe = new Set<(con: string, khoa: string, conLai: boolean) => void>();
+/** Nghe bản nháp vừa ghi / xoá (`conLai` = còn nháp): con thoát ra lúc đang gửi, gửi xong tab phải bỏ thẻ «đang lập dở». Trả hàm gỡ. */
+export const ngheKho = (f: (con: string, khoa: string, conLai: boolean) => void) => { nghe.add(f); return () => { nghe.delete(f); }; };
+const tep = (con: string, khoa: string) => new File(new Directory(Paths.document, "ke-hoach-nhap"), `${tenKho(con, khoa)}.json`);
+const khoaWeb = (con: string, khoa: string) => `aiig_ke_hoach_${tenKho(con, khoa)}`;
 
 export async function docNhapKho(con: string, khoa: string): Promise<Nhap | null> {
   try {
@@ -30,5 +32,5 @@ export async function ghiNhapKho(con: string, khoa: string, n: Nhap | null): Pro
     const tm = new Directory(Paths.document, "ke-hoach-nhap");
     if (!tm.exists) tm.create({ intermediates: true, idempotent: true });
     await t.write(JSON.stringify(n));
-  } catch { /* xem trên */ }
+  } catch { /* xem trên */ } finally { nghe.forEach((f) => f(con, khoa, !!n)); }
 }

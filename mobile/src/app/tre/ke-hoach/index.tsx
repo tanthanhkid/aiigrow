@@ -1,14 +1,14 @@
 // Tab «Kế hoạch» của Con (#1462, Bàn them-rf8ynaee): thẻ lập kế hoạch mới (1 ngày / 1 tuần / 1 tháng), bản đang lập dở, Đang làm, Sắp tới.
 // Phần làm bài, hết hạn và «Kế hoạch đã lập»: #1465.
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { Pressable, View } from "react-native";
 import { BONG_D, D, MEN_D } from "@/lib/diu";
-import { docNhapKho, ghiNhapKho, NHAP_MOI } from "@/lib/ke-hoach-kho";
-import { TEN_LOAI, tieuKeHoach, type KeHoach, type LoaiKh, type Nhap } from "@/lib/ke-hoach-con";
-import { DongKh, MucKh, taiDsKeHoach, TheDong } from "@/lib/ke-hoach-ui";
+import { docNhapKho, ghiNhapKho, ngheKho, NHAP_MOI } from "@/lib/ke-hoach-kho";
+import { lucNha, TEN_LOAI, tieuKeHoach, type KeHoach, type LoaiKh, type Nhap } from "@/lib/ke-hoach-con";
+import { DongKh, MucKh, taiDsKeHoach, TheDong, useVeLai } from "@/lib/ke-hoach-ui";
 import { CamXuc, ChoD, ChuD, ManD, MatMangD, NutD, PillD, TamTruot, TheD, type LoaiPill } from "@/lib/ui-diu";
-import { gioCua, useTaiTre, useTre } from "@/lib/ui-tre";
+import { useTaiTre, useTre } from "@/lib/ui-tre";
 
 const canSua = (kh: KeHoach) => kh.viec.filter((v) => v.canSua).length;
 function nhanKh(kh: KeHoach): { chu: string; loai: LoaiPill } {
@@ -20,7 +20,7 @@ function nhanKh(kh: KeHoach): { chu: string; loai: LoaiPill } {
 }
 function phuKh(kh: KeHoach): string {
   const n = `${kh.viec.filter((v) => !v.baMeBo).length} việc`;
-  return kh.trangThai === "cho_duyet" ? `${n} · gửi lúc ${gioCua(kh.guiLuc)}` : kh.trangThai === "can_sua" ? `${n} · Ba Mẹ nhờ sửa` : kh.trangThai === "nhap" ? `${n} · chưa gửi Ba Mẹ` : `${n} · Ba Mẹ duyệt rồi`;
+  return kh.trangThai === "cho_duyet" ? `${n} · gửi lúc ${lucNha(kh.guiLuc, kh)}` : kh.trangThai === "can_sua" ? `${n} · Ba Mẹ nhờ sửa` : kh.trangThai === "nhap" ? `${n} · chưa gửi Ba Mẹ` : `${n} · Ba Mẹ duyệt rồi`;
 }
 const mo = (kh: KeHoach) => router.push((kh.trangThai === "nhap" ? `/tre/ke-hoach/lap?id=${kh.id}` : `/tre/ke-hoach/${kh.id}`) as never);
 const dsDong = (ds: KeHoach[]) => ds.map((kh) => { const n = nhanKh(kh); return <DongKh key={kh.id} ten={tieuKeHoach(kh)} phu={phuKh(kh)} phai={<PillD chu={n.chu} loai={n.loai} />} bam={() => mo(kh)} />; });
@@ -30,11 +30,18 @@ export default function KeHoachCuaCon() {
   const { d, loi, matMang, tai, cu } = useTaiTre(`ke-hoach-${con}`, taiDsKeHoach);
   const [nhap, setNhap] = useState<Nhap | null>(null);
   const [hoiBo, setHoiBo] = useState(false);
-  useFocusEffect(useCallback(() => {
+  useVeLai(tai);
+  const docNhap = useCallback(() => {
     let song = true;
     if (con) void docNhapKho(con, NHAP_MOI).then((n) => { if (song) setNhap(n?.viec.length ? n : null); });
     return () => { song = false; };
-  }, [con]));
+  }, [con]);
+  useFocusEffect(docNhap);
+  useEffect(() => ngheKho((c, khoa, conLai) => {                 // con thoát ra lúc đang gửi: gửi xong thì bỏ thẻ «đang lập dở», hiện kế hoạch vừa gửi
+    if (c !== con) return;
+    if (khoa === NHAP_MOI) docNhap();
+    if (!conLai) void tai();
+  }), [con, docNhap, tai]);
   if (!d) return <ManD tab="ke-hoach" tieu="Kế hoạch"><ChoD loi={loi} matMang={matMang} tai={tai} /></ManD>;
 
   const dangLam = d.ds.filter((x) => x.trangThai === "dang_lam");
