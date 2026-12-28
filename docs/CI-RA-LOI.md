@@ -73,3 +73,12 @@ In/ghi JSON: `dinhDanh`, `matKhau`, `token` (phiên Ba Mẹ — dùng thẳng `A
 và seed lấy mã ở chế độ thử (không phải production). Seed **từ chối chạy** (mã thoát 2) khi: thiếu `AIIGROW_CI_LOGIN=1`, `NODE_ENV=production`,
 có `AIIGROW_BAT_BUOC_DB=1`, hoặc `DATABASE_URL` không trỏ `localhost` / `127.0.0.1` / `::1`. Test: `server/lib/seed-ci.test.ts`;
 job `kiem` chạy lại hai trường hợp bị chặn trên runner.
+
+## Máy chạy job Linux: Mac mini hoặc GitHub
+
+Biến kho `CI_MAC_MINI` = `bat` ⇒ `mobile`, `nghiem-thu`, `quet`, `cong`, `quyen-apple / tinh` chạy trên runner riêng (máy ảo Linux ARM64); giá trị khác hoặc xoá biến ⇒ `ubuntu-latest` như cũ, không phải sửa mã. Máy riêng chết thì tắt biến rồi chạy lại các run đang chờ.
+
+- PR từ fork luôn chạy ở `ubuntu-latest`, và mọi PR của người ngoài phải được duyệt mới chạy.
+- Nhãn: `mac-mini-nang` (thử giao diện, test, nghiệm thu), `mac-mini-nhe` (quét), `mac-mini-cong` (riêng job `cong`: nó ngồi chờ job khác, chung ô thì chờ nhau mãi).
+- Nhiều job chung một máy ⇒ không ghim cổng cố định: Postgres lấy cổng máy tự cấp, `pha.mjs` / `pha-tre.mjs` đọc `PHA_CONG` / `PHA_CDP`.
+- Windows, macOS, máy ảo Android, `phat-app` (có khoá ký) vẫn ở máy GitHub.
