@@ -252,7 +252,7 @@ export async function doiQuaKhay(con: string, quaId: string) {
 }
 
 /** Nộp bài cho khay: `trangThai` = cho_duyet | duoc_duyet (nhiệm vụ tự duyệt). */
-export async function nopKhay(con: string, luot: string, b: { anh?: AnhNop[]; ghiChu?: unknown; ghiAm?: AnhNop | null }) {
-  const r = await nop(con, luot, b);
+export async function nopKhay(con: string, luot: string, b: { anh?: AnhNop[]; ghiChu?: unknown; ghiAm?: AnhNop | null }, now = new Date()) {
+  const r = await nop(con, luot, b, now);
   return { trangThai: r.trang_thai, nghiTrung: r.nghi_trung };
 }

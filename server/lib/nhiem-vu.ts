@@ -12,6 +12,7 @@ import { ghiDiem, khoaCon } from "./vi.ts";
 import { canhBao, ghiSuKien } from "./nhat-ky.ts";
 import { sauKhiDuyet, sauKhiHoanTac } from "./thanh-tich.ts";
 import { hetHanLoiXin } from "./yeu-cau.ts";
+import { chanLamLaiQuaHan, duSoLan, luatLamKeHoach } from "./luot-ke-hoach.ts";
 
 export const NHOM_NV = ["doc_sach", "viec_nha", "hoc_tap", "van_dong", "ky_nang", "khac"] as const;
 // 05/11 (thiết kế chốt L9): thêm «xong» (Con bấm «Xong», không cần bằng chứng). Nhận thêm bí danh khi tạo/sửa: «viet» = van_ban (viết kể lại),
@@ -293,24 +294,31 @@ export async function nvCuaCon(con: string, now = new Date(), o: { kemTuCham?: b
   return ra;
 }
 
-/** Con bấm «Bắt đầu». Đang có lượt dở cho nhiệm vụ này ⇒ trả lượt đó (bấm lại không tạo lượt mới). */
-export async function batDau(con: string, taskId: string) {
+/** Con bấm «Bắt đầu». Đang có lượt dở cho nhiệm vụ này ⇒ trả lượt đó (bấm lại không tạo lượt mới).
+ *  #1464: việc của «Kế hoạch của con» theo luật riêng (luot-ke-hoach.ts: ngày đầu, ngày cuối, tổng số lần), không theo hạn / tần suất của nhiệm vụ thường. */
+export async function batDau(con: string, taskId: string, now = new Date()) {
   return tx(async (t) => {
     const fam = await khoaCon(t, con);
-    // #1461: việc của kế hoạch chưa làm được từ đây (chặn ngày đầu / ngày cuối / số lần là phần #1464)
-    const nv = (await t<Nv>(`select * from tasks where id = $1 and family_id = $2 and bat and ke_hoach_id is null and (giao_cho is null or giao_cho = $3)`, [taskId, fam, con]))[0];
+    const nv = (await t<Nv>(`select * from tasks where id = $1 and family_id = $2 and bat and (giao_cho is null or giao_cho = $3)`, [taskId, fam, con]))[0];
     if (!nv) throw new LoiNghiepVu("khong_thay", "Không thấy nhiệm vụ", 404);
     if (nv.bang_chung === "tu_dong") throw new LoiNghiepVu("tu_dong", "Nhiệm vụ này tự cộng điểm khi con học xong với AiiRob", 409);
-    if (nv.han && new Date(nv.han) <= new Date()) throw new LoiNghiepVu("qua_han", "Nhiệm vụ đã hết hạn", 409);
-    const dang = (await t<{ id: string }>(`select id from submissions where child_id = $1 and task_id = $2 and trang_thai in ('dang_lam', 'can_bo_sung', 'lam_lai')`, [con, taskId]))[0];
-    if (dang) return dang.id;
-    const d = await demLuot(t, con, taskId, await tz(fam, t));
-    if (nv.kieu === "mot_lan" && d.moi_luc > 0) throw new LoiNghiepVu("da_xong", "Con đã làm nhiệm vụ này rồi", 409);
-    const toiDa = toiDaNgay(nv);
-    if (toiDa && d.ngay >= toiDa) throw new LoiNghiepVu("du_hom_nay", "Hôm nay đã đủ, mai làm tiếp nhé", 409);
-    if (nv.toi_da_tuan && d.tuan >= nv.toi_da_tuan) throw new LoiNghiepVu("du_tuan", "Tuần này đã đủ, tuần sau làm tiếp nhé", 409);
+    const kh = nv.ke_hoach_id ? await luatLamKeHoach(t, con, taskId, now) : null;
+    if (!kh && nv.han && new Date(nv.han) <= now) throw new LoiNghiepVu("qua_han", "Nhiệm vụ đã hết hạn", 409);
+    // kế hoạch: bài Ba Mẹ nhờ làm lại trước, rồi mới tới lượt đang làm dở
+    const dang = (await t<{ id: string; trang_thai: string }>(
+      `select id, trang_thai from submissions where child_id = $1 and task_id = $2 and trang_thai in ('dang_lam', 'can_bo_sung', 'lam_lai')
+       order by ($3::boolean and trang_thai = 'dang_lam'), created_at desc, id limit 1`, [con, taskId, !!kh]))[0];
+    if (dang && !(kh?.du && dang.trang_thai === "dang_lam")) return dang.id;
+    if (kh?.du) throw duSoLan(kh.soLan);
+    if (!kh) {
+      const d = await demLuot(t, con, taskId, await tz(fam, t), now);
+      if (nv.kieu === "mot_lan" && d.moi_luc > 0) throw new LoiNghiepVu("da_xong", "Con đã làm nhiệm vụ này rồi", 409);
+      const toiDa = toiDaNgay(nv);
+      if (toiDa && d.ngay >= toiDa) throw new LoiNghiepVu("du_hom_nay", "Hôm nay đã đủ, mai làm tiếp nhé", 409);
+      if (nv.toi_da_tuan && d.tuan >= nv.toi_da_tuan) throw new LoiNghiepVu("du_tuan", "Tuần này đã đủ, tuần sau làm tiếp nhé", 409);
+    }
     const id = newId();
-    await t(`insert into submissions(id, task_id, child_id, trang_thai) values ($1,$2,$3,'dang_lam')`, [id, taskId, con]);
+    await t(`insert into submissions(id, task_id, child_id, trang_thai, bat_dau_luc) values ($1,$2,$3,'dang_lam',$4)`, [id, taskId, con, now]);
     await ghiSuKien(fam, "bat_dau_nhiem_vu", { ten: nv.ten }, { con }, t);          // Ba Mẹ thấy «Con đã nhận việc» (khay học viên / app Con)
     return id;
   });
@@ -345,11 +353,17 @@ export async function nop(con: string, subId: string, b: { anh?: AnhNop[]; ghiCh
     const s = (await t<{ id: string; task_id: string; trang_thai: string; bat_dau_luc: Date }>(
       `select id, task_id, trang_thai, bat_dau_luc from submissions where id = $1 and child_id = $2 for update`, [subId, con]))[0];
     if (!s) throw new LoiNghiepVu("khong_thay", "Không thấy lượt làm này", 404);
-    if (!["dang_lam", "can_bo_sung", "lam_lai"].includes(s.trang_thai)) throw new LoiNghiepVu("da_nop", "Con đã nộp rồi, đợi Ba Mẹ nhé", 409);
     const nv = (await t<Nv>(`select * from tasks where id = $1`, [s.task_id]))[0];
-    if (nv.ke_hoach_id) throw new LoiNghiepVu("ke_hoach_chua_mo", "Việc trong kế hoạch chưa gửi bài được", 409);   // #1461: mở cùng luật hạn / số lần ở #1464
+    const conNop = ["dang_lam", "can_bo_sung", "lam_lai"].includes(s.trang_thai);
+    // #1464: việc của kế hoạch — kiểm lại ngày và số lần lúc NỘP, cả bài nhờ làm lại / bổ sung. Lượt cron đã đóng (`het_han`, con mất mạng tới lúc
+    // hết hạn mới gửi được) ⇒ cũng báo «hết hạn», không báo «đã nộp rồi»
+    if (nv.ke_hoach_id && (conNop || s.trang_thai === "het_han")) {
+      const l = await luatLamKeHoach(t, con, s.task_id, now, s.id);
+      if (conNop && l.du) throw duSoLan(l.soLan);
+    }
+    if (!conNop) throw new LoiNghiepVu("da_nop", "Con đã nộp rồi, đợi Ba Mẹ nhé", 409);
     // #433 B8: Ba Mẹ đã tắt việc (hoặc việc hết hạn khi Con mới «Đang làm») ⇒ đóng lượt (không kẹt «đang làm» mãi, Ba Mẹ không nhận lượt của việc đã tắt)
-    const dong = !nv.bat ? "viec_da_tat" : s.trang_thai === "dang_lam" && nv.han && new Date(nv.han) <= now ? "qua_han" : null;
+    const dong = !nv.bat ? "viec_da_tat" : s.trang_thai === "dang_lam" && !nv.ke_hoach_id && nv.han && new Date(nv.han) <= now ? "qua_han" : null;
     if (dong) {
       // không đặt duyet_luc: lượt chưa từng chờ Ba Mẹ duyệt ⇒ báo cáo không đếm là «hết hạn chưa duyệt»
       await t(`update submissions set trang_thai = 'het_han' where id = $1`, [s.id]);
@@ -368,7 +382,8 @@ export async function nop(con: string, subId: string, b: { anh?: AnhNop[]; ghiCh
       // khay Windows/Mac chưa ghi âm được ⇒ việc CHỈ ghi âm: chỉ app Con mới (gửi batBuocGhiAm) bắt buộc; khay nộp không kèm ghi âm vẫn được, Ba Mẹ duyệt.
       // #1152: việc nhiều cách: khay (không gửi cách) chỉ thấy cách đầu (`bang_chung`) ⇒ cách đầu là ghi âm thì nộp trống vẫn được như việc chỉ ghi âm;
       //   cách đầu là ảnh (Ảnh hoặc Ghi âm) thì khay nộp trống KHÔNG lọt yêu cầu ảnh; app mới chọn «Ghi âm» (gửi cách) phải có bản ghi thật.
-      ghi_am: [coGhiAm || !lanDau || ((duoc.length === 1 || (duoc[0] === "ghi_am" && !coCach)) && !b.batBuocGhiAm), () => new LoiNghiepVu("thieu_ghi_am", "Ghi âm rồi nộp nhé")],
+      // #1464: việc của kế hoạch chỉ máy / app mới thấy ⇒ luôn phải có bản ghi.
+      ghi_am: [coGhiAm || !lanDau || ((duoc.length === 1 || (duoc[0] === "ghi_am" && !coCach)) && !b.batBuocGhiAm && !nv.ke_hoach_id), () => new LoiNghiepVu("thieu_ghi_am", "Ghi âm rồi nộp nhé")],
       van_ban: [ghiChu.length >= 3, () => new LoiNghiepVu("thieu_chu", "Viết vài câu kể lại rồi nộp nhé")],
     };
     const khongDuoc = () => new LoiNghiepVu("cach_khong_duoc", "Ba Mẹ chưa cho nộp bằng cách này — con chọn cách khác nhé", 409);
@@ -421,8 +436,8 @@ async function khoaConCuaLuot(t: Q, fam: string, subId: string) {
 
 async function lay(t: Q, fam: string, subId: string) {
   // diem = số sao lúc Con nộp (#433 B9); lượt cũ chưa có diem_nop ⇒ số sao hiện tại của việc
-  const s = (await t<{ id: string; child_id: string; task_id: string; trang_thai: string; ten: string; diem: number; nghi_trung: boolean }>(
-    `select s.id, s.child_id, s.task_id, s.trang_thai, t.ten, coalesce(s.diem_nop, t.diem) as diem, s.nghi_trung from submissions s join tasks t on t.id = s.task_id
+  const s = (await t<{ id: string; child_id: string; task_id: string; trang_thai: string; ten: string; diem: number; nghi_trung: boolean; ke_hoach_id: string | null }>(
+    `select s.id, s.child_id, s.task_id, s.trang_thai, t.ten, coalesce(s.diem_nop, t.diem) as diem, s.nghi_trung, t.ke_hoach_id from submissions s join tasks t on t.id = s.task_id
      where s.id = $1 and t.family_id = $2 for update of s`, [subId, fam]))[0];
   if (!s) throw new LoiNghiepVu("khong_thay", "Không thấy nhiệm vụ cần duyệt", 404);
   if (s.trang_thai !== "cho_duyet") throw new LoiNghiepVu("da_xu_ly", "Nhiệm vụ này đã được xử lý", 409);
@@ -438,6 +453,8 @@ export async function duyet(fam: string, subId: string, nguoi: string | null, o:
     if (o.boQuaNghiTrung && s.nghi_trung) throw new LoiNghiepVu("nghi_trung", "Giống ảnh đã nộp trước — xem trước khi duyệt", 409);
     const diem = o.diem === undefined ? s.diem : Math.round(Number(o.diem));
     if (!Number.isInteger(diem) || diem < 1 || diem > s.diem * 3 + 50) throw new LoiNghiepVu("diem_sai", "Điểm thưởng chưa hợp lệ");
+    // #1464: kế hoạch đã duyệt thì không ai sửa ⇒ mỗi lần làm cộng đúng số sao đã chọn lúc duyệt kế hoạch
+    if (s.ke_hoach_id && diem !== s.diem) throw new LoiNghiepVu("sao_theo_ke_hoach", `Việc trong kế hoạch cộng đúng ${s.diem} sao đã chọn lúc duyệt kế hoạch`, 409);
     const loiKhen = String(o.loiKhen ?? "").trim().slice(0, 200) || null;
     await t(`update submissions set trang_thai = 'duoc_duyet', diem = $2, nguoi_duyet = $3, duyet_luc = now(), loi_khen = $4 where id = $1`,
       [s.id, diem, nguoi, loiKhen]);
@@ -451,13 +468,14 @@ export async function duyet(fam: string, subId: string, nguoi: string | null, o:
 }
 
 /** Từ chối (có lý do, không trừ điểm — Con thấy lý do + nút «Chụp lại») hoặc yêu cầu bổ sung. */
-export async function tuChoi(fam: string, subId: string, nguoi: string, lyDo: string, boSung = false) {
+export async function tuChoi(fam: string, subId: string, nguoi: string, lyDo: string, boSung = false, now = new Date()) {
   const ly = String(lyDo ?? "").trim().slice(0, 200);
   if (!ly) throw new LoiNghiepVu("thieu_ly_do", "Chọn hoặc ghi lý do để Con biết cần làm gì");
   return tx(async (t) => {
     const s = await lay(t, fam, subId);
-    await t(`update submissions set trang_thai = $2, nguoi_duyet = $3, duyet_luc = now(), ly_do = $4 where id = $1`,
-      [s.id, boSung ? "can_bo_sung" : "tu_choi", nguoi, ly]);
+    if (boSung && s.ke_hoach_id) await chanLamLaiQuaHan(t, s.ke_hoach_id, now);
+    await t(`update submissions set trang_thai = $2, nguoi_duyet = $3, duyet_luc = $5, ly_do = $4 where id = $1`,
+      [s.id, boSung ? "can_bo_sung" : "tu_choi", nguoi, ly, now]);
     await ghiSuKien(fam, boSung ? "can_bo_sung" : "tu_choi_nhiem_vu", { ten: s.ten, ly_do: ly }, { con: s.child_id, nguoi }, t);
   });
 }
@@ -477,12 +495,13 @@ export async function duyetHangLoat(fam: string, ids: string[], nguoi: string, o
 
 /** Ba Mẹ «Nhờ làm lại» (05/11, bm-hang-ngay «Nhờ Bảo Anh dọn lại»): con chưa nhận sao, nộp bằng chứng MỚI rồi Ba Mẹ duyệt tiếp.
  *  `lyDo` = chip «Vì sao?» (không bắt buộc) · `loiNhan` = lời nhắn nhẹ nhàng cho Con (không bắt buộc). */
-export async function nhoLamLai(fam: string, subId: string, nguoi: string, b: { lyDo?: unknown; loiNhan?: unknown } = {}) {
+export async function nhoLamLai(fam: string, subId: string, nguoi: string, b: { lyDo?: unknown; loiNhan?: unknown } = {}, now = new Date()) {
   const ly = String(b.lyDo ?? "").trim().slice(0, 200) || null;
   const nhan = String(b.loiNhan ?? "").trim().slice(0, 200) || null;
   return tx(async (t) => {
     const s = await lay(t, fam, subId);
-    await t(`update submissions set trang_thai = 'lam_lai', nguoi_duyet = $2, duyet_luc = now(), ly_do = $3, loi_nhan = $4 where id = $1`, [s.id, nguoi, ly, nhan]);
+    if (s.ke_hoach_id) await chanLamLaiQuaHan(t, s.ke_hoach_id, now);
+    await t(`update submissions set trang_thai = 'lam_lai', nguoi_duyet = $2, duyet_luc = $5, ly_do = $3, loi_nhan = $4 where id = $1`, [s.id, nguoi, ly, nhan, now]);
     await ghiSuKien(fam, "lam_lai_nhiem_vu", { ten: s.ten, ly_do: ly, loi_nhan: nhan }, { con: s.child_id, nguoi }, t);
     return { trangThai: "lam_lai" };
   });
@@ -547,16 +566,17 @@ export async function xoaAnhQuaHan(now = new Date()) {
   });
 }
 
-/** Chờ quá 24 giờ ⇒ nhắc (một lần); quá `nv_het_han_gio` ⇒ hết hạn, hoặc tự duyệt nếu Ba Mẹ bật (BRD 4.3, mục 10). */
+/** Chờ quá 24 giờ ⇒ nhắc (một lần); quá `nv_het_han_gio` ⇒ hết hạn, hoặc tự duyệt nếu Ba Mẹ bật (BRD 4.3, mục 10).
+ *  #1464: bài của «Kế hoạch của con» chỉ nhắc, không tự hết hạn / tự duyệt: gửi trước hạn thì Ba Mẹ duyệt lúc nào cũng cộng sao. */
 export async function xuLyQuaHan(fam: string, now = new Date()) {
   const f = await one<{ cau_hinh: Record<string, unknown> }>(`select cau_hinh from families where id = $1`, [fam]);
   const ts = thamSo(f?.cau_hinh);
-  const qua = await q<{ id: string; child_id: string; ten: string; ten_con: string; nop_luc: Date }>(
-    `select s.id, s.child_id, t.ten, c.ten as ten_con, s.nop_luc from submissions s join tasks t on t.id = s.task_id join children c on c.id = s.child_id
+  const qua = await q<{ id: string; child_id: string; ten: string; ten_con: string; nop_luc: Date; ke_hoach_id: string | null }>(
+    `select s.id, s.child_id, t.ten, c.ten as ten_con, s.nop_luc, t.ke_hoach_id from submissions s join tasks t on t.id = s.task_id join children c on c.id = s.child_id
      where t.family_id = $1 and s.trang_thai = 'cho_duyet' and s.nop_luc < $2`, [fam, new Date(now.getTime() - ts.nv_nhac_gio * 3600_000)]);
   for (const s of qua) {
     const gio = (now.getTime() - new Date(s.nop_luc).getTime()) / 3600_000;
-    if (gio >= ts.nv_het_han_gio) {
+    if (gio >= ts.nv_het_han_gio && !s.ke_hoach_id) {
       if (ts.nv_tu_duyet_qua_han) await duyet(fam, s.id, null, { tuDong: true }).catch(() => {});
       else if ((await q(`update submissions set trang_thai = 'het_han', duyet_luc = $2 where id = $1 and trang_thai = 'cho_duyet' returning id`, [s.id, now])).length) {
         // #433 B2: hết hạn ⇒ ghi nhật ký + báo Ba Mẹ (một lần mỗi lượt)

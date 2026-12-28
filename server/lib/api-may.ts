@@ -16,7 +16,6 @@ import { dungPhien, moPhien, nhip, xetMoPhien, lyDoChu } from "./phien.ts";
 import { conChoBu, ghepPhienMayChung, laAgentMoi, moRongPhienMay, nhipPhienWindows, type TrangThaiNhip } from "./phien-windows.ts";
 import { apQuyTacTuDong, guiYeuCau, ketQuaYc } from "./yeu-cau.ts";
 import * as hocVien from "./hoc-vien.ts";
-import * as nv from "./nhiem-vu.ts";
 // M4b độ bền máy con (chỉ thêm): nhịp + tuân thủ, gói cài một chạm, lệnh gỡ từ xa
 import { nhipMay } from "./nhip-may.ts";
 import { khoaTuanThu } from "./tuan-thu.ts";
@@ -169,7 +168,6 @@ async function xuLyMay0(req: Request, p: string[]): Promise<Response> {
       { const kq = await xuLyConSao(con, may.id, req, p.slice(1), b, { khay: true }); if (kq) return kq; }   // 05/11: quy, doi-sao, nhiem-vu?tuCham=1
       if (r === "tong-quan" && get) return json(await hocVien.tongQuan(con));
       if (r === "tin" && get) { const s = new URL(req.url).searchParams.get("sau"); return json(await hocVien.tinCho(con, s ? new Date(s) : null, may.id)); }
-      if (p[1] === "nhiem-vu" && p[3] === "bat-dau" && post) return json({ luot: await nv.batDau(con, p[2]) });
       if (p[1] === "luot" && p[3] === "nop" && post) return json(await hocVien.nopKhay(con, p[2], { anh: b.anh, ghiChu: b.ghiChu, ghiAm: b.ghiAm }));
       if (r === "cua-hang" && get) return json(await hocVien.cuaHangKhay(con, new Date(), { kemHet: new URL(req.url).searchParams.get("kemHet") === "1" }));   // #1157
       if (p[1] === "doi" && p[2] && post) return json(await hocVien.doiQuaKhay(con, p[2]));

@@ -1018,7 +1018,7 @@ export const SCHEMA_APP_WEB = [
    update devices set app_yeu_cau = now() where app_bam is not null and exists (select 1 from moi)`,
   // #1461 «Kế hoạch của con» (lib/ke-hoach.ts). loai: ngay | tuan | thang · tu_ngay / den_ngay: YYYY-MM-DD theo múi giờ gia đình (gồm cả hai đầu) ·
   //   trang_thai: nhap | cho_duyet | can_sua | da_duyet («đang làm», «hết hạn» tính lúc đọc) · ban: số lần đã gửi (0 = nháp) ·
-  //   khoa_tao: mã một lần lập, bấm hai lần không ra hai kế hoạch · chon_lai_tu, an_luc: để dành cho chọn lại / xoá (#1464).
+  //   khoa_tao: mã một lần lập, bấm hai lần không ra hai kế hoạch · chon_lai_tu: kế hoạch cũ con chọn lại · an_luc: con đã xoá kế hoạch hết hạn khỏi danh sách của con (#1464; Ba Mẹ vẫn xem được).
   `create table if not exists ke_hoach (
     id text primary key,
     family_id text not null references families(id) on delete cascade,

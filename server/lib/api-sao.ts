@@ -84,7 +84,7 @@ export async function xuLyMSao(bm: { id: string; family_id: string; vai: string 
 /** Màn Con — /api/kid/* (c = Con của phiên) và khay /api/device/hoc-vien/* (p đã bỏ «hoc-vien»). `mayId` = máy gửi (null = app web). */
 export async function xuLyConSao(con: string, mayId: string | null, req: Request, p: string[], b: Record<string, unknown>, o: { khay?: boolean; now?: Date } = {}): Promise<Response | null> {
   const get = req.method === "GET", post = req.method === "POST", d = p.join("/");
-  if (p[0] === "ke-hoach") return xuLyKeHoachCon(con, req, p, b, o.now);   // #1461: con lập / sửa / gửi kế hoạch (app và máy tính dùng chung)
+  if (p[0] === "ke-hoach") return xuLyKeHoachCon(con, req, p, b, o.now);   // #1461: con lập / sửa / gửi / chọn lại / xoá kế hoạch (app và máy tính dùng chung)
   if (d === "quy" && get) {
     const [quy, cho] = await Promise.all([qg.quyHomNay(con, o.now ?? new Date()),
       q(`select id, loai, phut, gia_tri, pham_vi, muc_dich, ly_do, created_at from requests where child_id = $1 and trang_thai = 'cho'
@@ -112,8 +112,9 @@ export async function xuLyConSao(con: string, mayId: string | null, req: Request
   // khay Windows (05/11 «Quà của con»): quà Ba Mẹ đã trao — màn Con web có sẵn `kid/vi-qua` ở api-con
   if (d === "vi-qua" && get && o.khay) return json(await pt.viQua(con));
   if (d === "nhiem-vu" && get && new URL(req.url).searchParams.get("tuCham") === "1") return json({ ds: await nv.nvCuaCon(con, new Date(), { kemTuCham: true }) });
+  if (p[0] === "nhiem-vu" && p[1] && p[2] === "bat-dau" && post) return json({ luot: await nv.batDau(con, p[1], o.now) });   // app và khay; cả việc của kế hoạch (#1464)
   if (p[0] === "luot" && p[2] === "nop" && post && !o.khay)
-    return json(await nv.nop(con, p[1], { anh: b.anh as nv.AnhNop[], ghiChu: b.ghiChu, ghiAm: b.ghiAm as nv.AnhNop | undefined, batBuocGhiAm: b.ghiAmDuoc === true, cach: b.cach }));
+    return json(await nv.nop(con, p[1], { anh: b.anh as nv.AnhNop[], ghiChu: b.ghiChu, ghiAm: b.ghiAm as nv.AnhNop | undefined, batBuocGhiAm: b.ghiAmDuoc === true, cach: b.cach }, o.now));
   if (d === "cua-hang" && get && !o.khay) return json(await pt.cuaHang(con, { anVoucher: pt.NGUNG_VOUCHER }));
   if (p[0] === "doi" && p[1] && post && !o.khay) return json(await pt.doiQua(con, p[1], new Date(), { ngungVoucher: pt.NGUNG_VOUCHER }));
   return null;
