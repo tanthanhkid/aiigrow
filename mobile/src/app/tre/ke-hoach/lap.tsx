@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { BackHandler, Pressable, View } from "react-native";
 import { kid } from "@/lib/api-tre";
-import { D } from "@/lib/diu";
+import { D, KT } from "@/lib/diu";
 import { docNhapKho, ghiNhapKho, NHAP_MOI } from "@/lib/ke-hoach-kho";
 import { boViec, CAU_MAT_MANG, cauHan, CHU_NHAN, chonNhanh, chuanKhoang, coDoi, cungKhoang, doiLoai, ghiLanGui, guiKeHoach, khoangCua, laLoai, layLai, nhanViec, nhapMoi, nhapTu,
   phuViec, suaViec, TEN_LOAI, themViec, thuNgay, tieuKeHoach, VIEC_TOI_DA, viecGiu, type KeHoach, type LoaiKh, type Nhap, type ViecKh } from "@/lib/ke-hoach-con";
@@ -55,6 +55,9 @@ export default function LapKeHoach() {
     });
   }, [d, con, khoaKho, loaiMo]);
 
+  const conMo = useRef(true);                                   // con thoát ra lúc đang gửi ⇒ gửi xong không giật con về đây
+  useEffect(() => { conMo.current = true; return () => { conMo.current = false; }; }, []);
+
   // Android: nút Back trong bước con thì về lại màn lập
   useEffect(() => {
     if (!buoc) return;
@@ -94,7 +97,7 @@ export default function LapKeHoach() {
       const r = await guiKeHoach((duong, body) => kid.goi(duong, body), n);
       await ghiNhapKho(con, khoaKho, null);
       if (r.loai === "mo" && r.giu) await ghiNhapKho(con, r.keHoach.id, r.giu);
-      moKeHoach(r.keHoach, r.loai === "mo" ? r.bao : undefined);
+      if (conMo.current) moKeHoach(r.keHoach, r.loai === "mo" ? r.bao : undefined);
       return true;
     } catch (e) {
       setLoi(laMatMang(e) ? CAU_MAT_MANG : cauLoi(e));
@@ -130,6 +133,7 @@ export default function LapKeHoach() {
       {daGuiRoi ? null : <ChuD co={14} mau={D.chu2} giua>Ba Mẹ sẽ chọn số sao cho từng việc.</ChuD>}
     </>}>
       <Stack.Screen options={{ gestureEnabled: true }} />
+      <View pointerEvents={dangGui ? "none" : "auto"} style={{ gap: KT.khoang }}>{/* đang gửi thì không sửa: phần sửa thêm sẽ không nằm trong bản vừa gửi */}
       {kh?.ban ? <MucKh chu={tieuKeHoach(kh)} phai={<ChuD kieu="rat" co={13.5} mau={D.chu2}>{cauHan(khoang)}</ChuD>} /> : (
         <>
           <ChonD kieu="dem" nhan="Lập kế hoạch cho bao lâu" ds={DS_LOAI} gia={nhap.loai} doi={(l) => doi(doiLoai(nhap, l, moc))} />
@@ -148,6 +152,7 @@ export default function LapKeHoach() {
           <ChuD kieu="rat" co={16} mau={D.chu2}>Thêm việc</ChuD>
         </Pressable>
       )}
+      </View>
     </ManD>
   );
 }
