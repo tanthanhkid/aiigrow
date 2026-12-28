@@ -12,7 +12,7 @@ import { LoiApi, NHOM_NV } from "@/lib/api";
 import { kid, nopBai, type AnhNop, type NvTreSao } from "@/lib/api-tre";
 import { soAnhCan } from "@/lib/anh-bang-chung";
 import { BONG_D, D, FD, MEN_D } from "@/lib/diu";
-import { GuiHinh } from "@/lib/gui-hinh";
+import { GuiHinh, LoiBaMeD, useBaiHinh } from "@/lib/gui-hinh";
 import { icHinhViec } from "@/lib/kho-hinh";
 import { taoKhoaGui } from "@/lib/khoe-ba-me";
 import { useLam } from "@/lib/ui";
@@ -28,6 +28,7 @@ export default function Chup() {
   });
   const { dangChay, loi, lam, setLoi } = useLam();
   const [chon, setChon] = useState<Cach | null>(null);
+  const bai = useBaiHinh();
   const [khoaGui] = useState(() => taoKhoaGui());
   const ds = d ? cachNop(d) : ["anh"];
   // chưa tải được việc (mất mạng, chưa có bản lưu) ⇒ cho đủ Ghi âm · Ảnh · Viết như trước #1152 (không gửi `cach`, máy chủ kiểm theo bằng chứng)
@@ -49,16 +50,16 @@ export default function Chup() {
   const lui = () => (router.canGoBack() ? router.back() : router.replace("/tre/nhiem-vu"));
   // lần tải đầu chưa về ⇒ chờ (không hiện nhầm màn gửi hình cho việc ghi âm / viết); tải lỗi / mất mạng ⇒ vẫn cho gửi như dưới
   if (!d && !loiTai && !matMang) return <ManD lui={lui} tieu="Khoe Ba Mẹ"><ChoD tai={tai} /></ManD>;
-  if (cach === "xong") return <BamXong ten={d?.ten ?? "Nhiệm vụ"} diem={diem} gui={() => gui([])} dangChay={dangChay} loi={loi} doi={doi} />;
-  if (cach === "viet") return <KeLai ten={d?.ten ?? "Nhiệm vụ"} diem={diem} gui={(t) => gui([], t)} dangChay={dangChay} loi={loi} doi={doi} />;
+  const loiNhan = d?.trang_thai_con === "can_bo_sung" ? d.loi_nhan?.trim() || d.ly_do?.trim() : null;
+  if (cach === "xong") return <BamXong loiNhan={loiNhan} ten={d?.ten ?? "Nhiệm vụ"} diem={diem} gui={() => gui([])} dangChay={dangChay} loi={loi} doi={doi} />;
+  if (cach === "viet") return <KeLai loiNhan={loiNhan} ten={d?.ten ?? "Nhiệm vụ"} diem={diem} gui={(t) => gui([], t)} dangChay={dangChay} loi={loi} doi={doi} />;
   if (cach === "ghi") {
     return coGhiAm()
-      ? <GhiAm ten={d?.ten ?? "Nhiệm vụ"} gui={(a, t) => gui([], t, a)} dangChay={dangChay} loi={loi} viet={duoc0.length === 1 ? (t) => gui([], t) : duoc0.includes("viet") ? (t) => gui([], t, undefined, "van_ban") : undefined} doi={doi} />
-      : <KeLai ten={d?.ten ?? "Nhiệm vụ"} diem={diem} goiY="Máy này chưa ghi âm được — viết vài câu kể lại cho Ba Mẹ nhé!" gui={(t) => gui([], t)} dangChay={dangChay} loi={loi} doi={doi} />;
+      ? <GhiAm loiNhan={loiNhan} ten={d?.ten ?? "Nhiệm vụ"} gui={(a, t) => gui([], t, a)} dangChay={dangChay} loi={loi} viet={duoc0.length === 1 ? (t) => gui([], t) : duoc0.includes("viet") ? (t) => gui([], t, undefined, "van_ban") : undefined} doi={doi} />
+      : <KeLai loiNhan={loiNhan} ten={d?.ten ?? "Nhiệm vụ"} diem={diem} goiY="Máy này chưa ghi âm được — viết vài câu kể lại cho Ba Mẹ nhé!" gui={(t) => gui([], t)} dangChay={dangChay} loi={loi} doi={doi} />;
   }
-  const lamLai = d?.trang_thai_con === "can_bo_sung";
-  return <GuiHinh ten={d?.ten ?? null} moTa={d?.mo_ta} ic={d ? icHinhViec(d) ?? NHOM_NV[d.nhom]?.ic ?? NHOM_NV.khac.ic : undefined} sao={diem} can={soAnhCan(d)}
-    loiNhan={lamLai ? d?.loi_nhan?.trim() || d?.ly_do?.trim() : null} gui={(hinh, ghiChu) => gui(hinh, ghiChu)} dangChay={dangChay} loi={loi} xoaLoi={() => setLoi(null)} lui={lui} doi={doi} />;
+  return <GuiHinh bai={bai} ten={d?.ten ?? null} moTa={d?.mo_ta} ic={d ? icHinhViec(d) ?? NHOM_NV[d.nhom]?.ic ?? NHOM_NV.khac.ic : undefined} sao={diem} can={soAnhCan(d)}
+    loiNhan={loiNhan} gui={(hinh, ghiChu) => gui(hinh, ghiChu)} dangChay={dangChay} loi={loi} xoaLoi={() => setLoi(null)} lui={lui} doi={doi} />;
 }
 
 type Cach = "ghi" | "anh" | "viet" | "xong";
@@ -91,7 +92,7 @@ const coGhiAm = () => Platform.OS === "web" && typeof (globalThis as { MediaReco
 const GHI_TOI_DA_GIAY = 90;
 
 /** Ghi âm bằng micro của trình duyệt: Ghi → Dừng → nghe lại → Gửi (kèm vài chữ nếu muốn). Base64 ≤ 2 MB (máy chủ: ghi_am_qua_lon). */
-function GhiAm({ ten, gui, dangChay, loi, viet, doi }: { ten: string; gui: (a: AnhNop, ghiChu?: string) => void; dangChay: boolean; loi: string | null; viet?: (t: string) => void; doi: ReactNode }) {
+function GhiAm({ loiNhan, ten, gui, dangChay, loi, viet, doi }: { loiNhan?: string | null; ten: string; gui: (a: AnhNop, ghiChu?: string) => void; dangChay: boolean; loi: string | null; viet?: (t: string) => void; doi: ReactNode }) {
   const [thayViet, setThayViet] = useState(false);
   const [trang, setTrang] = useState<"cho" | "ghi" | "xong">("cho");
   const [giay, setGiay] = useState(0);
@@ -140,7 +141,7 @@ function GhiAm({ ten, gui, dangChay, loi, viet, doi }: { ten: string; gui: (a: A
   };
   // không có / bị chặn micro ⇒ viết kể lại thay: việc CHỈ ghi âm (máy chủ nhận vì không gửi ghiAmDuoc) hoặc Ba Mẹ cho cả «Viết» (#1152);
   // việc nhiều cách không có «Viết» ⇒ không hiện (chữ không đủ cho cách nào) — con chọn cách khác ở nút đáy
-  if (thayViet && viet) return <KeLai ten={ten} goiY="Viết vài câu kể lại cho Ba Mẹ nhé!" gui={viet} dangChay={dangChay} loi={loi} doi={doi} />;
+  if (thayViet && viet) return <KeLai loiNhan={loiNhan} ten={ten} goiY="Viết vài câu kể lại cho Ba Mẹ nhé!" gui={viet} dangChay={dangChay} loi={loi} doi={doi} />;
   const mmss = (g: number) => `${String(Math.floor(g / 60)).padStart(2, "0")}:${String(g % 60).padStart(2, "0")}`;
   const day = trang === "ghi" ? <NutD chu={`Dừng · ${mmss(giay)}`} loai="phu" bam={() => rec.current?.stop()} />
     : trang === "xong" && bai ? <><NutD chu={`Gửi Ba Mẹ bản ghi ${mmss(giay)}`} ic="gui" bam={() => gui(bai.a, t.trim() || undefined)} dangChay={dangChay} />
@@ -150,6 +151,7 @@ function GhiAm({ ten, gui, dangChay, loi, viet, doi }: { ten: string; gui: (a: A
       : <><NutD chu="Bắt đầu ghi âm" ic="tin" bam={batDau} />{nhac && viet ? <NutD chu="Viết kể lại thay" loai="chu" bam={() => setThayViet(true)} /> : null}</>;
   return (
     <ManD lui={true} tieu={ten} day={<><LoiD loi={nhac ?? loi} />{day}{doi}</>}>
+      <LoiBaMeD loi={loiNhan} />
       <View style={{ alignItems: "center", gap: 10, paddingTop: 16 }}>
         <View style={{ width: 150, height: 150, borderRadius: 75, backgroundColor: trang === "ghi" ? D.xanhN : D.lom, borderWidth: trang === "ghi" ? 3 : 0,
           borderColor: trang === "ghi" ? D.kimDam : "transparent", alignItems: "center", justifyContent: "center", boxShadow: BONG_D.lom }}>
@@ -179,17 +181,18 @@ function OChu({ nhan, gia, doi, dong = 4 }: { nhan: string; gia: string; doi: (t
 }
 
 /** #1152: Ba Mẹ cho «Bấm Xong» cùng các cách khác ⇒ con chọn «Xong» là nộp, không cần bằng chứng. */
-function BamXong({ ten, gui, dangChay, loi, diem, doi }: { ten: string; gui: () => void; dangChay: boolean; loi: string | null; diem?: number; doi: ReactNode }) {
+function BamXong({ loiNhan, ten, gui, dangChay, loi, diem, doi }: { loiNhan?: string | null; ten: string; gui: () => void; dangChay: boolean; loi: string | null; diem?: number; doi: ReactNode }) {
   return (
     <ManD lui={true} tieu={ten} day={<><LoiD loi={loi} /><NutD chu="Xong · gửi Ba Mẹ" ic="tick" bam={gui} dangChay={dangChay} />{doi}</>}>
       <ChuD kieu="den" co={17}>{ten}</ChuD>
       <ChuD co={15} mau={D.chu2}>Làm xong rồi thì bấm «Xong» là được, không cần ảnh!</ChuD>
+      <LoiBaMeD loi={loiNhan} />
       {diem ? <View style={{ alignSelf: "center" }}><SaoD chu={`+${diem} sao khi Ba Mẹ duyệt`} /></View> : null}
     </ManD>
   );
 }
 
-function KeLai({ ten, gui, dangChay, loi, goiY, diem, doi }: { ten: string; gui: (t: string) => void; dangChay: boolean; loi: string | null; goiY?: string; diem?: number; doi: ReactNode }) {
+function KeLai({ loiNhan, ten, gui, dangChay, loi, goiY, diem, doi }: { loiNhan?: string | null; ten: string; gui: (t: string) => void; dangChay: boolean; loi: string | null; goiY?: string; diem?: number; doi: ReactNode }) {
   const [t, setT] = useState("");
   const [nhac, setNhac] = useState<string | null>(null);
   const soCau = t.split(/[.!?…]+/).filter((x) => x.trim().length > 2).length;
@@ -198,6 +201,7 @@ function KeLai({ ten, gui, dangChay, loi, goiY, diem, doi }: { ten: string; gui:
       <NutD chu="Gửi Ba Mẹ" ic="gui" bam={() => (t.trim().length < 3 ? setNhac("Viết vài câu kể lại rồi gửi nhé") : (setNhac(null), gui(t)))} dangChay={dangChay} />{doi}</>}>
       <ChuD kieu="den" co={17}>{ten}</ChuD>
       <ChuD co={15} mau={D.chu2}>{goiY ?? "Kể lại 2 câu về việc con đã làm"}</ChuD>
+      <LoiBaMeD loi={loiNhan} />
       <OChu nhan="Con đã làm gì?" gia={t} doi={setT} />
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <ChuD kieu="rat" co={13.5} mau={soCau >= 2 ? D.xanhD : D.chu3}>{soCau >= 2 ? `${soCau} câu · đủ rồi` : `${soCau} câu`}</ChuD>

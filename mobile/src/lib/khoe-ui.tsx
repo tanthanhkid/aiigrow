@@ -7,7 +7,7 @@ import { BONG_D, D, MEN_D } from "./diu";
 import { duongKhoe, nutKhoe } from "./khoe-ba-me";
 import { useLam } from "./ui";
 import { ChuD } from "./ui-diu";
-import { batDauLuc } from "./ui-tre";
+import { batDauLuc, nhoTre } from "./ui-tre";
 
 /** Bấm «Khoe Ba Mẹ»: có lượt dở thì dùng lượt đó (mất mạng vẫn mở được), chưa có thì xin máy chủ mở lượt, rồi mở màn gửi (hoặc màn Đang làm).
  *  `thay`: thay màn hiện tại (từ màn Chi tiết) thay vì chồng lên. */
@@ -23,6 +23,7 @@ export function useKhoe(o?: { thay?: boolean }) {
     void lam(async () => {
       const luot = x.luot_dang ?? (await kid.goi<{ luot: string }>(`nhiem-vu/${x.id}/bat-dau`, {})).luot;
       batDauLuc(luot);
+      nhoTre(`nv-${x.id}`, x);
       const den = duongKhoe(x, luot) as never;
       if (o?.thay) router.replace(den); else router.push(den);
     }).then((ok) => { if (!ok) khoa.current = false; });

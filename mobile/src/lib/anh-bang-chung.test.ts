@@ -1,7 +1,7 @@
 // node --test src/lib/anh-bang-chung.test.ts — #1158, #1460: số hình cần, khay tối đa 3 (chụp + thư viện), bỏ hình bằng ×, câu còn thiếu, mức nén.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ANH_TOI_DA_LUOT, boHinh, byteCua, cauSauKhiLay, cauThieu, conCho, duAnh, duNhe, HINH_TOI_DA_BYTE, khayRong, MUC_NEN, NHAC_AN_TOAN, soAnhCan, themHinh, thuNho } from "./anh-bang-chung.ts";
+import { ANH_TOI_DA_LUOT, boHinh, byteCua, cauSauKhiLay, cauThieu, conCho, duAnh, duNhe, HINH_TOI_DA_BYTE, khayRong, MUC_NEN, NHAC_AN_TOAN, nhanHinh, soAnhCan, themHinh, thuNho } from "./anh-bang-chung.ts";
 
 test("việc trước/sau cần 2 hình, việc khác 1 hình", () => {
   assert.equal(soAnhCan({ ten: "Lau sàn nhà", mo_ta: "Lau sàn khoảng 100 m², chụp trước và sau." }), 2);
@@ -52,10 +52,19 @@ test("chưa đủ hình ⇒ nói còn thiếu gì", () => {
 });
 
 test("câu sau khi lấy hình: tệp hỏng, chọn quá số ô, bình thường", () => {
-  assert.deepEqual(cauSauKhiLay({ nhan: 0, hong: 1, bo: 0 }), { chu: "Hình này chưa mở được. Con chọn hình khác nhé.", loi: true });
-  assert.equal(cauSauKhiLay({ nhan: 1, hong: 1, bo: 0 })?.chu, "Có 1 hình chưa mở được. Con chọn hình khác nhé.");
-  assert.deepEqual(cauSauKhiLay({ nhan: 1, hong: 0, bo: 2 }), { chu: "Mỗi lần gửi nhiều nhất 3 hình nên chỉ thêm 1 hình.", loi: false });
-  assert.equal(cauSauKhiLay({ nhan: 2, hong: 0, bo: 0 }), null);
+  assert.deepEqual(cauSauKhiLay({ nhan: 0, hong: 1, trung: 0, bo: 0 }), { chu: "Hình này chưa mở được. Con chọn hình khác nhé.", loi: true });
+  assert.equal(cauSauKhiLay({ nhan: 1, hong: 1, trung: 0, bo: 0 })?.chu, "Có 1 hình chưa mở được. Con chọn hình khác nhé.");
+  assert.deepEqual(cauSauKhiLay({ nhan: 1, hong: 0, trung: 0, bo: 2 }), { chu: "Mỗi lần gửi nhiều nhất 3 hình nên chỉ thêm 1 hình.", loi: false });
+  assert.equal(cauSauKhiLay({ nhan: 2, hong: 0, trung: 0, bo: 0 }), null);
+});
+
+test("cùng một hình hai lần không tính là hai hình; hình trùng / hỏng không chiếm ô", async () => {
+  const nen = async (x: string) => { if (x === "hong") throw new Error("hinh"); return x; };
+  assert.deepEqual(await nhanHinh(["a", "a"], [], nen), { moi: ["a"], hong: 0, trung: 1, bo: 0 });
+  assert.deepEqual(await nhanHinh(["a"], ["a"], nen), { moi: [], hong: 0, trung: 1, bo: 0 });
+  assert.deepEqual(await nhanHinh(["a", "hong", "c", "d"], ["a", "b"], nen), { moi: ["c"], hong: 1, trung: 1, bo: 1 });
+  assert.deepEqual(await nhanHinh([], ["a"], nen), { moi: [], hong: 0, trung: 0, bo: 0 });
+  assert.equal(cauSauKhiLay({ nhan: 0, hong: 0, trung: 1, bo: 0 })?.chu, "Hình này con đã chọn rồi. Con chọn hình khác nhé.");
 });
 
 test("nén: cạnh dài ≤ 1280, tệp ≤ 300 KB, nhỏ rồi thì không phóng to", () => {

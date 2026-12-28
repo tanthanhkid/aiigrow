@@ -19,10 +19,13 @@ function phuViec(x: NvTreSao): string {
   if (loai === "cho") return cach.length === 1 && cach[0] === "anh" ? "Con đã gửi hình" : "Con đã gửi bài";
   const tuChoi = cauTuChoi(x);                                  // #433 B12: Con thấy vì sao Ba Mẹ chưa nhận lượt trước
   if (loai === "xong") return tuChoi ?? phuNv(x);
-  if (x.trang_thai_con === "can_bo_sung") return phuNv(x);      // lời Ba Mẹ nhờ làm lại
+  if (x.trang_thai_con === "can_bo_sung") {                     // lời Ba Mẹ nhờ làm lại (có khi chỉ có lý do)
+    const nhan = x.loi_nhan?.trim() || x.ly_do?.trim();
+    return nhan ? `Ba Mẹ nhờ làm lại: “${nhan}”` : phuNv(x);
+  }
   if (tuChoi) return `${tuChoi} — làm lại nhé`;
   const lam = x.trang_thai_con === "dang_lam" ? "Đang làm" : (x.toi_da_ngay ?? 0) > 1 && x.hom_nay > 0 ? `Đã làm ${x.hom_nay}/${x.toi_da_ngay} lần` : "Chưa làm";
-  return [lam, `+${x.sao ?? x.diem} sao`, x.phut_toi_thieu > 0 ? `ít nhất ${x.phut_toi_thieu} phút` : null,
+  return [lam, `+${x.sao ?? x.diem} sao`, x.dang_cho > 0 ? `${x.dang_cho} bài đang chờ Ba Mẹ xem` : null, x.phut_toi_thieu > 0 ? `ít nhất ${x.phut_toi_thieu} phút` : null,
     loai === "khoe" && cach.length > 1 ? cach.map((c) => CACH[c] ?? CACH.anh).join(" hoặc ") : null].filter(Boolean).join(" · ");   // #1152: Ba Mẹ cho nhiều cách
 }
 

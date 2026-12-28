@@ -30,35 +30,45 @@ function OCach({ ic, chu, to, tat, bam }: { ic: TenIcon; chu: string; to: boolea
   );
 }
 
-export function GuiHinh({ ten, moTa, ic, sao, can, loiNhan, gui, dangChay, loi, xoaLoi, lui, doi }: {
+/** Bài đang soạn: hình + chữ. Nơi gọi giữ (không nằm trong GuiHinh) để Con đổi sang Viết / Ghi âm rồi quay lại vẫn còn hình đã chọn. */
+export function useBaiHinh() {
+  const [khay, setKhay] = useState<KhayHinh<AnhNop>>(() => khayRong<AnhNop>());
+  const [chu, setChu] = useState("");
+  return { khay, setKhay, chu, setChu };
+}
+
+/** Lời Ba Mẹ khi nhờ làm lại. */
+export const LoiBaMeD = ({ loi }: { loi?: string | null }) => (loi ? <TheD mong xanh><ChuD kieu="rat" co={15}>{`Ba Mẹ: «${loi}»`}</ChuD></TheD> : null);
+
+export function GuiHinh({ bai, ten, moTa, ic, sao, can, loiNhan, gui, dangChay, loi, xoaLoi, lui, doi }: {
+  bai: ReturnType<typeof useBaiHinh>;
   ten: string | null; moTa?: string | null; ic?: TenIcon; sao?: number;
   /** số hình tối thiểu (việc trước/sau: 2) */ can: number;
   /** lời Ba Mẹ khi nhờ làm lại */ loiNhan?: string | null;
   gui: (hinh: AnhNop[], ghiChu?: string) => void; dangChay: boolean; loi: string | null; xoaLoi: () => void; lui: () => void;
   /** nút đổi cách nộp (việc Ba Mẹ cho nhiều cách) */ doi?: ReactNode;
 }) {
-  const [khay, setKhay] = useState<KhayHinh<AnhNop>>(khayRong);
-  const [chu, setChu] = useState("");
+  const { khay, setKhay, chu, setChu } = bai;
   const [nhac, setNhac] = useState<{ chu: string; loi: boolean } | null>(null);
   const [dangLay, setDangLay] = useState(false);
   const [hoi, setHoi] = useState(false);
   const dangLayRef = useRef(false);
-  const soHinh = useRef(0);                                       // số hình đang có — đọc trong hàm chạy sau khi hình lấy xong
+  const daCo = useRef<string[]>([]);                              // các hình đang có — đọc trong hàm chạy sau khi hình lấy xong
   const oTep = useRef<Partial<Record<NguonHinh, HTMLInputElement>>>({});
   const hen = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => { soHinh.current = khay.ds.length; }, [khay]);
+  useEffect(() => { daCo.current = khay.ds.map((a) => a.base64); }, [khay]);
   useEffect(() => () => { if (hen.current) clearTimeout(hen.current); }, []);
 
-  const lay = async (fn: (da: number) => Promise<KetQuaLay>) => {
+  const lay = async (fn: (daCo: string[]) => Promise<KetQuaLay>) => {
     if (dangLayRef.current) return;                               // đang mở camera / thư viện hay đang nén: không mở thêm lượt nữa
     dangLayRef.current = true;
     setDangLay(true);
     setNhac(null);
     xoaLoi();
     try {
-      const kq = await fn(soHinh.current);
+      const kq = await fn(daCo.current);
       setKhay((k) => themHinh(k, kq.hinh));
-      setNhac(cauSauKhiLay({ nhan: kq.hinh.length, hong: kq.hong, bo: kq.bo }));
+      setNhac(cauSauKhiLay({ nhan: kq.hinh.length, hong: kq.hong, trung: kq.trung, bo: kq.bo }));
     } catch (e) {
       setNhac({ chu: cauLoiAnh(e), loi: true });
     } finally {
@@ -127,7 +137,7 @@ export function GuiHinh({ ten, moTa, ic, sao, can, loiNhan, gui, dangChay, loi, 
           <ChuD co={14} mau={D.chu2}>{moTa || "Chụp rõ việc đã làm cho Ba Mẹ xem"}</ChuD>
         </View>
       </View>
-      {loiNhan ? <TheD mong xanh><ChuD kieu="rat" co={15}>{`Ba Mẹ: «${loiNhan}»`}</ChuD></TheD> : null}
+      <LoiBaMeD loi={loiNhan} />
       {ds.length ? (
         <>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>

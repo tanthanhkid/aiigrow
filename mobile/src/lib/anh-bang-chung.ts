@@ -42,9 +42,23 @@ export function cauThieu(da: number, can: number): string | null {
   return can > 1 ? `Việc này cần ${can} hình trước và sau. Con thêm ${can - da} hình nữa nhé.` : "Con thêm ít nhất 1 hình rồi mới gửi được.";
 }
 
-/** Câu sau khi lấy hình: có hình không mở được / chọn quá số ô trống; null = không cần báo. `nhan` = số hình đã thêm, `bo` = số hình thừa bị bỏ. */
-export function cauSauKhiLay(o: { nhan: number; hong: number; bo: number }): { chu: string; loi: boolean } | null {
+/** Nén lần lượt từng nguồn (không song song: hình 12 MB giải mã tốn bộ nhớ) tới khi hết ô trống. Hình không mở được ⇒ đếm `hong`; ra đúng tệp đã có trong
+ *  khay hoặc vừa nhận ⇒ đếm `trung`, không chiếm ô; hết ô ⇒ phần còn lại đếm `bo`. `daCo` = tệp (base64) đang có trong khay. */
+export async function nhanHinh<T>(ds: readonly T[], daCo: readonly string[], nen: (x: T) => Promise<string>) {
+  const moi: string[] = [];
+  let hong = 0, trung = 0, i = 0;
+  for (; i < ds.length && conCho(daCo.length + moi.length); i++) {
+    let b64: string;
+    try { b64 = await nen(ds[i]); } catch { hong++; continue; }
+    if (daCo.includes(b64) || moi.includes(b64)) trung++; else moi.push(b64);
+  }
+  return { moi, hong, trung, bo: ds.length - i };
+}
+
+/** Câu sau khi lấy hình: hình không mở được / đã có trong bài / chọn quá số ô trống; null = không cần báo. `nhan` = số hình đã thêm, `bo` = số hình thừa. */
+export function cauSauKhiLay(o: { nhan: number; hong: number; trung: number; bo: number }): { chu: string; loi: boolean } | null {
   if (o.hong) return { chu: o.nhan ? `Có ${o.hong} hình chưa mở được. Con chọn hình khác nhé.` : "Hình này chưa mở được. Con chọn hình khác nhé.", loi: true };
+  if (o.trung) return { chu: "Hình này con đã chọn rồi. Con chọn hình khác nhé.", loi: true };
   if (o.bo) return { chu: `Mỗi lần gửi nhiều nhất ${ANH_TOI_DA_LUOT} hình nên chỉ thêm ${o.nhan} hình.`, loi: false };
   return null;
 }

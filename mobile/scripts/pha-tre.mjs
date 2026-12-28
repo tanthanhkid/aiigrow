@@ -46,7 +46,7 @@ const nha = (o = {}) => ({ soDu: 45, sao: 45, diemChoDuyet: 0, tongKiem: 840, ca
 const nv = (id, ten, nhom, diem, o = {}) => ({ id, ten, mo_ta: "", nhom, diem, bang_chung: "anh", kieu: "thuong", toi_da_ngay: null, toi_da_tuan: null,
   phut_toi_thieu: 0, trang_thai_con: "san_sang", luot_dang: null, hom_nay: 0, dang_cho: 0, ...o });
 const DS_NV = [nv("t0", "Rửa chén sau bữa ăn", "viec_nha", 10, { toi_da_ngay: 3, hom_nay: 2 }), nv("t1", "Đọc sách 50 trang", "doc_sach", 10, { phut_toi_thieu: 20 }),
-  nv("t2", "Học 1 bài tiếng Anh cùng chị", "hoc_tap", 20, { dang_cho: 1 }), nv("t3", "Lau sàn nhà", "viec_nha", 10, { toi_da_ngay: 1, hom_nay: 1, trang_thai_con: "du_hom_nay" }),
+  nv("t2", "Học 1 bài tiếng Anh cùng chị", "hoc_tap", 20, { toi_da_ngay: 1, hom_nay: 1, dang_cho: 1, trang_thai_con: "du_hom_nay" }), nv("t3", "Lau sàn nhà", "viec_nha", 10, { toi_da_ngay: 1, hom_nay: 1, trang_thai_con: "du_hom_nay" }),
   nv("t4", "Tự xếp chăn gối", "ky_nang", 5, { bang_chung: "xong" }), nv("t5", "Đọc to 1 trang truyện", "doc_sach", 10, { bang_chung: "ghi_am" }),
   nv("t6", "Học 1 bài với AiiRob", "hoc_tap", 20, { bang_chung: "tu_dong", tu_cham: true })];
 const yc = (id, loai, o = {}) => ({ id, child_id: "c1", loai, phut: null, gia_tri: null, ly_do: "Để làm bài tập", trang_thai: "cho", created_at: luc(25), xu_ly_luc: null,
@@ -138,6 +138,7 @@ ws.onmessage = async (e) => {
   const { status, data } = tl === undefined ? { status: 404, data: { error: "khong_co_duong", message: `pha-tre.mjs chưa giả ${khoa}` } }
     : tl && typeof tl === "object" && "status" in tl ? { status: tl.status, data: tl.body } : { status: 200, data: tl };
   if (tl === undefined) console.log("   (chưa giả)", khoa);
+  if (tl?.roiMatMang) matMang = true;                        // trả xong câu này thì rớt mạng
   void goi("Fetch.fulfillRequest", { requestId, responseCode: status, responseHeaders: [{ name: "content-type", value: "application/json" }],
     body: Buffer.from(JSON.stringify(data)).toString("base64") });
 };
@@ -149,6 +150,9 @@ await goi("Fetch.enable", { patterns: [{ urlPattern: `${GOC}/api/*`, requestStag
 await goi("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 await goi("Emulation.setLocaleOverride", { locale: "vi-VN" });
 const js = async (expr) => (await goi("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true })).result?.value;
+/** Chạy hàm trong trang với tham số truyền riêng (không ghép dữ liệu vào chuỗi mã). */
+const goiHam = async (ham, ...ts) => { const { result } = await goi("Runtime.evaluate", { expression: "globalThis" });
+  return (await goi("Runtime.callFunctionOn", { functionDeclaration: ham.toString(), objectId: result.objectId, arguments: ts.map((value) => ({ value })), returnByValue: true, awaitPromise: true })).result?.value; };
 const chu = () => js("document.body.innerText");
 /** Mở `duong` với phiên Con (token) + máy đã ghép; `daXem` = các lượt đã ăn mừng (mặc định l1 — Nhà không tự mở màn ăn mừng). */
 const di = async (duong, o = {}) => {
@@ -217,11 +221,17 @@ const taoTepMau = async () => {
   }
 };
 /** Tên màu + cỡ của từng hình trong bài đã gửi (giải mã JPEG thật trong trang). */
-const docHinh = (anh) => js(`Promise.all(${JSON.stringify(anh.map((a) => `data:${a.mime};base64,${a.base64}`))}.map(async (u) => { const i = new Image(); i.src = u; await i.decode();
-  const c = document.createElement("canvas"); c.width = c.height = 1; const x = c.getContext("2d"); x.drawImage(i, 0, 0, 1, 1); const [r, g, b] = x.getImageData(0, 0, 1, 1).data;
-  const ds = Object.entries(${JSON.stringify(MAU_HINH)}).map(([k, m]) => [k, [1, 3, 5].reduce((t, p, n) => t + Math.abs(parseInt(m.slice(p, p + 2), 16) - [r, g, b][n]), 0)]);
-  return { mau: ds.sort((p, q) => p[1] - q[1])[0][0], rong: i.naturalWidth, cao: i.naturalHeight }; }))`);
-const nutMo = (nhan) => js(`(() => { const e = [...document.querySelectorAll("[role=button]")].filter((x) => x.getAttribute("aria-label") === ${JSON.stringify(nhan)}).pop(); return e ? e.getAttribute("aria-disabled") === "true" : null; })()`);
+const docHinh = (anh) => goiHam(async function (ds, mauHinh) {
+  return Promise.all(ds.map(async (u) => {
+    const i = new Image(); i.src = u; await i.decode();
+    const c = document.createElement("canvas"); c.width = c.height = 1; const x = c.getContext("2d"); x.drawImage(i, 0, 0, 1, 1); const p = x.getImageData(0, 0, 1, 1).data;
+    const lech = (m) => [1, 3, 5].reduce((t, k, n) => t + Math.abs(parseInt(m.slice(k, k + 2), 16) - p[n]), 0);
+    return { mau: Object.keys(mauHinh).sort((k, l) => lech(mauHinh[k]) - lech(mauHinh[l]))[0], rong: i.naturalWidth, cao: i.naturalHeight };
+  }));
+}, anh.map((a) => `data:${a.mime};base64,${a.base64}`), MAU_HINH);
+/** Nút có nhãn `nhan` đang mờ? null = không có nút đó. */
+const nutMo = (nhan) => goiHam(function (n) { const e = [...document.querySelectorAll("[role=button]")].filter((x) => x.getAttribute("aria-label") === n).pop();
+  return e ? e.getAttribute("aria-disabled") === "true" : null; }, nhan);
 await goi("Page.navigate", { url: "about:blank" });
 await taoTepMau();
 
@@ -457,6 +467,46 @@ await kichBan("#1460 Tệp hỏng ⇒ nhờ chọn hình khác; hình lớn đư
   await xet(soLan("luot/l9/nop") === 1, `bấm hai lần ⇒ một bài (thấy ${soLan("luot/l9/nop")})`);
   const a = baiGui("luot/l9/nop").anh?.[0], buf = Buffer.from(a?.base64 ?? "", "base64"), [cd] = a ? await docHinh([a]) : [];
   await xet(buf.length > 0 && buf.length <= 300 * 1024 && Math.max(cd?.rong ?? 9999, cd?.cao ?? 9999) <= 1280 && !buf.includes("Exif"), `đã nén: ${Math.round(buf.length / 1024)} KB, ${cd?.rong}×${cd?.cao}, không EXIF`);
+});
+
+await kichBan("#1460 Rớt mạng ngay sau khi bấm «Khoe Ba Mẹ» ⇒ vẫn đúng cách nộp (Viết), bài gửi đủ khi có mạng; việc trước/sau vẫn đòi 2 hình", async () => {
+  kb["GET nhiem-vu"] = { ds: [nv("t10", "Kể chuyện đi học", "hoc_tap", 10, { bang_chung: "van_ban", bang_chung_ds: ["van_ban"] }), nv("t7", "Lau sàn nhà", "viec_nha", 10, { mo_ta: "Lau sàn, chụp trước và sau", dang_cho: 1 })] };
+  kb["POST nhiem-vu/t10/bat-dau"] = { status: 200, body: { luot: "l5" }, roiMatMang: true };
+  kb["POST nhiem-vu/t7/bat-dau"] = { status: 200, body: { luot: "l7" }, roiMatMang: true };
+  kb["POST luot/l5/nop"] = { trang_thai: "cho_duyet" };
+  await di("/tre/nhiem-vu");
+  await xet(await doi("Chưa làm · +10 sao · 1 bài đang chờ Ba Mẹ xem"), "bài hôm trước chưa duyệt ⇒ hôm nay vẫn khoe được");
+  await bamNhan("Khoe Ba Mẹ: Kể chuyện đi học");
+  await xet(await doi("Kể lại 2 câu về việc con đã làm") && !(await chu()).includes("Con gửi hình bằng cách nào?"), "mất mạng ⇒ màn Viết, không phải màn gửi hình");
+  await go("Con đã làm gì?", "Hôm nay con học vẽ. Con vẽ con mèo.");
+  await bam("Gửi Ba Mẹ");
+  await xet(await doi("Lưu ở máy, gửi khi có mạng", 9000), "bài vào hàng chờ");
+  matMang = false;
+  for (let t = 0; t < 30 && !coGoi("luot/l5/nop"); t++) await sleep(500);
+  await xet(coGoi("luot/l5/nop", (b) => b.cach === "van_ban" && b.ghiChu === "Hôm nay con học vẽ. Con vẽ con mèo."), "có mạng ⇒ gửi đúng bài viết");
+  await di("/tre/nhiem-vu");
+  await doi("Lau sàn nhà");
+  await bamNhan("Khoe Ba Mẹ: Lau sàn nhà");
+  await xet(await doi("Việc này cần 2 hình trước và sau."), "mất mạng ⇒ vẫn đòi 2 hình");
+});
+
+await kichBan("#1460 Khoe lại việc Ba Mẹ nhờ làm lại: thấy lời Ba Mẹ ở mọi cách nộp, đổi cách không mất hình, hình trùng bị bỏ", async () => {
+  kb["GET nhiem-vu"] = { ds: [nv("t9", "Gấp quần áo", "viec_nha", 10, { bang_chung_ds: ["anh", "van_ban"], trang_thai_con: "can_bo_sung", luot_dang: "l2", ly_do: "chụp rõ hơn nhé", hom_nay: 1 })] };
+  await di("/tre/nhiem-vu");
+  await xet(await doi("Ba Mẹ nhờ làm lại: “chụp rõ hơn nhé”"), "danh sách hiện lý do Ba Mẹ ghi");
+  await bamNhan("Khoe Ba Mẹ: Gấp quần áo");
+  await xet(await doi("Con gửi hình bằng cách nào?") && await doi("Ba Mẹ: «chụp rõ hơn nhé»"), "mở màn gửi, có lời Ba Mẹ");
+  await xet(!nhatKy.some((x) => x.d.endsWith("/bat-dau")), "dùng lại lượt cũ, không mở lượt mới");
+  await layHinh("Chọn từ thư viện", [tepMau.do]);
+  await doi("1/3 hình");
+  await layHinh("Chọn từ thư viện", [tepMau.do]);
+  await xet(await doi("Hình này con đã chọn rồi.") && (await chu()).includes("1/3 hình"), "chọn lại đúng hình đó ⇒ không thêm");
+  await bamNhan("Nộp bằng viết");
+  await xet(await doi("Con đã làm gì?") && await doi("Ba Mẹ: «chụp rõ hơn nhé»"), "đổi sang Viết vẫn thấy lời Ba Mẹ");
+  await bamNhan("Nộp bằng ảnh");
+  await xet(await doi("1/3 hình"), "quay lại Ảnh ⇒ hình còn nguyên");
+  await bam("Gửi Ba Mẹ xem");
+  await xet(await doi("Ba Mẹ đang xem nha!", 9000) && coGoi("luot/l2/nop", (b) => b.anh?.length === 1 && b.cach === "anh"), "gửi vào đúng lượt cũ");
 });
 
 await kichBan("#1460 Việc có phút tối thiểu ⇒ màn Đang làm; chưa đủ phút thì chưa mở được màn gửi", async () => {
