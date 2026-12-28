@@ -294,7 +294,7 @@ export const laMaApp = (muc: string) => /\.(exe|app)$/i.test(muc) || /^(com|vn|o
 
 /** Nộp bài (05/11): ảnh / ghi âm (audio/*, ≤ 2 MB) / viết kể lại / bấm «Xong» (không kèm gì). Mất mạng ⇒ xếp hàng (#1077: ghi bền, gắn bé đã nộp);
  *  `ben` = đã ghi bền (tắt app vẫn còn) — chỉ khi đó màn mới nói «không mất». `bay`: mốc giờ (ms) — test truyền vào. */
-export async function nopBai(luot: string, b: { anh?: AnhNop[]; ghiChu?: string; ghiAm?: AnhNop; cach?: string }, bay = Date.now()): Promise<{ trang_thai: string; daXepHang?: boolean; ben?: boolean }> {
+export async function nopBai(luot: string, b: { anh?: AnhNop[]; ghiChu?: string; ghiAm?: AnhNop; cach?: string; /** #1465: bài của một việc trong kế hoạch */ keHoach?: ViecCho["keHoach"] }, bay = Date.now()): Promise<{ trang_thai: string; daXepHang?: boolean; ben?: boolean }> {
   const anh = b.anh ?? [];
   const cach = b.cach ? { cach: b.cach } : {};
   try {
@@ -302,13 +302,17 @@ export async function nopBai(luot: string, b: { anh?: AnhNop[]; ghiChu?: string;
   } catch (e) {
     if (!(e instanceof LoiApi) || e.ma !== "mat_mang") throw e;
     const { token, con } = phienHienTai();
-    const ben = await hang.them({ luot, con, token, luc: bay, bai: { anh, ghiChu: b.ghiChu, ...(b.ghiAm ? { ghiAm: b.ghiAm } : {}), ...cach } });
+    const ben = await hang.them({ luot, con, token, luc: bay, ...(b.keHoach ? { keHoach: b.keHoach } : {}), bai: { anh, ghiChu: b.ghiChu, ...(b.ghiAm ? { ghiAm: b.ghiAm } : {}), ...cach } });
     return { trang_thai: "cho_gui", daXepHang: true, ben };
   }
 }
 
 /** Số bài còn chờ (đã nạp từ máy khi gửi lại / nộp lần đầu). */
 export const soViecCho = () => hang.so();
+
+/** #1465: bài kế hoạch của bé đang dùng còn trên máy (chờ mạng / bị từ chối chưa đọc). */
+export const baiKeHoach = async () => { await hang.nap(); return hang.cuaKeHoach(phienHienTai()); };
+export const daDocLoiBai = (id: string) => hang.daDoc(id);
 
 /** Gửi lại hàng chờ (vào /tre, về Nhà, app quay lại, hẹn giờ màn chờ). → số bài còn chờ. Máy chủ từ chối (đã nộp, hết hạn…) ⇒ bỏ khỏi hàng. */
 export const guiHangCho = (bay = Date.now()): Promise<number> => hang.gui(guiBai, phienHienTai(), bay);

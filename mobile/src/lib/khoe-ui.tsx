@@ -31,21 +31,26 @@ export function useKhoe(o?: { thay?: boolean }) {
   return { khoe, loi, dangMo: dangChay ? viec : null };
 }
 
-/** Nút bên phải một việc: vàng = bấm được; kem lõm = chỉ báo trạng thái. */
-export function NutKhoeD({ x, bam, dangChay }: { x: NvTreSao; bam: () => void; dangChay?: boolean }) {
-  const n = nutKhoe(x);
+/** Nút bên phải một việc: có `bam` = vàng, bấm được; không = kem lõm, chỉ báo trạng thái chữ màu `mau`. */
+export function NutViecD({ chu, ten, bam, dangChay, mau = D.chu }: { chu: string; ten: string; bam?: () => void; dangChay?: boolean; mau?: string }) {
   const khung: ViewStyle = { minWidth: 118, minHeight: 44, borderRadius: 16, paddingHorizontal: 8, paddingVertical: 6, alignItems: "center", justifyContent: "center", flexShrink: 0 };
-  if (n.loai === "cho" || n.loai === "xong") {
+  if (!bam) {
     return (
       <View style={[khung, { backgroundColor: D.lom, boxShadow: BONG_D.lom }]}>
-        <ChuD kieu="rat" co={13.5} mau={n.loai === "cho" ? D.cho : D.chu} giua>{n.chu}</ChuD>
+        <ChuD kieu="rat" co={13.5} mau={mau} giua>{chu}</ChuD>
       </View>
     );
   }
   return (
-    <Pressable onPress={bam} disabled={dangChay} accessibilityRole="button" accessibilityLabel={`${n.chu}: ${x.ten}`} accessibilityState={{ busy: !!dangChay }}
+    <Pressable onPress={bam} disabled={dangChay} accessibilityRole="button" accessibilityLabel={`${chu}: ${ten}`} accessibilityState={{ busy: !!dangChay }}
       style={({ pressed }) => [khung, { backgroundColor: D.sao, backgroundImage: MEN_D.kim, boxShadow: pressed ? BONG_D.lom : BONG_D.nut, opacity: pressed ? 0.92 : 1 }]}>
-      {dangChay ? <ActivityIndicator color={D.chu} /> : <ChuD kieu="rat" co={14} mau={D.saoInk} giua>{n.chu}</ChuD>}
+      {dangChay ? <ActivityIndicator color={D.chu} /> : <ChuD kieu="rat" co={14} mau={D.saoInk} giua>{chu}</ChuD>}
     </Pressable>
   );
+}
+
+/** Nút của một nhiệm vụ mỗi ngày. */
+export function NutKhoeD({ x, bam, dangChay }: { x: NvTreSao; bam: () => void; dangChay?: boolean }) {
+  const { loai, chu } = nutKhoe(x);
+  return <NutViecD chu={chu} ten={x.ten} bam={loai === "cho" || loai === "xong" ? undefined : bam} dangChay={dangChay} mau={loai === "cho" ? D.cho : D.chu} />;
 }

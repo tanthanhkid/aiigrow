@@ -1,8 +1,8 @@
 // node --test src/lib/ke-hoach-con.test.ts — #1462: khoảng ngày + hạn, lịch, nháp, nhãn «Đã đổi» / «Mới thêm», gửi / gửi lại khi mất phản hồi. Không dùng giờ máy.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boViec, cauHan, cauLamLuc, chonDuoc, chonNhanh, chuanKhoang, coDoi, congNgay, docNhap, doiLoai, ghiLanGui, guiKeHoach, khoangCua, layLai, lucNha, moLaiNhap, nhanViec, nhapMoi, nhapTu,
-  oLich, phuViec, suaViec, tenKho, thangKe, thanhNhapMoi, themViec, tieuKeHoach, viecGiu, type KeHoach, type MocKh, type Nhap } from "./ke-hoach-con.ts";
+import { boViec, cauHan, cauLamLuc, chonDuoc, chonNhanh, chuanKhoang, coDoi, congNgay, docNhap, doiLoai, ghiLanGui, guiKeHoach, khoangCua, layLai, lucNha, moLaiNhap, nhanViec, nhapChonLai, nhapMoi, nhapTu,
+  oLich, phuViec, suaViec, tachTieu, tenKho, thangKe, thanhNhapMoi, themViec, tieuKeHoach, viecGiu, type KeHoach, type MocKh, type Nhap } from "./ke-hoach-con.ts";
 import { taoKhoaGui } from "./khoe-ba-me.ts";
 
 const mocCua = (homNay: string): MocKh => {
@@ -11,9 +11,9 @@ const mocCua = (homNay: string): MocKh => {
 };
 const MOC = mocCua("2026-12-26");                              // thứ Bảy, cuối năm: tuần tới và tháng sau đều sang năm mới
 const tuoiCay = { ten: "Tưới cây", soLan: 3, cach: "anh" as const }, dan = { ten: "Tập đàn 15 phút", soLan: 3, cach: "ghi_am" as const }, boi = { ten: "Đi bơi", soLan: 1, cach: "anh" as const };
-const keHoach = (o: Partial<KeHoach> = {}): KeHoach => ({ id: "kh1", ...khoangCua("tuan", "2026-12-28"), trangThai: "cho_duyet", daDuyet: false, ban: 1, suaDuoc: true, han: "2027-01-03T17:00:00.000Z", batDauSau: 2, conNgay: 9,
+const keHoach = (o: Partial<KeHoach> = {}): KeHoach => ({ id: "kh1", ...khoangCua("tuan", "2026-12-28"), trangThai: "cho_duyet", daDuyet: false, ban: 1, suaDuoc: true, batDauLuc: "2026-12-27T17:00:00.000Z", han: "2027-01-03T17:00:00.000Z", tongLan: 6, daLam: 0, saoDuoc: 0, batDauSau: 2, conNgay: 9,
   loiNhan: null, nguoiXuLy: null, xuLyLuc: null, guiLuc: "2026-12-26T12:30:00.000Z", saoToiDa: null,
-  viec: [tuoiCay, dan].map((v, i) => ({ ...v, id: `v${i + 1}`, sao: null, baMeBo: false, canSua: false, nhan: null })), ...o });
+  viec: [tuoiCay, dan].map((v, i) => ({ ...v, id: `v${i + 1}`, sao: null, baMeBo: false, canSua: false, nhan: null, taskId: null, tinhTrang: null, guiDuoc: false, daLam: 0, saoDuoc: 0, luotCho: [], lamLai: null, tuChoi: null, soLanLo: 0 })), ...o });
 const loi = (ma: string, them?: Record<string, unknown>) => Object.assign(new Error(ma), { ma, them });
 
 test("khoảng và hạn đổi theo 1 ngày / 1 tuần / 1 tháng", () => {
@@ -217,4 +217,37 @@ test("bấm gửi hai lần liền ⇒ một lời gọi; ghiLanGui không lặp
   assert.equal(ghiLanGui(n), n);
   for (let i = 4; i < 12; i++) n = ghiLanGui(suaViec(n, "m1", { ...tuoiCay, soLan: i }));
   assert.equal(n.daGui?.length, 5);
+});
+
+test("#1465 kế hoạch đã qua gọi theo «hôm nay» của gia đình", () => {
+  const cu = (k: ReturnType<typeof khoangCua>) => ({ ...k, batDauSau: 0, conNgay: 0, homNay: MOC.homNay });
+  assert.equal(tieuKeHoach(cu(khoangCua("tuan", "2026-12-14"))), "Tuần trước · 14/12 – 20/12");
+  assert.equal(tieuKeHoach(cu(khoangCua("tuan", "2026-12-07"))), "Tuần 7/12 – 13/12");
+  assert.equal(tieuKeHoach(cu(khoangCua("ngay", "2026-12-13"))), "Chủ Nhật 13/12");
+  assert.equal(tieuKeHoach(cu(khoangCua("thang", "2026-11-01"))), "Tháng 11 · 1/11 – 30/11");
+  assert.equal(tieuKeHoach(cu(khoangCua("thang", "2025-11-01"))), "Tháng 11/2025");
+  assert.deepEqual(tachTieu(cu(khoangCua("tuan", "2026-12-14"))), { ten: "Tuần trước", dai: "14/12 – 20/12" });
+  assert.deepEqual(tachTieu(cu(khoangCua("ngay", "2026-12-13"))), { ten: "Chủ Nhật 13/12", dai: null });
+});
+
+test("#1465 chọn lại: chép việc Ba Mẹ đã giữ, bỏ id, khoảng ngày mới; gửi kèm chonLaiTu", async () => {
+  const cu = keHoach({ id: "kh5", ...khoangCua("tuan", "2026-12-14"), trangThai: "het_han", daDuyet: true, batDauSau: 0, conNgay: 0 });
+  cu.viec = [cu.viec[0], { ...cu.viec[1], baMeBo: true }];
+  const n = nhapChonLai(cu, "k9", MOC);
+  assert.deepEqual(n, { khoa: "k9", loai: "tuan", ngay: "2026-12-28", chonLaiTu: "kh5", viec: [{ ...tuoiCay, k: "m1" }] });
+  assert.equal(docNhap(JSON.stringify(n))?.chonLaiTu, "kh5", "tắt app mở lại vẫn là bản chọn lại");
+  const m = mayChu(keHoach());
+  assert.equal((await guiKeHoach(m.f, n)).loai, "xong");
+  assert.deepEqual(m.goi[0][1], { khoa: "k9", loai: "tuan", ngay: "2026-12-28", viec: [tuoiCay], gui: true, chonLaiTu: "kh5" });
+});
+
+test("#1465 chọn lại kế hoạch còn đang làm / vừa bị xoá ⇒ gửi như lập mới; lỗi khác vẫn ném ra", async () => {
+  const n: Nhap = { ...dangLap(), chonLaiTu: "kh5" };
+  for (const ma of ["chua_het_han", "khong_thay"]) {
+    const m = mayChu(loi(ma), keHoach());
+    assert.equal((await guiKeHoach(m.f, n)).loai, "xong");
+    assert.equal(m.goi.length, 2);
+    assert.equal("chonLaiTu" in (m.goi[1][1] as object), false);
+  }
+  await assert.rejects(guiKeHoach(mayChu(loi("khong_thay"), loi("khong_thay")).f, n), /khong_thay/);
 });
