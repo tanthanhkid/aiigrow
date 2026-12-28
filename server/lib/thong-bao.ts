@@ -32,6 +32,7 @@ type MucTb = "thong_tin" | "chu_y" | "nghiem_trong";
 type ThongBao = {
   id: string; nhom: NhomTb; muc: MucTb; tieu: string; phu: string; luc: string; con: string | null; den: string; so: number;
   moi: boolean; day: boolean; imLang: boolean; may?: string | null;   // #1037: máy của cảnh báo (app gom dòng mất mạng theo máy)
+  /** #1461: id kế hoạch của dòng — app có màn kế hoạch mở theo trường này */ keHoach?: string;
 };
 // `tat` = đúng như đã lưu (app cũ đọc / ghi lại nguyên); `tatHieuLuc` (#970) = nhóm thực sự tắt khi quyết định đẩy (có thể thêm `xin_app`, xem tachXinApp)
 type CaiDatTb = { tat: NhomTb[]; tatHieuLuc?: NhomTb[] };
@@ -141,9 +142,11 @@ export async function danhDauDocHet(parent: string, ids: readonly string[], now 
 /** Dòng «Để biết» trùng một mục «Cần Ba Mẹ để ý» đang có (cùng loại, cùng Con / cùng máy) ⇒ không hiện lại, không đếm (cùng luật app — thong-bao/index.tsx).
  *  Cùng id ⇒ luôn gom; còn lại chỉ gom dòng chưa đọc: dòng đã đọc (lời xin cũ đã trả lời…) vẫn ở «Để biết». Thuần, test được. */
 const LOAI_GOM: Partial<Record<NhomTb, string>> = { yeu_cau: "con_xin", xin_app: "con_xin", mo_tep: "con_xin", mat_mang: "mat_mang", nhiem_vu: "nop_bai", canh_bao: "canh_bao", canh_bao_no: "canh_bao" };
-export function daGomVaoCanDeY(x: { id: string; nhom: string; moi: boolean; con: string | null; may?: string | null; den: string; tieu: string },
-  gom: readonly { id: string; loai: string; con: string | null; may?: string; tieu: string }[]): boolean {
+export function daGomVaoCanDeY(x: { id: string; nhom: string; moi: boolean; con: string | null; may?: string | null; den: string; tieu: string; keHoach?: string },
+  gom: readonly { id: string; loai: string; con: string | null; may?: string; tieu: string; keHoach?: string }[]): boolean {
   if (gom.some((g) => g.id === x.id)) return true;   // cùng một cảnh báo (a:<id>) ở cả hai nơi ⇒ luôn chỉ một dòng, kể cả khi đã đọc
+  // #1461: dòng kế hoạch chỉ gom vào mục của ĐÚNG kế hoạch đó (không theo nhóm `nhiem_vu` ⇒ không bị bài nộp cùng bé che); «Ba / Mẹ kia đã duyệt, nhờ sửa» không gom
+  if (x.keHoach) return x.nhom === "nhiem_vu" && gom.some((g) => g.keHoach === x.keHoach);
   if (!x.moi) return false;
   const l = LOAI_GOM[x.nhom as NhomTb];
   if (l && gom.some((g) => g.loai === l && (x.nhom === "mat_mang" && x.may ? g.may === x.may : !x.con || g.con === x.con))) return true;
@@ -152,15 +155,15 @@ export function daGomVaoCanDeY(x: { id: string; nhom: string; moi: boolean; con:
 
 /** Bấm đọc một mục «Cần Ba Mẹ để ý» `id` ⇒ id các dòng thời gian CHƯA ĐỌC đang gom vào đúng mục đó (`kem` của danhDauDocMot). Không ghi kèm thì
  *  xử lý xong mục (mục rời «Cần Ba Mẹ để ý») dòng gom hiện lại ở «Để biết» thành chưa đọc ⇒ chuông tăng sau khi Ba Mẹ đã đọc. Thuần, test được. */
-export function idGomVao<G extends { id: string; loai: string; con: string | null; may?: string; tieu: string }>(id: string, can: readonly G[],
-  ds: readonly { id: string; nhom: string; moi: boolean; con: string | null; may?: string | null; den: string; tieu: string }[]): string[] {
+export function idGomVao<G extends { id: string; loai: string; con: string | null; may?: string; tieu: string; keHoach?: string }>(id: string, can: readonly G[],
+  ds: readonly { id: string; nhom: string; moi: boolean; con: string | null; may?: string | null; den: string; tieu: string; keHoach?: string }[]): string[] {
   const g = can.find((x) => x.id === id);
   return g ? ds.filter((x) => x.moi && x.id !== id && daGomVaoCanDeY(x, [g])).map((x) => x.id) : [];
 }
 
 /** GET thong-bao đầy đủ (#1281): dòng thời gian + «Cần Ba Mẹ để ý», mỗi dòng có `daDoc`; dòng «Để biết» trùng mục cần để ý có `gom: true`;
  *  `soChuaDoc` = số thông báo chưa đọc HIỆN trên màn (mục cần để ý chưa đọc + dòng không gom chưa đọc) — số trên chuông và chấm tab Hôm nay. */
-export async function thongBaoDayDu<C extends { id: string; loai: string; con: string | null; may?: string; tieu: string; luc: string }>(
+export async function thongBaoDayDu<C extends { id: string; loai: string; con: string | null; may?: string; tieu: string; luc: string; keHoach?: string }>(
   bm: BaMe, canDeYCho: readonly C[] | Promise<readonly C[]>, now = new Date()) {
   // nhận Promise ⇒ chạy song song với canDeY của người gọi (mọi nhánh gắn vào Promise.all ngay — không để lời hứa bị từ chối mà chưa ai bắt)
   const ddCho = docDaDoc(bm.id);
@@ -180,7 +183,7 @@ export function quyetDinhDay(muc: MucTb, nhom: NhomTb, cd: CaiDatTb): boolean {
 }
 
 type SuKien = { id: string; loai: string; child_id: string | null; chi_tiet: Record<string, any>; nguoi: string | null; created_at: Date;
-  ten_con: string | null; ten_nguoi: string | null };
+  ten_con: string | null; ten_nguoi: string | null; /** #1461: kế hoạch của sự kiện không còn chờ duyệt */ kh_xong?: boolean | null };
 type CanhBaoRow = { id: string; child_id: string | null; device_id: string | null; loai: string; muc: MucTb; noi_dung: string; created_at: Date; ten_con: string | null; nen?: string | null };
 
 // 15/11 (#265): lời xin thêm giờ / ngoại lệ (cả từ máy cũ) đều là xin VAY sao (chi_tiet.vay = true, so_sao)
@@ -200,7 +203,8 @@ function tuSuKien(e: SuKien): Omit<ThongBao, "moi" | "day" | "imLang" | "so" | "
   const veCon = e.child_id ? `/vi/${e.child_id}` : "/hom-nay";
   // #1054: lời xin / bài nộp ⇒ Chờ duyệt cuộn tới đúng mục (?xin= / ?nop=); sự kiện cũ chưa ghi id ⇒ ít nhất lọc đúng bé (?con=)
   const choDuyet = (k: "xin" | "nop", id: unknown) => (typeof id === "string" && id ? `/cho-duyet?${k}=${encodeURIComponent(id)}` : e.child_id ? `/cho-duyet?con=${e.child_id}` : "/cho-duyet");
-  const veKeHoach = typeof c.ke_hoach === "string" ? `/ke-hoach/${encodeURIComponent(c.ke_hoach)}` : veCon;   // #1461
+  // #1461: `den` là màn app đã phát nào cũng có (bản cũ mở thẳng `den`); app có màn kế hoạch mở theo `keHoach`
+  const k = (nhom: NhomTb, tieu: string, phu: string, den: string) => ({ ...g(nhom, tieu, phu, den), ...(typeof c.ke_hoach === "string" ? { keHoach: c.ke_hoach } : {}) });
   const g = (nhom: NhomTb, tieu: string, phu: string, den: string, muc: MucTb = "thong_tin") => ({ nhom, muc, tieu, phu, den, con: e.child_id });
   switch (e.loai) {
     case "nop_nhiem_vu": return g("nhiem_vu", `${con} vừa nộp «${c.ten ?? "nhiệm vụ"}»`, c.nghi_trung ? "Ảnh giống ảnh cũ — Ba Mẹ xem kỹ nhé" : "Chờ Ba Mẹ duyệt", choDuyet("nop", c.luot), c.nghi_trung ? "chu_y" : "thong_tin");
@@ -235,10 +239,10 @@ function tuSuKien(e: SuKien): Omit<ThongBao, "moi" | "day" | "imLang" | "so" | "
     case "lenh_go": return g("ba_me_khac", `${ai} đã ra lệnh gỡ một máy khỏi gia đình`, "Máy gỡ xong sẽ biến khỏi danh sách", veCon, "chu_y");
     case "loi_khen": return g("ba_me_khac", `${ai} đã khen ${con}`, `«${String(c.noi_dung ?? "").slice(0, 80)}»`, veCon);
     case "dong_bang_chuoi": return g("ba_me_khac", `${ai} đã giữ chuỗi ngày của ${con}`, `Đóng băng ngày ${String(c.ngay ?? "").split("-").reverse().slice(0, 2).join("/")}`, veCon);
-    case "gui_ke_hoach": return g("nhiem_vu", `${con} gửi kế hoạch ${c.khoang ?? ""}`.trim(), `${c.so_viec ?? 0} việc · chờ Ba Mẹ duyệt`, veKeHoach);
-    case "gui_lai_ke_hoach": return g("nhiem_vu", `${con} đã sửa kế hoạch ${c.khoang ?? ""}`.trim(), "Ba Mẹ xem bản mới rồi duyệt nhé", veKeHoach);
-    case "duyet_ke_hoach": return g("ba_me_khac", `${ai} đã duyệt kế hoạch ${c.khoang ?? ""} của ${con}`, `${c.so_viec ?? 0} việc · tối đa ${so(c.sao_toi_da)} sao`, veKeHoach);
-    case "nho_sua_ke_hoach": return g("ba_me_khac", `${ai} nhờ ${con} sửa kế hoạch ${c.khoang ?? ""}`.trim(), `«${String(c.loi_nhan ?? "").slice(0, 80)}»`, veKeHoach);
+    case "gui_ke_hoach": return k("nhiem_vu", `${con} gửi kế hoạch ${c.khoang ?? ""}`.trim(), `${c.so_viec ?? 0} việc · chờ Ba Mẹ duyệt`, choDuyet("nop", null));
+    case "gui_lai_ke_hoach": return k("nhiem_vu", `${con} đã sửa kế hoạch ${c.khoang ?? ""}`.trim(), "Ba Mẹ xem bản mới rồi duyệt nhé", choDuyet("nop", null));
+    case "duyet_ke_hoach": return k("ba_me_khac", `${ai} đã duyệt kế hoạch ${c.khoang ?? ""} của ${con}`, `${c.so_viec ?? 0} việc · tối đa ${so(c.sao_toi_da)} sao`, veCon);
+    case "nho_sua_ke_hoach": return k("ba_me_khac", `${ai} nhờ ${con} sửa kế hoạch ${c.khoang ?? ""}`.trim(), `«${String(c.loi_nhan ?? "").slice(0, 80)}»`, veCon);
     case "thanh_vien_vao": return g("gia_dinh", `${c.ten ?? "Một người"} đã vào gia đình`, `Quyền ${TEN_VAI[c.vai] ?? ""}`.trim(), "/thanh-vien");
     case "doi_vai": return g("gia_dinh", `${ai} đổi quyền của ${c.ten ?? "thành viên"}`, `Thành ${TEN_VAI[c.thanh] ?? c.thanh}`, "/thanh-vien");
     case "moi_ra": return g("gia_dinh", `${c.ten ?? "Một thành viên"} không còn trong gia đình`, `${ai} đã mời ra`, "/thanh-vien");
@@ -251,8 +255,10 @@ export async function dsThongBao(bm: BaMe, now = new Date(), daDoc?: DaDoc) {
   const cd = await caiDatTb(bm.id);
   const tu = new Date(now.getTime() - NGAY_GIU * 86_400_000).toISOString();
   const sk = await q<SuKien>(
-    `select e.id, e.loai, e.child_id, e.chi_tiet, e.nguoi, e.created_at, c.ten as ten_con, p.ten as ten_nguoi from events e
+    `select e.id, e.loai, e.child_id, e.chi_tiet, e.nguoi, e.created_at, c.ten as ten_con, p.ten as ten_nguoi,
+            (e.loai in ('gui_ke_hoach', 'gui_lai_ke_hoach') and kh.trang_thai <> 'cho_duyet') as kh_xong from events e
        left join children c on c.id = e.child_id left join parents p on p.id = e.nguoi
+       left join ke_hoach kh on kh.id = e.chi_tiet->>'ke_hoach' and kh.family_id = e.family_id
      where e.family_id = $1 and e.created_at >= $2::timestamptz and e.loai = any($3::text[]) and (e.nguoi is null or e.nguoi <> $4)
      order by e.created_at desc, e.seq desc limit 300`, [bm.family_id, tu, LOAI_SU_KIEN, bm.id]);
   // #1282: cảnh báo gắn máy không còn bé nào dùng ⇒ không báo (máy đã gỡ / cảnh báo không gắn máy giữ nguyên)
@@ -262,11 +268,11 @@ export async function dsThongBao(bm: BaMe, now = new Date(), daDoc?: DaDoc) {
      where a.family_id = $1 and a.created_at >= $2::timestamptz
        and not exists (select 1 from devices d where d.id = a.device_id and not ${sqlMayCoBe("d")})
      order by a.created_at desc limit 100`, [bm.family_id, tu]);
-  type Tho = Omit<ThongBao, "moi" | "day" | "imLang"> & { t: number; loai: string };
+  type Tho = Omit<ThongBao, "moi" | "day" | "imLang"> & { t: number; loai: string; xong?: boolean };
   const tho: Tho[] = [];
   for (const e of sk) {
     const d = tuSuKien(e);
-    if (d) tho.push({ ...d, id: `e:${e.id}`, so: 1, luc: new Date(e.created_at).toISOString(), t: new Date(e.created_at).getTime(), loai: e.loai });
+    if (d) tho.push({ ...d, id: `e:${e.id}`, so: 1, luc: new Date(e.created_at).toISOString(), t: new Date(e.created_at).getTime(), loai: e.loai, xong: e.kh_xong === true });
   }
   const daCo = new Set<string>();
   for (const a of cb) {
@@ -307,7 +313,9 @@ export async function dsThongBao(bm: BaMe, now = new Date(), daDoc?: DaDoc) {
       if (g.con) g.den = `/cho-duyet?con=${g.con}`;   // #1054: nhiều bài nộp gộp một dòng ⇒ Chờ duyệt lọc đúng bé (không cuộn tới riêng một bài)
     }
     const day = quyetDinhDay(g.muc, g.nhom, cd), imLang = false;
-    return { id: g.id, nhom: g.nhom, muc: g.muc, tieu: g.tieu, phu: g.phu, luc: g.luc, con: g.con, ...(g.may ? { may: g.may } : {}), den: g.den, so: g.so, moi: !daDocTb({ id: g.id, luc: g.luc }, dd), day, imLang };
+    return { id: g.id, nhom: g.nhom, muc: g.muc, tieu: g.tieu, phu: g.phu, luc: g.luc, con: g.con, ...(g.may ? { may: g.may } : {}), ...(g.keHoach ? { keHoach: g.keHoach } : {}), den: g.den, so: g.so,
+      // #1461: «con gửi kế hoạch» mà Ba / Mẹ đã duyệt hay nhờ sửa ⇒ coi như đã đọc, chuông giảm ngay
+      moi: !g.xong && !daDocTb({ id: g.id, luc: g.luc }, dd), day, imLang };
   });
   return { ds, chuaDoc: ds.filter((x) => x.moi).length, caiDat: { yenLang: YEN_LANG_CU, tat: cd.tat }, nhom: NHOM_TB.map((k) => ({ ma: k, ten: TEN_NHOM_TB[k] })) };
 }

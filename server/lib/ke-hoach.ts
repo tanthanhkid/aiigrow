@@ -194,13 +194,17 @@ async function ghiNhap(t: Q, kh: HangKh, b: Record<string, unknown>, homNay: str
   await t(`update ke_hoach set loai = $2, tu_ngay = $3, den_ngay = $4, updated_at = $5 where id = $1 and trang_thai = 'nhap'`, [kh.id, moi.loai, moi.tuNgay, moi.denNgay, now]);
 }
 
+/** Đúng nội dung và khoảng đang lưu (bỏ qua id: việc mới của lần gửi mất phản hồi chưa có id). */
+const giongBan = (vao: NoiDung[], k: Khoang, cu: HangViec[], kCu: Khoang) =>
+  cungKhoang(k, kCu) && vao.length === cu.length && vao.every((v, i) => cungViec(v, thanhBan(cu[i])));
+
 /** Gửi (nháp) hoặc gửi lại (chờ duyệt / cần sửa) trong giao dịch `t`. Gửi lại đúng nội dung vừa gửi (bấm hai lần, mất phản hồi) ⇒ trả kế hoạch
  *  hiện có, không tăng bản, không báo lần hai. */
 async function guiTrongTx(t: Q, kh: HangKh, b: Record<string, unknown>, homNay: string, now: Date): Promise<KetQua> {
   const ban = docBan(b.ban), cu = await viecCua(t, kh.id);
   const vao: ViecVao[] = b.viec === undefined ? cu.map(thanhBan) : docViec(b.viec);
   const kCu = khoangKh(kh), k = docKhoang(b) ?? kCu;
-  const giong = cungKhoang(k, kCu) && vao.length === cu.length && vao.every((v, i) => cungViec(v, thanhBan(cu[i])));
+  const giong = giongBan(vao, k, cu, kCu);
   if (kh.trang_thai === "da_duyet") throw loiKem("da_duyet", "Ba Mẹ đã duyệt kế hoạch này rồi nên không sửa được nữa", { ban: kh.ban });
   if (kh.ban > 0 && ban === kh.ban - 1 && giong) return { id: kh.id, vuaGui: null };
   if (trangThaiHien(kh, homNay) === "het_han") throw new LoiNghiepVu("het_han", "Kế hoạch này đã hết hạn, con lập kế hoạch cho khoảng khác nhé", 409);
@@ -232,7 +236,12 @@ export async function lapKeHoach(con: string, b: Record<string, unknown>, now = 
     const fam = await khoaCon(t, con), homNay = gioDiaPhuong(now, await muiGio(t, fam)).ngay;
     const theoKhoa = () => t<HangKh>(`select ${COT_KH} from ke_hoach where child_id = $1 and khoa_tao = $2 for update`, [con, khoa]);
     let kh = (await theoKhoa())[0];
-    if (kh && kh.trang_thai !== "nhap") return { id: kh.id, vuaGui: null };
+    if (kh && kh.trang_thai !== "nhap") {
+      // lần trước đã gửi mà app mất phản hồi: y nguyên ⇒ trả bản đang có; con đã sửa thêm ⇒ báo để app gửi tiếp qua /gui (không lặng lẽ bỏ phần sửa)
+      const cu = await viecCua(t, kh.id), kCu = khoangKh(kh);
+      if (giongBan(b.viec === undefined ? cu.map(thanhBan) : docViec(b.viec), docKhoang(b) ?? kCu, cu, kCu)) return { id: kh.id, vuaGui: null };
+      throw loiKem("da_gui", "Kế hoạch này đã gửi rồi, con gửi lại bản vừa sửa nhé", { id: kh.id, ban: kh.ban, trangThai: kh.trang_thai });
+    }
     if (!kh) {
       const k = docKhoang(b);
       if (!k) throw new LoiNghiepVu("loai_sai", "Chọn kế hoạch 1 ngày, 1 tuần hoặc 1 tháng");
@@ -260,6 +269,15 @@ export async function luuNhap(con: string, id: string, b: Record<string, unknown
   });
 }
 
+/** Con bỏ bản nháp. Chỉ nháp: Ba Mẹ chưa từng thấy nên xoá hẳn; đã gửi ⇒ 409. */
+export async function xoaNhap(con: string, id: string) {
+  await tx(async (t) => {
+    const kh = await khoaKhCuaCon(t, con, id);
+    if (kh.trang_thai !== "nhap") throw loiKem("da_gui", "Kế hoạch đã gửi rồi nên không xoá được", { ban: kh.ban, trangThai: kh.trang_thai });
+    await t(`delete from ke_hoach where id = $1 and trang_thai = 'nhap'`, [id]);
+  });
+}
+
 export async function guiKeHoach(con: string, id: string, b: Record<string, unknown>, now = new Date()): Promise<KetQua> {
   return tx(async (t) => {
     const kh = await khoaKhCuaCon(t, con, id);
@@ -273,7 +291,8 @@ export async function dayBaMe(g: VuaGui): Promise<number> {
     const ten = (await one<{ ten: string }>(`select ten from children where id = $1`, [g.con]))?.ten ?? "Con";
     const tin = { title: g.ban === 1 ? `${ten} gửi kế hoạch ${g.khoang}` : `${ten} đã sửa kế hoạch ${g.khoang}`,
       body: g.ban === 1 ? `${g.soViec} việc, chờ Ba Mẹ duyệt` : "Ba Mẹ xem bản mới rồi duyệt nhé",
-      data: { den: `/ke-hoach/${g.id}`, loai: "ke_hoach", keHoach: g.id, con: g.con } };
+      // app đã phát chưa có màn kế hoạch và mở thẳng `den` ⇒ để màn Chờ duyệt (có dòng kế hoạch ở «Cần để ý»); app có màn đó mở theo `keHoach`
+      data: { den: "/cho-duyet", loai: "ke_hoach", keHoach: g.id, con: g.con } };
     let n = 0;
     for (const p of await q<{ id: string; vai: string }>(`select id, vai from parents where family_id = $1`, [g.fam]))
       if (quyenTuVai(p.vai) === "ba_me" && quyetDinhDay("thong_tin", "nhiem_vu", await caiDatTb(p.id))) n += await guiPushChoBaMe(p.id, tin);
@@ -370,6 +389,10 @@ type HangDoc = HangKh & { ten_con: string; ten_nguoi: string | null };
 const SQL_DOC = `select ${COT_KH.split(", ").map((c) => `k.${c}`).join(", ")}, c.ten as ten_con, p.ten as ten_nguoi
   from ke_hoach k join children c on c.id = k.child_id left join parents p on p.id = k.nguoi_xu_ly`;
 
+/** Cùng luật với trangThaiHien; $5 = hôm nay theo gia đình. */
+const SQL_TRANG_THAI = `(case when k.trang_thai = 'nhap' then 'nhap' when k.den_ngay < $5 then 'het_han'
+  when k.trang_thai = 'da_duyet' and k.tu_ngay <= $5 then 'dang_lam' else k.trang_thai end)`;
+
 async function raKeHoach(ds: HangDoc[], tz: string, now: Date) {
   if (!ds.length) return [];
   const ids = ds.map((x) => x.id), homNay = gioDiaPhuong(now, tz).ngay;
@@ -399,10 +422,20 @@ async function raKeHoach(ds: HangDoc[], tz: string, now: Date) {
 /** Danh sách mới lập trước (tối đa 200). `con` null = cả nhà; `baMe` ⇒ không trả nháp. */
 export async function dsKeHoach(fam: string, o: { con?: string | null; baMe: boolean; trangThai?: string | null }, now = new Date()) {
   const tz = await muiGio(q, fam);
+  // lọc trạng thái trong SQL, TRƯỚC limit (kế hoạch cũ đang chờ không bị 200 kế hoạch mới đẩy ra ngoài)
   const ds = await q<HangDoc>(`${SQL_DOC} where k.family_id = $1 and ($2::text is null or k.child_id = $2) and k.an_luc is null and ($3 = false or k.trang_thai <> 'nhap')
-    order by k.created_at desc, k.id limit 200`, [fam, o.con ?? null, o.baMe]);
-  const ra = await raKeHoach(ds, tz, now);
-  return o.trangThai ? ra.filter((x) => x.trangThai === o.trangThai) : ra;
+    and ($4::text is null or ${SQL_TRANG_THAI} = $4)
+    order by k.created_at desc, k.id limit 200`, [fam, o.con ?? null, o.baMe, o.trangThai || null, gioDiaPhuong(now, tz).ngay]);
+  return raKeHoach(ds, tz, now);
+}
+
+/** Kế hoạch đang chờ Ba Mẹ duyệt, chưa qua hạn — cho «Cần Ba Mẹ để ý» (can-de-y.ts). */
+export async function dsKeHoachCho(fam: string, tz: string, now: Date) {
+  const ds = await q<{ id: string; child_id: string; ten_con: string; loai: Loai; tu_ngay: string; den_ngay: string; ban: number; gui_luc: Date; so_viec: number }>(
+    `select k.id, k.child_id, c.ten as ten_con, k.loai, k.tu_ngay, k.den_ngay, k.ban, k.gui_luc, (select count(*)::int from ke_hoach_viec v where v.ke_hoach_id = k.id) as so_viec
+       from ke_hoach k join children c on c.id = k.child_id
+      where k.family_id = $1 and k.trang_thai = 'cho_duyet' and k.den_ngay >= $2 and k.an_luc is null order by k.gui_luc desc`, [fam, gioDiaPhuong(now, tz).ngay]);
+  return ds.map((k) => ({ id: k.id, con: k.child_id, tenCon: k.ten_con, ban: k.ban, guiLuc: k.gui_luc, soViec: k.so_viec, khoang: tenKhoang({ loai: k.loai, tuNgay: k.tu_ngay, denNgay: k.den_ngay }) }));
 }
 
 /** Một kế hoạch + lịch sử các bản đã gửi. Không thuộc nhà / bé này (hoặc nháp, với Ba Mẹ) ⇒ 404. */
@@ -431,6 +464,7 @@ export async function xuLyKeHoachCon(con: string, req: Request, p: string[], b: 
   if (p.length === 1 && post) return tra(await lapKeHoach(con, b, now));
   if (p.length === 2 && get) return json({ keHoach: await chiTietKeHoach(nha.family_id, p[1], { con, baMe: false }, now) });
   if (p.length === 2 && post) return tra(await luuNhap(con, p[1], b, now));
+  if (p.length === 3 && p[2] === "xoa" && post) { await xoaNhap(con, p[1]); return json({ ok: true }); }
   if (p.length === 3 && p[2] === "gui" && post) return tra(await guiKeHoach(con, p[1], b, now));
   return null;
 }

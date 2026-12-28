@@ -51,7 +51,7 @@ Lỗi: `{ "error": "<mã>", "message": "<câu tiếng Việt cho người dùng>
 
 ## Phía Con
 
-Điện thoại: `/api/kid/…` · máy tính, máy dùng chung: `/api/device/hoc-vien/…` (đăng nhập như các đường con khác). Hai nơi cùng hành vi. Mọi POST trả `{ "keHoach": KeHoach }`.
+Điện thoại: `/api/kid/…` · máy tính, máy dùng chung: `/api/device/hoc-vien/…` (đăng nhập như các đường con khác). Hai nơi cùng hành vi. Mọi POST trả `{ "keHoach": KeHoach }` (trừ `xoa`).
 
 | Đường | Vào | Ra |
 |---|---|---|
@@ -59,11 +59,12 @@ Lỗi: `{ "error": "<mã>", "message": "<câu tiếng Việt cho người dùng>
 | `GET ke-hoach/:id` | | `{ keHoach }` |
 | `POST ke-hoach` | `{ khoa, loai, ngay, viec?, gui? }` | lưu nháp; `gui: true` ⇒ lưu và gửi luôn |
 | `POST ke-hoach/:id` | `{ loai?, ngay?, viec? }` | lưu tiếp nháp (chỉ khi `nhap`) |
+| `POST ke-hoach/:id/xoa` | | xoá hẳn bản nháp ⇒ `{ "ok": true }`; đã gửi ⇒ 409 `da_gui` |
 | `POST ke-hoach/:id/gui` | `{ ban, loai?, ngay?, viec? }` | gửi nháp (`ban: 0`) hoặc gửi lại |
 
 - `moc` để dựng nút chọn nhanh: `{ homNay, ngayMai, tuanNay, tuanToi, thangNay, thangToi }`; tuần / tháng là `{ loai, tuNgay, denNgay }`.
 - `ngay`: một ngày bất kỳ trong khoảng muốn chọn; máy chủ tự ra ngày đầu và ngày cuối.
-- `khoa`: chuỗi ngẫu nhiên (≤ 64 ký tự) app sinh **một lần khi mở màn lập**, giữ nguyên khi thử lại ⇒ bấm hai lần chỉ ra một kế hoạch, một thông báo.
+- `khoa`: chuỗi ngẫu nhiên (≤ 64 ký tự) app sinh **một lần khi mở màn lập**, giữ nguyên khi thử lại ⇒ bấm hai lần chỉ ra một kế hoạch, một thông báo. Lần trước đã gửi được mà app mất phản hồi: gọi lại y nguyên ⇒ 200 trả kế hoạch đó; con đã sửa thêm ⇒ 409 `da_gui` kèm `id`, `ban`, `trangThai`: app gửi tiếp nội dung đang có qua `POST ke-hoach/<id>/gui` với `ban` đó.
 - `viec`: `[{ id?, ten, soLan, cach }]` — danh sách **đầy đủ** theo thứ tự hiện; gửi lại `id` của việc cũ để máy chủ nhận ra đổi / thêm / bỏ. Tên ≤ 90 ký tự, `soLan` 1–100, tối đa 30 việc.
 - `ban`: số bản app đang giữ. Gửi trùng đúng nội dung vừa gửi (bấm hai lần, mất phản hồi) ⇒ 200, không tăng bản, không báo lần hai.
 
@@ -73,7 +74,7 @@ Lỗi: `{ "error": "<mã>", "message": "<câu tiếng Việt cho người dùng>
 | `chua_co_viec` | 400 | gửi mà không có việc nào |
 | `thieu_ten` · `ten_dai` · `so_lan_sai` · `cach_sai` · `nhieu_viec` · `viec_sai` | 400 | một việc chưa đúng |
 | `thieu_khoa` · `thieu_ban` | 400 | thiếu `khoa` / `ban` |
-| `da_gui` | 409 | lưu nháp khi đã gửi ⇒ dùng `/gui` |
+| `da_gui` (kèm `ban`; ở `POST ke-hoach` thêm `id`, `trangThai`) | 409 | lưu / xoá nháp khi đã gửi, hoặc lập lại cùng `khoa` với nội dung khác ⇒ dùng `/gui` |
 | `da_duyet` | 409 | Ba Mẹ đã duyệt, không sửa được nữa |
 | `het_han` | 409 | đã qua ngày cuối |
 | `da_sua_ban_moi` (kèm `ban`) | 409 | máy khác vừa gửi bản mới ⇒ tải lại |
@@ -108,12 +109,20 @@ Lỗi: `{ "error": "<mã>", "message": "<câu tiếng Việt cho người dùng>
 
 | Sự kiện (`events.loai`) | Tới | Nội dung |
 |---|---|---|
-| `gui_ke_hoach`, `gui_lai_ke_hoach` | Ba Mẹ: đẩy + `GET /api/m/thong-bao` | bấm mở `/ke-hoach/<id>` (đẩy có `data.loai = "ke_hoach"`, `data.keHoach`) |
+| `gui_ke_hoach`, `gui_lai_ke_hoach` | Ba Mẹ: đẩy + `GET /api/m/thong-bao` | xem «Mở từ thông báo» |
 | `duyet_ke_hoach` | con: `tin` (kèm tên việc bị bỏ) · người lớn còn lại: `thong-bao` | |
 | `nho_sua_ke_hoach` | con: `tin` (kèm lời nhắn) · người lớn còn lại: `thong-bao` | |
 
 `tin` = `GET /api/device/hoc-vien/tin` (máy tính). App điện thoại của con chưa có đường tin riêng: đọc `trangThai`, `loiNhan`, `baMeBo` ở `GET /api/kid/ke-hoach`.
 Đẩy theo công tắc nhóm «Con nộp nhiệm vụ» (`nhiem_vu`) của từng người, không đẩy cho «Chỉ trông con».
+
+### Mở từ thông báo và số trên chuông
+
+Kế hoạch `cho_duyet` chưa hết hạn là một mục «Cần Ba Mẹ để ý» (`GET /api/m/can-de-y`, `thong-bao.canDeY[]`): `{ "id": "ke_hoach:<id>", "loai": "ke_hoach", "keHoach": "<id>", "nut": "Duyệt", "den": "/cho-duyet?con=<con>", … }`.
+Được tính vào chuông, chấm Hôm nay, số từng bé; hết ngay khi duyệt / nhờ sửa / quá hạn. `so.keHoach` = số kế hoạch chờ, **đã nằm trong** `so.deY`.
+
+**App có màn kế hoạch: thấy trường `keHoach` (mục cần để ý, dòng `thong-bao.ds[]`, `data.keHoach` của tin đẩy) thì mở `/ke-hoach/<keHoach>`, không dùng `den`.**
+`den` trỏ màn Chờ duyệt vì app đã phát mở thẳng `den` và chưa có màn kế hoạch.
 
 ## Dữ liệu
 
