@@ -23,8 +23,10 @@ public class HoSoAppKy1483Tests
     private static ISet<string> Tap(params string[] a) => new HashSet<string>(a, StringComparer.OrdinalIgnoreCase);
     private (string O, string Product, string? Goc)? Ky(string p) => _ky.TryGetValue(p, out var k) ? k : null;
     private IReadOnlyList<string> LietKe(string d) => _ky.Keys.Where(k => DanhSachApp.Trong(k, d)).OrderBy(k => k.Count(c => c == '\\')).ToList();
+    /// <summary>Nhà phát hành AppLocker đọc được phải là của chính người ký tệp (như máy thật).</summary>
+    private static string NhaPhatHanh(string o) => o.Equals("VNG Corporation", StringComparison.OrdinalIgnoreCase) ? Pub : $"O={o.ToUpperInvariant()}, L=REDMOND, C=US";
     private IReadOnlyDictionary<string, ExeKy> Al(IReadOnlyList<string> ds) => _alLoi ? new Dictionary<string, ExeKy>() : ds.ToDictionary(p => p, p => new ExeKy
-        { Publisher = Pub, Product = Ky(p)!.Value.Product.ToUpperInvariant(), Binary = Path.GetFileName(p.Replace('\\', '/')).ToUpperInvariant() }, StringComparer.OrdinalIgnoreCase);
+        { Publisher = NhaPhatHanh(Ky(p)!.Value.O), Product = Ky(p)!.Value.Product.ToUpperInvariant(), Binary = Path.GetFileName(p.Replace('\\', '/')).ToUpperInvariant() }, StringComparer.OrdinalIgnoreCase);
     private List<HoSoThuMuc> Tao(IEnumerable<HoSoThuMuc>? cu = null, string[]? theoTen = null, ISet<string>? duyet = null) =>
         HoSoAppKy.Tao(cu, theoTen ?? TheoTen, duyet ?? Tap("zalo.exe"), Win, LietKe, Ky, Al, out _);
     private bool? Xet(string p, IEnumerable<HoSoThuMuc> ds, params string[] cho) => HoSoAppKy.Xet(p, ds, Tap(cho), Win, Ky);
@@ -112,6 +114,7 @@ public class HoSoAppKy1483Tests
         _ky[v + @"\Code.exe"] = ("Microsoft Corporation", "Visual Studio Code", null);
         _ky[v + @"\pwsh.exe"] = ("Microsoft Corporation", "PowerShell", null);
         var ds = Tao(theoTen: new[] { "code.exe|" + v }, duyet: Tap("code.exe"));
+        Assert.Equal("CODE.EXE", Assert.Single(Assert.Single(ds).Exe).Binary);                        // AppLocker cũng chỉ mở exe cùng sản phẩm
         Assert.True(Xet(v + @"\Code.exe", ds, "code.exe"));
         Assert.False(Xet(v + @"\pwsh.exe", ds, "code.exe"));
     }
