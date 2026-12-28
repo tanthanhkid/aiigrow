@@ -472,7 +472,7 @@ internal sealed class NopBaiForm : HopKhayCoBan
         {
             if (_keHoach && LamKeHoach.CauDongGui(r.Ma) is { } dong) { LyDoDong = dong; Close(); return; }
             CapNhatNut();
-            Bao(r.Loi ?? "Chưa gửi được. Con thử lại nhé.", true);
+            Bao(HocVienView.CauNopLoi(r.Ma, r.Than, r.Loi), true);
             return;
         }
         Ket = kq;

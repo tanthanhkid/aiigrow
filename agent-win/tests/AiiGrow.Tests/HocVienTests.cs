@@ -65,6 +65,13 @@ public class HocVienTests
     [InlineData(null, "{\"trangThai\":\"cho_duyet\"}", null)]
     public void NopDaToi_ChiKhiLuotDangChoHoacDaDuyet(string? ma, string? than, string? mong) => Assert.Equal(mong, HocVienView.NopDaToi(ma, than)?.TrangThai);
 
+    [Theory]
+    [InlineData("da_nop", "{\"trangThai\":\"het_han\"}", "Bài này không gửi được. Con đóng lại rồi xem lại việc này nhé.")]
+    [InlineData("da_nop", "{\"trangThai\":\"tu_choi\"}", "Bài này không gửi được. Con đóng lại rồi xem lại việc này nhé.")]
+    [InlineData("da_nop", "{\"error\":\"da_nop\"}", "Câu máy chủ")]   // máy chủ cũ
+    [InlineData("thieu_anh", null, "Câu máy chủ")]
+    public void CauNopLoi_LuotDaDong_KhongNoiDaNop(string ma, string? than, string mong) => Assert.Equal(mong, HocVienView.CauNopLoi(ma, than, "Câu máy chủ"));
+
     [Fact]
     public void NutText_TheoTrangThai()
     {

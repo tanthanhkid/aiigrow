@@ -338,6 +338,10 @@ public static class HocVienView
     /// mới thật sự đã tới (lần gửi trước mất phản hồi, hoặc máy khác vừa gửi) ⇒ kết quả để báo «Đã gửi»; còn lại, kể cả máy chủ cũ không gửi trạng thái ⇒ null.</summary>
     public static HvNopKq? NopDaToi(string? ma, string? than)
         => ma == "da_nop" && TrangThaiLuot(than) is "cho_duyet" or "duoc_duyet" ? new HvNopKq { TrangThai = TrangThaiLuot(than)! } : null;
+    /// <summary>#1466: câu báo khi nộp không được. da_nop mà máy chủ nói rõ lượt đã đóng (hết hạn, bị từ chối) ⇒ bài không lưu, không nói «đã nộp rồi»; còn lại giữ câu máy chủ.</summary>
+    public static string CauNopLoi(string? ma, string? than, string? cauMayChu)
+        => ma == "da_nop" && TrangThaiLuot(than) != null && NopDaToi(ma, than) == null ? "Bài này không gửi được. Con đóng lại rồi xem lại việc này nhé."
+            : cauMayChu ?? "Chưa gửi được. Con thử lại nhé.";
     /// <summary>`trangThai` trong thân lỗi nộp bài; không có ⇒ null.</summary>
     public static string? TrangThaiLuot(string? than) => new HvTraLoi(null, Than: than).Truong("trangThai");
 
