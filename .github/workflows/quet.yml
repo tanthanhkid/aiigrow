@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   gitleaks:
-    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && github.actor == 'tanthanhkid' && github.triggering_actor == 'tanthanhkid' && (github.event_name != 'pull_request' || (github.event.pull_request.user.login == 'tanthanhkid' && github.event.pull_request.head.repo.full_name == github.repository)) && 'mac-mini-nhe' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.actor) && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.triggering_actor) && (github.event_name != 'pull_request' || (contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.event.pull_request.user.login) && github.event.pull_request.head.repo.full_name == github.repository)) && 'mac-mini-nhe' || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
@@ -35,7 +35,7 @@ jobs:
           GITLEAKS_ENABLE_SUMMARY: 'true'
 
   osv:
-    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && github.actor == 'tanthanhkid' && github.triggering_actor == 'tanthanhkid' && (github.event_name != 'pull_request' || (github.event.pull_request.user.login == 'tanthanhkid' && github.event.pull_request.head.repo.full_name == github.repository)) && 'mac-mini-nhe' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.actor) && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.triggering_actor) && (github.event_name != 'pull_request' || (contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.event.pull_request.user.login) && github.event.pull_request.head.repo.full_name == github.repository)) && 'mac-mini-nhe' || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
@@ -52,7 +52,7 @@ jobs:
         run: ./osv-scanner scan --config osv-scanner.toml -r .
 
   knip-server:
-    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && github.actor == 'tanthanhkid' && github.triggering_actor == 'tanthanhkid' && (github.event_name != 'pull_request' || (github.event.pull_request.user.login == 'tanthanhkid' && github.event.pull_request.head.repo.full_name == github.repository)) && 'mac-mini-nhe' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.actor) && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.triggering_actor) && (github.event_name != 'pull_request' || (contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.event.pull_request.user.login) && github.event.pull_request.head.repo.full_name == github.repository)) && 'mac-mini-nhe' || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
@@ -78,7 +78,7 @@ jobs:
         run: npx --yes knip@5.88.1
 
   knip-mobile:
-    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && github.actor == 'tanthanhkid' && github.triggering_actor == 'tanthanhkid' && (github.event_name != 'pull_request' || (github.event.pull_request.user.login == 'tanthanhkid' && github.event.pull_request.head.repo.full_name == github.repository)) && 'mac-mini-nhe' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.actor) && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.triggering_actor) && (github.event_name != 'pull_request' || (contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.event.pull_request.user.login) && github.event.pull_request.head.repo.full_name == github.repository)) && 'mac-mini-nhe' || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
