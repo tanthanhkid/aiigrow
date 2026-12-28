@@ -1,6 +1,6 @@
 // «Ba Mẹ nhờ làm lại» bản «Dịu» (con-dt-ngay 13 cdt-chup-lai, L9): «Sửa chút xíu là xong. Cố lên!», thẻ việc + «(icon lặp) Làm lại», lời Ba Mẹ,
 // «Làm lại xong vẫn được +10 sao», nút nộp lại bằng chứng MỚI (ảnh / ghi âm / viết theo cách nộp của việc) + «Nhắn Ba Mẹ».
-// #1158: việc nộp ảnh ⇒ dòng nhắc an toàn trên nút «Chụp lại ảnh»; ảnh mới chụp xem lại / bỏ bằng ✕ ở màn chụp trước khi gửi.
+// #1158, #1460: việc nộp hình ⇒ dòng nhắc an toàn trên nút «Gửi hình mới»; Con chụp hoặc chọn hình, bỏ bằng × ở màn gửi hình.
 import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 import { kid, nopBai, type LuotTre, type NvTreSao } from "@/lib/api-tre";
@@ -23,7 +23,7 @@ export default function ChupLai() {
   // #1152: Ba Mẹ cho nhiều cách ⇒ «Nộp lại bài» mở màn nộp (con chọn một cách đã tick)
   const ds = d.v ? cachNop(d.v) : ["anh"];
   const bc = ds.length > 1 ? "nhieu" : ds[0];
-  const chu = bc === "nhieu" ? "Nộp lại bài" : bc === "van_ban" ? "Viết lại" : bc === "ghi_am" ? "Ghi âm lại" : bc === "xong" ? "Làm lại xong rồi!" : "Chụp lại ảnh";
+  const chu = bc === "nhieu" ? "Nộp lại bài" : bc === "van_ban" ? "Viết lại" : bc === "ghi_am" ? "Ghi âm lại" : bc === "xong" ? "Làm lại xong rồi!" : "Gửi hình mới";
   const tenViec = d.l?.ten ?? d.v?.ten ?? "Nhiệm vụ";
   const diem = d.v?.sao ?? d.v?.diem;
   const nop = () => (bc === "xong" ? lam(async () => {
@@ -32,7 +32,7 @@ export default function ChupLai() {
   }) : router.push(`/tre/chup/${luot}?nv=${nv ?? ""}`));
   return (
     <ManD lui="/tre/nhiem-vu" day={<><LoiD loi={loiNop} />
-      {chu === "Chụp lại ảnh" ? (
+      {bc === "anh" ? (
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 }}>
           <IconNet ten="khien" co={15} mau={D.chu2} />
           <ChuD kieu="rat" co={13} mau={D.chu2} style={{ flexShrink: 1 }}>{NHAC_AN_TOAN}</ChuD>

@@ -1,54 +1,34 @@
-// 06/11 bản «Dịu» (con-dt-ngay 06/07/09/10): nút chọn cách nộp «Ghi âm · Ảnh · Viết» ở đáy mọi màn nộp; khung camera tối + thẻ trắng
-// «📷 Ảnh 1/1 · <việc>»; ghi âm có đồng hồ «02:40», «Thu lại» / «Nghe lại» / «Gửi Ba Mẹ bản ghi 02:40»; viết có ô chữ + «+10 sao khi Ba Mẹ duyệt».
-// con-chup «Chụp bằng chứng» (FR-03.02): camera mở ngay trong app, không chọn từ thư viện; ảnh gắn giờ + mã lượt. Nộp ≤ 4 chạm
-// (trước #1158: bấm nút chụp là gửi luôn). #1158: chụp xong sang «Xem lại ảnh» (ảnh to · «Chụp lại» bỏ ảnh vừa chụp, không gửi gì · «Gửi Ba Mẹ»); việc trước/sau
-// chụp 2 ảnh (tối đa 3, ✕ bỏ từng ảnh); dòng nhắc «Chụp việc đã làm, đừng chụp mặt hay giấy tờ» trên khung chụp. Web: nút chụp mở camera của trình duyệt (capture) — máy tính không có camera thì chọn tệp. Mất mạng ⇒ ảnh xếp hàng chờ trên máy.
-// Nhiệm vụ «kể lại» (văn bản): ô viết vài câu thay cho camera. 05/11 «ghi âm»: web ghi bằng micro của trình duyệt (MediaRecorder, ≤ 90 giây,
+// Màn gửi bài của Con cho một lượt làm: «Khoe Ba Mẹ» bằng hình (#1460), ghi âm, viết kể lại hoặc bấm «Xong».
+// #1460 (đổi FR-03.02 cũ «chỉ chụp trong app, không chọn từ thư viện»): Con CHỤP hoặc CHỌN TỪ THƯ VIỆN, trộn được, 1–3 hình (việc trước/sau: đủ 2);
+// màn hình ở lib/gui-hinh.tsx. Hình đã gửi lần trước vẫn bị máy chủ gắn cờ nghi_trung cho Ba Mẹ. Mất mạng ⇒ bài xếp hàng chờ trên máy.
+// Nhiệm vụ «kể lại» (văn bản): ô viết vài câu. 05/11 «ghi âm»: web ghi bằng micro của trình duyệt (MediaRecorder, ≤ 90 giây,
 // gửi `ghiAm {mime: audio/*, base64}`); app native chưa có thư viện ghi âm ⇒ viết vài câu kể lại (máy chủ nhận, Ba Mẹ vẫn duyệt).
 // #1152: nút chọn cách chỉ hiện các cách Ba Mẹ đã tick (`bang_chung_ds`), thêm «Xong» nếu Ba Mẹ cho; chỉ một cách ⇒ không hiện nút chọn.
-// Gửi kèm `cach` để máy chủ kiểm cách nộp nằm trong các cách đã tick. #1159: việc cũ loại video ⇒ màn chụp ảnh.
+// Gửi kèm `cach` để máy chủ kiểm cách nộp nằm trong các cách đã tick. #1159: việc cũ loại video ⇒ màn gửi hình.
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
 import { router, useLocalSearchParams } from "expo-router";
-import { ActivityIndicator, Image, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { CameraView, useCameraPermissions } from "expo-camera";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { cauLoi, IconNet, useLam } from "@/lib/ui";
-import { cachNop, useTaiTre, gioCua } from "@/lib/ui-tre";
-import { BONG_D, D, FD, MEN_D } from "@/lib/diu";
-import { ChuD, LoiD, ManD, NutD, SaoD, TheD } from "@/lib/ui-diu";
+import { Platform, Pressable, Text, TextInput, View } from "react-native";
+import { LoiApi, NHOM_NV } from "@/lib/api";
 import { kid, nopBai, type AnhNop, type NvTreSao } from "@/lib/api-tre";
-import { ANH_TOI_DA_LUOT, boAnh, duAnh, NHAC_AN_TOAN, soAnhCan, themAnh, tieuKhungChup } from "@/lib/anh-bang-chung";
-
-const ANH_TOI_DA = 300 * 1024;
-
-/** Web: nén ảnh về ≤ 300 KB (KE-HOACH 5.2) bằng canvas — cạnh dài ≤ 1280, JPEG chất lượng giảm dần. */
-function nenAnhWeb(f: File): Promise<AnhNop> {
-  return new Promise((ok, hong) => {
-    const url = URL.createObjectURL(f);
-    const img = new (globalThis as unknown as { Image: new () => HTMLImageElement }).Image();
-    img.onload = () => {
-      const ti = Math.min(1, 1280 / Math.max(img.width || 1, img.height || 1));
-      const cv = document.createElement("canvas");
-      cv.width = Math.max(1, Math.round(img.width * ti));
-      cv.height = Math.max(1, Math.round(img.height * ti));
-      cv.getContext("2d")?.drawImage(img, 0, 0, cv.width, cv.height);
-      URL.revokeObjectURL(url);
-      const MUC = [0.72, 0.6, 0.45, 0.32, 0.2];
-      for (let i = 0; i < MUC.length; i++) {
-        const b64 = cv.toDataURL("image/jpeg", MUC[i]).split(",")[1] ?? "";
-        if (b64.length * 0.75 <= ANH_TOI_DA || i === MUC.length - 1) return ok({ mime: "image/jpeg", base64: b64 });
-      }
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); hong(new Error("anh")); };
-    img.src = url;
-  });
-}
+import { soAnhCan } from "@/lib/anh-bang-chung";
+import { BONG_D, D, FD, MEN_D } from "@/lib/diu";
+import { GuiHinh } from "@/lib/gui-hinh";
+import { icHinhViec } from "@/lib/kho-hinh";
+import { taoKhoaGui } from "@/lib/khoe-ba-me";
+import { useLam } from "@/lib/ui";
+import { ChoD, ChuD, LoiD, ManD, NutD, SaoD, TheD } from "@/lib/ui-diu";
+import { cachNop, useTaiTre } from "@/lib/ui-tre";
 
 export default function Chup() {
   const { luot, nv } = useLocalSearchParams<{ luot: string; nv?: string }>();
-  const { d } = useTaiTre(`nv-${nv}`, async () => (await kid.goi<{ ds: NvTreSao[] }>("nhiem-vu?tuCham=1")).ds.find((x) => x.id === nv) ?? null);
+  const { d, loi: loiTai, matMang, tai } = useTaiTre(`nv-${nv}`, async () => {
+    const x = (await kid.goi<{ ds: NvTreSao[] }>("nhiem-vu?tuCham=1")).ds.find((n) => n.id === nv);
+    if (!x) throw new LoiApi("khong_thay", "Nhiệm vụ này không còn nữa — chọn việc khác nhé.", 404);
+    return x;
+  });
   const { dangChay, loi, lam, setLoi } = useLam();
   const [chon, setChon] = useState<Cach | null>(null);
+  const [khoaGui] = useState(() => taoKhoaGui());
   const ds = d ? cachNop(d) : ["anh"];
   // chưa tải được việc (mất mạng, chưa có bản lưu) ⇒ cho đủ Ghi âm · Ảnh · Viết như trước #1152 (không gửi `cach`, máy chủ kiểm theo bằng chứng)
   const duoc0 = d ? THU_TU.filter((c) => ds.includes(CACH_MAY[c])) : THU_TU.filter((c) => c !== "xong");
@@ -57,14 +37,18 @@ export default function Chup() {
   const macDinh: Cach = duoc.find((c) => CACH_MAY[c] === ds[0]) ?? duoc[0] ?? "anh";
   const cach = chon && duoc.includes(chon) ? chon : macDinh;
   // `cachGui`: null = không gửi cách (máy chủ nhận theo bằng chứng); mặc định = cách đang chọn
-  const gui = (anh: AnhNop[], ghiChu?: string, ghiAm?: AnhNop, cachGui?: string | null) => lam(async () => {
+  // `khoaGui`: bấm gửi hai lần liền chỉ một bài (nút tắt theo state thì chậm một nhịp vẽ)
+  const gui = (anh: AnhNop[], ghiChu?: string, ghiAm?: AnhNop, cachGui?: string | null) => khoaGui(() => lam(async () => {
     // chưa tải được việc (mất mạng, không có bản lưu) ⇒ không gửi cách: máy chủ nhận theo bằng chứng, không 409 làm hàng chờ bỏ bài
     const r = await nopBai(luot, { anh, ghiChu, ghiAm, ...(d && cachGui !== null ? { cach: cachGui ?? CACH_MAY[cach] } : {}) });
     const q = new URLSearchParams({ diem: String(d?.sao ?? d?.diem ?? ""), ten: d?.ten ?? "", ...(r.daXepHang ? { xep: r.ben ? "1" : "ram" } : {}), ...(anh.length ? { anh: "1" } : {}) }).toString();
     router.replace(r.trang_thai === "duoc_duyet" ? `/tre/duoc-duyet/${luot}` : `/tre/cho-duyet?${q}`);
-  });
+  }));
   const diem = d?.sao ?? d?.diem;
-  const doi = duoc.length > 1 ? <ChonCach ds={duoc} cach={cach} doi={(c) => { setLoi(null); setChon(c); }} toi={cach === "anh"} /> : null;
+  const doi = duoc.length > 1 ? <ChonCach ds={duoc} cach={cach} doi={(c) => { setLoi(null); setChon(c); }} /> : null;
+  const lui = () => (router.canGoBack() ? router.back() : router.replace("/tre/nhiem-vu"));
+  // lần tải đầu chưa về ⇒ chờ (không hiện nhầm màn gửi hình cho việc ghi âm / viết); tải lỗi / mất mạng ⇒ vẫn cho gửi như dưới
+  if (!d && !loiTai && !matMang) return <ManD lui={lui} tieu="Khoe Ba Mẹ"><ChoD tai={tai} /></ManD>;
   if (cach === "xong") return <BamXong ten={d?.ten ?? "Nhiệm vụ"} diem={diem} gui={() => gui([])} dangChay={dangChay} loi={loi} doi={doi} />;
   if (cach === "viet") return <KeLai ten={d?.ten ?? "Nhiệm vụ"} diem={diem} gui={(t) => gui([], t)} dangChay={dangChay} loi={loi} doi={doi} />;
   if (cach === "ghi") {
@@ -72,8 +56,9 @@ export default function Chup() {
       ? <GhiAm ten={d?.ten ?? "Nhiệm vụ"} gui={(a, t) => gui([], t, a)} dangChay={dangChay} loi={loi} viet={duoc0.length === 1 ? (t) => gui([], t) : duoc0.includes("viet") ? (t) => gui([], t, undefined, "van_ban") : undefined} doi={doi} />
       : <KeLai ten={d?.ten ?? "Nhiệm vụ"} diem={diem} goiY="Máy này chưa ghi âm được — viết vài câu kể lại cho Ba Mẹ nhé!" gui={(t) => gui([], t)} dangChay={dangChay} loi={loi} doi={doi} />;
   }
-  return <Camera ten={d?.ten ?? null} can={soAnhCan(d)} phu={d?.mo_ta || "Chụp rõ việc đã làm nhé!"} ma={luot} gui={(ds) => gui(ds)} dangChay={dangChay} loi={loi}
-    xoaLoi={() => setLoi(null)} doi={doi} />;
+  const lamLai = d?.trang_thai_con === "can_bo_sung";
+  return <GuiHinh ten={d?.ten ?? null} moTa={d?.mo_ta} ic={d ? icHinhViec(d) ?? NHOM_NV[d.nhom]?.ic ?? NHOM_NV.khac.ic : undefined} sao={diem} can={soAnhCan(d)}
+    loiNhan={lamLai ? d?.loi_nhan?.trim() || d?.ly_do?.trim() : null} gui={(hinh, ghiChu) => gui(hinh, ghiChu)} dangChay={dangChay} loi={loi} xoaLoi={() => setLoi(null)} lui={lui} doi={doi} />;
 }
 
 type Cach = "ghi" | "anh" | "viet" | "xong";
@@ -81,19 +66,18 @@ type Cach = "ghi" | "anh" | "viet" | "xong";
 const THU_TU: Cach[] = ["ghi", "anh", "viet", "xong"];
 const CACH_MAY: Record<Cach, string> = { ghi: "ghi_am", anh: "anh", viet: "van_ban", xong: "xong" };
 const TEN_CACH: Record<Cach, string> = { ghi: "Ghi âm", anh: "Ảnh", viet: "Viết", xong: "Xong" };
-/** Nút cách nộp ở đáy (Ghi âm · Ảnh · Viết · Xong — chỉ các cách Ba Mẹ cho): rãnh kem lõm, đang chọn = vàng kim chữ navy. `toi` = đặt trên nền camera navy. */
-function ChonCach({ ds: dsCach, cach, doi, toi }: { ds: Cach[]; cach: Cach; doi: (c: Cach) => void; toi?: boolean }) {
+/** Nút cách nộp ở đáy (Ghi âm · Ảnh · Viết · Xong — chỉ các cách Ba Mẹ cho): rãnh kem lõm, đang chọn = vàng kim chữ navy. */
+function ChonCach({ ds: dsCach, cach, doi }: { ds: Cach[]; cach: Cach; doi: (c: Cach) => void }) {
   const ds = dsCach.map((c): [Cach, string] => [c, TEN_CACH[c]]);
   return (
-    <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: 6, padding: 5, borderRadius: 26, backgroundColor: toi ? D.demThe : D.lom,
-      boxShadow: toi ? undefined : BONG_D.lom }}>
+    <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: 6, padding: 5, borderRadius: 26, backgroundColor: D.lom, boxShadow: BONG_D.lom }}>
       {ds.map(([c, chu]) => {
         const d = c === cach;
         return (
           <Pressable key={c} onPress={() => doi(c)} accessibilityRole="tab" accessibilityState={{ selected: d }} accessibilityLabel={`Nộp bằng ${chu.toLowerCase()}`}
             style={{ flex: 1, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: d ? D.sao : "transparent",
-              backgroundImage: d ? MEN_D.kim : undefined, boxShadow: d && !toi ? BONG_D.nut : undefined }}>
-            <Text style={{ fontFamily: FD.rat, fontSize: 15, color: d ? D.chu : toi ? D.demChu : D.chu2 }}>{chu}</Text>
+              backgroundImage: d ? MEN_D.kim : undefined, boxShadow: d ? BONG_D.nut : undefined }}>
+            <Text style={{ fontFamily: FD.rat, fontSize: 15, color: d ? D.chu : D.chu2 }}>{chu}</Text>
           </Pressable>
         );
       })}
@@ -220,194 +204,5 @@ function KeLai({ ten, gui, dangChay, loi, goiY, diem, doi }: { ten: string; gui:
         {diem ? <SaoD chu={`+${diem} sao khi Ba Mẹ duyệt`} /> : null}
       </View>
     </ManD>
-  );
-}
-
-/** Dòng nhắc an toàn (khiên + chữ): khung chụp, «Xem lại ảnh», nộp lại. `toi` = chữ kem trên nền navy. */
-function NhacAnToan({ toi }: { toi?: boolean }) {
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-      <IconNet ten="khien" co={15} mau={toi ? D.demChu2 : D.chu2} />
-      <ChuD kieu="rat" co={13} mau={toi ? D.demChu2 : D.chu2} style={{ flexShrink: 1 }}>{NHAC_AN_TOAN}</ChuD>
-    </View>
-  );
-}
-
-const uriAnh = (a: AnhNop) => `data:${a.mime};base64,${a.base64}`;
-
-/** Khung chụp + «Xem lại ảnh» (#1158). Chụp đủ `can` ảnh (việc trước/sau: 2) ⇒ sang «Xem lại ảnh»; chỉ «Gửi Ba Mẹ» mới gửi (tối đa 3 ảnh). */
-function Camera({ ten, can, phu, ma, gui, dangChay, loi, xoaLoi, doi }: { ten: string | null; can: number; phu: string; ma: string; gui: (ds: AnhNop[]) => void;
-  dangChay: boolean; loi: string | null; xoaLoi: () => void; doi: ReactNode }) {
-  const web = Platform.OS === "web";
-  const [quyen, xinQuyen] = useCameraPermissions();
-  const cam = useRef<CameraView>(null);
-  const oTep = useRef<HTMLInputElement | null>(null);
-  const [gio, setGio] = useState(() => gioCua(new Date().toISOString()));
-  const [loiAnh, setLoiAnh] = useState<string | null>(null);
-  const [anh, setAnh] = useState<AnhNop[]>([]);
-  const [xem, setXem] = useState(false);
-  const [dangXem, setDangXem] = useState(0);
-  // ô vừa bỏ (✕ / «Chụp lại» ảnh 1 của việc trước/sau): ảnh chụp kế lấp lại đúng ô đó để giữ thứ tự trước → sau
-  const [oTrong, setOTrong] = useState<number | null>(null);
-  const dangChupRef = useRef(false);
-  // ảnh mới chụp: thêm vào hàng (≤ 3); đủ số ảnh cần ⇒ sang «Xem lại ảnh» với ảnh vừa chụp
-  const nhan = (a: AnhNop) => {
-    const o = oTrong != null && oTrong < anh.length ? oTrong : null;
-    const moi = o != null ? [...anh.slice(0, o), a, ...anh.slice(o)] : themAnh(anh, a);
-    setAnh(moi);
-    setOTrong(null);
-    if (duAnh(moi.length, can)) { setXem(true); setDangXem(o ?? moi.length - 1); }
-  };
-  const nhanRef = useRef(nhan);
-  useEffect(() => { nhanRef.current = nhan; });
-  useEffect(() => { const t = setInterval(() => setGio(gioCua(new Date().toISOString())), 15000); return () => clearInterval(t); }, []);
-  // web: một ô chọn tệp ẩn, mở camera sau của máy (capture) — giữ trong trang để chụp lại nhiều lần
-  useEffect(() => {
-    if (!web) return;
-    const i = document.createElement("input");
-    i.type = "file";
-    i.accept = "image/*";
-    i.setAttribute("capture", "environment");
-    i.id = "tre-anh";
-    i.setAttribute("aria-label", "Chụp ảnh bằng chứng");
-    i.style.cssText = "position:fixed;left:-9999px;width:1px;height:1px;opacity:0";
-    i.onchange = async () => {
-      const f = i.files?.[0];
-      i.value = "";
-      if (!f) return;
-      try { nhanRef.current(await nenAnhWeb(f)); } catch { setLoiAnh("Ảnh chưa đọc được — chụp lại nhé"); }
-    };
-    document.body.appendChild(i);
-    oTep.current = i;
-    return () => { i.remove(); };
-  }, [web]);
-  const chup = async () => {
-    xoaLoi();
-    setLoiAnh(null);
-    if (anh.length >= ANH_TOI_DA_LUOT) { setXem(true); return; }
-    if (web) { oTep.current?.click(); return; }
-    if (!quyen?.granted) { await xinQuyen(); return; }
-    if (dangChupRef.current) return;   // bấm nút chụp hai lần liền: chỉ một lượt chụp, không mất ảnh
-    dangChupRef.current = true;
-    try {
-      const a = await cam.current?.takePictureAsync({ quality: 0.3, base64: true, shutterSound: false });
-      if (!a?.base64) throw new Error("anh");
-      nhanRef.current({ mime: "image/jpeg", base64: a.base64 });   // bản `nhan` mới nhất (hàng ảnh có thể đã đổi trong lúc chụp)
-    } catch (e) {
-      setLoiAnh(cauLoi(e));
-    } finally {
-      dangChupRef.current = false;
-    }
-  };
-  // bỏ ảnh i (✕ / «Chụp lại»): không gửi gì; còn thiếu ảnh hoặc «Chụp lại» ⇒ về khung chụp, ảnh mới lấp đúng ô vừa bỏ
-  const bo = (i: number, chupLai = false) => {
-    xoaLoi();
-    const con = boAnh(anh, i);
-    setAnh(con);
-    setDangXem(Math.max(0, con.length - 1));
-    if (chupLai || !con.length || !duAnh(con.length, can)) { setXem(false); setOTrong(i < con.length ? i : null); }
-  };
-  const huy = () => (router.canGoBack() ? router.back() : router.replace("/tre/nhiem-vu"));
-  const loiHien = loiAnh ?? loi;
-  const nutX = (
-    <Pressable onPress={huy} accessibilityRole="button" accessibilityLabel="Huỷ" hitSlop={8}
-      style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: D.demThe, alignItems: "center", justifyContent: "center" }}>
-      <IconNet ten="x" co={20} mau={D.demChu} />
-    </Pressable>
-  );
-
-  if (xem && anh.length) {
-    const hien = anh[Math.min(dangXem, anh.length - 1)];
-    return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: D.dem }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingTop: 8 }}>
-          {nutX}
-          <View style={{ flex: 1, alignItems: "center" }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: D.demThe, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, maxWidth: "100%" }}>
-              <IconNet ten="camera" co={16} mau={D.demChu} />
-              <Text style={{ fontFamily: FD.rat, fontSize: 15, color: D.demChu, flexShrink: 1, minWidth: 0 }}>{ten ? `Xem lại ảnh · ${ten}` : "Xem lại ảnh"}</Text>
-            </View>
-          </View>
-          <View style={{ width: 48 }} />
-        </View>
-        <View style={{ flex: 1, margin: 16, borderRadius: 28, overflow: "hidden", backgroundColor: D.demThe }}>
-          <Image source={{ uri: uriAnh(hien) }} resizeMode="contain" accessibilityLabel="Ảnh vừa chụp" style={{ flex: 1, width: "100%" }} />
-          <View style={{ position: "absolute", left: 12, bottom: 12, backgroundColor: D.dem, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 }}>
-            <Text style={{ fontFamily: FD.rat, fontSize: 13, color: D.demChu }}>{anh.length > 1 ? `Ảnh ${Math.min(dangXem, anh.length - 1) + 1}/${anh.length}` : "Ảnh vừa chụp"}</Text>
-          </View>
-        </View>
-        {anh.length > 1 || can > 1 ? (
-          <ScrollView horizontal contentContainerStyle={{ gap: 12, paddingHorizontal: 16, paddingTop: 6 }} style={{ flexGrow: 0 }}>
-            {anh.map((a, i) => (
-              <View key={i} style={{ width: 72, height: 72 }}>
-                <Pressable onPress={() => setDangXem(i)} accessibilityRole="button" accessibilityLabel={`Xem ảnh ${i + 1}`}
-                  style={{ width: 72, height: 72, borderRadius: 16, overflow: "hidden", borderWidth: 2, borderColor: i === dangXem ? D.sao : "transparent" }}>
-                  <Image source={{ uri: uriAnh(a) }} resizeMode="cover" style={{ width: "100%", height: "100%" }} />
-                </Pressable>
-                <Pressable onPress={() => bo(i)} accessibilityRole="button" accessibilityLabel={`Bỏ ảnh ${i + 1}`} hitSlop={8}
-                  style={{ position: "absolute", top: 4, right: 4, width: 28, height: 28, borderRadius: 14, backgroundColor: D.dem, borderWidth: 2, borderColor: D.demChu,
-                    alignItems: "center", justifyContent: "center" }}>
-                  <IconNet ten="x" co={14} mau={D.demChu} />
-                </Pressable>
-              </View>
-            ))}
-            {anh.length < ANH_TOI_DA_LUOT ? (
-              <Pressable onPress={() => { xoaLoi(); setXem(false); }} accessibilityRole="button" accessibilityLabel="Chụp thêm ảnh"
-                style={{ width: 72, height: 72, borderRadius: 16, borderWidth: 2, borderStyle: "dashed", borderColor: D.demChu2, alignItems: "center", justifyContent: "center" }}>
-                <Text style={{ fontFamily: FD.rat, fontSize: 26, color: D.demChu }}>+</Text>
-              </Pressable>
-            ) : null}
-          </ScrollView>
-        ) : null}
-        <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 12, gap: 10 }}>
-          <ChuD kieu="den" co={18} mau={D.demChu} giua>Ảnh rõ chưa con?</ChuD>
-          <View style={{ alignSelf: "center" }}><NhacAnToan toi /></View>
-          {!duAnh(anh.length, can) ? <ChuD kieu="rat" co={14} mau={D.demChu} giua>{`Việc này cần ${can} ảnh — bấm ô «+» chụp thêm nhé`}</ChuD> : null}
-          <LoiD loi={loi} />
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <NutD chu="Chụp lại" ic="camera" loai="phu" du style={{ flex: 1 }} tat={dangChay} bam={() => bo(Math.min(dangXem, anh.length - 1), true)} />
-            {/* chưa đủ ảnh (xem lại từ «Ảnh 2/2», hoặc dữ liệu việc trước/sau tải xong sau khi đã chụp 1 ảnh) ⇒ chưa gửi được, chụp thêm bằng «+» */}
-            <NutD chu="Gửi Ba Mẹ" ic="gui" du style={{ flex: 1 }} dangChay={dangChay} tat={!duAnh(anh.length, can)} bam={() => { xoaLoi(); gui(anh); }} />
-          </View>
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: D.dem }}>
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: D.demThe, overflow: "hidden" }}>
-        {!web && quyen?.granted ? <CameraView ref={cam} facing="back" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0 }} /> : null}
-        <View pointerEvents="none" style={{ width: "78%", maxWidth: 420, aspectRatio: 1, borderWidth: 3, borderColor: D.sao, borderRadius: 28 }} />
-        <View style={{ position: "absolute", left: 16, bottom: 16, backgroundColor: D.dem, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 }}>
-          <Text style={{ fontFamily: FD.rat, fontSize: 13, color: D.demChu }}>{`${gio} · ${ma.slice(0, 8).toUpperCase()}`}</Text>
-        </View>
-        <View style={{ position: "absolute", left: 12, right: 12, top: 16, backgroundColor: D.the, borderRadius: 22, paddingVertical: 12, paddingHorizontal: 14, gap: 2 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}><IconNet ten="camera" co={18} mau={D.chu} />
-            <ChuD kieu="den" co={16} style={{ flexShrink: 1, minWidth: 0 }}>{ten ? tieuKhungChup(oTrong ?? anh.length, can, ten) : `${tieuKhungChup(oTrong ?? anh.length, can)} · việc đã làm`}</ChuD></View>
-          <ChuD co={13.5} mau={D.chu2}>{!web && !quyen?.granted ? "Cho AiiGrow dùng camera để chụp nhé" : phu}</ChuD>
-          <View style={{ paddingTop: 4 }}><NhacAnToan /></View>
-        </View>
-        {loiHien ? <View style={{ position: "absolute", left: 12, right: 12, bottom: 56 }}><LoiD loi={loiHien} /></View> : null}
-      </View>
-      <View style={{ height: 130, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 56 }}>
-        <Pressable onPress={huy} accessibilityRole="button" hitSlop={8}
-          style={{ minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ fontFamily: FD.rat, fontSize: 16, color: D.demChu }}>Huỷ</Text>
-        </Pressable>
-        <Pressable onPress={chup} disabled={dangChay} accessibilityRole="button" accessibilityLabel={web || quyen?.granted ? "Chụp ảnh" : "Cho phép dùng camera"}
-          style={{ width: 84, height: 84, borderRadius: 42, borderWidth: 5, borderColor: D.sao, alignItems: "center", justifyContent: "center" }}>
-          {dangChay ? <ActivityIndicator color={D.sao} /> : <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: D.sao, backgroundImage: MEN_D.kim }} />}
-        </Pressable>
-        {anh.length ? (
-          // ảnh đã chụp (việc 2 ảnh, đang ở «Ảnh 2/2»): bấm để xem lại / bỏ
-          <Pressable onPress={() => { setDangXem(anh.length - 1); setXem(true); }} accessibilityRole="button" accessibilityLabel={`Xem lại ${anh.length} ảnh đã chụp`}
-            style={{ width: 56, height: 56, borderRadius: 16, overflow: "hidden", borderWidth: 2, borderColor: D.sao }}>
-            <Image source={{ uri: uriAnh(anh[anh.length - 1]) }} resizeMode="cover" style={{ width: "100%", height: "100%" }} />
-          </Pressable>
-        ) : <View style={{ width: 48 }} />}
-      </View>
-      {doi ? <View style={{ paddingHorizontal: 16, paddingBottom: 12 }}>{doi}</View> : null}
-    </SafeAreaView>
   );
 }
