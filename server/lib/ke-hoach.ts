@@ -429,13 +429,15 @@ export async function dsKeHoach(fam: string, o: { con?: string | null; baMe: boo
   return raKeHoach(ds, tz, now);
 }
 
-/** Kế hoạch đang chờ Ba Mẹ duyệt, chưa qua hạn — cho «Cần Ba Mẹ để ý» (can-de-y.ts). */
-export async function dsKeHoachCho(fam: string, tz: string, now: Date) {
-  const ds = await q<{ id: string; child_id: string; ten_con: string; loai: Loai; tu_ngay: string; den_ngay: string; ban: number; gui_luc: Date; so_viec: number }>(
-    `select k.id, k.child_id, c.ten as ten_con, k.loai, k.tu_ngay, k.den_ngay, k.ban, k.gui_luc, (select count(*)::int from ke_hoach_viec v where v.ke_hoach_id = k.id) as so_viec
-       from ke_hoach k join children c on c.id = k.child_id
-      where k.family_id = $1 and k.trang_thai = 'cho_duyet' and k.den_ngay >= $2 and k.an_luc is null order by k.gui_luc desc`, [fam, gioDiaPhuong(now, tz).ngay]);
-  return ds.map((k) => ({ id: k.id, con: k.child_id, tenCon: k.ten_con, ban: k.ban, guiLuc: k.gui_luc, soViec: k.so_viec, khoang: tenKhoang({ loai: k.loai, tuNgay: k.tu_ngay, denNgay: k.den_ngay }) }));
+/** Múi giờ của nhà + kế hoạch đang chờ Ba Mẹ duyệt, chưa qua hạn — cho «Cần Ba Mẹ để ý» (can-de-y.ts). Một câu SQL: GET gia-dinh có trần số câu. */
+export async function tzVaKeHoachCho(fam: string, now: Date) {
+  const r = await q<{ tz: string; id: string | null; child_id: string; ten_con: string; loai: Loai; tu_ngay: string; den_ngay: string; ban: number; gui_luc: Date; so_viec: number }>(
+    `select f.tz, k.id, k.child_id, c.ten as ten_con, k.loai, k.tu_ngay, k.den_ngay, k.ban, k.gui_luc, (select count(*)::int from ke_hoach_viec v where v.ke_hoach_id = k.id) as so_viec
+       from families f left join ke_hoach k on k.family_id = f.id and k.trang_thai = 'cho_duyet' and k.an_luc is null left join children c on c.id = k.child_id
+      where f.id = $1 order by k.gui_luc desc`, [fam]);
+  const tz = r[0]?.tz ?? "Asia/Ho_Chi_Minh", homNay = gioDiaPhuong(now, tz).ngay;
+  return { tz, keHoach: r.flatMap((k) => (k.id && k.den_ngay >= homNay ? [{ id: k.id, con: k.child_id, tenCon: k.ten_con, ban: k.ban, guiLuc: k.gui_luc, soViec: k.so_viec,
+    khoang: tenKhoang({ loai: k.loai, tuNgay: k.tu_ngay, denNgay: k.den_ngay }) }] : [])) };
 }
 
 /** Một kế hoạch + lịch sử các bản đã gửi. Không thuộc nhà / bé này (hoặc nháp, với Ba Mẹ) ⇒ 404. */
