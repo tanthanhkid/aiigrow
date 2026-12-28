@@ -1383,6 +1383,13 @@ const MICRO_GIA = `(() => {
   globalThis.MediaRecorder = class { constructor() { this.state = "inactive"; this.mimeType = "audio/webm"; } start() { this.state = "recording"; }
     stop() { this.state = "inactive"; this.ondataavailable?.({ data: new Blob(["tieng dan"], { type: "audio/webm" }) }); this.onstop?.(); } };
 })()`;
+/** «Kế hoạch đã lập» nằm cuối tab, danh sách dài thì khuất dưới thanh tab ⇒ cuộn tới rồi bấm như con. */
+const moDaLap = async () => {
+  const nhan = "Kế hoạch đã lập. Chọn lại để làm tiếp, hoặc xóa đi";
+  await goiHam(function (n) { [...document.querySelectorAll("[role=button]")].filter((e) => e.getAttribute("aria-label") === n).pop()?.scrollIntoView({ block: "center" }); }, nhan);
+  await sleep(300);
+  return bamNhan(nhan);
+};
 /** Mở kế hoạch từ tab để có đường lùi như con dùng thật. */
 const moKh2 = async (kh) => {
   kb["GET ke-hoach"] = dsKh(kh);
@@ -1557,7 +1564,7 @@ await kichBan("#1465 Hết hạn: kết quả từng việc; chọn lại, sửa
   kb["GET ke-hoach"] = DS_DA_LAP;
   await di("/tre/ke-hoach");
   await doi("Kế hoạch đã lập");
-  await bamNhan("Kế hoạch đã lập. Chọn lại để làm tiếp, hoặc xóa đi");
+  await moDaLap();
   await xet(await doi("Chọn lại thì con đổi ngày, sửa việc rồi gửi Ba Mẹ duyệt.") && await doi("Tuần trước · 14/12 – 20/12") && await doi("1 tuần · 3 việc · được 35 sao") && await doi("Chủ Nhật 13/12"), "danh sách kế hoạch đã lập");
   await xet((await nutMo("Xóa Tuần này · 21/12 – 27/12")) === null && await lucNutCo("Chọn lại Tuần này · 21/12 – 27/12"), "kế hoạch đang làm không có nút Xóa");
   await bamNhan("Xem Tuần trước · 14/12 – 20/12. 1 tuần · 3 việc · được 35 sao");
@@ -1578,7 +1585,7 @@ await kichBan("#1465 Đang lập dở kế hoạch khác mà bấm Chọn lại 
   await bamNhan("Quay lại");
   await doi("Con đang lập dở");
   kb["GET ke-hoach"] = DS_DA_LAP;
-  await bamNhan("Kế hoạch đã lập. Chọn lại để làm tiếp, hoặc xóa đi");
+  await moDaLap();
   await doi("Tuần trước · 14/12 – 20/12");
   await bamNhan("Chọn lại Tuần trước · 14/12 – 20/12");
   await xet(await doi("Con đang lập dở một kế hoạch khác"), "hỏi trước khi thay");
