@@ -163,7 +163,7 @@ public static class XinThemChonView
             if (CongCuHeThongView.La(muc, ten)) continue;   // #780: công cụ hệ thống không để bé xin
             ra.Add(new AppTrenMay { Muc = muc, Ten = ten, DaDuyet = a.DaDuyet });
         }
-        ra.Sort((x, y) => string.Compare(x.Ten, y.Ten, StringComparison.CurrentCultureIgnoreCase));
+        ra.Sort((x, y) => string.Compare(x.Ten, y.Ten, StringComparison.OrdinalIgnoreCase));
         return ra;
     }
 

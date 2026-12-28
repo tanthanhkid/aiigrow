@@ -10,8 +10,9 @@ namespace AiiGrow.Core;
 
 public sealed class TabDangXem
 {
-    /// <summary>Họ Chromium mà lịch sử đọc được (ChromiumHistorySource): Chrome, Edge, Brave.</summary>
-    public static readonly string[] TrinhDuyet = { "chrome.exe", "msedge.exe", "brave.exe" };
+    /// <summary>Họ Chromium mà lịch sử đọc được (ChromiumHistorySource): Chrome, Edge, Brave, Cốc Cốc (#1476). «browser.exe» là tên chung ⇒ dịch vụ kiểm thêm
+    /// đường dẫn cài (<see cref="CocCoc.DuocTinh"/>) trước khi gọi <see cref="Ghi"/>.</summary>
+    public static readonly string[] TrinhDuyet = { "chrome.exe", "msedge.exe", "brave.exe", CocCoc.Exe, CocCoc.TenRieng };
 
     private readonly object _khoa = new();
     private readonly Dictionary<(string Ngay, string TieuDe), double> _giay = new();   // CHỈ trong RAM: tiêu đề tab không bao giờ ghi đĩa
@@ -19,10 +20,8 @@ public sealed class TabDangXem
 
     public static bool LaTrinhDuyet(string? appId) => appId != null && TrinhDuyet.Contains(appId.Trim().ToLowerInvariant());
 
-    /// <summary>#741: trình duyệt nhận chính sách URLBlocklist (có trang lỗi chặn) — thêm Cốc Cốc («browser.exe» / «coccoc.exe», máy chủ cũng xếp là trình duyệt).
-    /// Chỉ dùng để nhận trang chặn và chuyển tab; lịch sử tab vẫn theo <see cref="TrinhDuyet"/>.</summary>
-    public static readonly string[] TrinhDuyetCoTrangChan = { "chrome.exe", "msedge.exe", "brave.exe", "browser.exe", "coccoc.exe" };
-    public static bool CoTrangChan(string? appId) => appId != null && TrinhDuyetCoTrangChan.Contains(appId.Trim().ToLowerInvariant());
+    /// <summary>#741: trình duyệt nhận chính sách URLBlocklist (có trang lỗi chặn) — dùng để nhận trang chặn và chuyển tab. Cùng danh sách <see cref="TrinhDuyet"/>.</summary>
+    public static bool CoTrangChan(string? appId) => LaTrinhDuyet(appId);
 
     /// <summary>Tiêu đề cửa sổ trình duyệt ⇒ tiêu đề tab (bỏ đuôi « - Microsoft Edge» (kèm tên hồ sơ), «và N trang khác», số thông báo «(3) » đầu). Rỗng ⇒ "".</summary>
     public static string ChuanHoa(string? tieuDe)

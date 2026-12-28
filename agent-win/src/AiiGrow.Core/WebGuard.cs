@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -80,7 +81,7 @@ public sealed class WebPolicy
     public static string? Sach(string? s)
     {
         var t = (s ?? "").Trim().ToLowerInvariant();
-        while (t.StartsWith("*.") || t.StartsWith(".")) t = t.TrimStart('*').TrimStart('.');
+        while (t.StartsWith("*.", StringComparison.Ordinal) || t.StartsWith('.')) t = t.TrimStart('*').TrimStart('.');
         if (t == TrangHocMotNhan) return t;
         return t.Length is > 3 and <= 100 && t.Contains('.') && TenMien.IsMatch(t) && !t.Contains("..") ? t : null;
     }
@@ -161,8 +162,18 @@ public static class WebPolicyKeys
         new("Edge", @"SOFTWARE\Policies\Microsoft\Edge", "InPrivateModeAvailability"),
         new("Brave", @"SOFTWARE\Policies\BraveSoftware\Brave", "IncognitoModeAvailability"),
         // Cốc Cốc (Chromium, phổ biến ở VN) đọc cùng bộ chính sách Chromium ở khoá riêng — thiếu thì Con mở YouTube bằng Cốc Cốc là lọt (24/10).
-        new("CocCoc", @"SOFTWARE\Policies\CocCoc\Browser", "IncognitoModeAvailability"),
+        // #1476: khoá gốc là «CocCoc», KHÔNG phải «CocCoc\Browser» — Cốc Cốc đọc khoá con «Browser» thành tên một chính sách lạ và bỏ hết luật bên trong.
+        new("CocCoc", @"SOFTWARE\Policies\CocCoc", "IncognitoModeAvailability"),
     };
+
+    /// <summary>#1476: chỗ bản ≤0.2.66 ghi nhầm luật Cốc Cốc — chỉ để GỠ.</summary>
+    public static readonly TrinhDuyet CocCocCu = new("CocCoc", @"SOFTWARE\Policies\CocCoc\Browser", "IncognitoModeAvailability");
+
+    /// <summary>Các khoá bản ≤0.2.5 đã ghi ở HKLM (lúc đó Cốc Cốc còn ở khoá sai) — chỉ để nhận dấu và gỡ. HKLM\…\CocCoc chưa bao giờ là của AiiGrow.</summary>
+    public static readonly TrinhDuyet[] HklmCu = TatCa.Select(t => t.Ten == CocCocCu.Ten ? CocCocCu : t).ToArray();
+
+    /// <summary>Phiên bản chỗ ghi luật, nằm trong vân tay: đổi chỗ ghi ⇒ bản mới ghi lại mọi hive một lần (cả hive chưa nạp) và báo trình duyệt đọc lại.</summary>
+    public const string BoCuc = "khoa-2";
 
     /// <summary>Cờ DWORD (tên → giá trị) AiiGrow đặt trong chế độ chặn: không ẩn danh, không xoá lịch sử, không chế độ khách ⇒ lịch sử web luôn đủ.</summary>
     public static IReadOnlyList<(string Ten, int GiaTri)> Co(TrinhDuyet t) => new[]
@@ -278,7 +289,7 @@ public sealed class WebPolicyApplier
     /// <summary>Vân tay từ danh sách đã lập (<paramref name="cheDo"/> null = gỡ).</summary>
     public static string VanTay(string? cheDo, IReadOnlyList<string> chan, IReadOnlyList<string> cho)
     {
-        var dau = cheDo == null ? "gỡ" : string.Join("\n", new[] { cheDo }.Concat(chan).Append("|").Concat(cho));
+        var dau = cheDo == null ? "gỡ" : string.Join("\n", new[] { WebPolicyKeys.BoCuc, cheDo }.Concat(chan).Append("|").Concat(cho));
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(dau)));
     }
 
@@ -290,6 +301,9 @@ public sealed class WebPolicyApplier
         if (vt == _daAp) return false;
         try
         {
+            // gỡ: trước vòng dưới (khoá «CocCoc» chỉ trống khi khoá con «Browser» đã đi); lỗi quyền ở khoá cũ thì vẫn gỡ xong mọi trình duyệt rồi mới báo lỗi
+            ExceptionDispatchInfo? loiKhoaCu = null;
+            if (p == null) try { GoCocCocCu(); } catch (Exception e) { loiKhoaCu = ExceptionDispatchInfo.Capture(e); }
             foreach (var t in WebPolicyKeys.TatCa)
             {
                 _reg.DatDanhSach(t.Khoa + "\\" + WebPolicyKeys.DsChan, chan);
@@ -304,10 +318,24 @@ public sealed class WebPolicyApplier
                 }
                 if (p == null) _reg.GoKhoaNeuTrong(t.Khoa);
             }
+            // đang áp luật: khoá cũ không có tác dụng gì ⇒ gỡ lỗi không được làm hỏng luật vừa ghi (lần ghi lại định kỳ gỡ tiếp)
+            if (p != null) try { GoCocCocCu(); } catch { }
+            loiKhoaCu?.Throw();
         }
         catch { _daAp = null; throw; }   // lần sau thử lại
         _daAp = vt;
         return true;
+    }
+
+    /// <summary>#1476: gỡ phần AiiGrow đã ghi nhầm ở «CocCoc\Browser» — chỉ mục tên số &gt; 90000 và cờ còn ĐÚNG giá trị AiiGrow đặt; thứ khác giữ nguyên.</summary>
+    private void GoCocCocCu()
+    {
+        var t = WebPolicyKeys.CocCocCu;
+        _reg.DatDanhSach(t.Khoa + "\\" + WebPolicyKeys.DsChan, Array.Empty<string>());
+        _reg.DatDanhSach(t.Khoa + "\\" + WebPolicyKeys.DsCho, Array.Empty<string>());
+        foreach (var (ten, gt) in WebPolicyKeys.Co(t)) if (_reg.DocDword(t.Khoa, ten) == gt) _reg.GoDword(t.Khoa, ten);
+        foreach (var (ten, gt) in WebPolicyKeys.CoChuoi(t)) _reg.GoChuoiNeu(t.Khoa, ten, gt);
+        _reg.GoKhoaNeuTrong(t.Khoa);
     }
 
     /// <summary>Gỡ hết (giám sát, mồ côi, gỡ AiiGrow).</summary>
@@ -318,15 +346,16 @@ public sealed class WebPolicyApplier
     /// đặt cho Brave + Cốc Cốc cùng lúc như thế). Không có dấu (cài mới, hoặc bản cũ đã gỡ) ⇒ cờ là của IT / Ba Mẹ — giữ nguyên (review #75).</summary>
     public void GoHklmCu()
     {
-        var coDau = WebPolicyKeys.TatCa.Any(t => _reg.CoMucCuaTa(t.Khoa + "\\" + WebPolicyKeys.DsChan) || _reg.CoMucCuaTa(t.Khoa + "\\" + WebPolicyKeys.DsCho))
-            || WebPolicyKeys.TatCa.All(t => WebPolicyKeys.Co(t).All(c => _reg.DocDword(t.Khoa, c.Ten) == c.GiaTri));
-        foreach (var t in WebPolicyKeys.TatCa)
+        var coDau = WebPolicyKeys.HklmCu.Any(t => _reg.CoMucCuaTa(t.Khoa + "\\" + WebPolicyKeys.DsChan) || _reg.CoMucCuaTa(t.Khoa + "\\" + WebPolicyKeys.DsCho))
+            || WebPolicyKeys.HklmCu.All(t => WebPolicyKeys.Co(t).All(c => _reg.DocDword(t.Khoa, c.Ten) == c.GiaTri));
+        foreach (var t in WebPolicyKeys.HklmCu)
         {
             _reg.DatDanhSach(t.Khoa + "\\" + WebPolicyKeys.DsChan, Array.Empty<string>());
             _reg.DatDanhSach(t.Khoa + "\\" + WebPolicyKeys.DsCho, Array.Empty<string>());
             if (coDau) foreach (var (ten, _) in WebPolicyKeys.Co(t)) _reg.GoDword(t.Khoa, ten);
             _reg.GoKhoaNeuTrong(t.Khoa);
         }
+        if (coDau) _reg.GoKhoaNeuTrong(WebPolicyKeys.TatCa.Single(t => t.Ten == WebPolicyKeys.CocCocCu.Ten).Khoa);   // khoá cha trống sau khi gỡ «CocCoc\Browser»
         _daAp = null;
     }
 
@@ -624,13 +653,20 @@ public static class WebGuard
     public static string KichBanGoChinhSach()
     {
         // Gọn: một hàm Go-Web chạy cho HKLM (bản cũ) rồi từng hive hồ sơ — kịch bản đi qua -EncodedCommand trong tham số tác vụ (giới hạn ~32K ký tự), không lặp danh sách.
-        var wb = string.Join(",", WebPolicyKeys.TatCa.Select(t => "'" + t.Khoa + "'"));
-        var dw = string.Join(",", WebPolicyKeys.TatCa.SelectMany(t => WebPolicyKeys.Co(t).Select(c => "'" + t.Khoa + "|" + c.Ten + "|" + c.GiaTri + "'")).Distinct());
-        var ws = string.Join(",", WebPolicyKeys.TatCa.SelectMany(t => WebPolicyKeys.CoChuoi(t).Select(c => "'" + t.Khoa + "|" + c.Ten + "|" + c.GiaTri + "'")).Distinct());
+        // #1476: khoá Cốc Cốc cũ đứng TRƯỚC khoá mới (khoá cha chỉ gỡ được khi khoá con đã đi). $wd = cờ bản cũ từng ghi ở HKLM (dấu nhận + gỡ);
+        // $wm = cờ ở khoá Cốc Cốc mới, chỉ có trong hive Con — ở HKLM là của IT, không đụng.
+        static string DsCo(IEnumerable<WebPolicyKeys.TrinhDuyet> ds) =>
+            string.Join(",", ds.SelectMany(t => WebPolicyKeys.Co(t).Select(c => "'" + t.Khoa + "|" + c.Ten + "|" + c.GiaTri + "'")).Distinct());
+        var moiKhoa = WebPolicyKeys.TatCa.Prepend(WebPolicyKeys.CocCocCu).ToList();
+        var wb = string.Join(",", moiKhoa.Select(t => "'" + t.Khoa + "'"));
+        var dw = DsCo(WebPolicyKeys.HklmCu);
+        var wm = DsCo(WebPolicyKeys.TatCa.Except(WebPolicyKeys.HklmCu));
+        var ws = string.Join(",", moiKhoa.SelectMany(t => WebPolicyKeys.CoChuoi(t).Select(c => "'" + t.Khoa + "|" + c.Ten + "|" + c.GiaTri + "'")).Distinct());
         return string.Join("\n", new[]
         {
             "$wb=@(" + wb + ")",
             "$wd=@(" + dw + ")",
+            "$wm=@(" + wm + ")",
             "$ws=@(" + ws + ")",
             // $chiKhiCoDau: HKLM — ba cờ DWORD chỉ gỡ khi còn mục 9000x của AiiGrow (dấu bản cũ đã ghi HKLM); không thì cờ là của IT, giữ (review #75)
             "function Go-Web($g, [bool]$chiKhiCoDau){",
@@ -648,7 +684,9 @@ public static class WebGuard
             "  if($chiKhiCoDau -and -not $dau){ $du=$true; foreach($d in $wd){ $p=$d.Split('|'); $k=\"$g\\\" + $p[0]; $v=(Get-ItemProperty -LiteralPath $k -ErrorAction SilentlyContinue).($p[1]); if($null -eq $v -or [int64]$v -ne [int64]$p[2]){ $du=$false; break } }; $dau=$du }",
             // cờ chuỗi (DnsOverHttpsMode) chỉ có ở hive Con — HKLM không bao giờ có của AiiGrow; chỉ gỡ khi đúng giá trị AiiGrow đặt (của IT giữ nguyên)
             "  if(-not $chiKhiCoDau){ foreach($d in $ws){ $p=$d.Split('|'); $k=\"$g\\\" + $p[0]; if((Get-ItemProperty -LiteralPath $k -ErrorAction SilentlyContinue).($p[1]) -eq $p[2]){ Remove-ItemProperty -LiteralPath $k -Name $p[1] -ErrorAction SilentlyContinue } } }",
-            "  if(-not $chiKhiCoDau -or $dau){ foreach($d in $wd){ $p=$d.Split('|'); $k=\"$g\\\" + $p[0]; if(Test-Path -LiteralPath $k){ Remove-ItemProperty -LiteralPath $k -Name $p[1] } } }",
+            "  $co=$wd; if(-not $chiKhiCoDau){ $co=$wd+$wm }",
+            // chỉ gỡ cờ còn đúng giá trị AiiGrow đặt
+            "  if(-not $chiKhiCoDau -or $dau){ foreach($d in $co){ $p=$d.Split('|'); $k=\"$g\\\" + $p[0]; if((Get-ItemProperty -LiteralPath $k -ErrorAction SilentlyContinue).($p[1]) -eq $p[2]){ Remove-ItemProperty -LiteralPath $k -Name $p[1] } } }",
             "  foreach($b in $wb){ $k=\"$g\\$b\"; if((Test-Path -LiteralPath $k) -and @((Get-Item -LiteralPath $k).GetValueNames()).Count -eq 0 -and @(Get-ChildItem -LiteralPath $k).Count -eq 0){ Remove-Item -LiteralPath $k -Force } }",
             "}",
             "Go-Web 'HKLM:' $true",

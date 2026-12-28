@@ -60,11 +60,11 @@ Dịch vụ bị dừng/đổ ⇒ **Windows SCM tự khởi động lại** bằ
   Chrome của Ba Mẹ cũng bị chặn. Khởi động dịch vụ gỡ luật cũ trong HKLM một lần. Đổi/gỡ luật ⇒ dịch vụ tăng `WebRev`, khay của Con gọi `RefreshPolicyEx` và nhắc mở lại trình duyệt.
   «*» (chặn tất cả) chỉ có ở chế độ «Chỉ cho phép». Win Home không có AppLocker ⇒ chặn bằng đóng app (`Core/AppLockerKhaDung.cs`). Khay chỉ chạy ở phiên Con.
 - **Chặn** (`Core/WebGuard.cs`, `Service/WebGuardWorker.cs`): đọc `windows.web` trong Policy cuối đã lưu, ghi chính sách quản lý của trình duyệt
-  **0.2.6: theo tài khoản Con** — `HKU\<SID Con>\SOFTWARE\Policies\Google\Chrome` · `Microsoft\Edge` · `BraveSoftware\Brave` · `CocCoc` → `URLBlocklist` / `URLAllowlist` (tên miền gồm tên miền con;
+  **0.2.6: theo tài khoản Con** — `HKU\<SID Con>\SOFTWARE\Policies\Google\Chrome` · `Microsoft\Edge` · `BraveSoftware\Brave` · `CocCoc` (bản ≤0.2.66 ghi nhầm ở `CocCoc\Browser`, bản sau tự dọn — #1476) → `URLBlocklist` / `URLAllowlist` (tên miền gồm tên miền con;
   chế độ «Chỉ cho phép» = chặn `*` + cho phép danh sách + trang `chrome://`, `edge://` và máy chủ AiiGrow). Kèm cờ DWORD tắt ẩn danh / InPrivate, xoá lịch sử, chế độ khách.
   Chỉ ghi giá trị **của AiiGrow** (tên số > 90000), mục người khác đặt giữ nguyên. Chỉ áp ở chế độ **Chặn thật**; Giám sát, máy mồ côi, đang gỡ,
   Con đang mở tạm bằng mã offline, máy chưa ghép ⇒ **gỡ hết**. Kiểm lại mỗi 30 giây, không ghi lại khi chưa đổi. Gỡ AiiGrow (từ xa / tại máy / tác vụ dọn tách rời) xoá luôn chính sách này.
-- **Ghi lịch sử** (`Core/WebHistory.cs`, `Service/ChromiumHistorySource.cs`, `WebHistoryWorker.cs`): đọc bản sao tệp `History` của Chrome / Edge / Brave trong hồ sơ của Con
+- **Ghi lịch sử** (`Core/WebHistory.cs`, `Service/ChromiumHistorySource.cs`, `WebHistoryWorker.cs`): đọc bản sao tệp `History` của Chrome / Edge / Brave / Cốc Cốc trong hồ sơ của Con
   (theo SID / tên tài khoản; máy dùng chung không gán cho ai), gộp theo (ngày, tên miền gốc), gửi `POST /api/device/web/lich-su` mỗi 5 phút. Chỉ tên miền + đếm rời máy.
 - **Giới hạn**: Firefox / Opera / Vivaldi không đọc và không lọc (nên chặn cài/đổi mặc định ở phần AppLocker); thời gian tính theo lúc trang mở nên chỉ gần đúng (mỗi lượt tối đa 3 giờ);
   trang bị chặn là trang «do tổ chức của bạn chặn» mặc định của trình duyệt; chế độ ẩn danh bị tắt ở chế độ chặn nhưng không ghi lại nếu đang ở Giám sát; lọc ở tầng DNS là phần riêng.

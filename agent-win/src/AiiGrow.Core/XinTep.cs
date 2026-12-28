@@ -105,8 +105,8 @@ public static class XinTepView
         s = s[5..];
         // file:///C:/…  |  file://localhost/C:/…  |  file:/C:/…  (trình duyệt / Explorer có thể cho các dạng này)
         if (s.StartsWith("//localhost/", StringComparison.OrdinalIgnoreCase)) s = s[11..];
-        else if (s.StartsWith("///")) s = s[2..];
-        else if (s.StartsWith("//")) return null;   // file://máy/chia-sẻ (UNC) — không nhận
+        else if (s.StartsWith("///", StringComparison.Ordinal)) s = s[2..];
+        else if (s.StartsWith("//", StringComparison.Ordinal)) return null;   // file://máy/chia-sẻ (UNC) — không nhận
         if (!s.StartsWith('/')) return null;
         s = s[1..];
         var cat = s.IndexOfAny(new[] { '?', '#' });

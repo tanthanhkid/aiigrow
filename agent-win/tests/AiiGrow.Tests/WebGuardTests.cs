@@ -9,8 +9,10 @@ internal sealed class FakeWebRegistry : IWebPolicyRegistry
     public readonly Dictionary<string, List<string>> Ds = new();
     public readonly Dictionary<string, int> Dword = new();
     public int SoLanGhi;
+    public string? NemLoiKhoa;                         // ghi danh sách dưới khoá này ⇒ lỗi quyền
     public void DatDanhSach(string khoaDs, IReadOnlyList<string> muc)
     {
+        if (NemLoiKhoa != null && khoaDs.StartsWith(NemLoiKhoa, StringComparison.Ordinal)) throw new UnauthorizedAccessException("Access to the registry key is denied.");
         SoLanGhi++;
         if (muc.Count == 0) { if (Ds.Remove(khoaDs)) SoMucDaXoa++; } else Ds[khoaDs] = muc.ToList();
     }
@@ -187,7 +189,15 @@ public class WebPolicyTests
         Assert.Contains("URLAllowlist", s);
         Assert.Contains("90000", s);
         Assert.Contains("AllowDeletingBrowserHistory", s);
-        Assert.Contains(@"SOFTWARE\Policies\CocCoc\Browser", s);
+        // #1476: gỡ cả khoá Cốc Cốc đúng lẫn khoá bản cũ ghi nhầm; khoá con đứng trước để khoá cha gỡ được
+        Assert.Contains(@"$wb=@('SOFTWARE\Policies\CocCoc\Browser',", s);
+        Assert.Contains(@",'SOFTWARE\Policies\CocCoc')", s);
+        // cờ ở khoá mới chỉ gỡ trong hive Con ($wm), không nằm trong dấu nhận / phần gỡ ở HKLM ($wd)
+        var wd = s.Split('\n').Single(d => d.StartsWith("$wd=", StringComparison.Ordinal));
+        Assert.Contains(@"'SOFTWARE\Policies\CocCoc\Browser|IncognitoModeAvailability|1'", wd);
+        Assert.DoesNotContain(@"'SOFTWARE\Policies\CocCoc|", wd);
+        Assert.Contains(@"$wm=@('SOFTWARE\Policies\CocCoc|IncognitoModeAvailability|1'", s);
+        Assert.Contains("if(-not $chiKhiCoDau){ $co=$wd+$wm }", s);
         Assert.Contains("gpupdate.exe /target:computer /force", s);
         Assert.Contains("Go-Web 'HKLM:' $true", s);     // HKLM: cờ DWORD chỉ gỡ khi còn dấu AiiGrow (cờ của IT giữ nguyên)
         Assert.Contains("$du=$true", s);                 // dấu thứ hai: đủ ba cờ đúng giá trị ở mọi trình duyệt (như GoHklmCu)

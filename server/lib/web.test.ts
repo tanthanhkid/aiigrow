@@ -158,6 +158,21 @@ test("Chặn app & web + cho youtube.com ⇒ kèm tên miền video/ảnh (googl
   assert.deepEqual(web.tenMienDiKem(["scratch.mit.edu"]), []);
 });
 
+test("#1481 nhà đã thêm Zalo (luật chat.zalo.me) ⇒ mở luôn zalo.me và zadn.vn để tải bộ cài; bỏ Zalo, Chặn hay hết quỹ thì đóng theo", () => {
+  const cs = (...luat: { muc: string; loai: string }[]) => web.chinhSachWebCho({ luat, allowlistHeThong: [], phien: null, webChiChoPhep: true } as never);
+  const zalo = (loai: string) => ({ muc: "chat.zalo.me", loai });
+  assert.deepEqual(web.tenMienDiKem(["chat.zalo.me"]), ["zalo.me", "zadn.vn"]);
+  assert.deepEqual(web.tenMienDiKem(["zalo.me"]), ["zadn.vn"], "không lặp mục đã có");
+  assert.deepEqual(cs(zalo("hoc")).cho.filter((m) => /zalo|zadn/.test(m)), ["chat.zalo.me", "zadn.vn", "zalo.me"]);
+  for (const w of [cs(), cs(zalo("chan")), cs(zalo("giai_tri"))]) assert.ok(!w.cho.some((m) => /zalo|zadn/.test(m)));
+  assert.ok(!cs(zalo("hoc"), { muc: "zadn.vn", loai: "chan" }).cho.includes("zadn.vn"), "Ba Mẹ chặn đích danh thì không tự mở");
+  assert.ok(!cs({ muc: "khongzalo.me", loai: "hoc" }).cho.includes("zalo.me"));
+  for (const muc of ["id.zalo.me", "oa.zalo.me"]) {
+    assert.ok(!web.tenMienDiKem([muc]).includes("zalo.me"), `${muc} không mở cả zalo.me`);
+    assert.ok(!cs({ muc, loai: "hoc" }).cho.some((m) => m === "zalo.me" || m === "chat.zalo.me"), muc);
+  }
+});
+
 test("#1329 thêm tiktok.com ⇒ mọi đường dẫn trong trang mở được: kèm tên miền video/ảnh; tên miền con (m.tiktok.com) cũng kèm", () => {
   const luat = (muc: string, loai: string) => ({ muc, loai }) as never;
   const w = web.chinhSachWebCho({ luat: [luat("tiktok.com", "hoc"), luat("roblox.com", "hoc")], allowlistHeThong: [], phien: null, webChiChoPhep: true } as never);

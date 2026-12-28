@@ -8,6 +8,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        VanHoa.GhimBatBien();   // #1475
         // #854: dịch vụ tự cập nhật giao bộ cài mà máy vẫn bản cũ — dòng đầu tiên này cho biết bộ cài có chạy tới đây không (và bằng ai)
         if (CoCo(args, "capnhat"))
             WriteLog($"Bộ cài {CapNhatSetup.BanBoCai} bắt đầu: {string.Join(" ", new[] { "capnhat", "im-lang", "silent", "sua" }.Where(c => CoCo(args, c)).Select(c => "--" + c))} (chạy bằng {(Environment.UserName.Equals("SYSTEM", StringComparison.OrdinalIgnoreCase) ? "SYSTEM" : "tài khoản người dùng")}, pid {Environment.ProcessId})");   // chỉ cờ đã biết: tham số khác có thể là gói ghép (token)

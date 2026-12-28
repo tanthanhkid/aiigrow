@@ -25,6 +25,8 @@ public static class TienCanhChoi
         {
             // khay báo app chơi ⇒ tính, kể cả khi danh sách tiến trình không thấy nó (không đọc được tiến trình đó / tên khác) — «không rõ» ⇒ tính
             if (PhienOffline.LaAppChoi(p, fgId)) return true;
+            // #1476: tiền cảnh «browser.exe» là trình duyệt của phiên web chỉ khi Cốc Cốc thật đang chạy
+            if (p.PlayWeb && fgId.Trim().Equals(CocCoc.Exe, StringComparison.OrdinalIgnoreCase) && Chay(CocCoc.TenRieng)) return true;
             if (Chay(fgId)) return false;                                          // app khác ở nền trước, đã xác minh đang chạy thật
         }
         return appChoiChay;                                                        // "" chưa xác minh khoá / app báo không chạy / khay chết ⇒ không rõ

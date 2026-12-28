@@ -196,6 +196,11 @@ const TEN_MIEN_DI_KEM: Record<string, string[]> = {
   "roblox.com": ["rbxcdn.com", "rbx.com"],
   "facebook.com": ["fbcdn.net", "facebook.net", "fbsbx.com", "fb.com", "fb.me"],
   "instagram.com": ["cdninstagram.com", "fbcdn.net", "facebook.net"],
+  // #1481: tải bộ cài Zalo đi từ zalo.me sang máy chủ tệp *.zadn.vn (tên đổi mỗi lần). Để ở đây, không thành luật riêng: nhà đã thêm Zalo (có chat.zalo.me)
+  // nhận ngay, bỏ Zalo thì mất theo, và hai địa chỉ này không bị tính phút riêng. Chỉ chat.zalo.me kéo theo zalo.me: khoá khớp cả tên miền con, nên luật
+  // id.zalo.me / oa.zalo.me không được mở cả zalo.me (có chat) khi Ba Mẹ chưa cho
+  "chat.zalo.me": ["zalo.me", "zadn.vn"],
+  "zalo.me": ["zadn.vn"],
   "discord.com": ["discord.gg", "discordapp.com", "discordapp.net", "discord.media"],
 };
 

@@ -1,0 +1,7 @@
+<Project>
+  <!-- #1475: app WinForms chạy ở chế độ InvariantGlobalization sẽ vỡ (CultureNotFoundException) khi đổi bàn phím sang tiếng Việt ⇒ không cho build,
+       kể cả khi cờ được truyền từ dòng lệnh (-p:InvariantGlobalization=true). -->
+  <Target Name="KiemVanHoaWinForms" BeforeTargets="BeforeBuild" Condition="'$(UseWindowsForms)' == 'true' and '$(InvariantGlobalization)' != 'false'">
+    <Error Text="$(MSBuildProjectName): app WinForms phải đặt InvariantGlobalization=false (issue #1475: vỡ khi đổi bàn phím sang tiếng Việt)." />
+  </Target>
+</Project>

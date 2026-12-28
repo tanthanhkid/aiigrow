@@ -79,7 +79,7 @@ public sealed class AgentWorker : BackgroundService
                     bool? manHinhKhoa = sess != null ? SessionHelper.IsLocked(sess.SessionId) : null;
                     IReadOnlyCollection<string>? tienTrinh = null;
                     if (sess != null && _rt.CurrentPolicy?.PlaySessionId != null)
-                        try { tienTrinh = WindowsProcessControl.TenTrongPhien(sess.SessionId); } catch { tienTrinh = null; }   // ProcessName, không MainModule
+                        try { tienTrinh = CocCoc.ThemTen(WindowsProcessControl.TenTrongPhien(sess.SessionId), () => WindowsProcessControl.DuongDanTheoTen(sess.SessionId, CocCoc.Exe)); } catch { tienTrinh = null; }   // ProcessName, không MainModule
                     _rt.DemChoi(now, giayDonDieu, active, manHinhKhoa, tienTrinh);
                     if (_rt.PhienOfflineHetHan)
                     {
@@ -312,7 +312,7 @@ public sealed class AgentWorker : BackgroundService
         if (_rt.NguoiDung(now) != LoaiNguoiDung.Con)
         {
             var (idBm, _, tuoi) = _rt.GetForeground(now);
-            if (tuoi && !string.IsNullOrEmpty(idBm)) GhiTabTienCanh(now, elapsed);
+            if (tuoi && !string.IsNullOrEmpty(idBm)) GhiTabTienCanh(now, elapsed, phienCon);
             return;
         }
         var (id, name, fresh) = _rt.GetForeground(now);
@@ -362,12 +362,13 @@ public sealed class AgentWorker : BackgroundService
         var be = _rt.DangNhap() is { Loai: LoaiNguoiDung.Con, ConId: { Length: > 0 } c } ? c : null;   // 15/11 (#267): phút ghi theo bé
         _rt.CountUsage(now, fresh ? id! : UsageTracker.KhongRo, fresh ? (name ?? id!) : "Không rõ", elapsed, be);
         // #771: tiền cảnh là trình duyệt ⇒ giây cộng cho TAB ĐANG XEM (tiêu đề cửa sổ), không cho tab mở sẵn / tab nền — phía lịch sử web dùng số này
-        if (fresh) GhiTabTienCanh(now, elapsed);
+        if (fresh) GhiTabTienCanh(now, elapsed, phienCon);
     }
 
-    private void GhiTabTienCanh(DateTimeOffset now, double elapsed)
+    private void GhiTabTienCanh(DateTimeOffset now, double elapsed, int phienCon)
     {
         var (exe, tieuDe) = _rt.GetTabTienCanh();
+        if (!CocCoc.DuocTinh(exe, () => WindowsProcessControl.DuongDanTheoTen(phienCon, CocCoc.Exe))) return;   // #1476: «browser.exe» không phải Cốc Cốc
         _rt.TabXem.Ghi(NgayGiaDinh.Cua(now.ToLocalTime(), _rt.Usage.Tz), exe, tieuDe, elapsed);
     }
 
