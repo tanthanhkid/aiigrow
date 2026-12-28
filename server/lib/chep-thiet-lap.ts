@@ -18,9 +18,9 @@ import { tomTatThietLap } from "./thiet-lap.ts";
 import { ghiDiem, khoaCon } from "./vi.ts";
 
 /** Việc của Con trong «Một ngày»: đang bật, chưa hết hạn, giao riêng cho Con hoặc chung cả nhà. */
-const VIEC_CON = `bat and (han is null or han > now()) and (giao_cho = $2 or giao_cho is null) and family_id = $1`;
+const VIEC_CON = `bat and ke_hoach_id is null and (han is null or han > now()) and (giao_cho = $2 or giao_cho is null) and family_id = $1`;
 /** Việc RIÊNG của Con sẽ được chép (đang bật, chưa hết hạn) — thẻ «Sẽ chép» đếm đúng phần này, không đếm việc chung cả nhà. */
-const VIEC_RIENG = `bat and (han is null or han > now()) and giao_cho = $2 and family_id = $1`;
+const VIEC_RIENG = `bat and ke_hoach_id is null and (han is null or han > now()) and giao_cho = $2 and family_id = $1`;
 
 /** Tóm tắt một Con làm nguồn chép (màn «Giống <tên>»). */
 async function tomTatNguon(fam: string, c: { id: string; ten: string; avatar: string }) {
@@ -75,9 +75,9 @@ export async function chepThietLap(fam: string, den: string, b: { tu?: unknown; 
     await t(`insert into app_theo_ten(child_id, family_id, ten, ten_khoa, tinh_gio)
              select $2, family_id, ten, ten_khoa, tinh_gio from app_theo_ten where child_id = $1 and khop_luc is null
              on conflict (child_id, ten_khoa) do update set ten = excluded.ten, tinh_gio = excluded.tinh_gio, khop_luc = null`, [tu, den]);
-    // việc mỗi ngày: việc riêng cũ của Con đích — chưa nộp ⇒ xoá, đã nộp ⇒ tắt; rồi chép việc riêng của Con nguồn
-    await t(`delete from tasks k where k.family_id = $1 and k.giao_cho = $2 and not exists (select 1 from submissions s where s.task_id = k.id)`, [fam, den]);
-    await t(`update tasks set bat = false where family_id = $1 and giao_cho = $2 and bat`, [fam, den]);
+    // việc mỗi ngày (không đụng việc của kế hoạch, #1461): việc riêng cũ của Con đích — chưa nộp ⇒ xoá, đã nộp ⇒ tắt; rồi chép việc riêng của Con nguồn
+    await t(`delete from tasks k where k.family_id = $1 and k.giao_cho = $2 and k.ke_hoach_id is null and not exists (select 1 from submissions s where s.task_id = k.id)`, [fam, den]);
+    await t(`update tasks set bat = false where family_id = $1 and giao_cho = $2 and bat and ke_hoach_id is null`, [fam, den]);
     // một câu: id mới đặt sẵn theo thứ tự việc nguồn, created_at tăng dần 1 ms ⇒ «Một ngày» của Con đích giữ đúng thứ tự như Con nguồn
     const nguon = await t<{ id: string }>(`select id from tasks where ${VIEC_RIENG} order by created_at, id`, [fam, tu]);
     const viec = nguon.map((v) => ({ cu: v.id, moi: newId() }));

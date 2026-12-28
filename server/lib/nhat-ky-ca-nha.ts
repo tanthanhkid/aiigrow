@@ -23,9 +23,11 @@ const LOAI_NHAT_KY = ["gui_yeu_cau", "dong_y_yeu_cau", "tu_choi_yeu_cau", "cho_v
   // #961: đổi giờ chơi, cộng/trừ sao tay, sửa/xoá việc, thêm/xoá quà, thêm con
   "dat_gioi_han_choi", "dieu_chinh_diem", "sua_nhiem_vu", "xoa_nhiem_vu", "tao_qua", "them_qua", "xoa_qua", "tao_con",
   // #1136: câu trả lời màn «còn nhiệm vụ nào chưa làm không?» lúc mở máy · Ba Mẹ bật / tắt màn này
-  "tra_loi_nhiem_vu", "doi_hoi_nhiem_vu"];
+  "tra_loi_nhiem_vu", "doi_hoi_nhiem_vu",
+  // #1461: con gửi / gửi lại kế hoạch · Ba Mẹ duyệt / nhờ sửa
+  "gui_ke_hoach", "gui_lai_ke_hoach", "duyet_ke_hoach", "nho_sua_ke_hoach"];
 /** Sự kiện do Con / Grow tự làm — mọi loại khác trong nhật ký là việc của người lớn. */
-const LOAI_CON_LAM = new Set(["gui_yeu_cau", "doi_sao_lay_gio", "nop_nhiem_vu", "tu_duyet_nhiem_vu", "doi_qua", "tra_loi_nhiem_vu"]);
+const LOAI_CON_LAM = new Set(["gui_yeu_cau", "doi_sao_lay_gio", "nop_nhiem_vu", "tu_duyet_nhiem_vu", "doi_qua", "tra_loi_nhiem_vu", "gui_ke_hoach", "gui_lai_ke_hoach"]);
 const s = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
 const n = (v: unknown) => (typeof v === "number" ? v : Number(v) || 0);
 /** #961: giới hạn giờ chơi (0 = không giới hạn) → chữ; «45 → 10 phút» khi biết số cũ. */
@@ -109,6 +111,11 @@ export function cauSuKien(loai: string, ct: Record<string, unknown>, ai: string 
     case "can_bo_sung": case "lam_lai_nhiem_vu": return { tieu: `${nguoi} nhờ làm lại «${s(ct.ten)}»`, nhan: null, kieu: "thuong" };
     case "hoan_tac_duyet": return { tieu: `${nguoi} hoàn tác duyệt «${s(ct.ten)}»`, nhan: null, kieu: "thuong" };
     case "giao_nhiem_vu": return { tieu: `${nguoi} giao «${s(ct.ten)}»`, nhan: null, kieu: "thuong" };
+    case "gui_ke_hoach": return { tieu: `Gửi kế hoạch ${s(ct.khoang)}`, nhan: "Chờ duyệt", kieu: "cho", phu: `${n(ct.so_viec)} việc` };
+    case "gui_lai_ke_hoach": return { tieu: `Sửa kế hoạch ${s(ct.khoang)}`, nhan: "Chờ duyệt", kieu: "cho", phu: `${n(ct.so_viec)} việc` };
+    case "duyet_ke_hoach": { const bo = Array.isArray(ct.bo) ? ct.bo.length : 0;
+      return { tieu: `${nguoi} duyệt kế hoạch ${s(ct.khoang)}`, nhan: null, kieu: "tot", phu: `${n(ct.so_viec)} việc${bo ? `, bỏ ${bo} việc` : ""}` }; }
+    case "nho_sua_ke_hoach": return { tieu: `${nguoi} nhờ sửa kế hoạch ${s(ct.khoang)}`, nhan: null, kieu: "thuong", phu: s(ct.loi_nhan) || undefined };
     case "doi_qua": return { tieu: `Đổi quà «${s(ct.ten)}»`, nhan: `−${n(ct.diem)}`, kieu: "thuong" };
     case "xac_nhan_qua": return { tieu: `${nguoi} trao quà`, nhan: null, kieu: "tot", phu: s(ct.ten) };
     case "huy_qua": if (ct.gop_xoa) return null;   // #961: xoá quà riêng một Con còn phiếu giữ ⇒ một dòng «xoá quà» (đã ghi số sao hoàn)

@@ -1,6 +1,7 @@
 # AiiGrow — hợp đồng API (M1)
 
 Mọi lỗi trả `{ "error": "<mã>", "message": "<câu cho người dùng, tiếng Việt>" }` kèm HTTP status. JSON vào/ra, `cache-control: no-store`.
+«Kế hoạch của con» (#1461): [`API-KE-HOACH.md`](API-KE-HOACH.md).
 Xử lý nằm ở `server/lib/api-m.ts`, `api-con.ts`, `api-may.ts` (route Next chỉ chuyển tiếp) — test: `server/lib/api.test.ts`.
 
 ## App Ba Mẹ — `/api/m/*` (Bearer = token phiên Ba Mẹ; quyền «Người trông giúp» POST chỉ xem / duyệt / khoá máy — xem mục «S2 thiết kế 05/11»)

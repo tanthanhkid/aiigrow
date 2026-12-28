@@ -41,7 +41,8 @@ export const YEN_LANG_CU = { bat: false, tu: "22:00", den: "06:30" } as const;
 
 const LOAI_SU_KIEN = ["nop_nhiem_vu", "gui_yeu_cau", "doi_qua", "dung_voucher", "nap_quy", "huy_hieu", "tu_duyet_nhiem_vu",
   "duyet_nhiem_vu", "tu_choi_nhiem_vu", "can_bo_sung", "dong_y_yeu_cau", "tu_choi_yeu_cau", "xac_nhan_qua", "huy_qua",
-  "bat_dau_nhiem_vu", "phan_hoi_con", "mo_khan_cap", "lenh_go", "thanh_vien_vao", "doi_vai", "moi_ra", "loi_khen", "dong_bang_chuoi", "cho_vay", "bo_qua_yeu_cau", "tang_sao"];
+  "bat_dau_nhiem_vu", "phan_hoi_con", "mo_khan_cap", "lenh_go", "thanh_vien_vao", "doi_vai", "moi_ra", "loi_khen", "dong_bang_chuoi", "cho_vay", "bo_qua_yeu_cau", "tang_sao",
+  "gui_ke_hoach", "gui_lai_ke_hoach", "duyet_ke_hoach", "nho_sua_ke_hoach"];   // #1461: đẩy tới máy Ba Mẹ ở ke-hoach.ts › dayBaMe
 
 export async function caiDatTb(parent: string): Promise<CaiDatTb & { docDen: Date | null; daTach: boolean; daTachMoTep: boolean }> {
   await bangTvTb();
@@ -199,6 +200,7 @@ function tuSuKien(e: SuKien): Omit<ThongBao, "moi" | "day" | "imLang" | "so" | "
   const veCon = e.child_id ? `/vi/${e.child_id}` : "/hom-nay";
   // #1054: lời xin / bài nộp ⇒ Chờ duyệt cuộn tới đúng mục (?xin= / ?nop=); sự kiện cũ chưa ghi id ⇒ ít nhất lọc đúng bé (?con=)
   const choDuyet = (k: "xin" | "nop", id: unknown) => (typeof id === "string" && id ? `/cho-duyet?${k}=${encodeURIComponent(id)}` : e.child_id ? `/cho-duyet?con=${e.child_id}` : "/cho-duyet");
+  const veKeHoach = typeof c.ke_hoach === "string" ? `/ke-hoach/${encodeURIComponent(c.ke_hoach)}` : veCon;   // #1461
   const g = (nhom: NhomTb, tieu: string, phu: string, den: string, muc: MucTb = "thong_tin") => ({ nhom, muc, tieu, phu, den, con: e.child_id });
   switch (e.loai) {
     case "nop_nhiem_vu": return g("nhiem_vu", `${con} vừa nộp «${c.ten ?? "nhiệm vụ"}»`, c.nghi_trung ? "Ảnh giống ảnh cũ — Ba Mẹ xem kỹ nhé" : "Chờ Ba Mẹ duyệt", choDuyet("nop", c.luot), c.nghi_trung ? "chu_y" : "thong_tin");
@@ -233,6 +235,10 @@ function tuSuKien(e: SuKien): Omit<ThongBao, "moi" | "day" | "imLang" | "so" | "
     case "lenh_go": return g("ba_me_khac", `${ai} đã ra lệnh gỡ một máy khỏi gia đình`, "Máy gỡ xong sẽ biến khỏi danh sách", veCon, "chu_y");
     case "loi_khen": return g("ba_me_khac", `${ai} đã khen ${con}`, `«${String(c.noi_dung ?? "").slice(0, 80)}»`, veCon);
     case "dong_bang_chuoi": return g("ba_me_khac", `${ai} đã giữ chuỗi ngày của ${con}`, `Đóng băng ngày ${String(c.ngay ?? "").split("-").reverse().slice(0, 2).join("/")}`, veCon);
+    case "gui_ke_hoach": return g("nhiem_vu", `${con} gửi kế hoạch ${c.khoang ?? ""}`.trim(), `${c.so_viec ?? 0} việc · chờ Ba Mẹ duyệt`, veKeHoach);
+    case "gui_lai_ke_hoach": return g("nhiem_vu", `${con} đã sửa kế hoạch ${c.khoang ?? ""}`.trim(), "Ba Mẹ xem bản mới rồi duyệt nhé", veKeHoach);
+    case "duyet_ke_hoach": return g("ba_me_khac", `${ai} đã duyệt kế hoạch ${c.khoang ?? ""} của ${con}`, `${c.so_viec ?? 0} việc · tối đa ${so(c.sao_toi_da)} sao`, veKeHoach);
+    case "nho_sua_ke_hoach": return g("ba_me_khac", `${ai} nhờ ${con} sửa kế hoạch ${c.khoang ?? ""}`.trim(), `«${String(c.loi_nhan ?? "").slice(0, 80)}»`, veKeHoach);
     case "thanh_vien_vao": return g("gia_dinh", `${c.ten ?? "Một người"} đã vào gia đình`, `Quyền ${TEN_VAI[c.vai] ?? ""}`.trim(), "/thanh-vien");
     case "doi_vai": return g("gia_dinh", `${ai} đổi quyền của ${c.ten ?? "thành viên"}`, `Thành ${TEN_VAI[c.thanh] ?? c.thanh}`, "/thanh-vien");
     case "moi_ra": return g("gia_dinh", `${c.ten ?? "Một thành viên"} không còn trong gia đình`, `${ai} đã mời ra`, "/thanh-vien");

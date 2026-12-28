@@ -76,7 +76,7 @@ function mucKhac(ds: ViecNha[], con: string | null) {
  *  Giúp Ba Mẹ: `chuDe` = 20 việc chính theo chủ đề, `xemThem` = 100 việc / 10 chủ đề (dòng «Xem thêm» — app bản cũ bỏ qua trường này).
  *  `khac` (#1151): thêm mục thứ tư «Khác» = 15 việc kho + việc Ba Mẹ tự thêm không thuộc ba mục kia (app bản cũ không gửi ⇒ vẫn ba mục). */
 export async function xemDanhMuc(fam: string, con: string | null, khac = false) {
-  const co = await q<ViecNha>(`select id, ten, giao_cho, bang_chung, diem, hinh, nhom, bo, (han is null or han > now()) as con_han from tasks where family_id = $1 and bat order by created_at desc, id`, [fam]);
+  const co = await q<ViecNha>(`select id, ten, giao_cho, bang_chung, diem, hinh, nhom, bo, (han is null or han > now()) as con_han from tasks where family_id = $1 and bat and ke_hoach_id is null order by created_at desc, id`, [fam]);
   return {
     muc: [...MUC_KHO.map((m) => {
       const chinh = KHO_VIEC.filter((v) => v.muc === m.muc && !v.xemThem), them = KHO_VIEC.filter((v) => v.muc === m.muc && v.xemThem);
@@ -99,7 +99,7 @@ export async function themTuDanhMuc(fam: string, b: { con?: unknown; viec?: unkn
   const idNha = ma.filter((x) => x.startsWith(MA_NV)).map((x) => x.slice(MA_NV.length));
   // một giao dịch: lỗi giữa chừng không để lại nửa số việc (review PR #243)
   return tx(async (t) => {
-    const co = await t<ViecNha>(`select id, ten, giao_cho, bang_chung, diem, hinh, nhom, bo, (han is null or han > now()) as con_han from tasks where family_id = $1 and bat`, [fam]);
+    const co = await t<ViecNha>(`select id, ten, giao_cho, bang_chung, diem, hinh, nhom, bo, (han is null or han > now()) as con_han from tasks where family_id = $1 and bat and ke_hoach_id is null`, [fam]);
     const nha = co.filter((v) => idNha.includes(v.id) && v.con_han && v.bang_chung !== "tu_dong" && laMucKhac(v));
     if (!ds.length && !nha.length) throw new LoiNghiepVu("viec_sai", "Việc đã chọn không còn trong danh sách");
     const ids: string[] = [];

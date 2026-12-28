@@ -1014,4 +1014,54 @@ export const SCHEMA_APP_WEB = [
   // cho mọi máy đã từng gửi danh sách ⇒ agent gửi lại ⇒ app học có sẵn được tự xếp. Chạy lại (deploy sau) không đặt lại.
   `with moi as (insert into he_thong(khoa, gia_tri) values ('chuyen_1394_lam_moi_app', '{}'::jsonb) on conflict (khoa) do nothing returning khoa)
    update devices set app_yeu_cau = now() where app_bam is not null and exists (select 1 from moi)`,
+  // #1461 «Kế hoạch của con» (lib/ke-hoach.ts). loai: ngay | tuan | thang · tu_ngay / den_ngay: YYYY-MM-DD theo múi giờ gia đình (gồm cả hai đầu) ·
+  //   trang_thai: nhap | cho_duyet | can_sua | da_duyet («đang làm», «hết hạn» tính lúc đọc) · ban: số lần đã gửi (0 = nháp) ·
+  //   khoa_tao: mã một lần lập, bấm hai lần không ra hai kế hoạch · chon_lai_tu, an_luc: để dành cho chọn lại / xoá (#1464).
+  `create table if not exists ke_hoach (
+    id text primary key,
+    family_id text not null references families(id) on delete cascade,
+    child_id text not null references children(id) on delete cascade,
+    loai text not null,
+    tu_ngay text not null,
+    den_ngay text not null,
+    trang_thai text not null default 'nhap',
+    ban int not null default 0,
+    loi_nhan text,
+    nguoi_xu_ly text references parents(id) on delete set null,
+    xu_ly_luc timestamptz,
+    gui_luc timestamptz,
+    khoa_tao text,
+    chon_lai_tu text,
+    an_luc timestamptz,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+  )`,
+  `create unique index if not exists ke_hoach_khoa on ke_hoach(child_id, khoa_tao) where khoa_tao is not null`,
+  `create index if not exists ke_hoach_gd on ke_hoach(family_id, created_at)`,
+  // cach: anh | ghi_am | van_ban (cùng tên với tasks.bang_chung) · sao: cho MỖI lần làm, Ba Mẹ chọn khi duyệt · task_id: dòng tasks tạo khi duyệt
+  `create table if not exists ke_hoach_viec (
+    id text primary key,
+    ke_hoach_id text not null references ke_hoach(id) on delete cascade,
+    thu_tu int not null default 0,
+    ten text not null,
+    so_lan int not null,
+    cach text not null,
+    sao int,
+    ba_me_bo boolean not null default false,
+    can_sua boolean not null default false,
+    task_id text
+  )`,
+  `create index if not exists ke_hoach_viec_kh on ke_hoach_viec(ke_hoach_id)`,
+  // mỗi lần con gửi một dòng: nội dung bản đó + khác biệt so với bản trước (null ở bản 1)
+  `create table if not exists ke_hoach_ban (
+    ke_hoach_id text not null references ke_hoach(id) on delete cascade,
+    ban int not null,
+    viec jsonb not null,
+    doi jsonb,
+    luc timestamptz not null default now(),
+    primary key (ke_hoach_id, ban)
+  )`,
+  // việc của kế hoạch đã duyệt; null = nhiệm vụ thường. Câu nào liệt kê nhiệm vụ thường PHẢI lọc ke_hoach_id is null.
+  `alter table tasks add column if not exists ke_hoach_id text references ke_hoach(id) on delete cascade`,
+  `create index if not exists tasks_ke_hoach on tasks(ke_hoach_id) where ke_hoach_id is not null`,
 ];

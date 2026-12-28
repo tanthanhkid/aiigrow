@@ -13,6 +13,7 @@ import { themTuDanhMuc, xemDanhMuc } from "./danh-muc-viec.ts";
 import * as ss from "./so-sao.ts";
 import * as yc from "./yeu-cau.ts";
 import { appHomNayCon } from "./hom-nay-dung.ts";
+import { xuLyKeHoachCon } from "./ke-hoach.ts";
 
 const s = (v: unknown, n = 200) => String(v ?? "").trim().slice(0, n);
 
@@ -83,6 +84,7 @@ export async function xuLyMSao(bm: { id: string; family_id: string; vai: string 
 /** Màn Con — /api/kid/* (c = Con của phiên) và khay /api/device/hoc-vien/* (p đã bỏ «hoc-vien»). `mayId` = máy gửi (null = app web). */
 export async function xuLyConSao(con: string, mayId: string | null, req: Request, p: string[], b: Record<string, unknown>, o: { khay?: boolean; now?: Date } = {}): Promise<Response | null> {
   const get = req.method === "GET", post = req.method === "POST", d = p.join("/");
+  if (p[0] === "ke-hoach") return xuLyKeHoachCon(con, req, p, b, o.now);   // #1461: con lập / sửa / gửi kế hoạch (app và máy tính dùng chung)
   if (d === "quy" && get) {
     const [quy, cho] = await Promise.all([qg.quyHomNay(con, o.now ?? new Date()),
       q(`select id, loai, phut, gia_tri, pham_vi, muc_dich, ly_do, created_at from requests where child_id = $1 and trang_thai = 'cho'
