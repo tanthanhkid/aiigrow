@@ -254,6 +254,17 @@ public sealed class ApiClient : IDisposable
         catch (HttpRequestException) { return null; }
     }
 
+    /// <summary>#1487: vé cho trang /trang-chan — máy chủ gắn vé với máy này, bé đang dùng máy và đúng <paramref name="trang"/>.</summary>
+    public async Task<string> VeTrangChanAsync(string trang, string? ly, CancellationToken ct = default)
+        => (await PostAsync<VeTrangChan>("api/device/trang-chan/ve", new { trang, ly }, ct)).Ve is { } ve && TrangChanSong.VeDung(ve) ? ve : throw new ApiException("Máy chủ không trả vé");
+
+    /// <summary>#1487: báo từng trang trên máy đang mở hay chặn ⇒ các trang còn vé của bé này.</summary>
+    public async Task<IReadOnlyList<string>> BaoTrangChanAsync(IEnumerable<KeyValuePair<string, string>> ds, CancellationToken ct = default)
+        => (await PostAsync<TrangConVe>("api/device/trang-chan/may", new { ds = ds.Select(x => new { trang = x.Key, tinhTrang = x.Value }).ToList() }, ct)).Trang ?? new();
+
+    internal sealed class VeTrangChan { public string? Ve { get; set; } }
+    internal sealed class TrangConVe { public List<string>? Trang { get; set; } }
+
     private async Task<T> PostAsync<T>(string path, object body, CancellationToken ct)
         => Deserialize<T>(await SendAsync(HttpMethod.Post, path, body, ct));
 

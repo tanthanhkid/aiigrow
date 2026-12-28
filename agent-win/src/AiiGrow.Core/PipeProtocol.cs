@@ -70,6 +70,12 @@ public static class PipeCmd
     /// <summary>#1412: mục Ba Mẹ vừa duyệt (<see cref="PipeRequest.AppId"/>, <see cref="PipeRequest.Kieu"/>) đã được ÁP XONG trên máy chưa —
     /// <see cref="PipeResponse.Status"/> = <see cref="QuyenHieuLuc.Co"/> | <see cref="QuyenHieuLuc.Chua"/>; chưa ⇒ dịch vụ tự đồng bộ / áp lại. Web: kèm <see cref="PipeResponse.MocWeb"/>.</summary>
     public const string QuyenHieuLuc = "quyen-hieu-luc";
+    /// <summary>#1487: xin vé cho trang bị chặn (<see cref="PipeRequest.AppId"/> = tên miền, <see cref="PipeRequest.Kind"/> = <see cref="TrangXet.MaLoai"/>) ⇒
+    /// <see cref="PipeResponse.Data"/> = địa chỉ trang chặn kèm vé. Không xin được ⇒ Ok = false, khay dùng trang chữ + hộp nổi.</summary>
+    public const string VeTrang = "ve-trang";
+    /// <summary>#1487: con đang xem trang chặn có vé ⇒ dịch vụ báo máy chủ từng trang đang mở hay chặn. Trang luật đã mở mà khay chưa kiểm trình duyệt ⇒ trả tên miền
+    /// ở <see cref="PipeResponse.Data"/> (cách nhau dấu phẩy); khay kiểm xong gọi lại kèm <see cref="PipeRequest.Note"/>. <see cref="PipeResponse.Message"/> = mọi trang còn vé.</summary>
+    public const string MayTrang = "may-trang";
 }
 
 /// <summary>#863: <see cref="PipeResponse.Status"/> của lệnh <see cref="PipeCmd.QuanTriTrong"/>.</summary>

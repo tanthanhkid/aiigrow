@@ -182,6 +182,22 @@ function MoCuaSoRdp {
   Start-Sleep -Milliseconds 700
   $true
 }
+# Chạy một biểu thức trong tab của Edge phiên bé (cổng DevTools của lượt chạy này). Lỗi / không có tab ⇒ $null
+function ChayTrongTab($tab, [string]$js) {
+  $ws = New-Object System.Net.WebSockets.ClientWebSocket
+  $han = New-Object System.Threading.CancellationTokenSource 15000
+  try {
+    $ws.ConnectAsync([Uri]$tab.webSocketDebuggerUrl, $han.Token).GetAwaiter().GetResult() | Out-Null
+    $gui = [Text.Encoding]::UTF8.GetBytes((ConvertTo-Json @{ id = 1; method = 'Runtime.evaluate'; params = @{ expression = $js; returnByValue = $true } } -Compress -Depth 5))
+    $ws.SendAsync((New-Object 'ArraySegment[byte]' (,$gui)), [System.Net.WebSockets.WebSocketMessageType]::Text, $true, $han.Token).GetAwaiter().GetResult() | Out-Null
+    $dem = New-Object byte[] 65536; $nhan = New-Object System.IO.MemoryStream
+    do {
+      $r = $ws.ReceiveAsync((New-Object 'ArraySegment[byte]' (,$dem)), $han.Token).GetAwaiter().GetResult()
+      $nhan.Write($dem, 0, $r.Count)
+    } until ($r.EndOfMessage)
+    return ([Text.Encoding]::UTF8.GetString($nhan.ToArray()) | ConvertFrom-Json).result.result.value
+  } catch { Log "ChayTrongTab: $($_.Exception.Message)"; return $null } finally { $ws.Dispose(); $han.Dispose() }
+}
 function BamPhim([byte]$vk) { [NT.W32]::keybd_event($vk, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 60; [NT.W32]::keybd_event($vk, 0, 2, [IntPtr]::Zero) }
 function BamChuot($x, $y) { [void][NT.W32]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 100; [NT.W32]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 60; [NT.W32]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero) }
 function TabEdge { try { @((Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:$CONG_EDGE/json/list" -TimeoutSec 5).Content | ConvertFrom-Json) | Where-Object { $_.type -eq 'page' } } catch { @() } }
@@ -407,20 +423,24 @@ try {
       $html = if ($tc) { $Utf8.GetString($tc.RawContentStream.ToArray()) } else { '' }
       Dat '741.3' 'Trang chặn tiếng Việt của máy chủ trả 200, có «… chưa được mở» + tên trang' ($tc -and $tc.StatusCode -eq 200 -and $html -match 'chưa được mở' -and $html -match 'tiktok') ("GET $u → $(if ($tc) { $tc.StatusCode } else { 'lỗi' }) · $(([regex]::Match($html, '<title>[^<]*</title>')).Value)")
       if (-not $dungTrang) { Log '741.2 ĐỎ ⇒ vẫn thử nút «Xin Ba Mẹ mở» trên hộp (nếu hộp có hiện)' }
-      # «Xin Ba Mẹ mở»: hộp chặn hiện trên cùng, nút đầu tiên giữ tiêu điểm ⇒ Enter (qua cửa sổ RDP) = bấm nút. Đếm lời xin mo_web trước / sau.
+      # «Xin Ba Mẹ mở» (#1487): nút nằm ngay trên trang, không nút nào chọn sẵn ⇒ bấm nút trong tab. Đếm lời xin mo_web trước / sau.
+      $jsMan = "document.querySelector('.xin-trang')?.dataset.man || ''"
+      $manXin = if ($tabVi) { Cho { $x = ChayTrongTab $tabVi $jsMan; if ($x) { $x } } 30 2 } else { $null }
+      if (-not $DoiChung) { Dat '1487.1' 'Trang chặn mở kèm vé: con xin ngay trên trang, vé không nằm lại trên thanh địa chỉ' ($manXin -eq 'chua_xin' -and -not (@(TabEdge | Where-Object { $_.url -match '#ve=' }).Count)) ("màn: $manXin · tab: " + ((@(TabEdge) | ForEach-Object { $_.url -replace '#ve=.*', '#ve=…' }) -join ' · ')) }
+      Chup 'trang-xin'
       $dsYcTiktok = { @((Api GET '/api/m/cho-duyet' $null $Chung.TokenBaMe).yeuCau | Where-Object { $_.loai -eq 'mo_web' -and [string]$_.gia_tri -match 'tiktok' }) }
       $idTruoc = @(& $dsYcTiktok | ForEach-Object { $_.id })
       $ycTruoc = $idTruoc.Count
       $tBam = Get-Date
       $daBam = $false
-      if (MoCuaSoRdp) { BamPhim 0x0D; $daBam = $true }
-      $yc = Cho { @(& $dsYcTiktok | Where-Object { $idTruoc -notcontains $_.id }) | Select-Object -First 1 } 40 2   # chỉ lời xin MỚI sau phím Enter
+      if ($manXin) { $daBam = [bool](ChayTrongTab $tabVi "(() => { const n = [...document.querySelectorAll('.xin-trang button')].find((b) => b.textContent.includes('Xin Ba M')); if (!n) return false; n.click(); return true; })()") }
+      $yc = Cho { @(& $dsYcTiktok | Where-Object { $idTruoc -notcontains $_.id }) | Select-Object -First 1 } 40 2   # chỉ lời xin MỚI sau khi bấm
       Start-Sleep -Seconds 2
-      Chup 'sau-enter'
-      if ($yc) { Ghi '741.4' 'Bấm «Xin Ba Mẹ mở» trên hộp ⇒ lời xin mo_web tới máy chủ (Ba Mẹ › Yêu cầu)' 'ĐẠT' ("lời xin $($yc.id) loai $($yc.loai) gia_tri $($yc.gia_tri) · trước có $ycTruoc lời xin mo_web") }
-      elseif (-not $daBam) { Bo '741.4' 'Bấm «Xin Ba Mẹ mở» ⇒ lời xin mo_web tới máy chủ' 'không đưa được cửa sổ Remote Desktop lên trước để gửi phím vào phiên của bé' }
-      else { Bo '741.4' 'Bấm «Xin Ba Mẹ mở» ⇒ lời xin mo_web tới máy chủ' ("40 giây sau phím Enter (gửi qua cửa sổ Remote Desktop) Ba Mẹ chưa có lời xin mo_web tiktok — runner không xác nhận được phím có tới đúng nút trên hộp; xem ảnh *-sau-enter.png (hộp chuyển «Đã gửi» = nút chạy). Dòng log: " + ((@(DongLogDichVu 'mo_web|xin' $tBam) | Select-Object -Last 2) -join ' | ')) }
-      $Chung.HopDangMo = if ($yc) { 'hộp chặn web «Đã gửi, chờ Ba Mẹ» (sau khi bấm Xin Ba Mẹ mở)' } else { 'hộp chặn web (nếu khay bản này hiện) — không xác nhận được trạng thái' }
+      Chup 'sau-khi-xin'
+      if ($yc) { Ghi '741.4' 'Bấm «Xin Ba Mẹ mở» trên trang ⇒ lời xin mo_web tới máy chủ (Ba Mẹ › Yêu cầu)' 'ĐẠT' ("lời xin $($yc.id) loai $($yc.loai) gia_tri $($yc.gia_tri) · trước có $ycTruoc lời xin mo_web") }
+      elseif (-not $daBam) { Bo '741.4' 'Bấm «Xin Ba Mẹ mở» ⇒ lời xin mo_web tới máy chủ' 'trang không hiện nút xin (xem 1487.1)' }
+      else { Bo '741.4' 'Bấm «Xin Ba Mẹ mở» ⇒ lời xin mo_web tới máy chủ' ("40 giây sau khi bấm nút trên trang Ba Mẹ chưa có lời xin mo_web tiktok; xem ảnh *-sau-khi-xin.png. Dòng log: " + ((@(DongLogDichVu 'mo_web|xin' $tBam) | Select-Object -Last 2) -join ' | ')) }
+      $Chung.HopDangMo = if ($yc) { 'không có hộp nào: trang chặn đang ở màn chờ Ba Mẹ trả lời' } else { 'hộp chặn web (nếu khay bản này hiện) — không xác nhận được trạng thái' }
     }
   }
 

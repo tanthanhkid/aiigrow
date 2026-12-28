@@ -82,7 +82,7 @@ public sealed class PipeServer : BackgroundService
                     var clientSession = SessionHelper.PipeClientSession(h);
                     bool khay = (req?.Cmd is PipeCmd.Foreground or PipeCmd.Play or PipeCmd.PlayInfo or PipeCmd.XinDuyet
                                      or PipeCmd.HoSo or PipeCmd.DangNhapBe or PipeCmd.QuenPin or PipeCmd.BaMeDangXuat or PipeCmd.BaMeMo or PipeCmd.MaOffline
-                                     or PipeCmd.DangXuat or PipeCmd.KhoaLai or PipeCmd.BaoThoat or PipeCmd.HoiNhiemVu or PipeCmd.BoGo
+                                     or PipeCmd.DangXuat or PipeCmd.KhoaLai or PipeCmd.BaoThoat or PipeCmd.HoiNhiemVu or PipeCmd.BoGo or PipeCmd.VeTrang or PipeCmd.MayTrang
                                  || (req?.Cmd == PipeCmd.Request && (LoaiXin.LaXinMo(req.Kind) || req.Kind == LoaiXin.VaySao))) && _laKhayThat(h);
                     resp = req == null ? new PipeResponse { Ok = false, Error = "Lệnh rỗng" } : await DispatchAsync(req, clientSession, khay, cts.Token);
                 }
@@ -128,6 +128,9 @@ public sealed class PipeServer : BackgroundService
         if (st.PhienCon && QuyenPhien.ChacLaPhienCon(phienGoi, _rt.ChildSessionId)) st.BoGoMay = _rt.BoGoMay?.ToList();   // #1406
         return st;
     }
+
+    private string? BeDangDung(DateTimeOffset now)
+        => _rt.BuildState(now) is { NguoiDung: LoaiNguoiDung.Con } s ? s.BeId : null;
 
     /// <param name="khayThat">Khách là đúng exe khay đã cài — chỉ tính cho Foreground / Play (lệnh khác: false, không dùng).</param>
     private async Task<PipeResponse> DispatchAsync(PipeRequest req, int clientSession, bool khayThat, CancellationToken ct)
@@ -403,6 +406,51 @@ public sealed class PipeServer : BackgroundService
                 var ten = SessionHelper.SessionUser(clientSession);
                 var sid = string.IsNullOrEmpty(ten) ? null : _rt.TaiKhoanMay?.FirstOrDefault(a => string.Equals(a.Name, ten, StringComparison.OrdinalIgnoreCase))?.Sid;
                 return _rt.XetQuyen(req.AppId.Trim(), XinThemChonView.ChuanKieu(req.Kieu), sid);
+            }
+
+            case PipeCmd.VeTrang:
+            {
+                // #1487: chỉ khay thật trong phiên của Con; bé nào thì máy chủ tự biết. Chờ tối đa 5 giây: con đang đứng ở trang lỗi
+                if (!fromChild || !khayThat) return new PipeResponse { Ok = false, Error = "Chỉ ứng dụng AiiGrow trong tài khoản của con dùng được" };
+                var mien = WebPolicy.Sach(req.AppId);
+                if (_rt.Config is not { Paired: true } cfgVe || mien == null || TrangChanVi.Url(cfgVe.Server, mien, _rt.WebChanDangAp) == null) return new PipeResponse { Ok = false, Error = "Thiếu thông tin" };
+                using var han = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                han.CancelAfter(TimeSpan.FromSeconds(5));
+                try
+                {
+                    using var api = new ApiClient(cfgVe.Server, cfgVe.Token);
+                    var ve = await api.VeTrangChanAsync(mien, req.Kind, han.Token);
+                    _rt.VeTrang.Them(BeDangDung(now), mien);
+                    return new PipeResponse { Ok = true, Data = TrangChanVi.Url(cfgVe.Server, mien, _rt.WebChanDangAp, req.Kind, ve) };
+                }
+                catch (Exception e) when (e is ApiException or OperationCanceledException)
+                {
+                    _log.LogInformation("#1487 chưa xin được vé cho trang chặn {mien}: {m}", mien, e.Message);   // không ghi vé vào nhật ký
+                    return new PipeResponse { Ok = false, Error = "Chưa mở được trang xin" };
+                }
+            }
+
+            case PipeCmd.MayTrang:
+            {
+                if (!fromChild || !khayThat) return new PipeResponse { Ok = false, Error = "Chỉ ứng dụng AiiGrow trong tài khoản của con dùng được" };
+                if (_rt.Config is not { Paired: true } cfgTr) return new PipeResponse { Ok = false, Error = "Thiếu thông tin" };
+                var be = BeDangDung(now);
+                var gioiHan = _rt.BuildState(now).GioiHanLyDo != null;
+                var daKiem = (req.Note ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+                var tt = _rt.VeTrang.Ds(be).ToDictionary(m => m, m => _rt.TinhTrangTrang(m, now, gioiHan), StringComparer.OrdinalIgnoreCase);
+                // luật đã mở nhưng trình duyệt chưa chắc đã đọc luật mới ⇒ khay kiểm rồi mới báo «mở» (nút «Vào» bấm là vào được)
+                var choKiem = tt.Where(x => x.Value == SoVeTrang.Mo && !daKiem.Contains(x.Key, StringComparer.OrdinalIgnoreCase)).Select(x => x.Key).ToList();
+                foreach (var m in choKiem) tt.Remove(m);
+                if (_rt.VeTrang.CanBao(be, tt, now) is { } ds)
+                {
+                    try
+                    {
+                        using var api = new ApiClient(cfgTr.Server, cfgTr.Token);
+                        _rt.VeTrang.Nap(be, await api.BaoTrangChanAsync(ds, ct));
+                    }
+                    catch (ApiException e) { _rt.VeTrang.Hong(ds); _log.LogDebug("#1487 chưa báo được tình trạng trang: {m}", e.Message); }
+                }
+                return new PipeResponse { Ok = true, Data = string.Join(',', choKiem), Message = string.Join(',', _rt.VeTrang.Ds(be)) };
             }
 
             case PipeCmd.SyncNow:

@@ -960,10 +960,28 @@ public sealed class AgentRuntime
         // «Mở hết»: không trang nào tính phút, chỉ còn trang Ba Mẹ chặn
         var tinh = CheDoCon.La(p) ? new List<string>() : QuyTaiCho.MucTinhPhut(p).Where(m => !m.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)).ToList();
         if (tinh.Count == 0 && WebChanDangAp == null) return TrangXet.Khong;
-        var luat = new LuatTrang(WebChanDangAp, WebChoDangAp, WebChiChoPhepDangAp, WebMayChuDangAp, tinh,
-            QuyTaiCho.WebHetSao(p, giay, now).Count > 0, gioiHan, _webTheoLuat >= _policyAt);
+        var luat = LuatTrangNay(p, tinh, giay, now, gioiHan);
         var duocDem = _tabDem != null && string.Equals(_tabDem, _fgIdGoc, StringComparison.OrdinalIgnoreCase);
         return XetTrang.XetTab(_fgIdGoc, duocDem, _fgTieuDe, luat, NhanTrang, now);
+    }
+
+    private LuatTrang LuatTrangNay(Policy p, IReadOnlyCollection<string> tinh, double giay, DateTimeOffset now, bool gioiHan)
+        => new(WebChanDangAp, WebChoDangAp, WebChiChoPhepDangAp, WebMayChuDangAp, tinh, QuyTaiCho.WebHetSao(p, giay, now).Count > 0, gioiHan, _webTheoLuat >= _policyAt);
+
+    /// <summary>#1487: vé trang chặn dịch vụ đã xin cho bé đang dùng máy.</summary>
+    public SoVeTrang VeTrang { get; } = new();
+
+    /// <summary>#1487: trên máy lúc này <paramref name="mien"/> đang mở hay chặn, theo đúng luật đang áp vào trình duyệt (cùng cách xét tab con đang xem).</summary>
+    public string TinhTrangTrang(string mien, DateTimeOffset now, bool gioiHan)
+    {
+        lock (_gate)
+        {
+            if (_policy == null) return TrangXet.MaChuaCo;
+            if (MoTamDangMo(now)) return SoVeTrang.Mo;
+            var (p, giay) = PolicyChoBe();
+            var tinh = CheDoCon.La(p) ? new List<string>() : QuyTaiCho.MucTinhPhut(p).Where(m => !m.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)).ToList();
+            return new TrangXet(XetTrang.PhanLoai(mien, LuatTrangNay(p, tinh, giay, now, gioiHan)).Loai).MaLoai ?? SoVeTrang.Mo;
+        }
     }
 
     /// <summary>Con xem trang «Tính phút» ⇒ trừ sao tại máy như app, không chờ máy chủ (nhắc sắp hết, đếm ngược, mất mạng vẫn hết sao đúng lúc).</summary>

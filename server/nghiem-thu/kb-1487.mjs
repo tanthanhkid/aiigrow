@@ -38,6 +38,9 @@ export default async function () {
     await mo("a".repeat(43)); await sleep(800);
     kq.xet(await man() === "chu" && !(await song()) && await w.js(`getComputedStyle(document.querySelector(".trang-loi")).visibility`) === "visible", "vé sai ⇒ trang chữ, tiêu đề thường");
 
+    await w.js(`location.hash = "ve=${await capVe("chua_co")}"`);
+    kq.xet(await doiMan("chua_xin") && await song(), "trang chữ đang mở nhận vé mới (chỉ đổi phần sau dấu #) ⇒ thành màn xin, không cần tải lại", await man());
+
     // ---- chưa xin → chờ
     const ve = await capVe("chua_co");
     await mo(ve);

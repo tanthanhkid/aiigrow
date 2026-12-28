@@ -67,15 +67,22 @@ export function TrangXin({ trang, chu }: { trang: string; chu: ReactNode }) {
 
   // hỏi máy chủ đều đặn; tab ẩn hỏi thưa, quay lại tab thì hỏi ngay
   useEffect(() => {
-    phien.current = layPhien(trang);
-    if (!phien.current) { document.documentElement.classList.remove("co-ve"); return; }
-    datLyDo(nho.doc(oLyDo(trang)) ?? "");
-    let hen: ReturnType<typeof setTimeout>, dung = false;
+    let hen: ReturnType<typeof setTimeout> | undefined, dung = false;
     const vong = async () => { clearTimeout(hen); await goi("xem"); if (!dung && phien.current) { clearTimeout(hen); hen = setTimeout(vong, document.hidden ? HOI_AN_MS : HOI_MS); } };
     const hien = () => { if (!document.hidden && phien.current) void vong(); };
-    void vong();
+    const bat = () => {
+      phien.current = layPhien(trang);
+      if (!phien.current) { document.documentElement.classList.remove("co-ve"); return; }
+      hong.current = 0;
+      datLyDo(nho.doc(oLyDo(trang)) ?? "");
+      void vong();
+    };
+    // vé hết hạn lúc trang còn mở: khay đưa vé mới vào đúng địa chỉ này ⇒ trình duyệt chỉ đổi phần sau dấu #, không tải lại trang
+    const veMoi = () => { if (veTrongDiaChi(location.hash)) bat(); };
+    bat();
     document.addEventListener("visibilitychange", hien);
-    return () => { dung = true; clearTimeout(hen); document.removeEventListener("visibilitychange", hien); };
+    window.addEventListener("hashchange", veMoi);
+    return () => { dung = true; clearTimeout(hen); document.removeEventListener("visibilitychange", hien); window.removeEventListener("hashchange", veMoi); };
   }, [trang, goi]);
 
   // tiêu đề tab: có dấu «trang đang sống» khi hiện màn xin; về trang chữ thì trả tiêu đề máy chủ dựng

@@ -17,7 +17,8 @@ public static class TrangChanVi
     /// <summary>Địa chỉ trang chặn tiếng Việt cho <paramref name="mien"/> trên máy chủ <paramref name="mayChu"/>; thiếu / sai ⇒ null (khay giữ nền cũ, vẫn hiện hộp).</summary>
     /// <param name="webChan">Danh sách chặn đang áp: Ba Mẹ chặn tên miền chứa máy chủ (vd aiilab.vn) ⇒ trang chặn cũng bị chặn — không chuyển (null).</param>
     /// <param name="loai">Lý do đóng (<see cref="TrangXet.MaLoai"/>) để trang ghi đúng câu; «chưa có trong danh sách» ⇒ không thêm gì.</param>
-    public static string? Url(string? mayChu, string? mien, IEnumerable<string>? webChan = null, string? loai = null)
+    /// <param name="ve">#1487: vé của trang, đặt sau dấu # (trình duyệt không gửi phần này đi đâu). Sai dạng ⇒ bỏ, mở trang chữ.</param>
+    public static string? Url(string? mayChu, string? mien, IEnumerable<string>? webChan = null, string? loai = null, string? ve = null)
     {
         var m = WebPolicy.Sach(mien);
         if (m == null || string.IsNullOrWhiteSpace(mayChu)) return null;
@@ -31,7 +32,7 @@ public static class TrangChanVi
                 var c = (raw ?? "").Trim().ToLowerInvariant().TrimStart('*', '.');
                 if (c.Length > 0 && (host == c || host.EndsWith("." + c, StringComparison.Ordinal))) return null;
             }
-            return $"{goc.Scheme}://{goc.Authority}{Duong}?trang={Uri.EscapeDataString(m)}" + (loai is TrangXet.MaHetSao or TrangXet.MaGioiHan ? "&ly=" + loai : "");
+            return $"{goc.Scheme}://{goc.Authority}{Duong}?trang={Uri.EscapeDataString(m)}" + (loai is TrangXet.MaHetSao or TrangXet.MaGioiHan ? "&ly=" + loai : "") + (TrangChanSong.VeDung(ve) ? "#ve=" + ve : "");
         }
         catch (Exception e) when (e is UriFormatException or ApiException) { return null; }
     }
