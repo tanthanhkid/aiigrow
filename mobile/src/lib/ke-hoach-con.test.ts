@@ -11,9 +11,10 @@ const mocCua = (homNay: string): MocKh => {
 };
 const MOC = mocCua("2026-12-26");                              // thứ Bảy, cuối năm: tuần tới và tháng sau đều sang năm mới
 const tuoiCay = { ten: "Tưới cây", soLan: 3, cach: "anh" as const }, dan = { ten: "Tập đàn 15 phút", soLan: 3, cach: "ghi_am" as const }, boi = { ten: "Đi bơi", soLan: 1, cach: "anh" as const };
+const CHUA_LAM = { taskId: null, tinhTrang: null, guiDuoc: false, daLam: 0, saoDuoc: 0, luotCho: [], lamLai: null, tuChoi: null, soLanLo: 0 };
 const keHoach = (o: Partial<KeHoach> = {}): KeHoach => ({ id: "kh1", ...khoangCua("tuan", "2026-12-28"), trangThai: "cho_duyet", daDuyet: false, ban: 1, suaDuoc: true, batDauLuc: "2026-12-27T17:00:00.000Z", han: "2027-01-03T17:00:00.000Z", tongLan: 6, daLam: 0, saoDuoc: 0, batDauSau: 2, conNgay: 9,
   loiNhan: null, nguoiXuLy: null, xuLyLuc: null, guiLuc: "2026-12-26T12:30:00.000Z", saoToiDa: null,
-  viec: [tuoiCay, dan].map((v, i) => ({ ...v, id: `v${i + 1}`, sao: null, baMeBo: false, canSua: false, nhan: null, taskId: null, tinhTrang: null, guiDuoc: false, daLam: 0, saoDuoc: 0, luotCho: [], lamLai: null, tuChoi: null, soLanLo: 0 })), ...o });
+  viec: [tuoiCay, dan].map((v, i) => ({ ...v, id: `v${i + 1}`, sao: null, baMeBo: false, canSua: false, nhan: null, ...CHUA_LAM })), ...o });
 const loi = (ma: string, them?: Record<string, unknown>) => Object.assign(new Error(ma), { ma, them });
 
 test("khoảng và hạn đổi theo 1 ngày / 1 tuần / 1 tháng", () => {
@@ -123,7 +124,7 @@ test("mất phản hồi rồi con sửa tiếp: 409 da_gui ⇒ lấy lại kế
 test("sửa lại mà lần gửi trước mất phản hồi: gửi tiếp trên bản mới; máy khác sửa thì không đè", async () => {
   const lan1 = ghiLanGui(themViec(nhapTu(keHoach()), boi));
   const n = ghiLanGui(suaViec(lan1, "m1", { ...boi, soLan: 4 }));
-  const ban2 = keHoach({ ban: 2, viec: [...keHoach().viec, { ...boi, id: "v3", sao: null, baMeBo: false, canSua: false, nhan: "moi" }] });
+  const ban2 = keHoach({ ban: 2, viec: [...keHoach().viec, { ...boi, id: "v3", sao: null, baMeBo: false, canSua: false, nhan: "moi", ...CHUA_LAM }] });
   const m = mayChu(loi("da_sua_ban_moi", { ban: 2 }), ban2, keHoach({ ban: 3 }));
   assert.equal((await guiKeHoach(m.f, n)).loai, "xong");
   assert.deepEqual((m.goi[2][1]?.viec as { id?: string }[]).map((v) => v.id), ["v1", "v2", "v3"]);
@@ -168,7 +169,7 @@ test("đang lập mới mà kế hoạch của lần gửi mất phản hồi đ
 });
 
 test("mở lại bản sửa dở khác số bản: do máy này gửi thì nối tiếp, máy khác sửa thì lấy bản mới và báo", () => {
-  const kh = keHoach(), ban2 = keHoach({ ban: 2, viec: [{ ...kh.viec[0], soLan: 2 }, kh.viec[1], { ...boi, id: "v3", sao: null, baMeBo: false, canSua: false, nhan: "moi" }] });
+  const kh = keHoach(), ban2 = keHoach({ ban: 2, viec: [{ ...kh.viec[0], soLan: 2 }, kh.viec[1], { ...boi, id: "v3", sao: null, baMeBo: false, canSua: false, nhan: "moi", ...CHUA_LAM }] });
   const daGui = ghiLanGui(themViec(suaViec(nhapTu(kh), "v1", { ...tuoiCay, soLan: 2 }), boi)), sua = suaViec(daGui, "m1", { ...boi, soLan: 5 });
   assert.deepEqual(moLaiNhap(sua, kh), { nhap: sua, mat: false }, "cùng số bản ⇒ giữ nguyên");
   const noi = moLaiNhap(sua, ban2);
