@@ -417,6 +417,7 @@ public sealed class AgentRuntime
             // #433 A8: giây lẻ app «Tính phút» chưa gửi (dưới 1 phút / dòng — lần đồng bộ sau mới gửi) chưa nằm trong số sao vừa nhận ⇒ đếm sẵn vào quỹ,
             // không thì mỗi lần đồng bộ bé được chơi thêm tới 59 giây và hết sao khoá chậm một nhịp.
             if (!MoTamDangMo(DateTimeOffset.Now)) _quyGiay = Usage.GiayChuaGui(DateTimeOffset.Now, app => QuyTaiCho.TinhGio(p, app), _policyBe);
+            if (!MoTamDangMo(DateTimeOffset.Now)) _quyGiay += _soWeb.KhiNhanLuat(_policyBe, p.QuyConPhut);   // như trên, cho trang web «Tính phút»
             _offline = false;
             _offlineSince = null;
             _lastSyncAt = DateTimeOffset.Now;
@@ -929,11 +930,56 @@ public sealed class AgentRuntime
     /// <summary>#771: tab trình duyệt đang xem — hàng đợi giây theo tiêu đề.</summary>
     public readonly TabDangXem TabXem = new();
 
-    /// <summary>#741: tab tiền cảnh của trình duyệt đang là trang Ba Mẹ chặn ⇒ tên miền (chỉ lệnh Foreground của khay thật phiên Con gọi; tính ngoài khoá chung).</summary>
-    public string? TrangChanDangXem()
+    /// <summary>#1477: tiêu đề tab ⇒ trang, theo lịch sử trình duyệt (WebHistoryWorker nạp).</summary>
+    public readonly NhanTrang NhanTrang = new();
+    private readonly SoWebTaiMay _soWeb = new();
+    private DateTimeOffset? _webTheoLuat;
+    private string? _tabDem;
+
+    /// <summary>AgentWorker báo trình duyệt tiền cảnh mà nó ĐANG ghi giây tab (null = không ghi) — chỉ khi đó mới nhận trang theo lịch sử và trừ sao web tại máy.</summary>
+    public void DatTabDem(string? exe) { lock (_gate) _tabDem = exe; }
+
+    /// <summary>Mốc của luật đang giữ — WebGuardWorker báo lại bằng <see cref="DaApWeb"/> khi danh sách web đã theo luật này.</summary>
+    public DateTimeOffset LuatLuc { get { lock (_gate) return _policyAt; } }
+    public void DaApWeb(DateTimeOffset? luatLuc) { lock (_gate) _webTheoLuat = luatLuc; }
+
+    public double WebDaDem { get { lock (_gate) return _soWeb.Tong; } }
+    public void WebDaGui(double tong) { lock (_gate) _soWeb.DaGui(tong); }
+
+    /// <summary>Tab đang xem chưa nhận ra là trang nào và luật hiện có cần biết ⇒ nên đọc lại lịch sử.</summary>
+    public bool CanDocTenTrang(DateTimeOffset now)
     {
-        var (exe, tieuDe) = GetTabTienCanh();
-        return TabDangXem.CoTrangChan(exe) ? TrangChanWeb.TimMien(tieuDe, WebChanDangAp, WebChoDangAp, WebChiChoPhepDangAp, WebMayChuDangAp) : null;
+        lock (_gate) if (_policy == null || !TabDangXem.LaTrinhDuyet(_fgIdGoc) || (DateTimeOffset.UtcNow - _fgAt).TotalSeconds >= 20) return false;
+        return NhanTrang.CanDoc(now);
+    }
+
+    /// <summary>#1477–#1480: trang con đang xem thuộc loại nào. Gọi trong khoá.</summary>
+    private TrangXet XetTrangDangXem(Policy p, double giay, DateTimeOffset now, bool gioiHan)
+    {
+        if (MoTamDangMo(now) || (DateTimeOffset.UtcNow - _fgAt).TotalSeconds >= 20) return TrangXet.Khong;
+        // «Mở hết»: không trang nào tính phút, chỉ còn trang Ba Mẹ chặn
+        var tinh = CheDoCon.La(p) ? new List<string>() : QuyTaiCho.MucTinhPhut(p).Where(m => !m.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (tinh.Count == 0 && WebChanDangAp == null) return TrangXet.Khong;
+        var luat = new LuatTrang(WebChanDangAp, WebChoDangAp, WebChiChoPhepDangAp, WebMayChuDangAp, tinh,
+            QuyTaiCho.WebHetSao(p, giay, now).Count > 0, gioiHan, _webTheoLuat >= _policyAt);
+        var duocDem = _tabDem != null && string.Equals(_tabDem, _fgIdGoc, StringComparison.OrdinalIgnoreCase);
+        return XetTrang.XetTab(_fgIdGoc, duocDem, _fgTieuDe, luat, NhanTrang, now);
+    }
+
+    /// <summary>Con xem trang «Tính phút» ⇒ trừ sao tại máy như app, không chờ máy chủ (nhắc sắp hết, đếm ngược, mất mạng vẫn hết sao đúng lúc).</summary>
+    public void DemWeb(DateTimeOffset now, double giay, string? con)
+    {
+        lock (_gate)
+        {
+            if (_policy == null || giay <= 0) return;
+            var (p, da) = PolicyChoBe();
+            if (QuyTaiCho.TinhGio(p, _fgId) || QuyTaiCho.ConPhut(p, da) is not > 0) return;   // cả trình duyệt là app «Tính phút» ⇒ CountUsage đã trừ
+            if (!XetTrangDangXem(p, da, now, false).DangChoiTinhPhut) return;
+            if (con != null && !ReferenceEquals(p, _policy)) _giayBe[con] = (_giayBe.TryGetValue(con, out var g) ? g : 0) + giay;
+            else { _quyGiay += giay; _soWeb.Dem(_policyBe, giay); }
+            _quyChoGhi += giay;
+            if (_quyChoGhi >= 60) LuuQuy();
+        }
     }
 
     /// <summary>#771: (exe gốc, tiêu đề cửa sổ) tiền cảnh khay báo gần nhất.</summary>
@@ -1125,10 +1171,16 @@ public sealed class AgentRuntime
             var fgTuoi = (DateTimeOffset.UtcNow - _fgAt).TotalSeconds < 20;
             s.DangChoiTinhPhut = !s.MoHet && !moTam && fgTuoi && !string.IsNullOrEmpty(_fgId) && LaTinhPhut(_fgId!, pBe) && _fgId != UsageTracker.KhongRo;
             s.AppDangChoi = s.DangChoiTinhPhut ? TrayView.FriendlyAppName(_fgId, _fgName, TenAppMay) : null;
+            // #1478: chơi trên web thì tiền cảnh là trình duyệt ⇒ xét trang đang xem
+            var trang = XetTrangDangXem(pBe, giayBe, now, s.GioiHanLyDo != null);
+            if (s.NguoiDung != LoaiNguoiDung.Con && trang.Nguon == NguonTrang.DangMo) trang = TrangXet.Khong;   // Ba Mẹ đang dùng máy: không đụng trang đang mở
+            s.TrangXem = trang;
+            var webTinh = !s.DangChoiTinhPhut && trang.DangChoiTinhPhut && trang.ChacChan;   // chưa chắc là trang nào ⇒ không nhắc / đếm ngược đè lên bài đang làm
+            if (webTinh) { s.DangChoiTinhPhut = true; s.AppDangChoi = XetTrang.Ten(trang.Mien); }
             // #810: app đã trừ sao theo sổ máy chủ (cùng danh sách web Ba Mẹ) + app «Không tính phút» đếm tại máy; máy chủ cũ ⇒ đếm tại máy
             s.DungTheoApp = SaoView.DungTheoMayChu(soHomNay ? pBe.SoSao?.AppHomNay : null,
                 Usage.DungHomNay(now, con: s.NguoiDung == LoaiNguoiDung.Con && !s.MayRieng ? s.BeId : null), pBe.LearningApps,
-                (s.PhutChoiHomNay ?? 0) - (pBe.SoSao?.PhutChoiHomNay ?? 0), s.DangChoiTinhPhut ? _fgId : null, s.AppDangChoi);
+                (s.PhutChoiHomNay ?? 0) - (pBe.SoSao?.PhutChoiHomNay ?? 0), webTinh ? trang.Mien : s.DangChoiTinhPhut ? _fgId : null, s.AppDangChoi);
             // #307: dịch vụ giải tên hiển thị (danh sách app máy) — khay hiện đúng tên này, không tra bảng
             var tenMay = TenAppMay;
             s.TenAppDuocPhep = s.AppDuocPhep.Select(m => TrayView.FriendlyAppName(m, null, tenMay)).ToList();

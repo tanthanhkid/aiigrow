@@ -295,7 +295,7 @@ internal static class UI
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hWnd, System.Text.StringBuilder sb, int max);
     private static string TieuDe(IntPtr h)
     {
-        var sb = new System.Text.StringBuilder(256);
+        var sb = new System.Text.StringBuilder(512);   // bằng TieuDeTrinhDuyet: hai bên so tiêu đề với nhau (#1477)
         return GetWindowText(h, sb, sb.Capacity) > 0 ? sb.ToString().Trim() : "";
     }
 
@@ -327,7 +327,20 @@ internal static class UI
     [StructLayout(LayoutKind.Sequential)] private struct INPUT { public uint type; public InputUnion u; }
     [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint n, INPUT[] inputs, int size);
     private const uint KEYEVENTF_KEYUP = 0x2, KEYEVENTF_UNICODE = 0x4;
-    private const ushort VK_CONTROL = 0x11, VK_L = 0x4C, VK_DELETE = 0x2E, VK_RETURN = 0x0D;
+    private const ushort VK_CONTROL = 0x11, VK_L = 0x4C, VK_DELETE = 0x2E, VK_RETURN = 0x0D, VK_ESCAPE = 0x1B, VK_F11 = 0x7A;
+
+    [StructLayout(LayoutKind.Sequential)] private struct KhungCuaSo { public int Trai, Tren, Phai, Duoi; }
+    [DllImport("user32.dll", EntryPoint = "GetWindowRect")] private static extern bool LayKhungCuaSo(IntPtr h, out KhungCuaSo r);
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] private static extern int LayKieuCuaSo(IntPtr h, int i);
+
+    /// <summary>Cửa sổ trình duyệt đang toàn màn hình (video phóng to / F11): phủ kín màn và không có thanh tiêu đề ⇒ không có thanh địa chỉ để gõ.</summary>
+    private static bool ToanManHinh(IntPtr h)
+    {
+        const int GwlStyle = -16, WsCaption = 0x00C00000;
+        if ((LayKieuCuaSo(h, GwlStyle) & WsCaption) == WsCaption || !LayKhungCuaSo(h, out var r)) return false;
+        var m = Screen.FromHandle(h).Bounds;
+        return r.Trai <= m.Left && r.Tren <= m.Top && r.Phai >= m.Right && r.Duoi >= m.Bottom;
+    }
 
     private static INPUT Phim(ushort vk, bool len) => new() { type = 1, u = new InputUnion { ki = new KEYBDINPUT { wVk = vk, dwFlags = len ? KEYEVENTF_KEYUP : 0 } } };
     private static INPUT Chu(char c, bool len) => new() { type = 1, u = new InputUnion { ki = new KEYBDINPUT { wScan = c, dwFlags = KEYEVENTF_UNICODE | (len ? KEYEVENTF_KEYUP : 0) } } };
@@ -336,17 +349,29 @@ internal static class UI
     /// <summary>#741: tab tiền cảnh vẫn là trang lỗi chặn (tiếng Anh) của <paramref name="mien"/> ⇒ gõ <paramref name="url"/> (trang chặn tiếng Việt của AiiGrow)
     /// vào thanh địa chỉ: Ctrl+L (Edge / Chrome / Cốc Cốc / Brave / Firefox đều đưa con trỏ vào thanh địa chỉ), chữ unicode (không qua bộ gõ tiếng Việt,
     /// không đụng clipboard của bé), Delete bỏ phần gợi ý tự điền, Enter. Bé đã sang cửa sổ / tab khác ⇒ không làm gì, trả false. Gọi NGOÀI luồng giao diện.</summary>
-    public static bool ChuyenTabChan(string mien, string url)
+    /// <param name="tieuDeDangMo">#1477: trang thật còn mở (video đang phát) ⇒ tiêu đề tab dịch vụ vừa xét; chỉ gõ khi cửa sổ vẫn ở đúng tab đó. null = trang lỗi chặn.</param>
+    public static bool ChuyenTabChan(string mien, string url, string? tieuDeDangMo = null)
     {
         try
         {
             var h = GetForegroundWindow();
             if (h == IntPtr.Zero) return false;
             var (id, _) = Foreground();
-            if (!AiiGrow.Core.TabDangXem.CoTrangChan(id) || !AiiGrow.Core.TrangChanVi.VanLaTrangChan(TieuDe(h), mien)) return false;
+            bool DungTab() => GetForegroundWindow() == h && (tieuDeDangMo == null
+                ? AiiGrow.Core.TrangChanVi.VanLaTrangChan(TieuDe(h), mien) : AiiGrow.Core.TrangChanVi.CungTab(TieuDe(h), tieuDeDangMo));
+            if (!AiiGrow.Core.TabDangXem.CoTrangChan(id) || !DungTab()) return false;
+            // video phóng to: Esc thoát; trình duyệt tự phóng to (F11): F11 thoát
+            foreach (var phim in new[] { VK_ESCAPE, VK_F11 })
+            {
+                if (!ToanManHinh(h)) break;
+                if (!Gui(Phim(phim, false), Phim(phim, true))) return false;
+                Thread.Sleep(500);
+                if (!DungTab()) return false;
+            }
+            if (ToanManHinh(h)) return false;
             if (!Gui(Phim(VK_CONTROL, false), Phim(VK_L, false), Phim(VK_L, true), Phim(VK_CONTROL, true))) return false;
             Thread.Sleep(150);   // thanh địa chỉ nhận tiêu điểm trước khi chữ tới
-            if (GetForegroundWindow() != h) return false;
+            if (!DungTab()) return false;
             var chu = new List<INPUT>(url.Length * 2);
             foreach (var c in url) { chu.Add(Chu(c, false)); chu.Add(Chu(c, true)); }
             if (!Gui(chu.ToArray())) return false;

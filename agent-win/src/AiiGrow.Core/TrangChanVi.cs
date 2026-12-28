@@ -16,7 +16,8 @@ public static class TrangChanVi
 
     /// <summary>Địa chỉ trang chặn tiếng Việt cho <paramref name="mien"/> trên máy chủ <paramref name="mayChu"/>; thiếu / sai ⇒ null (khay giữ nền cũ, vẫn hiện hộp).</summary>
     /// <param name="webChan">Danh sách chặn đang áp: Ba Mẹ chặn tên miền chứa máy chủ (vd aiilab.vn) ⇒ trang chặn cũng bị chặn — không chuyển (null).</param>
-    public static string? Url(string? mayChu, string? mien, IEnumerable<string>? webChan = null)
+    /// <param name="loai">Lý do đóng (<see cref="TrangXet.MaLoai"/>) để trang ghi đúng câu; «chưa có trong danh sách» ⇒ không thêm gì.</param>
+    public static string? Url(string? mayChu, string? mien, IEnumerable<string>? webChan = null, string? loai = null)
     {
         var m = WebPolicy.Sach(mien);
         if (m == null || string.IsNullOrWhiteSpace(mayChu)) return null;
@@ -30,9 +31,16 @@ public static class TrangChanVi
                 var c = (raw ?? "").Trim().ToLowerInvariant().TrimStart('*', '.');
                 if (c.Length > 0 && (host == c || host.EndsWith("." + c, StringComparison.Ordinal))) return null;
             }
-            return $"{goc.Scheme}://{goc.Authority}{Duong}?trang={Uri.EscapeDataString(m)}";
+            return $"{goc.Scheme}://{goc.Authority}{Duong}?trang={Uri.EscapeDataString(m)}" + (loai is TrangXet.MaHetSao or TrangXet.MaGioiHan ? "&ly=" + loai : "");
         }
         catch (Exception e) when (e is UriFormatException or ApiException) { return null; }
+    }
+
+    /// <summary>Cửa sổ vẫn đang ở đúng tab đã xét (#1477): cùng tiêu đề, không tính số thông báo «(3)» và tên trình duyệt.</summary>
+    public static bool CungTab(string? tieuDe, string? tieuDeDaXet)
+    {
+        var a = TabDangXem.ChuanHoa(tieuDe);
+        return a.Length > 0 && a == TabDangXem.ChuanHoa(tieuDeDaXet);
     }
 
     /// <summary>Tiêu đề cửa sổ trình duyệt ĐANG tiền cảnh vẫn là trang lỗi chặn của <paramref name="mien"/> (tiêu đề = địa chỉ trang đó)? Chỉ khi đó mới gõ địa chỉ

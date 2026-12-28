@@ -65,7 +65,27 @@ public sealed class WebHistoryWorker : BackgroundService
             var tong = _rt?.TabXem.TongGiayGhi ?? 0;
             var cho = NhipWeb.Chon(tongTruoc, tong);
             tongTruoc = tong;
-            try { await Task.Delay(cho, ct); } catch (OperationCanceledException) { break; }
+            try { await ChoHoacDocTen(cho, ct); } catch (OperationCanceledException) { break; }
+        }
+    }
+
+    /// <summary>#1477: trong lúc chờ lượt gửi sau, tab đang xem có tiêu đề chưa nhận ra ⇒ đọc lại lịch sử (chỉ để biết là trang nào, không gửi gì).</summary>
+    private async Task ChoHoacDocTen(TimeSpan cho, CancellationToken ct)
+    {
+        for (var den = Environment.TickCount64 + (long)cho.TotalMilliseconds; ;)
+        {
+            var con = den - Environment.TickCount64;
+            if (con <= 0) return;
+            await Task.Delay((int)Math.Min(con, 4000), ct);
+            if (_rt?.CanDocTenTrang(DateTimeOffset.Now) != true) continue;
+            try
+            {
+                var luc = DateTimeOffset.Now;
+                if (_store.Load() is not { Paired: true } cfg) continue;
+                var visits = _src.Doc(ChromiumHistorySource.HoSoCanDoc(cfg), WebHistory.MocDoc(luc));
+                _rt.NhanTrang.Nap(visits, luc, _src.DocDu, _src.Thieu);
+            }
+            catch (Exception e) when (e is not OperationCanceledException) { _log.LogDebug("Đọc lại lịch sử web lỗi: {m}", e.Message); }
         }
     }
 
@@ -79,7 +99,10 @@ public sealed class WebHistoryWorker : BackgroundService
         try { host = new Uri(ApiClient.NormalizeServer(cfg.Server)).Host; } catch { }
         var tz = PolicyParser.TryParse(cfg.LastPolicyJson, out var pol) ? pol?.Tz : null;   // #703
         NgayGiaDinh.DangKy(tz, pol?.TzPhut);
-        var visits = _src.Doc(hoSo, WebHistory.MocDoc(DateTimeOffset.Now));
+        var webDaDem = _rt?.WebDaDem ?? 0;   // chốt TRƯỚC khi quy sổ tab: giây đếm sau mốc này để lượt sau
+        var lucDoc = DateTimeOffset.Now;
+        var visits = _src.Doc(hoSo, WebHistory.MocDoc(lucDoc));
+        _rt?.NhanTrang.Nap(visits, lucDoc, _src.DocDu, _src.Thieu);
         Dictionary<(string Ngay, string Mien), double>? giayTab = null;
         HashSet<string>? ngayTheoDoi = null;
         Dictionary<string, double>? chuaQuy = null;
@@ -96,10 +119,11 @@ public sealed class WebHistoryWorker : BackgroundService
         var ds = WebHistory.TongHop(visits, host is null ? null : WebDomain.GocTuHost(host), tz, giayTab, ngayTheoDoi, chuaQuy);
         if (ds.Count == 0) return;
         var vt = string.Join("\n", ds.Select(x => $"{x.Ngay}|{x.TenMien}|{x.SoLan}|{x.Giay}"));
-        if (vt == _daGui) return;
+        if (vt == _daGui) { _rt?.WebDaGui(webDaDem); return; }
         using var c = new WebHistoryClient(cfg.Server, cfg.Token);
         foreach (var lo in ds.Chunk(400)) await c.GuiAsync(lo, ct);
         _daGui = vt;
+        _rt?.WebDaGui(webDaDem);
         _rt?.RequestSyncSoon();   // #744: sao / chặn theo phút web vừa gửi — nhận Policy mới ngay, không đợi nhịp đồng bộ
         _log.LogInformation("Đã gửi lịch sử web: {n} dòng (tên miền × ngày)", ds.Count);
     }

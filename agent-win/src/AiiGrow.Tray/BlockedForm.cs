@@ -63,14 +63,37 @@ internal sealed class BlockedForm : FormMuot, IHopApp
     public event Action? XinVay;
     /// <summary>16/11 (#307, them-vc4dmaei → them-bxw40sw9): Con bấm «Xin Ba Mẹ thêm …» ⇒ khay mở hộp «Xin thêm …» (chip nhóm + lời nhắn) — (mục, tên).</summary>
     public event Action<string, string>? XinThem;
+    /// <summary>#1479: lời xin mở trang được lưu lại chờ mạng (chưa có mã) — vào lại trang lúc còn mất mạng thì khay không cho lưu lần hai.</summary>
+    public event Action? XinChoMang;
+
+    // #1480: hộp trang web tự bật lúc con đang gõ địa chỉ ⇒ tiêu điểm nằm ở ô trống này, Enter không rơi vào nút xin; con bấm Tab là tới nút.
+    private sealed class OGiuPhim : Control
+    {
+        public OGiuPhim() { SetStyle(ControlStyles.Selectable, true); TabStop = true; TabIndex = 0; Size = new Size(1, 1); BackColor = UI.Paper; AccessibleRole = AccessibleRole.None; }
+    }
+    private readonly OGiuPhim? _giuPhim;
+    private bool _daCham;   // con đã Tab / bấm nút trong hộp ⇒ từ đó chọn sẵn nút như hộp thường
+    private long _veLuc;
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (_giuPhim != null)
+        {
+            var k = keyData & Keys.KeyCode;
+            if (k is Keys.Enter or Keys.Space && Environment.TickCount64 - _veLuc < HopTrangView.NuotPhimMs) return true;
+            if (k == Keys.Tab) _daCham = true;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
+    }
 
     /// <param name="appId">Định danh app vừa bị đóng (roblox.exe) hoặc tên miền (web).</param>
     /// <param name="boiBaMe">App Ba Mẹ đặt «Chặn» ⇒ không tự gửi, chỉ có nút xin.</param>
     /// <param name="daXin">Lời xin cho app này đã gửi trong phiên khay ⇒ không tự gửi lại.</param>
+    /// <param name="choId">#1479: lời xin đã gửi, Ba Mẹ chưa trả lời ⇒ mở thẳng màn «đang chờ» và hỏi tiếp kết quả. <paramref name="daLuu"/>: đã lưu chờ mạng.</param>
     /// <param name="appTinhPhut">Mục «Tính phút» (tô vàng trong danh sách của con); <paramref name="appDuocPhep"/> = «Không tính phút» (tô xanh).</param>
     public BlockedForm(string? appId, string? appName, bool boiBaMe, bool offline, IReadOnlyList<string>? appDuocPhep = null, bool web = false, bool daXin = false,
         IReadOnlyList<string>? appTinhPhut = null, double? phutCon = null, BoSo? so = null, bool hetSao = false, (string Tieu, string Phu, string Dong)? gioiHan = null,
-        IReadOnlyList<string>? tenDuocPhep = null, IReadOnlyList<string>? tenTinhPhut = null)
+        IReadOnlyList<string>? tenDuocPhep = null, IReadOnlyList<string>? tenTinhPhut = null, string? choId = null, DateTimeOffset? choLuc = null, bool daLuu = false)
     {
         _tenDuocPhep = tenDuocPhep;
         _tenTinhPhut = tenTinhPhut;
@@ -101,6 +124,13 @@ internal sealed class BlockedForm : FormMuot, IHopApp
             Padding = new Padding(UI.Px(24), UI.Px(18), UI.Px(24), UI.Px(14)), Margin = Padding.Empty, BackColor = UI.Paper,
         };
         _msg = UI.Text("", 10f, false, UI.Error, _w);
+        if (web)
+        {
+            _giuPhim = new OGiuPhim();
+            Controls.Add(_giuPhim);
+            _flow.TabIndex = 1;
+            Shown += (_, _) => _veLuc = Environment.TickCount64;
+        }
         Controls.Add(_flow);
         SizeChanged += (_, _) => { if (IsHandleCreated) GiuaManHinh(); };
 
@@ -111,21 +141,31 @@ internal sealed class BlockedForm : FormMuot, IHopApp
         // gỡ lớp mờ khi hộp ẩn / quá 45 giây; lớp mờ không bao giờ sống lâu hơn hộp.
         _giuPhu.Tick += (_, _) => GiuLopPhu();
         HandleDestroyed += (_, _) => BoLopPhu();
-        FormClosed += (_, _) => { _dong = true; if (_duyet != null && _id != null && _appId != null) XinThemForm.GhiTep(_id, _ten, _appId, Kieu, _beXin); _poll.Stop(); _poll.Dispose(); _giuPhu.Stop(); _giuPhu.Dispose(); BoLopPhu(); };
+        FormClosed += (_, _) => { _dong = true; if (_choId != null) XinThemForm.DangTheoDoi.Remove(_choId); if (_duyet != null && _id != null && _appId != null) XinThemForm.GhiTep(_id, _ten, _appId, Kieu, _beXin); _poll.Stop(); _poll.Dispose(); _giuPhu.Stop(); _giuPhu.Dispose(); BoLopPhu(); };
         _poll.Tick += async (_, _) => await PollAsync();
 
+        _daLuu = daLuu;
         if (hetSao) Ve(Buoc.HetSao);
+        else if (choId != null)
+        {
+            _choId = _id = choId;
+            _guiLuc = choLuc ?? _guiLuc;
+            _beXin = XinThemForm.BeIdHienTai?.Invoke();
+            XinThemForm.DangTheoDoi.Add(choId);   // hộp tự hỏi ⇒ khay không báo thêm bóng cho cùng lời xin
+            Ve(Buoc.DaGui);
+            Shown += async (_, _) => { _poll.Start(); await PollAsync(); };
+        }
         else if (offline) Ve(Buoc.MatMang);
         else if (_tuGui) { Ve(Buoc.DaGui); Shown += async (_, _) => await GuiAsync(); }
         else Ve(Buoc.ChuaMo);
     }
 
     /// <summary>15/11 (them-zxuekzer): app «Tính phút» bị đóng vì hết sao ⇒ «Hết sao rồi · Con dùng hết sao · Roblox sắp đóng».</summary>
-    public static BlockedForm HetSao(string appId, string? appName) => new(appId, appName, boiBaMe: true, offline: false, hetSao: true);
+    public static BlockedForm HetSao(string appId, string? appName, bool web = false) => new(appId, appName, boiBaMe: true, offline: false, web: web, hetSao: true);
 
     /// <summary>16/11 (#302): app «Tính phút» bị đóng vì đang nghỉ giữa hai lượt / đã chơi đủ hôm nay (còn sao) ⇒ «Nghỉ một chút · chơi tiếp lúc HH:MM».</summary>
-    public static BlockedForm GioiHan(string appId, string? appName, (string Tieu, string Phu, string Dong) chu)
-        => new(appId, appName, boiBaMe: true, offline: false, hetSao: true, gioiHan: chu);
+    public static BlockedForm GioiHan(string appId, string? appName, (string Tieu, string Phu, string Dong) chu, bool web = false)
+        => new(appId, appName, boiBaMe: true, offline: false, web: web, hetSao: true, gioiHan: chu);
 
 
     /// <summary>#777: mỗi giây — hộp còn hiện và lớp mờ chưa quá hạn ⇒ đặt lớp mờ lại dưới hộp, hộp lên trước; không thì gỡ lớp mờ.</summary>
@@ -165,6 +205,8 @@ internal sealed class BlockedForm : FormMuot, IHopApp
     public string? Muc => _appId;
     /// <summary>Bé đã gửi lời xin, hộp đang chờ Ba Mẹ trả lời (hộp tự báo kết quả).</summary>
     public bool DangChoBaMe => _buoc == Buoc.DaGui;
+    /// <summary>Hộp «Hết sao rồi» / «Nghỉ một chút».</summary>
+    public bool LaHopHetSao => _buoc == Buoc.HetSao;
 
     // #963: mỗi app một hộp — hộp mất mạng / đã lưu lời xin (Ba Mẹ có thể đang đọc mã) không thuộc luật này
     public string? MucHop => _buoc is Buoc.MatMang or Buoc.DaLuu ? null : _appId;
@@ -350,7 +392,9 @@ internal sealed class BlockedForm : FormMuot, IHopApp
         }
         _flow.Controls.Add(_msg);
         _flow.ResumeLayout(true);
-        FocusHop.ChonLai(this);   // #996: màn kết quả tới khi hộp đang mở (focus cũ đã bị bỏ) ⇒ Tab / Enter tới được «Xin lại»
+        _veLuc = Environment.TickCount64;
+        if (_giuPhim != null && !_daCham) ActiveControl = _giuPhim;   // #1480
+        else FocusHop.ChonLai(this);   // #996: màn kết quả tới khi hộp đang mở (focus cũ đã bị bỏ) ⇒ Tab / Enter tới được «Xin lại»
     }
 
     /// <summary>Mục là tên miền (y8.com) chứ không phải app (.exe / gói Store).</summary>
@@ -379,11 +423,18 @@ internal sealed class BlockedForm : FormMuot, IHopApp
     {
         if (_busy || string.IsNullOrEmpty(_appId)) return;
         _busy = true;
+        _daCham = true;
         _guiLuc = DateTimeOffset.Now;
         _beXin = XinThemForm.BeIdHienTai?.Invoke();
         var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.XinDuyet, AppId = _appId, AppName = _ten, Kieu = _web ? XinThemChonView.KieuWeb : null }   /* #741: trang chặn ⇒ lời xin «mo_web» */);
         _busy = false;
-        if (_dong || IsDisposed) return;
+        if (_dong || IsDisposed)
+        {
+            // đóng hộp ngay sau khi bấm: lời xin vẫn đã đi ⇒ khay theo dõi tiếp
+            if (_web && r.Ok && r.Status == "cho_mang") XinChoMang?.Invoke();
+            else if (_web && r.Ok && !string.IsNullOrEmpty(r.Id) && KetQuaXinView.Doc(r.KetQua?.KetQua, r.Status) == KetQuaXinView.Loai.Cho) XinThemForm.GhiTep(r.Id, _ten, _appId, Kieu, _beXin);
+            return;
+        }
         var (daGui, loi) = ManChanView.KetQuaGui(r.Ok, r.Error);
         if (!daGui && r.Status == XinMoView.BoQua && !_web) { _boQua = true; Ve(Buoc.ChuaMo); _msg.Text = XinMoView.BoQuaCau; return; }   // #741: hiện nút nhắn Ba Mẹ thay nút xin
         if (!daGui)
@@ -403,6 +454,7 @@ internal sealed class BlockedForm : FormMuot, IHopApp
             _choMang = int.TryParse(r.Message, out var n) ? n : 1;
             _daLuu = true;
             if (_appId != null) DaXin?.Invoke(_appId);
+            if (_web) XinChoMang?.Invoke();
             Ve(Buoc.DaLuu);
             return;
         }
@@ -413,6 +465,13 @@ internal sealed class BlockedForm : FormMuot, IHopApp
         BoDuyet();
         if (kq is KetQuaXinView.Loai.DaThem or KetQuaXinView.Loai.MoTam) { Ve(Buoc.DaGui); NhanDuyet(kq); return; }
         if (kq != KetQuaXinView.Loai.Cho) { VeKetQua(kq); return; }
+        if (_web && _appId != null && !string.IsNullOrEmpty(_id))
+        {
+            // #1479: ghi vào tệp lời xin đang chờ ⇒ đóng hộp, khởi động lại máy rồi vào lại trang vẫn thấy «đang chờ»; hộp đóng thì khay hỏi tiếp
+            _choId = _id;
+            XinThemForm.DangTheoDoi.Add(_id);
+            XinThemForm.GhiTep(_id, _ten, _appId, Kieu, _beXin);
+        }
         Ve(Buoc.DaGui);
         if (!string.IsNullOrEmpty(_id)) _poll.Start();
     }
@@ -421,6 +480,8 @@ internal sealed class BlockedForm : FormMuot, IHopApp
     // Đóng hộp lúc này ⇒ lời xin vào tệp theo dõi của khay (FormClosed), áp xong khay báo Con.
     private sealed record Duyet(KetQuaXinView.Loai Kq, DateTimeOffset Luc);
     private Duyet? _duyet;
+    private string? _choId;   // lời xin trang web đang chờ, có trong tệp khay theo dõi
+    private readonly DemLoiHoi _loiHoi = new(3);
     private string? _beXin;   // bé đã gửi lời xin — hộp có thể đóng vì máy vừa đổi bé
     private string Kieu => _web ? XinThemChonView.KieuWeb : XinThemChonView.KieuApp;
 
@@ -456,7 +517,9 @@ internal sealed class BlockedForm : FormMuot, IHopApp
         _busy = true;
         var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.Status, Id = _id });
         _busy = false;
-        if (!r.Ok || _dong || IsDisposed) return;
+        if (_dong || IsDisposed) return;
+        if (_loiHoi.Ghi(r)) { _poll.Stop(); VeKetQua(KetQuaXinView.Loai.HetHan); return; }   // máy chủ không còn lời xin này ⇒ về nút xin, không chờ mãi
+        if (!r.Ok) return;
         var kq = KetQuaXinView.Doc(r.KetQua?.KetQua, r.Status);
         if (kq == KetQuaXinView.Loai.Cho) return;
         _kq = r.KetQua;
@@ -467,6 +530,13 @@ internal sealed class BlockedForm : FormMuot, IHopApp
 
     private void VeKetQua(KetQuaXinView.Loai kq)
     {
+        if (kq != KetQuaXinView.Loai.Cho && _choId is { } xong)
+        {
+            // Ba Mẹ đã trả lời / lời xin hết hạn ⇒ con xin lại được
+            _choId = null;
+            XinThemForm.DangTheoDoi.Remove(xong);
+            try { XinAppWebCho.Xoa(XinThemForm.TepXinCho, xong, DateTimeOffset.Now); } catch { }
+        }
         switch (kq)
         {
             case KetQuaXinView.Loai.DaThem: Ve(Buoc.Duoc); break;

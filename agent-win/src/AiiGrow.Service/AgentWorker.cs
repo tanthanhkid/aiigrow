@@ -366,14 +366,22 @@ public sealed class AgentWorker : BackgroundService
         var be = _rt.DangNhap() is { Loai: LoaiNguoiDung.Con, ConId: { Length: > 0 } c } ? c : null;   // 15/11 (#267): phút ghi theo bé
         _rt.CountUsage(now, fresh ? id! : UsageTracker.KhongRo, fresh ? (name ?? id!) : "Không rõ", elapsed, be);
         // #771: tiền cảnh là trình duyệt ⇒ giây cộng cho TAB ĐANG XEM (tiêu đề cửa sổ), không cho tab mở sẵn / tab nền — phía lịch sử web dùng số này
-        if (fresh) GhiTabTienCanh(now, elapsed, phienCon);
+        if (fresh)
+        {
+            if (GhiTabTienCanh(now, elapsed, phienCon)) _rt.DemWeb(now, elapsed, be);   // #1477 / #1478: SAU khi ghi sổ tab — giây đã đếm phải có trong lượt gửi lịch sử kế tiếp
+        }
     }
 
-    private void GhiTabTienCanh(DateTimeOffset now, double elapsed, int phienCon)
+    /// <returns>Giây có được ghi cho tab không. Sao web trừ tại máy (<see cref="AgentRuntime.DemWeb"/>) phải theo đúng kết quả này, không thì trừ rồi trả lại.</returns>
+    private bool GhiTabTienCanh(DateTimeOffset now, double elapsed, int phienCon)
     {
         var (exe, tieuDe) = _rt.GetTabTienCanh();
-        if (!CocCoc.DuocTinh(exe, () => WindowsProcessControl.DuongDanTheoTen(phienCon, CocCoc.Exe))) return;   // #1476: «browser.exe» không phải Cốc Cốc
+        var duoc = TabDangXem.LaTrinhDuyet(exe)
+            && CocCoc.DuocTinh(exe, () => WindowsProcessControl.DuongDanTheoTen(phienCon, CocCoc.Exe));   // #1476: «browser.exe» không phải Cốc Cốc
+        _rt.DatTabDem(duoc ? exe : null);
+        if (!duoc) return false;
         _rt.TabXem.Ghi(NgayGiaDinh.Cua(now.ToLocalTime(), _rt.Usage.Tz), exe, tieuDe, elapsed);
+        return true;
     }
 
     private async Task<DateTimeOffset> SyncAsync(AgentConfig cfg, bool active, DateTimeOffset now, CancellationToken ct)

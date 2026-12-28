@@ -9,7 +9,8 @@ namespace AiiGrow.Core;
 // gửi lại bao nhiêu lần cũng không cộng đôi (máy chủ lấy giá trị lớn hơn). Phần THUẦN ở đây; đọc tệp SQLite ở AiiGrow.Service.
 
 /// <summary>Một lượt ghé trang đọc từ bảng visits của trình duyệt.</summary>
-public sealed record WebVisit(string Url, DateTimeOffset Luc, double GiayO, string? TieuDe = null);
+/// <param name="CuoiChuoi">false = chặng giữa của chuỗi chuyển hướng (trình duyệt ghi cho nó cùng tiêu đề với trang đích).</param>
+public sealed record WebVisit(string Url, DateTimeOffset Luc, double GiayO, string? TieuDe = null, bool CuoiChuoi = true);
 
 /// <summary>Tổng của một tên miền trong một ngày (ngày theo giờ máy).</summary>
 public sealed record WebDayDomain(string Ngay, string TenMien, int SoLan, int Giay, DateTimeOffset LanCuoi);
