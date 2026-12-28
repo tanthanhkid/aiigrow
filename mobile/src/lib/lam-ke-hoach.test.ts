@@ -76,6 +76,8 @@ test("lời báo sau khi gửi: câu dễ hiểu, không lộ mã lỗi", () => 
   const cho = { ...LAM, viec: [viec({ luotCho: ["l1"] })] };
   assert.deepEqual([cauBaoBai("da_gui_bai", cho, 0), cauBaoBai("da_gui_bai", LAM, 0), cauBaoBai("cho_mang", LAM, 1), cauBaoBai("cho_mang", LAM, 0), cauBaoBai("toString", LAM, 0)],
     [CAU_BAI.da_gui_bai, null, CAU_BAI.cho_mang, null, null]);
+  assert.deepEqual([cauBaoBai("chua_toi_ngay", TOI, 0), cauBaoBai("chua_toi_ngay", LAM, 0)], [CAU_BAI.chua_toi_ngay, null], "tới ngày rồi thì thôi báo");
+  assert.deepEqual([cauBaoBai("du_so_lan", { ...LAM, viec: [viec({ guiDuoc: false })] }, 0, "v1"), cauBaoBai("du_so_lan", LAM, 0, "v1")], [CAU_BAI.du_so_lan, null], "việc gửi lại được thì thôi báo");
 });
 
 test("mở màn gửi đúng việc, đúng cách; lời nhờ làm lại chỉ của đúng lượt", () => {

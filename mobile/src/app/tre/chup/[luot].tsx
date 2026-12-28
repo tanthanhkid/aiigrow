@@ -13,6 +13,7 @@ import { LoiApi, NHOM_NV } from "@/lib/api";
 import { kid, nopBai, type AnhNop, type NvTreSao } from "@/lib/api-tre";
 import { soAnhCan } from "@/lib/anh-bang-chung";
 import { BONG_D, D, FD, MEN_D } from "@/lib/diu";
+import { coGhiAm } from "@/lib/ghi-am";
 import { GuiHinh, LoiBaMeD, useBaiHinh } from "@/lib/gui-hinh";
 import { maLoi } from "@/lib/ke-hoach-con";
 import { useQuaMoc } from "@/lib/ke-hoach-lam";
@@ -58,7 +59,7 @@ function GuiKeHoach({ luot, id, viec }: { luot: string; id: string; viec: string
   useVeLai(tai);
   useQuaMoc(useMemo(() => (kh ? [kh] : null), [kh]), tai);       // đang mở màn mà hết hạn ⇒ báo ngay, không đợi con bấm gửi
   const lam = useLam();
-  const ve = (bao?: BaoBai) => router.dismissTo(`/tre/ke-hoach/${id}${bao ? `?bao=${bao}` : ""}` as never);
+  const ve = (bao?: BaoBai) => router.dismissTo(`/tre/ke-hoach/${id}${bao ? `?${new URLSearchParams({ bao, viec })}` : ""}` as never);
   const v = kh?.viec.find((x) => x.id === viec) ?? null;
   if (kh && (!v?.taskId || kh.trangThai !== "dang_lam") && !lam.dangChay) {
     return (
@@ -110,8 +111,8 @@ function ManGui({ d, loiTai, matMang, tai, lui, nop, keHoach, lam: { dangChay, l
     if (coGhiAm()) return <GhiAm {...chung} gui={(a, t) => gui([], t, a)} viet={keHoach ? undefined : duoc0.length === 1 ? (t) => gui([], t) : duoc0.includes("viet") ? (t) => gui([], t, undefined, "van_ban") : undefined} />;
     if (keHoach) {
       return (
-        <ManD lui={lui} tieu="Khoe Ba Mẹ" day={<><NutD chu="Nhắn Ba Mẹ" ic="tin" bam={() => router.push("/tre/tin")} /><NutD chu="Để sau" loai="chu" bam={lui} /></>}>
-          <CamXuc lv="chi" co={130} tieu="Máy này chưa thu tiếng được" phu={`Việc «${chung.ten}» cần bài thu tiếng nên con chưa gửi được từ máy này. Con nhắn Ba Mẹ nhé.`} />
+        <ManD lui={lui} tieu="Khoe Ba Mẹ" day={<NutD chu="Để sau" bam={lui} />}>
+          <CamXuc lv="chi" co={130} tieu="Máy này chưa thu tiếng được" phu={`Việc «${chung.ten}» cần bài thu tiếng. Con khoe từ máy có thu tiếng nhé.`} />
           <LoiBaMeD loi={loiNhan} />
         </ManD>
       );
@@ -147,8 +148,6 @@ function ChonCach({ ds: dsCach, cach, doi }: { ds: Cach[]; cach: Cach; doi: (c: 
 }
 
 /** Web có micro (MediaRecorder) ⇒ ghi âm được; app native / trình duyệt cũ ⇒ không. */
-const coGhiAm = () => Platform.OS === "web" && typeof (globalThis as { MediaRecorder?: unknown }).MediaRecorder === "function"
-  && !!globalThis.navigator?.mediaDevices?.getUserMedia;
 const GHI_TOI_DA_GIAY = 90;
 
 /** Ghi âm bằng micro của trình duyệt: Ghi → Dừng → nghe lại → Gửi (kèm vài chữ nếu muốn). Base64 ≤ 2 MB (máy chủ: ghi_am_qua_lon). */

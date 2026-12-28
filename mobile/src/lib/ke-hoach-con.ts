@@ -29,6 +29,8 @@ export const TEN_LOAI: Record<LoaiKh, string> = { ngay: "1 ngày", tuan: "1 tu�
 export const CACH_KHOE: { gia: CachKh; chu: string; phu: string }[] = [
   { gia: "anh", chu: "Chụp hình", phu: "chụp hình" }, { gia: "ghi_am", chu: "Thu tiếng", phu: "thu tiếng" }, { gia: "van_ban", chu: "Viết vài câu", phu: "viết vài câu" },
 ];
+/** Cách khoe dùng được trên máy này: máy không thu tiếng được thì «Thu tiếng» đổi thành «Chụp hình» (máy chủ đòi bản ghi thật, không gửi thay được). */
+export const cachTrenMay = (cach: CachKh, coGhi: boolean): CachKh => (cach === "ghi_am" && !coGhi ? "anh" : cach);
 export const laLoai = (v: unknown): v is LoaiKh => v === "ngay" || v === "tuan" || v === "thang";
 
 /** Gợi ý việc: bấm là điền tên + cách khoe hay dùng cho việc đó (con đổi được). */
@@ -147,9 +149,9 @@ export const tenKho = (con: string, khoa: string) => `${con}_${khoa}`.replace(/[
 export const nhapMoi = (khoa: string, loai: LoaiKh, moc: MocKh): Nhap => ({ khoa, loai, ngay: ngayMacDinh(loai, moc), viec: [] });
 export const nhapTu = (kh: KeHoach): Nhap => ({ khoa: kh.id, id: kh.id, ban: kh.ban, loai: kh.loai, ngay: kh.tuNgay,
   viec: kh.viec.map((x) => ({ k: x.id, id: x.id, ten: x.ten, soLan: x.soLan, cach: x.cach })) });
-/** «Chọn lại» kế hoạch cũ: việc Ba Mẹ giữ, bỏ id và sao; ngày cũ đã qua nên về khoảng mặc định, con chọn lại. */
-export const nhapChonLai = (kh: KeHoach, khoa: string, moc: MocKh): Nhap => ({ ...nhapMoi(khoa, kh.loai, moc), chonLaiTu: kh.id,
-  viec: kh.viec.filter((x) => !x.baMeBo).map(({ ten, soLan, cach }, i) => ({ k: `m${i + 1}`, ten, soLan, cach })) });
+/** «Chọn lại» kế hoạch cũ: việc Ba Mẹ giữ, bỏ id và sao; ngày cũ đã qua nên về khoảng mặc định, con chọn lại. `coGhi`: máy này thu tiếng được. */
+export const nhapChonLai = (kh: KeHoach, khoa: string, moc: MocKh, coGhi: boolean): Nhap => ({ ...nhapMoi(khoa, kh.loai, moc), chonLaiTu: kh.id,
+  viec: kh.viec.filter((x) => !x.baMeBo).map(({ ten, soLan, cach }, i) => ({ k: `m${i + 1}`, ten, soLan, cach: cachTrenMay(cach, coGhi) })) });
 /** Đổi 1 ngày / 1 tuần / 1 tháng: giữ nguyên các việc, chọn lại khoảng mặc định của loại mới. */
 export const doiLoai = (n: Nhap, loai: LoaiKh, moc: MocKh): Nhap => (loai === n.loai ? n : { ...n, loai, ngay: ngayMacDinh(loai, moc) });
 /** Nháp để qua ngày: khoảng cũ đã qua ⇒ về khoảng mặc định, các việc giữ nguyên. */

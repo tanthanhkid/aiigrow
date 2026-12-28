@@ -236,3 +236,17 @@ test("#1465 «Con biết rồi» không xoá bài còn chờ mạng; gửi lại
   await h.them({ ...v, luc: T0 + 1 });
   assert.deepEqual([h.so(), h.cuaKeHoach(BE).length, h.cuaKeHoach(BE)[0].loi], [1, 1, undefined]);
 });
+
+test("#1465 nộp lại được đúng lượt đó ⇒ bỏ lời báo cũ; lượt khác, bé khác, bài còn chờ thì giữ", async () => {
+  const kho = khoGia(), h = taoHang(kho), v = { con: "c1", token: "tok-a", luc: T0, bai: BAI, keHoach: KH };
+  await h.them({ ...v, luot: "l1" });
+  await h.them({ ...v, luot: "l2" });
+  await h.gui(async () => { throw quaHan; }, BE, T0);
+  await h.them({ ...v, luot: "l3" });
+  await h.daVao("l1", { token: "tok-b", con: "c2" });
+  assert.equal(h.cuaKeHoach(BE).length, 3);
+  await h.daVao("l1", BE);
+  await h.daVao("l3", BE);
+  assert.deepEqual(h.cuaKeHoach(BE).map((x) => x.luot), ["l2", "l3"]);
+  assert.equal(kho.dia.size, 2);
+});

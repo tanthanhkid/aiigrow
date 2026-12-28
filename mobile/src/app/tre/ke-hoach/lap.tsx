@@ -7,6 +7,7 @@ import { router, Stack, useLocalSearchParams } from "expo-router";
 import { BackHandler, Pressable, View } from "react-native";
 import { kid } from "@/lib/api-tre";
 import { D, KT } from "@/lib/diu";
+import { coGhiAm } from "@/lib/ghi-am";
 import { docNhapKho, ghiNhapKho, NHAP_MOI } from "@/lib/ke-hoach-kho";
 import { boViec, CAU_BAO, CAU_MAT_MANG, cauHan, CHU_NHAN, chonNhanh, chuanKhoang, coDoi, cungKhoang, doiLoai, ghiLanGui, guiKeHoach, khoangCua, laLoai, layLai, lucNha, maLoi, moLaiNhap, nhanViec, nhapChonLai, nhapMoi,
   phuViec, suaViec, TEN_LOAI, thanhNhapMoi, themViec, thuNgay, tieuKeHoach, VIEC_TOI_DA, viecGiu, type KeHoach, type LoaiKh, type Nhap, type ViecKh } from "@/lib/ke-hoach-con";
@@ -57,7 +58,7 @@ export default function LapKeHoach() {
         setNhap(n);
         return;
       }
-      if (cuLai && !(cu?.viec.length && cu.chonLaiTu === cuLai.id)) { setNhap(nhapChonLai(cuLai, maMoi(), moc)); return; }   // đang chọn lại dở đúng kế hoạch này thì làm tiếp bản đó
+      if (cuLai && !(cu?.viec.length && cu.chonLaiTu === cuLai.id)) { setNhap(nhapChonLai(cuLai, maMoi(), moc, coGhiAm())); return; }   // đang chọn lại dở đúng kế hoạch này thì làm tiếp bản đó
       const loai = laLoai(loaiMo) ? loaiMo : null;
       setNhap(cu ? (loai ? doiLoai(cu, loai, moc) : cu) : nhapMoi(maMoi(), loai ?? "tuan", moc));
     });

@@ -1,7 +1,7 @@
 // node --test src/lib/ke-hoach-con.test.ts — #1462: khoảng ngày + hạn, lịch, nháp, nhãn «Đã đổi» / «Mới thêm», gửi / gửi lại khi mất phản hồi. Không dùng giờ máy.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boViec, cauHan, cauLamLuc, chonDuoc, chonNhanh, chuanKhoang, coDoi, congNgay, docNhap, doiLoai, ghiLanGui, guiKeHoach, khoangCua, layLai, lucNha, moLaiNhap, nhanViec, nhapChonLai, nhapMoi, nhapTu,
+import { boViec, cachTrenMay, cauHan, cauLamLuc, chonDuoc, chonNhanh, chuanKhoang, coDoi, congNgay, docNhap, doiLoai, ghiLanGui, guiKeHoach, khoangCua, layLai, lucNha, moLaiNhap, nhanViec, nhapChonLai, nhapMoi, nhapTu,
   oLich, phuViec, suaViec, tachTieu, tenKho, thangKe, thanhNhapMoi, themViec, tieuKeHoach, viecGiu, type KeHoach, type MocKh, type Nhap } from "./ke-hoach-con.ts";
 import { taoKhoaGui } from "./khoe-ba-me.ts";
 
@@ -233,12 +233,18 @@ test("#1465 kế hoạch đã qua gọi theo «hôm nay» của gia đình", () 
 test("#1465 chọn lại: chép việc Ba Mẹ đã giữ, bỏ id, khoảng ngày mới; gửi kèm chonLaiTu", async () => {
   const cu = keHoach({ id: "kh5", ...khoangCua("tuan", "2026-12-14"), trangThai: "het_han", daDuyet: true, batDauSau: 0, conNgay: 0 });
   cu.viec = [cu.viec[0], { ...cu.viec[1], baMeBo: true }];
-  const n = nhapChonLai(cu, "k9", MOC);
+  const n = nhapChonLai(cu, "k9", MOC, true);
   assert.deepEqual(n, { khoa: "k9", loai: "tuan", ngay: "2026-12-28", chonLaiTu: "kh5", viec: [{ ...tuoiCay, k: "m1" }] });
   assert.equal(docNhap(JSON.stringify(n))?.chonLaiTu, "kh5", "tắt app mở lại vẫn là bản chọn lại");
   const m = mayChu(keHoach());
   assert.equal((await guiKeHoach(m.f, n)).loai, "xong");
   assert.deepEqual(m.goi[0][1], { khoa: "k9", loai: "tuan", ngay: "2026-12-28", viec: [tuoiCay], gui: true, chonLaiTu: "kh5" });
+});
+
+test("#1465 máy không thu tiếng được: việc thu tiếng đổi sang chụp hình, cách khác giữ nguyên", () => {
+  assert.deepEqual((["anh", "ghi_am", "van_ban"] as const).map((c) => cachTrenMay(c, false)), ["anh", "anh", "van_ban"]);
+  assert.equal(cachTrenMay("ghi_am", true), "ghi_am");
+  assert.deepEqual([true, false].map((co) => nhapChonLai(keHoach(), "k9", MOC, co).viec.map((v) => v.cach)), [["anh", "ghi_am"], ["anh", "anh"]]);
 });
 
 test("#1465 chọn lại kế hoạch còn đang làm / vừa bị xoá ⇒ gửi như lập mới; lỗi khác vẫn ném ra", async () => {

@@ -100,10 +100,13 @@ export const cauTuChoiBai = (l: { ma: string; cau: string }) => {
   return b ? CAU_BAI[b] : l.cau.trim() || "Bài này chưa gửi được. Con làm lại rồi khoe nhé.";
 };
 
-/** Câu báo còn đúng lúc này không: «gửi rồi» chỉ khi còn bài Ba Mẹ chưa xem, «mất mạng» chỉ khi bài còn trên máy. */
-export function cauBaoBai(bao: unknown, kh: KeHoach, soChoMang: number): string | null {
+/** Câu báo còn đúng lúc này không: «gửi rồi» chỉ khi còn bài Ba Mẹ chưa xem, «mất mạng» chỉ khi bài còn trên máy,
+ *  «chưa tới ngày» chỉ khi chưa bắt đầu, «đủ số lần» chỉ khi việc đó (`viec`) chưa gửi lại được. */
+export function cauBaoBai(bao: unknown, kh: KeHoach, soChoMang: number, viec?: string): string | null {
   if (!laBaoBai(bao)) return null;
   if (bao === "cho_mang" || bao === "cho_ram") return soChoMang ? CAU_BAI[bao] : null;
+  if (bao === "chua_toi_ngay" && kh.trangThai !== "da_duyet") return null;
+  if (bao === "du_so_lan" && kh.viec.some((v) => v.id === viec && v.guiDuoc)) return null;
   return bao === "da_gui_bai" && !kh.viec.some((v) => v.luotCho.length) ? null : CAU_BAI[bao];
 }
 

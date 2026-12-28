@@ -1466,7 +1466,23 @@ await kichBan("#1465 Khoe bằng thu tiếng và viết vài câu: đúng màn, 
   await voiMa("delete globalThis.MediaRecorder;", async () => {
     kb["GET ke-hoach/kh2"] = { keHoach: kh3Cach() };
     await di("/tre/chup/la2?kh=kh2&viec=a2");
-    await xet(await doi("Máy này chưa thu tiếng được") && (await nutMo("Gửi Ba Mẹ")) === null, "máy không thu tiếng được ⇒ báo rõ");
+    await xet(await doi("Máy này chưa thu tiếng được") && await doi("Con khoe từ máy có thu tiếng nhé.") && (await nutMo("Gửi Ba Mẹ")) === null && (await nutMo("Nhắn Ba Mẹ")) === null, "máy không thu tiếng được ⇒ báo rõ");
+  });
+});
+
+await kichBan("#1465 Máy không thu tiếng được: lập việc không có «Thu tiếng», gợi ý «Tập đàn» ra «Chụp hình»; chọn lại cũng đổi", async () => {
+  await voiMa("delete globalThis.MediaRecorder;", async () => {
+    await di("/tre/ke-hoach/lap?loai=tuan");
+    await doi("Con chọn tuần nào?");
+    await bamNhan("Thêm việc");
+    await xet(await doi("Con khoe với Ba Mẹ bằng cách nào?") && !(await chu()).includes("Thu tiếng"), "không có «Thu tiếng»");
+    await bamNhan("Gợi ý: Tập đàn");
+    await xet(await js(`!!document.querySelector('[role=radio][aria-checked=true][aria-label="Chụp hình"]')`), "«Tập đàn» chọn sẵn «Chụp hình»");
+    await bam("Thêm vào kế hoạch");
+    await xet(await doi("1 lần · chụp hình"), "việc thêm vào là chụp hình");
+    kb["GET ke-hoach"] = DS_DA_LAP;
+    await di("/tre/ke-hoach/lap?tu=kh5");
+    await xet(await doi("Gửi Ba Mẹ duyệt · 3 việc") && !(await chu()).includes("thu tiếng"), "chọn lại kế hoạch cũ ⇒ việc thu tiếng thành chụp hình");
   });
 });
 

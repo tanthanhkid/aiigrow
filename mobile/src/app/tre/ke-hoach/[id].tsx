@@ -33,7 +33,7 @@ function dongViec(kh: KeHoach, v: ViecKh) {
 
 export default function MotKeHoach() {
   const { id: con } = useTre();
-  const { id, bao } = useLocalSearchParams<{ id: string; bao?: string }>();
+  const { id, bao, viec: viecBao } = useLocalSearchParams<{ id: string; bao?: string; viec?: string }>();
   const { d: kh, loi, matMang, tai, cu } = useTaiTre(`kh-${id}`, () => taiKeHoach(id));
   useVeLai(tai);
   useQuaMoc(useMemo(() => (kh ? [kh] : null), [kh]), tai);
@@ -50,7 +50,7 @@ export default function MotKeHoach() {
   useEffect(() => { if (laNhap) router.replace(`/tre/ke-hoach/lap?id=${id}` as never); }, [laNhap, id]);
   if (!kh || laNhap) return <ManD lui={veTab} tieu="Kế hoạch"><ChoD loi={loi} matMang={matMang} tai={tai} /></ManD>;
 
-  const cauBao = bao && Object.hasOwn(CAU_BAO, bao) ? CAU_BAO[bao as BaoKh] : cauBaoBai(bao, kh, bai.cho.length);
+  const cauBao = bao && Object.hasOwn(CAU_BAO, bao) ? CAU_BAO[bao as BaoKh] : cauBaoBai(bao, kh, bai.cho.length, viecBao);
   const mang = matMang || cu ? <MatMangD chu={kh.daDuyet ? "Mất mạng rồi. Có mạng thì con thấy phần mới nhất." : "Mất mạng rồi. Có mạng thì con thấy trả lời của Ba Mẹ."} /> : null;
 
   if (kh.daDuyet || kh.trangThai === "het_han") {

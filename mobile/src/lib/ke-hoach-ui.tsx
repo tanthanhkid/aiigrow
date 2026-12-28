@@ -3,8 +3,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { AppState, Pressable, TextInput, useWindowDimensions, View } from "react-native";
 import { kid } from "./api-tre";
 import { BONG_D, D, FD } from "./diu";
-import { CACH_KHOE, cauLamLuc, chonDuoc, GOI_Y_KH, khoangCua, NGAY_LICH, oLich, SO_LAN_TOI_DA, TEN_LOAI, TEN_TOI_DA, tenThang, thangKe, thuNgay,
+import { CACH_KHOE, cachTrenMay, cauLamLuc, chonDuoc, GOI_Y_KH, khoangCua, NGAY_LICH, oLich, SO_LAN_TOI_DA, TEN_LOAI, TEN_TOI_DA, tenThang, thangKe, thuNgay,
   type CachKh, type KeHoach, type MocKh, type Nhap, type ViecNhap } from "./ke-hoach-con";
+import { coGhiAm } from "./ghi-am";
 import { IconNet, Rob, type LinhVat, type TenIcon } from "./ui";
 import { ChuD, ManD, NutD, PillD, TheD, ThanhD } from "./ui-diu";
 
@@ -122,6 +123,7 @@ export function BuocViec({ nhap, viec, xong, lui }: { nhap: Nhap; viec?: ViecNha
   const [ten, setTen] = useState(viec?.ten ?? "");
   const [soLan, setSoLan] = useState(viec?.soLan ?? 1);
   const [cach, setCach] = useState<CachKh>(viec?.cach ?? "anh");
+  const coGhi = coGhiAm() || viec?.cach === "ghi_am";            // #1465: máy không thu tiếng được thì không cho chọn; việc vốn thu tiếng (lập từ máy khác) thì giữ
   const hep = useWindowDimensions().width < 380;
   const gon = ten.replace(/\s+/g, " ").trim().normalize("NFC");
   return (
@@ -133,7 +135,7 @@ export function BuocViec({ nhap, viec, xong, lui }: { nhap: Nhap; viec?: ViecNha
           style={{ minHeight: 28, fontFamily: FD.dam, fontSize: 16, color: D.chu, textAlignVertical: "top", padding: 0 }} />
       </TheD>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-        {GOI_Y_KH[nhap.loai].map((g) => <Vien key={g.ten} vai="button" chu={g.chu} chon={ten === g.ten} bam={() => { setTen(g.ten); setCach(g.cach); }} />)}
+        {GOI_Y_KH[nhap.loai].map((g) => <Vien key={g.ten} vai="button" chu={g.chu} chon={ten === g.ten} bam={() => { setTen(g.ten); setCach(cachTrenMay(g.cach, coGhi)); }} />)}
       </View>
       <TheD>
         <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
@@ -151,7 +153,7 @@ export function BuocViec({ nhap, viec, xong, lui }: { nhap: Nhap; viec?: ViecNha
       <ChuD co={14} mau={D.chu2}>{cauLamLuc(khoangCua(nhap.loai, nhap.ngay))}</ChuD>
       <MucKh chu="Con khoe với Ba Mẹ bằng cách nào?" />
       <View accessibilityRole="radiogroup" accessibilityLabel="Con khoe với Ba Mẹ bằng cách nào?" style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-        {CACH_KHOE.map((c) => <Vien key={c.gia} vai="radio" chu={c.chu} chon={cach === c.gia} bam={() => setCach(c.gia)} />)}
+        {CACH_KHOE.filter((c) => coGhi || c.gia !== "ghi_am").map((c) => <Vien key={c.gia} vai="radio" chu={c.chu} chon={cach === c.gia} bam={() => setCach(c.gia)} />)}
       </View>
     </ManD>
   );

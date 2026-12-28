@@ -298,8 +298,11 @@ export async function nopBai(luot: string, b: { anh?: AnhNop[]; ghiChu?: string;
   const anh = b.anh ?? [];
   const cach = b.cach ? { cach: b.cach } : {};
   try {
-    return await kid.goi<{ trang_thai: string }>(`luot/${luot}/nop`, { anh, ghiChu: b.ghiChu, ...(b.ghiAm ? { ghiAm: b.ghiAm } : {}), ...cach });
+    const r = await kid.goi<{ trang_thai: string }>(`luot/${luot}/nop`, { anh, ghiChu: b.ghiChu, ...(b.ghiAm ? { ghiAm: b.ghiAm } : {}), ...cach });
+    await hang.daVao(luot, phienHienTai());
+    return r;
   } catch (e) {
+    if (e instanceof LoiApi && e.ma === "da_nop") await hang.daVao(luot, phienHienTai());
     if (!(e instanceof LoiApi) || e.ma !== "mat_mang") throw e;
     const { token, con } = phienHienTai();
     const ben = await hang.them({ luot, con, token, luc: bay, ...(b.keHoach ? { keHoach: b.keHoach } : {}), bai: { anh, ghiChu: b.ghiChu, ...(b.ghiAm ? { ghiAm: b.ghiAm } : {}), ...cach } });

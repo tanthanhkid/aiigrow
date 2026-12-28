@@ -29,6 +29,7 @@ export const idViec = (luot: string, con: string | null) => `${con ?? "x"}_${luo
 /** Hai bài cùng lượt của cùng một bé (cùng bé đã biết, hoặc cùng token lúc nộp) ⇒ bài sau thay bài trước. */
 const cungBai = (a: Omit<ViecCho, "id">, b: Omit<ViecCho, "id">) =>
   a.luot === b.luot && ((!!a.con && a.con === b.con) || (!!a.token && a.token === b.token) || (!a.token && !b.token && !a.con && !b.con));
+const cuaBe = (v: ViecCho, p: PhienHienTai) => (!!v.con && v.con === p.con) || (!!v.token && v.token === p.token);
 const giongPhien = (a: PhienHienTai, b: PhienHienTai) => a.token === b.token && a.con === b.con;
 
 export function taoHang(kho: KhoHang) {
@@ -84,7 +85,9 @@ export function taoHang(kho: KhoHang) {
     /** Số bài còn chờ (theo RAM — gọi sau `nap`). */
     so: soCho,
     /** #1465: bài của «Kế hoạch» còn trên máy của đúng bé đang dùng: đang chờ mạng, hoặc bị từ chối mà con chưa đọc (`loi`). Gọi sau `nap`. */
-    cuaKeHoach: (phien: PhienHienTai) => [...ram.values()].filter((v) => v.keHoach && ((!!v.con && v.con === phien.con) || (!!v.token && v.token === phien.token))),
+    cuaKeHoach: (phien: PhienHienTai) => [...ram.values()].filter((v) => v.keHoach && cuaBe(v, phien)),
+    /** Lượt này vừa nộp được ⇒ lời báo «không gửi được» của lần trước không còn đúng, bỏ đi. */
+    async daVao(luot: string, phien: PhienHienTai) { await nap(); for (const v of [...ram.values()]) if (v.loi && v.luot === luot && cuaBe(v, phien)) await bo(v); },
     /** Con đã đọc lý do ⇒ bỏ lời báo. Bài còn chờ gửi thì không đụng. */
     async daDoc(id: string) { const v = ram.get(id); if (v?.loi) await bo(v); },
     /** Xếp bài vào hàng. → true khi đã ghi bền (tắt app vẫn còn). Bài cùng lượt cùng bé thay bài cũ. */
