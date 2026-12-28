@@ -79,7 +79,7 @@ public static class BoCaiDuyet
 
     /// <summary>Tệp vừa bị chặn ở chỗ con tự thả (Downloads, Desktop…) ⇒ hiện hộp xin. Temp / AppData là việc của app khác, không bật hộp.</summary>
     public static bool NenBaoCon(string path, string? winDir) =>
-        NenGhi(path, winDir) && ProcessGuard.LaChoConThaTep(path, winDir) && !path.Replace('/', '\\').Contains(@"\Temp\", StringComparison.OrdinalIgnoreCase);
+        NenGhi(path, winDir) && ProcessGuard.LaChoConThaTep(path, winDir) && !path.Split('\\', '/').Contains("Temp", StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Ghi / làm mới một tệp bị chặn. Cùng chỗ + cùng cỡ + cùng giờ sửa ⇒ giữ định danh đã đọc. <paramref name="sha"/>: mục đang được duyệt giữ trước.</summary>
     public static List<TepBiChan> Ghi(IEnumerable<TepBiChan>? cu, string path, long dai, DateTime suaUtc, DateTimeOffset luc, IReadOnlySet<string> sha)
