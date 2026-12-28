@@ -309,6 +309,7 @@ public sealed record KhNhap
 public static class KhNhapView
 {
     public const int TenToiDa = 90, SoLanToiDa = 100, ViecToiDa = 30;
+    private static readonly TimeSpan HanRegex = TimeSpan.FromSeconds(1);
 
     public static readonly IReadOnlyList<(string Gia, string Chu, string Phu)> CachKhoe = new[]
     {
@@ -335,7 +336,7 @@ public static class KhNhapView
         => CachKhoe.Where(c => c.Gia == von || CachTrenMay(c.Gia, coMicro) == c.Gia).ToList();
 
     /// <summary>Tên việc con gõ ⇒ gộp dấu cách, bỏ đầu đuôi, chuẩn NFC.</summary>
-    public static string GonTen(string? s) => Regex.Replace(s ?? "", @"\s+", " ").Trim().Normalize(NormalizationForm.FormC);
+    public static string GonTen(string? s) => Regex.Replace(s ?? "", @"\s+", " ", RegexOptions.None, HanRegex).Trim().Normalize(NormalizationForm.FormC);
 
     public static KhNhap Moi(string khoa, string loai, KhMoc moc) => new() { Khoa = khoa, Loai = loai, Ngay = KhNgay.MacDinh(loai, moc) };
 
@@ -380,7 +381,7 @@ public static class KhNhapView
     {
         // không dùng lại khoá của việc đã bỏ (lần gửi trước có thể còn nhắc tới)
         var lon = n.Viec.Concat((n.DaGui ?? new()).SelectMany(x => x))
-            .Select(x => Regex.Match(x.K, @"^m(\d{1,6})$")).Where(m => m.Success).Select(m => int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).DefaultIfEmpty(0).Max();
+            .Select(x => Regex.Match(x.K, @"^m(\d{1,6})$", RegexOptions.None, HanRegex)).Where(m => m.Success).Select(m => int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).DefaultIfEmpty(0).Max();
         return n with { Viec = n.Viec.Append(new KhViecNhap { K = "m" + (lon + 1), Ten = ten, SoLan = soLan, Cach = cach }).ToList() };
     }
 
