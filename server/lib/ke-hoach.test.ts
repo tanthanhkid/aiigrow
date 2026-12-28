@@ -178,6 +178,23 @@ test("nhờ sửa: phải chọn việc và có lời nhắn (chỉ dấu cách 
   assert.deepEqual([lai.body.keHoach.trangThai, lai.body.keHoach.ban, lai.body.keHoach.loiNhan, lai.body.keHoach.viec.some((x: any) => x.canSua)], ["cho_duyet", 2, null, false]);
 });
 
+test("con đang mở màn sửa thì Ba Mẹ nhờ sửa ⇒ 409 duoc_nho_sua, không ghi gì, lời nhắn còn nguyên (#1463)", async () => {
+  const { con, ...nha } = await nhaMoi();
+  const k = await daGui(con), viec = [{ ...k.viec[0], soLan: 2 }, ...k.viec.slice(1)];
+  assert.equal((await bme(nha, `ke-hoach/${k.id}/nho-sua`, { ban: 1, viec: [k.viec[0].id], loiNhan: "Bớt nhé" })).status, 200);
+  const r = await cua(con, `ke-hoach/${k.id}/gui`, { ban: 1, trangThai: "cho_duyet", viec });
+  assert.deepEqual([...loiCua(r), r.body.ban, r.body.trangThai], [409, "duoc_nho_sua", 1, "can_sua"]);
+  const xem = (await cua(con, `ke-hoach/${k.id}`)).body.keHoach;
+  assert.deepEqual([xem.trangThai, xem.ban, xem.loiNhan, xem.viec[0].soLan, xem.viec[0].canSua], ["can_sua", 1, "Bớt nhé", 3, true]);
+  assert.equal((await suKien(nha.fam, "gui_lai_ke_hoach")).length, 0);
+  // đã đọc lời nhắn (app thấy can_sua) ⇒ gửi được; app không gửi trường này chạy như cũ (test «nhờ sửa» ở trên)
+  const lai = await cua(con, `ke-hoach/${k.id}/gui`, { ban: 1, trangThai: "can_sua", viec });
+  assert.deepEqual([lai.status, lai.body.keHoach.trangThai, lai.body.keHoach.ban], [200, "cho_duyet", 2]);
+  // đang chờ duyệt thật ⇒ trường này không cản
+  const nua = await cua(con, `ke-hoach/${k.id}/gui`, { ban: 2, trangThai: "cho_duyet", viec: viec.slice(1) });
+  assert.deepEqual([nua.status, nua.body.keHoach.ban], [200, 3]);
+});
+
 test("con sửa lúc chờ duyệt: tăng bản, lưu đổi / thêm / bỏ; Ba Mẹ đang xem bản 1 mà duyệt hoặc nhờ sửa ⇒ 409, không duyệt nhầm", async () => {
   const { con, ...nha } = await nhaMoi();
   const k = await daGui(con), v = k.viec;

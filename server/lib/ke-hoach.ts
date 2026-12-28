@@ -210,6 +210,9 @@ async function guiTrongTx(t: Q, kh: HangKh, b: Record<string, unknown>, homNay: 
   if (kh.ban > 0 && ban === kh.ban - 1 && giong) return { id: kh.id, vuaGui: null };
   if (trangThaiHien(kh, homNay) === "het_han") throw new LoiNghiepVu("het_han", "Kế hoạch này đã hết hạn, con lập kế hoạch cho khoảng khác nhé", 409);
   if (ban !== kh.ban) throw loiKem("da_sua_ban_moi", "Kế hoạch vừa được sửa ở máy khác, con xem bản mới nhé", { ban: kh.ban });
+  // #1463: nhờ sửa không tăng bản ⇒ `ban` khớp mà con chưa đọc lời nhắn; app báo trạng thái thấy lúc mở màn thì chặn, không ghi đè mất lời nhắn
+  if (b.trangThai === "cho_duyet" && kh.trang_thai === "can_sua")
+    throw loiKem("duoc_nho_sua", "Ba Mẹ vừa nhờ con sửa kế hoạch, con đọc lời nhắn rồi gửi lại nhé", { ban: kh.ban, trangThai: kh.trang_thai });
   kiemKhoang(k, homNay);
   if (!vao.length) throw new LoiNghiepVu("chua_co_viec", "Con thêm ít nhất một việc rồi gửi nhé");
   const moi = ganId(vao, cu), lanDau = kh.ban === 0;

@@ -61,13 +61,14 @@ Lỗi: `{ "error": "<mã>", "message": "<câu tiếng Việt cho người dùng>
 | `POST ke-hoach` | `{ khoa, loai, ngay, viec?, gui?, chonLaiTu? }` | lưu nháp; `gui: true` ⇒ lưu và gửi luôn; `chonLaiTu`: xem «Chọn lại» |
 | `POST ke-hoach/:id` | `{ loai?, ngay?, viec? }` | lưu tiếp nháp (chỉ khi `nhap`) |
 | `POST ke-hoach/:id/xoa` | | `{ "ok": true }`. Nháp: xoá hẳn. Hết hạn: ẩn khỏi danh sách của con, xoá lại vẫn `ok`. Còn lại ⇒ 409 `da_gui` / `chua_het_han` |
-| `POST ke-hoach/:id/gui` | `{ ban, loai?, ngay?, viec? }` | gửi nháp (`ban: 0`) hoặc gửi lại |
+| `POST ke-hoach/:id/gui` | `{ ban, trangThai?, loai?, ngay?, viec? }` | gửi nháp (`ban: 0`) hoặc gửi lại |
 
 - `moc` để dựng nút chọn nhanh: `{ homNay, ngayMai, tuanNay, tuanToi, thangNay, thangToi }`; tuần / tháng là `{ loai, tuNgay, denNgay }`.
 - `ngay`: một ngày bất kỳ trong khoảng muốn chọn; máy chủ tự ra ngày đầu và ngày cuối.
 - `khoa`: chuỗi ngẫu nhiên (≤ 64 ký tự) app sinh **một lần khi mở màn lập**, giữ nguyên khi thử lại ⇒ bấm hai lần chỉ ra một kế hoạch, một thông báo. Lần trước đã gửi được mà app mất phản hồi: gọi lại y nguyên ⇒ 200 trả kế hoạch đó; con đã sửa thêm ⇒ 409 `da_gui` kèm `id`, `ban`, `trangThai`, `viec` (bản đang có, `[{ id, ten, soLan, cach }]`): app gắn `id` đó vào việc tương ứng rồi gửi tiếp nội dung đang có qua `POST ke-hoach/<id>/gui` với `ban` đó. Thiếu `id` thì Ba Mẹ thấy «bỏ hết, thêm hết».
 - `viec`: `[{ id?, ten, soLan, cach }]` — danh sách **đầy đủ** theo thứ tự hiện; gửi lại `id` của việc cũ để máy chủ nhận ra đổi / thêm / bỏ. Tên ≤ 90 ký tự, `soLan` 1–100, tối đa 30 việc.
 - `ban`: số bản app đang giữ. Gửi trùng đúng nội dung vừa gửi (bấm hai lần, mất phản hồi) ⇒ 200, không tăng bản, không báo lần hai.
+- `trangThai` (chỉ ở `/gui`, tuỳ chọn): trạng thái app thấy lúc mở màn sửa. Nhờ sửa không tăng `ban`, nên gửi `cho_duyet` mà kế hoạch đang `can_sua` ⇒ 409 `duoc_nho_sua`, không ghi gì: app tải lại, cho con đọc `loiNhan` rồi gửi tiếp với `can_sua`. Không gửi trường này ⇒ như cũ.
 
 | Mã lỗi | HTTP | Khi |
 |---|---|---|
@@ -80,6 +81,7 @@ Lỗi: `{ "error": "<mã>", "message": "<câu tiếng Việt cho người dùng>
 | `het_han` | 409 | đã qua ngày cuối |
 | `da_sua_ban_moi` (kèm `ban`) | 409 | máy khác vừa gửi bản mới ⇒ tải lại |
 | `chua_het_han` (kèm `trangThai`) | 409 | xoá kế hoạch đã duyệt chưa hết hạn, hoặc chọn lại kế hoạch chưa hết hạn |
+| `duoc_nho_sua` (kèm `ban`, `trangThai`) | 409 | app gửi `trangThai: "cho_duyet"` nhưng Ba Mẹ vừa nhờ sửa ⇒ tải lại, đọc lời nhắn |
 | `chua_doi` | 409 | gửi lại mà chưa đổi gì |
 | `nhieu_ke_hoach` | 409 | đã có 50 kế hoạch chưa qua hạn |
 | `khong_thay` | 404 | không có, hoặc của bé / nhà khác |
