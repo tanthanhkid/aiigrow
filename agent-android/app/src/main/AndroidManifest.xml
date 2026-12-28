@@ -30,6 +30,16 @@
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />
         </intent>
+        <!-- #1467: bộ chọn hình hệ thống (Photo Picker) / trình chọn tệp của Android cũ -->
+        <intent>
+            <action android:name="android.provider.action.PICK_IMAGES" />
+            <data android:mimeType="image/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.OPEN_DOCUMENT" />
+            <category android:name="android.intent.category.OPENABLE" />
+            <data android:mimeType="image/*" />
+        </intent>
     </queries>
 
     <application
@@ -55,7 +65,8 @@
 
         <!-- Màn Con (Nhiệm vụ / Nộp bài / Quà…): mở app AiiGrow qua aiigrow://tre/… hoặc web /tre trong WebView riêng (ManTre.kt) -->
         <activity android:name=".ManTre" android:exported="false" android:launchMode="singleTask"
-            android:taskAffinity="vn.aiilab.aiigrow.con.tre" android:configChanges="orientation|screenSize|keyboardHidden"
+            android:taskAffinity="vn.aiilab.aiigrow.con.tre"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
             android:theme="@style/Theme.AiiGrow" />
 
         <!-- #1136 «Con nghĩ còn nhiệm vụ nào con chưa làm không?» khi mở máy (HoiNhiemVuMay.kt): task riêng phủ lên trên, không lock task -->

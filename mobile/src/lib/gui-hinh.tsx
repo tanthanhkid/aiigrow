@@ -8,6 +8,7 @@ import { cauLoiAnh } from "./cau-loi-ma";
 import { BONG_D, D, FD } from "./diu";
 import { TRE_DONG_TAM_MS } from "./doi-be";
 import { layTuMay, layTuTep, type KetQuaLay, type NguonHinh } from "./lay-hinh";
+import { docNhapHinh, ghiNhapHinh, khoNhapHinh, xoaNhapHinh } from "./nhap-hinh";
 import { IconNet, type TenIcon } from "./ui";
 import { ChuD, IcO, LoiD, ManD, NutD, SaoD, TamTruot, TheD } from "./ui-diu";
 
@@ -30,11 +31,16 @@ function OCach({ ic, chu, to, tat, bam }: { ic: TenIcon; chu: string; to: boolea
   );
 }
 
-/** Bài đang soạn: hình + chữ. Nơi gọi giữ (không nằm trong GuiHinh) để Con đổi sang Viết / Ghi âm rồi quay lại vẫn còn hình đã chọn. */
-export function useBaiHinh() {
-  const [khay, setKhay] = useState<KhayHinh<AnhNop>>(() => khayRong<AnhNop>());
-  const [chu, setChu] = useState("");
-  return { khay, setKhay, chu, setChu };
+/** Bài đang soạn: hình + chữ. Nơi gọi giữ (không nằm trong GuiHinh) để Con đổi sang Viết / Ghi âm rồi quay lại vẫn còn hình đã chọn.
+ *  #1467: trong app AiiGrow Con (WebView Android) bài còn được lưu theo lượt, hệ thống tắt màn lúc mở camera thì quay lại vẫn còn; gửi xong gọi `quen`. */
+export function useBaiHinh(luot: string) {
+  const [dau] = useState(() => { const kho = khoNhapHinh(); return { luot, kho, nhap: docNhapHinh(kho, luot, Date.now()) }; });
+  const [khay, setKhay] = useState<KhayHinh<AnhNop>>(() => dau.nhap?.khay ?? khayRong<AnhNop>());
+  const [chu, setChu] = useState(dau.nhap?.chu ?? "");
+  const daGui = useRef(false);
+  useEffect(() => { if (!daGui.current) ghiNhapHinh(dau.kho, dau.luot, { khay, chu }, Date.now()); }, [dau, khay, chu]);
+  const quen = () => { daGui.current = true; xoaNhapHinh(dau.kho, dau.luot); };
+  return { khay, setKhay, chu, setChu, quen };
 }
 
 /** Lời Ba Mẹ khi nhờ làm lại. */

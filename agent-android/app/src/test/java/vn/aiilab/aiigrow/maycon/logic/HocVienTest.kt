@@ -22,6 +22,7 @@ class HocVienTest {
         val (bao2, thay2) = locTinMoi(them, thay1, lanDau = false)
         assertEquals(listOf("e3"), bao2.map { it.id }); assertEquals(3, thay2.size)
         assertEquals("nhiem-vu", duongChoTin(ds[0])); assertEquals("nha", duongChoTin(ds[1]))
+        assertEquals("ke-hoach", duongChoTin(Tin("k", "duyet_ke_hoach", "", "", ""))); assertEquals("ke-hoach", duongChoTin(Tin("k", "nho_sua_ke_hoach", "", "", "")))
         assertEquals(200, locTinMoi((1..250).map { Tin("t$it", "x", "", "", "") }, emptyList(), false).second.size)
     }
 
@@ -52,6 +53,9 @@ class HocVienTest {
     @Test fun duongTre_vaCungGoc() {
         assertEquals("nhiem-vu", duongTre("nhiem-vu")); assertEquals("nv/abc_1", duongTre("nv/abc_1"))
         assertEquals("nha", duongTre("../admin")); assertEquals("nha", duongTre(null)); assertEquals("nha", duongTre("nv/a?b"))
+        // #1467 Kế hoạch: tab, một kế hoạch, Kế hoạch đã lập
+        for (d in listOf("ke-hoach", "ke-hoach/3f2a-9_b", "ke-hoach/da-lap", "ke-hoach/lap")) assertEquals(d, duongTre(d))
+        for (d in listOf("ke-hoach/", "ke-hoach/../nha", "ke-hoach/a/b", "ke-hoach/a?phien=x", "ke-hoach-khac")) assertEquals(d, "nha", duongTre(d))
         assertTrue(cungMayChu("https://aiigrow.aiilab.vn/tre/nha?phien=x", "https://aiigrow.aiilab.vn"))
         assertTrue(cungMayChu("https://AIIGROW.aiilab.vn:443/api", "https://aiigrow.aiilab.vn/"))
         assertFalse(cungMayChu("https://youtube.com/", "https://aiigrow.aiilab.vn"))

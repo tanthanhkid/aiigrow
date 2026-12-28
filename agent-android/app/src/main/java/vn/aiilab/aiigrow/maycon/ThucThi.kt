@@ -7,7 +7,9 @@ import android.os.Build
 import android.os.Bundle
 import android.os.UserManager
 import android.util.Log
+import vn.aiilab.aiigrow.maycon.logic.KetChon
 import vn.aiilab.aiigrow.maycon.logic.QuyetDinh
+import vn.aiilab.aiigrow.maycon.logic.truGoiMien
 
 /**
  * Áp quyết định lên máy. Hai đường:
@@ -57,17 +59,43 @@ object ThucThi {
         } catch (e: Exception) { NhatKy.canh(TAG, "cài đặt Device Owner lỗi", e) }
     }
 
+    /** Khoá mọi lần tạm dừng / thả gói: vòng áp luật (luồng nhịp) và mở tạm lúc con lấy hình (luồng giao diện) không ghi đè nhau. */
+    private val KHOA_DUNG = Any()
+
+    /** #1467 (Device Owner): thả riêng gói camera / bộ chọn hình đang bị tạm dừng. MienChanMay đã ghi lượt miễn TRƯỚC khi gọi. */
+    fun moTam(ctx: Context, goi: String) {
+        synchronized(KHOA_DUNG) { if (goi in Kho(ctx).goiDaTamDung) datMot(ctx, goi, false) }
+    }
+
+    /** #1467 (Device Owner): hết miễn ⇒ tạm dừng lại ngay nếu gói vẫn trong danh sách chặn (không chờ vòng 5 giây). */
+    fun chanLai(ctx: Context, goi: String) {
+        synchronized(KHOA_DUNG) { if (HienThi.doc(Kho(ctx).hienThi)?.goiChan?.contains(goi) == true) datMot(ctx, goi, true) }
+    }
+
+    private fun datMot(ctx: Context, goi: String, dung: Boolean) {
+        if (!QuanTri.laDeviceOwner(ctx)) return
+        val k = Kho(ctx)
+        try {
+            val loi = QuanTri.dpm(ctx).setPackagesSuspended(QuanTri.ten(ctx), arrayOf(goi), dung)
+            if (loi.isEmpty()) k.goiDaTamDung = if (dung) k.goiDaTamDung + goi else k.goiDaTamDung - goi
+        } catch (e: Exception) { NhatKy.canh(TAG, "đổi tạm dừng $goi lỗi", e) }
+    }
+
     fun apDung(ctx: Context, qd: QuyetDinh, goiChan: Set<String>, khoaThat: Boolean, web: vn.aiilab.aiigrow.maycon.logic.LuatWeb) {
         val k = Kho(ctx)
         if (QuanTri.laDeviceOwner(ctx)) {
             caiDatDeviceOwner(ctx)
             val d = QuanTri.dpm(ctx); val a = QuanTri.ten(ctx)
-            val cu = k.goiDaTamDung
-            val tha = (cu - goiChan).toTypedArray()
-            if (tha.isNotEmpty()) d.setPackagesSuspended(a, tha, false)
-            val loi = if (goiChan.isNotEmpty()) d.setPackagesSuspended(a, goiChan.toTypedArray(), true).toSet() else emptySet()
-            // gói chưa cài / gói hệ thống bắt buộc trả về «không tạm dừng được» — không ghi là đã tạm dừng
-            k.goiDaTamDung = goiChan - loi
+            val loi = synchronized(KHOA_DUNG) {
+                val dung = truGoiMien(goiChan, MienChanMay.goiMien())   // #1467: trừ đúng gói con đang dùng để lấy hình
+                val cu = k.goiDaTamDung
+                val tha = (cu - dung).toTypedArray()
+                if (tha.isNotEmpty()) d.setPackagesSuspended(a, tha, false)
+                val l = if (dung.isNotEmpty()) d.setPackagesSuspended(a, dung.toTypedArray(), true).toSet() else emptySet()
+                // gói chưa cài / gói hệ thống bắt buộc trả về «không tạm dừng được» — không ghi là đã tạm dừng
+                k.goiDaTamDung = dung - l
+                l
+            }
             if (loi != k.goiKhongDung) { k.goiKhongDung = loi; if (loi.isNotEmpty()) NhatKy.tin(TAG, "không tạm dừng được: $loi") }   // chỉ ghi khi đổi
             datWebChrome(ctx, web)
             if (khoaThat && qd.khoaCaMay && k.daLockNow != k.khoaTu) { k.daLockNow = k.khoaTu; d.lockNow() }
@@ -110,6 +138,7 @@ object ThucThi {
 
     /** Gỡ từ xa (lệnh «go»): thả mọi chặn, bỏ hạn chế, thôi Device Owner. Không xoá dữ liệu máy. */
     fun goHet(ctx: Context) {
+        MienChanMay.ket(ctx, KetChon.KHOA)   // #1467: không để lần chặn lại chen vào sau khi đã thả hết
         val k = Kho(ctx)
         if (QuanTri.laDeviceOwner(ctx)) {
             val d = QuanTri.dpm(ctx); val a = QuanTri.ten(ctx)

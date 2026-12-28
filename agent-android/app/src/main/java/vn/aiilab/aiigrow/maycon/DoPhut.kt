@@ -62,6 +62,10 @@ object DoPhut {
     fun tienCanh(ctx: Context, now: Long = System.currentTimeMillis()): String? =
         if (!coQuyen(ctx)) null else vn.aiilab.aiigrow.maycon.logic.appTienCanh(suKien(ctx, now - 12 * 3600_000L, now))
 
+    /** #1467: app lên tiền cảnh gần nhất kể từ `tu` (giờ máy); null = chưa có gì đổi / không có quyền. */
+    fun tienCanhTu(ctx: Context, tu: Long, now: Long): String? =
+        if (!coQuyen(ctx)) null else vn.aiilab.aiigrow.maycon.logic.appTienCanh(suKien(ctx, tu, now))
+
     /** App mở được từ trình khởi chạy — dùng chung cho «chưa xếp» (daCai) và danh sách app gửi Ba Mẹ (DanhSachApp). */
     fun appLauncher(ctx: Context): List<ApplicationInfo> {
         val pm = ctx.packageManager

@@ -27,6 +27,7 @@ import { cachNop, useTaiTre } from "@/lib/ui-tre";
 
 type Bai = Parameters<typeof nopBai>[1];
 type PropsGui = {
+  luot: string;
   /** null = chưa tải được việc */ d: NvTreSao | null; loiTai: string | null; matMang: boolean; tai: () => void; lui: () => void;
   /** nộp bài rồi chuyển màn; ném lỗi ⇒ hiện dưới nút, con bấm lại được */ nop: (b: Bai) => Promise<void>;
   /** việc của kế hoạch: đúng một cách đã chọn khi lập, thu tiếng phải có bản ghi thật (máy chủ không nhận viết thay) */ keHoach?: boolean;
@@ -50,7 +51,7 @@ function GuiNhiemVu({ luot, nv }: { luot: string; nv?: string }) {
     const q = new URLSearchParams({ diem: String(d?.sao ?? d?.diem ?? ""), ten: d?.ten ?? "", ...(r.daXepHang ? { xep: r.ben ? "1" : "ram" } : {}), ...(b.anh?.length ? { anh: "1" } : {}) }).toString();
     router.replace(r.trang_thai === "duoc_duyet" ? `/tre/duoc-duyet/${luot}` : `/tre/cho-duyet?${q}`);
   };
-  return <ManGui d={d} loiTai={loiTai} matMang={matMang} tai={tai} nop={nop} lam={lam} lui={() => (router.canGoBack() ? router.back() : router.replace("/tre/nhiem-vu"))} />;
+  return <ManGui luot={luot} d={d} loiTai={loiTai} matMang={matMang} tai={tai} nop={nop} lam={lam} lui={() => (router.canGoBack() ? router.back() : router.replace("/tre/nhiem-vu"))} />;
 }
 
 /** #1465: bài của một việc trong kế hoạch. Gửi xong, xếp hàng chờ mạng hay không gửi được nữa đều về đúng kế hoạch đó. */
@@ -79,12 +80,12 @@ function GuiKeHoach({ luot, id, viec }: { luot: string; id: string; viec: string
       ve(bao);
     }
   };
-  return <ManGui keHoach d={v ? viecThanhNv(v, luot) : null} loiTai={loiTai} matMang={matMang} tai={tai} nop={nop} lam={lam} lui={() => (router.canGoBack() ? router.back() : ve())} />;
+  return <ManGui luot={luot} keHoach d={v ? viecThanhNv(v, luot) : null} loiTai={loiTai} matMang={matMang} tai={tai} nop={nop} lam={lam} lui={() => (router.canGoBack() ? router.back() : ve())} />;
 }
 
-function ManGui({ d, loiTai, matMang, tai, lui, nop, keHoach, lam: { dangChay, loi, lam, setLoi } }: PropsGui) {
+function ManGui({ luot, d, loiTai, matMang, tai, lui, nop, keHoach, lam: { dangChay, loi, lam, setLoi } }: PropsGui) {
   const [chon, setChon] = useState<Cach | null>(null);
-  const bai = useBaiHinh();
+  const bai = useBaiHinh(luot);
   const [khoaGui] = useState(() => taoKhoaGui());
   const ds = d ? cachNop(d) : ["anh"];
   // chưa tải được việc (mất mạng, chưa có bản lưu) ⇒ cho đủ Ghi âm · Ảnh · Viết như trước #1152 (không gửi `cach`, máy chủ kiểm theo bằng chứng)
@@ -96,8 +97,10 @@ function ManGui({ d, loiTai, matMang, tai, lui, nop, keHoach, lam: { dangChay, l
   // `cachGui`: null = không gửi cách (máy chủ nhận theo bằng chứng); mặc định = cách đang chọn
   // `khoaGui`: bấm gửi hai lần liền chỉ một bài (nút tắt theo state thì chậm một nhịp vẽ)
   // chưa tải được việc (mất mạng, không có bản lưu) ⇒ không gửi cách: máy chủ nhận theo bằng chứng, không 409 làm hàng chờ bỏ bài
-  const gui = (anh: AnhNop[], ghiChu?: string, ghiAm?: AnhNop, cachGui?: string | null) => khoaGui(() => lam(() =>
-    nop({ anh, ghiChu, ghiAm, ...(d && cachGui !== null ? { cach: cachGui ?? CACH_MAY[cach] } : {}) })));
+  const gui = (anh: AnhNop[], ghiChu?: string, ghiAm?: AnhNop, cachGui?: string | null) => khoaGui(() => lam(async () => {
+    await nop({ anh, ghiChu, ghiAm, ...(d && cachGui !== null ? { cach: cachGui ?? CACH_MAY[cach] } : {}) });
+    bai.quen();
+  }));
   const diem = d?.sao ?? d?.diem;
   const doi = duoc.length > 1 ? <ChonCach ds={duoc} cach={cach} doi={(c) => { setLoi(null); setChon(c); }} /> : null;
   // lần tải đầu chưa về ⇒ chờ (không hiện nhầm màn gửi hình cho việc ghi âm / viết); tải lỗi / mất mạng ⇒ vẫn cho gửi như dưới.

@@ -23,7 +23,10 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import vn.aiilab.aiigrow.maycon.logic.NutKhoe
 import vn.aiilab.aiigrow.maycon.logic.canNhacTuKhoiChay
+import vn.aiilab.aiigrow.maycon.logic.dongPhuViec
+import vn.aiilab.aiigrow.maycon.logic.nutKhoe
 import vn.aiilab.aiigrow.maycon.logic.dongMay
 import vn.aiilab.aiigrow.maycon.logic.chiNgoaiLe
 import vn.aiilab.aiigrow.maycon.logic.TrangThai
@@ -457,14 +460,16 @@ class ManChinh : Activity() {
         v.addView(dsNv)
         v.addView(Diu.nut(this, "Xem cả các việc  ›", Diu.KieuNut.CHU) { ManTre.mo(this, "nhiem-vu") }.also { nutXemViec = it }.apply { setTextColor(Diu.XANH_DAM) })
         goc.addView(v)
-        // lối tắt như thanh tab của màn mẫu: Nhiệm vụ · Sao & quà · Quà của con
-        val tab = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
-        listOf("Nhiệm vụ" to "nhiem-vu", "Sao & quà" to "cua-hang", "Quà của con" to "vi-qua").forEachIndexed { i, (ten, duong) ->
+        // lối tắt như thanh tab của màn mẫu; #1467 thêm Kế hoạch ⇒ hai hàng hai nút (bốn nút một hàng thì chữ bị cắt ở máy 360 px)
+        for (hang in listOf("Nhiệm vụ" to "nhiem-vu", "Kế hoạch" to "ke-hoach", "Sao & quà" to "cua-hang", "Quà của con" to "vi-qua").chunked(2)) {
+          val tab = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; isBaselineAligned = false }
+          hang.forEachIndexed { i, (ten, duong) ->
             tab.addView(Diu.nut(this, ten, Diu.KieuNut.PHU) { ManTre.mo(this, duong) }.apply {
-                maxLines = 1; textSize = 15f; setPadding(G.dp(this@ManChinh, 4), 0, G.dp(this@ManChinh, 4), 0)
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { topMargin = G.dp(this@ManChinh, 12); if (i > 0) marginStart = G.dp(this@ManChinh, 8) } })
+                textSize = 15f; setPadding(G.dp(this@ManChinh, 4), 0, G.dp(this@ManChinh, 4), 0)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { topMargin = G.dp(this@ManChinh, 12); if (i > 0) marginStart = G.dp(this@ManChinh, 8) } })
+          }
+          goc.addView(tab)
         }
-        goc.addView(tab)
         val n = G.the(this)
         n.addView(Diu.chu(this, "Lời nhắn của Ba Mẹ", 18f, Diu.CHU, true))
         dsNhan = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -491,13 +496,11 @@ class ManChinh : Activity() {
         for (i in 0 until minOf(4, nv.length())) {
             val x = nv.optJSONObject(i) ?: continue
             val id = x.optString("id")
-            val tt = x.optString("trangThai")
-            val choDuyet = tt == "cho_duyet" || x.optBoolean("dangCho")
-            val canBoSung = tt == "can_bo_sung"
+            val nut = nutKhoe(x)
             // #1420: tên hiện đủ, dòng cao theo tên
             val ten = Diu.chu(this, x.optString("ten"), 17f, Diu.CHU, true)
             val trai = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(ten) }
-            if (canBoSung) trai.addView(Diu.chu(this, "Ba Mẹ nhờ làm lại", 13f, Diu.LOI_DAM))
+            trai.addView(Diu.chu(this, dongPhuViec(x), 13f, if (x.optString("trangThai") == "can_bo_sung") Diu.LOI_DAM else Diu.CHU2))
             val phai = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             val hang = HangViec(this, ten, trai, phai).apply {
                 minimumHeight = G.dp(this@ManChinh, 56)
@@ -505,15 +508,15 @@ class ManChinh : Activity() {
                 isClickable = true; contentDescription = "Mở nhiệm vụ ${x.optString("ten")}"
                 setOnClickListener { ManTre.mo(this@ManChinh, "nv/$id") }
             }
-            if (choDuyet) phai.addView(Diu.chu(this, "⏳ Chờ duyệt", 13f, Diu.CHU2, true).apply {
-                background = Diu.khoi(this@ManChinh, Diu.TRANG, 14, null); setPadding(G.dp(this@ManChinh, 10), G.dp(this@ManChinh, 5), G.dp(this@ManChinh, 10), G.dp(this@ManChinh, 5)) })
-            else {
-                phai.addView(Diu.chipSao(this, x.optInt("sao", x.optInt("diem"))).apply { text = "+${x.optInt("sao", x.optInt("diem"))} sao" })
-                val nop = when (x.optString("bangChung")) { "ghi_am" -> "Ghi âm"; "viet" -> "Viết"; "anh", "anh_video" -> "Nộp ảnh"; else -> "Nộp bài" }
-                phai.addView(Diu.nut(this, nop, Diu.KieuNut.NHAT) { ManTre.mo(this, "nv/$id") }.apply {
-                    textSize = 14f; maxLines = 1; setPadding(G.dp(this@ManChinh, 12), 0, G.dp(this@ManChinh, 12), 0); minHeight = G.dp(this@ManChinh, 44); minimumHeight = minHeight
-                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = G.dp(this@ManChinh, 8) } })
-            }
+            // #1467: một nút như màn con — «Khoe Ba Mẹ» / «Vào học» bấm được; «Chờ Ba Mẹ xem» / «Xong» chỉ báo trạng thái
+            if (nut.bamDuoc) phai.addView(Diu.nut(this, nut.chu) { ManTre.mo(this, "nv/$id") }.apply {
+                textSize = 14f; setPadding(G.dp(this@ManChinh, 12), 0, G.dp(this@ManChinh, 12), 0); minHeight = G.dp(this@ManChinh, 44); minimumHeight = minHeight
+                contentDescription = "${nut.chu}: ${x.optString("ten")}"
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = G.dp(this@ManChinh, 8) } })
+            else phai.addView(Diu.chu(this, nut.chu, 13.5f, if (nut == NutKhoe.CHO) Diu.CHU2 else Diu.CHU, true).apply {
+                background = Diu.khoi(this@ManChinh, Diu.TRANG, 16, null); gravity = Gravity.CENTER; minHeight = G.dp(this@ManChinh, 40)
+                setPadding(G.dp(this@ManChinh, 10), G.dp(this@ManChinh, 5), G.dp(this@ManChinh, 10), G.dp(this@ManChinh, 5))
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = G.dp(this@ManChinh, 8) } })
             if (i > 0) dsNv?.addView(View(this).apply { setBackgroundColor(Diu.VIEN); layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1) })
             dsNv?.addView(hang)
         }
