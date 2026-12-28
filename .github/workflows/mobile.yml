@@ -39,7 +39,7 @@ env:
 
 jobs:
   kiem:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.actor) && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.triggering_actor) && (github.event_name != 'pull_request' || (contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.event.pull_request.user.login) && github.event.pull_request.head.repo.full_name == github.repository)) && 'mac-mini-nang' || 'ubuntu-latest' }}
     timeout-minutes: 25
     services:
       postgres:
@@ -48,7 +48,7 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: aiigrow
-        ports: ['5432:5432']
+        ports: ['5432']   # cổng máy tự cấp: trên Mac mini hai job kiem có thể chạy cùng một máy
         options: >-
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
@@ -104,7 +104,7 @@ jobs:
       - name: server — test nhiều kết nối trên Postgres 16
         working-directory: server
         env:
-          AIIGROW_TEST_PG_URL: postgres://postgres:postgres@localhost:5432/aiigrow_test
+          AIIGROW_TEST_PG_URL: postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/aiigrow_test
         run: |
           set -o pipefail
           psql "${AIIGROW_TEST_PG_URL%_test}" -c 'create database aiigrow_test'   # nối vào CSDL aiigrow của service để tạo
@@ -113,7 +113,7 @@ jobs:
       - name: server — seed CI trên Postgres 16 (đăng nhập mật khẩu, không OTP) + chứng minh production bị chặn
         working-directory: server
         env:
-          DATABASE_URL: postgres://postgres:postgres@localhost:5432/aiigrow
+          DATABASE_URL: postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/aiigrow
         run: |
           set -o pipefail
           AIIGROW_CI_LOGIN=1 SEED_CI_RA="$RUNNER_TEMP/seed-ci.json" node --import ./lib/test-fixtures/next-esm.mjs scripts/seed-ci.ts
@@ -125,7 +125,7 @@ jobs:
           echo "production / thiếu cờ: bị chặn đúng"
 
   web:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.actor) && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.triggering_actor) && (github.event_name != 'pull_request' || (contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.event.pull_request.user.login) && github.event.pull_request.head.repo.full_name == github.repository)) && 'mac-mini-nang' || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
@@ -148,7 +148,7 @@ jobs:
 
   giao-dien:
     needs: web
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.actor) && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.triggering_actor) && (github.event_name != 'pull_request' || (contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.event.pull_request.user.login) && github.event.pull_request.head.repo.full_name == github.repository)) && 'mac-mini-nang' || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -215,7 +215,7 @@ jobs:
   # Song song với 6 shard pha.mjs, mỗi lượt một job: cổng giao diện màn con-* và kịch bản luồng (#1465: chạy nối nhau đã 14 phút 44 giây). Lượt này đỏ thì lượt kia vẫn chạy.
   giao-dien-tre:
     needs: web
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.actor) && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.triggering_actor) && (github.event_name != 'pull_request' || (contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.event.pull_request.user.login) && github.event.pull_request.head.repo.full_name == github.repository)) && 'mac-mini-nang' || 'ubuntu-latest' }}
     timeout-minutes: 25   # pha-tre.mjs không có watchdog TREO như pha.mjs: màn treo thì job dừng ở đây
     strategy:
       fail-fast: false
@@ -269,7 +269,7 @@ jobs:
   giao-dien-tong:
     needs: [giao-dien, giao-dien-tre]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.actor) && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.triggering_actor) && (github.event_name != 'pull_request' || (contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.event.pull_request.user.login) && github.event.pull_request.head.repo.full_name == github.repository)) && 'mac-mini-nhe' || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - name: đỏ nếu có shard nào đỏ / bị huỷ
