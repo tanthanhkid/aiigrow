@@ -10,10 +10,15 @@ internal static class QuyenMay
     private static readonly SemaphoreSlim MotLuot = new(1, 1);
     private static string? _mocDaDoc;   // mốc luật web (dịch vụ) mà trình duyệt đã được báo đọc lại
 
+    private static readonly HashSet<string> _theoTep = new();
+    /// <summary>#1482: mục được duyệt theo đúng tệp con tải về (lần <see cref="XetAsync"/> gần nhất) ⇒ không có nút «Mở …»: khay không biết tệp nằm ở đâu.</summary>
+    public static bool LaTheoTep(string? muc) { lock (_theoTep) return _theoTep.Contains(HopMotApp.Khoa(muc)); }
+
     public static async Task<TinhTrangQuyen> XetAsync(string muc, string? kieu)
     {
         var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.QuyenHieuLuc, AppId = muc, Kieu = kieu });
         if (!r.Ok || r.Status != QuyenHieuLuc.Co) return TinhTrangQuyen.ChuaAp;
+        lock (_theoTep) { if (r.TheoTep) _theoTep.Add(HopMotApp.Khoa(muc)); else _theoTep.Remove(HopMotApp.Khoa(muc)); }
         if (string.IsNullOrEmpty(r.MocWeb) || r.MocWeb == _mocDaDoc) return TinhTrangQuyen.Co;
         await MotLuot.WaitAsync();
         try

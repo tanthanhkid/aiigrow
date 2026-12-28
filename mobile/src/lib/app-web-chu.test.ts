@@ -1,7 +1,7 @@
 // node --test src/lib/app-web-chu.test.ts — «App & web» 15/11 (#262 / #258): chế độ cũ ⇒ mới, câu phụ một hàng danh sách.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cheDoTu, hangCua, phuHomNay, TEN_CHE_DO, TEN_NHOM, type DanhSach, type DongDs } from "./app-web-chu.ts";
+import { cauKyBoi, cheDoTu, hangCua, phuHomNay, TEN_CHE_DO, TEN_NHOM, type DanhSach, type DongDs } from "./app-web-chu.ts";
 
 test("chế độ: mo_het giữ; chi_app_duoc_phep / null / thiếu ⇒ Theo danh sách", () => {
   assert.equal(cheDoTu({ cheDo: "mo_het" }), "mo_het");
@@ -31,4 +31,12 @@ test("hangCua: Trừ sao trước, rồi Không trừ sao", () => {
   const ds = { app: { tinhPhut: [h({ ten: "A" })], khongTinhPhut: [h({ ten: "B", nhom: "khong_tinh_phut" })] }, web: { tinhPhut: [], khongTinhPhut: [] } } as unknown as DanhSach;
   assert.deepEqual(hangCua(ds, "app").map((x) => x.ten), ["A", "B"]);
   assert.deepEqual(hangCua(ds, "web"), []);
+});
+
+test("#1482: nguồn gốc tệp .exe — có người ký, không có, không biết (bản cũ) ⇒ thẻ như cũ", () => {
+  assert.equal(cauKyBoi("cai_app", "VNG CORPORATION"), "Ký bởi VNG CORPORATION");
+  assert.equal(cauKyBoi("cai_app", ""), "Không rõ nguồn gốc");
+  assert.equal(cauKyBoi("cai_app", null), null);
+  assert.equal(cauKyBoi("cai_app", undefined), null);
+  assert.equal(cauKyBoi("mo_web", ""), null);
 });

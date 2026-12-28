@@ -26,6 +26,7 @@ import { cheDoChanCua, cheDoCua, type CheDo, type CheDoChan } from "./chan-co-ba
 import { gioiHanMay, quyHomNay, saoKepGioiHan } from "./quy-gio.ts";
 import { kepCuoiLuc, phutTheoDanhSach, tinhPhutChoi, truPhutChoi, type TrangThaiSao } from "./so-sao.ts";
 import { tepChoMay } from "./tep-may.ts";
+import { boCaiChoMay } from "./bo-cai.ts";
 
 /** (cũ, #265 đã bỏ) ngoại lệ đang mở — Policy luôn gửi mảng rỗng cho agent cũ. */
 type NgoaiLeMo = { id: string; den: string; muc: string | null; nhom: string };
@@ -213,6 +214,8 @@ export type Policy = {
   webLuonChan?: string[];
   /** #1018: tệp HTML trên máy Ba Mẹ đã cho mở (lib/tep-may.ts) — đi ra `windows.web.tep`. Máy chung chưa chọn Con ⇒ []. */
   tepChoPhep?: { url: string; sha256: string }[];
+  /** #1482: tệp .exe Ba Mẹ đã đồng ý, theo băm (lib/bo-cai.ts) — đi ra `windows.boCai`. */
+  boCai?: { ten: string; sha256: string }[];
   /** Thiết kế 05/11 (lib/quy-gio.ts): QUỸ phút chơi hôm nay — mọi app Giải trí dùng chung. null = máy dùng chung chưa chọn Con.
    *  conPhut = phút còn chơi được · daDung = phút Giải trí đã dùng (mọi máy) · dangHoc = giờ học (chỉ app Học) · phutToiNgu / phutToiHoc = phút tới mốc. */
   quy?: { ngayPhut: number; themPhut: number; daDung: number; conPhut: number; dangNgu: boolean; dangHoc: boolean; phutToiNgu: number;
@@ -274,6 +277,7 @@ export async function taoPolicy(may: May, con: string | null, o: { gioMaySai: bo
     webChiChoPhep: cheDo === "theo_danh_sach",
     cheDo, cheDoChan, webLuonChan: [],
     tepChoPhep: c?.co_tep ? await tepChoMay(c.id) : [],
+    boCai: boCaiChoMay([...theoMuc.values()]),
     // 15/11: quỹ ngày bỏ — conPhut = sao tiêu được; ngayPhut 0 + themPhut (= conPhut + daDung) để agent cũ tính «còn» đúng bằng số sao
     quy: qy && { ngayPhut: qy.quyNgayPhut, themPhut: qy.themPhut, daDung: qy.daDung, conPhut: qy.conPhut, dangNgu: qy.dangNgu, dangHoc: qy.dangHoc,
       phutToiNgu: qy.phutToiNgu, phutToiHoc: qy.phutToiHoc, tyLe: qy.tyLe },

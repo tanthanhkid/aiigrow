@@ -17,7 +17,7 @@ public sealed class AgentWorker : BackgroundService
 
     public AgentWorker(ILogger<AgentWorker> log, AgentRuntime rt, AppLockerController locker, IProcessControl? procs = null)
     {
-        _log = log; _rt = rt; _locker = locker; _procs = procs ?? new WindowsProcessControl(); _exePhu = new GiamSatExePhu(log, rt, locker);
+        _log = log; _rt = rt; _locker = locker; _procs = procs ?? new WindowsProcessControl(); _exePhu = new GiamSatExePhu(log, rt, locker); rt.BoCai.Log = log;
         _nd = new NguoiDungMay(rt, log);
     }
 
@@ -137,7 +137,10 @@ public sealed class AgentWorker : BackgroundService
                             // #1015: tên chỉ là exe phụ Ba Mẹ duyệt không vào luật theo tên / thư mục (chạy nhờ ngoại lệ chữ ký / băm của đúng tệp)
                             var choPhepDu = ChanAppThat.MoRongTen(p.AllowedApps, _rt.MucChinh);
                             var tenPhu = ExePhuAppLocker.TenChiLaExePhu(_rt.Config?.ExePhu, _rt.TenDaCai);
-                            var applied = _locker.Reconcile(eff.AppLockerWanted, childSids ?? Array.Empty<string>(), choPhepDu.Where(a => !tenPhu.Contains(a)).ToList(), _rt.TrinhDuyetLoc(), GoiNgoaiWindowsApps.LuatChan(ChanAppThat.MoRongBiDanh(p.BlockedApps, _rt.BiDanhMuc), _rt.GoiNgoai), _rt.ThuMucTheoTen, _rt.Config?.ExePhu, choPhepDu, _rt.BoGoMay);
+                            // #1482 / #1483: tệp đã duyệt theo băm + người ký của app đã thêm — cùng bản luật với đóng-app dự phòng (EnforceAllowList)
+                            var boCai = _rt.BoCai.Nhip(p, AppLockerXml.TapChoPhep(choPhepDu), _locker.KhaDung);
+                            (_locker.BoCaiDuyet, _locker.HoSoAppKy) = (boCai, _rt.HoSoAppKy);
+                            var applied = _locker.Reconcile(eff.AppLockerWanted, childSids ?? Array.Empty<string>(), choPhepDu.Where(a => !tenPhu.Contains(a) && !boCai.TenTheoBam.Contains(a)).ToList(), _rt.TrinhDuyetLoc(), GoiNgoaiWindowsApps.LuatChan(ChanAppThat.MoRongBiDanh(p.BlockedApps, _rt.BiDanhMuc), _rt.GoiNgoai), _rt.ThuMucTheoTen, _rt.Config?.ExePhu, choPhepDu, _rt.BoGoMay);
                             _rt.AppLockerApplied = applied;
                         }
                         else if (eff.AppLockerWanted)
@@ -146,7 +149,8 @@ public sealed class AgentWorker : BackgroundService
                         }
                         // #1412: «Chặn thật» mà chưa đọc được tài khoản Con ⇒ lượt này không đụng AppLocker, chưa coi là đã áp (trừ máy không có AppLocker)
                         var daXetLocker = !apThat || childSids != null || !eff.AppLockerWanted || !_locker.KhaDung;
-                        _rt.AppDaAp = new AnhLuatApp(apThat, eff.AppLockerWanted, daXetLocker && _locker.KhopLuat, ChanAppThat.MoRongTen(daDuyet, _rt.MucChinh));
+                        _rt.AppDaAp = new AnhLuatApp(apThat, eff.AppLockerWanted, daXetLocker && _locker.KhopLuat, ChanAppThat.MoRongTen(daDuyet, _rt.MucChinh), _rt.BoCai.ChuaMo(daDuyet, p, _locker.KhaDung));
+                        QuetKhiThemApp(daDuyet);
 
                         if (eff.AppLockerWanted && sess != null)
                         {
@@ -442,7 +446,7 @@ public sealed class AgentWorker : BackgroundService
             {
                 try
                 {
-                    if (x.Loai == LoaiXin.XinDuyet) await api.XinDuyetAsync(x.Muc ?? "", x.Ten, x.LyDo, x.Kieu, ct, x.Sha256);
+                    if (x.Loai == LoaiXin.XinDuyet) await api.XinDuyetAsync(x.Muc ?? "", x.Ten, x.LyDo, x.Kieu, ct, x.Sha256, x.KyBoi);
                     else if (x.Loai == LoaiXin.VaySao) await api.XinVayAsync(x.Phut, x.LyDo, x.Muc, ct);   // Muc = quà muốn đổi (vay để đổi quà) hoặc trống
                     else { _log.LogInformation("Bỏ lời xin chờ mạng loại cũ {loai} (đã bỏ từ 15/11)", x.Loai); return KetQuaGuiXin.Bo; }
                     _log.LogInformation("Có mạng: đã gửi lời xin {loai} {muc} lưu lúc {luc}", x.Loai, x.Muc, x.Luc);
@@ -558,6 +562,19 @@ public sealed class AgentWorker : BackgroundService
 
     private readonly KiemKyTrinhDuyet _kiemKy = new();
 
+    private HashSet<string>? _daThem;
+
+    /// <summary>#1483: Ba Mẹ vừa thêm / bỏ app ⇒ quét lại ngay để có thư mục cài + người ký của app đó (bỏ ⇒ quên người ký cũ), không chờ lượt 30 phút.</summary>
+    private void QuetKhiThemApp(HashSet<string> daDuyet)
+    {
+        if (_daThem != null)
+        {
+            foreach (var m in daDuyet.Where(m => m.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && !_daThem.Contains(m))) _rt.XinQuetLai("them:" + m);
+            foreach (var m in _daThem.Where(m => m.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && !daDuyet.Contains(m))) _rt.XinQuetLai("bo:" + m);
+        }
+        _daThem = new HashSet<string>(daDuyet, StringComparer.OrdinalIgnoreCase);
+    }
+
     private void EnforceAllowList(int sessionId, Policy p, bool apThat, IReadOnlyList<string>? trinhDuyet)
     {
         // Giám sát (apThat=false): dryRun — liệt kê app SẼ bị đóng nhưng KHÔNG đóng thật.
@@ -566,7 +583,9 @@ public sealed class AgentWorker : BackgroundService
         var choPhepDu = ChanAppThat.MoRongTen(p.AllowedApps, _rt.MucChinh);
         // #1015: tên chỉ là exe phụ Ba Mẹ duyệt không được nhận theo tên (game đổi tên thành nó) — exe phụ thật qua ExePhuAppLocker.ChoChay
         var tenPhu = ExePhuAppLocker.TenChiLaExePhu(_rt.Config?.ExePhu, _rt.TenDaCai);
-        var choPhep = tenPhu.Count > 0 ? choPhepDu.Where(a => !tenPhu.Contains(a)).ToList() : choPhepDu;
+        var boCai = _rt.BoCai.LuatNay;   // #1482: tên chỉ được cho theo băm cũng không nhận theo tên
+        var choPhep = tenPhu.Count + boCai.TenTheoBam.Count > 0 ? choPhepDu.Where(a => !tenPhu.Contains(a) && !boCai.TenTheoBam.Contains(a)).ToList() : choPhepDu;
+        var tapTen = new HashSet<string>(choPhep, StringComparer.OrdinalIgnoreCase);
         // #695: gói Store cài ngoài WindowsApps (ổ D, XboxGames) — được phép theo thư mục cài của gói
         var goi = _rt.GoiNgoai;
         var tapChoPhep = goi is { Count: > 0 } ? new HashSet<string>(choPhep, StringComparer.OrdinalIgnoreCase) : null;
@@ -588,19 +607,33 @@ public sealed class AgentWorker : BackgroundService
         var boGo = _rt.BoGoMay;   // #1406: UniKey / EVKey cài dùng chung, theo đúng đường dẫn đã xét quyền ghi
         choThem = path => choThemTruoc?.Invoke(path) == true
             || boGo?.Contains(path, StringComparer.OrdinalIgnoreCase) == true
+            || _rt.BoCai.ChoChay(path, boCai)
             || BoCaiAiiGrow.ChoChay(path, BamTepCache.Chung.Bam, tep => KyBoCai.Kiem(tep) == KetQuaKyBoCai.HopLe)
-            || (exePhu is { Count: > 0 } && ExePhuAppLocker.ChoChay(path, exePhu, tapPhu, _exePhu.KyHopLe, bamPhang));
-        var ghiDong = apThat && !alGac ? new GhiTienTrinhDong(_procs) : null;
+            || (exePhu is { Count: > 0 } && ExePhuAppLocker.ChoChay(path, exePhu, tapPhu, GiamSatExePhu.KyHopLe, bamPhang));
+        var ghiDong = apThat ? new GhiTienTrinhDong(_procs) : null;
         var closed = ProcessEnforcer.Enforce(ghiDong ?? _procs, sessionId, choPhep, dryRun: !apThat, choThem: choThem,
-            khongDong: exe => BaoKhongDong(exe, "ngoài danh sách"), tenDaCai: _rt.TenDaCai ?? ChuaQuet, thuMucDaCai: _rt.ThuMucDaCai);
+            khongDong: exe => BaoKhongDong(exe, "ngoài danh sách"), tenDaCai: _rt.TenDaCai ?? ChuaQuet, thuMucDaCai: _rt.ThuMucDaCai, xetHoSo: path => _rt.XetHoSo(path, tapTen));
         // #1114: exe vừa bị đóng là exe phụ của app được phép (opencode-cli của OpenCode) ⇒ luồng exe phụ (ghi mục theo băm, báo bé một lần) thay cho «… chưa được thêm»
         var laExePhu = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (ghiDong != null)
         {
+            _rt.BoCai.ThayDangChay(ghiDong.DaLiet.Select(x => x.Path), boCai);
+            foreach (var path in ghiDong.DaDong.Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                if (alGac) _rt.BoCai.GhiBiChan(path);   // #1482: để lời xin kèm đúng băm của tệp này
+                if (tapPhu.Contains(Path.GetFileName(path))) _rt.XinQuetLai("chan:" + path);   // #1483: app vừa cài, chưa quét
+            }
+        }
+        if (ghiDong != null && !alGac)
+        {
             var winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
             var khongNhan = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var path in ghiDong.DaDong.Distinct(StringComparer.OrdinalIgnoreCase))
-                (_exePhu.DaDong(path, () => ghiDong.DaLiet, tapPhu, winDir) ? laExePhu : khongNhan).Add(Path.GetFileName(path));
+            {
+                var phu = _exePhu.DaDong(path, () => ghiDong.DaLiet, tapPhu, winDir);
+                if (!phu) _rt.BoCai.GhiBiChan(path);   // #1482
+                (phu ? laExePhu : khongNhan).Add(Path.GetFileName(path));
+            }
             laExePhu.ExceptWith(khongNhan);   // cùng tên mà có bản không phải exe phụ (node.exe lạ ở chỗ khác) ⇒ vẫn báo khay
             _exePhu.BaoCho(tapPhu);
         }

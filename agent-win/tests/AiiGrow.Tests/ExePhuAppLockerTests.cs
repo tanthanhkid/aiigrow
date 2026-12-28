@@ -135,7 +135,7 @@ public class ExePhuAppLockerTests
         Assert.Equal("FileHashCondition", x.Name.LocalName);
         Assert.Equal("0xAB12AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12AB12", (string?)x.Element("FileHash")!.Attribute("Data"));
         // chưa có băm ⇒ chưa có ngoại lệ (không bao giờ mở thư mục)
-        Assert.Empty(ExePhuAppLocker.NgoaiLe(new[] { MucKhongKy(bam: null!) }, Tap("opencode-cli.exe")));
+        Assert.Empty(ExePhuAppLocker.NgoaiLe(new[] { MucKhongKy(bam: null!) }, Tap("opencode.exe", "opencode-cli.exe")));
     }
 
     [Fact]
@@ -154,7 +154,7 @@ public class ExePhuAppLockerTests
     public void NgoaiLe_KyNhungKhongTuDong_ChiDungTenTep()
     {
         var m = MucKyTuDong(); m.TuDong = false; m.XinDuyet = true;
-        var x = Assert.Single(ExePhuAppLocker.NgoaiLe(new[] { m }, Tap("opencode-cli.exe")));
+        var x = Assert.Single(ExePhuAppLocker.NgoaiLe(new[] { m }, Tap("opencode.exe", "opencode-cli.exe")));
         Assert.Equal("OPENCODE-CLI.EXE", (string?)x.Attribute("BinaryName"));
     }
 
@@ -186,7 +186,7 @@ public class ExePhuAppLockerTests
     [Fact]
     public void TenHienThi_CoTenAppCha()
     {
-        Assert.Equal("opencode-cli của OpenCode", ExePhuAppLocker.TenHienThi(MucKhongKy()));
+        Assert.Equal("Opencode-cli (của OpenCode)", ExePhuAppLocker.TenHienThi(MucKhongKy()));
         Assert.Equal("7zg", ExePhuAppLocker.TenHienThi(new ExePhuMuc { Ten = "7zg.exe" }));
     }
 
@@ -195,7 +195,8 @@ public class ExePhuAppLockerTests
     {
         (string O, string Product, string? Goc)? KyOpenCode(string p) => p.Contains("2.4.6", StringComparison.Ordinal) || p.EndsWith("updater.exe", StringComparison.OrdinalIgnoreCase) ? ("ANOMALY, INC.", "OpenCode", p[(p.LastIndexOf('\\') + 1)..].ToUpperInvariant()) : null;
         var ds = new[] { MucKhongKy() };
-        Assert.True(ExePhuAppLocker.ChoChay(CliPath.ToLowerInvariant(), ds, Tap("opencode-cli.exe"), KyOpenCode));
+        Assert.True(ExePhuAppLocker.ChoChay(CliPath.ToLowerInvariant(), ds, Tap("opencode.exe", "opencode-cli.exe"), KyOpenCode));
+        Assert.False(ExePhuAppLocker.ChoChay(CliPath, ds, Tap("opencode-cli.exe"), KyOpenCode));   // #1483: Ba Mẹ đã bỏ OpenCode
         Assert.False(ExePhuAppLocker.ChoChay(CliPath, ds, Tap("opencode.exe"), KyOpenCode));   // chưa duyệt
         var tu = new[] { MucKyTuDong() };
         // exe phụ cập nhật sang thư mục phiên bản mới: cùng chữ ký + sản phẩm + tên gốc ⇒ không đóng; exe khác cùng sản phẩm ⇒ đóng
@@ -396,9 +397,10 @@ public class ExePhuAppLockerTests
     {
         // game đổi tên thành exe phụ đã được cho: mục mới không phải mục bé đã xin ⇒ không hiệu lực theo tên
         var m = MucKhongKy(); m.XinDuyet = false;
-        Assert.False(ExePhuAppLocker.HieuLuc(m, Tap("opencode-cli.exe")));
-        Assert.Empty(ExePhuAppLocker.NgoaiLe(new[] { m }, Tap("opencode-cli.exe")));
-        Assert.True(ExePhuAppLocker.HieuLuc(MucKhongKy(), Tap("opencode-cli.exe")));
+        Assert.False(ExePhuAppLocker.HieuLuc(m, Tap("opencode.exe", "opencode-cli.exe")));
+        Assert.Empty(ExePhuAppLocker.NgoaiLe(new[] { m }, Tap("opencode.exe", "opencode-cli.exe")));
+        Assert.True(ExePhuAppLocker.HieuLuc(MucKhongKy(), Tap("opencode.exe", "opencode-cli.exe")));
+        Assert.False(ExePhuAppLocker.HieuLuc(MucKhongKy(), Tap("opencode-cli.exe")));   // #1483: bỏ app thì chương trình phụ của nó cũng bị chặn
         var tu = ExePhuAppLocker.TaoMuc(ExePhuAppLocker.Doc(SuKien(CliPath, @"O=X, C=US\OPENCODE\OPENCODE-CLI.EXE\1.0"))!, OpenCode("X", "OpenCode"), Moc);
         Assert.True(tu.TuDong); Assert.False(tu.XinDuyet);
     }

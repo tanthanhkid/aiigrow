@@ -7,6 +7,9 @@ public sealed class AppLockerController
 {
     private readonly ILogger<AppLockerController> _log;
     private IReadOnlyList<string>? _boGo;
+    /// <summary>#1482 / #1483: AgentWorker đặt trước mỗi lần <see cref="Reconcile"/>.</summary>
+    public LuatBoCai? BoCaiDuyet { get; set; }
+    public IReadOnlyList<HoSoThuMuc>? HoSoAppKy { get; set; }
     private string? _lastKey;
     private DateTimeOffset _nextTry = DateTimeOffset.MinValue;
     private int _docLoi;      // số lần đọc chính sách lỗi liên tiếp khi gỡ
@@ -84,6 +87,8 @@ public sealed class AppLockerController
         _boGo = boGo;   // #1406: Apply đọc khi sinh luật
         if (want && wantApply && boGo is { Count: > 0 }) key += "|bg=" + string.Join(",", boGo);
         if (vtPhu.Length > 0) key += "|phu=" + vtPhu;
+        if (want && wantApply && BoCaiDuyet is { } bcd && bcd.VanTay.Length > 1) key += "|bcd=" + bcd.VanTay;
+        if (want && wantApply && HoSoAppKy is { Count: > 0 } hsk) key += "|ky=" + Core.HoSoAppKy.VanTay(hsk, AppLockerXml.TapChoPhep(list));
         KhopLuat = key == _lastKey;
         if (KhopLuat) return Applied;
         if (DateTimeOffset.UtcNow < _nextTry) return Applied;
@@ -239,7 +244,7 @@ public sealed class AppLockerController
             var cu = ReadExisting(out var loiDoc);
             _docLoi = loiDoc ? _docLoi + 1 : 0;
             if (loiDoc && _docLoi < AppLockerXml.DocLoiToiDa) return false;
-            var opt = new AppLockerOptions { ChildSids = sids, AllowedApps = apps, ThuMucCai = thuMucCai, TrinhDuyetTheoSid = trinhDuyet, BoCaiBam = boCai, ExePhu = exePhu, ChoPhepExePhu = tapPhu, BoGo = _boGo };
+            var opt = new AppLockerOptions { ChildSids = sids, AllowedApps = apps, ThuMucCai = thuMucCai, TrinhDuyetTheoSid = trinhDuyet, BoCaiBam = boCai, ExePhu = exePhu, ChoPhepExePhu = tapPhu, BoGo = _boGo, BoCaiDuyet = BoCaiDuyet, HoSoAppKy = HoSoAppKy };
             var xml = chan is { Count: > 0 } ? AppLockerXml.MergeChanApp(cu, sids, chan, hoc ? opt : null) : AppLockerXml.Merge(cu, opt);
             // chỉ khi đệm đã biên dịch còn (AppID đang áp đúng chính sách này); đệm bị xoá ⇒ ghi lại để AppID dựng lại đệm
             if (!loiDoc && AppLockerXml.CungChinhSach(cu, xml) && (AppLockerDem.SoTepDem() > 0 || AppLockerDem.ChinhSachRong(xml)))
@@ -354,14 +359,8 @@ public sealed class AppLockerController
             (string, long, string)? kq = null;
             try
             {
-                var r = Shell.PowerShell("Get-AppLockerFileInformation -Path " + Shell.PsQuote(path) + " | New-AppLockerPolicy -RuleType Hash -User Everyone -Xml", 60000);
-                if (r.Ok)
-                {
-                    var fh = System.Xml.Linq.XDocument.Parse(r.Output.Trim()).Descendants("FileHash").FirstOrDefault();
-                    if (fh != null && long.TryParse((string?)fh.Attribute("SourceFileLength"), out var len))
-                        kq = ((string?)fh.Attribute("Data") ?? "", len, (string?)fh.Attribute("SourceFileName") ?? Path.GetFileName(path));
-                }
-                else _log.LogDebug("Đọc băm AppLocker của {p} lỗi: {e}", path, r.Error);
+                kq = ChuKyAppLocker.Bam(path, out var loi);
+                if (loi != null) _log.LogDebug("Đọc băm AppLocker của {p} lỗi: {e}", path, loi);
             }
             catch (Exception e) { _log.LogDebug("Đọc băm AppLocker của {p} lỗi: {e}", path, e.Message); }
             finally

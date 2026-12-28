@@ -134,6 +134,8 @@ internal sealed class BlockedForm : FormMuot, IHopApp
         if (_phu == null) { _giuPhu.Stop(); return; }
         var hienThi = !_dong && !IsDisposed && IsHandleCreated && Visible;
         if (!ManChanView.NenGiuLopPhu(hienThi, DateTime.UtcNow - _phuLuc)) { BoLopPhu(); return; }
+        // #1482: bảng xanh «blocked by your system administrator» của Windows hiện SAU hộp và che mất ⇒ 15 giây đầu đưa hộp lên lại (không giành tiêu điểm)
+        if (DateTime.UtcNow - _phuLuc < TimeSpan.FromSeconds(15)) UI.KhangDinhTopMost(Handle);
         try { _phu.DatSauHop(Handle); } catch { }   // chỉ xếp lớp mờ dưới hộp; không giành tiền cảnh của cửa sổ khác
     }
 
@@ -285,9 +287,7 @@ internal sealed class BlockedForm : FormMuot, IHopApp
                 var c2 = new ChipClay(KetQuaXinView.NhomPhu(khong, _so), khong ? Clay.NgocSoft : Clay.DiemSoft, khong ? Clay.NgocInk : Clay.DiemInk, Anh3D.Icon("sao"), kim: !khong);
                 _flow.Controls.Add(KhoiCon.Chips(_w, c1));
                 _flow.Controls.Add(KhoiCon.Chips(_w, c2));
-                var mo = KhoiCon.Nut(KetQuaXinView.Mo(_ten), true, _w);
-                mo.Click += (_, _) => { MoMuc(); DongHan(); };
-                _flow.Controls.Add(mo);
+                ThemNutMo();
                 break;
             }
 
@@ -296,9 +296,7 @@ internal sealed class BlockedForm : FormMuot, IHopApp
                 var phut = _kq?.MoTam?.Phut ?? 0;
                 _flow.Controls.Add(KhoiCon.Dau("mo_khoa", KhoiCon.Mau.Ngoc, KetQuaXinView.MoTamTieu(phut), KetQuaXinView.MoTamPhu(_ten, _kq?.MoTam?.Den), _w));
                 if (!string.IsNullOrWhiteSpace(_kq?.LoiNhan)) _flow.Controls.Add(KhoiCon.DongIcon("tin", $"«{_kq!.LoiNhan!.Trim()}»", _w, false));
-                var mo = KhoiCon.Nut(KetQuaXinView.Mo(_ten), true, _w);
-                mo.Click += (_, _) => { MoMuc(); DongHan(); };
-                _flow.Controls.Add(mo);
+                ThemNutMo();
                 break;
             }
 
@@ -357,6 +355,15 @@ internal sealed class BlockedForm : FormMuot, IHopApp
 
     /// <summary>Mục là tên miền (y8.com) chứ không phải app (.exe / gói Store).</summary>
     internal static bool LaTrangWeb(string muc) => muc.Contains('.') && !muc.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>«Mở …»; tệp duyệt theo băm (#1482) ⇒ không có nút, nhắc con mở lại tệp.</summary>
+    private void ThemNutMo()
+    {
+        if (!_web && QuyenMay.LaTheoTep(_appId)) { _flow.Controls.Add(UI.Text(BoCaiDuyet.MoLaiTep, 11f, true, UI.Ink, _w)); ThemNutVeHomNay(chinh: true); return; }
+        var mo = KhoiCon.Nut(KetQuaXinView.Mo(_ten), true, _w);
+        mo.Click += (_, _) => { MoMuc(); DongHan(); };
+        _flow.Controls.Add(mo);
+    }
 
     private void ThemNutVeHomNay(bool chinh, string? icon = null, string? chu = null)
     {

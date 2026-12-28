@@ -23,6 +23,8 @@ import { chinhSachWebCho, type ChinhSachWeb } from "./web.ts";
 type PolicyWindows = {
   serverTime: string; /** #703: múi giờ gia đình (IANA) — agent tính «ngày» của phút app / lịch sử web theo ngày gia đình (máy chủ chốt hôm nay theo đó) */ tz: string; /** #703: độ lệch múi gia đình (phút) lúc serverTime — tác tử dùng khi không tra được `tz` */ tzPhut: number;
   childName: string; mode: "hoc" | "khoa" | "tu_do"; locked: boolean; lockReason: string | null;
+  /** #1482: tệp .exe Ba Mẹ đã đồng ý — máy con chỉ mở đúng tệp có băm này (lib/bo-cai.ts). */
+  boCai?: { ten: string; sha256: string }[];
   allowedApps: string[]; learningApps: string[]; minutesLeft: null; nextCheckSec: number; canExchangePoints: boolean;
   /** Bí mật mã mở offline (lib/ma-offline.ts) — agent lưu khi còn mạng để tự kiểm mã Ba Mẹ đọc lúc mất mạng. */
   maOfflineBiMat?: string;
@@ -181,6 +183,7 @@ export function chinhSachWindows(p: Policy, maOfflineBiMat?: string, cheDo?: "gi
     allowedApps: khoaGoc && !nlCaMay ? [...new Set([...heThong, ...nlApp, ...(nlWeb.length ? trinhDuyet : [])])]
       : [...new Set([...heThong, ...hoc, ...(dangHoc ? [] : choi), ...(phienWeb && !dangHoc ? trinhDuyet : []), ...appQuy, ...nlApp, ...(nlWeb.length ? trinhDuyet : [])])],
     learningApps: [...new Set(hoc)],
+    ...(p.boCai?.length ? { boCai: p.boCai } : {}),
     minutesLeft: null,
     // 05/11: `conThuong` (= quỹ còn) KHÔNG làm nhịp dày cả ngày — chỉ phiên / đang mở / quỹ sắp hết (≤ 10 phút) mới 30–60 giây
     nextCheckSec: nhipToiKhoaLai(Math.min(nhipDongBo({ coPhien: !!p.phien, moDen: den, now }),

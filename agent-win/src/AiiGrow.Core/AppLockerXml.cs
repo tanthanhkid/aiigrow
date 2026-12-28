@@ -30,6 +30,10 @@ public sealed class AppLockerOptions
     public ISet<string>? ChoPhepExePhu { get; set; }
     /// <summary>#1406: đường dẫn đầy đủ của bộ gõ tiếng Việt tin cậy (<see cref="BoGoTinCay"/>) — ngoại lệ đúng tệp đó, không theo tên.</summary>
     public IReadOnlyList<string>? BoGo { get; set; }
+    /// <summary>#1482: tệp .exe Ba Mẹ đã đồng ý — ngoại lệ đúng băm + (trong cửa sổ cài) tệp cùng người ký.</summary>
+    public LuatBoCai? BoCaiDuyet { get; set; }
+    /// <summary>#1483: app ký số cài ở chỗ con ghi được ⇒ ngoại lệ theo người ký thay cho «thư mục\*».</summary>
+    public IReadOnlyList<HoSoThuMuc>? HoSoAppKy { get; set; }
 }
 
 /// <summary>Một app bị chặn (trò chơi): chặn theo tên đường dẫn, và nếu có băm thì chặn cả theo băm SHA256 (đổi tên/di chuyển vẫn chặn).</summary>
@@ -153,7 +157,7 @@ public static class AppLockerXml
         var doc = Parse(existingXml);
         StripOurs(doc);
         var exe = Collection(doc, "Exe");
-        if (hoc != null) foreach (var r in OurRules(new AppLockerOptions { ChildSids = sids, AllowedApps = hoc.AllowedApps, AllowProgramFiles = hoc.AllowProgramFiles, ThuMucCai = hoc.ThuMucCai, TrinhDuyetTheoSid = hoc.TrinhDuyetTheoSid, BoCaiBam = hoc.BoCaiBam, ExePhu = hoc.ExePhu, ChoPhepExePhu = hoc.ChoPhepExePhu, BoGo = hoc.BoGo })) exe.Add(r);
+        if (hoc != null) foreach (var r in OurRules(new AppLockerOptions { ChildSids = sids, AllowedApps = hoc.AllowedApps, AllowProgramFiles = hoc.AllowProgramFiles, ThuMucCai = hoc.ThuMucCai, TrinhDuyetTheoSid = hoc.TrinhDuyetTheoSid, BoCaiBam = hoc.BoCaiBam, ExePhu = hoc.ExePhu, ChoPhepExePhu = hoc.ChoPhepExePhu, BoGo = hoc.BoGo, BoCaiDuyet = hoc.BoCaiDuyet, HoSoAppKy = hoc.HoSoAppKy })) exe.Add(r);
         else exe.Add(Rule("Cho phép mọi người dùng (nền)", "S-1-1-0", "Allow", "*", null));
         var ds = chan.ToList();
         foreach (var sid in sids)
@@ -325,14 +329,16 @@ public static class AppLockerXml
             if (o.ThuMucCai == null) { exceptions.Add(@"*\" + n); continue; }
             // #727: chỉ dùng wildcard CUỐI đường dẫn (AppLocker không đánh giá được «dir\*\tên.exe»): cả thư mục cài đã quét của app được phép
             // (đổi thư mục phiên bản vẫn chạy). Không có thư mục quét được cho tên này ⇒ không luật theo tên (Program Files thì AllowProgramFiles / thư mục cài ở trên).
-            foreach (var d in ThuMucCuaApp(o.ThuMucCai, n)) exceptions.Add(d + @"\*");
+            // #1483: app ký số cài ở chỗ con ghi được ⇒ không mở cả thư mục, theo người ký ở dưới
+            foreach (var d in ThuMucCuaApp(o.ThuMucCai, n)) if (!Core.HoSoAppKy.PhuThuMuc(o.HoSoAppKy, d)) exceptions.Add(d + @"\*");
         }
         exceptions.AddRange((o.BoGo ?? Array.Empty<string>()).Where(d => DanhSachApp.LaDuongTuyetDoi(d) && d.IndexOfAny(new[] { '*', '?', '"', '<', '>', '|', '%' }) < 0));   // #1406
         var exePhu = ExePhuAppLocker.NgoaiLe(o.ExePhu, o.ChoPhepExePhu ?? TapChoPhep(o.AllowedApps)).ToList();
+        var them = Core.HoSoAppKy.NgoaiLe(o.HoSoAppKy, TapChoPhep(o.AllowedApps)).Concat(BoCaiNgoaiLe(o.BoCaiDuyet?.Bam)).Concat(Core.BoCaiDuyet.NgoaiLeNguoiKy(o.BoCaiDuyet?.NguoiKy)).ToList();
         foreach (var sid in o.Sids)
         {
             var td = o.TrinhDuyetTheoSid != null && o.TrinhDuyetTheoSid.TryGetValue(sid, out var t) ? t : null;
-            yield return Rule("Chỉ app học cho tài khoản của con", sid, "Deny", "*", exceptions, (td is { Count: > 0 } ? TrinhDuyetLoc.NgoaiLeAppLocker(td) : Enumerable.Empty<XElement>()).Concat(BoCaiNgoaiLe(o.BoCaiBam)).Concat(exePhu.Select(x => new XElement(x))));
+            yield return Rule("Chỉ app học cho tài khoản của con", sid, "Deny", "*", exceptions, (td is { Count: > 0 } ? TrinhDuyetLoc.NgoaiLeAppLocker(td) : Enumerable.Empty<XElement>()).Concat(BoCaiNgoaiLe(o.BoCaiBam)).Concat(exePhu.Concat(them).Select(x => new XElement(x))));
         }
     }
 

@@ -24,10 +24,11 @@ public static class ProcessEnforcer
     /// <summary>Đóng các tiến trình ngoài danh sách cho phép. Trả về tên các exe đã đóng (chữ thường).
     /// <paramref name="dryRun"/> = chế độ giám sát: CHỈ liệt kê tên exe SẼ bị đóng, KHÔNG thật sự đóng (để thử an toàn).</summary>
     /// <param name="tenDaCai">#693: tên exe app đã cài ở chỗ khác (danh sách app quét được) — bản cùng tên ở Desktop / Downloads là giả.</param>
+    /// <param name="xetHoSo">#1483: <see cref="HoSoAppKy.Xet"/> — true = exe của app ký số đã thêm; false = không nhận theo tên / thư mục; null = luật thường.</param>
     /// <param name="khongDong">#698: tiến trình phải đóng mà Windows không cho đóng (tên exe chữ thường) — để ghi nhật ký.</param>
     public static IReadOnlyList<string> Enforce(IProcessControl control, int sessionId, IEnumerable<string> allowedApps,
         IEnumerable<string>? safeDirs = null, bool dryRun = false, string? winDir = null, Func<string, bool>? choThem = null,
-        Action<string>? khongDong = null, ISet<string>? tenDaCai = null, IReadOnlyCollection<string>? thuMucDaCai = null)
+        Action<string>? khongDong = null, ISet<string>? tenDaCai = null, IReadOnlyCollection<string>? thuMucDaCai = null, Func<string, bool?>? xetHoSo = null)
     {
         var procs = control.ListChildProcesses(sessionId)
             .Where(p => !string.IsNullOrWhiteSpace(p.Path))
@@ -42,7 +43,7 @@ public static class ProcessEnforcer
         foreach (var p in procs)
         {
             // cùng luật với ShouldClose: «notepad.exe» giả trong Downloads không kéo cả Downloads thành «helper cùng thư mục»
-            if (!ProcessGuard.DuocPhepTheoLuat(p.Path, allowed, winDir, tenDaCai, thuMucDaCai)) continue;
+            if (!ProcessGuard.DuocPhepTheoLuat(p.Path, allowed, winDir, tenDaCai, thuMucDaCai) || xetHoSo?.Invoke(p.Path) == false) continue;
             if (ProcessGuard.KhoaGoiCha(p.Path) is { } kg) goiCha.Add(kg);
             if (ProcessGuard.LaGocChoThaTep(p.Path, winDir)) continue;   // #693: gốc Desktop / Downloads… không thành «helper cùng thư mục»
             var d = DirName(p.Path);
@@ -55,7 +56,8 @@ public static class ProcessEnforcer
         foreach (var p in procs)
         {
             if (choThem?.Invoke(p.Path) == true) continue;   // «chặn theo lọc»: trình duyệt lọc web được (TrinhDuyetLoc.ChoChay)
-            if (!ProcessGuard.ShouldClose(p.Path, allowed, allowedDirs, safe, winDir, goiCha, tenDaCai, thuMucDaCai)) continue;
+            var hoSo = xetHoSo?.Invoke(p.Path);
+            if (hoSo == true || (hoSo == null && !ProcessGuard.ShouldClose(p.Path, allowed, allowedDirs, safe, winDir, goiCha, tenDaCai, thuMucDaCai))) continue;
             if (dryRun) { closed.Add(FileName(p.Path).ToLowerInvariant()); continue; }
             if (control.Close(p.Id)) closed.Add(FileName(p.Path).ToLowerInvariant());
             else khongDong?.Invoke(FileName(p.Path).ToLowerInvariant());

@@ -27,7 +27,7 @@ export const icMuc = (ten: string, kieu: Kieu): TenIcon => {
 
 /** Lời xin của danh sách (XinDs) ⇒ dạng lời xin của TheXin (cùng một khuôn thẻ ở Trang chủ, «<Con> đang xin phép», tab App & web, danh sách App / Web). */
 export const xinThanhYc = (y: XinDs, con: { id: string; ten: string }): YeuCauMoi => ({
-  id: y.id, child_id: con.id, ten_con: con.ten, loai: y.loai, phut: null, gia_tri: y.muc ?? y.ten, ten_app: y.ten, ly_do: y.lyDo ?? "", created_at: y.luc, het_han: y.luc });
+  id: y.id, child_id: con.id, ten_con: con.ten, loai: y.loai, phut: null, gia_tri: y.muc ?? y.ten, ten_app: y.ten, ly_do: y.lyDo ?? "", ky_boi: y.kyBoi, created_at: y.luc, het_han: y.luc });
 
 const khoa = (t: string) => t.trim().toLowerCase();
 

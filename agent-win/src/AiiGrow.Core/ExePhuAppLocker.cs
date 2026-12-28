@@ -227,9 +227,10 @@ public static class ExePhuAppLocker
             .Take(ToiDa - 1).Append(moi).OrderBy(m => m.Luc).ToList();
     }
 
-    /// <summary>Mục đang có hiệu lực: tự cho theo app cha mà app cha còn được phép, hoặc Ba Mẹ đã cho phép chính exe phụ (theo tên).</summary>
+    /// <summary>Mục đang có hiệu lực: tự cho theo app cha mà app cha còn được phép, hoặc Ba Mẹ đã cho phép chính exe phụ (theo tên). #1483: cả hai đều cần app cha
+    /// còn được phép — Ba Mẹ bỏ app thì chương trình phụ của nó cũng bị chặn.</summary>
     public static bool HieuLuc(ExePhuMuc m, ISet<string> allowed) =>
-        (m.TuDong && m.Cha != null && allowed.Contains(m.Cha)) || (m.XinDuyet && allowed.Contains(m.Ten));
+        m.Cha != null && allowed.Contains(m.Cha) ? m.TuDong || (m.XinDuyet && allowed.Contains(m.Ten)) : m.Cha == null && m.XinDuyet && allowed.Contains(m.Ten);
 
     /// <summary>Tên exe chỉ được cho VÌ là exe phụ Ba Mẹ duyệt (mục <see cref="ExePhuMuc.XinDuyet"/>): bỏ khỏi luật theo tên / thư mục («*\tên.exe» khi chưa quét,
     /// đóng-app theo tên) — exe đó chạy được nhờ ngoại lệ chữ ký / băm của đúng tệp, game đổi tên thành nó thì không. Tên của app ĐÃ CÀI quét được
@@ -363,11 +364,12 @@ public static class ExePhuAppLocker
     public static string VanTay(IEnumerable<ExePhuMuc>? ds, ISet<string> allowed) =>
         string.Join(";", NgoaiLe(ds, allowed).Select(x => x.ToString(SaveOptions.DisableFormatting)));
 
-    /// <summary>Tên cho khay / lời xin Ba Mẹ: «opencode-cli của OpenCode».</summary>
+    /// <summary>Tên cho khay / lời xin Ba Mẹ: «Update (của Zalo)» — Ba Mẹ biết chương trình phụ thuộc app nào.</summary>
     public static string TenHienThi(ExePhuMuc m)
     {
         var ten = m.Ten.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? m.Ten[..^4] : m.Ten;
-        return string.IsNullOrWhiteSpace(m.TenCha) ? ten : ten + " của " + m.TenCha!.Trim();
+        if (ten.Length > 0) ten = char.ToUpperInvariant(ten[0]) + ten[1..];
+        return string.IsNullOrWhiteSpace(m.TenCha) ? ten : ten + " (của " + m.TenCha!.Trim() + ")";
     }
 
     /// <summary>Đóng-app dự phòng (ProcessEnforcer) không đóng exe phụ AppLocker đã cho chạy theo ngoại lệ ở trên: đúng đường dẫn của mục đang hiệu lực, hoặc

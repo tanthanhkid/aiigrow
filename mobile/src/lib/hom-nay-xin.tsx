@@ -14,7 +14,7 @@ import { router } from "expo-router";
 import { Pressable, View } from "react-native";
 import { BONG } from "./clay";
 import { bm, laXinVay, tenYc, type MayCon } from "./api";
-import { boQuaXin, hoanTacXin, tenTep, themTuXin } from "./app-web";
+import { boQuaXin, cauKyBoi, hoanTacXin, tenTep, themTuXin } from "./app-web";
 import type { YeuCauMoi } from "./hang-ngay";
 import { cauNo, saoTu, soVN, VienSao, type KqVay, type SaoCon } from "./so-sao";
 import { Chu, gioPhut, HaiNut, M, Nut, type TenIcon } from "./ui";
@@ -106,6 +106,7 @@ export function TheXin({ y, may, lam, dang, phu, bo, sau = denXong, truc, sao, m
     : laAppWeb(y) ? `${gioPhut(y.created_at)} · chưa có trong danh sách${mayNgan ? ` · ${mayNgan}` : ""}`
     : laTep(y) ? `${gioPhut(y.created_at)} · tệp trên máy${mayNgan ? ` · ${mayNgan}` : ""}`
       : `${gioPhut(y.created_at)} · ${vay && sao?.hetSao ? "hết sao, muốn chơi tiếp" : "con đang chờ"}${mayNgan ? ` · ${mayNgan}` : ""}`;
+  const kyBoi = cauKyBoi(y.loai, y.ky_boi);
   const no = vay && sao && !xinMoKhoa ? cauNo(sao) : null;
   // icon theo bàn: xin mở khoá máy «sach», app / web «web», xin vay «dongho» (them-1mnk3mjz)
   const ic: TenIcon = xinMoKhoa || laTep(y) ? "sach" : y.loai === "mo_web" ? "web" : y.loai === "cai_app" ? icCuaApp(`${tenYc(y) ?? ""} ${y.gia_tri ?? ""}`) : vay ? "dongho" : "chuong";
@@ -134,6 +135,7 @@ export function TheXin({ y, may, lam, dang, phu, bo, sau = denXong, truc, sao, m
           <Chu co={13.5} mau={xinMoKhoa ? M.canh : M.chu3}>{dong2}</Chu>
         </View>
       )}
+      {kyBoi ? <Chu kieu="dam" co={13} mau={y.ky_boi ? M.chu2 : M.canh}>{kyBoi}</Chu> : null}
       {/* Trang chủ (oIcon): bàn bm2-trang-chu / them-0kwhgpq6 không có lời con cho xin app / web, xin mở khoá; xin vay giữ (them-1mnk3mjz) */}
       {/* dangXin: lời con viết (ly_do) luôn hiện trong ô lõm; xin app / web thêm dòng phụ (máy / nhóm) dưới */}
       {dangXin || (oIcon && laAppWeb(y)) ? (y.ly_do?.trim() || (laAppWeb(y) && phu)) ? (

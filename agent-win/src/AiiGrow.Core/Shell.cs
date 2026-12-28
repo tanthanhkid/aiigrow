@@ -56,6 +56,18 @@ public static class Shell
             timeoutMs, env);
     }
 
-    /// <summary>Đặt chuỗi vào dấu nháy đơn của PowerShell.</summary>
-    public static string PsQuote(string s) => "'" + s.Replace("'", "''") + "'";
+    /// <summary>Các ký tự PowerShell nhận là dấu nháy đơn.</summary>
+    private const string NhayDon = "'\u2018\u2019\u201A\u201B";
+
+    /// <summary>Đặt chuỗi vào dấu nháy đơn của PowerShell: xử lý đủ ký tự nháy (mỗi ký tự nhân đôi).</summary>
+    public static string PsQuote(string s)
+    {
+        var sb = new StringBuilder(s.Length + 2).Append('\'');
+        foreach (var c in s) { if (NhayDon.Contains(c)) sb.Append(c); sb.Append(c); }
+        return sb.Append('\'').ToString();
+    }
+
+    /// <summary>Biểu thức PowerShell cho một đường dẫn đọc được trên máy: base64 (UTF-16) rồi giải mã trong script, giữ nguyên mọi ký tự của tên tệp.</summary>
+    public static string PsDuongDan(string path) =>
+        "([Text.Encoding]::Unicode.GetString([Convert]::FromBase64String('" + Convert.ToBase64String(Encoding.Unicode.GetBytes(path)) + "')))";
 }

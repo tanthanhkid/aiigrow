@@ -15,11 +15,12 @@ public sealed class GiamSatExePhu
     private readonly ILogger _log;
     private readonly AgentRuntime _rt;
     private readonly AppLockerController _locker;
+    private readonly ChoQuetLai _choQuet = new();
     private long _recordCuoi = -1;      // -1 = chưa đọc lần nào: bắt đầu từ sự kiện mới nhất (không dội lại lịch sử)
     private long _lanSau;
     private bool _daBaoLoi;
     private readonly Dictionary<string, long> _daBao = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, (DauTep Dau, long Luc, (string O, string Product, string? Goc)? Kq)> _ky = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, (DauTep Dau, long Luc, (string O, string Product, string? Goc)? Kq)> _ky = new(StringComparer.OrdinalIgnoreCase);
 
     public GiamSatExePhu(ILogger log, AgentRuntime rt, AppLockerController locker) { _log = log; _rt = rt; _locker = locker; }
 
@@ -74,10 +75,19 @@ public sealed class GiamSatExePhu
                 if (_treo.Count < 100) _treo.Add((e, treoCu != null && treoCu.TryGetValue(e, out var l) ? l : bay));
                 return false;
             }
+            // #1483: exe của app ký số đã thêm (cùng thư mục cài + cùng người ký) mà luật chưa có (app vừa cập nhật thêm exe mới) ⇒ quét lại, không bắt con xin
+            // đã quét lại mà vẫn bị chặn (không viết được luật theo người ký cho exe này) ⇒ đi tiếp luồng exe phụ để con xin được
+            if (!khongAppLocker && _rt.XetHoSo(e.DuongDan, allowed) == true && _choQuet.ConCho(e.DuongDan, bay, _rt.LuotQuet))
+            {
+                if (NenBao("hoso:" + e.DuongDan)) _log.LogInformation("AppLocker chặn {p}: cùng thư mục và người ký với app đã thêm — quét lại để thêm vào luật", e.DuongDan);
+                _rt.XinQuetLai("chan:" + e.DuongDan);
+                return true;
+            }
             dang ??= AppChaDangChay(procs(), allowed, winDir);
             var cha = ExePhuAppLocker.TimCha(e, dang, winDir);
             if (cha == null)
             {
+                if (!khongAppLocker) BiChanKhongCoCha(e.DuongDan, allowed, winDir);
                 if (!khongAppLocker && NenBao("le:" + e.DuongDan)) _log.LogInformation("AppLocker chặn {p} (tài khoản Con, không thấy app được phép nào là app mở nó)", e.DuongDan);
                 return false;
             }
@@ -230,6 +240,19 @@ public sealed class GiamSatExePhu
 
     private long _baoLuc;
 
+    /// <summary>#1482: AppLocker chặn tệp không thuộc app nào — nhớ để lời xin kèm đúng băm; ở Downloads / Desktop thì hiện hộp xin (trước đây con chỉ thấy bảng xanh
+    /// của Windows). #1483: mang tên app đã thêm (vừa cài, chưa quét) ⇒ quét lại ngay.</summary>
+    private void BiChanKhongCoCha(string path, ISet<string> allowed, string winDir)
+    {
+        var ten = BoCaiDuyet.TenTep(path);
+        if (allowed.Contains(ten)) _rt.XinQuetLai("chan:" + path);
+        _rt.BoCai.GhiBiChan(path);
+        if (!BoCaiDuyet.NenBaoCon(path, winDir)) return;
+        var t = _rt.Config?.TepBiChan?.FirstOrDefault(x => string.Equals(x.DuongDan, path, StringComparison.OrdinalIgnoreCase));
+        if (t != null && BoCaiDuyet.DaDuyet(t, _rt.BoCai.LuatNay.Sha)) return;   // đã duyệt đúng tệp này, luật đang áp
+        _rt.RecordBlocked(ten, ten[..^4]);
+    }
+
     /// <summary>#1114: máy không có AppLocker — báo khay lời xin còn chờ (mỗi nhịp đóng-app; <see cref="Nhip"/> chỉ chạy khi AppLocker gác).</summary>
     public void BaoCho(ISet<string> allowed) => BaoMot(allowed);
 
@@ -242,6 +265,7 @@ public sealed class GiamSatExePhu
         {
             var m = _choBao.Dequeue();
             if (ExePhuAppLocker.HieuLuc(m, allowed)) continue;
+            _rt.BoCai.Quen(m.Ten);   // lời xin này theo luồng exe phụ
             _rt.RecordBlocked(m.Ten, ExePhuAppLocker.TenHienThi(m));
             _baoLuc = bay;
             return;
@@ -315,7 +339,7 @@ public sealed class GiamSatExePhu
         var tenMay = _rt.TenAppMay;
         foreach (var p in procs)
         {
-            if (string.IsNullOrWhiteSpace(p.Path) || !ProcessGuard.DuocPhepTheoLuat(p.Path, allowed, winDir, _rt.TenDaCai, _rt.ThuMucDaCai)) continue;
+            if (string.IsNullOrWhiteSpace(p.Path) || !ProcessGuard.DuocPhepTheoLuat(p.Path, allowed, winDir, _rt.TenDaCai, _rt.ThuMucDaCai) || _rt.XetHoSo(p.Path, allowed) == false) continue;
             var exe = Path.GetFileName(p.Path).ToLowerInvariant();
             var muc = allowed.Contains(exe) ? exe : ProcessGuard.TenGoiStore(p.Path) ?? exe;
             var k = KyHopLe(p.Path);
@@ -325,7 +349,7 @@ public sealed class GiamSatExePhu
     }
 
     /// <summary>O= của người ký + ProductName khi chữ ký Authenticode HỢP LỆ (WinVerifyTrust không mạng); không ký / hỏng ⇒ null. Nhớ theo <see cref="DauTep"/> (#1214: không chỉ cỡ + giờ sửa).</summary>
-    public (string O, string Product, string? Goc)? KyHopLe(string path)
+    public static (string O, string Product, string? Goc)? KyHopLe(string path)
     {
         if (DauTep.Doc(path) is not { } dau) return null;
         lock (_ky)
