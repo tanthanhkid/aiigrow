@@ -23,7 +23,7 @@ import { bm, type AppChuaXep, type CanhBao, type GiaDinh, type PhienDang, type T
 import { ChuongTb } from "@/lib/chuong-tb";
 import { moLaiMay } from "@/lib/khoa-may";
 import {
-  BangKhoaMay, HangViec, hinhNv, icMay, SaoVien, tenGoi, TieuMuc,
+  BangKhoaMay, chiXemKeHoach, HangViec, hinhNv, icMay, SaoVien, tenGoi, TieuMuc,
   type ChoDuyetMoi, type ConCt, type LuatDem, type NhiemVuMoi, type QuyCon,
 } from "@/lib/hang-ngay";
 import { tenMayXin, TheXin } from "@/lib/hom-nay-xin";
@@ -75,7 +75,8 @@ export default function HomNay() {
       // #1278: việc đang bật của cả nhà — tổng việc hôm nay từng bé (vòng tiến độ quanh avatar + chip «x/y việc» trong dải trời); lỗi ⇒ chỉ đếm việc đã thấy
       bm.goi<{ ds: NhiemVuMoi[] }>("nhiem-vu").catch(() => null),
     ]);
-    return { g, cd, cb: (cb?.ds ?? []).filter((x) => !x.da_doc), choi: choi?.ds ?? [], tt: tt?.ds ?? [], luat: luat?.ds ?? [], appMoi: luat?.chuaXep ?? [], cdy: cdy?.ds ?? [], cdyOk: !!cdy?.soTheoCon, soTheoCon: cdy?.soTheoCon ?? {}, soCaNha: cdy?.soCaNha ?? 0, nvDs: nvTat?.ds ?? [] };
+    return { g, cd, cb: (cb?.ds ?? []).filter((x) => !x.da_doc), choi: choi?.ds ?? [], tt: tt?.ds ?? [], luat: luat?.ds ?? [], appMoi: luat?.chuaXep ?? [], cdy: cdy?.ds ?? [], cdyOk: !!cdy?.soTheoCon, soTheoCon: cdy?.soTheoCon ?? {}, soCaNha: cdy?.soCaNha ?? 0, nvDs: nvTat?.ds ?? [],
+      chiXemKh: await chiXemKeHoach(cdy?.ds) };
   });
   // #1134: bé đang chọn dùng chung Hôm nay · Việc & quà · App & web · Báo cáo · Chờ duyệt, nhớ qua tải lại / mở lại app; ?con= (thông báo) thắng một lần
   const { con: conVao } = useLocalSearchParams<{ con?: string }>();
@@ -118,7 +119,7 @@ export default function HomNay() {
   );
 }
 
-type DuLieu = { g: GiaDinh; cd: ChoDuyetMoi | null; cb: CanhBao[]; choi: PhienDang[]; tt: TuanThuMay[]; luat: LuatDem[]; appMoi: AppChuaXep[]; cdy: MucCanDeY[]; cdyOk: boolean; soTheoCon: Record<string, number>; soCaNha: number; nvDs: NhiemVuMoi[] };
+type DuLieu = { g: GiaDinh; cd: ChoDuyetMoi | null; cb: CanhBao[]; choi: PhienDang[]; tt: TuanThuMay[]; luat: LuatDem[]; appMoi: AppChuaXep[]; cdy: MucCanDeY[]; cdyOk: boolean; soTheoCon: Record<string, number>; soCaNha: number; nvDs: NhiemVuMoi[]; /** #1463: chỉ trông con ⇒ kế hoạch chỉ xem */ chiXemKh: boolean };
 
 /** #1278: việc hôm nay từng bé — xong = nhiemVuXong (gia-dinh); tổng = việc mỗi ngày đang bật giao cho bé (hoặc cả nhà), ít nhất xong + đang chờ duyệt
  *  (cùng cách đếm ô «x/y việc · Đã làm» của thẻ đầu). */
@@ -318,7 +319,7 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
             ) : null}
             {r.m.keHoach ? (
               <View style={{ marginTop: 4, marginBottom: 6 }}>
-                <Nut chu="Xem và duyệt" ic="lich" rong nhanDoc={`Xem và duyệt: ${r.m.tieu}`} bam={() => router.push(r.m.den as never)} />
+                <Nut chu={d.chiXemKh ? "Xem" : "Xem và duyệt"} ic="lich" rong nhanDoc={`${d.chiXemKh ? "Xem" : "Xem và duyệt"}: ${r.m.tieu}`} bam={() => router.push(r.m.den as never)} />
               </View>
             ) : null}
           </View>

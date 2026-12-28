@@ -132,11 +132,11 @@ export function cuaBe(ds: readonly KeHoach[], con: string) {
   const hien = cua.filter((x) => x.trangThai !== "het_han").sort((a, b) => THU_TU[a.trangThai] - THU_TU[b.trangThai] || a.tuNgay.localeCompare(b.tuNgay));
   return { hien, qua: cua.filter((x) => x.trangThai === "het_han").sort((a, b) => b.denNgay.localeCompare(a.denNgay)), cho: cua.filter((x) => x.trangThai === "cho_duyet").length };
 }
-/** Một dòng kế hoạch trong danh sách. */
-export function dongKeHoach(k: KeHoach): { tieu: string; phu: string; nut: string } {
+/** Một dòng kế hoạch trong danh sách. `chiXem`: vai «Chỉ trông con» không duyệt được. */
+export function dongKeHoach(k: KeHoach, chiXem = false): { tieu: string; phu: string; nut: string } {
   const soViec = `${k.viec.filter((x) => !x.baMeBo).length} việc`, kg = khoangGon(k), t = tienDo(k);
   switch (k.trangThai) {
-    case "cho_duyet": return { tieu: tenLoai(k), phu: `${k.ban > 1 ? "Con đã sửa · " : ""}${kg} · ${soViec}`, nut: "Duyệt ›" };
+    case "cho_duyet": return { tieu: tenLoai(k), phu: `${k.ban > 1 ? "Con đã sửa · " : ""}${kg} · ${soViec}`, nut: chiXem ? "Xem ›" : "Duyệt ›" };
     case "can_sua": return { tieu: tenLoai(k), phu: `Chờ con sửa · ${kg}`, nut: "Xem ›" };
     case "dang_lam": return { tieu: tenGan(k), phu: `Đang làm · còn ${k.conNgay} ngày`, nut: `Xong ${t.xong}/${t.tong} ›` };
     case "da_duyet": return { tieu: tenGan(k), phu: `Đã duyệt · ${kg} · ${soViec}`, nut: "Xem ›" };

@@ -98,5 +98,6 @@ test("danh sách ở Việc & quà: chỉ của bé đang xem, chờ duyệt đ�
   const r = cuaBe(ds, "c1");
   assert.deepEqual([r.hien.map((x) => x.id), r.qua.map((x) => x.id), r.cho], [["c", "e", "a"], ["d"], 1]);
   assert.deepEqual(dongKeHoach(ds[2]), { tieu: "Kế hoạch 1 tuần", phu: "Con đã sửa · 28/12 – 3/1 · 4 việc", nut: "Duyệt ›" });
+  assert.equal(dongKeHoach(ds[2], true).nut, "Xem ›", "chỉ trông con");
   assert.deepEqual(dongKeHoach(ds[0]), { tieu: "Tuần này", phu: "Đang làm · còn 2 ngày", nut: "Xong 0/8 ›" });
 });

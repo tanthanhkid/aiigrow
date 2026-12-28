@@ -31,22 +31,32 @@ function NoiDung({ id }: { id: string }) {
   const [xem, setXem] = useState<KeHoach | null>(null);
   const [chon, setChon] = useState<SaoChon>({});
   const [bo, setBo] = useState<readonly string[]>([]);
-  const [sua, setSua] = useState<{ viec: readonly string[]; loiNhan: string } | null>(null);   // khác null = đang ở khung «Nhờ con sửa»
-  const [banMoi, setBanMoi] = useState(false);       // máy chủ vừa trả 409 da_sua_ban_moi
-  const [anTam, setAnTam] = useState(0);             // Ba Mẹ đóng tấm «Con vừa sửa» của bản này: không bật lại mỗi lần tự tải
+  const [sua, setSua] = useState<readonly string[] | null>(null);   // các việc cần sửa; khác null = đang ở khung «Nhờ con sửa»
+  const [loiNhan, setLoiNhan] = useState("");        // giữ khi lùi về khung duyệt hoặc xem bản mới: Ba Mẹ không phải gõ lại
+  const [banMoi, setBanMoi] = useState(0);           // số bản mới nhất máy chủ báo qua 409 da_sua_ban_moi
+  const [anTam, setAnTam] = useState(0);             // Ba Mẹ đã đóng tấm «Con vừa sửa» của bản này: không bật lại mỗi lần tự tải, còn dòng «Có bản mới»
   const [vuaDuyet, setVuaDuyet] = useState(false);
   const [nguoiKhac, setNguoiKhac] = useState<string | null>(null);
   const { lam, loi: loiLam, dangChay, setLoi } = useLam();
 
   const buoc = !d || d.k === xem ? "giu" : xem ? buocManXem(xem, d.k) : "thay";
-  if (d && buoc === "thay") setXem(d.k);
+  if (d && buoc === "thay") {
+    if (xem && xem.ban !== d.k.ban) {                // bản khác: lựa chọn trên danh sách việc cũ không còn đúng (việc có thể đã mất)
+      setBo([]);
+      setSua(null);
+      setLoiNhan("");
+      if (d.k.trangThai === "cho_duyet") setNguoiKhac(null);   // câu «… đã nhờ con sửa» là chuyện của bản trước; vừa có người duyệt thì vẫn phải nói
+    }
+    setXem(d.k);
+  }
 
   const cho = xem?.trangThai === "cho_duyet";
-  useFocusEffect(useCallback(() => {                 // đang mở màn duyệt: biết sớm con vừa sửa / người lớn kia đã duyệt
-    if (!cho) return;
+  const conDoi = cho || xem?.trangThai === "can_sua";
+  useFocusEffect(useCallback(() => {                 // chưa ngã ngũ: biết sớm con vừa sửa / người lớn kia đã duyệt
+    if (!conDoi) return;
     const t = setInterval(tai, TAI_LAI_MS);
     return () => clearInterval(t);
-  }, [cho, tai]));
+  }, [conDoi, tai]));
   const dangSua = !!sua && cho;
   useEffect(() => {                                  // nút lùi của Android: từ «Nhờ con sửa» về khung duyệt, không rời màn
     if (!dangSua) return;
@@ -57,8 +67,8 @@ function NoiDung({ id }: { id: string }) {
   if (!d || !xem) return <Man lui={{ chu: "Quay lại" }} tieu="Kế hoạch của con"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
 
   const k = xem, ten = tenGoi(k.tenCon), baMe = d.quyen === "ba_me";
-  const conBanMoi = banMoi || buoc === "hoi";
-  const moTam = cho && conBanMoi && (banMoi || anTam !== d.k.ban);
+  const banBiet = Math.max(banMoi, buoc === "hoi" ? d.k.ban : 0), conBanMoi = cho && banBiet > k.ban;
+  const moTam = conBanMoi && anTam !== banBiet;
 
   /** Gửi một quyết định; lỗi do kế hoạch đã đổi ở nơi khác thì tải lại để màn nói đúng sự thật, không để «Đã duyệt» giả. */
   const gui = (duong: "duyet" | "nho-sua", than: object) => lam(async () => {
@@ -69,9 +79,10 @@ function NoiDung({ id }: { id: string }) {
       setXem(r.keHoach);
       setVuaDuyet(duong === "duyet");
       setSua(null);
+      setLoiNhan("");
     } catch (e) {
       if (!(e instanceof LoiApi)) throw e;
-      if (e.ma === "da_sua_ban_moi") { setBanMoi(true); return; }
+      if (e.ma === "da_sua_ban_moi") { setAnTam(0); setBanMoi(Math.max(k.ban + 1, Number(e.them?.ban) || 0)); return; }
       if (e.ma === "da_xu_ly") {                     // laToi: lần bấm trước đã tới máy chủ mà mất phản hồi ⇒ chính là thành công
         if (e.them?.laToi === true) setVuaDuyet(e.them.trangThai === "da_duyet"); else setNguoiKhac(e.message);
         await tai();
@@ -81,49 +92,57 @@ function NoiDung({ id }: { id: string }) {
       throw e;
     }
   });
-  const duyet = () => { if (conBanMoi) { setAnTam(0); setBanMoi(true); return; } void gui("duyet", thanDuyet(k, chon, bo)); };
+  const duyet = () => { if (conBanMoi) { setAnTam(0); return; } void gui("duyet", thanDuyet(k, chon, bo)); };
   const guiSua = () => {
     if (!sua) return;
-    if (conBanMoi) { setAnTam(0); setBanMoi(true); return; }
-    void gui("nho-sua", { ban: k.ban, viec: sua.viec, loiNhan: sua.loiNhan.trim() });
+    if (conBanMoi) { setAnTam(0); return; }
+    void gui("nho-sua", { ban: k.ban, viec: sua, loiNhan: loiNhan.trim() });
   };
-  /** Luôn lấy bản mới nhất từ máy chủ. Giữ sao đã chọn theo từng việc; việc đã bỏ thì chọn lại vì con vừa đổi danh sách. */
+  /** Luôn lấy bản mới nhất từ máy chủ. Giữ sao đã chọn theo từng việc; việc đã bỏ và việc cần sửa thì chọn lại vì con vừa đổi danh sách.
+   *  Về khung duyệt để thấy con đổi gì; lời nhắn đang gõ còn nguyên khi mở lại «Nhờ con sửa». */
   const xemBanMoi = () => lam(async () => {
     const r = await bm.goi<Tra>(`ke-hoach/${k.id}`);
     setD({ k: r.keHoach, quyen: d.quyen });
     setXem(r.keHoach);
     setBo([]);
     setSua(null);
-    setBanMoi(false);
+    setNguoiKhac(null);
   });
-  const dongTam = () => { setBanMoi(false); setAnTam(d.k.ban); setLoi(null); };
+  const dongTam = () => { setAnTam(banBiet); setLoi(null); };
   const veViec = () => xemViecCuaCon(k.con);
 
   const tam = (
     <BangTruot mo={moTam} dong={dongTam} tieu="Con vừa sửa kế hoạch" giua dauBang={<View style={{ alignItems: "center" }}><Rob ten="chi" co={110} /></View>}>
-      <Chu kieu="dam" co={15} mau={M.chu2} style={{ textAlign: "center" }}>Bản Ba Mẹ đang xem là bản cũ. Ba Mẹ xem bản mới rồi hãy duyệt nhé.</Chu>
+      <Chu kieu="dam" co={15} mau={M.chu2} style={{ textAlign: "center" }}>{baMe ? "Bản Ba Mẹ đang xem là bản cũ. Ba Mẹ xem bản mới rồi hãy duyệt nhé." : "Bản đang xem là bản cũ."}</Chu>
       <BaoLoi loi={loiLam} />
       <Nut chu="Xem bản mới" rong dangChay={dangChay} bam={xemBanMoi} />
     </BangTruot>
   );
   const loiMan = moTam ? null : <BaoLoi loi={loiLam ?? loi} />;
+  const dongBanMoi = conBanMoi && !moTam ? (
+    <Pressable onPress={xemBanMoi} disabled={dangChay} accessibilityRole="button" accessibilityLabel="Có bản mới, xem"
+      style={[{ flexDirection: "row", alignItems: "center", justifyContent: "center", minHeight: 44, borderRadius: 22, paddingHorizontal: 16, backgroundColor: M.chonSoft }, KHOI.nho]}>
+      <Chu kieu="rat" co={14.5}>Có bản mới · Xem</Chu>
+    </Pressable>
+  ) : null;
   const baoNguoiKhac = nguoiKhac ? <Bao loai="lam" ic="nguoi" tieu={nguoiKhac} /> : null;
 
   if (cho && sua) {
-    const duoc = duocGuiSua(sua.viec, sua.loiNhan);
+    const duoc = duocGuiSua(sua, loiNhan);
     return (
       <Man lui={{ chu: "Về duyệt kế hoạch", bam: () => setSua(null) }} tieu="Nhờ con sửa" day={<>
         {baoNguoiKhac}{loiMan}
         <Nut chu="Gửi cho con" ic="gui" rong tat={!duoc} dangChay={dangChay} bam={guiSua} />
         <Chu co={13} mau={M.chu3} style={{ textAlign: "center" }}>{duoc ? "Con sẽ đọc đúng lời này ở việc cần sửa." : "Chọn việc và ghi điều muốn sửa thì mới gửi được."}</Chu>
       </>}>
+        {dongBanMoi}
         <TieuMuc chu="Việc nào cần sửa?" />
         <The>
           {k.viec.map((v, i) => {
-            const on = sua.viec.includes(v.id);
+            const on = sua.includes(v.id);
             return (
               <Pressable key={v.id} accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`${v.ten}, ${phuViec(v)}`}
-                onPress={() => setSua({ ...sua, viec: on ? sua.viec.filter((x) => x !== v.id) : [...sua.viec, v.id] })}
+                onPress={() => setSua(on ? sua.filter((x) => x !== v.id) : [...sua, v.id])}
                 style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: M.vien }}>
                 <TenViec v={v} />
                 <View style={[{ minHeight: 36, paddingHorizontal: 14, borderRadius: 18, justifyContent: "center", backgroundColor: on ? M.chinh : M.the }, on ? null : KHOI.nho]}>
@@ -134,7 +153,7 @@ function NoiDung({ id }: { id: string }) {
           })}
         </The>
         <The>
-          <ONhap nhan="Ba Mẹ muốn con sửa gì?" value={sua.loiNhan} onChangeText={(t) => setSua({ ...sua, loiNhan: t })} multiline maxLength={500}
+          <ONhap nhan="Ba Mẹ muốn con sửa gì?" value={loiNhan} onChangeText={setLoiNhan} multiline maxLength={500}
             placeholder="Ba Mẹ ghi lý do hoặc điều muốn con sửa" style={{ minHeight: 96, textAlignVertical: "top" }} />
         </The>
         {tam}
@@ -150,9 +169,10 @@ function NoiDung({ id }: { id: string }) {
         day={baMe ? <>
           {baoNguoiKhac}{loiMan}
           <Nut chu={cauNutDuyet(tong)} rong dangChay={dangChay} bam={duyet} />
-          <Nut chu="Nhờ con sửa" loai="nho" rong tat={dangChay} bam={() => { setLoi(null); setSua({ viec: [], loiNhan: "" }); }} />
+          <Nut chu="Nhờ con sửa" loai="nho" rong tat={dangChay} bam={() => { setLoi(null); setSua([]); }} />
         </> : <Chu co={13.5} mau={M.chu2} style={{ textAlign: "center" }}>Vai «Chỉ trông con» xem được kế hoạch. Nhờ Ba Mẹ duyệt giúp nhé.</Chu>}>
         <CuaAi ten={ten} />
+        {dongBanMoi}
         <The>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
             <Rob ten="chi" co={72} />

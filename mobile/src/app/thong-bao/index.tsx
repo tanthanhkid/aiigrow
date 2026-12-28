@@ -13,6 +13,7 @@ import { OLomIcon } from "@/lib/ui-viec";
 import { bm } from "@/lib/api";
 import { type MucCanDeY } from "@/lib/s3";
 import { CanhGiua, ChoTai, Chu, Icon3D, M, Man, gioPhut, type TenIcon, useTai } from "@/lib/ui";
+import { chiXemKeHoach } from "@/lib/hang-ngay";
 import { denMuc } from "@/lib/ke-hoach";
 
 type Nhom = "nhiem_vu" | "yeu_cau" | "xin_app" | "mo_tep" | "qua" | "thanh_tich" | "ba_me_khac" | "canh_bao" | "canh_bao_no" | "mat_mang" | "gia_dinh";
@@ -24,7 +25,8 @@ type ThongBao = {
   /** #1461: dòng về một kế hoạch của con ⇒ bấm mở đúng kế hoạch đó */ keHoach?: string;
 };
 type DsThongBao = { ds: ThongBao[]; chuaDoc: number; /** S3 06/11: mục «Cần Ba Mẹ để ý» do máy chủ gom + số chuông */ canDeY?: (MucCanDeY & { daDoc?: boolean })[]; soChuong?: number;
-  /** #1281: số chưa đọc (= chuông) */ soChuaDoc?: number };
+  /** #1281: số chưa đọc (= chuông) */ soChuaDoc?: number;
+  /** #1463: chỉ trông con ⇒ kế hoạch ghi «Xem», không «Duyệt» */ chiXemKh?: boolean };
 
 /** icon + nền ô icon (.ic · .ic.cam · .ic.vang) + chữ hành động của thẻ cần để ý */
 const KIEU: Record<Nhom, { ic: TenIcon; nen?: string; lam?: string }> = {
@@ -70,7 +72,7 @@ const ngayCua = (s: string) => {
 };
 
 export default function DsThongBaoMan() {
-  const { d, loi, matMang, tai } = useTai(() => bm.goi<DsThongBao>("thong-bao"));
+  const { d, loi, matMang, tai } = useTai(async (): Promise<DsThongBao> => { const r = await bm.goi<DsThongBao>("thong-bao"); return { ...r, chiXemKh: await chiXemKeHoach(r.canDeY) }; });
   const [loc, setLoc] = useState<"tat" | "can">("tat");
   // #1281: dòng vừa bấm đọc / đã «Đánh dấu đã đọc hết» trên máy này — hiện ngay, không chờ tải lại (máy chủ đã lưu theo tài khoản)
   const [vuaDoc, setVuaDoc] = useState<ReadonlySet<string>>(new Set());
@@ -107,7 +109,7 @@ export default function DsThongBaoMan() {
     ...(mayChu ?? []).map((x): Dong => {
       const no = x.loai === "canh_bao" ? chuNoQua(x.tieu) : null, chua = chuaDocMc(x.id, !!x.daDoc);
       return { id: x.id, deY: true, chua, loai: loaiCan(x.tieu, LOAI_CAN_MC[x.loai]), iso: x.luc, luc: ngayCua(x.luc), ic: no ? "canh_bao" : icXin(x.tieu, IC_CAN[x.loai] ?? "chuong"), tieu: no?.tieu ?? x.tieu, phu: no?.phu ?? x.phu,
-        lam: `${x.nut} ›`, noi: x.loai === "ke_hoach", bam: moDong(x, chua) };
+        lam: `${x.loai === "ke_hoach" && d.chiXemKh ? "Xem" : x.nut} ›`, noi: x.loai === "ke_hoach" && !d.chiXemKh, bam: moDong(x, chua) };
     }),
     ...[...can.map((x) => [x, true] as const), ...biet.map((x) => [x, false] as const)].map(([x, deY]): Dong => {
       const kk = KIEU[x.nhom] ?? KIEU.canh_bao;

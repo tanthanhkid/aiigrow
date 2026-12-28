@@ -17,7 +17,7 @@ import { router, useFocusEffect, useLocalSearchParams, useNavigation } from "exp
 import { View } from "react-native";
 import { bm, type GiaDinh, type TuanThuMay } from "@/lib/api";
 import { saoTu, soVN } from "@/lib/so-sao";
-import { hinhNv, hoanTacThemGio, SaoVien, tenGoi, TieuMuc, HangViec, type ChoDuyetMoi, type PhieuCho } from "@/lib/hang-ngay";
+import { chiXemKeHoach, hinhNv, hoanTacThemGio, SaoVien, tenGoi, TieuMuc, HangViec, type ChoDuyetMoi, type PhieuCho } from "@/lib/hang-ngay";
 import { ChipChonBe } from "@/lib/ui-chung";
 import { useCaNha } from "@/lib/be-dang-chon";
 import { datBeDangChon, datCaNha as datCaNhaChung, docBeDangChon, docCaNha, ngheBeDangChon } from "@/lib/chon-be";
@@ -39,7 +39,7 @@ const napCho = async () => {
     bm.goi<{ ds: MucCanDeY[]; so?: SoCanBaMe }>("can-de-y").catch(() => null)]);
   // #1035: máy chủ mới (có `so`) ⇒ «Cần để ý» = đúng các dòng máy chủ đếm vào chuông (máy mất mạng, quên PIN, cảnh báo, app mới, máy chưa bảo vệ)
   // ⇒ «N việc cần Ba Mẹ» / «Cả nhà N» = chuông = chấm Hôm nay. Máy chủ cũ ⇒ như trước: máy chưa bảo vệ đủ (tuan-thu).
-  return { ...cd, may: tt?.ds ?? [], con: g?.con ?? [], deY: cdy?.so ? cdy.ds.filter(laMucDeY) : null };
+  return { ...cd, may: tt?.ds ?? [], con: g?.con ?? [], deY: cdy?.so ? cdy.ds.filter(laMucDeY) : null, chiXemKh: await chiXemKeHoach(cdy?.ds) };
 };
 
 const khoaCua = (x: DichCho) => `${x.loai}:${x.id}`;
@@ -228,7 +228,7 @@ export default function ChoDuyet() {
         <>
           <TieuMuc chu={`Kế hoạch con gửi · ${keHoach.length}`} />
           <The>{keHoach.map((m, k) => (
-            <HangViec key={m.id} dau={k === 0} ic="lich" mau="cam" tieu={m.tieu} phu={m.phu} bam={() => router.push(m.den as never)} nhanDoc={`Xem và duyệt: ${m.tieu}`} />
+            <HangViec key={m.id} dau={k === 0} ic="lich" mau="cam" tieu={m.tieu} phu={m.phu} bam={() => router.push(m.den as never)} nhanDoc={`${d.chiXemKh ? "Xem" : "Xem và duyệt"}: ${m.tieu}`} />
           ))}</The>
         </>
       ) : null}

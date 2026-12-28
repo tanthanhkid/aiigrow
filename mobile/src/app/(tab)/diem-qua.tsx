@@ -44,7 +44,7 @@ const phuLuot = (x: LuotChoMoi, traNo = 0) => {
 };
 
 /** #1463: «Kế hoạch của <Con>» — kế hoạch con tự lập: chờ duyệt đứng đầu (số chờ cạnh tiêu đề), rồi chờ con sửa, đang làm, sắp tới; đã qua thì gập. Không có gì ⇒ không vẽ mục. */
-function MucKeHoach({ ds, con, ten }: { ds: KeHoach[] | null; con: string; ten: string }) {
+function MucKeHoach({ ds, con, ten, chiXem }: { ds: KeHoach[] | null; con: string; ten: string; chiXem: boolean }) {
   const [moQua, setMoQua] = useState(false);
   const { hien, qua, cho } = useMemo(() => cuaBe(ds ?? [], con), [ds, con]);
   if (!ds) return <The><Chu kieu="dam" co={14} mau={M.chu2}>Chưa tải được kế hoạch của con. Kéo xuống để tải lại.</Chu></The>;
@@ -54,7 +54,7 @@ function MucKeHoach({ ds, con, ten }: { ds: KeHoach[] | null; con: string; ten: 
       <TieuMuc chu={`Kế hoạch của ${ten}`} so={cho} />
       <The>
         {[...hien, ...(moQua ? qua : [])].map((k, i) => {
-          const r = dongKeHoach(k);
+          const r = dongKeHoach(k, chiXem);
           return <HangViec key={k.id} dau={i === 0} ic="lich" mau="cam" tieu={r.tieu} phu={r.phu} phai={<Chu kieu="rat" co={14} mau={M.lienKet} so>{r.nut}</Chu>}
             bam={() => router.push(`/ke-hoach/${k.id}` as never)} nhanDoc={`${r.tieu}, ${r.phu}, ${r.nut.replace(" ›", "")}`} />;
         })}
@@ -174,7 +174,7 @@ export default function TabNhiemVu() {
           {tongCho >= ss.no ? `Duyệt xong ${cua.cho.length} việc là ${ten} hết nợ` : `Duyệt ${cua.cho.length} việc chờ để ${ten} trả nợ`}</Chu>
       ) : null}
 
-      <MucKeHoach key={c.id} ds={d.kh} con={c.id} ten={ten} />
+      <MucKeHoach key={c.id} ds={d.kh} con={c.id} ten={ten} chiXem={!baMe} />
 
       {cua.cho.length ? (
         <>
