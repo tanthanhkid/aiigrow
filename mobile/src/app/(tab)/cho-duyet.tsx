@@ -228,7 +228,7 @@ export default function ChoDuyet() {
         <>
           <TieuMuc chu={`Kế hoạch con gửi · ${keHoach.length}`} />
           <The>{keHoach.map((m, k) => (
-            <HangViec key={m.id} dau={k === 0} ic="lich" mau="cam" tieu={m.tieu} phu={m.phu} bam={() => router.push(m.den as never)} nhanDoc={`${d.chiXemKh ? "Xem" : "Xem và duyệt"}: ${m.tieu}`} />
+            <HangViec key={m.id} dau={k === 0} ic="lich" mau="cam" tieu={m.tieu} phu={m.phu} bam={() => router.push(m.den as never)} nhanDoc={`${d?.chiXemKh ? "Xem" : "Xem và duyệt"}: ${m.tieu}`} />
           ))}</The>
         </>
       ) : null}
