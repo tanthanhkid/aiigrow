@@ -45,7 +45,7 @@ jobs:
             aarch64) m=arm64; s=983d22fbad9724514e3fcc6acc83b5fa64c5ffa6b0d9f510028f22c1b223ff81 ;;
             *) m=amd64; s=fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8 ;;
           esac
-          curl -sSfL -o osv-scanner "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_$m"
+          curl --proto '=https' --proto-redir '=https' -sSfL -o osv-scanner "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_$m"
           echo "$s  osv-scanner" | sha256sum -c -
           chmod +x osv-scanner
       - name: Quét lockfile
