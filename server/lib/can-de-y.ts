@@ -2,8 +2,8 @@
 // them-1mnk3mjz «Hôm nay · máy con mất mạng»). Số trên chuông = ĐÚNG số mục «Cần Ba Mẹ để ý» (không đếm mục «Để biết»).
 // Mục (mỗi mục một dòng, xếp mới trước): máy mất mạng (Con cần mã để mở máy) · Con quên PIN · cảnh báo chưa đọc (chú ý / nghiêm trọng) ·
 // mỗi lời xin của Con một dòng · mỗi bài Con nộp chờ duyệt một dòng (#727) · mỗi quà chờ trao một dòng (#1035) · mỗi kế hoạch của con chờ duyệt một dòng (#1461) · #508 Con CÀI app mới trên máy (app thấy sau danh sách đầu, chưa xếp — Con chưa mở được) · máy chưa được bảo vệ đủ.
-import { q } from "./db.ts";
-import { chiTietBaoVe, conMoHet, moHetCuaMay, mucBaoVe, type May } from "./gia-dinh.ts";
+import { one, q } from "./db.ts";
+import { chiTietBaoVe, moHetCuaMay, mucBaoVe, type May } from "./gia-dinh.ts";
 import { gioDiaPhuong } from "./gio.ts";
 import { dsChoYc } from "./yeu-cau.ts";
 import { choDuyet } from "./nhiem-vu.ts";
@@ -17,7 +17,7 @@ import { boMucMayKhongBe, LOAI_CHI_BIET, sqlMayCoBe } from "./hien-thi-may.ts";
 import { thieuTuLuc } from "./bao-ve-may.ts";
 import { cauQuanTriTrong, LOAI_QUAN_TRI_TRONG, quanTriTrongHieuLuc } from "./quan-tri-trong.ts";
 import { lamDeHieu } from "./cau-de-hieu.ts";
-import { tzVaKeHoachCho } from "./ke-hoach.ts";
+import { conVaKeHoachCho } from "./ke-hoach.ts";
 export { mayMatMang };
 
 /** #508: app Con CÀI MỚI trên máy — máy chủ thấy sau danh sách đầu tiên của máy (cách ≥ 2 phút), trong 14 ngày, chưa được Ba Mẹ xếp (không «Tính phút» / «Không tính phút»),
@@ -75,15 +75,15 @@ export function boSoCanBaMe(ds: readonly { loai: string }[]) {
 /** `san`: dữ liệu người gọi đã đọc (GET gia-dinh) ⇒ không đọc lại (dsChoYc / choDuyet có ghi phụ: hết hạn lời xin, tự duyệt quá hạn). */
 export async function canDeY(fam: string, now = new Date(), san: { yc?: Awaited<ReturnType<typeof dsChoYc>>; nv?: Awaited<ReturnType<typeof choDuyet>>;
   mm?: MayMatMang[]; phieu?: Awaited<ReturnType<typeof dsPhieuCho>> } = {}) {
-  const { tz, keHoach } = await tzVaKeHoachCho(fam, now);
-  const [mm, yc, nv, cb, may, appMoi, phieu] = await Promise.all([san.mm ?? mayMatMang(fam, now), san.yc ?? dsChoYc(fam, now, { ghi: false }), san.nv ?? choDuyet(fam),
+  const tz = (await one<{ tz: string }>(`select tz from families where id = $1`, [fam]))?.tz ?? "Asia/Ho_Chi_Minh";
+  const [mm, yc, nv, cb, may, appMoi, phieu, { moHet, keHoach }] = await Promise.all([san.mm ?? mayMatMang(fam, now), san.yc ?? dsChoYc(fam, now, { ghi: false }), san.nv ?? choDuyet(fam),
     q<{ id: string; child_id: string | null; device_id: string | null; loai: string; muc: string; noi_dung: string; created_at: Date; ten_con: string | null; ten_may: string | null; nen: string | null }>(
       `select a.id, a.child_id, a.device_id, a.loai, a.muc, a.noi_dung, a.created_at, c.ten as ten_con, d.name as ten_may, d.platform as nen from alerts a
          left join children c on c.id = a.child_id left join devices d on d.id = a.device_id
         where a.family_id = $1 and not a.da_doc and (a.loai in ('quen_pin', 'pin_bi_do') or a.muc in ('chu_y', 'nghiem_trong')) and a.loai <> all($3::text[]) and a.created_at > $2
         order by a.created_at desc limit 40`, [fam, new Date(now.getTime() - 7 * 86_400_000), [...LOAI_CHI_BIET, LOAI_QUAN_TRI_TRONG]]),   // #861: dòng riêng theo máy ở dưới
     q<May & { ten_con: string | null; co_be: boolean }>(`select d.*, c.ten as ten_con, ${sqlMayCoBe("d")} as co_be from devices d left join children c on c.id = d.child_id where d.family_id = $1`, [fam]),
-    appMoiCaiMay(fam, now), san.phieu ?? dsPhieuCho(fam)]);
+    appMoiCaiMay(fam, now), san.phieu ?? dsPhieuCho(fam), conVaKeHoachCho(fam, tz, now)]);
   let ds: MucCanDeY[] = [];
   const matMang = new Set(mm.map((x) => x.mayId));
   for (const m of mm) ds.push({ id: `mat_mang:${m.mayId}`, loai: "mat_mang", tieu: `${m.ten} mất mạng`, phu: `${hhmm(new Date(m.tu), tz)} · Con cần mã để mở máy`,
@@ -151,7 +151,6 @@ export async function canDeY(fam: string, now = new Date(), san: { yc?: Awaited<
   }
   // máy chưa bảo vệ đủ: máy riêng của Con / máy dùng chung đã kết nối (máy chưa từng kết nối ⇒ màn «Đang chờ máy», không phải việc phải để ý)
   // #657: chỉ máy mà màn Máy xếp «Cần sửa» (cùng hienThiMay) — máy mất mạng / đang tắt / đang gỡ đã có dòng riêng hoặc không có gì để sửa
-  const moHet = await conMoHet(fam);   // #1072
   const hien = await Promise.all(may.map(async (m) => { const o = moHetCuaMay(m, moHet); return !m.last_seen || mucBaoVe(m, o) === "day_du" ? null : await hienThiCuaMay(m, matMang, now, o); }));
   for (const [i, m] of may.entries()) {
     if (hien[i] !== "can_sua") continue;
