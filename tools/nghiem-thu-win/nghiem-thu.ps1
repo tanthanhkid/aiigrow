@@ -122,7 +122,7 @@ function ChepLog($nhan) {
 function DongLogDichVu([string]$mau, [datetime]$tu) {
   # dòng log dịch vụ khớp $mau (regex) — đọc mọi *.log của ProgramData\AiiGrow, chỉ tệp sửa sau $tu (log cũ không đếm)
   if (-not (Test-Path $DataDir)) { return @() }
-  @(Get-ChildItem $DataDir -Filter *.log -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $tu } |
+  @(Get-ChildItem $DataDir -Filter *.log -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $tu } |
     ForEach-Object { Select-String -LiteralPath $_.FullName -Pattern $mau -Encoding UTF8 -ErrorAction SilentlyContinue } | ForEach-Object { $_.Line })
 }
 
@@ -518,7 +518,7 @@ try {
           $vao = if ($bam) { Cho { @(TabEdge | Where-Object { $_.url -match '^https://(www\.)?tiktok\.com' }) | Select-Object -First 1 } 30 1 }
           Dat '1487.3' 'Ba Mẹ đồng ý ⇒ nút «Vào» chỉ hiện khi máy đã nhận luật mới, bấm là vào được' ([bool]$vao) ("màn: $duoc · bấm Vào: $bam · tab: " + ((@(TabEdge) | ForEach-Object { "«$($_.title)» $($_.url)" }) -join ' · ') + ' · log: ' + ((@(DongLogDichVu '#1487' $tXin) | Select-Object -Last 4) -join ' | '))
           Chup 'da-vao-trang'
-          try { Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $tXin } -ErrorAction Stop | Where-Object { $_.Message -match '#1487|pipe lỗi' } | Select-Object -First 12 | ForEach-Object { Log ("nhật ký dịch vụ {0:HH:mm:ss} {1}" -f $_.TimeCreated, ($_.Message -replace '\s+', ' ')) } } catch { Log "không đọc được nhật ký Windows: $($_.Exception.Message)" }
+          DongLogDichVu '#1487|pipe lỗi|đọc lại chính sách|chính sách web' $tXin | Select-Object -Last 25 | ForEach-Object { Log "nhật ký dịch vụ: $_" }
         }
       }
     }
