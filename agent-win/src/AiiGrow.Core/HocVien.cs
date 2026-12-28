@@ -354,13 +354,14 @@ public static class HocVienView
     /// <summary>Tin Ba Mẹ duyệt nhiệm vụ hoặc nhiệm vụ tự cộng sao — sao cộng vào ví, đang nợ thì trả nợ trước.</summary>
     public static bool LaTinDuyet(HvTin t) => t.Loai is "duyet_nhiem_vu" or "tu_duyet_nhiem_vu";
 
-    /// <summary>Bấm vào toast ⇒ mở app to đúng mục: tin về nhiệm vụ → Nhiệm vụ, quà / huy hiệu → Phần quà, lời khen → Tin nhắn;
+    /// <summary>Bấm vào toast ⇒ mở app to đúng mục: tin về nhiệm vụ → Nhiệm vụ, kế hoạch → Kế hoạch, quà / huy hiệu → Phần quà, lời khen → Tin nhắn;
     /// nhiều loại lẫn nhau ⇒ Tin nhắn (hộp thư liệt kê hết).</summary>
     public static MucApp MucChoTin(IReadOnlyList<HvTin> moi)
     {
         static MucApp? Muc(string loai) => loai switch
         {
             "giao_nhiem_vu" or "nhiem_vu_moi" or "duyet_nhiem_vu" or "tu_duyet_nhiem_vu" or "tu_choi_nhiem_vu" or "can_bo_sung" => MucApp.NhiemVu,
+            "duyet_ke_hoach" or "nho_sua_ke_hoach" => MucApp.KeHoach,   // #1466
             "xac_nhan_qua" or "huy_qua" or "huy_hieu" => MucApp.PhanQua,
             _ => MucApp.TinNhan,
         };
@@ -539,9 +540,13 @@ public static class HocVienPaths
         return (m, s.Length) switch
         {
             // nhiem-vu?tuCham=1 (kèm việc AiiRob tự chấm) · 15/11: sao (sổ sao) — «xin vay» đi lệnh Request (mất mạng thì lưu chờ). Bỏ quy / doi-sao (quỹ ngày, đổi sao lấy giờ).
-            ("GET", 1) => s[0] is "tong-quan" or "tin" or "cua-hang" or "nhiem-vu" or "sao",
-            ("POST", 2) => s[0] == "doi",
-            ("POST", 3) => (s[0] == "nhiem-vu" && s[2] == "bat-dau") || (s[0] == "luot" && s[2] == "nop") || (s[0] == "loi-khen" && s[2] == "phan-hoi"),
+            ("GET", 1) => s[0] is "tong-quan" or "tin" or "cua-hang" or "nhiem-vu" or "sao" or "ke-hoach",
+            // #1466 kế hoạch của con (docs/API-KE-HOACH.md): xem một bản · lập · lưu nháp · gửi · xoá
+            ("GET", 2) => s[0] == "ke-hoach",
+            ("POST", 1) => s[0] == "ke-hoach",
+            ("POST", 2) => s[0] is "doi" or "ke-hoach",
+            ("POST", 3) => (s[0] == "nhiem-vu" && s[2] == "bat-dau") || (s[0] == "luot" && s[2] == "nop") || (s[0] == "loi-khen" && s[2] == "phan-hoi")
+                || (s[0] == "ke-hoach" && s[2] is ("gui" or "xoa")),
             _ => false,
         };
     }

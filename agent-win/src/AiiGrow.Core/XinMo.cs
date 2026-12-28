@@ -13,6 +13,11 @@ public static class LoaiXin
     /// Lời xin chờ cùng mục ⇒ máy chủ trả lại lời xin cũ (daCo).</summary>
     public const string XinDuyet = "xin_duyet";
 
+    /// <summary>#1466: bài con khoe lúc mất mạng (<see cref="BaiChoMang"/>) mà sau đó không gửi được — chỉ dùng trong danh sách báo Con (<see cref="XinBoDs"/>).</summary>
+    public const string NopBai = "nop_bai";
+    /// <summary>#1466: <see cref="LoiXinCho.Kieu"/> của bài thuộc kế hoạch (không phải nhiệm vụ mỗi ngày).</summary>
+    public const string KieuKeHoach = "ke_hoach";
+
     public static bool LaXinMo(string? kind) => kind is MoWeb or CaiApp;
 }
 

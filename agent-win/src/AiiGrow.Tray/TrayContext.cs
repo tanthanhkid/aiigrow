@@ -598,7 +598,8 @@ internal sealed class TrayContext : ApplicationContext
         {
             if (x.BeId != null && x.BeId != _state.BeId) continue;   // máy dùng chung: lời xin của bé khác
             if (!_xinBoDaBao.Add(x.Ma)) continue;
-            Toast(10000, XinBoView.Tieu, XinBoView.Cau(x), ToolTipIcon.Info, MucApp.HomNay);
+            Toast(10000, XinBoView.TieuCua(x), XinBoView.Cau(x), ToolTipIcon.Info,
+                x.Loai != LoaiXin.NopBai ? MucApp.HomNay : x.Kieu == LoaiXin.KieuKeHoach ? MucApp.KeHoach : MucApp.NhiemVu);   // #1466: bài khoe lúc mất mạng bị từ chối
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(TepXinBoDaBao)!);
@@ -812,12 +813,19 @@ internal sealed class TrayContext : ApplicationContext
     {
         var nv = tq?.NhiemVu.FirstOrDefault(v => v.Ten == kq.Ten);
         var ghiAm = nv?.BangChung == "ghi_am";
+        // #1466: việc của kế hoạch không nằm trong nhiệm vụ mỗi ngày ⇒ mở mục Kế hoạch, không đoán cách khoe / số sao
+        if (tq != null && nv == null)
+            return new KetQuaHop("Kế hoạch")
+                .Dau("tro_lai", KhoiCon.Mau.Cam, "Ba Mẹ nhờ con làm lại", kq.Ten)
+                .Loi("Ba Mẹ", kq.LoiNhan)
+                .Nut("Mở Kế hoạch", true, "lich", () => OpenApp(MucApp.KeHoach))
+                .LienKet("Để sau", null, null);
         var anh = nv == null || nv.BangChung is "anh" or "video";
         return new KetQuaHop("Nhiệm vụ")
             .Dau("tro_lai", KhoiCon.Mau.Cam, anh ? "Ba Mẹ nhờ chụp lại ảnh" : "Ba Mẹ nhờ con làm lại", kq.Ten)
             .Loi("Ba Mẹ", kq.LoiNhan ?? nv?.LoiNhan ?? nv?.LyDo)
             .Chip($"+{nv?.SoSao ?? 0} sao", true, anh ? "Chưa cộng sao · chụp lại để nhận" : ghiAm ? "Chưa cộng sao · ghi lại để nhận" : "Chưa cộng sao · làm lại để nhận")
-            .Nut(anh ? "Chụp lại ảnh cho Ba Mẹ" : ghiAm ? "Ghi âm lại cho Ba Mẹ" : "Làm lại cho Ba Mẹ", true, anh ? "camera" : ghiAm ? "tai" : "tick", () => OpenApp(MucApp.NhiemVu))
+            .Nut(AppConView.NutKhoe, true, anh ? "camera" : ghiAm ? "tai" : "tick", () => OpenApp(MucApp.NhiemVu))
             .LienKet("Để sau", null, null);
     }
 

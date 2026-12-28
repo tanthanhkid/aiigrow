@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace AiiGrow.Core;
 
-// App của Con trên Windows theo thiết kế đã chốt (con-ngay-thuong, con-xin — bản 15/11): Hôm nay · Nhiệm vụ · Sao & quà · Tin nhắn,
+// App của Con trên Windows theo thiết kế đã chốt (con-ngay-thuong, con-xin — bản 15/11; Kế hoạch #1466): Hôm nay · Nhiệm vụ · Kế hoạch · Sao & quà · Tin nhắn,
 // nộp bài (ảnh / ghi âm / viết / bấm Xong) và các màn kết quả. Con 9 tuổi: ít chữ, chỉ «sao» (1 sao = 1 phút chơi — SoSao.cs), «Ba Mẹ».
 // Lớp THUẦN (không WinForms) để test. Máy chủ quyết mọi luật (server/lib/so-sao.ts, nhiem-vu.ts, phan-thuong.ts).
 
@@ -42,8 +42,8 @@ public sealed class HvNvDs
 }
 
 /// <summary>Một dòng việc trên màn Nhiệm vụ / thẻ Hôm nay.</summary>
-/// <param name="Nhom">cho_duyet | chua_lam | lam_lai | tu_cham.</param>
-/// <param name="Nut">Chữ nút (null = không nút, chỉ nhãn «Chờ duyệt»).</param>
+/// <param name="Nhom">cho_duyet | chua_lam | lam_lai | tu_cham | xong.</param>
+/// <param name="Nut">Chữ nút (null = không nút, chỉ nhãn «Chờ Ba Mẹ xem» / «Xong»).</param>
 public sealed record ViecCon(string Nhom, string Ten, string Phu, int Sao, string Icon, string? Nut, HvNhiemVu? NhiemVu, string? LoiNhan = null);
 
 /// <summary>Kết quả Ba Mẹ trả lời, đọc từ tin (hoc-vien/tin) để bật màn kết quả: duyệt · nhờ làm lại · trao quà · đã thêm / chưa thêm app, web.</summary>
@@ -54,7 +54,7 @@ public sealed record KetQuaTin(string Loai, string Ten, int? Sao, int? Phut, str
 
 public static class AppConView
 {
-    /// <summary>«Mở Học với AiiRob» — trang học của AiiRob (chưa có trang riêng đang chạy: aiilab.vn/aiirob trả 404, aiirob.aiilab.vn bị tắt ⇒ về trang chủ AiiLab, curl 200).</summary>
+    /// <summary>«Vào học» (Học với AiiRob) — trang học của AiiRob (chưa có trang riêng đang chạy: aiilab.vn/aiirob trả 404, aiirob.aiilab.vn bị tắt ⇒ về trang chủ AiiLab, curl 200).</summary>
     public const string AiiRobUrl = "https://aiilab.vn";
 
     private static readonly string[] Thu = { "Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy" };
@@ -101,14 +101,10 @@ public static class AppConView
         return "tick";
     }
 
-    /// <summary>Chữ nút theo cách báo xong: ảnh ⇒ «Nộp ảnh», ghi âm ⇒ «Nộp ghi âm», viết ⇒ «Viết bài», bấm Xong ⇒ «Xong rồi».</summary>
-    public static string NutNop(string? bangChung) => bangChung switch
-    {
-        "ghi_am" => "Nộp ghi âm",
-        "van_ban" or "viet" => "Viết bài",
-        "xong" => "Xong rồi",
-        _ => "Nộp ảnh",
-    };
+    /// <summary>#1466 (bảng ở #1460): chữ trên từng việc, giống điện thoại — chưa làm / Ba Mẹ nhờ làm lại · đã gửi (không bấm được) · đã duyệt · AiiRob tự chấm.</summary>
+    public const string NutKhoe = "Khoe Ba Mẹ", ChoXem = "Chờ Ba Mẹ xem", Xong = "Xong", NutVaoHoc = "Vào học";
+    /// <summary>Nút gửi trong cửa sổ khoe việc.</summary>
+    public const string NutGui = "Gửi Ba Mẹ xem";
 
     private static string GoiYNop(string? bangChung) => bangChung switch
     {
@@ -142,8 +138,7 @@ public static class AppConView
         var theoTen = tq.NhiemVu.GroupBy(v => v.Ten).ToDictionary(g => g.Key, g => g.First());
         foreach (var v in tq.NhiemVu.Where(v => v.TrangThai == "can_bo_sung"))
             ra.Add(new ViecCon("lam_lai", v.Ten, "Ba Mẹ nhờ con làm lại", v.SoSao, IconViec(v.Hinh, v.BangChung, v.Ten),
-                v.BangChung == "ghi_am" ? "Ghi âm lại" : v.BangChung is "van_ban" or "viet" ? "Viết lại" : v.BangChung == "xong" ? "Làm lại" : "Chụp lại ảnh",
-                v, string.IsNullOrWhiteSpace(v.LoiNhan) ? v.LyDo : v.LoiNhan));
+                NutKhoe, v, string.IsNullOrWhiteSpace(v.LoiNhan) ? v.LyDo : v.LoiNhan));
         foreach (var g in tq.Gan.Where(g => g.TrangThai == "cho_duyet"))
         {
             theoTen.TryGetValue(g.Ten, out var v);
@@ -151,11 +146,23 @@ public static class AppConView
             ra.Add(new ViecCon("cho_duyet", g.Ten, BangChungGan(v?.BangChung) + nop, v?.SoSao ?? g.Diem ?? 0, IconViec(v?.Hinh, v?.BangChung, g.Ten), null, v));
         }
         foreach (var v in tq.NhiemVu.Where(v => v.TrangThai is "san_sang" or "dang_lam" && v.BangChung != "tu_dong"))
-            ra.Add(new ViecCon("chua_lam", v.Ten, PhuChuaLam(v), v.SoSao, IconViec(v.Hinh, v.BangChung, v.Ten), NutNop(v.BangChung), v));
+            ra.Add(new ViecCon("chua_lam", v.Ten, PhuChuaLam(v), v.SoSao, IconViec(v.Hinh, v.BangChung, v.Ten), NutKhoe, v));
         foreach (var t in (tuCham ?? Array.Empty<HvNvDong>()).Where(t => t.TuCham && t.TrangThaiCon is "san_sang" or "dang_lam"))
-            ra.Add(new ViecCon("tu_cham", t.Ten, "Tự chấm trong app", t.SoSao, "may_tinh", "Mở Học với AiiRob", null));
+            ra.Add(new ViecCon("tu_cham", t.Ten, "Tự chấm trong app", t.SoSao, "may_tinh", NutVaoHoc, null));
         return ra;
     }
+
+    /// <summary>#1466: việc hôm nay Ba Mẹ đã duyệt đủ (không còn bài chờ xem) — vẫn hiện trong danh sách với chữ «Xong», mai con làm tiếp.</summary>
+    public static List<ViecCon> DaXong(HvTongQuan tq)
+    {
+        var cho = tq.Gan.Where(g => g.TrangThai == "cho_duyet").Select(g => g.Ten).ToHashSet();
+        return tq.NhiemVu.Where(v => (v.TrangThai is "du_hom_nay" or "du_tuan") && v.DangCho == 0 && !cho.Contains(v.Ten))
+            .Select(v => new ViecCon("xong", v.Ten, $"Được {v.SoSao} sao", v.SoSao, IconViec(v.Hinh, v.BangChung, v.Ten), null, v)).ToList();
+    }
+
+    /// <summary>«Hôm nay 2/5»: đã khoe hoặc đã xong trên tổng số việc.</summary>
+    public static string DemHomNay(IReadOnlyList<ViecCon> ds, int daXong) => $"Hôm nay {ds.Count(v => v.Nhom == "cho_duyet") + daXong}/{ds.Count + daXong}";
+    public const string CauMoiNgay = "Việc ngày nào cũng có. Khoe xong việc vẫn ở đây, mai con làm tiếp.";
 
     /// <summary>Thẻ Hôm nay: «2 chờ Ba Mẹ duyệt · 3 chưa làm» (+ «1 làm lại»); hết việc ⇒ câu khen.</summary>
     public static string TomTatViec(IReadOnlyList<ViecCon> ds)

@@ -13,7 +13,9 @@ namespace AiiGrow.Tray;
 ///   • ảnh: tối đa 3 ảnh (Chụp ảnh mở app Camera của Windows · Chọn ảnh có sẵn), nén ≤ 300 KB/ảnh, viết thêm nếu cần;
 ///   • ghi âm: hai thẻ «Ghi âm | Viết» — ghi bằng micro của máy (WAV 8 kHz, ≤ 4 phút ≈ ≤ 2 MB như máy chủ cho), nghe lại, ghi lại;
 ///   • viết: vài câu kể lại; • bấm Xong: không cần bằng chứng.
-/// Nộp xong ⇒ «Đã nộp cho Ba Mẹ · Chờ Ba Mẹ xem…» (việc tự duyệt ⇒ «+N sao»). Máy chủ quyết mọi luật (lib/nhiem-vu.ts › nop).
+/// #1466: nút gửi mọi cách là «Gửi Ba Mẹ xem», mờ khi còn thiếu (kèm câu nói thiếu gì). Dùng chung cho việc của kế hoạch (<c>keHoach</c>): gửi xong về kế hoạch,
+/// máy chủ báo hết hạn / đủ số lần ⇒ đóng cửa sổ, app nói vì sao (<see cref="LyDoDong"/>).
+/// Gửi xong ⇒ «Đã gửi Ba Mẹ · Chờ Ba Mẹ xem…» (việc tự duyệt ⇒ «+N sao»). Máy chủ quyết mọi luật (lib/nhiem-vu.ts › nop).
 /// </summary>
 internal sealed class NopBaiForm : HopKhayCoBan
 {
@@ -33,10 +35,23 @@ internal sealed class NopBaiForm : HopKhayCoBan
     public HvNopKq? Ket { get; private set; }
     private readonly bool _dangNo;   // Con đang nợ Ba Mẹ ⇒ sao nhiệm vụ trả nợ trước (#263)
 
-    public NopBaiForm(HvNhiemVu nv, bool dangNo = false) : base("AiiGrow · Nộp bài", UI.Px(425))
+    // ---- #1466
+    private readonly bool _keHoach;
+    private readonly string? _con;   // bé đang dùng máy lúc mở cửa sổ (máy dùng chung)
+    private ClayButton? _nutGui;
+    private Label? _duoiNut;
+    /// <summary>Đã bấm gửi mà không biết máy chủ nhận chưa (đóng cửa sổ lúc đang gửi, dịch vụ không trả lời) ⇒ lần sau phải gửi lại ĐÚNG lượt này, không xin lượt mới.</summary>
+    public bool ChuaRo { get; private set; }
+    /// <summary>Việc của kế hoạch không gửi được nữa (hết hạn, đủ số lần…): câu nói với con, cửa sổ đã tự đóng.</summary>
+    public string? LyDoDong { get; private set; }
+
+    public NopBaiForm(HvNhiemVu nv, bool dangNo = false, bool keHoach = false, string? con = null) : base("AiiGrow · Nộp bài", UI.Px(425))
     {
         _nv = nv;
         _dangNo = dangNo;
+        _keHoach = keHoach;
+        _con = con;
+        _note.TextChanged += (_, _) => CapNhatNut();
         _theViet = nv.BangChung is "van_ban" or "viet";
         Text = "AiiGrow · " + TieuCuaSo();
         _note.PlaceholderText = nv.BangChung is "van_ban" or "viet" ? "Con viết vài câu kể lại nhé" : "Viết cho Ba Mẹ (nếu cần)";
@@ -125,7 +140,7 @@ internal sealed class NopBaiForm : HopKhayCoBan
     private void Ve()
     {
         Xoa();
-        Flow.Controls.Add(KhoiCon.LienKet("‹ Nhiệm vụ", null, Close));
+        Flow.Controls.Add(KhoiCon.LienKet(_keHoach ? "‹ Kế hoạch" : "‹ Nhiệm vụ", null, Close));
         // đầu: icon kem 48 · tên + dòng gợi ý · chip +sao; #1415: cao theo nội dung (tên / mô tả dài không bị xén), tối thiểu 60 như tên ngắn
         var sao = KhoiApp.ChipSao($"+{_nv.SoSao} sao"); sao.Anchor = AnchorStyles.Right;
         var trai = KhoiCon.Dau(AppConView.IconViec(_nv.Hinh, _nv.BangChung, _nv.Ten), KhoiCon.Mau.Cam, _nv.Ten, GoiY(), W - Math.Max(UI.Px(110), sao.Width + sao.Margin.Horizontal));
@@ -149,6 +164,7 @@ internal sealed class NopBaiForm : HopKhayCoBan
             case "xong": VeXong(); break;
             default: VeAnh(); break;
         }
+        CapNhatNut();
         _msg = UI.Text("", 10.5f, true, UI.Error, W);
         Flow.Controls.Add(_msg);
         Xong();
@@ -174,12 +190,35 @@ internal sealed class NopBaiForm : HopKhayCoBan
         Flow.Controls.Add(o);
     }
 
-    private void NutNop(string chu)
+    private void NutNop()
     {
-        var b = KhoiCon.Nut(chu, true, W, "gui");
+        var b = (ClayButton)KhoiCon.Nut(AppConView.NutGui, true, W, "gui");
         b.Click += async (_, _) => await NopAsync(b);
         Flow.Controls.Add(b);
-        Flow.Controls.Add(UI.Text($"Ba Mẹ duyệt xong là con được +{_nv.SoSao} sao", 10f, false, UI.Muted, W));
+        var duoi = UI.Text(CauSao, 10f, false, UI.Muted, W);
+        Flow.Controls.Add(duoi);
+        (_nutGui, _duoiNut) = (b, duoi);
+    }
+
+    private string CauSao => $"Ba Mẹ duyệt xong là con được +{_nv.SoSao} sao";
+
+    /// <summary>#1466: còn thiếu gì thì chưa gửi được (null = đủ). Máy chủ vẫn kiểm lại.</summary>
+    private string? ConThieu()
+    {
+        if (_ghi.DangGhi) return "Con bấm «Dừng ghi» rồi gửi nhé.";
+        var viet = _note.Text.Trim().Length >= 3;
+        if (_nv.BangChung is "van_ban" or "viet" || (_nv.BangChung == "ghi_am" && _theViet)) return viet ? null : "Con viết vài câu rồi gửi nhé.";
+        if (_nv.BangChung == "ghi_am") return _ghiAm != null || (viet && !_keHoach) ? null : "Con ghi âm rồi gửi nhé.";
+        if (_nv.BangChung == "anh") return _anh.Count > 0 || (_nv.TrangThai == "can_bo_sung" && !_nv.LamLai && viet) ? null : "Con chụp hoặc chọn ít nhất một ảnh rồi gửi nhé.";
+        return null;
+    }
+
+    private void CapNhatNut()
+    {
+        if (_nutGui is not { IsDisposed: false } b || _duoiNut is not { IsDisposed: false } duoi) return;
+        var thieu = ConThieu();
+        b.Enabled = thieu == null && !_busy;
+        duoi.Text = thieu ?? CauSao;
     }
 
     // ---------------------------------------------------------------- ảnh (con-ngay-thuong 14)
@@ -239,7 +278,7 @@ internal sealed class NopBaiForm : HopKhayCoBan
         nut.Controls.Add(chup); nut.Controls.Add(chon);
         Flow.Controls.Add(nut);
         ThemONhan("Viết cho Ba Mẹ (nếu cần)");
-        NutNop(_anh.Count > 0 ? $"Nộp {_anh.Count} ảnh cho Ba Mẹ" : "Nộp ảnh cho Ba Mẹ");
+        NutNop();
     }
 
     /// <summary>Mở app Camera của Windows; chụp xong Con bấm «Chọn ảnh có sẵn» (ảnh nằm ở Ảnh › Camera Roll).</summary>
@@ -301,7 +340,7 @@ internal sealed class NopBaiForm : HopKhayCoBan
     {
         var tab = KhoiCon.Hang();
         tab.Margin = new Padding(0, 0, 0, UI.Px(10));
-        foreach (var (viet, chu, icon) in new[] { (false, "Ghi âm", "tai"), (true, "Viết", "but") })
+        if (!_keHoach) foreach (var (viet, chu, icon) in new[] { (false, "Ghi âm", "tai"), (true, "Viết", "but") })
         {
             var r = new ClayRadio
             {
@@ -315,7 +354,7 @@ internal sealed class NopBaiForm : HopKhayCoBan
             r.CheckedChanged += (_, _) => { if (r.Checked && _theViet != v && !_ghi.DangGhi) { _theViet = v; BeginInvoke(Ve); } };
             tab.Controls.Add(r);
         }
-        Flow.Controls.Add(tab);
+        if (_keHoach) tab.Dispose(); else Flow.Controls.Add(tab);   // #1466: việc kế hoạch chọn «Thu tiếng» thì phải có ghi âm (máy chủ kiểm), không đổi sang viết
         if (_theViet) { VeViet(false); return; }
 
         var the = KhoiApp.The(W + VeThe.LeBong.Horizontal, le: 16);
@@ -350,29 +389,26 @@ internal sealed class NopBaiForm : HopKhayCoBan
         the.Controls.Add(hang);
         Flow.Controls.Add(the);
         ThemONhan("Viết thêm (nếu cần)");
-        NutNop("Nộp ghi âm cho Ba Mẹ");
+        NutNop();
     }
 
     private void VeViet(bool batBuoc)
     {
         _note.Height = UI.Px(batBuoc || _theViet ? 110 : 56);
         ThemONhan(batBuoc || _theViet ? "Con viết kể lại cho Ba Mẹ" : "Viết thêm (nếu cần)");
-        NutNop("Nộp bài viết cho Ba Mẹ");
+        NutNop();
     }
 
     private void VeXong()
     {
         Flow.Controls.Add(UI.Text("Con làm xong việc này chưa?", 12f, true, UI.Ink, W));
-        var b = KhoiCon.Nut("Xong rồi! Báo Ba Mẹ", true, W, "tick");
-        b.Click += async (_, _) => await NopAsync(b);
-        Flow.Controls.Add(b);
-        Flow.Controls.Add(UI.Text($"Ba Mẹ duyệt xong là con được +{_nv.SoSao} sao", 10f, false, UI.Muted, W));
+        NutNop();
     }
 
     private void BatDauGhi()
     {
         _ghiAm = null;
-        if (!_ghi.BatDau()) { Ve(); Bao("Máy chưa ghi âm được. Con kiểm tra micro, hoặc chuyển sang «Viết» nhé.", true); return; }
+        if (!_ghi.BatDau()) { Ve(); Bao("Máy chưa ghi âm được. Con kiểm tra micro" + (_keHoach ? " rồi thử lại nhé." : ", hoặc chuyển sang «Viết» nhé."), true); return; }
         _dongHo.Start();
         Ve();
     }
@@ -423,11 +459,8 @@ internal sealed class NopBaiForm : HopKhayCoBan
     private async Task NopAsync(Button b)
     {
         if (_busy || _ghi.DangGhi) return;
+        if (ConThieu() is { } thieu) { Bao(thieu, true); return; }
         var note = _note.Text.Trim();
-        var canViet = _nv.BangChung is "van_ban" or "viet" || (_nv.BangChung == "ghi_am" && _theViet);
-        if (canViet && note.Length < 3) { Bao("Con viết vài câu rồi nộp nhé.", true); return; }
-        if (_nv.BangChung == "anh" && _anh.Count == 0 && !(_nv.TrangThai == "can_bo_sung" && !_nv.LamLai && note.Length >= 3)) { Bao("Con chọn ít nhất một ảnh rồi nộp nhé.", true); return; }
-        if (_nv.BangChung == "ghi_am" && !_theViet && _ghiAm == null && note.Length < 3) { Bao("Con ghi âm (hoặc chuyển sang «Viết») rồi nộp nhé.", true); return; }
         if (string.IsNullOrEmpty(_nv.Luot)) { Bao("Chưa nhận được việc. Con thử lại nhé.", true); return; }
         _busy = true;
         b.Enabled = false;
@@ -435,34 +468,44 @@ internal sealed class NopBaiForm : HopKhayCoBan
         var body = new Dictionary<string, object> { ["ghiChu"] = note };
         if (_anh.Count > 0) body["anh"] = _anh.Select(a => new { mime = "image/jpeg", base64 = Convert.ToBase64String(a) }).ToArray();
         if (_ghiAm != null && !_theViet) body["ghiAm"] = new { mime = "audio/wav", base64 = Convert.ToBase64String(_ghiAm) };
-        var (kq, loi) = await HvApi.PostAsync<HvNopKq>($"hoc-vien/luot/{_nv.Luot}/nop", body);
+        ChuaRo = true;   // đóng cửa sổ lúc đang gửi ⇒ app giữ lượt này để gửi lại đúng nó
+        var r = await HvApi.GoiAsync("POST", $"luot/{_nv.Luot}/nop", System.Text.Json.JsonSerializer.Serialize(body, Json.Options), _con, _nv, _keHoach);
         _busy = false;
         if (IsDisposed) return;
-        if (kq == null) { Bao(loi ?? "Chưa nộp được. Con thử lại nhé.", true); b.Enabled = true; return; }
+        var kq = r.Ok ? HocVienView.Parse<HvNopKq>(r.Data) : null;
+        if (r.Ma == "da_nop") kq = new HvNopKq { TrangThai = "cho_duyet" };   // lần gửi trước đã tới mà mất trả lời (hoặc máy khác vừa gửi) ⇒ bài đang chờ Ba Mẹ xem
+        ChuaRo = kq == null && r.Ma == null;   // có mã = máy chủ đã trả lời rõ
+        if (kq == null)
+        {
+            if (_keHoach && LamKeHoach.CauDongGui(r.Ma) is { } dong) { LyDoDong = dong; Close(); return; }
+            CapNhatNut();
+            Bao(r.Loi ?? "Chưa gửi được. Con thử lại nhé.", true);
+            return;
+        }
         Ket = kq;
         DialogResult = DialogResult.None;
         VeDaNop(kq);
     }
 
-    /// <summary>con-ngay-thuong 07: «Đã nộp cho Ba Mẹ · Chờ Ba Mẹ xem…» (việc tự cộng sao ⇒ «Xong rồi! +N sao»).</summary>
+    /// <summary>con-ngay-thuong 07: «Đã gửi Ba Mẹ · Chờ Ba Mẹ xem…» (việc tự cộng sao ⇒ «Xong rồi! +N sao»).</summary>
     private void VeDaNop(HvNopKq kq)
     {
         Xoa();
-        Text = "AiiGrow · Nhiệm vụ";
+        Text = _keHoach ? "AiiGrow · Kế hoạch" : "AiiGrow · Nhiệm vụ";
         var tuDuyet = kq.TrangThai == "duoc_duyet";
         var choMang = kq.TrangThai == "cho_mang";   // mất mạng: dịch vụ đã lưu bài, có mạng tự gửi (L11)
         Flow.Controls.Add(KhoiCon.Dau(tuDuyet ? "phao_hoa" : choMang ? "wifi" : "gui", tuDuyet ? KhoiCon.Mau.Vang : choMang ? KhoiCon.Mau.Cam : KhoiCon.Mau.Ngoc,
-            tuDuyet ? "Xong rồi!" : choMang ? "Đã lưu bài của con" : "Đã nộp cho Ba Mẹ",
-            tuDuyet ? (_dangNo ? SaoView.TraNoTruocHoa : "Sao đã vào ví của con") : choMang ? "Có mạng là AiiGrow gửi Ba Mẹ ngay. Không cần nộp lại đâu." : "Chờ Ba Mẹ xem…", W));
+            tuDuyet ? "Xong rồi!" : choMang ? "Đã lưu bài của con" : "Đã gửi Ba Mẹ",
+            tuDuyet ? (_dangNo ? SaoView.TraNoTruocHoa : "Sao đã vào ví của con") : choMang ? "Có mạng là AiiGrow gửi Ba Mẹ ngay. Không cần gửi lại đâu." : "Chờ Ba Mẹ xem…", W));
         var phu = _nv.BangChung switch
         {
             "ghi_am" => _ghiAm != null && !_theViet ? "ghi âm " + DongHo(_doDai) : "bài viết",
             "van_ban" or "viet" => "bài viết", "xong" => "đã bấm Xong", _ => $"{_anh.Count} ảnh",
         };
         Flow.Controls.Add(KhoiApp.DongTenDu(W + VeThe.LeBong.Horizontal, AppConView.IconViec(_nv.Hinh, _nv.BangChung, _nv.Ten), _nv.Ten, phu, null,
-            tuDuyet ? KhoiApp.ChipSao($"+{_nv.SoSao} sao") : KhoiApp.ChipCho(choMang ? "Chờ có mạng" : "Chờ duyệt")));
+            tuDuyet ? KhoiApp.ChipSao($"+{_nv.SoSao} sao") : KhoiApp.ChipCho(choMang ? "Chờ có mạng" : AppConView.ChoXem)));
         if (kq.NghiTrung) Flow.Controls.Add(UI.Text("Ảnh này giống ảnh con từng nộp, Ba Mẹ sẽ xem kỹ nhé.", 10.5f, true, Clay.Canh, W));
-        var ve = KhoiCon.Nut("Về danh sách nhiệm vụ", true, W, "tick");
+        var ve = KhoiCon.Nut(_keHoach ? "Về kế hoạch" : "Về danh sách nhiệm vụ", true, W, _keHoach ? "lich" : "tick");
         ve.Click += (_, _) => { DialogResult = DialogResult.OK; Close(); };
         Flow.Controls.Add(ve);
         FormClosing += (_, _) => DialogResult = DialogResult.OK;   // đóng bằng nút X cũng báo đã nộp ⇒ app tải lại

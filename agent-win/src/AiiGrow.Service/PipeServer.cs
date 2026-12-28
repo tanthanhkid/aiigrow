@@ -415,6 +415,9 @@ public sealed class PipeServer : BackgroundService
                 if (!HocVienPaths.Allowed(req.Method, req.Path)) return new PipeResponse { Ok = false, Error = "Đường không hỗ trợ" };
                 if (!QuyenPhien.DuocHocVien(req.Method, clientSession, childSession, manHinh))
                     return new PipeResponse { Ok = false, Error = "Nhận việc, nộp bài, đổi quà chỉ làm được ở tài khoản Windows của con." };
+                // #1466 máy dùng chung: màn đang hiện của bé khác (vừa đổi người) ⇒ không đọc / gửi nhầm sang bé đang đăng nhập
+                var beHv = _rt.BeDangDungMay;
+                if (req.Con != null && req.Con != beHv) return new PipeResponse { Ok = false, Ma = "doi_be", Error = "Máy vừa đổi người dùng. Con mở lại AiiGrow nhé." };
                 try
                 {
                     using var api = new ApiClient(cfg.Server, cfg.Token);
@@ -427,19 +430,20 @@ public sealed class PipeServer : BackgroundService
                     // 05/11 (L11): nộp bài lúc mất mạng ⇒ lưu bài, có mạng dịch vụ tự gửi (AgentWorker › GuiBaiChoMang)
                     try
                     {
-                        _rt.SoBaiCho = _rt.BaiCho.Them(req.Path!, req.Body ?? "{}", now);
+                        _rt.BaiCho.Them(req.Path!, req.Body ?? "{}", now, beHv, req.Viec, req.TenViec, req.Kieu);
+                        _rt.DemLaiBaiCho();
                         _log.LogInformation("Mất mạng: đã lưu bài nộp {p} chờ có mạng ({n} bài)", req.Path, _rt.SoBaiCho);
                         return new PipeResponse { Ok = true, Status = "cho_mang", Data = "{\"trangThai\":\"cho_mang\"}" };
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                     {
-                        return new PipeResponse { Ok = false, Error = "Chưa có mạng, con thử lại sau nhé." };
+                        return new PipeResponse { Ok = false, Error = "Chưa có mạng, con thử lại sau nhé.", MatMang = true };
                     }
                 }
                 catch (ApiException e)
                 {
                     var cau = e.IsNetwork ? "Chưa có mạng, con thử lại sau nhé." : e.Message;
-                    return new PipeResponse { Ok = false, Error = cau };
+                    return new PipeResponse { Ok = false, Error = cau, Ma = e.Code, Than = e.Body, MatMang = e.IsNetwork };
                 }
             }
 

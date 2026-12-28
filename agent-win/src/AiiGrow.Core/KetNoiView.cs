@@ -89,7 +89,7 @@ public static class KetNoiView
 }
 
 /// <summary>Mục trong cửa sổ app to của Con.</summary>
-public enum MucApp { HomNay, NhiemVu, PhanQua, TinNhan }
+public enum MucApp { HomNay, NhiemVu, KeHoach, PhanQua, TinNhan }
 
 /// <summary>Chọn ảnh mascot theo ngữ cảnh (tên tệp trong Assets/mascot, không đuôi). Thuần để test.</summary>
 public static class MascotView
@@ -100,6 +100,7 @@ public static class MascotView
         return muc switch
         {
             MucApp.NhiemVu => xongHetViec ? "xong" : "so-tay",
+            MucApp.KeHoach => "so-tay",
             MucApp.PhanQua => "qua",
             MucApp.TinNhan => "chi",
             _ => xongHetViec ? "xong" : "rob-goc",

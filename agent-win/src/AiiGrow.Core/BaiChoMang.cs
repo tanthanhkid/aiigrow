@@ -12,6 +12,20 @@ public sealed class BaiCho
     public string Body { get; set; } = "{}";
     public DateTimeOffset Luc { get; set; }
     public int LanLoi { get; set; }
+    /// <summary>#1466: bé đã nộp (máy dùng chung) — chỉ gửi khi đúng bé này đang dùng máy, bị bỏ thì chỉ báo bé này. null = máy riêng / bài lưu từ bản cũ.</summary>
+    public string? BeId { get; set; }
+    /// <summary>#1466: việc của bài (id, tên) — màn biết việc nào còn bài chưa gửi, báo Con gọi được tên việc. null = bài lưu từ bản cũ.</summary>
+    public string? Viec { get; set; }
+    public string? Ten { get; set; }
+    /// <summary><see cref="LoaiXin.KieuKeHoach"/> | null (nhiệm vụ mỗi ngày).</summary>
+    public string? Kieu { get; set; }
+    /// <summary>Câu của máy chủ khi từ chối (không lưu).</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public string? LyDo { get; set; }
+
+    /// <summary>Bài này là của bé đang dùng máy.</summary>
+    public bool CuaBe(string? be) => BeId == null || BeId == be;
+    /// <summary>Bài không gửi được ⇒ mục báo Con (cùng đường với lời xin bị bỏ, #684).</summary>
+    public LoiXinCho ThanhMucBao() => new() { Ma = Ma, Loai = LoaiXin.NopBai, Muc = Viec, Ten = Ten, Kieu = Kieu, LyDo = LyDo, BeId = BeId };
 }
 
 /// <summary>
@@ -33,6 +47,9 @@ public sealed class BaiChoMang
     /// <summary>Đường này là nộp bài (được lưu chờ mạng).</summary>
     public static bool LaNop(string? method, string? path) => string.Equals(method, "POST", StringComparison.OrdinalIgnoreCase) && path != null && DuongNop.IsMatch(path);
 
+    /// <summary>#1466: bài bị bỏ ở lượt <see cref="GuiAsync"/> vừa chạy (máy chủ từ chối, quá hạn, lỗi quá số lần).</summary>
+    public List<BaiCho> BiBo { get; } = new();
+
     private string Tep(string ma) => System.IO.Path.Combine(_dir, ma + ".json");
 
     public List<BaiCho> DanhSach()
@@ -53,43 +70,47 @@ public sealed class BaiChoMang
     /// <summary>Lưu một bài; trả số bài đang chờ.</summary>
     private static readonly object Khoa = new();
 
-    public int Them(string path, string body, DateTimeOffset now)
+    public int Them(string path, string body, DateTimeOffset now, string? be = null, string? viec = null, string? ten = null, string? kieu = null)
     {
-        lock (Khoa) return ThemTrongKhoa(path, body, now);
+        lock (Khoa) return ThemTrongKhoa(path, body, now, be, viec, ten, kieu);
     }
 
-    private int ThemTrongKhoa(string path, string body, DateTimeOffset now)
+    private int ThemTrongKhoa(string path, string body, DateTimeOffset now, string? be, string? viec, string? ten, string? kieu)
     {
         Directory.CreateDirectory(_dir);
         var ds = DanhSach();
         foreach (var cu in ds.Where(b => b.Path == path)) Xoa(cu.Ma);
         foreach (var cu in ds.Where(b => b.Path != path).Take(Math.Max(0, ds.Count(b => b.Path != path) - (ToiDa - 1)))) Xoa(cu.Ma);
-        var x = new BaiCho { Path = path, Body = body, Luc = now };
+        var x = new BaiCho { Path = path, Body = body, Luc = now, BeId = be, Viec = viec, Ten = ten, Kieu = kieu };
         File.WriteAllText(Tep(x.Ma), JsonSerializer.Serialize(x, Json.Options));
         return Dem();
     }
 
     private void Xoa(string ma) { try { File.Delete(Tep(ma)); } catch (IOException) { } }
 
-    /// <summary>Gửi lần lượt (cũ trước). Lỗi mạng ⇒ tăng lần lỗi, dừng, giữ phần còn lại. Trả số bài đã gửi được.</summary>
-    public async Task<int> GuiAsync(Func<BaiCho, Task<KetQuaGuiXin>> gui, DateTimeOffset now)
+    /// <summary>Gửi lần lượt (cũ trước). Lỗi mạng ⇒ tăng lần lỗi, dừng, giữ phần còn lại. Trả số bài đã gửi được.
+    /// #1466: bài của bé khác <paramref name="be"/> (bé đang dùng máy) để lại, chờ đúng bé; bài bị bỏ nằm trong <see cref="BiBo"/> để báo Con.</summary>
+    public async Task<int> GuiAsync(Func<BaiCho, Task<KetQuaGuiXin>> gui, DateTimeOffset now, string? be = null)
     {
         var daGui = 0;
+        BiBo.Clear();
         foreach (var b in DanhSach())
         {
             if (b.Luc > now) b.Luc = now;
-            if (now - b.Luc > HangXinCho.HetHan) { Xoa(b.Ma); continue; }
+            if (now - b.Luc > HangXinCho.HetHan) { Xoa(b.Ma); BiBo.Add(b); continue; }
+            if (!b.CuaBe(be)) continue;
             var kq = await gui(b);
             if (kq == KetQuaGuiXin.TamHoan) break;   // #684: 408 / 429 ⇒ máy chủ chưa nhận, giữ nguyên bài, gửi lượt sau
             if (kq == KetQuaGuiXin.LoiMang)
             {
                 b.LanLoi++;
-                if (b.LanLoi >= HangXinCho.ThuToiDa) { Xoa(b.Ma); continue; }
+                if (b.LanLoi >= HangXinCho.ThuToiDa) { Xoa(b.Ma); BiBo.Add(b); continue; }
                 // Con vừa nộp lại cùng lượt trong lúc gửi (Them đã xoá bản này) ⇒ không ghi lại bản cũ
                 lock (Khoa) { if (File.Exists(Tep(b.Ma))) try { File.WriteAllText(Tep(b.Ma), JsonSerializer.Serialize(b, Json.Options)); } catch (IOException) { } }
                 break;
             }
             if (kq == KetQuaGuiXin.DaGui) daGui++;
+            if (kq == KetQuaGuiXin.Bo) BiBo.Add(b);   // #1466: không bỏ im lặng («kế hoạch đã hết hạn» lúc còn mất mạng)
             Xoa(b.Ma);
         }
         return daGui;
