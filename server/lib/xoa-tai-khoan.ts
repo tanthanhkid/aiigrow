@@ -36,6 +36,7 @@ import { bangMang } from "./dns-gia-dinh.ts";
 import { bangLog, donLogCu } from "./log-may.ts";
 import { donWebCu } from "./web.ts";
 import { donHetHan } from "./don-het-han.ts";
+import { donVeTrangChan } from "./ve-trang-chan.ts";
 import { donMayGhepLai, donMayTamGo } from "./may-trung-ma.ts";
 import { donMayDaGo } from "./may-da-go.ts";
 import { donNhaChoXoa, quetMayMoCoi } from "./rut-lai-nha.ts";
@@ -164,6 +165,7 @@ export async function chayDonKiemToan(now = new Date()): Promise<number | null> 
     // #928 (rut-lai-nha.ts): vỏ nhà cũ quá 7 ngày rút lại ⇒ xoá hẳn; máy mồ côi (nhà không còn người lớn / không còn bé) ⇒ an toàn + báo Ba Mẹ
     await donNhaChoXoa(now).catch((e) => console.error("cron: xoá nhà cũ quá hạn rút lại lỗi", e));
     await quetMayMoCoi(undefined, now).catch((e) => console.error("cron: quét máy mồ côi lỗi", e));
+    await donVeTrangChan(now).catch((e) => console.error("cron: dọn vé trang chặn lỗi", e));   // #1487
     // #565 (don-het-han.ts): phiên / OTP hết hạn, sự kiện / cảnh báo quá 180 ngày — cuối chuỗi, từng bảng tự bắt lỗi, mỗi lượt tối đa 10 lô / bảng
     const het = await donHetHan(now);
     if (Object.values(het).some((x) => x < 0)) console.error("cron: dọn quá hạn có bảng lỗi", het);

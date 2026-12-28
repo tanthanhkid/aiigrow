@@ -88,6 +88,8 @@ const config: NextConfig = {
       { source: "/:duong*", headers: [...chung, { key: "Content-Security-Policy", value: csp(false) }] },
       // /api trả JSON (CSP vô nghĩa) — nhưng /api/<lạ> trả trang 404 HTML của Next ⇒ cùng CSP trang Next
       { source: `/:trang(${TRANG_NEXT}|api)/:duong*`, headers: [{ key: "Content-Security-Policy", value: csp(true) }] },
+      // #1487: trang chặn mở kèm vé trong phần sau dấu # ⇒ không gửi Referer sang trang khác (nút «Vào», liên kết app)
+      { source: "/trang-chan", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/((?!api/|_expo/|assets/|_next/static/|linh-vat/|phong/|icon3d/).*)", headers: khongCache },
       { source: "/:tep(sw\\.js|service-worker\\.js)", headers: [...khongCache, { key: "Service-Worker-Allowed", value: "/" }] },
       { source: "/app/:tep(sw\\.js|service-worker\\.js)", headers: khongCache },

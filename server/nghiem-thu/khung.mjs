@@ -32,10 +32,13 @@ export async function moTheGioi({ ten, gioDau, chanMxh = false, cong = Number(pr
     NT_GIO_TEP: tepGio, NT_THU_TEP: tepThu, NT_GOOGLE_JWK: JSON.stringify(jwk), AIIGROW_APP_URL: GOC,
     NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --import ${JSON.stringify(join(GOC_SV, "nghiem-thu", "the-gioi-gia.mjs"))}`.trim() };
   delete env.DATABASE_URL; delete env.SENTRY_DSN; delete env.NEXT_PUBLIC_SENTRY_DSN;
-  if (!existsSync(join(GOC_SV, ".next", "BUILD_ID"))) throw new Error("chưa có server/.next — chạy `npx next build` (và `pnpm build:app` cho web app) trước");
-  if (!existsSync(join(GOC_SV, "public", "app", "index.html"))) throw new Error("chưa có server/public/app — chạy `pnpm build:app` trước");
+  // NT_DEV=1: thử tại máy trạm một kịch bản chỉ dùng trang Next, không cần build (next dev). CI luôn chạy bản đã build.
+  const dev = process.env.NT_DEV === "1";
+  if (dev) env.NODE_ENV = "development";
+  if (!dev && !existsSync(join(GOC_SV, ".next", "BUILD_ID"))) throw new Error("chưa có server/.next — chạy `npx next build` (và `pnpm build:app` cho web app) trước");
+  if (!dev && !existsSync(join(GOC_SV, "public", "app", "index.html"))) throw new Error("chưa có server/public/app — chạy `pnpm build:app` trước");
   const tienTrinh = [];
-  const next = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(cong)], { cwd: GOC_SV, env, stdio: ["ignore", "pipe", "pipe"] });
+  const next = spawn(process.execPath, ["node_modules/next/dist/bin/next", dev ? "dev" : "start", "-p", String(cong)], { cwd: GOC_SV, env, stdio: ["ignore", "pipe", "pipe"] });
   tienTrinh.push(next);
   let nextLog = ""; next.stdout.on("data", (b) => { nextLog += b; }); next.stderr.on("data", (b) => { nextLog += b; });
   let song = false;
@@ -173,7 +176,7 @@ export async function moTheGioi({ ten, gioDau, chanMxh = false, cong = Number(pr
     try { rmSync(tam, { recursive: true, force: true }); } catch { /* còn giữ */ }
   };
   process.on("exit", () => { for (const t of tienTrinh) try { t.kill(); } catch { /* đã tắt */ } });
-  return { GOC, datGio, toi, gio: () => new Date(bay), m, may, kid, thu, dangKy, idTokenGoogle, vao, chu, doi, bam, bamNhan, bamThat, trangMo, jsTrang, dongTrang, coNhan, go, js, chup, dong, nextLog: () => nextLog,
+  return { GOC, datGio, toi, gio: () => new Date(bay), m, may, kid, thu, dangKy, idTokenGoogle, vao, chu, doi, bam, bamNhan, bamThat, trangMo, jsTrang, dongTrang, coNhan, go, js, chup, moChrome, cdpGoi, dong, nextLog: () => nextLog,
     ngauNhien: () => randomBytes(4).toString("hex") };
 }
 
