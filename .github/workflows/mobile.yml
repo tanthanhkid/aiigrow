@@ -125,6 +125,8 @@ jobs:
           echo "production / thiếu cờ: bị chặn đúng"
 
   web:
+    outputs:
+      may: ${{ steps.may.outputs.may }}
     runs-on: ${{ vars.CI_MAC_MINI == 'bat' && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.actor) && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.triggering_actor) && (github.event_name != 'pull_request' || (contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.event.pull_request.user.login) && github.event.pull_request.head.repo.full_name == github.repository)) && 'mac-mini-nang' || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
@@ -145,10 +147,21 @@ jobs:
           name: web-dist
           path: web-dist
           retention-days: 3
+      # Ngay trước 8 job thử giao diện: đếm ô trống + hàng chờ của từng máy, giao mỗi job cho chỗ dự kiến xong sớm nhất. Bước này hỏng ⇒ chạy hết ở GitHub.
+      - name: chọn máy cho các job thử giao diện
+        id: may
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          O_MAC_MINI: ${{ vars.CI_O_MAC_MINI }}
+          O_MACBOOK: ${{ vars.CI_O_MACBOOK }}
+        run: |
+          m="$(node scripts/ci/chon-may.mjs s1 s2 s3 s4 s5 s6 tre-giao-dien tre-luong)"
+          echo "may=$m" >> "$GITHUB_OUTPUT"; echo "chọn máy: $m" >> "$GITHUB_STEP_SUMMARY"
 
   giao-dien:
     needs: web
-    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.actor) && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.triggering_actor) && (github.event_name != 'pull_request' || (contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.event.pull_request.user.login) && github.event.pull_request.head.repo.full_name == github.repository)) && 'mac-mini-nang' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.actor) && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.triggering_actor) && (github.event_name != 'pull_request' || (contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.event.pull_request.user.login) && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON(needs.web.outputs.may || '{}')[format('s{0}', matrix.shard)] || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -215,7 +228,7 @@ jobs:
   # Song song với 6 shard pha.mjs, mỗi lượt một job: cổng giao diện màn con-* và kịch bản luồng (#1465: chạy nối nhau đã 14 phút 44 giây). Lượt này đỏ thì lượt kia vẫn chạy.
   giao-dien-tre:
     needs: web
-    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.actor) && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.triggering_actor) && (github.event_name != 'pull_request' || (contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.event.pull_request.user.login) && github.event.pull_request.head.repo.full_name == github.repository)) && 'mac-mini-nang' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.actor) && contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.triggering_actor) && (github.event_name != 'pull_request' || (contains(fromJSON('["tanthanhkid","TranThiKimNghi"]'), github.event.pull_request.user.login) && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON(needs.web.outputs.may || '{}')[format('tre-{0}', matrix.luot)] || 'ubuntu-latest' }}
     timeout-minutes: 25   # pha-tre.mjs không có watchdog TREO như pha.mjs: màn treo thì job dừng ở đây
     strategy:
       fail-fast: false
