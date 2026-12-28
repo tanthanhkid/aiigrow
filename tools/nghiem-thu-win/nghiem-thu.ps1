@@ -423,24 +423,20 @@ try {
       $html = if ($tc) { $Utf8.GetString($tc.RawContentStream.ToArray()) } else { '' }
       Dat '741.3' 'Trang chặn tiếng Việt của máy chủ trả 200, có «… chưa được mở» + tên trang' ($tc -and $tc.StatusCode -eq 200 -and $html -match 'chưa được mở' -and $html -match 'tiktok') ("GET $u → $(if ($tc) { $tc.StatusCode } else { 'lỗi' }) · $(([regex]::Match($html, '<title>[^<]*</title>')).Value)")
       if (-not $dungTrang) { Log '741.2 ĐỎ ⇒ vẫn thử nút «Xin Ba Mẹ mở» trên hộp (nếu hộp có hiện)' }
-      # «Xin Ba Mẹ mở» (#1487): nút nằm ngay trên trang, không nút nào chọn sẵn ⇒ bấm nút trong tab. Đếm lời xin mo_web trước / sau.
-      $jsMan = "document.querySelector('.xin-trang')?.dataset.man || ''"
-      $manXin = if ($tabVi) { Cho { $x = ChayTrongTab $tabVi $jsMan; if ($x) { $x } } 30 2 } else { $null }
-      if (-not $DoiChung) { Dat '1487.1' 'Trang chặn mở kèm vé: con xin ngay trên trang, vé không nằm lại trên thanh địa chỉ' ($manXin -eq 'chua_xin' -and -not (@(TabEdge | Where-Object { $_.url -match '#ve=' }).Count)) ("màn: $manXin · tab: " + ((@(TabEdge) | ForEach-Object { $_.url -replace '#ve=.*', '#ve=…' }) -join ' · ')) }
-      Chup 'trang-xin'
+      # «Xin Ba Mẹ mở»: hộp chặn hiện trên cùng, nút đầu tiên giữ tiêu điểm ⇒ Enter (qua cửa sổ RDP) = bấm nút. Đếm lời xin mo_web trước / sau.
       $dsYcTiktok = { @((Api GET '/api/m/cho-duyet' $null $Chung.TokenBaMe).yeuCau | Where-Object { $_.loai -eq 'mo_web' -and [string]$_.gia_tri -match 'tiktok' }) }
       $idTruoc = @(& $dsYcTiktok | ForEach-Object { $_.id })
       $ycTruoc = $idTruoc.Count
       $tBam = Get-Date
       $daBam = $false
-      if ($manXin) { $daBam = [bool](ChayTrongTab $tabVi "(() => { const n = [...document.querySelectorAll('.xin-trang button')].find((b) => b.textContent.includes('Xin Ba M')); if (!n) return false; n.click(); return true; })()") }
-      $yc = Cho { @(& $dsYcTiktok | Where-Object { $idTruoc -notcontains $_.id }) | Select-Object -First 1 } 40 2   # chỉ lời xin MỚI sau khi bấm
+      if (MoCuaSoRdp) { BamPhim 0x0D; $daBam = $true }
+      $yc = Cho { @(& $dsYcTiktok | Where-Object { $idTruoc -notcontains $_.id }) | Select-Object -First 1 } 40 2   # chỉ lời xin MỚI sau phím Enter
       Start-Sleep -Seconds 2
-      Chup 'sau-khi-xin'
-      if ($yc) { Ghi '741.4' 'Bấm «Xin Ba Mẹ mở» trên trang ⇒ lời xin mo_web tới máy chủ (Ba Mẹ › Yêu cầu)' 'ĐẠT' ("lời xin $($yc.id) loai $($yc.loai) gia_tri $($yc.gia_tri) · trước có $ycTruoc lời xin mo_web") }
-      elseif (-not $daBam) { Bo '741.4' 'Bấm «Xin Ba Mẹ mở» ⇒ lời xin mo_web tới máy chủ' 'trang không hiện nút xin (xem 1487.1)' }
-      else { Bo '741.4' 'Bấm «Xin Ba Mẹ mở» ⇒ lời xin mo_web tới máy chủ' ("40 giây sau khi bấm nút trên trang Ba Mẹ chưa có lời xin mo_web tiktok; xem ảnh *-sau-khi-xin.png. Dòng log: " + ((@(DongLogDichVu 'mo_web|xin' $tBam) | Select-Object -Last 2) -join ' | ')) }
-      $Chung.HopDangMo = if ($yc) { 'không có hộp nào: trang chặn đang ở màn chờ Ba Mẹ trả lời' } else { 'hộp chặn web (nếu khay bản này hiện) — không xác nhận được trạng thái' }
+      Chup 'sau-enter'
+      if ($yc) { Ghi '741.4' 'Bấm «Xin Ba Mẹ mở» trên hộp ⇒ lời xin mo_web tới máy chủ (Ba Mẹ › Yêu cầu)' 'ĐẠT' ("lời xin $($yc.id) loai $($yc.loai) gia_tri $($yc.gia_tri) · trước có $ycTruoc lời xin mo_web") }
+      elseif (-not $daBam) { Bo '741.4' 'Bấm «Xin Ba Mẹ mở» ⇒ lời xin mo_web tới máy chủ' 'không đưa được cửa sổ Remote Desktop lên trước để gửi phím vào phiên của bé' }
+      else { Bo '741.4' 'Bấm «Xin Ba Mẹ mở» ⇒ lời xin mo_web tới máy chủ' ("40 giây sau phím Enter (gửi qua cửa sổ Remote Desktop) Ba Mẹ chưa có lời xin mo_web tiktok — runner không xác nhận được phím có tới đúng nút trên hộp; xem ảnh *-sau-enter.png (hộp chuyển «Đã gửi» = nút chạy). Dòng log: " + ((@(DongLogDichVu 'mo_web|xin' $tBam) | Select-Object -Last 2) -join ' | ')) }
+      $Chung.HopDangMo = if ($yc) { 'hộp chặn web «Đã gửi, chờ Ba Mẹ» (sau khi bấm Xin Ba Mẹ mở)' } else { 'hộp chặn web (nếu khay bản này hiện) — không xác nhận được trạng thái' }
     }
   }
 
@@ -489,6 +485,39 @@ try {
   } else {
     Bo '777.1' 'Khay bản mới ≤30 giây sau cập nhật' 'dịch vụ không lên bản mới (xem 777.0) — không đo được khay'
   }
+  # ======================================================== #1487 — khay bản MỚI: con xin ngay trên trang chặn, không cần hộp nổi (bản cũ ở #741 vẫn dùng trang chữ + hộp)
+  if ($CoHop) {
+    if (-not $khayMoi) { Bo '1487.1' 'Trang chặn mở kèm vé' 'không có khay bản mới (xem 777.1)' }
+    else {
+      $jsMan = "(document.querySelector('.xin-trang') || { dataset: {} }).dataset.man || ''"
+      $tabXin = { @(TabEdge | Where-Object { $_.url -match '/trang-chan\?trang=' }) | Select-Object -First 1 }
+      $manXin = { $t = & $tabXin; if ($t) { ChayTrongTab $t $jsMan } }
+      $dangXin = { $x = & $manXin; if ($x -in @('chua_xin', 'dang_cho')) { $x } }
+      $thayMan = Cho $dangXin 60 2
+      if (-not $thayMan -and (MoCuaSoRdp)) { Log '1487: bấm giữa màn để Edge lên tiền cảnh'; BamChuot ([int]($man.Width / 2)) ([int]($man.Height / 2)); $thayMan = Cho $dangXin 90 2 }
+      Chup 'trang-xin'
+      $diaChi = (@(TabEdge) | ForEach-Object { $_.url -replace '#ve=.*', '#ve=…' }) -join ' · '
+      Dat '1487.1' 'Khay bản mới mở trang chặn kèm vé: con xin ngay trên trang, vé không nằm lại trên thanh địa chỉ' ($thayMan -and $diaChi -notmatch '#ve=') "màn: $thayMan · tab: $diaChi"
+      if ($thayMan) {
+        $bamNut = { param($chu) [bool](ChayTrongTab (& $tabXin) "(() => { const n = [...document.querySelectorAll('.xin-trang button')].find((b) => b.textContent.startsWith('$chu')); if (!n) return false; n.click(); return true; })()") }
+        if ($thayMan -eq 'chua_xin') { Log ("bấm nút xin trên trang: " + (& $bamNut 'Xin Ba')) }
+        $dsYc = { @((Api GET '/api/m/cho-duyet' $null $Chung.TokenBaMe).yeuCau | Where-Object { [string]$_.gia_tri -match 'tiktok' }) }
+        $cho = Cho { if ((& $manXin) -eq 'dang_cho') { 'dang_cho' } } 30 2
+        $ycs = @(& $dsYc)
+        Dat '1487.2' 'Trang ở màn chờ, Ba Mẹ có đúng một lời xin' ($cho -and $ycs.Count -eq 1) "màn: $(& $manXin) · $($ycs.Count) lời xin"
+        Chup 'trang-cho'
+        if ($ycs.Count) {
+          [void](Api POST "/api/m/yeu-cau/$($ycs[0].id)/dong-y" @{ nhom = 'khong_tinh_phut'; xacNhanTuoi = $true } $Chung.TokenBaMe)
+          $duoc = Cho { if ((& $manXin) -eq 'dong_y') { 'dong_y' } } 180 2
+          Chup 'trang-duoc-mo'
+          $bam = $duoc -and (& $bamNut 'Vào')
+          $vao = if ($bam) { Cho { @(TabEdge | Where-Object { $_.url -match '^https://(www\.)?tiktok\.com' }) | Select-Object -First 1 } 30 1 }
+          Dat '1487.3' 'Ba Mẹ đồng ý ⇒ nút «Vào» chỉ hiện khi máy đã nhận luật mới, bấm là vào được' ([bool]$vao) ("màn: $duoc · bấm Vào: $bam · tab: " + ((@(TabEdge) | ForEach-Object { "«$($_.title)» $($_.url)" }) -join ' · '))
+          Chup 'da-vao-trang'
+        }
+      }
+    }
+  }
 } catch {
   Ghi 'LỖI' 'Kịch bản dừng giữa chừng (tiền đề không dựng được / lỗi harness)' 'BỎ' ($_.Exception.Message + ' (dòng ' + $_.InvocationInfo.ScriptLineNumber + ')')
 } finally {
@@ -517,6 +546,7 @@ try {
   Write-Host ''
   Write-Host $txt
 }
+# (#1487 chạy sau khi máy lên bản mới, có ĐỎ thì job đỏ như các mục khác)
 # ĐỎ (lỗi sản phẩm) hoặc kịch bản dừng giữa chừng (tiền đề không dựng được) ⇒ job đỏ: không để job xanh khi #777 / #741 chưa được kiểm
 $loiHarness = @($KQ | Where-Object { $_.Ma -eq 'LỖI' }).Count
 $doThat = @($KQ | Where-Object { $_.KetQua -eq 'ĐỎ' -and -not ($DoiChung -and $_.Ma -like '741*') }).Count
