@@ -25,7 +25,8 @@ export type PinCon = { coPin: boolean; pin?: string | null; pinDatLuc?: string |
 export type MucCanDeY = { id: string; loai: "mat_mang" | "quen_pin" | "canh_bao" | "con_xin" | "nop_bai" | "qua" | "app_moi" | "chua_bao_ve" | string; tieu: string; phu: string;
   luc: string; con: string | null; may?: string; so: number; nut: string; den: string;
   /** #1103: mục không gắn Con nhưng gắn máy dùng chung ⇒ chỉ các Con nối với máy đó (không có ⇒ mục cả nhà) */
-  cacCon?: string[] };
+  cacCon?: string[];
+  /** #1461: mục kế hoạch của con ⇒ id kế hoạch (mở /ke-hoach/<id> — ke-hoach.ts › denMuc) */ keHoach?: string };
 /** #1103: mục «Cần Ba Mẹ để ý» thuộc Trang chủ của Con `con` (cùng luật với máy chủ can-de-y › mucCuaCon). */
 export const mucCuaCon = (x: { con: string | null; cacCon?: readonly string[] }, con: string) => x.con ? x.con === con : !x.cacCon || x.cacCon.includes(con);
 /** #1432: số trên hình từng bé ở Hôm nay = mọi việc của RIÊNG bé đó đang chờ Ba Mẹ (lời xin, bài nộp, quà chờ trao, mục cần để ý — kể cả mục của máy dùng chung
@@ -34,7 +35,7 @@ export const demViecRiengBe = (ds: readonly { con: string | null; cacCon?: reado
   ds.filter((x) => (x.con ? x.con === be : !!x.cacCon?.includes(be))).length;
 /** #1035: bộ số «việc cần Ba Mẹ» máy chủ đếm từ CÙNG danh sách (server/lib/can-de-y.ts › boSoCanBaMe) — client không tự cộng.
  *  tong: chấm Hôm nay = chuông = «Cần trả lời» = Chờ duyệt «Cả nhà» · viecQua: chấm Việc & quà · xin/nopBai/qua/deY: từng mục Chờ duyệt. */
-export type SoCanBaMe = { tong: number; viecQua: number; xin: number; nopBai: number; qua: number; deY: number };
+export type SoCanBaMe = { tong: number; viecQua: number; xin: number; nopBai: number; qua: number; deY: number; /** #1461: kế hoạch chờ duyệt, ĐÃ nằm trong deY */ keHoach?: number };
 /** Mục «Cần để ý» ở Chờ duyệt = dòng máy chủ không phải lời xin / bài nộp / quà (máy mất mạng, quên PIN, cảnh báo, app mới, máy chưa bảo vệ). */
 export const laMucDeY = (x: { loai: string }) => x.loai !== "con_xin" && x.loai !== "nop_bai" && x.loai !== "qua";
 

@@ -13,7 +13,7 @@ import { OLomIcon } from "@/lib/ui-viec";
 import { bm } from "@/lib/api";
 import { type MucCanDeY } from "@/lib/s3";
 import { CanhGiua, ChoTai, Chu, Icon3D, M, Man, gioPhut, type TenIcon, useTai } from "@/lib/ui";
-import { denThongBao } from "@/lib/chon-be";
+import { denMuc } from "@/lib/ke-hoach";
 
 type Nhom = "nhiem_vu" | "yeu_cau" | "xin_app" | "mo_tep" | "qua" | "thanh_tich" | "ba_me_khac" | "canh_bao" | "canh_bao_no" | "mat_mang" | "gia_dinh";
 type ThongBao = {
@@ -21,6 +21,7 @@ type ThongBao = {
   tieu: string; phu: string; luc: string; con: string | null; den: string; so: number; moi: boolean; day: boolean;
   /** #1037: máy của cảnh báo (nhóm mat_mang gom theo MÁY, không theo bé) */ may?: string | null;
   /** #1281: Ba Mẹ này đã đọc dòng này (máy chủ cũ: không có ⇒ theo `moi`) · `gom`: dòng trùng một mục «Cần Ba Mẹ để ý» ⇒ không hiện lại */ daDoc?: boolean; gom?: boolean;
+  /** #1461: dòng về một kế hoạch của con ⇒ bấm mở đúng kế hoạch đó */ keHoach?: string;
 };
 type DsThongBao = { ds: ThongBao[]; chuaDoc: number; /** S3 06/11: mục «Cần Ba Mẹ để ý» do máy chủ gom + số chuông */ canDeY?: (MucCanDeY & { daDoc?: boolean })[]; soChuong?: number;
   /** #1281: số chưa đọc (= chuông) */ soChuaDoc?: number };
@@ -32,7 +33,7 @@ const KIEU: Record<Nhom, { ic: TenIcon; nen?: string; lam?: string }> = {
 };
 /** icon của mục «Cần Ba Mẹ để ý» theo loại (can-de-y.ts) */
 // bàn them-0xf9hrgn@v15: cảnh báo / nợ quá 1.000 «canh_bao», con xin web «web» (xin vay «sao»), nộp bài «lau», máy chưa đặt mật mã «khoa»
-const IC_CAN: Record<string, TenIcon> = { mat_mang: "wifi", quen_pin: "mo_khoa", canh_bao: "canh_bao", con_xin: "web", nop_bai: "lau", qua: "qua", app_moi: "luoi", chua_bao_ve: "khoa" };
+const IC_CAN: Record<string, TenIcon> = { mat_mang: "wifi", quen_pin: "mo_khoa", canh_bao: "canh_bao", con_xin: "web", nop_bai: "lau", qua: "qua", app_moi: "luoi", chua_bao_ve: "khoa", ke_hoach: "lich" };
 /** lời xin vay («Xin vay 20 sao» của máy chủ) ⇒ ô icon sao */
 const icXin = (tieu: string, ic: TenIcon): TenIcon => (/^Xin vay /.test(tieu) ? "sao" : ic);
 /** Dòng «moi» mà «Cần Ba Mẹ để ý» của máy chủ ĐANG có mục cùng loại cho cùng Con (con xin / nộp bài / cảnh báo) ⇒ không lặp ở «Để biết».
@@ -50,10 +51,10 @@ export function chuNoQua(tieu: string): { tieu: string; phu: string } | null {
 }
 
 /** #1066: tab «Cần trả lời» chia nhóm theo loại — việc con nộp · app & web con xin · con xin vay sao · con xin khác · quà · máy & cảnh báo (thứ tự hiện). */
-type LoaiCan = "viec" | "app" | "sao" | "xin" | "qua" | "may";
-const NHOM_CAN: [LoaiCan, string][] = [["viec", "Việc con nộp"], ["app", "App & web con xin"], ["sao", "Con xin vay sao"], ["xin", "Con xin khác"], ["qua", "Quà"], ["may", "Máy & cảnh báo"]];
+type LoaiCan = "ke_hoach" | "viec" | "app" | "sao" | "xin" | "qua" | "may";
+const NHOM_CAN: [LoaiCan, string][] = [["ke_hoach", "Kế hoạch con gửi"], ["viec", "Việc con nộp"], ["app", "App & web con xin"], ["sao", "Con xin vay sao"], ["xin", "Con xin khác"], ["qua", "Quà"], ["may", "Máy & cảnh báo"]];
 // lời xin của máy chủ (con_xin) / nhóm yeu_cau (xin vay sao + lời xin khác — app / web tách sang xin_app, mo_tep) ⇒ «xin», loaiCan tách tiếp theo chữ
-const LOAI_CAN_MC: Record<string, LoaiCan> = { nop_bai: "viec", con_xin: "xin", app_moi: "app", qua: "qua" };
+const LOAI_CAN_MC: Record<string, LoaiCan> = { ke_hoach: "ke_hoach", nop_bai: "viec", con_xin: "xin", app_moi: "app", qua: "qua" };
 const LOAI_CAN_NHOM: Partial<Record<Nhom, LoaiCan>> = { nhiem_vu: "viec", thanh_tich: "viec", yeu_cau: "xin", xin_app: "app", mo_tep: "app", qua: "qua" };
 /** loại của một dòng cần trả lời. Lời xin: xin vay («Xin vay 20 sao», «Ken xin vay 15 sao») ⇒ «sao»; xin mở / dùng app, web, tệp ⇒ «app»; còn lại
  *  («Xin phép», «Xin thêm 15 phút», «Ken xin: đi chơi») ⇒ «xin». Dòng khác theo loại máy chủ / nhóm, không rõ ⇒ «máy & cảnh báo». */
@@ -100,20 +101,20 @@ export default function DsThongBaoMan() {
   const mayChu = d.canDeY;
   const can = mayChu ? [] : d.ds.filter(canDeY), biet = d.ds.filter((x) => !(mayChu ? x.gom ?? daGom(x, mayChu) : canDeY(x)));
   const chuaDocMc = (id: string, daDoc: boolean) => !docHet && !vuaDoc.has(id) && !daDoc;
-  const moDong = (id: string, chua: boolean, den: string, con: string | null) => () => { if (chua) docMot(id); router.push(denThongBao(den, con) as never); };
-  type Dong = { id: string; deY: boolean; chua: boolean; loai: LoaiCan; iso: string; luc: string; ic: TenIcon; tieu: string; phu?: string; lam?: string; bam: () => void };
+  const moDong = (x: { id: string; den: string; con: string | null; keHoach?: string }, chua: boolean) => () => { if (chua) docMot(x.id); router.push(denMuc(x) as never); };
+  type Dong = { id: string; deY: boolean; chua: boolean; loai: LoaiCan; iso: string; luc: string; ic: TenIcon; tieu: string; phu?: string; lam?: string; /** hành động vẽ thành viên vàng */ noi?: boolean; bam: () => void };
   const dsDong: Dong[] = [
     ...(mayChu ?? []).map((x): Dong => {
       const no = x.loai === "canh_bao" ? chuNoQua(x.tieu) : null, chua = chuaDocMc(x.id, !!x.daDoc);
       return { id: x.id, deY: true, chua, loai: loaiCan(x.tieu, LOAI_CAN_MC[x.loai]), iso: x.luc, luc: ngayCua(x.luc), ic: no ? "canh_bao" : icXin(x.tieu, IC_CAN[x.loai] ?? "chuong"), tieu: no?.tieu ?? x.tieu, phu: no?.phu ?? x.phu,
-        lam: `${x.nut} ›`, bam: moDong(x.id, chua, x.den, x.con) };
+        lam: `${x.nut} ›`, noi: x.loai === "ke_hoach", bam: moDong(x, chua) };
     }),
     ...[...can.map((x) => [x, true] as const), ...biet.map((x) => [x, false] as const)].map(([x, deY]): Dong => {
       const kk = KIEU[x.nhom] ?? KIEU.canh_bao;
       const no = x.nhom === "canh_bao_no" || x.nhom === "canh_bao" ? chuNoQua(x.tieu) : null, chua = chuaDocMc(x.id, x.daDoc ?? !x.moi);
       // #1283: bỏ nhãn «trong giờ yên lặng» (không còn giờ yên lặng)
-      return { id: x.id, deY, chua, loai: loaiCan(x.tieu, LOAI_CAN_NHOM[x.nhom]), iso: x.luc, luc: ngayCua(x.luc), ic: no ? "canh_bao" : icXin(x.tieu, kk.ic), tieu: no?.tieu ?? x.tieu,
-        phu: no?.phu ?? x.phu, lam: deY ? kk.lam ?? "Xem ›" : undefined, bam: moDong(x.id, chua, x.den, x.con) };
+      return { id: x.id, deY, chua, loai: loaiCan(x.tieu, LOAI_CAN_NHOM[x.nhom]), iso: x.luc, luc: ngayCua(x.luc), ic: no ? "canh_bao" : x.keHoach ? "lich" : icXin(x.tieu, kk.ic), tieu: no?.tieu ?? x.tieu,
+        phu: no?.phu ?? x.phu, lam: deY ? kk.lam ?? "Xem ›" : undefined, bam: moDong(x, chua) };
     }),
   ].sort((p, q) => (Date.parse(q.iso) || 0) - (Date.parse(p.iso) || 0));
   const soCan = dsDong.filter((x) => x.deY).length, soChua = dsDong.filter((x) => x.chua).length;
@@ -126,7 +127,7 @@ export default function DsThongBaoMan() {
   const nhom = (chu: string, ds: Dong[]) => ds.length ? (
     <View key={chu} style={{ gap: 8 }}>
       <Chu kieu="rat" co={13.5} mau={M.chu3} style={{ marginHorizontal: 8, marginTop: 6 }}>{chu}</Chu>
-      <NhomTb>{ds.map((x, k) => <DongTb key={x.id} k={k} deY={x.deY} chua={x.chua} luc={x.luc} ic={x.ic} tieu={x.tieu} phu={x.phu} lam={x.lam} bam={x.bam} />)}</NhomTb>
+      <NhomTb>{ds.map((x, k) => <DongTb key={x.id} k={k} deY={x.deY} chua={x.chua} luc={x.luc} ic={x.ic} tieu={x.tieu} phu={x.phu} lam={x.lam} noi={x.noi} bam={x.bam} />)}</NhomTb>
     </View>
   ) : null;
   return (
@@ -181,9 +182,10 @@ function ChamVang() {
 
 /** Một dòng thông báo (.tb): [chấm chưa đọc] · ô icon lõm · tiêu đề + dòng phụ · giờ + hành động («Trả lời» viên vàng, còn lại chữ «Xem ›»).
  *  #1281: chưa đọc (.tb.moi) = chấm vàng trái, nền kem #F8F1E6 bo 18, chữ đậm navy; đã đọc (.tb.da) = chữ nâu nhạt, icon mờ nhẹ. */
-function DongTb({ k, deY, chua, luc, ic, tieu, phu, lam, bam }: { k: number; deY?: boolean; chua: boolean; luc: string; ic: TenIcon; tieu: string; phu?: string; lam?: string; bam: () => void }) {
+function DongTb({ k, deY, chua, luc, ic, tieu, phu, lam, noi, bam }: { k: number; deY?: boolean; chua: boolean; luc: string; ic: TenIcon; tieu: string; phu?: string; lam?: string; noi?: boolean; bam: () => void }) {
+  // #1463: «Duyệt» của kế hoạch con gửi cũng là viên vàng
   // «Trả lời» viên than chì chỉ ở «Cần Ba Mẹ để ý»; «Để biết» chỉ để biết — không chữ hành động (Trả lời / Duyệt), chạm dòng vẫn mở chi tiết
-  const traLoi = !!deY && !!lam && /^Trả lời/.test(lam);
+  const traLoi = !!deY && !!lam && (noi || /^Trả lời/.test(lam));
   return (
     <Pressable onPress={bam} accessibilityRole="button" accessibilityLabel={`${chua ? "Chưa đọc" : "Đã đọc"}: ${[tieu, phu, luc].filter(Boolean).join(", ")}`}
       style={[{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 64, paddingVertical: 8, borderTopWidth: k ? 1.5 : 0, borderTopColor: M.vien },

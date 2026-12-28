@@ -20,6 +20,7 @@ import {
 import { cachBao, cauLapLai, HangViec, hinhNv, SaoVien, tenGoi, TieuMuc, type LuotChoMoi, type PhieuCho } from "@/lib/hang-ngay";
 import { KHOA_NV_TAB, napNvTab, viecCuaCon } from "@/lib/nv-tab";
 import { cauThemViec, guiViecDanhMuc, KhoViec, NutTuDat, useKhoViecTrong } from "@/lib/chon-viec";
+import { cuaBe, dongKeHoach, type KeHoach } from "@/lib/ke-hoach";
 import { DauTroi, NutThemTren, ThanhPhan, VienBeDangXem } from "@/lib/ui-chung";
 import { useBeDangChon } from "@/lib/be-dang-chon";
 import { BangTraoQua } from "@/lib/trao-qua";
@@ -41,6 +42,32 @@ const phuLuot = (x: LuotChoMoi, traNo = 0) => {
   const bc = x.so_ghi_am ? "Ghi âm" : x.so_anh ? `${x.so_anh} ảnh` : x.bang_chung === "xong" ? "Bấm «Xong»" : x.ghi_chu ? "Con viết" : "";
   return [bc, traNo > 0 ? `trả nợ ${soVN(traNo)} sao` : gioPhut(x.nop_luc)].filter(Boolean).join(" · ");
 };
+
+/** #1463: «Kế hoạch của <Con>» — kế hoạch con tự lập: chờ duyệt đứng đầu (số chờ cạnh tiêu đề), rồi chờ con sửa, đang làm, sắp tới; đã qua thì gập. Không có gì ⇒ không vẽ mục. */
+function MucKeHoach({ ds, con, ten }: { ds: KeHoach[] | null; con: string; ten: string }) {
+  const [moQua, setMoQua] = useState(false);
+  const { hien, qua, cho } = useMemo(() => cuaBe(ds ?? [], con), [ds, con]);
+  if (!ds) return <The><Chu kieu="dam" co={14} mau={M.chu2}>Chưa tải được kế hoạch của con. Kéo xuống để tải lại.</Chu></The>;
+  if (!hien.length && !qua.length) return null;
+  return (
+    <>
+      <TieuMuc chu={`Kế hoạch của ${ten}`} so={cho} />
+      <The>
+        {[...hien, ...(moQua ? qua : [])].map((k, i) => {
+          const r = dongKeHoach(k);
+          return <HangViec key={k.id} dau={i === 0} ic="lich" mau="cam" tieu={r.tieu} phu={r.phu} phai={<Chu kieu="rat" co={14} mau={M.lienKet} so>{r.nut}</Chu>}
+            bam={() => router.push(`/ke-hoach/${k.id}` as never)} nhanDoc={`${r.tieu}, ${r.phu}, ${r.nut.replace(" ›", "")}`} />;
+        })}
+        {qua.length ? (
+          <Pressable onPress={() => setMoQua(!moQua)} accessibilityRole="button" accessibilityState={{ expanded: moQua }}
+            style={{ minHeight: 44, justifyContent: "center", borderTopWidth: hien.length || moQua ? 1 : 0, borderTopColor: M.vien }}>
+            <Chu kieu="rat" co={14} mau={M.chinhInk}>{moQua ? "Ẩn kế hoạch đã qua" : `Kế hoạch đã qua · ${qua.length}`}</Chu>
+          </Pressable>
+        ) : null}
+      </The>
+    </>
+  );
+}
 
 export default function TabNhiemVu() {
   const { d, loi, matMang, tai } = useTai(napNvTab, KHOA_NV_TAB);
@@ -146,6 +173,8 @@ export default function TabNhiemVu() {
         <Chu kieu="dam" co={13.5} mau={M.chu2} style={{ marginHorizontal: 4 }}>
           {tongCho >= ss.no ? `Duyệt xong ${cua.cho.length} việc là ${ten} hết nợ` : `Duyệt ${cua.cho.length} việc chờ để ${ten} trả nợ`}</Chu>
       ) : null}
+
+      <MucKeHoach key={c.id} ds={d.kh} con={c.id} ten={ten} />
 
       {cua.cho.length ? (
         <>

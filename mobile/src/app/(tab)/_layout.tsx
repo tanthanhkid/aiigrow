@@ -3,7 +3,7 @@
 import { BONG } from "@/lib/clay";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Animated as RNAnimated, Platform, Text, View, useWindowDimensions } from "react-native";
-import { Tabs } from "expo-router";
+import { Tabs, usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { BottomTabBarProps } from "expo-router/tabs";
 import { bm } from "@/lib/api";
@@ -61,7 +61,10 @@ function ThanhTab({ state, navigateToTab }: BottomTabBarProps) {
   const ten = state.routes.map((r) => r.name).join("|");
   const dsTab = useMemo(() => ten.split("|"), [ten]);
   useChuyenTab(dsTab, state.index, !!useReducedMotion());
+  // #1463: duyệt xong ở màn mở chồng lên tab (kế hoạch, bài nộp) rồi lùi về ⇒ số trên tab giảm ngay, không đợi đổi tab
+  const duong = usePathname(), oTab = dsTab.includes(duong.slice(1));
   useEffect(() => {
+    if (!oTab) return;
     // #1035: MỘT lời gọi, MỘT bộ số máy chủ đếm — chấm Hôm nay = so.tong (= chuông = «Cần trả lời» = Chờ duyệt «Cả nhà»), chấm Việc & quà = so.viecQua
     // (bài nộp + quà chờ trao). Máy chủ cũ (không có `so`) ⇒ như trước: cho-duyet (nhiệm vụ + quà) và soTab / số lời xin.
     const cu = () => bm.goi<{ nhiemVu: unknown[]; yeuCau: unknown[]; phieu?: unknown[] }>("cho-duyet")
@@ -73,7 +76,7 @@ function ThanhTab({ state, navigateToTab }: BottomTabBarProps) {
       bm.goi<{ nhiemVu: unknown[]; yeuCau: unknown[]; phieu?: unknown[] }>("cho-duyet").then((c) => {
         setSo(c.nhiemVu.length + (c.phieu?.length ?? 0)); if (typeof r.soTab !== "number") setSoXin(c.yeuCau.length); }).catch(() => {});
     }).catch(cu);
-  }, [state.index]);       // đổi tab là cập nhật số chờ duyệt
+  }, [state.index, oTab]);       // đổi tab, hoặc lùi về tab, là cập nhật số chờ duyệt
   return (
     <View accessibilityRole="tablist" style={{ flexDirection: "row", backgroundColor: M.the, paddingHorizontal: 4, paddingTop: 6,
       // đáy: thiết kế 24 trên khung có thanh home 34 ⇒ chừa (inset − 10), máy không có thanh home vẫn 10

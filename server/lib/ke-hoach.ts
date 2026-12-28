@@ -246,10 +246,11 @@ export async function lapKeHoach(con: string, b: Record<string, unknown>, now = 
     const theoKhoa = () => t<HangKh>(`select ${COT_KH} from ke_hoach where child_id = $1 and khoa_tao = $2 for update`, [con, khoa]);
     let kh = (await theoKhoa())[0];
     if (kh && kh.trang_thai !== "nhap") {
-      // lần trước đã gửi mà app mất phản hồi: y nguyên ⇒ trả bản đang có; con đã sửa thêm ⇒ báo để app gửi tiếp qua /gui (không lặng lẽ bỏ phần sửa)
+      // lần trước đã gửi mà app mất phản hồi: y nguyên ⇒ trả bản đang có; con đã sửa thêm ⇒ báo để app gửi tiếp qua /gui (không lặng lẽ bỏ phần sửa);
+      // kèm `viec` có id để bản gửi tiếp khớp đúng việc cũ, Ba Mẹ không thấy «bỏ hết, thêm hết» (#1463)
       const cu = await viecCua(t, kh.id), kCu = khoangKh(kh);
       if (giongBan(b.viec === undefined ? cu.map(thanhBan) : docViec(b.viec), docKhoang(b) ?? kCu, cu, kCu)) return { id: kh.id, vuaGui: null };
-      throw loiKem("da_gui", "Kế hoạch này đã gửi rồi, con gửi lại bản vừa sửa nhé", { id: kh.id, ban: kh.ban, trangThai: kh.trang_thai });
+      throw loiKem("da_gui", "Kế hoạch này đã gửi rồi, con gửi lại bản vừa sửa nhé", { id: kh.id, ban: kh.ban, trangThai: kh.trang_thai, viec: cu.map(thanhBan) });
     }
     if (!kh) {
       const k = docKhoang(b);
@@ -274,7 +275,8 @@ export async function luuNhap(con: string, id: string, b: Record<string, unknown
   return tx(async (t) => {
     const kh = await khoaKhCuaCon(t, con, id);
     if (kh.trang_thai === "da_duyet") throw loiKem("da_duyet", "Ba Mẹ đã duyệt kế hoạch này rồi nên không sửa được nữa", { ban: kh.ban });
-    if (kh.trang_thai !== "nhap") throw loiKem("da_gui", "Kế hoạch đã gửi rồi, con sửa xong thì bấm gửi lại nhé", { ban: kh.ban });
+    if (kh.trang_thai !== "nhap") throw loiKem("da_gui", "Kế hoạch đã gửi rồi, con sửa xong thì bấm gửi lại nhé",
+      { id: kh.id, ban: kh.ban, trangThai: kh.trang_thai, viec: (await viecCua(t, kh.id)).map(thanhBan) });
     await ghiNhap(t, kh, b, gioDiaPhuong(now, await muiGio(t, kh.family_id)).ngay, now);
     return { id, vuaGui: null };
   });
