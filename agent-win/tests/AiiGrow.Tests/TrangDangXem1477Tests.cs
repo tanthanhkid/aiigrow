@@ -16,10 +16,10 @@ public class TrangDangXem1477Tests
         return new(chan ?? Array.Empty<string>(), hetSao ? Cho : Cho.Concat(tinh).ToArray(), theoDanhSach, MayChu, tinh, hetSao, gioiHan, khop);
     }
 
-    private static Func<string, IReadOnlyCollection<string>> LichSu(params (string TieuDe, string[] Host)[] ds)
-        => t => ds.FirstOrDefault(x => x.TieuDe == t).Host ?? Array.Empty<string>();
+    private static Func<string, HostTab> LichSu(params (string TieuDe, string[] Host)[] ds)
+        => t => ds.FirstOrDefault(x => x.TieuDe == t).Host is { } h ? new HostTab(h, true) : HostTab.Khong;
 
-    private static readonly Func<string, IReadOnlyCollection<string>> Video = LichSu(("Phim hay - YouTube", new[] { "www.youtube.com" }), ("Bài 5 - VioEdu", new[] { "vioedu.vn" }));
+    private static readonly Func<string, HostTab> Video = LichSu(("Phim hay - YouTube", new[] { "www.youtube.com" }), ("Bài 5 - VioEdu", new[] { "vioedu.vn" }));
 
     private static void La(TrangXet x, LoaiTrang loai, string? mien, NguonTrang nguon)
     {
@@ -156,8 +156,8 @@ public class TrangDangXem1477Tests
     {
         var n = new NhanTrang();
         n.Nap(new[] { Ghe("https://www.youtube.com/watch?v=1", "Phim hay - YouTube"), Ghe("https://t.co/abc", "Phim hay - YouTube", cuoi: false), Ghe("file:///C:/a.html", "Tệp") }, T);
-        Assert.Equal(new[] { "www.youtube.com" }, n.Tim("Phim hay - YouTube", T));
-        Assert.Empty(n.Tim("Tệp", T));
+        Assert.Equal(new[] { "www.youtube.com" }, n.Tim("Phim hay - YouTube", T).Host);
+        Assert.Empty(n.Tim("Tệp", T).Host);
     }
 
     [Fact]
@@ -165,7 +165,7 @@ public class TrangDangXem1477Tests
     {
         var n = new NhanTrang();
         n.Nap(Array.Empty<WebVisit>(), T);
-        Assert.Empty(n.Tim("Mới", T));
+        Assert.Empty(n.Tim("Mới", T).Host);
         Assert.False(n.CanDoc(T.AddSeconds(5)));   // trình duyệt chưa kịp ghi lịch sử
         Assert.True(n.CanDoc(T.AddSeconds(13)));
         n.Nap(Array.Empty<WebVisit>(), T.AddSeconds(13));
@@ -181,9 +181,97 @@ public class TrangDangXem1477Tests
         var n = new NhanTrang();
         var ls = new[] { Ghe("https://www.youtube.com/watch?v=1", "Phim hay - YouTube") };
         n.Nap(ls, T);
-        Assert.Empty(n.Tim("Phim hay - YouTube - Bé Na", T.AddSeconds(1)));
+        Assert.Empty(n.Tim("Phim hay - YouTube - Bé Na", T.AddSeconds(1)).Host);
         n.Nap(ls, T.AddSeconds(14));
-        Assert.Equal(new[] { "www.youtube.com" }, n.Tim("Phim hay - YouTube - Bé Na", T.AddSeconds(15)));
+        Assert.Equal(new[] { "www.youtube.com" }, n.Tim("Phim hay - YouTube - Bé Na", T.AddSeconds(15)).Host);
+    }
+
+    private static readonly WebVisit Roblox = Ghe("https://www.roblox.com/login", "Đăng nhập");
+    private static readonly WebVisit Hoc = Ghe("https://vioedu.vn/login", "Đăng nhập");
+    private static LuatTrang HetSaoRoblox() => Luat(hetSao: true, tinhPhut: new[] { "roblox.com" });
+    private static TrangXet XetLuc(NhanTrang n, string tieuDe, int giay, LuatTrang? l = null) => XetTrang.Xet(tieuDe, l ?? HetSaoRoblox(), t => n.Tim(t, T.AddSeconds(giay)));
+
+    [Fact]
+    public void TrungTieuDeVoiTrangCu_ChuaDocLaiLichSu_ChuaViPham()
+    {
+        var n = new NhanTrang();
+        n.Nap(new[] { Roblox }, T);
+        Assert.False(XetLuc(n, "Đăng nhập", 5).ViPham);
+        Assert.False(XetLuc(n, "Đăng nhập", 18).ViPham);
+        Assert.True(n.CanDoc(T.AddSeconds(18)));
+        n.Nap(new[] { Roblox, Hoc }, T.AddSeconds(18));
+        Assert.False(XetLuc(n, "Đăng nhập", 20).ViPham);   // hai trang cùng tên ⇒ không kết luận
+    }
+
+    [Fact]
+    public void TrungTieuDe_DocLaiVanChiMotTrang_ViPham()
+    {
+        var n = new NhanTrang();
+        n.Nap(new[] { Roblox }, T);
+        Assert.False(XetLuc(n, "Đăng nhập", 5).ViPham);
+        n.Nap(new[] { Roblox }, T.AddSeconds(18));
+        La(XetLuc(n, "Đăng nhập", 20), LoaiTrang.HetSao, "roblox.com", NguonTrang.DangMo);
+        // khay đưa tab sang /trang-chan rồi con mở trang học cùng tên ⇒ xét lại từ đầu
+        n.RoiTab();
+        Assert.False(XetLuc(n, "Đăng nhập", 26).ViPham);
+    }
+
+    [Theory]
+    [InlineData("Đăng nhập - Hồ sơ 1")]
+    [InlineData("Đăng nhập - Bé Na")]
+    public void TrungTieuDe_CoDuoiHoSo_DaNhoTenHoSo_VanXetLai(string tieuDe)
+    {
+        var n = new NhanTrang();
+        n.Nap(new[] { Roblox }, T);
+        Assert.False(XetLuc(n, tieuDe, 1).ViPham);
+        n.Nap(new[] { Roblox }, T.AddSeconds(14));
+        Assert.True(XetLuc(n, tieuDe, 15).ViPham);
+        // sang trang khác, rồi mở trang học cùng tên: tên hồ sơ đã nhớ, trang thì không
+        XetLuc(n, "Trang khác", 20);
+        Assert.False(XetLuc(n, tieuDe, 23).ViPham);
+        Assert.True(n.CanDoc(T.AddSeconds(36)));
+        n.Nap(new[] { Roblox, Hoc }, T.AddSeconds(36));
+        Assert.False(XetLuc(n, tieuDe, 38).ViPham);
+        XetLuc(n, "Trang khác", 41);
+        Assert.False(XetLuc(n, tieuDe, 44).ViPham);
+    }
+
+    [Fact]
+    public void ChuaChac_VanTruSao_NhungKhongChac()
+    {
+        var n = new NhanTrang();
+        n.Nap(new[] { Roblox }, T);
+        var x = XetLuc(n, "Đăng nhập", 5, Luat(tinhPhut: new[] { "roblox.com" }));
+        Assert.True(x.DangChoiTinhPhut);
+        Assert.False(x.ChacChan);
+    }
+
+    private static WebVisit[] BaVideo() => Enumerable.Range(1, 3).Select(i => Ghe($"https://www.youtube.com/watch?v={i}", $"Phim {i} - YouTube")).ToArray();
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" - Hồ sơ 1")]
+    public void LuotVideoNgan_TieuDeMoiLienTuc_NhanTheoDuoi(string hoSo)
+    {
+        var n = new NhanTrang();
+        n.Nap(BaVideo(), T);
+        for (var i = 0; i < 5; i++)
+            La(XetLuc(n, $"Clip {i} - YouTube{hoSo}", 6 * (i + 1), Luat(hetSao: true)), LoaiTrang.HetSao, "youtube.com", NguonTrang.DangMo);
+        // lịch sử vừa có chính clip này ⇒ kết luận giữ nguyên, không lùi về «chưa chắc»
+        n.Nap(BaVideo().Append(Ghe("https://www.youtube.com/shorts/4", "Clip 4 - YouTube")), T.AddSeconds(31));
+        Assert.True(XetLuc(n, "Clip 4 - YouTube" + hoSo, 33, Luat(hetSao: true)).ViPham);
+    }
+
+    [Fact]
+    public void Duoi_OHaiHost_HoacQuaIt_HoacLaTenHoSo_KhongNhan()
+    {
+        var n = new NhanTrang();
+        n.Nap(BaVideo().Append(Ghe("https://vioedu.vn/a", "Bài giảng - YouTube")), T);
+        Assert.Empty(n.Tim("Clip mới - YouTube", T).Host);
+        n.Nap(BaVideo().Take(2), T);
+        Assert.Empty(n.Tim("Clip mới - YouTube", T).Host);
+        n.Nap(Enumerable.Range(1, 4).Select(i => Ghe("https://www.roblox.com/" + i, $"Trò {i} - Hồ sơ 1")), T);
+        Assert.Empty(n.Tim("Bài mới - Hồ sơ 1", T).Host);
     }
 
     // ------------------------------------------------------------------ #1478: trừ sao web tại máy

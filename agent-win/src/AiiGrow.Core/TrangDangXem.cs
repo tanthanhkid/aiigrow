@@ -34,7 +34,7 @@ public enum NguonTrang
     DangMo,
 }
 
-public sealed record TrangXet(LoaiTrang Loai, string? Mien = null, NguonTrang Nguon = NguonTrang.Khong)
+public sealed record TrangXet(LoaiTrang Loai, string? Mien = null, NguonTrang Nguon = NguonTrang.Khong, bool ChacChan = true)
 {
     public static readonly TrangXet Khong = new(LoaiTrang.KhongRo);
     public const string MaChuaCo = "chua_co", MaHetSao = "het_sao", MaGioiHan = "gioi_han";
@@ -78,7 +78,7 @@ public static class XetTrang
 
     /// <param name="tieuDe">Tiêu đề cửa sổ trình duyệt đang ở tiền cảnh.</param>
     /// <param name="timHost">Tiêu đề ⇒ các host trong lịch sử có đúng tiêu đề đó (<see cref="NhanTrang.Tim"/>).</param>
-    public static TrangXet Xet(string? tieuDe, LuatTrang l, Func<string, IReadOnlyCollection<string>> timHost)
+    public static TrangXet Xet(string? tieuDe, LuatTrang l, Func<string, HostTab> timHost)
     {
         var t = TabDangXem.ChuanHoa(tieuDe);
         if (t.Length == 0) return TrangXet.Khong;
@@ -97,18 +97,19 @@ public static class XetTrang
             if (loai == LoaiTrang.TinhPhut) return new(LoaiTrang.TinhPhut, muc, NguonTrang.TrangLoi);
             return loai is LoaiTrang.HetSao or LoaiTrang.GioiHan ? new(loai, muc, NguonTrang.TrangLoi) : new(LoaiTrang.ChuaCo, loi, NguonTrang.TrangLoi);
         }
-        var host = timHost(t);
+        var (host, chac) = timHost(t);
         if (host.Count == 0) return TrangXet.Khong;
         if (host.All(LaTabMoi)) return new(LoaiTrang.TabMoi);
         var ds = host.Select(h => PhanLoai(h, l)).ToList();
         // cùng một tiêu đề ở nhiều trang: chỉ kết luận khi mọi trang cùng một phía — thà để sót còn hơn chuyển mất bài con đang làm
         if (ds.All(x => x.Loai is LoaiTrang.ChuaCo or LoaiTrang.HetSao or LoaiTrang.GioiHan))
         {
+            if (!chac) return TrangXet.Khong;   // trang mới có thể chỉ trùng tên với trang cũ ⇒ chờ đọc lại lịch sử
             var chon = ds.FirstOrDefault(x => x.Loai != LoaiTrang.ChuaCo, ds[0]);
             if (chon.Loai == LoaiTrang.ChuaCo && !l.KhopLuat) return TrangXet.Khong;
             return new(chon.Loai, chon.Muc, NguonTrang.DangMo);
         }
-        if (ds.All(x => x.Loai == ds[0].Loai)) return new(ds[0].Loai, ds[0].Muc, NguonTrang.DangMo);
+        if (ds.All(x => x.Loai == ds[0].Loai)) return new(ds[0].Loai, ds[0].Muc, NguonTrang.DangMo, chac);
         return TrangXet.Khong;
     }
 
@@ -141,22 +142,41 @@ public static class XetTrang
     public static string Ten(string? mien) => mien != null && TenDep.TryGetValue(mien, out var t) ? t : mien ?? "";
 }
 
+/// <param name="Chac">false = tiêu đề khớp lịch sử CŨ, chưa đọc lại sau khi tab mở: trang mới có thể trùng tên («Đăng nhập») ⇒ không được kết luận vi phạm.</param>
+public sealed record HostTab(IReadOnlyCollection<string> Host, bool Chac)
+{
+    public static readonly HostTab Khong = new(Array.Empty<string>(), false);
+}
+
 /// <summary>Tiêu đề tab ⇒ host, nhờ lịch sử trình duyệt («Tên video - YouTube» ⇒ www.youtube.com). Chỉ giữ trong RAM.
-/// Tiêu đề mới chưa vào lịch sử (trình duyệt ghi chậm ~10 giây) ⇒ xin đọc lại lịch sử (<see cref="CanDoc"/>).</summary>
+/// Trình duyệt ghi lịch sử chậm ~10 giây ⇒ tab vừa mở thì xin đọc lại (<see cref="CanDoc"/>) rồi mới chắc là trang nào.
+/// Tiêu đề hoàn toàn mới mà đuôi là tên một trang quen («- YouTube») ⇒ nhận ngay, để lướt video ngắn không lọt.</summary>
 public sealed class NhanTrang
 {
-    /// <summary>Tiêu đề đứng yên chừng này giây mà chưa nhận ra ⇒ đọc lại lịch sử; đọc sau mốc này vẫn không thấy đúng tiêu đề ⇒ mới thử bỏ đuôi tên hồ sơ.</summary>
+    /// <summary>Lịch sử phải được đọc sau lúc tab mở ít nhất chừng này giây.</summary>
     public const int ChoGiay = 12;
-    /// <summary>Lần đọc thứ hai (cũng là cuối) cho cùng một tiêu đề.</summary>
+    /// <summary>Lần đọc thứ hai (cũng là cuối) cho cùng một tiêu đề chưa nhận ra.</summary>
     public const int ChoLanHaiGiay = 40;
+    /// <summary>Không thấy tab chừng này giây ⇒ lần sau gặp lại coi như tab mới mở.</summary>
+    private const int VangGiay = 30;
+    /// <summary>Đuôi phải có ở ít nhất chừng này tiêu đề, cùng một host, mới coi là tên trang.</summary>
+    public const int DuoiToiThieu = 3;
 
-    private static readonly IReadOnlyCollection<string> Rong = Array.Empty<string>();
+    private static readonly Regex HoSoMacDinh = new(@"^((Hồ sơ|Profile|Person|Người dùng) \d+|Cá nhân|Personal)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+    private static readonly Regex TenTrinhDuyet = new(@"^(Microsoft\s*Edge|Google Chrome|Chromium|Brave|Cốc Cốc|CocCoc)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+    private sealed class NhomDuoi { public int So; public readonly HashSet<string> Host = new(StringComparer.Ordinal); }
+
     private readonly object _khoa = new();
     private Dictionary<string, HashSet<string>> _bang = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, IReadOnlyCollection<string>> _boDuoi = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, NhomDuoi> _duoi = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _hoSo = new(StringComparer.OrdinalIgnoreCase);   // tên hồ sơ trình duyệt đã học được («Bé Na») — chỉ tên, không nhớ trang
+    private readonly List<(string TieuDe, DateTimeOffset Tu)> _chuaRo = new();
     private DateTimeOffset _docLuc = DateTimeOffset.MinValue;
     private string? _cho;
-    private DateTimeOffset _choTu;
+    private DateTimeOffset _choTu, _thay;
+    private bool _xong;
+    private string? _nhanDuoi;   // host đã nhận theo đuôi cho lần mở này
 
     /// <param name="luc">Lúc BẮT ĐẦU đọc lịch sử.</param>
     public void Nap(IEnumerable<WebVisit> visits, DateTimeOffset luc)
@@ -172,24 +192,62 @@ public sealed class NhanTrang
             if (!moi.TryGetValue(t, out var ds)) moi[t] = ds = new(StringComparer.Ordinal);
             ds.Add(u.IdnHost.ToLowerInvariant());
         }
-        lock (_khoa) { _bang = moi; if (luc > _docLuc) _docLuc = luc; }
+        var duoi = new Dictionary<string, NhomDuoi>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (t, host) in moi)
+        {
+            if (Tach(t) is not { } x) continue;
+            if (!duoi.TryGetValue(x.Duoi, out var n)) duoi[x.Duoi] = n = new();
+            n.So++;
+            n.Host.UnionWith(host);
+        }
+        lock (_khoa)
+        {
+            _bang = moi; _duoi = duoi;
+            if (luc > _docLuc) _docLuc = luc;
+            // lịch sử đã đọc sau khi tab mở, không có đúng tiêu đề đó mà có phần trước đuôi ⇒ đuôi là tên hồ sơ trình duyệt («… - Bé Na»)
+            foreach (var (t, tu) in _chuaRo)
+                if (luc >= tu.AddSeconds(ChoGiay) && !moi.ContainsKey(t) && Tach(t) is { } x && moi.ContainsKey(x.Dau)) _hoSo.Add(x.Duoi);
+            _chuaRo.RemoveAll(x => luc >= x.Tu.AddSeconds(ChoLanHaiGiay));
+            _hoSo.RemoveWhere(duoi.ContainsKey);   // có trang thật mang đuôi này ⇒ không phải tên hồ sơ
+        }
     }
 
+    /// <summary>Tab đang xem không phải trang tra theo lịch sử (trang lỗi, /trang-chan, tab mới) ⇒ tiêu đề gặp sau đó là một lần mở mới.</summary>
+    public void RoiTab() { lock (_khoa) _cho = null; }
+
     /// <param name="tieuDe">Tiêu đề đã qua <see cref="TabDangXem.ChuanHoa"/>.</param>
-    public IReadOnlyCollection<string> Tim(string tieuDe, DateTimeOffset now)
+    public HostTab Tim(string tieuDe, DateTimeOffset now)
     {
         lock (_khoa)
         {
-            if (_bang.TryGetValue(tieuDe, out var dung)) { _cho = null; return dung.ToList(); }
-            if (_boDuoi.TryGetValue(tieuDe, out var nho)) { _cho = null; return nho; }
-            if (_cho != tieuDe || now < _choTu) { _cho = tieuDe; _choTu = now; return Rong; }
-            if (_docLuc < _choTu.AddSeconds(ChoGiay)) return Rong;
-            // lịch sử đã đọc sau khi tab mở mà không có đúng tiêu đề này ⇒ đoạn cuối là tên hồ sơ trình duyệt («… - Hồ sơ 1»)
-            var cat = tieuDe.LastIndexOf(" - ", StringComparison.Ordinal);
-            if (cat <= 0 || !_bang.TryGetValue(tieuDe[..cat].TrimEnd(), out var gon)) return Rong;
-            if (_boDuoi.Count >= 500) _boDuoi.Clear();
-            _cho = null;
-            return _boDuoi[tieuDe] = gon.ToList();
+            if (_cho != tieuDe || now < _choTu || (now - _thay).TotalSeconds > VangGiay) { _cho = tieuDe; _choTu = now; _nhanDuoi = null; }
+            _thay = now;
+            _xong = false;
+            var goc = tieuDe;
+            if (!_bang.TryGetValue(tieuDe, out var ds) && Tach(tieuDe) is { } x && LaHoSo(x.Duoi))
+            {
+                goc = x.Dau;
+                _bang.TryGetValue(goc, out ds);
+            }
+            if (ds != null)
+            {
+                // trùng tên với trang đã vào trước đây: chỉ chắc khi lịch sử đã đọc sau lúc tab này mở
+                _xong = _docLuc >= _choTu.AddSeconds(ChoGiay) || (_nhanDuoi != null && ds.Count == 1 && ds.Contains(_nhanDuoi));
+                return new(ds.ToList(), _xong);
+            }
+            if (Tach(goc) is { } y && !LaHoSo(y.Duoi) && !TenTrinhDuyet.IsMatch(y.Duoi)
+                && _duoi.TryGetValue(y.Duoi, out var nhom) && nhom.So >= DuoiToiThieu && nhom.Host.Count == 1)
+            {
+                _nhanDuoi = nhom.Host.First();
+                _xong = true;
+                return new(new[] { _nhanDuoi }, true);
+            }
+            if (!_chuaRo.Any(c => c.TieuDe == tieuDe))
+            {
+                if (_chuaRo.Count >= 20) _chuaRo.RemoveAt(0);
+                _chuaRo.Add((tieuDe, now));
+            }
+            return HostTab.Khong;
         }
     }
 
@@ -197,10 +255,20 @@ public sealed class NhanTrang
     {
         lock (_khoa)
         {
-            if (_cho == null) return false;
+            if (_cho == null || _xong) return false;
             var tuoi = (now - _choTu).TotalSeconds;
             return (tuoi >= ChoGiay && _docLuc < _choTu.AddSeconds(ChoGiay)) || (tuoi >= ChoLanHaiGiay && _docLuc < _choTu.AddSeconds(ChoLanHaiGiay));
         }
+    }
+
+    private bool LaHoSo(string duoi) => HoSoMacDinh.IsMatch(duoi) || _hoSo.Contains(duoi);
+
+    private static (string Dau, string Duoi)? Tach(string t)
+    {
+        var cat = t.LastIndexOf(" - ", StringComparison.Ordinal);
+        if (cat <= 0) return null;
+        var (dau, duoi) = (t[..cat].Trim(), t[(cat + 3)..].Trim());
+        return dau.Length > 0 && duoi.Length > 0 ? (dau, duoi) : null;
     }
 }
 

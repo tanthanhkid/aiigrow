@@ -1332,7 +1332,8 @@ internal sealed class TrayContext : ApplicationContext
         if (_state.WebRev == _webRev) return;
         _webRev = _state.WebRev;
         UI.LamMoiChinhSachNguoiDung();
-        if (!_state.MoCoi)
+        // hết sao cũng làm luật web đổi: đã có màn «Hết sao rồi» ⇒ không báo thêm bóng này
+        if (!_state.MoCoi && (_state.MoHet || _state.QuyConPhut is not <= 0))
             Toast(8000, "Luật web vừa đổi", "Nếu trang web chưa theo luật mới, con đóng rồi mở lại trình duyệt nhé.", ToolTipIcon.Info, MucApp.HomNay);
     }
 

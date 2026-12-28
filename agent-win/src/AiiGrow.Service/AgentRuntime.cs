@@ -958,7 +958,10 @@ public sealed class AgentRuntime
         if (tinh.Count == 0 && WebChanDangAp == null) return TrangXet.Khong;
         var luat = new LuatTrang(WebChanDangAp, WebChoDangAp, WebChiChoPhepDangAp, WebMayChuDangAp, tinh,
             QuyTaiCho.WebHetSao(p, giay, now).Count > 0, gioiHan, _webTheoLuat >= _policyAt);
-        return XetTrang.Xet(_fgTieuDe, luat, t => NhanTrang.Tim(t, now));
+        var traLichSu = false;
+        var kq = XetTrang.Xet(_fgTieuDe, luat, t => { traLichSu = true; return NhanTrang.Tim(t, now); });
+        if (!traLichSu) NhanTrang.RoiTab();
+        return kq;
     }
 
     /// <summary>Con xem trang «Tính phút» ⇒ trừ sao tại máy như app, không chờ máy chủ (nhắc sắp hết, đếm ngược, mất mạng vẫn hết sao đúng lúc).</summary>
@@ -1170,7 +1173,7 @@ public sealed class AgentRuntime
             var trang = XetTrangDangXem(pBe, giayBe, now, s.GioiHanLyDo != null);
             if (s.NguoiDung != LoaiNguoiDung.Con && trang.Nguon == NguonTrang.DangMo) trang = TrangXet.Khong;   // Ba Mẹ đang dùng máy: không đụng trang đang mở
             s.TrangXem = trang;
-            var webTinh = !s.DangChoiTinhPhut && trang.DangChoiTinhPhut;
+            var webTinh = !s.DangChoiTinhPhut && trang.DangChoiTinhPhut && trang.ChacChan;   // chưa chắc là trang nào ⇒ không nhắc / đếm ngược đè lên bài đang làm
             if (webTinh) { s.DangChoiTinhPhut = true; s.AppDangChoi = XetTrang.Ten(trang.Mien); }
             // #810: app đã trừ sao theo sổ máy chủ (cùng danh sách web Ba Mẹ) + app «Không tính phút» đếm tại máy; máy chủ cũ ⇒ đếm tại máy
             s.DungTheoApp = SaoView.DungTheoMayChu(soHomNay ? pBe.SoSao?.AppHomNay : null,
