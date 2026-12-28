@@ -92,6 +92,8 @@ internal static partial class ChupMain
         await Kiem1210();
         // #1415: tên nhiệm vụ dài hiện đủ ở danh sách và cửa sổ nộp bài
         await KiemTenDai1415();
+        // #1466: mục Kế hoạch — mọi màn + 5 mục thanh bên không đè nhau (cả cửa sổ thấp)
+        await ChupKeHoach1466();
         await Mot("app-hom-nay", () => ManApp("app-hom-nay", MucApp.HomNay, TrangThai(), true));
         await Mot("app-hom-nay-mat-mang", () => ManApp("app-hom-nay-mat-mang", MucApp.HomNay,
             TrangThai(s => { s.Offline = true; s.OfflineSince = DateTimeOffset.Now.AddMinutes(-25); s.BaiChoMang = 1; }), true));
@@ -232,7 +234,7 @@ internal static partial class ChupMain
         await Mot("ket-qua-duyet", () => ManHop("ket-qua-duyet", () => new KetQuaHop("Nhiệm vụ").Dau("phao_hoa", KhoiCon.Mau.Vang, "Ba Mẹ duyệt rồi!", "Dọn phòng")
             .Chip("+10 sao", true, "30 → 40 sao").Loi("Ba Mẹ", "Phòng gọn quá, giỏi lắm con!").Nut("Xem sao & đổi quà", true, "sao", null).Nut("Làm việc tiếp theo", false, "tick", null)));
         await Mot("ket-qua-lam-lai", () => ManHop("ket-qua-lam-lai", () => new KetQuaHop("Nhiệm vụ").Dau("tro_lai", KhoiCon.Mau.Cam, "Ba Mẹ nhờ con làm lại", "Đọc sách 20 phút")
-            .Loi("Ba Mẹ", "Con đọc to hơn chút nhé, Mẹ nghe chưa rõ.").Chip("+10 sao", true, "Chưa cộng sao · ghi lại để nhận").Nut("Ghi âm lại cho Ba Mẹ", true, "tai", null).LienKet("Để sau", null, null)));
+            .Loi("Ba Mẹ", "Con đọc to hơn chút nhé, Mẹ nghe chưa rõ.").Chip("+10 sao", true, "Chưa cộng sao · ghi lại để nhận").Nut(AppConView.NutKhoe, true, "tai", null).LienKet("Để sau", null, null)));
         await Mot("ket-qua-trao-qua", () => ManHop("ket-qua-trao-qua", () => new KetQuaHop("Quà").Dau("qua", KhoiCon.Mau.Vang, "Ba Mẹ đã trao quà!", "Đọc truyện cùng Ba")
             .TheNhan("Đã nhận", "Đổi 30 sao · 30 → 0 sao")
             .Dong("Còn 0 sao · làm nhiệm vụ để có thêm", false, AiiGrow.ClayUi.Clay.DiemInk).Nut("Làm nhiệm vụ kiếm sao", true, "tick", null).Nut("Xem quà của con", false, null, null)));

@@ -124,7 +124,7 @@ public sealed class XinBoDs
     {
         foreach (var x in ds)
             if (Items.All(i => i.Ma != x.Ma))
-                Items.Add(new LoiXinCho { Ma = x.Ma, Loai = x.Loai, Muc = x.Muc, Ten = x.Ten, Phut = x.Phut, Kieu = x.Kieu, Sha256 = x.Sha256, KyBoi = x.KyBoi, BeId = x.BeId, Luc = now });
+                Items.Add(new LoiXinCho { Ma = x.Ma, Loai = x.Loai, Muc = x.Muc, Ten = x.Ten, Phut = x.Phut, LyDo = x.Loai == LoaiXin.NopBai ? x.LyDo : null, Kieu = x.Kieu, Sha256 = x.Sha256, KyBoi = x.KyBoi, BeId = x.BeId, Luc = now });
         Items.RemoveAll(i => now - i.Luc > Han || i.Luc > now + Han);
         while (Items.Count > ToiDa) Items.RemoveAt(0);
     }
@@ -132,12 +132,16 @@ public sealed class XinBoDs
     public List<LoiXinCho> ConHan(DateTimeOffset now) => Items.Where(i => now - i.Luc <= Han).ToList();
 }
 
-/// <summary>Chữ khay báo Con khi lời xin lưu lúc mất mạng không tới được Ba Mẹ (#684).</summary>
+/// <summary>Chữ khay báo Con khi lời xin (hoặc bài khoe, #1466) lưu lúc mất mạng không tới được Ba Mẹ (#684).</summary>
 public static class XinBoView
 {
     public const string Tieu = "Lời xin chưa tới Ba Mẹ";
+    public const string TieuBai = "Bài của con chưa tới Ba Mẹ";
+    public static string TieuCua(LoiXinCho x) => x.Loai == LoaiXin.NopBai ? TieuBai : Tieu;
 
-    public static string Cau(LoiXinCho x) => x.Loai == LoaiXin.VaySao
+    public static string Cau(LoiXinCho x) => x.Loai == LoaiXin.NopBai
+        ? $"Bài{(string.IsNullOrWhiteSpace(x.Ten) ? "" : $" «{x.Ten.Trim()}»")} con gửi lúc mất mạng không gửi được. {CauLoi.AnToan(x.LyDo, "Con khoe lại nhé.")}"
+        : x.Loai == LoaiXin.VaySao
         ? $"Lời xin vay {x.Phut} sao lúc mất mạng chưa gửi được tới Ba Mẹ. Con xin lại nhé."
         : $"Lời xin mở «{(string.IsNullOrWhiteSpace(x.Ten) ? x.Muc : x.Ten)}» lúc mất mạng chưa gửi được tới Ba Mẹ. Con xin lại nhé.";
 }

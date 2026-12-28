@@ -534,10 +534,12 @@ public sealed class AgentWorker : BackgroundService
     {
         try
         {
-            if (_rt.SoBaiCho < 0) _rt.SoBaiCho = _rt.BaiCho.Dem();
+            if (_rt.SoBaiCho < 0) _rt.DemLaiBaiCho();
             if (_rt.SoBaiCho == 0) return;
+            var be = _rt.BeDangDungMay;
             var n = await _rt.BaiCho.GuiAsync(async b =>
             {
+                if (_rt.BeDangDungMay != be) return KetQuaGuiXin.TamHoan;   // #1466: vừa đổi bé giữa lượt gửi ⇒ dừng, giữ nguyên bài
                 try
                 {
                     await api.RawAsync(HttpMethod.Post, "api/device/" + b.Path, b.Body, ct);
@@ -545,13 +547,21 @@ public sealed class AgentWorker : BackgroundService
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
-                    var kq = HangXinCho.PhanLoai(e);
+                    var (kq, lyDo) = BaiChoMang.PhanLoai(e);
+                    b.LyDo = lyDo;
                     if (kq == KetQuaGuiXin.Bo) _log.LogWarning("Bỏ bài nộp chờ mạng {p}: máy chủ từ chối ({m})", b.Path, e.Message);
                     return kq;
                 }
-            }, DateTimeOffset.Now);
+            }, DateTimeOffset.Now, be);
             if (n > 0) _log.LogInformation("Có mạng: đã gửi {n} bài nộp lúc mất mạng", n);
-            _rt.SoBaiCho = _rt.BaiCho.Dem();
+            _rt.DemLaiBaiCho();
+            if (_rt.BaiCho.BiBo.Count > 0)
+            {
+                // #1466: bài không tới được Ba Mẹ (kế hoạch đã hết hạn, đủ số lần…) ⇒ báo Con cùng đường với lời xin bị bỏ (#684), không im lặng
+                var bo = _rt.BaiCho.BiBo.Select(b => b.ThanhMucBao()).ToList();
+                var moi = _rt.Store.Update(c => c.XinBo.Them(bo, DateTimeOffset.Now));
+                if (moi != null) _rt.NapLaiConfig(moi);
+            }
         }
         catch (Exception e) when (e is not OperationCanceledException) { _log.LogWarning("Gửi bài chờ mạng lỗi: {m}", e.Message); }
     }

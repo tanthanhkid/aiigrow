@@ -1152,6 +1152,27 @@ internal static class ONhapClay
     /// khoảng dưới (TextBox một dòng vẽ chữ sát mép trên).</summary>
     private static int CaoO(TextBox o) => o.Font.Height + Clay.Si(6);
 
+    /// <summary>Lòng chảo đang bọc từng ô: màn dựng lại thì bọc lại cùng ô đó ⇒ chỉ gắn sự kiện MỘT lần cho mỗi ô, không dồn thêm sau mỗi lần vẽ (#1466).</summary>
+    private sealed class DangBoc { public ClayCard? Vo; }
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TextBox, DangBoc> _boc = new();
+
+    private static void GanSuKien(TextBox o, DangBoc b)
+    {
+        // Màu suy từ (Enabled, Focused) mỗi lần — không phụ thuộc thứ tự Enter/Leave/EnabledChanged.
+        // Đang gõ ⇒ ngọc nhạt; bị khoá (đang kiểm mã…) ⇒ sứ, không còn con trỏ gõ chữ; còn lại ⇒ lòng chảo.
+        void Ve()
+        {
+            if (b.Vo is not { IsDisposed: false } vo) return;
+            var mau = !o.Enabled ? Clay.The : o.Focused ? Clay.NgocSoft : Clay.Lom;
+            vo.Cursor = o.Enabled ? Cursors.IBeam : Cursors.Default;
+            if (vo.BackColor != mau) { vo.BackColor = mau; o.BackColor = mau; }
+        }
+        o.FontChanged += (_, _) => { if (!o.Multiline) o.Height = CaoO(o); };   // đổi phông sau khi bọc vẫn đủ chỗ chân chữ
+        o.Enter += (_, _) => Ve();
+        o.Leave += (_, _) => Ve();
+        o.EnabledChanged += (_, _) => Ve();
+    }
+
     public static ClayCard Boc(TextBox o, int rong, Padding? le = null)
     {
         var lb = VeThe.LeBong;
@@ -1164,7 +1185,6 @@ internal static class ONhapClay
         {
             o.AutoSize = false;
             o.Height = CaoO(o);
-            o.FontChanged += (_, _) => o.Height = CaoO(o);   // đổi phông sau khi bọc vẫn đủ chỗ chân chữ
         }
         var than = Than(o);
         var m = le ?? Padding.Empty;
@@ -1177,17 +1197,8 @@ internal static class ONhapClay
         o.Location = new Point(lb.Left + ngang, lb.Top + Math.Max(Clay.Si(10), (than - o.Height) / 2));
         vo.Controls.Add(o);
         vo.Click += (_, _) => o.Focus();
-        // Màu suy từ (Enabled, Focused) mỗi lần — không phụ thuộc thứ tự Enter/Leave/EnabledChanged.
-        // Đang gõ ⇒ ngọc nhạt; bị khoá (đang kiểm mã…) ⇒ sứ, không còn con trỏ gõ chữ; còn lại ⇒ lòng chảo.
-        void Ve()
-        {
-            var mau = !o.Enabled ? Clay.The : o.Focused ? Clay.NgocSoft : Clay.Lom;
-            vo.Cursor = o.Enabled ? Cursors.IBeam : Cursors.Default;
-            if (vo.BackColor != mau) { vo.BackColor = mau; o.BackColor = mau; }
-        }
-        o.Enter += (_, _) => Ve();
-        o.Leave += (_, _) => Ve();
-        o.EnabledChanged += (_, _) => Ve();
+        if (_boc.TryGetValue(o, out var b)) b.Vo = vo;
+        else { b = new DangBoc { Vo = vo }; _boc.Add(o, b); GanSuKien(o, b); }
         return vo;
     }
 }

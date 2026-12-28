@@ -135,6 +135,7 @@ public class KetNoiTests
     [InlineData(MucApp.HomNay, KetNoi.DichVuKhongChay, true, "xong")]
     [InlineData(MucApp.NhiemVu, KetNoi.DaKetNoi, false, "so-tay")]
     [InlineData(MucApp.NhiemVu, KetNoi.DaKetNoi, true, "xong")]
+    [InlineData(MucApp.KeHoach, KetNoi.DaKetNoi, false, "so-tay")]
     [InlineData(MucApp.PhanQua, KetNoi.DaKetNoi, false, "qua")]
     [InlineData(MucApp.TinNhan, KetNoi.DaKetNoi, false, "chi")]
     public void Mascot_DoiTheoMucVaTrangThai(MucApp muc, KetNoi kn, bool xong, string expected)
@@ -154,6 +155,8 @@ public class KetNoiTests
     [InlineData("duyet_nhiem_vu", MucApp.NhiemVu)]
     [InlineData("tu_choi_nhiem_vu", MucApp.NhiemVu)]
     [InlineData("can_bo_sung", MucApp.NhiemVu)]
+    [InlineData("duyet_ke_hoach", MucApp.KeHoach)]
+    [InlineData("nho_sua_ke_hoach", MucApp.KeHoach)]
     [InlineData("xac_nhan_qua", MucApp.PhanQua)]
     [InlineData("huy_hieu", MucApp.PhanQua)]
     [InlineData("loi_khen", MucApp.TinNhan)]

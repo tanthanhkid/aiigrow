@@ -45,6 +45,23 @@ test("BRD 6.2: rửa chén — bắt đầu, nộp ảnh, Ba Mẹ duyệt kèm l
   assert.equal(ls[0].nguoi, bm);
 });
 
+test("#1466 da_nop kèm trạng thái lượt: đã gửi ⇒ cho_duyet / duoc_duyet; việc bị tắt, lần nộp đầu đóng lượt ⇒ lần hai là het_han", async () => {
+  const { fam, bm } = await taoNha();
+  const con = await g.taoCon(fam, { ten: "An" });
+  const rc = await nv.taoNv(fam, { ten: "Rửa chén", diem: 10, nhom: "viec_nha", bang_chung: "anh", toi_da_ngay: 3 });
+  const nop = (s: string, ten: string) => nv.nop(con, s, { anh: [anhGia(ten)] });
+  const daNop = (trangThai: string) => ({ ma: "da_nop", status: 409, message: "Con đã nộp rồi, đợi Ba Mẹ nhé", them: { trangThai } });
+  const a = await nv.batDau(con, rc);
+  await nop(a, "a1");
+  await assert.rejects(nop(a, "a2"), daNop("cho_duyet"));
+  await nv.duyet(fam, a, bm);
+  await assert.rejects(nop(a, "a3"), daNop("duoc_duyet"));
+  const b = await nv.batDau(con, rc);
+  await q(`update tasks set bat = false where id = $1`, [rc]);
+  await loi(nop(b, "b1"), "viec_da_tat");
+  await assert.rejects(nop(b, "b2"), daNop("het_han"));
+});
+
 test("thời gian tối thiểu: đọc sách ≥ 20 phút từ lúc Bắt đầu mới nộp được", async () => {
   const { fam } = await taoNha();
   const con = await g.taoCon(fam, { ten: "Ken" });

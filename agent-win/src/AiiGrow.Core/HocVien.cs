@@ -302,8 +302,8 @@ public static class HocVienView
     /// <summary>Nhãn nút hành động của một nhiệm vụ; null ⇒ không có nút (hết lượt hôm nay/tuần này).</summary>
     public static string? NutText(HvNhiemVu v) => v.TrangThai switch
     {
-        "dang_lam" => v.BangChung == "tu_dong" ? null : "Nộp bài",
-        "can_bo_sung" => "Nộp lại",
+        "dang_lam" => v.BangChung == "tu_dong" ? null : AppConView.NutKhoe,
+        "can_bo_sung" => AppConView.NutKhoe,
         "san_sang" => v.BangChung == "tu_dong" ? null : "Nhận việc",
         _ => null,
     };
@@ -334,11 +334,22 @@ public static class HocVienView
         _ => $"Đã đổi «{tenQua}». Nhờ Ba Mẹ trao quà cho con nhé!",
     };
 
+    /// <summary>#1466: máy chủ báo da_nop cho MỌI lượt không còn nộp được (cả hết hạn, bị từ chối). Chỉ khi thân lỗi nói lượt đang chờ xem / đã duyệt thì bài
+    /// mới thật sự đã tới (lần gửi trước mất phản hồi, hoặc máy khác vừa gửi) ⇒ kết quả để báo «Đã gửi»; còn lại, kể cả máy chủ cũ không gửi trạng thái ⇒ null.</summary>
+    public static HvNopKq? NopDaToi(string? ma, string? than)
+        => ma == "da_nop" && TrangThaiLuot(than) is "cho_duyet" or "duoc_duyet" ? new HvNopKq { TrangThai = TrangThaiLuot(than)! } : null;
+    /// <summary>#1466: câu báo khi nộp không được. da_nop mà máy chủ nói rõ lượt đã đóng (hết hạn, bị từ chối) ⇒ bài không lưu, không nói «đã nộp rồi»; còn lại giữ câu máy chủ.</summary>
+    public static string CauNopLoi(string? ma, string? than, string? cauMayChu)
+        => ma == "da_nop" && TrangThaiLuot(than) != null && NopDaToi(ma, than) == null ? "Bài này không gửi được. Con đóng lại rồi xem lại việc này nhé."
+            : cauMayChu ?? "Chưa gửi được. Con thử lại nhé.";
+    /// <summary>`trangThai` trong thân lỗi nộp bài; không có ⇒ null.</summary>
+    public static string? TrangThaiLuot(string? than) => new HvTraLoi(null, Than: than).Truong("trangThai");
+
     /// <param name="dangNo">Con đang nợ Ba Mẹ: sao nhiệm vụ trả nợ trước (#263). Máy chủ không trả số nợ trong kết quả nộp ⇒ không ghi con số.</param>
     public static string NopThongBao(HvNopKq r, bool dangNo = false) => r.TrangThai switch
     {
         "duoc_duyet" => dangNo ? "Xong rồi! " + SaoView.TraNoTruocHoa + "." : "Xong rồi! Sao đã vào ví.",
-        _ => r.NghiTrung ? "Đã nộp. Ảnh này giống ảnh con từng nộp, Ba Mẹ sẽ xem kỹ nhé." : "Đã nộp cho Ba Mẹ. Chờ Ba Mẹ duyệt nhé!",
+        _ => r.NghiTrung ? "Đã gửi Ba Mẹ. Ảnh này giống ảnh con từng gửi, Ba Mẹ sẽ xem kỹ nhé." : "Đã gửi Ba Mẹ. Chờ Ba Mẹ xem nhé!",
     };
 
     /// <summary>Gộp nhiều tin mới thành MỘT toast: (tiêu đề, nội dung). Ít nhất một tin.</summary>
@@ -354,13 +365,14 @@ public static class HocVienView
     /// <summary>Tin Ba Mẹ duyệt nhiệm vụ hoặc nhiệm vụ tự cộng sao — sao cộng vào ví, đang nợ thì trả nợ trước.</summary>
     public static bool LaTinDuyet(HvTin t) => t.Loai is "duyet_nhiem_vu" or "tu_duyet_nhiem_vu";
 
-    /// <summary>Bấm vào toast ⇒ mở app to đúng mục: tin về nhiệm vụ → Nhiệm vụ, quà / huy hiệu → Phần quà, lời khen → Tin nhắn;
+    /// <summary>Bấm vào toast ⇒ mở app to đúng mục: tin về nhiệm vụ → Nhiệm vụ, kế hoạch → Kế hoạch, quà / huy hiệu → Phần quà, lời khen → Tin nhắn;
     /// nhiều loại lẫn nhau ⇒ Tin nhắn (hộp thư liệt kê hết).</summary>
     public static MucApp MucChoTin(IReadOnlyList<HvTin> moi)
     {
         static MucApp? Muc(string loai) => loai switch
         {
             "giao_nhiem_vu" or "nhiem_vu_moi" or "duyet_nhiem_vu" or "tu_duyet_nhiem_vu" or "tu_choi_nhiem_vu" or "can_bo_sung" => MucApp.NhiemVu,
+            "duyet_ke_hoach" or "nho_sua_ke_hoach" => MucApp.KeHoach,   // #1466
             "xac_nhan_qua" or "huy_qua" or "huy_hieu" => MucApp.PhanQua,
             _ => MucApp.TinNhan,
         };
@@ -539,9 +551,13 @@ public static class HocVienPaths
         return (m, s.Length) switch
         {
             // nhiem-vu?tuCham=1 (kèm việc AiiRob tự chấm) · 15/11: sao (sổ sao) — «xin vay» đi lệnh Request (mất mạng thì lưu chờ). Bỏ quy / doi-sao (quỹ ngày, đổi sao lấy giờ).
-            ("GET", 1) => s[0] is "tong-quan" or "tin" or "cua-hang" or "nhiem-vu" or "sao",
-            ("POST", 2) => s[0] == "doi",
-            ("POST", 3) => (s[0] == "nhiem-vu" && s[2] == "bat-dau") || (s[0] == "luot" && s[2] == "nop") || (s[0] == "loi-khen" && s[2] == "phan-hoi"),
+            ("GET", 1) => s[0] is "tong-quan" or "tin" or "cua-hang" or "nhiem-vu" or "sao" or "ke-hoach",
+            // #1466 kế hoạch của con (docs/API-KE-HOACH.md): xem một bản · lập · lưu nháp · gửi · xoá
+            ("GET", 2) => s[0] == "ke-hoach",
+            ("POST", 1) => s[0] == "ke-hoach",
+            ("POST", 2) => s[0] is "doi" or "ke-hoach",
+            ("POST", 3) => (s[0] == "nhiem-vu" && s[2] == "bat-dau") || (s[0] == "luot" && s[2] == "nop") || (s[0] == "loi-khen" && s[2] == "phan-hoi")
+                || (s[0] == "ke-hoach" && s[2] is ("gui" or "xoa")),
             _ => false,
         };
     }

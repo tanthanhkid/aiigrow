@@ -270,14 +270,14 @@ public class AppConTests
         var ds = AppConView.DanhSach(tq, tuCham.Ds);
         Assert.Equal(new[] { "lam_lai", "cho_duyet", "chua_lam", "chua_lam", "tu_cham" }, ds.Select(x => x.Nhom));
         Assert.Equal("Con đọc to hơn chút nhé", ds[0].LoiNhan);
-        Assert.Equal("Ghi âm lại", ds[0].Nut);
+        Assert.Equal("Khoe Ba Mẹ", ds[0].Nut);   // #1466: một chữ cho mọi cách khoe
         Assert.StartsWith("Ảnh · nộp ", ds[1].Phu);
         Assert.Null(ds[1].Nut);
-        Assert.Equal("Xong rồi", ds[2].Nut);
+        Assert.Equal("Khoe Ba Mẹ", ds[2].Nut);
         Assert.Equal("Mỗi ngày · làm xong bấm Xong", ds[2].Phu);
-        Assert.Equal("Nộp ảnh", ds[3].Nut);
+        Assert.Equal("Khoe Ba Mẹ", ds[3].Nut);
         Assert.Equal("Trước 21:00 · chụp 1 ảnh", ds[3].Phu);
-        Assert.Equal("Mở Học với AiiRob", ds[4].Nut);
+        Assert.Equal("Vào học", ds[4].Nut);
         Assert.Equal(20, ds[4].Sao);
         Assert.Equal("1 làm lại · 1 chờ Ba Mẹ duyệt · 3 chưa làm", AppConView.TomTatViec(ds));
         Assert.Equal("Bộ Tự lập · 5 việc", AppConView.BoViec(tq.NhiemVu.Select(v => v.Bo).Concat(tuCham.Ds.Select(t => t.Bo)), ds.Count));
@@ -357,6 +357,15 @@ public class AppConTests
     [InlineData("GET", "hoc-vien/quy", false)]          // 15/11: bỏ quỹ ngày
     [InlineData("POST", "hoc-vien/doi-sao", false)]     // 15/11: bỏ đổi sao lấy giờ
     [InlineData("POST", "hoc-vien/sao", false)]
+    [InlineData("GET", "hoc-vien/ke-hoach", true)]      // #1466
+    [InlineData("GET", "hoc-vien/ke-hoach/k1", true)]
+    [InlineData("POST", "hoc-vien/ke-hoach", true)]
+    [InlineData("POST", "hoc-vien/ke-hoach/k1", true)]
+    [InlineData("POST", "hoc-vien/ke-hoach/k1/gui", true)]
+    [InlineData("POST", "hoc-vien/ke-hoach/k1/xoa", true)]
+    [InlineData("POST", "hoc-vien/ke-hoach/k1/duyet", false)]   // duyệt là việc của Ba Mẹ
+    [InlineData("GET", "hoc-vien/ke-hoach/k1/gui", false)]
+    [InlineData("POST", "hoc-vien/ke-hoach/../gui", false)]
     public void HocVienPaths_DuongMoi(string method, string path, bool mong) => Assert.Equal(mong, HocVienPaths.Allowed(method, path));
 
     [Fact]
@@ -393,6 +402,118 @@ public class AppConTests
             Assert.Equal(0, h.Dem());
         }
         finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+
+    [Fact]
+    public void NhiemVu_DaXong_VanHien_KhongTinhViecConCho()
+    {
+        var tq = new HvTongQuan
+        {
+            NhiemVu = new()
+            {
+                new() { Id = "a", Ten = "Dọn phòng", Diem = 10, TrangThai = "du_hom_nay" },
+                new() { Id = "b", Ten = "Tưới cây", Diem = 10, TrangThai = "du_hom_nay", DangCho = 1 },
+                new() { Id = "c", Ten = "Đọc sách", Diem = 10, TrangThai = "san_sang" },
+                new() { Id = "d", Ten = "Tập đàn", Diem = 15, TrangThai = "du_tuan" },
+            },
+            Gan = new() { new() { Id = "g", Ten = "Tưới cây", TrangThai = "cho_duyet" } },
+        };
+        var xong = AppConView.DaXong(tq);
+        Assert.Equal(new[] { "Dọn phòng", "Tập đàn" }, xong.Select(v => v.Ten));
+        Assert.All(xong, v => { Assert.Equal("xong", v.Nhom); Assert.Null(v.Nut); });
+        Assert.Equal("Được 15 sao", xong[1].Phu);
+        Assert.Equal("Hôm nay 3/4", AppConView.DemHomNay(AppConView.DanhSach(tq, null), xong.Count));
+    }
+
+    [Fact]
+    public async Task BaiChoMang_1466_DungBe_BaoBaiBiBo()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "aiigrow-bai-cho-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var h = new BaiChoMang(dir);
+            var now = new DateTimeOffset(2026, 12, 26, 19, 0, 0, TimeSpan.FromHours(7));
+            h.Them("hoc-vien/luot/l1/nop", "{}", now, "be1", "t1", "Tưới cây", LoaiXin.KieuKeHoach);
+            h.Them("hoc-vien/luot/l2/nop", "{}", now.AddSeconds(1), "be2", "t2", "Tập đàn");
+            var b1 = new BaiChoMang(dir).DanhSach()[0];   // đọc lại từ đĩa (dịch vụ chạy lại)
+            Assert.Equal(("be1", "t1", "Tưới cây", LoaiXin.KieuKeHoach), (b1.BeId, b1.Viec, b1.Ten, b1.Kieu));
+
+            // bé 2 đang dùng máy ⇒ chỉ gửi bài của bé 2
+            var gui = new List<string>();
+            Task<KetQuaGuiXin> Gui(BaiCho b) { gui.Add(b.Path); return Task.FromResult(KetQuaGuiXin.DaGui); }
+            Assert.Equal(1, await h.GuiAsync(Gui, now.AddMinutes(1), "be2"));
+            Assert.Equal(new[] { "hoc-vien/luot/l2/nop" }, gui);
+            Assert.Equal(1, h.Dem());
+            Assert.Empty(h.BiBo);
+
+            // bé 1 quay lại, máy chủ từ chối ⇒ bỏ khỏi hàng và báo đúng bé, đúng việc, kèm lý do
+            await h.GuiAsync(b => { b.LyDo = "Kế hoạch đã hết hạn"; return Task.FromResult(KetQuaGuiXin.Bo); }, now.AddMinutes(2), "be1");
+            Assert.Equal(0, h.Dem());
+            var x = Assert.Single(h.BiBo).ThanhMucBao();
+            Assert.Equal((LoaiXin.NopBai, "t1", "be1", LoaiXin.KieuKeHoach), (x.Loai, x.Muc, x.BeId, x.Kieu));
+            Assert.Equal(XinBoView.TieuBai, XinBoView.TieuCua(x));
+            Assert.Contains("«Tưới cây»", XinBoView.Cau(x));
+            Assert.Contains("Kế hoạch đã hết hạn", XinBoView.Cau(x));
+            var ds = new XinBoDs();
+            ds.Them(new[] { x }, now);
+            Assert.Equal("Kế hoạch đã hết hạn", Assert.Single(ds.Items).LyDo);
+
+            // quá 12 giờ: bỏ cả khi bé khác đang dùng, vẫn báo
+            h.Them("hoc-vien/luot/l3/nop", "{}", now, "be1", "t3", "Vẽ tranh");
+            await h.GuiAsync(Gui, now.AddHours(13), "be2");
+            Assert.Equal("t3", Assert.Single(h.BiBo).Viec);
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+
+    [Theory]
+    [InlineData(null)]                         // nhiệm vụ mỗi ngày
+    [InlineData(LoaiXin.KieuKeHoach)]
+    public async Task BaiChoMang_1466_DaNop_ChiXongKhiLuotDaToi(string? kieu)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "aiigrow-bai-cho-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var h = new BaiChoMang(dir);
+            var now = new DateTimeOffset(2026, 12, 26, 19, 0, 0, TimeSpan.FromHours(7));
+            async Task<LoiXinCho?> Gui(string than)
+            {
+                h.Them("hoc-vien/luot/l1/nop", "{}", now, "be1", "t1", "Tưới cây", kieu);
+                await h.GuiAsync(b =>
+                {
+                    var (kq, lyDo) = BaiChoMang.PhanLoai(new ApiException("Con đã nộp rồi, đợi Ba Mẹ nhé", 409, code: "da_nop", body: than));
+                    b.LyDo = lyDo;
+                    return Task.FromResult(kq);
+                }, now.AddMinutes(1), "be1");
+                Assert.Equal(0, h.Dem());
+                return h.BiBo.SingleOrDefault()?.ThanhMucBao();
+            }
+            Assert.Null(await Gui("{\"error\":\"da_nop\",\"trangThai\":\"cho_duyet\"}"));
+            Assert.Null(await Gui("{\"error\":\"da_nop\",\"trangThai\":\"duoc_duyet\"}"));
+            // lượt đã đóng: bài không tới ⇒ báo Con khoe lại, không nói «đã nộp rồi»
+            foreach (var tt in new[] { "het_han", "tu_choi" })
+            {
+                var x = await Gui($"{{\"error\":\"da_nop\",\"trangThai\":\"{tt}\"}}");
+                Assert.NotNull(x);
+                Assert.Equal(kieu, x!.Kieu);
+                Assert.EndsWith("Con khoe lại nhé.", XinBoView.Cau(x));
+            }
+            // máy chủ cũ không nói trạng thái ⇒ bỏ kèm câu của máy chủ như trước
+            Assert.Equal("Con đã nộp rồi, đợi Ba Mẹ nhé", (await Gui("{\"error\":\"da_nop\"}"))?.LyDo);
+            Assert.Equal(KetQuaGuiXin.LoiMang, BaiChoMang.PhanLoai(new ApiException("máy chủ lỗi", 503)).Kq);
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+
+    [Fact]
+    public void BaiChoMang_1466_DemTheoBe()
+    {
+        var ds = new (string? Be, string? Viec)[] { ("be1", "t1"), ("be1", "t1"), ("be2", "t2"), (null, null), ("be1", null) };
+        var (so, viec) = BaiChoMang.PhanCuaBe(ds, "be1");
+        Assert.Equal(4, so);
+        Assert.Equal(new[] { "t1" }, viec);
+        Assert.Equal(2, BaiChoMang.PhanCuaBe(ds, "be2").So);
+        Assert.Equal(1, BaiChoMang.PhanCuaBe(ds, null).So);
     }
 
     [Fact]

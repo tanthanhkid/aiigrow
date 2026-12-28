@@ -5,18 +5,19 @@ namespace AiiGrow.Tray;
 
 /// <summary>
 /// App AiiGrow của Con trên Windows — giống thiết kế đã chốt 05/11 (docs/thiet-ke-chot/con-ngay-thuong, con-xin; khung 1002×712):
-/// thanh bên (Rob, tên Con, trạng thái kết nối, 4 mục Hôm nay · Nhiệm vụ · Sao &amp; quà · Tin nhắn, «Ba Mẹ dùng máy»), vùng phải:
+/// thanh bên (Rob, tên Con, trạng thái kết nối, 5 mục Hôm nay · Nhiệm vụ · Kế hoạch · Sao &amp; quà · Tin nhắn, «Ba Mẹ dùng máy»), vùng phải:
 ///   • Hôm nay (bản 15/11 — cmt-hom-nay, them-er4nxw6z, them-upgropiw): «Sao để chơi · 1 sao = 1 phút» + số dư (âm khi nợ) + «còn N sao = N phút chơi»
 ///     + «Xin Ba Mẹ cho vay sao»; «Mở hết» ⇒ thẻ «Mở hết · không tính phút» + «Đổi quà bằng sao»; «Chờ Ba Mẹ duyệt +N sao» + «Sao dùng thế nào?»;
 ///     nhiệm vụ hôm nay; tin mới nhất của Ba Mẹ. Mất mạng / AiiGrow lỗi: thẻ trấn an + nút sửa (con-mat-mang 01, 07, 08).
-///   • Nhiệm vụ: Ba Mẹ nhờ làm lại → Chờ Ba Mẹ duyệt → Chưa làm (Nộp ảnh / ghi âm / viết / Xong · Mở Học với AiiRob).
+///   • Nhiệm vụ: Ba Mẹ nhờ làm lại → Chờ Ba Mẹ xem → Chưa làm → Xong; nút «Khoe Ba Mẹ» / «Vào học» (#1466).
+///   • Kế hoạch (#1466): con tự lập, gửi Ba Mẹ duyệt, khoe từng việc — AppFormKeHoach.cs.
 ///   • Sao &amp; quà: ví sao (còn N sao = N phút chơi), đổi quà gửi Ba Mẹ (chờ trao / đã trao) — không còn «đổi sao lấy phút».
 ///   • Tin nhắn: tin của Ba Mẹ + Con trả lời nhanh / tự nhắn; thông báo.
 /// Chỉ dùng «sao» (1 sao = 1 phút chơi app «Tính phút»), không «điểm», không «giờ chơi», không «ngoại lệ».
 /// 06/11 (L13): thanh bên có viên chữ của bé đang đăng nhập + «Đổi người / Đăng xuất» + «Ba Mẹ dùng máy» (→ Ba Mẹ nhập mã); Sao &amp; quà theo bảng giá (L14).
 /// Mọi quyết định do máy chủ; form chỉ hiện và gửi qua dịch vụ (named pipe → api/device/hoc-vien/…). Đóng cửa sổ = ẩn (khay vẫn chạy).
 /// </summary>
-internal sealed class AppForm : FormMuot   // #1210: hiện / đổi mục không chớp
+internal sealed partial class AppForm : FormMuot   // #1210: hiện / đổi mục không chớp
 {
     private static int Px(int v) => UI.Px(v);
 
@@ -139,6 +140,9 @@ internal sealed class AppForm : FormMuot   // #1210: hiện / đổi mục khôn
         Resize += (_, _) => { _resizeTimer.Stop(); _resizeTimer.Start(); };
         _auto.Tick += async (_, _) => { if (Visible && WindowState != FormWindowState.Minimized) await RefreshAsync(); };
         _auto.Start();
+        _khHen.Tick += async (_, _) => { _khHen.Stop(); await DenHenKeHoach(); };
+        _vTen.TextChanged += (_, _) => { if (_vNut is { IsDisposed: false } b) b.Enabled = KhNhapView.GonTen(_vTen.Text).Length > 0; };
+        _vTen.KeyDown += (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; XongViecKh(); } };
 
         FormClosing += (_, e) => { if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); } };
         VisibleChanged += async (_, _) =>
@@ -154,7 +158,7 @@ internal sealed class AppForm : FormMuot   // #1210: hiện / đổi mục khôn
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { _tick.Dispose(); _resizeTimer.Dispose(); _auto.Dispose(); if (_nhan.Parent == null) _nhan.Dispose(); }
+        if (disposing) { _tick.Dispose(); _resizeTimer.Dispose(); _auto.Dispose(); _khHen.Dispose(); if (_nhan.Parent == null) _nhan.Dispose(); if (_vTen.Parent == null) _vTen.Dispose(); }
         base.Dispose(disposing);
     }
 
@@ -235,7 +239,7 @@ internal sealed class AppForm : FormMuot   // #1210: hiện / đổi mục khôn
         flow.Controls.Add(hangTen);
         flow.Controls.Add(_pill);
 
-        foreach (var (muc, text, icon) in new[] { (MucApp.HomNay, "Hôm nay", "dongho"), (MucApp.NhiemVu, "Nhiệm vụ", "tick"), (MucApp.PhanQua, "Sao & quà", "sao"), (MucApp.TinNhan, "Tin nhắn", "tin") })
+        foreach (var (muc, text, icon) in new[] { (MucApp.HomNay, "Hôm nay", "dongho"), (MucApp.NhiemVu, "Nhiệm vụ", "tick"), (MucApp.KeHoach, "Kế hoạch", "lich"), (MucApp.PhanQua, "Sao & quà", "sao"), (MucApp.TinNhan, "Tin nhắn", "tin") })
         {
             var b = new ClayButton
             {
@@ -288,18 +292,26 @@ internal sealed class AppForm : FormMuot   // #1210: hiện / đổi mục khôn
     /// <summary>Khay đưa trạng thái dịch vụ + kết nối (mỗi ~3 giây). Vẽ lại khi đổi đáng kể; số phút thì cập nhật tại chỗ.</summary>
     public void Apply(TrayState? s, DateTimeOffset receivedAt, KetNoiInfo kn)
     {
-        if (s != null) { _s = s; _at = receivedAt; }
+        var choTruoc = _s.ViecChoMang.Count;
+        var doiBe = s != null && s.BeId != _s.BeId;
+        if (s != null)
+        {
+            if (doiBe) DatLaiKeHoach();   // #1466: máy dùng chung, đổi bé ⇒ kế hoạch của bé kia không còn trên màn
+            _s = s; _at = receivedAt;
+        }
         _kn = kn;
         CapNhatThongTin();
         ApplyKetNoiUi();
         // 15/11: số sao / phút còn đổi (mỗi phút chơi một lần) ⇒ dựng lại thẻ Hôm nay (chip, màu số âm, dòng nợ đổi theo)
-        var sig = $"{kn.Loai}|{_s.Paired}|{_s.MoCoi}|{_s.Locked}|{_s.ChildName}|{_s.MoOfflineDen}|{TinMoi}|{_s.Sao}|{SaoView.Phut(_s.QuyConPhut)}|{_s.QuyConPhut.HasValue}|{_s.So?.Cau.Con}|{_s.No}|{_s.MoHet}|{_s.BaiChoMang}|{_s.OfflineSince}|{_s.PhutBoiMaHomNay}|{_s.PhutChoiHomNay}";
+        var sig = $"{kn.Loai}|{_s.Paired}|{_s.MoCoi}|{_s.Locked}|{_s.ChildName}|{_s.MoOfflineDen}|{TinMoi}|{_s.Sao}|{SaoView.Phut(_s.QuyConPhut)}|{_s.QuyConPhut.HasValue}|{_s.So?.Cau.Con}|{_s.No}|{_s.MoHet}|{_s.BaiChoMang}|{_s.OfflineSince}|{_s.PhutBoiMaHomNay}|{_s.PhutChoiHomNay}|{_s.BeId}|{DauChoMang()}|{string.Join(",", _s.XinBo.Select(x => x.Ma))}";
         if (sig != _sig)
         {
             _sig = sig;
-            if (Visible) Render(); else _banDo = true;   // app ẩn: khay vẫn đẩy trạng thái mỗi 3 giây, đừng dựng lại control vô hình
+            if (Visible && KhHoanVe) UpdateNav();        // #1466: con đang gõ tên việc / đang lập; rời màn đó là dựng lại theo trạng thái mới
+            else if (Visible) Render(); else _banDo = true;   // app ẩn: khay vẫn đẩy trạng thái mỗi 3 giây, đừng dựng lại control vô hình
         }
         else if (Visible) CapNhatSo();
+        if (Visible && _muc == MucApp.KeHoach && (doiBe || (_s.ViecChoMang.Count < choTruoc && !_dangTai))) _ = TaiKeHoachAsync();   // đổi bé ⇒ tải ngay kế hoạch của bé này; bài chờ mạng vừa đi
     }
 
     private void ApplyKetNoiUi()
@@ -372,7 +384,7 @@ internal sealed class AppForm : FormMuot   // #1210: hiện / đổi mục khôn
 
     private void ShowFrontCore(MucApp? muc, bool noiLen, bool duocKichHoat)
     {
-        if (muc != null) Select(muc.Value);
+        if (muc != null) Select(muc.Value, tuKhay: true);
         bool moMoi = !Visible;
         // cửa sổ ẩn đang ở trạng thái phóng to / thu nhỏ: WinForms hiện bằng SW_SHOWMAXIMIZED / SW_SHOWMINIMIZED (kích hoạt, bỏ qua ShowWithoutActivation)
         // ⇒ về Normal trước (cửa sổ ẩn: WinForms chỉ ghi trạng thái, không gọi ShowWindow)
@@ -403,14 +415,17 @@ internal sealed class AppForm : FormMuot   // #1210: hiện / đổi mục khôn
         Activate();
     }
 
-    private void Select(MucApp muc)
+    private void Select(MucApp muc, bool tuKhay = false)
     {
+        // #1466: đang lập dở mà sang mục khác rồi quay lại (hoặc khay mở app) ⇒ về đúng chỗ đang lập; bấm «Kế hoạch» lần nữa ⇒ về danh sách (bản nháp đã lưu)
+        if (muc == MucApp.KeHoach && !_khGui && !(DangNhapKh && (_muc != MucApp.KeHoach || tuKhay))) _khMan = ManKh.Ds;
+        if (muc != _muc) Say("", false);
         if (muc != MucApp.PhanQua || _muc != MucApp.PhanQua) _xemQuaCuaCon = false;
         _muc = muc;
         if (muc == MucApp.TinNhan && TinMoi > 0) { TinMoi = 0; TinDaXem?.Invoke(); }
         _manDaVe = null;   // #1175: chọn mục (kể cả mục đang mở) ⇒ Render về đầu trong khối tắt vẽ, dòng đặt Point.Empty dưới thành không đổi
         using (GiuAnhCu(this)) Render();   // #1210: màn cũ đứng yên tới khi màn mới vẽ xong (cả thanh bên) rồi đổi một lần
-        if (muc == MucApp.PhanQua) _ = RefreshAsync();   // quà / quà đã trao tải khi mở mục
+        if (muc is MucApp.PhanQua or MucApp.KeHoach) _ = RefreshAsync();   // quà / quà đã trao tải khi mở mục
     }
 
     private void Say(string s, bool error)
@@ -420,12 +435,13 @@ internal sealed class AppForm : FormMuot   // #1210: hiện / đổi mục khôn
         _msg.Visible = s.Length > 0;
     }
 
-    private string DauDuLieu() => ThayDoi.Bam(_tq, _tuCham, _tin, _ch, _viQua, _loiTai, _muc.ToString(), _xemQuaCuaCon.ToString());
+    private string DauDuLieu() => ThayDoi.Bam(_tq, _tuCham, _tin, _ch, _viQua, _loiTai, _muc.ToString(), _xemQuaCuaCon.ToString(), DauKeHoach());
 
     public async Task RefreshAsync()
     {
         if (_dangTai) { _taiLai = true; return; }   // đang tải ⇒ tải lại một lượt nữa ngay sau (không nuốt lượt sau khi nộp bài / đổi quà)
         _dangTai = true;
+        if (_muc == MucApp.KeHoach) _ = TaiKeHoachAsync();   // tải riêng: tổng quan lỗi thì kế hoạch vẫn về
         try
         {
             var (tq, loi) = await HvApi.GetAsync<HvTongQuan>("hoc-vien/tong-quan");
@@ -433,12 +449,12 @@ internal sealed class AppForm : FormMuot   // #1210: hiện / đổi mục khôn
             if (tq == null)
             {
                 _loiTai = string.IsNullOrWhiteSpace(loi) ? "Chưa tải được. Con thử lại nhé." : loi;
-                if (DauDuLieu() != _dauDaVe) Render();
+                VeNeuDoi();
                 return;
             }
             _tq = tq;
             _loiTai = null;
-            if (DauDuLieu() != _dauDaVe) RenderMuot();   // «tổng quan» về trước ⇒ hiện sớm; y nguyên thì giữ màn đang có
+            VeNeuDoi();   // «tổng quan» về trước ⇒ hiện sớm; y nguyên thì giữ màn đang có
             ApplyKetNoiUi();
             // bốn lượt sau chạy song song (dịch vụ nhận nhiều kết nối pipe); quà chỉ tải khi Con ở / đã mở «Sao & quà»
             var tcT = HvApi.GetAsync<HvNvDs>("hoc-vien/nhiem-vu?tuCham=1");
@@ -452,13 +468,20 @@ internal sealed class AppForm : FormMuot   // #1210: hiện / đổi mục khôn
             if (tin != null) _tin = tin;
             if (chT != null && (await chT).Data is { } ch) _ch = ch;
             if (vqT != null && (await vqT).Data is { } vq) _viQua = vq;
-            if (!IsDisposed && DauDuLieu() != _dauDaVe) RenderMuot();
+            if (!IsDisposed) VeNeuDoi();
         }
         finally
         {
             _dangTai = false;
             if (_taiLai && !IsDisposed) { _taiLai = false; _ = RefreshAsync(); }
         }
+    }
+
+    /// <summary>Dữ liệu đổi thì dựng lại; #1466: con đang lập kế hoạch (đang gõ tên việc) thì chỉ cập nhật thanh bên, không ngắt bộ gõ.</summary>
+    private void VeNeuDoi()
+    {
+        if (_muc == MucApp.KeHoach && DangNhapKh) { UpdateNav(); return; }
+        if (DauDuLieu() != _dauDaVe) RenderMuot();
     }
 
     // =========================================================== hộp
@@ -496,15 +519,17 @@ internal sealed class AppForm : FormMuot   // #1210: hiện / đổi mục khôn
         _banDo = false;
         ComputeWidths();
         // #1016: gỡ control đang giữ phím của app lúc bé ở cửa sổ khác ⇒ WinForms SetFocus vào app (app / hộp «Nộp bài» tự lên trước mỗi lần dựng lại)
+        var giuVTen = _vTen.Focused && ContainsFocus;
         var giuNhan = _nhan.Focused && ContainsFocus;   // bé đang gõ trả lời Ba Mẹ ⇒ dựng xong trả phím về ô nhập
         UI.NhaPhimTruocKhiGo(this, _content, _nav.TryGetValue(_muc, out var nutMuc) ? nutMuc : null);
         // #1175: dữ liệu tải lại (15 giây / 1 phút) dựng lại CÙNG mục ⇒ giữ chỗ Con đang cuộn tới; đổi mục thì Select / ShowFront đưa về đầu
-        var man = $"{_muc}/{_xemQuaCuaCon}";
+        var man = _muc == MucApp.KeHoach ? $"{_muc}/{_khMan}/{_khMo}" : $"{_muc}/{_xemQuaCuaCon}";
         var giuCuon = _manDaVe == man ? -_content.AutoScrollPosition.Y : 0;
         if (_manDaVe != man && _content is KhungCuon kc) kc.BoCuonCho();   // bước bánh xe chờ gộp của màn cũ không áp lên màn mới
         _manDaVe = man;
         _content.SuspendLayout();
         _nhan.Parent?.Controls.Remove(_nhan);
+        _vTen.Parent?.Controls.Remove(_vTen);
         foreach (var c in _content.Controls.Cast<Control>().ToList()) { _content.Controls.Remove(c); c.Dispose(); }
         foreach (var a in _anhQr) a.Dispose();   // ảnh QR của PictureBox vừa huỷ
         _anhQr.Clear();
@@ -513,6 +538,7 @@ internal sealed class AppForm : FormMuot   // #1210: hiện / đổi mục khôn
         {
             case MucApp.HomNay: RenderHomNay(); break;
             case MucApp.NhiemVu: RenderViec(); break;
+            case MucApp.KeHoach: RenderKeHoach(); break;
             case MucApp.PhanQua: if (_xemQuaCuaCon) RenderQuaCuaCon(); else RenderQua(); break;
             default: RenderTinNhan(); break;
         }
@@ -521,6 +547,7 @@ internal sealed class AppForm : FormMuot   // #1210: hiện / đổi mục khôn
         _content.AutoScrollPosition = new Point(0, Math.Max(0, giuCuon));
         UpdateNav();
         SetMascot();
+        if (giuVTen && _vTen.Parent != null && ContainsFocus) _vTen.Focus();
         if (giuNhan && _nhan.Parent != null && ContainsFocus) _nhan.Focus();
     }
 
@@ -925,7 +952,7 @@ internal sealed class AppForm : FormMuot   // #1210: hiện / đổi mục khôn
 
     private void RenderViec()
     {
-        _title.Text = "Nhiệm vụ của con";
+        _title.Text = "Nhiệm vụ";
         if (_tq == null)
         {
             _sub.Text = "";
@@ -943,8 +970,9 @@ internal sealed class AppForm : FormMuot   // #1210: hiện / đổi mục khôn
             return;
         }
         var ds = Viec();
-        _sub.Text = AppConView.BoViec(_tq.NhiemVu.Select(v => v.Bo).Concat(_tuCham?.Select(t => t.Bo) ?? Array.Empty<string?>()), ds.Count);
-        if (ds.Count == 0)
+        var xong = AppConView.DaXong(_tq);
+        _sub.Text = ds.Count + xong.Count == 0 ? "" : $"{AppConView.DemHomNay(ds, xong.Count)} · {AppConView.CauMoiNgay}";
+        if (ds.Count + xong.Count == 0)
         {
             var c = TheDay();
             c.Controls.Add(KhoiCon.Dau("phao_hoa", KhoiCon.Mau.Ngoc, "Chưa có nhiệm vụ nào", "Ba Mẹ giao việc là con thấy ở đây ngay.", Trong(_cw)));
@@ -958,8 +986,13 @@ internal sealed class AppForm : FormMuot   // #1210: hiện / đổi mục khôn
             foreach (var v in mot) _content.Controls.Add(DongViec(v));
         }
         Muc("lam_lai", "Ba Mẹ nhờ làm lại");
-        Muc("cho_duyet", "Chờ Ba Mẹ duyệt");
+        Muc("cho_duyet", AppConView.ChoXem);
         Muc("chua_lam", "Chưa làm");
+        if (xong.Count > 0)
+        {
+            _content.Controls.Add(KhoiApp.NhanMuc($"{AppConView.Xong} ({xong.Count})", _cw));
+            foreach (var v in xong) _content.Controls.Add(DongViec(v));
+        }
 
         var chan = TheDay(vang: true);
         var rc = Trong(_cw);
@@ -970,7 +1003,9 @@ internal sealed class AppForm : FormMuot   // #1210: hiện / đổi mục khôn
     private Control DongViec(ViecCon v)
     {
         var phai = new List<Control>();
-        if (v.Nhom == "cho_duyet") phai.Add(KhoiApp.ChipCho("Chờ duyệt"));
+        if (v.Nhom == "cho_duyet") phai.Add(KhoiApp.ChipCho(AppConView.ChoXem));
+        else if (v.Nhom == "xong") return KhoiApp.DongTenDu(_cw, v.Icon, v.Ten, v.Phu, null, KhoiApp.ChipNgoc(AppConView.Xong));
+        else if (ChoMang(v.NhiemVu?.Id)) phai.Add(KhoiApp.ChipCho("Chờ có mạng"));   // #1466: bài trước còn trong máy ⇒ không khoe thêm lần nữa
         else if (v.Nut != null)
         {
             var b = KhoiApp.NutGon(v.Nut, true, v.Nhom == "tu_cham" ? "may_tinh" : v.NhiemVu?.BangChung == "ghi_am" ? "tai" : v.NhiemVu?.BangChung == "xong" ? "tick" : "camera", 40, 10.5f);
@@ -1005,8 +1040,10 @@ internal sealed class AppForm : FormMuot   // #1210: hiện / đổi mục khôn
             nv.Luot = kq.Luot;
         }
         Say("", false);
-        using var f = new NopBaiForm(nv, NoHienTai() > 0);
+        using var f = new NopBaiForm(nv, NoHienTai() > 0, con: _s.BeId);
         var kqNop = f.ShowDialog(this);
+        if (IsDisposed) return;
+        if (f.Ket?.TrangThai == "cho_mang") _vuaChoMang[nv.Id] = DateTimeOffset.Now;
         if (kqNop == DialogResult.OK || f.Ket != null) await RefreshAsync();
     }
 

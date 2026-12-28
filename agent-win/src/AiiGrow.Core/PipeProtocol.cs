@@ -191,6 +191,8 @@ public sealed class TrayState
     public string? AppDangChoi { get; set; }
     /// <summary>05/11 (L11): số bài nộp lúc mất mạng đang chờ có mạng để tự gửi (BaiChoMang).</summary>
     public int BaiChoMang { get; set; }
+    /// <summary>#1466: id các việc của bé đang dùng máy còn bài chờ mạng ⇒ không cho khoe lần nữa khi bài cũ chưa đi.</summary>
+    public List<string> ViecChoMang { get; set; } = new();
     // ---- 06/11 (L13): ai đang dùng máy
     /// <summary>con | ba_me | chua (<see cref="LoaiNguoiDung"/>). chua ⇒ màn khoá «Ai đang dùng máy?» (LockReason chon_ten).</summary>
     public string NguoiDung { get; set; } = LoaiNguoiDung.Con;
@@ -240,8 +242,12 @@ public sealed class PipeRequest
     public string? LyDo { get; set; }
     /// <summary>#1136 lệnh <see cref="PipeCmd.HoiNhiemVu"/>: giờ bé trả lời.</summary>
     public DateTimeOffset? Luc { get; set; }
-    /// <summary>#1136 lệnh <see cref="PipeCmd.HoiNhiemVu"/>: bé trả lời (khay thấy lúc hiện màn).</summary>
+    /// <summary>#1136 lệnh <see cref="PipeCmd.HoiNhiemVu"/>: bé trả lời (khay thấy lúc hiện màn).
+    /// #1466 lệnh <see cref="PipeCmd.HocVien"/>: bé mà màn đang hiện (máy dùng chung) — vừa đổi bé thì dịch vụ không gửi việc của bé trước sang bé sau. null = không kiểm.</summary>
     public string? Con { get; set; }
+    /// <summary>#1466 lệnh <see cref="PipeCmd.HocVien"/>, nộp bài: id và tên việc (<see cref="Kieu"/> = <see cref="LoaiXin.KieuKeHoach"/> khi là việc của kế hoạch) — lưu kèm bài chờ mạng để biết việc nào còn bài chưa gửi.</summary>
+    public string? Viec { get; set; }
+    public string? TenViec { get; set; }
 }
 
 public sealed class PipeResponse
@@ -260,6 +266,10 @@ public sealed class PipeResponse
     public string? Message { get; set; }
     /// <summary>Lệnh <see cref="PipeCmd.HocVien"/>: thân JSON máy chủ trả (nguyên văn).</summary>
     public string? Data { get; set; }
+    /// <summary>#1466 lệnh <see cref="PipeCmd.HocVien"/> lỗi: mã lỗi máy chủ («da_gui»…) — chỉ để xử lý, không hiện cho Con; thân lỗi JSON nguyên văn; lỗi do mất mạng.</summary>
+    public string? Ma { get; set; }
+    public string? Than { get; set; }
+    public bool MatMang { get; set; }
     /// <summary>Lệnh <see cref="PipeCmd.PlayInfo"/>: số phút chơi tối đa đổi được bằng điểm hiện có (null = chưa biết).</summary>
     public int? PlayMinutes { get; set; }
     /// <summary>06/11: PIN / mã sai ⇒ còn bao nhiêu lần thử.</summary>

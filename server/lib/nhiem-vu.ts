@@ -361,7 +361,8 @@ export async function nop(con: string, subId: string, b: { anh?: AnhNop[]; ghiCh
       const l = await luatLamKeHoach(t, con, s.task_id, now, s.id);
       if (conNop && l.du) throw duSoLan(l.soLan);
     }
-    if (!conNop) throw new LoiNghiepVu("da_nop", "Con đã nộp rồi, đợi Ba Mẹ nhé", 409);
+    // #1466: kèm trạng thái thật của lượt — mã này gồm cả lượt đã đóng (`het_han`, `tu_choi`), app chỉ coi là «đã gửi» khi cho_duyet / duoc_duyet
+    if (!conNop) throw Object.assign(new LoiNghiepVu("da_nop", "Con đã nộp rồi, đợi Ba Mẹ nhé", 409), { them: { trangThai: s.trang_thai } });
     // #433 B8: Ba Mẹ đã tắt việc (hoặc việc hết hạn khi Con mới «Đang làm») ⇒ đóng lượt (không kẹt «đang làm» mãi, Ba Mẹ không nhận lượt của việc đã tắt)
     const dong = !nv.bat ? "viec_da_tat" : s.trang_thai === "dang_lam" && !nv.ke_hoach_id && nv.han && new Date(nv.han) <= now ? "qua_han" : null;
     if (dong) {

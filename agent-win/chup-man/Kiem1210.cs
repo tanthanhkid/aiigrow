@@ -99,7 +99,7 @@ internal static partial class ChupMain
 
             // 2) chuyển mục bằng thanh bên
             var nav = (Dictionary<MucApp, ClayButton>)Lay(app, "_nav")!;
-            foreach (var m in new[] { MucApp.NhiemVu, MucApp.PhanQua, MucApp.TinNhan, MucApp.HomNay, MucApp.NhiemVu })
+            foreach (var m in new[] { MucApp.NhiemVu, MucApp.KeHoach, MucApp.PhanQua, MucApp.TinNhan, MucApp.HomNay, MucApp.NhiemVu })
                 kq.Add(DoChuyen("chuyen-" + m, yeu, vungApp, () => nav[m].PerformClick()));
 
             // 3) đang cuộn giữa danh sách Nhiệm vụ ⇒ sang Tin nhắn (mục mới phải hiện từ đầu, không trượt)

@@ -91,7 +91,7 @@ internal static partial class ChupMain
         // thẻ hẹp: tên phải vừa một dòng cả khi trừ nút + chip (tên không vừa thì Dong() vốn đã cắt «…», DongTenDu xuống dòng là đúng)
         foreach (var (rong, tenNgan) in new[] { (UI.Px(560), "Dọn phòng"), (UI.Px(700), TenNgan) })
         {
-            Control[] Phai() => new Control[] { KhoiApp.NutGon("Nộp ảnh", true, "camera", 40, 10.5f), KhoiApp.ChipSao("+10 sao") };
+            Control[] Phai() => new Control[] { KhoiApp.NutGon(AppConView.NutKhoe, true, "camera", 40, 10.5f), KhoiApp.ChipSao("+10 sao") };
             using var cu = KhoiApp.Dong(rong, "tick", tenNgan, "Chưa làm", null, Phai());
             using var moi = KhoiApp.DongTenDu(rong, "tick", tenNgan, "Chưa làm", null, Phai());
             string Khung(Control c) => string.Join("|", TatCa(c).Prepend(c).Select(x => $"{x.GetType().Name}{x.Bounds}"));
@@ -163,7 +163,7 @@ internal static partial class ChupMain
         if (phaiCuon && chup)
         {
             Chup(f, ten + "-cuoi");
-            Goi(f, "Bao", "Con chọn ít nhất một ảnh rồi nộp nhé.", true);
+            Goi(f, "Bao", "Con chụp hoặc chọn ít nhất một ảnh rồi gửi nhé.", true);
             var m = (Label)Lay(f, "_msg")!;
             if (!f.RectangleToScreen(f.ClientRectangle).Contains(m.RectangleToScreen(m.ClientRectangle))) Loi1415($"{ten}: câu báo dưới nút nộp không thấy được");
             // nộp xong nội dung ngắn lại ⇒ hết cuộn, nội dung về đầu

@@ -54,14 +54,32 @@ public class HocVienTests
         Assert.Equal(3, HocVienView.SoViecMo(t));
     }
 
+    [Theory]
+    [InlineData("da_nop", "{\"error\":\"da_nop\",\"trangThai\":\"cho_duyet\"}", "cho_duyet")]
+    [InlineData("da_nop", "{\"error\":\"da_nop\",\"trangThai\":\"duoc_duyet\"}", "duoc_duyet")]
+    [InlineData("da_nop", "{\"error\":\"da_nop\",\"trangThai\":\"het_han\"}", null)]   // việc bị tắt: lần nộp trước đóng lượt, bài không lưu
+    [InlineData("da_nop", "{\"error\":\"da_nop\",\"trangThai\":\"tu_choi\"}", null)]
+    [InlineData("da_nop", "{\"error\":\"da_nop\"}", null)]                              // máy chủ cũ
+    [InlineData("da_nop", null, null)]
+    [InlineData("qua_han", "{\"trangThai\":\"cho_duyet\"}", null)]
+    [InlineData(null, "{\"trangThai\":\"cho_duyet\"}", null)]
+    public void NopDaToi_ChiKhiLuotDangChoHoacDaDuyet(string? ma, string? than, string? mong) => Assert.Equal(mong, HocVienView.NopDaToi(ma, than)?.TrangThai);
+
+    [Theory]
+    [InlineData("da_nop", "{\"trangThai\":\"het_han\"}", "Bài này không gửi được. Con đóng lại rồi xem lại việc này nhé.")]
+    [InlineData("da_nop", "{\"trangThai\":\"tu_choi\"}", "Bài này không gửi được. Con đóng lại rồi xem lại việc này nhé.")]
+    [InlineData("da_nop", "{\"error\":\"da_nop\"}", "Câu máy chủ")]   // máy chủ cũ
+    [InlineData("thieu_anh", null, "Câu máy chủ")]
+    public void CauNopLoi_LuotDaDong_KhongNoiDaNop(string ma, string? than, string mong) => Assert.Equal(mong, HocVienView.CauNopLoi(ma, than, "Câu máy chủ"));
+
     [Fact]
     public void NutText_TheoTrangThai()
     {
         var t = HocVienView.Parse<HvTongQuan>(TongQuanJson)!;
         string? Nut(string id) => HocVienView.NutText(t.NhiemVu.Single(v => v.Id == id));
         Assert.Equal("Nhận việc", Nut("t1"));
-        Assert.Equal("Nộp lại", Nut("t2"));
-        Assert.Equal("Nộp bài", Nut("t3"));
+        Assert.Equal("Khoe Ba Mẹ", Nut("t2"));
+        Assert.Equal("Khoe Ba Mẹ", Nut("t3"));
         Assert.Null(Nut("t4"));
         Assert.Null(HocVienView.NutText(new HvNhiemVu { BangChung = "tu_dong", TrangThai = "san_sang" }));
     }
@@ -83,7 +101,7 @@ public class HocVienTests
     {
         Assert.Equal("Xong rồi! Sao đã vào ví.", HocVienView.NopThongBao(new HvNopKq { TrangThai = "duoc_duyet" }));
         Assert.Equal("Xong rồi! Sao nhiệm vụ trả nợ trước.", HocVienView.NopThongBao(new HvNopKq { TrangThai = "duoc_duyet" }, dangNo: true));
-        Assert.Contains("Chờ Ba Mẹ duyệt", HocVienView.NopThongBao(new HvNopKq { TrangThai = "cho_duyet" }));
+        Assert.Contains("Chờ Ba Mẹ xem", HocVienView.NopThongBao(new HvNopKq { TrangThai = "cho_duyet" }));
         Assert.Contains("giống ảnh", HocVienView.NopThongBao(new HvNopKq { TrangThai = "cho_duyet", NghiTrung = true }));
         Assert.Contains("trao quà", HocVienView.DoiThongBao(new HvDoiKq { TrangThai = "cho_trao" }, "Chọn món"));
         Assert.Contains("AG123", HocVienView.DoiThongBao(new HvDoiKq { TrangThai = "da_phat_hanh", Voucher = new HvVoucher { Ma = "AG123" } }, "Phiếu"));
