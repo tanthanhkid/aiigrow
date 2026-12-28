@@ -228,7 +228,7 @@ public sealed class SoWebTaiMay
     public double KhiNhanLuat(string? be, double? quy)
     {
         if (!string.Equals(_be, be, StringComparison.Ordinal)) return 0;
-        if (quy != _quy) { _quy = quy; _moc = _daGui; }
+        if (quy.HasValue != _quy.HasValue || Math.Abs((quy ?? 0) - (_quy ?? 0)) > 0.001) { _quy = quy; _moc = _daGui; }
         return Math.Max(0, _tong - _daGui) + Math.Min(59, Math.Max(0, _daGui - _moc));
     }
 }
