@@ -8,7 +8,8 @@ Lượt cũ cùng nhánh bị huỷ khi có lượt mới (`concurrency`).
 | `kiem` | mobile: `expo install --check`, `tsc`, `expo lint`, `node --test`; server: `tsc`, toàn bộ test (PGlite trong tiến trình); test tranh chấp `server/lib/*-pg.test.ts` và seed CI trên **Postgres 16 thật** (service) + kiểm seed bị chặn khi `NODE_ENV=production` / thiếu cờ | ~6 phút |
 | `web` | `expo export --platform web` với `EXPO_PUBLIC_API=/` (giống cổng localhost `scripts/deploy-prod.sh --chi-kiem`) → artifact `web-dist` | ~1–2 phút |
 | `giao-dien (1/6 … 6/6)` | `mobile/scripts/pha.mjs` trên Chrome headless, `PHA_SHARD=i/6` (chia xoay vòng danh sách màn và kịch bản): mỗi shard chạy cổng giao diện (màn × 320/390/390 giãn + lượt chữ dài) rồi kịch bản luồng của phần mình, song song 6 job. Có SAI / lỗi giao diện / TREO ⇒ job đỏ | xem bảng đo trong PR #tang-toc-pha |
-| `giao-dien-tong` | đỏ nếu bất kỳ shard nào đỏ / bị huỷ | ~10 giây |
+| `giao-dien (tre giao-dien)` · `giao-dien (tre luong)` | `mobile/scripts/pha-tre.mjs` cho màn Con (`/tre`), hai lượt song song: cổng giao diện và kịch bản luồng; artifact `giao-dien-tre-<lượt>` | ≤ 25 phút |
+| `giao-dien-tong` | đỏ nếu bất kỳ shard nào (kể cả hai lượt màn Con) đỏ / bị huỷ | ~10 giây |
 
 `pha.mjs` chặn mọi `/api` bằng CDP và trả dữ liệu giả — không cần máy chủ. Máy chủ thật + dữ liệu thật dùng seed bên dưới.
 

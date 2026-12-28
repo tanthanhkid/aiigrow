@@ -5,7 +5,7 @@ name: mobile
 #   web        : expo export bản web (EXPO_PUBLIC_API=/, y cổng localhost scripts/deploy-prod.sh --chi-kiem)
 #   giao-dien  : mobile/scripts/pha.mjs trên Chrome headless — chia 6 shard song song (PHA_SHARD=i/6): mỗi shard chạy cổng giao diện + kịch bản luồng
 #                của phần mình; ảnh + log làm artifact. Chạy cả trên pull_request (agent đẩy nhánh rồi chờ ~10–15 phút thay vì chạy lượt đủ trên Mac).
-#   giao-dien-tre  : mobile/scripts/pha-tre.mjs (màn Con /tre): cổng giao diện + kịch bản luồng, một job song song với 6 shard
+#   giao-dien-tre  : mobile/scripts/pha-tre.mjs (màn Con /tre): hai lượt song song (cổng giao diện · kịch bản luồng), cùng lúc với 6 shard
 #   giao-dien-tong : đỏ nếu BẤT KỲ shard nào (kể cả giao-dien-tre) đỏ / bị huỷ (một ô để đặt làm check bắt buộc)
 # Thay server.yml cũ (gộp vào job kiem).
 on:
@@ -212,12 +212,16 @@ jobs:
           retention-days: 14
 
   # #903: màn Con (/tre) — mobile/scripts/pha-tre.mjs trước đây không chạy trên CI nên kịch bản trôi theo app (23/101 đỏ mà không ai thấy).
-  # Một job riêng song song với 6 shard pha.mjs (~6 phút): cổng giao diện màn con-* rồi kịch bản luồng; cả hai lượt chạy dù lượt đầu đỏ.
+  # Song song với 6 shard pha.mjs, mỗi lượt một job: cổng giao diện màn con-* và kịch bản luồng (#1465: chạy nối nhau đã 14 phút 44 giây). Lượt này đỏ thì lượt kia vẫn chạy.
   giao-dien-tre:
     needs: web
     runs-on: ubuntu-latest
-    timeout-minutes: 15   # pha-tre.mjs không có watchdog TREO như pha.mjs: màn treo thì job dừng ở đây (lượt đủ cục bộ ~6 phút)
-    name: giao-dien (tre)
+    timeout-minutes: 25   # pha-tre.mjs không có watchdog TREO như pha.mjs: màn treo thì job dừng ở đây
+    strategy:
+      fail-fast: false
+      matrix:
+        luot: [giao-dien, luong]
+    name: giao-dien (tre ${{ matrix.luot }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
         with:
@@ -237,30 +241,27 @@ jobs:
           printf '#!/bin/sh\nexec "%s" --no-sandbox --disable-dev-shm-usage "$@"\n' "$C" > "$RUNNER_TEMP/chrome"
           chmod +x "$RUNNER_TEMP/chrome"
           sudo apt-get install -y -qq fonts-noto-color-emoji >/dev/null 2>&1 || echo "(không cài được fonts-noto-color-emoji)"
-      - name: pha-tre.mjs (giao diện màn Con, rồi kịch bản luồng)
+      - name: pha-tre.mjs lượt ${{ matrix.luot }}
+        env:
+          LUOT: ${{ matrix.luot }}
         run: |
           R="$GITHUB_WORKSPACE/bao-cao"; mkdir -p "$R/anh"
-          rc=0
-          for lt in giao-dien luong; do
-            co=""; [ "$lt" = giao-dien ] && co="--giao-dien"
-            set +e
-            GD_CHUP="$R/anh" PHA_CHUP="$R/anh" node mobile/scripts/pha-tre.mjs web-dist "$RUNNER_TEMP/chrome" $co 2>&1 | tee "$R/pha-tre-$lt.txt"
-            r=${PIPESTATUS[0]}
-            set -e
-            echo "lượt $lt: mã thoát $r"
-            [ "$r" -gt "$rc" ] && rc=$r
-          done
+          co=""; [ "$LUOT" = giao-dien ] && co="--giao-dien"
+          set +e
+          GD_CHUP="$R/anh" PHA_CHUP="$R/anh" node mobile/scripts/pha-tre.mjs web-dist "$RUNNER_TEMP/chrome" $co 2>&1 | tee "$R/pha-tre-$LUOT.txt"
+          rc=${PIPESTATUS[0]}
+          set -e
           {
-            echo "### pha-tre.mjs — mã thoát $rc"
+            echo "### pha-tre.mjs lượt $LUOT — mã thoát $rc"
             echo '```'
-            grep -hE '^(SAI|TREO)|lỗi$|LỖI|CỔNG|đạt$' "$R"/pha-tre-*.txt | head -80 || true
+            grep -hE '^(SAI|TREO)|lỗi$|LỖI|CỔNG|đạt$' "$R/pha-tre-$LUOT.txt" | head -80 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit $rc
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:
-          name: giao-dien-tre
+          name: giao-dien-tre-${{ matrix.luot }}
           path: bao-cao
           if-no-files-found: warn
           retention-days: 14
@@ -274,4 +275,4 @@ jobs:
       - name: đỏ nếu có shard nào đỏ / bị huỷ
         run: |
           echo "kết quả các shard giao-dien: ${{ needs.giao-dien.result }} · màn Con (pha-tre): ${{ needs.giao-dien-tre.result }}"
-          [ "${{ needs.giao-dien.result }}" = success ] && [ "${{ needs.giao-dien-tre.result }}" = success ] || { echo "có shard đỏ / bị huỷ / bị bỏ qua — xem artifact giao-dien-<i> của từng shard"; exit 1; }
+          [ "${{ needs.giao-dien.result }}" = success ] && [ "${{ needs.giao-dien-tre.result }}" = success ] || { echo "có shard đỏ / bị huỷ / bị bỏ qua — xem artifact giao-dien-<i> của từng shard, giao-dien-tre-<lượt> của màn Con"; exit 1; }
