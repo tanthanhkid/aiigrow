@@ -1,6 +1,6 @@
 // Bộ thành phần phía Con trên điện thoại (bố cục bản «Dịu» L16, 06/11 `docs/thiet-ke-chot/con-dt-*`, kit-diu.css; chất liệu phong cách E «Ánh kim»
 // 18/11 #396 #397 — kem neumorphism, thẻ nổi bóng đôi, ô lõm, nút vàng kim chữ navy, tiêu đề Be Vietnam Pro ExtraBold). Token ở diu.ts — không dùng token Clay của Ba Mẹ. Mỗi thành phần chép đúng một lớp của kit: .tl/.phu (chữ), .b (nút 52), .the (thẻ),
-// .ic3 (ô icon tròn 46, icon nét navy — #442/#1078), .vong (vòng giờ), .phim/.cham4 (bàn phím PIN), .pill/.hh2 (nhãn), thanh tab 4 mục, tấm trượt «Đổi bé / Đăng xuất».
+// .ic3 (ô icon tròn 46, icon nét navy — #442/#1078), .vong (vòng giờ), .phim/.cham4 (bàn phím PIN), .pill/.hh2 (nhãn), thanh tab 5 mục, tấm trượt «Đổi bé / Đăng xuất».
 import React, { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, Text, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { router } from "expo-router";
@@ -134,7 +134,7 @@ export function PillD({ chu, loai = "xam", ic }: { chu: string; loai?: LoaiPill;
   const [nen, mau] = loai === "cho" ? [D.xamNhat, D.cho] : loai === "xanh" ? [D.xanhN, D.xanhD] : loai === "vang" ? [D.vang, D.saoInk]
     : loai === "loi" ? [D.loiN, D.loi] : [D.xamNhat, D.chu2];
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 4, height: 28, paddingHorizontal: 10, borderRadius: 14, backgroundColor: nen, alignSelf: "flex-start" }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 4, minHeight: 28, paddingHorizontal: 10, borderRadius: 14, backgroundColor: nen, alignSelf: "flex-start" }}>
       {ic ? <IconNet ten={ic} co={15} mau={mau} /> : null}
       <ChuD kieu="den" co={13} mau={mau} dong={1}>{chu}</ChuD>
     </View>
@@ -335,24 +335,26 @@ export function ChonD<T extends string | number>({ ds, gia, doi, nhan, kieu = "k
 
 // ---------------------------------------------------------------- khung màn + thanh tab
 
-export type TabD = "nha" | "nhiem-vu" | "vi-qua" | "tin";
+export type TabD = "nha" | "nhiem-vu" | "ke-hoach" | "vi-qua" | "tin";
 const MUC_TAB: { ma: TabD; ic: TenIcon; chu: string }[] = [
-  { ma: "nha", ic: "nha", chu: "Hôm nay" }, { ma: "nhiem-vu", ic: "sao", chu: "Nhiệm vụ" },
+  { ma: "nha", ic: "nha", chu: "Hôm nay" }, { ma: "nhiem-vu", ic: "sao", chu: "Nhiệm vụ" }, { ma: "ke-hoach", ic: "lich", chu: "Kế hoạch" },
   { ma: "vi-qua", ic: "qua", chu: "Sao & quà" }, { ma: "tin", ic: "tin", chu: "Tin nhắn" },
 ];
 
-/** Thanh tab 4 mục (Hôm nay · Nhiệm vụ · Sao & quà · Tin nhắn): thanh kem nổi bóng đôi, mục đang chọn viên kem sẫm lõm chữ navy đậm (như tab Ba Mẹ E). */
+/** Thanh tab 5 mục (Hôm nay · Nhiệm vụ · Kế hoạch · Sao & quà · Tin nhắn): thanh kem nổi bóng đôi, mục đang chọn viên kem sẫm lõm chữ navy đậm (như tab Ba Mẹ E).
+ *  #1462: máy hẹp thì lề thanh + cỡ chữ gọn lại; chữ hệ thống phóng to thì nhãn chỉ lớn thêm 10 % rồi tự co cho vừa ô — không cắt «…». */
 export function ThanhTabD({ dang, soTin: so }: { dang: TabD; soTin?: number }) {
   const ins = useSafeAreaInsets();
   const { soTin: soCtx } = useTre();
   const soTin = so ?? soCtx;
+  const hep = useWindowDimensions().width < 380;
   return (
-    <View style={{ paddingHorizontal: 12, paddingTop: 6, paddingBottom: Math.max(ins.bottom - 4, 10), backgroundColor: D.nen }}>
-      <View accessibilityRole="tablist" style={{ flexDirection: "row", backgroundColor: D.the, borderRadius: 26, padding: 6, gap: 4, boxShadow: BONG_D.noi }}>
+    <View style={{ paddingHorizontal: hep ? 8 : 12, paddingTop: 6, paddingBottom: Math.max(ins.bottom - 4, 10), backgroundColor: D.nen }}>
+      <View accessibilityRole="tablist" style={{ flexDirection: "row", backgroundColor: D.the, borderRadius: 26, padding: hep ? 4 : 6, gap: 2, boxShadow: BONG_D.noi }}>
         {MUC_TAB.map((m) => {
           const d = m.ma === dang;
           return (
-            <Pressable key={m.ma} onPress={() => (d ? null : router.replace(`/tre/${m.ma}` as never))} accessibilityRole="tab" accessibilityState={{ selected: d }}
+            <Pressable key={m.ma} onPress={() => (d ? null : router.replace(`/tre/${m.ma}` as never))} accessibilityRole="tab" accessibilityState={{ selected: d }} aria-selected={d}
               accessibilityLabel={m.ma === "tin" && soTin ? `${m.chu}, ${soTin} tin mới` : m.chu}
               style={{ flex: 1, minWidth: 0, minHeight: 56, borderRadius: 20, alignItems: "center", justifyContent: "center", gap: 2, backgroundColor: d ? D.xanhN : "transparent", boxShadow: d ? BONG_D.lom : undefined }}>
               <View><IconNet ten={m.ic} co={26} mau={d ? D.chu : D.chu3} />
@@ -363,7 +365,8 @@ export function ThanhTabD({ dang, soTin: so }: { dang: TabD; soTin?: number }) {
                   </View>
                 ) : null}
               </View>
-              <ChuD kieu="rat" co={12} mau={d ? D.chu : D.chu2} dong={1}>{m.chu}</ChuD>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} maxFontSizeMultiplier={1.1}
+                style={{ fontFamily: FD.rat, fontSize: hep ? 11 : 12, lineHeight: 16, color: d ? D.chu : D.chu2 }}>{m.chu}</Text>
             </Pressable>
           );
         })}

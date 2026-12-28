@@ -102,6 +102,25 @@ const coBan = {
 const TEN_DAI = ["Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has", "m".repeat(90),
   "Dọn dẹp phòng ngủ, gấp chăn màn, xếp lại sách vở và quét sạch nhà trước khi Ba Mẹ về nhà"];
 const NV_DAI = { ds: TEN_DAI.map((ten, i) => nv(`td${i}`, ten, "viec_nha", 100)) };
+// #1462 «Kế hoạch»: máy chủ giả đang ở thứ Bảy 26/12/2026 (mốc cố định, không theo giờ máy chạy pha)
+const kyKh = (loai, tuNgay, denNgay) => ({ loai, tuNgay, denNgay });
+const MOC_KH = { homNay: "2026-12-26", ngayMai: "2026-12-27", tuanNay: kyKh("tuan", "2026-12-21", "2026-12-27"), tuanToi: kyKh("tuan", "2026-12-28", "2027-01-03"),
+  thangNay: kyKh("thang", "2026-12-01", "2026-12-31"), thangToi: kyKh("thang", "2027-01-01", "2027-01-31") };
+const viecKh = (id, ten, soLan, cach, o = {}) => ({ id, ten, soLan, cach, sao: null, baMeBo: false, canSua: false, nhan: null, ...o });
+const VIEC_KH = [viecKh("v1", "Tưới cây", 3, "anh"), viecKh("v2", "Tập đàn 15 phút", 3, "ghi_am"), viecKh("v3", "Vẽ một bức tranh", 1, "anh")];
+const keHoach = (o = {}) => ({ id: "kh1", con: "c1", tenCon: KEN, ...MOC_KH.tuanToi, trangThai: "cho_duyet", daDuyet: false, ban: 1, suaDuoc: true, batDauSau: 2, conNgay: 9, han: "2027-01-03T17:00:00.000Z", loiNhan: null,
+  nguoiXuLy: null, xuLyLuc: null, guiLuc: "2026-12-26T12:30:00.000Z", taoLuc: "2026-12-26T12:00:00.000Z", viec: VIEC_KH, saoToiDa: null, doi: null, ...o });
+const KH_DUYET = keHoach({ trangThai: "da_duyet", daDuyet: true, suaDuoc: false, saoToiDa: 30, nguoiXuLy: "Mẹ Lan", viec: [{ ...VIEC_KH[0], sao: 5 }, { ...VIEC_KH[1], sao: 5 }, { ...VIEC_KH[2], baMeBo: true }] });
+const KH_NHO_SUA = keHoach({ trangThai: "can_sua", loiNhan: "Tuần tới nhà mình về bà 2 ngày. Con tưới cây 2 lần thôi nhé!", nguoiXuLy: "Mẹ Lan", xuLyLuc: "2026-12-26T12:42:00.000Z",
+  viec: [{ ...VIEC_KH[0], canSua: true }, VIEC_KH[1], VIEC_KH[2]] });
+const dsKh = (...ds) => ({ moc: MOC_KH, ds });
+coBan["GET ke-hoach"] = dsKh(keHoach({ id: "kh2", ...kyKh("tuan", "2026-12-21", "2026-12-27"), trangThai: "dang_lam", daDuyet: true, batDauSau: 0, conNgay: 2 }),
+  { ...KH_DUYET, id: "kh3", ...kyKh("ngay", "2026-12-27", "2026-12-27"), batDauSau: 1, conNgay: 2 }, keHoach());
+coBan["GET ke-hoach/kh1"] = { keHoach: keHoach() };
+coBan["POST ke-hoach"] = { keHoach: keHoach() };
+coBan["POST ke-hoach/kh1/gui"] = { keHoach: keHoach({ ban: 2 }) };
+const KH_DAI = keHoach({ viec: TEN_DAI.map((ten, i) => viecKh(`d${i}`, ten, 100, "van_ban", { canSua: true })), trangThai: "can_sua", loiNhan: TEN_DAI[1], nguoiXuLy: "Mẹ Lan", xuLyLuc: "2026-12-26T12:42:00.000Z" });
+
 let kb = { ...coBan };          // "METHOD đường" → dữ liệu | { status, body } | "mat_mang"
 let matMang = false;
 const nhatKy = [];
@@ -134,6 +153,7 @@ ws.onmessage = async (e) => {
   if (request.method === "OPTIONS") return goi("Fetch.fulfillRequest", { requestId, responseCode: 204, responseHeaders: [] });
   nhatKy.push({ m: request.method, d, body, matMang, auth: request.headers?.Authorization ?? request.headers?.authorization ?? null });
   const tl = matMang ? "mat_mang" : kb[khoa];
+  if (tl?.tre) await sleep(tl.tre);                          // #1462: máy chủ trả lời chậm `tre` ms (dùng kèm {status, body})
   if (tl === "mat_mang") return goi("Fetch.failRequest", { requestId, errorReason: "InternetDisconnected" });
   const { status, data } = tl === undefined ? { status: 404, data: { error: "khong_co_duong", message: `pha-tre.mjs chưa giả ${khoa}` } }
     : tl && typeof tl === "object" && "status" in tl ? { status: tl.status, data: tl.body } : { status: 200, data: tl };
@@ -262,6 +282,18 @@ if (process.argv.includes("--giao-dien")) {
     M("con-nhiem-vu", "/tre/nhiem-vu", "Chưa làm"),
     M("con-nhiem-vu (tên dài, #1420)", "/tre/nhiem-vu", "Chưa làm", { kb: { "GET nhiem-vu": NV_DAI } }),
     M("con-nhiem-vu (trống)", "/tre/nhiem-vu", "Chưa có nhiệm vụ nào", { kb: { "GET nhiem-vu": { ds: [] } } }),
+    M("con-ke-hoach (#1462)", "/tre/ke-hoach", "Sắp tới"),
+    M("con-ke-hoach (trống, #1462)", "/tre/ke-hoach", "Con chưa có kế hoạch nào", { kb: { "GET ke-hoach": dsKh() } }),
+    M("con-lap-ke-hoach (1 ngày, #1462)", "/tre/ke-hoach/lap?loai=ngay", "Con chọn ngày nào?"),
+    M("con-lap-ke-hoach (1 tuần, #1462)", "/tre/ke-hoach/lap?loai=tuan", "Con chọn tuần nào?"),
+    M("con-lap-ke-hoach (1 tháng, #1462)", "/tre/ke-hoach/lap?loai=thang", "Con chọn tháng nào?"),
+    M("con-lap-ke-hoach (thêm việc, #1462)", "/tre/ke-hoach/lap?loai=tuan", "Con khoe với Ba Mẹ bằng cách nào?", { sau: async () => { await doi("Thêm việc"); await bamNhan("Thêm việc"); } }),
+    M("con-lap-ke-hoach (lịch, #1462)", "/tre/ke-hoach/lap?loai=ngay", "Hạn của kế hoạch là hết ngày con chọn.", { sau: async () => { await doi("Ngày khác"); await bamNhan("Ngày khác, Xem lịch"); } }),
+    M("con-ke-hoach-da-gui (#1462)", "/tre/ke-hoach/kh1", "Ba Mẹ đang xem kế hoạch của con!"),
+    M("con-ke-hoach-gui-lai (#1462)", "/tre/ke-hoach/kh1", "Ba Mẹ sẽ xem bản con vừa sửa!", { kb: { "GET ke-hoach/kh1": { keHoach: keHoach({ ban: 2, viec: [{ ...VIEC_KH[0], nhan: "doi" }, VIEC_KH[1], { ...VIEC_KH[2], nhan: "moi" }] }) } } }),
+    M("con-ke-hoach-duyet (bỏ 1 việc, #1462)", "/tre/ke-hoach/kh1", "Đã duyệt 2 việc", { kb: { "GET ke-hoach/kh1": { keHoach: KH_DUYET } } }),
+    M("con-ke-hoach-nho-sua (tên dài, #1462)", "/tre/ke-hoach/kh1", "Ba Mẹ muốn con sửa 3 việc.", { kb: { "GET ke-hoach/kh1": { keHoach: KH_DAI } } }),
+    M("con-sua-ke-hoach (tên dài, #1462)", "/tre/ke-hoach/lap?id=kh1", "Con chưa đổi gì so với bản đã gửi.", { kb: { "GET ke-hoach": dsKh(KH_DAI) } }),
     M("con-nv-chi-tiet", "/tre/nv/t0", "Hôm nay đã làm 2/3 lần"),
     M("con-nv-chi-tiet (AiiRob)", "/tre/nv/t6", "Học với AiiRob"),
     M("con-nv-dang", "/tre/dang/l9?nv=t1", "Đang đọc sách 50 trang"),
@@ -1008,6 +1040,294 @@ await kichBan("Điện thoại: «Mở máy cho Ba Mẹ» / «Gỡ máy này» �
   await bam("Gỡ máy");
   await xet(await doi("Mã chưa đúng · còn 4 lần thử", 9000), "mã sai ⇒ báo, ở lại «Mã gỡ máy»");
   await xet(!coGoi("ba-me-go-may") && (await js("localStorage.getItem(\"aiig_may\")")) !== null, "mã sai ⇒ không gỡ, token máy còn");
+});
+
+// ---------------------------------------------------------------- #1462 tab «Kế hoạch»: lập, gửi, sửa
+const postKh = (d) => nhatKy.filter((x) => x.m === "POST" && x.d === d);
+const guiKh = (d) => postKh(d).at(-1)?.body ?? {};
+const rongMan = (width) => goi("Emulation.setDeviceMetricsOverride", { width, height: 844, deviceScaleFactor: 2, mobile: true });
+const themViecKh = async (goiY, { ten, lan = 1, cach } = {}) => {
+  await bamNhan("Thêm việc");
+  await doi("Con muốn làm gì?");
+  if (goiY) await bamNhan(`Gợi ý: ${goiY}`);
+  if (ten) await go("Tên việc", ten);
+  for (let i = 1; i < lan; i++) await bamNhan("Thêm một lần");
+  if (cach) await bamNhan(cach);
+  await bam("Thêm vào kế hoạch");
+  await sleep(300);
+};
+
+await kichBan("#1462 Thanh tab 5 mục ở mọi màn có thanh tab; 320 / 360 px không cắt chữ, còn số đỏ ở Tin nhắn", async () => {
+  for (const rong of [320, 360]) {
+    await rongMan(rong);
+    for (const [duong, cho] of [["nha", "Còn 45 sao = 45 phút chơi"], ["nhiem-vu", "Chưa làm"], ["ke-hoach", "Lập kế hoạch mới"], ["vi-qua", "Đã trao"], ["tin", "Tin nhắn"]]) {
+      await di(`/tre/${duong}`);
+      await doi(cho);
+      await sleep(400);
+      const t = await js(`(() => { const h = [...document.querySelectorAll('[role=tablist]')].pop(); if (!h) return null; return [...h.querySelectorAll('[role=tab]')].map((e) => {
+        const c = [...e.querySelectorAll('div')].filter((x) => !x.children.length && x.textContent.trim().length > 2).pop(); return { nhan: e.getAttribute('aria-label'), chon: e.getAttribute('aria-selected') === 'true', cat: !c || c.scrollWidth > c.clientWidth + 1 }; }); })()`);
+      await xet(t?.map((x) => x.nhan.split(",")[0]).join("|") === "Hôm nay|Nhiệm vụ|Kế hoạch|Sao & quà|Tin nhắn" && t.every((x) => !x.cat) && t.filter((x) => x.chon).length === 1 && t[4].nhan === "Tin nhắn, 1 tin mới",
+        `${duong} @${rong}: đủ 5 mục, chữ không cắt, số ở Tin nhắn: ${JSON.stringify(t)}`);
+    }
+  }
+  await rongMan(390);
+});
+
+await kichBan("#1462 Lập kế hoạch 1 tuần: thêm / sửa / bỏ việc, số việc trên nút đổi theo, gửi hai lần liền ⇒ một kế hoạch", async () => {
+  kb["GET ke-hoach"] = dsKh();
+  await di("/tre/nha");
+  await doi("Còn 45 sao = 45 phút chơi");
+  await bam("Kế hoạch");
+  await xet(await doi("Con chưa có kế hoạch nào"), "tab Kế hoạch trống có lời mời lập");
+  await bam("1 tuần");
+  await xet(await doi("Con chọn tuần nào?") && await doi("Hạn: hết Chủ Nhật 3/1") && await doi("Tuần sau nữa"), "1 tuần ⇒ ba tuần để chọn + hạn");
+  await xet((await nutMo("Gửi Ba Mẹ duyệt")) === true, "chưa có việc ⇒ nút gửi mờ");
+  await xet((await chu()).includes("Ba Mẹ sẽ chọn số sao cho từng việc."), "có câu Ba Mẹ chọn sao");
+  await bamNhan("Thêm việc");
+  await doi("Con muốn làm gì?");
+  await xet(await doi("từ thứ Hai 28/12 tới hết Chủ Nhật 3/1.") && !/buổi sáng|buổi tối|mấy giờ|thứ mấy|bao nhiêu sao/i.test(await chu()), "không hỏi sáng, tối, giờ, thứ mấy, sao");
+  await xet((await nutMo("Thêm vào kế hoạch")) === true && (await nutMo("Bớt một lần")) === true, "chưa có tên ⇒ chưa thêm được; số lần không xuống dưới 1");
+  await bamNhan("Gợi ý: Tập đàn");
+  await xet(await js(`document.querySelectorAll('[role=radio][aria-checked=true][aria-label="Thu tiếng"]').length === 1 && [...document.querySelectorAll('[role=radio][aria-checked=true]')].filter((e) => ["Chụp hình", "Thu tiếng", "Viết vài câu"].includes(e.getAttribute("aria-label"))).length === 1`), "bấm gợi ý ⇒ điền tên, chọn đúng một cách khoe");
+  await bamNhan("Thêm một lần");
+  await bam("Thêm vào kế hoạch");
+  await xet(await doi("Gửi Ba Mẹ duyệt · 1 việc") && await doi("2 lần · thu tiếng"), "thêm việc ⇒ nút ghi 1 việc");
+  await themViecKh(null, { ten: "Dọn góc học tập" });
+  await themViecKh("Vẽ tranh", { cach: "Viết vài câu" });
+  await xet(await doi("Gửi Ba Mẹ duyệt · 3 việc"), "ba việc");
+  await bamNhan("Sửa Dọn góc học tập");
+  await doi("Sửa việc");
+  await bamNhan("Thêm một lần");
+  await bam("Lưu việc này");
+  await xet(await doi("2 lần · chụp hình") && await doi("Gửi Ba Mẹ duyệt · 3 việc"), "sửa việc ⇒ dòng đổi, số việc giữ nguyên");
+  await bamNhan("Bỏ Vẽ một bức tranh");
+  await xet(await doi("Gửi Ba Mẹ duyệt · 2 việc"), "bỏ việc ⇒ 2 việc");
+  await bamNhan("Tuần sau nữa, 4/1 – 10/1");
+  await xet(await doi("Hạn: hết Chủ Nhật 10/1"), "đổi tuần ⇒ hạn đổi");
+  const r = await js(`(() => { const e = [...document.querySelectorAll("[role=button]")].filter((x) => x.getAttribute("aria-label") === "Gửi Ba Mẹ duyệt · 2 việc").pop(); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
+  if (r) await Promise.all(["mousePressed", "mouseReleased", "mousePressed", "mouseReleased"].map((type) => goi("Input.dispatchMouseEvent", { type, x: r.x, y: r.y, button: "left", clickCount: 1 })));
+  await xet(await doi("Ba Mẹ đang xem kế hoạch của con!", 9000) && await doi("Sửa kế hoạch"), "gửi xong ⇒ «Đã gửi Ba Mẹ», còn nút Sửa kế hoạch");
+  await sleep(600);
+  const b = guiKh("ke-hoach");
+  await xet(postKh("ke-hoach").length === 1, `bấm hai lần ⇒ một lời gửi (thấy ${postKh("ke-hoach").length})`);
+  await xet(b.gui === true && !!b.khoa && b.loai === "tuan" && b.ngay === "2027-01-04" && JSON.stringify(b.viec) === JSON.stringify([{ ten: "Tập đàn 15 phút", soLan: 2, cach: "ghi_am" }, { ten: "Dọn góc học tập", soLan: 2, cach: "anh" }]), `đúng nội dung: ${JSON.stringify(b)}`);
+  await bam("Về Kế hoạch");
+  await xet(await doi("Lập kế hoạch mới") && !(await chu()).includes("Con đang lập dở"), "về tab, bản nháp đã gửi không còn");
+});
+
+await kichBan("#1462 Kế hoạch 1 ngày (Ngày khác trên lịch, ngày đã qua không chọn được) và 1 tháng", async () => {
+  await di("/tre/ke-hoach/lap?loai=ngay");
+  await xet(await doi("Con chọn ngày nào?") && await doi("Hạn: hết ngày 27/12"), "mặc định ngày mai");
+  await bamNhan("Ngày khác, Xem lịch");
+  await xet(await doi("Tháng 12 năm 2026") && (await nutMo("thứ Sáu 25/12")) === true && (await nutMo("thứ Bảy 26/12")) === false && (await nutMo("Tháng trước")) === true, "ngày đã qua và tháng đã qua bị khoá");
+  await bamNhan("thứ Sáu 25/12");
+  await xet((await nutMo("Chọn Chủ Nhật 27/12")) === false, "bấm ngày đã qua không đổi lựa chọn");
+  await bamNhan("Tháng sau");
+  await doi("Tháng 1 năm 2027");
+  await bamNhan("thứ Bảy 2/1");
+  await bam("Chọn thứ Bảy 2/1");
+  await xet(await doi("Hạn: hết ngày 2/1") && await doi("thứ Bảy 2/1"), "chọn trên lịch ⇒ hạn theo ngày đó");
+  await themViecKh("Tưới cây");
+  await bam("Gửi Ba Mẹ duyệt · 1 việc");
+  await doi("Ba Mẹ đang xem kế hoạch của con!", 9000);
+  await xet(guiKh("ke-hoach").loai === "ngay" && guiKh("ke-hoach").ngay === "2027-01-02", "gửi kế hoạch 1 ngày đã chọn trên lịch");
+  await di("/tre/ke-hoach/lap?loai=ngay");
+  await doi("Con chọn ngày nào?");
+  await themViecKh("Tưới cây");
+  await bam("1 tháng");
+  await xet(await doi("Con chọn tháng nào?") && await doi("Hạn: hết ngày 31/1") && await doi("Gửi Ba Mẹ duyệt · 1 việc"), "đổi sang 1 tháng ⇒ chỗ chọn + hạn đổi, việc còn nguyên");
+  await bamNhan("Tháng này, đến 31/12");
+  await themViecKh("Đọc sách");
+  await bam("Gửi Ba Mẹ duyệt · 2 việc");
+  await doi("Ba Mẹ đang xem kế hoạch của con!", 9000);
+  await xet(guiKh("ke-hoach").loai === "thang" && guiKh("ke-hoach").ngay === "2026-12-01" && guiKh("ke-hoach").viec[1]?.cach === "van_ban", "gửi kế hoạch 1 tháng");
+});
+
+await kichBan("#1462 Mất mạng khi gửi ⇒ báo chưa gửi được, việc còn nguyên; thoát ra vẫn giữ nháp; gửi lại cùng khoá, 409 da_gui ⇒ giữ id từng việc", async () => {
+  await di("/tre/ke-hoach");
+  await doi("Lập kế hoạch mới");
+  await bam("1 tuần");
+  await doi("Con chọn tuần nào?");
+  await themViecKh("Tưới cây", { lan: 3 });
+  await themViecKh("Tập đàn", { lan: 3 });
+  kb["POST ke-hoach"] = "mat_mang";
+  await bam("Gửi Ba Mẹ duyệt · 2 việc");
+  await xet(await doi("Chưa gửi được vì mất mạng.") && await doi("Gửi Ba Mẹ duyệt · 2 việc") && await doi("Tập đàn 15 phút"), "báo chưa gửi được, hai việc còn nguyên");
+  const khoa = guiKh("ke-hoach").khoa;
+  await bamNhan("Quay lại");
+  await xet(await doi("Con đang lập dở") && await doi("Kế hoạch 1 tuần · 2 việc · chưa gửi Ba Mẹ"), "thoát ra ⇒ còn bản nháp");
+  await goi("Page.reload");
+  await sleep(1500);
+  await doi("Con đang lập dở");
+  await bam("Lập tiếp");
+  await xet(await doi("Gửi Ba Mẹ duyệt · 2 việc"), "mở lại trang vẫn lập tiếp được");
+  // lần gửi trước thật ra đã tới máy chủ; con sửa số lần rồi gửi tiếp
+  await bamNhan("Sửa Tưới cây");
+  await doi("Sửa việc");
+  await bamNhan("Bớt một lần");
+  await bam("Lưu việc này");
+  await doi("2 lần · chụp hình");
+  kb["POST ke-hoach"] = { status: 409, body: { error: "da_gui", message: "Kế hoạch này đã gửi rồi", id: "kh1", ban: 1, trangThai: "cho_duyet" } };
+  kb["GET ke-hoach/kh1"] = { keHoach: keHoach({ viec: VIEC_KH.slice(0, 2) }) };
+  await bam("Gửi Ba Mẹ duyệt · 2 việc");
+  await xet(await doi("Đã gửi Ba Mẹ", 9000), "gửi tiếp được, không báo lỗi cho con");
+  const b = guiKh("ke-hoach/kh1/gui");
+  await xet(guiKh("ke-hoach").khoa === khoa && b.ban === 1 && JSON.stringify(b.viec) === JSON.stringify([{ id: "v1", ten: "Tưới cây", soLan: 2, cach: "anh" }, { id: "v2", ten: "Tập đàn 15 phút", soLan: 3, cach: "ghi_am" }]), `cùng khoá, giữ id từng việc: ${JSON.stringify(b)}`);
+});
+
+await kichBan("#1462 Sửa kế hoạch chờ duyệt: nhãn Đã đổi / Mới thêm, bỏ rồi lấy lại, gửi lại", async () => {
+  await di("/tre/ke-hoach/kh1");
+  await doi("Ba Mẹ đang xem kế hoạch của con!");
+  await bam("Sửa kế hoạch");
+  await xet(await doi("Con chưa đổi gì so với bản đã gửi.") && (await nutMo("Gửi lại cho Ba Mẹ · 3 việc")) === true, "chưa đổi gì ⇒ chưa gửi lại được");
+  await bamNhan("Sửa Tưới cây");
+  await doi("Sửa việc");
+  await bamNhan("Bớt một lần");
+  await bam("Lưu việc này");
+  await xet(await doi("Đã đổi") && await doi("2 lần, trước là 3 lần"), "đổi số lần ⇒ «Đã đổi», nói trước là mấy lần");
+  await themViecKh(null, { ten: "Đi bơi" });
+  await xet(await doi("Mới thêm") && await doi("Gửi lại cho Ba Mẹ · 4 việc"), "thêm việc ⇒ «Mới thêm»");
+  await bamNhan("Bỏ Vẽ một bức tranh");
+  await xet(await doi("Con đã bỏ") && await doi("Gửi lại cho Ba Mẹ · 3 việc"), "bỏ việc ⇒ còn dòng để lấy lại");
+  await bamNhan("Lấy lại Vẽ một bức tranh");
+  await xet(await doi("Gửi lại cho Ba Mẹ · 4 việc") && !(await chu()).includes("Con đã bỏ"), "lấy lại được");
+  await bamNhan("Bỏ Vẽ một bức tranh");
+  await doi("Gửi lại cho Ba Mẹ · 3 việc");
+  kb["GET ke-hoach/kh1"] = { keHoach: keHoach({ ban: 2, viec: [{ ...VIEC_KH[0], soLan: 2, nhan: "doi" }, VIEC_KH[1], viecKh("v5", "Đi bơi", 1, "anh", { nhan: "moi" })] }) };
+  await bam("Gửi lại cho Ba Mẹ · 3 việc");
+  await xet(await doi("Đã gửi lại", 9000) && await doi("Ba Mẹ sẽ xem bản con vừa sửa!") && await doi("Đã đổi") && await doi("Mới thêm"), "màn Đã gửi lại có đủ nhãn");
+  const b = guiKh("ke-hoach/kh1/gui");
+  await xet(b.ban === 1 && JSON.stringify(b.viec) === JSON.stringify([{ id: "v1", ten: "Tưới cây", soLan: 2, cach: "anh" }, { id: "v2", ten: "Tập đàn 15 phút", soLan: 3, cach: "ghi_am" }, { ten: "Đi bơi", soLan: 1, cach: "anh" }]), `gửi đủ danh sách, việc cũ giữ id: ${JSON.stringify(b)}`);
+});
+
+await kichBan("#1462 Đang sửa mà Ba Mẹ vừa duyệt ⇒ báo và mở bản đã duyệt, không gửi đè; Ba Mẹ bỏ 1 việc ⇒ gạch + «Ba Mẹ bỏ», không còn nút sửa", async () => {
+  await di("/tre/ke-hoach/lap?id=kh1");
+  await doi("Gửi lại cho Ba Mẹ · 3 việc");
+  await bamNhan("Bỏ Tập đàn 15 phút");
+  await doi("Gửi lại cho Ba Mẹ · 2 việc");
+  kb["POST ke-hoach/kh1/gui"] = { status: 409, body: { error: "da_duyet", message: "Ba Mẹ đã duyệt kế hoạch này rồi", ban: 1 } };
+  kb["GET ke-hoach/kh1"] = { keHoach: KH_DUYET };
+  await bam("Gửi lại cho Ba Mẹ · 2 việc");
+  await xet(await doi("Ba Mẹ vừa duyệt kế hoạch này rồi", 9000) && await doi("Ba Mẹ duyệt rồi!"), "báo cho con và mở bản đã duyệt");
+  await xet(postKh("ke-hoach/kh1/gui").length === 1, "không gửi đè lần nữa");
+  const c = await chu();
+  await xet(c.includes("Đã duyệt 2 việc") && c.includes("Ba Mẹ bỏ") && c.includes("3 lần · mỗi lần 5 sao") && c.includes("+15") && c.includes("Làm đủ 6 lần được 30 sao") && c.includes("Thứ Hai 28/12 mình mới bắt đầu nhé."), "đủ số việc, sao từng việc, tổng sao, ngày bắt đầu");
+  await xet(await js(`[...document.querySelectorAll("div")].some((e) => !e.children.length && e.textContent === "Vẽ một bức tranh" && getComputedStyle(e).textDecorationLine === "line-through")`), "việc bị bỏ có gạch ngang");
+  await xet((await nutMo("Sửa kế hoạch")) === null, "đã duyệt ⇒ không còn nút sửa");
+});
+
+/** Lập 1 tuần với một việc «Tưới cây» từ tab Kế hoạch, dừng trước khi gửi. */
+const lapMotViec = async () => {
+  await di("/tre/ke-hoach");
+  await doi("Lập kế hoạch mới");
+  await bam("1 tuần");
+  await doi("Con chọn tuần nào?");
+  await themViecKh("Tưới cây");
+  await doi("Gửi Ba Mẹ duyệt · 1 việc");
+};
+await kichBan("#1462 Lần gửi trước mất phản hồi, Ba Mẹ đã duyệt: việc con đang lập vẫn còn, gửi thành kế hoạch mới", async () => {
+  await lapMotViec();
+  kb["POST ke-hoach"] = { status: 409, body: { error: "da_gui", message: "Kế hoạch này đã gửi rồi", id: "kh1", ban: 1, trangThai: "da_duyet" } };
+  kb["GET ke-hoach/kh1"] = { keHoach: KH_DUYET };
+  await bam("Gửi Ba Mẹ duyệt · 1 việc");
+  await xet(await doi("Các việc con vừa ghi vẫn còn trong bản nháp", 9000), "nói rõ phần đang lập còn trong bản nháp");
+  const cu = guiKh("ke-hoach").khoa;
+  await bam("Về Kế hoạch");
+  await xet(await doi("Kế hoạch 1 tuần · 1 việc · chưa gửi Ba Mẹ"), "tab còn bản nháp");
+  await bam("Lập tiếp");
+  await doi("Gửi Ba Mẹ duyệt · 1 việc");
+  kb["POST ke-hoach"] = coBan["POST ke-hoach"];
+  await bam("Gửi Ba Mẹ duyệt · 1 việc");
+  await sleep(800);
+  await xet(postKh("ke-hoach").length === 2 && !!guiKh("ke-hoach").khoa && guiKh("ke-hoach").khoa !== cu && !postKh("ke-hoach/kh1/gui").length, "gửi lại với khoá mới, không đụng kế hoạch đã duyệt");
+});
+
+await kichBan("#1462 Màn lập mở qua 0 giờ: ngày đã qua ⇒ lấy lại mốc ngày, việc còn nguyên, gửi được", async () => {
+  await di("/tre/ke-hoach/lap?loai=ngay");
+  await doi("Con chọn ngày nào?");
+  await bamNhan("Hôm nay, 26/12");
+  await themViecKh("Tưới cây");
+  kb["POST ke-hoach"] = { status: 400, body: { error: "khoang_da_qua", message: "Khoảng này đã qua rồi, con chọn ngày khác nhé" } };
+  kb["GET ke-hoach"] = { moc: { ...MOC_KH, homNay: "2026-12-27", ngayMai: "2026-12-28" }, ds: [] };
+  await bam("Gửi Ba Mẹ duyệt · 1 việc");
+  await xet(await doi("Đã sang ngày mới", 9000) && await doi("Hạn: hết ngày 28/12") && await doi("Gửi Ba Mẹ duyệt · 1 việc"), "báo đã sang ngày mới, chọn lại ngày, việc còn nguyên");
+  kb["POST ke-hoach"] = coBan["POST ke-hoach"];
+  await bamNhan("Hôm nay, 27/12");
+  await bam("Gửi Ba Mẹ duyệt · 1 việc");
+  await sleep(800);
+  await xet(guiKh("ke-hoach").ngay === "2026-12-27", "gửi với ngày mới");
+});
+
+await kichBan("#1462 Thoát ra lúc đang gửi ⇒ gửi xong tab bỏ thẻ «đang lập dở», không kéo con sang màn khác", async () => {
+  await lapMotViec();
+  kb["POST ke-hoach"] = { status: 200, body: { keHoach: keHoach() }, tre: 3500 };
+  await bam("Gửi Ba Mẹ duyệt · 1 việc");
+  await bamNhan("Quay lại");
+  await xet(await doi("Con đang lập dở", 2500), "đang gửi: tab còn thẻ nháp");
+  await sleep(3500);
+  await xet(!(await chu()).includes("Con đang lập dở") && (await js("location.pathname")) === "/tre/ke-hoach", "gửi xong: hết thẻ nháp, vẫn ở tab Kế hoạch");
+});
+
+await kichBan("#1462 Hai bé một máy: nháp của bé này không hiện ở bé kia", async () => {
+  await lapMotViec();
+  await bamNhan("Quay lại");
+  await xet(await doi("Con đang lập dở"), "bé thứ nhất có nháp");
+  kb["GET toi"] = toi({ id: "c2", ten: BILL });
+  await goi("Page.reload");
+  await sleep(1500);
+  await doi("Lập kế hoạch mới");
+  await sleep(500);
+  await xet(!(await chu()).includes("Con đang lập dở"), "bé thứ hai không thấy nháp đó");
+  kb["GET toi"] = toi();
+  await goi("Page.reload");
+  await sleep(1500);
+  await xet(await doi("Con đang lập dở"), "bé thứ nhất quay lại vẫn còn");
+});
+
+await kichBan("#1462 Ba Mẹ nhờ sửa lúc con đang mở màn sửa ⇒ giữ phần con sửa, cho xem lời Ba Mẹ, con tự bấm gửi lại", async () => {
+  await di("/tre/ke-hoach/lap?id=kh1");
+  await doi("Gửi lại cho Ba Mẹ · 3 việc");
+  await bamNhan("Bỏ Tập đàn 15 phút");
+  await doi("Gửi lại cho Ba Mẹ · 2 việc");
+  kb["POST ke-hoach/kh1/gui"] = { status: 409, body: { error: "duoc_nho_sua", message: "Ba Mẹ vừa nhờ con sửa", ban: 1, trangThai: "can_sua" } };
+  kb["GET ke-hoach/kh1"] = { keHoach: KH_NHO_SUA };
+  kb["GET ke-hoach"] = dsKh(KH_NHO_SUA);
+  await bam("Gửi lại cho Ba Mẹ · 2 việc");
+  await xet(await doi("Phần con đang sửa vẫn còn", 9000) && await doi("Tuần tới nhà mình về bà 2 ngày."), "hiện lời Ba Mẹ, nói phần sửa vẫn còn");
+  await xet(postKh("ke-hoach/kh1/gui").length === 1 && guiKh("ke-hoach/kh1/gui").trangThai === "cho_duyet", "gửi kèm trạng thái con đang thấy, không tự gửi lại");
+  kb["POST ke-hoach/kh1/gui"] = coBan["POST ke-hoach/kh1/gui"];
+  await bam("Sửa kế hoạch");
+  await xet(await doi("Gửi lại cho Ba Mẹ · 2 việc") && await doi("Con đã bỏ"), "phần con sửa còn nguyên");
+  await bam("Gửi lại cho Ba Mẹ · 2 việc");
+  await sleep(800);
+  await xet(postKh("ke-hoach/kh1/gui").length === 2 && guiKh("ke-hoach/kh1/gui").trangThai === "can_sua", "con bấm gửi lại thì mới gửi");
+});
+
+await kichBan("#1462 Ba Mẹ nhờ sửa ⇒ lời Ba Mẹ ngay dưới việc cần sửa, bấm sửa được", async () => {
+  kb["GET ke-hoach/kh1"] = { keHoach: KH_NHO_SUA };
+  kb["GET ke-hoach"] = dsKh(KH_NHO_SUA);
+  await di("/tre/ke-hoach");
+  await xet(await doi("Cần sửa 1 việc"), "tab ghi cần sửa mấy việc");
+  await bamNhan("Tuần tới · 28/12 – 3/1. 3 việc · Ba Mẹ nhờ sửa");
+  await xet(await doi("Ba Mẹ muốn con sửa 1 việc."), "mở kế hoạch được nhờ sửa");
+  const viTri = await js(`(() => { const y = (t) => [...document.querySelectorAll("div")].filter((e) => !e.children.length && e.textContent.startsWith(t) && e.getBoundingClientRect().height > 0).pop()?.getBoundingClientRect().top ?? -1;
+    return [y("Tưới cây"), y("Tuần tới nhà mình"), y("Tập đàn 15 phút")]; })()`);
+  await xet(viTri[0] > 0 && viTri[0] < viTri[1] && viTri[1] < viTri[2], `lời nhắn nằm giữa việc cần sửa và việc kế tiếp: ${viTri}`);
+  await bam("Sửa kế hoạch");
+  await xet(await doi("Con chưa đổi gì so với bản đã gửi.") && await doi("Tuần tới nhà mình về bà 2 ngày."), "màn sửa vẫn thấy lời Ba Mẹ");
+});
+
+await kichBan("#1462 Tên việc rất dài ở 320 / 360 px: không tràn ngang, còn đủ nút Sửa / Bỏ trong màn", async () => {
+  kb["GET ke-hoach"] = dsKh(KH_DAI);
+  for (const rong of [320, 360]) {
+    await rongMan(rong);
+    await di("/tre/ke-hoach/lap?id=kh1");
+    await doi("Con chưa đổi gì so với bản đã gửi.");
+    await sleep(400);
+    const o = await js(`({ ngang: document.documentElement.scrollWidth <= innerWidth + 1, nut: [...document.querySelectorAll("[role=button]")].filter((e) => /^(Sửa|Bỏ) /.test(e.getAttribute("aria-label") ?? "")).map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0 && b.left >= 0 && b.right <= innerWidth).length })`);
+    await xet(o?.ngang && o.nut === 6, `@${rong}: ${JSON.stringify(o)}`);
+  }
+  await rongMan(390);
 });
 
 ws.close();
