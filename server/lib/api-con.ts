@@ -53,7 +53,6 @@ export async function xuLyCon(req: Request, p: string[]): Promise<Response> {
     }
     if (d === "chao" && post) return json({ diemChaoMung: await chaoMung(c.id) });
     if (d === "nhiem-vu" && get) return json({ ds: await nv.nvCuaCon(c.id) });
-    if (p[0] === "nhiem-vu" && p[2] === "bat-dau" && post) return json({ luot: await nv.batDau(c.id, p[1]) });
     if (p[0] === "luot" && p[2] === "nop" && post) return json(await nv.nop(c.id, p[1], { anh: b.anh, ghiChu: b.ghiChu }));
     if (d === "luot" && get)
       return json({ ds: await q(`select s.id, s.trang_thai, s.diem, s.ly_do, s.loi_khen, s.nop_luc, t.ten from submissions s join tasks t on t.id = s.task_id

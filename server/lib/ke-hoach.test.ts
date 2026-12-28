@@ -266,7 +266,7 @@ test("tới hạn mà chưa duyệt ⇒ hết hạn đúng 0 giờ hôm sau; duy
   assert.equal((await bme(nha, `ke-hoach/${k2.id}`, undefined, quaHan)).body.keHoach.trangThai, "het_han");
 });
 
-test("nhiệm vụ mỗi ngày không lẫn việc của kế hoạch; chưa nộp được bài của kế hoạch", async () => {
+test("nhiệm vụ mỗi ngày không lẫn việc của kế hoạch, cả khi con đang làm dở việc đó", async () => {
   const { con, ...nha } = await nhaMoi(), tok = await taoPhien(nha.bm);
   const em = await g.taoCon(nha.fam, { ten: "Bình" });
   await nv.taoNv(nha.fam, { ten: "Đánh răng", diem: 5, bang_chung: "xong", giao_cho: con });
@@ -280,11 +280,8 @@ test("nhiệm vụ mỗi ngày không lẫn việc của kế hoạch; chưa n�
   assert.ok(!JSON.stringify(await xemDanhMuc(nha.fam, con, true)).includes("Viết thư cho bà"));
   await nv.chanTrungTen(nha.fam, "Rửa chén", [con]);                              // Ba Mẹ vẫn giao được việc thường cùng tên
   const task = (await one<{ id: string }>(`select id from tasks where ke_hoach_id = $1 and ten = 'Rửa chén'`, [k.id]))!.id;
-  await assert.rejects(nv.batDau(con, task), { ma: "khong_thay" });
-  const sub = newId();
-  await q(`insert into submissions(id, task_id, child_id, trang_thai, bat_dau_luc) values ($1,$2,$3,'dang_lam',$4)`, [sub, task, con, NOW]);
-  await assert.rejects(nv.nop(con, sub, { ghiChu: "xong rồi" }, NOW), { ma: "ke_hoach_chua_mo" });
-  await q(`delete from submissions where id = $1`, [sub]);
+  await nv.batDau(con, task, NOW);                                                // làm bài của kế hoạch: lam-ke-hoach.test.ts
+  assert.deepEqual((await nv.nvCuaCon(con, NOW, { kemTuCham: true })).map((x) => x.ten), ["Đánh răng"]);
   // «Giống <con trước>» thay việc của Con đích: việc kế hoạch không bị xoá, không bị chép sang bé khác
   await chepThietLap(nha.fam, con, { tu: em }, nha.bm);
   await chepThietLap(nha.fam, em, { tu: con }, nha.bm);

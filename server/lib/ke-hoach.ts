@@ -3,11 +3,12 @@
 // Mỗi lần con gửi tăng `ban`; Ba Mẹ duyệt / nhờ sửa kèm số bản đang xem ⇒ khác bản mới nhất là 409 `da_sua_ban_moi`.
 // «Đang làm» và «Hết hạn» không lưu: tính lúc đọc theo NGÀY của gia đình (trangThaiHien) nên cron trễ không làm sai.
 // Khoá theo một thứ tự: dòng Con (khoaCon) → dòng kế hoạch — như nhiem-vu.ts (tasks.giao_cho cũng cần khoá dòng Con ⇒ ngược lại là deadlock).
-// Duyệt ⇒ mỗi việc giữ lại một dòng `tasks` có `ke_hoach_id`; mọi danh sách nhiệm vụ thường lọc `ke_hoach_id is null`. Làm bài, chọn lại, xoá: #1464.
+// Duyệt ⇒ mỗi việc giữ lại một dòng `tasks` có `ke_hoach_id`; mọi danh sách nhiệm vụ thường lọc `ke_hoach_id is null`. Luật làm bài (ngày, số lần): luot-ke-hoach.ts (#1464).
 import { after } from "next/server";
 import { json } from "./api.ts";
 import { newId, one, q, tx, type Q } from "./db.ts";
 import { LoiNghiepVu } from "./loi.ts";
+import { tinhViec, type LuotViec } from "./luot-ke-hoach.ts";
 import { congNgay, dauNgayUtc, dauTuan, gioDiaPhuong } from "./gio.ts";
 import { khoaCon } from "./vi.ts";
 import { ghiSuKien } from "./nhat-ky.ts";
@@ -26,8 +27,8 @@ type ViecVao = NoiDung & { id: string | null };
 type ViecBan = NoiDung & { id: string };
 type Doi = { them: ViecBan[]; doi: { id: string; truoc: NoiDung; sau: NoiDung }[]; bo: ViecBan[]; khoang: { truoc: Khoang; sau: Khoang } | null };
 type HangKh = { id: string; family_id: string; child_id: string; loai: Loai; tu_ngay: string; den_ngay: string; trang_thai: TrangThaiLuu; ban: number;
-  loi_nhan: string | null; nguoi_xu_ly: string | null; xu_ly_luc: Date | null; gui_luc: Date | null; created_at: Date };
-type HangViec = { id: string; ke_hoach_id: string; ten: string; so_lan: number; cach: Cach; sao: number | null; ba_me_bo: boolean; can_sua: boolean };
+  loi_nhan: string | null; nguoi_xu_ly: string | null; xu_ly_luc: Date | null; gui_luc: Date | null; created_at: Date; chon_lai_tu: string | null };
+type HangViec = { id: string; ke_hoach_id: string; ten: string; so_lan: number; cach: Cach; sao: number | null; ba_me_bo: boolean; can_sua: boolean; task_id: string | null };
 
 const TEN_TOI_DA = 90;        // như tên nhiệm vụ (nhiem-vu.ts)
 const SO_LAN_TOI_DA = 100;
@@ -141,8 +142,8 @@ export function soBan(cu: ViecBan[], moi: ViecBan[], kCu: Khoang, kMoi: Khoang):
 
 // ---------------------------------------------------------------- đọc / ghi hàng
 
-const COT_KH = "id, family_id, child_id, loai, tu_ngay, den_ngay, trang_thai, ban, loi_nhan, nguoi_xu_ly, xu_ly_luc, gui_luc, created_at";
-const COT_VIEC = "id, ke_hoach_id, ten, so_lan, cach, sao, ba_me_bo, can_sua";
+const COT_KH = "id, family_id, child_id, loai, tu_ngay, den_ngay, trang_thai, ban, loi_nhan, nguoi_xu_ly, xu_ly_luc, gui_luc, created_at, chon_lai_tu";
+const COT_VIEC = "id, ke_hoach_id, ten, so_lan, cach, sao, ba_me_bo, can_sua, task_id";
 
 async function muiGio(t: Q, fam: string) {
   return (await t<{ tz: string }>(`select tz from families where id = $1`, [fam]))[0]?.tz ?? "Asia/Ho_Chi_Minh";
@@ -228,7 +229,15 @@ async function guiTrongTx(t: Q, kh: HangKh, b: Record<string, unknown>, homNay: 
   return { id: kh.id, vuaGui: { fam: kh.family_id, con: kh.child_id, id: kh.id, ban: r[0].ban, khoang, soViec: moi.length } };
 }
 
-/** Con lập kế hoạch: lưu nháp, hoặc lưu và gửi luôn (`gui: true`). `khoa` (app sinh một lần cho mỗi kế hoạch) ⇒ gọi lại không ra kế hoạch thứ hai. */
+/** Kế hoạch cũ con chọn lại: của đúng bé này, chưa xoá, đã hết hạn. */
+async function khChonLai(t: Q, con: string, id: string, homNay: string) {
+  const kh = await khoaKhCuaCon(t, con, id), trangThai = trangThaiHien(kh, homNay);
+  if (trangThai !== "het_han") throw loiKem("chua_het_han", "Kế hoạch hết hạn rồi mới chọn lại được nhé", { trangThai });
+  return kh.id;
+}
+
+/** Con lập kế hoạch: lưu nháp, hoặc lưu và gửi luôn (`gui: true`). `khoa` (app sinh một lần cho mỗi kế hoạch) ⇒ gọi lại không ra kế hoạch thứ hai.
+ *  `chonLaiTu` (#1464) = lập từ kế hoạch cũ đã hết hạn: không kèm `viec` thì chép tên, số lần, cách khoe của các việc được giữ; không chép sao, bản cũ giữ nguyên. */
 export async function lapKeHoach(con: string, b: Record<string, unknown>, now = new Date()): Promise<KetQua> {
   const khoa = typeof b.khoa === "string" ? b.khoa.trim() : "";
   if (!khoa || khoa.length > 64) throw new LoiNghiepVu("thieu_khoa", "Thiếu mã của lần lập kế hoạch");
@@ -248,8 +257,10 @@ export async function lapKeHoach(con: string, b: Record<string, unknown>, now = 
       kiemKhoang(k, homNay);
       const dang = (await t<{ n: number }>(`select count(*)::int as n from ke_hoach where child_id = $1 and an_luc is null and den_ngay >= $2`, [con, homNay]))[0].n;
       if (dang >= KE_HOACH_TOI_DA) throw new LoiNghiepVu("nhieu_ke_hoach", "Con đang có nhiều kế hoạch quá, làm bớt rồi lập thêm nhé", 409);
-      await t(`insert into ke_hoach(id, family_id, child_id, loai, tu_ngay, den_ngay, khoa_tao, created_at, updated_at) values ($1,$2,$3,$4,$5,$6,$7,$8,$8)`,
-        [newId(), fam, con, k.loai, k.tuNgay, k.denNgay, khoa, now]);
+      const tu = typeof b.chonLaiTu === "string" && b.chonLaiTu ? await khChonLai(t, con, b.chonLaiTu, homNay) : null;
+      if (tu && b.viec === undefined) b = { ...b, viec: (await viecCua(t, tu)).filter((x) => !x.ba_me_bo).map((x) => noiDung(thanhBan(x))) };
+      await t(`insert into ke_hoach(id, family_id, child_id, loai, tu_ngay, den_ngay, khoa_tao, created_at, updated_at, chon_lai_tu) values ($1,$2,$3,$4,$5,$6,$7,$8,$8,$9)`,
+        [newId(), fam, con, k.loai, k.tuNgay, k.denNgay, khoa, now, tu]);
       kh = (await theoKhoa())[0];
     }
     if (b.gui === true) return guiTrongTx(t, kh, { ...b, ban: 0 }, homNay, now);
@@ -269,12 +280,17 @@ export async function luuNhap(con: string, id: string, b: Record<string, unknown
   });
 }
 
-/** Con bỏ bản nháp. Chỉ nháp: Ba Mẹ chưa từng thấy nên xoá hẳn; đã gửi ⇒ 409. */
-export async function xoaNhap(con: string, id: string) {
+/** Con xoá kế hoạch. Nháp: Ba Mẹ chưa từng thấy nên xoá hẳn. Đã hết hạn (#1464): chỉ ẩn khỏi danh sách của con — sao, bài đã gửi, báo cáo và
+ *  màn của Ba Mẹ còn nguyên. Còn lại (chờ duyệt, sắp tới, đang làm) ⇒ 409. */
+async function xoaKeHoach(con: string, id: string, now: Date) {
   await tx(async (t) => {
     const kh = await khoaKhCuaCon(t, con, id);
-    if (kh.trang_thai !== "nhap") throw loiKem("da_gui", "Kế hoạch đã gửi rồi nên không xoá được", { ban: kh.ban, trangThai: kh.trang_thai });
-    await t(`delete from ke_hoach where id = $1 and trang_thai = 'nhap'`, [id]);
+    if (kh.trang_thai === "nhap") { await t(`delete from ke_hoach where id = $1 and trang_thai = 'nhap'`, [id]); return; }
+    const trangThai = trangThaiHien(kh, gioDiaPhuong(now, await muiGio(t, kh.family_id)).ngay);
+    if (trangThai !== "het_han") throw kh.trang_thai === "da_duyet"
+      ? loiKem("chua_het_han", "Kế hoạch chưa hết hạn nên chưa xoá được", { ban: kh.ban, trangThai })
+      : loiKem("da_gui", "Kế hoạch đã gửi rồi nên không xoá được", { ban: kh.ban, trangThai });
+    await t(`update ke_hoach set an_luc = $2 where id = $1`, [id, now]);
   });
 }
 
@@ -307,7 +323,7 @@ export async function dayBaMe(g: VuaGui): Promise<number> {
 
 /** Kế hoạch đang chờ duyệt, đúng bản Ba Mẹ xem; đã khoá dòng Con rồi dòng kế hoạch. Người lớn khác xử lý rồi ⇒ 409 `da_xu_ly`. */
 async function khoaChoXuLy(t: Q, fam: string, id: string, ban: number, nguoi: string, now: Date) {
-  const DK = `id = $1 and family_id = $2 and trang_thai <> 'nhap' and an_luc is null`;
+  const DK = `id = $1 and family_id = $2 and trang_thai <> 'nhap'`;
   const con = (await t<{ child_id: string }>(`select child_id from ke_hoach where ${DK}`, [id, fam]))[0]?.child_id;
   if (!con) throw khongThay();
   await khoaCon(t, con);
@@ -396,34 +412,40 @@ const SQL_TRANG_THAI = `(case when k.trang_thai = 'nhap' then 'nhap' when k.den_
 async function raKeHoach(ds: HangDoc[], tz: string, now: Date) {
   if (!ds.length) return [];
   const ids = ds.map((x) => x.id), homNay = gioDiaPhuong(now, tz).ngay;
-  const [viec, ban] = await Promise.all([
+  const [viec, ban, luot] = await Promise.all([
     q<HangViec>(`select ${COT_VIEC} from ke_hoach_viec where ke_hoach_id = any($1::text[]) order by thu_tu, id`, [ids]),
-    q<{ ke_hoach_id: string; doi: Doi | null }>(`select distinct on (ke_hoach_id) ke_hoach_id, doi from ke_hoach_ban where ke_hoach_id = any($1::text[]) order by ke_hoach_id, ban desc`, [ids])]);
+    q<{ ke_hoach_id: string; doi: Doi | null }>(`select distinct on (ke_hoach_id) ke_hoach_id, doi from ke_hoach_ban where ke_hoach_id = any($1::text[]) order by ke_hoach_id, ban desc`, [ids]),
+    // lọc cả child_id để dùng chỉ mục submissions_con_tt
+    q<LuotViec>(`select s.id, s.task_id, s.trang_thai, s.diem, s.ly_do, s.loi_nhan, s.nop_luc, s.duyet_luc from submissions s join ke_hoach_viec v on v.task_id = s.task_id
+      where s.child_id = any($2::text[]) and v.ke_hoach_id = any($1::text[]) and s.trang_thai <> 'dang_lam' order by s.created_at desc, s.id`, [ids, [...new Set(ds.map((x) => x.child_id))]])]);
+  const luotCua = Map.groupBy(luot, (x) => x.task_id);
   const doiCua = new Map(ban.map((x) => [x.ke_hoach_id, x.doi]));
   return ds.map((k) => {
     const trangThai = trangThaiHien(k, homNay), daDuyet = k.trang_thai === "da_duyet";
     const doi = trangThai === "cho_duyet" ? doiCua.get(k.id) ?? null : null;
     const moi = new Set(doi?.them.map((x) => x.id)), sua = new Set(doi?.doi.map((x) => x.id));
-    const vs = viec.filter((x) => x.ke_hoach_id === k.id);
+    const lam = trangThai === "da_duyet" || trangThai === "dang_lam" || trangThai === "het_han" ? trangThai : null;
+    const vs = viec.filter((x) => x.ke_hoach_id === k.id).map((x) => ({ ...x, so: tinhViec(x.so_lan, x.task_id ? luotCua.get(x.task_id) ?? [] : [], x.task_id ? lam : null) }));
     return {
       id: k.id, con: k.child_id, tenCon: k.ten_con, loai: k.loai, tuNgay: k.tu_ngay, denNgay: k.den_ngay, tenKhoang: tenKhoang(khoangKh(k)),
-      han: dauNgayUtc(congNgay(k.den_ngay, 1), tz).toISOString(),
+      batDauLuc: dauNgayUtc(k.tu_ngay, tz).toISOString(), han: dauNgayUtc(congNgay(k.den_ngay, 1), tz).toISOString(),
       trangThai, daDuyet, ban: k.ban, suaDuoc: trangThai === "nhap" || trangThai === "cho_duyet" || trangThai === "can_sua",
       batDauSau: Math.max(0, cachNgay(homNay, k.tu_ngay)), conNgay: Math.max(0, cachNgay(homNay, k.den_ngay) + 1),
-      loiNhan: k.loi_nhan, nguoiXuLy: k.ten_nguoi, xuLyLuc: iso(k.xu_ly_luc), guiLuc: iso(k.gui_luc), taoLuc: iso(k.created_at),
+      loiNhan: k.loi_nhan, nguoiXuLy: k.ten_nguoi, xuLyLuc: iso(k.xu_ly_luc), guiLuc: iso(k.gui_luc), taoLuc: iso(k.created_at), chonLaiTu: k.chon_lai_tu,
       viec: vs.map((x) => ({ id: x.id, ten: x.ten, soLan: x.so_lan, cach: x.cach, sao: x.sao, baMeBo: x.ba_me_bo, canSua: x.can_sua,
-        nhan: moi.has(x.id) ? "moi" : sua.has(x.id) ? "doi" : null })),
+        nhan: moi.has(x.id) ? "moi" : sua.has(x.id) ? "doi" : null, taskId: x.task_id, ...x.so })),
+      tongLan: vs.reduce((s, x) => s + (x.ba_me_bo ? 0 : x.so_lan), 0), daLam: vs.reduce((s, x) => s + x.so.daLam, 0), saoDuoc: vs.reduce((s, x) => s + x.so.saoDuoc, 0),
       saoToiDa: daDuyet ? vs.reduce((s, x) => s + (x.ba_me_bo ? 0 : (x.sao ?? 0) * x.so_lan), 0) : null,
       doi,
     };
   });
 }
 
-/** Danh sách mới lập trước (tối đa 200). `con` null = cả nhà; `baMe` ⇒ không trả nháp. */
+/** Danh sách mới lập trước (tối đa 200). `con` null = cả nhà; `baMe` ⇒ không trả nháp, có trả kế hoạch con đã xoá khỏi danh sách của con (#1464). */
 export async function dsKeHoach(fam: string, o: { con?: string | null; baMe: boolean; trangThai?: string | null }, now = new Date()) {
   const tz = await muiGio(q, fam);
   // lọc trạng thái trong SQL, TRƯỚC limit (kế hoạch cũ đang chờ không bị 200 kế hoạch mới đẩy ra ngoài)
-  const ds = await q<HangDoc>(`${SQL_DOC} where k.family_id = $1 and ($2::text is null or k.child_id = $2) and k.an_luc is null and ($3 = false or k.trang_thai <> 'nhap')
+  const ds = await q<HangDoc>(`${SQL_DOC} where k.family_id = $1 and ($2::text is null or k.child_id = $2) and ($3::boolean or k.an_luc is null) and ($3 = false or k.trang_thai <> 'nhap')
     and ($4::text is null or ${SQL_TRANG_THAI} = $4)
     order by k.created_at desc, k.id limit 200`, [fam, o.con ?? null, o.baMe, o.trangThai || null, gioDiaPhuong(now, tz).ngay]);
   return raKeHoach(ds, tz, now);
@@ -446,7 +468,7 @@ export async function conVaKeHoachCho(fam: string, tz: string, now: Date) {
 
 /** Một kế hoạch + lịch sử các bản đã gửi. Không thuộc nhà / bé này (hoặc nháp, với Ba Mẹ) ⇒ 404. */
 export async function chiTietKeHoach(fam: string, id: string, o: { con?: string | null; baMe: boolean }, now = new Date()) {
-  const k = await one<HangDoc>(`${SQL_DOC} where k.id = $4 and k.family_id = $1 and ($2::text is null or k.child_id = $2) and k.an_luc is null and ($3 = false or k.trang_thai <> 'nhap')`,
+  const k = await one<HangDoc>(`${SQL_DOC} where k.id = $4 and k.family_id = $1 and ($2::text is null or k.child_id = $2) and ($3::boolean or k.an_luc is null) and ($3 = false or k.trang_thai <> 'nhap')`,
     [fam, o.con ?? null, o.baMe, id]);
   if (!k) throw khongThay();
   const [[kh], lichSu] = await Promise.all([raKeHoach([k], await muiGio(q, fam), now),
@@ -470,7 +492,7 @@ export async function xuLyKeHoachCon(con: string, req: Request, p: string[], b: 
   if (p.length === 1 && post) return tra(await lapKeHoach(con, b, now));
   if (p.length === 2 && get) return json({ keHoach: await chiTietKeHoach(nha.family_id, p[1], { con, baMe: false }, now) });
   if (p.length === 2 && post) return tra(await luuNhap(con, p[1], b, now));
-  if (p.length === 3 && p[2] === "xoa" && post) { await xoaNhap(con, p[1]); return json({ ok: true }); }
+  if (p.length === 3 && p[2] === "xoa" && post) { await xoaKeHoach(con, p[1], now); return json({ ok: true }); }
   if (p.length === 3 && p[2] === "gui" && post) return tra(await guiKeHoach(con, p[1], b, now));
   return null;
 }
