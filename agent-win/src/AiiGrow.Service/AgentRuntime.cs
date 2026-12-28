@@ -82,7 +82,9 @@ public sealed class AgentRuntime
     private int _webRev;
     /// <summary>0.2.6: tăng khi luật web trong hive của Con đổi/gỡ — khay thấy đổi thì làm mới chính sách trình duyệt trong phiên Con.</summary>
     public int WebRev => Volatile.Read(ref _webRev);
-    public void WebDaDoi() => Interlocked.Increment(ref _webRev);
+    private long _webDoiLuc;
+    /// <summary>Gọi sau khi ghi luật web, trước khi báo trình duyệt đọc lại.</summary>
+    public void WebDaDoi() { Interlocked.Exchange(ref _webDoiLuc, DateTime.UtcNow.Ticks); Interlocked.Increment(ref _webRev); }
     private readonly string _lanChay = Guid.NewGuid().ToString("N");
     /// <summary>#1412: luật app / web ĐÃ ÁP XONG (AgentWorker, WebGuardWorker ghi sau khi áp) — căn cứ trả lời «quyền vừa duyệt có hiệu lực chưa».</summary>
     public volatile AnhLuatApp? AppDaAp;
@@ -112,7 +114,7 @@ public sealed class AgentRuntime
         }
         // chưa từng ghi / gỡ luật web lần nào trong lần chạy này và không lọc web ⇒ trình duyệt không có gì để đọc lại
         var canDocLai = loai != XinThemChonView.KieuApp && (web?.CheDo != null || WebRev > 0);
-        return new PipeResponse { Ok = true, Status = co ? QuyenHieuLuc.Co : QuyenHieuLuc.Chua, MocWeb = co && canDocLai ? moc : null,
+        return new PipeResponse { Ok = true, Status = co ? QuyenHieuLuc.Co : QuyenHieuLuc.Chua, MocWeb = co && canDocLai ? moc : null, MocWebLuc = Interlocked.Read(ref _webDoiLuc),
             TheoTep = loai == XinThemChonView.KieuApp && BoCai.LuatNay.TenTheoBam.Any(x => HopMotApp.Khoa(x) == HopMotApp.Khoa(muc)) };   // #1482
     }
     private int _baMeDoiRev;

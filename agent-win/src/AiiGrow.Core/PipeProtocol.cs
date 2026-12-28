@@ -291,6 +291,8 @@ public sealed class PipeResponse
     /// <summary>#1412 lệnh <see cref="PipeCmd.QuyenHieuLuc"/>: mốc luật web đang nằm trong hive của Con (đổi mỗi lần luật đổi, khác nhau giữa các lần dịch vụ chạy) —
     /// khay làm mới chính sách trình duyệt một lần cho mỗi mốc. null = không cần (app, hoặc máy không lọc web).</summary>
     public string? MocWeb { get; set; }
+    /// <summary>#1487: lúc luật web của <see cref="MocWeb"/> ghi xong (tick UTC, đồng hồ máy). Khay thấy Windows phát tín hiệu chính sách từ lúc này trở đi ⇒ trình duyệt đã được báo đọc lại. 0 = không biết.</summary>
+    public long MocWebLuc { get; set; }
     /// <summary>#1482 lệnh <see cref="PipeCmd.QuyenHieuLuc"/>: mục được duyệt theo đúng tệp con tải về ⇒ khay không có nút «Mở …», chỉ nhắc con mở lại tệp.</summary>
     public bool TheoTep { get; set; }
 }

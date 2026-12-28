@@ -35,6 +35,9 @@ public enum TinhTrangQuyen
 
 public static class QuyenHieuLuc
 {
+    /// <summary>#1487: tín hiệu chính sách gần nhất khay nghe được (0 = chưa có) đã gồm luật ghi lúc <paramref name="mocLuc"/> chưa.</summary>
+    public static bool TinHieuDaGom(long tinHieuLuc, long mocLuc) => mocLuc > 0 && tinHieuLuc >= mocLuc;
+
     /// <summary><see cref="PipeResponse.Status"/> của lệnh <see cref="PipeCmd.QuyenHieuLuc"/>.</summary>
     public const string Co = "co", Chua = "chua";
 

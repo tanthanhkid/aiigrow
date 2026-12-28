@@ -180,6 +180,16 @@ public class TrangChanSong1487Tests
         Assert.Empty(s.CanBao("bi", Tt(("youtube.com", "mo")), T)!);
     }
 
+    [Fact]
+    public void TinHieuChinhSach_ChiTinhKhiPhatSauLucGhiLuat()
+    {
+        Assert.True(QuyenHieuLuc.TinHieuDaGom(tinHieuLuc: 200, mocLuc: 100));
+        Assert.True(QuyenHieuLuc.TinHieuDaGom(100, 100));
+        Assert.False(QuyenHieuLuc.TinHieuDaGom(99, 100));   // tín hiệu của lần áp trước
+        Assert.False(QuyenHieuLuc.TinHieuDaGom(0, 100));
+        Assert.False(QuyenHieuLuc.TinHieuDaGom(200, 0));    // dịch vụ bản cũ không gửi mốc
+    }
+
     // ------------------------------------------------------------------ gọi máy chủ
 
     private sealed class Gia : HttpMessageHandler

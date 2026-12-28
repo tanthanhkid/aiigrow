@@ -112,6 +112,7 @@ internal sealed class TrayContext : ApplicationContext
     public TrayContext(MucApp? moLai = null)
     {
         _moLai = moLai;
+        QuyenMay.Nghe();
         KhoiPhucVayCho();
         try { if (File.Exists(TepHoanQt)) _nhacQt.DocHoan(File.ReadAllText(TepHoanQt)); } catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }   // #863
         XinThemForm.BeIdHienTai = () => _beId;
