@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   cong:
-    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'mac-mini-cong' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && github.actor == 'tanthanhkid' && github.triggering_actor == 'tanthanhkid' && (github.event_name != 'pull_request' || (github.event.pull_request.user.login == 'tanthanhkid' && github.event.pull_request.head.repo.full_name == github.repository)) && 'mac-mini-cong' || 'ubuntu-latest' }}
     timeout-minutes: 110   # agent-win (đụng server/lib) ~35 phút; hàng chờ runner dài thì lâu hơn — CONG_HAN_PHUT 100 trong cong.mjs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7

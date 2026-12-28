@@ -39,7 +39,7 @@ env:
 
 jobs:
   kiem:
-    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'mac-mini-nang' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && github.actor == 'tanthanhkid' && github.triggering_actor == 'tanthanhkid' && (github.event_name != 'pull_request' || (github.event.pull_request.user.login == 'tanthanhkid' && github.event.pull_request.head.repo.full_name == github.repository)) && 'mac-mini-nang' || 'ubuntu-latest' }}
     timeout-minutes: 25
     services:
       postgres:
@@ -125,7 +125,7 @@ jobs:
           echo "production / thiếu cờ: bị chặn đúng"
 
   web:
-    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'mac-mini-nang' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && github.actor == 'tanthanhkid' && github.triggering_actor == 'tanthanhkid' && (github.event_name != 'pull_request' || (github.event.pull_request.user.login == 'tanthanhkid' && github.event.pull_request.head.repo.full_name == github.repository)) && 'mac-mini-nang' || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
@@ -148,7 +148,7 @@ jobs:
 
   giao-dien:
     needs: web
-    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'mac-mini-nang' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && github.actor == 'tanthanhkid' && github.triggering_actor == 'tanthanhkid' && (github.event_name != 'pull_request' || (github.event.pull_request.user.login == 'tanthanhkid' && github.event.pull_request.head.repo.full_name == github.repository)) && 'mac-mini-nang' || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -215,7 +215,7 @@ jobs:
   # Song song với 6 shard pha.mjs, mỗi lượt một job: cổng giao diện màn con-* và kịch bản luồng (#1465: chạy nối nhau đã 14 phút 44 giây). Lượt này đỏ thì lượt kia vẫn chạy.
   giao-dien-tre:
     needs: web
-    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'mac-mini-nang' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && github.actor == 'tanthanhkid' && github.triggering_actor == 'tanthanhkid' && (github.event_name != 'pull_request' || (github.event.pull_request.user.login == 'tanthanhkid' && github.event.pull_request.head.repo.full_name == github.repository)) && 'mac-mini-nang' || 'ubuntu-latest' }}
     timeout-minutes: 25   # pha-tre.mjs không có watchdog TREO như pha.mjs: màn treo thì job dừng ở đây
     strategy:
       fail-fast: false
@@ -269,7 +269,7 @@ jobs:
   giao-dien-tong:
     needs: [giao-dien, giao-dien-tre]
     if: always()
-    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'mac-mini-nhe' || 'ubuntu-latest' }}
+    runs-on: ${{ vars.CI_MAC_MINI == 'bat' && github.actor == 'tanthanhkid' && github.triggering_actor == 'tanthanhkid' && (github.event_name != 'pull_request' || (github.event.pull_request.user.login == 'tanthanhkid' && github.event.pull_request.head.repo.full_name == github.repository)) && 'mac-mini-nhe' || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - name: đỏ nếu có shard nào đỏ / bị huỷ
