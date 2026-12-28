@@ -151,10 +151,10 @@ async function muiGio(t: Q, fam: string) {
 const viecCua = (t: Q, id: string) => t<HangViec>(`select ${COT_VIEC} from ke_hoach_viec where ke_hoach_id = $1 order by thu_tu, id`, [id]);
 const thanhBan = (x: HangViec): ViecBan => ({ id: x.id, ten: x.ten, soLan: x.so_lan, cach: x.cach });
 
-/** Kế hoạch của đúng Con này (Con nhà khác / bé khác ⇒ 404), đã khoá dòng Con rồi dòng kế hoạch. */
-async function khoaKhCuaCon(t: Q, con: string, id: string) {
+/** Kế hoạch của đúng Con này (Con nhà khác / bé khác ⇒ 404), đã khoá dòng Con rồi dòng kế hoạch. `kemDaXoa`: cả kế hoạch con đã xoá khỏi danh sách. */
+async function khoaKhCuaCon(t: Q, con: string, id: string, kemDaXoa = false) {
   const fam = await khoaCon(t, con);
-  const kh = (await t<HangKh>(`select ${COT_KH} from ke_hoach where id = $1 and child_id = $2 and family_id = $3 and an_luc is null for update`, [id, con, fam]))[0];
+  const kh = (await t<HangKh>(`select ${COT_KH} from ke_hoach where id = $1 and child_id = $2 and family_id = $3 and ($4::boolean or an_luc is null) for update`, [id, con, fam, kemDaXoa]))[0];
   if (!kh) throw khongThay();
   return kh;
 }
@@ -281,16 +281,17 @@ export async function luuNhap(con: string, id: string, b: Record<string, unknown
 }
 
 /** Con xoá kế hoạch. Nháp: Ba Mẹ chưa từng thấy nên xoá hẳn. Đã hết hạn (#1464): chỉ ẩn khỏi danh sách của con — sao, bài đã gửi, báo cáo và
- *  màn của Ba Mẹ còn nguyên. Còn lại (chờ duyệt, sắp tới, đang làm) ⇒ 409. */
+ *  màn của Ba Mẹ còn nguyên. Còn lại (chờ duyệt, sắp tới, đang làm) ⇒ 409. Xoá lại kế hoạch đã ẩn
+ *  (bấm hai lần, mất phản hồi) ⇒ coi như xong. */
 async function xoaKeHoach(con: string, id: string, now: Date) {
   await tx(async (t) => {
-    const kh = await khoaKhCuaCon(t, con, id);
+    const kh = await khoaKhCuaCon(t, con, id, true);
     if (kh.trang_thai === "nhap") { await t(`delete from ke_hoach where id = $1 and trang_thai = 'nhap'`, [id]); return; }
     const trangThai = trangThaiHien(kh, gioDiaPhuong(now, await muiGio(t, kh.family_id)).ngay);
     if (trangThai !== "het_han") throw kh.trang_thai === "da_duyet"
       ? loiKem("chua_het_han", "Kế hoạch chưa hết hạn nên chưa xoá được", { ban: kh.ban, trangThai })
       : loiKem("da_gui", "Kế hoạch đã gửi rồi nên không xoá được", { ban: kh.ban, trangThai });
-    await t(`update ke_hoach set an_luc = $2 where id = $1`, [id, now]);
+    await t(`update ke_hoach set an_luc = $2 where id = $1 and an_luc is null`, [id, now]);
   });
 }
 

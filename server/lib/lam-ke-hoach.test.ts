@@ -194,6 +194,8 @@ test("xoá: đang làm / sắp tới bị từ chối; hết hạn thì ẩn v�
   assert.deepEqual(loiCua(await cua(em, `ke-hoach/${k.id}/xoa`, {}, HET)), [404, "khong_thay"]);
   const vi = await soDu(nha.con);
   assert.deepEqual((await cua(nha.con, `ke-hoach/${k.id}/xoa`, {}, HET)).body, { ok: true });
+  assert.deepEqual((await cua(nha.con, `ke-hoach/${k.id}/xoa`, {}, HET)).body, { ok: true });          // bấm lại vì mất phản hồi
+  assert.deepEqual(loiCua(await cua(em, `ke-hoach/${k.id}/xoa`, {}, HET)), [404, "khong_thay"]);
   assert.equal(await soDu(nha.con), vi);
   assert.deepEqual((await cua(nha.con, "ke-hoach", undefined, HET)).body.ds.map((x: any) => x.id), [toi.id]);
   assert.deepEqual(loiCua(await cua(nha.con, `ke-hoach/${k.id}`, undefined, HET)), [404, "khong_thay"]);

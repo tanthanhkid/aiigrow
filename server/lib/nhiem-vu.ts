@@ -381,8 +381,8 @@ export async function nop(con: string, subId: string, b: { anh?: AnhNop[]; ghiCh
       anh: [coAnh || !lanDau, () => new LoiNghiepVu("thieu_anh", "Chụp ảnh bằng chứng rồi nộp nhé")],
       // khay Windows/Mac chưa ghi âm được ⇒ việc CHỈ ghi âm: chỉ app Con mới (gửi batBuocGhiAm) bắt buộc; khay nộp không kèm ghi âm vẫn được, Ba Mẹ duyệt.
       // #1152: việc nhiều cách: khay (không gửi cách) chỉ thấy cách đầu (`bang_chung`) ⇒ cách đầu là ghi âm thì nộp trống vẫn được như việc chỉ ghi âm;
-      //   #1464: việc của kế hoạch chỉ máy / app mới thấy ⇒ luôn phải có bản ghi.
       //   cách đầu là ảnh (Ảnh hoặc Ghi âm) thì khay nộp trống KHÔNG lọt yêu cầu ảnh; app mới chọn «Ghi âm» (gửi cách) phải có bản ghi thật.
+      // #1464: việc của kế hoạch chỉ máy / app mới thấy ⇒ luôn phải có bản ghi.
       ghi_am: [coGhiAm || !lanDau || ((duoc.length === 1 || (duoc[0] === "ghi_am" && !coCach)) && !b.batBuocGhiAm && !nv.ke_hoach_id), () => new LoiNghiepVu("thieu_ghi_am", "Ghi âm rồi nộp nhé")],
       van_ban: [ghiChu.length >= 3, () => new LoiNghiepVu("thieu_chu", "Viết vài câu kể lại rồi nộp nhé")],
     };

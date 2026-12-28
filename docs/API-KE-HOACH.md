@@ -60,7 +60,7 @@ Lỗi: `{ "error": "<mã>", "message": "<câu tiếng Việt cho người dùng>
 | `GET ke-hoach/:id` | | `{ keHoach }` |
 | `POST ke-hoach` | `{ khoa, loai, ngay, viec?, gui?, chonLaiTu? }` | lưu nháp; `gui: true` ⇒ lưu và gửi luôn; `chonLaiTu`: xem «Chọn lại» |
 | `POST ke-hoach/:id` | `{ loai?, ngay?, viec? }` | lưu tiếp nháp (chỉ khi `nhap`) |
-| `POST ke-hoach/:id/xoa` | | `{ "ok": true }`. Nháp: xoá hẳn. Hết hạn: ẩn khỏi danh sách của con. Còn lại ⇒ 409 `da_gui` / `chua_het_han` |
+| `POST ke-hoach/:id/xoa` | | `{ "ok": true }`. Nháp: xoá hẳn. Hết hạn: ẩn khỏi danh sách của con, xoá lại vẫn `ok`. Còn lại ⇒ 409 `da_gui` / `chua_het_han` |
 | `POST ke-hoach/:id/gui` | `{ ban, loai?, ngay?, viec? }` | gửi nháp (`ban: 0`) hoặc gửi lại |
 
 - `moc` để dựng nút chọn nhanh: `{ homNay, ngayMai, tuanNay, tuanToi, thangNay, thangToi }`; tuần / tháng là `{ loai, tuNgay, denNgay }`.
