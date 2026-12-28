@@ -77,20 +77,28 @@ public static class HoSoAppKy
                 var b = biet[coTep[0]];
                 h = new HoSoThuMuc { ThuMuc = g.ThuMuc, O = b.O, Product = b.Product, Ten = g.Ten };
             }
-            var tep = g.Tep.Where(p => ky(p) is { } k && CungKy(k, h)).Take(ToiDaExe).ToList();
+            // exe chính của mục Ba Mẹ đã thêm trước, để không bị trần ToiDaExe cắt mất
+            var tep = g.Tep.Where(p => ky(p) is { } k && CungKy(k, h)).OrderByDescending(p => g.Ten.Contains(BoCaiDuyet.TenTep(p))).Take(ToiDaExe).ToList();
             if (chuKyAppLocker != null && tep.Count > 0)
             {
                 var al = chuKyAppLocker(tep);
-                var exe = tep.Select(p => al.TryGetValue(p, out var e) ? e : null).Where(e => e != null && HopLe(e, h)).Select(e => e!)
-                    .GroupBy(e => e.Publisher + "|" + e.Product + "|" + e.Binary, StringComparer.OrdinalIgnoreCase).OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase).Select(x => x.First()).ToList();
-                if (exe.Count > 0) h.Exe = exe;
-                else thieu = true;
+                var exe = tep.Select(p => al.TryGetValue(p, out var e) ? e : null).Where(e => e != null && HopLe(e, h)).Select(e => e!).ToList();
+                exe = Gop(exe);
+                var docThieu = tep.Any(p => !al.ContainsKey(p));   // tệp ký hợp lệ mà không có dòng nào ⇒ lô PowerShell lỗi, thử lại
+                thieu |= docThieu;
+                // exe chính thiếu tên gốc trong chữ ký, hoặc chưa đọc được ⇒ không viết được luật theo người ký cho nó: app mới giữ luật cũ, không để app Ba Mẹ đã thêm bị chặn
+                var chinh = tep.Where(p => g.Ten.Contains(BoCaiDuyet.TenTep(p))).ToList();
+                if (c == null && chinh.Count > 0 && !chinh.Any(p => al.TryGetValue(p, out var e) && HopLe(e, h))) continue;
+                if (exe.Count > 0) h.Exe = docThieu ? Gop(h.Exe.Concat(exe)) : exe;
                 if (h.Exe.Count == 0) continue;
             }
             ho[g.ThuMuc] = h;
         }
         return ho.Values.OrderBy(h => h.ThuMuc, StringComparer.OrdinalIgnoreCase).ToList();
     }
+
+    private static List<ExeKy> Gop(IEnumerable<ExeKy> ds) =>
+        ds.GroupBy(e => e.Publisher + "|" + e.Product + "|" + e.Binary, StringComparer.OrdinalIgnoreCase).OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase).Select(x => x.First()).ToList();
 
     private static bool HopLe(ExeKy e, HoSoThuMuc h) =>
         !string.IsNullOrWhiteSpace(e.Binary) && !e.Binary.Contains('*') && !e.Publisher.Contains('*') && ExePhuAppLocker.GiaTriO(e.Publisher) is { } o && CungKy((o, e.Product, e.Binary), h);
@@ -125,7 +133,8 @@ public static class HoSoAppKy
     public static string VanTay(IEnumerable<HoSoThuMuc>? ds, ISet<string> allowed) =>
         string.Join(";", (ds ?? Enumerable.Empty<HoSoThuMuc>()).Select(h => h.ThuMuc)) + "#" + string.Join(";", NgoaiLe(ds, allowed).Select(x => x.ToString(SaveOptions.DisableFormatting)));
 
-    /// <summary>Đọc kết quả PowerShell: mỗi dòng base64 của «đường dẫn⏎nhà phát hành⏎sản phẩm⏎tên gốc».</summary>
+    /// <summary>Đọc kết quả PowerShell: mỗi dòng base64 của «đường dẫn⏎nhà phát hành⏎sản phẩm⏎tên gốc». Chỉ bắt buộc hai phần đầu; ngoại lệ của app
+    /// đòi đủ (<see cref="HopLe"/>).</summary>
     public static Dictionary<string, ExeKy> DocChuKy(string? output)
     {
         var kq = new Dictionary<string, ExeKy>(StringComparer.OrdinalIgnoreCase);
@@ -133,7 +142,7 @@ public static class HoSoAppKy
         {
             string[] p;
             try { p = Encoding.UTF8.GetString(Convert.FromBase64String(dong)).Split('\n'); } catch (FormatException) { continue; }
-            if (p.Length == 4 && p.All(x => !string.IsNullOrWhiteSpace(x))) kq[p[0]] = new ExeKy { Publisher = p[1].Trim(), Product = p[2].Trim(), Binary = p[3].Trim() };
+            if (p.Length == 4 && p.Take(2).All(x => !string.IsNullOrWhiteSpace(x))) kq[p[0]] = new ExeKy { Publisher = p[1].Trim(), Product = p[2].Trim(), Binary = p[3].Trim() };
         }
         return kq;
     }

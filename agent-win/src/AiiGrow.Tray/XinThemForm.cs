@@ -867,6 +867,15 @@ internal sealed class XinThemForm : HopKhayCoBan, IHopApp
         else if (biet) cot.Add(KhoiXin.Chip(XinThemView.NhomDaThem(khong, _so), khong ? Clay.NgocSoft : Clay.DiemSoft, khong ? Clay.NgocInk : Clay.DiemInk, khong ? "sach" : "sao", kim: !khong));
         Flow.Controls.Add(KhoiXin.DauRob("qua", W, null, cot.ToArray()));
         if (!string.IsNullOrWhiteSpace(s?.LoiNhan)) Flow.Controls.Add(KhoiXin.BongLoi(XinVayView.TenBaMe(s?.TenNguoiDuyet), s!.LoiNhan!, W));
+        if (!_web && QuyenMay.LaTheoTep(_muc))   // #1482: duyệt theo đúng tệp con tải về ⇒ con tự mở lại tệp
+        {
+            Flow.Controls.Add(UI.Text(BoCaiDuyet.MoLaiTep, 11f, true, UI.Ink, W));
+            var dong = KhoiCon.Nut("Đóng", true, W);
+            dong.Click += (_, _) => Close();
+            Flow.Controls.Add(dong);
+            Xong();
+            return;
+        }
         var mo = KhoiCon.Nut(XinThemView.Mo(_ten), true, W, "dongho");
         mo.Click += (_, _) => { MoMuc(); Close(); };
         Flow.Controls.Add(mo);

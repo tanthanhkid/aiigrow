@@ -1069,4 +1069,6 @@ export const SCHEMA_APP_WEB = [
   // #1482: SHA-256 của đúng tệp .exe Ba Mẹ đã đồng ý (requests.sha256 của lời xin cai_app) — nằm ngay trên dòng luật nên bỏ luật là hết hiệu lực
   // (lib/bo-cai.ts) ⇒ dong-bo › windows.boCai
   `alter table app_rules add column if not exists bo_cai text[]`,
+  // người ký của tệp đó, dịch vụ trên máy đã kiểm: '' = không có chữ ký hợp lệ; null = không biết
+  `alter table requests add column if not exists ky_boi text`,
 ];

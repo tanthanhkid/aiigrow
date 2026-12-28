@@ -23,7 +23,11 @@ export type DongDs = { ten: string; kieu: Kieu; nhom: Nhom; muc: string[]; phutH
 /** #1394: nhãn nhỏ cho mục tự động — Ba Mẹ biết vì sao mục nằm ở «Không trừ sao». */
 const NHAN_TU_DONG: Record<NonNullable<DongDs["tuDong"]>, string> = { trang_hoc: "Tự động · trang học", app_hoc: "Tự động · app học" };
 /** #1018: lời xin tệp HTML trên máy — loai mo_tep, kieu «tep», muc = URL file:///, ten = tên tệp. */
-export type XinDs = { id: string; loai: "mo_web" | "cai_app" | "mo_tep"; kieu: Kieu | "tep"; muc: string | null; ten: string | null; lyDo: string | null; luc: string; may: string | null };
+export type XinDs = { id: string; loai: "mo_web" | "cai_app" | "mo_tep"; kieu: Kieu | "tep"; muc: string | null; ten: string | null; lyDo: string | null; luc: string; may: string | null;
+  /** #1482: người ký của tệp .exe («» = không có chữ ký hợp lệ; máy chủ / máy con bản cũ không gửi) */ kyBoi?: string | null };
+/** Dòng nguồn gốc của tệp .exe con xin mở; không biết ⇒ null, thẻ giữ như cũ. */
+export const cauKyBoi = (loai: string, kyBoi: string | null | undefined): string | null =>
+  loai !== "cai_app" || typeof kyBoi !== "string" ? null : kyBoi.trim() ? `Ký bởi ${kyBoi.trim()}` : "Không rõ nguồn gốc";
 export type DanhSach = {
   con: { id: string; ten: string }; cheDo: CheDo; tenCheDo: string; tamNghi: boolean;
   app: { tinhPhut: DongDs[]; khongTinhPhut: DongDs[] }; web: { tinhPhut: DongDs[]; khongTinhPhut: DongDs[] };

@@ -404,6 +404,8 @@ public sealed class AgentConfig
     public List<ExePhuMuc>? ExePhu { get; set; }
     /// <summary>#1482: tệp .exe ở chỗ con ghi được vừa bị chặn, kèm băm dịch vụ tự đọc (<see cref="BoCaiDuyet"/>).</summary>
     public List<TepBiChan>? TepBiChan { get; set; }
+    /// <summary>#1482: cửa sổ cài của các bộ cài đã duyệt, theo băm.</summary>
+    public List<CuaSoCai>? CuaSoCai { get; set; }
     /// <summary>#1483: người ký + exe của các app đã thêm cài ở chỗ con ghi được (<see cref="HoSoAppKy"/>).</summary>
     public List<HoSoThuMuc>? HoSoAppKy { get; set; }
     /// <summary>#1136: câu trả lời «Con còn nhiệm vụ nào chưa làm không?» chưa gửi được (mất mạng) — gửi bù khi đồng bộ được (<see cref="HangNhiemVuCho"/>).</summary>

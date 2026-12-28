@@ -126,6 +126,7 @@ public sealed class DanhSachAppWorker : BackgroundService
             _rt.AppMay = XinThemChonView.Loc(ds.Select(x => new AppTrenMay { Muc = x.Muc, Ten = x.Ten }));
             _sidDaQuet = string.Join(",", sids);
             _quetLuc = now;
+            _rt.GhiLuotQuet(t0, Environment.TickCount64);
             _log.LogDebug("Đã quét {n} app ({ms} ms, {s} tài khoản Con)", ds.Count, Environment.TickCount64 - t0, sids.Count);
         }
         try

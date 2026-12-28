@@ -269,6 +269,8 @@ public sealed class PipeResponse
     /// <summary>#1412 lệnh <see cref="PipeCmd.QuyenHieuLuc"/>: mốc luật web đang nằm trong hive của Con (đổi mỗi lần luật đổi, khác nhau giữa các lần dịch vụ chạy) —
     /// khay làm mới chính sách trình duyệt một lần cho mỗi mốc. null = không cần (app, hoặc máy không lọc web).</summary>
     public string? MocWeb { get; set; }
+    /// <summary>#1482 lệnh <see cref="PipeCmd.QuyenHieuLuc"/>: mục được duyệt theo đúng tệp con tải về ⇒ khay không có nút «Mở …», chỉ nhắc con mở lại tệp.</summary>
+    public bool TheoTep { get; set; }
 }
 
 /// <summary>Client named pipe cho tray: mỗi lệnh một kết nối, một dòng JSON hỏi, một dòng JSON đáp.</summary>

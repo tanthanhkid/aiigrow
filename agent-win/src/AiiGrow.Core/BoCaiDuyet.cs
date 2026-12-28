@@ -24,10 +24,21 @@ public sealed class TepBiChan
     /// <summary>Người ký (O=) khi chữ ký số hợp lệ + tên nhà phát hành dạng AppLocker; không ký ⇒ null.</summary>
     public string? O { get; set; }
     public string? Publisher { get; set; }
-    /// <summary>Cửa sổ «tệp cùng người ký» gần nhất bắt đầu lúc nào; <see cref="DaChay"/>: bộ cài đã chạy lần nào từ khi được duyệt chưa.</summary>
-    public DateTimeOffset? CuaSoTu { get; set; }
-    public bool DaChay { get; set; }
 }
+
+/// <summary>#1482: cửa sổ «tệp cùng người ký» của một bộ cài đã duyệt. Khoá là băm, không phải đường dẫn: chép / tải lại cùng bộ cài không có cửa sổ mới.</summary>
+public sealed class CuaSoCai
+{
+    public string Sha256 { get; set; } = "";
+    /// <summary>Lần mở gần nhất; <see cref="DaChay"/>: bộ cài đã chạy lần nào từ khi được duyệt chưa.</summary>
+    public DateTimeOffset Tu { get; set; }
+    public bool DaChay { get; set; }
+    /// <summary>Bé đang dùng máy lúc mở — máy chung đổi bé thì luật của bé khác không xoá mốc này.</summary>
+    public string? Be { get; set; }
+}
+
+/// <summary>Lời xin một tệp .exe: đi theo tên như trước, kèm băm, hay chưa gửi được theo tệp.</summary>
+public enum XinTheoTep { TheoTen, CoBam, ChuaBam, QuaCu, QuaLon }
 
 /// <summary>Luật cho tệp đã duyệt ở một nhịp — AppLocker và đóng-app cùng đọc bản này.</summary>
 /// <param name="Sha">SHA-256 đang được chạy.</param>
@@ -106,40 +117,70 @@ public static class BoCaiDuyet
     /// <summary>Người ký quá rộng (ký cả hệ điều hành) ⇒ không mở cửa sổ theo người ký.</summary>
     public static bool NguoiKyRong(string? o) => string.IsNullOrWhiteSpace(o) || o.Contains("MICROSOFT", StringComparison.OrdinalIgnoreCase);
 
-    private static bool TrongCuaSo(TepBiChan t, DateTimeOffset bay) => t.CuaSoTu is { } tu && bay >= tu && bay - tu < CuaSo;
+    private static CuaSoCai? CuaSoCua(TepBiChan t, IEnumerable<CuaSoCai>? cs) => cs?.FirstOrDefault(c => string.Equals(c.Sha256, t.Sha256, StringComparison.OrdinalIgnoreCase));
+    private static bool TrongCuaSo(TepBiChan t, IEnumerable<CuaSoCai>? cs, DateTimeOffset bay) => CuaSoCua(t, cs) is { } c && bay >= c.Tu && bay - c.Tu < CuaSo;
 
-    /// <summary>Cập nhật cửa sổ cài của mọi tệp. Trả true khi có đổi (cần lưu). Mở khi tệp vừa mở được; lần chạy đầu sau khi duyệt luôn được trọn cửa sổ; sau đó
-    /// tối đa một lần / <see cref="CuaSoCachNhau"/>. Hết được duyệt ⇒ xoá cửa sổ.</summary>
+    /// <summary>Cập nhật cửa sổ cài. Trả true khi có đổi (cần lưu). Mở khi tệp vừa mở được; lần chạy đầu sau khi duyệt luôn được trọn cửa sổ; sau đó
+    /// tối đa một lần / <see cref="CuaSoCachNhau"/>. Mốc chỉ xoá khi Ba Mẹ bỏ hẳn tệp (<paramref name="duyet"/>), không xoá khi tạm chưa được mở
+    /// (<paramref name="duoc"/>: giờ ngủ, khoá máy, hết sao, giờ học) — được mở lại không có thêm cửa sổ.</summary>
+    /// <param name="duyet">SHA-256 mọi tệp Ba Mẹ đã đồng ý cho bé này.</param>
+    /// <param name="duoc">Phần của <paramref name="duyet"/> đang được chạy.</param>
     /// <param name="dangChay">SHA-256 các bộ cài đã duyệt đang chạy.</param>
-    public static bool CapNhatCuaSo(IEnumerable<TepBiChan> ds, IReadOnlySet<string> sha, IReadOnlySet<string> dangChay, bool coAppLocker, DateTimeOffset bay)
+    /// <param name="be">Bé đang dùng máy.</param>
+    public static bool CapNhatCuaSo(List<CuaSoCai> cs, IEnumerable<TepBiChan>? ds, IReadOnlySet<string> duyet, IReadOnlySet<string> duoc, IReadOnlySet<string> dangChay,
+        bool coAppLocker, DateTimeOffset bay, string? be = null)
     {
-        var doi = false;
-        foreach (var t in ds)
+        var doi = cs.RemoveAll(c => c.Be == be && !duyet.Contains(c.Sha256)) > 0;
+        foreach (var t in ds ?? Enumerable.Empty<TepBiChan>())
         {
-            if (!DaDuyet(t, sha))
-            {
-                if (t.CuaSoTu != null || t.DaChay) { t.CuaSoTu = null; t.DaChay = false; doi = true; }
-                continue;
-            }
+            if (!DaDuyet(t, duyet) || !DaDuyet(t, duoc)) continue;
             if (NguoiKyRong(t.O) || (coAppLocker && (t.Bam == null || t.Publisher == null))) continue;
+            var c = CuaSoCua(t, cs);
+            if (c == null)
+            {
+                cs.Add(c = new CuaSoCai { Sha256 = t.Sha256!, Tu = bay, Be = be }); doi = true;
+                if (cs.Count > 200) cs.Remove(cs.OrderBy(x => x.Tu).First());
+            }
             // đồng hồ máy bị chỉnh lùi ⇒ mốc ở tương lai: đặt lại, không để cửa sổ treo
-            if (t.CuaSoTu == null || t.CuaSoTu > bay) { t.CuaSoTu = bay; doi = true; }
+            if (c.Tu > bay) { c.Tu = bay; doi = true; }
             if (!dangChay.Contains(t.Sha256!)) continue;
-            if (!t.DaChay) { t.DaChay = true; t.CuaSoTu = bay; doi = true; }
-            else if (bay - t.CuaSoTu >= CuaSoCachNhau) { t.CuaSoTu = bay; doi = true; }
+            if (!c.DaChay) { c.DaChay = true; c.Tu = bay; doi = true; }
+            else if (bay - c.Tu >= CuaSoCachNhau) { c.Tu = bay; doi = true; }
         }
         return doi;
     }
 
+    /// <summary>Lời xin «<paramref name="muc"/>» gửi theo tên hay theo tệp. Tệp không mở được theo tên (<paramref name="theoTenDuoc"/> = false) mà chưa có băm
+    /// ⇒ báo con thay vì gửi lời xin Ba Mẹ đồng ý xong cũng không mở được. App đã cài (<paramref name="tenDaCai"/>) ⇒ lần chặn cũ của tệp trùng tên không tính.</summary>
+    public static (XinTheoTep Kieu, TepBiChan? Tep) XetLoiXin(IEnumerable<TepBiChan>? ds, string? muc, DateTimeOffset bay, long toiDaByte, ISet<string>? tenDaCai, Func<string, bool> conTep, Func<string, bool> theoTenDuoc)
+    {
+        if (CuaLoiXin(ds, muc, bay) is { } moi)
+            return moi.Sha256 != null ? (XinTheoTep.CoBam, moi) : theoTenDuoc(moi.DuongDan) ? (XinTheoTep.TheoTen, null) : (moi.Dai > toiDaByte ? XinTheoTep.QuaLon : XinTheoTep.ChuaBam, moi);
+        var ten = AppLockerXml.NormalizeExe(muc);
+        var cu = ten == null || tenDaCai?.Contains(ten) == true ? null : (ds ?? Enumerable.Empty<TepBiChan>()).Where(t => t.Ten == ten && conTep(t.DuongDan)).OrderByDescending(t => t.Luc).FirstOrDefault();
+        return cu == null || theoTenDuoc(cu.DuongDan) ? (XinTheoTep.TheoTen, null) : (cu.Dai > toiDaByte ? XinTheoTep.QuaLon : XinTheoTep.QuaCu, cu);
+    }
+
+    /// <summary>Câu cho con khi chưa gửi được lời xin theo tệp; null = gửi được.</summary>
+    public static string? CauXin(XinTheoTep k) => k switch
+    {
+        XinTheoTep.ChuaBam => "Máy chưa đọc xong tệp này. Con mở lại tệp rồi xin lại nhé.",
+        XinTheoTep.QuaCu => "Con mở lại tệp vừa tải rồi xin lại nhé.",
+        XinTheoTep.QuaLon => "Tệp này lớn quá nên Ba Mẹ không duyệt từ xa được. Con nhờ Ba Mẹ cài giúp trên máy nhé.",
+        _ => null,
+    };
+
+    public const string MoLaiTep = "Con mở lại tệp vừa tải nhé.";
+
     /// <summary>Luật của nhịp này. Chỉ băm có tên đang được phép (<paramref name="allowed"/>: app «Tính phút» hết sao ⇒ tệp của nó cũng dừng).</summary>
-    public static LuatBoCai Luat(IReadOnlyList<BoCaiChoPhep>? cho, IEnumerable<TepBiChan>? ds, ISet<string> allowed, ISet<string>? tenDaCai, DateTimeOffset bay)
+    public static LuatBoCai Luat(IReadOnlyList<BoCaiChoPhep>? cho, IEnumerable<TepBiChan>? ds, IEnumerable<CuaSoCai>? cs, ISet<string> allowed, ISet<string>? tenDaCai, DateTimeOffset bay)
     {
         cho ??= Array.Empty<BoCaiChoPhep>();
         var sha = cho.Where(x => allowed.Contains(x.Ten)).Select(x => x.Sha256).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var may = (ds ?? Enumerable.Empty<TepBiChan>()).Where(t => DaDuyet(t, sha)).ToList();
         var bam = may.Where(t => t.Bam != null && HexAppLocker.IsMatch(t.Bam) && t.Dai > 0).GroupBy(t => t.Bam!, StringComparer.OrdinalIgnoreCase)
             .OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => (g.Key, g.First().Dai, g.First().Ten)).ToList();
-        var ky = may.Where(t => t.Publisher != null && !NguoiKyRong(t.O) && TrongCuaSo(t, bay) && CungO(ExePhuAppLocker.GiaTriO(t.Publisher), t.O))
+        var ky = may.Where(t => t.Publisher != null && !NguoiKyRong(t.O) && TrongCuaSo(t, cs, bay) && CungO(ExePhuAppLocker.GiaTriO(t.Publisher), t.O))
             .Select(t => t.Publisher!).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
         var ten = cho.Select(x => x.Ten).Where(t => tenDaCai?.Contains(t) != true).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return new LuatBoCai(sha, bam, ky, ten);
@@ -149,14 +190,14 @@ public static class BoCaiDuyet
 
     /// <summary>Đóng-app dự phòng: tệp ở <paramref name="path"/> đúng băm đã duyệt, hoặc cùng người ký trong cửa sổ cài. Băm chỉ khi cỡ trùng một tệp đã duyệt
     /// (không băm mọi app đang chạy mỗi nhịp).</summary>
-    public static bool ChoChay(string path, IEnumerable<TepBiChan>? ds, LuatBoCai luat, Func<string, long?> coTep, Func<string, string?> bamTep,
+    public static bool ChoChay(string path, IEnumerable<TepBiChan>? ds, IEnumerable<CuaSoCai>? cs, LuatBoCai luat, Func<string, long?> coTep, Func<string, string?> bamTep,
         Func<string, (string O, string Product, string? Goc)?> kyHopLe, DateTimeOffset bay)
     {
         if (ds == null || luat.Sha.Count == 0 || string.IsNullOrWhiteSpace(path)) return false;
         var may = ds.Where(t => DaDuyet(t, luat.Sha)).ToList();
         if (may.Count == 0) return false;
         if (coTep(path) is { } dai && may.Any(t => t.Dai == dai) && bamTep(path) is { } h && luat.Sha.Contains(h)) return true;
-        var mo = may.Where(t => !NguoiKyRong(t.O) && TrongCuaSo(t, bay)).ToList();
+        var mo = may.Where(t => !NguoiKyRong(t.O) && TrongCuaSo(t, cs, bay)).ToList();
         return mo.Count > 0 && kyHopLe(path) is { } k && mo.Any(t => CungO(t.O, k.O));
     }
 
@@ -181,6 +222,25 @@ public static class BoCaiDuyet
             kq.Add(ten);
         }
         return kq;
+    }
+}
+
+/// <summary>#1483: exe của app đã thêm mà luật chưa có ⇒ chờ một lượt quét lại. Lượt quét bắt đầu sau lần chặn đầu đã xong mà exe vẫn bị chặn (thiếu tên gốc trong
+/// chữ ký, vượt <see cref="HoSoAppKy.ToiDaExe"/>) ⇒ thôi chờ, đi tiếp luồng xin riêng. Mốc ms truyền vào.</summary>
+public sealed class ChoQuetLai
+{
+    /// <summary>Quét xong còn phải áp luật + đọc nhật ký (10 giây một lần): sự kiện sớm hơn mốc này có thể là của luật cũ.</summary>
+    public const long SauQuetMs = 60_000;
+    /// <summary>Không có lượt quét nào xong (quét lỗi) ⇒ không chờ mãi.</summary>
+    public const long ToiDaMs = 15 * 60_000;
+    private readonly Dictionary<string, long> _dau = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>true = còn chờ quét; false = đã quét mà vẫn chặn.</summary>
+    public bool ConCho(string path, long bay, (long BatDau, long Xong)? quet)
+    {
+        if (_dau.Count > 300) _dau.Clear();
+        if (!_dau.TryGetValue(path, out var dau)) { _dau[path] = bay; return true; }
+        return bay - dau < ToiDaMs && !(quet is { } q && q.BatDau >= dau && bay - q.Xong >= SauQuetMs);
     }
 }
 

@@ -24,7 +24,9 @@ public sealed class GiamSatBoCai
     /// <summary>Nhật ký — AgentWorker gắn lúc khởi động.</summary>
     public ILogger? Log { get; set; }
     /// <summary>Luật của nhịp gần nhất.</summary>
-    public LuatBoCai LuatNay { get; private set; } = BoCaiDuyet.Luat(null, null, new HashSet<string>(), null, DateTimeOffset.UnixEpoch);
+    public LuatBoCai LuatNay { get; private set; } = BoCaiDuyet.Luat(null, null, null, new HashSet<string>(), null, DateTimeOffset.UnixEpoch);
+    /// <summary>Mọi băm Ba Mẹ đã đồng ý, kể cả lúc tạm chưa được mở (giờ ngủ, khoá) — mục của chúng không bị dọn khỏi danh sách.</summary>
+    private volatile IReadOnlySet<string> _daDuyet = new HashSet<string>();
 
     private static string WinDir => Environment.GetFolderPath(Environment.SpecialFolder.Windows);
     private static string ThuMuc => Path.Combine(Paths.DataDir, "bo-cai");
@@ -46,31 +48,35 @@ public sealed class GiamSatBoCai
             var (dai, sua, bay) = (fi.Length, fi.LastWriteTimeUtc, DateTimeOffset.UtcNow);
             var cu = _rt.Config?.TepBiChan?.FirstOrDefault(t => string.Equals(t.DuongDan, path, StringComparison.OrdinalIgnoreCase));
             if (cu == null || cu.Dai != dai || cu.SuaUtc != sua || bay - cu.Luc > TimeSpan.FromMinutes(1))   // app thử mở lại liên tục: không ghi cấu hình mỗi lần
-                Luu(c => { c.TepBiChan = BoCaiDuyet.Ghi(c.TepBiChan, path, dai, sua, bay, LuatNay.Sha); return true; });
+                Luu(c => { c.TepBiChan = BoCaiDuyet.Ghi(c.TepBiChan, path, dai, sua, bay, _daDuyet); return true; });
             if (cu?.Sha256 == null || cu.Dai != dai || cu.SuaUtc != sua) _ = NhanDang(path, sau: false);
         }
         catch (Exception e) { Log?.LogDebug("Ghi tệp bị chặn {p} lỗi: {e}", path, e.Message); }
     }
 
     /// <summary>Con xin mục này như chương trình phụ của một app ⇒ lời xin không được mang băm của tệp khác trùng tên bị chặn trước đó.</summary>
-    public void Quen(string ten) => Luu(c => c.TepBiChan is { } ds && ds.RemoveAll(t => string.Equals(t.Ten, ten, StringComparison.OrdinalIgnoreCase) && !BoCaiDuyet.DaDuyet(t, LuatNay.Sha)) > 0);
+    public void Quen(string ten) => Luu(c => c.TepBiChan is { } ds && ds.RemoveAll(t => string.Equals(t.Ten, ten, StringComparison.OrdinalIgnoreCase) && !BoCaiDuyet.DaDuyet(t, _daDuyet)) > 0);
 
-    /// <summary>SHA-256 của tệp mà lời xin <paramref name="muc"/> nói tới (null = không phải tệp con tải về / chưa đọc được ⇒ lời xin theo tên như trước).</summary>
-    public async Task<string?> BamChoLoiXin(string muc, CancellationToken ct)
+    /// <summary>SHA-256 + người ký đã kiểm («» = không có chữ ký hợp lệ) của tệp mà lời xin <paramref name="muc"/> nói tới. Cả ba null = lời xin theo tên như trước;
+    /// có <c>Cau</c> = chưa xin theo tệp được, báo con câu đó.</summary>
+    public async Task<(string? Sha256, string? KyBoi, string? Cau)> ChoLoiXin(string muc, CancellationToken ct)
     {
         var t = BoCaiDuyet.CuaLoiXin(_rt.Config?.TepBiChan, muc, DateTimeOffset.UtcNow);
-        if (t == null) return null;
         // app đã cài + đã quét: mở theo app, không ghim băm
-        if ((_rt.ThuMucTheoTen ?? Array.Empty<string>()).Select(x => x.Split('|', 2)).Any(x => x.Length == 2 && x[0].Equals(t.Ten, StringComparison.OrdinalIgnoreCase) && DanhSachApp.Trong(t.DuongDan, x[1]))) return null;
-        if (t.Sha256 == null)
-        {
+        if (t != null && TrongAppDaQuet(t)) return default;
+        if (t is { Sha256: null } && t.Dai <= BamTepCache.ToiDaByte)
             await Task.WhenAny(NhanDang(t.DuongDan, sau: false), Task.Delay(TimeSpan.FromSeconds(8), ct));
-            t = BoCaiDuyet.CuaLoiXin(_rt.Config?.TepBiChan, muc, DateTimeOffset.UtcNow);
-        }
+        var (kieu, tep) = BoCaiDuyet.XetLoiXin(_rt.Config?.TepBiChan, muc, DateTimeOffset.UtcNow, BamTepCache.ToiDaByte, _rt.TenDaCai, File.Exists,
+            p => ProcessGuard.DuocPhepTheoLuat(p, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { BoCaiDuyet.TenTep(p) }, WinDir, _rt.TenDaCai, _rt.ThuMucDaCai));
+        if (tep != null && TrongAppDaQuet(tep)) return default;
+        if (kieu != XinTheoTep.CoBam) return (null, null, BoCaiDuyet.CauXin(kieu));
         // lấy sẵn băm AppLocker để Ba Mẹ vừa đồng ý là mở được
-        if (t?.Sha256 != null && t.Bam == null) _ = NhanDang(t.DuongDan, sau: true);
-        return t?.Sha256;
+        if (tep!.Bam == null) _ = NhanDang(tep.DuongDan, sau: true);
+        return (tep.Sha256, tep.O ?? "", null);
     }
+
+    private bool TrongAppDaQuet(TepBiChan t) => (_rt.ThuMucTheoTen ?? Array.Empty<string>()).Select(x => x.Split('|', 2))
+        .Any(x => x.Length == 2 && x[0].Equals(t.Ten, StringComparison.OrdinalIgnoreCase) && DanhSachApp.Trong(t.DuongDan, x[1]));
 
     /// <summary>Mỗi nhịp, TRƯỚC khi áp AppLocker: cập nhật cửa sổ cài, dựng luật, đọc nốt băm còn thiếu của tệp đã duyệt.</summary>
     public LuatBoCai Nhip(Policy p, ISet<string> allowed, bool coAppLocker)
@@ -78,13 +84,15 @@ public sealed class GiamSatBoCai
         DonThuMuc();
         var bay = DateTimeOffset.UtcNow;
         var sha = p.BoCai.Where(x => allowed.Contains(x.Ten)).Select(x => x.Sha256).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // tạm chưa được mở (giờ ngủ, khoá, hết sao, giờ học) khác với Ba Mẹ bỏ hẳn: chỉ bỏ hẳn mới xoá mốc cửa sổ cài
+        var duyet = p.BoCai.Select(x => x.Sha256).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        _daDuyet = duyet;
         var ds = _rt.Config?.TepBiChan;
+        HashSet<string> dangChay; lock (_k) dangChay = _dangChay;
+        if (BoCaiDuyet.CapNhatCuaSo((_rt.Config?.CuaSoCai ?? new()).Select(Sao).ToList(), ds, duyet, sha, dangChay, coAppLocker, bay, p.ChildName))
+            Luu(c => BoCaiDuyet.CapNhatCuaSo(c.CuaSoCai ??= new(), c.TepBiChan, duyet, sha, dangChay, coAppLocker, bay, p.ChildName));
         if (ds is { Count: > 0 })
         {
-            HashSet<string> dangChay; lock (_k) dangChay = _dangChay;
-            var thu = ds.Select(Sao).ToList();
-            if (BoCaiDuyet.CapNhatCuaSo(thu, sha, dangChay, coAppLocker, bay))
-                Luu(c => c.TepBiChan is { } d && BoCaiDuyet.CapNhatCuaSo(d, sha, dangChay, coAppLocker, bay));
             var coBam = ds.Where(t => t.Bam != null && t.Sha256 != null).Select(t => t.Sha256!).ToHashSet(StringComparer.OrdinalIgnoreCase);
             // băm đã duyệt mà máy này chưa biết (duyệt ở máy khác của con, lần đọc trước lỗi) ⇒ đọc các tệp vừa bị chặn
             if (sha.Any(s => !coBam.Contains(s)))
@@ -96,16 +104,16 @@ public sealed class GiamSatBoCai
                 }
         }
         _anh = _rt.Config?.TepBiChan;
-        return LuatNay = BoCaiDuyet.Luat(p.BoCai, _anh, allowed, _rt.TenDaCai, bay);
+        return LuatNay = BoCaiDuyet.Luat(p.BoCai, _anh, _rt.Config?.CuaSoCai, allowed, _rt.TenDaCai, bay);
     }
 
-    private static TepBiChan Sao(TepBiChan t) => new() { Ten = t.Ten, DuongDan = t.DuongDan, Dai = t.Dai, SuaUtc = t.SuaUtc, Luc = t.Luc, Sha256 = t.Sha256, Bam = t.Bam, O = t.O, Publisher = t.Publisher, CuaSoTu = t.CuaSoTu, DaChay = t.DaChay };
+    private static CuaSoCai Sao(CuaSoCai c) => new() { Sha256 = c.Sha256, Tu = c.Tu, DaChay = c.DaChay, Be = c.Be };
 
     private static long? CoTep(string p) { try { return new FileInfo(p).Length; } catch { return null; } }
 
     /// <summary>Đóng-app dự phòng: tệp này đúng tệp đã duyệt / cùng người ký trong cửa sổ cài.</summary>
     public bool ChoChay(string path, LuatBoCai luat) =>
-        BoCaiDuyet.ChoChay(path, _rt.Config?.TepBiChan, luat, CoTep, BamTepCache.Chung.Bam, GiamSatExePhu.KyHopLe, DateTimeOffset.UtcNow);
+        BoCaiDuyet.ChoChay(path, _rt.Config?.TepBiChan, _rt.Config?.CuaSoCai, luat, CoTep, BamTepCache.Chung.Bam, GiamSatExePhu.KyHopLe, DateTimeOffset.UtcNow);
 
     /// <summary>Các tiến trình đang chạy của con: bộ cài đã duyệt vừa chạy xong ⇒ quét lại app (app mới cài).</summary>
     public void ThayDangChay(IEnumerable<string> paths, LuatBoCai luat)
@@ -190,7 +198,7 @@ public sealed class GiamSatBoCai
             Luu(c =>
             {
                 if (c.TepBiChan?.FirstOrDefault(x => string.Equals(x.DuongDan, path, StringComparison.OrdinalIgnoreCase)) is not { } x) return false;
-                if (x.Sha256 != sha) { x.Bam = null; x.Publisher = null; x.CuaSoTu = null; x.DaChay = false; }
+                if (x.Sha256 != sha) { x.Bam = null; x.Publisher = null; }
                 (x.Sha256, x.Dai, x.O) = (sha, dai, o);
                 x.Bam = al ?? x.Bam; x.Publisher = pub ?? x.Publisher;
                 return true;

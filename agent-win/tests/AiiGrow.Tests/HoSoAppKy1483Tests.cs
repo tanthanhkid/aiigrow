@@ -142,7 +142,72 @@ public class HoSoAppKy1483Tests
     {
         string B(params string[] x) => Convert.ToBase64String(Encoding.UTF8.GetBytes(string.Join("\n", x)));
         var kq = HoSoAppKy.DocChuKy(B(Zalo, Pub, "ZALO", "ZALO.EXE") + "\r\nhỏng!\r\n" + B(Cap, Pub, "", "ZALOCAP.EXE") + "\r\n");
-        Assert.Equal("ZALO.EXE", Assert.Single(kq).Value.Binary);
+        Assert.Equal(2, kq.Count);
+        Assert.Equal("ZALO.EXE", kq[Zalo].Binary);
+        // thiếu sản phẩm / tên gốc ⇒ vẫn có nhà phát hành (cửa sổ cài #1482 chỉ cần phần này); thiếu nhà phát hành ⇒ bỏ
+        Assert.Equal((Pub, ""), (kq[Cap].Publisher, kq[Cap].Product));
+        var thieuGoc = Assert.Single(HoSoAppKy.DocChuKy(B(Zalo, Pub, "ZALO", "") + "\n" + B(Cap, "", "ZALO", "ZALOCAP.EXE"))).Value;
+        Assert.Equal((Pub, ""), (thieuGoc.Publisher, thieuGoc.Binary));
+    }
+
+    private static bool CoLuat(IEnumerable<HoSoThuMuc> ds, string binary) =>
+        HoSoAppKy.NgoaiLe(ds, Tap("zalo.exe")).Any(x => string.Equals((string?)x.Attribute("BinaryName"), binary, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Exe đúng người ký mà không viết được luật ⇒ chờ một lượt quét, còn bị chặn thì tìm được app cha để con xin.</summary>
+    private static void PhaiXinDuoc(string path, string? product)
+    {
+        var cho = new ChoQuetLai();
+        Assert.True(cho.ConCho(path, 1_000, null));
+        Assert.True(cho.ConCho(path, 2_000, (500, 1_500)));                                          // lượt quét bắt đầu trước lần chặn: chưa tính
+        Assert.True(cho.ConCho(path, 40_000, (3_000, 30_000)));                                      // vừa quét xong, luật chưa kịp áp
+        Assert.False(cho.ConCho(path, 30_000 + ChoQuetLai.SauQuetMs, (3_000, 30_000)));
+        Assert.False(cho.ConCho(path, 31_000 + ChoQuetLai.SauQuetMs, (3_000, 30_000)));              // con mở lại ⇒ không quay về chờ
+        Assert.True(cho.ConCho(path + "x", 100_000, (3_000, 30_000)));                               // exe khác: tính riêng
+        Assert.False(cho.ConCho(path + "x", 100_000 + ChoQuetLai.ToiDaMs, null));                    // quét lỗi mãi ⇒ không chờ mãi
+        var e = new SuKienChanAppLocker(1, path, Sid, ExePhuAppLocker.LuatHoc, 9, Pub, product, null);
+        var cha = ExePhuAppLocker.TimCha(e, new[] { new AppChaChay(7, Zalo, "zalo.exe", "Zalo", "VNG Corporation", "Zalo") }, Win);
+        Assert.Equal("zalo.exe", cha?.Muc);
+        Assert.Equal("Zalo", ExePhuAppLocker.TaoMuc(e, cha!, new DateTimeOffset(2026, 12, 28, 9, 0, 0, TimeSpan.Zero)).TenCha);
+    }
+
+    [Fact]
+    public void ExeThieuTenGoc_KhongCoLuat_VanXinDuoc()
+    {
+        IReadOnlyDictionary<string, ExeKy> al(IReadOnlyList<string> ps) => ps.ToDictionary(p => p, p => new ExeKy
+            { Publisher = Pub, Product = Ky(p)!.Value.Product, Binary = Ky(p)!.Value.Goc?.ToUpperInvariant() ?? "" }, StringComparer.OrdinalIgnoreCase);
+        var ds = HoSoAppKy.Tao(null, TheoTen, Tap("zalo.exe"), Win, LietKe, Ky, al, out var thieu);
+        Assert.False(thieu);                                                                          // đọc đủ, chỉ là tệp không có tên gốc ⇒ không thử lại mãi
+        Assert.True(CoLuat(ds, "ZALO.EXE"));
+        Assert.Equal(2, Assert.Single(ds).Exe.Count);                                                 // Update.exe (Goc = null) không có luật
+        Assert.True(Xet(Update, ds, "zalo.exe"));
+        PhaiXinDuoc(Update, "Zalo Update");
+        // chính exe của app thiếu tên gốc ⇒ giữ luật cũ, không chặn app Ba Mẹ đã thêm
+        _ky[Zalo] = ("VNG Corporation", "Zalo", null);
+        Assert.Empty(HoSoAppKy.Tao(null, TheoTen, Tap("zalo.exe"), Win, LietKe, Ky, al, out _));
+    }
+
+    [Fact]
+    public void ThuMucNhieuExe_ExeChinhLuonCoLuat_ExeVuotTranVanXinDuoc()
+    {
+        for (var i = 0; i < HoSoAppKy.ToiDaExe; i++) _ky[$@"{D}\p{i:00}.exe"] = ("VNG Corporation", "Zalo", $"p{i:00}.exe");
+        IReadOnlyList<string> CuoiLaZalo(string d) => LietKe(d).Where(p => p != Zalo).Append(Zalo).ToList();
+        var ds = HoSoAppKy.Tao(null, TheoTen, Tap("zalo.exe"), Win, CuoiLaZalo, Ky, Al, out _);
+        Assert.Equal(HoSoAppKy.ToiDaExe, Assert.Single(ds).Exe.Count);
+        Assert.True(CoLuat(ds, "ZALO.EXE"));
+        var sot = _ky.Keys.Where(p => Path.GetFileName(p.Replace('\\', '/')).StartsWith('p') && !CoLuat(ds, Path.GetFileName(p.Replace('\\', '/')))).ToList();
+        Assert.NotEmpty(sot);
+        Assert.True(Xet(sot[0], ds, "zalo.exe"));
+        PhaiXinDuoc(sot[0], "Zalo");
+    }
+
+    [Fact]
+    public void DocThieuMotExe_ThuLai_KhongMatExeDaBiet()
+    {
+        var cu = Tao();
+        IReadOnlyDictionary<string, ExeKy> al(IReadOnlyList<string> ps) => Al(ps).Where(x => x.Key != Cap).ToDictionary(x => x.Key, x => x.Value, StringComparer.OrdinalIgnoreCase);
+        var ds = HoSoAppKy.Tao(cu, TheoTen, Tap("zalo.exe"), Win, LietKe, Ky, al, out var thieu);
+        Assert.True(thieu);
+        Assert.Equal(3, Assert.Single(ds).Exe.Count);
     }
 
     [Fact]

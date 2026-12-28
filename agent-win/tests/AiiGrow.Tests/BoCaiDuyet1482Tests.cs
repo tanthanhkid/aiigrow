@@ -47,53 +47,78 @@ public class BoCaiDuyet1482Tests
     public void ChoChay_DungBam_MoiTenTep_KhacBamThiKhong()
     {
         var ds = new[] { Tep(H1, o: null) };
-        var luat = BoCaiDuyet.Luat(Cho(H1), ds, Tap("zalosetup.exe"), null, T0);
-        Assert.True(BoCaiDuyet.ChoChay(Tai, ds, luat, _ => 1000, _ => H1, KhongKy, T0));
-        Assert.True(BoCaiDuyet.ChoChay(Tai1, ds, luat, _ => 1000, _ => H1, KhongKy, T0));            // tải lại «(1)», cùng nội dung
-        Assert.False(BoCaiDuyet.ChoChay(Tai, ds, luat, _ => 1000, _ => H2, KhongKy, T0));            // game đổi tên thành ZaloSetup.exe
-        Assert.False(BoCaiDuyet.ChoChay(Tai, ds, luat, _ => 999, _ => throw new InvalidOperationException("khác cỡ thì không băm"), KhongKy, T0));
-        Assert.False(BoCaiDuyet.ChoChay(Tai, ds, luat, _ => 1000, _ => null, KhongKy, T0));          // không đọc được ⇒ chặn
+        var luat = BoCaiDuyet.Luat(Cho(H1), ds, null, Tap("zalosetup.exe"), null, T0);
+        Assert.True(BoCaiDuyet.ChoChay(Tai, ds, null, luat, _ => 1000, _ => H1, KhongKy, T0));
+        Assert.True(BoCaiDuyet.ChoChay(Tai1, ds, null, luat, _ => 1000, _ => H1, KhongKy, T0));            // tải lại «(1)», cùng nội dung
+        Assert.False(BoCaiDuyet.ChoChay(Tai, ds, null, luat, _ => 1000, _ => H2, KhongKy, T0));            // game đổi tên thành ZaloSetup.exe
+        Assert.False(BoCaiDuyet.ChoChay(Tai, ds, null, luat, _ => 999, _ => throw new InvalidOperationException("khác cỡ thì không băm"), KhongKy, T0));
+        Assert.False(BoCaiDuyet.ChoChay(Tai, ds, null, luat, _ => 1000, _ => null, KhongKy, T0));          // không đọc được ⇒ chặn
     }
 
     [Fact]
     public void Luat_TheoTenDangDuocPhep_VaMayChuKhongDuyetThiRong()
     {
         var ds = new[] { Tep(H1) };
-        Assert.Equal(Al1, Assert.Single(BoCaiDuyet.Luat(Cho(H1), ds, Tap("zalosetup.exe"), null, T0).Bam).Data);
-        Assert.Empty(BoCaiDuyet.Luat(Cho(H1), ds, Tap("khac.exe"), null, T0).Bam);                    // Ba Mẹ bỏ mục / hết sao
-        Assert.Empty(BoCaiDuyet.Luat(null, ds, Tap("zalosetup.exe"), null, T0).Bam);                   // máy chủ cũ, hoặc chỉ thêm theo tên
-        Assert.Empty(BoCaiDuyet.Luat(Cho(H2), ds, Tap("zalosetup.exe"), null, T0).Bam);                // duyệt tệp khác
+        Assert.Equal(Al1, Assert.Single(BoCaiDuyet.Luat(Cho(H1), ds, null, Tap("zalosetup.exe"), null, T0).Bam).Data);
+        Assert.Empty(BoCaiDuyet.Luat(Cho(H1), ds, null, Tap("khac.exe"), null, T0).Bam);                    // Ba Mẹ bỏ mục / hết sao
+        Assert.Empty(BoCaiDuyet.Luat(null, ds, null, Tap("zalosetup.exe"), null, T0).Bam);                   // máy chủ cũ, hoặc chỉ thêm theo tên
+        Assert.Empty(BoCaiDuyet.Luat(Cho(H2), ds, null, Tap("zalosetup.exe"), null, T0).Bam);                // duyệt tệp khác
     }
 
     [Fact]
     public void TenTheoBam_KhongVaoLuatTheoTen_TruAppDaCai()
     {
-        Assert.Contains("zalosetup.exe", BoCaiDuyet.Luat(Cho(H1), null, Tap("zalosetup.exe"), Tap("zalo.exe"), T0).TenTheoBam);
-        Assert.Empty(BoCaiDuyet.Luat(Cho(H1), null, Tap("zalosetup.exe"), Tap("zalosetup.exe"), T0).TenTheoBam);
+        Assert.Contains("zalosetup.exe", BoCaiDuyet.Luat(Cho(H1), null, null, Tap("zalosetup.exe"), Tap("zalo.exe"), T0).TenTheoBam);
+        Assert.Empty(BoCaiDuyet.Luat(Cho(H1), null, null, Tap("zalosetup.exe"), Tap("zalosetup.exe"), T0).TenTheoBam);
     }
+
+    private static bool Nhip(List<CuaSoCai> cs, TepBiChan[] ds, HashSet<string> duyet, HashSet<string> duoc, HashSet<string> chay, DateTimeOffset l, bool al = true, string? be = null) =>
+        BoCaiDuyet.CapNhatCuaSo(cs, ds, duyet, duoc, chay, al, l, be);
 
     [Fact]
     public void CuaSoCai_CungNguoiKy_CoHan()
     {
         var ds = new[] { Tep(H1) };
+        var cs = new List<CuaSoCai>();
         (string O, string Product, string? Goc)? Ky(string p) => p.Contains("game") ? ("KHAC LTD", "Game", null) : ("VNG Corporation", "Zalo", null);
-        bool Mo(string p, DateTimeOffset l) => BoCaiDuyet.ChoChay(p, ds, BoCaiDuyet.Luat(Cho(H1), ds, Tap("zalosetup.exe"), null, l), _ => 5, _ => H2, Ky, l);
+        bool Mo(string p, DateTimeOffset l) => BoCaiDuyet.ChoChay(p, ds, cs, BoCaiDuyet.Luat(Cho(H1), ds, cs, Tap("zalosetup.exe"), null, l), _ => 5, _ => H2, Ky, l);
         const string phu = @"C:\Users\Be\AppData\Local\Temp\ns1\Zalo.exe";
         Assert.False(Mo(phu, T0));                                                                    // chưa mở cửa sổ
-        Assert.True(BoCaiDuyet.CapNhatCuaSo(ds, Sha(H1), Sha(), true, T0));
+        Assert.True(Nhip(cs, ds, Sha(H1), Sha(H1), Sha(), T0));
         Assert.True(Mo(phu, T0.AddMinutes(29)));
         Assert.False(Mo(@"C:\Users\Be\AppData\Local\Temp\game.exe", T0.AddMinutes(1)));               // người ký khác
         Assert.False(Mo(phu, T0.AddMinutes(30)));                                                     // hết hạn
-        Assert.Empty(BoCaiDuyet.Luat(Cho(H1), ds, Tap("zalosetup.exe"), null, T0.AddMinutes(30)).NguoiKy);
+        Assert.Empty(BoCaiDuyet.Luat(Cho(H1), ds, cs, Tap("zalosetup.exe"), null, T0.AddMinutes(30)).NguoiKy);
         // chạy lần đầu sau khi duyệt đã lâu ⇒ trọn cửa sổ; chạy lại trong ngày ⇒ không mở thêm; hôm sau ⇒ một cửa sổ
-        Assert.True(BoCaiDuyet.CapNhatCuaSo(ds, Sha(H1), Sha(H1), true, T0.AddHours(5)));
+        Assert.True(Nhip(cs, ds, Sha(H1), Sha(H1), Sha(H1), T0.AddHours(5)));
         Assert.True(Mo(phu, T0.AddHours(5).AddMinutes(10)));
-        Assert.False(BoCaiDuyet.CapNhatCuaSo(ds, Sha(H1), Sha(H1), true, T0.AddHours(8)));
+        Assert.False(Nhip(cs, ds, Sha(H1), Sha(H1), Sha(H1), T0.AddHours(8)));
         Assert.False(Mo(phu, T0.AddHours(8)));
-        Assert.True(BoCaiDuyet.CapNhatCuaSo(ds, Sha(H1), Sha(H1), true, T0.AddHours(29)));
+        Assert.True(Nhip(cs, ds, Sha(H1), Sha(H1), Sha(H1), T0.AddHours(29)));
         // Ba Mẹ bỏ ⇒ đóng cửa sổ ngay
-        Assert.True(BoCaiDuyet.CapNhatCuaSo(ds, Sha(), Sha(H1), true, T0.AddHours(29).AddMinutes(1)));
-        Assert.Null(ds[0].CuaSoTu);
+        Assert.True(Nhip(cs, ds, Sha(), Sha(), Sha(H1), T0.AddHours(29).AddMinutes(1)));
+        Assert.Empty(cs);
+    }
+
+    [Fact]
+    public void CuaSoCai_TamKhongDuocMoRoiMoLai_KhongCoCuaSoMoi()
+    {
+        var ds = new[] { Tep(H1) };
+        var cs = new List<CuaSoCai>();
+        Assert.True(Nhip(cs, ds, Sha(H1), Sha(H1), Sha(), T0));
+        Assert.True(Nhip(cs, ds, Sha(H1), Sha(H1), Sha(H1), T0.AddMinutes(1)));                       // chạy lần đầu
+        var l = T0.AddHours(1);                                                                       // đã hết cửa sổ
+        Assert.False(Nhip(cs, ds, Sha(H1), Sha(), Sha(), l));                                         // giờ ngủ / khoá / hết sao: allowed rỗng
+        Assert.Empty(BoCaiDuyet.Luat(Cho(H1), ds, cs, Tap(), null, l).NguoiKy);
+        Assert.False(Nhip(cs, ds, Sha(H1), Sha(H1), Sha(H1), l.AddMinutes(1)));                       // được mở lại, chạy lại
+        Assert.Empty(BoCaiDuyet.Luat(Cho(H1), ds, cs, Tap("zalosetup.exe"), null, l.AddMinutes(1)).NguoiKy);
+        // cùng bộ cài chép ra chỗ khác, hoặc mục cũ bị đẩy khỏi danh sách ⇒ vẫn là cửa sổ cũ (theo băm)
+        Assert.False(Nhip(cs, new[] { Tep(H1, Tai1) }, Sha(H1), Sha(H1), Sha(H1), l.AddMinutes(2)));
+        // máy chung: bé khác vào (không có bộ cài này) không xoá mốc; đúng bé mà Ba Mẹ bỏ hẳn thì xoá
+        Assert.False(Nhip(cs, ds, Sha(), Sha(), Sha(), l, be: "khac"));
+        Assert.Single(cs);
+        Assert.True(Nhip(cs, ds, Sha(), Sha(), Sha(), l));
+        Assert.Empty(cs);
     }
 
     [Theory]
@@ -101,18 +126,45 @@ public class BoCaiDuyet1482Tests
     [InlineData("Microsoft Corporation")]
     public void CuaSoCai_KhongKyHoacNguoiKyRong_KhongMo(string? o)
     {
-        var ds = new[] { Tep(H1, o: o) };
-        Assert.False(BoCaiDuyet.CapNhatCuaSo(ds, Sha(H1), Sha(H1), false, T0));
-        Assert.Null(ds[0].CuaSoTu);
+        var cs = new List<CuaSoCai>();
+        Assert.False(Nhip(cs, new[] { Tep(H1, o: o) }, Sha(H1), Sha(H1), Sha(H1), T0, al: false));
+        Assert.Empty(cs);
         Assert.Empty(BoCaiDuyet.NgoaiLeNguoiKy(new[] { "O=MICROSOFT CORPORATION, C=US", "*", "CN=X" }));
+    }
+
+    [Fact]
+    public void LoiXin_ChuaCoBam_BaoConMoLaiTep_TepQuaLonThiNoiKhongDuyetDuoc()
+    {
+        const long tran = 512L << 20;
+        (XinTheoTep, string?) Xet(TepBiChan t, DateTimeOffset l, bool con = true, bool theoTen = false, ISet<string>? daCai = null, string muc = "ZaloSetup.exe")
+        {
+            var (k, tep) = BoCaiDuyet.XetLoiXin(new[] { t }, muc, l, tran, daCai, _ => con, _ => theoTen);
+            return (k, tep?.Sha256);
+        }
+        var chua = Tep(null);
+        var lon = Tep(null); lon.Dai = tran + 1;
+        Assert.Equal((XinTheoTep.CoBam, H1), Xet(Tep(H1), T0.AddMinutes(1)));
+        Assert.Equal((XinTheoTep.ChuaBam, (string?)null), Xet(chua, T0.AddMinutes(1)));
+        Assert.Equal((XinTheoTep.QuaLon, (string?)null), Xet(lon, T0.AddMinutes(1)));
+        Assert.Equal(XinTheoTep.QuaCu, Xet(Tep(H1), T0.AddHours(2)).Item1);
+        Assert.Equal(XinTheoTep.QuaLon, Xet(lon, T0.AddHours(2)).Item1);
+        // xin theo tên như trước: tệp cũ đã xoá, app đã cài, chỗ mở được theo tên, mục khác
+        Assert.Equal(XinTheoTep.TheoTen, Xet(Tep(H1), T0.AddHours(2), con: false).Item1);
+        Assert.Equal(XinTheoTep.TheoTen, Xet(Tep(H1), T0.AddHours(2), daCai: Tap("zalosetup.exe")).Item1);
+        Assert.Equal(XinTheoTep.TheoTen, Xet(chua, T0.AddMinutes(1), theoTen: true).Item1);
+        Assert.Equal(XinTheoTep.TheoTen, Xet(chua, T0.AddMinutes(1), muc: "roblox.exe").Item1);
+        foreach (var k in new[] { XinTheoTep.ChuaBam, XinTheoTep.QuaCu, XinTheoTep.QuaLon }) Assert.True(CauLoi.HienDuoc(BoCaiDuyet.CauXin(k)!));
+        Assert.Null(BoCaiDuyet.CauXin(XinTheoTep.CoBam));
+        Assert.Null(BoCaiDuyet.CauXin(XinTheoTep.TheoTen));
     }
 
     [Fact]
     public void AppLocker_ThemDungBamVaNguoiKy_KhongMoDownloads()
     {
         var ds = new[] { Tep(H1) };
-        BoCaiDuyet.CapNhatCuaSo(ds, Sha(H1), Sha(), true, T0);
-        var luat = BoCaiDuyet.Luat(Cho(H1), ds, Tap("zalosetup.exe"), null, T0);
+        var cs = new List<CuaSoCai>();
+        Assert.True(Nhip(cs, ds, Sha(H1), Sha(H1), Sha(), T0));
+        var luat = BoCaiDuyet.Luat(Cho(H1), ds, cs, Tap("zalosetup.exe"), null, T0);
         var hoc = new AppLockerOptions { ChildSid = Sid, AllowedApps = Array.Empty<string>(), ThuMucCai = Array.Empty<string>(), BoCaiDuyet = luat };
         foreach (var xml in new[] { AppLockerXml.Build(hoc), AppLockerXml.MergeChanApp(null, new[] { Sid }, Array.Empty<LuatChanApp>(), hoc) })
         {

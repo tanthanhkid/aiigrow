@@ -140,10 +140,10 @@ public sealed class ApiClient : IDisposable
     /// Máy chủ tự nhận app / web. Lý do không bắt buộc. #422: <paramref name="kieu"/> «app» | «web» (Con chọn thẻ ở hộp «Xin thêm app / web»; null = không gửi —
     /// máy chủ tự đoán như trước, máy chủ cũ bỏ qua trường lạ). kieu=web mà không phải tên miền ⇒ 400 web_sai (câu máy chủ ở ApiException.Message).
     /// #1019: kieu «tep» ⇒ <paramref name="muc"/> = URL file:/// chuẩn, <paramref name="sha256"/> = băm nội dung (máy chủ: thiếu / sai dạng ⇒ 400 tep_sai).
-    /// #1482: app .exe con tải về cũng kèm băm (máy chủ cũ bỏ qua trường lạ).</summary>
-    public Task<RequestResult> XinDuyetAsync(string muc, string? ten, string? lyDo, string? kieu, CancellationToken ct = default, string? sha256 = null)
+    /// #1482: app .exe con tải về cũng kèm băm + <paramref name="kyBoi"/> = người ký dịch vụ đã kiểm («» = không có chữ ký hợp lệ); máy chủ cũ bỏ qua trường lạ.</summary>
+    public Task<RequestResult> XinDuyetAsync(string muc, string? ten, string? lyDo, string? kieu, CancellationToken ct = default, string? sha256 = null, string? kyBoi = null)
         => PostAsync<RequestResult>("api/device/xin-duyet", new { muc, ten, lyDo = string.IsNullOrWhiteSpace(lyDo) ? null : lyDo!.Trim(), kieu = XinThemChonView.ChuanKieu(kieu),
-            sha256 = XinThemChonView.ChuanKieu(kieu) == XinThemChonView.KieuWeb ? null : sha256 }, ct);
+            sha256 = XinThemChonView.ChuanKieu(kieu) == XinThemChonView.KieuWeb ? null : sha256, kyBoi }, ct);
 
     /// <summary>Xét trước «Dùng sao để chơi?» cho một mục (POST phien/xet). Máy chủ quyết định cho hay không.</summary>
     public Task<PlayCheck> CheckPlayAsync(string muc, CancellationToken ct = default)

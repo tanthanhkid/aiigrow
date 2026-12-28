@@ -15,6 +15,7 @@ public sealed class GiamSatExePhu
     private readonly ILogger _log;
     private readonly AgentRuntime _rt;
     private readonly AppLockerController _locker;
+    private readonly ChoQuetLai _choQuet = new();
     private long _recordCuoi = -1;      // -1 = chưa đọc lần nào: bắt đầu từ sự kiện mới nhất (không dội lại lịch sử)
     private long _lanSau;
     private bool _daBaoLoi;
@@ -75,7 +76,8 @@ public sealed class GiamSatExePhu
                 return false;
             }
             // #1483: exe của app ký số đã thêm (cùng thư mục cài + cùng người ký) mà luật chưa có (app vừa cập nhật thêm exe mới) ⇒ quét lại, không bắt con xin
-            if (!khongAppLocker && _rt.XetHoSo(e.DuongDan, allowed) == true)
+            // đã quét lại mà vẫn bị chặn (không viết được luật theo người ký cho exe này) ⇒ đi tiếp luồng exe phụ để con xin được
+            if (!khongAppLocker && _rt.XetHoSo(e.DuongDan, allowed) == true && _choQuet.ConCho(e.DuongDan, bay, _rt.LuotQuet))
             {
                 if (NenBao("hoso:" + e.DuongDan)) _log.LogInformation("AppLocker chặn {p}: cùng thư mục và người ký với app đã thêm — quét lại để thêm vào luật", e.DuongDan);
                 _rt.XinQuetLai("chan:" + e.DuongDan);

@@ -1,5 +1,6 @@
 // #1482: Ba Mẹ đồng ý một tệp .exe con tải về (bộ cài Zalo, Zoom…) ⇒ máy con chỉ mở ĐÚNG tệp đó, theo SHA-256 dịch vụ trên máy tự băm lúc con xin.
 //   • xin-duyet {muc: "zalosetup.exe", sha256} ⇒ lời xin cai_app kèm requests.sha256. Agent cũ không gửi sha256 ⇒ như trước.
+//     kyBoi đi kèm ⇒ requests.ky_boi: màn duyệt hiện «Ký bởi …» / «Không rõ nguồn gốc». App điện thoại của con không gửi được hai trường này (api-con.ts).
 //   • Ba Mẹ đồng ý ⇒ app_rules.bo_cai của đúng dòng luật thêm băm; bỏ mục khỏi danh sách ⇒ dòng luật mất, băm mất theo.
 //   • dong-bo › windows.boCai = [{ten, sha256}]. Agent cũ bỏ qua trường lạ.
 import type { Q } from "./db.ts";
@@ -14,6 +15,10 @@ export function bamBoCai(muc: unknown, sha256: unknown): string | null {
   const s = typeof sha256 === "string" ? sha256.trim().toLowerCase() : "";
   return chuanMuc(muc).endsWith(".exe") && SHA256.test(s) ? s : null;
 }
+
+/** Người ký của tệp có băm trên, dịch vụ trên máy đã kiểm: "" = không có chữ ký hợp lệ; null = không biết (agent cũ, hoặc lời xin không kèm băm). Chỉ để hiện. */
+export const kyBoiCua = (bam: string | null, kyBoi: unknown): string | null =>
+  bam && typeof kyBoi === "string" ? kyBoi.replace(/\p{C}/gu, "").trim().slice(0, 120) : null;
 
 /** Ba Mẹ vừa đồng ý ĐÚNG lời xin này ⇒ ghi băm của nó vào luật của Con. Gọi sau datLuat, cùng giao dịch. */
 export async function ghiBoCai(t: Q, fam: string, r: { child_id: string; loai: string; gia_tri: string | null; sha256?: string | null }) {

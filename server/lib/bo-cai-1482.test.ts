@@ -6,10 +6,11 @@ import assert from "node:assert/strict";
 (process.env as Record<string, string>).NODE_ENV = "test";
 delete process.env.DATABASE_URL;
 const g = await import("./gia-dinh.ts");
-const { bamBoCai, boCaiChoMay, BO_CAI_TOI_DA } = await import("./bo-cai.ts");
+const { bamBoCai, boCaiChoMay, BO_CAI_TOI_DA, kyBoiCua } = await import("./bo-cai.ts");
 const { boMucChoCon, datLuat } = await import("./luat-app.ts");
 const { xuLyM } = await import("./api-m.ts");
 const { xuLyMay } = await import("./api-may.ts");
+const { xuLyCon } = await import("./api-con.ts");
 const { taoPhien } = await import("./auth.ts");
 const { q } = await import("./db.ts");
 const { taoNha } = await import("./test-fixtures/nha.ts");
@@ -22,7 +23,7 @@ const goi = (xuLy: (r: Request, p: string[]) => Promise<Response>, goc: string) 
   }), duong.split("?")[0].split("/"));
   return { status: r.status, body: (await r.json()) as any };
 };
-const m = goi(xuLyM, "m"), dv = goi(xuLyMay, "device");
+const m = goi(xuLyM, "m"), dv = goi(xuLyMay, "device"), kid = goi(xuLyCon, "kid");
 const H1 = "a".repeat(64), H2 = "b".repeat(64), H3 = "c".repeat(64);
 const MUC = "zalosetup.exe";
 
@@ -111,4 +112,35 @@ test("«Thêm luôn» lời xin đã bỏ qua ⇒ cho đúng băm của lời xi
   const r = await m(tok, `yeu-cau/${a.id}/them-luon`, { nhom: "tinh_phut" });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.deepEqual((await win(may.token)).boCai, [{ ten: MUC, sha256: H1 }]);
+});
+
+test("kyBoi: chỉ đi cùng băm; «» = không có chữ ký; bỏ ký tự điều khiển, có trần", () => {
+  assert.equal(kyBoiCua(H1, " VNG\u202e\n CORPORATION "), "VNG CORPORATION");
+  assert.equal(kyBoiCua(H1, ""), "");
+  assert.equal(kyBoiCua(H1, undefined), null);
+  assert.equal(kyBoiCua(null, "VNG"), null);
+  assert.equal(kyBoiCua(H1, "x".repeat(500))?.length, 120);
+});
+
+test("Ba Mẹ thấy người ký dịch vụ đã kiểm; agent cũ không gửi ⇒ null", async () => {
+  const { con, tok, may } = await nha();
+  const dang = async () => (await m(tok, `con/${con}/danh-sach`)).body.dangXin.map((x: any) => x.kyBoi);
+  await xin(may.token, { sha256: H1 });
+  assert.deepEqual(await dang(), [null]);
+  await xin(may.token, { sha256: H2, kyBoi: "VNG CORPORATION" });
+  assert.deepEqual(await dang(), ["VNG CORPORATION"]);
+  await xin(may.token, { sha256: H3, kyBoi: "" });
+  assert.deepEqual(await dang(), [""]);
+});
+
+test("app điện thoại của con gửi sha256 / kyBoi ⇒ bỏ qua, đồng ý xong không có boCai", async () => {
+  const { con, tok, may } = await nha();
+  for (const [duong, muc] of [["xin-duyet", { muc: "ZaloSetup.exe" }], ["yeu-cau", { loai: "cai_app", giaTri: "ZoomInstaller.exe" }]] as const) {
+    const r = await kid(may.token, duong, { ...muc, sha256: H1, kyBoi: "VNG CORPORATION" });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const d = (await q<{ sha256: string | null; ky_boi: string | null }>(`select sha256, ky_boi from requests where id = $1 and child_id = $2`, [r.body.id, con]))[0];
+    assert.deepEqual([d.sha256, d.ky_boi], [null, null], duong);
+    assert.equal((await m(tok, `yeu-cau/${r.body.id}/dong-y`, { nhom: "tinh_phut" })).status, 200);
+  }
+  assert.equal((await win(may.token)).boCai, undefined);
 });

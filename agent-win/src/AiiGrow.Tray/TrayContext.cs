@@ -859,11 +859,12 @@ internal sealed class TrayContext : ApplicationContext
         var khong = kq.Nhom == "khong_tinh_phut";
         var web = XinThemForm.AppDaQuet(kq.Ten) == null && BlockedForm.LaTrangWeb(kq.Ten);   // #741: «mspaint.exe» / mã gói Store có dấu chấm nhưng là app
         var ten = TenKetQua(kq.Ten);
+        var theoTep = !web && QuyenMay.LaTheoTep(kq.Ten);   // #1482
         return new KetQuaHop("Ba Mẹ trả lời").GanApp(kq.Ten, web, LoaiHopApp.DaThem)
             .Dau("phao_hoa", KhoiCon.Mau.Ngoc, $"{XinVayView.TenBaMe(kq.Nguoi)} đã thêm!", ten)
             .Chip(KetQuaXinView.Nhom(khong, web), !khong, KetQuaXinView.NhomPhu(khong, _state.SoHienThi))
-            .Loi(XinVayView.TenBaMe(kq.Nguoi), kq.LoiNhan)
-            .Nut(KetQuaXinView.Mo(ten), true, "game", () => _ = BlockedForm.MoMuc(XinThemForm.AppDaQuet(kq.Ten)?.Muc ?? kq.Ten, web));   // #1412: trước đây nút chỉ đóng hộp
+            .Loi(XinVayView.TenBaMe(kq.Nguoi), theoTep ? (BoCaiDuyet.MoLaiTep + " " + kq.LoiNhan).Trim() : kq.LoiNhan)
+            .Nut(theoTep ? "Đóng" : KetQuaXinView.Mo(ten), true, theoTep ? "tick" : "game", theoTep ? null : () => _ = BlockedForm.MoMuc(XinThemForm.AppDaQuet(kq.Ten)?.Muc ?? kq.Ten, web));   // #1412: trước đây nút chỉ đóng hộp
     }
 
     /// <summary>#258: «Ba Mẹ chưa thêm YouTube · Con còn 18 sao = 18 phút chơi · Xin lại / Về trang chính» (them-vkdikuo0).</summary>

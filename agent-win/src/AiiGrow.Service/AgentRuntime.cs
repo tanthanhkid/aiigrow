@@ -112,7 +112,8 @@ public sealed class AgentRuntime
         }
         // chưa từng ghi / gỡ luật web lần nào trong lần chạy này và không lọc web ⇒ trình duyệt không có gì để đọc lại
         var canDocLai = loai != XinThemChonView.KieuApp && (web?.CheDo != null || WebRev > 0);
-        return new PipeResponse { Ok = true, Status = co ? QuyenHieuLuc.Co : QuyenHieuLuc.Chua, MocWeb = co && canDocLai ? moc : null };
+        return new PipeResponse { Ok = true, Status = co ? QuyenHieuLuc.Co : QuyenHieuLuc.Chua, MocWeb = co && canDocLai ? moc : null,
+            TheoTep = loai == XinThemChonView.KieuApp && BoCai.LuatNay.TenTheoBam.Any(x => HopMotApp.Khoa(x) == HopMotApp.Khoa(muc)) };   // #1482
     }
     private int _baMeDoiRev;
     /// <summary>#996: tăng mỗi lần kênh «chờ thay đổi» (ChoThayDoiWorker) báo Ba Mẹ vừa ghi gì đó — khay thấy đổi thì hỏi tin của Con ngay
@@ -164,6 +165,13 @@ public sealed class AgentRuntime
     public LichQuetLai QuetLai { get; } = new();
     private readonly SemaphoreSlim _quetNgay = new(0);
     public void XinQuetLai(string khoa) { if (QuetLai.Xin(khoa, Environment.TickCount64) && _quetNgay.CurrentCount == 0) _quetNgay.Release(); }
+    /// <summary>#1483: lượt quét app gần nhất đã xong (mốc TickCount64 bắt đầu, xong).</summary>
+    private long _quetBatDau, _quetXong;
+    public (long BatDau, long Xong)? LuotQuet
+    {
+        get { var xong = Volatile.Read(ref _quetXong); if (xong == 0) return null; return (Volatile.Read(ref _quetBatDau), xong); }
+    }
+    public void GhiLuotQuet(long batDau, long xong) { Volatile.Write(ref _quetBatDau, batDau); Volatile.Write(ref _quetXong, xong); }
     public Task ChoQuetLai(TimeSpan t, CancellationToken ct) => _quetNgay.WaitAsync(t, ct);
     /// <summary>#1483: <see cref="Core.HoSoAppKy.Xet"/> với hồ sơ hiện tại.</summary>
     public bool? XetHoSo(string path, ISet<string> allowed) =>

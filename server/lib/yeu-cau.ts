@@ -18,7 +18,7 @@ import { loaiTuNhom, nhanNhom, nhomTuLoai, type NhomDs } from "./chan-co-ban.ts"
 import { ghiSuKien } from "./nhat-ky.ts";
 import { kieuMuc } from "./chinh-sach.ts";
 import { ghiTepChoPhep, kiemTep } from "./tep-may.ts";
-import { bamBoCai, ghiBoCai } from "./bo-cai.ts";
+import { bamBoCai, ghiBoCai, kyBoiCua } from "./bo-cai.ts";
 import { choVay, trangThaiSao, VAY_TOI_DA, xemTruocVay, type MucDichVay } from "./so-sao.ts";
 
 // #1018: mo_tep — xin mở MỘT tệp HTML trên máy (lib/tep-may.ts): «Cho mở tệp này» (dong-y) / «Không cho» (bo-qua, Hoàn tác 60 giây)
@@ -45,7 +45,8 @@ export async function guiYeuCau(con: string, mayId: string | null,
      /** #425: lời xin app theo tên (true) / theo định danh thật (false); không gửi ⇒ đoán theo dạng giaTri */ theoTen?: boolean;
      /** tên hiển thị app (lưới app máy báo) khi giaTri là định danh */ tenApp?: unknown;
      /** #758: khoá một lần bấm (máy tự sinh) — gửi lại cùng khoá ⇒ cùng lời xin */ khoa?: unknown;
-     /** #1018: băm sha256 nội dung tệp (lời xin mo_tep) */ sha256?: unknown },
+     /** #1018: băm sha256 nội dung tệp (lời xin mo_tep) */ sha256?: unknown;
+     /** #1482: người ký của tệp .exe, dịch vụ trên máy đã kiểm */ kyBoi?: unknown },
   now = new Date()) {
   const loai = (LOAI_YC as readonly string[]).includes(String(b.loai)) ? (b.loai as LoaiYc) : null;
   if (!loai) throw new LoiNghiepVu("loai_sai", "Chọn điều con muốn xin");
@@ -118,10 +119,10 @@ export async function guiYeuCau(con: string, mayId: string | null,
     const gio = loai === "mo_web" || loai === "cai_app" || loai === "mo_tep" ? ts.yc_het_ngay_cai * 24 : ts.yc_het_gio_them;
     const id = newId();
     // phut = số sao xin vay (1 sao = 1 phút) — cột cũ giữ để máy cũ đọc «xin thêm 20 phút»
-    await t(`insert into requests(id, child_id, device_id, loai, phut, gia_tri, ly_do, het_han, created_at, muc_dich, theo_ten, ten_app, khoa_gui, sha256)
-             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+    await t(`insert into requests(id, child_id, device_id, loai, phut, gia_tri, ly_do, het_han, created_at, muc_dich, theo_ten, ten_app, khoa_gui, sha256, ky_boi)
+             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
       [id, con, mayId, loai, soSao, giaTri, lyDo, new Date(now.getTime() + gio * 3600_000), now, mucDich, loai === "cai_app" ? theoTen : null,
-        tep ? tep.ten : loai === "cai_app" && typeof b.tenApp === "string" && b.tenApp.trim() ? b.tenApp.trim().slice(0, 60) : null, khoaMoi, bam]);
+        tep ? tep.ten : loai === "cai_app" && typeof b.tenApp === "string" && b.tenApp.trim() ? b.tenApp.trim().slice(0, 60) : null, khoaMoi, bam, tep ? null : kyBoiCua(bam, b.kyBoi)]);
     // lời xin tệp: nhật ký / thông báo đọc TÊN tệp (gia_tri), URL đầy đủ ở `url`
     await ghiSuKien(fam, "gui_yeu_cau", { yc: id, loai, phut: soSao, gia_tri: tep ? tep.ten : giaTri, ...(tep ? { url: tep.url } : {}),
       ...(laVay ? { vay: true, so_sao: soSao, muc_dich: mucDich } : {}) }, { con, may: mayId }, t);
