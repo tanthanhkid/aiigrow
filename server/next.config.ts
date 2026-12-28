@@ -41,6 +41,7 @@ const config: NextConfig = {
   ...(process.env.AIIGROW_STANDALONE === "1" ? { output: "standalone" as const } : {}),
   serverExternalPackages: ["@electric-sql/pglite"],
   poweredByHeader: false,
+  allowedDevOrigins: ["127.0.0.1"],   // chỉ `next dev`: nghiệm thu Windows mở trang qua 127.0.0.1, thiếu thì trang không tải được script
   agentRules: false,
   // App Ba Mẹ / màn Con (bản web Expo, xuất vào public/app bằng `pnpm build:app`) là SPA phục vụ NGAY Ở GỐC: / là màn chào/đăng nhập,
   // /dang-nhap, /dang-ky, /otp… đường ngắn (Thanh 22/10). Tệp tĩnh vẫn nằm trong public/app; /_expo, /assets trỏ vào đó.

@@ -9,7 +9,7 @@ import { TrangXin } from "./TrangXin";
 type Q = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 // `trang` đã qua tenTrangChan (chỉ a–z, 0–9, dấu chấm, gạch nối) nên chèn thẳng vào script được
-const GIAU_CHU = (trang: string) => `try{if(location.hash.startsWith("#ve=")||sessionStorage.getItem("aiig_ve:${trang}"))document.documentElement.classList.add("co-ve")}catch(e){}`;
+const GIAU_CHU = (trang: string) => `try{if(location.hash.startsWith("#ve=")||sessionStorage.getItem("aiig_ve:${trang}")){const h=document.documentElement.classList;h.add("co-ve");setTimeout(()=>h.remove("co-ve"),5000)}}catch(e){}`;
 
 export async function generateMetadata({ searchParams }: Q): Promise<Metadata> {
   return { title: tieuDeTrangChan(tenTrangChan((await searchParams).trang)) + dauLanTai(Date.now()), robots: { index: false } };

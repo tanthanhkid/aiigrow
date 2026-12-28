@@ -114,6 +114,10 @@ export default async function () {
     kq.xet(await doiMan("chu", 20000) && !(await song()), "mất mạng ⇒ về trang chữ, tiêu đề thường", await nhin());
     await w.cdpGoi("Network.setBlockedURLs", { urls: [] });
     kq.xet(await doiMan("cho_vay", 20000) && await song(), "có mạng lại ⇒ trang sống lại, đúng trạng thái", await man());
+    await w.cdpGoi("Network.setBlockedURLs", { urls: ["*/_next/*"] });
+    await mo(await capVe("chua_co")); await sleep(5000);
+    kq.xet(await w.js("getComputedStyle(document.querySelector('.trang-loi')).visibility") === "visible", "script của trang không tải được ⇒ vẫn hiện trang chữ, không để trống");
+    await w.cdpGoi("Network.setBlockedURLs", { urls: [] });
     kq.bo("khay Windows mở đúng mục app, chuyển tab, hộp nổi khi mất mạng", "cần máy Windows thật — quy tắc nằm ở test C# TrangChanSong1487Tests");
   } finally {
     await w.dong();
