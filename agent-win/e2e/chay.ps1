@@ -464,7 +464,7 @@ KichBan 'KB4' 'Chặn thật: AppLocker + web (Theo danh sách — danh sách tr
     $khoaRong = (@($KhoaWeb.GetEnumerator() | Where-Object { Test-Path "$($_.Value)\URLBlocklist" } | ForEach-Object { $_.Key }) -join ',')
     Dat '4.12' 'Chặn thật: AppLocker cho Con chạy Chrome (luật web đã áp, khoá danh sách rỗng ở HKLM đã gỡ)' ($qd -eq 'Allowed' -and -not $khoaRong) ("Chrome: {0} · khoá URLBlocklist HKLM còn: «{1}»" -f (QuyetDinh $ChromeExe), $khoaRong)
   }
-  if (Test-Path $EdgeExe) { $qe = QuyetDinh $EdgeExe; Dat '4.13' 'Chặn thật: AppLocker cho Con chạy Edge' ($qe -eq 'Allowed') "Edge ($EdgeExe): $qe" }
+  if (Test-Path $EdgeExe) { $null = Cho { $x = QuyetDinh $EdgeExe; if ($x -eq 'Allowed') { $x } } 150 5; $qe = QuyetDinh $EdgeExe; Dat '4.13' 'Chặn thật: AppLocker cho Con chạy Edge' ($qe -eq 'Allowed') "Edge ($EdgeExe): $qe" }
   else { Bo '4.13' 'Chặn thật: Edge chạy được cho Con' "runner không có msedge.exe" }
   $qg = QuyetDinh $ChromeGia
   $qf = if (Test-Path $FirefoxExe) { QuyetDinh $FirefoxExe } else { 'không có Firefox' }

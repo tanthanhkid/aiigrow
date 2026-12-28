@@ -151,13 +151,18 @@ const nhatKy = [];
 const hoSo = mkdtempSync(join(tmpdir(), "aiig-pha-tre-"));
 const ANH_TEP = join(hoSo, "bon-rua.png");
 writeFileSync(ANH_TEP, Buffer.from(PNG, "base64"));
-const chrome = spawn(CHROME, ["--headless=new", "--use-mock-keychain", "--password-store=basic", `--remote-debugging-port=${CDP}`, `--user-data-dir=${hoSo}`, "--no-first-run",
-  "--no-default-browser-check", "--window-size=420,900", "--lang=vi-VN", "about:blank"], { stdio: "ignore" });
-let trang;
-for (let i = 0; i < 60 && !trang; i++) {
-  try { trang = (await (await fetch(`http://127.0.0.1:${CDP}/json/list`)).json()).find((x) => x.type === "page"); } catch { /* chờ Chrome */ }
-  if (!trang) await sleep(500);
+// Máy CI có lúc Chrome chạy mà 30 giây không ra trang nào (#1492) ⇒ giết rồi mở lại với hồ sơ mới, tối đa 3 lần; vẫn không được thì đỏ với câu rõ ràng.
+let chrome, trang;
+for (let lan = 1; lan <= 3 && !trang; lan++) {
+  chrome = spawn(CHROME, ["--headless=new", "--use-mock-keychain", "--password-store=basic", `--remote-debugging-port=${CDP}`, `--user-data-dir=${join(hoSo, `ho-so-${lan}`)}`, "--no-first-run",
+    "--no-default-browser-check", "--window-size=420,900", "--lang=vi-VN", "about:blank"], { stdio: "ignore" });
+  for (let i = 0; i < 60 && !trang; i++) {
+    try { trang = (await (await fetch(`http://127.0.0.1:${CDP}/json/list`, { signal: AbortSignal.timeout(5000) })).json()).find((x) => x.type === "page"); } catch { /* chờ Chrome */ }
+    if (!trang) await sleep(500);
+  }
+  if (!trang) { console.log(`Chrome không ra trang nào (lần ${lan}/3)`); chrome.kill("SIGKILL"); await sleep(1000); }
 }
+if (!trang) { console.log("LỖI: Chrome headless không mở được sau 3 lần, chưa thử màn nào"); process.exit(1); }
 const ws = new WebSocket(trang.webSocketDebuggerUrl);
 await new Promise((r) => (ws.onopen = r));
 let so = 0; const cho = {};
