@@ -178,16 +178,10 @@ Kế hoạch `cho_duyet` chưa hết hạn là một mục «Cần Ba Mẹ để
 **App có màn kế hoạch: thấy trường `keHoach` (mục cần để ý, dòng `thong-bao.ds[]`, `data.keHoach` của tin đẩy) thì mở `/ke-hoach/<keHoach>`, không dùng `den`.**
 `den` trỏ màn Chờ duyệt vì app đã phát mở thẳng `den` và chưa có màn kế hoạch.
 
-## Màn Ba Mẹ và phần #1464 phải trả thêm (#1463)
+## Màn Ba Mẹ (#1463)
 
 App Ba Mẹ: `/ke-hoach/<id>` (duyệt, nhờ sửa, theo dõi), mã `mobile/src/app/ke-hoach/[id].tsx`, luật thuần `mobile/src/lib/ke-hoach.ts`.
-Khung theo dõi đọc ba trường sau ở `viec[]`; **chưa có** thì app hiện 0 lần, 0 sao, không nút «Xem hình»:
-
-| Trường | Kiểu | Nghĩa |
-|---|---|---|
-| `daLam` | số | số lần đã được duyệt của việc này |
-| `saoDuoc` | số | sao con đã được từ việc này (thiếu ⇒ app lấy `daLam × sao`) |
-| `luotCho` | `string[]` | id các bài đang chờ Ba Mẹ duyệt, cũ trước ⇒ «Xem hình» mở `/duyet/<id>` |
+Khung theo dõi đọc `daLam`, `saoDuoc`, `luotCho` ở `viec[]` (xem «Làm kế hoạch»); «Xem hình» mở `/duyet/<id bài đầu tiên trong luotCho>`.
 
 ## Dữ liệu
 
