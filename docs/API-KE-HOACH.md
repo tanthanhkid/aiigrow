@@ -61,13 +61,14 @@ Lỗi: `{ "error": "<mã>", "message": "<câu tiếng Việt cho người dùng>
 | `POST ke-hoach` | `{ khoa, loai, ngay, viec?, gui?, chonLaiTu? }` | lưu nháp; `gui: true` ⇒ lưu và gửi luôn; `chonLaiTu`: xem «Chọn lại» |
 | `POST ke-hoach/:id` | `{ loai?, ngay?, viec? }` | lưu tiếp nháp (chỉ khi `nhap`) |
 | `POST ke-hoach/:id/xoa` | | `{ "ok": true }`. Nháp: xoá hẳn. Hết hạn: ẩn khỏi danh sách của con, xoá lại vẫn `ok`. Còn lại ⇒ 409 `da_gui` / `chua_het_han` |
-| `POST ke-hoach/:id/gui` | `{ ban, loai?, ngay?, viec? }` | gửi nháp (`ban: 0`) hoặc gửi lại |
+| `POST ke-hoach/:id/gui` | `{ ban, trangThai?, loai?, ngay?, viec? }` | gửi nháp (`ban: 0`) hoặc gửi lại |
 
 - `moc` để dựng nút chọn nhanh: `{ homNay, ngayMai, tuanNay, tuanToi, thangNay, thangToi }`; tuần / tháng là `{ loai, tuNgay, denNgay }`.
 - `ngay`: một ngày bất kỳ trong khoảng muốn chọn; máy chủ tự ra ngày đầu và ngày cuối.
-- `khoa`: chuỗi ngẫu nhiên (≤ 64 ký tự) app sinh **một lần khi mở màn lập**, giữ nguyên khi thử lại ⇒ bấm hai lần chỉ ra một kế hoạch, một thông báo. Lần trước đã gửi được mà app mất phản hồi: gọi lại y nguyên ⇒ 200 trả kế hoạch đó; con đã sửa thêm ⇒ 409 `da_gui` kèm `id`, `ban`, `trangThai`: app gửi tiếp nội dung đang có qua `POST ke-hoach/<id>/gui` với `ban` đó.
+- `khoa`: chuỗi ngẫu nhiên (≤ 64 ký tự) app sinh **một lần khi mở màn lập**, giữ nguyên khi thử lại ⇒ bấm hai lần chỉ ra một kế hoạch, một thông báo. Lần trước đã gửi được mà app mất phản hồi: gọi lại y nguyên ⇒ 200 trả kế hoạch đó; con đã sửa thêm ⇒ 409 `da_gui` kèm `id`, `ban`, `trangThai`, `viec` (bản đang có, `[{ id, ten, soLan, cach }]`): app gắn `id` đó vào việc tương ứng rồi gửi tiếp nội dung đang có qua `POST ke-hoach/<id>/gui` với `ban` đó. Thiếu `id` thì Ba Mẹ thấy «bỏ hết, thêm hết».
 - `viec`: `[{ id?, ten, soLan, cach }]` — danh sách **đầy đủ** theo thứ tự hiện; gửi lại `id` của việc cũ để máy chủ nhận ra đổi / thêm / bỏ. Tên ≤ 90 ký tự, `soLan` 1–100, tối đa 30 việc.
 - `ban`: số bản app đang giữ. Gửi trùng đúng nội dung vừa gửi (bấm hai lần, mất phản hồi) ⇒ 200, không tăng bản, không báo lần hai.
+- `trangThai` (chỉ ở `/gui`, tuỳ chọn): trạng thái app thấy lúc mở màn sửa. Nhờ sửa không tăng `ban`, nên gửi `cho_duyet` mà kế hoạch đang `can_sua` ⇒ 409 `duoc_nho_sua`, không ghi gì: app tải lại, cho con đọc `loiNhan` rồi gửi tiếp với `can_sua`. Không gửi trường này ⇒ như cũ.
 
 | Mã lỗi | HTTP | Khi |
 |---|---|---|
@@ -75,11 +76,12 @@ Lỗi: `{ "error": "<mã>", "message": "<câu tiếng Việt cho người dùng>
 | `chua_co_viec` | 400 | gửi mà không có việc nào |
 | `thieu_ten` · `ten_dai` · `so_lan_sai` · `cach_sai` · `nhieu_viec` · `viec_sai` | 400 | một việc chưa đúng |
 | `thieu_khoa` · `thieu_ban` | 400 | thiếu `khoa` / `ban` |
-| `da_gui` (kèm `ban`; ở `POST ke-hoach` thêm `id`, `trangThai`) | 409 | lưu / xoá nháp khi đã gửi, hoặc lập lại cùng `khoa` với nội dung khác ⇒ dùng `/gui` |
+| `da_gui` (kèm `id`, `ban`, `trangThai`, `viec`; ở `xoa` chỉ có `ban`, `trangThai`) | 409 | lưu / xoá nháp khi đã gửi, hoặc lập lại cùng `khoa` với nội dung khác ⇒ dùng `/gui` |
 | `da_duyet` | 409 | Ba Mẹ đã duyệt, không sửa được nữa |
 | `het_han` | 409 | đã qua ngày cuối |
 | `da_sua_ban_moi` (kèm `ban`) | 409 | máy khác vừa gửi bản mới ⇒ tải lại |
 | `chua_het_han` (kèm `trangThai`) | 409 | xoá kế hoạch đã duyệt chưa hết hạn, hoặc chọn lại kế hoạch chưa hết hạn |
+| `duoc_nho_sua` (kèm `ban`, `trangThai`) | 409 | app gửi `trangThai: "cho_duyet"` nhưng Ba Mẹ vừa nhờ sửa ⇒ tải lại, đọc lời nhắn |
 | `chua_doi` | 409 | gửi lại mà chưa đổi gì |
 | `nhieu_ke_hoach` | 409 | đã có 50 kế hoạch chưa qua hạn |
 | `khong_thay` | 404 | không có, hoặc của bé / nhà khác |
@@ -171,10 +173,15 @@ Kế hoạch hết hạn chỉ bị ẩn ở phía con (danh sách và chi tiế
 ### Mở từ thông báo và số trên chuông
 
 Kế hoạch `cho_duyet` chưa hết hạn là một mục «Cần Ba Mẹ để ý» (`GET /api/m/can-de-y`, `thong-bao.canDeY[]`): `{ "id": "ke_hoach:<id>", "loai": "ke_hoach", "keHoach": "<id>", "nut": "Duyệt", "den": "/cho-duyet?con=<con>", … }`.
-Được tính vào chuông, chấm Hôm nay, số từng bé; hết ngay khi duyệt / nhờ sửa / quá hạn. `so.keHoach` = số kế hoạch chờ, **đã nằm trong** `so.deY`.
+Được tính vào chuông, chấm Hôm nay, số từng bé; hết ngay khi duyệt / nhờ sửa / quá hạn (dòng `thong-bao.ds[]` của lần gửi đó cũng thành `moi: false`). `so.keHoach` = số kế hoạch chờ, **đã nằm trong** `so.deY`.
 
 **App có màn kế hoạch: thấy trường `keHoach` (mục cần để ý, dòng `thong-bao.ds[]`, `data.keHoach` của tin đẩy) thì mở `/ke-hoach/<keHoach>`, không dùng `den`.**
 `den` trỏ màn Chờ duyệt vì app đã phát mở thẳng `den` và chưa có màn kế hoạch.
+
+## Màn Ba Mẹ (#1463)
+
+App Ba Mẹ: `/ke-hoach/<id>` (duyệt, nhờ sửa, theo dõi), mã `mobile/src/app/ke-hoach/[id].tsx`, luật thuần `mobile/src/lib/ke-hoach.ts`.
+Khung theo dõi đọc `daLam`, `saoDuoc`, `luotCho` ở `viec[]` (xem «Làm kế hoạch»); «Xem hình» mở `/duyet/<id bài đầu tiên trong luotCho>`.
 
 ## Dữ liệu
 

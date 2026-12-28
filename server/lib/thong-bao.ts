@@ -12,6 +12,7 @@ import { laTienTrinhNenWindows } from "./luat-app.ts";
 import { sqlMayCoBe } from "./hien-thi-may.ts";
 import { lamDeHieu } from "./cau-de-hieu.ts";
 import { giuaNgoacKep } from "./chuoi-tuyen-tinh.ts";
+import { gioDiaPhuong } from "./gio.ts";
 
 // canh_bao_no (15/11, #266): «<Tên> đã nợ quá 1.000 sao» — công tắc «Cảnh báo nợ» trong cài đặt thông báo (tắt ⇒ vẫn có dòng, không đẩy)
 // xin_app (#970): lời con xin thêm app / web vào danh sách tách khỏi `yeu_cau` (giờ chỉ còn xin vay sao / lời xin khác) — công tắc riêng.
@@ -183,7 +184,8 @@ export function quyetDinhDay(muc: MucTb, nhom: NhomTb, cd: CaiDatTb): boolean {
 }
 
 type SuKien = { id: string; loai: string; child_id: string | null; chi_tiet: Record<string, any>; nguoi: string | null; created_at: Date;
-  ten_con: string | null; ten_nguoi: string | null; /** #1461: kế hoạch của sự kiện không còn chờ duyệt */ kh_xong?: boolean | null };
+  ten_con: string | null; ten_nguoi: string | null; /** #1461: kế hoạch của sự kiện không còn chờ duyệt */ kh_xong?: boolean | null;
+  /** #1463: ngày cuối của kế hoạch còn chờ duyệt + múi giờ nhà */ kh_den?: string | null; tz?: string | null };
 type CanhBaoRow = { id: string; child_id: string | null; device_id: string | null; loai: string; muc: MucTb; noi_dung: string; created_at: Date; ten_con: string | null; nen?: string | null };
 
 // 15/11 (#265): lời xin thêm giờ / ngoại lệ (cả từ máy cũ) đều là xin VAY sao (chi_tiet.vay = true, so_sao)
@@ -256,7 +258,9 @@ export async function dsThongBao(bm: BaMe, now = new Date(), daDoc?: DaDoc) {
   const tu = new Date(now.getTime() - NGAY_GIU * 86_400_000).toISOString();
   const sk = await q<SuKien>(
     `select e.id, e.loai, e.child_id, e.chi_tiet, e.nguoi, e.created_at, c.ten as ten_con, p.ten as ten_nguoi,
-            (e.loai in ('gui_ke_hoach', 'gui_lai_ke_hoach') and kh.trang_thai <> 'cho_duyet') as kh_xong from events e
+            (e.loai in ('gui_ke_hoach', 'gui_lai_ke_hoach') and kh.trang_thai <> 'cho_duyet') as kh_xong,
+            case when e.loai in ('gui_ke_hoach', 'gui_lai_ke_hoach') then kh.den_ngay end as kh_den, f.tz from events e
+       join families f on f.id = e.family_id
        left join children c on c.id = e.child_id left join parents p on p.id = e.nguoi
        left join ke_hoach kh on kh.id = e.chi_tiet->>'ke_hoach' and kh.family_id = e.family_id
      where e.family_id = $1 and e.created_at >= $2::timestamptz and e.loai = any($3::text[]) and (e.nguoi is null or e.nguoi <> $4)
@@ -270,9 +274,11 @@ export async function dsThongBao(bm: BaMe, now = new Date(), daDoc?: DaDoc) {
      order by a.created_at desc limit 100`, [bm.family_id, tu]);
   type Tho = Omit<ThongBao, "moi" | "day" | "imLang"> & { t: number; loai: string; xong?: boolean };
   const tho: Tho[] = [];
+  // #1463: quá ngày cuối mà chưa duyệt thì không duyệt được nữa ⇒ dòng «chờ Ba Mẹ duyệt» không giữ số trên chuông (khớp «Cần Ba Mẹ để ý»)
+  const homNay = gioDiaPhuong(now, sk[0]?.tz ?? "Asia/Ho_Chi_Minh").ngay;
   for (const e of sk) {
     const d = tuSuKien(e);
-    if (d) tho.push({ ...d, id: `e:${e.id}`, so: 1, luc: new Date(e.created_at).toISOString(), t: new Date(e.created_at).getTime(), loai: e.loai, xong: e.kh_xong === true });
+    if (d) tho.push({ ...d, id: `e:${e.id}`, so: 1, luc: new Date(e.created_at).toISOString(), t: new Date(e.created_at).getTime(), loai: e.loai, xong: e.kh_xong === true || (!!e.kh_den && e.kh_den < homNay) });
   }
   const daCo = new Set<string>();
   for (const a of cb) {

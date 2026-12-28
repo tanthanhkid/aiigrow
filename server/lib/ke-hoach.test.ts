@@ -49,6 +49,8 @@ async function daGui(con: string, viec: unknown[] = VIEC, them: Record<string, u
   return r.body.keHoach;
 }
 const duyetHet = (k: any, sao = 5) => ({ ban: k.ban, viec: k.viec.map((x: any) => ({ id: x.id, sao })) });
+/** Sự kiện do CSDL ghi giờ thật ⇒ kéo về mốc của test, để test chạy ngày nào cũng như nhau. */
+const suKienLuc = (fam: string, l = NOW) => q(`update events set created_at = $2 where family_id = $1`, [fam, l]);
 const suKien = async (fam: string, loai: string) => (await q<{ chi_tiet: any }>(`select chi_tiet from events where family_id = $1 and loai = $2 order by seq`, [fam, loai])).map((x) => x.chi_tiet);
 
 test("khoảng thời gian: ngày, tuần (thứ Hai → Chủ Nhật, vắt năm mới), tháng (tháng 2 thường và nhuận)", () => {
@@ -174,6 +176,23 @@ test("nhờ sửa: phải chọn việc và có lời nhắn (chỉ dấu cách 
   assert.deepEqual(loiCua(await cua(con, `ke-hoach/${k.id}/gui`, { ban: 1 })), [409, "chua_doi"]);
   const lai = await cua(con, `ke-hoach/${k.id}/gui`, { ban: 1, viec: [{ ...k.viec[0], soLan: 2 }, ...k.viec.slice(1)] });
   assert.deepEqual([lai.body.keHoach.trangThai, lai.body.keHoach.ban, lai.body.keHoach.loiNhan, lai.body.keHoach.viec.some((x: any) => x.canSua)], ["cho_duyet", 2, null, false]);
+});
+
+test("con đang mở màn sửa thì Ba Mẹ nhờ sửa ⇒ 409 duoc_nho_sua, không ghi gì, lời nhắn còn nguyên (#1463)", async () => {
+  const { con, ...nha } = await nhaMoi();
+  const k = await daGui(con), viec = [{ ...k.viec[0], soLan: 2 }, ...k.viec.slice(1)];
+  assert.equal((await bme(nha, `ke-hoach/${k.id}/nho-sua`, { ban: 1, viec: [k.viec[0].id], loiNhan: "Bớt nhé" })).status, 200);
+  const r = await cua(con, `ke-hoach/${k.id}/gui`, { ban: 1, trangThai: "cho_duyet", viec });
+  assert.deepEqual([...loiCua(r), r.body.ban, r.body.trangThai], [409, "duoc_nho_sua", 1, "can_sua"]);
+  const xem = (await cua(con, `ke-hoach/${k.id}`)).body.keHoach;
+  assert.deepEqual([xem.trangThai, xem.ban, xem.loiNhan, xem.viec[0].soLan, xem.viec[0].canSua], ["can_sua", 1, "Bớt nhé", 3, true]);
+  assert.equal((await suKien(nha.fam, "gui_lai_ke_hoach")).length, 0);
+  // đã đọc lời nhắn (app thấy can_sua) ⇒ gửi được; app không gửi trường này chạy như cũ (test «nhờ sửa» ở trên)
+  const lai = await cua(con, `ke-hoach/${k.id}/gui`, { ban: 1, trangThai: "can_sua", viec });
+  assert.deepEqual([lai.status, lai.body.keHoach.trangThai, lai.body.keHoach.ban], [200, "cho_duyet", 2]);
+  // đang chờ duyệt thật ⇒ trường này không cản
+  const nua = await cua(con, `ke-hoach/${k.id}/gui`, { ban: 2, trangThai: "cho_duyet", viec: viec.slice(1) });
+  assert.deepEqual([nua.status, nua.body.keHoach.ban], [200, 3]);
 });
 
 test("con sửa lúc chờ duyệt: tăng bản, lưu đổi / thêm / bỏ; Ba Mẹ đang xem bản 1 mà duyệt hoặc nhờ sửa ⇒ 409, không duyệt nhầm", async () => {
@@ -308,8 +327,8 @@ test("thông báo Ba Mẹ: dòng thời gian mở đúng kế hoạch; đẩy th
   const k = await kh.lapKeHoach(con, { khoa: "day", loai: "tuan", ngay: "2026-12-28", viec: VIEC, gui: true }, NOW);
   assert.equal(k.vuaGui?.ban, 1);
   const bm = (await one<any>(`select * from parents where id = $1`, [nha.bm]))!;
-  const moc = new Date((await one<{ l: Date }>(`select max(created_at) as l from events where family_id = $1`, [nha.fam]))!.l);
-  const dong = (await dsThongBao(bm, moc)).ds.find((x) => x.keHoach === k.id);
+  await suKienLuc(nha.fam);
+  const dong = (await dsThongBao(bm, NOW)).ds.find((x) => x.keHoach === k.id);
   assert.deepEqual([dong?.tieu, dong?.phu, dong?.nhom, dong?.den], ["An gửi kế hoạch tuần 28/12–03/01", "4 việc · chờ Ba Mẹ duyệt", "nhiem_vu", `/cho-duyet?con=${con}`]);
   assert.equal(cauSuKien("gui_ke_hoach", (await suKien(nha.fam, "gui_ke_hoach"))[0], null)?.tieu, "Gửi kế hoạch tuần 28/12–03/01");
   const may: Record<string, string> = { [nha.bm]: "a".repeat(64), [ba]: "b".repeat(64), [hoa]: "c".repeat(64) };
@@ -332,11 +351,40 @@ test("lập lại cùng mã: y nguyên ⇒ trả bản cũ; con đã sửa thêm
   for (const khac of [{ viec: VIEC.slice(0, 3) }, { ngay: "2027-01-04" }, { loai: "ngay" }]) {
     const r = await cua(con, "ke-hoach", { ...lap, ...khac });
     assert.deepEqual([...loiCua(r), r.body.id, r.body.ban, r.body.trangThai], [409, "da_gui", k.id, 1, "cho_duyet"]);
+    assert.deepEqual(r.body.viec, k.viec.map((x: any) => ({ id: x.id, ten: x.ten, soLan: x.soLan, cach: x.cach })));   // #1463: có id để gửi tiếp
   }
   const tiep = await cua(con, `ke-hoach/${k.id}/gui`, { ban: 1, loai: "tuan", ngay: "2026-12-28", viec: VIEC.slice(0, 3) });
   assert.deepEqual([tiep.status, tiep.body.keHoach.ban, tiep.body.keHoach.viec.length], [200, 2, 3]);
   assert.equal((await cua(con, "ke-hoach")).body.ds.length, 1);
   assert.equal((await suKien(nha.fam, "gui_ke_hoach")).length, 1);
+});
+
+test("409 da_gui kèm việc có id: app gửi tiếp theo id ⇒ Ba Mẹ chỉ thấy đúng phần đổi (#1463)", async () => {
+  const { con } = await nhaMoi();
+  const lap = { khoa: "mat-phan-hoi", loai: "tuan", ngay: "2026-12-28", viec: VIEC.slice(0, 2), gui: true };
+  const k = (await cua(con, "ke-hoach", lap)).body.keHoach;
+  const sua = [{ ...VIEC[0], soLan: 2 }, VIEC[1]];
+  const r = await cua(con, "ke-hoach", { ...lap, viec: sua });
+  assert.deepEqual(loiCua(r), [409, "da_gui"]);
+  const luu = await cua(con, `ke-hoach/${k.id}`, { viec: sua });          // lưu tiếp nháp khi đã gửi: cùng lỗi, cùng các trường
+  assert.deepEqual([...loiCua(luu), luu.body.id, luu.body.ban, luu.body.trangThai, luu.body.viec], [409, "da_gui", k.id, 1, "cho_duyet", r.body.viec]);
+  const gui = await cua(con, `ke-hoach/${k.id}/gui`, { ban: r.body.ban, viec: sua.map((x, i) => ({ ...x, id: r.body.viec[i].id })) });
+  assert.equal(gui.status, 200);
+  const d = gui.body.keHoach.doi;
+  assert.deepEqual([d.them.length, d.bo.length, d.doi.map((x: any) => [x.id, x.truoc.soLan, x.sau.soLan])], [0, 0, [[k.viec[0].id, 3, 2]]]);
+});
+
+test("quá hạn mà chưa duyệt: dòng «chờ Ba Mẹ duyệt» thôi tính vào chuông, theo giờ của nhà (#1463)", async () => {
+  const { con, ...nha } = await nhaMoi();
+  const bm = (await one<any>(`select * from parents where id = $1`, [nha.bm]))!;
+  const k = await daGui(con);
+  await suKienLuc(nha.fam);
+  const xem = async (now: Date) => {
+    const c = await canDeY(nha.fam, now), tb = await thongBaoDayDu(bm, c.ds, now);
+    return [tb.ds.find((x) => x.keHoach === k.id)?.moi, tb.soChuaDoc, c.soChuong];
+  };
+  assert.deepEqual(await xem(luc("2027-01-03T16:59:00Z")), [true, 1, 1]);          // 23:59 Chủ Nhật ở VN: còn duyệt được
+  assert.deepEqual(await xem(luc("2027-01-03T17:00:00Z")), [false, 0, 0]);         // sang thứ Hai
 });
 
 test("chuông: còn bài chờ duyệt vẫn đếm kế hoạch; dòng thời gian gom đúng kế hoạch; duyệt / nhờ sửa ⇒ số giảm ngay", async () => {
@@ -346,9 +394,8 @@ test("chuông: còn bài chờ duyệt vẫn đếm kế hoạch; dòng thời g
   const bai = await nv.taoNv(nha.fam, { ten: "Đánh răng", diem: 5, bang_chung: "xong", giao_cho: con });
   await q(`insert into submissions(id, task_id, child_id, trang_thai, bat_dau_luc, nop_luc) values ($1,$2,$3,'cho_duyet',$4,$4)`, [newId(), bai, con, NOW]);
   const a = await daGui(con), b = await daGui(con);
-  // giờ xem thông báo lấy theo dòng sự kiện mới nhất (máy chủ ghi giờ của CSDL), không dùng đồng hồ của test
-  const moc = new Date((await one<{ l: Date }>(`select max(created_at) as l from events where family_id = $1`, [nha.fam]))!.l);
-  const xem = async () => { const c = await canDeY(nha.fam, NOW); return { c, tb: await thongBaoDayDu(bm, c.ds, moc) }; };
+  const moc = NOW;
+  const xem = async () => { await suKienLuc(nha.fam); const c = await canDeY(nha.fam, NOW); return { c, tb: await thongBaoDayDu(bm, c.ds, moc) }; };
   const dau = await xem();
   const muc = dau.c.ds.filter((x) => x.loai === "ke_hoach");
   assert.deepEqual(muc.map((x) => [x.id, x.keHoach, x.con, x.nut, x.den]).sort(), [a.id, b.id].map((id) => [`ke_hoach:${id}`, id, con, "Duyệt", `/cho-duyet?con=${con}`]).sort());

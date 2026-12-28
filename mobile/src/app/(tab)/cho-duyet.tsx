@@ -17,7 +17,7 @@ import { router, useFocusEffect, useLocalSearchParams, useNavigation } from "exp
 import { View } from "react-native";
 import { bm, type GiaDinh, type TuanThuMay } from "@/lib/api";
 import { saoTu, soVN } from "@/lib/so-sao";
-import { hinhNv, hoanTacThemGio, SaoVien, tenGoi, TieuMuc, HangViec, type ChoDuyetMoi, type PhieuCho } from "@/lib/hang-ngay";
+import { chiXemKeHoach, hinhNv, hoanTacThemGio, SaoVien, tenGoi, TieuMuc, HangViec, type ChoDuyetMoi, type PhieuCho } from "@/lib/hang-ngay";
 import { ChipChonBe } from "@/lib/ui-chung";
 import { useCaNha } from "@/lib/be-dang-chon";
 import { datBeDangChon, datCaNha as datCaNhaChung, docBeDangChon, docCaNha, ngheBeDangChon } from "@/lib/chon-be";
@@ -26,6 +26,7 @@ import { mayCuaCon } from "@/lib/may-nhieu-con";
 import { mayCanDeY } from "@/lib/trang-thai-may";
 import { tenMayXin, TheXin, type KetQua } from "@/lib/hom-nay-xin";
 import { cauLoiHoanTac } from "@/lib/hoan-tac";
+import { denMuc } from "@/lib/ke-hoach";
 import { laMucDeY, type MucCanDeY, type SoCanBaMe } from "@/lib/s3";
 import { CAU_KHONG_CON, dichTuThamSo, timDich, type DichCho } from "@/lib/dich-cho-duyet";
 import {
@@ -38,7 +39,7 @@ const napCho = async () => {
     bm.goi<{ ds: MucCanDeY[]; so?: SoCanBaMe }>("can-de-y").catch(() => null)]);
   // #1035: máy chủ mới (có `so`) ⇒ «Cần để ý» = đúng các dòng máy chủ đếm vào chuông (máy mất mạng, quên PIN, cảnh báo, app mới, máy chưa bảo vệ)
   // ⇒ «N việc cần Ba Mẹ» / «Cả nhà N» = chuông = chấm Hôm nay. Máy chủ cũ ⇒ như trước: máy chưa bảo vệ đủ (tuan-thu).
-  return { ...cd, may: tt?.ds ?? [], con: g?.con ?? [], deY: cdy?.so ? cdy.ds.filter(laMucDeY) : null };
+  return { ...cd, may: tt?.ds ?? [], con: g?.con ?? [], deY: cdy?.so ? cdy.ds.filter(laMucDeY) : null, chiXemKh: await chiXemKeHoach(cdy?.ds) };
 };
 
 const khoaCua = (x: DichCho) => `${x.loai}:${x.id}`;
@@ -146,10 +147,11 @@ export default function ChoDuyet() {
   const theo = <T extends { child_id: string | null }>(a: T[]) => (chon === "ca" ? a : a.filter((x) => x.child_id === chon));
   const yc = theo(d.yeuCau), nv = theo(d.nhiemVu), qua = theo(d.phieu ?? []), tuDong = theo(d.tuDong ?? []);
   // «Cần để ý»: dòng máy chủ (mục cả nhà — không gắn Con, không cacCon — chỉ ở «Cả nhà») · máy chủ cũ ⇒ máy chưa bảo vệ đủ
-  const canDeY: { id: string; tieu: string; phu: string; den: string; luc?: string }[] = d.deY
-    ? d.deY.filter((x) => chon === "ca" || conCuaDong(x).includes(chon)).map((x) => ({ id: x.id, tieu: x.tieu, phu: x.phu, den: x.den, luc: x.luc }))
+  const canDeY: { id: string; tieu: string; phu: string; den: string; luc?: string; keHoach?: string }[] = d.deY
+    ? d.deY.filter((x) => chon === "ca" || conCuaDong(x).includes(chon)).map((x) => ({ id: x.id, tieu: x.tieu, phu: x.phu, den: denMuc(x), luc: x.luc, keHoach: x.keHoach }))
     : d.may.filter((m) => mayCanDeY(m) && (chon === "ca" || mayCuaCon(m, chon))).map((m) => ({ id: m.id, tieu: `${m.ten} chưa được bảo vệ đủ`,
       phu: `${m.baoVeCau ?? "Con có thể tự tắt AiiGrow"}${m.lanCuoi ? ` · báo về ${truoc(m.lanCuoi)}` : ""}`, den: `/may/${m.id}` }));
+  const keHoach = canDeY.filter((x) => x.keHoach), deYKhac = canDeY.filter((x) => !x.keHoach);
   const tong = yc.length + nv.length + qua.length + canDeY.length;
   const cuNhat = [...yc.map((x) => x.created_at), ...nv.map((x) => x.nop_luc), ...qua.map((x) => x.created_at),
     ...canDeY.flatMap((x) => (x.luc ? [x.luc] : []))].filter((x) => Number.isFinite(new Date(x).getTime())).map((x) => new Date(x).toISOString()).sort()[0];
@@ -221,10 +223,20 @@ export default function ChoDuyet() {
         </>
       ) : null}
 
-      {canDeY.length ? (
+      {/* #1463: kế hoạch con gửi có mục riêng, bấm mở đúng kế hoạch đó; vẫn là một phần của số «cần để ý» máy chủ đếm */}
+      {keHoach.length ? (
         <>
-          <TieuMuc chu={`Cần để ý · ${canDeY.length}`} />
-          <The>{canDeY.map((m, k) => (
+          <TieuMuc chu={`Kế hoạch con gửi · ${keHoach.length}`} />
+          <The>{keHoach.map((m, k) => (
+            <HangViec key={m.id} dau={k === 0} ic="lich" mau="cam" tieu={m.tieu} phu={m.phu} bam={() => router.push(m.den as never)} nhanDoc={`${d?.chiXemKh ? "Xem" : "Xem và duyệt"}: ${m.tieu}`} />
+          ))}</The>
+        </>
+      ) : null}
+
+      {deYKhac.length ? (
+        <>
+          <TieuMuc chu={`Cần để ý · ${deYKhac.length}`} />
+          <The>{deYKhac.map((m, k) => (
             <HangViec key={m.id} dau={k === 0} ic="canh_bao" mau="cam" tieu={m.tieu} phu={m.phu} bam={() => router.push(m.den as never)} />
           ))}</The>
         </>

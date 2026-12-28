@@ -1,15 +1,18 @@
 // Dữ liệu tab «Việc & quà» (trước 17/11: «Nhiệm vụ») (thiết kế chốt 05/11 bm-hang-ngay/36): MỘT hàm tải cho màn (tab)/diem-qua và nạp trước ở app/(tab)/_layout.tsx.
 // Không gọi GET quy (quỹ phiếu AiiCafe — 410 từ 05/11). Sao + «đổi được P phút» lấy từ gia-dinh › con[] (soDu, phutDoiDuoc).
 import { router } from "expo-router";
-import { bm, type GiaDinh } from "./api";
+import { bm, LoiApi, type GiaDinh } from "./api";
 import { quyenToi, type ChoDuyetMoi, type NhiemVuMoi, type Quyen } from "./hang-ngay";
+import type { KeHoach } from "./ke-hoach";
 
 export const KHOA_NV_TAB = "tab:nhiem-vu";
 
-export type NvTab = { g: GiaDinh; nv: NhiemVuMoi[]; cd: ChoDuyetMoi; quyen: Quyen };
+export type NvTab = { g: GiaDinh; nv: NhiemVuMoi[]; cd: ChoDuyetMoi; quyen: Quyen;
+  /** #1463: kế hoạch con gửi (mọi bé). Máy chủ cũ chưa có đường này ⇒ []; lỗi khác ⇒ null, tab báo riêng, không làm hỏng cả tab */ kh: KeHoach[] | null };
+const napKeHoach = () => bm.goi<{ ds: KeHoach[] }>("ke-hoach").then((r) => r.ds, (e: unknown) => (e instanceof LoiApi && e.status === 404 ? [] : null));
 export const napNvTab = async (): Promise<NvTab> => {
-  const [g, nv, cd, quyen] = await Promise.all([bm.goi<GiaDinh>("gia-dinh"), bm.goi<{ ds: NhiemVuMoi[] }>("nhiem-vu"), bm.goi<ChoDuyetMoi>("cho-duyet"), quyenToi()]);
-  return { g, nv: nv.ds, cd, quyen };
+  const [g, nv, cd, quyen, kh] = await Promise.all([bm.goi<GiaDinh>("gia-dinh"), bm.goi<{ ds: NhiemVuMoi[] }>("nhiem-vu"), bm.goi<ChoDuyetMoi>("cho-duyet"), quyenToi(), napKeHoach()]);
+  return { g, nv: nv.ds, cd, quyen, kh };
 };
 
 /** Việc của một Con: đang bật và giao riêng cho Con đó hoặc cả nhà. */

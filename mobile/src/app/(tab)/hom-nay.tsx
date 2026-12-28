@@ -23,11 +23,12 @@ import { bm, type AppChuaXep, type CanhBao, type GiaDinh, type PhienDang, type T
 import { ChuongTb } from "@/lib/chuong-tb";
 import { moLaiMay } from "@/lib/khoa-may";
 import {
-  BangKhoaMay, HangViec, hinhNv, icMay, SaoVien, tenGoi, TieuMuc,
+  BangKhoaMay, chiXemKeHoach, HangViec, hinhNv, icMay, SaoVien, tenGoi, TieuMuc,
   type ChoDuyetMoi, type ConCt, type LuatDem, type NhiemVuMoi, type QuyCon,
 } from "@/lib/hang-ngay";
 import { tenMayXin, TheXin } from "@/lib/hom-nay-xin";
 import { mayCuaCon } from "@/lib/may-nhieu-con";
+import { denMuc } from "@/lib/ke-hoach";
 import { xemViecCuaCon } from "@/lib/nv-tab";
 import { NhacRutLai } from "@/lib/rut-lai";
 import { mayCanDeY } from "@/lib/trang-thai-may";
@@ -74,7 +75,8 @@ export default function HomNay() {
       // #1278: việc đang bật của cả nhà — tổng việc hôm nay từng bé (vòng tiến độ quanh avatar + chip «x/y việc» trong dải trời); lỗi ⇒ chỉ đếm việc đã thấy
       bm.goi<{ ds: NhiemVuMoi[] }>("nhiem-vu").catch(() => null),
     ]);
-    return { g, cd, cb: (cb?.ds ?? []).filter((x) => !x.da_doc), choi: choi?.ds ?? [], tt: tt?.ds ?? [], luat: luat?.ds ?? [], appMoi: luat?.chuaXep ?? [], cdy: cdy?.ds ?? [], cdyOk: !!cdy?.soTheoCon, soTheoCon: cdy?.soTheoCon ?? {}, soCaNha: cdy?.soCaNha ?? 0, nvDs: nvTat?.ds ?? [] };
+    return { g, cd, cb: (cb?.ds ?? []).filter((x) => !x.da_doc), choi: choi?.ds ?? [], tt: tt?.ds ?? [], luat: luat?.ds ?? [], appMoi: luat?.chuaXep ?? [], cdy: cdy?.ds ?? [], cdyOk: !!cdy?.soTheoCon, soTheoCon: cdy?.soTheoCon ?? {}, soCaNha: cdy?.soCaNha ?? 0, nvDs: nvTat?.ds ?? [],
+      chiXemKh: await chiXemKeHoach(cdy?.ds) };
   });
   // #1134: bé đang chọn dùng chung Hôm nay · Việc & quà · App & web · Báo cáo · Chờ duyệt, nhớ qua tải lại / mở lại app; ?con= (thông báo) thắng một lần
   const { con: conVao } = useLocalSearchParams<{ con?: string }>();
@@ -117,7 +119,7 @@ export default function HomNay() {
   );
 }
 
-type DuLieu = { g: GiaDinh; cd: ChoDuyetMoi | null; cb: CanhBao[]; choi: PhienDang[]; tt: TuanThuMay[]; luat: LuatDem[]; appMoi: AppChuaXep[]; cdy: MucCanDeY[]; cdyOk: boolean; soTheoCon: Record<string, number>; soCaNha: number; nvDs: NhiemVuMoi[] };
+type DuLieu = { g: GiaDinh; cd: ChoDuyetMoi | null; cb: CanhBao[]; choi: PhienDang[]; tt: TuanThuMay[]; luat: LuatDem[]; appMoi: AppChuaXep[]; cdy: MucCanDeY[]; cdyOk: boolean; soTheoCon: Record<string, number>; soCaNha: number; nvDs: NhiemVuMoi[]; /** #1463: chỉ trông con ⇒ kế hoạch chỉ xem */ chiXemKh: boolean };
 
 /** #1278: việc hôm nay từng bé — xong = nhiemVuXong (gia-dinh); tổng = việc mỗi ngày đang bật giao cho bé (hoặc cả nhà), ít nhất xong + đang chờ duyệt
  *  (cùng cách đếm ô «x/y việc · Đã làm» của thẻ đầu). */
@@ -130,7 +132,7 @@ function tienDoViec(d: Pick<DuLieu, "g" | "cd" | "nvDs">) {
   })) as Record<string, { xong: number; tong: number }>;
 }
 /** Một mục «Cần Ba Mẹ để ý» (không phải lời xin — lời xin vẽ bằng TheXin). */
-type MucDeY = { id: string; ic: TenIcon; tieu: string; phu: string; nut: string; den: string; maMay?: string; luc?: string };
+type MucDeY = { id: string; ic: TenIcon; tieu: string; phu: string; nut: string; den: string; maMay?: string; luc?: string; /** #1463: kế hoạch con gửi ⇒ thêm nút «Xem và duyệt» */ keHoach?: boolean };
 /** #1280: một dòng «Cần Ba Mẹ để ý» trên Trang chủ — mục (máy mất mạng / quên PIN / cảnh báo…) hoặc lời xin của con. */
 type DongDeY<Y> = { loai: "muc"; m: MucDeY; luc?: string } | { loai: "xin"; y: Y; luc?: string };
 /** #1280: Trang chủ chỉ hiện tối đa N dòng «Cần Ba Mẹ để ý» mới nhất — phần còn lại ở màn Thông báo («Xem tất cả N thông báo ›»). */
@@ -185,13 +187,13 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
     // bài nộp không lên thẻ này (mục «vừa làm xong» bên dưới); quà chờ trao thì có (#1035 — máy chủ đếm cùng vào soTheoCon)
     // #1103: mục của máy dùng chung chỉ lên Trang chủ các Con nối với máy đó (cacCon), không lên mọi Con
     const hang = d.cdyOk ? d.cdy.filter((x) => x.loai !== "nop_bai" && mucCuaCon(x, conId)) : null;
-    const IC_DONG: Record<string, TenIcon> = { quen_pin: "mo_khoa", canh_bao: "canh_bao", app_moi: "luoi", chua_bao_ve: "khoa", qua: "qua" };
+    const IC_DONG: Record<string, TenIcon> = { quen_pin: "mo_khoa", canh_bao: "canh_bao", app_moi: "luoi", chua_bao_ve: "khoa", qua: "qua", ke_hoach: "lich" };
     const muc: MucDeY[] = hang ? hang.filter((x) => x.loai === "mat_mang").map((x) => ({ id: x.id, ic: "wifi" as TenIcon, tieu: `${x.tieu.replace(/ của .*? mất mạng$/, " mất mạng")}`, phu: "Hết sao vẫn tự khoá · con cần mã",
       nut: "Lấy mã mở máy", den: x.den, maMay: x.may, luc: x.luc })) : muc0;
     const xinKhop = (x: MucCanDeY) => xin0.find((y) => `con_xin:${y.id}` === x.id);
     const xin = hang ? hang.filter((x) => x.loai === "con_xin").map(xinKhop).filter((y): y is NonNullable<typeof y> => !!y) : xin0;
     // lời xin máy chủ đếm mà danh sách Chờ duyệt chưa có (tải lệch nhịp) vẫn là MỘT thẻ — số và thẻ luôn bằng nhau
-    const sau: MucDeY[] = hang ? hang.filter((x) => x.loai !== "mat_mang" && (x.loai !== "con_xin" || !xinKhop(x))).map((x) => ({ id: x.id, ic: IC_DONG[x.loai] ?? (x.loai === "con_xin" ? "web" : "canh_bao"), tieu: x.tieu, phu: x.phu, nut: `${x.nut} ›`, den: x.den, luc: x.luc })) : sau0;
+    const sau: MucDeY[] = hang ? hang.filter((x) => x.loai !== "mat_mang" && (x.loai !== "con_xin" || !xinKhop(x))).map((x) => ({ id: x.id, ic: IC_DONG[x.loai] ?? (x.loai === "con_xin" ? "web" : "canh_bao"), tieu: x.tieu, phu: x.phu, nut: `${x.nut} ›`, den: denMuc(x), luc: x.luc, keHoach: !!x.keHoach })) : sau0;
     const soDeY = hang ? (d.soTheoCon[conId] ?? d.soCaNha) : muc.length + xin.length + sau.length;
     // #1280: MỘT danh sách — máy chủ có mốc giờ (luc) ⇒ mới nhất trước; máy chủ cũ (không có mốc) ⇒ giữ thứ tự gấp nhất (mất mạng › lời xin › còn lại).
     // Cắt còn SO_DE_Y_HIEN dòng TRƯỚC khi vẽ (không vẽ rồi ẩn) — trải hết danh sách làm Trang chủ giật khi cuộn trên iPhone.
@@ -308,11 +310,16 @@ const BangCon = memo(function BangCon({ conId, d, taiLai, bao }: {
         ) : (
           <View key={r.m.id}>
             <HangViec dau={k === 0} ic={r.m.ic} mau="cam" tieu={r.m.tieu} phu={r.m.phu}
-              phai={r.m.maMay ? undefined : <Chu kieu="rat" co={14} mau={M.chinhInk}>{r.m.nut}</Chu>}
+              phai={r.m.maMay || r.m.keHoach ? undefined : <Chu kieu="rat" co={14} mau={M.chinhInk}>{r.m.nut}</Chu>}
               bam={() => router.push((r.m.maMay ? `/may/${r.m.maMay}` : r.m.den) as never)} />
             {r.m.maMay ? (
               <View style={{ marginTop: 4, marginBottom: 6 }}>
                 <Nut chu="Lấy mã mở máy" ic="mo_khoa" ic3d rong bam={() => router.push({ pathname: "/may/[id]/ma-offline", params: { id: r.m.maMay! } })} />
+              </View>
+            ) : null}
+            {r.m.keHoach ? (
+              <View style={{ marginTop: 4, marginBottom: 6 }}>
+                <Nut chu={d.chiXemKh ? "Xem" : "Xem và duyệt"} ic="lich" rong nhanDoc={`${d.chiXemKh ? "Xem" : "Xem và duyệt"}: ${r.m.tieu}`} bam={() => router.push(r.m.den as never)} />
               </View>
             ) : null}
           </View>

@@ -48,6 +48,8 @@ export type Quyen = "ba_me" | "trong_giup";
 /** Quyền của người đang đăng nhập — máy chủ mới trả `quyen`; máy chủ cũ chỉ có `vai` (xem = trông giúp). Lỗi mạng ⇒ «ba_me» (máy chủ vẫn chặn 403). */
 export const quyenToi = () => bm.goi<{ baMe: { quyen?: Quyen; vai?: string } }>("toi")
   .then((t): Quyen => t.baMe.quyen ?? (t.baMe.vai === "xem" ? "trong_giup" : "ba_me"), (): Quyen => "ba_me");
+/** #1463: danh sách có kế hoạch của con mà người đang dùng chỉ trông con ⇒ nút ghi «Xem», không ghi «Duyệt». Không có kế hoạch ⇒ khỏi hỏi quyền. */
+export const chiXemKeHoach = async (ds: readonly { keHoach?: string }[] | undefined) => !!ds?.some((x) => x.keHoach) && (await quyenToi()) !== "ba_me";
 /** Câu nhỏ dưới nút bị khoá khi là Người trông giúp. */
 export const CAU_TRONG_GIUP = "Vai «Chỉ trông con» xem, duyệt, khoá máy và cho vay sao được — đổi luật, mua quà, mời người, ghép máy thì nhờ Ba Mẹ.";
 
