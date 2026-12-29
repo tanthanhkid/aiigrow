@@ -41,11 +41,11 @@ jobs:
   chup:
     name: chup (${{ matrix.ten }})
     runs-on: windows-latest
-    # Chia như job chup-man của agent-win.yml. Chọn riêng vài màn (chi) ⇒ phần thứ ba chụp 125% thay cho kiểm cuộn 150%.
+    # Chia như job chup-man của agent-win.yml. Chọn riêng vài màn (chi) ⇒ phần 150-cuon chụp 125% thay cho kiểm cuộn, phần 100-cuon không có việc.
     strategy:
       fail-fast: false
       matrix:
-        ten: ['100', '150', '150-cuon']
+        ten: ['100', '100-cuon', '150', '150-cuon']
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
@@ -72,11 +72,13 @@ jobs:
           $chi = @()
           if ($env:CHI) { $chi = @('--chi', ('"{0}"' -f ($env:CHI -replace '"', ''))) }   # qua env (không chèn thẳng vào mã); ngoặc kép giữ giá trị có dấu cách
           $tiLe = switch ($env:PHAN) {
-            '100'      { @{ ten = '100'; k = '1' } }
+            '100'      { @{ ten = '100'; k = '1'; them = @('--bo', 'kiem-cuon-1175') } }
+            '100-cuon' { @{ ten = '100-cuon'; k = '1'; them = @('--chi', 'kiem-cuon-1175') } }
             '150'      { @{ ten = '150'; k = '1.5'; them = @('--bo', 'kiem-cuon-1175') } }
             '150-cuon' { @{ ten = '150-cuon'; k = '1.5'; them = @('--chi', 'kiem-cuon-1175') } }
             default    { throw "Phần lạ: $env:PHAN" }
           }
+          if ($env:CHI -and $env:PHAN -eq '100-cuon') { Write-Host 'Chọn riêng vài màn: phần «100» đã chụp đủ ở 100%'; exit 0 }
           if ($env:CHI) { $tiLe.them = $chi; if ($env:PHAN -eq '150-cuon') { $tiLe.ten = '125'; $tiLe.k = '1.25' } }
           foreach ($tl in @($tiLe)) {
             $dir = Join-Path $ra $tl.ten
