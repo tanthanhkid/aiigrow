@@ -448,7 +448,7 @@ KichBan 'KB4' 'Chặn thật: AppLocker + web (Theo danh sách — danh sách tr
   Dat '4.7' 'Cài một chạm + Chặn thật ⇒ có luật AppLocker AiiGrow' ($n -gt 0) ("{0} luật AiiGrow; config childUser «{1}» childSid «{2}» (one-touch không ghi tài khoản Con ⇒ AppLockerController bỏ qua khi SID rỗng)" -f $n, $cfg.childUser, $cfg.childSid)
 
   # 4.8 — gắn tài khoản Con vào config như luồng cài có giao diện (Installer.RunAsync ghi ChildUser/ChildSid) rồi kiểm AppLocker thật
-  $luat = @(GanTaiKhoanCon)
+  $luat = @(GanTaiKhoanCon | Where-Object { $_ })
   $tenLuat = (@($luat) | ForEach-Object { "$($_.Action):$($_.Name)" }) -join ' | '
   Dat '4.8' 'AppLocker -Local có luật AiiGrow cho SID Con (sau khi gắn tài khoản Con)' ($luat.Count -gt 0) ("{0} luật cho SID: {1}" -f @($luat).Count, $tenLuat)
   $eff = @(LuatAiiGrow (AppLocker -Effective) $Chung.SidCon)
@@ -626,7 +626,7 @@ if ($Phan -and $Phan -ne 'chinh') {
     [void](Api POST "/api/m/con/$($Chung.ConId)/che-do" @{ cheDo = 'theo_danh_sach' } $Chung.TokenBaMe)
     [void](Api POST "/api/m/may/$($Chung.MayId)/che-do" @{ cheDo = 'chan' } $Chung.TokenBaMe)
     foreach ($k in $KhoaWeb.Values) { Remove-ItemProperty -Path "$k\URLBlocklist" -Name '1' -ErrorAction SilentlyContinue }   # như KB4.12
-    $luat = @(GanTaiKhoanCon)
+    $luat = @(GanTaiKhoanCon | Where-Object { $_ })
     $st = TrangThai
     $Chung.CoSid = $luat.Count -gt 0 -and $st.cheDo -eq 'chan'
     Dat 'CB.1' 'Máy chặn thật, AppLocker có luật cho tài khoản Con' $Chung.CoSid "$($luat.Count) luật · cheDo $($st.cheDo) mode $($st.mode)"
@@ -1133,6 +1133,13 @@ KichBan 'KB9' 'Gỡ --uninstall' {
 # ------------------------------------------------------------------ tổng kết
 foreach ($m in $(if ($Phan) { $CacPhan[$Phan] } else { $CacPhan.Values | ForEach-Object { $_ } | Where-Object { $_ -ne 'CB' } })) {
   if ($DaGap -notcontains $m) { Ghi $m 'Kịch bản có trong $CacPhan nhưng không chạy' 'FAIL' 'tên sai hoặc kịch bản đã bị xoá' }
+}
+# matrix «phan» của workflow phải đúng bằng các phần trong $CacPhan — thiếu một phần là cả nhóm kịch bản không chạy ở đâu mà CI vẫn xanh
+if ($Phan) {
+  $khop = [regex]::Match([System.IO.File]::ReadAllText((Join-Path $Goc '.github\workflows\agent-win.yml')), '(?m)^\s*phan: \[([^\]]+)\]')
+  $trongCi = (@($khop.Groups[1].Value -split ',' | ForEach-Object { $_.Trim() }) | Sort-Object) -join ','
+  $trongBang = (@($CacPhan.Keys) | Sort-Object) -join ','
+  if ($trongCi -ne $trongBang) { Ghi 'PHAN' 'Các phần trong workflow khớp $CacPhan' 'FAIL' "workflow: $trongCi · bảng: $trongBang" }
 }
 ChepLog 'cuoi'
 foreach ($p in $TienTrinh) { try { if ($p -and -not $p.HasExited) { & taskkill.exe /PID $p.Id /T /F 2>&1 | Out-Null } } catch { } }
