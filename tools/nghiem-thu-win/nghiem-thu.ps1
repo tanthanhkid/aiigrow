@@ -119,10 +119,12 @@ function ChepLog($nhan) {
   New-Item -ItemType Directory -Force $dich | Out-Null
   if (Test-Path $DataDir) { Get-ChildItem $DataDir -Filter *.log -ErrorAction SilentlyContinue | Copy-Item -Destination $dich -Force -ErrorAction SilentlyContinue }
 }
-function DongLogDichVu([string]$mau, [datetime]$tu) {
+function DongLogDichVu([string]$mau, [datetime]$tu, [switch]$CaLogs) {
+  # -CaLogs: đọc cả thư mục logs\ (nhật ký thật của dịch vụ). Bước #741 chạy trên khay bản CŨ thì không dùng: thấy dòng log sớm là nó bỏ lượt bấm đưa Edge
+  # lên trước, hộp nổi của khay cũ giữ tiêu điểm và khay cũ không gõ được địa chỉ vào tab (741.2 lúc được lúc không)
   # dòng log dịch vụ khớp $mau (regex) — đọc mọi *.log của ProgramData\AiiGrow, chỉ tệp sửa sau $tu (log cũ không đếm)
   if (-not (Test-Path $DataDir)) { return @() }
-  @(Get-ChildItem $DataDir -Filter *.log -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $tu } |
+  @(Get-ChildItem $DataDir -Filter *.log -Recurse:$CaLogs -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $tu } |
     ForEach-Object { Select-String -LiteralPath $_.FullName -Pattern $mau -Encoding UTF8 -ErrorAction SilentlyContinue } | ForEach-Object { $_.Line })
 }
 
@@ -516,9 +518,9 @@ try {
           Chup 'trang-duoc-mo'
           $bam = $duoc -and (& $bamNut 'Vào')
           $vao = if ($bam) { Cho { @(TabEdge | Where-Object { $_.url -match '^https://(www\.)?tiktok\.com' }) | Select-Object -First 1 } 30 1 }
-          Dat '1487.3' 'Ba Mẹ đồng ý ⇒ nút «Vào» chỉ hiện khi máy đã nhận luật mới, bấm là vào được' ([bool]$vao) ("màn: $duoc · bấm Vào: $bam · tab: " + ((@(TabEdge) | ForEach-Object { "«$($_.title)» $($_.url)" }) -join ' · ') + ' · log: ' + ((@(DongLogDichVu '#1487' $tXin) | Select-Object -Last 4) -join ' | '))
+          Dat '1487.3' 'Ba Mẹ đồng ý ⇒ nút «Vào» chỉ hiện khi máy đã nhận luật mới, bấm là vào được' ([bool]$vao) ("màn: $duoc · bấm Vào: $bam · tab: " + ((@(TabEdge) | ForEach-Object { "«$($_.title)» $($_.url)" }) -join ' · ') + ' · log: ' + ((@(DongLogDichVu '#1487' $tXin -CaLogs) | Select-Object -Last 4) -join ' | '))
           Chup 'da-vao-trang'
-          DongLogDichVu '#1487|pipe lỗi|đọc lại chính sách|chính sách web' $tXin | Select-Object -Last 25 | ForEach-Object { Log "nhật ký dịch vụ: $_" }
+          DongLogDichVu '#1487|pipe lỗi|đọc lại chính sách|chính sách web' $tXin -CaLogs | Select-Object -Last 25 | ForEach-Object { Log "nhật ký dịch vụ: $_" }
         }
       }
     }
