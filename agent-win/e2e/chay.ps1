@@ -802,7 +802,8 @@ KichBan 'KB13' 'Đồng ý bộ cài: app của nó dùng được, tệp mang t
 # ⇒ agent gỡ luật AppLocker «chỉ app được phép» của AiiGrow, giữ luật quản trị; web về «mở» (không «*») nhưng trang Ba Mẹ chặn + web cấm VẪN chặn.
 # Để Con ở «Mở hết» cho KB7a/KB8/KB7b (gần nhất với «Giám sát» cũ: không luật AppLocker AiiGrow); KB9 tự bật lại «Chỉ app được phép».
 KichBan 'KB6' 'Mở hết: gỡ luật chỉ-app-được-phép, giữ luật quản trị, web không chặn' {
-  foreach ($k in $KhoaWeb.Values) { New-Item -Path "$k\URLBlocklist" -Force | Out-Null; New-ItemProperty -Path "$k\URLBlocklist" -Name '1' -Value $WebQuanTri -PropertyType String -Force | Out-Null }   # đặt lại mục IT gỡ tạm ở KB4.12
+  # agent vừa đồng bộ có thể đang dọn đúng khoá này (Windows báo «marked for deletion») ⇒ đặt lại; quá mười lần thì để lỗi hiện ra
+  foreach ($k in $KhoaWeb.Values) { for ($lan = 1; ; $lan++) { try { New-Item -Path "$k\URLBlocklist" -Force -ErrorAction Stop | Out-Null; New-ItemProperty -Path "$k\URLBlocklist" -Name '1' -Value $WebQuanTri -PropertyType String -Force -ErrorAction Stop | Out-Null; break } catch { if ($lan -ge 10) { throw }; Start-Sleep -Seconds 2 } } }   # đặt lại mục IT gỡ tạm ở KB4.12
   if (-not $Chung.MayId -or -not $Chung.ConId) { Bo 'KB6' 'Mở hết' 'chưa có máy / chưa có Con'; return }
   # «Giám sát» đã bỏ ⇒ máy chủ phải từ chối rõ (409 che_do_bo), không âm thầm đổi. Api ghi «lỗi <mã HTTP>: <thân>» vào thông điệp.
   $ma409 = $null; $nhan = $false
