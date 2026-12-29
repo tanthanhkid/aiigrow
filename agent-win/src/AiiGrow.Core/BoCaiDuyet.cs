@@ -24,6 +24,8 @@ public sealed class TepBiChan
     /// <summary>Người ký (O=) khi chữ ký số hợp lệ + tên nhà phát hành dạng AppLocker; không ký ⇒ null.</summary>
     public string? O { get; set; }
     public string? Publisher { get; set; }
+    /// <summary>#1506: tên sản phẩm / mô tả ghi trong tệp, chỉ khi chữ ký số hợp lệ — tên app cho thẻ xin của Ba Mẹ, và để nhận app chính mà bộ cài cài ra.</summary>
+    public List<string>? TenKy { get; set; }
 }
 
 /// <summary>#1482: cửa sổ «tệp cùng người ký» của một bộ cài đã duyệt. Khoá là băm, không phải đường dẫn: chép / tải lại cùng bộ cài không có cửa sổ mới.</summary>

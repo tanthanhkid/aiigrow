@@ -163,6 +163,8 @@ public sealed class TrayState
     public List<DungApp> DungTheoApp { get; set; } = new();
     /// <summary>05/11: app vừa bị đóng là app Ba Mẹ ĐẶT «Chặn» (blockedApps) — màn chặn chỉ hiện nút xin; false = app lạ ⇒ khay tự gửi lời xin duyệt.</summary>
     public bool BlockedBoiBaMe { get; set; }
+    /// <summary>#1506: mục vừa bị chặn đã được Ba Mẹ đồng ý, máy chưa mở xong ⇒ hộp «Ba Mẹ đồng ý rồi, đợi một chút».</summary>
+    public bool BlockedDaDongY { get; set; }
     /// <summary>App «Không tính phút» Ba Mẹ cho phép (Policy.LearningApps, chữ thường .exe) — màn chặn «danh sách của con», «Từ điển vẫn mở».</summary>
     public List<string> AppDuocPhep { get; set; } = new();
     /// <summary>05/11 (L11): số lời xin Con gửi lúc mất mạng còn chờ có mạng để gửi.</summary>

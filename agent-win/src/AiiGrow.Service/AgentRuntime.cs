@@ -1015,12 +1015,13 @@ public sealed class AgentRuntime
     }
 
     /// <param name="boiBaMe">App bị đóng vì Ba Mẹ đặt «Chặn» (blockedApps); false = app lạ ngoài danh sách được phép (khay tự gửi lời xin duyệt).</param>
-    public void RecordBlocked(string appId, string appName, bool boiBaMe = false)
+    /// <param name="daDongY">#1506: Ba Mẹ đã đồng ý mục này, máy chưa mở xong ⇒ khay hiện «đợi một chút», không xin lại.</param>
+    public void RecordBlocked(string appId, string appName, bool boiBaMe = false, bool daDongY = false)
     {
-        lock (_gate) { _blockedSeq++; _blockedId = appId; _blockedName = appName; _blockedBoiBaMe = boiBaMe; }
+        lock (_gate) { _blockedSeq++; _blockedId = appId; _blockedName = appName; _blockedBoiBaMe = boiBaMe; _blockedDaDongY = daDongY; }
     }
 
-    private bool _blockedBoiBaMe;
+    private bool _blockedBoiBaMe, _blockedDaDongY;
 
     /// <summary>Nạp bản cấu hình vừa ghi (pipe lưu lời xin chờ mạng) để vòng chính không đọc lại tệp.</summary>
     public void NapLaiConfig(AgentConfig c)
@@ -1156,6 +1157,7 @@ public sealed class AgentRuntime
             s.BlockedAppId = _blockedId;
             s.BlockedAppName = _blockedName;
             s.BlockedBoiBaMe = _blockedBoiBaMe;
+            s.BlockedDaDongY = _blockedDaDongY;
             s.AppDuocPhep = pBe.LearningApps.ToList();
             // 15/11 sổ sao: phút còn chơi (= sao tiêu được) + số dư đã trừ phần đếm tại máy; nợ; «Mở hết»; app «Tính phút» đang ở tiền cảnh
             s.MoHet = CheDoCon.La(pBe);

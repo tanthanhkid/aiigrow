@@ -79,6 +79,7 @@ public sealed class DanhSachAppWorker : BackgroundService
     {
         var cfg = _rt.Config;
         if (cfg is not { Paired: true } || _rt.DangGo || _rt.TokenInvalid) return;
+        _rt.BoCai.GhiMoc(_dsCuoi);   // #1506: trước lượt quét — app bộ cài sắp cài ra chưa có trong danh sách này
         var tin = TinHieuDanhSachApp.Doc(cfg.LastPolicyJson);
         var daGui = cfg.DanhSachApp;
         var vic = LichDanhSachApp.Xet(now, _quetLuc, _thuLaiLuc, tin, _tinHieuDaXem ? _tinHieuDaXuLy : null, _tinHieuDaXem, daGui);
@@ -137,6 +138,8 @@ public sealed class DanhSachAppWorker : BackgroundService
             _conIcon = dong.ConIconChoGui;
             if (kieu != KieuGuiApp.KhongDoi) _log.LogInformation("Đã gửi danh sách app ({kieu}): {n} app", kieu == KieuGuiApp.Du ? "đủ" : "phần đổi", _dsCuoi!.Count);
             _tinHieuDaXuLy = tin; _tinHieuDaXem = true;
+            // #1506: máy chủ đã có danh sách app mới ⇒ báo app chính của bộ cài Ba Mẹ đã đồng ý
+            if (quetLai) try { using var may = new ApiClient(cfg.Server, cfg.Token); await _rt.BoCai.BaoAppDaCai(_dsCuoi!, may, ct); } catch (ApiException e) { _log.LogDebug("Báo app vừa cài lỗi: {m}", e.Message); }
             // yêu cầu «Làm mới» đã xử lý ⇒ lưu (khởi động lại không quét/gửi đủ lại vì cùng một yêu cầu)
             if (tin?.YeuCau != null && tin.YeuCau != daGui?.YeuCau)
                 try { _rt.Store.Update(c => (c.DanhSachApp ??= new()).YeuCau = tin.YeuCau); } catch { }

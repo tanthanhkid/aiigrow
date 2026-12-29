@@ -119,4 +119,123 @@ public class DongYMotLan1506Tests
         _ky[Trong] = ("Game Ltd", "Zalo", "Zalo.exe");
         Assert.False(Xet(Trong, ds, "zalo.exe"));
     }
+
+    // ------------------------------------------------ app chính của bộ cài đã đồng ý
+
+    private static AppKy A(string muc, string o, params string[] ten) => new(muc, muc, o, ten);
+    private const string Vng = "VNG CORPORATION";
+
+    [Fact]
+    public void BoCaiCaiRaAppChinh_CungNguoiKy()
+    {
+        Assert.Equal("zalo.exe", DongYMotLan.Chon(Vng, new[] { "Zalo" }, new[] { A("zalo.exe", "VNG Corporation", "Zalo") })?.Muc);
+        Assert.Equal("zalo.exe", DongYMotLan.Chon(Vng, new[] { "Zalo Setup" }, new[] { A("zalo.exe", Vng) })?.Muc);                 // app không ghi tên: chỉ một app mới
+        Assert.Equal("telegram.exe", DongYMotLan.Chon("Telegram FZ-LLC", new[] { "Telegram Desktop" }, new[] { A("telegram.exe", "Telegram FZ-LLC", "Telegram Desktop") })?.Muc);
+        Assert.Null(DongYMotLan.Chon(Vng, new[] { "Zalo" }, new[] { A("game.exe", "Game Ltd", "Zalo") }));                          // khác người ký, trùng tên
+        Assert.Null(DongYMotLan.Chon(null, new[] { "Zalo" }, new[] { A("zalo.exe", Vng, "Zalo") }));                                // bộ cài không ký
+        Assert.Null(DongYMotLan.Chon(Vng, new[] { "Zalo" }, Array.Empty<AppKy>()));
+    }
+
+    [Fact]
+    public void AppDiKem_KhongTuThem()
+    {
+        var kem = A("zingmp3.exe", Vng, "Zing MP3");
+        Assert.Equal("zalo.exe", DongYMotLan.Chon(Vng, new[] { "Zalo" }, new[] { kem, A("zalo.exe", Vng, "Zalo") })?.Muc);
+        Assert.Null(DongYMotLan.Chon(Vng, new[] { "Zalo" }, new[] { kem }));
+        Assert.Null(DongYMotLan.Chon(Vng, new[] { "Zalo" }, new[] { A("a.exe", Vng), A("b.exe", Vng) }));                           // không rõ app nào là chính
+    }
+
+    [Fact]
+    public void NguoiKyNhieuApp_PhaiTrungHanTen()
+    {
+        const string ms = "Microsoft Corporation", gg = "Google LLC";
+        Assert.Equal("microsoft.4297127d64ec6", DongYMotLan.Chon(ms, new[] { "MinecraftInstaller" }, new[] { A("microsoft.4297127d64ec6", ms, "Minecraft Launcher") })?.Muc);
+        Assert.Null(DongYMotLan.Chon(ms, new[] { "Microsoft Visual Studio Code" }, new[] { A("devenv.exe", ms, "Microsoft Visual Studio") }));
+        Assert.Null(DongYMotLan.Chon(ms, Array.Empty<string>(), new[] { A("code.exe", ms, "Visual Studio Code") }));
+        Assert.Equal("chrome.exe", DongYMotLan.Chon(gg, new[] { "Google Chrome Installer" }, new[] { A("chrome.exe", gg, "Google Chrome") })?.Muc);
+        Assert.Null(DongYMotLan.Chon(gg, new[] { "Google Chrome Installer" }, new[] { A("drive.exe", gg, "Google Drive") }));
+    }
+
+    // ------------------------------------------------ «cho cài app từ trang này»
+
+    private static readonly TrangCaiChoPhep Trang = new() { Id = "t1", Mien = "minecraft.net", Url = new() { "https://aka.ms/minecraftClientWindows", "https://launcher.mojang.com/download/MinecraftInstaller.exe" } };
+
+    [Fact]
+    public void NguonTep_DungTrangDaCho()
+    {
+        string? Cua(string u) => DongYMotLan.CuaTrang(u, new[] { Trang })?.Id;
+        Assert.Equal("t1", Cua("https://launcher.mojang.com/download/MinecraftInstaller.exe?ref=mcnet"));
+        Assert.Equal("t1", Cua("https://dl.minecraft.net/a.exe"));
+        foreach (var u in new[] { "https://launcher.mojang.com/download/khac.exe", "https://minecraft.net.la.example/a.exe", "https://xminecraft.net/a.exe", "http://minecraft.net/a.exe", "https://minecraft.net:8443/a.exe", "https://a@minecraft.net/a.exe", "" })
+            Assert.Null(Cua(u));
+        Assert.Equal("https://a.example/x.exe", DongYMotLan.HostUrl("[ZoneTransfer]\r\nZoneId=3\r\nReferrerUrl=https://b.example/\r\nHostUrl=https://a.example/x.exe\r\n"));
+        Assert.Null(DongYMotLan.HostUrl("[ZoneTransfer]\r\nHostUrl=about:internet"));
+    }
+
+    private sealed class MayGia(byte[] tep, bool doan, string? chuyen = null) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage q, CancellationToken ct)
+        {
+            if (chuyen != null) return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.Found) { Headers = { Location = new Uri(chuyen) } });
+            if (!doan) return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(tep) });
+            var r = q.Headers.Range!.Ranges.Single();
+            if (r.To >= tep.Length) return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.RequestedRangeNotSatisfiable));
+            var c = new ByteArrayContent(tep[(int)r.From!.Value..((int)r.To!.Value + 1)]);
+            c.Headers.ContentRange = new System.Net.Http.Headers.ContentRangeHeaderValue(r.From.Value, r.To.Value, tep.Length);
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.PartialContent) { Content = c });
+        }
+    }
+
+    /// <summary>PE32+ tối giản: khối chữ ký 64 byte ở cuối.</summary>
+    private static byte[] Pe(byte chuKy)
+    {
+        var d = new byte[1064];
+        (d[0], d[1], d[0x3c]) = ((byte)'M', (byte)'Z', 0x80);
+        (d[0x80], d[0x81]) = ((byte)'P', (byte)'E');
+        BitConverter.GetBytes((ushort)0x20b).CopyTo(d, 0x80 + 24);
+        BitConverter.GetBytes(1000).CopyTo(d, 0x80 + 24 + 144);
+        BitConverter.GetBytes(64).CopyTo(d, 0x80 + 24 + 148);
+        Array.Fill(d, chuKy, 1000, 64);
+        return d;
+    }
+
+    [Fact]
+    public async Task MayTuDoiChieuTepVoiTrang()
+    {
+        const string u = "https://minecraft.net/a.exe";
+        async Task<bool> Xet(byte[] may, byte[] trang, bool doan, string? chuyen = null, string url = u)
+        {
+            using var http = new HttpClient(new MayGia(trang, doan, chuyen));
+            return await DongYMotLan.CungTep(http, url, new MemoryStream(may), CancellationToken.None);
+        }
+        foreach (var doan in new[] { true, false })
+        {
+            Assert.True(await Xet(Pe(7), Pe(7), doan));
+            Assert.False(await Xet(Pe(7), Pe(8), doan));                                // tệp khác mang địa chỉ của trang
+            Assert.False(await Xet(Pe(7), Pe(7).Append((byte)0).ToArray(), doan));
+        }
+        Assert.False(await Xet(Pe(7), Pe(7), true, chuyen: "https://la.example/a.exe"));   // không theo chuyển hướng
+        Assert.False(await Xet(Pe(7), Pe(7), true, url: "http://minecraft.net/a.exe"));
+        Assert.False(await Xet(new byte[2000], new byte[2000], false));                 // không có khối chữ ký
+    }
+
+    [Fact]
+    public void LuatWeb_ChiMoDungDiaChiTai()
+    {
+        const string json = """{"windows":{"web":{"cheDo":"chi_cho_phep","chan":[],"cho":["minecraft.net"],"tai":["https://aka.ms/minecraftClientWindows","http://a.example/x.exe","https://*/x","https://a.example/"]}}}""";
+        var (chan, cho) = WebPolicyKeys.Lap(WebPolicy.Parse(json)!, "app.example.com");
+        Assert.Contains("*", chan);
+        Assert.Contains("https://.aka.ms/minecraftClientWindows", cho);
+        Assert.DoesNotContain(cho, x => x.Contains("a.example") || x == "aka.ms");
+        Assert.Empty(WebPolicy.Parse(json)!.HetSao(new[] { "minecraft.net" }).Tai);      // trang hết sao ⇒ địa chỉ tải cũng đóng
+        Assert.Empty(WebPolicy.Parse("""{"windows":{"web":{"cheDo":"chi_cho_phep","cho":["a.vn"]}}}""")!.Tai);
+    }
+
+    [Fact]
+    public void ChinhSach_MayChuCuKhongGuiTrangCai()
+    {
+        Assert.Empty(DongYMotLan.Chuan(null));
+        var ds = DongYMotLan.Chuan(new TrangCaiChoPhep?[] { null, new() { Id = "a", Mien = "khong-phai-mien" }, new() { Id = "b", Mien = "Zalo.me", Url = new() { "https://x.example/a.exe", "file:///c:/a.exe" } } });
+        Assert.Equal(("b", "zalo.me", 1), (ds.Single().Id, ds[0].Mien, ds[0].Url.Count));
+    }
 }
