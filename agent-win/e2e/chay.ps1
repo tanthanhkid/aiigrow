@@ -578,6 +578,63 @@ KichBan 'KB11' 'Thêm / bỏ app chọn từ danh sách app thật của máy (d
   try { [void](Api POST "/api/m/may/$($Chung.MayId)/ung-dung/dat" @{ khoa = $app.khoa; trangThai = 'bo' } $Chung.TokenBaMe); DongBoNgay } catch { Log "bỏ chặn app KB11 lỗi: $($_.Exception.Message)" }
 }
 
+# ------------------------------------------------------------------ KB12 — #1506: app ký số cài trong AppData của Con, exe thật nằm ở thư mục con theo bản và KHÔNG ghi tên sản phẩm
+# (kiểu Zalo). App giả tự biên dịch + tự ký, không tải app thật. Đã cho app ⇒ cả hai exe mở được; exe khác người ký / không ký trong cùng thư mục vẫn bị chặn; bỏ app ⇒ chặn hết.
+KichBan 'KB12' 'App ký số trong AppData của Con: mở được lâu dài, tệp lạ cùng thư mục vẫn bị chặn (#1506)' {
+  $hoSo = if ($Chung.SidCon) { [string](Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$($Chung.SidCon)" -ErrorAction SilentlyContinue).ProfileImagePath }
+  $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+  if (-not $Chung.MayId -or -not $Chung.CoSid -or -not $hoSo -or -not (Test-Path $hoSo) -or -not (Test-Path $csc)) { Bo 'KB12' 'App ký số trong AppData' "chưa có máy / hồ sơ của Con («$hoSo») / csc"; return }
+  $goc = Join-Path $hoSo 'AppData\Local\Programs\AppKyE2E'
+  $chinh = Join-Path $goc 'appkye2e.exe'; $ban = Join-Path $goc 'AppKyE2E-1.2.3\appkye2e.exe'
+  $khac = Join-Path $goc 'khac\appkye2e.exe'; $khongKy = Join-Path $goc 'khongky\appkye2e.exe'
+  $khoaGo = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\AppKyE2E'
+  $chungChi = @()
+  function QuyetDinh12($duong) {
+    $f = Join-Path $ThuMucLog 'applocker-kb12.xml'
+    (Get-AppLockerPolicy -Effective -Xml) | Out-File -Encoding utf8 $f
+    [string](Test-AppLockerPolicy -XmlPolicy $f -Path $duong -User $TenCon).PolicyDecision
+  }
+  try {
+    foreach ($d in @($chinh, $ban, $khac, $khongKy)) { New-Item -ItemType Directory -Force (Split-Path $d) | Out-Null }
+    $ma1 = Join-Path $ThuMucLog 'kb12-sp.cs'; $ma2 = Join-Path $ThuMucLog 'kb12.cs'
+    Set-Content -Encoding utf8 $ma1 '[assembly: System.Reflection.AssemblyProduct("App Ky E2E")] class P { static void Main() { } }'
+    Set-Content -Encoding utf8 $ma2 'class P { static void Main() { } }'
+    & $csc /nologo /target:exe "/out:$chinh" $ma1 | Out-Null
+    foreach ($d in @($ban, $khac, $khongKy)) { & $csc /nologo /target:exe "/out:$d" $ma2 | Out-Null }
+    foreach ($h in @('A', 'B')) {
+      $c = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=E2E Hang $h, O=E2E Hang $h, L=Ha Noi, C=VN" -CertStoreLocation 'Cert:\LocalMachine\My' -NotAfter (Get-Date).AddDays(2)
+      $chungChi += $c
+      $kho = New-Object System.Security.Cryptography.X509Certificates.X509Store('Root', 'LocalMachine'); $kho.Open('ReadWrite'); $kho.Add($c); $kho.Close()
+    }
+    $kyTot = @($chinh, $ban | ForEach-Object { (Set-AuthenticodeSignature -FilePath $_ -Certificate $chungChi[0] -HashAlgorithm SHA256).Status }) + (Set-AuthenticodeSignature -FilePath $khac -Certificate $chungChi[1] -HashAlgorithm SHA256).Status
+    $sp = [string](Get-Item $ban).VersionInfo.ProductName
+    Dat '12.1' 'Dựng app giả: ký số hợp lệ, exe theo bản không ghi tên sản phẩm' (@($kyTot | Where-Object { "$_" -ne 'Valid' }).Count -eq 0 -and -not $sp.Trim()) "chữ ký: $($kyTot -join ',') · sản phẩm exe theo bản: «$sp»"
+    New-Item -Path $khoaGo -Force | Out-Null
+    foreach ($x in @(@('DisplayName', 'App Ky E2E'), @('Publisher', 'E2E Hang A'), @('DisplayIcon', $chinh), @('InstallLocation', $goc), @('UninstallString', "$chinh /go"))) { Set-ItemProperty -Path $khoaGo -Name $x[0] -Value $x[1] }
+    [void](Api POST "/api/m/may/$($Chung.MayId)/ung-dung/lam-moi" @{} $Chung.TokenBaMe)
+    DongBoNgay
+    $app = Cho { @((Api GET "/api/m/may/$($Chung.MayId)/ung-dung" $null $Chung.TokenBaMe).ds | Where-Object { $_.muc -eq 'appkye2e.exe' })[0] } 240 10
+    Dat '12.2' 'Agent thấy app trong AppData của Con' ([bool]$app) "$($app.duongDan)"
+    if (-not $app) { return }
+    Dat '12.3' 'Chưa cho ⇒ cả hai exe bị chặn' ((QuyetDinh12 $chinh) -like 'Denied*' -and (QuyetDinh12 $ban) -like 'Denied*') "$(QuyetDinh12 $chinh) / $(QuyetDinh12 $ban)"
+    [void](Api POST "/api/m/may/$($Chung.MayId)/ung-dung/dat" @{ khoa = $app.khoa; trangThai = 'khong_tinh_phut' } $Chung.TokenBaMe)
+    DongBoNgay
+    $mo = Cho { (QuyetDinh12 $chinh) -eq 'Allowed' -and (QuyetDinh12 $ban) -eq 'Allowed' } 300 10
+    Dat '12.4' 'Đã cho ⇒ exe chính và exe theo bản (không tên sản phẩm) đều mở được' ([bool]$mo) "$(QuyetDinh12 $chinh) / $(QuyetDinh12 $ban)"
+    Dat '12.5' 'Cùng thư mục, cùng tên tệp: exe khác người ký và exe không ký vẫn bị chặn' ((QuyetDinh12 $khac) -like 'Denied*' -and (QuyetDinh12 $khongKy) -like 'Denied*') "khác người ký: $(QuyetDinh12 $khac) · không ký: $(QuyetDinh12 $khongKy)"
+    Restart-Service $Svc -Force; [void](Cho { DangChay } 60 2); Start-Sleep -Seconds 45
+    Dat '12.6' 'Dịch vụ khởi động lại ⇒ vẫn mở được' ((QuyetDinh12 $chinh) -eq 'Allowed' -and (QuyetDinh12 $ban) -eq 'Allowed') "$(QuyetDinh12 $chinh) / $(QuyetDinh12 $ban)"
+    [void](Api POST "/api/m/may/$($Chung.MayId)/ung-dung/dat" @{ khoa = $app.khoa; trangThai = 'bo' } $Chung.TokenBaMe)
+    DongBoNgay
+    $dong = Cho { (QuyetDinh12 $chinh) -like 'Denied*' -and (QuyetDinh12 $ban) -like 'Denied*' } 180 5
+    Dat '12.7' 'Ba Mẹ bỏ app ⇒ cả hai exe bị chặn lại' ([bool]$dong) "$(QuyetDinh12 $chinh) / $(QuyetDinh12 $ban)"
+  } finally {
+    Remove-Item $khoaGo -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $goc -Recurse -Force -ErrorAction SilentlyContinue
+    foreach ($c in $chungChi) { Remove-Item "Cert:\LocalMachine\Root\$($c.Thumbprint)", "Cert:\LocalMachine\My\$($c.Thumbprint)" -Force -ErrorAction SilentlyContinue }
+  }
+}
+
 # ------------------------------------------------------------------ KB5 — Khoá ngay / mở lại
 # Từ W3 (06/11, L13) máy dùng chung CHƯA có bé đăng nhập luôn ở màn «Ai đang dùng máy?» (khoá chon_ten + AppLocker, kể cả «Mở hết»/mở lại — DangNhapView.ApDung).
 # KB6 trở đi chạy với bé đã vào máy (như máy thật sau khi bé chọn tên). Runner không có khay nên không gõ tên + PIN được ⇒ báo máy chủ «bé vào máy» bằng token máy (đúng lời gọi khay làm) rồi ghi trạng thái «bé đang dùng» vào cấu hình.

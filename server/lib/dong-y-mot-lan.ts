@@ -13,7 +13,7 @@ import { ghiSuKien } from "./nhat-ky.ts";
 import { nhomTuLoai } from "./chan-co-ban.ts";
 import { timTepTai } from "./tim-tep-tai.ts";
 
-export const TRANG_CAI_NGAY = 7;
+const TRANG_CAI_NGAY = 7;
 export type TrangCaiMay = { id: string; mien: string; url: string[]; /** đã có bộ cài dùng lượt này */ xong: boolean };
 
 /** Ba Mẹ vừa đồng ý trang `mien` kèm «cho cài app từ trang này». Lời xin `yc` = mã lượt. Cùng giao dịch với datLuat. */

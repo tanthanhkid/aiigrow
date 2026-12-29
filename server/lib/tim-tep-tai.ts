@@ -20,7 +20,7 @@ for (const [m, n] of [["2001::", 23], ["2001:db8::", 32], ["2002::", 16]] as con
 /** IP ngoài Internet (không phải mạng nội bộ, máy này, địa chỉ dành riêng). */
 export const ipCongKhai = (ip: string) => isIP(ip) === 4 ? !RIENG.check(ip, "ipv4") : isIP(ip) === 6 ? V6_CHUNG.check(ip, "ipv6") && !V6_BO.check(ip, "ipv6") : false;
 
-export type TraLoi = { status: number; location?: string; type?: string; disposition?: string; than?: string };
+type TraLoi = { status: number; location?: string; type?: string; disposition?: string; than?: string };
 type Tai = (url: string) => Promise<TraLoi>;
 
 /** https, cổng mặc định, tên miền thật (không phải IP), không kèm tài khoản. */
@@ -77,7 +77,7 @@ export function linkTai(html: string, goc: string): URL[] {
 }
 
 /** Địa chỉ cho máy con: tệp .exe / .msi ⇒ bỏ tham số (mã tải đổi mỗi lần); địa chỉ khác giữ nguyên tham số để không mở rộng hơn đúng link đó. */
-export const diaChiLuu = (u: URL) => TEP_WIN.test(u.pathname) ? u.origin + u.pathname : u.origin + u.pathname + u.search;
+const diaChiLuu = (u: URL) => TEP_WIN.test(u.pathname) ? u.origin + u.pathname : u.origin + u.pathname + u.search;
 
 /** Các địa chỉ NGOÀI tên miền `mien` mà trang dẫn tới khi tải app Windows. Không ném lỗi. */
 export async function timTepTai(mien: string, o: { tai?: Tai; hanMs?: number } = {}): Promise<string[]> {
