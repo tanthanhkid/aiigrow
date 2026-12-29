@@ -24,7 +24,10 @@ export type DongDs = { ten: string; kieu: Kieu; nhom: Nhom; muc: string[]; phutH
 const NHAN_TU_DONG: Record<NonNullable<DongDs["tuDong"]>, string> = { trang_hoc: "Tự động · trang học", app_hoc: "Tự động · app học" };
 /** #1018: lời xin tệp HTML trên máy — loai mo_tep, kieu «tep», muc = URL file:///, ten = tên tệp. */
 export type XinDs = { id: string; loai: "mo_web" | "cai_app" | "mo_tep"; kieu: Kieu | "tep"; muc: string | null; ten: string | null; lyDo: string | null; luc: string; may: string | null;
-  /** #1482: người ký của tệp .exe («» = không có chữ ký hợp lệ; máy chủ / máy con bản cũ không gửi) */ kyBoi?: string | null };
+  /** #1482: người ký của tệp .exe («» = không có chữ ký hợp lệ; máy chủ / máy con bản cũ không gửi) */ kyBoi?: string | null;
+  /** #1506: nền tảng của máy con gửi lời xin */ nenTang?: string | null };
+/** #1506: lời xin trang web từ máy Windows ⇒ Ba Mẹ chọn thêm được «Cho cài app từ trang này». */
+export const coOCaiApp = (y: { loai: string; nen_tang?: string | null }) => y.loai === "mo_web" && y.nen_tang === "windows";
 /** Dòng nguồn gốc của tệp .exe con xin mở; không biết ⇒ null, thẻ giữ như cũ. */
 export const cauKyBoi = (loai: string, kyBoi: string | null | undefined): string | null =>
   loai !== "cai_app" || typeof kyBoi !== "string" ? null : kyBoi.trim() ? `Ký bởi ${kyBoi.trim()}` : "Không rõ nguồn gốc";

@@ -5,10 +5,11 @@
 // #1018 lời xin TỆP trên máy (mo_tep): «Bảo Anh xin mở tệp trên máy» · tên tệp to · đường dẫn đầy đủ (giải mã, chữ nhỏ, chọn chép được) · «Chỉ mở đúng
 // tệp này…» · «Cho mở tệp này» (dong-y ⇒ /yeu-cau/xong kieu tep) | «Không cho» (bo-qua ⇒ «Đã bỏ qua», Hoàn tác 60 giây).
 import { useLocalSearchParams } from "expo-router";
+import { useState } from "react";
 import { bm, laChiXem, tenYc, type ConChiTiet, type YeuCau } from "@/lib/api";
 import type { YeuCauMoi } from "@/lib/hang-ngay";
-import { boQuaAppWeb, choAppWeb, choTep, denXong, laTep, tenTepXin, TheXin } from "@/lib/hom-nay-xin";
-import { duongTep } from "@/lib/app-web";
+import { boQuaAppWeb, choAppWeb, choTep, denXong, laTep, OChoCaiApp, tenTepXin, TheXin } from "@/lib/hom-nay-xin";
+import { coOCaiApp, duongTep } from "@/lib/app-web";
 import { veHoac } from "@/lib/ui-bm3";
 import { Pressable, Text, View } from "react-native";
 import { BONG, KHOI, MEN } from "@/lib/clay";
@@ -26,6 +27,7 @@ export default function YeuCauWeb() {
     return { y, ct, xem, luc: Date.now() };
   });
   const { lam, loi: loiLam, dangChay } = useLam();
+  const [caiApp, setCaiApp] = useState(false);   // #1506
   const ve = () => veHoac("/chan");
   if (!d) return <Man lui={{ chu: "", bam: ve }} tieu="Con xin mở"><ChoTai loi={loi} matMang={matMang} tai={tai} /></Man>;
   if (!d.y) return <Man lui={{ chu: "", bam: ve }} tieu="Con xin mở"><ChoTai loi="Lời xin này đã được trả lời (hoặc đã hết hạn)." tai={ve} /></Man>;
@@ -72,7 +74,7 @@ export default function YeuCauWeb() {
   // bàn them-lsf4eews@v11 (#492): xin MỞ TRANG — «Bảo Anh xin vào tiktok.com», hai lựa chọn to «Có, trừ sao khi dùng» | «Có, không trừ sao», «Không cho»
   if (y.loai === "mo_web" && !d.xem) {
     const mayNgan = may ? may.replace(/ của .*$/, "") : null;
-    const chon = (tinhPhut: boolean) => lam(async () => denXong(await choAppWeb(yc, may, tinhPhut)));
+    const chon = (tinhPhut: boolean) => lam(async () => denXong(await choAppWeb(yc, may, tinhPhut, coOCaiApp(yc) && caiApp)));
     return (
       <Man lui={{ chu: "", bam: ve }} tieu="">
         <View style={{ alignItems: "center", gap: 8, marginTop: 8 }}>
@@ -90,6 +92,7 @@ export default function YeuCauWeb() {
         </View>
         {y.ly_do?.trim() ? <Chu kieu="dam" co={14} mau={M.chu2} style={{ textAlign: "center", marginTop: 8 }}>{`«${y.ly_do.trim()}»`}</Chu> : null}
         <Chu kieu="tieu" co={18} style={{ textAlign: "center", marginTop: 14 }}>Cho con vào trang này?</Chu>
+        {coOCaiApp(yc) ? <OChoCaiApp bat={caiApp} doi={setCaiApp} tat={dangChay} /> : null}
         <BaoLoi loi={loiLam} />
         <Pressable onPress={() => chon(true)} disabled={dangChay} accessibilityRole="button" accessibilityLabel="Có, trừ sao khi dùng"
           style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 14, borderRadius: 28, backgroundColor: M.diem, backgroundImage: MEN.vang, boxShadow: BONG.vang }}>

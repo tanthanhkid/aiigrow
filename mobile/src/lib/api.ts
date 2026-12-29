@@ -118,7 +118,8 @@ export type LuotCho = { id: string; child_id: string; ten_con: string; ten: stri
 export type YeuCau = { id: string; child_id: string; ten_con: string; loai: "vay_sao" | "them_gio" | "mo_web" | "cai_app" | "mo_tep" | "ngoai_le" | "ngoai_gio" | "khac";
   phut: number | null; gia_tri: string | null; ly_do: string; created_at: string; het_han: string; muc_dich?: "choi" | "qua" | null;
   /** #425: tên app Con chọn trong lưới («Paint») khi gia_tri là định danh («microsoft.mspaint») — máy chủ cũ không gửi */ ten_app?: string | null;
-  /** #1482: người ký của tệp .exe («» = không có chữ ký hợp lệ; null / thiếu = không biết) */ ky_boi?: string | null };
+  /** #1482: người ký của tệp .exe («» = không có chữ ký hợp lệ; null / thiếu = không biết) */ ky_boi?: string | null;
+  /** #1506: máy gửi lời xin («windows» | «macos» | …; máy chủ cũ không gửi) */ nen_tang?: string | null };
 /** Tên hiển thị của mục Con xin (#691): tên app máy chủ gửi, thiếu thì tên đẹp từ định danh — lib/ten-muc.ts. */
 export { tenYc } from "./ten-muc";
 export type Qua = { id: string; ten: string; loai: "voucher" | "qua" | "dac_quyen" | "tiet_kiem"; diem: number; menh_gia: number | null; ton_kho: number | null;

@@ -188,7 +188,7 @@ public static class BoCaiDuyet
         return new LuatBoCai(sha, bam, ky, ten);
     }
 
-    internal static bool CungO(string? a, string? b) => a != null && b != null && string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
+    public static bool CungO(string? a, string? b) => a != null && b != null && string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Đóng-app dự phòng: tệp ở <paramref name="path"/> đúng băm đã duyệt, hoặc cùng người ký trong cửa sổ cài. Băm chỉ khi cỡ trùng một tệp đã duyệt
     /// (không băm mọi app đang chạy mỗi nhịp).</summary>

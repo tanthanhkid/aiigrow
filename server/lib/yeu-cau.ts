@@ -389,7 +389,7 @@ export const hetHanLoiXin = async (now = new Date(), fam?: string) =>
  *  danh sách, việc đánh dấu `het_han` để cron qua-han làm. */
 export async function dsChoYc(fam: string, now = new Date(), o: { ghi?: boolean } = {}) {
   if (o.ghi !== false) await hetHanLoiXin(now, fam);
-  return q<Yc & { ten_con: string; co_luat: boolean }>(`select r.*, c.ten as ten_con, ${SQL_CO_LUAT_YC("r")} as co_luat from requests r join children c on c.id = r.child_id
+  return q<Yc & { ten_con: string; co_luat: boolean; nen_tang: string | null }>(`select r.*, c.ten as ten_con, d.platform as nen_tang, ${SQL_CO_LUAT_YC("r")} as co_luat from requests r join children c on c.id = r.child_id left join devices d on d.id = r.device_id
                                      where c.family_id = $1 and r.trang_thai = 'cho' and r.het_han > $2 and ${SQL_YC_MAY_CON("r")} order by r.created_at`, [fam, now])
     .then((ds) => gopLoiXinTrung(ds.filter(loiXinHienDuoc)));   // #525: lời xin cũ của thành phần Windows · #962: trùng app ⇒ một dòng (`so_lan`); trả lời nó đóng cả nhóm
 }
