@@ -9,6 +9,10 @@ Workflow `.github/workflows/agent-win.yml` (chạy khi PR/push đụng `agent-wi
   kịch bản KB1–KB14, mỗi kiểm tra in `PASS` / `FAIL` / `BỎ`, bảng tóm tắt ở Summary của run. Artifact `e2e-logs`: log máy chủ, proxy,
   `ProgramData\AiiGrow\*.log` (trước gỡ / sau gỡ / cuối), AppLocker XML, sự kiện AppLocker + SCM, `ket-qua.md`.
 
+CI chia kịch bản ra ba máy chạy song song (`-Phan chinh | app-la | bo-cai`, bảng `$CacPhan` ở đầu `chay.ps1`). Máy nào cũng tự cài bằng KB1–KB3;
+hai phần sau có bước CB đưa máy về trạng thái KB4/KB5 để lại. Kịch bản mới phải xếp vào `$CacPhan`, không thì báo FAIL. Log: artifact `e2e-logs-<phần>`.
+Bỏ `-Phan` thì chạy hết trên một máy như trước.
+
 Chạy tay trên một máy ảo Windows (KHÔNG chạy trên máy thật đang dùng — kịch bản bật AppLocker, ghi chính sách trình duyệt, tạo tài khoản `aiicon`):
 
 ```powershell

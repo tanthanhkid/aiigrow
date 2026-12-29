@@ -12,6 +12,7 @@ param(
   [string]$BanMoi2 = '9.9.9',
   [string]$Goc = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path,
   [string]$ThuMucLog = (Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path 'e2e-logs'),
+  [ValidateSet('', 'chinh', 'app-la', 'bo-cai')][string]$Phan = '',   # CI chia ba máy chạy song song; để trống = chạy hết trên một máy
   [switch]$KhongChayServer
 )
 
@@ -35,6 +36,14 @@ $WebQuanTri = 'quan-tri-gia.example.com'
 $KQ = New-Object System.Collections.ArrayList
 $TienTrinh = @()
 $Chung = @{}   # trạng thái chung giữa các kịch bản
+# Kịch bản nào chạy ở phần nào (mỗi phần là một máy mới, tự cài lại từ đầu bằng KB1–KB3). Thêm kịch bản mới thì PHẢI xếp vào đây, không thì báo FAIL.
+$ChayMoiPhan = @('KB1', 'KB2', 'KB3')
+$CacPhan = @{
+  'chinh'  = @('KB10', 'KB4', 'KB11', 'KB5', 'KB6', 'KB7a', 'KB8', 'KB7b', 'KB9')
+  'app-la' = @('CB', 'KB12', 'KB14')
+  'bo-cai' = @('CB', 'KB13')
+}
+$DaGap = New-Object System.Collections.ArrayList
 
 # ------------------------------------------------------------------ tiện ích
 function Log($m) { Write-Host ("[{0:HH:mm:ss}] {1}" -f (Get-Date), $m) }
@@ -57,6 +66,11 @@ function Cho([scriptblock]$dk, [int]$giay = 180, [int]$buoc = 5) {
 }
 
 function KichBan($ma, $ten, [scriptblock]$sb) {
+  [void]$DaGap.Add($ma)
+  if ($ma -notin $ChayMoiPhan) {
+    if (-not @($CacPhan.Values | Where-Object { $_ -contains $ma }).Count) { Ghi $ma $ten 'FAIL' 'kịch bản chưa xếp vào phần nào ($CacPhan) ⇒ CI sẽ bỏ sót'; return }
+    if ($Phan -and $CacPhan[$Phan] -notcontains $ma) { Log "$ma · thuộc phần khác, không chạy ở «$Phan»"; return }
+  }
   Log "===== $ma · $ten ====="
   try { & $sb }
   catch { Ghi $ma $ten 'FAIL' ("harness gặp ngoại lệ: " + $_.Exception.Message + " (" + $_.InvocationInfo.ScriptLineNumber + ")") }
@@ -381,6 +395,20 @@ KichBan 'KB10' 'Named pipe (lệnh của khay)' {
   Bo '10.5' 'Lệnh ghi từ phiên không phải Con bị từ chối' ("runner không có phiên đăng nhập của Con (ChildSessionId = -1 ⇒ QuyenPhien.LaPhienCon cho mọi phiên). Quan sát: phiên harness $phien, console $console, POST doi → ok $($ghi.ok), lỗi «$($ghi.error)»")
 }
 
+# Gắn tài khoản Con vào config như luồng cài có giao diện; trả các luật AppLocker của Con (rỗng = chưa áp được)
+function GanTaiKhoanCon {
+  Stop-Service $Svc -Force
+  $json = DocConfigJson
+  $json = $json -replace '"childUser":"[^"]*"', ('"childUser":"' + $TenCon + '"') -replace '"childSid":"[^"]*"', ('"childSid":"' + $Chung.SidCon + '"')
+  if ($json -notmatch '"childSid"') { $json = $json.TrimEnd('}') + ',"childUser":"' + $TenCon + '","childSid":"' + $Chung.SidCon + '"}' }
+  GhiConfigJson $json
+  Start-Service $Svc
+  [void](Cho { DangChay } 30 2)
+  [void](Cho { TrangThai } 30 2)
+  DongBoNgay
+  Cho { $l = @(LuatAiiGrow (AppLocker) $Chung.SidCon); if ($l.Count) { $l } } 150 5
+}
+
 # ------------------------------------------------------------------ KB4 — Chặn thật: AppLocker + chính sách web
 KichBan 'KB4' 'Chặn thật: AppLocker + web (Theo danh sách — danh sách trắng)' {
   if (-not $Chung.MayId) { Bo 'KB4' 'Chặn thật' 'chưa có máy'; return }
@@ -420,16 +448,7 @@ KichBan 'KB4' 'Chặn thật: AppLocker + web (Theo danh sách — danh sách tr
   Dat '4.7' 'Cài một chạm + Chặn thật ⇒ có luật AppLocker AiiGrow' ($n -gt 0) ("{0} luật AiiGrow; config childUser «{1}» childSid «{2}» (one-touch không ghi tài khoản Con ⇒ AppLockerController bỏ qua khi SID rỗng)" -f $n, $cfg.childUser, $cfg.childSid)
 
   # 4.8 — gắn tài khoản Con vào config như luồng cài có giao diện (Installer.RunAsync ghi ChildUser/ChildSid) rồi kiểm AppLocker thật
-  Stop-Service $Svc -Force
-  $json = DocConfigJson
-  $json = $json -replace '"childUser":"[^"]*"', ('"childUser":"' + $TenCon + '"') -replace '"childSid":"[^"]*"', ('"childSid":"' + $Chung.SidCon + '"')
-  if ($json -notmatch '"childSid"') { $json = $json.TrimEnd('}') + ',"childUser":"' + $TenCon + '","childSid":"' + $Chung.SidCon + '"}' }
-  GhiConfigJson $json
-  Start-Service $Svc
-  [void](Cho { DangChay } 30 2)
-  [void](Cho { TrangThai } 30 2)
-  DongBoNgay
-  $luat = @(Cho { $l = @(LuatAiiGrow (AppLocker) $Chung.SidCon); if ($l.Count) { $l } } 150 5)
+  $luat = @(GanTaiKhoanCon)
   $tenLuat = (@($luat) | ForEach-Object { "$($_.Action):$($_.Name)" }) -join ' | '
   Dat '4.8' 'AppLocker -Local có luật AiiGrow cho SID Con (sau khi gắn tài khoản Con)' ($luat.Count -gt 0) ("{0} luật cho SID: {1}" -f @($luat).Count, $tenLuat)
   $eff = @(LuatAiiGrow (AppLocker -Effective) $Chung.SidCon)
@@ -578,6 +597,41 @@ KichBan 'KB11' 'Thêm / bỏ app chọn từ danh sách app thật của máy (d
   Bo '11.8' "Chạy $($app.muc) dưới phiên Con ⇒ bị chặn / bị đóng" 'runner không có phiên đăng nhập của Con (xem README) — đã kiểm luật AppLocker ở 11.4–11.6'
   # trả lại như trước để KB5–KB9 không mang luật chặn app này
   try { [void](Api POST "/api/m/may/$($Chung.MayId)/ung-dung/dat" @{ khoa = $app.khoa; trangThai = 'bo' } $Chung.TokenBaMe); DongBoNgay } catch { Log "bỏ chặn app KB11 lỗi: $($_.Exception.Message)" }
+}
+
+# Từ W3 (06/11, L13) máy dùng chung CHƯA có bé đăng nhập luôn ở màn «Ai đang dùng máy?» (khoá chon_ten + AppLocker, kể cả «Mở hết»/mở lại — DangNhapView.ApDung).
+# KB6 trở đi chạy với bé đã vào máy (như máy thật sau khi bé chọn tên). Runner không có khay nên không gõ tên + PIN được ⇒ báo máy chủ «bé vào máy» bằng token máy (đúng lời gọi khay làm) rồi ghi trạng thái «bé đang dùng» vào cấu hình.
+function BeVaoMay {
+  $cfg = DocConfig
+  [void](Api POST '/api/device/dang-nhap-be' @{ con = $Chung.ConId; pin = '2580' } $cfg.token)
+  Stop-Service $Svc -Force
+  $json = DocConfigJson
+  $tu = (Get-Date).ToUniversalTime().ToString('o')
+  $dn = '"dangNhap":{"loai":"con","conId":"' + $Chung.ConId + '","tenCon":"Con E2E","tu":"' + $tu + '"'
+  # cấu hình mới cài: dangNhap chỉ có «loai»: «chua» (mọi trường khác null ⇒ không ghi) ⇒ thay đúng một chỗ; không khớp ⇒ dừng rõ, không ghi JSON hỏng
+  $re = [regex]::new('"dangNhap":\{"loai":"[a-z_]*"')
+  if (-not $re.IsMatch($json)) { Start-Service $Svc; throw 'BeVaoMay: config không có khối dangNhap dạng {"loai":...} — sửa regex' }
+  $json = $re.Replace($json, [System.Text.RegularExpressions.MatchEvaluator]{ param($m) $dn }, 1)
+  $null = ConvertFrom-Json $json   # còn đọc được
+  GhiConfigJson $json
+  Start-Service $Svc
+  [void](Cho { DangChay } 30 2)
+  [void](Cho { (TrangThai).nguoiDung -eq 'con' } 60 2)
+}
+
+# ------------------------------------------------------------------ CB — phần «app-la» / «bo-cai» không chạy KB4 / KB5 ⇒ đưa máy về đúng trạng thái hai kịch bản đó để lại
+if ($Phan -and $Phan -ne 'chinh') {
+  KichBan 'CB' 'Chuẩn bị máy đang chặn thật, đã gắn tài khoản Con' {
+    if (-not $Chung.MayId) { throw 'chưa có máy (KB3)' }
+    [void](Api POST "/api/m/con/$($Chung.ConId)/che-do" @{ cheDo = 'theo_danh_sach' } $Chung.TokenBaMe)
+    [void](Api POST "/api/m/may/$($Chung.MayId)/che-do" @{ cheDo = 'chan' } $Chung.TokenBaMe)
+    foreach ($k in $KhoaWeb.Values) { Remove-ItemProperty -Path "$k\URLBlocklist" -Name '1' -ErrorAction SilentlyContinue }   # như KB4.12
+    $luat = @(GanTaiKhoanCon)
+    $st = TrangThai
+    $Chung.CoSid = $luat.Count -gt 0 -and $st.cheDo -eq 'chan'
+    Dat 'CB.1' 'Máy chặn thật, AppLocker có luật cho tài khoản Con' $Chung.CoSid "$($luat.Count) luật · cheDo $($st.cheDo) mode $($st.mode)"
+    if ($Phan -eq 'bo-cai') { BeVaoMay; $nd = (TrangThai).nguoiDung; Dat 'CB.2' 'Bé đã vào máy (như sau KB5)' ($nd -eq 'con') "nguoiDung $nd" }
+  }
 }
 
 # ------------------------------------------------------------------ KB12 — #1506: app ký số cài trong AppData của Con, exe thật nằm ở thư mục con theo bản và KHÔNG ghi tên sản phẩm
@@ -758,26 +812,6 @@ KichBan 'KB14' 'Thư mục khác mang tên app đã cho: chỉ mở khi đúng a
 }
 
 # ------------------------------------------------------------------ KB5 — Khoá ngay / mở lại
-# Từ W3 (06/11, L13) máy dùng chung CHƯA có bé đăng nhập luôn ở màn «Ai đang dùng máy?» (khoá chon_ten + AppLocker, kể cả «Mở hết»/mở lại — DangNhapView.ApDung).
-# KB6 trở đi chạy với bé đã vào máy (như máy thật sau khi bé chọn tên). Runner không có khay nên không gõ tên + PIN được ⇒ báo máy chủ «bé vào máy» bằng token máy (đúng lời gọi khay làm) rồi ghi trạng thái «bé đang dùng» vào cấu hình.
-function BeVaoMay {
-  $cfg = DocConfig
-  [void](Api POST '/api/device/dang-nhap-be' @{ con = $Chung.ConId; pin = '2580' } $cfg.token)
-  Stop-Service $Svc -Force
-  $json = DocConfigJson
-  $tu = (Get-Date).ToUniversalTime().ToString('o')
-  $dn = '"dangNhap":{"loai":"con","conId":"' + $Chung.ConId + '","tenCon":"Con E2E","tu":"' + $tu + '"'
-  # cấu hình mới cài: dangNhap chỉ có «loai»: «chua» (mọi trường khác null ⇒ không ghi) ⇒ thay đúng một chỗ; không khớp ⇒ dừng rõ, không ghi JSON hỏng
-  $re = [regex]::new('"dangNhap":\{"loai":"[a-z_]*"')
-  if (-not $re.IsMatch($json)) { Start-Service $Svc; throw 'BeVaoMay: config không có khối dangNhap dạng {"loai":...} — sửa regex' }
-  $json = $re.Replace($json, [System.Text.RegularExpressions.MatchEvaluator]{ param($m) $dn }, 1)
-  $null = ConvertFrom-Json $json   # còn đọc được
-  GhiConfigJson $json
-  Start-Service $Svc
-  [void](Cho { DangChay } 30 2)
-  [void](Cho { (TrangThai).nguoiDung -eq 'con' } 60 2)
-}
-
 KichBan 'KB5' 'Khoá ngay rồi mở lại' {
   if (-not $Chung.MayId) { Bo 'KB5' 'Khoá ngay' 'chưa có máy'; return }
   BeVaoMay
@@ -1097,13 +1131,16 @@ KichBan 'KB9' 'Gỡ --uninstall' {
 }
 
 # ------------------------------------------------------------------ tổng kết
+foreach ($m in $(if ($Phan) { $CacPhan[$Phan] } else { $CacPhan.Values | ForEach-Object { $_ } | Where-Object { $_ -ne 'CB' } })) {
+  if ($DaGap -notcontains $m) { Ghi $m 'Kịch bản có trong $CacPhan nhưng không chạy' 'FAIL' 'tên sai hoặc kịch bản đã bị xoá' }
+}
 ChepLog 'cuoi'
 foreach ($p in $TienTrinh) { try { if ($p -and -not $p.HasExited) { & taskkill.exe /PID $p.Id /T /F 2>&1 | Out-Null } } catch { } }
 
 $dem = @{ PASS = 0; FAIL = 0; 'BỎ' = 0 }
 foreach ($k in $KQ) { $dem[$k.KetQua]++ }
 $md = New-Object System.Text.StringBuilder
-[void]$md.AppendLine("## E2E agent Windows — $($dem.PASS) PASS · $($dem.FAIL) FAIL · $($dem['BỎ']) BỎ")
+[void]$md.AppendLine("## E2E agent Windows$(if ($Phan) { " · phần $Phan" }) — $($dem.PASS) PASS · $($dem.FAIL) FAIL · $($dem['BỎ']) BỎ")
 [void]$md.AppendLine('')
 [void]$md.AppendLine("Bản build $BanGoc → cập nhật tay $BanMoi1 → tự cập nhật $BanMoi2 · máy $env:COMPUTERNAME · $((Get-CimInstance Win32_OperatingSystem).Caption)")
 [void]$md.AppendLine('')
