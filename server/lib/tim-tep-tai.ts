@@ -83,7 +83,11 @@ const diaChiLuu = (u: URL) => TEP_WIN.test(u.pathname) ? u.origin + u.pathname :
 /** Tên miền của MỘT nhà. Hậu tố công cộng, kể cả nơi cho thuê chỗ (*.cloudfront.net, *.github.io, *.s3.amazonaws.com, *.info.vn…): mỗi tên con là một nhà riêng. */
 const nhaCua = (host: string) => getDomain(host, { allowPrivateDomains: true });
 /** Phần đuôi chung dài nhất của các máy cùng một nhà. */
-const duoiChung = (ds: string[]) => ds.map((h) => h.split(".")).reduce((a, b) => { let k = 0; while (k < a.length && k < b.length && a.at(-1 - k) === b.at(-1 - k)) k++; return k ? a.slice(-k) : []; }).join(".");
+const duoiChung = (ds: string[]) => {
+  const [dau, ...con] = ds.map((h) => h.split(".").reverse());
+  const lech = dau.findIndex((nhan, i) => con.some((c) => c[i] !== nhan));
+  return (lech < 0 ? dau : dau.slice(0, lech)).reverse().join(".");
+};
 
 /** Cùng một bước tải, đi `cac.length` lần: máy phát / chữ ký hết hạn đổi mỗi lần ⇒ chỉ bỏ đúng phần đã thấy đổi, đường dẫn tệp luôn giữ nguyên.
  *  «https://*.cdn.example/win/App.exe» = đúng tệp đó trên các máy phát của CÙNG một nhà, chỉ khi đã thấy từ hai máy của nhà đó (`may`: máy khác trong cùng chuỗi,

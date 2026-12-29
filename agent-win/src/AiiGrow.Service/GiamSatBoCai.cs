@@ -120,7 +120,7 @@ public sealed class GiamSatBoCai
             var coSan = app == null;
             app ??= DongYMotLan.ChonCoSan(o, tenBo, ds.Where(a => DongYMotLan.CoTuTruoc(a, m) && !daCho.Contains(a.Muc) && DongYMotLan.CoThe(a.Ten, tenBo)).Take(10).Select(a => AppCoKy(a, o, theoTen)).OfType<AppKy>().ToList());
             if (app == null) continue;
-            var dau = app.ShaRieng != null && ds.FirstOrDefault(a => DongYMotLan.Khoa(a) == app.Khoa)?.DuongDan is { } p ? DauTep(p) : null;
+            var dau = app.ShaRieng != null && ds.FirstOrDefault(a => DongYMotLan.Khoa(a) == app.Khoa)?.DuongDan is { } p ? DauCua(p) : null;
             var kq = await _baoLai.Goi(() => api.AppDaCaiAsync(m.Sha256, app, o, coSan, m.Be, ct), () => Environment.TickCount64);
             Log?.LogInformation("Bộ cài {bo} đã cài ra {app}: {kq}", t.Ten, app.Muc, kq.Them ? "thêm vào danh sách" : "chưa thêm (" + kq.LyDo + ")");
             if (kq.Them || DongYMotLan.ThoiHoi(kq.LyDo)) Luu(c => { if (c.MocBoCai?.FirstOrDefault(x => x.Sha256 == m.Sha256 && x.Be == m.Be) is not { } x) return false; x.Xong = true; if (kq.Them && dau != null) DongYMotLan.NhoBan(x, app.Muc, dau, app.ShaRieng!); return true; });
@@ -136,7 +136,7 @@ public sealed class GiamSatBoCai
         foreach (var m in (_rt.Config?.MocBoCai ?? new()).Where(m => m.MucTheoBam != null).ToList())
             foreach (var a in ds.Where(a => a.DuongDan != null && a.Muc.Equals(m.MucTheoBam, StringComparison.OrdinalIgnoreCase)).Take(3))
             {
-                if (TepCua(m.Sha256)?.O is not { } o || DauTep(a.DuongDan!) is not { } dau || !DongYMotLan.LaBanMoi(a, m, o, dau) || AppCoKy(a, o, theoTen, theoBam: true) is not { } app) continue;
+                if (TepCua(m.Sha256)?.O is not { } o || DauCua(a.DuongDan!) is not { } dau || !DongYMotLan.LaBanMoi(a, m, o, dau) || AppCoKy(a, o, theoTen, theoBam: true) is not { } app) continue;
                 var kq = await _baoLai.Goi(() => api.AppDaCaiAsync(m.Sha256, app, o, false, m.Be, ct), () => Environment.TickCount64);
                 Log?.LogInformation("App {app} vừa đổi bản: {kq}", app.Muc, kq.Them ? "cho tiếp" : "không (" + kq.LyDo + ")");
                 if (kq.Them || DongYMotLan.ThoiHoi(kq.LyDo)) Luu(c => { if (c.MocBoCai?.FirstOrDefault(x => x.Sha256 == m.Sha256 && x.Be == m.Be) is not { } x) return false; DongYMotLan.NhoBan(x, app.Muc, dau, app.ShaRieng!); return true; });
@@ -146,7 +146,7 @@ public sealed class GiamSatBoCai
             }
     }
 
-    private static string? DauTep(string p)
+    private static string? DauCua(string p)
     {
         try { var f = new FileInfo(p); return f.Exists ? DongYMotLan.DauTep(p, f.Length, f.LastWriteTimeUtc) : null; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
