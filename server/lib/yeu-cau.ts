@@ -18,7 +18,8 @@ import { loaiTuNhom, nhanNhom, nhomTuLoai, type NhomDs } from "./chan-co-ban.ts"
 import { ghiSuKien } from "./nhat-ky.ts";
 import { kieuMuc } from "./chinh-sach.ts";
 import { ghiTepChoPhep, kiemTep } from "./tep-may.ts";
-import { bamBoCai, ghiBoCai, kyBoiCua } from "./bo-cai.ts";
+import { bamBoCai, ghiBoCai, kyBoiCua, tepDaDongY } from "./bo-cai.ts";
+import { caiTuTrangDuoc } from "./ban-agent.ts";
 import { tenBoCai } from "./ten-bo-cai.ts";
 import { taoTrangCai } from "./dong-y-mot-lan.ts";
 import { choVay, trangThaiSao, VAY_TOI_DA, xemTruocVay, type MucDichVay } from "./so-sao.ts";
@@ -107,6 +108,9 @@ export async function guiYeuCau(con: string, mayId: string | null,
         khoaMoi = null;
       }
     }
+    // #1506: máy gửi lại lời xin của đúng tệp đã được đồng ý (mất mạng lúc nhận trả lời, hai lượt gửi chồng nhau) ⇒ trả lại kết quả đó, Ba Mẹ không bị hỏi lần nữa
+    const daDongY = bam && loai === "cai_app" ? await tepDaDongY(t, fam, con, bam) : null;
+    if (daDongY !== null) return { id: daDongY, trang_thai: "dong_y", daCo: true };
     if (loai === "cai_app" || loai === "mo_web") {
       const cho = (await t<{ id: string }>(`select id from requests where child_id = $1 and loai = $2 and trang_thai = 'cho' and het_han > $4 and gia_tri is not distinct from $3
         and ($5::text is null or sha256 = $5) limit 1`, [con, loai, giaTri, now, bam]))[0];
@@ -312,9 +316,9 @@ export async function themLuonYc(fam: string, id: string, nguoi: string, b: { nh
 /** «Lời xin đã bỏ qua» (thay màn «Luôn chặn») — 30 ngày, mỗi (Con, mục) một dòng mới nhất; bỏ dòng đã có trong danh sách hoặc Con đã xin lại
  *  (đang chờ / đã thêm). `con` bỏ trống = cả nhà. */
 export async function dsBoQua(fam: string, con: string | null, now = new Date()) {
-  const r = await q<{ id: string; child_id: string; ten_con: string; loai: string; gia_tri: string; ten_app: string | null; ly_do: string; luc: Date; ten_nguoi: string | null; device: string | null }>(
+  const r = await q<{ id: string; child_id: string; ten_con: string; loai: string; gia_tri: string; ten_app: string | null; ly_do: string; luc: Date; ten_nguoi: string | null; device: string | null; nen_tang: string | null; ban_may: string | null }>(
     `select distinct on (r.child_id, r.gia_tri) r.id, r.child_id, c.ten as ten_con, r.loai, r.gia_tri, r.ten_app, r.ly_do, coalesce(r.xu_ly_luc, r.created_at) as luc,
-            p.ten as ten_nguoi, d.name as device
+            p.ten as ten_nguoi, d.name as device, d.platform as nen_tang, d.status->>'version' as ban_may
        from requests r join children c on c.id = r.child_id left join parents p on p.id = r.nguoi_duyet left join devices d on d.id = r.device_id
       where c.family_id = $1 and ($2::text is null or r.child_id = $2) and r.loai in ('mo_web', 'cai_app') and r.gia_tri is not null
         and r.trang_thai in ('bo_qua', 'tu_choi') and coalesce(r.xu_ly_luc, r.created_at) > $3::timestamptz - interval '30 days'
@@ -328,7 +332,7 @@ export async function dsBoQua(fam: string, con: string | null, now = new Date())
     const pl = phanLoaiTu(luat, x.child_id, x.gia_tri, allow);
     if (pl === "hoc" || pl === "giai_tri" || pl === "he_thong") continue;     // đã vào danh sách bằng đường khác
     ds.push({ id: x.id, con: x.child_id, tenCon: x.ten_con, loai: x.loai, kieu: x.loai === "mo_web" ? "web" : "app", muc: x.gia_tri, ten: (x.loai === "cai_app" ? tenThanThien(x.gia_tri) : undefined) ?? x.ten_app ?? x.gia_tri,
-      lyDo: x.ly_do || null, luc: new Date(x.luc).toISOString(), nguoiBoQua: x.ten_nguoi, may: x.device });
+      lyDo: x.ly_do || null, luc: new Date(x.luc).toISOString(), nguoiBoQua: x.ten_nguoi, may: x.device, caiAppDuoc: x.loai === "mo_web" && caiTuTrangDuoc(x.nen_tang, x.ban_may) });
   }
   return { ds: ds.sort((a, b) => b.luc.localeCompare(a.luc)) };
 }
@@ -389,9 +393,9 @@ export const hetHanLoiXin = async (now = new Date(), fam?: string) =>
  *  danh sách, việc đánh dấu `het_han` để cron qua-han làm. */
 export async function dsChoYc(fam: string, now = new Date(), o: { ghi?: boolean } = {}) {
   if (o.ghi !== false) await hetHanLoiXin(now, fam);
-  return q<Yc & { ten_con: string; co_luat: boolean; nen_tang: string | null }>(`select r.*, c.ten as ten_con, d.platform as nen_tang, ${SQL_CO_LUAT_YC("r")} as co_luat from requests r join children c on c.id = r.child_id left join devices d on d.id = r.device_id
+  return q<Yc & { ten_con: string; co_luat: boolean; nen_tang: string | null; ban_may?: string | null; cai_app_duoc?: boolean }>(`select r.*, c.ten as ten_con, d.platform as nen_tang, d.status->>'version' as ban_may, ${SQL_CO_LUAT_YC("r")} as co_luat from requests r join children c on c.id = r.child_id left join devices d on d.id = r.device_id
                                      where c.family_id = $1 and r.trang_thai = 'cho' and r.het_han > $2 and ${SQL_YC_MAY_CON("r")} order by r.created_at`, [fam, now])
-    .then((ds) => gopLoiXinTrung(ds.filter(loiXinHienDuoc)));   // #525: lời xin cũ của thành phần Windows · #962: trùng app ⇒ một dòng (`so_lan`); trả lời nó đóng cả nhóm
+    .then((ds) => gopLoiXinTrung(ds.filter(loiXinHienDuoc).map(({ ban_may, ...x }) => ({ ...x, cai_app_duoc: x.loai === "mo_web" && caiTuTrangDuoc(x.nen_tang, ban_may) }))));   // #525: lời xin cũ của thành phần Windows · #962: trùng app ⇒ một dòng (`so_lan`); trả lời nó đóng cả nhóm
 }
 
 /** Lời xin của Con (màn Con) — kèm KẾT QUẢ cho lời xin app / web (#258): `ketQua` cho | da_them | chua_them | het_han | huy · `nhom`

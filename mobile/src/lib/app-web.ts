@@ -29,5 +29,6 @@ export const hoanTacXin = (id: string) => bm.goi(`yeu-cau/${id}/hoan-tac`, {});
 export const napBoQua = (con?: string) => bm.goi<{ ds: BoQua[] }>(`yeu-cau/bo-qua${con ? `?con=${con}` : ""}`);
 /** #1018: gỡ một tệp HTML trên máy đã cho mở — theo URL (danh sách) hoặc theo lời xin vừa cho («Hoàn tác»). */
 export const goTep = (con: string, b: { url: string } | { yeuCau: string }) => bm.goi<{ go: number }>(`con/${con}/tep/go`, b);
-export const themLuon = (id: string, nhom: Nhom) => coXacNhanTuoi((them) => bm.goi<{ nhom: Nhom; muc: string }>(`yeu-cau/${id}/them-luon`, { nhom, ...them }));
+export const themLuon = (id: string, nhom: Nhom, choCaiApp?: boolean) =>
+  coXacNhanTuoi((them) => bm.goi<{ nhom: Nhom; muc: string }>(`yeu-cau/${id}/them-luon`, { nhom, ...(choCaiApp ? { choCaiApp: true } : {}), ...them }));
 

@@ -154,6 +154,15 @@ export const banAgentCho = (platform: string | null | undefined, origin?: string
   return BAN_AGENT_WINDOWS;
 };
 
+/** #1506: bản agent Windows đầu tiên hiểu «cho cài app từ trang này». Bản cũ hơn ⇒ Ba Mẹ không thấy lựa chọn. */
+const BAN_CAI_TU_TRANG = [0, 2, 69];
+export const caiTuTrangDuoc = (nen: string | null | undefined, ban: string | null | undefined) => {
+  const v = nen === "windows" ? /^(\d+)\.(\d+)\.(\d+)/.exec(ban ?? "")?.slice(1).map(Number) : undefined;
+  if (!v) return false;
+  const i = v.findIndex((x, k) => x !== BAN_CAI_TU_TRANG[k]);
+  return i < 0 || v[i] > BAN_CAI_TU_TRANG[i];
+};
+
 /** Bản agent máy Windows tự báo trong status khi đồng bộ (`status.version`) — máy Windows không gửi nhịp nên tuan_thu_may.phien_ban trống. */
 export const banMayBao = (m: Pick<May, "status">): string | null => {
   const v = m.status?.version;

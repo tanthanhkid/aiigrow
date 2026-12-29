@@ -31,9 +31,16 @@ export function trangGioiHan(muc: unknown): string | null {
   return null;
 }
 
+/** Tên app khác tên trang: Messenger là của Facebook; bản thử «PTB», «Canary», «Beta» vẫn là app đó. */
+const TEN_KHAC: [RegExp, string][] = [[/^(facebook ?)?messenger$/, "Facebook"]];
+const BAN_THU = /(ptb|canary|beta|lite|preview|nightly|development)$/i;
+
 /** #1506: như trangGioiHan, thêm tên app / bộ cài trên máy tính («Telegram Desktop», «DiscordSetup.exe»). */
-export const tenAppGioiHan = (x: unknown): string | null =>
-  trangGioiHan(x) ?? trangGioiHan(tenGonBoCai(x).replace(/(^|\s)(desktop|app|for|pc|client|launcher)(?=\s|$)/gi, " ").trim());
+export const tenAppGioiHan = (x: unknown): string | null => {
+  const gon = tenGonBoCai(x).replace(/(^|\s)(desktop|app|for|pc|client|launcher)(?=\s|$)/gi, " ").trim();
+  const goc = gon.replace(BAN_THU, "").trim();
+  return trangGioiHan(x) ?? trangGioiHan(gon) ?? (goc !== gon && /^[\p{L}\s]+$/u.test(goc) ? trangGioiHan(goc) : null) ?? TEN_KHAC.find(([m]) => m.test(goc.toLowerCase()))?.[1] ?? null;
+};
 
 /** Tuổi theo năm sinh (null = chưa biết). */
 export const tuoiTuNamSinh = (namSinh: number | null | undefined, now = new Date()) => (namSinh ? now.getFullYear() - namSinh : null);

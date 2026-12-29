@@ -14,7 +14,7 @@ import { nhomTuLoai } from "./chan-co-ban.ts";
 import { timTepTai } from "./tim-tep-tai.ts";
 
 const TRANG_CAI_NGAY = 7;
-export type TrangCaiMay = { id: string; mien: string; url: string[]; /** đã có bộ cài dùng lượt này */ xong: boolean };
+export type TrangCaiMay = { id: string; mien: string; url: string[]; /** địa chỉ gốc trên trang: máy tự đi theo chuyển hướng để đối chiếu tệp */ goc: string[]; /** đã có bộ cài dùng lượt này */ xong: boolean };
 
 /** Ba Mẹ vừa đồng ý trang `mien` kèm «cho cài app từ trang này». Lời xin `yc` = mã lượt. Cùng giao dịch với datLuat. */
 export async function taoTrangCai(t: Q, r: { id: string; child_id: string; gia_tri: string | null }, now: Date) {
@@ -30,8 +30,8 @@ export async function taoTrangCai(t: Q, r: { id: string; child_id: string; gia_t
 export async function timChoTrangCai(fam: string, id: string) {
   const g = await one<{ mien: string }>(`select mien from trang_cai where id = $1`, [id]);
   if (!g) return [];
-  const url = await timTepTai(g.mien);
-  if (url.length && (await q(`update trang_cai set url = $2 where id = $1 returning id`, [id, url])).length) await baoThayDoi(fam);
+  const { url, goc } = await timTepTai(g.mien);
+  if (goc.length && (await q(`update trang_cai set url = $2, goc = $3 where id = $1 returning id`, [id, url, goc])).length) await baoThayDoi(fam);
   return url;
 }
 export function timSauPhanHoi(fam: string, id: string) {
@@ -45,9 +45,9 @@ const SQL_TRANG_CON_CHO = `exists (select 1 from app_rules l join children c on 
 
 /** Lượt «cho cài app từ trang này» còn hạn, trang còn trong danh sách — đi ra `windows.trangCai` + `windows.web.tai`. Chỉ gọi khi children.co_trang_cai. */
 export const trangCaiChoMay = async (con: string, now = new Date()): Promise<TrangCaiMay[]> =>
-  (await q<{ id: string; mien: string; url: string[] | null; sha256: string | null }>(
-    `select g.id, g.mien, g.url, g.sha256 from trang_cai g where g.child_id = $1 and g.het_han > $2 and ${SQL_TRANG_CON_CHO} order by g.tao_luc desc limit 20`, [con, now]))
-    .map((g) => ({ id: g.id, mien: g.mien, url: g.url ?? [], xong: g.sha256 !== null }));
+  (await q<{ id: string; mien: string; url: string[] | null; goc: string[] | null; sha256: string | null }>(
+    `select g.id, g.mien, g.url, g.goc, g.sha256 from trang_cai g where g.child_id = $1 and g.het_han > $2 and ${SQL_TRANG_CON_CHO} order by g.tao_luc desc limit 20`, [con, now]))
+    .map((g) => ({ id: g.id, mien: g.mien, url: g.url ?? [], goc: g.goc ?? [], xong: g.sha256 !== null }));
 
 /** Bộ cài con tải từ trang Ba Mẹ đã cho cài ⇒ giữ lượt cho đúng tệp này. null = xin như thường. */
 export async function giuTrangCai(con: string, b: { trangCai?: unknown; muc?: unknown; ten?: unknown; sha256?: unknown; kyBoi?: unknown }, now = new Date()) {
@@ -76,13 +76,37 @@ const tuoiChuaNhac = (ten: unknown[], daHoi: unknown[], namSinh: number | null, 
   return canhBaoTuoi(ten, namSinh, now).some((c) => !nhac.has(c.ten));
 };
 
-/** POST /api/device/app-da-cai {sha256, muc, ten?, kyBoi} — dịch vụ trên máy: bộ cài có băm này (Ba Mẹ đã đồng ý) vừa cài ra app `muc`, cùng người ký đã kiểm.
- *  → {them, lyDo?}. `them` = app đang trong danh sách nhờ lượt này. */
-export async function appDaCai(con: string, mayId: string, b: { sha256?: unknown; muc?: unknown; ten?: unknown; kyBoi?: unknown }, now = new Date()) {
+const trongThuMuc = (p: string, d: string) => !!d && p.startsWith(`${d}\\`);
+/** Hai dòng app cùng tên exe là một app: exe này nằm trong thư mục của exe kia (bản cũ / bản mới). */
+const cungCho = (a: string | null, b: string | null) => {
+  const [x, y] = [a, b].map((p) => (p ?? "").toLowerCase().replace(/\//g, "\\")), dir = (p: string) => p.slice(0, Math.max(0, p.lastIndexOf("\\")));
+  return !!x && !!y && (trongThuMuc(x, dir(y)) || trongThuMuc(y, dir(x)));
+};
+
+/** Quyền theo TÊN tệp chỉ an toàn khi trên máy có đúng một app mang tên đó, và app đó do bộ cài này đưa vào: luật của máy mở cả thư mục cài theo tên.
+ *  `coSan`: máy đã kiểm app có từ trước đúng là app của bộ cài (cùng người ký, trùng hẳn tên đã ký) — cài lại app Ba Mẹ từng gỡ. */
+function viSaoKhongTheoTen(app: AppBao, tat: AppBao[], coSan: boolean, dongYLuc: Date) {
+  if (tat.some((x) => x.khoa !== app.khoa && !cungCho(x.duong_dan, app.duong_dan))) return "trung_ten";
+  return !coSan && (!app.dau_luc || new Date(app.dau_luc) < new Date(dongYLuc)) ? "co_tu_truoc" : null;
+}
+type AppBao = { khoa: string; muc: string; ten: string; duong_dan: string | null; dau_luc: Date | null };
+
+/** Tệp con xin mở mang đúng tên exe một app KHÁC đang có trên máy của con ⇒ luật không được mang tên đó (mở nhầm thư mục app kia): dùng tên riêng theo băm. */
+export async function mucCuaTep(con: string, muc: string, sha: string) {
+  const co = await one(`select 1 from app_may a join devices d on d.id = a.device_id where lower(a.muc) = $2 and a.sha256 is distinct from $3
+    and (d.child_id = $1 or exists (select 1 from device_children x where x.device_id = d.id and x.child_id = $1)) limit 1`, [con, muc, sha]);
+  return co ? `tep-${sha.slice(0, 16)}.exe` : muc;
+}
+
+/** POST /api/device/app-da-cai {sha256, muc, khoa, ten?, kyBoi, coSan?, shaApp?, con?} — dịch vụ trên máy: bộ cài có băm này (Ba Mẹ đã đồng ý) vừa cài ra app `muc`, cùng người ký đã kiểm.
+ *  → {them, lyDo?}. `them` = app đang trong danh sách nhờ lượt này. `shaApp`: tệp app không ghi tên nào để đối chiếu ⇒ chỉ cho đúng tệp đó theo băm, không cho theo tên. */
+export async function appDaCai(con: string, mayId: string, b: { sha256?: unknown; muc?: unknown; ten?: unknown; kyBoi?: unknown; khoa?: unknown; coSan?: unknown; shaApp?: unknown }, now = new Date()) {
   const muc = chuanMuc(b.muc), sha = typeof b.sha256 === "string" && /^[0-9a-f]{64}$/i.test(b.sha256) ? b.sha256.toLowerCase() : "";
   const ky = typeof b.kyBoi === "string" ? b.kyBoi.trim().toLowerCase() : "";
   const khong = (lyDo: string) => ({ them: false as const, lyDo });
-  if (!muc || !sha || !ky) return khong("thieu");
+  const khoa = typeof b.khoa === "string" ? b.khoa.toLowerCase() : "";
+  const shaApp = b.shaApp === undefined || b.shaApp === null ? null : bamBoCai(muc, b.shaApp);
+  if (!muc || !sha || !ky || !khoa || (b.shaApp && !shaApp) || shaApp === sha) return khong("thieu");
   const fam = (await one<{ family_id: string }>(`select family_id from children where id = $1`, [con]))?.family_id;
   if (!fam) return khong("thieu");
   return tx(async (t) => {
@@ -93,10 +117,11 @@ export async function appDaCai(con: string, mayId: string, b: { sha256?: unknown
     const cu = (await t<{ muc: string }>(`select muc from bo_cai_app where child_id = $1 and sha256 = $2`, [con, sha]))[0];
     if (cu) return cu.muc === muc ? { them: true as const, muc } : khong("da_dung");
     // người ký phải trùng đúng lời xin Ba Mẹ đã đồng ý (có thể đã đồng ý ở máy khác của con)
-    const xin = (await t<{ gia_tri: string; ten_app: string | null; trang: string | null }>(`select r.gia_tri, r.ten_app, r.trang_cai as trang from requests r
+    const xin = (await t<{ gia_tri: string; ten_app: string | null; trang: string | null; luc: Date }>(`select r.gia_tri, r.ten_app, r.trang_cai as trang, coalesce(r.xu_ly_luc, r.created_at) as luc from requests r
       where r.child_id = $1 and r.sha256 = $2 and r.loai = 'cai_app' and r.trang_thai in ('dong_y', 'da_thuc_thi') and lower(trim(r.ky_boi)) = $3 order by r.created_at desc limit 1`, [con, sha, ky]))[0];
     if (!xin) return khong("khac_nguoi_ky");
-    const app = (await t<{ muc: string; ten: string }>(`select muc, ten from app_may where device_id = $1 and lower(muc) = $2 limit 1`, [mayId, muc]))[0];
+    const tat = await t<AppBao>(`select khoa, muc, ten, duong_dan, dau_luc from app_may where device_id = $1 and lower(muc) = $2`, [mayId, muc]);
+    const app = tat.find((x) => x.khoa.toLowerCase() === khoa);
     if (!app) return khong("chua_thay");
     if (muc === luat.muc || laCongCuHeThong(muc, app.ten) || allowlistHieuLuc().includes(muc)) return khong("khong_can");
     const co = await t<{ child_id: string; loai: string }>(`select child_id, loai from app_rules where family_id = $1 and child_id in ('', $2) and muc = $3 and (het is null or het > $4) order by child_id desc`, [fam, con, muc, now]);
@@ -104,7 +129,12 @@ export async function appDaCai(con: string, mayId: string, b: { sha256?: unknown
     if (!co.length) {
       const c = (await t<{ nam_sinh: number | null }>(`select nam_sinh from children where id = $1`, [con]))[0];
       if (tuoiChuaNhac([app.ten, muc], [xin.gia_tri, xin.ten_app, xin.trang], c?.nam_sinh ?? null, now)) return khong("can_xac_nhan_tuoi");
-      await datLuat(fam, { con, muc, ten: app.ten, loai: luat.loai, nhom: luat.nhom }, t);
+      if (shaApp) await t(`update app_rules set bo_cai = (array_prepend($4::text, array_remove(bo_cai, $4::text)))[1:10] where family_id = $1 and child_id = $2 and muc = $3`, [fam, con, luat.muc, shaApp]);
+      else {
+        const vi = viSaoKhongTheoTen(app, tat, b.coSan === true, xin.luc);
+        if (vi) return khong(vi);
+        await datLuat(fam, { con, muc, ten: app.ten, loai: luat.loai, nhom: luat.nhom }, t);
+      }
       await ghiSuKien(fam, "dong_y_yeu_cau", { loai: "cai_app", gia_tri: app.ten, nhom: nhomTuLoai(luat.loai), theo_bo_cai: true }, { con, may: mayId }, t);
     }
     await t(`insert into bo_cai_app(child_id, sha256, muc, tao_luc) values ($1,$2,$3,$4) on conflict do nothing`, [con, sha, muc, now]);

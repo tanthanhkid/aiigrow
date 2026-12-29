@@ -43,6 +43,6 @@ test("#1482: nguồn gốc tệp .exe — có người ký, không có, không b
 
 test("#1506: chỉ lời xin trang web từ máy Windows mới có «Cho cài app từ trang này»", async () => {
   const { coOCaiApp } = await import("./app-web-chu.ts");
-  assert.equal(coOCaiApp({ loai: "mo_web", nen_tang: "windows" }), true);
-  for (const y of [{ loai: "mo_web", nen_tang: "macos" }, { loai: "mo_web" }, { loai: "mo_web", nen_tang: null }, { loai: "cai_app", nen_tang: "windows" }]) assert.equal(coOCaiApp(y), false);
+  assert.equal(coOCaiApp({ loai: "mo_web", cai_app_duoc: true }), true);
+  for (const y of [{ loai: "mo_web", cai_app_duoc: false }, { loai: "mo_web" }, { loai: "cai_app", cai_app_duoc: true }]) assert.equal(coOCaiApp(y), false);
 });

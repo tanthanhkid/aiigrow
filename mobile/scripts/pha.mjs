@@ -488,7 +488,7 @@ const CHO_DUYET_Y5 = () => ({ ...coBan["GET cho-duyet"], yeuCau: [...coBan["GET 
   { ...yc("y5", "cai_app", { child_id: "c1", ten_con: KEN, phut: null, gia_tri: "YouTube", ly_do: "Con xem video hướng dẫn vẽ ạ", created_at: luc(20) }), device_id: "m1" }] });
 // #1506: lời xin trang tải từ máy Windows — chọn thêm «Cho cài app từ trang này»
 const CHO_DUYET_CAI = () => ({ ...coBan["GET cho-duyet"], yeuCau: [...coBan["GET cho-duyet"].yeuCau,
-  { ...yc("y10", "mo_web", { child_id: "c1", ten_con: KEN, phut: null, gia_tri: "minecraft.net", ly_do: "Con tải Minecraft ạ", created_at: luc(10) }), device_id: "m1", nen_tang: "windows" }] });
+  { ...yc("y10", "mo_web", { child_id: "c1", ten_con: KEN, phut: null, gia_tri: "minecraft.net", ly_do: "Con tải Minecraft ạ", created_at: luc(10) }), device_id: "m1", cai_app_duoc: true }] });
 coBan["POST yeu-cau/y10/dong-y"] = (b) => ({ ngoaiLe: false, nhom: b?.nhom, muc: "minecraft.net", ...(b?.choCaiApp ? { trangCai: "y10" } : {}) });
 // #1018: lời xin mở tệp HTML trên máy (mo_tep)
 const TEP_URL = "file:///C:/Users/Bao%20Anh/Downloads/gemini-code-1.html";
@@ -503,7 +503,7 @@ coBan["POST yeu-cau/y5/bo-qua"] = () => ({ ok: true, trangThai: "bo_qua", hoanTa
 coBan["POST yeu-cau/y5/hoan-tac"] = { ok: true };
 coBan["GET yeu-cau/bo-qua"] = { ds: [
   { id: "y7", con: "c1", tenCon: KEN, loai: "cai_app", kieu: "app", muc: "Minecraft", ten: "Minecraft", lyDo: null, luc: new Date(new Date(bay).setHours(20, 5, 0, 0) - 86400000).toISOString(), nguoiBoQua: "Mẹ Lan", may: "Laptop" },
-  { id: "y8", con: "c1", tenCon: KEN, loai: "mo_web", kieu: "web", muc: "tiktok.com", ten: "tiktok.com", lyDo: null, luc: luc(60 * 72), nguoiBoQua: "Mẹ Lan", may: "Laptop" }] };
+  { id: "y8", con: "c1", tenCon: KEN, loai: "mo_web", kieu: "web", muc: "tiktok.com", ten: "tiktok.com", lyDo: null, luc: luc(60 * 72), nguoiBoQua: "Mẹ Lan", may: "Laptop", caiAppDuoc: true }] };
 coBan["GET yeu-cau/bo-qua?con=c1"] = coBan["GET yeu-cau/bo-qua"];
 coBan["POST yeu-cau/y7/them-luon"] = (b) => ({ ok: true, nhom: b?.nhom, muc: "minecraft.exe" });
 coBan["POST yeu-cau/y8/them-luon"] = (b) => ({ ok: true, nhom: b?.nhom, muc: "tiktok.com" });
@@ -2697,6 +2697,13 @@ await kichBan("Lời xin đã bỏ qua: tab ⇒ «Đã bỏ qua 2 lời xin · X
   await bam("Thêm Minecraft · Không trừ sao");
   xet(await choGoi((x) => x.d === "yeu-cau/y7/them-luon" && x.body?.nhom === "khong_tinh_phut"), "POST yeu-cau/:id/them-luon {nhom: khong_tinh_phut}");
   xet(await doi(`Đã thêm Minecraft cho ${KEN} · Không trừ sao`), "báo đã thêm");
+  // #1506: lời xin trang từ máy có agent đủ mới ⇒ chọn thêm «Cho cài app từ trang này»; lời xin app thì không
+  await bamChon('[aria-label="Thêm luôn tiktok.com"]');
+  xet(await doi("Cho cài app từ trang này"), "lời xin trang đã bỏ qua cũng có lựa chọn cho cài app");
+  await bam("Cho cài app từ trang này");
+  nhatKy.length = 0;
+  await bam("Thêm tiktok.com · Trừ sao");
+  xet(await choGoi((x) => x.d === "yeu-cau/y8/them-luon" && x.body?.choCaiApp === true), "tick ⇒ them-luon {choCaiApp: true}");
   { const cu = await chuChan(); xet(!cu.length, `không còn «Luôn chặn» (${cu.join(", ")})`); }
 });
 

@@ -7,7 +7,7 @@ import { lookup } from "node:dns";
 import { request } from "node:https";
 import { BlockList, isIP } from "node:net";
 
-const NHAY_TOI_DA = 6, TRANG_TOI_DA = 5, LINK_TOI_DA = 30, DIA_CHI_TOI_DA = 40;
+const NHAY_TOI_DA = 6, TRANG_TOI_DA = 5, LINK_TOI_DA = 30, DIA_CHI_TOI_DA = 40, GOC_TOI_DA = 12;
 const HAN_MOT_MS = 8_000, HAN_LUOT_MS = 45_000, THAN_TOI_DA = 1024 * 1024;
 
 const RIENG = new BlockList();
@@ -79,14 +79,40 @@ export function linkTai(html: string, goc: string): URL[] {
 /** Địa chỉ cho máy con: tệp .exe / .msi ⇒ bỏ tham số (mã tải đổi mỗi lần); địa chỉ khác giữ nguyên tham số để không mở rộng hơn đúng link đó. */
 const diaChiLuu = (u: URL) => TEP_WIN.test(u.pathname) ? u.origin + u.pathname : u.origin + u.pathname + u.search;
 
-/** Các địa chỉ NGOÀI tên miền `mien` mà trang dẫn tới khi tải app Windows. Không ném lỗi. */
-export async function timTepTai(mien: string, o: { tai?: Tai; hanMs?: number } = {}): Promise<string[]> {
+/** Cùng một bước tải, đi `cac.length` lần: máy phát / chữ ký hết hạn đổi mỗi lần ⇒ chỉ bỏ đúng phần đã thấy đổi, đường dẫn tệp luôn giữ nguyên.
+ *  «https://*.cdn.example/win/App.exe» = đúng tệp đó trên các máy phát anh em. */
+export function diaChiMo(cac: URL[]): string[] {
+  const dau = cac[0];
+  if (cac.some((u) => u.pathname !== dau.pathname)) return [...new Set(cac.map(diaChiLuu))];
+  const luu = new Set(cac.map((u) => u.search)).size > 1 ? (u: URL) => u.origin + u.pathname : diaChiLuu;
+  const may = [...new Set(cac.map((u) => u.hostname))], cha = may.map((h) => h.split(".").slice(1).join("."));
+  const nhan = cha[0].split("."), rong = nhan.length < 2 || (nhan.length === 2 && nhan[0].length <= 3 && nhan[1].length === 2);   // «com.vn» không phải một nhà
+  return may.length > 1 && !rong && cha.every((c) => c === cha[0]) && dau.pathname.length > 1 ? [luu(new URL(dau.href.replace(dau.hostname, cha[0]))).replace("https://", "https://*.")] : [...new Set(cac.map(luu))];
+}
+const LAN_THU = 3;
+
+/** `goc` = địa chỉ ghi trên trang mà đi theo thì ra bộ cài Windows. `url` = các địa chỉ NGOÀI tên miền `mien` mà trang dẫn tới khi tải app Windows. Không ném lỗi. */
+export async function timTepTai(mien: string, o: { tai?: Tai; hanMs?: number } = {}): Promise<{ url: string[]; goc: string[] }> {
   const tai = o.tai ?? layTai();
   const goc = urlDuocTai(`https://${mien}/`);
-  if (!tai || !goc) return [];
-  const den = Date.now() + (o.hanMs ?? HAN_LUOT_MS), ra = new Set<string>(), daThu = new Set<string>();
+  if (!tai || !goc) return { url: [], goc: [] };
+  const den = Date.now() + (o.hanMs ?? HAN_LUOT_MS), ra = new Set<string>(), gocTai = new Set<string>(), daThu = new Set<string>();
   const trang: URL[] = [];
   let soTrang = 0;
+  /** Đi lại cùng địa chỉ gốc; không ra tệp ⇒ null. */
+  const diLai = async (dau: URL) => {
+    const chuoi: URL[] = [];
+    for (let u = dau, i = 0; i <= NHAY_TOI_DA && Date.now() < den; i++) {
+      chuoi.push(u);
+      const r = await tai(u.href).catch(() => null);
+      if (!r) return null;
+      if (!(r.status >= 300 && r.status < 400 && r.location)) return laTepWin(u, r) ? chuoi : null;
+      const k = urlDuocTai(r.location, u.href);
+      if (!k) return null;
+      u = k;
+    }
+    return null;
+  };
   const thu = async (dau: URL) => {
     const chuoi: URL[] = [];
     let u = dau;
@@ -97,7 +123,14 @@ export async function timTepTai(mien: string, o: { tai?: Tai; hanMs?: number } =
       const r = await tai(u.href).catch(() => null);
       if (!r) return;
       if (r.status >= 300 && r.status < 400 && r.location) { const k = urlDuocTai(r.location, u.href); if (!k) return; u = k; continue; }
-      if (laTepWin(u, r)) { for (const x of chuoi) if (!trongMien(x.hostname, mien) && ra.size < DIA_CHI_TOI_DA) ra.add(diaChiLuu(x)); return; }
+      if (laTepWin(u, r)) {
+        if (gocTai.size >= GOC_TOI_DA) return;
+        gocTai.add(dau.href);
+        const cac = [chuoi];
+        if (chuoi.length > 1) for (let n = 1; n < LAN_THU; n++) { const c = await diLai(dau); if (c?.length === chuoi.length) cac.push(c); }
+        for (let b = 0; b < chuoi.length; b++) if (!cac.some((c) => trongMien(c[b].hostname, mien))) for (const d of diaChiMo(cac.map((c) => c[b]))) if (ra.size < DIA_CHI_TOI_DA) ra.add(d);
+        return;
+      }
       // trang tải nằm trong chính tên miền Ba Mẹ đã cho ⇒ đọc tiếp link trong đó; trang ngoài thì không
       if (r.than && trongMien(u.hostname, mien) && soTrang < TRANG_TOI_DA) { soTrang++; trang.push(...linkTai(r.than, u.href)); }
       return;
@@ -108,5 +141,5 @@ export async function timTepTai(mien: string, o: { tai?: Tai; hanMs?: number } =
     const lo = trang.splice(0).filter((x) => !daThu.has(x.href)).slice(0, LINK_TOI_DA);
     for (let i = 0; i < lo.length && Date.now() < den; i += 4) await Promise.all(lo.slice(i, i + 4).map(thu));
   }
-  return [...ra];
+  return { url: [...ra], goc: [...gocTai] };
 }

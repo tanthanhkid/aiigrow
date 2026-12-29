@@ -1104,6 +1104,8 @@ export const SCHEMA_APP_WEB = [
     dung_luc timestamptz
   )`,
   `create index if not exists trang_cai_con on trang_cai(child_id, het_han)`,
+  // goc: địa chỉ tải ghi trên trang (chưa đi theo chuyển hướng) — tệp ở đích đổi địa chỉ mỗi lần tải thì máy con vẫn đối chiếu được
+  `alter table trang_cai add column if not exists goc text[] not null default '{}'`,
   // cờ để dong-bo / nhip của Con không có lượt nào khỏi thêm vòng SQL (như co_tep)
   `alter table children add column if not exists co_trang_cai boolean not null default false`,
   `create table if not exists bo_cai_app (

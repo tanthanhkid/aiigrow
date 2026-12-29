@@ -27,7 +27,7 @@ type PolicyWindows = {
   boCai?: { ten: string; sha256: string }[];
   /** #1506: trang Ba Mẹ đã cho «cài app từ trang này», lượt chưa dùng — bộ cài ký số tải từ `mien` hoặc đúng `url` thì máy gửi xin-duyet kèm `trangCai: id`
    *  (lib/dong-y-mot-lan.ts). Agent cũ bỏ qua. */
-  trangCai?: { id: string; mien: string; url: string[] }[];
+  trangCai?: { id: string; mien: string; url: string[]; goc: string[] }[];
   allowedApps: string[]; learningApps: string[]; minutesLeft: null; nextCheckSec: number; canExchangePoints: boolean;
   /** Bí mật mã mở offline (lib/ma-offline.ts) — agent lưu khi còn mạng để tự kiểm mã Ba Mẹ đọc lúc mất mạng. */
   maOfflineBiMat?: string;
@@ -187,7 +187,7 @@ export function chinhSachWindows(p: Policy, maOfflineBiMat?: string, cheDo?: "gi
       : [...new Set([...heThong, ...hoc, ...(dangHoc ? [] : choi), ...(phienWeb && !dangHoc ? trinhDuyet : []), ...appQuy, ...nlApp, ...(nlWeb.length ? trinhDuyet : [])])],
     learningApps: [...new Set(hoc)],
     ...(p.boCai?.length ? { boCai: p.boCai } : {}),
-    ...(p.trangCai?.some((x) => !x.xong) ? { trangCai: p.trangCai.filter((x) => !x.xong).map(({ id, mien, url }) => ({ id, mien, url })) } : {}),
+    ...(p.trangCai?.some((x) => !x.xong) ? { trangCai: p.trangCai.filter((x) => !x.xong).map(({ id, mien, url, goc }) => ({ id, mien, url: url.filter((u) => !u.includes("*")), goc })) } : {}),
     minutesLeft: null,
     // 05/11: `conThuong` (= quỹ còn) KHÔNG làm nhịp dày cả ngày — chỉ phiên / đang mở / quỹ sắp hết (≤ 10 phút) mới 30–60 giây
     nextCheckSec: nhipToiKhoaLai(Math.min(nhipDongBo({ coPhien: !!p.phien, moDen: den, now }),

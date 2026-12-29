@@ -29,6 +29,14 @@ export async function ghiBoCai(t: Q, fam: string, r: { child_id: string; loai: s
   await t(`delete from bo_cai_app where child_id = $1 and sha256 = $2`, [r.child_id, sha]);   // #1506: lần đồng ý mới ⇒ lại được thêm một app chính
 }
 
+/** Đúng tệp này Ba Mẹ đã đồng ý và còn hiệu lực ⇒ lời xin đã đồng ý gần nhất của nó ("" = không còn giữ lời xin nào); chưa ⇒ null. */
+export async function tepDaDongY(t: Q, fam: string, con: string, sha: string): Promise<string | null> {
+  const luat = (await t<{ muc: string }>(`select muc from app_rules where family_id = $1 and child_id = $2 and loai in ('hoc', 'giai_tri') and (het is null or het > now()) and $3 = any(bo_cai) limit 1`, [fam, con, sha]))[0];
+  if (!luat) return null;
+  return (await t<{ id: string }>(`select id from requests where child_id = $1 and (sha256 = $2 or gia_tri = $3) and loai = 'cai_app' and trang_thai in ('dong_y', 'da_thuc_thi')
+    order by (sha256 is not distinct from $2) desc, created_at desc limit 1`, [con, sha, luat.muc]))[0]?.id ?? "";
+}
+
 /** Khối `windows.boCai` từ các luật đang có hiệu lực của Con. */
 export const boCaiChoMay = (luat: { muc: string; bo_cai?: string[] | null }[]) =>
   luat.flatMap((l) => (l.bo_cai ?? []).map((sha256) => ({ ten: l.muc, sha256 }))).slice(0, BO_CAI_TOI_DA);
