@@ -64,14 +64,14 @@ export async function xuLyCon(req: Request, p: string[]): Promise<Response> {
     if (d === "thanh-tich" && get) return json(await thanhTich(c.id));
     if (d === "yeu-cau" && get) return json({ ds: await yc.dsYcCuaCon(c.id), lyDoNhanh: yc.LY_DO_NHANH });
     if (d === "yeu-cau" && post) {
-      const r = await yc.guiYeuCau(c.id, c.device_id, b.loai === "mo_tep" ? b : { ...b, sha256: undefined, kyBoi: undefined });
+      const r = await yc.guiYeuCau(c.id, c.device_id, b.loai === "mo_tep" ? { ...b, trangCai: undefined } : { ...b, sha256: undefined, kyBoi: undefined, trangCai: undefined });
       const tuDong = await yc.apQuyTacTuDong(c.family_id, r.id);
       return json({ ...r, trang_thai: tuDong ? "dong_y" : r.trang_thai });
     }
     if (p[0] === "yeu-cau" && p[2] === "huy" && post) { await yc.huyYeuCau(c.id, p[1]); return json({ ok: true }); }
     // L4: «Xin Ba Mẹ duyệt» app / web lạ (lý do không bắt buộc)
     // #1482: băm + người ký của tệp .exe chỉ nhận từ dịch vụ trên máy (api-may.ts); tệp HTML (#1018) vẫn kèm băm như trước
-    if (d === "xin-duyet" && post) return json(await xinDuyet(c.id, c.device_id, b.kieu === "tep" ? b : { ...b, sha256: undefined, kyBoi: undefined }));
+    if (d === "xin-duyet" && post) return json(await xinDuyet(c.id, c.device_id, b.kieu === "tep" ? b : { ...b, sha256: undefined, kyBoi: undefined, trangCai: undefined }));
     if (d === "quy-tac" && get) {
       const f = (await one<{ cau_hinh: Record<string, unknown> }>(`select cau_hinh from families where id = $1`, [c.family_id]))!;
       const ts = thamSo(f.cau_hinh, c.cau_hinh);

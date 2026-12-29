@@ -578,6 +578,70 @@ KichBan 'KB11' 'Thêm / bỏ app chọn từ danh sách app thật của máy (d
   try { [void](Api POST "/api/m/may/$($Chung.MayId)/ung-dung/dat" @{ khoa = $app.khoa; trangThai = 'bo' } $Chung.TokenBaMe); DongBoNgay } catch { Log "bỏ chặn app KB11 lỗi: $($_.Exception.Message)" }
 }
 
+# ------------------------------------------------------------------ KB12 — #1506: app ký số cài trong AppData của Con, exe thật nằm ở thư mục con theo bản và KHÔNG ghi tên sản phẩm
+# (kiểu Zalo). App giả tự biên dịch + tự ký, không tải app thật. Đã cho app ⇒ cả hai exe mở được; exe khác người ký / không ký trong cùng thư mục vẫn bị chặn; bỏ app ⇒ chặn hết.
+KichBan 'KB12' 'App ký số trong AppData của Con: mở được lâu dài, tệp lạ cùng thư mục vẫn bị chặn (#1506)' {
+  $hoSo = if ($Chung.SidCon) { [string](Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$($Chung.SidCon)" -ErrorAction SilentlyContinue).ProfileImagePath }
+  $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+  if (-not $Chung.MayId -or -not $Chung.CoSid -or -not $hoSo -or -not (Test-Path $hoSo) -or -not (Test-Path $csc)) { Bo 'KB12' 'App ký số trong AppData' "chưa có máy / hồ sơ của Con («$hoSo») / csc"; return }
+  $goc = Join-Path $hoSo 'AppData\Local\Programs\AppKyE2E'
+  $chinh = Join-Path $goc 'appkye2e.exe'; $ban = Join-Path $goc 'AppKyE2E-1.2.3\appkye2e.exe'
+  $khac = Join-Path $goc 'khac\appkye2e.exe'; $khongKy = Join-Path $goc 'khongky\appkye2e.exe'
+  $khoaGo = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\AppKyE2E'
+  $chungChi = @()
+  function QuyetDinh12($duong) {
+    $f = Join-Path $ThuMucLog 'applocker-kb12.xml'
+    (Get-AppLockerPolicy -Effective -Xml) | Out-File -Encoding utf8 $f
+    [string](Test-AppLockerPolicy -XmlPolicy $f -Path $duong -User $TenCon).PolicyDecision
+  }
+  try {
+    foreach ($d in @($chinh, $ban, $khac, $khongKy)) { New-Item -ItemType Directory -Force (Split-Path $d) | Out-Null }
+    $ma1 = Join-Path $ThuMucLog 'kb12-sp.cs'; $ma2 = Join-Path $ThuMucLog 'kb12.cs'
+    Set-Content -Encoding utf8 $ma1 '[assembly: System.Reflection.AssemblyProduct("App Ky E2E")] class P { static void Main() { } }'
+    Set-Content -Encoding utf8 $ma2 'class P { static void Main() { } }'
+    & $csc /nologo /target:exe "/out:$chinh" $ma1 | Out-Null
+    foreach ($d in @($ban, $khac, $khongKy)) { & $csc /nologo /target:exe "/out:$d" $ma2 | Out-Null }
+    foreach ($h in @('A', 'B')) {
+      $c = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=E2E Hang $h, O=E2E Hang $h, L=Ha Noi, C=VN" -CertStoreLocation 'Cert:\LocalMachine\My' -NotAfter (Get-Date).AddDays(2)
+      $chungChi += $c
+      $kho = New-Object System.Security.Cryptography.X509Certificates.X509Store('Root', 'LocalMachine'); $kho.Open('ReadWrite'); $kho.Add($c); $kho.Close()
+    }
+    $kyTot = @($chinh, $ban | ForEach-Object { (Set-AuthenticodeSignature -FilePath $_ -Certificate $chungChi[0] -HashAlgorithm SHA256).Status }) + (Set-AuthenticodeSignature -FilePath $khac -Certificate $chungChi[1] -HashAlgorithm SHA256).Status
+    $sp = [string](Get-Item $ban).VersionInfo.ProductName
+    Dat '12.1' 'Dựng app giả: ký số hợp lệ, exe theo bản không ghi tên sản phẩm' (@($kyTot | Where-Object { "$_" -ne 'Valid' }).Count -eq 0 -and -not $sp.Trim()) "chữ ký: $($kyTot -join ',') · sản phẩm exe theo bản: «$sp»"
+    New-Item -Path $khoaGo -Force | Out-Null
+    foreach ($x in @(@('DisplayName', 'App Ky E2E'), @('Publisher', 'E2E Hang A'), @('DisplayIcon', $chinh), @('InstallLocation', $goc), @('UninstallString', "$chinh /go"))) { Set-ItemProperty -Path $khoaGo -Name $x[0] -Value $x[1] }
+    [void](Api POST "/api/m/may/$($Chung.MayId)/ung-dung/lam-moi" @{} $Chung.TokenBaMe)
+    DongBoNgay
+    $app = Cho { @((Api GET "/api/m/may/$($Chung.MayId)/ung-dung" $null $Chung.TokenBaMe).ds | Where-Object { $_.muc -eq 'appkye2e.exe' })[0] } 240 10
+    Dat '12.2' 'Agent thấy app trong AppData của Con' ([bool]$app) "$($app.duongDan)"
+    if (-not $app) { return }
+    Dat '12.3' 'Chưa cho ⇒ cả hai exe bị chặn' ((QuyetDinh12 $chinh) -like 'Denied*' -and (QuyetDinh12 $ban) -like 'Denied*') "$(QuyetDinh12 $chinh) / $(QuyetDinh12 $ban)"
+    [void](Api POST "/api/m/may/$($Chung.MayId)/ung-dung/dat" @{ khoa = $app.khoa; trangThai = 'khong_tinh_phut' } $Chung.TokenBaMe)
+    DongBoNgay
+    # nhìn mỗi nửa giây: exe không ký cùng thư mục không được mở lúc nào trong khi luật của app đang được áp
+    $tu = Get-Date; $mo = $false
+    function NhinKhongKy12 { if ((QuyetDinh12 $khongKy) -notlike 'Denied*') { $g = [math]::Round(((Get-Date) - $tu).TotalSeconds, 1); if ($null -eq $script:hoTu12) { $script:hoTu12 = $g }; $script:hoDen12 = $g; $true } else { $false } }
+    $script:hoTu12 = $null; $script:hoDen12 = $null
+    while (-not $mo -and ((Get-Date) - $tu).TotalSeconds -lt 300) { [void](NhinKhongKy12); $mo = (QuyetDinh12 $chinh) -eq 'Allowed' -and (QuyetDinh12 $ban) -eq 'Allowed'; if (-not $mo) { Start-Sleep -Milliseconds 500 } }
+    $moSau = [math]::Round(((Get-Date) - $tu).TotalSeconds, 1)
+    Dat '12.4' 'Đã cho ⇒ exe chính và exe theo bản (không tên sản phẩm) đều mở được' ([bool]$mo) "$(QuyetDinh12 $chinh) / $(QuyetDinh12 $ban)"
+    Dat '12.5' 'Cùng thư mục, cùng tên tệp: exe khác người ký và exe không ký vẫn bị chặn' ((QuyetDinh12 $khac) -like 'Denied*' -and (QuyetDinh12 $khongKy) -like 'Denied*') "khác người ký: $(QuyetDinh12 $khac) · không ký: $(QuyetDinh12 $khongKy)"
+    while ((NhinKhongKy12) -and ((Get-Date) - $tu).TotalSeconds -lt 420) { Start-Sleep -Milliseconds 500 }
+    Dat '12.8' 'Từ lúc Ba Mẹ thêm app tới lúc xét xong người ký: exe không ký cùng thư mục không mở được lúc nào' ($null -eq $script:hoTu12) "app mở được sau $moSau giây · exe không ký mở được từ giây «$($script:hoTu12)» tới giây «$($script:hoDen12)»"
+    Restart-Service $Svc -Force; [void](Cho { DangChay } 60 2); Start-Sleep -Seconds 45
+    Dat '12.6' 'Dịch vụ khởi động lại ⇒ vẫn mở được' ((QuyetDinh12 $chinh) -eq 'Allowed' -and (QuyetDinh12 $ban) -eq 'Allowed') "$(QuyetDinh12 $chinh) / $(QuyetDinh12 $ban)"
+    [void](Api POST "/api/m/may/$($Chung.MayId)/ung-dung/dat" @{ khoa = $app.khoa; trangThai = 'bo' } $Chung.TokenBaMe)
+    DongBoNgay
+    $dong = Cho { (QuyetDinh12 $chinh) -like 'Denied*' -and (QuyetDinh12 $ban) -like 'Denied*' } 180 5
+    Dat '12.7' 'Ba Mẹ bỏ app ⇒ cả hai exe bị chặn lại' ([bool]$dong) "$(QuyetDinh12 $chinh) / $(QuyetDinh12 $ban)"
+  } finally {
+    Remove-Item $khoaGo -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $goc -Recurse -Force -ErrorAction SilentlyContinue
+    foreach ($c in $chungChi) { Remove-Item "Cert:\LocalMachine\Root\$($c.Thumbprint)", "Cert:\LocalMachine\My\$($c.Thumbprint)" -Force -ErrorAction SilentlyContinue }
+  }
+}
+
 # ------------------------------------------------------------------ KB5 — Khoá ngay / mở lại
 # Từ W3 (06/11, L13) máy dùng chung CHƯA có bé đăng nhập luôn ở màn «Ai đang dùng máy?» (khoá chon_ten + AppLocker, kể cả «Mở hết»/mở lại — DangNhapView.ApDung).
 # KB6 trở đi chạy với bé đã vào máy (như máy thật sau khi bé chọn tên). Runner không có khay nên không gõ tên + PIN được ⇒ báo máy chủ «bé vào máy» bằng token máy (đúng lời gọi khay làm) rồi ghi trạng thái «bé đang dùng» vào cấu hình.
@@ -616,12 +680,144 @@ KichBan 'KB5' 'Khoá ngay rồi mở lại' {
   Bo '5.3' 'Màn khoá / ngắt phiên Con' 'runner không có phiên đăng nhập của Con và không có khay (xem README)'
 }
 
+# ------------------------------------------------------------------ KB13 — #1506: đồng ý bộ cài chỉ mở đúng app của bộ cài, không mở app khác trùng tên tệp
+# Bộ cài + app giả tự biên dịch, tự ký. Runner không có phiên của Con nên lần chặn bộ cài được ghi thẳng vào cấu hình (đúng dạng dịch vụ ghi), lời xin gửi bằng token máy.
+KichBan 'KB13' 'Đồng ý bộ cài: app của nó dùng được, tệp mang tên app khác không mở app kia (#1506)' {
+  $hoSo = if ($Chung.SidCon) { [string](Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$($Chung.SidCon)" -ErrorAction SilentlyContinue).ProfileImagePath }
+  $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+  if (-not $Chung.MayId -or -not $Chung.CoSid -or -not $hoSo -or -not (Test-Path $hoSo) -or -not (Test-Path $csc)) { Bo 'KB13' 'Đồng ý bộ cài' "chưa có máy / hồ sơ của Con («$hoSo») / csc"; return }
+  $local = Join-Path $hoSo 'AppData\Local'
+  $dirX = Join-Path $env:ProgramFiles 'XeKhac13'; $x = Join-Path $dirX 'xekhac13.exe'
+  $dirChep = Join-Path $local 'Zz13'; $chep = Join-Path $dirChep 'xekhac13.exe'
+  $dirApp = Join-Path $local 'Programs\VeTranh13'; $app = Join-Path $dirApp 'vetranh13.exe'
+  $dirBo = Join-Path $hoSo 'Downloads'; $bo = Join-Path $dirBo 'vetranh13-setup.exe'
+  $goc = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+  $cc = $null
+  function QuyetDinh13($duong) {
+    $f = Join-Path $ThuMucLog 'applocker-kb13.xml'
+    (Get-AppLockerPolicy -Effective -Xml) | Out-File -Encoding utf8 $f
+    [string](Test-AppLockerPolicy -XmlPolicy $f -Path $duong -User $TenCon).PolicyDecision
+  }
+  function KhaiApp13($khoa, $ten, $exe) {
+    New-Item -Path "$goc\$khoa" -Force | Out-Null
+    foreach ($v in @(@('DisplayName', $ten), @('Publisher', 'E2E Hang C'), @('DisplayIcon', $exe), @('InstallLocation', (Split-Path $exe)), @('UninstallString', "$exe /go"))) { Set-ItemProperty -Path "$goc\$khoa" -Name $v[0] -Value $v[1] }
+    [void](Api POST "/api/m/may/$($Chung.MayId)/ung-dung/lam-moi" @{} $Chung.TokenBaMe); DongBoNgay
+    Cho { @((Api GET "/api/m/may/$($Chung.MayId)/ung-dung" $null $Chung.TokenBaMe).ds | Where-Object { "$($_.duongDan)" -eq $exe })[0] } 240 10
+  }
+  function MucCuaCon13 { $d = Api GET "/api/m/con/$($Chung.ConId)/danh-sach" $null $Chung.TokenBaMe; @(@($d.app.tinhPhut) + @($d.app.khongTinhPhut) | ForEach-Object { $_.muc }) }
+  try {
+    foreach ($d in @($dirX, $dirChep, $dirApp, $dirBo)) { New-Item -ItemType Directory -Force $d | Out-Null }
+    $ma = Join-Path $ThuMucLog 'kb13.cs'; $maBo = Join-Path $ThuMucLog 'kb13-bo.cs'; $maX = Join-Path $ThuMucLog 'kb13-x.cs'
+    Set-Content -Encoding utf8 $ma '[assembly: System.Reflection.AssemblyProduct("VeTranh13")] class P { static void Main() { } }'
+    Set-Content -Encoding utf8 $maBo '[assembly: System.Reflection.AssemblyProduct("VeTranh13")] class P { static void Main() { System.Console.WriteLine("cai"); } }'
+    Set-Content -Encoding utf8 $maX 'class P { static void Main() { System.Console.WriteLine("x"); } }'
+    $tam = Join-Path $ThuMucLog 'vetranh13.exe'
+    # tệp KHÁC app chính: cùng người ký, cùng tên sản phẩm, tên gốc riêng. Không dùng bản chép của app chính — luật theo người ký nhận đúng app đó ở mọi chỗ, đặt tên nào cũng vậy
+    $phu = Join-Path $ThuMucLog 'phu13.exe'; $maPhu = Join-Path $ThuMucLog 'kb13-phu.cs'
+    Set-Content -Encoding utf8 $maPhu '[assembly: System.Reflection.AssemblyProduct("VeTranh13")] class P { static void Main() { System.Console.WriteLine("phu"); } }'
+    & $csc /nologo /target:exe "/out:$phu" $maPhu | Out-Null
+    & $csc /nologo /target:exe "/out:$tam" $ma | Out-Null; & $csc /nologo /target:exe "/out:$bo" $maBo | Out-Null; & $csc /nologo /target:exe "/out:$x" $maX | Out-Null
+    $cc = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=E2E Hang C, O=E2E Hang C, L=Ha Noi, C=VN' -CertStoreLocation 'Cert:\LocalMachine\My' -NotAfter (Get-Date).AddDays(2)
+    $kho = New-Object System.Security.Cryptography.X509Certificates.X509Store('Root', 'LocalMachine'); $kho.Open('ReadWrite'); $kho.Add($cc); $kho.Close()
+    $ky = @($tam, $bo, $phu | ForEach-Object { "$((Set-AuthenticodeSignature -FilePath $_ -Certificate $cc -HashAlgorithm SHA256).Status)" })
+    $thayX = KhaiApp13 'XeKhac13' 'Xe Khac 13' $x
+    Dat '13.1' 'App khác có sẵn ở Program Files, chưa cho ⇒ bị chặn' (@($ky | Where-Object { $_ -ne 'Valid' }).Count -eq 0 -and [bool]$thayX -and (QuyetDinh13 $x) -like 'Denied*') "chữ ký $($ky -join ',') · $($thayX.duongDan) · $(QuyetDinh13 $x)"
+
+    $sha = (Get-FileHash -Algorithm SHA256 $bo).Hash.ToLowerInvariant(); $tep = Get-Item $bo
+    Stop-Service $Svc -Force
+    $json = DocConfigJson
+    $muc = ConvertTo-Json -Compress @{ ten = 'vetranh13-setup.exe'; duongDan = $bo; dai = $tep.Length; suaUtc = $tep.LastWriteTimeUtc.ToString('o'); luc = (Get-Date).ToUniversalTime().ToString('o'); sha256 = $sha; o = 'E2E Hang C'; tenKy = @('VeTranh13') }
+    $json = if ($json -match '"tepBiChan":\[\]') { $json.Replace('"tepBiChan":[]', '"tepBiChan":[' + $muc + ']') } elseif ($json -match '"tepBiChan":\[') { $json.Replace('"tepBiChan":[', '"tepBiChan":[' + $muc + ',') } else { '{"tepBiChan":[' + $muc + '],' + $json.TrimStart().Substring(1) }
+    $null = ConvertFrom-Json $json
+    GhiConfigJson $json
+    Start-Service $Svc; [void](Cho { DangChay } 60 2)
+    $xin = Api POST '/api/device/xin-duyet' @{ muc = 'vetranh13-setup.exe'; ten = 'VeTranh13'; sha256 = $sha; kyBoi = 'E2E Hang C' } (DocConfig).token
+    [void](Api POST "/api/m/yeu-cau/$($xin.id)/dong-y" @{ nhom = 'khong_tinh_phut' } $Chung.TokenBaMe)
+    DongBoNgay
+    $moc = Cho { @((DocConfig).mocBoCai | Where-Object { $_.sha256 -eq $sha })[0] } 300 5
+    Dat '13.2' 'Ba Mẹ đồng ý bộ cài ⇒ máy ghi mốc các app đang có' ([bool]$moc -and @($moc.daCo) -contains 'muc:xekhac13.exe') "đã có $(@($moc.daCo).Count) mục"
+    if (-not $moc) { return }
+
+    Copy-Item $phu $chep -Force
+    $thayChep = KhaiApp13 'Zz13' 'Zz Muoi Ba' $chep
+    Start-Sleep -Seconds 30; DongBoNgay; Start-Sleep -Seconds 15
+    Dat '13.3' 'Tệp cùng người ký mang tên app khác ⇒ app kia không vào danh sách, vẫn bị chặn' ([bool]$thayChep -and @(MucCuaCon13) -notcontains 'xekhac13.exe' -and (QuyetDinh13 $x) -like 'Denied*') "máy thấy $($thayChep.duongDan) · app kia $(QuyetDinh13 $x) · bản chép $(QuyetDinh13 $chep)"
+
+    Copy-Item $tam $app -Force
+    $thayApp = KhaiApp13 'VeTranh13' 'VeTranh13' $app
+    $vao = Cho { @(MucCuaCon13) -contains 'vetranh13.exe' } 240 10
+    $mo = Cho { (QuyetDinh13 $app) -eq 'Allowed' } 240 10
+    Dat '13.4' 'App chính của bộ cài tự vào danh sách và mở được, không xin lần hai' ([bool]$thayApp -and [bool]$vao -and [bool]$mo) "danh sách: $([bool]$vao) · $(QuyetDinh13 $app)"
+    Dat '13.5' 'Sau đó app khác trùng tên vẫn bị chặn' (@(MucCuaCon13) -notcontains 'xekhac13.exe' -and (QuyetDinh13 $x) -like 'Denied*') "$(QuyetDinh13 $x)"
+    $lai = Api POST '/api/device/xin-duyet' @{ muc = 'vetranh13-setup.exe'; ten = 'VeTranh13'; sha256 = $sha; kyBoi = 'E2E Hang C' } (DocConfig).token
+    Dat '13.6' 'Gửi lại lời xin của tệp đã đồng ý ⇒ cùng kết quả' ($lai.trang_thai -eq 'dong_y' -and $lai.id -eq $xin.id) "$($lai.trang_thai)"
+
+    # cửa sổ cài (tệp cùng người ký, 30 phút) đã đóng: lùi mốc trong cấu hình hai giờ thay vì đợi
+    function DongCuaSo13 {
+      [void](Cho { @((DocConfig).cuaSoCai | Where-Object { $_.sha256 -eq $sha }).Count -gt 0 } 120 5)
+      Stop-Service $Svc -Force
+      $truoc = DocConfigJson
+      $sau = [regex]::Replace($truoc, '("sha256":"' + $sha + '","tu":")[^"]+', '${1}' + (Get-Date).ToUniversalTime().AddHours(-2).ToString('o'))
+      GhiConfigJson $sau
+      Start-Service $Svc; [void](Cho { DangChay } 60 2); DongBoNgay
+      $sau -ne $truoc
+    }
+    $lui = DongCuaSo13
+    # chấm khi app chính đã theo luật người ký (trạng thái lâu dài), không chấm lúc máy còn chưa xét xong
+    $hoSo13 = Cho { @((DocConfig).hoSoAppKy | Where-Object { @($_.ten) -contains 'vetranh13.exe' -and @($_.exe).Count -gt 0 }).Count -gt 0 } 240 5
+    $dong = Cho { (QuyetDinh13 $chep) -like 'Denied*' } 240 10
+    Dat '13.7' 'Hết cửa sổ cài ⇒ tệp mang tên app khác bị chặn, app kia vẫn bị chặn, app chính của bộ cài vẫn mở được' ([bool]$lui -and [bool]$hoSo13 -and [bool]$dong -and (QuyetDinh13 $x) -like 'Denied*' -and (QuyetDinh13 $app) -eq 'Allowed') "lùi mốc cửa sổ: $lui · app chính theo người ký: $([bool]$hoSo13) · tệp mang tên app khác $(QuyetDinh13 $chep) · app kia $(QuyetDinh13 $x) · app chính $(QuyetDinh13 $app)"
+    Copy-Item (Join-Path $ThuMucLog 'applocker-kb13.xml') (Join-Path $ThuMucLog 'applocker-kb13-7.xml') -Force
+
+    # app không ghi tên nào: chỉ cho đúng tệp; tự cập nhật (tệp mới, cùng người ký, cùng chỗ) ⇒ mở được tiếp, không xin lại. Đóng cửa sổ cài trước nên chỉ có thể mở nhờ băm.
+    Remove-Item "$goc\VeTranh13", "$goc\Zz13" -Recurse -Force; Remove-Item -LiteralPath $dirChep, $dirApp -Recurse -Force
+    [void](Api POST "/api/m/may/$($Chung.MayId)/ung-dung/lam-moi" @{} $Chung.TokenBaMe)
+    [void](Api POST "/api/m/con/$($Chung.ConId)/danh-sach/bo" @{ muc = @('vetranh13.exe', 'vetranh13-setup.exe') } $Chung.TokenBaMe); DongBoNgay
+    $het = Cho { @((DocConfig).mocBoCai | Where-Object { $_.sha256 -eq $sha }).Count -eq 0 -and @((Api GET "/api/m/may/$($Chung.MayId)/ung-dung" $null $Chung.TokenBaMe).ds | Where-Object { $_.muc -eq 'vetranh13.exe' }).Count -eq 0 } 240 5
+    $xin2 = Api POST '/api/device/xin-duyet' @{ muc = 'vetranh13-setup.exe'; ten = 'VeTranh13'; sha256 = $sha; kyBoi = 'E2E Hang C' } (DocConfig).token
+    [void](Api POST "/api/m/yeu-cau/$($xin2.id)/dong-y" @{ nhom = 'khong_tinh_phut' } $Chung.TokenBaMe); DongBoNgay
+    $moc2 = Cho { @((DocConfig).mocBoCai | Where-Object { $_.sha256 -eq $sha })[0] } 300 5
+    $lui2 = DongCuaSo13
+    # tài nguyên Win32 tự đưa vào ⇒ csc không tự ghi thông tin phiên bản (tên gốc)
+    $res = Join-Path $ThuMucLog 'kb13.res'
+    [System.IO.File]::WriteAllBytes($res, [byte[]](@(0,0,0,0,32,0,0,0,255,255,0,0,255,255,0,0) + @(0) * 16 + @(4,0,0,0,32,0,0,0,255,255,10,0,255,255,1,0) + @(0) * 16 + @(1,2,3,4)))
+    function BanKhongTen13($chu) {
+      $m = Join-Path $ThuMucLog 'kb13-kt.cs'; $r = Join-Path $ThuMucLog 'khongten13.exe'
+      Set-Content -Encoding utf8 $m ('class P { static void Main() { System.Console.WriteLine("' + $chu + '"); } }')
+      & $csc /nologo /target:exe "/win32res:$res" "/out:$r" $m | Out-Null
+      [void](Set-AuthenticodeSignature -FilePath $r -Certificate $cc -HashAlgorithm SHA256)
+      $r
+    }
+    $dirKt = Join-Path $local 'Programs\KhongTen13'; $kt = Join-Path $dirKt 'khongten13.exe'; New-Item -ItemType Directory -Force $dirKt | Out-Null
+    Copy-Item (BanKhongTen13 'mot') $kt -Force
+    $vi = (Get-Item $kt).VersionInfo
+    $thayKt = KhaiApp13 'KhongTen13' 'Khong Ten 13' $kt
+    $sha1 = (Get-FileHash -Algorithm SHA256 $kt).Hash.ToLowerInvariant()
+    function CoBam13($s) { @((DocConfig).mocBoCai | Where-Object { $_.mucTheoBam -eq 'khongten13.exe' }).Count -gt 0 -and @((Api POST '/api/device/dong-bo' @{} (DocConfig).token).windows.boCai | Where-Object { $_.sha256 -eq $s }).Count -gt 0 }
+    $mot = Cho { (CoBam13 $sha1) -and (QuyetDinh13 $kt) -eq 'Allowed' } 300 10
+    Dat '13.8' 'App không ghi tên nào ⇒ cho đúng tệp theo băm, không vào danh sách theo tên' ([bool]$het -and [bool]$moc2 -and $lui2 -and [bool]$thayKt -and -not "$($vi.OriginalFilename)$($vi.ProductName)".Trim() -and [bool]$mot -and @(MucCuaCon13) -notcontains 'khongten13.exe') "tên gốc «$($vi.OriginalFilename)» sản phẩm «$($vi.ProductName)» · dọn $([bool]$het) · mốc $([bool]$moc2) · đóng cửa sổ $lui2 · $(QuyetDinh13 $kt)"
+    Copy-Item (BanKhongTen13 'hai') $kt -Force
+    $sha2 = (Get-FileHash -Algorithm SHA256 $kt).Hash.ToLowerInvariant()
+    $truocBao = QuyetDinh13 $kt
+    [void](Api POST "/api/m/may/$($Chung.MayId)/ung-dung/lam-moi" @{} $Chung.TokenBaMe); DongBoNgay
+    $hai = Cho { (CoBam13 $sha2) -and (QuyetDinh13 $kt) -eq 'Allowed' } 300 10
+    Dat '13.9' 'App đó tự cập nhật ⇒ bản mới được cho tiếp, không có lời xin mới' ($sha2 -ne $sha1 -and $truocBao -like 'Denied*' -and [bool]$hai) "vừa đổi bản: $truocBao · sau khi máy báo: $(QuyetDinh13 $kt)"
+  } finally {
+    foreach ($k in @('XeKhac13', 'Zz13', 'VeTranh13', 'KhongTen13')) { Remove-Item "$goc\$k" -Recurse -Force -ErrorAction SilentlyContinue }
+    foreach ($d in @($dirX, $dirChep, $dirApp, (Join-Path $local 'Programs\KhongTen13'))) { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
+    Remove-Item -LiteralPath $bo -Force -ErrorAction SilentlyContinue
+    try { [void](Api POST "/api/m/con/$($Chung.ConId)/danh-sach/bo" @{ muc = @('vetranh13.exe', 'vetranh13-setup.exe') } $Chung.TokenBaMe) } catch { Log "dọn KB13: $($_.Exception.Message)" }
+    if ($cc) { Remove-Item "Cert:\LocalMachine\Root\$($cc.Thumbprint)", "Cert:\LocalMachine\My\$($cc.Thumbprint)" -Force -ErrorAction SilentlyContinue }
+  }
+}
+
 # ------------------------------------------------------------------ KB6 — «Mở hết» (thiết kế 05/11, L4)
 # Máy luôn chặn thật (POST may/:id/che-do {giam-sat} ⇒ 409 che_do_bo). Mức chặn đổi theo CON: «Mở hết» ⇒ mode tu_do (không grantEndsAt)
 # ⇒ agent gỡ luật AppLocker «chỉ app được phép» của AiiGrow, giữ luật quản trị; web về «mở» (không «*») nhưng trang Ba Mẹ chặn + web cấm VẪN chặn.
 # Để Con ở «Mở hết» cho KB7a/KB8/KB7b (gần nhất với «Giám sát» cũ: không luật AppLocker AiiGrow); KB9 tự bật lại «Chỉ app được phép».
 KichBan 'KB6' 'Mở hết: gỡ luật chỉ-app-được-phép, giữ luật quản trị, web không chặn' {
-  foreach ($k in $KhoaWeb.Values) { New-Item -Path "$k\URLBlocklist" -Force | Out-Null; New-ItemProperty -Path "$k\URLBlocklist" -Name '1' -Value $WebQuanTri -PropertyType String -Force | Out-Null }   # đặt lại mục IT gỡ tạm ở KB4.12
+  # agent vừa đồng bộ có thể đang dọn đúng khoá này (Windows báo «marked for deletion») ⇒ đặt lại; quá mười lần thì để lỗi hiện ra
+  foreach ($k in $KhoaWeb.Values) { for ($lan = 1; ; $lan++) { try { New-Item -Path "$k\URLBlocklist" -Force -ErrorAction Stop | Out-Null; New-ItemProperty -Path "$k\URLBlocklist" -Name '1' -Value $WebQuanTri -PropertyType String -Force -ErrorAction Stop | Out-Null; break } catch { if ($lan -ge 10) { throw }; Start-Sleep -Seconds 2 } } }   # đặt lại mục IT gỡ tạm ở KB4.12
   if (-not $Chung.MayId -or -not $Chung.ConId) { Bo 'KB6' 'Mở hết' 'chưa có máy / chưa có Con'; return }
   # «Giám sát» đã bỏ ⇒ máy chủ phải từ chối rõ (409 che_do_bo), không âm thầm đổi. Api ghi «lỗi <mã HTTP>: <thân>» vào thông điệp.
   $ma409 = $null; $nhan = $false

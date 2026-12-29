@@ -10,8 +10,11 @@ import { conCua, type May } from "./gia-dinh.ts";
 import { allowlistHieuLuc, boMucChoCon, chuanMuc, datLuat, huyYcMayDaGo, khoaDanhSachCon, khoaSo, SQL_YC_MAY_CON, themTrangHocTuDong, TRANG_HOC_TU_DONG, xongLoiXinTheoMuc,
   type NhomGiaiTri, type TuDong } from "./luat-app.ts";
 import { kieuMuc } from "./chinh-sach.ts";
-import { dsBoQua, guiYeuCau } from "./yeu-cau.ts";
+import { dongY, dsBoQua, guiYeuCau } from "./yeu-cau.ts";
+import { giuTrangCai, mucCuaTep } from "./dong-y-mot-lan.ts";
+import { baoThayDoi } from "./cho-thay-doi.ts";
 import { bamBoCai } from "./bo-cai.ts";
+import { caiTuTrangDuoc } from "./ban-agent.ts";
 import { gioDiaPhuong } from "./gio.ts";
 import { docDongDung } from "./phut-dung.ts";
 import { chuanHoaDuongDan, tenMienSach } from "./web.ts";
@@ -155,7 +158,7 @@ export async function khopAppTheoTen(may: Pick<May, "id" | "family_id" | "child_
 /** App / web ngoài danh sách ⇒ lời xin chờ Ba Mẹ (cai_app cho app, mo_web cho trang web) — Ba Mẹ trả lời Tính phút / Không tính phút / Bỏ qua
  *  (lib/yeu-cau.ts). Lý do không bắt buộc. Đã có lời xin chờ cho đúng mục ⇒ trả lời xin đó (bấm lại không gửi trùng). Bị bỏ qua thì xin lại được.
  *  → { id, trang_thai: "cho", daCo, loai, muc }. */
-export async function xinDuyet(con: string, mayId: string | null, b: { muc?: unknown; ten?: unknown; lyDo?: unknown; kieu?: unknown; sha256?: unknown; kyBoi?: unknown }) {
+export async function xinDuyet(con: string, mayId: string | null, b: { muc?: unknown; ten?: unknown; lyDo?: unknown; kieu?: unknown; sha256?: unknown; kyBoi?: unknown; trangCai?: unknown }) {
   // #422 «Xin thêm app / web» (Hôm nay, menu khay): Con chọn thẻ «App trên máy» / «Trang web» ⇒ `kieu` quyết loại lời xin. Không gửi `kieu`
   // (màn chặn, agent cũ) ⇒ tự đoán như cũ.
   if (b.kieu !== undefined && b.kieu !== null && b.kieu !== "app" && b.kieu !== "web" && b.kieu !== "tep")
@@ -203,12 +206,25 @@ export async function xinDuyet(con: string, mayId: string | null, b: { muc?: unk
   }
   // #1482: tệp .exe kèm băm — lời xin đang chờ cùng tên mà là tệp khác thì không gộp (guiYeuCau thay lời xin cũ)
   const sha256 = loai === "cai_app" && !theoTen ? bamBoCai(muc, b.sha256) : null;
+  // #1506: tệp mang tên một app khác đang có trên máy ⇒ tên riêng: đồng ý tệp này không được mở app kia
+  if (sha256) { const rieng = await mucCuaTep(con, muc, sha256); if (rieng !== muc) { b = { ...b, ten: (typeof b.ten === "string" && b.ten.trim()) || muc }; muc = rieng; } }
+  // #1506: bộ cài ký số con tải từ trang Ba Mẹ đã cho cài app ⇒ đồng ý luôn, cùng nhóm với trang; không hợp ⇒ xin như thường
+  const giu = sha256 && b.trangCai ? await giuTrangCai(con, { trangCai: b.trangCai, muc, ten: b.ten, sha256, kyBoi: b.kyBoi }) : null;
+  if (giu) {
+    const r = await guiYeuCau(con, mayId, { loai: "cai_app", giaTri: muc, lyDo: "", theoTen: false, sha256, kyBoi: b.kyBoi, trangCai: giu.mien, tenApp: typeof b.ten === "string" ? b.ten : undefined });
+    if (r.id && r.trang_thai === "cho") {
+      // hai lượt gửi chồng nhau: lượt kia vừa đồng ý xong đúng lời xin này ⇒ cùng kết quả
+      try { await dongY(giu.fam, r.id, null, { nhom: giu.nhom }); await baoThayDoi(giu.fam); }
+      catch (e) { if (!(await one(`select 1 from requests where id = $1 and trang_thai in ('dong_y', 'da_thuc_thi')`, [r.id]))) throw e; }
+    }
+    return { ...r, trang_thai: r.id ? "dong_y" : r.trang_thai, daCo: false, loai, muc };
+  }
   const co = await one<{ id: string; loai: string }>(`select id, loai from requests where child_id = $1 and gia_tri = $2 and loai = $3 and trang_thai = 'cho' and het_han > now()
                                         and ($4::text is null or sha256 = $4) order by created_at desc limit 1`, [con, muc, loai, sha256]);
   if (co) return { id: co.id, trang_thai: "cho", daCo: true, loai: co.loai, muc };
   const r = await guiYeuCau(con, mayId, { loai, giaTri: muc, lyDo: b.lyDo ?? "", theoTen, sha256, kyBoi: b.kyBoi,
     tenApp: theoTen === false ? tenApp ?? (typeof b.ten === "string" ? b.ten : undefined) : undefined });
-  return { ...r, daCo: false, loai, muc };
+  return { ...r, daCo: r.trang_thai === "dong_y", loai, muc };
 }
 
 // ---------------------------------------------------------------- Danh sách của Con (#262 — màn «App & web», «App của <Con>», «Web của <Con>»)
@@ -236,8 +252,8 @@ export async function danhSachCon(fam: string, con: string, now = new Date()) {
        and loai in ('hoc', 'giai_tri', 'loai_tru') and (het is null or het > $3) order by ten, muc`, [fam, con, now]).then((r) => themTrangHocTuDong(r)),   // #1394
     q<{ ten: string; tinh_gio: boolean }>(`select ten, tinh_gio from app_theo_ten where child_id = $1 and khop_luc is null order by ten`, [con]),
     docDongDung(fam, con, ngay, now),            // #810: cùng tập dòng với «Đã dùng gì» / trang máy (không cộng Edge… + tiến trình hệ thống)
-    q<{ id: string; loai: string; gia_tri: string | null; ten_app: string | null; ly_do: string; created_at: Date; ky_boi: string | null; may: string | null }>(
-      `select r.id, r.loai, r.gia_tri, r.ten_app, r.ly_do, r.created_at, r.ky_boi, d.name as may from requests r left join devices d on d.id = r.device_id
+    q<{ id: string; loai: string; gia_tri: string | null; ten_app: string | null; ly_do: string; created_at: Date; ky_boi: string | null; may: string | null; nen_tang: string | null; ban_may: string | null }>(
+      `select r.id, r.loai, r.gia_tri, r.ten_app, r.ly_do, r.created_at, r.ky_boi, d.name as may, d.platform as nen_tang, d.status->>'version' as ban_may from requests r left join devices d on d.id = r.device_id
         where r.child_id = $1 and r.loai in ('mo_web', 'cai_app', 'mo_tep') and r.trang_thai = 'cho' and r.het_han > $2 and ${SQL_YC_MAY_CON("r")} order by r.created_at`, [con, now]),
     dsBoQua(fam, con, now),                     // cùng điều kiện với màn «Lời xin đã bỏ qua» (yeu-cau.ts)
     dsTepCon(con),                              // #1018: tệp HTML trên máy Ba Mẹ đã cho mở («Web của <Con>» › «Tệp trên máy»)
@@ -287,7 +303,7 @@ export async function danhSachCon(fam: string, con: string, now = new Date()) {
     app: chia("app"), web: chia("web"),
     soMuc: { app: tat.filter((x) => x.kieu === "app").length, web: tat.filter((x) => x.kieu === "web").length, tinhPhut: tat.filter((x) => x.nhom === "tinh_phut").length },
     /** #1018: lời xin tệp có kieu «tep», muc = URL file:///, ten = tên tệp */
-    dangXin: xin.map((r) => ({ id: r.id, loai: r.loai, kieu: r.loai === "mo_web" ? "web" : r.loai === "mo_tep" ? "tep" : "app", muc: r.gia_tri, ten: (r.loai === "cai_app" ? tenThanThien(r.gia_tri) : undefined) ?? r.ten_app ?? r.gia_tri, kyBoi: r.ky_boi, lyDo: r.ly_do || null,
+    dangXin: xin.map((r) => ({ id: r.id, loai: r.loai, kieu: r.loai === "mo_web" ? "web" : r.loai === "mo_tep" ? "tep" : "app", muc: r.gia_tri, ten: (r.loai === "cai_app" ? tenThanThien(r.gia_tri) : undefined) ?? r.ten_app ?? r.gia_tri, kyBoi: r.ky_boi, nenTang: r.nen_tang, caiAppDuoc: r.loai === "mo_web" && caiTuTrangDuoc(r.nen_tang, r.ban_may), lyDo: r.ly_do || null,
       luc: new Date(r.created_at).toISOString(), may: r.may })),
     boQua: { so: boQua.ds.length },
     /** #1018: tệp trên máy đã cho mở — {url, ten, duong (đường dẫn đọc được), sha256, luc} */

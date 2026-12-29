@@ -245,7 +245,7 @@ public sealed class PipeServer : BackgroundService
                 var cfg = _rt.Config;
                 if (cfg is not { Paired: true }) return new PipeResponse { Ok = false, Error = "Máy chưa ghép với Ba Mẹ" };
                 var kieu = XinThemChonView.ChuanKieu(req.Kieu);
-                string? sha256 = null, kyBoi = null;
+                string? sha256 = null, kyBoi = null, trangCai = null;
                 string? muc;
                 if (kieu == XinThemChonView.KieuTep)
                 {
@@ -281,11 +281,17 @@ public sealed class PipeServer : BackgroundService
                     // #1482: băm + người ký do dịch vụ tự đọc, không lấy của khay. Chưa có băm ⇒ nói con làm gì, không gửi lời xin không mở được tệp
                     (sha256, kyBoi, var cau) = await _rt.BoCai.ChoLoiXin(muc, ct);
                     if (cau != null) return new PipeResponse { Ok = false, Status = "mo_lai_tep", Error = cau };
+                    // #1506: tên app lấy từ tệp đã kiểm chữ ký; tệp tải từ trang Ba Mẹ đã cho cài app ⇒ máy chủ đồng ý luôn
+                    if (sha256 != null && !string.IsNullOrEmpty(kyBoi))
+                    {
+                        req.AppName = _rt.BoCai.TenHien(sha256) ?? req.AppName;
+                        trangCai = await _rt.BoCai.TrangCaiCua(sha256, ct);
+                    }
                 }
                 try
                 {
                     using var api = new ApiClient(cfg.Server, cfg.Token);
-                    var res = await api.XinDuyetAsync(muc, req.AppName, req.Note, kieu, ct, sha256, kyBoi);
+                    var res = await api.XinDuyetAsync(muc, req.AppName, req.Note, kieu, ct, sha256, kyBoi, trangCai);
                     var st = string.IsNullOrEmpty(res.KetQua) ? "cho" : res.KetQua;
                     // #741: máy chủ bỏ qua lời xin (công cụ hệ thống — bảng #780) ⇒ KHÔNG có lời xin nào ở Ba Mẹ: không báo bé «Đã gửi»
                     if (st == XinMoView.BoQua) return new PipeResponse { Ok = false, Status = st, Error = XinMoView.BoQuaCau };
@@ -306,7 +312,7 @@ public sealed class PipeServer : BackgroundService
                 }
                 catch (ApiException e) when (e.LaLoiDuongTruyen)
                 {
-                    return LuuChoMang(new LoiXinCho { Loai = LoaiXin.XinDuyet, Muc = muc, Ten = req.AppName, LyDo = req.Note, Kieu = kieu, Sha256 = sha256, KyBoi = kyBoi, Luc = now });
+                    return LuuChoMang(new LoiXinCho { Loai = LoaiXin.XinDuyet, Muc = muc, Ten = req.AppName, LyDo = req.Note, Kieu = kieu, Sha256 = sha256, KyBoi = kyBoi, TrangCai = trangCai, Luc = now });
                 }
                 catch (ApiException e) when (XinTrung.La(e)) { return new PipeResponse { Ok = false, Error = XinTrung.Cau }; }   // #727 (#684)
                 catch (ApiException e) { return new PipeResponse { Ok = false, Error = e.Message }; }

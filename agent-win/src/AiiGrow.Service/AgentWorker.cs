@@ -139,8 +139,9 @@ public sealed class AgentWorker : BackgroundService
                             var tenPhu = ExePhuAppLocker.TenChiLaExePhu(_rt.Config?.ExePhu, _rt.TenDaCai);
                             // #1482 / #1483: tệp đã duyệt theo băm + người ký của app đã thêm — cùng bản luật với đóng-app dự phòng (EnforceAllowList)
                             var boCai = _rt.BoCai.Nhip(p, AppLockerXml.TapChoPhep(choPhepDu), _locker.KhaDung);
-                            (_locker.BoCaiDuyet, _locker.HoSoAppKy) = (boCai, _rt.HoSoAppKy);
-                            var applied = _locker.Reconcile(eff.AppLockerWanted, childSids ?? Array.Empty<string>(), choPhepDu.Where(a => !tenPhu.Contains(a) && !boCai.TenTheoBam.Contains(a)).ToList(), _rt.TrinhDuyetLoc(), GoiNgoaiWindowsApps.LuatChan(ChanAppThat.MoRongBiDanh(p.BlockedApps, _rt.BiDanhMuc), _rt.GoiNgoai), _rt.ThuMucTheoTen, _rt.Config?.ExePhu, choPhepDu, _rt.BoGoMay);
+                            var (chuaXet, hoSoKy) = _rt.XetThuMucApp();   // #1506: app vừa thêm chưa xét xong người ký ⇒ chưa mở cả thư mục
+                            (_locker.BoCaiDuyet, _locker.HoSoAppKy) = (boCai, hoSoKy);
+                            var applied = _locker.Reconcile(eff.AppLockerWanted, childSids ?? Array.Empty<string>(), choPhepDu.Where(a => !tenPhu.Contains(a) && !boCai.TenTheoBam.Contains(a)).ToList(), _rt.TrinhDuyetLoc(), GoiNgoaiWindowsApps.LuatChan(ChanAppThat.MoRongBiDanh(p.BlockedApps, _rt.BiDanhMuc), _rt.GoiNgoai), HoSoAppKy.ThuMucMo(_rt.ThuMucTheoTen, chuaXet), _rt.Config?.ExePhu, choPhepDu, _rt.BoGoMay);
                             _rt.AppLockerApplied = applied;
                         }
                         else if (eff.AppLockerWanted)
@@ -454,7 +455,13 @@ public sealed class AgentWorker : BackgroundService
             {
                 try
                 {
-                    if (x.Loai == LoaiXin.XinDuyet) await api.XinDuyetAsync(x.Muc ?? "", x.Ten, x.LyDo, x.Kieu, ct, x.Sha256, x.KyBoi);
+                    if (x.Loai == LoaiXin.XinDuyet)
+                    {
+                        // #1506: lúc xin đang mất mạng nên có thể chưa đối chiếu được tệp với trang; máy chủ nhận lại cùng tệp thì trả cùng kết quả
+                        var trang = x.TrangCai ?? (x.Sha256 != null && !string.IsNullOrEmpty(x.KyBoi) ? await _rt.BoCai.TrangCaiCua(x.Sha256, ct) : null);
+                        var kq = await api.XinDuyetAsync(x.Muc ?? "", x.Ten, x.LyDo, x.Kieu, ct, x.Sha256, x.KyBoi, trang);
+                        if (kq.KetQua is not ("cho" or "")) _rt.RequestSyncSoon();
+                    }
                     else if (x.Loai == LoaiXin.VaySao) await api.XinVayAsync(x.Phut, x.LyDo, x.Muc, ct);   // Muc = quà muốn đổi (vay để đổi quà) hoặc trống
                     else { _log.LogInformation("Bỏ lời xin chờ mạng loại cũ {loai} (đã bỏ từ 15/11)", x.Loai); return KetQuaGuiXin.Bo; }
                     _log.LogInformation("Có mạng: đã gửi lời xin {loai} {muc} lưu lúc {luc}", x.Loai, x.Muc, x.Luc);
@@ -601,6 +608,7 @@ public sealed class AgentWorker : BackgroundService
         var choPhepDu = ChanAppThat.MoRongTen(p.AllowedApps, _rt.MucChinh);
         // #1015: tên chỉ là exe phụ Ba Mẹ duyệt không được nhận theo tên (game đổi tên thành nó) — exe phụ thật qua ExePhuAppLocker.ChoChay
         var tenPhu = ExePhuAppLocker.TenChiLaExePhu(_rt.Config?.ExePhu, _rt.TenDaCai);
+        _rt.XetThuMucApp();   // #1506: máy không có AppLocker cũng chưa nhận app vừa thêm theo thư mục khi chưa xét xong người ký
         var boCai = _rt.BoCai.LuatNay;   // #1482: tên chỉ được cho theo băm cũng không nhận theo tên
         var choPhep = tenPhu.Count + boCai.TenTheoBam.Count > 0 ? choPhepDu.Where(a => !tenPhu.Contains(a) && !boCai.TenTheoBam.Contains(a)).ToList() : choPhepDu;
         var tapTen = new HashSet<string>(choPhep, StringComparer.OrdinalIgnoreCase);

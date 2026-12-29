@@ -26,14 +26,16 @@ public sealed class DanhSachAppWorker : BackgroundService
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         // để AgentWorker đọc tài khoản Con trước (ChildSids) — tối đa 3 phút, rồi quét cả khi chưa biết tài khoản Con
-        try { await Task.Delay(TimeSpan.FromSeconds(40), ct); } catch (OperationCanceledException) { return; }
-        for (int i = 0; i < 28 && _rt.ChildSids == null && !ct.IsCancellationRequested; i++)
-            try { await Task.Delay(TimeSpan.FromSeconds(5), ct); } catch (OperationCanceledException) { return; }
+        // #1506: trong lúc đó app vừa thêm vẫn được xét người ký (5 giây một nhịp)
+        for (int i = 0; i < 36 && (i < 8 || _rt.ChildSids == null) && !ct.IsCancellationRequested; i++)
+            try { await Task.Delay(TimeSpan.FromSeconds(5), ct); await XetAppVuaThem(ct); } catch (OperationCanceledException) { return; }
         while (!ct.IsCancellationRequested && !_thoi)
         {
             try { await MotLuot(DateTimeOffset.UtcNow, ct); }
             catch (Exception e) when (e is not OperationCanceledException) { _log.LogWarning("Gửi danh sách app lỗi (thử lại sau): {m}", e.Message); _thuLaiLuc = DateTimeOffset.UtcNow + LichDanhSachApp.ThuLaiSau; }
-            try { await _rt.ChoQuetLai(TimeSpan.FromSeconds(15), ct); } catch (OperationCanceledException) { break; }
+            // còn app chờ xét người ký ⇒ dậy đúng lúc thử lại (LichThuLaiKy), không đợi đủ nhịp
+            var cho = _lichKy.ConLai(Environment.TickCount64);
+            try { await _rt.ChoQuetLai(TimeSpan.FromMilliseconds(cho > 0 ? Math.Min(15_000, cho + 50) : 15_000), ct); } catch (OperationCanceledException) { break; }
         }
     }
 
@@ -48,20 +50,50 @@ public sealed class DanhSachAppWorker : BackgroundService
     {
         try
         {
-            var duyet = _rt.MucDaDuyetChoBe();
+            var duyet = _rt.MucDaDuyetMoiBe();
             if (duyet.Count == 0) return;   // chưa có luật ⇒ giữ hồ sơ đang có
             var coAl = !AppLockerKhaDung.LaBanHome(AppLockerKhaDung.DocEditionId());
-            var hoSo = HoSoAppKy.Tao(_rt.HoSoAppKy, theoTen, duyet, Environment.GetFolderPath(Environment.SpecialFolder.Windows), LietKeExe, GiamSatExePhu.KyHopLe,
-                coAl ? ChuKyAppLocker.Doc : null, out var thieu);
+            var winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            var luotNay = new HashSet<string>(StringComparer.Ordinal);
+            var hoSo = HoSoAppKy.Tao(_rt.HoSoAppKy, theoTen, duyet, winDir, LietKeExe, GiamSatExePhu.KyHopLe,
+                coAl ? ChuKyAppLocker.Doc : null, out var thieu, coAl ? _rt.BoCai.BamExeCuaApp : null, DocDuoc, luotNay);
+            var daXet = HoSoAppKy.SoDaXet(_rt.AppDaXetKy ?? HoSoAppKy.SoLucNangCap(_rt.ThuMucTheoTen, duyet), luotNay, theoTen, duyet);
+            // #1506: app vừa thêm còn đóng vì chưa đọc được người ký ⇒ thử lại sau vài giây; chỉ thiếu ở app đang dùng ⇒ như trước
+            var conDong = HoSoAppKy.ChuaXet(theoTen, hoSo, daXet, duyet, winDir).Count > 0;
+            if (conDong) _lichKy.Loi(Environment.TickCount64); else _lichKy.Xong();
             _hoSoLoi = thieu ? _hoSoLoi + 1 : 0;
-            _hoSoThuLai = thieu && _hoSoLoi <= 3 ? DateTimeOffset.UtcNow.AddMinutes(5) : null;
+            _hoSoThuLai = thieu && !conDong && _hoSoLoi <= 3 ? DateTimeOffset.UtcNow.AddMinutes(5) : null;
             if (thieu) _log.LogWarning("Chưa đọc đủ chữ ký AppLocker của app đã thêm (lần {n})", _hoSoLoi);
-            if (System.Text.Json.JsonSerializer.Serialize(hoSo) == System.Text.Json.JsonSerializer.Serialize(_rt.HoSoAppKy ?? Array.Empty<HoSoThuMuc>())) return;
-            _log.LogInformation("App ký số ở chỗ con ghi được, cho theo người ký: {ds}", string.Join("; ", hoSo.Select(h => string.Join(",", h.Ten) + " ← " + h.O + " (" + h.Exe.Count + " exe)")));
-            _rt.HoSoAppKy = hoSo;
-            _rt.Store.Update(c => c.HoSoAppKy = hoSo);
+            var doiHoSo = System.Text.Json.JsonSerializer.Serialize(hoSo) != System.Text.Json.JsonSerializer.Serialize(_rt.HoSoAppKy ?? Array.Empty<HoSoThuMuc>());
+            var doiSo = !daXet.SequenceEqual(_rt.Config?.AppDaXetKy ?? new(), StringComparer.Ordinal) || _rt.Config?.AppDaXetKy == null;
+            if (doiHoSo) _log.LogInformation("App ký số ở chỗ con ghi được, cho theo người ký: {ds}", string.Join("; ", hoSo.Select(h => string.Join(",", h.Ten) + " ← " + h.O + " (" + h.Exe.Count + " exe)")));
+            if (doiHoSo) _rt.HoSoAppKy = hoSo;
+            _rt.AppDaXetKy = daXet;
+            if (!doiHoSo && !doiSo) return;
+            _rt.Store.Update(c => { c.HoSoAppKy = hoSo; c.AppDaXetKy = daXet; });
+            _rt.ApLuatNgay();
         }
-        catch (Exception e) { _log.LogWarning("Đọc người ký của app đã thêm lỗi: {m}", e.Message); }
+        catch (Exception e) { _lichKy.Loi(Environment.TickCount64); _log.LogWarning("Đọc người ký app đã thêm lỗi: {m}", e.Message); }
+    }
+
+    private readonly LichThuLaiKy _lichKy = new();
+    private IReadOnlyList<string> _choKyTruoc = Array.Empty<string>();
+
+    /// <summary>#1506: app vừa thêm đã có trong lượt quét trước ⇒ xét người ký ngay, không đợi quét lại cả máy.</summary>
+    private async Task XetAppVuaThem(CancellationToken ct)
+    {
+        if (_rt.Config is not { Paired: true } || _rt.DangGo || _rt.TokenInvalid || _rt.ThuMucTheoTen is not { } theoTen) return;
+        var cho = _rt.XetThuMucApp().ChuaXet;
+        if (cho.Except(_choKyTruoc, StringComparer.OrdinalIgnoreCase).Any()) _lichKy.Xong();   // app khác vừa thêm ⇒ không chịu hạn chờ của app đọc lỗi trước đó
+        _choKyTruoc = cho;
+        if (cho.Count == 0 || !_lichKy.Den(Environment.TickCount64)) return;
+        await Task.Run(() => LapHoSo(theoTen), ct);
+    }
+
+    private static bool DocDuoc(string p)
+    {
+        try { using var f = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
     /// <summary>Exe trong thư mục cài, nông trước; không đi qua liên kết thư mục (con trỏ được sang chỗ khác).</summary>
@@ -79,6 +111,8 @@ public sealed class DanhSachAppWorker : BackgroundService
     {
         var cfg = _rt.Config;
         if (cfg is not { Paired: true } || _rt.DangGo || _rt.TokenInvalid) return;
+        await XetAppVuaThem(ct);
+        _rt.BoCai.GhiMoc(_dsCuoi);   // #1506: trước lượt quét — app bộ cài sắp cài ra chưa có trong danh sách này
         var tin = TinHieuDanhSachApp.Doc(cfg.LastPolicyJson);
         var daGui = cfg.DanhSachApp;
         var vic = LichDanhSachApp.Xet(now, _quetLuc, _thuLaiLuc, tin, _tinHieuDaXem ? _tinHieuDaXuLy : null, _tinHieuDaXem, daGui);
@@ -90,7 +124,12 @@ public sealed class DanhSachAppWorker : BackgroundService
         if (_rt.QuetLai.Lay(Environment.TickCount64)) vic = (true, vic?.EpDu ?? false);
         if (vic == null && _dsCuoi != null && _conIcon && _luotIcon < 20 && now >= _thuLaiLuc) { vic = (false, false); _luotIcon++; }
         else if (vic != null) _luotIcon = 0;
-        if (vic == null) return;
+        if (vic == null)
+        {
+            // #1506: lần báo trước lỗi mạng / máy chủ chưa hỗ trợ ⇒ báo lại, không đợi lượt quét sau
+            if (_dsCuoi != null && _rt.BoCai.DenLucBaoLai()) try { using var may = new ApiClient(cfg.Server, cfg.Token); await _rt.BoCai.BaoAppDaCai(_dsCuoi, may, ct); } catch (ApiException e) { _log.LogDebug("Báo lại app vừa cài lỗi: {m}", e.Message); }
+            return;
+        }
         var (quetLai, epDu) = vic.Value;
         if (quetLai || _dsCuoi == null)
         {
@@ -137,6 +176,8 @@ public sealed class DanhSachAppWorker : BackgroundService
             _conIcon = dong.ConIconChoGui;
             if (kieu != KieuGuiApp.KhongDoi) _log.LogInformation("Đã gửi danh sách app ({kieu}): {n} app", kieu == KieuGuiApp.Du ? "đủ" : "phần đổi", _dsCuoi!.Count);
             _tinHieuDaXuLy = tin; _tinHieuDaXem = true;
+            // #1506: máy chủ đã có danh sách app mới ⇒ báo app chính của bộ cài Ba Mẹ đã đồng ý
+            if (quetLai) try { using var may = new ApiClient(cfg.Server, cfg.Token); await _rt.BoCai.BaoAppDaCai(_dsCuoi!, may, ct); } catch (ApiException e) { _log.LogDebug("Báo app vừa cài lỗi: {m}", e.Message); }
             // yêu cầu «Làm mới» đã xử lý ⇒ lưu (khởi động lại không quét/gửi đủ lại vì cùng một yêu cầu)
             if (tin?.YeuCau != null && tin.YeuCau != daGui?.YeuCau)
                 try { _rt.Store.Update(c => (c.DanhSachApp ??= new()).YeuCau = tin.YeuCau); } catch { }

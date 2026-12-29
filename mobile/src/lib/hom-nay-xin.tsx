@@ -11,13 +11,14 @@
 //  • Không cho = yeu-cau/:id/tu-choi {lyDo: «Ba Mẹ chưa cho lúc này»}.
 // Sau khi xử lý ⇒ màn kết quả /yeu-cau/xong (params: kieu, ten, phut, muc, may, grant, con, no, sao, noTruoc, canh).
 import { router } from "expo-router";
+import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { BONG } from "./clay";
 import { bm, laXinVay, tenYc, type MayCon } from "./api";
-import { boQuaXin, cauKyBoi, hoanTacXin, tenTep, themTuXin } from "./app-web";
+import { boQuaXin, cauKyBoi, coOCaiApp, hoanTacXin, tenTep, themTuXin } from "./app-web";
 import type { YeuCauMoi } from "./hang-ngay";
 import { cauNo, saoTu, soVN, VienSao, type KqVay, type SaoCon } from "./so-sao";
-import { Chu, gioPhut, HaiNut, M, Nut, type TenIcon } from "./ui";
+import { Chu, gioPhut, HaiNut, IconNet, M, Nut, type TenIcon } from "./ui";
 import { OLomIcon } from "./ui-viec";
 import { icCuaApp } from "./ui-bm3";
 
@@ -65,8 +66,8 @@ export async function choXin(y: YeuCauMoi, may: string | null, soSao = y.phut ??
     noTruoc: truoc?.no, canh: r.vay?.canhBaoNo?.cau ?? null };
 }
 /** App / web chưa có trong danh sách: thêm vào nhóm «Trừ sao» (trừ sao) hoặc «Không trừ sao». */
-export async function choAppWeb(y: YeuCauMoi, may: string | null, tinhPhut: boolean): Promise<KetQua> {
-  const r = await themTuXin(y.id, tinhPhut ? "tinh_phut" : "khong_tinh_phut");
+export async function choAppWeb(y: YeuCauMoi, may: string | null, tinhPhut: boolean, choCaiApp?: boolean): Promise<KetQua> {
+  const r = await themTuXin(y.id, tinhPhut ? "tinh_phut" : "khong_tinh_phut", undefined, choCaiApp);
   return { kieu: "mo", ten: y.ten_con, con: y.child_id, muc: tenYc(y) ?? "", ma: r?.muc, may, phut: tinhPhut ? 1 : undefined };
 }
 /** #1018 «Cho mở tệp này»: máy chủ ghi đúng tệp (đường dẫn + băm) ⇒ màn kết quả «Đã cho mở tệp …». */
@@ -87,6 +88,22 @@ export async function khongChoXin(y: YeuCauMoi, may: string | null, lyDo = LY_DO
   return { kieu: "khong", ten: y.ten_con, con: y.child_id, may, muc: ly };
 }
 
+/** #1506 — lời xin trang web từ máy Windows: tick «Cho cài app từ trang này» ⇒ con tải và cài một app từ trang, không phải xin nữa. Mặc định tắt: chỉ xem trang. */
+export function OChoCaiApp({ bat, doi, tat }: { bat: boolean; doi: (b: boolean) => void; tat?: boolean }) {
+  return (
+    <Pressable onPress={() => doi(!bat)} disabled={tat} accessibilityRole="checkbox" accessibilityState={{ checked: bat }} aria-checked={bat} accessibilityLabel="Cho cài app từ trang này"
+      style={{ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingVertical: 4 }}>
+      <View style={{ width: 24, height: 24, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: bat ? M.chinh : M.xamSoft, boxShadow: bat ? undefined : BONG.lom }}>
+        {bat ? <IconNet ten="tick" co={14} mau={M.diem} /> : null}
+      </View>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Chu kieu="rat" co={14.5}>Cho cài app từ trang này</Chu>
+        <Chu kieu="dam" co={12.5} mau={M.chu3}>Con tải và cài một app, không phải xin lại</Chu>
+      </View>
+    </Pressable>
+  );
+}
+
 /** Thẻ một lời xin: tiêu đề · «19:20 · con đang chờ trên Laptop» · lời con · hàng nút. `lam` bọc thao tác (useLam của màn).
  *  `sau` (mặc định: mở màn kết quả) — Chờ duyệt dùng toast «Hoàn tác» tại chỗ. `truc`: app / web trả lời ngay 3 nút (Chờ duyệt, «đang xin»).
  *  `sao`: sao của con (lời xin vay hiện «−20 sao · Đang nợ Ba Mẹ 20 sao»). `moKhoa`: máy của con đang khoá ⇒ lời xin chơi = «Xin mở khoá máy».
@@ -97,6 +114,8 @@ export function TheXin({ y, may, lam, dang, phu, bo, sau = denXong, truc, sao, m
   y: YeuCauMoi; may: string | null; lam: (fn: () => Promise<unknown>) => void; dang?: boolean; phu?: string; bo?: boolean; sau?: (k: KetQua) => void; truc?: boolean;
   sao?: SaoCon | null; moKhoa?: () => Promise<void>; oIcon?: boolean; dangXin?: boolean;
 }) {
+  const [caiApp, setCaiApp] = useState(false);
+  const coCai = coOCaiApp(y) && !!(truc || oIcon);
   const xong = (fn: () => Promise<KetQua>) => lam(async () => sau(await fn()));
   const vay = laVay(y), mayNgan = may ? may.replace(/ của .*$/, "") : null;
   const xinMoKhoa = vay && !!moKhoa && (y as YeuCauMoi & { muc_dich?: string | null }).muc_dich !== "qua";
@@ -151,6 +170,7 @@ export function TheXin({ y, may, lam, dang, phu, bo, sau = denXong, truc, sao, m
         </View>
       ) : null}
       {phu && !dangXin && !(oIcon && laAppWeb(y)) ? <Chu co={13} mau={M.chu3}>{phu}</Chu> : null}
+      {coCai ? <OChoCaiApp bat={caiApp} doi={setCaiApp} tat={dang} /> : null}
       {xinMoKhoa ? (
         <HaiNut>
           <Nut chu="Không cho" loai="vien" nho dangChay={dang} bam={() => xong(() => khongChoXin(y, may))} />
@@ -170,8 +190,8 @@ export function TheXin({ y, may, lam, dang, phu, bo, sau = denXong, truc, sao, m
         // khuôn them-a4nqjrmp@v17 (#490): hàng 1 «Trừ sao» (vàng kim) | «Không trừ sao» (kem nổi) rộng ngang nhau; «Bỏ qua» chữ nhỏ bấm được cao ≥ 44
         <View style={{ gap: 2, marginTop: 4 }}>
           <HaiNut>
-            <Nut chu="Trừ sao" loai="vang" dangChay={dang} bam={() => xong(() => choAppWeb(y, may, true))} nhanDoc="Trừ sao của con khi dùng" />
-            <Nut chu="Không trừ sao" loai="nho" dangChay={dang} bam={() => xong(() => choAppWeb(y, may, false))} />
+            <Nut chu="Trừ sao" loai="vang" dangChay={dang} bam={() => xong(() => choAppWeb(y, may, true, coCai && caiApp))} nhanDoc="Trừ sao của con khi dùng" />
+            <Nut chu="Không trừ sao" loai="nho" dangChay={dang} bam={() => xong(() => choAppWeb(y, may, false, coCai && caiApp))} />
           </HaiNut>
           <Pressable onPress={() => lam(() => boQuaAppWeb(y, may, sau === denXong ? undefined : sau))} disabled={dang} accessibilityRole="button" accessibilityLabel="Bỏ qua"
             style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}>
@@ -181,9 +201,9 @@ export function TheXin({ y, may, lam, dang, phu, bo, sau = denXong, truc, sao, m
       ) : laAppWeb(y) && truc ? (
         // thiết kế 15/11 them-a4nqjrmp: «Trừ sao · 1 phút = 1 sao» (nút chính) · «Không trừ sao» | «Bỏ qua»
         <View style={{ gap: 8 }}>
-          <Nut chu="Trừ sao" nho rong dangChay={dang} bam={() => xong(() => choAppWeb(y, may, true))} />
+          <Nut chu="Trừ sao" nho rong dangChay={dang} bam={() => xong(() => choAppWeb(y, may, true, coCai && caiApp))} />
           <HaiNut>
-            <Nut chu="Không trừ sao" loai="vien" nho dangChay={dang} bam={() => xong(() => choAppWeb(y, may, false))} />
+            <Nut chu="Không trừ sao" loai="vien" nho dangChay={dang} bam={() => xong(() => choAppWeb(y, may, false, coCai && caiApp))} />
             <Nut chu="Bỏ qua" loai="vien" nho dangChay={dang} bam={() => lam(() => boQuaAppWeb(y, may, sau === denXong ? undefined : sau))} />
           </HaiNut>
         </View>
@@ -191,7 +211,7 @@ export function TheXin({ y, may, lam, dang, phu, bo, sau = denXong, truc, sao, m
         // Trang chủ (bm2-trang-chu 15/11): «Bỏ qua» | «Thêm · Trừ sao»
         <HaiNut>
           <Nut chu="Bỏ qua" loai="vien" nho dangChay={dang} bam={() => lam(() => boQuaAppWeb(y, may, sau === denXong ? undefined : sau))} />
-          <Nut chu="Thêm · Trừ sao" nho dangChay={dang} bam={() => xong(() => choAppWeb(y, may, true))} />
+          <Nut chu="Thêm · Trừ sao" nho dangChay={dang} bam={() => xong(() => choAppWeb(y, may, true, coCai && caiApp))} />
         </HaiNut>
       ) : vay ? (
         <HaiNut>

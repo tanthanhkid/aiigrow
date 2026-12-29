@@ -159,6 +159,10 @@ public static class ManChanView
 
     public const string DangXem = "Ba Mẹ đang xem nhé!";
     public const string TraLoiLaBiet = "Ba Mẹ trả lời là con biết ngay.";
+    /// <summary>#1506: Ba Mẹ đã đồng ý, máy chưa mở xong.</summary>
+    public const string DaDongYTieu = "Ba Mẹ đồng ý rồi, đợi một chút";
+    public static string DaDongYPhu(string ten) => $"Máy đang mở {ten} cho con.";
+    public const string DaDongYVui = "Sắp xong rồi!", DaDongYDoi = "Mở được là hộp này báo con ngay.";
     public const string DangCho = "Đang chờ duyệt";
     public static string ChuaMoDuoc(string ten) => ten + " chưa mở được";
 

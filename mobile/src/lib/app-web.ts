@@ -21,13 +21,14 @@ export const boKhoiDs = (con: string, h: Pick<DongDs, "muc" | "ten" | "choKhop">
   bm.goi<{ bo: number }>(`con/${con}/danh-sach/bo`, { muc: h.muc, ...(h.choKhop ? { ten: h.ten } : {}) });
 
 /** Lời xin app / web ⇒ thêm LÂU DÀI vào danh sách, đúng nhóm. */
-export const themTuXin = (id: string, nhom: Nhom, loiNhan?: string) =>
-  coXacNhanTuoi((them) => bm.goi<{ nhom: Nhom; muc: string }>(`yeu-cau/${id}/dong-y`, { nhom, ...(loiNhan ? { loiNhan } : {}), ...them }));
+export const themTuXin = (id: string, nhom: Nhom, loiNhan?: string, choCaiApp?: boolean) =>
+  coXacNhanTuoi((them) => bm.goi<{ nhom: Nhom; muc: string }>(`yeu-cau/${id}/dong-y`, { nhom, ...(loiNhan ? { loiNhan } : {}), ...(choCaiApp ? { choCaiApp: true } : {}), ...them }));
 /** «Bỏ qua»: không ghi gì, Con xin lại được; Hoàn tác được tới `hoanTacDen` (60 giây). */
 export const boQuaXin = (id: string) => bm.goi<{ ok: boolean; hoanTacDen: string }>(`yeu-cau/${id}/bo-qua`, {});
 export const hoanTacXin = (id: string) => bm.goi(`yeu-cau/${id}/hoan-tac`, {});
 export const napBoQua = (con?: string) => bm.goi<{ ds: BoQua[] }>(`yeu-cau/bo-qua${con ? `?con=${con}` : ""}`);
 /** #1018: gỡ một tệp HTML trên máy đã cho mở — theo URL (danh sách) hoặc theo lời xin vừa cho («Hoàn tác»). */
 export const goTep = (con: string, b: { url: string } | { yeuCau: string }) => bm.goi<{ go: number }>(`con/${con}/tep/go`, b);
-export const themLuon = (id: string, nhom: Nhom) => coXacNhanTuoi((them) => bm.goi<{ nhom: Nhom; muc: string }>(`yeu-cau/${id}/them-luon`, { nhom, ...them }));
+export const themLuon = (id: string, nhom: Nhom, choCaiApp?: boolean) =>
+  coXacNhanTuoi((them) => bm.goi<{ nhom: Nhom; muc: string }>(`yeu-cau/${id}/them-luon`, { nhom, ...(choCaiApp ? { choCaiApp: true } : {}), ...them }));
 

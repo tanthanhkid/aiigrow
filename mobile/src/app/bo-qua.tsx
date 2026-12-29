@@ -6,6 +6,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { napBoQua, themLuon, TEN_NHOM, type BoQua, type Nhom } from "@/lib/app-web";
+import { OChoCaiApp } from "@/lib/hom-nay-xin";
 import { KHOI, MEN } from "@/lib/clay";
 import { ChonNhom, OIcon, RobNoi, icCuaApp } from "@/lib/ui-bm3";
 import { BangTruot, BaoLoi, CanhGiua, ChoTai, Chu, gioPhut, M, Man, NhanMen, Nut, useHoanTac, useLam, useTai } from "@/lib/ui";
@@ -24,6 +25,7 @@ export default function LoiXinBoQua() {
   const { d, loi, matMang, tai } = useTai(() => napBoQua(con).then((r) => (kieu === "app" || kieu === "web" ? { ds: r.ds.filter((x) => x.kieu === kieu) } : r)));
   const [chon, setChon] = useState<BoQua | null>(null);
   const [nhom, setNhom] = useState<Nhom>("tinh_phut");
+  const [caiApp, setCaiApp] = useState(false);
   const { lam, loi: loiLam, dangChay } = useLam();
   const { bao, noi } = useHoanTac();
   const ve = () => router.replace({ pathname: "/chan", params: con ? { con } : {} });
@@ -31,7 +33,7 @@ export default function LoiXinBoQua() {
   const ten = (x: BoQua) => x.ten ?? x.muc ?? (x.kieu === "web" ? "Trang web" : "App");
   const them = () => lam(async () => {
     const x = chon!;
-    await themLuon(x.id, nhom);
+    await themLuon(x.id, nhom, !!x.caiAppDuoc && caiApp);
     setChon(null);
     await tai();
     bao(`Đã thêm ${ten(x)} cho ${x.tenCon} · ${TEN_NHOM[nhom]}`);
@@ -51,7 +53,7 @@ export default function LoiXinBoQua() {
                 <Chu kieu="rat" co={15} dong={1}>{ten(x)}</Chu>
                 <Chu kieu="dam" co={12.5} mau={M.chu3} dong={1}>{`${x.tenCon} · ${lucBoQua(x.luc)}`}</Chu>
               </View>
-              <NhanMen onPress={() => { setNhom("tinh_phut"); setChon(x); }} accessibilityRole="button" accessibilityLabel={`Thêm luôn ${ten(x)}`} muc="chip" men={MEN.ngoc}
+              <NhanMen onPress={() => { setNhom("tinh_phut"); setCaiApp(false); setChon(x); }} accessibilityRole="button" accessibilityLabel={`Thêm luôn ${ten(x)}`} muc="chip" men={MEN.ngoc}
                 style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: M.chinh, justifyContent: "center" }}>
                 <Chu kieu="rat" co={14} mau="#FFFBF5">Thêm luôn</Chu>
               </NhanMen>
@@ -64,6 +66,7 @@ export default function LoiXinBoQua() {
       <BangTruot mo={!!chon} dong={() => setChon(null)} tieu={chon ? `Thêm ${ten(chon)} cho ${chon.tenCon}` : ""}>
         {chon ? <Chu kieu="rat" co={15} mau={M.chu2}>{`${ten(chon)} có trừ sao không?`}</Chu> : null}
         <ChonNhom gia={nhom} doi={setNhom} />
+        {chon?.caiAppDuoc ? <OChoCaiApp bat={caiApp} doi={setCaiApp} tat={dangChay} /> : null}
         <BaoLoi loi={loiLam} />
         <Nut chu={chon ? `Thêm ${ten(chon)} · ${TEN_NHOM[nhom]}` : "Thêm"} rong dangChay={dangChay} bam={them} />
       </BangTruot>

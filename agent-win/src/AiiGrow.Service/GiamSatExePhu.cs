@@ -81,6 +81,7 @@ public sealed class GiamSatExePhu
             {
                 if (NenBao("hoso:" + e.DuongDan)) _log.LogInformation("AppLocker chặn {p}: cùng thư mục và người ký với app đã thêm — quét lại để thêm vào luật", e.DuongDan);
                 _rt.XinQuetLai("chan:" + e.DuongDan);
+                BaoDoi(e.DuongDan, allowed);
                 return true;
             }
             dang ??= AppChaDangChay(procs(), allowed, winDir);
@@ -247,10 +248,30 @@ public sealed class GiamSatExePhu
         var ten = BoCaiDuyet.TenTep(path);
         if (allowed.Contains(ten)) _rt.XinQuetLai("chan:" + path);
         _rt.BoCai.GhiBiChan(path);
+        var trongDs = allowed.Contains(ten);
+        // #1506: app đã cài mà Ba Mẹ đã bỏ khỏi danh sách (hoặc chưa cho) ⇒ hộp xin, không để con chỉ thấy bảng của Windows
+        if (!trongDs && !BoCaiDuyet.NenBaoCon(path, winDir) && _rt.TenDaCai?.Contains(ten) == true && TrongThuMucApp(ten, path) && NenBao("daCai:" + path)) { _rt.RecordBlocked(ten, ten[..^4]); return; }
+        if (trongDs && TrongThuMucApp(ten, path)) { BaoDoi(path, allowed); return; }
         if (!BoCaiDuyet.NenBaoCon(path, winDir)) return;
         var t = _rt.Config?.TepBiChan?.FirstOrDefault(x => string.Equals(x.DuongDan, path, StringComparison.OrdinalIgnoreCase));
-        if (t != null && BoCaiDuyet.DaDuyet(t, _rt.BoCai.LuatNay.Sha)) return;   // đã duyệt đúng tệp này, luật đang áp
+        if (t != null && BoCaiDuyet.DaDuyet(t, _rt.BoCai.LuatNay.Sha))   // đã duyệt đúng tệp này, luật đang áp
+        {
+            if (NenBao("doi:" + path)) { _rt.RequestSyncSoon(); _rt.RecordBlocked(ten, ten[..^4], daDongY: true); }
+            return;
+        }
         _rt.RecordBlocked(ten, ten[..^4]);
+    }
+
+    private bool TrongThuMucApp(string ten, string path) => (_rt.ThuMucTheoTen ?? Array.Empty<string>()).Select(x => x.Split('|', 2))
+        .Any(x => x.Length == 2 && x[0].Equals(ten, StringComparison.OrdinalIgnoreCase) && DanhSachApp.Trong(path, x[1]));
+
+    /// <summary>#1506: app chính Ba Mẹ đã cho, exe chưa vào luật (đang quét lại) ⇒ khay báo «Ba Mẹ đồng ý rồi, đợi một chút». Exe phụ chạy nền thì không báo.</summary>
+    private void BaoDoi(string path, ISet<string> allowed)
+    {
+        var ten = BoCaiDuyet.TenTep(path);
+        if (!allowed.Contains(ten) || !NenBao("doi:" + path)) return;
+        _rt.BoCai.ChoQuet(ten);
+        _rt.RecordBlocked(ten, ten[..^4], daDongY: true);
     }
 
     /// <summary>#1114: máy không có AppLocker — báo khay lời xin còn chờ (mỗi nhịp đóng-app; <see cref="Nhip"/> chỉ chạy khi AppLocker gác).</summary>
@@ -363,7 +384,8 @@ public sealed class GiamSatExePhu
                 var o = ExePhuAppLocker.GiaTriO(cert?.Subject);
                 var vi = FileVersionInfo.GetVersionInfo(path);
                 var prod = vi.ProductName?.Trim();
-                if (o != null && !string.IsNullOrEmpty(prod)) kq = (o, prod, string.IsNullOrWhiteSpace(vi.OriginalFilename) ? null : vi.OriginalFilename.Trim());
+                if (o != null) kq = (o, prod ?? "",   // #1506: chữ ký hợp lệ mà không ghi tên sản phẩm (Zalo.exe) vẫn là đã ký; bên gọi tự xét sản phẩm trống
+                    string.IsNullOrWhiteSpace(vi.OriginalFilename) ? null : vi.OriginalFilename.Trim());
             }
         }
         catch { kq = null; }

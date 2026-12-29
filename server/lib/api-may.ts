@@ -38,6 +38,7 @@ import { choThayDoi, phienBanDoi } from "./cho-thay-doi.ts";
 import { dsConMay, dungWindows } from "./goi-offline.ts";
 import { hoiNhiemVuCua, luuTraLoi } from "./hoi-nhiem-vu.ts";
 import { capVe, mayBaoTrang } from "./ve-trang-chan.ts";
+import { appDaCai } from "./dong-y-mot-lan.ts";
 
 export const xuLyMay = (req: Request, p: string[]): Promise<Response> => // chỉ hai đường nóng dùng bộ nhớ đệm trong yêu cầu; long-poll cho-thay-doi PHẢI đọc DB mới mỗi vòng
   p.join("/") === "dong-bo" || p.join("/") === "nhip" ? trongYeuCau(() => xuLyMay0(req, p)) : xuLyMay0(req, p);
@@ -158,6 +159,13 @@ async function xuLyMay0(req: Request, p: string[]): Promise<Response> {
       if (!ai) throw new LoiNghiepVu("chua_chon_con", "Chọn tên con trước", 409);
       return json(await luuTraLoi(may.family_id, ai, may.id, b));
     }
+    // #1506: bộ cài Ba Mẹ đã đồng ý vừa cài ra app chính (cùng người ký, dịch vụ trên máy đã kiểm) ⇒ thêm app đó cùng nhóm — lib/dong-y-mot-lan.ts
+    // `con` = bé được đồng ý bộ cài: máy chung có thể đã đổi bé lúc cài xong. Bé phải đang nối với máy này
+    if (d === "app-da-cai" && req.method === "POST") {
+      const bCon = typeof b.con === "string" && b.con ? b.con : null;
+      const ai = bCon ? (bCon === con || bCon === may.child_id || (await coNoi(may.id, bCon)) ? bCon : null) : con;
+      return json(ai ? await appDaCai(ai, may.id, b) : { them: false, lyDo: "chua_chon_con" });
+    }
     if (!con) throw new LoiNghiepVu("chua_chon_con", "Chọn tên con trước", 409);
     // 07/11 (V1): ví quà của bé đang đăng nhập trên máy — lib/vi-qua-may.ts
     if (d === "vi-qua" && req.method === "GET") return json(await viQuaMay(con, new Date(), { kemHet: new URL(req.url).searchParams.get("kemHet") === "1" }));   // #1157
@@ -194,7 +202,7 @@ async function xuLyMay0(req: Request, p: string[]): Promise<Response> {
     if (d === "phien/dung") { await dungPhien(con, String(b.id ?? ""), "con_dung"); return json({ ok: true }); }
     if (d === "yeu-cau") {
       // `status` cho agent Windows (RequestResult.Status): «cho» | «tu_duyet» khi quy tắc tự động 15 phút duyệt ngay
-      const r = await guiYeuCau(con, may.id, b);
+      const r = await guiYeuCau(con, may.id, { ...b, trangCai: undefined });
       const tu = await apQuyTacTuDong(may.family_id, r.id);
       return json({ ...r, ...(tu ? { trang_thai: "dong_y" } : {}), status: tu ? "tu_duyet" : r.trang_thai });
     }

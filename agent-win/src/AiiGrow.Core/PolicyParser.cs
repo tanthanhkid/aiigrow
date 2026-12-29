@@ -105,6 +105,7 @@ public static class PolicyParser
         p.PlayChoices = CleanList(p.PlayChoices);
         p.LearningApps = CleanList(p.LearningApps);
         p.BoCai = BoCaiDuyet.Chuan(p.BoCai);
+        p.TrangCai = DongYMotLan.Chuan(p.TrangCai);
         p.BlockedApps = ChanAppThat.Chuan(p.BlockedApps);
         // 15/11 sổ sao: phút «Tính phút» còn chơi = sao tiêu được (QuyTaiCho). Không trần ngày — sao dồn được nhiều ngày.
         p.AppTinhGio = CleanList(p.AppTinhGio);

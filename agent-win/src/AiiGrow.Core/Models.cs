@@ -76,6 +76,8 @@ public sealed class Policy
     public List<string> LearningApps { get; set; } = new();
     /// <summary>#1482: tệp .exe con tải về mà Ba Mẹ đã đồng ý — chỉ mở đúng tệp có SHA-256 này. Máy chủ cũ không gửi ⇒ rỗng (bộ cài vẫn bị chặn như trước).</summary>
     public List<BoCaiChoPhep> BoCai { get; set; } = new();
+    /// <summary>#1506: trang Ba Mẹ đã cho «cài app từ trang này» (<see cref="DongYMotLan"/>).</summary>
+    public List<TrangCaiChoPhep> TrangCai { get; set; } = new();
     public int? MinutesLeft { get; set; }
     public DateTimeOffset? GrantEndsAt { get; set; }
     public int NextCheckSec { get; set; } = 30;
@@ -280,6 +282,13 @@ public sealed class RequestResult
     [JsonIgnore] public string KetQua => Status.Length > 0 ? Status : TrangThai;
 }
 
+/// <summary>#1506: trả lời POST app-da-cai.</summary>
+public sealed class KetQuaAppDaCai
+{
+    public bool Them { get; set; }
+    public string? LyDo { get; set; }
+}
+
 public sealed class RequestStatus
 {
     public string Status { get; set; } = "";
@@ -406,8 +415,12 @@ public sealed class AgentConfig
     public List<TepBiChan>? TepBiChan { get; set; }
     /// <summary>#1482: cửa sổ cài của các bộ cài đã duyệt, theo băm.</summary>
     public List<CuaSoCai>? CuaSoCai { get; set; }
+    /// <summary>#1506: app đã có trên máy lúc từng bộ cài được đồng ý (<see cref="DongYMotLan.Chon"/>).</summary>
+    public List<MocBoCai>? MocBoCai { get; set; }
     /// <summary>#1483: người ký + exe của các app đã thêm cài ở chỗ con ghi được (<see cref="HoSoAppKy"/>).</summary>
     public List<HoSoThuMuc>? HoSoAppKy { get; set; }
+    /// <summary>#1506: app đã thêm đã xét xong người ký mà theo luật thư mục (<see cref="Core.HoSoAppKy.KhoaXet"/>); null = chưa có sổ (vừa lên từ bản cũ).</summary>
+    public List<string>? AppDaXetKy { get; set; }
     /// <summary>#1136: câu trả lời «Con còn nhiệm vụ nào chưa làm không?» chưa gửi được (mất mạng) — gửi bù khi đồng bộ được (<see cref="HangNhiemVuCho"/>).</summary>
     public List<TraLoiNhiemVu> NhiemVuCho { get; set; } = new();
     /// <summary>#1136: `hoiNhiemVu` cuối đã biết của từng bé (theo lượt dong-bo của bé đó) — máy chung đổi bé lúc mất mạng vẫn biết có hỏi không.</summary>

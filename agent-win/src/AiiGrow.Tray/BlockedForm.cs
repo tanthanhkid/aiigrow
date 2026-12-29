@@ -14,7 +14,7 @@ namespace AiiGrow.Tray;
 /// </summary>
 internal sealed class BlockedForm : FormMuot, IHopApp
 {
-    private enum Buoc { ChuaMo, DaGui, Duoc, MoTam, ChuaCho, MatMang, DaLuu, HetSao }
+    private enum Buoc { ChuaMo, DaGui, DaDongY, Duoc, MoTam, ChuaCho, MatMang, DaLuu, HetSao }
 
     private readonly string? _appId;
     private readonly string _ten;
@@ -93,7 +93,7 @@ internal sealed class BlockedForm : FormMuot, IHopApp
     /// <param name="appTinhPhut">Mục «Tính phút» (tô vàng trong danh sách của con); <paramref name="appDuocPhep"/> = «Không tính phút» (tô xanh).</param>
     public BlockedForm(string? appId, string? appName, bool boiBaMe, bool offline, IReadOnlyList<string>? appDuocPhep = null, bool web = false, bool daXin = false,
         IReadOnlyList<string>? appTinhPhut = null, double? phutCon = null, BoSo? so = null, bool hetSao = false, (string Tieu, string Phu, string Dong)? gioiHan = null,
-        IReadOnlyList<string>? tenDuocPhep = null, IReadOnlyList<string>? tenTinhPhut = null, string? choId = null, DateTimeOffset? choLuc = null, bool daLuu = false)
+        IReadOnlyList<string>? tenDuocPhep = null, IReadOnlyList<string>? tenTinhPhut = null, string? choId = null, DateTimeOffset? choLuc = null, bool daLuu = false, bool daDongY = false)
     {
         _tenDuocPhep = tenDuocPhep;
         _tenTinhPhut = tenTinhPhut;
@@ -146,6 +146,7 @@ internal sealed class BlockedForm : FormMuot, IHopApp
 
         _daLuu = daLuu;
         if (hetSao) Ve(Buoc.HetSao);
+        else if (daDongY && _appId != null) { Ve(Buoc.DaDongY); Shown += (_, _) => NhanDuyet(KetQuaXinView.Loai.DaThem); }   // #1506
         else if (choId != null)
         {
             _choId = _id = choId;
@@ -198,7 +199,7 @@ internal sealed class BlockedForm : FormMuot, IHopApp
     private Buoc _buoc;
 
     /// <summary>#777: hộp đang ở màn «chưa được thêm» / «đã gửi» / «chưa thêm» (liên quan danh sách) — Ba Mẹ «Mở hết» thì hộp này hết nghĩa; hộp mất mạng / hết sao thì không.</summary>
-    public bool LaHopDanhSach => _buoc is Buoc.ChuaMo or Buoc.DaGui or Buoc.ChuaCho;
+    public bool LaHopDanhSach => _buoc is Buoc.ChuaMo or Buoc.DaGui or Buoc.DaDongY or Buoc.ChuaCho;
     /// <summary>#741: hộp trang web (không phải app).</summary>
     public bool LaHopWeb => _web;
     /// <summary>App / tên miền của hộp.</summary>
@@ -214,7 +215,7 @@ internal sealed class BlockedForm : FormMuot, IHopApp
     public LoaiHopApp LoaiHop => _buoc switch
     {
         Buoc.ChuaMo => LoaiHopApp.Chan,
-        Buoc.DaGui => LoaiHopApp.Cho,
+        Buoc.DaGui or Buoc.DaDongY => LoaiHopApp.Cho,
         Buoc.Duoc => LoaiHopApp.DaThem,
         Buoc.MoTam => LoaiHopApp.MoTam,
         Buoc.ChuaCho => LoaiHopApp.ChuaThem,
@@ -315,6 +316,13 @@ internal sealed class BlockedForm : FormMuot, IHopApp
                 ThemNutVeHomNay(chinh: false);
                 break;
             }
+
+            case Buoc.DaDongY:
+                // #1506: Ba Mẹ đã đồng ý, máy chưa mở xong
+                _flow.Controls.Add(KhoiCon.Dau("tick", KhoiCon.Mau.Ngoc, ManChanView.DaDongYTieu, ManChanView.DaDongYPhu(_ten), _w));
+                _flow.Controls.Add(KhoiCon.RobNoi("cho", ManChanView.DaDongYVui, ManChanView.DaDongYDoi, _w));
+                ThemNutVeHomNay(chinh: false);
+                break;
 
             case Buoc.Duoc:
             {
@@ -463,7 +471,7 @@ internal sealed class BlockedForm : FormMuot, IHopApp
         var kq = KetQuaXinView.Doc(r.KetQua?.KetQua, r.Status);
         _kq = r.KetQua ?? _kq;
         BoDuyet();
-        if (kq is KetQuaXinView.Loai.DaThem or KetQuaXinView.Loai.MoTam) { Ve(Buoc.DaGui); NhanDuyet(kq); return; }
+        if (kq is KetQuaXinView.Loai.DaThem or KetQuaXinView.Loai.MoTam) { Ve(_web ? Buoc.DaGui : Buoc.DaDongY); NhanDuyet(kq); return; }
         if (kq != KetQuaXinView.Loai.Cho) { VeKetQua(kq); return; }
         if (_web && _appId != null && !string.IsNullOrEmpty(_id))
         {
@@ -523,7 +531,7 @@ internal sealed class BlockedForm : FormMuot, IHopApp
         var kq = KetQuaXinView.Doc(r.KetQua?.KetQua, r.Status);
         if (kq == KetQuaXinView.Loai.Cho) return;
         _kq = r.KetQua;
-        if (kq is KetQuaXinView.Loai.DaThem or KetQuaXinView.Loai.MoTam) { NhanDuyet(kq); return; }
+        if (kq is KetQuaXinView.Loai.DaThem or KetQuaXinView.Loai.MoTam) { if (!_web) Ve(Buoc.DaDongY); NhanDuyet(kq); return; }
         _poll.Stop();
         VeKetQua(kq);
     }

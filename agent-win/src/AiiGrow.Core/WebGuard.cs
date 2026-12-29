@@ -32,6 +32,8 @@ public sealed class WebPolicy
     /// <summary>#1019: URL tệp ĐÃ KIỂM lượt này (còn đó, băm khớp, không kẽ tiền tố — <see cref="TepChoPhep.Kiem"/>) ⇒ <see cref="WebPolicyKeys.Lap"/> thêm vào URLAllowlist.
     /// Rỗng khi chưa gọi <see cref="KiemTep"/> (không kiểm thì không cho).</summary>
     public List<string> TepMo { get; set; } = new();
+    /// <summary>#1506: địa chỉ tải ngoài tên miền của trang Ba Mẹ đã cho cài app — mở đúng địa chỉ, không cả tên miền.</summary>
+    public List<string> Tai { get; set; } = new();
     public const int TepToiDa = 100;
 
     /// <summary>Kiểm tệp được cho trên đĩa (mỗi lượt áp luật). Lý do bỏ từng tệp ⇒ <paramref name="bo"/>.</summary>
@@ -68,6 +70,7 @@ public sealed class WebPolicy
         var bo = new HashSet<string>(tinhPhut.Select(Sach).OfType<string>(), StringComparer.Ordinal);
         bo.IntersectWith(Cho);
         if (bo.Count == 0) return this;
+        Tai = new();   // #1506: không biết địa chỉ tải thuộc trang nào ⇒ đóng hết tới lần đồng bộ sau
         Cho = Cho.Where(x => !bo.Contains(x)).ToList();
         ChoKhiMo = ChoKhiMo.Where(x => !bo.Contains(x)).ToList();
         Chan = new SortedSet<string>(Chan.Concat(bo), StringComparer.Ordinal).ToList();
@@ -139,6 +142,8 @@ public sealed class WebPolicy
             if (web.TryGetProperty("cho", out var cho)) p.Cho = SachDs(cho);
             if (web.TryGetProperty("choKhiMo", out var km)) p.ChoKhiMo = SachDs(km);
             if (web.TryGetProperty("tep", out var tep)) p.Tep = DocTep(tep);
+            if (web.TryGetProperty("tai", out var tai) && tai.ValueKind == JsonValueKind.Array)
+                p.Tai = tai.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.String ? DongYMotLan.ChuanMayPhat(x.GetString()) ?? DongYMotLan.ChuanUrl(x.GetString()) : null).OfType<string>().Distinct().Take(100).ToList();
             if (khoi.TryGetProperty("grantEndsAt", out var g) && g.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(g.GetString(), out var den)) p.MoDen = den;
             return p;
         }
@@ -229,6 +234,7 @@ public static class WebPolicyKeys
         // ở tài khoản Ba Mẹ (#68 S1) là do luật ghi vào HKLM — đã sửa bằng ghi theo hive Con (WebHives.cs), không phải ở đây.
         chan.AddRange(p.Chan);
         cho.AddRange(p.Cho);
+        if (p.CheDo == WebPolicy.ChiChoPhep) cho.AddRange(p.Tai.Select(DongYMotLan.MucTrinhDuyet).OfType<string>());
         return (chan.Distinct().Take(TranMuc).ToList(), cho.Distinct().Take(TranMuc).ToList());
     }
 }

@@ -141,9 +141,13 @@ public sealed class ApiClient : IDisposable
     /// máy chủ tự đoán như trước, máy chủ cũ bỏ qua trường lạ). kieu=web mà không phải tên miền ⇒ 400 web_sai (câu máy chủ ở ApiException.Message).
     /// #1019: kieu «tep» ⇒ <paramref name="muc"/> = URL file:/// chuẩn, <paramref name="sha256"/> = băm nội dung (máy chủ: thiếu / sai dạng ⇒ 400 tep_sai).
     /// #1482: app .exe con tải về cũng kèm băm + <paramref name="kyBoi"/> = người ký dịch vụ đã kiểm («» = không có chữ ký hợp lệ); máy chủ cũ bỏ qua trường lạ.</summary>
-    public Task<RequestResult> XinDuyetAsync(string muc, string? ten, string? lyDo, string? kieu, CancellationToken ct = default, string? sha256 = null, string? kyBoi = null)
+    public Task<RequestResult> XinDuyetAsync(string muc, string? ten, string? lyDo, string? kieu, CancellationToken ct = default, string? sha256 = null, string? kyBoi = null, string? trangCai = null)
         => PostAsync<RequestResult>("api/device/xin-duyet", new { muc, ten, lyDo = string.IsNullOrWhiteSpace(lyDo) ? null : lyDo!.Trim(), kieu = XinThemChonView.ChuanKieu(kieu),
-            sha256 = XinThemChonView.ChuanKieu(kieu) == XinThemChonView.KieuWeb ? null : sha256, kyBoi }, ct);
+            sha256 = XinThemChonView.ChuanKieu(kieu) == XinThemChonView.KieuWeb ? null : sha256, kyBoi, trangCai }, ct);
+
+    /// <summary>#1506: bộ cài Ba Mẹ đã đồng ý (băm) vừa cài ra app <paramref name="app"/>, cùng người ký đã kiểm ⇒ máy chủ thêm app đó cùng nhóm. Máy chủ cũ: 404.</summary>
+    public Task<KetQuaAppDaCai> AppDaCaiAsync(string sha256, AppKy app, string kyBoi, bool coSan, string? con, CancellationToken ct = default)
+        => PostAsync<KetQuaAppDaCai>("api/device/app-da-cai", new { sha256, muc = app.Muc, khoa = app.Khoa, ten = app.Ten, kyBoi, coSan, shaApp = app.ShaRieng, con }, ct);
 
     /// <summary>Xét trước «Dùng sao để chơi?» cho một mục (POST phien/xet). Máy chủ quyết định cho hay không.</summary>
     public Task<PlayCheck> CheckPlayAsync(string muc, CancellationToken ct = default)

@@ -24,7 +24,10 @@ export type DongDs = { ten: string; kieu: Kieu; nhom: Nhom; muc: string[]; phutH
 const NHAN_TU_DONG: Record<NonNullable<DongDs["tuDong"]>, string> = { trang_hoc: "Tự động · trang học", app_hoc: "Tự động · app học" };
 /** #1018: lời xin tệp HTML trên máy — loai mo_tep, kieu «tep», muc = URL file:///, ten = tên tệp. */
 export type XinDs = { id: string; loai: "mo_web" | "cai_app" | "mo_tep"; kieu: Kieu | "tep"; muc: string | null; ten: string | null; lyDo: string | null; luc: string; may: string | null;
-  /** #1482: người ký của tệp .exe («» = không có chữ ký hợp lệ; máy chủ / máy con bản cũ không gửi) */ kyBoi?: string | null };
+  /** #1482: người ký của tệp .exe («» = không có chữ ký hợp lệ; máy chủ / máy con bản cũ không gửi) */ kyBoi?: string | null;
+  /** #1506: máy của con cài được app từ trang này (Windows, agent đủ mới — máy chủ xét) */ caiAppDuoc?: boolean };
+/** #1506: lời xin trang web từ máy Windows có agent đủ mới ⇒ Ba Mẹ chọn thêm được «Cho cài app từ trang này». */
+export const coOCaiApp = (y: { loai: string; cai_app_duoc?: boolean }) => y.loai === "mo_web" && y.cai_app_duoc === true;
 /** Dòng nguồn gốc của tệp .exe con xin mở; không biết ⇒ null, thẻ giữ như cũ. */
 export const cauKyBoi = (loai: string, kyBoi: string | null | undefined): string | null =>
   loai !== "cai_app" || typeof kyBoi !== "string" ? null : kyBoi.trim() ? `Ký bởi ${kyBoi.trim()}` : "Không rõ nguồn gốc";
@@ -46,7 +49,7 @@ export function duongTep(url: string | null | undefined): string {
 /** Tên tệp từ URL file:/// (khúc cuối, đã giải mã). */
 export const tenTep = (url: string | null | undefined) => duongTep(url).split("/").pop() || "tệp";
 export type BoQua = { id: string; con: string; tenCon: string; loai: string; kieu: Kieu; muc: string | null; ten: string | null; lyDo: string | null; luc: string;
-  nguoiBoQua: string | null; may: string | null };
+  nguoiBoQua: string | null; may: string | null; /** #1506 */ caiAppDuoc?: boolean };
 
 /** Mọi hàng của một kiểu (Trừ sao trước). */
 export const hangCua = (d: DanhSach, kieu: Kieu) => [...d[kieu].tinhPhut, ...d[kieu].khongTinhPhut];
