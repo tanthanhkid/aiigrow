@@ -296,6 +296,139 @@ public class ThuMucApp1506Tests
         Assert.True(m.Mo(A));
     }
 
+    [Theory]
+    [InlineData(null, false), InlineData(null, true), InlineData(HangKhac, false)]
+    public void ChoDaDuyetKhongTinChuKy_ThuMucKhacTrungTen_PhaiXinRieng(string? o, bool xoaChoCu)
+    {
+        var m = new May().Them(A, "a.exe", null); m.KhongTin.Add(A + @"\a.exe"); m.Quet();
+        if (xoaChoCu) { m.TheoTen.Clear(); m.Tep.Clear(); m.Quet(); }
+        m.Them(B, "a.exe", o); m.Quet();
+        Assert.False(m.ChayDuoc(B)); Assert.True(m.PhaiXin(B + @"\a.exe"));
+        m.KhoiDongLai(); m.Quet();
+        Assert.False(m.ChayDuoc(B));
+        if (xoaChoCu) return;
+        m.KhongTin.Clear(); m.Tep[A + @"\a.exe"] = (Hang, "App A", "a.exe"); m.Quet();    // chỗ cũ kiểm được ⇒ mở, chỗ kia vẫn xin riêng
+        Assert.True(m.ChayDuoc(A)); Assert.False(m.ChayDuoc(B));
+        m.Goc.Clear(); m.Quet(); m.Goc.Add("a.exe"); m.TheoTen.RemoveAll(x => x.EndsWith(A)); m.Quet();   // Ba Mẹ bỏ rồi thêm lại
+        Assert.True(m.ChayDuoc(B));
+    }
+
+    [Theory]
+    [InlineData(A, B), InlineData(B, A)]
+    public void CungLuot_MotChoKhongTin_ChoKhongKyKhongDuocMo(string hong, string la)
+    {
+        var m = new May().Them(hong, "a.exe", null).Them(la, "a.exe", null); m.KhongTin.Add(hong + @"\a.exe"); m.Quet(); m.Quet();
+        Assert.False(m.ChayDuoc(la)); Assert.False(m.ChayDuoc(hong));
+    }
+
+    [Fact]
+    public void HaiChoCungKhongTin_CoGocRoi_CaHaiMo()
+    {
+        var m = new May().Them(A, "a.exe", null).Them(B, "a.exe", null); m.KhongTin.Add(A + @"\a.exe"); m.KhongTin.Add(B + @"\a.exe"); m.Quet(); m.Quet();
+        m.KhongTin.Clear(); foreach (var d in new[] { A, B }) m.Tep[d + @"\a.exe"] = (Hang, "App A", "a.exe");
+        m.Quet();
+        Assert.True(m.ChayDuoc(A)); Assert.True(m.ChayDuoc(B));
+    }
+
+    [Fact]
+    public void ChoLoiQuaHan_ThuMucKhacTrungTen_PhaiXinRieng()
+    {
+        var m = new May().Them(A, "a.exe", null); m.Loi.Add(A + @"\a.exe"); m.Quet(); m.Tick += HanLoiKy.SauMs; m.Quet();
+        m.Them(B, "a.exe", null); m.Quet();
+        Assert.False(m.ChayDuoc(B));
+        m.Loi.Clear(); m.Quet();
+        Assert.True(m.Mo(A)); Assert.False(m.ChayDuoc(B));
+    }
+
+    // ------------------------------------------------ thiếu chứng chỉ gốc ⇒ hỏi mạng một lần ở luồng nền
+
+    private const int TuKy = unchecked((int)0x800B0109), ThieuTrungGian = unchecked((int)0x800B010A);
+    private sealed class KyGia
+    {
+        public int Ma, MaMang, LanMang, Lan; public long Tick = 1; public long Sua;
+        public readonly BoNhoKy K;
+        public KyGia(int ma, int maMang) { (Ma, MaMang) = (ma, maMang); K = new(_ => new DauTep(1, new DateTime(1 + Sua), 0, 0, 0, 0, 1, true), _ => { Lan++; return Ma; }, _ => { LanMang++; return MaMang; }, _ => true, _ => (true, (Hang, "App A", "a.exe")), () => Tick); }
+        public TrangThaiKy Nen() { Tick++; K.QuenLoi(); return K.Xem("a", choMang: true).TrangThai; }
+        public TrangThaiKy Vong() { Tick++; return K.Xem("a").TrangThai; }
+    }
+
+    [Theory]
+    [InlineData(TuKy), InlineData(ThieuTrungGian)]
+    public void ThieuGoc_AppChinhHang_HoiMangMotLan_LaDaKy(int ma)
+    {
+        var k = new KyGia(ma, 0);
+        Assert.Equal(TrangThaiKy.KhongTin, k.Vong()); Assert.Equal(0, k.LanMang);        // vòng đóng app không hỏi mạng
+        Assert.Equal(TrangThaiKy.DaKy, k.Nen()); Assert.Equal(1, k.LanMang);
+        Assert.Equal(TrangThaiKy.DaKy, k.Vong()); Assert.Equal(TrangThaiKy.DaKy, k.Nen()); Assert.Equal(1, k.LanMang);
+        k.Sua++;                                                                       // app đổi bản, gốc đã có trên máy
+        k.Ma = 0;
+        Assert.Equal(TrangThaiKy.DaKy, k.Nen()); Assert.Equal(1, k.LanMang);
+    }
+
+    [Fact]
+    public void ThieuGoc_TuKyThat_VanKhongTin_BaMuoiPhutMoiHoiLai()
+    {
+        var k = new KyGia(TuKy, TuKy);
+        for (var i = 0; i < 5; i++) Assert.Equal(TrangThaiKy.KhongTin, k.Nen());
+        Assert.Equal(1, k.LanMang); Assert.Equal(1, k.Lan);
+        k.Tick += GianMang.CachMs; k.MaMang = 0;
+        Assert.Equal(TrangThaiKy.KhongTin, k.Vong()); Assert.Equal(1, k.LanMang);
+        Assert.Equal(TrangThaiKy.DaKy, k.Nen()); Assert.Equal(2, k.LanMang);
+        foreach (var ma in new[] { Authenticode.SaiBam, Authenticode.DaThuHoi, Authenticode.KhongCoChuKy, unchecked((int)0x800B0101) })
+        { k = new KyGia(ma, 0); k.Nen(); Assert.Equal(0, k.LanMang); }
+    }
+
+    [Fact]
+    public void TaiDuocGoc_TepKhacCungThieuGoc_KiemLaiNgay()
+    {
+        var goc = false; long t = 1; var mang = 0;
+        var k = new BoNhoKy(_ => new DauTep(1, default, 0, 0, 0, 0, 1, true), _ => goc ? 0 : TuKy, _ => { mang++; goc = true; return 0; }, _ => true, _ => (true, null), () => t++);
+        Assert.Equal(TrangThaiKy.KhongTin, k.Xem("phu").TrangThai);
+        Assert.Equal(TrangThaiKy.DaKy, k.Xem("chinh", choMang: true).TrangThai);
+        Assert.Equal(TrangThaiKy.DaKy, k.Xem("phu").TrangThai); Assert.Equal(1, mang);
+    }
+
+    [Fact]
+    public void SaiBam_DoiThemMotLuot_TepConDoiThiChuaKetLuan()
+    {
+        var k = new KyGia(Authenticode.SaiBam, 0);
+        Assert.Equal(TrangThaiKy.Loi, k.Nen()); Assert.Equal(TrangThaiKy.Loi, k.Vong());
+        k.Sua++;                                                                       // vẫn đang ghi
+        Assert.Equal(TrangThaiKy.Loi, k.Nen());
+        Assert.Equal(TrangThaiKy.KhongTin, k.Nen()); Assert.Equal(TrangThaiKy.KhongTin, k.Vong());
+        k = new KyGia(Authenticode.SaiBam, 0); k.Nen(); k.Sua++; k.Ma = 0;               // ghi xong
+        Assert.Equal(TrangThaiKy.DaKy, k.Nen());
+    }
+
+    [Fact]
+    public void GoiCoHan_QuaHanThiThoi_KhongGoiChong()
+    {
+        Assert.Equal(-1, new GoiCoHan().Goi(() => { Thread.Sleep(1_500); return 0; }, 50, -1));
+        var g = new GoiCoHan(); using var mo = new ManualResetEventSlim(); var chong = false;
+        Assert.Equal(-1, g.Goi(() => { mo.Wait(); return 0; }, 50, -1));
+        Assert.Equal(-1, g.Goi(() => { chong = true; return 0; }, 2_000, -1));
+        Assert.False(chong);
+        mo.Set();
+        Assert.True(SpinWait.SpinUntil(() => g.Goi(() => 7, 2_000, -1) == 7, 5_000));
+        Assert.Equal(-1, g.Goi(() => throw new InvalidOperationException(), 2_000, -1));
+    }
+
+    [Fact]
+    public void GianMang_MoiTepMotLanTrongBaMuoiPhut()
+    {
+        var g = new GianMang();
+        Assert.True(g.Lay("a", 0)); Assert.False(g.Lay("a", GianMang.CachMs - 1)); Assert.True(g.Lay("b", 1)); Assert.True(g.Lay("a", GianMang.CachMs));
+    }
+
+    [Fact]
+    public void HanTep_HetLoiThiBoMoc_LanSauTinhLai()
+    {
+        var h = new HanLoiKy();
+        h.Qua("a", 0); h.Qua("b", 0);
+        h.Don(k => k == "b");
+        Assert.False(h.Qua("a", 9 * HanLoiKy.SauMs)); Assert.True(h.Qua("b", 9 * HanLoiKy.SauMs));
+    }
+
     [Fact]
     public void HanLoi_TinhRiengTungCho_HetLoiThiTinhLai()
     {

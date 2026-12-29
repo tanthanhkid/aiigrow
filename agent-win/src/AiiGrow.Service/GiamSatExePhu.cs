@@ -20,7 +20,7 @@ public sealed class GiamSatExePhu
     private long _lanSau;
     private bool _daBaoLoi;
     private readonly Dictionary<string, long> _daBao = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly Dictionary<string, (DauTep Dau, long Luc, TrangThaiKy TrangThai, (string O, string Product, string? Goc)? Kq)> _ky = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly BoNhoKy _ky = new(DauTep.Doc, p => Authenticode.MaWinTrust(p, coMang: false), p => Authenticode.MaTaiGoc(p), DocDuoc, DocKy, () => Environment.TickCount64);
 
     public GiamSatExePhu(ILogger log, AgentRuntime rt, AppLockerController locker) { _log = log; _rt = rt; _locker = locker; }
 
@@ -376,7 +376,7 @@ public sealed class GiamSatExePhu
     public static (string O, string Product, string? Goc)? KyHopLe(string path) => XemKy(path).Kq;
 
     /// <summary>Quên các lần kiểm lỗi ⇒ lượt xét tới kiểm lại thật.</summary>
-    public static void QuenKyLoi() { lock (_ky) foreach (var p in _ky.Where(x => x.Value.TrangThai == TrangThaiKy.Loi).Select(x => x.Key).ToList()) _ky.Remove(p); }
+    public static void QuenKyLoi() => _ky.QuenLoi();
 
     private static bool DocDuoc(string p)
     {
@@ -384,36 +384,16 @@ public sealed class GiamSatExePhu
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
-    /// <summary>Chữ ký của tệp, kèm đã kiểm tới kết luận chưa (<see cref="Authenticode.XepMa"/>).</summary>
-    public static (TrangThaiKy TrangThai, (string O, string Product, string? Goc)? Kq) XemKy(string path)
+    private static (bool, (string O, string Product, string? Goc)?) DocKy(string path)
     {
-        if (DauTep.Doc(path) is not { } dau) return (TrangThaiKy.Loi, null);
-        lock (_ky)
-            if (_ky.TryGetValue(path, out var c) && DauTep.DungLai(c.Dau, c.Luc, dau, Environment.TickCount64)) return (c.TrangThai, c.Kq);
-        var trangThai = TrangThaiKy.Loi;
-        (string O, string Product, string? Goc)? kq = null;
-        try
-        {
-            var ma = Authenticode.MaWinTrust(path, coMang: false);
-            using var cert = ma == 0 ? Authenticode.ChungChiNguoiKy(path) : null;
-            trangThai = Authenticode.XepMa(ma, DocDuoc(path), cert != null);
-            if (ma == 0)
-            {
-                var o = ExePhuAppLocker.GiaTriO(cert?.Subject);
-                var vi = FileVersionInfo.GetVersionInfo(path);
-                var prod = vi.ProductName?.Trim();
-                if (o != null) kq = (o, prod ?? "",   // #1506: chữ ký hợp lệ mà không ghi tên sản phẩm (Zalo.exe) vẫn là đã ký; bên gọi tự xét sản phẩm trống
-                    string.IsNullOrWhiteSpace(vi.OriginalFilename) ? null : vi.OriginalFilename.Trim());
-            }
-        }
-        catch { kq = null; trangThai = TrangThaiKy.Loi; }
-        lock (_ky)
-        {
-            if (_ky.Count > 500) _ky.Clear();
-            _ky[path] = (dau, Environment.TickCount64, trangThai, kq);
-        }
-        return (trangThai, kq);
+        using var cert = Authenticode.ChungChiNguoiKy(path);
+        var vi = FileVersionInfo.GetVersionInfo(path);
+        return (cert != null, ExePhuAppLocker.GiaTriO(cert?.Subject) is { } o ? (o, vi.ProductName?.Trim() ?? "",   // #1506: chữ ký hợp lệ mà không ghi tên sản phẩm (Zalo.exe) vẫn là đã ký; bên gọi tự xét sản phẩm trống
+            string.IsNullOrWhiteSpace(vi.OriginalFilename) ? null : vi.OriginalFilename.Trim()) : null);
     }
+
+    /// <summary>Chữ ký của tệp, kèm đã kiểm tới kết luận chưa (<see cref="Authenticode.XepMa"/>). <paramref name="choMang"/>: chỉ luồng nền (<see cref="BoNhoKy"/>).</summary>
+    public static (TrangThaiKy TrangThai, (string O, string Product, string? Goc)? Kq) XemKy(string path, bool choMang = false) => _ky.Xem(path, choMang);
 
     private bool NenBao(string khoa)
     {

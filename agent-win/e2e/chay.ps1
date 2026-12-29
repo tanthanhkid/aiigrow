@@ -108,6 +108,8 @@ function DocConfigJson {
   $Utf8.GetString([System.Security.Cryptography.ProtectedData]::Unprotect($b, $Entropy, [System.Security.Cryptography.DataProtectionScope]::LocalMachine))
 }
 function DocConfig { ConvertFrom-Json (DocConfigJson) }
+# lỗi giữa lúc dừng dịch vụ để sửa cấu hình ⇒ bật lại, không để kịch bản sau chạy trên máy đã tắt dịch vụ
+function BatLaiDichVu { if (-not (DangChay)) { try { Start-Service $Svc -ErrorAction Stop; [void](Cho { DangChay } 60 2) } catch { Log "bật lại dịch vụ lỗi: $($_.Exception.Message)" } } }
 function GhiConfigJson($json) {
   $enc = [System.Security.Cryptography.ProtectedData]::Protect($Utf8.GetBytes($json), $Entropy, [System.Security.Cryptography.DataProtectionScope]::LocalMachine)
   [System.IO.File]::WriteAllBytes($TepConfig, $enc)
@@ -745,6 +747,7 @@ KichBan 'KB14' 'Thư mục khác mang tên app đã cho: chỉ mở khi đúng a
     $moTk = Cho { (QuyetDinh14 $tk) -eq 'Allowed' } 240 5
     Dat '14.6' 'Con xin đúng tệp đó, Ba Mẹ đồng ý ⇒ mở được; tệp khác cùng thư mục vẫn bị chặn' ($xinTk.trang_thai -eq 'cho' -and [bool]$moTk -and (Giu14 { (QuyetDinh14 $tk) -eq 'Allowed' -and (QuyetDinh14 $tkLa) -like 'Denied*' })) "lời xin: $($xinTk.trang_thai) · app $(QuyetDinh14 $tk) · tệp khác $(QuyetDinh14 $tkLa)"
   } finally {
+    BatLaiDichVu
     foreach ($k in $script:duyet14) { try { [void](Api POST "/api/m/may/$($Chung.MayId)/ung-dung/dat" @{ khoa = $k; trangThai = 'bo' } $Chung.TokenBaMe) } catch { Log "bỏ app KB14 lỗi: $($_.Exception.Message)" } }
     if ($script:mucTk14) { try { [void](Api POST "/api/m/con/$($Chung.ConId)/danh-sach/bo" @{ muc = @($script:mucTk14) } $Chung.TokenBaMe) } catch { Log "bỏ tệp KB14 lỗi: $($_.Exception.Message)" } }
     foreach ($k in $khoa14) { Remove-Item "$gocGo\$k" -Recurse -Force -ErrorAction SilentlyContinue }

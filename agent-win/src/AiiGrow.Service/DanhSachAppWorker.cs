@@ -63,9 +63,12 @@ public sealed class DanhSachAppWorker : BackgroundService
             var xinRieng = new List<string>();
             var loiKy = new List<string>();
             GiamSatExePhu.QuenKyLoi();
-            var hoSo = HoSoAppKy.Tao(_rt.HoSoAppKy, theoTen, duyet, winDir, d => LietKeExe(d, duyet), GiamSatExePhu.KyHopLe,
-                coAl ? ChuKyAppLocker.Doc : null, out var thieu, coAl ? _rt.BoCai.BamExeCuaApp : null, p => GiamSatExePhu.XemKy(p).TrangThai != TrangThaiKy.Loi, luotNay, so, chinhCua, xinRieng,
-                p => GiamSatExePhu.XemKy(p).TrangThai == TrangThaiKy.KhongTin, d => _rt.ThuMucXinRieng.Contains(d, StringComparer.OrdinalIgnoreCase) || _hanLoi.Qua(d, Environment.TickCount64), loiKy);
+            _rt.DonHanTep();
+            // luồng nền: exe của app Ba Mẹ đã cho mà máy thiếu chứng chỉ gốc ⇒ được hỏi mạng một lần
+            (TrangThaiKy TrangThai, (string O, string Product, string? Goc)? Kq) Ky(string p) => GiamSatExePhu.XemKy(p, choMang: duyet.Contains(BoCaiDuyet.TenTep(p)));
+            var hoSo = HoSoAppKy.Tao(_rt.HoSoAppKy, theoTen, duyet, winDir, d => LietKeExe(d, duyet), p => Ky(p).Kq,
+                coAl ? ChuKyAppLocker.Doc : null, out var thieu, coAl ? _rt.BoCai.BamExeCuaApp : null, p => Ky(p).TrangThai != TrangThaiKy.Loi, luotNay, so, chinhCua, xinRieng,
+                p => Ky(p).TrangThai == TrangThaiKy.KhongTin, d => _rt.ThuMucXinRieng.Contains(d, StringComparer.OrdinalIgnoreCase) || _hanLoi.Qua(d, Environment.TickCount64), loiKy);
             _hanLoi.HetLuot();
             var daXet = HoSoAppKy.SoDaXet(so, luotNay, duyet);
             // #1506: app vừa thêm còn đóng vì chưa đọc được người ký ⇒ thử lại sau vài giây; chỉ thiếu ở app đang dùng ⇒ như trước

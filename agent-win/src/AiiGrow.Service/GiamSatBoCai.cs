@@ -359,6 +359,9 @@ public sealed class GiamSatBoCai
         finally { try { File.Delete(chep); } catch { /* DonThuMuc dọn lần sau */ } _mot.Release(); }
     }
 
+    private readonly GianMang _gianMang = new();
+    private readonly HashSet<string> _kyQuaMang = new();   // SHA-256 đã kiểm được khi cho tải gốc (DocTep chạy lần lượt nhờ _mot)
+
     private void DocTep(string path, bool sau)
     {
         var t = _rt.Config?.TepBiChan?.FirstOrDefault(x => string.Equals(x.DuongDan, path, StringComparison.OrdinalIgnoreCase));
@@ -384,7 +387,14 @@ public sealed class GiamSatBoCai
             }
             string? o = null, al = null, pub = null;
             List<string>? tenKy = null;
-            if (Authenticode.MaWinTrust(chep, coMang: false) == 0)
+            var ma = Authenticode.MaWinTrust(chep, coMang: false);
+            if (Authenticode.ThieuGoc(ma) && _kyQuaMang.Contains(sha)) ma = 0;
+            else if (Authenticode.ThieuGoc(ma) && _gianMang.Lay(sha, Environment.TickCount64))
+            {
+                Ghi();   // có băm ngay cho lời xin của con, không đợi mạng
+                if ((ma = Authenticode.MaTaiGoc(chep)) == 0) { if (_kyQuaMang.Count > 200) _kyQuaMang.Clear(); _kyQuaMang.Add(sha); }
+            }
+            if (ma == 0)
                 using (var cert = Authenticode.ChungChiNguoiKy(chep)) o = ExePhuAppLocker.GiaTriO(cert?.Subject);
             if (o != null) try { tenKy = TenTrongTep(chep); } catch { /* không đọc được tên ⇒ thẻ xin ghi theo người ký */ }
             if (sau)
@@ -393,7 +403,8 @@ public sealed class GiamSatBoCai
                 if (al == null) Log?.LogWarning("Chưa đọc được băm AppLocker của {p}: {e} — thử lại sau", path, loi);
                 if (o != null && ChuKyAppLocker.Doc(new[] { chep }).Values.FirstOrDefault() is { } k && string.Equals(ExePhuAppLocker.GiaTriO(k.Publisher), o, StringComparison.OrdinalIgnoreCase)) pub = k.Publisher;
             }
-            Luu(c =>
+            Ghi();
+            void Ghi() => Luu(c =>
             {
                 if (c.TepBiChan?.FirstOrDefault(x => string.Equals(x.DuongDan, path, StringComparison.OrdinalIgnoreCase)) is not { } x) return false;
                 if (x.Sha256 != sha) { x.Bam = null; x.Publisher = null; }

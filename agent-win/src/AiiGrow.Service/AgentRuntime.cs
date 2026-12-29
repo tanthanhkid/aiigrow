@@ -196,6 +196,8 @@ public sealed class AgentRuntime
         return kq;
     }
     private readonly HanLoiKy _hanTep = new();
+    /// <summary>Mỗi lượt xét: tệp đã hết lỗi (hoặc không còn) ⇒ bỏ mốc, lần lỗi sau tính lại từ đầu.</summary>
+    public void DonHanTep() => _hanTep.Don(p => File.Exists(p) && GiamSatExePhu.XemKy(p).TrangThai == TrangThaiKy.Loi);
     private GiamSatBoCai? _boCai;
     /// <summary>#1482: tệp .exe con tải về, duyệt theo băm.</summary>
     public GiamSatBoCai BoCai => LazyInitializer.EnsureInitialized(ref _boCai, () => new GiamSatBoCai(this));
