@@ -34,6 +34,19 @@ public sealed class HoSoThuMuc
     public List<ExeBam> Bam { get; set; } = new();
 }
 
+/// <summary>#1506: đọc người ký của app vừa thêm bị lỗi ⇒ app còn đóng, nên thử lại sớm: 5, 10, 20… giây, tối đa 5 phút một lần, tới khi xong.</summary>
+public sealed class LichThuLaiKy
+{
+    public const long DauMs = 5_000, TranMs = 5 * 60_000;
+    private int _lan;
+    private long _luc = long.MinValue;
+    public bool Den(long tick) => tick >= _luc;
+    public void Loi(long tick) { _luc = tick + Math.Min(TranMs, DauMs << Math.Min(_lan, 10)); _lan++; }
+    /// <summary>Còn bao lâu tới lượt thử lại (ms), 0 = tới rồi.</summary>
+    public long ConLai(long tick) => Den(tick) ? 0 : _luc - tick;
+    public void Xong() { _lan = 0; _luc = long.MinValue; }
+}
+
 /// <summary>
 /// #1483: app cài trong hồ sơ con (AppData\Local\Programs\Zalo) — con chép được tệp vào thư mục đó. Trước đây luật mở CẢ thư mục («thư mục\*»): game chép vào hoặc
 /// đổi tên thành Zalo.exe chạy được. Nay chỉ exe CÙNG THƯ MỤC CÀI và CÙNG NGƯỜI KÝ số hợp lệ với exe chính (ZaloCap, Update…), không phải xin riêng; bỏ app thì
@@ -62,11 +75,14 @@ public static class HoSoAppKy
     /// <param name="ky">Chữ ký HỢP LỆ của tệp.</param>
     /// <param name="chuKyAppLocker">Chữ ký theo AppLocker, khoá = đường dẫn. Máy không có AppLocker ⇒ null.</param>
     /// <param name="bam">#1506: người ký hợp lệ + băm AppLocker, đọc từ CÙNG một bản chép riêng của dịch vụ.</param>
+    /// <param name="docDuoc">Mở đọc được tệp không: «không có người ký» của tệp chưa đọc được không phải là «không ký».</param>
+    /// <param name="daXet">Nhận thêm các cặp <see cref="KhoaXet"/> đã đọc xong mà không theo người ký được (app không ký) ⇒ theo luật thư mục.</param>
     public static List<HoSoThuMuc> Tao(IEnumerable<HoSoThuMuc>? cu, IEnumerable<string>? theoTen, ISet<string> tenDuyet, string? winDir,
         Func<string, IReadOnlyList<string>> lietKe, Func<string, (string O, string Product, string? Goc)?> ky,
         Func<IReadOnlyList<string>, IReadOnlyDictionary<string, ExeKy>>? chuKyAppLocker, out bool thieu,
-        Func<string, (string O, string Product, string Data, long Dai)?>? bam = null)
+        Func<string, (string O, string Product, string Data, long Dai)?>? bam = null, Func<string, bool>? docDuoc = null, ICollection<string>? daXet = null)
     {
+        void Xet(IEnumerable<string> ten, string thuMuc) { foreach (var t in ten) daXet?.Add(KhoaXet(t, thuMuc)); }
         thieu = false;
         var ho = (cu ?? Enumerable.Empty<HoSoThuMuc>()).Where(h => h.O.Length > 0 && h.Ten.Any(tenDuyet.Contains))
             .ToDictionary(h => h.ThuMuc, h => h, StringComparer.OrdinalIgnoreCase);
@@ -91,7 +107,10 @@ public static class HoSoAppKy
             else
             {
                 // có app KHÔNG ký cùng ở thư mục này (Ba Mẹ cũng đã thêm) ⇒ không siết theo người ký, app đó sẽ bị chặn oan
-                if (coTep.Count == 0 || coTep.Any(t => !biet.ContainsKey(t))) continue;
+                if (docDuoc != null && g.Tep.Count == 0) continue;   // chưa đọc được thư mục / chưa có exe nào ⇒ chưa xét được
+                var khongKy = coTep.Where(t => !biet.ContainsKey(t)).ToList();
+                if (docDuoc != null && g.Tep.Any(p => khongKy.Contains(BoCaiDuyet.TenTep(p)) && !docDuoc(p))) { thieu = true; continue; }
+                if (coTep.Count == 0 || khongKy.Count > 0) { Xet(g.Ten, g.ThuMuc); continue; }
                 var b = biet[coTep[0]];
                 h = new HoSoThuMuc { ThuMuc = g.ThuMuc, O = b.O, Product = b.Product, Ten = g.Ten };
             }
@@ -118,15 +137,50 @@ public static class HoSoAppKy
                     bamDuoc.Add(p);
                     dsBam.Add(new ExeBam { Data = b.Data, Dai = b.Dai, Ten = BoCaiDuyet.TenTep(p) });
                 }
-                if (c == null && chinh.Count > 0 && !chinh.Any(p => CoLuatKy(p) || bamDuoc.Contains(p))) continue;
+                if (c == null && chinh.Count > 0 && !chinh.Any(p => CoLuatKy(p) || bamDuoc.Contains(p))) { if (!docThieu) Xet(g.Ten, g.ThuMuc); continue; }
                 if (bam != null) h.Bam = (docThieu ? dsBam.Concat(h.Bam) : dsBam).DistinctBy(b => b.Data, StringComparer.OrdinalIgnoreCase).Take(ToiDaBam).ToList();
                 if (exe.Count > 0) h.Exe = docThieu ? Gop(h.Exe.Concat(exe)) : exe;
-                if (h.Exe.Count == 0 && h.Bam.Count == 0) continue;
+                if (h.Exe.Count == 0 && h.Bam.Count == 0) { if (!docThieu) Xet(g.Ten, g.ThuMuc); continue; }
             }
             ho[g.ThuMuc] = h;
         }
         return ho.Values.OrderBy(h => h.ThuMuc, StringComparer.OrdinalIgnoreCase).ToList();
     }
+
+    /// <summary>Một app («tên|thư mục cài») đã xét người ký.</summary>
+    public static string KhoaXet(string ten, string thuMuc) => ten.Trim().ToLowerInvariant() + "|" + DanhSachApp.ChuanThuMuc(thuMuc).ToLowerInvariant();
+
+    private static IEnumerable<(string Ten, string ThuMuc)> Cap(IEnumerable<string>? theoTen) =>
+        (theoTen ?? Enumerable.Empty<string>()).Select(c => c.Split('|', 2)).Where(p => p.Length == 2).Select(p => (p[0], DanhSachApp.ChuanThuMuc(p[1])));
+
+    /// <summary>#1506: thư mục (con ghi được) của app Ba Mẹ đã thêm mà CHƯA xét xong người ký ⇒ chưa mở cả thư mục (<see cref="ThuMucMo"/>).
+    /// <paramref name="daXet"/> = null: vừa lên từ bản cũ, chưa có sổ ⇒ mọi app đang có coi như đã xét.</summary>
+    public static List<string> ChuaXet(IEnumerable<string>? theoTen, IEnumerable<HoSoThuMuc>? hoSo, IReadOnlyCollection<string>? daXet, ISet<string> tenDuyet, string? winDir)
+    {
+        if (daXet == null) return new();
+        var xong = daXet.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // thư mục đã có app khác xét xong (app không ký đang dùng) ⇒ thư mục đã mở sẵn, không đóng app đó giữa chừng
+        return Cap(theoTen).Where(x => tenDuyet.Contains(x.Ten) && x.ThuMuc.Length > 3).GroupBy(x => x.ThuMuc, StringComparer.OrdinalIgnoreCase)
+            .Where(g => !g.Any(x => xong.Contains(KhoaXet(x.Ten, x.ThuMuc))) && !PhuThuMuc(hoSo, g.Key) && ExePhuAppLocker.NguoiDungGhiDuoc(g.Key + @"\x.exe", winDir))
+            .Select(g => g.Key).ToList();
+    }
+
+    /// <summary>«tên|thư mục» cho luật thư mục: bỏ thư mục chưa xét xong, kể cả qua tên khác cùng thư mục (bí danh, unins000.exe).</summary>
+    public static IReadOnlyList<string>? ThuMucMo(IReadOnlyList<string>? theoTen, IReadOnlyCollection<string> chuaXet) =>
+        theoTen == null || chuaXet.Count == 0 ? theoTen : theoTen.Where(c => !(c.Split('|', 2) is { Length: 2 } p && TrongDs(DanhSachApp.ChuanThuMuc(p[1]) + "\\", chuaXet))).ToList();
+
+    /// <summary>Tệp / thư mục nằm trong một thư mục của <paramref name="ds"/>.</summary>
+    public static bool TrongDs(string duong, IEnumerable<string> ds) => ds.Any(d => DanhSachApp.Trong(duong.Replace('/', '\\'), d));
+
+    /// <summary>Sổ «đã xét» sau một lượt: kết quả lượt này + app đang dùng từ trước (lượt này đọc lỗi cũng không đóng lại). Bỏ app ⇒ bỏ khỏi sổ, thêm lại thì xét lại.</summary>
+    public static List<string> SoDaXet(IEnumerable<string>? cu, IEnumerable<string> luotNay, IEnumerable<string>? theoTen, ISet<string> tenDuyet)
+    {
+        var con = Cap(theoTen).Where(x => tenDuyet.Contains(x.Ten)).Select(x => KhoaXet(x.Ten, x.ThuMuc)).ToHashSet(StringComparer.Ordinal);
+        return (cu ?? Enumerable.Empty<string>()).Concat(luotNay).Where(con.Contains).Distinct(StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>App Ba Mẹ đang cho lúc lên bản có sổ này ⇒ coi như đã xét, không chặn app đang dùng.</summary>
+    public static List<string> SoLucNangCap(IEnumerable<string>? theoTen, ISet<string> tenDuyet) => SoDaXet(Cap(theoTen).Select(x => KhoaXet(x.Ten, x.ThuMuc)), Array.Empty<string>(), theoTen, tenDuyet);
 
     private static List<ExeKy> Gop(IEnumerable<ExeKy> ds) =>
         ds.GroupBy(e => e.Publisher + "|" + e.Product + "|" + e.Binary, StringComparer.OrdinalIgnoreCase).OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase).Select(x => x.First()).ToList();

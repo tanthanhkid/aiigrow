@@ -619,9 +619,16 @@ KichBan 'KB12' 'App ký số trong AppData của Con: mở được lâu dài, t
     Dat '12.3' 'Chưa cho ⇒ cả hai exe bị chặn' ((QuyetDinh12 $chinh) -like 'Denied*' -and (QuyetDinh12 $ban) -like 'Denied*') "$(QuyetDinh12 $chinh) / $(QuyetDinh12 $ban)"
     [void](Api POST "/api/m/may/$($Chung.MayId)/ung-dung/dat" @{ khoa = $app.khoa; trangThai = 'khong_tinh_phut' } $Chung.TokenBaMe)
     DongBoNgay
-    $mo = Cho { (QuyetDinh12 $chinh) -eq 'Allowed' -and (QuyetDinh12 $ban) -eq 'Allowed' } 300 10
+    # nhìn mỗi nửa giây: exe không ký cùng thư mục không được mở lúc nào trong khi luật của app đang được áp
+    $tu = Get-Date; $mo = $false
+    function NhinKhongKy12 { if ((QuyetDinh12 $khongKy) -notlike 'Denied*') { $g = [math]::Round(((Get-Date) - $tu).TotalSeconds, 1); if ($null -eq $script:hoTu12) { $script:hoTu12 = $g }; $script:hoDen12 = $g; $true } else { $false } }
+    $script:hoTu12 = $null; $script:hoDen12 = $null
+    while (-not $mo -and ((Get-Date) - $tu).TotalSeconds -lt 300) { [void](NhinKhongKy12); $mo = (QuyetDinh12 $chinh) -eq 'Allowed' -and (QuyetDinh12 $ban) -eq 'Allowed'; if (-not $mo) { Start-Sleep -Milliseconds 500 } }
+    $moSau = [math]::Round(((Get-Date) - $tu).TotalSeconds, 1)
     Dat '12.4' 'Đã cho ⇒ exe chính và exe theo bản (không tên sản phẩm) đều mở được' ([bool]$mo) "$(QuyetDinh12 $chinh) / $(QuyetDinh12 $ban)"
     Dat '12.5' 'Cùng thư mục, cùng tên tệp: exe khác người ký và exe không ký vẫn bị chặn' ((QuyetDinh12 $khac) -like 'Denied*' -and (QuyetDinh12 $khongKy) -like 'Denied*') "khác người ký: $(QuyetDinh12 $khac) · không ký: $(QuyetDinh12 $khongKy)"
+    while ((NhinKhongKy12) -and ((Get-Date) - $tu).TotalSeconds -lt 420) { Start-Sleep -Milliseconds 500 }
+    Dat '12.8' 'Từ lúc Ba Mẹ thêm app tới lúc xét xong người ký: exe không ký cùng thư mục không mở được lúc nào' ($null -eq $script:hoTu12) "app mở được sau $moSau giây · exe không ký mở được từ giây «$($script:hoTu12)» tới giây «$($script:hoDen12)»"
     Restart-Service $Svc -Force; [void](Cho { DangChay } 60 2); Start-Sleep -Seconds 45
     Dat '12.6' 'Dịch vụ khởi động lại ⇒ vẫn mở được' ((QuyetDinh12 $chinh) -eq 'Allowed' -and (QuyetDinh12 $ban) -eq 'Allowed') "$(QuyetDinh12 $chinh) / $(QuyetDinh12 $ban)"
     [void](Api POST "/api/m/may/$($Chung.MayId)/ung-dung/dat" @{ khoa = $app.khoa; trangThai = 'bo' } $Chung.TokenBaMe)

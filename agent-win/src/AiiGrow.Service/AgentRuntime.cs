@@ -160,6 +160,20 @@ public sealed class AgentRuntime
     public volatile IReadOnlyList<string>? ThuMucTheoTen;
     /// <summary>#1483: người ký của app đã thêm cài ở chỗ con ghi được; đặt TRƯỚC <see cref="ThuMucTheoTen"/> để thư mục mới không mở cả thư mục dù một nhịp.</summary>
     public volatile IReadOnlyList<HoSoThuMuc>? HoSoAppKy;
+    /// <summary>#1506: sổ app đã xét người ký; đặt SAU <see cref="HoSoAppKy"/>. null = vừa lên từ bản cũ, chưa có sổ.</summary>
+    public volatile IReadOnlyList<string>? AppDaXetKy;
+    private volatile IReadOnlyList<string> _thuMucChuaXet = Array.Empty<string>();
+    /// <summary>Thư mục của app vừa thêm mà chưa xét xong người ký, cùng hồ sơ người ký đọc cùng lúc.</summary>
+    public (IReadOnlyList<string> ChuaXet, IReadOnlyList<HoSoThuMuc>? HoSo) XetThuMucApp()
+    {
+        var daXet = AppDaXetKy;
+        var hoSo = HoSoAppKy;
+        var chua = Core.HoSoAppKy.ChuaXet(ThuMucTheoTen, hoSo, daXet, MucDaDuyetMoiBe(), Environment.GetFolderPath(Environment.SpecialFolder.Windows));
+        var moi = chua.Except(_thuMucChuaXet, StringComparer.OrdinalIgnoreCase).Any();
+        _thuMucChuaXet = chua;
+        if (moi && _quetNgay.CurrentCount == 0) _quetNgay.Release();   // gọi luồng quét app dậy xét ngay
+        return (chua, hoSo);
+    }
     private GiamSatBoCai? _boCai;
     /// <summary>#1482: tệp .exe con tải về, duyệt theo băm.</summary>
     public GiamSatBoCai BoCai => LazyInitializer.EnsureInitialized(ref _boCai, () => new GiamSatBoCai(this));
@@ -177,7 +191,8 @@ public sealed class AgentRuntime
     public Task ChoQuetLai(TimeSpan t, CancellationToken ct) => _quetNgay.WaitAsync(t, ct);
     /// <summary>#1483: <see cref="Core.HoSoAppKy.Xet"/> với hồ sơ hiện tại.</summary>
     public bool? XetHoSo(string path, ISet<string> allowed) =>
-        Core.HoSoAppKy.Xet(path, HoSoAppKy, allowed, Environment.GetFolderPath(Environment.SpecialFolder.Windows), GiamSatExePhu.KyHopLe);
+        Core.HoSoAppKy.Xet(path, HoSoAppKy, allowed, Environment.GetFolderPath(Environment.SpecialFolder.Windows), GiamSatExePhu.KyHopLe)
+            ?? (Core.HoSoAppKy.TrongDs(path, _thuMucChuaXet) ? false : (bool?)null);
     /// <summary>#422: app đã cài theo lần quét gần nhất (mục + tên) — lưới «App trên máy» của hộp «Xin thêm app / web» (PipeCmd.AppMay). null = chưa quét.</summary>
     public volatile IReadOnlyList<AppTrenMay>? AppMay;
     /// <summary>05/11 (L11): bài nộp lúc mất mạng đang chờ gửi (BaiChoMang, mỗi bài một tệp). PipeServer / AgentWorker cập nhật số đếm.</summary>
@@ -243,6 +258,9 @@ public sealed class AgentRuntime
                 Usage.Tz = p.Tz;   // #703
                 _policyAt = Config?.LastPolicyAt ?? DateTimeOffset.UtcNow;
             }
+            // #1506: vừa lên từ bản chưa có sổ ⇒ app đang dùng coi như đã xét; máy mới (chưa quét lần nào) bắt đầu bằng sổ rỗng
+            if (AppDaXetKy == null)
+                AppDaXetKy = Config?.AppDaXetKy ?? (Config?.ThuMucTheoTen == null ? new List<string>() : _policy == null ? null : Core.HoSoAppKy.SoLucNangCap(Config.ThuMucTheoTen, MucDaDuyetMoiBe()));
             _cheDo = AiiGrow.Core.CheDoHieuLuc.Chon(_policy?.CheDo, Config?.CheDo, MoCoi.La(Config, DateTimeOffset.UtcNow));
             // quỹ đã đếm cho đúng Policy đang giữ (dịch vụ khởi động lại lúc mất mạng vẫn trừ đúng)
             if (Config?.QuyDem is { } qd)
@@ -474,6 +492,18 @@ public sealed class AgentRuntime
             if (p.LockReason == LockReasons.CanMang) return rong;
             if (be != null && be != _policyBe && ReferenceEquals(p, _policy)) return rong;
             return XinThemChonView.MucDaDuyet(p);
+        }
+    }
+
+    /// <summary>#1506: mục Ba Mẹ đã cho BẤT KỲ bé nào của máy — đổi bé thì người ký đã xét vẫn còn, app của bé quay lại không phải xét từ đầu.</summary>
+    public HashSet<string> MucDaDuyetMoiBe()
+    {
+        lock (_gate)
+        {
+            var tap = XinThemChonView.MucDaDuyet(_policy);
+            foreach (var (be, goi) in Config?.GoiLuatBe ?? new())
+                if (be != _policyBe) tap.UnionWith(XinThemChonView.MucDaDuyet(DocGoi(be, goi)));
+            return tap;
         }
     }
 
@@ -1221,6 +1251,9 @@ public sealed class AgentRuntime
         lock (_gate) _forceSync = true;
         if (_wake.CurrentCount == 0) _wake.Release();
     }
+
+    /// <summary>Luật app vừa đổi trên máy ⇒ áp ngay, không đợi nhịp 5 giây.</summary>
+    public void ApLuatNgay() { if (_wake.CurrentCount == 0) _wake.Release(); }
 
     public bool TakeForceSync()
     {

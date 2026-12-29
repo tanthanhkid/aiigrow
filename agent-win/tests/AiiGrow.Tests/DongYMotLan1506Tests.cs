@@ -120,6 +120,92 @@ public class DongYMotLan1506Tests
         Assert.False(Xet(Trong, ds, "zalo.exe"));
     }
 
+    // ------------------------------------------------ app vừa thêm: xét xong người ký mới mở thư mục
+
+    private bool MoCaThuMuc(IReadOnlyList<HoSoThuMuc>? hoSo, IReadOnlyCollection<string>? daXet, string[]? theoTen = null, params string[] cho)
+    {
+        var duyet = Tap(cho.Length > 0 ? cho : new[] { "zalo.exe" });
+        var mo = HoSoAppKy.ThuMucMo(theoTen ?? TheoTen, HoSoAppKy.ChuaXet(theoTen ?? TheoTen, hoSo, daXet, duyet, Win));
+        var xml = AppLockerXml.Build(new AppLockerOptions { ChildSid = Sid, AllowedApps = duyet.ToArray(), ThuMucCai = mo, HoSoAppKy = hoSo });
+        return XDocument.Parse(xml).Descendants("FilePathRule").Single(r => (string?)r.Attribute("Action") == "Deny").Element("Exceptions")!
+            .Elements("FilePathCondition").Any(c => string.Equals((string?)c.Attribute("Path"), D + @"\*", StringComparison.OrdinalIgnoreCase));
+    }
+    private List<HoSoThuMuc> TaoSo(IEnumerable<HoSoThuMuc>? cu, ref List<string>? so, out bool thieu, Func<IReadOnlyList<string>, IReadOnlyDictionary<string, ExeKy>>? al = null, Func<string, bool>? doc = null)
+    {
+        var luot = new List<string>();
+        var ds = HoSoAppKy.Tao(cu, TheoTen, Tap("zalo.exe"), Win, LietKe, Ky, al ?? Al, out thieu, Bam, doc ?? (_ => true), luot);
+        so = HoSoAppKy.SoDaXet(so, luot, TheoTen, Tap("zalo.exe"));
+        return ds;
+    }
+
+    [Fact]
+    public void AppVuaThem_ChuaXetXongNguoiKy_ChuaMoCaThuMuc()
+    {
+        List<string>? so = new();
+        Assert.False(MoCaThuMuc(null, so));                                                           // vừa thêm, chưa xét
+        Assert.False(MoCaThuMuc(null, so, new[] { TheoTen[0], "zaloupdate.exe|" + D }, "zalo.exe", "zaloupdate.exe"));   // tên khác cùng thư mục cũng chưa
+        var ds = TaoSo(null, ref so, out _);
+        Assert.False(MoCaThuMuc(ds, so));                                                             // xét xong: app ký số theo người ký
+        Assert.Empty(HoSoAppKy.ChuaXet(TheoTen, ds, so, Tap("zalo.exe"), Win));
+        Assert.True(Xet(Mo, ds, "zalo.exe"));
+    }
+
+    [Fact]
+    public void DocNguoiKyLoi_VanDong_AppDangDungThiGiuNguyen()
+    {
+        IReadOnlyDictionary<string, ExeKy> loi(IReadOnlyList<string> _) => new Dictionary<string, ExeKy>();
+        _bam[Mo] = _bam[Trong] = null;
+        List<string>? so = new();
+        var ds = TaoSo(null, ref so, out var thieu, loi);
+        Assert.True(thieu);
+        Assert.False(MoCaThuMuc(ds, so));                                                             // app vừa thêm
+        so = HoSoAppKy.SoLucNangCap(TheoTen, Tap("zalo.exe"));
+        ds = TaoSo(null, ref so, out _, loi);
+        Assert.True(MoCaThuMuc(ds, so));                                                              // app đang dùng từ bản cũ: đọc lỗi không đóng lại
+        _ky[Mo] = _ky[Trong] = null; so = new();
+        ds = TaoSo(null, ref so, out thieu, doc: p => p != Mo);                                       // tệp đang bị giữ, không đọc được ≠ không ký
+        Assert.True(thieu);
+        Assert.False(MoCaThuMuc(ds, so));
+    }
+
+    [Fact]
+    public void AppKhongKy_XetXong_MoNhuCu_BoAppThiXetLai()
+    {
+        _ky[Mo] = _ky[Trong] = null;
+        List<string>? so = new();
+        var ds = TaoSo(null, ref so, out var thieu);
+        Assert.False(thieu);
+        Assert.True(MoCaThuMuc(ds, so));
+        Assert.True(MoCaThuMuc(null, null));                                                          // chưa có sổ (vừa lên bản mới) ⇒ như cũ
+        Assert.Empty(HoSoAppKy.SoDaXet(so, Array.Empty<string>(), TheoTen, Tap("chrome.exe")));       // Ba Mẹ bỏ app
+        Assert.Empty(HoSoAppKy.ChuaXet(new[] { @"x.exe|C:\Program Files\X" }, null, new List<string>(), Tap("x.exe"), Win));   // Program Files: con không ghi được
+    }
+
+    [Fact]
+    public void ThemAppCungThuMuc_AppKhongKyDangDung_KhongBiDongGiuaChung()
+    {
+        var hai = new[] { TheoTen[0], "game.exe|" + D };
+        var so = HoSoAppKy.SoLucNangCap(TheoTen, Tap("zalo.exe"));
+        Assert.Empty(HoSoAppKy.ChuaXet(hai, null, so, Tap("zalo.exe", "game.exe"), Win));
+        Assert.Equal(new[] { D }, HoSoAppKy.ChuaXet(hai, null, new List<string>(), Tap("zalo.exe", "game.exe"), Win));
+    }
+
+    [Fact]
+    public void ThuLaiDocNguoiKy_TangDan_CoTran()
+    {
+        var l = new LichThuLaiKy();
+        Assert.True(l.Den(0));
+        long bay = 0;
+        foreach (var giay in new[] { 5, 10, 20, 40, 80, 160, 300, 300 })
+        {
+            l.Loi(bay);
+            Assert.False(l.Den(bay + giay * 1000 - 1));
+            Assert.True(l.Den(bay += giay * 1000));
+        }
+        l.Loi(bay); l.Xong();
+        Assert.True(l.Den(bay));
+    }
+
     // ------------------------------------------------ app chính của bộ cài đã đồng ý
 
     private static AppKy A(string muc, string o, params string[] ten) => new(muc, muc, o, ten);

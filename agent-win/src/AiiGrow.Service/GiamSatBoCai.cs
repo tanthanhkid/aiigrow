@@ -292,6 +292,9 @@ public sealed class GiamSatBoCai
     public HashSet<string> ChuaMo(IEnumerable<string> daDuyet, Policy p, bool coAppLocker)
     {
         var kq = BoCaiDuyet.ChuaMo(daDuyet, _anh, p.BoCai, coAppLocker, _rt.ThuMucTheoTen, File.Exists);
+        var chua = _rt.XetThuMucApp().ChuaXet;   // #1506: chưa xét xong người ký ⇒ chưa báo con «mở lại»
+        foreach (var c in chua.Count == 0 ? Enumerable.Empty<string>() : _rt.ThuMucTheoTen ?? Array.Empty<string>())
+            if (c.Split('|', 2) is { Length: 2 } x && daDuyet.Contains(x[0], StringComparer.OrdinalIgnoreCase) && HoSoAppKy.TrongDs(DanhSachApp.ChuanThuMuc(x[1]) + "\\", chua)) kq.Add(x[0]);
         var (bay, quet) = (Environment.TickCount64, _rt.LuotQuet);
         lock (_k)
             foreach (var (ten, luc) in _choQuetTen.ToList())
