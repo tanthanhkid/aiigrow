@@ -224,7 +224,7 @@ public sealed class GiamSatBoCai
         if (t is { Sha256: null } && t.Dai <= BamTepCache.ToiDaByte)
             await Task.WhenAny(NhanDang(t.DuongDan, sau: false), Task.Delay(TimeSpan.FromSeconds(8), ct));
         var (kieu, tep) = BoCaiDuyet.XetLoiXin(_rt.Config?.TepBiChan, muc, DateTimeOffset.UtcNow, BamTepCache.ToiDaByte, _rt.TenDaCai, File.Exists,
-            p => ProcessGuard.DuocPhepTheoLuat(p, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { BoCaiDuyet.TenTep(p) }, WinDir, _rt.TenDaCai, _rt.ThuMucDaCai));
+            p => ProcessGuard.DuocPhepTheoLuat(p, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { BoCaiDuyet.TenTep(p) }, WinDir, _rt.TenDaCai, _rt.ThuMucDaCai) && !_rt.PhaiXinRieng(p));
         if (tep != null && TrongAppDaQuet(tep)) return default;
         if (kieu != XinTheoTep.CoBam) return (null, null, BoCaiDuyet.CauXin(kieu));
         // lấy sẵn băm AppLocker để Ba Mẹ vừa đồng ý là mở được
@@ -232,7 +232,7 @@ public sealed class GiamSatBoCai
         return (tep.Sha256, tep.O ?? "", null);
     }
 
-    private bool TrongAppDaQuet(TepBiChan t) => (_rt.ThuMucTheoTen ?? Array.Empty<string>()).Select(x => x.Split('|', 2))
+    private bool TrongAppDaQuet(TepBiChan t) => !_rt.PhaiXinRieng(t.DuongDan) && (_rt.ThuMucTheoTen ?? Array.Empty<string>()).Select(x => x.Split('|', 2))
         .Any(x => x.Length == 2 && x[0].Equals(t.Ten, StringComparison.OrdinalIgnoreCase) && DanhSachApp.Trong(t.DuongDan, x[1]));
 
     /// <summary>Mỗi nhịp, TRƯỚC khi áp AppLocker: cập nhật cửa sổ cài, dựng luật, đọc nốt băm còn thiếu của tệp đã duyệt.</summary>
@@ -292,8 +292,9 @@ public sealed class GiamSatBoCai
     public HashSet<string> ChuaMo(IEnumerable<string> daDuyet, Policy p, bool coAppLocker)
     {
         var kq = BoCaiDuyet.ChuaMo(daDuyet, _anh, p.BoCai, coAppLocker, _rt.ThuMucTheoTen, File.Exists);
-        var chua = _rt.XetThuMucApp().ChuaXet;   // #1506: chưa xét xong người ký ⇒ chưa báo con «mở lại»
-        foreach (var c in chua.Count == 0 ? Enumerable.Empty<string>() : _rt.ThuMucTheoTen ?? Array.Empty<string>())
+        var a = _rt.XetThuMucApp();   // #1506: chưa xét xong người ký ⇒ chưa báo con «mở lại»
+        var chua = a.Cho;
+        foreach (var c in chua.Count == 0 ? Enumerable.Empty<string>() : a.TheoTen ?? Array.Empty<string>())
             if (c.Split('|', 2) is { Length: 2 } x && daDuyet.Contains(x[0], StringComparer.OrdinalIgnoreCase) && HoSoAppKy.TrongDs(DanhSachApp.ChuanThuMuc(x[1]) + "\\", chua)) kq.Add(x[0]);
         var (bay, quet) = (Environment.TickCount64, _rt.LuotQuet);
         lock (_k)

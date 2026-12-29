@@ -21,6 +21,10 @@ public static class Authenticode
     /// <summary>Mã riêng: không gọi được WinVerifyTrust (không phải Windows / ngoại lệ interop).</summary>
     public const int LoiGoi = -1;
 
+    /// <summary>Chỉ mã «không có chữ ký» trên tệp đọc được mới là không ký; mã khác (hỏng, hết hạn, chưa kiểm được chuỗi…) hoặc không đọc được chứng chỉ ⇒ chưa kết luận.</summary>
+    public static TrangThaiKy XepMa(int ma, bool docDuoc, bool coChungChi) =>
+        !docDuoc ? TrangThaiKy.Loi : ma == 0 ? coChungChi ? TrangThaiKy.DaKy : TrangThaiKy.Loi : ma == KhongCoChuKy ? TrangThaiKy.KhongKy : TrangThaiKy.Loi;
+
     /// <summary>
     /// Mã WinVerifyTrust (0 = chữ ký hợp lệ, chuỗi tới gốc tin cậy).
     /// <paramref name="coMang"/> = false: không kiểm thu hồi, chỉ dùng bộ nhớ đệm URL (vòng đóng app 5 giây/lần không chờ mạng).

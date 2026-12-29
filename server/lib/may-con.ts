@@ -365,7 +365,7 @@ export const LENH_GO_TAY_APPLOCKER =
   "$f=\"$env:TEMP\\aiigrow-applocker.xml\"; $p.Save($f); Set-AppLockerPolicy -XmlPolicy $f -ErrorAction Stop";
 
 /** `lapPhut`: cùng máy (+ cùng bé) đã có sự kiện loại này trong N phút ⇒ chỉ ghi nhật ký, không báo lại (Con mở / đóng hộp nhiều lần). */
-const SU_KIEN_MAY: Record<string, { muc: "thong_tin" | "chu_y" | "nghiem_trong" | null; cau: (ten: string) => string; lapPhut?: number }> = {
+const SU_KIEN_MAY: Record<string, { muc: "thong_tin" | "chu_y" | "nghiem_trong" | null; cau: (ten: string, chiTiet: Record<string, unknown>) => string; lapPhut?: number }> = {
   lech_gio: { muc: "chu_y", cau: (t) => `Có dấu hiệu đổi giờ hệ thống trên ${t}` },
   thu_go: { muc: "nghiem_trong", cau: (t) => `Có người thử gỡ AiiGrow trên ${t}` },
   // 14/11 (con-ngay-thuong 24, con-cai-mac 60 — FR-01.05): Con bấm «Thoát AiiGrow…» ⇒ máy hỏi mã 6 số của Ba Mẹ; Ba Mẹ được báo ngay.
@@ -396,6 +396,8 @@ const SU_KIEN_MAY: Record<string, { muc: "thong_tin" | "chu_y" | "nghiem_trong" 
   // #683 (+#727 C: cả agent-android, chiTiet.nenTang="android"): tự cập nhật lỗi (bộ cài lỗi / khôi phục bản cũ / không giao được bộ cài) — mỗi bản một lần; agent tự thử lại (1 giờ → 4 giờ → 24 giờ).
   // chiTiet: { ban, dangChay, lan, lyDo }
   cap_nhat_loi: { muc: "chu_y", cau: (t) => `AiiGrow trên ${t} chưa tự cập nhật được lên bản mới — máy vẫn chạy bản cũ, AiiGrow sẽ tự thử lại` },
+  // App Ba Mẹ đã cho mà máy chưa kiểm được chữ ký nên còn đóng — agent báo một lần mỗi app, vẫn tự thử lại. chiTiet: { app }
+  app_chua_mo: { muc: "chu_y", cau: (t, c) => `${/^[^\p{Cc}<>"|/\\]{1,80}$/u.test(String(c.app ?? "")) ? `App ${c.app}` : "Một app"} Ba Mẹ đã cho chưa mở được trên ${t}: máy chưa kiểm được chữ ký của app. AiiGrow vẫn đang thử lại. Nếu con cần dùng ngay, Ba Mẹ cài lại app giúp con` },
   // GỠ TỪ XA gặp trục trặc (agent báo trước khi máy rời gia đình) — Ba Mẹ cần thấy để biết chưa gỡ xong sạch:
   go_loi_applocker: {
     muc: "chu_y",
@@ -422,7 +424,7 @@ export async function nhanSuKien(may: May, con: string | null, ds: SuKienVao[]) 
     const lap = !!dn.lapPhut && !!(await one(`select 1 from events where device_id = $1 and loai = $2 and child_id is not distinct from $3
       and created_at > now() - make_interval(mins => $4::int)`, [may.id, `may_${loai}`, con, dn.lapPhut]));
     await ghiSuKien(may.family_id, `may_${loai}`, { ...chiTiet, ma, luc, ...(lap ? { lap: true } : {}) }, { con, may: may.id });
-    if (dn.muc && !lap) await canhBao(may.family_id, `may_${loai}`, dn.muc, dn.cau(may.name), { con, may: may.id, khoa: `may_${loai}:${may.id}:${ma}`, chiTiet: { ...chiTiet, luc } });
+    if (dn.muc && !lap) await canhBao(may.family_id, `may_${loai}`, dn.muc, dn.cau(may.name, chiTiet), { con, may: may.id, khoa: `may_${loai}:${may.id}:${ma}`, chiTiet: { ...chiTiet, luc } });
     moi++;
   }
   return moi;

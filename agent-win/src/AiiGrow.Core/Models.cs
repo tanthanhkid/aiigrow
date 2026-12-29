@@ -99,6 +99,8 @@ public sealed class Policy
     public double? PlayOfflineMinutes { get; set; }
     /// <summary>0.2.6: app / trang Giải trí Ba Mẹ đã xếp (chữ thường: .exe hoặc tên miền) — Grow cho Con chọn khi bấm «Chơi bằng sao» (máy chủ: windows.playChoices).</summary>
     public List<string> PlayChoices { get; set; } = new();
+    /// <summary>Mọi app «Tính phút» Ba Mẹ đã cho; máy chủ chỉ gửi khi <see cref="PlayChoices"/> không chứa hết (dong-bo.windows.appDaCho).</summary>
+    public List<string> AppDaCho { get; set; } = new();
     /// <summary>25/10: app Ba Mẹ đặt «Chặn» kèm định danh thật của máy này (dong-bo.windows.blockedApps — ChanAppThat.cs). Áp khi «chan», mọi mode.</summary>
     public List<AppBiChan> BlockedApps { get; set; } = new();
     /// <summary>Số dư sao Con thấy (dong-bo.windows.sao) — 15/11: ÂM khi đang nợ Ba Mẹ; null = máy chủ cũ / máy chung chưa chọn bé.</summary>
@@ -421,6 +423,8 @@ public sealed class AgentConfig
     public List<HoSoThuMuc>? HoSoAppKy { get; set; }
     /// <summary>#1506: app đã thêm đã xét xong người ký mà theo luật thư mục (<see cref="Core.HoSoAppKy.KhoaXet"/>); null = chưa có sổ (vừa lên từ bản cũ).</summary>
     public List<string>? AppDaXetKy { get; set; }
+    /// <summary>App đã báo Ba Mẹ «chưa xét được người ký» (<see cref="HanBaoLoiKy"/>) — mỗi app một lần.</summary>
+    public List<string>? AppLoiKyDaBao { get; set; }
     /// <summary>#1136: câu trả lời «Con còn nhiệm vụ nào chưa làm không?» chưa gửi được (mất mạng) — gửi bù khi đồng bộ được (<see cref="HangNhiemVuCho"/>).</summary>
     public List<TraLoiNhiemVu> NhiemVuCho { get; set; } = new();
     /// <summary>#1136: `hoiNhiemVu` cuối đã biết của từng bé (theo lượt dong-bo của bé đó) — máy chung đổi bé lúc mất mạng vẫn biết có hỏi không.</summary>

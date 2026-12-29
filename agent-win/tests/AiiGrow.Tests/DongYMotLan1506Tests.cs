@@ -133,8 +133,8 @@ public class DongYMotLan1506Tests
     private List<HoSoThuMuc> TaoSo(IEnumerable<HoSoThuMuc>? cu, ref List<string>? so, out bool thieu, Func<IReadOnlyList<string>, IReadOnlyDictionary<string, ExeKy>>? al = null, Func<string, bool>? doc = null)
     {
         var luot = new List<string>();
-        var ds = HoSoAppKy.Tao(cu, TheoTen, Tap("zalo.exe"), Win, LietKe, Ky, al ?? Al, out thieu, Bam, doc ?? (_ => true), luot);
-        so = HoSoAppKy.SoDaXet(so, luot, TheoTen, Tap("zalo.exe"));
+        var ds = HoSoAppKy.Tao(cu, TheoTen, Tap("zalo.exe"), Win, LietKe, Ky, al ?? Al, out thieu, Bam, doc ?? (_ => true), luot, so);
+        so = HoSoAppKy.SoDaXet(so, luot, Tap("zalo.exe"));
         return ds;
     }
 
@@ -177,7 +177,7 @@ public class DongYMotLan1506Tests
         Assert.False(thieu);
         Assert.True(MoCaThuMuc(ds, so));
         Assert.True(MoCaThuMuc(null, null));                                                          // chưa có sổ (vừa lên bản mới) ⇒ như cũ
-        Assert.Empty(HoSoAppKy.SoDaXet(so, Array.Empty<string>(), TheoTen, Tap("chrome.exe")));       // Ba Mẹ bỏ app
+        Assert.Empty(HoSoAppKy.SoDaXet(so, Array.Empty<string>(), Tap("chrome.exe")));       // Ba Mẹ bỏ app
         Assert.Empty(HoSoAppKy.ChuaXet(new[] { @"x.exe|C:\Program Files\X" }, null, new List<string>(), Tap("x.exe"), Win));   // Program Files: con không ghi được
     }
 

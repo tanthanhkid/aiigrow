@@ -162,17 +162,38 @@ public sealed class AgentRuntime
     public volatile IReadOnlyList<HoSoThuMuc>? HoSoAppKy;
     /// <summary>#1506: sổ app đã xét người ký; đặt SAU <see cref="HoSoAppKy"/>. null = vừa lên từ bản cũ, chưa có sổ.</summary>
     public volatile IReadOnlyList<string>? AppDaXetKy;
-    private volatile IReadOnlyList<string> _thuMucChuaXet = Array.Empty<string>();
-    /// <summary>Thư mục của app vừa thêm mà chưa xét xong người ký, cùng hồ sơ người ký đọc cùng lúc.</summary>
-    public (IReadOnlyList<string> ChuaXet, IReadOnlyList<HoSoThuMuc>? HoSo) XetThuMucApp()
+    /// <summary>Thư mục trùng tên app đã thêm mà không phải app đó (lượt xét gần nhất); đặt TRƯỚC <see cref="AppDaXetKy"/>.</summary>
+    public volatile IReadOnlyList<string> ThuMucXinRieng = Array.Empty<string>();
+    private volatile ThuMucApp _thuMucApp = ThuMucApp.Trong;
+    private static string WinDir => Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+
+    /// <summary>Luật thư mục của app đã thêm, mọi phần từ một lần đọc <see cref="ThuMucTheoTen"/> (đọc danh sách trước, kết quả xét sau: kết quả không bao giờ cũ hơn danh sách).</summary>
+    public ThuMucApp XetThuMucApp()
     {
-        var daXet = AppDaXetKy;
+        var theoTen = ThuMucTheoTen;
+        var so = AppDaXetKy;
         var hoSo = HoSoAppKy;
-        var chua = Core.HoSoAppKy.ChuaXet(ThuMucTheoTen, hoSo, daXet, MucDaDuyetMoiBe(), Environment.GetFolderPath(Environment.SpecialFolder.Windows));
-        var moi = chua.Except(_thuMucChuaXet, StringComparer.OrdinalIgnoreCase).Any();
-        _thuMucChuaXet = chua;
+        var a = Core.HoSoAppKy.Chup(theoTen, hoSo, so, ThuMucXinRieng, TenXetKy().Ten, WinDir);
+        var moi = a.Cho.Except(_thuMucApp.Cho, StringComparer.OrdinalIgnoreCase).Any();
+        _thuMucApp = a;
         if (moi && _quetNgay.CurrentCount == 0) _quetNgay.Release();   // gọi luồng quét app dậy xét ngay
-        return (chua, hoSo);
+        return a;
+    }
+
+    /// <summary>Tên phải xét người ký: mục Ba Mẹ đã cho + tên gộp của chúng (<see cref="ChanAppThat.MoRongTen"/>, đúng như lúc áp luật). ChinhCua: tên gộp → mục đã cho.</summary>
+    public (HashSet<string> Ten, Func<string, string?> ChinhCua) TenXetKy()
+    {
+        var goc = MucDaDuyetMoiBe();
+        var chinh = MucChinh;
+        return (ChanAppThat.MoRongTen(goc, chinh).ToHashSet(StringComparer.OrdinalIgnoreCase), t => !goc.Contains(t) && chinh != null && chinh.TryGetValue(t, out var c) ? c : null);
+    }
+
+    /// <summary>Tệp mang tên app đã thêm nhưng không được nhận là app đó (đã xét xong) ⇒ con xin riêng.</summary>
+    public bool PhaiXinRieng(string path)
+    {
+        var a = _thuMucApp;
+        return !Core.HoSoAppKy.TrongDs(path, a.Cho) && Core.HoSoAppKy.XetDuong(path, a, TenXetKy().Ten, WinDir, GiamSatExePhu.KyHopLe) == false
+            && GiamSatExePhu.XemKy(path).TrangThai != TrangThaiKy.Loi;
     }
     private GiamSatBoCai? _boCai;
     /// <summary>#1482: tệp .exe con tải về, duyệt theo băm.</summary>
@@ -189,10 +210,9 @@ public sealed class AgentRuntime
     }
     public void GhiLuotQuet(long batDau, long xong) { Volatile.Write(ref _quetBatDau, batDau); Volatile.Write(ref _quetXong, xong); }
     public Task ChoQuetLai(TimeSpan t, CancellationToken ct) => _quetNgay.WaitAsync(t, ct);
-    /// <summary>#1483: <see cref="Core.HoSoAppKy.Xet"/> với hồ sơ hiện tại.</summary>
+    /// <summary>#1483: <see cref="Core.HoSoAppKy.XetDuong"/> với hồ sơ hiện tại.</summary>
     public bool? XetHoSo(string path, ISet<string> allowed) =>
-        Core.HoSoAppKy.Xet(path, HoSoAppKy, allowed, Environment.GetFolderPath(Environment.SpecialFolder.Windows), GiamSatExePhu.KyHopLe)
-            ?? (Core.HoSoAppKy.TrongDs(path, _thuMucChuaXet) ? false : (bool?)null);
+        Core.HoSoAppKy.XetDuong(path, _thuMucApp, allowed, WinDir, GiamSatExePhu.KyHopLe);
     /// <summary>#422: app đã cài theo lần quét gần nhất (mục + tên) — lưới «App trên máy» của hộp «Xin thêm app / web» (PipeCmd.AppMay). null = chưa quét.</summary>
     public volatile IReadOnlyList<AppTrenMay>? AppMay;
     /// <summary>05/11 (L11): bài nộp lúc mất mạng đang chờ gửi (BaiChoMang, mỗi bài một tệp). PipeServer / AgentWorker cập nhật số đếm.</summary>
@@ -260,7 +280,8 @@ public sealed class AgentRuntime
             }
             // #1506: vừa lên từ bản chưa có sổ ⇒ app đang dùng coi như đã xét; máy mới (chưa quét lần nào) bắt đầu bằng sổ rỗng
             if (AppDaXetKy == null)
-                AppDaXetKy = Config?.AppDaXetKy ?? (Config?.ThuMucTheoTen == null ? new List<string>() : _policy == null ? null : Core.HoSoAppKy.SoLucNangCap(Config.ThuMucTheoTen, MucDaDuyetMoiBe()));
+                AppDaXetKy = Config?.AppDaXetKy is { } sx && sx.Contains(Core.HoSoAppKy.DauSo) ? sx
+                    : Config?.ThuMucTheoTen == null ? new List<string> { Core.HoSoAppKy.DauSo } : _policy == null ? null : SoNangCap(Config.ThuMucTheoTen);
             _cheDo = AiiGrow.Core.CheDoHieuLuc.Chon(_policy?.CheDo, Config?.CheDo, MoCoi.La(Config, DateTimeOffset.UtcNow));
             // quỹ đã đếm cho đúng Policy đang giữ (dịch vụ khởi động lại lúc mất mạng vẫn trừ đúng)
             if (Config?.QuyDem is { } qd)
@@ -505,6 +526,13 @@ public sealed class AgentRuntime
                 if (be != _policyBe) tap.UnionWith(XinThemChonView.MucDaDuyet(DocGoi(be, goi)));
             return tap;
         }
+    }
+
+    /// <summary>Sổ xét người ký khi vừa lên từ bản chưa có sổ, hoặc sổ của bản trước.</summary>
+    public List<string> SoNangCap(IReadOnlyList<string>? theoTen)
+    {
+        var (ten, chinhCua) = TenXetKy();
+        return Core.HoSoAppKy.SoLucNangCap(theoTen, ten, Config?.AppDaXetKy, chinhCua, HoSoAppKy, WinDir);
     }
 
     /// <summary>Policy để THỰC THI (AppLocker + đóng app): Policy cuối, trừ app chơi khi đoạn chơi offline đã vượt ngưỡng (<see cref="PhienOffline.ApDung"/>).</summary>

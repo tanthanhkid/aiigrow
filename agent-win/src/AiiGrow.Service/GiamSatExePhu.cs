@@ -20,7 +20,7 @@ public sealed class GiamSatExePhu
     private long _lanSau;
     private bool _daBaoLoi;
     private readonly Dictionary<string, long> _daBao = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly Dictionary<string, (DauTep Dau, long Luc, (string O, string Product, string? Goc)? Kq)> _ky = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, (DauTep Dau, long Luc, TrangThaiKy TrangThai, (string O, string Product, string? Goc)? Kq)> _ky = new(StringComparer.OrdinalIgnoreCase);
 
     public GiamSatExePhu(ILogger log, AgentRuntime rt, AppLockerController locker) { _log = log; _rt = rt; _locker = locker; }
 
@@ -249,16 +249,19 @@ public sealed class GiamSatExePhu
         if (allowed.Contains(ten)) _rt.XinQuetLai("chan:" + path);
         _rt.BoCai.GhiBiChan(path);
         var trongDs = allowed.Contains(ten);
+        // mang tên app đã thêm mà không phải app đó ⇒ con xin riêng đúng tệp này, không báo «đợi một chút»
+        var xinRieng = trongDs && _rt.PhaiXinRieng(path);
         // #1506: app đã cài mà Ba Mẹ đã bỏ khỏi danh sách (hoặc chưa cho) ⇒ hộp xin, không để con chỉ thấy bảng của Windows
         if (!trongDs && !BoCaiDuyet.NenBaoCon(path, winDir) && _rt.TenDaCai?.Contains(ten) == true && TrongThuMucApp(ten, path) && NenBao("daCai:" + path)) { _rt.RecordBlocked(ten, ten[..^4]); return; }
-        if (trongDs && TrongThuMucApp(ten, path)) { BaoDoi(path, allowed); return; }
-        if (!BoCaiDuyet.NenBaoCon(path, winDir)) return;
+        if (trongDs && !xinRieng && TrongThuMucApp(ten, path)) { BaoDoi(path, allowed); return; }
+        if (!xinRieng && !BoCaiDuyet.NenBaoCon(path, winDir)) return;
         var t = _rt.Config?.TepBiChan?.FirstOrDefault(x => string.Equals(x.DuongDan, path, StringComparison.OrdinalIgnoreCase));
         if (t != null && BoCaiDuyet.DaDuyet(t, _rt.BoCai.LuatNay.Sha))   // đã duyệt đúng tệp này, luật đang áp
         {
             if (NenBao("doi:" + path)) { _rt.RequestSyncSoon(); _rt.RecordBlocked(ten, ten[..^4], daDongY: true); }
             return;
         }
+        if (xinRieng && !NenBao("xinRieng:" + path)) return;
         _rt.RecordBlocked(ten, ten[..^4]);
     }
 
@@ -370,17 +373,32 @@ public sealed class GiamSatExePhu
     }
 
     /// <summary>O= của người ký + ProductName khi chữ ký Authenticode HỢP LỆ (WinVerifyTrust không mạng); không ký / hỏng ⇒ null. Nhớ theo <see cref="DauTep"/> (#1214: không chỉ cỡ + giờ sửa).</summary>
-    public static (string O, string Product, string? Goc)? KyHopLe(string path)
+    public static (string O, string Product, string? Goc)? KyHopLe(string path) => XemKy(path).Kq;
+
+    /// <summary>Quên các lần kiểm lỗi ⇒ lượt xét tới kiểm lại thật.</summary>
+    public static void QuenKyLoi() { lock (_ky) foreach (var p in _ky.Where(x => x.Value.TrangThai == TrangThaiKy.Loi).Select(x => x.Key).ToList()) _ky.Remove(p); }
+
+    private static bool DocDuoc(string p)
     {
-        if (DauTep.Doc(path) is not { } dau) return null;
+        try { using var f = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// <summary>Chữ ký của tệp, kèm đã kiểm tới kết luận chưa (<see cref="Authenticode.XepMa"/>).</summary>
+    public static (TrangThaiKy TrangThai, (string O, string Product, string? Goc)? Kq) XemKy(string path)
+    {
+        if (DauTep.Doc(path) is not { } dau) return (TrangThaiKy.Loi, null);
         lock (_ky)
-            if (_ky.TryGetValue(path, out var c) && DauTep.DungLai(c.Dau, c.Luc, dau, Environment.TickCount64)) return c.Kq;
+            if (_ky.TryGetValue(path, out var c) && DauTep.DungLai(c.Dau, c.Luc, dau, Environment.TickCount64)) return (c.TrangThai, c.Kq);
+        var trangThai = TrangThaiKy.Loi;
         (string O, string Product, string? Goc)? kq = null;
         try
         {
-            if (Authenticode.MaWinTrust(path, coMang: false) == 0)
+            var ma = Authenticode.MaWinTrust(path, coMang: false);
+            using var cert = ma == 0 ? Authenticode.ChungChiNguoiKy(path) : null;
+            trangThai = Authenticode.XepMa(ma, DocDuoc(path), cert != null);
+            if (ma == 0)
             {
-                using var cert = Authenticode.ChungChiNguoiKy(path);
                 var o = ExePhuAppLocker.GiaTriO(cert?.Subject);
                 var vi = FileVersionInfo.GetVersionInfo(path);
                 var prod = vi.ProductName?.Trim();
@@ -388,13 +406,13 @@ public sealed class GiamSatExePhu
                     string.IsNullOrWhiteSpace(vi.OriginalFilename) ? null : vi.OriginalFilename.Trim());
             }
         }
-        catch { kq = null; }
+        catch { kq = null; trangThai = TrangThaiKy.Loi; }
         lock (_ky)
         {
             if (_ky.Count > 500) _ky.Clear();
-            _ky[path] = (dau, Environment.TickCount64, kq);
+            _ky[path] = (dau, Environment.TickCount64, trangThai, kq);
         }
-        return kq;
+        return (trangThai, kq);
     }
 
     private bool NenBao(string khoa)

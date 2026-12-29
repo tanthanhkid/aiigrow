@@ -146,9 +146,9 @@ public static class DongYMotLan
     public static bool ChiTheoBam(KhopTenTep khop, bool conGhiDuoc) => khop == KhopTenTep.KhongCoTen && conGhiDuoc;
     /// <summary>Đổi khi nội dung tệp đổi — khỏi chép + băm lại một tệp đã báo.</summary>
     public static string DauTep(string duong, long dai, DateTime suaUtc) => $"{dai}|{suaUtc.Ticks}|{duong.ToLowerInvariant()}";
-    /// <summary>Bản mới của app chỉ được cho theo băm: cùng tên mục, chưa báo. Người ký rộng (Microsoft) thì không theo bản mới.</summary>
+    /// <summary>Bản mới của app chỉ được cho theo băm: cùng tên mục, chưa báo. Người ký nhiều app (Microsoft, Google) thì không theo bản mới.</summary>
     public static bool LaBanMoi(AppThat a, MocBoCai m, string? o, string dau) =>
-        m.Xong && m.MucTheoBam != null && !BoCaiDuyet.NguoiKyRong(o) && a.Muc.Equals(m.MucTheoBam, StringComparison.OrdinalIgnoreCase) && m.BanDaBao?.Contains(dau) != true;
+        m.Xong && m.MucTheoBam != null && !HoSoAppKy.NguoiKyNhieuApp(o) && a.Muc.Equals(m.MucTheoBam, StringComparison.OrdinalIgnoreCase) && m.BanDaBao?.Contains(dau) != true;
     public static void NhoBan(MocBoCai m, string muc, string dau, string sha)
     {
         m.MucTheoBam = muc;
