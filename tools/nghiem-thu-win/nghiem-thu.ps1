@@ -120,8 +120,7 @@ function ChepLog($nhan) {
   if (Test-Path $DataDir) { Get-ChildItem $DataDir -Filter *.log -ErrorAction SilentlyContinue | Copy-Item -Destination $dich -Force -ErrorAction SilentlyContinue }
 }
 function DongLogDichVu([string]$mau, [datetime]$tu, [switch]$CaLogs) {
-  # -CaLogs: đọc cả thư mục logs\ (nhật ký thật của dịch vụ). Bước #741 chạy trên khay bản CŨ thì không dùng: thấy dòng log sớm là nó bỏ lượt bấm đưa Edge
-  # lên trước, hộp nổi của khay cũ giữ tiêu điểm và khay cũ không gõ được địa chỉ vào tab (741.2 lúc được lúc không)
+  # -CaLogs: đọc cả thư mục logs\ (nhật ký thật của dịch vụ), dùng cho #1487. Bước #741 để nguyên cách đọc cũ.
   # dòng log dịch vụ khớp $mau (regex) — đọc mọi *.log của ProgramData\AiiGrow, chỉ tệp sửa sau $tu (log cũ không đếm)
   if (-not (Test-Path $DataDir)) { return @() }
   @(Get-ChildItem $DataDir -Filter *.log -Recurse:$CaLogs -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $tu } |
