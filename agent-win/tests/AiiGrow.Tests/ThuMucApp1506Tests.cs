@@ -14,6 +14,7 @@ public class ThuMucApp1506Tests
     {
         public readonly Dictionary<string, (string O, string Product, string? Goc)?> Tep = new(StringComparer.OrdinalIgnoreCase);
         public readonly HashSet<string> Loi = new(StringComparer.OrdinalIgnoreCase), KhongTin = new(StringComparer.OrdinalIgnoreCase);
+        public readonly HashSet<string> LuatLoi = new(StringComparer.OrdinalIgnoreCase);   // chữ ký hợp lệ mà chưa đọc được luật lẫn băm AppLocker
         public readonly HanLoiKy Han = new(), HanTep = new();
         public long Tick = 1_000;
         public List<string> BaoBaMe = new();
@@ -27,7 +28,7 @@ public class ThuMucApp1506Tests
         private string? Chinh(string t) => !Goc.Contains(t) && TenGop.TryGetValue(t, out var c) ? c : null;
         public (string O, string Product, string? Goc)? Ky(string p) => !Loi.Contains(p) && !KhongTin.Contains(p) && Tep.TryGetValue(p, out var k) ? k : null;
         private IReadOnlyList<string> LietKe(string d) => Tep.Keys.Where(k => DanhSachApp.Trong(k, d)).ToList();
-        private IReadOnlyDictionary<string, ExeKy> Al(IReadOnlyList<string> ds) => ds.ToDictionary(p => p, p => new ExeKy { Publisher = $"O={Ky(p)!.Value.O.ToUpperInvariant()}, C=VN", Product = Ky(p)!.Value.Product, Binary = Ky(p)!.Value.Goc ?? "" }, StringComparer.OrdinalIgnoreCase);
+        private IReadOnlyDictionary<string, ExeKy> Al(IReadOnlyList<string> ds) => ds.Where(p => !LuatLoi.Contains(p)).ToDictionary(p => p, p => new ExeKy { Publisher = $"O={Ky(p)!.Value.O.ToUpperInvariant()}, C=VN", Product = Ky(p)!.Value.Product, Binary = Ky(p)!.Value.Goc ?? "" }, StringComparer.OrdinalIgnoreCase);
         public ThuMucApp Chup() => HoSoAppKy.Chup(TheoTen, HoSo, So, XinRieng, Duyet, Win);
 
         public May Them(string thuMuc, string ten, string? o, string sanPham = "App A")
@@ -39,7 +40,7 @@ public class ThuMucApp1506Tests
         public bool Quet()
         {
             var luot = new List<string>(); var xin = new List<string>();
-            HoSo = HoSoAppKy.Tao(HoSo, TheoTen, Duyet, Win, LietKe, Ky, Al, out var thieu, p => Ky(p) is { } k ? (k.O, k.Product, "0x" + new string('A', 64), 9L) : null, p => !Loi.Contains(p), luot, So, Chinh, xin,
+            HoSo = HoSoAppKy.Tao(HoSo, TheoTen, Duyet, Win, LietKe, Ky, Al, out var thieu, p => !LuatLoi.Contains(p) && Ky(p) is { } k ? (k.O, k.Product, "0x" + new string('A', 64), 9L) : null, p => !Loi.Contains(p), luot, So, Chinh, xin,
                 KhongTin.Contains, d => XinRieng.Contains(d) || Han.Qua(d, Tick), BaoBaMe = new());
             Han.HetLuot();
             So = HoSoAppKy.SoDaXet(So, luot, Duyet); XinRieng = xin;
@@ -366,6 +367,30 @@ public class ThuMucApp1506Tests
         if (sanPham == "") return;
         m.Loi.Clear(); m.Tep[A + @"\a.exe"] = (Hang, "App A", "a.exe"); m.Quet();
         Assert.True(m.ChayDuoc(A)); Assert.True(m.ChayDuoc(B));
+    }
+
+    [Theory]
+    [InlineData(false, false), InlineData(false, true), InlineData(true, false), InlineData(true, true)]
+    public void ChoCoTruocKyHopLe_ChuaDocDuocLuat_BanKhongKyDoiRoiPhaiXinRieng(bool sauXetDau, bool quaHan)
+    {
+        const string truoc = A, sau = B;
+        var m = new May().Them(truoc, "a.exe", Hang); m.LuatLoi.Add(truoc + @"\a.exe"); m.Quet();
+        m.Tick += 1_000; m.Them(sau, "a.exe", null); if (sauXetDau) m.TheoTen.Reverse();
+        for (var i = 0; i < 3; i++) { m.Quet(); Assert.False(m.ChayDuoc(sau)); if (sauXetDau) { Assert.Contains(sau, m.Chup().Cho); Assert.DoesNotContain(sau, m.XinRieng); } }
+        if (quaHan) { m.Tick += HanLoiKy.SauMs; m.Quet(); m.Quet(); Assert.False(m.ChayDuoc(sau)); Assert.Empty(m.Chup().Cho); }
+        m.LuatLoi.Clear(); m.Quet(); m.Quet();
+        Assert.True(m.ChayDuoc(truoc)); Assert.False(m.ChayDuoc(sau)); Assert.Empty(m.Chup().Cho); Assert.True(m.PhaiXin(sau + @"\a.exe"));
+    }
+
+    [Theory]
+    [InlineData(false), InlineData(true)]
+    public void AppDangDung_ChoKhacKyHopLeChuaDocDuocLuat_KhongBiDong(bool dao)
+    {
+        const string dung = A, khac = B;
+        var m = new May().Them(dung, "a.exe", null); m.Quet();
+        m.Them(khac, "a.exe", Hang); if (dao) m.TheoTen.Reverse(); m.LuatLoi.Add(khac + @"\a.exe");
+        for (var i = 0; i < 4; i++) { m.Quet(); Assert.True(m.ChayDuoc(dung)); m.Tick += HanLoiKy.SauMs; }
+        m.LuatLoi.Clear(); m.Quet(); Assert.True(m.ChayDuoc(dung));
     }
 
     [Fact]

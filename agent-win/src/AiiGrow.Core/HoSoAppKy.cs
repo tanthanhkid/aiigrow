@@ -156,6 +156,8 @@ public static class HoSoAppKy
         void Bao(IEnumerable<string> ten) { foreach (var t in ten) if (loiKy != null && !loiKy.Contains(t) && !biet.ContainsKey(t) && !coCho.Contains(t) && !CoCho(t)) loiKy.Add(t); }
         void Treo(string thuMuc, List<string> ten, List<string> coExe)
         {
+            // chưa kết luận (chữ ký, luật hoặc băm AppLocker chưa đọc được) mà chưa có chỗ nào khác cùng tên đứng trước ⇒ ghi là chỗ có trước
+            foreach (var t in coExe.Where(t => !soCu.Contains(KhoaXet(t, thuMuc)) && !DongOChoKhac(t, thuMuc) && CoTruoc(t, thuMuc).Count == 0)) daXet?.Add(KhoaCho(t, thuMuc));
             if (quaHan?.Invoke(thuMuc) != true) { cho.UnionWith(ten); return; }
             xinRieng?.Add(thuMuc);
             Bao(ten);
@@ -166,11 +168,11 @@ public static class HoSoAppKy
         // app đã cho nằm ở thư mục KHÁC mà máy không tin được chữ ký (kể cả thư mục đó đã bị xoá) ⇒ thư mục này không phải chỗ Ba Mẹ đã thấy
         // (hai thư mục cùng bị đóng từ đầu ⇒ không loại lẫn nhau)
         bool DongOChoKhac(string t, string thuMuc) => !soCu.Contains(KhoaDong(t, thuMuc)) && soCu.Any(x => x.StartsWith(t + "|" + DauDong, Oic) && !x.Equals(KhoaDong(t, thuMuc), Oic));
-        // chỗ cùng tên có TRƯỚC thư mục này mà lúc đó chưa kiểm xong chữ ký; cùng thấy một lượt ⇒ không chỗ nào có trước
+        // chỗ cùng tên có TRƯỚC thư mục này mà lúc đó chưa kết luận xong; cùng thấy một lượt ⇒ không chỗ nào có trước
         List<string> CoTruoc(string t, string thuMuc) => soCu.Contains(KhoaCho(t, thuMuc)) ? new() : soCu.Where(x => x.StartsWith(t + "|" + DauCho, Oic)).ToList();
         bool TepLoi(string t, IEnumerable<string> tep) => xetDuoc != null && tep.Any(p => BoCaiDuyet.TenTep(p) == t && ky(p) == null && !xetDuoc(p));
         bool ConCho(string t, string khoa) => nhom.FirstOrDefault(g => KhoaCho(t, g.ThuMuc) == khoa) is { ThuMuc: not null } g && !ho.ContainsKey(g.ThuMuc) && !soCu.Contains(KhoaXet(t, g.ThuMuc))
-            && (!g.Tep.Any(p => BoCaiDuyet.TenTep(p) == t) || TepLoi(t, g.Tep)) && quaHan?.Invoke(g.ThuMuc) != true;
+            && (!g.Tep.Any(p => BoCaiDuyet.TenTep(p) == t) || TepLoi(t, g.Tep) || g.Tep.Any(p => BoCaiDuyet.TenTep(p) == t && ky(p) != null)) && quaHan?.Invoke(g.ThuMuc) != true;
         KetQuaTen XetTen(string t, string thuMuc, IReadOnlyList<string> tep)
         {
             var cua = tep.Where(p => BoCaiDuyet.TenTep(p) == t).ToList();
@@ -203,7 +205,6 @@ public static class HoSoAppKy
                 if (coTep.Count == 0 || kq.Any(x => x.Kq == KetQuaTen.ChuaRo)) {
                     thieu = true;
                     if (dangMo) continue;
-                    foreach (var t in coTep.Where(t => TepLoi(t, g.Tep) && !DongOChoKhac(t, g.ThuMuc) && CoTruoc(t, g.ThuMuc).Count == 0)) daXet?.Add(KhoaCho(t, g.ThuMuc));
                     Treo(g.ThuMuc, g.Ten, coTep);
                     continue;
                 }   // chưa đọc được exe / chữ ký ⇒ chưa xét xong
@@ -266,7 +267,7 @@ public static class HoSoAppKy
     public static string KhoaXet(string ten, string thuMuc) => ten.Trim().ToLowerInvariant() + "|" + DanhSachApp.ChuanThuMuc(thuMuc).ToLowerInvariant();
 
     private const char DauDong = '!', DauCho = '?';
-    /// <summary>Mục trong sổ: chỗ này từng chưa kiểm xong chữ ký khi chưa có chỗ nào khác cùng tên.</summary>
+    /// <summary>Mục trong sổ: chỗ này từng chưa kết luận xong khi chưa có chỗ nào khác cùng tên.</summary>
     private static string KhoaCho(string ten, string thuMuc) => KhoaXet(ten, thuMuc).Insert(ten.Trim().Length + 1, DauCho.ToString());
     /// <summary>Mục trong sổ: app đã cho ở thư mục này còn đóng vì không tin được chữ ký.</summary>
     private static string KhoaDong(string ten, string thuMuc) => KhoaXet(ten, thuMuc).Insert(ten.Trim().Length + 1, DauDong.ToString());
