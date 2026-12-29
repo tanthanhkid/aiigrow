@@ -712,10 +712,14 @@ KichBan 'KB13' 'Đồng ý bộ cài: app của nó dùng được, tệp mang t
     Set-Content -Encoding utf8 $maBo '[assembly: System.Reflection.AssemblyProduct("VeTranh13")] class P { static void Main() { System.Console.WriteLine("cai"); } }'
     Set-Content -Encoding utf8 $maX 'class P { static void Main() { System.Console.WriteLine("x"); } }'
     $tam = Join-Path $ThuMucLog 'vetranh13.exe'
+    # tệp KHÁC app chính: cùng người ký, cùng tên sản phẩm, tên gốc riêng. Không dùng bản chép của app chính — luật theo người ký nhận đúng app đó ở mọi chỗ, đặt tên nào cũng vậy
+    $phu = Join-Path $ThuMucLog 'phu13.exe'; $maPhu = Join-Path $ThuMucLog 'kb13-phu.cs'
+    Set-Content -Encoding utf8 $maPhu '[assembly: System.Reflection.AssemblyProduct("VeTranh13")] class P { static void Main() { System.Console.WriteLine("phu"); } }'
+    & $csc /nologo /target:exe "/out:$phu" $maPhu | Out-Null
     & $csc /nologo /target:exe "/out:$tam" $ma | Out-Null; & $csc /nologo /target:exe "/out:$bo" $maBo | Out-Null; & $csc /nologo /target:exe "/out:$x" $maX | Out-Null
     $cc = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=E2E Hang C, O=E2E Hang C, L=Ha Noi, C=VN' -CertStoreLocation 'Cert:\LocalMachine\My' -NotAfter (Get-Date).AddDays(2)
     $kho = New-Object System.Security.Cryptography.X509Certificates.X509Store('Root', 'LocalMachine'); $kho.Open('ReadWrite'); $kho.Add($cc); $kho.Close()
-    $ky = @($tam, $bo | ForEach-Object { "$((Set-AuthenticodeSignature -FilePath $_ -Certificate $cc -HashAlgorithm SHA256).Status)" })
+    $ky = @($tam, $bo, $phu | ForEach-Object { "$((Set-AuthenticodeSignature -FilePath $_ -Certificate $cc -HashAlgorithm SHA256).Status)" })
     $thayX = KhaiApp13 'XeKhac13' 'Xe Khac 13' $x
     Dat '13.1' 'App khác có sẵn ở Program Files, chưa cho ⇒ bị chặn' (@($ky | Where-Object { $_ -ne 'Valid' }).Count -eq 0 -and [bool]$thayX -and (QuyetDinh13 $x) -like 'Denied*') "chữ ký $($ky -join ',') · $($thayX.duongDan) · $(QuyetDinh13 $x)"
 
@@ -734,7 +738,7 @@ KichBan 'KB13' 'Đồng ý bộ cài: app của nó dùng được, tệp mang t
     Dat '13.2' 'Ba Mẹ đồng ý bộ cài ⇒ máy ghi mốc các app đang có' ([bool]$moc -and @($moc.daCo) -contains 'muc:xekhac13.exe') "đã có $(@($moc.daCo).Count) mục"
     if (-not $moc) { return }
 
-    Copy-Item $tam $chep -Force
+    Copy-Item $phu $chep -Force
     $thayChep = KhaiApp13 'Zz13' 'Zz Muoi Ba' $chep
     Start-Sleep -Seconds 30; DongBoNgay; Start-Sleep -Seconds 15
     Dat '13.3' 'Tệp cùng người ký mang tên app khác ⇒ app kia không vào danh sách, vẫn bị chặn' ([bool]$thayChep -and @(MucCuaCon13) -notcontains 'xekhac13.exe' -and (QuyetDinh13 $x) -like 'Denied*') "máy thấy $($thayChep.duongDan) · app kia $(QuyetDinh13 $x) · bản chép $(QuyetDinh13 $chep)"
@@ -759,8 +763,11 @@ KichBan 'KB13' 'Đồng ý bộ cài: app của nó dùng được, tệp mang t
       $sau -ne $truoc
     }
     $lui = DongCuaSo13
+    # chấm khi app chính đã theo luật người ký (trạng thái lâu dài), không chấm lúc máy còn chưa xét xong
+    $hoSo13 = Cho { @((DocConfig).hoSoAppKy | Where-Object { @($_.ten) -contains 'vetranh13.exe' -and @($_.exe).Count -gt 0 }).Count -gt 0 } 240 5
     $dong = Cho { (QuyetDinh13 $chep) -like 'Denied*' } 240 10
-    Dat '13.7' 'Hết cửa sổ cài ⇒ tệp mang tên app khác bị chặn, app kia vẫn bị chặn, app chính của bộ cài vẫn mở được' ([bool]$lui -and [bool]$dong -and (QuyetDinh13 $x) -like 'Denied*' -and (QuyetDinh13 $app) -eq 'Allowed') "lùi mốc cửa sổ: $lui · bản chép $(QuyetDinh13 $chep) · app kia $(QuyetDinh13 $x) · app chính $(QuyetDinh13 $app)"
+    Dat '13.7' 'Hết cửa sổ cài ⇒ tệp mang tên app khác bị chặn, app kia vẫn bị chặn, app chính của bộ cài vẫn mở được' ([bool]$lui -and [bool]$hoSo13 -and [bool]$dong -and (QuyetDinh13 $x) -like 'Denied*' -and (QuyetDinh13 $app) -eq 'Allowed') "lùi mốc cửa sổ: $lui · app chính theo người ký: $([bool]$hoSo13) · tệp mang tên app khác $(QuyetDinh13 $chep) · app kia $(QuyetDinh13 $x) · app chính $(QuyetDinh13 $app)"
+    Copy-Item (Join-Path $ThuMucLog 'applocker-kb13.xml') (Join-Path $ThuMucLog 'applocker-kb13-7.xml') -Force
 
     # app không ghi tên nào: chỉ cho đúng tệp; tự cập nhật (tệp mới, cùng người ký, cùng chỗ) ⇒ mở được tiếp, không xin lại. Đóng cửa sổ cài trước nên chỉ có thể mở nhờ băm.
     Remove-Item "$goc\VeTranh13", "$goc\Zz13" -Recurse -Force; Remove-Item -LiteralPath $dirChep, $dirApp -Recurse -Force
