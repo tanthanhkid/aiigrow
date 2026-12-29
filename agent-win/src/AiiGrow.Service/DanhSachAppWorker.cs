@@ -52,7 +52,7 @@ public sealed class DanhSachAppWorker : BackgroundService
             if (duyet.Count == 0) return;   // chưa có luật ⇒ giữ hồ sơ đang có
             var coAl = !AppLockerKhaDung.LaBanHome(AppLockerKhaDung.DocEditionId());
             var hoSo = HoSoAppKy.Tao(_rt.HoSoAppKy, theoTen, duyet, Environment.GetFolderPath(Environment.SpecialFolder.Windows), LietKeExe, GiamSatExePhu.KyHopLe,
-                coAl ? ChuKyAppLocker.Doc : null, out var thieu);
+                coAl ? ChuKyAppLocker.Doc : null, out var thieu, coAl ? _rt.BoCai.BamExeCuaApp : null);
             _hoSoLoi = thieu ? _hoSoLoi + 1 : 0;
             _hoSoThuLai = thieu && _hoSoLoi <= 3 ? DateTimeOffset.UtcNow.AddMinutes(5) : null;
             if (thieu) _log.LogWarning("Chưa đọc đủ chữ ký AppLocker của app đã thêm (lần {n})", _hoSoLoi);

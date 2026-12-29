@@ -1,0 +1,122 @@
+using System.Xml.Linq;
+using AiiGrow.Core;
+
+namespace AiiGrow.Tests;
+
+/// <summary>#1506: app đã cài và đã được Ba Mẹ cho thì mở được mãi, kể cả exe ký số hợp lệ mà không ghi tên sản phẩm (Zalo-«bản»\Zalo.exe).</summary>
+public class DongYMotLan1506Tests
+{
+    private const string Win = @"C:\Windows", Sid = "S-1-5-21-1-2-3-1001";
+    private const string D = @"C:\Users\Be\AppData\Local\Programs\Zalo";
+    private const string Mo = D + @"\Zalo.exe", Trong = D + @"\Zalo-26.11.12\Zalo.exe", Game = D + @"\game.exe", KhongKy = D + @"\la.exe";
+    private const string Pub = "O=VNG CORPORATION, L=HO CHI MINH, C=VN";
+    private static readonly string[] TheoTen = { "zalo.exe|" + D };
+
+    private readonly Dictionary<string, (string O, string Product, string? Goc)?> _ky = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [Mo] = ("VNG Corporation", "Zalo", "Zalo.exe"), [Trong] = ("VNG Corporation", "", null), [Game] = ("Game Ltd", "", null), [KhongKy] = null,
+    };
+    private readonly Dictionary<string, string?> _bam = new(StringComparer.OrdinalIgnoreCase) { [Mo] = B('1'), [Trong] = B('2'), [Game] = B('3'), [KhongKy] = B('4') };
+
+    private static string B(char c) => "0x" + new string(c, 64);
+    private static ISet<string> Tap(params string[] a) => new HashSet<string>(a, StringComparer.OrdinalIgnoreCase);
+    private (string O, string Product, string? Goc)? Ky(string p) => _ky.TryGetValue(p, out var k) ? k : null;
+    private IReadOnlyList<string> LietKe(string d) => _ky.Keys.Where(k => DanhSachApp.Trong(k, d)).OrderBy(k => k.Count(c => c == '\\')).ToList();
+    private IReadOnlyDictionary<string, ExeKy> Al(IReadOnlyList<string> ds) => ds.ToDictionary(p => p, p => new ExeKy
+        { Publisher = Ky(p)!.Value.O == "VNG Corporation" ? Pub : $"O={Ky(p)!.Value.O.ToUpperInvariant()}, C=US", Product = Ky(p)!.Value.Product.ToUpperInvariant(), Binary = Ky(p)!.Value.Goc?.ToUpperInvariant() ?? "" }, StringComparer.OrdinalIgnoreCase);
+    private (string O, string Product, string Data, long Dai)? Bam(string p) =>
+        Ky(p) is { } k && _bam.TryGetValue(p, out var b) && b != null ? (k.O, k.Product, b, 100L) : null;
+    private List<HoSoThuMuc> Tao(IEnumerable<HoSoThuMuc>? cu, out bool thieu, string[]? theoTen = null, params string[] duyet) =>
+        HoSoAppKy.Tao(cu, theoTen ?? TheoTen, Tap(duyet.Length > 0 ? duyet : new[] { "zalo.exe" }), Win, LietKe, Ky, Al, out thieu, Bam);
+    private bool? Xet(string p, IEnumerable<HoSoThuMuc> ds, params string[] cho) => HoSoAppKy.Xet(p, ds, Tap(cho), Win, Ky);
+    private static List<string?> BamCua(IEnumerable<HoSoThuMuc> ds, params string[] cho) =>
+        HoSoAppKy.NgoaiLe(ds, Tap(cho)).Where(x => x.Name.LocalName == "FileHashCondition").Select(x => (string?)x.Element("FileHash")!.Attribute("Data")).ToList();
+
+    [Fact]
+    public void ExeCungNguoiKy_KhongGhiSanPham_VanDuocMo()
+    {
+        var ds = Tao(null, out var thieu);
+        Assert.False(thieu);
+        Assert.True(Xet(Trong, ds, "zalo.exe"));
+        Assert.Equal(new[] { B('2') }, BamCua(ds, "zalo.exe"));                                       // chỉ đúng tệp thiếu thông tin đi theo băm
+        Assert.False(Xet(Game, ds, "zalo.exe"));                                                      // khác người ký
+        Assert.False(Xet(KhongKy, ds, "zalo.exe"));                                                   // không ký
+        Assert.Empty(HoSoAppKy.NgoaiLe(ds, Tap("chrome.exe")));                                       // Ba Mẹ bỏ Zalo ⇒ mất cả hai loại luật
+        Assert.NotEqual(HoSoAppKy.VanTay(ds, Tap("chrome.exe")), HoSoAppKy.VanTay(ds, Tap("zalo.exe")));
+    }
+
+    [Fact]
+    public void LuatAppLocker_CoBam_KhongMoCaThuMuc()
+    {
+        var o = new AppLockerOptions { ChildSid = Sid, AllowedApps = new[] { "zalo.exe" }, ThuMucCai = TheoTen, HoSoAppKy = Tao(null, out _) };
+        foreach (var xml in new[] { AppLockerXml.Build(o), AppLockerXml.MergeChanApp(null, new[] { Sid }, Array.Empty<LuatChanApp>(), o) })
+        {
+            var ex = XDocument.Parse(xml).Descendants("FilePathRule").Single(r => (string?)r.Attribute("Action") == "Deny").Element("Exceptions")!;
+            Assert.Contains(ex.Descendants("FileHash"), h => (string?)h.Attribute("Data") == B('2'));
+            Assert.DoesNotContain(ex.Descendants("FileHash"), h => (string?)h.Attribute("Data") is { } d && (d == B('3') || d == B('4')));
+            Assert.DoesNotContain(ex.Elements("FilePathCondition"), c => ((string?)c.Attribute("Path"))!.Contains("Zalo", StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    [Fact]
+    public void AppCapNhat_ThemBamMoi_QuetLoiThiGiuBamCu()
+    {
+        var ds = Tao(null, out _);
+        const string moi = D + @"\Zalo-26.12.1\Zalo.exe";
+        _ky[moi] = ("VNG Corporation", "", null);
+        ds = Tao(ds, out var thieu);                                                                  // tệp mới chưa đọc được băm
+        Assert.True(thieu);
+        Assert.Contains(B('2'), BamCua(ds, "zalo.exe"));
+        _bam[moi] = B('5'); _ky.Remove(Trong);
+        ds = Tao(ds, out thieu);
+        Assert.False(thieu);
+        Assert.Equal(new[] { B('5') }, BamCua(ds, "zalo.exe"));                                       // bản cũ đã gỡ ⇒ bỏ băm cũ
+    }
+
+    [Fact]
+    public void ExeChinhKhongGhiSanPham_VanTheoNguoiKy_KhongMoCaThuMuc()
+    {
+        _ky[Mo] = ("VNG Corporation", "", null);
+        var ds = Tao(null, out _);
+        Assert.Equal("VNG Corporation", Assert.Single(ds).O);
+        Assert.Equal(new[] { B('1'), B('2') }, BamCua(ds, "zalo.exe").OrderBy(x => x));
+        _bam[Mo] = _bam[Trong] = null;                                                                // chưa lấy được băm nào ⇒ giữ luật cũ, app đang dùng không bị chặn
+        Assert.Empty(Tao(null, out var thieu));
+        Assert.True(thieu);
+    }
+
+    [Fact]
+    public void TepBiDoiGiuaChung_NguoiKyCuaBanChepQuyetDinh()
+    {
+        (string, string, string, long)? doi(string p) => ("Game Ltd", "", B('9'), 100L);
+        var ds = HoSoAppKy.Tao(null, TheoTen, Tap("zalo.exe"), Win, LietKe, Ky, Al, out _, doi);
+        Assert.Empty(BamCua(ds, "zalo.exe"));
+    }
+
+    [Theory]
+    [InlineData("Microsoft Corporation"), InlineData("Google LLC")]
+    public void NguoiKyNhieuApp_DuyetMotApp_KhongMoAppKhac(string hang)
+    {
+        const string v = @"C:\Users\Be\AppData\Local\Programs\App";
+        _ky[v + @"\app.exe"] = (hang, "App Mot", "app.exe");
+        _ky[v + @"\khac.exe"] = (hang, "App Hai", "khac.exe");
+        _ky[v + @"\trong.exe"] = (hang, "", null);
+        _bam[v + @"\khac.exe"] = B('6'); _bam[v + @"\trong.exe"] = B('7');
+        var ds = Tao(null, out _, new[] { "app.exe|" + v }, "app.exe");
+        Assert.True(Xet(v + @"\app.exe", ds, "app.exe"));
+        Assert.False(Xet(v + @"\khac.exe", ds, "app.exe"));
+        Assert.False(Xet(v + @"\trong.exe", ds, "app.exe"));
+        Assert.Empty(BamCua(ds, "app.exe"));
+    }
+
+    [Fact]
+    public void DoiTenAppKhacThanhTenAppDaDuyet_VanBiChan()
+    {
+        var ds = Tao(null, out _);
+        const string gia = @"C:\Users\Be\AppData\Local\Khac\Zalo.exe";
+        _ky[gia] = ("Game Ltd", "", null);
+        Assert.False(Xet(gia, ds, "zalo.exe"));
+        _ky[Trong] = ("Game Ltd", "Zalo", "Zalo.exe");
+        Assert.False(Xet(Trong, ds, "zalo.exe"));
+    }
+}

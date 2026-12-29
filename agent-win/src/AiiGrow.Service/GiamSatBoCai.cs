@@ -163,6 +163,31 @@ public sealed class GiamSatBoCai
         }
     }
 
+    private readonly Dictionary<string, (DauTep Dau, long Luc, (string O, string Product, string Data, long Dai) Kq)> _bamExe = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>#1506: người ký hợp lệ + băm AppLocker của một exe trong thư mục app đã thêm, đọc từ cùng một bản chép. Gọi ở luồng nền (lượt quét app). Lỗi ⇒ null.</summary>
+    public (string O, string Product, string Data, long Dai)? BamExeCuaApp(string path)
+    {
+        if (DauTep.Doc(path) is not { } dau) return null;
+        lock (_k) if (_bamExe.TryGetValue(path, out var c) && DauTep.DungLai(c.Dau, c.Luc, dau, Environment.TickCount64)) return c.Kq;
+        _mot.Wait();
+        var chep = Path.Combine(ThuMuc, Guid.NewGuid().ToString("N") + ".exe");
+        try
+        {
+            Directory.CreateDirectory(ThuMuc);
+            if (new FileInfo(path).Length > BamTepCache.ToiDaByte) return null;
+            using (var vao = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20))
+            using (var ra = new FileStream(chep, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 20)) vao.CopyTo(ra);
+            if (GiamSatExePhu.KyHopLe(chep) is not { } k) return null;
+            if (ChuKyAppLocker.Bam(chep, out var loi) is not { } b || string.IsNullOrEmpty(b.Data)) { Log?.LogWarning("Chưa đọc được băm AppLocker của {p}: {e} — thử lại sau", path, loi); return null; }
+            var kq = (k.O, k.Product, b.Data, b.Length);
+            lock (_k) { if (_bamExe.Count > 200) _bamExe.Clear(); _bamExe[path] = (dau, Environment.TickCount64, kq); }
+            return kq;
+        }
+        catch (Exception e) { Log?.LogDebug("Đọc băm {p} lỗi: {e}", path, e.Message); return null; }
+        finally { try { File.Delete(chep); } catch { /* DonThuMuc dọn lần sau */ } _mot.Release(); }
+    }
+
     private void DocTep(string path, bool sau)
     {
         var t = _rt.Config?.TepBiChan?.FirstOrDefault(x => string.Equals(x.DuongDan, path, StringComparison.OrdinalIgnoreCase));

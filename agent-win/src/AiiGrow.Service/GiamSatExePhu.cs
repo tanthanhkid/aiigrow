@@ -363,7 +363,8 @@ public sealed class GiamSatExePhu
                 var o = ExePhuAppLocker.GiaTriO(cert?.Subject);
                 var vi = FileVersionInfo.GetVersionInfo(path);
                 var prod = vi.ProductName?.Trim();
-                if (o != null && !string.IsNullOrEmpty(prod)) kq = (o, prod, string.IsNullOrWhiteSpace(vi.OriginalFilename) ? null : vi.OriginalFilename.Trim());
+                if (o != null) kq = (o, prod ?? "",   // #1506: chữ ký hợp lệ mà không ghi tên sản phẩm (Zalo.exe) vẫn là đã ký; bên gọi tự xét sản phẩm trống
+                    string.IsNullOrWhiteSpace(vi.OriginalFilename) ? null : vi.OriginalFilename.Trim());
             }
         }
         catch { kq = null; }
