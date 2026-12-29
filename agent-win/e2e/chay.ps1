@@ -656,6 +656,7 @@ KichBan 'KB14' 'Thư mục khác mang tên app đã cho: chỉ mở khi đúng a
   $local = Join-Path $hoSo 'AppData\Local\Programs'
   $uCu = Join-Path $local 'KhongKy14\khongky14.exe'; $uMoi = Join-Path $local 'KhongKy14Moi\khongky14.exe'
   $kCu = Join-Path $env:ProgramFiles 'CoKy14\coky14.exe'; $kKhac = Join-Path $local 'CoKy14Khac\coky14.exe'; $kCung = Join-Path $local 'CoKy14Cung\coky14.exe'
+  $tk = Join-Path $local 'TuKy14\tuky14.exe'; $tkLa = Join-Path $local 'TuKy14\la14.exe'
   $gocGo = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
   $khoa14 = @(); $cc14 = @()
   function QuyetDinh14($duong) {
@@ -677,16 +678,21 @@ KichBan 'KB14' 'Thư mục khác mang tên app đã cho: chỉ mở khi đúng a
   }
   # máy đã quét và xét xong thư mục này: dịch vụ chỉ ghi «tên|thư mục» vào cấu hình sau khi xét người ký
   function DaXet14($exe) { $d = "$(Split-Path -Leaf $exe)|$(Split-Path $exe)"; @(@((DocConfig).thuMucTheoTen) | Where-Object { "$_".TrimEnd('\') -eq $d }).Count -gt 0 }
-  function Cho14($muc, $exe) {
+  # máy đã KẾT LUẬN không nhận thư mục này là của app đã cho (khác với «đang chờ xét»: khi đó thư mục không có trong danh sách này)
+  function XinRieng14($exe) { $d = Split-Path $exe; @(@((DocConfig).thuMucXinRieng) | Where-Object { "$_".TrimEnd('\') -eq $d }).Count -gt 0 }
+  function TheoNguoiKy14($exe) { $d = Split-Path $exe; @(@((DocConfig).hoSoAppKy) | Where-Object { "$($_.thuMuc)".TrimEnd('\') -eq $d -and @($_.exe).Count -gt 0 }).Count -gt 0 }
+  function KetLuan14($exe) { if (XinRieng14 $exe) { 'app khác' } elseif (TheoNguoiKy14 $exe) { 'đúng người ký' } elseif (DaXet14 $exe) { 'đang chờ xét' } else { 'chưa quét' } }
+  function Cho14($muc, $exe, [switch]$KhongDoiMo) {
     $a = Cho { @((Api GET "/api/m/may/$($Chung.MayId)/ung-dung" $null $Chung.TokenBaMe).ds | Where-Object { $_.muc -eq $muc })[0] } 240 10
     if (-not $a) { return $false }
     $script:duyet14 += $a.khoa
     [void](Api POST "/api/m/may/$($Chung.MayId)/ung-dung/dat" @{ khoa = $a.khoa; trangThai = 'khong_tinh_phut' } $Chung.TokenBaMe); DongBoNgay
+    if ($KhongDoiMo) { return $true }
     [bool](Cho { (QuyetDinh14 $exe) -eq 'Allowed' } 240 5)
   }
   # mọi lần nhìn trong 40 giây đều đúng (không chấm một thời điểm)
   function Giu14([scriptblock]$dung) { foreach ($i in 1..8) { if (-not (& $dung)) { return $false }; Start-Sleep -Seconds 5 }; $true }
-  $script:duyet14 = @()
+  $script:duyet14 = @(); $script:mucTk14 = $null
   try {
     foreach ($h in @('D', 'E')) {
       $c = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=E2E Hang $h, O=E2E Hang $h, L=Ha Noi, C=VN" -CertStoreLocation 'Cert:\LocalMachine\My' -NotAfter (Get-Date).AddDays(2)
@@ -704,20 +710,45 @@ KichBan 'KB14' 'Thư mục khác mang tên app đã cho: chỉ mở khi đúng a
     Khai14 'KhongKy14Moi' $uMoi; Khai14 'CoKy14Khac' $kKhac; Khai14 'CoKy14Cung' $kCung; $khoa14 += 'KhongKy14Moi', 'CoKy14Khac', 'CoKy14Cung'
     $bam14 = @($uCu, $uMoi, $kCu, $kKhac, $kCung | ForEach-Object { (Get-FileHash -Algorithm SHA256 $_).Hash } | Select-Object -Unique).Count
     Quet14
-    $xet = Cho { (DaXet14 $uMoi) -and (DaXet14 $kKhac) -and (DaXet14 $kCung) } 300 5
+    $xet = Cho { (DaXet14 $uMoi) -and (XinRieng14 $uMoi) -and (XinRieng14 $kKhac) -and (TheoNguoiKy14 $kCung) } 300 5
     $cung = Cho { (QuyetDinh14 $kCung) -eq 'Allowed' } 120 5
     function Tom14 { "không ký, thư mục mới: $(QuyetDinh14 $uMoi) · khác người ký: $(QuyetDinh14 $kKhac) · cùng người ký: $(QuyetDinh14 $kCung) · app đã cho: $(QuyetDinh14 $uCu) / $(QuyetDinh14 $kCu)" }
     $chan = { (QuyetDinh14 $uMoi) -like 'Denied*' -and (QuyetDinh14 $kKhac) -like 'Denied*' }
     $dung = { (QuyetDinh14 $uCu) -eq 'Allowed' -and (QuyetDinh14 $kCu) -eq 'Allowed' -and (QuyetDinh14 $kCung) -eq 'Allowed' }
-    Dat '14.2' 'Máy xét xong thư mục mới trùng tên: tệp không ký và tệp khác người ký vẫn bị chặn' ([bool]$xet -and $bam14 -eq 5 -and (Giu14 $chan)) "đã xét: $([bool]$xet) · $bam14 tệp khác nhau · $(Tom14)"
+    Dat '14.2' 'Máy kết luận thư mục mới trùng tên là app khác (không phải đang chờ): tệp không ký và tệp khác người ký bị chặn' ([bool]$xet -and $bam14 -eq 5 -and (Giu14 $chan)) "không ký: $(KetLuan14 $uMoi) · khác người ký: $(KetLuan14 $kKhac) · cùng người ký: $(KetLuan14 $kCung) · $bam14 tệp khác nhau · $(Tom14)"
     Dat '14.3' 'Bản cùng người ký ở thư mục khác và hai app đã cho vẫn mở được' ([bool]$cung -and (& $dung)) (Tom14)
 
     Restart-Service $Svc -Force; [void](Cho { DangChay } 60 2); Quet14; Start-Sleep -Seconds 60
-    Dat '14.4' 'Dịch vụ khởi động lại và quét lại ⇒ kết quả như trước' ((Giu14 $chan) -and (& $dung)) (Tom14)
+    Dat '14.4' 'Dịch vụ khởi động lại và quét lại ⇒ kết quả như trước' ((Giu14 $chan) -and (& $dung) -and (XinRieng14 $uMoi) -and (XinRieng14 $kKhac)) "$(KetLuan14 $uMoi) / $(KetLuan14 $kKhac) · $(Tom14)"
+
+    # app Ba Mẹ cho mà Windows không tin chữ ký (chứng chỉ tự ký, không đưa vào gốc tin cậy): không mở cả thư mục, không bắt con đợi mãi; con xin đúng tệp là dùng được
+    $ccF = New-SelfSignedCertificate -Type CodeSigningCert -Subject 'CN=E2E Hang F, O=E2E Hang F, L=Ha Noi, C=VN' -CertStoreLocation 'Cert:\LocalMachine\My' -NotAfter (Get-Date).AddDays(2); $cc14 += $ccF
+    Dung14 $tk 'tu ky' 'Tu Ky 14' $ccF; Dung14 $tkLa 'la' 'La 14' $null
+    $tt = [string](Get-AuthenticodeSignature $tk).Status
+    Khai14 'TuKy14' $tk; $khoa14 += 'TuKy14'
+    Quet14
+    $choTk = Cho14 'tuky14.exe' $tk -KhongDoiMo
+    $klTk = Cho { XinRieng14 $tk } 240 5
+    Dat '14.5' 'App đã cho mà chữ ký không tin được ⇒ kết luận ngay, không mở cả thư mục' ($choTk -and $tt -notin @('Valid', 'NotSigned') -and [bool]$klTk -and (Giu14 { (QuyetDinh14 $tk) -like 'Denied*' -and (QuyetDinh14 $tkLa) -like 'Denied*' })) "chữ ký: $tt · $(KetLuan14 $tk) · app $(QuyetDinh14 $tk) · tệp khác cùng thư mục $(QuyetDinh14 $tkLa)"
+    # runner không có phiên của Con ⇒ ghi lần bị chặn vào cấu hình như dịch vụ ghi (như KB13), rồi gửi lời xin bằng token máy
+    $shaTk = (Get-FileHash -Algorithm SHA256 $tk).Hash.ToLowerInvariant(); $tepTk = Get-Item $tk
+    Stop-Service $Svc -Force
+    $json = DocConfigJson
+    $muc = ConvertTo-Json -Compress @{ ten = 'tuky14.exe'; duongDan = $tk; dai = $tepTk.Length; suaUtc = $tepTk.LastWriteTimeUtc.ToString('o'); luc = (Get-Date).ToUniversalTime().ToString('o'); sha256 = $shaTk }
+    $json = if ($json -match '"tepBiChan":\[\]') { $json.Replace('"tepBiChan":[]', '"tepBiChan":[' + $muc + ']') } elseif ($json -match '"tepBiChan":\[') { $json.Replace('"tepBiChan":[', '"tepBiChan":[' + $muc + ',') } else { '{"tepBiChan":[' + $muc + '],' + $json.TrimStart().Substring(1) }
+    $null = ConvertFrom-Json $json
+    GhiConfigJson $json
+    Start-Service $Svc; [void](Cho { DangChay } 60 2)
+    $xinTk = Api POST '/api/device/xin-duyet' @{ muc = 'tuky14.exe'; ten = 'Tu Ky 14'; sha256 = $shaTk; kyBoi = '' } (DocConfig).token
+    $script:mucTk14 = $xinTk.muc
+    [void](Api POST "/api/m/yeu-cau/$($xinTk.id)/dong-y" @{ nhom = 'khong_tinh_phut' } $Chung.TokenBaMe); DongBoNgay
+    $moTk = Cho { (QuyetDinh14 $tk) -eq 'Allowed' } 240 5
+    Dat '14.6' 'Con xin đúng tệp đó, Ba Mẹ đồng ý ⇒ mở được; tệp khác cùng thư mục vẫn bị chặn' ($xinTk.trang_thai -eq 'cho' -and [bool]$moTk -and (Giu14 { (QuyetDinh14 $tk) -eq 'Allowed' -and (QuyetDinh14 $tkLa) -like 'Denied*' })) "lời xin: $($xinTk.trang_thai) · app $(QuyetDinh14 $tk) · tệp khác $(QuyetDinh14 $tkLa)"
   } finally {
     foreach ($k in $script:duyet14) { try { [void](Api POST "/api/m/may/$($Chung.MayId)/ung-dung/dat" @{ khoa = $k; trangThai = 'bo' } $Chung.TokenBaMe) } catch { Log "bỏ app KB14 lỗi: $($_.Exception.Message)" } }
+    if ($script:mucTk14) { try { [void](Api POST "/api/m/con/$($Chung.ConId)/danh-sach/bo" @{ muc = @($script:mucTk14) } $Chung.TokenBaMe) } catch { Log "bỏ tệp KB14 lỗi: $($_.Exception.Message)" } }
     foreach ($k in $khoa14) { Remove-Item "$gocGo\$k" -Recurse -Force -ErrorAction SilentlyContinue }
-    foreach ($d in @($uCu, $uMoi, $kCu, $kKhac, $kCung)) { Remove-Item -LiteralPath (Split-Path $d) -Recurse -Force -ErrorAction SilentlyContinue }
+    foreach ($d in @($uCu, $uMoi, $kCu, $kKhac, $kCung, $tk)) { Remove-Item -LiteralPath (Split-Path $d) -Recurse -Force -ErrorAction SilentlyContinue }
     foreach ($c in $cc14) { Remove-Item "Cert:\LocalMachine\Root\$($c.Thumbprint)", "Cert:\LocalMachine\My\$($c.Thumbprint)" -Force -ErrorAction SilentlyContinue }
     try { Quet14 } catch { }
   }

@@ -21,9 +21,16 @@ public static class Authenticode
     /// <summary>Mã riêng: không gọi được WinVerifyTrust (không phải Windows / ngoại lệ interop).</summary>
     public const int LoiGoi = -1;
 
-    /// <summary>Chỉ mã «không có chữ ký» trên tệp đọc được mới là không ký; mã khác (hỏng, hết hạn, chưa kiểm được chuỗi…) hoặc không đọc được chứng chỉ ⇒ chưa kết luận.</summary>
+    /// <summary>CRYPT_E_NO_REVOCATION_CHECK — không kiểm được thu hồi.</summary>
+    public const int KhongKiemThuHoi = unchecked((int)0x80092012);
+
+    /// <summary>Lỗi nhất thời: không gọi được hàm, không tới được mạng (thu hồi, 0x80072xxx của WinINet / WinHTTP) ⇒ thử lại.</summary>
+    private static bool LoiNhatThoi(int ma) => ma is LoiGoi or LoiThuHoi or LoiThuHoiNgoaiMang or KhongKiemThuHoi || (ma & unchecked((int)0xFFFFF000)) == unchecked((int)0x80072000);
+
+    /// <summary>Không đọc được tệp / chứng chỉ, lỗi nhất thời ⇒ <see cref="TrangThaiKy.Loi"/> (thử lại). Có chữ ký mà Windows không tin (tự ký, hết hạn, tệp bị sửa…)
+    /// ⇒ <see cref="TrangThaiKy.KhongTin"/>: đã kết luận, không phải «không ký».</summary>
     public static TrangThaiKy XepMa(int ma, bool docDuoc, bool coChungChi) =>
-        !docDuoc ? TrangThaiKy.Loi : ma == 0 ? coChungChi ? TrangThaiKy.DaKy : TrangThaiKy.Loi : ma == KhongCoChuKy ? TrangThaiKy.KhongKy : TrangThaiKy.Loi;
+        !docDuoc || LoiNhatThoi(ma) || (ma == 0 && !coChungChi) ? TrangThaiKy.Loi : ma == 0 ? TrangThaiKy.DaKy : ma == KhongCoChuKy ? TrangThaiKy.KhongKy : TrangThaiKy.KhongTin;
 
     /// <summary>
     /// Mã WinVerifyTrust (0 = chữ ký hợp lệ, chuỗi tới gốc tin cậy).

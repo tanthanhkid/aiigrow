@@ -191,10 +191,11 @@ public sealed class AgentRuntime
     /// <summary>Tệp mang tên app đã thêm nhưng không được nhận là app đó (đã xét xong) ⇒ con xin riêng.</summary>
     public bool PhaiXinRieng(string path)
     {
-        var a = _thuMucApp;
-        return !Core.HoSoAppKy.TrongDs(path, a.Cho) && Core.HoSoAppKy.XetDuong(path, a, TenXetKy().Ten, WinDir, GiamSatExePhu.KyHopLe) == false
-            && GiamSatExePhu.XemKy(path).TrangThai != TrangThaiKy.Loi;
+        var kq = Core.HoSoAppKy.PhaiXinRieng(path, _thuMucApp, TenXetKy().Ten, WinDir, GiamSatExePhu.KyHopLe, p => GiamSatExePhu.XemKy(p).TrangThai, p => _hanTep.Qua(p, Environment.TickCount64));
+        if (GiamSatExePhu.XemKy(path).TrangThai != TrangThaiKy.Loi) _hanTep.Xong(path);
+        return kq;
     }
+    private readonly HanLoiKy _hanTep = new();
     private GiamSatBoCai? _boCai;
     /// <summary>#1482: tệp .exe con tải về, duyệt theo băm.</summary>
     public GiamSatBoCai BoCai => LazyInitializer.EnsureInitialized(ref _boCai, () => new GiamSatBoCai(this));
@@ -279,6 +280,7 @@ public sealed class AgentRuntime
                 _policyAt = Config?.LastPolicyAt ?? DateTimeOffset.UtcNow;
             }
             // #1506: vừa lên từ bản chưa có sổ ⇒ app đang dùng coi như đã xét; máy mới (chưa quét lần nào) bắt đầu bằng sổ rỗng
+            if (AppDaXetKy == null) ThuMucXinRieng = Config?.ThuMucXinRieng ?? new();
             if (AppDaXetKy == null)
                 AppDaXetKy = Config?.AppDaXetKy is { } sx && sx.Contains(Core.HoSoAppKy.DauSo) ? sx
                     : Config?.ThuMucTheoTen == null ? new List<string> { Core.HoSoAppKy.DauSo } : _policy == null ? null : SoNangCap(Config.ThuMucTheoTen);

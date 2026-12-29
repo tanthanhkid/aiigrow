@@ -23,18 +23,38 @@ async function nha() {
   return { fam, con, tok: await taoPhien(bm), token: may.token as string };
 }
 
-test("app_chua_mo: cảnh báo chú ý có tên app, cùng mã không báo đôi; tên lạ ⇒ câu chung", async () => {
+test("app_chua_mo: nhiều app cùng lỗi ⇒ một cảnh báo ghi đủ tên và việc cần làm; đã đọc ⇒ cảnh báo mới; cùng mã không tính lại", async () => {
   const { fam, token } = await nha();
-  const bao = async (ma: string, chiTiet: object) => (await dv(token, "su-kien", { ds: [{ ma, loai: "app_chua_mo", luc: "2026-12-29T08:00:00Z", chiTiet }] })).body.nhan;
-  assert.equal(await bao("m1", { app: "hocve.exe" }), 1);
-  assert.equal(await bao("m1", { app: "hocve.exe" }), 0);
-  assert.equal(await bao("m2", { app: "<b>x</b>\n" }), 1);
-  assert.equal(await bao("m3", {}), 1);
-  const cb = await q<{ loai: string; muc: string; noi_dung: string }>(`select loai, muc, noi_dung from alerts where family_id = $1 order by created_at, id`, [fam]);
-  assert.equal(cb.length, 3);
-  assert.ok(cb.every((x) => x.loai === "may_app_chua_mo" && x.muc === "chu_y"));
-  assert.equal(cb.filter((x) => x.noi_dung.startsWith("App hocve.exe Ba Mẹ đã cho chưa mở được trên ")).length, 1);
-  assert.equal(cb.filter((x) => x.noi_dung.startsWith("Một app Ba Mẹ đã cho chưa mở được trên ")).length, 2);
+  const bao = async (...ds: [string, object][]) => (await dv(token, "su-kien", { ds: ds.map(([ma, chiTiet]) => ({ ma, loai: "app_chua_mo", luc: "2026-12-29T08:00:00Z", chiTiet })) })).body.nhan;
+  const cb = () => q<{ id: string; loai: string; muc: string; noi_dung: string }>(`select id, loai, muc, noi_dung from alerts where family_id = $1 order by created_at, id`, [fam]);
+  assert.equal(await bao(["m1", { app: "hocve.exe" }]), 1);
+  assert.equal(await bao(["m1", { app: "hocve.exe" }]), 0);
+  let ds = await cb();
+  assert.equal(ds.length, 1);
+  assert.deepEqual([ds[0].loai, ds[0].muc], ["may_app_chua_mo", "chu_y"]);
+  assert.match(ds[0].noi_dung, /^App hocve\.exe Ba Mẹ đã cho chưa mở được trên /);
+  assert.match(ds[0].noi_dung, /Con mở app rồi bấm xin/);
+  assert.equal(await bao(["m2", { app: "hocdan.exe" }], ["m3", { app: "hocdan.exe" }], ["m4", { app: "<b>x</b>\n" }], ["m5", { app: "c.exe" }], ["m6", { app: "d.exe" }]), 5);
+  ds = await cb();
+  assert.equal(ds.length, 1, "gộp vào cảnh báo chưa đọc");
+  assert.match(ds[0].noi_dung, /^App hocve\.exe, hocdan\.exe, c\.exe và 2 app khác Ba Mẹ/);
+  await q(`update alerts set da_doc = true where family_id = $1`, [fam]);
+  assert.equal(await bao(["m7", {}]), 1);
+  ds = await cb();
+  assert.equal(ds.length, 2);
+  assert.match(ds[1].noi_dung, /^Một app Ba Mẹ đã cho/);
+});
+
+test("app đã cho mà không tin được chữ ký: xin đúng tệp máy đã báo ⇒ chờ Ba Mẹ, đồng ý thì máy nhận băm", async () => {
+  const { tok, token } = await nha();
+  const sha = "a1".repeat(32);
+  await dv(token, "ung-dung", { du: true, bam: "d".repeat(64), ds: [{ khoa: "tuky", muc: "tuky.exe", ten: "Tự Ký", nguon: "registry", sha256: sha, duongDan: "C:\\Users\\Be\\AppData\\Local\\Programs\\TuKy\\tuky.exe" }] });
+  const x0 = (await dv(token, "xin-duyet", { muc: "tuky.exe", ten: "Tự Ký" })).body;
+  assert.equal((await m(tok, `yeu-cau/${x0.id}/dong-y`, { nhom: "khong_tinh_phut" })).status, 200);
+  const x = (await dv(token, "xin-duyet", { muc: "tuky.exe", ten: "tuky", sha256: sha, kyBoi: "" })).body;
+  assert.equal(x.trang_thai, "cho", "app đã trong danh sách nhưng tệp này chưa được đồng ý");
+  assert.equal((await m(tok, `yeu-cau/${x.id}/dong-y`, { nhom: "khong_tinh_phut" })).status, 200);
+  assert.deepEqual((await dv(token, "dong-bo")).body.windows.boCai, [{ ten: x.muc, sha256: sha }]);
 });
 
 test("appDaCho: chỉ gửi khi có mục ngoài 40 mục playChoices, gồm mọi app «Tính phút», không gồm trang web", async () => {

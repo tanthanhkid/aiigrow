@@ -423,8 +423,10 @@ public sealed class AgentConfig
     public List<HoSoThuMuc>? HoSoAppKy { get; set; }
     /// <summary>#1506: app đã thêm đã xét xong người ký mà theo luật thư mục (<see cref="Core.HoSoAppKy.KhoaXet"/>); null = chưa có sổ (vừa lên từ bản cũ).</summary>
     public List<string>? AppDaXetKy { get; set; }
-    /// <summary>App đã báo Ba Mẹ «chưa xét được người ký» (<see cref="HanBaoLoiKy"/>) — mỗi app một lần.</summary>
+    /// <summary>App đã báo Ba Mẹ «chưa xét được người ký» (<see cref="HanLoiKy"/>) — mỗi app một lần.</summary>
     public List<string>? AppLoiKyDaBao { get; set; }
+    /// <summary>Thư mục mang tên app đã thêm mà máy đã kết luận không mở cả thư mục (app khác, hoặc không tin được chữ ký) ⇒ con xin riêng theo tệp.</summary>
+    public List<string>? ThuMucXinRieng { get; set; }
     /// <summary>#1136: câu trả lời «Con còn nhiệm vụ nào chưa làm không?» chưa gửi được (mất mạng) — gửi bù khi đồng bộ được (<see cref="HangNhiemVuCho"/>).</summary>
     public List<TraLoiNhiemVu> NhiemVuCho { get; set; } = new();
     /// <summary>#1136: `hoiNhiemVu` cuối đã biết của từng bé (theo lượt dong-bo của bé đó) — máy chung đổi bé lúc mất mạng vẫn biết có hỏi không.</summary>

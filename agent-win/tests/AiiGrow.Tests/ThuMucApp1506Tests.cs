@@ -13,7 +13,10 @@ public class ThuMucApp1506Tests
     private sealed class May
     {
         public readonly Dictionary<string, (string O, string Product, string? Goc)?> Tep = new(StringComparer.OrdinalIgnoreCase);
-        public readonly HashSet<string> Loi = new(StringComparer.OrdinalIgnoreCase);
+        public readonly HashSet<string> Loi = new(StringComparer.OrdinalIgnoreCase), KhongTin = new(StringComparer.OrdinalIgnoreCase);
+        public readonly HanLoiKy Han = new(), HanTep = new();
+        public long Tick = 1_000;
+        public List<string> BaoBaMe = new();
         public readonly Dictionary<string, string> TenGop = new(StringComparer.OrdinalIgnoreCase);
         public HashSet<string> Goc = new(StringComparer.OrdinalIgnoreCase) { "a.exe" };
         public List<string> TheoTen = new(), XinRieng = new();
@@ -22,7 +25,7 @@ public class ThuMucApp1506Tests
 
         public HashSet<string> Duyet => ChanAppThat.MoRongTen(Goc, TenGop).ToHashSet(StringComparer.OrdinalIgnoreCase);
         private string? Chinh(string t) => !Goc.Contains(t) && TenGop.TryGetValue(t, out var c) ? c : null;
-        public (string O, string Product, string? Goc)? Ky(string p) => !Loi.Contains(p) && Tep.TryGetValue(p, out var k) ? k : null;
+        public (string O, string Product, string? Goc)? Ky(string p) => !Loi.Contains(p) && !KhongTin.Contains(p) && Tep.TryGetValue(p, out var k) ? k : null;
         private IReadOnlyList<string> LietKe(string d) => Tep.Keys.Where(k => DanhSachApp.Trong(k, d)).ToList();
         private IReadOnlyDictionary<string, ExeKy> Al(IReadOnlyList<string> ds) => ds.ToDictionary(p => p, p => new ExeKy { Publisher = $"O={Ky(p)!.Value.O.ToUpperInvariant()}, C=VN", Product = Ky(p)!.Value.Product, Binary = Ky(p)!.Value.Goc ?? "" }, StringComparer.OrdinalIgnoreCase);
         public ThuMucApp Chup() => HoSoAppKy.Chup(TheoTen, HoSo, So, XinRieng, Duyet, Win);
@@ -36,16 +39,20 @@ public class ThuMucApp1506Tests
         public bool Quet()
         {
             var luot = new List<string>(); var xin = new List<string>();
-            HoSo = HoSoAppKy.Tao(HoSo, TheoTen, Duyet, Win, LietKe, Ky, Al, out var thieu, p => Ky(p) is { } k ? (k.O, k.Product, "0x" + new string('A', 64), 9L) : null, p => !Loi.Contains(p), luot, So, Chinh, xin);
+            HoSo = HoSoAppKy.Tao(HoSo, TheoTen, Duyet, Win, LietKe, Ky, Al, out var thieu, p => Ky(p) is { } k ? (k.O, k.Product, "0x" + new string('A', 64), 9L) : null, p => !Loi.Contains(p), luot, So, Chinh, xin,
+                KhongTin.Contains, d => XinRieng.Contains(d) || Han.Qua(d, Tick), BaoBaMe = new());
+            Han.HetLuot();
             So = HoSoAppKy.SoDaXet(So, luot, Duyet); XinRieng = xin;
             return thieu;
         }
         /// <summary>Dịch vụ khởi động lại: chỉ còn phần đã lưu.</summary>
-        public void KhoiDongLai() => XinRieng = new();
+        public void KhoiDongLai() { }
+        public TrangThaiKy TrangThai(string p) => Loi.Contains(p) ? TrangThaiKy.Loi : KhongTin.Contains(p) ? TrangThaiKy.KhongTin : Ky(p) == null ? TrangThaiKy.KhongKy : TrangThaiKy.DaKy;
+        public bool PhaiXin(string p) => HoSoAppKy.PhaiXinRieng(p, Chup(), Duyet, Win, Ky, TrangThai, x => HanTep.Qua(x, Tick));
         public void LenBan(IReadOnlyCollection<string>? soCu) { So = HoSoAppKy.SoLucNangCap(TheoTen, Duyet, soCu, Chinh, HoSo, Win); KhoiDongLai(); }
         public bool Mo(string thuMuc) => Chup().Mo!.Any(x => x.EndsWith("|" + thuMuc)) && !HoSoAppKy.PhuThuMuc(HoSo, thuMuc);
         public bool? Xet(string p) => HoSoAppKy.XetDuong(p, Chup(), Duyet, Win, Ky);
-        public bool ChayDuoc(string thuMuc, string ten = "a.exe") => Mo(thuMuc) || Xet(thuMuc + @"\" + ten) == true;
+        public bool ChayDuoc(string thuMuc, string ten = "a.exe") => Mo(thuMuc) ? Xet(thuMuc + @"\" + ten) != false : Xet(thuMuc + @"\" + ten) == true;
     }
 
     [Fact]
@@ -197,11 +204,86 @@ public class ThuMucApp1506Tests
     [InlineData(Authenticode.KhongCoChuKy, true, false, TrangThaiKy.KhongKy)]
     [InlineData(Authenticode.KhongCoChuKy, false, false, TrangThaiKy.Loi)]
     [InlineData(0, true, false, TrangThaiKy.Loi)]
-    [InlineData(Authenticode.SaiBam, true, false, TrangThaiKy.Loi)]
     [InlineData(Authenticode.LoiGoi, true, false, TrangThaiKy.Loi)]
+    [InlineData(Authenticode.LoiThuHoi, true, false, TrangThaiKy.Loi)]
     [InlineData(Authenticode.LoiThuHoiNgoaiMang, true, false, TrangThaiKy.Loi)]
-    [InlineData(unchecked((int)0x800B0109), true, false, TrangThaiKy.Loi)]
-    public void ChiMaKhongCoChuKyMoiLaKhongKy(int ma, bool doc, bool chungChi, TrangThaiKy mong) => Assert.Equal(mong, Authenticode.XepMa(ma, doc, chungChi));
+    [InlineData(Authenticode.KhongKiemThuHoi, true, false, TrangThaiKy.Loi)]
+    [InlineData(unchecked((int)0x80072EE7), true, false, TrangThaiKy.Loi)]          // không phân giải được tên máy chủ
+    [InlineData(Authenticode.SaiBam, true, false, TrangThaiKy.KhongTin)]            // tệp bị sửa sau khi ký
+    [InlineData(Authenticode.SaiBam, false, false, TrangThaiKy.Loi)]
+    [InlineData(Authenticode.DaThuHoi, true, false, TrangThaiKy.KhongTin)]
+    [InlineData(unchecked((int)0x800B0101), true, false, TrangThaiKy.KhongTin)]     // hết hạn
+    [InlineData(unchecked((int)0x800B0109), true, false, TrangThaiKy.KhongTin)]     // tự ký
+    public void XepMaChuKy(int ma, bool doc, bool chungChi, TrangThaiKy mong) => Assert.Equal(mong, Authenticode.XepMa(ma, doc, chungChi));
+
+    [Fact]
+    public void ChuKyKhongTin_KetLuanNgay_ConXinRiengDuoc_BaMeDuocBao()
+    {
+        var m = new May().Them(A, "a.exe", null);
+        m.KhongTin.Add(A + @"\a.exe");
+        Assert.False(m.Quet());                                         // không thử lại
+        Assert.False(m.Mo(A)); Assert.Empty(m.Chup().Cho); Assert.Equal(new[] { A }, m.XinRieng);
+        Assert.True(m.PhaiXin(A + @"\a.exe"));
+        Assert.Equal(new[] { "a.exe" }, m.BaoBaMe);
+        m.Quet();
+        Assert.True(m.PhaiXin(A + @"\a.exe"));
+        // app không ký Ba Mẹ cho ở cùng thư mục không bị đóng theo
+        m = new May().Them(A, "a.exe", null).Them(A, "b.exe", null); m.Goc.Add("b.exe"); m.KhongTin.Add(A + @"\a.exe"); m.Quet();
+        Assert.True(m.Mo(A));
+        // app đang dùng từ bản trước: không đóng, không báo
+        m = new May().Them(A, "a.exe", null); m.KhongTin.Add(A + @"\a.exe"); m.LenBan(null); m.Quet();
+        Assert.True(m.ChayDuoc(A)); Assert.Empty(m.BaoBaMe);
+        // tệp khác mang tên app đã có chỗ: con xin riêng, không báo Ba Mẹ
+        m = new May().Them(A, "a.exe", null); m.Quet(); m.Them(B, "a.exe", null); m.KhongTin.Add(B + @"\a.exe"); m.Quet();
+        Assert.False(m.ChayDuoc(B)); Assert.True(m.PhaiXin(B + @"\a.exe")); Assert.Empty(m.BaoBaMe);
+    }
+
+    [Fact]
+    public void KiemLoiQuaNamPhut_ThoiCho_ConXinRiengDuoc_KiemDuocThiMo()
+    {
+        var m = new May().Them(A, "a.exe", null); var p = A + @"\a.exe";
+        m.Loi.Add(p);
+        Assert.True(m.Quet()); Assert.False(m.PhaiXin(p)); Assert.Empty(m.BaoBaMe);
+        m.Tick += HanLoiKy.SauMs - 1; m.Quet();
+        Assert.Equal(new[] { A }, m.Chup().Cho); Assert.False(m.PhaiXin(p));
+        m.Tick += 1; m.Quet();
+        Assert.Empty(m.Chup().Cho); Assert.False(m.Mo(A)); Assert.True(m.PhaiXin(p)); Assert.Equal(new[] { "a.exe" }, m.BaoBaMe);
+        m.Tick = 5; m.Quet();                                           // khởi động lại, vẫn lỗi ⇒ không bắt con đợi lại từ đầu
+        Assert.True(m.PhaiXin(p));
+        m.Loi.Clear(); m.Quet();
+        Assert.True(m.Mo(A)); Assert.False(m.PhaiXin(p)); Assert.Empty(m.BaoBaMe);
+    }
+
+    [Fact]
+    public void TepLoiTrongThuMucAppKy_QuaHanThiXinRieng()
+    {
+        var m = new May().Them(A, "a.exe", Hang); m.Quet();
+        var p = A + @"\cu\a.exe"; m.Tep[p] = null; m.Loi.Add(p);
+        Assert.False(m.PhaiXin(p));
+        m.Tick += HanLoiKy.SauMs;
+        Assert.True(m.PhaiXin(p));
+        m.Loi.Clear(); m.KhongTin.Add(p); m.Tick = 5;
+        Assert.True(m.PhaiXin(p));
+    }
+
+    [Fact]
+    public void BanCoKyHopLe_KhongPhaiChoTepLoiCungThuMuc()
+    {
+        var m = new May().Them(A, "a.exe", Hang); m.Tep[A + @"\cu\a.exe"] = null; m.Loi.Add(A + @"\cu\a.exe");
+        m.Quet();
+        Assert.True(m.ChayDuoc(A)); Assert.Empty(m.Chup().Dong);
+    }
+
+    [Fact]
+    public void BanKhongKyDangDung_CoBanCungTenTheoNguoiKyOChoKhac_KhongBiDong()
+    {
+        var m = new May().Them(A, "a.exe", null).Them(B, "a.exe", Hang);
+        m.HoSo = new() { new HoSoThuMuc { ThuMuc = B, O = Hang, Product = "App A", Ten = new() { "a.exe" }, Exe = new() { new ExeKy { Publisher = "O=HANG MOT, C=VN", Product = "APP A", Binary = "A.EXE" } } } };
+        m.LenBan(null);
+        for (var i = 0; i < 2; i++) { Assert.True(m.Mo(A)); Assert.True(m.ChayDuoc(A)); Assert.True(m.ChayDuoc(B)); Assert.False(m.PhaiXin(A + @"\a.exe")); m.Quet(); }
+        m.Them(Prog + "Moi", "a.exe", null); m.Quet();
+        Assert.False(m.ChayDuoc(Prog + "Moi"));
+    }
 
     [Fact]
     public void KiemChuKyLoi_ChuaCoiLaDaXet_KiemDuocThiMo()
@@ -215,20 +297,14 @@ public class ThuMucApp1506Tests
     }
 
     [Fact]
-    public void XetLoiMai_BaoBaMeMotLan()
+    public void HanLoi_TinhRiengTungCho_HetLoiThiTinhLai()
     {
-        var h = new HanBaoLoiKy(); var da = new List<string>();
-        var cho = new[] { "a.exe" };
-        Assert.Empty(h.Xet(cho, da, 1_000));
-        Assert.Empty(h.Xet(cho, da, HanBaoLoiKy.SauMs));
-        Assert.Equal(cho, h.Xet(cho, da, 1_000 + HanBaoLoiKy.SauMs));
-        da.AddRange(cho);
-        Assert.Empty(h.Xet(cho, da, 9 * HanBaoLoiKy.SauMs));
-        Assert.Empty(h.Xet(new[] { "a.exe", "b.exe" }, da, 9 * HanBaoLoiKy.SauMs));   // app khác: tính giờ riêng
-        Assert.Empty(h.Xet(Array.Empty<string>(), da, 10 * HanBaoLoiKy.SauMs));       // xét xong ⇒ bắt đầu lại
-        Assert.Empty(h.Xet(new[] { "b.exe" }, da, 11 * HanBaoLoiKy.SauMs));
-        var m = new May().Them(A, "a.exe", null); m.Loi.Add(A + @"\a.exe"); m.Quet();
-        Assert.Equal(cho, HoSoAppKy.TenTrong(m.TheoTen, m.Chup().Cho, m.Duyet));
+        var h = new HanLoiKy();
+        Assert.False(h.Qua("a", 1_000)); h.HetLuot();
+        Assert.False(h.Qua("a", HanLoiKy.SauMs)); Assert.False(h.Qua("b", HanLoiKy.SauMs)); h.HetLuot();
+        Assert.True(h.Qua("a", 1_000 + HanLoiKy.SauMs)); Assert.False(h.Qua("b", 1_000 + HanLoiKy.SauMs)); h.HetLuot();
+        h.HetLuot();                                                    // một lượt không lỗi
+        Assert.False(h.Qua("a", 9 * HanLoiKy.SauMs));
     }
 
     [Theory]
