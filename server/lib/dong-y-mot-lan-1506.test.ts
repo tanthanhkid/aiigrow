@@ -150,6 +150,28 @@ test("tệp app không ghi tên nào ⇒ chỉ đúng tệp theo băm, không c�
   assert.equal((await win(token)).boCai, undefined);
 });
 
+test("app chỉ cho theo băm tự cập nhật ⇒ bản mới mở được, không xin lại; bộ cài không rơi khỏi luật; app cho theo tên thì không nhận băm lẻ", async () => {
+  const { con, tok, token } = await nha();
+  await duyetBoCai(tok, token);
+  await baoApp(token, app("zalo.exe", "Zalo"));
+  const ban = Array.from({ length: 14 }, (_, i) => (i + 16).toString(16).padStart(64, "0"));
+  for (const b of ban) assert.equal((await daCai(token, { shaApp: b })).them, true);
+  assert.deepEqual((await win(token)).boCai.map((x: any) => x.sha256).sort(), [H1, ...ban.slice(-3)].sort(), "giữ ba bản mới nhất + bộ cài");
+  assert.equal((await daCai(token, { shaApp: H3, kyBoi: "Game Ltd" })).lyDo, "khac_nguoi_ky");
+  assert.equal((await daCai(token, { shaApp: H3, muc: "khac.exe" })).lyDo, "da_dung");
+  await m(tok, `con/${con}/danh-sach/bo`, { muc: ["zalosetup.exe"] });
+  assert.equal((await daCai(token, { shaApp: H3 })).lyDo, "chua_duyet", "Ba Mẹ đã bỏ ⇒ bản mới không tự vào lại");
+});
+
+test("app cho theo tên ⇒ băm gửi thêm không vào luật", async () => {
+  const { tok, token } = await nha();
+  await duyetBoCai(tok, token);
+  await baoApp(token, app("zalo.exe", "Zalo"));
+  assert.equal((await daCai(token)).them, true);
+  await daCai(token, { shaApp: H3 });
+  assert.ok(!(await win(token)).boCai.some((x: any) => x.sha256 === H3));
+});
+
 test("máy chung đổi bé giữa lúc cài ⇒ app vào danh sách của bé được đồng ý; bé không thuộc máy ⇒ không", async () => {
   const { fam, con, tok, token } = await nha();
   await duyetBoCai(tok, token);
@@ -354,6 +376,21 @@ test("địa chỉ tệp đổi mỗi lần tải ⇒ giữ địa chỉ gốc; 
   const U = (...x: string[]) => x.map((u) => new URL(u));
   assert.deepEqual(diaChiMo(U("https://a.com.vn/x.exe", "https://b.com.vn/x.exe")), ["https://a.com.vn/x.exe", "https://b.com.vn/x.exe"], "hai nhà khác nhau");
   assert.deepEqual(diaChiMo(U("https://a.example/tai?tep=1", "https://a.example/tai?tep=1")), ["https://a.example/tai?tep=1"], "tham số không đổi ⇒ giữ");
+  // máy chia tải và máy phát cùng nhà ⇒ biết ngay từ lần đầu, không trông vào may rủi (trúng mãi một máy vẫn đúng)
+  let hoi = 0;
+  const motMay = async (u: string) => u === "https://zalo.example/" ? { status: 200, type: "text/html", than: `<a href="https://tai.zcdn.example/win/Setup.exe">Tải</a>` }
+    : u.startsWith("https://tai.zcdn.example/") ? (hoi++ === 0 ? { status: 429 } : { status: 302, location: "https://tai-te-pt-70.zcdn.example/win/Setup.exe" }) : { status: 200, type: "application/octet-stream" };
+  assert.deepEqual((await timTepTai("zalo.example", { tai: motMay })).url.sort(), ["https://*.zcdn.example/win/Setup.exe", "https://tai.zcdn.example/win/Setup.exe"]);
+  assert.equal(hoi, 2, "hỏi lại một lần khi bị từ chối vì nhanh quá, không dò thêm khi đã rõ");
+  // không có máy chia tải, bốn lần đầu trúng cùng một máy
+  let lan = 0;
+  const lech = async (u: string) => u === "https://zalo.example/" ? { status: 200, type: "text/html", than: `<a href="/pc-tai">Tải Windows</a>` }
+    : u === "https://zalo.example/pc-tai" ? { status: 302, location: `https://may-${++lan < 5 ? 1 : 2}.zcdn.example/win/Setup.exe` } : { status: 200, type: "application/octet-stream" };
+  assert.deepEqual((await timTepTai("zalo.example", { tai: lech })).url, ["https://*.zcdn.example/win/Setup.exe"]);
+  // nơi cho thuê chỗ: mỗi tên con là một nhà ⇒ chỉ đúng máy chủ đã thấy
+  for (const h of ["cloudfront.net", "github.io", "s3.amazonaws.com", "s3.ap-southeast-1.amazonaws.com", "vercel.app", "info.vn", "com.vn", "azureedge.net", "blob.core.windows.net"])
+    assert.deepEqual(diaChiMo(U(`https://a.${h}/x.exe`, `https://b.${h}/x.exe`), [`c.${h}`]), [`https://a.${h}/x.exe`, `https://b.${h}/x.exe`], h);
+  assert.deepEqual(diaChiMo(U("https://a.d1.cloudfront.net/x.exe", "https://b.d1.cloudfront.net/x.exe")), ["https://*.d1.cloudfront.net/x.exe"], "cùng một chỗ thuê");
   assert.deepEqual(diaChiMo(U("https://a.b.example/1", "https://c.b.example/2")), ["https://a.b.example/1", "https://c.b.example/2"]);
 });
 

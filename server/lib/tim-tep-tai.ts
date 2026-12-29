@@ -6,6 +6,7 @@
 import { lookup } from "node:dns";
 import { request } from "node:https";
 import { BlockList, isIP } from "node:net";
+import { getDomain } from "tldts";
 
 const NHAY_TOI_DA = 6, TRANG_TOI_DA = 5, LINK_TOI_DA = 30, DIA_CHI_TOI_DA = 40, GOC_TOI_DA = 12;
 const HAN_MOT_MS = 8_000, HAN_LUOT_MS = 45_000, THAN_TOI_DA = 1024 * 1024;
@@ -79,26 +80,37 @@ export function linkTai(html: string, goc: string): URL[] {
 /** Địa chỉ cho máy con: tệp .exe / .msi ⇒ bỏ tham số (mã tải đổi mỗi lần); địa chỉ khác giữ nguyên tham số để không mở rộng hơn đúng link đó. */
 const diaChiLuu = (u: URL) => TEP_WIN.test(u.pathname) ? u.origin + u.pathname : u.origin + u.pathname + u.search;
 
+/** Tên miền của MỘT nhà. Hậu tố công cộng, kể cả nơi cho thuê chỗ (*.cloudfront.net, *.github.io, *.s3.amazonaws.com, *.info.vn…): mỗi tên con là một nhà riêng. */
+const nhaCua = (host: string) => getDomain(host, { allowPrivateDomains: true });
+/** Phần đuôi chung dài nhất của các máy cùng một nhà. */
+const duoiChung = (ds: string[]) => ds.map((h) => h.split(".")).reduce((a, b) => { let k = 0; while (k < a.length && k < b.length && a.at(-1 - k) === b.at(-1 - k)) k++; return k ? a.slice(-k) : []; }).join(".");
+
 /** Cùng một bước tải, đi `cac.length` lần: máy phát / chữ ký hết hạn đổi mỗi lần ⇒ chỉ bỏ đúng phần đã thấy đổi, đường dẫn tệp luôn giữ nguyên.
- *  «https://*.cdn.example/win/App.exe» = đúng tệp đó trên các máy phát anh em. */
-export function diaChiMo(cac: URL[]): string[] {
+ *  «https://*.cdn.example/win/App.exe» = đúng tệp đó trên các máy phát của CÙNG một nhà, chỉ khi đã thấy từ hai máy của nhà đó (`may`: máy khác trong cùng chuỗi,
+ *  ví dụ máy chia tải chuyển sang máy phát). */
+export function diaChiMo(cac: URL[], may: string[] = []): string[] {
   const dau = cac[0];
   if (cac.some((u) => u.pathname !== dau.pathname)) return [...new Set(cac.map(diaChiLuu))];
   const luu = new Set(cac.map((u) => u.search)).size > 1 ? (u: URL) => u.origin + u.pathname : diaChiLuu;
-  const may = [...new Set(cac.map((u) => u.hostname))], cha = may.map((h) => h.split(".").slice(1).join("."));
-  const nhan = cha[0].split("."), rong = nhan.length < 2 || (nhan.length === 2 && nhan[0].length <= 3 && nhan[1].length === 2);   // «com.vn» không phải một nhà
-  return may.length > 1 && !rong && cha.every((c) => c === cha[0]) && dau.pathname.length > 1 ? [luu(new URL(dau.href.replace(dau.hostname, cha[0]))).replace("https://", "https://*.")] : [...new Set(cac.map(luu))];
+  return [...new Set(cac.map((u) => {
+    const nha = nhaCua(u.hostname), cung = [...new Set([u.hostname, ...cac.map((x) => x.hostname), ...may].filter((h) => nha && nhaCua(h) === nha))];
+    return cung.length > 1 && u.pathname.length > 1 ? luu(new URL(u.href.replace(u.hostname, duoiChung(cung)))).replace("https://", "https://*.") : luu(u);
+  }))];
 }
-const LAN_THU = 3;
+/** Trần số lần đi lại một link; giãn ra để chữ ký theo giây kịp đổi và máy chủ của trang không từ chối vì hỏi dồn. */
+const LAN_THU = 5, NGHI_MS = 1_200;
 
 /** `goc` = địa chỉ ghi trên trang mà đi theo thì ra bộ cài Windows. `url` = các địa chỉ NGOÀI tên miền `mien` mà trang dẫn tới khi tải app Windows. Không ném lỗi. */
-export async function timTepTai(mien: string, o: { tai?: Tai; hanMs?: number } = {}): Promise<{ url: string[]; goc: string[] }> {
-  const tai = o.tai ?? layTai();
+export async function timTepTai(mien: string, o: { tai?: Tai; hanMs?: number; nghiMs?: number } = {}): Promise<{ url: string[]; goc: string[] }> {
+  const layMot = o.tai ?? layTai();
   const goc = urlDuocTai(`https://${mien}/`);
-  if (!tai || !goc) return { url: [], goc: [] };
+  if (!layMot || !goc) return { url: [], goc: [] };
   const den = Date.now() + (o.hanMs ?? HAN_LUOT_MS), ra = new Set<string>(), gocTai = new Set<string>(), daThu = new Set<string>();
   const trang: URL[] = [];
   let soTrang = 0;
+  const nghiMs = o.nghiMs ?? (layMot === taiThat ? NGHI_MS : 0), nghi = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  /** 429 = hỏi hơi nhanh ⇒ đợi rồi hỏi lại một lần. */
+  const tai: Tai = async (u) => { const r = await layMot(u); if (r.status !== 429) return r; await nghi(nghiMs * 2); return layMot(u); };
   /** Đi lại cùng địa chỉ gốc; không ra tệp ⇒ null. */
   const diLai = async (dau: URL) => {
     const chuoi: URL[] = [];
@@ -126,9 +138,12 @@ export async function timTepTai(mien: string, o: { tai?: Tai; hanMs?: number } =
       if (laTepWin(u, r)) {
         if (gocTai.size >= GOC_TOI_DA) return;
         gocTai.add(dau.href);
-        const cac = [chuoi];
-        if (chuoi.length > 1) for (let n = 1; n < LAN_THU; n++) { const c = await diLai(dau); if (c?.length === chuoi.length) cac.push(c); }
-        for (let b = 0; b < chuoi.length; b++) if (!cac.some((c) => trongMien(c[b].hostname, mien))) for (const d of diaChiMo(cac.map((c) => c[b]))) if (ra.size < DIA_CHI_TOI_DA) ra.add(d);
+        const cac = [chuoi], cuoi = chuoi.length - 1;
+        const cacBuoc = () => chuoi.flatMap((_, b) => cac.some((c) => trongMien(c[b].hostname, mien)) ? [] : [diaChiMo(cac.map((c) => c[b]), b === cuoi ? cac.flat().map((x) => x.hostname) : [])]);
+        // còn chỗ có thể đổi mà chưa biết: tệp chỉ mới thấy ở một máy, hoặc địa chỉ còn tham số
+        const chuaRo = () => { const ds = cacBuoc(); return ds.length > 0 && (ds.flat().some((d) => d.includes("?")) || !(trongMien(chuoi[cuoi].hostname, mien) || ds.at(-1)!.every((d) => d.startsWith("https://*.")))); };
+        if (cuoi > 0) for (let n = 1; n < LAN_THU && Date.now() < den && chuaRo(); n++) { await nghi(nghiMs); const c = await diLai(dau); if (c?.length === chuoi.length) cac.push(c); }
+        for (const d of cacBuoc().flat()) if (ra.size < DIA_CHI_TOI_DA) ra.add(d);
         return;
       }
       // trang tải nằm trong chính tên miền Ba Mẹ đã cho ⇒ đọc tiếp link trong đó; trang ngoài thì không

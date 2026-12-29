@@ -313,6 +313,76 @@ public class DongYMotLan1506Tests
         Assert.Null(await Cua(Pe(7), null, "https://zalo.me/ip"));
     }
 
+    private sealed class Loi429(int so) : HttpMessageHandler
+    {
+        public int N;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage q, CancellationToken ct) => Task.FromResult(new HttpResponseMessage(++N <= so ? System.Net.HttpStatusCode.TooManyRequests : System.Net.HttpStatusCode.OK));
+    }
+
+    [Fact]
+    public async Task MayChuTrangBaoHoiNhanh_HoiLaiMotLan()
+    {
+        async Task<(string?, int)> Di(int so) { var g = new Loi429(so); using var http = new HttpClient(g); return (await DongYMotLan.TheoChuyenHuong(http, "https://zalo.me/pc", CancellationToken.None, TimeSpan.Zero), g.N); }
+        var (duoc, n1) = await Di(1);
+        Assert.Equal("https://zalo.me/pc", duoc);
+        Assert.Equal(2, n1);
+        var (hong, n2) = await Di(9);
+        Assert.Null(hong);
+        Assert.Equal(2, n2);
+    }
+
+    /// <summary>Máy chủ cũ chưa có đường app-da-cai rồi được nâng cấp.</summary>
+    private sealed class MayChu(Queue<System.Net.HttpStatusCode> ma) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage q, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(ma.Dequeue()) { Content = new StringContent("""{"them":true,"error":"x"}""", System.Text.Encoding.UTF8, "application/json") });
+    }
+
+    [Fact]
+    public async Task MayChuTra404_BaoLaiSauMotGio_KhongThoiHan()
+    {
+        long gio = 1_000;
+        long phut(int n) => 1_000 + n * 60_000L;
+        var lich = new LichBaoLai();
+        using var api = new ApiClient("https://x.vn", "t", new MayChu(new(new[] { System.Net.HttpStatusCode.NotFound, System.Net.HttpStatusCode.NotFound, System.Net.HttpStatusCode.BadGateway, System.Net.HttpStatusCode.OK })));
+        Task<KetQuaAppDaCai> Bao() => lich.Goi(() => api.AppDaCaiAsync("s", A("zalo.exe", Vng, "Zalo"), Vng, false, null), () => gio);
+        Assert.False(lich.DenLuc(long.MaxValue));                                                    // chưa lỗi lần nào ⇒ không có gì phải báo lại
+        Assert.Equal(404, (await Assert.ThrowsAsync<ApiException>(Bao)).StatusCode);
+        Assert.False(lich.DenLuc(phut(59)));
+        Assert.True(lich.DenLuc(phut(60)));
+        gio = phut(60); lich.Xoa();
+        await Assert.ThrowsAsync<ApiException>(Bao);                                                 // vẫn 404 ⇒ hẹn tiếp, không thôi hẳn
+        Assert.False(lich.DenLuc(phut(119)));
+        Assert.True(lich.DenLuc(phut(120)));
+        gio = phut(120); lich.Xoa();
+        await Assert.ThrowsAsync<ApiException>(Bao);                                                 // lỗi thường ⇒ 5 phút
+        Assert.True(lich.DenLuc(phut(125)));
+        gio = phut(125); lich.Xoa();
+        Assert.True((await Bao()).Them);
+        Assert.False(lich.DenLuc(long.MaxValue));
+    }
+
+    [Fact]
+    public void AppChoTheoBam_TuCapNhat_BaoBanMoi()
+    {
+        AppThat z = T(Mo, "Zalo"), khac = T(@"C:\Users\Be\AppData\Local\Zz\X.exe", "X");
+        string cu = DongYMotLan.DauTep(Mo, 10, DateTime.UnixEpoch), moi = DongYMotLan.DauTep(Mo, 11, DateTime.UnixEpoch);
+        var m = new MocBoCai { Sha256 = "s", Xong = true };
+        Assert.True(DongYMotLan.ChiTheoBam(KhopTenTep.KhongCoTen, true));
+        Assert.False(DongYMotLan.ChiTheoBam(KhopTenTep.KhongCoTen, false));
+        Assert.False(DongYMotLan.ChiTheoBam(KhopTenTep.Khop, true));
+        Assert.False(DongYMotLan.LaBanMoi(z, m, Vng, moi));                                          // app được cho theo tên ⇒ không báo lẻ
+        DongYMotLan.NhoBan(m, "zalo.exe", cu, "app1");
+        Assert.Equal(new[] { "s", null }, DongYMotLan.BoApp(new[] { new TepBiChan { Sha256 = "s" }, new TepBiChan { Sha256 = "app1" }, new TepBiChan() }, new[] { m }).Select(t => t.Sha256));   // app không phải bộ cài
+        Assert.False(DongYMotLan.LaBanMoi(z, m, Vng, cu));
+        Assert.True(DongYMotLan.LaBanMoi(z, m, Vng, moi));
+        Assert.False(DongYMotLan.LaBanMoi(khac, m, Vng, moi));
+        Assert.False(DongYMotLan.LaBanMoi(z, m, "Microsoft Corporation", moi));
+        for (var i = 0; i < 9; i++) DongYMotLan.NhoBan(m, "zalo.exe", "b" + i, "h" + i);
+        Assert.Equal(5, m.BanDaBao!.Count);
+        Assert.Equal("b8", m.BanDaBao[0]);
+    }
+
     [Fact]
     public void MayPhatAnhEm_ChiDungDuongDanTep()
     {

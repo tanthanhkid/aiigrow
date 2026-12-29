@@ -26,6 +26,25 @@ public sealed class MocBoCai
     public bool Xong { get; set; }
     /// <summary>Bé được đồng ý bộ cài (máy chung) — đổi bé giữa chừng thì app vẫn báo cho đúng bé này.</summary>
     public string? Be { get; set; }
+    /// <summary>App của bộ cài chỉ được cho theo băm (tệp không ghi tên nào): tên mục, và các bản đã báo (<see cref="DongYMotLan.DauTep"/>) — app tự cập nhật thì báo bản mới.</summary>
+    public string? MucTheoBam { get; set; }
+    public List<string>? BanDaBao { get; set; }
+    /// <summary>SHA-256 các bản đó: là app chứ không phải bộ cài ⇒ không mở cửa sổ «tệp cùng người ký», không cài ra app khác.</summary>
+    public List<string>? BamApp { get; set; }
+}
+
+/// <summary>Báo máy chủ không được ⇒ hẹn báo lại: lỗi thường 5 phút; 404 (máy chủ chưa có đường này) 1 giờ. Không bao giờ thôi hẳn.</summary>
+public sealed class LichBaoLai
+{
+    public static readonly TimeSpan SauLoi = TimeSpan.FromMinutes(5), SauMayChuCu = TimeSpan.FromHours(1);
+    private long? _luc;
+    public bool DenLuc(long tick) => _luc is { } l && tick >= l;
+    public void Xoa() => _luc = null;
+    public async Task<T> Goi<T>(Func<Task<T>> goi, Func<long> tick)
+    {
+        try { return await goi(); }
+        catch (ApiException e) { _luc = tick() + (long)(e.StatusCode == 404 ? SauMayChuCu : SauLoi).TotalMilliseconds; throw; }
+    }
 }
 
 /// <summary>Một app đã cài, kèm người ký + tên đọc từ bản chép đã kiểm chữ ký.</summary>
@@ -123,6 +142,25 @@ public static class DongYMotLan
     public static string KhoaMuc(AppThat a) => "muc:" + a.Muc.ToLowerInvariant();
     /// <summary>App mới: cả chỗ cài lẫn tên mục đều chưa có lúc bộ cài được đồng ý.</summary>
     public static bool LaMoi(AppThat a, MocBoCai m) => !m.DaCo.Contains(Khoa(a)) && !m.DaCo.Contains(KhoaMuc(a));
+    /// <summary>Tệp không ghi tên nào: ở chỗ con ghi được thì tên tệp do con đặt được ⇒ chỉ cho đúng tệp theo băm; chỗ chỉ quản trị ghi được (Program Files) thì tên tệp tin được.</summary>
+    public static bool ChiTheoBam(KhopTenTep khop, bool conGhiDuoc) => khop == KhopTenTep.KhongCoTen && conGhiDuoc;
+    /// <summary>Đổi khi nội dung tệp đổi — khỏi chép + băm lại một tệp đã báo.</summary>
+    public static string DauTep(string duong, long dai, DateTime suaUtc) => $"{dai}|{suaUtc.Ticks}|{duong.ToLowerInvariant()}";
+    /// <summary>Bản mới của app chỉ được cho theo băm: cùng tên mục, chưa báo. Người ký rộng (Microsoft) thì không theo bản mới.</summary>
+    public static bool LaBanMoi(AppThat a, MocBoCai m, string? o, string dau) =>
+        m.Xong && m.MucTheoBam != null && !BoCaiDuyet.NguoiKyRong(o) && a.Muc.Equals(m.MucTheoBam, StringComparison.OrdinalIgnoreCase) && m.BanDaBao?.Contains(dau) != true;
+    public static void NhoBan(MocBoCai m, string muc, string dau, string sha)
+    {
+        m.MucTheoBam = muc;
+        m.BanDaBao = (m.BanDaBao ?? new()).Where(x => x != dau).Prepend(dau).Take(5).ToList();
+        m.BamApp = (m.BamApp ?? new()).Where(x => x != sha).Prepend(sha).Take(5).ToList();
+    }
+    /// <summary>Các tệp bị chặn có thể là bộ cài (bỏ app đã được cho theo băm).</summary>
+    public static List<TepBiChan> BoApp(IEnumerable<TepBiChan>? ds, IEnumerable<MocBoCai>? moc)
+    {
+        var app = (moc ?? Array.Empty<MocBoCai>()).SelectMany(m => m.BamApp ?? new()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return (ds ?? Array.Empty<TepBiChan>()).Where(t => t.Sha256 == null || !app.Contains(t.Sha256)).ToList();
+    }
     public static bool CoTuTruoc(AppThat a, MocBoCai m) => m.DaCo.Contains(Khoa(a));
 
     /// <summary>Mốc sau khi đọc luật của bé <paramref name="be"/>: mốc của bé khác giữ nguyên. Không đổi ⇒ null.</summary>
@@ -174,15 +212,17 @@ public static class DongYMotLan
     }
 
     /// <summary>Đi theo chuyển hướng từ địa chỉ ghi trên trang (máy chủ gửi, con không sửa được) tới tệp; mọi chặng gọi qua https + tên miền thật. Lỗi ⇒ null.</summary>
-    public static async Task<string?> TheoChuyenHuong(HttpClient http, string goc, CancellationToken ct)
+    public static async Task<string?> TheoChuyenHuong(HttpClient http, string goc, CancellationToken ct, TimeSpan? doi429 = null)
     {
         static string Https(string x) => x.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ? "https://" + x[7..] : x;   // như máy chủ lúc tìm địa chỉ tải
         var u = ChuanUrl(goc);
+        var hoiLai = false;
         for (var i = 0; u != null && i <= 6; i++)
         {
             using var q = new HttpRequestMessage(HttpMethod.Get, u);
             q.Headers.Range = new RangeHeaderValue(0, 0);
             using var r = await http.SendAsync(q, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (r.StatusCode == System.Net.HttpStatusCode.TooManyRequests && !hoiLai) { hoiLai = true; i--; await Task.Delay(doi429 ?? TimeSpan.FromSeconds(2), ct); continue; }
             if ((int)r.StatusCode is < 300 or >= 400) return r.IsSuccessStatusCode ? u : null;
             u = r.Headers.Location is { } l ? ChuanUrl(Https(new Uri(new Uri(u), l).AbsoluteUri)) : null;
         }

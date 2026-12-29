@@ -14,6 +14,8 @@ import { nhomTuLoai } from "./chan-co-ban.ts";
 import { timTepTai } from "./tim-tep-tai.ts";
 
 const TRANG_CAI_NGAY = 7;
+/** Số bản của một app cho theo băm được giữ cùng lúc (nhiều máy cập nhật lệch nhau). */
+const BAN_APP_GIU = 3;
 export type TrangCaiMay = { id: string; mien: string; url: string[]; /** địa chỉ gốc trên trang: máy tự đi theo chuyển hướng để đối chiếu tệp */ goc: string[]; /** đã có bộ cài dùng lượt này */ xong: boolean };
 
 /** Ba Mẹ vừa đồng ý trang `mien` kèm «cho cài app từ trang này». Lời xin `yc` = mã lượt. Cùng giao dịch với datLuat. */
@@ -114,8 +116,10 @@ export async function appDaCai(con: string, mayId: string, b: { sha256?: unknown
     const luat = (await t<{ muc: string; loai: string; nhom: string }>(`select muc, loai, nhom from app_rules where family_id = $1 and child_id = $2 and loai in ('hoc', 'giai_tri')
       and (het is null or het > $4) and $3 = any(bo_cai) order by muc limit 1`, [fam, con, sha, now]))[0];
     if (!luat) return khong("chua_duyet");
-    const cu = (await t<{ muc: string }>(`select muc from bo_cai_app where child_id = $1 and sha256 = $2`, [con, sha]))[0];
-    if (cu) return cu.muc === muc ? { them: true as const, muc } : khong("da_dung");
+    const cu = (await t<{ muc: string; sha_app: string[] }>(`select muc, sha_app from bo_cai_app where child_id = $1 and sha256 = $2`, [con, sha]))[0];
+    // app chỉ được cho theo băm vừa tự cập nhật (máy đã kiểm: cùng người ký, cùng tên tệp, cùng chỗ) ⇒ bản mới vào thay bản cũ nhất, Ba Mẹ không phải đồng ý lại
+    const banMoi = cu?.muc === muc && cu.sha_app.length > 0 && shaApp !== null && !cu.sha_app.includes(shaApp);
+    if (cu && !banMoi) return cu.muc === muc ? { them: true as const, muc } : khong("da_dung");
     // người ký phải trùng đúng lời xin Ba Mẹ đã đồng ý (có thể đã đồng ý ở máy khác của con)
     const xin = (await t<{ gia_tri: string; ten_app: string | null; trang: string | null; luc: Date }>(`select r.gia_tri, r.ten_app, r.trang_cai as trang, coalesce(r.xu_ly_luc, r.created_at) as luc from requests r
       where r.child_id = $1 and r.sha256 = $2 and r.loai = 'cai_app' and r.trang_thai in ('dong_y', 'da_thuc_thi') and lower(trim(r.ky_boi)) = $3 order by r.created_at desc limit 1`, [con, sha, ky]))[0];
@@ -126,10 +130,22 @@ export async function appDaCai(con: string, mayId: string, b: { sha256?: unknown
     if (muc === luat.muc || laCongCuHeThong(muc, app.ten) || allowlistHieuLuc().includes(muc)) return khong("khong_can");
     const co = await t<{ child_id: string; loai: string }>(`select child_id, loai from app_rules where family_id = $1 and child_id in ('', $2) and muc = $3 and (het is null or het > $4) order by child_id desc`, [fam, con, muc, now]);
     if (co[0]?.loai === "loai_tru") return khong("ba_me_da_bo");
+    const themBam = async (cuApp: string[]) => {
+      const ds = [shaApp!, ...cuApp].slice(0, BAN_APP_GIU);
+      // băm bộ cài đứng ngay sau: không bao giờ rơi khỏi mười chỗ của luật
+      await t(`update app_rules set bo_cai = ($4::text[] || $5::text || array(select x from unnest(bo_cai) with ordinality u(x, i) where x <> $5 and x <> all($4::text[]) and x <> all($6::text[]) order by i))[1:10]
+        where family_id = $1 and child_id = $2 and muc = $3`, [fam, con, luat.muc, ds, sha, cuApp]);
+      return ds;
+    };
+    if (banMoi) {
+      await t(`update bo_cai_app set sha_app = $3 where child_id = $1 and sha256 = $2`, [con, sha, await themBam(cu!.sha_app)]);
+      return { them: true as const, muc };
+    }
+    let shaDaCho: string[] = [];
     if (!co.length) {
       const c = (await t<{ nam_sinh: number | null }>(`select nam_sinh from children where id = $1`, [con]))[0];
       if (tuoiChuaNhac([app.ten, muc], [xin.gia_tri, xin.ten_app, xin.trang], c?.nam_sinh ?? null, now)) return khong("can_xac_nhan_tuoi");
-      if (shaApp) await t(`update app_rules set bo_cai = (array_prepend($4::text, array_remove(bo_cai, $4::text)))[1:10] where family_id = $1 and child_id = $2 and muc = $3`, [fam, con, luat.muc, shaApp]);
+      if (shaApp) shaDaCho = await themBam([]);
       else {
         const vi = viSaoKhongTheoTen(app, tat, b.coSan === true, xin.luc);
         if (vi) return khong(vi);
@@ -137,7 +153,7 @@ export async function appDaCai(con: string, mayId: string, b: { sha256?: unknown
       }
       await ghiSuKien(fam, "dong_y_yeu_cau", { loai: "cai_app", gia_tri: app.ten, nhom: nhomTuLoai(luat.loai), theo_bo_cai: true }, { con, may: mayId }, t);
     }
-    await t(`insert into bo_cai_app(child_id, sha256, muc, tao_luc) values ($1,$2,$3,$4) on conflict do nothing`, [con, sha, muc, now]);
+    await t(`insert into bo_cai_app(child_id, sha256, muc, tao_luc, sha_app) values ($1,$2,$3,$4,$5) on conflict do nothing`, [con, sha, muc, now, shaDaCho]);
     // bộ cài và app cùng tên ⇒ một dòng trong danh sách của Ba Mẹ, bỏ dòng đó là bỏ cả hai
     await t(`update app_rules set ten = $4 where family_id = $1 and child_id = $2 and muc = $3`, [fam, con, luat.muc, app.ten.slice(0, 80)]);
     return { them: true as const, muc };

@@ -1115,6 +1115,8 @@ export const SCHEMA_APP_WEB = [
     tao_luc timestamptz not null,
     primary key (child_id, sha256)
   )`,
+  // sha_app: app không ghi tên nào chỉ được cho theo băm ⇒ các bản đã cho (mới nhất trước), để bản tự cập nhật thay bản cũ
+  `alter table bo_cai_app add column if not exists sha_app text[] not null default '{}'`,
   // lời xin tự được đồng ý nhờ lượt trang_cai: tên miền trang
   `alter table requests add column if not exists trang_cai text`,
 ];

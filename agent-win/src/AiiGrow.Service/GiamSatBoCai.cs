@@ -88,7 +88,7 @@ public sealed class GiamSatBoCai
         if (ds == null) return;
         var (duyet, be) = _duyetCua;
         // chỉ bộ cài ký số máy này đã đọc; Ba Mẹ gỡ bộ cài ⇒ bỏ mốc, đồng ý lại thì bắt đầu lại
-        var can = (_rt.Config?.TepBiChan ?? new()).Where(t => t.O != null && t.Sha256 != null && duyet.Contains(t.Sha256)).Select(t => t.Sha256!).Distinct().ToList();
+        var can = DongYMotLan.BoApp(_rt.Config?.TepBiChan, _rt.Config?.MocBoCai).Where(t => t.O != null && t.Sha256 != null && duyet.Contains(t.Sha256)).Select(t => t.Sha256!).Distinct().ToList();
         if (DongYMotLan.CapNhatMoc(_rt.Config?.MocBoCai, can, be, ds, DateTimeOffset.UtcNow) == null) return;
         Luu(c =>
         {
@@ -98,19 +98,19 @@ public sealed class GiamSatBoCai
         });
     }
 
-    private long? _baoLai;
-    private static readonly long BaoLaiMs = (long)TimeSpan.FromMinutes(5).TotalMilliseconds, MayChuCuMs = (long)TimeSpan.FromHours(1).TotalMilliseconds;
+    private readonly LichBaoLai _baoLai = new();
 
     /// <summary>Có app chưa báo được cho máy chủ và đã đến lúc thử lại.</summary>
-    public bool DenLucBaoLai() => _baoLai is { } l && Environment.TickCount64 >= l;
+    public bool DenLucBaoLai() => _baoLai.DenLuc(Environment.TickCount64);
 
     /// <summary>Sau khi gửi danh sách app: app mới, cùng người ký với một bộ cài đã đồng ý ⇒ báo máy chủ thêm app đó.</summary>
     public async Task BaoAppDaCai(IReadOnlyList<AppThat> ds, ApiClient api, CancellationToken ct)
     {
-        _baoLai = null;
+        _baoLai.Xoa();
         var winDir = WinDir;
         var theoTen = DanhSachApp.TenThuMuc(ds, winDir);
         var daCho = _rt.MucDaDuyetChoBe();
+        await BaoBanMoi(ds, theoTen, api, ct);
         foreach (var m in (_rt.Config?.MocBoCai ?? new()).Where(m => !m.Xong && DateTimeOffset.UtcNow - m.Luc < DongYMotLan.HanApp).ToList())
         {
             if (TepCua(m.Sha256) is not { O: { } o } t) continue;
@@ -120,16 +120,39 @@ public sealed class GiamSatBoCai
             var coSan = app == null;
             app ??= DongYMotLan.ChonCoSan(o, tenBo, ds.Where(a => DongYMotLan.CoTuTruoc(a, m) && !daCho.Contains(a.Muc) && DongYMotLan.CoThe(a.Ten, tenBo)).Take(10).Select(a => AppCoKy(a, o, theoTen)).OfType<AppKy>().ToList());
             if (app == null) continue;
-            KetQuaAppDaCai kq;
-            try { kq = await api.AppDaCaiAsync(m.Sha256, app, o, coSan, m.Be, ct); }
-            catch (ApiException e) { _baoLai = Environment.TickCount64 + (e.StatusCode == 404 ? MayChuCuMs : BaoLaiMs); throw; }
+            var dau = app.ShaRieng != null && ds.FirstOrDefault(a => DongYMotLan.Khoa(a) == app.Khoa)?.DuongDan is { } p ? DauTep(p) : null;
+            var kq = await _baoLai.Goi(() => api.AppDaCaiAsync(m.Sha256, app, o, coSan, m.Be, ct), () => Environment.TickCount64);
             Log?.LogInformation("Bộ cài {bo} đã cài ra {app}: {kq}", t.Ten, app.Muc, kq.Them ? "thêm vào danh sách" : "chưa thêm (" + kq.LyDo + ")");
-            if (kq.Them || DongYMotLan.ThoiHoi(kq.LyDo)) Luu(c => { if (c.MocBoCai?.FirstOrDefault(x => x.Sha256 == m.Sha256 && x.Be == m.Be) is not { } x) return false; x.Xong = true; return true; });
-            if (kq.Them) _rt.RequestSyncSoon();
+            if (kq.Them || DongYMotLan.ThoiHoi(kq.LyDo)) Luu(c => { if (c.MocBoCai?.FirstOrDefault(x => x.Sha256 == m.Sha256 && x.Be == m.Be) is not { } x) return false; x.Xong = true; if (kq.Them && dau != null) DongYMotLan.NhoBan(x, app.Muc, dau, app.ShaRieng!); return true; });
+            if (!kq.Them) continue;
+            if (app.ShaRieng != null && ds.FirstOrDefault(a => DongYMotLan.Khoa(a) == app.Khoa)?.DuongDan is { } tep) GhiBiChan(tep);   // đọc sẵn băm AppLocker: con mở là được, không đợi bị chặn một lần
+            _rt.RequestSyncSoon();
         }
     }
 
-    private AppKy? AppCoKy(AppThat a, string o, IReadOnlyList<string> theoTen)
+    /// <summary>App chỉ được cho theo băm vừa tự cập nhật ⇒ báo bản mới (cùng người ký, cùng tên tệp, một chỗ trên máy) để con khỏi xin lại.</summary>
+    private async Task BaoBanMoi(IReadOnlyList<AppThat> ds, IReadOnlyList<string> theoTen, ApiClient api, CancellationToken ct)
+    {
+        foreach (var m in (_rt.Config?.MocBoCai ?? new()).Where(m => m.MucTheoBam != null).ToList())
+            foreach (var a in ds.Where(a => a.DuongDan != null && a.Muc.Equals(m.MucTheoBam, StringComparison.OrdinalIgnoreCase)).Take(3))
+            {
+                if (TepCua(m.Sha256)?.O is not { } o || DauTep(a.DuongDan!) is not { } dau || !DongYMotLan.LaBanMoi(a, m, o, dau) || AppCoKy(a, o, theoTen, theoBam: true) is not { } app) continue;
+                var kq = await _baoLai.Goi(() => api.AppDaCaiAsync(m.Sha256, app, o, false, m.Be, ct), () => Environment.TickCount64);
+                Log?.LogInformation("App {app} vừa đổi bản: {kq}", app.Muc, kq.Them ? "cho tiếp" : "không (" + kq.LyDo + ")");
+                if (kq.Them || DongYMotLan.ThoiHoi(kq.LyDo)) Luu(c => { if (c.MocBoCai?.FirstOrDefault(x => x.Sha256 == m.Sha256 && x.Be == m.Be) is not { } x) return false; DongYMotLan.NhoBan(x, app.Muc, dau, app.ShaRieng!); return true; });
+                if (!kq.Them) continue;
+                GhiBiChan(a.DuongDan!);
+                _rt.RequestSyncSoon();
+            }
+    }
+
+    private static string? DauTep(string p)
+    {
+        try { var f = new FileInfo(p); return f.Exists ? DongYMotLan.DauTep(p, f.Length, f.LastWriteTimeUtc) : null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    private AppKy? AppCoKy(AppThat a, string o, IReadOnlyList<string> theoTen, bool theoBam = false)
     {
         // gói Store do Windows kiểm chữ ký lúc cài; đuôi 8wekyb3d8bbwe là mã nhà phát hành Microsoft
         if (a.Nguon == "store") return o.Contains("MICROSOFT", StringComparison.OrdinalIgnoreCase) && a.Khoa.EndsWith("_8wekyb3d8bbwe", StringComparison.OrdinalIgnoreCase) ? new AppKy(a.Muc, a.Ten, o, new[] { a.Ten }, DongYMotLan.Khoa(a)) : null;
@@ -148,7 +171,7 @@ public sealed class GiamSatBoCai
             var v = System.Diagnostics.FileVersionInfo.GetVersionInfo(chep);
             var khop = DongYMotLan.XetTenTep(a.Muc, v.OriginalFilename, v.ProductName);
             if (khop == KhopTenTep.Sai) { Log?.LogInformation("App {p}: tên tệp không khớp tên trong chữ ký — con xin riêng", p); return null; }
-            return new AppKy(a.Muc, a.Ten, k.O, TenTrongTep(chep), DongYMotLan.Khoa(a), khop == KhopTenTep.KhongCoTen ? sha : null);
+            return new AppKy(a.Muc, a.Ten, k.O, TenTrongTep(chep), DongYMotLan.Khoa(a), theoBam || DongYMotLan.ChiTheoBam(khop, ExePhuAppLocker.NguoiDungGhiDuoc(p, WinDir)) ? sha : null);
         }
         catch (Exception e) { Log?.LogDebug("Đọc người ký của {p} lỗi: {e}", p, e.Message); return null; }
         finally { try { File.Delete(chep); } catch { /* DonThuMuc dọn lần sau */ } _mot.Release(); }
@@ -177,6 +200,8 @@ public sealed class GiamSatBoCai
             if (!BoCaiDuyet.NenGhi(path, WinDir) || !TrenOMay(path)) return;
             var fi = new FileInfo(path);
             if (!fi.Exists) return;
+            // bản mới của app chỉ được cho theo băm vừa bị chặn ⇒ quét + báo ngay, không đợi lượt quét thường
+            if (_rt.Config?.MocBoCai?.Any(m => m.MucTheoBam == BoCaiDuyet.TenTep(path)) == true) _rt.XinQuetLai("chan:" + path);
             var (dai, sua, bay) = (fi.Length, fi.LastWriteTimeUtc, DateTimeOffset.UtcNow);
             var cu = _rt.Config?.TepBiChan?.FirstOrDefault(t => string.Equals(t.DuongDan, path, StringComparison.OrdinalIgnoreCase));
             if (cu == null || cu.Dai != dai || cu.SuaUtc != sua || bay - cu.Luc > TimeSpan.FromMinutes(1))   // app thử mở lại liên tục: không ghi cấu hình mỗi lần
@@ -223,8 +248,8 @@ public sealed class GiamSatBoCai
         _trangCai = p.TrangCai;
         var ds = _rt.Config?.TepBiChan;
         HashSet<string> dangChay; lock (_k) dangChay = _dangChay;
-        if (BoCaiDuyet.CapNhatCuaSo((_rt.Config?.CuaSoCai ?? new()).Select(Sao).ToList(), ds, duyet, sha, dangChay, coAppLocker, bay, p.ChildName))
-            Luu(c => BoCaiDuyet.CapNhatCuaSo(c.CuaSoCai ??= new(), c.TepBiChan, duyet, sha, dangChay, coAppLocker, bay, p.ChildName));
+        if (BoCaiDuyet.CapNhatCuaSo((_rt.Config?.CuaSoCai ?? new()).Select(Sao).ToList(), DongYMotLan.BoApp(ds, _rt.Config?.MocBoCai), duyet, sha, dangChay, coAppLocker, bay, p.ChildName))
+            Luu(c => BoCaiDuyet.CapNhatCuaSo(c.CuaSoCai ??= new(), DongYMotLan.BoApp(c.TepBiChan, c.MocBoCai), duyet, sha, dangChay, coAppLocker, bay, p.ChildName));
         if (ds is { Count: > 0 })
         {
             var coBam = ds.Where(t => t.Bam != null && t.Sha256 != null).Select(t => t.Sha256!).ToHashSet(StringComparer.OrdinalIgnoreCase);

@@ -740,9 +740,57 @@ KichBan 'KB13' 'Đồng ý bộ cài: app của nó dùng được, tệp mang t
     Dat '13.5' 'Sau đó app khác trùng tên vẫn bị chặn' (@(MucCuaCon13) -notcontains 'xekhac13.exe' -and (QuyetDinh13 $x) -like 'Denied*') "$(QuyetDinh13 $x)"
     $lai = Api POST '/api/device/xin-duyet' @{ muc = 'vetranh13-setup.exe'; ten = 'VeTranh13'; sha256 = $sha; kyBoi = 'E2E Hang C' } (DocConfig).token
     Dat '13.6' 'Gửi lại lời xin của tệp đã đồng ý ⇒ cùng kết quả' ($lai.trang_thai -eq 'dong_y' -and $lai.id -eq $xin.id) "$($lai.trang_thai)"
+
+    # cửa sổ cài (tệp cùng người ký, 30 phút) đã đóng: lùi mốc trong cấu hình hai giờ thay vì đợi
+    function DongCuaSo13 {
+      [void](Cho { @((DocConfig).cuaSoCai | Where-Object { $_.sha256 -eq $sha }).Count -gt 0 } 120 5)
+      Stop-Service $Svc -Force
+      $truoc = DocConfigJson
+      $sau = [regex]::Replace($truoc, '("sha256":"' + $sha + '","tu":")[^"]+', '${1}' + (Get-Date).ToUniversalTime().AddHours(-2).ToString('o'))
+      GhiConfigJson $sau
+      Start-Service $Svc; [void](Cho { DangChay } 60 2); DongBoNgay
+      $sau -ne $truoc
+    }
+    $lui = DongCuaSo13
+    $dong = Cho { (QuyetDinh13 $chep) -like 'Denied*' } 240 10
+    Dat '13.7' 'Hết cửa sổ cài ⇒ tệp mang tên app khác bị chặn, app kia vẫn bị chặn, app chính của bộ cài vẫn mở được' ([bool]$lui -and [bool]$dong -and (QuyetDinh13 $x) -like 'Denied*' -and (QuyetDinh13 $app) -eq 'Allowed') "lùi mốc cửa sổ: $lui · bản chép $(QuyetDinh13 $chep) · app kia $(QuyetDinh13 $x) · app chính $(QuyetDinh13 $app)"
+
+    # app không ghi tên nào: chỉ cho đúng tệp; tự cập nhật (tệp mới, cùng người ký, cùng chỗ) ⇒ mở được tiếp, không xin lại. Đóng cửa sổ cài trước nên chỉ có thể mở nhờ băm.
+    Remove-Item "$goc\VeTranh13", "$goc\Zz13" -Recurse -Force; Remove-Item -LiteralPath $dirChep, $dirApp -Recurse -Force
+    [void](Api POST "/api/m/may/$($Chung.MayId)/ung-dung/lam-moi" @{} $Chung.TokenBaMe)
+    [void](Api POST "/api/m/con/$($Chung.ConId)/danh-sach/bo" @{ muc = @('vetranh13.exe', 'vetranh13-setup.exe') } $Chung.TokenBaMe); DongBoNgay
+    $het = Cho { @((DocConfig).mocBoCai | Where-Object { $_.sha256 -eq $sha }).Count -eq 0 -and @((Api GET "/api/m/may/$($Chung.MayId)/ung-dung" $null $Chung.TokenBaMe).ds | Where-Object { $_.muc -eq 'vetranh13.exe' }).Count -eq 0 } 240 5
+    $xin2 = Api POST '/api/device/xin-duyet' @{ muc = 'vetranh13-setup.exe'; ten = 'VeTranh13'; sha256 = $sha; kyBoi = 'E2E Hang C' } (DocConfig).token
+    [void](Api POST "/api/m/yeu-cau/$($xin2.id)/dong-y" @{ nhom = 'khong_tinh_phut' } $Chung.TokenBaMe); DongBoNgay
+    $moc2 = Cho { @((DocConfig).mocBoCai | Where-Object { $_.sha256 -eq $sha })[0] } 300 5
+    $lui2 = DongCuaSo13
+    # tài nguyên Win32 tự đưa vào ⇒ csc không tự ghi thông tin phiên bản (tên gốc)
+    $res = Join-Path $ThuMucLog 'kb13.res'
+    [System.IO.File]::WriteAllBytes($res, [byte[]](@(0,0,0,0,32,0,0,0,255,255,0,0,255,255,0,0) + @(0) * 16 + @(4,0,0,0,32,0,0,0,255,255,10,0,255,255,1,0) + @(0) * 16 + @(1,2,3,4)))
+    function BanKhongTen13($chu) {
+      $m = Join-Path $ThuMucLog 'kb13-kt.cs'; $r = Join-Path $ThuMucLog 'khongten13.exe'
+      Set-Content -Encoding utf8 $m ('class P { static void Main() { System.Console.WriteLine("' + $chu + '"); } }')
+      & $csc /nologo /target:exe "/win32res:$res" "/out:$r" $m | Out-Null
+      [void](Set-AuthenticodeSignature -FilePath $r -Certificate $cc -HashAlgorithm SHA256)
+      $r
+    }
+    $dirKt = Join-Path $local 'Programs\KhongTen13'; $kt = Join-Path $dirKt 'khongten13.exe'; New-Item -ItemType Directory -Force $dirKt | Out-Null
+    Copy-Item (BanKhongTen13 'mot') $kt -Force
+    $vi = (Get-Item $kt).VersionInfo
+    $thayKt = KhaiApp13 'KhongTen13' 'Khong Ten 13' $kt
+    $sha1 = (Get-FileHash -Algorithm SHA256 $kt).Hash.ToLowerInvariant()
+    function CoBam13($s) { @((DocConfig).mocBoCai | Where-Object { $_.mucTheoBam -eq 'khongten13.exe' }).Count -gt 0 -and @((Api POST '/api/device/dong-bo' @{} (DocConfig).token).windows.boCai | Where-Object { $_.sha256 -eq $s }).Count -gt 0 }
+    $mot = Cho { (CoBam13 $sha1) -and (QuyetDinh13 $kt) -eq 'Allowed' } 300 10
+    Dat '13.8' 'App không ghi tên nào ⇒ cho đúng tệp theo băm, không vào danh sách theo tên' ([bool]$het -and [bool]$moc2 -and $lui2 -and [bool]$thayKt -and -not "$($vi.OriginalFilename)$($vi.ProductName)".Trim() -and [bool]$mot -and @(MucCuaCon13) -notcontains 'khongten13.exe') "tên gốc «$($vi.OriginalFilename)» sản phẩm «$($vi.ProductName)» · dọn $([bool]$het) · mốc $([bool]$moc2) · đóng cửa sổ $lui2 · $(QuyetDinh13 $kt)"
+    Copy-Item (BanKhongTen13 'hai') $kt -Force
+    $sha2 = (Get-FileHash -Algorithm SHA256 $kt).Hash.ToLowerInvariant()
+    $truocBao = QuyetDinh13 $kt
+    [void](Api POST "/api/m/may/$($Chung.MayId)/ung-dung/lam-moi" @{} $Chung.TokenBaMe); DongBoNgay
+    $hai = Cho { (CoBam13 $sha2) -and (QuyetDinh13 $kt) -eq 'Allowed' } 300 10
+    Dat '13.9' 'App đó tự cập nhật ⇒ bản mới được cho tiếp, không có lời xin mới' ($sha2 -ne $sha1 -and $truocBao -like 'Denied*' -and [bool]$hai) "vừa đổi bản: $truocBao · sau khi máy báo: $(QuyetDinh13 $kt)"
   } finally {
-    foreach ($k in @('XeKhac13', 'Zz13', 'VeTranh13')) { Remove-Item "$goc\$k" -Recurse -Force -ErrorAction SilentlyContinue }
-    foreach ($d in @($dirX, $dirChep, $dirApp)) { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
+    foreach ($k in @('XeKhac13', 'Zz13', 'VeTranh13', 'KhongTen13')) { Remove-Item "$goc\$k" -Recurse -Force -ErrorAction SilentlyContinue }
+    foreach ($d in @($dirX, $dirChep, $dirApp, (Join-Path $local 'Programs\KhongTen13'))) { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue }
     Remove-Item -LiteralPath $bo -Force -ErrorAction SilentlyContinue
     try { [void](Api POST "/api/m/con/$($Chung.ConId)/danh-sach/bo" @{ muc = @('vetranh13.exe', 'vetranh13-setup.exe') } $Chung.TokenBaMe) } catch { Log "dọn KB13: $($_.Exception.Message)" }
     if ($cc) { Remove-Item "Cert:\LocalMachine\Root\$($cc.Thumbprint)", "Cert:\LocalMachine\My\$($cc.Thumbprint)" -Force -ErrorAction SilentlyContinue }
