@@ -97,7 +97,7 @@ export default function YeuCauWeb() {
         <Pressable onPress={() => chon(true)} disabled={dangChay} accessibilityRole="button" accessibilityLabel="Có, trừ sao khi dùng"
           style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 14, borderRadius: 28, backgroundColor: M.diem, backgroundImage: MEN.vang, boxShadow: BONG.vang }}>
           <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: M.nut, alignItems: "center", justifyContent: "center" }}><Icon ten="sao" mau={M.diem} co={24} /></View>
-          <View style={{ flex: 1 }}><Chu kieu="den" co={17}>Có, trừ sao khi dùng</Chu><Chu kieu="rat" co={13} mau={M.chu2}>1 sao = 1 phút con dùng</Chu></View>
+          <View style={{ flex: 1 }}><Chu kieu="den" co={17}>Có, trừ sao khi dùng</Chu><Chu kieu="rat" co={13}>1 sao = 1 phút con dùng</Chu></View>
         </Pressable>
         <Pressable onPress={() => chon(false)} disabled={dangChay} accessibilityRole="button" accessibilityLabel="Có, không trừ sao"
           style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 14, borderRadius: 28, backgroundColor: M.the, ...KHOI.nho }}>

@@ -49,7 +49,7 @@ public sealed class GiamSatBoCai
         try
         {
             string zone;
-            using (var r = new StreamReader(new FileStream(t.DuongDan + ":Zone.Identifier", FileMode.Open, FileAccess.Read, FileShare.ReadWrite))) { var d = new char[8192]; zone = new string(d, 0, r.ReadBlock(d, 0, d.Length)); }
+            using (var r = new StreamReader(new FileStream(t.DuongDan + ":Zone.Identifier", FileMode.Open, FileAccess.Read, FileShare.ReadWrite))) { var d = new char[8192]; zone = new string(d, 0, await r.ReadBlockAsync(d, 0, d.Length)); }
             var url = DongYMotLan.HostUrl(zone);
             if (DongYMotLan.CuaTrang(url, _trangCai) is not { } trang) return null;
             using var han = CancellationTokenSource.CreateLinkedTokenSource(ct);

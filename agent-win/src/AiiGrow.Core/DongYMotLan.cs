@@ -41,9 +41,11 @@ public static class DongYMotLan
         "inc", "llc", "ltd", "corp", "corporation", "company", "co", "gmbh", "limited", "fz", "jsc", "ab", "sa",
     };
 
+    private static readonly TimeSpan Han = TimeSpan.FromSeconds(1);
+
     /// <summary>Các từ có nghĩa của một tên («MinecraftInstaller» ⇒ minecraft).</summary>
     public static HashSet<string> Tu(string? ten) =>
-        Regex.Split(Regex.Replace(ten ?? "", @"(?<=[\p{Ll}\d])(?=(Setup|Installer|Bootstrapper|Launcher|Desktop)(?!\p{Ll}))", " ").ToLowerInvariant(), @"[^\p{L}\p{M}\p{N}]+")
+        Regex.Split(Regex.Replace(ten ?? "", @"(?<=[\p{Ll}\d])(?=(Setup|Installer|Bootstrapper|Launcher|Desktop)(?!\p{Ll}))", " ", RegexOptions.None, Han).ToLowerInvariant(), @"[^\p{L}\p{M}\p{N}]+", RegexOptions.None, Han)
             .Where(t => t.Length > 1 && !TuChung.Contains(t) && !t.All(char.IsDigit)).ToHashSet(StringComparer.Ordinal);
 
     private static HashSet<string> TuKy(IEnumerable<string> ten, string o)
