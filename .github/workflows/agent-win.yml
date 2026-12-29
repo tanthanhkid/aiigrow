@@ -171,9 +171,15 @@ jobs:
   # Chụp mọi màn khay + bộ cài ở 100% / 150% (agent-win/chup-man, dữ liệu mẫu) và KIỂM tự động: ảnh một màu hoặc có khối đen thuần quanh nút
   # (nền Clay vẽ hỏng — lỗi 25/10) ⇒ job đỏ. Ảnh ở artifact «man-win» (cùng định dạng workflow chup-man-win.yml).
   chup-man:
+    name: chup-man (${{ matrix.ten }})
     runs-on: windows-latest
-    # #1234: 5 lượt (100 / 150 % + 1366×768 ×3) cùng kiem-chop-1210 / do-nhe-1210 đã quá 30 phút — lượt 1366-150% bị huỷ giữa chừng
-    timeout-minutes: 45
+    # Chạy nối đuôi trên một máy mất 34–42 phút (đo 29/12: 150% 18,6 · 100% 12,8 · mỗi lượt 1366 ~2) ⇒ chia bốn máy, dài nhất ~14 phút.
+    # 150 (--bo) và 150-cuon (--chi) cùng một tiền tố ⇒ hợp lại đủ mọi màn. Đổi tiền tố thì đổi CẢ HAI.
+    strategy:
+      fail-fast: false
+      matrix:
+        ten: ['100', '150', '150-cuon', '1366']
+    timeout-minutes: 30
     # Kiểm ảnh chỉ để báo, không chặn phát hành: lỗi ở đây hiện chú thích ::error:: + ảnh ở artifact «man-win», run vẫn xanh.
     continue-on-error: true
     steps:
@@ -192,17 +198,26 @@ jobs:
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop; Write-Host 'Set-DisplayResolution: được' } catch { Write-Host "Set-DisplayResolution: không được — $($_.Exception.Message)" }
           Add-Type -AssemblyName System.Windows.Forms
           Write-Host ("Màn hình: {0}" -f [System.Windows.Forms.Screen]::PrimaryScreen.Bounds)
-      - name: Chụp 100% và 150% (+ 1366×768 ở 100/125/150%) + kiểm khối đen
+      - name: Chụp + kiểm khối đen
         shell: pwsh
+        env:
+          PHAN: ${{ matrix.ten }}
         run: |
           $ra = Join-Path $env:GITHUB_WORKSPACE 'man-win'
           $loi = 0
           # #324: thêm lượt laptop 1366×768 ở 100 / 125 / 150% (chỉ các màn hay vỡ ở màn nhỏ: bộ cài bước 2 + 4, lưới tên, PIN, app thanh bên thấp)
           $nho = 'cai-2,cai-4,chon-ten,app-hom-nay,app-thanh-ben,kiem-ten-dai-1415'
-          foreach ($tl in @(@{ ten = '100'; k = '1' }, @{ ten = '150'; k = '1.5' },
-                            @{ ten = '1366-100'; k = '1'; nho = 1 }, @{ ten = '1366-125'; k = '1.25'; nho = 1 }, @{ ten = '1366-150'; k = '1.5'; nho = 1 })) {
+          $luot = switch ($env:PHAN) {
+            '100'      { @{ ten = '100'; k = '1' } }
+            '150'      { @{ ten = '150'; k = '1.5'; them = @('--bo', 'kiem-cuon-1175') } }
+            '150-cuon' { @{ ten = '150-cuon'; k = '1.5'; them = @('--chi', 'kiem-cuon-1175') } }
+            '1366'     { @{ ten = '1366-100'; k = '1'; nho = 1 }; @{ ten = '1366-125'; k = '1.25'; nho = 1 }; @{ ten = '1366-150'; k = '1.5'; nho = 1 } }
+            default    { throw "Phần lạ: $env:PHAN" }
+          }
+          foreach ($tl in @($luot)) {
             $dir = Join-Path $ra $tl.ten
             $ts = @('--chup-man', "`"$dir`"", '--ti-le', $tl.k)
+            if ($tl.them) { $ts += $tl.them }
             if ($tl.nho) { $ts += @('--rong', '1366', '--cao', '768', '--chi', $nho) }
             $p = Start-Process -FilePath (Join-Path $env:GITHUB_WORKSPACE 'chup-bin\AiiGrow.ChupMan.exe') `
                  -ArgumentList $ts -Wait -PassThru
@@ -217,7 +232,22 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
         with:
-          name: man-win
+          name: man-win-${{ matrix.ten }}
           path: man-win
           if-no-files-found: warn
+          retention-days: 14
+
+  # Gộp ảnh bốn phần lại thành một artifact «man-win» như trước (100/, 150/, 150-cuon/, 1366-*/)
+  chup-man-gop:
+    needs: chup-man
+    if: always() && needs.chup-man.result != 'skipped' && needs.chup-man.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/upload-artifact/merge@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7
+        with:
+          name: man-win
+          pattern: man-win-*
+          delete-merged: true
           retention-days: 14
