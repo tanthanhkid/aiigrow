@@ -65,7 +65,7 @@ const DANG_TAI = /download|tai-?(ve|app|xuong)|setup|install|desktop|windows|win
 /** Link trên trang có thể dẫn tới bộ cài Windows, đáng thử nhất trước. */
 export function linkTai(html: string, goc: string): URL[] {
   const ds = new Map<string, { u: URL; diem: number }>();
-  const s = html.replace(/\\u002f/gi, "/").replace(/\\\//g, "/").replace(/&amp;/g, "&").replace(/&#x2f;/gi, "/").replace(/&quot;/g, '"');
+  const s = html.replace(/\\u002f/gi, "/").replace(/\\\//g, "/").replace(/&#x2f;/gi, "/").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
   for (const m of s.matchAll(/(?:href|src|url|link)["']?\s*[=:]\s*["']([^"'<>\s]{2,1000})["']|(https:\/\/[^"'<>\s\\)]{4,1000})/gi)) {
     const u = urlDuocTai(m[1] ?? m[2], goc);
     if (!u || NEN_KHAC.test(u.pathname) || ds.has(u.href)) continue;

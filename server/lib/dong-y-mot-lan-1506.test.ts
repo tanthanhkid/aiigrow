@@ -241,8 +241,18 @@ test("trang tải dẫn sang tên miền khác ⇒ đúng các địa chỉ củ
   await timChoTrangCai((await q<{ family_id: string }>(`select c.family_id from trang_cai g join children c on c.id = g.child_id where g.id = $1`, [t.id]))[0].family_id, t.id);
   const w = await win(token);
   assert.equal(w.trangCai[0].url.length, 2);
-  if (w.web.cho.includes("minecraft.net")) assert.equal(w.web.tai.length, 2); else assert.equal(w.web.tai, undefined, "trang chưa mở (hết sao) ⇒ địa chỉ tải cũng chưa mở");
-  assert.ok(!w.web.cho.includes("aka.ms") && !w.web.cho.includes("launcher.mojang.com"), "không mở cả tên miền");
+  const cho = new Set<string>(w.web.cho);
+  if (cho.has("minecraft.net")) assert.equal(w.web.tai.length, 2); else assert.equal(w.web.tai, undefined, "trang chưa mở (hết sao) ⇒ địa chỉ tải cũng chưa mở");
+  for (const ngoai of ["aka.ms", "launcher.mojang.com"]) assert.ok(!cho.has(ngoai), "không mở cả tên miền");
+});
+
+test("trang «Không trừ sao» đang mở ⇒ máy con được mở đúng các địa chỉ tải; gỡ trang ⇒ đóng", async () => {
+  const { con, tok, token } = await nha();
+  const t = await choTrang(tok, token, "minecraft.net", { nhom: "khong_tinh_phut", choCaiApp: true });
+  await q(`update trang_cai set url = $2 where id = $1`, [t.id, ["https://aka.ms/minecraftClientWindows"]]);
+  assert.deepEqual((await win(token)).web.tai, ["https://aka.ms/minecraftClientWindows"]);
+  await m(tok, `con/${con}/danh-sach/bo`, { muc: ["minecraft.net"] });
+  assert.equal((await win(token)).web.tai, undefined);
 });
 
 test("máy chủ không bị dẫn vào mạng nội bộ", () => {
