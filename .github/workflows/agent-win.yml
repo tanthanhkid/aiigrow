@@ -181,12 +181,12 @@ jobs:
   chup-man:
     name: chup-man (${{ matrix.ten }})
     runs-on: windows-latest
-    # Chạy nối đuôi trên một máy mất 34–42 phút (đo 29/12: 150% 18,6 · 100% 12,8 · mỗi lượt 1366 ~2) ⇒ chia bốn máy, dài nhất ~14 phút.
-    # 150 (--bo) và 150-cuon (--chi) cùng một tiền tố ⇒ hợp lại đủ mọi màn. Đổi tiền tố thì đổi CẢ HAI.
+    # Chạy nối đuôi trên một máy mất 34–42 phút (đo 29/12: 150% 18,6 · 100% 12,8 · mỗi lượt 1366 ~2) ⇒ chia năm máy, dài nhất ~10 phút.
+    # <tỉ lệ> (--bo) và <tỉ lệ>-cuon (--chi) cùng một tiền tố ⇒ hợp lại đủ mọi màn. Đổi tiền tố thì đổi CẢ HAI.
     strategy:
       fail-fast: false
       matrix:
-        ten: ['100', '150', '150-cuon', '1366']
+        ten: ['100', '100-cuon', '150', '150-cuon', '1366']
     timeout-minutes: 30
     # Kiểm ảnh chỉ để báo, không chặn phát hành: lỗi ở đây hiện chú thích ::error:: + ảnh ở artifact «man-win», run vẫn xanh.
     continue-on-error: true
@@ -216,7 +216,8 @@ jobs:
           # #324: thêm lượt laptop 1366×768 ở 100 / 125 / 150% (chỉ các màn hay vỡ ở màn nhỏ: bộ cài bước 2 + 4, lưới tên, PIN, app thanh bên thấp)
           $nho = 'cai-2,cai-4,chon-ten,app-hom-nay,app-thanh-ben,kiem-ten-dai-1415'
           $luot = switch ($env:PHAN) {
-            '100'      { @{ ten = '100'; k = '1' } }
+            '100'      { @{ ten = '100'; k = '1'; them = @('--bo', 'kiem-cuon-1175') } }
+            '100-cuon' { @{ ten = '100-cuon'; k = '1'; them = @('--chi', 'kiem-cuon-1175') } }
             '150'      { @{ ten = '150'; k = '1.5'; them = @('--bo', 'kiem-cuon-1175') } }
             '150-cuon' { @{ ten = '150-cuon'; k = '1.5'; them = @('--chi', 'kiem-cuon-1175') } }
             '1366'     { @{ ten = '1366-100'; k = '1'; nho = 1 }; @{ ten = '1366-125'; k = '1.25'; nho = 1 }; @{ ten = '1366-150'; k = '1.5'; nho = 1 } }
@@ -245,7 +246,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  # Gộp ảnh bốn phần lại thành một artifact «man-win» như trước (100/, 150/, 150-cuon/, 1366-*/)
+  # Gộp ảnh năm phần lại thành một artifact «man-win» như trước (100/, 100-cuon/, 150/, 150-cuon/, 1366-*/)
   chup-man-gop:
     needs: chup-man
     if: always() && needs.chup-man.result != 'skipped' && needs.chup-man.result != 'cancelled'
