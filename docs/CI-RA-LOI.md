@@ -73,3 +73,13 @@ In/ghi JSON: `dinhDanh`, `matKhau`, `token` (phiên Ba Mẹ — dùng thẳng `A
 và seed lấy mã ở chế độ thử (không phải production). Seed **từ chối chạy** (mã thoát 2) khi: thiếu `AIIGROW_CI_LOGIN=1`, `NODE_ENV=production`,
 có `AIIGROW_BAT_BUOC_DB=1`, hoặc `DATABASE_URL` không trỏ `localhost` / `127.0.0.1` / `::1`. Test: `server/lib/seed-ci.test.ts`;
 job `kiem` chạy lại hai trường hợp bị chặn trên runner.
+
+## Máy chạy job Linux: Mac mini hoặc GitHub
+
+Biến kho `CI_MAC_MINI` = `bat` ⇒ `mobile`, `nghiem-thu`, `quet`, `cong`, `quyen-apple / tinh` chạy trên runner riêng (máy ảo Linux ARM64); giá trị khác hoặc xoá biến ⇒ `ubuntu-latest` như cũ, không phải sửa mã. Máy riêng chết thì tắt biến rồi chạy lại các run đang chờ.
+
+- Chỉ CI do người trong nhóm (danh sách ở `runs-on`) khởi chạy, trên PR của nhóm mở từ chính kho này, mới vào máy riêng; người khác, bot và fork chạy ở `ubuntu-latest`. Runner tự kiểm lại điều này trước bước đầu của mỗi job.
+- Nhãn: `mac-mini-nang` (thử giao diện, test, nghiệm thu), `mac-mini-nhe` (quét), `mac-mini-cong` (riêng job `cong`: nó ngồi chờ job khác, chung ô thì chờ nhau mãi).
+- Nhiều job chung một máy ⇒ không ghim cổng cố định: Postgres lấy cổng máy tự cấp, `pha.mjs` / `pha-tre.mjs` đọc `PHA_CONG` / `PHA_CDP`.
+- **Luật chọn máy:** 8 job thử giao diện không ghim máy. Cuối job `web`, `scripts/ci/chon-may.mjs` đếm ô trống và hàng chờ của Mac mini, MacBook, GitHub rồi giao mỗi job cho chỗ dự kiến xong sớm nhất. Chỉ đổi nơi chạy, không bỏ job hay cổng nào. Máy riêng tự báo «<số ô> <giờ epoch>» vào biến kho `CI_O_MAC_MINI` / `CI_O_MACBOOK`; im quá 10 phút (MacBook 4 phút) coi như tắt. MacBook chỉ nhận 8:00–17:40 và chỉ vào ô đang trống. Bước chọn máy hỏng thì chạy hết ở GitHub.
+- Windows, macOS, máy ảo Android, `phat-app` (có khoá ký) vẫn ở máy GitHub.

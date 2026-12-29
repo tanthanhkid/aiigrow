@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <Version>0.2.66</Version>
+    <Version>0.2.67</Version>
     <Company>AiiLab</Company>
     <Product>AiiGrow</Product>
     <!-- Dịch vụ + Core. App WinForms (khay, bộ cài) PHẢI đặt lại false trong csproj của mình — #1475, Directory.Build.targets kiểm lúc build. -->
