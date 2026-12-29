@@ -26,6 +26,7 @@ export async function ghiBoCai(t: Q, fam: string, r: { child_id: string; loai: s
   if (!sha) return;
   await t(`update app_rules set bo_cai = (array_prepend($4::text, array_remove(coalesce(bo_cai, '{}'::text[]), $4::text)))[1:${MOI_MUC}]
             where family_id = $1 and child_id = $2 and muc = $3 and loai in ('hoc', 'giai_tri')`, [fam, r.child_id, chuanMuc(r.gia_tri), sha]);
+  await t(`delete from bo_cai_app where child_id = $1 and sha256 = $2`, [r.child_id, sha]);   // #1506: lần đồng ý mới ⇒ lại được thêm một app chính
 }
 
 /** Khối `windows.boCai` từ các luật đang có hiệu lực của Con. */

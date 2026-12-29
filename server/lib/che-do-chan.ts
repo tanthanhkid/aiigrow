@@ -10,7 +10,9 @@ import { conCua, type May } from "./gia-dinh.ts";
 import { allowlistHieuLuc, boMucChoCon, chuanMuc, datLuat, huyYcMayDaGo, khoaDanhSachCon, khoaSo, SQL_YC_MAY_CON, themTrangHocTuDong, TRANG_HOC_TU_DONG, xongLoiXinTheoMuc,
   type NhomGiaiTri, type TuDong } from "./luat-app.ts";
 import { kieuMuc } from "./chinh-sach.ts";
-import { dsBoQua, guiYeuCau } from "./yeu-cau.ts";
+import { dongY, dsBoQua, guiYeuCau } from "./yeu-cau.ts";
+import { giuTrangCai } from "./dong-y-mot-lan.ts";
+import { baoThayDoi } from "./cho-thay-doi.ts";
 import { bamBoCai } from "./bo-cai.ts";
 import { gioDiaPhuong } from "./gio.ts";
 import { docDongDung } from "./phut-dung.ts";
@@ -155,7 +157,7 @@ export async function khopAppTheoTen(may: Pick<May, "id" | "family_id" | "child_
 /** App / web ngoài danh sách ⇒ lời xin chờ Ba Mẹ (cai_app cho app, mo_web cho trang web) — Ba Mẹ trả lời Tính phút / Không tính phút / Bỏ qua
  *  (lib/yeu-cau.ts). Lý do không bắt buộc. Đã có lời xin chờ cho đúng mục ⇒ trả lời xin đó (bấm lại không gửi trùng). Bị bỏ qua thì xin lại được.
  *  → { id, trang_thai: "cho", daCo, loai, muc }. */
-export async function xinDuyet(con: string, mayId: string | null, b: { muc?: unknown; ten?: unknown; lyDo?: unknown; kieu?: unknown; sha256?: unknown; kyBoi?: unknown }) {
+export async function xinDuyet(con: string, mayId: string | null, b: { muc?: unknown; ten?: unknown; lyDo?: unknown; kieu?: unknown; sha256?: unknown; kyBoi?: unknown; trangCai?: unknown }) {
   // #422 «Xin thêm app / web» (Hôm nay, menu khay): Con chọn thẻ «App trên máy» / «Trang web» ⇒ `kieu` quyết loại lời xin. Không gửi `kieu`
   // (màn chặn, agent cũ) ⇒ tự đoán như cũ.
   if (b.kieu !== undefined && b.kieu !== null && b.kieu !== "app" && b.kieu !== "web" && b.kieu !== "tep")
@@ -203,6 +205,13 @@ export async function xinDuyet(con: string, mayId: string | null, b: { muc?: unk
   }
   // #1482: tệp .exe kèm băm — lời xin đang chờ cùng tên mà là tệp khác thì không gộp (guiYeuCau thay lời xin cũ)
   const sha256 = loai === "cai_app" && !theoTen ? bamBoCai(muc, b.sha256) : null;
+  // #1506: bộ cài ký số con tải từ trang Ba Mẹ đã cho cài app ⇒ đồng ý luôn, cùng nhóm với trang; không hợp ⇒ xin như thường
+  const giu = sha256 && b.trangCai ? await giuTrangCai(con, { trangCai: b.trangCai, muc, ten: b.ten, sha256, kyBoi: b.kyBoi }) : null;
+  if (giu) {
+    const r = await guiYeuCau(con, mayId, { loai: "cai_app", giaTri: muc, lyDo: "", theoTen: false, sha256, kyBoi: b.kyBoi, trangCai: giu.mien, tenApp: typeof b.ten === "string" ? b.ten : undefined });
+    if (r.id && r.trang_thai === "cho") { await dongY(giu.fam, r.id, null, { nhom: giu.nhom }); await baoThayDoi(giu.fam); }
+    return { ...r, trang_thai: r.id ? "dong_y" : r.trang_thai, daCo: false, loai, muc };
+  }
   const co = await one<{ id: string; loai: string }>(`select id, loai from requests where child_id = $1 and gia_tri = $2 and loai = $3 and trang_thai = 'cho' and het_han > now()
                                         and ($4::text is null or sha256 = $4) order by created_at desc limit 1`, [con, muc, loai, sha256]);
   if (co) return { id: co.id, trang_thai: "cho", daCo: true, loai: co.loai, muc };

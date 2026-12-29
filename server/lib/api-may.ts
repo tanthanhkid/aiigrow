@@ -38,6 +38,7 @@ import { choThayDoi, phienBanDoi } from "./cho-thay-doi.ts";
 import { dsConMay, dungWindows } from "./goi-offline.ts";
 import { hoiNhiemVuCua, luuTraLoi } from "./hoi-nhiem-vu.ts";
 import { capVe, mayBaoTrang } from "./ve-trang-chan.ts";
+import { appDaCai } from "./dong-y-mot-lan.ts";
 
 export const xuLyMay = (req: Request, p: string[]): Promise<Response> => // chỉ hai đường nóng dùng bộ nhớ đệm trong yêu cầu; long-poll cho-thay-doi PHẢI đọc DB mới mỗi vòng
   p.join("/") === "dong-bo" || p.join("/") === "nhip" ? trongYeuCau(() => xuLyMay0(req, p)) : xuLyMay0(req, p);
@@ -163,6 +164,8 @@ async function xuLyMay0(req: Request, p: string[]): Promise<Response> {
     if (d === "vi-qua" && req.method === "GET") return json(await viQuaMay(con, new Date(), { kemHet: new URL(req.url).searchParams.get("kemHet") === "1" }));   // #1157
     // L4: Con bấm «Xin Ba Mẹ mở …» trên màn chặn — app / web lạ ⇒ yêu cầu chờ Ba Mẹ duyệt (lý do không bắt buộc; bấm lại không gửi trùng)
     if (d === "xin-duyet" && req.method === "POST") return json(await xinDuyet(con, may.id, b));
+    // #1506: bộ cài Ba Mẹ đã đồng ý vừa cài ra app chính (cùng người ký, dịch vụ trên máy đã kiểm) ⇒ thêm app đó cùng nhóm — lib/dong-y-mot-lan.ts
+    if (d === "app-da-cai" && req.method === "POST") return json(await appDaCai(con, may.id, b));
     // #1487: vé cho trang /trang-chan (một máy + một bé + một tên miền) và máy báo trang đó đang mở hay chặn — lib/ve-trang-chan.ts
     if (d === "trang-chan/ve" && req.method === "POST") return json(await capVe(may.id, con, b));
     if (d === "trang-chan/may" && req.method === "POST") return json(await mayBaoTrang(may.id, con, b));
@@ -194,7 +197,7 @@ async function xuLyMay0(req: Request, p: string[]): Promise<Response> {
     if (d === "phien/dung") { await dungPhien(con, String(b.id ?? ""), "con_dung"); return json({ ok: true }); }
     if (d === "yeu-cau") {
       // `status` cho agent Windows (RequestResult.Status): «cho» | «tu_duyet» khi quy tắc tự động 15 phút duyệt ngay
-      const r = await guiYeuCau(con, may.id, b);
+      const r = await guiYeuCau(con, may.id, { ...b, trangCai: undefined });
       const tu = await apQuyTacTuDong(may.family_id, r.id);
       return json({ ...r, ...(tu ? { trang_thai: "dong_y" } : {}), status: tu ? "tu_duyet" : r.trang_thai });
     }

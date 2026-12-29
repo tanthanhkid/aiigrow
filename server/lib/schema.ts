@@ -1090,4 +1090,29 @@ export const SCHEMA_APP_WEB = [
   `create index if not exists ve_trang_chan_may on ve_trang_chan(device_id, tao_luc)`,
   // may_doi_luc: lúc may_thay đổi sang giá trị đang có (báo lại cùng giá trị không dời) ⇒ biết sao được cộng trước hay sau lúc máy hết sao.
   `alter table ve_trang_chan add column if not exists may_doi_luc timestamptz`,
+  // #1506 (lib/dong-y-mot-lan.ts): trang_cai = Ba Mẹ cho «cài app từ trang này» lúc đồng ý lời xin trang (id = mã lời xin): MỘT bộ cài ký số; url = địa chỉ tải
+  // ngoài tên miền trang, do máy chủ tìm. sha256 + ky_boi: bộ cài đã dùng lượt này. bo_cai_app = app chính mà một bộ cài đã đồng ý cài ra (mỗi bộ cài một app).
+  `create table if not exists trang_cai (
+    id text primary key,
+    child_id text not null references children(id) on delete cascade,
+    mien text not null,
+    url text[] not null default '{}',
+    tao_luc timestamptz not null,
+    het_han timestamptz not null,
+    sha256 text,
+    ky_boi text,
+    dung_luc timestamptz
+  )`,
+  `create index if not exists trang_cai_con on trang_cai(child_id, het_han)`,
+  // cờ để dong-bo / nhip của Con không có lượt nào khỏi thêm vòng SQL (như co_tep)
+  `alter table children add column if not exists co_trang_cai boolean not null default false`,
+  `create table if not exists bo_cai_app (
+    child_id text not null references children(id) on delete cascade,
+    sha256 text not null,
+    muc text not null,
+    tao_luc timestamptz not null,
+    primary key (child_id, sha256)
+  )`,
+  // lời xin tự được đồng ý nhờ lượt trang_cai: tên miền trang
+  `alter table requests add column if not exists trang_cai text`,
 ];

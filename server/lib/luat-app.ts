@@ -234,12 +234,23 @@ export function phanLoaiTu(luat: { child_id: string; muc: string; loai: string; 
   return r && r.loai !== LOAI_TRU ? (r.loai as LoaiMuc) : "chua_phan_loai";
 }
 
+/** #1506: bỏ app do một bộ cài đã đồng ý cài ra ⇒ bỏ luôn băm bộ cài đó (không thì chạy lại bộ cài là app cùng người ký mở được trong cửa sổ cài). */
+async function boBoCaiCuaApp(t: Q, fam: string, con: string, muc: string) {
+  const ds = await t<{ sha256: string }>(`select b.sha256 from bo_cai_app b join children c on c.id = b.child_id where c.family_id = $1 and b.child_id = $2 and b.muc = $3`, [fam, con, muc]);
+  for (const { sha256 } of ds) {
+    const r = await t<{ muc: string; con_lai: number }>(`update app_rules set bo_cai = array_remove(bo_cai, $3) where family_id = $1 and child_id = $2 and $3 = any(bo_cai)
+      returning muc, coalesce(cardinality(bo_cai), 0) as con_lai`, [fam, con, sha256]);
+    for (const x of r) if (!Number(x.con_lai) && x.muc !== muc) await t(`delete from app_rules where family_id = $1 and child_id = $2 and muc = $3 and loai <> 'loai_tru'`, [fam, con, x.muc]);
+  }
+}
+
 /** Bỏ `muc` khỏi danh sách của MỘT Con (#262): có luật cả nhà cùng mục ⇒ ghi luật riêng «loai_tru» cho Con đó (luật cả nhà giữ nguyên cho máy
  *  dùng chung + Con khác + Con tạo sau); không có ⇒ xoá luật riêng của Con. → true nếu có thay đổi. */
 export async function boMucChoCon(t: Q, fam: string, con: string, mucTho: unknown) {
   const muc = chuanMuc(mucTho);
   if (!muc) return false;
   await khoaLuat(t, fam, con, muc);
+  await boBoCaiCuaApp(t, fam, con, muc);
   const caNha = (await t<{ ten: string }>(`select ten from app_rules where family_id = $1 and child_id = '' and muc = $2 and loai in ('hoc', 'giai_tri')
     and (het is null or het > now())`, [fam, muc]))[0]
     // #1394: «edu» / «edu.vn» tự động (không lưu) coi như luật cả nhà khi nhà chưa có dòng cả nhà cho mục đó
@@ -333,6 +344,7 @@ export async function xoaLuat(fam: string, b: { con?: string; muc: unknown }, t:
   const muc = chuanMuc(b.muc);
   if (!muc) throw new LoiNghiepVu("thieu_muc", "Thiếu tên ứng dụng hoặc website");
   await khoaLuat(t, fam, b.con ?? "", muc);
+  if (b.con) await boBoCaiCuaApp(t, fam, b.con, muc);
   const xoa = await t<{ ten: string; loai: string }>(`delete from app_rules where family_id = $1 and child_id = $2 and muc = $3 returning ten, loai`, [fam, b.con ?? "", muc]);
   if (xoa.some((x) => x.loai === "hoc" || x.loai === "giai_tri")) await xongLoiXinTheoMuc(t, fam, b.con ?? "", { muc, ten: xoa[0].ten }, { trangThai: "bo_qua" });   // #962
   return muc;

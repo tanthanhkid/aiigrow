@@ -54,6 +54,7 @@ import { cachXacNhan, guiMaXacNhan } from "./xac-nhan-lai.ts";
 import { baMeTuToken } from "./auth.ts";
 import { laChuNha, quyenCua, trongGiupDuoc, vaiCu } from "./quyen.ts";
 import { doiTenToi, loiMoiChoToi } from "./thanh-vien.ts";
+import { timSauPhanHoi } from "./dong-y-mot-lan.ts";
 import { kiemTuoiLoiXin, kiemTuoiTruocKhiCho } from "./gioi-han-tuoi.ts";
 import { boKhoiDanhSach, danhSachCon, datAppChoPhep, datCheDoChan, doiNhomDanhSach, luoiApp, themVaoDanhSach } from "./che-do-chan.ts";
 import { cheDoChanCua, cheDoCua, TEN_CHE_DO } from "./chan-co-ban.ts";
@@ -401,9 +402,9 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
       if (p[2] === "bo-qua" && post) return json(await yc.boQuaYc(fam, p[1], bm.id, b));
       if (p[2] === "hoan-tac" && post) return json(await yc.moLaiYc(fam, p[1], bm.id));
       if ((p[2] === "them-luon" || p[2] === "dong-y") && post && b.soSao === undefined) await kiemTuoiLoiXin(fam, p[1], b.xacNhanTuoi);   // #751
-      if (p[2] === "them-luon" && post) return json(await yc.themLuonYc(fam, p[1], bm.id, b));
+      if (p[2] === "them-luon" && post) { const r = await yc.themLuonYc(fam, p[1], bm.id, b); if (r.trangCai) timSauPhanHoi(fam, r.trangCai); return json(r); }
       if (p[2] === "xem-truoc" && get) return json(await yc.xemTruocDongY(fam, p[1], new URL(req.url).searchParams.get("soSao") ?? undefined));
-      if (p[2] === "dong-y" && post) return json(await yc.dongY(fam, p[1], bm.id, b as yc.DongY));
+      if (p[2] === "dong-y" && post) { const r = await yc.dongY(fam, p[1], bm.id, b as yc.DongY); if (r.trangCai) timSauPhanHoi(fam, r.trangCai); return json(r); }   // #1506
       if (p[2] === "tu-choi" && post) { await yc.tuChoiYc(fam, p[1], bm.id, s(b.lyDo)); return json({ ok: true }); }
       if (p[2] === "mo-lai" && post) return json(await yc.moLaiYc(fam, p[1], bm.id));
     }

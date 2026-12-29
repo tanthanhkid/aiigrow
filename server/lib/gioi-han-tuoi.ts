@@ -2,6 +2,7 @@
 // danh sách này cho bé dưới 13 tuổi ⇒ máy chủ trả 409 `can_xac_nhan_tuoi` kèm cảnh báo; app hỏi lại, Ba Mẹ vẫn xác nhận tiếp được (gửi `xacNhanTuoi: true`).
 import { one } from "./db.ts";
 import { LoiNghiepVu } from "./loi.ts";
+import { tenGonBoCai } from "./ten-bo-cai.ts";
 
 export const TUOI_TOI_THIEU = 13;
 /** Tên miền gốc (gồm mọi tên miền con) ⇒ tên hiển thị. */
@@ -30,6 +31,10 @@ export function trangGioiHan(muc: unknown): string | null {
   return null;
 }
 
+/** #1506: như trangGioiHan, thêm tên app / bộ cài trên máy tính («Telegram Desktop», «DiscordSetup.exe»). */
+export const tenAppGioiHan = (x: unknown): string | null =>
+  trangGioiHan(x) ?? trangGioiHan(tenGonBoCai(x).replace(/(^|\s)(desktop|app|for|pc|client|launcher)(?=\s|$)/gi, " ").trim());
+
 /** Tuổi theo năm sinh (null = chưa biết). */
 export const tuoiTuNamSinh = (namSinh: number | null | undefined, now = new Date()) => (namSinh ? now.getFullYear() - namSinh : null);
 
@@ -40,7 +45,7 @@ export function canhBaoTuoi(mucs: unknown[], namSinh: number | null | undefined,
   const thay = new Set<string>();
   const ra: { muc: string; ten: string; tuoiToiThieu: number; tuoiCon: number }[] = [];
   for (const x of mucs) {
-    const ten = trangGioiHan(x);
+    const ten = tenAppGioiHan(x);
     if (!ten || thay.has(ten)) continue;
     thay.add(ten);
     ra.push({ muc: String(x).trim(), ten, tuoiToiThieu: TUOI_TOI_THIEU, tuoiCon: tuoi });
@@ -53,7 +58,7 @@ export const cauCanhBao = (tenCon: string, cb: ReturnType<typeof canhBaoTuoi>) =
 
 /** Chặn bằng 409 `can_xac_nhan_tuoi` khi chưa có `xacNhanTuoi: true`. Gọi TRƯỚC khi ghi gì. */
 export async function kiemTuoiTruocKhiCho(con: string, mucs: unknown[], xacNhan: unknown, fam: string, now = new Date()) {
-  if (xacNhan === true || !mucs.length || !mucs.some((x) => trangGioiHan(x))) return;
+  if (xacNhan === true || !mucs.length || !mucs.some((x) => tenAppGioiHan(x))) return;
   const c = await one<{ ten: string; nam_sinh: number | null }>(`select ten, nam_sinh from children where id = $1 and family_id = $2`, [con, fam]);
   if (!c) return;
   const cb = canhBaoTuoi(mucs, c.nam_sinh, now);
@@ -66,7 +71,7 @@ export async function kiemTuoiTruocKhiCho(con: string, mucs: unknown[], xacNhan:
 /** Lời xin app / web: lấy Con + trang từ yêu cầu đang xử lý (thuộc nhà `fam`). */
 export async function kiemTuoiLoiXin(fam: string, id: string, xacNhan: unknown, now = new Date()) {
   if (xacNhan === true) return;
-  const r = await one<{ child_id: string; loai: string; gia_tri: string }>(
-    `select r.child_id, r.loai, r.gia_tri from requests r join children c on c.id = r.child_id where r.id = $1 and c.family_id = $2`, [id, fam]);
-  if (r && (r.loai === "mo_web" || r.loai === "cai_app")) await kiemTuoiTruocKhiCho(r.child_id, [r.gia_tri], xacNhan, fam, now);
+  const r = await one<{ child_id: string; loai: string; gia_tri: string; ten_app: string | null }>(
+    `select r.child_id, r.loai, r.gia_tri, r.ten_app from requests r join children c on c.id = r.child_id where r.id = $1 and c.family_id = $2`, [id, fam]);
+  if (r && (r.loai === "mo_web" || r.loai === "cai_app")) await kiemTuoiTruocKhiCho(r.child_id, r.ten_app ? [r.gia_tri, r.ten_app] : [r.gia_tri], xacNhan, fam, now);
 }
