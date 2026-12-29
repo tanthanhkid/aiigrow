@@ -37,6 +37,7 @@ import { chinhSachWebCho } from "./web.ts";
 import { choThayDoi, phienBanDoi } from "./cho-thay-doi.ts";
 import { dsConMay, dungWindows } from "./goi-offline.ts";
 import { hoiNhiemVuCua, luuTraLoi } from "./hoi-nhiem-vu.ts";
+import { capVe, mayBaoTrang } from "./ve-trang-chan.ts";
 
 export const xuLyMay = (req: Request, p: string[]): Promise<Response> => // chỉ hai đường nóng dùng bộ nhớ đệm trong yêu cầu; long-poll cho-thay-doi PHẢI đọc DB mới mỗi vòng
   p.join("/") === "dong-bo" || p.join("/") === "nhip" ? trongYeuCau(() => xuLyMay0(req, p)) : xuLyMay0(req, p);
@@ -162,6 +163,9 @@ async function xuLyMay0(req: Request, p: string[]): Promise<Response> {
     if (d === "vi-qua" && req.method === "GET") return json(await viQuaMay(con, new Date(), { kemHet: new URL(req.url).searchParams.get("kemHet") === "1" }));   // #1157
     // L4: Con bấm «Xin Ba Mẹ mở …» trên màn chặn — app / web lạ ⇒ yêu cầu chờ Ba Mẹ duyệt (lý do không bắt buộc; bấm lại không gửi trùng)
     if (d === "xin-duyet" && req.method === "POST") return json(await xinDuyet(con, may.id, b));
+    // #1487: vé cho trang /trang-chan (một máy + một bé + một tên miền) và máy báo trang đó đang mở hay chặn — lib/ve-trang-chan.ts
+    if (d === "trang-chan/ve" && req.method === "POST") return json(await capVe(may.id, con, b));
+    if (d === "trang-chan/may" && req.method === "POST") return json(await mayBaoTrang(may.id, con, b));
     // Khay của học viên (agent-win Tray): nhận việc, làm + nộp, xem điểm/quà, thông báo — cổng mỏng trên các hàm của màn Con (lib/hoc-vien.ts).
     if (p[0] === "hoc-vien") {
       const get = req.method === "GET", post = req.method === "POST", r = p.slice(1).join("/");

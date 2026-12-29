@@ -69,6 +69,10 @@ AiiGrow.Core        (thư viện)                API client, DPAPI, Policy, AppL
   Bộ cài mang gói ghép (tên tệp `AiiGrow-Setup.enroll-<gói>.exe` / trailer / `--enroll=`) mà không `--silent` ⇒ vẫn chọn tài khoản, bước Ghép tự ghép (`ghep-goi`).
 - Màn chặn (`BlockedForm`): app lạ ⇒ khay TỰ gửi `POST /api/device/xin-duyet` → «Đã gửi Ba Mẹ duyệt» → chờ → được / chưa cho; app Ba Mẹ đặt «Chặn» ⇒ chỉ nút
   «Xin Ba Mẹ mở …» + «Về Hôm nay». Không còn lưới web cấm cứng: máy chủ gửi `webLuonChan: []`, web nào ngoài danh sách đều qua «Ba Mẹ chưa thêm … · Xin lại». Không dùng sao để mở app.
+- Trang web bị chặn (#1487): khay chuyển tab sang `/trang-chan` kèm vé ngắn hạn (`PipeCmd.VeTrang` ⇒ `POST /api/device/trang-chan/ve`), con xin mở / xin vay sao và xem câu trả lời
+  ngay trên trang. Trang báo khay qua tiêu đề tab (`TrangChanSong`): trang còn vé ⇒ không hộp nổi; ba nút mở app; tiêu đề không bao giờ thành lời xin. Trong lúc con xem trang, dịch vụ
+  báo máy chủ trang đã mở hay chưa (`PipeCmd.MayTrang`, sau khi trình duyệt nhận luật mới) ⇒ nút «Vào» chỉ hiện khi vào được. Hộp nổi chỉ còn khi mất mạng, không chuyển được tab
+  hoặc không có vé.
 - Màn khoá (`LockForm`): đếm ngược «Sắp hết giờ chơi» → «Hết giờ chơi hôm nay» (đổi sao lấy phút, 1 sao = 1 phút / xin Ba Mẹ thêm giờ / ngoại lệ / nhắn / Ba Mẹ dùng máy);
   giờ ngủ và Ba Mẹ khoá chỉ «Xin Ba Mẹ mở ngoại lệ» (`NgoaiLeForm`: 1 app học hoặc cả máy, 5–120 phút, `yeu-cau loai ngoai_le`). Nút đổi sao / thêm giờ mở hộp
   «Thêm giờ chơi» của W1 (`RequestForm`).

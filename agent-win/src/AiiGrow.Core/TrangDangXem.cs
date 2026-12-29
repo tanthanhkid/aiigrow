@@ -83,6 +83,7 @@ public static class XetTrang
         var t = TabDangXem.ChuanHoa(tieuDe);
         if (t.Length == 0) return TrangXet.Khong;
         if (NoiBo.IsMatch(t)) return new(LoaiTrang.TabMoi);
+        if (TrangChanSong.La(tieuDe)) return new(LoaiTrang.Duoc, MienTrangAiiGrow(tieuDe), NguonTrang.TrangAiiGrow);   // #1487: trang tự lo lời xin ⇒ không hỏi thêm
         if (MienTrangAiiGrow(tieuDe) is { } mienAg)
         {
             var (loai, muc) = PhanLoai(mienAg, l);
@@ -132,7 +133,7 @@ public static class XetTrang
     }
 
     /// <summary>Một host thuộc loại nào: mục cụ thể nhất thắng, như trình duyệt (URLAllowlist thắng khi dài bằng nhau).</summary>
-    internal static (LoaiTrang Loai, string Muc) PhanLoai(string host, LuatTrang l)
+    public static (LoaiTrang Loai, string Muc) PhanLoai(string host, LuatTrang l)
     {
         var h = host.Trim().TrimEnd('.').ToLowerInvariant();
         if (h == "youtu.be") h = "youtube.com";   // liên kết rút gọn của chính YouTube
@@ -379,6 +380,9 @@ public sealed class NhipHopTrang
     }
 
     public void DaChuyen(string mien) => _choNhan = mien;
+
+    /// <summary>#1487: trang chặn đang tự lo lời xin, không có hộp nào ⇒ khi nó về trang chữ thì đó là một lần vào mới.</summary>
+    public void TrangSong() { RoiTrang(); _choNhan = null; }
 }
 
 /// <summary>Khay chọn hộp nào cho trang vi phạm.</summary>

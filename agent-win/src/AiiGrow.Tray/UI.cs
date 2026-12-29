@@ -159,6 +159,7 @@ internal static class UI
     /// <summary>«Ba Mẹ dùng máy» (#70 §1): chuyển người dùng — khoá phiên (Win+L), KHÔNG đăng xuất, phiên của Con giữ nguyên. Phiên chơi đang chạy tạm dừng,
     /// không trừ điểm: dịch vụ chỉ đếm khi phiên Con mở khoá và app chơi ở nền trước (TienCanhChoi).</summary>
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr hWnd, uint gaFlags);
     [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int state);
 
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
@@ -394,6 +395,9 @@ internal static class UI
         {
             var h = GetForegroundWindow();
             if (h == IntPtr.Zero) return "";
+            // hộp con của trình duyệt (mời dịch trang, lưu mật khẩu…) đang giữ tiêu điểm ⇒ tên tab nằm ở cửa sổ chủ
+            var chu = GetAncestor(h, 3 /* GA_ROOTOWNER */);
+            if (chu != IntPtr.Zero) h = chu;
             var sb = new System.Text.StringBuilder(512);
             return GetWindowText(h, sb, sb.Capacity) > 0 ? sb.ToString() : "";
         }

@@ -17,7 +17,8 @@ public static class TrangChanVi
     /// <summary>Địa chỉ trang chặn tiếng Việt cho <paramref name="mien"/> trên máy chủ <paramref name="mayChu"/>; thiếu / sai ⇒ null (khay giữ nền cũ, vẫn hiện hộp).</summary>
     /// <param name="webChan">Danh sách chặn đang áp: Ba Mẹ chặn tên miền chứa máy chủ (vd aiilab.vn) ⇒ trang chặn cũng bị chặn — không chuyển (null).</param>
     /// <param name="loai">Lý do đóng (<see cref="TrangXet.MaLoai"/>) để trang ghi đúng câu; «chưa có trong danh sách» ⇒ không thêm gì.</param>
-    public static string? Url(string? mayChu, string? mien, IEnumerable<string>? webChan = null, string? loai = null)
+    /// <param name="ve">#1487: vé của trang, đặt sau dấu # (trình duyệt không gửi phần này đi đâu). Sai dạng ⇒ bỏ, mở trang chữ.</param>
+    public static string? Url(string? mayChu, string? mien, IEnumerable<string>? webChan = null, string? loai = null, string? ve = null)
     {
         var m = WebPolicy.Sach(mien);
         if (m == null || string.IsNullOrWhiteSpace(mayChu)) return null;
@@ -31,7 +32,7 @@ public static class TrangChanVi
                 var c = (raw ?? "").Trim().ToLowerInvariant().TrimStart('*', '.');
                 if (c.Length > 0 && (host == c || host.EndsWith("." + c, StringComparison.Ordinal))) return null;
             }
-            return $"{goc.Scheme}://{goc.Authority}{Duong}?trang={Uri.EscapeDataString(m)}" + (loai is TrangXet.MaHetSao or TrangXet.MaGioiHan ? "&ly=" + loai : "");
+            return $"{goc.Scheme}://{goc.Authority}{Duong}?trang={Uri.EscapeDataString(m)}" + (loai is TrangXet.MaHetSao or TrangXet.MaGioiHan ? "&ly=" + loai : "") + (TrangChanSong.VeDung(ve) ? "#ve=" + ve : "");
         }
         catch (Exception e) when (e is UriFormatException or ApiException) { return null; }
     }
@@ -48,18 +49,32 @@ public static class TrangChanVi
     public static bool VanLaTrangChan(string? tieuDe, string? mien)
     {
         var m = (mien ?? "").Trim().ToLowerInvariant();
-        if (m.Length == 0) return false;
+        return m.Length > 0 && HostTrangLoi(tieuDe) is { } s && (s == m || s.EndsWith("." + m, StringComparison.Ordinal));
+    }
+
+    /// <summary>#1487: con vào địa chỉ có «www.» ⇒ báo cho trang chặn biết, nút «Vào» đưa về đúng địa chỉ đó (có trang chỉ chạy ở «www.»). Chỉ là một cờ:
+    /// tên miền của vé không đổi.</summary>
+    public static string GiuWww(string url, string? tieuDe, string? mien)
+    {
+        var m = TrangChanSong.BoWww(mien);
+        if (m.Length == 0 || HostTrangLoi(tieuDe) != "www." + m) return url;
+        var thang = url.IndexOf('#');
+        return thang < 0 ? url + "&www=1" : url[..thang] + "&www=1" + url[thang..];
+    }
+
+    /// <summary>Tiêu đề là địa chỉ (trang lỗi của trình duyệt) ⇒ tên miền trong đó, giữ nguyên «www.»; không phải ⇒ null.</summary>
+    private static string? HostTrangLoi(string? tieuDe)
+    {
         var s = TabDangXem.ChuanHoa(tieuDe).ToLowerInvariant();
         var gach = s.IndexOf(" - ", StringComparison.Ordinal);
         var duoi = gach > 0 ? s[(gach + 3)..].Trim() : "";
         if (gach > 0) s = s[..gach];
         // trang lỗi chặn đặt tiêu đề = ĐÚNG địa chỉ (sau nó chỉ còn tên hồ sơ trình duyệt); «tiktok.com - Google Search» là trang thật ⇒ không chuyển tab
-        if (duoi.Length > 0 && (duoi.Contains(" - ") || duoi.Length > 40 || TrangChanWeb.TrangThat.IsMatch(duoi))) return false;
+        if (duoi.Length > 0 && (duoi.Contains(" - ") || duoi.Length > 40 || TrangChanWeb.TrangThat.IsMatch(duoi))) return null;
         s = Regex.Replace(s.Trim(), @"^[a-z][a-z0-9+.-]*://", "", RegexOptions.None, TimeSpan.FromSeconds(1));
         var cat = s.IndexOfAny(new[] { '/', '?', '#' });
         if (cat >= 0) s = s[..cat];
         s = Regex.Replace(s, @":\d+$", "", RegexOptions.None, TimeSpan.FromSeconds(1));
-        if (s.Length == 0 || s.Contains(' ')) return false;
-        return s == m || s.EndsWith("." + m, StringComparison.Ordinal);
+        return s.Length == 0 || s.Contains(' ') ? null : s;
     }
 }

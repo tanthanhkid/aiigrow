@@ -434,6 +434,16 @@ public sealed class WindowsWebPolicyRegistry : IWebPolicyRegistry
     [System.Runtime.InteropServices.DllImport("userenv.dll", SetLastError = true)]
     private static extern bool UnregisterGPNotification(Microsoft.Win32.SafeHandles.SafeWaitHandle hEvent);
 
+    /// <summary>#1487: nghe tín hiệu chính sách MÁY (dịch vụ phát sau mỗi lần ghi luật web, trình duyệt cũng nghe) suốt đời tiến trình; mỗi lần có thì gọi
+    /// <paramref name="khiCo"/> trên luồng riêng. false = Windows không cho nghe.</summary>
+    public static bool NgheTinHieuMay(Action khiCo)
+    {
+        var co = new AutoResetEvent(false);
+        if (!RegisterGPNotification(co.SafeWaitHandle, true)) { co.Dispose(); return false; }
+        new Thread(() => { while (true) { co.WaitOne(); khiCo(); } }) { IsBackground = true, Name = "tin-hieu-chinh-sach" }.Start();
+        return true;
+    }
+
     /// <summary>#1412: làm mới chính sách của người dùng đang chạy tiến trình và chờ ĐÚNG tín hiệu Group Policy mà Chrome / Edge / Cốc Cốc nghe để đọc lại
     /// registry (RegisterGPNotification). true = tín hiệu đã phát sau lời gọi này; false = quá <paramref name="han"/> / Windows từ chối.</summary>
     public static bool LamMoiVaChoTinHieu(TimeSpan han)

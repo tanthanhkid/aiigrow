@@ -1071,4 +1071,23 @@ export const SCHEMA_APP_WEB = [
   `alter table app_rules add column if not exists bo_cai text[]`,
   // người ký của tệp đó, dịch vụ trên máy đã kiểm: '' = không có chữ ký hợp lệ; null = không biết
   `alter table requests add column if not exists ky_boi text`,
+  // #1487: vé ngắn hạn của trang /trang-chan (lib/ve-trang-chan.ts) — chỉ lưu băm của vé. Một vé = một máy + một bé + một tên miền.
+  // may_thay: máy con tự báo đang mở / chặn trang này (mo | chua_co | het_sao | gioi_han; null = chưa báo) ⇒ chỉ hiện «Vào» khi máy đã mở.
+  // trinh_duyet: băm khoá của trang mở vé đầu tiên ⇒ địa chỉ chép sang tab / máy khác không dùng lại được. khung / so_doc / so_gui: đếm lượt gọi trong một phút.
+  `create table if not exists ve_trang_chan (
+    ve_bam text primary key,
+    device_id text not null references devices(id) on delete cascade,
+    child_id text not null references children(id) on delete cascade,
+    mien text not null,
+    tao_luc timestamptz not null,
+    het_han timestamptz not null,
+    may_thay text,
+    trinh_duyet text,
+    khung bigint not null default 0,
+    so_doc int not null default 0,
+    so_gui int not null default 0
+  )`,
+  `create index if not exists ve_trang_chan_may on ve_trang_chan(device_id, tao_luc)`,
+  // may_doi_luc: lúc may_thay đổi sang giá trị đang có (báo lại cùng giá trị không dời) ⇒ biết sao được cộng trước hay sau lúc máy hết sao.
+  `alter table ve_trang_chan add column if not exists may_doi_luc timestamptz`,
 ];

@@ -119,10 +119,11 @@ function ChepLog($nhan) {
   New-Item -ItemType Directory -Force $dich | Out-Null
   if (Test-Path $DataDir) { Get-ChildItem $DataDir -Filter *.log -ErrorAction SilentlyContinue | Copy-Item -Destination $dich -Force -ErrorAction SilentlyContinue }
 }
-function DongLogDichVu([string]$mau, [datetime]$tu) {
+function DongLogDichVu([string]$mau, [datetime]$tu, [switch]$CaLogs) {
+  # -CaLogs: đọc cả thư mục logs\ (nhật ký thật của dịch vụ), dùng cho #1487. Bước #741 để nguyên cách đọc cũ.
   # dòng log dịch vụ khớp $mau (regex) — đọc mọi *.log của ProgramData\AiiGrow, chỉ tệp sửa sau $tu (log cũ không đếm)
   if (-not (Test-Path $DataDir)) { return @() }
-  @(Get-ChildItem $DataDir -Filter *.log -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $tu } |
+  @(Get-ChildItem $DataDir -Filter *.log -Recurse:$CaLogs -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $tu } |
     ForEach-Object { Select-String -LiteralPath $_.FullName -Pattern $mau -Encoding UTF8 -ErrorAction SilentlyContinue } | ForEach-Object { $_.Line })
 }
 
@@ -181,6 +182,22 @@ function MoCuaSoRdp {
   try { [void](New-Object -ComObject WScript.Shell).AppActivate($p.Id) } catch { }
   Start-Sleep -Milliseconds 700
   $true
+}
+# Chạy một biểu thức trong tab của Edge phiên bé (cổng DevTools của lượt chạy này). Lỗi / không có tab ⇒ $null
+function ChayTrongTab($tab, [string]$js) {
+  $ws = New-Object System.Net.WebSockets.ClientWebSocket
+  $han = New-Object System.Threading.CancellationTokenSource 15000
+  try {
+    $ws.ConnectAsync([Uri]$tab.webSocketDebuggerUrl, $han.Token).GetAwaiter().GetResult() | Out-Null
+    $gui = [Text.Encoding]::UTF8.GetBytes((ConvertTo-Json @{ id = 1; method = 'Runtime.evaluate'; params = @{ expression = $js; returnByValue = $true } } -Compress -Depth 5))
+    $ws.SendAsync((New-Object 'ArraySegment[byte]' (,$gui)), [System.Net.WebSockets.WebSocketMessageType]::Text, $true, $han.Token).GetAwaiter().GetResult() | Out-Null
+    $dem = New-Object byte[] 65536; $nhan = New-Object System.IO.MemoryStream
+    do {
+      $r = $ws.ReceiveAsync((New-Object 'ArraySegment[byte]' (,$dem)), $han.Token).GetAwaiter().GetResult()
+      $nhan.Write($dem, 0, $r.Count)
+    } until ($r.EndOfMessage)
+    return ([Text.Encoding]::UTF8.GetString($nhan.ToArray()) | ConvertFrom-Json).result.result.value
+  } catch { Log "ChayTrongTab: $($_.Exception.Message)"; return $null } finally { $ws.Dispose(); $han.Dispose() }
 }
 function BamPhim([byte]$vk) { [NT.W32]::keybd_event($vk, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 60; [NT.W32]::keybd_event($vk, 0, 2, [IntPtr]::Zero) }
 function BamChuot($x, $y) { [void][NT.W32]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 100; [NT.W32]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 60; [NT.W32]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero) }
@@ -469,6 +486,54 @@ try {
   } else {
     Bo '777.1' 'Khay bản mới ≤30 giây sau cập nhật' 'dịch vụ không lên bản mới (xem 777.0) — không đo được khay'
   }
+  # ======================================================== #1487 — khay bản MỚI: con xin ngay trên trang chặn, không cần hộp nổi (bản cũ ở #741 vẫn dùng trang chữ + hộp)
+  if ($CoHop) {
+    if (-not $khayMoi) { Bo '1487.1' 'Trang chặn mở kèm vé' 'không có khay bản mới (xem 777.1)' }
+    else {
+      $jsMan = "(document.querySelector('.xin-trang') || { dataset: {} }).dataset.man || ''"
+      $tabXin = { @(TabEdge | Where-Object { $_.url -match '/trang-chan\?trang=' }) | Select-Object -First 1 }
+      $manXin = { $t = & $tabXin; if ($t) { ChayTrongTab $t $jsMan } }
+      $dangXin = { $x = & $manXin; if ($x -in @('chua_xin', 'dang_cho')) { $x } }
+      $thayMan = Cho $dangXin 60 2
+      if (-not $thayMan -and (MoCuaSoRdp)) { Log '1487: bấm giữa màn để Edge lên tiền cảnh'; BamChuot ([int]($man.Width / 2)) ([int]($man.Height / 2)); $thayMan = Cho $dangXin 90 2 }
+      Chup 'trang-xin'
+      $tXin = $tCapNhat
+      $diaChi = (@(TabEdge) | ForEach-Object { $_.url -replace '#ve=.*', '#ve=…' }) -join ' · '
+      Dat '1487.1' 'Khay bản mới mở trang chặn kèm vé: con xin ngay trên trang, vé không nằm lại trên thanh địa chỉ' ($thayMan -and $diaChi -notmatch '#ve=') "màn: $thayMan · tab: $diaChi"
+      if ($thayMan) {
+        $bamNut = { param($chu) [bool](ChayTrongTab (& $tabXin) "(() => { const n = [...document.querySelectorAll('.xin-trang button')].find((b) => b.textContent.startsWith('$chu')); if (!n) return false; n.click(); return true; })()") }
+        if ($thayMan -eq 'chua_xin') { Log ("bấm nút xin trên trang: " + (& $bamNut 'Xin Ba')) }
+        $dsYc = { @((Api GET '/api/m/cho-duyet' $null $Chung.TokenBaMe).yeuCau | Where-Object { [string]$_.gia_tri -match 'tiktok' }) }
+        $cho = Cho { if ((& $manXin) -eq 'dang_cho') { 'dang_cho' } } 30 2
+        $ycs = @(& $dsYc)
+        Dat '1487.2' 'Trang ở màn chờ, Ba Mẹ có đúng một lời xin' ($cho -and $ycs.Count -eq 1) "màn: $(& $manXin) · $($ycs.Count) lời xin"
+        Chup 'trang-cho'
+        # con đang xem trang ⇒ khay nhận ra trang có vé và dịch vụ báo máy chủ trang còn chặn. Có dòng này rồi mới cho Ba Mẹ đồng ý
+        $baoMay = Cho { @(Select-String -LiteralPath "$ThuMucLog\proxy.log" -Pattern '/api/device/trang-chan/may' -ErrorAction SilentlyContinue).Count -gt 0 } 40 2
+        Dat '1487.2b' 'Khay nhận ra trang có vé ⇒ máy báo máy chủ trang còn chặn' $baoMay ('dòng gọi trang-chan/may: ' + @(Select-String -LiteralPath "$ThuMucLog\proxy.log" -Pattern 'trang-chan/may' -ErrorAction SilentlyContinue).Count)
+        # ca 1 của #1487: trang có vé thì không có hộp nổi. Khay ghi kèm mỗi lượt báo «lúc thấy trang có hộp nổi không» (đếm cửa sổ thật, trước khi tự đóng).
+        # Chờ 15 giây (quá hạn 10 giây khay chờ trang) rồi mọi dòng từ đó, kể cả dòng cuối trước đó, phải là «không»
+        $mauHop = '#1487 Trang chặn có vé.*hộp nổi trên trang: '
+        Start-Sleep -Seconds 15
+        $daCo = @(DongLogDichVu $mauHop $tXin -CaLogs).Count
+        Start-Sleep -Seconds 20
+        $dongHop = @(DongLogDichVu $mauHop $tXin -CaLogs | Select-Object -Skip ([Math]::Max(0, $daCo - 1)))
+        $coHopNoi = @($dongHop | Where-Object { $_ -notmatch 'hộp nổi trên trang: không' }).Count
+        Dat '1487.2c' 'Trang còn vé ⇒ không có hộp nổi nào trên trang' ($dongHop.Count -gt 0 -and $coHopNoi -eq 0 -and (& $manXin) -eq 'dang_cho') ("$($dongHop.Count) dòng, có hộp: $coHopNoi · trang giữ tiêu điểm: $(ChayTrongTab (& $tabXin) 'document.hasFocus()') · " + ($dongHop | Select-Object -Last 1))
+        Chup 'trang-khong-hop'
+        if ($ycs.Count) {
+          [void](Api POST "/api/m/yeu-cau/$($ycs[0].id)/dong-y" @{ nhom = 'khong_tinh_phut'; xacNhanTuoi = $true } $Chung.TokenBaMe)
+          $duoc = Cho { if ((& $manXin) -eq 'dong_y') { 'dong_y' } } 180 2
+          Chup 'trang-duoc-mo'
+          $bam = $duoc -and (& $bamNut 'Vào')
+          $vao = if ($bam) { Cho { @(TabEdge | Where-Object { $_.url -match '^https://(www\.)?tiktok\.com' }) | Select-Object -First 1 } 30 1 }
+          Dat '1487.3' 'Ba Mẹ đồng ý ⇒ nút «Vào» chỉ hiện khi máy đã nhận luật mới, bấm là vào được' ([bool]$vao) ("màn: $duoc · bấm Vào: $bam · tab: " + ((@(TabEdge) | ForEach-Object { "«$($_.title)» $($_.url)" }) -join ' · ') + ' · log: ' + ((@(DongLogDichVu '#1487' $tXin -CaLogs) | Select-Object -Last 4) -join ' | '))
+          Chup 'da-vao-trang'
+          DongLogDichVu '#1487|pipe lỗi|đọc lại chính sách|chính sách web' $tXin -CaLogs | Select-Object -Last 25 | ForEach-Object { Log "nhật ký dịch vụ: $_" }
+        }
+      }
+    }
+  }
 } catch {
   Ghi 'LỖI' 'Kịch bản dừng giữa chừng (tiền đề không dựng được / lỗi harness)' 'BỎ' ($_.Exception.Message + ' (dòng ' + $_.InvocationInfo.ScriptLineNumber + ')')
 } finally {
@@ -497,6 +562,7 @@ try {
   Write-Host ''
   Write-Host $txt
 }
+# (#1487 chạy sau khi máy lên bản mới, có ĐỎ thì job đỏ như các mục khác)
 # ĐỎ (lỗi sản phẩm) hoặc kịch bản dừng giữa chừng (tiền đề không dựng được) ⇒ job đỏ: không để job xanh khi #777 / #741 chưa được kiểm
 $loiHarness = @($KQ | Where-Object { $_.Ma -eq 'LỖI' }).Count
 $doThat = @($KQ | Where-Object { $_.KetQua -eq 'ĐỎ' -and -not ($DoiChung -and $_.Ma -like '741*') }).Count

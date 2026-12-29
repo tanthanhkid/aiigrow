@@ -62,6 +62,21 @@ const proxy = http.createServer((req, res) => {
   });
   req.pipe(p);
 });
+// WebSocket của `next dev`: trang Next mở qua proxy cần nó để chạy script
+proxy.on("upgrade", (req, socket, head) => {
+  const p = http.request({ host: "127.0.0.1", port: CONG_NEXT, method: req.method, path: req.url, headers: req.headers });
+  p.on("upgrade", (r, s, dau) => {
+    socket.write(`HTTP/1.1 101 Switching Protocols\r\n${r.rawHeaders.reduce((x, v, i) => x + v + (i % 2 ? "\r\n" : ": "), "")}\r\n`);
+    if (dau.length) socket.write(dau);
+    if (head.length) s.write(head);
+    s.on("error", () => socket.destroy());
+    socket.on("error", () => s.destroy());
+    s.pipe(socket).pipe(s);
+  });
+  p.on("response", () => socket.destroy());
+  p.on("error", () => socket.destroy());
+  p.end();
+});
 proxy.listen(CONG_PROXY, "127.0.0.1", () => ghi(`proxy http://127.0.0.1:${CONG_PROXY} → :${CONG_NEXT}`));
 
 if (process.env.PFX && THU_MUC_TEP) {

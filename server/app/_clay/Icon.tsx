@@ -7,7 +7,7 @@ import type { CSSProperties } from "react";
 export type Ten3d =
   | "desktop-computer" | "laptop" | "mobile-phone" | "inbox-tray" | "eyes" | "shield" | "key" | "office-building" | "card-index-dividers"
   | "bullseye" | "file-cabinet" | "house-with-garden" | "memo" | "envelope" | "bar-chart" | "ticket" | "balance-scale" | "speech-balloon"
-  | "books" | "gear" | "scroll" | "money-bag" | "hot-beverage" | "child";
+  | "books" | "gear" | "scroll" | "money-bag" | "hot-beverage" | "child" | "star";
 
 /** Icon 3D trong viên clay tròn (`mau` = màu viên: xanh/vang/cam/lam/tim/xam), ảnh chiếm ~62% viên. */
 export function I3d({ ten, mau, co = 44, className }: { ten: Ten3d; mau?: "xanh" | "vang" | "cam" | "lam" | "tim" | "xam"; co?: number; className?: string }) {

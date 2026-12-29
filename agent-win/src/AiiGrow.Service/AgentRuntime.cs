@@ -82,7 +82,9 @@ public sealed class AgentRuntime
     private int _webRev;
     /// <summary>0.2.6: tăng khi luật web trong hive của Con đổi/gỡ — khay thấy đổi thì làm mới chính sách trình duyệt trong phiên Con.</summary>
     public int WebRev => Volatile.Read(ref _webRev);
-    public void WebDaDoi() => Interlocked.Increment(ref _webRev);
+    private long _webDoiLuc;
+    /// <summary>Gọi sau khi ghi luật web, trước khi báo trình duyệt đọc lại.</summary>
+    public void WebDaDoi() { Interlocked.Exchange(ref _webDoiLuc, DateTime.UtcNow.Ticks); Interlocked.Increment(ref _webRev); }
     private readonly string _lanChay = Guid.NewGuid().ToString("N");
     /// <summary>#1412: luật app / web ĐÃ ÁP XONG (AgentWorker, WebGuardWorker ghi sau khi áp) — căn cứ trả lời «quyền vừa duyệt có hiệu lực chưa».</summary>
     public volatile AnhLuatApp? AppDaAp;
@@ -112,7 +114,7 @@ public sealed class AgentRuntime
         }
         // chưa từng ghi / gỡ luật web lần nào trong lần chạy này và không lọc web ⇒ trình duyệt không có gì để đọc lại
         var canDocLai = loai != XinThemChonView.KieuApp && (web?.CheDo != null || WebRev > 0);
-        return new PipeResponse { Ok = true, Status = co ? QuyenHieuLuc.Co : QuyenHieuLuc.Chua, MocWeb = co && canDocLai ? moc : null,
+        return new PipeResponse { Ok = true, Status = co ? QuyenHieuLuc.Co : QuyenHieuLuc.Chua, MocWeb = co && canDocLai ? moc : null, MocWebLuc = Interlocked.Read(ref _webDoiLuc),
             TheoTep = loai == XinThemChonView.KieuApp && BoCai.LuatNay.TenTheoBam.Any(x => HopMotApp.Khoa(x) == HopMotApp.Khoa(muc)) };   // #1482
     }
     private int _baMeDoiRev;
@@ -960,10 +962,28 @@ public sealed class AgentRuntime
         // «Mở hết»: không trang nào tính phút, chỉ còn trang Ba Mẹ chặn
         var tinh = CheDoCon.La(p) ? new List<string>() : QuyTaiCho.MucTinhPhut(p).Where(m => !m.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)).ToList();
         if (tinh.Count == 0 && WebChanDangAp == null) return TrangXet.Khong;
-        var luat = new LuatTrang(WebChanDangAp, WebChoDangAp, WebChiChoPhepDangAp, WebMayChuDangAp, tinh,
-            QuyTaiCho.WebHetSao(p, giay, now).Count > 0, gioiHan, _webTheoLuat >= _policyAt);
+        var luat = LuatTrangNay(p, tinh, giay, now, gioiHan);
         var duocDem = _tabDem != null && string.Equals(_tabDem, _fgIdGoc, StringComparison.OrdinalIgnoreCase);
         return XetTrang.XetTab(_fgIdGoc, duocDem, _fgTieuDe, luat, NhanTrang, now);
+    }
+
+    private LuatTrang LuatTrangNay(Policy p, IReadOnlyCollection<string> tinh, double giay, DateTimeOffset now, bool gioiHan)
+        => new(WebChanDangAp, WebChoDangAp, WebChiChoPhepDangAp, WebMayChuDangAp, tinh, QuyTaiCho.WebHetSao(p, giay, now).Count > 0, gioiHan, _webTheoLuat >= _policyAt);
+
+    /// <summary>#1487: vé trang chặn dịch vụ đã xin cho bé đang dùng máy.</summary>
+    public SoVeTrang VeTrang { get; } = new();
+
+    /// <summary>#1487: trên máy lúc này <paramref name="mien"/> đang mở hay chặn, theo đúng luật đang áp vào trình duyệt (cùng cách xét tab con đang xem).</summary>
+    public string TinhTrangTrang(string mien, DateTimeOffset now, bool gioiHan)
+    {
+        lock (_gate)
+        {
+            if (_policy == null) return TrangXet.MaChuaCo;
+            if (MoTamDangMo(now)) return SoVeTrang.Mo;
+            var (p, giay) = PolicyChoBe();
+            var tinh = CheDoCon.La(p) ? new List<string>() : QuyTaiCho.MucTinhPhut(p).Where(m => !m.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)).ToList();
+            return new TrangXet(XetTrang.PhanLoai(mien, LuatTrangNay(p, tinh, giay, now, gioiHan)).Loai).MaLoai ?? SoVeTrang.Mo;
+        }
     }
 
     /// <summary>Con xem trang «Tính phút» ⇒ trừ sao tại máy như app, không chờ máy chủ (nhắc sắp hết, đếm ngược, mất mạng vẫn hết sao đúng lúc).</summary>
