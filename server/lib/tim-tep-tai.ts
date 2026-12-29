@@ -80,8 +80,10 @@ export function linkTai(html: string, goc: string): URL[] {
 /** Địa chỉ cho máy con: tệp .exe / .msi ⇒ bỏ tham số (mã tải đổi mỗi lần); địa chỉ khác giữ nguyên tham số để không mở rộng hơn đúng link đó. */
 const diaChiLuu = (u: URL) => TEP_WIN.test(u.pathname) ? u.origin + u.pathname : u.origin + u.pathname + u.search;
 
+/** Nơi cho thuê chỗ chứa tệp chưa có trong danh sách hậu tố công cộng: mỗi máy là một khách thuê ⇒ không bao giờ gộp. */
+const CHO_THUE = ["b-cdn.net", "backblazeb2.com", "wasabisys.com", "kxcdn.com", "aliyuncs.com", "vstorage.vn"];
 /** Tên miền của MỘT nhà. Hậu tố công cộng, kể cả nơi cho thuê chỗ (*.cloudfront.net, *.github.io, *.s3.amazonaws.com, *.info.vn…): mỗi tên con là một nhà riêng. */
-const nhaCua = (host: string) => getDomain(host, { allowPrivateDomains: true });
+const nhaCua = (host: string) => CHO_THUE.some((d) => host.endsWith(`.${d}`)) ? host : getDomain(host, { allowPrivateDomains: true });
 /** Phần đuôi chung dài nhất của các máy cùng một nhà. */
 const duoiChung = (ds: string[]) => {
   const [dau, ...con] = ds.map((h) => h.split(".").reverse());

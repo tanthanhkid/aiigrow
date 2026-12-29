@@ -224,7 +224,7 @@ public sealed class GiamSatBoCai
         if (t is { Sha256: null } && t.Dai <= BamTepCache.ToiDaByte)
             await Task.WhenAny(NhanDang(t.DuongDan, sau: false), Task.Delay(TimeSpan.FromSeconds(8), ct));
         var (kieu, tep) = BoCaiDuyet.XetLoiXin(_rt.Config?.TepBiChan, muc, DateTimeOffset.UtcNow, BamTepCache.ToiDaByte, _rt.TenDaCai, File.Exists,
-            p => ProcessGuard.DuocPhepTheoLuat(p, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { BoCaiDuyet.TenTep(p) }, WinDir, _rt.TenDaCai, _rt.ThuMucDaCai));
+            p => ProcessGuard.DuocPhepTheoLuat(p, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { BoCaiDuyet.TenTep(p) }, WinDir, _rt.TenDaCai, _rt.ThuMucDaCai) && !_rt.PhaiXinRieng(p));
         if (tep != null && TrongAppDaQuet(tep)) return default;
         if (kieu != XinTheoTep.CoBam) return (null, null, BoCaiDuyet.CauXin(kieu));
         // lấy sẵn băm AppLocker để Ba Mẹ vừa đồng ý là mở được
@@ -232,7 +232,7 @@ public sealed class GiamSatBoCai
         return (tep.Sha256, tep.O ?? "", null);
     }
 
-    private bool TrongAppDaQuet(TepBiChan t) => (_rt.ThuMucTheoTen ?? Array.Empty<string>()).Select(x => x.Split('|', 2))
+    private bool TrongAppDaQuet(TepBiChan t) => !_rt.PhaiXinRieng(t.DuongDan) && (_rt.ThuMucTheoTen ?? Array.Empty<string>()).Select(x => x.Split('|', 2))
         .Any(x => x.Length == 2 && x[0].Equals(t.Ten, StringComparison.OrdinalIgnoreCase) && DanhSachApp.Trong(t.DuongDan, x[1]));
 
     /// <summary>Mỗi nhịp, TRƯỚC khi áp AppLocker: cập nhật cửa sổ cài, dựng luật, đọc nốt băm còn thiếu của tệp đã duyệt.</summary>
@@ -292,8 +292,9 @@ public sealed class GiamSatBoCai
     public HashSet<string> ChuaMo(IEnumerable<string> daDuyet, Policy p, bool coAppLocker)
     {
         var kq = BoCaiDuyet.ChuaMo(daDuyet, _anh, p.BoCai, coAppLocker, _rt.ThuMucTheoTen, File.Exists);
-        var chua = _rt.XetThuMucApp().ChuaXet;   // #1506: chưa xét xong người ký ⇒ chưa báo con «mở lại»
-        foreach (var c in chua.Count == 0 ? Enumerable.Empty<string>() : _rt.ThuMucTheoTen ?? Array.Empty<string>())
+        var a = _rt.XetThuMucApp();   // #1506: chưa xét xong người ký ⇒ chưa báo con «mở lại»
+        var chua = a.Cho;
+        foreach (var c in chua.Count == 0 ? Enumerable.Empty<string>() : a.TheoTen ?? Array.Empty<string>())
             if (c.Split('|', 2) is { Length: 2 } x && daDuyet.Contains(x[0], StringComparer.OrdinalIgnoreCase) && HoSoAppKy.TrongDs(DanhSachApp.ChuanThuMuc(x[1]) + "\\", chua)) kq.Add(x[0]);
         var (bay, quet) = (Environment.TickCount64, _rt.LuotQuet);
         lock (_k)
@@ -358,6 +359,9 @@ public sealed class GiamSatBoCai
         finally { try { File.Delete(chep); } catch { /* DonThuMuc dọn lần sau */ } _mot.Release(); }
     }
 
+    private readonly GianMang _gianMang = new();
+    private readonly HashSet<string> _kyQuaMang = new();   // SHA-256 đã kiểm được khi cho tải gốc (DocTep chạy lần lượt nhờ _mot)
+
     private void DocTep(string path, bool sau)
     {
         var t = _rt.Config?.TepBiChan?.FirstOrDefault(x => string.Equals(x.DuongDan, path, StringComparison.OrdinalIgnoreCase));
@@ -383,7 +387,14 @@ public sealed class GiamSatBoCai
             }
             string? o = null, al = null, pub = null;
             List<string>? tenKy = null;
-            if (Authenticode.MaWinTrust(chep, coMang: false) == 0)
+            var ma = Authenticode.MaWinTrust(chep, coMang: false);
+            if (Authenticode.ThieuGoc(ma) && _kyQuaMang.Contains(sha)) ma = 0;
+            else if (Authenticode.ThieuGoc(ma) && _gianMang.Lay(sha, Environment.TickCount64))
+            {
+                Ghi();   // có băm ngay cho lời xin của con, không đợi mạng
+                if ((ma = Authenticode.MaTaiGoc(chep)) == 0) { if (_kyQuaMang.Count > 200) _kyQuaMang.Clear(); _kyQuaMang.Add(sha); }
+            }
+            if (ma == 0)
                 using (var cert = Authenticode.ChungChiNguoiKy(chep)) o = ExePhuAppLocker.GiaTriO(cert?.Subject);
             if (o != null) try { tenKy = TenTrongTep(chep); } catch { /* không đọc được tên ⇒ thẻ xin ghi theo người ký */ }
             if (sau)
@@ -392,7 +403,8 @@ public sealed class GiamSatBoCai
                 if (al == null) Log?.LogWarning("Chưa đọc được băm AppLocker của {p}: {e} — thử lại sau", path, loi);
                 if (o != null && ChuKyAppLocker.Doc(new[] { chep }).Values.FirstOrDefault() is { } k && string.Equals(ExePhuAppLocker.GiaTriO(k.Publisher), o, StringComparison.OrdinalIgnoreCase)) pub = k.Publisher;
             }
-            Luu(c =>
+            Ghi();
+            void Ghi() => Luu(c =>
             {
                 if (c.TepBiChan?.FirstOrDefault(x => string.Equals(x.DuongDan, path, StringComparison.OrdinalIgnoreCase)) is not { } x) return false;
                 if (x.Sha256 != sha) { x.Bam = null; x.Publisher = null; }

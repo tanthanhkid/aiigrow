@@ -173,7 +173,7 @@ public static class XinThemChonView
     {
         var tap = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (p == null) return tap;
-        foreach (var m in p.AllowedApps.Concat(p.LearningApps).Concat(p.AppTinhGio).Concat(p.PlayChoices))
+        foreach (var m in p.AllowedApps.Concat(p.LearningApps).Concat(p.AppTinhGio).Concat(p.PlayChoices).Concat(p.AppDaCho))
             if (!string.IsNullOrWhiteSpace(m)) tap.Add(m.Trim());
         return tap;
     }

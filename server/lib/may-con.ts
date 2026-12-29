@@ -396,6 +396,8 @@ const SU_KIEN_MAY: Record<string, { muc: "thong_tin" | "chu_y" | "nghiem_trong" 
   // #683 (+#727 C: cả agent-android, chiTiet.nenTang="android"): tự cập nhật lỗi (bộ cài lỗi / khôi phục bản cũ / không giao được bộ cài) — mỗi bản một lần; agent tự thử lại (1 giờ → 4 giờ → 24 giờ).
   // chiTiet: { ban, dangChay, lan, lyDo }
   cap_nhat_loi: { muc: "chu_y", cau: (t) => `AiiGrow trên ${t} chưa tự cập nhật được lên bản mới — máy vẫn chạy bản cũ, AiiGrow sẽ tự thử lại` },
+  // App Ba Mẹ đã cho mà máy không xác nhận được chữ ký nên còn đóng — agent báo một lần mỗi app; con vẫn xin riêng được theo tệp. chiTiet: { app }
+  app_chua_mo: { muc: "chu_y", cau: (t) => cauAppChuaMo(t, [""]) },
   // GỠ TỪ XA gặp trục trặc (agent báo trước khi máy rời gia đình) — Ba Mẹ cần thấy để biết chưa gỡ xong sạch:
   go_loi_applocker: {
     muc: "chu_y",
@@ -405,6 +407,25 @@ const SU_KIEN_MAY: Record<string, { muc: "thong_tin" | "chu_y" | "nghiem_trong" 
   },
   quyen_admin_loi: { muc: "chu_y", cau: (t) => `Chưa trả lại được quyền quản trị cho tài khoản của Con khi gỡ AiiGrow trên ${t}` },
 };
+
+const cauAppChuaMo = (ten: string, app: string[]) => {
+  const ro = app.filter(Boolean), con = app.length - Math.min(ro.length, 3);
+  const ds = !ro.length ? (con > 1 ? `${con} app` : "Một app") : `App ${ro.slice(0, 3).join(", ")}${con ? ` và ${con} app khác` : ""}`;
+  return `${ds} Ba Mẹ đã cho chưa mở được trên ${ten}: máy không xác nhận được chữ ký của app. Con mở app rồi bấm xin, Ba Mẹ xem và chỉ đồng ý khi đúng app mình đã cho. `
+    + `Không chắc thì cài lại app từ trang của hãng`;
+};
+/** Nhiều app cùng lỗi trên một máy ⇒ một cảnh báo: còn cảnh báo chưa đọc trong 24 giờ thì ghi thêm tên app vào đó. */
+async function baoAppChuaMo(may: May, con: string | null, ma: string, chiTiet: Record<string, unknown>) {
+  const ten = typeof chiTiet.app === "string" && /^[^\p{Cc}<>"|/\\]{1,80}$/u.test(chiTiet.app) ? chiTiet.app : "";
+  await tx(async (t) => {
+    await t(`select 1 from devices where id = $1 for update`, [may.id]);
+    const cu = (await t<{ id: string; chi_tiet: { ds?: string[] } }>(`select id, chi_tiet from alerts where family_id = $1 and device_id = $2 and child_id is not distinct from $3
+      and loai = 'may_app_chua_mo' and not da_doc and created_at > now() - interval '24 hours' order by created_at desc limit 1`, [may.family_id, may.id, con]))[0];
+    const truoc = cu?.chi_tiet.ds ?? [], ds = ten && truoc.includes(ten) ? truoc : [...truoc, ten].slice(0, 50);
+    if (cu) await t(`update alerts set noi_dung = $2, chi_tiet = chi_tiet || $3::text::jsonb where id = $1`, [cu.id, cauAppChuaMo(may.name, ds), JSON.stringify({ ds })]);
+    else await canhBao(may.family_id, "may_app_chua_mo", "chu_y", cauAppChuaMo(may.name, ds), { con, may: may.id, khoa: `may_app_chua_mo:${may.id}:${ma}`, chiTiet: { ...chiTiet, ds } }, t);
+  });
+}
 
 type SuKienVao = { ma?: unknown; loai?: unknown; luc?: unknown; chiTiet?: unknown };
 
@@ -422,7 +443,8 @@ export async function nhanSuKien(may: May, con: string | null, ds: SuKienVao[]) 
     const lap = !!dn.lapPhut && !!(await one(`select 1 from events where device_id = $1 and loai = $2 and child_id is not distinct from $3
       and created_at > now() - make_interval(mins => $4::int)`, [may.id, `may_${loai}`, con, dn.lapPhut]));
     await ghiSuKien(may.family_id, `may_${loai}`, { ...chiTiet, ma, luc, ...(lap ? { lap: true } : {}) }, { con, may: may.id });
-    if (dn.muc && !lap) await canhBao(may.family_id, `may_${loai}`, dn.muc, dn.cau(may.name), { con, may: may.id, khoa: `may_${loai}:${may.id}:${ma}`, chiTiet: { ...chiTiet, luc } });
+    if (loai === "app_chua_mo") await baoAppChuaMo(may, con, ma, { ...chiTiet, luc });
+    else if (dn.muc && !lap) await canhBao(may.family_id, `may_${loai}`, dn.muc, dn.cau(may.name), { con, may: may.id, khoa: `may_${loai}:${may.id}:${ma}`, chiTiet: { ...chiTiet, luc } });
     moi++;
   }
   return moi;

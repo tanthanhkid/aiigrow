@@ -139,9 +139,9 @@ public sealed class AgentWorker : BackgroundService
                             var tenPhu = ExePhuAppLocker.TenChiLaExePhu(_rt.Config?.ExePhu, _rt.TenDaCai);
                             // #1482 / #1483: tệp đã duyệt theo băm + người ký của app đã thêm — cùng bản luật với đóng-app dự phòng (EnforceAllowList)
                             var boCai = _rt.BoCai.Nhip(p, AppLockerXml.TapChoPhep(choPhepDu), _locker.KhaDung);
-                            var (chuaXet, hoSoKy) = _rt.XetThuMucApp();   // #1506: app vừa thêm chưa xét xong người ký ⇒ chưa mở cả thư mục
-                            (_locker.BoCaiDuyet, _locker.HoSoAppKy) = (boCai, hoSoKy);
-                            var applied = _locker.Reconcile(eff.AppLockerWanted, childSids ?? Array.Empty<string>(), choPhepDu.Where(a => !tenPhu.Contains(a) && !boCai.TenTheoBam.Contains(a)).ToList(), _rt.TrinhDuyetLoc(), GoiNgoaiWindowsApps.LuatChan(ChanAppThat.MoRongBiDanh(p.BlockedApps, _rt.BiDanhMuc), _rt.GoiNgoai), HoSoAppKy.ThuMucMo(_rt.ThuMucTheoTen, chuaXet), _rt.Config?.ExePhu, choPhepDu, _rt.BoGoMay);
+                            var thuMucApp = _rt.XetThuMucApp();   // #1506: app vừa thêm chưa xét xong người ký ⇒ chưa mở cả thư mục
+                            (_locker.BoCaiDuyet, _locker.HoSoAppKy) = (boCai, thuMucApp.HoSo);
+                            var applied = _locker.Reconcile(eff.AppLockerWanted, childSids ?? Array.Empty<string>(), choPhepDu.Where(a => !tenPhu.Contains(a) && !boCai.TenTheoBam.Contains(a)).ToList(), _rt.TrinhDuyetLoc(), GoiNgoaiWindowsApps.LuatChan(ChanAppThat.MoRongBiDanh(p.BlockedApps, _rt.BiDanhMuc), _rt.GoiNgoai), thuMucApp.Mo, _rt.Config?.ExePhu, choPhepDu, _rt.BoGoMay);
                             _rt.AppLockerApplied = applied;
                         }
                         else if (eff.AppLockerWanted)

@@ -40,6 +40,8 @@ type PolicyWindows = {
   web: ChinhSachWeb;
   /** Agent 0.2.6: app (.exe) / trang web Ba Mẹ đã xếp Giải trí — khay Grow cho Con chọn khi bấm «Chơi bằng điểm» (máy chủ vẫn quyết ở phien/xet). */
   playChoices: string[];
+  /** Mọi app «Tính phút» Ba Mẹ đã cho — chỉ có khi `playChoices` (40 mục) không chứa hết. */
+  appDaCho?: string[];
   /** App Ba Mẹ đặt «Chặn» kèm định danh thật của chính máy này (lib/app-may.ts › appChanCuaMay) — agent đóng ở MỌI mode khi chế độ «chan». */
   blockedApps?: { muc: string; duongDan?: string; thuMuc?: string; sha256?: string; nhaPhatHanh?: string; teamId?: string }[];
   // 0.2.4 — chỉ có khi đang có phiên chơi bằng điểm mà agent cho chạy (app .exe của phiên, hoặc trình duyệt cho phiên web).
@@ -82,6 +84,11 @@ type PolicyWindows = {
   sao?: number;
 };
 
+/** Thứ tự theo mã ký tự (như `.sort()` mặc định), không theo ngôn ngữ của máy chủ ⇒ danh sách gửi agent luôn cùng một thứ tự. */
+export function theoMaKyTu(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
 const exe = (s: string) => s.toLowerCase().endsWith(".exe");
 
 /** Trình duyệt cho chạy khi có phiên chơi cho một WEBSITE (tên miền không phải .exe). CHỈ trình duyệt agent lọc được theo tên miền
@@ -178,6 +185,7 @@ export function chinhSachWindows(p: Policy, maOfflineBiMat?: string, cheDo?: "gi
   const heThong = p.allowlistHeThong.filter(laApp).map(chuan);
   // Chỉ phiên trang web mới thả trình duyệt — phiên app của nền khác (vd .exe lọt sang Mac) không phải web ⇒ không mở trình duyệt
   const phienWeb = p.phien && kieuMuc(p.phien.muc.toLowerCase()) === "web" && p.luat.some((l) => l.muc.toLowerCase() === p.phien!.muc.toLowerCase() && l.loai === "giai_tri");
+  const choiHet = [...new Set(p.luat.filter((l) => l.loai === "giai_tri" && (laApp(l.muc) || kieuMuc(l.muc.toLowerCase()) === "web")).map((l) => (laApp(l.muc) ? chuan(l.muc) : l.muc.toLowerCase())))].sort(theoMaKyTu);
   return {
     serverTime: p.serverTime, tz: p.tz, tzPhut: lechMuiPhut(new Date(p.serverTime), p.tz), childName: p.con?.ten ?? "",
     mode: nlCaMay ? "tu_do" : khoa ? "khoa" : dangMo || moHet ? "tu_do" : "hoc", locked: khoa,
@@ -203,7 +211,9 @@ export function chinhSachWindows(p: Policy, maOfflineBiMat?: string, cheDo?: "gi
     gioNgu: p.lich.ngu, gioHoc: p.lich.hoc ?? null,
     ...(nl.length ? { ngoaiLe: nl.map((x) => ({ den: x.den, app: x.muc ? (laApp(x.muc) ? chuan(x.muc) : x.muc.toLowerCase()) : null })) } : {}),
     ...(nl.length && khoaGoc ? { khoaKhiHetNgoaiLe: p.khoaNgay ? "khoa" as const : "ngu" as const } : {}),
-    playChoices: [...new Set(p.luat.filter((l) => l.loai === "giai_tri" && (laApp(l.muc) || kieuMuc(l.muc.toLowerCase()) === "web")).map((l) => (laApp(l.muc) ? chuan(l.muc) : l.muc.toLowerCase())))].sort().slice(0, 40),   // 40: đủ mọi mục Giải trí thường gặp (khay cuộn); agent chỉ nhận mục trong danh sách này
+    // app «Tính phút» ngoài 40 mục đầu: agent vẫn phải biết Ba Mẹ đã cho (sổ đã xét người ký) — chỉ gửi khi danh sách trên không chứa hết
+    ...(choiHet.length > 40 ? { appDaCho: choiHet.filter((m) => p.luat.some((l) => l.loai === "giai_tri" && laApp(l.muc) && chuan(l.muc) === m)) } : {}),
+    playChoices: choiHet.slice(0, 40),   // 40: đủ mọi mục Giải trí thường gặp (khay cuộn); agent chỉ nhận mục trong danh sách này
     ...(cheDo ? { cheDo } : {}),
     // #302: giới hạn ngày + mỗi lượt — quyConPhut đã kẹp theo giới hạn (agent cũ khoá đúng); khối này cho chữ màn khoá / giờ mở lại
     ...(p.gioiHan?.apDung ? { gioiHan: p.gioiHan } : {}),

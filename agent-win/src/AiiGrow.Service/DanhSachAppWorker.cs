@@ -50,17 +50,32 @@ public sealed class DanhSachAppWorker : BackgroundService
     {
         try
         {
-            var duyet = _rt.MucDaDuyetMoiBe();
-            if (duyet.Count == 0) return;   // chưa có luật ⇒ giữ hồ sơ đang có
+            var (duyet, chinhCua) = _rt.TenXetKy();
+            var so = _rt.AppDaXetKy ?? _rt.SoNangCap(_rt.ThuMucTheoTen);
+            if (duyet.Count == 0)   // chưa có luật ⇒ giữ hồ sơ đang có; máy mới thì lưu sổ trống để lần khởi động sau không nhầm với máy lên từ bản cũ
+            {
+                if (_rt.AppDaXetKy != null && _rt.Config?.AppDaXetKy == null) _rt.Store.Update(c => c.AppDaXetKy = so.ToList());
+                return;
+            }
             var coAl = !AppLockerKhaDung.LaBanHome(AppLockerKhaDung.DocEditionId());
             var winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
             var luotNay = new HashSet<string>(StringComparer.Ordinal);
-            var hoSo = HoSoAppKy.Tao(_rt.HoSoAppKy, theoTen, duyet, winDir, LietKeExe, GiamSatExePhu.KyHopLe,
-                coAl ? ChuKyAppLocker.Doc : null, out var thieu, coAl ? _rt.BoCai.BamExeCuaApp : null, DocDuoc, luotNay);
-            var daXet = HoSoAppKy.SoDaXet(_rt.AppDaXetKy ?? HoSoAppKy.SoLucNangCap(_rt.ThuMucTheoTen, duyet), luotNay, theoTen, duyet);
+            var xinRieng = new List<string>();
+            var loiKy = new List<string>();
+            GiamSatExePhu.QuenKyLoi();
+            _rt.DonHanTep();
+            // luồng nền: exe của app Ba Mẹ đã cho mà máy thiếu chứng chỉ gốc ⇒ được hỏi mạng một lần
+            (TrangThaiKy TrangThai, (string O, string Product, string? Goc)? Kq) Ky(string p) => GiamSatExePhu.XemKy(p, choMang: duyet.Contains(BoCaiDuyet.TenTep(p)));
+            var hoSo = HoSoAppKy.Tao(_rt.HoSoAppKy, theoTen, duyet, winDir, d => LietKeExe(d, duyet), p => Ky(p).Kq,
+                coAl ? ChuKyAppLocker.Doc : null, out var thieu, coAl ? _rt.BoCai.BamExeCuaApp : null, p => Ky(p).TrangThai != TrangThaiKy.Loi, luotNay, so, chinhCua, xinRieng,
+                p => Ky(p).TrangThai == TrangThaiKy.KhongTin, d => _rt.ThuMucXinRieng.Contains(d, StringComparer.OrdinalIgnoreCase) || _hanLoi.Qua(d, Environment.TickCount64), loiKy);
+            _hanLoi.HetLuot();
+            var daXet = HoSoAppKy.SoDaXet(so, luotNay, duyet);
             // #1506: app vừa thêm còn đóng vì chưa đọc được người ký ⇒ thử lại sau vài giây; chỉ thiếu ở app đang dùng ⇒ như trước
-            var conDong = HoSoAppKy.ChuaXet(theoTen, hoSo, daXet, duyet, winDir).Count > 0;
+            var chup = HoSoAppKy.Chup(theoTen, hoSo, daXet, xinRieng, duyet, winDir);
+            var conDong = chup.Cho.Count > 0;
             if (conDong) _lichKy.Loi(Environment.TickCount64); else _lichKy.Xong();
+            BaoLoiKy(loiKy, duyet);
             _hoSoLoi = thieu ? _hoSoLoi + 1 : 0;
             _hoSoThuLai = thieu && !conDong && _hoSoLoi <= 3 ? DateTimeOffset.UtcNow.AddMinutes(5) : null;
             if (thieu) _log.LogWarning("Chưa đọc đủ chữ ký AppLocker của app đã thêm (lần {n})", _hoSoLoi);
@@ -68,9 +83,12 @@ public sealed class DanhSachAppWorker : BackgroundService
             var doiSo = !daXet.SequenceEqual(_rt.Config?.AppDaXetKy ?? new(), StringComparer.Ordinal) || _rt.Config?.AppDaXetKy == null;
             if (doiHoSo) _log.LogInformation("App ký số ở chỗ con ghi được, cho theo người ký: {ds}", string.Join("; ", hoSo.Select(h => string.Join(",", h.Ten) + " ← " + h.O + " (" + h.Exe.Count + " exe)")));
             if (doiHoSo) _rt.HoSoAppKy = hoSo;
+            if (xinRieng.Except(_rt.ThuMucXinRieng, StringComparer.OrdinalIgnoreCase).Any()) _log.LogInformation("Thư mục mang tên app đã thêm mà không nhận được là app đó, con xin riêng theo tệp: {ds}", string.Join("; ", xinRieng));
+            _rt.ThuMucXinRieng = xinRieng;
             _rt.AppDaXetKy = daXet;
-            if (!doiHoSo && !doiSo) return;
-            _rt.Store.Update(c => { c.HoSoAppKy = hoSo; c.AppDaXetKy = daXet; });
+            var doiXin = !xinRieng.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(_rt.Config?.ThuMucXinRieng ?? new());
+            if (!doiHoSo && !doiSo && !doiXin) return;
+            _rt.Store.Update(c => { c.HoSoAppKy = hoSo; c.AppDaXetKy = daXet; c.ThuMucXinRieng = xinRieng; });
             _rt.ApLuatNgay();
         }
         catch (Exception e) { _lichKy.Loi(Environment.TickCount64); _log.LogWarning("Đọc người ký app đã thêm lỗi: {m}", e.Message); }
@@ -82,27 +100,40 @@ public sealed class DanhSachAppWorker : BackgroundService
     /// <summary>#1506: app vừa thêm đã có trong lượt quét trước ⇒ xét người ký ngay, không đợi quét lại cả máy.</summary>
     private async Task XetAppVuaThem(CancellationToken ct)
     {
-        if (_rt.Config is not { Paired: true } || _rt.DangGo || _rt.TokenInvalid || _rt.ThuMucTheoTen is not { } theoTen) return;
-        var cho = _rt.XetThuMucApp().ChuaXet;
+        if (_rt.Config is not { Paired: true } || _rt.DangGo || _rt.TokenInvalid) return;
+        var a = _rt.XetThuMucApp();
+        if (a.TheoTen is not { } theoTen) return;
+        var cho = a.Cho;
         if (cho.Except(_choKyTruoc, StringComparer.OrdinalIgnoreCase).Any()) _lichKy.Xong();   // app khác vừa thêm ⇒ không chịu hạn chờ của app đọc lỗi trước đó
         _choKyTruoc = cho;
         if (cho.Count == 0 || !_lichKy.Den(Environment.TickCount64)) return;
         await Task.Run(() => LapHoSo(theoTen), ct);
     }
 
-    private static bool DocDuoc(string p)
+    private readonly HanLoiKy _hanLoi = new();
+
+    /// <summary>App Ba Mẹ đã cho mà máy không xác nhận được chữ ký ⇒ báo Ba Mẹ một lần, không để app đóng im lặng.</summary>
+    private void BaoLoiKy(IReadOnlyList<string> ten, ISet<string> duyet)
     {
-        try { using var f = new FileStream(p, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); return true; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+        var cu = _rt.Config?.AppLoiKyDaBao ?? new();
+        var bao = ten.Except(cu, StringComparer.OrdinalIgnoreCase).ToList();
+        var giu = cu.Where(duyet.Contains).Concat(bao).ToList();   // Ba Mẹ bỏ app rồi thêm lại ⇒ được báo lại
+        if (bao.Count == 0 && giu.Count == cu.Count) return;
+        _rt.Store.Update(c =>
+        {
+            c.AppLoiKyDaBao = giu;
+            foreach (var t in bao) c.Queue.Add(new SuKien { Loai = HanLoiKy.LoaiSuKien, ChiTiet = new() { ["app"] = t } });
+        });
+        foreach (var t in bao) _log.LogWarning("App {t} Ba Mẹ đã cho mà không xác nhận được chữ ký — đã báo Ba Mẹ", t);
     }
 
     /// <summary>Exe trong thư mục cài, nông trước; không đi qua liên kết thư mục (con trỏ được sang chỗ khác).</summary>
-    private static IReadOnlyList<string> LietKeExe(string thuMuc)
+    private static IReadOnlyList<string> LietKeExe(string thuMuc, ISet<string> uuTien)
     {
         try
         {
             return Directory.EnumerateFiles(thuMuc, "*.exe", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 6, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint })
-                .Take(1000).OrderBy(p => p.Count(ch => ch == '\\')).ThenBy(p => p, StringComparer.OrdinalIgnoreCase).Take(200).ToList();
+                .Take(3000).OrderByDescending(p => uuTien.Contains(Path.GetFileName(p))).ThenBy(p => p.Count(ch => ch == '\\')).ThenBy(p => p, StringComparer.OrdinalIgnoreCase).Take(200).ToList();
         }
         catch { return Array.Empty<string>(); }
     }

@@ -159,6 +159,7 @@ public static class LuatTheoBe
         k.CheDoCon = null;
         k.CanExchangePoints = false;
         k.PlayChoices = new();
+        k.AppDaCho = new();
         k.PlaySessionId = null; k.PlayApp = null; k.PlayWeb = false; k.PlayOfflineMinutes = null;
         return k;
     }

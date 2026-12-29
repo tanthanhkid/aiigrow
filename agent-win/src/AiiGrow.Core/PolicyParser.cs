@@ -103,6 +103,7 @@ public static class PolicyParser
         p.LockReason = string.IsNullOrWhiteSpace(p.LockReason) ? null : p.LockReason.Trim().ToLowerInvariant();
         p.AllowedApps = CleanList(p.AllowedApps);
         p.PlayChoices = CleanList(p.PlayChoices);
+        p.AppDaCho = CleanList(p.AppDaCho);
         p.LearningApps = CleanList(p.LearningApps);
         p.BoCai = BoCaiDuyet.Chuan(p.BoCai);
         p.TrangCai = DongYMotLan.Chuan(p.TrangCai);

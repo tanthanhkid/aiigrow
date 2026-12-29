@@ -21,12 +21,35 @@ public static class Authenticode
     /// <summary>Mã riêng: không gọi được WinVerifyTrust (không phải Windows / ngoại lệ interop).</summary>
     public const int LoiGoi = -1;
 
+    /// <summary>CRYPT_E_NO_REVOCATION_CHECK — không kiểm được thu hồi.</summary>
+    public const int KhongKiemThuHoi = unchecked((int)0x80092012);
+
+    /// <summary>Lỗi nhất thời: không gọi được hàm, không tới được mạng (thu hồi, 0x80072xxx của WinINet / WinHTTP) ⇒ thử lại.</summary>
+    private static bool LoiNhatThoi(int ma) => ma is LoiGoi or LoiThuHoi or LoiThuHoiNgoaiMang or KhongKiemThuHoi || (ma & unchecked((int)0xFFFFF000)) == unchecked((int)0x80072000);
+
+    /// <summary>Không đọc được tệp / chứng chỉ, lỗi nhất thời ⇒ <see cref="TrangThaiKy.Loi"/> (thử lại). Có chữ ký mà Windows không tin (tự ký, hết hạn, tệp bị sửa…)
+    /// ⇒ <see cref="TrangThaiKy.KhongTin"/>: đã kết luận, không phải «không ký».</summary>
+    public static TrangThaiKy XepMa(int ma, bool docDuoc, bool coChungChi) =>
+        !docDuoc || LoiNhatThoi(ma) || (ma == 0 && !coChungChi) ? TrangThaiKy.Loi : ma == 0 ? TrangThaiKy.DaKy : ma == KhongCoChuKy ? TrangThaiKy.KhongKy : TrangThaiKy.KhongTin;
+
+    /// <summary>CERT_E_UNTRUSTEDROOT / CERT_E_CHAINING — chuỗi không tới gốc máy đang có: chứng chỉ tự ký, hoặc app chính hãng mà Windows chưa tải gốc / trung gian về.</summary>
+    public static bool ThieuGoc(int ma) => ma is unchecked((int)0x800B0109) or unchecked((int)0x800B010A);
+
     /// <summary>
     /// Mã WinVerifyTrust (0 = chữ ký hợp lệ, chuỗi tới gốc tin cậy).
     /// <paramref name="coMang"/> = false: không kiểm thu hồi, chỉ dùng bộ nhớ đệm URL (vòng đóng app 5 giây/lần không chờ mạng).
     /// <paramref name="coMang"/> = true: cho tải gốc/chứng chỉ trung gian, kiểm thu hồi cả chuỗi trừ gốc (bộ cài tự cập nhật).
     /// </summary>
-    public static int MaWinTrust(string path, bool coMang)
+    public static int MaWinTrust(string path, bool coMang) => coMang
+        ? MaWinTrust(path, 1u /* WTD_REVOKE_WHOLECHAIN */, 0x80u /* WTD_REVOCATION_CHECK_CHAIN_EXCLUDE_ROOT */)
+        : MaWinTrust(path, 0u /* WTD_REVOKE_NONE */, 0x1000u /* WTD_CACHE_ONLY_URL_RETRIEVAL */);
+
+    /// <summary>Kiểm lại cho phép tải gốc / chứng chỉ trung gian, KHÔNG kiểm thu hồi: WTD_REVOCATION_CHECK_NONE (0x10) và không đặt WTD_CACHE_ONLY_URL_RETRIEVAL (cờ này
+    /// mới chặn mọi lượt tải khi kiểm chữ ký mã — tài liệu WINTRUST_DATA). Chờ mạng tới <paramref name="hanMs"/>, quá hạn ⇒ <see cref="LoiGoi"/>. Chỉ gọi ở luồng nền.</summary>
+    public static int MaTaiGoc(string path, int hanMs = 10_000) => _taiGoc.Goi(() => MaWinTrust(path, 0u, 0x10u), hanMs, LoiGoi);
+    private static readonly GoiCoHan _taiGoc = new();
+
+    private static int MaWinTrust(string path, uint thuHoi, uint co)
     {
         if (!OperatingSystem.IsWindows()) return LoiGoi;
         var fi = new WinTrustFileInfo { cbStruct = (uint)Marshal.SizeOf<WinTrustFileInfo>(), pcwszFilePath = path };
@@ -39,9 +62,9 @@ public static class Authenticode
             var d = new WinTrustData
             {
                 cbStruct = (uint)Marshal.SizeOf<WinTrustData>(), dwUIChoice = 2 /* WTD_UI_NONE */,
-                fdwRevocationChecks = coMang ? 1u /* WTD_REVOKE_WHOLECHAIN */ : 0u /* WTD_REVOKE_NONE */,
+                fdwRevocationChecks = thuHoi,
                 dwUnionChoice = 1 /* WTD_CHOICE_FILE */, pFile = pFi, dwStateAction = 0,
-                dwProvFlags = coMang ? 0x80u /* WTD_REVOCATION_CHECK_CHAIN_EXCLUDE_ROOT */ : 0x1000u /* WTD_CACHE_ONLY_URL_RETRIEVAL */,
+                dwProvFlags = co,
             };
             return WinVerifyTrust(new IntPtr(-1) /* INVALID_HANDLE_VALUE: không UI */, GenericVerifyV2, ref d);
         }
