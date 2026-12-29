@@ -209,6 +209,29 @@ public class DongYMotLan1506Tests
     // ------------------------------------------------ app chính của bộ cài đã đồng ý
 
     private static AppKy A(string muc, string o, params string[] ten) => new(muc, muc, o, ten);
+    /// <summary>Hết cửa sổ cài: tệp KHÁC cùng người ký, cùng sản phẩm, mang tên app khác không trúng ngoại lệ nào; chính app đã cho thì trúng dù tệp mang tên gì (cùng nội dung, #1483).</summary>
+    [Fact]
+    public void HetCuaSoCai_TepKhacCungNguoiKy_KhongTrungNgoaiLe()
+    {
+        const string dir = @"C:\Users\Be\AppData\Local\Programs\VeTranh13", app = dir + @"\vetranh13.exe", pub = "O=HANG C, C=VN";
+        var tuDo = DateTimeOffset.UtcNow;
+        var duyet = Tap("vetranh13.exe", "vetranh13-setup.exe");
+        var bo = new TepBiChan { Ten = "vetranh13-setup.exe", Sha256 = "s", Bam = "0x" + new string('B', 64), Dai = 9, O = "Hang C", Publisher = pub };
+        var hoSo = HoSoAppKy.Tao(null, new[] { "vetranh13.exe|" + dir }, duyet, Win, _ => new[] { app }, _ => ("Hang C", "VeTranh13", "vetranh13.exe"),
+            ds => ds.ToDictionary(p => p, _ => new ExeKy { Publisher = pub, Product = "VETRANH13", Binary = "VETRANH13.EXE" }), out _);
+        bool Trung(string tenGoc, double phut)
+        {
+            var luat = BoCaiDuyet.Luat(new[] { new BoCaiChoPhep { Ten = bo.Ten, Sha256 = "s" } }, new[] { bo }, new[] { new CuaSoCai { Sha256 = "s", Tu = tuDo } }, duyet, Tap(), tuDo.AddMinutes(phut));
+            var xml = System.Xml.Linq.XDocument.Parse(AppLockerXml.Build(new AppLockerOptions { ChildSid = Sid, AllowedApps = duyet.ToList(), ThuMucCai = new[] { "vetranh13.exe|" + dir, @"xekhac13.exe|C:\Users\Be\AppData\Local\Zz13" }, HoSoAppKy = hoSo, BoCaiDuyet = luat }));
+            Assert.DoesNotContain(xml.Descendants("FilePathCondition"), x => ((string)x.Attribute("Path")!).Contains("Zz13") || ((string)x.Attribute("Path")!).Contains("VeTranh13"));
+            return xml.Descendants("FilePublisherCondition").Any(x => (string?)x.Attribute("PublisherName") == pub && (string?)x.Attribute("ProductName") is ("*" or "VETRANH13")
+                && ((string?)x.Attribute("BinaryName") == "*" || tenGoc.Equals((string?)x.Attribute("BinaryName"), StringComparison.OrdinalIgnoreCase)));
+        }
+        Assert.True(Trung("phu13.exe", 1));                  // trong cửa sổ cài: mọi tệp cùng người ký
+        Assert.False(Trung("phu13.exe", 120));               // hết cửa sổ
+        Assert.True(Trung("vetranh13.exe", 120));            // app chính (và bản chép y hệt của nó)
+    }
+
     private const string Vng = "VNG CORPORATION";
 
     [Fact]
