@@ -3,11 +3,12 @@ namespace AiiGrow.Core;
 /// <summary>Gọi một hàm không huỷ được mà chỉ chờ có hạn. Lượt trước còn treo ⇒ không gọi thêm.</summary>
 public sealed class GoiCoHan
 {
+    private readonly object _khoa = new();
     private Task<int>? _dang;
     public int Goi(Func<int> ham, int hanMs, int neuQua)
     {
         Task<int> t;
-        lock (this)
+        lock (_khoa)
         {
             if (_dang is { IsCompleted: false }) return neuQua;
             t = _dang = Task.Factory.StartNew(ham, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);   // luồng riêng: có thể treo lâu

@@ -9,6 +9,7 @@ const { xuLyM } = await import("./api-m.ts");
 const { xuLyMay } = await import("./api-may.ts");
 const { taoPhien } = await import("./auth.ts");
 const { q } = await import("./db.ts");
+const { theoMaKyTu } = await import("./agent-windows.ts");
 const { taoNha } = await import("./test-fixtures/nha.ts");
 
 const goi = (xuLy: (r: Request, p: string[]) => Promise<Response>, goc: string) => async (tok: string, duong: string, body: unknown = {}) => {
@@ -69,6 +70,11 @@ test("appDaCho: chỉ gửi khi có mục ngoài 40 mục playChoices, gồm m�
   assert.equal(w.playChoices.length, 40, "agent cũ vẫn nhận đúng 40 mục");
   assert.equal(w.playChoices.includes("zzcuoi.exe"), false);
   assert.deepEqual(w.appDaCho, [...app, "zzcuoi.exe"]);
+});
+
+test("thứ tự danh sách app gửi agent: theo mã ký tự, y như `.sort()` mặc định", () => {
+  const ds = ["zalo.exe", "a.exe", "ápp.exe", "đ.exe", "B.exe", "a-b.exe", "ab.exe", "10.exe", "9.exe", "\u{1F600}.exe", "\uFF21.exe", "a.exe"];
+  assert.deepEqual([...ds].sort(theoMaKyTu), [...ds].sort());
 });
 
 test("tệp mang tên app Ba Mẹ đã cho ⇒ lời xin riêng, đồng ý thì chỉ thêm đúng tệp đó", async () => {

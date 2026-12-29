@@ -226,6 +226,8 @@ public static class HoSoAppKy
             }
             // exe chính của mục Ba Mẹ đã thêm trước, để không bị trần ToiDaExe cắt mất
             var tep = g.Tep.Where(p => ky(p) is { } k && CungKy(k, h)).OrderByDescending(p => g.Ten.Contains(BoCaiDuyet.TenTep(p))).Take(ToiDaExe).ToList();
+            // đã kết luận «app khác» ở lượt trước, nay vẫn vậy ⇒ giữ trong danh sách con xin riêng (chữ ký đang lỗi tạm thì chưa nói gì)
+            if (tep.Count == 0 && h.Exe.Count == 0 && h.Bam.Count == 0 && coTep.Count > 0 && !coTep.Any(t => TepLoi(t, g.Tep))) xinRieng?.Add(g.ThuMuc);
             if (chuKyAppLocker != null && tep.Count > 0)
             {
                 var al = chuKyAppLocker(tep);

@@ -75,6 +75,32 @@ public class ThuMucApp1506Tests
         Assert.True(m.Mo(A)); Assert.False(m.Mo(B));
     }
 
+    [Theory]
+    [InlineData(null), InlineData(HangKhac)]
+    public void AppKhac_GiuKetLuanQuaMoiLuotVaKhoiDongLai_ConXinDuocNgay(string? o)
+    {
+        var m = new May().Them(A, "a.exe", Hang); m.Quet();
+        m.Them(B, "a.exe", o); m.Quet();
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.True(m.ChayDuoc(A)); Assert.False(m.ChayDuoc(B));
+            Assert.Empty(m.Chup().Cho); Assert.True(m.PhaiXin(B + @"\a.exe"));      // không báo «đợi», xin được ngay
+            Assert.Equal(new[] { B }, m.XinRieng);
+            m.KhoiDongLai(); m.Tick += HanLoiKy.SauMs; m.Quet();
+        }
+        m.Tep[B + @"\a.exe"] = (Hang, "App A", "a.exe"); m.Quet();                 // cài lại đúng app ⇒ mở
+        Assert.True(m.ChayDuoc(B)); Assert.Empty(m.XinRieng);
+    }
+
+    [Fact]
+    public void AppDungNguoiKy_LoiTamThoi_KhongThanhAppKhac()
+    {
+        var m = new May().Them(A, "a.exe", Hang); m.Quet();
+        m.Loi.Add(A + @"\a.exe"); m.Quet();
+        Assert.Empty(m.XinRieng);
+        m.Loi.Clear(); m.Quet(); Assert.True(m.ChayDuoc(A));
+    }
+
     [Fact]
     public void ThuMucCuMat_VanNhoChoDaDuyet()
     {
@@ -352,7 +378,7 @@ public class ThuMucApp1506Tests
         for (var i = 0; i < 2; i++)
         {
             m.Quet();
-            Assert.False(m.ChayDuoc(B)); Assert.DoesNotContain(B, m.Chup().Cho); Assert.True(m.PhaiXin(B + @"\a.exe"));
+            Assert.False(m.ChayDuoc(B)); Assert.DoesNotContain(B, m.Chup().Cho); Assert.Contains(B, m.XinRieng); Assert.True(m.PhaiXin(B + @"\a.exe"));
             Assert.Equal(ketQua is "ky" or "khong ky", m.ChayDuoc(A));
         }
     }
