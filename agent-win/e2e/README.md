@@ -6,8 +6,12 @@ Workflow `.github/workflows/agent-win.yml` (chạy khi PR/push đụng `agent-wi
 - **unit** — `dotnet test agent-win/tests/AiiGrow.Tests` trên Windows thật (test DPAPI… không tự bỏ qua như trên Mac).
 - **build** — `build-mot-file.sh` ba lần song song: bản đang phát (`Directory.Build.props`), `9.9.8`, `9.9.9` (sửa số bản trong job, không commit).
 - **e2e** — `chay.ps1` (Windows PowerShell 5.1, quyền admin của runner): bật `pnpm dev` (PGlite, OTP chế độ thử), `proxy.mjs`, rồi chạy
-  kịch bản KB1–KB14, mỗi kiểm tra in `PASS` / `FAIL` / `BỎ`, bảng tóm tắt ở Summary của run. Artifact `e2e-logs`: log máy chủ, proxy,
+  kịch bản KB1–KB14, mỗi kiểm tra in `PASS` / `FAIL` / `BỎ`, bảng tóm tắt ở Summary của run. Artifact `e2e-logs-<phần>`: log máy chủ, proxy,
   `ProgramData\AiiGrow\*.log` (trước gỡ / sau gỡ / cuối), AppLocker XML, sự kiện AppLocker + SCM, `ket-qua.md`.
+
+CI chia kịch bản ra ba máy chạy song song (`-Phan chinh | app-la | bo-cai`, bảng `$CacPhan` ở đầu `chay.ps1`). Máy nào cũng tự cài bằng KB1–KB3;
+hai phần sau có bước CB đưa máy về trạng thái KB4/KB5 để lại. Kịch bản mới phải xếp vào `$CacPhan`, không thì báo FAIL. Log: artifact `e2e-logs-<phần>`.
+Bỏ `-Phan` thì chạy hết trên một máy như trước.
 
 Chạy tay trên một máy ảo Windows (KHÔNG chạy trên máy thật đang dùng — kịch bản bật AppLocker, ghi chính sách trình duyệt, tạo tài khoản `aiicon`):
 
