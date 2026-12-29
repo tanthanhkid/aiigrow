@@ -50,12 +50,12 @@ if [[ -d server/node_modules ]]; then
     # file server/lib đổi mà không khớp test nào (không test cùng tên, không test import trực tiếp) ⇒ test đủ, không để lọt
     [[ "${#TESTS[@]}" -eq 0 ]] && TOAN=1
     if [[ "$TOAN" = 1 ]]; then
-      buoc "server test (đủ)" bash -c 'cd server && node --import ./lib/test-fixtures/next-esm.mjs --test lib/*.test.ts'
+      buoc "server test (đủ)" bash -c 'cd server && node --import ./lib/test-fixtures/next-esm.mjs --test --test-force-exit lib/*.test.ts'
     elif [[ "${#TESTS[@]}" -gt 0 ]]; then
       U="$(printf '%s\n' "${TESTS[@]}" | sort -u | tr '\n' ' ')"
       echo "test liên quan: $U"
       # shellcheck disable=SC2086
-      buoc "server test (liên quan)" bash -c "cd server && node --import ./lib/test-fixtures/next-esm.mjs --test $U"
+      buoc "server test (liên quan)" bash -c "cd server && node --import ./lib/test-fixtures/next-esm.mjs --test --test-force-exit $U"
     fi
   else
     bo "server test" "không đổi server/**"

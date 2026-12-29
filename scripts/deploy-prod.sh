@@ -66,7 +66,7 @@ nhanh_server() (
   cai server pnpm-lock.yaml .pnpm/lock.yaml cai_server
   rm -f server/pnpm-workspace.yaml
   cd server
-  node --import ./lib/test-fixtures/next-esm.mjs --test lib/*.test.ts > "$T/test.txt" 2>&1 || true
+  node --import ./lib/test-fixtures/next-esm.mjs --test --test-force-exit lib/*.test.ts > "$T/test.txt" 2>&1 || true
   grep -E "^ℹ (pass|fail)" "$T/test.txt" || true
   if ! grep -q "^ℹ fail 0" "$T/test.txt"; then
     local giu; giu="$(mktemp -t aiigrow-test)"; cp "$T/test.txt" "$giu"   # $T bị xoá lúc thoát ⇒ giữ bản log đầy đủ
