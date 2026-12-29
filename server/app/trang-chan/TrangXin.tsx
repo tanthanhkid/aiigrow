@@ -8,7 +8,7 @@ import { F3 } from "../_clay/Icon";
 
 const HOI_MS = 4000, HOI_AN_MS = 20000;
 type Phien = { ve: string; khoa: string };
-const oVe = (trang: string) => `aiig_ve:${trang}`, oLyDo = (trang: string) => `aiig_ly_do:${trang}`;
+const oVe = (trang: string) => `aiig_ve:${trang}`, oLyDo = (trang: string) => `aiig_ly_do:${trang}`, oWww = (trang: string) => `aiig_www:${trang}`;
 const nho = {
   doc: (k: string) => { try { return sessionStorage.getItem(k); } catch { return null; } },
   ghi: (k: string, v: string | null) => { try { if (v) sessionStorage.setItem(k, v); else sessionStorage.removeItem(k); } catch { /* trình duyệt chặn ⇒ chỉ mất nhớ khi tải lại */ } },
@@ -74,6 +74,8 @@ export function TrangXin({ trang, chu }: { trang: string; chu: ReactNode }) {
       phien.current = layPhien(trang);
       if (!phien.current) { document.documentElement.classList.remove("co-ve"); return; }
       hong.current = 0;
+      // con vào bằng địa chỉ «www.…» (khay báo bằng cờ www=1) ⇒ «Vào» đưa về đúng địa chỉ đó; nhớ theo tab vì lần mở lại bằng vé mới không còn cờ
+      if (new URLSearchParams(location.search).get("www") === "1") nho.ghi(oWww(trang), "1");
       datLyDo(nho.doc(oLyDo(trang)) ?? "");
       void vong();
     };
@@ -104,7 +106,7 @@ export function TrangXin({ trang, chu }: { trang: string; chu: ReactNode }) {
   const gui = async (viec: "xin" | "vay") => { if (dangXin.current) return; dangXin.current = true; datDangGui(true); await goi(viec, lyDo); dangXin.current = false; datDangGui(false); };
   const bam = (n: Nut) => {
     if (n.viec === "mo") moApp(n.muc!);
-    else if (n.viec === "vao") location.href = `https://${trang}`;
+    else if (n.viec === "vao") location.href = `https://${nho.doc(oWww(trang)) ? "www." : ""}${trang}`;
     else if (n.viec === "xin_lai") datXinLai(true);
     else void gui(n.viec);
   };

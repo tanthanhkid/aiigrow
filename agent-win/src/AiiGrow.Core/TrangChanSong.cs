@@ -40,6 +40,26 @@ public static class TrangChanSong
     public static (LenhMoApp Lenh, string Khoa) DocLenh(string? tieuDe)
         => Tach(tieuDe) is { } t && Lenh.TryGetValue(t.Chu, out var l) ? (l, t.Chu + t.Dau) : (LenhMoApp.Khong, "");
 
+    /// <summary>Đã mở trang kèm vé mà trang chưa sống (hoặc chưa chuyển được tab) ⇒ có bật hộp nổi không, theo tiêu đề tab con đang xem LÚC NÀY. Con đã sang
+    /// trang khác thì không.</summary>
+    /// <param name="url">Địa chỉ trang chặn: mất mạng thì trình duyệt hiện trang lỗi mang tên máy chủ AiiGrow.</param>
+    /// <param name="tieuDeDangMo">Trang thật còn mở lúc xét (<see cref="TrangXet.MaDangMo"/>).</param>
+    public static bool CanHopNoi(string? tieuDe, string mien, string? url, string? tieuDeDangMo = null)
+    {
+        if (La(tieuDe)) return false;
+        var m = BoWww(mien);
+        if (XetTrang.MienTrangAiiGrow(tieuDe) is { } t) return BoWww(t) == m;
+        return TrangChanVi.VanLaTrangChan(tieuDe, m)
+            || (Uri.TryCreate(url, UriKind.Absolute, out var u) && TrangChanVi.VanLaTrangChan(tieuDe, u.Host))
+            || (tieuDeDangMo != null && TrangChanVi.CungTab(tieuDe, tieuDeDangMo));
+    }
+
+    internal static string BoWww(string? mien)
+    {
+        var m = (mien ?? "").Trim().ToLowerInvariant();
+        return m.StartsWith("www.", StringComparison.Ordinal) ? m[4..] : m;
+    }
+
     public static bool VeDung(string? ve) => ve != null && VeHopLe.IsMatch(ve);
 }
 
@@ -56,6 +76,40 @@ public sealed class NhipMoApp
     }
 }
 
+/// <summary>Trang chặn có vé con đang xem là trang nào, đang ở phần xin mở hay phần sao ⇒ tin trả lời nào của Ba Mẹ đã hiện trên trang thì khay không bật thêm hộp.
+/// Tiêu đề «Đang chờ Ba Mẹ trả lời» dùng cho cả hai lời xin và không ghi tên miền ⇒ phải nhớ từ các tiêu đề trước.</summary>
+public sealed class ManTrangSong
+{
+    private string? _mien;
+    private bool _sao;
+
+    /// <summary>Khay vừa mở trang của <paramref name="mien"/> và trang đã sống. <paramref name="loai"/>: <see cref="TrangXet.MaLoai"/>.</summary>
+    public void Mo(string mien, string? loai) { _mien = TrangChanSong.BoWww(mien); _sao = loai == TrangXet.MaHetSao; }
+
+    /// <summary>Mỗi lần khay đọc tiêu đề tab. Rỗng (con đang ở app khác) ⇒ giữ nguyên.</summary>
+    public void Nhan(string? tieuDe)
+    {
+        if (string.IsNullOrEmpty(tieuDe)) return;
+        if (!TrangChanSong.La(tieuDe)) { Quen(); return; }
+        if (XetTrang.MienTrangAiiGrow(tieuDe) is { } m)
+        {
+            if (_mien != TrangChanSong.BoWww(m)) { _mien = TrangChanSong.BoWww(m); _sao = false; }
+        }
+        else if (tieuDe.Contains("AiiGrow · Con hết sao rồi", StringComparison.Ordinal) || tieuDe.Contains("AiiGrow · Ba Mẹ cho vay rồi", StringComparison.Ordinal)) _sao = true;
+        else if (tieuDe.Contains("AiiGrow · Ba Mẹ cho mở rồi", StringComparison.Ordinal) || tieuDe.Contains("AiiGrow · Ba Mẹ chưa cho mở", StringComparison.Ordinal)) _sao = false;
+    }
+
+    public void Quen() { _mien = null; _sao = false; }
+
+    /// <param name="trangVe">Các trang còn vé: dùng khi chưa biết trang đang xem là trang nào (khay vừa chạy lại lúc trang đang chờ).</param>
+    public bool DaHien(KetQuaTin kq, IEnumerable<string> trangVe)
+    {
+        if (kq.Loai is "cho_vay" or "chua_vay") return _sao;
+        if (kq.Loai is not ("da_them" or "chua_them") || _sao) return false;
+        return (_mien != null ? new[] { _mien } : trangVe).Any(m => TrangChanSong.BoWww(m) == TrangChanSong.BoWww(kq.Ten) || XetTrang.Ten(m) == kq.Ten);
+    }
+}
+
 /// <summary>Khi nào khay xin vé cho một trang bị chặn. Trang đã sống ⇒ lần sau xin ngay; xin rồi mà trang không sống được (máy chủ cũ, vé bị từ chối) ⇒ giãn dần,
 /// trong lúc đó dùng trang chữ + hộp nổi như trước. Mốc giờ truyền vào.</summary>
 public sealed class NhipVe
@@ -64,7 +118,7 @@ public sealed class NhipVe
     private readonly Dictionary<string, (int Lan, DateTimeOffset Luc)> _hong = new(StringComparer.OrdinalIgnoreCase);
 
     /// <param name="loai"><see cref="TrangXet.MaLoai"/>. Nghỉ giữa hai lượt / chơi đủ giờ thì không có gì để xin ⇒ giữ trang chữ và hộp «Nghỉ một chút nhé».</param>
-    /// <param name="hopMo">Hộp nổi của đúng trang này đang mở (con có thể đang gõ lý do) ⇒ không chuyển tab.</param>
+    /// <param name="hopMo">Hộp nổi của đúng trang này đang mở ⇒ không chuyển tab.</param>
     public bool Nen(string mien, string? loai, bool matMang, bool hopMo, DateTimeOffset bay)
         => !matMang && !hopMo && loai != TrangXet.MaGioiHan
            && (!_hong.TryGetValue(mien, out var h) || (bay - h.Luc).Duration().TotalSeconds >= Gian[Math.Min(h.Lan, Gian.Length) - 1]);

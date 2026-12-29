@@ -130,6 +130,85 @@ public class TrangChanSong1487Tests
         Assert.True(n.NenHien(TrangXet.MaChuaCo, "y8.com", "AiiGrow a", true, false, T.AddSeconds(30)));   // mất mạng giữa chừng ⇒ hộp nổi hiện ngay
     }
 
+    // ------------------------------------------------------------------ hết giờ chờ: có bật hộp nổi không, theo tab con đang xem lúc đó
+
+    private const string UrlVe = "https://aiigrow.aiilab.vn/trang-chan?trang=youtube.com#ve=x";
+
+    [Theory]
+    [InlineData("AiiGrow · Trang youtube.com chưa được mở" + Gio + Edge, true)]     // trang chữ của đúng trang (vé bị từ chối)
+    [InlineData("www.youtube.com" + Edge, true)]                                    // vẫn ở trang lỗi, chưa chuyển được
+    [InlineData("aiigrow.aiilab.vn" + Edge, true)]                                  // mất mạng: trang lỗi mang tên máy chủ
+    [InlineData("Bài tập Toán - Google Tài liệu" + Edge, false)]
+    [InlineData("y8.com" + Edge, false)]
+    [InlineData("AiiGrow · Trang y8.com chưa được mở" + Gio + Edge, false)]
+    [InlineData("AiiGrow · Đang chờ Ba Mẹ trả lời" + Song + Edge, false)]           // vừa sống lên
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void HetGioCho_ChiBatHopKhiConOTrangDo(string? tieuDe, bool can) => Assert.Equal(can, TrangChanSong.CanHopNoi(tieuDe, "youtube.com", UrlVe));
+
+    [Fact]
+    public void HetGioCho_TrangThatConMo_HoacMucCoWww()
+    {
+        Assert.True(TrangChanSong.CanHopNoi("Phim hay - YouTube" + Edge, "youtube.com", null, "(3) Phim hay - YouTube" + Edge));
+        Assert.False(TrangChanSong.CanHopNoi("Phim khác - YouTube" + Edge, "youtube.com", null, "Phim hay - YouTube" + Edge));
+        Assert.True(TrangChanSong.CanHopNoi("AiiGrow · Trang vio.edu.vn chưa được mở" + Edge, "www.vio.edu.vn", UrlVe));
+    }
+
+    // ------------------------------------------------------------------ câu trả lời của Ba Mẹ: trang đã hiện hay cần hộp
+
+    private static KetQuaTin Kq(string loai, string ten = "") => new(loai, ten, null, null, null);
+    private static readonly string[] HaiVe = { "youtube.com", "y8.com" };
+    private const string Cho = "AiiGrow · Đang chờ Ba Mẹ trả lời" + Song + Edge, HetSao = "AiiGrow · Con hết sao rồi" + Song + Edge;
+
+    [Fact]
+    public void TinVaySao_ChiBoHopKhiTrangDangOPhanSao()
+    {
+        var m = new ManTrangSong();
+        m.Nhan("AiiGrow · Trang youtube.com chưa được mở" + Song + Edge); m.Nhan(Cho);   // đang chờ mở trang, lời xin vay gửi từ app
+        Assert.False(m.DaHien(Kq("cho_vay"), HaiVe)); Assert.False(m.DaHien(Kq("chua_vay"), HaiVe));
+        m.Nhan(HetSao); m.Nhan(Cho);
+        Assert.True(m.DaHien(Kq("chua_vay"), HaiVe));
+        m.Nhan("AiiGrow · Mở nhiệm vụ" + Song + Edge); m.Nhan("");                       // sang app rồi quay lại
+        m.Nhan(Cho);
+        Assert.True(m.DaHien(Kq("cho_vay"), HaiVe));
+        m.Nhan("Bài tập Toán - Google Tài liệu" + Edge); m.Nhan(Cho);                    // sang trang khác ⇒ quên
+        Assert.False(m.DaHien(Kq("cho_vay"), HaiVe));
+        m.Mo("youtube.com", TrangXet.MaHetSao);
+        Assert.True(m.DaHien(Kq("cho_vay"), HaiVe));
+    }
+
+    [Fact]
+    public void TinMoTrang_ChiBoHopKhiDungTrangDangXem()
+    {
+        var m = new ManTrangSong();
+        m.Mo("youtube.com", TrangXet.MaChuaCo); m.Nhan(Cho);
+        Assert.True(m.DaHien(Kq("da_them", "YouTube"), HaiVe));
+        Assert.True(m.DaHien(Kq("chua_them", "youtube.com"), HaiVe));
+        Assert.False(m.DaHien(Kq("da_them", "y8.com"), HaiVe));    // trang kia còn vé nhưng con không xem
+        Assert.False(m.DaHien(Kq("trao_qua", "youtube.com"), HaiVe));
+        m.Nhan(HetSao);
+        Assert.False(m.DaHien(Kq("da_them", "YouTube"), HaiVe));   // màn hết sao không nói Ba Mẹ đã cho mở
+        m.Quen();                                                  // khay vừa chạy lại: chưa biết trang nào ⇒ theo các trang còn vé
+        Assert.True(m.DaHien(Kq("da_them", "y8.com"), HaiVe));
+        Assert.False(m.DaHien(Kq("da_them", "Paint"), HaiVe));
+    }
+
+    // ------------------------------------------------------------------ «Vào» giữ «www.»
+
+    [Theory]
+    [InlineData("www.youtube.com - Hồ sơ 1 - Microsoft Edge", "youtube.com", true)]
+    [InlineData("https://www.vio.edu.vn/a?b=1 - Google Chrome", "www.vio.edu.vn", true)]
+    [InlineData("youtube.com", "youtube.com", false)]
+    [InlineData("m.youtube.com", "youtube.com", false)]
+    [InlineData("www.y8.com", "youtube.com", false)]
+    [InlineData("AiiGrow · Trang youtube.com chưa được mở", "youtube.com", false)]
+    public void GiuWww_ChiKhiConVaoDungDiaChiDo(string tieuDe, string mien, bool co)
+    {
+        const string goc = "https://x.vn/trang-chan?trang=a.vn";
+        Assert.Equal(goc + (co ? "&www=1" : "") + "#ve=" + Ve, TrangChanVi.GiuWww(goc + "#ve=" + Ve, tieuDe, mien));
+        Assert.Equal(goc + (co ? "&www=1" : ""), TrangChanVi.GiuWww(goc, tieuDe, mien));
+    }
+
     // ------------------------------------------------------------------ ca 3, 6: báo máy chủ trang đã mở
 
     private static Dictionary<string, string> Tt(params (string M, string T)[] ds) => ds.ToDictionary(x => x.M, x => x.T);

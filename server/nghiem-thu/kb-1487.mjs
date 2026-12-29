@@ -16,7 +16,7 @@ export default async function () {
     const capVe = async (ly) => (await w.may("trang-chan/ve", { tok: may, body: { trang: X, ly } })).ve;
     const bao = (tinhTrang) => w.may("trang-chan/may", { tok: may, body: { ds: [{ trang: X, tinhTrang }] } });
     const yeuCau = async () => (await w.m("cho-duyet", { tok: P.token })).yeuCau;
-    const mo = async (ve) => { await w.moChrome(); await w.cdpGoi("Page.navigate", { url: "about:blank" }); await w.cdpGoi("Page.navigate", { url: `${w.GOC}/trang-chan?trang=${X}${ve ? `#ve=${ve}` : ""}` }); await sleep(1500); };
+    const mo = async (ve, them = "") => { await w.moChrome(); await w.cdpGoi("Page.navigate", { url: "about:blank" }); await w.cdpGoi("Page.navigate", { url: `${w.GOC}/trang-chan?trang=${X}${them}${ve ? `#ve=${ve}` : ""}` }); await sleep(1500); };
     const man = () => w.js(`document.querySelector(".xin-trang")?.dataset.man ?? "chu"`);
     const doiMan = async (m, ms = 15000) => { for (let t = 0; t < ms; t += 250) { if (await man() === m) { await sleep(700); return true; } await sleep(250); } return false; };
     const nut = () => w.js(`[...document.querySelectorAll(".xin-trang button")].map((b) => b.innerText).join(" | ")`);
@@ -108,6 +108,17 @@ export default async function () {
     await w.m(`yeu-cau/${ds[0].id}/dong-y`, { tok: P.token, body: {} });
     await doiMan("dang_mo"); await bao("mo");
     await xetMan("cho_vay", "Ba Mẹ cho vay", ["Ba Mẹ cho con vay 10 sao!", `Con vào lại ${X} được rồi. Con nhớ làm nhiệm vụ để trả 10 sao nhé.`, "Con còn 10 sao"], `Vào ${X} | Về AiiGrow`, "AiiGrow · Ba Mẹ cho vay rồi");
+
+    // ---- Ba Mẹ chuyển «Mở hết»; «Vào» giữ «www.» con đã gõ
+    const vao = async () => { await w.js(`window.__di = ""; navigation.addEventListener("navigate", (e) => { if (!e.destination.url.startsWith(location.origin)) { window.__di = e.destination.url; e.preventDefault(); } })`); await w.bam(`Vào ${X}`); return w.js("window.__di"); };
+    await w.m(`con/${con}/che-do`, { tok: P.token, body: { cheDo: "mo_het" } });
+    kq.xet(await doiMan("dong_y") && await vao() === `https://${X}/`, "Ba Mẹ chuyển «Mở hết» ⇒ trang tự đổi, có nút Vào", `${await man()} · ${await nut()}`);
+    await mo(await capVe("mo"), "&www=1");
+    await bao("mo"); await doiMan("dong_y");
+    const diWww = await vao();
+    kq.xet(diWww === `https://www.${X}/`, "con vào bằng địa chỉ có www ⇒ «Vào» đưa về đúng địa chỉ đó", diWww);
+    await w.m(`con/${con}/che-do`, { tok: P.token, body: { cheDo: "theo_danh_sach" } });
+    await doiMan("cho_vay");
 
     // ---- mất liên lạc với máy chủ ⇒ trang chữ + tiêu đề thường (khay bật hộp); có lại ⇒ trang sống lại
     await w.cdpGoi("Network.enable"); await w.cdpGoi("Network.setBlockedURLs", { urls: ["*/api/trang-chan"] });

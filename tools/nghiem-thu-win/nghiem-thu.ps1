@@ -511,6 +511,16 @@ try {
         # con đang xem trang ⇒ khay nhận ra trang có vé và dịch vụ báo máy chủ trang còn chặn. Có dòng này rồi mới cho Ba Mẹ đồng ý
         $baoMay = Cho { @(Select-String -LiteralPath "$ThuMucLog\proxy.log" -Pattern '/api/device/trang-chan/may' -ErrorAction SilentlyContinue).Count -gt 0 } 40 2
         Dat '1487.2b' 'Khay nhận ra trang có vé ⇒ máy báo máy chủ trang còn chặn' $baoMay ('dòng gọi trang-chan/may: ' + @(Select-String -LiteralPath "$ThuMucLog\proxy.log" -Pattern 'trang-chan/may' -ErrorAction SilentlyContinue).Count)
+        # ca 1 của #1487: trang có vé thì không có hộp nổi. Khay ghi kèm mỗi lượt báo «lúc thấy trang có hộp nổi không» (đếm cửa sổ thật, trước khi tự đóng).
+        # Chờ 15 giây (quá hạn 10 giây khay chờ trang) rồi mọi dòng từ đó, kể cả dòng cuối trước đó, phải là «không»
+        $mauHop = '#1487 Trang chặn có vé.*hộp nổi trên trang: '
+        Start-Sleep -Seconds 15
+        $daCo = @(DongLogDichVu $mauHop $tXin -CaLogs).Count
+        Start-Sleep -Seconds 20
+        $dongHop = @(DongLogDichVu $mauHop $tXin -CaLogs | Select-Object -Skip ([Math]::Max(0, $daCo - 1)))
+        $coHopNoi = @($dongHop | Where-Object { $_ -notmatch 'hộp nổi trên trang: không' }).Count
+        Dat '1487.2c' 'Trang còn vé ⇒ không có hộp nổi nào trên trang' ($dongHop.Count -gt 0 -and $coHopNoi -eq 0 -and (& $manXin) -eq 'dang_cho') ("$($dongHop.Count) dòng, có hộp: $coHopNoi · trang giữ tiêu điểm: $(ChayTrongTab (& $tabXin) 'document.hasFocus()') · " + ($dongHop | Select-Object -Last 1))
+        Chup 'trang-khong-hop'
         if ($ycs.Count) {
           [void](Api POST "/api/m/yeu-cau/$($ycs[0].id)/dong-y" @{ nhom = 'khong_tinh_phut'; xacNhanTuoi = $true } $Chung.TokenBaMe)
           $duoc = Cho { if ((& $manXin) -eq 'dong_y') { 'dong_y' } } 180 2

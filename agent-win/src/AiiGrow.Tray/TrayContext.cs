@@ -711,7 +711,7 @@ internal sealed class TrayContext : ApplicationContext
         // Lúc hiện lại xét lại như nơi gọi: kết quả lời xin app / web đã cũ (#963) hoặc màn chặn đang mở ⇒ thôi (bóng báo đã báo lúc tin tới).
         if (DangXinThem) { _kqChoXin.Them((kq, tinId, lucTin)); return; }
         // #1487: trang chặn con đang xem tự hiện câu trả lời này
-        if (DangXemTrangSong && (kq.Loai is "cho_vay" or "chua_vay" || (kq.Loai is "da_them" or "chua_them" && _trangVe.Any(m => HopMotApp.Khoa(m) == HopMotApp.Khoa(kq.Ten) || XetTrang.Ten(m) == kq.Ten))))
+        if (DangXemTrangSong && _manSong.DaHien(kq, _trangVe))
         {
             if (kq.Loai is "cho_vay" or "da_them") _ = PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.SyncNow });
             return;
@@ -1203,7 +1203,7 @@ internal sealed class TrayContext : ApplicationContext
         _huyChoXin.Clear();
         _xinTrang.Clear();   // #1479: lời xin của bé trước
         _nhipTrang.RoiTrang();
-        _nhipVe.DatLai(); _trangVe.Clear(); _songLuc = DateTimeOffset.MinValue;   // #1487: vé của bé trước hết tác dụng
+        _nhipVe.DatLai(); _trangVe.Clear(); _manSong.Quen(); _songLuc = DateTimeOffset.MinValue;   // #1487: vé của bé trước hết tác dụng
         if (_thoat is { IsDisposed: false }) _thoat.Close();   // «Cần mã của Ba Mẹ» của bé trước
         if (_nhac is { IsDisposed: false }) _nhac.Close();
         DongHetSao();
@@ -1433,6 +1433,7 @@ internal sealed class TrayContext : ApplicationContext
     {
         if (!_state.Offline) _xinTrang.Clear();   // có mạng: dịch vụ đã gửi; bấm xin lại thì máy chủ gộp vào lời xin đang chờ
         if (_tabBao is not { Length: > 0 } tieuDe || _dangChuyenTab || _state.Locked || _state.MoCoi) return;
+        _manSong.Nhan(tieuDe);
         if (TrangChanSong.La(tieuDe)) { TrangChanDangSong(tieuDe); return; }   // #1487
         if (_state.TrangChan is not { Length: > 0 } mien) { _nhipTrang.RoiTrang(); return; }
         var bay = DateTimeOffset.Now;
@@ -1448,11 +1449,11 @@ internal sealed class TrayContext : ApplicationContext
         var xinVe = !hopApp && (url != null || _state.TrangChanNguon == TrangXet.MaTrangAiiGrow) && _nhipVe.Nen(mien, loai, _state.Offline, hopNay, bay);
         if (!hien && !vuaHet && url == null && !xinVe) return;
         _dangChuyenTab = true;
-        _ = ChuyenTabRoiHienAsync(mien, loai, url, xinVe, _state.TrangChanNguon == TrangXet.MaDangMo || !TrangChanVi.VanLaTrangChan(tieuDe, mien) ? tieuDe : null, vuaHet, hien);
+        _ = ChuyenTabRoiHienAsync(mien, loai, url, xinVe, tieuDe, _state.TrangChanNguon == TrangXet.MaDangMo || !TrangChanVi.VanLaTrangChan(tieuDe, mien) ? tieuDe : null, vuaHet, hien);
     }
 
     /// <summary>Chuyển tab TRƯỚC, chờ phím tới trình duyệt rồi mới hiện hộp (hộp hiện trước thì nó nhận tiêu điểm, phím gõ địa chỉ rơi vào hộp).</summary>
-    private async Task ChuyenTabRoiHienAsync(string mien, string loai, string? url, bool xinVe, string? tieuDeDangMo, bool vuaHet, bool hien)
+    private async Task ChuyenTabRoiHienAsync(string mien, string loai, string? url, bool xinVe, string tieuDe, string? tieuDeDangMo, bool vuaHet, bool hien)
     {
         try
         {
@@ -1463,18 +1464,24 @@ internal sealed class TrayContext : ApplicationContext
                 var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.VeTrang, AppId = mien, Kind = loai });
                 if (r.Ok && r.Data is { Length: > 0 } u) coVe = u;
             }
-            if ((coVe ?? url) is { } toi && await Task.Run(() => UI.ChuyenTabChan(mien, toi, tieuDeDangMo)))
+            var dich = (coVe ?? url) is { } d ? TrangChanVi.GiuWww(d, tieuDe, mien) : null;
+            if (dich is { } toi && await Task.Run(() => UI.ChuyenTabChan(mien, toi, tieuDeDangMo)))
             {
                 _nhipTrang.DaChuyen(mien);
                 if (coVe != null && !vuaHet)   // vừa hết sao: màn «Hết sao rồi» hiện ngay, không chờ trang
                 {
-                    var song = await ChoTrangSongAsync();
-                    if (song == true) _nhipVe.Song(mien);
+                    var song = await ChoTrangSongAsync(mien, toi, tieuDeDangMo);
+                    if (song == true) { _nhipVe.Song(mien); _manSong.Mo(mien, loai); }
                     if (song == null) _nhipTrang.TrangSong();   // con quay lại mà trang chưa sống ⇒ tính là một lần vào mới
                     if (song != false) return;   // con xin ngay trên trang, hoặc đã sang cửa sổ khác ⇒ không hộp nổi
                     hien = true;
                 }
                 else await Task.Delay(500);
+            }
+            else if (xinVe && !vuaHet)   // xin vé mất tới 5 giây: con có thể đã sang trang khác nên tab không chuyển được
+            {
+                var td = await Task.Run(() => { var (id, _) = UI.Foreground(); return UI.TieuDeTrinhDuyet(id); });
+                if (!TrangChanSong.CanHopNoi(td, mien, dich, tieuDeDangMo)) { _nhipTrang.TrangSong(); return; }
             }
         }
         catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
@@ -1491,6 +1498,8 @@ internal sealed class TrayContext : ApplicationContext
     // ------------------------------------------------------------------ #1487: con xin Ba Mẹ ngay trên trang chặn
     private readonly NhipVe _nhipVe = new();
     private readonly NhipMoApp _nhipMoApp = new();
+    private readonly ManTrangSong _manSong = new();
+    private bool _hopTrenTrang;   // có hộp nổi trang web lúc con đang xem trang có vé: gửi kèm để dịch vụ ghi nhật ký (nghiệm thu 1487.2c đọc)
     private readonly System.Windows.Forms.Timer _songTimer = new() { Interval = 500 };
     private bool _songDangDoc, _dangBaoTrang;
     private string? _choTrinhDuyet;   // trang luật đã mở mà trình duyệt chưa nhận: gửi kèm để dịch vụ ghi nhật ký
@@ -1499,17 +1508,18 @@ internal sealed class TrayContext : ApplicationContext
     /// <summary>Con đang nhìn trang chặn có vé ⇒ câu trả lời của Ba Mẹ hiện ngay trên trang, khay không bật thêm hộp.</summary>
     private bool DangXemTrangSong => (DateTimeOffset.Now - _songLuc).Duration().TotalSeconds < 5;
 
-    /// <summary>Tab vừa chuyển đã thành trang tự lo lời xin chưa: true = rồi; null = con đã rời trình duyệt; false = 10 giây vẫn chưa (mất mạng, vé bị từ chối…).</summary>
-    private static async Task<bool?> ChoTrangSongAsync()
+    /// <summary>Tab vừa chuyển đã thành trang tự lo lời xin chưa: true = rồi; null = con đã sang app hoặc trang khác; false = 10 giây vẫn chưa mà con còn ở đó (mất mạng, vé bị từ chối…).</summary>
+    private static async Task<bool?> ChoTrangSongAsync(string mien, string url, string? tieuDeDangMo)
     {
+        string? td = null;
         for (var i = 0; i < 20; i++)
         {
             await Task.Delay(500);
-            var td = await Task.Run(() => { var (id, _) = UI.Foreground(); return TabDangXem.CoTrangChan(id) ? UI.TieuDeTrinhDuyet(id) : null; });
+            td = await Task.Run(() => { var (id, _) = UI.Foreground(); return TabDangXem.CoTrangChan(id) ? UI.TieuDeTrinhDuyet(id) : null; });
             if (td == null) return null;
             if (TrangChanSong.La(td)) return true;
         }
-        return false;
+        return TrangChanSong.CanHopNoi(td, mien, url, tieuDeDangMo) ? false : null;
     }
 
     private void TrangChanDangSong(string tieuDe)
@@ -1518,7 +1528,9 @@ internal sealed class TrayContext : ApplicationContext
         _nhipTrang.TrangSong();
         if (XetTrang.MienTrangAiiGrow(tieuDe) is { } mien) _nhipVe.Song(mien);
         foreach (var m in _trangVe) _nhipVe.Song(m);
-        if (_blocked is { IsDisposed: false, LaHopWeb: true } b) { try { b.Close(); } catch { } }   // trang thay hộp nổi
+        _hopTrenTrang |= Application.OpenForms.OfType<BlockedForm>().Any(f => f is { IsDisposed: false, Visible: true, LaHopWeb: true });
+        // trang thay hộp nổi, kể cả hộp của trang trước (hộp theo trang con đang xem, #1480). Hộp này không có ô gõ chữ; hộp «Xin thêm …» có ô lý do thì không đụng
+        if (_blocked is { IsDisposed: false, LaHopWeb: true } b) { try { b.Close(); } catch { } }
         MoAppTheoTrang(tieuDe);
         if (!_songTimer.Enabled) { _songTimer.Tick -= SongTick; _songTimer.Tick += SongTick; _songTimer.Start(); }
         _ = BaoTrangAsync();
@@ -1534,6 +1546,7 @@ internal sealed class TrayContext : ApplicationContext
             var td = await Task.Run(() => { var (id, _) = UI.Foreground(); return UI.TieuDeTrinhDuyet(id); });
             if (_dangChayLai || _anPhienKhac || !TrangChanSong.La(td)) { _songTimer.Stop(); return; }
             _songLuc = DateTimeOffset.Now;
+            _manSong.Nhan(td);
             MoAppTheoTrang(td);
         }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine(ex); _songTimer.Stop(); }
@@ -1558,7 +1571,9 @@ internal sealed class TrayContext : ApplicationContext
         try
         {
             var be = _beId;
-            var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.MayTrang, TieuDe = _choTrinhDuyet });
+            var hop = _hopTrenTrang ? "co" : "khong";
+            _hopTrenTrang = false;
+            var r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.MayTrang, TieuDe = _choTrinhDuyet, Kind = hop });
             if (r.Ok && r.Data is { Length: > 0 } cho)
             {
                 var mo = new List<string>();
@@ -1568,7 +1583,7 @@ internal sealed class TrayContext : ApplicationContext
                     var tt = await QuyenMay.XetAsync(m, XinThemChonView.KieuWeb);
                     if (tt == TinhTrangQuyen.Co) mo.Add(m); else _choTrinhDuyet = m + "=" + tt;
                 }
-                if (mo.Count > 0) r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.MayTrang, Note = string.Join(',', mo) });
+                if (mo.Count > 0) r = await PipeClient.CallAsync(new PipeRequest { Cmd = PipeCmd.MayTrang, Note = string.Join(',', mo), Kind = hop });
             }
             if (r.Ok && be == _beId) _trangVe = new((r.Message ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
         }

@@ -74,7 +74,8 @@ public static class PipeCmd
     /// <see cref="PipeResponse.Data"/> = địa chỉ trang chặn kèm vé. Không xin được ⇒ Ok = false, khay dùng trang chữ + hộp nổi.</summary>
     public const string VeTrang = "ve-trang";
     /// <summary>#1487: con đang xem trang chặn có vé ⇒ dịch vụ báo máy chủ từng trang đang mở hay chặn. Trang luật đã mở mà khay chưa kiểm trình duyệt ⇒ trả tên miền
-    /// ở <see cref="PipeResponse.Data"/> (cách nhau dấu phẩy); khay kiểm xong gọi lại kèm <see cref="PipeRequest.Note"/>. <see cref="PipeResponse.Message"/> = mọi trang còn vé.</summary>
+    /// ở <see cref="PipeResponse.Data"/> (cách nhau dấu phẩy); khay kiểm xong gọi lại kèm <see cref="PipeRequest.Note"/>. <see cref="PipeResponse.Message"/> = mọi trang còn vé.
+    /// <see cref="PipeRequest.Kind"/>: «co» | «khong» — lúc thấy trang có hộp nổi nào đè lên không, chỉ để ghi nhật ký.</summary>
     public const string MayTrang = "may-trang";
 }
 
