@@ -1088,4 +1088,6 @@ export const SCHEMA_APP_WEB = [
     so_gui int not null default 0
   )`,
   `create index if not exists ve_trang_chan_may on ve_trang_chan(device_id, tao_luc)`,
+  // may_doi_luc: lúc may_thay đổi sang giá trị đang có (báo lại cùng giá trị không dời) ⇒ biết sao được cộng trước hay sau lúc máy hết sao.
+  `alter table ve_trang_chan add column if not exists may_doi_luc timestamptz`,
 ];

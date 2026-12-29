@@ -9,6 +9,7 @@ const g = await import("./gia-dinh.ts");
 const yc = await import("./yeu-cau.ts");
 const v = await import("./ve-trang-chan.ts");
 const { datLuat } = await import("./luat-app.ts");
+const { datCheDoChan } = await import("./che-do-chan.ts");
 const { trangThaiSao } = await import("./so-sao.ts");
 const { xuLyMay } = await import("./api-may.ts");
 const { q, newId } = await import("./db.ts");
@@ -224,6 +225,67 @@ test("ca 7: chưa cho vay ⇒ về hết sao kèm lời nhắn, xin vay lại đ
   assert.deepEqual(await lam(ve), { trangThai: "het_sao", trang: M, truSao: true, sao: 0, chuaChoVay: true, loiNhan: "Con làm nhiệm vụ trước nhé" });
   assert.equal((await lam(ve, "vay")).trangThai, "da_xin_vay");
   assert.equal((await loiXin(n.con)).length, 2);
+});
+
+const congSao = (con: string, delta: number, loai = "thuong") => q(`insert into points(id, child_id, delta, loai, ly_do) values ($1, $2, $3, $4, 'thử')`, [newId(), con, delta, loai]);
+const may = (n: Awaited<ReturnType<typeof nha>>, tinhTrang: string) => n.goi("trang-chan/may", { ds: [{ trang: M, tinhTrang }] });
+
+test("máy vừa hết sao, sổ máy chủ chưa kịp trừ còn 2 sao ⇒ màn hết sao, xin vay được; sao cộng sau đó ⇒ đang mở, máy báo lại «hết sao» khi chưa đồng bộ không kéo về", async () => {
+  const n = await nha();
+  await congSao(n.con, 2);
+  await datLuat(n.fam, { con: n.con, muc: M, ten: M, loai: "giai_tri" } as never);
+  const ve = await n.ve(M, "het_sao");
+  assert.deepEqual(await lam(ve), { trangThai: "het_sao", trang: M, truSao: true, sao: 0 });
+  assert.equal((await lam(ve, "vay")).trangThai, "da_xin_vay");
+  await may(n, "het_sao");
+  assert.equal((await lam(ve)).trangThai, "da_xin_vay");
+  const ds = await loiXin(n.con);
+  assert.deepEqual(ds.map((x) => [x.loai, x.phut]), [["vay_sao", 10]]);
+  await yc.dongY(n.fam, ds[0].id, n.bm);
+  assert.equal((await lam(ve)).trangThai, "dang_mo");
+  await may(n, "het_sao");
+  assert.equal((await lam(ve, "vay")).trangThai, "dang_mo");
+  const ve2 = await n.ve(M, "het_sao");                           // vào lại trang khi máy vẫn chưa đồng bộ số sao mới
+  assert.equal((await lam(ve2, "vay", { khoa: "khoa-cua-tab-0002" })).trangThai, "dang_mo");
+  assert.equal((await loiXin(n.con)).length, 1, "không xin vay lần hai");
+  await may(n, "mo");
+  assert.equal((await lam(ve2, "xem", { khoa: "khoa-cua-tab-0002" })).trangThai, "cho_vay");
+  await may(n, "het_sao");                                        // chơi hết số sao đó: lần hết sao mới, sổ máy chủ vẫn còn dư
+  assert.equal((await lam(ve2, "xem", { khoa: "khoa-cua-tab-0002" })).trangThai, "het_sao");
+});
+
+test("sao bị trừ sau lúc máy báo hết sao không tính là được cộng", async () => {
+  const n = await nha();
+  await congSao(n.con, 5);
+  await datLuat(n.fam, { con: n.con, muc: M, ten: M, loai: "giai_tri" } as never);
+  const ve = await n.ve(M, "het_sao");
+  await congSao(n.con, -2, "choi");
+  assert.equal((await lam(ve)).trangThai, "het_sao");
+  await congSao(n.con, 5);
+  assert.equal((await lam(ve)).trangThai, "dang_mo");
+});
+
+test("Ba Mẹ chuyển «Mở hết» lúc trang đang chờ hoặc đang hết sao ⇒ máy báo mở là có nút «Vào»; về «Theo danh sách» thì xét lại như cũ", async () => {
+  const n = await nha();
+  const ve = await n.ve();
+  await lam(ve, "xin");
+  await datCheDoChan(n.fam, n.con, "mo_het", n.bm);
+  assert.equal((await lam(ve)).trangThai, "dang_mo", "máy chưa nhận chế độ mới ⇒ chưa có nút «Vào»");
+  await may(n, "mo");
+  assert.deepEqual(await lam(ve), { trangThai: "dong_y", trang: M, truSao: false });
+  assert.deepEqual(await lam(ve), { trangThai: "dong_y", trang: M, truSao: false }, "lời báo của máy không bị xoá");
+  await datCheDoChan(n.fam, n.con, "theo_danh_sach", n.bm);
+  assert.equal((await lam(ve)).trangThai, "dang_cho");
+
+  const k = await nha(0);
+  await datLuat(k.fam, { con: k.con, muc: M, ten: M, loai: "giai_tri" } as never);
+  const ve2 = await k.ve(M, "het_sao");
+  assert.equal((await lam(ve2)).trangThai, "het_sao");
+  await datCheDoChan(k.fam, k.con, "mo_het", k.bm);
+  await may(k, "mo");
+  assert.deepEqual(await lam(ve2), { trangThai: "dong_y", trang: M, truSao: false });
+  assert.equal((await lam(ve2, "vay")).trangThai, "dong_y");
+  assert.equal((await loiXin(k.con)).length, 0);
 });
 
 test("đường máy: cần token máy; tên trang sai ⇒ 400; máy báo tình trạng lạ ⇒ bỏ qua; máy khác không đổi được vé này", async () => {

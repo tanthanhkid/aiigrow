@@ -123,7 +123,7 @@ export function TrangXin({ trang, chu }: { trang: string; chu: ReactNode }) {
     het_sao: <>{X} có trừ sao nên đang tạm dừng. Con làm nhiệm vụ để có thêm sao, hoặc xin Ba Mẹ cho vay.</>,
     da_xin_vay: <>Con xin vay <b>{tt.soSao} sao</b> lúc {tt.gio}. Trong lúc chờ, con làm nhiệm vụ cũng có thêm sao đó.</>,
     cho_vay: <>Con vào lại {X} được rồi. Con nhớ làm nhiệm vụ để trả {tt.soSao} sao nhé.</>,
-    dang_mo: <>{X} có trong danh sách Ba Mẹ cho con dùng. Con chờ một chút, trang mở xong sẽ có nút vào.</>,
+    dang_mo: <>Ba Mẹ cho con dùng {X} rồi. Con chờ một chút, trang mở xong sẽ có nút vào.</>,
     gioi_han: "Con đã chơi đủ giờ Ba Mẹ đặt. Các trang không tính phút con vẫn dùng bình thường.",
   };
   return (
