@@ -330,6 +330,73 @@ public class ThuMucApp1506Tests
         Assert.True(m.ChayDuoc(A)); Assert.True(m.ChayDuoc(B));
     }
 
+    private static May ChoADangLoi()
+    {
+        var m = new May().Them(A, "a.exe", null); m.Loi.Add(A + @"\a.exe"); m.Quet();
+        m.Tick += 1_000; m.Them(B, "a.exe", null); Assert.True(m.Quet());
+        return m;
+    }
+
+    [Theory]
+    [InlineData("ky"), InlineData("khong tin"), InlineData("khong ky"), InlineData("bien mat"), InlineData("qua han")]
+    public void ChoCoTruocDangLoi_BanKhongKyDoi_KetLuanRoiPhaiXinRieng(string ketQua)
+    {
+        var m = ChoADangLoi();
+        Assert.False(m.ChayDuoc(B)); Assert.Contains(B, m.Chup().Cho); Assert.DoesNotContain(B, m.XinRieng);   // đợi: không mở, chưa loại
+        m.KhoiDongLai(); m.Quet(); Assert.False(m.ChayDuoc(B)); Assert.DoesNotContain(B, m.XinRieng);
+        if (ketQua == "qua han") m.Tick += HanLoiKy.SauMs - 1_000; /* chỉ chỗ có trước vừa hết hạn */ else m.Loi.Clear();
+        if (ketQua == "ky") m.Tep[A + @"\a.exe"] = (Hang, "App A", "a.exe");
+        if (ketQua == "khong tin") m.KhongTin.Add(A + @"\a.exe");
+        if (ketQua == "bien mat") { m.TheoTen.RemoveAll(x => x.EndsWith("|" + A)); m.Tep.Remove(A + @"\a.exe"); }
+        for (var i = 0; i < 2; i++)
+        {
+            m.Quet();
+            Assert.False(m.ChayDuoc(B)); Assert.DoesNotContain(B, m.Chup().Cho); Assert.True(m.PhaiXin(B + @"\a.exe"));
+            Assert.Equal(ketQua is "ky" or "khong ky", m.ChayDuoc(A));
+        }
+    }
+
+    [Theory]
+    [InlineData(Hang, "App A"), InlineData("Google LLC", "")]   // ký hợp lệ nhưng thiếu tên sản phẩm vẫn là có ký
+    public void ChoCoTruocDangLoi_BanCoKyXetBinhThuong_ChoCuKhongDoi(string hang, string sanPham)
+    {
+        var m = new May().Them(A, "a.exe", null); m.Loi.Add(A + @"\a.exe"); m.Quet();
+        m.Them(B, "a.exe", hang, sanPham); m.Quet();
+        Assert.True(m.ChayDuoc(B));
+        if (sanPham == "") return;
+        m.Loi.Clear(); m.Tep[A + @"\a.exe"] = (Hang, "App A", "a.exe"); m.Quet();
+        Assert.True(m.ChayDuoc(A)); Assert.True(m.ChayDuoc(B));
+    }
+
+    [Fact]
+    public void ChoCoTruocKhongDoiChoSau_KeCaKhiChoSauCungLoi()
+    {
+        var m = new May().Them(A, "a.exe", null); m.Loi.Add(A + @"\a.exe"); m.Quet();
+        m.Them(B, "a.exe", null); m.Loi.Add(B + @"\a.exe"); m.Quet();
+        m.Loi.Remove(A + @"\a.exe"); m.Quet();
+        Assert.True(m.ChayDuoc(A)); Assert.False(m.ChayDuoc(B));
+        m.Loi.Clear(); m.Quet();
+        Assert.True(m.ChayDuoc(A)); Assert.False(m.ChayDuoc(B));
+    }
+
+    [Fact]
+    public void ChoSauLoiTruoc_HetLoiKhiChoCoTruocConLoi_VanDoi()
+    {
+        var m = new May().Them(A, "a.exe", null); m.Loi.Add(A + @"\a.exe"); m.Quet();
+        m.Them(B, "a.exe", null); m.Loi.Add(B + @"\a.exe"); m.Quet();
+        m.Loi.Remove(B + @"\a.exe"); m.Quet();
+        Assert.False(m.ChayDuoc(B));
+    }
+
+    [Fact]
+    public void AppDangDung_ChoKhacCungTenLoi_KhongBiDong()
+    {
+        var m = new May().Them(B, "a.exe", null); m.Quet();
+        m.Them(A, "a.exe", null); m.Loi.Add(A + @"\a.exe");
+        for (var i = 0; i < 4; i++) { m.Quet(); Assert.True(m.ChayDuoc(B)); m.Tick += HanLoiKy.SauMs; }
+        m.Loi.Clear(); m.Quet(); Assert.True(m.ChayDuoc(B)); Assert.False(m.ChayDuoc(A));
+    }
+
     [Fact]
     public void ChoLoiQuaHan_ThuMucKhacTrungTen_PhaiXinRieng()
     {

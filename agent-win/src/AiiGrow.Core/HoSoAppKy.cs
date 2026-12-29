@@ -159,17 +159,22 @@ public static class HoSoAppKy
             if (quaHan?.Invoke(thuMuc) != true) { cho.UnionWith(ten); return; }
             xinRieng?.Add(thuMuc);
             Bao(ten);
-            GhiDong(ten.Where(t => coExe.Contains(t) && !DongOChoKhac(t, thuMuc)), thuMuc);
+            GhiDong(ten.Where(t => coExe.Contains(t) && !DongOChoKhac(t, thuMuc) && CoTruoc(t, thuMuc).Count == 0), thuMuc);
         }
-        bool CoCho(string t) => soCu.Any(x => x.StartsWith(t + "|", Oic) && x.Length > t.Length + 1 && x[t.Length + 1] != DauDong);
+        bool CoCho(string t) => soCu.Any(x => x.StartsWith(t + "|", Oic) && x.Length > t.Length + 1 && x[t.Length + 1] is not (DauDong or DauCho));
         void GhiDong(IEnumerable<string> ten, string thuMuc) { foreach (var t in ten) daXet?.Add(KhoaDong(t, thuMuc)); }
         // app đã cho nằm ở thư mục KHÁC mà máy không tin được chữ ký (kể cả thư mục đó đã bị xoá) ⇒ thư mục này không phải chỗ Ba Mẹ đã thấy
         // (hai thư mục cùng bị đóng từ đầu ⇒ không loại lẫn nhau)
         bool DongOChoKhac(string t, string thuMuc) => !soCu.Contains(KhoaDong(t, thuMuc)) && soCu.Any(x => x.StartsWith(t + "|" + DauDong, Oic) && !x.Equals(KhoaDong(t, thuMuc), Oic));
+        // chỗ cùng tên có TRƯỚC thư mục này mà lúc đó chưa kiểm xong chữ ký; cùng thấy một lượt ⇒ không chỗ nào có trước
+        List<string> CoTruoc(string t, string thuMuc) => soCu.Contains(KhoaCho(t, thuMuc)) ? new() : soCu.Where(x => x.StartsWith(t + "|" + DauCho, Oic)).ToList();
+        bool TepLoi(string t, IEnumerable<string> tep) => xetDuoc != null && tep.Any(p => BoCaiDuyet.TenTep(p) == t && ky(p) == null && !xetDuoc(p));
+        bool ConCho(string t, string khoa) => nhom.FirstOrDefault(g => KhoaCho(t, g.ThuMuc) == khoa) is { ThuMuc: not null } g && !ho.ContainsKey(g.ThuMuc) && !soCu.Contains(KhoaXet(t, g.ThuMuc))
+            && (!g.Tep.Any(p => BoCaiDuyet.TenTep(p) == t) || TepLoi(t, g.Tep)) && quaHan?.Invoke(g.ThuMuc) != true;
         KetQuaTen XetTen(string t, string thuMuc, IReadOnlyList<string> tep)
         {
             var cua = tep.Where(p => BoCaiDuyet.TenTep(p) == t).ToList();
-            bool Loi() => xetDuoc != null && cua.Any(p => ky(p) == null && !xetDuoc(p));
+            bool Loi() => TepLoi(t, cua);
             if (biet.TryGetValue(t, out var b))
                 return cua.Any(p => ky(p) is { } k && CungKy(k, new HoSoThuMuc { O = b.O, Product = b.Product })) ? KetQuaTen.DungKy : Loi() ? KetQuaTen.ChuaRo : KetQuaTen.Khac;
             if (chuaRo.Contains(t)) return KetQuaTen.ChuaRo;
@@ -178,6 +183,9 @@ public static class HoSoAppKy
             var chinh = chinhCua?.Invoke(t);
             if (soCu.Contains(KhoaXet(chinh ?? t, "")) && (chinh != null || coCho.Contains(t) || CoCho(t))) return KetQuaTen.Khac;
             foreach (var p in cua) if (KyRiengDuoc(ky(p)) is { } k) { biet[t] = k; return KetQuaTen.DungKy; }
+            // không ký, mà chỗ có trước chưa kết luận ⇒ đợi; chỗ đó kết luận xong hoặc mất đi ⇒ đây là app khác. Chỗ có trước không đợi chỗ sau
+            if (!Loi() && cua.All(p => ky(p) == null && khongTin?.Invoke(p) != true) && CoTruoc(t, thuMuc) is { Count: > 0 } truoc)
+                return truoc.Any(k => ConCho(t, k)) ? KetQuaTen.ChuaRo : KetQuaTen.Khac;
             return Loi() ? KetQuaTen.ChuaRo : khongTin == null ? KetQuaTen.KhongKy : cua.Any(khongTin) ? KetQuaTen.KhongTin
                 : nhom.Any(g => !g.ThuMuc.Equals(thuMuc, Oic) && g.Ten.Contains(t) && g.Tep.Any(p => BoCaiDuyet.TenTep(p) == t && khongTin(p))) ? KetQuaTen.Khac : KetQuaTen.KhongKy;
         }
@@ -192,7 +200,13 @@ public static class HoSoAppKy
                 var dangMo = g.Ten.Any(t => soCu.Contains(KhoaXet(t, g.ThuMuc)));   // đã theo luật thư mục từ trước ⇒ chỉ siết khi có người ký để thay, không đóng app đang dùng
                 if (coTep.Count == 0 && (dangMo || xetDuoc == null)) { Ghi(g.Ten, g.ThuMuc); continue; }
                 var kq = coTep.Select(t => (Ten: t, Kq: XetTen(t, g.ThuMuc, g.Tep))).ToList();
-                if (coTep.Count == 0 || kq.Any(x => x.Kq == KetQuaTen.ChuaRo)) { thieu = true; if (!dangMo) Treo(g.ThuMuc, g.Ten, coTep); continue; }   // chưa đọc được exe / chữ ký ⇒ chưa xét xong
+                if (coTep.Count == 0 || kq.Any(x => x.Kq == KetQuaTen.ChuaRo)) {
+                    thieu = true;
+                    if (dangMo) continue;
+                    foreach (var t in coTep.Where(t => TepLoi(t, g.Tep) && !DongOChoKhac(t, g.ThuMuc) && CoTruoc(t, g.ThuMuc).Count == 0)) daXet?.Add(KhoaCho(t, g.ThuMuc));
+                    Treo(g.ThuMuc, g.Ten, coTep);
+                    continue;
+                }   // chưa đọc được exe / chữ ký ⇒ chưa xét xong
                 if (dangMo && kq.Any(x => x.Kq != KetQuaTen.DungKy)) { Ghi(g.Ten, g.ThuMuc); continue; }
                 var dung = kq.Where(x => x.Kq is not (KetQuaTen.Khac or KetQuaTen.KhongTin)).ToList();
                 Bao(kq.Where(x => x.Kq == KetQuaTen.KhongTin).Select(x => x.Ten));
@@ -251,7 +265,9 @@ public static class HoSoAppKy
     /// <summary>Một app («tên|thư mục cài») đã xét người ký.</summary>
     public static string KhoaXet(string ten, string thuMuc) => ten.Trim().ToLowerInvariant() + "|" + DanhSachApp.ChuanThuMuc(thuMuc).ToLowerInvariant();
 
-    private const char DauDong = '!';
+    private const char DauDong = '!', DauCho = '?';
+    /// <summary>Mục trong sổ: chỗ này từng chưa kiểm xong chữ ký khi chưa có chỗ nào khác cùng tên.</summary>
+    private static string KhoaCho(string ten, string thuMuc) => KhoaXet(ten, thuMuc).Insert(ten.Trim().Length + 1, DauCho.ToString());
     /// <summary>Mục trong sổ: app đã cho ở thư mục này còn đóng vì không tin được chữ ký.</summary>
     private static string KhoaDong(string ten, string thuMuc) => KhoaXet(ten, thuMuc).Insert(ten.Trim().Length + 1, DauDong.ToString());
 
