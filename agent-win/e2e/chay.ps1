@@ -600,7 +600,12 @@ KichBan 'KB12' 'App ký số trong AppData của Con: mở được lâu dài, t
     Set-Content -Encoding utf8 $ma1 '[assembly: System.Reflection.AssemblyProduct("App Ky E2E")] class P { static void Main() { } }'
     Set-Content -Encoding utf8 $ma2 'class P { static void Main() { } }'
     & $csc /nologo /target:exe "/out:$chinh" $ma1 | Out-Null
-    foreach ($d in @($ban, $khac, $khongKy)) { & $csc /nologo /target:exe "/out:$d" $ma2 | Out-Null }
+    & $csc /nologo /target:exe "/out:$ban" $ma2 | Out-Null
+    # tệp lạ có nội dung riêng, không phải bản chép của app (bản chép y hệt có cùng băm với app đã cho)
+    foreach ($d in @(@($khac, 'khac'), @($khongKy, 'khong ky'))) {
+      $maLa = Join-Path $ThuMucLog 'kb12-la.cs'; Set-Content -Encoding utf8 $maLa ('class P { static void Main() { System.Console.WriteLine("' + $d[1] + '"); } }')
+      & $csc /nologo /target:exe "/out:$($d[0])" $maLa | Out-Null
+    }
     foreach ($h in @('A', 'B')) {
       $c = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=E2E Hang $h, O=E2E Hang $h, L=Ha Noi, C=VN" -CertStoreLocation 'Cert:\LocalMachine\My' -NotAfter (Get-Date).AddDays(2)
       $chungChi += $c
@@ -630,7 +635,7 @@ KichBan 'KB12' 'App ký số trong AppData của Con: mở được lâu dài, t
     while ((NhinKhongKy12) -and ((Get-Date) - $tu).TotalSeconds -lt 420) { Start-Sleep -Milliseconds 500 }
     Dat '12.8' 'Từ lúc Ba Mẹ thêm app tới lúc xét xong người ký: exe không ký cùng thư mục không mở được lúc nào' ($null -eq $script:hoTu12) "app mở được sau $moSau giây · exe không ký mở được từ giây «$($script:hoTu12)» tới giây «$($script:hoDen12)»"
     Restart-Service $Svc -Force; [void](Cho { DangChay } 60 2); Start-Sleep -Seconds 45
-    Dat '12.6' 'Dịch vụ khởi động lại ⇒ vẫn mở được' ((QuyetDinh12 $chinh) -eq 'Allowed' -and (QuyetDinh12 $ban) -eq 'Allowed') "$(QuyetDinh12 $chinh) / $(QuyetDinh12 $ban)"
+    Dat '12.6' 'Dịch vụ khởi động lại ⇒ app vẫn mở được, tệp lạ vẫn bị chặn' ((QuyetDinh12 $chinh) -eq 'Allowed' -and (QuyetDinh12 $ban) -eq 'Allowed' -and (QuyetDinh12 $khac) -like 'Denied*' -and (QuyetDinh12 $khongKy) -like 'Denied*') "$(QuyetDinh12 $chinh) / $(QuyetDinh12 $ban) · tệp lạ $(QuyetDinh12 $khac) / $(QuyetDinh12 $khongKy)"
     [void](Api POST "/api/m/may/$($Chung.MayId)/ung-dung/dat" @{ khoa = $app.khoa; trangThai = 'bo' } $Chung.TokenBaMe)
     DongBoNgay
     $dong = Cho { (QuyetDinh12 $chinh) -like 'Denied*' -and (QuyetDinh12 $ban) -like 'Denied*' } 180 5
@@ -639,6 +644,82 @@ KichBan 'KB12' 'App ký số trong AppData của Con: mở được lâu dài, t
     Remove-Item $khoaGo -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $goc -Recurse -Force -ErrorAction SilentlyContinue
     foreach ($c in $chungChi) { Remove-Item "Cert:\LocalMachine\Root\$($c.Thumbprint)", "Cert:\LocalMachine\My\$($c.Thumbprint)" -Force -ErrorAction SilentlyContinue }
+  }
+}
+
+# ------------------------------------------------------------------ KB14 — #1506: thư mục khác mang cùng tên tệp với app đã cho ⇒ chỉ mở khi đúng người ký; app không ký chỉ mở thư mục có lúc Ba Mẹ cho
+# Mọi exe là tệp riêng (nội dung khác nhau). Chỉ chấm khi máy đã xét xong thư mục mới (có trong cấu hình, sau lượt quét), rồi chấm lại sau khi dịch vụ khởi động lại và quét thêm một lượt.
+KichBan 'KB14' 'Thư mục khác mang tên app đã cho: chỉ mở khi đúng app đó (#1506)' {
+  $hoSo = if ($Chung.SidCon) { [string](Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$($Chung.SidCon)" -ErrorAction SilentlyContinue).ProfileImagePath }
+  $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+  if (-not $Chung.MayId -or -not $Chung.CoSid -or -not $hoSo -or -not (Test-Path $hoSo) -or -not (Test-Path $csc)) { Bo 'KB14' 'Thư mục khác mang tên app đã cho' "chưa có máy / hồ sơ của Con («$hoSo») / csc"; return }
+  $local = Join-Path $hoSo 'AppData\Local\Programs'
+  $uCu = Join-Path $local 'KhongKy14\khongky14.exe'; $uMoi = Join-Path $local 'KhongKy14Moi\khongky14.exe'
+  $kCu = Join-Path $env:ProgramFiles 'CoKy14\coky14.exe'; $kKhac = Join-Path $local 'CoKy14Khac\coky14.exe'; $kCung = Join-Path $local 'CoKy14Cung\coky14.exe'
+  $gocGo = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+  $khoa14 = @(); $cc14 = @()
+  function QuyetDinh14($duong) {
+    $f = Join-Path $ThuMucLog 'applocker-kb14.xml'
+    (Get-AppLockerPolicy -Effective -Xml) | Out-File -Encoding utf8 $f
+    [string](Test-AppLockerPolicy -XmlPolicy $f -Path $duong -User $TenCon).PolicyDecision
+  }
+  function Dung14($duong, $chu, $sp, $chungChi) {
+    New-Item -ItemType Directory -Force (Split-Path $duong) | Out-Null
+    $f = Join-Path $ThuMucLog 'kb14.cs'
+    Set-Content -Encoding utf8 $f ('[assembly: System.Reflection.AssemblyProduct("' + $sp + '")] class P { static void Main() { System.Console.WriteLine("' + $chu + '"); } }')
+    & $csc /nologo /target:exe "/out:$duong" $f | Out-Null
+    if ($chungChi) { [void](Set-AuthenticodeSignature -FilePath $duong -Certificate $chungChi -HashAlgorithm SHA256) }
+  }
+  function Quet14 { [void](Api POST "/api/m/may/$($Chung.MayId)/ung-dung/lam-moi" @{} $Chung.TokenBaMe); DongBoNgay }
+  function Khai14($ten, $exe) {
+    New-Item -Path "$gocGo\$ten" -Force | Out-Null
+    foreach ($v in @(@('DisplayName', $ten), @('Publisher', "E2E $ten"), @('DisplayIcon', $exe), @('InstallLocation', (Split-Path $exe)), @('UninstallString', "$exe /go"))) { Set-ItemProperty -Path "$gocGo\$ten" -Name $v[0] -Value $v[1] }
+  }
+  # máy đã quét và xét xong thư mục này: dịch vụ chỉ ghi «tên|thư mục» vào cấu hình sau khi xét người ký
+  function DaXet14($exe) { $d = "$(Split-Path -Leaf $exe)|$(Split-Path $exe)"; @(@((DocConfig).thuMucTheoTen) | Where-Object { "$_".TrimEnd('\') -eq $d }).Count -gt 0 }
+  function Cho14($muc, $exe) {
+    $a = Cho { @((Api GET "/api/m/may/$($Chung.MayId)/ung-dung" $null $Chung.TokenBaMe).ds | Where-Object { $_.muc -eq $muc })[0] } 240 10
+    if (-not $a) { return $false }
+    $script:duyet14 += $a.khoa
+    [void](Api POST "/api/m/may/$($Chung.MayId)/ung-dung/dat" @{ khoa = $a.khoa; trangThai = 'khong_tinh_phut' } $Chung.TokenBaMe); DongBoNgay
+    [bool](Cho { (QuyetDinh14 $exe) -eq 'Allowed' } 240 5)
+  }
+  # mọi lần nhìn trong 40 giây đều đúng (không chấm một thời điểm)
+  function Giu14([scriptblock]$dung) { foreach ($i in 1..8) { if (-not (& $dung)) { return $false }; Start-Sleep -Seconds 5 }; $true }
+  $script:duyet14 = @()
+  try {
+    foreach ($h in @('D', 'E')) {
+      $c = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=E2E Hang $h, O=E2E Hang $h, L=Ha Noi, C=VN" -CertStoreLocation 'Cert:\LocalMachine\My' -NotAfter (Get-Date).AddDays(2)
+      $cc14 += $c
+      $kho = New-Object System.Security.Cryptography.X509Certificates.X509Store('Root', 'LocalMachine'); $kho.Open('ReadWrite'); $kho.Add($c); $kho.Close()
+    }
+    Dung14 $uCu 'mot' 'Khong Ky 14' $null; Dung14 $kCu 'mot' 'Co Ky 14' $cc14[0]
+    Khai14 'KhongKy14' $uCu; Khai14 'CoKy14' $kCu; $khoa14 += 'KhongKy14', 'CoKy14'
+    Quet14
+    $moU = Cho14 'khongky14.exe' $uCu; $moK = Cho14 'coky14.exe' $kCu
+    Dat '14.1' 'Ba Mẹ cho hai app (một không ký, một có ký ở Program Files) ⇒ mở được' ($moU -and $moK) "không ký: $(QuyetDinh14 $uCu) · có ký: $(QuyetDinh14 $kCu)"
+    if (-not ($moU -and $moK)) { return }
+
+    Dung14 $uMoi 'hai' 'Khong Ky 14' $null; Dung14 $kKhac 'hai' 'Co Ky 14' $cc14[1]; Dung14 $kCung 'ba' 'Co Ky 14' $cc14[0]
+    Khai14 'KhongKy14Moi' $uMoi; Khai14 'CoKy14Khac' $kKhac; Khai14 'CoKy14Cung' $kCung; $khoa14 += 'KhongKy14Moi', 'CoKy14Khac', 'CoKy14Cung'
+    $bam14 = @($uCu, $uMoi, $kCu, $kKhac, $kCung | ForEach-Object { (Get-FileHash -Algorithm SHA256 $_).Hash } | Select-Object -Unique).Count
+    Quet14
+    $xet = Cho { (DaXet14 $uMoi) -and (DaXet14 $kKhac) -and (DaXet14 $kCung) } 300 5
+    $cung = Cho { (QuyetDinh14 $kCung) -eq 'Allowed' } 120 5
+    function Tom14 { "không ký, thư mục mới: $(QuyetDinh14 $uMoi) · khác người ký: $(QuyetDinh14 $kKhac) · cùng người ký: $(QuyetDinh14 $kCung) · app đã cho: $(QuyetDinh14 $uCu) / $(QuyetDinh14 $kCu)" }
+    $chan = { (QuyetDinh14 $uMoi) -like 'Denied*' -and (QuyetDinh14 $kKhac) -like 'Denied*' }
+    $dung = { (QuyetDinh14 $uCu) -eq 'Allowed' -and (QuyetDinh14 $kCu) -eq 'Allowed' -and (QuyetDinh14 $kCung) -eq 'Allowed' }
+    Dat '14.2' 'Máy xét xong thư mục mới trùng tên: tệp không ký và tệp khác người ký vẫn bị chặn' ([bool]$xet -and $bam14 -eq 5 -and (Giu14 $chan)) "đã xét: $([bool]$xet) · $bam14 tệp khác nhau · $(Tom14)"
+    Dat '14.3' 'Bản cùng người ký ở thư mục khác và hai app đã cho vẫn mở được' ([bool]$cung -and (& $dung)) (Tom14)
+
+    Restart-Service $Svc -Force; [void](Cho { DangChay } 60 2); Quet14; Start-Sleep -Seconds 60
+    Dat '14.4' 'Dịch vụ khởi động lại và quét lại ⇒ kết quả như trước' ((Giu14 $chan) -and (& $dung)) (Tom14)
+  } finally {
+    foreach ($k in $script:duyet14) { try { [void](Api POST "/api/m/may/$($Chung.MayId)/ung-dung/dat" @{ khoa = $k; trangThai = 'bo' } $Chung.TokenBaMe) } catch { Log "bỏ app KB14 lỗi: $($_.Exception.Message)" } }
+    foreach ($k in $khoa14) { Remove-Item "$gocGo\$k" -Recurse -Force -ErrorAction SilentlyContinue }
+    foreach ($d in @($uCu, $uMoi, $kCu, $kKhac, $kCung)) { Remove-Item -LiteralPath (Split-Path $d) -Recurse -Force -ErrorAction SilentlyContinue }
+    foreach ($c in $cc14) { Remove-Item "Cert:\LocalMachine\Root\$($c.Thumbprint)", "Cert:\LocalMachine\My\$($c.Thumbprint)" -Force -ErrorAction SilentlyContinue }
+    try { Quet14 } catch { }
   }
 }
 

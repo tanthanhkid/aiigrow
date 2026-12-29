@@ -26,6 +26,7 @@ const TIEU: Record<string, (ten: string) => string> = {
   may_go_chan_hosts: (t) => `Đã gỡ danh sách web của AiiGrow trên máy của ${t}`, may_chuyen_nha: (t) => `Máy của ${t} đã ghép sang tài khoản khác`, may_ngoai_vong: (t) => `Máy của ${t} chưa được bảo vệ đủ`, safe_mode: (t) => `Máy của ${t} vào Safe Mode`, bang_chung_trung: (t) => `Ảnh của ${t} giống ảnh cũ`,
   quan_tri_trong_mat_khau: (t) => `Máy của ${t} có tài khoản quản trị chưa có mật khẩu`,
   bo_go_loi: (t) => `Máy của ${t} chưa gõ được tiếng Việt`,
+  may_app_chua_mo: (t) => `Máy của ${t} chưa mở được một app Ba Mẹ đã cho`,
 };
 /** Cảnh báo cũ về trang web ngoài danh sách (loại có «web»). */
 const laWeb = (x: Pick<CanhBao, "loai">) => /web|nguoi_lon|co_bac/.test(x.loai);

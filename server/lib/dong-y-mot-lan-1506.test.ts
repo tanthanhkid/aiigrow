@@ -388,7 +388,8 @@ test("địa chỉ tệp đổi mỗi lần tải ⇒ giữ địa chỉ gốc; 
     : u === "https://zalo.example/pc-tai" ? { status: 302, location: `https://may-${++lan < 5 ? 1 : 2}.zcdn.example/win/Setup.exe` } : { status: 200, type: "application/octet-stream" };
   assert.deepEqual((await timTepTai("zalo.example", { tai: lech })).url, ["https://*.zcdn.example/win/Setup.exe"]);
   // nơi cho thuê chỗ: mỗi tên con là một nhà ⇒ chỉ đúng máy chủ đã thấy
-  for (const h of ["cloudfront.net", "github.io", "s3.amazonaws.com", "s3.ap-southeast-1.amazonaws.com", "vercel.app", "info.vn", "com.vn", "azureedge.net", "blob.core.windows.net"])
+  for (const h of ["cloudfront.net", "github.io", "s3.amazonaws.com", "s3.ap-southeast-1.amazonaws.com", "vercel.app", "info.vn", "com.vn", "azureedge.net", "blob.core.windows.net",
+    "b-cdn.net", "backblazeb2.com", "s3.eu-central-1.wasabisys.com", "wasabisys.com", "kxcdn.com", "oss-cn-hangzhou.aliyuncs.com", "aliyuncs.com", "vstorage.vn", "hcm01.vstorage.vn"])
     assert.deepEqual(diaChiMo(U(`https://a.${h}/x.exe`, `https://b.${h}/x.exe`), [`c.${h}`]), [`https://a.${h}/x.exe`, `https://b.${h}/x.exe`], h);
   assert.deepEqual(diaChiMo(U("https://a.d1.cloudfront.net/x.exe", "https://b.d1.cloudfront.net/x.exe")), ["https://*.d1.cloudfront.net/x.exe"], "cùng một chỗ thuê");
   assert.deepEqual(diaChiMo(U("https://a.b.example/1", "https://c.b.example/2")), ["https://a.b.example/1", "https://c.b.example/2"]);
