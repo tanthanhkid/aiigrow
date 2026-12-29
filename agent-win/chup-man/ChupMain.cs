@@ -29,6 +29,8 @@ internal static partial class ChupMain
     private static Size _man = new(1920, 1080);
     /// <summary>--chi a,b,…: chỉ chụp các màn có tên bắt đầu bằng một trong các tiền tố (lượt chụp phụ ở màn nhỏ 1366×768, #324).</summary>
     private static string[]? _chi;
+    /// <summary>--bo a,b,…: bỏ các màn có tên bắt đầu bằng một trong các tiền tố — phần bù đúng của --chi, để CI chia một lượt ra hai máy mà không sót màn.</summary>
+    private static string[]? _bo;
 
     [STAThread]
     private static int Main(string[] args)
@@ -45,6 +47,7 @@ internal static partial class ChupMain
                 case "--rong" when i + 1 < args.Length: _man.Width = int.Parse(args[++i], CultureInfo.InvariantCulture); break;
                 case "--cao" when i + 1 < args.Length: _man.Height = int.Parse(args[++i], CultureInfo.InvariantCulture); break;
                 case "--chi" when i + 1 < args.Length: _chi = args[++i].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries); break;
+                case "--bo" when i + 1 < args.Length: _bo = args[++i].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries); break;
                 case "--kiem-luot-may-yeu": _kiemLuot = true; break;   // #1315: chỉ chạy bộ kiểm lướt máy yếu (KiemLuotMayYeu.cs)
             }
         }
@@ -974,6 +977,7 @@ internal static partial class ChupMain
     private static async Task Mot(string ten, Func<Task> lam)
     {
         if (_chi != null && !_chi.Any(p => ten.StartsWith(p, StringComparison.Ordinal))) return;
+        if (_bo != null && _bo.Any(p => ten.StartsWith(p, StringComparison.Ordinal))) return;
         try { await lam(); }
         catch (Exception e) { _loi++; Log($"LỖI {ten}: {e}"); }
     }
