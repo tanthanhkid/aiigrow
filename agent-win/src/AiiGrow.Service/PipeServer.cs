@@ -312,7 +312,7 @@ public sealed class PipeServer : BackgroundService
                 }
                 catch (ApiException e) when (e.LaLoiDuongTruyen)
                 {
-                    return LuuChoMang(new LoiXinCho { Loai = LoaiXin.XinDuyet, Muc = muc, Ten = req.AppName, LyDo = req.Note, Kieu = kieu, Sha256 = sha256, KyBoi = kyBoi, Luc = now });
+                    return LuuChoMang(new LoiXinCho { Loai = LoaiXin.XinDuyet, Muc = muc, Ten = req.AppName, LyDo = req.Note, Kieu = kieu, Sha256 = sha256, KyBoi = kyBoi, TrangCai = trangCai, Luc = now });
                 }
                 catch (ApiException e) when (XinTrung.La(e)) { return new PipeResponse { Ok = false, Error = XinTrung.Cau }; }   // #727 (#684)
                 catch (ApiException e) { return new PipeResponse { Ok = false, Error = e.Message }; }

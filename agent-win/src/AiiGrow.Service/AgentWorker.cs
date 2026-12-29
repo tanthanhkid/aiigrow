@@ -454,7 +454,13 @@ public sealed class AgentWorker : BackgroundService
             {
                 try
                 {
-                    if (x.Loai == LoaiXin.XinDuyet) await api.XinDuyetAsync(x.Muc ?? "", x.Ten, x.LyDo, x.Kieu, ct, x.Sha256, x.KyBoi);
+                    if (x.Loai == LoaiXin.XinDuyet)
+                    {
+                        // #1506: lúc xin đang mất mạng nên có thể chưa đối chiếu được tệp với trang; máy chủ nhận lại cùng tệp thì trả cùng kết quả
+                        var trang = x.TrangCai ?? (x.Sha256 != null && !string.IsNullOrEmpty(x.KyBoi) ? await _rt.BoCai.TrangCaiCua(x.Sha256, ct) : null);
+                        var kq = await api.XinDuyetAsync(x.Muc ?? "", x.Ten, x.LyDo, x.Kieu, ct, x.Sha256, x.KyBoi, trang);
+                        if (kq.KetQua is not ("cho" or "")) _rt.RequestSyncSoon();
+                    }
                     else if (x.Loai == LoaiXin.VaySao) await api.XinVayAsync(x.Phut, x.LyDo, x.Muc, ct);   // Muc = quà muốn đổi (vay để đổi quà) hoặc trống
                     else { _log.LogInformation("Bỏ lời xin chờ mạng loại cũ {loai} (đã bỏ từ 15/11)", x.Loai); return KetQuaGuiXin.Bo; }
                     _log.LogInformation("Có mạng: đã gửi lời xin {loai} {muc} lưu lúc {luc}", x.Loai, x.Muc, x.Luc);

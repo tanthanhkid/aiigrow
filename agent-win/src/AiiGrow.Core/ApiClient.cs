@@ -145,9 +145,9 @@ public sealed class ApiClient : IDisposable
         => PostAsync<RequestResult>("api/device/xin-duyet", new { muc, ten, lyDo = string.IsNullOrWhiteSpace(lyDo) ? null : lyDo!.Trim(), kieu = XinThemChonView.ChuanKieu(kieu),
             sha256 = XinThemChonView.ChuanKieu(kieu) == XinThemChonView.KieuWeb ? null : sha256, kyBoi, trangCai }, ct);
 
-    /// <summary>#1506: bộ cài Ba Mẹ đã đồng ý (băm) vừa cài ra app <paramref name="muc"/>, cùng người ký đã kiểm ⇒ máy chủ thêm app đó cùng nhóm. Máy chủ cũ: 404.</summary>
-    public Task<KetQuaAppDaCai> AppDaCaiAsync(string sha256, string muc, string ten, string kyBoi, CancellationToken ct = default)
-        => PostAsync<KetQuaAppDaCai>("api/device/app-da-cai", new { sha256, muc, ten, kyBoi }, ct);
+    /// <summary>#1506: bộ cài Ba Mẹ đã đồng ý (băm) vừa cài ra app <paramref name="app"/>, cùng người ký đã kiểm ⇒ máy chủ thêm app đó cùng nhóm. Máy chủ cũ: 404.</summary>
+    public Task<KetQuaAppDaCai> AppDaCaiAsync(string sha256, AppKy app, string kyBoi, bool coSan, string? con, CancellationToken ct = default)
+        => PostAsync<KetQuaAppDaCai>("api/device/app-da-cai", new { sha256, muc = app.Muc, khoa = app.Khoa, ten = app.Ten, kyBoi, coSan, shaApp = app.ShaRieng, con }, ct);
 
     /// <summary>Xét trước «Dùng sao để chơi?» cho một mục (POST phien/xet). Máy chủ quyết định cho hay không.</summary>
     public Task<PlayCheck> CheckPlayAsync(string muc, CancellationToken ct = default)

@@ -29,7 +29,7 @@ export function urlDuocTai(tho: string, goc?: string): URL | null {
   try { u = new URL(tho, goc); } catch { return null; }
   if (u.protocol === "http:") u.protocol = "https:";
   u.hash = "";
-  return u.protocol === "https:" && !u.port && !u.username && !u.password && u.hostname.includes(".") && !isIP(u.hostname.replace(/^\[|\]$/g, "")) && u.href.length <= 1000 ? u : null;
+  return u.protocol === "https:" && !u.port && !u.username && !u.password && u.hostname.includes(".") && !isIP(u.hostname.replace(/^\[|\]$/g, "")) && u.href.length <= 4000 ? u : null;
 }
 
 const taiThat: Tai = (url) => new Promise((xong, loi) => {

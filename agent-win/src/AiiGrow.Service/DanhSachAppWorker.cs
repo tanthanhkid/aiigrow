@@ -91,7 +91,12 @@ public sealed class DanhSachAppWorker : BackgroundService
         if (_rt.QuetLai.Lay(Environment.TickCount64)) vic = (true, vic?.EpDu ?? false);
         if (vic == null && _dsCuoi != null && _conIcon && _luotIcon < 20 && now >= _thuLaiLuc) { vic = (false, false); _luotIcon++; }
         else if (vic != null) _luotIcon = 0;
-        if (vic == null) return;
+        if (vic == null)
+        {
+            // #1506: lần báo trước lỗi mạng / máy chủ chưa hỗ trợ ⇒ báo lại, không đợi lượt quét sau
+            if (_dsCuoi != null && _rt.BoCai.DenLucBaoLai()) try { using var may = new ApiClient(cfg.Server, cfg.Token); await _rt.BoCai.BaoAppDaCai(_dsCuoi, may, ct); } catch (ApiException e) { _log.LogDebug("Báo lại app vừa cài lỗi: {m}", e.Message); }
+            return;
+        }
         var (quetLai, epDu) = vic.Value;
         if (quetLai || _dsCuoi == null)
         {

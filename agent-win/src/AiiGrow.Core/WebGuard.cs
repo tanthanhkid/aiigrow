@@ -143,7 +143,7 @@ public sealed class WebPolicy
             if (web.TryGetProperty("choKhiMo", out var km)) p.ChoKhiMo = SachDs(km);
             if (web.TryGetProperty("tep", out var tep)) p.Tep = DocTep(tep);
             if (web.TryGetProperty("tai", out var tai) && tai.ValueKind == JsonValueKind.Array)
-                p.Tai = tai.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.String ? DongYMotLan.ChuanUrl(x.GetString()) : null).OfType<string>().Distinct().Take(100).ToList();
+                p.Tai = tai.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.String ? DongYMotLan.ChuanMayPhat(x.GetString()) ?? DongYMotLan.ChuanUrl(x.GetString()) : null).OfType<string>().Distinct().Take(100).ToList();
             if (khoi.TryGetProperty("grantEndsAt", out var g) && g.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(g.GetString(), out var den)) p.MoDen = den;
             return p;
         }

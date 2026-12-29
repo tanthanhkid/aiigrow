@@ -156,6 +156,72 @@ public class DongYMotLan1506Tests
         Assert.Null(DongYMotLan.Chon(gg, new[] { "Google Chrome Installer" }, new[] { A("drive.exe", gg, "Google Drive") }));
     }
 
+    // ------------------------------------------------ mục được cấp quyền phải là tên đã ký, đúng một chỗ trên máy
+
+    [Theory]
+    [InlineData("X.exe", "Telegram.exe", "Telegram Desktop", KhopTenTep.Sai)]        // tệp ký thật bị chép thành tên app khác
+    [InlineData("X.exe", null, "Telegram Desktop", KhopTenTep.Sai)]
+    [InlineData("telegram.exe", "Telegram.exe", "", KhopTenTep.Khop)]
+    [InlineData("telegram.exe", "", "Telegram Desktop", KhopTenTep.Khop)]
+    [InlineData("coccoc.exe", null, "Cốc Cốc", KhopTenTep.Sai)]                      // dấu khác nhau ⇒ không đoán
+    [InlineData("zingmp3.exe", null, "Zing MP3", KhopTenTep.Khop)]
+    [InlineData("notepad.exe", "NOTEPAD.EXE.MUI", "Windows", KhopTenTep.Khop)]
+    [InlineData("setup.exe", null, "Setup", KhopTenTep.Khop)]
+    [InlineData("zalo.exe", null, " ", KhopTenTep.KhongCoTen)]
+    [InlineData(".exe", null, null, KhopTenTep.Sai)]
+    public void TenTep_PhaiKhopTenDaKy(string tep, string? goc, string? sanPham, KhopTenTep mong) => Assert.Equal(mong, DongYMotLan.XetTenTep(tep, goc, sanPham));
+
+    private static AppThat T(string duong, string ten) => new() { Khoa = "exe:" + duong.ToLowerInvariant(), Muc = BoCaiDuyet.TenTep(duong), Ten = ten, Nguon = "start", DuongDan = duong };
+
+    [Fact]
+    public void TrungTenAppKhac_KhongCapTheoTen()
+    {
+        AppThat that = T(@"C:\Program Files\X\X.exe", "X"), chep = T(@"C:\Users\Be\AppData\Local\Zz\X.exe", "Zz");
+        Assert.False(DongYMotLan.ChiMotCho(chep, DanhSachApp.TenThuMuc(new[] { that, chep }, Win)));
+        Assert.False(DongYMotLan.ChiMotCho(that, DanhSachApp.TenThuMuc(new[] { that, chep }, Win)));
+        Assert.True(DongYMotLan.ChiMotCho(chep, DanhSachApp.TenThuMuc(new[] { chep }, Win)));
+        Assert.True(DongYMotLan.ChiMotCho(T(Mo, "Zalo"), DanhSachApp.TenThuMuc(new[] { T(Mo, "Zalo"), T(Trong, "Zalo cũ") }, Win)));   // bản theo số trong cùng thư mục app
+        Assert.False(DongYMotLan.ChiMotCho(chep, Array.Empty<string>()));
+        // mốc nhớ cả tên mục: tên đã có trên máy thì chỗ mới không phải «app mới»
+        var m = Assert.Single(DongYMotLan.CapNhatMoc(null, new[] { "s1" }, null, new[] { that }, DateTimeOffset.UnixEpoch)!);
+        Assert.False(DongYMotLan.LaMoi(chep, m));
+        Assert.False(DongYMotLan.CoTuTruoc(chep, m));
+        Assert.True(DongYMotLan.CoTuTruoc(that, m));
+        Assert.True(DongYMotLan.LaMoi(T(Mo, "Zalo"), m));
+    }
+
+    [Fact]
+    public void AppTungBiGo_CaiLai_ChiNhanKhiTrungHanTen()
+    {
+        Assert.Equal("zalo.exe", DongYMotLan.ChonCoSan(Vng, new[] { "Zalo Setup" }, new[] { A("zalo.exe", Vng, "Zalo"), A("zingmp3.exe", Vng, "Zing MP3") })?.Muc);
+        Assert.Null(DongYMotLan.ChonCoSan(Vng, new[] { "Zalo" }, new[] { A("a.exe", Vng) }));                                        // không ghi tên
+        Assert.Null(DongYMotLan.ChonCoSan(Vng, new[] { "Zalo" }, new[] { A("zalopay.exe", Vng, "Zalo Pay") }));
+        Assert.Null(DongYMotLan.ChonCoSan(Vng, new[] { "Zalo" }, new[] { A("zalo.exe", "Game Ltd", "Zalo") }));
+        Assert.True(DongYMotLan.CoThe("Zalo", new[] { "Zalo Setup" }));
+        Assert.False(DongYMotLan.CoThe("Word", new[] { "Zalo Setup" }));
+    }
+
+    [Fact]
+    public void MayChung_DoiBe_GiuMocCuaBeKia()
+    {
+        var bay = DateTimeOffset.UnixEpoch;
+        var an = DongYMotLan.CapNhatMoc(null, new[] { "s1" }, "an", Array.Empty<AppThat>(), bay)!;
+        Assert.Null(DongYMotLan.CapNhatMoc(an, Array.Empty<string>(), "binh", Array.Empty<AppThat>(), bay));                        // đổi bé: luật của Bình không có s1
+        var hai = DongYMotLan.CapNhatMoc(an, new[] { "s1" }, "binh", new[] { T(Mo, "Zalo") }, bay)!;
+        Assert.Equal(new[] { "an", "binh" }, hai.Select(m => m.Be).OrderBy(x => x));
+        Assert.Equal("binh", Assert.Single(DongYMotLan.CapNhatMoc(hai, Array.Empty<string>(), "an", Array.Empty<AppThat>(), bay)!).Be);   // Ba Mẹ gỡ ở An
+    }
+
+    [Fact]
+    public void LoiXinChoMang_GiuLuotTrangCai()
+    {
+        var x = new LoiXinCho { Loai = LoaiXin.XinDuyet, Muc = "a.exe", Sha256 = "s", KyBoi = "K", TrangCai = "t1", Luc = DateTimeOffset.UtcNow };
+        Assert.Equal("t1", System.Text.Json.JsonSerializer.Deserialize<LoiXinCho>(System.Text.Json.JsonSerializer.Serialize(x, Json.Options), Json.Options)!.TrangCai);
+        var bo = new XinBoDs();
+        bo.Them(new[] { x }, DateTimeOffset.UtcNow);
+        Assert.Equal("t1", Assert.Single(bo.Items).TrangCai);
+    }
+
     // ------------------------------------------------ «cho cài app từ trang này»
 
     private static readonly TrangCaiChoPhep Trang = new() { Id = "t1", Mien = "minecraft.net", Url = new() { "https://aka.ms/minecraftClientWindows", "https://launcher.mojang.com/download/MinecraftInstaller.exe" } };
@@ -217,6 +283,43 @@ public class DongYMotLan1506Tests
         Assert.False(await Xet(Pe(7), Pe(7), true, chuyen: "https://la.example/a.exe"));   // không theo chuyển hướng
         Assert.False(await Xet(Pe(7), Pe(7), true, url: "http://minecraft.net/a.exe"));
         Assert.False(await Xet(new byte[2000], new byte[2000], false));                 // không có khối chữ ký
+    }
+
+    /// <summary>Trang có địa chỉ tải cố định; mỗi lần tải chuyển sang một máy phát khác.</summary>
+    private sealed class MayPhatGia(Dictionary<string, byte[]> tep) : HttpMessageHandler
+    {
+        private int _n;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage q, CancellationToken ct)
+        {
+            var u = q.RequestUri!;
+            if (u.Scheme != "https") throw new InvalidOperationException("chỉ được gọi qua https");
+            HttpResponseMessage Chuyen(string d) => new(System.Net.HttpStatusCode.Found) { Headers = { Location = new Uri(d, UriKind.RelativeOrAbsolute) } };
+            if (u.Host == "zalo.me") return Task.FromResult(u.AbsolutePath == "/pc" ? Chuyen("/tai/pc") : u.AbsolutePath == "/tai/pc" ? Chuyen($"https://may-{++_n}.zcdn.vn/win/ZaloSetup.exe") : u.AbsolutePath == "/http" ? Chuyen("http://may-1.zcdn.vn/win/ZaloSetup.exe") : u.AbsolutePath == "/ip" ? Chuyen("https://10.0.0.1/win/ZaloSetup.exe") : new(System.Net.HttpStatusCode.NotFound));
+            return Task.FromResult(tep.TryGetValue(u.AbsolutePath, out var d) ? new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(d) } : new(System.Net.HttpStatusCode.NotFound));
+        }
+    }
+
+    [Fact]
+    public async Task DiaChiTepDoiMoiLanTai_VanNhanRaTepCuaTrang()
+    {
+        using var http = new HttpClient(new MayPhatGia(new() { ["/win/ZaloSetup.exe"] = Pe(7) }));
+        async Task<string?> Cua(byte[] tep, string? host, params string[] goc) =>
+            (await DongYMotLan.TrangCua(http, host, new[] { new TrangCaiChoPhep { Id = "t1", Mien = "zalo.me", Goc = goc.ToList() } }, new MemoryStream(tep), CancellationToken.None))?.Id;
+        Assert.Equal("t1", await Cua(Pe(7), "https://may-99.zcdn.vn/win/ZaloSetup.exe?t=9", "https://zalo.me/pc"));
+        Assert.Equal("t1", await Cua(Pe(7), null, "https://zalo.me/hong", "https://zalo.me/pc"));        // tệp không ghi nguồn tải
+        Assert.Null(await Cua(Pe(8), "https://may-1.zcdn.vn/win/ZaloSetup.exe", "https://zalo.me/pc"));  // tệp khác tự nhận địa chỉ của trang
+        Assert.Null(await Cua(Pe(7), "https://may-1.zcdn.vn/win/ZaloSetup.exe"));                        // trang không dẫn tới tệp
+        Assert.Equal("t1", await Cua(Pe(7), null, "https://zalo.me/http"));                              // chặng http ⇒ vẫn gọi qua https
+        Assert.Null(await Cua(Pe(7), null, "https://zalo.me/ip"));
+    }
+
+    [Fact]
+    public void MayPhatAnhEm_ChiDungDuongDanTep()
+    {
+        Assert.Equal("https://zcdn.vn/win/ZaloSetup.exe", DongYMotLan.MucTrinhDuyet("https://*.zcdn.vn/win/ZaloSetup.exe"));
+        foreach (var u in new[] { "https://*.vn/x.exe", "https://*.zcdn.vn/", "https://*.zcdn.vn/*", "http://*.zcdn.vn/x.exe", "https://a.*.vn/x.exe" }) Assert.Null(DongYMotLan.MucTrinhDuyet(u));
+        var p = WebPolicy.Parse("""{"windows":{"web":{"cheDo":"chi_cho_phep","cho":["zalo.me"],"tai":["https://*.zcdn.vn/win/ZaloSetup.exe","https://*.vn/x.exe"]}}}""")!;
+        Assert.Equal(new[] { "https://*.zcdn.vn/win/ZaloSetup.exe" }, p.Tai);
     }
 
     [Fact]
