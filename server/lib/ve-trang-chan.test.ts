@@ -254,6 +254,36 @@ test("máy vừa hết sao, sổ máy chủ chưa kịp trừ còn 2 sao ⇒ mà
   assert.equal((await lam(ve2, "xem", { khoa: "khoa-cua-tab-0002" })).trangThai, "het_sao");
 });
 
+test("hết sao, được cộng sao, chơi hết số đó rồi mở lại trang trong 60 phút ⇒ là lần hết sao mới, xin vay được", async () => {
+  const n = await nha();
+  await datLuat(n.fam, { con: n.con, muc: M, ten: M, loai: "giai_tri" } as never);
+  const ve = await n.ve(M, "het_sao");
+  assert.equal((await lam(ve)).trangThai, "het_sao");
+  await congSao(n.con, 10, "nhiem_vu");
+  const tab2 = (v2: string, khoa: string) => lam(v2, "xem", { khoa });
+  assert.equal((await tab2(await n.ve(M, "het_sao"), "khoa-cua-tab-0002")).trangThai, "dang_mo", "vừa cộng, máy chưa kịp nhận");
+  await congSao(n.con, -9, "choi");                               // sổ còn dư 1 sao, máy đã hết
+  assert.equal((await tab2(await n.ve(M, "het_sao"), "khoa-cua-tab-0003")).trangThai, "het_sao");
+  await congSao(n.con, 5, "nhiem_vu");
+  assert.equal((await tab2(await n.ve(M, "het_sao"), "khoa-cua-tab-0004")).trangThai, "dang_mo");
+});
+
+test("Ba Mẹ mở khẩn cấp lúc con hết sao ⇒ máy báo mở là có nút «Vào»; hết hạn mở thì về hết sao; trang chưa có trong danh sách vẫn phải xin", async () => {
+  const tt = await import("./tuan-thu.ts");
+  const n = await nha(), k = await nha();
+  await datLuat(n.fam, { con: n.con, muc: M, ten: M, loai: "giai_tri" } as never);
+  const ve = await n.ve(M, "het_sao");
+  await tt.moKhanCap(n.fam, n.may, { phut: 30 }, n.bm);
+  assert.equal((await lam(ve)).trangThai, "het_sao", "máy chưa mở ⇒ chưa có nút «Vào»");
+  await may(n, "mo");
+  assert.deepEqual(await lam(ve), { trangThai: "dong_y", trang: M, truSao: false });
+  assert.equal((await lam(ve, "xem", {}, "1.1.1.1", new Date(Date.now() + 31 * 60_000))).trangThai, "het_sao");
+  const ve2 = await k.ve();
+  await tt.moKhanCap(k.fam, k.may, { phut: 30 }, k.bm);
+  await may(k, "mo");
+  assert.equal((await lam(ve2)).trangThai, "chua_xin");
+});
+
 test("sao bị trừ sau lúc máy báo hết sao không tính là được cộng", async () => {
   const n = await nha();
   await congSao(n.con, 5);

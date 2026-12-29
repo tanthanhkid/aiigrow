@@ -6,11 +6,13 @@ import { cheDoCua } from "./chan-co-ban.ts";
 import { xinDuyet } from "./che-do-chan.ts";
 import { one, q } from "./db.ts";
 import { gioDiaPhuong, hhmmDiaPhuong } from "./gio.ts";
+import type { NenTang } from "./gia-dinh.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { phanLoai } from "./luat-app.ts";
 import { baMeDen } from "./pin-be.ts";
 import { trangThaiSao } from "./so-sao.ts";
 import { tenTrangChan } from "./trang-chan.ts";
+import { hanMoCuaMay } from "./tuan-thu.ts";
 import { tenMienSach } from "./web.ts";
 import { guiYeuCau, ketQuaYc } from "./yeu-cau.ts";
 
@@ -49,9 +51,11 @@ export async function capVe(may: string, con: string, b: { trang?: unknown; ly?:
   const n = (await one<{ n: number }>(`select count(*)::int as n from ve_trang_chan where device_id = $1 and tao_luc > $2`, [may, new Date(now.getTime() - 600_000)]))!.n;
   if (n >= VE_MOI_MAY) throw NHIEU();
   const ve = taoToken(), hetHan = new Date(now.getTime() + VE_PHUT * 60_000);
-  // vé trước của cùng trang đã ghi đúng tình trạng này ⇒ vẫn là một lần, giữ mốc cũ (con vào lại trang khi máy chưa kịp nhận số sao vừa cộng)
+  // vé trước của cùng trang đã ghi đúng tình trạng này ⇒ vẫn là một lần, giữ mốc cũ (con vào lại trang khi máy chưa kịp nhận số sao vừa cộng).
+  // Đã có phút chơi trừ sao sau lần cộng gần nhất ⇒ con chơi tiếp rồi mới hết: lần mới, mốc mới
   await q(`insert into ve_trang_chan(ve_bam, device_id, child_id, mien, tao_luc, het_han, may_thay, may_doi_luc) values ($1, $2, $3, $4, $5, $6, $7, coalesce(
-    (select case when c.may_thay = $7 then c.may_doi_luc end from ve_trang_chan c where c.device_id = $2 and c.child_id = $3 and c.mien = $4 and c.het_han > $5 order by c.tao_luc desc limit 1), $5))`,
+    (select case when c.may_thay = $7 and not exists (select 1 from points ch where ch.child_id = $3 and ch.loai = 'choi'
+      and ch.created_at > (select max(p.created_at) from points p where p.child_id = $3 and p.delta > 0 and p.created_at > c.may_doi_luc)) then c.may_doi_luc end from ve_trang_chan c where c.device_id = $2 and c.child_id = $3 and c.mien = $4 and c.het_han > $5 order by c.tao_luc desc limit 1), $5))`,
     [sha(ve), may, con, mien, now, hetHan, mayThay(b.ly) ?? "chua_co"]);
   return { ve, hetHan: hetHan.toISOString() };
 }
@@ -68,7 +72,7 @@ export async function mayBaoTrang(may: string, con: string, b: { ds?: unknown },
   return { trang: r.map((x) => x.mien) };
 }
 
-type Ve = { ve_bam: string; device_id: string; child_id: string; mien: string; tao_luc: Date; het_han: Date; may_thay: MayThay | null; may_doi_luc: Date | null; family_id: string; tz: string };
+type Ve = { ve_bam: string; device_id: string; child_id: string; mien: string; tao_luc: Date; het_han: Date; may_thay: MayThay | null; may_doi_luc: Date | null; family_id: string; tz: string; platform: NenTang };
 
 async function docVe(b: { trang?: unknown; ve?: unknown; khoa?: unknown }, gui: boolean, nguon: string, now: Date): Promise<Ve> {
   const khung = Math.floor(now.getTime() / 60_000);
@@ -91,8 +95,8 @@ async function docVe(b: { trang?: unknown; ve?: unknown; khoa?: unknown }, gui: 
   // vé thuộc về trang mở nó đầu tiên (khoá ngẫu nhiên trang tự sinh): chép địa chỉ sang máy khác thì khoá khác ⇒ từ chối
   if (!(await one(`update ve_trang_chan set trinh_duyet = $2 where ve_bam = $1 and (trinh_duyet is null or trinh_duyet = $2) returning 1 as ok`, [v.ve_bam, khoa]))) throw await saiVe();
   // bé đang dùng máy ngay lúc này phải là bé của vé; bé đăng xuất rồi vào lại, hoặc Ba Mẹ đang dùng máy ⇒ vé hết tác dụng
-  const m = (await one<{ child_id: string | null; con_dang_dung: string | null; ba_me_den: Date | null; family_id: string; tz: string; vao_lai: boolean; con_phien: boolean }>(
-    `select d.child_id, d.con_dang_dung, d.ba_me_den, d.family_id, f.tz, coalesce(d.dang_nhap_luc > ve.tao_luc, false) as vao_lai,
+  const m = (await one<{ child_id: string | null; con_dang_dung: string | null; ba_me_den: Date | null; family_id: string; tz: string; platform: NenTang; vao_lai: boolean; con_phien: boolean }>(
+    `select d.child_id, d.con_dang_dung, d.ba_me_den, d.family_id, d.platform, f.tz, coalesce(d.dang_nhap_luc > ve.tao_luc, false) as vao_lai,
             exists (select 1 from kid_sessions k where k.device_id = d.id and k.child_id = d.con_dang_dung and k.expires_at > $2) as con_phien
        from ve_trang_chan ve join devices d on d.id = ve.device_id join families f on f.id = d.family_id where ve.ve_bam = $1`, [v.ve_bam, now]));
   const dang = !m || baMeDen(m as never, now) ? null : m.child_id ?? (m.con_phien ? m.con_dang_dung : null);
@@ -100,7 +104,7 @@ async function docVe(b: { trang?: unknown; ve?: unknown; khoa?: unknown }, gui: 
     await q(`delete from ve_trang_chan where ve_bam = $1`, [v.ve_bam]);
     throw HONG("doi_be");
   }
-  return { ...v, family_id: m.family_id, tz: m.tz };
+  return { ...v, family_id: m.family_id, tz: m.tz, platform: m.platform };
 }
 
 export type TrangThaiTrang = {
@@ -142,6 +146,8 @@ async function trangThai(v: Ve, now: Date): Promise<TrangThaiTrang> {
   const truSao = loai === "giai_tri";
   const gan = (r: Yc) => now.getTime() - new Date(r.xu_ly_luc ?? r.created_at).getTime() < VAY_GAN_GIO * 3600_000;
   if (!truSao) return v.may_thay === "mo" ? { trangThai: "dong_y", trang, truSao } : { trangThai: "dang_mo", trang, truSao };
+  // mở khẩn cấp / thêm giờ có hạn: trang trừ sao mở dù hết sao (web.ts › moGiaiTri). Trang chưa có trong danh sách thì vẫn bị chặn nên không xét ở trên
+  if (v.may_thay === "mo" && await hanMoCuaMay({ id: v.device_id, platform: v.platform }, con, now)) return { trangThai: "dong_y", trang, truSao: false };
   const sao = (await trangThaiSao(con)).phutCon;
   // máy trừ sao tại chỗ, sổ máy chủ chỉ trừ khi nhận lịch sử (khoảng một phút một lần) ⇒ máy đã hết sao mà sổ còn dư vài sao thì tin máy, trừ khi có sao
   // cộng thêm SAU lúc máy chuyển sang hết sao: khi đó máy chỉ chưa kịp nhận số mới. Mốc là lúc CHUYỂN, không phải lần báo gần nhất (máy báo lại đều đặn).
