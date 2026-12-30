@@ -9,7 +9,7 @@
     "kiem": "node dung.mjs && wrangler deploy --dry-run --outdir .wrangler-ra"
   },
   "devDependencies": {
-    "@cloudflare/puppeteer": "1.4.0",
+    "@cloudflare/puppeteer": "3.0.0",
     "wrangler": "4.173.0"
   }
 }
