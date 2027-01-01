@@ -86,7 +86,7 @@ jobs:
           git fetch -q origin main
           git merge-base --is-ancestor "$SHA" origin/main || { echo "::error::$SHA không nằm trên main"; exit 1; }
           git checkout -q --detach "$SHA"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7
         with:
           node-version: '22'
       - name: Cổng — nghiệm thu máy chủ xanh + CI mobile/quyen-apple không đỏ ở commit này
@@ -152,7 +152,7 @@ jobs:
           git fetch -q origin main
           git merge-base --is-ancestor "$SHA" origin/main || { echo "::error::$SHA không nằm trên main"; exit 1; }
           git checkout -q --detach "$SHA"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7
         with:
           node-version: '22'
       - name: Khoá ký vào keychain tạm (xoá ở bước cuối)
@@ -231,7 +231,7 @@ jobs:
           git fetch -q origin main
           git merge-base --is-ancestor "$SHA" origin/main || { echo "::error::$SHA không nằm trên main"; exit 1; }
           git checkout -q --detach "$SHA"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7
         with:
           node-version: '22'
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6
