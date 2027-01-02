@@ -165,7 +165,7 @@ export default function UngDungMay() {
     setXep(new Map());
     await tai();
     if (kq.xong.length) bao(`Đã xếp ${kq.xong.length} app${be ? ` cho ${be.ten}` : ""}${kq.loi.length ? ` · ${kq.loi.length} app chưa xếp được` : ""}`,
-      () => { Promise.allSettled(kq.xong.map((x) => hoanTac(x, LOAI_DAT[x.trangThai]))).then(() => tai()); });
+      () => { void Promise.allSettled(kq.xong.map((x) => hoanTac(x, LOAI_DAT[x.trangThai]))).then(() => tai()); });
     else throw new Error(kq.loi[0]?.message ?? "Chưa xếp được app nào, thử lại nhé");
   });
   const yeuCauGui = () => lamMoi.lam(async () => {
