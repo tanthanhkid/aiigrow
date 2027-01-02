@@ -3,6 +3,7 @@ import { Platform, View } from "react-native";
 import { Stack } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { ChoKhoi, ManLoi } from "@/lib/man-loi";
 import { M } from "@/lib/mau";
 import { PhienProvider } from "@/lib/phien";
 import { BannerLoiMoi } from "@/lib/banner-loi-moi";
@@ -11,6 +12,10 @@ import { useNapPhongChu } from "@/lib/phong-chu";
 
 // Bản web: popup đăng nhập Google / Facebook quay về /oauthredirect (lib/dang-nhap-mxh.tsx) ⇒ báo kết quả cho cửa sổ app rồi tự đóng.
 WebBrowser.maybeCompleteAuthSession();
+
+// #1529: màn nào lỗi thì chỉ màn đó hiện câu báo (thanh tab, nút lùi còn nguyên); lỗi ở chính khung điều hướng ⇒ ErrorBoundary gốc.
+export { ManLoi as ErrorBoundary };
+export const unstable_settings = { screenErrorBoundary: ManLoi };
 
 export default function Goc() {
   // Bản web không dùng service worker: máy nào còn service worker cũ của tên miền (cache bản cũ ⇒ màn trắng sau deploy) thì gỡ + xoá cache.
@@ -29,6 +34,7 @@ export default function Goc() {
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: M.nen } }} />
         </KhungPhienTam>
         <BannerLoiMoi />
+        <ChoKhoi />
       </PhienProvider>
     </SafeAreaProvider>
   );
