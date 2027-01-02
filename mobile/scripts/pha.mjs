@@ -36,14 +36,14 @@ const LOAI = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
   ".ttf": "font/ttf", ".woff2": "font/woff2", ".webp": "image/webp", ".svg": "image/svg+xml" };
 /** #1529 giả hỏng khối JS: `{ mau, kieu, con }` — tệp khớp `mau` bị hỏng `con` lượt tới. kieu: «rong» 200 mà thân rỗng · «html» máy chủ đã bỏ bản cũ, trả index.html · «cham» về trễ. */
 let khoiHong = null;
-const may = http.createServer((req, res) => {
+const may = http.createServer(async (req, res) => {
   const p = decodeURIComponent((req.url ?? "/").split("?")[0]);
   const hong = khoiHong && p.startsWith("/_expo/") && khoiHong.mau.test(p) && khoiHong.con > 0 ? khoiHong : null;
   if (hong) {
     hong.con--; hong.so = (hong.so ?? 0) + 1;
     if (hong.kieu === "rong") { res.writeHead(200, { "content-type": "text/javascript", "cache-control": "no-store" }); res.end(""); return; }
     if (hong.kieu === "html") { res.writeHead(200, { "content-type": "text/html", "x-content-type-options": "nosniff", "cache-control": "no-store" }); res.end(readFileSync(join(DIR, "index.html"))); return; }
-    setTimeout(() => { res.writeHead(200, { "content-type": "text/javascript" }); res.end(readFileSync(join(DIR, p))); }, 2500); return;
+    await sleep(2500);   // «cham»: chờ rồi trả tệp thật ở dưới
   }
   let f = join(DIR, p);
   if (!existsSync(f) || statSync(f).isDirectory()) f = join(DIR, "index.html");
