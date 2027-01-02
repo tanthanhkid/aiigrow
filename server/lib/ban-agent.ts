@@ -12,6 +12,7 @@ import type { May } from "./gia-dinh.ts";
  *  Đồng hồ là giờ thật (máy ngủ vẫn tính). */
 const CHU_KY_KIEM_PHUT = 15;
 
+// 0.2.70 (02/01, #1512 đứng ở trang chờ không bị tính phút, #1532 tiến trình nền của Windows không bật hộp «chưa được thêm» — PR #1533): exe từ CI agent-win run 53253768174 (job build goc, main 544c1aa0; unit + build + e2e xanh); sha256 đo trên tệp tải lại từ Release v0.2.70.
 // 0.2.69 (29/12, #1506 Ba Mẹ đồng ý một lần, con cài và dùng được app — PR #1508, #1511): exe từ CI agent-win run 52508584607 (job build goc, main ee453548; unit + build + e2e xanh); sha256 đo trên tệp tải lại từ Release v0.2.69.
 // 0.2.68 (29/12, #1487 con xin Ba Mẹ ngay trên trang chặn, thay hộp nổi — PR #1494): exe từ CI agent-win run 52440697149 (job build goc, main 49d4cef5; unit + build + e2e xanh); sha256 đo trên tệp tải lại từ Release v0.2.68.
 // 0.2.67 (28/12, #1466 Kế hoạch của con + «Khoe Ba Mẹ», #1475–#1483 lỗi Windows: Cốc Cốc, Zalo, bàn phím tiếng Việt, tab đang mở khi hết sao, xin Ba Mẹ, bộ cài đã duyệt — PR #1473 #1484 #1485 #1486, bản #1491): exe từ CI agent-win run 52273624617 (job build goc, main 3dd1d8d0; unit + build + e2e xanh); sha256 đo trên tệp tải lại từ Release v0.2.67.
@@ -73,9 +74,9 @@ const CHU_KY_KIEM_PHUT = 15;
 // (0.2.12: run 40648893556, commit ae9f0c1, PR #171.)
 export const BAN_AGENT_WINDOWS = {
   chuKyKiemPhut: CHU_KY_KIEM_PHUT,
-  version: "0.2.69",
-  url: "https://aiigrow.aiilab.vn/tai/AiiGrow-Setup-0.2.69.exe",
-  sha256: "b2be6602a0ddebb5e305268842eba5abb37d40e325f6db14be774233b4ce954a",
+  version: "0.2.70",
+  url: "https://aiigrow.aiilab.vn/tai/AiiGrow-Setup-0.2.70.exe",
+  sha256: "4ce3637b0f8bba61c668c1bb5120a62491a96bdcfa322d91e79058e458439c70",
 } as const;
 
 /** Bản agent macOS (agent-mac, tệp .pkg ký Developer ID + notarize). Phát bản: `KY_APP=… KY_PKG=… NOTARY=1 agent-mac/goi/build-pkg.sh` →
