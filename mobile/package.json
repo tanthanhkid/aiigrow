@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@sentry/react-native": "~8.28.1",
     "expo": "~58.0.26",
     "expo-auth-session": "~58.0.19",
     "expo-camera": "~58.0.14",

@@ -76,6 +76,7 @@ App (giá trị CÔNG KHAI, gắn lúc dựng bundle — `EXPO_PUBLIC_*`):
 | `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | client iOS | `mobile/.env.local` trên máy dựng (`testflight.sh`) |
 | `EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID` | client Android | `mobile/.env.local` trên máy dựng (`phat-hanh-apk.sh`) |
 | `EXPO_PUBLIC_FACEBOOK_APP_ID` | App ID Facebook | `mobile/.env.local` (bản web dựng trên Mac; native còn cần nó lúc prebuild để có scheme `fb<id>`) |
+| `EXPO_PUBLIC_SENTRY_DSN` | DSN Sentry, project `aiigrow-ba-me` (không phải OAuth; không có ⇒ app không gửi lỗi) | `mobile/.env.local` của máy dựng + secret `MOBILE_ENV_LOCAL` |
 
 `mobile/.env.local` bị `.gitignore` bỏ qua; Expo CLI tự nạp khi `expo prebuild` / dựng bundle. Đặt đủ 4 dòng trên ở checkout chính
 `~/OFFLINE_FILES/Code/aiigrow/mobile/.env.local` (worktree mới thì chép sang). Đổi `EXPO_PUBLIC_*` ⇒ phải dựng lại (web: deploy; iOS / Android: bản mới).

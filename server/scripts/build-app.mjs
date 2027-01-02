@@ -17,6 +17,6 @@ execSync(`npx expo export -p web --output-dir "${ra}"`, {
 // lẫn meta ⇒ đường nào lỡ nhận CSP nới của trang Next (Next so khớp không phân biệt hoa thường: /Admin/x trả SPA) SPA vẫn không chạy script nội tuyến.
 const tepIndex = `${ra}/index.html`;
 const html = readFileSync(tepIndex, "utf8");
-const meta = `<meta http-equiv="Content-Security-Policy" content="script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'" />`;
+const meta = `<meta http-equiv="Content-Security-Policy" content="script-src 'self'; connect-src 'self' https://o4512495717711872.ingest.de.sentry.io; object-src 'none'; base-uri 'self'" />`;
 if (!html.includes("<head>")) throw new Error("index.html không có <head> — không chèn được CSP");
 writeFileSync(tepIndex, html.replace("<head>", `<head>\n    ${meta}`));

@@ -8,6 +8,10 @@ import { PhienProvider } from "@/lib/phien";
 import { BannerLoiMoi } from "@/lib/banner-loi-moi";
 import { KhungPhienTam } from "@/lib/phien-tam-ui";
 import { useNapPhongChu } from "@/lib/phong-chu";
+import { khoiDongGiamSat } from "@/lib/giam-sat";
+
+// Trước mọi thứ khác: lỗi lúc dựng màn đầu tiên cũng phải tới Sentry (không có DSN ⇒ không làm gì).
+khoiDongGiamSat();
 
 // Bản web: popup đăng nhập Google / Facebook quay về /oauthredirect (lib/dang-nhap-mxh.tsx) ⇒ báo kết quả cho cửa sổ app rồi tự đóng.
 WebBrowser.maybeCompleteAuthSession();

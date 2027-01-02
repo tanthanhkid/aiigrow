@@ -32,7 +32,7 @@ export default function ChinhSachRiengTu() {
         <li><b>Máy của Con do Ba Mẹ ghép:</b> tên máy, hệ điều hành, thời điểm máy kết nối gần nhất; ứng dụng/tiến trình đang dùng và số phút dùng mỗi ngày; tên miền các trang web đã vào (số lần, thời gian — nếu Ba Mẹ bật tính năng này; không lưu địa chỉ đầy đủ hay nội dung trang); nhật ký kỹ thuật ngắn do phần mềm trên máy tự ghi để hỗ trợ khi có lỗi (không chứa ảnh màn hình hay nội dung màn hình).</li>
         <li><b>Nhiệm vụ và phần thưởng:</b> nhiệm vụ Ba Mẹ giao, bài Con nộp, <b>ảnh minh chứng nhiệm vụ</b> do Con chụp/gửi, điểm, yêu cầu thêm giờ và các quyết định duyệt của Ba Mẹ.</li>
         <li><b>Lọc mạng (nếu Ba Mẹ bật):</b> nhật ký tóm tắt theo ngày gồm tên miền, số lần truy vấn và số lần bị chặn của các thiết bị đi qua bộ lọc DNS của gia đình (máy, TV, console); không lưu địa chỉ đầy đủ hay nội dung.</li>
-        <li><b>Dữ liệu kỹ thuật:</b> báo cáo lỗi của máy chủ, gửi tới nhà cung cấp theo dõi lỗi Sentry để sửa lỗi (có thể kèm thông tin kỹ thuật của yêu cầu gây lỗi).</li>
+        <li><b>Dữ liệu kỹ thuật:</b> báo cáo lỗi của máy chủ và của ứng dụng, gửi tới nhà cung cấp theo dõi lỗi Sentry để sửa lỗi (có thể kèm thông tin kỹ thuật của yêu cầu gây lỗi, loại máy và phiên bản hệ điều hành).</li>
       </ul>
       <p>Chúng tôi <b>không</b> thu thập vị trí, danh bạ, tin nhắn hay nội dung các ứng dụng khác của Con.</p>
       </section>
@@ -90,7 +90,7 @@ export default function ChinhSachRiengTu() {
           <li>Paired child devices (paired by the parent): device name and operating system, last connection time, apps/processes in use and daily minutes of use, domain names of websites visited (counts and duration; only if the parent enables it; no full URLs or page content), and short technical logs written by the AiiGrow software for support (no screenshots or screen content).</li>
           <li>Tasks and rewards: tasks assigned by parents, submissions, photos a child sends as proof of a task, points, extra-time requests and parent decisions.</li>
           <li>Network filtering (if the parent enables it): a daily summary of domain names, query counts and blocked counts for devices using the family DNS filter; no full URLs or content.</li>
-          <li>Technical error reports from our server, sent to our error-monitoring provider (Sentry) for bug fixing; they may include technical details of the failing request.</li>
+          <li>Technical error reports from our server and app, sent to our error-monitoring provider (Sentry) for bug fixing; they may include technical details of the failing request, the device model and the OS version.</li>
         </ul>
         <p>We do not collect location, contacts, messages, or the content of other apps.</p>
         <h2>How we use it</h2>

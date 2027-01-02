@@ -11,13 +11,15 @@ const DEV = process.env.NODE_ENV === "development";
 // Next so khớp `source` KHÔNG phân biệt hoa thường (/Admin vẫn nhận CSP trang Next dù trả SPA) ⇒ index.html của SPA còn mang CSP <meta>
 // script-src 'self' (scripts/build-app.mjs) — trình duyệt áp CẢ HAI chính sách, SPA không bao giờ chạy script nội tuyến.
 export const TRANG_NEXT = "tai|quay|admin|cai|trang-chan|chinh-sach-rieng-tu|_next|\\.well-known";
+// Nơi nhận báo lỗi của SPA (mobile/src/lib/giam-sat.ts) — chỉ đúng máy chủ nhận của org aiigrow, không mở *.sentry.io.
+const SENTRY_NHAN = "https://o4512495717711872.ingest.de.sentry.io";
 export const csp = (trangNext: boolean) => [
   "default-src 'self'",
   `script-src 'self'${trangNext ? " 'unsafe-inline'" : ""}${trangNext && DEV ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  `connect-src 'self'${trangNext && DEV ? " ws: wss:" : ""}`,
+  `connect-src 'self'${trangNext ? (DEV ? " ws: wss:" : "") : ` ${SENTRY_NHAN}`}`,
   "media-src 'self' data: blob:",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
