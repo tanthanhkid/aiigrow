@@ -224,6 +224,8 @@ coBan["GET may/m1/ung-dung"] = { may: { id: "m1", ten: "Laptop của Bảo Anh �
     appMay("exe:c:\\program files\\microsoft office\\root\\office16\\excel.exe", "Microsoft Excel", "hoc", { nguon: "registry", nhaPhatHanh: "Microsoft Corporation", theoCaNha: true, icon: ICON.excel }),
   ] };
 coBan["POST may/m1/ung-dung/dat"] = (b) => ({ muc: kb["GET may/m1/ung-dung"].ds.find((x) => x.khoa === b?.khoa)?.muc ?? "x", con: "c1", truoc: null });
+// #1526: Blender + Roblox Player là app mới của dòng «cài 2 app mới»; `xong` = khoá đã xếp (hết là app mới)
+const dsAppMoiThu = (xong = []) => ({ ...coBan["GET may/m1/ung-dung"], ds: coBan["GET may/m1/ung-dung"].ds.map((a) => (a.trangThai === "chua_xep" && !xong.includes(a.khoa) ? { ...a, moi: true } : a)) });
 coBan["POST may/m1/ung-dung/lam-moi"] = { yeuCauLuc: new Date().toISOString() };
 coBan["POST luat/xoa"] = { muc: "x" };
 // Xoá tài khoản (Apple 5.1.1(v)): chủ là người lớn cuối ⇒ xoá cả gia đình
@@ -1128,6 +1130,8 @@ if (process.argv.includes("--giao-dien")) {
     M("bm-yeu-cau-web-bo-qua", `/yeu-cau-web/bo-qua?id=y5&ten=YouTube&con=${encodeURIComponent(KEN)}&may=Laptop&den=${encodeURIComponent(new Date(Date.now() + 3_600_000).toISOString())}`, "Đã bỏ qua YouTube"),
     M("bm-yeu-cau-xong (đã thêm)", `/yeu-cau/xong?kieu=mo&ten=${encodeURIComponent(KEN)}&con=c1&muc=YouTube&phut=1&may=Laptop`, "Đổi sang Không trừ sao"),
     M("bm-ung-dung-may", "/ung-dung/m1", "Mọi app trên máy"),
+    M("bm-ung-dung-may (app mới · #1526)", "/ung-dung/m1?loc=moi", "2 app mới trên", { kb: { "GET may/m1/ung-dung": dsAppMoiThu() } }),
+    M("bm-ung-dung-may (hết app mới · #1526)", "/ung-dung/m1?loc=moi", "Không còn app mới nào chờ xếp"),
     M("bm-ung-dung-may (chưa có danh sách)", "/ung-dung/m1", "Máy chưa gửi danh sách ứng dụng", { kb: { "GET may/m1/ung-dung": { ...coBan["GET may/m1/ung-dung"], capNhatLuc: null, ds: [] } } }),
     // Cả nhà, cài đặt (bm-cai-dat — L6)
     // #325 bm-ca-nha (14 màn) + bm-cai-dat (13 màn): dữ liệu như bàn (BAN_CA_NHA), đúng trạng thái màn bàn
@@ -2937,6 +2941,36 @@ await kichBan("Phần mềm đã cài trên máy: Roblox Player ⇒ «Trừ sao�
   nhatKy.length = 0;
   await bam("Làm mới");
   xet(await choGoi((x) => x.d === "may/m1/ung-dung/lam-moi" && x.m === "POST"), "Làm mới gửi yêu cầu cho máy");
+});
+await kichBan("#1526 «Chọn» ở dòng «cài 2 app mới» (Thông báo, Hôm nay) mở đúng 2 app đó; xếp cả loạt rồi đổi một app ⇒ dat-nhieu; xếp hết ⇒ màn trống", async () => {
+  const xong = [];
+  const dongMoi = { id: "app_moi:m1", loai: "app_moi", tieu: `${KEN} cài 2 app mới`, phu: "Blender, Roblox Player · chờ Ba Mẹ chọn", luc: luc(5), con: "c1", may: "m1", so: 2, nut: "Chọn", den: "/ung-dung/m1?loc=moi" };
+  kb["GET may/m1/ung-dung"] = () => dsAppMoiThu(xong);
+  kb["POST may/m1/ung-dung/dat-nhieu"] = (b) => { xong.push(...b.ds.map((x) => x.khoa)); return { xong: b.ds.map((x) => ({ ...x, muc: x.khoa.split("\\").pop(), con: "c1", truoc: null })), loi: [] }; };
+  kb["GET can-de-y"] = { ds: [dongMoi], soChuong: 1, soTab: 1, soTheoCon: { c1: 1 }, soCaNha: 0 };
+  kb["GET cho-duyet"] = { ...coBan["GET cho-duyet"], yeuCau: [] };
+  kb["GET thong-bao"] = { ...coBan["GET thong-bao"], canDeY: [dongMoi] };
+  await di("/hom-nay?con=c1");
+  await doi("cài 2 app mới");
+  await bam(dongMoi.tieu);
+  xet(await doi("2 app mới trên Laptop"), "từ Hôm nay: mở đúng danh sách app mới");
+  await di("/thong-bao");
+  await doi("cài 2 app mới");
+  await bam(dongMoi.tieu);
+  xet(await doi("2 app mới trên Laptop"), "từ Thông báo: cùng danh sách");
+  { const t = await chu(); xet(t.includes("Blender") && t.includes("Roblox Player") && !t.includes("CapCut") && !t.includes("VioEdu"), "chỉ 2 app mới, không lẫn app cũ / gợi ý"); }
+  const oChon = (i) => js(`(() => { const e = [...document.querySelectorAll('[role="radio"]')].filter((x) => x.getBoundingClientRect().width > 0)[${i}]; if (!e) return false; e.click(); return true; })()`);
+  await oChon(0);                         // «Chọn cho cả 2 app» › Trừ sao
+  xet(await doi("Lưu 2 app"), "chọn một lượt cho cả 2 app");
+  await oChon(3);                         // app đầu (Blender) › Không trừ sao
+  await sleep(200);
+  nhatKy.length = 0;
+  await bam("Lưu 2 app");
+  xet(await choGoi((x) => x.d === "may/m1/ung-dung/dat-nhieu" && x.body?.ds?.length === 2 && x.body.ds.find((y) => y.khoa.endsWith("blender.exe"))?.trangThai === "khong_tinh_phut"
+    && x.body.ds.find((y) => y.khoa.endsWith("robloxplayerbeta.exe"))?.trangThai === "tinh_phut"), "gửi một lượt, mỗi app đúng nhóm đã chọn");
+  xet(await doi("Không còn app mới nào chờ xếp"), "xếp hết ⇒ danh sách trống, có lối xem mọi app");
+  await di("/ung-dung/m1");
+  xet(await doi("Mọi app trên máy") && (await chu()).includes("CapCut"), "không có ?loc=moi ⇒ vẫn là mọi app trên máy");
 });
 await kichBan("Thiết bị và Hồ sơ Con báo CÙNG một mức bảo vệ", async () => {
   await di("/may?con=c1");

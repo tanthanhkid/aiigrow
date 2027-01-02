@@ -51,11 +51,15 @@ export function tenHienThi(muc: string, tenThat?: Map<string, string>): string {
   return laMaGoi(t) ? "App lạ" : t;
 }
 
+/** #1527: máy không giải được tên gói Store thì báo khúc cuối của mã gói («Microsoft.WindowsMaps» ⇒ «WindowsMaps» — agent-win TenDepTuGoi): tên kỹ thuật, không phải tên thật. */
+const laTenTuGoi = (muc: string, ten: string) => muc.toLowerCase().endsWith(`.${ten.toLowerCase()}`);
+
 /** #727: tên app cho Ba Mẹ đọc từ (tên agent báo, định danh). Tên thật agent gửi (FileDescription — khác định danh, không phải tên tệp) thắng; không có thì bảng / tên tệp
  *  viết đẹp; mã gói lạ ⇒ «App lạ». Một hàm cho chuông, thẻ Cần để ý, Chờ duyệt — không để «microsoft.photos.exe» lọt ra màn. */
 export function tenAppDep(muc: string | null | undefined, ten?: string | null): string {
   const m = (muc ?? "").trim();
   const t = (ten ?? "").trim();
+  if (t && laTenTuGoi(m, t)) return tenThanThien(m) ?? t;
   if (t && t.toLowerCase() !== m.toLowerCase() && !/\.exe$/i.test(t) && !laMaGoi(t)) return t;
   if (!m) return "App";
   const d = tenApp(m);

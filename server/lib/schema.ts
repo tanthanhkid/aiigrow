@@ -497,6 +497,10 @@ export const SCHEMA_M4B = [
   `alter table app_may add column if not exists dau_luc timestamptz`,
   `alter table app_may alter column dau_luc set default now()`,
   `alter table devices add column if not exists app_dau_luc timestamptz`,
+  // #1527: gói Store vừa biến mất CÙNG LÚC khỏi danh sách (máy đọc lỗi) {khoa: lúc thấy lần đầu}; app_may.goc_luc: lúc thấy lần đầu THẬT
+  // của app chỉ đổi dòng (đổi thư mục / về lại sau lần đọc lỗi; null = dau_luc) ⇒ không báo «app mới» (app-may.ts › giuMocCu)
+  `alter table app_may add column if not exists goc_luc timestamptz`,
+  `alter table devices add column if not exists app_vang jsonb`,
   `alter table devices add column if not exists app_bam text`,
   `alter table devices add column if not exists app_luc timestamptz`,
   `alter table devices add column if not exists app_yeu_cau timestamptz`,

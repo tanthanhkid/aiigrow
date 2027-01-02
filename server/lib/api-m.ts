@@ -339,6 +339,11 @@ async function xuLyMTrong(req: Request, p: string[], ngu: { fam?: string }): Pro
         return new Response(new Uint8Array(png), { headers: { ...h, "content-type": "image/png" } });
       }
       if (sau === "ung-dung/lam-moi" && post) return json(await am.yeuCauLamMoi(fam, p[1]));
+      if (sau === "ung-dung/dat-nhieu" && post) {   // #1526: xếp nhiều app một lượt
+        const kq = await am.datNhieuApp(fam, p[1], b);
+        for (const x of kq.xong) await ghiSuKien(fam, "dat_luat_app", { muc: x.muc, loai: x.trangThai, con: x.con || null, may: p[1] }, { nguoi: bm.id });
+        return json(kq);
+      }
       if (sau === "ung-dung/dat" && post) {
         const kq = await am.datTrangThaiApp(fam, p[1], b);
         if (b.trangThai !== "bo") await ghiSuKien(fam, "dat_luat_app", { muc: kq.muc, loai: b.trangThai, con: kq.con || null, may: p[1] }, { nguoi: bm.id });

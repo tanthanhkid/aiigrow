@@ -288,6 +288,9 @@ Thanh: *"danh sách ứng dụng load trực tiếp từ máy thực tế để 
 - `POST may/:id/ung-dung/dat {khoa, trangThai: cho_phep|hoc|giai_tri|chan|bo, nhom?}` → `{muc, con, truoc}` — `muc` lấy từ danh sách của máy (app không còn ⇒ 404
   `khong_thay_app`). Máy riêng ⇒ luật riêng của Con; máy dùng chung ⇒ luật cả nhà. «Cho phép» = `loai hoc` + `nhom cho_phep` (thời gian màn hình tính Tiện ích).
   Hoàn tác: `luat` với `truoc` / `luat/xoa` khi `truoc` null.
+- `POST may/:id/ung-dung/dat-nhieu {con?, ds: [{khoa, trangThai: tinh_phut|khong_tinh_phut}]}` (#1526, ≤ 300 app) → `{xong: [{khoa, trangThai, muc, con, truoc}], loi: [{khoa, message}]}` — app vừa gỡ nằm ở `loi`, app khác vẫn được xếp.
+- App mới (#1526 / #1527): app trong `GET may/:id/ung-dung` có `moi: true` khi nằm trong dòng `app_moi` của `can-de-y` (cùng hàm `dsAppMoi`; `den` = `/ung-dung/<máy>?loc=moi`). App đi kèm Windows
+  (`server/lib/app-kem-windows.ts`) không tính là app mới nhưng vẫn `chua_xep`. `tenHien` chỉ có khi `ten` là tên kỹ thuật của gói Store.
 - `POST may/:id/ung-dung/lam-moi` → `{yeuCauLuc}`.
 
 ## S2 thiết kế chốt 05/11 — gia đình 2 quyền, chặn 2 chế độ, bỏ PIN, lần đầu, ghép máy (L4–L8, `docs/KE-HOACH-KHOP-THIET-KE-0511.md`)
