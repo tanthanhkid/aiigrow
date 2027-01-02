@@ -17,15 +17,20 @@ import Animated, { useReducedMotion } from "react-native-reanimated";
 // ---------------------------------------------------------------- chuyển tab: trượt ngang theo hướng tab
 // Vị trí mỗi tab theo TÊN (-1 bên trái · 0 đang mở · 1 bên phải), chạy native driver. Không dùng tiến trình có sẵn của bộ điều hướng: nó gắn theo
 // khoá route, mà tab mở lần đầu đổi khoá (route giữ chỗ → route thật) ⇒ tiến trình mới đứng sẵn ở 0, màn hiện bụp không trượt.
-const VI_TRI: Record<string, RNAnimated.Value> = {};
-const viTri = (ten: string) => (VI_TRI[ten] ??= new RNAnimated.Value(ten === "hom-nay" ? 0 : 1));
+// MỖI BẢN nhóm tab giữ bộ vị trí riêng (#1528): mở một tab từ màn ngoài nhóm (Ví sao, Thông báo…) là đẩy thêm một bản nhóm tab; dùng chung bộ vị trí
+// thì bản sau kéo Hôm nay của bản đầu ra ngoài màn, lùi về chỉ còn thanh tab.
+type LayViTri = (ten: string) => RNAnimated.Value;
+const taoViTri = (): LayViTri => {
+  const ds: Record<string, RNAnimated.Value> = {};
+  return (ten) => (ds[ten] ??= new RNAnimated.Value(ten === "hom-nay" ? 0 : 1));
+};
 /** Lò xo chuyển tab (docs/THIET-KE-CLAY.md §3 «vui»: lò xo VÀO, không nảy lố — ζ ≈ 0,93, yên sau ~300ms). Bộ điều hướng chạy cùng lò xo này
  *  cho tiến trình của nó ⇒ màn cũ còn được vẽ tới khi trượt hết. Reduce Motion ⇒ mờ chéo 180ms. */
 const LO_XO = { stiffness: 260, damping: 30, mass: 1, restDisplacementThreshold: 0.001, restSpeedThreshold: 0.001 };
 const SPEC_TRUOT = { animation: "spring", config: LO_XO } as const;
 const SPEC_MO = { animation: "timing", config: { duration: 180 } } as const;
 
-function useChuyenTab(ds: string[], dang: number, giam: boolean) {
+function useChuyenTab(ds: string[], dang: number, giam: boolean, viTri: LayViTri) {
   const truoc = useRef<number | null>(null);
   // layout effect: chạy trong cùng lần commit với đổi tab, trước khi vẽ — cùng nhịp với lò xo của bộ điều hướng; lần dựng đầu (mở thẳng một tab,
   // đăng nhập lại) đặt đúng vị trí mọi tab trước khung đầu tiên
@@ -39,7 +44,7 @@ function useChuyenTab(ds: string[], dang: number, giam: boolean) {
       const nd = Platform.OS !== "web";   // web không có native driver
       (giam ? RNAnimated.timing(v, { toValue: toi, duration: 180, useNativeDriver: nd }) : RNAnimated.spring(v, { toValue: toi, ...LO_XO, useNativeDriver: nd })).start();
     });
-  }, [ds, dang, giam]);
+  }, [ds, dang, giam, viTri]);
 }
 
 // Bàn Navy 17/11 (bm2-trang-chu v36 .tab): thanh PHẲNG sát đáy cao 84 (6 trên · 24 dưới), nền trắng, viền trên 1px #efe7dd + bóng mờ navy lên trên;
@@ -50,7 +55,7 @@ const MUC: Record<string, { ic: TenIcon; chu: string }> = {
   "cai-dat": { ic: "nguoi", chu: "Cả nhà" },
 };
 
-function ThanhTab({ state, navigateToTab }: BottomTabBarProps) {
+function ThanhTab({ state, navigateToTab, viTri }: BottomTabBarProps & { viTri: LayViTri }) {
   const ins = useSafeAreaInsets();
   const [nap, setSo] = useState<number | null>(null);
   const so = nap ?? 0;
@@ -60,7 +65,7 @@ function ThanhTab({ state, navigateToTab }: BottomTabBarProps) {
   useKhiTang(nap, bat);
   const ten = state.routes.map((r) => r.name).join("|");
   const dsTab = useMemo(() => ten.split("|"), [ten]);
-  useChuyenTab(dsTab, state.index, !!useReducedMotion());
+  useChuyenTab(dsTab, state.index, !!useReducedMotion(), viTri);
   // #1463: duyệt xong ở màn mở chồng lên tab (kế hoạch, bài nộp) rồi lùi về ⇒ số trên tab giảm ngay, không đợi đổi tab
   const duong = usePathname(), oTab = dsTab.includes(duong.slice(1));
   useEffect(() => {
@@ -115,6 +120,7 @@ function ThanhTab({ state, navigateToTab }: BottomTabBarProps) {
 export default function TabLayout() {
   const rong = useWindowDimensions().width;
   const giam = useReducedMotion();
+  const [viTri] = useState(taoViTri);
   // Nạp trước dữ liệu ba tab còn lại khi Trang chủ đã lên: mở tab lần đầu là có nội dung ngay, trượt vào không chớp khung xương.
   useEffect(() => {
     const t = setTimeout(() => { void napTruoc(KHOA_NV_TAB, napNvTab); void napTruoc(KHOA_CA_NHA, napCaNha); }, 1200);
@@ -126,7 +132,7 @@ export default function TabLayout() {
     // về prop activityState ⇒ màn tab vừa rời (vd Chờ duyệt) vẫn GẮN, nằm TRÊN Trang chủ (vùng chứa xếp theo thứ tự tab, bỏ qua zIndex):
     // trong suốt vì nội dung đã trượt ra ngoài nhưng nuốt mọi chạm ⇒ Trang chủ «đứng», không bấm / không cuộn được (TestFlight build 10).
     // Tắt tách màn ⇒ mỗi tab là View thường, màn đang mở zIndex 0 trên các màn khác (-1) ⇒ chạm luôn tới màn đang thấy.
-    <Tabs detachInactiveScreens={false} tabBar={(p) => <ThanhTab {...p} />} screenOptions={({ route }) => {
+    <Tabs detachInactiveScreens={false} tabBar={(p) => <ThanhTab {...p} viTri={viTri} />} screenOptions={({ route }) => {
       const v = viTri(route.name);
       return {
         headerShown: false, sceneStyle: { backgroundColor: M.nen }, transitionSpec: giam ? SPEC_MO : SPEC_TRUOT,
