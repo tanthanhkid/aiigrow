@@ -2059,6 +2059,40 @@ await kichBan("Đổi tab qua lại ×3 rồi về Hôm nay ⇒ vẫn bấm đư
   xet(dau === 0 && sau > 0, `lăn chuột ⇒ Hôm nay cuộn (scrollTop ${dau} → ${sau})`);
 });
 
+// #1528: mở một tab từ màn NGOÀI nhóm tab là đẩy thêm một bản nhóm tab; lùi về bản đầu thì tab đang mở vẫn phải nằm trong khung nhìn (trước đây bản sau kéo
+// Hôm nay của bản đầu ra ngoài mép trái, chỉ còn thanh tab).
+for (const giam of [false, true]) await kichBan(`#1528 Mở tab từ màn khác rồi lùi về ⇒ Hôm nay còn nội dung${giam ? " (Giảm chuyển động)" : ""}`, async () => {
+  // thấy được = điểm giữa chữ nằm trong khung nhìn, trúng đúng nó, và không lớp cha nào trong suốt
+  const thay = async (dau, ms = 6000) => { for (let t = 0; t < ms; t += 200) { if (await js(`[...document.querySelectorAll("div,span")].some((e) => { if (e.children.length || !e.innerText?.trim().startsWith(${JSON.stringify(dau)})) return false;
+    const b = e.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2; if (!b.width || x < 0 || x > innerWidth || y < 0 || y > innerHeight || !e.contains(document.elementFromPoint(x, y))) return false;
+    for (let c = e; c; c = c.parentElement) if (Number(getComputedStyle(c).opacity) < 0.95) return false; return true; })`)) return true; await sleep(200); } return false; };
+  const lui = async () => { await js("history.back()"); await sleep(700); };
+  const HN = HOM_NAY_TAI;
+  kb["GET thong-bao"] = { ...coBan["GET thong-bao"], ds: [tbDong("z1", "canh_bao", "Mở lịch sử dùng máy", "Thử đường", 1, { den: "/man-hinh/c1" }), tbDong("z2", "canh_bao", "Mở danh sách cảnh báo", "Thử đường", 2, { den: "/canh-bao" }),
+    ...coBan["GET thong-bao"].ds] };
+  kb["GET canh-bao"] = { ds: [] }; kb["GET con/c1/da-phat"] = { ds: [] };
+  const moChuong = async () => { await bamChon('[aria-label^="Thông báo"]'); await doi("Thông báo của cả nhà"); };
+  // [tên đường, các bước đi, đường + chữ của tab mở ra, số lần lùi]
+  const DUONG = [
+    ["Ví sao › Quà của con", async () => { await bamDauCo("Tự khoá lúc"); await doi("Ví sao của"); await bamChon('[aria-label^="Quà của"]'); }, "/diem-qua", "Đổi bé ở Hôm nay", 2],
+    ["Thông báo › Chờ duyệt", async () => { await moChuong(); await bam(`${KEN} vừa nộp 3 nhiệm vụ`); }, "/cho-duyet", "Cả nhà", 2],
+    ["Đã dùng gì › Không trừ sao", async () => { await bam("Xem hết ›"); await doi("Không trừ giờ chơi"); await bam("Không trừ giờ chơi"); }, "/chan", "App & web", 2],
+    ["Lịch sử dùng máy › Báo cáo tuần", async () => { await moChuong(); await bam("Mở lịch sử dùng máy"); await doi("Cả tuần"); await bam("Cả tuần"); await doi("Báo cáo tuần"); await bam("Báo cáo tuần"); }, "/bao-cao", "Báo cáo", 3],
+    ["Cảnh báo trống › Xem báo cáo tuần", async () => { await moChuong(); await bam("Mở danh sách cảnh báo"); await doi("Xem báo cáo tuần"); await bam("Xem báo cáo tuần"); }, "/bao-cao", "Báo cáo", 3],
+  ];
+  if (giam) await goi("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  try {
+    for (const [ten, mo, toi, chuTab, lan] of giam ? DUONG.slice(0, 1) : DUONG) {
+      await di("/hom-nay");
+      if (!(await thay(HN))) { xet(false, `${ten}: Hôm nay chưa tải`); continue; }
+      await mo();
+      xet(await thay(chuTab) && (await js("location.pathname")) === toi, `${ten} ⇒ tới ${toi}`);
+      for (let i = 0; i < lan; i++) await lui();
+      xet((await js("location.pathname")) === "/hom-nay" && await thay(HN), `${ten} ⇒ lùi ${lan} lần ⇒ Hôm nay còn nội dung`);
+    }
+  } finally { if (giam) await goi("Emulation.setEmulatedMedia", { features: [] }); }
+});
+
 await kichBan("Báo cáo tuần ⇒ Xuất CSV", async () => {
   await di("/bao-cao");
   xet(await doi("Xuất báo cáo tuần (CSV cho Excel)"), "có nút Xuất báo cáo tuần (CSV)");
