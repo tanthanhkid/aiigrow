@@ -6,7 +6,7 @@ import { I3d } from "../_clay/Icon";
 export const metadata = { title: "Chính sách quyền riêng tư — AiiGrow", description: "Chính sách quyền riêng tư của AiiGrow / Privacy Policy of AiiGrow" };
 
 const EMAIL = "info@aiilab.vn";
-const NGAY_VI = "10/12/2026", NGAY_EN = "December 10, 2026"; // sửa nội dung thì đổi cả hai ngày
+const NGAY_VI = "02/01/2027", NGAY_EN = "January 2, 2027"; // sửa nội dung thì đổi cả hai ngày
 
 export default function ChinhSachRiengTu() {
   return (
@@ -34,7 +34,7 @@ export default function ChinhSachRiengTu() {
         <li><b>Lọc mạng (nếu Ba Mẹ bật):</b> nhật ký tóm tắt theo ngày gồm tên miền, số lần truy vấn và số lần bị chặn của các thiết bị đi qua bộ lọc DNS của gia đình (máy, TV, console); không lưu địa chỉ đầy đủ hay nội dung.</li>
         <li><b>Dữ liệu kỹ thuật:</b> báo cáo lỗi của máy chủ và của ứng dụng, gửi tới nhà cung cấp theo dõi lỗi Sentry để sửa lỗi (có thể kèm thông tin kỹ thuật của yêu cầu gây lỗi, loại máy và phiên bản hệ điều hành).</li>
       </ul>
-      <p>Chúng tôi <b>không</b> thu thập vị trí, danh bạ, tin nhắn hay nội dung các ứng dụng khác của Con.</p>
+      <p>Khi ứng dụng gặp lỗi, báo cáo lỗi có thể kèm khu vực gần đúng (cấp thành phố) suy ra từ địa chỉ mạng. Chúng tôi <b>không</b> dùng định vị GPS và không thu thập danh bạ, tin nhắn hay nội dung các ứng dụng khác của Con.</p>
       </section>
 
       <section className="the">
@@ -92,7 +92,7 @@ export default function ChinhSachRiengTu() {
           <li>Network filtering (if the parent enables it): a daily summary of domain names, query counts and blocked counts for devices using the family DNS filter; no full URLs or content.</li>
           <li>Technical error reports from our server and app, sent to our error-monitoring provider (Sentry) for bug fixing; they may include technical details of the failing request, the device model and the OS version.</li>
         </ul>
-        <p>We do not collect location, contacts, messages, or the content of other apps.</p>
+        <p>When the app hits an error, the error report may include an approximate area (city level) derived from the network address. We do not use GPS location, and we do not collect contacts, messages, or the content of other apps.</p>
         <h2>How we use it</h2>
         <p>Only to run AiiGrow: show parents their child&apos;s device usage, apply the rules they set, manage tasks and rewards, send notifications, and provide support. <b>We do not sell data, show ads, share data for advertising, or use your data to train AI models.</b></p>
         <h2>Storage and retention</h2>
