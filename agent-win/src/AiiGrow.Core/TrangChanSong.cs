@@ -36,6 +36,25 @@ public static class TrangChanSong
     /// <summary>Tab đang xem là /trang-chan còn vé tốt ⇒ không bật hộp nổi, không chuyển tab.</summary>
     public static bool La(string? tieuDe) => Tach(tieuDe) != null;
 
+    private static readonly Regex MauTrang = new(@"^(?:\(\d+\) )?(AiiGrow · [^\u200b\u200c]{1,140})(\u200c\u200b\u200c\u200b)?[\u200b\u200c]{12}(?![\u200b\u200c])(.*)$", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+    private const string TrangKhongTen = "AiiGrow · Trang này chưa được mở";
+
+    /// <summary>#1512: tab đang xem là /trang-chan ở BẤT KỲ trạng thái nào (trang có vé: 16 dấu; trang chữ: 12 dấu) ⇒ giây đứng ở đây không tính cho trang nào.
+    /// Phải có dấu không hiện, đúng câu của trang, và sau dấu chỉ còn tên hồ sơ + tên trình duyệt: «… - YouTube» là trang ngoài chép tiêu đề.</summary>
+    public static bool LaTrangAiiGrow(string? tieuDe)
+    {
+        var m = MauTrang.Match(tieuDe ?? "");
+        if (!m.Success) return false;
+        var chu = m.Groups[1].Value;
+        var dungCau = XetTrang.MienTrangAiiGrow(chu) != null || chu == TrangKhongTen || (m.Groups[2].Success && (Lenh.ContainsKey(chu) || TieuDe.Contains(chu)));
+        if (!dungCau) return false;
+        var duoi = TabDangXem.ChuanHoa("x" + m.Groups[3].Value)[1..];   // «x» giữ chỗ cho tiêu đề để ChuanHoa cắt được tên trình duyệt
+        if (duoi.Length == 0) return true;
+        if (!duoi.StartsWith(" - ", StringComparison.Ordinal)) return false;
+        var hoSo = duoi[3..].Trim();
+        return hoSo.Length <= 40 && !hoSo.Contains(" - ") && !TrangChanWeb.TrangThat.IsMatch(hoSo);
+    }
+
     /// <summary>Con vừa bấm nút mở app trên trang. <c>Khoa</c> đổi theo mỗi lần bấm ⇒ một lần bấm mở app một lần (<see cref="NhipMoApp"/>).</summary>
     public static (LenhMoApp Lenh, string Khoa) DocLenh(string? tieuDe)
         => Tach(tieuDe) is { } t && Lenh.TryGetValue(t.Chu, out var l) ? (l, t.Chu + t.Dau) : (LenhMoApp.Khong, "");

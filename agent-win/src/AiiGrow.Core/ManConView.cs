@@ -85,6 +85,8 @@ public static class ManChanView
     {
         "onedrive.exe", "onedrivestandaloneupdater.exe", "onedriveupdater.exe", "filecoauth.exe", "filesyncconfig.exe", "filesyncshell64.exe",
         "xboxidp.exe", "xboxpcapp.exe", "xboxappservices.exe", "gamebarpresencewriter.exe",
+        // #1532: thành phần của winget / Microsoft Store tự chạy khi cập nhật app ở nền
+        "windowspackagemanagerserver.exe", "storedesktopextension.exe",
     };
 
     /// <summary>#642 / #668: có hiện bảng «chưa được thêm» cho tiến trình này không. Tiến trình nền của Windows / Xbox Game Bar (gamebarftserver…) và tiến trình

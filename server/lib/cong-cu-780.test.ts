@@ -10,7 +10,8 @@ const am = await import("./app-may.ts");
 
 test("#780 công cụ hệ thống: Command Prompt, Registry Editor, Task Manager, Resource Monitor, Remote Desktop, Internet Explorer bị loại", () => {
   for (const [muc, ten] of [["cmd.exe", "Command Prompt"], ["regedit.exe", "Registry Editor"], ["taskmgr.exe", "Task Manager"], ["resmon.exe", "Resource Monitor"],
-    ["mstsc.exe", "Remote Desktop Connection"], ["iexplore.exe", "Internet Explorer"], ["x", "Remote Desktop"]])
+    ["mstsc.exe", "Remote Desktop Connection"], ["iexplore.exe", "Internet Explorer"], ["x", "Remote Desktop"],
+    ["Windowspackagemanagerserver", "Windowspackagemanagerserver"], ["windowspackagemanagerserver.exe", "Windows Package Manager Server"]])
     assert.equal(la.laCongCuHeThong(muc, ten), true, `${muc} ${ten}`);
   for (const [muc, ten] of [["notepad.exe", "Notepad"], ["mspaint.exe", "Paint"], ["msedge.exe", "Microsoft Edge"], ["roblox.exe", "Roblox"]])
     assert.equal(la.laCongCuHeThong(muc, ten), false, `${muc} ${ten}`);

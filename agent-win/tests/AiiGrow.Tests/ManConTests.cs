@@ -49,10 +49,27 @@ public class ManConTests
     [InlineData("OneDrive.exe", false)]     // #668
     [InlineData("onedrive", false)]
     [InlineData("XboxIdp.exe", false)]
+    [InlineData("WindowsPackageManagerServer.exe", false)]   // #1532
+    [InlineData("Windowspackagemanagerserver", false)]
+    [InlineData("StoreDesktopExtension.exe", false)]
+    [InlineData("storedesktopextension", false)]
+    [InlineData("winstore.app.exe", true)]   // con tự mở Microsoft Store
+    [InlineData("powershell.exe", true)]
+    [InlineData("regedit.exe", true)]
     [InlineData("capcut.exe", true)]
     [InlineData("taskmgr.exe", true)]
     [InlineData(null, true)]
     public void CoHienBang_TienTrinhNenKhongBatBang_Issue642(string? id, bool mong) => Assert.Equal(mong, ManChanView.CoHienBang(id));
+
+    [Theory]
+    [InlineData("windowspackagemanagerserver.exe")]
+    [InlineData("storedesktopextension.exe")]
+    public void TienTrinhCuaStore_ChiBoHop_KhongTuChoPhep_Issue1532(string exe)
+    {
+        var khong = new HashSet<string>();
+        Assert.True(ProcessGuard.ShouldClose(@"C:\Users\be\AppData\Local\X\" + exe, khong, khong, new[] { @"C:\Program Files\AiiGrow" }, @"C:\Windows"));
+        Assert.True(CongCuHeThongView.La(exe, null));
+    }
 
     [Fact]
     public void OneDriveChayNgam_VanBiDongNhungKhongBatBang_Issue668()

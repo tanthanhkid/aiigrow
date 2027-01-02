@@ -54,3 +54,16 @@ test("/trang-chan không gửi Referer; ô lý do không nằm trong form, khôn
   const src = readFileSync(new URL("../app/trang-chan/TrangXin.tsx", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
   assert.doesNotMatch(src, /<form|autoFocus|onKeyDown|type="submit"/);
 });
+
+test("#1512: tiêu đề của MỌI trạng thái đều nằm trong danh sách agent nhận ra (không thì con đứng ở trang chờ vẫn bị tính phút), và tab chỉ đặt tiêu đề kèm dấu", () => {
+  const cs = readFileSync(new URL("../../agent-win/src/AiiGrow.Core/TrangChanSong.cs", import.meta.url), "utf8");
+  const MOI = { chua_xin: 1, dang_cho: 1, dong_y: 1, chua_cho: 1, het_sao: 1, da_xin_vay: 1, cho_vay: 1, dang_mo: 1, gioi_han: 1 } satisfies Record<TrangThaiTrang["trangThai"], 1>;
+  for (const x of Object.keys(MOI) as TrangThaiTrang["trangThai"][]) {
+    const td = manCua(t(x)).tieuDeTab;
+    assert.ok(td === tieuDeTrangChan("youtube.com") || cs.includes(`"${td}"`), `${x}: «${td}» thiếu ở TrangChanSong.cs`);
+  }
+  for (const td of [...Object.values(MO_APP), tieuDeTrangChan(null)]) assert.ok(cs.includes(`"${td}"`), td);
+  const src = readFileSync(new URL("../app/trang-chan/TrangXin.tsx", import.meta.url), "utf8");
+  assert.match(src, /document\.title = tieuDeTab \? tieuDeTab \+ dauSong\(Date\.now\(\)\) : tieuDeGoc\.current/);
+  assert.match(src, /const t = MO_APP\[muc\] \+ dauSong\(Date\.now\(\)\)/);
+});

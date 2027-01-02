@@ -18,6 +18,10 @@ public sealed class TabDangXem
     private readonly Dictionary<(string Ngay, string TieuDe), double> _giay = new();   // CHỈ trong RAM: tiêu đề tab không bao giờ ghi đĩa
     private readonly Dictionary<(string Ngay, string Mien), double> _mien = new();     // tiêu đề đã quy được ⇒ tên miền + giây (phần duy nhất được lưu tệp)
 
+    /// <summary>#1512: giây đứng ở trang /trang-chan hoặc trang lỗi chặn. Để riêng: không tra được trang thì KHÔNG rơi vào <see cref="GiayChuaQuyDuoc"/> (con chưa xem
+    /// gì). Vẫn tra lịch sử: trang ngoài đặt tiêu đề giống hệt có lượt ghé ở tên miền của nó ⇒ tính cho trang đó.</summary>
+    private readonly Dictionary<(string Ngay, string TieuDe), double> _chan = new();
+
     public static bool LaTrinhDuyet(string? appId) => appId != null && TrinhDuyet.Contains(appId.Trim().ToLowerInvariant());
 
     /// <summary>#741: trình duyệt nhận chính sách URLBlocklist (có trang lỗi chặn) — dùng để nhận trang chặn và chuyển tab. Cùng danh sách <see cref="TrinhDuyet"/>.</summary>
@@ -35,13 +39,23 @@ public sealed class TabDangXem
     }
 
     /// <summary>Một nhịp: tiền cảnh là <paramref name="appId"/> với cửa sổ <paramref name="tieuDe"/>, đã trôi <paramref name="giay"/> giây. Không phải trình duyệt ⇒ bỏ.</summary>
-    public void Ghi(string ngay, string? appId, string? tieuDe, double giay)
+    /// <param name="trangLoiChan">Tab là trang lỗi chặn của trình duyệt (<see cref="TrangChanVi.LaTrangLoiChan"/>).</param>
+    public void Ghi(string ngay, string? appId, string? tieuDe, double giay, bool trangLoiChan = false)
     {
         if (giay <= 0 || !LaTrinhDuyet(appId)) return;
         var t = ChuanHoa(tieuDe);
         if (t.Length == 0) return;
-        lock (_khoa) { _giay[(ngay, t)] = (_giay.TryGetValue((ngay, t), out var c) ? c : 0) + giay; _tong += giay; }
+        var chan = trangLoiChan || TrangChanSong.LaTrangAiiGrow(tieuDe);
+        if (chan) t = BoDau(t);   // dấu giờ đổi mỗi lần đặt tiêu đề ⇒ bỏ đi để cùng một câu là một dòng
+        lock (_khoa)
+        {
+            var so = chan ? _chan : _giay;
+            so[(ngay, t)] = (so.TryGetValue((ngay, t), out var c) ? c : 0) + giay;
+            _tong += giay;
+        }
     }
+
+    private static string BoDau(string s) => s.Replace("\u200b", "").Replace("\u200c", "");
 
     private readonly Dictionary<(string Ngay, string TieuDe), int> _lanChuaQuy = new();   // #803: số lần chốt mà tiêu đề vẫn chưa quy được
     /// <summary>#803: sau ngần này lần chốt vẫn chưa quy được tiêu đề ⇒ coi là không quy được (InPrivate, trang nội bộ, tiêu đề lạ) và tính theo trang ghé gần nhất.</summary>
@@ -66,11 +80,25 @@ public sealed class TabDangXem
     /// chưa quy được ⇒ giữ lại thử lần sau (trang mới chưa vào lịch sử).</summary>
     public void Chot(IEnumerable<WebVisit> visits)
     {
-        List<string> tieu;
-        lock (_khoa) { if (_giay.Count == 0) return; tieu = _giay.Keys.Select(k => k.TieuDe).Distinct().ToList(); }
-        var quy = QuyTungTieuDe(tieu, visits);   // dựng từ điển tiêu đề NGOÀI khoá — không chặn nhịp đếm giờ
+        List<string> tieu, tieuChan;
         lock (_khoa)
         {
+            if (_giay.Count == 0 && _chan.Count == 0) return;
+            tieu = _giay.Keys.Select(k => k.TieuDe).Distinct().ToList();
+            tieuChan = _chan.Keys.Select(k => k.TieuDe).Distinct().ToList();
+        }
+        // dựng từ điển tiêu đề NGOÀI khoá — không chặn nhịp đếm giờ
+        var ds = visits as IReadOnlyCollection<WebVisit> ?? visits.ToList();
+        var quy = tieu.Count == 0 ? new Dictionary<string, string>() : QuyTungTieuDe(tieu, ds);
+        var quyChan = tieuChan.Count == 0 ? new Dictionary<string, string>() : QuyTrangChan(tieuChan, ds);
+        lock (_khoa)
+        {
+            foreach (var k in _chan.Keys.ToList())
+            {
+                if (!quyChan.TryGetValue(k.TieuDe, out var mien)) continue;
+                _mien[(k.Ngay, mien)] = (_mien.TryGetValue((k.Ngay, mien), out var c) ? c : 0) + _chan[k];
+                _chan.Remove(k);
+            }
             foreach (var k in _giay.Keys.ToList())
             {
                 if (!quy.TryGetValue(k.TieuDe, out var mien)) { _lanChuaQuy[k] = (_lanChuaQuy.TryGetValue(k, out var n) ? n : 0) + 1; continue; }
@@ -79,6 +107,15 @@ public sealed class TabDangXem
                 _giay.Remove(k);
             }
         }
+    }
+
+    /// <summary>Như <see cref="QuyTungTieuDe"/> cho các tiêu đề đã bỏ dấu không hiện. Chỉ xét lượt ghé có chứa một trong các tiêu đề đó: phần lớn lịch sử không liên quan.</summary>
+    private static Dictionary<string, string> QuyTrangChan(List<string> tieuDe, IEnumerable<WebVisit> visits)
+    {
+        var dau = tieuDe.Select(t => t.Split(" - ")[0]).Where(d => d.Length > 0).Distinct().ToList();
+        var lien = visits.Where(v => v.TieuDe != null).Select(v => v with { TieuDe = BoDau(v.TieuDe!) })
+            .Where(v => dau.Any(d => v.TieuDe!.Contains(d, StringComparison.OrdinalIgnoreCase)));
+        return QuyTungTieuDe(tieuDe, lien);
     }
 
     /// <summary>#803: giây của tiêu đề đã chốt <see cref="SoLanChotBoCho"/> lần mà vẫn không quy được ra tên miền, cộng theo ngày. Không bỏ rơi: để
@@ -102,7 +139,7 @@ public sealed class TabDangXem
     /// <summary>Ngày đã có dữ liệu tab (đã quy hoặc còn chờ quy).</summary>
     public HashSet<string> NgayDaGhi()
     {
-        lock (_khoa) return _giay.Keys.Select(k => k.Ngay).Concat(_mien.Keys.Select(k => k.Ngay)).ToHashSet();
+        lock (_khoa) return _giay.Keys.Select(k => k.Ngay).Concat(_chan.Keys.Select(k => k.Ngay)).Concat(_mien.Keys.Select(k => k.Ngay)).ToHashSet();
     }
 
     /// <summary>Bỏ ngày cũ hơn <paramref name="giuTu"/> (yyyy-MM-dd, so chuỗi) — sổ không phình mãi.</summary>
@@ -111,6 +148,7 @@ public sealed class TabDangXem
         lock (_khoa)
         {
             foreach (var k in _giay.Keys.Where(k => string.CompareOrdinal(k.Ngay, giuTu) < 0).ToList()) { _giay.Remove(k); _lanChuaQuy.Remove(k); }
+            foreach (var k in _chan.Keys.Where(k => string.CompareOrdinal(k.Ngay, giuTu) < 0).ToList()) _chan.Remove(k);
             foreach (var k in _mien.Keys.Where(k => string.CompareOrdinal(k.Ngay, giuTu) < 0).ToList()) _mien.Remove(k);
         }
     }
