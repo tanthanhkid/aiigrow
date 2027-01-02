@@ -381,7 +381,7 @@ public sealed class AgentWorker : BackgroundService
             && CocCoc.DuocTinh(exe, () => WindowsProcessControl.DuongDanTheoTen(phienCon, CocCoc.Exe));   // #1476: «browser.exe» không phải Cốc Cốc
         _rt.DatTabDem(duoc ? exe : null);
         if (!duoc) return false;
-        _rt.TabXem.Ghi(NgayGiaDinh.Cua(now.ToLocalTime(), _rt.Usage.Tz), exe, tieuDe, elapsed);
+        _rt.TabXem.Ghi(NgayGiaDinh.Cua(now.ToLocalTime(), _rt.Usage.Tz), exe, tieuDe, elapsed, _rt.LaTrangLoiChan(tieuDe));
         return true;
     }
 

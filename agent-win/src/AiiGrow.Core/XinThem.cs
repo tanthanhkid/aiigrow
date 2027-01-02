@@ -53,7 +53,7 @@ public static class CongCuHeThongView
 {
     private static readonly HashSet<string> Muc = new(StringComparer.OrdinalIgnoreCase) { "mstsc.exe", "iexplore.exe", "taskmgr.exe", "resmon.exe", "perfmon.exe", "eventvwr.exe", "taskschd.msc", "compmgmt.msc", "devmgmt.msc", "diskmgmt.msc", "services.msc",
         "cmd.exe", "powershell.exe", "pwsh.exe", "wt.exe", "conhost.exe", "regedit.exe", "mmc.exe", "msiexec.exe", "charmap.exe", "git-bash.exe", "git-cmd.exe",
-        "storedesktopextension.exe", "gamebar.exe", "gamebarftserver.exe", "rstmwservice.exe", "msconfig.exe", "dxdiag.exe", "control.exe", "winver.exe", "wscript.exe", "cscript.exe" };
+        "storedesktopextension.exe", "windowspackagemanagerserver.exe", "gamebar.exe", "gamebarftserver.exe", "rstmwservice.exe", "msconfig.exe", "dxdiag.exe", "control.exe", "winver.exe", "wscript.exe", "cscript.exe" };
     private static readonly string[] Ten = { "command prompt", "task manager", "remote desktop", "remote desktop connection", "internet explorer", "resource monitor", "performance monitor",
         "registry editor", "device manager", "task scheduler", "event viewer", "disk cleanup", "system configuration", "character map", "windows powershell", "windows terminal" };
 

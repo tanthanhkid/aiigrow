@@ -1048,6 +1048,9 @@ public sealed class AgentRuntime
         }
     }
 
+    /// <summary>#1512: tab có tiêu đề này là trang lỗi chặn của trình duyệt, theo luật đang áp vào trình duyệt.</summary>
+    public bool LaTrangLoiChan(string? tieuDe) => TrangChanVi.LaTrangLoiChan(tieuDe, WebChanDangAp, WebChoDangAp, WebChiChoPhepDangAp, WebMayChuDangAp);
+
     /// <summary>Con xem trang «Tính phút» ⇒ trừ sao tại máy như app, không chờ máy chủ (nhắc sắp hết, đếm ngược, mất mạng vẫn hết sao đúng lúc).</summary>
     public void DemWeb(DateTimeOffset now, double giay, string? con)
     {

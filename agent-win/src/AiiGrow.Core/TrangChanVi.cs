@@ -52,6 +52,10 @@ public static class TrangChanVi
         return m.Length > 0 && HostTrangLoi(tieuDe) is { } s && (s == m || s.EndsWith("." + m, StringComparison.Ordinal));
     }
 
+    /// <summary>#1512: tab đang xem là trang lỗi chặn của trình duyệt (tiêu đề = địa chỉ một trang luật đang chặn) ⇒ con chưa xem được gì.</summary>
+    public static bool LaTrangLoiChan(string? tieuDe, IEnumerable<string>? webChan, IEnumerable<string>? webCho, bool chiChoPhep, string? mayChu)
+        => TrangChanWeb.TimMien(tieuDe, webChan, webCho, chiChoPhep, mayChu) is { } m && VanLaTrangChan(tieuDe, m);
+
     /// <summary>#1487: con vào địa chỉ có «www.» ⇒ báo cho trang chặn biết, nút «Vào» đưa về đúng địa chỉ đó (có trang chỉ chạy ở «www.»). Chỉ là một cờ:
     /// tên miền của vé không đổi.</summary>
     public static string GiuWww(string url, string? tieuDe, string? mien)
