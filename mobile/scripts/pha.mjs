@@ -34,8 +34,17 @@ const thoat = (loi) => { if (dsTreo.length) { console.log(`\nTREO ${dsTreo.lengt
 // ---------------------------------------------------------------- web tĩnh (SPA: đường lạ → index.html)
 const LOAI = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json",
   ".ttf": "font/ttf", ".woff2": "font/woff2", ".webp": "image/webp", ".svg": "image/svg+xml" };
-const may = http.createServer((req, res) => {
+/** #1529 giả hỏng khối JS: `{ mau, kieu, con }` — tệp khớp `mau` bị hỏng `con` lượt tới. kieu: «rong» 200 mà thân rỗng · «html» máy chủ đã bỏ bản cũ, trả index.html · «cham» về trễ. */
+let khoiHong = null;
+const may = http.createServer(async (req, res) => {
   const p = decodeURIComponent((req.url ?? "/").split("?")[0]);
+  const hong = khoiHong && p.startsWith("/_expo/") && khoiHong.mau.test(p) && khoiHong.con > 0 ? khoiHong : null;
+  if (hong) {
+    hong.con--; hong.so = (hong.so ?? 0) + 1;
+    if (hong.kieu === "rong") { res.writeHead(200, { "content-type": "text/javascript", "cache-control": "no-store" }); res.end(""); return; }
+    if (hong.kieu === "html") { res.writeHead(200, { "content-type": "text/html", "x-content-type-options": "nosniff", "cache-control": "no-store" }); res.end(readFileSync(join(DIR, "index.html"))); return; }
+    await sleep(2500);   // «cham»: chờ rồi trả tệp thật ở dưới
+  }
   let f = join(DIR, p);
   if (!existsSync(f) || statSync(f).isDirectory()) f = join(DIR, "index.html");
   res.writeHead(200, { "content-type": LOAI[extname(f)] ?? "application/octet-stream" });
@@ -2102,6 +2111,34 @@ await kichBan("Báo cáo tuần ⇒ Xuất CSV", async () => {
   xet(await doi("Xuất báo cáo tuần (CSV cho Excel)"), "có nút Xuất báo cáo tuần (CSV)");
   await bam("Xuất báo cáo tuần (CSV cho Excel)");
   xet(await choGoi((x) => x.d === "con/c1/bao-cao/csv"), "tải CSV từ máy chủ");
+});
+
+await kichBan("#1529 Khối JS của màn về hỏng ⇒ tự nạp lại; hỏng mãi ⇒ câu báo + «Thử lại», không trắng trang, không tự tải lại vòng vòng", async () => {
+  const VI = "Ví sao của", LOI = "Chưa tải được màn này";
+  const moVi = async (hong) => { khoiHong = null; await goi("Network.clearBrowserCache"); await di("/hom-nay"); await doi(HOM_NAY_TAI); khoiHong = { mau: /\/\[con\]-/, ...hong }; await bamDauCo("Tự khoá lúc"); };
+  try {
+    await moVi({ kieu: "rong", con: 1 });
+    xet(await doi(VI) && khoiHong.so === 1, "tệp về rỗng một lần ⇒ tự nạp lại, Ví sao mở được");
+    await moVi({ kieu: "cham", con: 1 });
+    await sleep(900);
+    const luc1 = await chu();
+    xet(!!luc1?.includes("Đang tải…") && !luc1.includes(LOI), `mạng chậm: đang chờ khối thì hiện «Đang tải…» («${luc1?.slice(0, 40)}»)`);
+    xet(await doi(VI) && !(await chu()).includes("Đang tải…"), "mạng chậm: khối về ⇒ Ví sao mở, hết «Đang tải…»");
+    for (const kieu of ["rong", "html"]) {
+      await moVi({ kieu, con: 99 });
+      xet(await doi(LOI) && (await chu()).includes("Thử lại"), `${kieu === "rong" ? "tệp luôn rỗng" : "máy chủ đã bỏ bản cũ (trả index.html)"} ⇒ câu báo + «Thử lại»`);
+      const so = khoiHong.so; await sleep(2500);
+      xet(khoiHong.so === so && so === 3 && (await chu()).includes(LOI), `dừng sau 3 lượt nạp, không tự tải lại (${so} → ${khoiHong.so})`);
+      khoiHong = null; await bam("Thử lại");
+      xet(await doi(VI), "tải được rồi ⇒ bấm «Thử lại» mở đúng màn đang xem");
+    }
+    // lỗi trong màn (không phải thiếu mã): dựng lại màn là đủ, không tải lại trang
+    const vi = kb["GET con/c1/vi-sao"];
+    await di("/hom-nay"); await doi(HOM_NAY_TAI); kb["GET con/c1/vi-sao"] = { ...vi, lichSu: 5, so: 5, phieu: null }; await js("window.__cu = 1"); await bamDauCo("Tự khoá lúc");
+    xet(await doi("Màn này đang bị lỗi"), "màn lỗi lúc dựng ⇒ câu báo, không trắng trang");
+    kb["GET con/c1/vi-sao"] = vi; await bam("Thử lại");
+    xet(await doi(VI) && (await js("window.__cu")) === 1, "dữ liệu đúng lại ⇒ «Thử lại» dựng lại màn, không tải lại trang");
+  } finally { khoiHong = null; }
 });
 
 await kichBan("#1283 Cài đặt thông báo: không còn «Giờ yên lặng»; bật / tắt nhóm ⇒ lưu không gửi yenLang, báo đã tắt", async () => {
