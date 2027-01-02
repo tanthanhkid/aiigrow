@@ -9,6 +9,9 @@ const TEN_APP: Record<string, string> = {
   solitairecollection: "Solitaire Collection", photos: "Ảnh",
   onedrive: "OneDrive", mspaint: "Paint", paint: "Paint", notepad: "Notepad", snippingtool: "Snipping Tool", taskmgr: "Task Manager",
   onenote: "OneNote", msteams: "Teams", teams: "Teams", msedge: "Edge", edge: "Edge", explorer: "File Explorer",
+  // #1527: gói Store kèm Windows mà máy không giải được tên hiển thị («WindowsMaps», «QuickAssist»)
+  windowsmaps: "Bản đồ Windows", quickassist: "Quick Assist", corporationiiquickassist: "Quick Assist", clipchampclipchamp: "Clipchamp", bingnews: "Tin tức", bingsports: "Thể thao",
+  bingfinance: "Tài chính", gamingapp: "Xbox", windowssoundrecorder: "Ghi âm", windowsnotepad: "Notepad", windowsterminal: "Windows Terminal", windowsstore: "Microsoft Store",
   winword: "Word", excel: "Excel", powerpnt: "PowerPoint", graphstudionext: "GraphStudioNext", graphstudionext64: "GraphStudioNext",
 };
 

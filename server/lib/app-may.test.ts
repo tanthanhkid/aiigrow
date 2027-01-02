@@ -218,7 +218,7 @@ test("#508 app Con cài MỚI sau danh sách đầu ⇒ «Cần Ba Mẹ để ý
   assert.match(moi[0].tieu, /Phi cài 1 app mới/);
   assert.match(moi[0].phu, /Geometry Dash/);
   assert.equal(moi[0].so, 1);
-  assert.ok(moi[0].den.startsWith("/ung-dung/them?con="));
+  assert.equal(moi[0].den, `/ung-dung/${mayId}?loc=moi`);   // #1526: đúng danh sách app mới của máy
   assert.equal((await canDeY(fam)).soChuong, (await canDeY(fam)).ds.length, "số chuông = số mục, gồm app_moi");
   // Ba Mẹ xếp game vào «Không tính phút» ⇒ hết báo
   const dat = await goiBm(`may/${mayId}/ung-dung/dat`, tokBm, { khoa: GAME.khoa, trangThai: "khong_tinh_phut" });

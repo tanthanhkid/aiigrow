@@ -11,9 +11,11 @@ import { one, q, tx, type Q } from "./db.ts";
 import type { May } from "./gia-dinh.ts";
 import { LoiNghiepVu } from "./loi.ts";
 import { allowlistHieuLuc, boMucCaNha, boMucChoCon, boTrangHocAo, chuanMuc, khoaTenApp, laAppAiiGrow, laAppHocTuDong, laCongCuHeThong, laTrinhDuyet, datLuat, dsLuat, khoaSo,
-  luatHienCo, SQL_THE_LOAI, theLoaiApp, xongLoiXinTheoMuc, NHOM_GT, type LoaiMuc } from "./luat-app.ts";
+  laTienTrinhNenWindows, luatHienCo, SQL_THE_LOAI, theLoaiApp, xongLoiXinTheoMuc, NHOM_GT, type LoaiMuc } from "./luat-app.ts";
 import type { NhomDs } from "./chan-co-ban.ts";
 import { kieuMuc } from "./chinh-sach.ts";
+import { laAppKemWindows } from "./app-kem-windows.ts";
+import { tenAppDep } from "./ten-app.ts";
 import { idConMay } from "./may-nhieu-con.ts";
 import { congNgay, gioDiaPhuong } from "./gio.ts";
 
@@ -91,6 +93,33 @@ async function ghiApp(t: Q, mayId: string, ds: AppSach[]) {
   return tat.length;
 }
 
+type DongCu = { khoa: string; muc: string; ten: string; luc: string };
+const laStore = (khoa: string) => khoa.startsWith("appx:");
+const IT_NHAT_STORE = 3;      // Windows luôn có nhiều gói Store; dưới mức này mà mất hết thì có thể là gỡ thật
+
+/** #1527: app ĐÃ có trên máy mà chỉ đổi dòng ⇒ ghi lúc thấy lần đầu thật vào `goc_luc` (dsAppMoi đọc), để không thành «con cài app mới». Chỉ hai ca chắc chắn:
+ *  • đổi `khoa` — cùng định danh + cùng tên, dòng cũ mất và dòng mới vào trong CÙNG một lần gửi (app tự cập nhật sang thư mục bản mới, AiiGrow bản mới đổi cách ghi đường dẫn);
+ *  • máy đọc danh sách gói Store bị lỗi / quá giờ ⇒ gửi lên KHÔNG còn gói Store nào, lần sau có lại: nhớ mốc cũ ở devices.app_vang, trả lại khi gói đó về.
+ *  App chưa từng có trên máy ⇒ luôn là mới, kể cả khi vào cùng lượt với nhiều app khác (không nuốt app con cài thật).
+ *  KHÔNG sửa `dau_luc`: dong-y-mot-lan.ts dùng nó để quyết có tự mở app của bộ cài hay không. → app_vang mới. */
+async function giuMocCu(t: Q, may: Pick<May, "id" | "platform">, truoc: DongCu[], sau: Set<string>, gui: AppSach[], vang: Record<string, string>) {
+  const coTruoc = new Set(truoc.map((a) => a.khoa)), mat = truoc.filter((a) => !sau.has(a.khoa));
+  const cung = (a: { muc: string; ten: string }) => `${a.muc.toLowerCase()}|${a.ten.trim().toLowerCase()}`;
+  const theoApp = new Map<string, string>();
+  for (const a of mat) { const co = theoApp.get(cung(a)); if (!co || a.luc < co) theoApp.set(cung(a), a.luc); }
+  const giu = new Map<string, string>();
+  for (const a of gui) {
+    const luc = coTruoc.has(a.khoa) ? undefined : Object.hasOwn(vang, a.khoa) ? vang[a.khoa] : theoApp.get(cung(a));
+    if (luc) giu.set(a.khoa, luc);
+  }
+  if (giu.size) await t(`update app_may a set goc_luc = x.luc::timestamptz from unnest($2::text[], $3::text[]) as x(khoa, luc) where a.device_id = $1 and a.khoa = x.khoa`,
+    [may.id, [...giu.keys()], [...giu.values()]]);
+  if (may.platform !== "windows" || [...sau].some(laStore)) return null;      // đọc được gói Store ⇒ hết việc nhớ (gói gỡ thật rồi cài lại sau này là mới)
+  const store = mat.filter((a) => laStore(a.khoa));
+  const nho = { ...vang, ...(store.length >= IT_NHAT_STORE ? Object.fromEntries(store.map((a) => [a.khoa, a.luc])) : {}) };
+  return Object.keys(nho).length ? nho : null;
+}
+
 /** Agent gửi danh sách app (đủ hoặc phần đổi). Phần đổi chỉ nhận khi `bamTruoc` khớp bam máy chủ đang giữ — lệch ⇒ 409 «can_gui_du». */
 export async function nhanDanhSachApp(may: May, b: Record<string, unknown>) {
   const bam = typeof b.bam === "string" && BAM.test(b.bam) ? b.bam.toLowerCase() : null;
@@ -102,9 +131,14 @@ export async function nhanDanhSachApp(may: May, b: Record<string, unknown>) {
   return tx(async (t) => {
     // khoá theo máy: hai lượt gửi chồng nhau (dịch vụ khởi động lại) không đan xen xoá/ghi
     await t(`select pg_advisory_xact_lock(hashtext($1))`, [`app-may:${may.id}`]);
-    const cu = (await t<{ app_bam: string | null }>(`select app_bam from devices where id = $1`, [may.id]))[0];
+    const cu = (await t<{ app_bam: string | null; app_vang: Record<string, string> | null }>(`select app_bam, app_vang from devices where id = $1`, [may.id]))[0];
+    // dau_luc null = có từ trước #508 ⇒ coi như rất cũ
+    const dongCu = (await t<Omit<DongCu, "luc"> & { luc: Date }>(`select khoa, muc, ten, coalesce(goc_luc, dau_luc, to_timestamp(0)) as luc from app_may where device_id = $1`, [may.id]))
+      .map((a): DongCu => ({ ...a, luc: new Date(a.luc).toISOString() }));
+    const sau = new Set(du ? [] : dongCu.map((a) => a.khoa));       // khoa còn trên máy sau lần gửi này
+    let gui: AppSach[];
     if (du) {
-      const ds = lay(b.ds);
+      const ds = gui = lay(b.ds);
       // giữ dòng còn trên máy (để giữ icon theo iconBam khi lần gửi đủ không kèm ảnh), xoá dòng đã gỡ
       await t(`delete from app_may where device_id = $1 and not (khoa = any($2::text[]))`, [may.id, ds.map((a) => a.khoa)]);
       await ghiApp(t, may.id, ds);
@@ -113,11 +147,15 @@ export async function nhanDanhSachApp(may: May, b: Record<string, unknown>) {
       if (!cu?.app_bam || cu.app_bam !== truoc) throw new LoiNghiepVu("can_gui_du", "Máy chủ cần danh sách đầy đủ", 409);
       const bo = (Array.isArray(b.bo) ? b.bo : []).slice(0, TOI_DA_APP).map((x) => (giuHoa ? chu(x, 300) : chu(x, 300)?.toLowerCase())).filter((x): x is string => !!x);
       if (bo.length) await t(`delete from app_may where device_id = $1 and khoa = any($2::text[])`, [may.id, bo]);
-      await ghiApp(t, may.id, lay(b.them));
+      for (const k of bo) sau.delete(k);
+      await ghiApp(t, may.id, gui = lay(b.them));
       // vượt trần sau khi cộng phần đổi ⇒ đòi gửi đủ (danh sách đủ đã cắt ở TOI_DA_APP)
       const n = (await t<{ n: number }>(`select count(*)::int as n from app_may where device_id = $1`, [may.id]))[0].n;
       if (n > TOI_DA_APP) throw new LoiNghiepVu("can_gui_du", "Máy chủ cần danh sách đầy đủ", 409);
     }
+    for (const a of gui) sau.add(a.khoa);
+    const vang = await giuMocCu(t, may, dongCu, sau, gui, cu?.app_vang ?? {});
+    if (vang || cu?.app_vang) await t(`update devices set app_vang = $2::text::jsonb where id = $1`, [may.id, vang && JSON.stringify(vang)]);
     const n = (await t<{ n: number }>(`select count(*)::int as n from app_may where device_id = $1`, [may.id]))[0].n;
     // mốc «danh sách đầu» chỉ đặt khi máy đã gửi ≥ 1 app (danh sách rỗng / lỗi quét không làm mọi app về sau thành «mới cài»)
     await t(`update devices set app_bam = $2, app_luc = now(), app_dau_luc = case when $3::int > 0 then coalesce(app_dau_luc, now()) else app_dau_luc end where id = $1`, [may.id, bam, n]);
@@ -188,6 +226,37 @@ export function trangThaiApp(mucTho: string, con: string, luat: LuatGon[], allow
   return { trangThai: tt, nhom: r.loai === "giai_tri" ? r.nhom : null, nhomDs: nhomDsCua(tt), theoCaNha: !r.child_id && !!con, tamThoi: !!r.het };
 }
 
+type AppMoiMay = { mayId: string; tenMay: string; conId: string | null; tenCon: string | null; luc: string; ds: { khoa: string; ten: string }[] };
+/** #508 / #1526 / #1527: app Con CÀI MỚI trên từng máy — MỘT hàm cho mọi chỗ: dòng «cài N app mới» (can-de-y.ts ⇒ chuông, Trang chủ, Chờ duyệt) và danh sách
+ *  «App mới» mà dòng đó mở ra (dsAppMay › `moi`) ⇒ số luôn bằng số app liệt kê.
+ *  Máy chủ thấy app sau danh sách đầu tiên của máy (cách ≥ 2 phút), trong 14 ngày, chưa được Ba Mẹ xếp; không phải app hệ thống / tiến trình nền / chính AiiGrow /
+ *  app đi kèm Windows. App có trong danh sách đầu (lúc ghép máy) KHÔNG tính — Ba Mẹ xếp ở bước App của Lần đầu.
+ *  Máy dùng chung: xếp cho một bé của máy (hoặc cả nhà) là đã xếp — bé khác muốn dùng thì xin, không giữ dòng báo mãi. */
+export async function dsAppMoi(fam: string, now = new Date()): Promise<AppMoiMay[]> {
+  const rows = await q<{ device_id: string; khoa: string; ten: string; muc: string; luc: Date; ten_may: string; nen: string; child_id: string | null; dung_chung: boolean; ten_con: string | null }>(
+    `select a.device_id, a.khoa, a.ten, a.muc, coalesce(a.goc_luc, a.dau_luc) as luc, d.name as ten_may, d.platform as nen, d.child_id, d.dung_chung, c.ten as ten_con
+       from app_may a join devices d on d.id = a.device_id left join children c on c.id = d.child_id
+      where d.family_id = $1 and d.app_dau_luc is not null and coalesce(a.goc_luc, a.dau_luc) > d.app_dau_luc + interval '2 minutes'
+        and coalesce(a.goc_luc, a.dau_luc) > $2 order by luc desc, lower(a.ten), a.khoa`, [fam, new Date(now.getTime() - 14 * 86_400_000)]);
+  // #727: tiến trình nền không phải app Con cài
+  const ung = rows.filter((r) => !laAppAiiGrow(r.muc) && !laTienTrinhNenWindows(r.muc) && !laCongCuHeThong(r.muc, r.ten) && !(r.nen === "windows" && laAppKemWindows(r.muc)));
+  if (!ung.length) return [];
+  const luat = boTrangHocAo(await dsLuat(fam));   // #1394: mục web ảo «edu» không xếp app
+  const allow = allowlistHieuLuc();
+  const beChung = new Map<string, string[]>();
+  if (ung.some((r) => r.dung_chung)) for (const r of await q<{ device_id: string; child_id: string }>(`select device_id, child_id from device_children where family_id = $1`, [fam]))
+    beChung.set(r.device_id, [...(beChung.get(r.device_id) ?? []), r.child_id]);
+  const theoMay = new Map<string, AppMoiMay>();
+  for (const r of ung) {
+    const be = r.dung_chung ? ["", ...(beChung.get(r.device_id) ?? [])] : [r.child_id ?? ""];
+    if (be.some((c) => trangThaiApp(r.muc, c, luat, allow, r.ten).trangThai !== "chua_xep")) continue;
+    const m = theoMay.get(r.device_id) ?? { mayId: r.device_id, tenMay: r.ten_may, conId: r.child_id, tenCon: r.ten_con, luc: new Date(r.luc).toISOString(), ds: [] };
+    m.ds.push({ khoa: r.khoa, ten: tenAppDep(r.muc, r.ten) });
+    theoMay.set(r.device_id, m);
+  }
+  return [...theoMay.values()];
+}
+
 async function mayCua(fam: string, mayId: string) {
   const may = await one<May & { app_luc: Date | null; app_yeu_cau: Date | null }>(`select * from devices where id = $1 and family_id = $2`, [mayId, fam]);
   if (!may) throw new LoiNghiepVu("khong_thay", "Không thấy thiết bị", 404);
@@ -226,13 +295,15 @@ async function phutDung30Ngay(fam: string, mayId: string, con: string, now: Date
  *  KHÔNG đổi cách tính trạng thái. Không gửi ⇒ không đọc `usage`, không có `phutDung`. */
 export async function dsAppMay(fam: string, mayId: string, chon?: string | null, gon = false, phutCon?: string | null, now = new Date()) {
   const may = await mayCua(fam, mayId);
-  const [rows, luat, be, phut] = await Promise.all([
+  const [rows, luat, be, phut, appMoi] = await Promise.all([
     // #560: chọn cột cụ thể; `gon` ⇒ KHÔNG kéo cột icon (base64 5–25 KB/app) — app tải lười từng icon qua GET may/:id/icon/:bam
     q<DongApp>(`select khoa, muc, ten, nguon, nha_phat_hanh, team_id, duong_dan, phien_ban, icon_bam${gon ? "" : ", icon"} from app_may where device_id = $1 order by lower(ten), khoa`, [may.id]),
     dsLuat(fam).then(boTrangHocAo),   // #1394: mục web ảo «edu» không áp cho app (gói «com.x.edu»)
     beDatLuat(may, chon),
     phutCon ? phutDung30Ngay(fam, may.id, phutCon, now) : null,
+    dsAppMoi(fam, now),
   ]);
+  const moi = new Set(appMoi.find((m) => m.mayId === may.id)?.ds.map((a) => a.khoa));
   const con = be.con;
   const allow = allowlistHieuLuc();
   return {
@@ -241,6 +312,8 @@ export async function dsAppMay(fam: string, mayId: string, chon?: string | null,
     capNhatLuc: may.app_luc ? new Date(may.app_luc).toISOString() : null,
     yeuCauLuc: may.app_yeu_cau ? new Date(may.app_yeu_cau).toISOString() : null,
     ds: rows.map((a) => ({
+      // #1526: `moi` = nằm trong dòng «cài N app mới» · #1527: `tenHien` chỉ khi tên máy báo là tên kỹ thuật (`ten` giữ nguyên — thêm app khớp theo tên đó)
+      ...(moi.has(a.khoa) ? { moi: true } : {}), ...(tenAppDep(a.muc, a.ten) !== a.ten && a.nguon === "store" ? { tenHien: tenAppDep(a.muc, a.ten) } : {}),
       khoa: a.khoa, muc: a.muc, ten: a.ten, nguon: a.nguon, nhaPhatHanh: a.nha_phat_hanh, teamId: a.team_id, duongDan: a.duong_dan,
       phienBan: a.phien_ban, iconBam: a.icon_bam, ...(gon ? {} : { icon: a.icon ?? null }), ...trangThaiApp(a.muc, con, luat, allow, a.ten), trinhDuyet: laTrinhDuyet(a.muc),
       ...(phut ? { phutDung: phut.get(a.muc.toLowerCase()) ?? 0 } : {}),
@@ -280,6 +353,22 @@ export async function datTrangThaiApp(fam: string, mayId: string, b: Record<stri
     }
     return { muc: app.muc, con, truoc: truoc && { con, muc: truoc.muc, ten: truoc.ten, loai: truoc.loai, nhom: truoc.nhom, het: truoc.het } };
   });
+}
+
+const TOI_DA_XEP = 300;
+/** #1526: xếp nhiều app của một máy một lượt ({con?, ds: [{khoa, trangThai: tinh_phut | khong_tinh_phut}]}) — từng app như datTrangThaiApp.
+ *  App vừa bị gỡ khỏi máy / không xếp được ⇒ nằm ở `loi`, không làm hỏng các app còn lại. */
+export async function datNhieuApp(fam: string, mayId: string, b: Record<string, unknown>) {
+  const ds = (Array.isArray(b.ds) ? b.ds : []) as { khoa?: unknown; trangThai?: unknown }[];
+  if (!ds.length || ds.length > TOI_DA_XEP) throw new LoiNghiepVu("ds_sai", `Chọn từ 1 tới ${TOI_DA_XEP} app`, 400);
+  if (ds.some((x) => x?.trangThai !== "tinh_phut" && x?.trangThai !== "khong_tinh_phut")) throw new LoiNghiepVu("trang_thai_sai", "Chọn «Trừ sao» hoặc «Không trừ sao»");
+  await beDatLuat(await mayCua(fam, mayId), b.con);               // máy / bé sai ⇒ lỗi cả lượt, chưa ghi gì
+  const xong: (Awaited<ReturnType<typeof datTrangThaiApp>> & { khoa: string; trangThai: string })[] = [], loi: { khoa: string; message: string }[] = [];
+  for (const [khoa, trangThai] of new Map(ds.map((x) => [String(x.khoa ?? ""), String(x.trangThai)]))) {
+    try { xong.push({ khoa, trangThai, ...await datTrangThaiApp(fam, mayId, { khoa, trangThai, con: b.con }) }); }
+    catch (e) { if (!(e instanceof LoiNghiepVu)) throw e; loi.push({ khoa, message: e.message }); }
+  }
+  return { xong, loi };
 }
 
 /** Ba Mẹ bấm «Làm mới»: lần đồng bộ kế agent thấy `danhSachApp.yeuCau` đổi ⇒ quét + gửi đủ. */

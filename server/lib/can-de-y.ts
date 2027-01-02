@@ -8,9 +8,8 @@ import { gioDiaPhuong } from "./gio.ts";
 import { dsChoYc } from "./yeu-cau.ts";
 import { choDuyet } from "./nhiem-vu.ts";
 import { dsPhieuCho } from "./phan-thuong.ts";
-import { allowlistHieuLuc, boTrangHocAo, dsLuat, laAppAiiGrow, laCongCuHeThong, laTienTrinhNenWindows } from "./luat-app.ts";
 import { tenAppDep } from "./ten-app.ts";
-import { trangThaiApp } from "./app-may.ts";
+import { dsAppMoi } from "./app-may.ts";
 import { mayMatMang, type MayMatMang } from "./may-mat-mang.ts";
 import { hienThiCuaMay } from "./tuan-thu.ts";
 import { boMucMayKhongBe, LOAI_CHI_BIET, sqlMayCoBe } from "./hien-thi-may.ts";
@@ -19,28 +18,6 @@ import { cauQuanTriTrong, LOAI_QUAN_TRI_TRONG, quanTriTrongHieuLuc } from "./qua
 import { lamDeHieu } from "./cau-de-hieu.ts";
 import { conVaKeHoachCho } from "./ke-hoach.ts";
 export { mayMatMang };
-
-/** #508: app Con CÀI MỚI trên máy — máy chủ thấy sau danh sách đầu tiên của máy (cách ≥ 2 phút), trong 14 ngày, chưa được Ba Mẹ xếp (không «Tính phút» / «Không tính phút»),
- *  không phải app hệ thống / chính AiiGrow. Gộp theo máy. App đã có trong danh sách đầu (lúc ghép máy) KHÔNG tính — Ba Mẹ xếp ở bước App của Lần đầu. */
-async function appMoiCaiMay(fam: string, now = new Date()) {
-  const rows = await q<{ device_id: string; ten: string; muc: string; dau_luc: Date; ten_may: string; child_id: string | null; dung_chung: boolean; ten_con: string | null }>(
-    `select a.device_id, a.ten, a.muc, a.dau_luc, d.name as ten_may, d.child_id, d.dung_chung, c.ten as ten_con
-       from app_may a join devices d on d.id = a.device_id left join children c on c.id = d.child_id
-      where d.family_id = $1 and a.dau_luc is not null and d.app_dau_luc is not null and a.dau_luc > d.app_dau_luc + interval '2 minutes'
-        and a.dau_luc > $2 order by a.dau_luc desc limit 300`, [fam, new Date(now.getTime() - 14 * 86_400_000)]);
-  if (!rows.length) return [];
-  const luat = boTrangHocAo(await dsLuat(fam));   // #1394: mục web ảo «edu» không xếp app
-  const allow = allowlistHieuLuc();
-  const theoMay = new Map<string, { mayId: string; tenMay: string; conId: string | null; tenCon: string | null; luc: string; ds: string[] }>();
-  for (const r of rows) {
-    // #727: tiến trình nền / công cụ hệ thống không phải «app mới» Con cài
-    if (laAppAiiGrow(r.muc) || laTienTrinhNenWindows(r.muc) || laCongCuHeThong(r.muc, r.ten) || trangThaiApp(r.muc, r.dung_chung ? "" : r.child_id ?? "", luat, allow, r.ten).trangThai !== "chua_xep") continue;
-    const m = theoMay.get(r.device_id) ?? { mayId: r.device_id, tenMay: r.ten_may, conId: r.child_id, tenCon: r.ten_con, luc: new Date(r.dau_luc).toISOString(), ds: [] };
-    m.ds.push(tenAppDep(r.muc, r.ten));
-    theoMay.set(r.device_id, m);
-  }
-  return [...theoMay.values()];
-}
 
 type MucCanDeY = { id: string; loai: "mat_mang" | "quen_pin" | "canh_bao" | "con_xin" | "nop_bai" | "qua" | "app_moi" | "chua_bao_ve" | "ke_hoach";
   tieu: string; phu: string; luc: string; con: string | null; may?: string; so: number; nut: string; den: string;
@@ -83,7 +60,7 @@ export async function canDeY(fam: string, now = new Date(), san: { yc?: Awaited<
         where a.family_id = $1 and not a.da_doc and (a.loai in ('quen_pin', 'pin_bi_do') or a.muc in ('chu_y', 'nghiem_trong')) and a.loai <> all($3::text[]) and a.created_at > $2
         order by a.created_at desc limit 40`, [fam, new Date(now.getTime() - 7 * 86_400_000), [...LOAI_CHI_BIET, LOAI_QUAN_TRI_TRONG]]),   // #861: dòng riêng theo máy ở dưới
     q<May & { ten_con: string | null; co_be: boolean }>(`select d.*, c.ten as ten_con, ${sqlMayCoBe("d")} as co_be from devices d left join children c on c.id = d.child_id where d.family_id = $1`, [fam]),
-    appMoiCaiMay(fam, now), san.phieu ?? dsPhieuCho(fam), conVaKeHoachCho(fam, tz, now)]);
+    dsAppMoi(fam, now), san.phieu ?? dsPhieuCho(fam), conVaKeHoachCho(fam, tz, now)]);
   let ds: MucCanDeY[] = [];
   const matMang = new Set(mm.map((x) => x.mayId));
   for (const m of mm) ds.push({ id: `mat_mang:${m.mayId}`, loai: "mat_mang", tieu: `${m.ten} mất mạng`, phu: `${hhmm(new Date(m.tu), tz)} · Con cần mã để mở máy`,
@@ -136,8 +113,8 @@ export async function canDeY(fam: string, now = new Date(), san: { yc?: Awaited<
   for (const m of appMoi) {
     const ten = m.tenCon ?? m.tenMay;
     ds.push({ id: `app_moi:${m.mayId}`, loai: "app_moi", tieu: `${ten} cài ${m.ds.length} app mới`,
-      phu: `${m.ds.slice(0, 2).join(", ")}${m.ds.length > 2 ? "…" : ""} · chờ Ba Mẹ chọn`, luc: m.luc, con: m.conId, may: m.mayId, so: m.ds.length, nut: "Chọn",
-      den: m.conId ? `/ung-dung/them?con=${m.conId}` : `/ung-dung/${m.mayId}` });
+      phu: `${m.ds.slice(0, 2).map((a) => a.ten).join(", ")}${m.ds.length > 2 ? "…" : ""} · chờ Ba Mẹ chọn`, luc: m.luc, con: m.conId, may: m.mayId, so: m.ds.length, nut: "Chọn",
+      den: `/ung-dung/${m.mayId}?loc=moi` });   // #1526: đúng danh sách vừa đếm; app Ba Mẹ bản cũ bỏ qua `loc` ⇒ «Mọi app trên máy»
   }
   // #861: máy Windows còn tài khoản quản trị chưa có mật khẩu (agent báo trong status.quanTriTrong) — tính từ trạng thái máy hiện tại
   // (không từ cảnh báo đã ghi): tự hết khi máy báo [] hoặc máy bị gỡ, tên máy / Con luôn đúng, không hết hạn khi máy vẫn còn trống mật khẩu
